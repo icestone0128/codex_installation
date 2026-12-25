@@ -54,9 +54,11 @@ test -f "{{SYNC_ROOT}}/skills/landing-page/references/cms-html-mode.md" && echo 
 test -f "{{SYNC_ROOT}}/skills/landing-page/references/fallback-design-rules.md" && echo "fallback design rules ok"
 test -f "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" && echo "base template ok"
 test -f "{{SYNC_ROOT}}/skills/landing-page/templates/countdown.js" && echo "countdown template ok"
+test -f "{{SYNC_ROOT}}/skills/landing-page/scripts/check_page.py" && echo "page checker ok"
+cd "{{SYNC_ROOT}}/skills/landing-page" && python-tools-python -B -m unittest discover -s tests
 ```
 
-合理結果是六行都顯示 `ok`。
+合理結果是七行都顯示 `ok`，測試最後是 `OK`（沒有 playwright 時會略過要算圖的測試）。
 
 ## 使用方式
 
@@ -77,6 +79,8 @@ Codex 會先判斷模式：
 
 - **引導生成模式**：從粗略 offer 訪談需求，再產生完整單頁 HTML。
 - **CMS HTML layout mode**：已有完整文案時，不改寫原文，依圖片配置、風格校準與 CMS 模式分段輸出 HTML。
+
+輸出資料夾：專案裡有 `100_Todo/` 時放 `100_Todo/projects/<slug>/`，沒有才用下面的 `generated-pages/<slug>/`。
 
 引導生成模式會產生：
 
@@ -109,7 +113,7 @@ generated-pages/<slug>/
 5. 先提出 2 到 3 個視覺方向，等使用者選定後再產生 HTML；CMS express mode 可直接提出排版配置表。
 6. 引導生成模式以 `templates/base.html` 產生單頁 HTML；需要倒數計時時才加入 `templates/countdown.js`。
 7. CMS HTML layout mode 依 Part 分段輸出，保留原文、不使用 CSS framework，並依使用者選擇產出 embedded `<style>`、inline style 或兩種版本。
-8. 若可行，使用瀏覽器檢查桌面與手機寬度，確認沒有空白畫面、明顯重疊或破版。
+8. 交付前一定要跑 `python-tools-python -B scripts/check_page.py <輸出資料夾> --render --shots <截圖資料夾>`：`ERROR` 要修到沒有，`WARN` 逐條看過；確定沒問題的用 `--allow` 放行。再看桌面、平板、手機三張截圖，確認沒有空白畫面、重疊或破版。
 
 ## 踩坑紀錄
 
@@ -148,6 +152,7 @@ Landing Page skill 只產生本機 HTML、內容結構與設計方向。不要�
 - [ ] `references/uupm-integration.md` 存在，且被視為選用。
 - [ ] `templates/base.html` 存在。
 - [ ] `templates/countdown.js` 存在。
+- [ ] `scripts/check_page.py` 與 `tests/` 存在，測試通過。
 - [ ] Codex、Claude、AntiGravity 重載後，用 `landing-page`、「landing page」、「銷售頁」、「報名頁」、「活動頁」、「既有文案轉 HTML」或「CMS HTML」都可觸發。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
@@ -252,6 +257,7 @@ name: landing-page
 description: "觸發：$landing-page、銷售頁、報名頁、課程頁、活動頁、產品頁；建立、改寫或把文案轉成 landing page 時使用。"
 metadata:
   short-description: Landing page generator and CMS HTML layout
+  last-updated: "2026-12-26"
 ---
 
 # Landing Page Skill
@@ -289,7 +295,7 @@ Explicit invocation uses the installed name `$landing-page`. Do not use an unins
 - `references/fallback-design-rules.md`: design rules to use when no external design system is available.
 - `references/uupm-integration.md`: optional UUPM-compatible workflow. Treat this as optional; it applies to Codex, Claude, and AntiGravity alike.
 - `templates/base.html`: single-page landing page skeleton.
-- `templates/countdown.js`: countdown behavior for countdown-enabled pages. In `ended-state` it also greys out the CTA links (`cta-primary`, `nav-cta`, `cta-compact`), so keep those class names on signup buttons.
+- `templates/countdown.js`: countdown behavior for countdown-enabled pages. In `ended-state` it also greys out the CTA links (`cta-primary`, `nav-cta`, `cta-compact`), so keep those class names on signup links and `<button>`s.
 - `scripts/check_page.py`: required delivery check for both workflows (see step 6).
 
 ## Workflow
@@ -323,13 +329,14 @@ For each guided question:
 - Show the question.
 - Include short good and weak examples when useful.
 - Accept `skip` only for optional sections.
-- Accept "幫我生 3 個" and provide three concise choices based on prior answers.
+- Accept "幫我生 3 個" only for wording questions and provide three concise choices based on prior answers. Never generate facts this way (testimonials, prices, specs, policies, credentials, deadlines, URLs); the question bank lists which questions qualify.
 
 Store the final structured answers as:
 
 ```json
 {
   "product": {
+    "name": "",
     "type": "",
     "industry": "",
     "tone": [],
@@ -379,9 +386,11 @@ If found, summarize the brand colors, typography, and tone, then ask whether to 
 
 If no design guide exists, check whether a shared UUPM installation is available by looking for a `uipro` command or a package named `ui-ux-pro-max` through the active Agent's skills entrypoint. If it is unavailable or fails, use `references/fallback-design-rules.md`.
 
+If the personal style file from 〈個人風格優先序〉 exists, take colors, fonts and component styles from it before UUPM or the fallback rules, and let the directions below differ in layout mood and section rhythm.
+
 Always present 2 or 3 style directions before writing the page. Each direction should include color, typography, layout mood, section rhythm, and why it fits the offer.
 
-For CMS HTML layout mode, use the style calibration rules in `references/cms-html-mode.md`. Always converge to a small CSS variable set before writing HTML. If the user supplies a representative image, infer a practical palette from visible colors and describe it as an inference. If no style input is provided, offer the default Japanese knowledge-product palette.
+For CMS HTML layout mode, use the style calibration rules in `references/cms-html-mode.md`. Always converge to a small CSS variable set before writing HTML. If the user supplies a representative image, infer a practical palette from visible colors and describe it as an inference. If no style input is provided, offer the personal style file's colors when it exists, otherwise the default Japanese knowledge-product palette.
 
 ### 4. Generate The Page
 
@@ -413,7 +422,8 @@ For CMS HTML layout mode:
 
 - Preserve all original copy inside the current output part.
 - Output HTML in parts when the copy is long.
-- Use semantic HTML and standard CSS only; do not use Tailwind, Bootstrap, Bulma, or other CSS frameworks for CMS-mode output.
+- Use semantic HTML and standard CSS only; do not use Tailwind, Bootstrap, Bulma, or other CSS frameworks for CMS-mode output, and no `<script>`, event attributes, or external stylesheets (font CSS is allowed in embedded mode).
+- Keep every link URL from the source; do not swap, drop, or add URLs.
 - Include image placeholder comments in the form `<!-- [IMG-Name] | ratio | visual role -->`.
 - Use English placeholder URLs such as `https://placehold.co/...`; never use Chinese placeholder text inside `src`.
 - If inline style mode is selected, note that responsive behavior is limited because inline styles cannot contain `@media`.
@@ -459,15 +469,15 @@ Only the parts go under `cms-html/`; preview pages belong outside it.
 Before final response:
 
 - Confirm `SKILL.md` support files were available if the skill package is being maintained.
-- Run the delivery check from this skill folder and fix every `ERROR` before reporting the page as done (exit 0 pass, 1 errors, 2 layout not verified). Because the commands run from the skill folder, replace `<out>` with the absolute path of the output folder; a project-relative path is not found from there.
+- Run the delivery check from this skill folder and fix every `ERROR` before reporting the page as done (exit 0 pass, 1 errors, 2 layout not verified). `ERROR` means certainly wrong. `WARN` means the script cannot tell (contrast, hidden sections, wording that differs from the answers, leftover-looking text): check every `WARN` against the screenshots and `answers.json`, fix the real ones, and mention in the report the ones that need the user. Because the commands run from the skill folder, replace `<out>` with the absolute path of the output folder; a project-relative path is not found from there.
 
-Guided mode (checks unfilled placeholders, required files and sections, anchors, images, countdown settings; `--render` opens the page at desktop and mobile width, measures overflow and headings, and saves screenshots):
+Guided mode (checks unfilled placeholders, required files and sections, links, images and other local files, forms, charset and viewport, countdown settings, that prices match `answers.json`, and lists other answers whose wording is not on the page; `--render` opens the page at desktop, tablet and mobile width, scrolls through it, measures overflow, headings, text contrast, section visibility and the countdown, and saves screenshots). An expired deadline is an error; add `--ended` only when the user wants to keep the page after the event is over. If the user has seen one particular `ERROR` and wants to keep it, pass a distinctive part of that line with `--allow "text"`; the script prints what it let through:
 
 ```bash
 python-tools-python -B scripts/check_page.py "<out>" --render --shots "<out>/preview"
 ```
 
-CMS mode, when the parts are saved as files (checks that no source copy is missing or added, no CSS framework, no skip phrases, image comments, output mode). `--cms-mode` is `embedded`, `inline`, or `both` (the two-folder layout above). Add `--partial` until the last part is written; while only the embedded version exists, check it with `--cms-mode embedded --partial`. `--allow "text"` is for wording the user approved:
+CMS mode, when the parts are saved as files (checks that no source copy or link is missing, changed or added, no hidden copy, no script, external stylesheet or CSS framework, no skip phrases, image comments, every `[IMG-…]` named in `layout-plan.md`, output mode). `--cms-mode` is `embedded`, `inline`, or `both` (the two-folder layout above). Add `--partial` until the last part is written; while only the embedded version exists, check it with `--cms-mode embedded --partial`. `--allow "text"` is for wording or URLs the user approved:
 
 ```bash
 python3 -B scripts/check_page.py "<out>" --cms-mode embedded
@@ -475,7 +485,9 @@ python3 -B scripts/check_page.py "<out>" --cms-mode embedded
 
 Parts delivered only in chat cannot be checked by the script: use the self-check list in `references/cms-html-mode.md` and report that they were checked by reading, not by script.
 
-- Open the screenshots and look at them yourself; the script cannot judge overlap, contrast, or taste. A font `WARN` means the capture may use a substitute font: check `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md` before judging the typography.
+- Open the screenshots and look at them yourself; the script cannot judge overlap, text over images or gradients, or taste. In a full-page capture the sticky countdown bar lands in the middle of the page; that is a capture effect, not a layout error. A font `WARN` means the capture may use a substitute font: check `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md` before judging the typography.
+- Known limits, check these by eye: invented extra items (an added credential or testimonial), names swapped between testimonials, price units, links other than the CTA, a phone number that differs from its `tel:` link, overlapping sections, very small text, light text on photos; in CMS mode also text in the background color, `attr()` and form-field values, `iframe srcdoc`, SVG titles, and heading levels.
+- Known false `ERROR`s, let them through with `--allow` after a look: `<a name>` anchors, a section that is only a background image, a lightbox `<img>` that gets its `src` from a script, `javascript:` links, `{{ }}` rendered by a front-end framework, copy that quotes "Lorem ipsum" as its topic, tabs without `role="tabpanel"` or `aria-controls`, and prices in words such as "2 人同行 1 人免費".
 - Agent adapters: Codex, Claude, and AntiGravity all run the same script. If `python-tools-python` is not on `PATH`, source `~/.config/agent-tools/python-tools.env` first. If it still cannot open a browser, run without `--render`, preview with the active Agent's browser tool, and report the layout as not script-verified.
 - Report exact output paths and any verification not performed.
 
@@ -542,6 +554,8 @@ Forbidden transformations:
 - Summarizing, shortening, rewriting, or merging copy.
 - Deleting paragraphs, FAQ items, bullet lists, or examples.
 - Inventing testimonials, claims, guarantees, prices, dates, credentials, or CTA copy.
+- Changing, dropping, shortening, or adding URLs, email addresses, or phone numbers, including `<iframe>` sources. If the source has a CTA without a URL (or with `#`), link it to an in-page anchor or use `#` and tell the user.
+- Hiding copy with `hidden`, `display:none`, `opacity:0`, `<template>`, or similar. A CSS-only accordion that the reader can open is fine; the check only prints a `WARN` for copy that styles may hide.
 - Using placeholders such as "以下略", "其餘同上", or "請自行補上" in place of supplied copy.
 - Reordering the offer narrative unless the user confirms a new structure.
 
@@ -579,7 +593,7 @@ Every output placeholder must include a comment:
 <img src="https://placehold.co/1600x900/161233/9A96B8?text=IMG-Hero" alt="Hero visual">
 ```
 
-Do not put Chinese text inside `src` URLs.
+The comment may sit before a wrapper such as `<figure>` or `<picture>`, as long as no text comes between it and the `<img>`. Do not put Chinese text inside `src` URLs; use the percent-encoded form for real images.
 
 `alt`, `title`, `aria-label`, `<title>`, and CSS `content` text also count as copy: use a full source line, or for `alt` the placeholder name, its visual role from the comment, or the placeholder name without `IMG-` followed by ` visual` (for `[IMG-Pain-01]`: `Pain-01 visual`). `scripts/check_page.py` rejects anything else unless the user approved it (`--allow`).
 
@@ -598,7 +612,7 @@ Always converge to these variables:
   --color-bg: #F5EFE6;
   --color-text: #3E2723;
   --color-accent: #A0522D;
-  --color-muted: #7B6F5E;
+  --color-muted: #776B5A;
   --color-placeholder-bg: #EBE3D5;
 }
 ```
@@ -610,7 +624,7 @@ Default palette for path C:
 | `--color-bg` | Page background | `#F5EFE6` |
 | `--color-text` | Primary text | `#3E2723` |
 | `--color-accent` | CTA and emphasis | `#A0522D` |
-| `--color-muted` | Secondary text | `#7B6F5E` |
+| `--color-muted` | Secondary text | `#776B5A` |
 | `--color-placeholder-bg` | Image placeholder background | `#EBE3D5` |
 
 Ask the user to confirm the palette before writing HTML unless they selected express mode.
@@ -660,11 +674,11 @@ Use semantic class names such as:
 - `.cta-button`
 - `.image-placeholder`
 
-Do not use CSS frameworks.
+Do not use CSS frameworks, `<script>`, event attributes such as `onclick`, or external stylesheets other than font CSS.
 
 ### Inline Style
 
-Write styles directly on elements with `style="..."`.
+Write styles directly on elements with `style="..."`. Use the actual color codes: without a `<style>` block there is no `:root`, so `var(--color-…)` has no value. External stylesheets, including font CSS, are not allowed.
 
 At the top of the first code block, include an HTML comment explaining:
 
@@ -705,7 +719,8 @@ Copy preservation:
 CMS compatibility:
 
 - Output matches the selected mode.
-- No Tailwind, Bootstrap, Bulma, or other CSS framework.
+- No Tailwind, Bootstrap, Bulma, or other CSS framework; no `<script>` or event attributes.
+- Every link from the source is present with the same URL.
 - Placeholder image `src` values are English URLs.
 - Inline-style mode does not rely on `@media`.
 
@@ -723,6 +738,8 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/references/fallback-design-rules.md" <<
 # Fallback Design Rules — shared fallback design mode
 
 UUPM 未安裝或失敗時，Agent（Codex、Claude、AntiGravity 相同）直接依使用者答案產生視覺方向。沒有產業資料庫、沒有 anti-pattern 清單，但遵守以下三條鐵律不會難看。
+
+使用者當次指定、或個人風格檔（`SKILL.md`〈個人風格優先序〉）有定義的字型與顏色優先，下面的字體組合和調色盤只補沒有定義的部分。
 
 ---
 
@@ -764,28 +781,30 @@ UUPM 未安裝或失敗時，Agent（Codex、Claude、AntiGravity 相同）直�
 
 ```css
 :root {
-  --color-primary: /* 品牌主色 */;
+  --color-primary: /* 品牌主色；倒數與價格的大字也用它，和背景、卡片底的對比要 3 以上 */;
   --color-cta: /* 按鈕／倒數／急迫元素 */;
+  --color-cta-text: /* 按鈕上的字，和 CTA 的對比要 4.5 以上 */;
   --color-text: /* 文字與中性色 */;
 
   /* 衍生色（從上面算出） */
   --color-bg: /* 背景，通常是主色的極淺色或白色 */;
-  --color-muted: /* 次要文字，text 的 opacity 0.6 */;
+  --color-card: /* 價格卡、見證卡的底，淺色主題用白色，深色主題用比背景略亮的顏色 */;
+  --color-muted: /* 次要文字，text 以 opacity 0.7 疊在背景上的實際色碼 */;
   --color-border: /* 分隔線，text 的 opacity 0.1 */;
 }
 ```
 
 ### 建議調色盤（依調性）
 
-| 調性 | Primary | CTA | Text | Bg |
-|:--|:--|:--|:--|:--|
-| 沉穩專業 | `#1E3A5F`（深藍） | `#D4A017`（金） | `#1A1A1A` | `#FAFAF8` |
-| 活力年輕 | `#FF5A5F`（珊瑚） | `#2B2D42`（炭） | `#1A1A1A` | `#FFFFFF` |
-| 科技現代 | `#0F172A`（深炭） | `#3B82F6`（藍） | `#0F172A` | `#F8FAFC` |
-| 高級編輯 | `#2D2A32`（黑紫） | `#C9A87C`（駝） | `#2D2A32` | `#FAF7F2` |
-| 自然有機 | `#4A5D3A`（苔綠） | `#E07856`（陶） | `#2D2A32` | `#F5F2E8` |
+| 調性 | Primary | CTA | CTA 上的字 | Text | Bg |
+|:--|:--|:--|:--|:--|:--|
+| 沉穩專業 | `#1E3A5F`（深藍） | `#D4A017`（金） | `#1A1A1A` | `#1A1A1A` | `#FAFAF8` |
+| 活力年輕 | `#FF5A5F`（珊瑚） | `#2B2D42`（炭） | `#FFFFFF` | `#1A1A1A` | `#FFFFFF` |
+| 科技現代 | `#0F172A`（深炭） | `#3B82F6`（藍） | `#0F172A` | `#0F172A` | `#F8FAFC` |
+| 高級編輯 | `#2D2A32`（黑紫） | `#C9A87C`（駝） | `#2D2A32` | `#2D2A32` | `#FAF7F2` |
+| 自然有機 | `#4A5D3A`（苔綠） | `#E07856`（陶） | `#2D2A32` | `#2D2A32` | `#F5F2E8` |
 
-根據 A3 調性關鍵字挑一組，或從這幾組衍生微調。
+根據 A3 調性關鍵字挑一組，或從這幾組衍生微調。金、藍、駝、陶這四個 CTA 色配白字的對比只有 2.2～3.7，按鈕字要用表裡的深色。
 
 **禁止：**
 - 超過 3 個主色（3 + 衍生色不算）
@@ -796,7 +815,7 @@ UUPM 未安裝或失敗時，Agent（Codex、Claude、AntiGravity 相同）直�
 
 ## 鐵律 3：間距走 8px base grid
 
-**所有間距用 8 的倍數：**
+**區塊、卡片與欄位的間距用 8 的倍數；4px、12px 只用在元件內部：**
 
 | Token | px | Tailwind | 用途 |
 |:--|:--|:--|:--|
@@ -857,13 +876,13 @@ Grid／多欄：`max-w-5xl`（1024px）
 
 - [ ] 字體用了剛好兩種（或一種）
 - [ ] 主色 + CTA + 中性色，共 3 個主色
-- [ ] 所有 padding / margin 都是 8 的倍數
+- [ ] 區塊、卡片與欄位的 padding / margin 都取自上面的間距表
 - [ ] 對比度 4.5:1 以上
 - [ ] `prefers-reduced-motion` 尊重
 - [ ] CTA 按鈕有 `cursor-pointer` + hover transition 200-300ms
 - [ ] 響應式斷點：375 / 768 / 1024
 
-任何一項不符合，在 Step 5 的輸出訊息裡附 ⚠️ 提醒。
+任何一項不符合，在 `SKILL.md` 步驟 6 的回報裡附 ⚠️ 提醒。對比與版面由 `check_page.py --render` 量。
 AGENT_LAZYPACK_LANDING_PAGE_REFERENCES_FALLBACK_DESIGN_RULES_MD_E13A009BBA
 
 # landing-page/references/question-bank.md
@@ -882,8 +901,11 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/references/question-bank.md" <<'AGENT_L
 
 💬 或輸入：
    - skip 跳過（可選題才有這選項）
-   - 幫我生 3 個 → AI 根據前面答案代生 3 版本
+   - 幫我生 3 個 → AI 根據前面答案代生 3 版本（只有想說法的題目才顯示這行）
 ```
+
+- **必填**：除了 B5（見證）和 B10 的照片，全部必填；少一個，對應的頁面區塊就缺，交付檢查不會過。免費活動 B8 填「免費」；沒有講師，B10 填品牌或主辦單位。
+- **「幫我生 3 個」只用在想說法的題目**：B1、B2、B3、B4、B6、B9 的問題、C3 的按鈕文字，而且只能用使用者給過的事實。產品名稱、見證（B5b）、規格（B7）、價格（B8）、退款等政策（B9 的答案）、經歷（B10）、截止時間（C1）、網址（C3）是事實，不代生；使用者要求時說明這會變成假資訊，請他提供，還沒決定就先寫「報名後通知」這類給讀者看的說法。
 
 ---
 
@@ -894,15 +916,16 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/references/question-bank.md" <<'AGENT_L
 ```
 A1. 你要做哪一種銷售頁？
 
-💡 三種選一：
+💡 四種選一：
    1. 實體活動／工作坊／講座（有日期、地點、名額）
    2. 線上課程／自學課（無日期，隨時購買）
    3. 數位產品（模板、電子書、工具、訂閱包）
+   4. 服務／預約制（諮詢、療程、接案）
 
-🎯 你的答案（1 / 2 / 3）：___
+🎯 你的答案（1 / 2 / 3 / 4）：___
 ```
 
-**用途：** 決定 info 區塊的欄位（活動要日期地點名額，線上課要模組數，數位產品要格式/規格）。
+**用途：** 決定 info 區塊的欄位（活動要日期地點名額，線上課要模組數，數位產品要格式/規格，服務要內容、時長與預約方式）。
 
 ### A2. 你的產品屬於什麼產業／主題？
 
@@ -915,19 +938,17 @@ A2. 你的產品屬於什麼產業／主題？（中文自由描述）
    ✅ 「美容 spa，主打放鬆療程」
    ❌ 「很棒的課程」（太模糊）
 
-AI 會自動翻譯成英文關鍵字去餵 UUPM，不用手動翻譯。
-
 🎯 你的答案（中文）：_______________
 ```
 
-**AI 處理邏輯：** 收到中文答案後，內部翻譯成 3-5 個英文關鍵字當 UUPM query。翻譯結果給使用者看一眼（「我會用 `xxx xxx xxx` 去搜 UUPM，OK 嗎？」），確認後才送。
+**AI 處理邏輯：** 只有偵測到 UUPM（`uupm-integration.md` 第 1 節）才做這一步，沒有就直接問 A3，不向使用者提 UUPM。收到中文答案後，內部翻譯成 3-5 個英文關鍵字當 UUPM query。翻譯結果給使用者看一眼（「我會用 `xxx xxx xxx` 去搜 UUPM，OK 嗎？」），確認後才送。
 
 ### A3. 你的品牌調性 3 個關鍵字？
 
 ```
 A3. 你的品牌調性 3 個關鍵字？
 
-💡 這會輔助 UUPM 挑風格
+💡 這會用來挑頁面的視覺風格
    範例：
    - 「沉穩、專業、親和」→ 會選 Soft UI / Minimalism
    - 「活潑、年輕、大膽」→ 會選 Neubrutalism / Vibrant
@@ -936,19 +957,23 @@ A3. 你的品牌調性 3 個關鍵字？
 🎯 你的答案（3 個詞，逗號分隔）：_______________
 ```
 
-### A4. 產品名稱 / slug？
+### A4. 產品名稱與 slug？
 
 ```
-A4. 產品名稱 / slug（英數字與連字號，會當資料夾名稱）
+A4. 產品叫什麼名字？（中英文都可以，會放在頁面左上角與瀏覽器分頁標題）
+    再給一個英文代號 slug，會當資料夾名稱；不想自己取可以說「幫我取」
 
-💡 格式：小寫英文 + 連字號
+💡 slug 格式：小寫英文 + 連字號
    ✅ notion-one-day
    ✅ ai-writing-system
    ❌ Notion 一日班（中文不能當 slug）
    ❌ Product Name With Spaces
 
-🎯 你的答案：_______________
+🎯 產品名稱：_______________
+🎯 slug：_______________
 ```
+
+**對應區塊：** 產品名稱 → `product.name`（導覽列與 `<title>`）；slug → `product.slug`。
 
 ---
 
@@ -968,7 +993,7 @@ B1. 一句話說清楚你能帶給受眾的改變？（可加成果數字更具�
 🎯 你的答案：_______________
 ```
 
-**對應區塊：** Hero title。
+**對應區塊：** Hero title。副標（`hero.subtitle`）不另外問：B3 答完後，用 B1～B3 的內容寫一句，放進最後的確認預覽。
 
 ### B2. 受眾的痛點？他們深夜睡不著煩的事
 
@@ -1066,6 +1091,7 @@ B7. 填入這場活動／課程／產品的硬資訊（會用 emoji icon 呈現�
    實體活動：📅 日期時間 / ⏱️ 總時長 / 📍 地點 / 👥 名額 / 💻 攜帶設備
    線上課程：📦 模組數 / ⏱️ 總時長 / 📹 影片型式 / 👥 報名人數 / 🔄 更新政策
    數位產品：📦 格式 / 📄 頁數／檔案數 / 🔄 更新政策 / 💾 檔案大小
+   服務預約：🧾 服務內容 / ⏱️ 每次時長 / 📍 地點或線上 / 📅 可預約時段
 
 🎯 你的答案（label: value 一行一條）：_______________
 ```
@@ -1125,7 +1151,7 @@ B10. 關於你（或講師），姓名 + 3-5 點經歷 + 照片 URL（可 skip �
 
 ---
 
-## 階段 C：倒數與 CTA（3-4 題）
+## 階段 C：倒數與 CTA（不放倒數 2 題，放倒數 4 題）
 
 ### C0. 要不要倒數計時？
 
@@ -1143,13 +1169,14 @@ C0. 要不要放倒數計時器？
 ### C1.（若 C0=Y）倒數結束日期 + 時間
 
 ```
-C1. 倒數結束的準確時間（ISO 8601 格式）
+C1. 倒數結束的準確時間（年、月、日、幾點幾分）
 
-💡 格式：YYYY-MM-DDTHH:MM:SS+08:00
-   範例：2026-04-30T23:59:00+08:00（2026/4/30 晚上 23:59）
+💡 照平常的說法寫就好，例如「2030/4/30 晚上 11:59」
 
 🎯 你的答案：_______________
 ```
+
+**AI 處理邏輯：** 換成 `YYYY-MM-DDTHH:MM:SS+08:00`（沒特別說就是台灣時間），把換好的日期與星期唸回去確認。沒說年份就先確認是哪一年；時間已經過了要請使用者重給。
 
 ### C2.（若 C0=Y）倒數結束後的行為
 
@@ -1159,7 +1186,10 @@ C2. 時間到 0 時，倒數元件怎麼處理？
 💡 選一：
    1. hide ， 整個倒數區塊消失
    2. ended-state ， 變成「本次活動已結束」文字
-      （頁面還能看、但 CTA 按鈕變灰）
+      （頁面還能看、但所有報名按鈕變灰、不能再按）
+
+   倒數的是早鳥截止、之後還能用原價報名 → 選 1
+   倒數的是報名截止或活動開始 → 選 2
 
 🎯 你的答案（1 / 2）：___
 ```
@@ -1173,18 +1203,23 @@ C3. CTA 按鈕上要寫什麼？連去哪裡？
    ✅ 「立即報名」「加入購物車」「搶早鳥價」
    ✅ 「開始 30 天練習」「免費試看第一課」
    ❌ 「點擊這裡」「更多資訊」
+   連結要完整，以 https:// 開頭；還沒有就說「還沒有」
 
 🎯 按鈕文字：___
 🎯 連結 URL：___
 ```
 
+**AI 處理邏輯：** 連結還沒有時先填 `#`，交付檢查會提醒，回報時要寫明按鈕還沒接上，拿到網址再換。
+
 ---
 
 ## 收集完後的確認
 
-問完所有題目，整理成 `answers.json` 格式的預覽，讓使用者確認後進 Step 2。
+問完所有題目，整理成 `answers.json` 格式的預覽，讓使用者確認後進 `SKILL.md` 步驟 3。
 
-如果使用者在任何題目回 `幫我生 3 個`，AI 根據前面已答的問題生 3 個候選，讓使用者挑一個或修改。
+預覽要另外列出不是使用者原話、由 AI 補的字：副標、各區塊標題、導覽列文字、結尾 CTA 的一句話。只能換句話說，不加新的事實；使用者可以在這裡改。
+
+如果使用者在想說法的題目（見最上面的清單）回 `幫我生 3 個`，AI 根據前面已答的問題生 3 個候選，讓使用者挑一個或修改。
 
 如果使用者說「我全部貼一次」、「熟練模式」，跳過 guardrails 展示，直接收整段文案後一次分類到對應區塊。
 AGENT_LAZYPACK_LANDING_PAGE_REFERENCES_QUESTION_BANK_MD_8F2EBC0C3A
@@ -1216,11 +1251,7 @@ fi
 
 ## 2. When UUPM Is Unavailable
 
-Use a concise note, not an installation prompt:
-
-```text
-我目前沒有偵測到可直接使用的 UUPM 設計系統工具。這不影響生成頁面；我會先用內建 fallback 設計規則產生 2-3 個風格方向。之後若你想整合 UUPM，可以另外開一個工具整合任務處理。
-```
+Do not mention UUPM to the user. Continue with `fallback-design-rules.md` and present the 2-3 style directions as usual.
 
 If the user asks to install UUPM, route that as a separate tool-integration task and verify the current shared package path plus the active Agent adapter before making changes.
 
@@ -1296,7 +1327,9 @@ Inject the selected design tokens into the generated page:
   --color-primary: #21A4B1;
   --color-secondary: #A8D5BA;
   --color-cta: #D4AF37;
+  --color-cta-text: #2D3436; /* contrast with cta: 4.5 or higher */
   --color-bg: #FFF5F5;
+  --color-card: #FFFFFF;
   --color-text: #2D3436;
   --font-headline: "Cormorant Garamond", serif;
   --font-body: "Montserrat", sans-serif;
@@ -1355,98 +1388,189 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/scripts/check_page.py" <<'AGENT_LAZYPAC
 引導模式：<dir>/index.html、answers.json、design-system.md
 CMS 模式：<dir>/cms-html/part-*.html（兩版都做時分成 cms-html/embedded/ 與 cms-html/inline/）、
 source-copy.md、layout-plan.md、design-system.md
-結束代碼：0 通過、1 有錯誤、2 要求 --render 但這台沒辦法開瀏覽器（未驗證）。
+ERROR 只留確定錯的（檔案缺、連結打不開、價格不同、原文不見……）；靠推測或看時機的一律 WARN，由人看過再決定。
+結束代碼：0 通過、1 有錯誤、2 要求 --render 但沒驗到版面（開不了瀏覽器，或外部腳本、樣式載不到）。
 """
 
 from __future__ import annotations
 
 import argparse
 import html as htmllib
+import ipaddress
 import json
 import os
 import re
 import sys
 import tempfile
-from datetime import datetime
+import unicodedata
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 SECTIONS = ["hero", "hook", "about", "learn", "audience", "info", "pricing", "cta-final", "speaker", "faq"]
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
-SKIP_PHRASES = ["以下略", "其餘同上", "請自行補上"]
 FRAMEWORKS = re.compile(r"tailwind|bootstrap|bulma", re.I)  # 只比對載入的資源網址
 IMG_COMMENT = re.compile(r"^\s*\[IMG-[A-Za-z0-9-]+\]\s*\|[^|]+\|[^|]+$")
-DEADLINE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$")  # 瀏覽器讀得懂的寫法
+DEADLINE = re.compile(r"^\d{4}-\d\d-\d\dT(?:([01]\d|2[0-3]):\d\d(:\d\d(\.\d{1,3})?)?|24:00(:00)?)(Z|[+-]\d\d:\d\d)$")  # 瀏覽器讀得懂的寫法
 MEDIA = {"img", "iframe", "video", "audio", "svg", "picture", "canvas", "object", "embed"}
 INLINE = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "font", "i", "ins", "kbd", "mark", "q",
           "rp", "rt", "ruby", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr"}
 CTA_CLASSES = {"cta-primary", "cta-compact", "nav-cta"}
+OMITTED = re.compile(r"(?:以下略|其餘同上)\s*[。.…]*$|[（(]\s*(?:以下略|其餘同上)\s*[。.…]*\s*[）)]|請自行補上", re.M)
+LEFTOVER = re.compile(  # 逐個文字節點比對：整段或冒號後面只有這幾個字、括號裡標著待補
+    r"(?:^|[:：])\s*[（(\[【]?\s*(?:TODO|TBD|FIXME|待補|待填)\s*[）)\]】]?\s*[。.]?$|"
+    r"[（(\[【]\s*(?:TODO|TBD|FIXME|待補|待填)\s*(?:[:：][^）)\]】]*)?[）)\]】]|在此填入|[Ll]orem ipsum")
+GUESS = re.compile(  # 像是沒填完或程式填錯，但也可能是文案
+    r"\[[^\[\]]{2,20}\]|【\s*請?(?:填入|補上)[^】]*】|[XＸ],?[XＸ]{2,}|[○〇◯]{2,}|YYYY|MM/DD|\b(?:undefined|NaN|null)\b|^(?:TODO|FIXME)\s*[:：]|"
+    r"此處(?:放|填)|(?:^|[:：])\s*[（(]?\s*(?:待確認|待定|未定|TBA)\s*[）)]?\s*[。.]?$")
+UNCONVERTED = re.compile(r"\*\*[^*\s][^*]*\*\*|^#{1,6}\s")
+HIDING = re.compile(
+    r"display\s*:\s*none|visibility\s*:\s*hidden|(?<![\w-])opacity\s*:\s*0(?:\.0+)?\s*(?:[;!]|$)|font-size\s*:\s*[0-2](?:px)?\s*(?:[;!]|$)|"
+    r"(?<![\w-])color\s*:\s*transparent|(?:left|top|text-indent)\s*:\s*-\d{3,}|clip\s*:\s*rect|scale\(\s*0\s*\)|"
+    r"(?<![\w-])(?:max-)?height\s*:\s*0(?:px)?\s*(?:[;!]|$)", re.I)
+HEADINGS = {"h1", "h2", "h3"}
+SCHEMES = {"http", "https", "mailto", "tel", "sms", "line", "whatsapp", "tg", "webcal", "data", "geo"}  # 讀者的裝置打得開的
+DEAD = {"template", "noscript"}  # 瀏覽器不會顯示裡面的東西
+_M, _D = r"(?:1[0-2]|0?[1-9])", r"(?:3[01]|[12]\d|0?[1-9])"
+DATE = re.compile(rf"(?<![\d,.$])(?:(?:19|20)\d\d\s*[/.年-]\s*)?({_M})\s*[/月]\s*({_D})(?![\d,/.])(?:\s*日)?|"
+                  rf"(?<![\d,.$])(?:19|20)\d\d\s*[.-]\s*({_M})\s*[.-]\s*({_D})(?!\d)")
+CLOCK = re.compile(r"(?<![\d,.])(?:[01]?\d|2[0-4]):[0-5]\d(?::[0-5]\d)?(?!\d)")
+FONT_HOSTS = re.compile(r"^(https?:)?//fonts\.", re.I)
+TAIPEI = timezone(timedelta(hours=8))
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class Tag:
+    """開著的一個元素。"""
+
+    def __init__(self, name: str, a: dict) -> None:
+        self.name, self.id, self.attrs, self.style = name, a.get("id", ""), set(a), a.get("style", "")
+        self.classes = set(a.get("class", "").split())
+        self.hidden = "hidden" in a or (name == "dialog" and "open" not in a) or bool(re.search(r"display\s*:\s*none", self.style, re.I))
+        self.silent = a.get("aria-hidden") == "true"
 
 
 class Page(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.stack: list[tuple[str, str]] = []
+        self.stack: list[Tag] = []
         self.ids: list[str] = []
         self.links: list[dict] = []
         self.open_link: dict | None = None
         self.imgs: list[tuple[dict, bool]] = []
         self.texts: list[str] = []
+        self.nodes: list[tuple[str, list[Tag]]] = []  # (文字, 由外到內的元素)
         self.blocks: list[str] = [""]  # 以區塊元素為界的可見文字
+        self.pieces: list[list[str]] = [[]]  # 同一個區塊裡，以標籤為界的一段一段
         self.attr_texts: list[tuple[str, str, str]] = []  # (來源, 文字, 前面的圖片註解)
         self.assets: list[str] = []
         self.css: list[str] = []
+        self.style_blocks: list[str] = []
         self.countdowns: dict[str, dict] = {}
         self.sections: dict[str, dict] = {}
         self.scripts: list[str] = []
         self.styles = 0
         self.inline_media = False
         self.last_comment = ""
+        self.comment_used = False
+        self.comments: list[str] = []
+        self.refs: list[str] = []  # 圖片 src 以外、頁面會載入的檔案
+        self.embeds: list[str] = []  # 內嵌頁面與按鈕另外指定的網址
+        self.forms: list[dict] = []
+        self.handlers: list[str] = []
+        self.stylesheets: list[str] = []
+        self.dead: list[str] = []  # template、noscript 裡的文字
+        self.charset = self.viewport = self.title = ""
+        self.h1 = ""
+        self.quotes: Counter = Counter()
+        self.script_tags = 0
 
     def cut(self):
         if self.blocks[-1]:
             self.blocks.append("")
+            self.pieces.append([])
 
     def handle_starttag(self, tag, attrs):
         a = {k: (v or "") for k, v in attrs}
         if tag not in INLINE:
             self.cut()
-        if a.get("id"):
+        if any(e.name in DEAD for e in self.stack):
+            if tag not in VOID:
+                self.stack.append(Tag(tag, a))
+            return
+        kind = a.get("type", "").lower()
+        if a.get("id") and not any(e.name == "svg" for e in self.stack):  # 圖示重複貼上時 svg 裡的 id 會一樣，不影響頁面
             self.ids.append(a["id"])
-            if tag == "section":
-                self.sections[a["id"]] = {"body": "", "media": False}
+            if tag == "section" or a["id"] in SECTIONS:
+                self.sections[a["id"]] = {"body": "", "words": "", "media": False, "widget": False, "head": None}
             if a["id"] in ("countdown-big", "countdown-sticky"):
                 self.countdowns[a["id"]] = a
-        if tag == "a":
-            self.open_link = {"href": a.get("href", ""), "classes": set(a.get("class", "").split()), "text": ""}
-            self.links.append(self.open_link)
+        if tag == "a" or (tag == "area" and "href" in a):
+            classes = set(a.get("class", "").split())
+            link = {"href": a.get("href", ""), "classes": classes, "text": "", "anchor": bool(a.get("id") or a.get("name")),
+                    "scripted": a.get("role") == "button" or any(re.match(r"onclick$|data-|aria-controls$", key) for key in a),
+                    "off": a.get("aria-disabled", "").lower() == "true" or "disabled" in a or bool(classes & {"disabled", "cta-ended"})}
+            self.links.append(link)
+            if tag == "a":
+                self.open_link = link
+        if self.comment_used and tag != "img":
+            self.last_comment = ""
         comment = self.last_comment if IMG_COMMENT.match(self.last_comment) else ""
-        if tag == "img":
+        if tag == "img":  # 註解和圖片之間可以隔 <figure>、<picture> 這類外框
             self.imgs.append((a, bool(comment)))
-        if tag in MEDIA:
-            for _, sid in self.stack:
-                if sid in self.sections:
-                    self.sections[sid]["media"] = True
+            self.comment_used = True
+        for e in self.stack:
+            if e.id in self.sections:
+                self.sections[e.id]["media"] |= tag in MEDIA
+                self.sections[e.id]["widget"] |= any(key.startswith("data-") for key in a)  # 預約、問卷這類由外部腳本填內容的元件
         for key in ("alt", "title", "aria-label", "placeholder", "value"):
-            if a.get(key, "").strip() and (key != "value" or (tag == "input" and a.get("type") in ("button", "submit"))):
+            if a.get(key, "").strip() and (key != "value" or (tag == "input" and kind in ("button", "submit"))):
                 self.attr_texts.append((f"<{tag} {key}>", a[key], comment))
         if tag == "script" and a.get("src"):
             self.assets.append(a["src"])
+        rel = set(a.get("rel", "").lower().split())
         if tag == "link" and a.get("href"):
             self.assets.append(a["href"])
+            if "stylesheet" in rel:
+                self.stylesheets.append(a["href"])
+            if rel & {"stylesheet", "icon", "preload", "apple-touch-icon"}:
+                self.refs.append(a["href"])
+        if a.get("src") and (tag in ("script", "source", "video", "audio", "track", "embed", "iframe") or (tag == "input" and kind == "image")):
+            self.refs.append(a["src"])
+        self.refs += [a[key] for key in ("poster",) if a.get(key)]
+        self.refs += [a["data"]] if tag == "object" and a.get("data") else []
+        self.refs += [a[key] for key in ("href", "xlink:href") if tag == "image" and a.get(key)]
+        self.refs += re.findall(r"([^\s,]\S*[^\s,])(?:\s+[\d.]+[wxh])?\s*(?:,|$)", a.get("srcset", ""))
+        self.embeds += [a[key] for key in ("src", "data") if tag in ("iframe", "embed", "object") and a.get(key)]
+        self.embeds += [a["formaction"]] if a.get("formaction") else []
+        if a.get("http-equiv", "").lower() == "refresh":
+            self.embeds.append(a.get("content", "").partition("=")[2])
+        if tag == "form":
+            self.forms.append({"action": a.get("action", "").strip(), "nameless": 0, "other": a.get("method", "").lower() == "dialog",
+                               "service": bool({"data-netlify", "netlify"} & set(a))})
+        if tag in ("input", "select", "textarea") and not a.get("name") and kind not in ("submit", "button", "reset", "image") \
+                and any(e.name == "form" for e in self.stack):
+            self.forms[-1]["nameless"] += 1
+        self.handlers += [f"<{tag} {key}>" for key in a if re.match(r"on[a-z]+$", key)]
+        if tag == "meta":
+            found = re.search(r"charset=([\w-]+)", a.get("content", ""), re.I)
+            self.charset = self.charset or a.get("charset", "") or (found.group(1) if found else "")
+            if a.get("name", "").lower() == "viewport":
+                self.viewport = a.get("content", "")
+        self.script_tags += tag == "script"
+        if any(e.id == "testimonials" for e in self.stack) and not any(e.silent for e in self.stack):
+            self.quotes.update(c for c in set(a.get("class", "").split()) if re.fullmatch(r"testimonial([-_](card|item|box))?", c))
         if tag == "style":
             self.styles += 1
         if a.get("style"):
             self.css.append(a["style"])
         if "@media" in a.get("style", ""):
             self.inline_media = True
-        if tag != "img":
-            self.last_comment = ""
         if tag not in VOID:
-            self.stack.append((tag, a.get("id", "")))
+            self.stack.append(Tag(tag, a))
 
     def handle_endtag(self, tag):
         if tag not in INLINE:
@@ -1454,36 +1578,51 @@ class Page(HTMLParser):
         if tag == "a":
             self.open_link = None
         for i in range(len(self.stack) - 1, -1, -1):
-            if self.stack[i][0] == tag:
+            if self.stack[i].name == tag:
                 del self.stack[i:]
                 return
 
     def handle_comment(self, data):
         self.last_comment = data.strip()
+        self.comment_used = False
+        self.comments.append(self.last_comment)
 
     def handle_data(self, data):
-        tags = [t for t, _ in self.stack]
+        tags = {e.name for e in self.stack}
+        if tags & DEAD:
+            if data.strip() and not tags & {"script", "style"}:
+                self.dead.append(data.strip())
+            return
         if "script" in tags:
             self.scripts.append(data)
             return
         if "style" in tags:
             self.css.append(data)
+            self.style_blocks.append(data)
             return
         if "title" in tags:
             if data.strip():
                 self.attr_texts.append(("<title>", data, ""))
+                if "svg" not in tags:
+                    self.title += data.strip()
             return
         self.blocks[-1] += data
         if not data.strip():
             return
+        self.pieces[-1].append(data)
         self.last_comment = ""
         self.texts.append(data.strip())
+        self.nodes.append((data.strip(), list(self.stack)))
+        if "h1" in tags:
+            self.h1 += data.strip()
         if self.open_link is not None:
             self.open_link["text"] += data.strip()
-        if not ({"h1", "h2", "h3"} & set(tags)):
-            for _, sid in self.stack:
-                if sid in self.sections:
-                    self.sections[sid]["body"] += data.strip()
+        heading = next((e for e in self.stack if e.name in HEADINGS), None)
+        for info in [self.sections[e.id] for e in self.stack if e.id in self.sections]:
+            info["words"] += data.strip() + " "
+            info["head"] = info["head"] or heading
+            if heading is None or heading is not info["head"]:  # 第一個標題以外的都算內容，小標題做成的清單也是
+                info["body"] += data.strip() + " "
 
 
 def parse(html: str) -> Page:
@@ -1516,22 +1655,148 @@ def require_text(root: Path, name: str, errors: list[str]) -> None:
         errors.append(f"{name} 內容是空的")
 
 
-def check_common(name: str, html: str, page: Page, base: Path, root: Path, errors: list[str]) -> None:
+def local_problem(url: str, base: Path, root: Path) -> str | None:
+    """本機路徑有什麼問題；沒問題回傳 None。base 是頁面所在資料夾，root 是整個輸出資料夾。"""
+    local = unquote(re.split(r"[?#]", url)[0])
+    top = root.resolve()
+    try:
+        target = (base / local).resolve()
+        target.exists()
+    except (OSError, ValueError):  # 檔名太長或有不合法的字元，磁碟上不可能有
+        return "missing"
+    if Path(local).is_absolute() or re.match(r"^[A-Za-z][\w+.-]*:", local) or not target.is_relative_to(top):
+        return "outside"
+    if not target.exists():
+        return "missing"
+    here = top
+    for part in target.relative_to(top).parts:  # macOS 不分大小寫，上線的主機會分
+        if unicodedata.normalize("NFC", part) not in {unicodedata.normalize("NFC", n) for n in os.listdir(here)}:
+            return "case"
+        here = here / part
+    return None
+
+
+def is_remote(url: str) -> bool:
+    return bool(re.match(r"^(https?:|//|data:|blob:|about:)", url, re.I))
+
+
+def css_code(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def host_problem(url: str) -> bool:
+    """別人連不到的網域：自己的電腦、內網，或寫錯。"""
+    try:
+        host = urlsplit(url).hostname or ""
+    except ValueError:
+        return True
+    try:
+        return not ipaddress.ip_address(host).is_global
+    except ValueError:
+        return "." not in host.strip(".") or bool(re.search(r"\s|\.(local|localhost|internal|lan|test)$", host))
+
+
+def check_link(name: str, link: dict, base: Path, root: Path, errors: list[str], warnings: list[str], source: str) -> None:
+    href = link["href"].strip()
+    label = f"「{link['text'][:20]}」" if link["text"] else ""
+    if link["off"] or (link["classes"] & CTA_CLASSES and href in ("", "#")):
+        return  # 停用的按鈕不用網址；CTA 另外報
+    scheme = re.match(r"^([A-Za-z][\w+.-]*):", href)
+    if not href:
+        if link["scripted"]:
+            warnings.append(f"{name}: 連結{label}沒有網址，要靠腳本才會有反應，自己按一次確認")
+        elif link["text"] or not link["anchor"]:
+            errors.append(f"{name}: 連結{label}沒有網址")
+    elif href == "#":
+        warnings.append(f"{name}: 連結{label}仍是 #，按了不會去任何地方")
+    elif scheme and scheme.group(1).lower() not in SCHEMES:
+        errors.append(f"{name}: 連結{label}不能用這種網址，讀者打不開 {href}")
+    elif href.startswith("//") or (scheme and scheme.group(1).lower() in ("http", "https")):
+        if not re.match(r"^(https?:)?//", href, re.I) or host_problem(href):
+            errors.append(f"{name}: 連結{label}指到自己的電腦、內網，或網域寫錯，別人打不開 {href}")
+    elif scheme:
+        kind, rest = scheme.group(1).lower(), unquote(href[scheme.end():])
+        address, _, extra = rest.partition("?")
+        if kind == "mailto" and not (re.fullmatch(r"\s*[^@\s,]+@[^@\s,]+\.[^@\s,]+(\s*,\s*[^@\s,]+@[^@\s,]+\.[^@\s,]+)*\s*", address)
+                                     or (not address.strip() and extra)):
+            errors.append(f"{name}: 連結{label}的 Email 是空的或不完整 {href}")
+        if kind in ("tel", "sms") and len(re.sub(r"\D", "", address)) < 3 and not (kind == "sms" and extra):
+            errors.append(f"{name}: 連結{label}的電話是空的或不完整 {href}")
+    elif not href.startswith("#") and href not in source:
+        problem = local_problem(href, base, root)
+        if href.startswith("/"):
+            warnings.append(f"{name}: 連結{label}以 / 開頭，只有放在同一個網站才打得開 {href}")
+        elif problem == "case":
+            errors.append(f"{name}: 連結{label}的檔名大小寫和實際檔案不同 {href}")
+        elif problem == "outside":
+            warnings.append(f"{name}: 連結{label}指到輸出資料夾外面 {href}，確認上線後那裡真的有頁面")
+        elif problem:
+            errors.append(f"{name}: 連結{label}指到不存在的檔案 {href}" + ("（外部網址要以 https:// 開頭）" if re.match(r"[\w-]+(\.[\w-]+)+(/|$)", href) else ""))
+
+
+def undefined_colors(name: str, pages: list[Page], warnings: list[str]) -> None:
+    css, scripts = css_code("\n".join(c for page in pages for c in page.css)), "".join(s for page in pages for s in page.scripts)
+    unknown = set(re.findall(r"var\(\s*(--[\w-]+)\s*\)", css)) - set(re.findall(r"(--[\w-]+)\s*:", css))
+    lost = sorted(v for v in unknown if not v.startswith("--tw-") and v not in scripts)
+    if lost and all(FONT_HOSTS.match(u) for page in pages for u in page.stylesheets):
+        warnings.append(f"{name}用到沒有定義的 CSS 變數 {'、'.join(lost)}，那些樣式不會生效")
+
+
+def check_common(name: str, html: str, page: Page, base: Path, root: Path, errors: list[str], warnings: list[str],
+                 source: str = "", literal: str = "", cms: bool = False) -> None:
+    """source 是 CMS 原文；literal 是使用者給過的全部文字，裡面本來就有的字不算沒填。"""
     for found in sorted(set(PLACEHOLDER.findall(html))):
-        errors.append(f"{name}: 範本佔位符沒填 {found}")
+        if squash(found) not in squash(literal):
+            errors.append(f"{name}: 範本佔位符沒填 {found}")
+    for link in page.links:
+        check_link(name, link, base, root, errors, warnings, source)
+    given = squash(literal)
+    labels = {text for text, chain in page.nodes if any(e.name == "label" for e in chain)}  # 「請在此填入您的問題」是表單的欄位名
+    for text in dict.fromkeys([t for t in page.texts if t not in labels] + [v.strip() for where, v, _ in page.attr_texts if "placeholder" not in where]):
+        if LEFTOVER.search(text) and not (cms and squash(text) in given):
+            errors.append(f"{name}: 還有沒填完的文字「{text[:40]}」")
+        elif UNCONVERTED.search(text) or (GUESS.search(text) and not (cms and squash(text) in given)):
+            warnings.append(f"{name}: 「{text[:40]}」像是沒填完、還沒定，或記號沒轉換")
+    for text in page.texts + (page.comments if cms else []):
+        phrase = OMITTED.search(text)
+        if phrase and phrase.group(0) not in literal:
+            errors.append(f"{name}: 出現省略字樣「{phrase.group(0)}」")
+    scripted = any("submit" in code for code in page.scripts)
+    for form in page.forms:
+        if form["other"] or scripted:
+            continue
+        if form["action"] not in ("", "#"):
+            warnings.append(f"{name}: 表單會把資料送到 {form['action']}，確認是使用者給的網址")
+        elif not form["service"]:
+            warnings.append(f"{name}: 表單沒有送出的網址（action），也沒看到送出的腳本，填的資料可能不見")
+        if form["nameless"]:
+            warnings.append(f"{name}: 表單有 {form['nameless']} 個欄位沒有 name，送出時不會帶到")
+    css = css_code("\n".join(page.css))
+    loaded = page.refs + [a or b or c for a, b, c in re.findall(r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^\"')\s]+))\s*\)", css, re.I)]
+    loaded += [a or b for body in re.findall(r"image-set\(((?:[^()]|\([^()]*\))*)\)", css, re.I)
+               for a, b in re.findall(r"\"([^\"]+)\"|'([^']+)'", re.sub(r"\w+\([^()]*\)", "", body))]
+    loaded += re.findall(r"@import\s+[\"']([^\"']+)", css)
+    for url in dict.fromkeys(u.strip() for u in loaded):
+        problem = None if not url or url.startswith("#") or is_remote(url) else local_problem(url, base, root)
+        if problem:
+            why = {"outside": "在輸出資料夾外面，別人打不開", "missing": "找不到", "case": "檔名大小寫和實際檔案不同，上線後會找不到"}[problem]
+            errors.append(f"{name}: 頁面要載入的檔案{why} {url}")
     for attrs, _ in page.imgs:
         src = attrs.get("src", "").strip()
         if not src:
             errors.append(f"{name}: <img> 沒有 src")
         elif re.match(r"^(https?:|//)", src, re.I):
-            if not src.isascii():
-                errors.append(f"{name}: 圖片網址含非 ASCII 字元 {src}")
+            if cms and not src.isascii():
+                errors.append(f"{name}: 圖片網址含中文，有些 CMS 會轉壞，改用百分比編碼的網址 {src}")
+            elif "placehold.co" in src and not unquote(src).isascii():
+                errors.append(f"{name}: 佔位圖的文字要用英文，中文會變成方框 {src}")
         elif not src.lower().startswith("data:"):
-            local = unquote(re.split(r"[?#]", src)[0])
-            target = (base / local).resolve()
-            if Path(local).is_absolute() or re.match(r"^[A-Za-z][\w+.-]*:", local) or not target.is_relative_to(root.resolve()):
+            problem = local_problem(src, base, root)
+            if problem == "outside":
                 errors.append(f"{name}: 圖片指到輸出資料夾外面，別人打不開 {src}")
-            elif not target.is_file():
+            elif problem == "case":
+                errors.append(f"{name}: 圖片檔名大小寫和實際檔案不同，上線後會找不到 {src}")
+            elif problem or not (base / unquote(re.split(r"[?#]", src)[0])).is_file():
                 errors.append(f"{name}: 找不到本機圖片 {src}")
         if "alt" not in attrs:
             errors.append(f"{name}: <img> 沒有 alt（{src}）")
@@ -1566,7 +1831,109 @@ def load_answers(root: Path, errors: list[str]) -> dict:
     return data
 
 
-def check_guided(root: Path, errors: list[str], warnings: list[str]) -> None:
+def leaves(value) -> list[str]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [text for item in value for text in leaves(item)]
+    return [str(value)] if value not in (None, "") and str(value).strip() else []
+
+
+def as_list(value) -> list:
+    return value if isinstance(value, list) else [value] if value else []
+
+
+def spelled(text: str) -> str:
+    """「12.8 萬」寫成 128000，和 128,000 才比得起來。"""
+    text = re.sub(r"(?<=\d),(?=\d{3})", "", unicodedata.normalize("NFKC", text))
+    return re.sub(r"(\d+(?:\.\d+)?)\s*萬", lambda m: str(round(float(m.group(1)) * 10000)), text)
+
+
+def numbers(text: str) -> set[str]:
+    return {n.lstrip("0") or "0" for n in re.findall(r"\d+", spelled(text))}
+
+
+def money(text: str) -> set[str]:
+    """旁邊有幣別的數字。"""
+    text = spelled(text)
+    return numbers(" ".join(re.findall(r"(?:\$|NTD?|USD?)\s*(\d[\d,.]*)", text) + re.findall(r"(\d[\d,.]*)\s*(?:元|円|美金|台幣)", text)))
+
+
+def dates(text: str) -> set[tuple[int, int]]:
+    found = DATE.findall(unicodedata.normalize("NFKC", text))
+    return {(int(a or c), int(b or d)) for a, b, c, d in found}
+
+
+def amounts(text: str) -> set[str]:
+    """日期與時刻以外的數字，用來比對價格。「60 分鐘」「6 堂」「299 月繳」不是日期。"""
+    return numbers(CLOCK.sub(" ", DATE.sub(" ", unicodedata.normalize("NFKC", text)))) - {"0"}
+
+
+def plain(text: str) -> str:
+    """去掉標點與空白，比對人名、見證時不管用什麼符號隔開。"""
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text))
+
+
+def swapped_plans(plans: list, words: str) -> bool:
+    """每個方案名稱旁邊的價格是不是它自己的。兩種排法（名稱在前、價格在前）都對不上才算。"""
+    words = unicodedata.normalize("NFKC", words)
+    named = [(unicodedata.normalize("NFKC", str(p["name"])), amounts(" ".join(leaves(p.get("price")))))
+             for p in plans if isinstance(p, dict) and p.get("name") and p.get("price")]
+    spots = sorted((words.find(name), name, price) for name, price in named if price)
+    if len(spots) < 2 or spots[0][0] < 0 or len({frozenset(p) for _, _, p in spots}) < len(spots):
+        return False
+    edges = [at for at, _, _ in spots]
+    after = zip(spots, [words[a:b] for a, b in zip(edges, edges[1:] + [len(words)])])
+    before = zip(spots, [words[a:b] for a, b in zip([0] + [at + len(n) for at, n, _ in spots], edges)])
+    return not any(all(price <= numbers(part) for (_, _, price), part in side) for side in (after, before))
+
+
+def check_head(html: str, page: Page, errors: list[str], warnings: list[str]) -> None:
+    if not re.search(r"</html\s*>\s*(<!--.*?-->\s*)*$", html, re.I | re.S):
+        errors.append("index.html: 結尾沒有 </html>，檔案可能被截斷")
+    if page.charset.lower() not in ("utf-8", "utf8"):
+        errors.append(f"index.html: 要有 <meta charset=\"UTF-8\">，現在是 {page.charset or '沒有'}，中文可能變亂碼")
+    if "width=device-width" not in re.sub(r"\s", "", page.viewport.lower()):
+        errors.append("index.html: 沒有 <meta name=\"viewport\" content=\"width=device-width…\">，手機會用電腦版寬度縮小顯示")
+    warnings += [f"index.html: {what}" for what, there in (("<title> 是空的", page.title), ("沒有 <h1> 主標題", page.h1)) if not there]
+    for note in page.comments:
+        if re.search(r"\bTODO\b|\bFIXME\b|待補|待填", note):
+            warnings.append(f"index.html: 註解裡還有待辦，別人看原始碼看得到「{note[:40]}」")
+
+
+def check_facts(answers: dict, page: Page, errors: list[str], warnings: list[str]) -> None:
+    """頁面內容只能來自 answers.json。價格不同是 ERROR；其他只比有沒有原句，改寫也會列出來，由人判斷。"""
+    content = answers["content"]
+    for key in SECTIONS:
+        if key not in ("hero", "cta-final") and key in page.sections and not leaves(content.get(key)):
+            warnings.append(f"index.html: 有 #{key} 內容，但 answers.json 的 content.{key} 是空的（不能自己編，要補問並寫回）")
+    pricing = page.sections.get("pricing", {}).get("words", "")
+    for plan in as_list(content.get("pricing")):
+        price = " ".join(leaves(plan.get("price", plan) if isinstance(plan, dict) else plan))
+        want = (money(price) or amounts(price)) - {"0"}  # 0 元可以寫成免費
+        if want - numbers(pricing):
+            (warnings if want & numbers(pricing) else errors).append(
+                f"index.html: #pricing 找不到 answers.json 的價格 {'、'.join(n[:20] for n in sorted(want - numbers(pricing)))}（{' '.join(leaves(plan))[:40]}）")
+    for number in sorted(money(" ".join(page.blocks)) - numbers(" ".join(leaves(content)))):
+        warnings.append(f"index.html: 頁面的金額 {number[:20]} 不在 answers.json，確認不是寫錯")
+    if swapped_plans(as_list(content.get("pricing")), pricing):
+        warnings.append("index.html: #pricing 的方案和價格可能對錯了，對照 answers.json 再看一次")
+    quotes, cards = as_list(content.get("testimonials")), max(page.quotes.values(), default=0)
+    if quotes and "testimonials" not in page.sections:
+        warnings.append("index.html: answers.json 有見證，但頁面沒有 #testimonials")
+    if quotes and cards > len(quotes):
+        warnings.append(f"index.html: 頁面有 {cards} 則見證，answers.json 只有 {len(quotes)} 則")
+    text = plain("".join(page.texts + [value for where, value, _ in page.attr_texts if "alt" in where]))
+    values = [answers["product"].get("name")] + [content.get(k) for k in ("info", "faq", "testimonials", "speaker")]
+    pieces = [p.strip() for v in values for t in leaves(v) if not re.match(r"\s*(https?:|data:|www\.)|\S+\.(png|jpe?g|webp|svg|gif)\s*$", t, re.I)
+              for p in re.split(r"(?<!\d)[、，,／/|｜\n—–]+|[、，,／/|｜\n—–]+(?!\d)", t)]
+    lost = [p for p in dict.fromkeys(pieces) if not plain(p).isdigit() and plain(p) not in text]
+    if lost:
+        warnings.append(f"index.html: answers.json 有 {len(lost)} 處在頁面找不到原句，逐一確認是換句話說還是寫錯或漏掉："
+                        + "".join(f"「{p[:24]}」" for p in lost[:12]))
+
+
+def check_guided(root: Path, args, errors: list[str], warnings: list[str]) -> None:
     require_text(root, "design-system.md", errors)
     answers = load_answers(root, errors)
     index = root / "index.html"
@@ -1577,22 +1944,28 @@ def check_guided(root: Path, errors: list[str], warnings: list[str]) -> None:
     if html is None:
         return
     page = parse(html)
-    check_common("index.html", html, page, root, root, errors)
+    check_head(html, page, errors, warnings)
+    said = squash("\n".join(leaves(answers)))
+    check_common("index.html", html, page, root, root, errors, warnings, literal=said)
+    undefined_colors("index.html: ", [page], warnings)
+    holders = sum("placehold.co" in attrs.get("src", "") for attrs, _ in page.imgs)
+    if holders:
+        warnings.append(f"index.html: 還有 {holders} 張佔位圖，交付時要告訴使用者換掉")
     if "countdown.js 內容注入這裡" in html:
         errors.append("index.html: countdown.js 沒有注入（佔位註解還在）")
     for sid in SECTIONS:
         if sid not in page.sections:
             errors.append(f"index.html: 缺必要區塊 #{sid}")
     for sid, info in page.sections.items():
-        if not info["body"] and not info["media"]:
+        if not info["body"] and not info["media"] and not (info["widget"] and any(is_remote(u) for u in page.assets)):
             errors.append(f"index.html: 區塊 #{sid} 除了標題沒有內容")
     for dup in sorted({i for i in page.ids if page.ids.count(i) > 1}):
         errors.append(f"index.html: id 重複 {dup}")
     for link in page.links:
         href = link["href"]
-        if href.startswith("#") and len(href) > 1 and href[1:] not in page.ids:
+        if href.startswith("#") and len(href) > 1 and href != "#top" and not {href[1:], unquote(href[1:])} & set(page.ids):
             errors.append(f"index.html: 錨點 {href} 沒有對應的 id")
-        if link["classes"] & CTA_CLASSES:
+        if link["classes"] & CTA_CLASSES and not link["off"]:
             if not href.strip():
                 errors.append("index.html: CTA 連結是空的")
             elif href.strip() == "#":
@@ -1602,26 +1975,28 @@ def check_guided(root: Path, errors: list[str], warnings: list[str]) -> None:
     slug = str(answers["product"].get("slug", ""))
     if not SLUG.match(slug):
         errors.append(f"answers.json: slug 必須是小寫英數與連字號，現在是 {slug!r}")
-    text = squash("".join(page.texts))
-    title, label = answers["content"]["hero"].get("title"), answers["cta"].get("text")
-    for key, value in (("content.hero.title", title), ("cta.text", label)):
-        if not value:
-            errors.append(f"answers.json: {key} 是空的")
-        elif squash(str(value)) not in text:
-            errors.append(f"index.html: 找不到 {key} 的文字「{value}」")
-    href = str(answers["cta"].get("href", ""))
-    if not any("cta-primary" in x["classes"] and x["href"] == href and squash(x["text"]) == squash(str(label))
-               for x in page.links):
+    title, label, href = answers["content"]["hero"].get("title"), answers["cta"].get("text"), str(answers["cta"].get("href", ""))
+    errors += [f"answers.json: {key} 是空的" for key, value in (("content.hero.title", title), ("cta.text", label)) if not value]
+    if title and plain(str(title)) not in plain("".join(page.texts)):
+        errors.append(f"index.html: 找不到 content.hero.title 的文字「{title}」")
+    buttons = [x for x in page.links if "cta-primary" in x["classes"]]
+    if buttons and all(x["off"] for x in buttons):
+        warnings.append("index.html: 報名按鈕全部停用，確認是額滿或已經結束")
+    elif label and not any(x["href"] == href and plain(str(label)) in plain(x["text"]) for x in buttons):
         errors.append(f"index.html: 沒有任何 cta-primary 連結的文字與網址同時符合 answers.json（{label} → {href}）")
+    if re.match(r"https?://(www\.)?example\.(com|org|net)(/|$)", href, re.I):
+        warnings.append(f"index.html: CTA 網址是示範用的 {href}，換成真的報名網址")
     for link in page.links:
-        if link["classes"] & CTA_CLASSES and link["href"] != href:
+        if link["classes"] & CTA_CLASSES and not link["off"] and link["href"] != href:
             warnings.append(f"index.html: CTA 網址和 answers.json 不同：{link['href']}")
     if "testimonials" in page.sections and not answers["content"].get("testimonials"):
         errors.append("index.html: 有見證區塊，但 answers.json 沒有任何見證")
-    check_countdown(answers["countdown"], page, errors, warnings)
+    check_facts(answers, page, errors, warnings)
+    check_countdown(answers, page, args.ended, errors, warnings)
 
 
-def check_countdown(countdown: dict, page: Page, errors: list[str], warnings: list[str]) -> None:
+def check_countdown(answers: dict, page: Page, ended: bool, errors: list[str], warnings: list[str]) -> None:
+    countdown = answers["countdown"]
     if not countdown["enabled"]:
         if page.countdowns:
             errors.append(f"index.html: countdown 沒啟用，但頁面還有 {', '.join(page.countdowns)}")
@@ -1634,12 +2009,22 @@ def check_countdown(countdown: dict, page: Page, errors: list[str], warnings: li
     try:
         if not DEADLINE.match(deadline):
             raise ValueError
-        parsed = datetime.fromisoformat(deadline.replace("Z", "+00:00"))
-    except ValueError:
+        midnight = "T24:00" in deadline  # 當天 24:00 就是隔天 00:00；各版 Python 對 24 的處理不同，自己換算
+        parsed = datetime.fromisoformat(deadline.replace("Z", "+00:00").replace("T24:00", "T00:00")) + timedelta(days=midnight)
+        local = parsed.astimezone(TAIPEI)
+    except (ValueError, OverflowError):
         errors.append(f"answers.json: countdown.deadline 要是含時區的 ISO 8601（YYYY-MM-DDTHH:MM:SS+08:00），現在是 {deadline!r}")
     else:
         if parsed.timestamp() <= datetime.now().timestamp():
-            warnings.append(f"倒數截止時間已經過了：{deadline}")
+            (warnings if ended else errors).append(
+                f"倒數截止時間已經過了：{deadline}（活動真的結束、要保留結束後的頁面才加 --ended）")
+        if parsed.utcoffset() != timedelta(hours=8):
+            warnings.append(f"倒數時區不是 +08:00：{deadline} 等於台灣 {local:%Y-%m-%d %H:%M}，確認是不是這個時間")
+        early = [t for p in as_list(answers["content"].get("pricing")) for t in [" ".join(leaves(p))] if re.search(r"早鳥|early.?bird", t, re.I)]
+        if countdown.get("onZero") == "ended-state" and any(
+                {(d.month, d.day) for d in (local, local - timedelta(seconds=1))} & dates(t) for t in early):
+            warnings.append("倒數的日期和早鳥截止相同，但 onZero 是 ended-state：時間一到會顯示「活動已結束」並關掉所有報名按鈕；"
+                            "早鳥結束後還能用原價報名就改成 hide")
     on_zero = countdown.get("onZero")
     if on_zero not in ("hide", "ended-state"):
         errors.append("answers.json: countdown.onZero 只能是 hide 或 ended-state")
@@ -1651,102 +2036,93 @@ def check_countdown(countdown: dict, page: Page, errors: list[str], warnings: li
                 errors.append(f"index.html: #{element} 的 {name} {attrs[name]!r} 和 answers.json 不一致")
 
 
-def inline_markdown(line: str) -> str:
+HTML_TAG = re.compile(r"</?(?:a|abbr|b|big|br|center|cite|code|del|div|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|s|small|span|strike|strong|"
+                      r"sub|sup|table|tbody|td|th|thead|tr|u|ul)(?:\s+[A-Za-z_:-][\w:.-]*(?:\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s\"'>]+))?)*\s*/?>", re.I)
+LEAD = re.compile(r"^(?:\s*(?:>|#{1,6}|[-*+](?=\s)|[•●▪◦‣·‧・□■◆✓✔☑]\ufe0f?|\[[ xX]\](?=\s)))+\s*")  # 行首的引言、標題、清單記號
+NUMBER = re.compile(r"[（(]?(\d{1,3})[.．)）、]\s*(?=\D)|\[\^(\w+)\]:\s*")  # 行首的編號；「1.5 倍」不是
+STOP = r"\s<>\"'「」『』【】《》（），。、；！？：|`*"  # 原文裡網址到這些字為止
+
+
+def norm(text: str) -> str:
+    """比對文案用：去掉行首記號與空白，全形半形當成一樣；其他符號都要一致。"""
+    return re.sub(r"[\s\u200b-\u200d\u2060\ufeff\ufe0e\ufe0f]+", "", unicodedata.normalize("NFKC", LEAD.sub("", text)))
+
+
+def source_text(line: str) -> str:
+    """一行原文裡讀者看得到的字：連結留文字，拿掉圖片、HTML 標籤與成對的強調記號；落單的記號是文案本身的字。"""
     kept: list[str] = []
 
     def keep(match):
         kept.append(match.group(1))
         return f"\x00{len(kept) - 1}\x00"
 
-    line = re.sub(r"\\([!-/:-@\[-`{-~])", keep, line.rstrip().removesuffix("\\"))  # 反斜線跳脫先保護
-    line = re.sub(r"!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])", "", line)
-    line = re.sub(r"\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])", r"\1", line)
+    line = re.sub(r"`([^`]+)`|\\([!-/:-@\[-`{-~])", lambda m: keep(m) if m.group(1) else keep(re.match(r"\\(.)", m.group(0))), line)
+    line = re.sub(r"!\[\[[^\]]*\]\]|!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])", "", line)
+    line = re.sub(r"\[([^\]]*)\](\((?:[^()]|\([^()]*\))*\)|\[[^\]]*\])", r"\1", line)
     line = re.sub(r"<((?:https?://|mailto:)[^<>\s]+|[^<>\s@]+@[^<>\s]+)>", r"\1", line)
-    line = re.sub(r"</?[A-Za-z][^<>]*>", "", line)
-    line = re.sub(r"(\*\*|__|~~|`)", "", line)
-    line = re.sub(r"(?<![A-Za-z0-9*])\*(?!\s)([^*]+?)\*(?![A-Za-z0-9*])", r"\1", line)
-    line = re.sub(r"(?<!\w)_(?!\s)([^_]+?)_(?!\w)", r"\1", line)
-    line = htmllib.unescape(line)
-    return re.sub("\x00(\\d+)\x00", lambda m: kept[int(m.group(1))], line).strip()
+    line = re.sub(r"(https?://[^\s<>*\"']+)", keep, line)  # 網址裡的底線不是記號
+    line = HTML_TAG.sub("", re.sub(r"^\s*\[![\w-]+\][+-]?", "", re.sub(r"\[\^([^\]]+)\]", r"\1", line)))
+    for mark in (r"\*\*", "__", "==", "~~"):
+        line = re.sub(rf"{mark}(?=\S)(.+?)(?<=\S){mark}", r"\1", line)
+    line = re.sub(r"(?<![\w*])\*(?![\s*])([^*]+?)(?<!\s)\*(?![A-Za-z0-9*])|(?<!\w)_(?!\s)([^_]+?)_(?!\w)", lambda m: m.group(1) or m.group(2), line)
+    return re.sub("\x00(\\d+)\x00", lambda m: kept[int(m.group(1))], htmllib.unescape(line)).strip()
 
 
-def source_units(markdown: str) -> list[tuple[str, str]]:
-    """原文拆成 (文字, 保留清單編號的寫法)。表格一格一個單位。"""
+def source_units(markdown: str) -> list[tuple[str, ...]]:
+    """原文一行一個單位（表格一格一個）。第一個是原文，後面是比對時可以接受的寫法。"""
+    markdown = re.sub(r"\A---[ \t]*\n(?=[A-Za-z_-]+:).*?\n---[ \t]*\n", "", markdown, flags=re.S)  # 檔頭資料不是文案
     rows = re.sub(r"<!--.*?-->", "", markdown, flags=re.S).splitlines()
-    delimiter = re.compile(r"^\s*\|?(\s*:?-+:?\s*\|)+(\s*:?-+:?)?\s*$")
     table: set[int] = set()
     for i, row in enumerate(rows):
-        if "|" in row and delimiter.match(row) and i and "|" in rows[i - 1]:
-            table.add(i - 1)
-            j = i + 1
-            while j < len(rows) and "|" in rows[j] and rows[j].strip():
-                table.add(j)
-                j += 1
-    units: list[tuple[str, str]] = []
-    fenced = False
-    for i, raw in enumerate(rows):
-        line = raw.strip()
-        if re.match(r"^(```|~~~)", line):
-            fenced = not fenced
-            continue
-        if fenced:
-            if line:
-                units.append((line, line))
-            continue
-        number = ""
-        while True:  # 引用、清單、標題記號可以層層相疊
-            found = re.match(r"^(>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|#{1,6}(\s+|$))", line)
-            if not found or re.match(r"^([-*_])(\s*\1){2,}$", line):
-                break
-            if line[0].isdigit():
-                number = found.group(0)
-            if line[0] == "#":
-                line = re.sub(r"\s+#+$", "", line)
-            line = line[found.end():]
-        if (not line or re.match(r"^([-*_])(\s*\1){2,}$", line) or re.match(r"^(=+|-+)$", line)
-                or delimiter.match(line) and "|" in line or re.match(r"^\[[^\]]+\]:\s*\S+", line)):
-            continue
-        if i in table or line.startswith("|"):
-            cells = re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", line))
-        else:
-            cells = [line]
-        for cell in cells:
-            text = inline_markdown(cell.strip())
-            if text:
-                units.append((text, number + text))
+        if re.fullmatch(r"\s*\|?(\s*:?-+:?\s*\|)+(\s*:?-+:?)?\s*", row):
+            table |= {k for k in range(max(i - 1, 0), len(rows)) if all("|" in r for r in rows[max(i - 1, 0):k + 1])}
+    units: list[tuple[str, ...]] = []
+    code = False
+    for i, line in enumerate(rows):
+        if re.match(r"\s*(```|~~~)", line):
+            code = not code
+        elif code:
+            units += [(line.strip(), re.sub(r"\s", "", unicodedata.normalize("NFKC", line)), norm(line))] if line.strip() else []
+        elif not re.fullmatch(r"[\s|:=*_-]*|\s*\[(?!\^)[^\]]+\]:\s*\S+.*", line):  # 分隔線、連結網址的定義不是文案
+            for cell in re.split(r"(?<!\\)\|", line) if i in table or line.lstrip().startswith("|") else [line]:
+                cell = LEAD.sub("", re.sub(r"\s+#+\s*$", "", cell) if cell.lstrip().startswith("#") else cell).strip()
+                label = NUMBER.match(cell)
+                number = (label.group(1) or label.group(2)) if label else ""
+                text = source_text(cell[label.end():] if label else cell)
+                button = re.match(r"(.+?)[\s:：（(→➜-]*https?://[^\s）)]+\s*[）)]?$", text)  # 「立即報名：網址」可以做成按鈕
+                forms = [norm(source_text(cell)), norm(text), number + norm(text), number.zfill(2) + norm(text), norm(button.group(1)) if button else ""]
+                if norm(text):
+                    units.append((source_text(cell), *dict.fromkeys(f for f in forms if f)))
     return units
 
 
-def match_blocks(blocks: list[str], units: list[tuple[str, str]], allow: set[str]):
+def match_blocks(blocks: list[str], units: list[tuple[str, ...]], allow: set[str], split: dict[str, str]):
     """每段 HTML 區塊必須由完整的原文行組成（可併行、可把一行拆到相鄰區塊）。
 
+    split：同一個區塊裡欄名自成一個元素時，補上冒號的寫法（<b>時間</b>早上 → 時間:早上）。
     回傳 (原文沒有或多出次數的文字, 沒用到的原文行索引, 順序是否有變)。
     """
-    lines = [tuple({squash(u), squash(marked)}) for u, marked in units]
+    lines = [sorted(unit[1:], key=len) for unit in units]
     used = [False] * len(lines)
     extra: list[str] = []
     reordered: list[int] = []
     i, expected = 0, 0
 
     def attempt(i: int, j: int):
-        left, right, b, n = "", "", i, j
-        while not (left and left == right):
+        todo = [("", "", i, j)]  # 一行有好幾種寫法，走不通就回頭換一種
+        while todo:
+            left, right, b, n = todo.pop()
+            if left and left == right:
+                return b, n
             if len(left) <= len(right):
-                if b >= len(blocks):
-                    return None
-                left += blocks[b]
-                b += 1
-            else:
-                if n >= len(lines) or used[n]:
-                    return None
-                options = [v for v in lines[n] if left.startswith(right + v) or (right + v).startswith(left)]
-                if not options:
-                    return None
-                right += max(options, key=len)
-                n += 1
-            if not (left.startswith(right) or right.startswith(left)):
-                return None
-        return b, n
+                if right[len(left):len(left) + 1] == ":":  # 「時間：早上」拆成兩欄時，欄名後面的冒號可以不留
+                    todo.append((left + ":", right, b, n))
+                for block in {blocks[b], split.get(blocks[b], blocks[b])} if b < len(blocks) else ():
+                    if (left + block).startswith(right) or right.startswith(left + block):
+                        todo.append((left + block, right, b + 1, n))
+            elif n < len(lines) and not used[n]:
+                todo += [(left, right + v, b, n + 1) for v in lines[n] if left.startswith(right + v) or (right + v).startswith(left)]
+        return None
 
     while i < len(blocks):
         order = sorted(range(len(lines)), key=lambda j: (j < expected, j))
@@ -1769,12 +2145,28 @@ def match_blocks(blocks: list[str], units: list[tuple[str, str]], allow: set[str
     return extra, [k for k, done in enumerate(used) if not done], reordered
 
 
+def dimmed(nodes: list[tuple[str, list[Tag]]], css: str) -> list[str]:
+    """樣式可能讓讀者看不到的文字。只看選擇器最後一段，不判斷先後與權重，所以只拿來提醒。"""
+    rules = []
+    for head, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css_code(css)):
+        if HIDING.search(body) and "animation" not in body:
+            for one in head.split(";")[-1].split(","):
+                last = re.split(r"[\s>+~]+", one.strip())[-1]
+                if not re.search(r":(?!nth|first|last)", last):  # 滑過才生效的、偽元素不算
+                    rules.append(re.findall(r"[.#\[]?[\w-]+", re.sub(r":.*|=[^\]]*", "", last)))
+
+    def fits(e: Tag, tokens: list[str]) -> bool:
+        kinds = {".": e.classes, "#": {e.id}, "[": e.attrs}
+        return bool(tokens) and all(t[1:] in kinds[t[0]] if t[0] in kinds else t.lower() == e.name for t in tokens)
+    return [text for text, chain in nodes if any(HIDING.search(e.style) or any(fits(e, r) for r in rules) for e in chain)]
+
+
 def css_strings(css: str) -> list[str]:
     found = []
     for value in re.findall(r"(?<![\w-])content\s*:\s*((?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^;}\"'])+)", css):
         for double, single in re.findall(r"\"((?:\\.|[^\"\\])*)\"|'((?:\\.|[^'\\])*)'", value):
             text = re.sub(r"\\([0-9a-fA-F]{1,6})\s?", lambda m: chr(min(int(m.group(1), 16), 0x10FFFF)), double or single)
-            if any(c.isalnum() for c in text):
+            if any(c.isalpha() for c in text) or (any(c.isdigit() for c in text) and "counter" not in value):  # 編號前面補的 0 不是文案
                 found.append(re.sub(r"\\(.)", r"\1", text))
     return found
 
@@ -1858,87 +2250,334 @@ def check_cms(root: Path, args, errors: list[str], warnings: list[str]) -> None:
         warnings.extend(label + item for item in notes)
 
 
+def source_links(markdown: str) -> list[tuple[str, str]]:
+    """原文裡有名字的連結：(文字, 網址)。"""
+    text = re.sub(r"<!--.*?-->", "", markdown, flags=re.S)
+    named = {k.lower(): v for k, v in re.findall(r"^\s*\[([^\]]+)\]:\s*<?([^\s>]+)", text, re.M)}
+    text = re.sub(r"!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])", "", text)
+    found = re.findall(r"\[([^\]]*)\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)", text)
+    found += [(label, named[(key or label).lower()]) for label, key in re.findall(r"\[([^\]]+)\]\[([^\]]*)\]", text)
+              if (key or label).lower() in named]
+    found += [(re.sub(r"<[^>]*>", "", label), url) for url, label in
+              re.findall(r"<a\s[^>]*?href\s*=\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", text, re.I | re.S)]
+    return [(norm(source_text(label)), htmllib.unescape(url)) for label, url in found]
+
+
+def norm_url(url: str) -> str:
+    """同一個網址的不同寫法（編碼、http／https、結尾斜線、網域大小寫）變成一樣。"""
+    host, slash, rest = re.sub(r"^(https?:)?//", "", unquote(htmllib.unescape(url)).strip(), flags=re.I).partition("/")
+    return (host.lower() + slash + rest).rstrip("/")
+
+
+def norm_phone(number: str) -> str:
+    return re.sub(r"^8860?", "0", re.sub(r"\D", "", re.split(r"[,;#]|ext", number, flags=re.I)[0]))
+
+
+def source_addresses(source: str) -> tuple[set[str], set[str], set[str]]:
+    """原文出現過的完整網址、Email、電話。要整個相等才算，少一碼就是別的地方。"""
+    text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", htmllib.unescape(source))
+    found = re.findall(rf"(?:https?:)?//((?:[^{STOP}()]|\([^{STOP}()]*\))+)", text, re.I)
+    found += re.findall(rf"(?<![A-Za-z0-9@/.:_-])((?:[A-Za-z0-9-]+\.)+[A-Za-z]{{2,}}(?:[/?][^{STOP}()]*)?)", text)
+    found += [url for _, url in source_links(source)]
+    urls = set()
+    for url in found:  # 網址後面直接接中文或標點時，分不出到哪裡為止，兩種都收
+        urls |= {norm_url(x) for x in (url, url.rstrip(".,;:!?_~"), re.match(r"[ -~]*", url).group(0).rstrip(".,;:!?_~")) if x}
+    mails = {m.lower() for m in re.findall(r"[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z0-9-]+", text)}
+    phones = set(re.findall(r"(?<![\d-])\d{3,}(?![\d-])", text))
+    for run in re.findall(r"\+?\(?\d[\d()\-–. ]{4,}\d", unicodedata.normalize("NFKC", text)):
+        pieces = run.split()
+        phones |= {norm_phone("".join(pieces[i:j])) for i in range(len(pieces)) for j in range(i + 1, len(pieces) + 1)}
+    return urls, mails, phones
+
+
+def check_part_links(source: str, links: list[dict], embeds: list[str], ids: list[str], words: str, args,
+                     errors: list[str], warnings: list[str]) -> None:
+    """連結網址也是原文的一部分：不能換掉、拿掉，也不能多出原文沒有的網址。"""
+    urls, mails, phones = source_addresses(source)
+    allowed = {a.strip() for a in args.allow} | {norm_url(a) for a in args.allow}
+
+    def known(href: str) -> bool:
+        kind, _, rest = href.partition(":")
+        kind, address = kind.lower(), unquote(rest).split("?")[0]
+        if href in allowed or norm_url(href) in allowed or address in allowed:
+            return True
+        if kind == "mailto":
+            return all(m.strip().lower() in mails for m in address.split(","))
+        if kind in ("tel", "sms"):
+            return norm_phone(address) in phones
+        return norm_url(href) in urls if kind in ("http", "https") or href.startswith("//") else href in source
+
+    for href in [link["href"].strip() for link in links]:
+        if re.match(r"^(//|[A-Za-z][\w+.-]*:)", href) and not known(href):
+            errors.append(f"HTML 有原文沒有的網址 {href}（要和原文整個相同；使用者確認要加的用 --allow）")
+        if not args.partial and href.startswith("#") and len(href) > 1 and href != "#top" and not {href[1:], unquote(href[1:])} & set(ids):
+            errors.append(f"錨點 {href} 在所有分段裡都沒有對應的 id")
+    for url in embeds:
+        if is_remote(url) and not known(url):
+            warnings.append(f"HTML 內嵌、跳轉或送出到 {url}，原文沒有這個網址，確認是使用者要的")
+    if args.partial:
+        return
+    for label, url in dict.fromkeys(source_links(source)):
+        # 原文還沒有網址（#）或指到頁內時，連到頁面裡任何一個錨點都可以
+        same = [x for x in links if (x["href"].strip().startswith("#") if url.startswith("#") else norm_url(x["href"]) == norm_url(url))]
+        if not any(not label or label in norm(x["text"]) or norm(x["text"]) and norm(x["text"]) in label for x in same):
+            errors.append(f"原文的連結不見或被換掉：「{label[:30]}」→ {url}")
+    plain_urls = re.findall(rf"https?://(?:[^{STOP}()]|\([^{STOP}()]*\))+", re.sub(r"\]\((?:[^()]|\([^()]*\))*\)|^\s*\[[^\]]+\]:.*$", "", source, flags=re.M))
+    for url in dict.fromkeys(u.rstrip(".,;:!?") for u in plain_urls):  # 做成按鈕時網址可以不顯示，但連結要在
+        if norm(url) not in words and not any(norm_url(x["href"]) == norm_url(url) for x in links):
+            errors.append(f"原文的網址不見了，頁面沒有寫出來也沒有連結：{url}")
+
+
 def check_parts(root: Path, mode: str, parts: list[Path], args, errors: list[str], warnings: list[str]) -> None:
     source = (read(root / "source-copy.md", errors) or "") if (root / "source-copy.md").is_file() else ""
     units = source_units(source)
-    allow = {squash(a) for a in args.allow}
-    whole = allow | {squash(v) for unit in units for v in unit}
+    allow = {norm(a) for a in args.allow}
+    whole = allow | {form for unit in units for form in unit[1:]}
+    split: dict[str, str] = {}
+    raw: dict[str, str] = {}  # 比對用的字 → 頁面上的原字，報錯時給人看
     blocks: list[str] = []
+    links: list[dict] = []
+    embeds: list[str] = []
+    nodes: list[tuple[str, list[Tag]]] = []
+    sheets: list[str] = []
+    ids: list[str] = []
+    images: set[str] = set()
+    pages: list[Page] = []
     styles = 0
     for part in parts:
         html = read(part, errors)
         if html is None:
             continue
         page = parse(html)
-        check_common(part.name, html, page, part.parent, root, errors)
+        check_common(part.name, html, page, part.parent, root, errors, warnings, source, source, cms=True)
         styles += page.styles
-        own = [squash(b) for b in page.blocks if squash(b)]
+        links += page.links
+        embeds += page.embeds
+        nodes += page.nodes
+        sheets += page.style_blocks
+        ids += page.ids
+        images |= {tag for note in page.comments for tag in re.findall(r"\[IMG-[A-Za-z0-9-]+\]", note)}
+        for text, chain in page.nodes:
+            if any(e.hidden for e in chain):
+                errors.append(f"{part.name}: 文案被藏起來，讀者看不到「{text[:40]}」")
+        for text in page.dead:
+            errors.append(f"{part.name}: 文案放在 <template> 或 <noscript>，讀者看不到「{text[:40]}」")
+        if page.script_tags:
+            errors.append(f"{part.name}: CMS 模式不可以有 <script>，多數 CMS 會擋掉")
+        for where in dict.fromkeys(page.handlers):
+            errors.append(f"{part.name}: CMS 模式不可以有事件屬性 {where}")
+        for url in page.stylesheets:
+            if mode == "inline" or not FONT_HOSTS.match(url):
+                errors.append(f"{part.name}: 不可以用外部樣式表 {url}（embedded 寫進 <style>，inline 寫在元素上；embedded 只允許字型）")
+        own = [norm(b) for b in page.blocks if norm(b)]
+        raw.update((norm(b), b.strip()) for b in page.blocks)
+        split.update((norm(b), norm(p[0]) + ":" + norm("".join(p[1:]))) for b, p in zip(page.blocks, page.pieces) if len(p) > 1)
         blocks.extend(own)
+        pages.append(page)
         if not own and not page.imgs:
             errors.append(f"{part.name}: 沒有任何文案或圖片，是空的")
         css = "\n".join(page.css)
-        assets = page.assets + re.findall(r"@import\s+(?:url\()?\s*[\"']?([^\"')\s;]+)", css)
+        imports = re.findall(r"@import\s+(?:url\()?\s*[\"']?([^\"')\s;]+)", css_code(css), re.I)
+        for url in imports:
+            if is_remote(url) and not FONT_HOSTS.match(url):
+                errors.append(f"{part.name}: 不可以用 @import 載入外部樣式 {url}（只允許字型）")
+        assets = page.assets + imports
         if any(FRAMEWORKS.search(url) for url in assets):
             errors.append(f"{part.name}: CMS 模式不可以用 CSS framework")
         if "```" in html:
             errors.append(f"{part.name}: HTML 裡有 Markdown code fence")
-        for phrase in SKIP_PHRASES:
-            if phrase in html and phrase not in source:
-                errors.append(f"{part.name}: 出現省略字樣「{phrase}」")
         for attrs, commented in page.imgs:
             if not commented:
                 errors.append(f"{part.name}: 圖片前缺 <!-- [IMG-Name] | ratio | role --> 註解（{attrs.get('src', '')}）")
         hidden = page.attr_texts + [("CSS content", s, "") for s in css_strings(css)]
         for where, value, comment in hidden:
-            ok = set(whole)
-            if comment:  # alt 可以照圖片註解寫：名稱、角色，或「<名稱> visual」
-                name, _, role = [c.strip() for c in comment.split("|", 2)]
-                short = name.strip("[]").removeprefix("IMG-")
-                ok |= {squash(x) for x in (role, name, name.strip("[]"), f"{short} visual")}
-            if squash(value) and squash(value) not in ok:
+            # alt 可以照圖片註解寫：名稱、角色，或「<名稱> visual」
+            noted = comment and norm(value).removesuffix("visual") in norm(comment)
+            if norm(value) and norm(value) not in whole and not noted:
                 errors.append(f"{part.name}: {where} 有原文沒有的文字：「{value.strip()[:60]}」")
         if mode == "inline" and (page.styles or page.inline_media):
             errors.append(f"{part.name}: inline 模式不可以有 <style> 或 @media")
     if mode == "embedded" and not styles:
         errors.append("embedded 模式找不到任何 <style>")
+    undefined_colors("inline 模式沒有 :root，要直接寫色碼；" if mode == "inline" else "", pages, warnings)
+    faint = dict.fromkeys(dimmed(nodes, "\n".join(sheets)))
+    if faint:
+        warnings.append(f"有 {len(faint)} 段文案可能被樣式藏起來，確認讀者看得到或打得開：" + "".join(f"「{t[:20]}」" for t in list(faint)[:6]))
+    check_part_links(source, links, embeds, ids, "".join(blocks), args, errors, warnings)
+    if not args.partial and (root / "layout-plan.md").is_file():
+        planned = re.findall(r"\[IMG-[A-Za-z0-9-]+\]", read(root / "layout-plan.md", []) or "")
+        for tag in dict.fromkeys(planned):
+            if tag not in images:
+                errors.append(f"layout-plan.md 有 {tag}，但 HTML 沒有這張圖")
     if not units:
         errors.append("source-copy.md 沒有可比對的文案")
         return
-    extra, unused, reordered = match_blocks(blocks, units, allow)
+    extra, unused, reordered = match_blocks(blocks, units, allow, split)
     for block in extra:
-        errors.append(f"HTML 有原文沒有的文字，或出現次數比原文多：「{block[:60]}」（使用者確認要加的用 --allow）")
+        errors.append(f"HTML 有原文沒有的文字，或出現次數比原文多：「{raw.get(block, block)[:60]}」（使用者確認要加的用 --allow）")
     if args.partial:
         warnings.append("--partial：只查了多寫的文字，沒有查原文是否全部放進來")
         return
     for k in unused:
+        if re.fullmatch(r"https?://\S+", units[k][0]):  # 單獨一行的網址做成按鈕了；不見的上面會報
+            continue
         errors.append(f"原文遺漏或被改寫：「{units[k][0][:60]}」")
     for k in reordered:
         warnings.append(f"順序和原文不同（要使用者同意）：「{units[k][0][:40]}」")
 
 
-MEASURE = """() => {
-  const vw = document.documentElement.clientWidth, bad = [];
-  const scroller = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-    if (['auto','scroll'].includes(getComputedStyle(p).overflowX)) return true; } return false; };
-  for (const el of document.body.querySelectorAll('*')) {
-    if (['SCRIPT','STYLE'].includes(el.tagName)) continue;
-    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    if (!r.width || cs.visibility === 'hidden') continue;
-    const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-    const range = document.createRange(); range.selectNodeContents(el);
-    const right = own ? Math.max(r.right, range.getBoundingClientRect().right) : r.right;
-    const clipped = own && ['hidden','clip'].includes(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
-    if (((right > vw + 1 || r.left < -1) && !scroller(el)) || clipped)
-      bad.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '「' + el.textContent.trim().slice(0, 24) + '」');
+# 量測前先讓頁面停在讀者看到的樣子：捲過整頁觸發浮現、載入延後的圖、把 CSS 動畫播完。
+# 捲的時候記下哪些區塊看得到內容（有些頁面捲過去又會收起來）。
+SETTLE = """async ids => {
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const drawn = () => Promise.race([pause(500), new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))]);  // 等真的畫出來，機器忙時才不會漏掉
+  const finish = () => document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });
+  const seen = new Set(), alive = id => {  // 第一個標題以外有看得到的字或圖
+    const box = document.getElementById(id);
+    if (!box) return false;
+    if (getComputedStyle(box).display !== 'contents' && box.getBoundingClientRect().height < 2) return false;
+    const clear = (e, r) => r.width > 2 && r.height > 2 && e.checkVisibility({opacityProperty: true, visibilityProperty: true});
+    if ([...box.querySelectorAll('img,video,iframe,svg,canvas,object,embed')].some(e => clear(e, e.getBoundingClientRect()))) return true;
+    const head = box.querySelector('h1,h2,h3'), walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), range = document.createRange();
+    for (let n; (n = walk.nextNode());) {
+      const e = n.parentElement;
+      if (!n.textContent.trim() || (head && head.contains(e)) || e.closest('script,style')) continue;
+      range.selectNodeContents(n);
+      if (clear(e, range.getBoundingClientRect())) return true;
+    }
+    return false;
+  };
+  window.__pageCheck = {ids, seen, alive};
+  const images = [...document.images];
+  images.forEach(i => { i.loading = 'eager'; });
+  for (let y = 0, left = 80; y < document.documentElement.scrollHeight && left--; y += innerHeight * 0.8) {
+    scrollTo({top: y, behavior: 'instant'}); await drawn(); await pause(30); finish();
+    ids.filter(alive).forEach(id => seen.add(id));
   }
-  const size = s => { const e = document.querySelector(s); return e ? parseFloat(getComputedStyle(e).fontSize) : 0; };
-  const family = getComputedStyle(document.body).fontFamily.split(',')[0].trim();
-  return { bad: bad.slice(0, 8), overflow: document.documentElement.scrollWidth - vw,
+  await Promise.race([pause(8000), Promise.all(images.map(i => i.complete || new Promise(r => { i.addEventListener('load', r); i.addEventListener('error', r); })))]);
+  scrollTo({top: 0, behavior: 'instant'});
+  for (let i = 0; i < 3; i++) { await drawn(); await pause(30); finish(); }
+}"""
+
+# 量一次版面。wide、cut_text、gone、blank 是確定錯的；edge、dim、drift、cover、faint 只拿來提醒
+MEASURE = """() => {
+  const root = document.documentElement, vw = root.clientWidth, style = e => getComputedStyle(e), all = [...document.body.querySelectorAll('*')];
+  const clips = e => style(e).overflowX !== 'visible', locked = [root, document.body].some(e => ['hidden', 'clip'].includes(style(e).overflowX));
+  const inside = (el, test) => { for (let p = el.parentElement; p && p !== document.body && p !== root; p = p.parentElement) if (test(p)) return true; return false; };
+  const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '「' + (e.textContent.trim().slice(0, 24) || String(e.getAttribute('src') || e.className).slice(-32)) + '」';
+  const shut = [...document.querySelectorAll('details:not([open])')];
+  shut.forEach(d => { d.open = true; });  // 收合的答案也要量，量完再收回去
+  const overflow = locked ? 0 : root.scrollWidth - vw, wide = [], cutText = [], edge = [];
+  // 標題、價格、報名按鈕被外框裁掉是確定錯的；其他文字，或看起來是輪播、跑馬燈的（一排同類的東西放在會動、會吸附的容器裡），只提醒
+  const vital = e => e.closest('h1,h2,h3,.cta-primary,.nav-cta,.cta-compact') || /[$＄]\\s*\\d|\\d\\s*元/.test(e.textContent);
+  const moving = (e, stop) => {
+    for (; e !== stop; e = e.parentElement) {
+      if ([...e.parentElement.children].filter(c => c.tagName === e.tagName && c.className === e.className).length < 2) continue;
+      for (let p = e.parentElement; ; p = p.parentElement) { const c = style(p);
+        if (c.transform !== 'none' || c.scrollSnapType !== 'none' || c.animationName !== 'none' || parseFloat(c.transitionDuration) > 0) return true;
+        if (p === stop) break; }
+    }
+    return false;
+  };
+  for (const el of all) {
+    const r = el.getBoundingClientRect(), s = style(el), own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    if (r.width <= 2 || r.right <= 0 || s.visibility === 'hidden' || ['SCRIPT', 'STYLE'].includes(el.tagName)) continue;
+    const range = document.createRange(); range.selectNodeContents(el); const t = range.getBoundingClientRect(), right = own && !clips(el) ? Math.max(r.right, t.right) : r.right;
+    if (overflow > 1 && right > vw + 1 && !inside(el, clips)) wide.push([right, el]);
+    if (!own || el.closest('[aria-hidden="true"]') || !el.checkVisibility({opacityProperty: true})) continue;
+    if (((locked && t.left < vw && right > vw + 1) || t.left < -1) && t.right > 1 && !clips(el) && !inside(el, clips)) edge.push(name(el));
+    for (let p = el; p && p !== document.body; p = p.parentElement) {
+      const c = style(p), b = p.getBoundingClientRect(), rolls = v => /auto|scroll/.test(v), half = parseFloat(s.fontSize) / 2;
+      if (c.overflowX !== 'visible' || c.overflowY !== 'visible') {
+        if (b.width <= 2 || b.height <= 2) break;  // 收合的面板、只給螢幕閱讀器的文字
+        const beside = !rolls(c.overflowX) && c.textOverflow !== 'ellipsis' && (t.right > b.right + 1 || t.left < b.left - 1);
+        const below = !rolls(c.overflowY) && c.webkitLineClamp === 'none' && (t.bottom > b.bottom + half || t.top < b.top - half);
+        if (beside || below) { (vital(el) && !moving(el, p) ? cutText : edge).push(name(el)); break; }
+        if (rolls(c.overflowX) || rolls(c.overflowY)) break;
+      }
+      if (c.position === 'fixed') break;
+    }
+  }
+  const culprits = wide.filter(([, e]) => !wide.some(([, o]) => o !== e && e.contains(o))).sort((a, b) => b[0] - a[0]).map(([, e]) => name(e));  // 最裡面、凸出最多的
+
+  // 對比：底色不確定（漸層、圖片、疊在別的圖層上、描邊字）只計數，停用與裝飾的字不判
+  const ctx = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true});
+  const rgba = c => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const lum = c => { const v = c.slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const pinned = e => /fixed|sticky/.test(style(e).position), painted = s => s.backgroundImage !== 'none' || rgba(s.backgroundColor)[3] > 0;
+  const layers = all.filter(e => (/^(IMG|VIDEO|CANVAS|IFRAME)$/.test(e.tagName) || painted(style(e))) && !pinned(e) && !inside(e, pinned))
+    .map(e => [e, e.getBoundingClientRect()]);
+  const faint = new Map(); let skipped = 0;
+  for (const el of all) {
+    const text = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), r = el.getBoundingClientRect(), s = style(el);
+    if (!/[\\p{L}\\p{N}]/u.test(text) || r.width <= 2 || r.height <= 2 || r.right <= 0 || s.visibility === 'hidden') continue;
+    if (/^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName) || el.closest('[aria-disabled="true"],[disabled],[aria-hidden="true"],svg')) continue;
+    let alpha = 1, unknown = s.webkitBackgroundClip === 'text' || parseFloat(s.webkitTextStrokeWidth) > 0; const stack = [];
+    for (let p = el; p; p = p.parentElement) { const c = style(p); alpha *= parseFloat(c.opacity);
+      if (stack.length && stack[stack.length - 1][3] === 1) continue;
+      unknown = unknown || c.backgroundImage !== 'none' || ['::before', '::after'].some(q => { const d = getComputedStyle(p, q);
+        return d.content !== 'none' && d.position === 'absolute' && painted(d); });
+      stack.push(rgba(c.backgroundColor)); }
+    if (!alpha) continue;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (unknown || layers.some(([e, b]) => !e.contains(el) && !el.contains(e) && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)) { skipped++; continue; }
+    const back = stack.reverse().reduce((b, c) => over(c, b), [255, 255, 255, 1]), fore = rgba(s.webkitTextFillColor || s.color); fore[3] *= alpha;
+    const [hi, lo] = [lum(over(fore, back)), lum(back)].sort((a, b) => b - a), ratio = Math.floor((hi + 0.05) / (lo + 0.05) * 100) / 100;
+    const size = parseFloat(s.fontSize), need = size >= 24 || (size >= 18.66 && s.fontWeight >= 700) ? 3 : 4.5, key = [s.color, back.map(Math.round), need].join();
+    if (ratio < need && !faint.has(key)) faint.set(key, text.slice(0, 16) + ' ' + ratio);
+  }
+
+  const {ids, seen, alive} = window.__pageCheck, box = id => document.getElementById(id);
+  const off = e => { for (; e; e = e.parentElement) if (style(e).display === 'none') return true; return false; };
+  const tab = id => box(id) && (box(id).closest('[role="tabpanel"]') || document.querySelector(`[aria-controls~="${id}"]`));  // 分頁籤裡沒打開的那幾頁
+  const gone = ids.filter(id => !tab(id) && (!box(id) || off(box(id)))), dim = ids.filter(id => !gone.includes(id) && !tab(id) && !seen.has(id) && !alive(id));
+  const clock = document.querySelector('#countdown-big[data-deadline], #countdown-sticky[data-deadline]');
+  const left = clock ? new Date(clock.dataset.deadline) - Date.now() : 0, time = document.querySelector('#countdown-sticky .time');
+  const units = [...document.querySelectorAll('#countdown-big [data-unit]')], unit = n => parseInt((units.find(u => u.dataset.unit === n) || {}).textContent, 10);
+  const total = unit('days') * 1440 + unit('hours') * 60 + unit('mins');
+  const blank = left > 60000 && ((units.length > 0 && units.every(u => !+u.textContent)) || (time !== null && !time.textContent.trim()));
+  let cover = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+  while (cover && !(style(cover).position === 'fixed' && cover.offsetWidth >= innerWidth * 0.9 && cover.offsetHeight >= innerHeight * 0.9)) cover = cover.parentElement;
+  const size = q => { const e = document.querySelector(q); return e ? parseFloat(style(e).fontSize) : 0; };
+  shut.forEach(d => { d.open = false; });
+  const family = style(document.body).fontFamily.split(',')[0].trim();
+  return { overflow, wide: culprits, cut_text: cutText, gone, blank: blank ? ['倒數'] : [], edge, dim, faint: [...faint.values()], skipped,
+    drift: !blank && left > 60000 && Math.abs(total - left / 60000) > 2 ? ['倒數'] : [], cover: cover ? [name(cover)] : [],
     h1: size('h1'), body: size('body'), text: document.body.innerText.trim().length,
-    broken: [...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute('src')),
-    family, fontOk: document.fonts.check('16px ' + family, '測A') &&
+    broken: [...document.images].filter(i => i.getAttribute('src') && !i.naturalWidth).map(i => i.getAttribute('src')),
+    family, font_ok: document.fonts.check('16px ' + family, '測A') &&
       [...document.fonts].some(f => f.family.replace(/"/g, '') === family.replace(/"/g, '') && f.status === 'loaded') };
 }"""
+
+
+def watch(tab) -> dict[str, list[str]]:
+    """記下頁面的腳本錯誤與外部檔案狀況。"""
+    seen: dict[str, list[str]] = {"crashes": [], "online": [], "lost": [], "refused": []}
+    needed = ("script", "stylesheet")
+    tab.on("pageerror", lambda e: seen["crashes"].append(str(e)))
+    tab.on("request", lambda r: seen["online"].append(r.url) if is_remote(r.url) and not r.url.startswith("data:") else None)
+    tab.on("requestfailed", lambda r: seen["lost"].append(r.url) if r.resource_type in needed
+           and is_remote(r.url) and not FONT_HOSTS.match(r.url) else None)
+    tab.on("response", lambda r: seen["refused"].append(f"{r.status} {r.url}") if r.status >= 400
+           and r.request.resource_type in needed else None)
+    return seen
+
+
+MOVING = ("wide", "cut_text", "gone", "blank", "edge", "dim", "faint", "drift", "cover")  # 會隨動畫改變的項目
+
+
+RECHECK_MS = 1500  # 有疑問時隔這麼久再量一次
+
+
+def steady(first: dict, second: dict) -> dict:
+    """隔一陣子重量，兩次完全一樣（對比連數字都一樣）才算；還在動的不報，同一頁每次跑結果才會相同。"""
+    for key in MOVING:
+        second[key] = [item for item in second[key] if item in first[key]]
+    second["overflow"] = min(first["overflow"], second["overflow"])
+    return second
 
 
 def render(files: list[Path], shots: Path, errors: list[str], warnings: list[str]) -> bool:
@@ -1962,40 +2601,96 @@ def render(files: list[Path], shots: Path, errors: list[str], warnings: list[str
         except Error as exc:
             print(f"UNVERIFIED 開不了瀏覽器：{str(exc).splitlines()[0]}")
             return False
+        complete = True
         for path in files:
-            for label, width, height in (("desktop", 1280, 800), ("mobile", 375, 812)):
+            static = parse(read(path, []) or "")  # HTML 裡就沒有內容的區塊另外報，這裡只看「有寫卻看不到」的
+            expected = [sid for sid in SECTIONS if (found := static.sections.get(sid)) and (found["body"] or found["media"])]
+            views = []
+            for label, width, height in (("desktop", 1280, 800), ("tablet", 768, 1024), ("mobile", 375, 812)):
                 tab = browser.new_page(viewport={"width": width, "height": height})
-                try:
-                    crashes: list[str] = []
-                    tab.on("pageerror", lambda e: crashes.append(str(e)))
-                    tab.goto(path.resolve().as_uri(), wait_until="load", timeout=30000)
+                views.append({"where": f"{path.name} {label}({width}px)", "shot": shots / f"{path.stem}-{label}.png", "tab": tab, "seen": watch(tab)})
+
+            def each(todo, step) -> list[dict]:
+                """對每種寬度做一步；開不了的報錯並拿掉。三種寬度一起往下走，等待的時間就重疊。"""
+                done = []
+                for view in todo:
                     try:
-                        tab.wait_for_load_state("networkidle", timeout=10000)
-                    except Error:
-                        warnings.append(f"{path.name} {label}: 網路資源 10 秒內沒有載完")
-                    tab.evaluate("document.fonts.ready.then(() => true)")
-                    m = tab.evaluate(MEASURE)
-                    shot = shots / f"{path.stem}-{label}.png"
-                    tab.screenshot(path=str(shot), full_page=True)
-                    print(f"SHOT {shot}")
-                except (Error, OSError) as exc:
-                    errors.append(f"{path.name} {label}: 開頁失敗 {str(exc).splitlines()[0]}")
-                    continue
-                finally:
-                    tab.close()
-                where = f"{path.name} {label}({width}px)"
-                errors.extend(f"{where}: 頁面腳本錯誤 {c}" for c in crashes)
+                        step(view)
+                        done.append(view)
+                    except (Error, OSError) as exc:
+                        errors.append(f"{view['where']}: 開頁失敗 {str(exc).splitlines()[0]}")
+                        view["tab"].close()
+                return done
+
+            def load(view):
+                view["tab"].goto(path.resolve().as_uri(), wait_until="load", timeout=30000)
+                try:
+                    if view["seen"]["online"]:  # 沒有連外的頁面，load 完就是全部載完
+                        view["tab"].wait_for_load_state("networkidle", timeout=10000)
+                except Error:
+                    warnings.append(f"{view['where']}: 網路資源 10 秒內沒有載完")
+                view["tab"].evaluate("document.fonts.ready.then(() => true)")
+                view["tab"].evaluate(f"ids => {{ window.__pageCheckReady = ({SETTLE})(ids); }}", expected)
+
+            def measure(view):
+                view["tab"].evaluate("window.__pageCheckReady")
+                view["m"] = view["tab"].evaluate(MEASURE)
+
+            def again(view):
+                view["m"] = steady(view["m"], view["tab"].evaluate(MEASURE))
+
+            def capture(view):
+                view["tab"].screenshot(path=str(view["shot"]), full_page=True)
+                print(f"SHOT {view['shot']}")
+                view["tab"].close()
+
+            views = each(each(views, load), measure)
+            doubtful = [v for v in views if v["m"]["overflow"] > 1 or any(v["m"][key] for key in MOVING)]
+            if doubtful:
+                doubtful[0]["tab"].wait_for_timeout(RECHECK_MS)
+                each(doubtful, again)
+            notes: dict[str, list[str]] = {}  # 同一件事三種寬度併成一行
+            for view in each(views, capture):
+                where, m, seen = view["where"], view["m"], view["seen"]
+                errors.extend(f"{where}: 頁面腳本錯誤 {c}" for c in seen["crashes"])
+                errors.extend(f"{where}: 外部檔案的網址有誤 {r}" for r in seen["refused"])
+                if seen["lost"]:
+                    print(f"UNVERIFIED {where}: 外部腳本或樣式載不到，量到的版面不準：{' '.join(dict.fromkeys(seen['lost']))}")
+                    complete = False
                 if not m["text"]:
                     errors.append(f"{where}: 畫面是空的")
-                if m["overflow"] > 1 or m["bad"]:
-                    errors.append(f"{where}: 內容超出畫面 {m['overflow']}px {' '.join(m['bad'])}")
+                if m["overflow"] > 1:
+                    errors.append(f"{where}: 內容超出畫面 {m['overflow']}px，撐寬的是 {'、'.join(m['wide'][:3])}")
                 if m["h1"] and m["h1"] <= m["body"]:
                     errors.append(f"{where}: h1 字級 {m['h1']}px 沒有大於內文，標題樣式被蓋掉")
+                errors.extend(f"{where}: 標題、價格或按鈕被外框裁掉 {item}" for item in m["cut_text"][:6])
+                errors.extend(f"{where}: 必要區塊 #{sid} 沒有顯示（display:none）" for sid in m["gone"])
+                errors.extend(f"{where}: 倒數沒有啟動，數字是空的（腳本要放在倒數元件後面）" for _ in m["blank"])
                 errors.extend(f"{where}: 圖片載不出來 {src}" for src in m["broken"])
-                if not m["fontOk"]:
-                    warnings.append(f"{where}: 指定字型 {m['family']} 沒有以網頁字型載入，截圖可能是替代字型")
+                for key, note in (("dim", "區塊裡看不到內容"), ("edge", "有字超出畫面邊緣或被外框裁掉"), ("faint", "文字和底色對比不足（一般字要 4.5，大字要 3）"),
+                                  ("drift", "倒數的數字和截止時間對不上"), ("cover", "有一層蓋住整個畫面")):
+                    notes.setdefault(note, []).extend(m[key])
+                if m["skipped"]:
+                    notes.setdefault("有文字在漸層、圖片或疊起來的圖層上，沒有判斷對比", []).append(f"{m['skipped']} 段")
+                if not m["font_ok"]:
+                    notes.setdefault("指定字型沒有以網頁字型載入，截圖可能是替代字型", []).append(m["family"])
+            for note, items in notes.items():
+                if items:
+                    warnings.append(f"{path.name}: {note}，看截圖確認：{'、'.join(list(dict.fromkeys(items))[:8])}")
         browser.close()
-    return True
+    return complete
+
+
+def let_through(allow: list[str], errors: list[str]) -> list[str]:
+    """引導模式的逐條放行：--allow 的字要剛好對到一種錯誤；印出放行了什麼，沒對到也講。"""
+    for text in allow:
+        hits = [e for e in errors if text.strip() and text in e]
+        if len({re.sub(r"(desktop|tablet|mobile)\(\d+px\)", "", e) for e in hits}) == 1:
+            print("\n".join(f"ALLOW {e}" for e in hits))
+            errors = [e for e in errors if e not in hits]
+        else:
+            print(f"WARN --allow「{text}」" + (f"對到 {len(hits)} 條，寫完整一點" if hits else "沒有對到任何錯誤"))
+    return errors
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2005,8 +2700,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cms-mode", choices=["embedded", "inline", "both"],
                         help="CMS 輸出模式；兩版都做用 both（分段分在 cms-html/embedded/ 與 inline/）")
     parser.add_argument("--partial", action="store_true", help="CMS 分段還沒做完：不要求原文全部出現")
-    parser.add_argument("--allow", action="append", default=[], help="使用者確認可以加的原文以外文字，可重複")
-    parser.add_argument("--render", action="store_true", help="用本機瀏覽器量桌面與手機版面並截圖（只限引導模式）")
+    parser.add_argument("--allow", action="append", default=[],
+                        help="使用者確認可以的，可重複。CMS 模式：原文以外的文字或網址；引導模式：要放行的那一條 ERROR 裡的字")
+    parser.add_argument("--ended", action="store_true", help="活動已經結束，要保留結束後的頁面：倒數過期只提醒")
+    parser.add_argument("--render", action="store_true", help="用本機瀏覽器量桌面、平板與手機版面、文字對比並截圖（只限引導模式）")
     parser.add_argument("--shots", type=Path, help="截圖資料夾；預設是系統暫存資料夾")
     args = parser.parse_args(argv)
     root = args.folder
@@ -2020,10 +2717,11 @@ def main(argv: list[str] | None = None) -> int:
     warnings: list[str] = []
     verified = True
     if mode == "guided":
-        check_guided(root, errors, warnings)
+        check_guided(root, args, errors, warnings)
         if args.render and (root / "index.html").is_file():
             shots = args.shots or Path(tempfile.mkdtemp(prefix="landing-page-shots-"))
             verified = render([root / "index.html"], shots, errors, warnings)
+        errors = let_through(args.allow, errors)
     else:
         check_cms(root, args, errors, warnings)
         if args.render:
@@ -2066,8 +2764,10 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     :root {
       --color-primary: {{colors.primary}};
       --color-cta: {{colors.cta}};
+      --color-cta-text: {{colors.ctaText}}; /* 按鈕上的字，和 cta 的對比要 4.5 以上 */
       --color-text: {{colors.text}};
       --color-bg: {{colors.bg}};
+      --color-card: {{colors.card}}; /* 價格卡、見證卡的底 */
       --color-muted: {{colors.muted}};
       --color-border: {{colors.border}};
       --font-headline: {{fonts.headline}};
@@ -2080,6 +2780,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     /* Tailwind CDN 的 preflight 會在這個 style 之後注入並把標題字級歸零，
        所以元素樣式一律加父層選擇器提高優先序。 */
     html { scroll-behavior: smooth; }
+    *, *::before, *::after { box-sizing: border-box; }
     html body {
       font-family: var(--font-body);
       color: var(--color-text);
@@ -2108,14 +2809,14 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     .site-nav .nav-links { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.95rem; }
     .nav-links a { color: var(--color-text); text-decoration: none; }
     .nav-cta {
-      background: var(--color-cta); color: #fff; padding: 0.4rem 1rem;
+      background: var(--color-cta); color: var(--color-cta-text); padding: 0.4rem 1rem;
       border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap;
     }
     @media (max-width: 767px) {
       .site-nav .nav-links { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 1rem; }
     }
     body:has(#countdown-sticky) { padding-bottom: 5rem; }
-    a.cta-ended { background: #9a9a9a !important; cursor: default; pointer-events: none; box-shadow: none; transform: none; }
+    .cta-ended { background: #9a9a9a !important; cursor: default; pointer-events: none; box-shadow: none; transform: none; }
 
     .container-tight { max-width: 672px; margin: 0 auto; padding: 0 1.5rem; }
     .container-wide { max-width: 896px; margin: 0 auto; padding: 0 1.5rem; }
@@ -2127,7 +2828,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     .cta-primary {
       display: inline-block;
       background: var(--color-cta);
-      color: #fff;
+      color: var(--color-cta-text);
       padding: 1rem 2rem;
       border-radius: 8px;
       font-weight: 600;
@@ -2148,7 +2849,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
       font-variant-numeric: tabular-nums;
     }
     #countdown-big .unit {
-      background: rgba(0, 0, 0, 0.04);
+      background: var(--color-card);
       border: 1px solid var(--color-border);
       padding: 12px 16px;
       border-radius: 8px;
@@ -2165,7 +2866,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
       left: 0;
       right: 0;
       background: var(--color-text);
-      color: #fff;
+      color: var(--color-bg);
       padding: 0.75rem 1.5rem;
       display: flex;
       justify-content: space-between;
@@ -2179,7 +2880,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     #countdown-sticky.visible { transform: translateY(0); }
     #countdown-sticky .cta-compact {
       background: var(--color-cta);
-      color: #fff;
+      color: var(--color-cta-text);
       padding: 0.5rem 1.25rem;
       border-radius: 6px;
       font-weight: 600;
@@ -2190,6 +2891,8 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     }
     #countdown-sticky .cta-compact:hover { opacity: 0.9; }
     @media (max-width: 640px) {
+      #countdown-big { gap: 8px; }
+      #countdown-big .unit { padding: 12px 8px; }
       #countdown-sticky { padding: 0.5rem 1rem; font-size: 0.85rem; }
       #countdown-sticky .cta-compact { padding: 0.4rem 0.9rem; font-size: 0.85rem; }
     }
@@ -2201,7 +2904,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     .info-label { font-weight: 600; min-width: 140px; }
 
     .pricing-card {
-      background: #fff;
+      background: var(--color-card);
       border: 1px solid var(--color-border);
       border-radius: 12px;
       padding: 2rem;
@@ -2215,7 +2918,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     .pricing-price { font-size: 2rem; font-weight: 700; color: var(--color-primary); }
 
     .testimonial {
-      background: #fff;
+      background: var(--color-card);
       border-radius: 12px;
       padding: 1.5rem;
       box-shadow: var(--shadow-soft);
@@ -2253,6 +2956,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
     }
     @media (max-width: 640px) {
       .speaker-card { flex-direction: column; align-items: center; text-align: center; }
+      .speaker-card ul { text-align: left; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2433,6 +3137,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/countdown.js" <<'AGENT_LAZYPA
   var bigEl = document.getElementById('countdown-big');
   var stickyEl = document.getElementById('countdown-sticky');
   var heroEl = document.getElementById('hero');
+  var observer = null;
 
   if (!bigEl && !stickyEl) return;
 
@@ -2481,11 +3186,12 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/countdown.js" <<'AGENT_LAZYPA
   }
 
   function handleZero() {
+    if (observer) observer.disconnect(); // 頁面開著時歸零：停止偵測，結束訊息才不會捲回頂端就消失
     if (onZero === 'hide') {
       if (bigEl) bigEl.remove();
       if (stickyEl) stickyEl.remove();
     } else {
-      var msg = '<div style="text-align:center;opacity:0.6;padding:1rem;">本次活動已結束</div>';
+      var msg = '<div style="text-align:center;opacity:0.8;padding:1rem;">本次活動已結束</div>';
       if (bigEl) bigEl.innerHTML = msg;
       if (stickyEl) {
         stickyEl.innerHTML = '<span style="width:100%;text-align:center;">本次活動已結束</span>';
@@ -2497,8 +3203,9 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/countdown.js" <<'AGENT_LAZYPA
 
   // 結束狀態：報名按鈕變灰且不能再點
   function disableCtas() {
-    document.querySelectorAll('a.cta-primary, a.nav-cta, a.cta-compact').forEach(function (a) {
+    document.querySelectorAll('.cta-primary, .nav-cta, .cta-compact').forEach(function (a) {
       a.removeAttribute('href');
+      if (a.tagName === 'BUTTON') a.disabled = true; // 頁內表單的送出鈕
       a.setAttribute('aria-disabled', 'true');
       a.classList.add('cta-ended');
     });
@@ -2506,7 +3213,7 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/countdown.js" <<'AGENT_LAZYPA
 
   // 滾動偵測：滾過 Hero 才顯示 sticky（已過期就不用偵測，保持結束訊息）
   if (heroEl && stickyEl && deadline > Date.now()) {
-    var observer = new IntersectionObserver(function (entries) {
+    observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         stickyEl.classList.toggle('visible', !entry.isIntersecting);
       });
@@ -2538,7 +3245,14 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
+
+try:
+    from playwright.sync_api import sync_playwright as REAL_PLAYWRIGHT
+except ImportError:
+    REAL_PLAYWRIGHT = None
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("check_page", ROOT / "scripts" / "check_page.py")
@@ -2547,7 +3261,9 @@ spec.loader.exec_module(check_page)
 
 ANSWERS = {
     "product": {"slug": "demo-page"},
-    "content": {"hero": {"title": "三十天寫完一頁"}, "testimonials": []},
+    "content": {"hero": {"title": "三十天寫完一頁"}, "hook": "內容", "about": "內容", "learn": ["內容"], "testimonials": [],
+                "audience": {"fit": ["內容"], "unfit": ["內容"]}, "info": ["內容"], "pricing": [{"name": "內容", "price": "免費"}],
+                "faq": [{"q": "內容", "a": "內容"}], "speaker": {"name": "內容", "bio": ["內容"], "photo": ""}},
     "countdown": {"enabled": False},
     "cta": {"text": "立即報名", "href": "https://example.com"},
 }
@@ -2558,7 +3274,8 @@ def page_html(extra=""):
         f'<section id="{s}"><h2>{s}</h2><p>內容</p></section>' for s in check_page.SECTIONS if s != "hero"
     )
     return (
-        '<!DOCTYPE html><html><body><a href="#faq">FAQ</a>'
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        '<title>三十天寫完一頁</title></head><body><a href="#faq">FAQ</a>'
         '<section id="hero"><h1>三十天寫完一頁</h1>'
         '<a class="cta-primary" href="https://example.com">立即報名</a></section>'
         f"{body}{extra}</body></html>"
@@ -2570,6 +3287,15 @@ def run(*args):
     with contextlib.redirect_stdout(out):
         code = check_page.main([str(a) for a in args])
     return code, out.getvalue()
+
+
+def expect(case, result, want, needle=""):
+    """want：擋（ERROR、結束碼 1）、提醒（結束碼 0、有這句 WARN）、過（結束碼 0、沒有這句 WARN）。"""
+    code, out = result
+    lines = [x for x in out.splitlines() if x.startswith("ERROR" if want == "擋" else "WARN")]
+    case.assertEqual(code, 1 if want == "擋" else 0, out)
+    if needle:
+        case.assertEqual(any(needle in x for x in lines), want != "過", out)
 
 
 class Base(unittest.TestCase):
@@ -2627,19 +3353,20 @@ class Guided(Base):
             self.assert_fails(needle)
 
 
-def filled_template(deadline="2999-01-01T00:00:00+08:00"):
-    html = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+def filled_template(deadline="2999-01-01T00:00:00+08:00", html=None):
+    html = html or (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
     html = re.sub(r"\{\{#if speaker\.photo\}\}.*?\{\{/if\}\}", "", html, flags=re.S)
     html = re.sub(r"[ \t]*<!-- \{\{TESTIMONIALS_START\}\}.*?\{\{TESTIMONIALS_END\}\} -->", "", html, flags=re.S)
     html = re.sub(r"<!-- \{\{COUNTDOWN_\w+\}\}.*?-->", "", html)
     html = html.replace("/* countdown.js 內容注入這裡 */", (ROOT / "templates" / "countdown.js").read_text(encoding="utf-8"))
     values = {"hero.title": "三十天寫完一頁", "cta.text": "立即報名", "cta.href": "https://example.com",
-              "countdown.deadline": deadline, "countdown.onZero": "ended-state"}
+              "countdown.deadline": deadline, "countdown.onZero": "ended-state",
+              "fonts.googleFontsUrl": "https://fonts.googleapis.com/css2?family=Noto+Sans+TC"}
     return re.sub(r"\{\{([^{}]*)\}\}", lambda m: values.get(m.group(1), "<li>內容</li>" if re.search(
         r"items|Items|fit|cards|paragraphs", m.group(1)) else "內容"), html)
 
 
-class Filled(Base):
+class FilledPage(Base):
     DEADLINE = "2999-01-01T00:00:00+08:00"
 
     def build(self, html, deadline=DEADLINE, **changes):
@@ -2653,6 +3380,8 @@ class Filled(Base):
         self.assertEqual(code, 1, out)
         self.assertIn(needle, out)
 
+
+class Filled(FilledPage):
     def test_filled_template_with_countdown_passes(self):
         self.build(filled_template())
         code, out = run(self.dir)
@@ -2696,14 +3425,207 @@ class Filled(Base):
         self.assert_fails("不是 UTF-8")
 
 
+class GuidedRules(FilledPage):
+    """2026-12-26：ERROR 只留確定錯的，靠推測的一律 WARN，正常寫法兩種都不該有。"""
+
+    def page(self, extra="", pricing_html="", edit=None, args=(), answers=None, **content):
+        html = filled_template().replace("</body>", extra + "</body>")
+        if pricing_html:
+            html = re.sub(r'(<section id="pricing">).*?(</section>)', lambda m: f"{m[1]}<h2>費用</h2>{pricing_html}{m[2]}", html, flags=re.S)
+        self.build(edit(html) if edit else html, content={**ANSWERS["content"], **content}, **(answers or {}))
+        return run(self.dir, *args)
+
+    def judge(self, cases, make):
+        for case, want, needle in cases:
+            with self.subTest(case):
+                expect(self, make(case), want, needle)
+
+    def test_links(self):
+        self.put("條款 頁.html", "x")
+        for hrefs, want, needle in (
+            (("",), "擋", "沒有網址"), (("www.example.org/signup", "privacy.html", "a" * 300), "擋", "不存在的檔案"),
+            (("http://localhost:3000/pay", "http://192.168.1.5/x", "https://signup", "https:/a.example.org", "https:///x", "http://[x", "https://a.example.org /x"), "擋", "別人打不開"),
+            (("file:///Users/x/a.html", "javascript:void(0)", "htps://a.example.org", "vscode://x"), "擋", "讀者打不開"),
+            (("mailto:", "mailto:abc", "tel:"), "擋", "不完整"), (("#",), "提醒", "仍是 #"),
+            (("../privacy/",), "提醒", "輸出資料夾外面"),
+            (("geo:25.03,121.56", "條款%20頁.html", "https://shop.我的品牌.tw/a", "mailto:a@example.org?subject=x", "tel:119", "line://ti/p/x", "//a.example.org", "#top",
+              "data:text/calendar,BEGIN:VCALENDAR"), "過", "連結"),
+        ):
+            self.judge([(href, want, needle) for href in hrefs], lambda href: self.page(f'<a href="{href}">條款</a>'))
+        expect(self, self.page('<a href="#%E4%B8%AD%E6%96%87">x</a><i id="中文"></i><a id="here"></a>'), "過", "連結")
+        for attr in ('role="button" data-video="abc"', 'onclick="play()"', 'aria-controls="box"'):
+            expect(self, self.page(f"<a {attr}>看影片</a>"), "提醒", "要靠腳本才會有反應")
+        expect(self, self.page('<map><area href="missing.html" alt="x"></map>'), "擋", "不存在的檔案")
+
+    def test_loaded_files(self):
+        self.put("img/A.png", "x")
+        self.judge([(extra, "擋", "找不到") for extra in (
+            '<img src="img/A.png" srcset="img/A.png 1x,img/b.png 2x" alt="a">', '<div style="background:URL(img/b.png)"></div>',
+            '<style>@import "b.css";</style>', '<link rel="stylesheet" href="b.css">', '<script src="b.js"></script>', '<video poster="b.jpg"></video>',
+            '<picture><source srcset="b.webp"><img src="img/A.png" alt="a"></picture>', '<iframe src="v.html"></iframe>', '<object data="a.pdf"></object>',
+            '<svg><image href="a.png"/></svg>', '<style>.x{background:image-set("a.png" 1x)}</style>', '<img alt="a" src="img/a.PNG">')], self.page)
+        expect(self, self.page('<img src="img/A.png" srcset="https://x.example.org/w_4,h_3/a.png 2x" alt="a"><style>/* url(old.png) */</style>'
+                               '<svg><rect fill="url(#g)"/></svg><img src="https://a.example.org/講師.jpg" alt="講師">'), "過", "找不到")
+
+    def test_document_shell(self):
+        good = filled_template()
+        for old, new, want, needle in (
+            ('<meta charset="UTF-8">', "", "擋", "charset"), ('charset="UTF-8"', 'charset="big5"', "擋", "big5"), ('name="viewport"', 'name="x"', "擋", "viewport"),
+            ("</html>", "", "擋", "可能被截斷"), ("<title>內容</title>", "<title> </title>", "提醒", "<title> 是空的"), ("h1>", "p>", "提醒", "沒有 <h1>"),
+            ("--color-cta:", "--color-ctx:", "提醒", "CSS 變數 --color-cta"),
+        ):
+            with self.subTest(needle):
+                self.assertIn(old, good)
+                self.build(good.replace(old, new))
+                expect(self, run(self.dir), want, needle)
+
+    def test_section_markup_is_flexible(self):
+        for edit in (lambda h: re.sub(r'<section id="hero">(.*?)</section>', r'<header id="hero">\1</header>', h, flags=re.S),
+                     lambda h: re.sub(r'(<section id="learn">.*?<ul[^>]*>).*?(</ul>)', r"\1<li><h3>做出首頁</h3></li>\2", h, flags=re.S),
+                     lambda h: h.replace("</body>", '<svg><defs><g id="g1"/></defs></svg><svg><defs><g id="g1"/></defs></svg></body>'),
+                     lambda h: h.replace(">立即報名</a>", "><svg></svg> 立即報名 →</a>"),
+                     lambda h: h.replace("</body>", '<section id="form"><h2>報名表</h2><iframe src="https://f.example.org"></iframe></section></body>'),
+                     lambda h: h.replace("</body>", '<section id="book"><h2>預約</h2><div data-url="https://c.example.org/x"></div><script src="https://c.example.org/w.js"></script></section></body>')):
+            expect(self, self.page(edit=edit), "過")
+        for tag in ("template", "noscript"):
+            expect(self, self.page(edit=lambda h: re.sub(r'(<section id="faq">.*?</section>)', rf"<{tag}>\1</{tag}>", h, flags=re.S)), "擋", "缺必要區塊 #faq")
+        expect(self, self.page('<noscript><img height="1" src="https://t.example.org/x">請開啟 JavaScript</noscript>'), "過")
+
+    def test_forms(self):
+        for form, want, needle in (
+            ('<form><input name="a"></form>', "提醒", "表單沒有送出的網址"), ('<form action="#"></form>', "提醒", "表單沒有送出的網址"),
+            ('<form action="https://f.example.org/x"><input></form>', "提醒", "1 個欄位沒有 name"),
+            ('<form action="https://f.example.org/x"><input name="a"></form>', "提醒", "確認是使用者給的網址"),
+            ('<form method="dialog"><button>關閉</button></form>', "過", "表單"), ('<form data-netlify="true"><input name="a"></form>', "過", "表單"),
+            ('<form id="f"><input></form><script>f.addEventListener("submit", send)</script>', "過", "表單"),
+        ):
+            with self.subTest(form):
+                expect(self, self.page(form), want, needle)
+
+    def test_leftover_text(self):
+        self.judge([(t, "擋", "還有沒填完的文字") for t in ("Lorem ipsum dolor", "地點：待補", "（待補）", "TBD", "（待補：講師照片）", "在此填入介紹")]
+                   + [("（以下略）", "擋", "省略字樣")]
+                   + [(t, "提醒", "像是沒填完") for t in ("TODO: 補介紹", "帶你的人是 [講師姓名]", "NT$ X,XXX", "○○○ 老師", "YYYY/MM/DD", "undefined", "[object Object]",
+                                                       "平均 NaN 元", "**重點**", "## 標題", "地點：待定", "TBA", "（此處放照片）")]
+                   + [(t, "過", "沒填完") for t in ("用 TODO 清單管理待補件的案子", "以下略述三個重點", "其餘同上一期規則", "候補（待補位）名單", "【早鳥】", "（請填寫報名表）")],
+                   lambda t: self.page(f"<p>{t}</p>"))
+        expect(self, self.page('<textarea name="a" placeholder="在此填入想問的事"></textarea>'), "過", "沒填完")
+        expect(self, self.page('<label>請在此填入您的問題 <input name="q"></label>'), "過", "沒填完")
+        expect(self, self.page("<p>把 {{主題}} 換掉</p>"), "擋", "佔位符沒填")
+        expect(self, self.page("<p>把 {{主題}} 換掉</p>", learn=["把 {{主題}} 換掉"]), "過", "佔位符")
+        expect(self, self.page("<!-- TODO 換圖 -->"), "提醒", "註解裡還有待辦")
+
+    def test_prices(self):
+        plan = lambda price: [{"name": "方案", "price": price}]
+        for price in ("NT$ 2,500/60 分鐘", "12,800／6 堂", "NT$ 299 月繳", "3月31日 2,980 元", "US$ 29.90", 1280, "免費", "依人數報價"):
+            with self.subTest(price):
+                expect(self, self.page(pricing_html=f"<h3>方案</h3><p>{price}</p>", pricing=plan(price)), "過", "價格")
+        for real, shown in (("NT$ 128,000", "12.8 萬元"), ("12.8 萬元", "NT$128,000"), ("NT$ 0", "免費")):
+            with self.subTest(shown):
+                expect(self, self.page(pricing_html=f"<h3>方案</h3><p>{shown}</p>", pricing=plan(real)), "過", "價格")
+        for real, wrong in (("NT$ 2,500/60 分鐘", "NT$ 1,800/60 分鐘"), ("NT$ 128,000", "18.2 萬元"), ("NT$ 990/3個月", "NT$ 690/3個月"), ("NT$ 1,280", "NT$ 128")):
+            with self.subTest(wrong):
+                result = self.page("<p>教過 2,500 人</p>", f"<p>{wrong}</p>", pricing=plan(real))
+                expect(self, result, "擋", "#pricing 找不到 answers.json 的價格")
+                expect(self, (0, result[1]), "提醒", "不在 answers.json")
+        expect(self, self.page("<p>早鳥只要 NT$ 980</p>"), "提醒", "金額 980")
+        plans = [{"name": "早鳥", "price": "2,980"}, {"name": "原價", "price": "3,600"}]
+        card = "<div><h3>{}</h3><p>{}</p></div>"
+        for html, want in ((card.format("早鳥", "3,600") + card.format("原價", "2,980"), "提醒"), (card.format("早鳥", "2,980（原價 3,600）") + card.format("原價", "3,600"), "過"),
+                           ("<p>2,980</p><h3>早鳥</h3><p>3,600</p><h3>原價</h3>", "過")):
+            expect(self, self.page(pricing_html=html, pricing=plans), want, "方案和價格可能對錯")
+        self.assertEqual(check_page.dates("2027/5/25（二）、５月３１日、2027-12-01、2,500/60 分鐘、12,800/6、13/40"), {(5, 25), (5, 31), (12, 1)})
+
+    def test_other_answers_are_only_compared_for_wording(self):
+        info, faq = ["日期：2027/3/20（六）13:30–16:30", "地點：西區活動中心 2 樓", {"label": "名額", "value": "24 人"}], [{"q": "可以退費嗎？", "a": "開課 7 天前全額退。"}]
+        speaker = {"name": "林阿土、陳小葉", "bio": ["帶過 60 場"], "photo": "img/a.jpg"}
+        quote = {"name": "林小姐", "role": "租屋族／設計師", "text": "每天省 40 分鐘", "rating": 5, "source": "https://s.example.org/1"}
+        body = ("<dl><dt>日期</dt><dd>2027/3/20（六）13:30–16:30</dd><dt>地點</dt><dd>西區活動中心 2 樓</dd><dt>名額</dt><dd>24 人</dd></dl><p>可以退費嗎？</p>"
+                "<p>開課 7 天前全額退。</p><h3>林阿土</h3><h3>陳小葉</h3><p>帶過 <b>60</b> 場</p><section id=testimonials><div class=testimonial-card>"
+                "<p>「每天省 40 分鐘」</p><p>林小姐</p><p>租屋族</p><p>設計師</p></div></section>")
+        make = lambda html, who=speaker: self.page(html, info=info, faq=faq, speaker=who, testimonials=[quote])
+        expect(self, make(body), "過", "找不到原句")
+        expect(self, make(body, [{"name": "林阿土"}, {"name": "陳小葉"}]), "過", "找不到原句")
+        for old, new in (("13:30", "14:30"), ("2027/", "2026/"), ("西區", "北區"), ("24 人", "40 人"), ("7 天", "14 天"), ("40 分", "90 分"), ("<p>林小姐</p>", ""), ("陳小葉", "陳大葉")):
+            with self.subTest(new):
+                expect(self, make(body.replace(old, new)), "提醒", "找不到原句")
+        expect(self, make(body.replace("</section>", '<div class="testimonial-card">超推</div></section>')), "提醒", "有 2 則見證")
+        expect(self, make(body.replace("</section>", '<div aria-hidden="true"><div class="testimonial-card">複本</div></div></section>')), "過", "則見證")
+        expect(self, self.page('<img src="data:," alt="一日筆記課">', answers={"product": {"slug": "demo-page", "name": "一日筆記課"}}), "過", "找不到原句")
+        expect(self, self.page(answers={"product": {"slug": "demo-page", "name": "一日筆記課"}}), "提醒", "「一日筆記課」")
+        expect(self, self.page(pricing=[]), "提醒", "content.pricing 是空的")
+        expect(self, self.page(testimonials=[quote]), "提醒", "頁面沒有 #testimonials")
+
+    def test_signup_buttons(self):
+        stop = lambda h: re.sub(r'<a class="(cta-primary|nav-cta|cta-compact)" href="[^"]*">[^<]*</a>', r'<a class="\1" aria-disabled="true">已額滿</a>', h)
+        expect(self, self.page(edit=stop), "提醒", "報名按鈕全部停用")
+        expect(self, self.page('<a class="cta-primary" aria-disabled="true">早鳥已額滿</a>'), "過", "停用")
+        expect(self, self.page('<a class="cta-primary">早鳥</a>'), "擋", "CTA 連結是空的")
+        expect(self, self.page(), "提醒", "示範用的 https://example.com")
+
+    def test_countdown_dates(self):
+        early = {**ANSWERS["content"], "pricing": [{"name": "早鳥價", "price": "免費", "note": "3/1 前"}]}
+        for deadline, args, want, *needle in (
+            ("2020-01-01T00:00:00+08:00", (), "擋", "已經過了"), ("2020-01-01T00:00:00+08:00", ("--ended",), "提醒", "已經過了"),
+            ("9999-12-31T23:59:59Z", (), "擋", "含時區"), ("2999-05-10T24:00:00+08:00", (), "過"), ("2999-03-01T15:59:00Z", (), "提醒", "等於台灣 2999-03-01 23:59"),
+            ("2999-03-01T23:59:00+08:00", (), "提醒", "早鳥截止相同"), ("2999-03-02T00:00:00+08:00", (), "提醒", "早鳥截止相同"), ("2999-03-05T00:00:00+08:00", (), "過", "早鳥截止相同")):
+            with self.subTest(deadline):
+                self.build(filled_template(deadline), deadline, content=early)
+                expect(self, run(self.dir, *args), want, *needle)
+
+    def test_odd_values_do_not_crash(self):
+        code, out = self.page('<a href="%00">x</a><img src="' + "長" * 400 + '.png" alt="a"><p>' + "9" * 5000 + " 元</p>", pricing=2980, testimonials={"a": 1}, faq=None, speaker="內容")
+        self.assertEqual(code, 1, out)
+        for needle in ("的價格 2980", "content.faq 是空的", "不存在的檔案 %00"):
+            self.assertIn(needle, out)
+
+    def test_allow_lets_one_error_through_and_says_so(self):
+        link = '<a href="privacy.html">隱私權</a>'
+        code, out = self.page(link, args=("--allow", "privacy.html"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("ALLOW index.html: 連結「隱私權」", out)
+        for text, note in (("沒這回事", "沒有對到任何錯誤"), ("index.html", "寫完整一點")):
+            code, out = self.page(link + '<img src="no.png" alt="a">', args=("--allow", text))
+            self.assertEqual(code, 1, out)
+            self.assertIn(note, out)
+
+
 class Render(Base):
     PAGE = ("<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
             "<style>body{font:16px sans-serif}h1{font-size:32px}</style><h1>標題</h1><p>內文</p>")
+
+    browser = None
 
     def setUp(self):
         if importlib.util.find_spec("playwright") is None:
             self.skipTest("沒有 playwright")
         super().setUp()
+        if self._testMethodName == "test_overflow_and_screenshots":  # 這一條照實際流程開關瀏覽器，其他共用一個
+            self.tearDownClass()
+        else:
+            patcher = mock.patch("playwright.sync_api.sync_playwright", self.shared)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    @classmethod
+    @contextlib.contextmanager
+    def shared(cls):
+        if cls.browser is None:
+            cls.playwright = REAL_PLAYWRIGHT().start()
+            try:
+                cls.browser = cls.playwright.chromium.launch(channel="chrome")
+            except Exception:
+                cls.browser = cls.playwright.chromium.launch()
+        keeper = mock.Mock(new_page=cls.browser.new_page)
+        keeper.chromium.launch.return_value = keeper
+        yield keeper
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.browser is not None:
+            cls.browser.close()
+            cls.playwright.stop()
+            cls.browser = None
 
     def render(self, html, shots="shots"):
         self.put("index.html", html)
@@ -2725,8 +3647,118 @@ class Render(Base):
         self.put("afile", "x")
         self.assertFalse(self.render(self.PAGE, "afile")[0])
 
+    def notes(self, html, recheck=100):
+        """(ERROR, WARN)，字型提醒不算。"""
+        self.put("index.html", html)
+        errors, warnings = [], []
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(check_page, "RECHECK_MS", recheck):
+            check_page.render([self.dir / "index.html"], self.dir / "shots", errors, warnings)
+        return errors, [w for w in warnings if "網頁字型" not in w]
 
-class Cms(Base):
+    def test_normal_effects_are_quiet(self):
+        svg = '<svg width="9" height="9"></svg>'
+        page = (self.PAGE + "<style>body{overflow-x:hidden}pre{overflow-x:auto}"
+                ".drawer{position:fixed;top:0;right:0;width:200px;transform:translateX(100%)}"
+                ".glow{position:absolute;right:-160px;top:0;width:400px;height:40px}.shine{position:relative;overflow:hidden;display:inline-block}"
+                ".shine::after{content:'';position:absolute;left:100%;width:50%;height:9px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap}"
+                "@keyframes up{from{opacity:0}to{opacity:1}}h1{animation:up 5s both}</style><a href=#x style='position:absolute;left:-9999px'>跳到內容</a>"
+                "<p class=sr>給螢幕閱讀器的長文字</p><pre>" + "很長的指令 " * 60 + "</pre>"
+                "<aside class=drawer>選單</aside><i class=glow></i><a aria-disabled=true style='color:#ddd'>已額滿</a><p aria-hidden=true style='color:#ddd'>01</p>"
+                "<section id=faq><h2>常見問題</h2><h3><button>可以退費嗎？</button></h3><div style='max-height:0;overflow:hidden'><p>可以</p></div></section>"
+                f"<section id=learn><h2>收穫</h2>{svg}</section>")
+        self.assertEqual(self.notes(page), ([], []))
+
+    def test_real_layout_breaks_are_errors(self):
+        self.put("a.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>")
+        for html, needle in (("<div style='width:2000px'>寬</div>", "超出畫面"), ("<p>" + "a1b2" * 60 + "</p>", "p「a1b2"), ("<img src=no.png alt=a loading=lazy>", "載不出來"),
+                             ("<style>@media(min-width:700px) and (max-width:900px){.z{width:1100px}}</style><div class=z>寬</div>", "tablet"),
+                             ("<details><summary>問</summary><div style='width:2000px'>答</div></details>", "超出畫面"),
+                             ("<div style='width:600px'><i>x</i><img src=a.svg alt=a style='width:1400px'></div>", "撐寬的是 img「a.svg」"),
+                             ("<section id=pricing style='display:none'>2980</section>", "#pricing 沒有顯示")):
+            with self.subTest(needle):
+                errors, _ = self.notes(self.PAGE + html)
+                self.assertTrue(any(needle in e for e in errors), errors)
+
+    def test_cut_titles_prices_and_buttons_are_errors(self):
+        cards = "".join(f"<div class=c><h3>方案{n}</h3><p>內容</p></div>" for n in "甲乙丙")
+        for html, cut in (
+            ("<h2 style='white-space:nowrap;overflow:hidden;width:90px'>被切掉一半的標題</h2>", "h2「被切掉一半的標題"),
+            ("<h2 style='white-space:nowrap;overflow:hidden;width:90px'><span>被切掉一半的標題</span></h2>", "span「被切掉一半的標題"),
+            ("<div style='overflow:hidden;width:90px'><h2 style='white-space:nowrap'>被外層切掉的標題</h2></div>", "h2「被外層切掉的標題"),
+            ("<h2 style='overflow:hidden;width:120px;height:1.3em'>高度不夠放不下的標題</h2>", "h2「高度不夠"),
+            ("<p style='overflow:hidden;width:40px;white-space:nowrap'><b>NT$ 6,200</b></p>", "b「NT$ 6,200"),
+            ("<div style='overflow:hidden;width:40px;white-space:nowrap'><a class=cta-primary href=#x>立即報名</a></div>", "a「立即報名"),
+            (f"<style>.g{{display:grid;grid-template-columns:repeat(3,600px)}}</style><section style='overflow:hidden'><div class=g>{cards}</div></section>", "h3「方案丙"),
+        ):
+            with self.subTest(cut):
+                errors, _ = self.notes(self.PAGE + html)
+                self.assertTrue(any("被外框裁掉 " + cut in e for e in errors), errors)
+        for html in (f"<style>.g{{display:flex;transform:translateX(0)}}.c{{flex:0 0 100%}}</style><div style='overflow:hidden'><div class=g>{cards}</div></div>",
+                     f"<style>.g{{display:flex;width:max-content;animation:m 9s linear infinite}}.c{{width:900px}}@keyframes m{{to{{transform:translateX(-50%)}}}}</style><div style='overflow:hidden'><div class=g>{cards}</div></div>",
+                     "<p style='overflow:hidden;width:90px;white-space:nowrap'>一般文字被裁掉</p>"):
+            with self.subTest(html[:60]):
+                errors, warnings = self.notes(self.PAGE + html)
+                self.assertTrue(not errors and any("被外框裁掉" in w for w in warnings), (errors, warnings))
+        for html in ("<h2 style='overflow:hidden;width:90px;white-space:nowrap;text-overflow:ellipsis'>刻意省略的長標題文字</h2>",
+                     "<div style='overflow:hidden;max-height:0'><h3>收合的標題</h3></div>", "<div style='overflow-x:auto;width:90px'><h3 style='white-space:nowrap'>可以橫捲的標題文字</h3></div>"):
+            self.assertEqual(self.notes(self.PAGE + html), ([], []))
+
+    def test_closed_tabs_are_not_missing(self):
+        for html in ("<section id=faq role=tabpanel hidden><h2>問</h2><p>答</p></section>",
+                     "<button aria-controls='faq x'>問答</button><section id=faq hidden><h2>問</h2><p>答</p></section>", "<section id=faq style='display:contents'><h2>問</h2><p>答</p></section>"):
+            self.assertEqual(self.notes(self.PAGE + html), ([], []))
+
+    def test_guesses_are_warnings(self):
+        for html, needle in (('<p style="color:#ddd">看不清楚的條款</p>', "看不清楚的條款 1.35"), ('<h2 style="-webkit-text-fill-color:#eee">標題</h2>', "對比不足"),
+                             ('<p style="background:linear-gradient(#fff3c4,#ffe9a0);color:#fff">漸層上的字</p>', "沒有判斷對比"),
+                             ('<h2 style="color:transparent;-webkit-text-stroke:1px #333">空心字</h2>', "沒有判斷對比"),
+                             ('<div style="display:grid"><i style="grid-area:1/1;background:#222"></i><p style="grid-area:1/1;color:#fff">疊層</p></div>', "沒有判斷對比"),
+                             ("<style>#faq .w{opacity:0}</style><section id=faq><h2>問</h2><p class=w>答</p></section>", "看不到內容，看截圖確認：faq"),
+                             ("<style>body{overflow-x:hidden}</style><p style='width:1500px'>" + "被切掉的字" * 40 + "</p>", "超出畫面邊緣"),
+                             ("<div style='position:fixed;inset:0;background:#fff'></div>", "蓋住整個畫面")):
+            with self.subTest(needle):
+                errors, warnings = self.notes(self.PAGE + html)
+                self.assertEqual(errors, [])
+                self.assertTrue(any(needle in w for w in warnings), warnings)
+        self.assertEqual(self.notes(self.PAGE + "<section id=faq><h2>只有標題</h2></section>"), ([], []))  # 靜態檢查會報，這裡不重複
+
+    def test_script_driven_fades_give_the_same_quiet_result(self):
+        page = (self.PAGE + '<div style="height:1500px"></div><section id="faq"><h2>問</h2><p>答案</p></section><script>const s=document.querySelector("#faq");s.style.opacity=0;'
+                "new IntersectionObserver((es,io)=>{if(!es[0].isIntersecting)return;io.disconnect();const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/1000);"
+                "s.style.opacity=p;if(p<1)requestAnimationFrame(f)})(t0)}).observe(s)</script>")
+        self.assertEqual({str(self.notes(page, 1500)) for _ in range(3)}, {"([], [])"})
+        repeat = page.replace("io.disconnect();", "")  # 捲過去又收起來的寫法
+        self.assertEqual(self.notes(repeat.replace("if(!es[0].isIntersecting)return;", "if(!es[0].isIntersecting){s.style.opacity=0;return}"), 1500), ([], []))
+
+    def test_countdown(self):
+        big = '<div id="countdown-big" data-deadline="{}">' + "".join(f'<b data-unit="{u}">{{}}</b>' for u in ("days", "hours", "mins")) + "</div>"
+        script = "<script>" + (ROOT / "templates" / "countdown.js").read_text(encoding="utf-8") + "</script>"
+        box = big.format("2999-01-01T00:00:00+08:00", "00", "00", "00")
+        self.assertTrue(any("倒數沒有啟動" in e for e in self.notes(self.PAGE + script + box)[0]))
+        self.assertEqual(self.notes(self.PAGE + box + script), ([], []))
+        soon = (datetime.now(timezone.utc) + timedelta(days=12, hours=3, minutes=5)).isoformat(timespec="seconds")
+        self.assertEqual(self.notes(self.PAGE + big.format(soon, 12, "03", "05")), ([], []))
+        errors, warnings = self.notes(self.PAGE + big.format(soon, 30, "03", "05"))
+        self.assertTrue(not errors and any("對不上" in w for w in warnings), (errors, warnings))
+
+    def test_missing_outside_script_is_not_verified(self):
+        done, errors = self.render(self.PAGE + '<script src="http://127.0.0.1:9/tw.js"></script>')
+        self.assertEqual((done, errors), (False, []))
+
+    def test_filled_template_colors(self):
+        colors = {"primary": "#1E3A5F", "cta": "#D4A017", "ctaText": "#1A1A1A", "text": "#1A1A1A", "bg": "#FAFAF8", "card": "#FFFFFF", "muted": "#5D5D5D", "border": "#E3E3E1"}
+        vivid = {"primary": "#FF5A5F", "cta": "#2B2D42", "ctaText": "#FFFFFF", "bg": "#FFFFFF"}
+        dark = {"text": "#F1F1F1", "bg": "#111111", "card": "#1C1C1C", "muted": "#BBBBBB", "primary": "#8AB4F8"}
+        for changes, quiet in (({}, True), (vivid, True), (dark, True), ({"ctaText": "#FFFFFF"}, False), ({**dark, "card": "#FFFFFF"}, False)):
+            html = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+            for name, value in {**colors, **changes}.items():
+                html = html.replace("{{colors.%s}}" % name, value)
+            html = re.sub(r'<script src="https://cdn[^>]*></script>|<link [^>]*>', "", html)
+            with self.subTest(changes):
+                self.assertEqual(not any("對比不足" in w for w in self.notes(filled_template(html=html))[1]), quiet)
+
+
+class CmsPage(Base):
     SOURCE = "# 標題\n\n- 第一點 **重要**\n- 第二點\n\n[報名](https://example.com)\n"
     GOOD = (
         "<style>.a{}</style><section><h1>標題</h1><ul><li>第一點 <strong>重要</strong></li><li>第二點</li></ul>"
@@ -2740,6 +3772,13 @@ class Cms(Base):
         self.put("design-system.md", "d")
         self.put("cms-html/part-01.html", html)
 
+    def check(self, source, html, *args):
+        self.build("<style></style>" + html)
+        self.put("source-copy.md", source)
+        return run(self.dir, "--cms-mode", "embedded", *args)
+
+
+class Cms(CmsPage):
     def test_good_parts_pass(self):
         self.build(self.GOOD)
         code, out = run(self.dir, "--cms-mode", "embedded")
@@ -2751,11 +3790,6 @@ class Cms(Base):
         self.assertEqual(code, 1)
         self.assertIn("原文遺漏或被改寫：「第二點」", out)
         self.assertIn("出現次數比原文多：「保證三天見效」", out)
-
-    def check(self, source, html, *args):
-        self.build("<style></style>" + html)
-        self.put("source-copy.md", source)
-        return run(self.dir, "--cms-mode", "embedded", *args)
 
     def test_recombined_or_repeated_copy_is_invented(self):
         source = "限量 100 名\n\n本課程不保證收入\n"
@@ -2813,6 +3847,96 @@ class Cms(Base):
     def test_cms_mode_required(self):
         self.build(self.GOOD)
         self.assertEqual(run(self.dir)[0], 1)
+
+
+class CmsRules(CmsPage):
+    """2026-12-26：原文怎麼貼都比得出來；文字和網址不見是 ERROR，可能看不到的只提醒。"""
+
+    STYLE_ONLY = "標題\n\n答案\n"
+
+    def judge(self, cases):
+        for source, html, want, *needle in cases:
+            with self.subTest(html=html, source=source):
+                expect(self, self.check(source, html), want, *needle)
+
+    def test_source_can_be_markdown_plain_text_or_word(self):
+        self.judge([(source, html, "過") for source, html in (
+            ("• 一份講義\n● 三次批改\n", "<ul><li>一份講義</li><li>三次批改</li></ul>"), ("1、選時段\n2）付訂金\n", "<ol><li>選時段</li><li>付訂金</li></ol>"),
+            ("1. 定風格\n2. 做系列\n", "<div><span>1</span><p>定風格</p></div><div><span>02</span>做系列</div>"),
+            ("* 名額有限\n+ 模板 20 份\n", "<p>* 名額有限</p><p>+ 模板 20 份</p>"), ("時間：4/10 14:00\n", "<dl><dt>時間</dt><dd>4/10 14:00</dd></dl>"),
+            ("這是==最重要==的\n", "<p>這是<mark>最重要</mark>的</p>"), ("> [!tip] 小提醒\n> 帶筆\n", "<aside><b>小提醒</b><p>帶筆</p></aside>"),
+            ("---\ntitle: 草稿\n\ntags:\n  - 課程\n---\n\n# 標題\n\n![[hero.png]]\n", "<h1>標題</h1>"), ("免費\u200b試聽\n", "<p>免費試聽</p>"),
+            ("把 `*.md` 拖進去，5 * 3 = 15，lesson__01，A<B 且 C>D\n", "<p>把 <code>*.md</code> 拖進去，5 * 3 = 15，lesson__01，A&lt;B 且 C&gt;D</p>"),
+            ("有 87% 做到[^1]\n\n[^1]: 學員問卷\n", "<p>有 87% 做到<sup>1</sup></p><small>學員問卷</small>"), ("- 含教材\n", "<ul><li><span>✓</span> 含教材</li></ul>"),
+            ("| 方案 | 價格 |\n|---|---|\n| 單堂 | 800 |\n", "<div>方案</div><div>單堂</div><div>價格</div><div>800</div>"),
+            ("1.認識光線\n2.練習構圖\n", "<ol><li>認識光線</li><li>練習構圖</li></ol>"), ("（1）帶筆記本\n（2）關靜音\n", "<ol><li>帶筆記本</li><li>關靜音</li></ol>"),
+            ("‧想轉職的人\n", "<ul><li>想轉職的人</li></ul>"), ("- 上午\n   1. 寫草稿\n", "<ul><li>上午<ol><li>寫草稿</li></ol></li></ul>"),
+            ("Q2：會錄影嗎？\n", "<p><b>Q2</b> 會錄影嗎？</p>"), ('<a href="https://a.example.org/x">看課綱</a>\n', '<p><a href="https://a.example.org/x">看課綱</a></p>'),
+            ("Notion | 一日班\n", "<p>Notion | 一日班</p>"), ("- 甲\n", '<style>li::before{content:"0" counter(s)}</style><ul><li>甲</li></ul>'),
+            ("把 {{主題}} 換掉，地點待定\n", "<p>把 {{主題}} 換掉，地點待定</p>"),
+        )])
+        self.judge([("可以退費嗎？\n", "<p>可以退費嗎?</p>", "過"), ("1.5 倍\n", "<p>5 倍</p>", "擋", "原文遺漏"), ("定風格\n", "<p>2 定風格</p>", "擋", "原文沒有的文字"),
+                    ("**重點**\n", "<p>**重點**</p>", "擋", "原文遺漏"), ("A：B\n", "<p>A：B</p><p>其餘同上</p>", "擋", "省略字樣")])
+
+    def test_symbols_have_to_match(self):
+        self.judge([(f"{source}\n", f"<p>{page}</p>", want) for source, page, want in (
+            ("每班 10-20 人", "每班 1020 人", "擋"), ("已有 3,000+ 位", "已有 3,000 位", "擋"), ("C++ 與 C# 入門", "C 與 C 入門", "擋"), ("溫差約 -5 度", "溫差約 5 度", "擋"),
+            ("早上 10:30 開始", "早上 1030 開始", "擋"), ("課程 4~6 週", "課程 46 週", "擋"), ("體脂 <20% 才適合", "體脂 20% 才適合", "擋"), ("3*5 組", "35 組", "擋"),
+            ("-5 度以下", "5 度以下", "擋"), ("時間：4/10", "時間4/10", "擋"), ("３＋５：全形", "3+5:全形", "過"), ("a_b 與 __粗體__", "a_b 與 粗體", "過"))])
+
+    def test_links_are_part_of_the_copy(self):
+        source = ("[報名](https://a.example.org/go_(1)?x=1&y=2)\n\n[條款][t]\n\n信箱hi@a.example.org\n\n電話 04-2300-1234，或撥 1999\n\n"
+                  "官網 www.b.example.org/a\n\n報名：https://s.example.org/f?id=12345。\n\n[t]: https://a.example.org/terms\n")
+        good = ('<a href="https://a.example.org/go_(1)?x=1&amp;y=2"><b>報</b>名</a><p><a href="http://a.example.org/terms/">條款</a></p>'
+                '<p>信箱<a href="mailto:Hi@a.example.org?subject=x">hi@a.example.org</a></p><p>電話 <a href="tel:+886423001234,12">04-2300-1234</a>，或撥 <a href="tel:1999">1999</a></p>'
+                '<p>官網 <a href="https://www.b.example.org/a">www.b.example.org/a</a></p><p>報名：<a href="https://s.example.org/f?id=12345">https://s.example.org/f?id=12345</a>。</p>')
+        self.judge([(source, good, "過")] + [(source, good.replace(old, new, 1), "擋", needle) for old, new, needle in (
+            ("/terms/", "/other", "原文沒有的網址"), ("http://a.example.org/terms/", "#", "被換掉：「條款」"), ("http://a.example.org/terms/", "#cta", "錨點 #cta"),
+            ("mailto:Hi@", "mailto:i@", "原文沒有的網址"), ("+886423001234", "04230012", "原文沒有的網址"), ("id=12345", "id=1234", "原文沒有的網址"),
+            ("https://a.example.org/go_(1)?x=1&amp;y=2", "http://a.example.org/terms", "被換掉：「報名」"))])
+        self.judge([(text, '<a href="https://s.example.org/j">立即報名</a>', "過") for text in (
+            "立即報名\nhttps://s.example.org/j\n", "立即報名 https://s.example.org/j\n", "立即報名 → https://s.example.org/j\n")]
+                   + [("立即報名\nhttps://s.example.org/j\n", '<a href="#p" id="p">立即報名</a>', "擋", "網址不見了")])
+        self.judge([("立即報名：https://s.example.org/j\n", '<a href="https://s.example.org/j">立即報名</a>', "過"), ("立即報名（https://s.example.org/j）\n", "<p>立即報名</p>", "擋", "網址不見了"),
+                    ("[立即報名](#)\n\n方案\n", '<a href="#p">立即報名</a><h2 id="p">方案</h2>', "過"), ("[立即報名](#)\n\n方案\n", '<a href="#x">立即報名</a><h2 id="p">方案</h2>', "擋", "錨點"),
+                    ("[條款](terms.html)\n", '<a href="terms.html">條款</a>', "過")])
+        expect(self, self.check("標題\n", '<p><a href="https://b.example.org">標題</a></p>', "--allow", "https://b.example.org"), "過")
+
+    def test_hidden_copy(self):
+        text = '<h1>標題</h1><p class="a"{}>答案</p>'
+        self.judge([(self.STYLE_ONLY, html, "擋", "讀者看不到「答案」") for html in (
+            text.format(' style="DISPLAY:NONE"'), text.format(" hidden"), *(f"<h1>標題</h1><{t}><p>答案</p></{t}>" for t in ("template", "noscript", "dialog")))]
+            + [(self.STYLE_ONLY, html, "提醒", "可能被樣式藏起來") for html in (
+                *(text.format(f' style="{css}"') for css in ("opacity:0", "position:absolute;left:-9999px", "height:0;overflow:hidden", "color:transparent", "font-size:1px")),
+                *(f"<style>{css}</style>" + text.format(" data-k") for css in (".a{display:none}", "p.a{opacity:0}", "h1 ~ p:nth-child(2){display:none}", "[data-k]{display:none}",
+                                                                              ".a{display:none}#q:checked~.a{display:block}", "@media(max-width:600px){.a{display:none}}")))]
+            + [(self.STYLE_ONLY, f"<style>{css}</style>" + text.format(""), "過", "藏起來") for css in (
+                "@media(max-width:600px){@keyframes f{from{opacity:0}}.a{color:#111}}", ".a{opacity:0;animation:f 1s forwards}", ".a:hover{opacity:0}", ".a::before{opacity:0}", ".b{display:none}")])
+
+    def test_cms_restrictions(self):
+        self.judge([("標題\n", html, want, needle) for html, want, needle in (
+            ("<p>標題</p><SCRIPT>x()</SCRIPT>", "擋", "不可以有 <script>"), ('<p onclick="x()">標題</p>', "擋", "事件屬性 <p onclick>"),
+            ('<p>標題</p><link rel="stylesheet" href="https://x.example.org/a.css">', "擋", "外部樣式表"),
+            ('<p>標題</p><style>@import url("https://x.example.org/a.css");</style>', "擋", "@import"), ("<p>標題</p><form></form>", "提醒", "表單沒有送出"),
+            ('<p style="color:var(--nope)">標題</p>', "提醒", "CSS 變數 --nope"), ('<p>標題</p><iframe src="https://x.example.org/a"></iframe>', "提醒", "原文沒有這個網址"),
+            ('<p>標題</p><meta http-equiv="refresh" content="0;url=https://x.example.org">', "提醒", "原文沒有這個網址"),
+            ('<p>標題</p><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=X"><style>:root{--c:#111}p{color:var(--c)}</style><!-- 沒有 <script> -->', "過", ""))])
+        self.build('<h1 style="color:var(--color-text)">標題</h1>')
+        self.put("source-copy.md", "標題\n")
+        expect(self, run(self.dir, "--cms-mode", "inline"), "提醒", "inline 模式沒有 :root")
+
+    def test_images(self):
+        note, img = "<!-- [IMG-Hero] | 16:9 | 主視覺：磨刀的手 -->", '<img src="https://placehold.co/16x9?text=IMG" alt="{}">'
+        self.judge([("標題\n", "<h1>標題</h1>" + html, want, *needle) for html, want, *needle in (
+            (f"{note}<figure>{img.format('Hero visual')}</figure>", "過"), (f'{note}<picture><source srcset="https://placehold.co/9x9">{img.format("磨刀的手")}</picture>', "過"),
+            (note + img.format("保證月入十萬"), "擋", "原文沒有的文字"), (f"{note}<div>{img.format('')}</div><div>{img.format('')}</div>", "擋", "註解"),
+            (note + img.format("").replace("text=IMG", "text=%E4%B8%BB"), "擋", "佔位圖的文字要用英文"))])
+        self.build(self.GOOD)
+        self.put("layout-plan.md", "| Hero | `[IMG-Hero]` |\n| Pain | `[IMG-Pain-01]` |\n")
+        code, out = run(self.dir, "--cms-mode", "embedded")
+        expect(self, (code, out), "擋", "layout-plan.md 有 [IMG-Pain-01]")
+        self.assertNotIn("[IMG-Hero]", out)
+        self.assertEqual(run(self.dir, "--cms-mode", "embedded", "--partial")[0], 0)
 
 
 class CmsBoth(Base):
@@ -2922,8 +4046,25 @@ class CmsBoth(Base):
 class Template(unittest.TestCase):
     def test_template_styles_nav_and_beats_preflight(self):
         html = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
-        for needle in (".site-nav {", "position: sticky", "body h1 {", "html body {", "a.cta-ended"):
+        for needle in (".site-nav {", "position: sticky", "body h1 {", "html body {", ".cta-ended {"):
             self.assertIn(needle, html)
+
+    def test_suggested_palettes_meet_the_contrast_rule(self):
+        rules = (ROOT / "references" / "fallback-design-rules.md").read_text(encoding="utf-8")
+        rows = [re.findall(r"`(#[0-9A-F]{6})`", row) for row in rules.splitlines() if row.count("`#") == 5]
+        self.assertEqual(len(rows), 5)
+
+        def light(color):
+            v = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            v = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in v]
+            return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+        for primary, cta, on_cta, text, back in rows:
+            for a, b, need in ((cta, on_cta, 4.5), (text, back, 4.5), (primary, back, 3), (primary, "#FFFFFF", 3)):  # 主色只用在大字
+                hi, lo = sorted((light(a), light(b)), reverse=True)
+                self.assertGreaterEqual((hi + 0.05) / (lo + 0.05), need, (a, b))
+        html = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+        self.assertIn("#countdown-big .unit {\n      background: var(--color-card);", html)
 
 
 NODE = r"""
@@ -2947,6 +4088,24 @@ console.log(JSON.stringify([run('2000-01-01T00:00:00+08:00', 'ended-state'),
 
 @unittest.skipUnless(shutil.which("node"), "沒有 node")
 class Countdown(unittest.TestCase):
+    def test_ended_message_stays_after_scrolling_back_up(self):
+        code = r"""
+const fs = require('fs'), vm = require('vm');
+let now = 1000, tick, seen, off = false;
+const box = attrs => { const c = new Set(); return {attrs, innerHTML: '', classes: c, getAttribute: k => attrs[k] ?? null, setAttribute() {}, removeAttribute() {},
+  classList: {add: x => c.add(x), toggle: (x, on) => on ? c.add(x) : c.delete(x)}, querySelectorAll: () => [], querySelector: () => null}; };
+class FakeDate extends Date { static now() { return now; } }
+const sticky = box({'data-deadline': new Date(5000).toISOString(), 'data-onzero': 'ended-state'}), hero = box({});
+vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), {Date: FakeDate, console, String, Math, isNaN, setInterval: f => { tick = f; return 1; }, clearInterval() {},
+  IntersectionObserver: class { constructor(f) { seen = f; } observe() {} disconnect() { off = true; } },
+  document: {getElementById: id => ({'countdown-sticky': sticky, hero})[id] ?? null, querySelectorAll: () => []}});
+now = 6000; tick();
+if (!off) seen([{isIntersecting: true}]);  // 捲回頂端
+console.log(sticky.classes.has('visible'), sticky.innerHTML.includes('本次活動已結束'));
+"""
+        done = subprocess.run(["node", "-e", code, str(ROOT / "templates" / "countdown.js")], capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.split(), ["true", "true"])
+
     def test_zero_states(self):
         done = subprocess.run(["node", "-e", NODE, str(ROOT / "templates" / "countdown.js")],
                               capture_output=True, text=True, check=True)

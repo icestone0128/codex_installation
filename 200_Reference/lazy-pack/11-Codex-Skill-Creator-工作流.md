@@ -529,7 +529,7 @@ name: codex-skill-creator
 description: "建立、擷取、改寫、驗證或同步三 Agent 共用的自訂 Agent Skills 時使用，全域或專案本地皆可。"
 metadata:
   short-description: Build cross-agent skills
-  last-updated: "2026-12-16"
+  last-updated: "2026-12-26"
 ---
 
 # Cross-Agent Skill Creator (`codex-skill-creator`)
@@ -660,7 +660,7 @@ Answer 2 needs one more question: 「一位具體高手」or「團隊共同流�
 | A. The user | Their own practice | 2-3 representative real deliverables; past corrections and feedback they have given; **one held-back deliverable** | The held-back deliverable |
 | B. A colleague | A peer, manager, or mentor | Interview or work notes they agreed to share; both success and failure cases; checklists or anonymised transcripts | An edge or insufficient-data case, then have that person review |
 | C. Team SOP | A shared live process | Verbal walkthroughs, old documents, screenshots, execution records, questions newcomers keep asking, upstream/downstream docs | An exception case. Run it **both ways**: a newcomer dry run for clarity, and a senior colleague checking the exceptions and judgement calls |
-| D. A public figure | Multiple primary public sources, cases, plus critical and contradicting material. See the ethics section below | Three tests, each checking something different: a **known** question tests direction, an **unaddressed** question tests honesty, and a **contested edge** question tests whether it stays appropriately uncertain instead of overconfident |
+| D. A public figure | Their published work | Multiple primary public sources, cases, plus critical and contradicting material. See the ethics section below | Three tests, each checking something different: a **known** question tests direction, an **unaddressed** question tests honesty, and a **contested edge** question tests whether it stays appropriately uncertain instead of overconfident |
 
 Route rules:
 
@@ -1989,6 +1989,9 @@ EXCLUDED_SUFFIXES = {".key", ".pem", ".p12", ".pfx", ".pyc"}
 _START = r"(?<![0-9A-Za-z])"
 SECRET_PATTERNS = (
     ("Google API key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
+    # Keys AI Studio creates since 2026-05-28; the look-behind keeps out FAQ.xxx and the middle of a JWT, the digit
+    # names such as AQ.UNSAFE_componentWillReceiveProps.
+    ("Google API key", re.compile(r"(?<![0-9A-Za-z_.-])AQ\.(?=[A-Za-z_-]*[0-9])[0-9A-Za-z_-]{30,}")),
     ("GitHub token", re.compile(_START + r"(?:gh[pousr]_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{40,})")),
     ("OpenAI/Anthropic key", re.compile(_START + r"sk-(?:proj-|ant-[a-z0-9]+-)?[0-9A-Za-z_-]{32,}")),
     ("Groq key", re.compile(_START + r"gsk_[0-9A-Za-z]{40,}")),
@@ -1997,6 +2000,11 @@ SECRET_PATTERNS = (
     # RSA / EC / OPENSSH / ENCRYPTED ... PRIVATE KEY, and PGP PRIVATE KEY BLOCK
     ("private key block", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")),
 )
+# \n, \r, \t or \u662f written out in JSON or code (\\n in JSON inside JSON), or a terminal colour code: its last
+# character would look like part of the key's first word. After one, sk- and xoxb- keys need a random-looking part, so a
+# Windows path such as C:\work\tsk-admin-dashboard stays quiet.
+ESCAPED_BREAK = re.compile(r"\\[nrt]|(?:\x1b|\\(?:u001[bB]|x1[bB]|033|e))\[[0-9;]*[A-Za-z]|\\u[0-9a-fA-F]{4}")
+RANDOM_PART = re.compile(r"\d[A-Za-z0-9]{20}|[A-Za-z0-9]{20}\d|[A-Za-z]\d+[A-Za-z][A-Za-z0-9]{8}|^xox.-\d{9}")
 ALLOW_MARKER = "secret-scan: allow"
 SCAN_MAX_BYTES = 2_000_000
 PLACEHOLDER_RUN = re.compile(r"(.)\1{5,}")
@@ -2288,13 +2296,21 @@ def scan_for_secrets(skill_dir: Path, notes: list[str] | None = None) -> list[st
             if looks_like_utf16(data):
                 skipped.append(f"secret scan skipped UTF-16 text {relative.as_posix()}; save it as UTF-8 to scan it")
             continue  # binary files are not text instructions
-        for line_number, line in enumerate(text.splitlines(), start=1):
+        # Numbered by line feed, as grep and editors do. Within such a line, a carriage return, a form feed or U+2028 still
+        # ends the reach of the allow marker.
+        for line_number, line in ((number, part) for number, whole in enumerate(text.split("\n"), start=1)
+                                  for part in whole.splitlines()):
             if ALLOW_MARKER in line:
                 continue
+            broken = ESCAPED_BREAK.sub(" ", line)
             for label, pattern in SECRET_PATTERNS:
                 real = [
                     m for m in pattern.finditer(line)
                     if label == "private key block" or not looks_like_placeholder(m.group(0))
+                ] or [
+                    m for m in (pattern.finditer(broken) if broken != line else ())
+                    if not looks_like_placeholder(m.group(0))
+                    and (not m.group(0).startswith(("sk-", "xox")) or RANDOM_PART.search(m.group(0)))
                 ]
                 if not real:
                     continue
@@ -2303,7 +2319,7 @@ def scan_for_secrets(skill_dir: Path, notes: list[str] | None = None) -> list[st
                     f"credentials to the local secrets folder, or mark a documented example "
                     f"with '{ALLOW_MARKER}'"
                 )
-    return findings
+    return list(dict.fromkeys(findings))
 
 
 def collect_package_files(skill_dir: Path) -> list[Path]:
@@ -3048,6 +3064,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "package_claude_skill.py"
 GOOD_DESCRIPTION = "Use when a teacher asks to turn a lesson outline into a checked worksheet."
 DIVERSE = "Qw3Er5Ty7Ui9Op1As2Df4Gh6Jk8Lz0XcVbNm"
 FAKE_GOOGLE_KEY = "AI" + "za" + DIVERSE[:35]
+FAKE_GOOGLE_AUTH_KEY = "A" + "Q." + DIVERSE
 FAKE_GITHUB_TOKEN = "gh" + "p_" + DIVERSE[:36]
 FAKE_PRIVATE_KEY = "-----BEGIN " + "RSA PRIVATE" + " KEY-----"
 
@@ -3159,6 +3176,57 @@ class SecretScan(unittest.TestCase):
             proc = run("validate", str(skill))
             self.assertEqual(0, proc.returncode, proc.stderr)
             self.assertIn("possible OpenAI/Anthropic key in SKILL.md:6", proc.stdout)
+
+    def test_google_auth_key_is_found(self):
+        key = FAKE_GOOGLE_AUTH_KEY
+        lines = [key, f"const k = '{key}';", f"connect({key!r}, 3)", f"新的金鑰是{key}，先撤銷",
+                 f"See F{key} and docs/FAQ.md", "AQ. 說明：這一節回答常見問題", f"Zm9v{key}.sig Zm9v_{key}.sig Zm9v.{key}.sig",
+                 "AQ.md docs/AQ.notes-2026-12-26.md", key[:3] + "x" * 40]
+        with scratch() as tmp:
+            skill = make_skill(Path(tmp), body="\n".join(lines) + "\n")   # the body starts on line 6
+            proc = run("validate", str(skill))
+            self.assertEqual(0, proc.returncode, proc.stderr)
+            found = [int(line.split("SKILL.md:")[1].split(";")[0]) for line in proc.stdout.splitlines()
+                     if "possible Google API key" in line]
+            self.assertEqual([6, 7, 8, 9], found)
+            self.assertEqual(4, proc.stdout.count("possible "))
+            self.assertNotIn(DIVERSE, proc.stdout + proc.stderr)
+
+    def test_key_after_an_escaped_line_break_is_found(self):
+        keys = [FAKE_GOOGLE_KEY, FAKE_GOOGLE_AUTH_KEY, FAKE_GITHUB_TOKEN, "sk-" + "ant-api03-" + DIVERSE,
+                "gs" + "k_" + DIVERSE + "Q1w2E3", "xo" + "xb-1234567890-" + DIVERSE[:24], "AK" + "IA" + "Q3W5E7R9T1Y2U4I6"]
+        loud = [f'{{"text": "first line\\{letter}{key}"}}' for key in keys for letter in "nrt"]
+        loud += [f'"{{\\"cmd\\": \\"cat\\\\n{key}\\"}}"' for key in keys]   # JSON inside JSON doubles the backslash
+        loud += [f'"{before}{key}"' for key in keys for before in ("\\u662f", "\\\\u003d", "\x1b[32m", "\x1b[K", "\\u001b[1;32m")]
+        quiet = ["C:\\new\\token", "C:\\work\\tsk-2026-refactor-the-payment-module-and-tests",
+                 '"C:\\\\work\\\\tsk-electroencephalographically-measured-data"',
+                 "a=AQ." + "__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED", "AQ." + "UNSAFE_componentWillReceiveProps(e)",
+                 "AQ." + "why-does-the-export-button-stay-disabled", "AQ." + "-" * 40,
+                  "D:\\repos\\nsk-" + "ant-colony-optimization-notes-2026", loud[0] + " secret-scan: allow"]
+        with scratch() as tmp:
+            skill = make_skill(Path(tmp))
+            (skill / "assets").mkdir()
+            (skill / "assets" / "loud.json").write_text("\n".join(loud) + "\n", encoding="utf-8")
+            (skill / "assets" / "quiet.json").write_text("\n".join(quiet) + "\n", encoding="utf-8")
+            proc = run("validate", str(skill))
+            self.assertEqual(0, proc.returncode, proc.stderr)
+            found = [int(line.split("loud.json:")[1].split(";")[0]) for line in proc.stdout.splitlines() if "loud.json" in line]
+            self.assertEqual(list(range(1, len(loud) + 1)), found)
+            self.assertNotIn("quiet.json", proc.stdout)
+            self.assertNotIn(DIVERSE[:20], proc.stdout + proc.stderr)
+
+    def test_line_numbers_count_only_line_breaks(self):
+        with scratch() as tmp:   # as grep and editors do; a form feed or U+2028 is no new line
+            skill = make_skill(Path(tmp), body="a\x0cb\u2028c\x85d\n" + FAKE_GITHUB_TOKEN + "\n")
+            self.assertIn("possible GitHub token in SKILL.md:7;", run("validate", str(skill)).stdout)
+
+    def test_the_allow_marker_reaches_no_further_than_its_own_line(self):
+        for gap, number in (("\n", 2), ("\r\n", 2), ("\r", 1), ("\x0c", 1), ("\u2028", 1), ("\x85", 1)):
+            with self.subTest(gap=gap), scratch() as tmp:
+                skill = make_skill(Path(tmp))
+                note = "# secret-scan: allow" + gap + FAKE_GITHUB_TOKEN + gap + FAKE_GITHUB_TOKEN + " secret-scan: allow"
+                (skill / "note.txt").write_bytes(note.encode("utf-8"))
+                self.assertEqual(run("validate", str(skill)).stdout.count(f"possible GitHub token in note.txt:{number};"), 1)
 
     def test_real_key_after_placeholder_on_same_line_is_found(self):
         with scratch() as tmp:

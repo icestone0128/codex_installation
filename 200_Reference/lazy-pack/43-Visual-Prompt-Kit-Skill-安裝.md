@@ -3680,7 +3680,7 @@ scripts/validate_landing_page_html_approvals.py briefs/landing-page-html-approva
 | `--color-muted` | 輔助文字、副標題 | `#XXXXXX` | 介於 text 與 bg 之間的中性色 |
 | `--color-placeholder-bg` | 圖片站位符底色 | `#XXXXXX` | 比 bg 略深的同色系 |
 
-路徑 C 的預設值：`#F5EFE6` / `#3E2723` / `#A0522D` / `#7B6F5E` / `#EBE3D5`。
+路徑 C 的預設值：`#F5EFE6` / `#3E2723` / `#A0522D` / `#776B5A` / `#EBE3D5`。
 
 風格校準不只包含色票，還要寫入 `landing-page-html-style-calibration.md`：
 

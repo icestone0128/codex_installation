@@ -301,7 +301,7 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 
 - 重生的圖另存成 `page_02_v2.png`：`verify_images.py` 會報 `extra`。新圖改用 spec 的檔名，舊版移到 `rejected/`。
 - 生圖時沒附樣張，只寫「照樣張風格」：引擎看不到樣張，風格漂移。
-- Claude 路線沒加 `--size`：Codex 常回 3:2，不是 16:9。
+- Claude 路線沒加 `--size`：Codex 多半回 1672×941，接近但不是精確的 16:9；有時回 3:2，不能用。
 - 用沒有 python-pptx 的 `python3` 打包：改用 `python-tools-python`。
 
 ## 停止條件

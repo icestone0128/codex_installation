@@ -140,10 +140,10 @@ name: ai-level-check
 description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
-  version: "0.4.6+arry.5"
+  version: "0.4.6+arry.6"
   upstream: "https://github.com/Raymondhou0917/ai-level-check"
   author: "Raymond Hou"
-  last-updated: "2026-12-13"
+  last-updated: "2026-12-26"
   tags: [assessment, ai-level, evidence-based, zh-tw, report]
   user-invocable: true
 ---
@@ -19330,6 +19330,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.dont_write_bytecode = True  # 不在技能資料夾留下 __pycache__
@@ -19842,6 +19843,50 @@ class NoContent(unittest.TestCase):
 
 
 class SmallUnits(unittest.TestCase):
+    def test_redact_google_auth_key(self):
+        key = "A" + "Q." + "x1" * 20
+        for before, after in (("", ""), ("const k = '", "';"), ("connect(", ", 3)"), ("新的金鑰是", "，先撤銷")):
+            self.assertEqual(collect.redact(before + key + after), before + "[REDACTED_GOOGLE_KEY]" + after)
+        for slashes in ("\\", "\\\\", "\\\\\\"):   # 引用的 JSON 裡寫成 \n 的換行；JSON 包 JSON 會變兩個以上的反斜線
+            for letter in "nrt":
+                self.assertEqual(collect.redact("a" + slashes + letter + key), "a" + slashes + letter + "[REDACTED_GOOGLE_KEY]")
+        for text in ("a=AQ." + "__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED", "AQ." + "UNSAFE_componentWillReceiveProps(e)",
+                     "AQ." + "why-does-the-export-button-stay-disabled", "AQ." + "-" * 40, "C:\\new\\token", "see F" + key, "AQ. 說明：這一節回答常見問題", "Zm9v" + key + ".sig", "Zm9v_" + key + ".sig",
+                     "Zm9v." + key + ".sig", "AQ.md docs/AQ.notes-2026-12-26.md"):
+            self.assertEqual(collect.redact(text), text)
+
+    def test_redact_the_key_formats_of_the_commit_scan(self):
+        run = "x1Y2" * 12
+        keys = {"[REDACTED_GITHUB_TOKEN]": "github" + "_pat_" + run, "[REDACTED_GITLAB_TOKEN]": "glp" + "at-" + run[:20],
+                "[REDACTED_GROQ_KEY]": "gs" + "k_" + run, "[REDACTED_HF_TOKEN]": "h" + "f_" + run[:34],
+                "[REDACTED_STRIPE_KEY]": "sk" + "_live_" + run[:24], "[REDACTED_BEARER_TOKEN]": "Bea" + "rer " + run,
+                "[REDACTED_GOOGLE_KEY]": "A" + "Q." + run}
+        keys = [(label, key) for label, key in keys.items()] + [("[REDACTED_STRIPE_KEY]", "rk" + "_live_" + run[:24])]
+        for label, key in keys:
+            for before in ("", "金鑰是", "k='", "\\n", "\\r", "\\\\n", "\\u662f", "\\\\u003d", "\x1b[32m", "\x1b[K", "\\u001b[1;32m",
+                           "\\033[0m", "\\e[K"):
+                self.assertEqual(collect.redact(before + key + "，先撤銷"), before + label + "，先撤銷")
+        for text in ("task_live_" + run, "xhf_" + run, "用 hf_transfer 下載", "Bearer authentication", "C:\\new\\token"):
+            self.assertEqual(collect.redact(text), text)
+        both = "gs" + "k_" + run + "sk-" + "proj-" + "z9W8" * 10   # 新規則不會先吃掉原本抓得到的金鑰的開頭
+        self.assertNotIn("z9W8", collect.redact(both))
+
+    def test_redact_web_token_right_after_a_google_key(self):
+        token = "ey" + "J" + "a1" * 10 + ".ey" + "J" + "b2" * 20 + "." + "c3" * 20
+        for before in ("A" + "Q.", "A" + "Q." + "x1" * 20):
+            self.assertNotIn("c3c3", collect.redact(before + token))
+
+    def test_redact_emails_and_phones_next_to_other_text(self):
+        for text, want in (("寄到amy.lin+a@example.com吧", "寄到[EMAIL]吧"), ("a@b.co1c@d.com", "[EMAIL][EMAIL]"),
+                           ("x" * 100 + "@example.com", "[EMAIL]"), ("手機0912345678謝謝", "手機[PHONE]謝謝"),
+                           ("手機：0912-345-678", "手機：[PHONE]"), ("編號A0912345678", "編號A0912345678"),
+                           ("單號09123456789", "單號09123456789")):
+            self.assertEqual(collect.redact(text), want)
+        start = time.time()
+        for run in ("4f9a" * 50000, "-" * 200000):   # 原本各要近 30 秒
+            self.assertEqual(collect.redact(run), run)
+        self.assertLess(time.time() - start, 5)
+
     def test_redact_home_only_on_boundary(self):
         h = collect.HOME
         self.assertEqual(collect.redact(h + "2/x"), h + "2/x")
@@ -22215,7 +22260,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/privacy.md" <<'AGENT_LAZYP
 | 處理 | 做了什麼 |
 | :-- | :-- |
 | 家目錄 | `/Users/xxx` → `~` |
-| 金鑰 | `sk-*`、`ghp_*`、`AKIA*`、`xox*-*`、`AIza*`、JWT → `[REDACTED_*]` |
+| 金鑰 | `sk-*`、`ghp_*`、`github_pat_*`、`glpat-*`、`AKIA*`、`xox*-*`、`AIza*`、`AQ.*`、`gsk_*`、`hf_*`、Stripe（`sk_live_*` 等）、JWT、`Bearer …` → `[REDACTED_*]` |
 | Email | → `[EMAIL]` |
 | 台灣手機號 | → `[PHONE]` |
 | 摘錄長度 | 單則上限 400 字，避免整段業務內容外流 |
@@ -22898,6 +22943,16 @@ KNOWN_SOURCES = ("claude-code", "codex", "antigravity")
 
 # ---------------------------------------------------------------- 去識別化
 
+# 金鑰前面那個字如果是跳脫字元或終端機顏色碼的最後一個字（引用的 JSON 裡的 \n、\u662f，或 ESC[32m），就不算金鑰前面的字母；
+# <pre> 是那一段，遮罩時原樣留著。
+_ESCAPED = r"\\[nrt]|(?:\x1b|\\(?:u001[bB]|x1[bB]|033|e))\[[0-9;]*[A-Za-z]|\\u[0-9a-fA-F]{4}"
+# 其他服務的金鑰，格式與 project-init-sync 的 commit_secret_scan.py 相同；合成一條，長文字只要掃一遍
+_SERVICE_KEYS = re.compile(
+    r"(?:(?<![A-Za-z0-9])|(?P<pre>" + _ESCAPED + r"))(?:(?P<GITHUB_TOKEN>github_pat_[A-Za-z0-9_]{20,})"
+    r"|(?P<GITLAB_TOKEN>glpat-[A-Za-z0-9_\-]{20,})|(?P<GROQ_KEY>gsk_[A-Za-z0-9]{40,})|(?P<HF_TOKEN>hf_[A-Za-z0-9]{30,})"
+    r"|(?P<STRIPE_KEY>(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{20,})"
+    r"|(?P<BEARER_TOKEN>[Bb][Ee][Aa][Rr][Ee][Rr]\s+[A-Za-z0-9._~+/=\-]{20,}))")
+
 REDACT_RULES = [
     (re.compile(r"sk-[A-Za-z0-9_\-]{16,}"), "[REDACTED_API_KEY]"),
     (re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
@@ -22905,8 +22960,17 @@ REDACT_RULES = [
     (re.compile(r"xox[baprs]-[A-Za-z0-9\-]{10,}"), "[REDACTED_SLACK_TOKEN]"),
     (re.compile(r"AIza[0-9A-Za-z_\-]{30,}"), "[REDACTED_GOOGLE_KEY]"),
     (re.compile(r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"), "[REDACTED_JWT]"),
-    (re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"), "[EMAIL]"),
-    (re.compile(r"\b(?:\+?886[\-\s]?|0)9\d{2}[\-\s]?\d{3}[\-\s]?\d{3}\b"), "[PHONE]"),
+    # AI Studio 2026-05-28 起新建的金鑰，放在 JWT 後面才不會先吃掉 JWT 的開頭。前面的條件排除 FAQ.xxx 與 JWT 的中段；
+    # 至少要有一個數字，才不會遮掉 AQ.UNSAFE_componentWillReceiveProps 這種程式名稱
+    (re.compile(r"(?:(?<![0-9A-Za-z_\-.])|(?P<pre>" + _ESCAPED + r"))AQ\.(?=[A-Za-z_\-]*[0-9])[0-9A-Za-z_\-]{30,}"),
+     r"\g<pre>[REDACTED_GOOGLE_KEY]"),
+    # 從一串字的開頭比，或最多往前 64 個字（緊接在上一個信箱後面時）；每個位置都比到底的話，一串 20 萬字要跑近 30 秒
+    (re.compile(r"(?:(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+|[A-Za-z0-9._%+\-]{1,64})@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"),
+     "[EMAIL]"),
+    # 不用 \b：它把中文當成文字，「手機09…」這樣緊貼中文就遮不到
+    (re.compile(r"(?<![A-Za-z0-9_])(?:\+?886[\-\s]?|0)9\d{2}[\-\s]?\d{3}[\-\s]?\d{3}(?![A-Za-z0-9_])"), "[PHONE]"),
+    # 放在最後，才不會先吃掉上面那些格式的開頭，讓原本遮得到的變成遮不到
+    (_SERVICE_KEYS, lambda m: f"{m['pre'] or ''}[REDACTED_{m.lastgroup}]"),
 ]
 
 

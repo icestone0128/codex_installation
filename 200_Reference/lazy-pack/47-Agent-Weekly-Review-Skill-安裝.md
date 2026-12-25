@@ -116,8 +116,8 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.4.0
-  last-updated: 2026-12-23
+  version: 0.4.1
+  last-updated: 2026-12-26
 ---
 
 # Agent Weekly Review
@@ -796,7 +796,7 @@ def security_checkup(report_dir: Path | None, today: dt.date) -> dict:
 # Well-known key formats only; a hit is a lead for a person to check, not a verdict.
 # Each entry: kind, the literal prefixes a key of that kind starts with, and the full
 # pattern. The scan jumps from one literal prefix to the next with a plain byte search and
-# tries the pattern only there; running nine patterns over every byte of gigabytes of
+# tries the pattern only there; running every pattern over every byte of gigabytes of
 # transcripts takes minutes. The guards around the AWS and Google forms keep base64 runs
 # (inline images, encoded blobs) from counting as keys.
 KEY_FORMATS = [(kind, prefixes, re.compile(rx)) for kind, prefixes, rx in (
@@ -807,6 +807,8 @@ KEY_FORMATS = [(kind, prefixes, re.compile(rx)) for kind, prefixes, rx in (
      rb"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}"),
     ("aws-access-key", (b"AKIA",), rb"(?<![A-Za-z0-9+/])AKIA[0-9A-Z]{16}(?![A-Za-z0-9+/=])"),
     ("google-api", (b"AIza",), rb"(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9+/=_-])"),
+    # Keys AI Studio creates since 2026-05-28; the digit leaves out names such as AQ.UNSAFE_componentWillReceiveProps.
+    ("google-api", (b"AQ.",), rb"(?<![A-Za-z0-9+/_.-])AQ\.(?=[A-Za-z_-]*[0-9])[0-9A-Za-z_-]{30,}"),
     ("slack", (b"xoxa-", b"xoxb-", b"xoxp-", b"xoxr-", b"xoxs-"), rb"xox[abprs]-[A-Za-z0-9-]{20,}"),
     ("groq", (b"gsk_",), rb"(?<![A-Za-z0-9])gsk_[A-Za-z0-9]{40,}"),
     ("hugging-face", (b"hf_",), rb"(?<![A-Za-z0-9])hf_[A-Za-z0-9]{30,}"),
@@ -816,6 +818,16 @@ KEY_SCAN_OVERLAP = 4096                # tail carried into the next read, so a k
 KEY_SCAN_MAX_BYTES = 2 * 1024 ** 3     # a bigger file is listed as skipped
 KEY_SCAN_MAX_SECONDS = 600             # the whole scan stops here; the rest is listed as skipped
 KEY_SCAN_DETAILS_PER_FILE = 20
+KEY_SCAN_LOOKBACK = 64                 # bytes kept before the unscanned part: lookbehinds and written-out breaks
+ESCAPED_BREAK = re.compile(rb"(?:\\[nrt]|(?:\x1b|\\(?:u001[bB]|x1[bB]|033|e))\[[0-9;]*[A-Za-z]|\\u[0-9a-fA-F]{4})\Z")
+
+
+def after_escaped_break(data: bytes, pos: int) -> bool:
+    r"""True when data[pos] follows a \n, \r, \t or \u662f written out in JSON (\\n in JSON inside JSON) or a terminal
+    colour code: its last character is not part of the next word."""
+    start = max(0, pos - KEY_SCAN_LOOKBACK)
+    return ((data.rfind(b"\\", start, pos) >= 0 or data.rfind(b"\x1b", start, pos) >= 0)
+            and ESCAPED_BREAK.search(data, start, pos) is not None)
 
 
 def find_key_formats(data: bytes, lo: int = 0, hi: int | None = None) -> list[tuple[int, str, str, int]]:
@@ -831,9 +843,11 @@ def find_key_formats(data: bytes, lo: int = 0, hi: int | None = None) -> list[tu
             pos = data.find(prefix, lo, min(len(data), hi + len(prefix) - 1))
             while pos != -1:
                 m = rx.match(data, pos)  # a lookbehind still sees the byte before pos
+                if not m and after_escaped_break(data, pos):
+                    m = rx.match(data[pos:pos + KEY_SCAN_OVERLAP])  # without the letter of the \n in front of it
                 if m:
-                    found.append((pos, kind, m.group(0)[:4].decode("ascii", "replace"), m.end() - pos))
-                pos = data.find(prefix, m.end() if m else pos + 1, min(len(data), hi + len(prefix) - 1))
+                    found.append((pos, kind, m.group(0)[:4].decode("ascii", "replace"), len(m.group(0))))
+                pos = data.find(prefix, pos + (len(m.group(0)) if m else 1), min(len(data), hi + len(prefix) - 1))
     found.sort()
     return found
 
@@ -867,7 +881,7 @@ def scan_stream(fh, chunk: int = KEY_SCAN_CHUNK, overlap: int = KEY_SCAN_OVERLAP
                 details.append({"line": line + seen, "kind": kind, "head": head, "length": length})
         if final:
             return counts, details, True
-        keep_from = max(0, hi - 1)          # one byte before the unscanned part, for lookbehinds
+        keep_from = max(0, hi - KEY_SCAN_LOOKBACK)
         line += buf.count(b"\n", 0, keep_from)
         carry, lo = buf[keep_from:], hi - keep_from
 
@@ -1674,6 +1688,8 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_collect_weekly_signal
 from __future__ import annotations
 
 import datetime as dt
+import io
+import json
 import os
 import sqlite3
 import sys
@@ -2227,6 +2243,44 @@ class KeyExposureTest(unittest.TestCase):
         import io
         counts, details, finished = cws.scan_stream(io.BytesIO(b"x" * 1000), 100, 10, deadline=0.0)
         self.assertEqual((counts, details, finished), ({}, [], False))
+
+    def test_google_auth_keys_are_found(self):
+        key = "A" + "Q." + "x1Y2" * 10
+        real = [key, f"const k = '{key}';", f"connect({key}, 3)", f"新的金鑰是{key}，先撤銷",
+                json.dumps({"text": "我的金鑰：\n" + key})]
+        words = ["see F" + key, "AQ. 說明：這一節回答常見問題", f"Zm9v{key}.sig Zm9v_{key}.sig Zm9v.{key}.sig",
+                 "AQ.md docs/AQ.notes-2026-12-26.md", "q83v/" + key, json.dumps({"text": "常見問題\nF" + key})]
+        for text in real:
+            found = cws.find_key_formats(text.encode())
+            self.assertEqual([(f[1:]) for f in found], [("google-api", key[:4], len(key))], text[:12])
+        words += ["a=AQ." + "__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED", "AQ." + "UNSAFE_componentWillReceiveProps(e)",
+                  "AQ." + "why-does-the-export-button-stay-disabled", "AQ." + "-" * 40]
+        self.assertEqual(cws.find_key_formats("\n".join(words).encode()), [])
+        # A key right after an escaped line break is still seen when a read ends just before it.
+        data = b"." * 20 + b"\\n" + key.encode() + b" " * 60
+        for chunk in range(24, 80):
+            counts, details, finished = cws.scan_stream(io.BytesIO(data), chunk=chunk, overlap=chunk // 2)
+            if chunk // 2 >= len(key):   # an overlap shorter than the key may cut it
+                self.assertEqual((counts, finished), ({"google-api": 1}, True), chunk)
+
+    def test_keys_after_an_escaped_line_break_are_found(self):
+        run = "x1Y2" * 12
+        keys = {"google-api": "AI" + "za" + run[:35], "aws-access-key": self.FAKE["aws-access-key"],
+                "groq": "gs" + "k_" + run, "hugging-face": "h" + "f_" + run[:34]}
+        for kind, key in keys.items():
+            for letter in "nrt":
+                found = cws.find_key_formats(f'{{"text": "first line\\{letter}{key}"}}'.encode())
+                self.assertEqual([f[1:] for f in found], [(kind, key[:4], len(key))])
+            command = json.dumps({"arguments": json.dumps({"cmd": "cat > .key\n" + key})})   # how a tool call is stored
+            self.assertEqual([f[1:] for f in cws.find_key_formats(command.encode())], [(kind, key[:4], len(key))])
+            for before in ("\\u662f", "\\\\u003d", "\x1b[32m", "\x1b[K", "\\u001b[38;2;255;128;0m"):
+                self.assertEqual([f[1:] for f in cws.find_key_formats((before + key).encode())], [(kind, key[:4], len(key))])
+            for text, want in ((b"." * 20 + b"\\n" + key.encode() + b" " * 60, {kind: 1}),
+                               (b"." * 20 + b"\\u001b[38;2;255;128;0m" + key.encode() + b" " * 60, {kind: 1}),
+                               (b"." * 20 + b"xn" + key.encode() + b" " * 60, {})):
+                for chunk in range(2 * len(key), 2 * len(key) + 60):   # the break falls on either side of a read
+                    self.assertEqual(cws.scan_stream(io.BytesIO(text), chunk=chunk)[0], want, (kind, chunk))
+        self.assertEqual(cws.find_key_formats(b"C:\\new\\token C:\\work\\tsk-2026-refactor-the-payment-module"), [])
 
     def test_base64_runs_are_not_keys(self):
         aws, google = self.FAKE["aws-access-key"], "AI" + "za" + "Sy" + "A1b2C3d4" * 4 + "x"

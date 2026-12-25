@@ -191,8 +191,12 @@ else
   warn "lazy-pack mirror comparison skipped"
 fi
 
+# Google auth keys (AQ.) must hold a digit, which one pattern can't say: with -o each match ends at the end of its line,
+# so dropping matches without one leaves out names such as AQ.UNSAFE_componentWillReceiveProps.
+no_digit='AQ\.[A-Za-z_-]+$'
+
 if [ -f "$CODEX_HOME/config.toml" ]; then
-  if grep -Eq '(fc-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' "$CODEX_HOME/config.toml"; then
+  if grep -Eo '(fc-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|(^|[^0-9A-Za-z_.-]|\\[nrt])AQ\.[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' "$CODEX_HOME/config.toml" | grep -Evq "$no_digit"; then
     warn "config.toml appears to contain a literal token pattern; keep it local and move the credential to the secrets directory"
   else
     pass "config.toml has no obvious literal token pattern (secret-file/env references are allowed)"
@@ -201,13 +205,15 @@ else
   warn "config.toml not found"
 fi
 
-if git -C "$SETUP_REPO" grep -nE '(fc-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})' -- . ':!200_Reference/lazy-pack/26-HyperFrames-Skill-安裝.md' >/tmp/codex-sync-health-secret-scan.txt 2>/dev/null; then
+# Only file:line is kept, never the value: this output ends up in terminals and transcripts.
+secret_lines=$(git -C "$SETUP_REPO" grep -noE '(fc-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|(^|[^0-9A-Za-z_.-]|\\[nrt])AQ\.[0-9A-Za-z_-]{30,})' -- . ':!200_Reference/lazy-pack/26-HyperFrames-Skill-安裝.md' 2>/dev/null |
+  grep -Ev "$no_digit" | sed -E 's/^(.*:[0-9]+):.*$/\1/' | uniq)
+if [ -n "$secret_lines" ]; then
   warn "repo tracked files may contain secret-like values"
-  sed -n '1,20p' /tmp/codex-sync-health-secret-scan.txt
+  printf '%s\n' "$secret_lines" | sed -n '1,20p'
 else
   pass "repo tracked files have no obvious Firecrawl/Gemini secret pattern"
 fi
-rm -f /tmp/codex-sync-health-secret-scan.txt
 
 printf '\nSummary: %s failure(s), %s warning(s)\n' "$failures" "$warnings"
 

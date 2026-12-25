@@ -405,7 +405,7 @@ python-tools-python "$S/render_check.py" --pptx slides/deck.pptx --out-dir slide
 - 重生的圖存成 `page_02_v2.png`，spec 還指著舊的 `page_02.png`：`verify_images.py` 會報 `extra`。新圖改成 spec 的檔名，舊版移到 `rejected/`。
   改名後要用 `ai_image_record.py write` 重寫紀錄（紀錄裡記的是舊檔名，`verify_images.py` 會報「the record names …」）。
 - 只在 YAML 寫 `style_reference`、生圖時沒附樣張：每頁只收到文字描述，風格會漂移。
-- Claude 路線沒加 `--size`：Codex 常回 3:2，`verify_images.py` 判不是 16:9。
+- Claude 路線沒加 `--size`：Codex 多半回 1672×941（`verify_images.py` 會過，但不是精確的 16:9），有時回 3:2，會判不是 16:9。
 - 用 Homebrew 的 `python3` 跑打包：它沒有 python-pptx，改用 `python-tools-python`。
 - 在 zsh 照抄 Windows 寫法 `.\scripts\x.py`：反斜線會被吃掉，找不到檔。
 - plate 的顏色名稱打錯（例如 `txet`）或寫成三碼 `#FFF`：`--check-only` 會擋（以前會悄悄變成白字或打包到一半中斷）。

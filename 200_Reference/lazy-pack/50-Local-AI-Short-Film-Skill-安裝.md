@@ -1240,8 +1240,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.28.0"
-  last-updated: "2026-12-15"
+  version: "0.28.1"
+  last-updated: "2026-12-26"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -2313,6 +2313,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):
@@ -2391,12 +2392,17 @@ def run_codex(task: str, work: Path, refs: list[Path], effort: str, log: Path) -
     if not codex:
         raise FileNotFoundError("codex")
     cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={effort}"]
-    for r in refs:
-        cmd += ["-i", str(r)]
-    with open(log, "w", encoding="utf-8") as fh:
-        # the task goes in on stdin: an open, empty stdin makes codex wait, and codex.cmd mangles long arguments
-        subprocess.run(cmd + ["-"], cwd=work, input=task.encode("utf-8"), stdout=fh, stderr=subprocess.STDOUT,
-                       timeout=900)
+    # the task goes in on stdin: an open, empty stdin makes codex wait, and codex.cmd mangles long arguments.
+    # "-" goes before the images: -i takes every value after it, so a trailing "-" is read as one more image.
+    cmd.append("-")
+    with tempfile.TemporaryDirectory(prefix="codex_refs_") as tmp, open(log, "w", encoding="utf-8") as fh:
+        for i, r in enumerate(refs, 1):
+            if "," in str(r) and r.is_file():   # -i splits at commas and codex draws on without the image
+                if "," in tmp:
+                    die(f"系統暫存資料夾的路徑有逗號，Codex 收不到參考圖：{tmp}（換一個 TMPDIR 再跑）")
+                r = shutil.copyfile(r, Path(tmp) / f"ref{i}{r.suffix.replace(',', '')}")
+            cmd += ["-i", str(r)]
+        subprocess.run(cmd, cwd=work, input=task.encode("utf-8"), stdout=fh, stderr=subprocess.STDOUT, timeout=900)
 
 
 def why_failed(engine: str, work: Path, tag: str, prompt: str) -> str:
@@ -7513,13 +7519,33 @@ AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_CODEX_FRAMES_ASK_PY_95B96C0D3A
 # local-ai-short-film/tests/test_codex_frames_layout.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_codex_frames_layout.py")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_codex_frames_layout.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_CODEX_FRAMES_LAYOUT_PY_B7C931CEFA'
+import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import codex_frames  # noqa: E402
+
+
+# Reads -i the way codex exec does: every value after it up to the next option, each split at commas.
+FAKE_CODEX = """#!{python}
+import json, pathlib, sys
+task, argv = sys.stdin.buffer.read().decode("utf-8"), sys.argv[1:]
+images, taking = [], False
+for word in argv:
+    if word == "-i":
+        taking = True
+    elif word.startswith("-") and word != "-":
+        taking = False
+    elif taking:
+        images += word.split(",")
+seen = [[p, pathlib.Path(p).read_bytes().hex() if pathlib.Path(p).is_file() else None] for p in images]
+pathlib.Path({call!r}).write_text(json.dumps(dict(argv=argv, task=task, images=seen)))
+"""
 
 
 def film(tmp: Path, layout):
@@ -7557,6 +7583,54 @@ class LayoutReference(unittest.TestCase):
             self.assertEqual([r.name for r in job["refs"]], ["chen.png", "crop_S1.png"])
             self.assertIsNone(job["layout"])
             self.assertNotIn("blocking layout", job["prompt"])
+
+
+@unittest.skipIf(os.name == "nt", "the fake codex is a POSIX script")
+class ReferencesReachCodex(unittest.TestCase):
+    """What run_codex hands to a fake `codex` first on PATH."""
+
+    def send(self, tmp: Path, refs: list) -> dict:
+        (tmp / "bin").mkdir()
+        fake = tmp / "bin" / "codex"
+        fake.write_text(FAKE_CODEX.format(python=sys.executable, call=str(tmp / "call.json")), encoding="utf-8")
+        fake.chmod(0o755)
+        (tmp / "work").mkdir()
+        with mock.patch.dict(os.environ, {"PATH": f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}"}):
+            codex_frames.run_codex("Draw it", tmp / "work", refs, "medium", tmp / "work" / "run.log")
+        self.assertEqual([f.name for f in (tmp / "work").iterdir()], ["run.log"])
+        return json.loads((tmp / "call.json").read_text(encoding="utf-8"))
+
+    def test_a_path_with_a_comma_arrives_whole_and_the_copy_is_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            film_dir = tmp / "短片,第 1 集"
+            film_dir.mkdir()
+            refs = [film_dir / "chen.png", tmp / "layout.png"]
+            for i, ref in enumerate(refs):
+                ref.write_bytes(b"png%d" % i)
+            call = self.send(tmp, refs)
+            self.assertEqual([data for _, data in call["images"]], [b"png0".hex(), b"png1".hex()])
+            self.assertEqual(call["images"][1][0], str(refs[1]))        # no comma: attached as it is
+            self.assertFalse(Path(call["images"][0][0]).exists())       # the temporary copy is gone
+            self.assertEqual(refs[0].read_bytes(), b"png0")
+            self.assertEqual(call["task"], "Draw it")
+
+    def test_a_comma_in_the_temporary_folder_stops_before_codex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            ref, odd = tmp / "a,b.png", tmp / "t,mp"
+            ref.write_bytes(b"png")
+            odd.mkdir()
+            with mock.patch.object(tempfile, "tempdir", str(odd)), self.assertRaisesRegex(SystemExit, "TMPDIR"):
+                self.send(tmp, [ref])
+            self.assertFalse((tmp / "call.json").exists())
+            self.assertEqual(list(odd.iterdir()), [])
+
+    def test_a_missing_reference_is_passed_on_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            gone = tmp / "a,b.png"
+            self.assertEqual(self.send(tmp, [gone])["argv"][-2:], ["-i", str(gone)])
 
 
 if __name__ == "__main__":

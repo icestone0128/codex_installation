@@ -83,6 +83,7 @@ mkdir -p "{{SYNC_ROOT}}/skills"
 
 for skill in codex-skill-creator project-init-sync startup-sync shutdown-sync tool-integration-workflow brainstorm; do
   # 請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
+  test -f "{{SYNC_ROOT}}/skills/$skill/SKILL.md" && echo "$skill ok" || echo "$skill 還沒安裝"
 done
 
 find "{{SYNC_ROOT}}/skills" -maxdepth 2 -name SKILL.md -print
@@ -156,7 +157,8 @@ writable_roots = [
 驗證套件可用：
 
 ```bash
-python3 -c "import reportlab, pdfplumber, pypdf; print('pdf libs ok')"
+python-tools-python -c "import reportlab, pdfplumber, pypdf, pymupdf, fontTools; print('pdf libs ok')"
+command -v pdftoppm pdftotext pdffonts fc-list
 ```
 
 ## Playwright Skill 驗證流程
@@ -428,6 +430,8 @@ cat > "{{SYNC_ROOT}}/skills/pdf/SKILL.md" <<'AGENT_LAZYPACK_PDF_SKILL_MD_0E95F5A
 ---
 name: "pdf"
 description: "Use when reading, creating or reviewing PDFs where rendering and layout matter."
+metadata:
+  last-updated: "2026-12-26"
 ---
 
 
@@ -445,19 +449,19 @@ Licensed under `LICENSE.txt` (Apache 2.0). This copy is modified from its source
 2. Use `reportlab` to generate PDFs when creating new documents.
 3. Run the bundled check on every PDF you deliver or after each meaningful update (see "Check and render").
 4. Open every rendered PNG with the Agent's image viewing tool and verify alignment, spacing and legibility.
-5. Use `pdfplumber` (or `pypdf`) for text extraction and quick checks; do not rely on it for layout fidelity. An image-only (scanned) page extracts as empty text without any error: use the `doc-to-md` skill for OCR instead of reporting the page as empty.
+5. Use `pdfplumber` (or `pypdf`) for text extraction and quick checks; do not rely on it for layout fidelity. An image-only (scanned) page extracts as empty text without any error: use the `doc-to-md` skill for OCR instead of reporting the page as empty. `pdfplumber` also returns nothing for fonts whose encoding is stored in the file (for example fpdf2 with an `.otf` font); if a page looks full but extracts empty, use `pdftotext`.
 
 ## Dependencies
-On the shared Arry setup use the shared runtime; it already has `reportlab`, `pdfplumber` and `pypdf`:
+On the shared Arry setup use the shared runtime; it already has everything the check uses:
 ```bash
 . ~/.config/agent-tools/python-tools.env
-python-tools-python -c "import reportlab, pdfplumber, pypdf"
-command -v pdftoppm pdffonts fc-list
+python-tools-python -c "import reportlab, pdfplumber, pypdf, pymupdf, fontTools"
+command -v pdftoppm pdftotext pdffonts fc-list
 ```
 If something is missing, say which one and ask before installing. Without the shared runtime, install into a local venv outside cloud folders (not into the system `python3`, which Homebrew blocks):
 ```bash
 uv venv "$HOME/.local/share/agent-tools/project-runtimes/pdf"
-uv pip install --python "$HOME/.local/share/agent-tools/project-runtimes/pdf/bin/python" reportlab pdfplumber pypdf
+uv pip install --python "$HOME/.local/share/agent-tools/project-runtimes/pdf/bin/python" reportlab pdfplumber pypdf pymupdf fonttools
 # Poppler: macOS `brew install poppler`; Debian/Ubuntu package `poppler-utils`
 ```
 In the commands below, `python-tools-python` can be replaced with that venv's Python. No environment variables or API keys are required.
@@ -466,6 +470,7 @@ In the commands below, `python-tools-python` can be replaced with that venv's Py
 - First look for the font the document or request names in the local font folders and use it; substitute only when it is absent, and pick the closest local face (rules: `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md` when present).
 - For an existing PDF, `pdffonts input.pdf` lists fonts; `emb no` means the renderer substitutes or drops that text.
 - `reportlab`'s default Helvetica has no Chinese: the text becomes black squares and the script still exits 0. Register an embedded TrueType font for any non-Latin text and also pass it as `initialFontName`, otherwise an unused or accidental Helvetica stays in the file.
+- LibreOffice started with a temporary profile does not see the user's fonts: Chinese text then converts to blank glyphs while the text still extracts and the exit code is 0 (profile setup: `文件轉圖字型.md`〈LibreOffice〉). matplotlib without a Chinese font draws placeholder boxes. The check reports both as `missing-glyph`.
 - Do not use `UnicodeCIDFont` (`MSung-Light` and similar) for deliverables: it is not embedded, and the Poppler render can come out blank while exiting 0.
 - Traditional Chinese TrueType fonts that load in `reportlab` on macOS (`subfontIndex=0`): `~/Library/Fonts/Microsoft Office/MSJH.ttf` and `mingliu.ttc` (only if installed), `/System/Library/Fonts/STHeiti Light.ttc` (Heiti TC), `/System/Library/Fonts/Supplemental/Arial Unicode.ttf`. `PingFang.ttc` fails to load, and `Songti.ttc` index 0 is a Simplified face lacking Traditional characters.
 
@@ -485,15 +490,16 @@ SimpleDocTemplate("out.pdf", initialFontName="Body").build([Paragraph("中文內
 ```bash
 python-tools-python "{{SYNC_ROOT}}/skills/pdf/scripts/pdf_check.py" input.pdf --render-dir <png-folder>
 ```
-- Fails (exit 1) on: text in a non-embedded font, characters with no glyph, text outside the visible page, blank pages, Poppler render errors or missing pages, three or more pairs of letters/digits/ideographs printed on top of each other (`text-overlap`), and in visible comments or form fields: missing glyphs, non-Western text in a non-embedded font, or text in a field or free-text box that extends off the page. Exit 2 means the file could not be checked (missing, broken, password protected, page too large, missing tool): that is not a pass.
-- Heuristic warnings, each to be confirmed in the PNG: `text-touching` (one or two overlaps), `text-crosses-rule` (text cut by a table border; also fires on chart gridlines behind labels), `cjk-line-break` (Chinese line starting with closing or ending with opening punctuation), `annot-font-latin` (Western form text in a non-embedded font, normal for default form fields), `annot-no-appearance`, `annot-text-mismatch` (compares Chinese characters only: a stale or wrong Western or numeric value is not detected), `annot-bad-text`, `annot-malformed`, `invisible-text` (a page with text renders completely white), `unmapped-text` (normal for ligatures in Devanagari, Arabic and similar scripts), `rules-skipped` (more than 20,000 ruling lines), `text-covered` (a picture or image mask, a filled box, a shading or a marker-wide stroke of 3 pt or more painted after a line overlaps its characters, and removing that line's text from a copy of the page changes nothing in the rendered picture there: the words are really hidden; clipped or translucent pictures, backgrounds painted first, thin rules and frames, and highlights that leave the words readable do not count), `cover-unchecked` (PyMuPDF missing or refused the file; a rotated page; a page with more than 20,000 painted items; only the first 300 candidate lines of a page checked; renders of different sizes; or an error on that page, shown by its exception name only).
-- When reviewing someone else's PDF add `--review` (non-embedded fonts, blank pages, overlaps, annotation font and off-page errors become warnings). Add `--allow-blank` or `--allow-overlap` only when the PNGs show it is intended.
+- The PNGs show what a reader sees: the CropBox, cut to the MediaBox. Without `--render-dir` no PNG is written and the check is faster; use it for repeated runs and keep the PNGs on the last one.
+- Fails (exit 1) on: text in a non-embedded font, characters with no glyph (including embedded glyphs that draw nothing, looked up in TrueType, CFF, Type1 and Type3 fonts, also for bullets and user-made characters in the private-use area; and placeholder fonts), text outside the visible page, blank pages (white or one flat colour, such as a trailing page that only has the background), text the check could not read (`text-unread`: Poppler finds at least twice as much text, or any text at all where nothing was read or a font uses an encoding this cannot follow), Poppler render errors or missing pages, three or more letters, digits or ideographs of which at least half is covered by another one, or two fifths of the width over at least half the height by neighbours on one other line together (`text-overlap`; also finds lines shifted by half a character and lines with wide letter spacing; close letter spacing within a line, up to a fifth of the font size, does not count), and in visible comments or form fields: missing glyphs, non-Western text in a non-embedded font, text in a field or free-text box that extends off the page, or text too long for its box (`annot-text-cut`). Exit 2 means the file could not be checked (missing, broken, password protected, page too large, `--dpi` below 50, missing tool): that is not a pass.
+- Heuristic warnings, each to be confirmed in the PNG: `text-touching` (one or two overlaps), `text-crosses-rule` (text cut by a table border; also fires on chart gridlines behind labels), `cjk-line-break` (Chinese line starting with closing or ending with opening punctuation), `annot-font-latin` (Western form text in a non-embedded font, normal for default form fields), `annot-no-appearance`, `annot-text-mismatch` (compares Chinese characters only: a stale or wrong Western or numeric value is not detected), `annot-bad-text`, `annot-malformed`, `invisible-text` (two or more letters in a row leave no mark in the picture: same colour as the background, for example white headings printed without their dark background, or clipped away; a hidden duplicate text layer also triggers it), `outlines-unread` (fontTools missing or an odd font file: empty glyphs were not looked up; in such fonts, and in fonts that are not embedded, a single Chinese character or symbol that leaves no mark is reported as `invisible-text`), `last-page-bare` (the last page has text only in the top or bottom 12% and nothing in between: a header, page number or stray line left by an unwanted page break; other pages are not tested), `no-text-layer` (a page of pictures or drawings only, including text converted to outlines), `unmapped-text` (normal for ligatures in Devanagari, Arabic and similar scripts), `rules-skipped` (more than 20,000 ruling lines), `text-covered` (a picture or image mask, a filled box, a shading or a marker-wide stroke of 3 pt or more painted after a line overlaps its characters, and removing that line's text from a copy of the page changes nothing in the rendered picture there: the words are really hidden; clipped or translucent pictures, backgrounds painted first, thin rules and frames, and highlights that leave the words readable do not count), `cover-unchecked` (PyMuPDF missing or refused the file; a page with more than 20,000 painted items; only the first 300 candidate lines of a page checked; renders of different sizes; or an error on that page, shown by its exception name only).
+- When reviewing someone else's PDF add `--review` (non-embedded fonts, blank pages, unread text, overlaps, annotation font, off-page and cut-off errors become warnings). Add `--allow-blank` or `--allow-overlap` only when the PNGs show it is intended.
 - It prints `fonts_used=... missing=...`; `missing` lists non-embedded fonts for which no installed font has a matching PostScript, full or family-plus-style name (fontconfig plus the user and macOS downloadable font folders). A font installed under an unrelated name can still be listed. Read every `WARN` line.
-- It cannot judge: text in the same colour as a shape painted over it (reads as hidden), text hidden on rotated pages, old text whited out with the corrected text typed on the same spot (the page looks right, but copying the text still brings the old words), white or invisible text on a page that has other visible content, lines that overlap only partly (about a third of the character height or less passes), the same text duplicated less than about one character apart (treated as a shadow layer), overlaps between rotated, vertical, symbol or very differently sized text, tables without ruling lines, misaligned columns or bad page splits, line breaking in vertical writing, or the fonts of sticky-note popups (the viewer chooses them). Text hidden by clipping or invisible layers is still counted and can cause false overlap or off-page errors (seen with some HTML-to-PDF converters). `RESULT ok` never replaces looking at the PNGs.
+- It cannot judge: text in the same colour as a shape painted over it (reads as hidden), characters the generator left out altogether (fpdf2 only prints a warning: compare with the source text), pictures or drawings that run off the page, text cut in half by a clipping path, old text whited out with the corrected text typed on the same spot (the page looks right, but copying the text still brings the old words), a single character without contrast in a font whose glyphs were looked up, a shape that hides only part of a line's height (for example a white frame over the lower half), contrast on pages with Arabic or Hebrew text or against a photo or gradient, lines that overlap by less than half of the character height or are spaced so widely that their letters mostly fall into each other's gaps, a stray last line lower than the top 12% (common on landscape pages), how much ink really leaves the page (`text-off-page` works with the font's stated line box: up to about a fifth of the font size can be cut at the top edge unnoticed, and text set flush with the edge, or in embedded TrueType Songti or PingFang near the bottom edge, can be reported although it is complete), the same text duplicated less than about one character apart (treated as a shadow layer), overlaps between rotated, vertical, symbol or very differently sized text, tables without ruling lines, misaligned columns or bad page splits, line breaking in vertical writing, or the fonts of sticky-note popups (the viewer chooses them). Known false reports, to be settled by the PNG: `text-overlap` for tone marks placed by hand in zhuyin columns and for superscripts and subscripts in lines set very close, and `text-covered` for text in a font PyMuPDF cannot draw (PingFang embedded by matplotlib with `pdf.fonttype` 42). Text hidden by clipping or invisible layers is still counted and can cause false overlap or off-page errors (seen with some HTML-to-PDF converters). `RESULT ok` never replaces looking at the PNGs.
 
 Plain rendering, if only images are needed:
 ```bash
-pdftoppm -png input.pdf <output-prefix>
+pdftoppm -png -cropbox input.pdf <output-prefix>
 ```
 `pdftoppm` can exit 0 after printing `Syntax Error` lines, so read its stderr.
 
@@ -572,6 +578,7 @@ import io
 
 TEXT_TYPES = {"/FreeText", "/Widget"}
 HIDDEN = 2 | 32  # Hidden, NoView
+ORIGIN = 500  # where appearance_pdf puts the origin of each appearance
 
 
 def deref(value):
@@ -605,6 +612,32 @@ def field_value(annot):
     return str(value)
 
 
+def field_type(annot):
+    node = annot
+    for _ in range(16):
+        kind = deref(node.get("/FT"))
+        node = deref(node.get("/Parent"))
+        if kind is not None or not isinstance(node, dict):
+            return kind
+    return None
+
+
+def is_cut(item, char):
+    """True if a character of the drawn appearance lies outside the box that clips it."""
+    box = rectangle(item["appearance"].get("/BBox"))
+    # A list box scrolls: entries beyond its frame are normal.
+    if not box or not (item["subtype"] == "FreeText" or item["field"] == "/Tx"):
+        return False
+    x0, x1 = char["x0"] - ORIGIN, char["x1"] - ORIGIN
+    middle = (char["y0"] + char["y1"]) / 2 - ORIGIN
+    slack = 0.25 * (x1 - x0)
+    return (
+        x0 < min(box[0], box[2]) - slack
+        or x1 > max(box[0], box[2]) + slack
+        or not min(box[1], box[3]) <= middle <= max(box[1], box[3])
+    )
+
+
 def appearance(annot):
     """The normal appearance stream that is actually shown, or None."""
     ap = deref(annot.get("/AP"))
@@ -630,6 +663,17 @@ def rectangle(value):
     except (TypeError, ValueError):
         return None
     return numbers if len(numbers) == 4 else None
+
+
+def visible_box(page):
+    """CropBox within MediaBox: the part of the page a reader sees."""
+    crop, media = (
+        [min(b[0], b[2]), min(b[1], b[3]), max(b[0], b[2]), max(b[1], b[3])]
+        for b in ([float(v) for v in box] for box in (page.cropbox, page.mediabox))
+    )
+    return [max(a, b) for a, b in zip(crop[:2], media[:2])] + [
+        min(a, b) for a, b in zip(crop[2:], media[2:])
+    ]
 
 
 def wrong_type(annot):
@@ -676,9 +720,10 @@ def collect(reader):
                     "visible": visible,
                     "text": shown,
                     "comment": comment,
+                    "field": field_type(annot) if subtype == "/Widget" else None,
                     "appearance": appearance(annot) if visible else None,
                     "rect": rectangle(annot.get("/Rect")) or [],
-                    "cropbox": [float(v) for v in page.cropbox],
+                    "cropbox": visible_box(page),
                 }
             )
     return found, malformed
@@ -704,7 +749,7 @@ def appearance_pdf(streams):
             {NameObject("/XObject"): DictionaryObject({NameObject("/A"): writer._add_object(form)})}
         )
         content = DecodedStreamObject()
-        content.set_data(b"q 1 0 0 1 500 500 cm /A Do Q")
+        content.set_data(b"q 1 0 0 1 %d %d cm /A Do Q" % (ORIGIN, ORIGIN))
         page[NameObject("/Contents")] = writer._add_object(content)
     out = io.BytesIO()
     writer.write(out)
@@ -723,21 +768,29 @@ Passing this check does not replace looking at the rendered PNG pages.
 """
 
 import argparse
+import contextlib
 import logging
+import math
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
 
 import pdf_annots
 import pdf_cover
 import pdf_layout
+import pdf_visible
 
 NOTDEF = {"\x00", chr(0xFFFD), "(cid:0)"}
 BLACK_SQUARE = chr(0x25A0)
 SUBSET_PREFIX = re.compile(r"^[A-Z]{6}\+")
+MIN_DPI = 50  # below this, letters are too few pixels to compare
+EDGE = 0.12  # share of the page height at the top and bottom that holds headers and footers
+PRIVATE_USE = re.compile("[\ue000-\uf8ff\U000f0000-\U0010ffff]")
+INVISIBLE = "#invisible"  # added to the font token of text drawn in an invisible render mode
 
 
 class CannotCheck(Exception):
@@ -775,11 +828,13 @@ def describe_font(spec, fallback):
     return name, embedded
 
 
-def keep_unmapped_glyphs(font):
-    """Report a real glyph that maps to NUL as unmapped, not as missing.
+def keep_unmapped_glyphs(font, is_blank=None, blanks=None):
+    """Make the text pdfminer reports agree with what the glyph draws.
 
-    Shaped scripts (Devanagari, Arabic, Bengali, Khmer ligatures) draw such glyphs correctly;
-    only glyph 0 is the "no glyph" box.
+    A real glyph that maps to NUL is unmapped, not missing: shaped scripts (Devanagari, Arabic,
+    Bengali, Khmer ligatures) draw such glyphs correctly; only glyph 0 is the "no glyph" box.
+    The other way round, a visible character whose glyph is empty is missing (is_blank); blanks
+    collects what these characters should have been.
     """
     to_unichr = getattr(font, "to_unichr", None)
     if to_unichr is None:
@@ -787,30 +842,155 @@ def keep_unmapped_glyphs(font):
 
     def patched(cid):
         text = to_unichr(cid)
-        return f"(cid:{cid})" if text == "\x00" and cid else text
+        if text == "\x00" and cid:
+            return f"(cid:{cid})"
+        # An OCR layer is invisible on purpose and often uses a font without outlines.
+        if is_blank and not font.fontname.endswith(INVISIBLE) and pdf_visible.should_show(text):
+            if is_blank(cid):
+                if blanks is not None:
+                    blanks.add(text)
+                return "\x00"
+        return text
 
     font.to_unichr = patched
+
+
+@contextlib.contextmanager
+def marked_invisible_text():
+    """While pages are read, mark the font token of text drawn in render mode 3 or 7."""
+    from pdfminer.pdfdevice import PDFTextDevice
+
+    original = PDFTextDevice.render_string
+
+    def render_string(self, textstate, *args, **kwargs):
+        font = textstate.font
+        token = getattr(font, "pdf_check_token", None)
+        if token is None or textstate.render not in (3, 7):
+            return original(self, textstate, *args, **kwargs)
+        font.fontname = token + INVISIBLE
+        try:
+            return original(self, textstate, *args, **kwargs)
+        finally:
+            font.fontname = token
+
+    PDFTextDevice.render_string = render_string
+    try:
+        yield
+    finally:
+        PDFTextDevice.render_string = original
+
+
+def font_of(char, table):
+    """(name, embedded) of the font a character was drawn with; embedded is None if unknown."""
+    token = char["fontname"].removesuffix(INVISIBLE)
+    return table.get(token, (token, None))
+
+
+class EmbeddedCodes:
+    """Stands in for pdfminer's CMap: hands out the character codes themselves."""
+
+    def __init__(self, size):
+        self.size = size
+
+    def is_vertical(self):
+        return False
+
+    def decode(self, data):
+        return [
+            int.from_bytes(data[i : i + self.size], "big") for i in range(0, len(data), self.size)
+        ]
+
+
+def use_embedded_encoding(font, spec):
+    """Let pdfminer read text whose encoding is a CMap stored in the file (fpdf2 with .otf fonts).
+
+    pdfminer finds no codes in such a CMap and drops the text without an error, which used to
+    pass as a page without text. ToUnicode is keyed by code and widths by CID, so the font keeps
+    working with codes and only the width lookup goes through the CMap. Returns {code: CID}, an
+    empty dict when the CMap is written in a way this cannot follow, or None when there is none.
+    """
+    from pdfminer.pdftypes import resolve1
+
+    encoding = resolve1(spec.get("Encoding"))
+    cmap = getattr(font, "cmap", None)
+    if cmap is None or not hasattr(encoding, "get_data") or getattr(cmap, "code2cid", None):
+        return None
+    source = encoding.get_data().decode("latin-1")
+    spaces = "".join(re.findall(r"begincodespacerange(.*?)endcodespacerange", source, re.S))
+    sizes = {len(code) // 2 for code in re.findall(r"<([0-9A-Fa-f]+)>", spaces)}
+    if len(sizes) != 1 or 0 in sizes or re.search(r"/WMode\s+1", source):
+        return {}
+    cids = {}
+    for block in re.findall(r"begincidchar(.*?)endcidchar", source, re.S):
+        for code, cid in re.findall(r"<([0-9A-Fa-f]+)>\s*(\d+)", block):
+            cids[int(code, 16)] = int(cid)
+    for block in re.findall(r"begincidrange(.*?)endcidrange", source, re.S):
+        for low, high, cid in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(\d+)", block):
+            for step in range(min(int(high, 16) - int(low, 16), 0xFFFF) + 1):
+                cids[int(low, 16) + step] = int(cid) + step
+    if not cids:
+        return {}
+    char_width = font.char_width
+    font.cmap = EmbeddedCodes(sizes.pop())
+    font.char_width = lambda code: char_width(cids.get(code, 0))
+    return cids
+
+
+def note_unread(unread, name, error):
+    unread.add(f"{name} {type(error).__name__}")
+
+
+def correct_type3_descent(font, spec):
+    """Place the characters of a Type3 font where they are drawn.
+
+    pdfminer takes the bottom of FontBBox as the descent. That box covers the tallest glyph of the
+    whole font, so with matplotlib's default fonts every character ended up far too low.
+    """
+    from pdfminer.pdftypes import resolve1
+
+    if type(font).__name__ != "PDFType3Font" or not font.descent:
+        return
+    unit = abs(font.vscale or 0.001)  # size of a glyph unit, as a share of the font size
+    descriptor = resolve1(spec.get("FontDescriptor")) or {}
+    stated = resolve1(descriptor.get("Descent")) if isinstance(descriptor, dict) else None
+    below = abs(stated) * 0.001 if isinstance(stated, (int, float)) and stated else -font.descent * unit
+    # Some Chinese fonts state a line gap here (0.27 and more); no glyph reaches that far down.
+    font.descent = -min(max(below, 0), 0.2) / unit
 
 
 def tag_fonts(rsrcmgr, table):
     """Give every font pdfminer loads a unique name, so each character maps to its own font.
 
     Matching by name is unsafe: pdfminer renames some fonts (an Arial reference reports
-    Helvetica), which let unembedded fonts through.
+    Helvetica), which let unembedded fonts through. Returns sets that fill up as fonts are read:
+    outlines (fonts that could not be opened), unsure (tokens of fonts with glyphs that could not
+    be looked up) and encoding (fonts whose codes pdfminer cannot follow). blank holds, per
+    token, the characters whose glyph is empty.
     """
+    notes = {"outlines": set(), "unsure": set(), "encoding": set(), "blank": {}}
     original = rsrcmgr.get_font
 
     def get_font(objid, spec):
         font = original(objid, spec)
         if not hasattr(font, "pdf_check_token"):
-            keep_unmapped_glyphs(font)
             token = f"pdf-check-font-{len(table)}"
             table[token] = describe_font(spec, getattr(font, "fontname", "unknown"))
+            name = table[token][0]
+            cids = use_embedded_encoding(font, spec)
+            if cids == {}:
+                notes["encoding"].add(name)
+            is_blank = pdf_visible.blank_test(
+                spec, partial(note_unread, notes["outlines"], name), font, cids,
+                partial(notes["unsure"].add, token),
+            )
+            keep_unmapped_glyphs(font, is_blank, notes["blank"].setdefault(token, set()))
+            correct_type3_descent(font, spec)
             font.pdf_check_token = token
             font.fontname = token
         return font
 
     rsrcmgr.get_font = get_font
+    return notes
 
 
 def font_key(name):
@@ -876,10 +1056,50 @@ def missing_fonts(names):
     return sorted(missing)
 
 
+def poppler_counts(path):
+    """Visible characters per page according to pdftotext, to notice text pdfplumber cannot read."""
+    if not shutil.which("pdftotext"):
+        raise CannotCheck("pdftotext not found (Poppler); text cannot be cross-checked")
+    proc = subprocess.run(
+        ["pdftotext", "-enc", "UTF-8", str(path.resolve()), "-"], capture_output=True
+    )
+    pages = proc.stdout.decode("utf-8", errors="replace").split("\f")
+    return {n: sum(not c.isspace() for c in page) for n, page in enumerate(pages, 1)}
+
+
 def page_numbers(pages):
     pages = sorted(set(pages))
     text = ",".join(str(p) for p in pages[:10])
     return text + (",..." if len(pages) > 10 else "")
+
+
+def visible_box(page):
+    """The part of the page a reader sees (CropBox within MediaBox), in character coordinates.
+
+    pdfplumber's own cropbox is wrong on rotated pages: it swaps the axes without turning the
+    page, so the distances to the MediaBox edges are worked out and turned here.
+    """
+    media, crop = upright(page.page_obj.mediabox), upright(page.page_obj.cropbox)
+    cut = [max(crop[0] - media[0], 0), max(media[3] - crop[3], 0)]  # left, top
+    cut += [max(media[2] - crop[2], 0), max(crop[1] - media[1], 0)]  # right, bottom
+    for _ in range(int(page.rotation) // 90 % 4):  # a clockwise turn moves the bottom edge left
+        cut = [cut[3], cut[0], cut[1], cut[2]]
+    left, top, right, bottom = page.mediabox
+    return left + cut[0], top + cut[1], right - cut[2], bottom - cut[3]
+
+
+def upright(box):
+    """A page box with its corners in the usual order; pdfminer does not sort them."""
+    return min(box[0], box[2]), min(box[1], box[3]), max(box[0], box[2]), max(box[1], box[3])
+
+
+def has_own_content(page):
+    """True if the page has annotations a reader sees; links and pop-ups draw nothing."""
+    from pdfminer.pdftypes import resolve1
+
+    annots = resolve1(page.page_obj.attrs.get("Annots"))
+    kinds = [resolve1(resolve1(a).get("Subtype")) for a in annots or () if isinstance(resolve1(a), dict)]
+    return any(getattr(kind, "name", "") not in ("Link", "Popup") for kind in kinds)
 
 
 def inspect(path, tolerance):
@@ -891,6 +1111,7 @@ def inspect(path, tolerance):
 
     # pdfminer prints one line per odd font descriptor (every Chrome Type3 font).
     logging.getLogger("pdfminer").setLevel(logging.ERROR)
+    logging.getLogger("fontTools").setLevel(logging.ERROR)
     issues = {}
 
     def add(code, page, detail=""):
@@ -902,7 +1123,9 @@ def inspect(path, tolerance):
 
     used, unembedded = set(), set()
     annotations = 0
-    textless = {}  # page number -> has images; judged blank or not from the rendered PNG
+    textless = {}  # page number -> has pictures or drawings; judged from the rendered PNG
+    boxes = {}  # page number -> character boxes for the contrast check on the rendered PNG
+    margins = set()  # last page, when all its text is in the header and footer area
     try:
         reader = pypdf.PdfReader(str(path))
         if reader.is_encrypted and not reader.decrypt(""):
@@ -910,16 +1133,27 @@ def inspect(path, tolerance):
         page_count = len(reader.pages)
         if page_count == 0:
             raise CannotCheck("PDF has no pages")
-        with pdfplumber.open(str(path)) as pdf:
+        expected, counted = poppler_counts(path), {}
+        with marked_invisible_text(), pdfplumber.open(str(path)) as pdf:
             fonts = {}
-            tag_fonts(pdf.rsrcmgr, fonts)
+            notes = tag_fonts(pdf.rsrcmgr, fonts) or {}
+            unsure = notes.get("unsure", ())
             if len(pdf.pages) != page_count:
                 raise CannotCheck("page count differs between pypdf and pdfplumber")
             for number, page in enumerate(pdf.pages, 1):
+                page.page_obj.mediabox = upright(page.page_obj.mediabox)
                 chars = [c for c in page.chars if c["text"].strip() or c["text"] in NOTDEF]
-                left, top, right, bottom = page.cropbox
+                counted[number] = sum(1 if c["text"].startswith("(cid:") else len(c["text"]) for c in chars)
+                left, top, right, bottom = visible_box(page)
+                shown = {c["text"] for c in chars}
+                # Word writes a private-use symbol twice: blank in the text font, then drawn in the
+                # symbol font. That is not a missing character.
+                doubled = {
+                    token for token, texts in notes.get("blank", {}).items()
+                    if texts and texts <= shown and all(PRIVATE_USE.match(t) for t in texts)
+                }
                 for char in chars:
-                    name, embedded = fonts.get(char["fontname"], (char["fontname"], None))
+                    name, embedded = font_of(char, fonts)
                     used.add(name)
                     if embedded is None:
                         add("font-unknown", number, name)
@@ -927,8 +1161,9 @@ def inspect(path, tolerance):
                         unembedded.add(name)
                         add("font-not-embedded", number, name)
                     text = char["text"]
-                    if text in NOTDEF:
-                        add("missing-glyph", number, name)
+                    if text in NOTDEF or pdf_visible.is_placeholder(name):
+                        if text != "\x00" or char["fontname"] not in doubled:
+                            add("missing-glyph", number, name)
                     elif text.startswith("(cid:"):
                         add("unmapped-text", number, name)
                     elif text == BLACK_SQUARE or (name.endswith("ZapfDingbats") and text == "n"):
@@ -940,8 +1175,20 @@ def inspect(path, tolerance):
                         or char["bottom"] > bottom + tolerance
                     ):
                         add("text-off-page", number)
-                if not chars:
-                    textless[number] = bool(page.images)
+                edge = EDGE * (bottom - top)
+                if number == page_count > 1 and chars and all(
+                    c["bottom"] <= top + edge or c["top"] >= bottom - edge for c in chars
+                ):
+                    margins.add(number)
+                if not chars and not expected.get(number):
+                    drawn = page.images or page.curves or page.rects or page.lines
+                    textless[number] = bool(drawn) and not has_own_content(page)
+                boxes[number] = pdf_visible.readable(
+                    [c for c in chars if c["text"] not in NOTDEF],
+                    (left, top, right, bottom),
+                    lambda c: c["fontname"].endswith(INVISIBLE),
+                    lambda c: c["fontname"] in unsure,
+                )
                 pairs = pdf_layout.collisions(chars)
                 if pairs:
                     code = "text-overlap" if len(pairs) >= 3 else "text-touching"
@@ -953,12 +1200,20 @@ def inspect(path, tolerance):
                     add("text-crosses-rule", number, f"p{number} {''.join(cut[:12])}")
                 for found in pdf_layout.bad_breaks(chars)[:4]:
                     add("cjk-line-break", number, f"p{number} {found}")
-        annotations = inspect_annotations(reader, tolerance, used, unembedded, add)
+            for detail in sorted(notes.get("outlines", ())):
+                add("outlines-unread", None, detail)
+        annotations = inspect_annotations(reader, tolerance, used, unembedded, add, counted)
+        for number, total in expected.items():
+            lost = total - counted.get(number, 0)
+            # Few characters count too when nothing else was read or a font is known to be unreadable.
+            sure = not counted.get(number) or notes.get("encoding")
+            if lost >= (1 if sure else max(10, total / 2)):
+                add("text-unread", number, f"p{number} {lost} characters")
     except CannotCheck:
         raise
     except Exception as exc:  # parser errors come in many types
         raise CannotCheck(f"cannot parse PDF: {type(exc).__name__}: {exc}")
-    return page_count, used, unembedded, issues, textless, add, annotations
+    return page_count, used, unembedded, issues, textless, boxes, margins, add, annotations
 
 
 def beyond_cp1252(text):
@@ -970,8 +1225,11 @@ def beyond_cp1252(text):
     return False
 
 
-def inspect_annotations(reader, tolerance, used, unembedded, add):
-    """Check comments and form fields; returns the number of annotations examined."""
+def inspect_annotations(reader, tolerance, used, unembedded, add, counted):
+    """Check comments and form fields; returns the number of annotations examined.
+
+    Adds their characters to counted (page number -> characters), because pdftotext reads them too.
+    """
     import pdfplumber
 
     found, malformed = pdf_annots.collect(reader)
@@ -986,6 +1244,7 @@ def inspect_annotations(reader, tolerance, used, unembedded, add):
         if item["text"].strip():
             if item["appearance"] is None:
                 add("annot-no-appearance", number, label)
+                counted[number] = counted.get(number, 0) + len(item["text"])
             rect, box = item["rect"], item["cropbox"]
             if rect and (
                 min(rect[0], rect[2]) < box[0] - tolerance
@@ -1004,16 +1263,19 @@ def inspect_annotations(reader, tolerance, used, unembedded, add):
             number, label = item["page"], f"p{item['page']} {item['subtype']}"
             shown, loose = [], {}
             for char in page.chars:
-                name, embedded = fonts.get(char["fontname"], (char["fontname"], None))
+                name, embedded = font_of(char, fonts)
                 text = char["text"]
                 shown.append(text)
                 if not text.strip() and text not in NOTDEF:
                     continue
+                counted[number] = counted.get(number, 0) + 1
+                if pdf_annots.is_cut(item, char):
+                    add("annot-text-cut", number, label)
                 used.add(name)
                 if not embedded:
                     loose.setdefault(name, []).append(text)
                 symbol = name.endswith(("ZapfDingbats", "Symbol"))
-                if text in NOTDEF or (text.startswith("(cid:") and not embedded and not symbol):
+                if text in NOTDEF or pdf_visible.is_placeholder(name) or (text.startswith("(cid:") and not embedded and not symbol):
                     add("annot-missing-glyph", number, f"{label} {name}")
             for name, texts in loose.items():
                 unembedded.add(name)
@@ -1026,63 +1288,110 @@ def inspect_annotations(reader, tolerance, used, unembedded, add):
     return len(found)
 
 
-def is_white(png):
+def examine(image, items, scale):
+    """(page is one flat colour, runs of text without contrast) for a rendered page."""
+    # Leave out the outermost pixels: a page-sized background is blended there.
+    edge = 2 if min(image.size) > 8 else 0
+    inner = image.crop((edge, edge, image.width - edge, image.height - edge))
+    if all(low == high for low, high in inner.getextrema()):
+        return True, []
+    return False, pdf_visible.without_contrast(image, items, scale)
+
+
+def read_pages(stream):
+    """The pages pdftoppm writes to its output, one RGB image at a time.
+
+    Reading them from the pipe avoids compressing every page to PNG, which took most of the time.
+    """
     from PIL import Image
 
-    try:
-        with Image.open(png) as image:
-            return all(low == 255 for low, _ in image.convert("RGB").getextrema())
-    except Image.DecompressionBombError:
-        raise CannotCheck(f"page {png.stem.split('-')[-1]} is too large to inspect (try a lower --dpi)")
+    number = 0
+    while stream.readline().strip() == b"P6":
+        number += 1
+        width, height = map(int, stream.readline().split())
+        stream.readline()  # the highest channel value, always 255
+        if width * height > 2 * Image.MAX_IMAGE_PIXELS:
+            raise CannotCheck(f"page {number} is too large to inspect (try a lower --dpi)")
+        data = stream.read(3 * width * height)
+        if len(data) < 3 * width * height:
+            return
+        yield number, Image.frombytes("RGB", (width, height), data)
 
 
-def render(path, render_dir, dpi, page_count):
-    """Render every page with pdftoppm; return (problems, written, stale, all-white pages)."""
+def empty_between_margins(image):
+    """True if nothing but one flat colour lies between the header and footer areas."""
+    edge = math.ceil(EDGE * image.height)
+    body = image.crop((2, edge, max(image.width - 2, 3), max(image.height - edge, edge + 1)))
+    return all(low == high for low, high in body.getextrema())
+
+
+def render(path, render_dir, dpi, page_count, boxes, margins):
+    """Render every page as a reader sees it (CropBox).
+
+    Returns (problems, written, stale, pages of one flat colour, {page: text without contrast},
+    pages of margins that hold nothing else).
+    """
     if not shutil.which("pdftoppm"):
         raise CannotCheck("pdftoppm not found (Poppler); pages cannot be rendered")
-    with tempfile.TemporaryDirectory(prefix="pdf_check_") as tmp:
-        prefix = Path(tmp) / "page"
-        proc = subprocess.run(
-            ["pdftoppm", "-png", "-r", str(dpi), str(path.resolve()), str(prefix)],
-            capture_output=True,
-            text=True,
-            errors="replace",
+    flat, faint, bare, written, stale, count = [], {}, [], [], [], 0
+    digits = len(str(page_count))
+    if render_dir:
+        render_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryFile() as messages:
+        proc = subprocess.Popen(
+            ["pdftoppm", "-cropbox", "-r", str(dpi), str(path.resolve())],
+            stdout=subprocess.PIPE,
+            stderr=messages,
         )
-        problems = []
-        for line in proc.stderr.splitlines():
-            line = line.strip()
-            if line and ("Error" in line or "error" in line) and line not in problems:
-                problems.append(line)
-        pages = sorted(Path(tmp).glob("page-*.png"))
-        if proc.returncode != 0:
-            problems.append(f"pdftoppm exit {proc.returncode}")
-        if len(pages) != page_count:
-            problems.append(f"rendered {len(pages)} of {page_count} pages")
-        white = [int(png.stem.split("-")[-1]) for png in pages if is_white(png)]
-        written, stale = [], []
-        if render_dir:
-            render_dir.mkdir(parents=True, exist_ok=True)
-            for png in pages:
-                target = render_dir / f"{path.stem}-{png.stem.split('-')[-1]}.png"
-                shutil.copyfile(png, target)
-                written.append(target)
-            pattern = re.compile(re.escape(path.stem) + r"-\d+\.png")
-            stale = sorted(
-                p for p in render_dir.iterdir() if pattern.fullmatch(p.name) and p not in written
-            )
-    return problems, written, stale, white
+        try:
+            for number, image in read_pages(proc.stdout):
+                count += 1
+                is_flat, runs = examine(image, boxes.get(number, ()), dpi / 72)
+                if is_flat:
+                    flat.append(number)
+                if runs:
+                    faint[number] = runs
+                if number in margins and not is_flat and empty_between_margins(image):
+                    bare.append(number)
+                if render_dir:
+                    target = render_dir / f"{path.stem}-{number:0{digits}d}.png"
+                    image.save(target, dpi=(dpi, dpi))
+                    written.append(target)
+        finally:
+            proc.stdout.close()
+            if proc.poll() is None and count < page_count:
+                proc.kill()  # stopped early: do not wait for the remaining pages
+            proc.wait()
+        messages.seek(0)
+        errors = messages.read().decode("utf-8", errors="replace")
+    problems = []
+    for line in errors.splitlines():
+        line = line.strip()
+        if line and ("Error" in line or "error" in line) and line not in problems:
+            problems.append(line)
+    if proc.returncode != 0:
+        problems.append(f"pdftoppm exit {proc.returncode}")
+    if count != page_count:
+        problems.append(f"rendered {count} of {page_count} pages")
+    if render_dir:
+        pattern = re.compile(re.escape(path.stem) + r"-\d+\.png")
+        stale = sorted(
+            p for p in render_dir.iterdir() if pattern.fullmatch(p.name) and p not in written
+        )
+    return problems, written, stale, flat, faint, bare
 
 
 MESSAGES = {
     "font-not-embedded": "text uses a font that is not embedded; other machines substitute or drop it",
     "missing-glyph": "characters with no glyph in the chosen font (empty boxes or nothing)",
     "text-off-page": "text lies outside the visible page and is cut off",
-    "blank-page": "page has no text and renders completely white",
+    "blank-page": "page has no text and renders as one flat colour",
     "render-error": "pdftoppm reported problems",
     "font-unknown": "could not tell whether this font is embedded",
     "unmapped-text": "text has no Unicode mapping; extraction is unreliable",
     "black-square": "black square characters; confirm they are intended",
-    "no-text-layer": "image-only page; text extraction is empty (use doc-to-md OCR)",
+    "last-page-bare": "the last page holds only a header, footer or stray line; unwanted page break?",
+    "no-text-layer": "page of pictures or drawings only; text extraction is empty (use doc-to-md OCR)",
     "stale-render": "older PNGs from a previous run remain in the render folder",
     "text-overlap": "characters are printed on top of other characters",
     "text-touching": "one or two characters overlap; check whether it is intended",
@@ -1096,7 +1405,10 @@ MESSAGES = {
     "annot-text-mismatch": "the shown appearance may not contain the field or comment text",
     "annot-bad-text": "comment or form text contains replacement or NUL characters",
     "annot-malformed": "annotation entries are malformed and were only partly checked",
-    "invisible-text": "page has text but renders completely white (white or invisible text)",
+    "annot-text-cut": "form or comment text does not fit its box and is cut off",
+    "invisible-text": "text cannot be seen: same colour as its background, clipped away or not drawn",
+    "text-unread": "text pdfplumber cannot read; its fonts, glyphs and position were not checked",
+    "outlines-unread": "could not look for empty glyphs in this font; compare the PNG with the text",
     "rules-skipped": "too many ruling lines; text-crosses-rule was not checked",
     "text-covered": "something painted after the text hides it (removing the text changes nothing there); check the PNG",
     "cover-unchecked": "the hidden-text check did not run or was cut short here (reason in brackets)",
@@ -1106,12 +1418,14 @@ ERRORS = {
     "font-unknown",
     "missing-glyph",
     "text-off-page",
+    "text-unread",
     "blank-page",
     "render-error",
     "text-overlap",
     "annot-font-not-embedded",
     "annot-missing-glyph",
     "annot-off-page",
+    "annot-text-cut",
 }
 
 
@@ -1119,7 +1433,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--render-dir", type=Path, help="keep the page PNGs here for visual review")
-    parser.add_argument("--dpi", type=int, default=80)
+    parser.add_argument("--dpi", type=int, default=80, help=f"at least {MIN_DPI} (default 80)")
     parser.add_argument("--tolerance", type=float, default=1.0, help="off-page tolerance in points")
     parser.add_argument(
         "--review",
@@ -1135,24 +1449,28 @@ def main(argv=None):
     try:
         if not args.pdf.is_file():
             raise CannotCheck(f"file not found: {args.pdf}")
-        page_count, used, unembedded, issues, textless, add, annotations = inspect(
+        if args.dpi < MIN_DPI:
+            raise CannotCheck(f"--dpi must be at least {MIN_DPI}")
+        page_count, used, unembedded, issues, textless, boxes, margins, add, annotations = inspect(
             args.pdf, args.tolerance
         )
-        problems, written, stale, white = render(
-            args.pdf, args.render_dir, args.dpi, page_count
+        problems, written, stale, flat, faint, bare = render(
+            args.pdf, args.render_dir, args.dpi, page_count, boxes, margins
         )
     except (CannotCheck, OSError) as exc:
         print(f"CANNOT_CHECK {exc}")
         return 2
 
-    for number, has_images in textless.items():
-        if number in white:
+    for number, has_drawings in textless.items():
+        if number in flat:
             add("blank-page", number)
-        elif has_images:
+        elif has_drawings:
             add("no-text-layer", number)
-    for number in white:
+    for number in bare:
+        add("last-page-bare", number)
+    for number in flat:
         if number not in textless:
-            add("invisible-text", number)
+            add("invisible-text", number, f"p{number} whole page")
     try:
         covered, cover_skipped = pdf_cover.covered_text(args.pdf)
     except ImportError:
@@ -1165,6 +1483,10 @@ def main(argv=None):
                 add("text-covered", number, snippet)
         for number, reason in cover_skipped:
             add("cover-unchecked", number, f"p{number} {reason}")
+    for number, runs in faint.items():
+        known = "".join(issues.get("text-covered", {}).get("details", [])).replace(" ", "")
+        for run in [r for r in runs if r[:8] not in known][:4]:
+            add("invisible-text", number, f"p{number} '{run[:16]}'")
     if problems:
         issues["render-error"] = {"pages": [], "details": problems[:5]}
     if stale:
@@ -1172,8 +1494,8 @@ def main(argv=None):
 
     errors = set(ERRORS)
     if args.review:
-        errors -= {"font-not-embedded", "font-unknown", "blank-page"}
-        errors -= {"text-overlap", "annot-font-not-embedded", "annot-off-page"}
+        errors -= {"font-not-embedded", "font-unknown", "blank-page", "text-unread"}
+        errors -= {"text-overlap", "annot-font-not-embedded", "annot-off-page", "annot-text-cut"}
     if args.allow_blank:
         errors.discard("blank-page")
     if args.allow_overlap:
@@ -1200,6 +1522,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    for output in (sys.stdout, sys.stderr):  # font names and text snippets may be Chinese
+        output.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())
 AGENT_LAZYPACK_PDF_SCRIPTS_PDF_CHECK_PY_886BAB6E7A
 
@@ -1222,8 +1546,8 @@ Two passes per page:
    as hidden when at least 40% of its overlapped characters (and at least two, or its only one)
    make no visible difference.
 
-Limits (reported, never a clean result): rotated pages and pages with more than MAX_ITEMS painted
-items or MAX_CANDIDATES candidate lines are skipped or cut short; text in the same colour as a
+Limits (reported, never a clean result): pages with more than MAX_ITEMS painted items or
+MAX_CANDIDATES candidate lines are skipped or cut short; text in the same colour as a
 shape painted over it reads as hidden; invisible (render mode 3), fully transparent and tiny text
 is ignored; borderless tables have no structure to check here.
 """
@@ -1357,7 +1681,7 @@ def _changed_share(before, after, rect, zoom, origin, changed_map=None):
 def _page_hidden(doc, page, index, pymupdf):
     """([snippet, ...], reason or '') for one page."""
     if page.rotation:
-        return [], "rotated page"
+        page.set_rotation(0)  # in memory only; the copy below is made from this page
     log = page.get_bboxlog()
     if len(log) > MAX_ITEMS:
         return [], "too many painted items"
@@ -1382,6 +1706,12 @@ def _page_hidden(doc, page, index, pymupdf):
             graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
             text=pymupdf.PDF_REDACT_TEXT_REMOVE,
         )
+        # Text that is still there belongs to a soft mask (gradient headings from browsers): it is
+        # never painted itself, so removing nothing proves nothing.
+        left = {(line["text"], tuple(line["box"])) for line in _lines(bare, pymupdf.Rect)}
+        found = [(l, t) for l, t in found if (l["text"], tuple(l["box"])) not in left]
+        if not found:
+            return [], note
         smallest = min(line["box"].height for line, _ in found)
         zoom = min(max(20.0 / smallest, 1.5), 4.0)
         area = pymupdf.Rect(page.rect)
@@ -1411,6 +1741,7 @@ def covered_text(path):
     """Return ({page: [snippet, ...]}, [(page, reason), ...]) for text hidden under later items."""
     import pymupdf
 
+    pymupdf.TOOLS.mupdf_display_errors(False)  # pdftoppm already reports a damaged file
     found, skipped = {}, []
     with pymupdf.open(str(path)) as doc:
         for index, page in enumerate(doc):
@@ -1436,6 +1767,15 @@ from bisect import bisect_left, bisect_right
 # Above this many ruling segments (drawings, plots) the table-border check is skipped.
 MAX_RULES = 20000
 
+# Neighbouring letters of one line may overlap this much of the font size (tight headings).
+TIGHT = 0.2
+
+# Half of a character, less the rounding error of positions in a PDF.
+HALF = 0.499
+# Share of a character's width that neighbours on one other line must cover together. Less than
+# half, because widely spaced lines leave gaps between the letters that cover it.
+WIDTH_SHARE = 0.4
+
 # Characters that should not start a line / end a line in Chinese text.
 NO_LINE_START = set("，。、；：？！）」』】》〉〕｝”’")
 NO_LINE_END = set("（「『【《〈〔｛“‘")
@@ -1451,9 +1791,33 @@ def is_level(char):
     return bool(char.get("upright", True)) and abs(matrix[1]) < 1e-3 and matrix[0] > 0
 
 
+def straightened(char):
+    """The box of a slanted character without its slant.
+
+    Synthetic italics lean by a matrix; their boxes then reach into the next letters and would
+    read as overlapping text.
+    """
+    matrix = char.get("matrix") or (1, 0, 0, 1, 0, 0)
+    lean = matrix[2] / matrix[3] * (char["bottom"] - char["top"]) if matrix[3] else 0
+    if not lean or abs(lean) >= char["x1"] - char["x0"]:
+        return char
+    return {**char, "x1": char["x1"] - lean} if lean > 0 else {**char, "x0": char["x0"] - lean}
+
+
+def stacked(chars):
+    """ids of characters set one below the other: vertical writing, not wrapped lines."""
+    found = set()
+    for a, b in zip(chars, chars[1:]):
+        size = max(a["size"], b["size"])
+        middle = abs((a["x0"] + a["x1"]) / 2 - (b["x0"] + b["x1"]) / 2)
+        if middle <= 0.3 * size and 0.5 * size <= b["top"] - a["top"] <= 2 * size:
+            found |= {id(a), id(b)}
+    return found
+
+
 def usable(chars):
     return [
-        c
+        straightened(c)
         for c in chars
         if is_level(c)
         and c["text"].strip()
@@ -1483,17 +1847,29 @@ def single_layer(items):
     return kept
 
 
+def tightly_set(a, b, order):
+    """True for neighbours of one run on one line that only touch because the letters are set close."""
+    size = max(a["size"], b["size"])
+    return (
+        abs(order[id(a)] - order[id(b)]) == 1
+        and abs(a["bottom"] - b["bottom"]) <= 0.05 * size
+        and min(a["x1"], b["x1"]) - max(a["x0"], b["x0"]) <= TIGHT * size
+    )
+
+
 def collisions(chars):
-    """Pairs of different characters of similar size printed largely on top of each other."""
+    """Pairs of different characters of similar size printed largely on top of each other.
+
+    A character counts when another one covers half of it, or when neighbours on one other line do
+    so together, or reach over half its height and cover WIDTH_SHARE of its width together: lines
+    shifted by half a character never collide one to one.
+    """
     # Only letters, digits and ideographs: accents, math symbols, symbol-font glyphs and the
     # degree sign are routinely typeset on top of their neighbours.
-    items = single_layer(
-        sorted(
-            (c for c in usable(chars) if unicodedata.category(c["text"][0])[0] in "LN"),
-            key=lambda c: c["x0"],
-        )
-    )
-    pairs = []
+    letters = [c for c in usable(chars) if unicodedata.category(c["text"][0])[0] in "LN"]
+    order = {id(c): place for place, c in enumerate(letters)}
+    items = single_layer(sorted(letters, key=lambda c: c["x0"]))
+    pairs, partly = [], {}
     for index, a in enumerate(items):
         for b in items[index + 1 :]:
             if b["x0"] >= a["x1"]:
@@ -1501,15 +1877,31 @@ def collisions(chars):
             # The same glyph twice is how fake bold and text shadows are drawn.
             if a["text"] == b["text"]:
                 continue
-            if max(a["size"], b["size"]) > 2 * min(a["size"], b["size"]):
+            ratio = max(a["size"], b["size"]) / min(a["size"], b["size"])
+            if ratio > 2 or tightly_set(a, b, order):
                 continue
             width = min(a["x1"], b["x1"]) - b["x0"]
             height = min(a["bottom"], b["bottom"]) - max(a["top"], b["top"])
             if width <= 0 or height <= 0:
                 continue
             smaller = min((c["x1"] - c["x0"]) * (c["bottom"] - c["top"]) for c in (a, b))
-            if width * height >= 0.5 * smaller:
+            if width * height >= HALF * smaller:
                 pairs.append((a["text"], b["text"]))
+            elif ratio <= 1.5:  # phonetic guides and superscripts may dip into their neighbours
+                for one, other in ((a, b), (b, a)):
+                    across = width / (one["x1"] - one["x0"])
+                    down = height / (one["bottom"] - one["top"])
+                    partly.setdefault(id(one), []).append((one, other, across * down, across, down))
+    known = set()
+    for shares in partly.values():
+        one, other, *_ = max(shares, key=lambda item: item[2])
+        line = [s for s in shares if abs(s[1]["bottom"] - other["bottom"]) <= 0.2 * other["size"]]
+        covered = sum(area for _, _, area, _, _ in line)
+        reached = sum(across for _, _, _, across, down in line if down >= HALF)
+        # Report a pair once, not again from the other character's side.
+        if len(line) > 1 and (covered >= HALF or reached >= WIDTH_SHARE) and id(other) not in known:
+            known.add(id(one))
+            pairs.append((one["text"], other["text"]))
     return pairs
 
 
@@ -1623,7 +2015,8 @@ def segments(chars):
 
 def bad_breaks(chars):
     """Wrapped Chinese lines that start with closing or end with opening punctuation."""
-    pieces = segments(chars)
+    vertical = stacked([c for c in chars if c["text"].strip()])
+    pieces = segments([c for c in chars if id(c) not in vertical])
     found = []
 
     def follows(upper, lower):
@@ -1651,6 +2044,362 @@ def bad_breaks(chars):
             found.append(f"ends {text[-6:]}")
     return found
 AGENT_LAZYPACK_PDF_SCRIPTS_PDF_LAYOUT_PY_8BCC4524D5
+
+# pdf/scripts/pdf_visible.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pdf/scripts/pdf_visible.py")"
+cat > "{{SYNC_ROOT}}/skills/pdf/scripts/pdf_visible.py" <<'AGENT_LAZYPACK_PDF_SCRIPTS_PDF_VISIBLE_PY_857B5D2BFE'
+"""Text that is in the file but cannot be seen: blank glyphs and text without contrast.
+
+Text extraction looks normal in both cases, so nothing else in pdf_check notices them.
+
+- Blank glyphs: when no usable font is installed (for example LibreOffice with a temporary
+  profile), a converter can embed an empty glyph for every missing character, with a normal width
+  and a normal Unicode mapping. The words are simply absent from the page.
+- No contrast: white text whose dark background was not printed, text in the colour of the shape
+  under it, or text removed by a clipping path.
+"""
+
+import io
+import math
+import re
+import unicodedata
+
+# Placeholder fonts that draw a box or a sample glyph for characters nobody has.
+PLACEHOLDER_FONTS = ("lastresort", "notdef")
+# Letters and symbols that are blank by definition.
+BLANK_BY_DESIGN = set("\u115f\u1160\u2800\u3164\uffa0\uf020\uf0a0")
+# Operators that leave ink in the drawing of a Type3 glyph.
+PAINT = re.compile(rb"(?<![\w/*])(?:f\*?|F|B\*?|b\*?|S|s|sh|Do|Tj|TJ|BI)(?![\w*])")
+COLOUR_TABLES = {"sbix", "CBDT", "COLR", "SVG "}
+
+CONTRAST = 16      # channel difference (0-255) inside a character box that counts as visible
+MIN_SIZE = 4.0     # points; smaller text (hidden labels) is not read by anyone
+MIN_RUN = 2        # consecutive characters without contrast before they are reported
+
+
+def is_placeholder(name):
+    return any(word in name.lower() for word in PLACEHOLDER_FONTS)
+
+
+def _simple_glyph(font, code, letters):
+    """Glyph name for a character code of a simple TrueType font, or None if unsure.
+
+    letters is the font's Encoding as {code: letter}, None without one. The Unicode text of the
+    code must not be used here: subsets keep unused glyphs as empty ones, so a ligature read as
+    "fi" would be looked up as an empty "f".
+    """
+    cmap = font["cmap"]
+    encoded = letters is not None
+    unicode_table = cmap.getcmap(3, 1)
+    if encoded and unicode_table:
+        letter = letters.get(code) or ""
+        return unicode_table.cmap.get(ord(letter)) if len(letter) == 1 else None
+    if encoded and code > 126:
+        return None
+    for table in (cmap.getcmap(3, 0), cmap.getcmap(1, 0)):
+        if table:
+            for value in (code, 0xF000 + code):
+                if value in table.cmap:
+                    return table.cmap[value]
+    return None
+
+
+class _Ink:
+    """A fontTools pen that only notes whether anything is drawn."""
+
+    drawn = False
+
+    def _mark(self, *args, **kwargs):
+        self.drawn = True
+
+    lineTo = curveTo = qCurveTo = addComponent = _mark
+
+    def moveTo(self, point):
+        pass
+
+    def closePath(self):
+        pass
+
+    endPath = closePath
+
+
+def _code_names(encoding, builtin):
+    """{code: glyph name} of a Type1, CFF or Type3 font."""
+    from pdfminer.latin_enc import ENCODING
+    from pdfminer.pdftypes import resolve1
+
+    base = getattr(encoding, "name", None) if not isinstance(encoding, dict) else None
+    changes = ()
+    if isinstance(encoding, dict):
+        base = getattr(resolve1(encoding.get("BaseEncoding")), "name", None)
+        changes = resolve1(encoding.get("Differences")) or ()
+    column = {"StandardEncoding": 1, "MacRomanEncoding": 2, "WinAnsiEncoding": 3}.get(base)
+    names = {row[column]: row[0] for row in ENCODING if row[column]} if column else dict(builtin)
+    code = 0
+    for value in map(resolve1, changes):
+        if isinstance(value, int):
+            code = value
+        else:
+            names[code] = str(getattr(value, "name", value))
+            code += 1
+    return names
+
+
+def _named_codes(spec, builtin):
+    """A function code -> glyph name for a Type1 or CFF font with its own encoding builtin."""
+    from fontTools.encodings.StandardEncoding import StandardEncoding
+    from pdfminer.pdftypes import resolve1
+
+    if not isinstance(builtin, (list, tuple)):
+        builtin = StandardEncoding
+    names = {code: name for code, name in enumerate(builtin) if name and name != ".notdef"}
+    return _code_names(resolve1(spec.get("Encoding")), names).get
+
+
+class _Type1Drawing:
+    """A Type1 glyph description; draw() marks the pen when it holds more than moves and hints."""
+
+    QUIET = {"hsbw", "sbw", "endchar", "closepath", "rmoveto", "hmoveto", "vmoveto", "hstem", "vstem",
+             "hstem3", "vstem3", "dotsection"}
+
+    def __init__(self, code):
+        self.code = code
+
+    def draw(self, pen):
+        from fontTools.misc.psCharStrings import T1CharString
+
+        drawing = T1CharString(self.code)
+        drawing.decompile()
+        if any(isinstance(step, str) and step not in self.QUIET for step in drawing.program):
+            pen.lineTo(None)
+
+
+def _type1_glyphs(data, spec):
+    """(function code -> glyph name, drawings) of a Type1 font program.
+
+    Reads only the encoding and the glyph list: fontTools' own reader stops at the fonts macOS
+    writes for PingFang.
+    """
+    from fontTools.misc import eexec
+
+    clear, found, private = data.partition(b"currentfile eexec")
+    if not found:
+        raise ValueError("no encrypted part")
+    private = eexec.decrypt(re.sub(rb"^(?:\r\n|[\r\n \t])", b"", private), 55665)[0]
+    skip = int((re.search(rb"/lenIV\s+(\d+)", private) or [0, 4])[1])
+    entry, drawings = re.compile(rb"/(\S+)\s+(\d+)\s+\S+ "), {}
+    position = private.index(b"/CharStrings")
+    match = entry.search(private, private.index(b"begin", position))
+    while match:
+        end = match.end() + int(match[2])
+        drawings[match[1].decode("latin-1")] = _Type1Drawing(
+            eexec.decrypt(private[match.end() : end], 4330)[0][skip:]
+        )
+        match = entry.search(private, end, end + 200)
+    if not drawings:
+        raise ValueError("no glyphs")
+    names = {int(c): n.decode("latin-1") for c, n in re.findall(rb"dup\s+(\d+)\s*/(\S+)\s+put", clear)}
+    return _named_codes(spec, [names.get(c) for c in range(256)] if names else None), drawings
+
+
+def _cff_glyphs(font_set, spec, is_cid):
+    """(function code -> glyph name, CharStrings) of a CFF font."""
+    top = font_set[0]
+    top.rawDict.setdefault("charset", 0)  # the default charset; fontTools does not fill it in
+    if is_cid:
+        if hasattr(top, "ROS"):
+            return (lambda cid: f"cid{cid:05d}"), top.CharStrings
+        return (lambda cid: top.charset[cid] if cid < len(top.charset) else None), top.CharStrings
+    return _named_codes(spec, getattr(top, "Encoding", None)), top.CharStrings
+
+
+def _type3_reader(spec):
+    """A function (code) -> True when the drawing of a Type3 glyph paints nothing."""
+    from pdfminer.pdftypes import resolve1
+
+    drawings = resolve1(spec.get("CharProcs")) or {}
+    names = _code_names(resolve1(spec.get("Encoding")), {})
+
+    def draws_nothing(code):
+        if names.get(code) not in drawings:
+            return None
+        return not PAINT.search(resolve1(drawings[names[code]]).get_data())
+
+    return draws_nothing
+
+
+def _glyph_reader(spec, letters):
+    """A function (code) -> True when the embedded glyph draws nothing, None when unsure.
+
+    Returns None for fonts it cannot look into, such as fonts that are not embedded.
+    """
+    from pdfminer.pdftypes import resolve1, stream_value
+
+    kind = str(getattr(resolve1(spec.get("Subtype")), "name", ""))
+    if kind == "Type3":
+        return _type3_reader(spec)
+    descriptor = resolve1(spec.get("FontDescriptor")) or {}
+    keys = ("FontFile", "FontFile2", "FontFile3")
+    key = next((k for k in keys if resolve1(descriptor.get(k)) is not None), None)
+    if key is None:
+        return None
+    from fontTools.cffLib import CFFFontSet
+    from fontTools.ttLib import TTFont
+
+    stream = stream_value(descriptor[key])
+    data = stream.get_data()
+    is_cid = kind.startswith("CIDFont")
+    font = named = None
+    if key == "FontFile":
+        named = _type1_glyphs(data, spec)
+    elif key == "FontFile2" or data[:4] in (b"\x00\x01\x00\x00", b"true", b"OTTO"):
+        font = TTFont(io.BytesIO(data), lazy=True)
+        if COLOUR_TABLES & set(font.keys()):
+            return None
+        if "CFF " in font:
+            named = _cff_glyphs(font["CFF "].cff, spec, is_cid)
+    else:
+        font_set = CFFFontSet()
+        font_set.decompile(io.BytesIO(data), None)
+        named = _cff_glyphs(font_set, spec, is_cid)
+    if named:
+        name_of, drawings = named
+
+        def draws_nothing(code):
+            name = name_of(code)
+            if name not in drawings:
+                return None
+            pen = _Ink()
+            drawings[name].draw(pen)
+            return not pen.drawn
+
+        return draws_nothing
+    if "glyf" not in font or (not is_cid and "cmap" not in font):
+        return None
+    glyphs, order = font["glyf"], font.getGlyphOrder()
+    if resolve1(spec.get("Encoding")) is None:
+        letters = None
+    mapping = resolve1(spec.get("CIDToGIDMap"))
+    table = mapping.get_data() if hasattr(mapping, "get_data") else None
+
+    def outline_is_empty(code):
+        if is_cid:
+            gid = int.from_bytes(table[2 * code : 2 * code + 2], "big") if table else code
+            name = order[gid] if gid < len(order) else None
+        else:
+            name = _simple_glyph(font, code, letters)
+        if name is None:
+            return None
+        return name not in glyphs.keys() or glyphs[name].numberOfContours == 0
+
+    return outline_is_empty
+
+
+def blank_test(spec, failed, font=None, cids=None, unsure=lambda: None):
+    """_glyph_reader that never raises: a font it cannot read is passed to failed(error).
+
+    font is the pdfminer font; cids maps character codes to glyph numbers for fonts with an
+    encoding stored in the file. unsure() is called when some glyph of the font could not be
+    looked up, so that the rendered picture has to decide.
+    """
+    letters = getattr(font, "cid2unicode", None)
+    texts = getattr(getattr(font, "unicode_map", None), "cid2unichr", None) or {}
+    try:
+        reader = _glyph_reader(spec, letters or {})
+    except Exception as error:  # fontTools missing, or an odd font file
+        failed(error)
+        reader = None
+    if reader is None:
+        unsure()
+        return None
+    known, twins = {}, {}
+
+    def empty(code):
+        if code not in known:
+            try:
+                known[code] = reader(cids.get(code, 0) if cids else code)
+            except Exception as error:
+                failed(error)
+                known[code] = None
+        return known[code]
+
+    def is_blank(code):
+        if empty(code) is None:
+            unsure()
+        if not empty(code):
+            return False
+        # When the font also draws this character properly, the empty glyph is a space that the
+        # file maps to the wrong character, not a missing one.
+        if not twins:
+            for other, text in texts.items():
+                twins.setdefault(text, []).append(other)
+        return all(empty(other) for other in twins.get(texts.get(code), ()))
+
+    return is_blank
+
+
+def should_show(text):
+    """True for characters that always leave ink; accents and modifier marks are left out."""
+    if not text or text[0] in BLANK_BY_DESIGN:
+        return False
+    kind = unicodedata.category(text[0])
+    # Co: private-use characters, such as Word's bullets and characters made by the user.
+    return kind == "Co" or (kind[0] in "LNPS" and kind not in ("Lm", "Sk"))
+
+
+def readable(chars, box, hidden, single):
+    """[(text, x0, top, x1, bottom, alone)] relative to the visible page, for the contrast check.
+
+    alone marks Chinese characters and symbols of fonts whose glyphs could not be looked up
+    (single): one of them without contrast is already worth a warning. Latin letters are too
+    narrow for that; a small drift between the file's widths and the font leaves their box empty.
+    """
+    left, top, right, bottom = box
+    if any(unicodedata.bidirectional(c["text"][0]) in ("R", "AL") for c in chars):
+        return []  # Arabic and Hebrew lines are often drawn beside the boxes pdfminer works out
+
+    def alone(c):
+        return c["text"][0] > "\u2000" and single(c) and should_show(c["text"])
+
+    def inner(c):
+        # Leave out ink of the neighbours, which stand above and below in turned text.
+        x = 0.15 * (c["x1"] - c["x0"]) if c.get("upright", True) else 0
+        y = 0 if c.get("upright", True) else 0.15 * (c["bottom"] - c["top"])
+        box = c["x0"] - left + x, c["top"] - top + y, c["x1"] - left - x, c["bottom"] - top - y
+        return (*box, alone(c))
+
+    return [
+        (c["text"], *inner(c))
+        for c in chars
+        if not hidden(c)
+        and (unicodedata.category(c["text"][0])[0] in "LN" or alone(c))
+        and max(c["x1"] - c["x0"], c["bottom"] - c["top"]) >= MIN_SIZE
+        and c["x0"] >= left and c["x1"] <= right and c["top"] >= top and c["bottom"] <= bottom
+    ]
+
+
+def without_contrast(image, items, scale):
+    """Runs of characters whose box is one flat colour in the rendered RGB page."""
+    runs, run, alone = [], [], False
+    for text, x0, top, x1, bottom, enough in items:
+        area = (
+            max(math.floor(x0 * scale), 0),
+            max(math.floor(top * scale), 0),
+            min(math.ceil(x1 * scale), image.width),
+            min(math.ceil(bottom * scale), image.height),
+        )
+        seen = area[2] <= area[0] or area[3] <= area[1] or any(
+            high - low >= CONTRAST for low, high in image.crop(area).getextrema()
+        )
+        if not seen:
+            run.append(text)
+            alone = alone or enough
+        elif run:
+            runs += [run] if alone or len(run) >= MIN_RUN else []
+            run, alone = [], False
+    runs += [run] if run and (alone or len(run) >= MIN_RUN) else []
+    return ["".join(r) for r in runs]
+AGENT_LAZYPACK_PDF_SCRIPTS_PDF_VISIBLE_PY_857B5D2BFE
 
 # pdf/tests/test_pdf_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pdf/tests/test_pdf_check.py")"
@@ -2535,6 +3284,668 @@ class PdfCheckTests(unittest.TestCase):
             code, out = self.run_check(path)
         self.assertEqual(code, 0, out)
         self.assertIn("WARN cover-unchecked", out)
+
+    # --- text that cannot be read or seen, and what counts as the visible page (2026-12-26) ---
+
+    def boxed(self, source, name, media=None, crop=None, turn=0):
+        writer = pypdf.PdfWriter(clone_from=str(source))
+        page = writer.pages[0]
+        if media:
+            page.mediabox = pypdf.generic.RectangleObject(media)
+        if crop:
+            page.cropbox = pypdf.generic.RectangleObject(crop)
+        if turn:
+            page.rotate(turn)
+        path = self.dir / name
+        writer.write(str(path))
+        return path
+
+    def changed_font(self, name, blank=(), postscript=None, private=None):
+        """Vera with some empty glyphs, registered as name.
+
+        It needs its own PostScript name: reportlab merges fonts that share one.
+        """
+        from fontTools.ttLib import TTFont as FontFile
+        from fontTools.ttLib.tables._g_l_y_f import Glyph
+
+        source = Path(sys.modules["reportlab"].__file__).parent / "fonts" / "Vera.ttf"
+        font = FontFile(source)
+        for letter in blank:
+            font["glyf"][font.getBestCmap()[ord(letter)]] = Glyph()
+        for extra, letter in (private or {}).items():  # private-use character -> glyph it shows
+            for table in font["cmap"].tables:
+                if table.isUnicode():
+                    table.cmap[ord(extra)] = font.getBestCmap()[ord(letter)]
+        for record in font["name"].names:
+            if record.nameID in (1, 4, 6):
+                record.string = postscript or name
+        path = self.dir / f"{name}.ttf"
+        font.save(path)
+        pdfmetrics.registerFont(TTFont(name, str(path)))
+
+    def test_blank_page_with_coloured_background_fails(self):
+        def draw(c):
+            for number in range(2):
+                c.setFillColorRGB(0.98, 0.95, 0.88)
+                # Slightly smaller than whole pixels, like a browser's page background.
+                c.rect(0, 0, 299.7, 299.7, fill=1, stroke=0)
+                c.setFillColorRGB(0, 0, 0)
+                if number == 0:
+                    c.setFont("TestVera", 12)
+                    c.drawString(50, 200, "Hello")
+                c.showPage()
+
+        code, out = self.run_check(self.make("cream.pdf", draw))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR blank-page pages=2:", out)
+
+    def test_drawing_only_page_is_reported_as_without_text(self):
+        def draw(c):
+            c.line(10, 10, 200, 200)
+            c.showPage()
+
+        code, out = self.run_check(self.make("line-only.pdf", draw))
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN no-text-layer pages=1", out)
+
+    def test_only_the_cropped_page_counts_and_is_rendered(self):
+        from PIL import Image
+
+        def corner(c):
+            c.rect(5, 5, 30, 30, fill=1, stroke=0)
+            c.showPage()
+
+        empty = self.boxed(self.make("corner.pdf", corner), "empty.pdf", crop=(100, 100, 280, 280))
+        code, out = self.run_check(empty)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR blank-page pages=1", out)
+        cropped = self.boxed(self.make("t.pdf", self.text()), "c.pdf", crop=(20, 150, 200, 260))
+        code, out = self.run_check(cropped, "--dpi", 72, "--render-dir", self.dir / "png")
+        self.assertEqual(code, 0, out)
+        with Image.open(self.dir / "png" / "c-1.png") as image:
+            self.assertEqual(image.size, (180, 110))
+
+    def test_cropbox_beyond_the_mediabox_does_not_widen_the_page(self):
+        source = self.make("long.pdf", self.text("this line runs off the page " * 3, x=200))
+        code, out = self.run_check(self.boxed(source, "wide.pdf", crop=(0, 0, 900, 900)))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR text-off-page pages=1", out)
+
+    def test_rotated_page_with_uneven_crop(self):
+        source = self.make("s.pdf", self.text(x=40, y=170))
+        for turn in (0, 90, 180, 270):
+            with self.subTest(turn=turn):
+                inside = self.boxed(source, "in.pdf", (-50, -20, 320, 310), (30, 100, 260, 290), turn)
+                code, out = self.run_check(inside)
+                self.assertEqual(code, 0, out)
+                self.assertIn("RESULT ok errors=0 warnings=0", out)
+                outside = self.boxed(source, "out.pdf", (-50, -20, 320, 310), (30, 180, 260, 290), turn)
+                code, out = self.run_check(outside)
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR text-off-page", out)
+
+    def test_hidden_text_is_found_on_rotated_pages(self):
+        def draw(c):
+            c.setFont("TestVera", 14)
+            c.drawString(50, 200, "Hidden heading")
+            c.setFillColorRGB(0.2, 0.4, 0.8)
+            c.rect(40, 190, 200, 40, fill=1, stroke=0)
+            c.showPage()
+
+        source = self.make("cover.pdf", draw)
+        for turn in (90, 180, 270):
+            with self.subTest(turn=turn):
+                code, out = self.run_check(self.boxed(source, "turned.pdf", turn=turn))
+                self.assertIn("WARN text-covered pages=1", out)
+                self.assertNotIn("cover-unchecked", out)
+                self.assertNotIn("invisible-text", out)  # one finding, not two
+
+    def test_white_text_beside_visible_text_warns(self):
+        def draw(c):
+            c.setFont("TestVera", 14)
+            c.drawString(50, 200, "Visible words")
+            c.setFillColorRGB(1, 1, 1)
+            c.drawString(50, 240, "Lost heading")
+            c.showPage()
+
+        code, out = self.run_check(self.make("lost.pdf", draw))
+        self.assertIn("WARN invisible-text pages=1", out)
+        self.assertIn("'Lost", out)
+        self.assertNotIn("Visible'", out)
+
+    def test_white_on_dark_pale_watermark_and_ocr_layer_do_not_warn(self):
+        def draw(c):
+            c.setFillColorRGB(0.1, 0.1, 0.3)
+            c.rect(0, 220, 300, 80, fill=1, stroke=0)
+            c.setFillColorRGB(1, 1, 1)
+            c.setFont("TestVera", 14)
+            c.drawString(50, 240, "White on dark")
+            c.setFillColorRGB(0.9, 0.9, 0.9)
+            c.setFont("TestVera", 36)
+            c.drawString(40, 90, "DRAFT")
+            c.setFillColorRGB(0.6, 0.6, 0.6)
+            c.setFont("TestVera", 6)
+            c.drawString(40, 60, "small grey ill 111 note")
+            text = c.beginText(40, 30)
+            text.setFont("TestVera", 12)
+            text.setTextRenderMode(3)
+            text.textLine("search layer")
+            c.drawText(text)
+            c.showPage()
+
+        code, out = self.run_check(self.make("fine.pdf", draw))
+        self.assertIn("RESULT ok errors=0 warnings=0", out)
+
+    def test_embedded_glyph_that_draws_nothing_is_missing(self):
+        self.changed_font("TestHoles", blank="bd")
+        code, out = self.run_check(self.make("holes.pdf", self.text("abcde", font="TestHoles")))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR missing-glyph pages=1", out)
+        code, out = self.run_check(self.make("whole.pdf", self.text("ace ace", font="TestHoles")))
+        self.assertEqual(code, 0, out)
+
+        def layer(c):
+            c.setFont("TestVera", 12)
+            c.drawString(50, 200, "scan")
+            text = c.beginText(50, 100)
+            text.setFont("TestHoles", 12)
+            text.setTextRenderMode(3)
+            text.textLine("bdbd")
+            c.drawText(text)
+            c.showPage()
+
+        code, out = self.run_check(self.make("layer.pdf", layer))
+        self.assertEqual(code, 0, out)  # an OCR layer without outlines is normal
+
+    def test_empty_glyph_is_not_missing_when_the_font_draws_the_character_elsewhere(self):
+        # Seen in real files: a space whose ToUnicode entry wrongly says ")".
+        font = mock.Mock(unicode_map=mock.Mock(cid2unichr={3: ")", 8: ")", 5: "6"}), cid2unicode={})
+        with mock.patch.object(pdf_check.pdf_visible, "_glyph_reader", return_value=lambda code: code in (3, 5)):
+            is_blank = pdf_check.pdf_visible.blank_test({}, self.fail, font)
+        self.assertEqual([is_blank(code) for code in (3, 8, 5)], [False, False, True])
+
+    def test_ligature_is_not_looked_up_as_its_first_letter(self):
+        table = mock.Mock(cmap={ord("f"): "f", 0xFB01: "fi"})
+        font = {"cmap": mock.Mock(getcmap=lambda platform, encoding: table if platform == 3 else None)}
+        glyph = pdf_check.pdf_visible._simple_glyph(font, 2, {2: "\ufb01"})
+        self.assertEqual(glyph, "fi")
+
+    def test_placeholder_font_counts_as_missing_glyphs(self):
+        self.changed_font("TestLast", postscript="LastResort")
+        code, out = self.run_check(self.make("last.pdf", self.text("abc", font="TestLast")))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR missing-glyph pages=1", out)
+
+    def test_unreadable_outlines_are_reported(self):
+        path = self.make("odd.pdf", self.text())
+        with mock.patch.object(pdf_check.pdf_visible, "_glyph_reader", side_effect=ImportError("fontTools")):
+            code, out = self.run_check(path)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN outlines-unread", out)
+
+    def embedded_encoding(self, name, x, text="Text with its own encoding", readable=True, before=None):
+        """Type0 text whose codes reach the glyphs only through a CMap stored in the file.
+
+        With readable=False the CMap mixes one- and two-byte codes, which the check cannot follow.
+        """
+        import pymupdf
+        from pypdf.generic import DecodedStreamObject, NameObject
+
+        source = Path(sys.modules["reportlab"].__file__).parent / "fonts" / "Vera.ttf"
+        with pymupdf.open() as doc:
+            page = doc.new_page(width=300, height=300)
+            page.insert_font(fontname="F0", fontfile=str(source))
+            page.insert_text((x, 100), text, fontname="F0", fontsize=14)
+            plain = self.dir / ("plain-" + name)
+            doc.save(str(plain))
+        writer = pypdf.PdfWriter(clone_from=str(plain))
+        if before:  # ordinary text on the same page
+            writer.pages[0].merge_page(pypdf.PdfReader(str(before)).pages[0])
+        cmap = DecodedStreamObject()
+        cmap.set_data(
+            (b"begincmap " if readable else b"begincmap 1 begincodespacerange <FF> <FF> endcodespacerange ")
+            + b"1 begincodespacerange <0000> <FFFF> endcodespacerange "
+            b"1 begincidrange <0000> <FFFE> 0 endcidrange "
+            b"1 begincidchar <FFFF> 0 endcidchar endcmap"
+        )
+        cmap[NameObject("/Type")] = NameObject("/CMap")
+        cmap[NameObject("/CMapName")] = NameObject("/Adobe-Identity-UCS")
+        font = writer.pages[0]["/Resources"]["/Font"]["/F0"].get_object()
+        self.assertEqual(font["/Encoding"], "/Identity-H")
+        font[NameObject("/Encoding")] = writer._add_object(cmap)
+        path = self.dir / name
+        writer.write(str(path))
+        return path
+
+    def test_text_with_an_encoding_stored_in_the_file_is_checked(self):
+        code, out = self.run_check(self.embedded_encoding("in.pdf", 40))
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("fonts_used=none", out)
+        self.assertIn("RESULT ok errors=0 warnings=0", out)
+        code, out = self.run_check(self.embedded_encoding("off.pdf", 200))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR text-off-page pages=1", out)
+
+    def test_text_pdfplumber_cannot_read_fails(self):
+        path = self.embedded_encoding("unread.pdf", 40)
+        with mock.patch.object(pdf_check, "use_embedded_encoding", return_value=None):
+            code, out = self.run_check(path)
+            self.assertEqual(code, 1, out)
+            self.assertIn("ERROR text-unread pages=1", out)
+            self.assertNotIn("blank-page", out)
+            code, out = self.run_check(path, "--review")
+            self.assertEqual(code, 0, out)
+            self.assertIn("WARN text-unread", out)
+
+    def test_form_value_wider_than_its_field_fails(self):
+        def form(value, width):
+            def draw(c):
+                c.setFont("TestVera", 12)
+                c.drawString(20, 250, "form")
+                c.acroForm.textfield(name="n", value=value, x=20, y=100, width=width, height=20)
+                c.showPage()
+
+            return draw
+
+        long = "This value is far too long for the box"
+        path = self.make("cut.pdf", form(long, 60))
+        code, out = self.run_check(path)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR annot-text-cut pages=1", out)
+        code, out = self.run_check(path, "--review")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_check(self.make("fits.pdf", form(long, 260)))
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("annot-text-cut", out)
+
+    def test_annotation_box_is_checked_against_the_visible_page(self):
+        path = self.annotated("wide.pdf", "note", self.lines((5, 15, "note"), font="TestVera"), rect=(250, 20, 430, 60))
+        code, out = self.run_check(self.boxed(path, "wide-crop.pdf", crop=(0, 0, 900, 900)))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR annot-off-page", out)
+
+    # --- findings of the independent review (2026-12-26) ---
+
+    def test_private_use_character_without_glyph_is_missing(self):
+        self.changed_font("TestPrivate", "b", private={"\uf0b7": "b", "\ue5e5": "b", "\uf020": "b"})
+        for value in ("\uf0b7 item", "name \ue5e5"):
+            with self.subTest(value=value):
+                code, out = self.run_check(self.make("pua.pdf", self.text(value, font="TestPrivate")))
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR missing-glyph pages=1", out)
+        code, out = self.run_check(self.make("space.pdf", self.text("a\uf020c", font="TestPrivate")))
+        self.assertEqual(code, 0, out)
+
+    def test_private_use_symbol_drawn_again_in_the_symbol_font_is_not_missing(self):
+        # Word leaves a blank copy of the bullet in the text font.
+        self.changed_font("TestWords", "b", private={"\uf0b2": "b"})
+        self.changed_font("TestSymbols", private={"\uf0b2": "x"})
+
+        def draw(c):
+            c.setFont("TestWords", 14)
+            c.drawString(50, 200, "\uf0b2 to clean")
+            c.setFont("TestSymbols", 14)
+            c.drawString(30, 200, "\uf0b2")
+            c.showPage()
+
+        code, out = self.run_check(self.make("twice.pdf", draw))
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("missing-glyph", out)
+
+    def reader(self, subtype, key, data, **extra):
+        """blank_test for a font program given as bytes, through pdfminer's own objects."""
+        from pdfminer.pdftypes import PDFStream
+        from pdfminer.psparser import LIT
+
+        spec = {"Subtype": LIT(subtype), "FontDescriptor": {key: PDFStream({}, data)}, **extra}
+        return pdf_check.pdf_visible.blank_test(spec, lambda error: self.fail(repr(error)))
+
+    def cff(self):
+        """A CFF font with a drawn A and an empty B, at the codes of its built-in encoding."""
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.t2CharStringPen import T2CharStringPen
+
+        def glyph(drawn):
+            pen = T2CharStringPen(600, None)
+            if drawn:
+                pen.moveTo((0, 0)), pen.lineTo((500, 0)), pen.lineTo((500, 700)), pen.closePath()
+            return pen.getCharString()
+
+        builder = FontBuilder(1000, isTTF=False)
+        names = {".notdef": glyph(True), "A": glyph(True), "B": glyph(False)}
+        builder.setupGlyphOrder(list(names))
+        builder.setupCharacterMap({65: "A", 66: "B"})
+        builder.setupCFF("Test", {}, names, {})
+        builder.setupHorizontalMetrics({name: (600, 0) for name in names})
+        builder.setupHorizontalHeader(ascent=800, descent=-200)
+        builder.setupPost()
+        out = io.BytesIO()
+        builder.save(out)
+        return builder.font.getTableData("CFF "), out.getvalue()
+
+    def test_empty_glyphs_of_cff_fonts_are_found(self):
+        from pdfminer.psparser import LIT
+
+        bare, wrapped = self.cff()
+        for data in (bare, wrapped):
+            is_blank = self.reader("Type1", "FontFile3", data)
+            self.assertEqual([is_blank(65), is_blank(66)], [False, True])
+        named = self.reader("Type1", "FontFile3", bare, Encoding={"Differences": [1, LIT("B"), LIT("A")]})
+        self.assertEqual([named(1), named(2)], [True, False])
+        by_glyph = self.reader("CIDFontType0", "FontFile3", bare)
+        self.assertEqual([by_glyph(1), by_glyph(2)], [False, True])
+
+    def test_empty_glyphs_of_type1_fonts_are_found(self):
+        from fontTools.misc import eexec
+
+        def drawing(*program):
+            from fontTools.misc.psCharStrings import T1CharString
+
+            glyph = T1CharString(program=list(program))
+            glyph.compile()
+            code = eexec.encrypt(b"\0\0\0\0" + glyph.bytecode, 4330)[0]
+            return str(len(code)).encode() + b" RD " + code + b" ND\n"
+
+        private = (
+            b"\0\0\0\0dup /Private 8 dict dup begin /lenIV 4 def /Subrs 1 array dup 0 null put\n"
+            b"2 index /CharStrings 2 dict dup begin\n"
+            b"/A " + drawing(0, 600, "hsbw", 10, 20, "rlineto", "closepath", "endchar")
+            + b"/B " + drawing(0, 600, "hsbw", 10, "hmoveto", "endchar") + b"end end"
+        )
+        data = (
+            b"%!FontType1-1.0: Test\n/Encoding 256 array\ndup 1 /A put\ndup 2 /B put\nreadonly def\n"
+            b"currentfile eexec\n" + eexec.encrypt(private, 55665)[0]
+        )
+        is_blank = self.reader("Type1", "FontFile", data)
+        self.assertEqual([is_blank(1), is_blank(2)], [False, True])
+
+    def type3(self, name, content, lowest=0, descent=None):
+        """Type3 font: A is a filled square, B draws nothing.
+
+        lowest is the bottom of FontBBox, descent the /Descent of an optional font descriptor.
+        """
+        from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
+
+        writer = pypdf.PdfWriter()
+        page = writer.add_blank_page(300, 300)
+
+        def stream(data):
+            item = DecodedStreamObject()
+            item.set_data(data)
+            return writer._add_object(item)
+
+        def numbers(*values):
+            return ArrayObject([pypdf.generic.FloatObject(v) for v in values])
+
+        font = DictionaryObject({
+            NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type3"),
+            NameObject("/FontBBox"): numbers(0, lowest, 1000, 1000), NameObject("/FontMatrix"): numbers(0.001, 0, 0, 0.001, 0, 0),
+            NameObject("/FirstChar"): NumberObject(65), NameObject("/LastChar"): NumberObject(66),
+            NameObject("/Widths"): numbers(1000, 1000), NameObject("/Resources"): DictionaryObject(),
+            NameObject("/Encoding"): DictionaryObject({NameObject("/Differences"): ArrayObject(
+                [NumberObject(65), NameObject("/A"), NameObject("/B")])}),
+            NameObject("/CharProcs"): DictionaryObject({
+                NameObject("/A"): stream(b"1000 0 0 0 800 800 d1 0 0 800 800 re f"),
+                NameObject("/B"): stream(b"1000 0 0 0 0 0 d1")}),
+        })
+        if descent is not None:
+            font[NameObject("/FontDescriptor")] = DictionaryObject({
+                NameObject("/Type"): NameObject("/FontDescriptor"), NameObject("/FontName"): NameObject("/Chart"),
+                NameObject("/FontBBox"): numbers(0, lowest, 1000, 1000), NameObject("/Descent"): NumberObject(descent)})
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F"): writer._add_object(font)})}
+        )
+        page[NameObject("/Contents")] = stream(content)
+        path = self.dir / name
+        writer.write(str(path))
+        return path
+
+    def test_empty_glyph_of_a_type3_font_is_missing(self):
+        code, out = self.run_check(self.type3("t3.pdf", b"BT /F 20 Tf 50 200 Td (ABA) Tj ET"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR missing-glyph pages=1", out)
+        code, out = self.run_check(self.type3("t3ok.pdf", b"BT /F 20 Tf 50 200 Td (AAA) Tj ET"))
+        self.assertEqual(code, 0, out)
+
+    @needs_chinese
+    def test_single_character_counts_when_the_glyphs_cannot_be_looked_up(self):
+        def draw(c):
+            c.setFont("TestHan", 14)
+            c.drawString(50, 200, "他叫陳")
+            c.drawString(106, 200, "明先生")
+            c.setFillColorRGB(1, 1, 1)
+            c.drawString(92, 200, "中")
+            c.showPage()
+
+        path = self.make("one.pdf", draw)
+        code, out = self.run_check(path)
+        self.assertNotIn("invisible-text", out)
+        with mock.patch.object(pdf_check.pdf_visible, "_glyph_reader", side_effect=ValueError("odd")):
+            code, out = self.run_check(path)
+        self.assertIn("WARN outlines-unread", out)
+        self.assertIn("WARN invisible-text pages=1", out)
+
+    def test_synthetic_italics_do_not_overlap_but_real_overlaps_do(self):
+        def slanted(*lines):
+            def draw(c):
+                for y, value in lines:
+                    text = c.beginText()
+                    text.setTextTransform(1, 0, 0.3, 1, 40, y)
+                    text.setFont("TestVera", 12)
+                    text.textOut(value)
+                    c.drawText(text)
+                c.showPage()
+
+            return draw
+
+        code, out = self.run_check(self.make("lean.pdf", slanted((200, "All little utility titles still fill"))))
+        self.assertEqual(code, 0, out)
+        self.assertIn("RESULT ok errors=0 warnings=0", out)
+        both = slanted((200, "All little utility titles"), (202, "Quite another sentence here"))
+        code, out = self.run_check(self.make("lean2.pdf", both))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR text-overlap", out)
+
+    def test_scanned_page_with_a_link_is_still_without_text(self):
+        def draw(c):
+            c.rect(20, 20, 200, 200, fill=1)
+            c.linkURL("https://example.com", (30, 30, 90, 60))
+            c.showPage()
+
+        code, out = self.run_check(self.make("scan-link.pdf", draw))
+        self.assertIn("WARN no-text-layer pages=1", out)
+
+    def test_page_boxes_with_corners_in_any_order(self):
+        source = self.make("plain-box.pdf", self.text(x=150, y=250))
+        for box in ((300, 300, 0, 0), (300, 0, 0, 300), (0, 300, 300, 0)):
+            for turn in (0, 90):
+                with self.subTest(box=box, turn=turn):
+                    code, out = self.run_check(self.boxed(source, "swapped.pdf", media=box, turn=turn))
+                    self.assertEqual(code, 0, out)
+        far = self.make("far.pdf", self.text("this line runs off the page " * 3, x=200))
+        code, out = self.run_check(self.boxed(far, "far-swapped.pdf", media=(300, 300, 0, 0)))
+        self.assertEqual(code, 1, out)
+
+    def test_even_a_few_unread_characters_fail(self):
+        alone = self.embedded_encoding("title.pdf", 40, "Title", readable=False)
+        beside = self.embedded_encoding(
+            "beside.pdf", 40, "Title", readable=False, before=self.make("t.pdf", self.text("Ordinary words " * 2, x=10))
+        )
+        for path in (alone, beside):
+            with self.subTest(path=path.name):
+                code, out = self.run_check(path)
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR text-unread pages=1", out)
+
+    def test_text_used_as_a_mask_is_not_reported_as_covered(self):
+        """Browsers draw gradient headings as a coloured area seen through a mask made of text."""
+        from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
+
+        writer = pypdf.PdfWriter(clone_from=str(self.make("mask-text.pdf", self.text("Gradient heading", x=40))))
+        page = writer.pages[0]
+        fonts = page["/Resources"]["/Font"]
+        group = DecodedStreamObject()
+        group.set_data(b"1 g " + page.get_contents().get_data())
+        group.update({
+            NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Form"),
+            NameObject("/BBox"): ArrayObject([NumberObject(v) for v in (0, 0, 300, 300)]),
+            NameObject("/Resources"): DictionaryObject({NameObject("/Font"): fonts}),
+            NameObject("/Group"): DictionaryObject({
+                NameObject("/S"): NameObject("/Transparency"), NameObject("/CS"): NameObject("/DeviceGray")}),
+        })
+        mask = DictionaryObject({NameObject("/Type"): NameObject("/Mask"), NameObject("/S"): NameObject("/Alpha"),
+                                 NameObject("/G"): writer._add_object(group)})
+        page["/Resources"][NameObject("/ExtGState")] = DictionaryObject(
+            {NameObject("/M"): DictionaryObject({NameObject("/SMask"): mask})}
+        )
+        content = DecodedStreamObject()
+        content.set_data(b"/M gs 0.8 0.1 0.3 rg 0 0 300 300 re f")
+        page[NameObject("/Contents")] = writer._add_object(content)
+        path = self.dir / "mask.pdf"
+        writer.write(str(path))
+        code, out = self.run_check(path)
+        self.assertNotIn("text-covered", out)
+
+    @needs_chinese
+    def test_punctuation_in_vertical_columns_is_not_a_line_break(self):
+        def draw(c):
+            c.setFont("TestHan", 12)
+            for column in range(12):
+                for row, letter in enumerate("中文直排、內容很多。繼續寫下去"):
+                    c.drawString(230 - column * 13, 250 - row * 13, letter)
+            c.showPage()
+
+        code, out = self.run_check(self.make("vertical.pdf", draw))
+        self.assertNotIn("cjk-line-break", out)
+
+    def test_kept_png_shows_the_same_pixels_as_pdftoppm(self):
+        import subprocess
+
+        from PIL import Image, ImageChops
+
+        path = self.make("same.pdf", self.text("Same picture"))
+        self.run_check(path, "--render-dir", self.dir / "kept")
+        subprocess.run(["pdftoppm", "-png", "-r", "80", str(path), str(self.dir / "direct")], check=True)
+        with Image.open(self.dir / "kept" / "same-1.png") as kept, Image.open(self.dir / "direct-1.png") as direct:
+            self.assertIsNone(ImageChops.difference(kept.convert("RGB"), direct.convert("RGB")).getbbox())
+
+    @needs_chinese
+    def test_output_survives_another_terminal_encoding(self):
+        import os
+        import subprocess
+
+        path = self.make("lost.pdf", lambda c: (self.lines((30, 200, "看得見"))(c), None))
+        script = Path(pdf_check.__file__)
+        result = subprocess.run(
+            [sys.executable, str(script), str(path), "--render-dir", str(self.dir / "中文夾")],
+            capture_output=True, env={**os.environ, "PYTHONIOENCODING": "ascii"},
+        )
+        self.assertNotIn(b"Traceback", result.stderr)
+        self.assertIn("中文夾", result.stdout.decode("utf-8"))
+
+    # --- findings of the acceptance run (2026-12-26) ---
+
+    @needs_chinese
+    def test_lines_shifted_by_half_a_character_overlap(self):
+        upper, lower = "本週課程從一個生活裡的問題開始", "頁首學習手冊二零二六年版權所有"
+        for shift, drop in ((6, 0), (6, 2.4), (4.8, 4.8), (7.2, 3.6)):
+            with self.subTest(shift=shift, drop=drop):
+                path = self.make("half.pdf", self.lines((30, 200, upper), (30 + shift, 200 - drop, lower)))
+                code, out = self.run_check(path)
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR text-overlap", out)
+
+    @needs_chinese
+    def test_spaced_out_lines_and_exact_halves_overlap(self):
+        upper, lower = "春眠不覺曉處處聞啼鳥夜來", "床前明月光疑是地上霜舉頭"
+        # (size, extra letter spacing, shift, drop), the last three as shares of the size
+        for size, spacing, shift, drop in ((16, 0.5, 0.75, 0.2), (16, 0.3, 0.6, 0.3), (12, 0, 0.5, 0.5)):
+            with self.subTest(spacing=spacing):
+                def draw(c):
+                    c.setFont("TestHan", size)
+                    c.drawString(20, 60, upper, charSpace=spacing * size)
+                    c.drawString(20 + shift * size, 60 - drop * size, lower, charSpace=spacing * size)
+                    c.showPage()
+
+                code, out = self.run_check(self.make("spaced.pdf", draw, size=(400, 120)))
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR text-overlap", out)
+
+    @needs_chinese
+    def test_close_setting_is_not_overlap(self):
+        def tight(c):
+            for font, y in (("TestVera", 200), ("TestHan", 160)):
+                text = c.beginText(30, y)
+                text.setFont(font, 20)
+                text.setCharSpace(-3)  # 15% of the size: more than half of an "i"
+                text.textOut("Tight Title filling" if font == "TestVera" else "字距縮緊的大標題")
+                c.drawText(text)
+            c.showPage()
+
+        def close_lines(c):
+            c.setFont("TestVera", 30)
+            for row, words in enumerate(("BIG POSTER", "HEADING SET", "VERY CLOSE")):
+                c.drawString(30, 250 - row * 22, words)
+            c.showPage()
+
+        def guide(c):  # phonetic guide of half the size, dipping into the line below it
+            c.setFont("TestHan", 16)
+            c.drawString(30, 200, "漢字注音測試")
+            c.setFont("TestHan", 8)
+            c.drawString(34, 211, "ㄏㄢㄗㄓㄧ文字拼音")
+            c.showPage()
+
+        for name, draw in (("tight.pdf", tight), ("lines.pdf", close_lines), ("guide.pdf", guide)):
+            with self.subTest(name=name):
+                code, out = self.run_check(self.make(name, draw))
+                self.assertEqual(code, 0, out)
+                self.assertNotIn("text-overlap", out)
+
+    def test_type3_characters_are_placed_by_the_stated_descent(self):
+        # matplotlib: FontBBox reaches far below the line because of one tall glyph in the font.
+        low = b"BT /F 20 Tf 50 6 Td (AAA) Tj ET"
+        for descent in (-288, -140, None):
+            with self.subTest(descent=descent):
+                code, out = self.run_check(self.type3("chart.pdf", low, lowest=-1048, descent=descent))
+                self.assertEqual(code, 0, out)
+                self.assertIn("RESULT ok errors=0 warnings=0", out)
+        off = b"BT /F 20 Tf 50 -8 Td (AAA) Tj ET"
+        code, out = self.run_check(self.type3("off.pdf", off, lowest=-1048, descent=-288))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR text-off-page", out)
+
+    def test_last_page_with_only_header_or_page_number_warns(self):
+        def pages(last):
+            def draw(c):
+                for number in range(1, 3):
+                    c.setFont("TestVera", 9)
+                    c.drawString(30, 285, "Handbook")
+                    c.drawString(140, 12, str(number))
+                    if number == 1:
+                        c.drawString(30, 150, "Body text")
+                    elif last:
+                        last(c)
+                    c.showPage()
+
+            return draw
+
+        code, out = self.run_check(self.make("bare.pdf", pages(None)))
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN last-page-bare pages=2", out)
+        for name, last in (("text", lambda c: c.drawString(30, 150, "The end")), ("figure", lambda c: c.circle(150, 150, 40))):
+            with self.subTest(name=name):
+                code, out = self.run_check(self.make(f"{name}.pdf", pages(last)))
+                self.assertNotIn("last-page-bare", out)
+        code, out = self.run_check(self.make("single.pdf", self.text("Only a title", y=280)))
+        self.assertNotIn("last-page-bare", out)
+
+    def test_unusable_dpi_is_refused(self):
+        path = self.make("dpi.pdf", self.text())
+        for dpi in ("0", "-5", "10"):
+            with self.subTest(dpi=dpi):
+                code, out = self.run_check(path, "--dpi", dpi)
+                self.assertEqual(code, 2, out)
+                self.assertIn("CANNOT_CHECK --dpi", out)
 
 
 if __name__ == "__main__":

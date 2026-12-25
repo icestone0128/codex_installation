@@ -11580,6 +11580,27 @@ labelled secret	((api|access|secret|private)[ _-]?key|password|passwd|passphrase
 labelled secret	(api_key|password)_[a-z0-9_]{1,20}[[:space:]]*=
 PATTERNS
 
+# Keys that need a word start, right after a \n or \u662f written out in quoted JSON or after a terminal colour code: its
+# last character sits before the key and hides it from the patterns above. C:\work\tsk-admin-dashboard is no key, hence
+# the random-looking part.
+esc=$(printf '\033')
+escaped='(\\[nrt]|('"$esc"'|\\(u001[bB]|x1[bB]|033|e))\[[0-9;]*[A-Za-z]|\\u[0-9a-fA-F]{4})'
+lines=$(grep -aniE -e "$escaped"'((sk|pplx|xai|pypi|tvly)-[a-z0-9_-]*([0-9][a-z0-9]{20}|[a-z0-9]{20}[0-9]|[a-z][0-9]+[a-z][a-z0-9]{8})|SG\.[a-z0-9_-]{20,}\.[a-z0-9_-]{20,})' "$1" | cut -d: -f1
+        [[ ${PIPESTATUS[0]} -le 1 ]]) || { echo "pattern rejected: key after an escape" >&2; exit 2; }
+if [[ -n "$lines" ]]; then
+  hits=1
+  while IFS= read -r line; do echo "$line: key after an escape"; done <<< "$lines"
+fi
+
+# Google auth keys: "AQ." and 30 or more characters. The second grep wants a digit among them, which one pattern can't
+# say; it leaves out AQ.UNSAFE_componentWillReceiveProps and a row of dashes.
+lines=$(grep -aonE -e "(^|[^0-9A-Za-z_.-]|$escaped)"'AQ\.[0-9A-Za-z_-]{30,}' "$1" | grep -aE 'AQ\..*[0-9]' | cut -d: -f1 | uniq
+        [[ ${PIPESTATUS[0]} -le 1 ]]) || { echo "pattern rejected: Google API key" >&2; exit 2; }
+if [[ -n "$lines" ]]; then
+  hits=1
+  while IFS= read -r line; do echo "$line: Google API key"; done <<< "$lines"
+fi
+
 # "the password is xxx", "密碼是「xxx」" and table cells: a pattern can't tell a value from
 # a word, so take the first word after the label and look at that. It counts when it has
 # six characters or more and mixes letters and digits; all digits count for a password.
@@ -11657,6 +11678,24 @@ SECRETS = {
     "jwt": "eyJhbGciOiJIUzI1NiJ9" + ".eyJzdWIiOiIxMjM0NTY3ODkwIn0" + ".abcDEF123",
     "google oauth": "GOCSPX-" + R,
     "google api": "AIza" + R * 2,
+    "google auth key": "A" + "Q." + R * 2,
+    "google auth key, code": "const k = '" + "A" + "Q." + R * 2 + "';",
+    "google auth key, argument": "connect(" + "A" + "Q." + R * 2 + ", 3)",
+    "google auth key, json": '{"text": "first line\\n' + "A" + "Q." + R * 2 + '"}',
+    "anthropic, json": '{"text": "first line\\n' + "sk-ant-" + "api03-" + R * 2 + '"}',
+    "openai, json tab": '{"text": "first line\\t' + "sk-" + R * 2 + '"}',
+    "perplexity, json": '{"text": "first line\\r' + "pplx-" + R * 2 + '"}',
+    "sendgrid, json": '{"text": "first line\\n' + "SG." + R + "xy." + R * 2 + '"}',
+    "anthropic, json after a line continuation": '{"cmd": "run \\\\\\n' + "sk-ant-" + "api03-" + R * 2 + '"}',
+    "google auth key, json in json": r'"{\"cmd\": \"cat\\n' + "A" + "Q." + R * 2 + r'\"}"',
+    "anthropic, json in json": r'"{\"cmd\": \"cat\\n' + "sk-ant-" + "api03-" + R * 2 + r'\"}"',
+    "google auth key, unicode escape": r'{"text": "\u91d1\u9470\u662f' + "A" + "Q." + R * 2 + '"}',
+    "anthropic, unicode escape in nested json": r'"{\"text\": \"\\u662f' + "sk-ant-" + "api03-" + R * 2 + r'\"}"',
+    "anthropic, terminal colour": "\x1b[1;32m" + "sk-ant-" + "api03-" + R * 2 + "\x1b[0m",
+    "google auth key, terminal clear line": "\x1b[K" + "A" + "Q." + R * 2,
+    "perplexity, written-out colour": r'"\u001b[32m' + "pplx-" + R * 2 + '"',
+    "google auth key after a name": "AQ." + "UNSAFE_componentWillReceiveProps and " + "A" + "Q." + R * 2,
+    "google auth key, chinese": "新的那把是" + "A" + "Q." + R * 2 + "，先撤銷",
     "aws": "AKIA" + "ABCDEFGHIJKLMNOP",
     "aws session": "ASIA" + "ABCDEFGHIJKLMNOP",
     "telegram": "123456789:AA" + R * 2,
@@ -11753,6 +11792,16 @@ ORDINARY = (
     "| Token | <TOKEN_1> |",
     "the password was changed 3 times, the token is now shorter",
     "密碼是 sha256 雜湊後存的",
+    "AQ. 說明：這一節回答常見問題。AQ. This section answers the usual questions.",
+    r"C:\new\token, C:\work\tsk-admin-dashboard-for-teachers and D:\repos\nsk-ant-colony-optimization-notes",
+    r"C:\work\tsk-electroencephalographically-measured-data",
+    r'{"text": "\u7528sk-learn-pipeline-for-the-classification-of-things"}',
+    "a=AQ." + "__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.b",
+    "AQ." + "UNSAFE_componentWillReceiveProps(e), AQ." + "why-does-the-export-button-stay-disabled",
+    "AQ." + "-" * 40,
+    "AQ.md, docs/AQ.notes-2026-12-26.md and docs/FAQ.md",
+    "see F" + "AQ." + R * 2,
+    "Zm9v" + "AQ." + R * 2 + ".sig Zm9v_" + "AQ." + R * 2 + ".sig Zm9v." + "AQ." + R * 2 + ".sig",
     "|password|text|col1|",
 )
 

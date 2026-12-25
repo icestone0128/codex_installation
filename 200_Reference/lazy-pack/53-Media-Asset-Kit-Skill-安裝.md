@@ -13,7 +13,7 @@
 
 安裝的東西：
 
-- **`media-asset-kit` skill**（寫入 `{{SYNC_ROOT}}/skills/media-asset-kit`）：`media_kit.py`（`detect`／`install`／`status`／`sfx`／`stems`／`tts`）、`minimax_h3.py`（`save-key`／`key-check`／`estimate`／`run`／`regen`／`status`／`cancel`）、`breezyvoice_tts.py`，兩份參考文件。
+- **`media-asset-kit` skill**（寫入 `{{SYNC_ROOT}}/skills/media-asset-kit`）：`media_kit.py`（`detect`／`install`／`status`／`sfx`／`stems`／`tts`）、`minimax_h3.py`（`save-key`／`key-check`／`estimate`／`run`／`regen`／`status`／`cancel`）、`breezyvoice_tts.py` 等腳本，參考文件在 `references/`。
 - **`video-tool-evaluation` 更新**：catalog 新增五列（`gen-minimax-h3-cloud`、`asset-sfx-cc0`、`voice-breezyvoice`、`previs-blender`、`audio-stem-separation`），route 從 55 個變成 60 個。之後各次擴充陸續加列，2026-12-18 加上 `asset-music-library` 後必填共 78 列（另有 4 列選填）。
 - **2026-12-18 新增 `music_library.py`**：`media_kit.py music search`／`get`／`sources`，搜尋與下載免費授權配樂，授權過濾、下載前的同意計畫與署名清單見 skill〈判斷與規則〉的「免費授權配樂」一條。
 - **各元件的 runtime**（由 `install` 放到每台機器的 `MEDIA_KIT_HOME`）：音效檔、兩個 Python 環境、模型、Blender。
@@ -132,7 +132,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只呼叫 skill 的三支腳本；runtime 共用 `MEDIA_KIT_HOME`，不各自安裝。
+- 共用步驟：三個 Agent 都只呼叫 skill `scripts/` 裡的腳本；runtime 共用 `MEDIA_KIT_HOME`，不各自安裝。
 - Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連 github.com、huggingface.co、pypi.org、api.minimax.io；安裝、分離、配音都是長時間工作，用背景執行並檢查輸出檔。
 - Claude adapter：用 Bash 執行，長時間工作放背景，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
@@ -158,7 +158,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 | BreezyVoice 官方安裝（Linux、Python 3.10、WeTextProcessing） | 改成跨平台：Python 3.12、文字正規化用直通替身、只下載推論用的 8 個權重檔 |
 | 上游的 BreezyVoice 批次腳本（Windows 寫死路徑、需要 CUDA） | 重寫成 `breezyvoice_tts.py`：CPU／CUDA 都能跑、單句或批次、可指定幾個 seed；台灣讀音表依 MIT 署名沿用 |
 | audio-separator 自帶的模型下載 | 改由安裝器續傳下載並驗證 SHA-256，GitHub 太慢時改 Hugging Face 鏡像 |
-| MiniMax 官方範例 | 寫成 `minimax_h3.py`：送出前檢查所有限制、先估價、`--yes` 才送、預算上限、斷線可接回、本機檔自動內嵌或上傳 |
+| MiniMax 官方範例 | 寫成 `minimax_h3.py`：送出前檢查限制、先估價、`--yes` 才送、預算上限、用 `status` 接回、本機檔自動內嵌或上傳（已知未修的問題見〈踩坑修正〉） |
 | Item 50 的鏡頭規格與官方提示詞格式 | `minimax_h3.py run --shot` 直接載入上游 `h3_shot.py` 的 `build_prompt`／`lint`，不重抄提示詞規則 |
 
 改寫過的說明文字用改寫比對腳本對上游文件與 MiniMax 文件檢查過，沒有任何一段 40 字以上相同。
@@ -205,6 +205,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 
 ## 踩坑修正
 
+- **`minimax_h3.py` 已知未修（2026-12-26，付費，用之前先看）**：① 解析度只認 `768P`、`2K`，寫成 `768p` 或 `1080P` 會估成 US$0.00，估價前先確認寫法；② 同一個 `--out` 再送一次會蓋掉已下載的付費片，每次重抽換新的資料夾；③ 下載中途斷線也會顯示完成，下載完用 `ffprobe` 核對長度；④ 查詢進度時斷線會直接結束，用 `status <task_id> --download --out <資料夾>` 取回，不要重送；⑤ 只估價也會換掉資料夾裡的 `prompt.txt`，跑 `regen` 前先看內容；⑥ 資料夾還記著沒取回的任務時，不要對它下載另一個任務。
 - **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
 - **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
 - **GitHub release 下載極慢**：作者網路實測約 40KB/s（Hugging Face 同時段約 2–8MB/s）。同一個模型檔在三個 Hugging Face 倉庫的大小與 SHA-256 都一致；安裝器在 GitHub 一分鐘低於 100KB/s 時自動換鏡像續傳，並在安裝當下讀取鏡像公布的大小與 SHA-256 驗證（不寫死雜湊，符合 LazyPack 不鎖版本的規則）。
@@ -1180,13 +1181,13 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.35.3"
-  last-updated: "2026-12-25"
+  version: "0.35.7"
+  last-updated: "2026-12-26"
 ---
 
 # 影音素材工具箱
 
-十九個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+十八個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -1291,9 +1292,9 @@ MiniMax 不用安裝，只要金鑰：使用者在 MiniMax 開放平台選「隨
 ```bash
 python3 "$K" sfx 關門                   # 找音效：先找常用音效庫，再找 CC0 錄音；含分類名的說法也找得到；--list-categories、--json
 python3 "$K" sfxlib sync                # 常用音效庫：照清單下載這台還沒有的檔（不用金鑰）；verify 檢查、page 產生試聽頁
-python3 "$K" bgmlib sync fs112071 556abeff   # 只下載指定編號（三個庫都有；編號是 CATALOG.md 的編號欄，Openverse 給前 6 碼以上即可）：別台電腦找到要用的素材時用這個，不必整庫下載；會印出存放位置並比對雜湊
+python3 "$K" bgmlib sync fs112071 556abeff   # 只下載指定編號（三個庫都有；編號是 CATALOG.md 的編號欄，Openverse 給前 6 碼以上即可）：別台電腦找到要用的素材時用這個，不必整庫下載；會印出存放位置並比對雜湊（2026-12-26 以前從 Freesound 收的音效，清單沒有雜湊，只比對大小）。Freesound、Pexels 的數字編號要完整；Openverse 編號與 `imp…` 給開頭 6 碼以上就行（純數字先當 Freesound 編號找，找不到才當 Openverse 的開頭，只符合一首時才用，並印出是哪一首）；`remove` 一律要完整編號
 python3 "$K" sfxlib search camera shutter --max-secs 2   # 庫裡沒有時上 Freesound 找 CC0（唯讀，要 Freesound 金鑰）
-python3 "$K" sfxlib add <id> --category 快門 --note "單眼快門"   # 先列出，使用者同意後加 --yes；build 照清單旁的 wishlist.json 一次補齊
+python3 "$K" sfxlib add <id> --category 拍照快門 --note "單眼快門"   # 先列出，使用者同意後加 --yes；build 照清單旁的 wishlist.json 一次補齊
 python3 "$K" bgmlib list 鋼琴             # 常用配樂庫：先從自己的庫找（分類、曲名、說明都比對）；credits <id> 印署名句；sync 下載這台還沒有的檔
 python3 "$K" bgmlib build                 # 照清單旁的 wishlist.json 列出要補的曲子（每列只查一次 Openverse，不下載）與計畫碼；planpage 做成可試聽的 plan.html
 python3 "$K" bgmlib apply <計畫碼>         # 使用者看過計畫、同意後才跑：只下載那份計畫，不再搜尋；計畫檔或檔案大小變了就停（9）
@@ -1304,8 +1305,8 @@ python3 "$K" bgmlib reclassify          # 照目前的 45 類規則重新歸類 
 python3 "$K" bgmlib move fs12345 --category 科技感   # 規則分錯的單首手動換類別並鎖定（例：歌名有 wedding 的太空曲）；先列出，--yes 才搬
 python3 "$K" bgmlib ovtags              # 替沒有關鍵字的 Openverse 曲子補上來源的曲風與標籤（每個原本的搜尋字搜一次）；先列出，--yes 才寫
 python3 "$K" sfxlib tags                # 替還沒有標籤的音效向 Freesound 補標籤（每 150 個一次請求）；sfxlib reclassify 照影片用途的 40 類重新歸類
-python3 "$K" sfxlib catalog               # 重建 knowledge 裡的完整清單 CATALOG.md（bgmlib、brolllib 同名指令；改動庫的指令跑完會自動重建）
-python3 "$K" bgmlib import ~/Downloads/calm.mp3 --category 溫柔鋼琴 --source-url <頁面網址> --licence pixabay   # 匯入自己下載的檔（sfxlib、brolllib 同名指令）：記授權與來源頁，檔案放 knowledge/media-imports/，各台 sync 時從那裡複製；先列出，同意後加 --yes
+python3 "$K" sfxlib catalog               # 重建 knowledge 裡的完整清單 CATALOG.md（bgmlib、brolllib 同名指令；清單有變動時會自動重建，沒加 --yes 的預覽不會動到它）
+python3 "$K" bgmlib import ~/Downloads/calm.mp3 --category 鋼琴 --source-url <頁面網址> --licence pixabay   # 匯入自己下載的檔（sfxlib、brolllib 同名指令）：記授權與來源頁，檔案放 knowledge/media-imports/，各台 sync 時從那裡複製；先列出，同意後加 --yes
 python3 "$K" music search calm piano --max-secs 240   # 免費授權配樂（Openverse，唯讀）：編號清單含曲名、作者、授權與版本、長度、來源、來源頁；預設只列 CC0、公眾領域、CC BY；--json、--source jamendo、--category any
 python3 "$K" music get <openverse-id> --out assets/music   # 計畫：只用 HEAD 查轉址與大小，印出檔名、來源主機、大小、授權、署名句與計畫碼（exit 3），不下載；先問使用者。評估檔不在 --out 的上層資料夾時加 --tool-evaluation <路徑>
 python3 "$K" music get <openverse-id> --out assets/music --yes --approved-plan <計畫碼>   # 使用者同意那次計畫後才加；計畫變了（主機、大小、署名…）或收到的大小、長度、主機和計畫不一致就停（9），不覆蓋、確認是聲音檔、寫 music_credits.json 與 MUSIC_CREDITS.md
@@ -1371,7 +1372,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
   - **下載的要和計畫一致**（9）：只跟計畫列出的轉址主機、不接受 https 轉成 http；收到的 bytes 要等於計畫的大小，ffprobe 量到的長度要和 Openverse 的長度差在 2 秒或 5% 以內。不一致就刪掉暫存檔並停下：先不加 `--yes` 重跑看新的計畫，把實際的來源與大小告訴使用者；使用者同意新的大小後，計畫加 `--expect-bytes <bytes>` 再跑一次（仍不加 `--yes`），用它印出的新計畫碼加 `--yes --approved-plan <計畫碼>`。`--not-for-video`、`--allow-sa`／`--allow-nc`／`--allow-nd`、`--tool-evaluation`、`--max-mb` 也算在計畫碼裡：`--yes` 那次多加或少加任何一個都會以 9 停下，要從計畫重來。
   - `--yes` 還會擋：影片工作要有通過驗證的 `TOOL_EVALUATION.md`，而且 `asset-music-library` 列是 `selected` 或 `fallback`（從 `--out` 往上找，或 `--tool-evaluation`；不通過以 6 結束），不是影片的一步才加 `--not-for-video`；檔案已存在不覆蓋（5，要另存用 `--name`；放檔用硬連結或獨占建立，下載途中冒出的同名檔也不會被蓋掉）；先下載到暫存檔，用 ffprobe 確認有聲音軌、沒有影像軌（封面圖不算），沒有 ffprobe 就看檔案結構（MP3 要連續兩個合法音框、MP4 不能有影像軌），不是就刪掉（7）。檔案權限照 umask。
   - 署名：`music_credits.json` 記 Openverse id、曲名、作者、授權與條款網址、來源頁、署名句、取得時間、檔名、bytes、sha256、實際下載網址與轉址主機，`MUSIC_CREDITS.md` 由它產生（換行與控制字元會被清掉，不能偽造署名行）；紀錄只增不減：舊檔移走後同名新檔進來，舊紀錄標成被取代但保留。寫清單時有鎖（等不到或寫不進去就把剛下載的檔移除、以 1 結束，不留沒有出處的檔）。CC BY 類的署名句放在片尾或說明欄，並寫進交付說明。
-  - 查詢：只查這個專案需要的，不翻頁蒐集（Openverse 條款禁止爬取）；匿名查詢有每分鐘與每天的上限（2026-12-18 的回應標頭顯示每分鐘 100 次、每天 1,000 次，以當下的 `x-ratelimit-*` 標頭為準），碰到 HTTP 429 照訊息等 Retry-After，不連續重打。`--length` 是 Openverse 自己的長度分級，分級的秒數界線沒有查證（2026-12-18 的一次觀察：`acoustic guitar --length short` 一筆都沒回），要卡秒數改用 `--min-secs`／`--max-secs`（在本機過濾）。
+  - 查詢：只查這個專案需要的，不翻頁蒐集（Openverse 條款禁止爬取）；匿名查詢有每分鐘與每天的上限（回應標頭寫每分鐘 100 次、每天 1,000 次，但搜尋實測一天只有 10 次，見上面 Openverse 那一條；以當下的 `x-ratelimit-*` 標頭為準），碰到 HTTP 429 照訊息等 Retry-After，不連續重打。`--length` 是 Openverse 自己的長度分級，分級的秒數界線沒有查證（2026-12-18 的一次觀察：`acoustic guitar --length short` 一筆都沒回），要卡秒數改用 `--min-secs`／`--max-secs`（在本機過濾）。
   - Agent 不代登入、不爬沒有公開 API 的音樂庫；使用者自己從那些庫下載的曲子記在 `asset-user-provided`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
@@ -1388,7 +1389,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。`vocal_bed.py`、`ref_music_profile.py` 需要 numpy，一律用共用 runtime 的 `python-tools-python` 執行（shell 沒載入時先 source `~/.config/agent-tools/python-tools.env`）。
-- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；`music` 要連到 api.openverse.org 與 `get` 印出的來源主機；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
+- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；`music` 要連到 api.openverse.org 與 `get` 印出的來源主機；三個素材庫要能寫 `{{SYNC_ROOT}}/knowledge/` 的 `sfx-library`、`bgm-library`、`broll-library`、`media-imports`，並連到 freesound.org、cdn.freesound.org、api.openverse.org、api.pexels.com、videos.pexels.com、images.pexels.com 與計畫列出的主機；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
@@ -1399,7 +1400,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - `install` 印出 `STOP：`（硬碟不夠、下載不完整、指令失敗）：照訊息處理後重跑，會從斷點續傳。
 - MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要直接拿使用者本人的聲音跑 `tts`（經 `voice-reply --breeze-profile` 克隆路線呼叫時由 voice-reply 檢查同意；另一個例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
-- 要把非 CC0 的檔案放進音效庫。
+- 要把非 CC0 的檔案放進 CC0 錄音庫，或把匯入授權表以外的檔案放進常用音效庫。
 - 免費授權配樂：使用者還沒對那個檔（檔名、來源、大小）點頭、要用 SA／NC／ND 曲子卻沒給使用者看過警告、作品要營利卻只找到 NC 曲子、要把 ND 曲子放進影片、`get` 印出 `STOP：` 或以非 0 結束（9 要把新的大小重新問過使用者），或 Openverse 回 429。
 - 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install yue2` 或 `install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
 - 配樂（Music 3）：`install music3` 列出的下載量還沒給使用者確認，或要公開卻不打算標示是 AI 生成。
@@ -1419,7 +1420,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 - 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Breeze TTS 2 的 `breeze-tts2/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、YuE2 的 `yue2/smoke/smoke_s42.flac`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形；本機生圖的 `mflux/smoke/smoke_image.png` 是一顆紅蘋果；影片放大的 `upscale/smoke/smoke_near.mp4`、`smoke_wide.mp4` 都是 960×544、24 格；本機 H3 的 `h3/smoke/clip.mp4` 是 256×160、39 格、有聲音。
 - 放大：輸出的格數與原片相同、有原片的聲音（ffprobe 確認），全景鏡逐鏡看過臉與手沒有被改。
-- 音效：`sfx` 找得到檔案，路徑存在；常用音效庫 `sfxlib verify` 是 `RESULT ok`，新收的音效用 `sfxlib page` 產生的試聽頁給使用者聽過。
+- 音效：`sfx` 找得到檔案，路徑存在；常用音效庫 `sfxlib verify` 是 `RESULT ok`（三個庫找不到清單時 `sync`、`verify` 都以 1 結束，不算通過），新收的音效用 `sfxlib page` 產生的試聽頁給使用者聽過。
 - 常用配樂庫、B-roll 庫：`bgmlib verify`、`brolllib verify` 是 `RESULT ok`（檔案在、sha256 對得上、配樂要署名的都有署名句、B-roll 縮圖在）；新收的先用 `page` 產生的試聽與預覽頁給使用者看過，不要的用 `remove <id> --yes` 拿掉。三個庫的 `CATALOG.md` 開頭寫的筆數和各自 `manifest.json` 一致（改動庫的指令跑完會自動重建，或跑 `<庫> catalog`）。
 - 免費授權配樂：輸出資料夾的 `music_credits.json` 有這個檔的 Openverse id、授權與條款網址、來源頁、署名句與 sha256，檔案的 sha256 對得上；ffprobe 看得到聲音軌；有人聽過；CC BY 類的署名句已放進片尾或說明欄；回報寫明授權與來源頁。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
@@ -1452,7 +1453,9 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/components.md" <<'AGENT_L
 
 ```
 media-asset-kit/
-  install-state.json        每個元件的安裝紀錄（版本、commit、時間）
+  install-state.json        每個元件的安裝紀錄（版本、commit、時間）；讀不出來時安裝程式會把它改名成 install-state.json.broken-<時間> 再重新記錄
+  locks/                    三個素材庫寫清單時的鎖檔（只在這台有效）
+  pycache/                  Python 編譯出來的 .pyc（各支程式都不寫進放在雲端硬碟的技能資料夾，只有 minimax_h3.py 還會；可以整個刪掉）
   sfx/                      音效庫＋manifest.json
   sfx-library/              常用音效庫的檔案（照 knowledge/sfx-library/manifest.json 下載；index.html 是試聽頁）
   bgm-library/              常用配樂庫的檔案（照 knowledge/bgm-library/manifest.json 下載；index.html 試聽頁、plan.html 待確認的計畫、.plan.json 計畫檔）
@@ -1489,22 +1492,22 @@ media-asset-kit/
 
 - 補 CC0 錄音庫沒有的日常音效（快門、打字、通知、笑聲、收銀機、上課鐘…）。清單 `{{SYNC_ROOT}}/knowledge/sfx-library/manifest.json` 隨雲端硬碟同步，檔案放在各台的 `sfx-library/`，`media_kit.py sfxlib sync` 照清單裡的 Freesound 預覽網址下載，不用金鑰。
 - 想要的分類寫在清單旁的 `wishlist.json`（分類、英文關鍵字、要幾個、最長秒數、說明）；`sfxlib build` 對還不夠數的分類上 Freesound 找 CC0、依下載數挑，先列出，使用者同意才加 `--yes`。
-- 收進來前由 Freesound API 再確認一次授權是 Creative Commons 0，下載的檔要是 MP3；`sfxlib verify` 檢查每一筆的檔案、大小、授權與編號重複。
+- 收進來前由 Freesound API 再確認一次授權是 Creative Commons 0，下載的檔要是 MP3、大小要等於主機說的大小（連線中途斷掉的半個檔不收，2026-12-26 起；三個庫都一樣）；`sfxlib verify` 檢查每一筆的檔案、大小、授權與編號重複。
 - 自動挑的不一定好聽：`sfxlib page` 產生試聽頁，使用者聽過，不要的用 `sfxlib remove <id> --yes` 拿掉。
 - 搜尋要 Freesound API 金鑰（使用者自己到 freesound.org/apiv2/apply 申請，存成 `~/.codex/secrets/freesound_api_key`）；`media_kit.py sfx` 會先找這裡，再找 CC0 錄音庫。
 
 ## 常用配樂庫與 B-roll 庫
 
-- 做法和常用音效庫一樣分兩半：清單在 `{{SYNC_ROOT}}/knowledge/bgm-library/`、`broll-library/`（`manifest.json` 與 `wishlist.json`，隨雲端硬碟同步），檔案放在各台的 `bgm-library/`、`broll-library/`，`sync` 照清單下載，不用金鑰。程式 `scripts/bgm_library.py`、`scripts/broll_library.py`，共用 `scripts/library_common.py`。清單旁的 `CATALOG.md` 是給人和其他技能查的完整清單（類別總覽＋每類一張表；音效庫也有），由 `library_common.write_catalog` 在 `apply`、`top`、`add`、`build`、`remove` 後自動重建，`catalog` 指令手動重建，不要手改。
+- 做法和常用音效庫一樣分兩半：清單在 `{{SYNC_ROOT}}/knowledge/bgm-library/`、`broll-library/`（`manifest.json` 與 `wishlist.json`，隨雲端硬碟同步），檔案放在各台的 `bgm-library/`、`broll-library/`，`sync` 照清單下載，不用金鑰。程式 `scripts/bgm_library.py`、`scripts/broll_library.py`，共用 `scripts/library_common.py`。清單旁的 `CATALOG.md` 是給人和其他技能查的完整清單（類別總覽＋每類一張表；音效庫也有），由 `library_common.write_catalog` 在清單真的有變動時自動重建（沒加 `--yes` 的預覽、被擋下的指令都不動它，2026-12-26 起），`catalog` 指令手動重建，不要手改。寫清單時先鎖住、重讀、再改（鎖檔在 `MEDIA_KIT_HOME/locks/`），所以同一台電腦上幾個 Agent 同時收素材都不會互相蓋掉（等別人超過 2 秒會說一聲，等滿 30 秒就不寫、以 1 結束，再跑一次即可）；**擋不住兩台電腦同時寫**：清單經雲端硬碟同步，兩台同時收會變成後寫的蓋掉先寫的，或出現檔名帶 `(1)` 的衝突副本，所以收素材一次只在一台做。
 - 願望清單一列是一類：分類、英文關鍵字、要幾個、長度範圍、說明；B-roll 另有方向（`landscape`／`portrait`）。`build` 對還不夠數的每一列查一次（配樂查 Openverse、B-roll 查 Pexels），挑出候選後只用 HEAD 查大小與轉址主機，把計畫寫進 `.plan.json` 並印出計畫碼；`planpage` 把計畫做成 `plan.html`，影片和曲子直接從來源播放，使用者看過、聽過再決定。
 - `apply <計畫碼>` 只下載那份計畫、不再搜尋：計畫檔的內容和計畫碼要一致，下載的大小要等於計畫，轉址只能到計畫列出的主機、不能從 https 降到 http；配樂要真的是聲音檔（檔案結構＋ffprobe，不能有影像軌），B-roll 要是有影像軌的 MP4；長度和紀錄差太多也不收。每收一筆就寫一次清單，中途停下不會丟掉已收的。
-- 配樂只收 CC0、公眾領域標示、CC BY，授權判斷沿用 `music_library.py`（版本、條款網址、署名句互相對得上才算）；每筆存署名句，`credits <id>` 印出來放片尾或說明欄。B-roll 每段選短邊 1080 的 MP4（沒有短邊 1080 以上的檔就不列，不抓 4K），旁邊存一張 JPEG 縮圖；檔案只接受 `videos.pexels.com`、縮圖只接受 `images.pexels.com`。
-- `verify` 檢查每一筆的檔案、sha256、授權（配樂要署名的有署名句）、B-roll 縮圖；`page` 產生試聽、預覽頁；`remove <id> --yes` 拿掉不要的（只刪這台的檔，清單同步後其他台下次 `verify` 會看到少了一筆，不會誤報）。
+- 配樂只收 CC0、公眾領域標示、CC BY，授權判斷沿用 `music_library.py`（版本、條款網址、署名句互相對得上才算）；每筆存署名句，`credits <id>` 印出來放片尾或說明欄（編號的判斷順序：先找完全相同的，純數字就是 Freesound 或 Pexels 編號；沒有才拿開頭 6 碼以上去比 Openverse 編號與 `imp…`，剛好只有一首才用、並印出是哪一首，好幾首就不猜、以 1 結束；`fs` 開頭的只認完整編號。`remove` 只認完整編號）。B-roll 每段選短邊 1080 的 MP4（沒有短邊 1080 以上的檔就不列，不抓 4K），旁邊存一張 JPEG 縮圖；檔案只接受 `videos.pexels.com`、縮圖只接受 `images.pexels.com`。
+- `sync` 下載後比對大小與 sha256，內容和清單不同就不放進庫；音效庫 2026-12-26 起新收的也記 sha256，之前的只有大小可比。主機沒給檔案大小時改數內容實際有幾秒，和來源的秒數比（要 ffprobe）。清單壞掉會說是哪個檔並停下、不重寫它；只有某一列缺欄位時，`verify` 與 `sync` 列出那一列，其他照做。`verify` 檢查每一筆的檔案、sha256、授權（配樂要署名的有署名句）、B-roll 縮圖，另外列出資料夾裡有、清單沒有的檔（多半是下載完、還沒記進清單就被停掉），只提醒、不刪；`page` 產生試聽、預覽頁；`remove <id> --yes` 拿掉不要的（只刪這台的檔，清單同步後其他台下次 `verify` 會看到少了一筆，不會誤報）。
 - 限流：Openverse 匿名搜尋一天 10 次（429 時印出 Retry-After 並停下後面的類別）。有註冊金鑰時（`music_library.credentials`）每分鐘 100 次、每天 10,000 次、一次 50 筆（`ml.page_size_limit`），token 每次執行換一次、有效 12 小時。Pexels 每小時 200 次、每月 2 萬次。
 - 2026-12-19 實測：B-roll 照 19 列願望清單列出 34 段、約 361 MB，檔案都在 `videos.pexels.com`；配樂當天 Openverse 匿名額度已用完，計畫延到晚上。
 - 挑片照 Pexels 搜尋結果的預設順序（它的相關度；API 沒有下載數也不能照熱門排序）：2026-12-19 擴充到 209 段的過程中，縮圖檢查剔除了 18 段（購物拱廊當咖啡廳、玩具火車當書桌、同一組機器人三段、太暗、空床、只拍到腳…）。列完計畫先看縮圖，跑題的用 `brolllib reject <id>... --reason …` 記進 `rejected.json`（不必在庫裡），重列後只看新換上的；已收的用 `remove <id> --yes --reject …`。關鍵字寫具體的場景比寫地點準（`coffee shop` 會抓到美食街，`cafe interior barista making coffee` 才對）。
 - Pexels 偶爾把 720p 的檔標成 1080p（2026-12-19 實測 34 段有 4 段，網址和 API 都寫 1920x1080，內容是 1280x720）：`apply` 下載後用 ffprobe 量實際解析度寫進清單（`declared` 記原本的標示），檔名不含解析度，`verify` 也比對解析度。
-- 配樂 `top`（2026-12-19）：Freesound「Music」分類依下載量排序（30–300 秒、CC0／CC BY），名稱像音效或單音取樣的（心跳、風鈴、鈴聲、調音、掌聲、時鐘…）、標籤是 sound effect 的、標成限制級的都不收；先比名稱再比標籤，分成 22 種情緒類別（史詩電影感、懸疑恐怖、鋼琴…，對不到的放「其他配樂」），標籤去掉 music、loop、bpm 這類雜字後留 10 個當關鍵字。檔案是 Freesound 的 HQ MP3 預覽（約 128 kbps、全長；原檔要 OAuth）。前 800 名實測：略過 72 首音效或取樣，收 728 首，約六成是 CC BY。`keywords` 依各類關鍵字頻率寫 `keywords.json`，`--wishlist` 用前兩個關鍵字產生 Openverse 願望清單。
+- 配樂 `top`（2026-12-19）：Freesound「Music」分類依下載量排序（30–300 秒、CC0／CC BY），名稱像音效或單音取樣的（心跳、風鈴、鈴聲、調音、掌聲、時鐘…）、標籤是 sound effect 的、標成限制級的都不收；先比名稱再比標籤，分進下面〈分類〉那一點的 45 類（對不到的放「其他配樂」），標籤去掉 music、loop、bpm 這類雜字後留 10 個當關鍵字。檔案是 Freesound 的 HQ MP3 預覽（約 128 kbps、全長；原檔要 OAuth）。前 800 名實測：略過 72 首音效或取樣，收 728 首，約六成是 CC BY。`keywords` 依各類關鍵字頻率寫 `keywords.json`，`--wishlist` 用前兩個關鍵字產生 Openverse 願望清單。
 - 匯入（2026-12-19）：`<庫> import <檔>` 收使用者自己下載的檔。檔案依內容雜湊取編號 `imp<10 碼>`，同一個檔不會收兩次；原檔複製到 `knowledge/media-imports/<bgm|sfx|broll>/`（雲端硬碟同步，`MEDIA_KIT_IMPORTS` 可改；Obsidian 鏡像排除這個資料夾），本機庫也放一份；別台 `sync` 時從那裡複製、比對 sha256。配樂要是聲音檔（檔案結構＋ffprobe），音效同樣檢查檔案結構，B-roll 用 ffprobe 量寬高、格率、長度，短邊不到 1080 不收，縮圖用 ffmpeg 擷取。授權照 `library_common.IMPORT_LICENCES`，`verify` 也照這張表查。
 - 分類（2026-12-19）：配樂庫 45 類（`bgm_library.MOODS`：節慶與在地 → 影片用途 → 情緒 → 曲風與樂器，名稱先比、標籤後比），兩個來源共用，`bgmlib reclassify` 只動 Freesound 曲子、判斷不出的留原類，`bgmlib move` 手動換過的（`category_locked`）也不動。Openverse 的 `category` 篩選只分音樂、音效、Podcast、有聲書、新聞、發音 6 種，沒有曲風或情緒；配樂庫的類別是「用哪個搜尋字找到的」。每首曲子另帶來源網站（多半是 Jamendo）的 `genres` 與 `tags`，2026-12-19 起存進 `keywords`（速度標籤 `speed_high`／`speed_low` 轉成 fast／slow），和 Freesound 的關鍵字一起給 `bgmlib list` 搜尋；之前存的用 `bgmlib ovtags` 補。`bgmlib list` 另外比對每首所在類別的規則用字（`bgm_library.CATEGORY_WORDS`，由 `rule_words` 從 `MOODS` 轉出：可有可無的空格兩種寫法都收，例 lofi／lo fi；look-around 不算，例 singing bowls 不會變成合唱字），所以 Openverse 用別的字搜到的曲子，用類別的英文字也找得到（2026-12-19 實測：workout 0 → 10、lofi 13 → 35、8bit 3 → 34）。中文詞先經 `library_common.ZH_EN` 轉英文（同日補了快樂、日本、日式、探戈、健身、中國、中國風）。音效庫照影片用途 40 類（`sfx_library.SFX_GROUPS`：轉場、介面點擊、提示音、答對答錯、撞擊、爆炸、槍械…），名稱先比、再比 Freesound 標籤（`sfxlib tags` 分批補，每 150 個一次請求，2,568 個用 18 次）；名稱和標籤都看不出用途的，照 Freesound 自己的子分類落到動物、交通工具、物品雜項等。照用途挑的舊類名（快門、上課鐘…）存在 `aliases`，`sfx 上課鐘` 照樣找得到；Freesound 子分類存在 `fs_category`，不參與搜尋（2026-12-19 實測：當別名會讓「爆炸」把 259 個自然類音效一起帶出來）。`sfx` 搜尋也比對標籤。
 - 關鍵字搜尋（2026-12-19 實測後補強）：三個庫都是每個詞都要對到（AND），中英文都可以。`brolllib list` 也比對畫面描述，「直式／橫式／vertical」當方向篩選；中文關鍵字另外帶上 `library_common.ZH_EN` 對照表的英文同義字一起找（「玻璃」→ glass，「槍聲」→ gun、gunshot；只用最長的對照詞，「快門」不會帶到「門」），英文比對整個單字、允許複數與常見字尾（car 找得到 cars，不會找到 cartoon）。三個庫找不到時都會列出字面相近的類別（「窗戶」→ 雨天窗景），並建議改用英文。對照表缺詞時直接補進 `ZH_EN`。注意：zsh 不會拆開變數裡的空白，腳本裡要把多個關鍵字分開傳，不要包成一個字串。
@@ -1831,6 +1834,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - 片：在那句的 `line` 加 `"voice_mode": "fixed"`（整支片就在 `film.json` 最外層設），那一鏡已經拍過就先把舊的 `out/h3/<鏡>/clip.mp4` 移到垃圾桶，再 `run <片資料夾> voices h3 edl cut review`。上游剪接時看到片段比放大檔新，會自己重新放大。
 - 對決：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（`audio` 也靠它找口白檔，沒加會去讀 Ming 的資料夾）。已經拍過 DJ 鏡就照 `rap-battle`〈聲音〉的規則重拍。
 - 這兩條路都會把那幾句文字送到微軟 Edge-TTS 做台灣國語答案卷（`knowledge/聲音生成路由.md` 2026-11-10 的核准條件）：改用前先告訴使用者，這一片、這一次同意後，含片 `voices` 或對決 `dj` 的 `run` 才加 `--allow-edge-tts`，沒加就 `STOP：`；`film.json`／`battle.json` 標 `"commercial": true` 的營利作品加了也擋。加了會印出「已取得當次同意，台詞會送到微軟 Edge-TTS；營利作品不可用」。`commercial` 寫成 `true`、`1`、`"Commercial"`、「是」「營利」都算營利；json 讀不出來就停（不當成非營利）。沒加旗標時，film_mac 啟動的程式拿不到 Edge-TTS：PATH 最前面放一個只會 `STOP` 的 `edge-tts`（蓋過 python-tools 裡原本那個），`film_mac_site` 也擋掉 Python 的 `edge_tts` 模組（`python -m edge_tts`、`import edge_tts`）。BreezyVoice 本身在這台 CPU 上跑，每個候選約 13–64 秒（句子越長越久）、一句 8 個。`check` 最後一行列出這條路還缺什麼（`breezyvoice`、`vcswap`、`edge-tts`）。
+- `film.json`／`battle.json` 的 `"commercial"` 只認明確的真假：營利寫 `true`、不營利寫 `false`（或不寫）。「營利作品」「商業」`"for-profit"` 這類看不出真假的值，或鍵寫成 `"Commercial"`（大小寫不同），`run`、`qa`、`tool` 都以 `STOP：` 停下，不會當成不營利（2026-12-26 起）；JSON 壞掉或最外層不是物件也一樣。
 
 ## 人工關卡與自審（照上游，2026-11-28）
 
@@ -1912,8 +1916,9 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 
 - `film-mac/tools/`（在 `MEDIA_KIT_HOME`）：每次執行重建，上游 `tools/` 每支都用符號連結接過來，只有 `film_mac_tools/` 裡同名的幾支換掉（`breeze_batch`、`gen_image`、`gen_music3`、`h3_shot`（只在 `--h3-size` 時改 spec 尺寸，其餘照上游）、`make_ming`、`upscale_vsr`、`yue_song`、`ace_song`（上游 ACE-Step Plan C 的替身，2026-11-27 加；這台只有 XL turbo，風格裡的 BPM 改成參數）。上游程式讀 `AI_TOOLS` 找工具。
 - `film_mac_site/sitecustomize.py`：放在上游程式啟動的每個 Python 的 `PYTHONPATH`（有 `MEDIA_KIT_FILM_MAC=1` 才作用）。它裝上 H3 節點圖改寫，並在第一次 import 完成時修補 faster-whisper（只讀文字的檢查交給 WhisperX，其他改 turbo＋CPU、用 ffmpeg 解碼）與 torchaudio（`set_audio_backend`、沒有 torchcodec 時的讀寫）。程式先用 `importlib.util.find_spec` 探測、之後才 import，也一樣會修補（模組真的執行完才算用掉）。啟動修補不改各程序的 stdout／stderr 編碼設定。ComfyUI 本身不帶這些修補。
+  - 用 `-I`、`-E` 或 `-S` 啟動的 Python 不會載入它（`-I`、`-E` 忽略 `PYTHONPATH`，`-S` 不載入 sitecustomize），上面這些修補和 Edge-TTS 的阻擋都不生效；自己在 film_mac 的環境裡跑工具時不要加這三個選項。
 - BreezyVoice：上游 `breezyvoice_batch.py` 在 `AI_ROOT/BreezyVoice/code` 執行、讀旁邊的 `model/` 與 `winstub/`；`film_mac.py` 在 `film-mac/airoot/BreezyVoice/` 連到 `breezyvoice` 元件的 `code`、`model`、`venv`，`winstub/tn` 連到它的文字正規化替身，torchaudio 的相容修補由 `film_mac_site` 負責。`edge-tts` 放進只含它的 `film-mac/path/` 加到 PATH 最前面（上游 `gen_voice.py` 從 PATH 找；`voice-bin` 裡有個 `python`，不能放進 PATH）。
-- `PY_H3`＝H3 venv、`PY_VOICE`＝`film-mac/voice-bin/python`（轉到 vcswap 的 venv，旁邊放 `audio-separator` 連結；vcswap venv 的 bin 也放一個，因為 `pick_song.py` 在「執行它的 Python 旁邊」找）、`PY_BREEZE`＝系統 Python（跑替身再轉 mlx-audio）、`AI_ROOT`＝`film-mac/airoot`（分離模型連結；對決字卡避臉的 YuNet 模型第一次會從 OpenCV 官方下載約 230KB 到這裡）。
+- `PY_H3`＝H3 venv、`PY_VOICE`＝`film-mac/voice-bin/python`（轉到 vcswap 的 venv，旁邊放 `audio-separator` 連結；這些共用的連結與外殼檔已經正確就不動、要改才一次換掉，所以可以同時跑好幾支片的 `qa`（從外面停掉 `film_mac.py` 時，SIGTERM、SIGHUP 會連同它自己開的 ComfyUI、ACE-Step 伺服器與上游程式一起結束，`--keep-server` 的 ComfyUI 除外；`kill -9` 沒辦法收尾，要自己檢查有沒有留下的程序）；vcswap venv 的 bin 也放一個，因為 `pick_song.py` 在「執行它的 Python 旁邊」找）、`PY_BREEZE`＝系統 Python（跑替身再轉 mlx-audio）、`AI_ROOT`＝`film-mac/airoot`（分離模型連結；對決字卡避臉的 YuNet 模型第一次會從 OpenCV 官方下載約 230KB 到這裡）。
 
 ## 實測（2026-11-26，Mac mini M5 Pro 64GB）
 
@@ -1959,7 +1964,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 
 - 程式在 `video-processing-automation/scripts/whisperx_client.py`（替身）與 `whisperx_worker.py`（常駐，模型只載一次）。開 VAD 時用 faster-whisper 的 Silero VAD：WhisperX 內建的會把純配樂聽成「作詞作曲」。
 - 看 stderr 的 `[asr] engine=whisperx …`；WhisperX 沒裝、載入失敗或單段失敗時印 `[asr] fallback=faster-whisper reason=…`，之後都用 faster-whisper。`whisperx_client.py` 本身讀不進來（雲端硬碟還沒下載完、語法錯）也一樣改用 faster-whisper，原因寫成 `whisperx_client-load-failed: …`，上游程式不會因此當掉。交付時照實回報。
-- 這些選擇（連同照設計留在 faster-whisper 的 `pron_guard.py`、`make_narration.py`、stable-ts 對齊）也逐行記在片資料夾的 `out/review/qa/asr.log`（`film_mac.py` 設 `FILM_MAC_ASR_LOG`，2026-12-19 起）。每行是「時間 `pid=<程序>` 程式名 `[asr] …`」，錯誤訊息裡的換行寫成 ⏎；`engine=whisperx` 要等 WhisperX 真的聽寫成功一次才記（worker 啟動了、但每段都失敗的只記 fallback），faster-whisper 另記一行實際載入的模型與裝置（Metal 失敗退回 CPU 也記）。`film_mac.py run` 每一關開始、`film_mac.py qa` 開始時各記一行 `[film_mac] run gate=…`／`qa gate=…`。每一關的自審報告 `out/review/qa/<關卡>.md` 最後有〈聽寫引擎〉一節：「本次」（最後一行 run／qa 標記之後）與「至今」（這支片所有階段）分開彙整次數，fallback 行全部列在最前面、不截斷，其他選擇最多列 20 種；終端機摘要也印這兩行。回報照這節寫，有 fallback 就連原因一起寫。`vc_swap_mac.py` 有 `FILM_MAC_ASR_LOG` 時（例如經 `film_mac.py tool` 跑）寫同樣格式，沒有時只印在 stderr。
+- 這些選擇（連同照設計留在 faster-whisper 的 `pron_guard.py`、`make_narration.py`、stable-ts 對齊）也逐行記在片資料夾的 `out/review/qa/asr.log`（`film_mac.py` 設 `FILM_MAC_ASR_LOG`，2026-12-19 起）。每行是「時間 `pid=<程序>` `run=<啟動它的 film_mac.py>` 程式名 `[asr] …`」（`run` 2026-12-26 起：同一個片資料夾同時跑兩個關卡時，各自的報告「本次」只算自己啟動的那些），錯誤訊息裡的換行寫成 ⏎；`engine=whisperx` 要等 WhisperX 真的聽寫成功一次才記（worker 啟動了、但每段都失敗的只記 fallback），faster-whisper 另記一行實際載入的模型與裝置（Metal 失敗退回 CPU 也記）。`film_mac.py run` 每一關開始、`film_mac.py qa` 開始時各記一行 `[film_mac] run gate=…`／`qa gate=…`。每一關的自審報告 `out/review/qa/<關卡>.md` 最後有〈聽寫引擎〉一節：「本次」（自己那一行 run／qa 標記之後、自己啟動的）與「至今」（這支片所有階段）分開彙整次數，fallback 行全部列在最前面、不截斷，其他選擇最多列 20 種；終端機摘要也印這兩行。回報照這節寫，有 fallback 就連原因一起寫。`vc_swap_mac.py` 有 `FILM_MAC_ASR_LOG` 時（例如經 `film_mac.py tool` 跑）寫同樣格式，沒有時只印在 stderr。
 - 修補後的 faster-whisper 保留上游傳的 `local_files_only=True`（沒快取就報錯，不會背著上游下載）；上游的 `download_root` 不用：那是上游 large-v3 的資料夾，這台用的 large-v3-turbo 在全域共用的 Hugging Face 快取。
 - 上游 `stt.py` 寫的 `transcript.json` 裡 `"model": "large-v3"` 是上游的參數原樣，不是實際引擎（這台是 WhisperX，或 faster-whisper large-v3-turbo）；回報實際引擎看 asr.log，不看這個欄位。上游程式不改。
 - `film_mac.py tool` 在單首歌資料夾跑（沒有 film.json／battle.json）時不設 `FILM_MAC_ASR_LOG`，外層殘留的也會拿掉，不會寫到別支片的紀錄；這時照設計留在 faster-whisper 的選擇改印在 stderr。
@@ -1970,6 +1975,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 
 - **`push_end`（尾幀推）中途被打斷**：上游換檔的那一兩秒被強制結束、又剛好碰上雲端同步搬檔，下次開跑可能判斷不出狀態而停下。這時先別刪 `.old_*`、`push_pass2_*`、`push_fixed_new_*`，逐檔確認哪一份是新片；macOS 上換名做到一半，同一份檔會留下兩個名字，下次開跑會停下等人確認。不要手改 `push_dryrun/` 裡的檔（試跑會重寫）；同一個輸出資料夾一次只跑一個工作；`push_end` 只用在只有首幀的單鏡。
 - **首幀突然變得很慢**：看 `<片>/out/codex/gen_image.jsonl`，`engine` 變成 `qwen-edit`／`qwen-image` 就是雲端兩條都失敗、退到本機（2026-11-27 起 `cloud_fail` 欄寫原因，執行記錄也會印）。同一天晚上改成：`--engines` 預設只有 `codex`，雲端失敗時整場停下、最後一行 `ASK：…`，問過使用者才往 Gemini、本機 Qwen 換，不會再自己退到本機。那晚遇到的三種：Codex 的登入被撤銷（`token_revoked`，要在 Mac 重新 `codex login`，Agent 不代登）、Codex 方案的用量上限（重新登入後又畫了 11 張就到頂，log 寫幾點恢復）、Gemini 當天的生圖額度用完（429，幾小時後自動恢復）。原因現在由 `codex_image.py` 從 log 讀出來，連恢復時間一起寫進 `cloud_fail`。49 鏡的長片光首幀就可能用完一天的雲端額度：分兩天跑，或等額度恢復。本機畫的首幀那晚 11 張裡有 9 張要重畫（錯亂拼貼、鏡距不對、沒有擂台），所以不要直接接著做 H3：先停在 `frames` 看總覽圖，換圖做法見 rap-battle〈歌〉的「整場一次排到底，人工關卡和自審都被跳過」。本機 Qwen 的首幀有 3 張參考圖時每張約 29 分鐘、沒參考圖約 4 分鐘；流程每張都會先試雲端，恢復後自動改回，不必重跑。開長片之前先各試畫一張確認兩條雲端都通。
+- **圖畫好了卻存不進去**：`codex_image.py` 以 5 結束時，`gen_image.py` 與 `media_kit.py lora-dataset` 也以 5 停下並印出原圖路徑；照訊息排除原因、把原圖轉成 PNG 存到訊息寫的檔名再接著跑，不用重畫、不用問要不要換引擎。那個檔名是上游開畫前會先找的檔（對決的 `out/chars/A.png`、`out/scenes/arena.png`、`out/first/<鏡號>.png`，短片的 `out/chars/<角色>.png`、`out/masters/<場景>.png`、`out/first/<鏡號>.png`），存在 `out/_img/` 或別的檔名都會重畫。
 - **ffmpeg 9 拿掉了 `-filter_complex_script`**（這台是 ffmpeg 9.0.2）：自己寫指令時改用 `-/filter_complex <檔>`。
 - **H3 一次只跑一件**：同時跑本機 Qwen、Drama 3、Music 3、YuE2、LoRA 訓練或另一支 H3 會搶記憶體，見 [h3-local.md](h3-local.md)〈實測〉。
 - **mlx-Yue 遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 或 `PYTORCH_MPS_FAST_MATH=1` 會拒絕執行**（不是它驗證過的執行方式）；H3 需要前者，所以 `media_kit.py song --engine yue2` 啟動 YuE2 前一律拿掉這兩個與做片的修補設定。
@@ -2659,9 +2665,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import library_common as lc  # noqa: E402
 import music_library as ml  # noqa: E402
 import sfx_library as fs  # noqa: E402  (Freesound key, API calls and preview URLs)
+sys.dont_write_bytecode = _bytecode
 
 SYNC_ROOT = HERE.parents[2]
 DEFAULT_MANIFEST = SYNC_ROOT / "knowledge" / "bgm-library" / "manifest.json"
@@ -2748,10 +2756,8 @@ TECH_TAG = re.compile(r"^\d+( ?(bpm|khz|hz|bit|bits|k))?$|^\d+ ?\d* ?khz$")
 
 
 def manifest_path(arg: str | None = None) -> Path:
-    if arg:
-        return Path(arg).expanduser()
     env = os.environ.get("MEDIA_KIT_BGM_MANIFEST", "").strip()
-    return Path(env).expanduser() if env else DEFAULT_MANIFEST
+    return lc.local_path(arg or env) if arg or env else DEFAULT_MANIFEST
 
 
 def root(home: Path) -> Path:
@@ -2759,8 +2765,9 @@ def root(home: Path) -> Path:
 
 
 def entries(home: Path, manifest: Path | None = None) -> list[tuple[Path, dict]]:
+    """(local file, item) for every track; rows without a file or category are left out: verify and sync name them."""
     r = root(home)
-    return [(r / i["file"], i) for i in lc.load_list(manifest or manifest_path())]
+    return [(r / i["file"], i) for i in lc.split_rows(lc.load_list(manifest or manifest_path()), tid)[0]]
 
 
 def tid(i: dict) -> str:
@@ -2769,9 +2776,8 @@ def tid(i: dict) -> str:
 
 
 def hits(items: list[dict], key: str) -> list[dict]:
-    key = (key or "").strip()
-    return [i for i in items if key and (tid(i) == key or tid(i).startswith(key) or i["file"] == key
-                                         or str(i.get("freesound_id", "")) == key)]
+    """The tracks an id (lc.find_rows) or a file name of the list names."""
+    return lc.find_rows(items, key, tid) or [i for i in items if key and i.get("file") == key.strip()]
 
 
 def rejected_path(manifest: Path) -> Path:
@@ -2910,7 +2916,7 @@ def cmd_add(a, home: Path) -> int:
 
 def cmd_build(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
-    rows = lc.load_list(Path(a.wishlist) if a.wishlist else mpath.parent / "wishlist.json")
+    rows = lc.load_wishlist(Path(a.wishlist).expanduser() if a.wishlist else mpath.parent / "wishlist.json")
     items = lc.load_list(mpath)
     bad = rejected(mpath)
     planned, failed = [], 0
@@ -2966,8 +2972,10 @@ def audio_check(expect_secs: float | None):
 
 
 def download(item: dict, dest: Path, expect_bytes: int | None) -> tuple[int, str]:
+    """`sha256` is there for a track already in the list (sync): its content must be the listed one."""
     return lc.fetch(item["source_url"], dest, AGENT, allowed=set(item["hosts"]), max_bytes=MAX_BYTES,
-                    expect_bytes=expect_bytes, check=audio_check(item.get("duration")))
+                    expect_bytes=expect_bytes, expect_sha256=item.get("sha256"), expect_secs=item.get("duration"),
+                    check=audio_check(item.get("duration")))
 
 
 def cmd_apply(a, home: Path) -> int:
@@ -2992,9 +3000,8 @@ def cmd_apply(a, home: Path) -> int:
             continue
         entry = {k: v for k, v in p.items() if k != "size"}
         entry.update(bytes=size, sha256=digest, added=lc.today())
-        items.append(entry)
+        items = lc.add_items(mpath, home, [entry], tid)   # after every track, so a stop halfway keeps what is done
         have.add(p["openverse_id"])
-        lc.save_json(mpath, items)          # after every track, so a stop halfway keeps what is done
         print(f"✓ [{p['category']}] {p['title']}（{lc.fmt_mb(size)}）")
     print(f"完成：配樂庫共 {len(items)} 首；失敗 {failed}，和計畫不符 {changed}。")
     if changed:
@@ -3057,14 +3064,27 @@ def cmd_credits(a, home: Path) -> int:
             print(f"✗ 配樂庫裡沒有 {key}")
             bad += 1
             continue
+        if len(hit) > 1:                    # never guess: the wrong credit line would go into the video
+            print(f"✗ {key} 符合 {len(hit)} 首，請給完整編號：{'、'.join(tid(i) for i in hit[:5])}"
+                  + ("…" if len(hit) > 5 else ""))
+            bad += 1
+            continue
         i = hit[0]
+        if not lc.exact_rows([i], key, tid) and i["file"] != key.strip():      # found by the start of its id
+            print(f"（{key} → {tid(i)}〈{i['title']}〉）")
         duty = "要署名，放片尾或說明欄" if i["credit_required"] else "不必署名，建議仍寫出處"
         print(f"{i['attribution']}\n    （{duty}；來源頁 {i['page'] or '無'}）")
     return lc.EXIT_FAIL if bad else lc.EXIT_OK
 
 
 def cmd_sync(a, home: Path) -> int:
-    got = failed = 0
+    got = 0
+    _, broken = lc.split_rows(lc.need_list(manifest_path(a.manifest)), tid)
+    failed = 0 if a.ids else len(broken)
+    for b in broken if not a.ids else []:
+        print(f"✗ {b}")
+    lc.clean_temps(root(home))
+    lc.clean_temps(lc.imports_dir(manifest_path(a.manifest), KIND))
     rows, missing = entries(home, manifest_path(a.manifest)), []
     if a.ids:                                     # only the named tracks (another machine fetching what it needs)
         rows, missing = lc.pick_ids(rows, a.ids, tid)
@@ -3084,15 +3104,18 @@ def cmd_sync(a, home: Path) -> int:
             got += 1
             if a.ids:
                 print(f"✓ {tid(i)} {i['title']}\n    {path}")
-        except lc.LibError as e:
-            print(f"✗ {i['title']}：{e}")
+        except (lc.LibError, OSError) as e:
+            print(f"✗ {i.get('title') or tid(i)}：{e}")
+            failed += 1
+        except (KeyError, TypeError) as e:       # one incomplete row, not the whole sync
+            print(f"✗ {i.get('title') or tid(i)}：清單這一列缺 {e}")
             failed += 1
     print(f"下載 {got} 首，失敗 {failed} 首；位置 {root(home)}")
     return lc.EXIT_FAIL if failed or missing else lc.EXIT_OK
 
 
 def problems(home: Path, manifest: Path) -> list[str]:
-    out, seen = [], set()
+    seen, out = set(), lc.split_rows(lc.load_list(manifest), tid)[1]
     for path, i in entries(home, manifest):
         t = tid(i)
         if t in seen:
@@ -3112,11 +3135,12 @@ def problems(home: Path, manifest: Path) -> list[str]:
 
 def cmd_verify(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
-    items = lc.load_list(mpath)
+    items = lc.need_list(mpath)
     bad = problems(home, mpath)
     for p in bad:
         print(f"✗ {p}")
-    cats = len({i["category"] for i in items})
+    lc.show_strays(root(home), items)
+    cats = len({i.get("category") for i in items})
     credit = sum(1 for i in items if i.get("credit_required"))
     print(f"RESULT {'ok' if not bad else 'fail'} tracks={len(items)} categories={cats} credit_required={credit} "
           f"problems={len(bad)}")
@@ -3125,7 +3149,7 @@ def cmd_verify(a, home: Path) -> int:
 
 def cmd_page(a, home: Path) -> int:
     r = root(home)
-    items = lc.load_list(manifest_path(a.manifest))
+    items = lc.split_rows(lc.load_list(manifest_path(a.manifest)), tid)[0]
     r.mkdir(parents=True, exist_ok=True)
     rows, last = [], None
     for i in sorted(items, key=lambda x: (x["category"], x["file"])):
@@ -3186,20 +3210,20 @@ def cmd_planpage(a, home: Path) -> int:
 def cmd_remove(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
     items = lc.load_list(mpath)
-    hit = hits(items, a.id)
-    if len(hit) != 1:
-        print(f"配樂庫裡{'沒有' if not hit else '有不只一首開頭是'} {a.id}")
+    hit = lc.exact_rows(items, a.id, tid)             # never by the start of an id: this one takes a track away
+    if not hit:
+        near = hits(items, a.id)
+        print(f"配樂庫裡沒有 {a.id}" + (f"；移除要給完整編號：{'、'.join(tid(i) for i in near[:5])}" if near else ""))
         return lc.EXIT_FAIL
     i = hit[0]
     if not a.yes:
         print(f"會移除：[{i['category']}] {i['title']} — {i['creator']}；確認後加 --yes。")
         return lc.EXIT_PLAN
-    lc.save_json(mpath, [x for x in items if x is not i])
+    lc.change_list(mpath, home, lambda now: [x for x in now if tid(x) != tid(i)])
     if a.reject:
-        rows = lc.load_list(rejected_path(mpath)) if rejected_path(mpath).exists() else []
-        rows.append({"id": tid(i), "title": i["title"], "category": i["category"], "reason": a.reason or "",
-                     "date": lc.today()})
-        lc.save_json(rejected_path(mpath), rows)
+        row = {"id": tid(i), "title": i["title"], "category": i["category"], "reason": a.reason or "",
+               "date": lc.today()}
+        lc.change_list(rejected_path(mpath), home, lambda now: now + [row])
     local = root(home) / i["file"]
     if local.exists():
         local.unlink()        # a per-machine copy; the track stays at its source
@@ -3349,21 +3373,23 @@ def cmd_top(a, home: Path) -> int:
     if not a.yes:
         print("使用者同意後加 --yes 下載。")
         return lc.EXIT_PLAN if take else lc.EXIT_OK
-    failed = 0
-    for n, item in enumerate(take, 1):
-        try:
-            size, digest = download(item, root(home) / item["file"], None)
-        except lc.LibError as e:
-            print(f"✗ {item['title']}：{e}")
-            failed += 1
-            continue
-        item.update(bytes=size, sha256=digest, added=lc.today())
-        items.append(item)
-        if n % 25 == 0:
-            lc.save_json(mpath, items)
-            print(f"  已處理 {n}／{len(take)}")
-    lc.save_json(mpath, items)
-    write_keywords(mpath, items)
+    failed, waiting = 0, []
+    try:
+        for n, item in enumerate(take, 1):
+            try:
+                size, digest = download(item, root(home) / item["file"], None)
+                item.update(bytes=size, sha256=digest, added=lc.today())
+                waiting.append(item)
+            except lc.LibError as e:
+                print(f"✗ {item['title']}：{e}")
+                failed += 1
+            if n % 25 == 0:
+                lc.add_items(mpath, home, waiting, tid)
+                waiting = []
+                print(f"  已處理 {n}／{len(take)}")
+    finally:                                # also when the run is stopped: no downloaded file left out of the list
+        items = lc.add_items(mpath, home, waiting, tid)
+    write_keywords(mpath, home)
     print(f"完成：配樂庫共 {len(items)} 首；失敗 {failed}。")
     return lc.EXIT_FAIL if failed else lc.EXIT_OK
 
@@ -3380,9 +3406,10 @@ def keyword_summary(items: list[dict]) -> dict:
     return out
 
 
-def write_keywords(mpath: Path, items: list[dict]) -> Path:
+def write_keywords(mpath: Path, home: Path) -> Path:
     path = mpath.parent / "keywords.json"
-    lc.save_json(path, keyword_summary(items))
+    with lc.list_lock(mpath, home):
+        lc.save_json(path, keyword_summary(lc.split_rows(lc.load_list(mpath), tid)[0]))
     return path
 
 
@@ -3424,9 +3451,8 @@ def cmd_import(a, home: Path) -> int:
         return lc.EXIT_PLAN
     lc.import_copy(src, entry["file"], kind=KIND, manifest=mpath, lib_root=root(home))
     entry["added"] = lc.today()
-    items.append(entry)
-    lc.save_json(mpath, items)
-    write_keywords(mpath, items)
+    lc.add_items(mpath, home, [entry], tid)
+    write_keywords(mpath, home)
     print(f"✓ 已匯入 {title}（{iid}）")
     return lc.EXIT_OK
 
@@ -3482,8 +3508,16 @@ def cmd_ovtags(a, home: Path) -> int:
         calls += 1
         take(rec)
         time.sleep(a.pause)
-    lc.save_json(mpath, items)
-    write_keywords(mpath, items)
+
+    def fill(now: list[dict]) -> list[dict]:
+        for i in now:
+            found_kw = (by_id.get(i.get("openverse_id")) or {}).get("keywords")
+            if found_kw and not i.get("keywords"):
+                i["keywords"] = found_kw
+        return now
+
+    lc.change_list(mpath, home, fill)
+    write_keywords(mpath, home)
     still = sum(1 for i in todo if not i.get("keywords"))
     print(f"完成：{filled} 首補上關鍵字；查了 Openverse {calls} 次；仍沒有關鍵字 {still} 首（來源沒給曲風與標籤，或這次查不到）。")
     return lc.EXIT_OK
@@ -3512,17 +3546,30 @@ def cmd_move(a, home: Path) -> int:
     if not a.yes:
         print(f"會把〈{i['title']}〉從「{i['category']}」移到「{new}」並鎖定（之後 reclassify 不再動它）；確認後加 --yes。")
         return lc.EXIT_PLAN
-    dest_rel = f"{new}/{Path(i['file']).name}"
-    src, dest = root(home) / i["file"], root(home) / dest_rel
-    if src.exists() and src != dest:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(src, dest)
-    i["category"], i["file"], i["category_locked"] = new, dest_rel, True
-    lc.save_json(mpath, items)
-    write_keywords(mpath, items)
+
+    def change(now: list[dict]) -> list[dict]:
+        for x in now:
+            if tid(x) == tid(i):
+                dest_rel = f"{new}/{Path(x['file']).name}"
+                src, dest = root(home) / x["file"], root(home) / dest_rel
+                if src.exists() and src != dest:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(src, dest)
+                x["category"], x["file"], x["category_locked"] = new, dest_rel, True
+        return now
+
+    lc.change_list(mpath, home, change)
+    write_keywords(mpath, home)
     drop_empty_dirs(home)
     print(f"完成：〈{i['title']}〉現在在「{new}」，已鎖定；其他電腦跑 bgmlib sync 會照新位置重抓。")
     return lc.EXIT_OK
+
+
+def moves_of(items: list[dict]) -> list[tuple[dict, str]]:
+    moves = [(i, lc.safe_category(mood(i["title"], i.get("keywords") or []))) for i in items
+             if i.get("freesound_id") and not i.get("category_locked")]      # a track filed by hand (move) stays
+    # the stored keywords are fewer than the tags the track was first filed by: never drop a track into OTHER
+    return [(i, new) for i, new in moves if new != i["category"] and new != OTHER]
 
 
 def cmd_reclassify(a, home: Path) -> int:
@@ -3530,36 +3577,34 @@ def cmd_reclassify(a, home: Path) -> int:
     rows and imports keep the category they were given. Lists the moves without --yes."""
     mpath = manifest_path(a.manifest)
     items = lc.load_list(mpath)
-    moves = [(i, lc.safe_category(mood(i["title"], i.get("keywords") or []))) for i in items
-             if i.get("freesound_id") and not i.get("category_locked")]      # a track filed by hand (move) stays
-    # the stored keywords are fewer than the tags the track was first filed by: never drop a track into OTHER
-    moves = [(i, new) for i, new in moves if new != i["category"] and new != OTHER]
+    moves = moves_of(items)
     for (old, new), n in Counter((i["category"], new) for i, new in moves).most_common():
         print(f"  {old} → {new}：{n} 首")
     print(f"重新分類：{len(moves)} 首要換類別（Freesound 曲子共 {sum(1 for i in items if i.get('freesound_id'))} 首）")
     if not a.yes:
         print("確認後加 --yes：搬本機檔案到新類別的資料夾，更新清單。")
         return lc.EXIT_PLAN if moves else lc.EXIT_OK
-    for i, new in moves:
-        dest_rel = f"{new}/{Path(i['file']).name}"
-        src, dest = root(home) / i["file"], root(home) / dest_rel
-        if src.exists():
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(src, dest)
-        i["category"], i["file"] = new, dest_rel
-    lc.save_json(mpath, items)
-    write_keywords(mpath, items)
-    for d in sorted(root(home).iterdir()) if root(home).exists() else []:
-        if d.is_dir() and not any(d.iterdir()):
-            d.rmdir()                                  # an emptied category folder on this machine
+    with lc.list_lock(mpath, home):
+        items = lc.load_list(mpath)
+        moves = moves_of(items)
+        for i, new in moves:
+            dest_rel = f"{new}/{Path(i['file']).name}"
+            src, dest = root(home) / i["file"], root(home) / dest_rel
+            if src.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(src, dest)
+            i["category"], i["file"] = new, dest_rel
+        lc.save_json(mpath, items)
+    write_keywords(mpath, home)
+    drop_empty_dirs(home)
     print(f"完成：{len(moves)} 首換了類別；其他電腦跑 bgmlib sync 會照新位置重抓。")
     return lc.EXIT_OK
 
 
 def cmd_keywords(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
-    summary = keyword_summary(lc.load_list(mpath))
-    path = write_keywords(mpath, lc.load_list(mpath))
+    path = write_keywords(mpath, home)
+    summary = json.loads(path.read_text(encoding="utf-8"))
     for cat, info in summary.items():
         print(f"[{cat}] {info['tracks']} 首｜Openverse 查詢：{info['openverse_query'] or '（沒有關鍵字）'}\n"
               f"    {', '.join(info['keywords'])}")
@@ -3575,11 +3620,10 @@ def cmd_keywords(a, home: Path) -> int:
 
 # ---------------------------------------------------------------- catalogue
 
-CATALOG_AFTER = {"apply", "top", "remove", "import", "reclassify", "ovtags", "move"}
-
-
 def write_catalog(mpath: Path) -> Path:
-    items = lc.load_list(mpath)
+    items, broken = lc.split_rows(lc.load_list(mpath), tid)
+    for b in broken:
+        print(f"⚠ 沒列進 CATALOG.md：{b}")
     kw = keyword_summary(items)
     return lc.write_catalog(
         mpath.parent / "CATALOG.md", title="常用配樂庫完整清單", items=items,
@@ -3632,7 +3676,7 @@ def build_parser(prog: str | None) -> argparse.ArgumentParser:
     p = sub.add_parser("credits", help="印出署名句")
     p.add_argument("ids", nargs="+")
     p = sub.add_parser("sync", help="下載這台還沒有的曲子；給編號就只下載那幾首（例：sync fs112071）")
-    p.add_argument("ids", nargs="*", help="只下載這些編號（CATALOG.md 的編號欄或 list 印的 id；Openverse 給前 6 碼以上即可）")
+    p.add_argument("ids", nargs="*", help="只下載這些編號（CATALOG.md 的編號欄或 list 印的 id；Openverse 給前 6 碼以上即可，fs 編號要完整）")
     sub.add_parser("verify", help="檢查清單與本機檔案")
     sub.add_parser("page", help="產生試聽頁 index.html")
     sub.add_parser("planpage", help="把待確認的計畫做成試聽頁 plan.html（直接從來源播放）")
@@ -3684,23 +3728,24 @@ def main(argv: list[str] | None = None, prog: str | None = None, home: Path | No
     try:
         if a.cmd == "search":
             return cmd_search(a)
-        rc = {"add": cmd_add, "build": cmd_build, "apply": cmd_apply, "list": cmd_list, "credits": cmd_credits,
-              "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page, "planpage": cmd_planpage,
-              "remove": cmd_remove, "top": cmd_top, "keywords": cmd_keywords, "catalog": cmd_catalog,
-              "import": cmd_import, "reclassify": cmd_reclassify, "ovtags": cmd_ovtags,
-              "move": cmd_move}[a.cmd](a, home)
-        if a.cmd in CATALOG_AFTER and manifest_path(a.manifest).exists():
-            print(f"完整清單：{write_catalog(manifest_path(a.manifest))}")
-        return rc
+        run = {"add": cmd_add, "build": cmd_build, "apply": cmd_apply, "list": cmd_list, "credits": cmd_credits,
+               "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page, "planpage": cmd_planpage,
+               "remove": cmd_remove, "top": cmd_top, "keywords": cmd_keywords, "catalog": cmd_catalog,
+               "import": cmd_import, "reclassify": cmd_reclassify, "ovtags": cmd_ovtags, "move": cmd_move}[a.cmd]
+        return lc.with_catalog(lambda: run(a, home), manifest_path(a.manifest), home, write_catalog)
     except lc.Mismatch as e:
         print(f"STOP：{e}")
         return lc.EXIT_MISMATCH
-    except (lc.LibError, ValueError, KeyError) as e:
+    except (lc.LibError, ValueError, OSError) as e:
         print(f"錯誤：{e}")
+        return lc.EXIT_FAIL
+    except KeyError as e:
+        print(f"錯誤：清單有一列缺 {e}（{manifest_path(a.manifest)}）；跑 bgmlib verify 看是哪一列")
         return lc.EXIT_FAIL
 
 
 if __name__ == "__main__":
+    lc.shared_files.start_cli(lc.shared_files.kit_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BGM_LIBRARY_PY_01066D0148
 
@@ -3864,7 +3909,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import pron_rules  # noqa: E402  (stdlib only)
+sys.dont_write_bytecode = _bytecode
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -4156,7 +4203,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import library_common as lc  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 SYNC_ROOT = HERE.parents[2]
 DEFAULT_MANIFEST = SYNC_ROOT / "knowledge" / "broll-library" / "manifest.json"
@@ -4174,10 +4223,8 @@ ORIENTATIONS = ("landscape", "portrait", "square")
 
 
 def manifest_path(arg: str | None = None) -> Path:
-    if arg:
-        return Path(arg).expanduser()
     env = os.environ.get("MEDIA_KIT_BROLL_MANIFEST", "").strip()
-    return Path(env).expanduser() if env else DEFAULT_MANIFEST
+    return lc.local_path(arg or env) if arg or env else DEFAULT_MANIFEST
 
 
 def root(home: Path) -> Path:
@@ -4205,8 +4252,9 @@ def licence_text(i: dict) -> str:
 
 
 def entries(home: Path, manifest: Path | None = None) -> list[tuple[Path, dict]]:
+    """(local file, item) for every clip; rows without a file or category are left out: verify and sync name them."""
     r = root(home)
-    return [(r / i["file"], i) for i in lc.load_list(manifest or manifest_path())]
+    return [(r / i["file"], i) for i in lc.split_rows(lc.load_list(manifest or manifest_path()), vid)[0]]
 
 
 # ---------------------------------------------------------------- Pexels
@@ -4247,8 +4295,7 @@ def api(path: str, params: dict) -> dict:
 
 
 def pick_file(video: dict, orientation: str) -> dict | None:
-    """The MP4 whose short side is 1080 (else the largest under it, else the smallest above), in the asked
-    orientation; None when there is none."""
+    """The smallest MP4 with a short side of 1080 or more in the asked orientation; None when there is none."""
     files = []
     for f in video.get("video_files") or []:
         if not isinstance(f, dict) or f.get("file_type") != "video/mp4" or not f.get("link"):
@@ -4396,7 +4443,7 @@ def search_mixed(words: str, min_secs: float | None, max_secs: float | None, per
 
 def cmd_build(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
-    rows = lc.load_list(Path(a.wishlist) if a.wishlist else mpath.parent / "wishlist.json")
+    rows = lc.load_wishlist(Path(a.wishlist).expanduser() if a.wishlist else mpath.parent / "wishlist.json")
     items = lc.load_list(mpath)
     bad = rejected_ids(mpath)
     planned, failed = [], 0
@@ -4474,8 +4521,11 @@ def probe_video(path: Path) -> tuple[bool | None, float | None, str]:
     exe = shutil.which("ffprobe")
     if not exe:
         return None, None, "這台沒有 ffprobe，只看檔案結構"
-    run = subprocess.run([exe, "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json",
-                          str(path)], capture_output=True, text=True, timeout=120)
+    try:
+        run = subprocess.run([exe, "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json",
+                              str(path)], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return False, None, "ffprobe 跑不起來或逾時"
     if run.returncode != 0:
         return False, None, "ffprobe 讀不了這個檔"
     try:
@@ -4491,12 +4541,16 @@ def probe_video(path: Path) -> tuple[bool | None, float | None, str]:
 
 
 def probe_size(path: Path) -> tuple[int, int] | None:
-    """Width and height of the first video stream, measured; None without ffprobe."""
+    """Width and height of the first video stream, measured; None without ffprobe or when it cannot read the file
+    (planning reads it over the network: a slow host must not end the whole build)."""
     exe = shutil.which("ffprobe")
     if not exe:
         return None
-    run = subprocess.run([exe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                          "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=120)
+    try:
+        run = subprocess.run([exe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                              "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
     try:
         w, h = (int(x) for x in run.stdout.strip().split(",")[:2])
         return w, h
@@ -4524,16 +4578,27 @@ def jpeg_check(path: Path) -> str | None:
         return None if f.read(3) == b"\xff\xd8\xff" else "縮圖不是 JPEG"
 
 
+def fetch_thumb(item: dict, home: Path) -> bool:
+    """The clip's thumbnail; a missing one is said, never a reason to drop the clip."""
+    if not (item.get("thumb") and item.get("thumb_url")):
+        return True
+    try:
+        lc.fetch(item["thumb_url"], root(home) / item["thumb"], AGENT, allowed=allowed_hosts(), max_bytes=5_000_000,
+                 check=jpeg_check)
+        return True
+    except lc.LibError as e:
+        print(f"  ⚠ {item['pexels_id']} 縮圖沒抓到：{e}（影片照收，試看頁會沒有封面）")
+        return False
+
+
 def download(item: dict, home: Path, expect_bytes: int | None) -> tuple[int, str]:
-    r = root(home)
-    size, digest = lc.fetch(item["source_url"], r / item["file"], AGENT, allowed=set(item["hosts"]) & allowed_hosts(),
-                            max_bytes=MAX_BYTES, expect_bytes=expect_bytes, check=video_check(item.get("duration")))
-    if item.get("thumb") and item.get("thumb_url"):
-        try:
-            lc.fetch(item["thumb_url"], r / item["thumb"], AGENT, allowed=allowed_hosts(), max_bytes=5_000_000,
-                     check=jpeg_check)
-        except lc.LibError as e:
-            print(f"  ⚠ {item['pexels_id']} 縮圖沒抓到：{e}（影片照收，試看頁會沒有封面）")
+    """`sha256` is there for a clip already in the list (sync): its content must be the listed one."""
+    size, digest = lc.fetch(item["source_url"], root(home) / item["file"], AGENT,
+                            allowed=set(item["hosts"]) & allowed_hosts(), max_bytes=MAX_BYTES,
+                            expect_bytes=expect_bytes, expect_sha256=item.get("sha256"),
+                            expect_secs=item.get("duration"), slack=1.5,       # Pexels gives whole seconds
+                            check=video_check(item.get("duration")))
+    fetch_thumb(item, home)
     return size, digest
 
 
@@ -4574,9 +4639,8 @@ def cmd_apply(a, home: Path) -> int:
         if real and real != (p["width"], p["height"]):
             entry.update(width=real[0], height=real[1], declared=f"{p['width']}x{p['height']}")
             note = f"；Pexels 標 {p['width']}x{p['height']}，實際是 {real[0]}x{real[1]}"
-        items.append(entry)
+        items = lc.add_items(mpath, home, [entry], vid)   # after every clip, so a stop halfway keeps what is done
         have.add(p["pexels_id"])
-        lc.save_json(mpath, items)          # after every clip, so a stop halfway keeps what is done
         print(f"✓ [{p['category']}] pexels {p['pexels_id']}（{lc.fmt_mb(size)}{note}）")
     print(f"完成：B-roll 庫共 {len(items)} 段；失敗 {failed}，和計畫不符 {changed}，已淘汰略過 {skipped}。")
     if changed:
@@ -4638,7 +4702,13 @@ def cmd_credits(a, home: Path) -> int:
 
 
 def cmd_sync(a, home: Path) -> int:
-    got = failed = 0
+    got = 0
+    _, broken = lc.split_rows(lc.need_list(manifest_path(a.manifest)), vid)
+    failed = 0 if a.ids else len(broken)
+    for b in broken if not a.ids else []:
+        print(f"✗ {b}")
+    lc.clean_temps(root(home))
+    lc.clean_temps(lc.imports_dir(manifest_path(a.manifest), KIND))
     rows, missing = entries(home, manifest_path(a.manifest)), []
     if a.ids:                                     # only the named clips (another machine fetching what it needs)
         rows, missing = lc.pick_ids(rows, a.ids, vid)
@@ -4646,7 +4716,11 @@ def cmd_sync(a, home: Path) -> int:
             print(f"✗ {m}")
     for path, i in rows:
         thumb = root(home) / i["thumb"] if i.get("thumb") else None
-        if path.exists() and lc.sha256_file(path) == i.get("sha256") and (thumb is None or thumb.exists()):
+        have_clip = path.exists() and lc.sha256_file(path) == i.get("sha256")
+        if have_clip and not i.get("import_id") and thumb is not None and not thumb.exists():
+            failed += not fetch_thumb(i, home)      # only the thumbnail is gone: the clip need not come again
+            continue
+        if have_clip and (thumb is None or thumb.exists()):
             if a.ids:
                 print(f"已在本機：{vid(i)}\n    {path}")
             continue
@@ -4661,15 +4735,18 @@ def cmd_sync(a, home: Path) -> int:
             got += 1
             if a.ids:
                 print(f"✓ {vid(i)}\n    {path}")
-        except lc.LibError as e:
+        except (lc.LibError, OSError) as e:
             print(f"✗ {vid(i)}：{e}")
+            failed += 1
+        except (KeyError, TypeError) as e:       # one incomplete row, not the whole sync
+            print(f"✗ {vid(i)}：清單這一列缺 {e}")
             failed += 1
     print(f"下載 {got} 段，失敗 {failed} 段；位置 {root(home)}")
     return lc.EXIT_FAIL if failed or missing else lc.EXIT_OK
 
 
 def problems(home: Path, manifest: Path) -> list[str]:
-    out, seen = [], set()
+    seen, out = set(), lc.split_rows(lc.load_list(manifest), vid)[1]
     for path, i in entries(home, manifest):
         n = vid(i)
         if n in seen:
@@ -4697,11 +4774,12 @@ def problems(home: Path, manifest: Path) -> list[str]:
 
 def cmd_verify(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
-    items = lc.load_list(mpath)
+    items = lc.need_list(mpath)
     bad = problems(home, mpath)
     for p in bad:
         print(f"✗ {p}")
-    cats = len({i["category"] for i in items})
+    lc.show_strays(root(home), items)
+    cats = len({i.get("category") for i in items})
     total = sum(i.get("bytes") or 0 for i in items)
     print(f"RESULT {'ok' if not bad else 'fail'} clips={len(items)} categories={cats} size={lc.fmt_mb(total)} "
           f"problems={len(bad)}")
@@ -4710,7 +4788,7 @@ def cmd_verify(a, home: Path) -> int:
 
 def cmd_page(a, home: Path) -> int:
     r = root(home)
-    items = lc.load_list(manifest_path(a.manifest))
+    items = lc.split_rows(lc.load_list(manifest_path(a.manifest)), vid)[0]
     r.mkdir(parents=True, exist_ok=True)
     rows, last = [], None
     for i in sorted(items, key=lambda x: (x["category"], x["orientation"], x["file"])):
@@ -4783,21 +4861,16 @@ def cmd_planpage(a, home: Path) -> int:
 def cmd_reject(a, home: Path) -> int:
     """Put clips on the rejected list without them being in the library: candidates seen in a plan that do not fit."""
     mpath = manifest_path(a.manifest)
-    rej = lc.load_list(rejected_path(mpath))
-    have = {r.get("pexels_id") for r in rej}
-    added = 0
-    for vid in a.ids:
-        if not vid.isdigit():
-            print(f"✗ {vid}：Pexels 影片編號要是數字")
+    for n in a.ids:
+        if not n.isdigit():
+            print(f"✗ {n}：Pexels 影片編號要是數字")
             return lc.EXIT_USAGE
-        if int(vid) in have:
-            continue
-        rej.append({"pexels_id": int(vid), "category": a.category or "", "reason": a.reason, "date": lc.today(),
-                    "page": f"https://www.pexels.com/video/{vid}/"})
-        have.add(int(vid))
-        added += 1
-    lc.save_json(rejected_path(mpath), rej)
-    print(f"淘汰清單加了 {added} 個（共 {len(rej)} 個）；重新跑 build 列出新的計畫。")
+    before = len(rejected_ids(mpath))
+    rej = lc.add_items(rejected_path(mpath), home,
+                       [{"pexels_id": int(n), "category": a.category or "", "reason": a.reason, "date": lc.today(),
+                         "page": f"https://www.pexels.com/video/{n}/"} for n in a.ids],
+                       lambda r: r.get("pexels_id"))
+    print(f"淘汰清單加了 {len(rejected_ids(mpath)) - before} 個（共 {len(rej)} 個）；重新跑 build 列出新的計畫。")
     return lc.EXIT_OK
 
 
@@ -4812,13 +4885,11 @@ def cmd_remove(a, home: Path) -> int:
     if not a.yes:
         print(f"會移除：[{i['category']}] {vid(i)} {i['width']}x{i['height']}；確認後加 --yes。")
         return lc.EXIT_PLAN
-    lc.save_json(mpath, [x for x in items if x is not i])
+    lc.change_list(mpath, home, lambda now: [x for x in now if vid(x) != vid(i)])
     if a.reject:
-        rej = lc.load_list(rejected_path(mpath))
-        rej.append({"pexels_id": i.get("pexels_id"), "import_id": i.get("import_id"), "category": i["category"],
-                    "reason": a.reject, "date": lc.today(),
-                    "page": i["page"]})
-        lc.save_json(rejected_path(mpath), rej)
+        row = {"pexels_id": i.get("pexels_id"), "import_id": i.get("import_id"), "category": i["category"],
+               "reason": a.reject, "date": lc.today(), "page": i["page"]}
+        lc.change_list(rejected_path(mpath), home, lambda now: now + [row])
     for rel in (i["file"], i.get("thumb")):
         if rel and (root(home) / rel).exists():
             (root(home) / rel).unlink()        # per-machine copies; the clip stays on Pexels
@@ -4877,9 +4948,6 @@ def build_parser(prog: str | None) -> argparse.ArgumentParser:
     return ap
 
 
-CATALOG_AFTER = {"apply", "remove", "import"}
-
-
 def scene(i: dict) -> str:
     """What the clip shows, from the words Pexels puts in its page address (…/video/<words>-<id>/)."""
     last = str(i.get("page") or "").rstrip("/").rsplit("/", 1)[-1]
@@ -4888,7 +4956,9 @@ def scene(i: dict) -> str:
 
 
 def write_catalog(mpath: Path) -> Path:
-    items = lc.load_list(mpath)
+    items, broken = lc.split_rows(lc.load_list(mpath), vid)
+    for b in broken:
+        print(f"⚠ 沒列進 CATALOG.md：{b}")
     return lc.write_catalog(
         mpath.parent / "CATALOG.md", title="常用 B-roll 庫完整清單", items=items,
         intro=["影片要 B-roll（空景、情境畫面）時先查這份清單；技能本來就有固定來源（例如 `pexels_media.py`）的照原本的"
@@ -4927,9 +4997,12 @@ def measure_video(path: Path) -> dict:
     exe = shutil.which("ffprobe")
     if not exe:
         raise lc.LibError("這台沒有 ffprobe，量不了影片規格，不能匯入")
-    run = subprocess.run([exe, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(path)],
-                         capture_output=True, text=True, timeout=120)
+    try:
+        run = subprocess.run([exe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(path)],
+                             capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        raise lc.LibError("ffprobe 跑不起來或逾時，量不了影片規格") from None
     try:
         data = json.loads(run.stdout or "{}")
         st = (data.get("streams") or [])[0]
@@ -4946,8 +5019,11 @@ def import_thumb(video: Path, out: Path, secs: float) -> bool:
     if not exe:
         return False
     out.parent.mkdir(parents=True, exist_ok=True)
-    run = subprocess.run([exe, "-v", "error", "-y", "-ss", f"{secs:.2f}", "-i", str(video), "-frames:v", "1",
-                          "-vf", "scale=640:-2", str(out)], capture_output=True, timeout=120)
+    try:
+        run = subprocess.run([exe, "-v", "error", "-y", "-ss", f"{secs:.2f}", "-i", str(video), "-frames:v", "1",
+                              "-vf", "scale=640:-2", str(out)], capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
     return run.returncode == 0 and out.exists()
 
 
@@ -4997,8 +5073,7 @@ def cmd_import(a, home: Path) -> int:
     else:
         entry["thumb"] = ""
     entry["added"] = lc.today()
-    items.append(entry)
-    lc.save_json(mpath, items)
+    lc.add_items(mpath, home, [entry], vid)
     print(f"✓ 已匯入 {title}（{iid}）")
     return lc.EXIT_OK
 
@@ -5011,22 +5086,23 @@ def main(argv: list[str] | None = None, prog: str | None = None, home: Path | No
     try:
         if a.cmd == "search":
             return cmd_search(a)
-        rc = {"add": cmd_add, "build": cmd_build, "apply": cmd_apply, "list": cmd_list, "credits": cmd_credits,
-              "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page, "planpage": cmd_planpage,
-              "reject": cmd_reject, "remove": cmd_remove, "catalog": cmd_catalog,
-              "import": cmd_import}[a.cmd](a, home)
-        if a.cmd in CATALOG_AFTER and manifest_path(a.manifest).exists():
-            print(f"完整清單：{write_catalog(manifest_path(a.manifest))}")
-        return rc
+        run = {"add": cmd_add, "build": cmd_build, "apply": cmd_apply, "list": cmd_list, "credits": cmd_credits,
+               "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page, "planpage": cmd_planpage,
+               "reject": cmd_reject, "remove": cmd_remove, "catalog": cmd_catalog, "import": cmd_import}[a.cmd]
+        return lc.with_catalog(lambda: run(a, home), manifest_path(a.manifest), home, write_catalog)
     except lc.Mismatch as e:
         print(f"STOP：{e}")
         return lc.EXIT_MISMATCH
-    except (lc.LibError, ValueError, KeyError) as e:
+    except (lc.LibError, ValueError, OSError) as e:
         print(f"錯誤：{e}")
+        return lc.EXIT_FAIL
+    except KeyError as e:
+        print(f"錯誤：清單有一列缺 {e}（{manifest_path(a.manifest)}）；跑 brolllib verify 看是哪一列")
         return lc.EXIT_FAIL
 
 
 if __name__ == "__main__":
+    lc.shared_files.start_cli(lc.shared_files.kit_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BROLL_LIBRARY_PY_F95A51549E
 
@@ -5695,7 +5771,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import pron_rules  # noqa: E402  (stdlib only)
+sys.dont_write_bytecode = _bytecode
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -5862,10 +5940,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import film_mac_qa as qa  # noqa: E402
 import h3_local  # noqa: E402
 import h3_upstream  # noqa: E402
 import pron_rules  # noqa: E402
+import shared_files  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 KINDS = {
     "film": dict(json="film.json", mac_json="film_mac.json", flag="--film", template="template_local", script="make_film.py",
@@ -5948,16 +6029,12 @@ def overlay_tools(home: Path, upstream_tools: Path) -> Path:
             if src.name != "__pycache__" and src.name != PRON_RULES and not (mine / src.name).exists()}
     want.update({src.name: src for src in mine.glob("*.py")})
     for old in dst.iterdir():   # every link here is this script's; one upstream no longer has goes away
+        if shared_files.is_temp(old.name) and not shared_files.stale(old):
+            continue             # another run is putting this one in place right now
         if old.is_symlink() and old.name not in want:
-            old.unlink()
+            old.unlink(missing_ok=True)
     for name, src in want.items():   # a new link is renamed over the old one, so a tool is never missing mid-run
-        link = dst / name
-        if link.is_symlink() and os.readlink(link) == str(src):
-            continue
-        tmp = dst / f".{name}.{os.getpid()}.tmp"
-        tmp.unlink(missing_ok=True)
-        tmp.symlink_to(src)
-        os.replace(tmp, link)
+        shared_files.link_to(dst / name, src, over_file=True)
     merge_pron_rules(home, upstream_tools, dst)
     return dst
 
@@ -6015,37 +6092,23 @@ def merge_pron_rules(home: Path, upstream_tools: Path, dst: Path, kit: Path | No
                     if (r["match"], r["char"]) not in taken and (r.get("upstream_match"), r["char"]) not in taken
                     and set(r.get("engines") or ["all"]) & FILM_ENGINES and not r.get("hint_only")]
     data["rules"] = upstream + ours + kept
-    target = dst / PRON_RULES
-    tmp = dst / f".{PRON_RULES}.{os.getpid()}.tmp"
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, target)   # a pron_guard run reading it meanwhile sees the old file or the new one, never half
+    # a pron_guard run reading it meanwhile sees the old file or the new one, never half
+    shared_files.write_shared(dst / PRON_RULES, json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def voice_bin(home: Path) -> Path:
-    """The templates run transcription and the battle script with PY_VOICE and find audio-separator next to it."""
+    """The templates run transcription and the battle script with PY_VOICE and find audio-separator next to it.
+    Shared by every run on this Mac: what is already right is left alone, the rest replaced in one step."""
     d = home / "film-mac" / "voice-bin"
     d.mkdir(parents=True, exist_ok=True)
-    py = d / "python"
-    py.write_text(f'#!/bin/sh\nexec "{home / "vcswap" / "venv" / "bin" / "python"}" "$@"\n', encoding="utf-8")
-    py.chmod(0o755)
+    shared_files.write_shared(d / "python", f'#!/bin/sh\nexec "{home / "vcswap" / "venv" / "bin" / "python"}" "$@"\n',
+                              mode=0o755)
     target = home / "separator" / "venv" / "bin" / "audio-separator"
     # make_*.py look next to PY_VOICE; tools such as pick_song.py look next to the Python actually running them
     for sep in (d / "audio-separator", home / "vcswap" / "venv" / "bin" / "audio-separator"):
-        if not sep.parent.is_dir():   # vcswap not installed yet: missing_for reports it before anything runs
-            continue
-        if sep.is_symlink():
-            sep.unlink()
-        if not sep.exists():
-            sep.symlink_to(target)
+        if sep.parent.is_dir():   # vcswap not installed yet: missing_for reports it before anything runs
+            shared_files.link_to(sep, target)
     return d
-
-
-def _link(link: Path, target: Path) -> None:
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if link.is_symlink():
-        link.unlink()
-    if not link.exists():
-        link.symlink_to(target)
 
 
 def ai_root(home: Path) -> Path:
@@ -6053,20 +6116,25 @@ def ai_root(home: Path) -> Path:
     BreezyVoice (breezyvoice_batch.py runs from AI_ROOT/BreezyVoice/code with model/ beside it and winstub/ on its path;
     the text-normalisation stub `tn` is this toolkit's, torchaudio is patched by film_mac_site)."""
     root = home / "film-mac" / "airoot"
-    _link(root / "Voice" / "models" / "separator", home / "separator" / "models")
+    shared_files.link_to(root / "Voice" / "models" / "separator", home / "separator" / "models")
     (root / "tools" / "models").mkdir(parents=True, exist_ok=True)
     bv = home / "breezyvoice"
     if (bv / "code").exists():
         for name in ("code", "model", "venv"):
-            _link(root / "BreezyVoice" / name, bv / name)
-        _link(root / "BreezyVoice" / "winstub" / "tn", bv / "textstub" / "tn")
+            shared_files.link_to(root / "BreezyVoice" / name, bv / name)
+        shared_files.link_to(root / "BreezyVoice" / "winstub" / "tn", bv / "textstub" / "tn")
     return root
 
 
 def edge_tts() -> str | None:
     """upstream's gen_voice.py --engine edge runs `edge-tts` from PATH (the BreezyVoice routes' Taiwanese answer key)."""
-    extra = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools")) / "python-tools" / "bin"
-    return shutil.which("edge-tts") or shutil.which("edge-tts", path=str(extra))
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()   # blank counts as not set, as in default_home()
+    extra = (Path(data).expanduser() if data else Path.home() / ".local" / "share" / "agent-tools") / "python-tools" / "bin"
+    # started from another film_mac run, PATH begins with edge_path_dir()'s own folder: never link edge-tts to itself
+    # or to the copy that only stops
+    others = [p for p in os.environ.get("PATH", "").split(os.pathsep)
+              if not (Path(p).name in ("path", "path-noedge") and Path(p).parent.name == "film-mac")]
+    return shutil.which("edge-tts", path=os.pathsep.join(others)) or shutil.which("edge-tts", path=str(extra))
 
 
 def breezyvoice_stages(kind: str, folder: Path) -> list[str]:
@@ -6083,30 +6151,36 @@ def breezyvoice_stages(kind: str, folder: Path) -> list[str]:
 EDGE_NOTE = "已取得當次同意，台詞會送到微軟 Edge-TTS；營利作品不可用"
 
 
-COMMERCIAL_WORDS = {"true", "yes", "y", "1", "commercial", "營利", "是", "商用"}
+commercial_value = qa.commercial_value   # one reading of film.json "commercial" for run, tool and the self-checks
 
 
-def commercial_value(value) -> bool:
-    """A "commercial" value that marks a for-profit work: true, 1, or a word such as "Commercial", 「是」, 「營利」."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return value == 1
-    return isinstance(value, str) and value.strip().lower() in COMMERCIAL_WORDS
+def config_error(folder: Path, kind: str) -> str | None:
+    """Why film.json / battle.json cannot be used, said before any stage starts; None when it can."""
+    name = KINDS[kind]["json"]
+    try:
+        cfg = json.loads((folder / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return f"{name} 讀不出來（{err}）；修好再跑"
+    if not isinstance(cfg, dict):
+        return f"{name} 讀不出來（最外層要是物件 {{…}}，現在是 {type(cfg).__name__}）；修好再跑"
+    odd = [k for k in cfg if k != "commercial" and k.strip().lower() == "commercial"]
+    if odd:   # another spelling is another key: nothing would read it, and the work would count as not for profit
+        return f'{name} 的鍵寫成 "{odd[0]}"，程式只讀小寫的 "commercial"；改成小寫再跑'
+    if commercial_value(cfg.get("commercial")) is None:
+        return (f"{name} 的 \"commercial\" 寫成 {json.dumps(cfg['commercial'], ensure_ascii=False)}，看不出是不是營利作品；"
+                "營利寫 true、不營利寫 false，改好再跑")
+    return None
 
 
 def is_commercial(folder: Path, kind: str | None) -> bool | None:
     """film.json / battle.json "commercial" marks a for-profit work (no BreezyVoice route: knowledge/聲音生成路由.md).
-    None when the json cannot be read: the caller stops (fail-closed), it never guesses "not for profit"."""
+    None when the json cannot be read or does not say it clearly: the caller stops (fail-closed), it never guesses
+    "not for profit"."""
     if not kind:
         return False
-    try:
-        cfg = json.loads((folder / KINDS[kind]["json"]).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    if config_error(folder, kind):
         return None
-    if not isinstance(cfg, dict):
-        return None
-    return commercial_value(cfg.get("commercial"))
+    return commercial_value(json.loads((folder / KINDS[kind]["json"]).read_text(encoding="utf-8")).get("commercial"))
 
 
 def edge_tts_consent_error(folder: Path, kind: str | None, what: str, allowed: bool) -> str | None:
@@ -6115,8 +6189,7 @@ def edge_tts_consent_error(folder: Path, kind: str | None, what: str, allowed: b
     before BreezyVoice is used, and a for-profit work never takes it."""
     commercial = is_commercial(folder, kind)
     if commercial is None:
-        return (f"{what}會把台詞送到微軟 Edge-TTS，但 {KINDS[kind]['json']} 讀不出來（不是合法的 JSON 物件），"
-                "無法確認是不是營利作品；修好再跑")
+        return f"{what}會把台詞送到微軟 Edge-TTS，但無法確認是不是營利作品：{config_error(folder, kind)}"
     if commercial:
         return (f"{what}會把台詞送到微軟 Edge-TTS 做答案卷，但 {KINDS[kind]['json']} 標了 \"commercial\": true："
                 "營利作品不走 BreezyVoice（有沒有 --allow-edge-tts 都一樣）。改用 Ming、本人同意的錄音，或回到上游預設路線")
@@ -6240,8 +6313,8 @@ def mac_json(folder: Path, kind: str, upstream: Path) -> Path:
                     row[0] += "＋" + "＋".join(more)
                 if refined and row[0].startswith("MiniMax H3") and "FaceRefine" not in row[0]:
                     row[0] += "＋H3 FaceRefine"
-    dst = folder / k["mac_json"]
-    dst.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    dst = folder / k["mac_json"]   # two gates of one film may run together: never half a file for the other
+    shared_files.write_shared(dst, json.dumps(cfg, ensure_ascii=False, indent=1))
     return dst
 
 
@@ -6249,7 +6322,7 @@ def refresh_scripts(folder: Path, template: Path, names: list[str] | None) -> No
     for src in ([template / n for n in names] if names else sorted(template.glob("*.py"))):
         dst = folder / src.name
         if not dst.exists() or dst.read_bytes() != src.read_bytes():
-            shutil.copyfile(src, dst)
+            shared_files.write_shared(dst, src.read_bytes())   # another run may be starting this very script
             print(f"[film_mac] {src.name} 換成上游目前的版本", flush=True)
 
 
@@ -6300,6 +6373,10 @@ def cmd_run(args, home: Path) -> int:
     kind = kind_of(folder)
     if not kind:
         print(f"STOP：{folder} 沒有 film.json 也沒有 battle.json；先 film_mac.py new <資料夾>（對決加 --battle）。")
+        return 1
+    why = config_error(folder, kind)
+    if why:
+        print(f"STOP：{why}。")
         return 1
     k = KINDS[kind]
     up = home / "h3" / "upstream"
@@ -6367,6 +6444,8 @@ def cmd_run(args, home: Path) -> int:
     server = None
     if k["comfy"] & set(stages) and not h3_local.server_up():
         server = h3_local.start_server(root)   # started before PYTHONPATH changes: ComfyUI gets none of the patches
+        if args.keep_server:
+            shared_files.KEEP.add(server.pid)
     env = build_env(home, up, cfg_path, args.engines, args.h3_size, edge=bool(bv))
     py = env["PY_H3"] if k["python"] == "h3" else env["PY_VOICE"]
     cut_unreviewed = False
@@ -6664,6 +6743,10 @@ def cmd_qa(args, home: Path) -> int:
     if args.gate not in gates:
         print(f"STOP：{kind} 的關卡只有 {'、'.join(gates)}。")
         return 2
+    why = config_error(folder, kind)
+    if why:
+        print(f"STOP：{why}。")
+        return 1
     up = home / "h3" / "upstream"
     env = build_env(home, up, mac_json(folder, kind, up), "codex", None, edge=False)
     qa.mark_asr_log(folder, f"qa gate={args.gate}")   # "this run" in the gate report
@@ -6687,18 +6770,10 @@ def edge_path_dir(home: Path, edge: bool) -> Path:
     if edge:
         d = home / "film-mac" / "path"
         if edge_tts():
-            link = d / "edge-tts"
-            if link.exists() and not link.is_symlink():
-                link.unlink()
-            _link(link, Path(edge_tts()))
+            shared_files.link_to(d / "edge-tts", Path(edge_tts()), over_file=True)
         return d
     d = home / "film-mac" / "path-noedge"
-    d.mkdir(parents=True, exist_ok=True)
-    shim = d / "edge-tts"
-    if not shim.is_file() or shim.is_symlink() or shim.read_text(encoding="utf-8") != EDGE_SHIM:
-        shim.unlink(missing_ok=True)
-        shim.write_text(EDGE_SHIM, encoding="utf-8")
-    shim.chmod(0o755)
+    shared_files.write_shared(d / "edge-tts", EDGE_SHIM, mode=0o755)
     return d
 
 
@@ -6722,8 +6797,10 @@ def build_env(home: Path, up: Path, cfg_path: Path, engines: str, h3_size: str |
     log = asr_log_path(cfg_path)
     if log:
         env["FILM_MAC_ASR_LOG"] = log
+        env[qa.ASR_RUN_ENV] = str(os.getpid())   # whose lines they are, when two gates of one film run together
     else:   # a single song's folder: never another film's log left in the shell or a parent film_mac's environment
         env.pop("FILM_MAC_ASR_LOG", None)
+        env.pop(qa.ASR_RUN_ENV, None)
     return env
 
 
@@ -6789,6 +6866,10 @@ def cmd_tool(args, home: Path) -> int:
     if why:
         print(f"STOP：{why}。")
         return 2
+    why = config_error(folder, kind) if kind else None
+    if why:
+        print(f"STOP：{why}。")
+        return 1
     up = home / "h3" / "upstream"
     cfg_path = mac_json(folder, kind, up) if kind else Path("")
     env = build_env(home, up, cfg_path, args.engines, None, edge=False)
@@ -6826,6 +6907,7 @@ def cmd_tool(args, home: Path) -> int:
 
 
 def main() -> int:
+    shared_files.exit_on_signals()   # stopped from outside: ComfyUI and upstream's scripts must not go on alone
     h3_local.utf8_streams()   # was a side effect of importing h3_local; now each script asks for it in main()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--home", type=Path, default=default_home())
@@ -6862,6 +6944,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    shared_files.bytecode_outside(default_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_PY_CF453F82F8
 
@@ -6899,6 +6982,7 @@ import subprocess
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 
@@ -7084,6 +7168,22 @@ def template(path: Path, text: str) -> bool:
     return True
 
 
+COMMERCIAL_YES = {"true", "yes", "y", "1", "commercial", "營利", "是", "商用"}
+COMMERCIAL_NO = {"false", "no", "n", "0", "non-commercial", "noncommercial", "非營利", "不營利", "否", "非商用"}
+
+
+def commercial_value(value) -> bool | None:
+    """film.json / battle.json "commercial": True for a for-profit work, False for one that is not (or says nothing),
+    None for anything else (2026-12-26: 「營利作品」 and "for-profit" counted as not for profit): the caller stops and
+    asks for true or false, it never guesses."""
+    if value is None or isinstance(value, bool):
+        return bool(value)
+    if isinstance(value, (int, float)):
+        return {0: False, 1: True}.get(value)
+    word = value.strip().lower() if isinstance(value, str) else None
+    return True if word in COMMERCIAL_YES else False if word in COMMERCIAL_NO else None
+
+
 class Runner:
     def __init__(self, folder: Path, kind: str, env: dict, tool_path):
         self.folder, self.kind, self.env, self.tool_path = folder, kind, env, tool_path
@@ -7093,6 +7193,8 @@ class Runner:
         try:
             self.cfg = json.loads(cfg.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            self.cfg = {}
+        if not isinstance(self.cfg, dict):   # film_mac.py stops before this (config_error)
             self.cfg = {}
         self.ids = self.h3_shots()
         self.clip_ids = [i for i in self.ids if (folder / "out" / "h3" / i / "clip.mp4").exists()]
@@ -7180,7 +7282,7 @@ class Runner:
         res = []
         res.append(self.poly_text())
         ming = self.folder / "out" / "voice" / "ming"
-        commercial = bool(self.cfg.get("commercial")) or os.environ.get("FILM_MAC_COMMERCIAL") == "1"
+        commercial = commercial_value(self.cfg.get("commercial")) is not False or os.environ.get("FILM_MAC_COMMERCIAL") == "1"
         if (ming / "dj_open.wav").exists() or any(ming.glob("dj_*.wav")):
             if not (ming / "dj_align.json").exists() and not (ming / "dj_align_orig.json").exists():
                 code, text, cmd = self.run("dj_align", "dj_align.py", [], py="voice")   # a fresh film: no pauses yet
@@ -7834,14 +7936,25 @@ def run_gate(folder: Path, kind: str, gate: str, env: dict, tool_path, fix_stutt
     return out
 
 
-# One asr.log line (film_mac_site/sitecustomize.py, vc_swap_mac.py, mark_asr_log): date time [pid=N] script [tag] note.
-# Lines written before 2026-12-19's review have no pid. The script name may have spaces: the tag is the anchor.
-ASR_LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?:pid=\d+ )?(.+?) (\[(asr|film_mac)\].*)$")
+# One asr.log line (film_mac_site/sitecustomize.py, vc_swap_mac.py, mark_asr_log): date time [pid=N] [run=N] script
+# [tag] note. run = the pid of the film_mac.py that started the script (ASR_RUN_ENV). Lines written before 2026-12-19's
+# review have no pid, those before 2026-12-26 no run. The script name may have spaces: the tag is the anchor.
+ASR_LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?:pid=(\d+) )?(?:run=(\d+) )?(.+?) (\[(asr|film_mac)\].*)$")
+ASR_RUN_ENV = "FILM_MAC_ASR_RUN"
 ASR_DETAIL_MAX = 20   # lines other than fallbacks shown in a report; fallback lines are always all shown
 
 
-def asr_log_lines(folder: Path) -> list[tuple[str, str, str, str]]:
-    """(time, script, tag, note) for every readable line of out/review/qa/asr.log; [] when there is none."""
+class AsrLine(NamedTuple):
+    time: str
+    script: str
+    tag: str
+    note: str
+    pid: str
+    run: str
+
+
+def asr_log_lines(folder: Path) -> list[AsrLine]:
+    """Every readable line of out/review/qa/asr.log; [] when there is none."""
     try:
         # split on "\n" only: splitlines() would also cut a line at \f, \x1d, \x85, \u2028 ... inside an error message
         raw = (folder / "out" / "review" / "qa" / ASR_LOG).read_text(encoding="utf-8", errors="replace").split("\n")
@@ -7851,8 +7964,15 @@ def asr_log_lines(folder: Path) -> list[tuple[str, str, str, str]]:
     for line in raw:
         m = ASR_LOG_LINE.match(line)
         if m:
-            out.append((m.group(1), m.group(2), m.group(4), m.group(3)))
+            out.append(AsrLine(m.group(1), m.group(4), m.group(6), m.group(5), m.group(2) or "", m.group(3) or ""))
     return out
+
+
+def own_mark(lines: list[AsrLine]) -> int | None:
+    """Index of the mark this process wrote; the last mark of anyone when it wrote none; None without any."""
+    marks = [i for i, x in enumerate(lines) if x.tag == "film_mac"]
+    mine = [i for i in marks if lines[i].pid == str(os.getpid())]
+    return (mine or marks)[-1] if marks else None
 
 
 def mark_asr_log(folder: Path, what: str) -> None:
@@ -7868,26 +7988,31 @@ def mark_asr_log(folder: Path, what: str) -> None:
 
 
 def asr_mark(folder: Path) -> str | None:
-    """The last run/qa mark ("<time> <what>"), or None."""
-    marks = [f"{t} {note[len('[film_mac] '):]}" for t, _s, tag, note in asr_log_lines(folder) if tag == "film_mac"]
-    return marks[-1] if marks else None
+    """This run's run/qa mark ("<time> <what>"), see own_mark, or None."""
+    lines = asr_log_lines(folder)
+    i = own_mark(lines)
+    return None if i is None else f"{lines[i].time} {lines[i].note[len('[film_mac] '):]}"
 
 
 def asr_engines(folder: Path, current: bool = False) -> tuple[dict, list[str]]:
     """From out/review/qa/asr.log: how many times each engine was chosen ({"whisperx": n, "faster-whisper": n,
     "fallback": n}) and one line per distinct choice ("<script> <note> ×n", first seen first; the pid and the time are
-    left out so the same choice groups). current=True: only the lines after the last run/qa mark. Empty when no log."""
+    left out so the same choice groups). current=True: only the lines after this run's own mark (own_mark), without
+    those another gate of the same film wrote meanwhile (2026-12-26: songs started while audio was still running, and
+    the audio report said "gate=songs, WhisperX 0"). Empty when no log."""
     lines = asr_log_lines(folder)
     if not lines and not (folder / "out" / "review" / "qa" / ASR_LOG).exists():
         return {}, []
     if current:
-        marks = [i for i, (_t, _s, tag, _n) in enumerate(lines) if tag == "film_mac"]
-        lines = lines[marks[-1] + 1:] if marks else lines
+        i = own_mark(lines)
+        if i is not None:
+            lines = [x for x in lines[i + 1:] if x.run in ("", lines[i].pid)]
     counts = {"whisperx": 0, "faster-whisper": 0, "fallback": 0}
     seen: dict[str, int] = {}
-    for _t, script, tag, note in lines:
-        if tag != "asr":
+    for x in lines:
+        if x.tag != "asr":
             continue
+        script, note = x.script, x.note
         if "fallback=" in note:
             counts["fallback"] += 1
         elif "engine=whisperx" in note:
@@ -7914,7 +8039,7 @@ def md_code(text: str) -> str:
 
 
 def asr_section(folder: Path) -> list[str]:
-    """The report's 〈聽寫引擎〉 lines: this run (since the last run/qa mark) and the film so far; every fallback line
+    """The report's 〈聽寫引擎〉 lines: this run (since its own run/qa mark) and the film so far; every fallback line
     first and never cut, the other choices up to ASR_DETAIL_MAX."""
     counts, detail = asr_engines(folder)
     if not detail:
@@ -7939,8 +8064,9 @@ def write_report(folder: Path, kind: str, gate: str, results: list[Result]) -> P
     lines = [f"# 自審：{gate}（{kind}）", "", human_note(kind, gate), "",
              "上游的檢查工具原封不動執行；每支的完整輸出在同資料夾的 <名稱>.txt。", "",
              "| 檢查 | 結果 | 摘要 | 鏡頭／檔案 |", "|:--|:--|:--|:--|"]
-    for x in results:
-        lines.append(f"| {x.name} | {label[x.verdict]} | {x.summary} | {'、'.join(x.items[:30])} |")
+    for x in results:   # a tool's own "pass|reject" would open a fifth column
+        cells = (x.name, label[x.verdict], x.summary, "、".join(x.items[:30]))
+        lines.append("| " + " | ".join(c.replace("|", "｜").replace("\n", " ") for c in cells) + " |")
     lines += ["", "重跑一支：" + "；".join(sorted({x.cmd for x in results if x.cmd}))]
     lines += asr_section(folder)
     dst = folder / "out" / "review" / "qa" / f"{gate}.md"
@@ -8374,12 +8500,16 @@ def start_server(root: Path) -> subprocess.Popen:
     proc = subprocess.Popen([str(root / "venv" / "bin" / "python"), str(root / "ComfyUI" / "main.py"), "--listen",
                              "127.0.0.1", "--port", str(PORT), "--disable-auto-launch"], cwd=root, env=env,
                             stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-    for _ in range(180):
-        if server_up():
-            return proc
-        if proc.poll() is not None:
-            break
-        time.sleep(2)
+    try:
+        for _ in range(180):
+            if server_up():
+                return proc
+            if proc.poll() is not None:
+                break
+            time.sleep(2)
+    except BaseException:   # stopped while waiting: the caller never gets the process, so end it here
+        proc.terminate()
+        raise
     proc.terminate()
     sys.exit(f"STOP：ComfyUI 沒有啟動，看 {root / 'comfy_server.log'}")
 
@@ -8556,6 +8686,11 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+    import shared_files
+    sys.dont_write_bytecode = _bytecode
+    shared_files.start_cli(default_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_LOCAL_PY_8BE0557B0B
 
@@ -8596,7 +8731,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import h3_local  # noqa: E402  (server start/stop and the default MEDIA_KIT_HOME)
+import shared_files  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 GGUF_UNET = {"ref2va": "minimax_h3_ref2va_pruned-Q8_0.gguf", "fl2va": "minimax_h3_fl2va_pruned-Q8_0.gguf"}
 GGUF_CLIP = "qwen3vl_32b_minimax_h3-Q4_K_M.gguf"
@@ -8695,7 +8833,9 @@ def main() -> int:
         if os.environ.get("MEDIA_KIT_H3_CHILD") == "1":   # never loop
             print(f"STOP：換到 H3 的 Python 之後仍不在它的環境（sys.prefix={sys.prefix}）；重裝 media_kit.py install h3local。")
             return 1
-        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]],
+        # -I also ignores PYTHONDONTWRITEBYTECODE and PYTHONPYCACHEPREFIX: say again where compiled modules go
+        return subprocess.call([str(venv_py), "-I", "-X", f"pycache_prefix={shared_files.bytecode_dir(home)}",
+                                str(Path(__file__).resolve()), *sys.argv[1:]],
                                env={**os.environ, "MEDIA_KIT_H3_CHILD": "1"})
     os.environ.pop("MEDIA_KIT_H3_CHILD", None)   # checked: not passed on to the tool and what it starts
     if sys.argv[1] == "--list":
@@ -8729,6 +8869,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    shared_files.start_cli(h3_local.default_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_UPSTREAM_PY_96A129E5AD
 
@@ -8778,7 +8919,10 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import shared_files  # noqa: E402
 import tool_eval_gate  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 API = "https://api.kie.ai/api/v1"
 UA = "Mozilla/5.0"
@@ -8983,18 +9127,30 @@ def evaluation_gate(args: argparse.Namespace, starts: list[Path], what: str,
     return stop, str(path) if path else ""
 
 
+def text_file(option: str, value: str) -> str:
+    """The text of the file an option names. Words given in place of a file stop here: taken as they are, a mistyped
+    file name would be sent, and paid for, as the style or the lyrics."""
+    path = Path(value).expanduser()
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise SystemExit(f"STOP：{option} 的 {path} 不是 UTF-8 文字檔")
+    except OSError:
+        raise SystemExit(f"STOP：{option} 要給文字檔的路徑，讀不到「{value[:80]}」；直接寫內容不行，先存成 UTF-8 文字檔再給")
+
+
 def cmd_submit(args: argparse.Namespace) -> int:
     tag = checked_tag(args.tag)
     task_file = Path(args.out) / f"kie_task_{tag}.json"
     if task_file.exists():
         raise SystemExit(f"{task_file} 已存在；換一個 --tag，避免蓋掉之前的任務紀錄")
-    lyrics = Path(args.lyrics).read_text(encoding="utf-8").strip()
-    style = " ".join(Path(args.style).read_text(encoding="utf-8").split())
+    lyrics = text_file("--lyrics", args.lyrics).strip()
+    style = " ".join(text_file("--style", args.style).split())
     if len(style) > STYLE_LIMIT:
         raise SystemExit(f"風格描述 {len(style)} 字元，超過 Suno 上限 {STYLE_LIMIT}")
     if not lyrics:
         raise SystemExit("歌詞檔是空的")
-    negative = " ".join(Path(args.negative).read_text(encoding="utf-8").split()) if args.negative else ""
+    negative = " ".join(text_file("--negative", args.negative).split()) if args.negative else ""
     task_input = {
         "custom_mode": True, "instrumental": False, "model": args.model, "title": args.title,
         "lyrics": lyrics, "style": style, "negative_tags": negative,
@@ -9192,6 +9348,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    shared_files.bytecode_outside(shared_files.kit_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KIE_SUNO_PY_F12DD61D71
 
@@ -9251,8 +9408,11 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import kie_suno  # noqa: E402  (key location and the JSON caller, shared with the Suno route)
+import shared_files  # noqa: E402
 import tool_eval_gate  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 API = kie_suno.API
 UPLOAD_URL = "https://kieai.redpandaai.co/api/file-stream-upload"
@@ -9628,6 +9788,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    shared_files.bytecode_outside(shared_files.kit_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KIE_VIDEO_PY_AFE60C7001
 
@@ -9774,20 +9935,33 @@ Standard library only.
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import hashlib
+import http.client
 import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import shared_files  # noqa: E402
+sys.dont_write_bytecode = _bytecode
+
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_PLAN, EXIT_MISMATCH = 0, 1, 2, 3, 9
 CHUNK = 256 * 1024
+# everything a broken connection can raise: http.client's errors are no OSErrors, and a reset while the body is being
+# read is no URLError (2026-12-26: one dropped connection ended a whole build or sync with a traceback)
+NET_ERRORS = (OSError, http.client.HTTPException)     # URLError and time-outs are OSErrors
 
 
 class LibError(Exception):
@@ -9804,13 +9978,112 @@ def today() -> str:
     return _dt.date.today().isoformat()
 
 
+def local_path(text: str) -> Path:
+    """A path given on the command line or in the environment, absolute: what is worked out from it (the imports
+    folder two levels up) must not depend on the current folder."""
+    return Path(os.path.abspath(Path(text).expanduser()))
+
+
 def load_list(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except ValueError as e:                      # cut off, empty, not UTF-8: say which file, never rewrite it
+        raise LibError(f"{path} 讀不出來（{e}）：雲端硬碟可能同步到一半，或檔案壞了；先還原這個檔再跑") from None
     if not isinstance(data, list):
         raise LibError(f"{path} 不是清單格式")
+    for n, row in enumerate(data, 1):
+        if not isinstance(row, dict):
+            raise LibError(f"{path} 第 {n} 列不是物件（{str(row)[:40]!r}）；先修好這個檔再跑")
     return data
+
+
+def split_rows(items: list[dict], ident) -> tuple[list[dict], list[str]]:
+    """(usable rows, one message per row that lacks its category or file): one bad row must not stop the others."""
+    good, bad = [], []
+    for n, i in enumerate(items, 1):
+        lack = [k for k in ("category", "file") if not isinstance(i.get(k), str) or not i[k]]
+        if lack:
+            bad.append(f"第 {n} 列（{ident(i) or i.get('title') or '沒有編號'}）缺 {'、'.join(lack)}")
+        else:
+            good.append(i)
+    return good, bad
+
+
+def need_list(path: Path) -> list[dict]:
+    """The list, or LibError when its file is not there: sync and verify must not call a library that was never
+    found (a mistyped path, a cloud drive still syncing) complete."""
+    if not path.exists():
+        raise LibError(f"找不到清單：{path}（雲端硬碟可能還沒同步完，或這個庫還沒收過素材）")
+    return load_list(path)
+
+
+def load_wishlist(path: Path) -> list[dict]:
+    """The wishlist rows, checked before anything is searched: the file is there and every row has a category, a
+    query and a whole-number count."""
+    if not path.is_file():
+        raise LibError(f"找不到願望清單：{path}")
+    rows = load_list(path)
+    for n, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            raise LibError(f"願望清單第 {n} 列格式不對：{path}")
+        lack = [k for k in ("category", "query") if not str(row.get(k) or "").strip()]
+        if lack:
+            raise LibError(f"願望清單第 {n} 列缺 {'、'.join(lack)}：{path}")
+        count = row.get("count", 1)
+        if isinstance(count, bool) or not isinstance(count, int):
+            raise LibError(f"願望清單第 {n} 列的 count 要是整數（現在是 {count!r}）：{path}")
+    return rows
+
+
+def list_lock(path: Path, home: Path):
+    """One run at a time changes this list. The lock file is in $MEDIA_KIT_HOME/locks (this machine), never beside the
+    list on the synced drive: it cannot hold back a second computer writing the same list."""
+    key = hashlib.sha256(os.path.realpath(path).encode("utf-8")).hexdigest()[:12]
+    return shared_files.locked(home / "locks" / f"{path.parent.name}-{key}", what=f"清單 {path}")
+
+
+def change_list(path: Path, home: Path, change) -> list[dict]:
+    """Read the list, let change(items) return the new one (None = as it was), write it: under the lock, from what is
+    on disk now, not from what this run read before a long download (2026-12-26: apply wrote its old copy back; eight
+    imports at once kept five). Returns the list."""
+    with list_lock(path, home):
+        items = load_list(path)
+        new = change(items)
+        if new is None:
+            return items
+        save_json(path, new)
+        return new
+
+
+def add_items(path: Path, home: Path, new: list[dict], ident) -> list[dict]:
+    """Append entries whose id the list does not have yet. Returns the list."""
+    def change(items: list[dict]) -> list[dict] | None:
+        have = {ident(i) for i in items}
+        fresh = []
+        for i in new:
+            if ident(i) not in have:
+                have.add(ident(i))
+                fresh.append(i)
+        return items + fresh if fresh else None
+
+    return change_list(path, home, change)
+
+
+def with_catalog(run, manifest: Path, home: Path, rebuild) -> int:
+    """Run a command, then rebuild CATALOG.md only when the list really changed: a plan without --yes or a refused
+    command leaves the shared folder alone. Also when the command stops halfway with part of it saved."""
+    def stamp():
+        return sha256_file(manifest) if manifest.exists() else None
+
+    before = stamp()
+    try:
+        return run()
+    finally:
+        if stamp() not in (None, before):
+            with list_lock(manifest, home):          # so the last catalogue written is of the last list written
+                print(f"完整清單：{rebuild(manifest)}")
 
 
 def save_json(path: Path, data) -> None:
@@ -9927,13 +10200,31 @@ def _open(url: str, agent: str, *, method: str = "GET", allowed: set[str] | None
     return opener.open(req, timeout=timeout), policy
 
 
+def played_secs(path: Path) -> float | None:
+    """Seconds of sound (or picture) really in the file, counted packet by packet: the header of a file cut short still
+    names the full length. None without ffprobe."""
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return None
+    for stream in ("a:0", "v:0"):
+        try:
+            out = subprocess.run([exe, "-v", "error", "-select_streams", stream, "-show_entries", "packet=duration_time",
+                                  "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=120).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        secs = [float(x) for x in re.findall(r"\d+\.\d+", out)]
+        if secs:
+            return sum(secs)
+    return 0.0
+
+
 def head(url: str, agent: str, *, allowed: set[str] | None = None, timeout: float = 30) -> dict:
     """Resolve redirects with HEAD, nothing downloaded: {"final_url", "hosts", "size", "type"}."""
     try:
         resp, policy = _open(url, agent, method="HEAD", allowed=allowed, timeout=timeout)
     except urllib.error.HTTPError as e:
         raise LibError(f"檔案主機回 HTTP {e.code}：{host_of(url)}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except NET_ERRORS as e:
         raise LibError(f"連不上檔案主機 {host_of(url)}：{getattr(e, 'reason', e)}") from None
     with resp:
         length = (resp.headers.get("Content-Length") or "").strip()
@@ -9944,9 +10235,12 @@ def head(url: str, agent: str, *, allowed: set[str] | None = None, timeout: floa
 
 
 def fetch(url: str, dest: Path, agent: str, *, allowed: set[str], max_bytes: int, expect_bytes: int | None = None,
-          check=None, timeout: float = 120) -> tuple[int, str]:
+          expect_sha256: str | None = None, expect_secs: float | None = None, slack: float = 0.5, check=None,
+          timeout: float = 120) -> tuple[int, str]:
     """Download to a temp file beside dest, refuse redirects outside `allowed`, stop past max_bytes, compare the
-    size with expect_bytes, run check(tmp_path) -> error text or None, then move it in place.
+    size with the server's Content-Length (a connection closed early looks like the end of the file) and with
+    expect_bytes, the content with expect_sha256; when the server names no size, the seconds really in the file with
+    expect_secs (less `slack` or 5 %). Then run check(tmp_path) -> error text or None and move it in place.
     Returns (size, sha256)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".dl-", suffix=dest.suffix)
@@ -9956,19 +10250,33 @@ def fetch(url: str, dest: Path, agent: str, *, allowed: set[str], max_bytes: int
             resp, _ = _open(url, agent, allowed=allowed, timeout=timeout)
         except urllib.error.HTTPError as e:
             raise LibError(f"下載失敗（HTTP {e.code}）：{host_of(url)}") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
+        except NET_ERRORS as e:
             raise LibError(f"下載失敗：{getattr(e, 'reason', e)}") from None
         size = 0
         h = hashlib.sha256()
-        with resp, out as f:
-            for block in iter(lambda: resp.read(CHUNK), b""):
-                size += len(block)
-                if size > max_bytes:
-                    raise LibError(f"檔案超過上限 {fmt_mb(max_bytes)}，停下")
-                h.update(block)
-                f.write(block)
+        length = (resp.headers.get("Content-Length") or "").strip()
+        try:
+            with resp, out as f:
+                for block in iter(lambda: resp.read(CHUNK), b""):
+                    size += len(block)
+                    if size > max_bytes:
+                        raise LibError(f"檔案超過上限 {fmt_mb(max_bytes)}，停下")
+                    h.update(block)
+                    f.write(block)
+        except NET_ERRORS as e:
+            raise LibError(f"下載到一半中斷（收到 {size} bytes）：{e}") from None
+        if length.isdigit() and size < int(length):
+            raise LibError(f"下載不完整：收到 {size} bytes，主機說是 {length} bytes；連線中途斷了，再跑一次")
+        if not length.isdigit() and not expect_bytes and expect_secs:
+            got = played_secs(Path(tmp))
+            if got is None:
+                print("  ⚠ 主機沒給檔案大小，這台也沒有 ffprobe：沒辦法確認有沒有下載完整，請試聽或試看")
+            elif got < expect_secs - max(slack, 0.05 * expect_secs):
+                raise LibError(f"下載不完整：主機沒給檔案大小，內容只有 {got:.1f} 秒，來源說 {expect_secs:.1f} 秒；再跑一次")
         if expect_bytes and size != expect_bytes:
             raise Mismatch(f"收到 {size} bytes，計畫是 {expect_bytes} bytes：檔案變了，重新列計畫")
+        if expect_sha256 and h.hexdigest() != expect_sha256:
+            raise LibError("下載到的內容和清單記的 sha256 不同（來源換過檔），不收")
         if check:
             why = check(Path(tmp))
             if why:
@@ -9997,7 +10305,7 @@ def api_json(url: str, agent: str, *, headers: dict | None = None, what: str = "
         if e.code == 404:
             raise FileNotFoundError(url) from None
         raise LibError(f"{what}回 HTTP {e.code}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except NET_ERRORS as e:
         raise LibError(f"連不到{what}：{getattr(e, 'reason', e)}") from None
     if len(body) > max_bytes:
         raise LibError(f"{what}的回應太大，不處理")
@@ -10112,21 +10420,59 @@ def _cell(v) -> str:
     return str(v if v is not None else "").replace("|", "／").replace("\n", " ").strip()
 
 
-def pick_ids(rows: list, ids: list[str], ident) -> tuple[list, list[str]]:
-    """The (path, item) rows named by `ids`, and one message per id that names none. An id is the library's own id
-    (the 編號 column of CATALOG.md: an Openverse UUID, fs<number>, a Freesound or Pexels number, imp…), case ignored;
-    a Freesound number also works without its fs; a unique prefix of 6 or more characters is enough. A prefix that
-    fits several rows is reported, never guessed."""
-    def forms(text: str) -> set[str]:
-        text = text.lower()
-        return {text, text[2:]} if text.startswith("fs") and text[2:].isdigit() else {text}
+def exact_rows(rows: list, want: str, ident, item=lambda r: r) -> list:
+    """The rows whose id is `want`: the library's own id (the 編號 column of CATALOG.md), case ignored; a Freesound
+    number also works without its fs."""
+    w = (want or "").strip().lower()
 
+    def forms(text: str) -> set[str]:
+        return {text, text[2:]} if re.fullmatch(r"fs\d+", text) else {text}
+
+    return [r for r in rows if w and w in forms(ident(item(r)).lower())]
+
+
+def find_rows(rows: list, want: str, ident, item=lambda r: r) -> list:
+    """The rows an id names, looked for in this order:
+    1. exactly this id (exact_rows). A bare number is a Freesound or Pexels number first.
+    2. only when there is none: the start (6 characters or more) of an Openverse UUID or of imp…. A bare number may be
+       the start of a UUID (15 of 438 in the list begin with six digits), fs<number> never: the start of a Freesound
+       or Pexels number is another sound's number (2026-12-26: fs3220, not in the list, would have removed fs322030).
+    More than one row from step 2 means it is not clear: the caller refuses. A single one is shown by its full id.
+    `remove` takes step 1 only."""
+    exact = exact_rows(rows, want, ident, item)
+    w = (want or "").strip().lower()
+    if exact or len(w) < 6:
+        return exact
+    return [r for r in rows if re.match(r"[0-9a-f]{8}-|imp", ident(item(r)).lower())
+            and ident(item(r)).lower().startswith(w)]
+
+
+def strays(folder: Path, items: list[dict]) -> list[str]:
+    """Files in a library's category folders that the list does not name: a run ended between storing a file and
+    listing it, or somebody put a file there. verify names them; nothing deletes them."""
+    known = {str(i[k]) for i in items for k in ("file", "thumb") if i.get(k)}
+    found = (p.relative_to(folder).as_posix() for p in folder.glob("*/*")
+             if p.is_file() and not p.name.startswith(".")) if folder.exists() else ()
+    known = {unicodedata.normalize("NFC", k) for k in known}
+    return sorted(f for f in found if unicodedata.normalize("NFC", f) not in known)
+
+
+def show_strays(folder: Path, items: list[dict]) -> None:
+    extra = strays(folder, items)
+    if extra:
+        print(f"△ 清單外的檔 {len(extra)} 個（多半是下載完、還沒記進清單就被停掉；要用就重新收，不要的自己移走，這裡不刪）：")
+        for f in extra[:20]:
+            print(f"    {folder / f}")
+        if len(extra) > 20:
+            print(f"    …還有 {len(extra) - 20} 個")
+
+
+def pick_ids(rows: list, ids: list[str], ident) -> tuple[list, list[str]]:
+    """The (path, item) rows named by `ids` (find_rows), and one message per id that names none. A start that fits
+    several rows is reported, never guessed."""
     chosen, taken, problems = [], set(), []
     for want in ids:
-        w = want.strip().lower()
-        hits = [r for r in rows if w in forms(ident(r[1]))]
-        if not hits and len(w) >= 6:
-            hits = [r for r in rows if any(f.startswith(w) for f in forms(ident(r[1])))]
+        hits = find_rows(rows, want, ident, item=lambda r: r[1])
         if not hits:
             problems.append(f"{want}：清單裡沒有這個編號")
         elif len(hits) > 1:
@@ -10160,10 +10506,7 @@ def write_catalog(path: Path, *, title: str, intro: list[str], items: list[dict]
                 "| " + " | ".join(h for h, _ in columns) + " |",
                 "| " + " | ".join(":--" for _ in columns) + " |"]
         out += ["| " + " | ".join(_cell(fn(i)) for _, fn in columns) + " |" for i in rows]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".md.tmp")
-    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    shared_files.write_shared(path, "\n".join(out) + "\n")
     return path
 
 
@@ -10236,10 +10579,25 @@ def imports_dir(manifest: Path, kind: str) -> Path:
 
 
 def _copy(src: Path, dest: Path) -> None:
+    """Under a name of its own first: two runs restoring the same file must not take each other's half copy."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(f".imp-{dest.name}")
-    shutil.copyfile(src, tmp)
-    os.replace(tmp, dest)
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".imp-", suffix=dest.suffix)
+    os.close(fd)
+    try:
+        shutil.copyfile(src, tmp)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def clean_temps(folder: Path) -> None:
+    """Drop this toolkit's own temporary files that a killed run left in a library folder more than an hour ago."""
+    for p in folder.rglob(".*") if folder.exists() else []:
+        if p.name.startswith((".dl-", ".imp-", ".sfx-")) and p.is_file() and shared_files.stale(p):
+            with contextlib.suppress(OSError):
+                p.unlink()
 
 
 def import_copy(src: Path, rel: str, *, kind: str, manifest: Path, lib_root: Path) -> None:
@@ -10341,6 +10699,10 @@ for _stream in (sys.stdout, sys.stderr):
 
 SKILL_VERSION = "0.1.0"
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import shared_files  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 STATE_FILE = "install-state.json"
 SFX_REPO = "https://github.com/mathruffian-dot/shanshiba-workflow-32gvram-64gram.git"
 BREEZY_REPO = "https://github.com/mtkresearch/BreezyVoice"
@@ -10553,15 +10915,49 @@ def dir_size_gb(path: Path) -> float:
 
 def load_state(home: Path) -> dict:
     f = home / STATE_FILE
-    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if not f.exists():
+        return {}
+    try:
+        state = json.loads(f.read_text(encoding="utf-8"))
+        why = "" if isinstance(state, dict) else "最外層不是物件"
+    except ValueError as err:
+        why = str(err)
+    if why:
+        raise SystemExit(f"STOP：安裝紀錄 {f} 讀不出來（{why}）。把它移到別處再跑；裝好的元件還在，"
+                         "重跑 media_kit.py install <元件> 會補回紀錄。")
+    return state
+
+
+def change_state(home: Path, change) -> None:
+    """Read install-state.json, let change(state) edit it, write it back when it says so (returns True): one install at
+    a time, and in one step, so installs running together keep each other's records and `status` never reads half."""
+    f = home / STATE_FILE
+    try:
+        with shared_files.locked(f):
+            _change_state(home, f, change)
+    except shared_files.LockBusy as err:
+        raise SystemExit(f"STOP：{err}。元件的檔案都在，重跑同一個 install 指令就會補上紀錄。")
+
+
+def _change_state(home: Path, f: Path, change) -> None:
+    try:
+        state = load_state(home)
+    except SystemExit as err:   # an install that just finished is recorded all the same; the broken file is kept
+        aside = f.with_name(f"{STATE_FILE}.broken-{dt.datetime.now():%Y%m%d-%H%M%S}")
+        os.replace(f, aside)
+        print(f"{err}\n這次先把它改名成 {aside.name}，重新開始記錄。", flush=True)
+        state = {}
+    if change(state):
+        shared_files.write_shared(f, json.dumps(state, ensure_ascii=False, indent=2))
 
 
 def save_state(home: Path, component: str, info: dict) -> None:
-    state = load_state(home)
-    state.setdefault("skill_version", SKILL_VERSION)
-    state[component] = {**info, "installed_at": dt.datetime.now().isoformat(timespec="seconds")}
-    home.mkdir(parents=True, exist_ok=True)
-    (home / STATE_FILE).write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    def change(state: dict) -> bool:
+        state.setdefault("skill_version", SKILL_VERSION)
+        state[component] = {**info, "installed_at": dt.datetime.now().isoformat(timespec="seconds")}
+        return True
+
+    change_state(home, change)
 
 
 def sha256_of(path: Path) -> str:
@@ -10806,10 +11202,14 @@ def begin_smoke(home: Path, component: str, sample: Path) -> None:
     """Remove the previous smoke output (the runners skip an existing take; a smoke test must come from this install)
     and the record that it passed, so a failed smoke test leaves the component not installed."""
     sample.unlink(missing_ok=True)
-    state = load_state(home)
-    if "smoke" in state.get(component, {}):
+
+    def change(state: dict) -> bool:
+        if "smoke" not in state.get(component, {}):
+            return False
         del state[component]["smoke"]
-        (home / STATE_FILE).write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        return True
+
+    change_state(home, change)
 
 
 # ---------------------------------------------------------------- installers
@@ -11348,11 +11748,7 @@ def install_h3local(home: Path, dry: bool) -> dict:
     for repo, f, d in H3_FILES:
         step([py, "-c", f"from huggingface_hub import hf_hub_download as h; h({repo!r}, {f!r}, local_dir={str(models)!r})"])
         if d:
-            link = comfy / "models" / d / Path(f).name
-            link.parent.mkdir(parents=True, exist_ok=True)
-            if link.is_symlink() or link.exists():
-                link.unlink()
-            link.symlink_to(models / f)
+            shared_files.link_to(comfy / "models" / d / Path(f).name, models / f, over_file=True)
     dst = comfy / "models" / "loras" / H3_DMAD_COMFY
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -11451,18 +11847,11 @@ def install_h3extras(home: Path, dry: bool, comp: str) -> dict:
     for it in todo:
         dst = models / it["sub"] / it["name"]
         fetch(it["urls"], dst, it["size"], it["sha256"])
-        link = comfy / "models" / it["sub"] / it["name"]
-        link.parent.mkdir(parents=True, exist_ok=True)
-        if link.is_symlink():
-            link.unlink()
-        link.symlink_to(dst)
+        shared_files.link_to(comfy / "models" / it["sub"] / it["name"], dst)
     info = {"files": len(items)}
     if comp == "h3motion":   # upstream's own 62-line node (MIT): one fixed colour per tracked person (--colors)
-        node = comfy / "custom_nodes" / "whitemodel_color"
-        if node.is_symlink():
-            node.unlink()
-        if not node.exists():
-            node.symlink_to(root / "upstream" / "setup" / "comfy_nodes" / "whitemodel_color")
+        shared_files.link_to(comfy / "custom_nodes" / "whitemodel_color",
+                             root / "upstream" / "setup" / "comfy_nodes" / "whitemodel_color")
     if comp == "h3facerefine":
         nodes, py = comfy / "custom_nodes", venv_python(root / "venv")
         repo, commit = h3x_node(home, "ComfyUI-H3-FaceRefine") or (None, None)
@@ -11793,6 +12182,10 @@ def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: 
             if done.returncode == 3:   # codex_image printed the ASK line: switching engines is the user's call
                 print(f"[dataset] 停在 {png.name}：換生圖引擎前先問使用者，同意後加 --engines 接著跑（已畫好的不會重畫）。")
                 return 3
+            if done.returncode == 5:   # codex_image's UNSAVED: drawn, and its path printed above; the next one would fail too
+                print(f"STOP：[dataset] {png.name} 已經畫好、只是存不進去：照上面那行排除原因，把原圖轉存成 {png}，"
+                      "再重跑同一個指令（已有的不會重畫）；不用換引擎。", flush=True)
+                return 5
             if done.returncode != 0 or not png.exists():
                 bad += 1
                 print(f"[dataset] {png.name} 沒畫出來", flush=True)
@@ -12020,13 +12413,18 @@ def sfx_pool(home: Path) -> list[tuple[str, Path, dict]]:
     import sfx_library
     pool = [("常用", path, item) for path, item in sfx_library.entries(home)]
     manifest = home / "sfx" / "manifest.json"
-    if manifest.exists():
-        pool += [("錄音", home / "sfx" / i["file"], i) for i in json.loads(manifest.read_text(encoding="utf-8"))]
+    pool += [("錄音", home / "sfx" / i["file"], i) for i in sfx_library.lc.split_rows(sfx_library.lc.load_list(manifest),
+                                                                                      sfx_library.sid)[0]]
     return pool
 
 
 def cmd_sfx(args: argparse.Namespace) -> int:
-    pool = sfx_pool(args.home)
+    import library_common as lc
+    try:
+        pool = sfx_pool(args.home)
+    except lc.LibError as err:
+        print(f"錯誤：{err}")
+        return 1
     if not pool:
         print("音效庫還沒裝：media_kit.py install sfx（CC0 錄音）；常用音效庫用 media_kit.py sfxlib sync")
         return 1
@@ -12047,7 +12445,6 @@ def cmd_sfx(args: argparse.Namespace) -> int:
         return {c for c in inside if len(c) == max(map(len, inside))} if inside else set()
 
     in_word = {w: named(w) for w in words}
-    import library_common as lc
     hits = []
     for label, path, i in pool:
         hay = " ".join(str(i.get(k, "")) for k in ("category", "file", "title", "note", "query")).lower()
@@ -12399,13 +12796,23 @@ def ace_start(home: Path, lm: str) -> int:
     with open(log, "w", encoding="utf-8") as lf:
         proc = subprocess.Popen([str(venv_bin(code / ".venv", "acestep-api")), "--host", ACE_HOST, "--port", str(ACE_PORT)],
                                 cwd=str(code), env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
-    (root / "server.pid").write_text(str(proc.pid))
-    for _ in range(150):
-        if proc.poll() is not None:
-            raise SystemExit(f"STOP：ACE-Step 伺服器沒有起來（exit {proc.returncode}）；看 {log}")
-        if ace_health():
-            return proc.pid
-        time.sleep(2)
+    try:
+        (root / "server.pid").write_text(str(proc.pid))
+        for _ in range(150):
+            if proc.poll() is not None:
+                raise SystemExit(f"STOP：ACE-Step 伺服器沒有起來（exit {proc.returncode}）；看 {log}")
+            if ace_health():
+                return proc.pid
+            time.sleep(2)
+    except KeyboardInterrupt:   # it runs in a session of its own: Ctrl-C in this terminal does not reach it
+        import signal
+        for sig in (signal.SIGTERM, signal.SIGKILL):   # the whole group, as ace_stop does: it has workers of its own
+            with contextlib.suppress(OSError):
+                os.killpg(proc.pid, sig)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=10)
+        (root / "server.pid").unlink(missing_ok=True)
+        raise
     ace_stop(home)
     raise SystemExit(f"STOP：ACE-Step 伺服器 5 分鐘內沒有回應；看 {log}")
 
@@ -12982,6 +13389,10 @@ def main(argv: list[str] | None = None) -> int:
     at = 2 if raw[:1] == ["--home"] else 1 if raw[:1] and raw[0].startswith("--home=") else 0
     if raw[at:at + 1] == ["music"]:   # pass -h / --help through too; argparse would stop at them
         return cmd_music(argparse.Namespace(rest=raw[at + 1:]))
+    libraries = {"sfxlib": cmd_sfxlib, "bgmlib": cmd_bgmlib, "brolllib": cmd_brolllib}
+    if raw[at:at + 1] and raw[at] in libraries:   # the same for --help and --manifest
+        home = Path(raw[1] if at == 2 else raw[0].split("=", 1)[1]) if at else default_home()
+        return libraries[raw[at]](argparse.Namespace(rest=raw[at + 1:], home=home))
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -13143,6 +13554,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    shared_files.start_cli(default_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MEDIA_KIT_PY_144A7BD3F4
 
@@ -13198,8 +13610,10 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 from breezyvoice_tts import spell_int  # noqa: E402  (stdlib-only at import time)
 import pron_rules  # noqa: E402  (stdlib only)
+sys.dont_write_bytecode = _bytecode
 
 _converter = None
 FRAGMENT_CHARS = 50   # upstream ComfyUI node: 50 for clone and built-in voices (24 only for voice design)
@@ -14376,7 +14790,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import tool_eval_gate  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -17214,7 +17630,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17222,7 +17637,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import library_common as lc  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 SYNC_ROOT = HERE.parents[2]
 DEFAULT_MANIFEST = SYNC_ROOT / "knowledge" / "sfx-library" / "manifest.json"
 API_BASE = "https://freesound.org/apiv2"
@@ -17238,42 +17655,27 @@ SUBCATEGORY = {"Electronic / Design": "電子設計", "Objects / House appliance
                "Experimental": "實驗音效", "Animals": "動物", "Other mechanisms, engines, machines": "機械引擎",
                "Vehicles": "交通工具", "Urban": "城市環境", "Nature": "自然環境", "Domestic": "居家環境",
                "Industrial": "工業環境", "Other": "其他", "Synthetic / Artificial": "合成音", "Indoors": "室內環境"}
+MAX_BYTES = 30_000_000
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_PLAN = 0, 1, 2, 3
 
 
-class ApiError(Exception):
-    pass
+class ApiError(lc.LibError):
+    """A Freesound or download problem, already worded for the person."""
 
 
 # ---------------------------------------------------------------- paths and manifest
 
 def manifest_path(arg: str | None = None) -> Path:
-    if arg:
-        return Path(arg).expanduser()
     env = os.environ.get("MEDIA_KIT_SFX_MANIFEST", "").strip()
-    return Path(env).expanduser() if env else DEFAULT_MANIFEST
+    return lc.local_path(arg or env) if arg or env else DEFAULT_MANIFEST
 
 
 def audio_root(home: Path) -> Path:
     return home / "sfx-library"
 
 
-def load_manifest(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, list):
-        raise ValueError(f"{path} 不是清單格式")
-    return data
-
-
-def save_manifest(path: Path, items: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".manifest-", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=1)
-        f.write("\n")
-    os.replace(tmp, path)
+load_manifest = lc.load_list
+save_manifest = lc.save_json
 
 
 def rejected_path(manifest: Path) -> Path:
@@ -17298,9 +17700,10 @@ def licence_text(i: dict) -> str:
 
 
 def entries(home: Path, manifest: Path | None = None) -> list[tuple[Path, dict]]:
-    """(local file, item) for every listed sound; used by `media_kit.py sfx` to search this library too."""
+    """(local file, item) for every listed sound (rows without a file or category left out: verify and sync name
+    them); used by `media_kit.py sfx` to search this library too."""
     root = audio_root(home)
-    return [(root / i["file"], i) for i in load_manifest(manifest or manifest_path())]
+    return [(root / i["file"], i) for i in lc.split_rows(load_manifest(manifest or manifest_path()), sid)[0]]
 
 
 # ---------------------------------------------------------------- Freesound API
@@ -17335,9 +17738,9 @@ def api_get(path: str, params: dict, key: str, timeout: float = 30) -> dict:
             wait = e.headers.get("Retry-After", "?") if e.headers else "?"
             raise ApiError(f"Freesound 限流（HTTP 429），伺服器要求等 {wait} 秒；不要連續重打") from e
         raise ApiError(f"Freesound 回 HTTP {e.code}") from e
-    except (urllib.error.URLError, TimeoutError) as e:
+    except lc.NET_ERRORS as e:
         raise ApiError(f"連不到 Freesound：{getattr(e, 'reason', e)}") from e
-    except json.JSONDecodeError as e:
+    except ValueError as e:
         raise ApiError("Freesound 的回應不是 JSON") from e
 
 
@@ -17386,25 +17789,25 @@ def looks_like_mp3(head: bytes) -> bool:
     return head[:3] == b"ID3" or (len(head) > 1 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)
 
 
-def download(url: str, dest: Path, timeout: float = 60) -> int:
-    """Download to a temp file beside dest, check it is MP3, then move it in place. Returns its size."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": AGENT})
-    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".sfx-", suffix=".mp3")
+def mp3_check(path: Path) -> str | None:
+    size = path.stat().st_size
+    with open(path, "rb") as f:
+        head = f.read(4)
+    return None if size >= 1000 and looks_like_mp3(head) else f"下載到的不是 MP3（{size} bytes）"
+
+
+def download(url: str, dest: Path, timeout: float = 60, secs: float | None = None,
+             sha256: str | None = None) -> tuple[int, str]:
+    """Download to a temp file beside dest, check it is complete and MP3 (and the listed content, when its sha256 is
+    known), then move it in place. Returns its size and sha256. Redirects only to Freesound's own file hosts (or the
+    host the URL names)."""
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r, os.fdopen(fd, "wb") as f:
-            shutil.copyfileobj(r, f)
-        data = Path(tmp).read_bytes()[:4]
-        size = Path(tmp).stat().st_size
-        if size < 1000 or not looks_like_mp3(data):
-            raise ApiError(f"下載到的不是 MP3（{size} bytes）：{url}")
-        os.replace(tmp, dest)
-        return size
-    except urllib.error.URLError as e:
-        raise ApiError(f"下載失敗：{getattr(e, 'reason', e)}") from e
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+        return lc.fetch(url, dest, AGENT, allowed=set(PREVIEW_HOSTS) | {lc.host_of(url)}, max_bytes=MAX_BYTES,
+                        expect_sha256=sha256, expect_secs=secs, check=mp3_check, timeout=timeout)
+    except ApiError:
+        raise
+    except lc.LibError as e:
+        raise ApiError(f"{e}：{url}") from None
 
 
 def probe_secs(path: Path) -> float | None:
@@ -17483,18 +17886,18 @@ def describe(info: dict) -> str:
             f"{info.get('username')}｜下載 {info.get('num_downloads', '?')}｜評分 {info.get('avg_rating', '?')}")
 
 
-def add_one(info: dict, category: str, note: str, query: str, home: Path, items: list[dict]) -> dict:
+def add_one(info: dict, category: str, note: str, query: str, home: Path) -> dict:
+    """Download one sound; its entry for the list, which the caller adds with lc.add_items."""
     if not is_cc0(info.get("license")):
         raise ApiError(f"{info.get('id')} 不是 CC0（{info.get('license')}），不收")
     entry = make_entry(info, category, note, query)
     if not entry["preview_url"]:
         raise ApiError(f"{info.get('id')} 沒有可用的 HQ 預覽檔網址")
     dest = audio_root(home) / entry["file"]
-    entry["bytes"] = download(entry["preview_url"], dest)
+    entry["bytes"], entry["sha256"] = download(entry["preview_url"], dest, secs=entry["duration"] or None)
     secs = probe_secs(dest)
     if secs is not None:
         entry["duration"] = round(secs, 2)
-    items.append(entry)
     return entry
 
 
@@ -17545,8 +17948,8 @@ def cmd_add(a, home: Path) -> int:
     if not a.yes:
         print(f"會加入：{describe(info)}\n  分類 {category}｜說明 {a.note}\n確認後加 --yes。")
         return EXIT_PLAN
-    entry = add_one(info, category, a.note, "", home, items)
-    save_manifest(mpath, items)
+    entry = add_one(info, category, a.note, "", home)
+    lc.add_items(mpath, home, [entry], sid)
     print(f"已加入 {audio_root(home) / entry['file']}（{entry['bytes']} bytes）")
     return EXIT_OK
 
@@ -17556,7 +17959,7 @@ def cmd_build(a, home: Path) -> int:
     if not key:
         return EXIT_FAIL
     mpath = manifest_path(a.manifest)
-    rows = json.loads(Path(a.wishlist or mpath.parent / "wishlist.json").read_text(encoding="utf-8"))
+    rows = lc.load_wishlist(Path(a.wishlist).expanduser() if a.wishlist else mpath.parent / "wishlist.json")
     items = load_manifest(mpath)
     bad = rejected_ids(mpath)
     planned, failed = [], 0
@@ -17585,26 +17988,47 @@ def cmd_build(a, home: Path) -> int:
     if not a.yes:
         print(f"共 {len(planned)} 個；確認後加 --yes。")
         return EXIT_PLAN if planned else (EXIT_FAIL if failed else EXIT_OK)
-    for r, category, note, query in planned:
-        try:
-            add_one(r, category, note, query, home, items)
-        except ApiError as e:
-            print(f"✗ {r.get('id')}：{e}")
-            failed += 1
-    save_manifest(mpath, items)
-    print(f"完成：音效庫共 {len(items)} 個；失敗 {failed}。")
+    failed += add_many(planned, home, mpath)
+    print(f"完成：音效庫共 {len(load_manifest(mpath))} 個；失敗 {failed}。")
     return EXIT_FAIL if failed else EXIT_OK
 
 
+def add_many(planned: list[tuple], home: Path, mpath: Path, every: int = 50) -> int:
+    """Download (sound, category, note, query) rows and list what arrived every `every` sounds, and also when the run
+    is stopped halfway. A file stored in the very moment the run is stopped, or while the list cannot be written, can
+    still be missing from it: `verify` names such files. Returns how many failed."""
+    failed, waiting = 0, []
+    try:
+        for n, (r, category, note, query) in enumerate(planned, 1):
+            try:
+                waiting.append(add_one(r, category, note, query, home))
+            except ApiError as e:
+                print(f"✗ {r.get('id')}：{e}")
+                failed += 1
+            if n % every == 0:
+                lc.add_items(mpath, home, waiting, sid)
+                waiting = []
+                print(f"  已處理 {n}／{len(planned)}")
+    finally:
+        lc.add_items(mpath, home, waiting, sid)
+    return failed
+
+
 def cmd_sync(a, home: Path) -> int:
-    failed = got = 0
+    got = changed = 0
+    _, broken = lc.split_rows(lc.need_list(manifest_path(a.manifest)), sid)
+    failed = 0 if a.ids else len(broken)
+    for b in broken if not a.ids else []:
+        print(f"✗ {b}")
+    lc.clean_temps(audio_root(home))
+    lc.clean_temps(lc.imports_dir(manifest_path(a.manifest), "sfx"))
     rows, missing = entries(home, manifest_path(a.manifest)), []
     if a.ids:                                     # only the named sounds (another machine fetching what it needs)
         rows, missing = lc.pick_ids(rows, a.ids, sid)
         for m in missing:
             print(f"✗ {m}")
     for path, item in rows:
-        if path.exists() and path.stat().st_size == item.get("bytes"):
+        if path.exists() and same_file(path, item):
             if a.ids:
                 print(f"已在本機：{sid(item)} {item.get('title', '')}\n    {path}")
             continue
@@ -17613,22 +18037,33 @@ def cmd_sync(a, home: Path) -> int:
                 size = lc.import_restore(item["file"], kind="sfx", manifest=manifest_path(a.manifest), dest=path,
                                          sha256=item.get("sha256"))
             else:
-                size = download(item["preview_url"], path)
-        except (ApiError, lc.LibError, KeyError, TypeError) as e:
+                size, _ = download(item["preview_url"], path, secs=item.get("duration"), sha256=item.get("sha256"))
+        except (lc.LibError, OSError, KeyError, TypeError) as e:   # one bad file, not the whole sync
             print(f"✗ {sid(item)}：{e}")
             failed += 1
             continue
         if item.get("bytes") and size != item["bytes"]:
-            print(f"⚠ {sid(item)}：大小 {size} 和清單記的 {item['bytes']} 不同（Freesound 可能重產了預覽檔）")
+            print(f"⚠ {sid(item)}：大小 {size} 和清單記的 {item['bytes']} 不同（Freesound 可能重產了預覽檔）；"
+                  "試聽過沒問題再 remove 後重新 add，清單才會對上")
+            changed += 1
         got += 1
         if a.ids:
             print(f"✓ {sid(item)} {item.get('title', '')}\n    {path}")
-    print(f"下載 {got} 個，失敗 {failed} 個；位置 {audio_root(home)}")
-    return EXIT_FAIL if failed or missing else EXIT_OK
+    print(f"下載 {got} 個，失敗 {failed} 個" + (f"，大小和清單不同 {changed} 個" if changed else "")
+          + f"；位置 {audio_root(home)}")
+    return EXIT_FAIL if failed or missing or changed else EXIT_OK
+
+
+def same_file(path: Path, item: dict) -> bool:
+    """The listed content: by sha256 when the list has it (imports, and Freesound sounds added from 2026-12-26 on),
+    by size for the older rows."""
+    if item.get("sha256"):
+        return lc.sha256_file(path) == item["sha256"]
+    return path.stat().st_size == item.get("bytes")
 
 
 def problems(home: Path, manifest: Path) -> list[str]:
-    out, seen = [], set()
+    seen, out = set(), lc.split_rows(load_manifest(manifest), sid)[1]
     for path, item in entries(home, manifest):
         n = sid(item)
         if n in seen:
@@ -17648,6 +18083,8 @@ def problems(home: Path, manifest: Path) -> list[str]:
                 out.append(f"{n}：缺分類或預覽網址")
         if not path.exists():
             out.append(f"{n}：本機沒有檔案（media_kit.py sfxlib sync）")
+        elif item.get("sha256") and not same_file(path, item):
+            out.append(f"{n}：檔案內容和清單記的 sha256 不同")
         elif item.get("bytes") and path.stat().st_size != item["bytes"]:
             out.append(f"{n}：檔案大小和清單不同")
     return out
@@ -17655,18 +18092,19 @@ def problems(home: Path, manifest: Path) -> list[str]:
 
 def cmd_verify(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
-    items = load_manifest(mpath)
+    items = lc.need_list(mpath)
     bad = problems(home, mpath)
     for p in bad:
         print(f"✗ {p}")
-    cats = len({i["category"] for i in items})
+    lc.show_strays(audio_root(home), items)
+    cats = len({i.get("category") for i in items})
     print(f"RESULT {'ok' if not bad else 'fail'} sounds={len(items)} categories={cats} problems={len(bad)}")
     return EXIT_FAIL if bad else EXIT_OK
 
 
 def cmd_page(a, home: Path) -> int:
     root = audio_root(home)
-    items = load_manifest(manifest_path(a.manifest))
+    items = lc.split_rows(load_manifest(manifest_path(a.manifest)), sid)[0]
     root.mkdir(parents=True, exist_ok=True)
     rows, last = [], None
     for i in sorted(items, key=lambda x: (x["category"], x["file"])):
@@ -17791,12 +18229,16 @@ def new_category(i: dict) -> str:
     return classify(i.get("title", ""), i.get("tags") or []) or HOT_FALLBACK.get(old, SFX_OTHER)
 
 
+def moves_of(items: list[dict]) -> list[tuple[dict, str]]:
+    moves = [(i, safe_category(new_category(i))) for i in items if i.get("freesound_id")]
+    return [(i, new) for i, new in moves if new != i["category"]]
+
+
 def cmd_reclassify(a, home: Path) -> int:
     """File every Freesound sound under the use-based categories (imports keep theirs). Lists without --yes."""
     mpath = manifest_path(a.manifest)
     items = load_manifest(mpath)
-    moves = [(i, safe_category(new_category(i))) for i in items if i.get("freesound_id")]
-    moves = [(i, new) for i, new in moves if new != i["category"]]
+    moves = moves_of(items)
     after = {}
     for i in items:
         after[i["category"]] = after.get(i["category"], 0) + 1
@@ -17811,6 +18253,30 @@ def cmd_reclassify(a, home: Path) -> int:
         print("確認後加 --yes：搬本機檔案到新類別的資料夾，舊類別名留作搜尋別名，更新清單與願望清單。")
         return EXIT_PLAN if moves else EXIT_OK
     root = audio_root(home)
+    with lc.list_lock(mpath, home):
+        items = load_manifest(mpath)
+        moves = moves_of(items)
+        move_files(moves, root)
+        save_manifest(mpath, items)
+    wish = mpath.parent / "wishlist.json"
+    if wish.exists():
+        def rename(rows: list[dict]) -> list[dict]:
+            for r in rows:
+                if r.get("category") in CURATED_MAP:
+                    r.setdefault("aliases", []).append(r["category"])
+                    r["category"] = CURATED_MAP[r["category"]]
+            return rows
+
+        lc.change_list(wish, home, rename)
+    if root.exists():
+        for d in sorted(root.iterdir()):
+            if d.is_dir() and not any(d.iterdir()):
+                d.rmdir()
+    print(f"完成：{len(moves)} 個換了類別；其他電腦跑 sfxlib sync 會照新位置重抓。")
+    return EXIT_OK
+
+
+def move_files(moves: list[tuple[dict, str]], root: Path) -> None:
     for i, new in moves:
         old = i["category"]
         dest_rel = f"{new}/{Path(i['file']).name}"
@@ -17823,21 +18289,6 @@ def cmd_reclassify(a, home: Path) -> int:
         elif old not in (i.get("aliases") or []):
             i["aliases"] = (i.get("aliases") or []) + [old]   # a hand-picked name such as 上課鐘 stays searchable
         i.update(category=new, file=dest_rel)
-    save_manifest(mpath, items)
-    wish = mpath.parent / "wishlist.json"
-    if wish.exists():
-        rows = load_manifest(wish)
-        for r in rows:
-            if r.get("category") in CURATED_MAP:
-                r.setdefault("aliases", []).append(r["category"])
-                r["category"] = CURATED_MAP[r["category"]]
-        save_manifest(wish, rows)
-    if root.exists():
-        for d in sorted(root.iterdir()):
-            if d.is_dir() and not any(d.iterdir()):
-                d.rmdir()
-    print(f"完成：{len(moves)} 個換了類別；其他電腦跑 sfxlib sync 會照新位置重抓。")
-    return EXIT_OK
 
 
 def top_category(r: dict) -> str:
@@ -17915,18 +18366,8 @@ def cmd_top(a, home: Path) -> int:
     if not a.yes:
         print("確認後加 --yes。")
         return EXIT_PLAN if take else EXIT_OK
-    failed = 0
-    for n, r in enumerate(take, 1):
-        try:
-            add_one(r, top_category(r), str(r.get("name", "")), "top downloads", home, items)
-        except ApiError as e:
-            print(f"✗ {r.get('id')}：{e}")
-            failed += 1
-        if n % 50 == 0:
-            save_manifest(mpath, items)
-            print(f"  已處理 {n}／{len(take)}")
-    save_manifest(mpath, items)
-    print(f"完成：音效庫共 {len(items)} 個；失敗 {failed}。")
+    failed = add_many([(r, top_category(r), str(r.get("name", "")), "top downloads") for r in take], home, mpath)
+    print(f"完成：音效庫共 {len(load_manifest(mpath))} 個；失敗 {failed}。")
     return EXIT_FAIL if failed else EXIT_OK
 
 
@@ -17939,10 +18380,14 @@ def cmd_tags(a, home: Path) -> int:
     items = load_manifest(mpath)
     todo = [i for i in items if i.get("freesound_id") and not i.get("tags")]
     got = fetch_tags([i["freesound_id"] for i in todo], key)
-    for i in todo:
-        if i["freesound_id"] in got:
-            i["tags"] = got[i["freesound_id"]]
-    save_manifest(mpath, items)
+
+    def fill(items: list[dict]) -> list[dict]:
+        for i in items:
+            if i.get("freesound_id") in got and not i.get("tags"):
+                i["tags"] = got[i["freesound_id"]]
+        return items
+
+    lc.change_list(mpath, home, fill)
     miss = sum(1 for i in todo if i["freesound_id"] not in got)
     print(f"查了 {len(todo)} 個音效的標籤（{(len(todo) + 149) // 150} 次請求）：查到 {len(todo) - miss}，"
           f"查不到 {miss}（可能已從 Freesound 移除）")
@@ -17959,7 +18404,7 @@ def cmd_import(a, home: Path) -> int:
     src = Path(a.file).expanduser()
     if not src.is_file():
         raise lc.LibError(f"找不到檔案：{src}")
-    if src.stat().st_size > 30_000_000:
+    if src.stat().st_size > MAX_BYTES:
         raise lc.LibError("音效檔超過 30 MB，不收")
     if not ml.sniff(src):
         raise lc.LibError("這個檔不是聲音檔（可能是網頁、文字或影片）")
@@ -17986,29 +18431,23 @@ def cmd_import(a, home: Path) -> int:
         return EXIT_PLAN
     lc.import_copy(src, entry["file"], kind="sfx", manifest=mpath, lib_root=audio_root(home))
     entry["added"] = _dt.date.today().isoformat()
-    items.append(entry)
-    save_manifest(mpath, items)
+    lc.add_items(mpath, home, [entry], sid)
     print(f"✓ 已匯入 {title}（{iid}）")
     return EXIT_OK
 
 
 def cmd_reject(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
-    rej = load_manifest(rejected_path(mpath))
-    have = {str(r.get("freesound_id")) for r in rej}
-    added = 0
-    for sid in a.ids:
-        if not sid.isdigit():
-            print(f"✗ {sid}：Freesound 編號要是數字")
+    for n in a.ids:
+        if not n.isdigit():
+            print(f"✗ {n}：Freesound 編號要是數字")
             return EXIT_USAGE
-        if sid in have:
-            continue
-        rej.append({"freesound_id": sid, "category": a.category or "", "reason": a.reason,
-                    "date": _dt.date.today().isoformat(), "page": f"https://freesound.org/s/{sid}/"})
-        have.add(sid)
-        added += 1
-    save_manifest(rejected_path(mpath), rej)
-    print(f"淘汰清單加了 {added} 個（共 {len(rej)} 個）；重新跑 build 列出新的計畫。")
+    before = len(rejected_ids(mpath))
+    rej = lc.add_items(rejected_path(mpath), home,
+                       [{"freesound_id": n, "category": a.category or "", "reason": a.reason,
+                         "date": _dt.date.today().isoformat(), "page": f"https://freesound.org/s/{n}/"} for n in a.ids],
+                       lambda r: str(r.get("freesound_id")))
+    print(f"淘汰清單加了 {len({str(r.get('freesound_id')) for r in rej}) - before} 個（共 {len(rej)} 個）；重新跑 build 列出新的計畫。")
     return EXIT_OK
 
 
@@ -18022,7 +18461,7 @@ def cmd_remove(a, home: Path) -> int:
     if not a.yes:
         print(f"會移除：{hit[0]['category']}｜{hit[0]['title']}｜{hit[0].get('note', '')}；確認後加 --yes。")
         return EXIT_PLAN
-    save_manifest(mpath, [i for i in items if sid(i) != str(a.id)])
+    lc.change_list(mpath, home, lambda now: [i for i in now if sid(i) != str(a.id)])
     local = audio_root(home) / hit[0]["file"]
     if local.exists():
         local.unlink()        # a per-machine copy; the sound stays on Freesound
@@ -18032,13 +18471,10 @@ def cmd_remove(a, home: Path) -> int:
 
 # ---------------------------------------------------------------- catalogue
 
-CATALOG_AFTER = {"add", "build", "top", "remove", "import", "reclassify"}
-
-
 def write_catalog(mpath: Path) -> Path:
-    sys.path.insert(0, str(HERE))
-    import library_common as lc
-    items = load_manifest(mpath)
+    items, broken = lc.split_rows(load_manifest(mpath), sid)
+    for b in broken:
+        print(f"⚠ 沒列進 CATALOG.md：{b}")
     return lc.write_catalog(
         mpath.parent / "CATALOG.md", title="常用音效庫完整清單", items=items,
         intro=["影片、簡報、動畫要音效時先查這份清單；技能本來就有固定來源（例如自帶的音效集）的照原本的來源找，"
@@ -18132,20 +18568,231 @@ def main(argv: list[str] | None = None, prog: str | None = None, home: Path | No
     try:
         if a.cmd == "search":
             return cmd_search(a)
-        rc = {"add": cmd_add, "build": cmd_build, "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page,
-              "reject": cmd_reject, "remove": cmd_remove, "top": cmd_top, "catalog": cmd_catalog,
-              "import": cmd_import, "tags": cmd_tags, "reclassify": cmd_reclassify}[a.cmd](a, home)
-        if a.cmd in CATALOG_AFTER and manifest_path(a.manifest).exists():
-            print(f"完整清單：{write_catalog(manifest_path(a.manifest))}")
-        return rc
-    except (ApiError, ValueError, lc.LibError) as e:
+        run = {"add": cmd_add, "build": cmd_build, "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page,
+               "reject": cmd_reject, "remove": cmd_remove, "top": cmd_top, "catalog": cmd_catalog,
+               "import": cmd_import, "tags": cmd_tags, "reclassify": cmd_reclassify}[a.cmd]
+        return lc.with_catalog(lambda: run(a, home), manifest_path(a.manifest), home, write_catalog)
+    except (lc.LibError, ValueError, OSError) as e:
         print(f"錯誤：{e}")
+        return EXIT_FAIL
+    except KeyError as e:
+        print(f"錯誤：清單有一列缺 {e}（{manifest_path(a.manifest)}）；跑 sfxlib verify 看是哪一列")
         return EXIT_FAIL
 
 
 if __name__ == "__main__":
+    lc.shared_files.start_cli(lc.shared_files.kit_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_SFX_LIBRARY_PY_4596FA252F
+
+# media-asset-kit/scripts/shared_files.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/shared_files.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/shared_files.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_SHARED_FILES_PY_0CF4C66219'
+#!/usr/bin/env python3
+"""What several runs of this toolkit share, and how a run ends.
+
+Links and small files ($MEDIA_KIT_HOME/film-mac, vcswap/airoot, install-state.json, the asset libraries' lists): left
+alone when they are already right, replaced in one step when they are not; locked() lets one run at a time read,
+change and write a file. exit_on_signals() makes SIGTERM and SIGHUP end a run in order, with everything it started.
+
+2026-12-26: four `film_mac.py qa` started together, three died with FileExistsError: each run removed and made the
+shared links again. The same gap left a running film without its separator, and a wrapper script read between
+truncate and write is an empty script that exits 0. Standard library only, Python 3.9+.
+"""
+from __future__ import annotations
+
+import contextlib
+import os
+import signal
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STALE_S = 3600.0      # a temporary name older than this was left by a killed run
+LOCK_WAIT_S = 30.0    # how long a run waits for another one's lock (as music_library.py does), and
+LOCK_NOTICE_S = 2.0   # after how long it says that it is waiting
+
+
+class LockBusy(OSError):
+    """Another run held the lock for longer than LOCK_WAIT_S; nothing was changed."""
+
+
+def kit_home() -> Path:
+    """media_kit.default_home() for scripts that do not import it: MEDIA_KIT_HOME, blank counts as not set."""
+    env = os.environ.get("MEDIA_KIT_HOME", "").strip()
+    if env:
+        return Path(env).expanduser()
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()
+    if data:
+        return Path(data).expanduser() / "media-asset-kit"
+    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / "agent-tools" / "media-asset-kit"
+    return Path.home() / ".local" / "share" / "agent-tools" / "media-asset-kit"
+
+
+def temp_beside(path: Path) -> Path:
+    return path.with_name(f".{path.name}.{os.getpid()}.tmp")
+
+
+def is_temp(name: str) -> bool:
+    return name.startswith(".") and name.endswith(".tmp")
+
+
+def stale(path: Path) -> bool:
+    try:
+        return time.time() - path.lstat().st_mtime > STALE_S
+    except OSError:
+        return False
+
+
+def link_to(link: Path, target: Path, over_file: bool = False) -> None:
+    """Make `link` a symlink to `target`. A real file or folder already there stays, unless over_file (a real file is
+    then replaced)."""
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if link.is_symlink():
+        with contextlib.suppress(OSError):
+            if os.readlink(link) == str(target):
+                return
+    elif link.exists() and not (over_file and link.is_file()):
+        return
+    tmp = temp_beside(link)
+    with contextlib.suppress(FileNotFoundError):
+        tmp.unlink()
+    tmp.symlink_to(target)
+    os.replace(tmp, link)
+
+
+def write_shared(path: Path, data: str | bytes, mode: int | None = None) -> None:
+    """Write `data` (text as UTF-8) unless the file already holds it (with `mode`, when given)."""
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    try:
+        if not path.is_symlink() and path.read_bytes() == data and \
+                (mode is None or stat.S_IMODE(path.stat().st_mode) == mode):
+            return
+    except OSError:
+        pass
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = temp_beside(path)
+    try:
+        tmp.write_bytes(data)
+        if mode is not None:
+            tmp.chmod(mode)
+        os.replace(tmp, path)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            tmp.unlink()
+
+
+@contextlib.contextmanager
+def locked(path: Path, what: str | None = None):
+    """One reader-then-writer of `path` at a time (a lock file beside it, released when this process ends, however it
+    ends). Not for a file on a synced drive: put the lock on this machine's disk (library_common.list_lock does), and
+    know that it cannot hold back another computer. Never take the same lock twice in one run: it would wait for
+    itself. Waits up to LOCK_WAIT_S, says so after LOCK_NOTICE_S, then raises LockBusy; `what` is the name shown in
+    both (else the file's own). Windows has no fcntl: there it goes on without the lock, and write_shared still never
+    leaves half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    with open(path.with_name(f".{path.name}.lock"), "a", encoding="utf-8") as fh:
+        start, told = time.monotonic(), False
+        while True:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                waited = time.monotonic() - start
+            if waited >= LOCK_WAIT_S:
+                raise LockBusy(f"等了 {LOCK_WAIT_S:g} 秒，另一個程序還在改 {what or path.name}，這次沒有寫入；"
+                               "等它做完再跑一次（不知道是哪個程序時，用 ps 找還在跑的 media_kit.py）")
+            if waited >= LOCK_NOTICE_S and not told:
+                told = True
+                print(f"等另一個程序改完 {what or path.name}…（最多等 {LOCK_WAIT_S:g} 秒）", file=sys.stderr, flush=True)
+            time.sleep(0.05)
+        yield
+
+
+# ---------------------------------------------------------------- how a run ends
+
+KEEP: set = set()      # pids exit_on_signals leaves running (a ComfyUI the user asked to keep)
+
+
+def _processes() -> dict:
+    """{pid: parent pid} of every process that is not a zombie; {} when ps cannot be asked."""
+    try:
+        out = subprocess.run(["ps", "-axo", "pid=,ppid=,stat="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    rows = [line.split(None, 2) for line in out.splitlines()]
+    return {int(r[0]): int(r[1]) for r in rows if len(r) == 3 and not r[2].startswith("Z")}
+
+
+def descendants() -> list:
+    """Everything this process started, directly or through a child; never anything else on the machine."""
+    parents, found, level = _processes(), [], {os.getpid()}
+    while level:
+        level = {pid for pid, parent in parents.items() if parent in level and pid not in KEEP}
+        found += sorted(level)
+    return found
+
+
+def end_children(wait: float = 5.0) -> None:
+    """Ask every descendant to end, then make those that have not after `wait` seconds."""
+    mine = descendants()
+    for sig in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
+        for pid in mine:
+            with contextlib.suppress(OSError):
+                os.kill(pid, sig)
+        end = time.monotonic() + wait
+        while mine and time.monotonic() < end:
+            alive = _processes()
+            mine = [pid for pid in mine if pid in alive]
+            if mine:
+                time.sleep(0.1)
+
+
+def exit_on_signals() -> None:
+    """From here on SIGTERM and SIGHUP (kill, a closed terminal, an Agent's stopped task) end what this run started
+    and then the run itself as SystemExit, so its `finally` blocks run: lists saved, temporary files gone. Python's
+    default is to die on the spot and leave the children running. A signal the caller ignores (nohup) stays ignored."""
+    caught = []
+
+    def stop(number, _frame):
+        for sig in caught:
+            signal.signal(sig, signal.SIG_IGN)
+        end_children()
+        raise SystemExit(128 + number)
+
+    for name in ("SIGTERM", "SIGHUP"):
+        sig = getattr(signal, name, None)
+        if sig is not None and signal.getsignal(sig) == signal.SIG_DFL:
+            with contextlib.suppress(ValueError):      # not the main thread
+                signal.signal(sig, stop)
+                caught.append(sig)
+
+
+def bytecode_dir(home: Path) -> Path:
+    return home / "pycache"
+
+
+def bytecode_outside(home: Path) -> None:
+    """Compiled modules of this run and of what it starts go to $MEDIA_KIT_HOME/pycache, not into __pycache__ beside
+    the scripts (the skill folder is on a synced drive). A choice already in the environment stays."""
+    os.environ.setdefault("PYTHONPYCACHEPREFIX", str(bytecode_dir(home)))
+    sys.pycache_prefix = sys.pycache_prefix or os.environ["PYTHONPYCACHEPREFIX"]
+
+
+def start_cli(home: Path) -> None:
+    """What every front-door script does first when it is run (not when it is imported)."""
+    exit_on_signals()
+    bytecode_outside(home)
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_SHARED_FILES_PY_0CF4C66219
 
 # media-asset-kit/scripts/tool_eval_gate.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/tool_eval_gate.py")"
@@ -18306,6 +18953,7 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -18314,6 +18962,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import shared_files  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 TURBO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
 
 
@@ -18358,20 +19010,16 @@ def ai_root(home: Path) -> Path:
     bv, sep = home / "breezyvoice", home / "separator"
     stub = root / "BreezyVoice" / "winstub"
     if stub.is_symlink():
-        stub.unlink()
+        stub.unlink(missing_ok=True)
     stub.mkdir(parents=True, exist_ok=True)
-    (stub / "sitecustomize.py").write_text(SITECUSTOMIZE, encoding="utf-8")
+    shared_files.write_shared(stub / "sitecustomize.py", SITECUSTOMIZE)   # another swap may be starting with it
     links = {root / "BreezyVoice" / "code": bv / "code", root / "BreezyVoice" / "model": bv / "model",
              root / "BreezyVoice" / "venv": bv / "venv", stub / "tn": bv / "textstub" / "tn",
              root / "Voice" / "models" / "separator": sep / "models"}
     for link, target in links.items():
         if not target.exists():
             raise SystemExit(f"STOP：缺 {target}；先裝 breezyvoice 與 separator（media_kit.py install breezyvoice separator）。")
-        link.parent.mkdir(parents=True, exist_ok=True)
-        if link.is_symlink() and Path(os.readlink(link)) != target:
-            link.unlink()
-        if not link.exists():
-            link.symlink_to(target)
+        shared_files.link_to(link, target)
     return root
 
 
@@ -18404,7 +19052,7 @@ def whisperx_client():
 
 def asr_log(text: str) -> None:
     """One line in $FILM_MAC_ASR_LOG when it is set (e.g. passed on by film_mac.py tool), in film_mac_site's format:
-    time, pid, script, note, line breaks shown as ⏎. Never fails."""
+    time, pid, run, script, note, line breaks shown as ⏎. Never fails."""
     path = os.environ.get("FILM_MAC_ASR_LOG")
     if not path:
         return
@@ -18412,8 +19060,10 @@ def asr_log(text: str) -> None:
         import time
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         flat = " ⏎ ".join(str(text).splitlines())   # every break str.splitlines() knows, not only \n and \r
+        run = os.environ.get("FILM_MAC_ASR_RUN", "")
+        run = f"run={run} " if run.isdigit() else ""
         with open(path, "a", encoding="utf-8") as fh:
-            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} vc_swap_mac.py {flat}\n")
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} {run}vc_swap_mac.py {flat}\n")
     except Exception:
         pass
 
@@ -18600,6 +19250,16 @@ def ming_take(text: str, ref: Path, ref_text: str, cand: Path) -> None:
                     "--ref-text", ref_text, "--seed", str(seed), "--out", str(cand)], check=True)
 
 
+def seconds_of(path: Path, duration) -> float | None:
+    """A take's length, or None when there is no such file or nothing can read it."""
+    if not path.exists() or not path.stat().st_size:
+        return None
+    try:
+        return duration(path)
+    except Exception:   # soundfile's own error types
+        return None
+
+
 def pick_ming_takes(work, items, ref, ref_text, asr, simplify, duration, make_take) -> dict:
     """vc_swap.py's ming(): for each (name, line) up to eight Ming takes (four, then four more when none read right),
     each heard by `asr`; a take is right when same_reading() says so. None right: stop with the best one named, as
@@ -18618,9 +19278,14 @@ def pick_ming_takes(work, items, ref, ref_text, asr, simplify, duration, make_ta
             if k == 5 and best[0]:
                 break
             cand = out / "cand" / f"{name}_{key}_s{k}.wav"
-            if not cand.exists():
+            sec = seconds_of(cand, duration)
+            if sec is None:   # none yet, or one a stopped run left empty or broken: make it (again)
+                cand.unlink(missing_ok=True)
                 make_take(text, ref, ref_text, cand)   # take k is made with seed k (ming_take reads it from the name)
-            sec = duration(cand)
+                sec = seconds_of(cand, duration)
+            if sec is None:
+                print(f"[ming] {name} take {k}: 做出來的檔讀不了，跳過", flush=True)
+                continue
             if sec < 0.12 * max(1, len(want)):   # an empty or cut-off take: skip it without asking Whisper
                 print(f"[ming] {name} take {k}: 只有 {sec:.1f} 秒，跳過", flush=True)
                 continue
@@ -18643,6 +19308,77 @@ def pick_ming_takes(work, items, ref, ref_text, asr, simplify, duration, make_ta
     return got
 
 
+VIDEO = (".mp4", ".mov", ".mkv", ".webm")   # what upstream's vc_swap.py takes as a film; anything else is a voice
+
+
+def odd_digits(text: str) -> str:
+    """Digits other than 0-9 (３, ①): upstream counts them as characters in one place and not in the other."""
+    return "".join(c for c in text if c.isdigit() and c not in "0123456789")
+
+
+def spoken_characters(text: str) -> str:
+    """What upstream looks in (pron_check.expected): the Chinese characters, each digit as its Chinese numeral."""
+    text = text.translate(str.maketrans("0123456789", "零一二三四五六七八九"))
+    return "".join(re.findall(r"[\u4e00-\u9fff]", text))
+
+
+def job_error(path: Path) -> str | None:
+    """What would stop upstream's vc_swap.py on this job.json, said before anything is loaded or transcribed."""
+    try:
+        job = json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        return f"找不到或讀不了 {path}"
+    except ValueError as err:
+        return f"{path} 不是合法的 JSON（{err}）"
+    if not isinstance(job, dict):
+        return f"{path} 最外層要是物件 {{…}}"
+    lack = [k for k in ("src", "ref", "out", "line", "swaps") if not job.get(k)]
+    if lack:
+        return f"{path.name} 缺 {'、'.join(lack)}"
+    folder = path.resolve().parent   # upstream: relative paths count from the job's folder
+    gone = [f"{k}：{folder / str(job[k])}" for k in ("src", "ref") if not (folder / str(job[k])).is_file()]
+    if gone:
+        return f"{path.name} 指到的檔不存在（相對路徑從 job.json 的資料夾算起）：{'；'.join(gone)}"
+    if not isinstance(job["swaps"], list):
+        return f"{path.name} 的 swaps 要是清單 [{{…}}]"
+    if Path(str(job["src"])).suffix.lower() not in VIDEO and Path(str(job["out"])).suffix.lower() != ".wav":
+        return f"{path.name} 的 src 是聲音檔時，out 也要是 .wav（現在是 {job['out']}）"
+    odd = odd_digits(str(job["line"]))
+    if odd:
+        return f"{path.name} 的 line 有全形或特殊數字「{odd}」，上游對不齊字數；改成半形數字或國字"
+    said = spoken_characters(str(job["line"]))
+    for n, swap in enumerate(job["swaps"], 1):
+        at = swap.get("at") if isinstance(swap, dict) else None
+        if not isinstance(at, str) or not at:
+            return f"{path.name} 的 swaps 第 {n} 個缺 at（line 裡要換的那個片段）"
+        first = said.find(at)
+        if first < 0 or said.find(at, first + 1) >= 0:
+            return (f"{path.name} 的 swaps 第 {n} 個：「{at}」在 line 的中文字裡{'找不到' if first < 0 else '不只一處'}"
+                    f"（{said}）；at 要是只出現一次、中間沒有標點的片段")
+        if swap.get("char") and str(swap["char"]) not in at:
+            return f"{path.name} 的 swaps 第 {n} 個：char「{swap['char']}」不在 at「{at}」裡"
+        if swap.get("tts"):   # its own sentence for Ming: the character to cut out must be in it (as upstream looks)
+            tts, tts_at = str(swap["tts"]), str(swap.get("tts_at") or at)
+            char = str(swap.get("tts_char") or swap.get("char") or at[-1])
+            if odd_digits(tts):
+                return f"{path.name} 的 swaps 第 {n} 個：tts 有全形或特殊數字「{odd_digits(tts)}」；改成半形數字或國字"
+            spoken = spoken_characters(tts)
+            if not (tts_at in spoken and char in tts_at) and char not in spoken:
+                return (f"{path.name} 的 swaps 第 {n} 個：tts「{tts}」裡沒有要切下來的「{char}」；"
+                        "tts 用同音字寫時，用 tts_at、tts_char 指定要切哪個字")
+    profile = (folder / str(job["ref"])).resolve().parent / "voice_profile.json"
+    if not job.get("ref_text") and not profile.is_file():
+        return f"{path.name} 沒有 ref_text，參考音旁邊也沒有 voice_profile.json；補上參考音的逐字稿"
+    if not job.get("ref_text"):
+        try:
+            words = json.loads(profile.read_text(encoding="utf-8")).get("reference_text")
+        except (OSError, ValueError, AttributeError):
+            words = None
+        if not words:
+            return f"{path.name} 沒有 ref_text，{profile} 裡也讀不到 reference_text；補上參考音的逐字稿"
+    return None
+
+
 def main() -> int:
     if len(sys.argv) >= 2 and sys.argv[1] in ("-h", "--help"):
         print(__doc__)
@@ -18651,6 +19387,10 @@ def main() -> int:
         print(__doc__)
         print(f"STOP：要給一個 job.json（收到 {len(sys.argv) - 1} 個參數）。")
         return 2
+    why = job_error(Path(sys.argv[1]))
+    if why:
+        print(f"STOP：{why}。")
+        return 1
     home = default_home()
     venv_py = home / "vcswap" / "venv" / "bin" / "python"
     tools = home / "h3" / "upstream" / "tools"
@@ -18664,7 +19404,9 @@ def main() -> int:
         if os.environ.get("MEDIA_KIT_VCSWAP_CHILD") == "1":   # never loop
             print(f"STOP：換到 vcswap 的 Python 之後仍不在它的環境（sys.prefix={sys.prefix}）；重裝 media_kit.py install vcswap。")
             return 1
-        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]],
+        # -I also ignores PYTHONDONTWRITEBYTECODE and PYTHONPYCACHEPREFIX: say again where compiled modules go
+        return subprocess.call([str(venv_py), "-I", "-X", f"pycache_prefix={shared_files.bytecode_dir(home)}",
+                                str(Path(__file__).resolve()), *sys.argv[1:]],
                                env={**os.environ, "MEDIA_KIT_VCSWAP_CHILD": "1"})
     # Checked: the marker is not passed on. Started through film_mac.py tool, film_mac's start-up variables would reach
     # what the job starts (media_kit.py ming, audio-separator ...); drop them so those run as they do on their own.
@@ -18707,6 +19449,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    shared_files.start_cli(default_home())
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VC_SWAP_MAC_PY_77FA0585C2
 
@@ -19177,8 +19920,8 @@ def _one_line(text) -> str:
 
 
 def _asr_log(text: str) -> None:
-    """One line in $FILM_MAC_ASR_LOG (set by film_mac.py): time, pid, the script that asked, the [asr] note (line
-    breaks shown as ⏎). Never fails. film_mac_qa.asr_engines() reads it; vc_swap_mac.py writes the same format."""
+    """One line in $FILM_MAC_ASR_LOG (set by film_mac.py): time, pid, run (the film_mac.py that started
+    it), the script that asked, the [asr] note (line breaks shown as ⏎). Never fails. film_mac_qa.asr_engines() reads it; vc_swap_mac.py writes the same format."""
     path = os.environ.get("FILM_MAC_ASR_LOG")
     if not path:
         return
@@ -19186,8 +19929,10 @@ def _asr_log(text: str) -> None:
         import time
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         script = os.path.basename(sys.argv[0]) if getattr(sys, "argv", None) and sys.argv[0] else "?"
+        run = os.environ.get("FILM_MAC_ASR_RUN", "")
+        run = f"run={run} " if run.isdigit() else ""
         with open(path, "a", encoding="utf-8") as fh:
-            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} {script} {_one_line(text)}\n")
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} {run}{script} {_one_line(text)}\n")
     except Exception:
         pass
 
@@ -19602,7 +20347,7 @@ if os.environ.get("MEDIA_KIT_FILM_MAC") == "1" and __name__ == "sitecustomize":
             import h3_upstream
             h3_upstream.install_hook()
         except Exception as _err:
-            print(f"[film_mac] ComfyUI hook not installed: {_err}", file=sys.stderr)
+            _asr_print(f"[film_mac] ComfyUI hook not installed: {_err}")
         finally:   # keep the toolkit's scripts off the tools' import path (h3_upstream adds its own folder too)
             _drop = {_scripts, os.path.realpath(_scripts)}
             sys.path[:] = [p for p in sys.path if p not in _drop and os.path.realpath(p or ".") not in _drop]
@@ -19691,6 +20436,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _film_mac_common import free_comfy, say, scripts  # noqa: E402
 
+sys.path.insert(0, str(scripts()))
+import shared_files  # noqa: E402
+
+# the server below outlives the command that started it, so whoever stops film_mac.py does not reach it as a child:
+# this script has to live long enough for its `finally` (2026-12-26: a stopped run left the server and its models)
+shared_files.exit_on_signals()
+
 ap = argparse.ArgumentParser()
 ap.add_argument("name"); ap.add_argument("who")
 ap.add_argument("--style", required=True); ap.add_argument("--lyrics", required=True); ap.add_argument("--out", required=True)
@@ -19775,7 +20527,8 @@ to are used (decided 2026-11-27): FILM_MAC_ENGINES (set by film_mac.py --engines
 alone. When they all fail this prints why and an `ASK` line naming the next engine, and exits 3, which stops
 upstream's run; nothing already drawn is lost, and the run continues after the user answers. "qwen" alone keeps
 every image on this Mac. The prompt, size and references are upstream's; the result goes into --out as a PNG, which
-is where upstream's templates pick it up. Codex and Gemini ignore the seed. Each image's engine is logged to
+is where upstream's templates pick it up. A picture that was drawn but could not be saved (codex_image.py exit 5)
+stops with 5 and its path: no other engine is asked about or used. Codex and Gemini ignore the seed. Each image's engine is logged to
 <film>/out/codex/gen_image.jsonl.
 
 (make_film.py's characters, masters and first frames are drawn before it starts, by local-ai-short-film's
@@ -19810,6 +20563,21 @@ refs = [str(Path(r).resolve()) for r in a.ref]
 out = Path(a.out or ".").resolve()
 out.mkdir(parents=True, exist_ok=True)
 dst = out / (re.sub(r"[^\w.-]+", "_", a.prefix.split("/")[-1]) + f"_{int(time.time())}.png")
+
+
+def wanted_file() -> Path:
+    """The file upstream's stage looks for before it draws again (make_battle.py and make_film.py, read 2026-12-26):
+    it renames the newest PNG of --out to that name, so --out/<prefix>_<time>.png on its own would be drawn again."""
+    group, _, name = a.prefix.partition("/")
+    if group == "battle" and out.name == "_img":
+        folder = "chars" if name in ("A", "B", "K", "MIC") else "scenes" if name == "arena" else "first"
+        return out.parent / folder / f"{name}.png"
+    if group == "film" and out.name in ("chars", "masters", "first"):
+        start = {"chars": "char_", "masters": "master_"}.get(out.name, "")
+        return out / f"{name[len(start):] if start and name.startswith(start) else name}.png"
+    return dst
+
+
 engines = [e for e in os.environ.get("FILM_MAC_ENGINES", "codex").split(",") if e]
 ROUTE = ("codex", "gemini", "qwen")
 used = None
@@ -19828,6 +20596,11 @@ if cloud:
     line = next((l for l in done.stdout.splitlines() if l.startswith("RESULT ")), "")
     if "ok=yes" in line and dst.exists():
         used = re.search(r"engine=(\w+)", line).group(1)
+    elif done.returncode == 5:   # codex_image's UNSAVED: the picture exists, another engine would only draw it again
+        print((done.stdout + done.stderr).strip(), flush=True)
+        print(f"STOP：{a.prefix} 已經畫好、只是存不進去：照上面那行排除原因，把原圖轉成 PNG 存成 {wanted_file()}，"
+              "再接著跑（有這個檔就不會重畫）；不用換引擎。", flush=True)
+        sys.exit(5)
     else:   # say why, or a slow local fallback looks like a hang: an expired Codex login, a used-up Gemini quota...
         cloud_fail = " ／ ".join(l.strip() for l in (done.stdout + done.stderr).splitlines()
                                 if "沒有生出圖" in l or "STOP" in l)[:600] or f"exit {done.returncode}"
@@ -20242,6 +21015,395 @@ for s in todo:   # one call per seed, so any seed list upstream gives (not only 
         sys.exit(f"STOP：YuE2 seed {s} 失敗（media_kit.py song exit {code}）")
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_YUE_SONG_PY_15BDC27D82
 
+# media-asset-kit/tests/test_acceptance_fixes_20261226.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_acceptance_fixes_20261226.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_acceptance_fixes_20261226.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_ACCEPTANCE_FIXES_20261226_PY_162B9F23F7'
+"""Acceptance round of the 2026-12-26 self-check. Fake servers on 127.0.0.1, a fake codex_image.py, throw-away folders."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bgm_library as bgm  # noqa: E402
+import broll_library as broll  # noqa: E402
+import film_mac  # noqa: E402
+import library_common as lc  # noqa: E402
+import media_kit as kit  # noqa: E402
+import sfx_library as sl  # noqa: E402
+import shared_files  # noqa: E402
+import vc_swap_mac  # noqa: E402
+from test_asset_libraries import tiny_wav  # noqa: E402
+from test_review_fixes_20261226 import FAKE_CODEX_IMAGE, OWN, Fake, fs  # noqa: E402
+
+FAKE_ACE = """#!{python}
+import json, sys
+from http.server import *
+class H(BaseHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def out(s, b): s.send_response(200); s.send_header("Content-Length", str(len(b))); s.end_headers(); s.wfile.write(b)
+    def do_GET(s): s.out(open({wav!r}, "rb").read() if s.path.startswith("/a.wav") else b'{{"service": "ACE-Step API"}}')
+    def do_POST(s):
+        s.rfile.read(int(s.headers["Content-Length"]))
+        s.out(json.dumps({{"data": {{"task_id": "t"}}}} if "release" in s.path else
+                         {{"data": [{{"status": 1, "result": json.dumps([{{"file": "/a.wav"}}])}}]}}).encode())
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), H).serve_forever()
+"""
+
+
+def alive(mark: str) -> list[str]:
+    ps = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
+    return [line for line in ps if mark in line and " ps " not in line]
+
+
+def free_port() -> int:
+    with ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as probe:
+        return probe.server_port
+
+
+@unittest.skipUnless(sys.platform == "darwin" and shutil.which("ffmpeg"), "ACE-Step runs on a Mac; needs ffmpeg")
+class SongServer(unittest.TestCase):
+    """The ACE-Step server is started with --keep-server between seeds, so it is nobody's child when a run is stopped."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(self.sweep)
+        self.scripts = self.tmp / "skills" / "media-asset-kit" / "scripts"
+        shutil.copytree(SCRIPTS, self.scripts, ignore=shutil.ignore_patterns("__pycache__"))
+        code = self.scripts / "media_kit.py"
+        text = code.read_text(encoding="utf-8")
+        self.port = free_port()
+        self.assertIn('"127.0.0.1", 8001', text)
+        code.write_text(text.replace('"127.0.0.1", 8001', f'"127.0.0.1", {self.port}').replace(
+            "def apple_silicon() -> bool:", "def apple_silicon() -> bool:\n    return True\n\n\ndef _real() -> bool:"),
+            encoding="utf-8")
+        self.home = self.tmp / "kit home"
+        ace = self.home / "ace-step" / "code"
+        for d in (kit.ACE_DIT, kit.ACE_LM_BIG, kit.ACE_LM_SMALL):
+            (ace / "checkpoints" / d).mkdir(parents=True)
+            (ace / "checkpoints" / d / "config.json").write_text("{}", encoding="utf-8")
+        for v in ("h3/venv/bin", "vcswap/venv/bin", "h3/upstream/tools"):
+            (self.home / v).mkdir(parents=True)
+        for v in ("h3", "vcswap"):
+            (self.home / v / "venv/bin/python").symlink_to(sys.executable)
+        (self.tmp / "t.wav").write_bytes(tiny_wav(9000))
+        self.server = ace / ".venv" / "bin" / "acestep-api"
+        self.server.parent.mkdir(parents=True)
+        self.server.write_text(FAKE_ACE.format(python=sys.executable, wav=str(self.tmp / "t.wav")), encoding="utf-8")
+        self.server.chmod(0o755)
+        for name in ("s.txt", "l.txt"):
+            (self.tmp / name).write_text("pop\n", encoding="utf-8")
+        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("MEDIA_KIT")}, "HOME": str(self.tmp),
+                    "MEDIA_KIT_HOME": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"}
+
+    def sweep(self):
+        for line in alive(str(self.tmp)):
+            with contextlib.suppress(OSError):
+                os.kill(int(line.split()[0]), signal.SIGKILL)
+
+    def test_stopping_the_song_tool_stops_its_server(self):
+        song = self.tmp / "song"
+        song.mkdir()
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            shutil.rmtree(song / "out", ignore_errors=True)
+            with open(self.tmp / "log.txt", "w", encoding="utf-8") as log:
+                p = subprocess.Popen([sys.executable, str(self.scripts / "film_mac.py"), "tool", str(song), "ace_song.py",
+                                      "T", "A", "--style", str(self.tmp / "s.txt"), "--lyrics", str(self.tmp / "l.txt"),
+                                      "--out", str(song / "out"), "--seeds", "1,2,3,4", "--secs", "10"], env=self.env,
+                                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+            end = time.time() + 60
+            while not (song / "out" / "A_s1.flac").exists() and p.poll() is None and time.time() < end:
+                time.sleep(0.05)
+            self.assertTrue(alive(str(self.server)), (self.tmp / "log.txt").read_text())
+            time.sleep(1)                                  # into the second seed: the server belongs to no one now
+            p.send_signal(sig)
+            self.assertEqual(p.wait(timeout=40), 128 + sig, (self.tmp / "log.txt").read_text()[-600:])
+            end = time.time() + 15
+            while alive(str(self.tmp)) and time.time() < end:
+                time.sleep(0.2)
+            self.assertEqual(alive(str(self.tmp)), [], sig)
+            self.assertFalse((song / "out" / "A_s4.flac").exists(), "it was stopped, not finished")
+
+    def test_ctrl_c_while_the_server_starts(self):
+        """The server never gets ready, does not listen to SIGTERM and has a worker of its own: all of it must go."""
+        text = self.server.read_text(encoding="utf-8")
+        text = text.replace('{"service": "ACE-Step API"}', '{"service": "still loading"}').replace(
+            "import json, sys\n", "import json, signal, subprocess, sys\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)', sys.argv[0] + ' worker'])\n")
+        self.server.write_text(text, encoding="utf-8")
+        p = subprocess.Popen([sys.executable, "-c", "import signal, runpy, sys; signal.signal(signal.SIGINT, "
+                              "signal.default_int_handler); sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], "
+                              "run_name='__main__')", str(self.scripts / "media_kit.py"), "song", "--engine", "acestep",
+                              "--lyrics", str(self.tmp / "l.txt"), "--style", str(self.tmp / "s.txt"), "--secs", "10",
+                              "--out", str(self.tmp / "o")], env=self.env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        end = time.time() + 30
+        while not (self.home / "ace-step" / "server.pid").exists() and time.time() < end:
+            time.sleep(0.05)
+        while not alive(str(self.server) + " worker") and time.time() < end:
+            time.sleep(0.05)
+        time.sleep(0.3)
+        p.send_signal(signal.SIGINT)
+        self.assertNotEqual(p.wait(timeout=40), 0)
+        self.assertEqual(alive(str(self.server)), [])
+        self.assertFalse((self.home / "ace-step" / "server.pid").exists())
+
+
+class PictureNotSaved(unittest.TestCase):
+    def test_the_message_names_the_file_upstream_looks_for(self):
+        """The --prefix and --out of make_battle.py's and make_film.py's stages, and the file each stage checks."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            fake = tmp / "skills" / "image-generator" / "scripts" / "codex_image.py"
+            scripts = tmp / "skills" / "media-asset-kit" / "scripts"
+            for d in (fake.parent, scripts, tmp / "片" / "out" / "_img"):
+                d.mkdir(parents=True)
+            fake.write_text(FAKE_CODEX_IMAGE, encoding="utf-8")
+            out = tmp / "片" / "out"
+            for prefix, folder, want in (
+                    ("battle/A", "_img", "chars/A.png"), ("battle/K", "_img", "chars/K.png"),
+                    ("battle/MIC", "_img", "chars/MIC.png"), ("battle/arena", "_img", "scenes/arena.png"),
+                    ("battle/L01", "_img", "first/L01.png"), ("film/char_小明", "chars", "chars/小明.png"),
+                    ("film/master_room", "masters", "masters/room.png"), ("film/S01", "first", "first/S01.png")):
+                env = {**os.environ, "MEDIA_KIT_SCRIPTS": str(scripts), "MEDIA_KIT_HOME": str(tmp), "FILM_MAC_ENGINES": "codex"}
+                p = subprocess.run([sys.executable, str(SCRIPTS / "film_mac_tools" / "gen_image.py"), "--prompt", "x",
+                                    "--prefix", prefix, "--out", folder], cwd=out, env=env, capture_output=True, text=True,
+                                   stdin=subprocess.DEVNULL)
+                self.assertEqual(p.returncode, 5, p.stderr)
+                self.assertIn(f"{out / want}，", p.stdout.splitlines()[-1], prefix)
+
+
+@unittest.skipIf(sys.platform == "win32", "no fcntl")
+class LockWait(Fake):
+    def hold(self, path: Path) -> subprocess.Popen:
+        p = subprocess.Popen([sys.executable, "-c",
+                              f"import sys, time; sys.path.insert(0, {str(SCRIPTS)!r}); import shared_files; from pathlib import Path\n"
+                              f"with shared_files.locked(Path({str(path)!r})):\n    print('held', flush=True); time.sleep(60)"],
+                             stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.assertEqual(p.stdout.readline().strip(), "held")
+        return p
+
+    def test_a_held_lock_is_said_and_then_given_up(self):
+        lc.save_json(self.lists["bgm"], [fs(5)])
+        seen = {}
+        with lc.list_lock(self.lists["bgm"], self.home):     # find the lock's name, then let another process hold it
+            seen["lock"] = next((self.home / "locks").iterdir())
+        name = seen["lock"].name[1:-len(".lock")]
+        self.hold(self.home / "locks" / name)
+        err = io.StringIO()
+        with mock.patch.object(shared_files, "LOCK_WAIT_S", 0.6), mock.patch.object(shared_files, "LOCK_NOTICE_S", 0.1), \
+                contextlib.redirect_stderr(err):
+            t0 = time.time()
+            code, out = self.lib(bgm, "remove", "fs5", "--yes")
+        self.assertLess(time.time() - t0, 5)
+        self.assertEqual(code, 1, out)
+        self.assertIn("沒有寫入", out)
+        self.assertEqual(err.getvalue().count("等另一個程序"), 1)
+        for said in (err.getvalue(), out):                    # the list a person knows, not the lock's own name
+            self.assertIn(str(self.lists["bgm"]), said)
+            self.assertNotIn(name, said)
+        self.assertEqual(len(self.rows("bgm")), 1)
+
+    def test_an_install_that_cannot_record_stops_with_words(self):
+        self.home.mkdir()
+        self.hold(self.home / kit.STATE_FILE)
+        with mock.patch.object(shared_files, "LOCK_WAIT_S", 0.3), self.assertRaises(SystemExit) as stop:
+            kit.save_state(self.home, "sfx", {})
+        self.assertIn("STOP", str(stop.exception))
+
+    def test_a_short_wait_says_nothing_and_goes_on(self):
+        path = self.home / "x"
+        holder = self.hold(path)
+        threading.Timer(0.4, holder.kill).start()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), shared_files.locked(path):
+            pass
+        self.assertEqual(err.getvalue(), "")
+
+
+class Ids(Fake):
+    def test_a_bare_number_is_a_freesound_number_first_then_the_start_of_a_uuid(self):
+        def ov(uuid, title):
+            return fs(1, freesound_id=None, openverse_id=uuid, title=title, attribution=f"credit {title}")
+        lc.save_json(self.lists["bgm"], [ov("32203012-0000-4000-8000-000000000001", "一"), fs(322030),
+                                         ov("77001100-0000-4000-8000-000000000002", "二"),
+                                         ov("88001100-0000-4000-8000-000000000003", "三"),
+                                         ov("88001122-0000-4000-8000-000000000004", "四")])
+        code, out = self.lib(bgm, "credits", "322030")                      # exactly a Freesound number
+        self.assertEqual((code, "credit of 322030" in out, "credit 一" in out), (0, True, False), out)
+        code, out = self.lib(bgm, "credits", "770011")                      # none: the start of one UUID, and it says so
+        self.assertEqual(code, 0, out)
+        self.assertIn("77001100-0000-4000-8000-000000000002〈二〉", out)
+        self.assertIn("credit 二", out)
+        self.assertEqual(self.lib(bgm, "credits", "880011")[0], 1)          # two: not guessed
+        self.assertEqual(self.lib(bgm, "credits", "fs770011")[0], 1)        # fs… is a Freesound number, nothing else
+        self.assertIn("77001100-0000-4000-8000-000000000002", self.lib(bgm, "sync", "770011")[1] +
+                      str(lc.pick_ids(bgm.entries(self.home), ["770011"], bgm.tid)[0]))
+
+    def test_remove_wants_the_whole_id(self):
+        uuid = "abcdef12-0000-4000-8000-000000000001"
+        lc.save_json(self.lists["bgm"], [fs(1, freesound_id=None, openverse_id=uuid), fs(322030)])
+        for key in ("abcdef12", "abcdef", "fs3220", "32203"):
+            code, out = self.lib(bgm, "remove", key, "--yes")
+            self.assertEqual(code, 1, (key, out))
+        self.assertIn(uuid, self.lib(bgm, "remove", "abcdef12", "--yes")[1])
+        self.assertEqual(len(self.rows("bgm")), 2)
+        self.assertEqual(self.lib(bgm, "remove", uuid, "--yes")[0], 0)
+        self.assertEqual(self.lib(bgm, "remove", "322030", "--yes")[0], 0)
+
+
+class FilesOutsideTheList(Fake):
+    def test_verify_names_them_and_deletes_nothing(self):
+        for name, module in (("sfx", sl), ("bgm", bgm)):
+            self.assertEqual(self.lib(module, "import", self.wav("a.wav"), *OWN)[0], 0)
+            self.assertNotIn("清單外", self.lib(module, "verify")[1])
+            extra = self.home / f"{name}-library" / "測試" / "left_behind.mp3"
+            extra.write_bytes(b"x")
+            code, out = self.lib(module, "verify")
+            self.assertEqual(code, 0, "a reminder, not a failure")
+            self.assertIn("清單外的檔 1 個", out)
+            self.assertIn("left_behind.mp3", out)
+            self.assertTrue(extra.exists())
+        lc.save_json(self.lists["broll"], [])
+        clip = self.home / "broll-library" / "街景" / "pexels_1.mp4"
+        clip.parent.mkdir(parents=True)
+        clip.write_bytes(b"x")
+        self.assertIn("pexels_1.mp4", self.lib(broll, "verify")[1])
+
+    def test_sync_clears_old_half_copies_in_the_shared_imports_too(self):
+        self.assertEqual(self.lib(sl, "import", self.wav("a.wav"), *OWN)[0], 0)
+        folder = lc.imports_dir(self.lists["sfx"], "sfx") / "測試"
+        old, new = folder / ".imp-old.wav", folder / ".imp-new.wav"
+        for f in (old, new):
+            f.write_bytes(b"x")
+        os.utime(old, (time.time() - 7200,) * 2)
+        self.assertEqual(self.lib(sl, "sync")[0], 0)
+        self.assertEqual((old.exists(), new.exists()), (False, True))
+        self.assertEqual(len([f for f in folder.iterdir() if not f.name.startswith(".")]), 1, "the import itself stays")
+
+
+class JobAndConfig(unittest.TestCase):
+    def test_the_place_to_swap_is_checked_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("a.wav", "ref.wav"):
+                (Path(tmp) / name).write_bytes(b"x")
+            job = Path(tmp) / "job.json"
+            base = {"src": "a.wav", "ref": "ref.wav", "ref_text": "好", "out": "b.wav",
+                    "line": "第3點。我站在桌上，他看著桌子，由，先下來。"}
+            for swaps, says in (([{}], "缺 at"), ([{"at": ""}], "缺 at"), (["桌上"], "缺 at"), ({"at": "桌上"}, "清單"),
+                                ([{"at": "窗戶"}], "找不到"), ([{"at": "桌"}], "不只一處"),
+                                ([{"at": "桌上"}, {"at": "上，他"}], "第 2 個"), ([{"at": "第3點"}], "找不到"),
+                                ([{"at": "桌上", "char": "下"}], "char")):
+                job.write_text(json.dumps({**base, "swaps": swaps}), encoding="utf-8")
+                self.assertIn(says, vc_swap_mac.job_error(job) or "", swaps)
+            for swaps in ([{"at": "桌上"}], [{"at": "在桌上他", "char": "桌"}], [{"at": "第三點"}]):
+                job.write_text(json.dumps({**base, "swaps": swaps}), encoding="utf-8")
+                self.assertIsNone(vc_swap_mac.job_error(job), swaps)
+
+    def test_the_rest_of_the_job_is_checked_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ("a.wav", "a.mp4", "ref.wav"):
+                (folder / name).write_bytes(b"x")
+            base = {"src": "a.wav", "ref": "ref.wav", "ref_text": "好", "out": "b.wav", "line": "我站在桌上。",
+                    "swaps": [{"at": "桌上"}]}
+
+            def said(profile=None, **change):
+                (folder / "voice_profile.json").unlink(missing_ok=True)
+                if profile is not None:
+                    (folder / "voice_profile.json").write_text(profile, encoding="utf-8")
+                (folder / "job.json").write_text(json.dumps({**base, **change}), encoding="utf-8")
+                return vc_swap_mac.job_error(folder / "job.json") or ""
+
+            self.assertIn("全形", said(line="第３點，我站在桌上。"))
+            self.assertIn("全形", said(swaps=[{"at": "桌上", "tts": "第３張桌上"}]))
+            self.assertIn("沒有要切下來的「上」", said(swaps=[{"at": "桌上", "tts": "我站在這裡"}]))
+            self.assertIn("沒有要切下來的「尚」", said(swaps=[{"at": "桌上", "tts": "我站在桌上", "tts_char": "尚"}]))
+            self.assertIn(".wav", said(out="b.mp4"))
+            for profile in ("{}", '{"reference_text": ""}', "[]", "{broken"):
+                self.assertIn("reference_text", said(profile, ref_text=""), profile)
+            for good in ({}, {"line": "第3點，我站在桌上。"}, {"src": "a.mp4", "out": "b.mp4"}, {"src": "a.mp4"},
+                         {"swaps": [{"at": "桌上", "tts": "他在桌上睡覺"}]},
+                         {"swaps": [{"at": "桌上", "tts": "和尚來了", "tts_at": "和尚", "tts_char": "尚"}]},
+                         {"swaps": [{"at": "桌上", "tts": "上來"}]}):       # upstream then looks for the character alone
+                self.assertEqual(said(**good), "", good)
+            self.assertEqual(said('{"reference_text": "你好"}', ref_text=""), "")
+
+    def test_words_in_place_of_a_style_file_stop_before_anything_is_priced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("l.txt", "s.txt"):
+                (Path(tmp) / name).write_text("pop", encoding="utf-8")
+            (Path(tmp) / "big5.txt").write_bytes("流行".encode("big5"))
+
+            def submit(**change):
+                given = {"--lyrics": f"{tmp}/l.txt", "--style": f"{tmp}/s.txt", **change}
+                return subprocess.run([sys.executable, str(SCRIPTS / "kie_suno.py"), "submit", "--title", "歌", "--gender", "f", "--out", tmp,
+                                       *[x for pair in given.items() for x in pair]], capture_output=True, text=True,
+                                      stdin=subprocess.DEVNULL, env={**os.environ, "HOME": tmp, "MEDIA_KIT_HOME": tmp})
+            self.assertEqual(submit().returncode, 3)
+            for option in ("--style", "--lyrics", "--negative"):
+                for value in ("bright pop, female voice", "x, " * 200, f"{tmp}/big5.txt", tmp):
+                    p = submit(**{option: value})
+                    self.assertEqual(p.returncode, 1, p.stderr)
+                    self.assertIn(f"STOP：{option}", p.stderr)
+                    self.assertNotIn("Traceback", p.stderr)
+                    self.assertNotIn("ESTIMATE", p.stdout)
+
+    def test_commercial_spelt_another_way_is_not_overlooked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind, name in (("film", "film.json"), ("battle", "battle.json")):
+                for key in ("Commercial", "COMMERCIAL", " commercial"):
+                    (Path(tmp) / name).write_text(json.dumps({key: True, "shots": []}), encoding="utf-8")
+                    self.assertIn("小寫", film_mac.config_error(Path(tmp), kind) or "", key)
+                    self.assertTrue(film_mac.edge_tts_consent_error(Path(tmp), kind, "x", True))
+                (Path(tmp) / name).write_text(json.dumps({"commercial": False, "Commercial": True}), encoding="utf-8")
+                self.assertTrue(film_mac.config_error(Path(tmp), kind))
+
+
+class NoBytecodeInTheSkillFolder(unittest.TestCase):
+    def test_every_front_door_but_the_untouched_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "skills" / "media-asset-kit" / "scripts"
+            shutil.copytree(SCRIPTS, copy, ignore=shutil.ignore_patterns("__pycache__"))
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "MEDIA_KIT", "AGENT_DATA"))}
+            env.update({"MEDIA_KIT_HOME": str(Path(tmp) / "home"), "HOME": tmp})
+            fronts = [p for p in sorted(copy.glob("*.py")) if "__main__" in p.read_text(encoding="utf-8")
+                      and p.name != "minimax_h3.py"]              # left as it is until its own fix is allowed
+            self.assertGreater(len(fronts), 15)
+            for p in fronts:
+                subprocess.run([sys.executable, str(p), "--help"], env=env, stdin=subprocess.DEVNULL, capture_output=True)
+                self.assertEqual([str(c.relative_to(copy)) for c in copy.rglob("*.pyc")], [], p.name)
+            for name in ("sfx_library.py", "bgm_library.py", "broll_library.py"):      # --help stops before the late imports
+                for command in (["verify"], ["catalog"]):
+                    subprocess.run([sys.executable, str(copy / name), "--manifest", str(Path(tmp) / "m.json"), *command],
+                                   env=env, stdin=subprocess.DEVNULL, capture_output=True)
+                    self.assertEqual([str(c.relative_to(copy)) for c in copy.rglob("*.pyc")], [], (name, command))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_ACCEPTANCE_FIXES_20261226_PY_162B9F23F7
+
 # media-asset-kit/tests/test_asset_libraries.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_asset_libraries.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_asset_libraries.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_ASSET_LIBRARIES_PY_41D79C7FBD'
@@ -20572,7 +21734,7 @@ class Bgm(Base):
         paths = [self.home / "bgm-library" / i["file"] for i in items]
         for p in paths:
             p.unlink()                                                      # a machine with none of the files
-        rc, out = self.m("sync", items[0]["openverse_id"][:8].upper())      # a 6+ character prefix, any case
+        rc, out = self.m("sync", items[0]["openverse_id"][:10].upper())      # a 6+ character prefix, any case
         self.assertEqual(rc, lc.EXIT_OK, out)
         self.assertEqual([p.exists() for p in paths], [True, False, False])
         self.assertIn(str(paths[0]), out)
@@ -20583,8 +21745,8 @@ class Bgm(Base):
         self.assertIn("nosuchid：清單裡沒有這個編號", out)
         self.assertEqual([p.exists() for p in paths], [True, False, False])
         self.assertEqual(self.m("sync", "0000")[0], lc.EXIT_FAIL)           # too short to be a prefix
-        rows, problems = lc.pick_ids([(Path("a"), {"id": "fs12"}), (Path("b"), {"id": "abcdef01"}),
-                                      (Path("c"), {"id": "abcdef02"})], ["12", "FS12", "abcdef"], lambda i: i["id"])
+        rows, problems = lc.pick_ids([(Path("a"), {"id": "fs12"}), (Path("b"), {"id": "abcdef01-0000-4000-8000-000000000001"}),
+                                      (Path("c"), {"id": "abcdef02-0000-4000-8000-000000000001"})], ["12", "FS12", "abcdef"], lambda i: i["id"])
         self.assertEqual([r[0] for r in rows], [Path("a")])                 # fs12 by its number, once
         self.assertEqual(problems, ["abcdef：符合 2 筆，請給完整編號"])
 
@@ -26030,9 +27192,14 @@ class VcSwapRunsInItsOwnIsolatedVenv(unittest.TestCase):
             home = Path(tmp)
             py = fake_install(home)
             venv = str(home / "vcswap" / "venv") if prefix == "venv" else prefix
+            for name in ("a.wav", "ref.wav"):
+                (home / name).write_bytes(b"x")
+            (home / "job.json").write_text(json.dumps({
+                "src": "a.wav", "ref": "ref.wav", "ref_text": "好", "line": "你好", "out": "b.wav",
+                "swaps": [{"at": "你好"}]}), encoding="utf-8")
             with mock.patch.object(vc_swap_mac, "default_home", return_value=home), \
                     mock.patch.object(sys, "prefix", venv), mock.patch.object(sys, "flags", NS(isolated=isolated)), \
-                    mock.patch.object(sys, "argv", ["vc_swap_mac.py", "job.json"]), \
+                    mock.patch.object(sys, "argv", ["vc_swap_mac.py", str(home / "job.json")]), \
                     mock.patch.object(vc_swap_mac.subprocess, "call", return_value=7) as call, \
                     mock.patch.object(vc_swap_mac, "ai_root", side_effect=Started):
                 try:
@@ -26588,6 +27755,7 @@ class VcSwapChildEnvironment(unittest.TestCase):
                     mock.patch.object(sys, "prefix", str(home / "vcswap" / "venv")), \
                     mock.patch.object(sys, "flags", NS(isolated=1)), \
                     mock.patch.object(sys, "argv", ["vc_swap_mac.py", "job.json"]), \
+                    mock.patch.object(vc_swap_mac, "job_error", return_value=None), \
                     mock.patch.object(vc_swap_mac, "ai_root", side_effect=started):
                 with self.assertRaises(RuntimeError):
                     vc_swap_mac.main()
@@ -27497,6 +28665,613 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW_FIXES_20261219_PY_732D0BD56E
 
+# media-asset-kit/tests/test_review_fixes_20261226.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review_fixes_20261226.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review_fixes_20261226.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW_FIXES_20261226_PY_AF6AF740D3'
+"""Independent review of the 2026-12-26 self-check: what several processes do at the same moment, being stopped from
+outside, and unclear input. Fake lists and homes in throw-away folders and a server on 127.0.0.1 only."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bgm_library as bgm  # noqa: E402
+import broll_library as broll  # noqa: E402
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import library_common as lc  # noqa: E402
+import media_kit as kit  # noqa: E402
+import sfx_library as sl  # noqa: E402
+import shared_files  # noqa: E402
+import vc_swap_mac  # noqa: E402
+from test_asset_libraries import tiny_wav  # noqa: E402
+
+MP3 = b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x64" + b"\x00" * 200000
+OWN = ("--category", "測試", "--source-url", "https://example.org/x", "--licence", "cc0", "--yes")
+KIT = str(SCRIPTS / "media_kit.py")
+
+
+def fs(n: int, **more) -> dict:
+    return {"category": "鋼琴", "file": f"鋼琴/s_fs{n}.mp3", "freesound_id": str(n), "title": f"S{n}", "creator": "A",
+            "license": "by", "license_label": "CC BY 4.0", "credit_required": True, "attribution": f"credit of {n}",
+            "page": "https://example.org/", "source_url": "http://127.0.0.1:9/x", "hosts": ["127.0.0.1"],
+            "sha256": "0", "bytes": 1, **more}
+
+
+class Fake(unittest.TestCase):
+    """A fake home and three fake lists; run() is the real command line in its own process."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home = self.tmp / "home"
+        self.lists = {n: self.tmp / "知識 庫" / f"{n}-library" / "manifest.json" for n in ("sfx", "bgm", "broll")}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("MEDIA_KIT", "PYTHONPYCACHE"))}
+        self.env.update({"HOME": str(self.tmp / "nobody"), "MEDIA_KIT_HOME": str(self.home),
+                         "PYTHONDONTWRITEBYTECODE": "1", "FREESOUND_API_KEY": "fake-not-real",
+                         **{f"MEDIA_KIT_{n.upper()}_MANIFEST": str(p) for n, p in self.lists.items()}})
+        patched = mock.patch.dict(os.environ, self.env, clear=True)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def start(self, *argv, **kw) -> subprocess.Popen:
+        return subprocess.Popen([sys.executable, KIT, *map(str, argv)], env=self.env, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **kw)
+
+    def run_kit(self, *argv, **kw) -> tuple[int, str]:
+        p = self.start(*argv, **kw)
+        out, _ = p.communicate(timeout=120)
+        return p.returncode, out
+
+    def lib(self, module, *argv) -> tuple[int, str]:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = module.main([str(a) for a in argv], home=self.home)
+        return code, buf.getvalue()
+
+    def rows(self, name: str) -> list[dict]:
+        return json.loads(self.lists[name].read_text(encoding="utf-8"))
+
+    def wav(self, name: str, frames: int = 9000) -> Path:
+        path = self.tmp / name
+        path.write_bytes(tiny_wav(frames))
+        return path
+
+
+@unittest.skipIf(sys.platform == "win32", "no fcntl")
+class ManyProcessesOneList(Fake):
+    def test_every_import_and_removal_is_kept(self):
+        """Seven imports, three removals and one reclassified list at the same moment, for each audio library."""
+        for name in ("sfx", "bgm"):
+            old = [fs(n, title=f"old {n}", note="x" * 200, license="CC0" if name == "sfx" else "by") for n in range(1, 301)]
+            lc.save_json(self.lists[name], old)
+            files = [self.wav(f"{name}{n}.wav", 4000 + 10 * n) for n in range(7)]
+            procs = [self.start(f"{name}lib", "import", f, *OWN) for f in files]
+            procs += [self.start(f"{name}lib", "remove", n if name == "sfx" else f"fs{n}", "--yes") for n in (5, 6, 7)]
+            outs = [(p.communicate(timeout=120)[0], p.returncode) for p in procs]
+            self.assertEqual([c for _o, c in outs], [0] * 10, "\n".join(o[-300:] for o, c in outs if c))
+            rows = self.rows(name)
+            self.assertEqual(sum(1 for r in rows if r.get("import_id")), 7, name)
+            self.assertEqual({r.get("freesound_id") for r in rows} & {"5", "6", "7"}, set())
+            self.assertEqual(len(rows), 304)
+            folder = self.lists[name].parent
+            self.assertIn("共 304 筆", (folder / "CATALOG.md").read_text(encoding="utf-8"))
+            self.assertEqual([p.name for p in folder.iterdir() if p.name.startswith(".") or p.suffix == ".tmp"], [],
+                             "no lock or temporary file on the synced drive")
+
+    def test_restoring_the_same_import_twice_at_once(self):
+        self.assertEqual(self.run_kit("sfxlib", "import", self.wav("a.wav", 3_000_000), *OWN)[0], 0)
+        shutil.rmtree(self.home / "sfx-library")
+        procs = [self.start("sfxlib", "sync") for _ in range(4)]
+        outs = [(p.communicate(timeout=120)[0], p.returncode) for p in procs]
+        self.assertEqual([c for _o, c in outs], [0] * 4, outs)
+        self.assertEqual(self.run_kit("sfxlib", "verify")[0], 0)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        path, base = self.path.split("?")[0], f"http://127.0.0.1:{self.server.server_port}"
+
+        def sound(n):
+            return {"id": n, "name": f"Knock {n}", "username": "u", "license": "Creative Commons 0", "duration": 5.0,
+                    "num_downloads": 9, "previews": {"preview-hq-mp3": f"{base}/mp3/{n}"}, "tags": ["door"],
+                    "category": "Sound effects", "subcategory": "Other"}
+        if path.startswith("/mp3/"):
+            self.server.seen.append(path)
+            self.send_response(200)
+            if not path.endswith("/999"):                      # 999: no Content-Length, and cut short
+                self.send_header("Content-Length", str(len(MP3)))
+            self.end_headers()
+            self.wfile.write(MP3[:5000])
+            if not path.endswith("/999"):
+                self.wfile.flush()
+                time.sleep(0.15)
+                self.wfile.write(MP3[5000:])
+            return
+        body = json.dumps(sound(int(path.rstrip("/").split("/")[-1])) if "/sounds/" in path else
+                          {"results": [sound(n) for n in range(1, 41)], "next": None}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class StoppedOrCutShort(Fake):
+    def setUp(self):
+        super().setUp()
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.srv.seen, self.srv.handle_error = [], lambda *a: None
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.env["MEDIA_KIT_FREESOUND_BASE"] = os.environ["MEDIA_KIT_FREESOUND_BASE"] = \
+            f"http://127.0.0.1:{self.srv.server_port}/apiv2"
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX signals")
+    def test_sigterm_and_sighup_list_what_was_downloaded(self):
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            self.srv.seen.clear()
+            p = self.start("sfxlib", "top", "--count", "40", "--yes")
+            while len(self.srv.seen) < 6 and p.poll() is None:
+                time.sleep(0.02)
+            p.send_signal(sig)
+            out, _ = p.communicate(timeout=30)
+            self.assertEqual(p.returncode, 128 + sig, out[-400:])
+            here = [f for f in self.home.rglob("*.mp3") if not f.name.startswith(".")]
+            self.assertGreaterEqual(len(here), 4)
+            self.assertEqual(len(self.rows("sfx")), len(here), sig)
+            self.assertEqual(list(self.home.rglob(".dl-*")), [])
+            shutil.rmtree(self.home)
+            self.lists["sfx"].unlink()
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "needs ffprobe")
+    def test_no_content_length_and_cut_short(self):
+        code, out = self.lib(sl, "add", "999", "--category", "x", "--yes")
+        self.assertEqual(code, 1, out)
+        self.assertIn("主機沒給檔案大小", out)
+        self.assertFalse(self.lists["sfx"].exists())
+
+    def test_a_new_sound_has_its_sha256_and_a_changed_file_is_seen(self):
+        self.assertEqual(self.lib(sl, "add", "3", "--category", "開關門", "--yes")[0], 0)
+        path = next(self.home.rglob("*.mp3"))
+        self.assertEqual(self.rows("sfx")[0]["sha256"], lc.sha256_file(path))
+        path.write_bytes(b"\0" * path.stat().st_size)
+        code, out = self.lib(sl, "verify")
+        self.assertEqual(code, 1)
+        self.assertIn("sha256", out)
+        self.assertEqual(self.lib(sl, "sync")[0], 0)
+        self.assertEqual(self.lib(sl, "verify")[0], 0)
+
+    def test_sync_drops_old_leftovers_only(self):
+        self.assertEqual(self.lib(sl, "add", "3", "--category", "開關門", "--yes")[0], 0)
+        folder = self.home / "sfx-library" / "開關門"
+        old, new, own = folder / ".dl-old.mp3", folder / ".imp-new.wav", folder / ".keep"
+        for f in (old, new, own):
+            f.write_bytes(b"x")
+        for f in (old, own):
+            os.utime(f, (time.time() - 7200,) * 2)
+        self.assertEqual(self.lib(sl, "sync")[0], 0)
+        self.assertEqual([f.exists() for f in (old, new, own)], [False, True, True])
+
+
+class ListsAndIds(Fake):
+    def test_the_start_of_a_number_never_names_another_track(self):
+        uuid = "abcdef12-0000-4000-8000-000000000001"
+        lc.save_json(self.lists["bgm"], [fs(322030), fs(9, freesound_id=None, openverse_id=uuid, attribution="credit uuid")])
+        for argv in (("credits", "fs3220"), ("credits", "32203"), ("remove", "fs32203", "--yes"), ("sync", "fs32203"),
+                     ("credits", "fs3220300")):
+            code, out = self.lib(bgm, *argv)
+            self.assertEqual(code, 1, (argv, out))
+            self.assertNotIn("322030\n", out)
+        self.assertEqual(len(self.rows("bgm")), 2)
+        self.assertIn("credit uuid", self.lib(bgm, "credits", "ABCDEF")[1])
+        self.assertIn("credit of 322030", self.lib(bgm, "credits", "322030")[1])
+        lc.save_json(self.lists["broll"], [{**fs(1), "freesound_id": None, "pexels_id": 30123456}])
+        code, out = self.lib(broll, "sync", "3012345")
+        self.assertEqual(code, 1)
+        self.assertIn("清單裡沒有這個編號", out)
+
+    def test_a_relative_manifest_keeps_imports_beside_the_lists(self):
+        self.lists["sfx"].parent.mkdir(parents=True)
+        code, out = self.run_kit("sfxlib", "--manifest", "manifest.json", "import", self.wav("a.wav"), *OWN,
+                                 cwd=self.lists["sfx"].parent)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(list((self.tmp / "知識 庫" / "media-imports" / "sfx").rglob("*.wav"))), 1)
+        self.env["MEDIA_KIT_HOME"] = str(self.tmp / "other computer")
+        self.assertEqual(self.run_kit("sfxlib", "sync")[0], 0)
+
+    def test_a_broken_list_is_named_and_left_as_it_is(self):
+        for text in ('[{"category":"a","fi', "", '["a"]', "{}"):
+            for name, module in (("sfx", sl), ("bgm", bgm), ("broll", broll)):
+                self.lists[name].parent.mkdir(parents=True, exist_ok=True)
+                self.lists[name].write_text(text, encoding="utf-8")
+                for argv in (("verify",), ("sync",), ("catalog",), ("import", self.wav("a.wav"), *OWN)):
+                    code, out = self.lib(module, *argv)
+                    self.assertEqual(code, 1, (text, name, argv))
+                    if not (name == "broll" and argv[0] == "import"):     # stops at "not a video" first
+                        self.assertIn("manifest.json", out, (text, name, argv))
+                self.assertEqual(self.lists[name].read_text(encoding="utf-8"), text)
+            code, out = self.run_kit("sfx", "rain")
+            self.assertEqual(code, 1)
+            self.assertNotIn("Traceback", out)
+            self.assertIn("manifest.json", out)
+
+    def test_one_incomplete_row_does_not_stop_the_rest_of_sync(self):
+        for name, module in (("sfx", sl), ("bgm", bgm)):
+            self.assertEqual(self.lib(module, "import", self.wav("a.wav"), *OWN)[0], 0)
+            bad = [{"category": "a", "freesound_id": "7", "title": "no file"},
+                   {"category": "a", "file": "a/x.mp3", "freesound_id": "8", "title": "no address"}]
+            lc.save_json(self.lists[name], bad + self.rows(name))
+            shutil.rmtree(self.home / f"{name}-library")
+            code, out = self.lib(module, "sync")
+            self.assertEqual(code, 1)
+            self.assertIn("第 1 列", out)
+            self.assertIn("失敗 2", out)
+            self.assertEqual(len(list((self.home / f"{name}-library").rglob("*.wav"))), 1)
+            code, out = self.lib(module, "verify")
+            self.assertEqual(code, 1)
+            self.assertIn("第 1 列（", out)
+            self.assertIn("清單有一列缺", self.lib(module, "page")[1])
+
+    @unittest.skipIf(sys.platform == "win32", "resource limits")
+    def test_a_full_disk_leaves_no_half_files(self):
+        import resource
+
+        def small():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (50000, 50000))
+        lc.save_json(self.lists["sfx"], [fs(n, note="x" * 200, license="CC0") for n in range(1, 401)])
+        self.assertEqual(self.run_kit("sfxlib", "import", self.wav("a.wav", 60000), *OWN, preexec_fn=small)[0], 1)
+        self.assertEqual(self.run_kit("sfxlib", "remove", "5", "--yes", preexec_fn=small)[0], 1)
+        self.assertEqual(len(self.rows("sfx")), 400)
+        self.assertEqual([p.name for p in self.tmp.rglob(".*") if p.is_file() and not p.name.endswith(".lock")], [])
+
+    def test_a_broken_install_record_is_named_and_kept(self):
+        for text in ('{"separator": {"mo', "", "[]"):
+            self.home.mkdir(exist_ok=True)
+            state = self.home / kit.STATE_FILE
+            state.write_text(text, encoding="utf-8")
+            for command in ("status", "detect"):
+                code, out = self.run_kit(command)
+                self.assertEqual(code, 1, (text, command))
+                self.assertIn(kit.STATE_FILE, out)
+                self.assertNotIn("Traceback", out)
+            self.assertEqual(state.read_text(encoding="utf-8"), text)
+            with contextlib.redirect_stdout(io.StringIO()):
+                kit.save_state(self.home, "sfx", {"count": 58})      # an install that just finished
+            self.assertEqual(kit.load_state(self.home)["sfx"]["count"], 58)
+            aside = list(self.home.glob(f"{kit.STATE_FILE}.broken-*"))
+            self.assertEqual([p.read_text(encoding="utf-8") for p in aside], [text])
+            shutil.rmtree(self.home)
+
+
+COMFY = """import sys
+from http.server import *
+class H(BaseHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b"{}")
+HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), H).serve_forever()
+"""
+WRAPPER = """import sys
+sys.path.insert(0, sys.argv.pop(1))
+import h3_local, film_mac
+h3_local.PORT = int(sys.argv.pop(1))
+film_mac.missing_for = lambda *a, **k: {}
+sys.exit(film_mac.main())
+"""
+
+
+class Film(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def film(self, text: str) -> Path:
+        folder = self.tmp / "片"
+        folder.mkdir(exist_ok=True)
+        (folder / "film.json").write_text(text, encoding="utf-8")
+        return folder
+
+    @unittest.skipUnless(sys.platform == "darwin", "film_mac.py runs on a Mac")
+    def test_stopping_a_run_ends_comfyui_and_the_whole_script_tree(self):
+        h = self.tmp
+        tpl = h / "h3/upstream/pipeline/template_local"
+        for d in (tpl, h / "h3/upstream/tools", h / "h3/venv/bin", h / "vcswap/venv/bin", h / "separator/venv/bin",
+                  h / "h3/ComfyUI"):
+            d.mkdir(parents=True)
+        (tpl / "make_film.py").write_text(       # the stage starts a tool of its own, as upstream's does
+            "import subprocess, sys\nprint('shooting', flush=True)\n"
+            "subprocess.call([sys.executable, '-c', 'import time; time.sleep(60)  # grandchild', sys.argv[0]])\n",
+            encoding="utf-8")
+        (tpl / "review.py").write_text("", encoding="utf-8")
+        for v in ("h3", "vcswap"):
+            (h / v / "venv/bin/python").symlink_to(sys.executable)
+        (h / "h3/ComfyUI/main.py").write_text(COMFY, encoding="utf-8")
+        folder = self.film(json.dumps({"shots": [{"id": "S1"}]}))
+        with ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as probe:
+            port = probe.server_port
+        bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", str(h)])
+        self.addCleanup(bystander.wait)
+        self.addCleanup(bystander.kill)
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            p = subprocess.Popen([sys.executable, "-c", WRAPPER, str(SCRIPTS), str(port), "--home", str(h), "run",
+                                  str(folder), "h3"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True,
+                                 env={**os.environ, "HOME": str(h), "PYTHONDONTWRITEBYTECODE": "1"})
+            seen = ""
+            for line in p.stdout:
+                seen += line
+                if "shooting" in line:
+                    break
+            time.sleep(0.5)
+            p.send_signal(sig)
+            seen += p.communicate(timeout=30)[0]
+            self.assertEqual(p.returncode, 128 + sig, seen[-800:])
+            left = [line for line in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True,
+                                                    text=True).stdout.splitlines()
+                    if str(h) in line and int(line.split()[0]) != bystander.pid]
+            for line in left:
+                os.kill(int(line.split()[0]), signal.SIGKILL)
+            self.assertEqual(left, [])
+            self.assertIsNone(bystander.poll(), "only its own processes")
+
+    def test_commercial_is_true_or_false_or_a_stop(self):
+        for value, want in ((True, True), (1, True), ("營利", True), ("Commercial", True), (False, False), (None, False),
+                            (0, False), ("no", False), ("非營利", False), ("non-commercial", False), ("營利作品", None),
+                            ("商業", None), ("商業用途", None), ("for-profit", None), (2, None), ("", None), ([], None)):
+            self.assertIs(film_mac.commercial_value(value), want, value)
+            folder = self.film(json.dumps({"commercial": value, "shots": []}, ensure_ascii=False))
+            self.assertEqual(bool(film_mac.config_error(folder, "film")), want is None, value)
+            self.assertEqual(bool(film_mac.edge_tts_consent_error(folder, "film", "x", True)), want is not False, value)
+        self.assertIn("true", film_mac.config_error(folder, "film"))
+
+    def test_the_self_check_reads_commercial_the_same_way(self):
+        for value, refused in ((True, True), ("no", False), (False, False), ("營利作品", True)):
+            folder = self.film("{}")
+            (folder / "battle.json").write_text(json.dumps({"commercial": value}, ensure_ascii=False), encoding="utf-8")
+            ming = folder / "out" / "voice" / "ming"
+            ming.mkdir(parents=True, exist_ok=True)
+            for name in ("dj_open.wav", "dj_align.json"):
+                (ming / name).write_text("{}", encoding="utf-8")
+            runner = qa.Runner(folder, "battle", {"PY_H3": "x", "PY_VOICE": "x"}, lambda n: None)
+            runner.run = lambda name, *a, **k: (0, "", name)
+            nothing = qa.Result("x", "ok", "")
+            with mock.patch.multiple(qa.Runner, extra_words=lambda s: nothing, short_lines=lambda s: nothing,
+                                     gap_checks=lambda s: []):
+                found = {x.name: x.summary for x in runner.audio()}
+            self.assertEqual("沒跑" in found["poly_check_audio"], refused, value)
+
+    def test_run_qa_and_tool_stop_on_a_json_they_cannot_use(self):
+        up = self.tmp / "home/h3/upstream"
+        (up / "pipeline/template_local").mkdir(parents=True)
+        (up / "pipeline/template_local/make_film.py").write_text("", encoding="utf-8")
+        (up / "tools").mkdir()
+        for text in ('{"shots": [', "[]", '{"commercial": "營利作品"}'):
+            folder = self.film(text)
+            for argv in (("run", folder, "voices"), ("qa", folder, "voices"), ("tool", folder, "clipcheck.py")):
+                out = io.StringIO()
+                with mock.patch.object(sys, "argv", ["film_mac.py", "--home", str(self.tmp / "home"), *map(str, argv)]), \
+                        mock.patch.object(sys, "platform", "darwin"), contextlib.redirect_stdout(out), \
+                        mock.patch.object(film_mac.shared_files, "exit_on_signals"):
+                    self.assertEqual(film_mac.main(), 1, (text, argv))
+                self.assertIn("STOP：film.json", out.getvalue())
+
+    def test_a_pipe_in_a_summary_stays_in_its_cell(self):
+        res = [qa.Result("preflight", "look", "簽核寫 pass|reject", ["a|b"])]
+        text = qa.write_report(self.film("{}"), "film", "cut", res).read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if line.startswith("| preflight"))
+        self.assertEqual(len(row.strip("|").split("|")), 4, row)
+
+    def test_edge_tts_with_a_blank_data_home_and_never_its_own_link(self):
+        real = self.tmp / ".local/share/agent-tools/python-tools/bin/edge-tts"
+        real.parent.mkdir(parents=True)
+        real.write_text("#!/bin/sh\n", encoding="utf-8")
+        real.chmod(0o755)
+        for blank in ("", " "):
+            with mock.patch.dict(os.environ, {"HOME": str(self.tmp), "AGENT_DATA_HOME": blank, "PATH": "/usr/bin:/bin"}):
+                self.assertEqual(film_mac.edge_tts(), str(real))
+                for edge in (True, False, True):        # a run started from another one has these first on PATH
+                    d = film_mac.edge_path_dir(self.tmp / "kit", edge)
+                    os.environ["PATH"] = f"{d}{os.pathsep}{os.environ['PATH']}"
+                self.assertEqual(os.readlink(self.tmp / "kit/film-mac/path/edge-tts"), str(real))
+
+    def test_a_script_being_renewed_is_never_half_there(self):
+        src, dst = self.tmp / "src", self.tmp / "dst"
+        src.mkdir()
+        dst.mkdir()
+        big = ["#" * (300000 + n) + "\r\nprint(1)\r\n" for n in (0, 1)]     # bytes as they are, Windows line ends too
+        (src / "make_film.py").write_bytes(big[0].encode())
+        film_mac.refresh_scripts(dst, src, ["make_film.py"])
+        stop, half = threading.Event(), []
+
+        def read():
+            while not stop.is_set():
+                if not (dst / "make_film.py").read_bytes().endswith(b"print(1)\r\n"):
+                    half.append(1)
+        t = threading.Thread(target=read)
+        t.start()
+        with contextlib.redirect_stdout(io.StringIO()):
+            for n in range(300):
+                (src / "make_film.py").write_bytes(big[n % 2].encode())
+                film_mac.refresh_scripts(dst, src, ["make_film.py"])
+        stop.set()
+        t.join()
+        self.assertEqual(half, [])
+
+
+class Swap(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_a_job_that_cannot_run_stops_first(self):
+        for name in ("a.wav", "ref.wav"):
+            (self.tmp / name).write_bytes(b"x")
+        good = {"src": "a.wav", "ref": "ref.wav", "ref_text": "好", "line": "你好", "out": "b.wav", "swaps": [{"at": "你"}]}
+        job = self.tmp / "job.json"
+        for change, says in (({"src": "gone.wav"}, "gone.wav"), ({"ref": "gone.wav"}, "gone.wav"), ({"line": ""}, "line"),
+                             ({"swaps": []}, "swaps"), ({"ref_text": ""}, "ref_text")):
+            job.write_text(json.dumps({**good, **change}), encoding="utf-8")
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", ["vc_swap_mac.py", str(job)]), contextlib.redirect_stdout(out), \
+                    mock.patch.object(vc_swap_mac.subprocess, "call", side_effect=AssertionError("started")):
+                self.assertEqual(vc_swap_mac.main(), 1, change)
+            self.assertIn("STOP", out.getvalue())
+            self.assertIn(says, out.getvalue())
+        job.write_text(json.dumps(good), encoding="utf-8")
+        self.assertIsNone(vc_swap_mac.job_error(job))
+        self.assertIn("找不到", vc_swap_mac.job_error(self.tmp / "no.json"))
+
+    def test_an_empty_take_is_made_again(self):
+        ref = self.tmp / "ref.wav"
+        ref.write_bytes(b"ref")
+        cand = self.tmp / "ming" / "cand" / f"x_{vc_swap_mac.take_key('你好嗎', ref, '別句')}_s1.wav"
+        cand.parent.mkdir(parents=True)
+        asr = SimpleNamespace(transcribe=lambda p, **k: ([SimpleNamespace(text="你好嗎")], None))
+
+        def duration(p):
+            if p.read_bytes() != b"good take":
+                raise RuntimeError("Format not recognised")
+            return 2.0
+        for left in (b"", b"RIFF half"):
+            cand.write_bytes(left)
+            made = []
+
+            def make(_t, _r, _rt, out):
+                made.append(out.name)
+                out.write_bytes(b"good take")
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = vc_swap_mac.pick_ming_takes(self.tmp, [("x", "你好嗎")], ref, "別句", asr, lambda s: s, duration, make)
+            self.assertEqual(made, [cand.name])
+            self.assertEqual(got["x"].read_bytes(), b"good take")
+
+
+class CompiledModules(unittest.TestCase):
+    def test_isolated_children_are_told_where_to_write(self):
+        """-I ignores the two PYTHON… variables: vc_swap_mac.py left a __pycache__ in the skill folder."""
+        import h3_upstream
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            for p in ("vcswap/venv/bin/python", "h3/venv/bin/python", "h3/upstream/tools/vc_swap.py"):
+                (home / p).parent.mkdir(parents=True, exist_ok=True)
+                (home / p).write_text("", encoding="utf-8")
+            for module, argv in ((vc_swap_mac, ["x", "job.json"]), (h3_upstream, ["x", "--list"])):
+                with mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": str(home)}), mock.patch.object(sys, "argv", argv), \
+                        mock.patch.object(vc_swap_mac, "job_error", return_value=None), \
+                        mock.patch.object(module.subprocess, "call", return_value=0) as call, \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    module.main()
+                self.assertIn(f"pycache_prefix={home.resolve() / 'pycache'}", call.call_args.args[0], module.__name__)
+
+    def test_no_pycache_beside_the_scripts_even_without_the_variable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "skills" / "media-asset-kit" / "scripts"
+            shutil.copytree(SCRIPTS, copy, ignore=shutil.ignore_patterns("__pycache__"))
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "MEDIA_KIT"))}
+            env.update({"MEDIA_KIT_HOME": str(Path(tmp) / "home"), "HOME": tmp})
+            for argv in (["media_kit.py", "sfx", "x"], ["media_kit.py", "bgmlib", "list"], ["vc_swap_mac.py", "--help"],
+                         ["h3_upstream.py", "--help"], ["h3_local.py", "--help"], ["film_mac.py", "check"]):
+                subprocess.run([sys.executable, str(copy / argv[0]), *argv[1:]], env=env, stdin=subprocess.DEVNULL,
+                               capture_output=True)
+            self.assertEqual([str(p.relative_to(copy)) for p in copy.rglob("*.pyc")], [])
+
+
+FAKE_CODEX_IMAGE = """import pathlib, sys
+here = pathlib.Path(__file__).with_name("calls.txt")
+here.write_text(here.read_text() + "x" if here.exists() else "x")
+print("STOP：codex 已經畫好，但存不到 --out：磁碟滿了。原圖在 /raw/picture.png；排除原因後轉存那張就好，不用重畫、不用換引擎。")
+sys.exit(5)
+"""
+
+
+class DrawnButNotSaved(unittest.TestCase):
+    """image-generator's codex_image.py exit 5: the picture is there, so nobody is asked to change the engine."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.scripts = self.tmp / "skills" / "media-asset-kit" / "scripts"
+        fake = self.tmp / "skills" / "image-generator" / "scripts" / "codex_image.py"
+        for d in (self.scripts, fake.parent):
+            d.mkdir(parents=True)
+        fake.write_text(FAKE_CODEX_IMAGE, encoding="utf-8")
+        self.calls = fake.with_name("calls.txt")
+
+    def test_gen_image_stops_without_asking_or_drawing_again(self):
+        for engines in ("codex", "codex,gemini,qwen"):         # qwen agreed to: still not drawn a second time
+            self.calls.unlink(missing_ok=True)
+            env = {**os.environ, "MEDIA_KIT_SCRIPTS": str(self.scripts), "MEDIA_KIT_HOME": str(self.tmp),
+                   "FILM_MAC_ENGINES": engines, "COMFY_HOST": "http://127.0.0.1:9"}
+            p = subprocess.run([sys.executable, str(SCRIPTS / "film_mac_tools" / "gen_image.py"), "--prompt", "一顆蘋果",
+                                "--prefix", "images/C1", "--out", str(self.tmp / "out")], env=env, capture_output=True,
+                               text=True, stdin=subprocess.DEVNULL)
+            self.assertEqual(p.returncode, 5, p.stdout + p.stderr)
+            self.assertIn("/raw/picture.png", p.stdout)
+            self.assertNotIn("ASK", p.stdout)
+            self.assertEqual(self.calls.read_text(), "x")
+
+    def test_lora_dataset_stops_at_the_first_one(self):
+        out = self.tmp / "ds"
+        real = subprocess.run
+        shown = []
+
+        def run(cmd, **kw):
+            done = real(cmd, capture_output=True, text=True, **kw)
+            shown.append(done.stdout)
+            return done
+        with mock.patch.object(kit, "HERE", self.scripts), mock.patch.object(kit.subprocess, "run", side_effect=run), \
+                contextlib.redirect_stdout(io.StringIO()) as buf:
+            code = kit.lora_dataset(self.tmp, ref=str(self.tmp / "ref.png"), trigger="ya", desc="a woman", out=str(out))
+        self.assertEqual(code, 5)
+        self.assertEqual(self.calls.read_text(), "x", "the next pictures are not drawn")
+        self.assertIn("/raw/picture.png", shown[0])
+        self.assertIn(str(out.resolve() / "01.png"), buf.getvalue())
+        self.assertNotIn("--engines", buf.getvalue())
+
+
+class EndingARun(unittest.TestCase):
+    def test_an_ignored_hangup_stays_ignored(self):
+        code = (f"import signal, sys; sys.path.insert(0, {str(SCRIPTS)!r}); signal.signal(signal.SIGHUP, signal.SIG_IGN)\n"
+                "import shared_files; shared_files.exit_on_signals()\n"
+                "print(signal.getsignal(signal.SIGHUP) == signal.SIG_IGN, signal.getsignal(signal.SIGTERM) != signal.SIG_DFL)")
+        if not hasattr(signal, "SIGHUP"):
+            self.skipTest("no SIGHUP")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout
+        self.assertEqual(out.split(), ["True", "True"])
+
+    def test_descendants_are_only_its_own(self):
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            self.assertIn(child.pid, shared_files.descendants())
+            self.assertNotIn(os.getppid(), shared_files.descendants())
+        finally:
+            child.kill()
+            child.wait()
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW_FIXES_20261226_PY_AF6AF740D3
+
 # media-asset-kit/tests/test_selfcheck_20261219.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20261219.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20261219.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20261219_PY_C835A41B9B'
@@ -27832,6 +29607,434 @@ class ModuleDocListsEveryComponent(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20261219_PY_C835A41B9B
+
+# media-asset-kit/tests/test_selfcheck_20261226.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20261226.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20261226.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20261226_PY_C273870CEA'
+"""Self-check 2026-12-26: the three asset libraries, the files several runs share, and the 〈聽寫引擎〉 of two gates
+running together. Libraries: only a fake server on 127.0.0.1 and throw-away folders, never the real lists or media."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import textwrap
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bgm_library as bgm  # noqa: E402
+import broll_library as broll  # noqa: E402
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import library_common as lc  # noqa: E402
+import media_kit as kit  # noqa: E402
+import sfx_library as sl  # noqa: E402
+from test_asset_libraries import JPEG, MP4, tiny_wav  # noqa: E402
+
+CC0 = "http://creativecommons.org/publicdomain/zero/1.0/"
+MP3 = b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x64" + b"\x00" * 30000
+WAV = tiny_wav(16000)
+UUIDS = [f"{n:08x}-0000-4000-8000-{n:012x}" for n in range(1, 5)]
+
+
+class Handler(BaseHTTPRequestHandler):
+    """Files whose number is in state["cut"] stop after 5000 bytes, those in state["reset"] end in a TCP reset."""
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, body: bytes, ctype: str):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        return self.wfile.write(body) if self.command != "HEAD" else None
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        st, path = self.server.state, self.path.split("?")[0]
+        base = f"http://127.0.0.1:{self.server.server_port}"
+
+        def sound(n: int) -> dict:
+            return {"id": n, "name": f"Door knock {n}", "username": "u", "license": CC0, "duration": 5.0,
+                    "num_downloads": 9, "avg_rating": 4, "previews": {"preview-hq-mp3": f"{base}/mp3/{n}"},
+                    "tags": ["door"], "category": "Sound effects", "subcategory": "Other"}
+        if path.startswith("/apiv2/search"):
+            return self.send(json.dumps({"results": [sound(n) for n in (1, 2, 3)], "next": None}).encode(),
+                             "application/json")
+        if path.startswith("/apiv2/sounds/"):
+            return self.send(json.dumps(sound(int(path.rstrip("/").split("/")[-1]))).encode(), "application/json")
+        kind, n = path.strip("/").split("/")
+        body, ctype = {"mp3": (MP3, "audio/mpeg"), "wav": (st.get("wav", WAV), "audio/wav"),
+                       "mp4": (MP4 or b"", "video/mp4"), "jpg": (JPEG, "image/jpeg")}[kind]
+        st["log"].append(path)
+        if st.get("during"):
+            st["during"](path)
+        if int(n) in st["cut"] | st["reset"] and self.command == "GET":
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[:5000])
+            self.wfile.flush()
+            if int(n) in st["reset"]:
+                time.sleep(0.1)
+                self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                self.connection.close()
+            else:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            return None
+        return self.send(body, ctype)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.srv.state = {"cut": set(), "reset": set(), "log": []}
+        self.srv.handle_error = lambda *a: None
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_port}"
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "home"
+        self.lists = {m: self.tmp / "knowledge" / f"{n}-library" / "manifest.json"
+                      for m, n in ((sl, "sfx"), (bgm, "bgm"), (broll, "broll"))}
+        env = mock.patch.dict(os.environ, {
+            "MEDIA_KIT_FREESOUND_BASE": f"{self.base}/apiv2", "FREESOUND_API_KEY": "fake-not-real",
+            "MEDIA_KIT_PEXELS_BASE": self.base, "PEXELS_API_KEY": "fake-not-real",
+            "MEDIA_KIT_OPENVERSE_BASE": self.base, "MEDIA_KIT_SFX_MANIFEST": str(self.lists[sl]),
+            "MEDIA_KIT_BGM_MANIFEST": str(self.lists[bgm]), "MEDIA_KIT_BROLL_MANIFEST": str(self.lists[broll])})
+        env.start()
+        os.environ.pop("MEDIA_KIT_IMPORTS", None)
+        self.addCleanup(env.stop)
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def run_lib(self, lib, *argv) -> tuple[int, str]:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = lib.main(list(argv), home=self.home)
+        return code, buf.getvalue()
+
+    def rows(self, lib) -> list[dict]:
+        return json.loads(self.lists[lib].read_text(encoding="utf-8")) if self.lists[lib].exists() else []
+
+    def track(self, n: int, **more) -> dict:
+        return {"category": "鋼琴", "file": f"鋼琴/t{n}.wav", "openverse_id": UUIDS[n], "title": f"T{n}", "creator": "A",
+                "creator_url": "", "license": "cc0", "license_version": "1.0", "license_url": "", "note": "",
+                "license_label": "CC0 1.0", "credit_required": False, "attribution": f"credit {n}", "query": "",
+                "page": "https://example.org/", "provider": "x", "duration": 2.0, "keywords": [],
+                "source_url": f"{self.base}/wav/{n}", "hosts": ["127.0.0.1"], "size": len(WAV), **more}
+
+    def plan(self, *numbers) -> str:
+        return lc.write_plan(self.home / "bgm-library" / ".plan.json", "bgm", [self.track(n) for n in numbers])
+
+
+class BrokenDownloads(Base):
+    def test_a_connection_closed_early_is_not_a_finished_sound(self):
+        self.srv.state["cut"] = {2}
+        code, out = self.run_lib(sl, "add", "2", "--category", "開關門", "--yes")
+        self.assertEqual(code, 1, out)
+        self.assertIn("下載不完整", out)
+        self.assertEqual(self.rows(sl), [])
+        self.assertEqual(list(self.home.rglob("*.mp3")), [])
+
+    def test_one_broken_sound_does_not_lose_the_rest_of_build_top_and_sync(self):
+        wish = self.lists[sl].parent / "wishlist.json"
+        wish.parent.mkdir(parents=True)
+        wish.write_text(json.dumps([{"category": "開關門", "query": "door", "count": 3}]), encoding="utf-8")
+        for command in (("build", "--yes"), ("top", "--count", "3", "--yes")):
+            self.srv.state["reset"] = {2}
+            code, out = self.run_lib(sl, *command)
+            self.assertEqual(code, 1, out)
+            self.assertEqual([i["freesound_id"] for i in self.rows(sl)], ["1", "3"], command)
+            self.lists[sl].unlink()
+            shutil.rmtree(self.home / "sfx-library")
+        self.srv.state["reset"] = set()
+        self.assertEqual(self.run_lib(sl, "build", "--yes")[0], 0)
+        for f in self.home.rglob("*.mp3"):
+            f.unlink()
+        self.srv.state["reset"] = {1}
+        code, out = self.run_lib(sl, "sync")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(list(self.home.rglob("*.mp3"))), 2, "the sounds after the broken one still come")
+
+    def test_a_stopped_build_lists_what_it_already_downloaded(self):
+        real, calls = sl.add_one, []
+
+        def stop_at_third(*a, **k):
+            calls.append(a)
+            if len(calls) == 3:
+                raise KeyboardInterrupt
+            return real(*a, **k)
+        with mock.patch.object(sl, "add_one", side_effect=stop_at_third), self.assertRaises(KeyboardInterrupt):
+            self.run_lib(sl, "top", "--count", "3", "--yes")
+        self.assertEqual(len(self.rows(sl)), 2)
+
+    def test_apply_goes_on_after_a_dropped_connection(self):
+        self.srv.state["reset"] = {2}
+        code, out = self.run_lib(bgm, "apply", self.plan(1, 2, 3))
+        self.assertEqual(code, 1, out)
+        self.assertEqual([i["title"] for i in self.rows(bgm)], ["T1", "T3"])
+
+    def test_sync_refuses_a_sound_whose_size_changed_quietly(self):
+        self.assertEqual(self.run_lib(sl, "add", "1", "--category", "開關門", "--yes")[0], 0)
+        rows = self.rows(sl)
+        lc.save_json(self.lists[sl], [{**rows[0], "bytes": 12345, "sha256": None}])   # a row from before it had one
+        code, out = self.run_lib(sl, "sync")
+        self.assertEqual(code, 1, out)
+        self.assertIn("大小和清單不同 1 個", out)
+
+    def test_sync_compares_the_hash_not_only_the_size(self):
+        self.assertEqual(self.run_lib(bgm, "apply", self.plan(1))[0], 0)
+        next(self.home.rglob("*.wav")).unlink()
+        self.srv.state["wav"] = WAV[:-2000] + b"\x01" * 2000
+        code, out = self.run_lib(bgm, "sync")
+        self.assertEqual(code, 1, out)
+        self.assertIn("sha256", out)
+        self.assertEqual(list(self.home.rglob("*.wav")), [])
+
+    @unittest.skipUnless(MP4, "needs ffmpeg")
+    def test_a_missing_thumbnail_does_not_fetch_the_clip_again(self):
+        clip = self.home / "broll-library" / "街景" / "pexels_7.mp4"
+        clip.parent.mkdir(parents=True)
+        clip.write_bytes(MP4)
+        lc.save_json(self.lists[broll], [{
+            "category": "街景", "file": "街景/pexels_7.mp4", "thumb": "街景/pexels_7.jpg", "pexels_id": 7,
+            "orientation": "landscape", "width": 64, "height": 36, "duration": 1, "creator": "M", "creator_url": "",
+            "page": "https://www.pexels.com/video/7/", "source_url": f"{self.base}/mp4/7",
+            "thumb_url": f"{self.base}/jpg/7", "hosts": ["127.0.0.1"], "license": broll.LICENSE, "bytes": len(MP4),
+            "sha256": lc.sha256_file(clip)}])
+        self.assertEqual(self.run_lib(broll, "sync")[0], 0)
+        self.assertEqual(self.srv.state["log"], ["/jpg/7"])
+        self.assertTrue(clip.with_suffix(".jpg").exists())
+
+    def test_ffprobe_that_hangs_does_not_end_the_plan(self):
+        hang = subprocess.TimeoutExpired("ffprobe", 120)
+        with mock.patch.object(broll.shutil, "which", return_value="/x/ffprobe"), \
+                mock.patch.object(broll.subprocess, "run", side_effect=hang):
+            self.assertIsNone(broll.probe_size("http://127.0.0.1/x.mp4"))
+            self.assertIs(broll.probe_video(Path("x.mp4"))[0], False)
+
+
+class ListsAndPlans(Base):
+    def test_an_exact_id_wins_and_an_unclear_one_is_refused(self):
+        def fs(n):
+            return {**self.track(1), "openverse_id": None, "freesound_id": str(n), "title": f"S{n}",
+                    "attribution": f"credit of {n}", "file": f"鋼琴/s_fs{n}.mp3"}
+        lc.save_json(self.lists[bgm], [fs(322030), fs(3220), fs(361529)])
+        for key in ("fs3220", "3220"):
+            code, out = self.run_lib(bgm, "credits", key)
+            self.assertEqual(code, 0, out)
+            self.assertIn("credit of 3220\n", out)
+            self.assertNotIn("322030", out)
+        code, out = self.run_lib(bgm, "credits", "fs3")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("credit of", out)
+        self.assertEqual(self.run_lib(bgm, "remove", "fs3220", "--yes")[0], 0)
+        self.assertEqual([i["freesound_id"] for i in self.rows(bgm)], ["322030", "361529"])
+
+    def test_a_missing_or_broken_wishlist_is_an_error_not_nothing_to_do(self):
+        bad = self.tmp / "w.json"
+        bad.write_text(json.dumps([{"category": "辦公桌"}]), encoding="utf-8")
+        for lib in (sl, bgm, broll):
+            for argv, says in ((("build", str(self.tmp / "typo.json")), "找不到願望清單"),
+                               (("build",), "找不到願望清單"), (("build", str(bad)), "第 1 列缺 query")):
+                code, out = self.run_lib(lib, *argv)
+                self.assertEqual(code, 1, (lib.__name__, argv, out))
+                self.assertIn(says, out)
+
+    def test_sync_and_verify_without_a_list_do_not_pass(self):
+        for lib in (sl, bgm, broll):
+            for command in ("sync", "verify"):
+                code, out = self.run_lib(lib, command)
+                self.assertEqual(code, 1, (lib.__name__, command, out))
+                self.assertIn("找不到清單", out)
+                self.assertNotIn("RESULT ok", out)
+
+    def test_an_entry_added_meanwhile_is_kept(self):
+        def during(path):
+            if path == "/wav/2":
+                lc.save_json(self.lists[bgm], self.rows(bgm) + [self.track(3, title="ADDED BY ANOTHER AGENT")])
+        code = self.plan(1, 2)
+        self.srv.state["during"] = during
+        self.assertEqual(self.run_lib(bgm, "apply", code)[0], 0)
+        self.assertEqual([i["title"] for i in self.rows(bgm)], ["T1", "ADDED BY ANOTHER AGENT", "T2"])
+
+    def test_a_plan_or_a_refusal_leaves_the_shared_folder_alone(self):
+        self.assertEqual(self.run_lib(bgm, "apply", self.plan(1))[0], 0)
+        self.assertEqual(self.run_lib(sl, "add", "1", "--category", "開關門", "--yes")[0], 0)
+        sound = self.tmp / "own.wav"
+        sound.write_bytes(tiny_wav(9000))
+        own = ("--category", "鋼琴", "--source-url", "https://example.org/x", "--licence", "cc0")
+        for lib, argv, want in ((bgm, ("remove", UUIDS[1]), 3), (bgm, ("remove", "nothing"), 1),
+                                (bgm, ("move", UUIDS[1], "--category", "爵士放克"), 3),
+                                (bgm, ("import", str(sound), *own), 3), (sl, ("remove", "1"), 3),
+                                (sl, ("add", "2", "--category", "開關門"), 3), (sl, ("import", str(sound), *own), 3)):
+            catalog = self.lists[lib].parent / "CATALOG.md"
+            catalog.write_text("untouched", encoding="utf-8")
+            self.assertEqual(self.run_lib(lib, *argv)[0], want, argv)
+            self.assertEqual(catalog.read_text(encoding="utf-8"), "untouched", argv)
+        self.assertEqual(self.run_lib(bgm, "remove", UUIDS[1], "--yes")[0], 0)
+        self.assertIn("共 0 筆", (self.lists[bgm].parent / "CATALOG.md").read_text(encoding="utf-8"))
+
+    def test_media_kit_passes_help_and_manifest_on(self):
+        for name in ("sfxlib", "bgmlib", "brolllib"):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as stop:
+                kit.main([name, "--help"])
+            self.assertEqual(stop.exception.code, 0)
+            self.assertIn("verify", buf.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            code = kit.main(["--home", str(self.home), "bgmlib", "--manifest", str(self.tmp / "no.json"), "verify"])
+        self.assertEqual(code, 1)
+        self.assertIn("no.json", buf.getvalue())
+
+
+FILM_WORKER = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import film_mac
+home, up, start = Path(sys.argv[2]), Path(sys.argv[3]), float(sys.argv[4])
+time.sleep(max(0, start - time.time()))
+for _ in range(80):
+    film_mac.voice_bin(home)
+    film_mac.ai_root(home)
+    film_mac.edge_path_dir(home, False)
+    film_mac.overlay_tools(home, up)
+"""
+STATE_WORKER = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import media_kit as kit
+home, me, start = Path(sys.argv[2]), sys.argv[3], float(sys.argv[4])
+time.sleep(max(0, start - time.time()))
+for n in range(40):
+    kit.save_state(home, f"{me}-{n}", {"smoke": "x"})
+    kit.begin_smoke(home, f"{me}-{n}", home / "none.wav")
+"""
+
+
+@unittest.skipIf(sys.platform == "win32", "symlinks and fcntl")
+class SharedByParallelRuns(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home, True)
+
+    def start(self, code: str, args_of, workers: int = 4) -> list[subprocess.Popen]:
+        begin = str(time.time() + 1.5)
+        return [subprocess.Popen([sys.executable, "-c", textwrap.dedent(code), str(SCRIPTS), str(self.home),
+                                  args_of(n), begin], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                 stdin=subprocess.DEVNULL) for n in range(workers)]
+
+    def finish(self, procs):
+        for p in procs:
+            _out, err = p.communicate(timeout=120)
+            self.assertEqual(p.returncode, 0, err[-800:])
+
+    def test_film_mac_runs_never_take_a_shared_link_or_wrapper_away(self):
+        for d in ("vcswap/venv/bin", "separator/venv/bin", "separator/models", "breezyvoice/code", "breezyvoice/model",
+                  "breezyvoice/venv", "breezyvoice/textstub/tn", "up"):
+            (self.home / d).mkdir(parents=True)
+        (self.home / "separator/venv/bin/audio-separator").write_text("#!/bin/sh\n", encoding="utf-8")
+        for name in ("a.py", "b.py"):
+            (self.home / "up" / name).write_text("", encoding="utf-8")
+        film_mac.voice_bin(self.home)
+        film_mac.ai_root(self.home)
+        film_mac.edge_path_dir(self.home, False)
+        links = [self.home / p for p in ("film-mac/voice-bin/audio-separator", "vcswap/venv/bin/audio-separator",
+                                         "film-mac/airoot/Voice/models/separator", "film-mac/airoot/BreezyVoice/code")]
+        wrapper = self.home / "film-mac/voice-bin/python"
+        text = wrapper.read_text(encoding="utf-8")
+        procs = self.start(FILM_WORKER, lambda n: str(self.home / "up"))
+        gone = []
+        while any(p.poll() is None for p in procs):
+            gone += [str(x) for x in links if not x.exists()]
+            if wrapper.read_text(encoding="utf-8") != text:
+                gone.append("half a wrapper")
+        self.finish(procs)
+        self.assertEqual(sorted(set(gone)), [])
+        left = [p for d in ("film-mac", "vcswap") for p in (self.home / d).rglob(".*.tmp")]
+        self.assertEqual(left, [])
+
+    def test_an_outdated_link_or_wrapper_is_still_renewed(self):
+        (self.home / "vcswap/venv/bin").mkdir(parents=True)
+        d = film_mac.voice_bin(self.home)
+        (d / "audio-separator").unlink()
+        (d / "audio-separator").symlink_to(self.home / "old-place")
+        (d / "python").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        film_mac.voice_bin(self.home)
+        self.assertEqual(os.readlink(d / "audio-separator"),
+                         str(self.home / "separator" / "venv" / "bin" / "audio-separator"))
+        self.assertIn("vcswap", (d / "python").read_text(encoding="utf-8"))
+        self.assertTrue(os.access(d / "python", os.X_OK))
+
+    def test_installs_side_by_side_keep_every_record(self):
+        procs = self.start(STATE_WORKER, lambda n: f"w{n}")
+        torn = 0
+        while any(p.poll() is None for p in procs):
+            try:
+                kit.load_state(self.home)
+            except (ValueError, SystemExit):
+                torn += 1
+        self.finish(procs)
+        self.assertEqual(torn, 0, "install-state.json was read half-written")
+        state = kit.load_state(self.home)
+        want = {f"w{w}-{n}" for w in range(4) for n in range(40)}
+        self.assertEqual(want - set(state), set())
+        self.assertEqual([k for k in want if "smoke" in state[k]], [])
+
+
+class TwoGatesOfOneFilm(unittest.TestCase):
+    def test_each_report_counts_its_own_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            qa.mark_asr_log(folder, "qa gate=audio")                      # this process: the audio gate
+            log = folder / "out" / "review" / "qa" / qa.ASR_LOG
+            me, other = os.getpid(), os.getpid() + 1
+            line = "2026-12-26 04:2{} pid={} run={} lyric_audit.py [asr] engine=whisperx version=3 device=mps\n"
+            with log.open("a", encoding="utf-8") as fh:
+                fh.write(line.format("1:00", 71, me))
+                fh.write(f"2026-12-26 04:22:00 pid={other} film_mac.py [film_mac] qa gate=songs\n")
+                fh.write(line.format("3:00", 72, other) * 5)
+                fh.write(line.format("4:00", 73, me))
+            now, _ = qa.asr_engines(folder, current=True)
+            total, _ = qa.asr_engines(folder)
+            self.assertEqual((now["whisperx"], total["whisperx"]), (2, 7))
+            text = "\n".join(qa.asr_section(folder))
+            self.assertRegex(text, r"本次（\S+ \S+ qa gate=audio 起）：WhisperX 2 次")
+
+    def test_the_scripts_a_run_starts_carry_its_number(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "asr.log"
+            env = {**os.environ, "PYTHONPATH": str(SCRIPTS / "film_mac_site"), "FILM_MAC_ASR_LOG": str(log),
+                   "MEDIA_KIT_FILM_MAC": "1", "FILM_MAC_ASR_RUN": "4242", "PYTHONDONTWRITEBYTECODE": "1"}
+            subprocess.run([sys.executable, "-c", "import sitecustomize; sitecustomize._asr_log('[asr] engine=whisperx')"],
+                           env=env, check=True, capture_output=True, stdin=subprocess.DEVNULL)
+            self.assertRegex(log.read_text(encoding="utf-8"), r" pid=\d+ run=4242 \S+ \[asr\] engine=whisperx\n$")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20261226_PY_C273870CEA
 
 # media-asset-kit/tests/test_selfcheck_followups.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py")"
@@ -28643,6 +30846,7 @@ class Library(Base):
         self.fill()
         self.assertEqual(self.run_sl("verify")[0], 0)
         items = self.items()
+        del items[1]["sha256"]                     # a row from before 2026-12-26 has none: its size is compared
         (self.home / "sfx-library" / items[0]["file"]).unlink()
         (self.home / "sfx-library" / items[1]["file"]).write_bytes(b"x")
         sl.save_manifest(self.manifest, items + [dict(items[1])])

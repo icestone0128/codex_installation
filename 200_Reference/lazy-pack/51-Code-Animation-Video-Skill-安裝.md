@@ -1158,8 +1158,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.11.0"
-  last-updated: "2026-12-23"
+  version: "0.11.1"
+  last-updated: "2026-12-26"
 ---
 
 # 程式動畫影片
@@ -8274,7 +8274,8 @@ gen_prompts.json (project root):
 Requires the Codex CLI (`codex`) signed in; the built-in image_gen tool needs no OPENAI_API_KEY.
 Reference images are sent to Codex together with the prompt: only attach images the user may upload.
 Runs `codex exec -` with the task on stdin: an open, empty stdin would make it wait forever, and a long
-argument is mangled by codex.cmd on Windows. Refs are passed with `codex exec -i <file>`.
+argument is mangled by codex.cmd on Windows. Refs are passed with `codex exec -i <file>`; one whose path has
+a comma goes through a temporary copy, because -i splits at commas.
 
 Adapted from mathruffian-dot/claude-motion-explainer-images (MIT); see references/third-party-licenses.md.
 """
@@ -8283,6 +8284,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
@@ -8307,12 +8309,20 @@ def run_codex(task, out_dir, refs, effort, log_name):
     if not codex:
         sys.exit("codex CLI not found — install it, or generate the images another way into assets/images/gen/")
     cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={effort}"]
-    for r in refs:
-        cmd += ["-i", str(r)]
-    with open(out_dir / log_name, "w", encoding="utf-8") as log:
-        # the task goes in on stdin ("-"): a multi-line argument is mangled by codex.cmd on Windows,
-        # and an open stdin with no input would make codex wait forever
-        subprocess.run(cmd + ["-"], cwd=out_dir, input=task.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT)
+    # the task goes in on stdin ("-"): a multi-line argument is mangled by codex.cmd on Windows, and an open stdin
+    # with no input would make codex wait forever. "-" goes before the images: -i takes every value after it, so a
+    # trailing "-" is read as one more image.
+    cmd.append("-")
+    with tempfile.TemporaryDirectory(prefix="codex_refs_") as tmp, \
+            open(out_dir / log_name, "w", encoding="utf-8") as log:
+        for i, r in enumerate(refs, 1):
+            if "," in str(r) and r.is_file():   # -i splits at commas and codex draws on without the image
+                if "," in tmp:
+                    sys.exit(f"the temporary folder has a comma in its path, so codex cannot get {r}: set TMPDIR to another "
+                             f"folder ({tmp})")
+                r = shutil.copyfile(r, Path(tmp) / f"ref{i}{r.suffix.replace(',', '')}")
+            cmd += ["-i", str(r)]
+        subprocess.run(cmd, cwd=out_dir, input=task.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT)
 
 
 def load_specs(project, only):
@@ -18375,6 +18385,106 @@ class SpotTests(FilmCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_FILMS_PY_1E994659ED
+
+# code-animation-video/tests/test_codex_images.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_codex_images.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_codex_images.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CODEX_IMAGES_PY_DE90B4F5BB'
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import codex_images  # noqa: E402
+
+# Reads -i the way codex exec does: every value after it up to the next option, each split at commas.
+FAKE_CODEX = """#!{python}
+import json, pathlib, sys
+task, argv = sys.stdin.buffer.read().decode("utf-8"), sys.argv[1:]
+images, taking = [], False
+for word in argv:
+    if word == "-i":
+        taking = True
+    elif word.startswith("-") and word != "-":
+        taking = False
+    elif taking:
+        images += word.split(",")
+seen = [[p, pathlib.Path(p).read_bytes().hex() if pathlib.Path(p).is_file() else None] for p in images]
+pathlib.Path({call!r}).write_text(json.dumps(dict(argv=argv, task=task, images=seen)))
+pathlib.Path("shot.png").write_bytes(b"drawn")
+"""
+
+
+@unittest.skipIf(os.name == "nt", "the fake codex is a POSIX script")
+class ReferencesReachCodex(unittest.TestCase):
+    """The whole script with a fake `codex` first on PATH."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name).resolve()
+        (self.tmp / "bin").mkdir()
+        fake = self.tmp / "bin" / "codex"
+        fake.write_text(FAKE_CODEX.format(python=sys.executable, call=str(self.tmp / "call.json")), encoding="utf-8")
+        fake.chmod(0o755)
+        self.project = self.tmp / "解說片,第 1 集"
+        (self.project / "assets").mkdir(parents=True)
+
+    def draw(self, refs):
+        (self.project / "gen_prompts.json").write_text(
+            json.dumps({"shot": {"prompt": "A lab bench", "refs": refs}}), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"PATH": f"{self.tmp / 'bin'}{os.pathsep}{os.environ['PATH']}"}), \
+                mock.patch.object(sys, "argv", ["codex_images.py", "--project", str(self.project)]), \
+                mock.patch.object(sys, "stdout", out), contextlib.suppress(SystemExit):
+            codex_images.main()
+        call = self.tmp / "call.json"
+        return out.getvalue(), json.loads(call.read_text(encoding="utf-8")) if call.exists() else None
+
+    def test_a_path_with_a_comma_arrives_whole_and_the_copy_is_removed(self):
+        for name in ("sheet.png", "side.png"):
+            (self.project / "assets" / name).write_bytes(name.encode())
+        text, call = self.draw(["assets/sheet.png", "assets/side.png"])
+        self.assertIn("saved   ", text)
+        self.assertEqual([data for _, data in call["images"]], [b"sheet.png".hex(), b"side.png".hex()])
+        self.assertFalse(any(Path(path).exists() for path, _ in call["images"]))   # the temporary copies are gone
+        self.assertEqual((self.project / "assets" / "sheet.png").read_bytes(), b"sheet.png")
+        self.assertIn("A lab bench", call["task"])
+
+    def test_a_comma_in_the_temporary_folder_stops_before_codex(self):
+        ref, odd = self.project / "assets" / "sheet.png", self.tmp / "t,mp"
+        ref.write_bytes(b"sheet")
+        odd.mkdir()
+        with mock.patch.object(tempfile, "tempdir", str(odd)), self.assertRaisesRegex(SystemExit, "TMPDIR"), \
+                mock.patch.dict(os.environ, {"PATH": f"{self.tmp / 'bin'}{os.pathsep}{os.environ['PATH']}"}):
+            codex_images.run_codex("Draw it", self.tmp, [ref], "medium", "run.log")
+        self.assertFalse((self.tmp / "call.json").exists())
+        self.assertEqual(list(odd.iterdir()), [])
+
+    def test_a_missing_reference_still_skips_the_image(self):
+        text, call = self.draw(["assets/gone.png"])
+        self.assertIn("skip    shot: reference not found", text)
+        self.assertIsNone(call)
+
+    def test_a_path_without_a_comma_is_attached_as_it_is(self):
+        plain = self.tmp / "plain.png"
+        plain.write_bytes(b"plain")
+        (self.tmp / "out").mkdir()
+        with mock.patch.dict(os.environ, {"PATH": f"{self.tmp / 'bin'}{os.pathsep}{os.environ['PATH']}"}):
+            codex_images.run_codex("Draw it", self.tmp / "out", [plain], "medium", "run.log")
+        call = json.loads((self.tmp / "call.json").read_text(encoding="utf-8"))
+        self.assertEqual(call["images"], [[str(plain), b"plain".hex()]])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CODEX_IMAGES_PY_DE90B4F5BB
 
 # code-animation-video/tests/test_dispatch_context.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_dispatch_context.py")"
