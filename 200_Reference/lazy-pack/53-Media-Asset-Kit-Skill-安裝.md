@@ -1180,8 +1180,8 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.35.2"
-  last-updated: "2026-12-21"
+  version: "0.35.3"
+  last-updated: "2026-12-25"
 ---
 
 # 影音素材工具箱
@@ -4294,7 +4294,7 @@ def candidate(video: dict, orientation: str, min_secs: float | None, max_secs: f
 
 def search(words: str, orientation: str, min_secs: float | None, max_secs: float | None,
            per_page: int = 15) -> list[dict]:
-    data = api("/videos/search", {"query": words, "orientation": orientation, "per_page": per_page, "page": 1})
+    data = api("/v1/videos/search", {"query": words, "orientation": orientation, "per_page": per_page, "page": 1})
     out = []
     for v in data.get("videos") or []:
         c, _ = candidate(v, orientation, min_secs, max_secs)
@@ -4307,7 +4307,7 @@ def one(video_id: str, orientation: str) -> dict:
     if not str(video_id).isdigit():
         raise lc.LibError(f"Pexels 影片編號要是數字：{video_id}")
     try:
-        v = api(f"/videos/videos/{video_id}", {})
+        v = api(f"/v1/videos/videos/{video_id}", {})
     except FileNotFoundError:
         raise lc.LibError(f"Pexels 沒有編號 {video_id} 的影片") from None
     c, why = candidate(v, orientation, None, None)
@@ -4384,7 +4384,7 @@ def cmd_add(a, home: Path) -> int:
 def search_mixed(words: str, min_secs: float | None, max_secs: float | None, per_page: int = 80) -> dict:
     """One search without an orientation filter, split into landscape and portrait candidates: half the API calls
     of one search per orientation (Pexels allows about 200 requests an hour)."""
-    data = api("/videos/search", {"query": words, "per_page": per_page, "page": 1})
+    data = api("/v1/videos/search", {"query": words, "per_page": per_page, "page": 1})
     out = {o: [] for o in ORIENTATIONS}
     for v in data.get("videos") or []:
         for o in ("landscape", "portrait"):
@@ -20425,12 +20425,12 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/apiv2/search/":
             return self.send(200, json.dumps({"count": 6, "next": None, "results": fs_music(base)}).encode(),
                              "application/json")
-        if p == "/videos/search":
+        if p == "/v1/videos/search":
             vids = [pexels_video(base, 101), pexels_video(base, 102), pexels_video(base, 103, w=36, h=64)]
             if st.get("evil_host"):
                 vids = [pexels_video(base, 201, link_host="https://evil.example")]
             return self.send(200, json.dumps({"videos": vids}).encode(), "application/json")
-        if p.startswith("/videos/videos/"):
+        if p.startswith("/v1/videos/videos/"):
             vid = int(p.rsplit("/", 1)[1])
             return self.send(200, json.dumps(pexels_video(base, vid)).encode(), "application/json")
         got = self.payload()

@@ -7157,7 +7157,7 @@ def main() -> int:
         print("Missing PEXELS_API_KEY or ~/.codex/secrets/pexels_api_key.", file=sys.stderr)
         return 2
 
-    route = "/v1/search" if args.media_type == "photo" else "/videos/search"
+    route = "/v1/search" if args.media_type == "photo" else "/v1/videos/search"
     url = f"{API_ROOT}{route}?{urlencode({'query': args.query, 'per_page': args.per_page})}"
     payload = fetch_json(url, api_key)
     results = (
