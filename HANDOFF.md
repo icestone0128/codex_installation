@@ -2,7 +2,7 @@
 
 ## Current state
 
-快照（2026-12-23 收工改寫；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
+快照（2026-12-25 收工更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
 - **上游核對**：這週一、三、五、日四輪都做完並推送（12-20 vendor／extra、12-21 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`），沒有未收完的項目。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
 - **影片**：`code-animation-video` 0.11.0、`video-processing-automation` 1.3.7、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。`muse-video` 0.2.0（LazyPack Item 69）與 `google-flow-video` 0.3.1 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
@@ -17,6 +17,7 @@
 - **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2，旁白從 Breeze Blue 起跑。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起合成失敗（見 Next action）。唱詞歌要付費 Suno，尚無 Kie key。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
 - **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕），doc-to-md 1.10.4 已部署到這台。
 - **雲端與帳號**：Firestore `codex-4e80b` deny-all（本 repo `firebase use codex-4e80b`，firebase-tools 16 起要 Node 22 以上）；`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域（未確認）。Supabase MCP 三個 Agent 唯讀連通；Google Flow 用專用 Chrome 設定檔（本機埠 9334）；nlm 用 protected 模式（每週更新換了 Python 後要本人按一次鑰匙圈）；Colab 免費單元一直是 0。
+- **Linux 測試虛擬機**（12-25 裝，只在 Mac mini）：Lima 的 `testbox`（Ubuntu 24.04，內含本機 GitLab CE），平常關著；用法在 `upstream-refresh/references/functional-smoke.md`〈2026-12-25 下午補的實跑〉與 `knowledge/我的工具清單.md`。
 - **資料層**：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉）；`codex_symlink` 不在 Git，舊版靠 `backups/`（保留 7 天）與 LazyPack 的 Git 紀錄；Claude 自動記憶已關閉。
 - **本機整合**：Excalidraw 遠端 MCP、Heptabase Explainer Studio CLI 已接三個 Agent（Item 02）；`antigravity-cli` 納入每週更新。
 - **未實測（等真實環境）**：audio-to-md、doc-to-md 選檔視窗從 Finder 真滑鼠拖拉；兩個技能的 Windows `.bat`／`.ps1`；其餘略過的測試在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
@@ -28,8 +29,6 @@
   - `wizard`：看不懂的設定檔一律不動，列進結尾清單請人改，精靈繼續往下走（另一個選項：停下來）；同檔有沒加引號的 `V=it's` 時仍可寫別的變數（另一個選項：整個檔不動）；macOS 上超過 1000 位元組的隱藏輸入拒收、改走檔案（另一個選項：改終端機模式，Backspace 會失效）。
   - GitLab MR 留言預設不開討論串（另一個選項：照上游開，專案要求全部解決時會擋住合併）；本機票檔做完寫 `Status: resolved`（另一個選項：另用 `done`）。
   - `handoff` 機密掃描改成腳本、只印行號；下午起表格與「密碼是 xxx」也抓，只看標籤後第一個值像不像密碼（另一個選項：不抓，誤報更少）。
-- **測試 repo 等 Arry 刪**（12-25 下午，他同意開、說測完自己刪）：<https://github.com/icestone0128/test-deletable-20261225/settings> 最下面 Delete this repository；內容全是假資料，票與 PR 都已關。
-- **以前用 `$setup-engineering-methods` 設定過的專案**：這台的專案裡目前沒有 `docs/agents/issue-tracker.md`，不用更新；其他地方有的話重跑一次。
 - **12-23 外部教材已自動決定**（要改請說，下一輪不重問）：
   - 成片量測：畫面和聲音差超過 0.5 秒、缺畫格 0.5 秒以上、不到 0.09 秒的全黑全白都擋；轉場旁的閃白、來源本來就缺的只警告（另一個選項：一律擋）。`explainer_build.py` 沒寫 `reads` 只警告（另一個選項：擋下，舊專案會不能重跑）。
   - 字幕：連續 3 段更像隔壁段、或一成以上改到認不出來就擋；真人校稿 183 份裡會誤擋 3 份，用 `--no-text-check` 放行（另一個選項：只警告）。Groq 逐字時間重疊 1 秒內自動夾齊，超過才擋（另一個選項：一律擋，Groq 全部過不了）。確認表重跑時內容不同就改名保留舊檔（另一個選項：停下來問）。
@@ -118,5 +117,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-25 16:38，Claude Code（Opus 5.6），device=Mac-mini；週五 Engineering Methods 與下午補測：`wizard` 53、`agent-dev-coach` 54、`handoff` 4、`engineering-methods` 68、`research` 74、`implement-spec` 25、`upstream-refresh` 99 項測試全過，前三個在 Linux 也過；GitHub、GitLab 真實寫入實測過；`verify_suite.py` PASS installed=27；LazyPack `64 identical, 0 to change`、版本寫死 0；Item 40、45 隔離安裝通過；技能衛生掃描 103 個 0 error。
-- 2026-12-23 19:59，Claude Code（Opus 5.6），device=Mac-mini；全天收工：`cross-device-sync` 332 項、`upstream-refresh` 99 項、`muse-video` 與 `google-flow-video` 113 項測試全過；LazyPack `64 identical, 0 to change`、knowledge 內嵌 12 個一致、版本寫死 0；技能衛生掃描 103 個 0 error；收工檢查點 `GUARDRAILS_RESULT=ok`、chezmoi clean。
+- 2026-12-25 16:43，Claude Code（Opus 5.6），device=Mac-mini；週五 Engineering Methods 與下午補測：`wizard` 53、`agent-dev-coach` 54、`handoff` 4、`engineering-methods` 68、`research` 74、`implement-spec` 25、`upstream-refresh` 99 項測試全過，前三個在 Linux 也過；GitHub、GitLab 真實寫入實測過；`verify_suite.py` PASS installed=27；LazyPack `64 identical, 0 to change`、版本寫死 0；Item 40、45 隔離安裝通過；技能衛生掃描 103 個 0 error。
