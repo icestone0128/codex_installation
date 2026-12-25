@@ -1,6 +1,6 @@
 # 45-Agent Dev Coach Skill 安裝
 
-> 2026-08-26 建立、2026-12-18 更新。來源為第三方 `agent-dev-coach` 套件，其五關骨架來自
+> 2026-08-26 建立、2026-12-25 更新。來源為第三方 `agent-dev-coach` 套件，其五關骨架來自
 > Matt Pocock 公開的 `mattpocock/skills` 開發流程（grill → spec → tickets → implement → review）。
 > 本 Item 改寫為 Codex／Claude／AntiGravity 三 Agent 共用版本，加上教練話術、HC 標籤與同意閘門，
 > 並修掉原版在學員專案內無法解析腳本路徑的問題。**底層方法不是原創，教學封裝才是**——
@@ -190,8 +190,8 @@ name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
   short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
-  version: "0.4.2"
-  last-updated: "2026-12-18"
+  version: "0.4.3"
+  last-updated: "2026-12-25"
 ---
 
 # Agent 開發五關教練
@@ -259,7 +259,7 @@ metadata:
 - 全部進度都在學員專案的 `.agent-flow/`：
   - `state.json`：現在在哪一關、已經交出哪些檔案、第 4 關動工前的起點 commit（`review_base`）
   - `grill-log.md`：第 1 關的決策紀錄
-  - `spec.json` 與 `agent-specification.html`：第 2 關的規格
+  - `spec.json` 與 `agent-specification.html`：第 2 關的規格（`manifest.json` 是排版時一起寫出的紀錄）
   - `tickets/NN-slug.md`：第 3 關的票
   - `review-report.md`：第 5 關的審查報告
   - `PRD-<slug>.md`：打包工具的產物
@@ -309,7 +309,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
   .agent-flow/agent-specification.html --spec .agent-flow/spec.json
 ```
 
-兩支腳本會自己從 skill 根目錄找到樣板和 schema，平常不用傳 `--template`、`--schema`；只有想換樣板或換 schema 時才指定。
+兩支腳本會自己從 skill 根目錄找到樣板和 schema，平常不用傳 `--template`、`--schema`；只有想換樣板或換 schema 時才指定。要換樣板（例如套個人風格的顏色）時，把內附樣板複製到 `.agent-flow/` 再改，不動 skill 裡的原檔；之後每次 render 和 validate 都用 `--template` 指同一份，只給一邊，驗收一定 FAIL。
 
 > **沒有 `python3`，就把同一行改成 `python` 再跑一次**（Windows 常見：只有 `python`，或 `python3` 只是空殼捷徑）。兩個都不行，才告訴學員要先安裝 Python 3。
 > `$ADC` 是空的，表示 skill 沒裝在預期的位置：請學員告訴你實際的安裝路徑，不要用猜的路徑硬跑。
@@ -568,7 +568,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/01-grill.md" <<'AGENT_LAZ
 - 一題問完、等學員回答，才問下一題。
 - 每一題都附上「我會建議的答案和理由」，讓學員有個起點可以修改，不必憑空作答。題目的問法要讓他回一個「好」就等於接受建議，不要問成同意建議反而得答「不要」。
 - 自己查得到的**事實**不拿來問學員；只有要他拍板的**決策**才交給他。
-- 決策樹的每一支都走到底；決策之間有依賴的，一個一個拆開處理。
+- 決策樹的每一支都走到底；決策之間有依賴的，一個一個拆開處理。後面的答案和前面談定的衝突時，回頭重問那一題。
 - 光用談的定不下來的題目（畫面該長怎樣、用起來順不順，或學員真的答「不知道」），不要換句話一直追問：標成 `[待決]`，建議先做一個用完就丟的小原型，看過再回來決定。
 - 一般問 8～12 題。「最低決策清單」還沒蓋完時，寧可標 `[待決]`，也不要硬湊答案。
 - 雙方還沒有共識之前，不開工、不寫規格、不寫程式。
@@ -626,7 +626,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/02-spec.md" <<'AGENT_LAZY
 - 實作決策只寫「決定了什麼」，不寫檔案路徑和程式碼片段，那些很快就會過時。例外：原型跑出來的片段（狀態機、資料格式、工具的輸入輸出型別）比文字更能講清楚一個決定時，可以放進那條決策，只留關鍵幾行並註明來自原型。
 - 測試決策只驗對外行為、不綁實作細節；工具的測試和模型的評估要分開講清楚。
 - Out of Scope 明白列出這次不做的事，擋住範圍越長越大。
-- 成功標準（`success_criteria`）每一條都要能驗證，不能出現「盡量、快速、高品質、很多」這類模糊詞；驗收腳本會逐條檢查。
+- 成功標準（`success_criteria`）每一條都要能驗證，不能出現「盡量、快速、高品質、很多」這類模糊詞；驗收腳本會逐條檢查。腳本只認得清單裡的詞，通過不代表每一條都量得出來，還是要自己逐條看：說得出怎麼量、多少算過。
 
 ## 這關用的三個思考習慣
 
@@ -673,7 +673,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md" <<'AGENT_L
 - 每張票都寫 **Blocked by**（哪些票要先完成）；沒有前置票的可以馬上開工。
 - 需要先整理地基的（prefactoring）單獨切出來，排在最前面。
 - 切好先給學員看份量和依賴：太粗？太細？依賴對不對？**學員點頭才定案**。
-- 定案時一起講好**測試縫**：列出打算在哪幾個邊界下測試，每個用一句話說明抓得到什麼、會漏掉什麼。學員同意後寫進 `spec.json` 的 `testing_decisions.seams`，再照 `SKILL.md`〈第 2 關要跑的兩支腳本〉重跑一次；沒有 `spec.json` 就寫進 `state.json`。第 4 關只在這裡講好的縫上寫測試。
+- 定案時一起講好**測試縫**：列出打算在哪幾個邊界下測試，每個用一句話說明抓得到什麼、會漏掉什麼；縫愈少愈好，先用現成的，再選最靠外的。學員同意後寫進 `spec.json` 的 `testing_decisions.seams`，再照 `SKILL.md`〈第 2 關要跑的兩支腳本〉重跑一次；沒有 `spec.json` 就寫進 `state.json`。第 4 關只在這裡講好的縫上寫測試。
 - 每條驗收條件都要有可能沒過：說得出看到什麼就算沒達成，而且動工前確實還沒成立。要靠別張票才能達成的，搬到那張票。
 - 票存成檔案 `tickets/NN-slug.md`，照依賴順序從 01 開始編號。
 - 票裡寫「要做出哪一段端到端的行為」，不寫檔案路徑，也不寫程式碼（原型片段的例外同第 2 關）。
@@ -733,7 +733,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md" <<'AGENT
 - 第一張票動工前，先把起點記進 `state.json` 的 `review_base`（`git rev-parse HEAD` 的結果），第 5 關拿它當基準；記過就不要覆寫。資料夾還不是 Git repo、或還沒有任何 commit 時，先問過學員，再 `git init` 並把 `.agent-flow/` commit 成第一筆，那一筆就是起點。
 - 在第 3 關講好的縫上（工具邊界、prompt 與程式碼的交界）先寫一個**會失敗的測試**，再寫實作。想在沒講好的縫上下測試，先停下來問學員。
 - TDD 小循環：紅（測試失敗）→ 綠（用最少的程式讓它通過），一次一個測試，不先把測試整批寫完。重構不放在這個循環裡：看到想整理的地方先記下來，留到第 5 關審查後再改（測試保持綠燈）。
-- 預期結果要來自程式以外的地方（規格裡的例子、手算的答案），不能拿同一套算法再算一次。假回應（fixture）從真的模型回覆或工具回傳錄下來，或照官方文件的格式寫，不要自己想像一段，不然測試會對著不存在的行為亮綠燈。
+- 預期結果要來自程式以外的地方（規格裡的例子、手算的答案），不能拿同一套算法再算一次。假回應（fixture）從真的模型回覆或工具回傳錄下來，或照官方文件的格式寫，不要自己想像一段，不然測試會對著不存在的行為亮綠燈。只有系統邊界（模型、外部 API、時間、亂數）用假的；自己寫的模組直接用真的，不然程式一重構，行為沒變測試也會壞。
 - 平常多跑型別檢查和單一測試檔；整套測試留到這張票收尾時跑一次。
 - **tests 和 evals 分開**：確定性測試管工具、解析器和狀態機；模型的表現交給小型評估集，看整體通過率，不看單次答對答錯。
 - 每做完一張票：勾掉驗收條件、跑整套測試、commit。
@@ -810,9 +810,15 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
 
 ## 這關結束時
 
-- 用 `git rev-parse --verify '<fixed-point>^{commit}'` 確認基準存在。要審的變更用兩條指令取得：`git diff --merge-base <fixed-point>`（從分岔點到目前工作目錄，已 commit、已 staged、還沒 staged 的都在內），加上 `git ls-files --others --exclude-standard`（還沒被 Git 追蹤的新檔，第一條看不到）。兩條都是空的就停在這裡，不派子代理。用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit；工作全部還沒 commit 時它是空的，不算錯。
+- 用 `git rev-parse --verify '<fixed-point>^{commit}'` 確認基準存在。要審的變更用兩條指令取得：
+  - `git -c core.quotePath=false diff --merge-base <fixed-point> -- ':/' ':(top,exclude,glob)**/.agent-flow/**'`：從分岔點到目前工作目錄，已 commit、已 staged、還沒 staged 的都在內。
+  - `git -c core.quotePath=false ls-files --others --full-name --exclude-standard -- ':/' ':(top,exclude,glob)**/.agent-flow/**'`：還沒被 Git 追蹤的新檔，第一條看不到。
+  - `-c core.quotePath=false` 和後面那串路徑都要照抄。少了前者，中文檔名會被印成 `\346\226…` 這種打不開的代碼。`':/'` 指整個 repo，少了它，學員專案只是 repo 裡的子資料夾時，第二條會漏掉外面的新檔；後半段拿掉進度資料夾，因為 `state.json` 一直在變，留著它清單就永遠不會是空的。
+  - repo 有 `.gitmodules` 時，submodule 裡面改了什麼，上面兩條都看不到內容。第一條印出 `Subproject commit 舊 → 新` 的，和 `git status --short` 列出來的，都要進它的資料夾把兩條再跑一次；那裡的 `<fixed-point>` 換成在外層執行 `git rev-parse "$(git merge-base <fixed-point> HEAD):<submodule 路徑>"` 印出的提交，外層的提交編號在裡面不能用；在裡面跑第一條時拿掉 `--merge-base`，不然 submodule 退回舊提交或換到別條分支時，會看不到差異。路徑從 repo 根目錄算起，所以外層這幾條都在根目錄跑。印不出來，代表它是基準之後才加進來的，裡面的檔全部都要審。
+  - 第一條報 `multiple merge bases found`（兩條分支互相合併過）時，拿掉 `--merge-base`，把 `<fixed-point>` 換成 `git merge-base <fixed-point> HEAD` 印出的提交再跑。這時清單可能多出幾個其實是另一條分支改的檔，交代子代理時講一聲。
+- 兩條都是空的、也沒有 submodule 變更，就停在這裡，不派子代理。清單裡有看起來和這次無關的檔，先問學員要不要排除。用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit；工作全部還沒 commit 時它是空的，不算錯。
 - **同時派出兩個子代理（subagent）**，各自從全新的 context 開始，不帶入這段對話。交代的內容：
-  - 兩軸都要有：上面兩條變更指令、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。另加一句「要實際執行程式時用 `python3 -B` 或在暫存複本裡跑，不在學員專案留下任何檔案」：審查是唯讀的，留下的 `__pycache__` 這類檔會混進下一次的變更清單。
+  - 兩軸都要有：上面兩條變更指令（有 submodule 變更時，連同要進去跑的資料夾和那裡的基準）、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。另加一句「要實際執行程式時用 `python3 -B` 或在暫存複本裡跑，不在學員專案留下任何檔案」：審查是唯讀的，留下的 `__pycache__` 這類檔會混進下一次的變更清單。
   - Standards 軸另外要有：repo 裡每一份規定程式寫法的檔案（有 `CODING_STANDARDS.md`、`CONTRIBUTING.md` 就一定要列，第 3 關可能剛產生過一份），加上整份 smell 基線。違反文件的要寫出哪一份的哪一條；smell 只算判斷，不算違規。
   - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或第 3 關記在 `state.json` 的規格文件。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。也要交代這次涵蓋哪幾張票（`.agent-flow/tickets/` 的檔名，以及 `state.json` 記為完成的），還沒做的票寫成「後續票」，不算少做；只拿整份規格對照時，每張還沒動工的票都會被報成缺漏。
   - 兩樣規格都沒有（直接從這關進來）時，先問學員規格或需求寫在哪裡；他說沒有，Spec 軸就不派，報告那一節寫「沒有規格可對照」，不要從程式反推需求。
@@ -822,7 +828,7 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
   - **AntiGravity adapter**：用 `invoke_subagent` 派兩個子代理；當前版本沒有這個工具，就照下一條備案。
 - **環境沒辦法平行派子代理時（fallback）**：改成依序跑，但**兩軸的獨立性不能讓步**——先把一軸完整審完、結論寫下來，才開始另一軸，而且後一軸的判斷不可以受前一軸的結論影響。要守住的是互不汙染，平行只是手段。
 - **驗證（三個 Agent 同一份標準）**：`review-report.md` 一定要分成兩節，每一軸各自附證據、各自標出最嚴重的一項，而且沒有跨軸合併的排名；做不到，這一關就不算過，不會因為換了 Agent 就放寬。
-- 整理成 `.agent-flow/review-report.md`：兩節原樣並列、不合併排名，每一軸最後用一行總結；同時更新 `state.json`。
+- 派出去的回報全部收到才整理；子代理在背景跑時就等，不替還沒回來的那一軸寫結論。整理成 `.agent-flow/review-report.md`：兩節原樣並列、不合併排名，每一軸最後用一行總結；同時更新 `state.json`。
 - 明白問學員：「哪些發現要回第 4 關修？修好之後可以再找我複審一次。」動手修之前，先打開那條發現引用的程式或規格，確認屬實再改。複審幾乎每次都會再冒出新的意見，屬實的修完、檢查重跑通過就停，不要追到零發現。
 - 審查告一段落後，**主動問要不要打包**：「五關都走完了，要不要把整個流程打包成一份 PRD？」——學員同意才做（見 `06-package.md`）。
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_05_REVIEW_MD_829D8C6BCF
@@ -1421,17 +1427,27 @@ VAGUE_WORDS = (
     # 只講程度、沒有門檻
     "盡量", "儘量", "盡可能", "儘可能",
     # 只講速度
-    "快速", "很快", "迅速", "盡快", "儘快",
+    "快速", "很快", "迅速", "盡快", "儘快", "盡速", "儘速", "更快",
     # 只講品質
     "高品質", "良好", "足夠", "夠好", "優質",
     # 只講數量或頻率
-    "很多", "許多", "一些", "大量", "經常", "常常", "時常", "偶爾",
+    "很多", "許多", "一些", "大量", "大部分", "大部份", "經常", "常常", "時常", "偶爾", "偶而",
     # 本機補充：相對比較或主觀感受
-    "很高", "很低", "要好", "更好", "差不多", "越快越好", "愈快愈好",
+    "很高", "很低", "要好", "更好", "差不多", "越快越好", "愈快愈好", "越快愈好", "愈快越好",
     "品質好", "有效率", "使用者滿意", "用戶滿意", "客戶滿意",
 )
-# 含有上面的字、本身卻不是模糊說法的詞；比對前先從句子裡拿掉。
-VAGUE_EXCEPTIONS = ("快速鍵", "快速排序", "好友", "滿意度", "經常性")
+# 含有上面的字、本身卻不是模糊說法的寫法；比對前先換成分隔記號，前後的字才不會接成新的詞。
+# 中文沒有斷詞，所以要連前後的字一起看：「允許多人」不是「許多」，「問卷有效率 95%」不是「有效率地」。
+NOT_VAGUE = re.compile("|".join((
+    "快速鍵", "(?:用|(?<!可)以)快速排序", "快速排序(?:法|演算法)", "加快速度[到至]",
+    "好友(?!善)", "要好(?:評|處|幾)", "摘要好了", "品質好壞", "變更(?:好(?=之?後|以後|了)|快[取捷])",
+    "滿意(?:度|率|評分|分數|指數|調查|的比例)",
+    "最大量", "[放擴]大量測", "大量化(?![學驗])", "大量販店", "[一二三四五六七八九十兩0-9]大部分", "誤差不多於",
+    "[允准容]許多",
+    "時常(?=[駐見])", "小時常(?!常)", "平時常(?=用)", "(?:非|日|平)常(?=常[見用規])",
+    "財經常", "經常[駐門態]", "經常性(?:支出|費用|收入|預算)",
+    r"有效率(?=\s*(?:必須|應該|[要需須應])?\s*(?:[:：為是≥>＞0-9]|[在有]\s*[0-9]|達(?!成)|不?[低高大小]於|至少|超過))",
+)))
 
 # spec.json 的十個頂層欄位，缺哪個就逐一回報（順序即回報順序）。
 TOP_LEVEL_FIELDS = (
@@ -2018,8 +2034,7 @@ def schema_problem(spec, schema_file: Path) -> str | None:
 
 
 def vague_words_in(line: str) -> list[str]:
-    for word in VAGUE_EXCEPTIONS:
-        line = line.replace(word, "")
+    line = NOT_VAGUE.sub("|", line)
     return [word for word in VAGUE_WORDS if word in line]
 
 
@@ -2045,7 +2060,7 @@ def spec_problems(spec, schema_arg: str | None) -> list[str]:
     for line in criteria if isinstance(criteria, list) else []:
         found = vague_words_in(line) if isinstance(line, str) else []
         if found:
-            problems.append(f"成功標準用了模糊詞 {found}: {line}")
+            problems.append(f"成功標準用了模糊詞 {found}: {line}（改成量得出來的說法；若只是前後兩個詞的字剛好連在一起，換個寫法就會過）")
     meta = spec.get("meta")
     version = meta.get("version") if isinstance(meta, dict) else None
     if isinstance(version, str) and not VERSION_FORMAT.fullmatch(version):
@@ -2113,6 +2128,9 @@ import copy
 import importlib.util
 import json
 import os
+import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -2834,6 +2852,29 @@ class AgentSpecTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assert_clean_fail(self.check(changed(set_at("success_criteria", ["盡快回覆"]))), "模糊詞")
 
+    def test_vague_words_do_not_match_across_word_boundaries(self):
+        for line in ("單次最大量 500 筆在 30 秒內處理完", "同時放大量測區間，誤差小於 1%", "列出每場會議的 3 個主要好處",
+                     "摘要好了之後 5 秒內寄出", "使用者平時常用的 10 個指令全部答對", "服務已經常駐時，2 秒內回第一個字",
+                     "只要快速鍵好記就算過", "允許多人同時編輯，10 人同時存檔不出錯",
+                     "服務 24 小時常駐，每週重啟不超過 1 次", "只要好評率達 90% 就算過",
+                     "三大量化指標全部達標", "回收問卷有效率 95% 以上", "問卷有效率達 95%",
+                     "列出 10 個非常常見的錯誤", "客戶滿意評分 4.5 分以上",
+                     "摘要固定分成三大部分：決議、負責人、期限", "金額誤差不多於 5 元", "變更快取設定後 5 秒內生效",
+                     "密碼變更好之後 10 秒內登出其他裝置", "開機時常駐在選單列", "面試時常見的 10 個問題全部答得出來",
+                     "容許多人同時編輯", "需要好幾個步驟的任務 3 分鐘內做完", "品質好壞的判斷和 3 位老師的一致率達 90%",
+                     "日常常規檢查 12 項全部通過", "已經常態化的 5 個流程全部自動執行", "語音加快速度到 1.5 倍時字幕仍同步",
+                     "擴大量測範圍到 10 個點", "問卷有效率要達 95%", "問卷有效率：95% 以上", "使用者滿意率達 90%",
+                     "問卷有效率應高於 90%", "問卷有效率必須大於 90%", "問卷有效率要有 90%", "問卷有效率應該高於 90%"):
+            with self.subTest(line):
+                self.assertEqual(V.vague_words_in(line), [])
+        for line in ("平時常常當機", "摘要要好", "能有效率達成任務", "處理大量信件", "已經常常漏信",
+                     "能快速排序搜尋結果", "經常性更新資料", "允許許多人同時用", "介面更好友善",
+                     "處理大量測試資料", "儘速回覆", "比現在更快", "大部分問題都答得出來", "可以快速排序搜尋結果",
+                     "能處理大量化驗報告", "平時常當機的問題要解決", "大部份問題都答得出來", "做事有效率地完成",
+                     "使用者時常用到", "處理很多大部分的情況", "讓摘要品質變更好", "問卷有效率要高"):
+            with self.subTest(line):
+                self.assertNotEqual(V.vague_words_in(line), [])
+
     def test_charset_position_uses_raw_bytes(self):
         _, page = self.build(GOOD)
         html = page.read_text(encoding="utf-8")
@@ -2986,6 +3027,96 @@ class AgentSpecTest(unittest.TestCase):
         self.assert_clean_fail(done, "寫不進輸出資料夾")
         self.assertEqual(page.read_bytes(), before, "寫入失敗時舊頁面不能被動到")
         self.assertEqual(sorted(p.name for p in out.iterdir()), ["agent-specification.html", "manifest.json"])
+
+
+@unittest.skipUnless(shutil.which("git"), "這台沒有 git")
+class ReviewChangeSetTest(unittest.TestCase):
+    """references/05-review.md 寫的兩條變更指令，照原文在拋棄式 repo 裡跑。"""
+
+    def setUp(self):
+        text = (ROOT / "references" / "05-review.md").read_text(encoding="utf-8")
+        self.commands = [shlex.split(hit) for hit in re.findall(r"`(git (?:-c core\.quotePath=false )?(?:diff --merge-base|ls-files --others)[^`]*)`", text)]
+        self.assertEqual(len(self.commands), 2)
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.repo = Path(holder.name)
+        # 從 git hook 裡跑測試時，GIT_DIR、GIT_INDEX_FILE 會指到使用者真的 repo，要全部拿掉。
+        self.env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+
+    def git(self, *args, cwd=None):
+        done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                              cwd=cwd or self.repo, capture_output=True, text=True, encoding="utf-8",
+                              stdin=subprocess.DEVNULL,
+                              env=self.env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def write(self, name, text="x\n"):
+        target = self.repo / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def start(self, project):
+        """學員專案在 repo 的 project 子資料夾；回傳照文件原文跑兩條指令、看得到哪些檔名的函式。"""
+        self.git("init", "-q")
+        self.write(f"{project}/.agent-flow/spec.json")
+        self.write(f"{project}/agent.py", "one\n")
+        self.git("add", "--", f"{project}/.agent-flow/spec.json", f"{project}/agent.py")
+        self.git("commit", "-q", "-m", "start")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write(f"{project}/.agent-flow/state.json", base)
+        self.write(f"{project}/.agent-flow/spec.json", "changed\n")
+
+        def seen():
+            return "".join(self.git(*[word.replace("<fixed-point>", base) for word in command[1:]],
+                                    cwd=self.repo / project) for command in self.commands)
+        return seen
+
+    def test_progress_files_alone_count_as_nothing_to_review(self):
+        for project in (".", "app"):
+            with self.subTest(project), tempfile.TemporaryDirectory() as folder:
+                self.repo = Path(folder)
+                self.assertEqual(self.start(project)(), "")
+
+    def test_chinese_file_names_stay_readable(self):
+        """使用者的 Git 設定可能剛好關掉跳脫，所以上面的 git() 不讀全域與系統設定。"""
+        seen = self.start("app")
+        self.write("app/新工具.py")
+        self.write("app/agent.py", "two\n")
+        self.git("mv", "app/agent.py", "app/助理.py")
+        listed = seen()
+        for name in ("新工具.py", "助理.py"):
+            self.assertIn(name, listed)
+
+    def test_new_files_outside_a_subfolder_project_are_listed(self):
+        seen = self.start("app")
+        self.write("app/agent.py", "two\n")
+        self.write("app/new_tool.py")
+        self.write("shared/new_helper.py")
+        listed = seen()
+        for name in ("app/agent.py", "\napp/new_tool.py\n", "\nshared/new_helper.py\n"):
+            self.assertIn(name, "\n" + listed)
+        self.assertNotIn(".agent-flow", listed)
+
+    def test_only_the_progress_folder_itself_is_left_out(self):
+        seen = self.start("app")
+        for name in ("app/.agent-flow-tools/run.py", "app/my.agent-flow/run.py"):
+            self.write(name)
+            self.assertIn(name, seen())
+
+    def test_an_outer_git_environment_is_never_written_to(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.repo = Path(folder)
+            outer = {"GIT_DIR": str(self.repo / ".git"), "GIT_INDEX_FILE": str(self.repo / ".git" / "index")}
+            self.git("init", "-q")
+            done = subprocess.run([sys.executable, "-B", "-m", "unittest",
+                                   "tests.test_agent_spec.ReviewChangeSetTest.test_chinese_file_names_stay_readable"],
+                                  cwd=ROOT, env={**os.environ, **outer}, stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(self.git("rev-list", "--all", "--count").strip(), "0")
+            self.assertEqual(self.git("ls-files"), "")
 
 
 if __name__ == "__main__":
