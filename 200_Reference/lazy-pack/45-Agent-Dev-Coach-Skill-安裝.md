@@ -190,7 +190,7 @@ name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
   short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
-  version: "0.4.3"
+  version: "0.4.4"
   last-updated: "2026-12-25"
 ---
 
@@ -257,7 +257,7 @@ metadata:
 ## 進度只放一個地方
 
 - 全部進度都在學員專案的 `.agent-flow/`：
-  - `state.json`：現在在哪一關、已經交出哪些檔案、第 4 關動工前的起點 commit（`review_base`）
+  - `state.json`：現在在哪一關、已經交出哪些檔案、第 4 關動工前的起點 commit（`review_base`）、做完的票（`tickets_done`）、審查報告的檔名（`review_report`）
   - `grill-log.md`：第 1 關的決策紀錄
   - `spec.json` 與 `agent-specification.html`：第 2 關的規格（`manifest.json` 是排版時一起寫出的紀錄）
   - `tickets/NN-slug.md`：第 3 關的票
@@ -289,7 +289,7 @@ metadata:
 讀 `references/06-package.md`，產出 `.agent-flow/PRD-<slug>.md`。
 
 - 用途：把已經談出來的東西（拷問的決策、規格、票、審查結果）整理成一份**交給別人也能接手**的需求文件。
-- 時機：學員說「打包」「轉成 PRD」「整理成需求文件」就做，不必等五關走完；**第 5 關結束時主動問一次**「要不要把整個流程打包成一份 PRD？」，他同意才做。
+- 時機：學員說「打包」「轉成 PRD」「整理成需求文件」就做，不必等五關走完；**所有票做完、第 5 關也完成時主動問一次**「要不要把整個流程打包成一份 PRD？」，他同意才做。
 - 原則：只用已經存在的內容，缺的地方寫 `[待補充]` 並列進缺口清單，**絕不自己編**。
 
 ## 第 2 關要跑的兩支腳本
@@ -326,7 +326,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 |---|---|---|---|
 | skill 安裝位置 | `~/.codex/skills/agent-dev-coach` | `~/.claude/skills/agent-dev-coach` | `~/.gemini/config/skills/agent-dev-coach` |
 | 直接呼叫 | `$agent-dev-coach` | `$agent-dev-coach` 或 `/agent-dev-coach` | `$agent-dev-coach` |
-| 第 5 關兩軸平行審 | 用 `spawn_agent` 同時派兩個唯讀子代理，不帶入這段對話（依工具版本，`fork_turns` 設 `none` 或 `fork_context` 設 `false`） | 用 `Agent` 工具同時派兩個子代理（`Explore` 或 `general-purpose`） | 用 `invoke_subagent` 同時派兩個子代理；當前版本沒有這個工具就走下面的備案 |
+| 第 5 關兩軸平行審 | 用 `spawn_agent` 同時派兩個唯讀子代理，不帶入這段對話（依工具版本，`fork_turns` 設 `none` 或 `fork_context` 設 `false`） | 用 `Agent` 工具同時派兩個子代理（`general-purpose`） | 用 `invoke_subagent` 同時派兩個子代理；當前版本沒有這個工具就走下面的備案 |
 | 介面中繼資料 | 讀 `agents/openai.yaml` | 不需要，讀 `SKILL.md` frontmatter | 不需要，讀 `SKILL.md` frontmatter |
 
 **備案（fallback）**：當下的 Agent 不能平行派子代理時，改成一軸接一軸跑，但兩軸仍要互不影響——先把一軸完整審完、結論寫進 `review-report.md`，才開始另一軸，而且後面那一軸不可以參考前一軸的結論。要守住的是互不汙染，平行只是手段。
@@ -759,7 +759,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md" <<'AGENT
 2. 照票上的驗收條件，在講好的縫上寫一個失敗的測試 → 最少的實作 → 再寫下一個。
 3. 過程中常跑型別檢查和該測試檔；教練的評註都標 HC（每則回覆最多 2～3 個）。
 4. 收尾：跑整套測試、勾驗收條件、commit 到目前的分支（訊息裡寫票號）。只加這張票動到的檔，照專案自己的 commit 規則走，`.env` 和金鑰不進 commit。
-5. 更新 `.agent-flow/state.json`，然後明白問學員：「這張票完成了，要接著做下一張，還是進第 5 關審查？」
+5. 更新 `.agent-flow/state.json`：把這張票的檔名加進 `tickets_done`（清單，例如 `["01-read-mail.md"]`），第 5 關靠它分辨哪些票還沒做；舊專案沒有這一欄時，先照各票勾選的驗收條件和 commit 把以前做完的補齊，再加這張。然後明白問學員：「這張票完成了，要接著做下一張，還是進第 5 關審查？」
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_04_IMPLEMENT_MD_710544F4AB
 
 # agent-dev-coach/references/05-review.md
@@ -778,7 +778,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/05-review.md" <<'AGENT_LA
   - **Spec 軸**：程式做的是不是規格書要的東西（少做了什麼、多做了什麼、做錯了什麼）。
 - **兩軸之間不重新排序**：每一軸自己列發現、自己標出最嚴重的一項，不合成一份總排名。
 - 每個發現都要附證據：引用 diff 的片段或規格書的原文；拿不出證據的只能算意見，不算發現。
-- 審查是評析，不是挑毛病：做得好的地方也要講出來。
+- 審查是評析，不是挑毛病：做得好的地方也要講出來（報告裡每一軸發現清單的後面，寫一兩行查過而且做對的地方）。
 - 這關要交：審查報告，以及決定哪些發現要回第 4 關修。
 
 ## 這關用的三個思考習慣
@@ -816,21 +816,21 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
   - `-c core.quotePath=false` 和後面那串路徑都要照抄。少了前者，中文檔名會被印成 `\346\226…` 這種打不開的代碼。`':/'` 指整個 repo，少了它，學員專案只是 repo 裡的子資料夾時，第二條會漏掉外面的新檔；後半段拿掉進度資料夾，因為 `state.json` 一直在變，留著它清單就永遠不會是空的。
   - repo 有 `.gitmodules` 時，submodule 裡面改了什麼，上面兩條都看不到內容。第一條印出 `Subproject commit 舊 → 新` 的，和 `git status --short` 列出來的，都要進它的資料夾把兩條再跑一次；那裡的 `<fixed-point>` 換成在外層執行 `git rev-parse "$(git merge-base <fixed-point> HEAD):<submodule 路徑>"` 印出的提交，外層的提交編號在裡面不能用；在裡面跑第一條時拿掉 `--merge-base`，不然 submodule 退回舊提交或換到別條分支時，會看不到差異。路徑從 repo 根目錄算起，所以外層這幾條都在根目錄跑。印不出來，代表它是基準之後才加進來的，裡面的檔全部都要審。
   - 第一條報 `multiple merge bases found`（兩條分支互相合併過）時，拿掉 `--merge-base`，把 `<fixed-point>` 換成 `git merge-base <fixed-point> HEAD` 印出的提交再跑。這時清單可能多出幾個其實是另一條分支改的檔，交代子代理時講一聲。
-- 兩條都是空的、也沒有 submodule 變更，就停在這裡，不派子代理。清單裡有看起來和這次無關的檔，先問學員要不要排除。用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit；工作全部還沒 commit 時它是空的，不算錯。
+- 兩條都是空的、也沒有 submodule 變更，就停在這裡，不派子代理。清單裡有看起來和這次無關的檔，先問學員要不要排除；排除了哪些、為什麼，要寫進報告，多做的功能常常就藏在這種檔裡。用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit；工作全部還沒 commit 時它是空的，不算錯。
 - **同時派出兩個子代理（subagent）**，各自從全新的 context 開始，不帶入這段對話。交代的內容：
-  - 兩軸都要有：上面兩條變更指令（有 submodule 變更時，連同要進去跑的資料夾和那裡的基準）、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。另加一句「要實際執行程式時用 `python3 -B` 或在暫存複本裡跑，不在學員專案留下任何檔案」：審查是唯讀的，留下的 `__pycache__` 這類檔會混進下一次的變更清單。
-  - Standards 軸另外要有：repo 裡每一份規定程式寫法的檔案（有 `CODING_STANDARDS.md`、`CONTRIBUTING.md` 就一定要列，第 3 關可能剛產生過一份），加上整份 smell 基線。違反文件的要寫出哪一份的哪一條；smell 只算判斷，不算違規。
-  - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或第 3 關記在 `state.json` 的規格文件。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。也要交代這次涵蓋哪幾張票（`.agent-flow/tickets/` 的檔名，以及 `state.json` 記為完成的），還沒做的票寫成「後續票」，不算少做；只拿整份規格對照時，每張還沒動工的票都會被報成缺漏。
+  - 兩軸都要有：repo 根目錄的完整路徑、上面兩條變更指令（有 submodule 變更時，連同要進去跑的資料夾和那裡的基準）、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。還要講明每個發現都附證據（檔案、行號、引用的片段），並標出這一軸最嚴重的一項。另加一句「要實際執行程式時用 `python3 -B` 或在暫存複本裡跑，不在學員專案留下任何檔案」：審查是唯讀的，留下的 `__pycache__` 這類檔會混進下一次的變更清單。
+  - Standards 軸另外要有：repo 裡每一份規定程式寫法的檔案（有 `CODING_STANDARDS.md`、`CONTRIBUTING.md` 就一定要列，第 3 關可能剛產生過一份），加上整份 smell 基線。違反文件的要寫出哪一份的哪一條；smell 只算判斷，不算違規。講明除了你列給它的規範檔，`.agent-flow/` 裡的東西（規格、票、進度）都不讀，也不評論規格做到沒有：不寫的話，它會自己去翻規格，兩軸就混在一起了。
+  - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或第 3 關記在 `state.json` 的規格文件。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。也要交代這次涵蓋哪幾張票（`.agent-flow/tickets/` 的檔名，以及 `state.json` 的 `tickets_done`；沒有這一欄就先照各票的勾選和 commit 補齊），還沒做的票寫成「後續票」，不算少做；只拿整份規格對照時，每張還沒動工的票都會被報成缺漏。
   - 兩樣規格都沒有（直接從這關進來）時，先問學員規格或需求寫在哪裡；他說沒有，Spec 軸就不派，報告那一節寫「沒有規格可對照」，不要從程式反推需求。
-  - 回報不設字數上限，一條發現寫一項，不寫開場和總結；設了上限，變更一大就會悄悄漏掉後面的發現。
+  - 回報不設字數上限，一條發現寫一項，最後用一兩行列出查過而且做對的地方，不寫開場和總結；設了上限，變更一大就會悄悄漏掉後面的發現。
   - **Codex adapter**：用 `spawn_agent` 派兩個唯讀子代理，不帶入對話的參數依工具版本是 `fork_turns` 設 `none` 或 `fork_context` 設 `false`。
-  - **Claude adapter**：用 `Agent` 工具派兩個子代理（`Explore` 或 `general-purpose`），要放在同一則訊息裡送出才會平行執行。
+  - **Claude adapter**：用 `Agent` 工具派兩個子代理（用 `general-purpose`；`Explore` 只讀片段，不適合審查），要放在同一則訊息裡送出才會平行執行。
   - **AntiGravity adapter**：用 `invoke_subagent` 派兩個子代理；當前版本沒有這個工具，就照下一條備案。
 - **環境沒辦法平行派子代理時（fallback）**：改成依序跑，但**兩軸的獨立性不能讓步**——先把一軸完整審完、結論寫下來，才開始另一軸，而且後一軸的判斷不可以受前一軸的結論影響。要守住的是互不汙染，平行只是手段。
 - **驗證（三個 Agent 同一份標準）**：`review-report.md` 一定要分成兩節，每一軸各自附證據、各自標出最嚴重的一項，而且沒有跨軸合併的排名；做不到，這一關就不算過，不會因為換了 Agent 就放寬。
-- 派出去的回報全部收到才整理；子代理在背景跑時就等，不替還沒回來的那一軸寫結論。整理成 `.agent-flow/review-report.md`：兩節原樣並列、不合併排名，每一軸最後用一行總結；同時更新 `state.json`。
+- 派出去的回報全部收到才整理；子代理在背景跑時就等，不替還沒回來的那一軸寫結論。整理成 `.agent-flow/review-report.md`：兩節原樣並列、不合併排名，每一軸最後用一行總結；同時更新 `state.json`：報告寫好就把 `review_report` 記成檔名，學員決定要修的發現在報告裡逐條標「要修」「已修」「不修」，沒有「要修」的了，才把第 5 關記成 completed。
 - 明白問學員：「哪些發現要回第 4 關修？修好之後可以再找我複審一次。」動手修之前，先打開那條發現引用的程式或規格，確認屬實再改。複審幾乎每次都會再冒出新的意見，屬實的修完、檢查重跑通過就停，不要追到零發現。
-- 審查告一段落後，**主動問要不要打包**：「五關都走完了，要不要把整個流程打包成一份 PRD？」——學員同意才做（見 `06-package.md`）。
+- 所有票都做完、第 5 關也完成後，**主動問要不要打包**（還有票沒做，或還有發現要回去修，就先回第 4 關，不問這句）：「五關都走完了，要不要把整個流程打包成一份 PRD？」——學員同意才做（見 `06-package.md`）。
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_05_REVIEW_MD_829D8C6BCF
 
 # agent-dev-coach/references/06-package.md
@@ -854,7 +854,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/06-package.md" <<'AGENT_L
 ## 什麼時候會用到
 
 1. **學員自己開口**：「打包」「轉成 PRD」「產出需求文件」「整理成一份 md」。
-2. **第 5 關審查結束後**，主動問一次：「要不要把整個流程打包成一份 PRD？」
+2. **所有票做完、第 5 關也完成後**，主動問一次：「要不要把整個流程打包成一份 PRD？」
 3. **學員中途想收工**：任何一關結束時說「先到這裡」，主動提議打包，把進度存下來。
 
 ## 每一份來源填進哪幾章
@@ -2025,11 +2025,13 @@ def schema_problem(spec, schema_file: Path) -> str | None:
         return f"schema 檔本身寫錯：{first_line}"
     try:
         jsonschema.validate(spec, rules)
-    except Exception as err:  # 通常是 jsonschema.ValidationError
+    except jsonschema.ValidationError as err:
         steps = getattr(err, "absolute_path", []) or []
         where = ".".join(str(step) for step in steps) or "(根層級)"
         first_line = getattr(err, "message", str(err)).splitlines()[0]
         return f"schema 不符 @ {where}: {first_line}"
+    except Exception as err:  # 舊版 jsonschema（如 4.10）的 check_schema 不檢查 pattern，寫壞的正規表示式到這裡才爆
+        return f"schema 檔本身寫錯：{str(err).splitlines()[0] if str(err) else type(err).__name__}"
     return None
 
 

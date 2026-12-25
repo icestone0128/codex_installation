@@ -27,7 +27,9 @@
 - **12-25 Engineering Methods 已自動決定**（要改請說，下一輪不重問）：
   - `wizard`：看不懂的設定檔一律不動，列進結尾清單請人改，精靈繼續往下走（另一個選項：停下來）；同檔有沒加引號的 `V=it's` 時仍可寫別的變數（另一個選項：整個檔不動）；macOS 上超過 1000 位元組的隱藏輸入拒收、改走檔案（另一個選項：改終端機模式，Backspace 會失效）。
   - GitLab MR 留言預設不開討論串（另一個選項：照上游開，專案要求全部解決時會擋住合併）；本機票檔做完寫 `Status: resolved`（另一個選項：另用 `done`）。
-  - `handoff` 機密掃描改成腳本、只印行號；表格與「密碼是 xxx」寫法不抓，靠人工再讀一次（另一個選項：也抓，誤報會變多）。
+  - `handoff` 機密掃描改成腳本、只印行號；下午起表格與「密碼是 xxx」也抓，只看標籤後第一個值像不像密碼（另一個選項：不抓，誤報更少）。
+- **測試 repo 等 Arry 刪**（12-25 下午，他同意開、說測完自己刪）：<https://github.com/icestone0128/test-deletable-20261225/settings> 最下面 Delete this repository；內容全是假資料，票與 PR 都已關。
+- **以前用 `$setup-engineering-methods` 設定過的專案**：這台的專案裡目前沒有 `docs/agents/issue-tracker.md`，不用更新；其他地方有的話重跑一次。
 - **12-23 外部教材已自動決定**（要改請說，下一輪不重問）：
   - 成片量測：畫面和聲音差超過 0.5 秒、缺畫格 0.5 秒以上、不到 0.09 秒的全黑全白都擋；轉場旁的閃白、來源本來就缺的只警告（另一個選項：一律擋）。`explainer_build.py` 沒寫 `reads` 只警告（另一個選項：擋下，舊專案會不能重跑）。
   - 字幕：連續 3 段更像隔壁段、或一成以上改到認不出來就擋；真人校稿 183 份裡會誤擋 3 份，用 `--no-text-check` 放行（另一個選項：只警告）。Groq 逐字時間重疊 1 秒內自動夾齊，超過才擋（另一個選項：一律擋，Groq 全部過不了）。確認表重跑時內容不同就改名保留舊檔（另一個選項：停下來問）。
@@ -116,5 +118,5 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-25 08:55，Claude Code（Opus 5.6），device=Mac-mini；週五 Engineering Methods：`wizard` 46、`agent-dev-coach` 54、`handoff` 3、`engineering-methods` 68、`research` 74、`implement-spec` 25、`upstream-refresh` 99 項測試全過；`verify_suite.py` PASS installed=27；LazyPack `64 identical, 0 to change`、版本寫死 0；Item 40、45 隔離安裝通過；技能衛生掃描 103 個 0 error。
+- 2026-12-25 16:38，Claude Code（Opus 5.6），device=Mac-mini；週五 Engineering Methods 與下午補測：`wizard` 53、`agent-dev-coach` 54、`handoff` 4、`engineering-methods` 68、`research` 74、`implement-spec` 25、`upstream-refresh` 99 項測試全過，前三個在 Linux 也過；GitHub、GitLab 真實寫入實測過；`verify_suite.py` PASS installed=27；LazyPack `64 identical, 0 to change`、版本寫死 0；Item 40、45 隔離安裝通過；技能衛生掃描 103 個 0 error。
 - 2026-12-23 19:59，Claude Code（Opus 5.6），device=Mac-mini；全天收工：`cross-device-sync` 332 項、`upstream-refresh` 99 項、`muse-video` 與 `google-flow-video` 113 項測試全過；LazyPack `64 identical, 0 to change`、knowledge 內嵌 12 個一致、版本寫死 0；技能衛生掃描 103 個 0 error；收工檢查點 `GUARDRAILS_RESULT=ok`、chezmoi clean。
