@@ -2,9 +2,9 @@
 
 ## Current state
 
-快照（2026-12-26 週六自我檢查後更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
+快照（2026-12-26 晚上收工時更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
-- **上游核對**：這週一、三、五、日四輪都做完並推送（12-20 vendor／extra、12-21 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`），沒有未收完的項目。12-26 週六自我檢查 8 個技能做完，付費的 `minimax_h3.py` 同日下午也修好（只剩真的 MiniMax 任務沒驗，要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
+- **上游核對**：這週一、三、五、日四輪都做完並推送（12-20 vendor／extra、12-21 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`），沒有未收完的項目。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
 - **影片**：`code-animation-video` 0.11.2、`video-processing-automation` 1.3.7、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。`muse-video` 0.2.0（LazyPack Item 69）與 `google-flow-video` 0.3.1 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
 - **換模型**：`cross-device-sync/scripts/switch-agent-model.py`（12-23 新增），三個 Agent 通用，見 Next action。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 69 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 103 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
@@ -24,10 +24,13 @@
 
 ## Next action
 
-- **12-26 下午 Arry 指示提前修完**：原本排週一的兩個簡報技能（`yaml-image-deck` 規格檢查、`soil-general-deck` 本機建檔）與 `minimax_h3.py` 的提示詞問題都已完成，週一 mathruffian 那輪不用再做。已自動決定：使用者當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
-- **12-26 晚上三個小問題已修完**（Arry 指示「現在修」）：兩個圖像簡報技能的規格檔 YAML 寫壞時改印「停在第幾行」、靈魂框架 14 種正常寫法不再誤擋、Obsidian 健康檢查認得三種少見寫法。已自動決定：靈魂框架整份只認一種主寫法、整段只有 emoji 算沒有內容（另一個選項：看到段落名就算，但少寫一段會漏掉）。（目錄和正文同一種寫法時的漏抓，同日晚上已補。）
-- **12-26 晚上第二批也修完**（Arry 指示「全部都修復」）：圖像簡報規格檔少一個引號而讓下一個顏色消失、色碼或 `16:9` 沒加引號都會擋；靈魂框架目錄漏抓與英文在前的標題；Obsidian 少見網址；補審 `gemini-free-api`、`image-generator`、`pdf`，圖卡計畫檢查退步的三處與 PDF 疊字誤報已修。已自動決定：引擎正常結束後留下的背景程序不去停（另一個選項：一律停，但 `agy` 可能共用背景伺服器）；規格檔其他欄位的 `#1 重點` 沒加引號時不擋（另一個選項：擋，但會誤擋 `#待補` 這種註解）。
-- **12-26 晚上第三批**（Arry 指示「把所有問題全部修完」）：前兩批回報裡列的已知限制都處理了，經過見 Obsidian 駕駛艙。`code-animation-video` 雲端影片堵住四條會重複付費的路（紀錄讀不出來、有舊片蓋住未確定的任務、參考 runner 蓋掉紀錄、取回的片被認成舊提示詞做的）；工作筆記轉檔的箭頭與打勾已補回並換進 Heptabase。`landing-page` 新增三種提醒（見證名字對調、編造的經歷或見證、電話不同），同日 21:44 Arry 同意後做完。已自動決定：規格檔裡 `重點 #1 光`、`3.10`、`NO` 這類只提醒不擋（另一個選項：擋，但有些是刻意寫的）；圖卡計畫整段樣板要在圍欄外另寫一句說明才放行（另一個選項：一律放行，但沒填的計畫會混過去）。
+- **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
+  - `soil-general-deck`：當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
+  - 圖像簡報規格檔：`重點 #1 光`、`3.10`、`NO`、`#1 重點` 沒加引號只提醒不擋（另一個選項：擋，但有些是刻意寫的，也會誤擋 `#待補`）。
+  - 靈魂框架：整份只認一種主寫法、整段只有 emoji 算沒有內容（另一個選項：看到段落名就算，但少寫一段會漏掉）。
+  - 圖卡計畫：整段樣板要在圍欄外另寫一句說明才放行（另一個選項：一律放行，但沒填的計畫會混過去）。
+  - 生圖：引擎正常結束後留下的背景程序不去停（另一個選項：一律停，但 `agy` 可能共用背景伺服器）。
+  - 雲端影片：片子和紀錄對不上時當成看不出來、不自動重做，要重做就刪掉 `clip.mp4`（另一個選項：照舊紀錄判斷，但可能重複付費）。`landing-page` 三種新提醒都只提醒不擋。
 - **12-26 自我檢查已自動決定**（要改請說，下一輪不重問；完整清單在 `100_Todo/archive/技能自我檢查/20261226/` 各報告〈已自動決定〉）：
   - 檢查程式共同原則：只有確定錯的才擋，推測的只提醒，並以改之前的版本當底線（另一個選項：一律擋，正常內容會被誤擋）。用在 `landing-page` 的 `check_page.py`、圖卡計畫驗證器、NotebookLM 框架與 YAML 檢查。
   - `image-generator`：參考圖超過 5 張、`--shape` 與 `--size` 方向相反、任務資料夾有確認紀錄、正式圖（`assets/images/`）卻沒加 `--approval`，都停下（另一個選項：只警告）；圖畫好卻存不進去用新的結束碼 5、不叫人換引擎。
@@ -129,4 +132,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-26，Claude Code（Opus 5.6，週六排程），device=Mac-mini：改過的 22 個技能測試全過（media-asset-kit 581，下午修 `minimax_h3.py` 後 677、code-animation-video 416、cross-device-sync 335、local-ai-short-film 251、image-generator 99、pdf 87、landing-page 63 等，commit 掃描 468）；本機元件 11 個更新並試做，`film_mac.py check` 兩種都可以，做好的對決片在複本上五關同時重跑、原片雜湊不變；真的 vault 唯讀跑明天 06:00 的情境是 W52、`fresh`；LazyPack `64 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；技能衛生掃描 103 個 0 error。
+- 2026-12-26 22:05，Claude Code（Opus 5.6），device=Mac-mini；晚上改的 8 個技能與相依技能測試全過（code-animation-video 425、soil-image-deck 111、image-generator 104、landing-page 68、notebooklm-architecture 42、obsidian-weekly 36、visual-prompt-kit 36、yaml-image-deck 22），雲端影片用假的付費程式走新舊紀錄各 10,968 組，重複付費 0；真 vault 唯讀跑明天 06:00 的情境是 W52、`fresh`；LazyPack `64 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；技能衛生掃描 103 個 0 error。沒驗：真的 Windows、真的 MiniMax 付費任務。
