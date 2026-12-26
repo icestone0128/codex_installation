@@ -687,7 +687,7 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/references/high-density-knowledge-ca
 python3 {{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-content.md
 ```
 
-使用下列格式；每個區塊都要有具體內容。會擋下的：缺少、空白或太短（五類各至少 4 個字），留著範本原句，`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行；LaTeX、JSON、`{3}` 不算，`{正面, 反面}`、`{x | x 是偶數}` 這種可能是集合的只提醒），整個值只有 `{name}`、`[副標]` 這種佔位，「目標比例」那一行（空白時看下一行）沒寫 9:16，閱讀順序少於 6 個字，驗收沒提五類或故事。只提醒（`WARN`）的：「待補」「TODO」「○○○」、步驟後面空白、整個值都在 `[ ]` 或 `< >` 裡等看起來沒寫完的地方，要逐行確認。卡片文字可以依讀性拆成多個小段，但必須忠於下方
+使用下列格式；每個區塊都要有具體內容。會擋下的：缺少、空白或太短（五類各至少 4 個字），留著範本原句，`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行；LaTeX、JSON、`{3}` 不算，`{正面, 反面}`、`{x | x 是偶數}` 這種可能是集合的只提醒；文章本來就在教樣板時，句子裡的 `` 你是 `{角色}` `` 用反引號包起來、或整段放進圍欄程式碼區塊、外面另寫一句 4 個字以上的說明就不擋（圍欄裡有佔位會印一次 `WARN`，確認是要展示的樣板），組生圖提示詞時拿掉反引號；整個值只有 `` `{主標題}` `` 仍算沒填），整個值只有 `{name}`、`[副標]` 這種佔位，「目標比例」那一行（空白時看下一行）沒寫 9:16，閱讀順序少於 6 個字，驗收沒提五類或故事。只提醒（`WARN`）的：「待補」「TODO」「○○○」、步驟後面空白、整個值都在 `[ ]` 或 `< >` 裡等看起來沒寫完的地方，要逐行確認。卡片文字可以依讀性拆成多個小段，但必須忠於下方
 覆蓋內容。
 
 ```markdown
@@ -2335,6 +2335,7 @@ REQUIRED_TEXT_FIELDS = (
 )
 
 COVERAGE_SECTIONS = REQUIRED_SECTIONS[1:6]
+PLAN_HEADINGS = {heading.lstrip("# ") for heading in REQUIRED_SECTIONS} | {"卡片文字(逐字)"}
 NOT_IN_SOURCE = "原文無此類"
 # Sentences that only exist in the template; finding one means that part was never filled in.
 TEMPLATE_PHRASES = (
@@ -2348,12 +2349,25 @@ WORDS = r"(?=[^{}\[\]<>【】\n]*(?:[\u3400-\u9fff]|[A-Za-z]{2}))[^{}\[\]<>【�
 BRACES = re.compile(r"[{｛]" + WORDS + r"[}｝]")
 # Braces with Chinese inside, wherever they stand; a_{第一項} is a subscript, __{主標題}__ is bold.
 BRACED = re.compile(r"(?<![^\s_*：:][_^])[{｛](?=[^{}｛｝\n]*[\u3400-\u9fff])[^{}｛｝\n]*[}｝]")
+ONE_BLANK = re.compile(r"[{｛\[［【][^{}｛｝\[\]［］【】]*[}｝\]］】]")
 JSON_LIKE = re.compile(r"[\"']\s*:")
 MAY_BE_A_SET = re.compile(r"[=|｜,，、<>≤≥\"']")   # {x | x 是偶數}, {正面, 反面}
 # What a blank asks for. Everyday nouns are left out: {原因, 結果} and {選擇, 填充, 計算} are lists.
 ASKS_FOR = re.compile(r"標題|[主副]標|內文|一句話|字以?內|填入|填寫|請填|待填|繁體中文|從原文|若無|依五類|閱讀順序")
 WHOLE = re.compile(r"[\s\-*•>「《]*(?:[{｛]{2,}[^{}｛｝]*[}｝]{2,}|[{｛]\s*[?？.．…·_\-]+\s*[}｝])[\s*」》]*")   # {{TITLE}}, {?}, {…} as a whole value
 # $...$ only when it hugs what is inside: "$300 的 {商品} 降到 $100" is money.
+# An article about prompts quotes blanks on purpose: `{角色}` in a sentence, or a fenced block.
+CODE_SPAN = re.compile(r"`(?=[^\s`])[^`\n]*(?<=[^\s`])`")
+FENCED = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t]*\1[`~]*[ \t]*$", re.M | re.S)
+ACROSS_LINES = re.compile(r"[{｛](?=[^{}｛｝]*\n)(?=[^{}｛｝]*[\u3400-\u9fff])[^{}｛｝]{1,200}[}｝]")
+# 【三分鐘看懂通膨】 is a headline; 【原文的最終結論】 says what should stand there.
+STILL_ASKING = re.compile(
+    r"【(?:[^【】\n]*(?:原文(?!書)|這裡[放填寫是]|此處[放填寫]|請(?:填|輸入|補|放|依)|填[入寫上]|一句話(?:主張|總結|標題)?(?=】)|字以?內|最終結論|金句內容|依五類|若無則|繁體中文)[^【】\n]*"
+    r"|情境、衝突或痛點|因果、心理狀態或矛盾|概念、模型、區辨或原則"
+    r"|具體步驟、順序、資源或邊界)】[\s*_。.！!]*$")
+# "1080px × 1350px", "寬 1080、高 1350"; small ones are icons.
+SIZES = re.compile(r"(?<!\d)(\d{3,5})\s*(?:px|像素)?\s*[xX×*]\s*(\d{3,5})(?!\d)|[寬W]度?\s*(\d{3,5})\D{1,6}[高H]度?\s*(\d{3,5})", re.I)
+SIDEWAYS = re.compile(r"橫[式版](?!時間|流程|排|長條|列|圖表|標題)|橫[的著]|橫幅(?!放|標|文)|橫向(?![排列並箭流對分捲閱連長時])|landscape", re.I)
 LATEX = re.compile(r"\$\$[^$\n]+\$\$|\$(?=\S)[^$\n]*(?<=\S)\$(?!\d)|\\[A-Za-z]+(?:\s*\{[^{}\n]*\})+")
 # 【三分鐘看懂通膨】 is a headline and [FOMO] a term, so the other brackets count only with a field's name inside.
 NAMES = r"\s*(?:[主副]?標題?|內文|正文|故事|情境|原因|框架|步驟\w?|方法|結論|金句|(?:請?填入|請?填寫|待填|待補)[^\]］>＞】\n]*)\s*"
@@ -2380,17 +2394,30 @@ def parse_args() -> argparse.Namespace:
 def section_body(content: str, heading: str) -> str:
     """The text under a heading, down to the next one of its level or higher. "#備課 #教學" is a tag line."""
     def parts(line: str) -> tuple[int, str]:
+        # ①故事 becomes 1故事 below; ❶ and 1️⃣ are digits as well
+        line = re.sub(r"[\u2776-\u277f]", lambda one: f"{ord(one[0]) - 0x2775} ", re.sub(r"[\ufe0e\ufe0f\u20e3]+", " ", line))
+        line = re.sub(r"([\u2460-\u2473])", r"\1 ", line)
         found = re.match(r"\s*(#+)\s+(.*?)[\s#]*$", unicodedata.normalize("NFKC", line))
-        return (len(found.group(1)), found.group(2)) if found else (0, "")
+        if not found:
+            return 0, ""
+        # ### **行動方法**, ### 4. 行動方法, ### 1.4 行動方法, ### 第四類：行動方法 and ### 四、行動方法: are the same heading
+        name = re.sub(r"^[^\w(]+|[^\w):]+$", "", re.sub(r"[*_]{1,3}", "", found.group(2)))
+        name = re.sub(r"^\(?(?:第|類別|step|part)?\s*(?:\d{1,2}(?:[.\-]\d{1,2})*|[一二三四五六七八九十]{1,3}|[A-Z](?=\s*[.)]))\s*(?:類|部分)?"
+                      r"(?:\s*[.、):|\-]\s*|\s+)", "", name, flags=re.I)
+        return len(found.group(1)), name.rstrip(": ")
 
     level, title = parts(heading)
-    lines = content.splitlines()
+    lines, quoted = content.splitlines(), set()   # "# 角色" inside a fenced prompt is not a heading of the plan
+    for found in FENCED.finditer(content):
+        inside = range(content.count("\n", 0, found.start()) + 1, content.count("\n", 0, found.end()))
+        if not any(parts(lines[at])[1] in PLAN_HEADINGS for at in inside if at < len(lines)):
+            quoted.update(inside)
     for start_index, line in enumerate(lines):
-        if parts(line) != (level, title):
+        if start_index in quoted or parts(line) != (level, title):
             continue
         body: list[str] = []
-        for candidate in lines[start_index + 1 :]:
-            if 0 < parts(candidate)[0] <= level:
+        for at, candidate in enumerate(lines[start_index + 1 :], start_index + 1):
+            if at not in quoted and 0 < parts(candidate)[0] <= level:
                 break
             body.append(candidate)
         return "\n".join(body).strip()
@@ -2400,6 +2427,41 @@ def section_body(content: str, heading: str) -> str:
 def meaningful(text: str) -> str:
     """The text without list markers, whitespace and punctuation-only lines."""
     return re.sub(r"[\s\-–—*•・、，。：:；;（）()「」]+", "", text)
+
+
+def beside(rest: str) -> str:
+    """What stands beside the `code` of a value; list marker, bold, 《》 and a remark such as （15 字內） left out."""
+    return meaningful(re.sub(r"[（(][^（）()]*[）)]|[！!？?.,《》_*\\]", "", re.sub(MARKER, "", rest, count=1)))
+
+
+def outside_code(text: str) -> str:
+    """text without fenced blocks and `code`, which only quote a blank. They do so beside other words: a section or
+    value that is nothing but a fence, a fence with the plan's own headings or fields in it, and a value that is
+    nothing but `{主標題}` were not filled in, so those stay."""
+    def part_of_plan(inside: str) -> bool:
+        return any(re.match(MARKER + r"(?:主標題|副標題|內文區塊|允許的外語點綴)", line) or section_body(line + "\n.", heading)
+                   for line in inside.splitlines() for heading in (REQUIRED_SECTIONS if line.lstrip().startswith("#") else REQUIRED_SECTIONS[:1]))
+
+    prose = FENCED.sub(lambda found: found[0] if part_of_plan(found[2]) else "\n" * found[0].count("\n"), text)
+    for heading in (*COVERAGE_SECTIONS, "## 視覺裝飾與閱讀順序"):
+        if len(meaningful(section_body(prose, heading))) < 4:
+            prose += "\n" + section_body(text, heading)
+    cards = "## 卡片文字（逐字）"
+    if len(meaningful(field_value(section_body(prose, cards), "內文區塊：") or "")) < 4:
+        prose += "\n" + (field_value(section_body(text, cards), "內文區塊：") or "")
+    prose = re.sub(r"(?m)^[ \t]*(?:`{3,}|~{3,}).*$", "", prose)
+
+    lines = []
+    for line in prose.split("\n"):
+        masked = CODE_SPAN.sub(lambda found: "\0" * len(found[0]), line)
+        at = max(map(masked.rfind, ":：;；|｜")) + 1   # where the value starts
+        value = masked[at:] if meaningful(masked[at:]) else masked
+        single = all(ONE_BLANK.fullmatch(code[1:-1]) for code in CODE_SPAN.findall(line))   # `{數字}個方法` is a formula
+        if "\0" in value and single and ASKS_FOR.search(line) and not beside(value.replace("\0", "")):
+            lines.append(line.replace("`", " "))
+        else:
+            lines.append(masked.replace("\0", " "))
+    return "\n".join(lines)
 
 
 def slots(text: str) -> tuple[list[str], list[str]]:
@@ -2470,28 +2532,30 @@ def check_plan(content: str) -> list[str]:
             errors.append(f"缺少或留白必要區塊：{heading}")
 
     # Besides slots: {name} as a whole line, or a whole value after a colon or in a table cell.
-    blanks = slots(content)[0] + [part.strip() for line in without_slots(LATEX.sub(" ", content)).splitlines()
+    prose = outside_code(content)
+    blanks = slots(prose)[0] + [part.strip() for line in without_slots(LATEX.sub(" ", prose)).splitlines()
                                   for part in re.split(r"[:：;；|｜]", line) if blank_only(part, BRACES) or WHOLE.fullmatch(part)]
     if blanks:
-        errors.append("還有沒填的範本佔位：" + "、".join(blanks[:6]) + ("…" if len(blanks) > 6 else ""))
+        errors.append("還有沒填的範本佔位：" + "、".join(blanks[:6]) + ("…" if len(blanks) > 6 else "")
+                      + "（文章本來就在教樣板、句子裡要原樣畫出來時，才用反引號包起來：你是 `{角色}`；整段樣板放圍欄程式碼區塊，區塊外面要另有一句說明）")
     leftovers = [phrase for phrase in TEMPLATE_PHRASES if phrase in content]
     if leftovers:
         errors.append("還留著範本原句：" + "、".join(leftovers))
 
     for heading in COVERAGE_SECTIONS:
-        body = section_body(content, heading)
+        body = section_body(content, heading).replace("`", " ")
         if body and NOT_IN_SOURCE not in body and (len(meaningful(without_slots(body))) < 4 or blank_only(body, ANY_BRACKETS)):
             errors.append(f"{heading} 要寫出原文的實際內容（至少 4 個字），或明寫「{NOT_IN_SOURCE}」")
 
     card_text = section_body(content, "## 卡片文字（逐字）")
     for field in REQUIRED_TEXT_FIELDS:
-        value = field_value(card_text, field)
+        value = field_value(card_text.replace("`", " "), field)
         if value is None:
             errors.append(f"`## 卡片文字（逐字）` 缺少欄位：{field}")
         elif not meaningful(value).strip("{}｛｝") or blank_only(value, ANY_BRACKETS):
             errors.append(f"`## 卡片文字（逐字）` 的 {field} 後面沒有實際文字")
 
-    reading = section_body(content, "## 視覺裝飾與閱讀順序")
+    reading = section_body(content, "## 視覺裝飾與閱讀順序").replace("`", " ")
     if reading and (len(meaningful(reading)) < 6 or blank_only(reading, ANY_BRACKETS)):
         errors.append("`## 視覺裝飾與閱讀順序` 要寫出實際的閱讀順序與每個裝飾服務哪段文字")
 
@@ -2519,7 +2583,11 @@ def plan_warnings(content: str) -> list[str]:
         # "第二步:" with nothing after it: the next line is not indented under it but the next item or heading.
         left_open = (re.match(LIST_ITEM + r".*:[\s*]*$", line) and not re.search("|".join(fields), line)
                      and re.match(LIST_ITEM + r"\s|#", below) and indent(below) <= indent(line))
-        maybe = slots(line)[1] or IN_BRACKETS.match(line)
+        code = CODE_SPAN.findall(line)
+        quoted = (code and "|" not in line and all(ONE_BLANK.fullmatch(one[1:-1]) for one in code)
+                  and not beside(re.sub(r"^.*:", "", CODE_SPAN.sub("", line))))
+        quoted = quoted or (re.match(MARKER + r"[主副]標題\W*:", line) and any(slots(one)[0] for one in code))
+        maybe = quoted or slots(CODE_SPAN.sub(" ", line))[1] or IN_BRACKETS.match(line) or STILL_ASKING.search(line)
         if left_open or ((maybe or UNFINISHED.search(line)) and not line.lstrip().startswith("#")):
             warnings.append(f"這一行可能還沒寫完：{shown.strip()[:60]}")
 
@@ -2529,8 +2597,8 @@ def plan_warnings(content: str) -> list[str]:
     card_text = section_body(content, "## 卡片文字（逐字）")
     bodies.update({name: field_value(card_text, name + "：") or "" for name in ("主標題", "內文區塊")})
     for name, body in bodies.items():
-        value = meaningful(body)
-        if value in (name, "標題", "沒有", "台灣繁體中文") or re.fullmatch(r"\w|[xXoO]+|\W+", value):
+        value = meaningful(body).strip("【】*_")
+        if value in (*PLAN_HEADINGS, name, "標題", "沒有", "台灣繁體中文") or re.fullmatch(r"\w|[xXoO]+|\W+", value):
             warnings.append(f"「{name}」只寫了「{value}」")
 
     # Ratios after 不是, 不可以 or 圖文比例 are not another choice.
@@ -2538,6 +2606,18 @@ def plan_warnings(content: str) -> list[str]:
               for line in (target_ratio(section_body(content, "## 生成限制與驗收")) or "").splitlines()]
     if any(int(a) * 16 != int(b) * 9 for a, b in re.findall(RATIO, "\n".join(stated))):
         warnings.append("「目標比例」裡還寫了別的比例；這張卡只能是 9:16")
+    for line in unicodedata.normalize("NFKC", section_body(content, "## 生成限制與驗收")).splitlines():
+        line = re.split(r"[不非別勿]|禁止", line)[0]
+        line = re.sub(r"(?<=\d),(?=\d{3})", "", line)
+        sizes = [(int(a or c), int(b or d)) for a, b, c, d in SIZES.findall(line)]
+        if SIDEWAYS.search(line) or any(min(w, h) >= 500 and abs(w * 16 - h * 9) > 0.02 * h * 9 for w, h in sizes):
+            warnings.append(f"和 9:16 直式對不起來：{line.strip()[:60]}")
+    fenced = [slots(found[2])[0][0] for found in FENCED.finditer(content) if slots(found[2])[0]]
+    if fenced:   # quoted on purpose or never filled in: only a reader can tell
+        warnings.append(f"圍欄程式碼區塊裡有 {'、'.join(fenced[:4])}：確認是文章要展示的樣板，不是還沒填")
+    for part in ACROSS_LINES.findall(outside_code(content)):
+        if not JSON_LIKE.search(part):
+            warnings.append(f"跨行的大括號可能還沒填：{' '.join(part.split())[:60]}")
     return warnings
 
 
@@ -3792,6 +3872,8 @@ class PlanTests(unittest.TestCase):
                 ("數學獨立式", "少即是多", "$$P(\\{正面\\}) = 0.5$$"), ("比例分行寫", self.RATIO, "- 目標比例：\n  - 直式\n  - 9:16\n- 備註：無"), ("比例在表格", self.RATIO, "| 目標比例 | 9:16 |"), ("只有一個數", "少即是多", "解集合：{3}"), ("不等式", "少即是多", "{x > 3}"),
                 ("空字典", "少即是多", "初始值：{}"), ("Python 字典", "少即是多", "{'姓名': '小明'}"), ("下標", "少即是多", "通項 a_{第一項} 與 x^{次方}"), ("數學緊貼", "少即是多", "$a_{項}+b$ 是總和"),
                 ("值域單行", "方法：一頁一主張", "值域：{1, 2, 3}"), ("JSON 單行", "方法：一頁一主張", '{"name": "小明", "age": 12}'),
+                ("粗體標題", "### 行動方法", "### **行動方法**"), ("編號標題", "### 行動方法", "### 4. 行動方法"), ("中文編號標題", "### 行動方法", "### 四、行動方法："), ("括號編號標題", "## 卡片文字", "## （二） 卡片文字"),
+                ("文章在教樣板", "少即是多", "提示詞寫成 `你是{角色}，請{任務}`，換掉大括號就好"),
                 ("粗體欄位名", "主標題：備課", "**主標題**：備課"), ("粗體含冒號", "主標題：備課", "**主標題：**備課"),
                 ("半形冒號", "主標題：備課", "主標題: 備課"), ("減號沒空格", "- 主標題", "-主標題"),
                 ("條列不縮排", "\n  - (情境|方法)", r"\n- \1"), ("內文標題加條列", "內文區塊：\n", "內文區塊：【三個重點】\n"),
@@ -3819,12 +3901,13 @@ class PlanTests(unittest.TestCase):
                          ("- 一頁只放一個主張；[^\n]+", "| 步驟 | 內容 |\n| --- | --- |\n| 1 | 待補 |"), (self.BODY, "內文區塊：如上"),
                          (self.EVERY_CLASS, r"\1- 原文無此類"), (self.RATIO, "- 目標比例：9:16 或 4:5"),
                          (self.RATIO, "- 目標比例：16:9（不是 9:16）"), (self.TITLE, "主標題：[你的標題]"), (self.TITLE, "主標題：[主標題 15 字內]"), (self.TITLE, "主標題：<一句話主標題>"),
-                         ("- 少即是多", "- [步驟一：動作]"), ("- 少即是多", "- [原文的情境或痛點]"), ("- 少即是多", "- 顏色：{紅、黃、藍}")):
+                         ("- 少即是多", "- [步驟一：動作]"), ("- 少即是多", "- [原文的情境或痛點]"), ("- 少即是多", "- 顏色：{紅、黃、藍}"),
+                         ("- 少即是多", "- 【原文的最終結論】"), ("- 少即是多", "- {一句話\n  結論}"), (self.RATIO, "- 目標比例：9:16\n- 尺寸：1920x1080"), (self.RATIO, "- 目標比例：9:16\n- 畫面：橫式")):
             plan = re.sub(old, new, good)
             self.assertNotEqual(plan, good, new)
             self.assertEqual(PLAN.check_plan(plan), [], new)
             self.assertTrue(PLAN.plan_warnings(plan), new)
-        for old, new in ((self.RATIO, "- 目標比例：9:16，不可以輸出成 2:3 或 3:4"), (self.RATIO, "- 目標比例：9:16；圖文比例約 3:7"),
+        for old, new in ((self.RATIO, "- 目標比例：9:16，1080×1920，不要橫式"), (self.TITLE, "主標題：【三分鐘看懂通膨】"), (self.RATIO, "- 目標比例：9:16，不可以輸出成 2:3 或 3:4"), (self.RATIO, "- 目標比例：9:16；圖文比例約 3:7"),
                          ("- 一頁只放一個主張；[^\n]+", "- 第一步：\n  - 一頁一個主張\n- 第二步：\n  - 講稿另外寫"),
                          ("- 一頁只放一個主張；[^\n]+", "| 步驟 | 內容 |\n| :-- | :-- |\n| 1 | 一頁一主張 |"), ("外語點綴：無", "外語點綴：♩、♪")):
             self.assertEqual(PLAN.plan_warnings(re.sub(old, new, good)), [], new)
@@ -3847,6 +3930,51 @@ class PlanTests(unittest.TestCase):
     def test_every_placeholder_of_the_template_is_known(self):
         for text in re.findall(r"\{([^{}\n]+)\}", plan_template()):
             self.assertEqual(PLAN.slots("{" + text + "}")[0], ["{" + text + "}"])
+
+    def change(self, old, new):
+        plan = filled_plan()
+        self.assertIn(old, plan)
+        return plan.replace(old, new)
+
+    def test_backticks_do_not_turn_a_blank_into_content(self):
+        for old, new in ((self.TITLE, "主標題：`{主標題}`"), (self.TITLE, "主標題：`{角色}`"), ("少即是多", "`{金句}`"),
+                         ("少即是多", "```\n{金句}\n```"), ("少即是多", "按 ` 鍵 {說明} 再按 ` 鍵")):
+            with self.subTest(new=new):
+                self.assertTrue(PLAN.check_plan(self.change(old, new)))
+        self.assertTrue(PLAN.check_plan("```markdown\n" + self.change(self.TITLE, "主標題：{主標題}") + "```\n"))
+        for new in ("提示詞開頭寫「你是 `{角色}`」，少即是多", "少即是多\n- `{角色}`：AI 扮演誰", "少即是多\n```text\n你是{角色}，請幫我{任務}\n```",
+                    "少即是多\n~~~\n你是{角色}\n~~~", "少即是多，把 `{標題：副標}` 換掉"):
+            with self.subTest(new=new):
+                self.assertEqual(self.run_plan(self.change("少即是多", new))[0], 0)
+        code, lines = self.run_plan(self.change("少即是多", "少即是多\n- `{步驟二}`"))
+        self.assertTrue(code == 0 and lines[0].startswith("WARN："), lines)
+
+    def test_a_fence_does_not_hide_an_unfilled_plan(self):
+        for old, new in (("- 少即是多", "```\n1. {步驟一}\n2. {步驟二}\n```"), ("- 少即是多", "```\n核心金句：{金句}\n```"), (self.TITLE, "主標題：`{主標題}`（15 字內）"),
+                         (self.TITLE, "主標題：《`{主標題}`》")):
+            with self.subTest(new=new):
+                self.assertTrue(PLAN.check_plan(self.change(old, new)))
+        numbered = re.sub(r"(?m)^(#{2,3}) ", r"\1 1. ", self.change("少即是多", "會議只分兩種：{第一種} 和 {第二種}"))
+        self.assertTrue(PLAN.check_plan(f"```markdown\n{numbered}```\n"))
+        for new in ("少即是多\n- 標題公式：`{數字}個方法，讓你{好處}`", "少即是多，樣板如下：\n```text\n# 角色\n你是{角色}\n# 任務\n請幫我{任務}\n```"):
+            with self.subTest(new=new):
+                code, lines = self.run_plan(self.change("少即是多", new))
+                self.assertEqual((code, len(lines)), (0, 2 if "```" in new else 1), lines)   # one reminder for the fence
+        code, lines = self.run_plan(self.change(self.TITLE, "主標題：`{數字}個方法，讓你{好處}`"))
+        self.assertTrue(code == 0 and lines[0].startswith("WARN："), lines)
+
+    def test_numbered_headings_and_what_only_gets_a_reminder(self):
+        for number in ("1.1 ", "1-1 ", "1：", "第一類：", "📌 ", "（一）", "①", "❶", "1️⃣ ", "01. ", "第 1 部分 ", "Step 1：", "A. ", "1｜"):
+            with self.subTest(number=number):
+                self.assertEqual(PLAN.check_plan(self.change("### 故事或問題情境", f"### {number}故事或問題情境")), [])
+        for old, new, warned in (
+                ("少即是多", "**【原文的最終結論】**", True), ("少即是多", "【核心框架或判斷法】", True), ("少即是多", "【依五類整理的正文】。", True),
+                (self.RATIO, "- 目標比例：9:16（1080px × 1350px）", True), (self.RATIO, "- 目標比例：9:16（寬 1080、高 1350）", True),
+                (self.RATIO, "- 目標比例：9:16，橫的", True), (self.TITLE, "主標題：【請假不用怕】", False), (self.TITLE, "主標題：【原文書怎麼讀】", False),
+                (self.RATIO, "- 目標比例：9:16（寬 1080、高 1920）\n- 圖示：每個 120x120\n- 三個步驟橫向排成一列", False)):
+            with self.subTest(new=new):
+                code, lines = self.run_plan(self.change(old, new))
+                self.assertEqual((code, lines[0].startswith("WARN：")), (0, warned), lines)
 
     def test_plan_that_is_not_utf8_fails_without_crash(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -248,7 +248,7 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 1. 定下溝通任務、受眾、核心結論與頁數。
 2. 從 `assets/spec-template.yaml` 建立或整理 `spec.yaml`。
 3. 每頁指定語意關係與固定的 `layout.id`（先讀 `references/layout-library.md`）。
-4. 跑 `validate_spec.py`，要 `VALID` 才生圖（沒寫 `output_mode`，或 `baked` 的頁帶著 `overlay_blocks`，都不會過；YAML 語法寫壞時，訊息會寫停在第幾行；少一個引號而吃掉下一行、顏色沒加引號變成註解，也會擋）。這一步與第 9 步都是必跑的檢查，不是選用。
+4. 跑 `validate_spec.py`，要 `VALID` 才生圖（沒寫 `output_mode`，或 `baked` 的頁帶著 `overlay_blocks`，都不會過；YAML 語法寫壞時，訊息會寫停在第幾行；少一個引號而吃掉下一行、顏色沒加引號變成註解、同一頁同一個欄位寫兩次、雙引號裡的 `\theta` 這類公式，也會擋）。印出 `WARN` 時仍是 `VALID`，但那一行 YAML 讀到的可能和寫的不同（`#` 後面被丟掉、`3.10` 變 3.1、`NO` 變 False…）：逐條看過，不是故意的就加引號，再重跑。這一步與第 9 步都是必跑的檢查，不是選用。
 5. 每頁提示詞照這個順序組：畫布與 safe area、版型、畫面內容、逐字文字、共用風格、字體、參考圖、排除條件（`references/prompting.md`）。
 6. 先生一張有代表性的內容頁，驗收後當黃金樣張，路徑寫進 `design_system.style_reference`。
 7. 其餘頁一頁一次生圖，每次都把樣張當參考圖送進引擎（見〈黃金樣張〉）。使用者明確要求平行時讀 `references/subagent-batching.md`，
@@ -597,8 +597,22 @@ def _place(mark, text):
 
 
 COLOUR = re.compile(r"\s*(#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}))(?!\w)")   # "notes: #123 ..." is a remark; validate_spec.py finds an empty palette entry
-ENTRY = re.compile(r"(?:-\s+)?[\w.-]+\s*:(?:\s|$)|-\s")   # "key: ..." or "- item"
-
+ENTRY = re.compile(r"(?:-\s+)?[\w.-]+\s*:(?:\s|$)|[^\"'#:,]{1,30}:\s+[\"'#]|-\s")   # "key: ...", "my key: "..." or "- item"
+SPACED_KEY = re.compile(r"[^\"'#:,，。；]{1,12}:\s+\S")   # "主 色: 深藍": taken for a key only in the very column of the one above
+# 深藍" is a slip. After a number, a Latin letter or a blank (27", 5cm", 按 "), or with more quotes in the text, it may be meant.
+STRAY_QUOTE = re.compile(r"^[^\"]*[\u3000-\u303f\u3400-\u9fff\uff01-\uff0f\uff1a-\uff20]\"$")
+MAYBE_STRAY = re.compile(r"\"$|[\u3400-\u9fff.!?…]'$")
+# In double quotes "\theta" is a tab and "heta", without a word. No text on a slide holds the other control characters, so
+# \a \b \e \f before a letter are always LaTeX; \t \r \n, and \v \L \N \P (line breaks in text taken from PowerPoint), are when
+# they spell a command.
+LATEX = re.compile(
+    r"(?<!\\)(?:\\\\)*\\([abef][A-Za-z]+|(?:v(?:ec|ar[a-z]+|ar[A-Z][a-z]+|ert|dots|ee|Dash|dash)|Lambda|Leftarrow|Leftrightarrow|Longrightarrow|Longleftrightarrow|Pi|Phi|Psi|Pr"
+    r"|rho|right[a-z]*|rvert|rVert|rangle|rceil|rfloor|rm|theta|times|text[a-z]*|tau|triangle[a-z]*|therefore|tfrac|tilde|tanh"
+    r"|nabla|notin|newline|nonumber|nleq|ngeq|nmid|nparallel|nexists|tbinom|tiny)(?![A-Za-z]))")
+MAYBE_LATEX = re.compile(r"(?<!\\)(?:\\\\)*\\(neq?|nu|not|neg|tan|to|top)(?![A-Za-z])|(?<![A-Za-z])[C-Fc-f]:\\[a-z]")   # \ne-mail is a new line and e-mail
+ANOTHER_COLOUR = re.compile(r"\s*#[0-9A-Fa-f]{3,8}\s*,\s*[^,，:：#]{1,30}:\s*[\"']?#")
+# Only here is 3.10 or NO worth a word; x: 0.50 and bold: yes are what they look like.
+TEXT_KEY = re.compile(r"text|title|point|label|name|caption|note|head|content|message|foot|quote|bullet|version|[\u3400-\u9fff]", re.I)
 
 def lost_text(text):
     """PyYAML reads some slips without a word and drops what follows; say where, or return None.
@@ -607,8 +621,31 @@ def lost_text(text):
     primary: "#176B87"        <- and this key is gone
     text: #173042             <- not quoted: everything after # is a comment, so the value is empty
     target_ratio: 16:9        <- not quoted: read as 16 x 60 + 9
+    core_point: 甲            <- written twice on one page: only the last one stays
+    {title:"設計"}            <- no space after the colon: a key named title:"設計" with nothing in it
+    formula: "\\times"        <- in double quotes \\t is a tab
     """
     seen = set()
+
+    def broken_keys(node):
+        keys, before = {}, None
+        for key, value in node.value:
+            if isinstance(key, yaml.ScalarNode) and key.value != "<<":
+                name = (key.tag, key.value)   # 1 and "1" are two keys
+                if name in keys:
+                    return (f"{key.value} is written twice, so the first one is dropped: {_place(keys[name], text)}\n"
+                            f"  and again at {_place(key.start_mark, text)}")
+                keys[name] = key.start_mark
+                if node.flow_style and not key.style and isinstance(value, yaml.ScalarNode) and not value.value and not value.style \
+                        and ":" not in text[key.end_mark.index:value.end_mark.index]:   # no value at all
+                    joined = re.match(r"([^\s:]+?)\s*:(.+)", key.value, re.S)
+                    if joined:
+                        return f"there is no space after the colon at {_place(key.start_mark, text)}\n  write {joined[1]}: {joined[2][:40]}"
+                    if isinstance(before, yaml.ScalarNode) and before.value and not before.style and before.tag.endswith(":str"):
+                        return (f"the comma cuts the text at {_place(before.start_mark, text)}\n  \"{key.value[:40]}\" is read as a key of its own; "
+                                "put the whole text in quotes")
+            before = value
+        return None
 
     def scalar(node, column, item):
         start, end = node.start_mark.index, node.end_mark.index
@@ -616,8 +653,13 @@ def lost_text(text):
             for found in re.finditer("\r\n?|\n", text[start:end]) if column is not None else ():
                 line = re.split("[\r\n]", text[start + found.end():], maxsplit=1)[0]
                 # YAML wants the rest of a quoted text further in than the key it belongs to
-                if ENTRY.match(line.strip()) and len(line) - len(line.lstrip()) <= column:
+                indent = len(line) - len(line.lstrip())
+                if (ENTRY.match(line.strip()) and indent <= column) or (indent == column and SPACED_KEY.match(line.strip())):
                     return f"the quoted text at {_place(node.start_mark, text)}\n  is not closed and swallows: {line.strip()[:80]}"
+            spoiled = LATEX.search(text[start:end]) if node.style == '"' else None
+            if spoiled:
+                return (f"\\{spoiled[1]} inside double quotes is not kept (\\{spoiled[1][0]} means a control character) at {_place(node.start_mark, text)}\n"
+                        f"  use single quotes, or write \\\\{spoiled[1]}")
             if text[end:end + 1] == "#":
                 return f"text right after the closing quote is dropped at {_place(node.end_mark, text)}\n  an earlier quote may not be closed; a comment needs a space before #"
         elif not node.value and not node.style:
@@ -627,6 +669,9 @@ def lost_text(text):
                 return f"the colour is read as a comment at {_place(node.start_mark, text)}\n  put it in quotes: \"{colour[1]}\""
             if item and re.match(r"\s*#\S", behind):
                 return f"the list item is read as a comment and is empty at {_place(node.start_mark, text)}\n  put the text in quotes"
+        elif not node.style and STRAY_QUOTE.search(node.value):
+            return (f"the text ends with a quote that never opened at {_place(node.start_mark, text)}\n  add the quote in front, or take this one away "
+                    "(when it belongs to the text, put single quotes around the whole value)")
         elif not node.style and ":" in node.value and node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
             return f"{node.value} is read as a number (base 60) at {_place(node.start_mark, text)}\n  put it in quotes: \"{node.value}\""
         return None
@@ -640,13 +685,76 @@ def lost_text(text):
         if isinstance(node, yaml.SequenceNode):
             inside = None if node.flow_style else node.start_mark.column
             return next(filter(None, (walk(part, inside, True) for part in node.value)), None)
+        found = broken_keys(node)
+        if found:
+            return found
         for key, value in node.value:
+            if node.flow_style and isinstance(value, yaml.ScalarNode) and ANOTHER_COLOUR.match(value.value):
+                return f"the value holds another colour at {_place(value.start_mark, text)}\n  a quote before the comma is missing"
             found = walk(key, None) or walk(value, None if node.flow_style else key.start_mark.column)
             if found:
                 return found
         return None
 
     return walk(yaml.compose(text, Loader=_Loader), None)
+
+
+def _doubt(node, text, alone, wording):
+    """Why this value may not be what was meant, or None. wording: it is a text on the slide, not a size or a switch."""
+    behind = text[node.end_mark.index:]
+    if node.style:
+        odd = MAYBE_LATEX.search(text[node.start_mark.index:node.end_mark.index]) if node.style == '"' else None
+        return (f"{odd[0]} in double quotes is read as a new line or a tab and the rest; use single quotes if it is a formula or a path"
+                if odd else None)
+    if not node.value:
+        if re.match(r"[ \t]*#+[^\s#]", behind) or re.match(r"[ \t]*(?:\r\n?|\n)[ \t]+#+[^\s#]", behind):
+            return "empty, because an unquoted # starts a comment; put the text in quotes if it is meant as the value"
+        return None
+    kind, raw = node.tag.rsplit(":", 1)[-1], node.value
+    if kind == "str" and re.match(r"[ \t]#[^\s#!]", behind):
+        return "everything after the unquoted # is dropped; put the whole text in quotes if it belongs to it"
+    if wording and kind == "bool" and raw.lower() not in ("true", "false"):
+        return f"{raw} is read as {raw.lower() in ('yes', 'on', 'y')}; put it in quotes if it is meant as text"
+    if wording and kind in ("int", "float") and not raw.lstrip("+-").startswith("."):
+        value = _Loader("").construct_object(node)
+        if str(value) != raw.lstrip("+"):
+            return f"{raw} is read as {value}; put it in quotes if it is meant as text"
+    if kind == "str":
+        if alone and "，" in raw:
+            return "one item only: a full-width comma (，) does not separate items; use a half-width one if these are several"
+        if MAYBE_STRAY.search(raw) and raw.count(raw[-1]) % 2:
+            return "ends with a quote that never opened; fine when it belongs to the text (27\"), otherwise add the one in front"
+        if re.search(r"[\r\n][ \t]*-[ \t]", text[node.start_mark.index:node.end_mark.index]):
+            return "a line that starts with - is read as part of the item above, because it stands further in"
+    return None
+
+
+def doubtful_values(path):
+    """Values YAML reads otherwise than they look, though they may be meant that way (a real remark #待補, a size 27"),
+    so the caller only warns. Call it after read_spec has accepted the file."""
+    text = Path(path).read_text(encoding="utf-8")
+    found, seen = [], set()
+
+    def walk(node, alone=False, wording=False):
+        if node is None or id(node) in seen:
+            return
+        seen.add(id(node))
+        if isinstance(node, yaml.ScalarNode):
+            why = _doubt(node, text, alone, wording)
+            if why:
+                found.append(f"{why}: {_place(node.start_mark, text)}")
+        elif isinstance(node, yaml.SequenceNode):
+            wording = wording or any(part.tag.endswith(":str") for part in node.value)
+            for part in node.value:
+                walk(part, node.flow_style and len(node.value) == 1, wording)
+        else:
+            for key, value in node.value:
+                if isinstance(key, yaml.ScalarNode) and not key.style and key.tag.endswith(":bool"):
+                    found.append(f"the key {key.value} is read as true or false, not as text; put it in quotes: {_place(key.start_mark, text)}")
+                walk(value, wording=isinstance(key, yaml.ScalarNode) and bool(TEXT_KEY.search(key.value)))
+
+    walk(yaml.compose(text, Loader=_Loader))
+    return found
 
 
 def read_spec(path):
@@ -718,7 +826,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from spec_yaml import read_spec
+    from spec_yaml import read_spec, doubtful_values
 except ImportError as error:
     raise SystemExit(f"PyYAML is required: run this with python-tools-python, or pip install PyYAML ({error})")
 
@@ -873,6 +981,8 @@ def main(argv=None):
             if isinstance(slide, dict) and (not isinstance(slide.get("overlay_blocks"), list) or not slide["overlay_blocks"]):
                 errors.append(f"page {slide.get('page')}: plate mode needs a non-empty overlay_blocks list")
 
+    for remark in doubtful_values(path):
+        print(f"WARN {remark}")
     if errors:
         print("INVALID")
         for error in errors:
@@ -1239,6 +1349,8 @@ class YamlDeckTests(unittest.TestCase):
                 ('text: "#173042"', "text: #333", "palette.text is empty"), ('text: "#173042"', "text: #173042FF", 'put it in quotes: "#173042FF"'),
                 ('text: "#173042"', "text: null", "palette.text is empty"), ('text: "#173042"', "text: #深藍", "palette.text is empty"),
                 ('target_ratio: "16:9"', "target_ratio: 16:9", 'put it in quotes: "16:9"'),
+                ('text: "#173042"', 'text: 深藍"', "the text ends with a quote that never opened"),
+                ('text: "#173042"', 'text: "#173042\n    主 色: "#176B87"', 'is not closed and swallows: 主 色: "#176B87"'),
                 ('text: "#173042"', 'text: "#17304"', "not a complete colour code")):
             with self.subTest(new=new):
                 self.assertEqual(template.count(old), 1)
@@ -1254,14 +1366,50 @@ class YamlDeckTests(unittest.TestCase):
                 path.write_text(template.replace(old, new), encoding="utf-8")
                 self.assertEqual(quiet(VALIDATE.main, ["--spec", str(path)])[0], 0)
 
+    def test_an_unquoted_hash_is_a_reminder(self):
+        path = self.root / "hash.yaml"
+        template = (SKILL / "assets" / "spec-template.yaml").read_text(encoding="utf-8")
+        for new, count in (("deck:\n  note: #1 重點", 1), ("deck:\n  note: # 待補", 0), ("deck:  # 說明", 0), ("deck:\n  note: '#1 重點'", 0)):
+            path.write_text(template.replace("deck:", new, 1), encoding="utf-8")
+            code, out = quiet(VALIDATE.main, ["--spec", str(path)])
+            self.assertEqual((code, out.count("an unquoted # starts a comment")), (0, count), new)
+
+    def test_text_yaml_would_change_is_blocked_or_pointed_out(self):
+        spec_yaml, path = sys.modules["spec_yaml"], self.root / "slip.yaml"
+
+        def result(text):
+            path.write_text(text, encoding="utf-8")
+            problem = spec_yaml.read_spec(path)[1]
+            return "blocked" if problem else "warned" if spec_yaml.doubtful_values(path) else "fine"
+
+        for wanted, texts in (
+                ("blocked", ("p: {a: \"#173042, 主 色: '#176B87'\"}\n", 's: {title: Hello, world}\n', 's: {title:設計}\n', 's: {left:6, right:6}\n', 's: {title :"設計"}\n',
+                             'a: "\\Phi 與 \\ell"\n', 'a: "\\varphi"\n', 'a: "a \\nmid b"\n', 'a: "\\arctan x"\n', 'a: 1\nb: 2\na: 3\n', 's:\n- {title:"設計", b: 1}\n', '底 色: "暖米白\n主 色: 深藍"\n', 'a: "\\theta"\n', 'a: "3 \\times 4"\n',
+                             'a: "\\frac{1}{2}"\n', 'a: "\\right)"\n')),
+                ("warned", ('a: 重點 #1 光\n', 'a: ##標題\n', 'a:\n  #1 重點\nb: 1\n', 'title: NO\n', 'title: on\n', 'title: 3.10\n', 'title: 007\n', 'a: [甲, 3.10]\n', 'NO: x\n', 'a: "C:\\new"\n', 'a: "x \\neq y"\n', 'a: 約 5cm"\n', "a: Close with…'\n", 'a: [骨架，版型，內容]\n',
+                            'a: Q3 2026"\n', 'a: 27"\n', 'a: 寬 5½"\n', 'a: 尺寸 N"\n', 'a: 鍵盤上的 "\n', "a: 折射'\n", 'a:\n- 甲\n  - 乙\n')),
+                ("fine", ("a: '\\theta'\n", 'a: \\theta\n', 'a: "\\\\theta"\n', 'a: "第一行\\n第二行"\n', 'a: "\\nto be"\n', 'a: true\n', 'a: 3.5\n', 'x: 0.50\nbold: yes\nbox: [0.50, 1.20]\n', 'a: "Steps:\\nopen the box"\n', 'a: "step one\\vline two"\n', 'a: "one\\Ltwo"\n', 'show: on    #預設\n', 'a: "聯絡\\n電話"\n', '1: a\n"1": b\n', 'p: "#F5F1E8, hover: #EEE8DC"\n', 's: {a: , b: 1}\n', 's: {title: "Hello, world"}\n', 'a: 2026-12-26\n', 'a: 重點 # 說明\n',
+                          'a: ["骨架，版型"]\n', "a: students'\n", 'a: "第一行\n  主 色: 深藍"\n', 'a: "3.10"\n', 'a: &x {c: 1}\nb:\n  <<: *x\n  c: 2\n', 'a:\n#待辦\nb: 1\n'))):
+            for text in texts:
+                with self.subTest(text=text):
+                    self.assertEqual(result(text), wanted)
+
+    def test_a_palette_colour_may_be_described_with_others(self):
+        path = self.root / "palette.yaml"
+        template = (SKILL / "assets" / "spec-template.yaml").read_text(encoding="utf-8")
+        for text in ("漸層，起點: #F5F1E8，終點: #FFFFFF", "暖米白, 點綴: #F4A261", "light: #FFF, dark: #111"):
+            path.write_text(template.replace('text: "#173042"', f'text: "{text}"'), encoding="utf-8")
+            code, out = quiet(VALIDATE.main, ["--spec", str(path)])
+            self.assertEqual(code, 0, out)
+
     def test_lost_text_leaves_correct_yaml_alone(self):
         read = sys.modules["spec_yaml"].read_spec
         path = self.root / "fine.yaml"
         for text in ('a: "第一行\n  第二行: 說明"\nb: 1\n', 'a: "注意\n    重點: 要寫\n    - 列點"\n', 'a: |\n  x: "y\n  #F5F1E8\n', "a: >\n  k: v\n", 'a: "x" # note\nb: # 說明\n  c: 1\n', "a:\nb: ~\n", "a: # 還沒定\n",
-                     'a: ["#111111", "#222222"]\nb: {c: "x: y"}\n', 'a: [\n"x: 1",\n"b"\n]\n', 'a: "C#: 語言"\nb: x#y\n', "a: 主色 #F5F1E8\n", 'a: "上\u2028下"\nb: "x: y"\n', "a: #待補\nb: 1\n", "a: #123 之後補\nb: #add 之後\n", 't: "12:30"\nu: 2026-12-26 12:30:00\n', "c:\n  - # 說明\n    x: 1\n", 'a: &x {c: "#111111"}\nb: *x\nd:\n  <<: *x\n', 'a: "第一行\n第二行"\n', "", "- a\n"):
+                     'a: ["#111111", "#222222"]\nb: {c: "x: y"}\n', 'a: [\n"x: 1",\n"b"\n]\n', 'a: "C#: 語言"\nb: x#y\n', "a: 主色 #F5F1E8\n", 'a: "上\u2028下"\nb: "x: y"\n', "a: #待補\nb: 1\n", 'a: 寬 5"\nb: 他說"好"\n', "a: 老師說: 好\n".replace(": 好", "：好"), "a: #123 之後補\nb: #add 之後\n", 't: "12:30"\nu: 2026-12-26 12:30:00\n', "c:\n  - # 說明\n    x: 1\n", 'a: &x {c: "#111111"}\nb: *x\nd:\n  <<: *x\n', 'a: "第一行\n第二行"\n', "", "- a\n"):
             path.write_text(text, encoding="utf-8")
             self.assertEqual(read(path), (yaml.safe_load(text), None), text)
-        for text in ("s:\n  - t: '甲\n  - t: '乙'\n".replace("'乙'", "乙'"), 'c:\n  - "#F5F1E8\n  - "#176B87"\n', "c:\n  - #F5F1E8\n", "c:\n  - #不要未指定文字\n  - b\n", "t: 12:30\n", 'a: "光\nb: 折射"\n'):
+        for text in ("s:\n  - t: '甲\n  - t: '乙'\n".replace("'乙'", "乙'"), 'c:\n  - "#F5F1E8\n  - "#176B87"\n', "c:\n  - #F5F1E8\n", "c:\n  - #不要未指定文字\n  - b\n", "t: 12:30\n", 'a: 深藍"\n', 'a: "光\nb: 折射"\n'):
             path.write_text(text, encoding="utf-8")
             self.assertIsNotNone(read(path)[1], text)
 

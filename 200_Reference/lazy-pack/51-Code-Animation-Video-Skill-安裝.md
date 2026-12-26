@@ -4657,9 +4657,9 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
    - **手動**：請使用者在 ComfyUI 用官方「MiniMax H3 Reference to Video」模板生成，把 `clip.mp4` 放回同一個位置。
    - **都沒有時**，選一個退路並寫進需求摘要：只給使用者 `prompt.txt` 和首幀，請他自己找地方生成；用同一張生成圖當 `background` 或 `card`（`media.json` 用 `image`），標「AI 生成示意圖」；或不放影片。
 
-   `run` 不論走哪條 runner，送出前（連只估價也一樣）都先做同一套提示詞檢查：spec 現在產生的提示詞和 `prompt.meta.json` 記的不同（改了 spec 卻忘了重跑 `prompt`；只改 seed、size 這類不影響提示詞的欄位不算），或沒有紀錄而 `prompt.txt` 又和 spec 現在會產生的不同，那一段不估價也不生成、印 `[fail]`、算進結束碼（`h3local` 加 `--yes` 時直接停下，不加時也不估時間）；判斷只看內容雜湊，不看檔案時間（複製或同步專案會改時間）。雲端只收整數秒、不收 seed（每次都是隨機結果）：spec 的秒數無條件進位（4.4 秒送 5 秒），提示詞的切換時間照 spec 自己的秒數核對（進位只用來決定送幾秒）；短於 4 秒或長於 15 秒直接擋下，訊息會請你拆成兩個 spec 或改用本機 runner。雲端估價寫在暫存資料夾（`minimax_h3.py` 估價時也會重寫輸出資料夾的 `prompt.txt`），專案裡的提示詞估價前後一個位元組都不變；估價沒有走到「等你確認」（結束碼 3），讀不到報價，或報價超過 `--max-usd`（那樣加 `--yes` 也會停下不送），都算失敗，不會叫你加 `--yes`。估價成功時在那一段的資料夾寫 `estimate.json`（送出的秒數、報價、`prompt.txt` 的雜湊）；加 `--yes` 時先在暫存資料夾重新估一次，三項有任何一項和 `estimate.json` 不同（例如估價後改了 spec 秒數或提示詞），或根本沒有估價紀錄，就不送、印 `[fail]`，請你重新估價、把新價格給使用者看；送出前把 `estimate.json` 移到 `_prev/<時間>/`，所以每一次付費送出都要先有一次對應的估價（送出失敗、沒扣款時也要重估）。加 `--yes` 送出後任務還在跑（`minimax_h3.py` 回 5，已扣款）時印出 task_id 與 `status <task_id> --download --out <資料夾>` 指令；之後那個資料夾的 `meta.json` 有 task_id、卻沒有 `clip.mp4` 時：任務沒有狀態、還沒結束，或標成功卻還沒下載（沒有 `output`），`run` 就不再送同一段，先查狀態把片子下載回來；已經下載過（有 `output`）、後來因為不合格刪掉 `clip.mp4` 的，`run` 把舊的 `meta.json` 移到 `_prev/<時間>/` 後照常估價或送出；任務標失敗或取消的也照常送。`minimax_h3.py` 送出前會先在 `meta.json` 記 `"status": "submitting"`；送出後沒等到回應（逾時、連線中斷、HTTP 5xx、回應裡沒有 task_id 等）時改記 `"status": "submit-unknown"` 並回 7（回 5 只表示任務還在跑）：MiniMax 那邊可能已經建立任務並扣款，所以 `run` 之後不論估價或 `--yes` 都擋下那一段（留著 `submitting` 的，也就是送出途中被中斷的，同樣擋下），要人先到 MiniMax 後台的任務清單查（或等幾分鐘）：有任務就用 `status <task_id> --download --out <資料夾>` 取回（片子取回或任務失敗、取消時才清掉標記）；確定沒有任務，才把 `meta.json` 移到別處再估價。`minimax_h3.py` 在送出前就停下（沒有金鑰、結束碼 2、4、6，`meta.json` 沒被動過）時，`estimate.json` 與 `--force-clip` 移走的舊片都放回原位，修好後直接 `--yes`，不必重估。有任何一段失敗、被擋下或還在跑，`run` 以 1 結束。
+   `run` 不論走哪條 runner，送出前（連只估價也一樣）都先做同一套提示詞檢查：spec 現在產生的提示詞和 `prompt.meta.json` 記的不同（改了 spec 卻忘了重跑 `prompt`；只改 seed、size 這類不影響提示詞的欄位不算），或沒有紀錄而 `prompt.txt` 又和 spec 現在會產生的不同，那一段不估價也不生成、印 `[fail]`、算進結束碼（`h3local` 加 `--yes` 時直接停下，不加時也不估時間）；判斷只看內容雜湊，不看檔案時間（複製或同步專案會改時間）。雲端只收整數秒、不收 seed（每次都是隨機結果）：spec 的秒數無條件進位（4.4 秒送 5 秒），提示詞的切換時間照 spec 自己的秒數核對（進位只用來決定送幾秒）；短於 4 秒或長於 15 秒直接擋下，訊息會請你拆成兩個 spec 或改用本機 runner。雲端估價寫在暫存資料夾（`minimax_h3.py` 估價時也會重寫輸出資料夾的 `prompt.txt`），專案裡的提示詞估價前後一個位元組都不變；估價沒有走到「等你確認」（結束碼 3），讀不到報價，或報價超過 `--max-usd`（那樣加 `--yes` 也會停下不送），都算失敗，不會叫你加 `--yes`。估價成功時在那一段的資料夾寫 `estimate.json`（送出的秒數、報價、`prompt.txt` 的雜湊）；加 `--yes` 時先在暫存資料夾重新估一次，三項有任何一項和 `estimate.json` 不同（例如估價後改了 spec 秒數或提示詞），或根本沒有估價紀錄，就不送、印 `[fail]`，請你重新估價、把新價格給使用者看；送出前把 `estimate.json` 移到 `_prev/<時間>/`，所以每一次付費送出都要先有一次對應的估價（送出失敗、沒扣款時也要重估）。加 `--yes` 送出後任務還在跑（`minimax_h3.py` 回 5，已扣款）時印出 task_id 與 `status <task_id> --download --out <資料夾>` 指令；之後那個資料夾的 `meta.json` 有 task_id 時（資料夾裡有沒有舊的 `clip.mp4` 都一樣）：任務沒有狀態、還沒結束，或標成功卻還沒下載（沒有 `output`），`run` 就不再送同一段，先查狀態把片子下載回來；已經下載過（有 `output`）、後來因為不合格刪掉 `clip.mp4` 的，`run` 把舊的 `meta.json` 移到 `_prev/<時間>/` 後照常估價或送出；任務標失敗或取消的也照常送。`minimax_h3.py` 送出前會先在 `meta.json` 記 `"status": "submitting"`；送出後沒等到回應（逾時、連線中斷、HTTP 5xx、回應裡沒有 task_id 等）時改記 `"status": "submit-unknown"` 並回 7（回 5 只表示任務還在跑）：MiniMax 那邊可能已經建立任務並扣款，所以 `run` 之後不論估價或 `--yes` 都擋下那一段（留著 `submitting` 的，也就是送出途中被中斷的，同樣擋下），要人先到 MiniMax 後台的任務清單查（或等幾分鐘）：有任務就用 `status <task_id> --download --out <資料夾>` 取回（片子取回或任務失敗、取消時才清掉標記）；確定沒有任務，才把 `meta.json` 移到別處再估價。`meta.json` 讀不出來（寫到一半、沒有權限）時同樣擋下，因為看不出送過沒有；改用別的 runner 重做同一段時，這種還沒確定的 `meta.json` 會留在原位，不跟舊片移走（自己寫的 runner 不要寫 `meta.json` 這個檔名，那是雲端任務的收費紀錄）。任務超過 7 天、MiniMax 查不到時片子拿不回來了，把 `meta.json` 移到 `_prev/` 後重新估價。`minimax_h3.py` 在送出前就停下（沒有金鑰、結束碼 2、4、6，`meta.json` 沒被動過）時，`estimate.json` 與 `--force-clip` 移走的舊片都放回原位，修好後直接 `--yes`，不必重估。有任何一段失敗、被擋下或還在跑，`run` 以 1 結束。
 
-   每一段由 `run` 生成成功時，同一個資料夾另寫 `clip.meta.json`，記下這段片是用哪一份 `prompt.txt`（雜湊，在開始生成前就算好，生成途中改了檔也不算）做的。之後提示詞變了（重跑 `prompt` 或手改），`run` 遇到已經有片的那一段會印 `WARN`、照舊跳過，`check` 也會列出；要重做就加 `--force-clip`（只給 `run`），只重做紀錄不符的那幾段，舊片連同紀錄（`clip.meta.json`、雲端的 `meta.json`、Mac 本機的 `h3_meta.json`）先移到 `_prev/<時間>/` 再生成（雲端沒加 `--yes` 時只估價、舊片不動）。沒有 `clip.meta.json` 的片（手動放的、用 `status --download` 取回的）分不出來，不會被警告。
+   每一段由 `run` 生成成功時，同一個資料夾另寫 `clip.meta.json`，記下這段片是用哪一份 `prompt.txt`（雜湊，在開始生成前就算好，生成途中改了檔也不算）做的。之後提示詞變了（重跑 `prompt` 或手改），`run` 遇到已經有片的那一段會印 `WARN`、照舊跳過，`check` 也會列出；要重做就加 `--force-clip`（只給 `run`），只重做紀錄不符的那幾段，舊片連同紀錄（`clip.meta.json`、雲端的 `meta.json`、Mac 本機的 `h3_meta.json`、ComfyUI 參考 runner 的 `comfy_meta.json`）先移到 `_prev/<時間>/` 再生成（雲端沒加 `--yes` 時只估價、舊片不動）。用 `status --download` 取回的片，看 `meta.json` 記的提示詞與影片雜湊來判斷；手動放的、沒有紀錄的分不出來，不會被警告。
 
    `ai_video.py run` 的 runner 規格（自己寫 runner 時照這個）：`video_config.json` 的 `runner` 是一串指令，四個代號會被換掉——`{spec}`（spec JSON；`seed`、`size`、`duration`、`draft` 等欄位由 runner 自己讀）、`{out}`（這段影片的資料夾）、`{prompt}`（已組好的官方六段提示詞 `{out}/prompt.txt`）、`{first_frame}`（首幀的絕對路徑，沒有首幀時是空字串）。runner 要把結果存成 `{out}/clip.mp4`（H.264；放進片子時會靜音）並以 0 結束，log 會寫到 `{out}/gen.log`。以非 0 結束卻留下 `clip.mp4` 的，那段片不算數：改名成 `clip.failed-<時間>.mp4` 留著（不刪），那一段算失敗、`run` 以 1 結束；Mac 本機 `h3local` 也照這個規則。
 5. **檢查**：`$PY "$SKILL/ai_video.py" check --project "$P"`，每段抽 8 格拼成 `check-1.png`（上一次的 `check-*.png` 一律先移到 `_prev/<時間>/`，缺片或讀不了的片也一樣；缺片、讀不了的片或拼圖失敗都以 1 結束，拼圖失敗時照 `sheet.py` 自己的訊息說原因；找不到 ffprobe 時一開始就停下），**每一張都要親眼看**：
@@ -6063,26 +6063,59 @@ def prompt_now(out):
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
+def clip_digest(out):
+    """The hash of clip.mp4, or None when it cannot be read."""
+    try:
+        return hashlib.sha256((out / "clip.mp4").read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 def write_clip_record(out, runner, made_from):
     """clip.meta.json: which prompt.txt a clip was made from, so a later prompt change is noticed. made_from is the
     hash taken just before the runner started (fifth review 2026-12-21): a prompt.txt edited during a long run is
     not the one the clip was made from."""
-    (out / CLIP_RECORD).write_text(json.dumps({"prompt_sha256": made_from, "runner": runner,
+    (out / CLIP_RECORD).write_text(json.dumps({"prompt_sha256": made_from, "runner": runner, "clip_sha256": clip_digest(out),
                                                "made_at": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1) + "\n",
                                    encoding="utf-8")
 
 
+UNKNOWN = "unknown"
+
+
+def made_from_prompt(out):
+    """The hash of the prompt that made the clip.mp4 here; UNKNOWN when a record is there but does not tell; None without
+    a record (clips made by hand).
+
+    meta.json comes first when it names this very clip (minimax_h3.py keeps its hash after a download): a clip fetched
+    later with `status --download` lies beside the clip.meta.json of the one before (2026-12-26). clip.meta.json counts
+    only for the clip it was written for: one edited in place, or fetched later, has another hash."""
+    def read(name):
+        try:
+            record = json.loads((out / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return record if isinstance(record, dict) else {}
+
+    cloud, own = read("meta.json"), read(CLIP_RECORD)
+    here = clip_digest(out) if cloud.get("output_sha256") or own.get("clip_sha256") else None
+    if here and cloud.get("output_sha256") == here:
+        return text_digest(cloud["prompt"]) if isinstance(cloud.get("prompt"), str) else UNKNOWN
+    if own.get("clip_sha256") and own["clip_sha256"] != here:
+        return UNKNOWN
+    if cloud.get("output_sha256") and own and not own.get("clip_sha256"):   # a 2K version was made since, and the record is an old one
+        return UNKNOWN
+    return own.get("prompt_sha256") or None
+
+
 def clip_stale(out):
-    """True when clip.meta.json records another prompt than prompt.txt has now. False without a record (clips
-    made by hand or fetched with `minimax_h3.py status --download`): which prompt made them is not known."""
-    try:
-        rec = json.loads((out / CLIP_RECORD).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    made = rec.get("prompt_sha256") if isinstance(rec, dict) else None
-    return bool(made) and (out / "prompt.txt").exists() and made != text_digest(prompt_now(out))
+    """True when the clip's record names another prompt than prompt.txt has now; False when that is not known."""
+    made = made_from_prompt(out)
+    return made not in (None, UNKNOWN) and (out / "prompt.txt").exists() and made != text_digest(prompt_now(out))
 
 
+UNKNOWN_CLIP = ("clip.mp4 is not the one its record was written for (edited afterwards, or fetched later), so nothing shows whether "
+                "it still fits prompt.txt: look at it, and delete clip.mp4 if it is to be made again")
 STALE_CLIP = ("clip.mp4 was made from another prompt than prompt.txt has now (clip.meta.json): "
               "`run --force-clip` makes it again (the old clip goes to _prev/)")
 
@@ -6099,19 +6132,34 @@ def keep_clip(name, out, force_clip):
         return False
     if stale:
         print(f"  WARN  {name}: {STALE_CLIP}")
+    elif made_from_prompt(out) == UNKNOWN:
+        print(f"  NOTE  {name}: {UNKNOWN_CLIP}")
     print(f"[skip] {name} (" + ("--force-clip remakes only a clip made from another prompt; " if force_clip else "")
           + "delete clip.mp4 to regenerate)")
+    open_task = earlier_task(out)
+    if unsettled(open_task):
+        kind, what = open_task
+        print(f"  NOTE  {name}: " + (f"meta.json cannot be read ({what}), so it does not show whether a cloud send is still open"
+                                     if kind == "unreadable" else f"meta.json also records a cloud send that is not settled ({what})")
+              + f"; look in MiniMax's task list or run `{fetch_cmd(MINIMAX_H3, what if kind == 'wait' else '<task_id>', out)}`. "
+              "When the task is not there (or is older than 7 days), move meta.json to _prev/ and this note goes away")
     return True
 
 
 def remake(name, out):
     """Move the clip being made again, with its records (clip.meta.json, the cloud's meta.json, h3local's
-    h3_meta.json), to _prev/<time>/ right before generating; returns [(where it went, where it was)] for
-    put_back()."""
+    h3_meta.json, h3_runner.py's comfy_meta.json), to _prev/<time>/ right before generating; returns [(where it went, where it was)] for
+    put_back(). A meta.json of a cloud send that is not settled stays: another runner making the clip must not hide
+    a task that may be paid for (2026-12-26)."""
     clip = out / "clip.mp4"
     if not clip.exists():
         return []
-    present = [clip] + [f for f in (out / CLIP_RECORD, out / "meta.json", out / "h3_meta.json") if f.exists()]
+    records = [out / CLIP_RECORD, out / "h3_meta.json", out / "comfy_meta.json"]
+    if unsettled(earlier_task(out)):
+        print(f"  {name}: meta.json stays where it is: a cloud task may still be open (see `run --runner minimax-cloud`)")
+    else:
+        records.insert(1, out / "meta.json")
+    present = [clip] + [f for f in records if f.exists()]
     moved = shelve(*present)
     print(f"  {name}: the old clip is now {moved}")
     return [(moved.parent / f.name, f) for f in present]
@@ -6126,7 +6174,10 @@ def put_back(moved):
 
 def meta_bytes(out):
     path = out / "meta.json"
-    return path.read_bytes() if path.exists() else None
+    try:
+        return path.read_bytes() if path.exists() else None
+    except OSError as error:   # there, but not readable: never the same as "nothing was written"
+        return f"{type(error).__name__} {time.time()}".encode()
 
 
 def settle(out, rc, runner, made_from):
@@ -6307,29 +6358,41 @@ def made_nothing(out):
 
 
 def earlier_task(out):
-    """("again" | "wait", task id) for the last --yes recorded in <out>/meta.json when its clip.mp4 is not there.
+    """("again" | "wait", task id) for the last --yes recorded in <out>/meta.json.
 
-    "again": that task's clip was downloaded ("output" is recorded) and later deleted to make a new one, so
+    "again": that task's clip was downloaded ("output" is recorded) and clip.mp4 is not there any more, so
     a new clip may be sent (second review 2026-12-21, #1). "wait": no status, a status that has not ended,
     or "succeeded" without a download: it may still be running and is paid for, so fetch it with
     `minimax_h3.py status <id> --download` instead of sending again. ("unknown", status): the send's answer never
     came back (minimax_h3.py wrote status "submit-unknown", exit 7) or the run was killed while sending (status
-    "submitting" left behind): a task may exist and be paid for, so nothing is sent until a person has checked. None: nothing recorded, or that task failed or was cancelled (nothing to
-    fetch, nothing charged for a clip).
+    "submitting" left behind): a task may exist and be paid for, so nothing is sent until a person has checked.
+    ("unreadable", why): meta.json is there but is not a readable record (cut off, no permission), so the same goes.
+    These hold with a clip.mp4 there too: it may be an older clip, and --force-clip would put the record away and
+    pay again. None: nothing recorded, its clip is here, or that task failed or was cancelled (nothing to fetch,
+    nothing charged for a clip).
     """
     try:
         meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return None
-    if not isinstance(meta, dict) or (out / "clip.mp4").exists():
-        return None
+    except (OSError, ValueError) as error:
+        return "unreadable", type(error).__name__
+    if not isinstance(meta, dict):
+        return "unreadable", "not a record"
     if meta.get("status") in ("submit-unknown", "submitting"):  # "submitting": a run killed while it was sending
         return "unknown", meta["status"]
     task = str(meta.get("task_id") or "")
     status = meta["task"].get("status") if isinstance(meta.get("task"), dict) else None
     if not task or status in ("failed", "cancelled"):
         return None
-    return ("again" if meta.get("output") else "wait"), task
+    if meta.get("output"):
+        return None if (out / "clip.mp4").exists() else ("again", task)
+    return "wait", task
+
+
+def unsettled(earlier):
+    """A send whose task may exist or is paid for and was not fetched: anything earlier_task() finds but "again"."""
+    return bool(earlier) and earlier[0] != "again"
 
 
 ESTIMATE = "estimate.json"
@@ -6419,10 +6482,18 @@ def minimax_cloud(project, only, yes, max_usd, force_clip=False):
                   "to _prev/ and estimate again", flush=True)
             failed += 1
             continue
+        if earlier and earlier[0] == "unreadable":
+            print(f"[fail] {name}: {out / 'meta.json'} cannot be read ({earlier[1]}), so nobody can tell whether this "
+                  "clip was already sent and paid for. Nothing is sent until a person checks MiniMax's task list: if "
+                  f"the task is there, fetch it with `{fetch_cmd(tool, '<task_id>', out)}`; only if there is none, "
+                  "move meta.json to _prev/ and estimate again", flush=True)
+            failed += 1
+            continue
         if earlier and earlier[0] == "wait":
             print(f"[fail] {name}: task {earlier[1]} was already sent for this clip (paid for) and its clip.mp4 was "
                   f"never fetched: check it with `{fetch_cmd(tool, earlier[1], out)}`; send "
-                  "again only after it shows failed or cancelled", flush=True)
+                  "again only after it shows failed or cancelled. When MiniMax no longer knows the task (older than 7 "
+                  "days) or its task list does not have it, the clip is lost: move meta.json to _prev/ and estimate again", flush=True)
             failed += 1
             continue
         if earlier:  # its clip was downloaded and deleted: make a new one, keep the old record
@@ -6498,13 +6569,18 @@ def minimax_cloud(project, only, yes, max_usd, force_clip=False):
         earlier = earlier_task(out)
         waits = earlier and earlier[0] == "wait"
         # exit 5 first: the task_id was printed even when meta.json could not be written (2026-12-26)
-        if r.returncode != 5 and (r.returncode == 7 or (earlier and earlier[0] == "unknown")):  # EXIT_SUBMIT_UNKNOWN
-            print(f"[unknown] {name}: the send got no answer (meta.json status submit-unknown, exit 7): a task may exist "
+        if r.returncode != 5 and (r.returncode == 7 or (earlier and earlier[0] in ("unknown", "unreadable"))):  # EXIT_SUBMIT_UNKNOWN
+            told = (f"{out / 'meta.json'} cannot be read after the send (exit {r.returncode})" if earlier and
+                    earlier[0] == "unreadable" else "the send got no answer (" + (f"meta.json status {earlier[1]}, " if earlier else "")
+                    + f"exit {r.returncode})")
+            print(f"[unknown] {name}: {told}: a task may exist "
                   "and be paid for. Check MiniMax's task list or wait a few minutes, then fetch it with "
                   f"`{fetch_cmd(tool, '<task_id>', out)}` — do not run --yes again")
         elif r.returncode == 5 or waits:  # EXIT_PENDING: paid for, clip not here yet
             task, where = (earlier[1], "") if waits else ("<task_id>", " (its task_id is in the lines above)")
-            print(f"[pending] {name}: task {task} is paid for and its clip is not here yet{where}; fetch it within 7 "
+            here = ("its clip may be here already, but the record could not be written" if (out / "clip.mp4").exists()
+                    else "its clip is not here yet")
+            print(f"[pending] {name}: task {task} is paid for and {here}{where}; fetch it within 7 "
                   f"days with `{fetch_cmd(tool, task, out)}` — do not run --yes again")
         elif len(moved) > 1 and made_nothing(out):  # moved[-1] is the estimate: used up by the send
             shelve(out / "meta.json")
@@ -6712,6 +6788,8 @@ def cmd_check(project, only):
             continue
         if clip_stale(clip.parent):  # a warning: the clip may still be the one wanted
             print(f"  WARN  {sp.stem}: {STALE_CLIP}", flush=True)
+        elif made_from_prompt(clip.parent) == UNKNOWN:
+            print(f"  NOTE  {sp.stem}: {UNKNOWN_CLIP}", flush=True)
         probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
                                 "default=nw=1:nk=1", str(clip)], capture_output=True, text=True)
         try:
@@ -10144,7 +10222,8 @@ or env H3_UNET, H3_CLIP, H3_VIDEO_VAE, H3_AUDIO_VAE, H3_DRAFT_LORA. Server: --co
 Measured on an RTX 5090 (32 GB): ~26 GB VRAM while generating; a 5 s clip at 1344x768 takes about a
 minute in draft mode
 (measured: 76 s draft vs 297 s at 20 steps, model already loaded). H3 is under the MiniMax H3 Community License — read it before use.
-Writes <out>/clip.mp4 (H.264 + H3's own audio; muted later when placed), workflow_api.json, meta.json.
+Writes <out>/clip.mp4 (H.264 + H3's own audio; muted later when placed), workflow_api.json, comfy_meta.json
+(not meta.json: that one is minimax_h3.py's record of a paid cloud task, and overwriting it hides the task).
 
 Taken from mathruffian-dot/claude-motion-explainer-video (MIT); see references/third-party-licenses.md.
 """
@@ -10435,7 +10514,7 @@ def main():
         print(json.dumps(e.get("status", {}), ensure_ascii=False)[:3000])
     meta = {"ok": ok, "frames": length, "steps": steps, "seed": spec.get("seed", 42), "draft": bool(spec.get("draft")),
             "models": models, "wall_s": round(time.time() - t0, 1), "comfy": comfy.url}
-    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "comfy_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[{'ok' if ok else 'FAIL'}] {out / 'clip.mp4'}  {meta['wall_s']} s", flush=True)
     sys.exit(0 if ok else 1)
 
@@ -16230,6 +16309,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_ai_video.py" <<'AGEN
 import contextlib
 import importlib.util
 import io
+import hashlib
 import json
 import os
 import shutil
@@ -17219,6 +17299,131 @@ class Review1221FifthTests(CloudProjectHelpers, unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertIn("submitting", out)
         self.assertEqual(fake.calls, [])
+
+    def test_a_record_that_cannot_be_read_blocks_the_send(self):  # 2026-12-26
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        for broken in ('{"task_id": "T-1", "st', "", "[]", "null"):
+            (out_dir / "meta.json").write_text(broken, encoding="utf-8")
+            for clip in (False, True):  # an older clip there: --force-clip must not put the record away and pay again
+                if clip:
+                    (out_dir / "clip.mp4").write_bytes(b"old")
+                    (out_dir / "clip.meta.json").write_text(json.dumps({"prompt_sha256": "0" * 64}), encoding="utf-8")
+                fake = FakeMinimax()
+                for yes in (False, True):
+                    code, out = self.cloud(fake, yes=yes, force_clip=clip)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("cannot be read", out)
+                self.assertEqual(fake.calls, [])
+                self.assertEqual((out_dir / "meta.json").read_text(encoding="utf-8"), broken)
+                (out_dir / "clip.mp4").unlink(missing_ok=True)
+
+    def test_an_old_clip_does_not_hide_a_send_that_is_not_settled(self):  # 2026-12-26
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        (out_dir / "clip.mp4").write_bytes(b"old")
+        (out_dir / "clip.meta.json").write_text(json.dumps({"prompt_sha256": "0" * 64}), encoding="utf-8")
+        for meta, said in (({"status": "submitting"}, "submitting"), ({"task_id": "T-9"}, "T-9")):
+            (out_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+            fake = FakeMinimax()
+            code, out = self.cloud(fake, yes=True, force_clip=True)
+            self.assertEqual((code, fake.calls), (1, []), out)
+            self.assertIn(said, out)
+        (out_dir / "meta.json").write_text(json.dumps({"task_id": "T-9", "task": {"status": "succeeded"}, "output": "clip.mp4"}), encoding="utf-8")
+        fake = FakeMinimax()
+        self.assertEqual(self.cloud(fake, yes=True, force_clip=True)[0], 0)
+        self.assertEqual(len(fake.sent()), 1)
+
+    def test_no_runner_overwrites_the_cloud_record(self):  # 2026-12-26: h3_runner.py wrote meta.json too
+        code = (Path(ai_video.__file__).resolve().parent / "h3_runner.py").read_text(encoding="utf-8")
+        self.assertIn('(out / "comfy_meta.json").write_text', code)
+        self.assertNotIn('"meta.json"', code)
+
+    def test_a_record_of_another_clip_is_not_used(self):  # 2026-12-26: a fetched clip beside the record of the one before
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        self.assertEqual(self.cloud(FakeMinimax(), yes=True)[0], 0)
+        self.assertIn("clip_sha256", json.loads((out_dir / "clip.meta.json").read_text(encoding="utf-8")))
+        self.prompt_file().write_text(self.prompt_file().read_text(encoding="utf-8").replace("rolls", "glides"), encoding="utf-8")
+        self.assertTrue(ai_video.clip_stale(out_dir))
+        (out_dir / "clip.mp4").write_bytes(b"fetched later")
+        self.assertFalse(ai_video.clip_stale(out_dir))
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=True, force_clip=True)
+        self.assertEqual((code, fake.calls), (0, []), out)
+        self.assertIn("is not the one its record was written for", out)
+
+    def test_a_fetched_clip_without_its_prompt_is_not_judged_by_an_old_record(self):  # 2026-12-26: records from before clip_sha256
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.prompt_file().parent
+        (out_dir / "clip.mp4").write_bytes(b"fetched")
+        (out_dir / "clip.meta.json").write_text(json.dumps({"prompt_sha256": "0" * 64}), encoding="utf-8")
+        self.assertTrue(ai_video.clip_stale(out_dir))   # nothing else known: the old record counts as before
+        (out_dir / "meta.json").write_text(json.dumps({"task_id": "T-2", "task": {"status": "succeeded"}, "output": "clip.mp4",
+                                                       "output_sha256": hashlib.sha256(b"fetched").hexdigest()}), encoding="utf-8")
+        self.assertFalse(ai_video.clip_stale(out_dir))
+        (out_dir / "meta.json").write_text(json.dumps({"task_id": "T-3", "task": {"status": "succeeded"}, "output": "clip_2k.mp4",
+                                                       "output_sha256": "1" * 64}), encoding="utf-8")   # then a 2K version of it
+        self.assertFalse(ai_video.clip_stale(out_dir))
+
+    def test_a_clip_that_cannot_be_read_does_not_stop_the_record(self):  # 2026-12-26
+        out_dir = self.tmp / "gone"
+        out_dir.mkdir()
+        ai_video.write_clip_record(out_dir, "config", "a" * 64)
+        self.assertIsNone(json.loads((out_dir / "clip.meta.json").read_text(encoding="utf-8"))["clip_sha256"])
+
+    def test_a_lost_task_says_how_to_go_on(self):  # 2026-12-26
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        (out_dir / "meta.json").write_text(json.dumps({"task_id": "T-9"}), encoding="utf-8")
+        code, out = self.cloud(FakeMinimax(), yes=True)
+        self.assertEqual(code, 1)
+        self.assertIn("older than 7 days", " ".join(out.split()))
+        (out_dir / "meta.json").unlink()
+        self.assertEqual(self.cloud(FakeMinimax(), yes=True)[0], 0)
+
+    def test_a_clip_fetched_later_is_judged_by_its_own_prompt(self):  # 2026-12-26: paid for twice before
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        prompt = self.prompt_file().read_text(encoding="utf-8")
+        (out_dir / "clip.mp4").write_bytes(b"fetched")
+        (out_dir / "clip.meta.json").write_text(json.dumps({"prompt_sha256": "0" * 64}), encoding="utf-8")  # of the clip before
+        record = {"task_id": "T-2", "task": {"status": "succeeded"}, "output": "clip.mp4", "prompt": prompt.strip(),
+                  "output_sha256": hashlib.sha256(b"fetched").hexdigest()}
+        (out_dir / "meta.json").write_text(json.dumps(record), encoding="utf-8")
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=True, force_clip=True)
+        self.assertEqual((code, fake.calls), (0, []), out)
+        self.assertNotIn("made from another prompt than", out)
+        (out_dir / "meta.json").write_text(json.dumps({**record, "prompt": "another"}), encoding="utf-8")
+        self.assertIn("made from another prompt than", self.cloud(fake, yes=False)[1])
+
+    def test_another_runner_does_not_hide_an_open_cloud_task(self):  # 2026-12-26
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.prompt_file().parent
+        maker = self.tmp / "maker.py"
+        maker.write_text("import sys, pathlib; (pathlib.Path(sys.argv[1]) / 'clip.mp4').write_bytes(b'new')", encoding="utf-8")
+        (self.project / "video_config.json").write_text(json.dumps({"runner": [sys.executable, str(maker), "{out}"]}), encoding="utf-8")
+        for meta, stays in (({"status": "submit-unknown"}, True), ({"task_id": "T-9"}, True),
+                            ({"task_id": "T-9", "task": {"status": "failed"}}, False), ({"task_id": "T-9", "output": "clip.mp4"}, False)):
+            (out_dir / "clip.mp4").write_bytes(b"old")
+            (out_dir / "clip.meta.json").write_text(json.dumps({"prompt_sha256": "0" * 64}), encoding="utf-8")
+            (out_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+            code, out = self.quiet(ai_video.cmd_run, self.project, None, "config", force_clip=True)
+            self.assertEqual((code, (out_dir / "clip.mp4").read_bytes()), (0, b"new"), out)
+            self.assertEqual((out_dir / "meta.json").exists(), stays, (meta, out))
+            if stays:
+                fake = FakeMinimax()
+                self.assertIn("is not settled", self.cloud(fake, yes=True)[1])
+                (out_dir / "clip.mp4").unlink()
+                self.assertEqual((self.cloud(fake, yes=True)[0], fake.calls), (1, []))
 
     def test_a_send_stopped_before_it_left_keeps_the_estimate(self):
         self.write_spec("v-a")

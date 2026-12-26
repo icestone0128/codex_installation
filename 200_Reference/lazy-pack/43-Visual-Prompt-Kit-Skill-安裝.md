@@ -6117,6 +6117,7 @@ import argparse
 import importlib.util
 import math
 import struct
+import zlib
 from pathlib import Path
 
 PRIMARY = Path(__file__).resolve().parents[2] / "image-generator" / "scripts" / "validate_image_aspect.py"
@@ -6180,14 +6181,59 @@ def _image_size(path: Path) -> tuple[int, int]:
     raise ValueError("不是 PNG、JPEG 或 WebP 圖檔")
 
 
+def _jpeg_scan(data: bytes) -> int:
+    """Where the picture data of a JPEG starts, or its end marker when that comes first; -1 when neither does."""
+    at = 2
+    while 0 <= at and at + 2 <= len(data):
+        if data[at] != 0xFF:   # stray bytes between two segments; decoders skip them
+            at = data.find(b"\xff", at)
+            continue
+        kind = data[at + 1]
+        if kind == 0xFF:   # fill byte
+            at += 1
+        elif kind in (0xDA, 0xD9):
+            return at
+        elif kind == 0x01 or 0xD0 <= kind <= 0xD8:
+            at += 2
+        else:
+            at += 2 + int.from_bytes(data[at + 2:at + 4], "big")
+    return -1
+
+
+def _check_whole(data: bytes) -> None:
+    """ValueError for a file that was cut short or damaged; same checks as ai_image_record.whole_image."""
+    if data.startswith(b"\x89PNG"):
+        at, kind, pixels = 8, b"", False
+        while kind != b"IEND":
+            if at + 12 > len(data):
+                raise ValueError("PNG 不完整（檔案沒有結尾，可能只存到一半）")
+            length, kind = struct.unpack(">I4s", data[at:at + 8])
+            end = at + 12 + length
+            if end > len(data):
+                raise ValueError("PNG 不完整（檔案沒有結尾，可能只存到一半）")
+            if zlib.crc32(data[at + 4:end - 4]) != struct.unpack(">I", data[end - 4:end])[0]:
+                raise ValueError("PNG 內容損壞（檢查碼不符）")
+            pixels = pixels or kind == b"IDAT"
+            at = end
+        if not pixels:
+            raise ValueError("PNG 沒有影像資料")
+    elif data.startswith(b"\xff\xd8"):
+        scan = _jpeg_scan(data)
+        if scan < 0 or data.find(b"\xff\xd9", scan) < 0:
+            raise ValueError("JPEG 不完整（檔案沒有結尾，可能只存到一半）")
+    elif int.from_bytes(data[4:8], "little") + 8 > len(data):
+        raise ValueError("WebP 不完整（檔案比檔頭寫的短，可能只存到一半）")
+
+
 def read_dimensions(path: Path) -> tuple[int, int]:
-    """(width, height) from the file header; ValueError when it is not a readable PNG, JPEG or WebP."""
+    """(width, height) of a whole PNG, JPEG or WebP; ValueError for anything else, a half-written file too."""
     try:
         width, height = _image_size(path)
     except struct.error as error:
         raise ValueError(f"圖檔標頭不完整（檔案可能被截斷）：{error}") from error
     if width <= 0 or height <= 0:
-        raise ValueError("檔頭的尺寸是 0。")
+        raise ValueError("檔頭的尺寸是 0")
+    _check_whole(path.read_bytes())
     return width, height
 
 
@@ -7778,6 +7824,11 @@ class ImageAspectTests(unittest.TestCase):
         (self.dir / "cut.png").write_bytes(png_bytes(8, 10)[:20])
         (self.dir / "note.png").write_text("not an image", encoding="utf-8")
         (self.dir / "fill.jpg").write_bytes(jpeg_with_fill_bytes(1080, 1350))
+        whole = png_bytes(1080, 1350)
+        (self.dir / "half.png").write_bytes(whole[:-20])   # good header, saved halfway
+        (self.dir / "hurt.png").write_bytes(whole[:60] + bytes([whole[60] ^ 0xFF]) + whole[61:])
+        (self.dir / "empty.png").write_bytes(whole[:33] + whole[-12:])   # no picture data
+        (self.dir / "half.jpg").write_bytes(jpeg_with_fill_bytes(1080, 1350)[:-2])
         self.cases = [
             ["ok.png", "--ratio", "4:5"],
             ["wide.png", "--ratio", "4:5"],
@@ -7788,16 +7839,18 @@ class ImageAspectTests(unittest.TestCase):
             ["ok.png", "--ratio", "4:5", "--tolerance-pixels", "inf"],
             ["ok.png", "wide.png", "--ratio", "1:1"],
             ["fill.jpg", "--ratio", "4:5"],
-        ]
-        self.expected = [0, 1, 1, 1, 1, 1, 1, 1, 0]
+        ] + [[name, "--ratio", "4:5"] for name in ("half.png", "hurt.png", "empty.png", "half.jpg")]
+        self.expected = [0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1]
         try:
             from PIL import Image
         except ImportError:
             return
         Image.new("RGB", (1080, 1350)).save(self.dir / "ok.jpg", "JPEG")
         Image.new("RGB", (1080, 1350)).save(self.dir / "ok.webp", "WEBP")
-        self.cases += [["ok.jpg", "--ratio", "4:5"], ["ok.webp", "--ratio", "4:5"], ["ok.webp", "--ratio", "1:1"]]
-        self.expected += [0, 0, 1]
+        (self.dir / "half.webp").write_bytes((self.dir / "ok.webp").read_bytes()[:-10])
+        self.cases += [["ok.jpg", "--ratio", "4:5"], ["ok.webp", "--ratio", "4:5"], ["ok.webp", "--ratio", "1:1"],
+                       ["half.webp", "--ratio", "4:5"]]
+        self.expected += [0, 0, 1, 1]
 
     def run_case(self, fn, case):
         argv = [str(self.dir / a) if a.endswith((".png", ".jpg", ".webp")) else a for a in case]
