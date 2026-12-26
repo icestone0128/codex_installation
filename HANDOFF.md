@@ -30,7 +30,6 @@
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
 - **MacBook Air 要補**：跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
-- **等 Arry 決定去留**：`codex_symlink/backups/` 裡一個 12-19 的圖片備份資料夾（29.9 MB，超過 7 天，圖別處找不到，所以沒有自動清）；完整名稱在 Obsidian 駕駛艙 12-26 22:18 那則。
 - **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
   - `soil-general-deck`：當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
   - 圖像簡報規格檔：`重點 #1 光`、`3.10`、`NO`、`#1 重點` 沒加引號只提醒不擋（另一個選項：擋，但有些是刻意寫的，也會誤擋 `#待補`）。
