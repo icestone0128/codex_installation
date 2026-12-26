@@ -205,7 +205,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 
 ## 踩坑修正
 
-- **`minimax_h3.py`（付費）0.36.1 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡；`regen` 會用雜湊值認出這支片，`prompt.txt` 和它當初的提示詞不同就停下（要用別的就用 `--prompt` 直接給文字；只對 0.36.1 之後下載的片有效）。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。
+- **`minimax_h3.py`（付費）0.36.2 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡；`regen` 會用雜湊值認出這支片，`prompt.txt` 和它當初的提示詞不同就停下（要用別的就用 `--prompt` 直接給文字；只對 0.36.1 之後下載的片有效）；送出途中改了 `prompt.txt`，改的字會留著。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。
 - **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
 - **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
 - **GitHub release 下載極慢**：作者網路實測約 40KB/s（Hugging Face 同時段約 2–8MB/s）。同一個模型檔在三個 Hugging Face 倉庫的大小與 SHA-256 都一致；安裝器在 GitHub 一分鐘低於 100KB/s 時自動換鏡像續傳，並在安裝當下讀取鏡像公布的大小與 SHA-256 驗證（不寫死雜湊，符合 LazyPack 不鎖版本的規則）。
@@ -1181,7 +1181,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.36.1"
+  version: "0.36.2"
   last-updated: "2026-12-26"
 ---
 
@@ -2198,7 +2198,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 1. `run` 或 `regen` 先印計畫：模型、解析度、長度、每個輸入檔、估計費用、注意事項。
 2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。這個資料夾已經送過時，`prompt.txt` 屬於那支片（`regen` 要用），新的提示詞改寫到 `prompt.next.txt`。
 3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
-4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，提示詞（`run` 記在 `prompt`，`regen` 記在 `regen_prompt`）與片子的雜湊值也會記。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；MiniMax 拒收時資料夾恢復原樣（原因與這次的提示詞記在 `last_send_error`；舊片沒有紀錄時記在 `error`）；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務與這次的提示詞記在 `last_failed_task`，提示詞也會放一份在 `prompt.next.txt`，那裡已有別的就不蓋；舊片本來沒有 `prompt.txt` 就拿掉這次寫的，舊片沒有紀錄時 `meta.json` 留著失敗的那份）。`prompt.txt` 後來有人改過就不動它。換回途中被打斷時，下一次 `run --yes` 或 `regen`（不加 `--yes` 也會）先補完，補不完就停下、不送出。`regen` 給的是影片旁邊的 `prompt.txt`，而紀錄查得到這支片（用雜湊值認）當初的提示詞、兩者又不同時，以 2 結束並印出當初提示詞的開頭與完整內容在哪份 `meta.json`；真的要用別的，用 `--prompt` 直接給文字。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
+4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，提示詞（`run` 記在 `prompt`，`regen` 記在 `regen_prompt`）與片子的雜湊值也會記。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；MiniMax 拒收時資料夾恢復原樣（原因與這次的提示詞記在 `last_send_error`；舊片沒有紀錄時記在 `error`）；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務與這次的提示詞記在 `last_failed_task`，提示詞也會放一份在 `prompt.next.txt`，那裡已有別的就不蓋；舊片本來沒有 `prompt.txt` 就拿掉這次寫的，舊片沒有紀錄時 `meta.json` 留著失敗的那份）。`prompt.txt` 只要有人改過就不動它，上傳素材時、送出途中、送出之後都一樣：改的字留在 `prompt.txt`，這次送出的記在 `meta.json`，送出前的那一份在 `_prev/<時間>/`。換回途中被打斷時，下一次 `run --yes` 或 `regen`（不加 `--yes` 也會）先補完，補不完就停下、不送出。`regen` 給的是影片旁邊的 `prompt.txt`，而紀錄查得到這支片（用雜湊值認）當初的提示詞、兩者又不同時，以 2 結束並印出當初提示詞的開頭與完整內容在哪份 `meta.json`；真的要用別的，用 `--prompt` 直接給文字。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
 5. exit 5 表示任務已建立（已計費）、片子還沒到手：等太久（預設 30 分鐘）、查詢一直失敗、下載不完整或失敗都算。不要重送，用 `status <task_id> --download --out <資料夾>` 接回來；**MiniMax 只查得到最近 7 天的任務**，過期就拿不回來。資料夾記的是別的任務時，`status --download` 會拒絕，換一個 `--out`；`meta.json` 寫不進去時照樣先把片子抓下來，但仍以 5 結束，能寫入後再跑一次同一個指令。排隊中的任務可以 `cancel <task_id>`（不扣款）：程式先查狀態，只取消還在排隊的；在跑的不能取消。MiniMax 用同一個動作刪除已做完任務的紀錄，刪了片子就拿不回來，所以做完的會先叫你取回，確定不要才加 `--delete-record`。
    送出前 `meta.json` 先記 `"status": "submitting"`（程式在送出途中被中斷也會留下這個標記）。送出時逾時、連線中斷、TLS 錯誤、回 HTTP 408 或 5xx、回 2xx 卻不是 JSON 或沒有 task_id，都表示不知道雲端有沒有收下：`meta.json` 改記 `"status": "submit-unknown"` 並 **exit 7**（這時不知道有沒有任務；exit 5 是確定有），不重試。錯誤碼是伺服器端問題（1000、1001、1024、1033、2064 等），或 HTTP 200 帶著明確拒收（1002、1004、1008、1026、2013、2049）以外的錯誤碼，也算不明；回應裡有 task_id 就一律當成已建立。同一個 `--out` 之後的 `run`／`regen --yes`，遇到這兩種標記，或已經有 task_id 卻還沒下載、任務也沒失敗或取消的，都會拒送（exit 1），`meta.json` 讀不出內容時也一樣；兩個程序同時送同一個資料夾，只有一個會送出（鎖在這台電腦，擋不住另一台）；先到 MiniMax 後台查任務清單或等幾分鐘，再用 `status <task_id> --download --out <資料夾>`：片子取回、或任務是失敗／取消時標記才清掉，任務還在跑時保留（2026-12-21 起）。型號、解析度、秒數或建立時間和這次送出對不上的任務會被拒絕，不能拿來抵；拿不準時換一個 `--out` 先取回來看，不要移走原資料夾的 `meta.json`。後台確定沒有任務時照訊息做：資料夾裡有上一次的片子，就先把現在的 `meta.json` 移到別處，再把 `_prev/<時間>/` 的 `meta.json` 與 `prompt.txt` 複製回來。只有連線被拒、網域查不到、憑證驗證失敗（確定沒送出）與 MiniMax 自己拒收（4xx，限速 429 會自動重試）照一般失敗 exit 1。
 
@@ -14713,7 +14713,13 @@ def way_out(out: Path, meta: dict) -> str:
     """What to do once it is sure that the send left no task: the clip still here gets its own record and prompt back."""
     kept = out / str(meta.get("previous") or "_prev/none")
     back = [name for name in ("meta.json", "prompt.txt") if (kept / name).exists()]
-    aside = ["meta.json"] + (["prompt.txt"] if kept.is_dir() and "prompt.txt" not in back and "prompt" in meta else [])
+    theirs = False
+    with contextlib.suppress(OSError):   # this only words a message
+        now = content_of(out / "prompt.txt")
+        left = str(meta["prompt"]).encode("utf-8") if "prompt" in meta else content_of(kept / "prompt.txt")
+        theirs = now is not None and left is not None and plain(now) != plain(left)
+    aside = ["meta.json"] + (["prompt.txt"] if kept.is_dir() and
+                             (theirs or ("prompt" in meta and "prompt.txt" not in back)) else [])
     return (f"才把 {out} 裡現在的 {'、'.join(aside)} 移到別處" +
             (f"，再把 {kept} 裡的 {'、'.join(back)} 複製回來（資料夾裡的片子是那一次的）" if back else "") + "，然後重新估價")
 
@@ -14747,18 +14753,29 @@ def send_unknown(out: Path, meta: dict, why: str, detail: dict) -> int:
     return EXIT_SUBMIT_UNKNOWN
 
 
+def prompt_back(out: Path, kept: Path, prompt: str) -> bool:
+    """The earlier clip gets its own prompt.txt back, unless somebody changed the file while the request was out. Then
+    theirs stays, the clip's own one is kept in _prev/, and the answer is False."""
+    old, now = (kept / "prompt.txt").read_bytes(), content_of(out / "prompt.txt")
+    if now is not None and plain(now) not in (plain(old), plain(prompt.encode("utf-8"))):
+        print(f"prompt.txt 在送出途中有人改過，沒有動它；送出前的那一份在 {kept / 'prompt.txt'}。", file=sys.stderr)
+        return False
+    put(out / "prompt.txt", old, last_resort=True)
+    return True
+
+
 def send_failed(out: Path, meta: dict, message: str, detail: dict, kept: Path | None = None) -> int:
     """Nothing was made: the folder goes back to the earlier clip's record (with the reason added), if there was one."""
     print(message, file=sys.stderr)
-    before, stuck, prompt = read_meta(kept) if kept else None, None, meta.get("prompt")
+    before, stuck, prompt, all_back = read_meta(kept) if kept else None, None, meta.get("prompt"), True
     if kept and prompt is not None:
         detail = {**detail, "prompt": prompt}
     for copy in (kept.glob("*.mp4") if kept else ()):
         with contextlib.suppress(OSError):
             copy.unlink()   # the clip never left its place; its copy only takes the room a full disk needs now
     try:
-        if kept and "prompt" in meta and (kept / "prompt.txt").exists():
-            put(out / "prompt.txt", (kept / "prompt.txt").read_bytes(), last_resort=True)
+        if kept and prompt is not None and (kept / "prompt.txt").exists():
+            all_back = prompt_back(out, kept, prompt)
     except OSError as e:
         stuck = e
     try:
@@ -14780,7 +14797,7 @@ def send_failed(out: Path, meta: dict, message: str, detail: dict, kept: Path | 
         print(f"（MiniMax 沒有收下這次的請求，但資料夾沒能全部恢復原狀：{stuck}。" + (f"原本的紀錄在 {kept}。）" if kept else "）"),
               file=sys.stderr)
         return 1
-    if kept:
+    if kept and all_back:
         drop_kept(kept)
     return 1
 
@@ -14788,6 +14805,7 @@ def send_failed(out: Path, meta: dict, message: str, detail: dict, kept: Path | 
 def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Path, meta: dict,
            args: argparse.Namespace, name: str, prompt: str | None = None, seen: bytes | None | bool = False) -> int:
     """`seen`: meta.json when this run decided that it may send (record_bytes); False = not looked at."""
+    was = vars(args).get("prompt_was", content_of(out / "prompt.txt"))   # before the uploads, which may take minutes
     key = need_key()
     for m in media:
         m.resolve(key)
@@ -14802,17 +14820,29 @@ def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Pat
                   file=sys.stderr)
             return 1
         last = left_half(out)   # the clip here is kept with its own prompt.txt, not that of the task that failed
+        found = content_of(out / "prompt.txt")
         if last and not restore_previous(out, last):
             print("沒有送出：先讓資料夾寫得進去，再跑一次。", file=sys.stderr)
             return 1
+        if last:   # what restore_previous changed right here is nobody else's change; what it left alone is
+            now = content_of(out / "prompt.txt")
+            was = now if found == was or now != found else content_of(out / str(last["previous"]) / "prompt.txt")
         before, kept = record_bytes(out), keep_previous(out, name)
         try:
             if kept:
                 meta["previous"] = f"_prev/{kept.name}"
                 print(f"資料夾裡上一次的片子與紀錄先複製到 {kept}", flush=True)
+                if content_of(kept / "prompt.txt") != was:   # changed meanwhile: with the clip goes what was there before
+                    if was is None:
+                        (kept / "prompt.txt").unlink()
+                    else:
+                        put(kept / "prompt.txt", was)
             if prompt is not None:
                 meta["prompt"] = prompt
-                put(out / "prompt.txt", prompt)
+                if content_of(out / "prompt.txt") == was:
+                    put(out / "prompt.txt", prompt)
+                else:
+                    print(f"prompt.txt 在準備送出時有人改過，沒有動它；這次送出的提示詞記在 {out / 'meta.json'}。", flush=True)
             meta["status"] = SUBMITTING
             meta["submitting_since"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")   # with its zone
             write_meta(out, meta)   # the last thing before the POST: whatever failed until here was not sent
@@ -14822,12 +14852,13 @@ def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Pat
                     (out / "meta.json").unlink(missing_ok=True)
                 else:
                     put(out / "meta.json", before, last_resort=True)
-                if kept and (kept / "prompt.txt").exists():
-                    put(out / "prompt.txt", (kept / "prompt.txt").read_bytes(), last_resort=True)
+                all_back = True
+                if kept and prompt is not None and (kept / "prompt.txt").exists():
+                    all_back = prompt_back(out, kept, prompt)
                 elif kept and prompt is not None and has_clip(out) and \
                         content_of(out / "prompt.txt") == content_of(out / NEXT_PROMPT) == prompt.encode("utf-8"):
                     (out / "prompt.txt").unlink()   # there was none; the priced one is still in prompt.next.txt
-                if kept:
+                if kept and all_back:
                     drop_kept(kept)
             raise
     args.posted = True
@@ -14944,6 +14975,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not text:
         raise SystemExit("缺少提示詞：用 --prompt、--prompt-file 或 --shot。")
     out = Path(args.out).expanduser().resolve()
+    if args.yes and not args.dry_run:
+        args.prompt_was = content_of(out / "prompt.txt")   # to notice a change made while this run is busy
     problems, more = validate(args.model, args.resolution, duration, args.ratio, media)
     notes += more
     cost = None if unpriceable(args.model, args.resolution, duration) else \
@@ -26984,6 +27017,149 @@ class PaidClipTests(unittest.TestCase):
         code, printed = self.cli("regen", "--base-video", self.out / "clip.mp4", "--prompt-file", "~draft.txt", "--duration", 5,
                                  "--out", self.out)
         self.assertEqual(code, minimax_h3.EXIT_NEEDS_CONFIRM, printed)
+
+    # -------------------------------------------------- prompt.txt changed by somebody while the request is out
+    def edit_prompt(self, *_, **__):
+        (self.out / "prompt.txt").write_text("我剛改的", encoding="utf-8")
+
+    def prompt_now(self):
+        return (self.out / "prompt.txt").read_text(encoding="utf-8")
+
+    def test_a_prompt_changed_while_a_refused_send_is_out_stays(self):
+        def refused(server):
+            server.post = (422, {"error": {"message": "no (1026)"}})
+            server.on_post = self.edit_prompt
+
+        def unreachable(server):
+            def api(method, *a, **k):
+                self.edit_prompt()
+                raise minimax_h3.urllib.error.URLError(ConnectionRefusedError(61, "refused"))
+            patch = mock.patch.object(minimax_h3, "api", side_effect=api)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+        for how in (refused, unreachable):
+            with self.subTest(how=how.__name__):
+                shutil.rmtree(self.out, True)
+                self.on_record()
+                how(self.server)
+                code, printed = self.run_cli("--yes")
+                self.assertEqual((code, self.prompt_now()), (1, "我剛改的"), printed)
+                self.assertIn("有人改過，沒有動它", printed)
+                self.assertEqual((self.meta()["task_id"], self.meta()["last_send_error"]["prompt"]), ("T-OLD", "第二版"))
+                self.assertEqual([p.read_text(encoding="utf-8") for p in (self.out / "_prev").glob("*/prompt.txt")], ["第一版"],
+                                 "the clip's own prompt is still there")
+                self.assertIsNone(minimax_h3.earlier_send(self.out))
+
+    def test_a_refusal_without_a_change_still_leaves_nothing_behind(self):
+        self.on_record()
+        self.server.post = (422, {"error": {"message": "no (1026)"}})
+        code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.prompt_now(), (self.out / "_prev").exists()), (1, "第一版", False), printed)
+        self.assertNotIn("有人改過", printed)
+
+    def test_a_prompt_changed_during_the_uploads_stays_and_the_right_one_is_sent(self):
+        frame = self.root / "f.png"
+        frame.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + (512).to_bytes(4, "big") * 2 + b"\0" * 64)
+        real = minimax_h3.Media.resolve
+
+        def resolve(media, key):
+            real(media, key)
+            self.edit_prompt()
+
+        for start in (self.on_record, lambda: self.run_cli(prompt="第二版"), lambda: None):
+            for queries in (["done"], ["failed"]):
+                shutil.rmtree(self.out, True)
+                start()
+                self.out.mkdir(exist_ok=True)
+                self.server.queries = queries
+                with mock.patch.object(minimax_h3.Media, "resolve", resolve):
+                    code, printed = self.run_cli("--first-frame", frame, "--yes")
+                self.assertEqual((code, self.prompt_now()), (int(queries == ["failed"]), "我剛改的"), printed)
+                self.assertEqual(self.server.posts[-1]["content"][0]["text"], "第二版")
+                self.assertIn("第二版", json.dumps(self.meta(), ensure_ascii=False))
+                self.assertIn("沒有動它", printed)
+                if start == self.on_record:
+                    self.assertEqual([p.read_text(encoding="utf-8") for p in (self.out / "_prev").glob("*/prompt.txt")],
+                                     ["第一版"], "the old clip is kept with what was there before")
+
+    def test_a_prompt_changed_before_a_failure_that_sent_nothing_stays(self):
+        real = minimax_h3.write_meta
+
+        def broken(out, meta, last_resort=False):
+            self.edit_prompt()
+            raise OSError(28, "No space left on device")
+
+        for argv in (["run", "--prompt", "第二版"], ["regen", "--base-video", self.out / "clip.mp4", "--prompt", "第一版", "--duration", 5]):
+            with self.subTest(argv[0]):
+                shutil.rmtree(self.out, True)
+                self.on_record()
+                with mock.patch.object(minimax_h3, "write_meta", side_effect=broken):
+                    code, printed = self.cli(*argv, "--out", self.out, "--yes", "--poll", 0)
+                self.assertEqual((code, self.server.posts, self.prompt_now()), (1, [], "我剛改的"), printed)
+                self.assertEqual(self.meta()["task_id"], "T-OLD")
+        self.assertIs(minimax_h3.write_meta, real)
+
+    def test_putting_the_folder_right_is_not_taken_for_somebodys_change(self):
+        for broken in ("prompt.next.txt", "prompt.txt", "meta.json"):
+            with self.subTest(broken=broken):
+                self.cut_short(broken)
+                code, printed = self.run_cli("--yes", prompt="第三版")
+                self.assertEqual((code, self.sent_text(), self.prompt_now()), (0, "第三版", "第三版"), printed)
+                self.assertNotIn("有人改過", printed)
+                self.assertEqual(self.regen_clip("--yes")[0], 0)
+                self.cut_short(broken)
+                for _ in range(2):   # the file in the folder, sent twice: the same words both times
+                    text = self.prompt_now()
+                    code, printed = self.cli("run", "--prompt-file", self.out / "prompt.txt", "--out", self.out, "--yes", "--poll", 0)
+                    self.assertEqual((code, self.sent_text(), self.prompt_now()), (0, text, text), printed)
+
+    def test_a_change_during_the_uploads_right_after_putting_the_folder_right_stays(self):
+        frame = self.root / "f.png"
+        frame.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + (512).to_bytes(4, "big") * 2 + b"\0" * 64)
+        real = minimax_h3.Media.resolve
+
+        def resolve(media, key):
+            real(media, key)
+            self.edit_prompt()
+
+        self.cut_short("prompt.next.txt")
+        with mock.patch.object(minimax_h3.Media, "resolve", resolve):
+            code, printed = self.run_cli("--first-frame", frame, "--yes", prompt="第三版")
+        self.assertEqual((code, self.sent_text(), self.prompt_now()), (0, "第三版", "我剛改的"), printed)
+        kept = self.out / self.meta()["previous"]
+        self.assertEqual((kept / "prompt.txt").read_text(encoding="utf-8"), "第一版", "the old clip with its own words")
+
+        def saved_again(media, key):   # an editor that only adds a line end
+            real(media, key)
+            (self.out / "prompt.txt").write_text(self.prompt_now() + "\n", encoding="utf-8")
+
+        self.cut_short("prompt.next.txt")
+        with mock.patch.object(minimax_h3.Media, "resolve", saved_again):
+            code, printed = self.run_cli("--first-frame", frame, "--yes", prompt="第三版")
+        self.assertEqual((code, self.sent_text(), self.prompt_now()), (0, "第三版", "第三版"), printed)
+
+    def test_the_way_out_does_not_write_over_a_change(self):
+        self.on_record()
+        self.server.post = (502, b"bad gateway")
+        self.assertIn("現在的 meta.json 移到別處", self.run_cli("--yes")[1])
+        shutil.rmtree(self.out)
+        self.on_record()
+        self.server.on_post = self.edit_prompt
+        self.assertIn("現在的 meta.json、prompt.txt 移到別處", self.run_cli("--yes")[1])
+        self.assertEqual(self.prompt_now(), "我剛改的")
+        for change, words in ((lambda: None, "現在的 meta.json 移到別處"), (self.edit_prompt, "現在的 meta.json、prompt.txt 移到別處")):
+            shutil.rmtree(self.out)
+            self.on_record()
+            self.server.on_post = change
+            self.assertIn(words, self.regen_clip("--yes")[1])
+
+    def test_pricing_does_not_need_to_read_the_old_prompt(self):
+        self.on_record()
+        os.chmod(self.out / "prompt.txt", 0)
+        self.addCleanup(lambda: (self.out / "prompt.txt").exists() and os.chmod(self.out / "prompt.txt", 0o600))
+        self.assertEqual(self.run_cli("--dry-run")[0], 0)
+        self.assertEqual(self.run_cli()[0], minimax_h3.EXIT_NEEDS_CONFIRM)
 
 
 if __name__ == "__main__":

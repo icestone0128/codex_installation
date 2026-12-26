@@ -13,7 +13,7 @@
 - **收工流程**：`shutdown-sync` 有第 10a 步清理與第 10b 步接手其他 Agent 已完成的工作（12-13 起）。
 - **安全防線**：Claude 與 Codex 的第二層危險指令 hook 都管清空檔案、`git clean` 與改寫歷史，兩台都已信任（`GUARDRAILS_RESULT=ok`）；AntiGravity 用共用 hook `arry-guardrails`；deid 讀檔 hook 三個 Agent 都已註冊（含 Claude、AntiGravity 的 MCP）；機密掃描 `commit_secret_scan.py` 是共用 commit hook。
 - **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本；12-20 Air 10:11 跑 `git status` 留下的舊 index 晚兩個多小時才同步到 Mac mini，蓋掉 10:22 的修正，12:47 再用 `git read-tree HEAD` 重建）。
-- **技能現況重點**：deid 0.8.7（表格讀取的改進，12-22 凌晨）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.8；media-asset-kit 0.36.1 有三個素材庫，清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`；同一台電腦可以平行收素材，兩台不要同時收；video-tool-evaluation 0.4.2 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
+- **技能現況重點**：deid 0.8.7（表格讀取的改進，12-22 凌晨）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.8；media-asset-kit 0.36.2 有三個素材庫，清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`；同一台電腦可以平行收素材，兩台不要同時收；video-tool-evaluation 0.4.2 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
 - **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2，旁白從 Breeze Blue 起跑。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起合成失敗（見 Next action）。唱詞歌要付費 Suno，尚無 Kie key。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
 - **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕），doc-to-md 1.10.4 已部署到這台。
 - **雲端與帳號**：Firestore `codex-4e80b` deny-all（本 repo `firebase use codex-4e80b`，firebase-tools 16 起要 Node 22 以上）；`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域（未確認）。Supabase MCP 三個 Agent 唯讀連通；Google Flow 用專用 Chrome 設定檔（本機埠 9334）；nlm 用 protected 模式（每週更新換了 Python 後要本人按一次鑰匙圈）；Colab 免費單元一直是 0。
@@ -24,7 +24,7 @@
 
 ## Next action
 
-- **下輪接著做（週一 mathruffian）**：`yaml-image-deck` 的 `validate_spec.py` 沒寫 `output_mode` 也過，和 `soil-image-deck` 不一致；`soil-general-deck` 要 Codex 用 Presentations 建檔，`soil-image-deck` 因為會上傳雲端而禁用，建議統一成本機建檔。
+- **12-26 下午 Arry 指示提前修完**：原本排週一的兩個簡報技能（`yaml-image-deck` 規格檢查、`soil-general-deck` 本機建檔）與 `minimax_h3.py` 的提示詞問題都已完成，週一 mathruffian 那輪不用再做。已自動決定：使用者當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
 - **12-26 自我檢查已自動決定**（要改請說，下一輪不重問；完整清單在 `100_Todo/archive/技能自我檢查/20261226/` 各報告〈已自動決定〉）：
   - 檢查程式共同原則：只有確定錯的才擋，推測的只提醒，並以改之前的版本當底線（另一個選項：一律擋，正常內容會被誤擋）。用在 `landing-page` 的 `check_page.py`、圖卡計畫驗證器、NotebookLM 框架與 YAML 檢查。
   - `image-generator`：參考圖超過 5 張、`--shape` 與 `--size` 方向相反、任務資料夾有確認紀錄、正式圖（`assets/images/`）卻沒加 `--approval`，都停下（另一個選項：只警告）；圖畫好卻存不進去用新的結束碼 5、不叫人換引擎。
@@ -126,4 +126,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-26，Claude Code（Opus 5.6，週六排程），device=Mac-mini：改過的 22 個技能測試全過（media-asset-kit 581，下午修 `minimax_h3.py` 後 669、code-animation-video 416、cross-device-sync 335、local-ai-short-film 251、image-generator 99、pdf 87、landing-page 63 等，commit 掃描 468）；本機元件 11 個更新並試做，`film_mac.py check` 兩種都可以，做好的對決片在複本上五關同時重跑、原片雜湊不變；真的 vault 唯讀跑明天 06:00 的情境是 W52、`fresh`；LazyPack `64 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；技能衛生掃描 103 個 0 error。
+- 2026-12-26，Claude Code（Opus 5.6，週六排程），device=Mac-mini：改過的 22 個技能測試全過（media-asset-kit 581，下午修 `minimax_h3.py` 後 677、code-animation-video 416、cross-device-sync 335、local-ai-short-film 251、image-generator 99、pdf 87、landing-page 63 等，commit 掃描 468）；本機元件 11 個更新並試做，`film_mac.py check` 兩種都可以，做好的對決片在複本上五關同時重跑、原片雜湊不變；真的 vault 唯讀跑明天 06:00 的情境是 W52、`fresh`；LazyPack `64 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；技能衛生掃描 103 個 0 error。

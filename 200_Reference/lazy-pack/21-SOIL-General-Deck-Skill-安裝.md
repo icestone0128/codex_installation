@@ -150,7 +150,7 @@ metadata:
 2. **寫規格並驗證**（單一 PPTX 也做）：複製 `assets/soil-core-template.yaml` 成 `<slug>.soil.yaml`，跑 `python3 scripts/validate_core.py --spec <slug>.soil.yaml`。版型與頁面結構只用 `references/soil-deck-core.md` 的共用清單；WARN 的頁型單調要修或說明。
 3. **先做視覺**：幾何圖照 `references/geometry.md` 渲染並逐張看過；AI 圖照 `references/visual-assets.md` 生成、逐張驗收，旁邊寫好 `.ai.json`，並登記進 `assets.yaml`。收費課程不用本機 Qwen 圖。生圖不能用而使用者不同意換引擎時，先做沒有 AI 圖的可編輯版並附待補圖清單。
 4. **黃金樣張**：先做封面加一頁代表性內容頁，渲染後自審（版面、字級、配色、圖文關係）。自審就好、不等使用者核准；修好樣式再做全份，渲染圖留著交付時一起給使用者看。
-5. **建檔**：Codex 有 Presentations 時用它；Claude 有 `pptx` 技能時照它的作法；其餘用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型（`references/layout-recipes.md`〈python-pptx 的中文字型〉）。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。
+5. **建檔**：三個 Agent 一律在本機建檔，成品留在專案。Claude 有 `pptx` 技能時照它的作法；其餘（含 Codex）用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型（`references/layout-recipes.md`〈python-pptx 的中文字型〉）。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。不用 Codex 的 Presentations 外掛：它預設把簡報放到雲端並回傳連結，內容會上傳；使用者當次點名要用時，先說明會上傳，同意才用。
 6. **驗收**：照 `references/validation.md`：內容正確性寫進 `content_checks` 並跑 `validate_core.py --final`、`check_pptx.py`、渲染逐頁看、新鮮眼光審查、教學定稿檢查。失敗的頁選擇性修正後重新渲染。
 7. **交付回報**：照 `references/validation.md` 第 6 節。
 
@@ -207,9 +207,9 @@ metadata:
 ## Agent Execution Notes
 
 - Shared steps：三個 Agent 都用 `{{SYNC_ROOT}}/skills/soil-general-deck/` 的同一份 SOIL 規格、PPTX 契約、圖片清單、`image-generator` 的 AI 圖紀錄工具、驗證腳本與驗收清單。腳本用 `python3`（規格驗證）與 `python-tools-python`（`check_pptx.py`，需要 python-pptx）。
-- Codex adapter：用原生生圖與 Presentations；新鮮眼光審查用 `codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -i <頁圖…> "<審查清單>"` 開一個新的非互動執行。
+- Codex adapter：用原生生圖；建檔用本機 python-pptx、轉圖用本機 LibreOffice，不用 Presentations 外掛；新鮮眼光審查用 `codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -i <頁圖…> "<審查清單>"` 開一個新的非互動執行。
 - Claude adapter：生圖走 `image-generator` 的共用路線；建檔照 `pptx` 技能，沒有時用 python-pptx；新鮮眼光審查用子代理，只給頁圖路徑與清單。
-- AntiGravity adapter：用原生生圖與簡報工具（有的話），否則走共用生圖路線與 python-pptx；新鮮眼光審查用新的 `agy -p` 執行，提示裡給頁圖路徑與清單。
+- AntiGravity adapter：用原生生圖，沒有時走共用生圖路線；建檔用本機 python-pptx，不用會上傳的簡報工具；新鮮眼光審查用新的 `agy -p` 執行，提示裡給頁圖路徑與清單。
 - Fallback：只有精確數學與幾何圖用確定性的 SVG／Python；點陣插圖照 `image-generator`。沒有子代理能力時照 `references/validation.md` 第 4 節。
 - Verification：三個 Agent 跑同樣的 `validate_core.py --final`、`check_pptx.py`、逐頁渲染與教學定稿檢查。
 - AGENTS.md 保持乾淨；使用者要求專案同步時，進度與簡報筆記寫到 Obsidian。
@@ -296,7 +296,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/references/core-cont
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/core-contract.md" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_REFERENCES_CORE_CONTRACT_MD_180C8078BD'
 # 共用教學規格與來源追溯
 
-每份簡報（就算只輸出 PPTX）都把教學判斷寫成 `<slug>.soil.yaml`：複製 `assets/soil-core-template.yaml` 再填。它是工作檔，不取代 Presentations 或 python-pptx 的建檔方式；之後要轉 HTML 或圖像版時，直接拿這份交接，不必重做概念定位。
+每份簡報（就算只輸出 PPTX）都把教學判斷寫成 `<slug>.soil.yaml`：複製 `assets/soil-core-template.yaml` 再填。它是工作檔，不取代 python-pptx 或 `pptx` 技能的建檔方式；之後要轉 HTML 或圖像版時，直接拿這份交接，不必重做概念定位。
 
 用已具 PyYAML 的共享 Python 跑 `scripts/validate_core.py --spec <專案規格.yaml>`，相對路徑以技能資料夾為準。驗證器接受完整 mapping 或舊版逐頁 list；`visual` 字串或物件、較新的 `visual_intent` 都可以；它不轉寫檔案。
 
@@ -521,7 +521,7 @@ def set_font(run, name):
         anchor = element
 ```
 
-`check_pptx.py` 會照版面配置區、母片與佈景主題推出每段中文實際用的字型並列出來；中文或日文字型（本機 `fc-list :lang=zh`／`:lang=ja` 認得，或名稱清單認得，本機沒裝也算；同一字型的中英文名稱算同一個）只寫在西文字型、文字與段落和文字框都沒寫東亞字型、實際卻會換成別的字型時報錯，推不出來時印 WARN；明寫了東亞字型就照作者的選擇；西文字型配佈景主題的中文字型只列出、不報錯。Codex 的 Presentations 與 PptxGenJS 的 `fontFace` 會同時寫三種字型，不受影響。
+`check_pptx.py` 會照版面配置區、母片與佈景主題推出每段中文實際用的字型並列出來；中文或日文字型（本機 `fc-list :lang=zh`／`:lang=ja` 認得，或名稱清單認得，本機沒裝也算；同一字型的中英文名稱算同一個）只寫在西文字型、文字與段落和文字框都沒寫東亞字型、實際卻會換成別的字型時報錯，推不出來時印 WARN；明寫了東亞字型就照作者的選擇；西文字型配佈景主題的中文字型只列出、不報錯。PptxGenJS 的 `fontFace` 會同時寫三種字型，不受影響。
 
 ## PowerPoint 裡的數學式
 
@@ -848,7 +848,7 @@ soffice --headless --convert-to pdf --outdir render/ deck.pptx
 pdftoppm -png -r 110 render/deck.pdf render/slide
 ```
 
-也可以用 Codex 的 Presentations 或 Claude 的 pptx 技能內建的渲染。逐頁看：
+Claude 也可以用 `pptx` 技能內建的本機渲染；Codex 照上面的指令，不用 Presentations 外掛轉圖（內容會上傳）。Codex 在 `workspace-write` 沙盒裡跑 `soffice` 會回報 `Unspecified Application Error`：請使用者核准這一個指令在沙盒外跑，不能核准就回報「沒有轉圖驗證」，不拿自己畫的預覽圖代替。逐頁看：
 
 - 標題沒被切掉；文字框不重疊、不溢出。
 - 中文字型正確；數學記號看得清楚。

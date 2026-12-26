@@ -47,7 +47,7 @@ test -f "{{SYNC_ROOT}}/skills/playwright/SKILL.md" && echo "playwright skill ok"
 - PDF：讀取、摘要、檢查與引用 PDF 內容。此項搭配上方必裝的 `pdf` skill 使用。
 - Documents：Word / docx 文件處理。
 - Spreadsheets：xlsx / csv / Sheets 類任務。
-- Presentations：PowerPoint / Slides 類任務。
+- Presentations：PowerPoint / Slides 類任務。它預設把簡報放到雲端並回傳連結；本懶人包的簡報 skills（Items 07、20、21、38）一律在本機建檔，不靠它。
 
 ## 建議確認的系統 Skills
 

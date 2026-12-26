@@ -202,7 +202,7 @@ description: "觸發：YAML 圖像簡報、NotebookLM／Gemini Notebook 風格�
 
 | 欄位（`deck.`） | 可選值 | 預設 |
 | :-- | :-- | :-- |
-| `output_mode` | `baked`、`plate` | 依需求（見〈兩種輸出〉） |
+| `output_mode` | `baked`、`plate` | 沒有預設、一定要寫（見〈兩種輸出〉） |
 | `planning_mode` | `quick`、`yaml_spec` | `yaml_spec` |
 | `generation_strategy` | `sequential`、`subagents` | `sequential`；使用者明確要求平行、環境也允許才用 `subagents` |
 | `style_lock` | `none`、`golden_sample` | `golden_sample` |
@@ -248,7 +248,7 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 1. 定下溝通任務、受眾、核心結論與頁數。
 2. 從 `assets/spec-template.yaml` 建立或整理 `spec.yaml`。
 3. 每頁指定語意關係與固定的 `layout.id`（先讀 `references/layout-library.md`）。
-4. 跑 `validate_spec.py`，要 `VALID` 才生圖。這一步與第 9 步都是必跑的檢查，不是選用。
+4. 跑 `validate_spec.py`，要 `VALID` 才生圖（沒寫 `output_mode`，或 `baked` 的頁帶著 `overlay_blocks`，都不會過）。這一步與第 9 步都是必跑的檢查，不是選用。
 5. 每頁提示詞照這個順序組：畫布與 safe area、版型、畫面內容、逐字文字、共用風格、字體、參考圖、排除條件（`references/prompting.md`）。
 6. 先生一張有代表性的內容頁，驗收後當黃金樣張，路徑寫進 `design_system.style_reference`。
 7. 其餘頁一頁一次生圖，每次都把樣張當參考圖送進引擎（見〈黃金樣張〉）。使用者明確要求平行時讀 `references/subagent-batching.md`，
@@ -491,7 +491,7 @@ cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/schema.md" <<'AGENT_LAZYP
 
 ```yaml
 schema_version: "yaml_image_deck_v1"
-deck: {}
+deck: {output_mode: "baked"}   # 或 plate
 canvas: {}
 design_system: {}
 layout_router: {}
@@ -514,7 +514,7 @@ validation: {}
 
 - 頁碼從 1 連續；`output` 的檔名不可重複，打包與檢查都靠它對應頁面。
 - 生圖提示詞裡的位置一律用百分比版位。PowerPoint 英吋座標只出現在 plate 模式每頁的 `overlay_blocks`，
-  欄位定義見 `soil-image-deck/references/plate-overlay.md`；`output_mode: plate` 時每頁都要有非空的 `overlay_blocks`。
+  欄位定義見 `soil-image-deck/references/plate-overlay.md`；`output_mode` 一定要寫：`plate` 時每頁都要有非空的 `overlay_blocks`，`baked` 的頁不能有（打包會停）。
 - 選用：`speaker_only`（講稿，打包時寫進備忘稿）、`rhythm_policy.max_same_layout_in_row`（同版型連續上限，預設 2）。
 - 鍵名與列舉值用英文；內容可以用受眾的語言。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_SCHEMA_MD_A0DB303F38
@@ -576,6 +576,13 @@ Local changes (2026-11-28; no longer byte-identical, merge upstream updates by h
 - no layout may repeat more than twice in a row (rhythm_policy.max_same_layout_in_row overrides);
 - output_mode plate needs a non-empty overlay_blocks list on every slide
   (soil-image-deck's pack_pptx.py --mode plate --check-only checks the blocks themselves).
+Local changes (2026-12-26, the same rules and words as soil-image-deck's validator):
+- deck.output_mode must be written, and deck must be a non-empty mapping: a spec without it used to be VALID, though
+  nothing says whether the text is drawn into the images or laid on top;
+- baked pages may not carry overlay_blocks (pack_pptx.py refuses them after every image is made);
+- a section, slide, page, layout or slide_count of the wrong type is an error, not a traceback;
+- what pack_pptx.py would only refuse once every image is made is refused here: another schema_version, an output that
+  is empty, not text or not an image file, a layout without an id.
 """
 import argparse
 from pathlib import Path
@@ -593,12 +600,23 @@ ALLOWED_LAYOUTS = {
     "relationship_map", "data_focus", "summary_three", "action_next_step",
     "section_divider",
 }
+SCHEMA_VERSION = "yaml_image_deck_v1"
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}   # what verify_images.py and pack_pptx.py look for
 DECK_ENUMS = {
     "output_mode": {"baked", "plate"},
     "planning_mode": {"quick", "yaml_spec"},
     "generation_strategy": {"sequential", "subagents"},
     "style_lock": {"none", "golden_sample"},
 }
+
+
+def section(data, key, errors, where="root"):
+    """data[key] as a mapping; {} when it is missing or empty, and an error when it is something else."""
+    value = data.get(key) if isinstance(data, dict) else None
+    if value is None or isinstance(value, dict):
+        return value or {}
+    errors.append(f"{where}: {key} must be a mapping, not {type(value).__name__}")
+    return {}
 
 
 def require(mapping, key, where, errors):
@@ -616,6 +634,16 @@ def main(argv=None):
 
     for key in ("schema_version", "deck", "canvas", "design_system", "layout_router", "slides", "validation"):
         require(data, key, "root", errors)
+    deck = section(data, "deck", errors)
+    design = section(data, "design_system", errors)
+    typography = section(design, "typography", errors, "design_system")
+    rhythm = section(data, "rhythm_policy", errors)
+    if isinstance(data, dict) and "schema_version" in data and data["schema_version"] != SCHEMA_VERSION:
+        errors.append(f"schema_version must be {SCHEMA_VERSION}, not {data['schema_version']!r}")
+    if isinstance(data, dict) and "deck" in data and data["deck"] in (None, {}):
+        errors.append("root: deck must be a non-empty mapping (output_mode and the other deck settings)")
+    if isinstance(data, dict) and "output_mode" not in deck:
+        errors.append("deck.output_mode is required: baked (text drawn into the image) or plate (editable text on top)")
 
     slides = data.get("slides", []) if isinstance(data, dict) else []
     if not isinstance(slides, list) or not slides:
@@ -625,32 +653,48 @@ def main(argv=None):
     pages = []
     for index, slide in enumerate(slides, 1):
         where = f"slides[{index}]"
+        if not isinstance(slide, dict):
+            errors.append(f"{where}: must be a mapping of page fields")
+            continue
         for key in ("page", "role", "core_point", "semantic_structure", "layout", "visible_text", "visual", "output"):
             require(slide, key, where, errors)
-        if isinstance(slide, dict):
-            pages.append(slide.get("page"))
-            layout_id = (slide.get("layout") or {}).get("id") if isinstance(slide.get("layout"), dict) else None
-            if layout_id and layout_id not in ALLOWED_LAYOUTS:
-                errors.append(f"{where}: unsupported layout id {layout_id}")
+        pages.append(slide.get("page"))
+        layout = slide.get("layout")
+        layout_id = layout.get("id") if isinstance(layout, dict) else None
+        if "layout" in slide and not isinstance(layout, dict):
+            errors.append(f"{where}: layout must be a mapping such as {{id: question_focus, variant: ...}}, not {layout!r}")
+        elif isinstance(layout, dict) and not layout_id:
+            errors.append(f"{where}: layout needs an id")
+        elif isinstance(layout, dict) and (not isinstance(layout_id, str) or layout_id not in ALLOWED_LAYOUTS):
+            errors.append(f"{where}: unsupported layout id {layout_id}")
+        output = slide.get("output")
+        if "output" in slide and (not isinstance(output, str) or not output.strip()):
+            errors.append(f"{where}: output must be a file path written as text, not {output!r}")
+        elif isinstance(output, str) and Path(output).suffix.lower() not in IMAGE_SUFFIXES:
+            errors.append(f"{where}: output {output!r} must be an image file ({', '.join(sorted(IMAGE_SUFFIXES))})")
 
-    if len(pages) != len(set(pages)):
+    try:
+        duplicate_pages = len(pages) != len(set(pages))
+    except TypeError:
+        duplicate_pages = False
+        errors.append("slides: page must be a number")
+    if duplicate_pages:
         errors.append("slides: duplicate page numbers")
     if pages and pages != list(range(1, len(pages) + 1)):
         errors.append("slides: page numbers must be sequential from 1")
 
-    expected = (data.get("deck") or {}).get("slide_count") if isinstance(data, dict) else None
-    if expected is not None and expected != len(slides):
+    expected = deck.get("slide_count")
+    if expected is not None and (isinstance(expected, bool) or not isinstance(expected, int)):
+        errors.append(f"deck.slide_count must be an integer, not {expected!r}")
+    elif expected is not None and expected != len(slides):
         errors.append(f"deck.slide_count={expected}, but slides has {len(slides)} entries")
 
-    font_feel = (((data.get("design_system") or {}).get("typography") or {}).get("font_feel", ""))
-    if not any(token in str(font_feel).lower() for token in ("圓", "round")):
+    if not any(token in str(typography.get("font_feel", "")).lower() for token in ("圓", "round")):
         errors.append("design_system.typography.font_feel must require rounded typography")
 
-    deck = (data.get("deck") or {}) if isinstance(data, dict) else {}
     for key, allowed in DECK_ENUMS.items():
-        if key in deck and deck[key] not in allowed:
+        if key in deck and (not isinstance(deck[key], str) or deck[key] not in allowed):
             errors.append(f"deck.{key} must be one of {', '.join(sorted(allowed))}")
-    design = (data.get("design_system") or {}) if isinstance(data, dict) else {}
     if deck.get("style_lock", "golden_sample") == "golden_sample" and not str(design.get("style_reference") or "").strip():
         errors.append("style_lock golden_sample needs design_system.style_reference (the approved sample's path)")
 
@@ -658,20 +702,25 @@ def main(argv=None):
     if len(names) != len(set(names)):
         errors.append("slides: output file names must be unique")
 
-    rhythm = (data.get("rhythm_policy") or {}) if isinstance(data, dict) else {}
     limit = rhythm.get("max_same_layout_in_row", 2)
-    if not isinstance(limit, int) or limit < 1:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         errors.append("rhythm_policy.max_same_layout_in_row must be a positive integer")
         limit = 2
     run, previous = 0, None
     for slide in slides:
         layout = slide.get("layout") if isinstance(slide, dict) else None
-        layout_id = layout.get("id") if isinstance(layout, dict) else None
+        layout_id = layout.get("id") if isinstance(layout, dict) and isinstance(layout.get("id"), str) else None
         run = run + 1 if layout_id is not None and layout_id == previous else 1
         previous = layout_id
-        if run > limit:
+        if run > limit:   # layout_id is not None here, so slide is a mapping
             errors.append(f"page {slide.get('page')}: layout {layout_id} repeats more than {limit} times in a row")
 
+    if deck.get("output_mode") == "baked":
+        for slide in slides:
+            if isinstance(slide, dict) and slide.get("overlay_blocks"):
+                errors.append(f"page {slide.get('page')}: baked pages cannot carry overlay_blocks (pack_pptx.py refuses "
+                              "them, that text would be lost); remove them, or switch the spec to plate and redraw "
+                              "text-free plates")
     if deck.get("output_mode") == "plate":
         for slide in slides:
             if isinstance(slide, dict) and (not isinstance(slide.get("overlay_blocks"), list) or not slide["overlay_blocks"]):
@@ -965,6 +1014,90 @@ class YamlDeckTests(unittest.TestCase):
         code, out = self.validate(spec)
         self.assertEqual(code, 1)
         self.assertIn("overlay_blocks", out)
+
+    # 2026-12-26: the same answers as soil-image-deck's validator
+    def test_output_mode_must_be_written(self):
+        def without(spec):
+            del spec["deck"]["output_mode"]
+
+        def overlay(spec):
+            for slide in spec["slides"]:
+                slide["overlay_blocks"] = [{"type": "title", "text": "標題", "x": 1, "y": 1, "w": 5, "h": 1}]
+
+        for change, words in (((without,), "deck.output_mode is required"),
+                              ((without, overlay), "deck.output_mode is required"),
+                              ((overlay,), "baked pages cannot carry overlay_blocks"),
+                              ((lambda spec: spec.update(deck=None),), "deck must be a non-empty mapping"),
+                              ((lambda spec: spec.update(deck={}),), "deck.output_mode is required")):
+            with self.subTest(words=words):
+                spec = copy.deepcopy(self.spec)
+                for one in change:
+                    one(spec)
+                code, out = self.validate(spec)
+                self.assertEqual(code, 1, out)
+                self.assertIn(words, out)
+
+    def test_only_the_page_that_carries_overlay_text_is_named(self):
+        for page in (1, 3):
+            spec = copy.deepcopy(self.spec)
+            spec["slides"][page - 1]["overlay_blocks"] = [{"type": "title", "text": "標題"}]
+            code, out = self.validate(spec)
+            self.assertEqual((code, out.count("baked pages cannot carry")), (1, 1), out)
+            self.assertIn(f"page {page}: baked", out)
+        spec = copy.deepcopy(self.spec)
+        for slide in spec["slides"]:
+            slide["overlay_blocks"] = []   # as the packer: nothing to lose
+        self.assertEqual(self.validate(spec)[0], 0)
+
+    def test_what_the_packer_refuses_is_refused_before_any_image_is_made(self):
+        def first(**fields):
+            return lambda spec: spec["slides"][0].update(fields)
+
+        for change, words in ((first(output=None), "output must be a file path"), (first(output=5), "output must be a file path"),
+                              (first(output=["a.png"]), "output must be a file path"), (first(output="  "), "output must be a file path"),
+                              (first(output="slides/images/page_01"), "must be an image file"),
+                              (first(layout="cover_hero"), "layout must be a mapping"), (first(layout={}), "layout needs an id"),
+                              (first(layout={"id": ["cover_hero"]}), "unsupported layout id"),
+                              (first(layout={"id": "no_such"}), "unsupported layout id"),
+                              (first(page=[1]), "page must be a number"), (first(page={"n": 1}), "page must be a number"),
+                              (lambda spec: spec.update(schema_version="v9"), "schema_version must be yaml_image_deck_v1"),
+                              (lambda spec: spec["deck"].update(slide_count="3"), "slide_count must be an integer"),
+                              (lambda spec: spec["slides"].__setitem__(1, "page two"), "slides[2]: must be a mapping")):
+            with self.subTest(words=words):
+                spec = copy.deepcopy(self.spec)
+                change(spec)
+                code, out = self.validate(spec)
+                self.assertEqual(code, 1, out)
+                self.assertIn(words, out)
+
+    def test_a_section_of_the_wrong_type_is_named(self):
+        for change, words in ((lambda s: s.update(deck="baked"), "deck must be a mapping, not str"),
+                              (lambda s: s["deck"].update(output_mode=["baked"]), "deck.output_mode must be one of"),
+                              (lambda s: s["deck"].update(output_mode=None), "deck.output_mode must be one of"),
+                              (lambda s: s.update(design_system=["x"]), "design_system must be a mapping, not list"),
+                              (lambda s: s["design_system"].update(typography="圓"), "typography must be a mapping"),
+                              (lambda s: s.update(rhythm_policy=2), "rhythm_policy must be a mapping, not int")):
+            with self.subTest(words=words):
+                spec = copy.deepcopy(self.spec)
+                change(spec)
+                code, out = self.validate(spec)
+                self.assertEqual(code, 1, out)
+                self.assertIn(words, out)
+        path = self.root / "list.yaml"
+        path.write_text("- not a spec\n", encoding="utf-8")
+        code, out = quiet(VALIDATE.main, ["--spec", str(path)])
+        self.assertEqual(code, 1)
+        self.assertIn("root: missing deck", out)
+
+    @unittest.skipUnless((SKILL.parent / "soil-image-deck/scripts/validate_spec.py").is_file(), "needs soil-image-deck next door")
+    def test_both_validators_say_the_same_about_output_mode(self):
+        theirs = (SKILL.parent / "soil-image-deck/scripts/validate_spec.py").read_text(encoding="utf-8")
+        mine = (SCRIPTS / "validate_spec.py").read_text(encoding="utf-8")
+        for words in ("deck.output_mode is required: baked (text drawn into the image) or plate (editable text on top)",
+                      "root: deck must be a non-empty mapping (output_mode and the other deck settings)",
+                      "baked pages cannot carry overlay_blocks (pack_pptx.py refuses "):
+            self.assertIn(words, theirs)
+            self.assertIn(words, mine)
 
     def test_repeated_layout_and_duplicate_output_fail(self):
         spec = copy.deepcopy(self.spec)

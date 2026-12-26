@@ -2766,8 +2766,9 @@ def main(argv=None):
     if baked:
         for slide in slides:
             if isinstance(slide, dict) and slide.get("overlay_blocks"):
-                errors.append(f"page {slide.get('page')}: baked pages cannot carry overlay_blocks (pack_pptx.py would drop "
-                              "that text); remove them, or switch the spec to plate and redraw text-free plates")
+                errors.append(f"page {slide.get('page')}: baked pages cannot carry overlay_blocks (pack_pptx.py refuses "
+                              "them, that text would be lost); remove them, or switch the spec to plate and redraw "
+                              "text-free plates")
 
     if deck.get("output_mode") == "plate":
         for slide in slides:
