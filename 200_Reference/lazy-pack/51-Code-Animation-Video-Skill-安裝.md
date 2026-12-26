@@ -213,7 +213,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.4"
+  version: "0.4.5"
   last-updated: "2026-12-26"
 ---
 
@@ -659,7 +659,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (no Suno plan needed; quote credits, `--yes` only after consent; the licence to publish or sell its songs is unconfirmed and the user carries that risk, so say so in the reason, and pick another source when a platform or client asks for proof of licence), otherwise, with a paid Suno plan (a free plan cannot download, so it counts as no Suno), the agent drives the Suno web Custom mode in the user's signed-in browser and downloads there (no other Suno relay services); without either, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
-| `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
+| `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT, and `sfx_extra.py`): offline, seeded sounds — UI and motion (`whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed), retro games, alerts and countdowns, everyday devices, drums, cartoon and film accents, weather beds; `sfx_synth.py list` names all of them — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
 | `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
@@ -1158,7 +1158,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.11.4"
+  version: "0.12.0"
   last-updated: "2026-12-26"
 ---
 
@@ -1293,7 +1293,7 @@ metadata:
 
 ## 檔案
 
-- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，擋哪些錯見 review-loop.md；剪接或燒字幕的片用 `--source <來源檔>`、直式用 `--portrait`；`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成點擊、彈出、whoosh、漸強與撞擊音效，單一音效或 JSON cue sheet，引擎在 `scripts/sfx_engine/`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，擋哪些錯見 review-loop.md；剪接或燒字幕的片用 `--source <來源檔>`、直式用 `--portrait`；`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成 49 種音效，單一音效或 JSON cue sheet：點擊、彈出、whoosh、漸強與撞擊在 `scripts/sfx_engine/`，復古遊戲、警示、日常物品、鼓、卡通與影片強調、天氣在 `scripts/sfx_extra.py`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
 - A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
 - B 模式：`audio_probe.py`（長度、靜音、能量段、拍點，以及強拍與 drop；`--print-beats` 直接產出 `--beats` 用的時間）、`lyrics_timeline.py`（歌詞或講稿對時間，字永遠用原稿）、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
@@ -4858,6 +4858,19 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
 **音效從哪裡來**（都在本機、免費、不上傳；依序選）：
 
 1. `scripts/sfx_synth.py`：程式當場合成，同樣的指令永遠產生同一個檔。介面點擊（`click`）、按鍵（`key`，一串打字用 cue sheet 的 `typing`）、彈出（`pop`）、短提示音（`blip`）、和弦鈴聲（`chime`）、轉場呼嘯（`whoosh`）、漸強（`riser`）與高潮撞擊（`impact`）都先用它。`sfx_synth.py list` 看每個音效的參數；`one <名稱> 參數=值 --out x.wav` 做一個；整支片的音效寫成 JSON cue sheet 用 `cues` 一次合成並把響度拉到 −14 LUFS，它印出的 `check_render_beats=` 直接交給 `check_render.py --beats`。有音高的音效（`blip`、`pop`、`chime`）頻率從片子的調裡挑。
+
+   2026-12-26 起另有 39 種（`scripts/sfx_extra.py`，本 skill 自己寫的），用法相同：
+
+   | 類別 | 名稱 |
+   | :-- | :-- |
+   | 復古遊戲 | `coin`、`laser`、`explosion`、`jump`、`powerup`、`powerdown`、`hurt`、`gameover` |
+   | 警示與倒數 | `buzzer`（答錯）、`alarm`、`siren`、`beep`（消音）、`countdown` |
+   | 日常物品 | `doorbell`、`phone_ring`、`cash_register`、`camera_shutter`、`clock_tick`、`heartbeat` |
+   | 鼓 | `kick`、`snare`、`hihat`、`clap`、`drumroll`（結尾前 0.4 秒落在重擊上） |
+   | 卡通與影片強調 | `sparkle`、`zap`、`glitch`、`static`、`tape_stop`、`rewind`、`sonar`、`boing`、`slide_whistle` |
+   | 水與天氣 | `bubble`、`water_drop`、`wind`、`rain`、`thunder`、`fire`（後四種只當墊底的環境音） |
+
+   腳步、關門、人聲、動物不合成，聽起來很假，用下面的錄音。成套的介面音效（同一種風格 78 個動作）在常用音效庫的「介面合成套組」，`media_kit.py sfx uisfx` 找得到，一支片挑一種風格用到底。
 2. `media-asset-kit` 的 `media_kit.py sfx`：真實世界錄下來的聲音（關門、腳步、人群、雨聲），合成做不像的才用它。
 3. 配樂鋪底照舊：MiniMax Music 3 優先，不能用時 `synth_score.py`（見 production-workflow.md〈沒有任何音訊〉）。合成引擎也有 `pad`，只適合幾秒的和弦墊底，不當整支片的配樂。
 
@@ -5693,7 +5706,7 @@ A 模式的流程、品味規則、審查循環、媒體層、踩坑第 1–32 �
 
 其中 `motion-design` 與 `review-loop` 的內容，上游又改編自 `whaleyxbt/claude-motion`（MIT）。2026-11-29 直接比對 `whaleyxbt/claude-motion`（`6f80380`）後，另以自己的話補上 `motion-design.md`〈10. 聲音〉（取自原作 `sound-design` 的用法）、`threejs-frames.md` 第 13 條（取自原作 `web-sims` 與 `sims/README.md` 的踩坑），`check_render.py` 的 `waveform.png` 橘線參考原作 `scripts/wave.mjs` 的做法自己重寫，`place_media.py` 把圖說當純文字處理則是參考原作把字幕當純文字的修正；以上都沒有複製原作的程式碼。
 
-2026-11-29（0.9.0）另外**照原樣複製**了原作的合成音效引擎：`scripts/sfx_engine/` 的 `__init__.py`、`synth.py`、`mix.py`、`loudness.py` 取自 `whaleyxbt/claude-motion` 的 `sfx/`（commit `6f80380`），程式內容沒有改，每個檔開頭加了註明出處的註解，原作的 `LICENSE` 一起放在同一個資料夾。原作的 cue sheet 執行器（`__main__.py`，會執行 Python 檔）與只給模擬用的 `dsp.py` 沒有收；命令列 `scripts/sfx_synth.py` 是本 skill 自己寫的，cue sheet 改用 JSON。`scripts/audio_probe.py` 的強拍與 drop 偵測參考原作 `sims/beats.py` 的思路（挑低頻起音最重的拍當小節起點、拿每小節能量和前四小節比），程式是配合本腳本既有的 100 格／秒包絡自己寫的，沒有複製。兩份授權原文如下。
+2026-11-29（0.9.0）另外**照原樣複製**了原作的合成音效引擎：`scripts/sfx_engine/` 的 `__init__.py`、`synth.py`、`mix.py`、`loudness.py` 取自 `whaleyxbt/claude-motion` 的 `sfx/`（commit `6f80380`），程式內容沒有改，每個檔開頭加了註明出處的註解，原作的 `LICENSE` 一起放在同一個資料夾。原作的 cue sheet 執行器（`__main__.py`，會執行 Python 檔）與只給模擬用的 `dsp.py` 沒有收；命令列 `scripts/sfx_synth.py` 與 2026-12-26 加的 `scripts/sfx_extra.py`（另外 39 種音效）是本 skill 自己寫的，cue sheet 改用 JSON。`scripts/audio_probe.py` 的強拍與 drop 偵測參考原作 `sims/beats.py` 的思路（挑低頻起音最重的拍當小節起點、拿每小節能量和前四小節比），程式是配合本腳本既有的 100 格／秒包絡自己寫的，沒有複製。兩份授權原文如下。
 
 ### mathruffian-dot/claude-motion-explainer（-images、-video 相同）
 
@@ -13727,6 +13740,485 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVIEW_TIMES_PY_8C07A6CED4
 
+# code-animation-video/scripts/sfx_extra.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_extra.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_extra.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_EXTRA_PY_715392DE58'
+"""More synthesized sounds for sfx_synth.py: retro games, alerts, devices, drums, cartoon and film accents, weather.
+
+Written for this skill (not part of the copied `sfx_engine/`, which stays unchanged). Same shape as the engine:
+every public function returns mono samples at SR, the first docstring line says what it is for, noise comes from the
+module-level `random` so a seed repeats a render, and only the standard library is used. Each sound comes back
+scaled to a peak of 0.9 with its edges faded, so `gain` means the same for all of them.
+
+Left out on purpose: footsteps, doors, voices, animals. Those sound fake when synthesized; use recordings
+(`media_kit.py sfx`). `wind`, `rain`, `thunder` and `fire` are beds to sit low under a voice, not foreground sounds.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+
+from sfx_engine.synth import SR, bandnoise
+
+TAU = 2 * math.pi
+
+
+# ---------------------------------------------------------------- building blocks
+
+def _count(dur: float) -> int:
+    return max(0, int(dur * SR))
+
+
+def _finish(out: list[float], fade_in: float = 0.001, fade_out: float = 0.012, peak: float = 0.9) -> list[float]:
+    """Drop the DC offset, fade both edges (no click at a cut) and scale to `peak`."""
+    n = len(out)
+    if not n:
+        return out
+    mean = sum(out) / n
+    a, b = max(1, min(n, _count(fade_in))), max(1, min(n, _count(fade_out)))
+    out = [(v - mean) * min(1.0, k / a, (n - 1 - k) / b) for k, v in enumerate(out)]
+    top = max(map(abs, out))
+    return [v * peak / top for v in out] if top > 0 else out
+
+
+def _wave(shape: str, ph: float) -> float:
+    """One sample of a waveform at phase `ph` (in turns)."""
+    x = ph % 1.0
+    if shape == "square":
+        return 1.0 if x < 0.5 else -1.0
+    if shape == "pulse":
+        return 1.0 if x < 0.25 else -1 / 3                # averages to zero, so a fading level adds no thump
+    if shape == "saw":
+        return 2 * x - 1
+    if shape == "tri":
+        return 4 * abs(x - 0.5) - 1
+    return math.sin(TAU * x)
+
+
+def _tone(dur: float, freq, amp, shape: str = "sine") -> list[float]:
+    """An oscillator whose frequency and level are functions of time in seconds."""
+    out, ph = [], 0.0
+    for k in range(_count(dur)):
+        t = k / SR
+        ph += freq(t) / SR
+        out.append(_wave(shape, ph) * amp(t))
+    return out
+
+
+def _lowpass(samples: list[float], cutoff) -> list[float]:
+    """One-pole low-pass; cutoff(k) is the corner in Hz at sample k."""
+    out, y = [], 0.0
+    for k, x in enumerate(samples):
+        y += (1 - math.exp(-TAU * cutoff(k) / SR)) * (x - y)
+        out.append(y)
+    return out
+
+
+def _noise(n: int) -> list[float]:
+    return [random.uniform(-1, 1) for _ in range(n)]
+
+
+def _add(into: list[float], t: float, part: list[float], gain: float = 1.0) -> None:
+    """Mix `part` into `into` from t seconds; whatever runs past the end is dropped."""
+    i0 = max(0, int(t * SR))
+    for k, v in enumerate(part[:max(0, len(into) - i0)]):
+        into[i0 + k] += v * gain
+
+
+def _glide(f0: float, f1: float, dur: float):
+    """Frequency moving from f0 to f1 at an even musical pace."""
+    return lambda t: f0 * (f1 / f0) ** min(1.0, t / dur)
+
+
+def _bell(freq: float, dur: float, tau: float, bright: float = 0.35) -> list[float]:
+    """A struck bell: a fundamental with uneven partials that die sooner the higher they are."""
+    parts = ((1.0, 1.0), (2.0, 0.45), (2.76, bright), (5.4, bright * 0.5))
+    out = []
+    for k in range(_count(dur)):
+        t = k / SR
+        out.append(sum(g * math.sin(TAU * freq * m * t) * math.exp(-t * m ** 0.7 / tau)
+                       for m, g in parts if freq * m < SR / 2.2))
+    return out
+
+
+# ---------------------------------------------------------------- retro game
+
+def coin(f0=988, f1=1319, dur=0.5):
+    """Retro coin pickup: a point scored, a number ticking up, money earned."""
+    return _finish(_tone(dur, lambda t: f0 if t < 0.075 else f1,
+                         lambda t: 1.0 if t < 0.075 else math.exp(-(t - 0.075) / 0.14), "square"))
+
+
+def laser(f0=1900, f1=170, dur=0.3):
+    """Retro laser shot: something fired or struck off a list."""
+    return _finish(_tone(dur, _glide(f0, f1, dur), lambda t: math.exp(-t / (dur * 0.45)), "saw"))
+
+
+def explosion(dur=1.5):
+    """Explosion: a claim blown up, a big reveal. Louder and longer than `impact`."""
+    n = _count(dur)
+    body = _lowpass(_noise(n), lambda k: 180 + 5200 * math.exp(-k / SR / 0.16))
+    sub = _tone(dur, lambda t: 34 + 75 * math.exp(-t / 0.12), lambda t: math.exp(-t / (dur * 0.3)))
+    return _finish([math.tanh(2.6 * (3.0 * body[k] * math.exp(-k / SR / (dur * 0.26)) + 0.8 * sub[k]))
+                    for k in range(n)], fade_out=0.08)
+
+
+def jump(f0=240, f1=760, dur=0.24):
+    """Retro jump: an item hopping up, a bar rising."""
+    return _finish(_tone(dur, _glide(f0, f1, dur), lambda t: 1 - 0.75 * t / dur, "pulse"))
+
+
+def powerup(base=392, dur=0.75):
+    """Retro power-up: a level gained, a feature switched on."""
+    steps = (0, 4, 7, 12, 16, 19, 24)
+    each = dur / len(steps) if dur > 0 else 1
+    return _finish(_tone(dur, lambda t: base * 2 ** (steps[min(len(steps) - 1, int(t / each))] / 12),
+                         lambda t: 0.35 + 0.65 * math.exp(-(t % each) / (each * 0.6)), "square"))
+
+
+def powerdown(base=523, dur=0.9):
+    """Power-down: a machine or idea losing steam, a feature switched off."""
+    raw = _tone(dur, lambda t: base * 2 ** (-2.6 * (t / dur) ** 1.4), lambda t: 1 - 0.6 * t / dur, "saw")
+    return _finish(_lowpass(raw, lambda k: 3200 * 2 ** (-3 * k / max(1, len(raw)))), fade_out=0.05)
+
+
+def hurt(dur=0.25):
+    """Retro hit: a point lost, a wrong move."""
+    n = _count(dur)
+    tone = _tone(dur, _glide(420, 90, dur), lambda t: math.exp(-t / 0.09), "square")
+    noise = _noise(n)
+    return _finish([tone[k] + 0.7 * noise[k] * math.exp(-k / SR / 0.035) for k in range(n)])
+
+
+def gameover(base=392, dur=1.8):
+    """Falling four-note tune: game over, plan failed. Comic rather than sad."""
+    out = [0.0] * _count(dur)
+    for i, step in enumerate((0, -1, -2, -5)):
+        length = dur * (0.2 if i < 3 else 0.4)
+        f = base * 2 ** (step / 12)
+        _add(out, dur * 0.2 * i, _tone(length, lambda t: f * (1 + 0.012 * math.sin(TAU * 6 * t) * min(1, t / 0.2)),
+                                       lambda t: min(1, t / 0.01) * math.exp(-t / (length * 0.6)), "tri"))
+    return _finish(out)
+
+
+# ---------------------------------------------------------------- alerts
+
+def buzzer(freq=140, dur=0.6):
+    """Quiz-show buzzer: wrong answer, not allowed."""
+    raw = [a + b for a, b in zip(_tone(dur, lambda t: freq, lambda t: 1, "saw"),
+                                 _tone(dur, lambda t: freq * 1.035, lambda t: 1, "square"))]
+    return _finish(_lowpass(raw, lambda k: 2600), fade_in=0.004, fade_out=0.03)
+
+
+def alarm(freq=1950, beeps=4, step=0.16):
+    """Digital alarm clock: time is up, a deadline."""
+    out = [0.0] * _count(beeps * step)
+    for i in range(int(beeps)):
+        _add(out, i * step, _finish(_lowpass(_tone(step * 0.55, lambda t: freq, lambda t: 1, "square"),
+                                             lambda k: 5200), 0.002, 0.004))
+    return _finish(out)
+
+
+def siren(f0=560, f1=1250, dur=3.0, rate=0.55):
+    """Emergency siren: danger, breaking news. Keep it short and low under a voice."""
+    def freq(t):
+        return f0 * (f1 / f0) ** (0.5 - 0.5 * math.cos(TAU * rate * t))
+    raw = [a + 0.35 * b for a, b in zip(_tone(dur, freq, lambda t: 1), _tone(dur, freq, lambda t: 1, "saw"))]
+    return _finish(_lowpass(raw, lambda k: 3400), fade_in=0.05, fade_out=0.15)
+
+
+def beep(freq=1000, dur=0.4):
+    """Plain steady tone: censoring a word, a test tone."""
+    return _finish(_tone(dur, lambda t: freq, lambda t: 1), 0.004, 0.006)
+
+
+def countdown(count=3, step=1.0, freq=880):
+    """Race-start beeps: `count` short ones a `step` apart, then a long high one on the start itself."""
+    out = [0.0] * _count(count * step + 0.7)
+    for i in range(int(count)):
+        _add(out, i * step, _finish(_tone(0.14, lambda t: freq, lambda t: 1), 0.003, 0.02))
+    _add(out, count * step, _finish(_tone(0.65, lambda t: freq * 1.5, lambda t: 1), 0.003, 0.12))
+    return _finish(out)
+
+
+# ---------------------------------------------------------------- devices and everyday objects
+
+def doorbell(f0=659.26, f1=523.25, dur=2.2):
+    """Ding-dong doorbell: a visitor, a delivery, a new person enters."""
+    out = [0.0] * _count(dur)
+    _add(out, 0, _bell(f0, dur, 0.55, 0.18))
+    _add(out, 0.5, _bell(f1, max(0.0, dur - 0.5), 0.75, 0.18))
+    return _finish(out, fade_out=0.1)
+
+
+def phone_ring(rings=2, freq=1330):
+    """Old telephone bell: a call comes in. Each ring is 0.9 s with a 0.5 s gap."""
+    out = [0.0] * _count(int(rings) * 1.4)
+    for i in range(int(rings)):
+        for hit in range(20):
+            _add(out, i * 1.4 + hit * 0.045, _bell(freq if hit % 2 else freq * 1.19, 0.25, 0.09, 0.3), 0.5)
+    return _finish(out, fade_out=0.05)
+
+
+def cash_register(dur=1.5):
+    """Cha-ching: a sale, a price, money made."""
+    n = _count(dur)
+    out = [0.0] * n
+    for t, fc, g in ((0.0, 1500, 0.9), (0.09, 2600, 0.7), (0.15, 900, 0.8)):
+        hit = bandnoise(_count(0.05), lambda k: fc, q=0.5)
+        _add(out, t, [v * math.exp(-k / SR / 0.01) for k, v in enumerate(hit)], g)
+    for f, g in ((2093, 0.6), (2637, 0.5), (3136, 0.35)):
+        _add(out, 0.2, _bell(f, max(0.0, dur - 0.2), 0.4, 0.25), g)
+    return _finish(out, fade_out=0.08)
+
+
+def camera_shutter(dur=0.24):
+    """Camera shutter: a photo, a screenshot, a freeze frame."""
+    out = [0.0] * _count(dur)
+    for t, fc, tau, g in ((0.0, 3200, 0.006, 1.0), (0.018, 1500, 0.012, 0.6), (0.095, 2500, 0.008, 0.9),
+                          (0.112, 1100, 0.016, 0.5)):
+        hit = bandnoise(_count(0.08), lambda k: fc, q=0.45)
+        _add(out, t, [v * math.exp(-k / SR / tau) for k, v in enumerate(hit)], g)
+    return _finish(out)
+
+
+def clock_tick(ticks=4, step=0.5):
+    """Clock tick-tock: time passing, thinking time. Every other tick is lower."""
+    out = [0.0] * _count(int(ticks) * step)
+    for i in range(int(ticks)):
+        fc = 2900 if i % 2 == 0 else 2150
+        hit = bandnoise(_count(0.05), lambda k: fc, q=0.18)
+        _add(out, i * step, [v * math.exp(-k / SR / 0.007) for k, v in enumerate(hit)])
+    return _finish(out)
+
+
+def heartbeat(beats=3, bpm=66):
+    """Heartbeat: tension, nerves, something about to happen. Needs speakers with some bass."""
+    step = 60 / bpm
+    out = [0.0] * _count(int(beats) * step)
+    for i in range(int(beats)):
+        for lag, f, g in ((0.0, 62, 1.0), (0.26 * min(1.0, step), 52, 0.7)):
+            _add(out, i * step + lag, _tone(0.3, lambda t: f + 45 * math.exp(-t / 0.02),
+                                            lambda t: min(1, t / 0.006) * math.exp(-t / 0.075)), g)
+    return _finish(out)
+
+
+# ---------------------------------------------------------------- drums
+
+def kick(dur=0.45):
+    """Kick drum: a hard cut on the beat."""
+    return _finish(_tone(dur, lambda t: 46 + 130 * math.exp(-t / 0.028), lambda t: math.exp(-t / 0.13)))
+
+
+def snare(dur=0.3):
+    """Snare drum: a punchline, a title landing."""
+    n = _count(dur)
+    noise = bandnoise(n, lambda k: 3400, q=1.1)
+    body = _tone(dur, lambda t: 178 + 60 * math.exp(-t / 0.02), lambda t: math.exp(-t / 0.06))
+    return _finish([noise[k] * math.exp(-k / SR / 0.085) + 0.7 * body[k] for k in range(n)])
+
+
+def hihat(dur=0.09):
+    """Closed hi-hat: small ticks that keep a rhythm going."""
+    n = _count(dur)
+    noise, last, out = _noise(n), 0.0, []
+    for k in range(n):                                   # first difference = a simple high-pass
+        out.append((noise[k] - last) * math.exp(-k / SR / (dur * 0.28)))
+        last = noise[k]
+    return _finish(out)
+
+
+def clap(dur=0.35):
+    """Hand clap from a drum machine: a beat accent. For real applause use a recording."""
+    out = [0.0] * _count(dur)
+    for t, tau, g in ((0.0, 0.006, 0.8), (0.011, 0.006, 0.8), (0.023, 0.07, 1.0)):
+        hit = bandnoise(max(0, _count(dur) - _count(t)), lambda k: 1350, q=0.8)
+        _add(out, t, [v * math.exp(-k / SR / tau) for k, v in enumerate(hit)], g)
+    return _finish(out)
+
+
+def drumroll(dur=2.2):
+    """Drum roll that grows and ends on a hit: before announcing a result. The hit lands 0.4 s before the end."""
+    out = [0.0] * _count(dur)
+    roll = max(0.0, dur - 0.4)
+    t = 0.0
+    while t < roll:
+        _add(out, t, snare(0.09), 0.16 + 0.42 * (t / roll) ** 1.6 + random.uniform(-0.03, 0.03))
+        t += 0.043 + random.uniform(-0.003, 0.003)
+    _add(out, roll, snare(0.38))
+    _add(out, roll, kick(0.38), 0.9)
+    return _finish(out, fade_out=0.03)
+
+
+# ---------------------------------------------------------------- cartoon and film accents
+
+def sparkle(dur=1.6, notes=14):
+    """Fairy-dust sparkle: magic, something clean or new."""
+    out = [0.0] * _count(dur)
+    scale = (0, 2, 4, 7, 9)
+    for i in range(int(notes)):
+        f = 1568 * 2 ** ((random.choice(scale) + 12 * random.choice((0, 0, 1))) / 12)
+        _add(out, (i / max(1, notes)) * dur * 0.65 + random.uniform(0, 0.03), _bell(f, 0.6, 0.16, 0.2),
+             random.uniform(0.35, 1.0))
+    return _finish(out, fade_out=0.1)
+
+
+def zap(dur=0.4):
+    """Electric zap: a shock, a short circuit."""
+    out, ph, f, gate = [], 0.0, 900.0, 1.0
+    for k in range(_count(dur)):
+        if k % 96 == 0:                                  # a new random pitch every 2 ms
+            f = random.uniform(120, 2600)
+        if k % 480 == 0:                                 # and a stutter every 10 ms
+            gate = 1.0 if random.random() < 0.7 else 0.3
+        ph += f / SR
+        out.append((_wave("saw", ph) * 0.7 + random.uniform(-1, 1) * 0.5) * gate * math.exp(-k / SR / (dur * 0.5)))
+    return _finish(out)
+
+
+def glitch(dur=0.5):
+    """Digital glitch: a bug, a signal breaking up, a jump cut."""
+    out: list[float] = []
+    n = _count(dur)
+    while len(out) < n:
+        m = _count(random.uniform(0.012, 0.06))
+        kind, f = random.choice(("tone", "noise", "gap", "crush")), random.choice((90, 220, 640, 1500, 3100))
+        if kind == "tone":
+            out += [0.8 * _wave("square", f * k / SR) for k in range(m)]
+        elif kind == "noise":
+            out += [random.uniform(-0.8, 0.8) for _ in range(m)]
+        elif kind == "gap":
+            out += [0.0] * (m // 2)
+        else:                                            # one random value held for many samples
+            v = 0.0
+            for k in range(m):
+                v = random.uniform(-0.9, 0.9) if k % 22 == 0 else v
+                out.append(v)
+    return _finish(out[:n], fade_out=0.004)
+
+
+def static(dur=1.5):
+    """Radio static with crackle: no signal, tuning in, an old recording."""
+    n = _count(dur)
+    hiss, out, crack = bandnoise(n, lambda k: 2600 + 900 * math.sin(TAU * 0.7 * k / SR), q=1.4), [], 0.0
+    for k in range(n):
+        crack = random.uniform(-1, 1) * 1.6 if random.random() < 0.0004 else crack * 0.82
+        out.append(math.tanh(hiss[k] * 0.9 + crack))
+    return _finish(out, fade_in=0.02, fade_out=0.04)
+
+
+def tape_stop(freq=330, dur=1.0):
+    """Tape or record stopping: "wait, hold on", the music cutting out."""
+    def speed(t):
+        return max(0.0, 1 - t / dur) ** 1.5
+    parts = [_tone(dur, lambda t, m=m: freq * m * speed(t) + 1, lambda t: min(1.0, 4 * (1 - t / dur)), "saw")
+             for m in (1.0, 1.26, 1.5)]
+    return _finish(_lowpass([sum(v) for v in zip(*parts)], lambda k: 2800), fade_out=0.02)
+
+
+def rewind(dur=0.9):
+    """Tape rewinding: going back, a flashback, "let's see that again"."""
+    n = _count(dur)
+    noise = bandnoise(n, lambda k: 1800 + 2600 * k / max(1, n), q=0.7)
+    warble = _tone(dur, lambda t: 700 + 1900 * t / dur + 380 * math.sin(TAU * 27 * t), lambda t: 0.6, "tri")
+    return _finish([(noise[k] * 0.6 + warble[k]) * (0.55 + 0.45 * math.sin(TAU * 19 * k / SR)) for k in range(n)],
+                   fade_in=0.02, fade_out=0.05)
+
+
+def sonar(freq=1050, dur=2.6):
+    """Sonar ping with echoes: searching, scanning, deep water."""
+    out = [0.0] * _count(dur)
+    for i in range(4):
+        _add(out, i * 0.55, _tone(1.2, lambda t: freq, lambda t: min(1, t / 0.004) * math.exp(-t / 0.22)), 0.36 ** i)
+    return _finish(out, fade_out=0.1)
+
+
+def boing(freq=190, dur=0.8):
+    """Cartoon spring: a bounce, a silly mistake."""
+    return _finish(_tone(dur, lambda t: freq * (1 + 0.9 * t / dur) * (1 + 0.34 * math.exp(-t / (dur * 0.5))
+                                                                      * math.sin(TAU * 15 * t)),
+                         lambda t: min(1, t / 0.004) * math.exp(-t / (dur * 0.42)), "tri"))
+
+
+def slide_whistle(f0=520, f1=1560, dur=0.8):
+    """Slide whistle: something flying up (f0 below f1) or falling down (f0 above f1)."""
+    n = _count(dur)
+    air = bandnoise(n, lambda k: f0 * (f1 / f0) ** (k / max(1, n)), q=0.3)
+    tone = _tone(dur, lambda t: _glide(f0, f1, dur)(t) * (1 + 0.012 * math.sin(TAU * 6.5 * t)), lambda t: 1)
+    return _finish([tone[k] + 0.18 * air[k] for k in range(n)], fade_in=0.03, fade_out=0.05)
+
+
+# ---------------------------------------------------------------- water, weather, fire
+
+def bubble(count=6, dur=1.0):
+    """Bubbles rising: ideas coming up, something simmering, underwater."""
+    out = [0.0] * _count(dur)
+    for i in range(int(count)):
+        f = random.uniform(320, 900)
+        _add(out, dur * 0.85 * i / max(1, count) + random.uniform(0, 0.04),
+             _tone(0.11, lambda t: f * (1 + 9 * t), lambda t: math.sin(math.pi * min(1, t / 0.11)) ** 0.7
+                   * math.exp(-t / 0.05)), random.uniform(0.5, 1.0))
+    return _finish(out)
+
+
+def water_drop(freq=880, dur=0.45):
+    """One water drop: a small detail, a single step, quiet focus."""
+    out = [0.0] * _count(dur)
+    _add(out, 0.0, _tone(0.05, lambda t: freq * 2.1 * math.exp(-t / 0.05), lambda t: math.exp(-t / 0.012)), 0.45)
+    _add(out, 0.045, _tone(max(0.0, dur - 0.045), lambda t: freq * (1 + 1.3 * (1 - math.exp(-t / 0.05))),
+                           lambda t: min(1, t / 0.003) * math.exp(-t / 0.075)))
+    return _finish(out)
+
+
+def wind(dur=5.0, strength=0.5):
+    """Wind bed: outdoors, cold, loneliness. strength 0..1 raises its pitch and gusts."""
+    n = _count(dur)
+    phases = [random.uniform(0, TAU) for _ in range(3)]
+
+    def gust(k):
+        t = k / SR
+        return 0.5 + sum(math.sin(TAU * r * t + p) for r, p in zip((0.13, 0.31, 0.57), phases)) / 6
+    noise = _lowpass(_lowpass(bandnoise(n, lambda k: 220 + (300 + 700 * strength) * gust(k), q=0.28),
+                              lambda k: 900 + 900 * strength), lambda k: 900 + 900 * strength)
+    return _finish([noise[k] * (0.35 + 0.65 * gust(k)) for k in range(n)], fade_in=0.4, fade_out=0.6)
+
+
+def rain(dur=5.0, density=0.5):
+    """Rain bed: sadness, a cosy room, waiting. density 0..1 goes from drizzle to downpour."""
+    n = _count(dur)
+    hiss = _lowpass(_lowpass(bandnoise(n, lambda k: 2600, q=1.5), lambda k: 5200), lambda k: 7000)
+    out = [v * (0.3 + 0.7 * density) for v in hiss]
+    for _ in range(int(dur * (40 + 260 * density))):
+        f, tau = random.uniform(900, 4200), random.uniform(0.0015, 0.006)
+        _add(out, random.uniform(0, max(0.0, dur - 0.03)),
+             _tone(0.025, lambda t: f, lambda t: math.exp(-t / tau)), random.uniform(0.04, 0.28))
+    return _finish(out, fade_in=0.3, fade_out=0.5)
+
+
+def thunder(dur=4.5):
+    """Distant thunder: a turning point, bad news coming."""
+    n = _count(dur)
+    rumble = _lowpass(_lowpass(_noise(n), lambda k: 70 + 520 * math.exp(-k / SR / 0.35)), lambda k: 260)
+    rolls = [(0.0, 1.0)] + [(random.uniform(0.25, dur * 0.6), random.uniform(0.35, 0.8)) for _ in range(5)]
+    return _finish([math.tanh(9 * rumble[k] * sum(g * min(1, (k / SR - t) / 0.05) * math.exp(-(k / SR - t) / 0.7)
+                                                  for t, g in rolls if k / SR > t)) for k in range(n)],
+                   fade_in=0.01, fade_out=0.6)
+
+
+def fire(dur=5.0):
+    """Campfire bed: warmth, storytelling, history."""
+    n = _count(dur)
+    low = _lowpass(_noise(n), lambda k: 240)
+    out = [v * 1.6 for v in low]
+    for _ in range(int(dur * 16)):
+        fc, tau = random.uniform(1200, 5200), random.uniform(0.001, 0.005)
+        hit = bandnoise(_count(0.03), lambda k: fc, q=0.5)
+        _add(out, random.uniform(0, max(0.0, dur - 0.04)),
+             [v * math.exp(-k / SR / tau) for k, v in enumerate(hit)], random.uniform(0.3, 1.6))
+    return _finish(out, fade_in=0.3, fade_out=0.5)
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_EXTRA_PY_715392DE58
+
 # code-animation-video/scripts/sfx_synth.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_synth.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_synth.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_SYNTH_PY_709AAC0832'
@@ -13761,8 +14253,8 @@ mix, or a `one` sound of 0 samples, stops with exit code 2. `cues` prints `check
 every placed one-shot cue time, ready for `check_render.py --beats`. The engine has no cue-sheet runner for
 Python files here: cue sheets are data, never code.
 
-Order of sound sources in this skill: this engine first for UI clicks, pops, blips, chimes,
-whooshes, risers and the one impact; `media-asset-kit` `media_kit.py sfx` for recorded real-world
+Order of sound sources in this skill: this command first for UI clicks, pops, blips, chimes,
+whooshes, risers, the one impact and the sounds of sfx_extra.py; `media-asset-kit` `media_kit.py sfx` for recorded real-world
 sounds (doors, footsteps, crowds); `synth_score.py` or MiniMax Music 3 for a music bed.
 """
 
@@ -13779,6 +14271,7 @@ import sys
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sfx_extra  # noqa: E402
 from sfx_engine import synth  # noqa: E402
 from sfx_engine.mix import Mix  # noqa: E402
 
@@ -13795,9 +14288,9 @@ SPECIAL = {"typing"}  # cue-sheet only: Mix.typing
 
 
 def generators() -> dict:
-    """name -> function for every sound generator in the engine."""
-    return {name: fn for name, fn in inspect.getmembers(synth, inspect.isfunction)
-            if fn.__module__ == synth.__name__ and not name.startswith("_") and name not in HELPERS}
+    """name -> function for every sound generator: the engine's, then this skill's own in sfx_extra.py."""
+    return {name: fn for module in (synth, sfx_extra) for name, fn in inspect.getmembers(module, inspect.isfunction)
+            if fn.__module__ == module.__name__ and not name.startswith("_") and name not in HELPERS}
 
 
 def describe() -> list[dict]:
@@ -21691,6 +22184,87 @@ class Fix1221RemainingPlacementTests(PlacementHelpers, unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PLACE_MEDIA_PY_50BA6A1294
+
+# code-animation-video/tests/test_sfx_extra.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_extra.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_extra.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_EXTRA_PY_2E16C60913'
+"""sfx_extra.py: the skill's own synthesized sounds, added beside the copied engine."""
+import inspect
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import sfx_extra  # noqa: E402
+import sfx_synth  # noqa: E402
+from sfx_engine import synth  # noqa: E402
+
+EXTRA = {name: fn for name, fn in sfx_synth.generators().items() if fn.__module__ == "sfx_extra"}
+
+
+class ExtraSoundTests(unittest.TestCase):
+    def test_every_kind_is_there_and_no_engine_sound_is_replaced(self):
+        self.assertTrue({"coin", "laser", "explosion", "buzzer", "countdown", "doorbell", "cash_register", "heartbeat",
+                         "drumroll", "sparkle", "glitch", "boing", "bubble", "wind", "rain", "thunder"} <= set(EXTRA))
+        for name in ("click", "pop", "whoosh", "impact", "key", "pad"):
+            self.assertIs(sfx_synth.generators()[name], getattr(synth, name))
+        public = {n for n, f in inspect.getmembers(sfx_extra, inspect.isfunction)
+                  if f.__module__ == "sfx_extra" and not n.startswith("_")}
+        self.assertEqual(public & {n for n in dir(synth) if not n.startswith("_")}, set())
+        self.assertEqual(public, set(EXTRA))
+
+    def test_defaults_give_a_clean_repeatable_sound(self):
+        for name in EXTRA:
+            with self.subTest(name):
+                left, right = sfx_synth.render_one(name, {}, seed=3)
+                self.assertEqual((left, right), sfx_synth.render_one(name, {}, seed=3))
+                peak = max(map(abs, left))
+                self.assertAlmostEqual(max(peak, max(map(abs, right))), 10 ** (-3 / 20), places=4)
+                self.assertLess(max(abs(left[0]), abs(left[-1])), peak * 0.02)      # no click at either edge
+                self.assertLess(abs(sum(left) / len(left)), peak * 0.02)             # no DC offset
+                self.assertGreater(sum(v * v for v in left) / len(left), 1e-6)       # not silence
+                self.assertGreater(len((EXTRA[name].__doc__ or "").splitlines()[0]), 20)
+
+    def test_length_arguments_are_kept(self):
+        for name in ("explosion", "siren", "wind", "rain", "fire", "drumroll", "sparkle"):
+            self.assertEqual(len(sfx_synth.call(name, {"dur": 1.5})), int(1.5 * sfx_synth.SR), name)
+        self.assertEqual(len(sfx_synth.call("clock_tick", {"ticks": 6, "step": 0.25})), int(1.5 * sfx_synth.SR))
+        self.assertAlmostEqual(len(sfx_synth.call("countdown", {"count": 5})) / sfx_synth.SR, 5.7, places=3)
+
+    def test_zero_or_negative_length_stops(self):
+        for name, fn in EXTRA.items():
+            arg = next((a for a in ("dur", "beeps", "rings", "ticks", "beats") if a in inspect.signature(fn).parameters),
+                       None)
+            for value in (0, -1) if arg else ():
+                with self.subTest(name=name, value=value), self.assertRaisesRegex(ValueError, "0 samples"):
+                    sfx_synth.render_one(name, {arg: value})
+
+    def test_only_the_standard_library_and_the_engine_are_imported(self):
+        lines = [ln for ln in (SCRIPTS / "sfx_extra.py").read_text(encoding="utf-8").splitlines()
+                 if ln.startswith(("import ", "from "))]
+        self.assertEqual(set(lines), {"from __future__ import annotations", "import math", "import random",
+                                      "from sfx_engine.synth import SR, bandnoise"})
+
+    def test_they_work_in_a_cue_sheet(self):
+        sheet = {"duration": 2, "seed": 2, "target_lufs": -18, "cues": [
+            {"t": 0.1, "sound": "coin", "gain": 0.3}, {"t": 0.8, "sound": "buzzer", "args": {"dur": 0.4}, "gain": 0.2}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path, out = Path(tmp) / "cues.json", Path(tmp) / "sfx.wav"
+            path.write_text(json.dumps(sheet), encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SCRIPTS / "sfx_synth.py"), "cues", str(path), "--out", str(out)],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("check_render_beats=0.1,0.8", done.stdout)
+            self.assertGreater(out.stat().st_size, 300_000)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_EXTRA_PY_2E16C60913
 
 # code-animation-video/tests/test_sfx_synth.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_synth.py")"
