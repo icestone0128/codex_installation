@@ -344,7 +344,7 @@ python-tools-python "$S/pack_pptx.py" --mode plate --spec spec.yaml --images-dir
 python-tools-python "$S/render_check.py" --pptx slides/deck.pptx --out-dir slides/render --spec spec.yaml      # 8. 轉圖複查
 ```
 
-1. `validate_spec.py` 要 `VALID` 才開始生圖。YAML 語法寫壞時，訊息會寫停在第幾行；先看那行，再往上找沒關的引號或括號。
+1. `validate_spec.py` 要 `VALID` 才開始生圖。YAML 語法寫壞時，訊息會寫停在第幾行；先看那行，再往上找沒關的引號或括號。少一個引號而吃掉下一行、顏色沒加引號變成註解，也會擋。
 2. 生黃金樣張並驗收，路徑寫回 spec。
 3. 逐頁生圖：帶樣張、寫紀錄。平行生成先讀 `references/subagent-batching.md`，每個 worker 拿同一份 spec 與樣張。
 4. 逐張看原圖；只重生沒過的頁，舊版移到 `slides/rejected/`。檢查項目見 `references/validation.md`。整份的總覽是第 8 步
@@ -2549,6 +2549,59 @@ def _place(mark, text):
     return f"line {line + 1}, column {mark.column + 1}: " + (shown[:80] or "(nothing left on this line)")
 
 
+COLOUR = re.compile(r"\s*(#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}))(?!\w)")   # "notes: #123 ..." is a remark; validate_spec.py finds an empty palette entry
+ENTRY = re.compile(r"(?:-\s+)?[\w.-]+\s*:(?:\s|$)|-\s")   # "key: ..." or "- item"
+
+
+def lost_text(text):
+    """PyYAML reads some slips without a word and drops what follows; say where, or return None.
+
+    background: "#F5F1E8      <- not closed: this value swallows the next line
+    primary: "#176B87"        <- and this key is gone
+    text: #173042             <- not quoted: everything after # is a comment, so the value is empty
+    target_ratio: 16:9        <- not quoted: read as 16 x 60 + 9
+    """
+    seen = set()
+
+    def scalar(node, column, item):
+        start, end = node.start_mark.index, node.end_mark.index
+        if node.style in ("'", '"'):
+            for found in re.finditer("\r\n?|\n", text[start:end]) if column is not None else ():
+                line = re.split("[\r\n]", text[start + found.end():], maxsplit=1)[0]
+                # YAML wants the rest of a quoted text further in than the key it belongs to
+                if ENTRY.match(line.strip()) and len(line) - len(line.lstrip()) <= column:
+                    return f"the quoted text at {_place(node.start_mark, text)}\n  is not closed and swallows: {line.strip()[:80]}"
+            if text[end:end + 1] == "#":
+                return f"text right after the closing quote is dropped at {_place(node.end_mark, text)}\n  an earlier quote may not be closed; a comment needs a space before #"
+        elif not node.value and not node.style:
+            behind = re.split("[\r\n]", text[end:], maxsplit=1)[0]
+            colour = COLOUR.match(behind)
+            if colour:
+                return f"the colour is read as a comment at {_place(node.start_mark, text)}\n  put it in quotes: \"{colour[1]}\""
+            if item and re.match(r"\s*#\S", behind):
+                return f"the list item is read as a comment and is empty at {_place(node.start_mark, text)}\n  put the text in quotes"
+        elif not node.style and ":" in node.value and node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+            return f"{node.value} is read as a number (base 60) at {_place(node.start_mark, text)}\n  put it in quotes: \"{node.value}\""
+        return None
+
+    def walk(node, column, item=False):
+        if node is None or id(node) in seen:
+            return None
+        seen.add(id(node))
+        if isinstance(node, yaml.ScalarNode):
+            return scalar(node, column, item)
+        if isinstance(node, yaml.SequenceNode):
+            inside = None if node.flow_style else node.start_mark.column
+            return next(filter(None, (walk(part, inside, True) for part in node.value)), None)
+        for key, value in node.value:
+            found = walk(key, None) or walk(value, None if node.flow_style else key.start_mark.column)
+            if found:
+                return found
+        return None
+
+    return walk(yaml.compose(text, Loader=_Loader), None)
+
+
 def read_spec(path):
     """(data, None), or (None, why it cannot be read)."""
     try:
@@ -2558,7 +2611,9 @@ def read_spec(path):
     except OSError as error:
         return None, f"cannot read {path}: {error.strerror or error}"
     try:
-        return yaml.load(text, Loader=_Loader), None
+        data = yaml.load(text, Loader=_Loader)
+        lost = lost_text(text)
+        return (None, f"{path}: {lost}") if lost else (data, None)
     except yaml.reader.ReaderError as error:   # it has a position but no line
         line = text.count("\n", 0, error.position) + 1
         return None, (f"{path} is not valid YAML\n"
@@ -2623,10 +2678,13 @@ Local changes (2026-12-21 final review):
 - visual or visual_intent: either one with content is enough;
 - design_system.palette must be a mapping.
 Local changes (2026-12-26):
-- a spec that cannot be read (broken YAML, not UTF-8, missing) is INVALID with the line to fix, not a traceback (spec_yaml.py).
+- a spec that cannot be read (broken YAML, not UTF-8, missing) is INVALID with the line to fix, not a traceback
+  (spec_yaml.py); so is text YAML drops without a word (a colour with no closing quote hides the next key);
+- a palette colour that is a number or an incomplete #code is an error.
 """
 import argparse
 from pathlib import Path
+import re
 import sys
 import unicodedata
 
@@ -2704,6 +2762,20 @@ def _mapping(data, key, errors):
         errors.append(f"root: {key} must be a mapping, not {type(value).__name__}")
         return {}
     return value
+
+
+def palette_errors(palette):
+    """A colour may be described in words (暖米白, "#F5F1E8 暖米白"); a code must be a complete one."""
+    errors = []
+    for name, value in (palette.items() if isinstance(palette, dict) else ()):
+        code = re.match(r"\s*#([0-9A-Za-z]*)", value) if isinstance(value, str) else None
+        if value is None or value == "":
+            errors.append(f"design_system.palette.{name} is empty: write the colour in quotes, such as \"#173042\" (an unquoted # starts a comment)")
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            errors.append(f"design_system.palette.{name} is the number {value}: write the colour in quotes, such as \"#173042\"")
+        elif code and not re.fullmatch(r"[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8}", code[1]):
+            errors.append(f"design_system.palette.{name} is {value!r}, not a complete colour code such as \"#173042\"")
+    return errors
 
 
 def main(argv=None):
@@ -2817,6 +2889,7 @@ def main(argv=None):
 
     if "palette" in design and not isinstance(design["palette"], dict):
         errors.append("design_system.palette must be a mapping of colour name to #RRGGBB")
+    errors += palette_errors(design.get("palette"))
     typography = design.get("typography") if isinstance(design.get("typography"), dict) else {}
     font_feel = typography.get("font_feel", "")
     if not any(token in str(font_feel).lower() for token in ("圓", "round")):
@@ -3272,6 +3345,45 @@ class ValidateSpecTests(DeckCase):
         path.unlink()
         self.assertIn("cannot read", quiet(VALIDATE.main, ["--spec", str(path)])[1])
 
+    # 2026-12-26: PyYAML reads these without a word; the key or the colour was simply gone and the spec was VALID
+    def test_text_that_yaml_drops_is_reported(self):
+        path = self.root / "lost.yaml"
+        template = (SKILL / "assets" / "soil-spec-template.yaml").read_text(encoding="utf-8")
+        for old, new, wanted in (
+                ('background: "#F5F1E8"', 'background: "#F5F1E8', 'is not closed and swallows: primary: "#176B87"'),
+                ('primary: "#176B87"', "primary: '#176B87", "INVALID"),
+                ('background: "#F5F1E8"', "background: #F5F1E8", 'put it in quotes: "#F5F1E8"'),
+                ('text: "#173042"', 'text: ""#173042', "a comment needs a space before #"),
+                ('text: "#173042"', "text: 173042", "design_system.palette.text is the number 173042"),
+                ('text: "#173042"', "text: #333", "palette.text is empty"), ('text: "#173042"', "text: #173042FF", 'put it in quotes: "#173042FF"'),
+                ('text: "#173042"', "text: null", "palette.text is empty"), ('text: "#173042"', "text: #深藍", "palette.text is empty"),
+                ('target_ratio: "16:9"', "target_ratio: 16:9", 'put it in quotes: "16:9"'),
+                ('text: "#173042"', 'text: "#17304"', "not a complete colour code")):
+            with self.subTest(new=new):
+                self.assertEqual(template.count(old), 1)
+                path.write_text(template.replace(old, new), encoding="utf-8")
+                code, out = quiet(VALIDATE.main, ["--spec", str(path)])
+                self.assertEqual(code, 1, out)
+                self.assertIn(wanted, out)
+        for old, new in (('text: "#173042"', 'text: "深藍（#173042）"'), ('text: "#173042"', 'text: "#173042" # 內文'), ('text: "#173042"', "text: '#173042FF'"), ('text: "#173042"', 'text: "深藍\n      備註: 內文用"'),
+                         ('text: "#173042"', 'text: "#173042 深藍"'), ('text: "#173042"', 'text: "#173042（深藍）"'), ('text: "#173042"', 'text: "#173042, #FFFFFF"'), ('text: "#173042"', 'text: "#FFF8"'),
+                         ('text: "#173042"', 'text: "深\u2028藍"'), ('text: "#173042"', 'text: "深\u0085藍"'),
+                         ("palette:", "palette: # #F5F1E8 系列"), ("palette:", "palette: #F5F1E8")):
+            with self.subTest(new=new):
+                path.write_text(template.replace(old, new), encoding="utf-8")
+                self.assertEqual(quiet(VALIDATE.main, ["--spec", str(path)])[0], 0)
+
+    def test_lost_text_leaves_correct_yaml_alone(self):
+        read = sys.modules["spec_yaml"].read_spec
+        path = self.root / "fine.yaml"
+        for text in ('a: "第一行\n  第二行: 說明"\nb: 1\n', 'a: "注意\n    重點: 要寫\n    - 列點"\n', 'a: |\n  x: "y\n  #F5F1E8\n', "a: >\n  k: v\n", 'a: "x" # note\nb: # 說明\n  c: 1\n', "a:\nb: ~\n", "a: # 還沒定\n",
+                     'a: ["#111111", "#222222"]\nb: {c: "x: y"}\n', 'a: [\n"x: 1",\n"b"\n]\n', 'a: "C#: 語言"\nb: x#y\n', "a: 主色 #F5F1E8\n", 'a: "上\u2028下"\nb: "x: y"\n', "a: #待補\nb: 1\n", "a: #123 之後補\nb: #add 之後\n", 't: "12:30"\nu: 2026-12-26 12:30:00\n', "c:\n  - # 說明\n    x: 1\n", 'a: &x {c: "#111111"}\nb: *x\nd:\n  <<: *x\n', 'a: "第一行\n第二行"\n', "", "- a\n"):
+            path.write_text(text, encoding="utf-8")
+            self.assertEqual(read(path), (yaml.safe_load(text), None), text)
+        for text in ("s:\n  - t: '甲\n  - t: '乙'\n".replace("'乙'", "乙'"), 'c:\n  - "#F5F1E8\n  - "#176B87"\n', "c:\n  - #F5F1E8\n", "c:\n  - #不要未指定文字\n  - b\n", "t: 12:30\n", 'a: "光\nb: 折射"\n'):
+            path.write_text(text, encoding="utf-8")
+            self.assertIsNotNone(read(path)[1], text)
+
     def test_three_same_layouts_in_a_row_fail(self):
         spec = copy.deepcopy(self.spec)
         for slide in spec["slides"]:
@@ -3469,6 +3581,9 @@ class SkillFilesTests(unittest.TestCase):
         if not other.is_file():
             self.skipTest("yaml-image-deck not installed next to this skill")
         self.assertEqual((SCRIPTS / "spec_yaml.py").read_bytes(), other.read_bytes())
+        import inspect
+        theirs = (other.parent / "validate_spec.py").read_text(encoding="utf-8")
+        self.assertIn(inspect.getsource(VALIDATE.palette_errors), theirs)
 
     def test_verify_helpers_match_yaml_image_deck(self):
         other = SKILL.parent / "yaml-image-deck" / "scripts" / "verify_images.py"

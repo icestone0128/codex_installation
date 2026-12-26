@@ -491,11 +491,11 @@ SimpleDocTemplate("out.pdf", initialFontName="Body").build([Paragraph("中文內
 python-tools-python "{{SYNC_ROOT}}/skills/pdf/scripts/pdf_check.py" input.pdf --render-dir <png-folder>
 ```
 - The PNGs show what a reader sees: the CropBox, cut to the MediaBox. Without `--render-dir` no PNG is written and the check is faster; use it for repeated runs and keep the PNGs on the last one.
-- Fails (exit 1) on: text in a non-embedded font, characters with no glyph (including embedded glyphs that draw nothing, looked up in TrueType, CFF, Type1 and Type3 fonts, also for bullets and user-made characters in the private-use area; and placeholder fonts), text outside the visible page, blank pages (white or one flat colour, such as a trailing page that only has the background), text the check could not read (`text-unread`: Poppler finds at least twice as much text, or any text at all where nothing was read or a font uses an encoding this cannot follow), Poppler render errors or missing pages, three or more letters, digits or ideographs of which at least half is covered by another one, or two fifths of the width over at least half the height by neighbours on one other line together (`text-overlap`; also finds lines shifted by half a character and lines with wide letter spacing; close letter spacing within a line, up to a fifth of the font size, does not count), and in visible comments or form fields: missing glyphs, non-Western text in a non-embedded font, text in a field or free-text box that extends off the page, or text too long for its box (`annot-text-cut`). Exit 2 means the file could not be checked (missing, broken, password protected, page too large, `--dpi` below 50, missing tool): that is not a pass.
+- Fails (exit 1) on: text in a non-embedded font, characters with no glyph (including embedded glyphs that draw nothing, looked up in TrueType, CFF, Type1 and Type3 fonts, also for bullets and user-made characters in the private-use area; and placeholder fonts), text outside the visible page, blank pages (white or one flat colour, such as a trailing page that only has the background), text the check could not read (`text-unread`: Poppler finds at least twice as much text, or any text at all where nothing was read or a font uses an encoding this cannot follow), Poppler render errors or missing pages, three or more letters, digits or ideographs of which at least half is covered by another one, or two fifths of the width over at least half the height by the characters of one other line together (`text-overlap`; old text whited out with the corrected text typed on the same spot is reported too: the page looks right, but copying the text still brings the old words; also finds lines shifted by half a character and lines with wide letter spacing; close letter spacing within a line, up to a fifth of the font size, does not count), and in visible comments or form fields: missing glyphs, non-Western text in a non-embedded font, text in a field or free-text box that extends off the page, or text too long for its box (`annot-text-cut`). Exit 2 means the file could not be checked (missing, broken, password protected, page too large, `--dpi` below 50, missing tool): that is not a pass.
 - Heuristic warnings, each to be confirmed in the PNG: `text-touching` (one or two overlaps), `text-crosses-rule` (text cut by a table border; also fires on chart gridlines behind labels), `cjk-line-break` (Chinese line starting with closing or ending with opening punctuation), `annot-font-latin` (Western form text in a non-embedded font, normal for default form fields), `annot-no-appearance`, `annot-text-mismatch` (compares Chinese characters only: a stale or wrong Western or numeric value is not detected), `annot-bad-text`, `annot-malformed`, `invisible-text` (two or more letters in a row leave no mark in the picture: same colour as the background, for example white headings printed without their dark background, or clipped away; a hidden duplicate text layer also triggers it), `outlines-unread` (fontTools missing or an odd font file: empty glyphs were not looked up; in such fonts, and in fonts that are not embedded, a single Chinese character or symbol that leaves no mark is reported as `invisible-text`), `last-page-bare` (the last page has text only in the top or bottom 12% and nothing in between: a header, page number or stray line left by an unwanted page break; other pages are not tested), `no-text-layer` (a page of pictures or drawings only, including text converted to outlines), `unmapped-text` (normal for ligatures in Devanagari, Arabic and similar scripts), `rules-skipped` (more than 20,000 ruling lines), `text-covered` (a picture or image mask, a filled box, a shading or a marker-wide stroke of 3 pt or more painted after a line overlaps its characters, and removing that line's text from a copy of the page changes nothing in the rendered picture there: the words are really hidden; clipped or translucent pictures, backgrounds painted first, thin rules and frames, and highlights that leave the words readable do not count), `cover-unchecked` (PyMuPDF missing or refused the file; a page with more than 20,000 painted items; only the first 300 candidate lines of a page checked; renders of different sizes; or an error on that page, shown by its exception name only).
 - When reviewing someone else's PDF add `--review` (non-embedded fonts, blank pages, unread text, overlaps, annotation font, off-page and cut-off errors become warnings). Add `--allow-blank` or `--allow-overlap` only when the PNGs show it is intended.
 - It prints `fonts_used=... missing=...`; `missing` lists non-embedded fonts for which no installed font has a matching PostScript, full or family-plus-style name (fontconfig plus the user and macOS downloadable font folders). A font installed under an unrelated name can still be listed. Read every `WARN` line.
-- It cannot judge: text in the same colour as a shape painted over it (reads as hidden), characters the generator left out altogether (fpdf2 only prints a warning: compare with the source text), pictures or drawings that run off the page, text cut in half by a clipping path, old text whited out with the corrected text typed on the same spot (the page looks right, but copying the text still brings the old words), a single character without contrast in a font whose glyphs were looked up, a shape that hides only part of a line's height (for example a white frame over the lower half), contrast on pages with Arabic or Hebrew text or against a photo or gradient, lines that overlap by less than half of the character height or are spaced so widely that their letters mostly fall into each other's gaps, a stray last line lower than the top 12% (common on landscape pages), how much ink really leaves the page (`text-off-page` works with the font's stated line box: up to about a fifth of the font size can be cut at the top edge unnoticed, and text set flush with the edge, or in embedded TrueType Songti or PingFang near the bottom edge, can be reported although it is complete), the same text duplicated less than about one character apart (treated as a shadow layer), overlaps between rotated, vertical, symbol or very differently sized text, tables without ruling lines, misaligned columns or bad page splits, line breaking in vertical writing, or the fonts of sticky-note popups (the viewer chooses them). Known false reports, to be settled by the PNG: `text-overlap` for tone marks placed by hand in zhuyin columns and for superscripts and subscripts in lines set very close, and `text-covered` for text in a font PyMuPDF cannot draw (PingFang embedded by matplotlib with `pdf.fonttype` 42). Text hidden by clipping or invisible layers is still counted and can cause false overlap or off-page errors (seen with some HTML-to-PDF converters). `RESULT ok` never replaces looking at the PNGs.
+- It cannot judge: text in the same colour as a shape painted over it (reads as hidden), characters the generator left out altogether (fpdf2 only prints a warning: compare with the source text), pictures or drawings that run off the page, text cut in half by a clipping path, a single character without contrast in a font whose glyphs were looked up, a shape that hides only part of a line's height (for example a white frame over the lower half), contrast on pages with Arabic or Hebrew text or against a photo or gradient, lines that overlap by less than half of the character height or are spaced so widely that their letters mostly fall into each other's gaps, a stray last line lower than the top 12% (common on landscape pages), how much ink really leaves the page (`text-off-page` works with the font's stated line box: up to about a fifth of the font size can be cut at the top edge unnoticed, and text set flush with the edge, or in embedded TrueType Songti or PingFang near the bottom edge, can be reported although it is complete), the same text duplicated less than about one character apart (treated as a shadow layer), overlaps between rotated, vertical, symbol or very differently sized text, tables without ruling lines, misaligned columns or bad page splits, line breaking in vertical writing, or the fonts of sticky-note popups (the viewer chooses them). Known false reports, to be settled by the PNG: `text-overlap` for tone marks placed by hand in zhuyin columns and for superscripts and subscripts in lines set very close, and `text-covered` for text in a font PyMuPDF cannot draw (PingFang embedded by matplotlib with `pdf.fonttype` 42). Text hidden by clipping or invisible layers is still counted and can cause false overlap or off-page errors (seen with some HTML-to-PDF converters). `RESULT ok` never replaces looking at the PNGs.
 
 Plain rendering, if only images are needed:
 ```bash
@@ -1763,12 +1763,15 @@ cat > "{{SYNC_ROOT}}/skills/pdf/scripts/pdf_layout.py" <<'AGENT_LAZYPACK_PDF_SCR
 
 import unicodedata
 from bisect import bisect_left, bisect_right
+from itertools import takewhile
 
 # Above this many ruling segments (drawings, plots) the table-border check is skipped.
 MAX_RULES = 20000
 
 # Neighbouring letters of one line may overlap this much of the font size (tight headings).
 TIGHT = 0.2
+# Their boxes end this far apart at most: fonts on one line (Chinese with Latin) reach down differently.
+SAME_LINE = 0.35
 
 # Half of a character, less the rounding error of positions in a PDF.
 HALF = 0.499
@@ -1837,11 +1840,9 @@ def single_layer(items):
     for c in items:
         copies = seen.setdefault((c["text"], round(c["size"], 1)), [])
         reach = max(0.9 * (c["x1"] - c["x0"]), 0.25 * c["size"])
-        # copies are in x order, so only the latest ones can be within reach
-        if not any(
-            c["x0"] - o["x0"] < reach and abs(c["bottom"] - o["bottom"]) <= 0.3 * c["size"]
-            for o in copies[-8:]
-        ):
+        # copies are in x order; a column of equal rows can hold many of them side by side
+        near = takewhile(lambda o: c["x0"] - o["x0"] < reach, reversed(copies))
+        if not any(abs(c["bottom"] - o["bottom"]) <= 0.3 * c["size"] for o in near):
             kept.append(c)
         copies.append(c)
     return kept
@@ -1852,7 +1853,7 @@ def tightly_set(a, b, order):
     size = max(a["size"], b["size"])
     return (
         abs(order[id(a)] - order[id(b)]) == 1
-        and abs(a["bottom"] - b["bottom"]) <= 0.05 * size
+        and abs(a["bottom"] - b["bottom"]) <= SAME_LINE * size
         and min(a["x1"], b["x1"]) - max(a["x0"], b["x0"]) <= TIGHT * size
     )
 
@@ -1860,15 +1861,16 @@ def tightly_set(a, b, order):
 def collisions(chars):
     """Pairs of different characters of similar size printed largely on top of each other.
 
-    A character counts when another one covers half of it, or when neighbours on one other line do
-    so together, or reach over half its height and cover WIDTH_SHARE of its width together: lines
-    shifted by half a character never collide one to one.
+    A character counts when another one covers half of it, or when those on one other line do so
+    together, or reach over half its height and cover WIDTH_SHARE of its width together: lines
+    shifted by half a character never cover half of each other one to one.
     """
     # Only letters, digits and ideographs: accents, math symbols, symbol-font glyphs and the
     # degree sign are routinely typeset on top of their neighbours.
     letters = [c for c in usable(chars) if unicodedata.category(c["text"][0])[0] in "LN"]
-    order = {id(c): place for place, c in enumerate(letters)}
     items = single_layer(sorted(letters, key=lambda c: c["x0"]))
+    single = {id(c) for c in items}   # neighbours are counted without the copies of a fake bold in between
+    order = {id(c): place for place, c in enumerate(c for c in letters if id(c) in single)}
     pairs, partly = [], {}
     for index, a in enumerate(items):
         for b in items[index + 1 :]:
@@ -1899,7 +1901,7 @@ def collisions(chars):
         covered = sum(area for _, _, area, _, _ in line)
         reached = sum(across for _, _, _, across, down in line if down >= HALF)
         # Report a pair once, not again from the other character's side.
-        if len(line) > 1 and (covered >= HALF or reached >= WIDTH_SHARE) and id(other) not in known:
+        if (covered >= HALF or reached >= WIDTH_SHARE) and id(other) not in known:
             known.add(id(one))
             pairs.append((one["text"], other["text"]))
     return pairs
@@ -3870,6 +3872,46 @@ class PdfCheckTests(unittest.TestCase):
                 code, out = self.run_check(self.make("spaced.pdf", draw, size=(400, 120)))
                 self.assertEqual(code, 1, out)
                 self.assertIn("ERROR text-overlap", out)
+
+    @needs_chinese
+    def test_one_letter_on_one_letter_overlaps(self):
+        def draw(c):   # letters so far apart that each one meets a single letter of the other line
+            c.setFont("TestHan", 16)
+            c.drawString(20, 60, "春眠不覺曉處處聞啼鳥", charSpace=8)
+            c.drawString(24, 54.4, "床前明月光疑是地上霜", charSpace=8)
+            c.showPage()
+
+        code, out = self.run_check(self.make("one.pdf", draw, size=(400, 120)))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR text-overlap", out)
+
+    @needs_chinese
+    def test_close_mixed_headings_and_copied_letters_are_not_overlap(self):
+        def heading(c, copies=1, spacing=-3):   # Chinese and Latin fonts end at different depths on one line
+            for row, words in enumerate((("第", "1", "章認識", "Illi", "工具"), ("第", "2", "章使用", "filling", "表格"))):
+                x = 30
+                for number, part in enumerate(words):
+                    font = "TestVera" if number % 2 else "TestHan"
+                    c.setFont(font, 20)
+                    for letter in part:
+                        for copy in range(copies):   # fake bold: each letter printed twice, one after the other
+                            c.drawString(x + 0.4 * copy, 200 - 40 * row, letter)
+                        x += c.stringWidth(letter, font, 20) + spacing
+            c.showPage()
+
+        def rows(c):   # the same line many times, each with a wide shadow
+            c.setFont("TestVera", 12)
+            for row in range(30):
+                for shift in (0, 2.4):
+                    c.drawString(30 + shift, 560 - 18 * row - shift, "Every row the same line")
+            c.showPage()
+
+        for name, draw in (("mixed.pdf", heading), ("bold.pdf", lambda c: heading(c, 2, -2)), ("rows.pdf", rows)):
+            with self.subTest(name=name):
+                code, out = self.run_check(self.make(name, draw, size=(300, 600)))
+                self.assertEqual(code, 0, out)
+                self.assertNotIn("text-overlap", out)
+                self.assertNotIn("text-touching", out)
 
     @needs_chinese
     def test_close_setting_is_not_overlap(self):

@@ -631,9 +631,10 @@ from pathlib import Path
 KEY_RE = re.compile(rb"AIza(?!(?:Sy)?[Xx]{33})[0-9A-Za-z_\-]{35}"
                     rb"|(?:(?<![0-9A-Za-z.])|(?<=[\x81-\xfe][0-9A-Za-z]))AQ\.(?=[A-Za-z_\-]*[0-9])[0-9A-Za-z_\-]{30,}")
 # Read as a space: pictures inside the text (any letters can turn up there), terminal colour codes, and escapes such
-# as backslash-n, \x3d, \u003d and %3D, whose last letter would look like part of the word before a key.
+# as backslash-n, \x3d, \u003d, %3D and the =3D of a saved mail, whose last letter would look like part of the word before a key.
 NOT_TEXT = re.compile(rb"data:[\w.+/;=-]*;base64,[0-9A-Za-z+/=]*|(?:\x1b|\\(?:033|e|x1[bB]|u001[bB]))\[[0-9;]*[A-Za-z]"
-                      rb"|\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\[0-7]{1,3}|\\[nrtbfv]|%(?:25)*[0-9A-Fa-f]{2}")
+                      rb"|=3[Dd]|\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\[0-7]{1,3}|\\[nrtbfv]|%(?:25)*[0-9A-Fa-f]{2}")
+KEY_IN_A_NAME = re.compile(rb"(?:AIza|AQ\.)[0-9A-Za-z_\-]{20,}")   # also a key that lost a few characters
 MIN_KEY_BYTES = 33
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 MAX_SCAN_BYTES = 20_000_000
@@ -641,7 +642,7 @@ MAX_SCAN_BYTES = 20_000_000
 BINARY_SUFFIXES = set(".png .jpg .jpeg .gif .webp .avif .heic .ico .bmp .tif .tiff .psd .mp3 .wav .m4a .aac .flac .ogg "
                       ".mp4 .mov .m4v .mkv .webm .avi .woff .woff2 .ttf .otf .ttc .zip .gz .tgz .bz2 .xz .zst .7z .rar "
                       ".dmg .pdf .docx .xlsx .pptx .epub .jar .safetensors .gguf .onnx .pt .pth".split())
-ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
+ENV_TEMPLATES = (".example", ".sample", ".template")   # .env.example, .env.local.example
 
 
 def default_secret_file() -> Path:
@@ -736,7 +737,7 @@ def git(project: Path, *args: str, stdin: bytes = b"") -> tuple[int, bytes, str]
 
 def is_env_file(name: str) -> bool:
     base = name.rsplit("/", 1)[-1]
-    return base == ".env" or (base.startswith(".env.") and base not in ENV_TEMPLATES)
+    return base == ".env" or (base.startswith(".env.") and not base.endswith(ENV_TEMPLATES))
 
 
 def tracked_env_files(project: Path) -> tuple[list[str], str]:
@@ -757,7 +758,7 @@ def ignored_by_files(project: Path, name: str) -> bool:
         below = parts[depth:]
         lines = rules.read_text(encoding="utf-8-sig", errors="replace").splitlines() if rules.is_file() else []
         for line in lines:
-            pattern = line.strip()
+            pattern = line.rstrip(" ")   # to Git, spaces in front and a tab behind are part of the name
             if not pattern or pattern.startswith("#"):
                 continue
             negated, pattern = pattern.startswith("!"), pattern.lstrip("!")
@@ -815,7 +816,9 @@ def readable_bytes(fp: Path) -> bytes:
     """The file's bytes, with UTF-16 text turned into plain ASCII letters so that a key in it matches."""
     data = fp.read_bytes()
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return data.decode("utf-16", "replace").encode("utf-8", "replace")
+        data = data.decode("utf-16", "replace").encode("utf-8", "replace")
+    if fp.suffix.lower() in (".eml", ".mht", ".mhtml"):   # a saved mail breaks long lines with = at the end
+        data = re.sub(rb"=\r?\n", b"", data)
     return NOT_TEXT.sub(b" ", data.replace(b"\0", b""))   # NUL: UTF-16 without a mark, or a stray one in a script
 
 
@@ -902,8 +905,11 @@ def main(argv: list[str] | None = None) -> int:
     check_env(args.allow_google_api_key, out)
     if args.project:
         check_project(args.project.expanduser(), out)
-    for level, msg in out:
-        print(f"{level} {msg}")
+    if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a path's characters
+        sys.stdout.reconfigure(errors="backslashreplace")
+    for level, msg in out:   # a file can be named after its key, or the key given as --secret-file
+        shown = KEY_IN_A_NAME.sub(b"(a key, not shown)", msg.encode("utf-8", "surrogateescape")).decode("utf-8", "surrogateescape")
+        print(f"{level} {shown}".encode("utf-8", "backslashreplace").decode("utf-8"))
     errors = sum(1 for level, _ in out if level == "ERROR")
     print(f"summary errors={errors} warnings={sum(1 for level, _ in out if level == 'WARN')}")
     return 1 if errors else 0
@@ -1237,6 +1243,8 @@ class CheckGeminiSetupTest(unittest.TestCase):
             self.assertEqual(r.returncode, 1, r.stdout)
             self.assertIn("not covered by .gitignore: api/.env\n", r.stdout)
             self.assertNotIn(".env.example", r.stdout)
+            r = self.check(self.project({".gitignore": rules, ".env.local.example": "X=", "web/.env.production.sample": "X="}, git))
+            self.assertEqual(r.returncode, 0, r.stdout)
             r = self.check(self.project({".gitignore": rules, "api/.env": "X=1", "api/.gitignore": ".env\n"}, git))
             self.assertEqual(r.returncode, 0, r.stdout)
 
@@ -1255,7 +1263,7 @@ class CheckGeminiSetupTest(unittest.TestCase):
     def test_gitignore_reads_the_same_with_and_without_git(self):
         for rules, covered in ((".env\n", True), (".env\n!.env\n", False), ("!.env\n.env\n", True), (".env/\n", False),
                                ("**/.env\n", True), ("/.env\n", True), ("*\n", True), (".env*\n", True), ("# .env\n", False),
-                               ("config/.env\n", False), ("node_modules/\n", False)):
+                               ("config/.env\n", False), ("node_modules/\n", False), (" .env\n", False), (".env\t\n", False), (".env  \n", True)):
             for git in (True, False):
                 r = self.check(self.project({".gitignore": rules}, git))
                 self.assertEqual("OK .gitignore covers .env" in r.stdout, covered, (rules, git, r.stdout))
@@ -1265,6 +1273,33 @@ class CheckGeminiSetupTest(unittest.TestCase):
             r = self.scan("app.js", text.encode())
             self.assertEqual(r.returncode, 1, repr(text[:12]) + r.stdout)
         self.assertEqual(self.scan("no-mark.txt", FAKE_KEY.encode("utf-16-le")).returncode, 1)
+        for text in ("\\x1B[31m", "\\u001B[1;32m", "\\033[0K", "\\101\\n", "\\v", "%253D", "%25253D", "key=3D", "key=3d"):   # colour codes, octal, double escapes, saved mail
+            self.assertEqual(self.scan("log.txt", (text + FAKE_AUTH_KEY).encode()).returncode, 1, text)
+        for text in ("key\\u003d", "\\n", "key=3D"):   # the same in a UTF-16 file with its mark
+            self.assertEqual(self.scan("notes.txt", (text + FAKE_AUTH_KEY).encode("utf-16")).returncode, 1, text)
+        for text in ("AIza" + "x" * 35, "AIzaSy" + "X" * 33):
+            self.assertEqual(self.scan("doc.md", text.encode()).returncode, 0, text)
+
+    def test_key_broken_over_two_lines_of_a_saved_mail_is_found(self):
+        text = "key=3D" + FAKE_AUTH_KEY[:20] + "=\r\n" + FAKE_AUTH_KEY[20:]
+        self.assertEqual(self.scan("mail.eml", text.encode()).returncode, 1)
+        r = run(["--secret-file", str(self.secrets / FAKE_KEY[:-1])], {"GEMINI_API_KEY": "set"})
+        self.assertNotIn(FAKE_KEY[:-1], r.stdout + r.stderr)
+
+    def test_a_key_used_as_a_name_is_not_printed(self):
+        proj = self.project({".gitignore": ".env*\n", f"{FAKE_KEY}.txt": FAKE_AUTH_KEY}, False)
+        for r in (self.check(proj), run(["--secret-file", FAKE_KEY], {"GEMINI_API_KEY": "set"}, cwd=self.secrets),
+                  run(["--secret-file", str(self.secrets / FAKE_AUTH_KEY)], {"GEMINI_API_KEY": "set"})):
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("(a key, not shown)", r.stdout)
+            self.assertNotIn(FAKE_KEY, r.stdout + r.stderr)
+            self.assertNotIn(FAKE_AUTH_KEY, r.stdout + r.stderr)
+
+    def test_paths_a_console_cannot_show_do_not_crash(self):
+        proj = self.project({".gitignore": ".env*\n", "金鑰💬.txt": FAKE_KEY}, False)
+        for name in ("ascii", "cp950"):
+            r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set", "PYTHONIOENCODING": name})
+            self.assertEqual((r.returncode, r.stderr), (1, ""))
 
     def test_letters_inside_embedded_data_are_not_a_key(self):
         run_of, looks_like_one = "iVBORw0KGgo" + "Qk3/x+" * 20, "AIza" + "Sy0a9" * 7

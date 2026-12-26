@@ -297,7 +297,7 @@ Prompt；插畫、分隔線、箭頭與小圖示只服務於閱讀順序，不�
 路徑 1／2／參考圖的 1 張、或路徑 3 的 3 張 9:16 圖面示意；使用者確認後才接受完整 Prompt。
 正式生圖前另執行
 `python3 {{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md`（Claude 走 `codex_image.py` 時加
-`--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，計畫、DNA 與確認紀錄會一起驗）。計畫驗證器分兩級：缺少、空白或太短的區塊與欄位（五類各至少 4 個字）、範本原句、`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行）、整個值只有 `{name}`、`[副標]` 這種佔位、「目標比例」沒寫 9:16、閱讀順序少於 6 個字、驗收沒提五類或故事，會擋下（結束碼 1）；「待補」「TODO」「○○○」、步驟後面空白這類只是看起來沒寫完的，印 `WARN` 不擋，走 `--approval` 時也會原樣印出。看到 `WARN` 要逐行確認，真的沒寫完就補完再生圖。
+`--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，計畫、DNA 與確認紀錄會一起驗）。計畫驗證器分兩級：缺少、空白或太短的區塊與欄位（五類各至少 4 個字）、範本原句、`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行）、整個值只有 `{name}`、`[副標]` 這種佔位、「目標比例」沒寫 9:16、閱讀順序少於 6 個字、驗收沒提五類或故事，會擋下（結束碼 1）；「待補」「TODO」「○○○」、步驟後面空白、`{正面, 反面}`、整個值都在 `[ ]` 裡這類只是看起來沒寫完的，印 `WARN` 不擋，走 `--approval` 時也會原樣印出。看到 `WARN` 要逐行確認，真的沒寫完就補完再生圖。
 示意只能放 drafts，正式圖必須重新生成。
 
 生成後依序檢查：文章五類內容是否真的都被呈現、逐字文本是否可讀且無憑空增寫、只有明列的
@@ -687,7 +687,7 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/references/high-density-knowledge-ca
 python3 {{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-content.md
 ```
 
-使用下列格式；每個區塊都要有具體內容。會擋下的：缺少、空白或太短（五類各至少 4 個字），留著範本原句，`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行；LaTeX、集合 `{x | x = 2}` 不算），整個值只有 `{name}`、`[副標]` 這種佔位，「目標比例」沒寫 9:16，閱讀順序少於 6 個字，驗收沒提五類或故事。只提醒（`WARN`）的：「待補」「TODO」「○○○」、步驟後面空白等看起來沒寫完的地方，要逐行確認。卡片文字可以依讀性拆成多個小段，但必須忠於下方
+使用下列格式；每個區塊都要有具體內容。會擋下的：缺少、空白或太短（五類各至少 4 個字），留著範本原句，`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行；LaTeX、JSON、`{3}` 不算，`{正面, 反面}`、`{x | x 是偶數}` 這種可能是集合的只提醒），整個值只有 `{name}`、`[副標]` 這種佔位，「目標比例」那一行（空白時看下一行）沒寫 9:16，閱讀順序少於 6 個字，驗收沒提五類或故事。只提醒（`WARN`）的：「待補」「TODO」「○○○」、步驟後面空白、整個值都在 `[ ]` 或 `< >` 裡等看起來沒寫完的地方，要逐行確認。卡片文字可以依讀性拆成多個小段，但必須忠於下方
 覆蓋內容。
 
 ```markdown
@@ -1426,6 +1426,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import importlib.util
 import inspect
 import math
@@ -1454,6 +1455,7 @@ ASK = 3                               # exit code: the user has to choose before
 BLOCKED = 4                           # exit code: the --approval gate did not PASS, no engine was run
 UNSAVED = 5                           # exit code: the picture was drawn but could not be stored at --out
 ENGINE_TIMEOUT = 900                  # seconds
+FFMPEG_TIMEOUT = 120                  # seconds, for one picture
 
 # placement -> visual-prompt-kit approval validator; only these final images need --approval
 APPROVAL_VALIDATORS = {
@@ -1959,8 +1961,12 @@ def flatten(raw: Path, dst: Path) -> str:
 def ffmpeg_image(raw: Path, dst: Path, filters: str) -> bool:
     """One picture through ffmpeg; OSError when there is no ffmpeg. Its default JPEG quality is visibly poor."""
     quality = ["-q:v", "2"] if SUFFIX_FORMATS.get(dst.suffix.lower()) == "jpeg" else []
-    return subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-filter_complex", filters,
-                           "-frames:v", "1", *quality, str(dst)], stdin=subprocess.DEVNULL).returncode == 0
+    with STOPPER.held():   # stopped half-way it would go on writing dst after the caller has cleaned up
+        try:
+            return subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-filter_complex", filters,
+                                   "-frames:v", "1", *quality, str(dst)], stdin=subprocess.DEVNULL, timeout=FFMPEG_TIMEOUT).returncode == 0
+        except subprocess.TimeoutExpired:
+            return False
 
 
 def fit(raw: Path, dst: Path, w: int, h: int) -> bool:
@@ -2076,7 +2082,7 @@ def why(log: Path, prompt: str) -> str:
     session = session_id(full)   # from the header, before a long log is cut to its end
     # The log echoes the prompt as lines of its own; only those go, so that a prompt like "limit" does not eat the
     # word out of the error message.
-    text = re.sub(r"(?m)^" + re.escape(prompt.strip()) + r"[ \t\r]*$", "", full)[-20000:] if prompt.strip() else full[-20000:]
+    text = re.sub(r"(?m)^[^\S\n]*" + re.escape(prompt.strip()) + r"[ \t\r]*$", "", full)[-20000:] if prompt.strip() else full[-20000:]
     if text.strip() in ("codex CLI not found", "agy (AntiGravity CLI) not found"):   # written by run_engine itself
         return "這台沒有裝這個 CLI"
     if session:
@@ -2161,6 +2167,13 @@ def run(argv: list[str] | None = None) -> int:
         print(f"STOP：--engines 只能是 {', '.join(ENGINES)}（逗號分隔）。")
         return 2
     a.ref = [user_path(str(r)) for r in a.ref]
+    for path in [*a.ref, user_path(str(a.out))]:
+        try:
+            os.lstat(path)
+        except OSError as error:   # each system has its own limit; it refuses to even look such a name up
+            if error.errno == errno.ENAMETOOLONG:
+                print(f"STOP：檔名或資料夾名稱太長，系統不收：{path.name[:40]}…")
+                return 2
     missing = [str(r) for r in a.ref if not r.is_file()]
     if missing:
         print("STOP：找不到參考圖：" + "、".join(missing))
@@ -2289,9 +2302,9 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowle
 ERROR (exit 1): a required section or field is missing, empty or too short; a sentence of the template in
 references/high-density-knowledge-card.md is still there; braces with Chinese inside, anywhere ({步驟一}, {主標題/一句話}),
 or a value that is nothing but a blank to fill in ({name}, [副標], 【標題】); 目標比例 does not say 9:16; the acceptance line
-does not mention the five classes. LaTeX, sets such as {x | x = 2}, JSON and {name} inside a sentence are text.
-WARN (exit code unchanged): anything that only looks unfinished (待補, TODO, ○○○, an empty step, ...). A plan may well
-talk about TODO lists, so a person or the Agent has to look at those lines.
+does not mention the five classes. LaTeX, sets such as {x | x > 2} or {正面, 反面}, JSON and {name} inside a sentence are text.
+WARN (exit code unchanged): anything that only looks unfinished (待補, TODO, ○○○, an empty step, {標題，15 字內}, a value that
+stands in [ ] or < > as a whole, ...). A plan may well talk about TODO lists, so a person or the Agent has to look at those lines.
 """
 
 from __future__ import annotations
@@ -2330,18 +2343,24 @@ TEMPLATE_PHRASES = (
     "若無則寫「無」",
     "由上到下的閱讀順序；每個插畫",
 )
-# What a blank to fill in has between its brackets: Chinese or English words, no | , operators or quotes.
-WORDS = r"(?=[^{}\[\]<>【】\n]*(?:[\u3400-\u9fff]|[A-Za-z]{2}))[^{}\[\]<>【】\n|,=+*/\\\"^]*"
+# What a blank to fill in has between its brackets: Chinese or English words, no | , 、 operators or quotes.
+WORDS = r"(?=[^{}\[\]<>【】\n]*(?:[\u3400-\u9fff]|[A-Za-z]{2}))[^{}\[\]<>【】\n|,，、=+*/\\\"^]*"
 BRACES = re.compile(r"[{｛]" + WORDS + r"[}｝]")
-# The template's own kind of blank, wherever it stands. An = or a quote inside means a set or JSON.
-SLOT = re.compile(r"[{｛](?=[^{}｛｝\n]*[\u3400-\u9fff])[^{}｛｝\n=\"]*[}｝]")
-WHOLE = re.compile(r"[\s\-*•>「《]*[{｛]+[^{}｛｝|=,\"]*[}｝]+[\s*」》]*")   # {{TITLE}}, {?}, {…}, { } as a whole value
-LATEX = re.compile(r"\$[^$\n]+\$|\\[A-Za-z]+(?:\s*\{[^{}\n]*\})+")
+# Braces with Chinese inside, wherever they stand; a_{第一項} is a subscript, __{主標題}__ is bold.
+BRACED = re.compile(r"(?<![^\s_*：:][_^])[{｛](?=[^{}｛｝\n]*[\u3400-\u9fff])[^{}｛｝\n]*[}｝]")
+JSON_LIKE = re.compile(r"[\"']\s*:")
+MAY_BE_A_SET = re.compile(r"[=|｜,，、<>≤≥\"']")   # {x | x 是偶數}, {正面, 反面}
+# What a blank asks for. Everyday nouns are left out: {原因, 結果} and {選擇, 填充, 計算} are lists.
+ASKS_FOR = re.compile(r"標題|[主副]標|內文|一句話|字以?內|填入|填寫|請填|待填|繁體中文|從原文|若無|依五類|閱讀順序")
+WHOLE = re.compile(r"[\s\-*•>「《]*(?:[{｛]{2,}[^{}｛｝]*[}｝]{2,}|[{｛]\s*[?？.．…·_\-]+\s*[}｝])[\s*」》]*")   # {{TITLE}}, {?}, {…} as a whole value
+# $...$ only when it hugs what is inside: "$300 的 {商品} 降到 $100" is money.
+LATEX = re.compile(r"\$\$[^$\n]+\$\$|\$(?=\S)[^$\n]*(?<=\S)\$(?!\d)|\\[A-Za-z]+(?:\s*\{[^{}\n]*\})+")
 # 【三分鐘看懂通膨】 is a headline and [FOMO] a term, so the other brackets count only with a field's name inside.
 NAMES = r"\s*(?:[主副]?標題?|內文|正文|故事|情境|原因|框架|步驟\w?|方法|結論|金句|(?:請?填入|請?填寫|待填|待補)[^\]］>＞】\n]*)\s*"
 ANY_BRACKETS = re.compile(r"[{｛]" + WORDS + r"[}｝]|[\[［<＜【]" + NAMES + r"[\]］>＞】]")
 MARKER = r"\s*(?:[-*+•]+\s*|\d+[.)、]\s*)?(?:\*\*|__)?\s*"
-TARGET_RATIO = re.compile(MARKER + r"目標比例[^:\d]{0,8}:\s*(.*)$")
+IN_BRACKETS = re.compile(MARKER + r"(?:[^:\[<]{1,14}:\s*)?(?:\*\*|__)?\s*(?:\[(?=[^\[\]]*(?:[\u3400-\u9fff]|[A-Za-z]{2}))[^\[\]]{2,}\]|<(?=[^<>]*[\u3400-\u9fff])[^<>]{2,}>)(?:\*\*|__)?\s*$")
+TARGET_RATIO = re.compile(r"\s*\|?" + MARKER + r"目標比例[^:\d]{0,8}(?::\s*|(?=\d))(.*)$")   # also "目標比例 9:16" and a table row
 RATIO = r"(?<![\d.])(\d+)\s*[:∶]\s*(\d+)(?!\d)"
 LIST_ITEM = r"\s*(?:[-*+•]|\d+[.)、])"
 UNFINISHED = re.compile(
@@ -2383,9 +2402,22 @@ def meaningful(text: str) -> str:
     return re.sub(r"[\s\-–—*•・、，。：:；;（）()「」]+", "", text)
 
 
+def slots(text: str) -> tuple[list[str], list[str]]:
+    """({…} with Chinese that is a blank for certain, {…} that may be a set or a description)."""
+    found = [part for part in BRACED.findall(LATEX.sub(" ", text)) if not JSON_LIKE.search(part)]
+    sure = [part for part in found if ASKS_FOR.search(part) or not MAY_BE_A_SET.search(part)]
+    return sure, [part for part in found if part not in sure]
+
+
+def without_slots(text: str) -> str:
+    for part in slots(text)[0]:
+        text = text.replace(part, " ")
+    return text
+
+
 def blank_only(text: str, brackets: re.Pattern) -> bool:
     """True when text has a blank to fill in and nothing else."""
-    return bool(brackets.search(text)) and not meaningful(brackets.sub("", text))
+    return bool(brackets.search(text)) and not JSON_LIKE.search(text) and not meaningful(brackets.sub("", text))
 
 
 def field_value(card_text: str, field: str) -> str | None:
@@ -2407,10 +2439,26 @@ def field_value(card_text: str, field: str) -> str | None:
     return None
 
 
-def target_ratio(constraints: str) -> str:
-    """The value of the 目標比例 line(s), full-width digits and colons made plain."""
-    lines = unicodedata.normalize("NFKC", constraints).splitlines()
-    return "\n".join(found.group(1) for found in map(TARGET_RATIO.match, lines) if found)
+def target_ratio(constraints: str) -> str | None:
+    """The value of the 目標比例 line(s), or what is indented under it (at least the next line) when nothing stands
+    behind the colon; None without such a line. Full-width digits and colons are made plain."""
+    def indent(line: str) -> int:
+        return len(line) - len(line.lstrip())
+
+    lines = [line for line in unicodedata.normalize("NFKC", constraints).splitlines() if line.strip()]
+    values = []
+    for index, line in enumerate(lines):
+        found = TARGET_RATIO.match(line)
+        if found and meaningful(found.group(1).strip("*_| ")):
+            values.append(found.group(1))
+        elif found:
+            under = lines[index + 1:index + 2]
+            for below in lines[index + 2:]:
+                if indent(below) <= indent(line):
+                    break
+                under.append(below)
+            values += under
+    return "\n".join(values) if values else None
 
 
 def check_plan(content: str) -> list[str]:
@@ -2421,10 +2469,9 @@ def check_plan(content: str) -> list[str]:
         if not body:
             errors.append(f"缺少或留白必要區塊：{heading}")
 
-    plain = LATEX.sub(" ", content)
-    # Besides SLOT: {name} as a whole line, or a whole value after a colon or in a table cell.
-    blanks = SLOT.findall(plain) + [part.strip() for line in SLOT.sub(" ", plain).splitlines()
-                                    for part in re.split(r"[:：;；|｜]", line) if blank_only(part, BRACES) or WHOLE.fullmatch(part)]
+    # Besides slots: {name} as a whole line, or a whole value after a colon or in a table cell.
+    blanks = slots(content)[0] + [part.strip() for line in without_slots(LATEX.sub(" ", content)).splitlines()
+                                  for part in re.split(r"[:：;；|｜]", line) if blank_only(part, BRACES) or WHOLE.fullmatch(part)]
     if blanks:
         errors.append("還有沒填的範本佔位：" + "、".join(blanks[:6]) + ("…" if len(blanks) > 6 else ""))
     leftovers = [phrase for phrase in TEMPLATE_PHRASES if phrase in content]
@@ -2433,7 +2480,7 @@ def check_plan(content: str) -> list[str]:
 
     for heading in COVERAGE_SECTIONS:
         body = section_body(content, heading)
-        if body and NOT_IN_SOURCE not in body and (len(meaningful(SLOT.sub("", body))) < 4 or blank_only(body, ANY_BRACKETS)):
+        if body and NOT_IN_SOURCE not in body and (len(meaningful(without_slots(body))) < 4 or blank_only(body, ANY_BRACKETS)):
             errors.append(f"{heading} 要寫出原文的實際內容（至少 4 個字），或明寫「{NOT_IN_SOURCE}」")
 
     card_text = section_body(content, "## 卡片文字（逐字）")
@@ -2441,7 +2488,7 @@ def check_plan(content: str) -> list[str]:
         value = field_value(card_text, field)
         if value is None:
             errors.append(f"`## 卡片文字（逐字）` 缺少欄位：{field}")
-        elif not meaningful(value) or blank_only(value, ANY_BRACKETS):
+        elif not meaningful(value).strip("{}｛｝") or blank_only(value, ANY_BRACKETS):
             errors.append(f"`## 卡片文字（逐字）` 的 {field} 後面沒有實際文字")
 
     reading = section_body(content, "## 視覺裝飾與閱讀順序")
@@ -2450,7 +2497,7 @@ def check_plan(content: str) -> list[str]:
 
     constraints = section_body(content, "## 生成限制與驗收")
     ratio = target_ratio(constraints)
-    if not re.search(RATIO, ratio):   # the value may stand on the next line
+    if ratio is None:   # a table or a sentence instead of the 目標比例 line
         ratio = unicodedata.normalize("NFKC", constraints)
     if ("9", "16") not in re.findall(RATIO, ratio) or re.search(r"\{[^{}\n]*9:16[^{}\n]*\}", ratio):
         errors.append("`## 生成限制與驗收` 必須明示目標比例 `9:16`。")
@@ -2472,7 +2519,8 @@ def plan_warnings(content: str) -> list[str]:
         # "第二步:" with nothing after it: the next line is not indented under it but the next item or heading.
         left_open = (re.match(LIST_ITEM + r".*:[\s*]*$", line) and not re.search("|".join(fields), line)
                      and re.match(LIST_ITEM + r"\s|#", below) and indent(below) <= indent(line))
-        if left_open or (UNFINISHED.search(line) and not line.lstrip().startswith("#")):
+        maybe = slots(line)[1] or IN_BRACKETS.match(line)
+        if left_open or ((maybe or UNFINISHED.search(line)) and not line.lstrip().startswith("#")):
             warnings.append(f"這一行可能還沒寫完：{shown.strip()[:60]}")
 
     bodies = {heading.lstrip("# "): section_body(content, heading) for heading in COVERAGE_SECTIONS}
@@ -2487,7 +2535,7 @@ def plan_warnings(content: str) -> list[str]:
 
     # Ratios after 不是, 不可以 or 圖文比例 are not another choice.
     stated = [re.split(r"[不非別勿]|圖文", line)[0]
-              for line in target_ratio(section_body(content, "## 生成限制與驗收")).splitlines()]
+              for line in (target_ratio(section_body(content, "## 生成限制與驗收")) or "").splitlines()]
     if any(int(a) * 16 != int(b) * 9 for a, b in re.findall(RATIO, "\n".join(stated))):
         warnings.append("「目標比例」裡還寫了別的比例；這張卡只能是 9:16")
     return warnings
@@ -3063,6 +3111,7 @@ class CodexImageTests(unittest.TestCase):
         log = self.dir / "gemini.log"
         for text, prompt, expected in (
                 ("Prompt:\nlimit\n\nYou've hit your usage limit.\n", "limit", "額度用完"),
+                ("Prompt:\n You've hit your usage limit\n\nDone.\n", " You've hit your usage limit", "沒裝、沒登入"),
                 ("Prompt:\nA poster about the usage limit\n\nDone.\n", "A poster about the usage limit", "沒裝、沒登入"),
                 ("Error: conversation not found\n", "x", "沒裝、沒登入"),
                 ("agy (AntiGravity CLI) not found", "x", "這台沒有裝"), ("codex CLI not found", "x", "這台沒有裝")):
@@ -3412,6 +3461,28 @@ class FakeCodexCliTests(unittest.TestCase):
         self.assertEqual(record["references"], [{"file": self.ref.name, "sha256": sent}])
         self.assertEqual(record["sha256"], hashlib.sha256(self.out.read_bytes()).hexdigest())
 
+    def test_names_the_system_refuses_stop_before_drawing(self):
+        long = self.dir / ("長" * 300 + ".png")
+        for extra in (["--out", str(long)], ["--out", str(self.dir / "o.png"), "--ref", str(long)]):
+            with mock.patch.object(CODEX, "run_engine") as engine, contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(CODEX.main(["--prompt", "一隻貓", *extra]), 2)
+            self.assertIn("太長", out.getvalue())
+            engine.assert_not_called()
+
+    def test_a_signal_during_the_conversion_waits_for_ffmpeg(self):
+        seen = []
+
+        def convert(command, **_options):
+            os.kill(os.getpid(), signal.SIGTERM)   # arrives while ffmpeg is writing
+            seen.append(CODEX.STOPPER.caught)
+            return subprocess.CompletedProcess(command, 0)
+        with CODEX.STOPPER, mock.patch.object(CODEX.subprocess, "run", side_effect=subprocess.TimeoutExpired("ffmpeg", 1)):
+            self.assertFalse(CODEX.ffmpeg_image(self.ref, self.out, "null"))
+        with CODEX.STOPPER, mock.patch.object(CODEX.subprocess, "run", side_effect=convert):
+            with self.assertRaises(CODEX.Stopped):
+                CODEX.ffmpeg_image(self.ref, self.out, "null")
+        self.assertEqual(seen, [signal.SIGTERM])
+
     def test_timeout_stops_the_whole_process_group(self):
         with mock.patch.object(CODEX, "ENGINE_TIMEOUT", 0.6):
             code, text, _ = self.run_cli("--prompt", "x", "--out", self.out, FAKE_HANG="1")
@@ -3705,6 +3776,10 @@ class PlanTests(unittest.TestCase):
                 ("英文兩層大括號", self.TITLE, "主標題：{{TITLE}}"), ("只有問號的大括號", self.TITLE, "主標題：{?}"), ("空大括號", self.TITLE, "主標題：{ }"),
                 ("箭頭接大括號", "- 少即是多", "- {情境} → {方法}"), ("樣板相加", "少即是多", "{角色} + {任務} 就是提示詞"),
                 ("多條只剩一條", "- 少即是多", "- 少即是多\n- {步驟二：動作}"),
+                ("比例是像素，9:16 寫在別行", self.RATIO, "- 目標比例：1080x1350\n- 備註：不是 9:16 就重生"), ("比例只寫直式", self.RATIO, "- 目標比例：直式\n- 畫布：9:16"), ("比例沒冒號又寫錯", self.RATIO, "- 目標比例 4:5\n- 備註：不是 9:16 就重生"), ("表格比例寫錯", self.RATIO, "| 目標比例 | 4:5 |\n- 備註：不是 9:16 就重生"),
+                ("底線粗體佔位", self.TITLE, "主標題：__{主標題}__"), ("底線斜體佔位", "少即是多", "_{金句}_"),
+                ("大括號有等號", self.TITLE, "主標題：{主標題=一句話}"), ("大括號有引號", self.TITLE, "主標題：{主標題，例如 \"少開會\"}"),
+                ("夾在兩個金額之間", "少即是多", "$300 的 {商品名稱} 降到 $100"),
                 ("驗收沒寫五類", "- 驗收：[^\n]+", "- 驗收：看過就好"))):
             self.assertTrue(errors, name)
 
@@ -3712,7 +3787,10 @@ class PlanTests(unittest.TestCase):
         ratio = "目標比例：9:16"
         for name, errors in self.cases((
                 ("LaTeX", "少即是多", r"斜率是 $\\frac{1}{2}$，少即是多"), ("句中樣板", "少即是多", "寫成 {name} 就能重用"),
-                ("集合單行", "少即是多", "解：{x | x = 2 或 x = 3}"),
+                ("集合單行", "少即是多", "解：{x | x = 2 或 x = 3}"), ("集合有中文", "少即是多", "{x | x 是偶數}"), ("集合有大於", "少即是多", "解集合：{x | x > 2 且 x 為整數}"),
+                ("列舉半形逗號", "少即是多", "樣本空間：{正面, 反面}"), ("列舉頓號", "少即是多", "顏色：{紅、黃、藍}"), ("列舉常用名詞", "少即是多", "題型：{選擇, 填充, 計算}；{原因, 結果}；{屬性, 方法}"), ("統計量", "少即是多", "{平均數, 中位數, 標準差}"), ("條件有標字", "少即是多", "{x | x 達到目標}"),
+                ("數學獨立式", "少即是多", "$$P(\\{正面\\}) = 0.5$$"), ("比例分行寫", self.RATIO, "- 目標比例：\n  - 直式\n  - 9:16\n- 備註：無"), ("比例在表格", self.RATIO, "| 目標比例 | 9:16 |"), ("只有一個數", "少即是多", "解集合：{3}"), ("不等式", "少即是多", "{x > 3}"),
+                ("空字典", "少即是多", "初始值：{}"), ("Python 字典", "少即是多", "{'姓名': '小明'}"), ("下標", "少即是多", "通項 a_{第一項} 與 x^{次方}"), ("數學緊貼", "少即是多", "$a_{項}+b$ 是總和"),
                 ("值域單行", "方法：一頁一主張", "值域：{1, 2, 3}"), ("JSON 單行", "方法：一頁一主張", '{"name": "小明", "age": 12}'),
                 ("粗體欄位名", "主標題：備課", "**主標題**：備課"), ("粗體含冒號", "主標題：備課", "**主標題：**備課"),
                 ("半形冒號", "主標題：備課", "主標題: 備課"), ("減號沒空格", "- 主標題", "-主標題"),
@@ -3740,7 +3818,8 @@ class PlanTests(unittest.TestCase):
                          ("- 一頁只放一個主張；[^\n]+", "- 第一步：一頁一個主張\n- 第二步：\n- 第三步："), ("一頁一主張", "……"),
                          ("- 一頁只放一個主張；[^\n]+", "| 步驟 | 內容 |\n| --- | --- |\n| 1 | 待補 |"), (self.BODY, "內文區塊：如上"),
                          (self.EVERY_CLASS, r"\1- 原文無此類"), (self.RATIO, "- 目標比例：9:16 或 4:5"),
-                         (self.RATIO, "- 目標比例：16:9（不是 9:16）")):
+                         (self.RATIO, "- 目標比例：16:9（不是 9:16）"), (self.TITLE, "主標題：[你的標題]"), (self.TITLE, "主標題：[主標題 15 字內]"), (self.TITLE, "主標題：<一句話主標題>"),
+                         ("- 少即是多", "- [步驟一：動作]"), ("- 少即是多", "- [原文的情境或痛點]"), ("- 少即是多", "- 顏色：{紅、黃、藍}")):
             plan = re.sub(old, new, good)
             self.assertNotEqual(plan, good, new)
             self.assertEqual(PLAN.check_plan(plan), [], new)
@@ -3767,7 +3846,7 @@ class PlanTests(unittest.TestCase):
 
     def test_every_placeholder_of_the_template_is_known(self):
         for text in re.findall(r"\{([^{}\n]+)\}", plan_template()):
-            self.assertTrue(PLAN.blank_only("{" + text + "}", PLAN.BRACES), text)
+            self.assertEqual(PLAN.slots("{" + text + "}")[0], ["{" + text + "}"])
 
     def test_plan_that_is_not_utf8_fails_without_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -3989,6 +4068,9 @@ class ApprovalGateTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         for extra in ([], ["--shape", "portrait"]):
             self.assertEqual(self.run_main(["--approval", spec, *extra], folder)[0], 0)
+        self.calls.clear()
+        self.assertEqual(self.run_main(["--approval", spec.replace(":", " :", 1), "--shape", "landscape"], folder)[0], 2)   # a space before the colon
+        self.assertEqual(self.calls, [])
 
     @unittest.skipUnless(VPK.is_dir(), "visual-prompt-kit is not installed next to image-generator")
     def test_plan_reminders_reach_the_caller_through_the_gate(self):

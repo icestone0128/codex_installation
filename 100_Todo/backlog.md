@@ -255,7 +255,6 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 ## 外部教材：其他沒做完的
 
-- MacBook Air 套用一次新的封鎖規則（指令在 `HANDOFF.md`〈Next action〉）。
 - Claude 組隊（只在互動式命令列有）與 Claude Workflow（大量用量，要使用者明確要求才啟動）沒有實測；平行工具其他未實測項目 12-16 都已測完，寫在 `parallelization-strategy.md`。
 - 本人確認 Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）；每月資安體檢的第一項就是它。
 - 報告頁修字模式在真的 iOS 裝置上的對焦放大與螢幕鍵盤（「`<main>` 中間被挖掉一段」12-19 已由 `check_report.py --record` 補上）。
