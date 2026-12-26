@@ -158,7 +158,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 | BreezyVoice 官方安裝（Linux、Python 3.10、WeTextProcessing） | 改成跨平台：Python 3.12、文字正規化用直通替身、只下載推論用的 8 個權重檔 |
 | 上游的 BreezyVoice 批次腳本（Windows 寫死路徑、需要 CUDA） | 重寫成 `breezyvoice_tts.py`：CPU／CUDA 都能跑、單句或批次、可指定幾個 seed；台灣讀音表依 MIT 署名沿用 |
 | audio-separator 自帶的模型下載 | 改由安裝器續傳下載並驗證 SHA-256，GitHub 太慢時改 Hugging Face 鏡像 |
-| MiniMax 官方範例 | 寫成 `minimax_h3.py`：送出前檢查限制、先估價、`--yes` 才送、預算上限、用 `status` 接回、本機檔自動內嵌或上傳（已知未修的問題見〈踩坑修正〉） |
+| MiniMax 官方範例 | 寫成 `minimax_h3.py`：送出前檢查限制、先估價、`--yes` 才送、預算上限、用 `status` 接回、本機檔自動內嵌或上傳；重抽保留舊片、下載不完整不算完成（見〈踩坑修正〉） |
 | Item 50 的鏡頭規格與官方提示詞格式 | `minimax_h3.py run --shot` 直接載入上游 `h3_shot.py` 的 `build_prompt`／`lint`，不重抄提示詞規則 |
 
 改寫過的說明文字用改寫比對腳本對上游文件與 MiniMax 文件檢查過，沒有任何一段 40 字以上相同。
@@ -205,7 +205,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 
 ## 踩坑修正
 
-- **`minimax_h3.py` 已知未修（2026-12-26，付費，用之前先看）**：① 解析度只認 `768P`、`2K`，寫成 `768p` 或 `1080P` 會估成 US$0.00，估價前先確認寫法；② 同一個 `--out` 再送一次會蓋掉已下載的付費片，每次重抽換新的資料夾；③ 下載中途斷線也會顯示完成，下載完用 `ffprobe` 核對長度；④ 查詢進度時斷線會直接結束，用 `status <task_id> --download --out <資料夾>` 取回，不要重送；⑤ 只估價也會換掉資料夾裡的 `prompt.txt`，跑 `regen` 前先看內容；⑥ 資料夾還記著沒取回的任務時，不要對它下載另一個任務。
+- **`minimax_h3.py`（付費）0.36.0 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。
 - **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
 - **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
 - **GitHub release 下載極慢**：作者網路實測約 40KB/s（Hugging Face 同時段約 2–8MB/s）。同一個模型檔在三個 Hugging Face 倉庫的大小與 SHA-256 都一致；安裝器在 GitHub 一分鐘低於 100KB/s 時自動換鏡像續傳，並在安裝當下讀取鏡像公布的大小與 SHA-256 驗證（不寫死雜湊，符合 LazyPack 不鎖版本的規則）。
@@ -1181,7 +1181,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.35.7"
+  version: "0.36.0"
   last-updated: "2026-12-26"
 ---
 
@@ -1349,7 +1349,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 ## 判斷與規則
 
-- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停（exit 4）。送出後任務還在跑是 exit 5（之後用 `status <task_id> --download` 取回）；送出結果不明（逾時、斷線、HTTP 5xx 等）是 exit 7，`meta.json` 記 `submit-unknown`，不會自動重送，先查 MiniMax 後台的任務清單（見 [references/minimax-h3.md](references/minimax-h3.md)〈送出的關卡〉第 5 步）。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
+- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停（exit 4）。任務已建立（已計費）、片子還沒到手是 exit 5（不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回）；送出結果不明（逾時、斷線、HTTP 5xx 等）是 exit 7，`meta.json` 記 `submit-unknown`，不會自動重送，先查 MiniMax 後台的任務清單（見 [references/minimax-h3.md](references/minimax-h3.md)〈送出的關卡〉第 5 步）。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
 - **付費雲端影片（Seedance 2.5）**：`--yes` 只管會花錢的送出：`kie_video.py submit` 沒有 `--yes` 只估價（exit 3），`--dry-run` 只印出請求、不讀 key 也不連網；`poll` 不用 `--yes`，但會用 key 連網查已送出的任務、下載做好的片（不扣點）；加 `--yes` 前把每鏡秒數、點數與美元總額給使用者看並取得同意，程式還會依序擋沒有 key（exit 2）、工具評估沒有寫成 `selected` 的 `paid-seedance-kie` 列（選填列，缺列當 excluded；exit 6，會印出要加的那一列）、點數不夠（exit 1）。價格以 kie.ai 官方頁為準，細節見 [references/paid-cloud-video.md](references/paid-cloud-video.md)。
 - **讀音換字**：`ming_tts.py`、`breezyvoice_tts.py`、`drama3_tts.py` 合成前套用 `pron_rules.json` 裡這個引擎的 `auto` 規則（只改送進模型的文字，參考音逐字稿不換，`MEDIA_KIT_PRON_RULES=0`／`false`／`off`／`no` 關掉）；`auto: false` 的只列成建議，由人看語境。**行為改變（0.25.0）**：使用者自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json` 以前只用在 `film_mac` 的讀音自審，現在標 `auto: true` 的條目也會在這三個引擎合成前自動換字。內建規則表壞掉時合成停下（不會沒換字就念）。`film_mac` 把同一份規則（只取短片會用到的引擎、一律不自動換）併進上游 `pron_guard` 的自審。
 - **工具評估**：MiniMax 與 Kie.ai 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。程式會擋（`tool_eval_gate.py`）：`minimax_h3.py run／regen` 與 `kie_suno.py submit／replace` 加 `--yes` 時，從 `--out`（與 `--shot`、歌詞檔、任務檔）往上找這份檔案（找到專案根，也就是有 `AGENTS.md`、`.git` 或 `HANDOFF.md` 的那層就停，不撿上層別專案的），或用 `--tool-evaluation <檔案或資料夾>` 指定，跑共用驗證腳本，並要求 `gen-minimax-h3-cloud`（MiniMax）或 `audio-song-generation`（Kie.ai）那一列是 `selected` 或 `fallback`；不通過就 `STOP：` 並以 6 結束，不送出。用過的評估記在 `meta.json`／任務檔，`regen`、`replace` 自動沿用。不是影片工作的單首歌，`kie_suno.py` 加 `--not-for-video`。
@@ -1454,8 +1454,8 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/components.md" <<'AGENT_L
 ```
 media-asset-kit/
   install-state.json        每個元件的安裝紀錄（版本、commit、時間）；讀不出來時安裝程式會把它改名成 install-state.json.broken-<時間> 再重新記錄
-  locks/                    三個素材庫寫清單時的鎖檔（只在這台有效）
-  pycache/                  Python 編譯出來的 .pyc（各支程式都不寫進放在雲端硬碟的技能資料夾，只有 minimax_h3.py 還會；可以整個刪掉）
+  locks/                    三個素材庫寫清單、`minimax_h3.py` 送出與取回時的鎖檔（只在這台有效）
+  pycache/                  Python 編譯出來的 .pyc（各支程式都不寫進放在雲端硬碟的技能資料夾；可以整個刪掉）
   sfx/                      音效庫＋manifest.json
   sfx-library/              常用音效庫的檔案（照 knowledge/sfx-library/manifest.json 下載；index.html 是試聽頁）
   bgm-library/              常用配樂庫的檔案（照 knowledge/bgm-library/manifest.json 下載；index.html 試聽頁、plan.html 待確認的計畫、.plan.json 計畫檔）
@@ -2151,7 +2151,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 
 ## 金鑰
 
-- 存放：`~/.codex/secrets/minimax_api_key`（Windows 為 `%USERPROFILE%\.codex\secrets\minimax_api_key`），或環境變數 `MINIMAX_API_KEY`。程式不印出金鑰。
+- 存放：`~/.codex/secrets/minimax_api_key`（Windows 為 `%USERPROFILE%\.codex\secrets\minimax_api_key`），或環境變數 `MINIMAX_API_KEY`。檔案裡只能有金鑰本身（多一行備註就停下、不連線）；程式不印出金鑰。
 - 取得：使用者本人在 MiniMax 開放平台登入、選隨用隨付（H3 只能用這種方案）、儲值、在 API Keys 頁建立金鑰並複製；再執行 `save-key --from-clipboard`，存好會清空剪貼簿。
 - `key-check` 呼叫「列出任務」，不會產生費用。
 
@@ -2167,7 +2167,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 
 本機小檔（8MB 以下）直接以 base64 內嵌；大檔與 `.mov` 先上傳到平台（`/v1/files/upload`，用途 `video_generation_input`，平台保留 7 天），改用 `mm_file://` 引用。也可以直接給公開網址。
 
-模型：`MiniMax-H3`（768P／2K，4–15 秒）、`MiniMax-H3-Max`（較快，480P／768P，5–15 秒）。沒有 seed 參數，重拍結果是隨機的；任務結果網址有時效，程式會立刻下載。
+模型：`MiniMax-H3`（768P／2K，4–15 秒）、`MiniMax-H3-Max`（較快，480P／768P／1080P，5–15 秒）。沒有 seed 參數，重拍結果是隨機的；任務結果網址有時效，程式會立刻下載。
 
 ## 首幀、角色圖與動作的寫法（兩種送法都看）
 
@@ -2180,29 +2180,29 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 - 每鏡 4–12 秒最穩；超過 12 秒鏡頭容易漂移或自己切鏡。
 - 中文提示詞可以直接送；要更細的寫法，參考官方範例 <https://platform.minimax.io/docs/guides/video-prompt>，或用 `--shot` 走官方六段格式。
 
-## 費用（2026-10-10 查核，以帳單為準）
+## 費用（2026-12-26 查核，以帳單為準）
 
 | 項目 | 價格（美元） |
 | :-- | :-- |
 | H3 768P／2K | 每秒 0.08／0.13 |
-| H3-Max 480P／768P | 每秒 0.05／0.08 |
+| H3-Max 480P／768P／1080P | 每秒 0.05／0.08／0.16 |
 | 輸入圖片 | H3 每個任務前 5 張免費，之後每張 0.04；H3-Max 前 2 張免費，之後每張 0.074 |
-| 參考影片 | 依輸入秒數，按輸出解析度的價格算 |
+| 參考影片 | 依輸入秒數：H3 和輸出同價；H3-Max 480P 每秒 0.0553，768P／1080P 每秒 0.143；長度不明（例如給網址）時先以合計上限 15 秒估 |
 | 參考聲音 | 免費 |
-| 768P→2K 重製 | 每秒 0.05 |
+| 768P→2K 重製 | 每秒 0.05；原任務的圖片（前 5 張免費，之後每張 0.025）與參考影片（每秒 0.05）再算一次。官方沒寫原影片本身算不算輸入影片，所以程式另外列出最貴可能到多少，`--max-usd` 用那個數字比；`--source-task` 在資料夾裡沒有原任務的紀錄時，長度與素材都用最貴的情況（15 秒）算進上限，所以要自己提高 `--max-usd` |
 
-價格來源：<https://platform.minimax.io/docs/guides/pricing-paygo>。估一支 40 鏡、每鏡 6 秒的片：`estimate --duration 6 --count 40` → 約 US$19.20（還沒算重拍）。原專案團隊一支 40 鏡的片有 13 鏡要重來、最難的兩鏡各抽了 6 次，所以給使用者看總價時，把鏡數乘 2 當保守估算（同上例 `--count 80`，約 US$38.40），並說明難鏡可能更多；實際抽法是一鏡不合格才再送，見上方〈首幀、角色圖與動作的寫法〉指的那份。
+價格來源：<https://platform.minimax.io/docs/guides/pricing-paygo>。估一支 40 鏡、每鏡 6 秒的片：`estimate --duration 6 --count 40` → 約 US$19.20（還沒算重拍）。解析度大小寫都認得；不支援的解析度、秒數或支數不報價，以 2 結束。原專案團隊一支 40 鏡的片有 13 鏡要重來、最難的兩鏡各抽了 6 次，所以給使用者看總價時，把鏡數乘 2 當保守估算（同上例 `--count 80`，約 US$38.40），並說明難鏡可能更多；實際抽法是一鏡不合格才再送，見上方〈首幀、角色圖與動作的寫法〉指的那份。
 
 ## 送出的關卡
 
 1. `run` 或 `regen` 先印計畫：模型、解析度、長度、每個輸入檔、估計費用、注意事項。
-2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。
+2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。這個資料夾已經送過時，`prompt.txt` 屬於那支片（`regen` 要用），新的提示詞改寫到 `prompt.next.txt`。
 3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
-4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量。
-5. 等太久（預設 30 分鐘）會留下 task_id 並 exit 5，之後用 `status <task_id> --download --out <資料夾>` 接回來。排隊中的任務可以 `cancel`（不扣款）。
-   送出前 `meta.json` 先記 `"status": "submitting"`（程式在送出途中被中斷也會留下這個標記）。送出時逾時、連線中斷、TLS 錯誤、回 HTTP 408 或 5xx、回 2xx 卻不是 JSON 或沒有 task_id，都表示不知道雲端有沒有收下：`meta.json` 改記 `"status": "submit-unknown"` 並 **exit 7**（exit 5 只表示任務還在跑），不重試。同一個 `--out` 之後的 `run`／`regen --yes`，遇到這兩種標記，或已經有 task_id 卻還沒下載、任務也沒失敗或取消的，都會拒送（exit 1）；先到 MiniMax 後台查任務清單或等幾分鐘，再用 `status <task_id> --download --out <資料夾>`：片子取回、或任務是失敗／取消時標記才清掉，任務還在跑時保留（2026-12-21 起）。只有連線被拒、網域查不到、憑證驗證失敗（確定沒送出）與 MiniMax 自己拒收（4xx，限速 429 會自動重試）照一般失敗 exit 1。
+4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，`run` 還會記提示詞。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；MiniMax 拒收時資料夾恢復原樣；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務記在 `last_failed_task`，這次的提示詞在 `prompt.next.txt`；那裡已有別的提示詞時只留在 `last_failed_task`）。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
+5. exit 5 表示任務已建立（已計費）、片子還沒到手：等太久（預設 30 分鐘）、查詢一直失敗、下載不完整或失敗都算。不要重送，用 `status <task_id> --download --out <資料夾>` 接回來；**MiniMax 只查得到最近 7 天的任務**，過期就拿不回來。資料夾記的是別的任務時，`status --download` 會拒絕，換一個 `--out`；`meta.json` 寫不進去時照樣先把片子抓下來，但仍以 5 結束，能寫入後再跑一次同一個指令。排隊中的任務可以 `cancel <task_id>`（不扣款）：程式先查狀態，只取消還在排隊的；在跑的不能取消。MiniMax 用同一個動作刪除已做完任務的紀錄，刪了片子就拿不回來，所以做完的會先叫你取回，確定不要才加 `--delete-record`。
+   送出前 `meta.json` 先記 `"status": "submitting"`（程式在送出途中被中斷也會留下這個標記）。送出時逾時、連線中斷、TLS 錯誤、回 HTTP 408 或 5xx、回 2xx 卻不是 JSON 或沒有 task_id，都表示不知道雲端有沒有收下：`meta.json` 改記 `"status": "submit-unknown"` 並 **exit 7**（這時不知道有沒有任務；exit 5 是確定有），不重試。錯誤碼是伺服器端問題（1000、1001、1024、1033、2064 等），或 HTTP 200 帶著明確拒收（1002、1004、1008、1026、2013、2049）以外的錯誤碼，也算不明；回應裡有 task_id 就一律當成已建立。同一個 `--out` 之後的 `run`／`regen --yes`，遇到這兩種標記，或已經有 task_id 卻還沒下載、任務也沒失敗或取消的，都會拒送（exit 1），`meta.json` 讀不出內容時也一樣；兩個程序同時送同一個資料夾，只有一個會送出（鎖在這台電腦，擋不住另一台）；先到 MiniMax 後台查任務清單或等幾分鐘，再用 `status <task_id> --download --out <資料夾>`：片子取回、或任務是失敗／取消時標記才清掉，任務還在跑時保留（2026-12-21 起）。型號、解析度、秒數或建立時間和這次送出對不上的任務會被拒絕，不能拿來抵；拿不準時換一個 `--out` 先取回來看，不要移走原資料夾的 `meta.json`。後台確定沒有任務時照訊息做：資料夾裡有上一次的片子，就先把現在的 `meta.json` 移到別處，再把 `_prev/<時間>/` 的 `meta.json` 與 `prompt.txt` 複製回來。只有連線被拒、網域查不到、憑證驗證失敗（確定沒送出）與 MiniMax 自己拒收（4xx，限速 429 會自動重試）照一般失敗 exit 1。
 
-錯誤對照：401 金鑰錯、402 餘額不足、422 內容被判定敏感（改寫提示詞或換圖）、429 限速（送出時自動退避重試 3 次）。
+錯誤對照：401 金鑰錯、402 餘額不足、422 內容被判定敏感（改寫提示詞或換圖）、404 查不到任務（ID 錯，或超過 7 天）、429 限速（送出時自動退避重試 3 次；查詢時繼續查到時限）。
 
 ## 接 local-ai-short-film 的鏡頭規格
 
@@ -13710,7 +13710,7 @@ Subcommands:
   run        text / first-frame / first+last / reference -> video (asks for --yes first)
   regen      regenerate an H3 768P result as 2K (asks for --yes first)
   status     query a task; --download saves the clip
-  cancel     cancel a queued task (no charge) or delete a finished task record
+  cancel     cancel a queued task (no charge); --delete-record deletes the record of one that is over
 
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 `run --shot spec.json` accepts the local-ai-short-film shot spec and builds the prompt
@@ -13722,20 +13722,31 @@ first and the agent must show it to the user before re-running with --yes.
 Just before the POST, <out>/meta.json says "status": "submitting" (a run killed while sending leaves it). A send
 whose answer never comes back (time-out, dropped connection, TLS error, HTTP 408 / 5xx, a 2xx without JSON or
 task_id) may still have created a paid task: meta.json gets "status": "submit-unknown" and the command exits 7
-(exit 5 stays "task still running"); it is never sent again on its own. run / regen --yes refuse a folder marked
+(exit 5: the task exists and its clip is still to be fetched); it is never sent again on its own. run / regen --yes refuse a folder marked
 so, or holding a task whose clip was never fetched, until a person has checked MiniMax's task list (`status <id>
 --download --out` fetches a task that is there; the mark clears once the clip is downloaded or the task failed
 or was cancelled; with no task there, move meta.json aside). Only connection refused, a name not resolved or a
-certificate not accepted (surely never sent) and MiniMax's own refusals (4xx) are plain failures (exit 1).
+certificate not accepted (surely never sent) and MiniMax's own refusals (4xx, unless the code blames its server)
+are plain failures (exit 1).
 With --yes, run / regen also need the project's TOOL_EVALUATION.md (found above --out / --shot, or
 --tool-evaluation <path>) to pass video-tool-evaluation's validator with `gen-minimax-h3-cloud` selected or
 fallback (tool_eval_gate.py); otherwise they stop with exit 6 before anything is sent.
+
+Paid clips are never lost (2026-12-26): a second send into the same --out first copies the clip it will replace,
+its meta.json and prompt.txt to <out>/_prev/<time>/; a refused send puts the folder back as it was; a download
+never replaces a clip that is not kept there. Once a task exists, its task_id is printed and a query or download
+that goes wrong (dropped connection, HTTP 408 / 429 / 5xx, a file that is not a whole MP4, an expired address, a
+full disk) ends with exit 5, never with "done". MiniMax answers queries for the last 7 days only.
+Pricing alone never touches the prompt.txt of a clip that was already sent: it writes prompt.next.txt.
+A task that failed or was cancelled gives the folder back to the clip that is still in it (its prompt.txt and record).
 """
 from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import datetime as dt
+import filecmp
 import getpass
 import http.client
 import importlib.util
@@ -13744,6 +13755,8 @@ import math
 import mimetypes
 import os
 import platform
+import re
+import shlex
 import shutil
 import socket
 import ssl
@@ -13756,7 +13769,10 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import shared_files  # noqa: E402
 import tool_eval_gate  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -13766,17 +13782,19 @@ for _stream in (sys.stdout, sys.stderr):
 
 API_BASE = os.environ.get("MINIMAX_API_BASE", "https://api.minimax.io").rstrip("/")
 PRICE_SOURCE = "https://platform.minimax.io/docs/guides/pricing-paygo"
-PRICE_CHECKED = "2026-10-10"
+PRICE_CHECKED = "2026-12-26"
 # USD list prices. Output is billed per generated second; reference videos per input
 # second at the output-resolution rate; reference audio is free; each task includes a
 # few free input images. Re-check PRICE_SOURCE when the bill disagrees.
 MODELS = {
     "MiniMax-H3": {"res": {"768P": 0.08, "2K": 0.13}, "durations": range(4, 16),
                    "free_images": 5, "image": 0.04, "video_in": {"768P": 0.08, "2K": 0.13}},
-    "MiniMax-H3-Max": {"res": {"480P": 0.05, "768P": 0.08}, "durations": range(5, 16),
-                       "free_images": 2, "image": 0.074, "video_in": {"480P": 0.0553, "768P": 0.143}},
+    "MiniMax-H3-Max": {"res": {"480P": 0.05, "768P": 0.08, "1080P": 0.16}, "durations": range(5, 16),
+                       "free_images": 2, "image": 0.074, "video_in": {"480P": 0.0553, "768P": 0.143, "1080P": 0.143}},
 }
-REGEN = {"per_second": 0.05, "free_images": 5, "image": 0.025}
+# The original task's images and reference videos are billed again; whether the clip itself counts as input video
+# (same rate) is not written there, so that is told apart and --max-usd holds for the dearer case.
+REGEN = {"per_second": 0.05, "video_in": 0.05, "free_images": 5, "image": 0.025}
 RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 VIDEO_EXT = {".mp4", ".mov"}
@@ -13787,7 +13805,7 @@ INLINE_MAX_MB = 8          # larger local files go through /v1/files/upload inst
 DEFAULT_MAX_USD = 2.0
 EXIT_NEEDS_CONFIRM = 3
 EXIT_OVER_BUDGET = 4
-EXIT_PENDING = 5          # a task was sent and is still running (paid for): fetch it later with `status`
+EXIT_PENDING = 5          # a task exists (paid for) and its clip is not here yet: fetch it later with `status`
 EXIT_SUBMIT_UNKNOWN = 7   # a send whose answer never came: a task may exist; meta.json says submit-unknown
 EXIT_NO_EVALUATION = tool_eval_gate.EXIT_NO_EVALUATION
 ROUTE = "gen-minimax-h3-cloud"
@@ -13813,6 +13831,14 @@ def load_key() -> str | None:
     if path.is_file():
         return path.read_text(encoding="utf-8").strip() or None
     return None
+
+
+def key_trouble(key: str) -> str:
+    """Empty when the key can go into a header. http.client quotes a header it refuses in its error, key and all."""
+    if re.fullmatch(r"[\x21-\x7e]+", key):
+        return ""
+    return (f"MiniMax API key 裡有空白、換行或英數符號以外的字（檔案裡多了備註？），沒有連線。{key_path()}"
+            "（或環境變數 MINIMAX_API_KEY）只能有金鑰本身；可以重跑 minimax_h3.py save-key --from-clipboard。")
 
 
 def read_clipboard() -> str:
@@ -13872,6 +13898,7 @@ class ApiError(Exception):
     def __init__(self, status: int, kind: str, message: str, request_id: str = ""):
         super().__init__(f"HTTP {status} {kind}: {message}")
         self.status, self.kind, self.message, self.request_id = status, kind, message, request_id
+        self.task_id = ""   # a task named in the same answer
 
 
 HINTS = {
@@ -13880,6 +13907,44 @@ HINTS = {
     422: "內容被判定為敏感：改寫提示詞或換圖片。",
     429: "被限速：稍後再試。",
 }
+
+
+NO_SUCH_TASK = ("查不到這個任務：確認 task_id（MiniMax 只查得到最近 7 天的任務）。後台也確定沒有這個任務時，"
+                "把資料夾裡的 meta.json 移到別處，才能再送；資料夾裡有上一次的片子時，先跑一次 run --yes，它會停下並說明怎麼換回那支片的紀錄。")
+
+
+def hint(error: ApiError, about_task: bool = False) -> str:
+    """`about_task`: the request named a task; a 404 to an upload says nothing about one."""
+    gone = about_task and (error.status == 404 or "task_id" in error.message.lower())
+    text = NO_SUCH_TASK if gone else HINTS.get(error.status, "")
+    return f"\n提示：{text}" if text else ""
+
+
+def shown(path: Path) -> str:
+    """A path the way it has to be typed in a command."""
+    return f'"{path}"' if os.name == "nt" else shlex.quote(str(path))
+
+
+# MiniMax's own codes (docs: api-reference/errorcode) for trouble on its side: the job may have been taken all the same
+UNSURE_CODES = {"1000", "1001", "1013", "1024", "1033", "2064", "2066", "2160"}
+# and its codes for a plain no: rate limit, not authorized, no balance, sensitive input, invalid request, invalid key
+REFUSAL_CODES = {"1002", "1004", "1008", "1026", "2013", "2049"}
+
+
+def own_code(error: ApiError) -> str:
+    found = re.search(r"\((\d+)\)\s*$", error.message)
+    return found.group(1) if found else ""
+
+
+def surely_refused(error: ApiError) -> bool:
+    """An answer that says no. HTTP 408 / 5xx, a code that blames the server, or HTTP 200 with a code that is not a
+    known refusal may hide a paid task."""
+    if error.status == 408 or error.status >= 500:
+        return False
+    if error.status == 429:
+        return True
+    code = own_code(error)
+    return code in REFUSAL_CODES or (error.status != 200 and code not in UNSURE_CODES)
 
 
 def api(method: str, path: str, payload: dict | None = None, *, key: str, timeout: int = 120,
@@ -13898,14 +13963,19 @@ def api(method: str, path: str, payload: dict | None = None, *, key: str, timeou
         try:
             err = json.loads(raw)
             detail = err.get("error") or {}
-            raise ApiError(e.code, detail.get("type", "error"), detail.get("message", raw[:300]),
-                           err.get("request_id", "")) from None
+            detail = detail if isinstance(detail, dict) else {"message": detail}
+            failed = ApiError(e.code, str(detail.get("type") or "error"), str(detail.get("message") or raw[:300]),
+                              str(err.get("request_id") or ""))
+            failed.task_id = str(err.get("task_id") or "")
+            raise failed from None
         except (ValueError, AttributeError):
             raise ApiError(e.code, "error", raw[:300]) from None
     result = json.loads(text) if text.strip() else {}
     base = result.get("base_resp") if isinstance(result, dict) else None
     if isinstance(base, dict) and base.get("status_code") not in (None, 0):
-        raise ApiError(200, "base_resp", f"{base.get('status_msg')} ({base.get('status_code')})")
+        refused = ApiError(200, "base_resp", f"{base.get('status_msg')} ({base.get('status_code')})")
+        refused.task_id = str(result.get("task_id") or "")
+        raise refused
     return result
 
 
@@ -13913,6 +13983,8 @@ def need_key() -> str:
     key = load_key()
     if not key:
         raise SystemExit(f"找不到 MiniMax API key。先跑：minimax_h3.py save-key --from-clipboard（存到 {key_path()}）")
+    if key_trouble(key):
+        raise SystemExit(key_trouble(key))
     return key
 
 
@@ -14129,33 +14201,56 @@ def from_shot(spec_path: Path, mode: str, force: bool) -> tuple[str, list[Media]
 
 # ---------------------------------------------------------------- planning
 
-def estimate_cost(model: str, resolution: str, duration: int, media: list[Media], regen: bool = False) -> dict:
+REGEN_SECONDS = range(1, 17)   # a 15 s clip can measure a little over 15 and is rounded up
+
+
+def unpriceable(model: str, resolution: str, duration: int, regen: bool = False) -> list[str]:
+    """Why there is no price for these settings (an unknown resolution used to be priced at US$0.00)."""
+    if regen:
+        return [] if duration in REGEN_SECONDS else [f"重製的長度要在 {REGEN_SECONDS.start}–{REGEN_SECONDS.stop - 1} 秒"]
+    info, problems = MODELS[model], []
+    if resolution not in info["res"]:
+        problems.append(f"{model} 只支援 {list(info['res'])}")
+    if duration not in info["durations"]:
+        problems.append(f"{model} 長度要在 {info['durations'].start}–{info['durations'].stop - 1} 秒")
+    return problems
+
+
+def estimate_cost(model: str, resolution: str, duration: int, media: list[Media], regen: bool = False,
+                  unrecorded: bool = False, guessed: bool = False) -> dict:
+    """Only for settings unpriceable() has nothing against. `unrecorded`: what went into the task that is made again
+    is not known, though it is billed again. `guessed`: so is the length of its clip."""
     images = sum(1 for m in media if m.kind == "image")
     video_seconds = sum((m.seconds or 0) for m in media if m.kind == "video" and m.role != "base_video")
     unknown_video = any(m.kind == "video" and m.role != "base_video" and m.seconds is None for m in media)
+    if unknown_video:
+        video_seconds = 15   # the most the API takes in all: --max-usd has to hold for the dearest case
     if regen:
         output = REGEN["per_second"] * duration
         image_fee = max(0, images - REGEN["free_images"]) * REGEN["image"]
-        video_fee = 0.0
+        video_fee = REGEN["video_in"] * video_seconds
     else:
         info = MODELS[model]
-        output = info["res"].get(resolution, 0) * duration   # unsupported resolution is reported by validate()
+        output = info["res"][resolution] * duration
         image_fee = max(0, images - info["free_images"]) * info["image"]
-        video_fee = info["video_in"].get(resolution, 0) * video_seconds
+        video_fee = info["video_in"][resolution] * video_seconds
     total = round(output + image_fee + video_fee, 4)
-    return {"usd": total, "output": round(output, 4), "images": round(image_fee, 4),
+    most = total
+    if regen:
+        longest = max(duration, 15) if guessed else duration
+        most += REGEN["per_second"] * (longest - duration) + REGEN["video_in"] * longest
+        if unrecorded:   # the most the original task can have had: 15 s of reference video, 9 images
+            most += REGEN["video_in"] * 15 + (LIMITS["ref_images"] - REGEN["free_images"]) * REGEN["image"]
+    return {"usd": total, "usd_at_most": round(most, 4), "inputs_unrecorded": unrecorded,
+            "length_guessed": guessed,
+            "output": round(output, 4), "images": round(image_fee, 4),
             "reference_video": round(video_fee, 4), "reference_video_seconds_unknown": unknown_video,
             "price_source": PRICE_SOURCE, "price_checked": PRICE_CHECKED}
 
 
 def validate(model: str, resolution: str, duration: int, ratio: str, media: list[Media]) -> tuple[list[str], list[str]]:
-    problems: list[str] = []
+    problems = unpriceable(model, resolution, duration)
     notes: list[str] = []
-    info = MODELS[model]
-    if resolution not in info["res"]:
-        problems.append(f"{model} 只支援 {list(info['res'])}")
-    if duration not in info["durations"]:
-        problems.append(f"{model} 長度要在 {info['durations'].start}–{info['durations'].stop - 1} 秒")
     roles = [m.role for m in media]
     frame_roles = {"first_frame", "last_frame"}
     ref_roles = {"reference_image", "reference_video", "reference_audio"}
@@ -14183,78 +14278,278 @@ def validate(model: str, resolution: str, duration: int, ratio: str, media: list
 
 
 def print_plan(kind: str, model: str, resolution: str, duration: int, ratio: str, media: list[Media],
-               cost: dict, notes: list[str], max_usd: float) -> None:
+               cost: dict | None, notes: list[str], max_usd: float) -> None:
     print(f"=== MiniMax {kind} 計畫 ===")
     print(f"模型 {model}  解析度 {resolution}  長度 {duration} 秒  比例 {ratio}")
     for m in media:
         extra = f"，{m.seconds:.1f} 秒" if m.seconds else ""
         print(f"  - {m.kind}／{m.role or '（無 role）'}：{m.src}{extra}")
-    print(f"估計費用：US${cost['usd']:.2f}（影片 {cost['output']:.2f}＋圖片 {cost['images']:.2f}"
-          f"＋參考影片 {cost['reference_video']:.2f}）；上限 --max-usd {max_usd:.2f}")
-    if cost["reference_video_seconds_unknown"]:
-        print("  （參考影片長度未知，費用可能偏低）")
-    print(f"  價格來源 {cost['price_source']}（{cost['price_checked']} 查核，以實際帳單為準）")
+    if cost is None:
+        print("估計費用：算不出來，解析度或長度不支援（見下面）")
+    else:
+        print(f"估計費用：US${cost['usd']:.2f}（影片 {cost['output']:.2f}＋圖片 {cost['images']:.2f}"
+              f"＋參考影片 {cost['reference_video']:.2f}）；上限 --max-usd {max_usd:.2f}")
+        if cost["reference_video_seconds_unknown"]:
+            print("  （參考影片長度未知，先以合計上限 15 秒計價）")
+        if cost["usd_at_most"] > cost["usd"]:
+            print(f"  （最貴可能到 US${cost['usd_at_most']:.2f}：官方價目沒寫原影片本身算不算輸入影片" +
+                  ("，長度也只是照 --duration 填的" if cost["length_guessed"] else "") +
+                  ("，原任務的圖片與參考影片也沒有紀錄" if cost["inputs_unrecorded"] else "") + "；--max-usd 用這個數字比）")
+        print(f"  價格來源 {cost['price_source']}（{cost['price_checked']} 查核，以實際帳單為準）")
     for n in notes:
         print(f"注意：{n}")
 
 
 # ---------------------------------------------------------------- polling and output
 
+NET_ERRORS = (OSError, http.client.HTTPException, ValueError)   # URLError is an OSError; ValueError: not JSON
+
+
+def passing(error: Exception) -> bool:
+    """A query that failed for a reason that may pass; the task itself goes on at MiniMax meanwhile."""
+    if isinstance(error, ApiError):
+        code = own_code(error)
+        return (error.status in (408, 429) or error.status >= 500 or code == "1002" or code in UNSURE_CODES
+                or (error.status == 200 and code not in REFUSAL_CODES))
+    return True
+
+
 def poll(task_id: str, key: str, interval: int, timeout: int) -> dict:
     start = time.time()
-    last = None
+    last, task, trouble = None, {}, False
     while True:
         try:
-            task = api("GET", f"/v2/query/video_generation/{task_id}", key=key, timeout=60).get("task") or {}
-        except ApiError as e:
-            if e.status in (429, 500, 529):
-                time.sleep(interval)
-                continue
-            raise
-        status = task.get("status")
-        if status != last:
-            print(f"[{dt.datetime.now():%H:%M:%S}] {task_id} {status}", flush=True)
-            last = status
-        if status in ("succeeded", "failed", "cancelled"):
+            result = api("GET", f"/v2/query/video_generation/{task_id}", key=key, timeout=60)
+            found = result.get("task") if isinstance(result, dict) else None
+            task, trouble = (found if isinstance(found, dict) else {}), False
+        except (ApiError, *NET_ERRORS) as e:
+            if not passing(e):
+                raise
+            if not trouble:
+                print(f"[{dt.datetime.now():%H:%M:%S}] 查詢沒有成功（{e}），任務不受影響，繼續查。", flush=True)
+            trouble = True
+        else:
+            status = task.get("status")
+            if status != last:
+                print(f"[{dt.datetime.now():%H:%M:%S}] {task_id} {status}", flush=True)
+                last = status
+            if status in ("succeeded", "failed", "cancelled"):
+                return task
+        left = timeout - (time.time() - start)   # checked on every round, whatever the answer was
+        if left < 0:
+            print(f"等候超過 {timeout} 秒，" + ("一直查不到結果" if trouble else "任務仍在跑") +
+                  f"。之後用：minimax_h3.py status {task_id} --download --out <資料夾>")
             return task
-        if time.time() - start > timeout:
-            print(f"等候超過 {timeout} 秒，任務仍在跑。之後用：minimax_h3.py status {task_id} --download --out <資料夾>")
-            return task
-        time.sleep(interval)
+        time.sleep(max(0.05, min(interval, left + 0.05)))
+
+
+class BadDownload(OSError):
+    pass
+
+
+def whole_mp4(path: Path) -> bool:
+    """An MP4's boxes add up from the first byte to the last; those of a web page or of a file cut off do not."""
+    size, at, kinds = path.stat().st_size, 0, []
+    with open(path, "rb") as f:
+        while at < size:
+            f.seek(at)
+            head = f.read(16)
+            length = int.from_bytes(head[:4], "big")
+            if length == 1:
+                length = int.from_bytes(head[8:16], "big")
+            elif length == 0:   # the last box may run to the end
+                length = size - at
+            if len(head) < 8 or length < 8 or at + length > size:
+                return False
+            kinds.append(head[4:8])
+            at += length
+    return kinds[:1] == [b"ftyp"] and b"moov" in kinds and b"mdat" in kinds
+
+
+def keep(out: Path, names: tuple) -> Path:
+    """Copy these files of <out> to a new _prev/<time>/. All of them or none: half a copy looks like a whole one."""
+    root, stamp = out / "_prev", dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    root.mkdir(parents=True, exist_ok=True)   # raises when _prev is a file or a link to nowhere
+    for n in range(1000):
+        kept = root / (stamp + (f"-{n}" if n else ""))
+        with contextlib.suppress(FileExistsError):
+            kept.mkdir()
+            break
+    else:
+        raise OSError(f"{root} 裡同一秒的資料夾太多")
+    try:
+        for name in names:
+            if (out / name).exists():
+                shutil.copyfile(out / name, kept / name)   # not copy2: a clip locked in the Finder would give a locked copy
+                times = (out / name).stat()
+                os.utime(kept / name, ns=(times.st_atime_ns, times.st_mtime_ns))
+    except BaseException:
+        drop_kept(kept)
+        raise
+    return kept
+
+
+def drop_kept(kept: Path) -> None:
+    """Take back a folder keep() made a moment ago (copies only; the files themselves never left their place)."""
+    shutil.rmtree(kept, ignore_errors=True)
+    with contextlib.suppress(OSError):
+        kept.parent.rmdir()   # only when empty
+
+
+def keep_replaced(dest: Path, new: Path) -> None:
+    """Before `new` takes the place of `dest`: the old clip goes to _prev/, unless it is the same or already there."""
+    if dest.exists() and not any(filecmp.cmp(dest, other, shallow=False)
+                                 for other in [new, *(dest.parent / "_prev").glob(f"*/{dest.name}")]):
+        print(f"資料夾裡原有的 {dest.name} 先複製到 {keep(dest.parent, (dest.name,))}")
 
 
 def download(url: str, dest: Path) -> None:
+    """Fetch to a .part file of this run; only a whole MP4 takes the clip's place, and the clip it replaces is kept."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
+    for left in dest.parent.glob(f"{dest.name}.*.part"):
+        if shared_files.stale(left):   # over an hour old: its run was killed
+            left.unlink(missing_ok=True)
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.part")
     req = urllib.request.Request(url, headers={"User-Agent": "media-asset-kit/minimax_h3"})
-    with urllib.request.urlopen(req, timeout=600) as resp, open(tmp, "wb") as f:
-        shutil.copyfileobj(resp, f)
-    tmp.replace(dest)
+    try:
+        with urllib.request.urlopen(req, timeout=600) as resp, open(tmp, "wb") as f:
+            shutil.copyfileobj(resp, f)
+            size, announced = f.tell(), (resp.headers.get("Content-Length") or "").strip()
+        if not size or (announced.isdigit() and size != int(announced)):
+            raise BadDownload(f"只收到 {size} bytes" + (f"，主機說有 {announced} bytes" if announced else ""))
+        if not whole_mp4(tmp):
+            aside, n = dest.with_name(f"{dest.stem}.unchecked{dest.suffix}"), 2
+            while aside.exists() and not filecmp.cmp(aside, tmp, shallow=False):
+                aside, n = dest.with_name(f"{dest.stem}.unchecked-{n}{dest.suffix}"), n + 1
+            tmp.replace(aside)
+            raise BadDownload(f"收到的檔案不是完整的 MP4，另存成 {aside} 供查看")
+        keep_replaced(dest, tmp)
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
-def write_meta(out: Path, meta: dict) -> None:
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+def put(path: Path, data: str | bytes, last_resort: bool = False) -> None:
+    """In one step: a run killed while writing leaves the old text or the new one. A link stays a link. `last_resort`:
+    with no room (or no right) for a second file, write over the old bytes rather than not at all."""
+    path = path.resolve() if path.is_symlink() else path
+    try:
+        shared_files.write_shared(path, data)
+    except OSError:
+        if not last_resort:
+            raise
+        with open(path, "r+b") as f:
+            f.write(data.encode("utf-8") if isinstance(data, str) else data)
+            f.truncate()
 
 
-def finish(task: dict, out: Path, meta: dict, name: str) -> int:
-    meta["task"] = task
-    if task.get("status") == "succeeded" and (task.get("content") or {}).get("url"):
+def write_meta(out: Path, meta: dict, last_resort: bool = False) -> None:
+    put(out / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2), last_resort)
+
+
+def fetch_later(task_id: object, out: Path) -> str:
+    return (f"任務已建立（已計費），不要重送。7 天內用：minimax_h3.py status {task_id} --download --out {shown(out)} 取回"
+            "（MiniMax 只查得到最近 7 天的任務）")
+
+
+def restore_previous(out: Path, meta: dict) -> None:
+    """A task that failed or was cancelled made no clip. One that is still here gets its own prompt.txt and record
+    back, as after a refusal: a later regen would be paid for with the prompt that failed. _prev/ stays."""
+    if not meta.get("previous") or not any((out / name).exists() for name in ("clip.mp4", "clip_2k.mp4")):
+        return
+    kept = out / str(meta["previous"])
+    before, prompt, told = read_meta(kept), meta.get("prompt"), "資料夾裡的片子是上一次的，不是這個任務的。"
+    try:
+        if prompt is not None and (kept / "prompt.txt").exists():
+            if not (out / NEXT_PROMPT).exists():
+                put(out / NEXT_PROMPT, prompt)
+            put(out / "prompt.txt", (kept / "prompt.txt").read_bytes())
+            same = (out / NEXT_PROMPT).read_text(encoding="utf-8") == prompt
+            told += "prompt.txt 已換回送出前的那一份；這次的在 " + (NEXT_PROMPT if same else "meta.json") + "。"
+        if before:
+            failed = {k: meta[k] for k in ("task_id", "kind", "submitted_at", "prompt", "estimate", "task") if k in meta}
+            write_meta(out, {**before, "last_failed_task": failed})
+            told += "meta.json 也換回送出前的紀錄（失敗的任務記在 last_failed_task）。"
+    except (OSError, ValueError) as e:
+        told = f"注意：資料夾裡的片子是上一次的，它的提示詞與紀錄沒能全部換回來（{e}），原本的在 {kept}。"
+    print(told)
+
+
+def finish(task: dict, out: Path, meta: dict, name: str, sent_here: bool = False, settles: bool = False) -> int:
+    """`sent_here`: called by the run that sent the task (status holds the folder's lock instead). `settles`: the
+    folder's last send got no answer and this is its task: once the clip is here, or the task is over without one
+    (nothing charged for a clip), the mark goes; while it runs, the mark stays (fifth review 2026-12-21)."""
+    def save() -> bool:
+        now = read_meta(out) or {}
+        if sent_here and now and now.get("submitting_since") != meta.get("submitting_since"):
+            print(f"注意：{out} 現在記的是別的任務，任務 {meta.get('task_id')} 的紀錄沒有寫回去。", file=sys.stderr)
+            return False
+        write_meta(out, meta)
+        return True
+
+    def settle() -> None:
+        if settles:
+            meta.pop("status", None)
+            meta["submit_unknown_resolved"] = dt.datetime.now().isoformat(timespec="seconds")
+
+    over = task.get("status") in ("failed", "cancelled")
+    if task:
+        meta["task"] = task
+    if over:
+        settle()
+    saved, elsewhere = False, ""
+    try:
+        saved = save()   # before the download: stopped half-way, the folder still says which task it waits for
+    except OSError as e:   # the clip is worth more than its record: go on and fetch it
+        elsewhere = "\n這個資料夾寫不進去的話，換一個 --out 再取回。"
+        print(f"注意：{out / 'meta.json'} 寫不進去（{e}）。", file=sys.stderr)
+    content = task.get("content") if isinstance(task.get("content"), dict) else {}
+    if not task or (task.get("status") == "succeeded" and not content.get("url")):
+        print(("沒有查到任務的內容" if not task else "任務成功，但回應裡沒有下載網址") +
+              f"。{fetch_later(meta.get('task_id'), out)}", file=sys.stderr)
+        return EXIT_PENDING
+    if task.get("status") == "succeeded":
         dest = out / name
-        download(task["content"]["url"], dest)
+        try:
+            download(content["url"], dest)
+        except NET_ERRORS as e:
+            print(f"片子做好了，但下載沒有成功：{e}\n{fetch_later(meta.get('task_id'), out)}{elsewhere}", file=sys.stderr)
+            meta["download_error"] = f"{type(e).__name__}: {e}"
+            with contextlib.suppress(OSError):
+                save()
+            return EXIT_PENDING
+        meta.pop("download_error", None)
         meta["output"] = str(dest)
         secs = probe_seconds(dest)
         print(f"完成：{dest}" + (f"（{secs:.2f} 秒）" if secs else ""))
+        asked = task.get("duration") or meta.get("duration")
+        if secs is None and shutil.which("ffprobe"):
+            print("注意：ffprobe 讀不出長度，先打開看過再用。")
+        elif secs and isinstance(asked, (int, float)) and secs < asked - 1:
+            print(f"注意：要的是 {asked} 秒，實際只有 {secs:.2f} 秒，先打開看過再用。")
         print(f"用量：{json.dumps(task.get('usage') or {}, ensure_ascii=False)}")
-        write_meta(out, meta)
+        settle()
+        try:
+            save()
+        except OSError as e:
+            print(f"片子已經在 {dest}，不要重送；只是 {out / 'meta.json'} 寫不進去（{e}），資料夾還會當成沒取回。"
+                  f"能寫入之後再跑一次：minimax_h3.py status {meta.get('task_id')} --download --out {shown(out)}", file=sys.stderr)
+            return EXIT_PENDING
         return 0
-    write_meta(out, meta)
-    if task.get("status") in ("failed", "cancelled"):
+    if over:
         print(f"任務 {task.get('status')}：{json.dumps(task.get('error') or task, ensure_ascii=False)[:500]}")
+        if saved:
+            try:   # another run may send from this folder as soon as it says "failed": its record must stay
+                with one_send(out) if sent_here else contextlib.nullcontext():
+                    if (read_meta(out) or {}).get("submitting_since") == meta.get("submitting_since"):
+                        restore_previous(out, meta)
+            except OSError as e:
+                print(f"注意：沒能檢查資料夾裡上一次的片子（{e}）。", file=sys.stderr)
         return 1
     return EXIT_PENDING
 
 
+NEXT_PROMPT = "prompt.next.txt"   # a prompt that was only priced, where prompt.txt belongs to a sent clip
 SUBMIT_UNKNOWN = "submit-unknown"
 SUBMITTING = "submitting"   # written just before the POST: a run killed while sending leaves it behind
 UNSETTLED = (SUBMIT_UNKNOWN, SUBMITTING)
@@ -14270,19 +14565,88 @@ def outcome_unknown(error: BaseException) -> bool:
     return not isinstance(reason, (ConnectionRefusedError, socket.gaierror, ssl.SSLCertVerificationError))
 
 
-def read_meta(out: Path) -> dict:
+def read_meta(out: Path) -> dict | None:
+    """meta.json; {} when there is none; None when it is there but cannot be read (cut off, not JSON): what was sent
+    is then not known, so nobody may take it for "nothing sent"."""
     try:
         meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
-    return meta if isinstance(meta, dict) else {}
+    except (OSError, ValueError):
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def keep_previous(out: Path, name: str) -> Path | None:
+    """What the next send replaces (the clip, its meta.json, prompt.txt), copied to _prev/<time>/; None when there is
+    nothing worth keeping: no clip and no task on record."""
+    if not (out / name).exists() and not (read_meta(out) or {}).get("task_id"):
+        return None
+    return keep(out, (name, "meta.json", "prompt.txt"))
+
+
+def earlier_tasks(out: Path) -> set[str]:
+    """The task_ids whose records were put into _prev/."""
+    records = [read_meta(folder) or {} for folder in (out / "_prev").glob("*")]
+    records += [record["last_failed_task"] for record in records if isinstance(record.get("last_failed_task"), dict)]
+    return {str(record["task_id"]) for record in records if record.get("task_id")}
+
+
+def differs(sent: dict, task: dict) -> str:
+    """What shows that this is not the task the folder sent; "" when nothing does."""
+    for what, name in (("模型", "model"), ("解析度", "resolution")):
+        ours, theirs = str(sent.get(name) or "").strip(), str(task.get(name) or "").strip()
+        if ours and theirs and ours.casefold() != theirs.casefold():
+            return f"{what}是 {theirs}，送出的是 {ours}"
+    with contextlib.suppress(KeyError, TypeError, ValueError):   # 0: not filled in yet
+        if float(task["duration"]) > 0 and abs(float(task["duration"]) - float(sent["duration"])) >= 1:
+            return f"長度是 {task['duration']} 秒，送出的是 {sent['duration']:g} 秒"
+    with contextlib.suppress(KeyError, TypeError, ValueError, OverflowError, OSError):
+        made, asked = float(task["created_at"]), dt.datetime.fromisoformat(sent["submitting_since"])
+        ended = dt.datetime.fromisoformat(sent.get("submitted_at") or sent["submitting_since"])
+        # clocks may differ a little; without its zone the time says nothing
+        if made > 0 and asked.tzinfo and ended.tzinfo and not asked.timestamp() - 900 <= made <= ended.timestamp() + 1800:
+            return f"它是 {dt.datetime.fromtimestamp(made):%m-%d %H:%M} 建立的，這次是 {asked.astimezone():%m-%d %H:%M} 送出的"
+    return ""
+
+
+def record_bytes(out: Path) -> bytes | None:
+    """meta.json as it is now; None when there is none."""
+    try:
+        return (out / "meta.json").read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+@contextlib.contextmanager
+def one_send(out: Path):
+    """One run at a time decides whether this folder may be sent from: two at once both saw "not sent" and paid twice.
+    The lock is on this machine's disk; it cannot hold back another computer."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = out.stat()   # not its name: Shot and SHOT, or two ways to write é, are the same folder
+    name = f"minimax-{folder.st_dev:x}-{folder.st_ino:x}"
+    lock = shared_files.locked(shared_files.kit_home() / "locks" / name, what=f"資料夾 {out}")
+    try:
+        lock.__enter__()
+    except shared_files.LockBusy:
+        raise
+    except OSError as e:
+        print(f"注意：建不了鎖檔（{e}），不要同時從兩個地方送同一個資料夾。", file=sys.stderr)
+        yield
+        return
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
 
 
 def earlier_send(out: Path) -> str | None:
     """Why <out> must not be sent again, or None. "unknown": the last send's answer never came (or the run was
     killed while sending). "pending": a task was sent and its clip never fetched (no "output"), and it did not
-    fail or get cancelled — the same rule as code-animation-video's ai_video.py."""
+    fail or get cancelled — the same rule as code-animation-video's ai_video.py. "unreadable": meta.json is broken."""
     meta = read_meta(out)
+    if meta is None:
+        return "unreadable"
     if meta.get("status") in UNSETTLED:
         return "unknown"
     task = meta.get("task") if isinstance(meta.get("task"), dict) else {}
@@ -14291,67 +14655,139 @@ def earlier_send(out: Path) -> str | None:
     return None
 
 
+def way_out(out: Path, meta: dict) -> str:
+    """What to do once it is sure that the send left no task: the clip still here gets its own record and prompt back."""
+    kept = out / str(meta.get("previous") or "_prev/none")
+    back = [name for name in ("meta.json", "prompt.txt") if (kept / name).exists()]
+    aside = ["meta.json"] + (["prompt.txt"] if kept.is_dir() and "prompt.txt" not in back and "prompt" in meta else [])
+    return (f"才把 {out} 裡現在的 {'、'.join(aside)} 移到別處" +
+            (f"，再把 {kept} 裡的 {'、'.join(back)} 複製回來（資料夾裡的片子是那一次的）" if back else "") + "，然後重新估價")
+
+
 def refuse_earlier(out: Path, why: str) -> int:
-    meta = read_meta(out)
-    if why == "unknown":
+    meta = read_meta(out) or {}
+    if why == "unreadable":
+        print(f"沒有送出：{out / 'meta.json'} 讀不出內容（可能寫到一半），看不出上次有沒有送過、有沒有計費。"
+              f"\n請先到 MiniMax 後台的任務清單查看：有任務就用 status <task_id> --download --out {shown(out)} 取回；"
+              "確定沒有未取回的任務，才把 meta.json 移到別處後重新估價。", file=sys.stderr)
+    elif why == "unknown":
         print(f"沒有送出：{out / 'meta.json'} 記錄上一次送出沒有收到回應（{meta.get('status')}），MiniMax 那邊可能已經建立任務並計費。"
-              f"\n請先到 MiniMax 後台的任務清單查看（或等幾分鐘）：有任務就用 status <task_id> --download --out {out} 取回；"
-              "確定沒有任務，才把 meta.json 移到別處後重新估價。", file=sys.stderr)
+              f"\n請先到 MiniMax 後台的任務清單查看（或等幾分鐘）：有任務就用 status <task_id> --download --out {shown(out)} 取回；"
+              f"確定沒有任務，{way_out(out, meta)}。", file=sys.stderr)
     else:
         print(f"沒有送出：這個資料夾已經送過任務 {meta.get('task_id')}（已計費），片子還沒取回。先用 "
-              f"status {meta.get('task_id')} --download --out {out} 查詢並取回；任務失敗或取消後才能再送。", file=sys.stderr)
+              f"status {meta.get('task_id')} --download --out {shown(out)} 查詢並取回；任務失敗或取消後才能再送。"
+              f"後台確定沒有這個任務（或已超過 7 天、片子拿不回來）時，{way_out(out, meta)}。", file=sys.stderr)
     return 1
 
 
 def send_unknown(out: Path, meta: dict, why: str, detail: dict) -> int:
     meta["status"] = SUBMIT_UNKNOWN
     meta["error"] = detail
-    meta["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
-    write_meta(out, meta)
+    meta["submitted_at"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    with contextlib.suppress(OSError):   # "submitting" is on disk already and blocks the next send just as well
+        write_meta(out, meta)
     print(f"送出結果不明：{why}。請求可能已經送到 MiniMax，任務可能已建立並計費，所以不會自動重送。"
-          f"\n請到 MiniMax 後台的任務清單查看，或等幾分鐘再查：有任務就用 status <task_id> --download --out {out} 取回；"
-          f"確定沒有任務，才把 {out / 'meta.json'}（status {SUBMIT_UNKNOWN}）移到別處後重新估價送出。", file=sys.stderr)
+          f"\n請到 MiniMax 後台的任務清單查看，或等幾分鐘再查：有任務就用 status <task_id> --download --out {shown(out)} 取回；"
+          f"確定沒有任務，{way_out(out, meta)}。", file=sys.stderr)
     return EXIT_SUBMIT_UNKNOWN
 
 
-def send_failed(out: Path, meta: dict, message: str, detail: dict) -> int:
-    meta.pop("status", None)
-    meta["error"] = detail
-    write_meta(out, meta)
+def send_failed(out: Path, meta: dict, message: str, detail: dict, kept: Path | None = None) -> int:
+    """Nothing was made: the folder goes back to the earlier clip's record (with the reason added), if there was one."""
     print(message, file=sys.stderr)
+    before, stuck = read_meta(kept) if kept else None, None
+    for copy in (kept.glob("*.mp4") if kept else ()):
+        with contextlib.suppress(OSError):
+            copy.unlink()   # the clip never left its place; its copy only takes the room a full disk needs now
+    try:
+        if kept and "prompt" in meta and (kept / "prompt.txt").exists():
+            put(out / "prompt.txt", (kept / "prompt.txt").read_bytes(), last_resort=True)
+    except OSError as e:
+        stuck = e
+    try:
+        if before:
+            write_meta(out, {**before, "last_send_error": detail}, last_resort=True)
+        else:
+            for name in ("status", "previous", "prompt"):
+                meta.pop(name, None)
+            write_meta(out, {**meta, "error": detail}, last_resort=True)
+    except OSError as e:
+        stuck = e
+    if stuck:
+        print(f"（MiniMax 沒有收下這次的請求，但資料夾沒能全部恢復原狀：{stuck}。" + (f"原本的紀錄在 {kept}。）" if kept else "）"),
+              file=sys.stderr)
+        return 1
+    if kept:
+        drop_kept(kept)
     return 1
 
 
 def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Path, meta: dict,
-           args: argparse.Namespace, name: str) -> int:
+           args: argparse.Namespace, name: str, prompt: str | None = None, seen: bytes | None | bool = False) -> int:
+    """`seen`: meta.json when this run decided that it may send (record_bytes); False = not looked at."""
     key = need_key()
     for m in media:
         m.resolve(key)
     if "content" in payload:
         payload["content"] = payload["content"] + [m.item() for m in media]
-    meta["status"] = SUBMITTING
-    meta["submitting_since"] = dt.datetime.now().isoformat(timespec="seconds")
-    write_meta(out, meta)
+    with one_send(out):
+        earlier = earlier_send(out)   # again: another run may have sent while this one was uploading
+        if earlier:
+            return refuse_earlier(out, earlier)
+        if seen is not False and record_bytes(out) != seen:
+            print(f"沒有送出：另一個程序剛用 {out} 送過（它的片子可能已經做好），再送會多付一次。看過資料夾，真的要重抽再跑一次。",
+                  file=sys.stderr)
+            return 1
+        last = read_meta(out) or {}
+        if isinstance(last.get("task"), dict) and last["task"].get("status") in ("failed", "cancelled"):
+            restore_previous(out, last)   # when that was cut short: the clip here is kept with its own prompt.txt
+        before, kept = record_bytes(out), keep_previous(out, name)
+        try:
+            if kept:
+                meta["previous"] = f"_prev/{kept.name}"
+                print(f"資料夾裡上一次的片子與紀錄先複製到 {kept}", flush=True)
+            if prompt is not None:
+                meta["prompt"] = prompt
+                put(out / "prompt.txt", prompt)
+            meta["status"] = SUBMITTING
+            meta["submitting_since"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")   # with its zone
+            write_meta(out, meta)   # the last thing before the POST: whatever failed until here was not sent
+        except BaseException:
+            with contextlib.suppress(OSError):
+                if before is None:
+                    (out / "meta.json").unlink(missing_ok=True)
+                else:
+                    put(out / "meta.json", before, last_resort=True)
+                if kept and (kept / "prompt.txt").exists():
+                    put(out / "prompt.txt", (kept / "prompt.txt").read_bytes(), last_resort=True)
+                if kept:
+                    drop_kept(kept)
+            raise
+    args.posted = True
     for attempt in range(4):
         try:
             result = api("POST", endpoint, payload, key=key)
             break
         except ApiError as e:
+            if e.task_id:  # whatever else the answer says, there is a task
+                result = {"task_id": e.task_id}
+                break
             if e.status == 429 and attempt < 3:  # refused for now: nothing was created
                 time.sleep(15 * (attempt + 1))
                 continue
             detail = {"status": e.status, "type": e.kind, "message": e.message, "request_id": e.request_id}
-            if e.status == 408 or e.status >= 500:  # the gateway or server broke off: it may have taken the job
+            if not surely_refused(e):  # the gateway or server broke off: it may have taken the job
                 return send_unknown(out, meta, f"HTTP {e.status} {e.message[:200]}", detail)
             return send_failed(out, meta, f"送出失敗：{e}" + (f"\n提示：{HINTS[e.status]}" if e.status in HINTS else ""),
-                               detail)
+                               detail, kept)
         except (OSError, http.client.HTTPException) as e:  # URLError and ssl.SSLError are OSErrors; never retried
             # (before ValueError: ssl.SSLCertVerificationError is both)
             reason = e.reason if isinstance(e, urllib.error.URLError) else e
             detail = {"type": type(reason).__name__, "message": str(reason)}
             if outcome_unknown(e):
                 return send_unknown(out, meta, str(reason), detail)
-            return send_failed(out, meta, f"送出失敗（請求沒有送到 MiniMax，沒有扣款）：{reason}", detail)
+            return send_failed(out, meta, f"送出失敗（請求沒有送到 MiniMax，沒有扣款）：{reason}", detail, kept)
         except ValueError as e:  # a 2xx whose body is not JSON
             return send_unknown(out, meta, f"回應不是 JSON（{e}）", {"type": "ValueError", "message": str(e)})
     task_id = str(result.get("task_id") or "") if isinstance(result, dict) else ""
@@ -14360,11 +14796,28 @@ def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Pat
                             {"type": "no_task_id", "message": json.dumps(result, ensure_ascii=False)[:300]})
     meta.pop("status", None)
     meta["task_id"] = task_id
-    meta["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
-    write_meta(out, meta)
-    print(f"已送出 {kind}：task_id={task_id}（中斷的話用 status {task_id} --download --out {out}）", flush=True)
-    task = poll(task_id, key, args.poll, args.timeout)
-    return finish(task, out, meta, name)
+    meta["submitted_at"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    trouble = ""
+    try:
+        write_meta(out, meta, last_resort=True)
+    except OSError as e:
+        trouble = f"\n注意：{out / 'meta.json'} 寫不進去（{e}），請自己記下這個 task_id。"
+    sent = f"已送出 {kind}：task_id={task_id}（中斷的話用 status {task_id} --download --out {shown(out)}）{trouble}"
+    try:
+        print(sent, flush=True)
+    except OSError:   # nobody reads stdout any more (| head): say it on stderr and go on fetching
+        with contextlib.suppress(OSError, ValueError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(sent, file=sys.stderr)
+    try:   # from here on the task is paid for: whatever goes wrong, the answer is "fetch it", never "failed"
+        with contextlib.suppress(OSError, ValueError):
+            if prompt is not None and (out / NEXT_PROMPT).read_text(encoding="utf-8") == prompt:
+                (out / NEXT_PROMPT).unlink()
+        return finish(poll(task_id, key, args.poll, args.timeout), out, meta, name, sent_here=True)
+    except (ApiError, *NET_ERRORS) as e:
+        print(f"任務送出之後出錯：{e}{hint(e, True) if isinstance(e, ApiError) else ''}\n{fetch_later(task_id, out)}",
+              file=sys.stderr)
+        return EXIT_PENDING
 
 
 # ---------------------------------------------------------------- commands
@@ -14388,14 +14841,26 @@ def prompt_text(args: argparse.Namespace) -> str:
 
 
 def cmd_estimate(args: argparse.Namespace) -> int:
+    problems = unpriceable(args.model, args.resolution, args.duration, args.regen)
+    if args.count < 1:
+        problems.append("--count 至少 1")
+    if args.images < 0:
+        problems.append("--images 不能是負數")
+    if not 0 <= args.video_seconds <= 15:
+        problems.append("--video-seconds 要在 0–15 秒（參考影片合計上限 15 秒）")
+    if problems:
+        print("不能估價：\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 2
     fake = [Media("image", "reference_image", "x")] * args.images
     vid = Media("video", "reference_video", "x")
     vid.seconds = args.video_seconds
     media = fake + ([vid] if args.video_seconds else [])
     cost = estimate_cost(args.model, args.resolution, args.duration, media, regen=args.regen)
-    total = cost["usd"] * args.count
-    print(f"{args.model} {args.resolution} {args.duration} 秒 × {args.count} 支：約 US${total:.2f}"
-          f"（每支 {cost['usd']:.2f}；{PRICE_CHECKED} 查核，以帳單為準）")
+    total, most = cost["usd"] * args.count, cost["usd_at_most"] * args.count
+    what = "MiniMax-H3 768P→2K 重製" if args.regen else f"{args.model} {args.resolution}"
+    print(f"{what} {args.duration} 秒 × {args.count} 支：約 US${total:.2f}"
+          f"（每支 {cost['usd']:.2f}；{PRICE_CHECKED} 查核，以帳單為準）" +
+          (f"\n官方價目沒寫原影片本身算不算輸入影片；要算的話約 US${most:.2f}。" if most > total else ""))
     return 0
 
 
@@ -14404,18 +14869,19 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.shot:
         spec_path = Path(args.shot).expanduser().resolve()
         text, media, duration, notes = from_shot(spec_path, args.mode, args.force)
-        if args.duration:
+        if args.duration is not None:
             duration = args.duration
     else:
         text = prompt_text(args)
         media = collect_media(args)
-        duration = args.duration or 5
+        duration = 5 if args.duration is None else args.duration
     if not text:
         raise SystemExit("缺少提示詞：用 --prompt、--prompt-file 或 --shot。")
     out = Path(args.out).expanduser().resolve()
     problems, more = validate(args.model, args.resolution, duration, args.ratio, media)
     notes += more
-    cost = estimate_cost(args.model, args.resolution, duration, media)
+    cost = None if unpriceable(args.model, args.resolution, duration) else \
+        estimate_cost(args.model, args.resolution, duration, media)
     if not load_key():
         notes.append(f"這台還沒有 MiniMax 金鑰（{key_path()}）：先請使用者建立並執行 save-key，再談是否付費。")
     print_plan("影片生成", args.model, args.resolution, duration, args.ratio, media, cost, notes, args.max_usd)
@@ -14423,14 +14889,19 @@ def cmd_run(args: argparse.Namespace) -> int:
         print("不能送出：\n  " + "\n  ".join(problems))
         return 2
     out.mkdir(parents=True, exist_ok=True)
-    (out / "prompt.txt").write_text(text, encoding="utf-8")
+    # prompt.txt in a folder that was sent from belongs to that clip (regen needs it): it changes only with the send
+    used = (out / "clip.mp4").exists() or bool(earlier_send(out)) or bool((read_meta(out) or {}).get("task_id"))
+    prompt_file = out / (NEXT_PROMPT if used else "prompt.txt")
     if args.dry_run or not args.yes:
-        print(f"提示詞已寫到 {out / 'prompt.txt'}。" + ("" if args.dry_run else
+        put(prompt_file, text)
+    if args.dry_run or not args.yes:
+        print(f"提示詞已寫到 {prompt_file}。" + ("" if args.dry_run else
               "\n尚未送出、未扣款：把上面的估計費用給使用者確認後，加 --yes 重跑。"))
         return 0 if args.dry_run else EXIT_NEEDS_CONFIRM
-    if cost["usd"] > args.max_usd:
+    if not cost["usd"] <= args.max_usd:   # so that nan stops too
         print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。確認後用 --max-usd 調高。")
         return EXIT_OVER_BUDGET
+    seen = record_bytes(out)
     earlier = earlier_send(out)
     if earlier:
         return refuse_earlier(out, earlier)
@@ -14445,7 +14916,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     meta = {"kind": "generation", "model": args.model, "resolution": args.resolution, "duration": duration,
             "ratio": payload.get("ratio", "adaptive"), "media": [m.describe() for m in media],
             "estimate": cost, "notes": notes, "shot": args.shot, "tool_evaluation": str(evaluation)}
-    return submit("影片生成", "/v2/video_generation", payload, media, out, meta, args, "clip.mp4")
+    return submit("影片生成", "/v2/video_generation", payload, media, out, meta, args, "clip.mp4", text, seen)
 
 
 def recorded_evaluation(out: Path) -> str | None:
@@ -14457,14 +14928,45 @@ def recorded_evaluation(out: Path) -> str | None:
     return value if value and value != "None" and Path(value).is_file() else None
 
 
+def recorded_task(out: Path, task_id: str) -> tuple[int | None, list[Media] | None]:
+    """How long the clip of this task is and what went into it, from this folder's records; None: not on record."""
+    for folder in (out, *(out / "_prev").glob("*")):
+        record = read_meta(folder) or {}
+        if str(record.get("task_id") or "") != task_id:
+            continue
+        task, seconds = record.get("task") if isinstance(record.get("task"), dict) else {}, None
+        for value in (task.get("duration"), record.get("duration")):
+            with contextlib.suppress(TypeError, ValueError, OverflowError):
+                seconds = seconds or math.ceil(float(value)) or None
+        if not isinstance(record.get("media"), list):
+            return seconds, None
+        inputs = []
+        for one in record["media"]:
+            if isinstance(one, dict) and one.get("kind") in ("image", "video"):
+                item = Media(one["kind"], one.get("role"), "https://on.record/")
+                item.seconds = one["seconds"] if isinstance(one.get("seconds"), (int, float)) else None
+                inputs.append(item)
+        return seconds, inputs
+    return None, None
+
+
 def cmd_regen(args: argparse.Namespace) -> int:
     out = Path(args.out).expanduser().resolve()
     media: list[Media] = []
     payload: dict = {"model": "MiniMax-H3", "resolution": "2K"}
     if args.source_task:
         payload["source_task_id"] = args.source_task
-        duration = args.duration or 0
         notes = ["用 source_task_id 重製需要 MiniMax 白名單；沒有開通會回錯誤，改用 --base-video。"]
+        known, inputs = recorded_task(out, args.source_task)
+        duration = known or args.duration or 0
+        if known and args.duration not in (None, known):
+            notes.append(f"資料夾的紀錄寫這支片是 {known} 秒，照它估價（不用 --duration {args.duration}）。")
+        elif not known and duration:
+            notes.append(f"資料夾沒有任務 {args.source_task} 的長度，照 --duration {duration} 秒估價；"
+                         "實際依原影片秒數計費，填少了會低估。")
+        measured = known
+        if inputs is None:
+            notes.append("原任務的圖片與參考影片也會再計費；這裡沒有它的紀錄，沒有算進估價（最貴的情況算在上限裡）。")
     else:
         if not args.base_video:
             raise SystemExit("regen 要給 --source-task 或 --base-video（加上當初生成用的提示詞與圖片）。")
@@ -14482,10 +14984,18 @@ def cmd_regen(args: argparse.Namespace) -> int:
         if problems:
             print("不能送出：\n  " + "\n  ".join(problems))
             return 2
-        duration = math.ceil(base_video.seconds or args.duration or 0)
+        measured = base_video.seconds
+        duration = math.ceil(measured or args.duration or 0)
+        if base_video.seconds is None and duration:
+            notes.append(f"量不到原影片長度，照 --duration {duration} 秒估價；實際依原影片秒數計費，填少了會低估。")
     if not duration:
         raise SystemExit("無法判斷長度：加 --duration（原影片秒數）。")
-    cost = estimate_cost("MiniMax-H3", "2K", duration, media, regen=True)
+    problems = unpriceable("MiniMax-H3", "2K", duration, regen=True)
+    if problems:
+        print("不能送出：\n  " + "\n  ".join(problems))
+        return 2
+    cost = estimate_cost("MiniMax-H3", "2K", duration, (inputs or []) if args.source_task else media, regen=True,
+                         unrecorded=bool(args.source_task) and inputs is None, guessed=not measured)
     if not load_key():
         notes.append(f"這台還沒有 MiniMax 金鑰（{key_path()}）：先請使用者建立並執行 save-key，再談是否付費。")
     print_plan("768P→2K 重製", "MiniMax-H3", "2K", duration, "adaptive", media, cost, notes, args.max_usd)
@@ -14493,9 +15003,10 @@ def cmd_regen(args: argparse.Namespace) -> int:
         if not args.dry_run:
             print("尚未送出、未扣款：把估計費用給使用者確認後，加 --yes 重跑。")
         return 0 if args.dry_run else EXIT_NEEDS_CONFIRM
-    if cost["usd"] > args.max_usd:
-        print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。")
+    if not cost["usd_at_most"] <= args.max_usd:   # so that nan stops too
+        print(f"估計 US${cost['usd_at_most']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。確認後用 --max-usd 調高。")
         return EXIT_OVER_BUDGET
+    seen = record_bytes(out)
     earlier = earlier_send(out)
     if earlier:
         return refuse_earlier(out, earlier)
@@ -14504,37 +15015,102 @@ def cmd_regen(args: argparse.Namespace) -> int:
         return stop
     meta = {"kind": "regeneration", "media": [m.describe() for m in media], "estimate": cost,
             "source_task": args.source_task, "notes": notes, "tool_evaluation": str(evaluation)}
-    return submit("768P→2K 重製", "/v2/video_regeneration", payload, media, out, meta, args, "clip_2k.mp4")
+    if measured:   # not what --duration says: that may be a guess
+        meta["duration"] = measured
+    return submit("768P→2K 重製", "/v2/video_regeneration", payload, media, out, meta, args, "clip_2k.mp4", None, seen)
 
 
 def cmd_status(args: argparse.Namespace) -> int:
+    out = Path(args.out).expanduser().resolve()
+    if not args.download or not out.is_dir():
+        return query_task(args, out)
+    with one_send(out):   # to the end of the download: a send in between would have its record written over
+        return query_task(args, out)
+
+
+def query_task(args: argparse.Namespace, out: Path) -> int:
+    record = read_meta(out) if args.download else {}
+    meta = record or {}
+    recorded = str(meta.get("task_id") or "")
+    if recorded and recorded != args.task_id and meta.get("status") not in UNSETTLED:
+        print(f"沒有下載：{out} 記的是任務 {recorded}，不是 {args.task_id}；存在一起會讓 {recorded} 的片子或紀錄被蓋掉。"
+              "換一個 --out 再下載。", file=sys.stderr)
+        return 1
+    if args.download and (record is None or meta.get("status") in UNSETTLED) and args.task_id in earlier_tasks(out):
+        print(f"沒有下載：{args.task_id} 是這個資料夾上一次的任務（紀錄在 {out / '_prev'}），不是這次結果不明的那一個；"
+              "拿它來抵會讓新任務被忘記、再付一次。到後台找建立時間對得上的任務。", file=sys.stderr)
+        return 1
     key = need_key()
-    task = api("GET", f"/v2/query/video_generation/{args.task_id}", key=key).get("task") or {}
+    try:
+        result = api("GET", f"/v2/query/video_generation/{args.task_id}", key=key)
+    except (ApiError, *NET_ERRORS) as e:
+        if not passing(e):
+            raise
+        print(f"查詢沒有成功：{e}。任務 {args.task_id} 不受影響，稍後再查。", file=sys.stderr)
+        return EXIT_PENDING
+    task = result.get("task") if isinstance(result, dict) else None
+    task = task if isinstance(task, dict) else {}
     print(json.dumps({k: task.get(k) for k in ("id", "model", "status", "resolution", "duration", "ratio",
                                                 "usage", "task_type", "error")}, ensure_ascii=False, indent=2))
     if args.download:
-        out = Path(args.out).expanduser().resolve()
-        meta_file = out / "meta.json"
-        meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {"task_id": args.task_id}
+        if not task:
+            print(f"沒有查到任務 {args.task_id} 的內容，資料夾沒有變動；稍後再查。", file=sys.stderr)
+            return EXIT_PENDING
+        ours, theirs = meta.get("kind"), task.get("task_type")
+        if {ours, theirs} == {"generation", "regeneration"}:
+            print(f"沒有下載：{out} 送出的是 {ours}，任務 {args.task_id} 卻是 {theirs}，應該不是同一個任務。"
+                  "確認 task_id，或換一個 --out。", file=sys.stderr)
+            return 1
         unsettled = meta.get("status") in UNSETTLED
-        if unsettled:  # a person found the task the unanswered send made
-            meta["task_id"] = args.task_id
-        name = "clip_2k.mp4" if task.get("task_type") == "regeneration" else "clip.mp4"
-        code = finish(task, out, meta, name)
-        if unsettled and (code == 0 or task.get("status") in ("failed", "cancelled")):
-            # settled: the clip is here, or that task is over and charged nothing for a clip; a task still
-            # running keeps the mark (fifth review 2026-12-21)
-            meta.pop("status", None)
-            meta["submit_unknown_resolved"] = dt.datetime.now().isoformat(timespec="seconds")
-            write_meta(out, meta)
-        return code
+        other = differs(meta, task) if unsettled else ""
+        if other:
+            print(f"沒有下載：任務 {args.task_id} 不是這個資料夾結果不明的那一個（{other}）；拿它來抵，真正的那一個會被忘記、"
+                  "再付一次。到後台找設定與時間對得上的任務。拿不準時先換一個 --out 把它取回來看，不要動這裡的 meta.json。",
+                  file=sys.stderr)
+            return 1
+        if record is None:   # broken: a copy stays beside the new record
+            aside = out / f"meta.broken-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
+            shutil.copy2(out / "meta.json", aside)
+            print(f"原本的 meta.json 讀不出內容，複製一份到 {aside}")
+        meta["task_id"] = args.task_id   # also after a refused send: from now on the folder waits for this task
+        meta.pop("error", None)
+        name = "clip_2k.mp4" if (ours or theirs) == "regeneration" else "clip.mp4"
+        return finish(task, out, meta, name, settles=unsettled)
     return 0
 
 
 def cmd_cancel(args: argparse.Namespace) -> int:
-    key = need_key()
-    result = api("DELETE", f"/v2/video_generation/{args.task_id}", key=key)
-    print(json.dumps(result, ensure_ascii=False))
+    """MiniMax takes the same DELETE for "cancel" (queued) and "delete the record" (succeeded, failed): look first, or
+    a clip that was paid for and never fetched is gone with its record."""
+    key, back = need_key(), f"minimax_h3.py status {args.task_id} --download --out <資料夾>"
+    try:
+        result = api("GET", f"/v2/query/video_generation/{args.task_id}", key=key)
+    except (ApiError, *NET_ERRORS) as e:
+        if not passing(e):
+            raise
+        print(f"沒有取消：查不到任務現在的狀態（{e}）。它可能還在排隊，也可能已經開始跑；稍後再試。", file=sys.stderr)
+        return 1
+    task = result.get("task") if isinstance(result, dict) else None
+    status = task.get("status") if isinstance(task, dict) else None
+    if status != "queued" and not (args.delete_record and status in ("succeeded", "failed")):
+        print("沒有取消：" + {
+            "running": f"任務已經在跑，不能取消，會計費。做完後用 {back} 取回。",
+            "succeeded": f"任務已經做完（已計費）。先用 {back} 把片子取回；確定片子不要了，才加 --delete-record 刪掉紀錄"
+                         "（刪了就查不到，片子拿不回來）。",
+            "failed": f"任務已經失敗，沒有東西可以取消。送出它的資料夾先跑 {back} 更新紀錄；之後要刪掉它在 MiniMax 的紀錄才加 "
+                      "--delete-record（先刪的話，資料夾會一直當成沒取回）。",
+            "cancelled": "任務早就取消了。",
+        }.get(status, f"看不出任務的狀態（{status}），稍後再試。"), file=sys.stderr)
+        return 1
+    try:
+        print(json.dumps(api("DELETE", f"/v2/video_generation/{args.task_id}", key=key), ensure_ascii=False))
+    except (ApiError, *NET_ERRORS) as e:
+        if not passing(e):
+            raise
+        print(f"不知道有沒有成功（{e}）：用 minimax_h3.py status {args.task_id} 看任務現在的狀態。", file=sys.stderr)
+        return 1
+    if status == "queued":
+        print(f"已取消。送出它的資料夾要再送之前，先跑 {back} 更新紀錄。")
     return 0
 
 
@@ -14542,6 +15118,9 @@ def cmd_key_check(_: argparse.Namespace) -> int:
     key = load_key()
     if not key:
         print(f"沒有金鑰：{key_path()} 不存在，環境變數 MINIMAX_API_KEY 也沒設。")
+        return 1
+    if key_trouble(key):
+        print(key_trouble(key))
         return 1
     try:
         api("GET", "/v2/query/video_generation?page_num=1&page_size=1", key=key, timeout=30)
@@ -14587,7 +15166,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("estimate", help="只估價")
     p.add_argument("--model", choices=list(MODELS), default="MiniMax-H3")
-    p.add_argument("--resolution", default="768P")
+    p.add_argument("--resolution", type=lambda v: v.strip().upper(), default="768P", help="768P、2K（H3-Max：480P、768P、1080P）")
     p.add_argument("--duration", type=int, default=5)
     p.add_argument("--images", type=int, default=0, help="輸入圖片張數")
     p.add_argument("--video-seconds", type=float, default=0, help="參考影片總秒數")
@@ -14602,7 +15181,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="--shot 時：auto＝有參考聲音／身份圖就用參考模式，否則固定首幀")
     p.add_argument("--force", action="store_true", help="--shot 的提示詞 lint 有錯也送出")
     p.add_argument("--model", choices=list(MODELS), default="MiniMax-H3")
-    p.add_argument("--resolution", default="768P")
+    p.add_argument("--resolution", type=lambda v: v.strip().upper(), default="768P", help="768P、2K（H3-Max：480P、768P、1080P）")
     p.add_argument("--ratio", choices=RATIOS, default="16:9")
     p.set_defaults(func=cmd_run)
 
@@ -14618,18 +15197,29 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default=".")
     p.set_defaults(func=cmd_status)
 
-    p = sub.add_parser("cancel", help="取消排隊中的任務（不扣款）或刪除已結束任務紀錄")
+    p = sub.add_parser("cancel", help="取消排隊中的任務（不扣款）")
     p.add_argument("task_id")
+    p.add_argument("--delete-record", action="store_true",
+                   help="任務已經做完或失敗時，刪掉它在 MiniMax 的紀錄（沒取回的片子會拿不回來）")
     p.set_defaults(func=cmd_cancel)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    def unsent() -> str:   # submit() has its own answers once something may have been sent
+        return "沒有送出、沒有扣款。" if args.cmd in ("run", "regen") and not getattr(args, "posted", False) else ""
+
     try:
         return args.func(args)
     except ApiError as e:
-        print(f"MiniMax API 錯誤：{e}" + (f"\n提示：{HINTS[e.status]}" if e.status in HINTS else ""), file=sys.stderr)
+        print(f"{unsent()}MiniMax API 錯誤：{e}{hint(e, args.cmd in ('status', 'cancel'))}", file=sys.stderr)
+        return 1
+    except NET_ERRORS as e:
+        print(f"{unsent()}沒有完成：{type(e).__name__}: {e}" +
+              ("\n資料夾寫不進去的話，換一個 --out 再取回。" if args.cmd == "status" and isinstance(e, PermissionError) else ""),
+              file=sys.stderr)
         return 1
 
 
@@ -18710,7 +19300,7 @@ def locked(path: Path, what: str | None = None):
                 waited = time.monotonic() - start
             if waited >= LOCK_WAIT_S:
                 raise LockBusy(f"等了 {LOCK_WAIT_S:g} 秒，另一個程序還在改 {what or path.name}，這次沒有寫入；"
-                               "等它做完再跑一次（不知道是哪個程序時，用 ps 找還在跑的 media_kit.py）")
+                               "等它做完再跑一次（不知道是哪個程序時，用 ps 找還在跑的 media_kit.py 或 minimax_h3.py）")
             if waited >= LOCK_NOTICE_S and not told:
                 told = True
                 print(f"等另一個程序改完 {what or path.name}…（最多等 {LOCK_WAIT_S:g} 秒）", file=sys.stderr, flush=True)
@@ -24969,6 +25559,1086 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KIE_VIDEO_PY_3652066D34
 
+# media-asset-kit/tests/test_minimax_paid_clips.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_minimax_paid_clips.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_minimax_paid_clips.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MINIMAX_PAID_CLIPS_PY_568BE34A64'
+"""2026-12-26: a paid MiniMax clip is never lost, never called done when it is half there, never priced at US$0.00.
+
+Every request goes to a throw-away server on 127.0.0.1 with a made-up key; nothing reaches the real API.
+"""
+from __future__ import annotations
+
+import contextlib
+import http.server
+import io
+import json
+import os
+import shutil
+import socket
+import struct
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import minimax_h3  # noqa: E402
+
+
+
+def box(kind: bytes, body: bytes) -> bytes:
+    return (8 + len(body)).to_bytes(4, "big") + kind + body
+
+
+def mp4(words: bytes) -> bytes:
+    """The outline of an MP4 (ftyp, moov, mdat), enough for whole_mp4()."""
+    return box(b"ftyp", b"isom\0\0\2\0isommp41") + box(b"moov", b"m" * 60) + box(b"mdat", words * 300)
+
+
+REAL_LOAD_KEY = minimax_h3.load_key
+CLIP, OLD = mp4(b"new clip "), mp4(b"old clip ")
+
+
+class Fake(http.server.ThreadingHTTPServer):
+    """MiniMax on 127.0.0.1. `queries` and `clips` are lists of behaviours, the last one repeats."""
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), Handler)
+        self.post, self.queries, self.clips = (200, {"task_id": "T-NEW"}), ["done"], ["whole"]
+        self.posts, self.asked, self.seen_before_post, self.extra = [], 0, None, {}
+        self.deleted = []
+        self.on_post = lambda: None
+        self.base = f"http://127.0.0.1:{self.server_address[1]}"
+
+    def handle_error(self, request, client_address):
+        pass
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def reply(self, status, body, length=None, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        if length != "none":
+            self.send_header("Content-Length", str(length or len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def drop(self):
+        self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        self.connection.close()
+
+    def do_DELETE(self):
+        self.server.deleted.append(self.path.rsplit("/", 1)[-1])
+        self.reply(200, {"action": "done"})
+
+    def do_POST(self):
+        if self.path.endswith("/upload"):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.reply(404, {"error": {"type": "x", "message": "no such page"}})
+            return
+        self.server.posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self.server.seen_before_post = self.server.on_post()
+        self.reply(*self.server.post)
+
+    def do_GET(self):
+        s = self.server
+        if self.path.startswith("/clip"):
+            how = s.clips.pop(0) if len(s.clips) > 1 else s.clips[0]
+            if how == "whole":
+                self.reply(200, CLIP, ctype="video/mp4")
+            elif how == "short":
+                self.reply(200, CLIP[:700], length=len(CLIP), ctype="video/mp4")
+            elif how == "empty":
+                self.reply(200, b"", length="none", ctype="video/mp4")
+            elif how == "short, no length":
+                self.reply(200, CLIP[:700], length="none", ctype="video/mp4")
+            elif how == "page":
+                self.reply(200, b"<html><body>try again later</body></html>", ctype="text/html")
+            else:
+                self.reply(int(how), {"error": {"message": "gone"}})
+            return
+        s.asked += 1
+        how = s.queries.pop(0) if len(s.queries) > 1 else s.queries[0]
+        if how == "drop":
+            self.drop()
+        elif how == "html":
+            self.reply(200, b"<html>busy</html>", ctype="text/html")
+        elif isinstance(how, tuple):   # HTTP 200 with one of MiniMax's own codes
+            self.reply(200, {"base_resp": {"status_code": how[0], "status_msg": "x"}})
+        elif isinstance(how, int):
+            self.reply(how, {"error": {"type": "x", "message": "trouble"}})
+        else:
+            if how == "nothing":
+                self.reply(200, {})
+                return
+            task = {"id": self.path.rsplit("/", 1)[-1], "status": "succeeded" if how.startswith("done") else how, **s.extra}
+            if how == "done":
+                task["content"] = {"url": s.base + "/clip.mp4"}
+            self.reply(200, {"task": task})
+
+
+class PaidClipTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.out = self.root / "鏡 01"
+        self.server = Fake()
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        for target, name, value in ((minimax_h3, "API_BASE", self.server.base), (minimax_h3, "load_key", lambda: "made-up"),
+                                    (minimax_h3, "probe_seconds", lambda path: None)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        env = mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": str(self.root / "kit")})   # the lock files
+        env.start()
+        self.addCleanup(env.stop)
+        gate = mock.patch.object(minimax_h3.tool_eval_gate, "gate", return_value=(None, Path("TOOL_EVALUATION.md")))
+        gate.start()
+        self.addCleanup(gate.stop)
+
+    def cli(self, *argv):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = minimax_h3.main([str(a) for a in argv])
+        return code, buf.getvalue()
+
+    def run_cli(self, *more, prompt="第二版", timeout=5):
+        return self.cli("run", "--prompt", prompt, "--out", self.out, "--poll", 0, "--timeout", timeout, *more)
+
+    def earlier(self, **meta):
+        """A folder with a clip that was paid for and fetched."""
+        self.out.mkdir(parents=True)
+        (self.out / "clip.mp4").write_bytes(OLD)
+        (self.out / "prompt.txt").write_text("第一版", encoding="utf-8")
+        record = {"task_id": "T-OLD", "task": {"status": "succeeded"}, "output": "clip.mp4", "estimate": {"usd": 0.4}, **meta}
+        (self.out / "meta.json").write_text(json.dumps(record), encoding="utf-8")
+
+    def meta(self, folder=None):
+        return json.loads(((folder or self.out) / "meta.json").read_text(encoding="utf-8"))
+
+    def files(self):
+        return {p.relative_to(self.out).as_posix(): p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+
+    # -------------------------------------------------- A5: half a clip is not a clip
+    def test_a_cut_off_or_empty_download_is_not_done(self):
+        for how in ("short", "empty", "short, no length", "page"):
+            with self.subTest(how):
+                shutil.rmtree(self.out, True)
+                self.server.clips = [how]
+                code, printed = self.run_cli("--yes")
+                self.assertEqual(code, minimax_h3.EXIT_PENDING, printed)
+                self.assertNotIn("完成", printed)
+                self.assertIn("status T-NEW --download", printed)
+                aside = ["clip.unchecked.mp4"] if how in ("short, no length", "page") else []
+                self.assertEqual([p.name for p in self.out.glob("clip*")], aside, "no clip and no .part left")
+                self.assertNotIn("output", self.meta())
+                self.assertEqual(minimax_h3.earlier_send(self.out), "pending")
+                self.server.clips = ["whole"]
+                code, printed = self.cli("status", "T-NEW", "--download", "--out", self.out)
+                self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (0, CLIP), printed)
+                self.assertIsNone(minimax_h3.earlier_send(self.out))
+                self.assertNotIn("download_error", self.meta())
+
+    def test_a_short_clip_or_one_ffprobe_cannot_read_is_pointed_out(self):
+        for seconds, words in ((2.0, "實際只有 2.00 秒"), (None, "ffprobe 讀不出長度")):
+            with mock.patch.object(minimax_h3, "probe_seconds", return_value=seconds), \
+                    mock.patch.object(minimax_h3.shutil, "which", return_value="/bin/ffprobe"):
+                shutil.rmtree(self.out, True)
+                code, printed = self.run_cli("--yes")
+            self.assertEqual(code, 0, printed)
+            self.assertIn(words, printed)
+
+    # -------------------------------------------------- A6: no price for what is not sold
+    def test_unsupported_settings_get_no_price(self):
+        for argv in (["--resolution", "1080P", "--duration", "6", "--count", "40"], ["--duration", "60", "--count", "-3"],
+                     ["--duration", "6", "--count", "0"], ["--duration", "3"], ["--images", "-1"], ["--video-seconds", "nan"],
+                     ["--video-seconds", "-5"], ["--regen", "--duration", "-6"], ["--model", "MiniMax-H3-Max", "--resolution", "2K"]):
+            code, printed = self.cli("estimate", *argv)
+            self.assertEqual((code, "US$" in printed), (2, False), (argv, printed))
+        for more in (["--resolution", "1080P"], ["--duration", "0"], ["--duration", "60"]):
+            code, printed = self.run_cli(*more)
+            self.assertEqual((code, "US$" in printed), (2, False), (more, printed))
+        self.assertFalse(self.out.exists())
+
+    def test_small_letters_cost_the_same_and_supported_prices_stand(self):
+        for low, up, price in (("768p", "768P", "19.20"), ("2k", "2K", "31.20"), (" 768P ", "768P", "19.20")):
+            prices = [self.cli("estimate", "--resolution", r, "--duration", 6, "--count", 40) for r in (low, up)]
+            self.assertEqual(prices[0], prices[1])
+            self.assertEqual(prices[0][0], 0)
+            self.assertIn(f"US${price}", prices[0][1])
+        self.assertEqual(self.cli("estimate", "--regen", "--duration", 6)[0], 0)
+        code, printed = self.run_cli("--resolution", "768p", "--yes")
+        self.assertEqual(code, 0, printed)
+        self.assertEqual(self.server.posts[0]["resolution"], "768P")
+
+    def test_a_budget_that_is_not_a_number_stops(self):
+        code, _ = self.run_cli("--yes", "--max-usd", "nan")
+        self.assertEqual((code, self.server.posts), (minimax_h3.EXIT_OVER_BUDGET, []))
+
+    def test_regen_of_an_impossible_length_is_not_sent(self):
+        for seconds in (-6, 90):
+            code, printed = self.cli("regen", "--source-task", "T-1", "--duration", seconds, "--out", self.out, "--yes")
+            self.assertEqual((code, "US$" in printed, self.server.posts), (2, False, []), printed)
+
+    # -------------------------------------------------- A7: the clip already paid for
+    def test_a_second_send_keeps_the_first_clip_and_its_record(self):
+        self.earlier()
+        self.server.on_post = lambda: sorted(p.name for p in (self.out / "_prev").glob("*/*"))
+        code, printed = self.run_cli("--yes")
+        self.assertEqual(code, 0, printed)
+        self.assertEqual(self.server.seen_before_post, ["clip.mp4", "meta.json", "prompt.txt"], "kept before the send")
+        self.assertEqual(((self.out / "clip.mp4").read_bytes(), (self.out / "prompt.txt").read_text(encoding="utf-8")),
+                         (CLIP, "第二版"))
+        kept = self.out / self.meta()["previous"]
+        self.assertEqual((kept / "clip.mp4").read_bytes(), OLD)
+        self.assertEqual((self.meta(kept)["task_id"], self.meta(kept)["estimate"]), ("T-OLD", {"usd": 0.4}))
+        self.assertEqual((kept / "prompt.txt").read_text(encoding="utf-8"), "第一版")
+        self.assertEqual(self.run_cli("--yes", prompt="第三版")[0], 0)
+        self.assertEqual(len(list((self.out / "_prev").iterdir())), 2, "same second, two folders")
+
+    def test_a_refused_second_send_leaves_the_folder_as_it_was(self):
+        self.earlier()
+        before = self.files()
+        self.server.post = (422, {"error": {"type": "sensitive", "message": "no"}})
+        code, printed = self.run_cli("--yes")
+        self.assertEqual(code, 1, printed)
+        after = self.files()
+        record = json.loads(after.pop("meta.json"))
+        self.assertEqual(record.pop("last_send_error")["status"], 422)
+        self.assertEqual(record, json.loads(before.pop("meta.json")))
+        self.assertEqual(after, before)
+        self.assertFalse((self.out / "_prev").exists())
+        self.assertIsNone(minimax_h3.earlier_send(self.out))
+
+    def test_regen_keeps_the_record_of_the_first_clip(self):
+        self.earlier()
+        code, printed = self.cli("regen", "--source-task", "T-OLD", "--duration", 5, "--out", self.out, "--yes", "--max-usd", 3, "--poll", 0)
+        self.assertEqual(code, 0, printed)
+        self.assertEqual((self.out / "clip.mp4").read_bytes(), OLD)
+        self.assertEqual(self.meta(self.out / self.meta()["previous"])["task_id"], "T-OLD")
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第一版")
+
+    # -------------------------------------------------- B8 / B9: trouble after the send
+    def test_trouble_while_asking_does_not_end_the_task(self):
+        for trouble in ("drop", 408, 429, 500, 502, 503, "html"):
+            with self.subTest(trouble):
+                shutil.rmtree(self.out, True)
+                self.server.queries = ["processing", trouble, "done"]
+                code, printed = self.run_cli("--yes", timeout=20)
+                self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (0, CLIP), printed)
+
+    def test_trouble_that_does_not_pass_ends_at_the_timeout(self):
+        for trouble in (500, "drop"):
+            with self.subTest(trouble):
+                shutil.rmtree(self.out, True)
+                self.server.queries = [trouble]
+                start = time.time()
+                code, printed = self.run_cli("--yes", timeout=1)
+                self.assertEqual(code, minimax_h3.EXIT_PENDING, printed)
+                self.assertLess(time.time() - start, 5)
+                self.assertIn("status T-NEW", printed)
+                self.assertEqual(minimax_h3.earlier_send(self.out), "pending")
+
+    def test_a_query_refused_or_a_clip_gone_keeps_the_task(self):
+        for queries, clips in (([401], ["whole"]), ([404], ["whole"]), (["done"], ["404"]), (["done"], ["503"])):
+            with self.subTest((queries, clips)):
+                shutil.rmtree(self.out, True)
+                self.server.queries, self.server.clips = list(queries), list(clips)
+                code, printed = self.run_cli("--yes")
+                self.assertEqual(code, minimax_h3.EXIT_PENDING, printed)
+                self.assertIn("不要重送", printed)
+                self.assertEqual((self.meta()["task_id"], minimax_h3.earlier_send(self.out)), ("T-NEW", "pending"))
+
+    def test_status_without_a_connection_says_so(self):
+        self.server.queries = ["drop"]
+        code, printed = self.cli("status", "T-1")
+        self.assertEqual(code, minimax_h3.EXIT_PENDING)
+        self.assertIn("任務 T-1 不受影響", printed)
+
+    # -------------------------------------------------- B10: a record that cannot be read
+    def test_a_broken_record_blocks_the_send(self):
+        for text in ('{"task_id": "T-OL', "", "[]", "\x00\x00"):
+            with self.subTest(text):
+                shutil.rmtree(self.out, True)
+                self.out.mkdir()
+                (self.out / "meta.json").write_text(text, encoding="utf-8")
+                for argv in (["run", "--prompt", "x"], ["regen", "--source-task", "T-1", "--duration", "5", "--max-usd", "3"]):
+                    code, printed = self.cli(*argv, "--out", self.out, "--yes")
+                    self.assertEqual((code, self.server.posts), (1, []), printed)
+                    self.assertIn("讀不出內容", printed)
+                self.assertEqual((self.out / "meta.json").read_text(encoding="utf-8"), text)
+                code, printed = self.cli("status", "T-OLD", "--download", "--out", self.out)
+                self.assertEqual((code, self.meta()["task_id"]), (0, "T-OLD"), printed)
+                self.assertEqual([p.read_text(encoding="utf-8") for p in self.out.glob("meta.broken-*.json")], [text])
+
+    def test_the_record_is_replaced_in_one_step(self):
+        self.out.mkdir()
+        minimax_h3.write_meta(self.out, {"task_id": "T-1"})
+        with mock.patch.object(minimax_h3.shared_files.os, "replace", side_effect=OSError("disk full")), \
+                self.assertRaises(OSError):
+            minimax_h3.write_meta(self.out, {"task_id": "T-2"})
+        self.assertEqual(self.meta(), {"task_id": "T-1"})
+        self.assertEqual([p.name for p in self.out.iterdir()], ["meta.json"])
+
+    # -------------------------------------------------- B11: pricing leaves a sent clip's prompt alone
+    def test_pricing_does_not_touch_the_prompt_of_a_sent_clip(self):
+        self.earlier()
+        before = self.files()
+        code, printed = self.run_cli()
+        self.assertEqual(code, minimax_h3.EXIT_NEEDS_CONFIRM, printed)
+        after = self.files()
+        self.assertEqual(after.pop("prompt.next.txt").decode("utf-8"), "第二版")
+        self.assertEqual(after, before)
+        for more, code in ((["--max-usd", "0.01"], minimax_h3.EXIT_OVER_BUDGET),):
+            self.assertEqual(self.run_cli("--yes", *more)[0], code)
+            self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第一版", "refused: still the old one")
+        self.assertEqual(self.run_cli("--yes")[0], 0)
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第二版")
+        self.assertFalse((self.out / "prompt.next.txt").exists())
+
+    def test_a_first_estimate_still_writes_prompt_txt(self):
+        code, printed = self.run_cli()
+        self.assertEqual((code, list(self.files())), (minimax_h3.EXIT_NEEDS_CONFIRM, ["prompt.txt"]), printed)
+
+    # -------------------------------------------------- B12: one folder, one task
+    def test_another_tasks_clip_is_not_put_into_the_folder(self):
+        for extra in ({}, {"output": None, "task": {"status": "processing"}}):
+            shutil.rmtree(self.out, True)
+            self.earlier(**extra)
+            before = self.files()
+            code, printed = self.cli("status", "T-B", "--download", "--out", self.out)
+            self.assertEqual((code, self.files(), self.server.asked), (1, before, 0), printed)
+            self.assertIn("換一個 --out", printed)
+        self.assertEqual(self.cli("status", "T-B")[0], 0, "asking alone is fine")
+
+    def test_a_clip_without_a_record_is_kept_when_a_task_is_fetched_over_it(self):
+        self.out.mkdir()
+        (self.out / "clip.mp4").write_bytes(b"put here by hand")
+        code, printed = self.cli("status", "T-9", "--download", "--out", self.out)
+        self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (0, CLIP), printed)
+        self.assertEqual([p.read_bytes() for p in (self.out / "_prev").glob("*/clip.mp4")], [b"put here by hand"])
+
+
+    # -------------------------------------------------- found by the independent review
+    def test_the_task_id_is_told_when_the_record_cannot_be_written(self):
+        real = minimax_h3.shared_files.write_shared
+
+        def full(path, data, mode=None):
+            if self.server.posts:
+                raise OSError(28, "No space left on device")
+            real(path, data, mode)
+
+        with mock.patch.object(minimax_h3.shared_files, "write_shared", side_effect=full):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual(code, minimax_h3.EXIT_PENDING, printed)
+        self.assertIn("task_id=T-NEW", printed)
+        self.assertNotIn("沒有完成", printed)
+        self.assertEqual((self.meta()["task_id"], minimax_h3.earlier_send(self.out)), ("T-NEW", "pending"))
+        self.out.joinpath("meta.json").unlink()
+        self.server.posts.clear()
+        with mock.patch.object(minimax_h3, "write_meta", side_effect=[None, OSError(30, "read-only")] + [OSError()] * 9):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual(code, minimax_h3.EXIT_PENDING, printed)
+        self.assertIn("請自己記下這個 task_id", printed)
+
+    def test_a_fetch_stopped_half_way_still_blocks_a_second_send(self):
+        for text in ('{"task_id": "T-OL', None, '{"error": {"status": 402}}'):
+            with self.subTest(text):
+                shutil.rmtree(self.out, True)
+                self.out.mkdir()
+                if text is not None:
+                    (self.out / "meta.json").write_text(text, encoding="utf-8")
+                with mock.patch.object(minimax_h3, "download", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                    self.cli("status", "T-OLD", "--download", "--out", self.out)
+                self.assertEqual(self.run_cli("--yes")[0], 1)
+                self.assertEqual((self.server.posts, self.meta()["task_id"]), ([], "T-OLD"))
+
+    def test_a_refused_folder_that_fetches_a_task_waits_for_it(self):
+        self.server.post = (402, {"error": {"type": "billing", "message": "no balance (1008)"}})
+        self.assertEqual(self.run_cli("--yes")[0], 1)
+        self.server.queries = ["running"]
+        code, printed = self.cli("status", "T-9", "--download", "--out", self.out)
+        self.assertEqual((code, self.meta()["task_id"], minimax_h3.earlier_send(self.out)), (5, "T-9", "pending"), printed)
+
+    def test_no_download_replaces_the_only_copy_of_a_clip(self):
+        self.earlier()
+        self.server.post = (502, b"bad gateway")
+        code, _ = self.cli("regen", "--source-task", "T-OLD", "--duration", 5, "--out", self.out, "--yes", "--max-usd", 3)
+        self.assertEqual(code, minimax_h3.EXIT_SUBMIT_UNKNOWN)
+        self.server.extra = {"task_type": "generation"}
+        code, printed = self.cli("status", "T-OTHER", "--download", "--out", self.out)
+        self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (1, OLD), printed)
+        self.server.extra = {}   # no task_type in the answer: what was sent decides the name
+        code, printed = self.cli("status", "T-2K", "--download", "--out", self.out)
+        self.assertEqual((code, (self.out / "clip.mp4").read_bytes(), (self.out / "clip_2k.mp4").read_bytes()), (0, OLD, CLIP), printed)
+
+    def test_an_edited_clip_is_kept_and_the_same_one_is_not_copied_again(self):
+        self.assertEqual(self.run_cli("--yes")[0], 0)
+        self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 0)
+        self.assertFalse((self.out / "_prev").exists(), "the same clip again")
+        (self.out / "clip.mp4").write_bytes(mp4(b"cut by hand "))
+        self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 0)
+        self.assertEqual([p.read_bytes() for p in (self.out / "_prev").glob("*/clip.mp4")], [mp4(b"cut by hand ")])
+        self.assertEqual((self.out / "clip.mp4").read_bytes(), CLIP)
+
+    def test_two_runs_at_once_pay_once(self):
+        gate, codes = threading.Barrier(2), []
+        first = minimax_h3.earlier_send
+        calls = threading.local()
+
+        def together(out):   # both have seen "not sent yet" before either goes on
+            answer = first(out)
+            if not getattr(calls, "met", False):
+                calls.met = True
+                gate.wait(10)
+            return answer
+
+        argv = ["run", "--prompt", "x", "--out", str(self.out), "--yes", "--poll", "0", "--timeout", "5"]
+        with mock.patch.object(minimax_h3, "earlier_send", side_effect=together), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            runs = [threading.Thread(target=lambda: codes.append(minimax_h3.main(argv))) for _ in range(2)]
+            [r.start() for r in runs]
+            [r.join(30) for r in runs]
+        self.assertEqual((sorted(codes), len(self.server.posts)), ([0, 1], 1))
+
+    def test_an_answer_that_names_a_task_or_blames_the_server_is_not_a_refusal(self):
+        self.server.post = (200, {"task_id": "T-PAID", "base_resp": {"status_code": 1001, "status_msg": "request timeout"}})
+        code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.meta()["task_id"]), (0, "T-PAID"), printed)
+        for number, expected in ((1000, 7), (1001, 7), (1024, 7), (1033, 7), ("?", 7), (1008, 1), (1004, 1), (2013, 1)):
+            shutil.rmtree(self.out, True)
+            self.server.post = (200, {"base_resp": {"status_code": number, "status_msg": "x"}})
+            self.assertEqual(self.run_cli("--yes")[0], expected, number)
+        for body in ({"error": {"type": None, "message": None}}, {"error": "boom"}):
+            shutil.rmtree(self.out, True)
+            self.server.post = (500, body)
+            self.assertEqual(self.run_cli("--yes")[0], 7, body)
+
+    def test_a_reference_video_of_unknown_length_is_priced_at_the_most(self):
+        code, printed = self.run_cli("--resolution", "2K", "--duration", 15, "--ref-video", "https://example.org/a.mp4", "--yes")
+        self.assertEqual((code, self.server.posts), (minimax_h3.EXIT_OVER_BUDGET, []), printed)
+        self.assertIn("US$3.90", printed)
+
+    def test_a_prev_that_cannot_be_used_stops_before_the_send(self):
+        for make in (lambda p: p.symlink_to(self.root / "not mounted" / "x"), lambda p: p.write_text("a file")):
+            shutil.rmtree(self.out, True)
+            self.earlier()
+            make(self.out / "_prev")
+            code, printed = self.run_cli("--yes")
+            self.assertEqual((code, self.server.posts, (self.out / "clip.mp4").read_bytes()), (1, [], OLD), printed)
+            self.assertEqual(self.meta()["task_id"], "T-OLD")
+
+    def test_a_copy_that_fails_half_way_is_taken_back(self):
+        self.earlier()
+        real = shutil.copyfile
+
+        def full(src, dst):
+            if Path(src).name == "meta.json":
+                raise OSError(28, "No space left on device")
+            real(src, dst)
+
+        with mock.patch.object(minimax_h3.shutil, "copyfile", side_effect=full):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.server.posts, (self.out / "_prev").exists()), (1, [], False), printed)
+
+    def test_a_priced_prompt_survives_other_sends(self):
+        self.earlier()
+        self.run_cli(prompt="估過價的新提示詞")
+        self.assertEqual(self.cli("regen", "--source-task", "T-OLD", "--duration", 5, "--out", self.out, "--yes", "--max-usd", 3, "--poll", 0)[0], 0)
+        self.assertEqual(self.run_cli("--yes", prompt="另一份")[0], 0)
+        self.assertEqual((self.out / "prompt.next.txt").read_text(encoding="utf-8"), "估過價的新提示詞")
+        self.assertEqual(self.meta()["prompt"], "另一份")
+
+    def test_a_refusal_says_why_even_when_the_folder_cannot_be_put_back(self):
+        self.earlier()
+        self.server.post = (402, {"error": {"type": "billing", "message": "no balance (1008)"}})
+        real = minimax_h3.write_meta
+
+        def broken(out, meta, last_resort=False):
+            if self.server.posts:
+                raise OSError(28, "No space left on device")
+            real(out, meta, last_resort)
+
+        with mock.patch.object(minimax_h3, "write_meta", side_effect=broken):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("no balance", printed)
+        self.assertIn("沒能全部恢復原狀", printed)
+        self.assertTrue(list((self.out / "_prev").glob("*/meta.json")), "the old record is still there")
+
+    def test_dry_run_with_yes_writes_what_it_says(self):
+        self.earlier()
+        code, printed = self.run_cli("--dry-run", "--yes")
+        self.assertEqual((code, self.server.posts), (0, []))
+        self.assertIn("prompt.next.txt", printed)
+        self.assertEqual((self.out / "prompt.next.txt").read_text(encoding="utf-8"), "第二版")
+
+    def test_links_stay_links(self):
+        self.out.mkdir()
+        (self.root / "shared.txt").write_text("舊", encoding="utf-8")
+        (self.out / "prompt.txt").symlink_to(self.root / "shared.txt")
+        self.run_cli()
+        self.assertTrue((self.out / "prompt.txt").is_symlink())
+        self.assertEqual((self.root / "shared.txt").read_text(encoding="utf-8"), "第二版")
+
+    def test_an_empty_answer_changes_nothing(self):
+        self.earlier()
+        before = self.files()
+        self.server.queries = ["nothing"]
+        code, printed = self.cli("status", "T-OLD", "--download", "--out", self.out)
+        self.assertEqual((code, self.files()), (minimax_h3.EXIT_PENDING, before), printed)
+        shutil.rmtree(self.out)
+        self.server.queries = ["done, no address"]
+        code, printed = self.run_cli("--yes")
+        self.assertEqual(code, minimax_h3.EXIT_PENDING)
+        self.assertIn("沒有下載網址", printed)
+
+    def test_a_task_that_is_gone_tells_the_way_out(self):
+        self.server.queries = [404]
+        code, printed = self.cli("status", "T-1", "--download", "--out", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn("最近 7 天", printed)
+        self.assertIn("meta.json 移到別處", printed)
+
+    # -------------------------------------------------- found by the second review
+    def test_the_old_task_does_not_settle_an_unanswered_send(self):
+        self.earlier()
+        self.server.post = (502, b"bad gateway")
+        self.assertEqual(self.run_cli("--yes")[0], 7)
+        code, printed = self.cli("status", "T-OLD", "--download", "--out", self.out)
+        self.assertEqual((code, self.server.asked, minimax_h3.earlier_send(self.out)), (1, 0, "unknown"), printed)
+        self.assertEqual(self.run_cli("--yes")[0], 1)
+        self.assertEqual(len(self.server.posts), 1)
+        self.assertEqual(self.cli("status", "T-REAL", "--download", "--out", self.out)[0], 0)
+        self.assertIsNone(minimax_h3.earlier_send(self.out))
+
+    def test_no_send_while_the_old_clip_is_being_fetched(self):
+        self.earlier()
+        inside, go = threading.Event(), threading.Event()
+
+        def slow(url, dest):
+            inside.set()
+            go.wait(20)
+
+        done = []
+        with mock.patch.object(minimax_h3, "download", side_effect=slow), \
+                mock.patch.object(minimax_h3.shared_files, "LOCK_WAIT_S", 0.3), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            fetch = threading.Thread(target=lambda: done.append(minimax_h3.main(
+                ["status", "T-OLD", "--download", "--out", str(self.out)])))
+            fetch.start()
+            self.assertTrue(inside.wait(20))
+            code = minimax_h3.main(["run", "--prompt", "x", "--out", str(self.out), "--yes", "--poll", "0", "--timeout", "5"])
+            go.set()
+            fetch.join(20)
+        self.assertEqual((code, self.server.posts, done, self.meta()["task_id"]), (1, [], [0], "T-OLD"))
+
+    def test_one_folder_one_lock_however_it_is_written(self):
+        self.out.mkdir()
+        names = []
+        with mock.patch.object(minimax_h3.shared_files, "locked", side_effect=lambda path, what=None: (
+                names.append(path.name), contextlib.nullcontext())[1]):
+            (self.root / "link").symlink_to(self.out)
+            for way in (self.out, self.root / "link", self.root / "." / "鏡 01"):
+                with minimax_h3.one_send(way):
+                    pass
+            (self.root / "Shot").mkdir()
+            if (self.root / "SHOT").exists():   # a drive that ignores capitals, as on a Mac
+                for way in ("Shot", "SHOT"):
+                    with minimax_h3.one_send(self.root / way):
+                        pass
+                self.assertEqual(names[3], names[4])
+        self.assertEqual(len(set(names[:3])), 1)
+
+    def test_a_folder_that_was_never_sent_from_is_not_marked(self):
+        self.earlier()
+        before = self.files()
+        real = minimax_h3.put
+        for broken in ("prompt.txt", "meta.json"):
+            def put(path, data, last_resort=False, broken=broken):
+                if path.name == broken and not last_resort:
+                    raise PermissionError(1, "Operation not permitted")
+                real(path, data, last_resort)
+
+            with mock.patch.object(minimax_h3, "put", side_effect=put):
+                code, printed = self.run_cli("--yes")
+            self.assertEqual((code, self.server.posts, self.files()), (1, [], before), printed)
+        self.assertEqual(self.run_cli("--yes")[0], 0, "free again as soon as it can be written")
+
+    def test_a_refusal_with_no_room_left_still_frees_the_folder(self):
+        self.earlier()
+        self.server.post = (402, {"error": {"type": "billing", "message": "no balance (1008)"}})
+        real = minimax_h3.shared_files.write_shared
+
+        def full(path, data, mode=None):
+            if self.server.posts:
+                raise OSError(28, "No space left on device")
+            real(path, data, mode)
+
+        with mock.patch.object(minimax_h3.shared_files, "write_shared", side_effect=full):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.meta()["task_id"], minimax_h3.earlier_send(self.out)), (1, "T-OLD", None), printed)
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第一版")
+        self.assertEqual((self.out / "clip.mp4").read_bytes(), OLD)
+
+    def test_an_error_answer_that_names_a_task_is_a_task(self):
+        for status, error in ((400, {"type": "x", "message": "x (2013)"}), (500, {"type": "x", "message": "x"}), (400, "bad")):
+            shutil.rmtree(self.out, True)
+            self.server.post = (status, {"task_id": "T-PAID", "error": error})
+            code, printed = self.run_cli("--yes")
+            self.assertEqual((code, self.meta()["task_id"]), (0, "T-PAID"), printed)
+
+    def test_a_file_put_aside_is_not_replaced_by_the_next_one(self):
+        self.server.clips = ["short, no length", "page"]
+        self.assertEqual(self.run_cli("--yes")[0], 5)
+        for _ in range(2):
+            self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 5)
+        self.assertEqual((self.out / "clip.unchecked.mp4").read_bytes(), CLIP[:700])
+        self.assertEqual(sorted(p.name for p in self.out.glob("clip*")), ["clip.unchecked-2.mp4", "clip.unchecked.mp4"])
+
+    def test_leftovers_of_killed_downloads_go_after_an_hour(self):
+        self.out.mkdir()
+        for name, age in (("clip.mp4.111.part", 7200), ("clip.mp4.222.part", 60)):
+            (self.out / name).write_bytes(b"x")
+            os.utime(self.out / name, (time.time() - age,) * 2)
+        self.assertEqual(self.run_cli("--yes")[0], 0)
+        self.assertEqual([p.name for p in self.out.glob("*.part")], ["clip.mp4.222.part"])
+
+    def test_a_closed_pipe_does_not_hide_the_task(self):
+        real, errors = print, io.StringIO()
+
+        def closed(*words, **where):
+            if "file" not in where and words and str(words[0]).startswith("已送出"):
+                raise BrokenPipeError(32, "Broken pipe")
+            real(*words, **where)
+
+        with mock.patch.object(minimax_h3, "print", side_effect=closed, create=True), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            code = minimax_h3.main(["run", "--prompt", "x", "--out", str(self.out), "--yes", "--poll", "0", "--timeout", "5"])
+        self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (0, CLIP))
+        self.assertIn("task_id=T-NEW", errors.getvalue())
+
+    def test_regen_says_when_the_length_is_only_what_it_was_told(self):
+        (self.root / "base.mp4").write_bytes(CLIP)
+        code, printed = self.cli("regen", "--base-video", self.root / "base.mp4", "--prompt", "x", "--duration", 1, "--out", self.out)
+        self.assertEqual(code, minimax_h3.EXIT_NEEDS_CONFIRM, printed)
+        self.assertIn("會低估", printed)
+
+    # -------------------------------------------------- found by the last review
+    def test_a_run_that_ends_late_leaves_the_record_of_a_later_send(self):
+        def meanwhile(url, dest):   # fetched elsewhere, and a new task sent from the same folder
+            minimax_h3.write_meta(self.out, {"task_id": "T-2", "submitting_since": "later"})
+
+        with mock.patch.object(minimax_h3, "download", side_effect=meanwhile):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.meta()["task_id"]), (0, "T-2"), printed)
+        self.assertIn("沒有寫回去", printed)
+        self.assertEqual(minimax_h3.earlier_send(self.out), "pending")
+
+    def test_a_clip_locked_in_the_finder_does_not_jam_a_refusal(self):
+        self.earlier()
+        if not hasattr(os, "chflags"):
+            self.skipTest("no file flags here")
+        os.chflags(self.out / "clip.mp4", 2)   # UF_IMMUTABLE
+        self.addCleanup(lambda: (self.out / "clip.mp4").exists() and os.chflags(self.out / "clip.mp4", 0))
+        self.server.post = (422, {"error": {"type": "sensitive", "message": "no"}})
+        self.assertEqual(self.run_cli("--yes")[0], 1)
+        self.assertEqual((self.meta()["task_id"], minimax_h3.earlier_send(self.out)), ("T-OLD", None))
+        self.assertFalse((self.out / "_prev").exists())
+
+    def test_a_prompt_that_cannot_be_put_back_does_not_jam_the_folder(self):
+        self.earlier()
+        self.server.post = (402, {"error": {"type": "billing", "message": "no balance (1008)"}})
+        real = minimax_h3.put
+
+        def put(path, data, last_resort=False):
+            if self.server.posts and path.name == "prompt.txt":
+                raise OSError(28, "No space left on device")
+            real(path, data, last_resort)
+
+        with mock.patch.object(minimax_h3, "put", side_effect=put):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.meta()["task_id"], minimax_h3.earlier_send(self.out)), (1, "T-OLD", None), printed)
+        self.assertIn("no balance", printed)
+        self.assertEqual([p.read_text(encoding="utf-8") for p in (self.out / "_prev").glob("*/prompt.txt")], ["第一版"])
+
+    def test_stopped_right_after_the_mark_is_as_if_never_started(self):
+        real = minimax_h3.write_meta
+
+        def stopped(out, meta, last_resort=False):
+            real(out, meta, last_resort)
+            raise KeyboardInterrupt
+
+        for prepare in (self.earlier, lambda: self.out.mkdir()):
+            shutil.rmtree(self.out, True)
+            prepare()
+            before = self.files()
+            with mock.patch.object(minimax_h3, "write_meta", side_effect=stopped), self.assertRaises(KeyboardInterrupt):
+                self.run_cli("--yes")
+            after = self.files()
+            if not before:
+                after.pop("prompt.txt")
+            self.assertEqual((after, self.server.posts), (before, []))
+
+    def test_asking_for_a_task_that_is_gone_makes_no_folder(self):
+        self.server.queries = [404]
+        self.assertEqual(self.cli("status", "T-1", "--download", "--out", self.root / "new")[0], 1)
+        self.assertFalse((self.root / "new").exists())
+
+    def test_whole_mp4(self):
+        path = self.root / "x.mp4"
+        big = (1).to_bytes(4, "big") + b"mdat" + (16 + 90).to_bytes(8, "big") + b"d" * 90
+        to_end = (0).to_bytes(4, "big") + b"mdat" + b"d" * 90
+        head = CLIP[:CLIP.index(b"mdat") - 4]
+        for data, whole in ((CLIP, True), (head + big, True), (head + to_end, True), (head, False), (CLIP[:-1], False),
+                            (CLIP + b"xx", False), (b"", False), (b"<html></html>" * 9, False), (CLIP[24:], False)):
+            path.write_bytes(data)
+            self.assertEqual(minimax_h3.whole_mp4(path), whole, data[:40])
+
+    # -------------------------------------------------- found by the acceptance review, 2026-12-26 afternoon
+    def test_cancel_only_deletes_what_is_still_queued(self):
+        for state, words in (("running", "會計費"), ("done", "先用"), ("failed", "已經失敗"), ("cancelled", "早就取消"),
+                             ("nothing", "看不出"), (500, "查不到任務現在的狀態"), ("drop", "查不到任務現在的狀態"), (404, "7 天")):
+            with self.subTest(state):
+                self.server.queries = [state]
+                code, printed = self.cli("cancel", "T-1")
+                self.assertEqual((code, self.server.deleted), (1, []), printed)
+                self.assertIn(words, printed)
+        self.server.queries = ["queued"]
+        code, printed = self.cli("cancel", "T-1")
+        self.assertEqual((code, self.server.deleted), (0, ["T-1"]), printed)
+        for state, gone in (("done", 1), ("failed", 1), ("cancelled", 0), ("running", 0)):
+            self.server.queries, self.server.deleted = [state], []
+            code, printed = self.cli("cancel", "T-1", "--delete-record")
+            self.assertEqual((code, len(self.server.deleted)), (1 - gone, gone), (state, printed))
+
+    def test_a_clip_is_fetched_even_when_its_record_cannot_be_written(self):
+        self.server.queries = ["running"]
+        self.assertEqual(self.run_cli("--yes", timeout=0)[0], minimax_h3.EXIT_PENDING)
+        self.server.queries = ["done"]
+        real = minimax_h3.put
+
+        def put(path, data, last_resort=False):
+            if path.name == "meta.json":
+                raise PermissionError(1, "Operation not permitted")
+            real(path, data, last_resort)
+
+        with mock.patch.object(minimax_h3, "put", side_effect=put):
+            code, printed = self.cli("status", "T-NEW", "--download", "--out", self.out)
+        self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (minimax_h3.EXIT_PENDING, CLIP), printed)
+        self.assertIn("片子已經在", printed)
+        self.assertEqual(minimax_h3.earlier_send(self.out), "pending", "not sent again meanwhile")
+        self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 0)
+        self.assertIsNone(minimax_h3.earlier_send(self.out))
+
+    def test_a_folder_that_cannot_be_written_points_to_another_one(self):
+        self.server.queries = ["running"]
+        self.assertEqual(self.run_cli("--yes", timeout=0)[0], minimax_h3.EXIT_PENDING)
+        self.server.queries = ["done"]
+        os.chmod(self.out, 0o500)
+        self.addCleanup(os.chmod, self.out, 0o700)
+        if os.access(self.out, os.W_OK):
+            self.skipTest("this user may write everywhere")
+        code, printed = self.cli("status", "T-NEW", "--download", "--out", self.out)
+        self.assertEqual(code, minimax_h3.EXIT_PENDING, printed)
+        self.assertIn("換一個 --out", printed)
+        self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.root / "else")[0], 0)
+
+    def test_regen_of_a_task_on_record_is_priced_by_its_own_length_and_inputs(self):
+        self.earlier(duration=15, media=[{"kind": "image", "role": "first_frame", "seconds": None}])
+        argv = ["regen", "--source-task", "T-OLD", "--duration", 1, "--out", self.out]
+        code, printed = self.cli(*argv)
+        self.assertEqual(code, minimax_h3.EXIT_NEEDS_CONFIRM, printed)
+        self.assertIn("US$0.75", printed)
+        self.assertIn("US$1.50", printed)   # should the clip itself count as input video
+        for limit, expected in ((0.5, minimax_h3.EXIT_OVER_BUDGET), (1.0, minimax_h3.EXIT_OVER_BUDGET), (1.5, 0)):
+            code, printed = self.cli(*argv, "--yes", "--poll", 0, "--max-usd", limit)
+            self.assertEqual((code, len(self.server.posts)), (expected, int(expected == 0)), printed)
+        shutil.rmtree(self.out)
+        self.earlier(duration=6, media=[{"kind": "video", "role": "reference_video", "seconds": 10.0}])
+        self.assertIn("US$0.80", self.cli("regen", "--source-task", "T-OLD", "--out", self.out)[1])
+        code, printed = self.cli("regen", "--source-task", "T-ELSE", "--duration", 1, "--out", self.out)
+        self.assertIn("會低估", printed)
+        self.assertIn("沒有算進估價", printed)
+        code, printed = self.cli("regen", "--source-task", "T-ELSE", "--duration", 15, "--out", self.out, "--yes")
+        self.assertEqual((code, len(self.server.posts)), (minimax_h3.EXIT_OVER_BUDGET, 1), printed)
+        self.assertIn("US$2.35", printed)
+        code, printed = self.cli("regen", "--source-task", "T-ELSE", "--duration", 1, "--out", self.out, "--yes")
+        self.assertEqual((code, len(self.server.posts)), (minimax_h3.EXIT_OVER_BUDGET, 1), printed)
+        self.assertIn("US$2.35", printed)   # the length is only what --duration says
+
+    def test_only_known_refusals_free_the_folder(self):
+        for status, number, expected in ((200, 9999, 7), (200, 1027, 7), (200, 1013, 7), (200, 2064, 7), (200, 2066, 7),
+                                         (200, 2160, 7), (200, 1002, 1), (200, 1026, 1), (200, 2049, 1), (400, 1001, 7),
+                                         (400, 2013, 1), (422, 1026, 1), (400, None, 1), (529, 2064, 7), (500, 2013, 7)):
+            with self.subTest(status=status, number=number):
+                shutil.rmtree(self.out, True)
+                self.server.post = (status, {"base_resp": {"status_code": number, "status_msg": "x"}} if status == 200 else
+                                    {"error": {"type": "x", "message": "words" + (f" ({number})" if number else "")}})
+                self.assertEqual(self.run_cli("--yes")[0], expected)
+
+    def test_another_task_does_not_settle_an_unanswered_send(self):
+        self.server.post = (502, b"bad gateway")
+        self.assertEqual(self.run_cli("--yes", "--duration", 6)[0], 7)
+        now = int(time.time())
+        fits = {"model": "MiniMax-H3", "resolution": "768P", "duration": 6, "created_at": now}
+        for odd in ({"model": "MiniMax-H3-Max"}, {"resolution": "2K"}, {"duration": 10}, {"created_at": now - 7200},
+                    {"created_at": now + 3 * 3600}):
+            with self.subTest(odd):
+                self.server.extra = {**fits, **odd}
+                code, printed = self.cli("status", "T-X", "--download", "--out", self.out)
+                self.assertEqual((code, minimax_h3.earlier_send(self.out), (self.out / "clip.mp4").exists()),
+                                 (1, "unknown", False), printed)
+        self.assertIn("不要動這裡的 meta.json", printed)
+        self.server.extra = fits
+        self.assertEqual(self.cli("status", "T-REAL", "--download", "--out", self.out)[0], 0)
+        self.assertIsNone(minimax_h3.earlier_send(self.out))
+        self.assertIn("submit_unknown_resolved", self.meta())
+
+    def test_a_system_code_while_asking_is_passing_trouble(self):
+        for number in (1000, 1001, 1002, 1024, 1033, 9999):
+            with self.subTest(number):
+                shutil.rmtree(self.out, True)
+                self.server.queries = ["running", (number,), "done"]
+                self.assertEqual(self.run_cli("--yes")[0], 0)
+                self.server.queries = [(number,)]
+                self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], minimax_h3.EXIT_PENDING)
+        self.server.queries = [(1004,)]
+        self.assertEqual(self.cli("status", "T-NEW")[0], 1, "a wrong key does not pass by itself")
+
+    def test_a_failed_task_gives_the_folder_back_to_the_clip_in_it(self):
+        for by_status in (False, True):
+            with self.subTest(by_status=by_status):
+                shutil.rmtree(self.out, True)
+                self.earlier()
+                self.server.post = (200, {"task_id": "T-NEW"})
+                self.server.queries = ["running"] if by_status else ["failed"]
+                code, printed = self.run_cli("--yes", timeout=0 if by_status else 5)
+                if by_status:
+                    self.assertEqual(code, minimax_h3.EXIT_PENDING, printed)
+                    self.server.queries = ["failed"]
+                    code, printed = self.cli("status", "T-NEW", "--download", "--out", self.out)
+                self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (1, OLD), printed)
+                self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第一版")
+                self.assertEqual((self.out / "prompt.next.txt").read_text(encoding="utf-8"), "第二版")
+                self.assertEqual((self.meta()["task_id"], self.meta()["last_failed_task"]["task_id"]), ("T-OLD", "T-NEW"))
+                self.assertIn("上一次的", printed)
+                # the failed task cannot stand in for a later one that got no answer
+                self.server.post = (502, b"bad gateway")
+                self.assertEqual(self.run_cli("--yes")[0], 7)
+                self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 1)
+                self.assertEqual(minimax_h3.earlier_send(self.out), "unknown")
+
+    def test_an_unanswered_send_whose_task_failed_gives_the_folder_back_too(self):
+        self.earlier()
+        self.server.post = (502, b"bad gateway")
+        self.assertEqual(self.run_cli("--yes")[0], 7)
+        self.server.queries = ["failed"]
+        self.assertEqual(self.cli("status", "T-REAL", "--download", "--out", self.out)[0], 1)
+        self.assertEqual((self.meta()["task_id"], minimax_h3.earlier_send(self.out)), ("T-OLD", None))
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第一版")
+
+    def test_a_failed_first_task_keeps_its_own_record(self):
+        self.server.queries = ["failed"]
+        self.assertEqual(self.run_cli("--yes")[0], 1)
+        self.assertEqual((self.meta()["task_id"], minimax_h3.earlier_send(self.out)), ("T-NEW", None))
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第二版")
+
+    def test_giving_back_does_not_write_over_a_send_made_meanwhile(self):
+        self.earlier()
+        self.server.queries = ["failed"]
+        real, calls = minimax_h3.one_send, []
+
+        @contextlib.contextmanager
+        def one_send(out):
+            calls.append(1)
+            with real(out):
+                if len(calls) == 2:   # the lock for giving back: somebody else had it first and sent
+                    minimax_h3.write_meta(self.out, {"task_id": "T-2", "submitting_since": "later"})
+                yield
+
+        with mock.patch.object(minimax_h3, "one_send", side_effect=one_send):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual((code, len(calls), self.meta()["task_id"]), (1, 2, "T-2"), printed)
+
+    def test_a_key_file_with_more_than_the_key_never_shows_it(self):
+        for text in ("sk-made-up-0123456789\nnote: office", "sk-made-up-0123456789 金鑰", "sk-made-up-0123456789\u3000"):
+            (self.root / "key").write_text(text, encoding="utf-8")
+            with mock.patch.object(minimax_h3, "load_key", REAL_LOAD_KEY), \
+                    mock.patch.dict(os.environ, {"MINIMAX_API_KEY": "", "MINIMAX_API_KEY_FILE": str(self.root / "key")}):
+                if "\n" not in text and " " not in text:   # a wide space at the end is taken off
+                    self.assertEqual(self.cli("key-check")[0], 0)
+                    continue
+                for argv in (["run", "--prompt", "x", "--out", self.out, "--yes"], ["status", "T-1"], ["cancel", "T-1"],
+                             ["key-check"]):
+                    try:
+                        code, printed = self.cli(*argv)
+                    except SystemExit as e:
+                        code, printed = 1, str(e)
+                    self.assertEqual((code, self.server.posts, self.server.asked), (1, [], 0), printed)
+                    self.assertNotIn("made-up", printed)
+                    self.assertIn("沒有連線", printed)
+            self.assertFalse((self.out / "meta.json").exists())
+
+    def test_what_is_printed_can_be_pasted_and_says_when_nothing_was_sent(self):
+        self.server.queries = ["running"]
+        code, printed = self.run_cli("--yes", timeout=0)
+        self.assertIn(f"--out {minimax_h3.shown(self.out.resolve())}", printed)
+        if os.name != "nt":
+            self.assertIn("鏡 01'", printed)
+        big = self.root / "big.png"
+        big.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + (512).to_bytes(4, "big") * 2 + b"\0" * 64)
+        with mock.patch.object(minimax_h3, "INLINE_MAX_MB", 0):
+            code, printed = self.cli("run", "--prompt", "x", "--first-frame", big, "--out", self.root / "b", "--yes")
+        self.assertEqual((code, len(self.server.posts)), (1, 1), printed)
+        self.assertIn("沒有送出、沒有扣款", printed)
+        self.assertNotIn("查不到這個任務", printed)
+
+    def test_prices_read_on_the_official_page(self):
+        for argv, price in ((["--model", "MiniMax-H3-Max", "--resolution", "1080p", "--duration", 5], "0.80"),
+                            (["--model", "MiniMax-H3-Max", "--resolution", "768P", "--duration", 5, "--video-seconds", 10], "1.83"),
+                            (["--regen", "--duration", 6], "0.30"), (["--regen", "--duration", 6, "--video-seconds", 10], "0.80")):
+            code, printed = self.cli("estimate", *argv)
+            self.assertEqual(code, 0, printed)
+            self.assertIn(f"約 US${price}", printed)
+
+    # -------------------------------------------------- found by the review of that second set of fixes
+    def test_the_real_task_is_taken_in_another_time_zone_and_before_its_fields_are_filled_in(self):
+        if not hasattr(time, "tzset"):
+            self.skipTest("no time zones to change here")
+        self.addCleanup(time.tzset)
+        for away in ("Asia/Bangkok", "Asia/Tokyo", "America/Los_Angeles"):
+            for extra in ({"created_at": int(time.time())}, {"created_at": 0, "duration": 0}, {"created_at": None}):
+                with self.subTest(away=away, extra=extra):
+                    shutil.rmtree(self.out, True)
+                    self.server.post, self.server.extra, self.server.queries = (502, b"bad"), extra, ["running"]
+                    with mock.patch.dict(os.environ, {"TZ": "Asia/Taipei"}):
+                        time.tzset()
+                        self.assertEqual(self.run_cli("--yes")[0], 7)
+                    with mock.patch.dict(os.environ, {"TZ": away}):
+                        time.tzset()
+                        code, printed = self.cli("status", "T-REAL", "--download", "--out", self.out)
+                        self.assertEqual((code, minimax_h3.earlier_send(self.out)), (minimax_h3.EXIT_PENDING, "unknown"), printed)
+                        self.server.queries = ["done"]
+                        self.assertEqual(self.cli("status", "T-REAL", "--download", "--out", self.out)[0], 0)
+
+    def test_another_regeneration_does_not_settle_an_unanswered_one(self):
+        self.earlier(duration=6)
+        self.server.post = (502, b"bad gateway")
+        self.assertEqual(self.cli("regen", "--source-task", "T-OLD", "--out", self.out, "--yes")[0], 7)
+        self.server.extra = {"task_type": "regeneration", "duration": 15, "resolution": "2K"}
+        self.assertEqual(self.cli("status", "T-X", "--download", "--out", self.out)[0], 1)
+        self.assertEqual(minimax_h3.earlier_send(self.out), "unknown")
+        self.server.extra["duration"] = 6
+        self.assertEqual(self.cli("status", "T-REAL", "--download", "--out", self.out)[0], 0)
+        self.assertTrue((self.out / "clip_2k.mp4").exists())
+        # its record is in _prev/ now, and still gives the price of doing it again
+        self.assertIn("US$0.30", self.cli("regen", "--source-task", "T-OLD", "--duration", 1, "--out", self.out)[1])
+
+    def test_a_failed_send_beside_a_2k_clip_only(self):
+        self.earlier()
+        (self.out / "clip.mp4").rename(self.out / "clip_2k.mp4")
+        self.server.queries = ["failed"]
+        self.assertEqual(self.run_cli("--yes")[0], 1)
+        self.assertEqual((self.meta()["task_id"], (self.out / "prompt.txt").read_text(encoding="utf-8")), ("T-OLD", "第一版"))
+
+    def test_a_priced_prompt_is_not_written_over_by_the_one_that_failed(self):
+        self.earlier()
+        self.run_cli(prompt="估過價的")
+        self.server.queries = ["failed"]
+        self.assertEqual(self.run_cli("--yes", prompt="失敗的")[0], 1)
+        self.assertEqual((self.out / "prompt.next.txt").read_text(encoding="utf-8"), "估過價的")
+        self.assertEqual(self.meta()["last_failed_task"]["prompt"], "失敗的")
+
+    def test_giving_back_cut_short_is_made_good_before_the_next_send(self):
+        self.earlier()
+        self.server.queries = ["failed"]
+        real = minimax_h3.put
+
+        def put(path, data, last_resort=False):
+            if path.name == "prompt.next.txt":
+                raise OSError(28, "No space left on device")
+            real(path, data, last_resort)
+
+        with mock.patch.object(minimax_h3, "put", side_effect=put):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.meta()["task_id"]), (1, "T-NEW"), printed)
+        self.assertIn("沒能全部換回來", printed)
+        self.server.post = (200, {"task_id": "T-3"})
+        self.assertEqual(self.run_cli("--yes", prompt="第三版")[0], 1)
+        self.assertEqual((self.meta()["task_id"], (self.out / "prompt.txt").read_text(encoding="utf-8")), ("T-OLD", "第一版"))
+        self.assertEqual((self.out / "clip.mp4").read_bytes(), OLD)
+
+    def test_nothing_is_given_back_while_the_failure_is_not_on_record(self):
+        self.earlier()
+        self.server.queries = ["running"]
+        self.assertEqual(self.run_cli("--yes", timeout=0)[0], minimax_h3.EXIT_PENDING)
+        self.server.queries = ["failed"]
+        real = minimax_h3.write_meta
+        with mock.patch.object(minimax_h3, "write_meta", side_effect=[PermissionError(1, "no"), real]) as write:
+            self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 1)
+        self.assertEqual((write.call_count, self.meta()["task_id"]), (1, "T-NEW"))
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第二版")
+
+    def test_no_task_at_all_tells_how_to_put_the_folder_right(self):
+        self.server.post = (502, b"bad gateway")
+        self.assertIn("移到別處", self.run_cli("--yes")[1])
+        shutil.rmtree(self.out)
+        self.earlier()
+        for _ in range(2):   # when it happens, and when the next send is refused
+            printed = self.run_cli("--yes")[1]
+            self.assertIn("複製回來", printed)
+            self.assertIn(self.meta()["previous"], printed)
+        kept = self.out / self.meta()["previous"]
+        for name in ("meta.json", "prompt.txt"):
+            shutil.copyfile(kept / name, self.out / name)
+        self.assertIsNone(minimax_h3.earlier_send(self.out))
+        shutil.rmtree(self.out)
+        self.earlier()
+        (self.out / "prompt.txt").unlink()   # a clip fetched with status has none
+        printed = self.run_cli("--yes")[1]
+        self.assertIn("現在的 meta.json、prompt.txt 移到別處", printed)
+        self.assertIn("裡的 meta.json 複製回來", printed)
+
+    def test_a_send_that_waited_long_still_knows_its_task(self):
+        self.server.post = (502, b"bad gateway")
+        self.assertEqual(self.run_cli("--yes")[0], 7)
+        record = self.meta()
+        began = minimax_h3.dt.datetime.now().astimezone() - minimax_h3.dt.timedelta(hours=2)
+        record["submitting_since"] = began.isoformat(timespec="seconds")   # a 429, then the computer slept
+        (self.out / "meta.json").write_text(json.dumps(record), encoding="utf-8")
+        self.server.extra = {"created_at": int(time.time())}
+        self.assertEqual(self.cli("status", "T-REAL", "--download", "--out", self.out)[0], 0)
+
+    def test_a_cancel_without_a_clear_answer_says_so(self):
+        self.server.queries = ["queued"]
+        real = minimax_h3.api
+        for trouble in (minimax_h3.ApiError(500, "x", "trouble"), ValueError("not JSON"), ConnectionResetError(54, "reset")):
+            def api(method, *a, **k):
+                if method == "DELETE":
+                    raise trouble
+                return real(method, *a, **k)
+
+            with mock.patch.object(minimax_h3, "api", side_effect=api):
+                code, printed = self.cli("cancel", "T-1")
+            self.assertEqual(code, 1)
+            self.assertIn("不知道有沒有成功", printed)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MINIMAX_PAID_CLIPS_PY_568BE34A64
+
 # media-asset-kit/tests/test_minimax_submit_unknown.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_minimax_submit_unknown.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_minimax_submit_unknown.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MINIMAX_SUBMIT_UNKNOWN_PY_1996B6BB96'
@@ -24990,6 +26660,7 @@ import http.client
 import http.server
 import io
 import json
+import os
 import shutil
 import socket
 import ssl
@@ -25005,6 +26676,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import minimax_h3  # noqa: E402
 
 UNKNOWN = getattr(minimax_h3, "EXIT_SUBMIT_UNKNOWN", "EXIT_SUBMIT_UNKNOWN missing")
+
+
+def setUpModule():
+    home = tempfile.mkdtemp()   # the lock files of submit() do not belong into the real MEDIA_KIT_HOME
+    unittest.addModuleCleanup(shutil.rmtree, home, True)
+    env = mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": home})
+    env.start()
+    unittest.addModuleCleanup(env.stop)
 
 
 def args(timeout: int = 5) -> argparse.Namespace:
@@ -25187,7 +26866,7 @@ class FolderGuardTests(unittest.TestCase):
 
     def sends(self, out):
         return [["run", "--prompt", "a cat", "--out", str(out), "--yes"],
-                ["regen", "--source-task", "T-1", "--duration", "5", "--out", str(out), "--yes"]]
+                ["regen", "--source-task", "T-1", "--duration", "5", "--out", str(out), "--yes", "--max-usd", "3"]]
 
     def test_unknown_or_half_sent_folders_are_refused(self):
         for mark in ("submit-unknown", "submitting"):
@@ -30172,7 +31851,8 @@ class MiniMaxNeedsEvaluationOnlyWithYes(unittest.TestCase):
             out = Path(tmp) / "films" / "S01"
             out.mkdir(parents=True)
             (out / "meta.json").write_text(json.dumps({"tool_evaluation": str(ev)}), encoding="utf-8")
-            code, _, submit = self.run_cli(["regen", "--source-task", "123", "--duration", "6", "--out", str(out), "--yes"])
+            code, _, submit = self.run_cli(["regen", "--source-task", "123", "--duration", "6", "--out", str(out), "--yes",
+                                             "--max-usd", "3"])
             self.assertEqual(code, 0)
             submit.assert_called_once()
 

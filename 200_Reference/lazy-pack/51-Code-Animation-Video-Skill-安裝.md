@@ -1158,7 +1158,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.11.1"
+  version: "0.11.2"
   last-updated: "2026-12-26"
 ---
 
@@ -5892,7 +5892,7 @@ reference runner h3_runner.py checks it (official six-section layout, shot numbe
 broken prompt, or a prompt.txt built for an older version of the spec (prompt.meta.json, content hashes;
 run `prompt` again), stops that clip. `prompt` prints the same check and leaves a hand-edited prompt.txt
 alone (--force rewrites it, --keep-edits keeps it for the current spec; a rewritten file goes to _prev/).
-`run` exits 1 when any clip failed, was stopped or is still running. Each clip made by `run` gets
+`run` exits 1 when any clip failed, was stopped or is not here yet. Each clip made by `run` gets
 <out>/clip.meta.json with the hash of the prompt it was made from; `run` and `check` warn about a clip made
 from another prompt than prompt.txt now, and `run --force-clip` makes only those again (the old clip goes to
 _prev/<time>/).
@@ -5907,6 +5907,7 @@ import importlib.util
 import json
 import math
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -6285,6 +6286,26 @@ def cloud_seconds(duration):
     return max(4, min(15, math.ceil(float(duration))))
 
 
+def fetch_cmd(tool, task, out):
+    """The command that fetches a paid clip, ready to paste (paths with spaces quoted)."""
+    quote = (lambda p: f'"{p}"') if sys.platform == "win32" else (lambda p: shlex.quote(str(p)))
+    return f"python3 {quote(tool)} status {task} --download --out {quote(out)}"
+
+
+def made_nothing(out):
+    """True when meta.json says that this send surely made no clip: MiniMax refused it, or its task failed or was
+    cancelled."""
+    try:
+        meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(meta, dict) or meta.get("status"):
+        return False
+    if not meta.get("task_id"):
+        return bool(meta.get("error"))
+    return isinstance(meta.get("task"), dict) and meta["task"].get("status") in ("failed", "cancelled")
+
+
 def earlier_task(out):
     """("again" | "wait", task id) for the last --yes recorded in <out>/meta.json when its clip.mp4 is not there.
 
@@ -6394,13 +6415,13 @@ def minimax_cloud(project, only, yes, max_usd, force_clip=False):
             print(f"[fail] {name}: {out / 'meta.json'} says {earlier[1]}: an earlier --yes sent this clip but no "
                   "answer came back (or it was stopped while sending), so a task may exist and be paid for. Nothing is sent until a person checks "
                   "MiniMax's task list (or waits a few minutes): if the task is there, fetch it with "
-                  f"`python3 {tool} status <task_id> --download --out {out}`; only if there is none, move meta.json "
+                  f"`{fetch_cmd(tool, '<task_id>', out)}`; only if there is none, move meta.json "
                   "to _prev/ and estimate again", flush=True)
             failed += 1
             continue
         if earlier and earlier[0] == "wait":
             print(f"[fail] {name}: task {earlier[1]} was already sent for this clip (paid for) and its clip.mp4 was "
-                  f"never fetched: check it with `python3 {tool} status {earlier[1]} --download --out {out}`; send "
+                  f"never fetched: check it with `{fetch_cmd(tool, earlier[1], out)}`; send "
                   "again only after it shows failed or cancelled", flush=True)
             failed += 1
             continue
@@ -6475,14 +6496,21 @@ def minimax_cloud(project, only, yes, max_usd, force_clip=False):
                   " back in place: fix that and rerun --yes")
             continue
         earlier = earlier_task(out)
-        if r.returncode == 7 or (earlier and earlier[0] == "unknown"):  # EXIT_SUBMIT_UNKNOWN
+        waits = earlier and earlier[0] == "wait"
+        # exit 5 first: the task_id was printed even when meta.json could not be written (2026-12-26)
+        if r.returncode != 5 and (r.returncode == 7 or (earlier and earlier[0] == "unknown")):  # EXIT_SUBMIT_UNKNOWN
             print(f"[unknown] {name}: the send got no answer (meta.json status submit-unknown, exit 7): a task may exist "
                   "and be paid for. Check MiniMax's task list or wait a few minutes, then fetch it with "
-                  f"`python3 {tool} status <task_id> --download --out {out}` — do not run --yes again")
-        elif r.returncode == 5 or (earlier and earlier[0] == "wait"):  # EXIT_PENDING: still running, paid for
-            task = earlier[1] if earlier else "<task_id>"
-            print(f"[pending] {name}: task {task} is still running (paid for); fetch it later with "
-                  f"`python3 {tool} status {task} --download --out {out}` — do not run --yes again")
+                  f"`{fetch_cmd(tool, '<task_id>', out)}` — do not run --yes again")
+        elif r.returncode == 5 or waits:  # EXIT_PENDING: paid for, clip not here yet
+            task, where = (earlier[1], "") if waits else ("<task_id>", " (its task_id is in the lines above)")
+            print(f"[pending] {name}: task {task} is paid for and its clip is not here yet{where}; fetch it within 7 "
+                  f"days with `{fetch_cmd(tool, task, out)}` — do not run --yes again")
+        elif len(moved) > 1 and made_nothing(out):  # moved[-1] is the estimate: used up by the send
+            shelve(out / "meta.json")
+            put_back(moved[:-1])
+            print(f"[fail] {name}: MiniMax made no clip (exit {r.returncode}; see the lines above); the old clip is back in place. "
+                  "Estimate again before the next --yes")
         else:
             print(f"[fail] {name}: exit {r.returncode}, no {out / 'clip.mp4'}; see the lines above")
     return 1 if failed else 0
@@ -17217,6 +17245,53 @@ class Review1221FifthTests(CloudProjectHelpers, unittest.TestCase):
         self.assertEqual(code, 1, out)
         for name in ("clip.mp4", "clip.meta.json", "meta.json", "estimate.json"):
             self.assertTrue((out_dir / name).exists(), (name, out))
+
+    def test_exit_5_is_pending_even_when_the_record_still_says_submitting(self):  # 2026-12-26
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        fake = FakeMinimax(yes_rc=5)
+        real = fake.__call__
+
+        def stuck(cmd, **kw):
+            done = real(cmd, **kw)
+            if "--yes" in cmd:
+                (out_dir / "meta.json").write_text(json.dumps({"status": "submitting"}), encoding="utf-8")
+            return done
+
+        code, out = self.cloud(stuck, yes=True)
+        self.assertEqual(code, 1, out)
+        self.assertIn("[pending]", out)
+        self.assertIn("task_id is in the lines above", out)
+        self.assertNotIn("[unknown]", out)
+
+    def test_a_remade_clip_comes_back_when_minimax_made_nothing(self):  # 2026-12-26
+        for refused in (True, False):
+            with self.subTest(refused=refused):
+                shutil.rmtree(self.project / "assets", True)
+                self.specs_dir.mkdir(parents=True)
+                self.write_spec("v-a")
+                self.quiet(ai_video.cmd_prompt, self.project, None)
+                out_dir = self.estimate()
+                self.assertEqual(self.cloud(FakeMinimax(), yes=True)[0], 0)
+                self.prompt_file().write_text(self.prompt_file().read_text(encoding="utf-8").replace("rolls", "glides"),
+                                              encoding="utf-8")
+                self.assertEqual(self.cloud(FakeMinimax(), yes=False, force_clip=True)[0], 0)
+                fake = FakeMinimax(yes_rc=1)
+
+                def answer(cmd, **kw):
+                    done = fake(cmd, **kw)
+                    if "--yes" in cmd and not refused:
+                        (out_dir / "meta.json").write_text(json.dumps({"task_id": "T-2", "task": {"status": "failed"}}),
+                                                           encoding="utf-8")
+                    return done
+
+                code, out = self.cloud(answer, yes=True, force_clip=True)
+                self.assertEqual((code, len(fake.sent())), (1, 1), out)
+                for name in ("clip.mp4", "clip.meta.json", "meta.json"):
+                    self.assertTrue((out_dir / name).exists(), (name, out))
+                self.assertEqual(json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))["task_id"], "T-1")
+                self.assertFalse((out_dir / "estimate.json").exists(), "the estimate is used up")
 
     def test_a_second_yes_needs_a_new_estimate(self):
         self.write_spec("v-a")
