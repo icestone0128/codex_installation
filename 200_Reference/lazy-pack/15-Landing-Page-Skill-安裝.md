@@ -471,7 +471,7 @@ Before final response:
 - Confirm `SKILL.md` support files were available if the skill package is being maintained.
 - Run the delivery check from this skill folder and fix every `ERROR` before reporting the page as done (exit 0 pass, 1 errors, 2 layout not verified). `ERROR` means certainly wrong. `WARN` means the script cannot tell (contrast, hidden sections, wording that differs from the answers, leftover-looking text): check every `WARN` against the screenshots and `answers.json`, fix the real ones, and mention in the report the ones that need the user. Because the commands run from the skill folder, replace `<out>` with the absolute path of the output folder; a project-relative path is not found from there.
 
-Guided mode (checks unfilled placeholders, required files and sections, links, images and other local files, forms, charset and viewport, countdown settings, that prices match `answers.json`, and lists other answers whose wording is not on the page; `--render` opens the page at desktop, tablet and mobile width, scrolls through it, measures overflow, headings, text contrast, section visibility and the countdown, and saves screenshots). An expired deadline is an error; add `--ended` only when the user wants to keep the page after the event is over. If the user has seen one particular `ERROR` and wants to keep it, pass a distinctive part of that line with `--allow "text"`; the script prints what it let through:
+Guided mode (checks unfilled placeholders, required files and sections, links, images and other local files, forms, charset and viewport, countdown settings, that prices match `answers.json`, and lists other answers whose wording is not on the page, testimonials next to the wrong name, speaker or testimonial items unlike anything in `answers.json`, and phone links that dial another number than the one written on them or on the page; `--render` opens the page at desktop, tablet and mobile width, scrolls through it, measures overflow, headings, text contrast, section visibility and the countdown, and saves screenshots). An expired deadline is an error; add `--ended` only when the user wants to keep the page after the event is over. If the user has seen one particular `ERROR` and wants to keep it, pass a distinctive part of that line with `--allow "text"`; the script prints what it let through:
 
 ```bash
 python-tools-python -B scripts/check_page.py "<out>" --render --shots "<out>/preview"
@@ -486,7 +486,7 @@ python3 -B scripts/check_page.py "<out>" --cms-mode embedded
 Parts delivered only in chat cannot be checked by the script: use the self-check list in `references/cms-html-mode.md` and report that they were checked by reading, not by script.
 
 - Open the screenshots and look at them yourself; the script cannot judge overlap, text over images or gradients, or taste. In a full-page capture the sticky countdown bar lands in the middle of the page; that is a capture effect, not a layout error. A font `WARN` means the capture may use a substitute font: check `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md` before judging the typography.
-- Known limits, check these by eye: invented extra items (an added credential or testimonial), names swapped between testimonials, price units, links other than the CTA, a phone number that differs from its `tel:` link, overlapping sections, very small text, light text on photos; in CMS mode also text in the background color, `attr()` and form-field values, `iframe srcdoc`, SVG titles, and heading levels.
+- Known limits, check these by eye: testimonials, speaker facts and phone numbers even when no `WARN` is printed (the script misses invented text that reuses the wording of real answers, a changed number inside a testimonial, invented claims outside `#speaker` and `#testimonials`, vague speaker claims such as clients, media or sales, a real name on an invented quote, swapped names when one contains the other or the quote was rewritten, a wrong extension, and a number without its area code), price units, links other than the CTA, overlapping sections, very small text, light text on photos; in CMS mode also text in the background color, `attr()` and form-field values, `iframe srcdoc`, SVG titles, and heading levels.
 - Known false `ERROR`s, let them through with `--allow` after a look: `<a name>` anchors, a section that is only a background image, a lightbox `<img>` that gets its `src` from a script, `javascript:` links, `{{ }}` rendered by a front-end framework, copy that quotes "Lorem ipsum" as its topic, tabs without `role="tabpanel"` or `aria-controls`, and prices in words such as "2 人同行 1 人免費".
 - Agent adapters: Codex, Claude, and AntiGravity all run the same script. If `python-tools-python` is not on `PATH`, source `~/.config/agent-tools/python-tools.env` first. If it still cannot open a browser, run without `--render`, preview with the active Agent's browser tool, and report the layout as not script-verified.
 - Report exact output paths and any verification not performed.
@@ -1432,6 +1432,17 @@ HIDING = re.compile(
     r"(?<![\w-])color\s*:\s*transparent|(?:left|top|text-indent)\s*:\s*-\d{3,}|clip\s*:\s*rect|scale\(\s*0\s*\)|"
     r"(?<![\w-])(?:max-)?height\s*:\s*0(?:px)?\s*(?:[;!]|$)", re.I)
 HEADINGS = {"h1", "h2", "h3"}
+CARD = re.compile(r"(?:^|[-_])(?:card|item|slide|review|quote|testimonial|feedback|story)(?:[-_]|$)", re.I)  # 一則見證的外框
+NOT_A_QUOTE = re.compile(r"因人而異|個人(?:經驗|感受|心得|意見)|滑動|(?:真實|學員|客戶|讀者|家長).{0,4}(?:回饋|心得|評價|見證|分享|怎麼說)|已驗證|同意|僅供參考|更多(?:回饋|見證|心得)")
+SOCIAL = re.compile(r"@|https?:|\b(?:FB|IG|LINE|YouTube|Facebook|Instagram|Threads|Podcast|Email)\b|粉專|粉絲|頻道|追蹤", re.I)
+CREDENTIALS = ("博士", "碩士", "教授", "院士", "冠軍|金牌|第一", "獎|得主", "證照|執照|認證", "顧問|諮詢", "創辦|創立|創業|創始", "執行長|總經理|總監|CEO", "暢銷", "專訪|採訪", "哈佛|史丹佛|麻省|劍橋|牛津",
+               "畢業", "典藏|入選", "曾與.{1,30}合作|合作過|合作(?:品牌|客戶|單位)")
+NOT_A_CARD = re.compile(r"head|intro|title|wrap|grid|list|section|more|nav|summary", re.I)
+ONLY_ABOUT = re.compile(r"role|title|job|職稱|身[分份]|角色|rating|date|日期|星", re.I)
+GROUP_TITLE = re.compile(r"(?:學歷|經歷|專長|專業|證照|認證|獎項|獲獎|得獎|著作|紀錄|資格|簡介|介紹|教學|相關|重要|與|和|及)+")
+ABOUT_THEM = re.compile(r"name|author|role|title|job|source|avatar|photo|image|url|link|date|rating|姓名|名字|作者|職稱|身[分份]|角色|來源|頭像|照片|日期|星", re.I)
+COUNTED = re.compile(r"(?<![\d.])(\d{2,})\s*(?:\+|多|餘)?\s*(?:年|場|人|位|堂|本|屆|次|小時|名|間|所|國|家|篇|%)")
+PHONE = re.compile(r"(?<![\d-])(?:\+\d[\d\s()-]{7,}\d|\(?0\d{0,3}\)?[\d\s-]{5,}\d)")
 SCHEMES = {"http", "https", "mailto", "tel", "sms", "line", "whatsapp", "tg", "webcal", "data", "geo"}  # 讀者的裝置打得開的
 DEAD = {"template", "noscript"}  # 瀏覽器不會顯示裡面的東西
 _M, _D = r"(?:1[0-2]|0?[1-9])", r"(?:3[01]|[12]\d|0?[1-9])"
@@ -1510,7 +1521,7 @@ class Page(HTMLParser):
                 self.countdowns[a["id"]] = a
         if tag == "a" or (tag == "area" and "href" in a):
             classes = set(a.get("class", "").split())
-            link = {"href": a.get("href", ""), "classes": classes, "text": "", "anchor": bool(a.get("id") or a.get("name")),
+            link = {"href": a.get("href", ""), "classes": classes, "text": "", "parts": [a[key] for key in ("aria-label", "title") if a.get(key)], "anchor": bool(a.get("id") or a.get("name")),
                     "scripted": a.get("role") == "button" or any(re.match(r"onclick$|data-|aria-controls$", key) for key in a),
                     "off": a.get("aria-disabled", "").lower() == "true" or "disabled" in a or bool(classes & {"disabled", "cta-ended"})}
             self.links.append(link)
@@ -1519,6 +1530,8 @@ class Page(HTMLParser):
         if self.comment_used and tag != "img":
             self.last_comment = ""
         comment = self.last_comment if IMG_COMMENT.match(self.last_comment) else ""
+        if tag == "img" and self.open_link is not None:
+            self.open_link["parts"].append(a.get("alt", ""))
         if tag == "img":  # 註解和圖片之間可以隔 <figure>、<picture> 這類外框
             self.imgs.append((a, bool(comment)))
             self.comment_used = True
@@ -1617,6 +1630,7 @@ class Page(HTMLParser):
             self.h1 += data.strip()
         if self.open_link is not None:
             self.open_link["text"] += data.strip()
+            self.open_link["parts"].append(data)
         heading = next((e for e in self.stack if e.name in HEADINGS), None)
         for info in [self.sections[e.id] for e in self.stack if e.id in self.sections]:
             info["words"] += data.strip() + " "
@@ -1750,6 +1764,7 @@ def check_common(name: str, html: str, page: Page, base: Path, root: Path, error
             errors.append(f"{name}: 範本佔位符沒填 {found}")
     for link in page.links:
         check_link(name, link, base, root, errors, warnings, source)
+    warnings += [f"{name}: {told}" for told in wrong_dials(page, literal)]
     given = squash(literal)
     labels = {text for text, chain in page.nodes if any(e.name == "label" for e in chain)}  # 「請在此填入您的問題」是表單的欄位名
     for text in dict.fromkeys([t for t in page.texts if t not in labels] + [v.strip() for where, v, _ in page.attr_texts if "placeholder" not in where]):
@@ -1853,6 +1868,22 @@ def numbers(text: str) -> set[str]:
     return {n.lstrip("0") or "0" for n in re.findall(r"\d+", spelled(text))}
 
 
+def written_numbers(text: str) -> set[str]:
+    """國字寫的數字：十五年 → 15、三百多位 → 300。"""
+    found = set()
+    for run in re.findall(r"[〇零一二兩三四五六七八九十百千萬]+", text):
+        total = part = digit = 0
+        for sign in run:
+            if sign in "十百千":
+                part, digit = part + (digit or 1) * {"十": 10, "百": 100, "千": 1000}[sign], 0
+            elif sign == "萬":
+                total, part, digit = total + (part + digit or 1) * 10000, 0, 0
+            else:
+                digit = "〇一二三四五六七八九".find(sign.replace("零", "〇").replace("兩", "二"))
+        found.add(str(total + part + digit))
+    return found
+
+
 def money(text: str) -> set[str]:
     """旁邊有幣別的數字。"""
     text = spelled(text)
@@ -1886,6 +1917,162 @@ def swapped_plans(plans: list, words: str) -> bool:
     after = zip(spots, [words[a:b] for a, b in zip(edges, edges[1:] + [len(words)])])
     before = zip(spots, [words[a:b] for a, b in zip([0] + [at + len(n) for at, n, _ in spots], edges)])
     return not any(all(price <= numbers(part) for (_, _, price), part in side) for side in (after, before))
+
+
+def swapped_quotes(quotes: list, words: str) -> list[str]:
+    """見證的話和名字是不是同一個人的：前後到下一句話為止都沒有自己的名字、卻有別人的，才算。回傳對不上的名字。"""
+    words, people = plain(words), []
+    for item in quotes:
+        if isinstance(item, str):  # 林小姐（租屋族）：每天省 40 分鐘
+            told = re.match(r"\s*([^（(：:—–\n「『\"“]{2,12}?)\s*(?:[（(][^）)]*[）)])?\s*(?:[：:]|[—–]+)\s*(.{4,})", item, re.S)
+            said_first = re.match(r"\s*[「『\"“](.{4,}?)[」』\"”]\s*[—–-]+\s*([^／/（(，,｜|\n]{2,12})", item, re.S)  # 「每天省 40 分鐘」— 小明／文字工作者
+            item = {"name": said_first[2], "text": said_first[1]} if said_first else {"name": told[1], "text": told[2]} if told else {}
+        if not isinstance(item, dict):
+            continue
+        name = next((item[key] for key in ("name", "author", "姓名", "名字", "作者") if isinstance(item.get(key), str) and plain(item[key])), "")
+        said = max((plain(text) for key, value in item.items() if not ABOUT_THEM.search(str(key)) for text in leaves(value)
+                    if text != name and len(plain(text)) >= 3 and plain(text) in words), key=len, default="")  # 網址、檔名在頁面上找不到，不會被當成話
+        if name and said and plain(name) in words:
+            people.append((said, plain(name), name))
+    names = {own for _, own, _ in people}
+    spots, left = [], words
+    for said, own, shown in sorted(people, key=lambda one: -len(one[0])):  # 長的先找：一句可能包含另一句
+        while (at := left.find(said)) >= 0:  # 輪播會重複
+            spots.append((at, at + len(said), own, shown))
+            left = left[:at] + "\0" * len(said) + left[at + len(said):]
+    spots.sort()
+    right, wrong = set(), {}
+    for index, (start, end, own, shown) in enumerate(spots):
+        around = words[spots[index - 1][1] if index else 0:start] + "\0" + words[end:spots[index + 1][0] if index + 1 < len(spots) else len(words)]
+        for other in names:
+            if own in other and own != other:  # 小林、小林媽媽
+                around = around.replace(other, "\1")
+        if own in around:
+            right.add(own)
+        elif "\1" in around or any(other in around for other in names - {own}):
+            wrong[own] = shown
+    return [shown for own, shown in wrong.items() if own not in right]
+
+
+def invented(answers: dict, page: Page) -> list[tuple[str, str]]:
+    """#speaker、#testimonials 裡和 answers.json 不像的內容，可能是自己編的：整張見證卡、講師的條列，以及講師的學位、獎項與數字。"""
+    given = " ".join(leaves(answers))
+    known, known_numbers = plain(given), numbers(given) | written_numbers(given)
+    grams = {known[i:i + 2] for i in range(len(known) - 1)}
+    voices = {plain(text) for item in as_list(answers["content"].get("testimonials"))  # 名字和話；「媽媽」這種身分別人也會有
+              for key, value in (item.items() if isinstance(item, dict) else [("", item)]) if not ONLY_ABOUT.search(str(key))
+              for text in leaves(value) if len(plain(text)) >= 2}
+    chains = [(text, chain) for text, chain in page.nodes if not any(e.hidden or e.silent for e in chain)]
+
+    def strange(text: str) -> bool:
+        value = plain(text)
+        words = set(re.findall(r"[a-z]{3,}", text.lower()))
+        if not re.search(r"[\u3400-\u9fff]", value):  # 整段英文：看有多少字出現過
+            return len(words) >= 5 and value not in known and sum(word in given.lower() for word in words) < 0.5 * len(words)
+        if any(plain(title) and plain(title) in known for title in re.findall(r"《([^《》]+)》", text)):  # 換句話介紹同一本書
+            return False
+        pairs = [value[i:i + 2] for i in range(len(value) - 1)]
+        shared = sum(pair in grams for pair in pairs)
+        reworded = shared and numbers(text) and numbers(text) <= known_numbers  # 「國小教師 12 年」寫成「擁有 12 年國小教學經驗」
+        return value not in known and shared < 0.5 * len(pairs) and not reworded
+
+    def grouped(where: str, wanted) -> tuple[dict[Tag, str], dict[Tag, list[Tag]]]:
+        """區塊裡每個符合的元素：（裡面全部的字, 它外面的元素）。"""
+        texts, above = {}, {}
+        for text, chain in chains:
+            start = next((i for i, e in enumerate(chain) if e.id == where), None)
+            for i in range(start + 1, len(chain)) if start is not None else ():
+                if wanted(chain[i]):
+                    texts[chain[i]] = texts.get(chain[i], "") + text + " "
+                    above[chain[i]] = chain[start:i]
+        return texts, above
+
+    found: list[tuple[str, str]] = []
+    cards, above = grouped("testimonials", lambda e: e.name in ("blockquote", "figure", "li", "article", "tr", "details") or any(CARD.search(c) and not NOT_A_CARD.search(c) for c in e.classes))
+    heard = {card: any(voice in plain(text) for voice in voices) for card, text in cards.items()}
+    if not any(heard.values()):  # 沒有卡片，直接一段一段寫
+        cards, above = grouped("testimonials", lambda e: e.name == "p")
+        heard = {card: any(voice in plain(text) for voice in voices) for card, text in cards.items()}
+        frame = {card: (above[card][-1].name, frozenset(above[card][-1].classes)) for card in cards}
+        frames = {frame[card] for card in cards if heard[card]}
+        cards = {card: text for card, text in cards.items() if not frames or frame[card] in frames}  # 外框和真見證不同的是引言
+    look = {card: (above[card][-1], card.name, min(card.classes, default="")) for card in cards}
+    heading_rows = {e for _, chain in chains if any(x.name == "th" for x in chain) for e in chain if e.name == "tr"}
+    spoken = {e for _, chain in chains if not any(x.name == "figcaption" for x in chain) for e in chain}
+    captions = {card for card in cards if card.name == "figure" and card not in spoken}  # 只有相片說明
+    reported: set[Tag] = set()
+    real = Counter(look[card] for card in cards if heard[card])
+    for card, text in cards.items():
+        beside_real = real[look[card]] > 0  # 旁邊有一樣的外框，而且是真的見證
+        if len(plain(text)) < (5 if beside_real else 8) or heard[card] or card in heading_rows | captions or NOT_A_QUOTE.search(text) or not strange(text):
+            continue
+        if beside_real or not any(heard.get(e) for e in above[card]):  # 真見證卡裡的小標籤不算
+            if not any(e in reported for e in above[card]):  # 整張卡報過，裡面那句不再報
+                found.append(("testimonials", text.strip()))
+            reported.add(card)
+
+    items, _ = grouped("speaker", lambda e: e.name == "li")
+    groups = {e for _, chain in chains for at, e in enumerate(chain) if e in items and any(x.name == "li" for x in chain[at + 1:])}  # 分組標題
+    links = set(items) - {e for _, chain in chains if not any(x.name == "a" for x in chain) for e in chain}  # 社群、部落格
+    found += [("speaker", text.strip()) for item, text in items.items()
+              if item not in groups | links and len(plain(text)) >= 6 and strange(text) and not SOCIAL.search(text)]
+    blocks: dict[Tag, str] = {}
+    for text, chain in chains:
+        if any(e.id == "speaker" for e in chain):
+            block = next((e for e in reversed(chain) if e.name not in INLINE), chain[0])
+            blocks[block] = blocks.get(block, "") + text
+    pieces = [(block, text) for block, text in blocks.items() if plain(text)]
+    for at, (block, text) in enumerate(pieces):
+        if block in groups or GROUP_TITLE.fullmatch(plain(text)):
+            continue
+        figure = re.fullmatch(r"\s*([1-9][\d,]+)\s*(?:\+|多|餘|萬)*\s*", text)
+        if figure and at + 1 < len(pieces):  # 數據卡：數字一塊、單位一塊
+            text += pieces[at + 1][1]
+        claimed = any(re.search(word, text) and not re.search(word, given) for word in CREDENTIALS)
+        for prize in re.findall(r"([\u3400-\u9fffA-Za-z]{2,})獎", text):  # 給過金點設計獎，不代表紅點設計獎也是真的
+            prize = plain(re.sub(r"^.*(?:獲得|獲頒|獲|得過|拿下|贏得|入圍|年|屆)", "", prize))[-4:]
+            claimed = claimed or (len(prize) > 1 and prize + "獎" not in known)
+        counted = ({n.lstrip("0") for n in COUNTED.findall(spelled(text))} | (numbers(figure[0]) if figure else set())) - known_numbers
+        if claimed or counted:
+            found.append(("speaker", text.strip()))
+    return list(dict.fromkeys(found))
+
+
+def phones(text: str) -> list[str]:
+    """文字裡的電話（0 或 + 開頭）；營業時間、日期、倒數的數字不算。"""
+    text = CLOCK.sub("|", DATE.sub("|", re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", unicodedata.normalize("NFKC", text))))
+    text = re.sub(r"[\u2010-\u2015\u2212.·]", "-", text)
+    text = re.sub(r"(?<![\d-])(?:[01]\d|2[0-4])[0-5]\d\s*-\s*(?:[01]\d|2[0-4])[0-5]\d(?![\d-])|(?<![\d-])(?:\d\d\s+){2,}\d\d(?![\d-])", "|", text)  # 0930-1630、03 08 25 11
+    found: list[str] = []
+    for number in PHONE.findall(text):
+        found += re.split(r"\s+(?=\(?0\d|\+)", number) if len(re.sub(r"\D", "", number)) > 13 else [number]  # 兩支電話只隔空白
+        whole, _, extension = number.rpartition(" ")
+        if len(extension) <= 4 and len(re.sub(r"\D", "", whole)) >= 9:  # 02-2672-1188 123
+            found.append(whole)
+    return found
+
+
+def same_phone(one: str, other: str) -> bool:
+    """省略區碼或國碼也算同一支。"""
+    one, other = norm_phone(one).lstrip("0"), norm_phone(other).lstrip("0")
+    return min(len(one), len(other)) >= 7 and (one.endswith(other) or other.endswith(one))
+
+
+def wrong_dials(page: Page, given: str) -> list[str]:
+    """按下去撥的號碼，和連結上寫的（連結上沒寫就看整頁寫的）不同。given 裡本來就有的號碼不算錯。"""
+    on_page = [number for block in page.blocks for number in phones(block)]
+    told = []
+    for link in page.links:
+        href = link["href"].strip()
+        dialed = re.split(r"[;,#a-z]", unicodedata.normalize("NFKC", unquote(href[4:])).lower())[0] if href.lower().startswith("tel:") else ""
+        if not norm_phone(dialed):
+            continue
+        here = [number for text in [*link["parts"], " ".join(link["parts"])] for number in phones(text)]
+        if here and not any(same_phone(number, dialed) for number in here):
+            told.append(f"畫面上的電話 {here[0].strip()} 和按下去撥的 {href[4:]} 不同")
+        elif not here and on_page and not any(same_phone(number, dialed) for number in on_page) and norm_phone(dialed).lstrip("0") not in re.sub(r"\D", "", given):
+            told.append(f"按下去撥的 {href[4:]} 和頁面上寫的電話 {'、'.join(dict.fromkeys(number.strip() for number in on_page[:3]))} 都不同")
+    return list(dict.fromkeys(told))
 
 
 def check_head(html: str, page: Page, errors: list[str], warnings: list[str]) -> None:
@@ -1923,6 +2110,11 @@ def check_facts(answers: dict, page: Page, errors: list[str], warnings: list[str
         warnings.append("index.html: answers.json 有見證，但頁面沒有 #testimonials")
     if quotes and cards > len(quotes):
         warnings.append(f"index.html: 頁面有 {cards} 則見證，answers.json 只有 {len(quotes)} 則")
+    mixed = swapped_quotes(quotes, page.sections.get("testimonials", {}).get("words", ""))
+    if mixed:
+        warnings.append(f"index.html: 見證的話和名字可能對錯人了：{'、'.join(mixed[:6])}，對照 answers.json 再看一次")
+    for where, extra in invented(answers, page)[:8]:
+        warnings.append(f"index.html: #{where} 有一條在 answers.json 找不到類似的內容，確認不是編出來的：「{extra[:40]}」")
     text = plain("".join(page.texts + [value for where, value, _ in page.attr_texts if "alt" in where]))
     values = [answers["product"].get("name")] + [content.get(k) for k in ("info", "faq", "testimonials", "speaker")]
     pieces = [p.strip() for v in values for t in leaves(v) if not re.match(r"\s*(https?:|data:|www\.)|\S+\.(png|jpe?g|webp|svg|gif)\s*$", t, re.I)
@@ -2710,6 +2902,9 @@ def main(argv: list[str] | None = None) -> int:
     if not root.is_dir():
         print(f"ERROR 找不到資料夾 {root}")
         return 1
+    for stream in (sys.stdout, sys.stderr):  # 半個 emoji 這種印不出來的字不要讓檢查中斷
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     mode = args.mode
     if mode == "auto":
         mode = "cms" if (root / "cms-html").is_dir() else "guided"
@@ -3555,6 +3750,71 @@ class GuidedRules(FilledPage):
         expect(self, self.page(answers={"product": {"slug": "demo-page", "name": "一日筆記課"}}), "提醒", "「一日筆記課」")
         expect(self, self.page(pricing=[]), "提醒", "content.pricing 是空的")
         expect(self, self.page(testimonials=[quote]), "提醒", "頁面沒有 #testimonials")
+
+    def test_quotes_next_to_the_wrong_name(self):
+        quotes = [{"name": "林小姐", "text": "每天省下四十分鐘"}, {"name": "王先生", "text": "孩子終於願意自己讀書"}]
+        card = lambda said, who: f"<div class=testimonial-card><p>「{said}」</p><p>{who}</p></div>"
+        flip = lambda said, who: f"<div class=testimonial-card><h3>{who}</h3><p>{said}</p></div>"
+        a, b = quotes[0]["text"], quotes[1]["text"]
+        for make in (card, flip):
+            for body, want in ((make(a, "林小姐") + make(b, "王先生"), "過"), (make(b, "王先生") + make(a, "林小姐"), "過"),
+                               (make(a, "王先生") + make(b, "林小姐"), "提醒")):
+                with self.subTest(body):
+                    expect(self, self.page(f"<section id=testimonials><h2>學員怎麼說</h2>{body}</section>", testimonials=quotes), want, "對錯人")
+
+    def test_quotes_in_other_layouts(self):
+        quotes = [{"name": "林小姐", "role": "租屋族", "text": "每天省下四十分鐘", "avatar": "https://img.example.org/people/lin-0001.jpg"},
+                  {"name": "王先生", "role": "國中老師", "text": "孩子終於願意自己讀書"}]
+        a, b = quotes[0]["text"], quotes[1]["text"]
+        page = lambda body, given=quotes: self.page(f"<section id=testimonials><h2>學員怎麼說</h2>{body}</section>", testimonials=given)
+        for body in (f"<p>{a}</p><p>林小姐</p><p>王先生</p><p>{b}</p>", f"<button>林小姐</button><button>王先生</button><blockquote>{a}</blockquote><blockquote>{b}</blockquote>",
+                     f"<table><tr><th>林小姐</th><th>王先生</th></tr><tr><td>{a}</td><td>{b}</td></tr></table>"):
+            with self.subTest(body):
+                expect(self, page(body), "過", "對錯人")
+        swapped = f"<div class=card><p>{a}</p><p>王先生</p></div><div class=card><p>{b}</p><p>林小姐</p></div>"
+        for given in (quotes, [{"姓名": q["name"], "內容": q["text"]} for q in quotes], [f"{q['name']}（{q['role']}）：{q['text']}" for q in quotes]):
+            with self.subTest(given=given):
+                expect(self, page(swapped, given), "提醒", "對錯人")
+        first = [f"「{q['text']}」— {q['name']}／{q['role']}" for q in quotes]
+        expect(self, page(swapped, first), "提醒", "對錯人")
+        for extra, want in (("<p>真實學員回饋</p>", "過"), ("<div class='testimonial-header'><p>他們一開始也跟你一樣猶豫</p></div>", "過"), ("<div class=card><p>三天就學會做菜</p><p>小美，國中老師</p></div>", "提醒"), ("<p>※ 個人經驗，實際成效因人而異</p>", "過"), ("<figure><img src='data:,' alt='課堂'><figcaption>第三梯次課堂現場</figcaption></figure>", "過"),
+                            ("<div class=card><p>超級推薦！</p><p>張媽媽</p></div>", "提醒"), ("<a href='#x' id=x><div class=card><p>三天就學會做菜，太神奇了</p></div></a>", "提醒")):
+            with self.subTest(extra):
+                body = f"<div class=card><span>已驗證學員身分</span><p>{a}</p><p>林小姐</p></div><div class=card><p>{b}</p><p>王先生</p></div>"
+                expect(self, page(body + extra), want, "找不到類似的內容")
+
+    def test_items_that_are_not_in_the_answers(self):
+        speaker = {"name": "林阿土", "bio": ["國小教師 12 年", "帶過 60 場親子共讀"], "photo": ""}
+        quotes = [{"name": "林小姐", "role": "租屋族", "text": "每天省下四十分鐘"}]
+        edit = lambda items: lambda html: re.sub(r'(<section id="speaker">).*?(</section>)', lambda m: f"{m[1]}<h2>講師</h2><p>林阿土</p><ul>{items}</ul>{m[2]}", html, flags=re.S)
+        make = lambda items, said="<p>每天省下四十分鐘</p><p>林小姐，租屋族</p>": self.page(
+            f"<section id=testimonials><h2>學員怎麼說</h2>{said}</section>", edit=edit(items), speaker=speaker, testimonials=quotes)
+        real = "<li>國小教師 12 年</li><li>帶過 <b>60</b> 場親子共讀</li>"
+        expect(self, make(real), "過", "找不到類似的內容")
+        expect(self, make("<li>擔任國小教師 12 年</li><li>帶過 60 場的親子共讀活動</li>"), "過", "找不到類似的內容")
+        for item in ("擁有 12 年國小教學現場經驗", "Instagram", "<a href='https://a.example.org'>個人網站與部落格</a>", "教學經歷與專長<ul><li>國小教師 12 年</li></ul>", "十二年國小教師"):
+            expect(self, make(real + f"<li>{item}</li>"), "過", "找不到類似的內容")
+        for item in ("<li>哈佛大學教育學博士</li>", "<li>哈佛博士生</li>", "</ul><p>哈佛大學教育學博士</p><ul>", "<li>帶過 600 場親子共讀</li>", "</ul><div><div>5000+</div><div>位學員</div></div><ul>", "</ul><p>榮獲紅點設計獎</p><ul>"):
+            expect(self, make(real + item), "提醒", "找不到類似的內容")
+        expect(self, make(real, "<p>每天省下四十分鐘</p><p>林小姐</p><p>上完課馬上學會做菜，超推薦</p>"), "提醒", "超推薦")
+
+    def test_a_phone_number_that_dials_another(self):
+        for link, want in (('<a href="tel:+886-2-2345-6789">02-2345-6789</a>', "過"), ('<a href="tel:0223456789">立即來電</a>', "過"),
+                           ('<a href="tel:0223456789">電話 (02) 2345-6789 分機 12</a>', "過"), ('<a href="tel:0223456780">02-2345-6789</a>', "提醒"),
+                           ('<a href="tel:0223456789"><b>02-2345-6789</b><small>10:00–18:00</small></a>', "過"), ('<a href="tel:0223456789">2345-6789</a>', "過"),
+                           ('<a href="tel:+81312345678">03-1234-5678</a>', "過"), ('<a href="tel:%2B886912345678">０９１２-345-678</a>', "過"), ('<a href="tel:0800123456">0800-123-456<br>24 小時專線</a>', "過"),
+                           ('<a href="tel:0223456789">02-2345-6789 0912-345-678</a>', "過"), ('<a href="tel:0223456780">02.2345.6789</a>', "提醒"), ('<a href="tel:0912345679"><img src="data:," alt="0912-345-678"></a>', "提醒")):
+            with self.subTest(link):
+                expect(self, self.page(link), want, "按下去撥的")
+
+    def test_a_button_that_dials_a_number_not_on_the_page(self):
+        foot = "<footer>電話 02-2345-6789　統編 04595257</footer>"
+        for button, want in (('<a href="tel:0223456789">立即來電</a>', "過"), ('<a href="tel:0223456780">立即來電</a>', "提醒"), ('<a href="tel:0223456780" aria-label="撥打 02-2345-6780">☎</a>', "過"),
+                             ('<a href="tel:0223456789">02-2345-6789 123</a>', "過"), ('<a href="tel:0223456789">0930-1630 來電 02-2345-6789</a>', "過")):
+            with self.subTest(button):
+                expect(self, self.page(foot + button), want, "按下去撥的")
+        expect(self, self.page(foot + '<a href="tel:0223456780">立即來電</a>', info=["活動專線 02-2345-6780"]), "過", "按下去撥的")
+        expect(self, self.page('<a href="tel:0223456780">立即來電</a>'), "過", "按下去撥的")
 
     def test_signup_buttons(self):
         stop = lambda h: re.sub(r'<a class="(cta-primary|nav-cta|cta-compact)" href="[^"]*">[^<]*</a>', r'<a class="\1" aria-disabled="true">已額滿</a>', h)

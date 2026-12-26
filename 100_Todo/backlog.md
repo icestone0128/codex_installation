@@ -284,9 +284,3 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [ ] Windows：還沒有 WhisperX 安裝腳本（`install_whisperx.sh` 只有 bash 版），目前退回 faster-whisper；要補 Windows 版並實跑。
 - [ ] Colab：照上游跑的工具仍用 faster-whisper，WhisperX 沒實測。
 - 12-19 週六 selfcheck 已實跑、從清單拿掉：`vc_swap_mac.py` 完整換聲流程（`.wav` 與影片輸入各一次，聽寫 `engine=whisperx device=mps`，`FILM_MAC_ASR=faster-whisper` 也照開關改走）；快歌唱詞核對（對決片 `lyric_audit` 用 WhisperX 跑完，快歌聽寫錯字多，工具照設計列出要人聽的字）。細節在 `100_Todo/archive/技能自我檢查/20261219/media-asset-kit.md`。
-
-## `landing-page` 檢查的三種提醒（12-26 晚上，未安裝）
-
-- 要做的：見證的話和名字對錯人、`answers.json` 沒有的經歷或見證、畫面電話和 `tel:` 不同，各印一條 WARN。
-- 現況：第一版在 221 個手寫情境裡誤報偏多（電話旁有營業時間、見證區的小標與免責文字、左右交錯的版型）。改法已想好：見證逐則看前後有沒有自己的名字、以整張見證卡為單位判斷、電話先去掉時間日期再比。修改指令當時沒有取得執行許可，所以停下。
-- 接手：Arry 同意後再做；做完要用同一批情境重驗。在那之前，這三項照 `SKILL.md`〈Known limits〉用眼睛看。
