@@ -205,7 +205,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 
 ## 踩坑修正
 
-- **`minimax_h3.py`（付費）0.36.0 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。
+- **`minimax_h3.py`（付費）0.36.1 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡；`regen` 會用雜湊值認出這支片，`prompt.txt` 和它當初的提示詞不同就停下（要用別的就用 `--prompt` 直接給文字；只對 0.36.1 之後下載的片有效）。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。
 - **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
 - **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
 - **GitHub release 下載極慢**：作者網路實測約 40KB/s（Hugging Face 同時段約 2–8MB/s）。同一個模型檔在三個 Hugging Face 倉庫的大小與 SHA-256 都一致；安裝器在 GitHub 一分鐘低於 100KB/s 時自動換鏡像續傳，並在安裝當下讀取鏡像公布的大小與 SHA-256 驗證（不寫死雜湊，符合 LazyPack 不鎖版本的規則）。
@@ -1181,7 +1181,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.36.0"
+  version: "0.36.1"
   last-updated: "2026-12-26"
 ---
 
@@ -2198,7 +2198,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 1. `run` 或 `regen` 先印計畫：模型、解析度、長度、每個輸入檔、估計費用、注意事項。
 2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。這個資料夾已經送過時，`prompt.txt` 屬於那支片（`regen` 要用），新的提示詞改寫到 `prompt.next.txt`。
 3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
-4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，`run` 還會記提示詞。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；MiniMax 拒收時資料夾恢復原樣；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務記在 `last_failed_task`，這次的提示詞在 `prompt.next.txt`；那裡已有別的提示詞時只留在 `last_failed_task`）。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
+4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，提示詞（`run` 記在 `prompt`，`regen` 記在 `regen_prompt`）與片子的雜湊值也會記。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；MiniMax 拒收時資料夾恢復原樣（原因與這次的提示詞記在 `last_send_error`；舊片沒有紀錄時記在 `error`）；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務與這次的提示詞記在 `last_failed_task`，提示詞也會放一份在 `prompt.next.txt`，那裡已有別的就不蓋；舊片本來沒有 `prompt.txt` 就拿掉這次寫的，舊片沒有紀錄時 `meta.json` 留著失敗的那份）。`prompt.txt` 後來有人改過就不動它。換回途中被打斷時，下一次 `run --yes` 或 `regen`（不加 `--yes` 也會）先補完，補不完就停下、不送出。`regen` 給的是影片旁邊的 `prompt.txt`，而紀錄查得到這支片（用雜湊值認）當初的提示詞、兩者又不同時，以 2 結束並印出當初提示詞的開頭與完整內容在哪份 `meta.json`；真的要用別的，用 `--prompt` 直接給文字。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
 5. exit 5 表示任務已建立（已計費）、片子還沒到手：等太久（預設 30 分鐘）、查詢一直失敗、下載不完整或失敗都算。不要重送，用 `status <task_id> --download --out <資料夾>` 接回來；**MiniMax 只查得到最近 7 天的任務**，過期就拿不回來。資料夾記的是別的任務時，`status --download` 會拒絕，換一個 `--out`；`meta.json` 寫不進去時照樣先把片子抓下來，但仍以 5 結束，能寫入後再跑一次同一個指令。排隊中的任務可以 `cancel <task_id>`（不扣款）：程式先查狀態，只取消還在排隊的；在跑的不能取消。MiniMax 用同一個動作刪除已做完任務的紀錄，刪了片子就拿不回來，所以做完的會先叫你取回，確定不要才加 `--delete-record`。
    送出前 `meta.json` 先記 `"status": "submitting"`（程式在送出途中被中斷也會留下這個標記）。送出時逾時、連線中斷、TLS 錯誤、回 HTTP 408 或 5xx、回 2xx 卻不是 JSON 或沒有 task_id，都表示不知道雲端有沒有收下：`meta.json` 改記 `"status": "submit-unknown"` 並 **exit 7**（這時不知道有沒有任務；exit 5 是確定有），不重試。錯誤碼是伺服器端問題（1000、1001、1024、1033、2064 等），或 HTTP 200 帶著明確拒收（1002、1004、1008、1026、2013、2049）以外的錯誤碼，也算不明；回應裡有 task_id 就一律當成已建立。同一個 `--out` 之後的 `run`／`regen --yes`，遇到這兩種標記，或已經有 task_id 卻還沒下載、任務也沒失敗或取消的，都會拒送（exit 1），`meta.json` 讀不出內容時也一樣；兩個程序同時送同一個資料夾，只有一個會送出（鎖在這台電腦，擋不住另一台）；先到 MiniMax 後台查任務清單或等幾分鐘，再用 `status <task_id> --download --out <資料夾>`：片子取回、或任務是失敗／取消時標記才清掉，任務還在跑時保留（2026-12-21 起）。型號、解析度、秒數或建立時間和這次送出對不上的任務會被拒絕，不能拿來抵；拿不準時換一個 `--out` 先取回來看，不要移走原資料夾的 `meta.json`。後台確定沒有任務時照訊息做：資料夾裡有上一次的片子，就先把現在的 `meta.json` 移到別處，再把 `_prev/<時間>/` 的 `meta.json` 與 `prompt.txt` 複製回來。只有連線被拒、網域查不到、憑證驗證失敗（確定沒送出）與 MiniMax 自己拒收（4xx，限速 429 會自動重試）照一般失敗 exit 1。
 
@@ -13748,6 +13748,7 @@ import contextlib
 import datetime as dt
 import filecmp
 import getpass
+import hashlib
 import http.client
 import importlib.util
 import json
@@ -14452,27 +14453,78 @@ def fetch_later(task_id: object, out: Path) -> str:
             "（MiniMax 只查得到最近 7 天的任務）")
 
 
-def restore_previous(out: Path, meta: dict) -> None:
+def left_half(out: Path) -> dict | None:
+    """The record of a task that failed or was cancelled while an earlier clip is still here and has not got its own
+    prompt.txt and record back (restore_previous was cut short); None when there is nothing to make good."""
+    last = read_meta(out) or {}
+    status = last["task"].get("status") if isinstance(last.get("task"), dict) else None
+    if status not in ("failed", "cancelled") or not last.get("previous") or last.get("given_back") \
+            or not (out / str(last["previous"])).is_dir():
+        return None
+    return last if has_clip(out) else None
+
+
+def has_clip(out: Path) -> bool:
+    return any((out / name).exists() for name in ("clip.mp4", "clip_2k.mp4"))
+
+
+def content_of(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def plain(text: bytes | None) -> str | None:
+    """A prompt without what an editor adds by itself: byte order mark, other line ends, blanks around it."""
+    return None if text is None else text.decode("utf-8-sig", "replace").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def file_hash(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def restore_previous(out: Path, meta: dict) -> bool:
     """A task that failed or was cancelled made no clip. One that is still here gets its own prompt.txt and record
-    back, as after a refusal: a later regen would be paid for with the prompt that failed. _prev/ stays."""
-    if not meta.get("previous") or not any((out / name).exists() for name in ("clip.mp4", "clip_2k.mp4")):
-        return
+    back, as after a refusal: a later regen would be paid for with the prompt that failed. _prev/ stays, and so does
+    a prompt.txt somebody changed since. False: not all of it could be written."""
+    if not meta.get("previous") or not has_clip(out) or not (out / str(meta["previous"])).is_dir():
+        return True
     kept = out / str(meta["previous"])
     before, prompt, told = read_meta(kept), meta.get("prompt"), "資料夾裡的片子是上一次的，不是這個任務的。"
     try:
-        if prompt is not None and (kept / "prompt.txt").exists():
-            if not (out / NEXT_PROMPT).exists():
-                put(out / NEXT_PROMPT, prompt)
-            put(out / "prompt.txt", (kept / "prompt.txt").read_bytes())
-            same = (out / NEXT_PROMPT).read_text(encoding="utf-8") == prompt
-            told += "prompt.txt 已換回送出前的那一份；這次的在 " + (NEXT_PROMPT if same else "meta.json") + "。"
+        if before is None:
+            (kept / "meta.json").read_bytes()   # raises when it only cannot be read just now; broken for good: as none
+        if prompt is not None:
+            old, now = content_of(kept / "prompt.txt"), content_of(out / "prompt.txt")
+            if now is None or plain(now) in (plain(old), plain(prompt.encode("utf-8"))):
+                if not (out / NEXT_PROMPT).exists():
+                    put(out / NEXT_PROMPT, prompt)
+                where = NEXT_PROMPT if content_of(out / NEXT_PROMPT) == prompt.encode("utf-8") else "meta.json"
+                if old is None:
+                    (out / "prompt.txt").unlink(missing_ok=True)   # as before the send
+                    told += f"它本來就沒有 prompt.txt；這次的在 {where}。"
+                else:
+                    put(out / "prompt.txt", old)
+                    told += f"prompt.txt 已換回送出前的那一份；這次的在 {where}。"
+            else:
+                told += "prompt.txt 後來有人改過，沒有動它" +                         (f"；送出前的那一份在 {kept / 'prompt.txt'}。" if old is not None else "。")
         if before:
-            failed = {k: meta[k] for k in ("task_id", "kind", "submitted_at", "prompt", "estimate", "task") if k in meta}
+            failed = {k: meta[k] for k in ("task_id", "kind", "submitted_at", "prompt", "regen_prompt", "estimate", "task")
+                      if k in meta}
             write_meta(out, {**before, "last_failed_task": failed})
             told += "meta.json 也換回送出前的紀錄（失敗的任務記在 last_failed_task）。"
+        else:   # that clip had no record: this one stays, marked as dealt with
+            write_meta(out, {**meta, "given_back": True})
     except (OSError, ValueError) as e:
-        told = f"注意：資料夾裡的片子是上一次的，它的提示詞與紀錄沒能全部換回來（{e}），原本的在 {kept}。"
+        print(f"注意：資料夾裡的片子是上一次的，它的提示詞與紀錄沒能全部換回來（{e}），原本的在 {kept}。")
+        return False
     print(told)
+    return True
 
 
 def finish(task: dict, out: Path, meta: dict, name: str, sent_here: bool = False, settles: bool = False) -> int:
@@ -14520,6 +14572,8 @@ def finish(task: dict, out: Path, meta: dict, name: str, sent_here: bool = False
             return EXIT_PENDING
         meta.pop("download_error", None)
         meta["output"] = str(dest)
+        with contextlib.suppress(OSError):
+            meta["output_sha256"] = file_hash(dest)
         secs = probe_seconds(dest)
         print(f"完成：{dest}" + (f"（{secs:.2f} 秒）" if secs else ""))
         asked = task.get("duration") or meta.get("duration")
@@ -14696,7 +14750,9 @@ def send_unknown(out: Path, meta: dict, why: str, detail: dict) -> int:
 def send_failed(out: Path, meta: dict, message: str, detail: dict, kept: Path | None = None) -> int:
     """Nothing was made: the folder goes back to the earlier clip's record (with the reason added), if there was one."""
     print(message, file=sys.stderr)
-    before, stuck = read_meta(kept) if kept else None, None
+    before, stuck, prompt = read_meta(kept) if kept else None, None, meta.get("prompt")
+    if kept and prompt is not None:
+        detail = {**detail, "prompt": prompt}
     for copy in (kept.glob("*.mp4") if kept else ()):
         with contextlib.suppress(OSError):
             copy.unlink()   # the clip never left its place; its copy only takes the room a full disk needs now
@@ -14714,6 +14770,12 @@ def send_failed(out: Path, meta: dict, message: str, detail: dict, kept: Path | 
             write_meta(out, {**meta, "error": detail}, last_resort=True)
     except OSError as e:
         stuck = e
+    if kept and prompt is not None and not stuck and has_clip(out) and not (kept / "prompt.txt").exists():
+        with contextlib.suppress(OSError):   # written by this run and now on record with the reason: as it was before
+            if content_of(out / "prompt.txt") == prompt.encode("utf-8"):
+                if not (out / NEXT_PROMPT).exists():   # the record holds the last refusal only
+                    put(out / NEXT_PROMPT, prompt)
+                (out / "prompt.txt").unlink()
     if stuck:
         print(f"（MiniMax 沒有收下這次的請求，但資料夾沒能全部恢復原狀：{stuck}。" + (f"原本的紀錄在 {kept}。）" if kept else "）"),
               file=sys.stderr)
@@ -14739,9 +14801,10 @@ def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Pat
             print(f"沒有送出：另一個程序剛用 {out} 送過（它的片子可能已經做好），再送會多付一次。看過資料夾，真的要重抽再跑一次。",
                   file=sys.stderr)
             return 1
-        last = read_meta(out) or {}
-        if isinstance(last.get("task"), dict) and last["task"].get("status") in ("failed", "cancelled"):
-            restore_previous(out, last)   # when that was cut short: the clip here is kept with its own prompt.txt
+        last = left_half(out)   # the clip here is kept with its own prompt.txt, not that of the task that failed
+        if last and not restore_previous(out, last):
+            print("沒有送出：先讓資料夾寫得進去，再跑一次。", file=sys.stderr)
+            return 1
         before, kept = record_bytes(out), keep_previous(out, name)
         try:
             if kept:
@@ -14761,6 +14824,9 @@ def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Pat
                     put(out / "meta.json", before, last_resort=True)
                 if kept and (kept / "prompt.txt").exists():
                     put(out / "prompt.txt", (kept / "prompt.txt").read_bytes(), last_resort=True)
+                elif kept and prompt is not None and has_clip(out) and \
+                        content_of(out / "prompt.txt") == content_of(out / NEXT_PROMPT) == prompt.encode("utf-8"):
+                    (out / "prompt.txt").unlink()   # there was none; the priced one is still in prompt.next.txt
                 if kept:
                     drop_kept(kept)
             raise
@@ -14836,7 +14902,7 @@ def collect_media(args: argparse.Namespace) -> list[Media]:
 
 def prompt_text(args: argparse.Namespace) -> str:
     if args.prompt_file:
-        return Path(args.prompt_file).read_text(encoding="utf-8").strip()
+        return Path(args.prompt_file).read_text(encoding="utf-8-sig").strip()
     return (args.prompt or "").strip()
 
 
@@ -14950,8 +15016,40 @@ def recorded_task(out: Path, task_id: str) -> tuple[int | None, list[Media] | No
     return None, None
 
 
+def not_its_prompt(args: argparse.Namespace, text: str, out: Path) -> str:
+    """Why the prompt.txt beside this clip is not the one the clip was made from: changed since, or it went with a
+    later send. Only when a record names this very clip (by its hash) and its prompt; otherwise empty. Words given
+    with --prompt, or a file somewhere else, are not questioned."""
+    file, clip = Path(args.prompt_file or ""), Path(args.base_video).expanduser()
+    folder = clip.parent.resolve()
+    if file.name != "prompt.txt" or file.parent.resolve() != folder or not clip.is_file():
+        return ""
+    if folder == out and earlier_send(out):
+        return ""   # refused for that before anything is sent: fetching comes first
+    mine = file_hash(clip)
+    for where in [folder, *sorted((folder / "_prev").glob("*"))]:
+        record = read_meta(where) or {}
+        if record.get("output_sha256") == mine and isinstance(record.get("prompt"), str):
+            made = plain(record["prompt"].encode("utf-8"))
+            if made == plain(text.encode("utf-8")):
+                return ""
+            words = " ".join(made.split())
+            return (f"{file} 不是這支片的提示詞（後來改過，或是後來那次送出的）。這支片的記在 {where / 'meta.json'} 的 prompt："
+                    f"「{words[:60]}{'…' if len(words) > 60 else ''}」。用它重製；真的要用別的，就用 --prompt 直接給文字")
+    return ""
+
+
 def cmd_regen(args: argparse.Namespace) -> int:
     out = Path(args.out).expanduser().resolve()
+    beside = [Path(args.prompt_file).parent.resolve()] if args.prompt_file else []
+    for folder in dict.fromkeys([out, *beside]):   # before anything is read from them
+        if left_half(folder):
+            with one_send(folder):
+                last = left_half(folder)
+                if last and not restore_previous(folder, last):
+                    print("沒有送出：prompt.txt 可能還是失敗那次的。先讓資料夾寫得進去，再跑一次。", file=sys.stderr)
+                    return 1
+    seen = record_bytes(out)   # before the prompt is read: whatever changes the folder from here on stops the send
     media: list[Media] = []
     payload: dict = {"model": "MiniMax-H3", "resolution": "2K"}
     if args.source_task:
@@ -14981,6 +15079,9 @@ def cmd_regen(args: argparse.Namespace) -> int:
         notes: list[str] = []
         for m in media:
             m.check(problems, notes)
+        other = not_its_prompt(args, text, out)
+        if other:
+            problems.append(other)
         if problems:
             print("不能送出：\n  " + "\n  ".join(problems))
             return 2
@@ -15006,7 +15107,6 @@ def cmd_regen(args: argparse.Namespace) -> int:
     if not cost["usd_at_most"] <= args.max_usd:   # so that nan stops too
         print(f"估計 US${cost['usd_at_most']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。確認後用 --max-usd 調高。")
         return EXIT_OVER_BUDGET
-    seen = record_bytes(out)
     earlier = earlier_send(out)
     if earlier:
         return refuse_earlier(out, earlier)
@@ -15015,6 +15115,8 @@ def cmd_regen(args: argparse.Namespace) -> int:
         return stop
     meta = {"kind": "regeneration", "media": [m.describe() for m in media], "estimate": cost,
             "source_task": args.source_task, "notes": notes, "tool_evaluation": str(evaluation)}
+    if not args.source_task:
+        meta["regen_prompt"] = text   # not "prompt": that one is what prompt.txt was changed to
     if measured:   # not what --duration says: that may be a guess
         meta["duration"] = measured
     return submit("768P→2K 重製", "/v2/video_regeneration", payload, media, out, meta, args, "clip_2k.mp4", None, seen)
@@ -26633,6 +26735,255 @@ class PaidClipTests(unittest.TestCase):
                 code, printed = self.cli("cancel", "T-1")
             self.assertEqual(code, 1)
             self.assertIn("不知道有沒有成功", printed)
+
+    # -------------------------------------------------- a clip is made again with its own prompt (evening of 2026-12-26)
+    def regen_clip(self, *more, folder=None, out=None, prompt="prompt.txt"):
+        folder = folder or self.out
+        return self.cli("regen", "--base-video", folder / "clip.mp4", "--prompt-file", folder / prompt, "--duration", 5,
+                        "--out", out or self.out, "--poll", 0, "--timeout", 5, *more)
+
+    def on_record(self):
+        """The earlier clip with its prompt and hash on record, as this version writes it."""
+        self.earlier(prompt="第一版", output_sha256=minimax_h3.hashlib.sha256(OLD).hexdigest())
+
+    def cut_short(self, broken):
+        """A second send whose task failed, with one of the writes that give the folder back failing."""
+        shutil.rmtree(self.out, True)
+        self.on_record()
+        self.server.posts.clear()
+        self.server.queries = ["failed"]
+        real = minimax_h3.put
+
+        def put(path, data, last_resort=False):
+            if path.name == broken and self.server.posts and "failed" in (self.out / "meta.json").read_text(encoding="utf-8"):
+                raise OSError(28, "No space left on device")
+            real(path, data, last_resort)
+
+        with mock.patch.object(minimax_h3, "put", side_effect=put):
+            code, printed = self.run_cli("--yes")
+        self.assertEqual((code, self.meta()["task_id"]), (1, "T-NEW"), printed)
+        self.assertIn("沒能全部換回來", printed)
+        self.server.queries = ["done"]
+
+    def sent_text(self):
+        return self.server.posts[-1]["content"][0]["text"]
+
+    def test_regen_right_after_giving_back_was_cut_short_uses_the_clips_own_prompt(self):
+        for broken in ("prompt.next.txt", "prompt.txt", "meta.json"):
+            for elsewhere in (False, True):
+                with self.subTest(broken=broken, elsewhere=elsewhere):
+                    self.cut_short(broken)
+                    out = self.root / f"2k {broken}" if elsewhere else self.out
+                    code, printed = self.regen_clip("--yes", out=out)
+                    self.assertEqual((code, len(self.server.posts), self.sent_text()), (0, 2, "第一版"), printed)
+                    self.assertEqual(self.meta(out)["regen_prompt"], "第一版")
+                    self.assertEqual((self.out / "prompt.next.txt").read_text(encoding="utf-8"), "第二版")
+                    if elsewhere:
+                        self.assertEqual((self.meta()["task_id"], self.meta()["last_failed_task"]["task_id"]), ("T-OLD", "T-NEW"))
+
+    def test_regen_stops_while_the_folder_still_cannot_be_put_right(self):
+        self.cut_short("prompt.txt")
+        with mock.patch.object(minimax_h3, "put", side_effect=OSError(28, "No space left on device")):
+            for more in ((), ("--yes",)):
+                code, printed = self.regen_clip(*more)
+                self.assertEqual((code, len(self.server.posts)), (1, 1), printed)
+                self.assertIn("沒有送出", printed)
+            self.assertEqual((self.run_cli("--yes")[0], len(self.server.posts)), (1, 1))
+        self.assertEqual(self.regen_clip("--yes")[0], 0)
+        self.assertEqual(self.sent_text(), "第一版")
+
+    def test_a_prompt_changed_since_the_failure_is_left_alone(self):
+        self.cut_short("prompt.next.txt")
+        (self.out / "prompt.txt").write_text("後來自己改的", encoding="utf-8")
+        code, printed = self.regen_clip("--yes")
+        self.assertEqual((code, len(self.server.posts)), (2, 1), printed)
+        self.assertIn("沒有動它", printed)
+        self.assertIn("第一版", printed)
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "後來自己改的")
+        code, printed = self.cli("regen", "--base-video", self.out / "clip.mp4", "--prompt", "後來自己改的", "--duration", 5,
+                                 "--out", self.out, "--poll", 0, "--yes")
+        self.assertEqual((code, self.sent_text()), (0, "後來自己改的"), printed)
+
+    def test_a_clip_without_a_record_is_dealt_with_once(self):
+        self.earlier()
+        (self.out / "meta.json").unlink()
+        self.server.queries = ["failed"]
+        self.assertEqual(self.run_cli("--yes")[0], 1)
+        self.assertEqual(((self.out / "prompt.txt").read_text(encoding="utf-8"), self.meta()["given_back"]), ("第一版", True))
+        (self.out / "prompt.txt").write_text("第二版", encoding="utf-8")   # chosen by hand; nobody knows better
+        self.server.queries = ["done"]
+        self.assertEqual((self.regen_clip("--yes")[0], self.sent_text()), (0, "第二版"))
+
+    def test_the_prompt_of_a_send_without_a_result_does_not_go_with_the_old_clip(self):
+        for post, queries, code in (((502, b"bad"), ["done"], 7), ((200, {"task_id": "T-NEW"}), ["running"], 5)):
+            with self.subTest(code=code):
+                shutil.rmtree(self.out, True)
+                self.on_record()
+                self.server.posts.clear()
+                self.server.post, self.server.queries = post, queries
+                self.assertEqual(self.run_cli("--yes", timeout=0)[0], code)
+                self.server.post, self.server.queries = (200, {"task_id": "T-2K"}), ["done"]
+                other = self.root / f"2k-{code}"
+                got, printed = self.regen_clip("--yes", out=other)
+                self.assertEqual((got, len(self.server.posts)), (2, 1), printed)
+                own = f"{self.meta()['previous']}/prompt.txt"
+                self.assertIn(f"{self.meta()['previous']}/meta.json", printed)
+                self.assertIn("「第一版」", printed)
+                got, printed = self.regen_clip("--yes", out=other, prompt=own)
+                self.assertEqual((got, self.sent_text()), (0, "第一版"), printed)
+
+    def test_a_failed_regen_leaves_the_prompts_alone(self):
+        self.earlier()
+        self.server.queries = ["failed"]
+        self.assertEqual(self.regen_clip("--yes")[0], 1)
+        self.assertEqual((self.meta()["task_id"], self.meta()["last_failed_task"]["regen_prompt"]), ("T-OLD", "第一版"))
+        self.assertFalse((self.out / "prompt.next.txt").exists())
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第一版")
+
+    def test_a_clip_edited_for_the_next_send_keeps_its_own_words(self):
+        """The usual way: change prompt.txt, send it into the same folder. _prev/ then holds the changed prompt.txt."""
+        self.assertEqual(self.run_cli("--yes", prompt="第一版")[0], 0)
+        (self.out / "prompt.txt").write_text("第二版", encoding="utf-8")
+        self.assertEqual(self.regen_clip("--yes")[0], 2)
+        for post, queries, code in (((422, {"error": {"message": "no (1026)"}}), ["done"], 1),
+                                    ((200, {"task_id": "T-2"}), ["failed"], 1)):
+            self.server.post, self.server.queries = post, queries
+            self.assertEqual(self.cli("run", "--prompt-file", self.out / "prompt.txt", "--out", self.out, "--yes", "--poll", 0)[0], code)
+            self.server.post, self.server.queries = (200, {"task_id": "T-2K"}), ["done"]
+            sent = len(self.server.posts)
+            code, printed = self.regen_clip("--yes")
+            self.assertEqual((code, len(self.server.posts)), (2, sent), printed)
+            self.assertIn("「第一版」", printed)
+            self.assertIn("meta.json", printed)
+        (self.out / "prompt.txt").write_text("\ufeff第一版\r\n", encoding="utf-8")   # what an editor may add
+        self.assertEqual(self.regen_clip("--yes")[0], 0)
+        self.assertEqual(self.sent_text(), "第一版")
+
+    def test_a_new_clip_whose_record_was_not_finished_goes_with_the_new_prompt(self):
+        self.earlier()
+        real = minimax_h3.put
+
+        def put(path, data, last_resort=False):
+            if path.name == "meta.json" and (self.out / "clip.mp4").read_bytes() == CLIP:
+                raise PermissionError(1, "Operation not permitted")
+            real(path, data, last_resort)
+
+        with mock.patch.object(minimax_h3, "put", side_effect=put):
+            self.assertEqual(self.run_cli("--yes")[0], minimax_h3.EXIT_PENDING)
+        code, printed = self.regen_clip("--yes", out=self.root / "2k")
+        self.assertEqual((code, self.sent_text()), (0, "第二版"), printed)
+        code, printed = self.regen_clip("--yes")   # into the same folder: fetching comes first
+        self.assertEqual(code, 1)
+        self.assertIn("status T-NEW --download", printed)
+
+    def test_what_an_editor_adds_or_an_odd_next_prompt_does_not_stop_giving_back(self):
+        for text, following in (("第二版\n", None), ("\ufeff第二版\r\n", None), ("第二版", "提示".encode("big5"))):
+            with self.subTest(text=text, following=following):
+                shutil.rmtree(self.out, True)
+                self.earlier()
+                self.server.queries = ["running"]
+                self.assertEqual(self.run_cli("--yes", timeout=0)[0], minimax_h3.EXIT_PENDING)
+                (self.out / "prompt.txt").write_bytes(text.encode("utf-8"))
+                if following:
+                    (self.out / "prompt.next.txt").write_bytes(following)
+                self.server.queries = ["failed"]
+                self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 1)
+                self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第一版")
+                self.assertEqual((self.meta()["task_id"], self.meta()["last_failed_task"]["prompt"]), ("T-OLD", "第二版"))
+                if following:
+                    self.assertEqual((self.out / "prompt.next.txt").read_bytes(), following)
+
+    def test_an_old_record_that_cannot_be_read_just_now_is_not_given_up(self):
+        self.earlier()
+        self.server.queries = ["running"]
+        self.assertEqual(self.run_cli("--yes", timeout=0)[0], minimax_h3.EXIT_PENDING)
+        kept = self.out / self.meta()["previous"] / "meta.json"
+        self.server.queries = ["failed"]
+        os.chmod(kept, 0)
+        if os.access(kept, os.R_OK):
+            self.skipTest("this user may read everything")
+        self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 1)
+        self.assertNotIn("given_back", self.meta())
+        os.chmod(kept, 0o600)
+        self.server.queries = ["done"]
+        self.assertEqual((self.regen_clip("--yes")[0], self.sent_text()), (0, "第一版"))
+
+    def test_a_clip_that_had_no_prompt_does_not_get_one_from_a_send_that_made_nothing(self):
+        refused = (422, {"error": {"message": "no (1026)"}})
+        for post, queries, priced in (((200, {"task_id": "T-NEW"}), ["failed"], None), (refused, ["done"], None),
+                                      (refused, ["done"], "估過價的")):
+            with self.subTest(queries=queries, priced=priced):
+                shutil.rmtree(self.out, True)
+                self.earlier()
+                (self.out / "prompt.txt").unlink()
+                if priced:
+                    self.run_cli(prompt=priced)
+                self.server.post, self.server.queries = post, queries
+                self.assertEqual(self.run_cli("--yes")[0], 1)
+                self.assertFalse((self.out / "prompt.txt").exists())
+                self.assertEqual((self.meta()["task_id"], minimax_h3.earlier_send(self.out)), ("T-OLD", None))
+                where = self.meta().get("last_failed_task") or self.meta()["last_send_error"]
+                self.assertEqual(where["prompt"], "第二版", "the words are never lost")
+                self.assertEqual((self.out / "prompt.next.txt").read_text(encoding="utf-8"), priced or "第二版")
+                if post is refused and not priced:   # refused once more: the first words are still there
+                    self.assertEqual(self.run_cli("--yes", prompt="第三版")[0], 1)
+                    self.assertEqual((self.out / "prompt.next.txt").read_text(encoding="utf-8"), "第二版")
+                    self.assertEqual(self.meta()["last_send_error"]["prompt"], "第三版")
+
+    def test_a_prompt_with_no_other_copy_is_not_deleted(self):
+        self.earlier()
+        (self.out / "prompt.txt").unlink()
+        real = minimax_h3.write_meta
+        with mock.patch.object(minimax_h3, "write_meta", side_effect=OSError(28, "No space left on device")):
+            self.assertEqual(self.run_cli("--yes")[0], 1)   # nothing was sent
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "第二版")
+
+        def edited(out, meta, last_resort=False):
+            real(out, meta, last_resort)
+            if meta.get("status") == "submitting":
+                (self.out / "prompt.txt").write_text("送出途中改的", encoding="utf-8")
+
+        self.server.post = (422, {"error": {"message": "no (1026)"}})
+        shutil.rmtree(self.out)
+        self.earlier()
+        (self.out / "prompt.txt").unlink()
+        with mock.patch.object(minimax_h3, "write_meta", side_effect=edited):
+            self.assertEqual(self.run_cli("--yes")[0], 1)
+        self.assertEqual((self.out / "prompt.txt").read_text(encoding="utf-8"), "送出途中改的")
+
+    def test_the_prompt_goes_with_the_clip_that_is_there_now(self):
+        self.assertEqual(self.run_cli("--yes", prompt="第一版")[0], 0)
+        with mock.patch(f"{__name__}.CLIP", mp4(b"second clip ")):
+            self.assertEqual(self.run_cli("--yes", prompt="第二版")[0], 0)
+        self.assertEqual(self.regen_clip()[0], minimax_h3.EXIT_NEEDS_CONFIRM)
+        kept = self.out / self.meta()["previous"]
+        for name in ("clip.mp4", "prompt.txt"):   # the first one is chosen after all
+            shutil.copyfile(kept / name, self.out / name)
+        code, printed = self.regen_clip("--yes")
+        self.assertEqual((code, self.sent_text()), (0, "第一版"), printed)
+        # made again once: the record of the clip is in _prev/ now, and still tells
+        (self.out / "prompt.txt").write_text("第二版", encoding="utf-8")
+        code, printed = self.regen_clip("--yes")
+        self.assertEqual(code, 2, printed)
+        self.assertIn("「第一版」", printed)
+        self.server.queries = ["failed"]
+        self.assertEqual(self.cli("run", "--prompt-file", self.out / "prompt.txt", "--out", self.out, "--yes", "--poll", 0)[0], 1)
+        self.server.queries = ["done"]
+        (self.out / "prompt.txt").write_bytes("第一版\u3000\r".encode("utf-8"))
+        self.assertEqual((self.regen_clip("--yes")[0], self.sent_text()), (0, "第一版"))
+        (self.out / "clip.mp4").write_bytes(mp4(b"from elsewhere "))   # somebody else's clip with its own prompt
+        (self.out / "prompt.txt").write_text("別處的", encoding="utf-8")
+        self.assertEqual((self.regen_clip("--yes")[0], self.sent_text()), (0, "別處的"))
+
+    def test_a_prompt_file_may_have_any_name(self):
+        self.earlier()
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(self.root)
+        Path("~draft.txt").write_text("第一版", encoding="utf-8")
+        code, printed = self.cli("regen", "--base-video", self.out / "clip.mp4", "--prompt-file", "~draft.txt", "--duration", 5,
+                                 "--out", self.out)
+        self.assertEqual(code, minimax_h3.EXIT_NEEDS_CONFIRM, printed)
 
 
 if __name__ == "__main__":
