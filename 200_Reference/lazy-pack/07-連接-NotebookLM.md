@@ -809,8 +809,8 @@ For the full source rules from the original document, read `references/framework
    - After the file content, include the NotebookLM conversion steps.
 
 4. Check the deliverable before handing it over: save it as a file and run `python3 scripts/check_framework.py <file> --expect soul|body|both`. Fix every ERROR until it prints `FRAMEWORK VALID`; each message gives the line and the fix.
-   - Put each `[段落]` header on its own line, or follow it with a space or colon and the content; a `#` level, a number, `-` or `**` may come before it.
-   - Soul Framework (strict): all four sections present, each with real rules under it. `[...]`, `<...>`, `{{...}}`, `TODO`, 待補 or symbols alone do not count, and no 「【填入】」, 「【待填】」 or 「【填入：…】」 may remain. A plain or bold header ends at the next `#` heading, so write `## [段落]` when it needs `###` sub-headings.
+   - Put each `[段落]` header on its own line, or follow it with a space or colon and the content; a `#` level, a number, `-` or `**` may come before it. This is the form to write. In a Soul Framework the check also accepts other titles, so existing files do not need rewriting: `【段落】`, `## 段落`, `**段落**`, `段落：…`, `> [段落]`, `🎯 [段落]`, `[段落 / Role]` or a table row. One form counts as the main one: the most title-like form that at least two sections use. Any other section needs a `#`, `【】` or bold title alone on its line. A section name mentioned in a sentence, a list or an overview table does not count. The declaration line may carry `#`, `>` or `**` around it.
+   - Soul Framework (strict): all four sections present, each with real rules under it. `[...]`, `<...>`, `{{...}}`, `TODO`, 待補 or symbols alone do not count, and no 「【填入】」, 「【待填】」 or 「【填入：…】」 may remain. Sub-headings must be one level below their section: `###` under a header without `#` or under `## [段落]`; a heading on the same or a higher level starts the next section.
    - Body Framework (loose, because output-format samples look like blanks): only four things are errors: an unfilled name, no text at all, a `[結構比例]`／`[視覺格式]`／`[編號規範]` header with nothing or only symbols under it (when a sub-heading comes next, write one sentence under the fixed header first), and a line outside code fences that is only 「【填入】」 or 「【待填】」.
    - Read every WARN. It quotes lines that look unfilled (`[題號]`, `{{單元}}`, `<學習目標>`, 【填入答案】, `TODO：…`, 「角色：待補」, 待填, and in a Soul Framework a section of bare labels such as 「語氣：」): fill them in, or leave them when NotebookLM is meant to follow that format.
 
@@ -1066,6 +1066,10 @@ code fence 以外有一行整行只有【填入】或【待填】。輸出格式
 靈魂框架比較嚴格：四個段落 [身分設定] [邏輯約束] [知識處理態度] [對話風格] 都要有，而且底下有實際的規則；
 只有佔位字、TODO、待補、符號或括號裡的英文名不算；整份不能留【填入】、【待填】、【填入：說明】或 [framework content]。
 段落標題寫成 [段落名] 獨立一行，或後面接空格、冒號再寫內容；前面可以有 #、編號（1.、1)、一、）、- 或 **。
+靈魂框架也認其他標題寫法：【段落名】、## 段落名、**段落名**、段落名：…、> [段落名]、🎯 [段落名]、① [段落名]、[段落名 / Role]、表格的一列等，
+但整份只認一種主寫法（至少兩段用到、最像標題的那一種），其餘的要有 #、【】或粗體而且獨立一行；內文、目錄裡提到段落名不算。四段都寫成 [段落名] 的檔不受影響。
+標題沒有 # 時，底下的小標用 ###，# 或 ## 算下一段；標題有 # 時，小標的 # 要比它多。
+宣告句前後可以有 #、> 或 **，字不能改。
 
 WARN（像佔位字的行、「TODO：」開頭或「角色：待補」這種行、沒有結尾的 code fence、太長）不影響結束碼。
 通過回 0；不通過回 1；讀不到檔、寫不出副本或用法錯回 2。不改交付檔。
@@ -1119,9 +1123,32 @@ BRACKET_SECTION = re.compile(
 # 段落名後面只有括號裡的英文名，例如 [身分設定] (Identity)；括號裡有中文，或括號在冒號後面，都算內容。
 SUBTITLE = re.compile(r"\][\s*]*[（(][ -'*-~]*[）)][\s*:：]*$")
 HEADING = re.compile(r"^\s*(#{1,6})\s+(\S.*)$")
+# 以下只給靈魂框架用：四段沒有都寫成 [段落名] 時，找其他標題寫法（other_title、with_other_titles）。
+SOUL_NAME = re.compile("|".join(SOUL_SECTIONS))
+BRACKETS = {"[": "]", "［": "］", "【": "】", "〔": "〕"}
+QUOTES = {"「": "」", "『": "』", "《": "》", "〈": "〉", "<": ">", "\"": "\"", "“": "”"}
+EMPHASIS_TAG = re.compile(r"</?(?:b|strong|i|em|u|mark|span|p|h[1-6])(?:\s[^<>]*)?>", re.I)
+CROSSED_OUT = re.compile(r"<!--|~~|\[[ xX]?\]")  # 註解、刪除線、待辦的方框：不是標題
+# 段落名前面的編號：第一部分、模組一、Step 1、1.1、01、1.、（一）、壹、A.、IV.、①、1️⃣。
+NUMBERING = re.compile(
+    r"第\s*[\d一二三四五六七八九十]{1,3}\s*(?:部分|部|章|節|段|步)|(?:模組|單元|區塊|段落|step|part)\s*[\d一二三四五六七八九十]{1,3}"
+    r"|\d{1,3}(?:[.．]\d{1,3})+|\d\ufe0f?\u20e3|[\u2460-\u24ff\u2776-\u2793\u3220-\u3243]|\d{1,3}(?=\s|$)"
+    r"|(?:\d{1,3}|[一二三四五六七八九十壹貳參肆伍]{1,3}|[IVX]{1,5}|[A-Za-z])\s*[.、)）．:：|｜]", re.I)
+# 段落名和括號之間的別名：[身分設定 / Role]、【身分設定（角色）】；【身分設定、邏輯約束】不是標題。
+INSIDE = re.compile(r"\s*(?:[（(][^（）()]*[）)]|[/／|｜·—–-][^、，,。：:]*|\s[ -~]*)?\s*")
+# 段落名後面的英文名：（Role）、 / Role、 Identity；後面還有別的字就不是。
+ALIAS = re.compile(r"[（(][ -'*-~]*[）)]\s*(?=$|[:：*_|])")
+PLAIN_ALIAS = re.compile(r"[\s/／｜·—–-]*[A-Za-z][A-Za-z /&-]*(?=$|[:：*_|])")
+SPACES = " \t\u3000*_"
+ONE_ROW = 8  # 表格的一列：這一段只算這一列
 FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 # 聊天提示的安全長度：上限其實看 token 數，符號密的 Markdown 會更早被拒，所以用保守值。
 CHAT_PROMPT_SAFE_CHARS = 3500
+
+
+def declaration(line: str) -> re.Match[str] | None:
+    """宣告句；外面的 #、>、** 與空白不管。"""
+    return DECLARATION.match(line.strip().lstrip("#>*_ \t").rstrip("*_ \t"))
 
 
 def blocks(text: str) -> tuple[list[tuple[int, list[str]]], list[str]]:
@@ -1183,6 +1210,77 @@ def walk(lines: list[str], number: int) -> tuple[list[Row], int]:
     return rows, opened
 
 
+class Title(NamedTuple):
+    name: str
+    rank: float  # 寫法：6 有 #、5 【】、4 粗體、3 「」、2 沒有裝飾、1 清單、0 表格；內容直接接在後面、沒有冒號的再減 0.5
+    level: int
+    rest: str
+
+
+def other_title(line: str) -> Title | None:
+    """這一行像不像 [段落名] 以外的標題；像也不一定算，由 with_other_titles 看整份決定。"""
+    text = re.sub(r"<br\s*/?>", " ", re.sub(r"\\(?=[\[\]_*#.\-])", "", line), flags=re.I)  # Google 文件匯出的 \[ 1\. 先還原
+    text = re.sub(r"\s*\{#[^{}]*\}\s*$", "", EMPHASIS_TAG.sub("**", text))
+    found = SOUL_NAME.search(text)
+    if not found or CROSSED_OUT.search(text[:found.start()]):
+        return None
+    before, after = text[:found.start()].rstrip(), text[found.end():]
+    opened = before[-1:]
+    closer = (BRACKETS | QUOTES).get(opened)
+    if closer:
+        before = before[:-1]
+        inside, closed, after = after.partition(closer)
+        if not closed or not INSIDE.fullmatch(inside) or (opened == "[" and after.startswith("(")):  # [對話風格](連結)
+            return None
+    if VISIBLE.search(NUMBERING.sub("", before, count=1)):
+        return None
+    level, table = before.count("#") or 7, "|" in before
+    bold = before.rstrip().endswith(("*", "_")) and bool(re.search(r"[*_]", after))
+    rest = after.lstrip(SPACES)
+    alias = ALIAS.match(rest) or (None if opened in BRACKETS or (bold and after.lstrip()[:1] in "*_") else PLAIN_ALIAS.match(rest))
+    if alias:
+        rest = rest[alias.end():].lstrip(SPACES)
+    rest = rest if VISIBLE.search(rest) else ""
+    split = not rest or bool(re.match(r"[:：]|[—–-]+\s", rest)) or (table and rest[0] == "|") or (
+        level < 7 and bool(re.fullmatch(r"[（(][^（）()]*[）)]", rest)))
+    if not split and (table or not (opened in BRACKETS or bold)):
+        return None
+    rank = (0 if table else 1 if re.match(r"[>\s]*[-*+•]\s", before + " ") else 6 if level < 7
+            else 5 if opened in BRACKETS else 4 if bold else 3 if closer else 2)
+    return Title(found.group(), rank if split else rank - 0.5, ONE_ROW if table else level, rest.lstrip(SPACES + ":：|—–-").rstrip(" \t|"))
+
+
+def with_other_titles(rows: list[Row]) -> list[Row]:
+    """四段沒有都寫成 [段落名] 時，把其他寫法的標題補上；都有的檔原樣傳回。
+
+    內文也常提到段落名（目錄、總覽表、「**對話風格**與**邏輯約束**衝突時」），所以不能看到就算：
+    整份只認一種主寫法：至少兩段用到、而且最像標題的那一種；沒有裝飾、清單、表格要當主寫法時，不能同時有更像標題的
+    （只寫了 [身分設定]、開頭放一張四段的總覽表，仍是缺三段）。其餘缺的段落，只認有 #、【】或粗體、而且獨立一行的。
+    """
+    def own_line(title: Title) -> bool:  # ## 對話風格（語氣與節奏）也算獨立一行
+        return not title.rest or bool(re.fullmatch(r"[（(][^（）()]*[）)]", title.rest))
+
+    bracketed = {row.name for row in rows}.intersection(SOUL_SECTIONS)
+    if len(bracketed) == len(SOUL_SECTIONS):
+        return rows
+    found = {index: title for index, row in enumerate(rows)
+             if not row.fenced and row.name not in SOUL_SECTIONS and (title := other_title(row.text))}
+    named: dict[float, set[str]] = {}
+    for title in found.values():
+        named.setdefault(title.rank, set()).add(title.name)
+    style = None if len(bracketed) > 1 else next((rank for rank in sorted(named, reverse=True) if len(named[rank]) > 1), None)
+    if style is not None and style <= 3 and (bracketed or any(rank > style and rank == int(rank) for rank in named)):
+        style = None
+    known = bracketed | named.get(style, set())
+    single = {}  # 還缺的段落 -> 採用的寫法
+    for title in found.values():
+        if title.name not in known and title.rank in (6, 5, 4) and own_line(title) and not named[title.rank] & known:
+            single[title.name] = max(title.rank, single.get(title.name, 0))
+    return [row._replace(name=title.name, level=title.level, rest=title.rest)
+            if (title := found.get(index)) and (title.rank == style or (own_line(title) and single.get(title.name) == title.rank)) else row
+            for index, row in enumerate(rows)]
+
+
 def soul_errors(rows: list[Row]) -> tuple[list[str], list[Row]]:
     """回傳（ERROR, 整段只有「語氣：」這種空標籤的行）。"""
     def has_text(value: str) -> bool:
@@ -1191,21 +1289,28 @@ def soul_errors(rows: list[Row]) -> tuple[list[str], list[Row]]:
     errors: list[str] = []
     found: dict[str, int] = {}  # 段落名 -> 第一次出現的行號
     content: dict[str, list[Row]] = {}
-    current, level = None, 0
+    nested: set[str] = set()  # 標題沒有 #、內容寫在 ### 小標底下的段落
+    current, level, below = None, 0, False
     for row in rows:
         if row.name:
-            current, level = row.name, row.level
+            current, level, below = row.name, row.level, False
             found.setdefault(current, row.number)
         elif row.level and row.level <= level:
-            current = None
+            below = level == 7 and row.level > 2
+            current = current if below else None
         if current and (row.name or not row.level) and has_text(row.rest):
-            content.setdefault(current, []).append(row)
+            if below:
+                nested.add(current)
+            else:
+                content.setdefault(current, []).append(row)
+        if row.name and level == ONE_ROW:
+            current = None
         if SOUL_MARKER.search(row.text) or CONTENT_LEFTOVER in row.text:
             errors.append(f"第 {row.number} 行還留著範本文字「{row.text[:30]}」：換成實際內容。")
     for name, number in found.items():
-        if name not in content:
+        if name not in content and name not in nested:
             errors.append(f"第 {number} 行的 [{name}] 段落沒有內容：在標題下面寫實際的規則"
-                          f"（只有佔位字、TODO、待補或符號不算；底下要用 ### 小標時，標題寫成 ## [{name}]）。")
+                          f"（只有佔位字、TODO、待補或符號不算；底下的小標要比標題低一級，例如 ###，不然會被當成下一段）。")
     for name in SOUL_SECTIONS:
         if name not in found:
             seen = next((row for row in rows if name in row.text), None)
@@ -1252,9 +1357,9 @@ def frameworks(text: str) -> tuple[list[str], list[str], list[str]]:
             errors.append(f"第 {started} 行的框架是空的：在標記之間寫宣告句與內容。")
             continue
         declared = started + first + 1
-        match = DECLARATION.match(lines[first].strip())
+        match = declaration(lines[first])
         if not match or re.sub(r"\s", "", match["tail"]) != TAILS[match["kind"]]:
-            errors.append(f"第 {declared} 行不是固定宣告句：整句照 SKILL.md〈Required Declarations〉寫，只換名稱，前後不加 #、** 或其他字。")
+            errors.append(f"第 {declared} 行不是固定宣告句：整句照 SKILL.md〈Required Declarations〉寫，只換名稱，前後不加別的字。")
             continue
         kind, name = KINDS[match["kind"]], match["name"]
         kinds.append(kind)
@@ -1265,6 +1370,7 @@ def frameworks(text: str) -> tuple[list[str], list[str], list[str]]:
         elif LOOSE.search(name):
             warnings.append(f"第 {declared} 行的名稱「{name}」裡有 [..]：確認填好了，並把括號拿掉。")
         rows, opened = walk(lines[first + 1:], declared + 1)
+        rows = with_other_titles(rows) if kind == "soul" else rows
         more, blank = soul_errors(rows) if kind == "soul" else (body_errors(rows, declared), blank_titles(rows))
         errors += more
         doubtful = [row for row in rows if row in blank or TEMPLATE.search(row.rest) or LOOSE.search(row.rest) or LABELLED.search(row.rest)
@@ -1310,7 +1416,7 @@ def write_upload_copies(path: Path, text: str) -> tuple[list[Path], list[str]]:
     try:
         for _, lines in blocks(text)[0]:
             content = "\n".join(lines).strip() + "\n"
-            kind = DECLARATION.match(content.splitlines()[0].strip())["kind"]
+            kind = declaration(content.splitlines()[0])["kind"]
             count[kind] = count.get(kind, 0) + 1
             number = f"_{count[kind]}" if count[kind] > 1 else ""
             copy = path.with_name(f"{path.stem}_{kind}框架{number}.txt")
@@ -1464,6 +1570,17 @@ def soul(*contents: str, form: str = "[{}]\n") -> str:
     return f"{checker.START}\n此為 理化教練 靈魂框架, 勾選此資料則決定 AI 的角色定位與思考邏輯。\n\n{parts}\n{checker.END}\n"
 
 
+# [段落名] 以外的標題寫法；四段都用同一種就算。
+OTHER_TITLES = (
+    "【{}】\n", "【{}】", "【{}】：", "［{}］\n", "〔{}〕\n", "「{}」\n", "《{}》：", "\\[{}\\]\n",
+    "## {}\n", "# {}：\n", "## {} (Role)\n", "## {} Role\n", "## {} / Role\n", "## **{}**\n", "## 💬 {}\n", "## 🎯 [{}]\n", "## 第一部分 [{}]\n",
+    "**{}**\n", "**{}**：", "**{}：**", "**{}** ", "**{} (Role)**\n", "**{} Role**\n", "**1. {}**\n", "__[{}]__\n", "*[{}]*\n", "***[{}]***\n", "<b>[{}]</b>\n", "<h2>{}</h2>\n",
+    "{}\n", "{}：", "{} (Role)：", "一、{}\n", "（一）{}\n", "1. {}\n", "A. [{}]\n", "I. [{}]\n", "1.1 [{}]\n", "①[{}]\n", "1️⃣ {}\n", "Step 1：{}\n",
+    "> [{}]\n> ", "> **{}**\n> ", "◆ [{}]\n", "- **{}**：", "[{} / Role]\n", "[{}（Role）]\n", "| [{}] | ", "| **{}** | ", "| 1 | {} | ",
+    "壹、{}\n", "01 {}\n", "## 01｜{}\n", "## 模組一：{}\n", "## **1\\. {}**\n", "=== {} ===\n", "## {}💬\n", "【{}（角色）】\n", "| {}（Role） | ", "## {} {{#a}}\n",
+)
+
+
 class Case(unittest.TestCase):
     def errors(self, text, expect=None):
         return checker.check(text, expect)[0]
@@ -1505,9 +1622,21 @@ class WrapperAndDeclarationTests(Case):
 
     def test_wrong_or_misplaced_declaration(self):
         swapped = SOUL.replace("決定 AI 的角色定位與思考邏輯", "按照以下的結構與格式要求做輸出")
-        for text in (SOUL.replace("此為", "這是", 1), swapped, SOUL.replace("此為", "# 此為", 1)):
+        for text in (SOUL.replace("此為", "這是", 1), swapped, SOUL.replace("此為", "說明：此為", 1), SOUL.replace("思考邏輯。", "思考邏輯。（必填）", 1)):
             self.assertError(text, "第 2 行不是固定宣告句", "Required Declarations")
         self.assertError(SOUL.replace(checker.START + "\n", checker.START + "\n\n先寫一段\n"), "第 3 行不是固定宣告句")
+
+    def test_declaration_may_be_bold_or_a_heading(self):
+        for text in (SOUL, BODY):
+            line = text.splitlines()[1]
+            for form in ("**{}**", "# {}", "## **{}**", "> {}", "__{}__"):
+                self.assertEqual(checker.frameworks(text.replace(line, form.format(line)))[:2], ([], []), form)
+        self.assertError(SOUL.replace("此為 國中數學提問教練", "**此為 [名稱]", 1).replace("思考邏輯。", "思考邏輯。**", 1), "還沒填")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "f.md"
+            path.write_text(SOUL.replace("此為", "**此為", 1).replace("思考邏輯。", "思考邏輯。**", 1), encoding="utf-8")
+            self.assertEqual(self.cli(path, "--upload-copy").returncode, 0)
+            self.assertTrue((Path(folder) / "f_靈魂框架.txt").read_text(encoding="utf-8").startswith("**此為"))
 
     def test_unfilled_names_fail_in_both_kinds(self):
         for name in ("[名稱]", "[名稱]教練", "【名稱】", "［名稱］", "(名稱)", "〔框架名稱〕", "[框架名稱]", "TODO", "todo：", "待補", "待填", "XXX", "<框架名>", "{{名稱}}", "{{科目}}教練",
@@ -1571,10 +1700,11 @@ class SoulTests(Case):
         for header in ("[身分設定] (Identity)", "**[身分設定]**（Identity）", "[身分設定] (Identity)："):
             self.assertError(SOUL.replace("[身分設定]\n" + ROLE, header), "[身分設定] 段落沒有內容")
         self.assertError(SOUL.replace("先問一題再給提示。", "### 順序"), "第 7 行的 [邏輯約束] 段落沒有內容")
-        self.assertError(SOUL.replace("[身分設定]", "**[身分設定]**").replace(ROLE, "### 角色\n" + ROLE), "標題寫成 ## [身分設定]")
+        for header, below in (("**[身分設定]**", "## 角色"), ("[身分設定]", "# 角色"), ("## [身分設定]", "## 角色"), ("### [身分設定]", "### 角色")):
+            self.assertError(SOUL.replace("[身分設定]", header).replace(ROLE, below + "\n" + ROLE), "第 4 行的 [身分設定] 段落沒有內容", "低一級")
 
     def test_filled_sections_pass(self):
-        for text in (SOUL.replace("## [邏輯約束]\n", "## [邏輯約束]\n### 順序\n"), SOUL.replace(ROLE, "[角色]\n" + ROLE), SOUL.replace(ROLE, "\n[身分設定]\n" + ROLE),
+        for text in (SOUL.replace("## [邏輯約束]\n", "## [邏輯約束]\n### 順序\n"), SOUL.replace(ROLE, "### 角色\n" + ROLE), SOUL.replace("[身分設定]", "**[身分設定]**").replace(ROLE, "#### 角色\n" + ROLE), SOUL.replace(ROLE, "[角色]\n" + ROLE), SOUL.replace(ROLE, "\n[身分設定]\n" + ROLE),
                      SOUL.replace("[身分設定]\n" + ROLE, "[身分設定]（數學教練、一次一問）"), SOUL.replace("[身分設定]\n", "[身分設定]"), SOUL.replace(ROLE, "你是【數學】提問教練。"), SOUL.replace(ROLE, "<https://example.com>"),
                      SOUL.replace(ROLE, ROLE + "\n每題寫：\n- **[題號]**\n- **[題幹]**"),
                      SOUL.replace(ROLE, ROLE + "\n\n[身分設定]")):
@@ -1588,10 +1718,55 @@ class SoulTests(Case):
         self.assertEqual(self.errors(together), [])
         for form in ("[{}]：", "[{}]——", "[{}]（先問）"):
             self.assertEqual(self.errors(soul("甲。\n再說。", "乙。\n再說。", "丙。\n再說。", "丁。", form=form).replace("。\n\n[", "。\n[")), [], form)
-        for form in ("【{}】\n", "## {}\n", "[{}](Role)\n", "\\[{}\\]\n", "> [{}]\n"):
+
+    def test_other_title_forms_count_when_used_throughout(self):
+        for form in OTHER_TITLES:
             text = soul("你是老師。", "先問。", "只用來源。", "親切。", form=form)
-            self.assertEqual(len(self.errors(text)), 4, form)
-            self.assertError(text, f"第 4 行有「{form.format('身分設定').strip()}」", "寫成 [身分設定] 獨立一行")
+            self.assertEqual(checker.frameworks(text)[:2], ([], []), form)
+            self.assertError(soul("你是老師。", "", "只用來源。", "親切。", form=form), "[邏輯約束] 段落沒有內容")
+        rows = "".join(f"| {name} | {rule} |\n" for name, rule in zip(checker.SOUL_SECTIONS, ("你是老師。", "先問。", "只用來源。", " ")))
+        for after in ("以上規則請嚴格遵守。", "| 備註 | 無 |"):  # 表格的一段只算那一列
+            self.assertError(f"{checker.START}\n{SOUL.splitlines()[1]}\n| 段落 | 規則 |\n|---|---|\n{rows}{after}\n{checker.END}\n", "[對話風格] 段落沒有內容")
+        inner = soul("- 對話風格：親切\n- 專長：理化", "先問。", "只用來源。", "親切。", form="## {}\n")  # 內文的標籤不搶走段落
+        self.assertEqual(self.errors(inner), [])
+        self.assertEqual(self.errors(soul("你是老師，說話方式見\n[對話風格]。", "先問。", "只用來源。", "親切。", form="## {}\n")), [])
+
+    def test_one_section_may_use_another_form_on_its_own_line(self):
+        for form in ("[{}]\n", "## {}\n", "**{}**：", "【{}】\n"):
+            most = soul("你是老師。", "先問。", "只用來源。", "親切。", form=form).replace(form.format("對話風格") + "親切。", "@@")
+            for last in ("## 對話風格\n親切。", "【對話風格】\n親切。", "**對話風格**\n親切。", "🎯 [對話風格]\n親切。", "> [對話風格]\n> 親切。", "[對話風格 / Tone]\n親切。", "## 對話風格（語氣與節奏）\n親切。"):
+                self.assertEqual(self.errors(most.replace("@@", last)), [], (form, last))
+
+    def test_mentioning_a_section_does_not_replace_it(self):
+        listing = "\n".join(f"- {name}" for name in checker.SOUL_SECTIONS) + "\n以下逐項說明。"
+        table = "| 段落 | 用途 |\n|---|---|\n" + "\n".join(f"| {name} | 說明 |" for name in checker.SOUL_SECTIONS)
+        for form in ("[{}]\n", "## {}\n", "**{}**：", "【{}】\n"):
+            most = soul("你是老師。", "先問。", "只用來源。", "親切。", form=form).replace(form.format("對話風格") + "親切。", "@@")
+            for line in ("**對話風格**與**邏輯約束**衝突時，以後者為準。", "【對話風格】與【邏輯約束】衝突時，以後者為準。", "*對話風格*另外討論。", "- [ ] 對話風格\n- [ ] 檢查錯字", "<!-- 對話風格：還沒寫 -->",
+                         "~~對話風格：親切~~", "## 對話風格 設定", "## **對話風格** {#對話風格}", "對話風格 should be friendly\n下一行", "| 對話風格 | 說話方式 |", "- 對話風格：親切", "對話風格：親切",
+                         "對話風格要親切。", "「對話風格」要親切。", "【對話風格的寫法】\n見附件。", "[對話風格](https://example.com)", "[對話風格](Tone)\n親切。", "你的對話風格：親切。", "詳見【對話風格】。",
+                         "```\n## 對話風格\n親切。\n```", "## 關於對話風格\n親切。", "【身分設定、邏輯約束、知識處理態度、對話風格】四段都要遵守。", listing, table):
+                self.assertError(most.replace("@@", line), "[對話風格]")
+                whole = most.replace("@@", form.format("對話風格") + "親切。\n\n" + line)
+                self.assertEqual(self.errors(whole), [], (form, line))
+
+    def test_an_overview_does_not_stand_in_for_unwritten_sections(self):
+        head = f"{checker.START}\n{SOUL.splitlines()[1]}\n"
+        overviews = ("| 段落 | 用途 |\n|---|---|\n" + "".join(f"| {name} | 說明 |\n" for name in checker.SOUL_SECTIONS), "".join(f"- {name}：說明\n" for name in checker.SOUL_SECTIONS))
+        for overview in overviews:
+            self.assertEqual(self.errors(head + overview + checker.END), [])  # 整份就是一張表或一份清單時算數
+            for one in ("[身分設定]\n你是老師。", "## 身分設定\n你是老師。", "【身分設定】\n你是老師。", "**身分設定**：你是老師。", "身分設定：你是老師。", "> [身分設定]\n> 你是老師。"):
+                errors = self.errors(head + overview + "\n" + one + "\n" + checker.END)
+                for name in checker.SOUL_SECTIONS[1:]:
+                    self.assertTrue(any(f"缺少 [{name}]" in error for error in errors), (one, errors))
+
+    def test_other_title_forms_never_change_a_complete_framework(self):
+        for extra in ("【邏輯約束】見上。", "## 對話風格\n", "**知識處理態度**", "身分設定：", "- 對話風格：TODO"):
+            text = SOUL.replace(ROLE, ROLE + "\n" + extra)
+            self.assertEqual(self.errors(text), [], extra)
+        last = SOUL.replace("[對話風格]：語氣溫和，一次一問。", "[對話風格]\n請遵守以下規則：\n### 語氣\n溫和。")
+        self.assertEqual(self.errors(last), [])
+        self.assertIn("請遵守以下規則：", checker.notes(last)[0])
 
     def test_header_followed_directly_by_text_after_other_lines(self):
         text = soul("你是老師。\n你熟悉顯微鏡。", "先問觀察。\n不給結論。", "只用來源。\n查不到就說。", "Short.", form="[{}]").replace("\n\n[", "\n[")

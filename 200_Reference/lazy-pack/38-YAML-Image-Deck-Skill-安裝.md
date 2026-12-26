@@ -248,7 +248,7 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 1. 定下溝通任務、受眾、核心結論與頁數。
 2. 從 `assets/spec-template.yaml` 建立或整理 `spec.yaml`。
 3. 每頁指定語意關係與固定的 `layout.id`（先讀 `references/layout-library.md`）。
-4. 跑 `validate_spec.py`，要 `VALID` 才生圖（沒寫 `output_mode`，或 `baked` 的頁帶著 `overlay_blocks`，都不會過）。這一步與第 9 步都是必跑的檢查，不是選用。
+4. 跑 `validate_spec.py`，要 `VALID` 才生圖（沒寫 `output_mode`，或 `baked` 的頁帶著 `overlay_blocks`，都不會過；YAML 語法寫壞時，訊息會寫停在第幾行）。這一步與第 9 步都是必跑的檢查，不是選用。
 5. 每頁提示詞照這個順序組：畫布與 safe area、版型、畫面內容、逐字文字、共用風格、字體、參考圖、排除條件（`references/prompting.md`）。
 6. 先生一張有代表性的內容頁，驗收後當黃金樣張，路徑寫進 `design_system.style_reference`。
 7. 其餘頁一頁一次生圖，每次都把樣張當參考圖送進引擎（見〈黃金樣張〉）。使用者明確要求平行時讀 `references/subagent-batching.md`，
@@ -562,6 +562,75 @@ Before delivery:
 6. Inspect the rendered montage and run overflow checks.
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_VALIDATION_MD_13ED9B90BE
 
+# yaml-image-deck/scripts/spec_yaml.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/spec_yaml.py")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/spec_yaml.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_SPEC_YAML_PY_D602488380'
+"""Read spec.yaml for the scripts in this folder: the data, or one message that names the line to fix.
+
+yaml-image-deck and soil-image-deck carry the same file; keep the two in step (soil-image-deck's tests compare them).
+"""
+from pathlib import Path
+import re
+
+import yaml
+
+HINT = ("Usual causes: text that contains ': ' or ' #', or starts with a quote, [, {, *, & or @, without quotes around the whole "
+        "value; a quote or bracket that is never closed; no space after the colon, or a full-width one (：); a backslash inside "
+        "double quotes (use single quotes); a tab, or lines of one block that do not start in the same column.")
+
+
+class _Loader(yaml.SafeLoader):
+    def construct_object(self, node, deep=False):
+        try:
+            return super().construct_object(node, deep)
+        except (ValueError, KeyError, IndexError, AttributeError) as error:   # not what it looks like (2026-02-30) or is tagged (!!bool 對)
+            raise yaml.constructor.ConstructorError(
+                None, None, f"this value cannot be read as {node.tag.rsplit(':', 1)[-1]} ({error}); put quotes around it when it is meant as text",
+                node.start_mark) from error
+
+
+def _place(mark, text):
+    """Counted the way editors do; PyYAML also breaks lines at U+0085, U+2028 and U+2029."""
+    line = len(re.findall("\r\n?|\n", text[:mark.index]))
+    shown = re.split("\r\n?|\n", text)[line].strip()
+    return f"line {line + 1}, column {mark.column + 1}: " + (shown[:80] or "(nothing left on this line)")
+
+
+def read_spec(path):
+    """(data, None), or (None, why it cannot be read)."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None, f"{path} is not UTF-8 text: save it again as UTF-8"
+    except OSError as error:
+        return None, f"cannot read {path}: {error.strerror or error}"
+    try:
+        return yaml.load(text, Loader=_Loader), None
+    except yaml.reader.ReaderError as error:   # it has a position but no line
+        line = text.count("\n", 0, error.position) + 1
+        return None, (f"{path} is not valid YAML\n"
+                      f"  line {line}: the invisible character U+{error.character:04X} is not allowed; delete it")
+    except yaml.MarkedYAMLError as error:
+        context, begun, stop = error.context or "", error.context_mark, error.problem_mark
+        if context.startswith("found duplicate anchor"):   # the problem only says "second occurrence"
+            why, context = context.split(";")[0], "the same anchor"
+        else:
+            why = f"{context} {error.problem}" if context.startswith("expected") else error.problem
+        out = [f"{path} is not valid YAML: {why}"]
+        if stop:
+            out.append(f"stopped at {_place(stop, text)}")
+        if begun and not context.startswith("expected") and (not stop or begun.line != stop.line):
+            out.append(f"{context}, begun at {_place(begun, text)}")
+            if context.startswith("while parsing a block"):
+                out.append("look at the line it stopped at, then upwards to where that block begins: "
+                           "a quote that is never closed can be many lines above")
+        elif stop:
+            out.append("the mistake is on that line or just above it")
+        return None, "\n  ".join(out + [HINT])
+    except RecursionError:
+        return None, f"{path} is nested too deeply to read"
+AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_SPEC_YAML_PY_D602488380
+
 # yaml-image-deck/scripts/validate_spec.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/validate_spec.py")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/validate_spec.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VALIDATE_SPEC_PY_95CCEC28C1'
@@ -582,16 +651,18 @@ Local changes (2026-12-26, the same rules and words as soil-image-deck's validat
 - baked pages may not carry overlay_blocks (pack_pptx.py refuses them after every image is made);
 - a section, slide, page, layout or slide_count of the wrong type is an error, not a traceback;
 - what pack_pptx.py would only refuse once every image is made is refused here: another schema_version, an output that
-  is empty, not text or not an image file, a layout without an id.
+  is empty, not text or not an image file, a layout without an id;
+- a spec that cannot be read (broken YAML, not UTF-8, missing) is INVALID with the line to fix, not a traceback.
 """
 import argparse
 from pathlib import Path
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    import yaml
-except ImportError:
-    raise SystemExit("PyYAML is required: run this with python-tools-python, or pip install PyYAML")
+    from spec_yaml import read_spec
+except ImportError as error:
+    raise SystemExit(f"PyYAML is required: run this with python-tools-python, or pip install PyYAML ({error})")
 
 
 ALLOWED_LAYOUTS = {
@@ -629,7 +700,10 @@ def main(argv=None):
     parser.add_argument("--spec", required=True)
     args = parser.parse_args(argv)
     path = Path(args.spec)
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data, problem = read_spec(path)
+    if problem:
+        print(f"INVALID\n- {problem}")
+        return 1
     errors = []
 
     for key in ("schema_version", "deck", "canvas", "design_system", "layout_router", "slides", "validation"):
@@ -736,6 +810,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character still gets the line number
+        sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VALIDATE_SPEC_PY_95CCEC28C1
 
@@ -759,6 +835,7 @@ Local changes (2026-12-21, same check as soil-image-deck/scripts/verify_images.p
   Only one page may be the golden sample picture itself; further pages with it are duplicates.
 - a spec that is not a mapping, or a page whose output is not a text path, is INVALID instead of a crash.
   --allow-missing-style-ref turns these into warnings for an engine that cannot take a reference image.
+- (2026-12-26) so is a spec that cannot be read; the message names the line to fix (spec_yaml.py).
 """
 import argparse
 import hashlib
@@ -766,11 +843,12 @@ import json
 from pathlib import Path
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    import yaml
+    from spec_yaml import read_spec
     from PIL import Image
-except ImportError:
-    raise SystemExit("PyYAML and Pillow are required: run this with python-tools-python, or pip install PyYAML Pillow")
+except ImportError as error:
+    raise SystemExit(f"PyYAML and Pillow are required: run this with python-tools-python, or pip install PyYAML Pillow ({error})")
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
@@ -864,7 +942,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     spec_path = Path(args.spec)
-    spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+    spec, problem = read_spec(spec_path)
+    if problem:
+        print(f"INVALID\n- {problem}")
+        return 1
     if not isinstance(spec, dict):
         print(f"INVALID\n- {spec_path} is not a YAML mapping (run validate_spec.py first)")
         return 1
@@ -919,6 +1000,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character still gets the line number
+        sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VERIFY_IMAGES_PY_D0F52176BC
 
@@ -936,6 +1019,8 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -980,6 +1065,35 @@ def quiet(function, *args, **kwargs):
     return result, out.getvalue()
 
 
+# How a hand-written spec breaks: (what replaces page 1's core_point line, what the message must name; {n} is that line).
+BROKEN_YAML = (
+    ("      core_point: 光: 折射的方向", "stopped at line {n}, column 18: core_point: 光: 折射的方向"),
+    ('      core_point: [一, 二', "while parsing a flow sequence, begun at line {n}, column 17: core_point: [一, 二"),
+    ('      core_point: "沒有關引號', "stopped at line {after}, "),
+    ("\t core_point: 光", "stopped at line {n}, column 1"),
+    ("      core_point 光", "while scanning a simple key, begun at line {n}, column "),
+    ("      core_point: 2026-02-30", "stopped at line {n}, column "),
+    ("      core_point: 光\x07", "line {n}: the invisible character U+0007"),
+    ("      core_point: {{重點}}", "stopped at line {n}, column "),
+    ("      core_point: !!bool 對", "this value cannot be read as bool"),
+    ("      core_point: [&a 1, &a 2]", "found duplicate anchor 'a'"),
+    ("---", "expected a single document in the stream but found another document"),
+)
+
+
+def broken_specs(template):
+    """(file bytes, the text its message must contain) for every way in BROKEN_YAML, a non-UTF-8 file and endless nesting."""
+    lines = template.read_text(encoding="utf-8").splitlines()
+    at = next(index for index, line in enumerate(lines) if "core_point:" in line)
+    indent = lines[at][:len(lines[at]) - len(lines[at].lstrip())]
+    for line, wanted in BROKEN_YAML:
+        line = indent + line.strip(" ") if line.startswith("  ") else line
+        text = "\n".join(lines[:at] + [line] + lines[at + 1:])
+        yield text.encode("utf-8"), wanted.replace("{n}", str(at + 1)).replace("{after}", str(at + 2)).replace("column 18", f"column {len(indent) + 14}").replace("column 17", f"column {len(indent) + 13}")
+    yield "標題: 中文".encode("big5"), "is not UTF-8 text"
+    yield b"[" * 5000, "nested too deeply"
+
+
 class YamlDeckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1007,6 +1121,37 @@ class YamlDeckTests(unittest.TestCase):
 
     def test_template_is_valid(self):
         self.assertEqual(self.validate(self.spec)[0], 0)
+
+    # 2026-12-26: broken YAML used to end in a traceback
+    def test_unreadable_spec_names_the_line_to_fix(self):
+        path = self.root / "broken.yaml"
+        for data, wanted in broken_specs(SKILL / "assets" / "spec-template.yaml"):
+            path.write_bytes(data)
+            for main, extra in ((VALIDATE.main, []), (VERIFY.main, ["--images-dir", str(self.images)])):
+                with self.subTest(wanted=wanted, main=main.__module__):
+                    code, out = quiet(main, ["--spec", str(path), *extra])
+                    self.assertEqual(code, 1)
+                    self.assertTrue(out.startswith("INVALID\n- "), out)
+                    self.assertIn(wanted, out)
+        # a quote closed only by a later one: the block it began in is named, not just the line where reading stopped
+        path.write_text("slides:\n  - page: 1\n    core_point: '光\n    role: hook\n    title: 折射\n    note: 'x'\n", encoding="utf-8")
+        out = quiet(VALIDATE.main, ["--spec", str(path)])[1]
+        self.assertIn("stopped at line 6, ", out)
+        self.assertIn("while parsing a block mapping, begun at line 2, ", out)
+        # U+2028 is a line end for PyYAML, not for editors
+        path.write_text('a: "一\u2028二"\nb: c: d\n', encoding="utf-8")
+        out = quiet(VALIDATE.main, ["--spec", str(path)])[1]
+        self.assertIn("stopped at line 2, column 5: b: c: d", out)
+        self.assertIn("on that line or just above it", out)
+        # a Windows console that cannot show a character still gets the line number
+        path.write_text("a: 💬: b\n", encoding="utf-8")
+        for script, extra in (("validate_spec.py", []), ("verify_images.py", ["--images-dir", str(self.images)])):
+            result = subprocess.run([sys.executable, str(SCRIPTS / script), "--spec", str(path), *extra], capture_output=True,
+                                    env={**os.environ, "PYTHONIOENCODING": "cp950"})
+            self.assertEqual((result.returncode, result.stderr), (1, b""))
+            self.assertIn(b"stopped at line 1, ", result.stdout)
+        path.unlink()
+        self.assertIn("cannot read", quiet(VALIDATE.main, ["--spec", str(path)])[1])
 
     def test_plate_needs_overlay_blocks(self):
         spec = copy.deepcopy(self.spec)
