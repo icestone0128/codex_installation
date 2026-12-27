@@ -2,9 +2,9 @@
 
 ## Current state
 
-快照（2026-12-27 凌晨收工時更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
+快照（2026-12-27 早上週日排程更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
-- **上游核對**：這週一、三、五、日四輪都做完並推送（12-20 vendor／extra、12-21 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`），沒有未收完的項目。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
+- **上游核對**：12-21 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`、12-27 vendor／extra 都做完並推送，只剩 deid 圖片漏遮沒收完（見 Next action）。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
 - **影片**：`code-animation-video` 0.12.0（合成音效 49 種，`sfx_synth.py list`）、`video-processing-automation` 1.3.7、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。`muse-video` 0.2.0（LazyPack Item 69）與 `google-flow-video` 0.3.1 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
 - **換模型**：`cross-device-sync/scripts/switch-agent-model.py`（12-23 新增），三個 Agent 通用，見 Next action。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 69 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 103 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
@@ -13,8 +13,8 @@
 - **收工流程**：`shutdown-sync` 有第 10a 步清理與第 10b 步接手其他 Agent 已完成的工作（12-13 起）。
 - **安全防線**：Claude 與 Codex 的第二層危險指令 hook 都管清空檔案、`git clean` 與改寫歷史，兩台都已信任（`GUARDRAILS_RESULT=ok`）；AntiGravity 用共用 hook `arry-guardrails`；deid 讀檔 hook 三個 Agent 都已註冊（含 Claude、AntiGravity 的 MCP）；機密掃描 `commit_secret_scan.py` 是共用 commit hook。
 - **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本；12-20 Air 10:11 跑 `git status` 留下的舊 index 晚兩個多小時才同步到 Mac mini，蓋掉 10:22 的修正，12:47 再用 `git read-tree HEAD` 重建）。
-- **技能現況重點**：deid 0.8.7（表格讀取的改進，12-22 凌晨）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.8；media-asset-kit 0.37.1 有三個素材庫（音效庫 3,553 個，含 uisfx 的 936 個介面音效），清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`；同一台電腦可以平行收素材，兩台不要同時收；video-tool-evaluation 0.4.5 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
-- **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2，旁白從 Breeze Blue 起跑。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起合成失敗（見 Next action）。唱詞歌走 Kie.ai 的 Suno API（Mac mini 有金鑰，每次 12 點；12-27 Arry 儲值後餘 1,068 點、不會過期，先留著，要做歌或影片時先報點數、同意才送），路由在 `media-asset-kit` 的 `references/song-vocals.md`〈選哪一條〉。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
+- **技能現況重點**：deid 0.8.8（12-27 只加說明：圖片上的外文姓名、超長超寬截圖的號碼會無聲漏掉，處理前先裁圖、自己看一遍；程式仍是 0.8.7）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.9；media-asset-kit 0.37.1 有三個素材庫（音效庫 3,553 個，含 uisfx 的 936 個介面音效），清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`；同一台電腦可以平行收素材，兩台不要同時收；video-tool-evaluation 0.4.5 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
+- **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2，旁白從 Breeze Blue 起跑。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起會被微軟端隨機斷線，voice-reply 0.7.9 改成換寫法重試後大多會成功（12-27）。唱詞歌走 Kie.ai 的 Suno API（Mac mini 有金鑰，每次 12 點；12-27 Arry 儲值後餘 1,068 點、不會過期，先留著，要做歌或影片時先報點數、同意才送），路由在 `media-asset-kit` 的 `references/song-vocals.md`〈選哪一條〉。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
 - **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕），doc-to-md 1.10.4 已部署到這台。
 - **雲端與帳號**：Firestore `codex-4e80b` deny-all（本 repo `firebase use codex-4e80b`，firebase-tools 16 起要 Node 22 以上）；`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域（未確認）。Supabase MCP 三個 Agent 唯讀連通；Google Flow 用專用 Chrome 設定檔（本機埠 9334）；nlm 用 protected 模式（每週更新換了 Python 後要本人按一次鑰匙圈）；Colab 免費單元一直是 0。
 - **Linux 測試虛擬機**（12-25 裝，只在 Mac mini）：Lima 的 `testbox`（Ubuntu 24.04，內含本機 GitLab CE），平常關著；用法在 `upstream-refresh/references/functional-smoke.md`〈2026-12-25 下午補的實跑〉與 `knowledge/我的工具清單.md`。
@@ -24,12 +24,21 @@
 
 ## Next action
 
+- **12-27 週日要 Arry 本人的**：重新開啟 Codex、Claude、AntiGravity 三個 App。nlm 這週更新到補漏洞的版本，但更新前就開著的 App 裡，NotebookLM MCP 還在跑有已公開漏洞的舊版；重開後就換成新版。
+- **下輪接著做：deid 圖片與掃描 PDF 的漏遮（A 級，未修）**。原版會把韓文、阿拉伯文等外文姓名原樣留在乾淨版（合成圖 826 個留下 740 個），超長、超寬截圖上的身分證與手機也會漏，報告都不提醒。12-27 改了三版，三位獨立審查者每次都找到新帶進來的漏遮（最後一個是大標題旁的小字），照規則退回原版，只加了使用說明。下一步寫在 `deid_program` 的 `100_Todo/backlog.md`〈圖片與掃描 PDF〉；補丁、測試與三輪量測腳本在 `100_Todo/archive/上游深度核對/20261227-extra/deid-接續/`。
+- **12-27 週日已自動決定**（要改請說，下一輪不重問）：
+  - voice-reply：Edge 出聲前斷線時，同一句多加一個空白再送（存檔最多四次；直接播放時串流和改寫整檔各四次），字、聲音、引擎順序都不變（另一個選項：男聲改用別的聲音，或原樣重送）。
+  - 疊層檢查：不透明的卡片或圖片蓋住臉（CLI 要到 20% 才報）連續兩格就擋，和字壓臉同一個標準（另一個選項：只提醒）。
+  - doc-to-md：一行裡有沒讀到的筆畫就標「請檢查」（另一個選項：整頁「需看圖」）；由右到左的文字只標記、請人看圖（另一個選項：自己重排字序，或加裝阿拉伯文模型）。
+  - deid 圖片修正不上線、退回原版（另一個選項：上線第三版；隨機 199 張漏的從 42 筆降到 1 筆，但大標題旁的小字會漏，原版不會）。
+  - nlm：`NOTEBOOKLM_ALLOWED_FILE_DIRS` 只寫成選用、沒加進三個 adapter（另一個選項：現在就加，限定可上傳的資料夾）；上傳預覽的路徑和你同意過的檔案相同就直接確認（另一個選項：每個檔案再問一次）。
+  - HyperFrames `timeline trim --start` 目前的發布版有錯，技能先教用 `timeline delete` 的範圍剪片頭；上游發布修正後把註記拿掉。
 - **12-26 深夜 Arry 決定的**（下一輪不重問）：經 Kie.ai 生的歌公開、營利都可以用，授權未確認、風險由 Arry 承擔；規則與程式只註明、不擋。依據在 `knowledge/music-generation-options.md` 同日紀錄；上游核對時不要拿掉這段註明（`knowledge/upstream-sources.md` 同日）。
 - **12-26 深夜留下、還沒驗的**：
   - 39 種新合成音效（`code-animation-video/scripts/sfx_extra.py`）只量測、看過頻譜，沒有人聽過；第一次用到時請 Arry 聽，不像就調。
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
-- **MacBook Air 要補**：跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
+- **MacBook Air 要補**：跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；重跑 doc-to-md 的 `install.sh --with-ocr`（12-27 改了程式，要重新部署才會生效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
 - **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
   - `soil-general-deck`：當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
   - 圖像簡報規格檔：`重點 #1 光`、`3.10`、`NO`、`#1 重點` 沒加引號只提醒不擋（另一個選項：擋，但有些是刻意寫的，也會誤擋 `#待補`）。
@@ -56,7 +65,7 @@
   - 混音：配樂預設淡出 1 秒；人聲比畫面長時保留到講完、只警告；響度目標不在 −70 到 −5 就停。長片沒有配樂也先調到 −14 LUFS 再往下做。
   - 影片製作：臉高超過畫面三分之一不再推近（暫定值）；安全區沿用三平台交集，不採上游較寬的數字；風格 B、C 的配樂差距取原本範圍內的 21、23 dB。
   - 外掛與遠端：AntiGravity 的常駐遠端與外掛匯入，Agent 一律不代開、不代裝。
-  - 疊層關卡（`frame_check.py`）：滿版橫條、底板、柔邊漸層本身不算出界，只看上面的字；底板上認不出來的單一符號只警告（另一個選項：擋，會誤殺箭頭與圖示）；標誌放在外面要用 `--allow` 列出來。HyperFrames 專案裡「面板蓋住臉」CLI 量不到，要抽格看。
+  - 疊層關卡（`frame_check.py`）：滿版橫條、底板、柔邊漸層本身不算出界，只看上面的字；底板上認不出來的單一符號只警告（另一個選項：擋，會誤殺箭頭與圖示）；標誌放在外面要用 `--allow` 列出來。HyperFrames 專案裡不透明的卡片蓋住臉 12-27 起由 `overlay_check.py --hf-check` 擋；半透明面板 CLI 仍量不到，要抽格看。
   - 逐字稿：可疑句只加記號、不刪；兩人輪流講同一句短話，第四次起才標。純文字稿接行時分不清是不是同一個詞就空一格（另一個選項：黏起來，會改掉數字）。
 - **換模型改用腳本**（Arry 12-23 19:00 指示，已完成）：說「把 X 換成 Y」時照 `cross-device-sync/references/switch-agent-model.md` 做。真實檔案的副本完整彩排過（25 個檔改、核對、還原），**還沒在正式檔案上實際換過一次**。第一次用時，先看 `plan` 列出的 `DIRTY`／`REPO`：12-23 19:50 時只剩 `tech_job_n_talk_subtitles` 有未提交的修改；`gpt_to_notion`、`readmoo_exporter` 的 git 紀錄已修好（備份在本機 `~/.local/share/agent-tools/git-repair-backup/20261223-194925`）。`readmoo_exporter` 當時另一台電腦還在執行，要等它做完再換。
 - **12-21 mathruffian 留給 Arry 的**：沒有要你提供或決定的。① 驗收查到一筆舊的出處字樣（`video-creation-automation` 的課堂操作卡寫了工作坊與學校名稱，12-21 前就已推上公開 repo）：本輪已改成「外部教材」並重嵌 LazyPack 30；git 歷史裡的舊版要清得改寫歷史，屬 A 級，排程不做，你若想清再自己決定。② 略過 4 項要真實環境才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
@@ -72,7 +81,6 @@
   - 影片：MiniMax 送出結果不明改用結束碼 7（還在跑維持 5），送出前先記 `submitting`；本機 h3local 失敗留下的片也改名 `clip.failed-…`。
   - 數學 sync：拿掉第一版的「同程序群組孤兒清理」（會誤殺不相干程序；另一個選項：保留但只限看過的程序）；`--state` 指定別的登錄表時也照樣守預設登錄表的副本。
   - `work_note_organization` 的字型檢查：`ALLOW_EA_MISMATCH=1` 只放行已報出不一致的簡報，完全沒寫字型、佈景主題又空白的中文簡報照舊 FAIL；`rerender_build.py` 預設照轉並把換字的檔列進報告（另一個選項：遇到就停，加 `--stop-on-ea-mismatch`）。
-- **12-20 週日每週更新要 Arry 本人的**：① Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。② 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-20 已自動決定**（要改請說，下一輪不重問）：
   - 收 HyperFrames 社群技能 `agent-wrapped` 成全域技能（另一個選項：不收，只列在 `video-tool-evaluation`）；不加必評 route（加了舊評估檔會過不了）。
   - agent-wrapped：點名哪個 App 或原版外觀就算〈個人風格優先序〉第 ① 順位、沒點名先問（另一個選項：在 core-rules 的「不適用」清單加 agent-wrapped，要你同意）；主題沒有的中文字型照第 ② 順位用個人風格檔的內文字型；在專案裡做時成品放 `100_Todo/projects/`，不在專案才放 `~/Movies/Agent-Wrapped/`（另一個選項：一律放 Movies）；`sdk-` 開頭的對話與非 human 訊息不算提示；Codex 資料庫沒開著時用 `immutable=1`、只剩 `-wal` 時 256 MB 以下先複製到暫存讀（另一個選項：一律就地讀，會留邊檔）；`--source` 指到 `~/.claude` 時請改指 `projects`，不自動往下讀。
@@ -138,4 +146,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-27 00:40，Claude Code（Opus 5.6），device=Mac-mini；開工檢查全部正常（chezmoi、防護規則、Git、Firebase 專案、技能描述）；Kie.ai `key-check` 餘 1,068 點，交易紀錄只有一筆儲值、自動儲值關、沒有存卡片。這次沒有改程式或技能，前一次的測試數字在 git（`b319de2` 的本檔）。沒驗：新合成音效沒有人聽過、Suno 官方網頁路線（要付費方案）、Edge 男聲（這次沒重測）。
+- 2026-12-27 11:20，Claude Code（Opus 5.6，週日排程），device=Mac-mini；每週更新失敗 0、警告 2；Google Workspace MCP、Python 工具包、12 個 MCP 連線正常；改過的技能測試全過（code-animation-video 431、voice-reply 248、doc-to-md 149、video-creation-automation 118、check_notebooklm 39），另一位全新代理驗收有條件通過、列出的問題已修；deid 退回後 `verify_project.sh` 22 OK／1682 PASS／0 FAIL。沒驗：真實掃描檔的漏字標記、更新後的 NotebookLM MCP 真的上傳檔案、MacBook Air。

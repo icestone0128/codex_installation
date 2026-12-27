@@ -2741,7 +2741,7 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 - 風格檔裡的位置數字是從參考片量到的。燒在畫面上的字、標題與帶字的卡片，給使用者看候選畫面之前和交片之前各驗一次。直式 1080×1920 的範圍：由上往下 288–1248 px、左右 120–888 px，y 840 以下右緣縮到 780（`hyperframes/references/types/vertical.md`）。
 - 這組數字是 HyperFrames 內建的 TikTok、Reels、Shorts 三個範圍的交集，屬保守值；單一平台的實機可能比較寬，沒有自己手機的播放截圖之前不放寬。
 - 驗法照算圖路線選一條，結束碼 0 才算過：
-  - HyperFrames 專案：`npx hyperframes check --json --samples <片長秒數×4，整數> > check.json`（預設整支只量 9 格，中間的字幕會漏掉；不加 `--safe-zone`，三個平台一次量完），再跑 `python3 {{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py --hf-check check.json --zone <平台>`。`outside_safe_zone` 只是警告，`check` 自己照樣以 0 結束；也不要改加 `--strict`，它會把不相干的警告一起變成失敗。連續兩格在外面才算 FAIL；只有一格的列 WARN 與秒數，抽那一格確認是進出場。同一支也擋字壓到臉（`text_over_face`，`check` 只列成 info）；字放在另外畫的面板上、沒有字的卡片與貼紙、底是圖片時 `check` 不量，印「沒檢查：遮臉」時也一樣，有人入鏡就抽格看。
+  - HyperFrames 專案：`npx hyperframes check --json --samples <片長秒數×4，整數> > check.json`（預設整支只量 9 格，中間的字幕會漏掉；不加 `--safe-zone`，三個平台一次量完），再跑 `python3 {{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py --hf-check check.json --zone <平台>`。`outside_safe_zone` 只是警告，`check` 自己照樣以 0 結束；也不要改加 `--strict`，它會把不相干的警告一起變成失敗。連續兩格在外面才算 FAIL；只有一格的列 WARN 與秒數，抽那一格確認是進出場。同一支也擋字壓到臉（`text_over_face`）與不透明的卡片、圖片蓋住臉（`graphic_over_face`，CLI 0.10.64 起，蓋到 20% 才報），兩個 `check` 都只列成 info。半透明的面板、PNG 之類的 CSS 背景圖、蓋掉那支影片四分之三以上的圖（小窗講者容易碰到）、底是圖片時 `check` 不量，印「沒檢查：遮臉」時也一樣，有人入鏡就抽格看。
   - 透明底 HTML 疊到真人底片：`record_html.py --png` 截好的 PNG 序列跑 `frame_check.py`，指令與步驟照 `gotchas.md`〈疊層檢查〉。
   - 整頁 HTML 用 `record_html.py` 擷取：錄好的影片跑 `frame_check.py <影片>.mp4 --zone <平台>`，步驟同上。頁面寫成 `draw(t)`（自動播放只負責一直呼叫它），錄之前才能先用 `overlay_check.py` 抓錯。
 - `--zone` 照投放平台，三條路線同一組：只發 Reels，或 Reels 加 Shorts 用 `reels`（左右 65–888 px）；只發 Shorts 用 `shorts`；只發 TikTok 用 `tiktok`；多平台或還沒定用 `all`（預設）；明確不發佈的片用 `off`，只擋被畫面切掉的字。`reels` 是 CLI 的 Reels 與 Shorts 兩個範圍的交集：CLI 的 Reels 範圍沒有右側按鈕欄，Shorts 範圍左邊只留 48 px，單用一個都會有一邊假通過。
@@ -2984,7 +2984,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 | 配樂 | `audio-score-generation`：照使用者的配樂選路清單（個人助手資料層 `knowledge/music-generation-options.md`，有的話）先列選項；本機器樂用 `media_kit.py score`，備案 `code-animation-video/scripts/synth_score.py` | 份量照〈聲音〉：從頭到尾、固定音量、比人聲低約 8–10 dB，混音用 `mix_audio.py --no-duck --below-voice 9 --fade-out 0 --target-lufs -14`（配樂和最後一個字同時收完，不淡出）。本機合成做法（2026-12-06 實測，速度約 117 BPM、音色重心約 2.5 kHz，和參考片一致）：`synth_score.py --mood bright --bpm 120`（口播用 `--bpm 105`）→ ffmpeg `treble=g=12:f=3500:t=s,highpass=f=60` → 用 `sfx_synth.py cues` 每十六分音符放一個高頻 `whoosh`（`dur 0.07、f0 7000、f1 9000、peak 0.1`，每四個裡第三個 `gain 0.35`、其餘 `0.18`，cue sheet `target_lufs -25`）當沙鈴疊上去。用 `score` 時 caption 寫明「明亮的輕節奏、清脆的 hi-hat、不要主旋律」並做 3 版挑人聲殘留最低的；2026-12-06 三套風格各試 1 版，速度沒照指定、音量起伏 16–22 dB、有一版人聲殘留偏高，要貼近參考片時先用上面的合成做法 |
 | 音效 | `audio-sfx-synth`：`code-animation-video/scripts/sfx_synth.py cues <cues.json>`（已實測可產出 `whoosh`、`pop`、`click`、`blip`、`riser`、`impact`）；強調手法的 pop、whoosh 用合成的，真實聲音（快門、打字、通知、笑聲…）先照 `media-asset-kit`〈判斷與規則〉的素材取用順序找 | 只在貼紙、滿版橫條、速度線出現的那一格放（〈聲音〉）；把時間寫成 cue sheet 一次合成，再和人聲、配樂混。起點：貼紙 `{"sound": "pop", "args": {"f0": 700, "f1": 1300}}`（實測 0.09 秒、重心約 1 kHz），橫條與速度線 `{"sound": "whoosh", "args": {"dur": 0.5, "f0": 400, "f1": 3000}}`；峰值要和人聲差不多大，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算（一支只有兩到四個，`target_lufs` 約 −14 起，混完再量） |
 | 混音、響度 | HyperFrames 音軌，或 `video-processing-automation/scripts/mix_audio.py`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | −14 LUFS、真峰值不超過 −1.5 dB（`mix_audio.py` 的 loudnorm 已設 `TP=-2`） |
-| 安全區、遮臉、對比（HyperFrames） | `check` 自己驗對比，安全區與字壓臉跑 `overlay_check.py --hf-check`（`short-video-styles.md`〈安全區與位置〉） | 兩個結束碼都是 0；卡片與貼紙有沒有壓臉抽格看；字幕高度照〈字幕〉 |
+| 安全區、遮臉、對比（HyperFrames） | `check` 自己驗對比，安全區、字與卡片壓臉跑 `overlay_check.py --hf-check`（`short-video-styles.md`〈安全區與位置〉） | 兩個結束碼都是 0；半透明面板與去背貼紙有沒有壓臉抽格看；字幕高度照〈字幕〉 |
 | 安全區、遮臉、對比（透明底疊層） | 截圖前 `overlay_check.py` 看對比，截好後 `frame_check.py` 驗安全區與遮臉（`gotchas.md`〈疊層檢查〉） | `frame_check.py` 結束碼 0；字幕高度照〈字幕〉 |
 
 2026-12-11 重排風格檔後，用一支授權清楚的橫式自拍口播（兩位講者）裁成直式，做過一支 12.9 秒的真人版驗證片：字幕一拍 0.86 秒、底框整條以 x 450 為中心、中心在畫面高 61.6%、鏡頭長度中位數 2.2 秒、−13.9 LUFS，安全區逐段量 0 個出界。做法：講者換人時換裁切位置、其中兩句用約 1.3 倍特寫當跳剪；字幕、封面標題與滿版橫條用透明底的 HTML 逐格截圖成 PNG 序列，再用 ffmpeg 疊到底片上（`gotchas.md`〈Playwright 擷取〉）。照做前要知道：
@@ -5680,10 +5680,12 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py" 
 
   python-tools-python overlay_check.py overlay.html --base cut.mp4 --face-json face.json
 
-HyperFrames 專案的安全區只是警告、字壓到臉只是 info，check 照樣以 0 結束。先跑
+HyperFrames 專案的安全區只是警告、字或卡片壓到臉只是 info，check 照樣以 0 結束。先跑
 `check --json --samples <片長秒數×4，整數> > check.json`（不加 --safe-zone，三個平台一次量完），再用
 --hf-check 看這兩項，投放平台用 --zone 選（check 預設整支只量 9 格，中間的字幕會漏掉）。
-遮臉 CLI 只量直接壓在影片上的字：字放在另外畫的面板上、沒有字的卡片與貼紙、底是圖片時都不量，抽格看。
+遮臉 CLI 量直接壓在影片上的字，0.10.64 起也量不透明的卡片、圖片與另一支影片（蓋到臉的 20% 才報）。半透明的
+面板、可能有透明處的 CSS 背景圖（例如 PNG）、蓋掉那支影片四分之三以上的圖（小窗講者很容易碰到）、滑進來的場景，
+以及底是圖片時都不量，抽格看。
 check 只在 9:16 的畫布量平台範圍，其他比例會以 2 停下；橫式片和不發佈的片用 --zone off，只查字有沒有被畫面切掉：
 
   python3 overlay_check.py --hf-check check.json --zone reels
@@ -5729,6 +5731,8 @@ ZONES = {
 # --hf-check：check 的安全區訊息會逐一寫出超出哪個平台，--zone 選了平台就只看這幾個名字
 HF_NAMES = {"tiktok": "TikTok", "reels": "Instagram Reels", "shorts": "YouTube Shorts"}
 HF_ZONES = {"off": (), "all": ("tiktok", "reels", "shorts"), "reels": ("reels", "shorts"), "shorts": ("shorts",), "tiktok": ("tiktok",)}
+HF_FACE_CODES = ("text_over_face", "graphic_over_face")   # 卡片被報了，卡片上的字就不另外報，兩個都要讀
+HF_CARDS_SINCE = (0, 10, 64)   # 這一版起 check 才量卡片與圖片
 HF_FACE_TIMES = 300   # check 整支片最多看幾個時間點的臉（CLI 的 MAX_FACE_TIMES）
 SLACK = 2.0           # 容許的像素誤差（和 HyperFrames check 的 --tolerance 預設相同）
 HELD = 0.3            # 持續這麼久才算 FAIL，更短的當進出場
@@ -6661,9 +6665,10 @@ def hf_word_chains(runs, samples: list[float], apart: int = 1):
 
 
 def hf_on_face(finding: dict) -> bool:
-    """字壓到臉的程度：碰到眉眼到鼻子，或蓋掉 15% 以上。只碰到下巴或額頭的邊是 False，和疊層路線一樣只提醒。
+    """字或卡片壓到臉的程度：碰到眉眼到鼻子，或蓋掉 15% 以上。只碰到下巴或額頭的邊是 False，和疊層路線一樣只提醒。
 
-    check 只算字本身、不算底框與卡片，數字會比實際蓋住的少，所以門檻不能再放寬。
+    text_over_face 只算字本身、不算底框，數字會比實際蓋住的少，所以門檻不能再放寬。graphic_over_face 蓋到
+    20% 才會出現，等於一律算數。
     """
     text, face, share = finding.get("rect"), finding.get("faceRect"), finding.get("coveredFraction")
     if not text or not face or share is None:
@@ -6678,6 +6683,14 @@ def hf_face_apart(layout: dict) -> int:
     return math.ceil((HF_FACE_TIMES + skipped) / HF_FACE_TIMES)
 
 
+def hf_not_measured(data: dict) -> str:
+    """遮臉這一項 check 沒量的東西；0 處不等於這些也看過了。"""
+    numbers = re.match(r"(\d+)\.(\d+)\.(\d+)", str((data.get("_meta") or {}).get("version", "")))
+    if numbers and tuple(map(int, numbers.groups())) < HF_CARDS_SINCE:
+        return "這版 CLI 只量字，卡片、貼紙與圖片壓臉都不量，更新 CLI 重跑或抽格看"
+    return "半透明面板、PNG 之類的 CSS 背景圖、蓋掉那支影片四分之三以上的圖 check 不量，抽格看"
+
+
 def hf_face_unseen(layout: dict) -> str | None:
     """check 沒有真的量到臉的時候，為什麼；量到了回傳 None。"""
     seen = layout.get("faceCheck")
@@ -6686,7 +6699,7 @@ def hf_face_unseen(layout: dict) -> str | None:
     if not seen.get("ran"):
         return f"check 沒量成：{seen.get('reason', '沒寫原因')}"
     if not seen.get("candidates"):
-        return "沒有字直接壓在影片上；底是圖片或去背影片時 check 不量"
+        return "沒有字或量得到的卡片壓在影片上；半透明面板、蓋掉那支影片四分之三以上的圖、底是圖片或去背影片時 check 不量"
     if not seen.get("faces"):
         return "影片裡沒找到臉"
     missed = [f"{seen[key]} {unit}" for key, unit in (("unreadVideos", "支影片"), ("unreadTimes", "個時間點")) if seen.get(key)]
@@ -6718,7 +6731,7 @@ def read_hf_check(path: Path, zone: str) -> int:
                 and max(map(float, (f.get("overflow") or {"?": SLACK + 1}).values())) > SLACK]
     else:
         hits = [f for f in findings if f.get("code") == "outside_safe_zone" and counts(str(f.get("message", "")))]
-    covers = [f for f in findings if f.get("code") == "text_over_face"]
+    covers = [f for f in findings if f.get("code") in HF_FACE_CODES]
     rows = []  # (是不是 FAIL, 項目, 起, 訖, 幾格, 那一筆)
     apart = hf_face_apart(layout)
     for kind, wanted, where, near in (("安全區", hits, "在外面", 1), ("遮臉", [f for f in covers if hf_on_face(f)], "壓在臉上", apart)):
@@ -6726,7 +6739,7 @@ def read_hf_check(path: Path, zone: str) -> int:
         for chain in hf_word_chains(runs, layout["samples"], near):
             runs = [r for r in runs if r not in chain]
             words = "".join(str(r[3].get("text", "")) for r in chain)
-            runs.append((chain[0][0], chain[-1][0], len(chain), {**chain[0][3], "text": f"{words}（{len(chain)} 個詞接連{where}）"}))
+            runs.append((chain[0][0], chain[-1][0], len(chain), {**chain[0][3], "text": f"{words}（{len(chain)} 個{'項目' if any(r[3].get('code') == 'graphic_over_face' for r in chain) else '詞'}接連{where}）"}))
         # 連續兩格才算停住；只有一格的多半是進出場，列出來自己看
         rows += [(count >= 2, kind, start, end, count, f) for start, end, count, f in runs]
     rows += [(False, "碰到臉的邊緣", start, end, count, f) for start, end, count, f in
@@ -6734,9 +6747,10 @@ def read_hf_check(path: Path, zone: str) -> int:
     for bad, kind, start, end, count, f in sorted(rows, key=lambda r: (not r[0], r[2])):
         note = "，抽這一格看一眼" if kind == "碰到臉的邊緣" else "" if bad else "（只有這一格，抽這一格確認是進出場）"
         if bad and kind == "遮臉":
-            note = "；把字移開。看過不是臉、或刻意壓著，才在那個元素加 data-layout-allow-on-face"
+            what = "卡片或圖片" if f.get("code") == "graphic_over_face" else "字"
+            note = f"；把{what}移開。看過不是臉、或刻意壓著，才在那個元素加 data-layout-allow-on-face"
         print(f"[{'FAIL' if bad else 'WARN'}] {kind} {f'{start:g}–{end:g}' if count >= 2 else f'{start:g}'} 秒 "
-              f"「{f.get('text', '')}」({f.get('selector', '')}) {f.get('message', '')}{note}")
+              f"「{f.get('text') or '沒有字'}」({f.get('selector', '')}) {f.get('message', '')}{note}")
     out = [r for r in rows if r[0]]
     if not out and layout.get("truncated"):
         raise Stop("版面問題太多，清單被截斷；加 --max-issues 重跑 check 再讀")
@@ -6754,7 +6768,7 @@ def read_hf_check(path: Path, zone: str) -> int:
     unseen = hf_face_unseen(layout)
     print(f"overlay_check: HyperFrames 版面取樣 {len(layout['samples'])} 格，"
           + (f"{'、'.join(names)} 安全區外" if names else "被畫面切掉") + f" {count('安全區', True)} 處，只有一格的 {count('安全區', False)} 處"
-          + ((f"；字壓臉 {count('遮臉', True)} 處，其餘" if count("遮臉", True) else "；") + f"沒檢查：遮臉（{unseen}；畫面上有人就抽格看）" if unseen else f"；字壓臉 {count('遮臉', True)} 處（面板、卡片、貼紙壓臉 check 不量，抽格看）")
+          + ((f"；字或卡片壓臉 {count('遮臉', True)} 處，其餘" if count("遮臉", True) else "；") + f"沒檢查：遮臉（{unseen}；畫面上有人就抽格看）" if unseen else f"；字或卡片壓臉 {count('遮臉', True)} 處（{hf_not_measured(data)}）")
           + "（其他錯誤以 check 自己的結束碼為準）")
     return 1 if out else 0
 
@@ -8996,6 +9010,39 @@ class WithoutBrowser(unittest.TestCase):
             with self.subTest(why):
                 self.assertEqual(run(seen=seen), 0)
                 self.assertRegex(self.said, rf"沒檢查：遮臉（.*{why}")
+
+    def test_hf_check_stops_a_card_over_a_face(self) -> None:
+        # CLI 0.10.64 起 check 也報卡片與圖片（graphic_over_face），報了卡片就不再報卡片上的字：只讀 text_over_face 會放行
+        # 欄位照 0.10.75 在合成人臉影片上實際印的；沒有字的卡片 text 是空字串
+        card = {"code": "graphic_over_face", "severity": "info", "text": "", "selector": "#card", "containerSelector": "#take", "coveredFraction": 0.39,
+                "faceRect": {"x": 350.0, "y": 480.0, "width": 400.0, "height": 520.0}, "rect": {"left": 260, "top": 500, "right": 820, "bottom": 920},
+                "message": "A graphic (#card) covers 39% of a face in the video beneath it."}
+        looked = {"ran": True, "candidates": 12, "faces": 12}
+
+        def run(finding, times) -> int:
+            return self.hf({"browserSkipped": False, "layout": {"samples": QUARTERS, "truncated": False, "faceCheck": looked,
+                                                                "findings": [{**finding, "times": list(times)}]}}, "reels", (1080, 1920))
+        for text in ("", "卡片上的字"):
+            with self.subTest(text=text):
+                self.assertEqual(run({**card, "text": text}, (0.125, 0.375)), 1)
+                self.assertIn(f"[FAIL] 遮臉 0.125–0.375 秒 「{text or '沒有字'}」(#card)", self.said)
+                self.assertIn("把卡片或圖片移開", self.said)
+                self.assertIn("字或卡片壓臉 1 處", self.said)
+        # 蓋住額頭以上兩成：CLI 要到 20% 才報，報了就算
+        self.assertEqual(run({**card, "coveredFraction": 0.2, "rect": {"left": 260, "top": 300, "right": 820, "bottom": 584}}, (0.125, 0.375)), 1)
+        self.assertEqual(run(card, (0.375,)), 0)  # 進出場掃過一格
+        self.assertIn("[WARN] 遮臉 0.375 秒", self.said)
+        # 三張卡片各壓一格：說「項目」，不說「詞」
+        three = [{**card, "selector": f"#c{n}", "times": [QUARTERS[n]]} for n in range(3)]
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": {"samples": QUARTERS, "truncated": False, "faceCheck": looked, "findings": three}}, "reels"), 1)
+        self.assertIn("3 個項目接連壓在臉上", self.said)
+
+    def test_hf_check_zero_faces_covered_says_what_was_not_measured(self) -> None:
+        layout = {"samples": QUARTERS, "truncated": False, "findings": [], "faceCheck": {"ran": True, "candidates": 12, "faces": 12}}
+        for version, said in (("0.10.52", "這版 CLI 只量字"), ("0.10.64", "CSS 背景圖"), ("0.11.0", "CSS 背景圖"), (None, "CSS 背景圖")):
+            with self.subTest(version=version):
+                self.assertEqual(self.hf({"browserSkipped": False, "layout": layout, **({"_meta": {"version": version}} if version else {})}, "reels"), 0)
+                self.assertIn(said, self.said)
 
     def test_hf_check_text_held_over_a_face_in_a_long_film(self) -> None:
         # review-g：check 整支只看 300 個時間點的臉，160 秒的片隔格才看一次，壓著不動的字從來沒有連續兩格

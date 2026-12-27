@@ -51,7 +51,9 @@ command -v notebooklm-mcp
 
 - Python 3.12 是相容上限，不是鎖定套件版本；上游要求 Python 3.11 以上。
 - 安裝後先唯讀檢查登入，不直接登入。`nlm login --check` 顯示 `Authentication valid` 就不用再登入；第一次安裝或登入失效時它會失敗，這時照下方〈登入信任邊界與有限修復〉第 2、3 步：取得本人同意後執行一次可視的 `nlm login`，再跑一次 `nlm login --check`。
-- 之後要更新，重跑第一行即可，既有登入不受影響。`nlm login --check` 顯示 `Authentication valid` 才算完成。
+- 之後要更新，重跑第一行即可，既有登入不受影響。更新只換掉磁碟上的程式，已經開著的 Agent 裡，MCP 還在跑舊版：更新後把三個 Agent（或它們的 MCP）重新載入，`nlm login --check` 顯示 `Authentication valid` 才算完成。
+- 要用 0.21.2 以上，更舊的先更新再用。舊版有已公開的安全漏洞：在專案資料夾裡啟動時，負責跟鑰匙圈溝通的小程式會先載入那個專案自帶的同名 Python 檔，打開來路不明的專案就可能讓登入金鑰外洩（plain file 模式也會觸發）；另外，MCP 開公開連結、邀請協作者和上傳本機檔案都沒有確認關卡。
+- 只用 `uv tool`（或 pipx、獨立的虛擬環境）安裝。用 `pip install --user` 裝的，protected 模式找不到那個小程式；`nlm doctor` 或登入時看到「credential helper」無法執行的訊息，就是安裝方式不對，照第一行重裝。
 - 以 `command -v notebooklm-mcp` 的輸出當作 `{{NOTEBOOKLM_MCP_COMMAND}}`。
 
 ### 共用契約：登入信任邊界與有限修復
@@ -60,23 +62,24 @@ command -v notebooklm-mcp
 
 1. 先唯讀檢查 `nlm --help`、`nlm login --help`、`nlm login --check`、`nlm auth storage status`（目前是 plain file 還是 protected）與三個 Agent 的既有 MCP command／下載設定。不要只看 server 名稱就認定缺少安裝：任何 server 的 `command` 檔名是 `notebooklm-mcp` 就算已設定。AntiGravity 要看 `{{GEMINI_CONFIG}}/mcp_config.json`、`{{GEMINI_HOME}}/antigravity/mcp_config.json`，以及專案裡若有的 `.agents/mcp_config.json`。
    - macOS 上先跑附錄的 `python3 <路徑>/check_notebooklm.py --project .`，一次看完 CLI、登入資料檔、三個 Agent 的 MCP 與下載資料夾；它不連網，所以登入有沒有過期仍要接著跑 `nlm login --check`。
-   - `nlm doctor` 可以補看安裝路徑、預設 profile、儲存模式與瀏覽器。它會載入登入資料（protected 模式可能跳鑰匙圈視窗）並印出帳號 email，回報時去敏；它的「AI Tool Configurations」段只檢查少數客戶端，不含 Codex 與 AntiGravity，那裡寫沒設定不能當成缺 MCP 的證據。
+   - `nlm doctor` 可以補看安裝路徑、預設 profile、儲存模式與瀏覽器。它會載入登入資料（protected 模式可能跳鑰匙圈視窗；plain file 模式會在鑰匙圈寫入再刪掉一筆測試項目）並印出帳號 email，回報時去敏；它的「AI Tool Configurations」段只檢查少數客戶端，不含 Codex 與 AntiGravity，那裡寫沒設定不能當成缺 MCP 的證據。
    - `nlm doctor auth-replay` 不是唯讀檢查：它會逼 Google 換發一次 Cookie，預設還會拿專用瀏覽器 profile 開一個無頭瀏覽器比對。遇到「重開 profile 就被登出」的 Workspace 帳號，這一步本身就可能讓登入失效。只有本人同意才跑；這類帳號加 `--no-cdp` 只做前兩項，或乾脆不跑。
    - `nlm login --check` 失敗要看原因：「Credentials have expired」「No saved credentials」才是登入失效；「Could not verify NotebookLM credentials」是網路或連線問題，認證可能還有效，先查網路或稍後再試，不要因此要求重新登入。
    - 已有登入資料、卻顯示失效時，重登前先請本人用平常的瀏覽器打開 NotebookLM（可能轉到 `notebook.google.com`），確認同一個帳號能正常使用。網站本身就進不去，多半是帳號年齡、地區或 Workspace 管理員政策擋下，這時停止並請本人找管理員，Agent 不設法繞過，也不重登。
 2. 只有驗證失效且本人同意時，執行一次可視 `nlm login`，由本人選帳號及完成授權。登入要在本人看得到的一般終端機視窗執行，不在 Agent 的背景、headless 或 sandbox 終端機裡反覆嘗試（那裡開不出登入瀏覽器，只會一再逾時）；本人登入完只要回一句「登入完成」。瀏覽器沒開或開錯瀏覽器時，可請本人用 `nlm config set auth.browser chrome`（或環境變數 `NLM_BROWSER`）指定後只重試一次，仍不行就停止並記下 CLI 原始錯誤。不讀取、複製或要求貼出 Cookie、瀏覽器 profile、登入畫面中的 token。用 Chrome 系瀏覽器登入前，請本人先把該瀏覽器完全結束（macOS 按 Cmd+Q），否則會出現 remote debugging 錯誤。不使用 `nlm login --manual`／`--file` 手動匯入 Cookie，也不用 MCP 的 `save_auth_tokens` 代貼 Cookie。這個 MCP 伺服器自帶的說明會叫 Agent 一遇到認證錯誤就自己跑 `nlm login`、失敗再改用 `save_auth_tokens`；兩者衝突時以本條為準，不照它做。登入只用內建方式：`--provider openclaw` 與 `--cdp-url` 會改接一個外部管理、開著除錯埠的瀏覽器，直接用那裡已登入的 Google 帳號，Agent 不加這兩個參數，也不替本人打開任何瀏覽器的 remote debugging。`NOTEBOOKLM_RPC_TRANSPORT=cdp` 是實驗功能，改由專用瀏覽器代送每個請求；上游只建議在 `nlm doctor auth-replay` 判定 `browser_bound_replay` 時才開，要不要開由本人決定，不預先寫進三個 adapter 的 `env`。
 3. 登入後只再跑一次 `nlm login --check`。仍失敗就停止，回報失敗在哪一階段、去敏後錯誤、CLI 路徑、已做過的檢查與唯一的下一步；不以反覆重裝、刪除 profile、新增第二個 MCP 或改用別的 NotebookLM 套件代替診斷，也不改成要本人搬運筆記本內容。
 4. 本人重新登入後，正在跑的 MCP 可能還拿著舊的登入：先呼叫 MCP 的 `refresh_auth` 讓它重讀，仍不行再重載 Agent。CLI 通過但 Agent 工具未載入，合併原有設定並只重載受影響的 Agent；保留原下載位置與既有帳號，不另建立同義 server。
-5. 以工具可用性與本人指定的測試 notebook 做最小唯讀驗收；安裝成功不代表登入成功。列出筆記本時先只回報連線成功與數量，本人沒要求就不念出私人筆記本標題；建立、上傳來源、分享、下載或刪除前，先說明影響並取得同意。
+5. 以工具可用性與本人指定的測試 notebook 做最小唯讀驗收；安裝成功不代表登入成功。列出筆記本時先只回報連線成功與數量，本人沒要求就不念出私人筆記本標題；建立、上傳來源、分享、下載或刪除前，先說明影響並取得同意；哪些動作工具自己會擋、哪些不會，見〈確認關卡與上傳檔案的位置〉。
 
 儲存選項以當前 `nlm login --help` 為準，支援時優先 OS keystore 的 protected storage；不擅自搬移既有認證；如果 `~/.notebooklm-mcp-cli` 已經在同一台電腦上被搬過位置，由本人跑 `nlm auth storage relocate` 更新安裝身分。要改裝比現在更舊的版本之前，先由本人把每個 protected profile 轉回 file（舊版看不懂 `credentials.enc`）。無人值守的 refresh 仍受同一失敗停止邊界約束，不把它當成無限重登迴圈。
 
 ### 共用契約：認證存放位置與 protected 模式
 
 - **位置**：CLI 與 MCP 的設定、登入資料與專用瀏覽器 profile 都在本機 `~/.notebooklm-mcp-cli/`（`profiles/<名稱>/` 放登入資料，`chrome-profiles/` 放已登入 Google 的專用瀏覽器）。整個資料夾不放進 Google Drive、chezmoi、Git、LazyPack、Obsidian 或雲端備份，也不複製到別台電腦。
-- **兩種模式**：plain file 模式把 Cookie 存成可讀的 `profiles/<名稱>/cookies.json`（權限 `0600`；預設帳號另有根目錄 `auth.json` 鏡像，很舊的版本留下的 profile 裡也可能還有一份 `auth.json`）；protected 模式把 Cookie 加密成 `credentials.enc`，金鑰放 macOS 鑰匙圈，磁碟上沒有明文 Cookie。新帳號第一次 `nlm login` 會問要哪一種，或用 `--storage protected` 直接指定。
+- **兩種模式**：plain file 模式把 Cookie 存成可讀的 `profiles/<名稱>/cookies.json`（權限 `0600`；預設帳號另有根目錄 `auth.json` 鏡像，很舊的版本留下的 profile 裡也可能還有一份 `auth.json`）；protected 模式把 Cookie 加密成 `credentials.enc`，金鑰放 macOS 鑰匙圈，磁碟上沒有明文 Cookie。新帳號第一次 `nlm login` 會問要哪一種，或用 `--storage protected` 直接指定。只有在本人的終端機視窗裡才會問：從 SSH 或非互動的終端機登入新帳號時不會問，直接存成 plain file。
+- **protected 開不起來就停**：選了 protected、鑰匙圈卻鎖著或打不開時，新版會在開瀏覽器之前停下、什麼都不存，不再像以前那樣改存明文。請本人解鎖鑰匙圈，回到桌面重跑一次；Agent 不改用 `--storage file` 繞過，要不要改存明文由本人決定。
 - **protected 防不到的對象**：它擋的是備份、雲端同步資料夾或資料夾外流讓 Cookie 被讀走；同一個 Mac 使用者帳號底下跑的其他程式，仍然可以向鑰匙圈要金鑰，所以不要把它當成對抗本機惡意程式的防線。
-- **改模式要本人同意**：`nlm auth storage set protected|file` 會加密或解密並刪掉另一種格式的檔案，屬於改動既有認證，由本人決定後才跑；`nlm setup` 精靈裡的 Credential protection 選項做的是同一件事，規則相同。存了好幾個登入時，`set` 沒帶 `--profile` 和精靈都會跳出勾選清單；新版在一個都沒勾的情況下按 Enter，會直接改掉游標停著的那一個登入，不想改就按 Esc 離開。`NLM_AUTH_STORAGE` 環境變數會暫時強制儲存模式，只供測試，不寫進 shell 設定或三個 adapter 的 `env`；它和磁碟上的設定不一致時，`set` 與 `resolve` 會拒絕執行。`nlm auth storage resolve`（含 `--discard-inaccessible`、`--clear-marker`）、`nlm login --clear`、`nlm login profile delete` 會刪除登入資料或瀏覽器 profile，`nlm login profile rename` 在 plain file 模式會把整個登入資料夾連同專用瀏覽器 profile 搬到新名稱，改的是預設帳號時連設定檔也一起改（protected 模式的 profile 目前直接拒絕改名），這幾個 Agent 都不自行執行。
+- **改模式要本人同意**：`nlm auth storage set protected|file` 會加密或解密並刪掉另一種格式的檔案，屬於改動既有認證，由本人決定後才跑；`nlm setup` 精靈裡的 Credential protection 選項做的是同一件事，規則相同。存了好幾個登入時，`set` 沒帶 `--profile` 和精靈都會跳出勾選清單；新版在一個都沒勾的情況下按 Enter，會直接改掉游標停著的那一個登入，不想改就按 Esc 離開。`NLM_AUTH_STORAGE` 環境變數會暫時強制儲存模式，只供測試，不寫進 shell 設定或三個 adapter 的 `env`；它和磁碟上的設定不一致時，既有帳號重新登入、更新登入狀態、MCP 儲存登入，以及 `set` 與 `resolve` 都會被拒絕，拿掉這個變數才會恢復。`nlm auth storage resolve`（含 `--discard-inaccessible`、`--clear-marker`）、`nlm login --clear`、`nlm login profile delete` 會刪除登入資料或瀏覽器 profile，`nlm login profile rename` 在 plain file 模式會把整個登入資料夾連同專用瀏覽器 profile 搬到新名稱，改的是預設帳號時連設定檔也一起改（protected 模式的 profile 目前直接拒絕改名），這幾個 Agent 都不自行執行。
 - **protected 只能在已登入的桌面 session 用**：SSH 連線、開機後尚未登入、或沒有桌面的排程環境打不開鑰匙圈，`nlm auth refresh` 與 MCP 會失敗。要在無人值守的機器定期 refresh，先和本人確認：該帳號維持 plain file 模式（接受明文 Cookie 的風險），或只在登入桌面後才跑排程。
 - **鑰匙圈授權視窗**：`uv` 更新 Python、或 MCP 改由另一個 Python 執行檔啟動時，macOS 會跳一次鑰匙圈存取視窗，要輸入 Mac 登入密碼並按「永遠允許」。這一步只能由本人做，Agent 不代按、不輸入密碼；60 秒沒人回應會報「approve the Keychain popup and retry」（偵測到 SSH 連線時只等 10 秒），但那個視窗不會自己消失：本人回來後先關掉舊視窗，重跑一次 `nlm login --check`，再對新跳出的視窗輸入密碼並按「永遠允許」。每週自動更新後，建議本人在桌面手動跑一次 `nlm login --check` 把視窗處理掉，再讓排程接手。
 - **換電腦**：protected 的金鑰綁在原本那台電腦的鑰匙圈，複製過去的資料夾會被拒絕開啟；新電腦一律重新 `nlm login`。
@@ -99,6 +102,14 @@ MCP 的下載工具只會把檔案寫進單一下載資料夾（上游的安全�
 ```text
 NOTEBOOKLM_DOWNLOAD_DIR={{NOTEBOOKLM_OUTPUT}}
 ```
+
+### 共用契約：確認關卡與上傳檔案的位置
+
+- **MCP 會先停下來的動作**：上傳本機檔案（`source_add` 的 `source_type=file`）、開公開連結（`notebook_share_public`；拿到連結的人看得到整本筆記本和所有來源，只想分享單一成品也一樣；關掉不用確認）、邀請協作者（`notebook_share_invite`、`notebook_share_batch`）、一次對多本筆記本生成（`batch` 的 `studio`）、含生成步驟的 `pipeline`，沒帶 `confirm=true` 時只回傳 `confirmation_required` 和預覽，什麼都還沒做。單次生成與各種刪除本來就要 `confirm=true`。`pipeline` 不能放刪除筆記本的步驟，要蓋掉同名的既有 pipeline 得另外帶 `overwrite=true`。
+- **做法**：第一次不帶 `confirm`，把預覽裡的檔案路徑、分享對象或生成設定給本人看；本人同意後，用同樣的參數加上 `confirm=true` 再送一次，回傳 `success` 才算做了；本人剛才已經同意過同一個檔案或對象，而且預覽相符，就不必再問一次。`confirm` 是 Agent 自己填的，只能防手滑，不能代替本人同意，所以不預先帶上。
+- **`nlm` 指令沒有同樣的關卡**：`nlm source add --file`、`nlm share public`、`nlm share invite`、`nlm share batch`、`nlm batch studio`、`nlm pipeline run` 一執行就生效，不會問，也沒有 `--confirm` 這個參數。Agent 改用 CLI 時，要自己先問過本人才下指令。
+- **有些位置的檔案一律傳不上去**，MCP 與 CLI 都擋，看的是捷徑（symlink）解開後的真實路徑：路徑中有 `.claude`、`.codex`、`.gemini`、`.agents`、`.config`、`.local`、`.git`、`.github`、`.ssh`、`.aws` 這類隱藏資料夾，檔名是 `.env` 或 `.env.` 開頭，或位於系統資料夾、`~/.notebooklm-mcp-cli/`，會回 `Refusing to read …`。Agent 暫存區裡的草稿（例如 AntiGravity 的 `{{GEMINI_HOME}}/antigravity/brain/`）因此傳不上去，先存到專案資料夾再上傳；憑證和設定檔被擋是應該的，不要搬出來繞過。
+- 想把可上傳的範圍縮到指定資料夾，可以在三個 adapter 的 `env` 加 `NOTEBOOKLM_ALLOWED_FILE_DIRS`（macOS 用 `:` 分隔多個資料夾）；加了之後，MCP 只收清單裡的資料夾，其他一律拒絕（`nlm` 指令要在 shell 另外設才會生效）。這是選用設定，由本人決定。
 
 ### Codex adapter
 
@@ -138,7 +149,7 @@ claude mcp list
 }
 ```
 
-不用 `nlm setup add antigravity` 代替：它寫的是另一個檔 `{{GEMINI_HOME}}/antigravity/mcp_config.json`，寫入的項目沒有 `NOTEBOOKLM_DOWNLOAD_DIR`，而且只認得 `gemini-notebook-mcp`、`notebooklm-mcp`（以及 command 指向 `notebooklm-mcp` 的 `notebooklm`）這幾個名稱，自訂名稱的既有 server 會被當成沒設定而再加一份。`nlm setup add` 對其他客戶端同樣不設下載資料夾。若 `{{GEMINI_HOME}}/antigravity/mcp_config.json` 已經有 NotebookLM 項目，給它同樣的 `env`，讓兩份一致，不再新增第三份。
+不用 `nlm setup add antigravity` 代替：它寫的是另一個檔 `{{GEMINI_HOME}}/antigravity/mcp_config.json`，寫入的項目沒有 `NOTEBOOKLM_DOWNLOAD_DIR`，而且只認得 `gemini-notebook-mcp`、`notebooklm-mcp`（以及 command 指向 `notebooklm-mcp` 的 `notebooklm`）這幾個名稱，自訂名稱的既有 server 會被當成沒設定而再加一份。`nlm setup add` 對其他客戶端同樣不設下載資料夾。`nlm setup add gemini` 也不是給 AntiGravity 用的：上游已不支援 Gemini CLI，這個名稱現在只會印出 Gemini 桌面 App 的手動設定步驟。若 `{{GEMINI_HOME}}/antigravity/mcp_config.json` 已經有 NotebookLM 項目，給它同樣的 `env`，讓兩份一致，不再新增第三份。
 
 ## 可選：安裝 NotebookLM 內容製作 Skills
 
@@ -272,6 +283,7 @@ PROTECTED_FILES = ("credentials.enc",)
 PLAIN_FILES = ("cookies.json", "auth.json")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 INSTALL = "uv tool install --force --upgrade --python 3.12 notebooklm-mcp-cli"
+SAFE_VERSION = "0.21.2"  # below it: GHSA-q56g-hvqw-f948 and no MCP confirmation before uploads and sharing
 
 
 class Check:
@@ -461,7 +473,10 @@ def check_cli(ctx: Context) -> list:
                             f"取得本人同意後安裝：`{INSTALL}`（Item 07〈共用步驟：安裝〉）", 1))
         return checks
     version = _installed_version(Path(nlm), ctx)
-    if version:
+    if version and _older(version, SAFE_VERSION):
+        checks.append(Check("版本", WARN, f"notebooklm-mcp-cli {version} 有已公開的安全漏洞，要 {SAFE_VERSION} 以上",
+                            f"取得本人同意後更新：`{INSTALL}`，再重新開啟三個 Agent（開著的 MCP 還在跑舊版）", 4))
+    elif version:
         checks.append(Check("版本", OK, f"notebooklm-mcp-cli {version}（讀安裝資料，不連網查新版）"))
     else:
         checks.append(Check("版本", WARN, "看不出版本：可能不是用 uv tool 安裝",
@@ -475,6 +490,14 @@ def check_cli(ctx: Context) -> list:
         checks.append(Check("notebooklm-mcp", FAIL, "有 nlm 但找不到 notebooklm-mcp",
                             f"取得本人同意後重裝：`{INSTALL}`", 3))
     return checks
+
+
+def _older(version: str, floor: str) -> bool:
+    """True when `version` is below `floor`; a version it cannot read is not called old."""
+    numbers = re.match(r"\d+(?:\.\d+)*", version)
+    if not numbers:
+        return False
+    return [int(n) for n in numbers[0].split(".")] < [int(n) for n in floor.split(".")]
 
 
 def _installed_version(nlm: Path, ctx: Context):
@@ -774,7 +797,7 @@ cat > "{{SYNC_ROOT}}/skills/notebooklm-architecture/SKILL.md" <<'AGENT_LAZYPACK_
 name: notebooklm-architecture
 description: "觸發：NotebookLM／Gemini Notebook 控制提示、Soul／Body Framework、來源檔、YAML 設定。建立可重用的架構來源檔。"
 metadata:
-  last-updated: "2026-12-26"
+  last-updated: "2026-12-27"
 ---
 
 # NotebookLM Architecture
@@ -861,7 +884,7 @@ When creating NotebookLM framework sources for presentation analysis or presenta
 ## Saving And Delivering
 
 - Save the file in the current project's `100_Todo/drafts/<task>/`; for a NotebookLM download or when there is no project, use `~/Documents/NotebookLM/docs/`. Do not leave the only copy in an Agent sandbox.
-- The conversion steps below assume the content appears as a NotebookLM chat answer (its 儲存為記事 button). When an Agent produced the file outside NotebookLM, there is no such button: run the check with `--upload-copy` and tell the teacher to add each printed `UPLOAD_COPY` (`<file>_靈魂框架.txt`, `<file>_格式框架.txt`) as its own NotebookLM source, or to put that text into a Google Doc and add it from Drive. Do not upload the checked file itself: a Soul and a Body framework in one source cannot be ticked separately, and the text outside the markers would become part of the source. The Agent uploads or creates the Google Doc itself only when the user asks, through the `gemini-notebook-mcp` MCP or the local `google-workspace` MCP.
+- The conversion steps below assume the content appears as a NotebookLM chat answer (its 儲存為記事 button). When an Agent produced the file outside NotebookLM, there is no such button: run the check with `--upload-copy` and tell the teacher to add each printed `UPLOAD_COPY` (`<file>_靈魂框架.txt`, `<file>_格式框架.txt`) as its own NotebookLM source, or to put that text into a Google Doc and add it from Drive. Do not upload the checked file itself: a Soul and a Body framework in one source cannot be ticked separately, and the text outside the markers would become part of the source. The Agent uploads or creates the Google Doc itself only when the user asks, through the `gemini-notebook-mcp` MCP or the local `google-workspace` MCP. A file upload through the `gemini-notebook-mcp` MCP (`source_add` with `source_type=file`) first returns `confirmation_required` with the real path and uploads nothing; when that path is the `UPLOAD_COPY` the user asked for, repeat the call with `confirm=true`. Files under hidden folders such as `~/.claude` or `~/.gemini` are refused, so keep the copy in the project folder.
 - Chat prompts must stay short. NotebookLM's chat (web chat box, `nlm notebook query`, MCP `notebook_query`) rejects long prompts with `INVALID_ARGUMENT`; the cut-off follows token count, so treat 3,500 characters as the safe ceiling (measured on 2026-12-13: 6,000 characters of symbol-heavy Markdown was rejected, plain text of the same length passed). A framework is usually longer than that: never paste it into the chat as a control prompt or ask the chat to repeat it. Add it as a text source (貼上文字, a `.md`／`.txt` upload, MCP `source_add` with `source_type=text`, or `nlm source add <notebook-id> --text`／`--file`), then send a short chat instruction that names the source, such as 「請依來源〈<框架名稱>〉的規則回答」. `check_framework.py` prints a WARN for each framework over the ceiling; the WARN does not fail the check.
 - The YAML shape in `references/framework-spec.md` (`global_design_specification`, `slide_planning`) is what NotebookLM outputs under that Body Framework. It is not the `global_design`／`slides` style file that `presentation-workflow` lints and uploads.
 
@@ -2165,7 +2188,7 @@ cat > "{{SYNC_ROOT}}/skills/presentation-workflow/SKILL.md" <<'AGENT_LAZYPACK_PR
 name: presentation-workflow
 description: "觸發：簡報、規劃或健檢簡報、NotebookLM／Gemini Notebook 簡報、YAML 控制簡報風格、參考圖萃取風格；要產 .pptx／.html 時轉交 SOIL 簡報技能。"
 metadata:
-  last-updated: "2026-12-26"
+  last-updated: "2026-12-27"
 ---
 
 # Presentation Workflow
@@ -2247,12 +2270,12 @@ copies carry this lookup mechanism, never the private workflow or style library.
 
 - 先唯讀確認登入：`nlm login --check`。失效時要本人同意才跑一次可視的 `nlm login`，不讀取或要求貼出 Cookie（安裝與信任邊界見 LazyPack Item 07）。
 - 上傳前：確認來源沒有學生個資或不能外流的內容，並取得使用者同意把這些檔案送進 NotebookLM；生成會用掉額度。
-- NotebookLM 不收 `.yaml`／`.yml`。先跑 `python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages <N> --upload-copy`，只上傳它印出的 `UPLOAD_COPY`（絕對路徑，檔名是 `style_spec_<name>.yaml.txt`），提示詞裡寫這個來源檔名。改過 YAML 就重跑一次再上傳；工具每次上傳都新增一份同名來源，不會取代舊的，所以生成時用 `source_ids`（CLI `--source-ids`）只帶原始資料和新版那份，或經使用者同意後刪掉舊版（刪除救不回來）。
-- 有 `gemini-notebook-mcp` MCP 時：`source_add`（`source_type=file`、`file_path=<UPLOAD_COPY>`、`wait=true`）→ `studio_create`（`artifact_type=slide_deck`、`language=zh-TW`、`focus_prompt` 用 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈NotebookLM Usage Prompt〉；使用者同意設定後才帶 `confirm=true`；記下回傳的 `artifact_id`）→ `studio_status` 等那一份完成 → `download_artifact`（`artifact_type=slide_deck`、`artifact_id=<剛才那份>`、`output_path=slides/<name>.pdf`；要 PPTX 加 `slide_deck_format=pptx` 並改副檔名）。
-- 沒有 MCP 時用 `nlm` CLI：`nlm source add <notebook-id> --file <UPLOAD_COPY> --wait` → `nlm slides create <notebook-id> --language zh-TW --focus "<提示詞>" --confirm`（同樣要先取得同意；記下印出的 Artifact ID）→ `nlm studio status <notebook-id> --artifact-id <ID>` → `nlm download slide-deck <notebook-id> --id <ID> --format pdf --output ~/Documents/NotebookLM/slides/<name>.pdf`。
+- NotebookLM 不收 `.yaml`／`.yml`。先跑 `python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages <N> --upload-copy`，只上傳它印出的 `UPLOAD_COPY`（絕對路徑，檔名是 `style_spec_<name>.yaml.txt`），提示詞裡寫這個來源檔名。改過 YAML 就重跑一次再上傳；工具每次上傳都新增一份同名來源，不會取代舊的，所以生成時用 `source_ids`（CLI `--source-ids`）只帶原始資料和新版那份，或經使用者同意後刪掉舊版（刪除救不回來）。YAML 與 `UPLOAD_COPY` 要放在專案資料夾：`.claude`、`.codex`、`.gemini`、`.config` 這類隱藏資料夾裡的檔案，MCP 與 CLI 都拒絕上傳。
+- 有 `gemini-notebook-mcp` MCP 時：`source_add`（`source_type=file`、`file_path=<UPLOAD_COPY>`、`wait=true`）；第一次不帶 `confirm`，會回 `confirmation_required` 和實際路徑，這時還沒上傳。路徑就是使用者同意送出的那份，加 `confirm=true` 用同樣參數再送一次（不必重問），不是就停下來問；回傳 `success` 才往下，否則生成出來的簡報不會照 YAML → `studio_create`（`artifact_type=slide_deck`、`language=zh-TW`、`focus_prompt` 用 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈NotebookLM Usage Prompt〉；使用者同意設定後才帶 `confirm=true`；記下回傳的 `artifact_id`）→ `studio_status` 等那一份完成 → `download_artifact`（`artifact_type=slide_deck`、`artifact_id=<剛才那份>`、`output_path=slides/<name>.pdf`；要 PPTX 加 `slide_deck_format=pptx` 並改副檔名）。
+- 沒有 MCP 時用 `nlm` CLI：`nlm source add <notebook-id> --file <UPLOAD_COPY> --wait`（CLI 不會再問，一執行就上傳，先確認使用者同意過這份檔案）→ `nlm slides create <notebook-id> --language zh-TW --focus "<提示詞>" --confirm`（同樣要先取得同意；記下印出的 Artifact ID）→ `nlm studio status <notebook-id> --artifact-id <ID>` → `nlm download slide-deck <notebook-id> --id <ID> --format pdf --output ~/Documents/NotebookLM/slides/<name>.pdf`。
 - 下載一律帶 artifact ID：沒帶時工具拿第一份「已完成」的簡報，新的一份還在生成或失敗時，會不出聲地拿到舊版。
 - 只改幾頁時用逐頁修訂，不整份重生：MCP `studio_revise`（`artifact_id`、`slide_instructions=[{"slide": 2, "instruction": "…"}]`、使用者同意後才帶 `confirm=true`）；CLI `nlm slides revise <artifact-id> --slide '2 …' --slide '5 …' --confirm`。它會另做一份新簡報、原本那份保留，一樣用掉額度，所以要改的頁集中一次送。修訂時不參考來源，要換的字與數字直接寫進指令；完成後用新的 artifact ID 下載，沒改的頁也要看過。
-- 聊天提示要短：網頁聊天框、`nlm notebook query` 與 MCP `notebook_query` 的提示詞太長會被拒絕（`INVALID_ARGUMENT`）。以 3,500 字元為安全上限；超過時（整份 YAML、很多頁的逐頁修正回饋）把長內容存成 `.txt` 當來源加入（MCP `source_add` 的 `source_type=text`＋`text`＋`title`，或 `source_type=file`；CLI `nlm source add <notebook-id> --text "<內容>" --title <名稱>` 或 `--file`），聊天只送指名那個來源的短指令。要送的提示詞先存檔，用 `check_notebooklm_yaml.py … --chat-prompt <提示詞檔>` 量，超過、留著佔位字，或沒寫到上傳副本的檔名（寫成舊版檔名、少了 `.txt`、`<name>` 沒換也算；只指名 `revision_…txt` 這類別的來源不算）會印 WARN。實測數字見 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈Chat Prompt Length〉。
+- 聊天提示要短：網頁聊天框、`nlm notebook query` 與 MCP `notebook_query` 的提示詞太長會被拒絕（`INVALID_ARGUMENT`）。以 3,500 字元為安全上限；超過時（整份 YAML、很多頁的逐頁修正回饋）把長內容存成 `.txt` 當來源加入（MCP `source_add` 的 `source_type=text`＋`text`＋`title`，或 `source_type=file`，後者同樣要第二次帶 `confirm=true`；CLI `nlm source add <notebook-id> --text "<內容>" --title <名稱>` 或 `--file`），聊天只送指名那個來源的短指令。要送的提示詞先存檔，用 `check_notebooklm_yaml.py … --chat-prompt <提示詞檔>` 量，超過、留著佔位字，或沒寫到上傳副本的檔名（寫成舊版檔名、少了 `.txt`、`<name>` 沒換也算；只指名 `revision_…txt` 這類別的來源不算）會印 WARN。實測數字見 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈Chat Prompt Length〉。
 - 逐頁審圖用的頁圖直接下載，不必先拿 PDF 再轉：MCP `download_artifact`（`artifact_type=slide_deck`、`slide_deck_format=png` 或 `jpg`、`output_path=slides/<name>_pages`，只要幾頁加 `pages="1,4-5"`）；CLI `nlm download slide-deck <notebook-id> --format png --output ~/Documents/NotebookLM/slides/<name>_pages`（同樣可加 `--pages '1,4-5'`）。兩者都帶 artifact ID，每一版換新資料夾（例如 `<name>_r2_pages`），同一個資料夾重下會和上一版的頁混在一起。`output_path`／`--output` 給資料夾時，裡面是 `slide_01.png`、`slide_02.png`…；要省空間或給視覺模型看用 `jpg`。下載失敗或頁數不對時，退回下載 PDF 再照〈Presentation Analysis〉第 1 步轉圖。
 - 成品放 `~/Documents/NotebookLM/slides/`。MCP 的 `output_path` 是相對於 `NOTEBOOKLM_DOWNLOAD_DIR`；檔案跑到 `~/Downloads/gemini-notebook` 代表該 Agent 沒設這個變數，搬過去並提醒使用者補設定。
 

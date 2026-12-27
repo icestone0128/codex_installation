@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE.parent))
 import check_notebooklm as cn  # noqa: E402
 
 EMAIL = "someone.private@example.org"
-VERSION = "0.16.9"
+VERSION = "9.9.9"
 
 
 class FakeHome:
@@ -187,6 +187,19 @@ class CliChecks(Base):
         self.assertEqual(code, 1)
         self.assertIn("PATH", text)
         self.assertNotIn("[FAIL] nlm", text)
+
+    def test_a_version_with_a_published_hole_is_a_warning(self):
+        for version, old in (("0.16.9", True), ("0.21.1", True), ("0.21.2", False), ("0.21.10", False), ("1.0", False), ("dev", False)):
+            with self.subTest(version=version):
+                self.assertEqual(cn._older(version, cn.SAFE_VERSION), old)
+        self.fake.all_good()
+        site = next(self.fake.home.rglob("notebooklm_mcp_cli-*.dist-info"))
+        site.rename(site.with_name("notebooklm_mcp_cli-0.20.3.dist-info"))
+        code, text = run(self.fake)
+        self.assertEqual(code, 1)
+        self.assertIn("[WARN] 版本", text)
+        self.assertIn("要 0.21.2 以上", text)
+        self.assertIn("重新開啟三個 Agent", text.split("下一步：", 1)[1])
 
     def test_unknown_version_is_a_warning(self):
         self.fake.all_good()

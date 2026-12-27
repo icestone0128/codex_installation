@@ -58,6 +58,7 @@ PROTECTED_FILES = ("credentials.enc",)
 PLAIN_FILES = ("cookies.json", "auth.json")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 INSTALL = "uv tool install --force --upgrade --python 3.12 notebooklm-mcp-cli"
+SAFE_VERSION = "0.21.2"  # below it: GHSA-q56g-hvqw-f948 and no MCP confirmation before uploads and sharing
 
 
 class Check:
@@ -247,7 +248,10 @@ def check_cli(ctx: Context) -> list:
                             f"取得本人同意後安裝：`{INSTALL}`（Item 07〈共用步驟：安裝〉）", 1))
         return checks
     version = _installed_version(Path(nlm), ctx)
-    if version:
+    if version and _older(version, SAFE_VERSION):
+        checks.append(Check("版本", WARN, f"notebooklm-mcp-cli {version} 有已公開的安全漏洞，要 {SAFE_VERSION} 以上",
+                            f"取得本人同意後更新：`{INSTALL}`，再重新開啟三個 Agent（開著的 MCP 還在跑舊版）", 4))
+    elif version:
         checks.append(Check("版本", OK, f"notebooklm-mcp-cli {version}（讀安裝資料，不連網查新版）"))
     else:
         checks.append(Check("版本", WARN, "看不出版本：可能不是用 uv tool 安裝",
@@ -261,6 +265,14 @@ def check_cli(ctx: Context) -> list:
         checks.append(Check("notebooklm-mcp", FAIL, "有 nlm 但找不到 notebooklm-mcp",
                             f"取得本人同意後重裝：`{INSTALL}`", 3))
     return checks
+
+
+def _older(version: str, floor: str) -> bool:
+    """True when `version` is below `floor`; a version it cannot read is not called old."""
+    numbers = re.match(r"\d+(?:\.\d+)*", version)
+    if not numbers:
+        return False
+    return [int(n) for n in numbers[0].split(".")] < [int(n) for n in floor.split(".")]
 
 
 def _installed_version(nlm: Path, ctx: Context):

@@ -1257,7 +1257,7 @@ metadata:
 ### 共同的收尾：審查、全片、交付
 
 9. **審查循環**（[references/review-loop.md](references/review-loop.md)）：先 `hf check --json`，A 模式再看 `hf snapshot --review` 的三張審查圖（照共用 `hyperframes` 的 `references/review.md` 分 P0／P1／P2），用 draft 品質算全片，`sheet.py` 在每個子句（A）或每個轉場與副歌（B）截圖拼成 contact sheet，每一張都親眼看，對照檢查表與踩坑紀錄修正，修完重算重看，直到一輪都沒有問題；A 模式最後寫 `REVIEW.md`。B 模式超過 60 秒時，試片之外一定要算 draft 全片。畫面有算式、數字推導、幾何圖或函數圖時，同一輪逐鏡填 `checks/math_check.json`，`math_check.py stamp` 後 `verify` 要 `RESULT PASS`（必過，做法見 [references/math-visuals.md](references/math-visuals.md)〈交片前的數學檢查〉）。
-10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把 Studio 網址給使用者，再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log；0.9 版起 log 不再印 GSAP 與字型的內嵌訊息，改看抽查畫面確認動畫在動、字形正確。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間；有音效或配樂時加 `--beats <音效或拍點時間>`（`sfx_synth.py cues` 與 `audio_probe.py` 都會印 `check_render_beats=`），打開 `waveform.png` 確認尖峰落在橘線上。音效從哪裡來、先用哪個，見 [references/motion-design.md](references/motion-design.md)〈10. 聲音〉：點擊、彈出、轉場 whoosh 這類簡單音效先用本機合成的 `sfx_synth.py`。
+10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把印出來的 Studio 網址整條給使用者（帶 `hf_key`，一小時過期），再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log；0.9 版起 log 不再印 GSAP 與字型的內嵌訊息，改看抽查畫面確認動畫在動、字形正確。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間；有音效或配樂時加 `--beats <音效或拍點時間>`（`sfx_synth.py cues` 與 `audio_probe.py` 都會印 `check_render_beats=`），打開 `waveform.png` 確認尖峰落在橘線上。音效從哪裡來、先用哪個，見 [references/motion-design.md](references/motion-design.md)〈10. 聲音〉：點擊、彈出、轉場 whoosh 這類簡單音效先用本機合成的 `sfx_synth.py`。
 11. **唸錯字**（A）：整支片做完才發現某個字唸錯時，不要整句重錄；用 `fix_voice.py audition`／`apply` 換掉那一句並等比伸縮回原長度，見 [references/narration.md](references/narration.md)。
 12. **交付**：`01_Final_Output/` 放 MP4、SRT（A 用 `meta_srt.py` 從 `audio_meta.json` 產生；B 用 `lyrics_timeline.py srt`）與 `DELIVERY.md`。`DELIVERY.md` 分成「已渲染並檢查」與「仍需在其他環境完成」，列出實際用到的引擎與版本（含 TTS 實際引擎與 fallback 原因）、資料來源、哪些數字是宣稱或估算、和需求不一樣的地方、沒做的部分。範本在 [references/production-workflow.md](references/production-workflow.md)〈步驟 7〉。
 
@@ -4335,6 +4335,7 @@ hf preview --background .                             # 開 Studio 預覽，把�
 python3 "$SKILL/check_render.py" "$V/01_Final_Output/<影片名>.mp4" --loudness --transitions <各格開始時間> --times <要抽查的時間> --out-dir "$V/checks/final"
 ```
 
+- 給使用者的網址要整條照抄 `preview` 印出來的（帶 `hf_key`，一小時過期，2026-12-20 起）；少了 `hf_key` 會回 401，過期就用 `hf preview --status --json` 再拿一條。
 - `preview --background` 預設會在本機開瀏覽器；只想確認網址回 200（例如排程或測試）時加 `--no-open`，`--status` 看狀態、`--stop` 關掉。
 - render log 第一行是這次實際用的 HyperFrames 版本（`@latest` 在製作期間可能換版，驗收時一支片從 0.8.170 變成 0.8.188），`DELIVERY.md` 照 high 那份 log 寫。`-q high` 與上游的 `delivery` 是同一級。
 - **字型與 GSAP 要看畫面確認**：0.8 版的 log 會印 `Inlined CDN script`（GSAP）與 `Embedded local font file`，0.9.104 實測已經不印這兩行。現在改看抽查畫面：動畫有沒有動（`check_render.py` 的「畫面靜止」）、字形是不是源石黑體（放大一格看）。log 裡看到 HyperFrames 從 Google Fonts 抓 `EB Garamond`，是它替通用 `serif` 補的決定性字型，渲染時要連網，但不影響套色後的文字。

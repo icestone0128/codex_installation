@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.8"
-  last-updated: "2026-12-19"
+  version: "0.7.9"
+  last-updated: "2026-12-27"
 ---
 
 # Voice Reply
@@ -747,9 +747,12 @@ voice-reply --voice-gender female --out reply.mp3 --play "念出來並存檔"
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
      clients. Rerun the installer, then retry. `ConnectionClosedBeforeAudio` adds
-     `hint=edge-closed-before-audio-after-retries:...`: edge-tts already retried, and after
-     many lines in one day it is usually Microsoft's rate limit. A reply moves on by itself;
-     for a batch see the Edge-TTS rate-limit entry in `video-creation-automation`
+     `hint=edge-closed-before-audio-after-retries:...`: every try already failed. A short text is sent
+     four times, each with one more space inside, because Microsoft often keeps refusing an unchanged
+     text for a while; played directly, the stream and then the whole file each get four tries. A long
+     text keeps edge-tts's own retries. Two known causes: the rate limit after many lines in one day,
+     and since 2026-12-19 a male voice (`zh-TW-YunJheNeural`) that Microsoft closes at random while the
+     female one works. A reply moves on by itself; for a batch see the Edge-TTS rate-limit entry in `video-creation-automation`
      `references/gotchas.md`.
    - an ElevenLabs failure reason reads `elevenlabs-failed:<HTTP status>:<code>:<message>`.
      `402:paid_plan_required` means the free plan cannot use library voices such
@@ -1467,6 +1470,21 @@ Portable packaging:
 - Public install docs must use `{{CODEX_HOME}}`, `{{LOCAL_BIN}}`, and `{{SECRETS_DIR}}` style placeholders.
 - Do not publish the maintainer's real local paths.
 - Do not package generated audio files or personal voice samples.
+
+2026-12-27（每週更新的 Edge-TTS 檢查連兩週失敗，版本 0.7.9）：
+
+- 現象：微軟端對男聲 `zh-TW-YunJheNeural` 會在出聲前斷線（`ConnectionClosedBeforeAudio`），女聲同樣的
+  文字全過。同一段文字短時間內幾乎同成同敗，原樣重送沒有用；句子裡多一個空白就像換了一次機會。頭尾的
+  空白 edge-tts 會剪掉，送出去還是同一段。
+- 做法：`edge_takes` 每次多加一個空白再送，每個步驟最多四次、每次一個請求（存檔只有一個步驟；直接播放時串流失敗後還有整檔
+  那一步，最多八次）；字、聲音與引擎順序都不變。空白加在
+  原有的字間空格，沒有就加在最後一個中文標點前（夾在數字中間的不算：「3 ：30」會念成「三、三十」），兩者
+  都沒有才補一個句號。串流失敗後改寫整檔時，從下一種寫法接著試，不重送。已經出聲就不再試；其他錯誤照舊
+  直接換引擎。長文（會拆成好幾個請求的）不換寫法，只送一輪，由 edge-tts 自己重試被拒的那一段。
+- 量測（同一時段交錯送，各 48 次）：edge-tts 自己重送 31 次成功，換寫法 42 次成功，中位時間相同。一個步驟全部
+  失敗約 11 秒，和 edge-tts 自己重試三次一樣長。
+- 注意：edge-tts 的 `Communicate.texts` 是產生器，不能用 `len()` 判斷會拆成幾個請求，所以改看跳脫
+  `& < >` 之後的位元組數，超過 3000 算長文。
 AGENT_LAZYPACK_VOICE_REPLY_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
 
 # voice-reply/scripts/breeze_voice.py
@@ -3167,6 +3185,7 @@ import base64
 import codecs
 import errno
 import functools
+import html
 import importlib.metadata
 import io
 import ipaddress
@@ -4329,6 +4348,11 @@ def elevenlabs_error(prefix: str, exc: Exception, api_key: str | None = None) ->
     return f"{prefix}:{':'.join(parts)}"
 
 
+def closed_before_audio(exc: BaseException) -> bool:
+    """Microsoft closed the connection before the first sound. By name: old edge-tts has no such class."""
+    return any(cls.__name__ == "ConnectionClosedBeforeAudio" for cls in type(exc).__mro__)
+
+
 def edge_error(prefix: str, exc: Exception) -> str:
     """Edge failure reason plus the edge-tts version; Microsoft answers old clients with 403."""
     try:
@@ -4340,8 +4364,8 @@ def edge_error(prefix: str, exc: Exception) -> str:
         # named from the skill folder: the full path would put the user's folder (a cloud-drive account name)
         # into logs and reports (2026-12-19 review)
         message += " hint=edge-tts-may-be-outdated;upgrade-with:bash voice-reply/scripts/install_voice_reply.sh"
-    if any(cls.__name__ == "ConnectionClosedBeforeAudio" for cls in type(exc).__mro__):
-        # edge-tts already retried; its own explanation (busy voice or rate limit) is often cut off above.
+    if closed_before_audio(exc):
+        # already retried (edge_takes); edge-tts's explanation (busy voice or rate limit) is often cut off above.
         message += " hint=edge-closed-before-audio-after-retries:rate-limited-or-busy-voice"
     return message
 
@@ -5678,6 +5702,85 @@ def drama3_mlx_file(text: str, args: argparse.Namespace, entry: dict, label: str
             raw_path.unlink(missing_ok=True)
 
 
+# A text Edge refuses usually keeps failing for a while when it is sent again unchanged, while the same words
+# with a space added often go through at once: on 2026-12-27 the male voice gave 31 of 48 replies with
+# edge-tts's own retries of the same text and 42 of 48 respelled, at the same median time. Four tries of one
+# request each take as long (about 11 s when all fail) as the three edge-tts makes by itself.
+EDGE_TRIES = 4
+EDGE_RETRY_PAUSE = 0.2
+EDGE_ONE_REQUEST = 3000  # bytes after escaping & < >; edge-tts splits longer text (at 4096) into several requests
+
+
+def edge_spelling(text: str, extra: int) -> str:
+    """The same words with `extra` more spaces at one spot inside the text, where nothing is voiced.
+
+    edge-tts strips the ends, so a space there would send the same request. Spot: an existing space between
+    words, else before the last Chinese mark that is not inside a number (`3：30` and `1，200` are read as one
+    time or amount, `3 ：30` is not); a text with neither gets a full stop after the spaces.
+    """
+    if extra <= 0:
+        return text
+    spot = re.search(r"(?<=\S) +(?=\S)", text)
+    if spot:
+        return text[:spot.end()] + " " * extra + text[spot.end():]
+    marks = [m.start() for m in re.finditer(r"(?<=\S)[。！？；，、：](?!(?<=\d.)\d)", text)]
+    if marks:
+        return text[:marks[-1]] + " " * extra + text[marks[-1]:]
+    return text.rstrip() + " " * (extra - 1) + "。"
+
+
+async def edge_takes(edge_tts, text: str, args: argparse.Namespace):
+    """Yield a Communicate for each try; the caller stops at the first that works.
+
+    The whole-file step goes on from where a failed stream stopped, so it does not repeat its requests.
+    A text of several requests is sent once, unchanged: edge-tts then repeats only the part that failed, and
+    a space in one place would leave the other parts as they were.
+    """
+    if len(html.escape(text, quote=False).encode("utf-8")) > EDGE_ONE_REQUEST:
+        yield edge_tts.Communicate(text, args.voice, rate=args.rate, volume=args.volume, pitch=args.pitch), True
+        return
+    first = getattr(args, "edge_spellings_tried", 0)
+    for extra in range(first, first + EDGE_TRIES):
+        if extra > first:
+            await asyncio.sleep(EDGE_RETRY_PAUSE)
+        take = edge_tts.Communicate(
+            edge_spelling(text, extra),
+            args.voice,
+            rate=args.rate,
+            volume=args.volume,
+            pitch=args.pitch,
+        )
+        take.max_retries = 0
+        args.edge_spellings_tried = extra + 1
+        yield take, extra == first + EDGE_TRIES - 1
+
+
+async def edge_audio(edge_tts, text: str, args: argparse.Namespace):
+    """The audio chunks of the first try that gives sound. After the first chunk nothing is tried again."""
+    async for take, last in edge_takes(edge_tts, text, args):
+        heard = False
+        try:
+            async for chunk in take.stream():
+                if chunk.get("type") == "audio":
+                    heard = True
+                    yield chunk
+            return
+        except Exception as exc:
+            if heard or last or not closed_before_audio(exc):
+                raise
+
+
+async def edge_save(edge_tts, text: str, args: argparse.Namespace, path: Path) -> None:
+    """Save the first try that works to `path`; a failed one leaves nothing that is kept."""
+    async for take, last in edge_takes(edge_tts, text, args):
+        try:
+            await take.save(str(path))
+            return
+        except Exception as exc:
+            if last or not closed_before_audio(exc):
+                raise
+
+
 async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     player_cmd = find_stream_player()
     if not player_cmd:
@@ -5717,16 +5820,7 @@ async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return max(last_sent + playback_limit(sent / per_second) - time.perf_counter(), 0.1)
 
     try:
-        communicate = edge_tts.Communicate(
-            text,
-            args.voice,
-            rate=args.rate,
-            volume=args.volume,
-            pitch=args.pitch,
-        )
-        async for chunk in communicate.stream():
-            if chunk.get("type") != "audio":
-                continue
+        async for chunk in edge_audio(edge_tts, text, args):
             last_sent = time.perf_counter()
             if first_sound is None:
                 first_sound = last_sent - started
@@ -5840,14 +5934,7 @@ async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         out_path = (engine_temp(".voice-reply-edge-", ".mp3", real_folder(target_path)) if target_path
                     else engine_temp("voice-reply-", ".mp3"))
         needs_conversion = bool(target_path) and target_path.suffix.lower() not in {"", ".mp3"}
-        communicate = edge_tts.Communicate(
-            text,
-            args.voice,
-            rate=args.rate,
-            volume=args.volume,
-            pitch=args.pitch,
-        )
-        await communicate.save(str(out_path))
+        await edge_save(edge_tts, text, args, out_path)
         if target_path:
             if needs_conversion:
                 ffmpeg = shutil.which("ffmpeg")
@@ -6073,6 +6160,7 @@ async def speak(args: argparse.Namespace) -> int:
     passed on after the player was stopped (see play_queued)."""
     drop_queued_takes()
     reset_engines()
+    args.edge_spellings_tried = 0  # a second call with the same args starts from the text as written
     held = Recorder(sys.stdout, hold=not args.out and not args.dry_run and not is_listing(args))
     sys.stdout = held
     try:
@@ -6638,12 +6726,14 @@ differently there). test_verify_voice_delivery.py needs numpy.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import contextlib
 import errno
 import importlib.util
 import io
 import os
+import re
 import shutil
 import signal
 import stat
@@ -8749,6 +8839,157 @@ class EdgeHintTests(unittest.TestCase):
             self.skipTest("edge-tts is not installed for this Python")
         msg = vr.edge_error("edge-stream-failed", ConnectionClosedBeforeAudio("closed"))
         self.assertIn("hint=edge-closed-before-audio-after-retries", msg)
+
+
+class ConnectionClosedBeforeAudio(Exception):
+    """Named like edge-tts's own class, which voice_reply recognises by name."""
+
+
+def flaky_edge_tts(works, broken=ConnectionClosedBeforeAudio) -> types.ModuleType:
+    """edge_tts stand-in: only a text `works(text)` accepts gives audio. Records every text it was sent."""
+    module = types.ModuleType("edge_tts")
+    module.sent, module.takes = [], []
+
+    class Communicate:
+        def __init__(self, text, voice, **_kwargs) -> None:
+            self.text, self.max_retries = text, 2
+            self.texts = (part for part in [text])  # a generator in edge-tts 7.4.3: it has no len()
+            module.sent.append(text)
+            module.takes.append(self)
+
+        async def stream(self):
+            if not works(self.text):
+                raise broken("closed")
+            yield {"type": "SentenceBoundary"}
+            yield {"type": "audio", "data": b"ID3fake"}
+
+        async def save(self, path) -> None:
+            Path(path).write_bytes(b"part")
+            if not works(self.text):
+                raise broken("closed")
+            Path(path).write_bytes(b"ID3fake")
+
+    module.Communicate = Communicate
+    return module
+
+
+class EdgeRespellTests(unittest.TestCase):
+    """2026-12-27: a text Edge closes on is sent again with extra spaces, never with other words."""
+
+    def setUp(self) -> None:
+        patcher = mock.patch.object(vr, "EDGE_RETRY_PAUSE", 0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.args = argparse.Namespace(voice="zh-TW-YunJheNeural", rate="+0%", volume="+0%", pitch="+0Hz")
+
+    def collect(self, edge, text="下載完成。") -> list:
+        async def run():
+            return [chunk async for chunk in vr.edge_audio(edge, text, self.args)]
+        return asyncio.run(run())
+
+    def test_spellings_keep_every_word_and_differ_from_each_other(self) -> None:
+        for text in ("下載完成。", "找到兩個問題，都修好了。", "Hello Arry, done.", "早安，Arry。", "測試", "第一行\n第二行。", "Done"):
+            with self.subTest(text=text):
+                spelled = [vr.edge_spelling(text, n) for n in range(8)]
+                self.assertEqual(spelled[0], text)
+                self.assertEqual(len({s.strip() for s in spelled}), 8)  # edge-tts strips the ends
+                for one in spelled:
+                    self.assertEqual(re.sub(r"[ 。]", "", one), re.sub(r"[ 。]", "", text))
+        self.assertEqual(vr.edge_spelling("一。二。", 2), "一。二  。")
+        self.assertEqual(vr.edge_spelling("Hello Arry", 1), "Hello  Arry")
+        self.assertEqual(vr.edge_spelling("測試", 1), "測試。")
+        # a space inside a time or an amount is heard: 3 ：30 was read as "three, thirty" (2026-12-27)
+        self.assertEqual(vr.edge_spelling("下午3：30開會", 1), "下午3：30開會。")
+        self.assertEqual(vr.edge_spelling("共1，200元", 2), "共1，200元 。")
+        self.assertEqual(vr.edge_spelling("好，下午3：30開會", 1), "好 ，下午3：30開會")
+        self.assertEqual(vr.edge_spelling("第3，好", 1), "第3 ，好")
+
+    def test_a_working_text_is_sent_once_and_unchanged(self) -> None:
+        edge = flaky_edge_tts(lambda text: True)
+        self.assertEqual(len(self.collect(edge)), 1)
+        self.assertEqual(edge.sent, ["下載完成。"])
+
+    def test_a_closed_connection_is_tried_again_respelled(self) -> None:
+        edge = flaky_edge_tts(lambda text: "  " in text)
+        self.assertEqual([c["data"] for c in self.collect(edge)], [b"ID3fake"])
+        self.assertEqual(edge.sent, ["下載完成。", "下載完成 。", "下載完成  。"])
+        self.assertEqual({take.max_retries for take in edge.takes}, {0})  # one request per try
+
+    def test_a_long_text_is_sent_once_with_the_retries_of_edge_tts(self) -> None:
+        for text in ("很長的一段。" * 300, "a & b < c > " * 200):  # the second is long only after escaping
+            with self.subTest(text=text[:8]):
+                edge = flaky_edge_tts(lambda _text: False)
+                self.args.edge_spellings_tried = 0
+                with self.assertRaises(ConnectionClosedBeforeAudio):
+                    self.collect(edge, text)
+                self.assertEqual(edge.sent, [text])
+                self.assertEqual(edge.takes[0].max_retries, 2)
+
+    def test_the_same_args_start_over_on_the_next_call(self) -> None:
+        edge = flaky_edge_tts(lambda text: True)
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(sys.modules, {"edge_tts": edge}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(sys, "argv", ["voice-reply", "--engine", "edge", "--no-fallback", "--voice-gender",
+                                                 "male", "--out", str(Path(temp) / "take.mp3"), "下載完成。"]):
+                args = vr.parse_args()
+            for _ in range(3):
+                self.assertEqual(asyncio.run(vr.speak(args)), 0)
+        self.assertEqual(edge.sent, ["下載完成。"] * 3)
+
+    def test_the_installed_edge_tts_takes_the_same_settings(self) -> None:
+        try:
+            import edge_tts
+        except ImportError:
+            self.skipTest("edge-tts is not installed for this Python")
+
+        async def first():
+            async for take, _last in vr.edge_takes(edge_tts, "下載完成。", self.args):
+                return take
+        take = asyncio.run(first())
+        self.assertEqual(take.max_retries, 0)  # the attribute its stream() reads
+        whole = "很長的一段。" * 160
+        self.assertLess(len(whole.encode("utf-8")), vr.EDGE_ONE_REQUEST)
+        self.assertEqual(len(list(edge_tts.Communicate(whole, "zh-TW-YunJheNeural").texts)), 1)
+
+    def test_other_failures_and_a_break_after_sound_are_not_tried_again(self) -> None:
+        edge = flaky_edge_tts(lambda text: False, broken=RuntimeError)
+        with self.assertRaises(RuntimeError):
+            self.collect(edge)
+        self.assertEqual(len(edge.sent), 1)
+
+        edge = flaky_edge_tts(lambda text: True)
+
+        async def breaks(_self):
+            yield {"type": "audio", "data": b"half"}
+            raise ConnectionClosedBeforeAudio("second request")
+        edge.Communicate.stream = breaks
+        self.args.edge_spellings_tried = 0
+        with self.assertRaises(ConnectionClosedBeforeAudio):
+            self.collect(edge)
+        self.assertEqual(len(edge.sent), 1)  # half was heard: sending it again would say it twice
+
+    def test_the_file_step_goes_on_with_new_spellings_after_a_failed_stream(self) -> None:
+        edge = flaky_edge_tts(lambda text: text.count(" ") == vr.EDGE_TRIES + 1)
+        with self.assertRaises(ConnectionClosedBeforeAudio):
+            self.collect(edge)
+        self.assertEqual(len(edge.sent), vr.EDGE_TRIES)
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "take.mp3"
+            asyncio.run(vr.edge_save(edge, "下載完成。", self.args, target))
+            self.assertEqual(target.read_bytes(), b"ID3fake")
+        self.assertEqual(len(edge.sent), len(set(edge.sent)))  # no request was repeated
+        self.assertEqual(len(edge.sent), vr.EDGE_TRIES + 2)
+
+    def test_the_command_reports_the_failure_only_after_every_try(self) -> None:
+        edge = flaky_edge_tts(lambda text: False)
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(sys.modules, {"edge_tts": edge}):
+            target = Path(temp) / "take.mp3"
+            code, _out, err = run_cli("--engine", "edge", "--no-fallback", "--voice-gender", "male", "--out", str(target), "下載完成。")
+            self.assertEqual(code, 1)
+            self.assertFalse(target.exists())
+            self.assertEqual(os.listdir(temp), [])
+        self.assertIn("hint=edge-closed-before-audio-after-retries", err)
+        self.assertEqual(len(edge.sent), vr.EDGE_TRIES)
 
 
 class BreezeSpeakerBoostTests(unittest.TestCase):

@@ -1248,7 +1248,7 @@ This skill is built from [heygen-com/hyperframes](https://github.com/heygen-com/
 Copyright 2026 HeyGen, Inc., licensed under the Apache License 2.0. The license text
 is in `LICENSE`. Lines and files marked 本機 are local changes or local additions.
 
-Source checked: upstream commit `e22c576fc` (2026-12-20; the file lists below were
+Source checked: upstream commit `492afc214` (2026-12-27; the file lists below were
 first taken at `4ea027eb2`, 2026-11-28, and each later check is logged under
 〈Local changes to current upstream files〉). Retired adapter pages were
 taken from the parent of upstream commit `688229314` (2026-10-21), the last commit that
@@ -1441,6 +1441,13 @@ from `runtimes.md`.
   full-frame flash at 0.9 opacity left without `immediateRender: false` is also caught by
   `check --json` (`canvas_covered`, `text_occluded`, `first_frame_empty`, exit 1); partial or fainter
   covers were not tried, so the snapshot stays the check.
+- 2026-12-27 (upstream `492afc214`): byte-identical to upstream again: `references/motion.md` (an optional
+  softer hard cut for footage), `references/overlays.md` (`timeline_track_too_dense` is now an info note)
+  and `scripts/bake-basemap.mjs`. Merged three-way: `references/captions.md` (a host with `data-track-kind="captions"` is
+  exempt from `line_unread`) and `SKILL.md` contract 11 (a blur that lasts only through a transition may be a CSS filter).
+  Local files updated to match: `references/video-spec-handoff.md` (the density note) and
+  `references/website/step-6-validate.md` (the Studio link is copied whole, with its `hf_key`). Upstream now runs `usage`
+  only when the person asks, which is what this setup already did.
 
 ## Merged former local skills
 
@@ -1520,7 +1527,7 @@ description: "觸發：做、改、加動畫或算圖任何 HyperFrames 影片�
 
 **Running the CLI（本機）：** every `npx hyperframes <command>` here means `node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" <command>` run in the project ([rules](references/plugin-installation.md)). The launcher starts npm from the home folder, so a received project's `package.json`, `node_modules` or `.npmrc` cannot swap the CLI.
 
-**No usage beacon（本機）：** upstream runs `npx hyperframes events --skill=hyperframes` and `usage --json` here; this setup runs neither. `HYPERFRAMES_NO_TELEMETRY=1` and `HYPERFRAMES_SKIP_SKILLS=1` are global shell variables (`hyperframes-cli`〈本機設定〉). Upstream also asks the person once whether `usage` may read their coding tool's sign-in file; since no video step runs `usage` here, never ask that question or pass `--allow` on your own. Only when the person asks for their plan usage by name, follow `hyperframes-cli` `references/upgrade-info-misc.md`〈Remaining harness usage〉.
+**No usage beacon（本機）：** upstream runs `npx hyperframes events --skill=hyperframes` here; this setup does not, and runs `usage` only when the person asks (upstream too since 2026-12-23). `HYPERFRAMES_NO_TELEMETRY=1` and `HYPERFRAMES_SKIP_SKILLS=1` are global shell variables (`hyperframes-cli`〈本機設定〉). An agent's first `usage` run asks whether it may read the coding tool's sign-in file; no video step runs `usage`, so never raise that question or pass `--allow` on your own. Only when the person asks for their plan usage by name, follow `hyperframes-cli` `references/upgrade-info-misc.md`〈Remaining harness usage〉.
 
 # HyperFrames
 
@@ -1557,7 +1564,7 @@ Build what was asked: no voiceover or captions and no new aspect ratio unless th
 8. Every `<audio>` has an `id` or it is left out of the mix. No `crossorigin` on media. Time the `<video>`, never its wrapper.
 9. Only the bundled fonts (`references/format.md`) resolve by name; any other family needs `@font-face` to a file in `assets/fonts/`. Chinese text always ships its font file there（本機, `references/format.md`〈Fonts〉）.
 10. Asset paths: `assets/...` (no leading `/`), in sub-compositions too. 本機：檔案本身要放在專案裡，不要用指向專案外的 symlink：不是這台電腦用 `init` 建的專案（複本、別人給的、較舊的專案）算圖時會略過它，`lint` 與 `snapshot` 都看不出來（`hyperframes-cli` `references/preview-render.md`〈Files from outside the project folder〉）。
-11. Grades, grain, blur and vignettes on footage go through `npx hyperframes media-treatment` (`references/media-local.md`), never CSS filters.
+11. Grades, grain, blur and vignettes on footage go through `npx hyperframes media-treatment` (`references/media-local.md`), never CSS filters. A blur that only lasts through a transition may be a CSS filter on the wrapper (HDR renders drop it).
 12. A scene file puts its styles, markup and scripts inside `<template>` and styles its root as `#root`. Intended overflow or overlap: `data-layout-allow-overflow`, `data-layout-allow-overlap`.
 
 ## Keep it editable
@@ -52388,7 +52395,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/captions.md" <<'AGENT_LAZYPAC
 
 ## Structure
 
-- One sub-composition host with `data-track-kind="captions"` holds every caption group, so Studio shows them on one captions track.
+- One sub-composition host with `data-track-kind="captions"` holds every caption group, so Studio shows them on one captions track and `check` does not time its lines against the reading floor (`line_unread`), as speech sets their length.
 - Ready-made styles: `npx hyperframes catalog --tag caption-style --json`. An installed one is source you can restyle.
 
 ## Groups
@@ -54382,6 +54389,11 @@ Measured frame by frame from the official HyperFrames launch films. These are de
 - **Exits** are 40-50% shorter than their entrances. **Overlap**: the next element starts when the previous is 30-50% done; fully sequential looks robotic, all at once looks cheap. **Stagger**: letters a frame apart, words 60-120 ms, list items 40-80 ms.
 - **Beat grid**: frames per beat = fps × 60 / BPM; compute each beat from its index and round it, never add a rounded beat repeatedly (at 128 BPM and 30 fps that drifts 2 frames in 32 beats). Cut on the beat, change the layout on the bar.
 - **Cuts**: cut at the fastest frame of a move, with matching direction and speed on both sides. A click into a new screen is a match cut on the click's rebound; the new screen comes in slightly large and settles.
+  - Optional softer hard cut between two shots of footage: a style choice, not from the launch films, whose zoom reverses
+    across the cut on purpose. On the shots' wrappers (blur sizes at 1080p; scale them with the frame), the outgoing shot
+    goes to scale 1.04 and `blur(15px)` over its last 0.18 s (`power2.in`), then the incoming one starts at scale 1.075 and
+    `blur(10px)` and settles sharp at 1 in 0.5 s (`expo.out`). An HDR render drops the blur from HDR clips, and iPhone
+    footage is often HDR: render with `--sdr` to keep it.
 - **Titles**: a landed title is dead still; the motion moves to the next element, the camera or the world behind. Vary the entrance within a film, never a fade and slide-up for each:
   - per word: `blur(6px)` → 0 and opacity 0 → 1 in 0.13 s, 0.067 s apart, no translate;
   - per word from light grey to ink, 0.07–0.1 s apart, no position change;
@@ -54602,7 +54614,7 @@ Picture-in-picture, 28 px from the edges (bottom-right: y = H − h − 28):
 
 - Lower-third, overlay and picture-in-picture scenes need a transparent root, or they hide the speaker.
 - Glass over bright footage goes white on white: put a dark scrim behind it (about `rgba(0,0,0,.55)` fading out from the top, `.72` at the bottom) and a dark glass base such as `rgba(15,16,22,.78)` with `backdrop-filter: blur(22px)`.
-- More than 3 timed elements in one file warns `timeline_track_too_dense`, whatever their lanes: give each chapter its own sub-composition.
+- More than 3 timed elements in one file, whatever their lanes, gets an info note, `timeline_track_too_dense`. It is about readability, not a fault to fix; a sub-composition per chapter clears it.
 - Footage with keyframes more than about 1 s apart freezes on seek: re-encode with `-g <fps>`.
 
 Text behind the speaker (a caption between the footage and a cutout of the person): `captions.md`.
@@ -56286,7 +56298,7 @@ The eleven `media.*` names are layouts from `components-catalog.md`〈實拍與�
 - **Framing.** Canvas-sized with `object-fit: contain`, which keeps the spec's default of the whole source in frame. Fill the rest with a ground colour from the theme, or with a second muted copy of the same clip behind it at the same `data-start`, `data-media-start` and `data-playback-rate`, enlarged and blurred through `npx hyperframes media-treatment` (blur, never a CSS filter: contract 11). Point that copy at a smaller copy of the file (`ffmpeg -i in.mp4 -vf "scale='trunc(iw/8)*2':-2" -an -g <fps> fill.mp4`; the width stays even, where `iw/4` stops a 1366-wide source with exit 187): the same `src` at the same `data-start` and `data-duration` warns `duplicate_media_discovery_risk`, because lint compares only tag, `src`, `data-start` and `data-duration`. Both forms rendered the same; the small copy keeps the check clean and decodes faster under the blur. `object-fit: cover` or a crop only where the spec says the person asked.
 - **Look.** Grades, darkening and grain go through `media-treatment` (`references/media-local.md`〈Grade and style footage and images〉).
 - **Seeking.** Footage with keyframes more than about 1 s apart freezes on seek: re-encode with `-g <fps>` first (`references/overlays.md`〈Pitfalls〉).
-- **Too many clips in one file.** More than 3 timed elements in one file warns `timeline_track_too_dense`, whatever their lanes (`references/overlays.md`〈Pitfalls〉). Lint counts every element with `data-start` except `<video>`, `<audio>`, caption cues (a class or id that is exactly `caption` or `subtitle`, `caption-` + `group`/`word`/`line`/`block`/`cue`/`text`, `subtitle-` + `group`/`line`/`cue`/`text`, with `_` also in place of `-`, or any name starting `cg-`; `caption-wrapper` and other names do count) and scene hosts: those are not counted (CLI source read on 2026-12-19), so photos, text and shapes are what fill the three. A `media.photo-sequence` of several photos or a `media.footage-callout` with several callouts reaches that quickly. Split the Scene into several sub-compositions of at most three timed elements each, mounted from the root back to back so their hosts' `data-start` and `data-duration` together cover the Scene's time, and put the callouts in an overlay sub-composition with a transparent root on the next lane above the footage (`references/format.md`〈Lanes〉, `references/overlays.md`〈Pitfalls〉); where a split would break one continuous move, keep it and list the warning as weighed in the handoff.
+- **Too many clips in one file.** More than 3 timed elements in one file gets an info note, `timeline_track_too_dense` (a warning until 2026-12-24; about readability, not a fault; `lint` lists it only with `--verbose`, `check --json` always), whatever their lanes (`references/overlays.md`〈Pitfalls〉). Lint counts every element with `data-start` except `<video>`, `<audio>`, caption cues (a class or id that is exactly `caption` or `subtitle`, `caption-` + `group`/`word`/`line`/`block`/`cue`/`text`, `subtitle-` + `group`/`line`/`cue`/`text`, with `_` also in place of `-`, or any name starting `cg-`; `caption-wrapper` and other names do count) and scene hosts: those are not counted (CLI source read on 2026-12-19), so photos, text and shapes are what fill the three. A `media.photo-sequence` of several photos or a `media.footage-callout` with several callouts reaches that quickly. Split the Scene into several sub-compositions of at most three timed elements each, mounted from the root back to back so their hosts' `data-start` and `data-duration` together cover the Scene's time, and put the callouts in an overlay sub-composition with a transparent root on the next lane above the footage (`references/format.md`〈Lanes〉, `references/overlays.md`〈Pitfalls〉); where a split would break one continuous move, keep it and list the note as weighed in the handoff.
 - **Missing files.** A path the spec marks as still to search or 入出點渲染前選 is not on disk yet: download only through the route `TOOL_EVALUATION.md` selected and after the person agreed, pick the in and out to the Scene's length and speed, and write the source seconds back into 素材依賴.
 
 | Component | How to build it |
@@ -56294,7 +56306,7 @@ The eleven `media.*` names are layouts from `components-catalog.md`〈實拍與�
 | `media.footage-clip` | One `<video>` per segment; up to four segments back to back on one lane inside the Scene, each with its own `data-media-start`. With the sound detached, each segment is a muted `<video>` and its `<audio>` with the same four timing attributes and a `data-link` of their own (`lk-1`, `lk-2`, …); every piece keeps the source's single `data-sync-origin`. `npx hyperframes timeline split <ref> <t>` cuts only the element named. `t` is in seconds of the composition the clip sits in, not of the film: in a Scene file that is film time minus the host's `data-start`, and it can be no larger than the host's `data-duration` (with the host at `data-start="2"` and `#v1` a 4 s clip from the Scene's 0 s, `split '#v1' 3` cut at film 5 s, while `5` was refused as outside the clip; past the host's length the refusal says outside the composition duration instead). Run it with `--plan --json` first and check the new piece's `absStart`, its film time. The split leaves both halves on the old `data-link`: split the `<video>` and its `<audio>` at the same time, then give each later pair a new link id, or lint warns `linked_clips_out_of_sync`. A voice on its own splits the same way, `data-start` and `data-media-start` moving together. Measured across two seams: the sound matched the source to the sample and the picture ran on frame by frame. |
 | `media.photo-still` | One `<img>` with an explicit `data-duration` (an `<img>` without one lasts 3 s). Push or pan by tweening `scale` and `x`/`y` on an untimed wrapper `<div>` around the `<img>` (an `<img>` holds no children), styled `position: absolute; inset: 0` so it fills the frame. A static wrapper around an absolutely placed `<img>` has no height: the push then grows down from the top edge, and with `overflow: hidden` on that wrapper the photo disappears (both measured, at the shot's first and last second). Push only on that wrapper, never on the timed element and never two transform tweens on one element (`references/motion-principles.md`). A calm push is about 1.0 → 1.08 over the shot (`references/film.md`). Start the crop wide enough that faces and heads stay in frame for the whole move (`references/local-workflows.md`). |
 | `media.photo-sequence` | One `<img>` clip per photo, consecutive `data-start` values. To cut on the music: `npx hyperframes beats <music file> --json` prints `beatTimes`. Run on the project instead (the music `<audio>` in `index.html`, marked `data-timeline-role="music"`), `beats` writes `beats/<src>.json` with the times under `beats[].time` (Studio draws them as its beat grid), and its `--json` holds only the count, bpm and that path, no times. Both give seconds in the music file, not scene time: shift them by where and how fast the music clip plays and by every host above the photo (once the Scene is split into parts of three photos, each part counts from its own host); the full conversion is in `hyperframes-cli/references/beats.md`. Measured: every cut showed on the first frame at or after its beat, within one frame of the kick. Mixed aspect ratios: `contain` plus the fill above. |
-| `media.photo-grid` | One `<img>` per cell inside a layout wrapper; size each cell to its photo's aspect or use `contain`. `cover` crops (`references/overlays.md`), so only with the person's recorded yes. Stagger entrances on the wrappers. The cells share the Scene's slot, so leave their `<img>`s untimed (no `class="clip"`; the host times the Scene): four timed `<img>`s in one file warn `timeline_track_too_dense`, and a grid cannot be split in time. |
+| `media.photo-grid` | One `<img>` per cell inside a layout wrapper; size each cell to its photo's aspect or use `contain`. `cover` crops (`references/overlays.md`), so only with the person's recorded yes. Stagger entrances on the wrappers. The cells share the Scene's slot, so leave their `<img>`s untimed (no `class="clip"`; the host times the Scene): four timed `<img>`s in one file get the `timeline_track_too_dense` note, and a grid cannot be split in time. |
 | `media.before-after` | The two media at the same size and position, the "after" above; reveal it by tweening `clip-path` or a mask on an inner wrapper (source time is untouched). Two videos share `data-start` and keep their own `data-media-start`. Labels are text faded in on the Scene's timeline. With two photos, two timed labels bring the file to four timed elements and `timeline_track_too_dense`, so leave the labels untimed there; with two videos they do not, because `<video>` is not counted. |
 | `media.pip` | The main source full frame; the speaker in the picture-in-picture rectangle for that canvas and source aspect, 28 px from the edges (`references/overlays.md`〈Where the video sits〉), sized to the speaker clip's aspect. Move or resize it only with transforms on a wrapper, in a gap between cards. As an overlay sub-composition its root is transparent. The voice usually comes from the speaker clip (`data-has-audio="true"`); the main source is `muted` unless the spec keeps its sound. |
 | `media.speaker-cutout` | `npx hyperframes remove-background <in> -o cutout.webm` (local, `references/remove-background.md`), placed over the new background; `--quality best` when it sits over its own source; text behind the person with `--background-output plate.webm`, both clips at the same `data-start` and `data-media-start`. Fade it through an untimed wrapper (the runtime forces `opacity: 1` on a timed clip). The cutout has no sound (`ffprobe` lists one VP9 stream), so its `<video>` is `muted` and the voice comes from an `<audio>` whose `src` is the original file, with the cutout's `data-start`, `data-duration`, `data-media-start` and `data-playback-rate` (as for linked clips); an `<audio>` of an `.mp4` plays that file's sound. Without the rate the voice drifts: with the cutout at 0.5×, a mark at source 1.0 s was heard at 1.0 s instead of 2.0 s. Not for cartoon or drawn characters (`references/remove-background.md`〈Cartoons and leftovers（本機）〉). |
@@ -59788,13 +59800,13 @@ Always start the preview so the user can see and scrub through the project:
 npx hyperframes preview --background
 ```
 
-Check the URL answers HTTP 200 and keep the server running for the review; stop it later with `npx hyperframes preview --stop`. The Studio URL is the deliverable. In your final response, always include it:
+Check the printed URL (with its `hf_key`; without it the answer is 401) returns HTTP 200 and keep the server running for the review; stop it later with `npx hyperframes preview --stop`. The Studio URL is the deliverable. In your final response, always include it:
 
 ```text
-http://localhost:<port>/#project/<project-name>
+http://localhost:<port>/?hf_key=<code>#project/<project-name>
 ```
 
-Use the actual port and project name from the preview command output. Do NOT present `index.html` as the project link — that's the source file. The user-facing project is the running Studio preview.
+Copy the URL exactly as the preview command printed it: the `hf_key` code lets the browser in and expires after an hour (`npx hyperframes preview --status --json` prints a fresh one). Do NOT present `index.html` as the project link — that's the source file. The user-facing project is the running Studio preview.
 
 ### Honest disclosure — REQUIRED in your final summary
 
@@ -60368,7 +60380,7 @@ try {
   if (status === 0) console.log(`[${NAME}] encoded → ${mp4}`);
   else
     console.warn(
-      `[${NAME}] ffmpeg unavailable (status ${status}) — encode manually:\n  ffmpeg -y -framerate ${FPS} -i ${pat} -c:v libx264 -pix_fmt yuv420p -g 1 -crf 16 -movflags +faststart ${mp4}`,
+      `[${NAME}] ffmpeg unavailable (status ${status}): encode the frames ${pat} to ${mp4} manually:\n  ffmpeg -y -framerate ${FPS} -i <frames> -c:v libx264 -pix_fmt yuv420p -g 1 -crf 16 -movflags +faststart <mp4>`,
     );
   if (coords) {
     replaceFile(join(OUT, NAME + "-coords.json"), JSON.stringify(coords));
@@ -61100,7 +61112,7 @@ test("the installed CLI still knows the names the docs use", (t) => {
       assert.ok(source.includes(name), `CLI ${cli.version} still has ${name}`);
     }
   }
-  // cloud.md's 本機 note names the direct-upload limit per CLI version (upstream's text still says 200 MB)
+  // cloud.md's 本機 note names the direct-upload limit per CLI version (upstream's text says about 3 GB)
   const limit = /DIRECT_UPLOAD_LIMIT_BYTES\s*=\s*([^;,\n]+)/.exec(source)?.[1]?.trim();
   if (limit !== undefined) {
     // only products and powers of plain integers, e.g. `2 ** 31`, `3 * 2 ** 30`, `2 * 1024 * 1024 * 1024`
@@ -64455,7 +64467,7 @@ Everything in this skill except the lines marked 本機 comes from
 `skills/hyperframes-cli/`, Copyright 2026 HeyGen, Inc., licensed under the Apache
 License 2.0. The license text is in `LICENSE`.
 
-Source checked: upstream commit `e22c576fc` (2026-12-20; first taken at `4ea027eb2`,
+Source checked: upstream commit `492afc214` (2026-12-27; first taken at `4ea027eb2`,
 2026-11-28, later checks listed below). CLI help and source checked against the published
 release the launcher resolved on 2026-12-20.
 
@@ -64546,6 +64558,19 @@ release the launcher resolved on 2026-12-20.
   can also be `partial_zip`; the other `archive` fields. Both the CLI source and a `--dry-run --json`
   run that day agree. `references/init-and-scaffold.md`: the generated `AGENTS.md` now lists
   `/agent-wrapped` too, and the short local replacement points Wrapped films to the shared skill.
+- 2026-12-27 (upstream `492afc214`): merged three-way, local changes kept: `SKILL.md` and
+  `references/preview-render.md` (`render --background`; the Studio link now carries an `hf_key` that
+  expires after an hour), `references/cloud.md` and `references/conventions.md` (upload limit about 3 GB,
+  so the 本機 note no longer corrects a 200 MB figure), `references/lint-validate-inspect.md`
+  (`audio_source_rejected`, `audio_clip_silent`), `references/upgrade-info-misc.md` (`usage` only when
+  the person asks; the consent answer is per coding tool, so the 本機 paragraph no longer says one
+  `--allow` covers all three; telemetry text). `references/feedback.md` stays local and now says who can
+  read a comment. Local additions, measured that day in scratch projects: the `render --background`
+  launcher returns 0 after 3 seconds even when the render fails later, so the log and the output file
+  decide; the Studio address without its `hf_key` answers 401; `timeline trim --start` in that day's release moves or
+  shortens the clip without advancing its media, so `SKILL.md` gives `timeline delete` with a range instead
+  (upstream `fc57e1554` fixes it in a later release: drop the note once it is out). Not taken: the reworded launcher line in
+  the five `SKILL.md` files (upstream packages each skill alone; here the relative link resolves).
 
 ## Added from a retired local skill
 
@@ -64609,7 +64634,7 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 1. Write, then `npx hyperframes lint` after the first pass and after structural changes.
 2. `npx hyperframes check --json` and fix every error. While a lint error remains the layout and contrast audits don't run; "0 samples" means nothing was checked. Contrast failures carry a `suggestedColor`. A finding at a single sample (an entrance in flight) is info; a 3 s+ video with no visible change fails `sweep_static`.
 3. `npx hyperframes snapshot` and read the PNGs (under `.hyperframes/artifacts/snapshots/`, a new folder each run): that is how you see the video. With sub-compositions, snapshot a midpoint of every scene; tiny unstyled content or a missing hero is a mount defect (`../hyperframes/references/format.md`). When a workflow expects a fixed path, pass `-o <folder>`.
-4. `npx hyperframes preview --background`, check the URL answers 200, give the person the project URL and wait, unless they asked for the file or for no stops. It opens Studio the first time for a folder, then leaves the browser alone: say the changes are live at that link. 本機：無人值守或排程中加 `--no-open`，不在使用者桌面開瀏覽器。Passing checks alone is not a reason to render.
+4. `npx hyperframes preview --background`, check the printed `studioUrl` answers 200, give the person that whole URL (it carries an `hf_key` that expires after an hour; without it the server answers 401) and wait, unless they asked for the file or for no stops. It opens Studio the first time for a folder, then leaves the browser alone: say the changes are live at that link. 本機：無人值守或排程中加 `--no-open`，不在使用者桌面開瀏覽器。Passing checks alone is not a reason to render.
 5. Time to render (step 4): `npx hyperframes render --quality looks -o out.mp4` (`draft` while iterating, `delivery` for the final). Confirm the file is non-empty and `ffprobe` reports the root `data-duration` and the project's `data-width`/`data-height`, then look at decoded frames. 本機：stderr 出現 `This project is not one you made on this machine` 時，成片少了它列出的專案外檔案（結束碼仍是 0），把檔案搬進專案再算（`references/preview-render.md`〈Files from outside the project folder〉）。
 
 "This element" or the current selection: `npx hyperframes preview --context --json --context-fields selection`; `no-selection` means ask them to click it.
@@ -64624,6 +64649,7 @@ These are the edits Studio itself makes, so the result stays in Studio's shape.
 
 - `timeline --json` lists clips with absolute `absStart`/`absEnd`, owning `file` and the `#id` ref the edit commands take (`timeline ids` stamps missing ids).
 - `timeline move|trim|split|set|duplicate|delete <ref> … --plan --json` previews one edit; run it again without `--plan`. `--start`, `--end`, `--duration` set one edge or the length.
+- 本機 (2026-12-27, measured on that day's release): `trim --start` does not cut a clip's head. Alone it moves the whole clip later, and with `--end` it shortens the slot; either way the media still plays from its old in-point, with `ok: true`. To drop the first second use `timeline delete <ref> --start <clip start> --end <new start>`: what is left keeps its place and gets the right `data-media-start`, under a new id (`#take` became `#take-2`, so repoint tweens and links). Upstream fixed `trim --start` on 2026-12-26 for a later release; `--plan --json` shows which one you have (`mediaStart` in `after`).
 - 本機 (2026-12-19, measured): times are in seconds of the composition the clip sits in. For a clip inside a Scene file that is film time minus the host's `data-start`, capped at the host's `data-duration`; `--plan --json` shows the resulting `absStart` in film time.
 - An edit is refused when the clip would overlap a neighbour (`--overwrite`, or move the neighbour first) or end past its composition: raise the root's `data-duration` first. No command changes `data-duration`.
 - Several edits at once: a JSON file such as `[{"verb": "move", "ref": "#outro", "time": "9"}]`, then `timeline apply plan.json --json`. Each run prints a `receipt`; save it and `timeline undo receipt.json` reverts it.
@@ -64645,7 +64671,7 @@ Every write is kept and can be undone. At the start of a turn, `npx hyperframes 
 
 There is no `--width`/`--height`: render the composition's own size (or a `--resolution` preset of the same aspect) and scale a copy with ffmpeg when a smaller file is needed.
 
-A 30 s film renders in a minute or two: run it in the foreground. Detach only a render longer than your tool's timeout (`HYPERFRAMES_RENDER_DETACHED=1`, its own group, output to a log) and wait with `until grep -qE 'Render (complete|failed)' render.log; do sleep 5; done`, never `pgrep -f`, which matches its own loop and waits until the tool times out.
+A 30 s film renders in a minute or two: run it in the foreground. When a render outlasts your tool's timeout, add `--background` (prints pid, output, log, stop command) and wait with `while kill -0 <pid> 2>/dev/null; do sleep 5; done; tail -n 20 <log>`, never `pgrep -f`, which matches its own loop and waits until the tool times out. 本機（2026-12-27 實測）：`--background` 只等 3 秒就回來，回 0 只代表「啟動了」。之後才失敗的算圖，啟動指令照樣是 0、也沒有成品，所以行程結束後一定要看 log 結尾，並用 `ffprobe` 確認這一次的輸出檔存在、長度正確；「It leaves out …」那類警告也只在 log 裡。
 
 Upstream asks for one `feedback --rating` after a verified render; this setup sends none（本機）.
 
@@ -64769,7 +64795,7 @@ Credential resolution order (first match wins): `HEYGEN_ACCESS_TOKEN` (an OAuth 
 
 ## Archive size and `.hyperframesignore`
 
-The direct-upload limit is 200 MB. HyperFrames automatically excludes root-level `renders/` and `snapshots/`, along with its existing development exclusions such as `.git`, `node_modules`, `dist`, `.next`, `coverage`, and dotfiles. Add project-specific gitignore-style rules to `<project>/.hyperframesignore` when other generated or intermediate assets are not required at render time. The same rules affect `hyperframes publish`.
+The direct-upload limit is about 3 GB. HyperFrames automatically excludes root-level `renders/` and `snapshots/`, along with its existing development exclusions such as `.git`, `node_modules`, `dist`, `.next`, `coverage`, and dotfiles. Add project-specific gitignore-style rules to `<project>/.hyperframesignore` when other generated or intermediate assets are not required at render time. The same rules affect `hyperframes publish`.
 
 Inspect the archive without authenticating, uploading, spending credits, or starting a render:
 
@@ -64777,9 +64803,9 @@ Inspect the archive without authenticating, uploading, spending credits, or star
 npx hyperframes cloud render <project> --dry-run --json
 ```
 
-The result reports `size_bytes` with `size_basis` (`zip`: the zip's measured size; `projected_zip`: an estimate, since media would move to HeyGen assets; `staged_media`: the large files on disk alone pass the limit, so no zip was built), `file_count`, the 200 MB limit, and the ten largest included files.
+The result reports `size_bytes` with `size_basis` (`zip`: the zip's measured size; `projected_zip`: an estimate, since media would move to HeyGen assets; `staged_media`: the large files on disk alone pass the limit, so no zip was built), `file_count`, `upload_limit_bytes` with `exceeds_upload_limit`, and the ten largest included files.
 
-本機（2026-12-20 讀 CLI 原始碼並跑 `--dry-run --json`）：上限以 dry-run 回報的 `upload_limit_bytes` 為準。這個上限每版會變：CLI 0.10.52 是 2 GiB，0.10.63 起是 3 GiB（12-23 讀原始碼）；上面兩處「200 MB」是上游技能還沒改的舊值。`size_basis` 另有 `partial_zip`（壓到上限就停下，數字只是下限）。結果在 `archive` 底下，也列 `exceeds_upload_limit`、`offloaded_media`、`swapped_fonts`、`left_out`、`outside_files`。dry-run 本身不登入、不上傳；真的上傳仍照本檔開頭的同意規則。
+本機（2026-12-20 讀 CLI 原始碼並跑 `--dry-run --json`）：上限以 dry-run 回報的 `upload_limit_bytes` 為準。這個上限每版會變：CLI 0.10.52 是 2 GiB，0.10.63 起是 3 GiB（2026-12-27 再跑一次 dry-run，回報 3221225472），上游寫的「about 3 GB」就是它。`size_basis` 另有 `partial_zip`（壓到上限就停下，數字只是下限）。結果在 `archive` 底下，也列 `exceeds_upload_limit`、`offloaded_media`、`swapped_fonts`、`left_out`、`outside_files`。dry-run 本身不登入、不上傳；真的上傳仍照本檔開頭的同意規則。
 
 When a cloud upload reports a size-limit error, agents must use this workflow:
 
@@ -65087,7 +65113,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes-cli/references/conventions.md" <<'AGENT_
 - Use `--strict`, `--strict-all`, and `--strict-variables` when the corresponding warnings, variables, or CI conditions must gate the render.
 - For `shader_unbounded_cosine_pow`, clamp the cosine to `[0, 1]` before `pow(1 - cosine, exponent)`; a lower-only `max` is insufficient. Then preview and export on the affected GPU to confirm. Lint only recognizes static shader expressions, and software rendering can miss hardware-specific invalid pixels.
 - JSON paths redact the home directory as `$HOME`; do not try to reverse the redaction.
-- When a hosted cloud project approaches or exceeds the 200 MB upload limit, use `cloud render --dry-run --json` and follow the `.hyperframesignore` investigation in `references/cloud.md`. Never ignore an asset merely because it is large.
+- When a hosted cloud project approaches or exceeds the upload limit of about 3 GB, use `cloud render --dry-run --json` and follow the `.hyperframesignore` investigation in `references/cloud.md`. Never ignore an asset merely because it is large.
 - Never render merely because checks pass. Pause at the final preview and wait for approval.
 AGENT_LAZYPACK_HYPERFRAMES_CLI_REFERENCES_CONVENTIONS_MD_497B5D4889
 
@@ -65187,7 +65213,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes-cli/references/feedback.md" <<'AGENT_LAZ
 
 - 在交付說明寫一段可重現資料：從專案資料夾執行的相對路徑指令、預期與實際結果、錯誤原文、用了什麼繞法。
 - 不貼絕對路徑、使用者或專案名稱、金鑰。
-- 要不要回報上游由使用者決定；回報屬於對外發布，先取得同意。
+- 要不要回報上游由使用者決定，先取得同意。上游 2026-12-26 說明：`feedback` 的留言只有 HeyGen 團隊看得到，不會公開；`--file-issue` 不同，它把重現專案放到公開網址，還會把留言抄進 GitHub issue 草稿。
 AGENT_LAZYPACK_HYPERFRAMES_CLI_REFERENCES_FEEDBACK_MD_8F120444DE
 
 # hyperframes-cli/references/init-and-scaffold.md
@@ -65548,9 +65574,9 @@ Run it as `npx hyperframes check`, never through `npm run`: a tool timeout's SIG
   - `blank_span`: nothing visible for 0.5 s or more between two hard cuts, with its time range. A blank that opens or ends the film, sits beside a fade, or shows a card, a cover or content moved off the canvas is exempt.
 - **Audio**: the clips the render mixes, in the report's `audio` section. It runs even when lint stops the browser pass. Remote sources are not fetched.
   - `audio_source_unreadable` (error): the file cannot be read as audio, so the render's mix fails and the render stops. Point `src` at a file with an audio track, or re-export it.
-  - `audio_source_rejected` (error): the file has no audio track, so render stops before it starts. Point `src` at a file with audio, or remove `data-has-audio="true"` from a `<video>`.
+  - `audio_source_rejected` (error): the file has no sound that render can read (an image, or a track ffmpeg cannot decode), so render stops before it starts. Point `src` at a file with audio, or add `muted` to a `<video>`.
   - `audio_starts_past_source_end` (warning): `data-media-start` is at or past the file's length, so the clip plays nothing. Lower `data-media-start` below the length.
-  - `audio_clip_silent` (warning): the file is silent for the whole part the clip plays. Check the file has sound there, or move `data-media-start` to where it does.
+  - `audio_clip_silent` (warning): the file is a video with no audio track, or is silent for the whole part the clip plays. Check the file has sound there, or move `data-media-start` to where it does.
   - `audio_none` (info): no clip plays audio and no unmuted `<video>` has an audio track. Fine for a silent film; otherwise add the `<audio>`.
   - `audio_check_unavailable` (info): the audio check itself failed (the message says why), so the clips were not checked. Re-run; if it repeats, run `hyperframes doctor`.
   - `audio_src_not_found` (error, from `lint`): an `<audio src>` names a file not in the project, so the render is silent. Add the file or fix the path.
@@ -65681,15 +65707,15 @@ npx hyperframes preview --context --json  # print compact agent context from Stu
 
 Hot-reloads on file changes. A background preview opens Studio in the default browser the first time for a project folder on this machine, so the person finds the editor, then leaves the browser alone on every later start: hand over the link and say the changes are live there (`browserOpened` in the `--json` result says which happened). Pass `--no-open` when the person or `npx hyperframes memory` says not to open their browser, and `--open` only when they ask to see it. Studio is the full timeline editor, where the user can play the video and edit anything by hand before rendering. This is the review surface, not just a viewer.
 
-When handing a project back to the user, use the Studio project URL, not the source `index.html` path:
+When handing a project back to the user, use the Studio project URL that `preview` printed (`studioUrl` in its `--json` result), not the source `index.html` path. It has this shape:
 
 ```text
-http://localhost:<port>/#project/<project-name>
+http://localhost:<port>/?hf_key=<code>#project/<project-name>
 ```
 
-Use the actual port and project directory name; treat `index.html` as source-code context, not the preview surface. For example, after `npx hyperframes preview --background --port 3017` in `codex-openai-video`, report `http://localhost:3017/#project/codex-openai-video`.
+Copy it as printed; treat `index.html` as source-code context, not the preview surface. The `hf_key` code is what lets the browser in, and it expires after an hour: hand over a link printed in the last hour, and run `npx hyperframes preview --status --json` for a fresh one.
 
-Two ways a handed URL turns out dead — check both before handing it back: the URL is missing its `#project/<project-name>` hash (Studio loads but has no project to open), or the server is not actually running. Bare `preview` automatically creates a managed persistent session in a non-TTY agent shell; `--background` remains the clearest explicit form. Verify the printed URL returns HTTP 200, keep it alive for the whole review, and stop it explicitly with `npx hyperframes preview --stop` afterward (本機: only a preview this run started; when `preview --json` reports `state: "reused"` the server was already running, so leave it alone). The desktop app can't edit a project while its preview runs; `npx hyperframes open` stops the background preview before handing the project over. Use the printed URL as-is: HyperFrames URL-encodes project names that contain route metacharacters.
+Three ways a handed URL turns out dead — check all before handing it back: the URL is missing its `#project/<project-name>` hash (Studio loads but has no project to open), its `hf_key` is missing or more than an hour old, or the server is not actually running. Bare `preview` automatically creates a managed persistent session in a non-TTY agent shell; `--background` remains the clearest explicit form. Verify the printed URL returns HTTP 200, keep it alive for the whole review, and stop it explicitly with `npx hyperframes preview --stop` afterward (本機: only a preview this run started; when `preview --json` reports `state: "reused"` the server was already running, so leave it alone). The desktop app can't edit a project while its preview runs; `npx hyperframes open` stops the background preview before handing the project over. Use the printed URL as-is: HyperFrames URL-encodes project names that contain route metacharacters.
 
 ### Agent context from Studio selection
 
@@ -65779,6 +65805,7 @@ npx hyperframes render --quality looks                # first real encode (defau
 npx hyperframes render --fps 60 --quality delivery    # final delivery
 npx hyperframes render --format webm                  # transparent WebM
 npx hyperframes render --docker                       # byte-identical
+npx hyperframes render --background -o out.mp4        # keeps going after your shell exits; prints pid, output (a batch: its manifest), log, stop command
 ```
 
 > Default `--output` is `renders/<project-name>_<YYYY-MM-DD>_<HH-MM-SS>.<ext>` — timestamped per render so successive runs don't clobber each other. Pass `--output` to get a stable name.
@@ -65819,6 +65846,8 @@ npx hyperframes render --docker                       # byte-identical
 The 1440p presets are `landscape-1440p` (2560×1440), `portrait-1440p` (1440×2560), and `square-1440p` (1440×1440). Aliases `1440p` and `qhd` follow the composition’s orientation. Any composition renders at a 1440p preset of its own shape, by any scale: a 1920×1080 composition upscales to 1440p at 4/3, a 720p one at 2×, and a 4K one downscales.
 
 **Read the summary's second line.** After the output path and size, `render` prints the capture path, GPU mode, and per-stage timings, e.g. `beginframe capture · software gpu · compile 0.7s · setup 1.1s · capture 8.1s · encode 5.8s`. `capture` is the frame loop and `setup` is calibration plus session init; the capture path reads `a|b` when parallel workers diverged, and `encode (during capture)` means the streaming encoder overlapped the loop, so do not add it to the wall time. Local GPU `auto` (the default) requests BeginFrame. If the line still says `screenshot capture` with `software gpu` on Linux, a hint under it says BeginFrame did not run (needs chrome-headless-shell, no `--resolution` upscale). It only appears when the GPU was auto-probed, never under `--docker` or `--no-browser-gpu`, where software GL is the point. Heavy compositions can stall on software GL. Do not reach for `--debug` just to learn which path ran.
+
+本機（2026-12-27 實測 `--background`）：啟動指令 3 秒後就以 0 結束，之後才發生的失敗（例如 composition 的 script 丟錯）只寫在 `logPath` 那個檔，成品不會出現。照 pid 等行程結束後，讀 log 結尾、`ffprobe` 這一次的輸出檔，兩個都對才算算圖成功。加 `--json` 可以直接拿到 `pid`、`outputPath`、`logPath`。`code-animation-video` 的 `hf` 包裝不放行這個旗標，因為它要在同一次執行裡檢查成片。
 
 **Files from outside the project folder.** A local render, from the CLI or Studio's Render button, brings them in only for the person's own projects (made by `init` or the desktop app, or opened in Studio before December 17, 2026). A cloned or unzipped project renders without them, and a warning names the ones its HTML and CSS point at. Do not add `--include-outside-files` on your own: it also lists the project as the person's own for later renders, so ask first, or move the files into the project. `--docker` always leaves outside files out.
 
@@ -66127,7 +66156,7 @@ npx hyperframes telemetry enable      # re-enable telemetry
 
 本機：`HYPERFRAMES_NO_TELEMETRY=1` 由全域 shell 設定；不要執行 `telemetry enable`。`telemetry status` 只讀，可用來確認。
 
-Telemetry is usage counters only. It is pseudonymous (a random id) until the user signs in to HeyGen; after `auth login` it is linked to their HeyGen account (email and username), so don't tell a signed-in user it is anonymous. Disable globally with `HYPERFRAMES_NO_TELEMETRY=1` if env-var control is preferred over the subcommand.
+Telemetry is usage counters only. It is pseudonymous (a random id) until the user signs in to HeyGen; after `auth login` it is linked to their HeyGen account through an id derived from their username (their email is not sent), so don't tell a signed-in user it is anonymous. Disable globally with `HYPERFRAMES_NO_TELEMETRY=1` if env-var control is preferred over the subcommand.
 
 Events include two fingerprint properties used to distinguish managed-sandbox runs from real laptops — no PII, no env-var **values**, only existence checks:
 
@@ -66141,11 +66170,11 @@ Events include two fingerprint properties used to distinguish managed-sandbox ru
 
 ## Remaining harness usage
 
-本機：不主動執行。`usage` 會讀 Agent 自己的登入憑證去查方案用量，不在影片流程裡跑；使用者明確要求時才用。上游現在會在 Agent 第一次跑時回 `consent_required`、不讀任何檔，要 Agent 問一次能不能讀；本機不在影片流程裡主動問這個問題，也不自己替使用者下 `--allow`。使用者自己開口要看用量時：先說明它會讀哪個 Agent 的登入檔、只問那一家供應商，他同意才跑 `--allow`，不同意就跑 `--deny`（記成「不要」，之後不再問）。一次 `--allow` 會同時放行 Claude Code、Codex、Grok 三種登入檔，要一併講明。下面兩段是上游原文，只當背景知識。
+本機：不主動執行。`usage` 會讀 Agent 自己的登入憑證去查方案用量，不在影片流程裡跑；使用者明確要求時才用。上游現在會在 Agent 第一次跑時回 `consent_required`、不讀任何檔，要 Agent 問一次能不能讀；本機不在影片流程裡主動問這個問題，也不自己替使用者下 `--allow`。使用者自己開口要看用量時：先說明它會讀哪個 Agent 的登入檔、只問那一家供應商，他同意才跑 `--allow`，不同意就跑 `--deny`（記成「不要」，之後不再問）。2026-12-23 起的 CLI，同意是一個工具一份：`--allow`／`--deny` 只管 `--harness` 指名（或自動偵測到）的那一個，要看另一個就再問一次；更早答過的那種「一次管全部」已經作廢，會重新回 `consent_required`。下面兩段是上游原文，只當背景知識。
 
-Run `npx hyperframes usage --json` at the start of a video workflow and again at milestones such as after drafting and before rendering. A fresh read at handoff can serve as the start read. Use `--harness claude-code`, `--harness codex`, or `--harness grok` to select explicitly.
+Run `npx hyperframes usage --json` only when the person asks about their coding-tool usage, remaining allowance or what a video will cost; do not run it as a routine step. Use `--harness claude-code`, `--harness codex`, or `--harness grok` to select explicitly.
 
-The command reads the coding tool's sign-in file on this machine and asks only that provider, so an agent's run needs the person's stored yes. When the result is `reason: "consent_required"`, ask the person once whether you may read their coding-tool subscription usage, saying what it reads. After a yes run `npx hyperframes usage --allow --json`; after a no run `npx hyperframes usage --deny --json`. Later runs use plain `npx hyperframes usage --json`. Treat `consent_required` and `consent_denied` as unknown, and do not ask again after `consent_denied`.
+The command reads one coding tool's sign-in file on this machine and asks only that provider, so an agent's run needs the person's stored yes for that tool. When the result is `reason: "consent_required"`, ask the person once whether you may read that tool's subscription usage, saying what it reads. After a yes run `npx hyperframes usage --allow --json`; after a no run `npx hyperframes usage --deny --json`. The answer is per tool: `--allow` and `--deny` cover only the tool named by `--harness` or the one detected. Later runs use plain `npx hyperframes usage --json`. Treat `consent_required` and `consent_denied` as unknown, and do not ask again after `consent_denied`.
 
 Known results contain `status: "known"`, `harness`, `planTier`, `session`, `weekly`, and `spend`. Each available window contains `usedPercent`, `remainingPercent`, and `resetsAt`; an unavailable window is `null`. `planTier` is the readable subscription tier when available, otherwise `null`. Claude Code reports its shared five-hour and weekly windows; a spend-metered plan (such as Enterprise) has neither and reports `spend`, the share of its billing-period spend limit already used, with `resetsAt: null`. Codex reports its shared session and weekly windows when available, and exposes a 30-day allowance as `monthly`. Grok reports its included weekly allowance with `session: null`. Only Claude Code reports `spend`; it is `null` elsewhere. When no window is available the result is `status: "unknown"` with `reason: "no_usage_windows"`.
 
@@ -66363,7 +66392,7 @@ Everything in this skill except the lines marked 本機 comes from
 `skills/hyperframes-registry/`, Copyright 2026 HeyGen, Inc., licensed under the
 Apache License 2.0. The license text is in `LICENSE`.
 
-Source checked: upstream commit `e22c576fc` (2026-12-20; first taken at `4ea027eb2`,
+Source checked: upstream commit `492afc214` (2026-12-27; first taken at `4ea027eb2`,
 2026-11-28, later checks listed below).
 
 ## Local changes
@@ -68350,7 +68379,7 @@ Everything in this skill except the lines marked 本機 comes from
 Apache License 2.0. The license text is in `LICENSE`. The test-corpus fixtures under
 `assets/test-corpus/` are part of that folder.
 
-Source checked: upstream commit `e22c576fc` (2026-12-20; first taken at `4ea027eb2`,
+Source checked: upstream commit `492afc214` (2026-12-27; first taken at `4ea027eb2`,
 2026-11-28; no change in this folder since `529233546`).
 
 ## Local changes
@@ -68374,6 +68403,8 @@ Source checked: upstream commit `e22c576fc` (2026-12-20; first taken at `4ea027e
   (light lottie-web build by default, "Which player build"); `references/api-map.md`
   merged three-way (the light-build row and a `skill-paths` lint marker), local
   `assets/...` note kept.
+- 2026-12-27 (upstream `492afc214`): `references/media.md` merged: silent b-roll marked
+  `data-has-audio="true"` now renders without sound and logs a warning; it no longer aborts.
 
 ## Removed upstream files from the old copy
 
@@ -71912,8 +71943,8 @@ emit it. Check the source file for an audio stream first:
 (non-empty output means it has audio). Remotion `<Video>` maps to
 `<video playsinline>` + `data-has-audio="true"` only when the file has an audio
 stream and the Remotion source does not set `muted` or `volume={0}`; otherwise
-emit `muted`. Silent b-roll with `data-has-audio="true"` aborts the render
-(`ASSET_MEDIA_TYPE_MISMATCH`).
+emit `muted`. Silent b-roll with `data-has-audio="true"` renders without
+sound and logs a warning.
 
 ## `<Img>`
 
@@ -73545,7 +73576,7 @@ Copyright 2026 HeyGen, Inc., licensed under the Apache License 2.0. The license 
 is in `LICENSE` (the repository's root license file). Lines and files marked 本機 are
 local changes or local additions.
 
-Source checked: upstream commit `e22c576fc8ec2c41220fd68e48644802b1944d7f` (2026-12-20),
+Source checked: upstream commit `492afc214ed9245d86db3305f7c5a0e22f7b63ff` (2026-12-27; the only change since `e22c576fc` was the wording of the launcher line, not used here),
 folder `skills/community/agent-wrapped/`, upstream skill version `3.0.0` (its
 `metadata.version`; `scripts/build.mjs` still prints and embeds that template version).
 This local package starts at `0.1.0`. The last upstream commits touching the folder were

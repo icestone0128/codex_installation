@@ -274,8 +274,8 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.10.4"
-  last-updated: "2026-12-20"
+  version: "1.10.5"
+  last-updated: "2026-12-27"
 ---
 
 # doc-to-md Skill
@@ -551,16 +551,23 @@ default model has no Hangul, Cyrillic or Arabic, so such lines used to vanish
 from pages marked 未見疑點. A detector-only pass now catches them: the page is
 需看圖, the report names how many, and the manifest lists their pixel boxes as
 `unread_boxes` (a logo or very blurred text can show up there too). A line
-that keeps its Latin words but loses a foreign word comes back with a double
-space in the middle (`TOTAL  1,000 WON`) or a space at either end
-(` TOTAL 21,000 WON`); it is flagged `gap-in-line`, the page is at least
-請檢查, and the report quotes the line. A bullet the model does not know
-(○, □, ☐) leaves the same space, so such lists get flagged too. A foreign
-word that turns into a wrong letter or vanishes without a gap (`AB합CD` read
-as `ABCD`) is not caught. Lines too faint or blurred to be
-framed at all are not caught either. The extra pass costs about 0.5 s per
-2400 px page on this Mac: about half again on a near-empty page, a quarter
-on ten lines, a tenth on a full page.
+that keeps its Latin words but loses a foreign word is flagged in two ways:
+`gap-in-line` when a double space or a space at either end is left
+(`TOTAL  1,000 WON`), and `ink-not-read` when the line's box still holds ink
+that no recognised character accounts for (`Invoice رقم 5521` read as
+`Invoice 5521` at confidence 1.0). Either way the page is at least 請檢查 and
+the report quotes the line. Symbols the model does not know (○, □, ※) are
+flagged the same way. Still not caught, and the page can come out 未見疑點 and
+locked: a foreign word read as wrong letters with high confidence; one lost
+character close to its neighbours, in Chinese text or at the end of a line too
+(`王○明` read as `王明`, `30㎡` as `30`, `AB합CD` as `ABCD`), so compare masked
+names and units with the picture; and lines too faint or blurred to be framed at
+all. The extra pass
+costs about 0.5 s per 2400 px page on this Mac: about half again on a
+near-empty page, a quarter on ten lines, a tenth on a full page.
+A PDF text layer with Arabic or Hebrew words is not trusted either: extraction
+swaps joined letters and moves numbers within the line, so the OCR route marks
+that page 需看圖 and the text route prints `[WARN]` with the page numbers.
 If no selected page yields any text, the run exits
 1 with `[ERROR]` and cannot be approved or packaged; send photos and handwriting
 through `--ocr off` instead. Read
@@ -778,6 +785,8 @@ visual placeholders before strict packaging.
 | Fixed text converter missing | Re-run the `doc-to-md` Terminal installer |
 | Fixed VLM converter missing | Re-run the `vlm-to-md` Terminal installer |
 | Garbled characters | Try `--no-convert-chinese`. A layer of mostly U+FFFD/private-use characters already goes to OCR. Normal-looking but wrong characters are not detected; a scan with such an old text layer shows as `需看圖`, so correct it from the page image |
+| `[WARN]` 由右到左的文字 (Arabic, Hebrew) | Rerun with `--ocr off --visual force --vlm-mode pages` and correct those pages from the page images; neither local OCR nor `anydoc` reads them reliably |
+| `OCR_DEPENDENCIES=missing` although RapidOCR is installed | A package it needs (OpenCV, Shapely…) is missing or broken; the next line names it. Rerun `scripts/install.sh --with-ocr`. Until then `--ocr auto` uses the visual route |
 | `MODEL_SHA256=mismatch` from `--doctor` | Delete the named model file, then rerun `ocr_to_md.py --doctor --warmup` to download it again |
 | `.docx` says python-docx is missing | Re-run the installer (`scripts/install.sh` or `install.bat`), or use `anydoc` for plain Markdown |
 | `.docx` output lacks pictures or text-box text | Expected; the `[WARN]` line counts them. Check them visually or with `anydoc` |
@@ -816,6 +825,8 @@ and the final validation boundary.
 | `scripts/doc_md_router.py` | Default entrypoint and format/visual-signal router. |
 | `scripts/doc_to_md.py` | Text-first PDF / EPUB / TXT converter. |
 | `scripts/vlm_prep.py` | Scanned-page, image, chart, table, diagram, and vector-exhibit preprocessor. |
+| `scripts/ocr_to_md.py` | Optional local OCR for scanned or mixed PDFs and, with `--ocr force`, pictures. |
+| `scripts/ocr_review.py` | Page-by-page review record for OCR drafts. |
 | `scripts/combined_kb.py` | Creates one page-adjacent PDF Markdown plus a JSON manifest. |
 | `scripts/validate_kb.py` | Rejects unfinished placeholders, broken links, and unsafe image paths. |
 | `scripts/package_kb.py` | Strictly validates, then atomically packages Markdown and referenced assets. |
@@ -825,7 +836,8 @@ and the final validation boundary.
 1. EPUB or TXT runs the text converter only.
 2. An image or image folder runs visual preprocessing and requires an Agent
    image-reading pass.
-3. A low-text-density PDF renders full pages.
+3. A PDF with scanned pages goes to local OCR when it is installed; otherwise a
+   low-text-density PDF renders full pages for the visual pass.
 4. A text PDF with embedded figures, vector-heavy pages, or Exhibit/Figure
    captions runs text conversion plus visual extraction.
 5. A text PDF without visual signals runs text conversion only.
@@ -1394,7 +1406,9 @@ doc-to-md "old-scan.pdf" -o "<out>" --ocr always
 
 模型授權：用到的三個模型檔（PP-OCRv6 偵測與辨識、文字方向分類）由 RapidOCR 從它公布的來源下載，來自 PaddleOCR 官方模型，授權是 Apache-2.0，商業與非商業用途都允許，本機辨識沒有問題（2026-12-20 依 RapidOCR 的模型授權說明核對）。本技能與 LazyPack 都不附帶模型檔；哪天改成隨包附帶，要一起放 Apache-2.0 授權全文與「轉自 PaddleOCR 官方模型」的出處說明。
 
-模型檔每次載入引擎後都會核對 SHA-256，對照的是已安裝 RapidOCR 自帶的模型表，所以升級後跟著新表走，不在這裡寫死某一版。RapidOCR 只檢查已存在的快取檔，重新下載的檔案它不檢查，這一步補上；雜湊不符就停止並說明要刪哪個檔重抓。核對結果寫進 manifest 的 `engine_models` 和 `報告.txt`。
+模型檔每次載入引擎後都會核對 SHA-256，對照的是已安裝 RapidOCR 自帶的模型表，所以升級後跟著新表走，不在這裡寫死某一版。RapidOCR 只檢查已存在的快取檔，重新下載的檔案它不檢查，這一步補上；雜湊不符就停止並說明要刪哪個檔重抓。RapidOCR 3.10.0 起改成用到哪個模型才下載、載入哪個，所以引擎一建好就先拿一張空白小圖把三個模型都用過一次，再核對雜湊：這樣當次才下載的檔案也核對得到，下載失敗也會在第一頁之前就停下（2026-12-27 之前核對跑在下載前面，當次下載的檔案沒有核對到）。核對結果寫進 manifest 的 `engine_models` 和 `報告.txt`。
+
+不需要另外裝由右到左文字的套件（`python-bidi`）：RapidOCR 只有改用它的阿拉伯文模型時才要，本工具固定用預設模型。
 
 ## 圖片也能在本機辨識
 
@@ -1426,7 +1440,7 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 <python> <scripts>/ocr_to_md.py --doctor --warmup
 ```
 
-`--doctor` 查依賴並核對已下載模型的 SHA-256（`MODEL_SHA256=ok`；還沒暖機時是 `not-checked`，不符時結束代碼 2），`--warmup` 才預載模型並測試辨識。沒有 OCR 依賴時，自動模式保留既有 VLM 路線；強制 OCR 模式報錯。明確視覺覆寫優先於自動 OCR，與強制 OCR 同時指定則拒絕，避免默默忽略參數。
+`--doctor` 查依賴並核對已下載模型的 SHA-256（`MODEL_SHA256=ok`；還沒暖機時是 `not-checked`，不符時結束代碼 2），`--warmup` 才預載模型（第一次會下載）、核對剛載入的檔案，再測試辨識。查依賴時會真的載入 RapidOCR 的主類別，它底下的 OpenCV、Shapely、OmegaConf 等少一個都算 `OCR_DEPENDENCIES=missing`，並印出缺哪一個（只 `import rapidocr` 看不出來）。沒有 OCR 依賴或依賴壞掉時，自動模式保留既有 VLM 路線；強制 OCR 模式報錯。明確視覺覆寫優先於自動 OCR，與強制 OCR 同時指定則拒絕，避免默默忽略參數。
 
 ## 轉換與檔案契約
 
@@ -1446,15 +1460,20 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 - **文字層頁**（方法 `text`）直接擷取。若頁上有文字層沒涵蓋的圖片（面積至少佔頁面 2%，圖內的文字層少於 40 字），只把那幾塊圖交給 OCR，送進去前先把原生文字塗白，避免重讀；方法記為 `mixed`。圖中文字接在原生文字後面，實際位置要看圖調整，所以這種頁一律 `需看圖`。
 - **掃描頁**（方法 `ocr`；大圖蓋住半頁以上而文字層不到 80 字，或完全沒有文字層）以兩種尺寸辨識。頁上看得見的數位文字（頁碼、戳記、頁首）原樣保留、不經 OCR，否則 I／l／1、O／0 這類字會被猜錯；這些行列在 manifest 的 `native_lines`，依高度插進 OCR 行之間。看不見的舊 OCR 文字層不保留，整頁重新辨識。
 - **兩欄頁**：辨識引擎是一列一列讀，兩欄頁會左右交錯。每一行都落在頁面中線的同一側、兩邊各至少三行、兩欄高度大半重疊、而且多數是長句（不是表格的短格子）時，才排成先左欄再右欄，標 `請檢查` 並註明要對照原圖確認順序（`signals.columns_reordered`）。有跨欄標題、表格或混合版面的頁維持引擎順序、標 `需看圖`。
+- **由右到左的文字層**（阿拉伯文、希伯來文等）：從 PDF 抽出來的字序不可靠，連寫字母會前後對調（`السلام` 變成 `السالم`），同一行的數字和英文會換位置（2026-12-27 用 Chrome 與 LibreOffice 產生的 PDF 實測，`anydoc` 與 `pdftotext` 也有同類問題）。文字層頁或掃描頁保留的原生行只要有這種字，就標 `需看圖`、不鎖定（`signals.rtl_text`）；不走 OCR 的文字路線改在畫面印 `[WARN]` 與頁碼。本機 OCR 也不認得阿拉伯文，這種頁用 `--ocr off --visual force --vlm-mode pages` 看圖校正。
 - **亂碼文字層**：兩成以上是替代字元（U+FFFD）、私用區或控制字元時，路由會把整份 PDF 送進 OCR，該頁丟掉文字層、整頁辨識（`signals.unusable_text_layer`）。字形正常但內容錯的舊文字層偵測不到，靠 `需看圖` 頁的看圖校對把關。
 
 **讀不出字的區塊**：RapidOCR 框到一行字、辨識卻回空字串（或信心低於它內建的 0.5）時，會把這行整個丟掉，結果裡看不出來。預設的 PP-OCRv6 模型認得中文、英文、日文與拉丁字母語言，不認得韓文、俄文（西里爾字母）與阿拉伯文，這幾種行會整行消失，頁面還可能判成未見疑點而鎖定（2026-12-20 實測）。所以第一輪辨識後再跑一次只偵測、不辨識，沒有對上任何結果行的框記在 manifest 的 `unread_boxes`（頁圖像素座標）與 `signals.unread_regions`，該頁一律 `需看圖`，報告寫明幾處、要看圖補字；標誌、圖案或糊得厲害的字也可能被框到，看圖確認即可。比對用每一行自己的四角框，不用外接矩形，掃描歪幾度時相鄰行才不會互相蓋到。這一步每頁固定多約 0.5 秒（2400 px 頁圖，這台 Mac 實測）：幾乎空白的頁約多五成、十行左右約多兩成半、滿版文字約多一成。
 
-同一行裡夾著讀不出的外文時，英數字通常還在：外文在中間時字中間空出兩格以上（`TOTAL 합계 1,000 WON` 讀成 `TOTAL  1,000 WON`），在行首或行尾時那一端多一格空白（讀成 ` TOTAL 21,000 WON`），這兩種行都標 `gap-in-line`，該頁至少 `請檢查`，報告直接引用那一行（正文前面插了原生行時行號會對不上，所以不寫行號）。只因空缺被標、信心仍在 0.9 以上的行，不算進決定 `需看圖` 與「建議重掃」的比例（manifest 的 `unclear_ratio`；`flagged_ratio` 仍算全部被標的行），這種頁也不會被說成掃描模糊；信心低於 0.9 的照樣算。一般文字、表格、左右對齊段落與中文段首縮排實測都沒有連續空格或首尾空白；模型不認得的項目符號（○、●、□、☐、▪、✔、◎ 等）會在行首或行尾留下一格空白，所以這類清單也會被標，看圖確認只是符號即可。外文被讀成別的字母或直接消失、沒留下空格（`AB합CD` 讀成 `ABCD`，信心仍高）時抓不到。太淡或太模糊、偵測器根本沒框到的行，這一步也抓不到。希伯來文、泰文、希臘文會被讀成錯字，靠信心門檻標出來。整份都讀不出字時，失敗訊息會提到可能是模型不支援的文字或字太糊。需看圖的頁很多時，只有讀不出字或有空缺的頁其餘各行都讀得清楚，報告才說是語言問題；其餘行也模糊時，照樣建議 300 DPI 重掃。混合頁（文字層頁裡另辨識的圖片區）也算這兩個比例，圖片模糊時不會被說成語言問題。
+同一行裡夾著讀不出的外文時，英數字通常還在：外文在中間時字中間空出兩格以上（`TOTAL 합계 1,000 WON` 讀成 `TOTAL  1,000 WON`），在行首或行尾時那一端多一格空白（讀成 ` TOTAL 21,000 WON`），這兩種行都標 `gap-in-line`，該頁至少 `請檢查`，報告直接引用那一行（正文前面插了原生行時行號會對不上，所以不寫行號）。
+
+外文也可能整個消失、連空格都沒留下，信心還是 1.0（`Invoice رقم 5521` 讀成 `Invoice 5521`、`本頁 합계` 讀成 `本頁`），所以另外比對筆畫：向 RapidOCR 要每個字的位置，行框裡有筆畫、離最近一個讀出來的字超過 0.7 個行高，就標 `ink-not-read`，處理方式和 `gap-in-line` 相同。2026-12-27 用合成圖量：整行都讀對的行，筆畫離字最遠 0.64 個行高，沒有誤標；128 行夾了七種外文的行，舊規則標出 88 行，加上這一項是 118 行。中文頁掉了 `※` 這類符號也標得出來。底線、點線、雜點這種矮於行高五分之一的筆畫不算，貼著行框的上下框線與外框左右邊也不算（加框或上下劃線的 320 行裡誤標 3 行），所以只掉一個句點或破折號看不出來。同一行裡顏色淺很多的字也算筆畫（淺藍、灰、粉紅的外文 32 行都標得出來；七種畫質下 168 行讀對的文字沒有誤標）。拿不到字的位置，或字太小、太淡的行沒有做這項檢查，報告會寫有幾行（`signals.ink_unchecked`）。
+
+因漏字被標（上面兩種）、信心仍在 0.9 以上的行，不算進決定 `需看圖` 與「建議重掃」的比例（manifest 的 `unclear_ratio`；`flagged_ratio` 仍算全部被標的行），這種頁也不會被說成掃描模糊；信心低於 0.9 的照樣算；沒有空缺、只有沒讀到的筆畫，又同時有低信心或兩次辨識不一致的行也照樣算（外文多半被讀成了錯字）。一般文字、表格、左右對齊段落與中文段首縮排實測都沒有連續空格或首尾空白；模型不認得的項目符號（○、●、□、☐、▪、✔、◎ 等）會在行首或行尾留下一格空白，所以這類清單也會被標，看圖確認只是符號即可。外文被讀成別的字母而信心仍高（`σύνολο` 讀成 `σvoλo`），或只掉一個緊鄰其他字的字時抓不到，頁面可能照樣判 `未見疑點` 並鎖定：`AB합CD` 讀成 `ABCD`、`30㎡` 讀成 `30`、`王○明` 讀成 `王明`（信心都約 1.0，2026-12-27 實測）。遮過的姓名、單位與符號重要時，要對照頁圖。太淡或太模糊、偵測器根本沒框到的行，這一步也抓不到。希伯來文、泰文、希臘文會被讀成錯字，靠信心門檻標出來。整份都讀不出字時，失敗訊息會提到可能是模型不支援的文字或字太糊。需看圖的頁很多時，只有讀不出字或有空缺的頁其餘各行都讀得清楚、也不是表格或分欄頁，報告才說是語言問題；其餘行也模糊時，照樣建議 300 DPI 重掃。混合頁（文字層頁裡另辨識的圖片區）也算這兩個比例，圖片模糊時不會被說成語言問題。
 
 掃描與圖片區都用行級信心、雙尺寸差異與版面線索分流。`未見疑點`、`文字層`、`空白頁`的正文先鎖定；`請檢查`與`需看圖`需要對照來源影像。這是啟發式分流，沒有疑點仍可能有錯。
 
-**失敗政策**：頁碼格式錯、0、範圍反向或超出頁數，在建立輸出前就報錯。所有選取頁都抽不到文字（照片、手寫、太淡或全是空白頁）時整份失敗：結束代碼 1，manifest 的 `error` 寫明原因，`ocr_review.py` 不能確認，驗證與打包（含 `--allow-incomplete`）都拒絕；這類檔案改走 `--ocr off` 的看圖流程。只有某一頁讀不到字（例如文件裡的照片頁）不會讓整份失敗，報告標出「沒有辨識出任何文字」，看圖後在註記區說明該頁是什麼。
+**失敗政策**：頁碼格式錯、0、範圍反向或超出頁數，在建立輸出前就報錯。所有選取頁都抽不到文字（照片、手寫、太淡或全是空白頁）時整份失敗：結束代碼 1，manifest 的 `error` 寫明原因，`ocr_review.py` 不能確認，驗證與打包（含 `--allow-incomplete`）都拒絕；這類檔案改走 `--ocr off` 的看圖流程。沒有文字是因為頁面轉換失敗時，`error` 改寫第一個失敗原因，先排除再重跑。只有某一頁讀不到字（例如文件裡的照片頁）不會讓整份失敗，報告標出「沒有辨識出任何文字」，看圖後在註記區說明該頁是什麼。
 
 手寫、直排、表格、公式、印章遮字、低解析影像和複雜多欄內容不能靠這個 OCR 保證正確。表格與閱讀順序要由助手看圖確認；遇到無法辨識的內容，在註記區保留 `<!-- 待確認：原因 -->`，並停止最終交付。
 
@@ -1696,9 +1715,10 @@ python3 {{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_router.py \
   -o ./100_Todo/projects/doc-to-md/book/
 ```
 
-The router will choose `vlm_prep.py --mode pages` when the PDF has too little
-extractable text. Then the assistant opens the generated PNG pages and
-transcribes visible text into Markdown.
+With the optional local OCR installed, the router sends scanned pages to
+`ocr_to_md.py` (see `ocr-workflow.md`). Without it, or with `--ocr off`, it
+runs `vlm_prep.py --mode pages`; the assistant then opens the generated PNG
+pages and transcribes visible text into Markdown.
 
 **Alternative:** Pre-process with OCR first:
 ```bash
@@ -1821,7 +1841,8 @@ The `^anchor-id` tags on headings are Obsidian block references, enabling:
 
 | Limitation | Details |
 |-----------|---------|
-| Scanned PDFs | No OCR — must pre-process |
+| Scanned PDFs | No OCR in this script; use the router |
+| Arabic / Hebrew PDFs | Letters and numbers come out in the wrong order; `[WARN]` lists the pages |
 | Images/charts | Not extracted (text-only output) |
 | Complex PDF layouts | Tables, columns may merge incorrectly |
 | DRM EPUB | Cannot decrypt |
@@ -3518,7 +3539,8 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-# Same folder, standard library only: stamps the body that validate_kb.py checks later.
+# Same folder, standard library only; stamp_body marks the text validate_kb.py checks later.
+from ocr_review import RTL_WORD
 from validate_kb import stamp_body
 
 def _utf8_console():
@@ -3810,6 +3832,14 @@ def extract_pdf(path: str) -> tuple[dict, list[str]]:
         print(f"[WARN] Only about {density:.0f} characters per page; this PDF may be a scan.")
         print("[WARN] This converter has no OCR. Run the doc-to-md router instead so scanned "
               "pages go to local OCR or the visual pipeline.")
+    rtl = [number for number, text in enumerate(texts, 1) if RTL_WORD.search(text)]
+    if rtl:
+        # MuPDF turns such lines round but swaps joined letters (السلام -> السالم) and
+        # leaves numbers and Latin words of the same line in screen order.
+        shown = ", ".join(map(str, rtl[:10])) + (" ..." if len(rtl) > 10 else "")
+        print(f"[WARN] 有 {len(rtl)} 頁（第 {shown} 頁）含由右到左的文字（阿拉伯文、希伯來文等）："
+              "PDF 抽出來的連寫字母可能前後對調，同一行的數字和英文也可能換了位置。")
+        print("[WARN] 這些頁要對照頁圖校正：doc-to-md <pdf> --ocr off --visual force --vlm-mode pages")
     return info, texts
 
 
@@ -4878,6 +4908,8 @@ from pathlib import Path
 PAGE = re.compile(r"^<!-- doc-md-page: (\d+) -->$", re.M)
 MANIFEST = re.compile(r"^ocr_manifest: (.+)$", re.M)
 DIGEST = re.compile(r"^ocr_manifest_sha256: ([a-f0-9]{64})$", re.M)
+# A word in Hebrew, Arabic or another right-to-left script, presentation forms included.
+RTL_WORD = re.compile("[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]{2,}")
 UNRESOLVED = ("<!-- 待確認", "<!-- 待校對", "⬜ 未檢視", "AI 助手將在此填入", "<!-- TODO")
 
 
@@ -5105,7 +5137,7 @@ from time import monotonic
 
 import pymupdf as fitz
 
-from ocr_review import sha
+from ocr_review import RTL_WORD, sha
 
 
 def _utf8_streams() -> None:
@@ -5144,6 +5176,88 @@ def has_gap(text: str) -> bool:
 
 
 GAP_SCORE_FLOOR = 0.9  # a gap explains a small drop in confidence, not a garbled line
+LOST_GLYPHS = {"gap-in-line", "ink-not-read"}  # flags that mean "words are missing", not "blurred"
+RULE_ZONE, RULE_FILL = 0.25, 0.6  # a ruled line: this near the edge of the box, filling this much of its width
+INK_CONTRAST = 40  # grey levels from the paper that count as ink, whatever the darkest stroke
+INK_REACH = 0.7  # line heights; ink farther than this from every read character was not read
+
+
+def char_centres(result) -> list:
+    """For each line of a RapidOCR result, the centre of every character it read.
+
+    None for a line whose positions are missing or unreadable: RapidOCR leaves a
+    line without positions out of ``word_results`` and fills in placeholders when
+    it has none at all, so entries are matched by their text instead of by index.
+    """
+    words = list(getattr(result, "word_results", None) or ())
+    centres, at = [], 0
+    for text in result.txts:
+        spots, plain = None, "".join(str(text).split())
+        for n in range(at, len(words)):
+            try:
+                if "".join(str(w[0]) for w in words[n]) != plain:
+                    continue
+                at = n + 1
+                spots = [(sum(float(p[0]) for p in w[2]) / len(w[2]), sum(float(p[1]) for p in w[2]) / len(w[2]))
+                         for w in words[n]]
+            except (TypeError, IndexError, ValueError, ZeroDivisionError):
+                spots = None
+            break
+        centres.append(spots or None)
+    return centres
+
+
+def ink_not_read(picture, box, centres) -> bool | None:
+    """True when the line's box holds ink that no recognised character accounts for.
+
+    None when the line is too small or too faint to look at.
+
+    The recogniser skips glyphs it has no character for and can close the hole
+    behind them: "Invoice رقم 5521" came back as "Invoice 5521" at confidence
+    1.0, without the double space ``has_gap`` looks for (2026-12-27). The ink is
+    still in the box, though. Of 1,073 synthetic lines (Latin and Han fonts,
+    tables, forms, skew, blur, specks) those read in full had no ink more than
+    0.64 line heights from a character; lines that lost a word began at 0.72.
+    Marks lower than a fifth of the line (underlines, leader dots, dust) are
+    not counted, and a lost dash or full stop is therefore not seen.
+    """
+    import numpy as np
+    from PIL import Image
+    corners = np.array(box, dtype=float)
+    side, down = np.linalg.norm(corners[1] - corners[0]), np.linalg.norm(corners[3] - corners[0])
+    if down >= 1.5 * side:  # upright line: read along its long edge
+        if len(centres) < 2 and down < 3.5 * side:  # one tall letter such as "I" or "1", not a line
+            return False
+        corners, side, down = np.roll(corners, -1, axis=0), down, side
+    width, height = round(side), round(down)
+    if width < SPECK or height < SPECK:
+        return None
+    a, b, c, d = corners
+    level = np.asarray(picture.convert("L").transform(
+        (width, height), Image.Transform.QUAD, (*a, *d, *c, *b), Image.Resampling.BILINEAR), dtype=float)
+    contrast = np.abs(level - np.median(level))
+    if contrast.max() < 30:
+        return None
+    # A pale word in a line of black ones is ink too, hence the ceiling.
+    ink = contrast > min(INK_CONTRAST, contrast.max() * 0.35)
+    # A frame or a pair of rules hugging the text gives every column a stroke as
+    # tall as the box: drop the rows such a line fills, at the top and the bottom.
+    edge = np.minimum(np.arange(height), np.arange(height)[::-1]) < RULE_ZONE * height
+    ruled = edge & (ink.mean(axis=1) > RULE_FILL)
+    ruled[:-1] |= ruled[1:]  # the soft edge above the line; the next line takes the one below
+    ruled[1:] |= ruled[:-1]
+    if ruled.any():
+        # The side of a frame at either end of the box: solid from rule to rule.
+        rows = np.flatnonzero(ruled)
+        ends = np.minimum(np.arange(width), np.arange(width)[::-1]) < height / 2
+        ink[:, ends & (ink[rows[0]:rows[-1] + 1].mean(axis=0) > 0.8)] = False
+        ink[ruled] = False
+    extent = np.where(ink.any(axis=0), height - ink[::-1].argmax(axis=0) - ink.argmax(axis=0), 0)
+    columns = np.flatnonzero(extent > 0.2 * height)
+    if not len(columns):
+        return False
+    along = (np.array(centres, dtype=float) - a) @ (b - a) / side
+    return bool(np.abs(columns[:, None] - along[None, :]).min(axis=1).max() > INK_REACH * height)
 
 
 def share_signals(flagged: list[dict], lines: list[dict]) -> dict:
@@ -5151,21 +5265,28 @@ def share_signals(flagged: list[dict], lines: list[dict]) -> dict:
 
     ``flagged_ratio`` counts every flagged line. ``unclear_ratio`` is the share
     that decides 需看圖 and "rescan" advice, and it leaves out a line flagged
-    for a gap whose confidence is still ``GAP_SCORE_FLOOR`` or more: the gap
-    means glyphs the model has no character for (a foreign word, or a bullet
-    such as ○ or ☐) and the slight drop in confidence has the same cause, so
-    that line needs checking against the picture, not a blur verdict on the
-    page. A gap line read below the floor is garbled and still counts.
+    for missing words whose confidence is still ``GAP_SCORE_FLOOR`` or more: the model has no character for those glyphs (a
+    foreign word, or a bullet such as ○ or ☐) and the slight drop in confidence
+    has the same cause, so that line needs checking against the picture, not a
+    blur verdict on the page. One read below the floor is garbled and counts,
+    and so does a line with unread ink but no gap that was flagged for something
+    else as well (the lost word was then often read as a wrong character).
+    ``ink_unchecked`` counts lines without character positions, or too small or
+    faint, where ``ink_not_read`` could not look.
     """
     gaps = unsure = 0
     for f in flagged:
-        gap = "gap-in-line" in f["reasons"]
-        gaps += gap
-        unsure += not (gap and lines[f["line"] - 1]["score"] >= GAP_SCORE_FLOOR)
+        reasons = set(f["reasons"])
+        gaps += bool(LOST_GLYPHS & reasons)
+        only_lost = "gap-in-line" in reasons or reasons == {"ink-not-read"}
+        unsure += not (only_lost and lines[f["line"] - 1]["score"] >= GAP_SCORE_FLOOR)
     shares = {"flagged_ratio": round(len(flagged) / max(1, len(lines)), 3),
               "unclear_ratio": round(unsure / max(1, len(lines)), 3)}
     if gaps:
         shares["gap_lines"] = gaps
+    unchecked = sum(line.get("unread_ink", False) is None for line in lines)
+    if unchecked:
+        shares["ink_unchecked"] = unchecked
     return shares
 
 
@@ -5201,12 +5322,16 @@ def model_table() -> dict[str, set[str]]:
     return table
 
 
+class ModelMismatch(RuntimeError):
+    """A cached model is not the file RapidOCR publishes."""
+
+
 def verify_models(root: Path) -> list[dict]:
     """Hash every cached model RapidOCR knows; refuse one that differs.
 
     RapidOCR re-downloads a cached file whose hash is wrong but never hashes the
-    new download, so the check runs after the engine has loaded. Files the
-    table does not name are leftovers it would not load and are skipped.
+    new download, so ``Engine`` calls this after it has loaded every model.
+    Files the table does not name are leftovers it would not load and are skipped.
     """
     table = model_table()
     checked = []
@@ -5216,17 +5341,24 @@ def verify_models(root: Path) -> list[dict]:
             continue
         actual = sha(path.read_bytes())
         if actual not in expected:
-            raise RuntimeError(f"OCR 模型 {path.name} 的 SHA-256 和 RapidOCR 公布的不同；"
-                               f"刪除 {path} 後重跑 --doctor --warmup 重新下載")
+            raise ModelMismatch(f"OCR 模型 {path.name} 的 SHA-256 和 RapidOCR 公布的不同；"
+                                f"刪除 {path} 後重跑 --doctor --warmup 重新下載")
         checked.append({"file": path.name, "sha256": actual})
     return checked
 
 
 def engine_available() -> tuple[bool, str]:
-    """Report whether the optional OCR packages import, and why not."""
-    for package in ("rapidocr", "onnxruntime"):
+    """Report whether the optional OCR packages import, and why not.
+
+    ``import rapidocr`` alone proves little: its classes are loaded on first
+    use, so a missing OpenCV, Shapely or OmegaConf went unnoticed here, --doctor
+    said "ok" and the automatic route died instead of falling back to the
+    visual one (2026-12-27). Asking for the class imports what it needs. The
+    optional python-bidi is only for RapidOCR's Arabic model, which we do not use.
+    """
+    for package, needed in (("onnxruntime", "InferenceSession"), ("rapidocr", "RapidOCR")):
         try:
-            __import__(package)
+            getattr(__import__(package), needed)
         except Exception as exc:
             return False, f"{type(exc).__name__}: {exc}"
     return True, ""
@@ -5518,6 +5650,7 @@ def tall_slices(frame) -> list:
 
 class Engine:
     def __init__(self) -> None:
+        from PIL import Image
         from rapidocr import RapidOCR
         root = model_dir()
         root.mkdir(parents=True, exist_ok=True)
@@ -5529,6 +5662,20 @@ class Engine:
             # Two threads each keep a laptop usable while a long scan runs.
             f"{ORT}intra_op_num_threads": 2, f"{ORT}inter_op_num_threads": 2,
         })
+        # Since 3.10.0 RapidOCR opens, and the first time downloads, each model
+        # when it is first needed. Use all three once on a blank square, so a
+        # failed download stops the run here instead of failing page after page,
+        # and the hash check below sees the files this run will read with. (A
+        # square: the detector enlarges the short side, so a strip took 0.5 s.)
+        blank = Image.new("RGB", (64, 64), "white")
+        try:
+            self.engine(blank, use_det=True, use_cls=False, use_rec=False)
+            self.engine(blank, use_det=False, use_cls=True, use_rec=True)
+        except Exception:
+            # RapidOCR downloads a damaged file again; offline that fails with a
+            # network error, which hides the file to delete. Say that first.
+            verify_models(root)
+            raise
         self.models = verify_models(root)
 
     def recognize(self, image) -> list[dict]:
@@ -5536,14 +5683,20 @@ class Engine:
         # Every switch is passed on purpose: RapidOCR 3.10.1 stores call-time
         # switches on the engine, so the detector-only call in unread_regions
         # would otherwise leave recognition off for every later page.
-        result = self.engine(ocr_ready(image), use_det=True, use_cls=True, use_rec=True)
+        # Character positions let ink_not_read notice words that left no trace.
+        picture = ocr_ready(image)
+        result = self.engine(picture, use_det=True, use_cls=True, use_rec=True,
+                             return_word_box=True, return_single_char_box=True)
         if result.boxes is None or result.txts is None:
             return []
-        return [
-            {"text": str(text), "score": float(score),
-             "box": [[float(x), float(y)] for x, y in box]}
-            for box, text, score in zip(result.boxes, result.txts, result.scores)
-        ]
+        lines = []
+        for box, text, score, spots in zip(result.boxes, result.txts, result.scores, char_centres(result)):
+            line = {"text": str(text), "score": float(score), "box": [[float(x), float(y)] for x, y in box]}
+            lost = ink_not_read(picture, line["box"], spots) if spots else None
+            if lost is not False:  # True: words are missing; None: no positions, not checked
+                line["unread_ink"] = lost
+            lines.append(line)
+        return lines
 
     def unread_regions(self, image, lines: list[dict]) -> list:
         """Text boxes the detector finds on ``image`` that none of ``lines`` covers.
@@ -5868,13 +6021,18 @@ def page_notes(record: dict) -> list[str]:
         notes.append("依要求不採用文字層、整頁重新辨識" + same)
     if signals.get("columns_reordered"):
         notes.append("偵測到兩欄，已排成先左欄再右欄，請對照原圖確認順序")
+    if signals.get("rtl_text"):
+        notes.append("文字層有由右到左的文字（阿拉伯文、希伯來文等）：抽出來的連寫字母可能前後對調，"
+                     "同一行的數字和英文也可能換了位置，要對照頁圖")
+    if signals.get("ink_unchecked"):
+        notes.append(f"有 {signals['ink_unchecked']} 行拿不到字元位置，或字太小、太淡，沒有檢查行裡有沒有漏字")
     # Quote the line itself: native lines and picture text shift OCR line numbers in the body.
-    gaps = [f["text"].strip() for f in record.get("flagged_lines", []) if "gap-in-line" in f["reasons"]]
+    gaps = [f["text"].strip() for f in record.get("flagged_lines", []) if LOST_GLYPHS & set(f["reasons"])]
     if gaps:
         quoted = "、".join(f"「{g[:24]}{'…' if len(g) > 24 else ''}」" for g in gaps[:3])
         more = f"等 {len(gaps)} 行" if len(gaps) > 3 else ""
-        notes.append(f"{quoted}{more}有空缺（字中間或行首、行尾），可能漏了讀不出的字（例如夾在行中的韓文），"
-                     "也可能只是模型不認得的項目符號（例如 ○、□、☐），請看圖")
+        notes.append(f"{quoted}{more}有空缺，或行裡還有沒讀出來的筆畫，可能漏了讀不出的字（例如夾在行中的韓文、阿拉伯文），"
+                     "也可能只是模型不認得的符號（例如 ○、□、※），請看圖")
     return notes
 
 
@@ -5916,6 +6074,8 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
             reasons.append("low-confidence")
         if has_gap(line["text"]):
             reasons.append("gap-in-line")
+        if line.get("unread_ink"):
+            reasons.append("ink-not-read")
         if second is not None:
             ax = sum(p[0] for p in line["box"]) / 4 / width
             ay = sum(p[1] for p in line["box"]) / 4 / height
@@ -5930,7 +6090,7 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
     short = sum(len(x["text"].strip()) <= 8 for x in first) / max(1, len(first))
     shares = share_signals(flagged, first)
     # Any material amount of low confidence or a compact grid merits whole-page review;
-    # lines flagged only for a gap ask for a check of those lines (請檢查).
+    # lines flagged only for missing words ask for a check of those lines (請檢查).
     ratio = shares["unclear_ratio"]
     grid = len(first) >= 6 and short > 0.45
     # Parallel boxes may be columns or table cells. Keep their order auditable
@@ -5976,8 +6136,13 @@ def review_load_advice(records: list[dict]) -> str:
                and r["signals"].get("unclear_ratio", 0) >= 0.25
                and not r["signals"].get("grid_hint") and not r["signals"].get("columns_hint")]
     foreign = [r for r in look if (r["signals"].get("unread_regions") or r["signals"].get("gap_lines"))
-               and r.get("raw_lines") and r["signals"].get("unclear_ratio", 0) < 0.25]
+               and r.get("raw_lines") and r["signals"].get("unclear_ratio", 0) < 0.25
+               and not r["signals"].get("grid_hint") and not r["signals"].get("columns_hint")]
+    rtl = [r for r in look if r["signals"].get("rtl_text")]
     share = len(look) / len(records)
+    if len(rtl) * 2 >= len(look):
+        return (f"有 {share:.0%} 的頁面要看圖，多半是文字層裡有由右到左的文字（阿拉伯文、希伯來文等），"
+                "抽出來的字序不可靠；重掃沒有幫助，請對照頁圖。")
     if len(foreign) * 2 >= len(look):
         return (f"有 {share:.0%} 的頁面要看圖，多半是有像文字的區塊讀不出字，或行裡漏字留下空缺，"
                 "常見於目前模型不支援的文字（例如韓文、俄文、阿拉伯文）；重掃沒有幫助，請看圖補上缺的字。")
@@ -6058,6 +6223,8 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                     if (method == "mixed" or page.get_image_info() or len(page.get_drawings()) >= 25
                             or len(page.find_tables().tables)):
                         status = "需看圖"
+                    if RTL_WORD.search(native_text):
+                        status, signals["rtl_text"] = "需看圖", True
                 else:
                     method = "ocr"
                     usable = layer_usable(native_text)
@@ -6080,6 +6247,8 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                             status = "請檢查"
                     if kept:
                         signals["native_lines"] = len(kept)
+                        if any(RTL_WORD.search(text) for text, _ in kept):
+                            status, signals["rtl_text"] = "需看圖", True
                     if not usable:
                         signals["unusable_text_layer"] = True
                     if not raw.strip():
@@ -6117,7 +6286,10 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             print(f"[OCR] page={n} method={method} status={status}", flush=True)
         # Nothing to proofread is not a draft: photos, handwriting or blank pages
         # belong to the visual route, so the run fails instead of handing over an empty file.
+        failures = [r["error"] for r in records if r["error"]]
         run_error = "" if any(r["raw_text"].strip() for r in records) else (
+            f"選取頁都沒有抽到文字，其中 {len(failures)} 頁是轉換失敗（{failures[0][:300]}）；先排除這個原因再重跑"
+        ) if failures else (
             "選取頁都沒有抽到文字（可能是照片、手寫、太淡或空白頁"
             + ("；有像文字的區塊卻讀不出字，可能是目前模型不支援的文字（例如韓文、俄文、阿拉伯文）或字太糊"
                if any(r["signals"].get("unread_regions") for r in records) else "")
@@ -6176,8 +6348,10 @@ def doctor(warmup: bool = False) -> int:
         print(reason)
     if ok:
         try:
-            checked = verify_models(model_dir())
-        except RuntimeError as exc:
+            # --warmup loads the models first (downloading them the first time), then hashes them.
+            engine = Engine() if warmup else None
+            checked = engine.models if engine else verify_models(model_dir())
+        except ModelMismatch as exc:
             print("MODEL_SHA256=mismatch")
             print(exc)
             return 2
@@ -6187,7 +6361,7 @@ def doctor(warmup: bool = False) -> int:
         from PIL import Image, ImageDraw
         image = Image.new("RGB", (600, 120), "white")
         ImageDraw.Draw(image).text((20, 35), "MODEL READINESS 123", fill="black", font_size=32)
-        lines = Engine().recognize(image)
+        lines = engine.recognize(image)
         if not lines:
             raise RuntimeError("模型暖機沒有辨識結果")
         print("MODEL_WARMUP=ok")
@@ -7551,6 +7725,31 @@ def make_docx(path: Path, *, headings: bool = True, traditional_only: bool = Fal
 
 
 @unittest.skipIf(docx is None, "python-docx is not installed in this Python")
+class RightToLeftPdfTests(unittest.TestCase):
+    """PDF text layers in Arabic or Hebrew come out with letters and numbers moved."""
+
+    def test_warning_names_the_pages_in_both_output_modes(self) -> None:
+        filler = "<p>" + "Ordinary paragraph that keeps this page a text page. " * 4 + "</p>"
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = Path(tmp) / "mixed.pdf"
+            with fitz.open() as doc:
+                for extra in ("", '<p dir="rtl">السلام 5521</p>', "<p>280 人</p>"):
+                    doc.new_page().insert_htmlbox(fitz.Rect(72, 72, 520, 400), filler + extra)
+                doc.save(pdf)
+            for mode in ("separate", "combined"):
+                result = run_script(ROUTER, "--bundled-only", str(pdf), "-o", str(Path(tmp) / mode),
+                                    "--output-mode", mode)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("有 1 頁（第 2 頁）含由右到左的文字", result.stdout, mode)
+                self.assertIn("--visual force --vlm-mode pages", result.stdout)
+            note = Path(tmp) / "plain.pdf"
+            with fitz.open() as doc:
+                doc.new_page().insert_htmlbox(fitz.Rect(72, 72, 520, 400), filler)
+                doc.save(note)
+            result = run_script(ROUTER, "--bundled-only", str(note), "-o", str(Path(tmp) / "plain"))
+            self.assertNotIn("由右到左", result.stdout)
+
+
 class DocxAndBatchTests(unittest.TestCase):
     def test_docx_keeps_heading_styles_tables_and_lists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -8503,7 +8702,7 @@ class OCRInputColours(unittest.TestCase):
         import types
         captured = {}
         fake = types.ModuleType("rapidocr")
-        fake.RapidOCR = lambda params: captured.update(params) or object()
+        fake.RapidOCR = lambda params: captured.update(params) or (lambda image, **switches: None)
         with TemporaryDirectory() as tmp, \
                 patch.dict(sys.modules, {"rapidocr": fake}), \
                 patch.dict("os.environ", {"AGENT_DATA_HOME": tmp}):
@@ -8781,7 +8980,7 @@ class ModelIntegrity(unittest.TestCase):
         import types
         from contextlib import redirect_stdout
         fake = types.ModuleType("rapidocr")
-        fake.RapidOCR = lambda params: object()
+        fake.RapidOCR = lambda params: lambda image, **switches: None
         models = self.root / "doc-to-md" / "ocr-models"
         models.mkdir(parents=True)
         (models / "det.onnx").write_bytes(b"detector weights")
@@ -8796,6 +8995,127 @@ class ModelIntegrity(unittest.TestCase):
                 code = ocr_to_md.doctor()
         self.assertEqual(code, 2)
         self.assertIn("MODEL_SHA256=mismatch", out.getvalue())
+
+    def lazy_rapidocr(self, recogniser: bytes, offline: bool = False):
+        """A RapidOCR that fetches each model on first use, as 3.10.0 and later do."""
+        import types
+
+        class Lazy:
+            def __init__(self, params):
+                self.root = Path(params["Global.model_root_dir"])
+
+            def __call__(self, image, use_det, use_cls, use_rec, **more):
+                for wanted, name, data in ((use_det, "det.onnx", b"detector weights"),
+                                           (use_cls, "cls.onnx", b"direction weights"),
+                                           (use_rec, "rec.onnx", recogniser)):
+                    if wanted and not (self.root / name).exists():
+                        if offline:
+                            raise ConnectionError(f"Failed to download {name}")
+                        (self.root / name).write_bytes(data)
+                line = [[10, 10], [200, 10], [200, 40], [10, 40]]
+                return types.SimpleNamespace(boxes=[line], txts=("read",), scores=(0.99,)) if use_rec and use_det else None
+
+        fake = types.ModuleType("rapidocr")
+        fake.RapidOCR = Lazy
+        table = {name: {ocr_review.sha(data)} for name, data in (
+            ("det.onnx", b"detector weights"), ("cls.onnx", b"direction weights"), ("rec.onnx", b"reader weights"))}
+        for patcher in (patch.dict(sys.modules, {"rapidocr": fake}),
+                        patch.dict("os.environ", {"AGENT_DATA_HOME": str(self.root / "fresh")}),
+                        patch.object(ocr_to_md, "model_table", return_value=table),
+                        patch.object(ocr_to_md, "engine_available", return_value=(True, ""))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def warmed_up(self):
+        import io
+        from contextlib import redirect_stdout
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = ocr_to_md.doctor(warmup=True)
+        return code, out.getvalue()
+
+    def test_models_downloaded_by_this_run_are_hashed_before_reading(self):
+        self.lazy_rapidocr(b"reader weights")
+        self.assertEqual([m["file"] for m in ocr_to_md.Engine().models], ["cls.onnx", "det.onnx", "rec.onnx"])
+        code, out = self.warmed_up()
+        self.assertEqual(code, 0)
+        self.assertIn("MODEL_SHA256=ok files=3", out)
+        self.assertIn("MODEL_WARMUP=ok", out)
+
+    def test_wrong_download_stops_the_run_and_the_warmup(self):
+        self.lazy_rapidocr(b"something else")
+        with self.assertRaises(ocr_to_md.ModelMismatch):
+            ocr_to_md.Engine()
+        code, out = self.warmed_up()
+        self.assertEqual(code, 2)
+        self.assertIn("MODEL_SHA256=mismatch", out)
+        self.assertNotIn("MODEL_WARMUP=ok", out)
+
+    def test_failed_download_stops_before_any_page(self):
+        self.lazy_rapidocr(b"reader weights", offline=True)
+        pdf = self.root / "scan.pdf"
+        fixture(pdf)
+        with self.assertRaises(ConnectionError):
+            ocr_to_md.convert(pdf, self.root / "out")
+        self.assertFalse((self.root / "out").exists())
+
+    def test_a_damaged_model_offline_names_the_file_to_delete(self):
+        # RapidOCR throws a damaged file's download error first; the user needs the file name.
+        self.lazy_rapidocr(b"reader weights", offline=True)
+        models = self.root / "fresh" / "doc-to-md" / "ocr-models"
+        models.mkdir(parents=True)
+        (models / "det.onnx").write_bytes(b"detector weights")
+        (models / "cls.onnx").write_bytes(b"damaged")
+        code, out = self.warmed_up()
+        self.assertEqual(code, 2)
+        self.assertIn("MODEL_SHA256=mismatch", out)
+        self.assertIn("cls.onnx", out)
+
+
+class EngineAvailable(unittest.TestCase):
+    """``import rapidocr`` succeeds although a package its classes need is missing."""
+
+    def test_missing_package_behind_the_lazy_class_is_reported(self):
+        import types
+        fake = types.ModuleType("rapidocr")
+
+        def load(name):
+            raise ImportError("No module named 'cv2'")
+
+        fake.__getattr__ = load
+        ort = types.ModuleType("onnxruntime")
+        ort.InferenceSession = object
+        with patch.dict(sys.modules, {"rapidocr": fake, "onnxruntime": ort}):
+            available, reason = ocr_to_md.engine_available()
+            self.assertFalse(available)
+            self.assertIn("cv2", reason)
+            fake.RapidOCR = object
+            self.assertEqual(ocr_to_md.engine_available(), (True, ""))
+
+    def test_doctor_and_auto_route_notice_a_missing_opencv(self):
+        if not ocr_to_md.engine_available()[0]:
+            self.skipTest("rapidocr not installed")
+        import os
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "stub").mkdir()
+            (root / "stub" / "cv2.py").write_text("raise ImportError('simulated: OpenCV is missing')\n")
+            fixture(root / "scan.pdf")
+            env = {**os.environ, "PYTHONPATH": str(root / "stub")}
+
+            def ran(script, *argv):
+                return subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, argv)], env=env,
+                                      capture_output=True, text=True, encoding="utf-8")
+
+            doctor = ran("ocr_to_md.py", "--doctor")
+            self.assertEqual(doctor.returncode, 2)
+            self.assertIn("OCR_DEPENDENCIES=missing", doctor.stdout)
+            auto = ran("doc_md_router.py", root / "scan.pdf", "-o", root / "auto", "--bundled-only")
+            self.assertEqual(auto.returncode, 0, auto.stderr)
+            self.assertIn("VLM fallback", auto.stdout)
+            self.assertTrue(list((root / "auto").glob("*_VLM待解讀.md")))
+            forced = ran("doc_md_router.py", root / "scan.pdf", "-o", root / "forced", "--ocr", "force", "--bundled-only")
+            self.assertEqual(forced.returncode, 2)
 
 
 class RouterMaxSide(unittest.TestCase):
@@ -9480,6 +9800,24 @@ class ReviewLoadAdvice(unittest.TestCase):
         status, _, signals = ocr_to_md.suspicious([dict(lines[0], text="T 0 ", score=0.574)], None, 1000, 500)
         self.assertEqual((status, signals["unclear_ratio"]), ("需看圖", 1.0))
 
+    def test_a_line_flagged_for_more_than_lost_words_counts_as_unclear(self) -> None:
+        # Review 2026-12-27: "是京 Second line BRAVO 2002" also had low-confidence and
+        # scale-disagreement, but the lost ink took it out of the ratio and the page went down to 請檢查.
+        lines = [{"score": 0.95}] * 2
+        both = [{"line": 1, "reasons": ["low-confidence", "ink-not-read", "scale-disagreement"]}]
+        self.assertEqual(ocr_to_md.share_signals(both, lines)["unclear_ratio"], 0.5)
+        only = [{"line": 1, "reasons": ["ink-not-read"]}]
+        self.assertEqual(ocr_to_md.share_signals(only, lines)["unclear_ratio"], 0.0)
+        only = [{"line": 1, "reasons": ["low-confidence", "gap-in-line", "ink-not-read"]}]
+        self.assertEqual(ocr_to_md.share_signals(only, lines)["unclear_ratio"], 0.0)
+
+    def test_a_note_mark_on_table_pages_is_not_put_down_to_language(self) -> None:
+        # Review 2026-12-27: a price list with one "※" line at the foot of each page.
+        for hint in ("grid_hint", "columns_hint"):
+            with self.subTest(hint):
+                records = [self.page("需看圖", unclear_ratio=0.0, gap_lines=1, **{hint: True})] * 3
+                self.assertIn("多半是表格", ocr_to_md.review_load_advice(records))
+
 
 class HoleEngine(RecordingEngine):
     """Reads one line, and reports one more detected line it could not read."""
@@ -9627,6 +9965,190 @@ class UnreadRegions(unittest.TestCase):
         signals = json.loads(manifest.read_text())["page_results"][0]["signals"]
         self.assertEqual((signals["flagged_ratio"], signals["unclear_ratio"]), (1.0, 1.0))
         self.assertNotIn("重掃沒有幫助", (manifest.parent / "報告.txt").read_text(encoding="utf-8"))
+
+    @staticmethod
+    def drawn(text, size=48, underline=False):
+        """(picture, box around the text, centre of every character) for a line drawn with Pillow."""
+        from PIL import Image, ImageDraw, ImageFont
+        font = ImageFont.load_default(size=size)
+        image = Image.new("RGB", (1200, 120), "white")
+        draw = ImageDraw.Draw(image)
+        draw.text((40, 30), text, fill="black", font=font)
+        x0, y0, x1, y1 = draw.textbbox((40, 30), text, font=font)
+        centres = [((40 + draw.textlength(text[:i], font=font) + 40 + draw.textlength(text[:i + 1], font=font)) / 2,
+                    (y0 + y1) / 2) for i in range(len(text))]
+        if underline:
+            draw.line((x0, y1 + 3, x1 + 300, y1 + 3), fill="black", width=3)
+            x1 += 300
+        return image, [[x0 - 6, y0 - 6], [x1 + 6, y0 - 6], [x1 + 6, y1 + 6], [x0 - 6, y1 + 6]], centres
+
+    def test_ink_without_a_character_is_noticed_wherever_it_sits(self):
+        image, box, centres = self.drawn("INVOICE WXYZ 5521")
+        self.assertFalse(ocr_to_md.ink_not_read(image, box, centres))
+        for lost in (range(0, 8), range(8, 13), range(13, 17)):  # start, middle, end
+            kept = [c for i, c in enumerate(centres) if i not in lost]
+            self.assertTrue(ocr_to_md.ink_not_read(image, box, kept), lost)
+        # A long underline is ink too, but no word.
+        image, box, centres = self.drawn("NAME", underline=True)
+        self.assertFalse(ocr_to_md.ink_not_read(image, box, centres))
+
+    def test_a_frame_or_rules_around_a_line_are_not_unread_ink(self):
+        # Review 2026-12-27: 49 of 158 framed and 31 of 162 ruled lines were flagged although read in full.
+        from PIL import ImageDraw
+        for style in ("frame", "rules"):
+            for gap in (1, 3, 6):
+                image, box, centres = self.drawn("NAME     PRICE 500")
+                (x0, y0), (x1, y1) = box[0], box[2]
+                x0, y0, x1, y1 = x0 - 6, y0 + 6 - gap, x1 + 6, y1 - 6 + gap
+                draw = ImageDraw.Draw(image)
+                if style == "frame":
+                    draw.rectangle((x0, y0, x1, y1), outline="black", width=2)
+                else:
+                    draw.line((x0, y0, x1, y0), fill="black", width=2)
+                    draw.line((x0, y1, x1, y1), fill="black", width=2)
+                box = [[x0 - 2, y0 - 2], [x1 + 2, y0 - 2], [x1 + 2, y1 + 2], [x0 - 2, y1 + 2]]
+                with self.subTest(style=style, gap=gap):
+                    self.assertFalse(ocr_to_md.ink_not_read(image, box, centres))
+                    self.assertTrue(ocr_to_md.ink_not_read(image, box, centres[:9]))  # PRICE 500 was lost
+
+    def test_a_pale_word_beside_black_ones_is_ink_too(self):
+        # 2026-12-27: 19 of 32 lines that lost a light blue, grey or pink word went unnoticed.
+        from PIL import ImageDraw, ImageFont
+        image, box, centres = self.drawn("NAME          5521")
+        font = ImageFont.load_default(size=48)
+        x = 40 + ImageDraw.Draw(image).textlength("NAME  ", font=font)
+        ImageDraw.Draw(image).text((x, 30), "WXY", fill="#9bbcd8", font=font)
+        kept = [c for i, c in enumerate(centres) if i < 4 or i > 13]
+        self.assertTrue(ocr_to_md.ink_not_read(image, box, kept))
+
+    def test_a_line_that_cannot_be_looked_at_is_reported_as_unchecked(self):
+        from PIL import Image
+        image, box, centres = self.drawn("INVOICE")
+        blank = Image.new("RGB", image.size, "white")
+        self.assertIsNone(ocr_to_md.ink_not_read(blank, box, centres))
+        self.assertIsNone(ocr_to_md.ink_not_read(image, [[10, 10], [15, 10], [15, 14], [10, 14]], [(12, 12)]))
+        # An upright line of which only one character was read is a line, not a tall letter.
+        turned = image.rotate(90, expand=True, fillcolor="white")
+        (x0, y0), (x1, y1) = box[0], box[2]
+        upright = [[y0, image.width - x1], [y1, image.width - x1], [y1, image.width - x0], [y0, image.width - x0]]
+        self.assertGreater(x1 - x0, 3.5 * (y1 - y0))
+        first = (centres[0][1], image.width - centres[0][0])
+        self.assertTrue(ocr_to_md.ink_not_read(turned, upright, [first]))
+
+    def test_ink_check_follows_upright_and_tilted_lines(self):
+        import math as m
+        from PIL import Image
+        image, box, centres = self.drawn("INVOICE WXYZ 5521")
+        for degrees in (90, -90, 180, 8):
+            turned = image.rotate(degrees, expand=True, fillcolor="white", resample=Image.Resampling.BICUBIC)
+            c, s = m.cos(m.radians(degrees)), m.sin(m.radians(degrees))
+
+            def moved(p):
+                x, y = p[0] - image.width / 2, p[1] - image.height / 2
+                return [x * c + y * s + turned.width / 2, -x * s + y * c + turned.height / 2]
+
+            corners = [moved(p) for p in box]
+            if abs(degrees) == 90:  # the detector lists corners from the top left one
+                start = min(range(4), key=lambda i: sum(corners[i]))
+                corners = corners[start:] + corners[:start]
+            spots = [moved(p) for p in centres]
+            self.assertFalse(ocr_to_md.ink_not_read(turned, corners, spots), degrees)
+            self.assertTrue(ocr_to_md.ink_not_read(turned, corners, spots[:7]), degrees)
+        # One tall letter alone in a table cell is not an upright line.
+        image, box, centres = self.drawn("I", size=80)
+        self.assertGreaterEqual(box[2][1] - box[0][1], 1.5 * (box[1][0] - box[0][0]))
+        self.assertFalse(ocr_to_md.ink_not_read(image, box, centres))
+
+    def test_character_positions_are_matched_by_text(self):
+        import types
+        cell = [[0, 0], [10, 0], [10, 20], [0, 20]]
+        result = types.SimpleNamespace(txts=("A B", "lost positions", "CD"), word_results=(
+            [("A", .9, cell), ("B", .9, cell)], [("C", .9, cell), ("D", .9, cell)]))
+        centres = ocr_to_md.char_centres(result)
+        self.assertEqual([c and len(c) for c in centres], [2, None, 2])
+        self.assertEqual(centres[0][0], (5.0, 10.0))
+        self.assertEqual(ocr_to_md.char_centres(types.SimpleNamespace(txts=("A",))), [None])
+        # One entry that matches no line does not take the later ones with it.
+        result.word_results = ([("A", .9, cell), ("B", .9, cell)], [("?", .9, cell)], [("C", .9, cell), ("D", .9, cell)])
+        self.assertEqual([c and len(c) for c in ocr_to_md.char_centres(result)], [2, None, 2])
+        # RapidOCR's placeholders, and a character without a box, are "not checked", not a crash.
+        for words in ((("", 1.0, None),), [[("A", .9, None)]], [None], [[]]):
+            with self.subTest(words=words):
+                self.assertEqual(ocr_to_md.char_centres(types.SimpleNamespace(txts=("A",), word_results=words)), [None])
+
+    def test_line_with_unread_ink_is_quoted_and_not_locked(self):
+        class InkLeft(RecordingEngine):
+            def __init__(self, state):
+                super().__init__("Invoice 5521")
+                self.state = state
+
+            def recognize(self, image):
+                return [dict(line, unread_ink=self.state) for line in super().recognize(image)]
+
+        _, manifest, _ = self.convert(self.scan_pdf("ink"), InkLeft(True))
+        record = json.loads(manifest.read_text())["page_results"][0]
+        self.assertEqual((record["status"], record["locked"]), ("請檢查", False))
+        self.assertEqual(record["flagged_lines"][0]["reasons"], ["ink-not-read"])
+        self.assertEqual((record["signals"]["gap_lines"], record["signals"]["unclear_ratio"]), (1, 0.0))
+        self.assertIn("「Invoice 5521」有空缺，或行裡還有沒讀出來的筆畫", (manifest.parent / "報告.txt").read_text(encoding="utf-8"))
+        # Without character positions the check cannot run, and the report says so.
+        _, manifest, _ = self.convert(self.scan_pdf("nopos"), InkLeft(None))
+        record = json.loads(manifest.read_text())["page_results"][0]
+        self.assertEqual(record["signals"]["ink_unchecked"], 1)
+        self.assertIn("沒有檢查行裡有沒有漏字", (manifest.parent / "報告.txt").read_text(encoding="utf-8"))
+
+    def test_real_engine_flags_a_word_that_left_no_gap(self):
+        from PIL import Image, ImageDraw, ImageFont
+        font = Path("/System/Library/Fonts/AppleSDGothicNeo.ttc")
+        available, _ = ocr_to_md.engine_available()
+        if not available or not font.is_file() or not any(ocr_to_md.model_dir().glob("*.onnx")):
+            self.skipTest("needs rapidocr, its cached models and a Hangul font")
+        hangul = ImageFont.truetype(str(font), 52)
+        image = Image.new("RGB", (1200, 330), "white")
+        draw = ImageDraw.Draw(image)
+        # The middle line came back as "5521" at confidence 1.0 (2026-12-27).
+        for y, text in ((50, "FIRST LINE ALPHA 1001"), (140, "\ud569\uacc4 5521"), (230, "THIRD LINE CHARLIE 3003")):
+            draw.text((60, y), text, fill="black", font=hangul)
+        lines = ocr_to_md.Engine().recognize(image)
+        self.assertEqual(len(lines), 3, [x["text"] for x in lines])
+        self.assertFalse(any("unread_ink" in x for x in (lines[0], lines[2])), lines)
+        read = any("\uac00" <= c <= "\ud7a3" for c in lines[1]["text"])
+        # Either the model reads Hangul by now, or the ink it skipped is noticed.
+        self.assertTrue(read or lines[1].get("unread_ink"), lines[1])
+
+    def test_right_to_left_text_layer_is_never_locked(self):
+        def layer(name, html, scan=False):
+            pdf = self.root / f"{name}.pdf"
+            with fitz.open() as doc:
+                page = doc.new_page()
+                if scan:
+                    page.insert_image(page.rect, stream=scan_raster(["第一行"]))
+                page.insert_htmlbox(fitz.Rect(72, 60, 520, 300), html)
+                doc.save(pdf)
+            _, manifest, _ = self.convert(pdf, RecordingEngine())
+            report = (manifest.parent / "報告.txt").read_text(encoding="utf-8")
+            return json.loads(manifest.read_text())["page_results"][0], report
+
+        plain = "<p>Born-digital paragraph that is long enough to count as a text layer of its own. 280 people.</p>"
+        record, report = layer("latin", plain)
+        self.assertEqual((record["status"], record["locked"]), ("文字層", True))
+        for name, word in (("arabic", "السلام عليكم 5521"), ("hebrew", "מספר הזמנה 5521")):
+            record, report = layer(name, plain + f'<p dir="rtl">{word}</p>')
+            self.assertEqual((record["method"], record["status"], record["locked"]), ("text", "需看圖", False), name)
+            self.assertIn("由右到左", report)
+            self.assertNotIn("插圖頁", report)
+        # The same words kept from a scan's visible text layer (a stamp or header).
+        record, report = layer("stamp", '<p dir="rtl">السلام</p>', scan=True)
+        self.assertEqual((record["method"], record["status"]), ("ocr", "需看圖"))
+        self.assertTrue(record["signals"]["rtl_text"])
+
+    def test_run_that_failed_on_every_page_names_the_cause(self):
+        with patch.object(ocr_to_md, "interleave", side_effect=RuntimeError("simulated")):
+            _, manifest, ok = self.convert(self.scan_pdf("allfail"), HoleEngine())
+        self.assertFalse(ok)
+        error = json.loads(manifest.read_text())["error"]
+        self.assertIn("RuntimeError: simulated", error)
+        self.assertNotIn("手寫", error)
 
     def test_failed_page_keeps_no_unread_hints(self):
         with patch.object(ocr_to_md, "interleave", side_effect=RuntimeError("simulated")):

@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-27 更新：每週上游核對，兩件事請已經安裝的人補做。① [[49-Deid-去識別化-Skill-安裝]]：查到處理圖片與掃描 PDF 時會漏，而且報告不會提醒——韓文、阿拉伯文這類外文姓名會原樣留下，很長或很寬的截圖上的號碼也可能留下。修正版還沒通過審查，所以程式沒有更新，只在技能裡加了說明：長截圖先裁成手機螢幕大小、外文姓名先自己塗掉，乾淨版的圖交出去前從頭看一遍；之前處理過這類圖片的，也請再看一遍。② [[07-連接-NotebookLM]]：`nlm` 要 0.21.2 以上，更舊的版本有已公開的安全漏洞；更新後要重新開啟三個 Agent，開著的 MCP 才會換成新版，而且透過 MCP 上傳本機檔案現在要第二次帶 `confirm=true`。其他：[[18-Document-to-Markdown-Skill-安裝]] 會標出整個消失的外文；[[37-Voice-Reply-Skill-安裝]] 的 Edge 語音被斷線時換寫法重試；[[30-Video-Creation-Automation-Skill-安裝]] 擋得到不透明卡片蓋住臉；[[26-HyperFrames-Skill-安裝]] 跟上背景算圖、預覽網址與雲端上限的改變。
+
 2026-12-26 更新（三）：程式合成的音效從 10 種加到 49 種。[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 0.12.0 新增 `scripts/sfx_extra.py`：復古遊戲、警示與倒數、日常物品、鼓、卡通與影片強調、水與天氣，全部離線合成、同樣的指令永遠產生同一個檔；`sfx_synth.py list` 看全部。腳步、關門、人聲、動物合成起來很假，仍用錄音。
 
 2026-12-26 更新（二）：AI 唱詞歌的選路與授權註明。[[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 0.37.1：有 Kie.ai key 就能用 `kie_suno.py` 做歌，不必另有 Suno 方案；沒有 key 時走付費 Suno 網頁，再沒有就用 YuE2（不營利）或 ACE-Step（營利）。Suno 與 Kie.ai 的條款都沒寫明經 Kie.ai 生的歌可以公開或營利，授權未確認，要不要用在公開或營利作品由使用者自己決定並承擔風險；程式會在估價和下載後提醒，不會擋。[[51-Code-Animation-Video-Skill-安裝]]、[[60-Rap-Battle-Skill-安裝]] 與內嵌的 `video-tool-evaluation` 跟著改。
