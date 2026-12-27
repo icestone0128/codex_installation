@@ -38,7 +38,7 @@
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
 - **MacBook Air 剩下的**（旁白聲音、doc-to-md、deid、音效庫 12-28 凌晨都補好了）：
-  - 週日 08:00 的 `weekly-update-check-air` 會先用掉每週復盤提醒（12-27 08:03 的紀錄和它的開跑時間相符），所以當天開工不會再問。要 Arry 決定改不改時間；建議移到 07:00 以前。
+  - 週日 08:00 的 `weekly-update-check-air` 會先用掉每週復盤提醒（12-27 08:03 的紀錄和它的開跑時間相符），所以當天在這台開工不會再問。Arry 12-28 決定維持 08:00，不再問；提醒紀錄每台各一份，Mac mini 開工照常會問。
   - 12-27 那輪的 `codex_symlink` 本機快照跑超過 300 秒被停，那一份（`20261227-083951`）是否完整沒確認；下週再逾時就在 `weekly-update-check.conf` 調高 `CHECK_TIMEOUT`。
   - 要在這台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
 - **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
@@ -140,7 +140,7 @@
 - **Engineering Methods 舊注意事項**：implement-spec 的主 checkout 路徑與續跑規則（12-12）只以單元測試與真 pytest 報告驗證過，第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意；research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。
 - **12-12 外部教材提案（剩下等 Arry 的）**：① 本人確認主信箱與 GitHub 的兩步驟驗證方式；② 第一次每月資安體檢時處理金鑰掃描命中的檔。
 - 外部教材其他沒做完的（選做）：`100_Todo/backlog.md`〈外部教材：其他沒做完的〉。
-- 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29、12-13、12-20 週日開工提醒，Arry 都決定當天不跑，12-27 沒問到（提醒被 Air 的排程用掉），下次週日再提醒，建議一次跑完、涵蓋 11-01 起。
+- 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29、12-13、12-20 週日開工提醒，Arry 都決定當天不跑，12-27 沒問到（提醒被 Air 的排程用掉），下次週日在 Mac mini 開工時再提醒（Air 不會提醒，要 Arry 自己提），建議一次跑完、涵蓋 11-01 起。
 
 ## Blockers
 
