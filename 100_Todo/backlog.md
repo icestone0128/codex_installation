@@ -8,7 +8,8 @@
 
 - 已在 Mac mini 實跑通過：image-generator 真實生圖（Codex、AntiGravity 各 1 張）；Groq 真實上傳轉錄；gemini-free-api 對真的金鑰檔離線檢查與驗證；NotebookLM 上傳、生成、逐頁修訂、下載；landing-page 真的連 Tailwind CDN 與 Google Fonts；Linux 的 Poppler（容器）；deid 視窗；Google 行事曆寫入、讀回、刪除；Notion 與 Heptabase（MCP）查詢；Obsidian 每週知識重整（W52）；Jamendo 計畫碼在兩次執行之間不變；`--length` 各級界線；錯題網站手機與平板寬度；soil-motion-deck 在 Keynote 開檔與匯出；doc-to-md 對模擬掃描檔。
 - 找到並修好 6 個問題：有講者備註的簡報 Keynote 打不開；淡掃描的考卷被說成不是掃描品質問題；AntiGravity 伺服器忙（503）沒有講清楚；兩個遊戲在手機上選項圓鈕被壓扁；觀念教學頁封面在平板上仍寫「用方向鍵翻頁」；NotebookLM 下載的 PPTX 每頁是一張圖、不能改字（文件補寫）。
-- 還留著的：Heptabase 的 CLI 讀取一律回 `Internal server error`，要 Arry 重開 App 再試；真的下載一首免費曲（要 Arry 同意那個檔）；PowerPoint、Windows、iPad／iPhone 實機；真人訪談與點播；要付費、登入或 Colab 單元的項目；真的掃描檔與照片。
+- Heptabase 的 CLI 讀取一度全部回 `Internal server error`，21:48 重開 App 後正常。
+- 還留著的：真的下載一首免費曲（要 Arry 同意那個檔）；PowerPoint、Windows、iPad／iPhone 實機；真人訪談與點播；要付費、登入或 Colab 單元的項目；真的掃描檔與照片。
 
 Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，不再重複詢問，下次實作出問題時再決定。下面是當時 HANDOFF〈Next action〉的原文，照錄不改；其中 12-13 那則的 ④ 三個影片技能取捨，12-18 Arry 另外決定照功能最多的做法擴充，不在略過之列（當晚已做完：免費音樂庫必填路線、`media` 照片／實拍元件、實測語速與逐鏡核對，見 `knowledge/upstream-sources.md`〈2026-12-18 晚上〉）。
 

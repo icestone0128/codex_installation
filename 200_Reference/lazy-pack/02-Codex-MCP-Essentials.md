@@ -533,7 +533,7 @@ metadata:
    - 新版桌面版的 `--version` 印的是**桌面版 app 本身的版本**（例如 `1.119.1`），舊版印的是 CLI 自己的 0.x 版號；兩種都直接拿來和 `0.10.0` 比，所以 1.x 一定符合，不要因為數字看起來不像 CLI 版號就判成不相容。測試版會帶 `-alpha.1` 這類尾碼，比較時只看前面三段數字，而且同一版號的測試版算比正式版舊。
    - CLI 沒有自己的更新機制：PATH 上的 `heptabase` 只是 wrapper，實際執行桌面版 app 裡的 bundle，版本只隨 app 更新而變，Homebrew 管不到。
    - Windows 在 cmd／PowerShell 用 `heptabase.cmd`，POSIX shell 另有 `heptabase` shim。
-2. 除了 `system-manual`，其他指令都要桌面版開著，而且 Settings > AI Features 裡的 CLI 已打開。連不上時先跑 `heptabase start`；app 已載入完仍說 CLI 沒就緒，就是 CLI 被關掉了，只有使用者能打開，請他開好再重試。`heptabase start` 說 `ready`、`system-manual` 也正常，但每個讀取指令都回 `Internal server error`（2026-12-27 遇到，app 已連續開了兩天）：不重試，改用官方 MCP，並請使用者重開 app。帳號也要有有效訂閱。
+2. 除了 `system-manual`，其他指令都要桌面版開著，而且 Settings > AI Features 裡的 CLI 已打開。連不上時先跑 `heptabase start`；app 已載入完仍說 CLI 沒就緒，就是 CLI 被關掉了，只有使用者能打開，請他開好再重試。`heptabase start` 說 `ready`、`system-manual` 也正常，但每個讀取指令都回 `Internal server error`（2026-12-27 遇到，app 已連續開了兩天）：不重試，請使用者重開 app，重開後就正常；等不及就先用官方 MCP。帳號也要有有效訂閱。
 
 ## 先讀手冊
 

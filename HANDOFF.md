@@ -37,7 +37,7 @@
   - 39 種新合成音效（`code-animation-video/scripts/sfx_extra.py`）只量測、看過頻譜，沒有人聽過；第一次用到時請 Arry 聽，不像就調。
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
-- **等 Arry（12-27 晚上）**：重開 Heptabase（CLI 讀取全部回 `Internal server error`，MCP 正常），再試 `heptabase goal list`；要不要真的下載一首免費曲測 `media_kit.py music get`（3.9 MB，CC BY 3.0）。
+- **等 Arry（12-27 晚上）**：要不要真的下載一首免費曲測 `media_kit.py music get`（3.9 MB，CC BY 3.0）。
 - **MacBook Air 要補**：跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；重跑 doc-to-md 的 `install.sh --with-ocr`（1.10.6）與 deid 的安裝（0.8.10；12-27 晚上又都改了程式，要重新部署才會生效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
 - **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
   - `soil-general-deck`：當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
@@ -146,4 +146,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-27 晚上，Claude Code（Opus 5.6，Arry 指示補跑舊測試與修完所有問題），device=Mac-mini；deid 0.8.10：`verify_project.sh` 24 OK／2141 PASS／0 FAIL，裝好的版本 15 支 2125 PASS；改過的技能測試全過（math-concept-page 127、soil-image-deck 111、image-generator 104、soil-general-deck 82、yaml-image-deck 22、doc-to-md 150、math-practice-kit 222＋174、deid 技能 138）；有備註的簡報兩種做法都在 Keynote 打開過；HyperFrames 剪片頭逐格驗過。沒驗：真實掃描檔與照片、手寫、Windows、PowerPoint 實機、MacBook Air、Heptabase CLI 讀取（要重開 App）。同日早上的每週更新失敗 0、警告 2，12 個 MCP 連線正常；NotebookLM MCP 傍晚真的上傳、生成、修訂、下載過，正常。
+- 2026-12-27 晚上，Claude Code（Opus 5.6，Arry 指示補跑舊測試與修完所有問題），device=Mac-mini；deid 0.8.10：`verify_project.sh` 24 OK／2141 PASS／0 FAIL，裝好的版本 15 支 2125 PASS；改過的技能測試全過（math-concept-page 127、soil-image-deck 111、image-generator 104、soil-general-deck 82、yaml-image-deck 22、doc-to-md 150、math-practice-kit 222＋174、deid 技能 138）；有備註的簡報兩種做法都在 Keynote 打開過；HyperFrames 剪片頭逐格驗過。沒驗：真實掃描檔與照片、手寫、Windows、PowerPoint 實機、MacBook Air。Heptabase CLI 讀取在 21:48 重開 App 後正常。同日早上的每週更新失敗 0、警告 2，12 個 MCP 連線正常；NotebookLM MCP 傍晚真的上傳、生成、修訂、下載過，正常。
