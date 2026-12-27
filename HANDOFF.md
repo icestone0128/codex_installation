@@ -38,7 +38,7 @@
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
 - **Fish 聲音**：Arry 的 Fish 克隆 12-27 23:20 試聽確認「像，就用這個」，順序不變、不重問。旁白的詩涵、承翰（免費模型）試聽檔已給，Arry 沒有另外表示意見；要關掉這一站就在 `engines.json` 把 `fish` 設成 `{"enabled": false}`。
-- **MacBook Air 要補**：看那台有沒有 Fish 金鑰與選好的聲音（`voice-reply --engine fish --voice-gender male --dry-run "測試"`，印 `fish-off` 就是沒有；金鑰由 Arry 存）；跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；重跑 doc-to-md 的 `install.sh --with-ocr`（1.10.6）與 deid 的安裝（0.8.10；12-27 晚上又都改了程式，要重新部署才會生效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
+- **MacBook Air 要補**：Fish 金鑰已有（12-27 23:22 Arry 回報），克隆可直接用；旁白還要在那台選聲音（每台各自存）：`fish-voice pick --gender female --name Shihan`、`fish-voice pick --gender male --name Chenghan`，再用 `voice-reply --engine fish --voice-gender male --dry-run "測試"` 確認印 `mode=fish-file`；跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；重跑 doc-to-md 的 `install.sh --with-ocr`（1.10.6）與 deid 的安裝（0.8.10；12-27 晚上又都改了程式，要重新部署才會生效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
 - **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
   - `soil-general-deck`：當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
   - 圖像簡報規格檔：`重點 #1 光`、`3.10`、`NO`、`#1 重點` 沒加引號只提醒不擋（另一個選項：擋，但有些是刻意寫的，也會誤擋 `#待補`）。
