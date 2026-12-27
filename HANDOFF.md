@@ -37,7 +37,7 @@
   - 39 種新合成音效（`code-animation-video/scripts/sfx_extra.py`）只量測、看過頻譜，沒有人聽過；第一次用到時請 Arry 聽，不像就調。
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
-- **請 Arry 聽**：Fish 旁白（詩涵、承翰）與他自己的 Fish 克隆聲音 12-27 都做好、對稿無誤，像不像、台灣腔行不行還沒回覆；不滿意就在 `engines.json` 把 `fish` 設成 `{"enabled": false}`。
+- **Fish 聲音**：Arry 的 Fish 克隆 12-27 23:20 試聽確認「像，就用這個」，順序不變、不重問。旁白的詩涵、承翰（免費模型）試聽檔已給，Arry 沒有另外表示意見；要關掉這一站就在 `engines.json` 把 `fish` 設成 `{"enabled": false}`。
 - **MacBook Air 要補**：看那台有沒有 Fish 金鑰與選好的聲音（`voice-reply --engine fish --voice-gender male --dry-run "測試"`，印 `fish-off` 就是沒有；金鑰由 Arry 存）；跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；重跑 doc-to-md 的 `install.sh --with-ocr`（1.10.6）與 deid 的安裝（0.8.10；12-27 晚上又都改了程式，要重新部署才會生效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
 - **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
   - `soil-general-deck`：當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
