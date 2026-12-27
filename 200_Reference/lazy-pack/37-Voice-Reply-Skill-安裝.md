@@ -11,7 +11,7 @@
 - 指令 wrapper：`{{CODEX_HOME}}/python-tools/bin/voice-reply`
 - Edge-TTS wrapper：`{{CODEX_HOME}}/python-tools/bin/edge-tts`
 - Breeze Blue 設定工具：`{{CODEX_HOME}}/python-tools/bin/breeze-voice`（存 key、查額度、建立克隆 profile）
-- Fish Audio 設定工具：`{{CODEX_HOME}}/python-tools/bin/fish-voice`（存 key、查 API 額度、列出官方中文聲音並下載試聽、選定男女聲）
+- Fish Audio 設定工具：`{{CODEX_HOME}}/python-tools/bin/fish-voice`（存 key、查 API 額度、列出官方中文聲音並下載試聽、選定男女聲、把本人同意的錄音建成私人克隆聲音）
 - Drama 3 本機伺服器工具：`{{CODEX_HOME}}/python-tools/bin/drama3-local`（檢查 GPU 主機能不能跑、印出伺服器安裝指令、登記參考聲音、確認伺服器）。它只檢查和印指令，不會下載權重或安裝伺服器
 - Python 套件：`elevenlabs`、`edge-tts`、`breeze-blue`
 - macOS 本機聲音：Apple 神經語音（經 `osascript` 合成，腳本 `scripts/macos_voice.js`）、系統內建 `say` / `afplay`
@@ -68,7 +68,7 @@
 - ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say --voice-gender female|male`（只用該性別的本機聲音，不上傳；不帶性別會變成女聲 Meijia）。
 - 選用：Breeze Blue key（https://breezeblue.ai/app/developer/api-keys 建立）存在 `{{CODEX_HOME}}/secrets/breeze_api_key`，權限 600。沒有 key 時 Breeze 路線自動改走 Edge-TTS。
 - 選用：Fish Audio API key 存在 `{{CODEX_HOME}}/secrets/fish_audio_api_key`，權限 600。API 額度要另外儲值，網頁版每月送的額度 API 不能用。沒有 key 時旁白路線跳過 Fish Audio；沒有 key 或額度時，`--engine drama3` 改走 Edge-TTS。
-- 選用：自架 Drama 3 伺服器要另一台 NVIDIA 主機（Linux 或 WSL2），Mac 跑不動；見下方〈Fish Audio Drama 3 設定〉第 3 節。
+- 選用：自架 Drama 3 伺服器要另一台 NVIDIA 主機（Linux 或 WSL2），Mac 跑不動；見下方〈Fish Audio Drama 3 設定〉第 4 節。
 - 私人克隆聲音需要本人明確同意；voice ID 只放在本機 profile 檔，不寫進 skill、repo 或 LazyPack。
 
 ## 安裝
@@ -237,7 +237,18 @@ Drama 3 沒有預設聲音，男女聲都要自己聽過再選：
 
 預設只列 Fish Audio 自己發布的聲音（使用者上傳的公開聲音常是真人的克隆）。選定的聲音存在 `{{CODEX_HOME}}/voice-reply/drama3_voices.json`，不要 commit。model 標頭寫錯時 Fish 不會報錯，而是改用付費的 `s3-pro` 並照它計費，所以不要自行改 `VOICE_REPLY_DRAMA3_MODEL`。
 
-### 3. 本機伺服器（選用，要 NVIDIA）
+### 3. 雲端：本人的克隆聲音（選用）
+
+先有 Breeze Blue 的克隆 profile（見上方 Breeze Blue 設定），再把本人的錄音上傳成 Fish Audio 的私人聲音。需要本人明確同意：Fish Audio 條款允許拿上傳的錄音訓練模型。
+
+```bash
+{{CODEX_HOME}}/python-tools/bin/fish-voice clone --name <profile 名稱> --audio <本人錄音.wav> --text-file <一字不差的逐字稿.txt> --consent
+{{CODEX_HOME}}/python-tools/bin/voice-reply --breeze-profile <profile 名稱> --clone-engine fish "測試我的聲音"
+```
+
+錄音至少 10 秒、只有一個人說話；用本人原始錄音，不用合成的試聽檔。先加 `--dry-run` 可以只看會送什麼、不上傳。
+
+### 4. 本機伺服器（選用，要 NVIDIA）
 
 官方需求（2026-10-23 讀 fish-speech、SGLang-Omni 文件與 Hugging Face 模型頁）：
 
@@ -322,7 +333,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.8.0"
+  version: "0.8.1"
   last-updated: "2026-12-27"
 ---
 
@@ -457,9 +468,13 @@ step prints `fish-off:...` and the route goes on, also with `--no-fallback`.
   `--fish-model`; `"fish": {"enabled": false}` switches the step off. Never switch a
   machine to the paid model without the user's go-ahead. The script refuses a model name
   it does not know, because Fish Audio serves and bills a misspelled one as `s3-pro`.
-- Clone: put the ID of the speaker's private Fish Audio voice in the profile's
-  `breeze_voice.json` as `"fish_voice_id"`, after the speaker agrees to that upload
-  (Fish Audio's terms let it train on uploaded recordings).
+- Clone: `fish-voice clone --name <name> --audio <recording> --text-file <exact transcript> --consent`
+  uploads the speaker's recording as a private Fish Audio voice and adds its ID to the
+  profile's `breeze_voice.json` as `fish_voice_id`. Run it only after the speaker agrees to
+  this upload (Fish Audio's terms let it train on uploaded recordings). Use 10 seconds or
+  more of the speaker's own recording, never a synthesized preview; when some words are
+  unclear, cut to the part whose words are certain instead of guessing. The profile needs a
+  Breeze Blue `voice_id` first; a local-only profile is refused.
 - Wait: a line took 17 to 30 seconds on the free model, short or long (2026-12-27).
 - Gotcha: S3 takes an opening such as 「請用溫柔的語氣念下面這段：」 for a direction and
   leaves it out. The script sends a full stop instead of such colons; ratios, times and
@@ -1529,6 +1544,9 @@ Portable packaging:
 - 開頭：大約一半的片段在 30 毫秒內就出聲，交付檢查會判成開頭被切，所以補 0.1 秒靜音（沒有 ffmpeg 就不補）。
 - 測試：`run_cli` 會清掉 `VOICE_REPLY_*`，本機金鑰檔因此重新生效，有一項測試真的連了出去；現在測試一律換掉
   `urlopen`，忘記假造雲端引擎的測試會直接失敗。
+
+2026-12-27（`fish-voice clone`，版本 0.8.1）：`POST /model` 建立私人聲音（`train_mode` fast，馬上能用），上傳時檔名改成
+通用名稱，只在 profile 加 Fish 的欄位。實測一次：12 秒錄音加逐字稿建立成功，API 額度是 0 也能建立與念稿，額度沒有變動。
 AGENT_LAZYPACK_VOICE_REPLY_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
 
 # voice-reply/scripts/breeze_voice.py
@@ -2234,7 +2252,7 @@ chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py"
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/fish_voice.py")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/fish_voice.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_FISH_VOICE_PY_72FFBA1EC1'
 #!/usr/bin/env python3
-"""Fish Audio Drama 3 setup helper for voice-reply.
+"""Fish Audio setup helper for voice-reply (the Fish step of the routes, and Drama 3).
 
 Subcommands:
   save-key   Store the Fish Audio API key without echoing it.
@@ -2242,7 +2260,9 @@ Subcommands:
   voices     List Fish Audio's own Chinese voices; --samples DIR downloads
              their free preview clips for listening.
   pick       Save the picked female or male voice to the private config
-             that `voice-reply --engine drama3` reads.
+             that voice-reply's Fish step and `--engine drama3` read.
+  clone      Upload a consented recording as a private Fish Audio voice and add
+             its ID to an existing cloud voice profile (breeze_voice.json).
 """
 
 from __future__ import annotations
@@ -2257,6 +2277,8 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
+from datetime import date
 from pathlib import Path
 
 API = "https://api.fish.audio"
@@ -2406,6 +2428,95 @@ def cmd_pick(args: argparse.Namespace) -> int:
     return 0
 
 
+CLONE_TYPES = {".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".opus": "audio/ogg"}
+MAX_CLONE_BYTES = 20 * 1024 * 1024
+
+
+def profiles_dir() -> Path:
+    configured = os.environ.get("VOICE_REPLY_PROFILES_DIR", "").strip()
+    return Path(configured).expanduser() if configured else Path.home() / ".codex/voxcpm2-voice-cloner/voices"
+
+
+def form_body(fields: dict, sample: Path) -> tuple[bytes, str]:
+    """(body, content type) of the create-voice form. The recording goes up under a generic file name."""
+    boundary, suffix = uuid.uuid4().hex, sample.suffix.lower()
+    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8")
+             for name, value in fields.items()]
+    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="voices"; filename="sample{suffix}"\r\n'
+                 f"Content-Type: {CLONE_TYPES[suffix]}\r\n\r\n".encode("utf-8") + sample.read_bytes() + b"\r\n")
+    return b"".join(parts) + f"--{boundary}--\r\n".encode("ascii"), f"multipart/form-data; boundary={boundary}"
+
+
+def create_voice(title: str, sample: Path, text: str) -> dict:
+    """POST /model: one private voice, ready at once (train_mode fast)."""
+    key = load_key()
+    if not key:
+        raise SystemExit(f"No Fish Audio key. Run: fish-voice save-key --from-clipboard  (expected at {key_path()})")
+    fields = {"type": "tts", "title": title, "train_mode": "fast", "visibility": "private"}
+    if text:
+        fields["texts"] = text
+    body, content_type = form_body(fields, sample)
+    request = urllib.request.Request(f"{API}/model", data=body,
+                                     headers={"Authorization": f"Bearer {key}", "Content-Type": content_type})
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        detail = " ".join(exc.read().decode("utf-8", "replace").split()).replace(key, "[redacted]")[:200]
+        raise SystemExit(f"fish-clone-failed:HTTP {exc.code}:{detail or 'no-body'}")
+    except (OSError, ValueError) as exc:
+        # The voice may exist although the answer was lost: look before running it again.
+        raise SystemExit(f"fish-clone-failed:{type(exc).__name__} how=look for the voice on https://fish.audio "
+                         "before trying again, so it is not made twice")
+
+
+def cmd_clone(args: argparse.Namespace) -> int:
+    if not args.consent:
+        print("Refusing: pass --consent to confirm the speaker is you or agreed to this upload. Fish Audio's terms "
+              "let it train on uploaded recordings.", file=sys.stderr)
+        return 2
+    sample = Path(args.audio).expanduser()
+    if not sample.is_file() or sample.suffix.lower() not in CLONE_TYPES:
+        print(f"The recording must be an existing {' / '.join(CLONE_TYPES)} file: {sample}", file=sys.stderr)
+        return 2
+    if sample.stat().st_size > MAX_CLONE_BYTES:
+        print("The recording is over 20 MB; 10 to 90 seconds of one clear speaker is enough.", file=sys.stderr)
+        return 2
+    target = profiles_dir() / args.name / "breeze_voice.json"
+    try:
+        profile = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"No readable voice profile at {target} ({type(exc).__name__}). Make it first: "
+              f"breeze-voice clone --name {args.name} ...", file=sys.stderr)
+        return 2
+    if not isinstance(profile, dict) or not str(profile.get("voice_id") or "").strip():
+        # voice-reply reads a profile without a cloud voice_id as local-only: the speaker agreed to this machine only.
+        print(f"{args.name} is a local-only profile (no cloud voice_id), so its recording is not uploaded.", file=sys.stderr)
+        return 2
+    if profile.get("fish_voice_id") and not args.force:
+        print(f"{args.name} already has a Fish Audio voice; pass --force to make a new one.", file=sys.stderr)
+        return 2
+    text = Path(args.text_file).expanduser().read_text(encoding="utf-8").strip() if args.text_file else ""
+    if args.dry_run:
+        print(f"dry-run clone name={args.name} recording={sample.name} transcript={len(text)} characters visibility=private")
+        return 0
+    voice = create_voice(args.title or args.name, sample, text)
+    voice_id = str(voice.get("_id") or "").strip()
+    if not voice_id:
+        print("fish-clone-failed:no voice ID in the answer", file=sys.stderr)
+        return 1
+    profile = json.loads(target.read_text(encoding="utf-8"))  # again right before writing: only the Fish keys change
+    profile.update({"fish_voice_id": voice_id, "fish_source": sample.name, "fish_created": date.today().isoformat(),
+                    "fish_visibility": str(voice.get("visibility") or "unknown")})
+    target.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"saved the Fish Audio voice of {args.name}: state={voice.get('state')} visibility={voice.get('visibility')}")
+    if voice.get("visibility") != "private":
+        print("WARNING: Fish Audio did not report the voice as private; check it on https://fish.audio", file=sys.stderr)
+        return 1
+    print(f'try: voice-reply --breeze-profile {args.name} --clone-engine fish "測試我的聲音"')
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fish-voice", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -2424,13 +2535,23 @@ def build_parser() -> argparse.ArgumentParser:
     voices.add_argument("--all-authors", action="store_true", help="include user-uploaded voices (check consent before use)")
     voices.set_defaults(func=cmd_voices)
 
-    pick = sub.add_parser("pick", help="save the voice voice-reply --engine drama3 uses for a gender")
+    pick = sub.add_parser("pick", help="save the voice voice-reply uses for a gender (Fish step and --engine drama3)")
     pick.add_argument("--gender", required=True, choices=["female", "male"])
     which = pick.add_mutually_exclusive_group(required=True)
     which.add_argument("--name", help="part of a Fish Official voice title, e.g. Shihan")
     which.add_argument("--voice-id", help="any voice ID you are allowed to use")
     pick.add_argument("--label", help="name to print for a --voice-id voice")
     pick.set_defaults(func=cmd_pick)
+
+    clone = sub.add_parser("clone", help="add a private Fish Audio voice to an existing cloud voice profile")
+    clone.add_argument("--name", required=True, help="profile name, as in voice-reply --breeze-profile")
+    clone.add_argument("--audio", required=True, help="the speaker's own recording: one speaker, 10 seconds or more")
+    clone.add_argument("--text-file", help="exact transcript of the recording (Fish Audio transcribes it when left out)")
+    clone.add_argument("--title", help="title on Fish Audio (default: the profile name)")
+    clone.add_argument("--consent", action="store_true", help="the speaker is you or agreed to this upload")
+    clone.add_argument("--force", action="store_true", help="make a new voice although the profile has one")
+    clone.add_argument("--dry-run", action="store_true", help="show what would be sent without uploading")
+    clone.set_defaults(func=cmd_clone)
     return parser
 
 
@@ -6910,6 +7031,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 os.environ.pop("FISH_API_KEY", None)  # run_cli hides the key file too: the Fish step reports fish-off
 import voice_reply as vr  # noqa: E402
 import drama3_local as d3  # noqa: E402
+import fish_voice as fv  # noqa: E402
 
 
 FAKE_KEY = "sk_fake_voice_reply_test_key_0000"
@@ -7806,6 +7928,89 @@ class FishRouteTests(unittest.TestCase):
         self.answer = (False, "fish-failed:x")
         code, out, err = self.run_route("--breeze-profile", "P", "--clone-engine", "fish")
         self.assertEqual((code, out), (1, ""))
+
+
+class FishVoiceCloneTests(unittest.TestCase):
+    """fish-voice clone: consent first, private only, and only the Fish keys of the profile change."""
+
+    KEY = "sk-fish-test-key-000000000000"
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.profile = self.home / "P/breeze_voice.json"
+        self.profile.parent.mkdir()
+        self.data = {"voice_id": "voc_secret", "gender": "male", "note": "keep me", "local_clone_consent": True}
+        self.profile.write_text(json_dump(self.data), encoding="utf-8")
+        self.audio = self.home / "my own name.wav"
+        self.audio.write_bytes(b"RIFFrecording")
+        env = mock.patch.dict(os.environ, {"FISH_API_KEY": self.KEY, "VOICE_REPLY_PROFILES_DIR": str(self.home)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def clone(self, *extra: str, answer=None):
+        sent = []
+
+        def urlopen(request, timeout=None):
+            sent.append(request)
+            if isinstance(answer, Exception):
+                raise answer
+            return io.BytesIO(json_dump(answer or {"_id": "fishid_secret", "state": "trained",
+                                                   "visibility": "private"}).encode("utf-8"))
+
+        out, err = io.StringIO(), io.StringIO()
+        argv = ["fish-voice", "clone", "--name", "P", "--audio", str(self.audio), *extra]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(fv.urllib.request, "urlopen", urlopen), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = fv.main()
+            except SystemExit as exc:
+                code = exc.code
+        return code, sent, out.getvalue() + err.getvalue()
+
+    def saved(self) -> dict:
+        import json
+        return json.loads(self.profile.read_text(encoding="utf-8"))
+
+    def test_uploads_privately_and_changes_only_the_fish_keys(self) -> None:
+        text = self.home / "t.txt"
+        text.write_text("一字不差\n", encoding="utf-8")
+        code, sent, out = self.clone("--consent", "--text-file", str(text))
+        self.assertEqual(code, 0, out)
+        body = sent[0].data.decode("utf-8")
+        for piece in ('name="visibility"\r\n\r\nprivate', 'name="texts"\r\n\r\n一字不差\r\n', "RIFFrecording",
+                      'filename="sample.wav"'):
+            self.assertIn(piece, body)
+        self.assertNotIn("my own name", body)
+        self.assertEqual(self.saved()["fish_voice_id"], "fishid_secret")
+        self.assertEqual({k: self.saved()[k] for k in self.data}, self.data)
+        self.assertNotIn("fishid_secret", out)
+
+    def test_stops_before_any_upload(self) -> None:
+        self.assertEqual(self.clone()[:2], (2, []))                       # no --consent
+        self.assertEqual(self.clone("--consent", "--dry-run")[:2], (0, []))
+        self.profile.write_text(json_dump({**self.data, "fish_voice_id": "old"}), encoding="utf-8")
+        self.assertEqual(self.clone("--consent")[:2], (2, []))            # already has one
+        self.profile.write_text(json_dump({"gender": "male", "local_clone_consent": True}), encoding="utf-8")
+        self.assertEqual(self.clone("--consent")[:2], (2, []))            # local-only profile
+        self.profile.unlink()
+        self.assertEqual(self.clone("--consent")[:2], (2, []))
+
+    def test_failures_keep_the_profile_and_hide_the_key(self) -> None:
+        import urllib.error
+        refused = urllib.error.HTTPError("https://x", 403, "no", {}, io.BytesIO(b"bad key " + self.KEY.encode()))
+        for answer in (refused, TimeoutError("slow"), {"state": "failed"}):
+            with self.subTest(answer=answer):
+                code, _, out = self.clone("--consent", answer=answer)
+                self.assertTrue(code)
+                self.assertNotIn(self.KEY, f"{code}{out}")
+                self.assertEqual(self.saved(), self.data)
+
+    def test_a_voice_that_is_not_private_is_reported(self) -> None:
+        code, _, out = self.clone("--consent", answer={"_id": "fishid_secret", "visibility": "public"})
+        self.assertEqual(code, 1)
+        self.assertIn("did not report the voice as private", out)
 
 
 class LocalOnlyProfileTests(unittest.TestCase):
