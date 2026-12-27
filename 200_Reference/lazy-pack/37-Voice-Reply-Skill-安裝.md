@@ -1,6 +1,6 @@
 # 37-Voice-Reply-Skill-安裝
 
-> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲；女聲使用 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe；雲端都失敗時改用 Mac 本機的 Apple 神經語音（男 Chenghan、女 Shufen），女聲最後再以 macOS `say` 備援。Breeze Blue 公開聲音、私人克隆聲音與 Fish Audio Drama 3（雲端，或自架的本機伺服器）只在明確指定時使用，不進自動路線。
+> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲。一般回覆從 Edge-TTS 開始，雲端失敗時改用 Mac 本機的 Apple 神經語音（男 Chenghan、女 Shufen），女聲最後再以 macOS `say` 備援；旁白與克隆聲音各有自己的引擎順序，見下方〈性別與優先順序〉。Fish Audio Drama 3（雲端，或自架的本機伺服器）只在明確指定時使用，不進自動路線。
 >
 > 來源轉換：參考 `mathruffian-dot/agent-speak-skill` 的 Edge-TTS 概念，但不直接沿用 Windows PowerShell / WPF / WMPlayer / SAPI 實作。
 
@@ -19,24 +19,29 @@
 ## 性別與優先順序
 
 ```text
-female: ElevenLabs Anna Su
-        → Edge-TTS HsiaoChen
-        → 本機 Apple 神經語音 Shufen（系統設定顯示「聲音2」）
-        → macOS say（Meijia）
-male:   skip ElevenLabs
-        → Edge-TTS YunJhe
-        → 本機 Apple 神經語音 Chenghan（系統設定顯示「聲音1」）
-        → 停止並報錯（不改用 Eloquence 的 Eddy、Reed 等，也不換成女聲）
+一般回覆（預設）
+  女：Edge-TTS HsiaoChen → 本機 Apple 神經語音 Shufen（系統設定顯示「聲音2」）→ macOS say（Meijia）
+  男：Edge-TTS YunJhe → 本機 Apple 神經語音 Chenghan（系統設定顯示「聲音1」）→ 停止並報錯（不換成女聲）
 
-只在指定時使用（不影響上面的預設路線）：
---engine breeze          → Breeze Blue 公開聲音（女「海島晨語」、男「海島長街」）→ Edge → 本機聲音
---breeze-profile <name>  → Breeze Blue 雲端克隆 → 本機 VoxCPM2 克隆（Item 32，profile 需設 local_clone_consent）→ 停止並回報錯誤（不換成別人的聲音）
+旁白、角色台詞（--use narration）
+  Ming 3.0 → BreezyVoice → Fish Audio（選好的男女聲）→ Breeze Blue 公開聲音
+  → ElevenLabs（停下來問使用者）→ Edge-TTS → 本機聲音
+
+克隆（--breeze-profile <name>，本人同意才用）
+  Ming → BreezyVoice → Fish Audio 雲端克隆（profile 有 fish_voice_id 才用）→ Breeze Blue 雲端克隆
+  → 本機 VoxCPM2（Item 32，profile 需設 local_clone_consent）→ 停止並回報錯誤（不換成別人的聲音）
+
+只在指定時使用（不影響上面的路線）：
+--engine fish / breeze   → 從那個雲端引擎開始念，失敗改走 Edge → 本機聲音
 --engine drama3          → Fish Audio Drama 3 雲端（試聽選定的男女聲）→ 拿掉表演指示 → Edge → 本機聲音
 --engine drama3 --drama3-backend local
                          → 自架的 Drama 3 伺服器 → 拿掉表演指示 → 本機聲音（不退到任何雲端引擎）
 ```
 
-Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時送一次性額度，之後的每日額度要本人登入網站手動領取（不領就沒有），無法支撐無人值守的備援。克隆聲音則相反：要用本人同意的克隆聲音時，Breeze 雲端克隆是主力，本機 VoxCPM2 只當備援。
+- Ming、BreezyVoice、VoxCPM2 只在 `engines.json` 打開的電腦才跑，沒打開就跳過。
+- Fish Audio 要有 key，而且用 `fish-voice pick` 選好男女聲；沒設定就跳過。預設用不收費的 `s3-pro-free`：Fish 官方說明它是給測試、原型與開發用，有合理使用限制；正式或營利用途請改付費的 `s3-pro`（在 `engines.json` 寫 `"fish": {"model": "s3-pro"}`，要先儲值 API 額度）。不想用這一站就寫 `"fish": {"enabled": false}`。
+- Breeze Blue 的 Free 方案註冊時送一次性額度，之後的每日額度要本人登入網站手動領取，用完就往下一個引擎走。
+- 這幾個雲端引擎都會上傳文字，機密文字一律用 `--engine say --voice-gender female|male`。
 
 ## 先填變數
 
@@ -59,10 +64,10 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 - Python 3.10 以上（`breeze-blue` 的需求；安裝器會自動尋找）
 - `ffplay` 或 `mpv`，用於 Edge-TTS 串流播放；若沒有，仍可用整檔模式或本機聲音。
 - 本機神經語音：中文（台灣）的「聲音1」（男，Chenghan）與「聲音2」（女，Shufen），在系統設定的輔助使用語音裡下載。沒裝「聲音1」時，男聲路線在雲端失敗後會停下來報錯。`say` 叫不到這兩個聲音（會默默改用預設聲音），所以 voice-reply 用 `osascript` 合成；實測合成時語音與 Siri 相關程序沒有任何網路連線。
-- 網路連線；ElevenLabs、Breeze Blue 與 Edge-TTS 都是雲端服務。
+- 網路連線；ElevenLabs、Fish Audio、Breeze Blue 與 Edge-TTS 都是雲端服務。
 - ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say --voice-gender female|male`（只用該性別的本機聲音，不上傳；不帶性別會變成女聲 Meijia）。
 - 選用：Breeze Blue key（https://breezeblue.ai/app/developer/api-keys 建立）存在 `{{CODEX_HOME}}/secrets/breeze_api_key`，權限 600。沒有 key 時 Breeze 路線自動改走 Edge-TTS。
-- 選用：Fish Audio API key 存在 `{{CODEX_HOME}}/secrets/fish_audio_api_key`，權限 600。API 額度要另外儲值，網頁版每月送的額度 API 不能用。沒有 key 或額度時，`--engine drama3` 改走 Edge-TTS。
+- 選用：Fish Audio API key 存在 `{{CODEX_HOME}}/secrets/fish_audio_api_key`，權限 600。API 額度要另外儲值，網頁版每月送的額度 API 不能用。沒有 key 時旁白路線跳過 Fish Audio；沒有 key 或額度時，`--engine drama3` 改走 Edge-TTS。
 - 選用：自架 Drama 3 伺服器要另一台 NVIDIA 主機（Linux 或 WSL2），Mac 跑不動；見下方〈Fish Audio Drama 3 設定〉第 3 節。
 - 私人克隆聲音需要本人明確同意；voice ID 只放在本機 profile 檔，不寫進 skill、repo 或 LazyPack。
 
@@ -199,7 +204,7 @@ skill 內建的預設是女「海島晨語」`voc_m9kcqkupqpfr`、男「海島�
 
 ## Fish Audio Drama 3 設定（選用）
 
-Drama 3 是 Fish Audio 的語音模型，可以在台詞裡用括號寫表演指示（例如 `[語氣溫柔，帶點笑意]`），也支援多角色對白。它和 Breeze Blue 一樣**只在使用者點名時才用**，不進預設的男聲／女聲路線。有兩種用法：
+Drama 3 是 Fish Audio 的語音模型，可以在台詞裡用括號寫表演指示（例如 `[語氣溫柔，帶點笑意]`），也支援多角色對白。它**只在使用者點名時才用**，不進任何自動路線（自動路線裡的 Fish Audio 是另一個模型 S3，兩者共用同一把 key 和選好的男女聲）。有兩種用法：
 
 | | 雲端（`--engine drama3`） | 本機伺服器（`--engine drama3 --drama3-backend local`） |
 | :-- | :-- | :-- |
@@ -230,7 +235,7 @@ Drama 3 沒有預設聲音，男女聲都要自己聽過再選：
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine drama3 --voice-gender female "[語氣溫柔，帶點笑意] Drama 3 女聲測試"
 ```
 
-預設只列 Fish Audio 自己發布的聲音（使用者上傳的公開聲音常是真人的克隆）。選定的聲音存在 `{{CODEX_HOME}}/voice-reply/drama3_voices.json`，不要 commit。model 標頭寫錯時 Fish 不會報錯，而是默默改用別的模型，所以不要自行改 `VOICE_REPLY_DRAMA3_MODEL`。
+預設只列 Fish Audio 自己發布的聲音（使用者上傳的公開聲音常是真人的克隆）。選定的聲音存在 `{{CODEX_HOME}}/voice-reply/drama3_voices.json`，不要 commit。model 標頭寫錯時 Fish 不會報錯，而是改用付費的 `s3-pro` 並照它計費，所以不要自行改 `VOICE_REPLY_DRAMA3_MODEL`。
 
 ### 3. 本機伺服器（選用，要 NVIDIA）
 
@@ -317,7 +322,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.9"
+  version: "0.8.0"
   last-updated: "2026-12-27"
 ---
 
@@ -334,27 +339,29 @@ Routes and engine order have one master: `{{SYNC_ROOT}}/knowledge/聲音生成�
 (installed by LazyPack Item 09). This skill implements it; do not copy the order
 here. The flags that pick each route, and behaviour only this script defines:
 
-- Reply (default, `--use reply`). `--engine elevenlabs` or `--engine breeze` starts
+- Reply (default, `--use reply`). `--engine fish`, `elevenlabs` or `breeze` starts
   a reply there on request.
 - Narration (`--use narration`, used by every video skill for voice-over). The GPU
   engines run only where `engines.json` switches them on (see GPU Engines below);
-  reaching ElevenLabs stops with exit 3 (see ElevenLabs Step below).
+  reaching ElevenLabs stops with exit 3 (see ElevenLabs Step below). Fish Audio is
+  tried right before Breeze Blue where it is set up (see Fish Audio Step below).
 - Cloned voice (`--breeze-profile <name>`); never falls back to a different
   person's voice. `VOICE_REPLY_BREEZE_PROFILE` does the same for one job only; never put
   it in a shell profile, or every reply would speak in that person's voice without the
-  user naming it. `--engine breeze` starts the chain at Breeze Blue. With
+  user naming it. `--engine fish` or `breeze` starts the chain at that cloud clone;
+  the Fish clone needs a `fish_voice_id` in the profile and is skipped without one. With
   `--engine say` or `--engine drama3 --drama3-backend local` the text must stay on
-  this machine: the chain skips the Breeze Blue cloud clone, takes `--clone-engine`
+  this machine: the chain skips the Fish Audio and Breeze Blue cloud clones, takes `--clone-engine`
   as a usage error, and runs a GPU runner only when `engines.json` marks it
   `"local": true`. With nothing local on, it stops with
   `stop=local-only-clone cloud=skipped` plus a `how=` hint for switching VoxCPM2 on.
 - Local-only profile (2026-12-07): a `breeze_voice.json` with no `voice_id` but with
   `"gender": "female|male"` and `"local_clone_consent": true` (written by
-  `voxcpm2-voice-cloner`'s `voice_cloner.py mark-local`) never reaches the Breeze Blue
-  cloud clone: it takes the same local chain (Ming -> BreezyVoice -> VoxCPM2 -> stop,
-  `skip=breeze-clone reason=local-only-profile`). Every cloud engine with such a profile
+  `voxcpm2-voice-cloner`'s `voice_cloner.py mark-local`) never reaches a cloud
+  clone: it takes the same local chain (Ming -> BreezyVoice -> VoxCPM2 -> stop,
+  `skip=fish-clone,breeze-clone reason=local-only-profile`). Every cloud engine with such a profile
   is a usage error (`breeze-profile-local-only`, exit 2): `--clone-engine fish|elevenlabs`
-  and `--engine breeze|elevenlabs|edge|drama3` (cloud Drama 3), even when the file also
+  and `--engine fish|breeze|elevenlabs|edge|drama3` (cloud Drama 3), even when the file also
   holds a Fish or ElevenLabs voice ID. Using a cloud clone needs a cloud clone of that
   voice made first and the user's separate confirmation. A file without `voice_id` that
   lacks either key stops with `breeze-profile-missing-voice-id` (exit 2); it never turns
@@ -366,8 +373,8 @@ here. The flags that pick each route, and behaviour only this script defines:
   `--voice-gender` that contradicts it stops with exit 2 and
   `breeze-profile-gender-conflict:<name> profile gender=<g> but --voice-gender <g>`.
   Only a profile with no usable `gender` takes the flag.
-- Opt-in clones (only when the user names them): `--clone-engine fish` or
-  `--clone-engine elevenlabs` speaks with the `fish_voice_id` / `elevenlabs_voice_id`
+- One named clone service (only when the user names it): `--clone-engine fish` or
+  `--clone-engine elevenlabs` speaks only with the `fish_voice_id` / `elevenlabs_voice_id`
   stored in the profile's `breeze_voice.json` (the user creates that clone in the
   service first; ElevenLabs cloning needs a paid plan). A failure stops; nothing
   else is tried.
@@ -375,7 +382,7 @@ here. The flags that pick each route, and behaviour only this script defines:
   male voice the user picked, then falls back to the matching Edge-TTS voice
   and the on-device voice. Before the fallback it strips Drama 3 markup
   (`[directions]`, `<whisper>` style tags) so Edge does not read it aloud.
-  Use it only when the user names Drama 3 or Fish Audio.
+  Use it only when the user names Drama 3; it is another model than the Fish step's.
 - Drama 3 on your own machine (opt-in only): `--engine drama3 --drama3-backend
   local` sends the request to a self-hosted Drama 3 server instead of
   api.fish.audio, or, on a 48GB+ Apple Silicon Mac set to server `mlx`, has
@@ -437,6 +444,28 @@ Both `narrate_lines.py` and `film_voice_reply.py` stop on exit 3 and print the
 same question; rerun them with `VOICE_REPLY_ELEVENLABS=...`. `browser` makes one
 take at a time, so a whole cast in browser mode means one website take per line.
 
+## Fish Audio Step (before Breeze Blue)
+
+The narration and clone routes try Fish Audio's S3 model right before Breeze Blue.
+It needs the key and the picked voices from Fish Audio Setup below; without them the
+step prints `fish-off:...` and the route goes on, also with `--no-fallback`.
+
+- Model: `s3-pro-free` by default. It is `s3-pro` at no charge, which Fish Audio
+  offers for testing, prototyping and development under fair use, at default speed and
+  volume only. For paid use (`s3-pro`, needs API credit) set
+  `"fish": {"model": "s3-pro"}` in `engines.json`, `VOICE_REPLY_FISH_MODEL`, or
+  `--fish-model`; `"fish": {"enabled": false}` switches the step off. Never switch a
+  machine to the paid model without the user's go-ahead. The script refuses a model name
+  it does not know, because Fish Audio serves and bills a misspelled one as `s3-pro`.
+- Clone: put the ID of the speaker's private Fish Audio voice in the profile's
+  `breeze_voice.json` as `"fish_voice_id"`, after the speaker agrees to that upload
+  (Fish Audio's terms let it train on uploaded recordings).
+- Wait: a line took 17 to 30 seconds on the free model, short or long (2026-12-27).
+- Gotcha: S3 takes an opening such as 「請用溫柔的語氣念下面這段：」 for a direction and
+  leaves it out. The script sends a full stop instead of such colons; ratios, times and
+  URLs keep theirs. Still compare the finished take with the script
+  (`verify_voice_delivery.py`), since other wording could be taken the same way.
+
 ## GPU Engines (Ming 3.0, BreezyVoice)
 
 Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
@@ -447,6 +476,7 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   "ming": {"enabled": true, "local": true, "voices": {"female": "<built-in voice picked by listening>", "male": "<built-in voice picked by listening>"}},
   "breezyvoice": {"enabled": true},
   "voxcpm2": {"enabled": true},
+  "fish": {"enabled": true, "model": "s3-pro-free"},
   "narration_refs": {"female": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"},
                      "male": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"}},
   "ask_ref": true,
@@ -558,7 +588,7 @@ Default voice priority:
 - Breeze Blue public voices: female `voc_m9kcqkupqpfr` (海島晨語), male `voc_eanawfjdngmt` (海島長街); override with `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID`
 - Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
 - Breeze Blue speaker boost: off unless `--breeze-speaker-boost` (or `VOICE_REPLY_BREEZE_SPEAKER_BOOST=1`) sends `voice_settings.use_speaker_boost`; turn it on when a cloned voice drifts from its sample between takes. The log line reports `speaker_boost=on|off`.
-- Fish Audio Drama 3 voices: no built-in default. `fish-voice pick` saves the
+- Fish Audio voices (the Fish step and Drama 3 share them): no built-in default. `fish-voice pick` saves the
   female and male voices the user chose by listening to a private config,
   `VOICE_REPLY_DRAMA3_CONFIG`, else `~/.codex/voice-reply/drama3_voices.json`;
   `VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID` / `VOICE_REPLY_DRAMA3_MALE_VOICE_ID` or
@@ -954,8 +984,8 @@ voice-reply --list-macos-voices
 ## Privacy Boundary
 
 ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services.
-Fish Audio's terms let it use submitted content to train its models, so
-`--engine drama3` takes only text the user would publish anyway.
+Fish Audio's terms let it use submitted content to train its models, so narration,
+clones and `--engine drama3` take only text the user would publish anyway.
 `--drama3-backend local` keeps the text on this machine when the server type is
 `mlx` (runs offline on this Mac, reported as `host=this-machine`), or when the
 server URL is loopback and the port is not an SSH tunnel to another machine; a
@@ -969,8 +999,8 @@ content-specific approval.
 
 Use `voice-reply --engine say --voice-gender female|male ...` when the content
 must stay offline. It uses only on-device voices (the neural voice, or `say`);
-no text is uploaded. Adding `--breeze-profile <name>` skips the Breeze Blue
-cloud clone and runs only GPU runners marked `"local": true`, else VoxCPM2, else stop. A 43-second synthesis showed no network connection from
+no text is uploaded. Adding `--breeze-profile <name>` skips the Fish Audio and Breeze Blue
+cloud clones and runs only GPU runners marked `"local": true`, else VoxCPM2, else stop. A 43-second synthesis showed no network connection from
 any speech or Siri process.
 
 ## Breeze Blue Setup (optional)
@@ -1000,10 +1030,10 @@ The helper `breeze-voice` is installed next to `voice-reply`.
    female|male --consent` (local-only profile: local engines only, no upload).
 5. Test: `voice-reply --breeze-profile <name> "測試我的聲音"`.
 
-## Fish Audio Drama 3 Setup (optional)
+## Fish Audio Setup (optional; Fish step and Drama 3)
 
-Drama 3 is optional; without a key or a picked voice, `--engine drama3` falls
-back to Edge-TTS. The helper `fish-voice` is installed next to `voice-reply`;
+Both are optional; without a key or a picked voice the Fish step is skipped and
+`--engine drama3` falls back to Edge-TTS. The helper `fish-voice` is installed next to `voice-reply`;
 no SDK is needed (plain REST calls).
 
 1. The user signs up at https://fish.audio and creates a key at
@@ -1021,7 +1051,8 @@ no SDK is needed (plain REST calls).
    (`--all-authors`) are often clones of real people; do not use one without
    the speaker's consent. Let the user choose; then
    `fish-voice pick --gender female --name <voice>` (and the same for male).
-5. Test: `voice-reply --engine drama3 --voice-gender female "測試 Drama 3"`.
+5. Test: `voice-reply --engine fish --voice-gender female "測試 Fish"` (no charge), and
+   `--engine drama3` for Drama 3 (needs API credit).
 
 Directing a line: put plain-language direction in square brackets before the
 words, in Chinese or English (`[壓低聲音，很緊張] 他來了。`); add sounds or
@@ -1029,7 +1060,7 @@ pauses the same way (`[輕笑]`); wrap words in `<whisper>`, `<emphasis>`,
 `<soft>`, `<fast>`, `<slow>`, `<stress>`, or `<forceful>` to change only them.
 Pin a Chinese reading with tone-number pinyin between `<|phoneme_start|>` and
 `<|phoneme_end|>`. Takes vary: render a few and keep the best. Fish Audio warns
-that a missing or misspelled model header is silently served by `s2.1-pro`.
+that a missing or misspelled model header is served and billed as `s3-pro`.
 
 Local Drama 3 (optional), two kinds of machine:
 
@@ -1048,9 +1079,9 @@ On either one, run `drama3-local check` first and stop when it says so;
 `drama3-local voice` registers a consented reference clip per gender. Details,
 license terms, and privacy notes: `references/drama3-local.md`.
 
-Agent sandboxes: Drama 3 needs network access to `api.fish.audio`. If Codex's
-sandbox blocks it (the reason shows `drama3-failed:URLError`), rerun that
-command with escalated permissions instead of accepting the Edge fallback.
+Agent sandboxes: Fish Audio needs network access to `api.fish.audio`. If Codex's
+sandbox blocks it (the reason shows `drama3-failed:URLError` or `fish-failed:URLError`), rerun that
+command with escalated permissions instead of accepting the fallback.
 The local backend is the same: a sandbox may block `127.0.0.1:8091`, `ssh`
 or Docker. On `drama3-local-failed:URLError`, rerun with escalated permissions
 instead of accepting the on-device fallback; downloading weights or starting a
@@ -1087,6 +1118,7 @@ BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
   voice-reply --engine drama3 --voice-gender female --dry-run "[開心] Drama 3 路由測試"
+voice-reply --engine fish --voice-gender male --dry-run "Fish 路由測試"  # 沒設定時印 fish-off 再往 Edge
 voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run "本機路由測試"  # 沒設聲音時預期 fallback=macos ... cloud=skipped；設成 mlx 時預期 server=mlx host=this-machine；ask_ref 的電腦用 mlx／sglang 且沒指定參考音時預期 stop=ref-ask、exit 3
 drama3-local check  # 48GB 以上的 Apple Silicon Mac 預期 ok route=mlx；32GB、Intel Mac 或沒有 NVIDIA 的電腦預期 verdict=stop、exit 3
 voice-reply --use narration --voice-gender female --dry-run "旁白測試"  # ask_ref 的電腦、Ming 打開且沒指定參考音時，預期 stop=ref-ask、exit 3
@@ -1485,6 +1517,18 @@ Portable packaging:
   失敗約 11 秒，和 edge-tts 自己重試三次一樣長。
 - 注意：edge-tts 的 `Communicate.texts` 是產生器，不能用 `len()` 判斷會拆成幾個請求，所以改看跳脫
   `& < >` 之後的位元組數，超過 3000 算長文。
+
+2026-12-27（Fish Audio 接進旁白與克隆順序，版本 0.8.0）：
+
+- 位置在 Breeze Blue 前。沒有金鑰、沒選聲音、`engines.json` 關掉、profile 沒有 `fish_voice_id` 時只算「沒設定」，
+  `--no-fallback` 也會往下走；沒有 Fish 的電腦行為和以前一樣。
+- 預設 `s3-pro-free`（官方：同一個 `s3-pro`、不收費、給測試與開發用）。模型名稱打錯會被當成付費的 `s3-pro` 計費，
+  所以程式只收已知名稱。
+- 漏念：像「示範比較長的內容：」「請用溫柔的語氣念下面這段：」的開頭，五次都沒被念出來；同一句把冒號改成句號或
+  逗號，八次都念完整。因此送出前把冒號換成句號，比例、時間、網址除外；換到下一個引擎時用原文。
+- 開頭：大約一半的片段在 30 毫秒內就出聲，交付檢查會判成開頭被切，所以補 0.1 秒靜音（沒有 ffmpeg 就不補）。
+- 測試：`run_cli` 會清掉 `VOICE_REPLY_*`，本機金鑰檔因此重新生效，有一項測試真的連了出去；現在測試一律換掉
+  `urlopen`，忘記假造雲端引擎的測試會直接失敗。
 AGENT_LAZYPACK_VOICE_REPLY_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
 
 # voice-reply/scripts/breeze_voice.py
@@ -3132,20 +3176,22 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py" <<'AGENT_LAZYPAC
 #!/usr/bin/env python3
 """Cross-agent macOS voice reply helper.
 
-Narration (--use narration; 2026-11-01):
+Narration (--use narration; 2026-11-01, Fish Audio added 2026-12-27):
 1. Ming 3.0, 2. BreezyVoice: GPU engines, only on machines that switch them on in
    engines.json (an 8 GB Mac leaves them off); they speak with a reference voice per gender.
-3. Breeze Blue public voice of the gender, 4. ElevenLabs: stops with exit 3 so the user picks
+3. Fish Audio (the voice `fish-voice pick` saved for the gender; skipped without a key or a voice),
+4. Breeze Blue public voice of the gender, 5. ElevenLabs: stops with exit 3 so the user picks
    the website (library voice), the API with a Default voice, or skip (--elevenlabs),
-5. Edge-TTS, 6. Apple neural voice, 7. say (female) or stop (male).
+6. Edge-TTS, 7. Apple neural voice, 8. say (female) or stop (male).
 
-Cloned voice (--breeze-profile): Ming clone -> BreezyVoice clone -> Breeze Blue clone ->
-local VoxCPM2 -> stop. --clone-engine fish|elevenlabs is opt-in only and never falls back.
+Cloned voice (--breeze-profile): Ming clone -> BreezyVoice clone -> Fish Audio clone (the profile's
+fish_voice_id; skipped without one) -> Breeze Blue clone -> local VoxCPM2 -> stop.
+--clone-engine fish|elevenlabs uses that one clone only and never falls back.
 A local-only profile (breeze_voice.json with gender and local_clone_consent: true but no
 voice_id) always takes the local chain: Ming -> BreezyVoice -> VoxCPM2 -> stop.
 
 Reply (default --use reply; decided 2026-11-01): Edge-TTS -> Apple neural -> say.
---engine elevenlabs or breeze still starts a reply there on request; Fish Audio Drama 3
+--engine fish, elevenlabs or breeze still starts a reply there on request; Fish Audio Drama 3
 (--engine drama3, cloud or --drama3-backend local) is opt-in only, and a failed local
 Drama 3 request goes straight to the macOS voice. "Local" is your own NVIDIA server or,
 on a 48GB+ Apple Silicon Mac, media-asset-kit's MLX runner (server "mlx").
@@ -3247,6 +3293,13 @@ BREEZE_VOICE_ENV_BY_GENDER = {
 }
 FISH_TTS_URL = "https://api.fish.audio/v1/tts"
 DEFAULT_DRAMA3_MODEL = "drama-3"
+# The Fish step of the narration and clone routes. s3-pro-free is s3-pro at no charge (testing and
+# development, fair use, default speed and volume only); "fish": {"model": "s3-pro"} in engines.json
+# or VOICE_REPLY_FISH_MODEL switches a machine to the paid one. Fish Audio serves AND BILLS an unknown
+# model name as s3-pro, so a name outside this list is refused here.
+DEFAULT_FISH_MODEL = "s3-pro-free"
+FISH_LEAD_MS = 100  # about half of S3's takes speak within 30 ms of their start (measured 2026-12-27)
+FISH_MODELS = ("s3-pro-free", "s3-pro", "s2.1-pro-free", "s2.1-pro", "s2-pro", "drama-3")
 # No built-in Drama 3 voice: the user picks one per gender by listening, and
 # `fish-voice pick` writes it to a private config outside the skill.
 DRAMA3_VOICE_ENV_BY_GENDER = {
@@ -3265,7 +3318,7 @@ DRAMA3_LOCAL_DEFAULT_URL = "http://127.0.0.1:8091"
 # each machine switches them on in engines.json. Placeholders in "command":
 # {text} {out} {ref_audio} {ref_text} {gender}. BreezyVoice defaults to media-asset-kit.
 GPU_ENGINES = ("ming", "breezyvoice")
-NARRATION_ORDER = ("ming", "breezyvoice", "breeze", "elevenlabs")
+NARRATION_ORDER = ("ming", "breezyvoice", "fish", "breeze", "elevenlabs")
 ELEVENLABS_MALE_VOICE_ENV = "VOICE_REPLY_ELEVENLABS_MALE_VOICE_ID"
 # The free plan cannot use library voices (Anna Su, the picked male voice) through the API, so
 # reaching ElevenLabs stops and the user picks: the website in their signed-in browser, the API
@@ -3344,7 +3397,7 @@ def parse_args() -> argparse.Namespace:
         choices=sorted(EDGE_VOICE_BY_GENDER),
         help=(
             "Required TTS route. Replies: Edge (HsiaoChen / YunJhe) -> Apple neural -> say "
-            "(female) or stop (male). --use narration puts Ming, BreezyVoice, Breeze Blue "
+            "(female) or stop (male). --use narration puts Ming, BreezyVoice, Fish Audio, Breeze Blue "
             "and ElevenLabs first."
         ),
     )
@@ -3393,7 +3446,7 @@ def parse_args() -> argparse.Namespace:
         help=(
             "Private voice profile name (e.g. your own consented clone). Reads "
             "<profiles dir>/<name>/breeze_voice.json and implies --engine breeze; with "
-            "--engine say or local Drama 3 the clone chain skips Breeze Blue (Ming -> BreezyVoice -> VoxCPM2). "
+            "--engine say or local Drama 3 the clone chain skips Fish Audio and Breeze Blue (Ming -> BreezyVoice -> VoxCPM2). "
             "A profile with gender and local_clone_consent but no voice_id always takes that local chain. "
             "Profiles dir: VOICE_REPLY_PROFILES_DIR, else "
             "~/.codex/voxcpm2-voice-cloner/voices."
@@ -3424,7 +3477,7 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("VOICE_REPLY_USE", "reply"),
         help=(
             "reply (default) keeps the reply route; narration tries Ming 3.0 -> BreezyVoice -> "
-            "Breeze Blue -> ElevenLabs before Edge and the Apple voices."
+            "Fish Audio -> Breeze Blue -> ElevenLabs before Edge and the Apple voices."
         ),
     )
     parser.add_argument(
@@ -3442,18 +3495,26 @@ def parse_args() -> argparse.Namespace:
         choices=["auto", "fish", "elevenlabs"],
         default="auto",
         help=(
-            "With --breeze-profile: opt-in Fish Audio or ElevenLabs clone, using the "
+            "With --breeze-profile: only the Fish Audio or the ElevenLabs clone, using the "
             "fish_voice_id / elevenlabs_voice_id in breeze_voice.json. Never falls back."
         ),
     )
     parser.add_argument(
         "--engine",
-        choices=["auto", "ming", "breezyvoice", "elevenlabs", "breeze", "drama3", "edge", "say"],
+        choices=["auto", "ming", "breezyvoice", "fish", "elevenlabs", "breeze", "drama3", "edge", "say"],
         default=os.environ.get("VOICE_REPLY_ENGINE", "auto"),
         help=(
             "Start the fallback route at this engine. 'say' is the on-device macOS "
             "route (neural voice, then say), for text that must not leave the Mac. "
-            "'breeze' and 'drama3' (Fish Audio) are opt-in cloud engines."
+            "'fish' (Fish Audio S3), 'breeze' and 'drama3' (Fish Audio Drama 3) are cloud engines."
+        ),
+    )
+    parser.add_argument(
+        "--fish-model",
+        default=os.environ.get("VOICE_REPLY_FISH_MODEL") or None,
+        help=(
+            f"Model of the Fish step: {', '.join(FISH_MODELS)}. Default: engines.json fish.model, "
+            f"else {DEFAULT_FISH_MODEL} (no charge)."
         ),
     )
     parser.add_argument(
@@ -3483,7 +3544,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--drama3-model",
         default=os.environ.get("VOICE_REPLY_DRAMA3_MODEL", DEFAULT_DRAMA3_MODEL),
-        help="Fish Audio model header. A misspelled one is silently served by s2.1-pro.",
+        help="Fish Audio model header for --engine drama3. A misspelled one is served and billed as s3-pro.",
     )
     parser.add_argument(
         "--no-fallback",
@@ -3619,7 +3680,7 @@ def load_breeze_profile(args: argparse.Namespace) -> str | None:
     if not voice_id and not local_only_profile:
         return (f"breeze-profile-missing-voice-id:{path} how=a local-only profile needs "
                 '"gender": "female|male" and "local_clone_consent": true (voice_cloner.py mark-local)')
-    cloud_engine = args.engine in ("breeze", "elevenlabs", "edge") or (
+    cloud_engine = args.engine in ("fish", "breeze", "elevenlabs", "edge") or (
         args.engine == "drama3" and args.drama3_backend != "local")
     if local_only_profile and (args.clone_engine != "auto" or cloud_engine):
         # The speaker agreed to cloning on this machine only: no cloud clone engine, whatever the flags say.
@@ -3641,15 +3702,16 @@ def load_breeze_profile(args: argparse.Namespace) -> str | None:
         # These would silently become a Breeze Blue clone; the named clouds have their own flag.
         return (f"breeze-profile-engine-conflict: --engine {args.engine} is not a clone engine. Drop --engine, "
                 "or use --clone-engine fish|elevenlabs for a clone made in that service.")
-    # Clone chain start: auto begins at Ming; --engine breeze keeps the old Breeze-first start.
+    # Clone chain start: auto begins at Ming; --engine fish or breeze starts at that cloud clone.
     # --engine say and local Drama 3 mean the text must stay on this machine: the same chain
-    # without the Breeze Blue cloud clone (Ming -> BreezyVoice -> VoxCPM2 -> stop).
+    # without the Fish Audio and Breeze Blue cloud clones (Ming -> BreezyVoice -> VoxCPM2 -> stop).
     args.text_local_only = args.engine == "say" or (args.engine == "drama3" and args.drama3_backend == "local")
     args.clone_local_only = local_only_profile or args.text_local_only
     if args.clone_local_only and args.engine not in GPU_ENGINES:
         args.clone_start = "ming"
     else:
-        args.clone_start = args.engine if args.engine in GPU_ENGINES else ("ming" if args.engine == "auto" else "breeze")
+        args.clone_start = args.engine if args.engine in (*GPU_ENGINES, "fish") else (
+            "ming" if args.engine == "auto" else "breeze")
     args.clone_auto = args.engine in ("auto", "say") or args.engine == "drama3"
     args.profile_data = data
     args.engine = "breeze"
@@ -4217,18 +4279,17 @@ def narration_engine(name: str, text: str, args: argparse.Namespace) -> tuple[bo
     if name in GPU_ENGINES:
         voice = ming_builtin_voice(args) if name == "ming" else None
         return gpu_engine_file(name, text, args, *narration_refs(args), builtin_voice=voice)
-    return breeze_file(text, args)
+    return fish_file(text, args) if name == "fish" else breeze_file(text, args)
 
 
 def named_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
-    """Opt-in Fish Audio / ElevenLabs clone of a consented profile; never falls back."""
+    """Only the Fish Audio / ElevenLabs clone of a consented profile; never falls back."""
     key = f"{args.clone_engine}_voice_id"
     voice_id = str((getattr(args, "profile_data", None) or {}).get(key, "")).strip()
     if not voice_id:
         return False, f"{args.clone_engine}-clone-missing:{key} in {args.breeze_profile}/breeze_voice.json"
     if args.clone_engine == "fish":
-        args.drama3_voice_id = voice_id
-        return drama3_file(text, args)
+        return fish_file(text, args)
     args.eleven_voice_id = voice_id
     return elevenlabs_file(text, args)
 
@@ -4245,7 +4306,8 @@ def load_fish_api_key() -> str | None:
     )
     if secret_path.is_file():
         value = secret_path.read_text(encoding="utf-8").strip()
-        return value or None
+        # A key with a line break inside would be printed whole by the "Invalid header value" error.
+        return value if value and not re.search(r"\s", value) else None
     return None
 
 
@@ -5550,9 +5612,28 @@ def deliver_audio(raw_path: Path, target_path: Path | None, suffix: str, prefix:
     return True, str(target_path or "<temp>")
 
 
+def pad_head(path: Path, lead_ms: int) -> None:
+    """Put silence before a take that starts speaking at once. Without ffmpeg the take stays as it is."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return
+    padded = engine_temp(".voice-reply-pad-", path.suffix, path.parent)
+    try:
+        engine_run(
+            [ffmpeg, "-y", "-i", str(path), "-af", f"adelay={lead_ms}:all=1", "-b:a", "192k", str(padded)],
+            check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if padded.stat().st_size:
+            os.replace(padded, path)
+    except (OSError, subprocess.CalledProcessError):
+        pass  # the take itself is fine; only the added silence is missing
+    finally:
+        padded.unlink(missing_ok=True)
+
+
 def drama3_request(
     url: str, body: dict, headers: dict, suffix: str, args: argparse.Namespace,
-    prefix: str, secret: str | None,
+    prefix: str, secret: str | None, lead_ms: int = 0,
 ) -> tuple[bool, str]:
     """POST one Drama 3 request; save it to --out (converting when needed) or play it.
 
@@ -5572,11 +5653,17 @@ def drama3_request(
             raw_path.write_bytes(response.read())
         if not raw_path.stat().st_size:
             return False, f"{prefix}-failed:empty-audio"
+        if lead_ms:
+            pad_head(raw_path, lead_ms)
         return deliver_audio(raw_path, target_path, suffix, prefix)
     except urllib.error.HTTPError as exc:
-        detail = " ".join(exc.read().decode("utf-8", "replace").split())[:200]
-        if secret:
-            detail = detail.replace(secret, "[redacted]")
+        try:
+            detail = " ".join(exc.read().decode("utf-8", "replace").split())
+        except Exception:  # noqa: BLE001 - a broken error body must not stop the route
+            detail = ""
+        for hidden in filter(None, (secret, body.get("reference_id"))):  # before cutting: half an ID is a leak too
+            detail = detail.replace(hidden, "[redacted]")
+        detail = detail[:200]
         kind = {401: "auth-failed", 402: "credits-exhausted", 429: "rate-limited"}.get(exc.code, "failed")
         return False, f"{prefix}-{kind}:HTTP {exc.code}:{detail or 'no-body'}"
     except Exception as exc:
@@ -5597,6 +5684,8 @@ def drama3_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             f"hint=fish-voice pick --gender {args.voice_gender} --name <voice>"
         )
     voice_id, label = voice
+    if args.drama3_model not in FISH_MODELS:
+        return False, f"drama3-model-unknown:{args.drama3_model} (Fish Audio would bill it as s3-pro) known={','.join(FISH_MODELS)}"
     if args.dry_run:
         return (
             True,
@@ -5612,6 +5701,59 @@ def drama3_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if not ok:
         return False, out
     return True, f"mode=drama3-file voice={label} model={args.drama3_model} output={out}"
+
+
+# S3 takes an opening like "用溫柔的語氣念下面這段：" for a direction and leaves it out of the take
+# (measured 2026-12-27: dropped 5 of 5 times; read in full 8 of 8 times with a full stop or comma there).
+# Ratios and times (3：2, AB：BC, 8:30) and URLs keep their colon.
+FISH_COLON = re.compile(r"(?<![A-Za-z\d])(?<!\d )[：:]|(?<!\d )[：:](?![A-Za-z\d/])")
+
+
+def fish_text(text: str) -> str:
+    return FISH_COLON.sub("。", text)
+
+
+def fish_model(args: argparse.Namespace) -> str:
+    entry = load_engines_config().get("fish")
+    configured = str(entry.get("model") or "").strip() if isinstance(entry, dict) else ""
+    return (args.fish_model or "").strip() or configured or DEFAULT_FISH_MODEL
+
+
+def fish_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+    """The Fish step of the routes: the picked voice of the gender, or the cloned voice of --breeze-profile.
+
+    "fish-off:" / "fish-skipped:" mean this machine or profile is not set up for it, not that it failed."""
+    entry = load_engines_config().get("fish")
+    if isinstance(entry, dict) and entry.get("enabled") is False:
+        return False, "fish-off:engines.json"
+    if args.breeze_profile:
+        # Never the picked public voice here: a clone is the speaker's own voice or nothing.
+        voice_id = str((getattr(args, "profile_data", None) or {}).get("fish_voice_id") or "").strip()
+        if not voice_id:
+            return False, "fish-skipped:profile-lacks-fish_voice_id"
+        label = f"profile={args.breeze_profile}"
+    else:
+        voice = resolve_drama3_voice(args)
+        if not voice:
+            return False, (f"fish-off:voice-missing:{args.voice_gender} "
+                           f"how=fish-voice pick --gender {args.voice_gender} --name <voice>")
+        voice_id, label = voice[0], f"voice={voice[1]}"
+    api_key = load_fish_api_key()
+    if not api_key:
+        return False, "fish-off:key-missing how=fish-voice save-key --from-clipboard"
+    model = fish_model(args)
+    if model not in FISH_MODELS:
+        return False, f"fish-model-unknown:{model} (Fish Audio would bill it as s3-pro) known={','.join(FISH_MODELS)}"
+    if args.dry_run:
+        return True, (f"dry-run mode=fish-file {label} model={model} chars={len(text)} "
+                      f"output={Path(args.out).expanduser() if args.out else '<temp>'}")
+    body = {"text": fish_text(text), "reference_id": voice_id, "format": "mp3"}
+    language = os.environ.get("VOICE_REPLY_DRAMA3_LANGUAGE", "zh-TW").strip()
+    if language:
+        body["language"] = language
+    headers = {"Authorization": f"Bearer {api_key}", "model": model}
+    ok, out = drama3_request(FISH_TTS_URL, body, headers, ".mp3", args, "fish", api_key, lead_ms=FISH_LEAD_MS)
+    return (True, f"mode=fish-file {label} model={model} output={out}") if ok else (False, out)
 
 
 def drama3_local_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -6283,11 +6425,15 @@ async def route(args: argparse.Namespace) -> int:
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
-    narration_start = {"auto": 0, "ming": 0, "breezyvoice": 1, "breeze": 2, "elevenlabs": 3}
+    narration_start = {"auto": 0, **{name: i for i, name in enumerate(NARRATION_ORDER)}}
     if not args.breeze_profile and (
-        args.engine in GPU_ENGINES or (args.use == "narration" and args.engine in narration_start)
+        args.engine in (*GPU_ENGINES, "fish") or (args.use == "narration" and args.engine in narration_start)
     ):
         order = NARRATION_ORDER[narration_start[args.engine]:]
+        if args.engine == "fish" and args.use != "narration":
+            order = ("fish",)  # a reply asked to use Fish goes on at Edge, like --engine breeze
+        elif args.use != "narration":
+            order = tuple(name for name in order if name != "fish")  # a reply uses Fish only when named
         first_gpu = next((n for n in order if n in GPU_ENGINES and engine_enabled(n)), None)
         stop = ref_ask(args, first_gpu) if first_gpu else None
         if stop:
@@ -6324,7 +6470,7 @@ async def route(args: argparse.Namespace) -> int:
             return stop_without_fallback(msg)
         print(f"fallback=edge reason={msg}", file=sys.stderr)
 
-    # Clone route: Ming -> BreezyVoice (GPU machines) -> Breeze Blue clone -> VoxCPM2 -> stop.
+    # Clone route: Ming -> BreezyVoice (GPU machines) -> Fish clone -> Breeze Blue clone -> VoxCPM2 -> stop.
     if args.breeze_profile and args.clone_start in GPU_ENGINES:
         refs = profile_refs(args)
         for name in GPU_ENGINES[GPU_ENGINES.index(args.clone_start):]:
@@ -6343,14 +6489,23 @@ async def route(args: argparse.Namespace) -> int:
 
     if args.breeze_profile and args.clone_local_only:
         # Text that must stay on this machine, or a profile without a Breeze Blue voice_id, skips the
-        # Breeze Blue cloud clone: VoxCPM2 or stop.
+        # Fish Audio and Breeze Blue cloud clones: VoxCPM2 or stop.
         reason = "local-only-profile" if getattr(args, "local_only_profile", False) else "local-only"
-        print(f"skip=breeze-clone reason={reason}", file=sys.stderr)
+        print(f"skip=fish-clone,breeze-clone reason={reason}", file=sys.stderr)
         ok, msg = await off_loop("voxcpm2", voxcpm2_clone_file, text, args)
         if not ok:
             msg = f"{msg} stop=local-only-clone cloud=skipped{voxcpm2_how(msg)}"
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
+
+    if args.breeze_profile and args.clone_start != "breeze":
+        ok, msg = await off_loop("fish", fish_file, text, args)
+        if ok:
+            print(msg)
+            return 0
+        if args.no_fallback and not (args.clone_auto and switched_off("fish", msg)):
+            return stop_without_fallback(msg)
+        print(f"fallback=next-clone reason={msg}", file=sys.stderr)
 
     if args.engine == "breeze":
         ok, msg = await off_loop("breeze", breeze_file, text, args)
@@ -6361,7 +6516,7 @@ async def route(args: argparse.Namespace) -> int:
             return stop_without_fallback(msg)
         if args.breeze_profile:
             # A cloned voice must not silently become someone else's voice:
-            # Ming -> BreezyVoice -> Breeze cloud clone -> local VoxCPM2 clone -> stop.
+            # Ming -> BreezyVoice -> Fish clone -> Breeze cloud clone -> local VoxCPM2 clone -> stop.
             print(f"fallback=voxcpm2-local-clone reason={msg}", file=sys.stderr)
             ok, local_msg = await off_loop("voxcpm2", voxcpm2_clone_file, text, args)
             if not ok:
@@ -6752,6 +6907,7 @@ from unittest import mock
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 SCRIPT = SCRIPTS_DIR / "voice_reply.py"
 sys.path.insert(0, str(SCRIPTS_DIR))
+os.environ.pop("FISH_API_KEY", None)  # run_cli hides the key file too: the Fish step reports fish-off
 import voice_reply as vr  # noqa: E402
 import drama3_local as d3  # noqa: E402
 
@@ -6822,6 +6978,7 @@ def setUpModule() -> None:
     if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:
         signal.signal(signal.SIGINT, signal.default_int_handler)
         SIGINT_WAS_IGNORED.append(True)
+    vr.urllib.request.urlopen = no_network
 
 
 def tearDownModule() -> None:
@@ -6830,9 +6987,16 @@ def tearDownModule() -> None:
     if SIGINT_WAS_IGNORED:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
         SIGINT_WAS_IGNORED.clear()
+    vr.urllib.request.urlopen = REAL_URLOPEN
 
 
 SIGINT_WAS_IGNORED: list = []
+REAL_URLOPEN = vr.urllib.request.urlopen
+
+
+def no_network(*_args, **_kwargs):
+    """A test that forgets to fake a cloud engine fails at once instead of sending its text there."""
+    raise AssertionError("a test reached the network")
 
 
 def real_binary(name: str) -> str | None:
@@ -6880,6 +7044,7 @@ def run_cli(*argv: str) -> tuple[int, str, str]:
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         for name in [k for k in os.environ if k.startswith("VOICE_REPLY_")]:
             del os.environ[name]  # the user's own engine or voice settings must not steer the test
+        os.environ["VOICE_REPLY_FISH_KEY_FILE"] = "/nonexistent/fish_audio_api_key"
         code = asyncio.run(vr.run())
     return code, out.getvalue(), err.getvalue()
 
@@ -7282,7 +7447,7 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("fallback=next-clone reason=ming-off:engines.json", err)
             self.assertIn("fallback=next-clone reason=breezyvoice-off:engines.json", err)
-            self.assertIn("skip=breeze-clone reason=local-only", err)
+            self.assertIn("skip=fish-clone,breeze-clone reason=local-only", err)
             self.assertIn("voxcpm2-off:engines.json stop=local-only-clone cloud=skipped", err)
             self.assertEqual(out, "")
 
@@ -7392,6 +7557,257 @@ def json_dump(data: dict) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
+class FishRouteTests(unittest.TestCase):
+    """2026-12-27: Fish Audio sits right before Breeze Blue in the narration and clone routes."""
+
+    KEY = "sk-fish-test-key-000000000000"
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.config = self.home / "engines.json"
+        self.voices = self.home / ".codex/voice-reply/drama3_voices.json"
+        self.voices.parent.mkdir(parents=True)
+        self.engines({})
+        self.voices.write_text(json_dump({"female": {"voice_id": "fishpub_female", "name": "F-voice"},
+                                          "male": {"voice_id": "fishpub_male", "name": "M-voice"}}), encoding="utf-8")
+        self.profile = self.home / ".codex/voxcpm2-voice-cloner/voices/P"
+        self.profile.mkdir(parents=True)
+        self.write_profile(fish_voice_id="fishclone_secret")
+        self.sent: list = []
+        self.real_request = vr.drama3_request
+        for patcher in (mock.patch.object(vr, "engines_config_path", return_value=self.config),
+                        mock.patch.object(vr.Path, "home", return_value=self.home),
+                        mock.patch.dict(os.environ, {"FISH_API_KEY": self.KEY}),
+                        mock.patch.object(vr, "drama3_request", side_effect=self.request),
+                        mock.patch.object(vr, "elevenlabs_file", must_not_run("elevenlabs_file"))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.answer = (True, "<temp>")
+
+    def engines(self, extra: dict) -> None:
+        self.config.write_text(json_dump({"ming": {"enabled": False}, "breezyvoice": {"enabled": False}, **extra}),
+                               encoding="utf-8")
+
+    def write_profile(self, **extra) -> None:
+        (self.profile / "breeze_voice.json").write_text(json_dump(
+            {"voice_id": "voc_secret", "gender": "male", "local_clone_consent": True, **extra}), encoding="utf-8")
+
+    def request(self, url, body, headers, suffix, args, prefix, secret, lead_ms=0):
+        self.sent.append((url, body, headers["model"], prefix))
+        return self.answer
+
+    def run_route(self, *argv: str, breeze=None):
+        edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=E"))
+        with mock.patch.object(vr, "breeze_file", breeze or must_not_run("breeze_file")), \
+                mock.patch.object(vr, "edge_stream", edge):
+            return run_cli(*argv, "測試")
+
+    def test_order_puts_fish_right_before_breeze(self) -> None:
+        self.assertEqual(vr.NARRATION_ORDER, ("ming", "breezyvoice", "fish", "breeze", "elevenlabs"))
+
+    def test_narration_uses_the_picked_voice_and_the_free_model(self) -> None:
+        for gender, voice, name in (("female", "fishpub_female", "F-voice"), ("male", "fishpub_male", "M-voice")):
+            self.sent.clear()
+            code, out, _ = self.run_route("--use", "narration", "--voice-gender", gender)
+            self.assertEqual(code, 0)
+            self.assertIn(f"mode=fish-file voice={name} model=s3-pro-free", out)
+            self.assertEqual([(b["reference_id"], m, p) for _, b, m, p in self.sent], [(voice, "s3-pro-free", "fish")])
+
+    def test_colon_that_makes_fish_drop_the_opening_is_replaced(self) -> None:
+        for text, want in (("示範比較長的內容：開始", "示範比較長的內容。開始"), ("例題3：小明", "例題3。小明"),
+                           ("答: 是", "答。 是"), ("比例 3：2，早上 8:30", "比例 3：2，早上 8:30"),
+                           ("AB：BC＝3：2，3 : 2", "AB：BC＝3：2，3 : 2"), ("http://localhost:3000", "http://localhost:3000"),
+                           ("選項A：正確", "選項A。正確"),
+                           ("看 https://example.com", "看 https://example.com")):
+            self.assertEqual(vr.fish_text(text), want)
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        self.answer = (False, "fish-failed:x")
+        with mock.patch.object(vr, "breeze_file", breeze):
+            run_cli("--use", "narration", "--voice-gender", "male", "重點：開始")
+        self.assertEqual(self.sent[0][1]["text"], "重點。開始")
+        self.assertEqual(breeze.call_args.args[0], "重點：開始")   # the next engine gets the text as written
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_silence_is_added_before_the_take_and_a_failed_pad_keeps_it(self) -> None:
+        take = self.home / "take.mp3"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", str(take)], check=True)
+
+        def seconds() -> float:
+            return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                         str(take)], check=True, capture_output=True, text=True).stdout)
+
+        before = seconds()
+        vr.pad_head(take, 100)
+        self.assertAlmostEqual(seconds() - before, 0.1, delta=0.06)
+        take.write_bytes(b"not audio")
+        vr.pad_head(take, 100)
+        self.assertEqual(take.read_bytes(), b"not audio")
+        self.assertEqual([p.name for p in self.home.glob(".voice-reply-pad-*")], [])
+
+    def test_narration_failure_goes_on_to_breeze(self) -> None:
+        self.answer = (False, "fish-rate-limited:HTTP 429:slow down")
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        code, out, err = self.run_route("--use", "narration", "--voice-gender", "male", breeze=breeze)
+        self.assertEqual(code, 0)
+        self.assertIn("fallback=next reason=fish-rate-limited", err)
+        self.assertIn("mode=breeze-file", out)
+
+    def test_not_set_up_is_skipped_even_with_no_fallback(self) -> None:
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        argv = ("--use", "narration", "--voice-gender", "male", "--no-fallback")
+
+        def skipped(reason: str) -> None:
+            code, _, err = self.run_route(*argv, breeze=breeze)
+            self.assertEqual(code, 0, err)
+            self.assertIn(reason, err)
+
+        with mock.patch.dict(os.environ, {"FISH_API_KEY": ""}):
+            skipped("fish-off:key-missing")
+        self.engines({"fish": {"enabled": False}})
+        skipped("fish-off:engines.json")
+        self.engines({})
+        self.voices.write_text("{}", encoding="utf-8")
+        skipped("fish-off:voice-missing:male")
+        self.assertEqual(self.sent, [])
+
+    def test_a_real_failure_with_no_fallback_stops(self) -> None:
+        self.answer = (False, "fish-credits-exhausted:HTTP 402:no-body")
+        for argv in (("--use", "narration", "--voice-gender", "male"), ("--breeze-profile", "P")):
+            with self.subTest(argv=argv):
+                code, _, err = self.run_route(*argv, "--no-fallback")
+                self.assertEqual(code, 1)
+                self.assertIn("stop=no-fallback reason=fish-credits-exhausted", err)
+
+    def test_reply_never_uses_fish_unless_named(self) -> None:
+        code, out, _ = self.run_route("--voice-gender", "male")
+        self.assertEqual((code, self.sent), (0, []))
+        self.assertIn("mode=edge-stream", out)
+        code, out, _ = self.run_route("--engine", "fish", "--voice-gender", "male")
+        self.assertIn("mode=fish-file", out)
+        self.answer = (False, "fish-failed:x")   # a reply goes on at Edge: Breeze Blue and ElevenLabs must not run
+        code, out, _ = self.run_route("--engine", "fish", "--voice-gender", "male")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=edge-stream", out)
+
+    def test_a_reply_that_names_a_gpu_engine_does_not_reach_fish(self) -> None:
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        for engine in ("ming", "breezyvoice"):
+            code, _, err = self.run_route("--engine", engine, "--voice-gender", "male", breeze=breeze)
+            self.assertEqual((code, self.sent), (0, []), err)
+
+    def test_http_errors_go_on_and_hide_ids_even_when_cut(self) -> None:
+        import http.client
+        import urllib.error
+
+        class Broken(io.BytesIO):
+            def read(self, *_args):
+                raise http.client.IncompleteRead(b"x")
+
+        real = self.real_request
+        for stream, want in ((Broken(), "fish-failed:HTTP 502:no-body"),
+                             (io.BytesIO(b"e" * 195 + b" fishpub_male " + self.KEY.encode()), "fish-failed:HTTP 502:e")):
+            error = urllib.error.HTTPError("https://x", 502, "bad", {}, stream)
+            breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+            with self.subTest(want=want), mock.patch.object(vr, "drama3_request", real), \
+                    mock.patch.object(vr.urllib.request, "urlopen", side_effect=error):
+                code, out, err = self.run_route("--use", "narration", "--voice-gender", "male", breeze=breeze)
+            self.assertEqual(code, 0)
+            self.assertIn(want, err)
+            self.assertIn("mode=breeze-file", out)
+            for piece in ("fishp", self.KEY[:12]):
+                self.assertNotIn(piece, err)
+
+    def test_a_key_file_with_two_lines_is_not_used(self) -> None:
+        key = self.home / "key"
+        key.write_text("sk-fish-aaaaaaaaaaaaaaaa\nsecond", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FISH_API_KEY": "", "VOICE_REPLY_FISH_KEY_FILE": str(key)}):
+            self.assertIsNone(vr.load_fish_api_key())
+
+    def test_a_mistyped_drama3_model_is_not_sent(self) -> None:
+        code, _, err = self.run_route("--engine", "drama3", "--drama3-model", "drama3", "--voice-gender", "male")
+        self.assertEqual((code, self.sent), (0, []))
+        self.assertIn("drama3-model-unknown:drama3", err)
+
+    def test_narration_from_breeze_or_say_never_reaches_fish(self) -> None:
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        self.run_route("--use", "narration", "--engine", "breeze", "--voice-gender", "male", breeze=breeze)
+        with mock.patch.object(vr, "macos_local", mock.Mock(return_value=(True, "mode=macos-neural"))):
+            code, out, _ = self.run_route("--use", "narration", "--engine", "say", "--voice-gender", "male")
+        self.assertIn("mode=macos-neural", out)
+        self.assertEqual(self.sent, [])
+
+    def test_model_setting_order_and_unknown_model(self) -> None:
+        self.engines({"fish": {"model": "s3-pro"}})
+        self.run_route("--use", "narration", "--voice-gender", "male")
+        self.run_route("--use", "narration", "--voice-gender", "male", "--fish-model", "drama-3")
+        self.assertEqual([m for _, _, m, _ in self.sent], ["s3-pro", "drama-3"])
+        self.sent.clear()
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        code, _, err = self.run_route("--use", "narration", "--voice-gender", "male", "--fish-model", "s3-pro-fre",
+                                      breeze=breeze)
+        self.assertEqual((code, self.sent), (0, []))   # never sent: Fish Audio would bill it as s3-pro
+        self.assertIn("fish-model-unknown:s3-pro-fre", err)
+
+    def test_clone_uses_the_profile_voice_and_hides_its_id(self) -> None:
+        code, out, err = self.run_route("--breeze-profile", "P")
+        self.assertEqual(code, 0, err)
+        self.assertIn("mode=fish-file profile=P model=s3-pro-free", out)
+        self.assertEqual(self.sent[0][1]["reference_id"], "fishclone_secret")
+        self.assertNotIn("fishclone_secret", out + err)
+
+    def test_clone_without_a_fish_voice_never_uses_the_public_one(self) -> None:
+        self.write_profile()
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file profile=P"))
+        code, out, err = self.run_route("--breeze-profile", "P", "--no-fallback", breeze=breeze)
+        self.assertEqual((code, self.sent), (0, []))
+        self.assertIn("fallback=next-clone reason=fish-skipped:profile-lacks-fish_voice_id", err)
+        self.assertIn("mode=breeze-file profile=P", out)
+
+    def test_clone_failure_goes_to_the_breeze_clone_then_stops(self) -> None:
+        self.answer = (False, "fish-failed:HTTP 404:fishclone_secret not found")
+        breeze = mock.Mock(return_value=(False, "breeze-credits-exhausted"))
+        edge = must_not_run_async("edge_stream")
+        with mock.patch.object(vr, "breeze_file", breeze), mock.patch.object(vr, "edge_stream", edge), \
+                mock.patch.object(vr, "voxcpm2_clone_file", mock.Mock(return_value=(False, "voxcpm2-off:engines.json"))):
+            code, out, err = run_cli("--breeze-profile", "P", "測試")
+        self.assertEqual((code, out), (1, ""))
+        self.assertLess(err.index("fish-failed"), err.index("breeze-credits-exhausted"))
+        self.assertNotIn("fishclone_secret", err)
+
+    def test_clone_starts_named_by_engine(self) -> None:
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file profile=P"))
+        self.run_route("--breeze-profile", "P", "--engine", "breeze", breeze=breeze)
+        self.assertEqual(self.sent, [])
+        with mock.patch.object(vr, "gpu_engine_file", must_not_run("gpu_engine_file")):
+            code, out, _ = self.run_route("--breeze-profile", "P", "--engine", "fish")
+        self.assertIn("mode=fish-file profile=P", out)
+
+    def test_confidential_text_and_local_only_profiles_never_reach_fish(self) -> None:
+        local = mock.Mock(return_value=(True, "mode=voxcpm2-local-clone voice=P"))
+        with mock.patch.object(vr, "voxcpm2_clone_file", local):
+            for extra in (("--engine", "say"), ("--engine", "drama3", "--drama3-backend", "local")):
+                code, out, err = self.run_route("--breeze-profile", "P", *extra)
+                self.assertIn("mode=voxcpm2-local-clone", out)
+                self.assertIn("skip=fish-clone,breeze-clone reason=local-only", err)
+            (self.profile / "breeze_voice.json").write_text(json_dump(
+                {"gender": "male", "local_clone_consent": True, "fish_voice_id": "fishclone_secret"}), encoding="utf-8")
+            code, out, _ = self.run_route("--breeze-profile", "P")
+            self.assertIn("mode=voxcpm2-local-clone", out)
+            code, _, err = self.run_route("--breeze-profile", "P", "--engine", "fish")
+            self.assertEqual(code, 2)
+            self.assertIn("breeze-profile-local-only", err)
+        self.assertEqual(self.sent, [])
+
+    def test_named_fish_clone_uses_the_fish_step_and_never_falls_back(self) -> None:
+        code, out, _ = self.run_route("--breeze-profile", "P", "--clone-engine", "fish")
+        self.assertIn("mode=fish-file profile=P model=s3-pro-free", out)
+        self.answer = (False, "fish-failed:x")
+        code, out, err = self.run_route("--breeze-profile", "P", "--clone-engine", "fish")
+        self.assertEqual((code, out), (1, ""))
+
+
 class LocalOnlyProfileTests(unittest.TestCase):
     """2026-12-07: a profile with gender and local_clone_consent but no Breeze Blue voice_id clones locally only."""
 
@@ -7431,7 +7847,7 @@ class LocalOnlyProfileTests(unittest.TestCase):
             code, out, err = self.run_guarded("--breeze-profile", "P", "測試")
         self.assertEqual(code, 0, err)
         self.assertIn("mode=voxcpm2-local-clone", out)
-        self.assertIn("skip=breeze-clone reason=local-only-profile", err)
+        self.assertIn("skip=fish-clone,breeze-clone reason=local-only-profile", err)
         self.assertEqual(seen["gender"], "female")
 
     def test_voxcpm2_off_stops_with_how_to_enable(self) -> None:

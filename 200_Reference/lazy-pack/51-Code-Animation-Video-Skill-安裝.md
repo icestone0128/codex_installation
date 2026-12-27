@@ -213,8 +213,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.5"
-  last-updated: "2026-12-26"
+  version: "0.4.6"
+  last-updated: "2026-12-27"
 ---
 
 # Video Tool Evaluation
@@ -614,12 +614,12 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Breeze Blue public voice (female 海島晨語, male 海島長街) in the narration route through `voice-reply --use narration`; assess key, hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio (female 詩涵, male 承翰) where it is set up, then the Breeze Blue public voice (female 海島晨語, male 海島長街); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
-| `voice-voxcpm2` | Authorized cloned voice via `voice-reply --breeze-profile` (clone order in `knowledge/聲音生成路由.md`; local VoxCPM2 is its last engine); Fish Audio / ElevenLabs clones only when named; confidential text adds `--engine say`, which skips the Breeze Blue cloud clone; direct VoxCPM2 use only for creating or recording a profile, or designing a `local-ai-short-film` character reference voice. Explicit request and consent only. |
+| `voice-voxcpm2` | Authorized cloned voice via `voice-reply --breeze-profile` (clone order in `knowledge/聲音生成路由.md`; local VoxCPM2 is its last engine); the ElevenLabs clone only when named; confidential text adds `--engine say`, which skips the Fish Audio and Breeze Blue cloud clones; direct VoxCPM2 use only for creating or recording a profile, or designing a `local-ai-short-film` character reference voice. Explicit request and consent only. |
 | `voice-breezyvoice` | BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media-asset-kit` `media_kit.py tts`): the second narration and clone engine through `voice-reply`, only where `engines.json` switches it on (off on the 8 GB MacBook Air), and the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it. Needs a consented reference voice and its verbatim transcript; the user's own voice only through the clone route (`voice-reply --breeze-profile`) or as a consented character reference in that upstream fallback; assess GPU/CPU speed and listen to several seeds. |
 
 ### Speech-to-text
@@ -1158,8 +1158,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.12.0"
-  last-updated: "2026-12-26"
+  version: "0.12.1"
+  last-updated: "2026-12-27"
 ---
 
 # 程式動畫影片
@@ -5043,7 +5043,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 | :-- | :-- | :-- |
 | 女聲／男聲旁白 | `narrate_lines.py --voice-gender female`（或 `male`；自動帶 `--use narration`） | 旁白 |
 | 機密、不能上傳的文字 | 再加 `--engine say` | 只用本機聲音，不上傳 |
-| 使用者自己的克隆聲音（本人同意） | `--breeze-profile <名稱>`（機密文字再加 `--engine say`，跳過 Breeze Blue） | 克隆 |
+| 使用者自己的克隆聲音（本人同意） | `--breeze-profile <名稱>`（機密文字再加 `--engine say`，跳過雲端克隆） | 克隆 |
 | 想從 Edge 開始（不用 Breeze、ElevenLabs 額度） | `--engine edge` | 旁白，從 Edge 起跑 |
 | 要和上游預設的聲音一樣 | `--voice-gender female --engine edge`（等於 `voice-reply --engine edge --voice-gender female`，Edge `zh-TW-HsiaoChenNeural`） | 旁白，從 Edge 起跑 |
 
@@ -12562,7 +12562,7 @@ def main() -> int:
     ap.add_argument("--project", default=".")
     ap.add_argument("--voice-gender", choices=["female", "male"])
     ap.add_argument("--breeze-profile", help="consented cloned voice profile (clone order in knowledge/聲音生成路由.md)")
-    ap.add_argument("--engine", choices=["auto", "ming", "breezyvoice", "breeze", "elevenlabs", "edge", "say"],
+    ap.add_argument("--engine", choices=["auto", "ming", "breezyvoice", "fish", "breeze", "elevenlabs", "edge", "say"],
                     default="auto")
     ap.add_argument("--rate", help='Edge-TTS rate, e.g. "-5%%"')
     ap.add_argument("--pitch", help='Edge-TTS pitch, e.g. "-2Hz"')

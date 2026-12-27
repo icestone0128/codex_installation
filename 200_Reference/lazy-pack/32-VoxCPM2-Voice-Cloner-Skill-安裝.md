@@ -153,20 +153,20 @@ name: voxcpm2-voice-cloner
 description: "要安裝 VoxCPM2，或建立、錄製本機克隆 profile 時使用；用克隆聲音念稿一律經 voice-reply。"
 metadata:
   short-description: Local authorized VoxCPM2 voice cloning
-  version: "0.2.0"
-  last-updated: "2026-12-07"
+  version: "0.2.1"
+  last-updated: "2026-12-27"
 ---
 
 # VoxCPM2 Voice Cloner
 
 Use this skill for local VoxCPM2 speech generation and authorized voice cloning. It adapts `mathruffian-dot/voxcpm2-voice-cloner` to Codex and current OpenBMB VoxCPM2 APIs.
 
-Routing (2026-11-01): speaking text in a consented profile always goes through `voice-reply --breeze-profile <name>`; confidential or offline-only text adds `--engine say`, which skips the Breeze Blue cloud clone. The clone order is in `knowledge/聲音生成路由.md`; this skill's VoxCPM2 clone is its last engine and runs only where `~/.codex/voice-reply/engines.json` sets `"voxcpm2": {"enabled": true}`. Use this skill directly only to install or check the runtime and to create or record a local profile. Multi-speaker dialogue goes through `local-ai-short-film`'s `film_voice_reply.py`. Of the upstream commands below, `design` is used only to make a character reference voice for `local-ai-short-film`'s upstream route (its license table lists it), and `dialogue` is not used for delivered audio.
+Routing (2026-11-01): speaking text in a consented profile always goes through `voice-reply --breeze-profile <name>`; confidential or offline-only text adds `--engine say`, which skips the Fish Audio and Breeze Blue cloud clones. The clone order is in `knowledge/聲音生成路由.md`; this skill's VoxCPM2 clone is its last engine and runs only where `~/.codex/voice-reply/engines.json` sets `"voxcpm2": {"enabled": true}`. Use this skill directly only to install or check the runtime and to create or record a local profile. Multi-speaker dialogue goes through `local-ai-short-film`'s `film_voice_reply.py`. Of the upstream commands below, `design` is used only to make a character reference voice for `local-ai-short-film`'s upstream route (its license table lists it), and `dialogue` is not used for delivered audio.
 
 What `voice-reply` needs before it can use a profile (checked in `voice-reply/scripts/voice_reply.py` `load_breeze_profile` and `voxcpm2_clone_file`):
 
 - `<profiles dir>/<name>/breeze_voice.json` with `gender` and either a Breeze Blue `voice_id` (written by `breeze-voice clone`, cloud upload and credits) or, for a profile that stays on this machine, `"local_clone_consent": true` and no `voice_id` (a local-only profile, voice-reply 0.7.0+). A profile made with `import-voice` or the recorders has only `ref_voice.wav` and `prompt.txt`; after the speaker agrees to local cloning, run `mark-local` (below) to write that file. Without it `voice-reply --breeze-profile <name>` stops with `breeze-profile-unavailable`. Never write a placeholder `voice_id`.
-- A local-only profile never reaches the Breeze Blue cloud clone: voice-reply runs Ming -> BreezyVoice -> this VoxCPM2 clone -> stop.
+- A local-only profile never reaches a cloud clone: voice-reply runs Ming -> BreezyVoice -> this VoxCPM2 clone -> stop.
 - `"local_clone_consent": true`, `"voxcpm2": {"enabled": true}` in `engines.json`, and this runtime's `.venv/bin/python`; otherwise the VoxCPM2 step stops with `voxcpm2-skipped`, `voxcpm2-off`, or `voxcpm2-unavailable` and a `how=` hint.
 - If the clone fails, `voice-reply` stops; it never switches to another person's voice or a general TTS voice.
 
@@ -246,7 +246,7 @@ Import an authorized reference recording and exact transcript:
   --prompt-file /path/transcript.txt --consent
 ```
 
-Let `voice-reply` clone a profile on this machine only (no Breeze Blue clone, nothing uploaded). Run it only after the speaker agrees to local cloning; it writes `gender` and `"local_clone_consent": true` into the profile's `breeze_voice.json`, keeps any existing keys (an existing `voice_id` stays), and refuses a gender that contradicts the file:
+Let `voice-reply` clone a profile on this machine only (no cloud clone, nothing uploaded). Run it only after the speaker agrees to local cloning; it writes `gender` and `"local_clone_consent": true` into the profile's `breeze_voice.json`, keeps any existing keys (an existing `voice_id` stays), and refuses a gender that contradicts the file:
 
 ```bash
 "$PY" "$TOOL" mark-local --voice "my-voice" --voice-gender male --consent
