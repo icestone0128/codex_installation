@@ -24,7 +24,6 @@
 
 ## Next action
 
-- **12-27 週日要 Arry 本人的**：重新開啟 Codex、Claude、AntiGravity 三個 App。nlm 這週更新到補漏洞的版本，但更新前就開著的 App 裡，NotebookLM MCP 還在跑有已公開漏洞的舊版；重開後就換成新版。
 - **下輪接著做：deid 圖片與掃描 PDF 的漏遮（A 級，未修）**。原版會把韓文、阿拉伯文等外文姓名原樣留在乾淨版（合成圖 826 個留下 740 個），超長、超寬截圖上的身分證與手機也會漏，報告都不提醒。12-27 改了三版，三位獨立審查者每次都找到新帶進來的漏遮（最後一個是大標題旁的小字），照規則退回原版，只加了使用說明。下一步寫在 `deid_program` 的 `100_Todo/backlog.md`〈圖片與掃描 PDF〉；補丁、測試與三輪量測腳本在 `100_Todo/archive/上游深度核對/20261227-extra/deid-接續/`。
 - **12-27 週日已自動決定**（要改請說，下一輪不重問）：
   - voice-reply：Edge 出聲前斷線時，同一句多加一個空白再送（存檔最多四次；直接播放時串流和改寫整檔各四次），字、聲音、引擎順序都不變（另一個選項：男聲改用別的聲音，或原樣重送）。
@@ -146,4 +145,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-27 11:20，Claude Code（Opus 5.6，週日排程），device=Mac-mini；每週更新失敗 0、警告 2；Google Workspace MCP、Python 工具包、12 個 MCP 連線正常；改過的技能測試全過（code-animation-video 431、voice-reply 248、doc-to-md 149、video-creation-automation 118、check_notebooklm 39），另一位全新代理驗收有條件通過、列出的問題已修；deid 退回後 `verify_project.sh` 22 OK／1682 PASS／0 FAIL。沒驗：真實掃描檔的漏字標記、更新後的 NotebookLM MCP 真的上傳檔案、MacBook Air。
+- 2026-12-27 11:20，Claude Code（Opus 5.6，週日排程），device=Mac-mini；每週更新失敗 0、警告 2；Google Workspace MCP、Python 工具包、12 個 MCP 連線正常；改過的技能測試全過（code-animation-video 431、voice-reply 248、doc-to-md 149、video-creation-automation 118、check_notebooklm 39），另一位全新代理驗收有條件通過、列出的問題已修；deid 退回後 `verify_project.sh` 22 OK／1682 PASS／0 FAIL。沒驗：真實掃描檔的漏字標記、更新後的 NotebookLM MCP 真的上傳檔案、MacBook Air。12:09 Arry 重新開啟三個 App，4 個 NotebookLM MCP 都在更新後啟動，沒有舊版在跑。
