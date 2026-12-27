@@ -14,8 +14,8 @@
 - **安全防線**：Claude 與 Codex 的第二層危險指令 hook 都管清空檔案、`git clean` 與改寫歷史，兩台都已信任（`GUARDRAILS_RESULT=ok`）；AntiGravity 用共用 hook `arry-guardrails`；deid 讀檔 hook 三個 Agent 都已註冊（含 Claude、AntiGravity 的 MCP）；機密掃描 `commit_secret_scan.py` 是共用 commit hook。
 - **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本；12-20 Air 10:11 跑 `git status` 留下的舊 index 晚兩個多小時才同步到 Mac mini，蓋掉 10:22 的修正，12:47 再用 `git read-tree HEAD` 重建）。
 - **技能現況重點**：deid 0.8.10（12-27：0.8.9 起圖片與掃描 PDF 的外文姓名、長截圖、寬截圖、寫法特別的號碼都會塗；0.8.10 起名單與表格〔Word、PowerPoint、圖片、掃描 PDF、文字〕看「姓名」欄的位置，卡號後面接到期日也抓得到，成績表不再當成卡號。用更早的版本處理過名單、圖片，或一次丟好幾個檔的，要再看一遍）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.9；media-asset-kit 0.37.1 有三個素材庫（音效庫 3,553 個，含 uisfx 的 936 個介面音效），清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`；同一台電腦可以平行收素材，兩台不要同時收；video-tool-evaluation 0.4.5 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
-- **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2。12-27 晚上起旁白與克隆都把 Fish Audio 接在 Breeze Blue 前（voice-reply 0.8.1，預設免費模型 `s3-pro-free`；Arry 的 Fish 私人克隆已建，23:20 試聽確認採用；要關掉這一站在 `engines.json` 把 `fish` 設成 `{"enabled": false}`）；Air 已有金鑰，旁白還要在那台選聲音，沒選前照舊從 Breeze Blue 起跑。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起會被微軟端隨機斷線，voice-reply 0.7.9 改成換寫法重試後大多會成功（12-27）。唱詞歌走 Kie.ai 的 Suno API（Mac mini 有金鑰，每次 12 點；12-27 Arry 儲值後餘 1,068 點、不會過期，先留著，要做歌或影片時先報點數、同意才送），路由在 `media-asset-kit` 的 `references/song-vocals.md`〈選哪一條〉。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
-- **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕），doc-to-md 1.10.4 已部署到這台。
+- **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2。12-27 晚上起旁白與克隆都把 Fish Audio 接在 Breeze Blue 前（voice-reply 0.8.1，預設免費模型 `s3-pro-free`；Arry 的 Fish 私人克隆已建，23:20 試聽確認採用；要關掉這一站在 `engines.json` 把 `fish` 設成 `{"enabled": false}`）；Air 12-27 也選好旁白聲音（女詩涵 Shihan、男承翰 Chenghan），兩句都實際合成過。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起會被微軟端隨機斷線，voice-reply 0.7.9 改成換寫法重試後大多會成功（12-27）。唱詞歌走 Kie.ai 的 Suno API（Mac mini 有金鑰，每次 12 點；12-27 Arry 儲值後餘 1,068 點、不會過期，先留著，要做歌或影片時先報點數、同意才送），路由在 `media-asset-kit` 的 `references/song-vocals.md`〈選哪一條〉。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
+- **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕）；12-27 深夜重裝 doc-to-md 1.10.6 與 deid 0.8.10，音效庫 3,553 個同步完（`sfxlib verify` 0 個問題）。
 - **雲端與帳號**：Firestore `codex-4e80b` deny-all（本 repo `firebase use codex-4e80b`，firebase-tools 16 起要 Node 22 以上）；`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域（未確認）。Supabase MCP 三個 Agent 唯讀連通；Google Flow 用專用 Chrome 設定檔（本機埠 9334）；nlm 用 protected 模式（每週更新換了 Python 後要本人按一次鑰匙圈）；Colab 免費單元一直是 0。
 - **Linux 測試虛擬機**（12-25 裝，只在 Mac mini）：Lima 的 `testbox`（Ubuntu 24.04，內含本機 GitLab CE），平常關著；用法在 `upstream-refresh/references/functional-smoke.md`〈2026-12-25 下午補的實跑〉與 `knowledge/我的工具清單.md`。
 - **資料層**：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉）；`codex_symlink` 不在 Git，舊版靠 `backups/`（保留 7 天）與 LazyPack 的 Git 紀錄；Claude 自動記憶已關閉。
@@ -37,7 +37,10 @@
   - 39 種新合成音效（`code-animation-video/scripts/sfx_extra.py`）只量測、看過頻譜，沒有人聽過；第一次用到時請 Arry 聽，不像就調。
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
-- **MacBook Air 要補**：Fish 金鑰已有（12-27 23:22 Arry 回報），克隆可直接用；旁白還要在那台選聲音（每台各自存）：`fish-voice pick --gender female --name Shihan`、`fish-voice pick --gender male --name Chenghan`，再用 `voice-reply --engine fish --voice-gender male --dry-run "測試"` 確認印 `mode=fish-file`；跑一次 `media_kit.py sfxlib sync`（12-26 加的 985 個音效）；重跑 doc-to-md 的 `install.sh --with-ocr`（1.10.6）與 deid 的安裝（0.8.10；12-27 晚上又都改了程式，要重新部署才會生效）；要在那台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
+- **MacBook Air 剩下的**（旁白聲音、doc-to-md、deid、音效庫 12-28 凌晨都補好了）：
+  - 週日 08:00 的 `weekly-update-check-air` 會先用掉每週復盤提醒（12-27 08:03 的紀錄和它的開跑時間相符），所以當天開工不會再問。要 Arry 決定改不改時間；建議移到 07:00 以前。
+  - 12-27 那輪的 `codex_symlink` 本機快照跑超過 300 秒被停，那一份（`20261227-083951`）是否完整沒確認；下週再逾時就在 `weekly-update-check.conf` 調高 `CHECK_TIMEOUT`。
+  - 要在這台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
 - **12-26 下午到晚上的修正已自動決定**（要改請說，下一輪不重問；全部修完並推送到 `d8e0b54`，經過在 Obsidian 駕駛艙，各技能剩下的少見限制在 `100_Todo/archive/技能自我檢查/20261226/` 各報告文末；週一 mathruffian 那輪不用再做兩個簡報技能）：
   - `soil-general-deck`：當次點名要用 Codex 的 Presentations 外掛時，先說明內容會上傳、同意才用（另一個選項：一律不用）。
   - 圖像簡報規格檔：`重點 #1 光`、`3.10`、`NO`、`#1 重點` 沒加引號只提醒不擋（另一個選項：擋，但有些是刻意寫的，也會誤擋 `#待補`）。
@@ -137,12 +140,12 @@
 - **Engineering Methods 舊注意事項**：implement-spec 的主 checkout 路徑與續跑規則（12-12）只以單元測試與真 pytest 報告驗證過，第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意；research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。
 - **12-12 外部教材提案（剩下等 Arry 的）**：① 本人確認主信箱與 GitHub 的兩步驟驗證方式；② 第一次每月資安體檢時處理金鑰掃描命中的檔。
 - 外部教材其他沒做完的（選做）：`100_Todo/backlog.md`〈外部教材：其他沒做完的〉。
-- 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29、12-13、12-20 週日開工提醒，Arry 都決定當天不跑，下次週日再提醒，建議一次跑完、涵蓋 11-01 起。
+- 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29、12-13、12-20 週日開工提醒，Arry 都決定當天不跑，12-27 沒問到（提醒被 Air 的排程用掉），下次週日再提醒，建議一次跑完、涵蓋 11-01 起。
 
 ## Blockers
 
-Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉）；Firebase 操作前仍先核對目標專案。`ENDPOINT_OVERRIDE` 不再算阻塞：12-13 查到 Claude 桌面 App 帶入的 `ANTHROPIC_BASE_URL` 是官方位址，Arry 也讓 MacBook Air 的 `~/.zshenv` 設同一個值，12-16 起官方位址改印 `ENDPOINT_OK`、不算警告，Mac mini 實跑是 `none`；MacBook Air 同步後也應該是 `none`，之後兩台只要出現 `warn=` 就要查。
+Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉）；Firebase 操作前仍先核對目標專案。`ENDPOINT_OVERRIDE` 不再算阻塞：12-13 查到 Claude 桌面 App 帶入的 `ANTHROPIC_BASE_URL` 是官方位址，Arry 也讓 MacBook Air 的 `~/.zshenv` 設同一個值，12-16 起官方位址改印 `ENDPOINT_OK`、不算警告，兩台實跑都是 `none`（MacBook Air 12-27 確認），之後只要出現 `warn=` 就要查。
 
 ## Last verified
 
-- 2026-12-27 23:26，Claude Code（Opus 5.6），device=Mac-mini；當天的每週更新、上游核對、deid 0.8.10、補跑舊測試與 Fish Audio 接入都已推送。Fish 這段：voice-reply 271、local-ai-short-film 257、code-animation-video 431 項測試 0 失敗，旁白與克隆實際念過、對稿無誤，額度沒動；LazyPack 0 to change、版本寫死 0、knowledge 內嵌一致、懶人包鏡像一致。沒驗：MacBook Air 上的 Fish 旁白與克隆；deid 的真實掃描檔與照片、手寫；Windows、PowerPoint 實機。
+- 2026-12-28 00:32，Claude Code（Opus 5.6），device=Arrys-MacBook-Air；補齊 MacBook Air：Git 索引換回和 HEAD 一致的那份（Drive 把新的存成 `index (1)`），`git fsck` 沒有列出錯誤；Fish 男女聲各合成一句、額度沒動；doc-to-md 程式檔和主版本相同、實際辨識一頁正確；deid 15 支測試全過、範例殘留 0；音效庫 3,553 個 0 個問題。沒驗：Fish 旁白音質（沒有人聽）、這台的 Fish 克隆；deid 的真實掃描檔與照片、手寫；Windows、PowerPoint 實機。
