@@ -4300,7 +4300,7 @@ cd "$P" && hf lint . && hf check --json .
 
 要處理的警告：
 
-- `text_below_floor`（28 px 下限）：照片圖說與來源由 `place_media.py` 預設 32／28 px，不會再報。其他字（例如手做的下標「2」）放大到 28 px 以上；真的只是紋理、不是給人讀的字，加 `data-layout-ignore` 並在 `DELIVERY.md` 寫理由。
+- `text_below_floor`（28 px 下限；CLI 0.10.76 起同一字級跨格檔合成一條，要改哪幾格看 `elements` 裡每一筆的 `sourceFile`，最外層的 `sourceFile` 只是其中一格）：照片圖說與來源由 `place_media.py` 預設 32／28 px，不會再報。其他字（例如手做的下標「2」）放大到 28 px 以上；真的只是紋理、不是給人讀的字，加 `data-layout-ignore` 並在 `DELIVERY.md` 寫理由。
 - `first_frame_empty`、`dead_stretch`、`line_unread`：照 `HF/references/review.md` §1 判斷，刻意的停留在 `REVIEW.md` 寫理由。
 - `caption_track_kind_missing`：新組裝的 index 已經帶 `data-track-kind="captions"`；還看到它，代表 index 是舊流程組的，重跑 `build`。
 - `nested_media_start_basis_ambiguous`（HyperFrames 0.10.4x 起）：格檔裡的 `<video>`／`<audio>` 有不是 0 的 `data-start`。格內時間本來就照那一格算，加 `data-hf-media-start-basis="local"` 講明白就不再報；`place_media.py` 放的影片 2026-12-14 起自動帶這個屬性。

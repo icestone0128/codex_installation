@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-27 更新（二）：補跑一批平常沒測的功能，找到的問題都修好，請已經安裝的人更新下面幾項。① [[49-Deid-去識別化-Skill-安裝]] 0.8.10：名單和表格（Word、PowerPoint、圖片、掃描 PDF、文字檔）現在會看「姓名」那一欄的位置，以前約有兩成名字留在乾淨版；信用卡號後面接到期日的抓得到，成績表不再被當成卡號；一次處理好幾個檔、又有同一個跨行的號碼時，以前的版本會吃掉後面的文字。用舊版處理過名單，或一次丟過好幾個檔的，請再看一遍。② [[20-SOIL-Image-Deck-Skill-安裝]]、[[21-SOIL-General-Deck-Skill-安裝]]：有講者備註的簡報，Keynote 現在打得開。③ [[18-Document-to-Markdown-Skill-安裝]]：很淡的掃描考卷會建議重掃。④ [[26-HyperFrames-Skill-安裝]]：剪片頭改教 `timeline trim --start`（CLI 0.10.76 以上才正確）。其他：[[22-Image-Generator-Skill-安裝]] 分得出伺服器忙；[[62-Math-Practice-Kit-Skill-安裝]] 兩個遊戲在手機上的選項圓鈕、[[61-Math-Concept-Page-Skill-安裝]] 封面在平板上的翻頁提示。
+
 2026-12-27 更新：每週上游核對，兩件事請已經安裝的人補做。① [[49-Deid-去識別化-Skill-安裝]] 0.8.9：舊版處理圖片與掃描 PDF 時會漏，而且報告不會提醒——韓文、阿拉伯文這類外文姓名原樣留下，很長或很寬的截圖上的號碼也可能留下；重新安裝後才會塗掉並列出第幾行，之前處理過這類圖片的請再看一遍。② [[07-連接-NotebookLM]]：`nlm` 要 0.21.2 以上，更舊的版本有已公開的安全漏洞；更新後要重新開啟三個 Agent，開著的 MCP 才會換成新版，而且透過 MCP 上傳本機檔案現在要第二次帶 `confirm=true`。其他：[[18-Document-to-Markdown-Skill-安裝]] 會標出整個消失的外文；[[37-Voice-Reply-Skill-安裝]] 的 Edge 語音被斷線時換寫法重試；[[30-Video-Creation-Automation-Skill-安裝]] 擋得到不透明卡片蓋住臉；[[26-HyperFrames-Skill-安裝]] 跟上背景算圖、預覽網址與雲端上限的改變。
 
 2026-12-26 更新（三）：程式合成的音效從 10 種加到 49 種。[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 0.12.0 新增 `scripts/sfx_extra.py`：復古遊戲、警示與倒數、日常物品、鼓、卡通與影片強調、水與天氣，全部離線合成、同樣的指令永遠產生同一個檔；`sfx_synth.py list` 看全部。腳步、關門、人聲、動物合成起來很假，仍用錄音。

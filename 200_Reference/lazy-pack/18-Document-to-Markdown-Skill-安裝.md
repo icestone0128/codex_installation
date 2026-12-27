@@ -274,7 +274,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.10.5"
+  version: "1.10.6"
   last-updated: "2026-12-27"
 ---
 
@@ -6117,6 +6117,9 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
     return status, flagged, signals
 
 
+# From this share of unclear lines a page is a poor scan even if it has columns or a table (clear exam
+# pages with both reached 0.56 at most; a 150 dpi copy too faint to read well had more).
+POOR_SCAN_RATIO = 0.65
 REVIEW_LOAD_LIMIT = 0.30  # share of 需看圖 pages that is worth a remark
 
 
@@ -6133,8 +6136,9 @@ def review_load_advice(records: list[dict]) -> str:
     if not records or len(look) / len(records) <= REVIEW_LOAD_LIMIT:
         return ""
     unclear = [r for r in look if r["method"] == "ocr"
-               and r["signals"].get("unclear_ratio", 0) >= 0.25
-               and not r["signals"].get("grid_hint") and not r["signals"].get("columns_hint")]
+               and (r["signals"].get("unclear_ratio", 0) >= POOR_SCAN_RATIO
+                    or r["signals"].get("unclear_ratio", 0) >= 0.25
+                    and not r["signals"].get("grid_hint") and not r["signals"].get("columns_hint"))]
     foreign = [r for r in look if (r["signals"].get("unread_regions") or r["signals"].get("gap_lines"))
                and r.get("raw_lines") and r["signals"].get("unclear_ratio", 0) < 0.25
                and not r["signals"].get("grid_hint") and not r["signals"].get("columns_hint")]
@@ -9770,6 +9774,13 @@ class ReviewLoadAdvice(unittest.TestCase):
         advice = ocr_to_md.review_load_advice(records)
         self.assertIn("不是掃描品質問題", advice)
         self.assertNotIn("重掃", advice)
+
+    def test_poor_scan_with_columns_still_suggests_rescanning(self) -> None:
+        # A faint exam paper always has columns; the hint must not hide that hardly a line reads cleanly.
+        records = [self.page("需看圖", unclear_ratio=0.8, columns_hint=True, grid_hint=True)] * 5
+        self.assertIn("300 DPI 重掃", ocr_to_md.review_load_advice(records))
+        records = [self.page("需看圖", unclear_ratio=0.56, columns_hint=True)] * 5
+        self.assertIn("不是掃描品質問題", ocr_to_md.review_load_advice(records))
 
     def test_unread_text_on_clear_pages_is_not_blamed_on_the_scan(self) -> None:
         records = [self.page("未見疑點")] * 4 + [self.page("需看圖", unclear_ratio=0.0, unread_regions=2)] * 6

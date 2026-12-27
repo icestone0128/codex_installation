@@ -143,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.9"
+  version: "0.8.10"
   last-updated: 2026-12-27
 ---
 
@@ -205,8 +205,9 @@ metadata:
 
 - 仍抓不到：外文被讀成長得很像的漢字、英文或數字，而且信心很高（單獨一個韓文字「김」讀成「召」、希伯來文 `דוד` 讀成 `TIT`）；工具讀得懂但不認得是人名的外文（日文假名、越南文姓名，請加進名冊）；太淡、太模糊，連哪裡有字都沒偵測到的。圖上可能有外文姓名時，讀乾淨版之前請使用者本人先看過圖片。
 - 會多塗：`✓`、數學式的 x、y、孤立的 `○` `□`，偶爾一行一般文字。沒有個資的一般頁面 336 行，多塗從 1 行增加到 13 行；模糊、低畫質的 1,648 行，從 3 行增加到 112 行；字越小越多。照片紋理、大頭貼、彩色標籤也可能被塗掉一塊；號碼剛好湊成完整電話的數字（例如 `0459 5257 12`）也會。
-- 斷成上下兩行的信箱仍常常會漏（號碼大多接得起來）；拆開的 `.me` 這類信箱、旁邊又沒寫「信箱」時也會漏。
-- 名冊以外的中文人名靠前後文猜，圖片上的名單、表格特別容易漏（合成名單 204 個留下 20 個，舊版相同）：先建名冊。直著寫、一個數字佔一格的號碼常常讀不到。
+- 斷成上下兩行的信箱、證號、電話大多接得起來；上一行只剩英文字母、旁邊又沒寫「信箱」時，那幾個字母可能留著。很淡的大字（浮水印）底色單純時會塗，底下是花紋或照片時只在報告提醒，和內文疊在一起的仍可能漏。
+- 名冊以外的中文人名靠前後文猜；名單與表格（Word、PowerPoint、圖片、掃描 PDF、用定位字元或 `|` 分欄的文字）0.8.10 起另外看「姓名」那一欄的位置。實測：真的跑辨識的掃描名單 380 個名字，漏的從 112 個降到 0；Word、PowerPoint、文字表格 328 個名字，從 69 個降到 0；各種版型的模擬掃描名單 4,069 個，從 795 個降到 79 個，剩下多是沒有欄名又是少見姓氏的；另外 1,200 多份 Word、PowerPoint、Excel 與文字檔，漏掉的人名、卡號、電話從 1,009 處降到 88 處。還是先建名冊最穩。位置看錯時會多換，報告第二段會請使用者確認。
+- 信用卡號（所有檔案）0.8.10 起除了檢查碼，也看開頭、長度與分段：後面接到期日、多斷一處、少一個空白的都收；成績表、年份、學號不再被當成卡號。沒寫「信用卡」又切成兩碼或三碼一段的不收。
 - 會拒絕輸出：字太小讀不準（`IMAGE_TEXT_TOO_SMALL`，約 9 像素以下）、塗了四輪還有讀不出來的字（`IMAGE_UNREADABLE`）、多頁 TIFF 或動態圖（`IMAGE_MULTI_PAGE`）。很長、很寬的截圖會自動分段讀，不必先裁；窄長的截圖（例如 480×9000）要跑半分鐘左右。
 - 報告第二段寫「有第一次沒讀到、塗黑以後再檢查才找到的個資」或「又認出像人名的字」時，代表這張圖可能還有漏的：請使用者把乾淨版的圖從頭看一遍再交出去（以前的版本遇到這種圖會整份拒絕）。
 
@@ -500,12 +501,13 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 
 - **手寫字或模糊不清的字**：圖片只處理印刷體。工具完全沒發現那裡有字時，自然也遮不到；發現有字、但讀不出來或沒把握讀對的那幾行，會整行塗黑（掃描的 PDF 是那一行不寫進乾淨版），報告第二段會寫是第幾行，請你對照原圖看一眼。只少了單獨一個符號（例如「☑ 已繳交」的 ☑）時，只塗那個符號。
 - **字很小的圖**：字小到讀不準時（大約 9 像素以下），號碼讀錯一個字就認不出是個資，所以整張不輸出，請裁成幾張或截大一點再試。12 像素左右的小字讀得出來，但會多塗一些行。很長、很寬的截圖會自動分段讀，不必自己裁。
-- **圖上斷成兩行的信箱**：常常會漏，請自己看一眼（斷成兩行的號碼大多接得起來）。
-- **直書的號碼**：直著寫、一個數字佔一格的電話或證號，常常讀不到，或只塗到一部分，請自己檢查。
+- **圖上斷成兩行的信箱**：大多接得起來；上一行只剩英文字母、旁邊又沒寫「信箱」時，那幾個字母可能留著，請自己看一眼。
+- **很大、顏色很淡的字**（浮水印、海報底圖）：底色單純時會塗；底下是照片或花紋時分不出是字還是圖案，不會塗，報告會提醒你看一眼。和內文疊在一起的浮水印號碼也可能漏。
+- **直書的號碼**：直著寫、一個數字佔一格的電話或證號，合成圖測起來大多會塗掉；測得沒有橫書那麼多，請自己看一眼。
 - **一個檔案裡有好幾頁的圖**（多頁 TIFF、動態圖）：不處理，請另存成 PDF，或一頁存一張。
 - **圖片上的外文姓名**：韓文、泰文、阿拉伯文、俄文這類外文，工具大多不認得，看得出來的會整行塗黑；但有的會被讀成長得很像的漢字、英文或數字，就會留在圖上（掃描的 PDF 是留在文字裡）。圖上有外文姓名時，交出去前請自己再看一遍。
 - **光靠描述就猜得出是誰的句子**：例如「住在里長家隔壁那位」，工具不會去動。交出去之前要不要改寫，由你判斷。
-- **名冊以外的人名**：只能靠補抓，可能漏掉，也可能猜錯；圖片上的名單、表格特別容易漏，請先建好名冊。英文姓名（例如 Brent Ko）只認得「常見英文名＋姓氏」這種組合，單獨一個英文名抓不到。有名冊就用名冊。
+- **名冊以外的人名**：只能靠補抓，可能漏掉，也可能猜錯。名單和表格另外會看「姓名」那一欄的位置（Word、PowerPoint、圖片、掃描的 PDF、用定位字元分欄的文字都會），位置看錯時會多換，報告會請你確認；沒有欄名、又是少見姓氏的名字仍可能漏，請先建好名冊。英文姓名（例如 Brent Ko）只認得「常見英文名＋姓氏」這種組合，單獨一個英文名抓不到。有名冊就用名冊。
 - **兩個字的名字**：名冊裡有「李安」時，文中的「李安娜」會被切成「[人名A]娜」。名字請盡量填全名。
 - **檔名**：工具不會更改檔名。如果檔名就是某個人的名字，記得自己改掉。
 - **表格裡的其他欄位**：「姓名」欄會換成代號，同一個名字出現在別的欄位也會一併換掉；但部門、職稱、年齡、地區這些欄位不會動。如果把這幾欄合起來就認得出是誰，交出去前請自己刪除，或改得粗略一些（例如把年齡改成區間）。報告最後也會提醒這件事。
@@ -627,7 +629,9 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 
 圖片和掃描的 PDF（2026-12-27 起）：看得到有字、但工具讀不出來或沒把握讀對的那一行，圖片會整行塗黑，掃描的 PDF 會整行不寫進乾淨版，報告第二段「請你看一眼的地方」寫第幾行（從上往下數；圖歪了或側著放時，照字轉正以後數），不寫內容。只少了單獨一個符號時只塗那個符號。常見的是外文姓名（韓文、泰文、阿拉伯文、俄文等）、`※` `✓` 這類符號和太模糊的字，所以打勾的選項、少數清單那幾行有時也會被塗掉；照片紋理、大頭貼、彩色標籤也可能被當成字塗掉一塊。需要的話請自己補上。反過來，外文偶爾會被讀成長得很像的漢字、英文或數字（例如單獨一個韓文字「김」讀成「召」），工具看不出來，會留在圖上；圖上有外文姓名時，交出去前請自己再看一遍。
 
-圖片不輸出的三種情形：字太小讀不準（請裁成幾張，或截大一點）；塗黑再檢查了好幾次還是有讀不出來的字（同上，多半是字太小、太模糊或背景太花）；一個檔裡有好幾頁（多頁 TIFF、動態圖，請另存成 PDF 或一頁一張）。很長、很寬的截圖會自動分段用原尺寸讀，不必先裁。直著寫、一個數字佔一格的號碼常常讀不到，請自己檢查。很長的截圖（例如 480×9000）要跑半分鐘左右。塗黑後再檢查時才找到的號碼、信箱或人名，會一起塗掉，報告第二段會提醒「可能還有沒讀到的」，看到這句時請把乾淨版從頭看一遍（以前遇到這種圖是整份不輸出）。去背的圖會鋪上白底（字很淡時鋪黑底）；照片的拍攝資訊、註解、色彩描述檔都不會帶到乾淨版。
+圖片不輸出的三種情形：字太小讀不準（請裁成幾張，或截大一點）；塗黑再檢查了好幾次還是有讀不出來的字（同上，多半是字太小、太模糊或背景太花）；一個檔裡有好幾頁（多頁 TIFF、動態圖，請另存成 PDF 或一頁一張）。很長、很寬的截圖會自動分段用原尺寸讀，不必先裁。直著寫、一個數字佔一格的號碼大多會塗掉，仍請自己看一眼。很長的截圖（例如 480×9000）要跑半分鐘左右。塗黑後再檢查時才找到的號碼、信箱或人名，會一起塗掉，報告第二段會提醒「可能還有沒讀到的」，看到這句時請把乾淨版從頭看一遍（以前遇到這種圖是整份不輸出）。去背的圖會鋪上白底（字很淡時鋪黑底）；照片的拍攝資訊、註解、色彩描述檔都不會帶到乾淨版。
+
+名單和表格裡的人名（2026-12-27 起）：Word、PowerPoint 的表格，圖片與掃描 PDF 上的名單，以及用定位字元或 `|` 分欄的文字，除了靠前後文猜，也看「姓名」那一欄的位置。只換名字本身，「(轉入)」這種備註留著；報告第二段會列出來請你確認。表單（「姓名」右邊就是名字）、菜單、課表、價目表不受影響。沒有欄名時，同一列有電話或座號、而且補抓也認得其中幾個才算。圖片和掃描 PDF 的第二頁沒有欄名時，座號接得下去才沿用前一頁的位置。
 
 圖片（截圖、照片）不在「整批換成同一個代號」的範圍內：圖片裡的字只照圖片本身讀到的內容判斷要不要塗黑，不會因為別的檔認出而塗掉。截圖裡寫成版本號樣子的號碼，請自己看一眼。
 
@@ -3189,10 +3193,17 @@ def _handle_image(src: str, job: _Job) -> tuple[str, str]:
 
 # ---------------- Word／PowerPoint ----------------
 
-def _deid_paragraphs(texts: list[str], job: _Job):
+def _deid_paragraphs(texts: list[str], job: _Job, tables=()):
     """整份檔案的段落合在一起去識別化：上下文完整，人名補抓比較準，行號也對得上報告。
     換完的行數對不上時（理論上不會發生）退回一段一段處理。"""
-    joined = "\n".join(texts)
+    from lib.readers.name_column import TableText
+    joined = TableText("\n".join(texts))
+    starts, at = [], 0
+    for piece in texts:
+        starts.append((at, at + len(piece)))
+        at += len(piece) + 1
+    # 表格的一格對到全文的哪一段：「姓名」那一欄的名字靠位置找
+    joined.tables = tuple([[starts[index] if index is not None else (0, 0) for index in row] for row in table] for table in tables)
     outcome = job.deid(joined)
     clean_lines = outcome.clean.split("\n")
     if len(clean_lines) != joined.count("\n") + 1:
@@ -3232,7 +3243,7 @@ def _handle_office(src: str, job: _Job) -> tuple[str, str]:
         except Exception as err:  # noqa: BLE001 — 損壞或設了密碼
             raise LauncherRefusal(zh.REFUSED_OFFICE_UNREADABLE.format(name=shown),
                                   "OFFICE_UNREADABLE") from err
-        replaced, outcome = _deid_paragraphs(doc.texts(), job)
+        replaced, outcome = _deid_paragraphs(doc.texts(), job, doc.tables())
         doc.apply(replaced)
         doc.scrub_metadata()
         # 檢查的是真正寫進檔案裡的文字，不是算出來的字串。
@@ -4497,7 +4508,7 @@ from .policy import Policy
 from .engine import Engine
 # 偵測結果的決議、替換、殘留驗證
 from .scanners import Scanner, resolve_entities, describe
-from .transform import apply as _apply_policy, KnownValues
+from .transform import apply as _apply_policy, KnownValues, NAME_CELL_ONLY, _COMPOUND_SURNAMES, surname_led
 from .verify import _surrogate_ranges, _pseudonym_zones, residual_scan, _GATE_MIN, _fully_inside
 from . import cryptobox as _vault
 
@@ -4578,7 +4589,7 @@ def deid_text(text: str,  # 要處理的全文（只在記憶體裡）
                   if sp.text not in detected and (sp.entity, sp.text) not in own
                   and not any(sp.start < h.end and h.start < sp.end for h in hits)]
         hits += known
-    hits = _prune_overlaps(text, hits)
+    hits = _with_listed(text, _prune_overlaps(text, hits), any(getattr(det, "name", "") == "ner" for det in scanners))
 
     if engine is not None:
         # 有選 LLM 檔位：語意層的候選只拿來補前面沒抓到的地方
@@ -4617,6 +4628,34 @@ def deid_text(text: str,  # 要處理的全文（只在記憶體裡）
     # 小數那類長相），同樣只有代號與行號。
     summary["known_reused"] = known_reused
     return DeidResult(outcome.text, summary, review)
+
+
+def _with_listed(text: str, hits: list[Span], guessing: bool) -> list[Span]:
+    """加上名單裡靠位置認出的人名：掃描 PDF（pdf_reader.ScannedText.names），以及文字裡的表格。
+
+    Word、PowerPoint 的表格（name_column.TableText.tables）與用定位字元、直線分欄的文字也一樣看「姓名」那一欄。
+    有把握的和人名補抓一樣全文替換：名單下面寫「本週由施承霖負責」時也要換。沒把握的只換那一格、不帶到
+    別的檔（NAME_CELL_ONLY）：位置看錯時，一個普通的詞不會在整份文件都變成代號。兩種報告都會請人確認。
+    人名補抓只認出其中一兩個字的，以整個名字為準。guessing：這次有沒有人名補抓。"""
+    from .readers.name_column import names_in_tables
+    places = getattr(text, "names", None)
+    if places is None:
+        places = names_in_tables(text, [(hit.start, hit.end) for hit in hits if hit.entity == "person_name"] if guessing else None)
+    added = False
+    for start, end, firm in places:
+        name = text[start:end]
+        whole = name.startswith(_COMPOUND_SURNAMES) or any(dot in name for dot in "·‧．•・")
+        inside = [hit for hit in hits if hit.start < end and start < hit.end]
+        # 已經整個認出來，或補抓認出裡面一個完整的名字（「胡庭婷組長」的「胡庭婷」）：以它為準。複姓與有
+        # 間隔號的名字，補抓常只認出前三個字，照整段換
+        if any(hit.start <= start and end <= hit.end or not whole and hit.entity == "person_name"
+               and len(hit.text) >= 3 and surname_led(hit.text) for hit in inside):
+            continue
+        hits = [hit for hit in hits if hit.source != "ner" or hit.end <= start or end <= hit.start]
+        hits.append(Span(start, end, name, "person_name", 0.8, "ner" if firm else NAME_CELL_ONLY))
+        added = True
+    # 新加的名字在內文裡：補抓只認出後兩個字的（應時妤的「時妤」）交給整個名字
+    return _prune_overlaps(text, hits) if added else hits
 
 
 def _entity_counts(records: list[dict]) -> dict[str, int]:
@@ -4683,7 +4722,7 @@ def _prune_overlaps(text: str, found: list[Span]) -> list[Span]:
     kept = [sp for sp in found if not (sp.entity == "person_name" and in_mail(sp))]
 
     # 會在整份文件一起換掉的字串：非 NER 來源的全部，NER 來源只算三字以上的。
-    doc_wide = {sp.text for sp in kept if sp.source != "ner" or len(sp.text) >= 3}
+    doc_wide = {sp.text for sp in kept if sp.source != NAME_CELL_ONLY and (sp.source != "ner" or len(sp.text) >= 3)}
     places = [(at, at + len(form), form)
               for form in doc_wide for at in _find_all(text, form)]
 
@@ -5969,6 +6008,116 @@ def _compact_date(s: str) -> bool:
 _CARD_SEPARATORS = re.compile(r"[\s-]")
 
 
+# 印在卡片上的分段：4-4-4-4（後面可再接 1～3 碼）、4-6-5（美國運通）、4-6-4（大來）
+_CARD_GROUPS = re.compile(r"4,4,4,4(?:,[1-3])?|4,4,4,1|4,6,[45]")
+# 各發卡組織的開頭與長度：Visa、Mastercard、美國運通、大來、Discover、JCB、銀聯、Maestro
+_CARD_ISSUER = re.compile(r"4(?:\d{12}|\d{15}|\d{18})|(?:5[1-5]|2[2-7])\d{14}|3[47]\d{13}|3[0689]\d{12}(?:\d\d)?|"
+                          r"6(?:011|4[4-9]\d|5\d\d)\d{12}|35\d{14}|(?:62|81)\d{14,17}|9558\d{15}|"
+                          r"(?:5018|5020|5038|5893|6304|67\d\d)\d{9,15}")
+
+_YEARS = re.compile(r"(?:19|20)\d\d(?:[\s-](?:19|20)\d\d)+")      # 一排年份；沒有 19、20 開頭的卡
+_ANSWERS = re.compile(r"[1-5](?:\s[1-5])+")      # 選擇題的答案、一到五分的量表；十幾碼都不超過 5 的卡號幾乎沒有
+
+
+def card_shaped(value: str) -> bool:
+    """通過檢查碼的這串數字，分段像不像卡號。
+
+    只看檢查碼的話，不相干的數字十組就有一組剛好通過：成績表相鄰兩列（01 88 92 75 80／02 85 …）、
+    兩支以空白相隔的手機，都會被當成一張卡（2026-12-27 改）。收的是：
+    - 整串連在一起，或照卡片上的分段、每一碼都隔開，而且最多斷成兩行；
+    - 開頭與長度是某個發卡組織的：照卡片分段的，隔幾行、幾格都算（Word 表格一格一段）；沒照
+      分段的，見 _nearly_printed。"""
+    if _YEARS.fullmatch(value) or _ANSWERS.fullmatch(value) or _barcode(value):
+        return False
+    groups = [len(part) for part in re.split(r"[\s-]", value) if part]
+    printed = set(groups) == {1} or bool(_CARD_GROUPS.fullmatch(",".join(map(str, groups))))
+    close = "\t" not in value and value.count("\n") <= 1
+    if len(groups) == 1 or (printed and close):
+        return True
+    printed = printed or (len(groups) == 4 and groups[:3] == [4, 4, 4])
+    return issued_card(value) and (printed or (close and _nearly_printed(groups, "\n" in value)))
+
+
+_CELL_BEFORE = re.compile(r"(?<!\d)(\d+)(?:-\r?\n[ \t]*|[\s-])$")
+_CELL_AFTER = re.compile(r"(?:-\r?\n[ \t]*|[\s-])(\d+)(?!\d)")
+_CARD_BEFORE = re.compile(r"(?<!\d)(\d{4}(?:[\s-]\d{4}){3}|\d{13,19})[\s-]$")
+_CARD_AFTER = re.compile(r"[\s-](\d{4}(?:[\s-]\d{4}){3}|\d{13,19})(?!\d)")
+
+
+def in_a_table(text: str, start: int, end: int) -> bool:
+    """這串數字是不是從數字表格中間切出來的：前面、後面緊接著的數字，和它自己的段一樣長。
+
+    統計表（一格四位數）、分機表、一格一個數字的欄位，隨便取四格就有機會通過檢查碼。像某家發卡組織的
+    卡號、又整個在同一行裡時，只有這兩種算表格：
+    - 上下至少三行都是一樣長的幾格數字，同一個位置卻沒有一張是卡號；
+    - 同一行前後還有四格以上一樣長的數字，隔開的方式也一樣（編號、到期、金額加起來不會那麼多；
+      「02-2345-6789 卡號 0912-…」的前後是電話），又不是緊接著另一張卡。"""
+    value = text[start:end]
+    before, after = _CELL_BEFORE.search(text, max(0, start - 24), start), _CELL_AFTER.match(text, end)
+    sizes = [len(part) for part in re.split(r"[\s-]", value) if part]
+    usual = max(set(sizes), key=sizes.count)
+    between = bool(before and after) and len(before.group(1)) == len(after.group(1)) == usual
+    if "\n" in value or not issued_card(value):
+        return between
+    if len(sizes) > 1 and _rows_alike(text, start, end, len(sizes)):
+        return True
+    if not between or "\n" in before.group() or "\n" in after.group():
+        return False
+    inner = set(re.findall(r"[ \t-]", value))
+    if inner and not {before.group()[-1], after.group()[0]} <= inner:
+        return False
+    left, right = text[max(0, start - 60):start].rpartition("\n")[2], text[end:end + 60].partition("\n")[0]
+    if re.search(r"-\d+[ \t]$", left) or re.match(r"[ \t]\d+-", right) or len(re.findall(r"\d+", left + "/" + right)) < 4:
+        return False
+    beside = (_CARD_BEFORE.search(text, max(0, start - 24), start), _CARD_AFTER.match(text, end))
+    return not any(m and issued_card(m.group(1)) and validate_luhn(m.group(1)) for m in beside)
+
+
+def _rows_alike(text: str, start: int, end: int, size: int) -> bool:
+    """上下各三行裡，至少三行和這一行一樣是那幾格數字，而同一個位置沒有一張是卡號。"""
+    top = text.rfind("\n", max(0, start - 200), start) + 1
+    bottom = text.find("\n", end, end + 200)
+    if not top and start > 200 or bottom < 0 and len(text) - end > 200:
+        return False      # 很長的一行：不是一行一列的表
+    line = text[top:bottom if bottom >= 0 else len(text)]
+    shape = [len(part) for part in re.findall(r"\d+", line)]
+    at = len(re.findall(r"\d+", text[top:start]))
+    above = text[max(0, top - 600):max(0, top - 1)].split("\n")[-3:] if top else []
+    below = text[bottom + 1:bottom + 601].split("\n")[:3] if bottom >= 0 else []
+    alike = [parts for parts in (re.findall(r"\d+", row) for row in above + below) if [len(part) for part in parts] == shape]
+    cards = ["".join(parts[at:at + size]) for parts in alike]
+    return len(alike) >= 3 and not any(issued_card(card) and validate_luhn(card) for card in cards)
+
+
+def _barcode(value: str) -> bool:
+    """連在一起的 13 碼、商品條碼（EAN-13，台灣是 471 開頭）的檢查碼正確：十三碼的 Visa 早就不發了。"""
+    if len(value) != 13 or not value.isdigit():
+        return False
+    total = sum(int(ch) * (3 if at % 2 else 1) for at, ch in enumerate(value[:12]))
+    return (10 - total % 10) % 10 == int(value[12])
+
+
+def issued_card(value: str) -> bool:
+    """開頭與長度是某個發卡組織的（見 _CARD_ISSUER）。"""
+    return bool(_CARD_ISSUER.fullmatch(_CARD_SEPARATORS.sub("", value)))
+
+
+def _nearly_printed(groups: list, wrapped: bool) -> bool:
+    """卡號多斷了一處、少了空白，或字距拉開被讀成長短不一的段；成績列（一個座號或學號，後面接好幾個
+    兩、三位數）不算。圖片上的空白常讀錯：5365 04156158 2661、4746 0 213 0 0 9 6 569 3。"""
+    ends = {sum(groups[:n]) for n in range(1, len(groups))}
+    total, short = sum(groups), sum(size < 4 for size in groups)
+    # 印的分段都在，只多斷一兩處：4-4-4-…、4-6-…（十四、十五碼）、6-13（銀聯十九碼）；十三碼的舊 Visa
+    # 印成 4-3-3-3 或 1-3-3-3-3，也在這裡
+    if any(marks <= ends and len(ends - marks) <= 2 for marks in (
+            {4, 8, 12}, {4, 10} if total <= 15 else {6} if total == 19 else {4, 8, 12})):
+        return True
+    if short <= 1 and len(groups) <= 5 or short <= 2 and sum(size for size in groups if size >= 4) >= 10:
+        return True
+    ones = groups[1:].count(1)
+    return max(groups) <= 2 and groups.count(2) <= 2 or not wrapped and (ones >= 3 or ones >= 1 and max(groups) >= 4)
+
+
 def validate_luhn(s: str) -> bool:
     """信用卡號的 Luhn 檢查。空白與連字號先拿掉，剩下要是 13～19 位數字。"""
     nums = [int(ch) for ch in _CARD_SEPARATORS.sub("", s)]
@@ -6004,7 +6153,7 @@ _NO_DIGIT_L = r"(?<!\d)"
 _NO_DIGIT_R = r"(?!\d)"
 _LETTER = "[A-Za-z]"
 _EIGHT_DIGITS = r"\d{8}"
-_SEP_OPT = r"[\s-]?"
+_SEP_OPT = r"(?:-\r?\n[ \t]*|[\s-])?"      # 空白、換行或連字號一個；連字號後面剛好換行的也算一個
 
 
 def _ascii_word(core: str) -> str:
@@ -6091,6 +6240,8 @@ _PHONE_CONTEXT = re.compile(
     "(?:" + "|".join(("電話", "手機", "行動", "市話", "聯絡", "聯繫", "傳真",
                       _LATIN_L + "(?:tel|phone|mobile|fax)" + _LATIN_R)) + ")",
     re.I)
+# 卡號的語境：分段不像卡號的（見 card_shaped）在這些詞後面才收。
+_CARD_CONTEXT = re.compile(r"信用卡|金融卡|簽帳卡|卡號|(?i:credit card|debit card|card (?:no|number))")
 # 統一編號的語境：長得像日期的 8 碼（20261219）只有在這些詞後面才當統編。
 _UBN_CONTEXT = re.compile(
     "(?:" + "|".join(("統編", "統一編號", "營利事業", "扣繳", "公司", "廠商", "商號", "行號",
@@ -6246,15 +6397,17 @@ _PATTERNS: list[tuple[str, str, float, object]] = [
     ("tw_arc_id", _ascii_word(_LETTER + "{2}" + _EIGHT_DIGITS), 0.85, "old_arc"),
     ("tw_mobile", _NO_DIGIT_L + "09" + r"\d{2}" + _SEP_OPT + r"\d{3}" + _SEP_OPT + r"\d{3}"
      + _NO_DIGIT_R, 0.95, "mobile"),
+    ("tw_mobile", _NO_DIGIT_L + r"\(09\d{2}\)" + _SEP_OPT + r"\d{3}" + _SEP_OPT + r"\d{3}" + _NO_DIGIT_R, 0.95, None),
     ("tw_landline", _NO_DIGIT_L + r"\(?0[2-8]\)?" + _SEP_OPT + r"\d{3,4}" + _SEP_OPT + r"\d{4}"
      + _NO_DIGIT_R, 0.7, "landline"),
     # 國碼寫法：+886 或 886 開頭，中間可以夾空白、連字號、(0)
-    ("tw_mobile", _CC + r"\(?0?9\)?(?:[\s-]?\d){8}" + _NO_DIGIT_R, 0.95, "intl"),
-    ("tw_landline", _CC + r"\(?0?[2-8]\)?(?:[\s-]?\d){7,8}" + _NO_DIGIT_R, 0.85, "intl"),
+    ("tw_mobile", _CC + r"\(?0?9\)?(?:" + _SEP_OPT + r"\d){8}" + _NO_DIGIT_R, 0.95, "intl"),
+    ("tw_landline", _CC + r"\(?0?[2-8]\)?(?:" + _SEP_OPT + r"\d){7,8}" + _NO_DIGIT_R, 0.85, "intl"),
     ("tw_nhi_card", _ascii_word("0000" + _EIGHT_DIGITS), 0.95, None),
     ("tw_ubn", _NO_DIGIT_L + _EIGHT_DIGITS + _NO_DIGIT_R, 0.6, validate_ubn),
-    ("credit_card", _NO_DIGIT_L + r"(?:\d[\s-]?){13,19}(?<![\s-])" + _NO_DIGIT_R, 0.7,
+    ("credit_card", _NO_DIGIT_L + r"(?:\d" + _SEP_OPT + r"){13,19}(?<![\s-])" + _NO_DIGIT_R, 0.7,
      validate_luhn),
+    ("credit_card", "", 0.7, None),      # 見 _CardFinder：檢查碼、開頭、分段都在那裡看過了
     ("email", _EMAIL, 0.98, None),
     ("plate_no", _ascii_word(_PLATE), 0.85, None),
     ("dob", _DOB, 0.85, None),
@@ -6287,7 +6440,75 @@ class _EmailFinder:
             pos = max(m.end(), m.start() + 1)
 
 
-_COMPILED = [(entity, _EmailFinder() if entity == "email" else re.compile(rx), conf, check)
+class _CardFinder:
+    """從每一段數字開始，找 13～19 碼、開頭與長度是某個發卡組織、檢查碼對、分段也像的那一截。
+
+    固定格式那條一次吃到最長，會把下一行的數字、後面的到期日與安全碼（4111 1111 1111 1111 12/28）或
+    前面的編號一起吃進去，檢查碼就不對了。"""
+
+    def __init__(self) -> None:
+        # 發卡組織的卡號只有這幾種開頭；最長 19 碼，一次取好再看該切在哪裡
+        self._start = re.compile(r"(?<!\d)(?=[2-689])\d(?:" + _SEP_OPT + r"\d){12,18}")
+
+    def _from(self, text: str, at: int) -> int:
+        """從 at 這一碼開始的卡號到哪裡結束；不是卡號回傳 0。"""
+        m = self._start.match(text, at)
+        if m is None:
+            return 0
+        spots = [spot for spot in range(m.start(), m.end()) if text[spot].isdigit()]
+        for count in range(min(19, len(spots)), 12, -1):
+            stop = spots[count - 1] + 1
+            if text[stop:stop + 1].isdigit():
+                continue      # 切在一段數字的中間
+            value = text[at:stop]
+            if issued_card(value) and validate_luhn(value) and card_shaped(value) and (
+                    not in_a_table(text, at, stop) or _CARD_CONTEXT.search(text, max(0, at - 24), at)):
+                return stop
+        return 0
+
+    def finditer(self, text: str):
+        pos = 0
+        while True:
+            m = self._start.search(text, pos)
+            if m is None:
+                return
+            start, end = m.start(), self._from(text, m.start())
+            if not end:      # 換下一段數字：跳過這一段剩下的
+                pos = start + 1
+                while text[pos:pos + 1].isdigit():
+                    pos += 1
+                continue
+            # 前面的「末四碼 6467」剛好也湊得成一張卡時，真的卡號從下一段開始：兩種都算進去
+            for group in re.finditer(r"(?<!\d)\d", text[start + 1:end]):
+                end = max(end, self._from(text, start + 1 + group.start()))
+            yield _Found(text, start, end)
+            pos = end
+
+
+class _Found:
+    """和 re.Match 一樣的介面，只有 scan() 會用到的那幾個。"""
+
+    def __init__(self, text: str, start: int, end: int) -> None:
+        self._text, self._span = text, (start, end)
+
+    def group(self, _which=0) -> str:
+        return self._text[slice(*self._span)]
+
+    def groupdict(self) -> dict:
+        return {}
+
+    def start(self, _which=0) -> int:
+        return self._span[0]
+
+    def end(self, _which=0) -> int:
+        return self._span[1]
+
+    def span(self, _which=0) -> tuple:
+        return self._span
+
+
+_FINDERS = {("email", _EMAIL): _EmailFinder(), ("credit_card", ""): _CardFinder()}
+_COMPILED = [(entity, _FINDERS.get((entity, rx)) or re.compile(rx), conf, check)
              for entity, rx, conf, check in _PATTERNS]
 _VALUE_GROUPS = ("v", "v2", "v3", "v4", "v5")
 
@@ -6739,6 +6960,10 @@ def _rule_confidence(entity: str, check: object, conf: float,
         probe = _CARD_SEPARATORS.sub("", value) if entity == "credit_card" else value
         if not check(probe):
             return None
+        # 「信用卡卡號」常在上一行、上一格，所以不只看同一句
+        if entity == "credit_card" and (not card_shaped(value) or in_a_table(folded, at, at + len(value))) and not _CARD_CONTEXT.search(folded, max(0, at - 24), at) \
+                and not ctx.has(at, _CARD_CONTEXT):
+            return None
     if entity == "tw_ubn":
         if not _clean_start(folded, at):
             return None   # 小數的後半（0.05123456），和手機、市話同一套判斷
@@ -6812,6 +7037,13 @@ def scan(text: str) -> list[Span]:
                 if entity == "dob":
                     start, end = _whole_digit_run(folded, start, end)
                 add(start, end, entity, score)
+    # 兩條卡號規則找到一長一短時只留長的，報告才不會多出一個對不到的代號
+    longest = sorted({(sp.start, sp.end) for sp in found if sp.entity == "credit_card"}, key=lambda at: (at[0], -at[1]))
+    covered, reach = set(), -1
+    for start, end in longest:
+        covered |= {(start, end)} if end <= reach else set()
+        reach = max(reach, end)
+    found[:] = [sp for sp in found if sp.entity != "credit_card" or (sp.start, sp.end) not in covered]
     swallowed = _scan_split_forms(folded, list(found), add, ctx)
     if swallowed:
         found[:] = [sp for sp in found if (sp.start, sp.end, sp.entity) not in swallowed
@@ -7913,6 +8145,10 @@ REPORT_OCR_UNREAD_IMAGE = (
     "請和原圖對照看一眼；如果塗掉的不是個資、又是你需要的內容，可以自己補上去。"
 )
 # 第一次讀沒讀到、塗黑後再檢查才找到的號碼、信箱（2026-12-27；以前遇到這種圖是整份不輸出）
+REPORT_IMAGE_NAMES_BY_PLACE = (
+    "從上往下數第 {rows} 行，是看它排在「姓名」那一欄（或整欄都像人名）才當成人名塗黑的，請確認那幾行真的是名字。")
+REPORT_IMAGE_PALE = (
+    "圖上有很大、顏色很淡的圖樣，工具沒有把握是字還是照片的花紋，沒有塗黑。請看一眼那裡有沒有名字或號碼（例如浮水印）。")
 REPORT_OCR_LATE_FOUND = (
     "這張圖有第一次沒讀到、塗黑以後再檢查才找到的個資，已經一起塗掉。同一張圖上可能還有沒讀到的號碼或信箱，"
     "請把乾淨版從頭看一遍再交出去。"
@@ -10150,8 +10386,18 @@ def _level_of(policy: Policy, kind: str):
 def _replace_at_positions(text: str, edits: list[tuple[int, int, str]]) -> str:
     """按原文座標替換，從最右邊的位置做起，前面還沒處理的位置就不會位移。
     這裡不能改用字串搜尋，否則又變回全文替換。做完之後文字就跟原文座標
-    對不上了，後續只能比對字串內容。"""
-    for lo, hi, stand_in in sorted(edits, key=lambda e: e[0], reverse=True):
+    對不上了，後續只能比對字串內容。
+
+    同一個位置只換一次：同一批的別份檔案也有這個跨行的號碼時，同一處會來兩筆（這份自己找到的、
+    別份帶過來的），換第二次會把後面的內容吃掉（2026-12-27 發現）。疊在一起的換最長的那一筆；
+    沒換到的部分還是個資的話，後面的殘留檢查會攔下。"""
+    taken: list[tuple[int, int, str]] = []
+    for edit in sorted(edits, key=lambda e: (e[0], -e[1])):
+        if not taken or edit[0] >= taken[-1][1]:
+            taken.append(edit)
+        elif edit[1] - edit[0] > taken[-1][1] - taken[-1][0]:
+            taken[-1] = edit
+    for lo, hi, stand_in in reversed(taken):
         text = text[:lo] + stand_in + text[hi:]
     return text
 
@@ -10614,7 +10860,7 @@ def _is_span_only(value: str, members: list[Span]) -> bool:
         return True
     if len(value) != 2:
         return False
-    return all(hit.source == "ner" for hit in members)
+    return all(hit.source in ("ner", NAME_CELL_ONLY) for hit in members)
 
 
 def _prune_pinpoint_overlaps(groups: _Groups) -> _Groups:
@@ -10806,12 +11052,15 @@ def _label(kind: str, store: MapStore) -> str:
     先出現的自然先拿到 A 或 ①。數的是不同代號而不是紀錄筆數，因為大小寫
     不同的別名會共用同一個代號。"""
     prefix = LABEL_PREFIX.get(kind, kind)
-    taken = set()
-    for rec in store.all():
-        hit = LABEL_TOKEN_RE.fullmatch(rec.surrogate)
-        if hit and hit.group(1) == prefix:
-            taken.add(rec.surrogate)
-    return "[" + prefix + _ordinal_mark(len(taken) + 1, prefix == "人名") + "]"
+    # 用掉的代號記在 store 上，每次只看新增的列：以前每配一個就把整份紀錄讀一遍，兩千列的名單要十幾秒
+    last, used = getattr(store, "_labels_used", (0, {}))
+    for number, _kind, _value, surrogate in store.rows_after(last):
+        hit = LABEL_TOKEN_RE.fullmatch(surrogate)
+        if hit:
+            used.setdefault(hit.group(1), set()).add(surrogate)
+        last = number
+    store._labels_used = (last, used)
+    return "[" + prefix + _ordinal_mark(len(used.get(prefix, ())) + 1, prefix == "人名") + "]"
 
 
 _FIRST_NUMBER = re.compile(r"\d+")
@@ -11306,6 +11555,7 @@ from dataclasses import dataclass, field
 # 給學員看的句子
 from .. import messages_zh
 # 多個掃描器的結果合併
+from ..detect_rules import Span
 from ..scanners import resolve_entities
 # 認字與塗黑（測試會替換這個模組上的函式，所以一律經由模組屬性呼叫）
 from . import ocr as ocr_mod
@@ -11332,6 +11582,7 @@ class ImageResult:
 
 # 塗黑後再檢查，又露出讀不出來的字時，最多再塗幾輪；還是有就拒絕輸出
 _MAX_ROUNDS = 4
+_MAX_CHECKS = 8      # 塗黑後的複查：每次都只會多塗，多給幾輪，少拒絕一些讀得慢慢穩定的圖
 
 
 # 所有拒絕都用這個型別，呼叫端靠訊息最後一行的 REFUSED= 標記分辨原因
@@ -11558,6 +11809,19 @@ def process(
         hits = found_in(lines)
         spans = spans + newly(lines, hits)
         to_black += ocr_mod.spans_to_boxes(lines, hits)
+    by_place = []
+    if scanners:
+        from .name_column import listed_names
+        already = [where for _v, kind, where, _s in counted if kind == "person_name"]
+        guessing = any(getattr(det, "name", "") == "ner" for det in scanners)
+        for line in listed_names(first_pass.lines, [ln for ln in first_pass.lines if ln.box and any(
+                ocr_mod.overlaps(ln.box, where) for where in already)] if guessing else None):
+            if not any(ocr_mod.overlaps(line.box, where) for _v, _k, where, _s in counted):
+                name = Span(0, len(line.text), line.text, "person_name", 0.9, "column")
+                counted.append((line.text, "person_name", line.box, name))
+                spans = [*spans, name]
+                by_place.append(line.box)
+            to_black.append(line.box)
     unsure = first_pass.doubtful_boxes()
     if not same_view:
         # 以前信心不夠就塗的行：換過底色的畫面沒有讀清楚的，照樣塗
@@ -11572,24 +11836,26 @@ def process(
     # 第一輪同一套判斷補塗，再檢查，直到沒有為止。
     trusted = first_pass.trusted_lines()
     guessed_late = False
-    for _round in range(_MAX_ROUNDS):
-        check = ocr_mod.ocr_image(blacked, painted=to_black, tiled=first_pass.tiled, trusted=trusted)
+    for _round in range(_MAX_CHECKS):
+        check = ocr_mod.ocr_image(blacked, painted=to_black, tiled=first_pass.tiled, trusted=trusted,
+                                  usual=first_pass.usual)
         recheck = _scan("\n".join(ln.text for ln in check.lines), scanners, policy)
-        # 只有別的讀法還掃得到的：塗掉再檢查
+        # 前面幾次都沒讀到、塗黑以後才讀得出來的（浮水印、很淡的字）：塗掉再檢查，報告提醒從頭看一遍
         extra = []
-        for lines in check.readings:
-            hits = found_in(lines)
+        for lines in (check, *check.readings):
+            hits = [sp for sp in recheck if sp.source != "ner"] if lines is check else found_in(lines)
             fresh = _not_yet(ocr_mod.spans_to_boxes(lines, hits), to_black)
             if fresh:
                 spans = spans + newly(lines, hits)
                 extra += fresh
+        painted = list(to_black)
         found_late = found_late or bool(extra)
         to_black += extra
         blacked = ocr_mod.redact(blacked, extra)
         # 人名補抓會看上下文：前後幾行塗黑以後，原本不像人名的字可能變得像（「葷□素」）。這種
-        # 和文字路徑的補抓輪一樣，把那一行塗掉再檢查；號碼、名冊上的名字還掃得到就是真的漏了
+        # 和文字路徑的補抓輪一樣，把那一行塗掉再檢查；號碼、名冊上的名字已經塗了還掃得到，就不輸出
         late = [sp for sp in recheck if sp.source == "ner"]
-        if len(late) < len(recheck):
+        if any(not _not_yet(ocr_mod.spans_to_boxes(check, [sp]), painted) for sp in recheck if sp.source != "ner"):
             raise _refusal(_text("REFUSED_RESIDUAL", name=name, n=len(recheck)),
                            "RESIDUAL")
         guessed_late = guessed_late or bool(late)
@@ -11615,6 +11881,12 @@ def process(
         rows = ocr_mod.row_numbers(unsure, everything, first_pass.heading)
         notes.append(_text("REPORT_OCR_LOWCONF", n=len(rows)))
         review.append(_text("REPORT_OCR_UNREAD_IMAGE", rows="、".join(map(str, rows))))
+    if by_place:
+        everything = [ln.box for ln in first_pass.lines if any(c.isalnum() for c in ln.text)]
+        rows = ocr_mod.row_numbers(by_place, everything, first_pass.heading)
+        review.append(_text("REPORT_IMAGE_NAMES_BY_PLACE", rows="、".join(map(str, rows))))
+    if _not_yet(first_pass.pale, to_black):
+        review.append(messages_zh.REPORT_IMAGE_PALE)
     if found_late:
         review.append(messages_zh.REPORT_OCR_LATE_FOUND)
     if guessed_late:
@@ -11625,6 +11897,296 @@ def process(
     return ImageResult(dst, fields_seen, gps_seen, low_conf_lines=len(rows) if unsure else 0,
                        warnings=notes, entity_counts=tally, review=review)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_IMAGE_READER_PY_47F6CCA8BC
+
+# deid/assets/deid-installer/app/scripts/lib/readers/name_column.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/name_column.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/name_column.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_NAME_COLUMN_PY_395CADFACB'
+"""圖片與掃描 PDF 的名單：看位置找出「姓名」那一欄的行。
+
+人名補抓看前後文，圖上的名單一格一行、前後都是號碼，約一成的名字認不出來（掃描 PDF 更多）。這裡看位置：
+
+- 有「姓名」「學生姓名」這種欄名：往正下方找對齊的格子，像人名的算，直到名單結束為止。名單結束是指：
+  遇到另一張表的欄名（項目、菜單）、空了一段、沒有像人名的格子，或連續三個以上不是姓氏開頭的詞。
+  中間有一格沒讀到、但同一列還有座號或電話的，不算結束。
+- 表單不是名單：「姓名」右邊就是人名，或下面緊接著「性別」「活動名稱」這種欄名時不往下找。
+- 沒有欄名：左邊對齊的一整欄，至少四格、四分之三以上像人名，而且有別的跡象是名單：同一列有
+  電話、信箱或身分證而人名補抓認得其中五分之一；或有 1、2、3… 的座號而補抓認得四分之一；或補抓自己就認得
+  一半（「高麗菜、黃金蝦、馬鈴薯」這種菜單、「高一忠、高二孝」這種班級不會）。
+- 接續前一頁：掃描 PDF 第二頁常常沒有欄名，沿用前一頁那一欄的左右位置；座號要接得下去，或有上面那些跡象。
+
+什麼叫像人名、什麼是欄名，和 Excel 那邊用同一套（tabular._name_like、_sure_name、_name_title）。"""
+from __future__ import annotations
+
+import itertools
+import re
+
+# 表單直排的欄名：「姓名」下面緊接著這些的是表單，不是名單
+_FORM_LABELS = ("性別", "電話", "手機", "地址", "住址", "生日", "年齡", "班級", "座號", "學號", "職業", "信箱", "日期",
+                "科目", "成績", "單位", "職稱", "學校", "部門", "備註", "簽名", "蓋章", "年級", "關係", "名稱", "場地",
+                "人數", "編號", "字號", "時間", "地點", "原因", "事由", "證號", "身分", "國籍", "血型", "專長")
+# 名單到這裡就結束：另一張表的欄名、合計、說明
+_LIST_ENDS = ("項目", "品名", "合計", "總計", "小計", "說明", "附註", "事項", "內容", "數量", "金額", "課程", "單元",
+              "菜名", "菜單", "餐點", "品項", "商品", "食材", "器材", "任務", "流程", "活動", "地名", "校名", "書名", "單價", "店家", "分店", "植物", "站名", "社團", "品牌")
+_ROSTER_TITLES = frozenset(("值日生", "組員", "隊員", "成員", "組長", "隊長", "學員", "球員", "與會人員", "出席人員", "參加人員",
+                            "早班", "中班", "晚班", "夜班", "值班人員", "負責人"))
+_CLASS_NAME = re.compile(r"高[一二三中職工商雄師]")
+_ENGLISH_NAME = re.compile(r"(?<=[\u3400-\u9fff])[\s(（]*[A-Za-z][A-Za-z .)）-]*$")
+_CONTACT = re.compile(r"(?<!\d)(?:09\d{2}[- ]?\d{3}[- ]?\d{3}|\(?0[2-8]\d?\)?[- ]?\d{3,4}[- ]?\d{4})(?!\d)|@|[A-Z][1289]\d{8}")
+_CHINESE_RUN = re.compile(r"[\u3400-\u9fff]+(?:[·‧．•・][\u3400-\u9fff]+)*")
+# 三個字、姓氏開頭，但結尾像單位的（總務處、方案組、家長會）：人名補抓認得才算人名
+_UNIT = re.compile(r"[\u3400-\u9fff]{2}[處組室部會社台臺里科隊課股館局院所系班]")
+_CJK = re.compile(r"[\u3400-\u9fff]")
+
+
+def names_inside(text: str) -> list:
+    """一格裡名字的 [(起, 迄), …]，備註、單位、座號、英文名字都不算；認不出哪一段是名字時回整格。
+
+    「01 施承霖(轉入)」「鍾品傑 請假」「教務處 王美玲」只有名字那一段；「吳宗憲 劉家豪」是兩個；
+    「陳 建 宏」每個字都拉開的是一個。"""
+    from .tabular import _sure_name
+    from ..transform import surname_led
+    head = re.split(r"(?<=\S)[(（\[【]", text)[0]
+    runs = [m.span() for m in _CHINESE_RUN.finditer(head)]
+    if len(runs) > 1 and all(end - start == 1 for start, end in runs):
+        return [(runs[0][0], runs[-1][1])]
+    sure = [(start, end) for start, end in runs if _sure_name(head[start:end]) and not _UNIT.fullmatch(head[start:end])]
+    if sure or len(runs) == 1:
+        return sure or runs
+    led = [(start, end) for start, end in runs if end - start in (2, 3) and surname_led(head[start:end])]
+    return led[:1] or [(len(head) - len(head.lstrip()), len(head.rstrip()))]
+
+
+class _Cell:
+    __slots__ = ("line", "left", "right", "middle", "high", "text", "kind", "led", "loose", "length")
+
+    def __init__(self, line, short_side):
+        from .tabular import _name_like, _name_title, _sure_name
+        from ..transform import surname_led
+        xs, ys = [p[0] for p in line.box], [p[1] for p in line.box]
+        self.line, self.left, self.right, self.middle = line, min(xs), max(xs), (min(ys) + max(ys)) / 2
+        self.high = short_side(line.box)
+        self.text = "".join(line.text.split()).rstrip("：:")
+        start, end = names_inside(line.text)[0]
+        name = _ENGLISH_NAME.sub("", line.text[start:end].strip())      # 「王小明 Tom」：後面的英文名字不影響
+        length = len(_CJK.findall(name))
+        # sure：確定像人名；like：可能是（少見的姓、兩個字）；四個字的多半是欄名（活動名稱），複姓才算
+        self.kind = ""
+        self.length = length
+        if self.text.rstrip("0123456789一二三四五") in _ROSTER_TITLES or _name_title(line.text):
+            self.kind = "title"
+        elif self.text.endswith(_LIST_ENDS) or self.text.endswith(_FORM_LABELS):
+            self.kind = "label"
+        elif _UNIT.fullmatch(name):
+            self.kind = "blank"
+        elif name and _sure_name(name):
+            self.kind = "sure"
+        elif name and _name_like(name) and (length <= 3 or "·" in name or "‧" in name or "．" in name):
+            self.kind = "like"
+        elif name and 2 <= length <= 4 and length == len("".join(name.split())):
+            self.kind = "word"       # 不確定：那一列有電話、座號接得上時才算（鐵木辛）
+        elif length < 2 and not any(c.isdigit() for c in self.text) or re.fullmatch(r"[(（].*[)）]", self.text):
+            self.kind = "blank"      # 「（缺）」「-」
+        # 「家長」「組員」下面可能是一段話，不像「姓名」那麼確定
+        self.loose = self.kind == "title" and not re.search(r"姓名|名單", self.text)
+        self.led = self.kind == "sure" or self.kind == "like" and surname_led(name)
+
+
+def name_columns(lines, known=None, above=()) -> tuple[list, list]:
+    """([(看位置就知道是人名的行, 有沒有把握)], 那幾欄的位置)。
+
+    known：人名補抓、名冊已經認出是人名的行（沒有補抓可用時給 None）；above：前一頁的欄位置，這一頁沒有欄名時沿用。有把握：那一欄有
+    電話、座號這些跡象，而且是常見姓氏開頭的三字名（或複姓四字名），或上面就寫著「姓名」的三字名；其他的只能
+    確定那一格要換。"""
+    from .ocr import _short_side
+    cells = sorted((_Cell(line, _short_side) for line in lines if line.box and line.text.strip()), key=lambda c: c.middle)
+    heights = [cell.middle for cell in cells]
+    recognized = {id(line) for line in known or ()}
+
+    def beside(low, high, left, right) -> list:
+        """高度在 low 與 high 之間、不在這一欄裡的格子。"""
+        import bisect
+        return [cell for cell in cells[bisect.bisect_left(heights, low):bisect.bisect_right(heights, high)]
+                if not left <= (cell.left + cell.right) / 2 <= right]
+
+    def walk(left, right, top, size, start, loose=False) -> list:
+        """從 top 往下走，回傳這一欄的人名。"""
+        around = (left - size, right + size)
+        below = [cell for cell in cells if cell.middle > top + 0.5 * size and 0.5 * size < cell.high < 2 * size
+                 and (abs(cell.left - left) < 1.5 * size or around[0] < (cell.left + cell.right) / 2 < around[1])]
+        sample = below[:8]
+        like = [cell for cell in sample if cell.kind in ("sure", "like")]
+        if not like or 2 * len(like) < len(sample):
+            return []
+        certain = any(cell.kind == "sure" or id(cell.line) in recognized for cell in sample)
+        if not certain and not (len(like) >= 3 and 2 * sum(cell.led for cell in like) >= len(like)):
+            return []
+        group = list(itertools.takewhile(lambda cell: cell.kind not in ("label", "title"), sample))
+        if loose and not any(id(cell.line) in recognized for cell in group) and not (
+                known is None and all(cell.kind in ("sure", "like") for cell in group)
+                and 2 * sum(cell.kind == "sure" for cell in group) >= len(group)):
+            return []
+        # 「值日生」下面大半是人名：是名單，夾著少見的姓也照走
+        people = sum(cell.led or id(cell.line) in recognized for cell in group)
+        loose = loose and not (people >= 3 and 5 * people >= 3 * len(group))
+        found, maybe, steps, last, seats = [], [], [], start, set()
+        for cell in below:
+            if cell.kind in ("label", "title"):
+                break
+            row = beside(cell.middle - 0.5 * size, cell.middle + 0.5 * size, *around)
+            step = None if last is None else cell.middle - last
+            if step is not None:
+                # 前一兩列還不知道列距：拿字高來比（一般的列距是字高的 1.5 到 2.5 倍）
+                usual = sorted(steps)[len(steps) // 2] if len(steps) > 1 else min([*steps, 1.7 * size])
+                if step > 1.8 * usual and (steps or step > 4 * size) \
+                        and not beside(last + 0.5 * size, cell.middle - 0.5 * size, *around) \
+                        and not (cell.led and any(0 < seat - before <= 2 for before in seats for seat in {
+                            int(one.text) for one in row if one.text.isdigit() and len(one.text) <= 3})):
+                    break      # 空了一段；座號接得下去的（Word 表格中間一列空白）不算
+            now = {int(one.text) for one in row if one.text.isdigit() and len(one.text) <= 3}
+            goes_on = any(_CONTACT.search(one.line.text) for one in row) or any(seat - 1 in seats for seat in now)
+            person = cell.led or id(cell.line) in recognized
+            # 一列欄名、一列資料交替的表單（家長｜賴國輝｜興趣｜江湖棋）：到別的欄名為止
+            if not person and not goes_on and (
+                    loose and cell.kind != "blank" or any(one.kind == "label" for one in row)):
+                break
+            if person or found and goes_on and cell.kind in ("like", "word"):
+                found += [*maybe, cell]
+                maybe = []
+            elif cell.kind == "like":
+                maybe.append(cell)      # 少見的姓、或名單後面的詞：下面還有姓氏開頭的才算
+                if len(maybe) > 2:
+                    break
+            elif cell.kind != "blank" and not row:
+                break
+            seats = now or seats
+            if step is not None and step > 0.5 * size:
+                steps.append(step)
+            last = cell.middle
+        return found
+
+    def seats_of(names) -> list:
+        """每個人名同一列的座號（三位數以內的整數）。"""
+        rows = [beside(one.middle - 0.5 * one.high, one.middle + 0.5 * one.high, one.left, one.right) for one in names]
+        return [{int(cell.text) for cell in row if cell.text.isdigit() and len(cell.text) <= 3} for row in rows]
+
+    def in_order(names) -> bool:
+        """座號一列一列加 1（四分之三以上）。"""
+        seats = seats_of(names)
+        steps = sum(any(seat + 1 in after for seat in before) for before, after in zip(seats, seats[1:]))
+        return 4 * steps >= 3 * (len(names) - 1) > 0
+
+    def looks_like_people(names, titled=False) -> bool:
+        """同一列的電話、座號，加上人名補抓的結果，像不像名單。titled：上面有「姓名」這種欄名。"""
+        rows = [beside(one.middle - 0.5 * one.high, one.middle + 0.5 * one.high, one.left, one.right) for one in names]
+        phones = 2 * sum(any(_CONTACT.search(cell.line.text) for cell in row) for row in rows) >= len(names)
+        known_names = sum(id(one.line) in recognized for one in names)
+        # 沒有欄名時，補抓至少要認得幾個：「賴厝里、羅馬市」後面接電話的是地名
+        return 2 * known_names >= len(names) or phones and (titled or 5 * known_names >= len(names)) \
+            or in_order(names) and (titled or 4 * known_names >= len(names))
+
+    picked, columns = [], []
+
+    def keep(found, left, right, size, firm, titled=False) -> None:
+        if found:
+            picked.extend((cell, firm and (cell.kind == "sure" or titled and cell.length == 3)) for cell in found)
+            columns.append((left, right, size, max(seats_of(found)[-1], default=0)))
+    for head in cells:
+        if head.kind != "title":
+            continue
+        after = [cell for cell in beside(head.middle - 0.5 * head.high, head.middle + 0.5 * head.high, head.left, head.right)
+                 if cell.left > head.right]
+        if after and min(after, key=lambda cell: cell.left).kind == "sure":
+            continue      # 「姓名｜王小明」：表單，下面是別的欄名
+        found = walk(head.left, head.right, head.middle, head.high, head.middle, head.loose)
+        keep(found, head.left, head.right, head.high, looks_like_people(found, not head.loose), not head.loose)
+    for left, right, size, last in () if columns else above:
+        # 沿用前一頁的位置：座號接得下去，或自己就像名單（第二頁也可能是另一張表：物品、數量）
+        found = walk(left, right, float("-inf"), size, None)
+        follows = found and last and in_order(found) and any(last < seat <= last + 3 for seat in seats_of(found)[0])
+        if found and (follows or looks_like_people(found)):
+            keep(found, left, right, size, True)
+    done = {id(cell) for cell, _firm in picked}
+    for cell in cells:
+        if id(cell) in done or cell.kind != "sure" or _CLASS_NAME.match(cell.text):
+            continue
+        column = [one for one in cells if abs(one.left - cell.left) < 0.4 * cell.high and 0.7 * cell.high < one.high < 1.4 * cell.high]
+        # 遇到欄名、已經找過的格子就切開：上面的名單和下面的「品名」是兩段
+        here = column.index(cell)
+        cuts = [index for index, one in enumerate(column) if one.kind in ("label", "title") or id(one) in done]
+        low, high = max((index for index in cuts if index < here), default=-1), min((index for index in cuts if index > here), default=len(column))
+        labelled = low >= 0 and column[low].kind == "label"
+        column = column[low + 1:high]
+        names = [one for one in column if one.led and not _CLASS_NAME.match(one.text)]
+        done |= {id(one) for one in names}      # 同一段只看一次
+        if not labelled and len(names) >= 4 and 4 * len(names) >= 3 * len(column) and looks_like_people(names):
+            keep(names, min(one.left for one in names), max(one.right for one in names), cell.high, True)
+    unique = {id(cell.line): (cell.line, firm) for cell, firm in picked}
+    return list(unique.values()), columns
+
+
+def listed_names(lines, known=None, above=()) -> list:
+    """name_columns 找到的行。"""
+    return [line for line, _firm in name_columns(lines, known, above)[0]]
+
+
+# ---------------- 文字裡的表格：Word、PowerPoint，以及用定位字元或直線分欄的文字 ----------------
+
+class TableText(str):
+    """帶著表格位置的全文；tables 的每一張表是 [[(起, 迄), …一列的每一格], …]。"""
+    tables: tuple = ()
+
+
+class _GridLine:
+    """把表格的一格當成圖上的一行：第幾欄是左右位置，第幾列是高度。"""
+
+    def __init__(self, text: str, row: int, column: int) -> None:
+        left, top = 1000.0 * column, 40.0 * row
+        self.text, self.box = text, [[left, top], [left + 300, top], [left + 300, top + 24], [left, top + 24]]
+
+
+_RULE = re.compile(r"(?=.*-)[\s|｜:+-]*")      # Markdown 表格的分隔線 |---|:--:|
+
+
+def text_tables(text: str) -> list:
+    """用定位字元或直線（Markdown）分欄的段落，連續的幾行算一張表。"""
+    tables, rows, at = [], [], 0
+    for line in text.split("\n") + [""]:
+        mark = "\t" if "\t" in line else "｜" if "｜" in line else "|" if line.count("|") >= 2 else ""
+        if not mark:
+            tables += [rows] if rows else []
+            rows = []
+        elif not _RULE.fullmatch(line):
+            cells, spot = [], at
+            pieces = line.split(mark)
+            for index, piece in enumerate(pieces):
+                if not (mark != "\t" and index in (0, len(pieces) - 1) and not piece.strip()):
+                    start = spot + len(piece) - len(piece.lstrip())
+                    cells.append((start, start + len(piece.strip())))
+                spot += len(piece) + 1
+            rows.append(cells)
+        at += len(line) + 1
+    return tables
+
+
+def names_in_tables(text: str, people=None) -> list:
+    """表格「姓名」欄裡的人名 [(起, 迄, 有沒有把握)]，只含名字本身。people：已經認出是人名的 (起, 迄)；
+    沒有人名補抓可用時給 None。"""
+    found = []
+    for table in [*getattr(text, "tables", ()), *text_tables(text)]:
+        lines, places = [], {}
+        for row, cells in enumerate(table):
+            for column, (start, end) in enumerate(cells):
+                first = text[start:end].split("\n")[0]      # 一格裡換行的（中文名下面接英文名）看第一行
+                if first.strip():
+                    line = _GridLine(first, row, column)
+                    lines.append(line)
+                    places[id(line)] = start
+        known = None if people is None else [line for line in lines if any(
+            a < places[id(line)] + len(line.text) and places[id(line)] < b for a, b in people)]
+        for line, firm in name_columns(lines, known)[0]:
+            found += [(places[id(line)] + start, places[id(line)] + end, firm) for start, end in names_inside(line.text)]
+    return found
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_NAME_COLUMN_PY_395CADFACB
 
 # deid/assets/deid-installer/app/scripts/lib/readers/ocr.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/ocr.py")"
@@ -11734,6 +12296,7 @@ _SPECK = 8
 # 行程內共用的引擎與保護它的鎖（見 _get_engine）
 _engine = None
 _engine_lock = threading.Lock()
+_skipped = threading.local()      # 這次辨識裡，沒有把握是字還是花紋的大框（見 _run_engine）
 
 # 用預設設定建立 RapidOCR 引擎時（_get_engine 沒有改任何偵測、方向分類或辨識
 # 參數）會載入的三個模型檔。檔名是照建構時印出的「Using <路徑>」逐一核對的，
@@ -11814,6 +12377,10 @@ class OcrPage:
     readings: list = field(default_factory=list)
     # 照 RapidOCR 預設值整張讀的那一次，原樣的文字（image_reader 用它照以前的流程走一遍）
     first: list = field(default_factory=list)
+    # 一般行高的 1.5 倍（像素）；再檢查時沿用
+    usual: float = 0.0
+    # 很大、很淡，沒有把握是字還是花紋的地方：沒有當成字
+    pale: list = field(default_factory=list)
 
     def trusted_lines(self) -> list:
         """讀得有把握、不必塗的行。"""
@@ -11860,8 +12427,47 @@ def _get_engine():
         if _engine is None:   # 等鎖的期間可能已經有別的執行緒建好了
             from rapidocr import RapidOCR
             # 建構這一步最花時間，所以只做一次。長邊上限由 _run_engine() 每次設定
-            _engine = RapidOCR()
+            _engine = _remembering(RapidOCR())
     return _engine
+
+
+class _LastResult:
+    """記住上一次的輸入與輸出：輸入完全一樣就直接給上次的結果。
+
+    每一塊圖要偵測兩次（一次讀字、一次用較低的門檻找漏看的），模型算的東西一模一樣，只有後面挑框
+    的門檻不同；模型那一步佔了大半時間。"""
+
+    def __init__(self, session):
+        self._session, self._last = session, (None, None)
+
+    def __call__(self, pixels, *more, **options):
+        import numpy as np
+        if more or options or not isinstance(pixels, np.ndarray):
+            return self._session(pixels, *more, **options)
+        seen, gave = self._last      # 一次拿一對：另一個執行緒同時在用，也不會拿到別張圖的結果
+        if seen is None or seen.shape != pixels.shape or not np.array_equal(seen, pixels):
+            gave = self._session(pixels)
+            self._last = pixels, gave
+        return gave
+
+    def __getattr__(self, name):
+        return getattr(self._session, name)
+
+
+def _remembering(engine):
+    """讓偵測模型記住上一次的結果；RapidOCR 的內部和現在不同時就照原樣用。"""
+    load = getattr(engine, "_load_det_model", None)
+    if not callable(load):
+        return engine
+
+    def loaded():
+        detector = load()
+        session = getattr(detector, "session", None)
+        if callable(session) and not isinstance(session, _LastResult):
+            detector.session = _LastResult(session)
+        return detector
+    engine._load_det_model = loaded
+    return engine
 
 
 def _field_or_empty(result, attr: str):
@@ -12361,8 +12967,57 @@ def _run_engine(part, scale: float, top: float, again: bool = False, left: float
     # 第一次沒框到的那一行
     found = recognizer(pixels, use_det=True, use_cls=False, use_rec=False,
                        box_thresh=_BOX_THRESH if again else _BOX_THRESH_LOW)
-    boxes = [[back(p) for p in quad] for quad in _field_or_empty(found, "boxes")]
+    weak = list(_field_or_empty(found, "boxes"))
+    usual = sorted(_short_side(quad) for quad in quads)
+    limit = 1.6 * float(usual[len(usual) // 2]) if usual else 60.0
+    if not again and any(_short_side(quad) > limit for quad in weak):
+        # 比一般的字高很多的框：低門檻時照片的花紋、漸層也會被框起來，所以要在正常門檻下也看得到
+        # 才算（外文大標題看得到），或者裡面只有紙和字兩種顏色（很淡的大字、浮水印）。模型的結果已經
+        # 記住了，這裡只是重新挑框
+        strong = _field_or_empty(recognizer(pixels, use_det=True, use_cls=False, use_rec=False,
+                                            box_thresh=_BOX_THRESH), "boxes")
+        kept = [quad for quad in weak if _short_side(quad) <= limit or _two_tones(pixels, quad)
+                or any(_inside(_middle(quad), other) or _inside(_middle(other), quad) for other in strong)]
+        # 沒有把握是字還是花紋的：不塗，但記下來，報告請人看一眼
+        _skipped.boxes = getattr(_skipped, "boxes", []) + [[back(p) for p in quad] for quad in weak if not any(
+            quad is one for one in kept)]
+        weak = kept
+    boxes = [[back(p) for p in quad] for quad in weak]
     return lines, boxes
+
+
+def _two_tones(pixels, quad) -> bool:
+    """這一框裡幾乎只有兩種深淺（紙和字）：印刷的字是這樣，照片的花紋不是。底色慢慢變深變淺的（漸層
+    海報），先把漸層拉平再看。"""
+    import numpy as np
+    xs, ys = [float(p[0]) for p in quad], [float(p[1]) for p in quad]
+    part = pixels[max(0, int(min(ys))):int(max(ys)) + 1, max(0, int(min(xs))):int(max(xs)) + 1]
+    if not part.size:
+        return False
+    part = part[::max(1, part.shape[0] // 200), ::max(1, part.shape[1] // 200)].astype(float)
+    tone = (part.mean(axis=2) if part.ndim == 3 else part).ravel()
+
+    def flat(values) -> bool:
+        counts = np.bincount(np.clip(values, 0, 255).astype(int), minlength=256)
+        near = np.convolve(counts, np.ones(9), "same")
+        paper = int(near.argmax())
+        rest = near.copy()
+        rest[max(0, paper - 9):paper + 10] = 0
+        ink = rest.max()
+        return near[paper] + ink >= 0.8 * counts.sum() and ink >= 0.05 * counts.sum()
+    if flat(tone):
+        return True
+    down, across = np.indices(part.shape[:2])
+    plane = np.column_stack([down.ravel(), across.ravel(), np.ones(tone.size)])
+    paper = np.ones(tone.size, dtype=bool)
+    for _again in range(4):      # 字也會拉歪這個平面：每次只留貼近平面的（紙）再算一次
+        slope = np.linalg.lstsq(plane[paper], tone[paper], rcond=None)[0]
+        off = tone - plane @ slope
+        closer = np.abs(off) <= max(6.0, float(np.median(np.abs(off))))
+        if closer.sum() < 0.3 * tone.size:
+            return False
+        paper = closer
+    return flat(off + 128)
 
 
 def _unturned(recognizer, picture, quad, text: str) -> str:
@@ -12819,14 +13474,19 @@ def _heading(lines) -> tuple[float, float]:
 # 英文字母，整串就漏掉了。換回字母後檢查碼正確才算數。09 開頭的是手機，不換。
 _ID_LETTER = {"1": "I", "|": "I", "0": "O", "×": "X"}
 _ID_LOOKALIKE = re.compile(r"(?<![A-Za-z0-9])(?!09)[1|0×](?=[1289][0-9]{8}(?![0-9]))")
+# 旁邊寫了「身分」「證號」時，S、B、Z、G 讀成 5、8、2、6 的也換回來（別處的十碼數字有一成剛好算得過）
+_ID_WORD = re.compile(r"身分|身份|證號|證件|字號|(?<![A-Za-z])ID(?![A-Za-z])", re.I)
+_ID_LETTER_NAMED = {**_ID_LETTER, "5": "S", "8": "B", "2": "Z", "6": "G"}
+_ID_LOOKALIKE_NAMED = re.compile(r"(?<![A-Za-z0-9])[1|0×5826](?=[1289][0-9]{8}(?![0-9]))")
 
 
-def _restore_id_letters(text: str) -> str:
+def _restore_id_letters(text: str, named: bool = False) -> str:
     from ..detect_rules import validate_tw_id
     fixed = list(text)
-    for hit in _ID_LOOKALIKE.finditer(text):
+    named = named or bool(_ID_WORD.search(text))
+    for hit in (_ID_LOOKALIKE_NAMED if named else _ID_LOOKALIKE).finditer(text):
         at = hit.start()
-        letter = _ID_LETTER[text[at]]
+        letter = _ID_LETTER_NAMED[text[at]]
         if validate_tw_id(letter + text[at + 1:at + 10]):
             fixed[at] = letter
     return "".join(fixed)
@@ -12841,8 +13501,8 @@ _OLD_ARC = re.compile(r"[A-Z][A-D][0-9]{8}")
 _HEALTH_CARD = re.compile(r"0000[0-9]{8}")
 # 結尾只收常見的網域；us、me、it、my 這類同時是英文單字的不收，否則「Thanks @amy. We love it」也像信箱。
 # 旁邊寫了「信箱」「Email」時才收（_SOME_MAIL）
-_MAIL = re.compile(r"[a-z0-9_.+-]{2,}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|edu|gov|mil|idv|info|biz|app|dev|"
-                   r"tw|cn|hk|mo|jp|kr|sg|uk|au|ca|de|fr|eu|nz|io|ai|cc|co|tv)(?![a-z0-9])", re.I)
+_MAIL = re.compile(r"[a-z0-9_.+-]{2,}@(?:(?:proton|pm)\.me|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|edu|gov|mil|idv|info|biz|app|dev|"
+                   r"tw|cn|hk|mo|jp|kr|sg|uk|au|ca|de|fr|eu|nz|io|ai|cc|co|tv))(?![a-z0-9])", re.I)
 _MOBILE = r"(?:\+886[- ]?9[0-9]{2}|09[0-9]{2})[- ]?[0-9]{3}[- ]?[0-9]{3}"
 _TWO_NUMBERS = re.compile(rf"(?<![0-9])(?:{_MOBILE})+(?=(?:{_MOBILE}|0[2-8]-?[0-9]{{3,4}}-?[0-9]{{4}})(?![0-9]))")
 _NOT_PLAIN = re.compile(r"[^!-9;-~\u03b1 ]+|:")
@@ -12851,25 +13511,35 @@ _TABLE_ROW = re.compile(r"\(?0[0-9]\)?(?:(?:[ -]+[0-9]{1,4}){3,}|[ -]+[01][0-9]{
 _SOME_MAIL = re.compile(r"[a-z0-9_.+-]{2,}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2}(?![a-z0-9])", re.I)
 # 「信箱：john.sm」這種行尾是半截帳號；光寫「Email」「信箱」兩個字的行不是
 _NAME_CUT = re.compile(r"(?:信箱|郵件|電郵|mail)\s*[:：]\s*[\w.+-]+$|(?:信箱|郵件|電郵)\s*[\w.+-]*[\d._][\w.+-]*$", re.I)
+# 沒寫「信箱」時，行尾像半截帳號的：
+# - 中間有點、底線，而且兩邊都是英文字母開頭（john.sm）；網址（www.abc.com）、縮寫（Ph.D）不算
+# - 英文夾數字（amy8、b0）：下一行也要從數字或符號接下去（8wang@…）才算，否則「Windows11」「Room B2」「CS101」
+#   接「info@…」也會被塗掉
+_NAME_PART = re.compile(r"(?!www\.|.*\.(?:com|tw|org|net|edu|gov|io|md|html?|py|js|ts|css|txt|csv|json|ya?ml|pdf|docx?|xlsx?|pptx?|png|jpe?g|zip|exe)$)(?=(?:.*[a-z]){4})[a-z][a-z0-9]*[._][a-z][a-z0-9._+-]*", re.I)
+_NAME_CODE = re.compile(r"[a-z][a-z0-9]*[0-9][a-z0-9]*", re.I)
 _PHONE_SHAPE = re.compile(r"09\d\d \d{3} \d{3}|0[2-8] [2-8]\d{2,3} \d{4}")
 _MAIL_WORD = re.compile(r"信箱|郵件|電郵|e-?mail|\bmail\b", re.I)
 _PHONE_WORD = re.compile(r"電話|手機|行動|專線|聯絡|聯繫|傳真|分機|tel|phone|mobile|cell|fax", re.I)
 
 
-def _complete(text: str, cut: bool = False, mail: bool = False) -> str:
+def _complete(text: str, cut: bool = False, mail: bool = False, named: bool = False) -> str:
     """去掉空白以後，整段剛好是一支電話、一個身分證字號或信箱就回傳它，否則空字串。
 
     統編、信用卡、學號只是一串數字，兩個不相干的數字接起來也會像，所以不收。舊式居留證與健保卡號
     只在接上下兩行、或每個字都拉開（cut）時收：同一行裡「AB 12345678」多半是發票號碼。mail：旁邊寫了
-    「信箱」。"""
+    「信箱」；named：旁邊寫了「身分證」「證號」。"""
     from ..detect_rules import validate_old_arc, validate_tw_id
     text = "".join(text.split()).strip(".,;|/")
     if "@" in text:
         text = text.replace("\u03b1", "a")      # 拉開的 a 常被讀成希臘字母
+        # 帳號裡有數字、點、底線的不是英文單字，結尾就不必那麼挑（amy88@ 後面是 proton. me）
+        mail = mail or bool(re.match(r"[a-z0-9_.+-]*[0-9_.]", text, re.I))
         return text if _MAIL.fullmatch(text) or mail and _SOME_MAIL.fullmatch(text) else ""
     digits = re.sub(r"[-()]", "", text).upper()
     if _NUMBER.fullmatch(digits):
         return digits
+    if cut and len(digits) == 10 and (named or digits.startswith("0")):
+        digits = _restore_id_letters(digits, named)      # O、I 開頭的身分證字號，斷成兩行時常讀成 0、1
     if _ID.fullmatch(digits) and validate_tw_id(digits):
         return digits
     if cut and (_HEALTH_CARD.fullmatch(digits) or _OLD_ARC.fullmatch(digits) and validate_old_arc(digits)):
@@ -12895,7 +13565,7 @@ def _tidied(lines: list) -> list:
     lines = [line for line in lines if line.box and len(line.text) <= 2000 and any(c.isalnum() for c in line.text)]
     rewritten, squeezed, joined = [], [], []
     for line in lines:
-        text = unicodedata.normalize("NFKC", line.text).translate(_ROUND)
+        text = _restore_id_letters(unicodedata.normalize("NFKC", line.text)).translate(_ROUND)
         text = _SPACED_DIGITS.sub(lambda hit: re.sub(r"[ \-]", "", hit.group())
                                   if _complete(hit.group(), True) and not _score_row(hit.group(), text) else hit.group(), text)
         text = re.sub(r"\((09[0-9]{2})\)\s*", r"\1-", text)
@@ -12903,7 +13573,7 @@ def _tidied(lines: list) -> list:
         text = _TWO_NUMBERS.sub(lambda hit: re.sub(rf"({_MOBILE})", r"\1 ", hit.group()), text)
         tight = _AROUND_DOT.sub(r"\1", re.sub("[·•・。]", ".", text)) if "@" in text else text
         named = bool(_MAIL_WORD.search(text))
-        if _MAIL.search(tight) or named and _SOME_MAIL.search(tight):
+        if _MAIL.search(tight) or (named or re.search(r"[0-9_.][a-z0-9_.+-]*@", tight, re.I)) and _SOME_MAIL.search(tight):
             text = tight
         if text != line.text:
             rewritten.append(OcrLine(text, line.box, line.conf))
@@ -12915,9 +13585,11 @@ def _tidied(lines: list) -> list:
                max(p[0] for p in line.box), _edge(line.text, False)) for line in lines]
     for upper, (uy, high, left, right, _starts) in zip(lines, places):
         ends = _edge(upper.text, True)
-        if not ends or any(_complete("".join(ends[-n:]), True) for n in range(1, len(ends) + 1)):
-            continue      # 行尾是中文，或自己已經完整
-        mail = bool(_MAIL_WORD.search(upper.text))
+        done = [whole for n in range(1, len(ends) + 1) for whole in [_complete("".join(ends[-n:]), True)] if whole]
+        # 行尾是中文，或自己已經完整；信箱結尾不常見的（amy88@ntu.ed）可能是斷在「.edu.tw」中間
+        if not ends or any("@" not in whole or _MAIL.fullmatch(whole) for whole in done):
+            continue
+        mail, named = bool(_MAIL_WORD.search(upper.text)), bool(_ID_WORD.search(upper.text))
         for lower, (ly, _high, start, _right, starts) in zip(lines, places):
             if not 0.5 * high < ly - uy < 1.9 * high or not left - 2 * high <= start <= right \
                     or not starts or not _alike(upper.box, lower.box):
@@ -12925,7 +13597,9 @@ def _tidied(lines: list) -> list:
             # 下一行自己已經完整就不接（「Taipei Office」接「info@abc.com」）；上一行是「信箱：john.sm」
             # 這種半截帳號時要一起塗
             if any(_complete("".join(starts[:n]), True) for n in range(1, len(starts) + 1)) \
-                    and not ("@" in starts[0] and _NAME_CUT.search(upper.text.strip())):
+                    and not ("@" in starts[0] and (
+                        _NAME_CUT.search(upper.text.strip()) or _NAME_PART.fullmatch(ends[-1])
+                        or (starts[0][0] in "0123456789._-" and _NAME_CODE.fullmatch(ends[-1])))):
                 continue
             # 上一行沒寫「信箱」，也不像帳號（沒有數字、點、底線）：「Contact us」接「@nike.tw」不算
             if starts[0].startswith("@") and not mail and ends[-1].isalpha():
@@ -12939,7 +13613,7 @@ def _tidied(lines: list) -> list:
                 if not called and len(words) >= 4 and all(word.isdigit() for word in words) and not _PHONE_SHAPE.fullmatch(
                         " ".join([*ends[-back:-1], ends[-1] + starts[0], *starts[1:ahead]])):
                     continue
-                whole = _complete("".join(words), True, mail)
+                whole = _complete("".join(words), True, mail, named)
                 if whole:
                     break
             if whole:
@@ -12962,7 +13636,7 @@ def _same_reading(line, trusted) -> bool:
                for old in trusted if old.box)
 
 
-def ocr_image(pil_image, painted=(), tiled: bool = False, trusted=()) -> OcrPage:
+def ocr_image(pil_image, painted=(), tiled: bool = False, trusted=(), usual: float = 0.0) -> OcrPage:
     """對一張 PIL 圖片做 OCR，回傳每一行的文字、信心與框，以及有字卻沒讀出來的地方。
 
     方向要由呼叫端先轉正（ImageOps.exif_transpose），這裡只負責辨識。如此
@@ -12971,9 +13645,10 @@ def ocr_image(pil_image, painted=(), tiled: bool = False, trusted=()) -> OcrPage
     的部分不會被當成「有字沒讀出來」，露在外面的筆畫照樣算。tiled 是第一次讀的時候
     就已經分段了，再檢查時直接分段。trusted 是先前讀到、沒有疑問的行（OcrLine）：小字每讀
     一次信心都會有點不同，讀出來的字一樣時不能因為這次信心低一點就塗掉，否則每檢查一輪
-    就多塗幾行；讀出來的字不一樣才算不確定。"""
+    就多塗幾行；讀出來的字不一樣才算不確定。usual 是第一次讀的一般行高（OcrPage.usual）。"""
     import numpy as np
 
+    _skipped.boxes = []
     as_rgb = pil_image.convert("RGB")
     gray = as_rgb.convert("L")
     mask = _painted_mask(as_rgb.size, painted)
@@ -13003,9 +13678,9 @@ def ocr_image(pil_image, painted=(), tiled: bool = False, trusted=()) -> OcrPage
     elif _framed(as_rgb)[0] is not as_rgb:
         raw, found, scale = _read_framed(as_rgb, bool(painted))
         unit = _usual_height(raw)
-    if mask is not None and trusted:
-        # 塗黑後再檢查時，引擎可能把整張照片讀成一行亂碼；行高要照先前讀到的算
-        unit = min(unit, _usual_height(trusted))
+    if usual:
+        # 塗黑後再檢查時，引擎可能把整張照片讀成一行亂碼；行高要照第一次讀到的算
+        unit = min(unit, usual)
     lines: list[OcrLine] = []
     tiny = 0
     read_lines = [(line.box, [c[2] for c in line.chars or ()]) for line in raw]
@@ -13093,7 +13768,8 @@ def ocr_image(pil_image, painted=(), tiled: bool = False, trusted=()) -> OcrPage
         turned, *_tidied([OcrLine(line.text, line.box, line.conf) for line in raw])) if some]
     worded = sum(any(c.isalnum() for c in line.text) for line in lines)
     return OcrPage(lines=lines, size=as_rgb.size, unread=unread, heading=_heading(raw), tiled=tiled,
-                   readings=readings, first=[OcrLine(seen.text, seen.box, seen.conf) for seen in first],
+                   readings=readings, first=[OcrLine(seen.text, seen.box, seen.conf) for seen in first], usual=unit,
+                   pale=[box for box in _skipped.boxes if not any(overlaps(box, ln.box) for ln in lines if ln.box)],
                    too_small=bool(tiny) and (scale < 1 or tiny * 2 >= worded))
 
 
@@ -13266,6 +13942,7 @@ _PEOPLE_PARTS = ("comments", "commentAuthors", "authors", "people", "document.ma
 class _Para:
     segs: list = field(default_factory=list)   # [(element or None, text)]；None＝分隔字元
     text: str = ""
+    node: object = None                        # 那一段的 XML 元素（tables() 用來對回表格的一格）
 
     def apply(self, new: str) -> None:
         if new == self.text:
@@ -13357,11 +14034,36 @@ class OfficeDoc:
                 walk(ch)
 
         walk(p)
+        para.node = p
         para.text = "".join(t for _, t in para.segs)
         return para
 
     def texts(self) -> list[str]:
         return [u.text for u in self.units]
+
+    def tables(self) -> list:
+        """每一張表：[[第幾段, …一格一個], …一列一個]。一格有好幾段的只看第一個有字的段落；空格給 None。"""
+        row_tag, cell_tag = (W + "tr", W + "tc") if self.kind == "docx" else (A + "tr", A + "tc")
+        table_tag = W + "tbl" if self.kind == "docx" else A + "tbl"
+        numbers = {id(unit.node): index for index, unit in enumerate(self.units) if getattr(unit, "node", None) is not None}
+        found = []
+        for part in self._pkg.iter_parts():
+            if part.content_type not in self._text_cts:
+                continue
+            for table in self._root(part).iter(table_tag):
+                rows = []
+                for row in table.iterchildren(row_tag):
+                    cells = []
+                    for cell in row.iterchildren(cell_tag):
+                        inside = [numbers[id(p)] for p in cell.iter(self._p_tag) if id(p) in numbers]
+                        cells.append(next((index for index in inside if self.units[index].text.strip()), None))
+                        # 橫向合併的一格占好幾欄：後面的欄位才對得上欄名
+                        # （PowerPoint 合併掉的格子還在，不必補）
+                        span = cell.find(W + "tcPr/" + W + "gridSpan")
+                        cells += [None] * (int(span.get(W + "val", 1)) - 1 if span is not None else 0)
+                    rows.append(cells)
+                found.append(rows)
+        return found
 
     # ---------------- 寫 ----------------
 
@@ -13513,6 +14215,14 @@ class ScannedPdfError(Exception):
     """判定為掃描檔：這裡不硬讀，請先用 ocr-pdf-to-md skill 轉成 MD 再走文字流程。"""
 
 
+class ScannedText(str):
+    """掃描 PDF 的全文；names 是看位置就知道是人名的那幾行（名單「姓名」那一欄）的
+    (起, 迄, 有沒有把握)，deid_core 直接換成代號。
+
+    不能只靠人名補抓：它看前後文，加了頁標記、少了幾行以後，同一個名字可能就認不出來。"""
+    names: tuple = ()
+
+
 @dataclass
 class PdfText:
     """讀取結果。欄位順序是對外介面，呼叫端會用位置參數建構。"""
@@ -13527,11 +14237,14 @@ class PdfText:
     unread_rows: list = field(default_factory=list)
 
 
+_PAGE_END = " -->\n"
+
+
 def _join_pages(page_texts: list[str]) -> str:
     """每頁前面加上 `<!-- page N -->`，頁與頁之間空一行。"""
     blocks = []
     for number, body in enumerate(page_texts, start=1):
-        blocks.append(f"<!-- page {number} -->\n{body}")
+        blocks.append(f"<!-- page {number}{_PAGE_END}{body}")
     return "\n\n".join(blocks)
 
 
@@ -13592,6 +14305,8 @@ def read_scanned(
 
     # 透過模組屬性呼叫 ocr_image，測試替換它時這裡也會跟著用替身
     from . import ocr as ocr_mod
+    from .image_reader import _scan
+    from .name_column import name_columns, names_inside
 
     pdf = pdfium.PdfDocument(path)
     try:
@@ -13599,6 +14314,8 @@ def read_scanned(
         flagged_pages: list[int] = []
         dropped_total = 0
         unread_rows: list = []
+        names: list = []         # 每一頁：名單上的行是乾淨版那一頁的第幾行
+        columns: list = []       # 前一頁「姓名」欄的位置
         for idx in range(len(pdf)):
             pg = pdf[idx]
             # 長截圖存成的 PDF，一頁可以有幾百公分長：點陣化後不超過一億像素
@@ -13644,10 +14361,36 @@ def read_scanned(
                 flagged_pages.append(idx + 1)
                 dropped_total += 1
                 unread_rows.append((idx + 1, []))
+            listed: list = []
+            if scanners:
+                # 看位置要用全部的行：少了讀不清楚的那幾行，名單中間會空一格
+                everyone = [ln for ln in result.lines if not ln.covered]
+                people = [sp for sp in _scan("\n".join(ln.text for ln in everyone), scanners, policy)
+                          if sp.entity == "person_name"]
+                boxes = ocr_mod.spans_to_boxes(everyone, people)
+                guessing = any(getattr(det, "name", "") == "ner" for det in scanners)
+                listed, found = name_columns(everyone, [ln for ln in everyone if any(
+                    ln.box is box for box in boxes)] if guessing else None, columns)
+                columns = found or columns
+            sure = {id(ln): firm for ln, firm in listed}
+            names.append([(index, sure[id(ln)]) for index, ln in enumerate(keep) if id(ln) in sure])
             texts.append("\n".join(ln.text for ln in keep))
     finally:
         pdf.close()
-    return PdfText(_join_pages(texts), len(texts), flagged_pages, low_conf_lines=dropped_total,
+    text = ScannedText(_join_pages(texts))
+    places, at = [], 0
+    for body, rows in zip(texts, names):
+        at = text.index(_PAGE_END, at) + len(_PAGE_END)      # 每一頁從「<!-- page N -->」的下一行開始
+        starts, spot = [], at
+        for line in body.split("\n"):
+            starts.append((spot, spot + len(line)))
+            spot += len(line) + 1
+        for row, firm in rows:
+            places += [(starts[row][0] + start, starts[row][0] + end, firm)
+                       for start, end in names_inside(text[slice(*starts[row])])]
+        at += len(body)
+    text.names = tuple(places)
+    return PdfText(text, len(texts), flagged_pages, low_conf_lines=dropped_total,
                    unread_rows=unread_rows)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_PDF_READER_PY_5DC664980F
 
@@ -13745,7 +14488,8 @@ _NOT_TITLE_PREFIX = ("未", "沒", "無", "不", "免", "缺", "待")
 # 只認整格相同的，「學生人數」「家長電話」不算
 _PERSON_TITLES = frozenset(
     "學生 學童 幼兒 兒童 家長 監護人 聯絡人 連絡人 緊急聯絡人 導師 老師 教師 班導 父親 母親 "
-    "病人 患者 員工 會員 負責人 承辦人 填表人 申請人 受訪者 參加者 參與者".split())
+    "病人 患者 員工 會員 負責人 承辦人 填表人 申請人 受訪者 參加者 參與者 "
+    "持卡人 付款人 收件人 寄件人 訂購人".split())
 # 名字前面的座號（01王小明、3. 王小明）
 _LEADING_NO = re.compile(r"^\d{1,4}[\s.、．:：\-_)）]*")
 
@@ -15768,6 +16512,25 @@ def test_same_file_twice():
               and out_json.count('"file": "a.txt"') == 1)
 
 
+# ---------------- 跨行的號碼在兩個檔都有：第二個檔的內容不可以少（2026-12-27） ----------------
+
+def test_value_over_two_lines_in_both_files():
+    body = "家長電話 0933-271-\n845\n這一行要原樣留著\n謝謝\n"
+    with TemporaryDirectory() as base:
+        files = [write_text(os.path.join(base, name), body) for name in ("a.txt", "b.txt")]
+        _proc, out = run_launcher(base, files)
+        texts = [slurp(os.path.join(out, f"{stem}_去識別化.txt")) for stem in "ab"]
+        check("two-lines:nothing-is-lost", all("\n這一行要原樣留著\n謝謝\n" in text for text in texts))
+        check("two-lines:replaced-in-both", texts[0] == texts[1] and "0933" not in texts[0])
+    swap = mod("lib.transform")._replace_at_positions
+    check("two-lines:same-place-once", swap("ab1234cd", [(2, 6, "X"), (2, 6, "X")]) == "abXcd")
+    check("two-lines:longest-wins", swap("ab1234cd", [(3, 5, "Y"), (2, 6, "X"), (6, 8, "Z")]) == "abXZ")
+    check("two-lines:longest-wins-when-it-starts-later", swap("ab1234cd", [(2, 4, "Y"), (3, 8, "X")]) == "ab1X")
+    start = time.monotonic()
+    swap("0123456789" * 20000, [(at, at + 5, "X") for at in range(0, 200000, 10)])
+    check("two-lines:twenty-thousand-places-stay-quick", time.monotonic() - start < 10)
+
+
 # ---------------- 23. 暫存檔殘留：只列出本程式取的名稱，一個都不刪 ----------------
 
 def test_leftover_pending_files():
@@ -15930,6 +16693,7 @@ if __name__ == "__main__":
         test_status_words_in_name_column_not_spread,
         test_multi_spelling_never_leaks_in_any_order,
         test_same_file_twice,
+        test_value_over_two_lines_in_both_files,
         test_leftover_pending_files,
         test_readonly_output_folder_from_start,
         test_rerun_reports_only_values_from_other_files,
@@ -16041,6 +16805,94 @@ for label, entity, needle, mode in SCAN_EXPECTATIONS:
         check(label, needle in found)
     else:
         check(label, any(needle in text for text in found))
+
+
+# 信用卡（2026-12-27）：不相干的數字十組就有一組剛好通過檢查碼，所以還要看分段像不像卡號
+def cards(text):
+    return [s.text for s in rules.scan(text) if s.entity == "credit_card"]
+
+
+for label, text, wanted in (
+        ("four-groups", "4111 1111 1111 1111", ["4111 1111 1111 1111"]), ("hyphens", "4111-1111-1111-1111", ["4111-1111-1111-1111"]),
+        ("unbroken", "4111111111111111", ["4111111111111111"]), ("amex", "3782 822463 10005", ["3782 822463 10005"]),
+        ("digit-by-digit", " ".join("4539148803436467"), [" ".join("4539148803436467")]),
+        ("over-two-lines", "4111 1111\n1111 1111", ["4111 1111\n1111 1111"]),
+        ("before-the-expiry-date", "4111 1111 1111 1111 12/28", ["4111 1111 1111 1111"]),
+        ("odd-groups-with-a-card-word", "信用卡 41111 11111 111111", ["41111 11111 111111"]),
+        # 分段少見或空白讀漏的真卡號（2026-12-27 審查）
+        ("amex-in-fours", "3782-8224-6310-005", ["3782-8224-6310-005"]), ("two-eights", "41111111 11111111", ["41111111 11111111"]),
+        ("a-gap-was-not-read", "4111 11111111 1111", ["4111 11111111 1111"]),
+        ("wrapped-in-the-middle", "4111111111\n111111", ["4111111111\n111111"]),
+        ("old-visa", "4222 222 222 222", ["4222 222 222 222"]),
+        # 多斷一處、字距拉開、「信用卡卡號」在上一行（2026-12-27 複審）
+        ("one-extra-gap", "4111 1 111 1111 1111", ["4111 1 111 1111 1111"]),
+        ("two-extra-gaps", "45 39 14 88 0343 6467", ["45 39 14 88 0343 6467"]),
+        ("alone-on-a-line-between-numbers", "1234\n4539 1488 0343 6467\n5678", ["4539 1488 0343 6467"]),
+        ("amex-a-cell-each", "授權\n3782\n8224\n6310\n005", ["3782\n8224\n6310\n005"]),
+        ("oldest-visa", "4 222 222 222 222", ["4 222 222 222 222"]),
+        ("one-extra-line-break", "4111 11\n11 1111 1111", ["4111 11\n11 1111 1111"]),
+        ("wide-letter-spacing", "4746 0 213 0 0 9 6 569 3", ["4746 0 213 0 0 9 6 569 3"]),
+        ("wide-letter-spacing-in-pairs", "47 46 0 2 1 3 0 0 9 6 5693", ["47 46 0 2 1 3 0 0 9 6 5693"]),
+        ("card-word-on-the-line-above", "信用卡卡號\n1234 567 8901 2347", ["1234 567 8901 2347"]),
+        ("number-before-it", "3 4539 1488 0343 6467", ["4539 1488 0343 6467"]),
+        ("a-gap-was-not-read-before-the-expiry-date", "4111 11111111 1111 12/28", ["4111 11111111 1111"]),
+        # 一行一張、後面接到期月年或金額；前面還有四位數的編號（2026-12-27 第三位審查）
+        ("list-with-expiry", "4539 1488 0343 6467 1228\n5300 0000 0000 0006 0127\n4111 1111 1111 1111 0530",
+         ["4539 1488 0343 6467", "5300 0000 0000 0006", "4111 1111 1111 1111"]),
+        ("list-with-numbers-on-both-sides", "1001 4539 1488 0343 6467 1228\n1002 5300 0000 0000 0006 0127",
+         ["4539 1488 0343 6467", "5300 0000 0000 0006"]),
+        ("five-unbroken-in-a-row", "4539148803436467 5300000000000006 4111111111111111 4539148803436467 5300000000000006",
+         ["4539148803436467", "5300000000000006", "4111111111111111", "4539148803436467", "5300000000000006"]),
+        ("card-word-in-a-wide-row", "卡號 1001 2026 4539 1488 0343 6467 1228 5000", ["4539 1488 0343 6467"]),
+        ("five-rows-with-expiry", "\n".join(f"{card} 1228" for card in ['4917 4002 9755 0473', '4368 8139 8491 6514', '4564 7134 1093 5736', '4898 0539 6459 1180', '4831 9443 6732 9386']),
+         ['4917 4002 9755 0473', '4368 8139 8491 6514', '4564 7134 1093 5736', '4898 0539 6459 1180', '4831 9443 6732 9386']),
+        ("list-with-three-more-numbers", "1001\t4539 1488 0343 6467\t1228\t123\n1002 5300 0000 0000 0006 0127 5000",
+         ["4539 1488 0343 6467", "5300 0000 0000 0006"]),
+        ("between-two-phones", "02-2345-6789 4539 1488 0343 6467 0912-345-678", ["4539 1488 0343 6467"]),
+        ("tabs-around-a-card", "1001\t2002\t4539 1488 0343 6467\t1228\t5000", ["4539 1488 0343 6467"]),
+        ("barcode-and-quantity", "4719251944105 123", []),
+        ("last-four-in-front-looks-like-a-card-too", "4503 4161 4336 1436 4503", ["4503 4161 4336 1436 4503"]),
+        ("three-in-a-row", "4539 1488 0343 6467 5300 0000 0000 0006 4111 1111 1111 1111",
+         ["4539 1488 0343 6467", "5300 0000 0000 0006", "4111 1111 1111 1111"]),
+        ("one-on-each-line", "4539 1488 0343 6467\n5300 0000 0000 0006\n4111 1111 1111 1111",
+         ["4539 1488 0343 6467", "5300 0000 0000 0006", "4111 1111 1111 1111"]),
+        ("unionpay-nineteen", "622202 1234567890128", ["622202 1234567890128"]),
+        ("cells-in-a-row", "4111\t1111\t1111\t1111", ["4111\t1111\t1111\t1111"]),
+        ("a-cell-each-in-word", "信用卡卡號\n4111\n1111\n1111\n1111", ["4111\n1111\n1111\n1111"]),
+        ("a-digit-each-in-word", "授權\n" + "\n".join("4539148803436467"), ["\n".join("4539148803436467")]),
+        ("unbroken-before-the-expiry-date", "4111111111111111 12/28", ["4111111111111111"]),
+        ("odd-gaps-and-a-number-on-the-next-line", "4111 11111111 1111\n251", ["4111 11111111 1111"]),
+        ("numbers-on-the-next-line", "3782 8224 6310 005\n3000 2500", ["3782 8224 6310 005"]),
+        ("amex-in-fours-before-the-expiry-date", "3782 8224 6310 005 12/28", ["3782 8224 6310 005"]),
+        ("amex-before-the-expiry-date", "3782 822463 10005 12/28", ["3782 822463 10005"])):
+    check(f"card:{label}", cards(text) == wanted)
+# 從數字表格中間切出來的一截：前後的格子和它一樣長
+for label, text in (("table-of-four-digits", "3452 6458 8784 2716 8507 4706 9239 9302 2354"),
+                    ("wide-table-with-a-card-like-stretch", "6844 7981 3211 3593 4638 9713 6141 6849 9104 9251"),
+                    ("no-such-issuer-in-a-table", '4110 5970 5655 9181\n7375 7444 1565 8868\n4977 7623 7788 3834'),
+                    ("rows-of-four-numbers", '北區 2277 4442 9027 7404\n中區 3054 9918 6223 2952\n南區 4302 2249 8087 2843\n東區 8183 9642 5111 2587\n外島 9645 7131 7036 8379'),
+                    ("column-of-single-digits", "1\n0\n2\n3\n6\n2\n6\n9\n3\n9\n7\n4\n5\n8\n7\n8\n1\n3\n4\n5\n0\n1\n2\n6")):
+    keep, rules.in_a_table = rules.in_a_table, lambda *_place: False
+    without = cards(text)
+    rules.in_a_table = keep
+    check(f"card:{label}", without != [] and cards(text) == [])
+check("mobile:prefix-in-brackets", "(0959) 557-586" in [s.text for s in rules.scan("聯絡 (0959) 557-586 謝謝") if s.entity == "tw_mobile"])
+# 連字號後面剛好換行（Email 與文字檔的自動換行）
+for text in ("電話 0933-271-\n845", "手機 0933-\n271-845，謝謝", "電話 02-2345-\r\n6789", "電話 +886-933-271-\n845", "4111-1111-\n1111-1111"):
+    whole = "".join(ch for ch in text if ch.isdigit())
+    check("wrap:after-a-hyphen", whole in ["".join(ch for ch in s.text if ch.isdigit()) for s in rules.scan(text)])
+check("wrap:a-dash-that-ends-a-line-is-not-a-phone", not [s for s in rules.scan("第 09-\n12 頁 345-\n678 頁") if s.entity == "tw_mobile"])
+# 這幾組數字剛好通過檢查碼；先確認少了分段的條件就會被當成卡號，反例才有意義
+shaped = rules.card_shaped
+for label, text in (("two-rows-of-scores", "01 82 92 82 93\n02 76 89 66"), ("two-mobiles", "0912-345-678 0987-548-145"),
+                    ("two-student-numbers", "11200421\n11200247"), ("years-in-a-column", "2028\n2010\n2025\n2027"),
+                    ("years-in-a-row", "2028 2010 2025 2027"),
+                    ("a-number-and-scores", "41129335 60 82 85"), ("rows-that-start-like-a-card", "45 72 68 98 65\n51 82 60"),
+                    ("seat-number-and-scores", "5 3112441 85 92 83 94"), ("answers", "4 4 1 5 2 4 4 5 2 3 2 2 4 3 1 4")):
+    rules.card_shaped = lambda value: True
+    without = cards(text)
+    rules.card_shaped = shaped
+    check(f"card:{label}", without != [] and cards(text) == [])
 
 name_candidates = [span for span in spans if span.entity == "person_name"]
 # 規則層抓到的人名只是候選，信心要壓低，讓它進複核清單。
@@ -16948,6 +17800,219 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_ENTRYPOINTS_PY_6DEBBA2A3E
 
+# deid/assets/deid-installer/app/scripts/tests/test_name_tables.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_name_tables.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_name_tables.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_NAME_TABLES_PY_D2A343BAC1'
+"""Word、PowerPoint 的表格，以及用定位字元或直線分欄的文字：「姓名」那一欄的名字靠位置找
+（2026-12-27；全部是捏造的假資料）。執行：
+    python3 tests/test_name_tables.py
+
+人名補抓看前後文，表格裡的名字前後都是號碼，約兩成認不出來、原樣留在乾淨版。這裡的檔案一律用不含人名
+補抓的偵測器或只認得少數名字的替身，確定是位置規則找到的。"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+from test_table_roster import mod  # noqa: E402  共用輔助函式（也設好隔離用的環境變數）
+
+FAILED: list[str] = []
+NAMES = ["林怡君", "施承霖", "高雅", "鐵木辛", "曾宜佩"]
+ROSTER = [["座號", "姓名", "電話", "備註"]] + [
+    [str(row), name, f"0912-345-67{row}", "請假" if row == 2 else ""] for row, name in enumerate(NAMES, 1)]
+FORM = [["姓名", "", "性別", "男"], ["活動名稱", "歲末音樂會", "使用場地", "禮堂"], ["連帶責任", "無", "簡要敘述", "無"]]
+GOODS = [["品名", "數量", "單價"], ["高腳杯", "3", "40"], ["溫度計", "2", "25"], ["方向盤", "1", "900"], ["馬克杯", "6", "80"]]
+
+
+def check(label, ok):
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok:
+        FAILED.append(label)
+
+
+class Guess:
+    """假的人名補抓：只認得指定的名字，第幾次出現的才算。"""
+    name = "ner"
+
+    def __init__(self, *names):
+        self.names = names
+
+    def scan(self, text):
+        span, found = mod("lib.detect_rules").Span, []
+        for name, turn in self.names:
+            at = [spot for spot in range(len(text)) if text.startswith(name, spot)]
+            if len(at) > turn:
+                found.append(span(at[turn], at[turn] + len(name), name, "person_name", 0.95, "ner"))
+        return found
+
+
+def clean(text, scanners=None):
+    """跑一次去識別化，回傳 (乾淨版, 結果)。"""
+    session, core = mod("lib.session"), mod("lib.deid_core")
+    space = session.create()
+    try:
+        done = core.deid_text(text, sess=space, policy=mod("lib.policy").load(),
+                              scanners=scanners or mod("lib.scanners").build_scanners(None, ner=False))
+    finally:
+        session.purge(space.id)
+    return done.clean, done
+
+
+def test_text_tables():
+    tabbed = "名單\n" + "\n".join("\t".join(row) for row in ROSTER) + "\n本週由施承霖負責整理教室。\n"
+    text, done = clean(tabbed)
+    check("text:tabs", not any(name in text for name in NAMES) and text.count("\n") == tabbed.count("\n") and "請假" in text)
+    check("text:the-same-name-below", text.endswith("負責整理教室。\n"))
+    check("text:asks-the-person", len(done.review) >= 5)
+    # 名字後面的備註、英文名留著，表格和內文是同一個代號（2026-12-27 審查）
+    notes = "座號\t姓名\t電話\n1\t施承霖(轉入)\t0912-345-671\n2\t曾宜佩（海鮮過敏）\t0912-345-672\n3\t林怡君 Amy\t0912-345-673\n\n施承霖已繳費\n"
+    text, _done = clean(notes)
+    code = text.split("\n")[1].split("\t")[1].replace("(轉入)", "")
+    check("text:notes-stay", "(轉入)" in text and "（海鮮過敏）" in text and "施承霖" not in text)
+    check("text:one-person-one-code", code.startswith("[人名") and text.endswith(code + "已繳費\n"))
+    # 備註、單位用空格隔開，一格兩個人，名字的字拉開，備註緊接在名字後面（2026-12-27 最終複驗）
+    mixed = ("座號\t姓名\t電話\n1\t鍾品傑 請假\t0912-345-671\n2\t教務處 王美玲\t0912-345-672\n3\t吳宗憲 劉家豪\t0912-345-673\n"
+             "4\t04 陳 建 宏\t0912-345-674\n5\t胡庭婷組長\t0912-345-675\n6\t林怡君\t0912-345-676\n\n鍾品傑 85 分，王美玲 90 分，吳宗憲 77 分\n")
+    text, _done = clean(mixed, [Guess(("胡庭婷", 0))])
+    column = [line.split("\t")[1] for line in text.split("\n")[1:7]]
+    last = text.strip().split("\n")[-1]
+    check("text:notes-after-a-space", column[0].endswith("] 請假") and column[1].startswith("教務處 [") and column[4].endswith("]組長")
+          and column[3].startswith("04 [") and "陳" not in column[3])
+    check("text:two-people-in-a-cell", column[2].count("[人名") == 2 and "吳宗憲" not in text)
+    check("text:same-codes-below", last == f"{column[0][:-3]} 85 分，{column[1][4:]} 90 分，{column[2].split()[0]} 77 分")
+    rota = "日期\t星期\t值日生\t工作\n" + "\n".join(f"3/{day}\t{'一二三四五'[day - 1]}\t{name}\t掃地" for day, name in enumerate(
+        ("林怡君", "邸淑彤", "施承霖", "陳美玲", "樂志涵", "曾宜佩")[:5], 1))
+    text, _done = clean(rota + "\n3/8\t一\t曾宜佩\t拖地", [Guess(("林怡君", 0))])
+    check("text:rare-surnames-on-a-rota", "邸淑彤" not in text and "樂志涵" not in text and text.count("掃地") == 5)
+    duty = "負責人\t工作\n陳建宏\t場地\n林淑芬\t點心\n總務處\t音響\n廣告組\t海報\n黃志明\t攝影"
+    text, _done = clean(duty, [Guess(("陳建宏", 0), ("林淑芬", 0))])
+    check("text:units-stay", "總務處" in text and "廣告組" in text and "黃志明" not in text)
+    form = "家長\t賴國輝\t興趣\t江湖棋\n主題\t方案一\t地點\t溫室區\n家長\t賴國輝\t主題\t連環畫"
+    text, _done = clean(form, [Guess(("賴國輝", 0))])
+    check("text:label-value-form", "江湖棋" in text and "方案一" in text and "連環畫" in text)
+    drinks = "座號\t姓名\n1\t林怡君\n2\t施承霖\n3\t陳美玲\n\t\n\t飲料\n\t高山茶\n\t金萱茶\n\t方塊酥"
+    check("text:list-after-an-empty-row", all(tea in clean(drinks)[0] for tea in ("高山茶", "金萱茶", "方塊酥")))
+    rare = "座號\t姓名\n1\t林怡君\n2\t應時妤\n3\t陳美玲\n\n本週由應時妤負責。\n"
+    check("text:rare-surname-in-the-text-below", "應時妤" not in clean(rare)[0])
+    text, _done = clean(rare, [Guess(("時妤", 1))])
+    check("text:whole-name-not-half", "本週由[人名" in text and "應" not in text)
+    wide = tabbed.replace("\t", "｜")
+    check("text:full-width-bars", not any(name in clean(wide)[0].rsplit("本週", 1)[0] for name in NAMES))
+    piped = "\n".join(["| " + " | ".join(ROSTER[0]) + " |", "|---|:--:|---|---|"] + ["| " + " | ".join(row) + " |" for row in ROSTER[1:]])
+    text, _done = clean("# 名單\n\n" + piped + "\n")
+    check("text:markdown", not any(name in text for name in NAMES) and "|---|:--:|---|---|" in text and "| 請假 |" in text)
+    goods = "\n".join("\t".join(row) for row in GOODS)
+    paid = "持卡人\t金額\n林怡君\t1200\n施承霖\t800\n曾宜佩\t560"
+    check("text:card-holders", not any(name in clean(paid)[0] for name in NAMES))
+    check("text:goods-stay", clean(goods)[0] == goods)
+    form = "\n".join("\t".join(row) for row in FORM)
+    check("text:form-stays", clean(form)[0] == form)
+    # 有人名補抓、卻一個都不認得，也沒有電話座號：「名字」欄放的可能是產品
+    teas = "名字\t價格\n高山茶\t300\n金萱茶\t250\n方塊酥\t80\n溫泉蛋\t60"
+    check("text:things-under-a-name-heading-stay", clean(teas, [Guess()])[0] == teas)
+    # 沒有電話、座號，補抓也只認得一個：只換那一格，內文的同一個詞不跟著換
+    doubtful = "姓名\t備註\n林怡君\t請假\n方塊酥\t無\n溫泉蛋\t無\n高山茶\t無\n\n方塊酥很好吃。\n"
+    text, _done = clean(doubtful, [Guess(("林怡君", 0))])
+    check("text:doubtful-names-stay-in-the-text", "方塊酥很好吃。" in text and "\n方塊酥\t" not in text)
+    # 兩個字的名字剛好是一般的詞：補抓在別處認出一次，也只換那幾個位置
+    plain = "座號\t姓名\n1\t林怡君\n2\t高雅\n3\t陳美玲\n\n餐廳氣質高雅。\n高雅說他明天會到。\n"
+    text, _done = clean(plain, [Guess(("林怡君", 0), ("高雅", 2))])
+    check("text:two-letter-word-stays", "餐廳氣質高雅。" in text and "2\t[人名" in text and "\n高雅說" not in text)
+    prose = "姓名\t說明\n這一段只有一行有定位字元，後面是一般的句子。\n高麗菜和馬鈴薯都很新鮮。\n"
+    check("text:one-row-is-no-table", clean(prose)[0] == prose)
+    code = "if a | b | c:\n    x = y | z | w\n"
+    check("text:code-stays", clean(code)[0] == code)
+
+
+def _launch(folder, name):
+    """用拖檔入口處理一個檔（人名補抓關掉），回傳輸出檔的路徑。"""
+    launcher, scanners = mod("deid_launcher"), mod("lib.scanners")
+    keep = scanners.detect_ner.available
+    scanners.detect_ner.available = lambda: False
+    try:
+        code = launcher.main(["-o", os.path.join(folder, "out"), os.path.join(folder, name)])
+    finally:
+        scanners.detect_ner.available = keep
+    stem, ext = os.path.splitext(name)
+    return code, os.path.join(folder, "out", f"{stem}_去識別化{ext}")
+
+
+def test_word_and_powerpoint():
+    try:
+        import docx
+        from pptx import Presentation
+        from pptx.util import Inches
+    except ImportError:
+        print("SKIP office:needs-python-docx-and-pptx")
+        return
+    with TemporaryDirectory() as folder:
+        document = docx.Document()
+        document.add_paragraph("三年一班")
+        for rows in (ROSTER, GOODS, FORM):
+            table = document.add_table(len(rows), len(rows[0]))
+            for row, cells in enumerate(rows):
+                for column, text in enumerate(cells):
+                    table.cell(row, column).text = text
+            document.add_paragraph("以上請確認。")
+        # 中間有一整列空白、「姓名」左邊有橫向合併的格子、一格裡換行、名字在第二段；同一份另有定位字元打的名單
+        odd = document.add_table(6, 4)
+        for row, cells in enumerate((["班級座號", "", "姓名", "電話"], ["一年", "1", "林怡君", "0912-345-671"], ["", "", "", ""],
+                                     ["一年", "2", "葉承翰\nJerry", "0912-345-672"], ["一年", "3", "", "0912-345-673"],
+                                     ["一年", "4", "高雅", "0912-345-674"])):
+            for column, text in enumerate(cells):
+                odd.cell(row, column).text = text
+        odd.cell(0, 0).merge(odd.cell(0, 1))
+        odd.cell(4, 2).add_paragraph("呂佳蓉")
+        for row in ROSTER:
+            document.add_paragraph("\t".join(row))
+        document.save(os.path.join(folder, "w.docx"))
+        code, path = _launch(folder, "w.docx")
+        done = docx.Document(path)
+        cells = [[[cell.text for cell in row.cells] for row in table.rows] for table in done.tables]
+        check("word:names-get-codes", code == 0 and not any(name in str(cells) for name in NAMES)
+              and [row[1][:3] for row in cells[0][1:]] == ["[人名"] * 5)
+        check("word:everything-else-stays", [row[0] for row in cells[0]] == [row[0] for row in ROSTER]
+              and [row[3] for row in cells[0]] == [row[3] for row in ROSTER] and cells[1] == GOODS and cells[2] == FORM)
+        check("word:odd-rows-and-cells", not any(name in str(cells[3]) for name in (*NAMES, "葉承翰", "呂佳蓉")) and "Jerry" in str(cells[3])
+              and [row[3][:3] for row in cells[3][1:]] == ["[電話", "", "[電話", "[電話", "[電話"])
+        check("word:typed-with-tabs", not any(name in line.text for line in done.paragraphs for name in NAMES))
+        show = Presentation()
+        slide = show.slides.add_slide(show.slide_layouts[6])
+        table = slide.shapes.add_table(len(ROSTER), 4, Inches(1), Inches(1), Inches(8), Inches(4)).table
+        for row, cells in enumerate(ROSTER):
+            for column, text in enumerate(cells):
+                table.cell(row, column).text = text
+        show.save(os.path.join(folder, "p.pptx"))
+        code, path = _launch(folder, "p.pptx")
+        table = next(shape.table for shape in Presentation(path).slides[0].shapes if shape.has_table)
+        texts = [[cell.text for cell in row.cells] for row in table.rows]
+        check("powerpoint:names-get-codes", code == 0 and not any(name in str(texts) for name in NAMES)
+              and [row[3] for row in texts] == [row[3] for row in ROSTER])
+
+
+def test_speed():
+    import time
+    lines = mod("lib.readers.name_column")
+    text = "\n".join(["姓名\t電話"] + [f"林怡君\t0912{row:06d}" for row in range(5000)])
+    start = time.monotonic()
+    found = lines.names_in_tables(text)
+    check("speed:five-thousand-rows", len(found) == 5000 and time.monotonic() - start < 5)
+
+
+def main() -> int:
+    for case in (test_text_tables, test_word_and_powerpoint, test_speed):
+        case()
+    print("\n" + ("ALL GREEN" if not FAILED else "FAILURES: " + ", ".join(FAILED)))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_NAME_TABLES_PY_D2A343BAC1
+
 # deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OCR_UNREAD_PY_DEDA4B69EA'
@@ -16969,6 +18034,7 @@ import sys
 import types
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 
 sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
 from test_table_roster import mod, run_launcher, slurp  # noqa: E402  共用輔助函式
@@ -17394,6 +18460,13 @@ def test_spellings_the_rules_do_not_know():
     check("tidy:number-over-two-lines", tidy(("電話 0912-", 10, 10), ("345678 請保密", 10, 36)) == ["0912345678"])
     check("tidy:last-digit-on-the-next-line", tidy(("電話 091234567", 10, 10), ("8", 10, 36)) == ["0912345678"])
     check("tidy:id-over-two-lines", tidy(("身分證A12345", 10, 10), ("6789", 10, 36)) == ["A123456789"])
+    check("tidy:mail-cut-inside-edu", tidy(("王小明 s80732511@ntu.ed", 10, 10), ("u.tw", 10, 36)) == ["s80732511@ntu.edu.tw"])
+    check("tidy:id-with-a-label-that-starts-with-an-i", tidy(("證號 12123", 10, 10), ("49133", 10, 36)) == ["I212349133"])
+    check("tidy:numbers-without-a-label", tidy(("編號 12123", 10, 10), ("49133", 10, 36)) == [])
+    check("letters:named-id", o._restore_id_letters("身分:5150901843") == "身分:S150901843"
+          and o._restore_id_letters("單號:5150901843") == "單號:5150901843")
+    check("tidy:id-that-starts-with-an-o", tidy(("0111486", 10, 10), ("412", 10, 36)) == ["O111486412"])
+    check("tidy:numbers-that-start-with-a-zero", tidy(("0111486", 10, 10), ("413", 10, 36)) == [])
     check("tidy:mail-cut-in-the-domain", tidy(("abc@examp", 10, 10), ("le.com", 10, 36)) == ["abc@example.com"])
     check("tidy:spaced-number-over-two-lines", tidy(("電話 0978 806 8", 10, 10), ("58 請保密", 10, 36)) == ["0978806858"])
     check("tidy:mail-cut-in-the-name", tidy(("信箱 john.sm", 10, 10), ("ith99@example.com", 10, 36)) == ["john.smith99@example.com"])
@@ -17401,6 +18474,18 @@ def test_spellings_the_rules_do_not_know():
           and tidy(("信箱 amy88@", 10, 10), ("example.me", 10, 36)) == ["amy88@example.me"])
     check("tidy:mobile-in-groups-over-two-lines", tidy(("0912 34", 10, 10), ("5 678", 10, 36)) == ["0912345678"])
     check("tidy:phone-word-allows-short-pieces", tidy(("電話 09 12 34", 10, 10), ("56 78", 10, 36)) == ["0912345678"])
+    digits = next(f"12345678{d}" for d in range(10) if mod("lib.detect_rules").validate_tw_id(f"I12345678{d}"))
+    wide = "".join(chr(ord(c) + 0xFEE0) for c in "1" + digits)
+    check("tidy:full-width-id-starting-with-i", "I" + digits in "".join(tidy(("證號 " + wide, 10, 10))))
+    check("tidy:mail-with-a-number-any-domain", "amy88@" + "proton.me" in "".join(tidy(("王小明 amy88@" + "proton. me", 10, 10))))
+    check("tidy:known-provider", "amywang@" + "proton.me" in "".join(tidy(("王小明 amywang@" + "proton. me", 10, 10))))
+    check("tidy:mail-cut-in-the-name-without-a-label", tidy(("王小明 b0", 10, 10), ("8xk@example.com", 10, 36)) == ["b08xk@example.com"])
+    for label, text in (("date", "活動日期 2026.12.27"), ("version", "版本 v2.1"), ("room", "Room B2"), ("website", "www.example.com"),
+                        ("company", "Sunny Inc."), ("number", "No.5"), ("course", "CS101"), ("system", "Windows11"),
+                        ("particles", "PM2.5"), ("language", "Python3.12"), ("degree", "Ph.D"), ("file", "README.md"), ("page", "index.html")):
+        check(f"tidy:{label}-above-a-mail-stays", tidy((text, 10, 10), ("info@example.com", 10, 36)) in ([], ["info@example.com"]))
+    check("tidy:mail-cut-after-a-dot-and-letters", tidy(("王小明 john.sm", 10, 10), ("ith99@example.com", 10, 36)) == ["john.smith99@example.com"])
+    check("tidy:mail-cut-after-letters-and-a-number", tidy(("王小明 amy8", 10, 10), ("8wang@example.com", 10, 36)) == ["amy88wang@example.com"])
     check("tidy:mail-cut-before-the-at", tidy(("信箱 o2oeemaah", 10, 10), ("@example.com", 10, 36)) == ["o2oeemaah@example.com"])
     check("tidy:text-between-is-not-joined", not tidy(("0978 請保密", 10, 10), ("806858", 10, 36))
           and not tidy(("電話 0978", 10, 10), ("分機 806858", 10, 36)))
@@ -17441,6 +18526,245 @@ def test_spellings_the_rules_do_not_know():
     cells = tidy(("0912345678", 10, 10), ("0987654321", 10, 36), ("18", 300, 10), ("02-2345-6789", 10, 62))
     check("tidy:table-cells-are-not-joined", not cells)
     check("tidy:other-column-is-not-joined", not tidy(("0912-", 10, 10), ("345678", 400, 36)))
+
+
+def test_names_in_a_list_are_found_by_position():
+    """圖片上的名單：人名補抓認不出的名字，靠「姓名」那一欄的位置補上；沒有姓名的欄不算。"""
+    from PIL import Image
+    o, images, pdfs = ocr(), mod("lib.readers.image_reader"), mod("lib.readers.pdf_reader")
+    lists = mod("lib.readers.name_column")
+
+    def at(text, x, row):
+        return o.OcrLine(text, [[x, 10 + 40 * row], [x + 24 * len(text), 10 + 40 * row],
+                                [x + 24 * len(text), 36 + 40 * row], [x, 36 + 40 * row]], 0.99)
+    names = ["林怡君", "陳美玲", "張雅婷", "高雅", "曾宜佩"]
+    table = [at("姓名", 10, 0), at("手機", 200, 0), at("備註", 400, 0)]
+    for row, name in enumerate(names, 1):
+        table += [at(name, 10, row), at(f"091234567{row}", 200, row), at("已繳交" if row % 2 else "請假", 400, row)]
+    found = [ln.text for ln in lists.listed_names(table)]
+    check("names:column-under-a-heading", found == names)
+    bare = [ln for ln in table if ln.text not in ("姓名", "手機", "備註", "高雅")]
+    # 沒有欄名：人名補抓認得其中一半以上才算（菜單、器材清單剛好都是姓氏開頭時，補抓多半不認得）
+    four = [n for n in names if n != "高雅"]
+    check("names:column-with-phones", [ln.text for ln in lists.listed_names(bare, [ln for ln in bare if ln.text == four[0]])] == four)
+    check("names:places-with-phones", lists.listed_names(bare) == [])
+    alone = [ln for ln in bare if ln.text in four]
+    numbered = alone + [at(str(row), 300, index) for row, index in enumerate((1, 2, 3, 5), 1)]
+    prices = alone + [at(price, 300, index) for price, index in zip(("40", "180", "50", "320"), (1, 2, 3, 5))]
+    one, two = alone[:1], alone[:2]
+    for label, rows, known, wanted in (("half-recognized", alone, two, four), ("hardly-recognized", alone, one, []),
+                                       ("with-seat-numbers", numbered, one, four), ("seat-numbers-only", numbered, [], []),
+                                       ("with-prices", prices, one, [])):
+        check(f"names:column-{label}", [ln.text for ln in lists.listed_names(rows, known)] == wanted)
+    words = [at(text, 10, row) for row, text in enumerate(["項目", "投影機", "麥克風", "白板筆", "延長線", "講義"])]
+    check("names:list-of-things-is-not-names", lists.listed_names(words) == [])
+    form = [at("姓名", 10, 0), at("電話", 10, 1), at("地址", 10, 2), at("備註", 10, 3)]
+    check("names:form-labels-are-not-names", lists.listed_names(form) == [])
+
+    def column(*texts, gap_before=None):
+        rows, row = [], 0
+        for text in texts:
+            row += 4 if text == gap_before else 1
+            rows.append(at(text, 10, row))
+        return [ln.text for ln in lists.listed_names(rows)]
+    # 名單下面接另一張表或說明：到那裡就停（2026-12-27 審查）
+    check("names:stop-at-the-next-table", column("姓名", *names[:3], "項目", "投影機", "白板", "延長線") == names[:3])
+    check("names:stop-at-the-notes", column("姓名", *names[:3], "注意事項", "交通", "住宿", "餐費") == names[:3])
+    check("names:stop-after-a-gap", column("姓名", *names[:4], "交通", "住宿", "餐費", gap_before="交通") == names[:4])
+    check("names:stop-after-a-line-that-is-no-name", column("姓名", *names[:3], "合照 3 張", "白板", "講義") == names[:3])
+    # 表單：右邊就是名字，或下面緊接著別的欄名（2026-12-27 第三位審查）
+    form = [at("申請人姓名", 10, 0), at("王大明", 200, 0), at("使用者", 10, 1), at("連絡法", 10, 2), at("許可證", 10, 3)]
+    check("names:form-with-the-name-beside", lists.listed_names(form) == [])
+    check("names:form-with-long-labels", column("申請人姓名", "活動名稱", "使用場地", "使用日期", "連絡電話", "許可編號") == [])
+    check("names:menu-below-the-duty-list", column("值日生", *names[:3], "午餐菜單", "高麗菜", "馬鈴薯", "石斑魚") == names[:3])
+    # 中間一格沒讀到：同一列還有電話，名單沒有結束
+    seats = [at("姓名", 10, 0), at("座號", 200, 0)] + [at(str(row), 200, row) for row in range(1, 7)]
+    missing = seats + [at(name, 10, row) for row, name in enumerate(names + ["王明"], 1) if name != "張雅婷"]
+    check("names:unread-cell-in-the-middle", [ln.text for ln in lists.listed_names(missing)] == ["林怡君", "陳美玲", "高雅", "曾宜佩", "王明"])
+    # 下面緊接另一張表，兩欄對得很齊：看到「項目」就停
+    below = seats[:5] + [at(name, 10, row) for row, name in enumerate(names[:3], 1)] + [
+        at(text, x, row) for row, pair in enumerate((("項目", "數量"), ("方向盤", "3"), ("溫度計", "2")), 4)
+        for text, x in zip(pair, (10, 200))]
+    check("names:table-right-below", [ln.text for ln in lists.listed_names(below)] == names[:3])
+    # 有電話的長名單，下面隔一段接另一張表（第四位審查）：不能把兩段當成同一欄
+    phones = [at("姓名", 10, 0), at("電話", 200, 0)] + [cell for row in range(1, 9) for cell in (
+        at(("林怡君", "陳美玲", "張雅婷", "曾宜佩")[row % 4], 10, row), at(f"091234567{row}", 200, row))]
+    for label, title in (("titled", "品名"), ("untitled", "")):
+        goods = [at(text, 10, 12 + row) for row, text in enumerate([title, "高腳杯", "溫度計", "方向盤", "游泳圈", "馬克杯"]) if text]
+        check(f"names:{label}-table-below-a-long-list", len(lists.listed_names(phones + goods, phones[2::2])) == 8)
+    check("names:titled-column-is-skipped", lists.listed_names([at("品名", 10, 0)] + phones[2::2], phones[2::2]) == [])
+    # 少見的姓在最後一列，或補抓與名單規則都不認得：同一列的座號、電話接得上就算
+    rare = seats[:7] + [at(n, 10, row) for row, n in enumerate(("林怡君", "鐵木辛", "陳美玲", "張雅婷", "麥家豪"), 1)]
+    check("names:rare-surname-in-the-last-row", [ln.text for ln in lists.listed_names(rare)] == ["林怡君", "鐵木辛", "陳美玲", "張雅婷", "麥家豪"])
+    check("names:form-with-other-labels", column("申請人姓名", "飲食習慣", "交通方式", "連帶責任", "簡要敘述") == [])
+    check("names:letter-to-the-parents", column("家長", "您好", "感謝您", "高中生", "下週一起放假四天", "連續假") == [])
+    check("names:one-name-then-other-things", column("組長", names[0], "流程", "報到", "開場", "結束", gap_before="流程") == names[:1])
+    check("names:things-right-below-the-names", column("姓名", *names[:3], "雞排", "紅茶", "白飯", "滷蛋") == names[:3])
+    check("names:surname-like-words-after-a-gap", column("姓名", *names[:3], "方法", "高度", gap_before="方法") == names[:3])
+    check("names:surname-like-words-in-the-next-table", column("姓名", *names[:3], "項目", "方法", "高度") == names[:3])
+    check("names:rare-surname-between-others", column("姓名", names[0], "喬安", names[1]) == [names[0], "喬安", names[1]])
+    check("names:menu-is-not-names", column("菜名", "高麗菜", "黃金蝦", "馬鈴薯", "石斑魚", "胡蘿蔔") == [])
+    start = time.monotonic()
+    column("品項", *(["王大明"] * 6000))
+    check("names:long-list-stays-quick", time.monotonic() - start < 3)
+    check("names:upright-form-is-not-a-list", column("姓名", "性別", "年級", "高度", "電話") == [])
+    check("names:go-on-after-an-empty-row", column("姓名", *names[:3], "（缺）", "曾宜佩") == [*names[:3], "曾宜佩"])
+    check("names:classes-are-not-names", column("高一忠", "高二孝", "高三仁", "高一甲", "高二乙") == [])
+    check("names:one-surname-is-not-a-list", column("溫度計", "溫度差", "溫度表", "溫室氣") == [])
+    check("names:heading-says-it-is-not-names", column("品名", "方向盤", "溫度計", "馬鈴薯", "葉綠體") == [])
+    check("names:two-letter-names", column("姓名", "林怡", "高雅", "陳美", "曾宜") == ["林怡", "高雅", "陳美", "曾宜"])
+    check("names:people-on-duty", column("值日生", "林怡君", "陳美玲") == ["林怡君", "陳美玲"])
+    check("names:with-an-english-name", column("姓名", "林怡君 Amy", "陳美玲 May") == ["林怡君 Amy", "陳美玲 May"])
+
+    class Phones:
+        name = "phones"
+
+        def scan(self, text):
+            return []
+    script = [o.OcrPage(lines=table, size=(600, 300), first=table), o.OcrPage(size=(600, 300))]
+    with TemporaryDirectory() as tmp, swap(o, ocr_image=lambda *_a, **_k: script.pop(0), available=lambda: True,
+                                           read_as_before=lambda _p: []):
+        src, dst = os.path.join(tmp, "a.png"), os.path.join(tmp, "b.png")
+        Image.new("RGB", (600, 300), "white").save(src)
+        result = images.process(src, dst, True, scanners=[Phones()])
+        clean = Image.open(dst).convert("L")
+    check("names:painted-and-counted", result.entity_counts == {"person_name": 5}
+          and all(clean.getpixel((30, 23 + 40 * row)) == 0 for row in range(1, 6)) and clean.getpixel((420, 63)) == 255)
+    check("names:report-says-it-was-by-place", any("第 2、3、4、5、6 行" in line and "確認" in line for line in result.review))
+    with TemporaryDirectory() as tmp, swap(o, ocr_image=lambda _p: o.OcrPage(lines=table, size=(600, 300))):
+        pdf = os.path.join(tmp, "a.pdf")
+        Image.new("RGB", (600, 300), "white").save(pdf)
+        text = pdfs.read_scanned(pdf, scanners=[Phones()]).text
+    check("names:scanned-pdf-hands-them-on", "0912345671" in text and [text[a:b] for a, b, _firm in text.names] == names)
+    # 不管人名補抓認不認得，名單上的名字都要換成代號（2026-12-27 複審：上線版換掉的名字露了出來）
+    session = mod("lib.session").create()
+    try:
+        done = mod("lib.deid_core").deid_text(text, sess=session, scanners=[Phones()], policy=mod("lib.policy").load())
+    finally:
+        mod("lib.session").purge(session.id)
+    check("names:scanned-pdf-gets-codes", not any(name in done.clean for name in names) and done.clean.count("[人名") == 5
+          and "已繳交" in done.clean and len(done.review) == 5 and len(done.summary["ner_unlisted"]) == 4)
+    # 看位置認出的只換那一格：同一個詞在內文裡不跟著換（位置看錯時才不會整份都變成代號）
+    body = pdfs.ScannedText("姓名\n高麗菜\n今天的高麗菜很新鮮\n")
+    body.names = ((3, 6, False),)
+    session = mod("lib.session").create()
+    try:
+        done = mod("lib.deid_core").deid_text(body, sess=session, scanners=[Phones()], policy=mod("lib.policy").load())
+    finally:
+        mod("lib.session").purge(session.id)
+    check("names:only-that-cell-is-replaced", done.clean == "姓名\n[人名A]\n今天的高麗菜很新鮮\n")
+    # 有把握的（名單上的三字姓名）內文裡也要換：人名補抓這次沒認出來，不能讓它露在下面
+    body = pdfs.ScannedText("姓名\n施承霖\n本週由施承霖負責整理教室。\n")
+    body.names = ((3, 6, True),)
+    session = mod("lib.session").create()
+    try:
+        done = mod("lib.deid_core").deid_text(body, sess=session, scanners=[Phones()], policy=mod("lib.policy").load())
+    finally:
+        mod("lib.session").purge(session.id)
+    check("names:sure-name-in-the-text-below", done.clean == "姓名\n[人名A]\n本週由[人名A]負責整理教室。\n"
+          and len(done.summary["ner_unlisted"]) == 1)
+
+    class Some:
+        """只認得其中幾個名字的人名補抓。"""
+        name = "ner"
+
+        def scan(self, text):
+            span = mod("lib.detect_rules").Span
+            return [span(text.index(n), text.index(n) + len(n), n, "person_name", 0.9, "ner") for n in names[::2] if n in text]
+
+    def two_pages(second, scanner):
+        """兩頁的 PDF，第一頁是有座號的名單；回傳看位置找到的人名（只算第二頁）。"""
+        pages = [o.OcrPage(lines=first, size=(600, 300)), o.OcrPage(lines=second, size=(600, 300))]
+        with TemporaryDirectory() as tmp, swap(o, ocr_image=lambda _p: pages.pop(0)):
+            pdf = os.path.join(tmp, "a.pdf")
+            Image.new("RGB", (600, 300), "white").save(pdf, save_all=True, append_images=[Image.new("RGB", (600, 300), "white")])
+            text = pdfs.read_scanned(pdf, scanners=[scanner]).text
+        return [text[a:b] for a, b, _firm in text.names if a > text.index("page 2")]
+    first = [at("姓名", 10, 0), at("座號", 200, 0)] + [at(n, 10, row) for row, n in enumerate(names, 1)] + [
+        at(str(row), 200, row) for row in range(1, 6)]
+    # 第二頁沒有欄名：座號接得下去，或人名補抓認得一半；讀不清楚的那一行只影響它自己
+    onward = [at(n, 10, row) for row, n in enumerate(names)] + [at(str(row + 6), 200, row) for row in range(5)]
+    check("names:next-page-goes-on-with-the-seats", two_pages(onward, Phones()) == names)
+    alone = [at(n, 10, row) for row, n in enumerate(names)]
+    alone[2] = o.OcrLine(alone[2].text, alone[2].box, 0.2)
+    check("names:next-page-with-names-only", two_pages(alone, Some()) == [n for n in names if n != names[2]])
+    goods = [at(text, x, row) for row, pair in enumerate((("物品", "單價"), ("投影機", "40"), ("溫度計", "25"), ("高腳杯", "8"), ("延長線", "12")))
+             for text, x in zip(pair, (10, 200))]
+    check("names:next-page-is-another-table", two_pages(goods, Phones()) == [])
+
+
+def test_tall_boxes_need_a_second_look():
+    """照片花紋在低門檻時會被框成很高的「字」：正常門檻也看得到的才算；第一次的行高要傳給再檢查。"""
+    from PIL import Image
+    o, images = ocr(), mod("lib.readers.image_reader")
+    row, tall = [[10, 10], [200, 10], [200, 40], [10, 40]], [[10, 100], [700, 100], [700, 400], [10, 400]]
+
+    class Engine:
+        def __init__(self, strong):
+            self.strong = strong
+
+        def __call__(self, _pixels, **switches):
+            if switches.get("use_rec"):
+                return types.SimpleNamespace(txts=("一般文字",), scores=(0.99,), boxes=[row], word_results=())
+            return types.SimpleNamespace(boxes=self.strong if switches["box_thresh"] == o._BOX_THRESH else [row, tall])
+    for label, strong, wanted in (("pattern", [row], 1), ("large-title", [row, tall], 2)):
+        with swap(o, _get_engine=lambda s=strong: Engine(s)):
+            _lines, boxes = o._run_engine(Image.new("RGB", (800, 500), "white"), 1.0, 0.0, as_is=True)
+        check(f"tall:{label}", len(boxes) == wanted)
+    # 很淡的大字（浮水印、大標題）只有低門檻看得到：框裡只有紙和字兩種顏色的照樣算，花紋與漸層不算
+    import numpy as np
+    pale, waves = np.full((500, 800, 3), 255, np.uint8), np.full((500, 800, 3), 255, np.uint8)
+    pale[150:350, 100:200] = pale[150:350, 400:500] = 222
+    waves[100:400, 10:700] = (128 + 90 * np.sin(np.arange(690) / 9) * np.cos(np.arange(300) / 11)[:, None]).astype(np.uint8)[..., None]
+    for label, picture, wanted in (("pale-letters", pale, 2), ("waves", waves, 1)):
+        with swap(o, _get_engine=lambda: Engine([row])):
+            _lines, boxes = o._run_engine(Image.fromarray(picture), 1.0, 0.0, as_is=True)
+        check(f"tall:{label}", len(boxes) == wanted)
+    # 漸層底上的淡字：拉平以後也是兩種深淺；沒有把握的不塗，但報告要請人看一眼
+    slope = np.repeat(np.tile(np.linspace(150, 235, 800), (500, 1))[..., None], 3, axis=2)
+    slope[150:350, 100:200] += 20
+    slope[150:350, 400:500] += 20
+    for label, picture, wanted, pale_boxes in (("pale-letters-on-a-slope", slope.astype(np.uint8), 2, 0), ("waves-are-mentioned", waves, 1, 1)):
+        with swap(o, _get_engine=lambda: Engine([row])):
+            page = o.ocr_image(Image.fromarray(picture))
+        check(f"tall:{label}", len(page.pale) == pale_boxes)
+    given = []
+    line = o.OcrLine("手機0912345678", row, 0.4, unclear=True)
+
+    def fake(_picture, usual=0.0, **_more):
+        given.append(usual)
+        return o.OcrPage(lines=[line] if len(given) == 1 else [], size=(800, 500), usual=44.0)
+    with TemporaryDirectory() as tmp, swap(o, ocr_image=fake, available=lambda: True, read_as_before=lambda _p: []):
+        src = os.path.join(tmp, "a.png")
+        Image.new("RGB", (800, 500), "white").save(src)
+        images.process(src, os.path.join(tmp, "b.png"), True, scanners=[])
+    check("tall:line-height-is-passed-on", given == [0.0, 44.0])
+
+
+def test_detection_runs_once_for_the_same_picture():
+    """讀字和找漏看的用同一張圖，偵測模型只算一次；圖不同就要重算。"""
+    import numpy as np
+    calls = []
+    remembered = ocr()._LastResult(lambda x: calls.append(1) or [x.sum()])
+    one, two = np.ones((1, 3, 32, 32), dtype=np.float32), np.zeros((1, 3, 32, 32), dtype=np.float32)
+    same = remembered(one) == remembered(one.copy())
+    check("once:same-picture", same and len(calls) == 1)
+    check("once:other-picture", remembered(two) == [0.0] and remembered(one) == [3 * 32 * 32] and len(calls) == 3)
+
+    class Detector:
+        session = staticmethod(lambda x: x)
+
+    class Engine:
+        def __init__(self):
+            self.detector = Detector()
+
+        def _load_det_model(self):
+            return self.detector
+    engine = ocr()._remembering(Engine())
+    check("once:hooked-into-the-engine", isinstance(engine._load_det_model().session, ocr()._LastResult)
+          and engine._load_det_model().session is engine._load_det_model().session)
+    other = object()
+    check("once:unknown-engine-is-left-alone", ocr()._remembering(other) is other)
 
 
 def test_tidied_text_is_not_counted_or_dropped_twice():
@@ -17527,7 +18851,7 @@ def test_rechecking_does_not_black_out_the_page():
     # 整張照片被讀成一行亂碼：行高要照先前讀到的行算，不是照這一行
     before = [ocr().OcrLine(text, line[2], 0.99)]
     noise = ("zq", 0.55, whole, [(200, 300), (600, 300)], None)
-    page, _e = read(picture, [noise], painted=[[[320, 200], [500, 200], [500, 230], [320, 230]]], trusted=before)
+    page, _e = read(picture, [noise], painted=[[[320, 200], [500, 200], [500, 230], [320, 230]]], trusted=before, usual=48.0)
     check("recheck:garbled-page-is-not-painted", not [box for box in page.doubtful_boxes() if o._short_side(box) > 80])
     # 第一次讀：大框裡有讀清楚的行時，也不整塊塗
     inside = [[78, 300], [80 + wide, 300], [80 + wide, 332], [78, 332]]
@@ -17758,7 +19082,7 @@ def test_image_flow():
     def run(pages, scanners=()):
         script, painted_seen = list(pages), []
 
-        def fake(_picture, painted=(), tiled=False, trusted=()):
+        def fake(_picture, painted=(), tiled=False, trusted=(), usual=0.0):
             painted_seen.append(len(painted))
             return script.pop(0) if len(script) > 1 else script[0]
         with TemporaryDirectory() as tmp, swap(o, ocr_image=fake, available=lambda: True):
@@ -17783,10 +19107,13 @@ def test_image_flow():
     check("image:line-with-lost-word-painted", pixels.getpixel((100, 25)) == 0)
     result, _w, pixels, _s = run([page(bad), page(late), page()])
     check("image:recheck-paints-what-it-finds", pixels.getpixel((100, 125)) == 0)
+    rows = [[[10, 50 + 14 * n], [190, 50 + 14 * n], [190, 60 + 14 * n], [10, 60 + 14 * n]] for n in range(6)]
+    result, why, _p, _s = run([page(bad), *[page(row) for row in rows], page()])
+    check("image:settles-after-six-rounds", why == "")
     result, why, pixels, _s = run([page(bad)])
     check("image:never-settles-is-refused", result is None and "REFUSED=IMAGE_UNREADABLE" in why
           and "名冊" not in why and pixels is None)
-    # 複查才掃到的：人名補抓猜的（看上下文，塗黑後才變得像）塗掉再檢查；規則認得的就拒絕
+    # 複查才掃到的：塗掉再檢查，報告提醒從頭看一遍；塗了還掃得到號碼就拒絕
     span = mod("lib.detect_rules").Span
 
     class Late:
@@ -17803,7 +19130,15 @@ def test_image_flow():
           and result.entity_counts == {"person_name": 1})
     check("image:late-name-guess-is-mentioned", any("從頭看一遍" in line for line in result.review))
     result, why, pixels, _s = run([page(bad), page(), page()], [Late("rule")])
-    check("image:late-rule-hit-is-refused", "REFUSED=RESIDUAL" in why and pixels is None)
+    check("image:late-rule-hit-is-painted", why == "" and pixels.getpixel((100, 25)) == 0
+          and any("從頭看一遍" in line for line in result.review))
+
+    class Always(Late):
+        def scan(self, text):
+            self.calls += 1
+            return [span(0, 4, text[:4], "tw_mobile", 0.9, "rule")] if self.calls > 1 and text else []
+    result, why, pixels, _s = run([page(bad), page(), page()], [Always("rule")])
+    check("image:still-there-after-painting-is-refused", "REFUSED=RESIDUAL" in why and pixels is None)
     result, _w, _p, _s = run([page()])
     check("image:clean-page-has-nothing-to-review", result.review == [] and result.low_conf_lines == 0)
 
@@ -18010,7 +19345,7 @@ def test_image_files():
     def run(name, save):
         seen = []
 
-        def fake(picture, painted=(), tiled=False, trusted=()):
+        def fake(picture, painted=(), tiled=False, trusted=(), usual=0.0):
             seen.append(picture.copy())
             return o.OcrPage(lines=[o.OcrLine("一般文字", [[5, 5], [90, 5], [90, 30], [5, 30]], 0.99)],
                              size=picture.size)
@@ -18055,7 +19390,7 @@ def test_scanned_pdf_flow():
         skip("pdf:needs-pypdfium2")
         return
 
-    def fake(_picture, painted=(), tiled=False, trusted=()):
+    def fake(_picture, painted=(), tiled=False, trusted=(), usual=0.0):
         def box(top):
             return [[0, top], [90, top], [90, top + 9], [0, top + 9]]
         return o.OcrPage(lines=[o.OcrLine("今天天氣很好", box(0), 0.99),
@@ -18163,6 +19498,12 @@ def test_real_engine():
     if not ready or path is None:
         skip("real:needs-rapidocr-and-fonts")
         return
+    # 同一張圖偵測兩次只算一次：真的引擎也要接上。3.9 沒有這個掛勾、換版後可能改名，那時照原樣算兩次
+    load = getattr(ocr()._get_engine(), "_load_det_model", None)
+    if load is None:
+        skip("real:this-rapidocr-has-no-detector-hook")
+    else:
+        check("real:detector-remembers", isinstance(load().session, ocr()._LastResult))
     hangul = ImageFont.truetype(path, 40)
     rows = [("今天天氣很好，適合出去玩。", ""), ("學生姓名：", KOREAN_NAME), ("", KOREAN_NAME + " 박지영"),
             ("本週作業已經全部收齊。", "")]
@@ -18337,7 +19678,8 @@ def main() -> int:
                  test_tiles_stay_within_the_engine_limit, test_a_heading_does_not_swallow_small_print,
                  test_tiled_pages_keep_the_first_reading, test_lines_cut_at_a_seam,
                  test_unclear_part_of_a_row_covers_the_row, test_numbers_read_upside_down,
-                 test_spellings_the_rules_do_not_know, test_tidied_text_is_not_counted_or_dropped_twice,
+                 test_spellings_the_rules_do_not_know, test_names_in_a_list_are_found_by_position,
+                 test_tall_boxes_need_a_second_look, test_detection_runs_once_for_the_same_picture, test_tidied_text_is_not_counted_or_dropped_twice,
                  test_tidied_text_reaches_the_scanners,
                  test_coloured_labels_are_not_lost_ink,
                  test_rechecking_does_not_black_out_the_page, test_missed_places_are_filled_when_reading_in_tiles,
@@ -20525,17 +21867,17 @@ def test_new_separators_one_code():
 def test_single_line_many_codes_is_fast():
     import time
     line = "，".join("B{}-{:04d}-{:04d}".format(1 + i % 2, i, (i * 7) % 10000) for i in range(8000))
-    started = time.perf_counter()
+    started = time.process_time()
     detect_rules.scan(line + "\n")
-    check("perf:8000-codes-one-line-under-2s", time.perf_counter() - started < 2.0)
+    check("perf:8000-codes-one-line-under-2s", time.process_time() - started < 2.0)
     line = "ID " + " ".join("a1 {:04d} {:04d}".format(i, (i * 7) % 10000) for i in range(8000))
-    started = time.perf_counter()
+    started = time.process_time()
     detect_rules.scan(line)
-    check("perf:8000-lower-codes-after-ID-under-2s", time.perf_counter() - started < 2.0)
+    check("perf:8000-lower-codes-after-ID-under-2s", time.process_time() - started < 2.0)
     line = " ".join("02-{:04d}-{:04d}".format(2000 + i, (i * 7) % 10000) for i in range(8000))
-    started = time.perf_counter()
+    started = time.process_time()
     found = detect_rules.scan(line)
-    check("perf:8000-phones-one-line-under-0.4s", time.perf_counter() - started < 0.4)
+    check("perf:8000-phones-one-line-under-0.4s", time.process_time() - started < 0.4)
     check("perf:8000-phones-all-found", sum(s.entity == "tw_landline" for s in found) == 8000)
 
 
@@ -24592,7 +25934,7 @@ cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
 for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 ```
 
-2026-12-27（0.8.9）：14 支、1935 個 PASS、4 個 `SKIP`，新增 `test_ocr_unread.py`（圖片與掃描 PDF：行內漏字、整行沒結果、補滿整行、項目符號、框線與標籤圓角不誤塗、長圖與寬圖分段、單行小圖補邊、大標題旁的小字、舊流程照跑一遍、顛倒與拉開的號碼、斷成兩行、成績表不誤認、複查時不整片塗黑、字太小與多頁圖拒絕、圖片附帶資料清除、行號與筆數、缺 OpenCV 或 pypdfium2 時說「沒裝好」，以及真引擎跑韓文姓名、長截圖、單行小圖與寬圖）。
+2026-12-27（0.8.10）：15 支、2125 個 PASS、4 個 `SKIP`，新增 `test_name_tables.py`（Word、PowerPoint、文字表格的「姓名」欄：備註留著、同一人同代號、合併儲存格、空白列、表單與菜單不換、五千列的速度）。0.8.9 新增 `test_ocr_unread.py`（圖片與掃描 PDF：行內漏字、整行沒結果、補滿整行、項目符號、框線與標籤圓角不誤塗、長圖與寬圖分段、單行小圖補邊、大標題旁的小字、舊流程照跑一遍、顛倒與拉開的號碼、斷成兩行、成績表不誤認、複查時不整片塗黑、字太小與多頁圖拒絕、圖片附帶資料清除、行號與筆數、缺 OpenCV 或 pypdfium2 時說「沒裝好」，以及真引擎跑韓文姓名、長截圖、單行小圖與寬圖）。
 
 每支最後一行都要是 `ALL GREEN`（2026-12-19 後續修正後用剛重裝的 venv 實跑，另把 `HOME` 也指到暫存資料夾：10 支、1147 個 PASS、4 個 `SKIP`（同日下午審查修正後重裝再跑）：xls／doc／ppt 的範例檔沒隨發布版附上）。`test_selfcheck_1219.py` 涵蓋分隔寫法比較自由的電話與證號（含不誤判日期、小數）、同一張證件不同寫法共用代號、csv 名冊的表頭、`deid_gui.py --help` 不開視窗、Email 規則遇到長串字不變慢，tokenizers 介面不相容時當成沒有 NER，以及 12-19 下午補的：小數、版本號、座號接學號、統一發票號碼、長得像日期的 8 碼不再被換而真號碼照換、兩個連字號／底線／斜線／間隔號／長音符分隔的號碼、英文 ID 後面的小寫料號、單行大量號碼的速度、緊貼英文字母或底線的電話換得掉；審查後再補清單編號後的市話、電話語境、偵測到的每個位置都換得掉、`19800517生`。`test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原、上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 

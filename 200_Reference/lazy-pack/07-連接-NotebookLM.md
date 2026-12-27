@@ -2276,7 +2276,7 @@ copies carry this lookup mechanism, never the private workflow or style library.
 - 下載一律帶 artifact ID：沒帶時工具拿第一份「已完成」的簡報，新的一份還在生成或失敗時，會不出聲地拿到舊版。
 - 只改幾頁時用逐頁修訂，不整份重生：MCP `studio_revise`（`artifact_id`、`slide_instructions=[{"slide": 2, "instruction": "…"}]`、使用者同意後才帶 `confirm=true`）；CLI `nlm slides revise <artifact-id> --slide '2 …' --slide '5 …' --confirm`。它會另做一份新簡報、原本那份保留，一樣用掉額度，所以要改的頁集中一次送。修訂時不參考來源，要換的字與數字直接寫進指令；完成後用新的 artifact ID 下載，沒改的頁也要看過。
 - 聊天提示要短：網頁聊天框、`nlm notebook query` 與 MCP `notebook_query` 的提示詞太長會被拒絕（`INVALID_ARGUMENT`）。以 3,500 字元為安全上限；超過時（整份 YAML、很多頁的逐頁修正回饋）把長內容存成 `.txt` 當來源加入（MCP `source_add` 的 `source_type=text`＋`text`＋`title`，或 `source_type=file`，後者同樣要第二次帶 `confirm=true`；CLI `nlm source add <notebook-id> --text "<內容>" --title <名稱>` 或 `--file`），聊天只送指名那個來源的短指令。要送的提示詞先存檔，用 `check_notebooklm_yaml.py … --chat-prompt <提示詞檔>` 量，超過、留著佔位字，或沒寫到上傳副本的檔名（寫成舊版檔名、少了 `.txt`、`<name>` 沒換也算；只指名 `revision_…txt` 這類別的來源不算）會印 WARN。實測數字見 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈Chat Prompt Length〉。
-- 逐頁審圖用的頁圖直接下載，不必先拿 PDF 再轉：MCP `download_artifact`（`artifact_type=slide_deck`、`slide_deck_format=png` 或 `jpg`、`output_path=slides/<name>_pages`，只要幾頁加 `pages="1,4-5"`）；CLI `nlm download slide-deck <notebook-id> --format png --output ~/Documents/NotebookLM/slides/<name>_pages`（同樣可加 `--pages '1,4-5'`）。兩者都帶 artifact ID，每一版換新資料夾（例如 `<name>_r2_pages`），同一個資料夾重下會和上一版的頁混在一起。`output_path`／`--output` 給資料夾時，裡面是 `slide_01.png`、`slide_02.png`…；要省空間或給視覺模型看用 `jpg`。下載失敗或頁數不對時，退回下載 PDF 再照〈Presentation Analysis〉第 1 步轉圖。
+- 逐頁審圖用的頁圖直接下載，不必先拿 PDF 再轉：MCP `download_artifact`（`artifact_type=slide_deck`、`slide_deck_format=png` 或 `jpg`、`output_path=slides/<name>_pages`，只要幾頁加 `pages="1,4-5"`）；CLI `nlm download slide-deck <notebook-id> --format png --output ~/Documents/NotebookLM/slides/<name>_pages`（同樣可加 `--pages '1,4-5'`）。兩者都帶 artifact ID，每一版換新資料夾（例如 `<name>_r2_pages`），同一個資料夾重下會和上一版的頁混在一起。`output_path`／`--output` 給資料夾時，裡面是 `slide_01.png`、`slide_02.png`…；要省空間或給視覺模型看用 `jpg`。頁圖是 1344×756，大螢幕投影會略糊，交付時告訴使用者。下載失敗或頁數不對時，退回下載 PDF 再照〈Presentation Analysis〉第 1 步轉圖。
 - 成品放 `~/Documents/NotebookLM/slides/`。MCP 的 `output_path` 是相對於 `NOTEBOOKLM_DOWNLOAD_DIR`；檔案跑到 `~/Downloads/gemini-notebook` 代表該 Agent 沒設這個變數，搬過去並提醒使用者補設定。
 
 ## NotebookLM YAML Pattern
@@ -2355,7 +2355,8 @@ After NotebookLM produces a first draft:
    - "p2: keep the layout, but change the character expression."
    - "p3: use three horizontal columns for the three directions."
 3. When only some pages change, send those corrections through the per-slide revision (〈NotebookLM 操作路線〉); it leaves the previous deck in place. When the style or page count changes, update the YAML instead of regenerating from vague comments, lint it again and regenerate.
-4. Use Canva or PowerPoint for small typo or font fixes when faster than another NotebookLM generation.
+4. The downloaded PPTX holds one picture per slide, so its words cannot be edited in PowerPoint or Keynote. Fix a typo with a per-slide revision, or cover it with a text box on top; when the user needs editable text, hand the outline to `soil-general-deck`.
+5. Check every page against the YAML: small rules get dropped (page numbers left out, 「約 1,200」 drawn as 「1,200」; seen 2026-12-27).
 
 ## Output Formats
 

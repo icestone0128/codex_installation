@@ -2109,6 +2109,8 @@ def why(log: Path, prompt: str) -> str:
             secs = sum(int(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"(\d+)([hms])", dur.group(1)))
             when = time.strftime("%H:%M", time.localtime(log.stat().st_mtime + secs))
         return "額度用完" + (f"，{when} 後恢復" if when else "")
+    if re.search(r"\bUNAVAILABLE\b|No capacity available|\b503\b[^\n]{0,40}(?:Unavailable|overloaded|error)|model is overloaded", text, re.I):
+        return "伺服器忙（503），不是額度或登入的問題；等幾分鐘再試一次"
     if re.search(r"invalidated oauth token|token_revoked|refresh token was|Not logged in|log in again", text, re.I):
         return "登入失效，要重新登入（Codex 在終端機跑 codex login；AntiGravity 開 App 登入）"
     if text.rstrip().endswith("[timeout]"):
@@ -3194,6 +3196,8 @@ class CodexImageTests(unittest.TestCase):
                 ("Prompt:\n You've hit your usage limit\n\nDone.\n", " You've hit your usage limit", "沒裝、沒登入"),
                 ("Prompt:\nA poster about the usage limit\n\nDone.\n", "A poster about the usage limit", "沒裝、沒登入"),
                 ("Error: conversation not found\n", "x", "沒裝、沒登入"),
+                ('{"code": 503, "message": "No capacity available for model", "status": "UNAVAILABLE"}\n', "x", "伺服器忙"),
+                ("Prompt:\nA sign that says 503 Service Unavailable\n\nDone.\n", "A sign that says 503 Service Unavailable", "沒裝、沒登入"),
                 ("agy (AntiGravity CLI) not found", "x", "這台沒有裝"), ("codex CLI not found", "x", "這台沒有裝")):
             log.write_text(text, encoding="utf-8")
             self.assertTrue(CODEX.why(log, prompt).startswith(expected), (text, CODEX.why(log, prompt)))

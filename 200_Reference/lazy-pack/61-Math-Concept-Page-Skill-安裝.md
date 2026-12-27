@@ -181,7 +181,7 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.6.4"
+  version: "0.6.5"
   last-updated: "2026-12-21"
 ---
 
@@ -1206,7 +1206,8 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/index.template.html" <
       <p class="cover-sub">{{COVER_SUB}}</p>
       <div class="cover-chapters" id="coverChapters"></div>
       <button class="cover-start" id="startBtn">{{START_LABEL}} →</button>
-      <p class="cover-hint">用 ← → 鍵翻頁，或點左側目錄跳章。空白鍵下一頁。</p>
+      <p class="cover-hint hint-keys">用 ← → 鍵翻頁，或點左側目錄跳章。空白鍵下一頁。</p>
+      <p class="cover-hint hint-touch">點下方「上一頁／下一頁」翻頁，或點「目錄」跳章。</p>
     </div>
   </section>
 
@@ -1736,7 +1737,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_PLOT_JS_ABF94A14EA
 # math-concept-page/assets/deck/style.css
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/style.css")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/style.css" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_STYLE_CSS_290054A099'
-/* deck-version: 20261205（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
+/* deck-version: 20261227（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 
 :root {
@@ -1859,6 +1860,11 @@ button { font: inherit; cursor: pointer; }
 }
 .cover-start:hover { transform: translateY(-2px); box-shadow: 0 22px 40px rgba(37, 99, 235, 0.42); }
 .cover-hint { margin: 22px 0 0; color: var(--faint); font-size: 13px; }
+.hint-touch { display: none; }
+@media (hover: none) and (pointer: coarse) {   /* 手機、平板沒有方向鍵 */
+  .hint-keys { display: none; }
+  .hint-touch { display: block; }
+}
 
 /* ===================== 主體版面 ===================== */
 .app { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }

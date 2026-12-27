@@ -150,7 +150,7 @@ metadata:
 2. **寫規格並驗證**（單一 PPTX 也做）：複製 `assets/soil-core-template.yaml` 成 `<slug>.soil.yaml`，跑 `python3 scripts/validate_core.py --spec <slug>.soil.yaml`。版型與頁面結構只用 `references/soil-deck-core.md` 的共用清單；WARN 的頁型單調要修或說明。
 3. **先做視覺**：幾何圖照 `references/geometry.md` 渲染並逐張看過；AI 圖照 `references/visual-assets.md` 生成、逐張驗收，旁邊寫好 `.ai.json`，並登記進 `assets.yaml`。收費課程不用本機 Qwen 圖。生圖不能用而使用者不同意換引擎時，先做沒有 AI 圖的可編輯版並附待補圖清單。
 4. **黃金樣張**：先做封面加一頁代表性內容頁，渲染後自審（版面、字級、配色、圖文關係）。自審就好、不等使用者核准；修好樣式再做全份，渲染圖留著交付時一起給使用者看。
-5. **建檔**：三個 Agent 一律在本機建檔，成品留在專案。Claude 有 `pptx` 技能時照它的作法；其餘（含 Codex）用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型（`references/layout-recipes.md`〈python-pptx 的中文字型〉）。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。不用 Codex 的 Presentations 外掛：它預設把簡報放到雲端並回傳連結，內容會上傳；使用者當次點名要用時，先說明會上傳，同意才用。
+5. **建檔**：三個 Agent 一律在本機建檔，成品留在專案。Claude 有 `pptx` 技能時照它的作法；其餘（含 Codex）用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型（`references/layout-recipes.md`〈python-pptx 的中文字型〉）。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。用 python-pptx 寫了備註的檔，存檔後跑一次 `python-tools-python scripts/register_notes.py <檔案>`（或存檔前呼叫 `register_notes_master(prs)`），否則 Keynote 打不開。不用 Codex 的 Presentations 外掛：它預設把簡報放到雲端並回傳連結，內容會上傳；使用者當次點名要用時，先說明會上傳，同意才用。
 6. **驗收**：照 `references/validation.md`：內容正確性寫進 `content_checks` 並跑 `validate_core.py --final`、`check_pptx.py`、渲染逐頁看、新鮮眼光審查、教學定稿檢查。失敗的頁選擇性修正後重新渲染。
 7. **交付回報**：照 `references/validation.md` 第 6 節。
 
@@ -837,7 +837,7 @@ content_checks:
 python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.yaml> --assets <assets.yaml>
 ```
 
-它查：檔案能重新開啟、16:9、圖片沒被拉伸（比例誤差超過 2%）、解析度不會太低、沒有外部連結圖片、用到的字型與本機缺的字型、中文實際用的字型（照版面配置區、母片、佈景主題往上推；中文字型只寫在西文字型、實際會換成別的字型時報錯，推不出來時 WARN）、投影片與備註裡的範本文字、頁數與規格一致、有講稿的頁有講者備註、每張圖都登記在圖片清單，以及 AI 圖旁邊的 `.ai.json` 對得上（收費用途時擋下 Qwen 與授權不明的圖）。ERROR 一定要修；WARN 要修或在回報說明理由。
+它查：檔案能重新開啟、講者備註登記完整（缺了 Keynote 打不開，跑 `scripts/register_notes.py <deck.pptx>` 補）、16:9、圖片沒被拉伸（比例誤差超過 2%）、解析度不會太低、沒有外部連結圖片、用到的字型與本機缺的字型、中文實際用的字型（照版面配置區、母片、佈景主題往上推；中文字型只寫在西文字型、實際會換成別的字型時報錯，推不出來時 WARN）、投影片與備註裡的範本文字、頁數與規格一致、有講稿的頁有講者備註、每張圖都登記在圖片清單，以及 AI 圖旁邊的 `.ai.json` 對得上（收費用途時擋下 Qwen 與授權不明的圖）。ERROR 一定要修；WARN 要修或在回報說明理由。
 
 ## 3. 渲染逐頁看
 
@@ -1352,6 +1352,9 @@ def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> 
         presentation = Presentation(str(pptx_path))
     except Exception as error:  # 打不開就沒有後續檢查
         return [f"PPTX 無法重新開啟：{error}"], [], []
+    from register_notes import unregistered_notes_master
+    if unregistered_notes_master(presentation):
+        errors.append("有講者備註，但備註母片沒有登記（python-pptx 的缺漏），Keynote 打不開：跑 scripts/register_notes.py <檔案>。")
     ratio = presentation.slide_width / presentation.slide_height
     if abs(ratio - 16 / 9) > 0.01:
         warnings.append(f"投影片比例是 {ratio:.3f}，不是 16:9；確認是使用者要的尺寸。")
@@ -1804,6 +1807,67 @@ def load_yaml(path: Path) -> object:
     return yaml.safe_load(path.read_text(encoding="utf-8-sig"))
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_DECK_CHECKS_PY_411D85D687
 
+# soil-general-deck/scripts/register_notes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/register_notes.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/register_notes.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_REGISTER_NOTES_PY_DEDA3CE049'
+#!/usr/bin/env python3
+"""用 python-pptx 寫過講者備註的簡報，補上備註母片的登記。
+
+python-pptx 第一次寫備註時會建立備註母片，卻沒有在 presentation.xml 登記（少了 notesMasterIdLst）。
+PowerPoint 會自己補，Keynote 直接打不開。
+
+用法：
+  python-tools-python scripts/register_notes.py deck.pptx          # 直接改這個檔
+  在建檔的程式裡：from register_notes import register_notes_master; register_notes_master(prs); prs.save(…)
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+NAMESPACES = ('xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+              'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+LIST_TAG = "{http://schemas.openxmlformats.org/presentationml/2006/main}notesMasterIdLst"
+
+
+def unregistered_notes_master(presentation) -> str | None:
+    """有備註母片、卻沒有登記時回傳它的關聯編號；沒有問題回傳 None。"""
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    part = presentation.part
+    relation = next((rel.rId for rel in part.rels.values() if rel.reltype == RT.NOTES_MASTER), None)
+    return relation if relation and part._element.find(LIST_TAG) is None else None
+
+
+def register_notes_master(presentation) -> bool:
+    """補上登記，有改動回傳 True。存檔前呼叫一次就好，沒有備註的簡報不會被動到。"""
+    from pptx.oxml import parse_xml
+    relation = unregistered_notes_master(presentation)
+    if relation is None:
+        return False
+    presentation.part._element.sldMasterIdLst.addnext(parse_xml(
+        f'<p:notesMasterIdLst {NAMESPACES}><p:notesMasterId r:id="{relation}"/></p:notesMasterIdLst>'))
+    return True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="補上備註母片的登記，讓 Keynote 也打得開")
+    parser.add_argument("pptx", type=Path)
+    path = parser.parse_args().pptx
+    from pptx import Presentation
+    presentation = Presentation(str(path))
+    if register_notes_master(presentation):
+        presentation.save(str(path))
+        print(f"已補上備註母片登記：{path}")
+    else:
+        print("不需要改")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_REGISTER_NOTES_PY_DEDA3CE049
+chmod +x "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/register_notes.py"
+
 # soil-general-deck/scripts/validate_core.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/validate_core.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/validate_core.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_VALIDATE_CORE_PY_114BB5804C'
@@ -2180,6 +2244,13 @@ def fontconfig(table):
 
 
 @unittest.skipIf(Presentation is None, NEEDS_PPTX)
+def save(deck, path) -> None:
+    """照 SKILL.md 的做法存檔：python-pptx 寫過備註的要補上備註母片登記。"""
+    from register_notes import register_notes_master
+    register_notes_master(deck)
+    deck.save(path)
+
+
 class CheckPptxTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -2211,7 +2282,7 @@ class CheckPptxTests(unittest.TestCase):
         if notes:
             slide.notes_slide.notes_text_frame.text = "講稿"
         path = self.base / ("stretched.pptx" if stretched else "ok.pptx")
-        deck.save(path)
+        save(deck, path)
         return path
 
     def test_good_deck_has_no_errors(self):
@@ -2272,7 +2343,7 @@ class CheckPptxTests(unittest.TestCase):
             properties.find(qn("a:latin")).addnext(element)
         slide.notes_slide.notes_text_frame.text = "講稿"
         path = self.base / f"text-{latin}-{east_asian}.pptx"
-        deck.save(path)
+        save(deck, path)
         return path
 
     def test_chinese_font_only_in_latin_is_an_error(self):
@@ -2304,7 +2375,7 @@ class CheckPptxTests(unittest.TestCase):
         for run in slide.shapes.title.text_frame.paragraphs[0].runs:
             run.font.name = latin
         path = self.base / f"placeholder-{layout}.pptx"
-        deck.save(path)
+        save(deck, path)
         return path
 
     def errors_for(self, path: Path) -> tuple[list[str], list[str], list[str]]:
@@ -2351,7 +2422,7 @@ class CheckPptxTests(unittest.TestCase):
         for run in paragraph.runs:
             run.font.name = "微軟正黑體"
         path = self.base / "paragraph-ea.pptx"
-        deck.save(path)
+        save(deck, path)
         self.assertEqual(self.errors_for(path)[0], [])
 
     def test_layout_placeholder_east_asian_font_is_inherited(self):
@@ -2402,7 +2473,7 @@ class CheckPptxTests(unittest.TestCase):
         paragraph.text = "段落層級設字型"
         paragraph.font.name = "微軟正黑體"
         path = self.base / "paragraph.pptx"
-        deck.save(path)
+        save(deck, path)
         errors, _, _ = self.errors_for(path)
         self.assertTrue(any("第 1 頁" in error for error in errors), errors)
 
@@ -2423,7 +2494,7 @@ class CheckPptxTests(unittest.TestCase):
         deck.slides._sldIdLst.remove(items[1])
         deck.slides._sldIdLst.insert(0, items[1])
         path = self.base / "reordered.pptx"
-        deck.save(path)
+        save(deck, path)
         errors, _, _ = self.errors_for(path)
         self.assertTrue(errors and all(error.startswith("第 1 頁") for error in errors), errors)
 
@@ -2440,7 +2511,7 @@ class CheckPptxTests(unittest.TestCase):
         for run in cell.text_frame.paragraphs[0].runs:
             run.font.name = "微軟正黑體"
         path = self.base / "table.pptx"
-        deck.save(path)
+        save(deck, path)
         errors, _, _ = self.errors_for(path)
         self.assertTrue(errors)
 
@@ -2459,13 +2530,36 @@ class CheckPptxTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
+    def test_notes_without_a_registered_master_is_an_error(self):
+        # python-pptx 寫了備註卻沒登記備註母片：PowerPoint 會自己補，Keynote 打不開
+        import subprocess
+        import sys as system
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        path = self.base / "notes.pptx"
+        deck.save(path)
+        self.assertFalse(any("備註母片" in error for error in check_pptx.check(path, None, None)[0]))
+        slide.notes_slide.notes_text_frame.text = "講稿"
+        deck.save(path)
+        self.assertTrue(any("備註母片" in error for error in check_pptx.check(path, None, None)[0]))
+        script = Path(check_pptx.__file__).with_name("register_notes.py")
+        for expected in ("已補上", "不需要改"):
+            done = subprocess.run([system.executable, str(script), str(path)], capture_output=True, text=True)
+            self.assertIn(expected, done.stdout, done.stderr)
+        self.assertFalse(any("備註母片" in error for error in check_pptx.check(path, None, None)[0]))
+        again = Presentation(str(path))
+        self.assertEqual(again.slides[0].notes_slide.notes_text_frame.text, "講稿")
+        order = [child.tag.rsplit("}", 1)[-1] for child in again.part._element]
+        self.assertEqual(order[:3], ["sldMasterIdLst", "notesMasterIdLst", "sldIdLst"])
+
     def test_template_text_in_notes_is_an_error(self):
         # 建議：用舊規格建的檔，備註裡還有「【填入】…」，或是範本講稿原句
         for notes in ("【填入】開場提示", "解釋與反例"):
             path = self.text_deck("微軟正黑體", "微軟正黑體")
             deck = Presentation(str(path))
             deck.slides[0].notes_slide.notes_text_frame.text = notes
-            deck.save(path)
+            save(deck, path)
             errors, _, _ = self.errors_for(path)
             self.assertTrue(any("講者備註還是範本文字" in error for error in errors), (notes, errors))
 
@@ -2475,7 +2569,7 @@ class CheckPptxTests(unittest.TestCase):
         cell = slide.shapes.add_table(2, 2, Inches(1), Inches(1), Inches(6), Inches(2)).table.cell(0, 0)
         cell.text = words
         path = self.base / "table-text.pptx"
-        deck.save(path)
+        save(deck, path)
         return path
 
     def test_template_text_in_table_cells_is_an_error(self):
@@ -2489,7 +2583,7 @@ class CheckPptxTests(unittest.TestCase):
         deck = Presentation(str(path))
         box = deck.slides[0].shapes.add_textbox(Inches(1), Inches(3), Inches(6), Inches(1))
         box.text_frame.text = "差別在哪裡？"
-        deck.save(path)
+        save(deck, path)
         errors, _, _ = self.errors_for(path)
         self.assertFalse(any("範本文字" in error for error in errors), errors)
 
@@ -2503,7 +2597,7 @@ class CheckPptxTests(unittest.TestCase):
             run.text = words
             run.font.name = "微軟正黑體"
         path = self.base / "runs.pptx"
-        deck.save(path)
+        save(deck, path)
         errors, _, _ = self.errors_for(path)
         self.assertTrue(any("3 處文字" in error for error in errors), errors)
 
@@ -2512,7 +2606,7 @@ class CheckPptxTests(unittest.TestCase):
         path = self.text_deck("微軟正黑體", "微軟正黑體")
         deck = Presentation(str(path))
         deck.slides[0].notes_slide.notes_text_frame.text = "開場提示\n先請學生猜植物從哪裡得到養分，再揭曉光合作用。"
-        deck.save(path)
+        save(deck, path)
         errors, _, _ = self.errors_for(path)
         self.assertFalse(any("範本文字" in error for error in errors), errors)
 

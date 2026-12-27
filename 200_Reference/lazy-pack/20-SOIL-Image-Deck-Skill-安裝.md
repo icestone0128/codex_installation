@@ -1820,8 +1820,22 @@ def keep_previous(output: Path) -> Path | None:
     return target
 
 
+def register_notes_master(prs) -> None:
+    """python-pptx 建了備註母片卻沒有在 presentation.xml 登記；PowerPoint 會自己補，Keynote 打不開。"""
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    from pptx.oxml import parse_xml
+    main = "http://schemas.openxmlformats.org/presentationml/2006/main"
+    part = prs.part
+    relation = next((rel.rId for rel in part.rels.values() if rel.reltype == RT.NOTES_MASTER), None)
+    if relation and part._element.find(f"{{{main}}}notesMasterIdLst") is None:
+        part._element.sldMasterIdLst.addnext(parse_xml(
+            f'<p:notesMasterIdLst xmlns:p="{main}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            f'<p:notesMasterId r:id="{relation}"/></p:notesMasterIdLst>'))
+
+
 def save_presentation(prs, output: Path) -> None:
     keep_previous(output)
+    register_notes_master(prs)
     prs.save(output)
 
 
@@ -3880,6 +3894,8 @@ class PackTests(DeckCase):
         self.assertEqual(len(slides), 3)
         self.assertIn("page_02_bad.png", text)
         self.assertEqual(slides[0].notes_slide.notes_text_frame.text, self.spec["slides"][0]["speaker_only"])
+        with zipfile.ZipFile(out) as archive:   # without it Keynote cannot open a deck that has notes
+            self.assertIn(b"notesMasterIdLst", archive.read("ppt/presentation.xml"))
 
     def test_baked_without_spec_uses_strict_names_only(self):
         Image.new("RGB", (192, 108)).save(self.images / "page_02_v1.png")

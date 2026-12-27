@@ -175,7 +175,7 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.7.6"
+  version: "0.7.7"
   last-updated: "2026-12-23"
 ---
 
@@ -2745,7 +2745,7 @@ h3 { font-size: 18px; margin: 20px 0 8px; }
 #start-form #player-input { width: 100%; }  /* 只撐滿暱稱欄；原本寫 #start-form input 會把單選鈕也撐滿一整列 */
 .picker { display: grid; gap: 8px; }
 .pick { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
-.pick input { min-height: 24px; width: 24px; height: 24px; }
+.pick input { flex: none; min-height: 24px; width: 24px; height: 24px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 /* 遊戲區：規則、即時預覽、回饋、盤面、按鈕集中在同一欄 */
@@ -11733,7 +11733,7 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 #start-form #player-input { width: 100%; }  /* 只撐滿暱稱欄；原本寫 #start-form input 會把單選鈕也撐滿一整列 */
 .picker { display: grid; gap: 8px; }
 .pick { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
-.pick input { min-height: 24px; width: 24px; height: 24px; }
+.pick input { flex: none; min-height: 24px; width: 24px; height: 24px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .row.end { justify-content: flex-end; margin-top: 12px; }
 

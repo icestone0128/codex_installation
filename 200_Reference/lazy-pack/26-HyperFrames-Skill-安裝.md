@@ -1248,7 +1248,7 @@ This skill is built from [heygen-com/hyperframes](https://github.com/heygen-com/
 Copyright 2026 HeyGen, Inc., licensed under the Apache License 2.0. The license text
 is in `LICENSE`. Lines and files marked 本機 are local changes or local additions.
 
-Source checked: upstream commit `492afc214` (2026-12-27; the file lists below were
+Source checked: upstream commit `be9beef10` (2026-12-27 evening, no change in this folder since `492afc214`; the file lists below were
 first taken at `4ea027eb2`, 2026-11-28, and each later check is logged under
 〈Local changes to current upstream files〉). Retired adapter pages were
 taken from the parent of upstream commit `688229314` (2026-10-21), the last commit that
@@ -1448,6 +1448,14 @@ from `runtimes.md`.
   Local files updated to match: `references/video-spec-handoff.md` (the density note) and
   `references/website/step-6-validate.md` (the Studio link is copied whole, with its `hf_key`). Upstream now runs `usage`
   only when the person asks, which is what this setup already did.
+- 2026-12-27 evening (upstream `be9beef10`, CLI 0.10.78): nothing to merge in this folder. Local lines updated from
+  changes elsewhere upstream, each measured that evening: `references/html-in-canvas-patterns.md` (upstream
+  `9b0d5334c` gave the registry blocks the marker the render browser reads; all 12 `html-in-canvas` items were
+  rendered as installed, 10 are fine, `filmed-screen` and `vfx-magnetic` still need the small fix written there;
+  `data-layout-ignore` on the captured layer clears `check`'s false errors), `references/motion.md` (a motion
+  sidecar works only beside the entry composition, so this file differs from upstream by that clause),
+  `references/format.md` (a CLI timeline edit does not retime tweens), `references/media-local.md` (the bundled
+  sound effects are under the Pixabay Content License, not CC0 or CC BY).
 
 ## Merged former local skills
 
@@ -1483,7 +1491,7 @@ more, and both A-level errors of that day's audit came from them, so they were r
 | `css-patterns.md` | short page: marker modes mapped to registry items | registry `marker-highlight`, `hw-*`, `strikethrough-replace` |
 | `typography.md` | short page: video type sizes, pairing, dark-ground compensation, OpenType for data; the Google Fonts query script dropped (still in upstream `3c7e2f364`) | `look.md`, `spec.md` BANNED line, `format.md`, `types/data.md` |
 | `transitions/catalog.md` (the 13 `transitions/css-*.md` pointers were moved to the Trash on 2026-11-29, at the user's request) | short page: category to registry `transitions-*` showcase block, porting gotchas | registry `transitions-*` blocks |
-| `html-in-canvas-patterns.md` | kept sections: run-time capture-marker detection, capture with `try/catch`, MP4 frame check, the WebGL upload fix for blocks that call `gl.texElementImage2D` (absent in Chrome 158; measured with `vfx-magnetic`); effect catalog replaced by a registry block table | registry `html-in-canvas` blocks, `docs/guides/html-in-canvas.mdx`, `docs/guides/vfx-chain.mdx` |
+| `html-in-canvas-patterns.md` | kept sections: run-time capture-marker detection, capture with `try/catch`, MP4 frame check, the WebGL upload fix for code that calls `gl.texElementImage2D` (absent in Chrome 158), which registry items still need a fix; effect catalog replaced by a registry block table | registry `html-in-canvas` blocks, `docs/guides/html-in-canvas.mdx`, `docs/guides/vfx-chain.mdx` |
 | `transitions.md` | kept sections: multi-scene animation rules, CSS and shader mixing, shader capture CSS rules with the html2canvas note | `motion.md`, `docs/packages/shader-transitions.mdx` |
 | `audio-reactive.md`, `dynamic-techniques.md` | kept sections, condensed: data format, sampling, gotchas; caption energy table and music captions | upstream `media-use` (not installed), registry `beat-*` and `caption-*` |
 | `motion-principles.md` | kept sections: a short checklist plus the measured "Load-Bearing GSAP Rules" unchanged | `motion.md` |
@@ -52887,7 +52895,7 @@ Studio's Detach audio writes a muted `<video>` and an `<audio>` of the same file
 
 ## Retiming a clip
 
-Studio's timeline retimes a clip's tweens for you; a hand edit of `data-start` or `data-duration` does it in the same edit. Media playback and everything in a scene's file already follow `data-start`: don't shift them. The clip's tweens are those on it, on an untimed element inside it or on an untimed wrapper around only it, helper calls included. Split a tween shared with another clip.
+Studio's timeline retimes a clip's tweens for you; a hand edit of `data-start` or `data-duration` does it in the same edit, and so does a CLI `timeline move`, `trim`, `split` or `delete`, which leaves the tweens where they were（本機，2026-12-27 實測）. Media playback and everything in a scene's file already follow `data-start`: don't shift them. The clip's tweens are those on it, on an untimed element inside it or on an untimed wrapper around only it, helper calls included. Split a tween shared with another clip.
 
 - Move (same length): shift the clip's tweens by the change in `data-start`, never below 0; leave a hiding `set` at 0. A timed clip inside this one, outside a scene's file, moves its own `data-start` and tweens too, and so do sounds timed to it.
 - Start trim (same end, shorter `data-duration`): move the entrance to the new start; leave tweens timed to the content. Add the trimmed seconds × `data-playback-rate` (a `rate` lane: next bullet) to `data-media-start` on media (and to `data-playback-start` if it has one), or to `data-playback-start` on a scene host, so the content is cut, not restarted.
@@ -53728,7 +53736,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/html-in-canvas-patterns.md" <
 
 ## 共用骨架（手寫時一律照這段）
 
-> 本機（2026-11-29 實測修正）：Chrome 把 html-in-canvas 的標記方式改了。155 以前是 canvas 加 `layoutsubtree`；157 起改成 canvas 加 `content="drawable"`、被擷取的直接子元素加 `drawable`，而且 canvas 上不再有 `layoutSubtree` 屬性。HyperFrames 的 render、snapshot、check 用的 chrome-headless-shell 已經是 157 以後的版本（用當天已發布的 CLI 實測：`drawElementImage` 存在、`"layoutSubtree" in canvas` 是 `false`）。舊範本只認 `layoutsubtree`，偵測會判成不支援，成片整段變成備援畫面，而且 lint、check 都不會報。所以標記一律由下面的偵測函式在執行時決定，不要在 HTML 裡寫死 `layoutsubtree`。上游 `packages/core/src/htmlInCanvas.ts` 用的是同一套判斷順序；上游 catalog 文件與部分 registry block 範例仍是舊寫法，照抄前先改。
+> 本機（2026-11-29 實測修正）：Chrome 把 html-in-canvas 的標記方式改了。155 以前是 canvas 加 `layoutsubtree`；157 起改成 canvas 加 `content="drawable"`、被擷取的直接子元素加 `drawable`，而且 canvas 上不再有 `layoutSubtree` 屬性。HyperFrames 的 render、snapshot、check 用的 chrome-headless-shell 已經是 157 以後的版本（用當天已發布的 CLI 實測：`drawElementImage` 存在、`"layoutSubtree" in canvas` 是 `false`）。舊範本只認 `layoutsubtree`，偵測會判成不支援，成片整段變成備援畫面，而且 lint、check 都不會報。所以標記一律由下面的偵測函式在執行時決定，不要在 HTML 裡寫死 `layoutsubtree`。上游 `packages/core/src/htmlInCanvas.ts` 用的是同一套判斷順序；上游的說明文件仍是舊寫法，照抄前先改；registry 的 block 大多在 2026-12-27 改好了，還沒改的見下面〈先從 registry 找現成的 block〉。
 
 ```html
 <!-- 1. Source HTML — content goes inside the capture canvas; the script below adds the right marker -->
@@ -53814,8 +53822,11 @@ tl.to(
 | 打字游標加色散 | `vfx-text-cursor` |
 
 - 想一次比較全部：`npx hyperframes catalog --tag html-in-canvas --json` 先看清單，再挑一個 `add`；不要整批裝進專案。
-- 這些 block 在上游仍寫死 `layoutsubtree` 並用 `"layoutSubtree" in canvas` 判斷（2026-11-29 查證），`add` 之後照上面的骨架換成執行時偵測，再 `snapshot` 確認第 2 格起有擷取到內容（同一提醒也在 `hyperframes-registry` 技能）。
-- 直接把元素傳給 WebGL 的 block（`vfx-magnetic` 呼叫 `gl.texElementImage2D`）光換標記不夠：2026-11-29 實測 render 用的 Chrome 158 在 WebGL 上只剩 `texElementSubImage2D`，換完標記後 check 報 `page_error: gl.texElementImage2D is not a function`；不換則 lint、check 全過、畫面整段黑。可行的改法是照上面的骨架另放一張 2D 擷取 canvas 包住內容，每格 `drawElementImage` 後用 `gl.texImage2D(..., capCanvas)` 上傳，上傳前設 `gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)`（不設的話半透明的卡片會變成實心白）。這樣改過的 `vfx-magnetic` 實際 render，畫面有擷取內容與扭曲。
+- 2026-12-27 起上游的 block 已同時寫新舊兩種標記，`add` 之後不用再改標記。當天把 `html-in-canvas` 標籤下的 12 個項目逐一裝好、原樣 render 成 MP4 抽格看，10 個直接正常，另外 2 個要先改（專案裡以前裝的舊版 block 仍要照上面的骨架換標記，或重新 `add` 一次再搬回自己的修改）：
+  - `filmed-screen`（元件）：仍只寫 `layoutsubtree`，成片整段空白而 `render` 照樣回 0；`check` 會報 `console_error`（`requires the canvas to have the content=drawable attribute`）。在 `<canvas>` 加 `content="drawable"`、在它的第一個子元素加 `drawable`，就正常。
+  - `vfx-magnetic`：畫面與扭曲都有，但半透明的卡片變成實心白、卡片上的字看不見。在它的 `gl.texImage2D(…, source)` 前加一行 `gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);`，就正常。
+- `check` 對這類 block 會誤報：被擷取的原始內容藏在輸出畫面底下，會報 `text_occluded`、`canvas_covered`、`contrast_aa_failure` 並以 1 結束。在有 `drawable` 的那一層加 `data-layout-ignore` 就不再報（2026-12-27 在 `vfx-magnetic`、`vfx-portal`、`vfx-shatter` 實測）；那一層的字從此沒有工具檢查，重疊、對比與字級都要自己抽格看。
+- 自己寫、或專案裡的舊 block 直接把元素傳給 WebGL（`gl.texElementImage2D`）時，光換標記不夠：render 用的 Chrome 158 在 WebGL 上只剩 `texElementSubImage2D`，會報 `gl.texElementImage2D is not a function`（2026-11-29 實測）。照上面的骨架另放一張 2D 擷取 canvas 包住內容，每格 `drawElementImage` 後用 `gl.texImage2D(..., capCanvas)` 上傳，上傳前一樣要設 `UNPACK_PREMULTIPLY_ALPHA_WEBGL`。
 - 用 runtime 的 `data-vfx-chain`（`.hf-vfx-src` 擷取 canvas）時不用手改：runtime 會自己換成新標記（上游 `packages/core/src/runtime/vfx.ts` 的 `adoptCaptureForm`）。`.hf-vfx-in` 要給明確的寬高，用 `inset:0` 會縮成 0×0、擷取成功卻什麼都沒畫。
 
 ## registry 沒有的效果
@@ -54196,7 +54207,7 @@ Local and free (u2net, Apache-2.0; the first run downloads the model). Full guid
 - Beat grid: `npx hyperframes beats --json` reads the local music track in `index.html` (marked `data-timeline-role="music"`, or an id with music, bgm or soundtrack as a whole word: `bg-music` counts, `bgm_track` and `music1` do not; an unmuted `<video data-has-audio="true">` marked the same way counts too) and writes `beats/<path>.json`, which Studio shows as its beat grid; the times are under `beats[].time` in that file, and this `--json` prints only the count, bpm and path (`beats <music file> --json` prints them as `beatTimes` and writes nothing). A beat time is seconds into the music file, not scene time: it moves with where and how fast the music clip plays and with every host above the scene; the full conversion is in `hyperframes-cli/references/beats.md`.
 - Where sounds land and how loud: `npx hyperframes audio <file> --json` (onsets, moments, loudness, silence). Keep the default `--quality local`; `--quality best` uploads to HeyGen and may bill.
 - Fades, gain, ducking lanes, effect chains and buses on placed tracks: [mixing.md](mixing.md).
-- Sound effects: the bundled set in this skill's `assets/sfx/` (`manifest.json`, `CREDITS.md`; copy the files you use into the project's `assets/`), then `media-asset-kit` (CC0 Freesound library, `media_kit.py sfx`). Never HeyGen's catalog or Openverse downloads without a `video-tool-evaluation` row.
+- Sound effects: the bundled set in this skill's `assets/sfx/` (`manifest.json`, `CREDITS.md`; Pixabay Content License, so not for a project that asks for CC0 or CC BY only; copy the files you use into the project's `assets/`), then `media-asset-kit` (CC0 Freesound library, `media_kit.py sfx`). Never HeyGen's catalog or Openverse downloads without a `video-tool-evaluation` row.
 - Music: the person's own track first. Otherwise ask, or use a route the evaluation selected (for example `media-asset-kit`'s local Music 3 score on a capable Mac); with none, deliver silent and say how to add one ([sound.md](sound.md)).
 
 ## Audio-reactive data
@@ -54453,7 +54464,7 @@ The whole-film pass (beat sheet, cuts, phone width, the craft warnings) is `revi
 - `npx hyperframes keyframes --shot motion.png --selector '#id'` draws the real element's samples over time with its path (9 samples; `--samples N`). `--layout strip` for motion in place, `--from`/`--to` for one stretch, `--angle iso|top|side|'yaw,pitch'` for 3D, `--ghost` for a `<canvas>`.
 - `npx hyperframes snapshot --range 2,4 --frames 8` samples one stretch; `--composition <id>` samples one scene; `--at <t,…>` exact instants; `--zoom '#id'` a sharp crop; `--angle iso` depth and overlap.
 - Against a reference video: `snapshot --at <t,…> --against ref.mp4` writes a side-by-side sheet.
-- Assert intent instead of eyeballing it: a `<name>.motion.json` next to the composition makes `check` verify it on the seeked timeline, as errors (`motion_appears_late`, `motion_out_of_order`, `motion_off_frame`, `motion_frozen`):
+- Assert intent instead of eyeballing it: a `<name>.motion.json` next to the entry composition (`index.html`; 本機: one beside a sub-composition is not evaluated, only reported as `motion_spec_ignored`) makes `check` verify it on the seeked timeline, as errors (`motion_appears_late`, `motion_out_of_order`, `motion_off_frame`, `motion_frozen`):
 
 ```json
 {
@@ -64467,7 +64478,7 @@ Everything in this skill except the lines marked 本機 comes from
 `skills/hyperframes-cli/`, Copyright 2026 HeyGen, Inc., licensed under the Apache
 License 2.0. The license text is in `LICENSE`.
 
-Source checked: upstream commit `492afc214` (2026-12-27; first taken at `4ea027eb2`,
+Source checked: upstream commit `be9beef10` (2026-12-27 evening; `492afc214` that morning; first taken at `4ea027eb2`,
 2026-11-28, later checks listed below). CLI help and source checked against the published
 release the launcher resolved on 2026-12-20.
 
@@ -64567,10 +64578,18 @@ release the launcher resolved on 2026-12-20.
   `--allow` covers all three; telemetry text). `references/feedback.md` stays local and now says who can
   read a comment. Local additions, measured that day in scratch projects: the `render --background`
   launcher returns 0 after 3 seconds even when the render fails later, so the log and the output file
-  decide; the Studio address without its `hf_key` answers 401; `timeline trim --start` in that day's release moves or
-  shortens the clip without advancing its media, so `SKILL.md` gives `timeline delete` with a range instead
-  (upstream `fc57e1554` fixes it in a later release: drop the note once it is out). Not taken: the reworded launcher line in
+  decide; the Studio address without its `hf_key` answers 401; `timeline trim --start` in the release of that
+  morning (0.10.75) moved or shortened the clip without advancing its media (fixed since, see the next entry). Not taken: the reworded launcher line in
   the five `SKILL.md` files (upstream packages each skill alone; here the relative link resolves).
+- 2026-12-27 evening (upstream `be9beef10`, CLI 0.10.78): `references/lint-validate-inspect.md` is upstream's
+  file unchanged (`text_below_floor` gives one finding per rendered size with each element's file; a
+  `*.motion.json` beside a sub-composition is reported as `motion_spec_ignored`, not evaluated). Upstream
+  `fc57e1554` is released (0.10.76 on), so `SKILL.md`〈Edit the timeline〉now teaches `trim --start` for cutting a
+  head and keeps `timeline delete` with a range only for projects pinned to 0.10.75 or older. Measured on a clip whose
+  frames and tones name their source second: plan and applied result matched, and the render's frames and sound
+  lined up after a head cut, a head and tail cut, two cuts in a row, a second clip on the same track, a 2x clip, a
+  volume lane, a clip inside a scene file and a scene host. The same runs gave a second 本機 bullet: the CLI's timeline
+  edits leave GSAP tweens and `data-link` partners untouched (a `delete` at the head drops the tweens).
 
 ## Added from a retired local skill
 
@@ -64649,7 +64668,8 @@ These are the edits Studio itself makes, so the result stays in Studio's shape.
 
 - `timeline --json` lists clips with absolute `absStart`/`absEnd`, owning `file` and the `#id` ref the edit commands take (`timeline ids` stamps missing ids).
 - `timeline move|trim|split|set|duplicate|delete <ref> … --plan --json` previews one edit; run it again without `--plan`. `--start`, `--end`, `--duration` set one edge or the length.
-- 本機 (2026-12-27, measured on that day's release): `trim --start` does not cut a clip's head. Alone it moves the whole clip later, and with `--end` it shortens the slot; either way the media still plays from its old in-point, with `ok: true`. To drop the first second use `timeline delete <ref> --start <clip start> --end <new start>`: what is left keeps its place and gets the right `data-media-start`, under a new id (`#take` became `#take-2`, so repoint tweens and links). Upstream fixed `trim --start` on 2026-12-26 for a later release; `--plan --json` shows which one you have (`mediaStart` in `after`).
+- 本機 (2026-12-27, measured with CLI 0.10.78): `trim --start` cuts the clip's head. The end stays where it was and the in-point moves with the cut (`data-media-start`; `data-playback-start` on a scene host), playback rate and the clip's own automation included. The head leaves a gap: to close it, `timeline move <ref> <old start>`, then move the later clips. A start before the media's first frame is refused; use `move` to shift a clip. This works from release 0.10.76 on. Up to 0.10.75 the same command slid the whole clip later (with `--end`, shortened it) and played it from its old in-point with `ok: true`; a project pinned that low uses `timeline delete <ref> --start <clip start> --end <new start>`, which leaves the rest under a new id.
+- 本機 (2026-12-27, measured): unlike Studio, these commands leave GSAP tweens and linked clips alone, and `lint` and `check` did not report a lost exit. After `move` or `trim` a clip's entrance still runs at its old time, and an exit past its new end never plays; after `split`, or a `delete` in the middle, every tween stays on the first part; a `delete` at the head removes the clip's tweens. Retime them by hand in the same edit (`../hyperframes/references/format.md`〈Retiming a clip〉) and snapshot both edges. Run the same edit on every member of a `data-link` pair; `lint` warns `linked_clips_out_of_sync` until they match.
 - 本機 (2026-12-19, measured): times are in seconds of the composition the clip sits in. For a clip inside a Scene file that is film time minus the host's `data-start`, capped at the host's `data-duration`; `--plan --json` shows the resulting `absStart` in film time.
 - An edit is refused when the clip would overlap a neighbour (`--overwrite`, or move the neighbour first) or end past its composition: raise the root's `data-duration` first. No command changes `data-duration`.
 - Several edits at once: a JSON file such as `[{"verb": "move", "ref": "#outro", "time": "9"}]`, then `timeline apply plan.json --json`. Each run prints a `receipt`; save it and `timeline undo receipt.json` reverts it.
@@ -65568,7 +65588,7 @@ Run it as `npx hyperframes check`, never through `npm run`: a tool timeout's SIG
 - **Craft**: warnings only, even under `--strict` (a film may break one on purpose), measured on an 8 fps sweep of the whole film and skipped under `--range`. Each message names the fix and the reference to read.
   - `line_unread`: a reading-size line (≥ 30 px tall at 1080) on screen under its floor: 0.4 s for 1–2 words, otherwise ¾ of 0.5 s + 0.3 s a word (3 words 1.05 s, 6 words 1.73 s); the film's last line needs 2 s. Edges are re-measured to ~0.01 s. Captions-track text and `data-layout-ignore` are exempt.
   - `dead_stretch`: more than 3 s where the `keepsMoving` classifier sees nothing change. The final 3 s and any time a `data-hold` element is on screen are exempt; it stays quiet when `sweep_static` fires or a whole-composition `keepsMoving` assertion sets the limit.
-  - `text_below_floor`: text under 2.6% of the frame's short side (28 px on 1080) held 0.5 s or more, one finding per file listing every element.
+  - `text_below_floor`: text under 2.6% of the frame's short side (28 px on 1080) held 0.5 s or more, one finding per rendered size listing every element and its file.
   - `first_frame_empty`: frame 0 paints nothing but the background (no text, image, video, canvas or svg), or an opaque element covers every other clip and the message names it; it is the thumbnail on social players.
   - `film_silent`: a film over 15 s with no unmuted `<audio>` or audible `<video>`.
   - `blank_span`: nothing visible for 0.5 s or more between two hard cuts, with its time range. A blank that opens or ends the film, sits beside a fade, or shows a card, a cover or content moved off the canvas is exempt.
@@ -65611,7 +65631,7 @@ npx hyperframes check --frame-check     # media (img/svg/video/canvas) out-of-fr
 
 `check` verifies **motion intent** against the same seeked timeline the renderer uses — the closest automated proxy for "render the MP4 and watch it". It catches render-vs-preview bugs layout sampling can't: an entrance reveal the seek lands past, a broken stagger order, an element drifting off-frame mid-tween, a frozen shot.
 
-Drop a `*.motion.json` sidecar next to the composition (matching the html basename when several compositions share a dir). `check` discovers it automatically — no flag, no authoring-framework changes. With no sidecar, `check` behaves exactly as before.
+Drop a `*.motion.json` sidecar next to the entry composition (`index.html`). When several compositions share the project root, the basename picks the matching composition. `check` discovers it automatically — no flag, no authoring-framework changes. Sidecars next to sub-compositions are currently reported as ignored warnings rather than evaluated, because selectors and assertion times are root-timeline relative; keep those assertions in the entry composition's sidecar. With no sidecar, `check` behaves exactly as before.
 
 ```json
 {
@@ -66392,7 +66412,7 @@ Everything in this skill except the lines marked 本機 comes from
 `skills/hyperframes-registry/`, Copyright 2026 HeyGen, Inc., licensed under the
 Apache License 2.0. The license text is in `LICENSE`.
 
-Source checked: upstream commit `492afc214` (2026-12-27; first taken at `4ea027eb2`,
+Source checked: upstream commit `be9beef10` (2026-12-27 evening, no change in this folder since `492afc214`; first taken at `4ea027eb2`,
 2026-11-28, later checks listed below).
 
 ## Local changes
@@ -66428,6 +66448,10 @@ Source checked: upstream commit `492afc214` (2026-12-27; first taken at `4ea027e
   `catalog --human-friendly` picker is noted to copy to the clipboard with no way to stop it.
 - 2026-12-20: upstream `b539e5b8d` keeps the caption starter's first group on screen through its
   final word (`references/templates.md`, group end 1.3 → 1.5 s); taken unchanged.
+- 2026-12-27 evening (local, measured with CLI 0.10.78): the html-in-canvas note in `SKILL.md` is rewritten. Upstream
+  `9b0d5334c` fixed the capture marker in the registry blocks, so they work as installed; only `filmed-screen` and
+  `vfx-magnetic` still need the fix in `hyperframes/references/html-in-canvas-patterns.md`. This replaces the
+  2026-11-29 entry above.
 
 ## Merged local skill
 
@@ -66499,7 +66523,7 @@ Tiers, `dropped` and `unindexed`, stale indexes, offline behaviour: `references/
 - An item keeps its own variables; set them for one mount with `data-variable-values` on its host, and point its colour and font variables at your brand's. `add <name> --no-clipboard --vars '{"title":"…"}'` depends on the type（本機，2026-12-19 實測）: for a block it only adds that `data-variable-values` to the snippet it prints, and the installed file keeps its defaults; for a component, mounted ones such as `oversized-cursor` included, it rewrites the defaults in the installed file's `data-composition-variables` and the snippet carries none, so every mount of that file changes. To change one mount of a component, write `data-variable-values` on that host yourself.
 - Beat-synced blocks take hit times from the music's beats（本機，2026-12-19 實測）: `npx hyperframes beats <music file> --json` prints them as `beatTimes`. Run on the project (music `<audio>` in `index.html`), `beats --json` prints only the count, bpm and the path of `beats/<src>.json`, whose `beats[].time` holds the times. Both are seconds in the music file, not the block's own time: they move with where and how fast the music clip plays and with the mount and every host above it; the full conversion is in `hyperframes-cli` → `references/beats.md`.
 - Install paths come from `hyperframes.json` (`references/install-locations.md`).
-- html-in-canvas 效果元件（本機，2026-11-29 查證）：`vfx-portal`、`vfx-shatter`、`vfx-magnetic` 這類 block 在上游仍寫死 canvas 的 `layoutsubtree`，並用 `"layoutSubtree" in canvas` 判斷支不支援。HyperFrames render 用的 Chrome 已是 157 以後（改成 `content="drawable"`），照原樣用會整段落到備援畫面，lint、check 都不報。`add` 之後先把標記換成 `hyperframes/references/html-in-canvas-patterns.md` 的執行時偵測寫法，再 `snapshot` 確認第 2 格起看得到擷取的內容。`vfx-magnetic` 另外用了 Chrome 158 已沒有的 `gl.texElementImage2D`，要改成 2D 擷取 canvas 再上傳貼圖，做法在同一份參考檔。
+- html-in-canvas 效果元件（本機，2026-12-27 實測）：上游已把 `vfx-portal`、`vfx-shatter`、`vfx-liquid-glass` 這類 block 改成新版 Chrome 認得的標記，`add` 之後原樣就能用。還要自己改的有兩個：`filmed-screen` 沒改標記，成片整段空白；`vfx-magnetic` 的半透明卡片會變成實心白。各改一兩處就好，做法、`check` 對這類 block 的誤報與專案裡舊版 block 的處理，都在 `hyperframes/references/html-in-canvas-patterns.md`〈先從 registry 找現成的 block〉。交付前從 render 出來的 MP4 抽效果中段的格子看。
 - Examples are not registry items（本機）: start one with `npx hyperframes init <dir> --skip-skills --example <name>` (`hyperframes-cli`).
 
 ## Contributing
@@ -68379,8 +68403,8 @@ Everything in this skill except the lines marked 本機 comes from
 Apache License 2.0. The license text is in `LICENSE`. The test-corpus fixtures under
 `assets/test-corpus/` are part of that folder.
 
-Source checked: upstream commit `492afc214` (2026-12-27; first taken at `4ea027eb2`,
-2026-11-28; no change in this folder since `529233546`).
+Source checked: upstream commit `be9beef10` (2026-12-27; first taken at `4ea027eb2`,
+2026-11-28; no change in this folder since `492afc214`).
 
 ## Local changes
 
@@ -73576,7 +73600,7 @@ Copyright 2026 HeyGen, Inc., licensed under the Apache License 2.0. The license 
 is in `LICENSE` (the repository's root license file). Lines and files marked 本機 are
 local changes or local additions.
 
-Source checked: upstream commit `492afc214ed9245d86db3305f7c5a0e22f7b63ff` (2026-12-27; the only change since `e22c576fc` was the wording of the launcher line, not used here),
+Source checked: upstream commit `be9beef10b0783b0363ad36a9290c1f4cc3f8f56` (2026-12-27; the only change since `e22c576fc` was the wording of the launcher line, not used here),
 folder `skills/community/agent-wrapped/`, upstream skill version `3.0.0` (its
 `metadata.version`; `scripts/build.mjs` still prints and embeds that template version).
 This local package starts at `0.1.0`. The last upstream commits touching the folder were
