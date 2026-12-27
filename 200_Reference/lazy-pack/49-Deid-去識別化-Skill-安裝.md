@@ -143,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.8"
+  version: "0.8.9"
   last-updated: 2026-12-27
 ---
 
@@ -201,12 +201,14 @@ metadata:
 
 第 3 步也不抓的（為了不一直誤報）：Excel 把手機存成數字、掉了開頭的 0（`912345678`），以及分成四段的號碼（`09-12-345-678`，和日期時間分不開）；有這類欄位時請使用者本人看一眼。反過來，小數點後剛好 10 位又是 09 開頭的數字（`3.0912345678`）和清單編號後的手機長得一樣，會被報出來，請使用者確認是不是號碼。
 
-圖片與掃描 PDF 目前已知會漏（2026-12-27 用合成圖實測；這些情形報告**不會**提醒，還會寫「沒有需要你確認的項目」）：
+圖片與掃描 PDF（2026-12-27 起）：看得到有字、但讀不出來或沒把握讀對的那一行，圖片整行塗黑、掃描 PDF 整行不寫進乾淨版；只少了單獨一個符號（`☑ 已繳交` 的 ☑）時只塗那個符號。報告第二段寫第幾行（從上往下數；圖歪了或側放時照字轉正以後數），不寫內容。塗黑後的複查用同一套判斷。0.8.8 以前的程式會把韓文、泰文、阿拉伯文、俄文等外文姓名原樣留在乾淨版上，很長或很寬的截圖也會漏號碼，報告還寫「沒有需要你確認的項目」；用舊版處理過這類圖片的，請使用者再看一遍。合成圖實測 826 個外文姓名或單字，仍看得到的從約九成（740 個）減少到 40 個；另外 775 張各種版型、11,652 筆號碼與信箱，漏掉的從 949 筆減少到 74 筆，沒有一筆是舊版有塗、新版反而露出的。
 
-- 外文姓名：韓文、泰文、阿拉伯文、希伯來文、俄文等，辨識模型不認得，會原樣留在乾淨版（826 個留下 740 個）。
-- 很長或很寬的截圖：字會先被縮小再讀，身分證、手機、Email 讀錯一碼就遮不到（1080×16000 的聊天截圖，55 筆留下 51 筆）；只截一行字的小圖偶爾也會漏（200 張留下 12 個）。
-
-所以圖片一律這樣做：有外文姓名的先請使用者自己塗掉；長截圖、整個螢幕的截圖先裁成一張張手機螢幕大小再處理；處理完、交給 AI 之前，請使用者本人把乾淨版的圖從頭看一遍。只有一般大小、中英文的圖片可以照平常流程。修正版做到一半，三輪審查都還找到新的漏遮，所以沒有發布。
+- 仍抓不到：外文被讀成長得很像的漢字、英文或數字，而且信心很高（單獨一個韓文字「김」讀成「召」、希伯來文 `דוד` 讀成 `TIT`）；工具讀得懂但不認得是人名的外文（日文假名、越南文姓名，請加進名冊）；太淡、太模糊，連哪裡有字都沒偵測到的。圖上可能有外文姓名時，讀乾淨版之前請使用者本人先看過圖片。
+- 會多塗：`✓`、數學式的 x、y、孤立的 `○` `□`，偶爾一行一般文字。沒有個資的一般頁面 336 行，多塗從 1 行增加到 13 行；模糊、低畫質的 1,648 行，從 3 行增加到 112 行；字越小越多。照片紋理、大頭貼、彩色標籤也可能被塗掉一塊；號碼剛好湊成完整電話的數字（例如 `0459 5257 12`）也會。
+- 斷成上下兩行的信箱仍常常會漏（號碼大多接得起來）；拆開的 `.me` 這類信箱、旁邊又沒寫「信箱」時也會漏。
+- 名冊以外的中文人名靠前後文猜，圖片上的名單、表格特別容易漏（合成名單 204 個留下 20 個，舊版相同）：先建名冊。直著寫、一個數字佔一格的號碼常常讀不到。
+- 會拒絕輸出：字太小讀不準（`IMAGE_TEXT_TOO_SMALL`，約 9 像素以下）、塗了四輪還有讀不出來的字（`IMAGE_UNREADABLE`）、多頁 TIFF 或動態圖（`IMAGE_MULTI_PAGE`）。很長、很寬的截圖會自動分段讀，不必先裁；窄長的截圖（例如 480×9000）要跑半分鐘左右。
+- 報告第二段寫「有第一次沒讀到、塗黑以後再檢查才找到的個資」或「又認出像人名的字」時，代表這張圖可能還有漏的：請使用者把乾淨版的圖從頭看一遍再交出去（以前的版本遇到這種圖會整份拒絕）。
 
 還原的限制：同一個值有幾種寫法時共用一個代號，還原時一律換回「第一次出現的那種寫法」（號碼、名字本身不變，只是格式統一）；斷行的名字還原成完整名字，後面接原本的換行。每個值只用一種寫法、名字沒有斷行時，還原逐字一致。
 
@@ -235,7 +237,7 @@ metadata:
    結束碼 0（每個檔都檢查過、沒命中）才往下；1 代表還有工具漏抓的個資，照停止條件處理；3 代表檢查過的沒命中，但有東西沒檢查：整份沒檢查的檔（圖片、PDF、rtf、doc、xls 等）印 `SKIPPED`，Word／Excel／PowerPoint 裡的圖片、縮圖、內嵌物件與認不得的零件（例如 `word/activeX/*.bin`）印 `PARTIAL` 和 `UNCHECKED_PART file=… part=…`，最後都算進 `UNCHECKED=n`：那幾份（或那幾個零件）不算通過，先請使用者本人看過，確認沒問題才讀。`UNCHECKED_PART` 的圖片是「圖裡面的內容」沒人看過（照片、截圖上的字、掃描的名單）；圖片的替代文字（`descr`）另外會檢查，但只有文字、不等於看過圖。印表機設定、字型與空的簽章標記不算零件。html、xml 會去掉標籤後檢查（註解、CDATA、script、屬性值也看）。每個檔最多印 200 行 `RESIDUAL`，`CHECKED … hits=n` 與 `RESIDUAL_TOTAL` 是完整數量。同時有多種情況時，結束碼依 2、1、3、0 的順序取最前面的。
 
    名冊要和第 2 步用的同一份：第 2 步加了 `--roster` 就給同一個路徑。沒加時這支會照工具的順序自己找（乾淨版旁、再來 `~/.deid/data`），印 `ROSTER=…（自動…）` 或 `NO_ROSTER`。乾淨版不在原檔旁（用了 `-o` 或輸出位置）而第 2 步印了「找到名冊」時，先用 `test -f` 看第一個輸入檔旁有沒有 `名冊.txt`／`roster.txt`（不要打開）：有就加 `--roster` 指過去；沒有就是 `~/.deid/data` 那份，這支會自己找到。
-4. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。表格的報告最後有一行「表格提醒」（部門、職稱、年齡、地區這類欄位沒動），也要轉告；第二段寫「第 N 列看起來也是表頭」時（表頭上面有標題、從中間開始或分成兩層，2026-12-21 起），請使用者確認列出的那幾欄真的是名字或聯絡資料。
+4. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。圖片與掃描 PDF 寫「讀不出來…第 N 行」時，請他對照原圖看那幾行：確認塗掉的是不是需要的內容，也看有沒有外文姓名還留在圖上。表格的報告最後有一行「表格提醒」（部門、職稱、年齡、地區這類欄位沒動），也要轉告；第二段寫「第 N 列看起來也是表頭」時（表頭上面有標題、從中間開始或分成兩層，2026-12-21 起），請使用者確認列出的那幾欄真的是名字或聯絡資料。
 5. 之後只用乾淨版做後續分析。
 
 ## 可還原流程（整理完要換回真名）
@@ -261,7 +263,7 @@ metadata:
 
 ## 停止條件
 
-- 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格姓名欄填了學號、「已離職」這類不是名字的值，又夾在別格的句子裡時也會拒絕（2026-12-21 起），訊息會列出格子位置：照訊息的三種情況轉告，其實是人名就補名冊，是學號這類要遮的資料就請使用者連別格那幾處一起改，不要只叫他清空姓名欄。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
+- 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`IMAGE_TEXT_TOO_SMALL` 與 `IMAGE_UNREADABLE` 圖上的字太小或太糊（請使用者裁成幾張或重新截大一點，補名冊沒有用）、`IMAGE_MULTI_PAGE` 一個圖檔有好幾頁、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格姓名欄填了學號、「已離職」這類不是名字的值，又夾在別格的句子裡時也會拒絕（2026-12-21 起），訊息會列出格子位置：照訊息的三種情況轉告，其實是人名就補名冊，是學號這類要遮的資料就請使用者連別格那幾處一起改，不要只叫他清空姓名欄。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
 - 一次處理多個檔時，同一批共用一份對照表（2026-12-19 起）：某個值在任何一個檔被認成個資，其他文字類檔（不含圖片）裡逐字相同的那一串也會換成同一個代號，列在那個檔報告的「請你看一眼」；後面的檔才認出的值，會讓前面的檔「重新處理」。人名、地址這類值要先像該類別才會往別的檔推（「同上」「不詳」「已離職」不推，那些檔照舊由閘門拒絕）。看到「請不要使用這個檔案」，或之前中斷留下的 `….deid-pending` 暫存檔提醒時，原樣轉告使用者，Agent 不打開也不刪那些檔；工具不會自動刪。`CANNOT_WRITE` 是結果寫不進輸出資料夾（檔案開在別的程式、資料夾唯讀）。細節見 `assets/deid-installer/USAGE.md`。
 - `check_residual.py` 結束碼 1：不要讀那份乾淨版，把印出的檔名、位置、種類轉告使用者，請他本人在乾淨版改掉（或補名冊後重跑），改完再跑一次檢查。位置：純文字是 `line=` 第幾行；Office 檔是 `part=` 哪個部分加 `para=` 該部分的第幾段（工作表是有資料的第幾列，`xl/sharedStrings.xml` 是第幾個共用字串）；Excel 的命中在儲存格裡時，前面另有 `sheet=第幾張工作表（由左數，隱藏的也算） cell=儲存格`，同一字串用在好幾格時列第一格。結束碼 3：沒檢查到的檔案（`SKIPPED`）或部分（`UNCHECKED_PART`）要使用者本人看過才讀，不要當成通過。結束碼 2：檔名不是 `_去識別化` 乾淨版（可能拿到原檔、對照表或還原版）、名冊路徑錯或給了空值（`REFUSED=ROSTER_EMPTY`）、`REFUSED=ENCODING`（也包含沒有 BOM 的 UTF-16）（不是 UTF-8 也不是 Big5，請使用者另存成 UTF-8）或 `REFUSED=UNREADABLE`（Office 檔壞了，請重新產生乾淨版）；改用正確的檔案，不要改成直接讀。
 - 工具沒安裝且使用者不同意安裝：停下來說明，不要改用 Agent 自己遮（那等於先把原文送出去）。
@@ -425,7 +427,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 | 表格 | Excel（xlsx、xls）、csv | `.xls` 會直接讀取，輸出成 `.xlsx` |
 | 文件與簡報 | Word（docx、doc）、PowerPoint（pptx、ppt） | 保留原本的格式輸出 |
 | PDF | pdf | 掃描版 PDF 會輸出成文字檔 |
-| 圖片 | png、jpg | 只認得印刷字 |
+| 圖片 | png、jpg | 只認得印刷字；多頁 TIFF、動態圖不處理 |
 | 純文字 | txt、md，以及 log、json、xml、html、yaml、ini、srt、vtt 這類檔案 | |
 
 **Word 與 PowerPoint**：會**照原格式**輸出，docx 出來還是 docx，pptx 出來還是 pptx。內文、表格、文字方塊、頁首頁尾、註腳、批註和 PPT 的備忘稿都會處理；檔案資訊裡的作者、最後修改者，以及第一頁的縮圖會被清掉。圖片裡面的文字不會處理，報告會提醒你這一點。
@@ -496,9 +498,14 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 
 ## 這個工具做不到的事（請務必讀完）
 
-- **手寫字或模糊不清的字**：圖片只處理印刷體。OCR 讀不出來的字，工具根本看不到，自然也遮不到；沒把握讀對的那幾行，會整行塗黑。
+- **手寫字或模糊不清的字**：圖片只處理印刷體。工具完全沒發現那裡有字時，自然也遮不到；發現有字、但讀不出來或沒把握讀對的那幾行，會整行塗黑（掃描的 PDF 是那一行不寫進乾淨版），報告第二段會寫是第幾行，請你對照原圖看一眼。只少了單獨一個符號（例如「☑ 已繳交」的 ☑）時，只塗那個符號。
+- **字很小的圖**：字小到讀不準時（大約 9 像素以下），號碼讀錯一個字就認不出是個資，所以整張不輸出，請裁成幾張或截大一點再試。12 像素左右的小字讀得出來，但會多塗一些行。很長、很寬的截圖會自動分段讀，不必自己裁。
+- **圖上斷成兩行的信箱**：常常會漏，請自己看一眼（斷成兩行的號碼大多接得起來）。
+- **直書的號碼**：直著寫、一個數字佔一格的電話或證號，常常讀不到，或只塗到一部分，請自己檢查。
+- **一個檔案裡有好幾頁的圖**（多頁 TIFF、動態圖）：不處理，請另存成 PDF，或一頁存一張。
+- **圖片上的外文姓名**：韓文、泰文、阿拉伯文、俄文這類外文，工具大多不認得，看得出來的會整行塗黑；但有的會被讀成長得很像的漢字、英文或數字，就會留在圖上（掃描的 PDF 是留在文字裡）。圖上有外文姓名時，交出去前請自己再看一遍。
 - **光靠描述就猜得出是誰的句子**：例如「住在里長家隔壁那位」，工具不會去動。交出去之前要不要改寫，由你判斷。
-- **名冊以外的人名**：只能靠補抓，可能漏掉，也可能猜錯。英文姓名（例如 Brent Ko）只認得「常見英文名＋姓氏」這種組合，單獨一個英文名抓不到。有名冊就用名冊。
+- **名冊以外的人名**：只能靠補抓，可能漏掉，也可能猜錯；圖片上的名單、表格特別容易漏，請先建好名冊。英文姓名（例如 Brent Ko）只認得「常見英文名＋姓氏」這種組合，單獨一個英文名抓不到。有名冊就用名冊。
 - **兩個字的名字**：名冊裡有「李安」時，文中的「李安娜」會被切成「[人名A]娜」。名字請盡量填全名。
 - **檔名**：工具不會更改檔名。如果檔名就是某個人的名字，記得自己改掉。
 - **表格裡的其他欄位**：「姓名」欄會換成代號，同一個名字出現在別的欄位也會一併換掉；但部門、職稱、年齡、地區這些欄位不會動。如果把這幾欄合起來就認得出是誰，交出去前請自己刪除，或改得粗略一些（例如把年齡改成區間）。報告最後也會提醒這件事。
@@ -512,6 +519,9 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 
 **Q：圖片顯示「讀不到任何文字」。**
 可能是手寫字、字太小，或圖上本來就沒有字。把圖片放大或重新截得清楚一點再試；還是不行，就自己用小畫家塗掉。
+
+**Q：圖片顯示「字太小，工具讀不準」或「一直有工具讀不出來的字」。**
+把圖裁成幾張分開處理，或用原始尺寸重新截圖、掃描，讓字大一點、清楚一點再試。這不是名冊的問題，補名冊沒有用。
 
 **Q：圖片顯示「圖片辨識沒有裝成功」。**
 文字檔和表格檔都不受影響。需要處理圖片時，先連上網路，再重新執行一次安裝程式，它會再試著安裝一次。
@@ -615,7 +625,11 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 
 不論檔案的先後順序，留下來的每個檔最後都會對整批的對照表再檢查一次，後面才認出的個資不會漏在前面的檔裡。但同一支電話在不同檔裡寫法不同時（一個檔寫 `0912-345-678`、另一個檔寫 `0912345678`），哪一種寫法先拿到代號要看處理的先後，所以哪些檔被拒絕輸出可能隨順序不同（見下面第二點）；代號的編號也照出現的先後。
 
-圖片（截圖、照片）不在這個範圍內：圖片裡的字只照圖片本身讀到的內容判斷要不要塗黑，不會因為別的檔認出而塗掉。截圖裡寫成版本號樣子的號碼，請自己看一眼。
+圖片和掃描的 PDF（2026-12-27 起）：看得到有字、但工具讀不出來或沒把握讀對的那一行，圖片會整行塗黑，掃描的 PDF 會整行不寫進乾淨版，報告第二段「請你看一眼的地方」寫第幾行（從上往下數；圖歪了或側著放時，照字轉正以後數），不寫內容。只少了單獨一個符號時只塗那個符號。常見的是外文姓名（韓文、泰文、阿拉伯文、俄文等）、`※` `✓` 這類符號和太模糊的字，所以打勾的選項、少數清單那幾行有時也會被塗掉；照片紋理、大頭貼、彩色標籤也可能被當成字塗掉一塊。需要的話請自己補上。反過來，外文偶爾會被讀成長得很像的漢字、英文或數字（例如單獨一個韓文字「김」讀成「召」），工具看不出來，會留在圖上；圖上有外文姓名時，交出去前請自己再看一遍。
+
+圖片不輸出的三種情形：字太小讀不準（請裁成幾張，或截大一點）；塗黑再檢查了好幾次還是有讀不出來的字（同上，多半是字太小、太模糊或背景太花）；一個檔裡有好幾頁（多頁 TIFF、動態圖，請另存成 PDF 或一頁一張）。很長、很寬的截圖會自動分段用原尺寸讀，不必先裁。直著寫、一個數字佔一格的號碼常常讀不到，請自己檢查。很長的截圖（例如 480×9000）要跑半分鐘左右。塗黑後再檢查時才找到的號碼、信箱或人名，會一起塗掉，報告第二段會提醒「可能還有沒讀到的」，看到這句時請把乾淨版從頭看一遍（以前遇到這種圖是整份不輸出）。去背的圖會鋪上白底（字很淡時鋪黑底）；照片的拍攝資訊、註解、色彩描述檔都不會帶到乾淨版。
+
+圖片（截圖、照片）不在「整批換成同一個代號」的範圍內：圖片裡的字只照圖片本身讀到的內容判斷要不要塗黑，不會因為別的檔認出而塗掉。截圖裡寫成版本號樣子的號碼，請自己看一眼。
 
 下面這幾種不會被推到別的檔，而是照原本的做法：別的檔裡若出現一模一樣的字，那個檔不輸出，請你看一眼再處理。
 - 表格欄裡不像該類個資的值：人名欄填的「同上」「不詳」「已離職」「見附件」「Guest」、學號，只填了一個字的姓，地址欄只寫了「某某市」。人名要像人名才會往外推：中文名是常見姓氏開頭的 2～4 個字（含「歐陽」這類複姓），英文名要像「名＋姓」（例如 John Smith）或是常見的英文名。少見姓氏的名字也因此不會往外推，遇到時那個檔會被拒絕，請把名字加進名冊。
@@ -2782,6 +2796,13 @@ def _partition_ocr_notes(notes: list[str]) -> tuple[list[str], list[str]]:
     return [n for n in notes if is_ocr(n)], [n for n in notes if not is_ocr(n)]
 
 
+def _partition_unread_notes(notes: list[str]) -> tuple[list[str], list[str]]:
+    """掃描版 PDF「有幾行讀不出來、沒寫進乾淨版」要請學員看一眼，屬於第二段。"""
+    head = zh.REPORT_OCR_UNREAD_PDF.split("{where}", 1)[0]
+    return ([n for n in notes if n.startswith(head)],
+            [n for n in notes if not n.startswith(head)])
+
+
 def _write_text(path: str, body: str) -> None:
     cryptobox.atomic_write(path, body.encode("utf-8"))
 
@@ -2793,7 +2814,7 @@ def _handle_text(src: str, kind: str, job: _Job) -> tuple[str, str]:
     suffix = os.path.splitext(shown)[1] if kind == "text" else ".md"
     clean_path, report_file = job.targets(src, suffix)
     with _read_guard(shown):
-        text, notes = pipeline_mod._read_text(src, kind)
+        text, notes = pipeline_mod._read_text(src, kind, job.detectors, job.rules)
 
     outcome = job.deid(text)
     job.seen.append((outcome.clean, job.keep("text")))
@@ -2803,13 +2824,16 @@ def _handle_text(src: str, kind: str, job: _Job) -> tuple[str, str]:
 
     guessed, unsure = _review_items(outcome)
     # 只有 PDF 會帶 OCR 說明，要移到第四段；一般文字與 docx 的附註原樣放最後。
+    unread_notes: list[str] = []
     if kind == "pdf":
         ocr_notes, notes = _partition_ocr_notes(notes)
+        unread_notes, notes = _partition_unread_notes(notes)
     else:
         ocr_notes = []
     _write_text(report_file, _compose_report(
         outcome.summary.get("entity_counts", {}), job.detectors, guessed=guessed,
-        unsure=unsure, known=_known_items(outcome), limit_extra=ocr_notes, notes=notes))
+        unsure=unsure, known=_known_items(outcome), limit_extra=ocr_notes, notes=notes,
+        review_extra=unread_notes))
     cryptobox.atomic_write(clean_path, outcome.clean.encode("utf-8"))
     return clean_path, report_file
 
@@ -3153,12 +3177,13 @@ def _handle_image(src: str, job: _Job) -> tuple[str, str]:
         os.replace(work, clean_path)
 
     # 數量取自真的塗黑的那些個資（entity_counts），不是 EXIF 欄位數；
-    # 低信心整行塗黑的說明和 OCR 限制一起放第四段。
+    # 低信心整行塗黑的說明和 OCR 限制一起放第四段；塗在第幾行放第二段請學員看。
     limits = [zh.REPORT_LIMIT_OCR, *shot.warnings]
     if shot.had_gps:
         limits.append(zh.IMAGE_HAD_GPS_NOTE)
     _write_text(report_file, _compose_report(
-        shot.entity_counts, job.detectors, limit_extra=limits, intro_extra=[zh.REPORT_IMAGE_INTRO]))
+        shot.entity_counts, job.detectors, limit_extra=limits, intro_extra=[zh.REPORT_IMAGE_INTRO],
+        review_extra=shot.review))
     return clean_path, report_file
 
 
@@ -7868,14 +7893,41 @@ REPORT_TABLE_QUASI_NOTE = (
     "表格提醒：名字已改成代號，但部門、職稱、年齡、地區這類欄位保持原樣。"
     "如果把這幾欄放在一起就能認出是誰，請在交出去之前自行刪除，或改得籠統一些（例如把年齡改成區間）。"
 )
-REPORT_LIMIT_OCR = "圖片只能處理印刷字體；手寫或太模糊的字工具讀不出來，也就沒辦法遮。讀得不太確定的那幾行，已經整行塗黑。"
+REPORT_LIMIT_OCR = (
+    "圖片只能處理印刷字體；手寫或太模糊的字工具讀不出來，也就沒辦法遮。"
+    "讀得不太確定的那幾行，圖片已經塗黑，掃描的 PDF 沒有寫進乾淨版。"
+    "韓文、泰文、阿拉伯文、希伯來文、俄文這類外文工具大多不認得，看得出來的也照這樣處理；"
+    "但有的外文會被讀成長得很像的漢字、英文字母或數字，就會留下來。有外文姓名時，交出去前請自己再看一遍。"
+)
 REPORT_LIMIT_SEMANTIC = "例如「住在里長家隔壁那一位」這種靠描述就能猜到是誰的說法，工具不會改動；交出去前要不要修改，由你自己判斷。"
 REPORT_LIMIT_NO_NER = (
     "這台電腦沒有安裝「人名補抓」，名冊以外的人名不會被抓出來；"
     "名冊裡的名字，以及電話、身分證、Email 這類格式固定的個資都已處理。"
 )
 REPORT_SECTION_LIMITS = "四、這個工具做不到的事"
-REPORT_OCR_LOWCONF = "其中有 {n} 行工具不確定有沒有讀對，已經整行塗黑。"
+# 第二段：有字卻讀不出來（或讀不確定）的地方。只寫第幾行，不寫內容（2026-12-27）
+REPORT_OCR_UNREAD_IMAGE = (
+    "圖上有幾行字，工具讀不出來，或不確定有沒有讀對（例如外文姓名、特殊符號、太模糊的字），"
+    "怕裡面有個資，已經塗黑（整行，或只塗讀不出來的那個字）：從上往下數第 {rows} 行（圖歪了或側著放時，照字轉正以後數）。"
+    "背景花紋、大頭貼、圖示有時也會被當成讀不出來的字。"
+    "請和原圖對照看一眼；如果塗掉的不是個資、又是你需要的內容，可以自己補上去。"
+)
+# 第一次讀沒讀到、塗黑後再檢查才找到的號碼、信箱（2026-12-27；以前遇到這種圖是整份不輸出）
+REPORT_OCR_LATE_FOUND = (
+    "這張圖有第一次沒讀到、塗黑以後再檢查才找到的個資，已經一起塗掉。同一張圖上可能還有沒讀到的號碼或信箱，"
+    "請把乾淨版從頭看一遍再交出去。"
+)
+# 第一次讀沒認出、塗黑後再檢查才認出來的人名：代表這張圖上可能還有別的名字沒認出來（2026-12-27）
+REPORT_OCR_LATE_NAMES = (
+    "這張圖塗黑以後再檢查時，又認出像人名的字，已經一起塗掉。名冊以外的人名是工具靠前後文猜的，"
+    "同一張圖上可能還有沒認出來的名字，請把乾淨版從頭看一遍。"
+)
+REPORT_OCR_UNREAD_PDF = (
+    "掃描檔有幾行字，工具讀不出來，或不確定有沒有讀對（例如外文姓名、特殊符號、太模糊的字），"
+    "怕裡面有個資，那幾行（或讀不出來的那個字）沒有寫進乾淨版：{where}（行數是從那一頁最上面往下數）。"
+    "請和原檔對照看一眼；如果那幾行不是個資、又是你需要的內容，可以自己補上去。"
+)
+REPORT_OCR_LOWCONF = "其中有 {n} 行工具不確定有沒有讀對，圖片已經塗黑，掃描的 PDF 沒有寫進乾淨版。"
 IMAGE_HAD_GPS_NOTE = "這張圖原本記錄了拍攝地點（GPS），乾淨版已經移除。"
 REPORT_XLSX_VALUES_ONLY = "Excel 乾淨版只帶過去儲存格的內容；格式、註解、作者資訊這些地方也可能藏著名字，所以刻意不保留。"
 REPORT_SHEET_TITLE_RENAMED = "部分工作表的名稱含有個資，已改成「工作表1」「工作表2」這樣的編號名稱。"
@@ -7955,6 +8007,20 @@ REFUSED_IMAGE_NO_TEXT = _NOT_OUTPUT_HEAD + (
     "整張圖上一個字都讀不到（可能是手寫、字太小，或圖上本來就沒有字）。\n"
     "讀不到的字就沒辦法遮，所以不會交給你一張看似處理過、其實沒遮的圖。\n"
     "可以這樣做：把圖放大或重新截得清楚一點再試，或自己用小畫家塗掉。"
+)
+# 縮放後字太小：號碼讀錯一碼，偵測規則就認不出來（2026-12-27）
+REFUSED_IMAGE_TEXT_TOO_SMALL = _NOT_OUTPUT_HEAD + (
+    "圖上的字太小，工具讀不準。號碼讀錯一個字就認不出是個資，會漏遮，所以不輸出。\n"
+    "可以這樣做：把圖裁成幾張分開處理，或用原始尺寸重新截圖、掃描，讓字大一點再試。"
+)
+REFUSED_IMAGE_UNREADABLE = _NOT_OUTPUT_HEAD + (
+    "圖上一直有工具讀不出來的字，塗黑再檢查了好幾次還是有，多半是字太小、太模糊或背景太花。\n"
+    "沒辦法確定有沒有漏遮，所以不輸出。\n"
+    "可以這樣做：把圖裁成幾張分開處理，或重新截得清楚、大一點再試。"
+)
+REFUSED_IMAGE_MULTI_PAGE = _NOT_OUTPUT_HEAD + (
+    "這個檔案裡有 {n} 頁（多頁 TIFF 或動態圖），工具一次只能處理一張圖；只處理第一頁的話，其他頁會不見。\n"
+    "可以這樣做：把它另存成 PDF 再處理，或把每一頁分別存成 png、jpg。"
 )
 REFUSED_KANON = _NOT_OUTPUT_HEAD + (
     "就算拿掉這份名單裡的名字，仍有 {unique} 列能靠其他欄位（例如年齡、地區、職業）認出是誰。\n"
@@ -8292,6 +8358,8 @@ def _file_kind(path: str) -> str:
 # 文字類檔案（含 docx、pdf）的讀取
 def _read_text(path: str,
                kind: str,  # "text"、"docx" 或 "pdf"
+               scanners=(),  # 掃描 PDF 用：核對幾種讀法讀到的個資
+               policy=None,
                ) -> tuple[str, list[str]]:
     """純文字、docx、pdf 讀成 (全文, 警告清單)。
 
@@ -8309,19 +8377,22 @@ def _read_text(path: str,
     try:
         doc = pdfr.read(path)
     except pdfr.ScannedPdfError as exc:
-        doc = _read_scanned_pdf(path, pdfr, exc)
+        doc = _read_scanned_pdf(path, pdfr, exc, scanners, policy)
         # 報告裡「沒把握的行已整行塗黑」是對學員的承諾；read_scanned() 確實
         # 把低信心行丟掉了才掛這句，而且丟了幾行要給出實際數字。
         notes = [msgs.REPORT_LIMIT_OCR]
         if doc.low_conf_lines:
             notes.append(msgs.REPORT_OCR_LOWCONF.format(n=doc.low_conf_lines))
+            notes.append(msgs.REPORT_OCR_UNREAD_PDF.format(where="；".join(
+                f"第 {page} 頁第 {'、'.join(map(str, rows))} 行" if rows else f"第 {page} 頁（整頁都沒讀到字）"
+                for page, rows in doc.unread_rows)))
         return doc.text, notes
     if not doc.low_confidence_pages:
         return doc.text, []
     return doc.text, [f"低字元率頁（建議人工複核）：{doc.low_confidence_pages}"]
 
 
-def _read_scanned_pdf(path: str, pdfr, cause: Exception):
+def _read_scanned_pdf(path: str, pdfr, cause: Exception, scanners=(), policy=None):
     from .readers import ocr as recognizer
     shown = os.path.basename(path)
     try:
@@ -8330,10 +8401,14 @@ def _read_scanned_pdf(path: str, pdfr, cause: Exception):
         # 套件裝了但模型檔不齊，和「根本沒裝」要給不同的說明（同 image_reader）
         why = msgs.REFUSED_OCR_MODEL_MISSING.format(name=shown)
         raise pdfr.ScannedPdfError(why + "\nREFUSED=OCR_MODEL_MISSING") from cause
+    try:
+        import pypdfium2  # noqa: F401  把 PDF 的每一頁變成圖，和圖片辨識同一組安裝
+    except Exception:
+        ready = False
     if not ready:
         why = msgs.REFUSED_OCR_NOT_INSTALLED.format(name=shown)
         raise pdfr.ScannedPdfError(why + "\nREFUSED=OCR_NOT_INSTALLED") from cause
-    return pdfr.read_scanned(path)
+    return pdfr.read_scanned(path, scanners=scanners, policy=policy)
 
 
 def _roster_sha(roster_path: str | None) -> str | None:
@@ -8591,7 +8666,7 @@ def _deid_image(args, ws, pol, dets, finished, src, shown, claimed=None) -> None
     # 不放 OCR 讀到的任何文字。
     row["detectors"] = describe(dets)
     row["low_conf_lines"] = shot.low_conf_lines
-    row["warnings"] = shot.warnings
+    row["warnings"] = shot.warnings + shot.review
     row["note"] = "像素內容風險由 --accept-image-risk 承擔"
     finished.append(row)
 
@@ -8742,7 +8817,7 @@ def _deid_document(ws, pol, model, dets, dkey, book, finished, src, shown, kind,
                    own: frozenset = frozenset()) -> bool:
     # 文字與 PDF 一律經過 deid_core.deid_text()；往外送的資料只用 _public()
     # 的投影，原值只待在這個函式的記憶體裡。讀檔被拒的例外交給 _deid_files。
-    full, notes = _read_text(src, kind)
+    full, notes = _read_text(src, kind, dets, pol)
     if ws.mode == "reversible":
         vault.encrypt_to_file(ws.path(f"raw_cache_{shown}.enc"), dkey, full.encode())
     outcome = core.deid_text(full, sess=ws, scanners=dets, policy=pol, engine=model, store=book,
@@ -11213,8 +11288,10 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/i
    保守預設，後來只是改成從 messages_zh 取句子，意思沒變。
 3. 有 accept_risk 才往下：OCR 不能用就拒絕（REFUSED=OCR_NOT_INSTALLED）；
    一個字都沒認到也拒絕（REFUSED=IMAGE_NO_TEXT）；否則把各行文字接起來交給
-   掃描器，命中的行和信心太低的行整行塗黑，塗完的圖再辨識、再掃一次，等於
-   像素版的殘留閘門，還掃得到就拒絕，不產生輸出檔。
+   掃描器，命中的行、讀不確定的行，以及偵測得到有字卻讀不出來的地方（例如外文
+   姓名）整行塗黑。塗完的圖再辨識、再掃一次，等於像素版的殘留閘門：還掃得到
+   個資就拒絕，不產生輸出檔；還有讀不出來的字就再塗、再檢查，塗了幾輪還有也拒絕。
+   字太小讀不準、一個檔裡有好幾頁的，一開始就拒絕並說明怎麼做。
 
 任何一種拒絕都不寫 dst：學員電腦上不該出現「看起來處理過、其實沒通過」、
 只塗了一半的檔案。
@@ -11242,13 +11319,19 @@ class ImageResult:
     clean_path: str          # 處理後的副本（塗黑過，或至少拿掉了中繼資料）
     stripped_fields: list[str]   # 拿掉的 EXIF 欄位名稱
     had_gps: bool                # 原圖有沒有 GPS
-    low_conf_lines: int = 0      # 信心不足而整行塗黑的行數
+    low_conf_lines: int = 0      # 讀不確定或讀不出來而整行塗黑的行數
     warnings: list[str] = field(default_factory=list)   # 要寫進報告的提醒
     # 報告裡「換掉了什麼」用的是這一份，不是 stripped_fields（那是 EXIF 欄位名，
     # 跟畫面上塗黑的個資無關）。內容是每種實體被畫進黑框的 span 數量；
     # 只記數量，OCR 認出來的字一個都不放進來。
     entity_counts: dict[str, int] = field(  # {實體: 次數}
         default_factory=dict)
+    # 要請使用者看一眼的地方（報告第二段）：只寫第幾行，不寫內容
+    review: list[str] = field(default_factory=list)
+
+
+# 塗黑後再檢查，又露出讀不出來的字時，最多再塗幾輪；還是有就拒絕輸出
+_MAX_ROUNDS = 4
 
 
 # 所有拒絕都用這個型別，呼叫端靠訊息最後一行的 REFUSED= 標記分辨原因
@@ -11303,6 +11386,58 @@ def _with_gps_note(message: str, had_gps: bool) -> str:
     return message
 
 
+def _flattened(source):
+    """轉正、鋪底、轉成 sRGB 的一張新圖，原檔的附帶資料一樣都不帶過來。
+
+    - 去背圖鋪在白底上（字本身很淡時鋪黑底）：直接丟掉透明度的話，透明處底下存的顏色會
+      跑出來，常常整張變黑。
+    - 色彩描述檔先換算成 sRGB 再丟掉：直接丟掉顏色會偏；留著的話，描述檔裡可能有螢幕或
+      裝置的名字。
+    - JPEG 的註解這類資料 Pillow 會自己帶到新檔，所以最後把像素貼到一張全新的圖。"""
+    import io
+    from PIL import Image, ImageCms, ImageOps, ImageStat
+
+    upright = ImageOps.exif_transpose(source)
+    profile = source.info.get("icc_profile")
+    if upright.mode in ("RGBA", "LA", "PA", "La", "RGBa") or "transparency" in upright.info:
+        layered = upright.convert("RGBA")
+        solid = layered.getchannel("A").point(lambda v: 255 if v > 64 else 0)
+        light = solid.getbbox() and ImageStat.Stat(layered.convert("L"), mask=solid).mean[0] > 200
+        paper = Image.new("RGBA", layered.size, (0, 0, 0, 255) if light else (255, 255, 255, 255))
+        flat = Image.alpha_composite(paper, layered).convert("RGB")
+    elif profile and upright.mode in ("RGB", "L", "CMYK"):
+        flat = upright
+        try:
+            flat = ImageCms.profileToProfile(upright, ImageCms.ImageCmsProfile(io.BytesIO(profile)),
+                                             ImageCms.createProfile("sRGB"), outputMode="RGB")
+        except Exception:  # noqa: BLE001 — 描述檔壞了或和圖片對不上：照原本的數值
+            pass
+        flat = flat.convert("RGB")
+    else:
+        flat = upright.convert("RGB")
+    fresh = Image.new("RGB", flat.size)
+    fresh.paste(flat)
+    return fresh
+
+
+def _placed(page, spans) -> list:
+    """每一筆個資的 (去掉空白與符號的值, 類別, 所在的行框, span)。同一支電話有的讀法有連字號、有的
+    沒有，要算同一筆。"""
+    return [("".join(c for c in sp.text if c.isalnum() or c == "@").upper(), sp.entity, box, sp)
+            for sp in spans for box in ocr_mod.spans_to_boxes(page, [sp])[:1] if box]
+
+
+def _not_yet(boxes, painted) -> list:
+    """boxes 裡還沒有整個塗掉的。"""
+    return [box for box in boxes if box and box not in painted
+            and not any(_covers(other, box) for other in painted if other)]
+
+
+def _covers(outer, inner) -> bool:
+    """inner 的四個角都在 outer 裡。"""
+    return all(ocr_mod._inside(point, outer, 0.5) for point in inner)
+
+
 def _refusal(message: str, marker: str) -> ImagePiiRiskError:
     """組出拒絕用的例外：說明文字之後另起一行放機器讀的 REFUSED= 標記。"""
     return ImagePiiRiskError(message + "\nREFUSED=" + marker)
@@ -11331,7 +11466,7 @@ def process(
         policy=None,
 ) -> ImageResult:
     """圖片去識別化主流程：拿掉 EXIF；有 accept_risk 時再做 OCR 塗黑與像素殘留檢查。"""
-    from PIL import Image, ImageOps
+    from PIL import Image, ImageChops, ImageOps
 
     source = Image.open(src)
     fields_seen, gps_seen = _exif_summary(source)
@@ -11352,43 +11487,143 @@ def process(
         raise _refusal(_text("REFUSED_OCR_NOT_INSTALLED", name=name),
                        "OCR_NOT_INSTALLED")
 
-    upright = ImageOps.exif_transpose(source).convert("RGB")
-    first_pass = ocr_mod.ocr_image(upright)
+    # 多頁 TIFF、動態圖：只處理第一頁的話，後面幾頁會無聲無息不見，所以拒絕並說明。
+    # iPhone 的 JPEG（MPO）裡第二張是景深或縮圖，不是另一頁，照舊只看主圖。
+    pages = getattr(source, "n_frames", 1)
+    if pages > 1 and source.format != "MPO":
+        raise _refusal(_with_gps_note(_text("REFUSED_IMAGE_MULTI_PAGE", name=name, n=pages), gps_seen),
+                       "IMAGE_MULTI_PAGE")
 
-    if not first_pass.lines:
+    upright = _flattened(source)
+    try:
+        first_pass = ocr_mod.ocr_image(upright)
+    except Exception as err:  # noqa: BLE001 — RapidOCR 不處理極扁、極窄的圖（例如 8000×60）
+        if type(err).__name__ != "ResizeImgError":
+            raise
+        raise _refusal(_with_gps_note(_text("REFUSED_IMAGE_NO_TEXT", name=name), gps_seen),
+                       "IMAGE_NO_TEXT") from err
+
+    def found_in(lines) -> list:
+        return _scan("\n".join(ln.text for ln in lines), scanners, policy) if lines else []
+
+    # 照 2026-12-27 以前的流程走一遍（整張讀一次、塗掉、再讀一次），它在哪一步看得到的個資都要塗。
+    # 去背圖、帶色彩描述檔的圖用以前的畫面（直接丟掉透明度、不換算顏色）：鋪底、換算以後，很淡的
+    # 字可能反而看不到了
+    plain = ImageOps.exif_transpose(source).convert("RGB")
+    same_view = not ImageChops.difference(plain, upright).getbbox()
+    before = first_pass.first if same_view else ocr_mod.read_as_before(plain)
+    readings = [*first_pass.readings, before]
+    found_late = False      # 塗黑以後再讀才發現的，代表第一次有漏看
+    faint = [ln.box for ln in before if ln.box and ln.conf < ocr_mod.LOW_CONF]
+    old_boxes = ocr_mod.spans_to_boxes(before, found_in(before)) + faint
+    for _round in range(_MAX_ROUNDS if old_boxes else 0):
+        again = ocr_mod.read_as_before(ocr_mod.redact(plain, old_boxes))
+        hits = _not_yet(ocr_mod.spans_to_boxes(again, found_in(again)), old_boxes)
+        if not hits:
+            break
+        readings.append(again)
+        old_boxes += hits
+        found_late = True
+
+    if not first_pass.lines and not any(readings):
         text = _text("REFUSED_IMAGE_NO_TEXT", name=name)
         raise _refusal(_with_gps_note(text, gps_seen), "IMAGE_NO_TEXT")
 
-    joined = "\n".join(ln.text for ln in first_pass.lines)
-    spans = _scan(joined, scanners, policy)
+    if first_pass.too_small:
+        raise _refusal(_with_gps_note(_text("REFUSED_IMAGE_TEXT_TOO_SMALL", name=name), gps_seen),
+                       "IMAGE_TEXT_TOO_SMALL")
 
-    # 要塗的框：命中的行，再加上信心不足、還沒在清單裡的行
-    shaky = [ln for ln in first_pass.lines if ln.conf < ocr_mod.LOW_CONF]
+    spans = found_in(first_pass.lines)
+
+    # 要塗的框：命中的行，再加上讀不確定的行與有字卻讀不出來的地方
     to_black = list(ocr_mod.spans_to_boxes(first_pass, spans))
-    for ln in shaky:
-        if ln.box not in to_black:
-            to_black.append(ln.box)
+    # 其他讀法讀到的個資也塗（見 OcrPage.readings）：主要的讀法漏看、讀錯、併掉了那一行也沒關係
+    counted = _placed(first_pass, spans)
 
+    def newly(lines, hits) -> list:
+        """這一份讀法比先前多找到的。同一個地方的同一筆，幾種讀法都讀到時報告只算一次；同一行有
+        兩支號碼就是兩筆。"""
+        fresh, left = [], list(counted)      # left：先前算過、還沒對到這一份的
+        for value, entity, box, span in _placed(lines, hits):
+            near = [one for one in left if ocr_mod.overlaps(box, one[2])]
+            same = next((one for one in near if one[0] == value), None) or next(
+                (one for one in near if one[1] == entity), None)
+            if same is None:
+                counted.append((value, entity, box, span))
+                fresh.append(span)
+            else:
+                left = [one for one in left if one is not same]
+        return fresh
+    for lines in readings:
+        hits = found_in(lines)
+        spans = spans + newly(lines, hits)
+        to_black += ocr_mod.spans_to_boxes(lines, hits)
+    unsure = first_pass.doubtful_boxes()
+    if not same_view:
+        # 以前信心不夠就塗的行：換過底色的畫面沒有讀清楚的，照樣塗
+        sure = [ln.box for ln in first_pass.trusted_lines() if ln.box]
+        unsure += [box for old in faint for box in ocr_mod.still_open(plain, old, sure)]
+    to_black += [ocr_mod.grown(box) for box in unsure]
     blacked = ocr_mod.redact(upright, to_black)
 
     # 像素版的殘留閘門：塗完再認一次字、再掃一次，確定真的乾淨。跟文字路徑的
     # verify.residual_scan 守的是同一條規則，只是資料換成像素，沒辦法共用那支
-    # 函式，所以在這裡另外跑。
-    second_pass = ocr_mod.ocr_image(blacked)
-    recheck = _scan("\n".join(ln.text for ln in second_pass.lines), scanners, policy)
-    if recheck:
-        raise _refusal(_text("REFUSED_RESIDUAL", name=name, n=len(recheck)),
-                       "RESIDUAL")
+    # 函式，所以在這裡另外跑。掃到個資一律拒絕；黑框外面還有讀不出來的字，就用
+    # 第一輪同一套判斷補塗，再檢查，直到沒有為止。
+    trusted = first_pass.trusted_lines()
+    guessed_late = False
+    for _round in range(_MAX_ROUNDS):
+        check = ocr_mod.ocr_image(blacked, painted=to_black, tiled=first_pass.tiled, trusted=trusted)
+        recheck = _scan("\n".join(ln.text for ln in check.lines), scanners, policy)
+        # 只有別的讀法還掃得到的：塗掉再檢查
+        extra = []
+        for lines in check.readings:
+            hits = found_in(lines)
+            fresh = _not_yet(ocr_mod.spans_to_boxes(lines, hits), to_black)
+            if fresh:
+                spans = spans + newly(lines, hits)
+                extra += fresh
+        found_late = found_late or bool(extra)
+        to_black += extra
+        blacked = ocr_mod.redact(blacked, extra)
+        # 人名補抓會看上下文：前後幾行塗黑以後，原本不像人名的字可能變得像（「葷□素」）。這種
+        # 和文字路徑的補抓輪一樣，把那一行塗掉再檢查；號碼、名冊上的名字還掃得到就是真的漏了
+        late = [sp for sp in recheck if sp.source == "ner"]
+        if len(late) < len(recheck):
+            raise _refusal(_text("REFUSED_RESIDUAL", name=name, n=len(recheck)),
+                           "RESIDUAL")
+        guessed_late = guessed_late or bool(late)
+        spans += late
+        to_black += ocr_mod.spans_to_boxes(check, late)
+        blacked = ocr_mod.redact(blacked, ocr_mod.spans_to_boxes(check, late))
+        more = check.doubtful_boxes()
+        if not more and not late and not extra:
+            break
+        trusted = trusted + check.trusted_lines()
+        unsure += more
+        more = [ocr_mod.grown(box) for box in more]
+        to_black += more
+        blacked = ocr_mod.redact(blacked, more)
+    else:
+        raise _refusal(_with_gps_note(_text("REFUSED_IMAGE_UNREADABLE", name=name), gps_seen),
+                       "IMAGE_UNREADABLE")
 
     blacked.save(dst)
-    notes = []
-    if shaky:
-        notes.append(_text("REPORT_OCR_LOWCONF", n=len(shaky)))
+    notes, review = [], []
+    if unsure:
+        everything = [ln.box for ln in first_pass.lines if any(c.isalnum() for c in ln.text)]
+        rows = ocr_mod.row_numbers(unsure, everything, first_pass.heading)
+        notes.append(_text("REPORT_OCR_LOWCONF", n=len(rows)))
+        review.append(_text("REPORT_OCR_UNREAD_IMAGE", rows="、".join(map(str, rows))))
+    if found_late:
+        review.append(messages_zh.REPORT_OCR_LATE_FOUND)
+    if guessed_late:
+        review.append(messages_zh.REPORT_OCR_LATE_NAMES)
     tally: dict[str, int] = {}
     for sp in spans:
         tally[sp.entity] = tally.get(sp.entity, 0) + 1
-    return ImageResult(dst, fields_seen, gps_seen, low_conf_lines=len(shaky),
-                       warnings=notes, entity_counts=tally)
+    return ImageResult(dst, fields_seen, gps_seen, low_conf_lines=len(rows) if unsure else 0,
+                       warnings=notes, entity_counts=tally, review=review)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_IMAGE_READER_PY_47F6CCA8BC
 
 # deid/assets/deid-installer/app/scripts/lib/readers/ocr.py
@@ -11409,6 +11644,12 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/o
   都是 None 而不是空序列，取長度之前一定要先擋掉。
 - 建立引擎一次大約半秒，之後每張圖約一到兩成秒，因此整個行程只建一個引擎
   （第一次用到才建），不要每張圖重建。
+- 模型不認得的字（韓文、泰文、阿拉伯文等外文，以及少數符號）不會報錯，會用三種
+  樣子消失：整行都不認得時，RapidOCR 把那一行整個丟掉（信心低於 0.5 的行也是）；
+  夾在認得的字中間時，只少掉那幾個字，同一行的信心照樣可以是 1.0；或是硬讀成
+  長得像的英文、數字、中文，只有那幾個字的信心偏低。這些字原樣留在圖上就是外洩
+  （2026-12-27 用合成圖證實），所以 ocr_image() 另外把這三種找出來，見
+  _ink_not_read()、_shaky_chars() 與 OcrPage.unread。
 - 預設的辨識模型在乾淨的繁中合成圖上已經零錯字；改設 chinese_cht 的結果跟
   預設逐位相同，看起來並沒有真的換模型，所以維持預設不另外設定。
 """
@@ -11416,6 +11657,8 @@ from __future__ import annotations
 
 # 檢查模型檔在不在
 import os
+# 認希臘字母
+import re
 # 建立共用引擎時的鎖
 import threading
 # 回傳值的資料類別
@@ -11426,6 +11669,67 @@ from dataclasses import dataclass, field
 # 掃描件上線後，一定要拿真實資料重新校準；在那之前不能把它當成驗證過的門檻，
 # 說明文件與報告也要照實寫（見 messages_zh.REPORT_LIMIT_OCR）。
 LOW_CONF = 0.6
+
+# 單一個字的信心門檻。整行的信心是平均值，一個被硬讀成「TT」「召仝」的外文姓名夾在
+# 十幾個讀對的字裡，平均照樣有 0.95 以上，只有那幾個字自己偏低。英文字母的門檻訂得
+# 比較高：外文最常被讀成英文字母，而真的英文字在合成圖上幾乎都在 0.9 以上。標點、
+# 括號、項目符號不看，它們在正常文件裡本來就常常低於 0.6；只有「|」例外，韓文的
+# 「이」常被讀成「0|」。
+CHAR_CONF_LATIN = 0.85
+CHAR_CONF_OTHER = 0.75
+# 一般英文句子裡偶爾會有一個字母偏低。整個字都是小寫、只有那一個字母偏低、其他字母都很有
+# 把握，而且這一行有不少英文字母時放過。外文姓名被讀成的假英文字幾乎都有大寫、又短，或
+# 不只一個字母偏低，所以放過這種字幾乎不會多漏（合成圖約 3,300 個外文姓名只多 1 個）。
+_WORD_LENGTH = 3
+_WORD_SURE = 0.9
+_ENGLISH_LINE = 12
+# 中文長句也一樣：字小或圖糊的時候，常常只有一個漢字掉到 0.5～0.75。一行至少 8 個漢字、只有它
+# 偏低、左右兩個字都很有把握時放過。13 像素的截圖因此從 9% 的行被塗降到 3%，外文姓名的漏遮
+# 只多 6／3,240。數字不放過：號碼讀錯一碼就認不出來。
+_CHINESE_LINE = 8
+_LONE_DIP = 0.5
+
+# ---- 圖片太大時分段讀 ----
+# RapidOCR 會把長邊縮到 2000 像素再讀。長截圖（1080×12000）縮完字只剩 7 像素，身分證
+# 讀錯一碼、檢查碼不符，偵測規則就認不出來。所以先照原本的做法整張讀一次，只要有哪一行
+# 縮完太矮，就改成一段一段用原尺寸讀，相鄰兩段有重疊，切口上的字兩段至少有一段是完整的。
+_WHOLE_SIDE = 2000        # 整張讀時的長邊上限（RapidOCR 的預設值，見 _read_whole）
+_TILE_WIDTH = 4000        # 一段最寬多少；更寬的圖要先縮
+_TILE_AREA = 4_200_000    # 一段最多多少像素，約 1.2 GB 記憶體
+_TILE_OVERLAP = 400       # 相鄰兩段重疊多少
+_FLATTEST = 6             # 寬最多是高的幾倍；更扁的先在四周補底色
+_ROOMY = 320              # 圖的長寬都至少補到這麼大（像素），理由見 _framed()
+# 字有沒有被偵測到，和那一塊的大小、周圍空白有關：4000×3000 上只有四行 16 像素的字，整張讀
+# 都看得到，分段讀只剩標題。所以分段以後，整張讀看到、分段沒看到的地方，再裁一塊出來讀
+_WINDOW = 736             # 裁出來的那一塊至少多大（像素）；再小會被放大，字反而容易被切開
+_MOST_WINDOWS = 40        # 最多裁幾塊；更多的不再重讀，直接當成讀不確定
+_FEW_UNREAD = 12          # 有框、沒讀出字的地方不超過這麼多才重讀；整頁外文時重讀也沒有用
+# 縮完行框不到這麼高（像素）就改用分段讀；約等於 14 像素的字
+_SHARP_LINE = 22
+# 行框低於這麼高就讀不準：實測字高 10 像素以上（行框 15 起）號碼只剩 I／1、O／0 會讀錯，
+# 9 像素以下約 5% 讀錯一碼，而且信心照樣很高
+_TINY_LINE = 15
+
+# 行框裡的筆畫，離最近一個讀出來的字超過這麼多個行高，就是有字沒讀出來。
+# 合成圖實測（2026-12-27）：整行都讀對的行最遠 0.64，掉了字的行從 0.72 起。
+_INK_REACH = 0.7
+# 只掉一個字、前後都有字的時候（「A 합 B」讀成「AB」），筆畫離旁邊的字只有 0.5～0.7 個
+# 行高，上面那條看不出來。改看一塊一塊的字形：整塊裡面沒有任何讀出來的字，而且這一塊的
+# 中心離最近的字超過這麼多個行高，也算沒讀到。讀對的行最遠 0.43，掉字的多半 0.5 以上。
+_BLOCK_REACH = 0.48
+# 上面那條只看夠寬的字形；太窄的多半是表格線或標點
+_BLOCK_WIDTH = 0.25
+# 沒讀清楚的框往兩邊補滿整行時，字和字之間最多容許空幾個行高。冒號、兩個空格都不到 0.7；再寬就會
+# 連到旁邊另一個標籤或另一格
+_ROW_GAP = 0.7
+# 和底色差這麼多（0～255）就算筆畫。不能只看「比同一行最黑的字淡多少」：黑字中間夾一個
+# 淺藍色的外文姓名，用比例算會被當成底色。
+_INK_CONTRAST = 48
+# 偵測文字框的門檻：讀字時用 RapidOCR 的預設值；找漏掉的字時放低一點
+_BOX_THRESH = 0.5
+_BOX_THRESH_LOW = 0.3
+# 比這個小的框是雜點，不是一行字（像素）
+_SPECK = 8
 
 # 行程內共用的引擎與保護它的鎖（見 _get_engine）
 _engine = None
@@ -11477,6 +11781,18 @@ class OcrLine:
     text: str     # 認出來的字
     box: list     # 四個角點
     conf: float   # 信心分數
+    # 這一行裡有沒讀出來的筆畫，或個別的字沒把握（整行信心看不出來）
+    unclear: bool = False
+    # 要塗的不是整個行框時，列出要塗的幾塊：只少了單獨一個字或符號（例如「☑」「➤」）而其他字
+    # 都有把握，或偵測把好幾行併成一個大框
+    patches: list = field(default_factory=list)
+    # 塗黑後再檢查時：這一行完全落在黑框裡，沒有露出來的筆畫
+    covered: bool = False
+
+    @property
+    def doubtful(self) -> bool:
+        """讀不確定，要整行塗黑（掃描 PDF 是整行不輸出）。"""
+        return not self.covered and (self.unclear or self.conf < LOW_CONF)
 
 
 @dataclass
@@ -11484,18 +11800,49 @@ class OcrPage:
     """一整張圖的辨識結果。"""
     lines: list[OcrLine] = field(default_factory=list)  # 由引擎給的順序排列
     size: tuple[int, int] = (0, 0)   # 圖片的 (寬, 高)
+    # 偵測得到有字、卻沒有任何辨識結果的地方（四個角點的清單）
+    unread: list = field(default_factory=list)
+    # 字的閱讀方向（單位向量）；圖歪了、側著放時，報告數行數要照它轉正
+    heading: tuple[float, float] = (1.0, 0.0)
+    # 字太小、讀不準，塗也塗不完整：呼叫端要拒絕輸出，請使用者裁切或放大
+    too_small: bool = False
+    # 這張圖是分段讀的（再檢查時也要分段）
+    tiled: bool = False
+    # 除了 lines 以外的其他讀法，每一份是一串 OcrLine：照 RapidOCR 預設值整張讀的那一次（2026-12-27
+    # 以前只有這一次），以及併段時沒有採用的行。這些只拿來找個資：任何一次讀到的個資都要塗掉，
+    # 所以分段、補邊、去重不管哪裡出錯，都只會多塗，不會比以前少塗
+    readings: list = field(default_factory=list)
+    # 照 RapidOCR 預設值整張讀的那一次，原樣的文字（image_reader 用它照以前的流程走一遍）
+    first: list = field(default_factory=list)
+
+    def trusted_lines(self) -> list:
+        """讀得有把握、不必塗的行。"""
+        return [ln for ln in self.lines if not (ln.doubtful or ln.covered or ln.patches)]
+
+    def doubtful_boxes(self) -> list:
+        """所有要因為「讀不確定」而塗黑的框。"""
+        found = []
+        for ln in self.lines:
+            if ln.doubtful:
+                found += ln.patches or [ln.box]
+            elif not ln.covered:
+                found += ln.patches
+        return found + list(self.unread)
 
 
 def available() -> bool:
     """現在這台機器能不能做 OCR。
 
-    - rapidocr 匯入失敗：回 False，呼叫端印 REFUSED_OCR_NOT_INSTALLED。
+    - rapidocr 或它要用的套件（OpenCV、onnxruntime 等）匯入失敗：回 False，呼叫端印
+      REFUSED_OCR_NOT_INSTALLED。只寫 `import rapidocr` 看不出來：它的類別用到才載入，
+      缺 OpenCV 時照樣匯入成功，之後在處理檔案途中才出錯，所以這裡直接載入那個類別。
     - 匯入成功但模型檔不齊：丟 OcrModelMissingError，呼叫端改印
       REFUSED_OCR_MODEL_MISSING。不再像早期版本那樣照回 True，等到建引擎時
       才被 RapidOCR 自己的下載流程卡住。
     - 兩者都沒問題：回 True。"""
     try:
-        import rapidocr  # noqa: F401  只確認匯入得了
+        from onnxruntime import InferenceSession  # noqa: F401  只確認匯入得了
+        from rapidocr import RapidOCR  # noqa: F401
     except Exception:
         return False
     # 套件在：再看模型檔齊不齊
@@ -11512,7 +11859,7 @@ def _get_engine():
     with _engine_lock:
         if _engine is None:   # 等鎖的期間可能已經有別的執行緒建好了
             from rapidocr import RapidOCR
-            # 建構這一步最花時間，所以只做一次
+            # 建構這一步最花時間，所以只做一次。長邊上限由 _run_engine() 每次設定
             _engine = RapidOCR()
     return _engine
 
@@ -11526,36 +11873,1312 @@ def _field_or_empty(result, attr: str):
     return [] if value is None else value
 
 
-def ocr_image(pil_image) -> OcrPage:
-    """對一張 PIL 圖片做 OCR，回傳每一行的文字、信心與框。
+# ---------------- 有字、卻沒讀出來的地方 ----------------
+# _centres()、_ink_not_read()、_uncovered() 和 doc-to-md 技能的 ocr_to_md.py 同源（同一個作者、
+# 同一種成因），各自留一份是為了讓本工具可以單獨安裝。這裡多了兩件事：不看已經塗黑
+# 的部分（塗黑後的複查要用），以及放過單獨一個項目符號。
 
-    方向要由呼叫端先轉正（ImageOps.exif_transpose），這裡只負責辨識。如此
-    image_reader 與 pdf_reader 才能確定給 OCR 讀的像素座標，和之後塗黑用的
-    是同一套。"""
+def _spot(corners):
+    """一個字框的中心點；沒有框或框是壞的就回 None。"""
+    try:
+        points = [(float(p[0]), float(p[1])) for p in corners]
+        return (sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points))
+    except (TypeError, ValueError, IndexError, ZeroDivisionError):
+        return None
+
+
+def _centres(outcome) -> list:
+    """每一行裡每個字的 (字, 信心, 中心點)；拿不到位置的行是 None。
+
+    RapidOCR 會把沒有位置資料的行從 word_results 跳過，所以用文字內容對，不用順序對。
+    沒有位置時它給的預設值是 (("", 1.0, None),)，形狀和正常的不同，一律當成拿不到。"""
+    words = []
+    for entry in _field_or_empty(outcome, "word_results"):
+        try:
+            words.append([(str(w[0]), float(w[1]), _spot(w[2])) for w in entry])
+        except (TypeError, ValueError, IndexError):
+            continue
+    found, at = [], 0
+    shifted = _confs_shifted()
+    for text in _field_or_empty(outcome, "txts"):
+        chars = None
+        wanted = "".join(str(text).split())
+        if at < len(words) and "".join(w[0] for w in words[at]) == wanted:
+            chars = words[at]
+            at += 1
+            if shifted and wanted != str(text):
+                chars = _realigned(str(text), chars)
+        found.append(chars if chars and all(w[2] is not None for w in chars) else None)
+    return found
+
+
+def _confs_shifted() -> bool:
+    """RapidOCR 3.10.1 以前，行裡有空格時，每個字的信心會錯位：空格自己的信心被當成下一個字的。"""
+    from importlib import metadata
+    try:
+        parts = tuple(int(n) for n in re.findall(r"[0-9]+", metadata.version("rapidocr"))[:3])
+    except (metadata.PackageNotFoundError, ValueError):
+        return False
+    return parts < (3, 10, 1)
+
+
+def _realigned(text: str, chars: list) -> list:
+    """把錯位的信心移回原來的字；最後幾個字的信心舊版沒有給，用這一行最低的那個代替。"""
+    given = [entry[1] for entry in chars]
+    places = [i for i, char in enumerate(text) if not char.isspace()]
+    known = [given[place] if place < len(given) else None for place in places]
+    lowest = min((conf for conf in known if conf is not None), default=0.0)
+    return [(entry[0], lowest if conf is None else conf, entry[2]) for entry, conf in zip(chars, known)]
+
+
+def _strip(picture, box, order=(0, 1, 2, 3)):
+    """把一個四角框裡的畫面拉正成橫的一條，回傳灰階陣列；太小就回 None。"""
     import numpy as np
+    from PIL import Image
+    a, b, c, d = (np.array(box, dtype=float)[i] for i in order)
+    width, height = round(float(np.linalg.norm(b - a))), round(float(np.linalg.norm(d - a)))
+    if width < _SPECK or height < _SPECK:
+        return None
+    return np.asarray(picture.transform((width, height), Image.Transform.QUAD,
+                                        (*a, *d, *c, *b), Image.Resampling.BILINEAR), dtype=float)
 
+
+def _reading_order(box) -> tuple:
+    """長邊當閱讀方向：直排或轉 90 度的行，從右上角開始算。"""
+    import numpy as np
+    pts = np.array(box, dtype=float)
+    upright = np.linalg.norm(pts[3] - pts[0]) >= 1.5 * np.linalg.norm(pts[1] - pts[0])
+    return (1, 2, 3, 0) if upright else (0, 1, 2, 3)
+
+
+def _ink(gray, box, order, painted):
+    """框裡的筆畫（布林陣列）；已經塗黑的部分不算。沒有筆畫時回 None。"""
+    import numpy as np
+    level = _strip(gray, box, order)
+    if level is None:
+        return None
+    seen = np.ones(level.shape, dtype=bool)
+    if painted is not None:
+        seen = _strip(painted, box, order) < 1
+        if not seen.any():
+            return None
+    contrast = np.abs(level - np.median(level[seen])) * seen
+    if contrast.max() < 30:
+        return None
+    return _without_rules(contrast > min(_INK_CONTRAST, contrast.max() * 0.35))
+
+
+def _without_rules(ink):
+    """拿掉框線、上下線、底線：緊貼著字的兩條細線會被當成一筆很高的筆畫。
+
+    橫線：連續超過行高 2.5 倍的一段，沒有哪個字的橫畫有這麼長。直線：左右都空著、
+    自己獨立一條、又細又高的，那是表格線或外框的左右邊。"""
+    import numpy as np
+    height = len(ink)
+    kept = ink.copy()
+    for row in kept:
+        turns = np.flatnonzero(np.diff(np.concatenate(([0], row.astype(np.int8), [0]))))
+        for start, stop in zip(turns[::2], turns[1::2]):
+            if stop - start >= 2.5 * height:
+                row[start:stop] = False
+    for block in _blocks(kept.any(axis=0), 0):
+        if len(block) <= max(3, 0.07 * height) and kept[:, block].any(axis=1).sum() >= 0.5 * height:
+            kept[:, block] = False
+    return kept
+
+
+def _without_corners(ink):
+    """拿掉行框兩端露出來的底：標籤、按鈕是圓角色塊，行框比色塊大一點時，兩端的上下角會露出外面
+    的顏色，看起來像沒讀到的筆畫。從兩端往內，只要那一直行的最上或最下還是「筆畫」就把貼著邊的那一段
+    拿掉，遇到上下都空的直行就停。字不會貼著行框的上下邊。"""
+    import numpy as np
+    kept = ink.copy()
+    near = 1 + round(0.06 * len(ink))      # 離上下邊這麼近都算貼著邊
+    for columns in (range(ink.shape[1]), range(ink.shape[1] - 1, -1, -1)):
+        for x in columns:
+            column = kept[:, x]
+            touches = False
+            for side in (column, column[::-1]):      # 由上往下、由下往上
+                if side[:near].any():
+                    touches = True
+                    start = int(side[:near].argmax())
+                    blank = np.flatnonzero(~side[start:])
+                    side[:start + int(blank[0]) if len(blank) else len(side)] = False
+            if not touches:
+                break
+    return kept
+
+
+def _blocks(columns, gap) -> list:
+    """把有筆畫的直行（布林陣列）分成一塊一塊；空白不超過 gap 個像素的算同一塊。"""
+    import numpy as np
+    filled = np.flatnonzero(columns)
+    if not len(filled):
+        return []
+    return np.split(filled, np.flatnonzero(np.diff(filled) > gap + 1) + 1)
+
+
+def _tall_columns(ink, unit=None):
+    """有字的直行。高度不到行高五分之一的（底線、點線、雜點）不算字。
+
+    unit 是這張圖一般的行高：偵測框有時會把好幾行併成一個很高的框，拿框高來比，正常的字
+    就變得「太矮」。"""
+    import numpy as np
+    height = len(ink)
+    extent = np.where(ink.any(axis=0), height - ink[::-1].argmax(axis=0) - ink.argmax(axis=0), 0)
+    return np.flatnonzero(extent > 0.2 * min(height, unit or height))
+
+
+def _is_mark(ink) -> bool:
+    """單獨一個 ○ □ ◎ ● ■ ◆ ※ 這類項目符號，不是姓名。
+
+    這些符號左右翻、上下翻、沿對角線翻都一樣；只看左右和上下的話，韓文的「합」「총」、
+    俄文的「Ж」也會過關，所以三種都要對得起來，而且要求得很嚴（「총」最高 0.97）。
+    字很小時符號自己也可能不到門檻，那一行就會多塗，寧可這樣。"""
+    import numpy as np
+    from PIL import Image
+    rows, cols = np.flatnonzero(ink.any(axis=1)), np.flatnonzero(ink.any(axis=0))
+    glyph = ink[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    high, wide = glyph.shape
+    if not 0.85 <= wide / high <= 1.18 or wide > 1.2 * len(ink):
+        return False
+    side = 32
+    square = np.asarray(Image.fromarray(glyph.astype(np.uint8) * 255).resize(
+        (side, side), Image.Resampling.BILINEAR)) > 127
+    slack = 2      # 反鋸齒與取整的誤差
+    padded = np.pad(square, slack)
+    near = np.zeros_like(square)
+    for dy in range(2 * slack + 1):
+        for dx in range(2 * slack + 1):
+            near |= padded[dy:dy + side, dx:dx + side]
+    total = square.sum()
+    return bool(total) and all((turned & near).sum() >= 0.985 * total
+                               for turned in (square[:, ::-1], square[::-1], square.T))
+
+
+def _touching(one, other) -> bool:
+    """兩個框的外接矩形有沒有重疊。整頁都是外文的長圖有好幾百行，先篩掉不相鄰的。"""
+    return all(min(p[i] for p in one) <= max(p[i] for p in other)
+               and min(p[i] for p in other) <= max(p[i] for p in one) for i in (0, 1))
+
+
+def _read_by(spot, box, centres) -> bool:
+    """這一點在另一行的框裡，而且離那一行某個讀出來的字夠近。只看在不在框裡不行：兩個框
+    重疊的地方剛好是沒讀到的字時，兩行會互相推給對方。"""
+    if not centres or not _inside(spot, box, 0.0):
+        return False
+    order = _reading_order(box)
+    (ax, ay), (bx, by), (dx, dy) = box[order[0]], box[order[1]], box[order[3]]
+    length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 or 1.0
+    height = ((dx - ax) ** 2 + (dy - ay) ** 2) ** 0.5
+    return any(abs((spot[0] - x) * (bx - ax) + (spot[1] - y) * (by - ay)) / length
+               <= _INK_REACH * height for x, y in centres)
+
+
+def _ink_not_read(gray, box, centres, painted=None, others=()) -> bool:
+    """行框裡有沒有筆畫是任何讀出來的字都對不上的（單獨一個項目符號不算）。"""
+    return _lost_ink(gray, box, centres, painted, others) is not None
+
+
+def _lost_ink(gray, box, centres, painted=None, others=()):
+    """找出行框裡沒讀到的筆畫。都讀到了回 None；沒讀到的是「☑ 已繳交」「➤ 重點」這種獨立的
+    一個字形時，回傳蓋住它們的框（只塗那幾塊就夠）；其他情形回空清單，代表要塗整行。
+
+    「獨立」是左右都空開、隔壁不是另一個沒讀到的字、也不是孤零零的一個字：韓文姓名只要有
+    一個字被讀成漢字、另一個字沒讀到，就不能只塗沒讀到的那個字。
+
+    模型跳過不認得的字以後，前後的字會接起來：「家長 محمد 已簽名」讀成「家長 已簽名」、
+    信心 1.0，但筆畫還在框裡。字的位置由 RapidOCR 給，筆畫離最近的字超過 _INK_REACH
+    個行高就算沒讀到。只掉了一個項目符號（_is_mark）不算，否則「○ 一、…」這種清單會
+    整行塗黑；兩個以上連在一起就照算。others 是同一張圖上其他行的 (框, 字的中心)：行框
+    常常切到隔壁那一段字的邊，隔壁那一行讀出來的字對得上的筆畫，就不算在這一行。"""
+    import numpy as np
+    order = _reading_order(box)
+    ink = _ink(gray, box, order, painted)
+    if ink is None:
+        return [] if painted is None else None      # 字太小或太淡，沒辦法檢查，當成讀不確定
+    ink = _without_corners(ink)
+    height = len(ink)
+    pts = np.array(box, dtype=float)
+    a, b = pts[order[0]], pts[order[1]]
+    if order[0] == 1 and len(centres) < 2 and len(_blocks(ink.any(axis=0), 1)) < 2 \
+            and ink.shape[1] < 3.5 * height:
+        return None      # 表格裡單獨一個瘦長的字（I、1），不是直排的一行
+    along = (np.array(centres, dtype=float) - a) @ (b - a) / np.linalg.norm(b - a)
+
+    def away(columns):
+        return np.abs(np.asarray(columns)[:, None] - along[None, :]).min(axis=1)
+
+    lost = np.zeros(ink.shape[1], dtype=bool)
+    tall = _tall_columns(ink)
+    if len(tall):
+        lost[tall[away(tall) > _INK_REACH * height]] = True
+    for block in _blocks(ink.any(axis=0), 0):
+        first, last = block[0], block[-1]
+        rows = np.flatnonzero(ink[:, first:last + 1].any(axis=1))
+        if (last - first + 1 >= _BLOCK_WIDTH * height and rows[-1] - rows[0] + 1 > 0.3 * height
+                and not ((along >= first) & (along <= last)).any()
+                and away([(first + last) / 2])[0] > _BLOCK_REACH * height):
+            lost[first:last + 1] = True
+    if others and lost.any():
+        middle = (pts[order[0]] + pts[order[3]]) / 2
+        near = [(other, spots) for other, spots in others if spots and _touching(box, other)]
+        for column in np.flatnonzero(lost) if near else ():
+            spot = middle + (b - a) * (column + 0.5) / len(lost)
+            if any(_read_by(spot, other, spots) for other, spots in near):
+                lost[column] = False
+    if not lost.any():
+        return None
+    # 沒讀到的是哪幾塊；是不是只有單獨的字形
+    pieces = _blocks(ink.any(axis=0), max(2, 0.1 * height))
+    unread = [bool(lost[piece].any()) for piece in pieces]
+    marks = set()
+    for index, piece in enumerate(pieces):
+        if unread[index] and not any(unread[max(0, index - 1):index] + unread[index + 1:index + 2]) \
+                and _is_mark(ink[:, piece[0]:piece[-1] + 1]):
+            marks.add(index)
+    if len(marks) == sum(unread):
+        return None
+    groups = _blocks(ink.any(axis=0), 0.25 * height)
+    missing = [bool(lost[group].any()) for group in groups]
+    alone = []
+    for index, group in enumerate(groups):
+        if not missing[index]:
+            continue
+        beside = [i for i in (index - 1, index + 1) if 0 <= i < len(groups)]
+        if group[-1] - group[0] + 1 > 1.3 * height \
+                or bool(((along >= group[0]) & (along <= group[-1])).any()) \
+                or any(missing[i] or groups[i][-1] - groups[i][0] + 1 < 1.5 * height for i in beside):
+            return []
+        alone.append(group)
+    step, down = (b - a) / len(lost), pts[order[3]] - a
+    margin = 0.06 * height
+    patches = []
+    for piece in alone:
+        start, stop = a + step * (piece[0] - margin), a + step * (piece[-1] + 1 + margin)
+        patches.append([[float(v) for v in p] for p in (start, stop, stop + down, start + down)])
+    return patches
+
+
+_GREEK = re.compile("[\u0370-\u03ff\u1f00-\u1fff]")
+# 韓文的「이」（很常見的姓）會被很有把握地讀成「0|」或單獨的「||」，正常文件幾乎不會這樣寫
+_KOREAN_I = re.compile(r"(?<![0-9])0\||^\s*\|\|\s*$")
+_LETTERS = re.compile(r"[^\W\d_\u3040-\u9fff]+")
+
+
+def _is_latin(char: str) -> bool:
+    return char.isalpha() and not "\u3040" <= char <= "\u9fff"
+
+
+def _is_han(char: str) -> bool:
+    return char.isalpha() and not _is_latin(char)
+
+
+def _lone_dip(chars, dips) -> bool:
+    """中文長句裡只有一個漢字偏低，左右的字都很有把握。"""
+    at = dips[0]
+    beside = [chars[i][1] for i in (at - 1, at + 1) if 0 <= i < len(chars) and _is_han(chars[i][0])]
+    return (len(dips) == 1 and _is_han(chars[at][0]) and chars[at][1] >= _LONE_DIP
+            and sum(_is_han(entry[0]) for entry in chars) >= _CHINESE_LINE
+            and all(conf >= _WORD_SURE for conf in beside))
+
+
+def _shaky_chars(text: str, chars) -> bool:
+    """有沒有個別的字沒把握，或希臘字母湊成的詞（外文常被讀成這樣）。
+
+    漢字、假名、數字、「|」低於 CHAR_CONF_OTHER 就算（中文長句裡單獨一個漢字偏低例外，見
+    _lone_dip）；英文字母低於 CHAR_CONF_LATIN 時看它
+    所在的那個字：小寫、只有它偏低、其他字母都很有把握，就當成一般英文句子的正常起伏。"""
+    if _KOREAN_I.search(text):
+        return True
+    rest = iter(chars)
+    letters = sum(_is_latin(entry[0]) for entry in chars)
+    words: list[list] = [[]]
+    for char in text:
+        if char.isspace():
+            words.append([])
+            continue
+        entry = next(rest, None)
+        if entry is None:
+            break
+        if _is_latin(entry[0]):
+            words[-1].append(entry)
+        else:
+            words.append([])
+    dips = [i for i, entry in enumerate(chars) if entry[1] < CHAR_CONF_OTHER
+            and not _is_latin(entry[0]) and (entry[0].isalnum() or entry[0] == "|")]
+    if dips and not _lone_dip(chars, dips):
+        return True
+    for word in words:
+        confs = sorted(entry[1] for entry in word)
+        if not confs or confs[0] >= CHAR_CONF_LATIN:
+            continue
+        ordinary = (letters >= _ENGLISH_LINE and len(word) >= _WORD_LENGTH and confs[1] >= _WORD_SURE
+                    and "".join(entry[0] for entry in word).islower())
+        if not ordinary:
+            return True
+    return any(len(word) >= 3 and len(_GREEK.findall(word)) >= 2 for word in _LETTERS.findall(text))
+
+
+def _inside(point, shape, slack: float = 2.0) -> bool:
+    """點在四角框裡面，或離框線不到 slack 個像素。"""
+    x, y = point
+    inside = False
+    for (x1, y1), (x2, y2) in zip(shape, [*shape[1:], shape[0]]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+        dx, dy = x2 - x1, y2 - y1
+        span = dx * dx + dy * dy
+        at = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / span)) if span else 0.0
+        if (x - x1 - at * dx) ** 2 + (y - y1 - at * dy) ** 2 <= slack * slack:
+            return True
+    return inside
+
+
+def _uncovered(found, lines) -> list:
+    """偵測到的框裡，中心點不在任何一行上的那些：有字，但整行都沒有辨識結果。"""
+    missed = []
+    for quad in found:
+        corners = [[float(p[0]), float(p[1])] for p in quad]
+        xs, ys = [p[0] for p in corners], [p[1] for p in corners]
+        if max(max(xs) - min(xs), max(ys) - min(ys)) < _SPECK:
+            continue
+        middle = (sum(xs) / len(xs), sum(ys) / len(ys))
+        if not any(ln.box and _inside(middle, ln.box) and _short_side(ln.box) <= 2 * _short_side(corners)
+                   for ln in lines):
+            missed.append(corners)
+    return missed
+
+
+def _painted_mask(size, boxes):
+    """已經塗黑的範圍（多算兩個像素的邊）；沒有塗過就回 None。"""
+    if not boxes:
+        return None
+    from PIL import Image, ImageDraw, ImageFilter
+    mask = Image.new("L", size, 0)
+    pen = ImageDraw.Draw(mask)
+    for corners in boxes:
+        if corners:
+            pen.polygon([(float(x), float(y)) for x, y in corners], fill=255)
+    return mask.filter(ImageFilter.MaxFilter(5))
+
+
+# ---------------- 讀一張圖：整張，或一段一段 ----------------
+
+@dataclass
+class _Raw:
+    """引擎給的一行，座標已經換回整張圖；high 是引擎實際看到的行框高度。"""
+    text: str
+    conf: float
+    box: list
+    chars: list | None
+    high: float
+    unturned: str = ""      # 不讓引擎把這一行轉 180 度時讀到的字，和 text 不同才有
+
+
+def _short_side(box) -> float:
+    def edge(i, j):
+        return ((box[i][0] - box[j][0]) ** 2 + (box[i][1] - box[j][1]) ** 2) ** 0.5
+    return min((edge(0, 1) + edge(2, 3)) / 2, (edge(1, 2) + edge(3, 0)) / 2)
+
+
+def _long_side(box) -> float:
+    def edge(i, j):
+        return ((box[i][0] - box[j][0]) ** 2 + (box[i][1] - box[j][1]) ** 2) ** 0.5
+    return max((edge(0, 1) + edge(2, 3)) / 2, (edge(1, 2) + edge(3, 0)) / 2)
+
+
+def _middle(box) -> tuple[float, float]:
+    return (sum(p[0] for p in box) / len(box), sum(p[1] for p in box) / len(box))
+
+
+def _framed(part):
+    """太小或太扁的圖四周補上底色，回傳 (圖, 左邊補了多少, 上面補了多少)。
+
+    - 只截一行字的小圖：RapidOCR 會把短邊放大到 736 像素，字變得很大，一個電子郵件常常被切成
+      兩個框（「cedrxng19@g」「@gmail.com」），兩截都不像個資。補到 320 見方以後，400 張單行
+      小圖讀錯的從 43 張降到 7 張；只補下面、字仍貼著上緣的話反而更糟（64 張）。
+    - 寬超過高的 8 倍時，RapidOCR 改用「只有一行字」的處理方式，好幾行的字會整片漏掉（實測
+      4000×461 的 20 行字只讀到 1 行）。"""
+    from PIL import Image
+    wide, high = part.size
+    if min(wide, high) >= _ROOMY and wide <= _FLATTEST * high:
+        return part, 0, 0
+    edge = max(16, min(min(wide, high) // 2, 64))
+    left = max(edge, -((wide - _ROOMY) // 2))
+    top = max(edge, -((high - _ROOMY) // 2), -((high - (wide + 2 * left) // _FLATTEST) // 2))
+    rim = sorted(part.getpixel((x, y)) for x, y in _rim(wide, high))
+    room = Image.new("RGB", (wide + 2 * left, high + 2 * top), rim[len(rim) // 2])
+    room.paste(part, (left, top))
+    return room, left, top
+
+
+def _rim(wide: int, high: int) -> list:
+    """圖的四邊上平均取一些點，用來決定底色。"""
+    across = [round(i * (wide - 1) / 24) for i in range(25)]
+    down = [round(i * (high - 1) / 24) for i in range(25)]
+    return [(x, y) for x in across for y in (0, high - 1)] + [(x, y) for y in down for x in (0, wide - 1)]
+
+
+def _run_engine(part, scale: float, top: float, again: bool = False, left: float = 0.0,
+                as_is: bool = False, words_only: bool = False):
+    """讀一塊圖（已縮放好），座標換回整張圖：除以 scale，再往右、往下移 left、top。回傳
+    (行, 偵測框)。
+
+    again 是塗黑後再檢查：黑框會讓低門檻的偵測把好幾行併成一大塊，所以那時用原本的門檻。
+    as_is 是照 RapidOCR 預設值讀：不補邊，超過 2000 像素由它自己縮。words_only 不找沒讀出字的框。"""
+    import numpy as np
     recognizer = _get_engine()
-    as_rgb = pil_image.convert("RGB")
-    outcome = recognizer(np.array(as_rgb))
+    room, aside, above = (part, 0, 0) if as_is else _framed(part)
+    recognizer.max_side_len = _WHOLE_SIDE if as_is else _TILE_WIDTH + 96
+    shrunk = min(1.0, _WHOLE_SIDE / max(room.size)) if as_is else 1.0
+    pixels = np.array(room)
+    # 每個開關都明講：RapidOCR 會記住上一次呼叫時的設定，下面那次「只偵測」不能
+    # 讓之後的圖都變成只偵測、不辨識。
+    outcome = recognizer(pixels, use_det=True, use_cls=True, use_rec=True,
+                         return_word_box=True, return_single_char_box=True, box_thresh=_BOX_THRESH)
 
+    def back(point):      # 框稍微超出原圖的部分（補的底色）收回邊上
+        x = min(max(float(point[0]) - aside, 0.0), part.width)
+        y = min(max(float(point[1]) - above, 0.0), part.height)
+        return [x / scale + left, y / scale + top]
     words = _field_or_empty(outcome, "txts")
     confs = _field_or_empty(outcome, "scores")
     quads = _field_or_empty(outcome, "boxes")
-
-    lines: list[OcrLine] = []
+    details = _centres(outcome) if len(words) else []
+    lines = []
     for idx, word in enumerate(words):
-        score = confs[idx] if idx < len(confs) else None
         quad = quads[idx] if idx < len(quads) else None
-        corners = [] if quad is None else [[float(pt[0]), float(pt[1])] for pt in quad]
-        lines.append(OcrLine(text=str(word),
-                             box=corners,
-                             conf=0.0 if score is None else float(score)))
-    return OcrPage(lines=lines, size=as_rgb.size)
+        score = confs[idx] if idx < len(confs) else None
+        box = [] if quad is None else [back(p) for p in quad]
+        chars = details[idx] and [(c, conf, tuple(back(spot))) for c, conf, spot in details[idx]]
+        lines.append(_Raw(str(word), 0.0 if score is None else float(score), box, chars,
+                          _short_side(quad) * shrunk if quad is not None else 0.0,
+                          "" if words_only or quad is None else _unturned(recognizer, room, quad, str(word))))
+    if words_only:
+        return lines, []
+    # 再跑一次只偵測、不辨識，門檻放低：找出整行都沒有結果的地方，以及整頁只有一行字、
+    # 第一次沒框到的那一行
+    found = recognizer(pixels, use_det=True, use_cls=False, use_rec=False,
+                       box_thresh=_BOX_THRESH if again else _BOX_THRESH_LOW)
+    boxes = [[back(p) for p in quad] for quad in _field_or_empty(found, "boxes")]
+    return lines, boxes
+
+
+def _unturned(recognizer, picture, quad, text: str) -> str:
+    """號碼那幾行另外照原來的方向讀一次；和 text 一樣就回空字串。
+
+    引擎先判斷每一行是不是上下顛倒。多為 0、1、6、8、9 的號碼顛倒過來也像號碼，常被轉 180 度：
+    「0991-119-806」讀成「908-611-1660」，信心還是 1.0（7,347 支手機裡有 20 支）。"""
+    import numpy as np
+    from PIL import Image
+    digits = sum(c.isdigit() for c in text)
+    if digits < 7 or digits < 0.6 * sum(c.isalnum() for c in text):
+        return ""
+    a, b, c, d = (np.array(quad, dtype=float)[i] for i in range(4))
+    width, height = round(float(np.linalg.norm(b - a))), round(float(np.linalg.norm(d - a)))
+    if width < height or height < _SPECK:      # 直排的行引擎另外會轉 90 度，不在這裡處理
+        return ""
+    strip = picture.transform((width, height), Image.Transform.QUAD, (*a, *d, *c, *b), Image.Resampling.BILINEAR)
+    outcome = recognizer(np.array(strip), use_det=False, use_cls=False, use_rec=True, return_word_box=False,
+                         return_single_char_box=False)
+    words = _field_or_empty(outcome, "txts")
+    other = str(words[0]) if len(words) else ""
+    return other if "".join(other.split()) != "".join(text.split()) else ""
+
+
+def _resized(picture, scale: float):
+    from PIL import Image
+    if scale == 1:
+        return picture
+    return picture.resize((max(1, round(picture.width * scale)), max(1, round(picture.height * scale))),
+                          Image.Resampling.LANCZOS)
+
+
+def _read_whole(picture, again: bool = False):
+    """照 RapidOCR 的預設值整張讀一次，和 2026-12-27 以前唯一的那次讀法完全相同（同樣的像素、
+    同樣的設定），不要在這裡補邊或自己縮圖：OcrPage.readings 靠它保證不會比以前少塗。回傳
+    (行, 偵測框, 縮放比例)。"""
+    lines, boxes = _run_engine(picture, 1.0, 0.0, again, as_is=True)
+    return lines, boxes, min(1.0, _WHOLE_SIDE / max(picture.size))
+
+
+def _read_framed(picture, again: bool = False):
+    """小圖、扁圖補邊以後再讀一次。回傳 (行, 偵測框, 縮放比例)。"""
+    scale = min(1.0, _TILE_WIDTH / max(picture.size))
+    lines, boxes = _run_engine(_resized(picture, scale), scale, 0.0, again)
+    return lines, boxes, scale
+
+
+def _holds(outer, inner) -> bool:
+    """inner 這個框（左、中、右三點）是不是都在 outer 裡。"""
+    left = ((inner[0][0] + inner[3][0]) / 2, (inner[0][1] + inner[3][1]) / 2)
+    right = ((inner[1][0] + inner[2][0]) / 2, (inner[1][1] + inner[2][1]) / 2)
+    slack = 0.25 * _short_side(outer) + 2
+    return all(_inside(p, outer, slack) for p in (left, _middle(inner), right))
+
+
+def _alike(one, other) -> bool:
+    """兩個框差不多高。大標題的框常把旁邊的小字整行包進去，那不是同一行。"""
+    a, b = _short_side(one), _short_side(other)
+    return min(a, b) > 0.5 * max(a, b)
+
+
+def _read_tiles(picture, again: bool, whole):
+    """由上往下一段一段讀，再併成一份。whole 是整張讀的 (行, 偵測框)，補切口上的行用。回傳
+    (行, 偵測框, 縮放比例, 沒有採用的行)。"""
+    scale = min(1.0, _TILE_WIDTH / picture.width)
+    work = _resized(picture, scale)
+    # 一段的高也不能超過引擎的長邊上限，否則引擎會自己再縮小，窄長的截圖就不是用原尺寸讀了
+    tall = min(_TILE_WIDTH, max(2 * _TILE_OVERLAP + 200, _TILE_AREA // work.width))
+    tops = [0]
+    while tops[-1] + tall < work.height:
+        tops.append(min(tops[-1] + tall - _TILE_OVERLAP, work.height - tall))
+    lines: list[_Raw] = []
+    boxes: list = []
+    torn_lines: list[_Raw] = []
+    torn_boxes: list = []
+    unused: list[_Raw] = []
+    for index, top in enumerate(tops):
+        bottom = min(work.height, top + tall)
+        some, found = _run_engine(work.crop((0, top, work.width, bottom)), scale, top / scale, again)
+        upper = -1.0 if index == 0 else top / scale + 3
+        lower = float("inf") if index == len(tops) - 1 else bottom / scale - 3
+
+        def torn(box) -> bool:      # 碰到切口：這個框只看到一半的字
+            ys = [p[1] for p in box]
+            return min(ys) <= upper or max(ys) >= lower
+        fresh = []
+        for line in some:
+            if not line.box:
+                fresh.append(line)
+            elif torn(line.box):
+                torn_lines.append(line)
+            # 重疊的地方兩段都讀到同一行：留先讀到的；新的那行完整蓋住舊的才換掉舊的。同一段裡的
+            # 行互相不比，那本來就是不同的行
+            elif any(_alike(old.box, line.box) and _holds(old.box, line.box) for old in lines if old.box):
+                unused.append(line)
+            else:
+                same = [old for old in lines if old.box and _alike(line.box, old.box)
+                        and _holds(line.box, old.box)]
+                unused += same
+                lines = [old for old in lines if not any(old is one for one in same)]
+                fresh.append(line)
+        lines += fresh
+        for box in found:
+            (torn_boxes if torn(box) else boxes).append(box)
+    # 被切到的行：另一段有完整的就不用理；都沒有（很高的大標題、直排的長欄）就拿整張讀的那一次
+    # 來補，字夠高才算數；還是沒有就留著殘缺的那一份，當成讀不確定
+    unused += torn_lines
+    lonely = [line for line in torn_lines
+              if not any(_alike(line.box, other.box) and _inside(_middle(line.box), other.box)
+                         for other in lines if other.box)]
+    if lonely:
+        whole_lines, whole_boxes = whole
+        for line in lonely:
+            spare = next((other for other in whole_lines if other.box and other.high >= _TINY_LINE
+                          and _inside(_middle(line.box), other.box)), None)
+            if spare is None:
+                # 框裡只有半行字，只塗這一塊會露出另外一半：往上下多裁一點重讀，還是讀不到就連
+                # 上下一起塗
+                usual = sorted(other.high for other in lines) or [24.0]
+                room = max(1.5 * _short_side(line.box), 1.2 * usual[len(usual) // 2] / scale)
+                xs, ys = [p[0] for p in line.box], [p[1] for p in line.box]
+                x0, x1, y0, y1 = min(xs), max(xs), max(0.0, min(ys) - room), min(picture.height, max(ys) + room)
+                around = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+                clear = [new for new in _reread(picture, around, again, False)[0]
+                         if _inside(_middle(new.box), around) or _inside(_middle(line.box), new.box)]
+                lines += [new for new in clear if not any(
+                    _alike(old.box, new.box) and _inside(_middle(new.box), old.box) for old in lines if old.box)]
+                if not clear:
+                    lines.append(_Raw(line.text, 0.0, around, line.chars, line.high))
+            elif spare not in lines:
+                lines.append(spare)
+        torn_boxes = whole_boxes + torn_boxes
+    boxes += [box for box in torn_boxes
+              if not any(_inside(_middle(box), other) for other in boxes)]
+    lines.sort(key=lambda line: _middle(line.box)[1] if line.box else 0.0)
+    return _by_rows(lines), boxes, scale, unused
+
+
+def _reread(picture, box, again: bool, tight: bool):
+    """把 box 那一塊裁出來用原尺寸讀，回傳 (行, 偵測框)；被裁切邊切到的行不要。"""
+    xs, ys = [p[0] for p in box], [p[1] for p in box]
+    room = 1.5 * _short_side(box) + 16
+    least = 0 if tight else _WINDOW
+    across = max(max(xs) - min(xs) + 2 * room, least) / 2
+    down = max(max(ys) - min(ys) + 2 * room, least) / 2
+    x, y = _middle(box)
+    left, right = max(0, int(x - across)), min(picture.width, int(x + across) + 1)
+    top, bottom = max(0, int(y - down)), min(picture.height, int(y + down) + 1)
+    scale = min(1.0, _TILE_WIDTH / max(right - left, bottom - top))
+    lines, boxes = _run_engine(_resized(picture.crop((left, top, right, bottom)), scale),
+                               scale, float(top), again, float(left))
+
+    def whole(one) -> bool:
+        return ((left == 0 or min(p[0] for p in one) > left + 3)
+                and (right == picture.width or max(p[0] for p in one) < right - 3)
+                and (top == 0 or min(p[1] for p in one) > top + 3)
+                and (bottom == picture.height or max(p[1] for p in one) < bottom - 3))
+    return [line for line in lines if line.box and whole(line.box)], [b for b in boxes if whole(b)]
+
+
+def _fill_gaps(picture, lines: list, boxes: list, whole, shows_ink, again: bool = False, unused=None):
+    """分段讀沒看到、整張讀卻看到的地方：裁出來再讀。回傳 (行, 偵測框)；讀到但沒有採用的行加進
+    unused。
+
+    整張讀時字縮小了，號碼可能讀錯，所以不直接拿那次的字來用；裁出來還是讀不到，才把它放
+    進來，信心當成 0（整行塗黑）。"""
+    whole_lines, whole_boxes = whole
+
+    def read(box, chars=None) -> bool:
+        known = [line.box for line in lines if line.box and _touching(box, line.box)]
+        if chars and sum(not any(_inside(c[2], other) for other in known) for c in chars) >= 3:
+            return False      # 整張讀的一行有好幾個字不在任何框裡：左邊看到了，右邊那一欄沒看到
+        # 整張讀把好幾行併成一個大框時，框裡有分段讀到的行就算看到了；反過來，中心落在旁邊大標題
+        # 的框裡不算
+        return any(_inside(_middle(other), box) or (
+            _inside(_middle(box), other) and _short_side(other) <= 2 * _short_side(box)) for other in known)
+
+    lines, boxes = list(lines), list(boxes)
+    before, windows = len(lines), 0
+    # 只有偵測框、沒有字的地方，要整個蓋住才算處理過：只框到號碼的後半時，只塗那一半不夠
+    missing = [(line.box, line) for line in whole_lines if line.box] + [
+        (box, None) for box in whole_boxes if not any(_holds(b, box) for b in boxes if _touching(box, b))]
+    blank = [box for box in boxes if not read(box)]
+    if len(blank) <= _FEW_UNREAD:
+        missing += [(box, None) for box in blank]
+    for box, line in missing:
+        chars = line and line.chars
+        if max(_long_side(box), _short_side(box)) < _SPECK or read(box, chars) or not shows_ink(box):
+            continue
+        for tight in (False, True):
+            if windows < _MOST_WINDOWS and not read(box, chars):
+                windows += 1
+                for new in _reread(picture, box, again, tight)[0]:
+                    if not any(_inside(_middle(new.box), old.box) and _short_side(old.box) <= 2 * _short_side(new.box)
+                               for old in lines if old.box):
+                        lines.append(new)
+                    elif unused is not None:
+                        unused.append(new)
+        if not read(box, chars):
+            boxes.append(box)
+            if line is not None:
+                lines.append(_Raw(line.text, 0.0, box, line.chars, _TINY_LINE))
+    if len(lines) > before:
+        lines.sort(key=lambda line: _middle(line.box)[1] if line.box else 0.0)
+        lines = _by_rows(lines)
+    return lines, boxes
+
+
+def _stray_spots(gray, known) -> list:
+    """大圖上有筆畫、卻不在任何已知的框裡的地方，一塊一個框，像一行字的（扁的）排前面。
+
+    空白很多的大圖（兩個螢幕寬的截圖上只有幾行小字）偵測有時整行都看不到。這裡只看像素：每
+    32 像素一格，格子裡有一些、但不是大半的像素和底色差很多，就算有筆畫。"""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    cell = 32
+    rows, cols = gray.height // cell, gray.width // cell
+    if not rows or not cols:
+        return []
+    taken = Image.new("L", gray.size, 0)
+    pen = ImageDraw.Draw(taken)
+    for box in known:
+        pen.polygon([(x, y) for x, y in grown(box)], fill=255)
+
+    def cells(picture):
+        level = np.asarray(picture.crop((0, 0, cols * cell, rows * cell)))
+        return level.reshape(rows, cell, cols, cell).swapaxes(1, 2).reshape(rows, cols, cell * cell)
+    level, free = cells(gray).astype(np.int16), cells(taken) == 0
+    paper = np.median(level, axis=2, keepdims=True)
+    inked = ((np.abs(level - paper) > _INK_CONTRAST) & free).mean(axis=2)
+    busy = (inked > 0.02) & (inked < 0.5)
+    spots = []
+    for band in _blocks(busy.any(axis=1), 0):
+        for run in _blocks(busy[band].any(axis=0), 1):
+            x0, x1 = float(run[0] * cell), float((run[-1] + 1) * cell)
+            y0, y1 = float(band[0] * cell), float((band[-1] + 1) * cell)
+            spots.append([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+    return sorted(spots, key=lambda b: (b[2][1] - b[0][1]) / (b[1][0] - b[0][0]))
+
+
+def _read_strays(picture, gray, lines: list, boxes: list, unused=None) -> list:
+    """把 _stray_spots() 找到的地方裁出來讀，回傳補上以後的行。只收讀得有把握、至少四個字的行：
+    圖示、大頭貼常常被硬讀成一兩個字，收進來只會多塗。沒收的加進 unused，只拿來找個資。"""
+    lines = list(lines)
+    before = len(lines)
+    known = [line.box for line in lines if line.box]
+    for spot in _stray_spots(gray, known + boxes)[:_MOST_WINDOWS]:
+        if any(_inside(_middle(line.box), spot) for line in lines[before:]):
+            continue      # 前一塊已經把這裡讀出來了
+        some = _reread(picture, spot, False, False)[0]
+        if spot[1][0] - spot[0][0] >= 2 * (spot[2][1] - spot[0][1]) \
+                and not any(line.conf >= _WORD_SURE and _inside(_middle(line.box), spot) for line in some):
+            some += _reread(picture, spot, False, True)[0]      # 像一行字、卻沒讀好：裁緊一點再試
+        for line in some:
+            if (line.conf >= _WORD_SURE and sum(c.isalnum() for c in line.text) >= 4
+                    and not any(_inside(_middle(other), line.box) or (
+                        _inside(_middle(line.box), other) and _short_side(other) <= 2 * _short_side(line.box))
+                                for other in known)
+                    and not any(_holds(other, line.box) for other in boxes)):
+                lines.append(line)
+                known.append(line.box)
+            elif unused is not None:
+                unused.append(line)
+    if len(lines) > before:
+        lines.sort(key=lambda line: _middle(line.box)[1] if line.box else 0.0)
+        lines = _by_rows(lines)
+    return lines
+
+
+def _too_shrunk(lines, found, scale: float) -> bool:
+    """整張讀的時候是不是縮得太小，要改成分段讀。"""
+    highs = sorted(line.high for line in lines if sum(c.isalnum() for c in line.text) > 1)
+    if highs and highs[0] < _SHARP_LINE:
+        return True
+    usual = highs[len(highs) // 2] if highs else 0.0
+    for box in _uncovered(found, lines):
+        high = _short_side(box) * scale
+        if high < _SHARP_LINE:
+            # 差不多方形的小框多半是標點，不必為它整張重讀
+            if _long_side(box) > 2 * _short_side(box):
+                return True
+        elif high > 2.5 * usual:
+            return True      # 一整片小字被併成一個大框
+    # 縮過又一行都沒讀到，可能只是小到看不清楚
+    return not lines and scale < 1
+
+
+def _by_rows(lines: list) -> list:
+    """同一排的由左到右；lines 已經由上往下排好。"""
+    rows: list[list] = []
+    for line in lines:
+        if rows and line.box and rows[-1][0].box and abs(
+                _middle(line.box)[1] - _middle(rows[-1][0].box)[1]) < 0.5 * min(
+                _short_side(line.box), _short_side(rows[-1][0].box)):
+            rows[-1].append(line)
+        else:
+            rows.append([line])
+    return [line for row in rows for line in sorted(row, key=lambda ln: ln.box[0][0] if ln.box else 0)]
+
+
+def _spread(gray, mask, lines: list, unread: list, settled: list, unit: float) -> list:
+    """沒讀清楚的行與沒讀出字的框，都補滿整行；補完以後緊貼著的行也算沒讀清楚。回傳新增的框，
+    並直接把那些行標成 unclear。
+
+    「김민수 手機0973424890」有時前半只有一個框、後半讀成「973424890」：少了第一碼，規則認不出來，
+    可是那一截的信心是 1.0。"""
+    from PIL import Image, ImageDraw
+    todo = [line.box for line in lines if line.doubtful and line.box and not line.patches] + list(unread)
+    added: list = []
+    settled = list(settled)
+    while todo:
+        taken = Image.new("L", gray.size, 0) if mask is None else mask.copy()
+        pen = ImageDraw.Draw(taken)
+        for box in settled:
+            pen.polygon([(x, y) for x, y in grown(box)], fill=255)
+        rows = [row for row in (_whole_row(gray, box, taken, unit) for box in todo) if row]
+        added += rows
+        # settled 只會越來越少，所以一定會停
+        torn = [line for line in lines
+                if any(line.box is box for box in settled) and any(c.isalnum() for c in line.text)
+                and any(_next_to(box, line.box) for box in todo + rows)]
+        settled = [box for box in settled if not any(box is line.box for line in torn)]
+        for line in torn:
+            line.unclear, line.patches = True, []
+        todo = [line.box for line in torn]
+    return added
+
+
+def _next_to(one, other) -> bool:
+    """兩個框是不是同一排、緊緊相鄰（中間的空白不到半個行高），差不多高。"""
+    if not _alike(one, other):
+        return False
+    order = _reading_order(other)
+    (ax, ay), (bx, by) = other[order[0]], other[order[1]]
+    length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+    if length < 1:
+        return False
+    ux, uy = (bx - ax) / length, (by - ay) / length
+    height = min(_short_side(one), _short_side(other))
+    (mx, my), (nx, ny) = _middle(one), _middle(other)
+    if abs((nx - mx) * -uy + (ny - my) * ux) > 0.5 * height:
+        return False
+    spots = [(x - ax) * ux + (y - ay) * uy for x, y in one]
+    return max(min(spots) - length, -max(spots)) < 0.5 * height
+
+
+def _whole_row(gray, box, taken, unit):
+    """沒讀清楚的框沿著行的方向往兩邊延伸，蓋住同一排相連、還沒有交代的筆畫。
+
+    「김민수 信箱 abc@…」這種行常常只框到前半；只塗那一半，後半的信箱還看得到，而塗黑以後
+    畫面變了，再檢查時又偵測不到。taken 是已經塗黑的和讀清楚的行，延伸到那裡就停；空白超過
+    _ROW_GAP 個行高也停。沒有可以延伸的就回傳 None。"""
+    import numpy as np
+    pts = np.array(box, dtype=float)[list(_reading_order(box))]
+    along, down = pts[1] - pts[0], pts[3] - pts[0]
+    length, height = float(np.linalg.norm(along)), float(np.linalg.norm(down))
+    if length < 1 or height < _SPECK:
+        return None
+    step = along / length
+
+    def room(corners, way) -> int:      # 往這個方向走多遠會碰到圖的邊
+        far = 80 * height
+        for x, y in corners:
+            for at, move, limit in ((x, way[0], gray.width - 1), (y, way[1], gray.height - 1)):
+                if abs(move) > 1e-6:
+                    far = min(far, ((limit if move > 0 else 0) - at) / move)
+        return max(0, int(far))
+    before, after = room((pts[0], pts[3]), -step), room((pts[1], pts[2]), step)
+    longer = [pts[0] - step * before, pts[1] + step * after, pts[2] + step * after, pts[3] - step * before]
+    ink = _ink(gray, longer, (0, 1, 2, 3), taken)
+    if ink is None:
+        return None
+    inked = np.zeros(ink.shape[1], dtype=bool)
+    inked[_tall_columns(ink, unit)] = True
+    left, right = before, before + int(length)
+    columns = np.flatnonzero(inked)
+    # 從上到下都是「筆畫」的直行是色塊（標籤、按鈕的底色），不是字，到那裡就停
+    solid = ink.mean(axis=0) > 0.9
+    solid = np.convolve(solid, np.ones(3), "same") >= 3
+    for column in columns[columns < left][::-1]:
+        if left - column > _ROW_GAP * height or solid[column]:
+            break
+        left = int(column)
+    for column in columns[columns > right]:
+        if column - right > _ROW_GAP * height or solid[column]:
+            break
+        right = int(column)
+    margin = 0.15 * height
+    if before - left < margin and right - before - length < margin:
+        return None
+    start = pts[0] - step * min(before, before - left + margin)
+    stop = pts[0] + step * min(length + after, right - before + margin)
+    return [[float(v) for v in p] for p in (start, stop, stop + down, start + down)]
+
+
+def _unexplained(gray, box, mask, known, contrast):
+    """一個偵測框裡，扣掉已經塗黑的、已經讀到的行與框線以後還剩哪些筆畫。
+    回傳 (布林陣列, 左, 上)；框在圖外時是 (None, 0, 0)。"""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    xs, ys = [p[0] for p in box], [p[1] for p in box]
+    left, top = max(0, int(min(xs))), max(0, int(min(ys)))
+    right, bottom = min(gray.width, int(max(xs)) + 1), min(gray.height, int(max(ys)) + 1)
+    if right - left < 2 or bottom - top < 2:
+        return None, 0, 0
+    level = np.asarray(gray.crop((left, top, right, bottom)), dtype=float)
+    taken = Image.new("L", (right - left, bottom - top), 0)
+    pen = ImageDraw.Draw(taken)
+    for other in known:
+        pen.polygon([(x - left, y - top) for x, y in grown(other)], fill=255)
+    free = np.asarray(taken) == 0
+    if mask is not None:
+        free &= np.asarray(mask.crop((left, top, right, bottom))) == 0
+    if not free.any():
+        return free, left, top
+    return _without_rules((np.abs(level - np.median(level[free])) > contrast) & free), left, top
+
+
+def _loose_ink(gray, box, mask, known, unit) -> list:
+    """偵測把好幾行併成一個大框時，框裡真正沒有交代的筆畫在哪裡，一排一個框。整個大框塗掉
+    的話，讀得好好的行會一起不見。"""
+    import numpy as np
+    ink, left, top = _unexplained(gray, box, mask, known, _INK_CONTRAST)
+    if ink is None:
+        return []
+    found = []
+    for band in _blocks(ink.any(axis=1), max(2, 0.15 * unit)):
+        columns = np.flatnonzero(ink[band].any(axis=0))
+        if len(band) >= 0.15 * unit and len(columns) >= 3:
+            x0, x1 = left + int(columns[0]) - 2, left + int(columns[-1]) + 3
+            y0, y1 = top + int(band[0]) - 2, top + int(band[-1]) + 3
+            found.append([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+    return [[[float(x), float(y)] for x, y in one] for one in found]
+
+
+def _usual_height(lines) -> float:
+    """一般行高的 1.5 倍；一行都沒有時抓 60 像素。"""
+    heights = sorted(_short_side(line.box) for line in lines if line.box)
+    return 1.5 * heights[len(heights) // 2] if heights else 60.0
+
+
+def _heading(lines) -> tuple[float, float]:
+    """這張圖的字往哪個方向讀：每一行從第一個字指到最後一個字，取整體的方向。"""
+    total_x = total_y = 0.0
+    for line in lines:
+        if line.chars and len(line.chars) > 2:
+            total_x += line.chars[-1][2][0] - line.chars[0][2][0]
+            total_y += line.chars[-1][2][1] - line.chars[0][2][1]
+    length = (total_x ** 2 + total_y ** 2) ** 0.5
+    return (total_x / length, total_y / length) if length > 1 else (1.0, 0.0)
+
+
+# 身分證開頭的英文字母 I、O 在圖上和數字 1、0 幾乎一樣，X 會被讀成乘號，規則要求第一碼是
+# 英文字母，整串就漏掉了。換回字母後檢查碼正確才算數。09 開頭的是手機，不換。
+_ID_LETTER = {"1": "I", "|": "I", "0": "O", "×": "X"}
+_ID_LOOKALIKE = re.compile(r"(?<![A-Za-z0-9])(?!09)[1|0×](?=[1289][0-9]{8}(?![0-9]))")
+
+
+def _restore_id_letters(text: str) -> str:
+    from ..detect_rules import validate_tw_id
+    fixed = list(text)
+    for hit in _ID_LOOKALIKE.finditer(text):
+        at = hit.start()
+        letter = _ID_LETTER[text[at]]
+        if validate_tw_id(letter + text[at + 1:at + 10]):
+            fixed[at] = letter
+    return "".join(fixed)
+
+
+_SPACED_DIGITS = re.compile(r"(?<![0-9])(?:[0-9][ \-]{1,3}){6,}[0-9](?![0-9])")
+_AROUND_DOT = re.compile(r"\s*([.@])\s*")
+_ROUND = str.maketrans("[]{}【】〔〕", "()()()()")
+_NUMBER = re.compile(r"(?:\+?886|0)(?:9[0-9]{8}|[2-8][0-9]{7,8})")
+_ID = re.compile(r"[A-Z][1289][0-9]{8}")
+_OLD_ARC = re.compile(r"[A-Z][A-D][0-9]{8}")
+_HEALTH_CARD = re.compile(r"0000[0-9]{8}")
+# 結尾只收常見的網域；us、me、it、my 這類同時是英文單字的不收，否則「Thanks @amy. We love it」也像信箱。
+# 旁邊寫了「信箱」「Email」時才收（_SOME_MAIL）
+_MAIL = re.compile(r"[a-z0-9_.+-]{2,}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|edu|gov|mil|idv|info|biz|app|dev|"
+                   r"tw|cn|hk|mo|jp|kr|sg|uk|au|ca|de|fr|eu|nz|io|ai|cc|co|tv)(?![a-z0-9])", re.I)
+_MOBILE = r"(?:\+886[- ]?9[0-9]{2}|09[0-9]{2})[- ]?[0-9]{3}[- ]?[0-9]{3}"
+_TWO_NUMBERS = re.compile(rf"(?<![0-9])(?:{_MOBILE})+(?=(?:{_MOBILE}|0[2-8]-?[0-9]{{3,4}}-?[0-9]{{4}})(?![0-9]))")
+_NOT_PLAIN = re.compile(r"[^!-9;-~\u03b1 ]+|:")
+# 座號加各科成績、開獎號碼、座號接學號：去掉空白也像一支電話
+_TABLE_ROW = re.compile(r"\(?0[0-9]\)?(?:(?:[ -]+[0-9]{1,4}){3,}|[ -]+[01][0-9]{7})")
+_SOME_MAIL = re.compile(r"[a-z0-9_.+-]{2,}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2}(?![a-z0-9])", re.I)
+# 「信箱：john.sm」這種行尾是半截帳號；光寫「Email」「信箱」兩個字的行不是
+_NAME_CUT = re.compile(r"(?:信箱|郵件|電郵|mail)\s*[:：]\s*[\w.+-]+$|(?:信箱|郵件|電郵)\s*[\w.+-]*[\d._][\w.+-]*$", re.I)
+_PHONE_SHAPE = re.compile(r"09\d\d \d{3} \d{3}|0[2-8] [2-8]\d{2,3} \d{4}")
+_MAIL_WORD = re.compile(r"信箱|郵件|電郵|e-?mail|\bmail\b", re.I)
+_PHONE_WORD = re.compile(r"電話|手機|行動|專線|聯絡|聯繫|傳真|分機|tel|phone|mobile|cell|fax", re.I)
+
+
+def _complete(text: str, cut: bool = False, mail: bool = False) -> str:
+    """去掉空白以後，整段剛好是一支電話、一個身分證字號或信箱就回傳它，否則空字串。
+
+    統編、信用卡、學號只是一串數字，兩個不相干的數字接起來也會像，所以不收。舊式居留證與健保卡號
+    只在接上下兩行、或每個字都拉開（cut）時收：同一行裡「AB 12345678」多半是發票號碼。mail：旁邊寫了
+    「信箱」。"""
+    from ..detect_rules import validate_old_arc, validate_tw_id
+    text = "".join(text.split()).strip(".,;|/")
+    if "@" in text:
+        text = text.replace("\u03b1", "a")      # 拉開的 a 常被讀成希臘字母
+        return text if _MAIL.fullmatch(text) or mail and _SOME_MAIL.fullmatch(text) else ""
+    digits = re.sub(r"[-()]", "", text).upper()
+    if _NUMBER.fullmatch(digits):
+        return digits
+    if _ID.fullmatch(digits) and validate_tw_id(digits):
+        return digits
+    if cut and (_HEALTH_CARD.fullmatch(digits) or _OLD_ARC.fullmatch(digits) and validate_old_arc(digits)):
+        return digits
+    return ""
+
+
+def _edge(text: str, last: bool) -> list:
+    """一行最後（或最前）那一段英文數字，照空白切開；中文、冒號當分界。那一端是中文時回空清單。"""
+    import unicodedata
+    return _NOT_PLAIN.split(unicodedata.normalize("NFKC", text).strip())[-1 if last else 0].split()
+
+
+def _tidied(lines: list) -> list:
+    """把 OCR 常見的寫法變化整理過的三份讀法，只拿來找個資，不寫進任何輸出。
+
+    字距拉開的號碼與信箱（0 9 3 8 …、x p 6 5 n @ …）、全形的信箱（讀成「@school. edu. tw」
+    「@gmail·com」）、括號讀成 [04]、「(0919) 744-958」、前面黏了別的字的 +886、兩支手機黏在一起，
+    偵測規則都認不出來；斷成上下兩行的也是，所以把相鄰兩行接起來再看一次，命中時兩行都塗。分成三份
+    （換過寫法、去掉空白、接起上下行）是因為同一份讀法裡同一筆只能出現一次，筆數才算得對。"""
+    import unicodedata
+    # 正常的一行不會超過一兩百字；更長的是雜訊，整理起來也特別慢
+    lines = [line for line in lines if line.box and len(line.text) <= 2000 and any(c.isalnum() for c in line.text)]
+    rewritten, squeezed, joined = [], [], []
+    for line in lines:
+        text = unicodedata.normalize("NFKC", line.text).translate(_ROUND)
+        text = _SPACED_DIGITS.sub(lambda hit: re.sub(r"[ \-]", "", hit.group())
+                                  if _complete(hit.group(), True) and not _score_row(hit.group(), text) else hit.group(), text)
+        text = re.sub(r"\((09[0-9]{2})\)\s*", r"\1-", text)
+        text = re.sub(r"(?<=[0-9])\+(?=886)", " +", text)
+        text = _TWO_NUMBERS.sub(lambda hit: re.sub(rf"({_MOBILE})", r"\1 ", hit.group()), text)
+        tight = _AROUND_DOT.sub(r"\1", re.sub("[·•・。]", ".", text)) if "@" in text else text
+        named = bool(_MAIL_WORD.search(text))
+        if _MAIL.search(tight) or named and _SOME_MAIL.search(tight):
+            text = tight
+        if text != line.text:
+            rewritten.append(OcrLine(text, line.box, line.conf))
+        # 一段英文數字裡夾了空白：去掉空白剛好是完整的一筆才算
+        squeezed += [OcrLine(whole, line.box, line.conf) for part in _NOT_PLAIN.split(tight)
+                     if " " in part.strip() and not _score_row(part, text)
+                     for whole in [_complete(part, all(len(word) == 1 for word in part.split()), named)] if whole]
+    places = [(_middle(line.box)[1], _short_side(line.box), min(p[0] for p in line.box),
+               max(p[0] for p in line.box), _edge(line.text, False)) for line in lines]
+    for upper, (uy, high, left, right, _starts) in zip(lines, places):
+        ends = _edge(upper.text, True)
+        if not ends or any(_complete("".join(ends[-n:]), True) for n in range(1, len(ends) + 1)):
+            continue      # 行尾是中文，或自己已經完整
+        mail = bool(_MAIL_WORD.search(upper.text))
+        for lower, (ly, _high, start, _right, starts) in zip(lines, places):
+            if not 0.5 * high < ly - uy < 1.9 * high or not left - 2 * high <= start <= right \
+                    or not starts or not _alike(upper.box, lower.box):
+                continue
+            # 下一行自己已經完整就不接（「Taipei Office」接「info@abc.com」）；上一行是「信箱：john.sm」
+            # 這種半截帳號時要一起塗
+            if any(_complete("".join(starts[:n]), True) for n in range(1, len(starts) + 1)) \
+                    and not ("@" in starts[0] and _NAME_CUT.search(upper.text.strip())):
+                continue
+            # 上一行沒寫「信箱」，也不像帳號（沒有數字、點、底線）：「Contact us」接「@nike.tw」不算
+            if starts[0].startswith("@") and not mail and ends[-1].isalpha():
+                continue
+            called = _PHONE_WORD.search(upper.text + lower.text)
+            whole = ""
+            # 斷點前後各取一到四個字：「0978 806 8」接「58」
+            for back, ahead in ((i, j) for i in range(1, 5) for j in range(1, 4)):
+                words = ends[-back:] + starts[:ahead]
+                # 成績表的上下兩列（02 85 90 78 接 03）去掉空白也像電話；真的電話接起來是 0912 345 678
+                if not called and len(words) >= 4 and all(word.isdigit() for word in words) and not _PHONE_SHAPE.fullmatch(
+                        " ".join([*ends[-back:-1], ends[-1] + starts[0], *starts[1:ahead]])):
+                    continue
+                whole = _complete("".join(words), True, mail)
+                if whole:
+                    break
+            if whole:
+                points = [*upper.box, *lower.box]
+                xs, ys = [p[0] for p in points], [p[1] for p in points]
+                joined.append(OcrLine(whole, [[min(xs), min(ys)], [max(xs), min(ys)], [max(xs), max(ys)],
+                                              [min(xs), max(ys)]], min(upper.conf, lower.conf)))
+    return [some for some in (rewritten, squeezed, joined) if some]
+
+
+def _score_row(part: str, line: str) -> bool:
+    """這一段像一列分數或座號，而且同一行沒有寫「電話」「手機」。"""
+    return bool(_TABLE_ROW.fullmatch(part.strip())) and not _PHONE_WORD.search(line)
+
+
+def _same_reading(line, trusted) -> bool:
+    """這一行先前讀過、當時每個字都有把握，這次讀到的字也一模一樣。"""
+    wanted = "".join(line.text.split())
+    return any("".join(old.text.split()) == wanted and _inside(_middle(line.box), old.box)
+               for old in trusted if old.box)
+
+
+def ocr_image(pil_image, painted=(), tiled: bool = False, trusted=()) -> OcrPage:
+    """對一張 PIL 圖片做 OCR，回傳每一行的文字、信心與框，以及有字卻沒讀出來的地方。
+
+    方向要由呼叫端先轉正（ImageOps.exif_transpose），這裡只負責辨識。如此
+    image_reader 與 pdf_reader 才能確定給 OCR 讀的像素座標，和之後塗黑用的
+    是同一套。painted 是這張圖上已經塗黑的框（塗完再檢查時給）：黑框本身和它蓋住
+    的部分不會被當成「有字沒讀出來」，露在外面的筆畫照樣算。tiled 是第一次讀的時候
+    就已經分段了，再檢查時直接分段。trusted 是先前讀到、沒有疑問的行（OcrLine）：小字每讀
+    一次信心都會有點不同，讀出來的字一樣時不能因為這次信心低一點就塗掉，否則每檢查一輪
+    就多塗幾行；讀出來的字不一樣才算不確定。"""
+    import numpy as np
+
+    as_rgb = pil_image.convert("RGB")
+    gray = as_rgb.convert("L")
+    mask = _painted_mask(as_rgb.size, painted)
+    raw, found, scale = _read_whole(as_rgb, bool(painted))
+    tiled = tiled or (scale < 1 and _too_shrunk(raw, found, scale))
+    first, unused = raw, []
+
+    def shows_ink(corners) -> bool:
+        if mask is None:
+            return True
+        ink = _ink(gray, corners, _reading_order(corners), mask)
+        if ink is None:
+            return False
+        tall = np.zeros(ink.shape[1], dtype=bool)
+        tall[_tall_columns(ink, unit)] = True
+        return any(len(block) >= max(3, 0.1 * min(len(ink), unit)) for block in _blocks(tall, 1))
+
+    unit = _usual_height(raw)
+    if tiled:
+        whole = raw, found
+        raw, found, scale, unused = _read_tiles(as_rgb, bool(painted), whole)
+        unit = _usual_height(raw or whole[0])
+        raw, found = _fill_gaps(as_rgb, raw, found, whole, shows_ink, bool(painted), unused)
+        if mask is None:      # 塗黑後再檢查時不必再找：第一次讀就找過了
+            raw = _read_strays(as_rgb, gray, raw, found, unused)
+        unit = _usual_height(raw)
+    elif _framed(as_rgb)[0] is not as_rgb:
+        raw, found, scale = _read_framed(as_rgb, bool(painted))
+        unit = _usual_height(raw)
+    if mask is not None and trusted:
+        # 塗黑後再檢查時，引擎可能把整張照片讀成一行亂碼；行高要照先前讀到的算
+        unit = min(unit, _usual_height(trusted))
+    lines: list[OcrLine] = []
+    tiny = 0
+    read_lines = [(line.box, [c[2] for c in line.chars or ()]) for line in raw]
+    for idx, seen in enumerate(raw):
+        line = OcrLine(text=_restore_id_letters(seen.text), box=seen.box, conf=seen.conf)
+        chars = seen.chars
+        if not line.box:
+            pass
+        elif mask is not None and not shows_ink(line.box):
+            line.covered = True
+        elif chars is None:
+            line.unclear = True      # 拿不到字的位置就沒辦法檢查，當成讀不確定
+        elif seen.high < _TINY_LINE and any(c.isalnum() for c in line.text):
+            line.unclear = True      # 字太小，號碼讀錯一碼也看不出來
+            tiny += 1
+        else:
+            if mask is not None:
+                chars = [c for c in chars if not mask.getpixel(
+                    (min(max(int(c[2][0]), 0), mask.width - 1),
+                     min(max(int(c[2][1]), 0), mask.height - 1)))]
+            if not chars or (_shaky_chars(line.text, chars) and not _same_reading(line, trusted)):
+                line.unclear = True
+            else:
+                lost = _lost_ink(gray, line.box, [c[2] for c in chars], mask,
+                                 read_lines[:idx] + read_lines[idx + 1:])
+                if lost is not None:
+                    # 整行信心就不夠的，不能只塗沒讀到的那個符號
+                    line.patches = lost if line.conf >= LOW_CONF else []
+                    line.unclear = not line.patches
+        lines.append(line)
+
+    settled = [line.box for line in lines if line.box and not line.doubtful and not line.covered]
+
+    def known_near(box) -> list:
+        # 旁邊大標題的框常把小字包進去，那不代表小字讀到了
+        return [other for other in settled if _short_side(other) <= 2 * _short_side(box)]
+
+    def faint(box) -> bool:
+        # 對比門檻放得很低：很淡的字也算有筆畫。框的其實是兩段字中間的空白、對話框的底色時，
+        # 裡面的筆畫都屬於讀到的行，就不算
+        ink, _left, _top = _unexplained(gray, box, mask, known_near(box), 12)
+        return ink is None or bool(ink.any())
+
+    merged = 1.1 * unit      # 比一般行高 1.65 倍還高：多半是好幾行併成的大框
+
+    def loose(box) -> list:
+        # 大框裡一行都沒讀到、又只有很淡的筆畫時，才整框塗掉
+        pieces = _loose_ink(gray, box, mask, known_near(box), unit)
+        if mask is not None:
+            # 塗黑以後再檢查：黑框會讓偵測把整片併成一個大框，裡面多半是歪的表格線、大頭貼、
+            # 照片紋理，第一次讀時就看過了。只收像一行字那麼高的
+            return [piece for piece in pieces if _short_side(piece) <= merged]
+        # 太高、裡面又有讀清楚的行：多半是標籤或表格的底色連成一片，不是漏看的字
+        pieces = [piece for piece in pieces if _short_side(piece) <= merged
+                  or not any(_inside(_middle(other), piece) for other in settled)]
+        alone = not any(_inside(_middle(other), box) for other in settled)
+        return pieces or ([box] if alone and faint(box) else [])
+    for line in lines:
+        if line.doubtful and line.box and _short_side(line.box) > merged:
+            line.patches = loose(line.box)
+            line.covered = not line.patches
+    # 併起來的大框，中心常常剛好落在讀到的某一行上，所以不看中心、直接看裡面還剩什麼
+    unread = []
+    for box in found:
+        if _short_side(box) > merged:
+            unread += loose(box)
+    unread += [box for box in _uncovered([b for b in found if _short_side(b) <= merged], lines)
+               if shows_ink(box) and faint(box)]
+    unread += _spread(gray, mask, lines, unread, settled, unit)
+
+    readings = []
+    if any(line.text != seen.text for line, seen in zip(lines, raw)):
+        # 補正過身分證開頭的字母：補正前的文字也要掃，人名判斷會看前後文
+        readings.append([OcrLine(seen.text, seen.box, seen.conf) for seen in raw])
+    if raw is not first:
+        # 以前信心不夠就塗的行照樣塗，除非裡面的筆畫這次都讀清楚了
+        for line in first:
+            if line.box and line.conf < LOW_CONF and shows_ink(line.box):
+                unread += loose(line.box)
+        readings += [[OcrLine(line.text, line.box, line.conf) for line in some]
+                     for some in (first, unused) if some]
+    everything = [*raw, *(first if raw is not first else ()), *unused]
+    turned = [OcrLine(line.unturned, line.box, line.conf) for line in everything if line.unturned and line.box]
+    readings += [some for some in (
+        turned, *_tidied([OcrLine(line.text, line.box, line.conf) for line in raw])) if some]
+    worded = sum(any(c.isalnum() for c in line.text) for line in lines)
+    return OcrPage(lines=lines, size=as_rgb.size, unread=unread, heading=_heading(raw), tiled=tiled,
+                   readings=readings, first=[OcrLine(seen.text, seen.box, seen.conf) for seen in first],
+                   too_small=bool(tiny) and (scale < 1 or tiny * 2 >= worded))
+
+
+def overlaps(one, other) -> bool:
+    """兩個行框是不是同一個地方的字：其中一個的中心落在另一個裡面。"""
+    return _inside(_middle(one), other) or _inside(_middle(other), one)
+
+
+def read_as_before(pil_image) -> list[OcrLine]:
+    """照 RapidOCR 的預設值整張讀一次，只要文字、框與信心。給 image_reader 用：去背圖、帶色彩
+    描述檔的圖鋪底或換算以後像素和以前不一樣，要拿以前的那種畫面再讀一次。"""
+    lines, _none = _run_engine(pil_image.convert("RGB"), 1.0, 0.0, as_is=True, words_only=True)
+    return [OcrLine(line.text, line.box, line.conf) for line in lines]
+
+
+def still_open(pil_image, box, sure) -> list:
+    """box 裡有沒有 sure（讀清楚的行）以外的筆畫；有就回傳要塗的框，沒有就是空清單。"""
+    gray = pil_image.convert("L")
+    near = [other for other in sure if _short_side(other) <= 2 * _short_side(box)]
+    if not any(_inside(_middle(other), box) or _inside(_middle(box), other) for other in near):
+        return [box]
+    return _loose_ink(gray, box, None, near, 1.5 * _short_side(box))
+
+
+def has_ink(pil_image) -> bool:
+    """圖上有沒有像字的筆畫；一個字都沒讀到時用來分辨「空白頁」和「讀不到」。邊緣的陰影與
+    零星雜點不算。"""
+    from PIL import ImageFilter
+    gray = pil_image.convert("L")
+    side_x, side_y = round(gray.width * 0.03), round(gray.height * 0.03)
+    gray = gray.crop((side_x, side_y, gray.width - side_x, gray.height - side_y))
+    gray = gray.filter(ImageFilter.MedianFilter(3))
+    counts = gray.histogram()
+    half, paper = sum(counts) / 2, 0
+    running = 0
+    for paper, count in enumerate(counts):
+        running += count
+        if running >= half:
+            break
+    away = sum(count for level, count in enumerate(counts) if abs(level - paper) > _INK_CONTRAST)
+    return away >= 60
+
+
+def grown(box) -> list:
+    """往外放大一點（行高的 8%，至少 2 像素）。外文的上標、下伸筆畫常常超出偵測框，
+    整行塗黑時照原框畫會露出一條邊。"""
+    if not box:
+        return box
+    centre = (sum(p[0] for p in box) / len(box), sum(p[1] for p in box) / len(box))
+    edges = [((box[i][0] - box[i - 1][0]) ** 2 + (box[i][1] - box[i - 1][1]) ** 2) ** 0.5
+             for i in range(len(box))]
+    by = max(2.0, 0.08 * min(edges))
+    return [[x + (by if x >= centre[0] else -by), y + (by if y >= centre[1] else -by)]
+            for x, y in box]
+
+
+def row_numbers(boxes, among, heading=(1.0, 0.0)) -> list[int]:
+    """boxes 各在圖上的第幾行（從 1 起算；左右並排的算同一行）。
+
+    among 是圖上所有的字框，行數由它決定。heading 是字的閱讀方向（OcrPage.heading）：圖歪了
+    幾度、側著放或上下顛倒時，照字轉正以後再由上往下數。只回行號，不寫出內容。"""
+    across, down = heading
+
+    def level(box):      # 沿著「往下一行」的方向走了多遠
+        x, y = _middle(box)
+        return y * across - x * down
+
+    def height(box):
+        return _short_side(box)
+
+    # 大頭貼、圖示比字高得多，自己不算一行，算在最近的那一行
+    heights = sorted(height(b) for b in among if b)
+    usual = 1.6 * heights[len(heights) // 2] if heights else float("inf")
+    text_like = [b for b in boxes if b and height(b) <= usual] or ([] if heights else [b for b in boxes if b])
+    rows: list[list[float]] = []      # 每一行：[位置, 行高]
+    for box in sorted([*(b for b in among if b), *text_like], key=level):
+        if not rows or level(box) - rows[-1][0] > 0.5 * min(height(box), rows[-1][1]):
+            rows.append([level(box), height(box)])
+    return sorted({1 + min(range(len(rows)), key=lambda i: abs(rows[i][0] - level(b)))
+                   for b in boxes if b})
 
 
 # 偵測結果（文字位置）換算回圖上的框
 def spans_to_boxes(
-        page: OcrPage,
+        page,   # OcrPage，或一串 OcrLine（OcrPage.readings 的一份）
         spans,  # 有 start／end 屬性的物件，位置以拼接後的文字為準
 ) -> list:
     """找出偵測到的 span 落在哪些行，回傳那些行的框。
@@ -11567,7 +13190,7 @@ def spans_to_boxes(
     messages_zh 告訴學員的「整行塗黑」一致。"""
     hit: list = []
     offset = 0
-    for line in page.lines:
+    for line in getattr(page, "lines", page):
         lo = offset
         hi = lo + len(line.text)
         for sp in spans:
@@ -11874,10 +13497,12 @@ pypdf 抽出來的字不保證完整，字數偏少的頁會列出來請人工�
 from __future__ import annotations
 
 # 回傳值用的資料類別
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # 全份平均每頁字數低於這個值，就當成沒有文字層的掃描檔。
 MIN_CHARS_PER_PAGE = 50
+# 掃描頁點陣化後最多多少像素
+_MAX_PIXELS = 100_000_000
 
 _ENCRYPTED_MSG = "PDF 已加密，請先解密（fail-closed）"
 _SCANNED_HEAD = "疑似掃描版 PDF（平均每頁 {avg} 字元）— fail-closed 拒絕處理。"
@@ -11894,10 +13519,12 @@ class PdfText:
     text: str                        # 全文，含每頁的頁標記
     pages: int                       # 總頁數
     low_confidence_pages: list[int]  # 抽到的字偏少、建議人工複核的頁碼（從 1 起算）
-    # 只有 read_scanned() 會填：OCR 信心不到 ocr.LOW_CONF 而整行沒寫出去的行數。
+    # 只有 read_scanned() 會填：OCR 讀不確定或讀不出來、整行沒寫出去的行數。
     # read() 讀的是文字層、沒有信心分數，所以一律是 0。pipeline._read_text 拿
     # 這個數字填進 messages_zh.REPORT_OCR_LOWCONF，報告講的行數才會跟實際一致。
     low_conf_lines: int = 0
+    # 同上，寫出位置給報告第二段用：[(頁碼, [那一頁從上往下數的第幾行])]，不含內容。
+    unread_rows: list = field(default_factory=list)
 
 
 def _join_pages(page_texts: list[str]) -> str:
@@ -11929,9 +13556,30 @@ def read(path: str) -> PdfText:
 
 
 # OCR 路線：pipeline 確認 OCR 可用之後才會呼叫。
+def _not_settled(page, scanners, policy) -> list:
+    """別的讀法（OcrPage.readings）在哪些行讀到個資、而採用的這一份沒有認出同一個值。
+
+    採用的那一行可能把號碼讀錯一碼或切成兩截，規則認不出來，就會留在乾淨版的文字裡。回傳那些
+    行的框；同一個值在採用的行裡也認得出來的不算，後面照一般流程換成代號。"""
+    from . import ocr as ocr_mod
+    from .image_reader import _placed, _scan
+
+    def found(lines) -> list:
+        return _placed(lines, _scan("\n".join(ln.text for ln in lines), scanners, policy))
+    if not page.readings:
+        return []
+    known = found([ln for ln in page.lines if not ln.doubtful and not ln.covered])
+    # 同一個值、同一個地方才算：一頁有兩處同樣的號碼時，另一處可能讀錯一碼
+    return [box for lines in page.readings for value, _kind, box, _span in found(lines)
+            if not any(value == other and ocr_mod.overlaps(box, where) for other, _k, where, _s in known)]
+
+
 def read_scanned(
         path: str,
         dpi: int = 200,  # 點陣化解析度；PDF 的座標單位是 1/72 吋
+        *,
+        scanners=(),     # 給了就用來核對各種讀法讀到的個資（見 _not_settled）
+        policy=None,
 ) -> PdfText:
     """沒有文字層的 PDF：每一頁點陣化後跑 OCR，再拼成文字。
 
@@ -11945,19 +13593,24 @@ def read_scanned(
     # 透過模組屬性呼叫 ocr_image，測試替換它時這裡也會跟著用替身
     from . import ocr as ocr_mod
 
-    zoom = dpi / 72.0
     pdf = pdfium.PdfDocument(path)
     try:
         texts: list[str] = []
         flagged_pages: list[int] = []
         dropped_total = 0
+        unread_rows: list = []
         for idx in range(len(pdf)):
             pg = pdf[idx]
+            # 長截圖存成的 PDF，一頁可以有幾百公分長：點陣化後不超過一億像素
+            width, height = pg.get_size()
+            zoom = min(dpi / 72.0, (_MAX_PIXELS / max(1.0, width * height)) ** 0.5)
             try:
                 picture = pg.render(scale=zoom).to_pil()
                 result = ocr_mod.ocr_image(picture)
             finally:
                 pg.close()
+            # 只少了單獨一個符號的行（OcrLine.patches）照樣寫出去：那個符號本來就不在文字裡，
+            # 只在報告記一行。
             # 信心不夠的行直接不寫出去。圖片那邊對同樣的行是整行塗黑，這裡輸出
             # 是文字，所以「塗黑」就等於「不輸出這一行」。
             #
@@ -11966,15 +13619,36 @@ def read_scanned(
             # 用同一套偵測器重掃也一樣看不到，結果幾乎認得出本人的那一行就照抄
             # 進乾淨版；報告裡的 REPORT_LIMIT_OCR 卻又說沒把握的行已經處理掉了。
             # 先把低信心行拿掉，報告那句話才名副其實。
-            keep = [ln for ln in result.lines if ln.conf >= ocr_mod.LOW_CONF]
-            lost = len(result.lines) - len(keep)
-            if lost:
+            #
+            # 夾著外文姓名、只有那幾個字沒讀對的行，以及偵測得到有字卻完全沒有結果的
+            # 地方，照圖片那邊同一套判斷處理（ocr.OcrPage.doubtful_boxes），並記下位置：
+            # 不寫出來的話，乾淨版看起來完整，沒有人會知道少了一行。
+            # covered：偵測把好幾行併成一個大框、又另外逐行讀到了，那個大框的字不可靠
+            keep = [ln for ln in result.lines if not ln.doubtful and not ln.covered]
+            unsure = result.doubtful_boxes()
+            if scanners:
+                shaky = _not_settled(result, scanners, policy)
+                bad = [ln for ln in keep if ln.box and any(ocr_mod.overlaps(ln.box, box) for box in shaky)]
+                keep = [ln for ln in keep if not any(ln is one for one in bad)]
+                unsure += [ln.box for ln in bad]
+                # 對不到任何一行的：那裡的字沒有寫出去，一樣要列進報告
+                unsure += [box for box in shaky if not any(ocr_mod.overlaps(ln.box, box) for ln in bad)]
+            if unsure:
+                everything = [ln.box for ln in result.lines if any(c.isalnum() for c in ln.text)]
+                rows = ocr_mod.row_numbers(unsure, everything, result.heading)
                 flagged_pages.append(idx + 1)
-                dropped_total += lost
+                dropped_total += len(rows)
+                unread_rows.append((idx + 1, rows))
+            elif not result.lines and ocr_mod.has_ink(picture):
+                # 一個字都沒讀到、但頁面上有東西：不說的話，看起來就像一張空白頁
+                flagged_pages.append(idx + 1)
+                dropped_total += 1
+                unread_rows.append((idx + 1, []))
             texts.append("\n".join(ln.text for ln in keep))
     finally:
         pdf.close()
-    return PdfText(_join_pages(texts), len(texts), flagged_pages, low_conf_lines=dropped_total)
+    return PdfText(_join_pages(texts), len(texts), flagged_pages, low_conf_lines=dropped_total,
+                   unread_rows=unread_rows)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_PDF_READER_PY_5DC664980F
 
 # deid/assets/deid-installer/app/scripts/lib/readers/tabular.py
@@ -15273,6 +16947,1413 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_ENTRYPOINTS_PY_6DEBBA2A3E
+
+# deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OCR_UNREAD_PY_DEDA4B69EA'
+"""圖片與掃描 PDF 上「有字、但讀不出來」的地方（2026-12-27，全部是捏造的假資料）。執行：
+    python3 tests/test_ocr_unread.py
+
+問題：辨識模型不認得韓文、泰文、阿拉伯文這類外文，遇到了也不會報錯。整行都是外文時那一行
+直接不見；夾在中文裡時只少掉那幾個字，信心照樣 1.0；或是硬讀成長得像的英文、數字。以前只看
+整行信心，所以「學生姓名：김민수」原樣留在乾淨版圖片上，報告還寫「沒有需要你確認的項目」。
+
+現在的做法（readers/ocr.py）：讀不出來、讀不確定的整行塗黑（掃描 PDF 是整行不寫出去），報告第二段
+寫第幾行、不寫內容；塗黑後再檢查用同一套判斷，還有就再塗，塗不完就拒絕輸出。
+一般中英文、表格線、項目符號不可以因此整片塗黑。
+"""
+from __future__ import annotations
+
+import os
+import sys
+import types
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+from test_table_roster import mod, run_launcher, slurp  # noqa: E402  共用輔助函式
+
+FAILED: list[str] = []
+KOREAN_NAME = "김민수"
+HANGUL_FONTS = ("/System/Library/Fonts/AppleSDGothicNeo.ttc", "C:\\Windows\\Fonts\\malgun.ttf",
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc")
+
+
+def check(label, ok):
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok:
+        FAILED.append(label)
+
+
+def skip(label):
+    print("SKIP " + label)
+
+
+class swap:
+    """暫時換掉模組裡的東西，離開時還原。"""
+
+    def __init__(self, target, **values):
+        self.target, self.values = target, values
+
+    def __enter__(self):
+        self.saved = {name: getattr(self.target, name) for name in self.values}
+        for name, value in self.values.items():
+            setattr(self.target, name, value)
+
+    def __exit__(self, *_exc):
+        for name, value in self.saved.items():
+            setattr(self.target, name, value)
+
+
+def ocr():
+    return mod("lib.readers.ocr")
+
+
+def launch_here(base, files):
+    """在同一個行程裡跑拖檔入口（假引擎才換得進去）；設定、金鑰、資料都指到暫存。"""
+    import contextlib
+    import io
+    keep = dict(os.environ)
+    os.environ.update(AIRLOCK_HOME=os.path.join(base, "home"), AIRLOCK_KEY_BACKEND="file",
+                      DEID_SETTINGS_FILE=os.path.join(base, "settings.json"))
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = mod("deid_launcher").main(["-o", os.path.join(base, "out"), *files])
+    finally:
+        os.environ.clear()
+        os.environ.update(keep)
+    return code, said.getvalue()
+
+
+def drawn(text, size=48, at=(60, 40), canvas=None):
+    """用 Pillow 內建字型畫一行字，回傳 (灰階圖, 行框, 每個字的中心)。"""
+    from PIL import Image, ImageDraw, ImageFont
+    font = ImageFont.load_default(size=size)
+    picture = canvas or Image.new("L", (1200, 140), 255)
+    pen = ImageDraw.Draw(picture)
+    pen.text(at, text, fill=0, font=font)
+    x0, y0, x1, y1 = pen.textbbox(at, text, font=font)
+    lefts = [at[0] + pen.textlength(text[:i], font=font) for i in range(len(text) + 1)]
+    centres = [((lefts[i] + lefts[i + 1]) / 2, (y0 + y1) / 2) for i in range(len(text))]
+    return picture, [[x0 - 6, y0 - 7], [x1 + 6, y0 - 7], [x1 + 6, y1 + 7], [x0 - 6, y1 + 7]], centres
+
+
+def without(centres, text, lost):
+    """拿掉 lost 那幾個字與所有空白的位置，像模型沒讀到它們一樣。"""
+    return [c for i, c in enumerate(centres) if i not in lost and text[i] != " "]
+
+
+# ---------------- 1. 行裡有沒有沒讀到的筆畫 ----------------
+
+def test_ink_check():
+    from PIL import ImageDraw
+    look = ocr()._ink_not_read
+    text = "INVOICE WXYZ 5521"
+    picture, box, centres = drawn(text)
+    check("ink:complete-line-is-clean", not look(picture, box, without(centres, text, ())))
+    for where, lost in (("start", range(0, 7)), ("middle", range(8, 12)), ("end", range(13, 17))):
+        check(f"ink:lost-word-{where}", look(picture, box, without(centres, text, lost)))
+    single = "AB H CD"
+    picture, box, centres = drawn(single)
+    check("ink:one-lost-letter-between-words", look(picture, box, without(centres, single, (3,))))
+    check("ink:that-line-read-in-full", not look(picture, box, without(centres, single, ())))
+
+    # 上下緊貼的框線、底線（審查案例 p10）：不是字
+    for gap in (1, 2, 4):
+        plain = "Chapter 1   Introduction"
+        picture, box, centres = drawn(plain)
+        pen = ImageDraw.Draw(picture)
+        left, top, right, bottom = box[0][0] - 4, box[0][1] + 7 - gap, box[1][0] + 40, box[2][1] - 7 + gap
+        pen.rectangle((left, top, right, bottom), outline=0, width=2)
+        wide = [[left - 3, top - 3], [right + 3, top - 3], [right + 3, bottom + 3], [left - 3, bottom + 3]]
+        check(f"ink:frame-{gap}px-away-is-not-text", not look(picture, wide, without(centres, plain, ())))
+        check(f"ink:frame-{gap}px-still-sees-lost-word",
+              look(picture, wide, without(centres, plain, range(12, 24))))
+
+    # 行框切到隔壁那一段字的邊：歸隔壁那一行管
+    picture, box, centres = drawn("NAME")
+    _p, other, _c = drawn("HOUR", at=(box[1][0] + 40, 40), canvas=picture)
+    reaching = [box[0], [other[0][0] + 26, box[1][1]], [other[0][0] + 26, box[2][1]], box[3]]
+    check("ink:neighbour-glyph-alone-counts", look(picture, reaching, centres))
+    check("ink:neighbour-word-explains-it", not look(picture, reaching, centres, None, [(other, _c)]))
+    check("ink:neighbour-that-did-not-read-it-does-not",
+          look(picture, reaching, centres, None, [(other, _c[-1:])]))
+    # 黑字中間夾一個淺色的字
+    from PIL import Image
+    picture, box, centres = drawn(text)
+    faded = Image.eval(picture, lambda v: 255 - (255 - v) * 65 // 255)
+    left, right = int(centres[8][0] - 30), int(centres[11][0] + 30)
+    picture.paste(faded.crop((left, 0, right, 140)), (left, 0))
+    check("ink:pale-lost-word", look(picture, box, without(centres, text, range(8, 12))))
+    check("ink:pale-word-read", not look(picture, box, without(centres, text, ())))
+
+    # 直排（轉 90 度）與單獨一個瘦長的字
+    picture, box, centres = drawn(text)
+    turned = picture.rotate(90, expand=True, fillcolor=255)
+
+    def moved(point):
+        return [point[1], picture.width - point[0]]
+    upright = [moved(box[1]), moved(box[2]), moved(box[3]), moved(box[0])]
+    spots = [moved(c) for c in without(centres, text, ())]
+    check("ink:upright-line-is-clean", not look(turned, upright, spots))
+    check("ink:upright-line-lost-word", look(turned, upright, spots[:7]))
+    picture, box, centres = drawn("I", size=80)
+    check("ink:single-tall-letter", not look(picture, box, centres))
+    check("ink:upright-line-with-one-letter-read", look(turned, upright, spots[:1]))
+    blank = Image.new("L", (1200, 140), 255)
+    check("ink:cannot-look-means-unsure", look(blank, box, centres))
+
+    # 已經塗黑的部分不算，露在外面的照算
+    picture, box, centres = drawn(text)
+    cover = [[box[0][0] - 9, 0], [centres[7][0], 0], [centres[7][0], 139], [box[0][0] - 9, 139]]
+    ImageDraw.Draw(picture).polygon([tuple(p) for p in cover], fill=0)
+    mask = ocr()._painted_mask(picture.size, [cover])
+    check("ink:painted-part-is-ignored", not look(picture, box, without(centres, text, range(7)), mask))
+    check("ink:outside-paint-still-counts", look(picture, box, without(centres, text, range(12)), mask))
+
+
+def test_only_the_symbol_is_painted():
+    """「☑ 已繳交」只塗那個符號；旁邊是別的沒讀到或孤零零的字時塗整行。"""
+    find = ocr()._lost_ink
+    for label, text, lost, whole in (
+            ("symbol-before-words", "K  NOTES  2026", (0,), False),
+            ("symbol-between-words", "NOTES  K  2026", (7,), False),
+            ("symbol-beside-a-single-letter", "NOTES  A  K  2026", (10,), True),
+            ("two-lost-in-a-row", "NOTES  K  R  2026", (7, 10), True),
+            ("lost-letter-inside-a-word", "NOTKES 2026", (3,), True)):
+        picture, box, centres = drawn(text)
+        found = find(picture, box, without(centres, text, lost))
+        if whole:
+            check(f"patch:{label}-paints-the-line", found == [])
+        else:
+            x = centres[lost[0]][0]
+            check(f"patch:{label}", bool(found) and len(found) == 1 and found[0][0][0] < x < found[0][1][0]
+                  and found[0][1][0] - found[0][0][0] < 70)
+
+
+def test_id_letters():
+    """身分證開頭的 I、O 被讀成 1、0：檢查碼對得上才換回來。"""
+    fix, valid = ocr()._restore_id_letters, mod("lib.detect_rules").validate_tw_id
+    digits = next(f"12345678{d}" for d in range(10) if valid(f"I12345678{d}"))
+    check("id:one-back-to-letter-i", fix(f"身分證1{digits}") == f"身分證I{digits}")
+    check("id:bar-back-to-letter-i", fix(f"身分證|{digits}") == f"身分證I{digits}")
+    crossed = next(f"28406767{d}" for d in range(10) if valid(f"X28406767{d}"))
+    check("id:times-sign-back-to-letter-x", fix(f"身分證 ×{crossed}") == f"身分證 X{crossed}")
+    wrong = digits[:-1] + str((int(digits[-1]) + 1) % 10)
+    check("id:checksum-must-match", fix(f"編號1{wrong}") == f"編號1{wrong}")
+    check("id:longer-number-is-left-alone", fix(f"1{digits}7") == f"1{digits}7")
+    mobile = next(f"0923688{n:03d}" for n in range(1000) if valid(f"O923688{n:03d}"))
+    check("id:mobile-number-is-not-an-id", fix(f"電話{mobile}") == f"電話{mobile}")
+
+
+def test_small_and_flat_pictures_get_room():
+    """只截一行字的小圖、很扁的圖：四周補底色再讀，座標換回原圖。"""
+    from PIL import Image
+    shapes, plain = [], []
+
+    class Engine(FakeEngine):
+        def __call__(self, pixels, **switches):
+            # 長邊上限 2000 的那次是照預設值讀，刻意不補邊
+            (plain if self.max_side_len == ocr()._WHOLE_SIDE else shapes).append(pixels.shape)
+            return super().__call__(pixels, **switches)
+    with swap(ocr(), _get_engine=lambda: Engine(outcome([]))):
+        ocr().ocr_image(Image.new("RGB", (1900, 100), (200, 210, 220)))
+        ocr().ocr_image(Image.new("RGB", (900, 400), "white"))
+    check("flat:padded", len(shapes) == 2 and all(w <= 6 * h + 6 for h, w, _ in shapes))
+    check("flat:default-reading-untouched", [shape[:2] for shape in plain] == [(100, 1900)] * 2 + [(400, 900)] * 2)
+    room, left, top = ocr()._framed(Image.new("RGB", (300, 40), (10, 20, 30)))
+    check("small:text-sits-in-the-middle", min(room.size) >= 320 and top > 100
+          and abs((room.height - 40) - 2 * top) <= 1 and room.getpixel((0, 0)) == (10, 20, 30))
+    engine = Engine(types.SimpleNamespace(txts=("A1",), scores=(0.99,), word_results=(), boxes=[
+        [[left + 5, top + 4], [left + 90, top + 4], [left + 90, top + 60], [left + 5, top + 60]]]))
+    with swap(ocr(), _get_engine=lambda: engine):
+        lines, _boxes = ocr()._run_engine(Image.new("RGB", (300, 40)), 0.5, 100.0, False, 7.0)
+    check("small:boxes-return-to-the-picture", lines[0].box[0] == [17.0, 108.0] and lines[0].box[2] == [187.0, 180.0])
+
+
+def _line_at(text, box, conf=0.99):
+    """一行假的辨識結果（分段讀內部用的格式）。"""
+    x0, y0, x1, y1 = box
+    corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+    step = (x1 - x0) / max(1, len(text))
+    chars = [(c, conf, (x0 + step * (i + 0.5), (y0 + y1) / 2)) for i, c in enumerate(text)]
+    return ocr()._Raw(text, conf, [[float(v) for v in p] for p in corners], chars, y1 - y0)
+
+
+def test_what_tiles_missed_is_read_again():
+    """分段讀沒看到、整張讀看到的地方要再讀；讀不到就塗，不能當作沒這回事。"""
+    from PIL import Image, ImageDraw
+    picture = Image.new("RGB", (4200, 3000), "white")
+    title, number = _line_at("課程通知", (100, 100, 500, 200)), _line_at("手機0912345678", (3000, 2000, 3200, 2030))
+    whole = [title, number], [title.box, number.box]
+    asked = []
+
+    def reads(answer):
+        def again(_picture, box, _again, tight):
+            asked.append((box, tight))
+            return ([answer] if answer else []), []
+        return again
+
+    def fill(answer, lines, boxes, full=whole):
+        asked.clear()
+        with swap(ocr(), _reread=reads(answer)):
+            return ocr()._fill_gaps(picture, lines, boxes, full, lambda box: True)
+    lines, _b = fill(number, [title], [title.box])
+    check("gaps:line-only-seen-whole-is-read-again", [ln.text for ln in lines] == ["課程通知", "手機0912345678"]
+          and lines[1].conf == 0.99 and len(asked) == 1)
+    lines, _b = fill(None, [title], [title.box])
+    check("gaps:unreadable-line-gets-no-confidence", len(lines) == 2 and lines[1].conf == 0.0 and len(asked) == 2)
+    lines, _b = fill(number, [title, number], [title.box, number.box])
+    check("gaps:nothing-missing-nothing-read", len(lines) == 2 and not asked)
+    half = [[3100.0, 2002.0], [3200.0, 2002.0], [3200.0, 2028.0], [3100.0, 2028.0]]
+    lines, _b = fill(number, [title], [title.box, half], ([title], [title.box, number.box]))
+    check("gaps:half-a-number-is-not-enough", any(ln.text == number.text for ln in lines))
+    row = _line_at("學生王小明　　　　手機0912345678", (100, 500, 900, 530))
+    left_part = _line_at("學生王小明", (100, 500, 300, 530))
+    lines, _b = fill(None, [left_part], [], ([row], []))
+    check("gaps:second-column-not-seen", any(ln.conf == 0.0 and ln.box == row.box for ln in lines))
+    many = [_line_at("x", (10, 40.0 * i, 60, 40.0 * i + 20)).box for i in range(1, 60)]
+    fill(None, [], many, ([], []))
+    check("gaps:a-foreign-page-is-not-read-twice", not asked)
+
+    # 圖上有筆畫、哪一次讀都沒看到
+    ImageDraw.Draw(picture).text((2000, 1500), "0912345678 0987654321", fill="black", font=_plain_font(22))
+    gray = picture.convert("L")
+    spots = ocr()._stray_spots(gray, [])
+    check("stray:ink-is-found", len(spots) == 1 and spots[0][0][0] <= 2000 and spots[0][0][1] <= 1510)
+    check("stray:known-text-is-left-out", not ocr()._stray_spots(gray, [[[1950, 1480], [2400, 1480], [2400, 1560], [1950, 1560]]]))
+    sure = _line_at("0912345678", (2000, 1500, 2110, 1524))
+    for label, answer, wanted in (("sure-line-is-kept", sure, 1), ("icon-is-not-text", _line_at("回", (2000, 1500, 2024, 1524)), 0),
+                                  ("unsure-line-is-not-kept", _line_at("0912345678", (2000, 1500, 2110, 1524), 0.6), 0)):
+        with swap(ocr(), _reread=reads(answer)):
+            check(f"stray:{label}", len(ocr()._read_strays(picture, gray, [], [])) == wanted)
+
+
+def test_a_heading_does_not_swallow_small_print():
+    """大標題的框會把旁邊的小字整行包進去：併段、補讀、找漏看的都不能因此丟掉小字。"""
+    from PIL import Image
+    title = _line_at("親師座談會", (60, 100, 900, 330))
+    small = _line_at("身分證A123456789", (60, 110, 400, 136))
+    check("heading:box-holds-the-small-line", ocr()._holds(title.box, small.box))
+    picture = Image.new("RGB", (4000, 3000), "white")
+
+    def tiles(*answers):
+        script = list(answers)
+        with swap(ocr(), _run_engine=lambda *_a, **_k: (script.pop(0) if script else ([], []))):
+            return ocr()._read_tiles(picture, False, ([], []))
+    lines, _b, _s, unused = tiles(([title, small], [title.box, small.box]))
+    check("heading:same-tile-lines-are-all-kept", {ln.text for ln in lines} == {title.text, small.text} and not unused)
+    # 同一段裡兩個框重疊、差不多高：一個電子郵件被切成兩截，兩截都要留
+    front, back = _line_at("cedrxng19@g", (60, 900, 400, 930)), _line_at("@example.com", (200, 902, 390, 928))
+    lines, _b, _s, unused = tiles(([front, back], []))
+    check("heading:overlapping-halves-are-both-kept", len(lines) == 2 and not unused)
+    twice = _line_at("手機0912345678", (60, 700, 400, 726))
+    lines, _b, _s, unused = tiles(([title, small, twice], []), ([twice], []))
+    check("heading:overlap-is-still-merged", [ln.text for ln in lines].count(twice.text) == 1 and len(unused) == 1)
+    with swap(ocr(), _reread=lambda *_a: ([small], [])):
+        lines, _b = ocr()._fill_gaps(picture, [title], [title.box], ([title, small], []), lambda box: True)
+    check("heading:missing-small-line-is-read-again", any(ln.text == small.text for ln in lines))
+    found = [[[70.0, 112.0], [390.0, 112.0], [390.0, 134.0], [70.0, 134.0]]]
+    check("heading:unread-small-print-is-noticed", ocr()._uncovered(found, [ocr().OcrLine(title.text, title.box, 0.99)]))
+
+
+def test_tiled_pages_keep_the_first_reading():
+    """分段讀的時候：整張讀的那一次、沒有採用的行都要留著找個資；看不清而塗的行照樣塗。"""
+    from PIL import Image, ImageDraw
+    o = ocr()
+    picture = Image.new("RGB", (1000, 3000), "white")
+    pen = ImageDraw.Draw(picture)
+    pen.text((60, 996), "blurred words here", fill="black", font=_plain_font(26))
+    kept, dropped = _line_at("一般文字內容", (60, 100, 400, 126)), _line_at("手機0912345678", (60, 400, 400, 426))
+    blurred = _line_at("看不清楚", (50, 990, 420, 1030), 0.55)
+    stray, seen = _line_at("信箱a@b.tw", (600, 100, 800, 126)), []
+
+    def strays(_picture, _gray, lines, _boxes, _unused):
+        seen.append(1)
+        return [*lines, stray]
+    with swap(o, _read_whole=lambda *_a: ([dropped, blurred], [], 0.5), _too_shrunk=lambda *_a: True,
+              _read_tiles=lambda *_a: ([kept], [], 1.0, [stray]), _read_strays=strays,
+              _fill_gaps=lambda _p, lines, boxes, *_a: (lines, boxes), _shaky_chars=lambda *_a: False,
+              _lost_ink=lambda *_a: None):
+        page = o.ocr_image(picture)
+        texts = [[ln.text for ln in some] for some in page.readings]
+        check("tiled:first-reading-is-kept", [dropped.text, blurred.text] in texts
+              and [ln.text for ln in page.first] == [dropped.text, blurred.text])
+        check("tiled:unused-lines-are-kept", [stray.text] in texts)
+        check("tiled:blurred-line-is-still-painted", any(o._inside((150, 1012), box) for box in page.unread))
+        check("tiled:stray-ink-is-looked-for", [ln.text for ln in page.lines] == [kept.text, stray.text] and seen == [1])
+        o.ocr_image(picture, painted=[[[0, 0], [5, 0], [5, 5], [0, 5]]], tiled=True)
+        check("tiled:strays-only-the-first-time", seen == [1])
+    clear = _line_at("看清楚了", (60, 1000, 400, 1022))
+    with swap(o, _read_whole=lambda *_a: ([blurred], [], 0.5), _too_shrunk=lambda *_a: True,
+              _read_tiles=lambda *_a: ([clear], [], 1.0, []), _read_strays=lambda _p, _g, lines, *_a: lines,
+              _fill_gaps=lambda _p, lines, boxes, *_a: (lines, boxes), _shaky_chars=lambda *_a: False,
+              _lost_ink=lambda *_a: None):
+        check("tiled:line-read-clearly-now-stays", not o.ocr_image(picture).unread)
+
+
+def test_lines_cut_at_a_seam():
+    """切口上只看到半行、別的地方也沒讀到：往外多裁一點重讀；讀不到就連另外一半一起塗。"""
+    from PIL import Image
+    o = ocr()
+    picture = Image.new("RGB", (1080, 6000), "white")
+    tall = min(4000, max(1000, 4_200_000 // 1080))
+    half = _line_at("O1178", (60, tall - 8, 300, tall))
+    whole = _line_at("O117859375", (60, tall - 8, 300, tall + 14))
+    for label, answer in (("reread", [whole]), ("widened", [])):
+        script = [([half], [])]
+        with swap(o, _run_engine=lambda *_a, **_k: script.pop(0) if script else ([], []),
+                  _reread=lambda *_a: (answer, [])):
+            lines, _b, _s, unused = o._read_tiles(picture, False, ([], []))
+        ys = [p[1] for p in lines[0].box]
+        check(f"seam:{label}", len(lines) == 1 and unused == [half] and (
+            lines[0].text == whole.text if answer else lines[0].conf == 0.0 and max(ys) > tall + 10 and min(ys) < tall - 18))
+
+
+def test_unclear_part_of_a_row_covers_the_row():
+    """一行只框到前半、或後半自己成一行：整行都要塗，否則後半的號碼會留下來。"""
+    from PIL import Image, ImageDraw
+    o = ocr()
+    font = _plain_font(28)
+    picture = Image.new("RGB", (900, 200), "white")
+    pen = ImageDraw.Draw(picture)
+    pen.text((40, 60), "Hangul phone 0973424890", fill="black", font=font)
+    end = 40 + font.getlength("Hangul phone 0973424890")
+    pen.text((end + 200, 60), "far away", fill="black", font=font)
+    gray, front = picture.convert("L"), [[40.0, 60.0], [150.0, 60.0], [150.0, 94.0], [40.0, 94.0]]
+    nothing = Image.new("L", gray.size, 0)
+    row = o._whole_row(gray, front, nothing, 50.0)
+    check("row:reaches-the-end", row is not None and row[1][0] >= end - 4)
+    check("row:stops-at-a-wide-gap", row[1][0] < end + 60)
+    full = [[38.0, 60.0], [end + 2, 60.0], [end + 2, 94.0], [38.0, 94.0]]
+    check("row:nothing-to-add", o._whole_row(gray, full, nothing, 50.0) is None)
+    cut = 40 + font.getlength("Hangul phone 0")
+    rest = o.OcrLine("973424890", [[cut, 60.0], [end, 60.0], [end, 94.0], [cut, 94.0]], 1.0)
+    other = o.OcrLine("far away", [[end + 200, 60.0], [end + 330, 60.0], [end + 330, 94.0], [end + 200, 94.0]], 1.0)
+    o._spread(gray, None, [rest, other], [front], [rest.box, other.box], 50.0)
+    check("row:torn-number-is-unclear", rest.unclear)
+    check("row:separate-text-stays", not other.unclear)
+    text = "973424890"
+    step = (end - cut) / len(text)
+    page, _e = read(picture, [(text, 1.0, rest.box, [(cut + step * (i + 0.5), 77) for i in range(len(text))], None)],
+                    found=[front])
+    check("row:whole-page-reading-uses-it", page.lines[0].unclear and any(box[0][0] <= 40 and box[1][0] >= cut - 12
+                                                                         for box in page.unread))
+    sideways = picture.rotate(90, expand=True).convert("L")
+    turned = [[p[1], 900 - p[0]] for p in front]
+    row = o._whole_row(sideways, turned, Image.new("L", sideways.size, 0), 50.0)
+    check("row:works-sideways", row is not None and min(p[1] for p in row) <= 900 - end + 4)
+
+
+def test_numbers_read_upside_down():
+    """多為 0、1、6、8、9 的號碼會被引擎轉 180 度讀錯：照原來的方向另讀一次，只拿來找個資。"""
+    from PIL import Image
+    o, calls = ocr(), []
+
+    class Engine:
+        def __call__(self, _pixels, **switches):
+            calls.append(switches)
+            return types.SimpleNamespace(txts=("0991-119-806",), scores=(1.0,))
+    picture, quad = Image.new("RGB", (400, 60), "white"), [[10, 10], [300, 10], [300, 44], [10, 44]]
+    check("turn:number-is-read-again", o._unturned(Engine(), picture, quad, "908-611-1660") == "0991-119-806"
+          and calls[0]["use_cls"] is False and calls[0]["use_det"] is False)
+    check("turn:same-text-is-nothing-new", o._unturned(Engine(), picture, quad, "0991-119-806") == "")
+    calls.clear()
+    check("turn:words-are-left-alone", o._unturned(Engine(), picture, quad, "一般文字 12") == "" and not calls)
+    text = "INVOICE WXYZ 5521"
+    picture, box, centres = drawn(text)
+    with swap(o, _unturned=lambda *_a: "0912345678"):
+        page, _e = read(picture, [(text, 0.99, box, without(centres, text, ()), None)])
+    check("turn:other-text-is-only-for-finding", ["0912345678"] in [[ln.text for ln in some] for some in page.readings]
+          and page.lines[0].text == text)
+
+
+def test_spellings_the_rules_do_not_know():
+    """字距拉開、全形信箱、括號讀錯、斷成兩行的號碼：整理成一份只拿來找個資。"""
+    o = ocr()
+
+    def tidy(*rows):
+        return [ln.text for some in o._tidied([
+            o.OcrLine(text, [[x, y], [x + 200, y], [x + 200, y + 20], [x, y + 20]], 0.99) for text, x, y in rows])
+            for ln in some]
+    for label, text, wanted in (
+            ("spaced", "手機 0 9 3 8 5 7 5 3 2 7", "0938575327"), ("bracket", "[04] 2345-6789", "(04) 2345-6789"),
+            ("mobile-in-brackets", "(0919) 744-958", "0919-744-958"), ("glued", "+1+886942123456", "+1 +886942123456"),
+            ("mail-gaps", "abc@school. edu. tw", "abc@school.edu.tw"), ("mail-dot", "abc@example·com", "abc@example.com"),
+            ("full-width", "ａｂｃ＠example．com", "abc@example.com"),
+            ("spaced-mail", "信箱:x p 6 5 n@e x α m p l e· c o m· t w", "xp65n@example.com.tw"),
+            ("spaced-id", "身分證：A 1 23 45678 9", "A123456789"),
+            ("glued-mobiles", "電話 0940-909-6080912-597-507", "0940-909-608 0912-597-507"),
+            ("glued-abroad", "電話+886-961-437-5560992 7011680958-428229", "+886-961-437-556 0992 701168 0958-428229"),
+            ("glued-spaced-mobiles", "0913-955-2470900 220 204", "0913-955-247 0900 220 204")):
+        check(f"tidy:{label}", any(wanted in got for got in tidy((text, 10, 10))))
+    check("tidy:wrong-checksum-is-no-id", "A123456788" not in tidy(("編號 A 1 23 45678 8", 10, 10)))
+    check("tidy:ordinary-text-is-left-alone", not tidy(("今天 1 2 3 4 頁", 10, 10), ("電話 0912-345-678", 10, 40)))
+    check("tidy:number-over-two-lines", tidy(("電話 0912-", 10, 10), ("345678 請保密", 10, 36)) == ["0912345678"])
+    check("tidy:last-digit-on-the-next-line", tidy(("電話 091234567", 10, 10), ("8", 10, 36)) == ["0912345678"])
+    check("tidy:id-over-two-lines", tidy(("身分證A12345", 10, 10), ("6789", 10, 36)) == ["A123456789"])
+    check("tidy:mail-cut-in-the-domain", tidy(("abc@examp", 10, 10), ("le.com", 10, 36)) == ["abc@example.com"])
+    check("tidy:spaced-number-over-two-lines", tidy(("電話 0978 806 8", 10, 10), ("58 請保密", 10, 36)) == ["0978806858"])
+    check("tidy:mail-cut-in-the-name", tidy(("信箱 john.sm", 10, 10), ("ith99@example.com", 10, 36)) == ["john.smith99@example.com"])
+    check("tidy:other-domain-next-to-a-mail-word", "amy88@example.me" in "".join(tidy(("信箱 amy88@example. me", 10, 10)))
+          and tidy(("信箱 amy88@", 10, 10), ("example.me", 10, 36)) == ["amy88@example.me"])
+    check("tidy:mobile-in-groups-over-two-lines", tidy(("0912 34", 10, 10), ("5 678", 10, 36)) == ["0912345678"])
+    check("tidy:phone-word-allows-short-pieces", tidy(("電話 09 12 34", 10, 10), ("56 78", 10, 36)) == ["0912345678"])
+    check("tidy:mail-cut-before-the-at", tidy(("信箱 o2oeemaah", 10, 10), ("@example.com", 10, 36)) == ["o2oeemaah@example.com"])
+    check("tidy:text-between-is-not-joined", not tidy(("0978 請保密", 10, 10), ("806858", 10, 36))
+          and not tidy(("電話 0978", 10, 10), ("分機 806858", 10, 36)))
+    # 沒有個資的數字表：學號、年度、分機上下相接像統編或信用卡，不能接
+    table = [(text, x, 10 + 26 * row) for row in range(4) for text, x in (
+        (f"1130450{row}", 10), ("2025", 300), (f"012{row}", 500), ("1,250", 700))]
+    check("tidy:plain-numbers-are-not-joined", not tidy(*table))
+    for label, rows in (
+            ("scores", [("04 90 92 81 70", 10, 10), ("09 65 72 81 90", 10, 36)]), ("duty", [("值日生 02 05 09 14 22", 10, 10)]),
+            ("lottery", [("開獎號碼 09 12 23 31 38", 10, 10)]), ("seat-and-number", [("02 11200123", 10, 10)]),
+            ("calendar", [("02 03 04 05 06", 10, 10), ("09 10 11 12 13", 10, 36)]), ("invoice", [("AB 12345678", 10, 10)]),
+            ("two-subjects", [("01 88 92", 10, 10), ("02 85 90", 10, 36), ("03 77 88", 10, 62), ("09 65 72", 10, 88)]),
+            ("three-subjects", [("01 88 92 75", 10, 10), ("02 85 90 78", 10, 36), ("03 77 88 91", 10, 62), ("09 65 72 81", 10, 88)]),
+            ("duty-over-two-lines", [("值日生 02 25 09", 10, 10), ("14 22 31", 10, 36)]),
+            ("scores-read-together", [("01 05 0913 17", 10, 10), ("21 25 29 33", 10, 36)]),
+            ("heading", [("Email", 10, 10), ("info@example.org", 10, 36)]), ("sentence", [("Send Email to", 10, 10), ("info@example.org", 10, 36)]),
+            ("name-heading", [("Name Email", 10, 10), ("amy@example.org", 10, 36)]),
+            ("handle", [("Contact us", 10, 10), ("@nike.tw", 10, 36)]), ("thanks", [("Thanks @amy. We love it", 10, 10)]),
+            ("office", [("Taipei Office", 10, 10), ("info@example.org 02-2345-6789", 10, 36)]),
+            ("engineer", [("Software Engineer", 10, 10), ("john88@example.com | Taipei", 10, 36)]),
+            ("travel", [("Taiwan Travel", 10, 10), ("@taiwan.travel", 10, 36)]),
+            ("hotline", [("Questions? Email support@example.org or", 10, 10), ("call our hotline", 10, 36)])):
+        check(f"tidy:{label}-is-not-a-number", not tidy(*rows))
+    check("tidy:sentence-with-an-at-sign", not any("Callme" in got for got in tidy(("Lunch @ Taipei Main St. Call me", 10, 10))))
+    check("tidy:long-serial-is-not-two-mobiles", not tidy(("8809123456780912345678", 10, 10)))
+    check("tidy:scores-with-a-phone-word", tidy(("手機 09 12 34 56 78", 10, 10)) == ["0912345678"])
+    check("tidy:three-glued-mobiles", tidy(("091234567809876543210933333333", 10, 10)) == [
+        "0912345678 0987654321 0933333333"])
+    check("tidy:spaced-health-card", any("000065099171" in got for got in tidy(("健保卡 0 0 0 0 6 5 0 9 9 1 7 1", 10, 10))))
+    check("tidy:spaced-old-permit", "AA00000009" in tidy(("居留證 A A 0 0 0 0 0 0 0 9", 10, 10)))
+    check("tidy:endless-line-is-skipped", not tidy(("1 - " * 20000, 10, 10)))
+    check("tidy:health-card-over-two-lines", tidy(("健保卡 000065", 10, 10), ("099171", 10, 36)) == ["000065099171"])
+    check("tidy:old-permit-over-two-lines", tidy(("居留證 AA0000", 10, 10), ("0009", 10, 36)) == ["AA00000009"])
+    check("tidy:small-letter-id-over-two-lines", tidy(("身分證 a12345", 10, 10), ("6789", 10, 36)) == ["A123456789"])
+    check("tidy:empty-lines", o._tidied([o.OcrLine("", [], 0.9), o.OcrLine("  ", [[0, 0]] * 4, 0.9), o.OcrLine("：", [[0, 0]] * 4, 0.9)]) == [])
+    check("tidy:next-row-only", not tidy(("0912-", 10, 10), ("345678", 10, 62)))
+    check("tidy:mail-over-two-lines", "abc@example.com" in tidy(("信箱 abc@", 10, 10), ("example.com", 10, 36)))
+    cells = tidy(("0912345678", 10, 10), ("0987654321", 10, 36), ("18", 300, 10), ("02-2345-6789", 10, 62))
+    check("tidy:table-cells-are-not-joined", not cells)
+    check("tidy:other-column-is-not-joined", not tidy(("0912-", 10, 10), ("345678", 400, 36)))
+
+
+def test_tidied_text_is_not_counted_or_dropped_twice():
+    """整理過的寫法和原來那一行說的是同一筆：報告只算一次，掃描 PDF 也不能因此把正常的行拿掉。"""
+    from PIL import Image
+    o, images, pdfs = ocr(), mod("lib.readers.image_reader"), mod("lib.readers.pdf_reader")
+    rules = [d for d in mod("lib.scanners").build_scanners(None, ner=False)]
+    box = [[10, 10], [390, 10], [390, 40], [10, 40]]
+
+    def count(*texts):
+        lines = [o.OcrLine(text, [[x, y + 40 * i] for x, y in box], 0.99) for i, text in enumerate(texts)]
+        page = o.OcrPage(lines=lines, size=(400, 300), readings=o._tidied(lines), first=lines)
+        script = [page, o.OcrPage(size=(400, 300))]
+        with TemporaryDirectory() as tmp, swap(o, ocr_image=lambda *_a, **_k: script.pop(0), available=lambda: True,
+                                               read_as_before=lambda _p: []):
+            src = os.path.join(tmp, "a.png")
+            Image.new("RGB", (400, 300), "white").save(src)
+            result = images.process(src, os.path.join(tmp, "b.png"), True, scanners=rules)
+        return sum(result.entity_counts.values()), pdfs._not_settled(page, rules, None)
+    for label, text, wanted in (
+            ("mobile", "手機：0912 345 678", 1), ("landline", "電話：(02) 2345-6789", 1), ("id", "身分證：A123 456 789", 1),
+            ("two-mobiles", "手機：0912-345-678、0987-654-321", 2), ("abroad", "導師手機：+886 912-345-678", 1)):
+        total, dropped = count(text)
+        check(f"twice:{label}-counts-right", total == wanted)
+        check(f"twice:{label}-stays-in-the-pdf", dropped == [])
+    for label, rows in (("heading", ("Email", "info@example.org")), ("sentence", ("Send Email to", "info@example.org"))):
+        total, dropped = count(*rows)
+        check(f"twice:mail-under-a-{label}-stays", total == 1 and dropped == [])
+    total, dropped = count("電話 0940-909-6080912-597-507")
+    check("twice:glued-numbers-are-two-and-not-written", total == 2 and len(dropped) == 2)
+
+
+def test_tidied_text_reaches_the_scanners():
+    text = "[04] 2345-6789"
+    picture, box, centres = drawn(text)
+    page, _e = read(picture, [(text, 0.99, box, without(centres, text, ()), None)])
+    check("tidy:is-part-of-the-readings", any("(04) 2345-6789" in [ln.text for ln in some] for some in page.readings)
+          and page.lines[0].text == text)
+
+
+def test_coloured_labels_are_not_lost_ink():
+    """標籤、按鈕是圓角色塊：行框兩端露出來的底色不是漏讀的字；補滿整行時遇到色塊就停。"""
+    from PIL import Image, ImageDraw
+    o, font = ocr(), _plain_font(24)
+    picture = Image.new("RGB", (700, 100), "white")
+    pen = ImageDraw.Draw(picture)
+    pen.rounded_rectangle((40, 30, 240, 70), 20, fill=(40, 120, 210))
+    pen.text((66, 36), "0912345678", fill="white", font=font)
+    wide = font.getlength("0912345678")
+    centres = [(66 + wide * (i + 0.5) / 10, 50) for i in range(10)]
+    box = [[38.0, 29.0], [242.0, 29.0], [242.0, 71.0], [38.0, 71.0]]
+    check("label:round-corners-are-background", o._lost_ink(picture.convert("L"), box, centres) is None)
+    check("label:missing-digits-still-count", o._lost_ink(picture.convert("L"), box, centres[:4]) is not None)
+    sheet = Image.new("RGB", (700, 100), "white")
+    pen = ImageDraw.Draw(sheet)
+    pen.text((66, 36), "0912345678", fill="black", font=font)
+    end = 66 + wide
+    pen.rectangle((end + 10, 20, end + 70, 80), fill=(40, 120, 210))      # 寬的色塊會先被當成框線拿掉，窄的才留到這裡
+    row = o._whole_row(sheet.convert("L"), [[64.0, 32.0], [120.0, 32.0], [120.0, 68.0], [64.0, 68.0]],
+                       Image.new("L", sheet.size, 0), 50.0)
+    check("label:row-stops-at-a-solid-block", row is not None and end - 4 <= row[1][0] <= end + 16)
+
+
+def test_rechecking_does_not_black_out_the_page():
+    """塗黑後再檢查：黑框讓偵測把整片併成一個大框，裡面是歪的表格線或照片時不能整片塗掉。"""
+    from PIL import Image, ImageDraw
+    o = ocr()
+    picture = Image.new("RGB", (900, 700), "white")
+    pen = ImageDraw.Draw(picture)
+    for y in range(100, 640, 60):
+        pen.line((60, y, 840, y + 20), fill="black", width=2)
+    for x in (60, 300, 840):
+        pen.line((x, 100, x - 14, 640), fill="black", width=2)
+    text = "ordinary line"
+    pen.text((80, 40), text, fill="black", font=_plain_font(26))
+    wide = _plain_font(26).getlength(text)
+    letters = [c for c in text if c != " "]
+    centres = [(80 + _plain_font(26).getlength(text[:i]) + 6, 56) for i, c in enumerate(text) if c != " "]
+    line = (text, 0.99, [[78, 40], [80 + wide, 40], [80 + wide, 72], [78, 72]], centres, [0.99] * len(letters))
+    whole = [[40, 90], [860, 90], [860, 660], [40, 660]]
+    page, _e = read(picture, [line], found=[whole], painted=[[[320, 200], [500, 200], [500, 230], [320, 230]]])
+    tall = [box for box in page.doubtful_boxes() if o._short_side(box) > 80]
+    check("recheck:big-box-is-not-painted", not tall)
+    # 整張照片被讀成一行亂碼：行高要照先前讀到的行算，不是照這一行
+    before = [ocr().OcrLine(text, line[2], 0.99)]
+    noise = ("zq", 0.55, whole, [(200, 300), (600, 300)], None)
+    page, _e = read(picture, [noise], painted=[[[320, 200], [500, 200], [500, 230], [320, 230]]], trusted=before)
+    check("recheck:garbled-page-is-not-painted", not [box for box in page.doubtful_boxes() if o._short_side(box) > 80])
+    # 第一次讀：大框裡有讀清楚的行時，也不整塊塗
+    inside = [[78, 300], [80 + wide, 300], [80 + wide, 332], [78, 332]]
+    pen.text((80, 300), text, fill="black", font=_plain_font(26))
+    page, _e = read(picture, [(text, 0.99, inside, [(x, y + 260) for x, y in centres], [0.99] * len(letters))], found=[whole])
+    check("first:big-box-around-read-lines-is-not-painted", not [box for box in page.unread if o._short_side(box) > 80])
+
+
+def test_missed_places_are_filled_when_reading_in_tiles():
+    """ocr_image 分段讀時真的會去補讀，不只是函式本身可以用。"""
+    from PIL import Image
+    o = ocr()
+    title, number = _line_at("課程通知", (100, 100, 500, 200)), _line_at("手機0912345678", (600, 900, 900, 930))
+    with swap(o, _read_whole=lambda *_a: ([title, number], [], 0.5), _too_shrunk=lambda *_a: True,
+              _read_tiles=lambda *_a: ([title], [title.box], 1.0, []), _read_strays=lambda _p, _g, lines, *_a: lines,
+              _reread=lambda *_a: ([number], []), _shaky_chars=lambda *_a: False, _lost_ink=lambda *_a: None):
+        page = o.ocr_image(Image.new("RGB", (1000, 3000), "white"))
+    check("tiled:missed-line-comes-back", number.text in [ln.text for ln in page.lines])
+    box = [[100.0, 100.0], [300.0, 100.0], [300.0, 150.0], [100.0, 150.0]]
+    check("grown:a-little-on-every-side", o.grown(box) == [[96.0, 96.0], [304.0, 96.0], [304.0, 154.0], [96.0, 154.0]])
+
+
+def _plain_font(size):
+    from PIL import ImageFont
+    return ImageFont.load_default(size)
+
+
+def test_tiles_stay_within_the_engine_limit():
+    """窄長的截圖一段不能高過引擎的上限，否則引擎自己再縮小，就不是用原尺寸讀了。"""
+    from PIL import Image
+    shapes = []
+
+    class Engine(FakeEngine):
+        def __call__(self, pixels, **switches):
+            shapes.append(pixels.shape[:2])
+            return super().__call__(pixels, **switches)
+    with swap(ocr(), _get_engine=lambda: Engine(outcome([]))):
+        ocr()._read_tiles(Image.new("RGB", (480, 9000), "white"), False, ([], []))
+    check("tiles:never-shrunk-by-the-engine", len(shapes) >= 6 and max(max(s) for s in shapes) <= ocr()._TILE_WIDTH + 96)
+
+
+def test_rows_follow_the_text():
+    rows = ocr().row_numbers
+    import math
+
+    def spun(degrees):
+        c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+
+        def turn(x, y):
+            return [x * c - y * s, x * s + y * c]
+        everything = [[turn(x, y), turn(x + 300, y), turn(x + 300, y + 40), turn(x, y + 40)]
+                      for y in range(0, 600, 100) for x in (0, 1100)]
+        return [everything[2], everything[9]], everything, (c, s)
+    for degrees in (0, 3, -5, 90, 180, 270):
+        boxes, everything, heading = spun(degrees)
+        check(f"rows:turned-{degrees}", rows(boxes, everything, heading) == [2, 5])
+    text = [[[60, y], [200, y], [200, y + 20], [60, y + 20]] for y in (10, 50, 90, 130)]
+    face = [[10, 12], [50, 12], [50, 68], [10, 68]]
+    check("rows:pictures-are-not-rows", rows([text[3]], [*text[:3]]) == [4] and rows([face, text[2]], text) in ([1, 3], [2, 3]))
+
+
+def test_bullets_are_not_names():
+    from PIL import Image, ImageDraw
+    look = ocr()._ink_not_read
+
+    def line(paint):
+        picture = Image.new("L", (1200, 140), 255)
+        paint(ImageDraw.Draw(picture))
+        _p, box, centres = drawn("NOTES 2026", at=(150, 40), canvas=picture)
+        return picture, [[50, box[0][1]], box[1], box[2], [50, box[3][1]]], without(centres, "NOTES 2026", ())
+    shapes = {
+        "circle": lambda pen: pen.ellipse((70, 46, 110, 86), outline=0, width=4),
+        "square": lambda pen: pen.rectangle((70, 46, 110, 86), outline=0, width=4),
+        "disc": lambda pen: pen.ellipse((70, 46, 110, 86), fill=0),
+    }
+    for name, paint in shapes.items():
+        check(f"bullet:{name}-alone-is-fine", not look(*line(paint)))
+    check("bullet:two-in-a-row-are-not", look(*line(lambda pen: (
+        pen.ellipse((58, 50, 90, 82), outline=0, width=4), pen.ellipse((100, 50, 132, 82), outline=0, width=4)))))
+    from PIL import ImageFont
+    font = ImageFont.load_default(size=48)
+    for letter in "KRNT":
+        check(f"bullet:letter-{letter}-is-not-a-bullet",
+              look(*line(lambda pen, c=letter: pen.text((70, 40), c, fill=0, font=font))))
+
+
+# ---------------- 2. 引擎結果怎麼變成「讀不確定」 ----------------
+
+class FakeEngine:
+    """照給定結果回答的假引擎；記下每次呼叫的開關。"""
+
+    def __init__(self, outcome, found=()):
+        self.outcome, self.found, self.calls = outcome, found, []
+
+    def __call__(self, _pixels, **switches):
+        self.calls.append(switches)
+        if switches.get("use_rec"):
+            return self.outcome
+        return types.SimpleNamespace(boxes=list(self.found) or None)
+
+
+def outcome(rows):
+    """rows：[(文字, 信心, 行框, 字的位置或 None, 每個字的信心或 None)]"""
+    words = []
+    for text, conf, _box, centres, confs in rows:
+        if centres is None:
+            continue
+        letters = [c for c in text if not c.isspace()]
+        cell = [[[x - 5, y - 9], [x + 5, y - 9], [x + 5, y + 9], [x - 5, y + 9]] for x, y in centres]
+        words.append(list(zip(letters, confs or [conf] * len(letters), cell)))
+    return types.SimpleNamespace(txts=tuple(r[0] for r in rows), scores=tuple(r[1] for r in rows),
+                                 boxes=[r[2] for r in rows], word_results=tuple(words))
+
+
+def read(picture, rows, found=(), painted=(), **more):
+    engine = FakeEngine(outcome(rows), found)      # 假引擎照新版給信心，不必移位
+    # 假引擎的座標是原圖的，所以不補邊
+    with swap(ocr(), _get_engine=lambda: engine, _confs_shifted=lambda: False, _framed=lambda part: (part, 0, 0)):
+        return ocr().ocr_image(picture, painted=painted, **more), engine
+
+
+def test_engine_results():
+    text = "INVOICE WXYZ 5521"
+    picture, box, centres = drawn(text)
+    full = without(centres, text, ())
+    page, engine = read(picture, [(text, 0.99, box, full, None)])
+    check("page:good-line-is-kept", not page.doubtful_boxes())
+    check("page:recognition-switched-back-on",
+          [c["use_rec"] for c in engine.calls] == [True, False] and all("use_det" in c for c in engine.calls))
+    with swap(ocr(), _restore_id_letters=lambda words: words.replace("I", "1", 1)):
+        page, _e = read(picture, [(text, 0.99, box, full, None)])
+    check("page:text-before-the-fix-is-scanned-too", [ln.text for ln in page.readings[0]] == [text]
+          and page.lines[0].text != text)
+    page, _e = read(picture, [("INVOICE 5521", 1.0, box, without(centres, text, range(8, 12)), None)])
+    check("page:lost-word-at-confidence-1", page.lines[0].doubtful)
+    page, _e = read(picture, [(text, 0.99, box, None, None)])
+    check("page:no-positions-means-unsure", page.lines[0].doubtful)
+    # 舊版 RapidOCR 行裡有空格時，信心往後錯一格：空格的 0.2 會跑到「2」身上
+    chars = [("A", 0.9, (0, 0)), ("B", 0.8, (1, 0)), ("2", 0.2, (2, 0)), ("3", 0.95, (3, 0))]
+    check("page:old-engine-confidences-realigned",
+          [c[1] for c in ocr()._realigned("AB 23", chars)] == [0.9, 0.8, 0.95, 0.8])
+    # RapidOCR 沒有位置時的預設值，以及字框是 None
+    for label, words in (("default-word-results", (("", 1.0, None),)), ("words-is-none", None),
+                         ("word-box-is-none", ([(c, 0.99, None) for c in text if c != " "],))):
+        result = outcome([(text, 0.99, box, full, None)])
+        result.word_results = words
+        with swap(ocr(), _get_engine=lambda r=result: FakeEngine(r)):
+            page = ocr().ocr_image(picture)
+        check(f"page:{label}", len(page.lines) == 1 and page.lines[0].doubtful)
+
+    letters = [c for c in text if c != " "]
+    page, _e = read(picture, [(text, 0.97, box, full, [0.6 if c == "W" else 0.99 for c in letters])])
+    check("page:one-shaky-letter", page.lines[0].doubtful)
+    page, _e = read(picture, [(text, 0.97, box, full, [0.4 if c == "2" else 0.99 for c in letters])])
+    check("page:one-shaky-digit", page.lines[0].doubtful)
+    page, _e = read(picture, [(text, 0.97, box, full, [0.7 if c == "2" else 0.99 for c in letters])])
+    check("page:digit-below-three-quarters", page.lines[0].doubtful)
+    shaky = ocr()._shaky_chars
+
+    def confs(sentence, low):
+        return [(c, low.get(i, 0.99), (0, 0)) for i, c in enumerate(sentence.replace(" ", ""))]
+    plain = "please bring a notebook"
+    check("chars:one-dip-in-an-english-sentence", not shaky(plain, confs(plain, {8: 0.6})))
+    check("chars:two-dips-in-one-word", shaky(plain, confs(plain, {8: 0.6, 10: 0.7})))
+    named = "please ask Hryeh to bring it"
+    check("chars:dip-in-a-capitalised-word", shaky(named, confs(named, {13: 0.74})))
+    check("chars:dip-in-a-short-line", shaky("dear hryeh", confs("dear hryeh", {5: 0.74})))
+    check("chars:bar-from-a-hangul-letter", shaky("家長0|", confs("家長0|", {3: 0.6})))
+    check("chars:hangul-i-read-with-confidence", shaky("家長0|歪", confs("家長0|歪", {}))
+          and shaky("||", confs("||", {})) and not shaky("10|20", confs("10|20", {})))
+    check("chars:han-below-three-quarters", shaky("歪代", confs("歪代", {0: 0.7})))
+    sentence = "請於每週三下午四點前繳交作業"
+    check("chars:one-dip-in-a-chinese-sentence", not shaky(sentence, confs(sentence, {5: 0.6})))
+    check("chars:two-dips-in-a-chinese-sentence", shaky(sentence, confs(sentence, {5: 0.6, 9: 0.6})))
+    check("chars:very-low-han-in-a-sentence", shaky(sentence, confs(sentence, {5: 0.4})))
+    counted = "今天下午四點前收到作業共12件"
+    check("chars:digit-dip-in-a-chinese-sentence", shaky(counted, confs(counted, {12: 0.7})))
+    dashed = text.replace("I", "-", 1)
+    page, _e = read(picture, [(dashed, 0.97, box, full, [0.2 if c == "-" else 0.99 for c in letters])])
+    check("page:shaky-punctuation-is-normal", not page.lines[0].doubtful)
+    greek = "INVOICE Γιωγ 5521"
+    page, _e = read(picture, [(greek, 0.99, box, full, None)])
+    check("page:word-spelt-with-greek-letters", page.lines[0].doubtful)
+
+    lost_line = [[60, 4], [300, 4], [300, 30], [60, 30]]
+    from PIL import ImageDraw
+    ImageDraw.Draw(picture).rectangle((90, 10, 120, 26), fill=0)
+    page, _e = read(picture, [(text, 0.99, box, full, None)], found=[box, lost_line])
+    check("page:detected-line-without-result", page.unread == [[[float(x), float(y)] for x, y in lost_line]])
+    page, _e = read(picture, [(text, 0.3, box, full, None)])
+    check("page:low-line-confidence-as-before", page.lines[0].doubtful)
+
+    page, _e = read(picture, [(text, 0.99, box, full, None)], found=[[[700, 4], [900, 4], [900, 30], [700, 30]]])
+    check("page:empty-box-is-not-text", not page.unread)
+    # 偵測把兩行併成一個大框：只塗沒讀到的那一塊，讀到的行留著
+    whole = [[40, 2], [box[1][0] + 40, 2], [box[1][0] + 40, 138], [40, 138]]
+    page, _e = read(picture, [(text, 0.99, [[x, y] for x, y in box], full, None)], found=[whole])
+    check("page:merged-box-paints-only-what-is-loose",
+          len(page.unread) == 1 and max(y for _x, y in page.unread[0]) < box[0][1] + 8)
+
+    # 再檢查時：上一輪有把握的行，這次字一樣、只是信心低一點，不算；字變了才算
+    low = [0.7 if c == "2" else 0.99 for c in letters]
+    before = [ocr().OcrLine(text, box, 0.99)]
+    page, _e = read(picture, [(text, 0.97, box, full, low)], painted=[lost_line], trusted=before)
+    check("page:same-reading-stays", not page.lines[0].doubtful)
+    page, _e = read(picture, [(text.replace("5", "6"), 0.97, box, full, low)], painted=[lost_line], trusted=before)
+    check("page:changed-reading-is-unsure", page.lines[0].doubtful)
+
+    # 塗黑以後：蓋住的行、黑框本身都不再算
+    ImageDraw.Draw(picture).polygon([tuple(p) for p in box], fill=0)
+    page, _e = read(picture, [("■", 0.2, box, [full[0]], None)], found=[box], painted=[box])
+    check("page:painted-line-is-settled", not page.doubtful_boxes())
+    check("page:row-numbers", ocr().row_numbers(
+        [[[0, 100], [9, 100], [9, 120], [0, 120]]],
+        [[[0, 0], [9, 0], [9, 20], [0, 20]], [[50, 2], [90, 2], [90, 22], [50, 22]],
+         [[0, 50], [9, 50], [9, 70], [0, 70]]]) == [3])
+
+
+# ---------------- 3. 圖片流程：塗黑、再檢查、拒絕 ----------------
+
+def test_image_flow():
+    from PIL import Image
+    images, o = mod("lib.readers.image_reader"), ocr()
+    good = [[10, 10], [190, 10], [190, 40], [10, 40]]
+    bad = [[10, 60], [190, 60], [190, 90], [10, 90]]
+    late = [[10, 110], [190, 110], [190, 140], [10, 140]]
+
+    def run(pages, scanners=()):
+        script, painted_seen = list(pages), []
+
+        def fake(_picture, painted=(), tiled=False, trusted=()):
+            painted_seen.append(len(painted))
+            return script.pop(0) if len(script) > 1 else script[0]
+        with TemporaryDirectory() as tmp, swap(o, ocr_image=fake, available=lambda: True):
+            src, dst = os.path.join(tmp, "a.png"), os.path.join(tmp, "b.png")
+            Image.new("RGB", (200, 160), "white").save(src)
+            try:
+                result, why = images.process(src, dst, True, scanners=scanners), ""
+            except images.ImagePiiRiskError as err:
+                result, why = None, str(err)
+            pixels = Image.open(dst).convert("L").copy() if os.path.exists(dst) else None
+        return result, why, pixels, painted_seen
+
+    def page(*unread, unclear=False):
+        return o.OcrPage(lines=[o.OcrLine("一般文字", good, 0.99, unclear=unclear)], size=(200, 160),
+                         unread=list(unread))
+    result, _w, pixels, seen = run([page(bad), page()])
+    check("image:unread-line-painted", pixels.getpixel((100, 75)) == 0 and pixels.getpixel((100, 25)) == 255)
+    check("image:recheck-knows-what-was-painted", seen == [0, 1])
+    check("image:review-names-the-row-only",
+          len(result.review) == 1 and "第 2 行" in result.review[0] and result.low_conf_lines == 1)
+    result, _w, pixels, _s = run([page(unclear=True), page()])
+    check("image:line-with-lost-word-painted", pixels.getpixel((100, 25)) == 0)
+    result, _w, pixels, _s = run([page(bad), page(late), page()])
+    check("image:recheck-paints-what-it-finds", pixels.getpixel((100, 125)) == 0)
+    result, why, pixels, _s = run([page(bad)])
+    check("image:never-settles-is-refused", result is None and "REFUSED=IMAGE_UNREADABLE" in why
+          and "名冊" not in why and pixels is None)
+    # 複查才掃到的：人名補抓猜的（看上下文，塗黑後才變得像）塗掉再檢查；規則認得的就拒絕
+    span = mod("lib.detect_rules").Span
+
+    class Late:
+        name = "late"
+
+        def __init__(self, source):
+            self.source, self.calls = source, 0
+
+        def scan(self, text):
+            self.calls += 1
+            return [span(0, 4, text[:4], "person_name", 0.9, self.source)] if self.calls == 2 else []
+    result, why, pixels, _s = run([page(bad), page(), page()], [Late("ner")])
+    check("image:late-name-guess-is-painted", why == "" and pixels.getpixel((100, 25)) == 0
+          and result.entity_counts == {"person_name": 1})
+    check("image:late-name-guess-is-mentioned", any("從頭看一遍" in line for line in result.review))
+    result, why, pixels, _s = run([page(bad), page(), page()], [Late("rule")])
+    check("image:late-rule-hit-is-refused", "REFUSED=RESIDUAL" in why and pixels is None)
+    result, _w, _p, _s = run([page()])
+    check("image:clean-page-has-nothing-to-review", result.review == [] and result.low_conf_lines == 0)
+
+
+def test_every_reading_counts():
+    """任何一種讀法讀到的個資都要塗掉（OcrPage.readings），所以不會比以前只讀一次的做法少塗。"""
+    from PIL import Image
+    images, o = mod("lib.readers.image_reader"), ocr()
+    span = mod("lib.detect_rules").Span
+    good = [[10, 10], [190, 10], [190, 40], [10, 40]]
+    other = [[10, 60], [190, 60], [190, 90], [10, 90]]
+
+    class Phones:
+        name = "phones"
+
+        def scan(self, text):
+            hits, at = [], text.find("0912345678")
+            while at >= 0:
+                hits.append(span(at, at + 10, "0912345678", "tw_mobile", 0.95, "rule"))
+                at = text.find("0912345678", at + 1)
+            mail = text.find("a@b.tw")
+            return hits + ([span(mail, mail + 6, "a@b.tw", "email", 0.95, "rule")] if mail >= 0 else [])
+
+    def run(first, later, picture=None, before=None):
+        script = [first, later]
+        with TemporaryDirectory() as tmp, swap(
+                o, ocr_image=lambda *_a, **_k: script.pop(0) if len(script) > 1 else script[0],
+                available=lambda: True, read_as_before=before or (lambda _p: [])):
+            src, dst = os.path.join(tmp, "a.png"), os.path.join(tmp, "b.png")
+            (picture or Image.new("RGB", (200, 160), "white")).save(src)
+            result = images.process(src, dst, True, scanners=[Phones()])
+            return result, Image.open(dst).convert("L").copy()
+    clean = o.OcrPage(lines=[o.OcrLine("一般文字", good, 0.99)], size=(200, 160))
+    phone = o.OcrLine("手機0912345678", other, 0.99)
+    split = o.OcrPage(lines=clean.lines, size=(200, 160), readings=[[phone]])
+    result, pixels = run(split, clean)
+    check("readings:other-reading-is-painted", pixels.getpixel((100, 75)) == 0 and pixels.getpixel((100, 25)) == 255)
+    check("readings:other-reading-is-reported", result.entity_counts == {"tw_mobile": 1})
+    both = o.OcrPage(lines=[*clean.lines, phone], size=(200, 160), readings=[[phone]])
+    result, _p = run(both, clean)
+    check("readings:same-value-counts-once", result.entity_counts == {"tw_mobile": 1})
+    check("readings:one-value-in-each-reading-of-a-row", run(
+        o.OcrPage(lines=[*clean.lines, phone], size=(200, 160),
+                  readings=[[o.OcrLine("a@b.tw", other, 0.99)]]), clean)[0].entity_counts == {"tw_mobile": 1, "email": 1})
+    pair = o.OcrLine("0912345678 / 0912345678", other, 0.99)
+    check("readings:two-numbers-in-a-row-are-two", run(
+        o.OcrPage(lines=clean.lines, size=(200, 160), readings=[[phone], [pair], [pair]]), clean)[0].entity_counts == {"tw_mobile": 2})
+    late = o.OcrPage(lines=clean.lines, size=(200, 160), readings=[[phone]])
+    script = [clean, late, clean]
+    with TemporaryDirectory() as tmp, swap(o, ocr_image=lambda *_a, **_k: script.pop(0), available=lambda: True):
+        src, dst = os.path.join(tmp, "a.png"), os.path.join(tmp, "b.png")
+        Image.new("RGB", (200, 160), "white").save(src)
+        result = images.process(src, dst, True, scanners=[Phones()])
+        check("readings:found-only-when-rechecking", Image.open(dst).convert("L").getpixel((100, 75)) == 0 and not script)
+        check("readings:found-when-rechecking-is-counted", result.entity_counts == {"tw_mobile": 1})
+        check("readings:found-when-rechecking-is-mentioned", any("第一次沒讀到" in line for line in result.review))
+    # 去背圖：深色字為主，另有一塊幾乎透明的字。鋪白底以後只剩很淡的灰，照以前丟掉透明度的畫面
+    # 卻是黑的
+    layered = Image.new("RGBA", (200, 160), (255, 255, 255, 0))
+    layered.paste((0, 0, 0, 255), (10, 10, 190, 40))
+    layered.paste((0, 0, 0, 10), (10, 60, 190, 90))
+    check("readings:faint-part-is-nearly-white", images._flattened(layered).getpixel((100, 75))[0] > 230)
+    views = []
+
+    def before(picture):
+        views.append(picture.getpixel((100, 75)))
+        return [phone] if len(views) == 1 else []
+    _r, pixels = run(clean, clean, layered, before)
+    check("readings:view-without-transparency-is-read-too", pixels.getpixel((100, 75)) == 0 and views[0] == (0, 0, 0))
+    shaky = o.OcrLine("一二三", other, 0.55)
+    _r, pixels = run(clean, clean, layered, lambda _p: [shaky])
+    check("readings:unsure-line-of-the-old-view-is-painted", pixels.getpixel((100, 75)) == 0)
+    # 以前的流程是「讀、塗、再讀」：再讀才看到的個資，以前會整份拒絕，現在要塗掉
+    second = [[10, 100], [190, 100], [190, 130], [10, 130]]
+    hidden = o.OcrLine("手機0912345678", second, 0.99)
+    first = o.OcrPage(lines=[*clean.lines, phone], size=(200, 160), first=[*clean.lines, phone])
+    looks = []
+
+    def again(picture):
+        looks.append((picture.getpixel((100, 75))[0], picture.getpixel((100, 115))[0]))
+        return [hidden] if picture.getpixel((100, 115))[0] else []
+    result, pixels = run(first, clean, None, again)
+    check("readings:second-look-of-the-old-way-is-painted", pixels.getpixel((100, 115)) == 0 and looks == [(0, 255), (0, 0)])
+    check("readings:second-look-is-counted", result.entity_counts == {"tw_mobile": 2})
+    check("readings:second-look-is-mentioned", any("第一次沒讀到" in line for line in result.review))
+    # 帶色彩描述檔的圖換算成 sRGB
+    from PIL import ImageCms
+    done = []
+    tagged = Image.new("RGB", (60, 40), (200, 30, 30))
+    tagged.info["icc_profile"] = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    with swap(ImageCms, profileToProfile=lambda im, *_a, **_k: done.append(1) or im):
+        images._flattened(tagged)
+    check("readings:colour-profile-is-converted", done == [1])
+    # 極扁的圖 RapidOCR 會丟例外：要用看得懂的話拒絕
+
+    class ResizeImgError(Exception):
+        pass
+
+    def too_flat(*_a, **_k):
+        raise ResizeImgError("x")
+    with TemporaryDirectory() as tmp, swap(o, ocr_image=too_flat, available=lambda: True):
+        src = os.path.join(tmp, "a.png")
+        Image.new("RGB", (800, 6), "white").save(src)
+        try:
+            images.process(src, os.path.join(tmp, "b.png"), True, scanners=[])
+            why = ""
+        except images.ImagePiiRiskError as err:
+            why = str(err)
+        check("readings:very-flat-picture-is-refused", "REFUSED=IMAGE_NO_TEXT" in why)
+
+    # 預設值那次讀：像素、設定都和以前相同
+    seen = []
+
+    class Engine(FakeEngine):
+        def __call__(self, pixels, **switches):
+            seen.append((self.max_side_len, pixels.shape[:2]))
+            return super().__call__(pixels, **switches)
+    with swap(o, _get_engine=lambda: Engine(outcome([]))):
+        o._read_whole(Image.new("RGB", (300, 40)))
+        o._read_whole(Image.new("RGB", (900, 5000)))
+    check("readings:default-reading-is-the-old-one", set(seen) == {(2000, (40, 300)), (2000, (5000, 900))})
+
+    # 整行信心不夠時塗整行，不只塗沒讀到的符號
+    text = "INVOICE WXYZ 5521"
+    picture, box, centres = drawn(text)
+    with swap(o, _lost_ink=lambda *_a: [[[0.0, 0.0], [9.0, 0.0], [9.0, 9.0], [0.0, 9.0]]]):
+        page, _e = read(picture, [(text, 0.55, box, without(centres, text, ()), [0.99] * 15)])
+        sure, _e = read(picture, [(text, 0.99, box, without(centres, text, ()), None)])
+    check("page:low-line-is-painted-whole", not page.lines[0].patches and page.lines[0].unclear)
+    check("page:sure-line-only-the-symbol", len(sure.lines[0].patches) == 1 and not sure.lines[0].unclear)
+
+
+def test_scanned_pdf_checks_every_reading():
+    """掃描 PDF：別的讀法讀到號碼、採用的那一行卻把它切開或讀錯時，那一行不能寫出去。"""
+    pdfs, o = mod("lib.readers.pdf_reader"), ocr()
+    span = mod("lib.detect_rules").Span
+    row = [[10, 60], [190, 60], [190, 90], [10, 90]]
+
+    class Phones:
+        name = "phones"
+
+        def scan(self, text):
+            return [span(at, at + 10, "0912345678", "tw_mobile", 0.95, "rule")
+                    for at in range(len(text)) if text.startswith("0912345678", at)]
+    phone, broken = o.OcrLine("手機0912345678", row, 0.99), o.OcrLine("手機091234S678", row, 0.99)
+    page = o.OcrPage(lines=[broken], size=(200, 160), readings=[[phone]])
+    check("scan:misread-number-is-unsettled", pdfs._not_settled(page, [Phones()], None) == [row])
+    page = o.OcrPage(lines=[phone], size=(200, 160), readings=[[phone]])
+    check("scan:number-read-both-ways-is-fine", pdfs._not_settled(page, [Phones()], None) == [])
+    # 同一支號碼一頁出現兩次，其中一處讀錯：只看值的話會被另一處蓋過去
+    below = [[10, 100], [190, 100], [190, 130], [10, 130]]
+    page = o.OcrPage(lines=[phone, o.OcrLine("手機091234S678", below, 0.99)], size=(200, 160),
+                     readings=[[phone, o.OcrLine("手機0912345678", below, 0.99)]])
+    check("scan:same-number-in-two-places", pdfs._not_settled(page, [Phones()], None) == [below])
+    # 偵測器要一路傳到這裡，讀掃描 PDF 時真的用得到
+    from PIL import Image
+    import pypdfium2
+    with TemporaryDirectory() as tmp:
+        pdf = os.path.join(tmp, "a.pdf")
+        Image.new("RGB", (200, 160), "white").save(pdf)
+        page = o.OcrPage(lines=[o.OcrLine("一般文字", [[10, 10], [190, 10], [190, 40], [10, 40]], 0.99), broken],
+                         size=(200, 160), readings=[[phone]])
+        with swap(o, ocr_image=lambda _p: page):
+            plain, checked = pdfs.read_scanned(pdf), pdfs.read_scanned(pdf, scanners=[Phones()])
+        nowhere = o.OcrLine("手機0912345678", [[10, 120], [190, 120], [190, 150], [10, 150]], 0.99)
+        page.readings.append([nowhere])
+        with swap(o, ocr_image=lambda _p: page):
+            both = pdfs.read_scanned(pdf, scanners=[Phones()])
+        check("scan:place-without-a-line-is-listed", both.unread_rows == [(1, [2, 3])])
+        check("scan:unsettled-line-is-not-written", "091234S678" in plain.text and "091234S678" not in checked.text
+              and "一般文字" in checked.text and checked.low_conf_lines == 1)
+        pipeline, launcher, given = mod("lib.pipeline"), mod("deid_launcher"), []
+
+        def refuse(_path):
+            raise pdfs.ScannedPdfError("x")
+        with swap(pdfs, read=refuse, read_scanned=lambda _p, **more: given.append(more) or checked), \
+                swap(o, available=lambda: True):
+            pipeline._read_text(pdf, "pdf", ["det"], "rules")
+        check("scan:pipeline-passes-the-detectors", given == [{"scanners": ["det"], "policy": "rules"}])
+        given.clear()
+
+        class Stop(Exception):
+            pass
+
+        def note(*args):
+            given.append(args)
+            raise Stop
+        job = types.SimpleNamespace(targets=lambda *_a: (tmp, tmp), detectors=["det"], rules="rules")
+        with swap(launcher.pipeline_mod, _read_text=note):
+            try:
+                launcher._handle_text(pdf, "pdf", job)
+            except Exception:  # noqa: BLE001 — 外層會把它包成別的例外
+                pass
+        check("scan:launcher-passes-the-detectors", given == [(pdf, "pdf", ["det"], "rules")])
+
+
+def test_image_files():
+    """原檔的附帶資料、去背、多頁：走真的檔案，辨識用假的。"""
+    import io
+    from PIL import Image, ImageCms
+    images, o = mod("lib.readers.image_reader"), ocr()
+    secret = b"SECRETNAME_WangXiaoming"
+
+    def run(name, save):
+        seen = []
+
+        def fake(picture, painted=(), tiled=False, trusted=()):
+            seen.append(picture.copy())
+            return o.OcrPage(lines=[o.OcrLine("一般文字", [[5, 5], [90, 5], [90, 30], [5, 30]], 0.99)],
+                             size=picture.size)
+        with TemporaryDirectory() as tmp, swap(o, ocr_image=fake, available=lambda: True):
+            src, dst = os.path.join(tmp, name), os.path.join(tmp, "out_" + name)
+            save(src)
+            try:
+                images.process(src, dst, True)
+                why = ""
+            except images.ImagePiiRiskError as err:
+                why = str(err)
+            data = Path(dst).read_bytes() if os.path.exists(dst) else b""
+        return why, data, seen
+    plain = Image.new("RGB", (120, 80), "white")
+    _w, data, _s = run("a.jpg", lambda p: plain.save(p, comment=secret))
+    check("file:jpeg-comment-is-dropped", bool(data) and secret not in data)
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    _w, data, _s = run("b.png", lambda p: plain.save(p, icc_profile=profile))
+    check("file:colour-profile-is-dropped", bool(data) and "icc_profile" not in Image.open(io.BytesIO(data)).info)
+    clear = Image.new("RGBA", (120, 80), (0, 0, 0, 0))
+    clear.paste((0, 0, 0, 255), (20, 20, 60, 40))
+    _w, _d, seen = run("c.png", lambda p: clear.save(p))
+    check("file:clear-background-becomes-white",
+          seen[0].getpixel((100, 70)) == (255, 255, 255) and seen[0].getpixel((30, 30)) == (0, 0, 0))
+    pale = Image.new("RGBA", (120, 80), (0, 0, 0, 0))
+    pale.paste((255, 255, 255, 255), (20, 20, 60, 40))
+    _w, _d, seen = run("d.png", lambda p: pale.save(p))
+    check("file:white-text-on-clear-stays-visible",
+          seen[0].getpixel((100, 70)) == (0, 0, 0) and seen[0].getpixel((30, 30)) == (255, 255, 255))
+    why, data, _s = run("e.tiff", lambda p: plain.save(p, save_all=True, append_images=[plain, plain]))
+    check("file:multi-page-is-refused", "REFUSED=IMAGE_MULTI_PAGE" in why and "3 頁" in why and not data)
+    why, data, _s = run("f.jpg", lambda p: plain.save(p, format="MPO", save_all=True, append_images=[plain]))
+    check("file:phone-photo-with-depth-picture-is-fine", why == "" and bool(data))
+
+
+# ---------------- 4. 掃描 PDF ----------------
+
+def test_scanned_pdf_flow():
+    from PIL import Image
+    o, pipeline, zh = ocr(), mod("lib.pipeline"), mod("lib.messages_zh")
+    if not _has("pypdfium2"):
+        skip("pdf:needs-pypdfium2")
+        return
+
+    def fake(_picture, painted=(), tiled=False, trusted=()):
+        def box(top):
+            return [[0, top], [90, top], [90, top + 9], [0, top + 9]]
+        return o.OcrPage(lines=[o.OcrLine("今天天氣很好", box(0), 0.99),
+                                o.OcrLine("學生姓名：", box(20), 1.0, unclear=True)],
+                         size=(100, 60), unread=[box(40)])
+    with TemporaryDirectory() as tmp:
+        pdf = os.path.join(tmp, "scan.pdf")
+        Image.new("RGB", (300, 200), "white").save(pdf, "PDF")
+        with swap(o, ocr_image=fake, available=lambda: True):
+            text, notes = pipeline._read_text(pdf, "pdf")
+            code, _said = launch_here(tmp, [pdf])
+        check("pdf:unsure-line-not-written", "學生姓名" not in text and "今天天氣很好" in text)
+        check("pdf:note-counts-both", zh.REPORT_OCR_LOWCONF.format(n=2) in notes)
+        report = slurp(os.path.join(tmp, "out", "scan_去識別化_報告.txt")) if code == 0 else ""
+        second = report.partition(zh.REPORT_SECTION_REVIEW)[2].partition(zh.REPORT_SECTION_KEPT)[0]
+        check("pdf:report-second-part-names-page-and-rows", "第 1 頁第 2、3 行" in second)
+        check("pdf:report-does-not-say-nothing-to-check", zh.REPORT_REVIEW_NONE not in second)
+
+        # 一個字都沒讀到、但頁面上有東西；真的空白的頁不提
+        from PIL import ImageDraw
+        marked = Image.new("RGB", (300, 200), "white")
+        ImageDraw.Draw(marked).rectangle((60, 60, 160, 90), fill="black")
+        both = os.path.join(tmp, "marked.pdf")
+        Image.new("RGB", (300, 200), "white").save(both, "PDF", save_all=True, append_images=[marked])
+        with swap(o, ocr_image=lambda _p, painted=(), tiled=False, trusted=(): o.OcrPage(size=(100, 60)),
+                  available=lambda: True):
+            _text, notes = pipeline._read_text(both, "pdf")
+        where = "".join(n for n in notes if n.startswith("掃描檔有幾行字"))
+        check("pdf:page-without-any-line-is-reported", "第 2 頁（整頁都沒讀到字）" in where and "第 1 頁" not in where)
+        fourth = zh.REPORT_LIMIT_OCR + zh.REPORT_OCR_LOWCONF
+        check("pdf:wording-fits-both-routes", "已經整行塗黑" not in fourth and "沒有寫進乾淨版" in fourth)
+
+        # 缺少把 PDF 變成圖的套件：說「沒裝好」，不是當掉
+        with swap(o, ocr_image=fake, available=lambda: True), hidden("pypdfium2"):
+            code, said = launch_here(tmp, [pdf])
+        check("pdf:missing-renderer-is-refused", code != 0 and "REFUSED=OCR_NOT_INSTALLED" in said)
+
+
+def _has(name):
+    try:
+        __import__(name)
+        return True
+    except Exception:
+        return False
+
+
+class hidden:
+    """讓某個套件暫時匯入不了。"""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __enter__(self):
+        self.saved = sys.modules.get(self.name)
+        sys.modules[self.name] = None
+
+    def __exit__(self, *_exc):
+        if self.saved is None:
+            sys.modules.pop(self.name, None)
+        else:
+            sys.modules[self.name] = self.saved
+
+
+# ---------------- 5. 相依套件壞掉時要說「沒裝好」 ----------------
+
+def test_available_needs_the_real_class():
+    """rapidocr 的類別用到才載入：缺 OpenCV 時 import rapidocr 照樣成功。"""
+    hollow = types.ModuleType("rapidocr")
+
+    def load(name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        raise ImportError("No module named 'cv2'")
+    hollow.__getattr__ = load
+    runtime = types.ModuleType("onnxruntime")
+    runtime.InferenceSession = object
+    saved = {name: sys.modules.get(name) for name in ("rapidocr", "onnxruntime")}
+    try:
+        sys.modules.update(rapidocr=hollow, onnxruntime=runtime)
+        with swap(ocr(), _models_present=lambda: True):
+            check("available:missing-opencv-is-not-ok", ocr().available() is False)
+            hollow.RapidOCR = object
+            check("available:complete-install-is-ok", ocr().available() is True)
+    finally:
+        for name, module in saved.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
+
+
+# ---------------- 6. 真的引擎，從拖檔入口走到報告 ----------------
+
+def test_real_engine():
+    from PIL import Image, ImageDraw, ImageFont
+    zh = mod("lib.messages_zh")
+    sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent / "fixtures"))
+    import make_fixtures as fx
+    path = next((p for p in HANGUL_FONTS if os.path.exists(p)), None)
+    try:
+        ready = ocr().available()
+        han = fx._load_font(40)
+    except Exception:
+        ready = False
+    if not ready or path is None:
+        skip("real:needs-rapidocr-and-fonts")
+        return
+    hangul = ImageFont.truetype(path, 40)
+    rows = [("今天天氣很好，適合出去玩。", ""), ("學生姓名：", KOREAN_NAME), ("", KOREAN_NAME + " 박지영"),
+            ("本週作業已經全部收齊。", "")]
+    picture = Image.new("RGB", (900, 90 * len(rows) + 40), "white")
+    pen = ImageDraw.Draw(picture)
+    where = []
+    for index, (chinese, korean) in enumerate(rows):
+        top = 30 + 90 * index
+        pen.text((40, top), chinese, fill="black", font=han)
+        left = 40 + pen.textlength(chinese, font=han)
+        if korean:
+            pen.text((left, top), korean, fill="black", font=hangul)
+            where.append(pen.textbbox((left, top), korean, font=hangul))
+
+    def visible(clean, box):
+        area = clean.convert("L").crop(tuple(int(v) for v in box))
+        return sum(value > 200 for value in area.tobytes()) / max(1, area.width * area.height)
+    with TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "form.png")
+        picture.save(src)
+        proc, out = run_launcher(tmp, [src])
+        check("real:image-finishes", "DONE=1" in proc.stdout)
+        clean = Image.open(os.path.join(out, "form_去識別化.png"))
+        check("real:both-foreign-names-covered", all(visible(clean, box) < 0.02 for box in where))
+        reread = "\n".join(line.text for line in ocr().ocr_image(clean).lines)
+        check("real:ordinary-lines-kept", "天氣很好" in reread and "全部收齊" in reread)
+        report = slurp(os.path.join(out, "form_去識別化_報告.txt"))
+        second = report.partition(zh.REPORT_SECTION_REVIEW)[2].partition(zh.REPORT_SECTION_KEPT)[0]
+        check("real:report-lists-rows-2-and-3", "第 2、3 行" in second)
+        check("real:report-has-no-content", KOREAN_NAME not in report and "學生姓名" not in report)
+
+        pdf = os.path.join(tmp, "scan.pdf")
+        picture.save(pdf, "PDF", resolution=100)
+        _proc, out = run_launcher(tmp, [pdf])
+        text = slurp(os.path.join(out, "scan_去識別化.md"))
+        report = slurp(os.path.join(out, "scan_去識別化_報告.txt"))
+        check("real:scan-keeps-ordinary-lines", "天氣很好" in text and "學生姓名" not in text)
+        check("real:scan-report-lists-rows", "第 1 頁第 2、3 行" in report)
+
+
+def test_long_and_tiny_pictures():
+    """長截圖縮成 2000 像素高再讀，身分證會讀錯一碼而漏掉；改成分段讀。字太小就拒絕。"""
+    from PIL import Image, ImageDraw
+    images, fx_dir = mod("lib.readers.image_reader"), str(Path(os.path.abspath(__file__)).parent / "fixtures")
+    sys.path.insert(0, fx_dir)
+    import make_fixtures as fx
+    try:
+        ready = ocr().available()
+        font, small = fx._load_font(40), fx._load_font(8)
+    except Exception:
+        ready = False
+    if not ready:
+        skip("long:needs-rapidocr-and-font")
+        return
+    rules = [d for d in mod("lib.scanners").build_scanners(None, ner=False)]
+    valid = mod("lib.detect_rules").validate_tw_id
+    numbers = [f"{letter}1{n:07d}{d}" for letter, n in zip("ACDEFGHJKLMN", range(2030405, 9999999, 612347))
+               for d in range(10) if valid(f"{letter}1{n:07d}{d}")]
+    gap, width = 97, 1080
+    picture = Image.new("RGB", (width, 9000), "white")
+    pen, secrets = ImageDraw.Draw(picture), []
+    for index, top in enumerate(range(20, 8900, gap)):
+        if index % 8 == 4:
+            text = "身分證 " + numbers[(index // 8) % len(numbers)]
+            secrets.append(pen.textbbox((40, top), text, font=font))
+        else:
+            text = "今天的作業已經收齊了。"
+        pen.text((40, top), text, fill="black", font=font)
+    with TemporaryDirectory() as tmp:
+        src, dst = os.path.join(tmp, "long.png"), os.path.join(tmp, "out.png")
+        picture.save(src)
+        images.process(src, dst, True, scanners=rules)
+        clean = Image.open(dst).convert("L")
+
+        def bright(box):
+            part = clean.crop(tuple(int(v) for v in box)).tobytes()
+            return sum(v > 150 for v in part) / len(part)
+        check("long:every-number-is-covered", all(bright(box) < 0.05 for box in secrets))
+        rows = [pen.textbbox((40, top), "今天的作業已經收齊了。", font=font) for top in range(20, 8900, gap)]
+        kept = sum(bright(box) > 0.5 for i, box in enumerate(rows) if i % 8 != 4)
+        check("long:ordinary-lines-stay", kept == sum(i % 8 != 4 for i in range(len(rows))))
+
+        tiny = Image.new("RGB", (700, 400), "white")
+        pen = ImageDraw.Draw(tiny)
+        for top in range(10, 380, 24):
+            pen.text((20, top), "身分證 A123456789 手機 0912345678", fill="black", font=small)
+        tiny.save(src)
+        os.remove(dst)
+        try:
+            images.process(src, dst, True, scanners=rules)
+            why = ""
+        except images.ImagePiiRiskError as err:
+            why = str(err)
+        check("tiny:refused-with-advice", "REFUSED=IMAGE_TEXT_TOO_SMALL" in why and "裁成" in why
+              and not os.path.exists(dst))
+
+
+def test_one_line_and_wide_pictures():
+    """真的引擎：只截一行字的小圖（字會被切成兩截）、空白很多的寬圖（分段讀看不到）。"""
+    from PIL import Image, ImageDraw
+    images, fx_dir = mod("lib.readers.image_reader"), str(Path(os.path.abspath(__file__)).parent / "fixtures")
+    sys.path.insert(0, fx_dir)
+    import make_fixtures as fx
+    try:
+        ready = ocr().available()
+        fx._load_font(20)
+    except Exception:
+        ready = False
+    if not ready:
+        skip("wide:needs-rapidocr-and-font")
+        return
+    rules = [d for d in mod("lib.scanners").build_scanners(None, ner=False)]
+
+    def showing(picture, secrets):
+        """處理完還看得到幾個；拒絕輸出算 0。"""
+        with TemporaryDirectory() as tmp:
+            src, dst = os.path.join(tmp, "a.png"), os.path.join(tmp, "b.png")
+            picture.save(src)
+            try:
+                images.process(src, dst, True, scanners=rules)
+            except images.ImagePiiRiskError:
+                return 0
+            clean = Image.open(dst).convert("L")
+            parts = [clean.crop(tuple(int(v) for v in box)).tobytes() for box in secrets]
+            return sum(sum(v > 150 for v in part) / len(part) > 0.3 for part in parts)
+    left = 0
+    words = ["cedrxng19@example.com", "0912345678", "wmtkahe47@example.com", "A123456789", "bnqzufd83@example.com"]
+    for index, word in enumerate(words * 3):
+        size = (20, 32, 56)[index // len(words)]
+        font = fx._load_font(size)
+        wide, pad = int(font.getlength(word)), (1, 4, size // 3)[index % 3]
+        strip = Image.new("RGB", (wide + 2 * pad, int(size * 1.25) + 2 * pad), "white")
+        ImageDraw.Draw(strip).text((pad, pad), word, fill="black", font=font)
+        left += showing(strip, [(pad, pad, pad + wide, pad + int(size * 1.2))])
+    check("strip:one-line-pictures-are-covered", left == 0)
+    left = 0
+    for width, height, size in ((4000, 3000, 16), (3840, 1080, 15), (6000, 4000, 24)):
+        sheet = Image.new("RGB", (width, height), "white")
+        pen, font, secrets = ImageDraw.Draw(sheet), fx._load_font(size), []
+        pen.text((width // 20, height // 30), "課程通知", fill="black", font=fx._load_font(height // 20))
+        for index, (label, word) in enumerate(zip(("信箱 ", "手機 ", "身分證 "), words)):
+            word = ("A123456789" if index == 2 else word)
+            x, y = width * (index + 1) // 5, height * (2 + index) // 6
+            pen.text((x, y), label + word, fill="black", font=font)
+            secrets.append((x + font.getlength(label), y, x + font.getlength(label + word), y + size * 1.2))
+        left += showing(sheet, secrets)
+    check("wide:sparse-small-text-is-covered", left == 0)
+    # 大標題（小字的 4 倍以上）緊鄰一行小字：標題的框把小字包進去
+    left = 0
+    for size, big, above in ((20, 90, True), (18, 96, False), (28, 196, True), (22, 160, False)):
+        sheet, y, secrets = Image.new("RGB", (3000, 2000), "white"), 60, []
+        pen, small, large = ImageDraw.Draw(sheet), fx._load_font(size), fx._load_font(big)
+        for index in range(4):
+            label, word = ("身分證", "信箱", "手機")[index % 3], ("A123456789", "cedrxng19@example.com", "0912345678")[index % 3]
+            for part in (("small", "large") if above else ("large", "small")):
+                if part == "large":
+                    pen.text((60, y), "親師座談會", fill="black", font=large)
+                    y += int(big * 1.15)
+                else:
+                    pen.text((60, y), label + word, fill="black", font=small)
+                    start = 60 + small.getlength(label)
+                    secrets.append((start, y, start + small.getlength(word), y + size * 1.2))
+                    y += int(size * 1.3)
+            y += big // 3
+        left += showing(sheet, secrets)
+    check("heading:small-print-beside-it-is-covered", left == 0)
+
+
+def main() -> int:
+    for case in (test_ink_check, test_only_the_symbol_is_painted, test_id_letters,
+                 test_small_and_flat_pictures_get_room, test_what_tiles_missed_is_read_again,
+                 test_tiles_stay_within_the_engine_limit, test_a_heading_does_not_swallow_small_print,
+                 test_tiled_pages_keep_the_first_reading, test_lines_cut_at_a_seam,
+                 test_unclear_part_of_a_row_covers_the_row, test_numbers_read_upside_down,
+                 test_spellings_the_rules_do_not_know, test_tidied_text_is_not_counted_or_dropped_twice,
+                 test_tidied_text_reaches_the_scanners,
+                 test_coloured_labels_are_not_lost_ink,
+                 test_rechecking_does_not_black_out_the_page, test_missed_places_are_filled_when_reading_in_tiles,
+                 test_every_reading_counts, test_scanned_pdf_checks_every_reading,
+                 test_rows_follow_the_text,
+                 test_bullets_are_not_names, test_engine_results, test_image_flow, test_image_files,
+                 test_scanned_pdf_flow, test_available_needs_the_real_class, test_real_engine,
+                 test_long_and_tiny_pictures, test_one_line_and_wide_pictures):
+        case()
+    print("\n" + ("ALL GREEN" if not FAILED else "FAILURES: " + ", ".join(FAILED)))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OCR_UNREAD_PY_DEDA4B69EA
 
 # deid/assets/deid-installer/app/scripts/tests/test_office_formats.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_office_formats.py")"
@@ -21510,6 +24591,8 @@ export AIRLOCK_NER_DIR="$HOME/.deid/app/assets/models/ckip-albert-tiny-ner"
 cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
 for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 ```
+
+2026-12-27（0.8.9）：14 支、1935 個 PASS、4 個 `SKIP`，新增 `test_ocr_unread.py`（圖片與掃描 PDF：行內漏字、整行沒結果、補滿整行、項目符號、框線與標籤圓角不誤塗、長圖與寬圖分段、單行小圖補邊、大標題旁的小字、舊流程照跑一遍、顛倒與拉開的號碼、斷成兩行、成績表不誤認、複查時不整片塗黑、字太小與多頁圖拒絕、圖片附帶資料清除、行號與筆數、缺 OpenCV 或 pypdfium2 時說「沒裝好」，以及真引擎跑韓文姓名、長截圖、單行小圖與寬圖）。
 
 每支最後一行都要是 `ALL GREEN`（2026-12-19 後續修正後用剛重裝的 venv 實跑，另把 `HOME` 也指到暫存資料夾：10 支、1147 個 PASS、4 個 `SKIP`（同日下午審查修正後重裝再跑）：xls／doc／ppt 的範例檔沒隨發布版附上）。`test_selfcheck_1219.py` 涵蓋分隔寫法比較自由的電話與證號（含不誤判日期、小數）、同一張證件不同寫法共用代號、csv 名冊的表頭、`deid_gui.py --help` 不開視窗、Email 規則遇到長串字不變慢，tokenizers 介面不相容時當成沒有 NER，以及 12-19 下午補的：小數、版本號、座號接學號、統一發票號碼、長得像日期的 8 碼不再被換而真號碼照換、兩個連字號／底線／斜線／間隔號／長音符分隔的號碼、英文 ID 後面的小寫料號、單行大量號碼的速度、緊貼英文字母或底線的電話換得掉；審查後再補清單編號後的市話、電話語境、偵測到的每個位置都換得掉、`19800517生`。`test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原、上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 
