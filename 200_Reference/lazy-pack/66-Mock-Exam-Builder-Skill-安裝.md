@@ -186,7 +186,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷、離線自習頁、答題卡、適性練習；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.14.0"
+  version: "0.15.0"
   last-updated: "2026-12-28"
 ---
 
@@ -408,19 +408,18 @@ metadata:
 
 ## 從舊版升級
 
-0.7.0～0.13.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
+0.7.0～0.14.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
 
-### 0.14.0
+### 0.15.0
 
-沒有新的擋項。會考、段考的藍圖和上一版逐字相同。
+沒有新的擋項。學測、段考的藍圖，以及會考補強卷的難度，和 0.14.0 相同。
 
 | 變更 | 舊卷會看到什麼 | 怎麼做 |
 | :-- | :-- | :-- |
-| 學測難易比例 | 新排的學測藍圖從高中通用的 25／50／25 改成各科 111～115 年官方比例（例如數學A 8／36／57），難題變多；建議代碼與題型卡以前是空的，現在每題都有；社會、自然每個題位多了主科 `strand`。英文完整卷以前會因為文意選填 10 選一、作文只有一題被擋，現在不擋。已存好的 `blueprint.json` 與照它出的卷不變，沒有藍圖的學測完整卷可能多一則【難度】提醒 | 要照新比例就重跑 `init`／`plan`；要簡單一點寫 `meta.difficulty_request` |
-| 複合單位與缺字型提醒 | `3 A/s`、`5 N/C` 以前排成直式分數，現在是斜線、正體；電腦裡整類字型（明體、楷體、黑體、西文）都沒有而卷子用得到時，`render` 會出 WARN | 重跑 `render`；真的是兩個變數相除時寫 `\frac{A}{s}`；看到缺字型的提醒就安裝字型再排 |
-| 少見單位 | `20K`、`2.5t`、`3F` 這類緊貼數字的字母，題目在講溫度、重量、電容時排正體；`10^{-9}m` 的單位排正體；`$Q=It$` 後面接中文時不再變正體 | 重跑 `render`；要自己指定就寫 `\text{}`、`\mathit{}` |
-| 沒有瀏覽器的電腦 | PyMuPDF 排的 PDF 以前沒有斜體、黑體太細、`⁴` 印成方框，現在都正常；排得比較慢（小卷約 10 秒） | 重跑 `render` |
-| 學測補強卷 | 社會、自然各科題數不平均以前是 ERROR，現在只提醒（完整卷照舊擋） | 不用處理 |
+| 會考難易比例 | 新排的會考藍圖改照 113～115 年官方逐題通過率的比例，難題放在官方常出難題的題號：國文 22／17／3、英語 11／30／2、數學 9／11／5、社會 23／28／3、自然 14／26／10（易／中／難）。以前用同題號平均，數字往中間擠，國文、英語、社會一題「難」都排不出來。全卷平均目標通過率不變 | 要照舊的排法就沿用已存好的 `blueprint.json`；它和照它出的卷都不受影響 |
+| 縮小版（`--choices`） | 難易比例和平均通過率跟完整卷一致，以前會隨抽到的題號偏掉 | 重新 `plan` 才會變 |
+| 題型卡 | 以前找不到同難度標籤的卡就留空（自然 50 題常有二十多題），現在改看官方同代碼、同難度的題歸到哪張卡，藍圖的 `notes` 列出這些題號 | 難度照題位出，不照卡片標籤 |
+| 沒有藍圖的會考完整卷 | 【難度】關卡用官方比例核對；照 0.14.0 以前排法出的卷一樣算過 | 不用處理 |
 
 ## 隱私與著作權
 
@@ -471,7 +470,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    0.45
   ]
  },
- "pass_rate_note": "目標通過率＝113～115 年同題位官方通過率的平均＋難度等級的位移；新題的通過率永遠是預估，不是實測。",
+ "pass_rate_note": "會考目標通過率＝113～115 年每年各題通過率由高到低排、同名次平均，再照同題號三年的難易放到題位，加難度等級的位移；補強卷直接用同題號平均。新題的通過率永遠是預估，不是實測。",
  "levels": {
   "會考": {
    "shift": 0.0,
@@ -650,6 +649,65 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "114",
     "115"
    ],
+   "p_low_by_position": [0.86, 0.78, 0.79, 0.74, 0.78, 0.55, 0.72, 0.61, 0.61, 0.7, 0.66, 0.58, 0.57, 0.55, 0.57, 0.51, 0.51, 0.49, 0.47, 0.42, 0.49, 0.51, 0.43, 0.3, 0.8, 0.71, 0.81, 0.78, 0.64, 0.78, 0.63, 0.51, 0.7, 0.77, 0.71, 0.52, 0.58, 0.62, 0.38, 0.42, 0.46, 0.35],
+   "p_by_rank": [0.94, 0.91, 0.89, 0.87, 0.86, 0.85, 0.84, 0.84, 0.83, 0.82, 0.81, 0.81, 0.8, 0.79, 0.79, 0.77, 0.77, 0.76, 0.74, 0.72, 0.72, 0.71, 0.67, 0.65, 0.63, 0.63, 0.61, 0.6, 0.59, 0.58, 0.58, 0.57, 0.55, 0.54, 0.53, 0.52, 0.52, 0.49, 0.47, 0.42, 0.4, 0.34],
+   "difficulty_mix": {"易": 0.5238, "中": 0.4048, "難": 0.0714},
+   "difficulty_official": {
+    "years": [
+     113,
+     114,
+     115
+    ],
+    "n": 126,
+    "kinds": {
+     "單選": 126
+    },
+    "counts": {
+     "易": 66,
+     "中": 51,
+     "難": 9
+    },
+    "by_year": {
+     "113": {
+      "易": 22,
+      "中": 17,
+      "難": 3
+     },
+     "114": {
+      "易": 22,
+      "中": 17,
+      "難": 3
+     },
+     "115": {
+      "易": 22,
+      "中": 17,
+      "難": 3
+     }
+    },
+    "range": {
+     "易": [
+      0.524,
+      0.524
+     ],
+     "中": [
+      0.405,
+      0.405
+     ],
+     "難": [
+      0.071,
+      0.071
+     ]
+    },
+    "slots": {
+     "易": 22,
+     "中": 17,
+     "難": 3
+    },
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "心測中心公布的各題通過率照切點分級，三年合計題數相除得到 difficulty_mix。p_by_rank：每一年把選擇題通過率由高到低排好，同名次三年平均；題數照 difficulty_mix 用最大餘數法分（餘數相同給「中」，記在 slots），剛好跨過切點的名次收到那一級的邊上。非選題沒有列入。",
+    "source": "question-bank-builder 的題庫 cap-chinese 113～115 年（bank.py stats --years 113-115 可重算比例）",
+    "use": "排藍圖時把 p_by_rank 放到題位，先後看同題號三年平均（p_by_position）和三年裡最低一年（p_low_by_position）各半：只看平均會漏掉「幾年是難題、幾年不是」的題位（英語第 19 題）。補強卷不套用，沿用同題號平均。"
+   },
    "mean_p_band": [
     0.63,
     0.73
@@ -817,6 +875,65 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "114",
     "115"
    ],
+   "p_low_by_position": [0.7, 0.69, 0.72, 0.61, 0.55, 0.7, 0.6, 0.53, 0.66, 0.6, 0.61, 0.5, 0.52, 0.48, 0.38, 0.56, 0.44, 0.44, 0.38, 0.34, 0.51, 0.68, 0.7, 0.64, 0.5, 0.63, 0.58, 0.51, 0.64, 0.5, 0.48, 0.46, 0.57, 0.45, 0.49, 0.46, 0.5, 0.45, 0.48, 0.49, 0.58, 0.42, 0.53],
+   "p_by_rank": [0.8, 0.77, 0.75, 0.74, 0.73, 0.72, 0.72, 0.72, 0.71, 0.7, 0.7, 0.69, 0.69, 0.68, 0.67, 0.66, 0.65, 0.64, 0.63, 0.62, 0.61, 0.61, 0.61, 0.6, 0.59, 0.59, 0.58, 0.57, 0.55, 0.54, 0.54, 0.53, 0.52, 0.52, 0.51, 0.5, 0.49, 0.49, 0.47, 0.47, 0.45, 0.44, 0.37],
+   "difficulty_mix": {"易": 0.2636, "中": 0.6822, "難": 0.0543},
+   "difficulty_official": {
+    "years": [
+     113,
+     114,
+     115
+    ],
+    "n": 129,
+    "kinds": {
+     "單選": 129
+    },
+    "counts": {
+     "易": 34,
+     "中": 88,
+     "難": 7
+    },
+    "by_year": {
+     "113": {
+      "易": 13,
+      "中": 26,
+      "難": 4
+     },
+     "114": {
+      "易": 11,
+      "中": 31,
+      "難": 1
+     },
+     "115": {
+      "易": 10,
+      "中": 31,
+      "難": 2
+     }
+    },
+    "range": {
+     "易": [
+      0.233,
+      0.302
+     ],
+     "中": [
+      0.605,
+      0.721
+     ],
+     "難": [
+      0.023,
+      0.093
+     ]
+    },
+    "slots": {
+     "易": 11,
+     "中": 30,
+     "難": 2
+    },
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "心測中心公布的各題通過率照切點分級，三年合計題數相除得到 difficulty_mix。p_by_rank：每一年把選擇題通過率由高到低排好，同名次三年平均；題數照 difficulty_mix 用最大餘數法分（餘數相同給「中」，記在 slots），剛好跨過切點的名次收到那一級的邊上。非選題沒有列入。",
+    "source": "question-bank-builder 的題庫 cap-english 113～115 年（bank.py stats --years 113-115 可重算比例）",
+    "use": "排藍圖時把 p_by_rank 放到題位，先後看同題號三年平均（p_by_position）和三年裡最低一年（p_low_by_position）各半：只看平均會漏掉「幾年是難題、幾年不是」的題位（英語第 19 題）。補強卷不套用，沿用同題號平均。"
+   },
    "mean_p_band": [
     0.56,
     0.66
@@ -945,6 +1062,65 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "114",
     "115"
    ],
+   "p_low_by_position": [0.75, 0.82, 0.77, 0.77, 0.76, 0.74, 0.71, 0.68, 0.65, 0.58, 0.62, 0.64, 0.61, 0.55, 0.55, 0.5, 0.5, 0.43, 0.45, 0.35, 0.37, 0.27, 0.3, 0.35, 0.33],
+   "p_by_rank": [0.87, 0.84, 0.82, 0.79, 0.77, 0.77, 0.75, 0.72, 0.7, 0.69, 0.68, 0.65, 0.62, 0.6, 0.59, 0.56, 0.53, 0.5, 0.49, 0.45, 0.42, 0.39, 0.36, 0.34, 0.29],
+   "difficulty_mix": {"易": 0.3733, "中": 0.4133, "難": 0.2133},
+   "difficulty_official": {
+    "years": [
+     113,
+     114,
+     115
+    ],
+    "n": 75,
+    "kinds": {
+     "單選": 75
+    },
+    "counts": {
+     "易": 28,
+     "中": 31,
+     "難": 16
+    },
+    "by_year": {
+     "113": {
+      "易": 9,
+      "中": 10,
+      "難": 6
+     },
+     "114": {
+      "易": 11,
+      "中": 9,
+      "難": 5
+     },
+     "115": {
+      "易": 8,
+      "中": 12,
+      "難": 5
+     }
+    },
+    "range": {
+     "易": [
+      0.32,
+      0.44
+     ],
+     "中": [
+      0.36,
+      0.48
+     ],
+     "難": [
+      0.2,
+      0.24
+     ]
+    },
+    "slots": {
+     "易": 9,
+     "中": 11,
+     "難": 5
+    },
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "心測中心公布的各題通過率照切點分級，三年合計題數相除得到 difficulty_mix。p_by_rank：每一年把選擇題通過率由高到低排好，同名次三年平均；題數照 difficulty_mix 用最大餘數法分（餘數相同給「中」，記在 slots），剛好跨過切點的名次收到那一級的邊上。非選題沒有列入。",
+    "source": "question-bank-builder 的題庫 cap-math 113～115 年（bank.py stats --years 113-115 可重算比例）",
+    "use": "排藍圖時把 p_by_rank 放到題位，先後看同題號三年平均（p_by_position）和三年裡最低一年（p_low_by_position）各半：只看平均會漏掉「幾年是難題、幾年不是」的題位（英語第 19 題）。補強卷不套用，沿用同題號平均。"
+   },
    "mean_p_band": [
     0.56,
     0.66
@@ -1128,6 +1304,65 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "114",
     "115"
    ],
+   "p_low_by_position": [0.8, 0.78, 0.71, 0.62, 0.7, 0.77, 0.79, 0.66, 0.52, 0.62, 0.8, 0.68, 0.69, 0.62, 0.56, 0.58, 0.57, 0.6, 0.67, 0.58, 0.63, 0.56, 0.68, 0.45, 0.41, 0.54, 0.53, 0.48, 0.49, 0.53, 0.61, 0.51, 0.38, 0.47, 0.69, 0.32, 0.43, 0.43, 0.51, 0.42, 0.32, 0.44, 0.47, 0.59, 0.62, 0.57, 0.7, 0.5, 0.55, 0.5, 0.63, 0.49, 0.45, 0.45],
+   "p_by_rank": [0.93, 0.89, 0.87, 0.86, 0.85, 0.84, 0.83, 0.81, 0.81, 0.8, 0.79, 0.78, 0.76, 0.76, 0.74, 0.73, 0.73, 0.72, 0.72, 0.71, 0.71, 0.71, 0.7, 0.69, 0.68, 0.67, 0.66, 0.66, 0.65, 0.64, 0.64, 0.63, 0.62, 0.62, 0.61, 0.61, 0.6, 0.59, 0.58, 0.58, 0.56, 0.55, 0.55, 0.54, 0.53, 0.51, 0.5, 0.5, 0.47, 0.47, 0.45, 0.43, 0.41, 0.35],
+   "difficulty_mix": {"易": 0.4198, "中": 0.5247, "難": 0.0556},
+   "difficulty_official": {
+    "years": [
+     113,
+     114,
+     115
+    ],
+    "n": 162,
+    "kinds": {
+     "單選": 162
+    },
+    "counts": {
+     "易": 68,
+     "中": 85,
+     "難": 9
+    },
+    "by_year": {
+     "113": {
+      "易": 27,
+      "中": 24,
+      "難": 3
+     },
+     "114": {
+      "易": 22,
+      "中": 28,
+      "難": 4
+     },
+     "115": {
+      "易": 19,
+      "中": 33,
+      "難": 2
+     }
+    },
+    "range": {
+     "易": [
+      0.352,
+      0.5
+     ],
+     "中": [
+      0.444,
+      0.611
+     ],
+     "難": [
+      0.037,
+      0.074
+     ]
+    },
+    "slots": {
+     "易": 23,
+     "中": 28,
+     "難": 3
+    },
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "心測中心公布的各題通過率照切點分級，三年合計題數相除得到 difficulty_mix。p_by_rank：每一年把選擇題通過率由高到低排好，同名次三年平均；題數照 difficulty_mix 用最大餘數法分（餘數相同給「中」，記在 slots），剛好跨過切點的名次收到那一級的邊上。非選題沒有列入。",
+    "source": "question-bank-builder 的題庫 cap-social 113～115 年（bank.py stats --years 113-115 可重算比例）",
+    "use": "排藍圖時把 p_by_rank 放到題位，先後看同題號三年平均（p_by_position）和三年裡最低一年（p_low_by_position）各半：只看平均會漏掉「幾年是難題、幾年不是」的題位（英語第 19 題）。補強卷不套用，沿用同題號平均。"
+   },
    "mean_p_band": [
     0.61,
     0.71
@@ -1269,6 +1504,65 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "114",
     "115"
    ],
+   "p_low_by_position": [0.79, 0.79, 0.74, 0.69, 0.7, 0.8, 0.64, 0.68, 0.74, 0.62, 0.63, 0.63, 0.56, 0.67, 0.47, 0.5, 0.66, 0.54, 0.57, 0.52, 0.55, 0.57, 0.5, 0.56, 0.53, 0.35, 0.42, 0.55, 0.53, 0.48, 0.31, 0.38, 0.43, 0.43, 0.33, 0.33, 0.37, 0.25, 0.42, 0.27, 0.23, 0.37, 0.59, 0.42, 0.63, 0.61, 0.42, 0.54, 0.37, 0.35],
+   "p_by_rank": [0.9, 0.87, 0.83, 0.81, 0.8, 0.78, 0.76, 0.76, 0.75, 0.74, 0.72, 0.71, 0.71, 0.7, 0.69, 0.68, 0.67, 0.65, 0.64, 0.64, 0.64, 0.63, 0.62, 0.61, 0.6, 0.59, 0.58, 0.57, 0.57, 0.55, 0.55, 0.54, 0.54, 0.53, 0.52, 0.49, 0.48, 0.48, 0.47, 0.45, 0.43, 0.41, 0.41, 0.4, 0.4, 0.39, 0.37, 0.36, 0.3, 0.26],
+   "difficulty_mix": {"易": 0.2867, "中": 0.5067, "難": 0.2067},
+   "difficulty_official": {
+    "years": [
+     113,
+     114,
+     115
+    ],
+    "n": 150,
+    "kinds": {
+     "單選": 150
+    },
+    "counts": {
+     "易": 43,
+     "中": 76,
+     "難": 31
+    },
+    "by_year": {
+     "113": {
+      "易": 17,
+      "中": 23,
+      "難": 10
+     },
+     "114": {
+      "易": 13,
+      "中": 26,
+      "難": 11
+     },
+     "115": {
+      "易": 13,
+      "中": 27,
+      "難": 10
+     }
+    },
+    "range": {
+     "易": [
+      0.26,
+      0.34
+     ],
+     "中": [
+      0.46,
+      0.54
+     ],
+     "難": [
+      0.2,
+      0.22
+     ]
+    },
+    "slots": {
+     "易": 14,
+     "中": 26,
+     "難": 10
+    },
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "心測中心公布的各題通過率照切點分級，三年合計題數相除得到 difficulty_mix。p_by_rank：每一年把選擇題通過率由高到低排好，同名次三年平均；題數照 difficulty_mix 用最大餘數法分（餘數相同給「中」，記在 slots），剛好跨過切點的名次收到那一級的邊上。非選題沒有列入。",
+    "source": "question-bank-builder 的題庫 cap-science 113～115 年（bank.py stats --years 113-115 可重算比例）",
+    "use": "排藍圖時把 p_by_rank 放到題位，先後看同題號三年平均（p_by_position）和三年裡最低一年（p_low_by_position）各半：只看平均會漏掉「幾年是難題、幾年不是」的題位（英語第 19 題）。補強卷不套用，沿用同題號平均。"
+   },
    "mean_p_band": [
     0.54,
     0.64
@@ -8288,7 +8582,7 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 
 - **答案鍵**：題數到選項數的兩倍（四選一 8 題）才看分布（上游的作法）。8～11 題時每個字母至少出現一次、最多「平均＋1」題；12 題以上交給 `paper.py`（15～35%）。同一週期 p 重複到 2p＋2 題就擋（兩輪半就看得出規律，上游的觀察）。16 題相鄰從不重複：隨機排出這種答案鍵的機率約 1.3%，像是刻意輪流排（上游）。國小短卷常由老師手排，只提醒（自訂）。
 - **難度標示**：`forms.json` 的通過率分段（易 0.70 以上、中 0.45～0.70、難未滿 0.45；0.9.1 起和 question-bank-builder 統一，原本中、難的切點是 0.40）前後各放寬 0.05。國小段考的目的是確認學會，題目普遍偏易，所以國小的「易」要 0.75 以上、「難」放到 0.60 以下（自訂）。高中「易」放到 0.60（學測整體答對率比會考低，自訂）。
-- **易中難比例**（段考，自訂、寬範圍、只提醒）：國小易 50%～85%、難 0～15%；國中易 30%～60%、難 5%～25%；高中易 20%～50%、難 10%～30%。會考完整卷沒有藍圖時，用官方 113～115 同題位通過率加難度等級位移推算各題位的易中難，題數差距 ≤ max(2, 題數 10%)。學測完整卷沒有藍圖時，用官方 111～115 年各卷的比例範圍（各科不同，見 `quality-gates.md`〈學測易中難比例〉）。整份 8 題以上都標同一級要改（上游：不能把整份預設成「中」）。
+- **易中難比例**（段考，自訂、寬範圍、只提醒）：國小易 50%～85%、難 0～15%；國中易 30%～60%、難 5%～25%；高中易 20%～50%、難 10%～30%。會考完整卷沒有藍圖時，和官方 113～115 年逐題通過率的比例加難度等級位移比（見 `quality-gates.md`〈會考易中難比例〉），題數差距 ≤ max(2, 題數 10%)；照同題號平均排的補強卷與舊卷也算過。學測完整卷沒有藍圖時，用官方 111～115 年各卷的比例範圍（各科不同，見 `quality-gates.md`〈學測易中難比例〉）。整份 8 題以上都標同一級要改（上游：不能把整份預設成「中」）。
 - **平均通過率**：會考用 `forms.json` 的 `mean_p_band`（官方 113～115）加等級位移；段考國小 0.75～0.95、國中 0.60～0.85、高中 0.50～0.78；學測 0.45～0.70（自訂；學測是常模參照，平均答對率較低）。
 - **單題時間**：數學單題預估超過 10 分鐘就擋（上游）；各題時間加總超過作答時間就擋。
 - **閱讀負荷上限**（自訂、只提醒）：國小題幹 100 字、材料國文 600／其他 400 字、選項 25 字、全卷每分鐘國文 90／其他 70 字（國小高年級默讀約每分鐘 200 字上下的推估，讀題時間抓作答時間的四成以內）；國中 160／900／600／35 字、每分鐘 160／130 字；高中 220／1,300／900／45 字、每分鐘 170／150 字（上游量測學測國綜、社會、自然最少一年約 1.07 萬～1.27 萬字，以 90～110 分鐘換算約每分鐘 100～130 字，上限抓 1.3～1.5 倍）。英文：國小題幹 20、材料 120、每分鐘 20 字；國中 40／300／40；高中 60／450／45（學測英文最少一年約 3,000 字，以約 100 分鐘換算每分鐘約 30 字）。
@@ -8823,6 +9117,21 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 
 另外，`gates.py` 的答案鍵關卡對 5 個以上選項的選項庫（篇章結構、文意選填）在題數少時也看：整串照字母順序、或連續 5 題照字母順序，只提醒（原本要 8 題以上、而且整段長度等於選項數才抓得到）。
 
+### 會考易中難比例（`difficulty_mix`、`difficulty_official`、`p_by_rank`）
+
+題庫 113～115 年選擇題的官方通過率，照易 ≥0.70、中 0.45～0.70、難 <0.45 分級，三年合計題數相除；非選題不列入。
+
+| 卷型 | 題數 | 易／中／難 | 排成幾題 | 逐年範圍（易；中；難） |
+| :-- | --: | :-- | :-- | :-- |
+| 國文 | 126 | 52%／40%／7% | 22／17／3 | 52%；40%；7% |
+| 英語 | 129 | 26%／68%／5% | 11／30／2 | 23～30%；60～72%；2～9% |
+| 數學 | 75 | 37%／41%／21% | 9／11／5 | 32～44%；36～48%；20～24% |
+| 社會 | 162 | 42%／52%／6% | 23／28／3 | 35～50%；44～61%；4～7% |
+| 自然 | 150 | 29%／51%／21% | 14／26／10 | 26～34%；46～54%；20～22% |
+
+- 難度等級（`--level`）與等第目標（`--target`）在這條曲線上加位移，再照切點重新分級。
+- 【難度】關卡對**沒有藍圖**的會考完整卷用這個比例核對，差距在一成（至少 2 題）以內算過；補強卷和 0.14.0 以前出的卷是照同題號平均排的，合那一種也算過。有藍圖就只和藍圖比。
+
 ### 學測題位通過率參考（`gsat_position_p`，不是關卡）
 
 `assets/forms.json` 的學測卷型（國寫除外）有 `gsat_position_p`：111～115 年同題號的官方通過率中位數（`p_median`）與四分位距（`p_iqr`），單選、選填是答對率，多選是得分率。寫 `target_pass_rate`、估 `estimated_p` 或審查難度時，可以拿同題號的數字當起點。藍圖用它決定哪些題位排易、哪些排難（題數照 `difficulty_mix`）。它**不進任何關卡**，也不讓卷型變成「有題位通過率」：`p_by_position` 仍留空，因為 `workflow.py init` 看到 `p_by_position` 會改走會考的題位藍圖（`--baseline` 會被略過），`gates.py` 的難度關卡也會拿它比易中難題數，學測卷會因此多出 ERROR。
@@ -9298,7 +9607,7 @@ AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_SUBJECT_GUIDES_MD_CDAFFC2DCB
 # mock-exam-builder/references/upgrade-notes.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C'
-# 從舊版升級：0.7.0～0.13.0
+# 從舊版升級：0.7.0～0.14.0
 
 舊卷或舊指令在新版跑出不同結果時看這裡；最新一版的變更寫在 `SKILL.md`〈從舊版升級〉。
 
@@ -9309,6 +9618,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AG
 - 0.10.0、0.10.1、0.11.0（只提醒）
 - 0.12.0（只有答案欄壞掉的題目會多擋）
 - 0.13.0（題本印出來的樣子）
+- 0.14.0（學測難易比例、單位與字型）
 
 ## 0.7.0
 
@@ -9427,6 +9737,18 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AG
 | 答案一覽的填充答案 | 改用詳解的排法，`31/6` 印成直式分數 | 不用處理 |
 | 逐題診斷 | 英文結論句（the answer is…）、時刻、幾個解、答案欄不是字母的題也會和詳解比，提醒可能變多 | 照「要查」重算；確定沒錯就在回報說明 |
 | 自習頁 | 圖說和題組材料的式子改用和題本同一套排法 | 重新產生一次 |
+
+## 0.14.0
+
+沒有新的擋項。會考、段考的藍圖和上一版逐字相同。
+
+| 變更 | 舊卷會看到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 學測難易比例 | 新排的學測藍圖從高中通用的 25／50／25 改成各科 111～115 年官方比例（例如數學A 8／36／57），難題變多；建議代碼與題型卡以前是空的，現在每題都有；社會、自然每個題位多了主科 `strand`。英文完整卷以前會因為文意選填 10 選一、作文只有一題被擋，現在不擋。已存好的 `blueprint.json` 與照它出的卷不變，沒有藍圖的學測完整卷可能多一則【難度】提醒 | 要照新比例就重跑 `init`／`plan`；要簡單一點寫 `meta.difficulty_request` |
+| 複合單位與缺字型提醒 | `3 A/s`、`5 N/C` 以前排成直式分數，現在是斜線、正體；電腦裡整類字型（明體、楷體、黑體、西文）都沒有而卷子用得到時，`render` 會出 WARN | 重跑 `render`；真的是兩個變數相除時寫 `\frac{A}{s}`；看到缺字型的提醒就安裝字型再排 |
+| 少見單位 | `20K`、`2.5t`、`3F` 這類緊貼數字的字母，題目在講溫度、重量、電容時排正體；`10^{-9}m` 的單位排正體；`$Q=It$` 後面接中文時不再變正體 | 重跑 `render`；要自己指定就寫 `\text{}`、`\mathit{}` |
+| 沒有瀏覽器的電腦 | PyMuPDF 排的 PDF 以前沒有斜體、黑體太細、`⁴` 印成方框，現在都正常；排得比較慢（小卷約 10 秒） | 重跑 `render` |
+| 學測補強卷 | 社會、自然各科題數不平均以前是 ERROR，現在只提醒（完整卷照舊擋） | 不用處理 |
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C
 
 # mock-exam-builder/references/workflow-automation.md
@@ -9482,7 +9804,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 - **題位編號**是 `S<區塊>-<題號>`，例如 `S2-7` 是第 2 個區塊的第 7 題。學測整卷連號；段考同一種題型接續編號（閱讀題組接在選擇題後面），不同題型各自從 1 起；會考照官方（選擇 1～25、非選另起 1～2）。
 - **混合題組**的小題各有 `item_type`：卷型逐題寫明的照寫（數學 18～20、國綜 32～36、英文 47～50），沒寫的（社會、自然第貳部分）依題組數平均分組，每組最後放非選，其餘照比例交錯放單選與多選；實際每組題數自己調整。
 - **自然 1～36** 是四段各 9 題，每段預設 4 題多選（111～115 年多選 12～19 題）。
-- **難度**：有題位通過率的會考卷型，用官方同題位平均＋難度位移。**學測卷型**照 111～115 年官方逐題答對率、得分率算出來的比例（`forms.json` 各科的 `difficulty_mix`；題數、逐年題數、範圍與算法在同一段的 `difficulty_official`），題位先後看同題號的通過率中位數（`gsat_position_p`）；非選官方沒有公布得分，照同一比例排。段考卷型每個區塊前易後難，比例用卷型的 `difficulty_mix` 或學習階段預設（國小 4:4.5:1.5、國中 3:5:2、高中 2.5:5:2.5），這一種只是起點，不是官方數字。`--level 中／高／極難` 把一成到三成從易移到難；學測易題本來就少，不夠時從中題移。補強卷（`--focus-file`、`--focus-codes`）不套官方比例，沿用學習階段預設。
+- **難度**：**會考卷型**照 113～115 年官方逐題通過率的比例（`forms.json` 各科的 `difficulty_mix`、`difficulty_official`）：每年把通過率由高到低排、同名次平均成 `p_by_rank`，再放到題位，加難度位移。同題號只決定先後，看三年平均（`p_by_position`）和三年裡最低一年（`p_low_by_position`）各半；直接拿平均當目標會往中間擠，難題幾乎排不出來。縮小版照名次的相對位置取。補強卷不套官方比例，目標仍是同題號平均。**學測卷型**照 111～115 年官方逐題答對率、得分率算出來的比例（`forms.json` 各科的 `difficulty_mix`；題數、逐年題數、範圍與算法在同一段的 `difficulty_official`），題位先後看同題號的通過率中位數（`gsat_position_p`）；非選官方沒有公布得分，照同一比例排。段考卷型每個區塊前易後難，比例用卷型的 `difficulty_mix` 或學習階段預設（國小 4:4.5:1.5、國中 3:5:2、高中 2.5:5:2.5），這一種只是起點，不是官方數字。`--level 中／高／極難` 把一成到三成從易移到難；學測易題本來就少，不夠時從中題移。補強卷（`--focus-file`、`--focus-codes`）不套官方比例，沿用學習階段預設。
 - **學測的建議代碼與題型卡**：從題庫 111 年起同大題、同題型、同科別、同難度的官方題抽部定必修代碼，再配那些題歸到的題型卡，不看卡片的難度標籤（標籤是平均，標「中」的卡也常出難題）；一張卡用到官方平均一年的題數就先換別張。找不到同難度的題就取同大題的其他難度，題型對不上只給代碼、不給卡，大題不放寬；這些題號都寫在藍圖的 `notes`。每一年同題號都是同一張卡才算固定題位（國文第 1、2 題的字音、字形），照那張卡。
 - **學測社會、自然的主科**：每個題位先排好 `strand`，各科題數照官方五年的比例（`forms.json` 的 `strand_official`），最多與最少的差距不超過關卡上限（3 題）；社會 3 題以上的題組三科合一，自然第貳部分至少兩組跨兩科。題組可以互換題位，換完各科題數要一樣。補強卷不排。
 - **範圍**：學測沒給 `--books` 時填官方考試範圍（例如數學A 的 10 年級必修與 11 年級 A 類），會考填 B1～B6，段考要自己給，不然自檢會擋。
@@ -13878,11 +14200,11 @@ def build_profile(paper: dict | None = None, *, form: str | None = None, stage: 
     return {
         "form": key, "stage": stage, "exam": exam, "subject": subject,
         "choice_range": entry.get("choice_range"), "mean_p_band": entry.get("mean_p_band"),
-        "p_by_position": entry.get("p_by_position"), "layout": entry.get("layout"),
+        "p_by_position": entry.get("p_by_position"), "p_by_rank": entry.get("p_by_rank"), "layout": entry.get("layout"),
         "rules": entry.get("rules") or {}, "time_minutes": entry.get("time_minutes"),
         "levels": forms.get("levels") or {}, "pass_rate_bands": forms.get("pass_rate_bands") or {},
         "unit_ranges": entry.get("unit_ranges"), "unit_families": entry.get("unit_families"),
-        "difficulty_official": entry.get("difficulty_official"),
+        "difficulty_official": None if key.startswith("cap-") else entry.get("difficulty_official"),     # 會考用 p_by_rank 推算
         "gates": resolve_gates(stage, exam, entry.get("gates")),
     }
 
@@ -14088,9 +14410,9 @@ def gate_answer_key(c: Ctx) -> None:
 
 # ───────────── 2. 難度平衡 ─────────────
 
-def position_targets(c: Ctx) -> list[str] | None:
-    """會考：用官方各題位通過率＋難度等級位移推算每個題位的易中難。"""
-    pos = c.profile.get("p_by_position")
+def position_targets(c: Ctx, source: str = "p_by_rank") -> list[str] | None:
+    """會考：用官方通過率＋難度等級位移推算全卷的易中難題數。p_by_rank 是官方難易比例；p_by_position（同題號平均）是 0.14.0 以前的算法。"""
+    pos = c.profile.get(source)
     bands = c.profile.get("pass_rate_bands")
     if not pos or not bands or len(pos) != len(c.choice):
         return None
@@ -14147,12 +14469,14 @@ def gate_difficulty(c: Ctx) -> None:
         c.measures["skipped"]["difficulty_share"] = "有藍圖：題數與通過率由 paper.py 和藍圖比對"
         return
     if n >= cfg.get("min_items", 8):
-        targets = position_targets(c) if c.full else None
-        if targets:
-            want = collections.Counter(targets)
-            slack = max(2, round(0.1 * len(targets)))
+        # 補強卷和 0.14.0 以前出的卷照同題號平均排題，合其中一種就算過；都不合才說，數字給官方比例的
+        ways = [t for t in (position_targets(c), position_targets(c, "p_by_position")) if t] if c.full else []
+        if ways:
             got = collections.Counter(q.get("difficulty") for q in c.choice)
-            bad = {d: (got.get(d, 0), want.get(d, 0)) for d in DIFF if abs(got.get(d, 0) - want.get(d, 0)) > slack}
+            slack = max(2, round(0.1 * len(ways[0])))
+            off_by = [{d: (got.get(d, 0), want.get(d, 0)) for d in DIFF if abs(got.get(d, 0) - want.get(d, 0)) > slack}
+                      for want in map(collections.Counter, ways)]
+            bad = off_by[0] if all(off_by) else None
             if bad:
                 c.hard("difficulty", "易中難題數和官方題位通過率推算的不同（卷子／推算）："
                                      + "、".join(f"{d} {a}／{b}" for d, (a, b) in bad.items()) + f"，差距要在 {slack} 題內")
@@ -28750,6 +29074,27 @@ def band_of(p: float, bands: dict) -> str:
     return "難"
 
 
+def official_curve(slots: list[dict], form: dict) -> dict[int, float]:
+    """會考：每個題位的基準通過率（id(題位) → 通過率）。同題號平均會往中間擠，難題幾乎都不見，所以同題號只決定先後，
+    數字用 p_by_rank（每年由高到低排、同名次平均），易中難比例和平均通過率才會和正式卷一樣。
+    先後看同題號平均和最低一年各半：常出難題、但不是每年都難的題位（英語第 19 題）才排得到「難」。
+    縮小版題數比較少，照名次的相對位置取。"""
+    curve, low = form.get("p_by_rank") or [], form.get("p_low_by_position") or []
+
+    def ease(s: dict) -> float:
+        n = s.get("official_num") or s["num"]
+        return s["official_p"] + (low[n - 1] if n <= len(low) else s["official_p"])
+    rated = sorted((s for s in slots if s.get("official_p") is not None), key=lambda s: (-round(ease(s), 4), s["num"]))
+    if not curve or not rated:
+        return {}
+    out = {}
+    for i, s in enumerate(rated):
+        x = min(max((i + 0.5) / len(rated) * len(curve) - 0.5, 0), len(curve) - 1)
+        k = min(int(x), len(curve) - 2) if len(curve) > 1 else 0
+        out[id(s)] = curve[k] + (curve[min(k + 1, len(curve) - 1)] - curve[k]) * (x - k)
+    return out
+
+
 def bank_layout(bank: Path) -> tuple[list[dict], int]:
     """段考：照題庫最近一次官方（或學校）試題的題序排題位，難度沿用原題標記。"""
     qs = [q for q in bank_questions(bank) if not q.get("source") and isinstance(q.get("year"), int)]
@@ -28971,8 +29316,7 @@ def cmd_plan(a) -> int:
             for n in range(block["from"], block["to"] + 1):
                 s = {"num": n, "type": block["type"], "group": block.get("group")}
                 if block["type"] == "choice" and n - 1 < len(p):
-                    tp = round(min(max(p[n - 1] + shift, clamp[0]), clamp[1]), 2)
-                    s.update({"official_p": p[n - 1], "target_p": tp, "difficulty": band_of(tp, forms["pass_rate_bands"])})
+                    s["official_p"] = p[n - 1]
                     if n - 1 < len(dvals):
                         s["official_d"] = dvals[n - 1]  # 官方同題位 113～115 鑑別度範圍，審查估計 estimated_d 時參考
                 elif block["type"] == "essay":
@@ -28981,9 +29325,20 @@ def cmd_plan(a) -> int:
         if a.choices:
             slots = shrink(slots, a.choices, a.essays)
             notes.append(f"縮小版：從官方題位平均抽 {a.choices} 題選擇（保留第一組題組），重新編號；official_num 是原本的題號")
+        remedial = bool(a.focus_file or a.focus_codes)      # 補強卷照弱點出，不套官方難易比例
+        base = {} if remedial else official_curve(slots, form)
+        for s in slots:
+            if s.get("official_p") is not None:
+                s["target_p"] = round(min(max(base.get(id(s), s["official_p"]) + shift, clamp[0]), clamp[1]), 2)
+                s["difficulty"] = band_of(s["target_p"], forms["pass_rate_bands"])
         if p and form.get("p_years"):
-            notes.append(f"題位目標通過率＝{form['p_years'][0]}～{form['p_years'][-1]} 年同題號官方通過率平均"
-                         f"{'＋' if shift >= 0 else '－'}{abs(shift):.2f}，限制在 {clamp[0]}～{clamp[1]}")
+            years, move = f"{form['p_years'][0]}～{form['p_years'][-1]}", f"{'＋' if shift >= 0 else '－'}{abs(shift):.2f}，限制在 {clamp[0]}～{clamp[1]}"
+            if base:
+                mix = form["difficulty_mix"]
+                notes.append(f"易中難照 {years} 年會考官方逐題通過率的比例（" + "、".join(f"{d} {int(mix[d] * 100 + 0.5)}%" for d in DIFFICULTY)
+                             + f"，{form['difficulty_official']['n']} 題）：每年由高到低排、同名次平均，再照同題號三年的難易放到題位{move}")
+            else:
+                notes.append(f"題位目標通過率＝{years} 年同題號官方通過率平均{move}")
         if books:
             notes.append("限定冊別時，題位難度仍照全範圍的官方題位推估；範圍越小越不準")
     # 出題範圍：--scope（SCOPE.json 或範圍規格），或把 --books 換成範圍（數學、社會國中有冊別預設表時）
@@ -29007,6 +29362,7 @@ def cmd_plan(a) -> int:
     elif sc:
         notes.append(f"--books 換成範圍（{sc.label}，冊別預設表推得，依教材目錄為準）")
     rng = random.Random(a.seed)
+    by_items, other_level = [], []
     if a.bank:
         bank = Path(a.bank)
         qs = [q for q in bank_questions(bank) if not q.get("source") and isinstance(q.get("year"), int)]
@@ -29018,7 +29374,8 @@ def cmd_plan(a) -> int:
             in_scope = sc.contains
             cards = [c for c in bank_cards(bank) if c.get("id") in set(sc.cards)]
         else:
-            qs = [q for q in qs if q["year"] in years and (not books or q.get("book") in books)]
+            whole = {f"B{i}" for i in range(1, 7)} <= set(books)       # 全六冊：國文、英語的題庫不分冊（book 是「全冊」），不能拿冊別篩掉
+            qs = [q for q in qs if q["year"] in years and (not books or whole or q.get("book") in books)]
             grades = {7 + (int(b[1:]) - 1) // 2 for b in books if re.fullmatch(r"B[1-6]", b)}
 
             def in_scope(code: str) -> bool:
@@ -29026,14 +29383,19 @@ def cmd_plan(a) -> int:
                 return not grades or not m or int(m.group(1)) in grades
             cards = [c for c in bank_cards(bank) if not books or not c.get("books") or set(c["books"]) & set(books)]
         by_diff: dict = collections.defaultdict(list)
+        card_ids = {c.get("id") for c in cards}
+        asked_as: dict = collections.defaultdict(collections.Counter)      # (題型, 難度, 代碼) → 官方那些題歸到哪張卡
         for q in qs:
             for c in q.get("codes") or []:
                 if in_scope(c):
                     by_diff[(q.get("type"), q.get("difficulty"))].append(c)
+                    if q.get("skeleton") in card_ids:
+                        asked_as[(q.get("type"), q.get("difficulty"), c)][q["skeleton"]] += 1
         allc = [c for q in qs for c in q.get("codes") or [] if in_scope(c)]
         used: collections.Counter = collections.Counter()
         for s in slots:
-            pool = by_diff.get(("choice" if s["type"] == "choice" else "essay", s.get("difficulty"))) or allc
+            kind = "choice" if s["type"] == "choice" else "essay"
+            pool = by_diff.get((kind, s.get("difficulty"))) or allc
             if not pool:
                 continue
             w = collections.Counter(pool)
@@ -29043,14 +29405,23 @@ def cmd_plan(a) -> int:
             used[code] += 1
             s["codes_hint"] = [code]
             hint = [c["id"] for c in cards if code in (c.get("codes") or []) and c.get("difficulty") == s.get("difficulty")]
+            if not hint:    # 卡片的難度是平均，標「中」的卡也出過難題：改看官方同代碼、同難度的題歸到哪張卡
+                seen = asked_as[(kind, s.get("difficulty"), code)]
+                hint = sorted(seen, key=lambda c: (-seen[c], c))
+                if hint and s["type"] == "choice":
+                    by_items.append(s)
             if not hint and sc:
                 hint = [c["id"] for c in cards if code in (c.get("codes") or [])]
+                if hint and s["type"] == "choice":
+                    other_level.append(s)
             if hint:
                 s["card_hint"] = hint[:3]
         if sc and not allc:
             n = scope_fallback_hints(slots, sc, a.seed)
             notes.append(f"題庫 {years[0] if years else ''}～{years[-1] if years else ''} 年沒有範圍內代碼的試題："
                          f"{n} 個題位的建議代碼從範圍平均輪流放")
+        elif books and not allc:
+            notes.append(f"題庫的試題沒有分冊，照 --books（{','.join(books)}）篩不出題目：沒有建議代碼與題型卡；要建議就改用 --scope，或不給 --books")
         elif years:
             notes.append(f"建議代碼依題庫 {years[0]}～{years[-1]} 年官方試題的出題率抽（範圍 {sc.label if sc else (','.join(books) or '全冊')}，"
                          "同代碼重複時降權" + ("，冊別不確定的代碼也降權" if sc and sc.uncertain else "") + "）；只是起點")
@@ -29066,6 +29437,12 @@ def cmd_plan(a) -> int:
         return 1
     if note:
         notes.append(note)
+    # 補強題位已經換成弱點代碼、沒有題型卡，不列
+    for items, why in ((by_items, "沒有同代碼、同難度標籤的題型卡，題型卡取自官方同代碼同難度的題目，卡片的難度標籤可能不同，難度照題位出"),
+                       (other_level, "範圍內沒有同代碼同難度的官方題，題型卡取自同代碼的其他難度，難度照題位出")):
+        nums = [str(s["num"]) for s in items if not s.get("focus")]
+        if nums:
+            notes.append(f"第 {'、'.join(nums)} 題：{why}")
     if a.target:
         notes.append(forms["targets"][a.target]["note"])
     rules = (forms["forms"].get(a.form) or {}).get("rules") or {}
@@ -33323,7 +33700,7 @@ def resolve_profile(form_key: str, *, stage=None, subject=None, blocks=None, tim
                 "layout": f.get("layout"), "section_titles": f.get("sections") or [], "rules": f.get("rules") or {},
                 "gates": f.get("gates") or {}, "scoring": f.get("scoring") or {}, "group_leadin": f.get("group_leadin") or "",
                 "difficulty_mix": f.get("difficulty_mix"), "has_position_p": bool(f.get("p_by_position")),
-                "strand_official": f.get("strand_official"), "difficulty_official": f.get("difficulty_official"), "position_ref": (f.get("gsat_position_p") or {}).get("p_median"),
+                "strand_official": f.get("strand_official"), "difficulty_official": None if f.get("p_by_position") else f.get("difficulty_official"), "position_ref": (f.get("gsat_position_p") or {}).get("p_median"),
                 "source": f.get("source", ""), "rules_note": f.get("rules_note", ""), "scope": f.get("scope") or [],
                 "unit_ranges": f.get("unit_ranges")}
         if stage and stage != prof["stage"]:
@@ -38258,6 +38635,24 @@ class GateCases(GatesBase):
             self.assertEqual((float(m.group(1)), float(m.group(2))), (bands["易"][0], bands["中"][0]))
         self.assertEqual([paper.band_of(x, bands) for x in (0.44, 0.45, 0.69, 0.70, 0.40)], ["難", "中", "中", "易", "難"])
         self.assertEqual(paper.load_forms()["targets"]["C-B"]["clamp"][0], 0.45)  # C-B 不放難題
+
+    def test_cap_paper_without_blueprint_follows_the_official_mix(self):
+        """會考完整卷沒有藍圖：官方比例（國文 22／17／3）和 0.14.0 以前的排法（22／20／0）都算過，全卷差太多才說。"""
+        import paper as pp
+        curve = pp.load_forms()["forms"]["cap-英語"]
+        def said(easy, mid, hard, **meta):
+            labels = ["易"] * easy + ["中"] * mid + ["難"] * hard
+            qs = [item(i + 1, f"第 {i + 1} 題的題目內容不一樣", "ABCD"[i % 4], codes=("Ad-IV-1",), diff=d) for i, d in enumerate(labels)]
+            res = self.run_gates(paper({"form": "cap-英語", "subject": "英語", "exam": "會考模擬", "books": ["B1"], **meta}, qs))
+            self.assertTrue(res["measures"]["full_paper"])
+            return [w for w in self.hits(res, "難度") if "易中難題數和官方" in w]
+        slots = curve["difficulty_official"]["slots"]
+        self.assertEqual((slots["易"], slots["中"], slots["難"]), (11, 30, 2))
+        self.assertEqual(said(11, 30, 2), [])
+        self.assertEqual(said(6, 37, 0), [])            # 舊版排的卷不會因為升級多一條
+        self.assertIn("難 12／2", said(4, 27, 12)[0])     # 數字寫官方比例的
+        self.assertTrue(said(30, 13, 0))
+        self.assertEqual(said(1, 17, 25, level="高"), [])     # 難度等級往上，跟著位移
 
     def test_difficulty_label_p_follows_new_cut(self):
         def run(diff, p):
@@ -47739,6 +48134,127 @@ class PaperTest(unittest.TestCase):
         self.assertTrue(all(s["target_p"] >= 0.40 for s in choice_slots))
         self.assertNotIn("難", b["difficulty_counts"])
 
+    CAP = ("cap-國文", "cap-英語", "cap-數學", "cap-社會", "cap-自然")
+
+    def planned(self, *argv):
+        bp = self.dir / "bp.json"
+        code, out = run("plan", *argv, "--out", bp)
+        self.assertEqual(code, 0, out)
+        b = json.loads(bp.read_text("utf-8"))
+        return b, [s for s in b["slots"] if s["type"] == "choice"], out
+
+    def test_cap_official_mix_data_is_consistent(self):
+        """會考的比例、逐年題數、範圍、題數與名次曲線要對得起來，不能各寫各的。"""
+        forms = paper.load_forms()
+        for f in self.CAP:
+            form = forms["forms"][f]
+            mix, off, curve = form["difficulty_mix"], form["difficulty_official"], form["p_by_rank"]
+            self.assertEqual([str(y) for y in off["years"]], form["p_years"], f)
+            self.assertEqual((off["n"], sum(off["slots"].values()), len(curve)), (3 * form["choice_items"], form["choice_items"], form["choice_items"]), f)
+            for d in "易中難":
+                self.assertAlmostEqual(mix[d], off["counts"][d] / off["n"], places=4)
+                self.assertEqual(sum(v[d] for v in off["by_year"].values()), off["counts"][d], f)
+                rates = [v[d] / sum(v.values()) for v in off["by_year"].values()]
+                self.assertEqual(off["range"][d], [round(min(rates), 3), round(max(rates), 3)], (f, d))
+                self.assertLess(abs(off["slots"][d] - mix[d] * len(curve)), 1, (f, d))
+                self.assertEqual(sum(paper.band_of(p, forms["pass_rate_bands"]) == d for p in curve), off["slots"][d], (f, d))
+            self.assertEqual(curve, sorted(curve, reverse=True), f)
+            self.assertEqual(len(form["p_low_by_position"]), len(curve), f)
+            self.assertTrue(all(lo <= p + 0.005 for lo, p in zip(form["p_low_by_position"], form["p_by_position"])), f)      # 最低一年不會高過平均
+            self.assertAlmostEqual(sum(curve) / len(curve), sum(form["p_by_position"]) / len(curve), delta=0.005)      # 全卷平均不變
+
+    def test_cap_plan_follows_the_official_mix(self):
+        """0.15.0：同題號平均只決定先後，題數照官方比例；以前國文、英語、社會一題難的都排不出來。"""
+        forms = paper.load_forms()
+        for f in self.CAP:
+            b, slots, out = self.planned("--form", f, "--seed", 1)
+            form = forms["forms"][f]
+            self.assertEqual(b["difficulty_counts"], form["difficulty_official"]["slots"], f)
+            self.assertIn("113～115 年會考官方逐題通過率的比例", out)
+            self.assertAlmostEqual(b["mean_target_p"], sum(form["p_by_position"]) / len(slots), delta=0.005)
+            low = form["p_low_by_position"]
+            order = sorted(slots, key=lambda s: (-round(s["official_p"] + low[s["num"] - 1], 4), s["num"]))
+            self.assertEqual([s["target_p"] for s in order], form["p_by_rank"], f)            # 官方同題號越容易的題位，目標越高
+            self.assertTrue(all(s["difficulty"] == paper.band_of(s["target_p"], forms["pass_rate_bands"]) for s in slots))
+            self.assertEqual([s["official_p"] for s in slots], form["p_by_position"], f)      # 參考用的同題號平均照舊記著
+
+    def test_hard_slots_sit_where_the_hard_items_were(self):
+        """英語第 19 題三年有兩年是難題，平均卻是 0.52：只看平均會排成「中」，把難題放到從沒出過難題的第 36 題。"""
+        _, slots, _ = self.planned("--form", "cap-英語", "--seed", 1)
+        self.assertEqual([s["num"] for s in slots if s["difficulty"] == "難"], [19, 42])
+        _, short, _ = self.planned("--form", "cap-英語", "--seed", 1, "--choices", 20)       # 縮小版重新編號，仍照原本的題號看
+        form = paper.load_forms()["forms"]["cap-英語"]
+        ease = lambda s: round(form["p_by_position"][s["official_num"] - 1] + form["p_low_by_position"][s["official_num"] - 1], 4)      # noqa: E731
+        order = sorted(short, key=lambda s: (-ease(s), s["num"]))
+        self.assertEqual([s["target_p"] for s in order], sorted((s["target_p"] for s in short), reverse=True))
+        self.assertEqual([s["official_num"] for s in order if s["difficulty"] == "難"], [min(short, key=ease)["official_num"]])
+
+    def test_cap_plan_levels_targets_and_short_papers(self):
+        for f in self.CAP:
+            base, _, _ = self.planned("--form", f, "--seed", 1)
+            harder, slots, _ = self.planned("--form", f, "--seed", 1, "--level", "高")
+            self.assertAlmostEqual(base["mean_target_p"] - harder["mean_target_p"], 0.2, delta=0.02)
+            self.assertGreater(harder["difficulty_counts"]["難"], base["difficulty_counts"]["難"])
+            _, slots, _ = self.planned("--form", f, "--seed", 1, "--target", "C-B")
+            self.assertNotIn("難", {s["difficulty"] for s in slots})
+            short, slots, _ = self.planned("--form", f, "--seed", 1, "--choices", 20)
+            self.assertAlmostEqual(short["mean_target_p"], base["mean_target_p"], delta=0.02)     # 縮小版的難度也和正式卷一樣
+            self.assertGreaterEqual(short["difficulty_counts"]["難"], 1, f)
+
+    def test_cap_remedial_plan_keeps_the_old_targets(self):
+        """補強卷照弱點出，不套官方比例：目標通過率仍是同題號平均。"""
+        b, slots, out = self.planned("--form", "cap-英語", "--focus-codes", "Ad-IV-1", "--seed", 1)
+        self.assertEqual([s["target_p"] for s in slots], [round(s["official_p"], 2) for s in slots])
+        self.assertNotIn("難", b["difficulty_counts"])
+        self.assertIn("同題號官方通過率平均", out)
+
+    def test_card_comes_from_the_items_when_no_label_matches(self):
+        """卡片標「中」、官方卻用它出過難題：難的題位配得到這張卡，藍圖要說標籤不同。"""
+        bank = self.dir / "bank"
+        for name in ("data", "題型卡"):
+            (bank / name).mkdir(parents=True)
+        qs = [{"id": f"115-{i:02d}", "year": 115, "num": i, "type": "choice", "answer": "A", "codes": ["N-7-9"], "book": "B2",
+               "difficulty": d, "skeleton": k} for i, (d, k) in enumerate((("易", "C1"), ("中", "C2"), ("難", "C2"), ("難", "C2"), ("難", "C3")), 1)]
+        cards = [{"id": "C1", "codes": ["N-7-9"], "difficulty": "易"}, {"id": "C2", "codes": ["N-7-9"], "difficulty": "中"}, {"id": "C3", "codes": ["N-7-9"], "difficulty": "中"}]
+        (bank / "data" / "questions_115.json").write_text(json.dumps(qs, ensure_ascii=False), "utf-8")
+        (bank / "題型卡" / "cards.json").write_text(json.dumps(cards, ensure_ascii=False), "utf-8")
+        _, slots, out = self.planned("--form", "cap-數學", "--bank", bank, "--seed", 1)
+        hint = {d: {tuple(s["card_hint"]) for s in slots if s["difficulty"] == d} for d in "易中難"}
+        self.assertEqual(hint, {"易": {("C1",)}, "中": {("C2", "C3")}, "難": {("C2", "C3")}})
+        hard = "、".join(str(s["num"]) for s in slots if s["difficulty"] == "難")
+        self.assertIn(f"第 {hard} 題：沒有同代碼、同難度標籤的題型卡", out)
+        # 補強題位換成弱點代碼、沒有卡，不列進那一句
+        _, slots, out = self.planned("--form", "cap-數學", "--bank", bank, "--seed", 1, "--focus-codes", "A-7-3", "--focus-share", 1)
+        self.assertTrue(all(s.get("focus") and not s.get("card_hint") for s in slots))
+        self.assertNotIn("沒有同代碼、同難度標籤", out)
+
+    def test_card_of_another_level_is_mentioned(self):
+        """範圍裡的代碼從來沒出過難題：難的題位只能配其他難度的卡，藍圖要說。"""
+        bank = self.dir / "bank"
+        for name in ("data", "題型卡"):
+            (bank / name).mkdir(parents=True)
+        qs = [{"id": "115-01", "year": 115, "num": 1, "type": "choice", "answer": "A", "codes": ["N-7-9"], "book": "B2", "difficulty": "易", "skeleton": "C1"}]
+        (bank / "data" / "questions_115.json").write_text(json.dumps(qs, ensure_ascii=False), "utf-8")
+        (bank / "題型卡" / "cards.json").write_text(json.dumps([{"id": "C1", "codes": ["N-7-9"], "difficulty": "易"}], ensure_ascii=False), "utf-8")
+        scope = self.dir / "SCOPE.json"
+        scope.write_text(json.dumps({"subject": "數學", "stage": "國中", "codes": ["N-7-9"]}, ensure_ascii=False), "utf-8")
+        _, slots, out = self.planned("--form", "cap-數學", "--bank", bank, "--scope", scope, "--seed", 1)
+        nums = "、".join(str(s["num"]) for s in slots if s["type"] == "choice" and s["difficulty"] != "易")
+        self.assertIn(f"第 {nums} 題：範圍內沒有同代碼同難度的官方題", out)
+
+    def test_banks_without_volumes(self):
+        """國文、英語的題庫不分冊：--books B1-B6 就是全部，不能篩到一題不剩；只給幾冊時老實說沒有建議。"""
+        bank = self.dir / "bank"
+        (bank / "data").mkdir(parents=True)
+        qs = [{"id": "115-01", "year": 115, "num": 1, "type": "choice", "answer": "A", "codes": ["Ad-IV-1"], "book": "全冊", "difficulty": "中"}]
+        (bank / "data" / "questions_115.json").write_text(json.dumps(qs, ensure_ascii=False), "utf-8")
+        _, slots, _ = self.planned("--form", "cap-英語", "--bank", bank, "--books", "B1-B6", "--seed", 1)
+        self.assertTrue(all(s["codes_hint"] == ["Ad-IV-1"] for s in slots))
+        _, slots, out = self.planned("--form", "cap-英語", "--bank", bank, "--books", "B1-B2", "--seed", 1)
+        self.assertFalse(any(s.get("codes_hint") for s in slots))
+        self.assertIn("沒有建議代碼與題型卡", out)
+        self.assertNotIn("出題率抽", out)
+
     def test_plan_from_bank(self):
         bank = self.dir / "bank"
         (bank / "data").mkdir(parents=True)
@@ -51517,8 +52033,9 @@ class WorkflowTest(unittest.TestCase):
                 self.assertEqual(sum(v[d] for v in off["by_year"].values()), off["counts"][d], f)
                 rates = [v[d] / sum(v.values()) for v in off["by_year"].values()]
                 self.assertEqual(off["range"][d], [round(min(rates), 3), round(max(rates), 3)], (f, d))
-        for f in ("school-國小", "school-國中", "school-高中", "cap-數學"):
+        for f in ("school-國小", "school-國中", "school-高中"):
             self.assertNotIn("difficulty_official", forms[f])
+        self.assertIsNone(workflow.resolve_profile("cap-數學")[0]["difficulty_official"])      # 會考由 paper.py plan 排，不走學測的排法
 
     def test_gsat_slots_follow_official_mix(self):
         for f in self.GSAT:

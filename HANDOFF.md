@@ -13,7 +13,7 @@
 - **收工流程**：`shutdown-sync` 有第 10a 步清理與第 10b 步接手其他 Agent 已完成的工作（12-13 起）。
 - **安全防線**：Claude 與 Codex 的第二層危險指令 hook 都管清空檔案、`git clean` 與改寫歷史，兩台都已信任（`GUARDRAILS_RESULT=ok`）；AntiGravity 用共用 hook `arry-guardrails`；deid 讀檔 hook 三個 Agent 都已註冊（含 Claude、AntiGravity 的 MCP）；機密掃描 `commit_secret_scan.py` 是共用 commit hook。
 - **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本；12-20 Air 10:11 跑 `git status` 留下的舊 index 晚兩個多小時才同步到 Mac mini，蓋掉 10:22 的修正，12:47 再用 `git read-tree HEAD` 重建）。
-- **出卷與練習（12-28）**：`mock-exam-builder` 0.14.0 有逐題診斷、多人盲解、A／B 卷比較、教師複核頁，還有離線自習頁、答題卡與適性練習；練習紀錄接 `learning-diagnosis` 0.4.1，會影響下一份補強卷。題本修掉多種印錯（矩陣印成行列式、`3/4²`、配合題左欄、是非題括號），舊卷重排會看到的變化在該技能 `references/upgrade-notes.md`。題庫的題目圖與文字 12-29 全部可從官方試題本重建、逐欄逐圖相同；題型卡難度標籤與學測藍圖比例改照現行切點與官方五年資料（12-29 Arry 決定）。改前備份在 `codex_symlink/backups/` 的 `question-bank-crops*`、`card-labels*`、`analysis-advice*`。
+- **出卷與練習（12-28）**：`mock-exam-builder` 0.15.0 有逐題診斷、多人盲解、A／B 卷比較、教師複核頁，還有離線自習頁、答題卡與適性練習；練習紀錄接 `learning-diagnosis` 0.4.1，會影響下一份補強卷。題本修掉多種印錯（矩陣印成行列式、`3/4²`、配合題左欄、是非題括號），舊卷重排會看到的變化在該技能 `references/upgrade-notes.md`。題庫的題目圖與文字 12-29 全部可從官方試題本重建、逐欄逐圖相同；題型卡難度標籤照現行切點；學測藍圖比例照官方五年、會考照官方三年資料（12-29 Arry 決定）。改前備份在 `codex_symlink/backups/` 的 `question-bank-crops*`、`card-labels*`、`analysis-advice*`。
 - **技能現況重點**：deid 0.8.10（12-27：0.8.9 起圖片與掃描 PDF 的外文姓名、長截圖、寬截圖、寫法特別的號碼都會塗；0.8.10 起名單與表格〔Word、PowerPoint、圖片、掃描 PDF、文字〕看「姓名」欄的位置，卡號後面接到期日也抓得到，成績表不再當成卡號。用更早的版本處理過名單、圖片，或一次丟好幾個檔的，要再看一遍）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.9；media-asset-kit 0.37.1 有三個素材庫（音效庫 3,553 個，含 uisfx 的 936 個介面音效），清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`；同一台電腦可以平行收素材，兩台不要同時收；video-tool-evaluation 0.4.5 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
 - **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2。12-27 晚上起旁白與克隆都把 Fish Audio 接在 Breeze Blue 前（voice-reply 0.8.1，預設免費模型 `s3-pro-free`；Arry 的 Fish 私人克隆已建，23:20 試聽確認採用；要關掉這一站在 `engines.json` 把 `fish` 設成 `{"enabled": false}`）；Air 12-27 也選好旁白聲音（女詩涵 Shihan、男承翰 Chenghan），兩句都實際合成過。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起會被微軟端隨機斷線，voice-reply 0.7.9 改成換寫法重試後大多會成功（12-27）。唱詞歌走 Kie.ai 的 Suno API（Mac mini 有金鑰，每次 12 點；12-27 Arry 儲值後餘 1,068 點、不會過期，先留著，要做歌或影片時先報點數、同意才送），路由在 `media-asset-kit` 的 `references/song-vocals.md`〈選哪一條〉。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
 - **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕）；12-27 深夜重裝 doc-to-md 1.10.6 與 deid 0.8.10，音效庫 3,553 個同步完（`sfxlib verify` 0 個問題）。
@@ -26,7 +26,7 @@
 ## Next action
 
 - **12-28 週一 mathruffian 要 Arry 本人的**：clasp 內建的登入用戶端 **2027-03-01 停用**，之前要換成自己的 OAuth 用戶端（每台有用 clasp 的電腦各登入一次；步驟在 `clasp-setup/references/own-oauth-client.md`）。說一聲「換 clasp 登入」就由 Agent 帶著做，建立用戶端與登入要你自己按。
-- **12-29 等 Arry 決定**：會考藍圖要不要也照官方難易比例（現在國文、英語、社會排不出「難」題；建議照官方，學測已照做）。
+- **12-29 Arry 決定**：會考藍圖照官方難易比例（`mock-exam-builder` 0.15.0，113～115 年；學測同日已照做）。
 - **12-29 Arry 決定**：個人風格與品牌設定照最近三支影片的重測修正（`arry-personal-style.yaml` v5.2：短片字幕改白底框逐字變深、大數字襯線粗體、語速每秒 5～6 字；長片語速每秒 5～6 字、只交中文字幕檔；Type 01–03 沒重測、不動）。樣片在 `100_Todo/archive/影片風格重測/20261229/samples/personal-*.mp4`（不進 git），還沒用真的旁白與素材做過一整支。
 - **12-28 mathruffian 已自動決定**（要改請說，下一輪不重問；各報告〈已自動決定〉有完整清單）：
   - 出卷：新檢查預設只提醒；補強卷依弱點出題，分科比例只提醒（另一個選項：照官方比例，排不進去的弱點略過）；兩位以上盲解是選用（另一個選項：會考、學測必做）。
@@ -162,4 +162,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-29 06:00，Claude Code（Opus 5.6），device=Mac mini；12-28 mathruffian 留下的限制全部補完：改過的 16 個技能與臺語工具測試 4,749 項、0 失敗（略過 17），另有 `work_note_organization` 字型檢查 91 項；每一組改完都由沒參與修改的 Agent 驗收過，必修都已修好。四位影片創作者最近三部影片重測後的 Type 04、05 風格也由獨立 Agent 驗收。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致；本機臺語工具已更新成這版。沒驗：clasp 真的登入與部署、Muse／Flow 真的生片、Type 04、05 用真人去背、手持實拍與克隆聲音的樣片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放。
+- 2026-12-29 06:00，Claude Code（Opus 5.6），device=Mac mini；12-28 mathruffian 留下的限制全部補完：改過的 16 個技能與臺語工具測試 4,749 項、0 失敗（略過 17），另有 `work_note_organization` 字型檢查 91 項；每一組改完都由沒參與修改的 Agent 驗收過，必修都已修好。四位影片創作者最近三部影片重測後的 Type 04、05 風格也由獨立 Agent 驗收。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致；本機臺語工具已更新成這版。同日 06:50 `mock-exam-builder` 0.15.0（會考藍圖照官方比例）924 項全過，也由獨立 Agent 驗收。沒驗：clasp 真的登入與部署、Muse／Flow 真的生片、Type 04、05 用真人去背、手持實拍與克隆聲音的樣片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放。
