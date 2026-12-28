@@ -92,11 +92,14 @@ bash "{{SETUP_REPO}}/200_Reference/scripts/taigi-teaching-agent/install_taigi_te
 }
 ```
 
-- 詞彙寫成物件並附 `zh_tw`。上游內建詞庫的 40 個詞可以只寫字串，翻譯與臺羅都用詞庫裡的。
-- 詞彙與對話可以另外加三個欄位，檔案路徑以案例檔的位置為準：
-  - `tailo_diacritic`：指定臺羅，例如教師改過的。不給就由意傳標（只寫字串的內建詞除外）。印出來、念出來和遊戲頁都用同一個。
+- 詞彙寫成物件並附 `zh_tw`。上游內建詞庫的 40 個詞可以只寫字串，翻譯與臺羅都用詞庫裡的。選填的欄位不用就整欄拿掉；寫了卻是空白或格式不對會報錯，不會自動換成預設值。
+- 同一層的欄位只能寫一次，例如兩段 `questions` 會報錯，要合併成一段。
+- 只認得範例裡的欄位和下面列的幾個。其他欄位不會出現在教材上，所以檢查會報錯，列出可用的欄位；名稱接近時會提示是不是寫錯。
+- 閱讀短文沒有自己的欄位，直接寫在 `question` 裡，換行用 `\n`。題目可以加 `id`，只用在題庫檔。
+- 詞彙與對話可以另外加這些欄位，檔案路徑以案例檔的位置為準：
+  - `tailo_diacritic`：指定臺羅，例如教師改過的。不給就由意傳標（只寫字串的內建詞除外）。印出來、念出來和遊戲頁都用同一個。上游範例用的 `tailo_numeric` 不會採用，檢查時會提醒。
   - `audio`：真人錄音（mp3、wav、m4a），不再合成。
-  - `image`：詞彙插圖（jpg、png、webp），圖上不要有臺語字。會重新存成 Word 能顯示的 jpg。
+  - `image`：插圖（jpg、png、webp），**只有詞彙能放**，對話放了會報錯。圖上不要有臺語字。會重新存成 Word 能顯示的 jpg。
 - `curriculum` 照[國教院閩南語文課綱發布版](https://www.naer.edu.tw/upload/1/16/doc/1278/%E5%8D%81%E4%BA%8C%E5%B9%B4%E5%9C%8B%E6%B0%91%E5%9F%BA%E6%9C%AC%E6%95%99%E8%82%B2%E8%AA%B2%E7%A8%8B%E7%B6%B1%E8%A6%81%E8%AA%9E%E6%96%87%E9%A0%98%E5%9F%9F-%E6%9C%AC%E5%9C%9F%E8%AA%9E%E6%96%87%28%E9%96%A9%E5%8D%97%E8%AA%9E%E6%96%87%29-%E7%99%BC%E5%B8%83%E7%89%88.odt)填。上游內建的 8 條和官方版本都對不起來（例如它把 `Ac-Ⅳ-1` 寫成句型應用，官方是「詩歌選讀」），所以不採用。只有這兩欄會印在教材上。
 - `title` 與 `grade` 的引號和大於、小於符號用全形。
 
@@ -383,6 +386,7 @@ import atexit
 import contextlib
 import copy
 import datetime
+import difflib
 import hashlib
 import html
 import http.client
@@ -427,6 +431,13 @@ CREDITS = {WORD: "教育部《臺灣台語常用詞辭典》錄音（CC BY-ND 3.
 WIDE = str.maketrans('<>&"', "＜＞＆＂")
 SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 NOBODY = {"未審核", "尚未審核", "未審", "未填", "待填", "待補", "待審", "待定", "無", "沒有", "不詳", "none", "null", "n/a", "na", "tbd"}
+FIELDS = {  # everything a case may hold; anything else would be left out of the material without a word
+    "case": ("title", "grade", "duration_minutes", "curriculum", "vocabulary", "dialogues", "questions", "official_materials"),
+    "curriculum": ("learning_performance", "learning_content"),
+    "vocabulary": ("hanji", "zh_tw", "tailo_diacritic", "audio", "image"),
+    "dialogues": ("role", "hanji", "zh_tw", "tailo_diacritic", "audio"),
+    "questions": ("id", "question", "options", "answer_index", "explanation"),
+}
 CONTRACT = {
     "taigi/__main__.py": ["main"],
     "src/agent/content_checker.py": ["check_lesson_content"],
@@ -455,9 +466,18 @@ def say(text: str) -> None:
     print(text, file=sys.stderr)
 
 
+def no_repeats(pairs: list) -> dict:
+    found = {}
+    for key, value in pairs:  # Python would keep the last one and say nothing
+        if key in found:
+            raise ValueError(f"同一層寫了兩次「{key}」，前一個會不見；合併成一個")
+        found[key] = value
+    return found
+
+
 def read_json(path):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=no_repeats)
     except FileNotFoundError:
         raise Stop(f"找不到 {path}") from None
     except (OSError, ValueError) as exc:
@@ -582,11 +602,27 @@ def all_text(value) -> str:
     return "".join(map(all_text, value)) if isinstance(value, list) else value if isinstance(value, str) else ""
 
 
+def unused_fields(label: str, item: dict, kind: str) -> list[str]:
+    errors, known = [], FIELDS[kind]
+    for key in item:
+        if key in known or key == "tailo_numeric" and "tailo_diacritic" in known:  # upstream's samples have it; noted below
+            continue
+        if kind == "dialogues" and key == "image":
+            errors.append(f"{label}不能放 image：只有詞彙的圖會印出來")
+            continue
+        low = key.lower()
+        near = [name for name in known if low and (name.startswith(low) or low.startswith(name))]
+        near = near or difflib.get_close_matches(low, known, 1)
+        errors.append(f"{label}的 {key} 不會出現在教材上" + (f"，是不是要寫 {near[0]}？" if near else "；")
+                      + f"可用的欄位：{'、'.join(known)}")
+    return errors
+
+
 def check_case(case, seeds, folder: Path) -> tuple[list[str], list[str]]:
     """Everything the documents print has to be in the case; nothing is filled in silently."""
     if not isinstance(case, dict):
         return ["案例要是一個 JSON 物件"], []
-    errors, notes = [], []
+    errors, notes = unused_fields("案例", case, "case"), []
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", all_text(case)):
         errors.append("有看不見的控制字元或半個 emoji，Word 存不了：找出來刪掉（換行用 \\n）")
     for key in ("title", "grade"):
@@ -609,8 +645,13 @@ def check_case(case, seeds, folder: Path) -> tuple[list[str], list[str]]:
         if not isinstance(item, dict):
             errors.append(f"{label}要寫成物件")
             continue
-        missing = [key for key in needed if not filled(item.get(key), number_ok=key == "role")]
+        errors += unused_fields(label, item, "dialogues" if "role" in needed else "vocabulary")
+        if "tailo_numeric" in item and "tailo_diacritic" not in item:
+            notes.append(f"{label}的 tailo_numeric 不會採用，讀音由程式標；要指定讀音就寫 tailo_diacritic")
+        missing =[key for key in needed if not filled(item.get(key), number_ok=key == "role")]
         if missing == ["zh_tw"] and "role" not in needed and item["hanji"] in seeds:
+            if "zh_tw" in item:
+                errors.append(f"{label}的 zh_tw 要填文字；要用內建詞庫的翻譯就整欄拿掉")
             missing = []
         if missing:
             errors.append(f"{label}缺 {'、'.join(missing)}")
@@ -627,6 +668,9 @@ def check_case(case, seeds, folder: Path) -> tuple[list[str], list[str]]:
         if not isinstance(q, dict):
             errors.append(f"第 {i} 題要寫成物件")
             continue
+        errors += unused_fields(f"第 {i} 題", q, "questions")
+        if "id" in q and not (q["id"] and filled(q["id"], number_ok=True)):
+            errors.append(f"第 {i} 題的 id 要是文字或 0 以外的數字；不指定就整欄拿掉")
         errors += [f"第 {i} 題缺 {key}" for key in ("question", "explanation") if not filled(q.get(key))]
         options, answer = q.get("options"), q.get("answer_index")
         if not isinstance(options, list) or not all(filled(o, number_ok=True) for o in options):
@@ -642,12 +686,12 @@ def check_case(case, seeds, folder: Path) -> tuple[list[str], list[str]]:
     if not isinstance(case.get("official_materials", False), bool):
         errors.append("official_materials 只能填 true 或 false")
     curriculum = case.get("curriculum")
-    if curriculum is not None:
+    if "curriculum" in case:
         if not isinstance(curriculum, dict) or not all(
                 isinstance(v, list) and all(filled(x) for x in v) for v in curriculum.values()):
             errors.append("curriculum 的每一欄都要是文字清單，不能有空白或 pending")
-        elif extra := curriculum.keys() - {"learning_performance", "learning_content"}:
-            errors.append(f"curriculum 的 {'、'.join(sorted(extra))} 不會印在任何教材上，拿掉")
+        if isinstance(curriculum, dict):
+            errors += unused_fields("curriculum ", curriculum, "curriculum")
     if not (isinstance(curriculum, dict) and any(curriculum.get(k) for k in ("learning_performance", "learning_content"))):
         notes.append("沒有課綱依據：放行前要補上代碼與官方條文")
     return errors, notes
@@ -964,7 +1008,7 @@ def build(case: dict, folder: Path, new: Path, config: Path, media: bool, kept: 
     words = [{"hanji": w} if isinstance(w, str) else dict(w) for w in case["vocabulary"]]
     for w in words:
         seed = seeds.get(w["hanji"]) or {}
-        if not filled(w.get("zh_tw")):
+        if "zh_tw" not in w:
             w["zh_tw"] = seed["zh_tw"]
             if "tailo_diacritic" not in w:
                 w["tailo_diacritic"] = seed["tailo_diacritic"]
@@ -1437,6 +1481,7 @@ def cmd_official(argv) -> int:
     p.add_argument("--max-mb", type=float, default=50, help="單份大小上限，預設 50")
     a = p.parse_args(argv)
     items = official_items()
+    allowed = {path for _, path in items}
     items = items[:a.limit] if a.limit and not a.download else items
     count = {"已下載": 0, "太大": 0, "失敗": 0}
     for item, path in items:
@@ -1458,9 +1503,11 @@ def cmd_official(argv) -> int:
         import analyze_official_materials as analysis
         rows = [{**x, "local_path": (x.get("local_path") or "").replace("\\", "/") or None} for x in analysis.load_catalog()]
         extract, texts, unreadable = analysis.extract_pdf_text, {}, []
-        for row in rows:  # upstream stops at the first file it cannot open
+        for row in rows:  # upstream reads any path the catalog names, and stops at the first file it cannot open
             path = ROOT / (row["local_path"] or "")
-            if path.is_file():
+            if path.resolve() not in allowed:
+                row["local_path"] = None
+            elif path.is_file():
                 try:
                     texts[path] = extract(path)
                 except Exception as exc:

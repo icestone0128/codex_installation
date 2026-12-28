@@ -942,7 +942,7 @@ python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.y
 
 它查：檔案能重新開啟、講者備註登記完整（缺了 Keynote 打不開，跑 `scripts/register_notes.py <deck.pptx>` 補）、16:9、圖片沒被拉伸（比例誤差超過 2%）、解析度不會太低、沒有外部連結圖片、用到的字型與本機缺的字型、中文實際用的字型（照版面配置區、母片、佈景主題往上推；中文字型只寫在西文字型、實際會換成別的字型時報錯，推不出來時 WARN）、投影片與備註裡的範本文字、頁數與規格一致、有講稿的頁有講者備註、每張圖都登記在圖片清單，以及 AI 圖旁邊的 `.ai.json` 對得上（收費用途時擋下 Qwen 與授權不明的圖）。ERROR 一定要修；WARN 要修或在回報說明理由。
 
-結束代碼：0 沒有 ERROR、1 有 ERROR、2 檔案或規格讀不到（例如 YAML 格式錯、日期不存在）、3 沒有 ERROR 但有幾處沒查完，最後一行印 `PPTX INCOMPLETE`。檔案裡有遺失、連到外部或損壞的內容時（例如備註頁、影片、內嵌的 Excel、SmartArt 資料不見；印表機設定這類不影響檢查的只提醒），其他項目照樣查完，印一行 WARN「沒有查完」列出是哪幾處；不能當成通過，用 PowerPoint 開啟確認、另存一份再跑。
+結束代碼：0 沒有 ERROR、1 有 ERROR、2 檔案或規格讀不到（例如 YAML 格式錯、日期不存在）、3 沒有 ERROR 但有幾處沒查完，最後一行印 `PPTX INCOMPLETE`。檔案裡有遺失、連到外部或損壞的內容時（例如備註頁、影片、內嵌的 Excel、SmartArt 資料不見，圖表或附件裡的試算表損壞或有密碼；印表機設定這類不影響檢查的只提醒），其他項目照樣查完，印一行 WARN「沒有查完」列出是哪幾處；不能當成通過，用 PowerPoint 開啟確認、另存一份再跑。
 
 同一個指令也逐頁讀成品（`slide_checks.py` 看內容與版面，`pair_checks.py` 看名稱和數值有沒有配錯，`object_checks.py` 看圖表、版面配置區與母片，`leak_checks.py` 看外洩）：
 
@@ -953,7 +953,8 @@ python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.y
 | 規格從頭到尾沒提過的網站 | 寫在投影片或備註的字裡：WARN，來源文件要你放的連結不能照放；只放在超連結裡：NOTE |
 | 頁面上規格沒有的數字；圖表的每個數值。`kind: data` 的 `item` 有列數字就逐一比，寫「圖表數值已對照」這類整體核對就不比 | WARN |
 | 講者備註和 `speaker_only` 不同 | WARN |
-| 金鑰：頁面、備註、連結、替代文字、註解、版面配置、母片、檔案資訊、圖表附的試算表 | ERROR：多半不會出現在渲染圖上；示範寫法（`sk-your-…`、`…EXAMPLE`）不算 |
+| 講者備註把中文字型只寫在西文字型 | WARN，整份合成一行；備註不投影，不影響畫面與結束代碼 |
+| 金鑰：頁面、備註、連結、替代文字、註解、版面配置、母片、檔案資訊、圖表附的試算表 | ERROR：多半不會出現在渲染圖上；斷成兩行或被空白切開的一樣算；示範寫法（`sk-your-…`、`…EXAMPLE`）不算 |
 | 身分證字號、手機、市話、信用卡號、信箱、本機路徑、內部網址（`.lan`、`.internal`、192.168.x.x 這類）、像密碼的值、JSON Web Token、套件預設的作者與標題 | WARN；規格已寫進 `visible_text` 的聯絡方式不算。訊息怎麼遮見表格下方 |
 | 文字溢出框外、超出頁面、彼此相疊、被後面加的東西蓋住、壓到表格或圖表；圖表、表格、卡片互疊；圖片跟著群組被拉寬 | WARN（照字型檔估算） |
 | 小於 14pt（含圖表）、標題字級、內容頁標題位置不一致、表格超過 4 欄 | WARN |
@@ -967,7 +968,24 @@ python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.y
 | 中文實際用的字型不在規格的 `design_system.typography` 裡（例如整頁被換成新細明體） | WARN；規格沒寫字型就不比 |
 | 中文字型只寫在西文字型（文字、圖表、SmartArt，或整份的母片與佈景主題） | ERROR |
 
-**訊息裡看不到的值**：所有訊息都從同一個出口（`messages.py`）印出，會先遮掉三種東西：標著「密碼／帳密／登入碼／password／pass／PWD／PIN」的值（標籤中間有空白，或值寫在隔壁儲存格、旁邊的文字框、下一段也算）；金鑰、證件、電話、信箱、本機路徑、內部網址，以及網址裡的帳號密碼與 `token=` 這類參數；轉半形、拿掉零寬字元與分隔符號（空白、破折號、中間點、斜線、換行…）後連續 7 位以上的數字，一律顯示成「（7 位以上的數字，已遮）」；前面寫著電話、卡號、護照、身分證、帳號這類字時，不管用什麼隔開都遮。一般的長數字也會因此看不到值，照訊息裡的頁碼和前後文到檔案裡找。明顯不是個資的照樣顯示：真的有那一天的日期（2026/12/28、2026-12-28、115/12/28）、千分位的金額與數量（NT$1,234,567）、前後寫著金額、%、年、月、頁這幾種單位的（1234567 元、$1234567）、寫著「年」的起訖年（2024-2026 年）；前面寫著電話、學號、帳號這類字的一律遮，沒有分隔的 20261228 會遮。兩邊遮完看起來一樣時會註明「差在沒顯示的地方」。回報時同樣不要把這些值抄出來。
+**訊息裡看不到的值**：所有訊息都從同一個出口（`messages.py`）印出。
+
+- **整份檔案有任何密碼類字樣，就整份不引用**：投影片（含隱藏頁與母片）、備註、圖表、替代文字、註解、檔案資訊、內嵌試算表、規格或圖片紀錄出現一個，這次每一條訊息都只寫位置，例如「（不顯示內容）［第 3 頁「TextBox 2」第 2 行］」，開頭印一行 NOTE 說在哪裡看到。結束碼與查的項目不變。照位置到檔案裡看；使用者自己要在訊息裡看引文時才加 `--show-text`（四支檢查腳本都有），Agent 不自己加。
+- 密碼類字樣：中文「○碼」（密碼、驗證碼、解鎖碼、授權碼…；頁碼、號碼、代碼、條碼、編碼、程式碼這類不算）、口令、暗號、金鑰、權杖、登入、帳密（帳/密、帳、密）、驗證數字、末三碼，以及後面接冒號或 4 到 8 位數字的解鎖、開鎖；英文 password、passcode、passkey、pswd、creds、logon、login、API key、access key、token、secret、credential、OTP、2FA、PSK、bearer、Wi-Fi pass、「code is 1234」這類；越南文、韓文、西班牙文、印尼文、日文的「密碼」各一個常用詞。
+- 兩個英文字要看後面：`PIN` 只有寫成「PIN 碼、PIN code、SIM PIN、輸入 PIN、PIN：」，或同一行後面、下一行接著 4 到 8 位純數字（沒有單位）才算，接腳、`pin 1`、`8-pin`、`pin pitch` 不算；`pass` 要接著像密碼的值（`pass: lantern88`）才算，測試報告的「Pass: 95%」「Pass: 48/50」「Pass/Fail」不算，同一句或上下行有 fail、NG、合格、良率的也不算。教密碼安全、講 token 用量的簡報一樣整份不引用，不要為了哪一份加例外。
+- **沒有字樣的檔案照常引用，但長得像密碼的單一字串會遮**：6 個字以上、英文夾著數字或符號，又不是課綱代碼、型號與料號（只有大寫英文、數字、連字號、點的都算，例如 `STM32F407VGT6`）、版本號、網址、單位、金額、頁碼範圍、化學式、算式或程式碼片段，只遮那一段，顯示「（已遮）」。
+- 加了 `--show-text`：引文後面附位置，像密碼的單一字串也照常顯示；金鑰（斷行後的每一段也是）、證件、電話、卡號，以及「密碼：值」這種看得出是值的照樣遮。
+- 看得出格式的金鑰（斷行、空白切開、把換行寫成 `\n` 兩個字也算）、證件、電話、信箱、本機路徑、內部網址，以及網址裡的帳號密碼與 `token=` 這類參數，只遮掉那幾個字。
+- 轉半形、拿掉零寬字元與分隔符號（空白、破折號、中間點、斜線、換行…）後連續 7 位以上的數字，顯示成「（7 位以上的數字，已遮）」；前面寫著電話、卡號、統編、護照、身分證、帳號這類字時，用什麼隔開都遮；沒寫的時候，數字中間塞了怪符號（0!9!1…），還原後像手機或通過卡號檢查碼才遮。
+- 照樣顯示：真的有那一天的日期、年份（2024-2026）、題號、間隔固定的數列與五個以上的一排數據、版本號、小數、算式、頁碼範圍、千分位的金額（NT$1,234,567）、前後寫著金額、%、年、月、頁這幾種單位的數字；沒有分隔的 20261228 會遮。
+
+已知限制（標籤的說法就到這裡，不再增加）：
+
+- 有標籤、但不在上面清單的說法不會讓整份不引用，例如「暗語」「通關語」「Key:」「keypad combo」「產品序號」「Recovery phrase」「帳：… 密：…」，或字母之間加了空白的「p a s s w o r d」；值長得像密碼時仍會遮。
+- 整份檔案沒有任何密碼類字樣時，純英文單字（sunflower）、六位以下純數字（「開門按 7391」）、整串大寫英文加數字（`KX92-MMP1`，和型號分不開）的密碼會照常引用。
+- PIN 和數字分開放在不同頁、不同物件或不同儲存格（表頭寫 PIN、下面的格子寫數字），又沒有寫成上面那幾種時看不出來。
+
+看不到的地方照訊息裡的頁碼與位置到檔案裡找。這些值寫在哪裡都要處理（投影片上的密碼本來就不該出現在要交出去的檔案），回報時同樣不要抄出來。
 
 沒給 `--spec` 時會印 NOTE，和規格有關的項目都沒查，所以交付前一定要帶。這幾種程式看不出來，要自己看：箭頭方向（規格沒有寫誰指向誰）、並排的圖片大小不一（可能是刻意的）、規格和頁面一起寫錯的數字（靠第 1 節重算）。版面類是估算：沒印 WARN 不代表沒問題，仍要做第 3 節；印了 WARN 而渲染圖上沒事，在回報寫一句。
 
@@ -1526,7 +1544,7 @@ def external_images(archive: zipfile.ZipFile) -> list[str]:
                 for relationship in re.findall(r"<Relationship\b[^>]*>", text):
                     written = dict(re.findall(r'(\w+)="([^"]*)"', relationship))
                     if written.get("TargetMode") == "External" and written.get("Type", "").endswith("/image"):
-                        found.append(f"{name.split('/')[-1]}：{messages.quote(written.get('Target', '?'), 60)}")
+                        found.append(f"{name.split('/')[-1]}：{messages.quote(written.get('Target', '?'), 60, where=name.split('/')[-1])}")
     return found
 
 
@@ -1677,6 +1695,22 @@ class TextContext:
         return _theme_font(self.theme, self.title, _script(chain))
 
 
+class NotesContext(TextContext):
+    """講者備註往上繼承的樣式：備註母片的備註框 → 備註文字樣式 → 備註母片自己的佈景主題。"""
+
+    def __init__(self, notes):
+        from lxml import etree
+        from pptx.enum.shapes import PP_PLACEHOLDER
+        from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+
+        self.title, self.inherited_styles, self.theme = False, [], None
+        with contextlib.suppress(Exception):            # 沒有備註母片或佈景主題：推不出實際字型，訊息就不寫是哪一個
+            master = notes.part.notes_master
+            box = next((shape for shape in master.placeholders if shape.placeholder_format.type == PP_PLACEHOLDER.BODY), None)
+            self.inherited_styles = [_list_style(box._element) if box is not None else None, master._element.find(f"{PRESENTATION}notesStyle")]
+            self.theme = etree.fromstring(master.part.part_related_by(RT.THEME).blob)
+
+
 def _font_gap(chain, context, near: int = 3) -> tuple[str | None, str | None]:
     """(實際用的中文字型, 被寫錯地方的中文字型)。西文字型寫了中文字型、東亞字型卻走到別的字型時，後者才有值。
 
@@ -1730,6 +1764,33 @@ def east_asian_problems(presentation) -> tuple[list[str], list[str], dict[str, l
             warnings.append(f"第 {number} 頁有 {count} 處文字把「{latin}」只寫在西文字型，從版面配置區、母片與佈景主題推不出 PowerPoint 會用哪個中文字型；"
                             "補上東亞字型（a:ea）最保險。")
     return errors, warnings, effective
+
+
+def notes_font_warnings(presentation) -> list[str]:
+    """講者備註把中文字型只寫在西文字型。備註不投影，整份合成一行提醒。"""
+    pages, wrong, shown, count = [], {}, {}, 0
+    for number, slide in enumerate(presentation.slides, 1):
+        with contextlib.suppress(Exception):            # 備註讀不出來由比對講稿那一步說；字型推不出來不影響結果
+            frame = slide_reader.notes_frame(slide)
+            if frame is None:
+                continue
+            context, body = NotesContext(slide.notes_slide), frame._txBody
+            for paragraph in body.iter(f"{DRAWING}p"):
+                for run in paragraph.iter(f"{DRAWING}r", f"{DRAWING}fld"):
+                    if not CJK_TEXT.search("".join(part.text or "" for part in run.iter(f"{DRAWING}t"))):
+                        continue
+                    chain = context.chain(run, paragraph, body)
+                    actual, latin = _font_gap(chain, context)
+                    if latin and not slide_reader.face(chain[:3], "ea")[1]:          # 明寫「跟著佈景主題」的不提
+                        count += 1
+                        pages.append(number)
+                        wrong[latin] = True
+                        shown[actual] = True
+    if not count:
+        return []
+    actual = "、".join(f"「{face}」" for face in list(shown)[:3] if face)
+    return [f"{messages.page_list(pages)}的講者備註把中文字型{'、'.join(f'「{face}」' for face in list(wrong)[:3])}只寫在西文字型（共 {count} 處），"
+            f"在 PowerPoint 看或列印備註時，中文會用{actual or '別的字型'}顯示。備註不投影，不影響畫面；要一致就補東亞字型（references/layout-recipes.md〈python-pptx 的中文字型〉）。"]
 
 
 def _charts(slide):
@@ -1953,13 +2014,18 @@ def notes_text(slide) -> str:
     return frame.text.strip() if frame is not None else ""
 
 
-def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> tuple[list[str], list[str], list[str]]:
+def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool = False) -> tuple[list[str], list[str], list[str]]:
     """(錯誤, 提醒, 說明)：已經遮好，可以直接給人看。"""
-    *found, redactor = _check(pptx_path, spec_path, assets_path)
-    return tuple([redactor.clean(message) for message in lines] for lines in found)
+    return checked(pptx_path, spec_path, assets_path, show_text)[:3]
 
 
-def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> tuple[list[str], list[str], list[str], messages.Redactor]:
+def checked(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool = False) -> tuple[list[str], list[str], list[str], str | None]:
+    """同 check()，再加上這次為什麼不引用內容。"""
+    *found, redactor = _check(pptx_path, spec_path, assets_path, show_text)
+    return (*([redactor.clean(message) for message in lines] for lines in found), redactor.notice())
+
+
+def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool) -> tuple[list[str], list[str], list[str], messages.Redactor]:
     """還沒遮的訊息，加上這份簡報的遮罩。只給 check() 用。"""
     try:
         from pptx import Presentation
@@ -2008,7 +2074,7 @@ def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) ->
     for face, numbers in chart_fonts.items():
         east_asian_fonts.setdefault(face, []).extend(numbers)
     errors += east_asian_errors + chart_errors + template_text_problems(presentation)
-    warnings += east_asian_warnings
+    warnings += east_asian_warnings + notes_font_warnings(presentation)
     if east_asian_fonts:
         notes.append("中文實際用的字型：" + "、".join(sorted(east_asian_fonts)))
     fonts = sorted(fonts_used(archive) | set(east_asian_fonts))
@@ -2024,7 +2090,7 @@ def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) ->
     spec = deck_checks.load_yaml(spec_path) if spec_path else None
     wrong_already = {face for face in east_asian_fonts if any(f"「{face}」" in error for error in east_asian_errors + chart_errors)}
     warnings += unplanned_fonts({face: pages for face, pages in east_asian_fonts.items() if face not in wrong_already}, spec)
-    slide_errors, slide_warnings, slide_notes, redactor = slide_checks.review(presentation, TextContext, spec, archive)
+    slide_errors, slide_warnings, slide_notes, redactor = slide_checks.review(presentation, TextContext, spec, archive, show_text)
     errors += slide_errors
     warnings += slide_warnings
     notes += slide_notes
@@ -2033,7 +2099,7 @@ def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) ->
     if spec_path:
         slides = spec.get("slides") if isinstance(spec, dict) else spec
         if not isinstance(slides, list):
-            errors.append(f"--spec {spec_path.name} 裡找不到 slides 清單，無法比對頁數與講者備註（是不是傳成 assets.yaml？）。")
+            errors.append(f"--spec {messages.show_path(spec_path.name)} 裡找不到 slides 清單，無法比對頁數與講者備註（是不是傳成 assets.yaml？）。")
         else:
             if len(slides) != len(presentation.slides):
                 errors.append(f"PPTX 有 {len(presentation.slides)} 頁，規格是 {len(slides)} 頁。")
@@ -2042,6 +2108,7 @@ def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) ->
                     warnings.append(f"第 {number} 頁規格有 speaker_only，PPTX 卻沒有講者備註。")
     if assets_path:
         manifest = deck_checks.load_yaml(assets_path)
+        redactor.include(manifest, "圖片紀錄")
         manifest_errors, manifest_warnings, manifest_notes = deck_checks.check_manifest(manifest, assets_path.parent, media_hashes(archive))
         errors += manifest_errors
         warnings += manifest_warnings
@@ -2054,18 +2121,19 @@ def main() -> int:
     parser.add_argument("--pptx", type=Path, required=True)
     parser.add_argument("--spec", type=Path, help="核心規格：比對頁數、上版文字、數字、標題與講者備註；交付前一定要帶")
     parser.add_argument("--assets", type=Path, help="圖片紀錄 assets.yaml")
+    parser.add_argument("--show-text", action="store_true", help=messages.SHOW_TEXT_HELP)
     args = parser.parse_args()
     if not args.pptx.is_file():
         return messages.fail("找不到檔案：", path=args.pptx)
     import yaml  # 規格與圖片清單都是 YAML；格式錯時回 2，不丟 traceback
 
     try:
-        errors, warnings, notes = check(args.pptx, args.spec, args.assets)
+        errors, warnings, notes, notice = checked(args.pptx, args.spec, args.assets, args.show_text)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:  # 日期寫錯（2026-02-30）由 load_yaml 轉成 YAMLError
         return messages.fail("讀取失敗：", error)
     left = guarded.unfinished()
     closing = "PPTX INVALID" if errors else "PPTX INCOMPLETE；有幾處沒有查完，不能當成通過。" if left else "PPTX CHECKED；仍須渲染逐頁目視。"
-    return messages.report(errors, warnings, notes, closing) or (3 if left else 0)
+    return messages.report(errors, warnings, notes, closing, notice) or (3 if left else 0)
 
 
 if __name__ == "__main__":
@@ -2178,7 +2246,7 @@ def rhythm_warnings(slides: list) -> list[str]:
     for index in range(1, len(layouts) + 1):
         if index == len(layouts) or layouts[index] != layouts[run_start]:
             if layouts[run_start] and index - run_start > 2:
-                warnings.append(f"第 {run_start + 1}–{index} 頁連續 {index - run_start} 頁都是 {layouts[run_start]}，換版型或拆開。")
+                warnings.append(f"第 {run_start + 1}–{index} 頁連續 {index - run_start} 頁都是 {literal(layouts[run_start])}，換版型或拆開。")
             run_start = index
     if len(slides) >= 4:
         roles = [slide.get("role") for slide in slides if isinstance(slide, dict)]
@@ -2187,8 +2255,13 @@ def rhythm_warnings(slides: list) -> list[str]:
             if counted:
                 value, count = counted.most_common(1)[0]
                 if count * 2 > len(slides):
-                    warnings.append(f"{count}／{len(slides)} 頁的{label}都是 {value}，頁型太單調。")
+                    warnings.append(f"{count}／{len(slides)} 頁的{label}都是 {literal(value)}，頁型太單調。")
     return warnings
+
+
+def literal(text: object, where: str = "") -> str:
+    """寫一個來自檔案的短字或檔名；messages.py 會換成受三層規則管的版本。"""
+    return str(text)
 
 
 def quote(text: object, limit: int = 30) -> str:
@@ -2373,7 +2446,7 @@ def run_ai_record_check(images: list[Path], commercial: bool, tool: Path | None 
     except (OSError, subprocess.SubprocessError) as error:
         return [f"AI 圖紀錄檢查無法執行：{error}"], ""
     lines = result.stdout.splitlines()
-    errors = [f"AI 圖紀錄：{line[4:].strip()}" for line in lines if line.startswith("FAIL ")]
+    errors = [f"AI 圖紀錄：{literal(line[4:].strip(), 'AI 圖紀錄')}" for line in lines if line.startswith("FAIL ")]
     summary = next((line for line in reversed(lines) if line.startswith(("PASS：", "FAIL："))), "")
     if result.returncode != 0 and not errors:
         errors.append("AI 圖紀錄檢查失敗：" + (summary or " / ".join((result.stdout + result.stderr).strip().splitlines()[-5:])))
@@ -2430,14 +2503,14 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
         if not path.is_absolute():
             path = base_dir / path
         if not path.is_file():
-            errors.append(f"{label}的檔案不存在：{filename}")
+            errors.append(f"{label}的檔案不存在：{literal(filename, label)}")
             continue
         if source == "ai":
             ai_files.append(path)
         digest = sha256_bytes(path.read_bytes())
         recorded.add(digest)
         if digest not in embedded:
-            warnings.append(f"{label}（{filename}）登記了，但成品裡沒有用到這張圖。")
+            warnings.append(f"{label}（{literal(filename, label)}）登記了，但成品裡沒有用到這張圖。")
     for digest, description in embedded.items():
         if digest not in recorded:
             errors.append(f"成品裡的{description}沒有登記在圖片清單；AI 圖登記 source: ai 並在圖旁寫 .ai.json，其他圖登記 user_provided、template、geometry_renderer 等。")
@@ -2451,14 +2524,32 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
     return errors, warnings, notes
 
 
+def _wrong_line(text: str) -> object:
+    """哪一行的日期或數值轉不過來。"""
+    import yaml
+
+    loader = yaml.SafeLoader(text)
+    nodes = [loader.get_single_node()]
+    while nodes:
+        node = nodes.pop(0)
+        if isinstance(node, yaml.ScalarNode):
+            try:
+                loader.construct_object(node)
+            except (ValueError, KeyError, AttributeError, TypeError):
+                return node.start_mark.line + 1
+        elif node is not None:
+            nodes += [part for entry in node.value for part in (entry if isinstance(entry, tuple) else (entry,))]
+    return "？"
+
+
 def load_yaml(path: Path) -> object:
     import yaml  # 驗證腳本本來就需要 PyYAML；延後 import 讓錯誤訊息一致
 
     text = path.read_text(encoding="utf-8-sig")
     try:
         return yaml.safe_load(text)
-    except ValueError as error:  # 不存在的日期（2026-02-30）PyYAML 丟的是 ValueError，統一成格式錯誤
-        raise yaml.YAMLError(f"日期或數值寫錯：{error}；要照字面上版就加引號。") from error
+    except (ValueError, KeyError, AttributeError, TypeError):  # 不存在的日期（2026-02-30）、寫錯的 !!timestamp，PyYAML 丟的例外各不相同，統一成格式錯誤；原文不寫進訊息，那可能是密碼
+        raise yaml.YAMLError(f"第 {_wrong_line(text)} 行的日期或數值寫錯（內容不顯示）；要照字面上版就加引號。") from None
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_DECK_CHECKS_PY_411D85D687
 
 # soil-general-deck/scripts/guarded.py
@@ -2520,11 +2611,12 @@ import html
 import io
 import re
 import zipfile
+import zlib
 
 import deck_checks
 import guarded
 from messages import comparable, page_list
-from sensitive import MAYBE_KEYS, find_keys, find_passwords, find_personal
+from sensitive import find_keys, find_passwords, find_personal, first_letters, MAYBE_KEYS
 import slide_reader
 
 PACKAGE_DEFAULTS = {"steve canny", "pptxgenjs", "powerpoint presentation", "pptxgenjs presentation"}
@@ -2547,27 +2639,41 @@ def _readable(data: bytes) -> str:
     return raw + "\n" + re.sub(r"<[^>]+>", "", re.sub(r"</(?:\w+:)?(?:p|si|c|row|cm|text)>", "\n", raw))
 
 
+def attached_texts(data: bytes) -> list[str]:
+    """內嵌的試算表或文件裡的字；打不開的由 package_problems() 說。"""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as inner:
+            return [re.sub(r"<[^>]*>", "\n", inner.read(part).decode("utf-8", "replace")) for part in inner.namelist() if re.search(r"(?:sharedStrings|sheet\d+|document|workbook|comments\d*)\.xml$", part)]
+    except (zipfile.BadZipFile, RuntimeError, zlib.error, EOFError, NotImplementedError):
+        return []
+
+
 def package_problems(archive: zipfile.ZipFile) -> tuple[list[str], list[str]]:
     """註解、版面配置、母片、檔案資訊與圖表附的試算表：畫面上看不到，收到檔案的人打得開。"""
+    from lxml import etree                  # 用到時才匯入：沒有 python-pptx 的 Python 才看得到「改用 python-tools-python」的提示
     errors, warnings = [], []
     for name in archive.namelist():
         with guarded.item(f"檔案內部的 {name}"):
             where = _part_name(name)
             if where is None:
                 continue
+            texts = []
             if name.endswith((".xml", ".rels", ".vml")):
                 texts = [_readable(archive.read(name))]
             elif name.endswith((".xlsx", ".xlsm", ".docx")):
                 try:
                     with zipfile.ZipFile(io.BytesIO(archive.read(name))) as inner:
-                        texts = [_readable(inner.read(part)) for part in inner.namelist() if part.endswith(".xml")]
-                except (zipfile.BadZipFile, RuntimeError):
-                    continue
+                        parts = {part: inner.read(part) for part in inner.namelist() if part.endswith(".xml")}
+                    texts = [_readable(content) for content in parts.values()]
+                    for content in parts.values():
+                        etree.fromstring(content)           # 外面的 ZIP 完整，裡面的工作表也可能只剩前半段
+                except (zipfile.BadZipFile, RuntimeError, etree.XMLSyntaxError) as error:         # 損壞或有密碼：裡面有沒有金鑰不知道，不能當成通過
+                    guarded.note(f"{where}「{name.rsplit('/', 1)[-1]}」", error)
             else:
                 continue
             text = "\n".join(texts)
             for label, value in dict.fromkeys(find_keys(text)):
-                errors.append(f"{where}有{label}（{value[:4]}…）：拿掉，並把這把金鑰撤銷重建。")
+                errors.append(f"{where}有{label}（{first_letters(value)}…）：拿掉，並把這把金鑰撤銷重建。")
             personal = find_personal(text) if where in ("註解", "圖表或附件裡的試算表") else {}
             personal.pop("電子郵件" if where == "註解" else "本機資料夾路徑", None)
             if personal:
@@ -2600,7 +2706,7 @@ def leak_problems(presentation, pages: list, slides: list, archive: zipfile.ZipF
             for where, text in places:
                 text = comparable(text)          # 全形、夾零寬字元、用中間點隔開的號碼也認得
                 for label, value in dict.fromkeys(find_keys(text)):
-                    errors.append(f"第 {page.number} 頁{where}有{label}（{value[:4]}…）：拿掉，並把這把金鑰撤銷重建。")
+                    errors.append(f"第 {page.number} 頁{where}有{label}（{first_letters(value)}…）：拿掉，並把這把金鑰撤銷重建。")
                 for label in dict.fromkeys(label for label, _ in find_keys(text, MAYBE_KEYS)):
                     spotted.setdefault((where, f"有{label}", "確認是示範用的，不然拿掉"), []).append(page.number)
                 if find_passwords(text):
@@ -2631,17 +2737,26 @@ soil-general-deck 與 soil-html-deck 共用，兩份逐位元相同。
 其他腳本用 quote() 引用文字時，拿到的是帶著完整原文的記號，不是可以直接看的字；只有 Redactor.clean() 會把它遮好、
 截短成「…」，只有 report() 與 fail() 會印到畫面。這樣不管哪一條檢查、用什麼寫法引用，都不會漏遮。
 
-遮什麼：
-  1. 整份簡報與規格裡，寫著「密碼／password／PWD／PIN」的那個值，不論長什麼樣；值寫在隔壁儲存格、旁邊的文字框或下一段也算。
-     先收集好，再套到每一條訊息。
-  2. 看得出格式的金鑰、證件、電話、信箱、本機路徑，以及網址裡的帳號密碼與 token=、signature= 這類參數的值。
-  3. 拿掉零寬字元、轉成半形、略過分隔符號（空白、各種破折號與中間點、斜線、換行…）後連續 7 位以上的數字，一律遮，不判斷是不是電話；一般的長數字也因此看不到值，靠訊息裡的頁碼找。
-     寫成日期（2026/12/28、2026-12-28、115/12/28）而且真的有那一天的、千分位的金額與數量（NT$1,234,567）、前後寫著單位的
-     （1234567 元）、寫著「年」的起訖年（2024-2026 年）照樣顯示。
+三層一起擋：
+  1. 整份檔案（投影片、備註、圖表、替代文字、註解、規格）只要任何地方出現密碼類字樣，這次執行的每一條訊息都不引用內容，改寫「（不顯示內容）」和位置
+     （第幾頁、哪個物件、第幾行、第幾列第幾欄），開頭印一行說明。使用者自己加 --show-text 才引用。哪幾個字是值、值寫在標籤的哪一邊，都不猜。
+  2. 密碼類字樣見 SECRET_WORD：中文「○碼」預設都算，只放行頁碼、號碼、程式碼這類；英文是 password、PIN、OTP、token、login 這類。
+  3. 沒有字樣的檔案照常引用，但看起來像密碼或權杖的單一字串（6 個字以上，英文夾著數字或符號）遮掉那一段；課綱代碼、型號、版本號、網址、單位、
+     化學式、算式與程式碼片段不算，見 _looks_secret()。
+另外一律遮：看得出格式的金鑰（中間斷行、空白切開或跳脫過也算）、證件、電話、信箱、本機路徑，以及網址裡的帳號密碼與 token=、signature= 這類
+參數的值；轉成半形、略過空白與分隔符號後連續 7 位以上的數字。前面寫著電話、卡號、統編、身分證這類字的，用什麼隔開都算；沒寫的時候，每個數字
+中間塞了怪符號，要還原後像手機或通過卡號檢查碼才遮；一行一節的號碼也是。一看就不是個資的數字照樣顯示：真的有那一天的日期、年份、數列、五個以上的
+一排數據、版本號、小數、算式、題號、頁碼範圍、千分位的金額與數量（NT$1,234,567）、前後寫著單位的（1234567 元）。
+
+已知限制（說法不再增加）：
+  - 有標籤、但不在 SECRET_WORD 上的說法（「暗語」「通關語」「Key:」「keypad combo」「帳：… 密：…」）不會讓整份不引用。
+  - 沒有字樣時，純英文單字（sunflower）、六位以下純數字（開門按 7391）、整串大寫英文加數字（KX92-MMP1，和型號分不開）的密碼會照常引用。
+  - PIN 和數字分開放在不同頁或不同物件，又沒有寫成「PIN 碼」「PIN：」這類時看不出來。
 """
 from __future__ import annotations
 
 import datetime
+import functools
 import os
 import re
 import sys
@@ -2678,28 +2793,40 @@ def _half_width() -> dict[int, int]:
 
 HALF = _half_width()
 GAP = r"[^\S\n]{0,8}"                       # 標籤為了對齊，中間常加空白：密　碼、帳　號
-LABEL = re.compile(rf"(?i)(?:密{GAP}碼|密{GAP}码|通{GAP}行{GAP}碼|登{GAP}入{GAP}碼|帳{GAP}密|口令|password|passwd|passcode|passphrase|(?<![A-Za-z])(?:pwd|pw|pin)(?:\s*碼)?(?![A-Za-z])"
-                   r"|(?<![A-Za-z])pass(?=\s*[:=]\s*[!-~]{4}))(?!子|學)")
-JOINT = re.compile(r"[\s:=→⇒➔➜>\-–—「『(【\[\"'“‘/、,是為为]*")
-STRONG = re.compile(r"[:=→⇒➔➜>「『(【\[\"'“‘是為为]")           # 有這些接著的就是值；只隔空白時要看起來像密碼才算
-ODD = re.compile(r"\d|[^A-Za-z0-9'.\-]|[a-z][A-Z]|[A-Z]{2}")
-SHORTEST = 4                                                     # 比 4 個字短的不當成密碼，免得把一般數字全遮掉
+DIGIT_GAP = r"(?:[^\w\n]|_)"                # 夾在數字中間的東西：不是字、不是換行
 # 比對的是換成半形之後的字。頓號與逗號加空白是在列數字（24、38、61），不算分隔。
 # 後面幾段看形狀：09 開頭 4-3-3 的手機、0 開頭的市話怎麼隔都算；4-4-4-4 的卡號，用同一個符號或只用空白隔開就算（頓號、逗號、分號除外，那多半在列年份）。
-LONG_NUMBER = re.compile(r"\+?\(?\d(?:(?:[\s\-.()+/~_*|\ufe0f\u20e3]|,(?!\s)){0,4}\d){6,}"
-                         r"|(?<!\d)09\d\d(?:[^\w\s]{1,3}\s{0,3}|一|\s{1,60})\d{3}(?:[^\w\s]{1,3}\s{0,3}|一|\s{1,60})\d{3}(?!\d)"
+LONG_NUMBER = re.compile(r"\+?\(?\d(?:(?:[ \t\-.()+/~_*|\ufe0f\u20e3]|,(?!\s)){0,4}\d){6,}"
+                         r"|(?<!\d)09\d\d(?:[^\w\s]{1,3}[ \t]{0,3}|一|[ \t]{1,60})\d{3}(?:[^\w\s]{1,3}[ \t]{0,3}|一|[ \t]{1,60})\d{3}(?!\d)"
                          r"|(?<!\d)0[2-9](?:[^\w\s、,;]{0,3}\d){7,8}(?!\d)"
                          r"|(?<!\d)0[2-8]\d{0,2}(?:[^\w\s]{1,3}|一)\d{3,4}(?:[^\w\s]{1,3}|一)\d{4}(?!\d)|(?<!\d)\d{4}([^\w\s、,;]{1,3})\d{4}\1\d{4}\1\d{4}(?!\d)"
-                         r"|(?<!\d)\d{4}(?:\s{1,60}\d{4}){3}(?!\d)")
+                         r"|(?<!\d)\d{4}(?:[ \t]{1,60}\d{4}){3}(?!\d)")
+STACKED = re.compile(r"(?m)(?:^|(?<=[ \t:]))[ \t]*\d[\d \-]{0,11}(?:\n[ \t]*\d[\d \-]{0,11}){1,15}$")           # 一行一節：0912／345／678
 # 前面寫著電話、卡號、護照、身分證這類字，後面的號碼不管用什麼隔開都算（頓號、逗號加空白、很多空白）；中間只能有「號碼」「是」和標點
-ID_NAME = (rf"(?:電{GAP}話|手{GAP}機|市{GAP}話|傳{GAP}真|專{GAP}線|帳{GAP}[號戶]|證{GAP}號|字{GAP}號|統{GAP}編|護{GAP}照|卡{GAP}號|身{GAP}[分份]{GAP}證|居{GAP}留{GAP}證|信用卡|健保卡"
+ID_NAME = (rf"(?:統{GAP}一{GAP}編{GAP}號|電{GAP}話|手{GAP}機|市{GAP}話|傳{GAP}真|專{GAP}線|帳{GAP}[號戶]|證{GAP}號|字{GAP}號|統{GAP}編|護{GAP}照|卡{GAP}號|身{GAP}[分份]{GAP}證|居{GAP}留{GAP}證|信用卡|健保卡"
            r"|(?<![A-Za-z])(?:tel|phone|mobile|fax|passport|(?:credit )?card (?:no|number))(?![A-Za-z]))")
-NAMED_NUMBER = re.compile(rf"(?i){ID_NAME}\s{{0,60}}(?:(?:號碼|字號|證號|號|是|為|no(?![a-z])|number|[^\w\s])\s{{0,60}}){{0,8}}([A-Za-z]{{0,2}}[^\w\n]{{0,3}}\d(?:[^\w\n]{{0,40}}\d){{6,}})")
+NAMED_NUMBER = re.compile(rf"(?i){ID_NAME}\s{{0,60}}(?:(?:號碼|字號|證號|號|是|為|no(?![a-z])|number|[^\w\s])\s{{0,60}}){{0,8}}([A-Za-z]{{0,2}}{DIGIT_GAP}{{0,3}}\d(?:{DIGIT_GAP}{{0,40}}\d){{6,}})")
 NAMED = re.compile(rf"(?i){ID_NAME}(?:號碼|字號|證號|號)?[\s:]*$")
+# 沒寫是什麼、數字中間塞了符號的：每個數字都用同一個符號隔開，或整串用各種符號分成幾節
+SPREAD = re.compile(rf"(?<!\d)\d({DIGIT_GAP}{{1,6}})\d(?:\1\d){{8,17}}(?!\d)")
+SPLIT = re.compile(rf"(?<![A-Za-z0-9])\d(?:{DIGIT_GAP}{{0,6}}\d){{9,18}}(?!{DIGIT_GAP}{{0,6}}\d)")
+PHONE_DIGITS, CARD_DIGITS = re.compile(r"09\d{8}|88609\d{8}|8869\d{8}"), re.compile(r"[456]\d{15}|2[2-7]\d{14}|35\d{14}|3[47]\d{13}|3[068]\d{12}")
+SHAPES = {"433", "46", "244", "55", "22222", "334", "3333", "39", "4444", "465", "464", "88"}      # 電話與卡號常見的分節；其他的是在列數字
 DATE = re.compile(r"(?<!\d)(?:(?P<y>(?:19|20)\d\d)(?P<s>[-/.])(?P<m>\d{1,2})(?P=s)(?P<d>\d{1,2})|(?P<ry>1[0-2]\d)(?P<rs>[/.])(?P<rm>\d{1,2})(?P=rs)(?P<rd>\d{1,2}))"
                   r"(?!\d|(?:[/.]|-(?!(?:\d{3}/)?\d{1,2}/\d{1,2}(?![\d/])))\d{1,3}(?!\d)|[-/.]\d{4}(?![-/.]\d))")
 # 後面還接著一節數字的不是日期；接的是「-12/31」「-109/07/31」時是一段期間
 # 一看就是金額、數量或年份的長數字照樣顯示：千分位逗號（1,234,567）、前後寫著單位（1234567 元、$1234567）、寫著「年」的起訖年（2024-2026 年）
+CLOCK = re.compile(r"(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])")
+MONTH_DAYS = re.compile(r"(?<![\d/.-])(\d{1,2})/(\d{1,2})\s?[-~]\s?(\d{1,2})/(\d{1,2})(?![\d/.-])")
+YEAR_LAST = re.compile(r"(?<![\d/.-])(\d{1,2})/(\d{1,2})/(?:19|20)\d\d(?![\d/.-])")
+# 前後 2 個字以內還接著數字的不算：那是電話或證號的一部分
+ALONE, ENDED = r"(?<!\d)(?<!\d[ \-./~,()+*])(?<!\d[ \-./~,()+*]{2})(?<!\+)", r"(?![ \-./~,()*]{0,2}\d)"
+SERIES = re.compile(rf"{ALONE}\d{{1,4}}(?:(?:\s?[-~/,]\s?|[^\S\n]{{1,4}})\d{{1,4}}){{1,40}}{ENDED}")
+VERSION = re.compile(rf"{ALONE}(?:0|[1-9]\d{{0,3}})(?:\.\d{{1,5}}){{2,4}}{ENDED}")
+DECIMAL = re.compile(rf"{ALONE}(?:(?:0|[1-9]\d?|1\d\d)\.\d{{4,}}|(?:0|[1-9]\d{{0,2}})\.\d{{1,4}}(?:(?:\s?[/,]\s?|[^\S\n]{{1,4}})(?:0|[1-9]\d{{0,2}})\.\d{{1,4}}){{1,40}}){ENDED}")
+SUM = re.compile(rf"{ALONE}[1-9]\d{{0,3}}(?:\s?[*+]\s?[1-9]\d{{0,3}}){{1,20}}{ENDED}")
+PAPER = re.compile(r"(?<![A-Za-z0-9])[AB]\d(?=\s\d{2,3}\s?[*x×]\s?\d{2,3}(?!\d))")
+NUMBERED = re.compile(r"(?<!\d)(?<!\d[ .(])\(?(\d{1,2})[.)]\s?\d{1,4}(?:[/:]\d{1,4})?(?:[ ,]{1,4}\(?\d{1,2}[.)]\s?\d{1,4}(?:[/:]\d{1,4})?){1,40}(?![ .)]{0,2}\d)|(?:\(\d{1,2}\)\s?){3,40}(?!\d)")
 GROUPED = re.compile(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 COUNTED = re.compile(r"[1-9]\d{6,11}(?:\.\d+)?")
 YEARS = re.compile(r"(?:(?:19|20)\d\d|1[0-2]\d)(?:\s?[-~/]\s?(?:(?:19|20)\d\d|1[0-2]\d))+")
@@ -2707,10 +2834,69 @@ YEARS = re.compile(r"(?:(?:19|20)\d\d|1[0-2]\d)(?:\s?[-~/]\s?(?:(?:19|20)\d\d|1[
 UNIT_BEFORE = re.compile(r"(?:(?:NT|US|HK|(?<![A-Za-z]))[$€¥£]|(?<![A-Za-z])(?:NTD|USD)|新台幣|新臺幣|人民幣)\s?$")
 UNIT_AFTER = re.compile(r"\s?(?:[%‰]|(?:[萬億]?元|[萬億年月頁]|美元|歐元|日圓|公[里尺分克斤噸頃]|平方公[里尺分])(?![\u3400-\u9fff]))")
 NOT_A_QUANTITY = re.compile(rf"{ID_NAME}|聯絡|分機|學號|編號|代碼|序號|(?<![a-z])(?:id|no)(?![a-z])", re.I)
-HIDDEN, HIDDEN_NUMBER = "（已遮）", "（7 位以上的數字，已遮）"
+HIDDEN, HIDDEN_NUMBER, WITHHELD = "（已遮）", "（7 位以上的數字，已遮）", "（不顯示內容）"
+# PIN 也是接腳與定位銷：只有寫成「PIN 碼、PIN code、SIM PIN、輸入 PIN」、單獨當標籤「PIN：」，或同一行後面、下一行接著 4 到 8 位純數字才算密碼。
+# 中間夾著別的數字（pin 1）、數字後面有單位（1000 pcs）、前面是料號或隔著幾個字的年份都不算
+UNIT = (r"(?:[%°℃Ω\"']|次|個|根|支|隻|顆|片|組|套|年|月|天|日|小時|分|秒|元|萬|千|百|件|台|人|筆|號|版|(?i:pcs|pieces?|ea|cyc|cycles?|times|pins?|sets?|units?|points?|contacts?|rows?|lines?|nm|um|μm|mm|cm|m|mils?|in|mv|kv|v|ma|ua|a|kw|w"
+        r"|[kmg]?hz|k?g|k?gf|n|m?ohms?|k|pa|psi|bar|rpm|mah|[pnu]f|[kmg]?bps|ppm|hrs?|hours?|h|mins?|secs?|s|days?|years?|usd|ntd)(?![A-Za-z]))")
+PIN_VALUE = rf"(?<![A-Za-z0-9_.,/#-])(?<!號)(?<!號 )(?<!號:)\d{{4,8}}(?![A-Za-z0-9_.]|[-~/,]\d|\s?{UNIT})"
+PIN_WORD = (r"(?<![A-Za-z])(?i:pin)(?:[\s_-]{0,8}(?:[碼码]|(?i:codes?)(?![A-Za-z]))"
+            r"|(?![A-Za-z]|\s{0,3}(?:數|数|距|腳|脚|(?i:count|qty|pitch)))(?="
+            rf"[\s:=是為为]{{0,8}}(?:(?i:is)\s{{0,4}})?{PIN_VALUE}|[^\d\n]{{1,40}}(?!(?:19|20)\d\d(?!\d)){PIN_VALUE}|[^\d\n]{{0,12}}\n\s{{0,8}}{PIN_VALUE}))"
+            r"|(?<![A-Za-z])(?i:sim)[\s_-]{0,3}(?i:pin)(?![A-Za-z])|[輸输]入\s{0,4}(?i:pin)(?![A-Za-z]|\s{0,3}[腳脚])"
+            r"|(?:(?<![A-Za-z0-9])(?<![A-Z0-9][ -])PIN|(?<![A-Za-z])(?<![A-Za-z0-9][ -])(?i:pin))(?<![位地源號腳觸插接銷導]pin)(?<![位地源號腳觸插接銷導] pin)(?<![位地源號腳觸插接銷導]P[iI][nN])(?<![位地源號腳觸插接銷導] P[iI][nN])"
+            r"\s{0,3}:(?!\s{0,3}(?:[φΦØ~±<>]|\d{1,3}(?!\d|[ -]\d)|\d+\.\d))")
+# pass 在測試報告裡是「通過」，另外由 _pass_is_a_label() 看後面的值與同一句
+REPORT_WORD = re.compile(r"(?<![A-Za-z])(?i:fail(?:ed|ures?|s)?|ng|yield)(?![A-Za-z])|合格|良率|不良")
+PASS_VALUE = re.compile(r"(?:(\s{0,3}[:=])\s{0,4}|\s{1,4}(?:is\s{1,4})?)([!-~]+)(?=(\s{0,4}[!-~])?)")
+PASS_DIGITS = re.compile(PIN_VALUE.replace("4,8", "6,8"))
+NOT_A_PASSWORD = re.compile(r"[(<>=/~+-]|\d[\d.,:/~*x+-]*(?:[A-Za-z%/]{1,5}|cycles?|samples?|pieces)?(?![A-Za-z0-9])|[!-~]*[<>=]|(?i:(?:rev|ver|lot|sn|no)[.\d]\w*|rate|criteri\w+|spec|ok|ng|fail\w*|yield)(?![A-Za-z])")
+REPORT_RESULT = {"all", "yes", "none", "every", "each", "both", "visual", "within", "test", "tests", "functional", "electrical", "mechanical", "manual", "auto", "pending", "total", "count", "sample", "samples", "units", "items", "boards", "when", "after", "with"}
+OTHER_WORDS = (r"[帳账][\s/、,&和與-]{0,8}密(?![集度切封閉])|(?<![A-Za-z])(?i:pswd|psw|passkeys?|creds?|log-?on)(?![A-Za-z])|(?i:wi-?fi[\s_-]{0,3}pass)(?![A-Za-z]|\s{0,3}(?:rate|/|or\s))"
+               r"|(?<![A-Za-z])(?i:pass)(?=\s{0,3}[:=]|\s{1,4}[!-~])"
+               rf"|[解開开]\s{{0,4}}[鎖锁](?=\s{{0,3}}:|[^\d\n]{{0,4}}(?!(?:19|20)\d\d(?!\d)){PIN_VALUE})|驗證數字|末[三3]{GAP}碼"
+               rf"|(?<![A-Za-z])(?<!zip )(?<!postal )(?<!error )(?<!status )(?<!exit )(?i:code)(?=\s{{1,4}}(?i:is)\s{{0,3}}:?\s{{0,4}}{PIN_VALUE.replace('4,8', '3,8')})"
+               # 越南文、韓文、西班牙文、印尼文的「密碼」；拆成字母加附加符號的寫法也認
+               r"|(?i:m[aậâạ][\u0300-\u036f]{0,2}t\s{0,4}kh[aẩâả][\u0300-\u036f]{0,2}u|contrase(?:ñ|n\u0303?)a|kata\s{1,4}sandi)(?![A-Za-z])|비밀\s{0,4}번호")
+# 第 2 層：密碼類字樣。整份檔案任何地方出現一個，就整份都不引用
+SECRET_WORD = re.compile(
+    r"密[碼码]|密[\W_]{1,8}[碼码](?![頭头錶])|[口暗]\s{0,8}[令號号]|密\s{0,8}[語语鑰钥]|[金私]\s{0,8}[鑰钥]|權\s{0,8}杖|权杖|[登簽签]\s{0,8}入|登录|(?:認證|认证|驗證|验证|安全|登入)號碼|パスワ[ー-]ド|暗証"
+    # ○碼：放行的是頁碼、號碼、代碼、條碼、數碼、解碼、編碼、亂碼、起碼、籌碼、砝碼、尺碼、價碼，以及條形碼、誤碼、程式碼、原始碼、國碼、區碼、字碼、色碼、二維碼、掃碼；數字後面的（16 碼、後三碼）與碼頭、碼錶也不是
+    rf"|(?![拿按借個支隻的時]碼表)[^\W\d_a-zA-Z頁號代條形誤误数數解編编亂乱起籌筹砝尺價价式始源國国區区字色維维掃扫幾几每多一二三四五六七八九十兩两0-9]{GAP}[碼码](?![頭头錶])"
+    r"|(?i:p[a@][s5$]{2}[\s_-]?(?:codes?|w[o0]rds?|phrases?)|passwd|pwd|p/w|credentials?|secrets?|bearer|authorization|psk|ssid|wpa\d?|(?:api|access|private|license|product|serial|wi-?fi|network|encryption)[\s_-]?keys?"
+    r"|(?:verification|security|auth|authentication|access|one[\s-]?time|activation|unlock|confirmation|sms|reset|door|gate|entry|room|lock|alarm|join|invite|backup|recovery)[\s_-]?codes?|log[\s-]?in|tokens?)(?![a-z])"
+    r"|(?<![A-Za-z])(?i:pw|[th]?otp|(?<![\d%])2fa|mfa|cvv2?|cvc2?|cvn|logins?|sign[\s-]?in)(?![A-Za-z])"
+    rf"|{PIN_WORD}|{OTHER_WORDS}")
+OWN_FIELDS = {"style_tokens"}         # 規格範本自己的欄位名稱（設計用的 token），不是使用者寫的內容；欄位裡的值照樣要看
+# 第 3 層：看起來像密碼或權杖的單一字串。先切成一節一節，每一節都說得出是什麼就不算
+WORD = re.compile(r"[!-~]{6,}")
+NUMBERED_NAMES = ("iPhone Wi-Fi iPad iPadOS iOS macOS Windows Win Android Python Java Node Chrome Office Excel PowerPoint Word Unity ChatGPT GPT Gemini Claude Llama Galaxy Pixel Switch Xbox HTML CSS MP Figure Fig Table Page "
+                  "Chapter Unit Lesson Step Level Group Team Class Grade Week Day Part Act Scene Slide Question Quiz Test Item Option Phase Stage Round Version Model Type Case Sample Line Zone Room Gen")
+KNOWN_SHAPES = re.compile(
+    r"(?:[A-Za-z]{2,}|[A-Za-z])(?:[-_.&+'’][A-Za-z]+)*[-_.+]?"                      # 英文字，中間用連字號、底線、句點接起來：hf_hub_download、df.groupby
+    r"|\d+(?:[-.:~^]\d+)*[%]?|v?\d+(?:\.\d+)+(?:[-.]?(?:rc|beta|alpha|dev|post|b|a)[-.]?\d*)?"           # 數字、日期、版本號
+    r"|(?:[A-Za-z]{2,}|\d{1,2}[A-Za-z]{0,2}|v?\d+(?:\.\d+)+)(?:[-_](?:[A-Za-z]{2,}|(?:19|20)\d\d|\d{1,2}[A-Za-z]{0,2}|v?\d+(?:\.\d+)+|[A-Za-z]))+"           # COVID-19、gpt-4o-mini、card-1
+    r"|(?:\d{1,2}-)?[A-Za-z]{1,3}-(?:[IVX]{1,4}|\d{1,2}|[A-Za-z]\d?)(?:-\d{1,2}){0,2}"                      # 課綱代碼：N-10-12、ah-V-2、J-A1
+    r"|[A-Z]{1,6}-?\d{1,5}[A-Za-z]{0,2}(?:[:-]\d{2,4})?|[A-Z]{1,6}-?\d\.\d+|[234]D[A-Za-z]*|\d{4}[QH]\d(?:-(?:\d{4})?[QH]\d)?|[A-Z]{1,2}\d{1,3}(?:\.\d+)?(?:[x*-]\d+(?:\.\d+)?)?[a-z]{0,2}"         # 型號與標準：RTX4090、ISO9001:2015、M3x0.5
+    r"|[A-Z0-9.-]+\+?"                                                                                      # 型號與料號：只有大寫英文、數字、連字號與點，STM32F407VGT6、A6061-T6
+    r"|(?i:pp?|ch|no|sec|fig|vol|eq|ex)\.?\d{1,4}(?:[-~](?i:pp?|ch|no|sec|fig|vol|eq|ex)?\.?\d{1,4})?"      # p.45-p.62
+    rf"|(?i:{'|'.join(NUMBERED_NAMES.split())})[.#-]?\d{{1,4}}[A-Za-z]{{0,3}}(?:x\d{{1,2}})?|[A-Z][a-z]{{1,3}}\.\d{{1,3}}|[A-Za-z]{{2,}}\#\d{{1,2}}"      # iPhone15、Step3、Fig.12、Sensor#1
+    r"|\d+\.\d+[A-Za-z]{1,4}|\d+(?:\.\d+)?(?:N|k?gf?|lbf?)[-.*]?(?:m|cm|mm|in|ft)|[a-z]{1,2}\^-?\d"                 # 0.15mil、2.5N-m、cm^2
+    r"|[~±+-]?[\d.]+(?:-[\d.]+)?(?:[kmgtKMGTcnμ]?(?:m|g|l|L|b|B|Hz|hz|W|w|V|v|A|a|Wh|wh|Ah|ah|J|N|Pa|pa|bps|px|pt|pin|s)|cal|kcal|cups?|tsp|tbsp|oz|lbs?|rpm|dpi|ppi|fps|ppm|min|sec|hr|hrs|km/h|m/s|[x*]\d+(?:[x*]\d+)?|°[A-Z]?|deg|em|rem|vw|vh|fr|st|nd|rd|th|x)(?:\^?-?\d)?"           # 數字加單位
+    r"|[A-Za-z]{0,3}[$€£¥]\d+(?:\.\d+)?[KMBTkmbn]{0,2}(?:-[A-Za-z]{0,3}[$€£¥]?\d+(?:\.\d+)?[KMBTkmbn]{0,2})?|\#[0-9A-Fa-f]{3,8}|[@#][A-Za-z_]+\d{0,2}|(?:[A-Za-z]+\+)+(?:[A-Za-z]+|F\d{1,2})")                     # 色碼、標籤、快速鍵
+ELEMENTS = "He Li Be Ne Na Mg Al Si Cl Ar Ca Sc Ti Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te Xe Cs Ba La Ce Nd Eu Gd Hf Ta Re Os Ir Pt Au Hg Tl Pb Bi Po Ra Th Pa Pu H B C N O F P S K V Y I W U"
+ATOM = rf"(?:{'|'.join(ELEMENTS.split())})"
+FORMULA = re.compile(rf"\d*(?:{ATOM}\d*){{1,40}}")           # 化學式；括號先拿掉，反應式先在 + 與 -> 切開
+LONGEST_SHAPE = 120                 # 更長又夾著數字的一串字，不是一般內容
+ADDRESS = re.compile(r"(?i)(?:https?://|www\.|\.{0,2}/)[!-~]+|[\w.-]+\.(?:com|org|net|edu|gov|io|dev|app|ai|tw|jp|uk|co|me|tv|info)(?:[/?#:][!-~]*)?|[\w./-]+\.(?:png|jpe?g|gif|webp|svg|pdf|pptx?|docx?|xlsx?|csv|json|ya?ml|html?|css|m?js|ts|py|ipynb|md|txt|mp[34]|wav|mov|zip)")
+CODE = re.compile(r"[\w.]+\([^)]*\)?[:;.\w()]*|[<{][!-~]*|[!-~]*[>};]|[\w:.-]+=[\"'][!-~]*|[.#][A-Za-z][\w-]*|--[\w-]+|[a-z-]+:(?:[a-z-]+|\d+[a-z%]*);?")           # 函式呼叫、標籤、樣式
 URL_SECRET = re.compile(r"(?<=://)[^/\s@\"'?#]+(?=@)|(?<==)[^&#\s\"'<>]+")
 URL_FIELD = re.compile(r"(?i)[?&;#][\w.\[\]-]*(?:key(?!word)|token|secret|sig|signature|auth|code|pass|passwd|password|pwd|pin|credential|session|sid)[\w.\[\]-]*$")
-QUOTE = re.compile("\x02(\\d+)\x1f([^\x1f]*)\x1f([^\x03]*)\x03")
+# 訊息裡不在引文裡的字（檔名、錯誤原因）有密碼類字樣時：4 到 8 碼的數字、英數混合的字，以及緊接在後面的英文字都遮
+LOOSE_VALUE = re.compile(r"(?<![\dA-Za-z.])(?:[A-Za-z]-)?\d(?:[ -]{0,3}\d){2,7}(?![\dA-Za-z])|(?<![A-Za-z0-9])(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{4,20}(?![A-Za-z0-9])")
+LOOSE_WORD = re.compile(rf"(?:{SECRET_WORD.pattern})[\s:=是為为設改成統一到至→「『【\[\"']{{0,8}}([A-Za-z0-9][!-~]{{3,}})")
+SHOW_TEXT_HELP = "檔案裡有密碼類字樣時，訊息預設不引用內容、只寫位置；加這個就引用並附上位置（金鑰、電話、卡號照樣遮）。只有使用者自己要求看引文時才加"
+QUOTE = re.compile("\x02(\\d+)\x1f([^\x1f]*)\x1f([^\x1f]*)\x1f([^\x1f]*)\x1f([^\x03]*)\x03")           # 幾個字、從哪裡開始、整段字、位置、哪一種
 
 
 def page_list(numbers) -> str:
@@ -2740,17 +2926,109 @@ def _joined(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
+def _covered(text: str, pattern: re.Pattern, sure) -> str:
+    """把確定不是個資的數字蓋掉（長度不變），後面找長數字時就不會看到。"""
+    return pattern.sub(lambda match: "D" * len(match.group()) if sure(match) else match.group(), text)
+
+
+def _real_date(match) -> bool:
+    year = int(match.group("y")) if match.group("y") else int(match.group("ry")) + 1911
+    try:
+        return bool(datetime.date(year, int(match.group("m") or match.group("rm")), int(match.group("d") or match.group("rd"))))
+    except ValueError:
+        return False
+
+
+def _month_days(match) -> bool:
+    numbers = list(map(int, match.groups()))
+    pairs = list(zip(numbers[::2], numbers[1::2]))
+    return all(1 <= month <= 12 and 1 <= day <= 31 for month, day in pairs) or (len(pairs) == 1 and 1 <= numbers[1] <= 12 and 1 <= numbers[0] <= 31)
+
+
+def _steady(numbers: list[int]) -> bool:
+    """間隔固定的數列：1 2 3、10 20 30。間隔不是常見的數（123 456 789）時不算，那多半是證號。"""
+    steps = {second - first for first, second in zip(numbers, numbers[1:])}
+    step = abs(steps.pop()) if len(numbers) > 2 and len(steps) == 1 else 0
+    return step > 0 and (step <= 20 or step % 10 == 0 or step % 25 == 0)
+
+
+def _years(groups: list[str]) -> bool:
+    """一路往後（或往前）的西元年。"""
+    if len(groups) == 4 and all(re.fullmatch(r"[12]\d\d\d", group) for group in groups):          # 四個都像年份：1911 1949 1987 1996，不是卡號
+        return True
+    return len(groups) > 1 and groups[0] != groups[-1] and groups in (sorted(groups), sorted(groups, reverse=True)) and all(re.fullmatch(r"(?:1[6-9]|20)\d\d", group) for group in groups)
+
+
+def _plain_series(match) -> bool:
+    """年份、間隔固定的數列、五個以上的一排數據、頁碼範圍。"""
+    groups, text = re.findall(r"\d+", match.group()), match.string
+    if NOT_A_QUANTITY.search(text[max(match.start() - 12, 0):match.start()]) or GROUPED.fullmatch(match.group()):       # 千分位的金額另外判斷
+        return False
+    numbers = list(map(int, groups))
+    pages = re.match(r"\s?頁", text[match.end():match.end() + 2]) or re.search(r"(?i)(?<![a-z])pp?\.\s?$", text[max(match.start() - 5, 0):match.start()])
+    spaced = not re.search(r"[-~]", match.group())
+    pairs = [(int(first), int(second)) for first, second in re.findall(r"(\d+)\s?[-~/]\s?(\d+)", match.group())]
+    if len(pairs) > 2 and len(groups) == 2 * len(pairs) and all(group[0] != "0" for group in groups):          # 題號 3-1 3-2 3-3、範圍 1~10 11~20 21~30、分數 1/2 3/4 5/6
+        return pairs == sorted(set(pairs)) or not re.search(r"[-~]", match.group())
+    data = len(groups) > 4 and max(map(len, groups)) in (2, 3) and groups[0] != "886" and all(group == "0" or group[0] != "0" for group in groups)      # 一排分數或數據
+    return _years(groups) or (spaced and (_steady(numbers) or data)) or bool(pages and len(numbers) == 2 and 0 < numbers[0] < numbers[1] and groups[0][0] != "0")
+
+
+def _plain_version(match) -> bool:
+    """版本號（138.0.7204.101）：每一節長短不一，而且有一兩位數的。三節都三位數、四節都四位數的可能是證號或卡號。"""
+    groups = match.group().split(".")
+    unnamed = not NOT_A_QUANTITY.search(match.string[max(match.start() - 12, 0):match.start()])
+    return unnamed and groups[0] != "886" and min(map(len, groups)) <= 2 and len(set(map(len, groups))) > 1
+
+
+def _plain_sum(match) -> bool:
+    """算式（12+34+56）與長寬（1920*1080）。三節都三位數的可能是證號。"""
+    return re.findall(r"\d+", match.group()) != re.findall(r"(?<!\d)\d{3}(?!\d)", match.group()) and not NOT_A_QUANTITY.search(match.string[max(match.start() - 12, 0):match.start()])
+
+
+def _plain_answers(match) -> bool:
+    """題號加答案：1. 12 2. 34 3. 56，題號一個接一個。"""
+    numbers = list(map(int, re.findall(r"(\d{1,2})[.)]", match.group())))
+    return len(numbers) > 2 and numbers == list(range(numbers[0], numbers[0] + len(numbers)))
+
+
+def _passes_card_check(digits: str) -> bool:
+    doubled = [int(digit) * (1 + index % 2) for index, digit in enumerate(reversed(digits))]
+    return sum(number - 9 if number > 9 else number for number in doubled) % 10 == 0
+
+
+def _disguised(match) -> bool:
+    """中間塞了符號的一串數字，還原後像手機，或通過卡號檢查碼。"""
+    groups = re.findall(r"\d+", match.group())
+    digits, shape, numbers = "".join(groups), "".join(str(len(group)) for group in groups), list(map(int, groups))
+    if len(groups) < 2 or (set(shape) != {"1"} and shape not in SHAPES) or _steady(numbers) or _years(groups):
+        return False
+    if max(numbers) < 60 and len(groups) == 5 and numbers == sorted(set(numbers)):          # 09、11、15、20、22：時、分或日期在往後數
+        return False
+    return bool(PHONE_DIGITS.fullmatch(digits) or (CARD_DIGITS.fullmatch(digits) and _passes_card_check(digits)))
+
+
 def _long_numbers(half: str) -> list[tuple[int, int]]:
-    """連續 7 位以上數字的位置。寫成日期、而且真的有那一天（2026/12/28、115/12/28）的先蓋掉，不算在內。"""
-    def cover(match) -> str:
-        year = int(match.group("y")) if match.group("y") else int(match.group("ry")) + 1911
-        try:
-            datetime.date(year, int(match.group("m") or match.group("rm")), int(match.group("d") or match.group("rd")))
-        except ValueError:
-            return match.group()
-        return "D" * len(match.group())
-    found = [match.span() for match in LONG_NUMBER.finditer(DATE.sub(cover, half)) if not _plainly_a_quantity(half, *match.span())]
-    return _joined(found + [match.span(1) for match in NAMED_NUMBER.finditer(half)])
+    """要遮的號碼在哪裡：連續 7 位以上的數字、寫明是什麼的號碼、中間塞了符號的手機與卡號。"""
+    dated = half
+    for pattern, sure in ((DATE, _real_date), (MONTH_DAYS, _month_days), (YEAR_LAST, _month_days), (CLOCK, bool)):
+        dated = _covered(dated, pattern, sure)
+    named = [match.span(1) for match in NAMED_NUMBER.finditer(dated)]
+    found = [match.span() for pattern in (SPREAD, SPLIT) for match in pattern.finditer(dated) if _disguised(match)]
+    for pattern, sure in ((PAPER, bool), (SERIES, _plain_series), (VERSION, _plain_version), (SUM, _plain_sum), (NUMBERED, _plain_answers), (DECIMAL, lambda match: not NOT_A_QUANTITY.search(half[max(match.start() - 12, 0):match.start()]))):
+        dated = _covered(dated, pattern, sure)
+    return _joined(named + found + _stacked(half) + [match.span() for match in LONG_NUMBER.finditer(dated) if not _plainly_a_quantity(half, *match.span())])
+
+
+def _stacked(half: str) -> list[tuple[int, int]]:
+    """直著一行寫一節的手機與卡號。一欄一欄的數據（1200、1350、2480）接起來不像號碼，不算。"""
+    found = []
+    for match in STACKED.finditer(half):
+        digits, groups = re.sub(r"\D", "", match.group()), re.findall(r"\d+", match.group())
+        named = 7 <= len(digits) <= 19 and NAMED.search(half[max(match.start() - 40, 0):match.start()])
+        if named or PHONE_DIGITS.fullmatch(digits) or (CARD_DIGITS.fullmatch(digits) and _passes_card_check(digits) and not _years(groups)):
+            found.append(match.span())
+    return found
 
 
 def _plainly_a_quantity(half: str, start: int, end: int) -> bool:
@@ -2768,7 +3046,7 @@ def _plainly_a_quantity(half: str, start: int, end: int) -> bool:
     money = bool(UNIT_BEFORE.search(before))
     if not money and re.search(r"(?<![A-Za-z])[A-Za-z]{1,2}\s?$", before):         # 證號前面的一兩個字母；GDP 這種縮寫不是
         return False
-    return bool(GROUPED.fullmatch(text) or (COUNTED.fullmatch(text) and (money or UNIT_AFTER.match(after))))
+    return bool(all(GROUPED.fullmatch(part) for part in re.split(r"\s?[-~]\s?", text, maxsplit=1)) or (COUNTED.fullmatch(text) and (money or UNIT_AFTER.match(after))))
 
 
 def _plain(text: object) -> str:
@@ -2782,63 +3060,96 @@ def _in_addresses(half: str) -> list[tuple[int, int]]:
             if half[match.start() - 1] == "/" or URL_FIELD.search(half[max(match.start() - 60, 0):match.start() - 1])]
 
 
-def quote(text: object, limit: int = 24) -> str:
-    """引用一段字；顯示成「前 limit 個字」。"""
-    return f"\x02{limit}\x1f\x1f{_plain(text)}\x03"
+def _marker(text: object, limit: int, near: str = "", where: str = "", kind: str = "") -> str:
+    return f"\x02{limit}\x1f{near}\x1f{_plain(text)}\x1f{_plain(where)}\x1f{kind}\x03"
 
 
-deck_checks.quote = quote        # 規格檢查引用的字也走這個出口
+def quote(text: object, limit: int = 24, where: str = "", kind: str = "") -> str:
+    """引用一段字；顯示成「前 limit 個字」。where 是不顯示內容時要寫的位置，沒給就用收集時記下來的。kind 是 markup 時（網頁的 id、class、選擇器與資源
+    網址）不看第 3 層的外形，那裡本來就是英文夾數字。"""
+    return _marker(text, limit, where=where, kind=kind)
+
+
+def literal(text: object, where: str = "") -> str:
+    """寫一個來自檔案的數字或短字，不加引號；和引文一樣受三層規則管。檔案內容不可以直接寫進訊息。"""
+    return _marker(text, 60, where=where, kind="value")
+
+
+deck_checks.quote, deck_checks.literal = quote, literal        # 規格檢查引用的字也走這個出口
 
 
 def quote_near(text: str, marker: str, limit: int = 30) -> str:
     """引用記號附近的字：長段落裡只有後面一小處沒換掉時，看得出是哪裡。"""
-    return f"\x02{limit}\x1f{marker}\x1f{_plain(text)}\x03"
+    return _marker(text, limit, marker)
 
 
 def quote_from(text: str, offset: int, limit: int = 24) -> str:
     """從第 offset 個字附近開始引用：兩段很長的字只差在後面時，看得到差在哪裡。"""
-    return f"\x02{limit}\x1f\x1e{offset}\x1f{_plain(text)}\x03"
+    return _marker(text, limit, f"\x1e{offset}")
 
 
 def quote_part(text: str, start: int, end: int, limit: int = 24) -> str:
     """只引用第 start 到 end 個字，但用整段字判斷要不要遮：密碼或電話拆成兩種格式時，單看其中一段認不出來。"""
-    return f"\x02{limit}\x1f\x1e{start},{end}\x1f{_plain(text)}\x03"
+    return _marker(text, limit, f"\x1e{start},{end}")
 
 
-def _runs(text: str) -> list[str]:
-    """一段字裡的英數串，連同用斜線或逗號隔開的每一節。"""
-    found = [run.strip("\"'()[]{}<>,.;:!?") for run in re.findall(r"[!-~]+", text)]
-    return [part for run in found for part in dict.fromkeys([run, *re.split(r"[/,;|]", run)]) if len(part) >= SHORTEST]
+@functools.lru_cache(maxsize=65536)
+def _key(text: str) -> str:
+    """比對兩段字是不是同一段：只留字與數字，全形、大小寫、空白與標點的差別不算。"""
+    return re.sub(r"[\W_]+", "", comparable(text)).lower()
 
 
-def _labelled(text: str) -> tuple[set[str], bool]:
-    """(同一行裡密碼標籤後面的值, 這一行是不是只寫了標籤、值在別處)。"""
-    text, values, waiting = visible(text).translate(HALF), set(), False
-    for match in LABEL.finditer(text):
-        joint = JOINT.match(text, match.end()).group()
-        body = text[match.end() + len(joint):][:80]
-        if not body.strip(" :)]」』】.。"):
-            waiting = True
-            continue
-        strong = bool(STRONG.search(joint))
-        runs = [run for run in _runs(body) if strong or ODD.search(run)]
-        values.update(runs)
-        if strong and not runs:
-            word = re.match(r"[^\s，。；、,;()（）」』】]{4,20}", body)
-            values.update([word.group()] if word else [])
-    return values, waiting
+def _pass_is_a_label(half: str, match) -> bool:
+    """這個 pass 是密碼的標籤，不是「通過」：後面接的是像密碼的值，而且同一句、上下行沒有 fail、NG、合格、良率。DB_PASS=… 這種變數名稱一律算。"""
+    before, after = half[max(match.start() - 200, 0):match.start()], half[match.end():match.end() + 200]
+    found = PASS_VALUE.match(after)
+    if before.endswith("_") and found and found.group(1):
+        return True
+    if not found or re.search(r"(?i)(?:by|low|high|band|all|first|\d(?:st|nd|rd|th))[ -]$", before):
+        return False
+    sentence = "\n".join(before.split("\n")[-2:]).split("。")[-1] + "\n".join(after.split("\n")[:2]).split("。")[0]
+    label, value, more = found.groups()
+    if REPORT_WORD.search(sentence):
+        return False
+    if PASS_DIGITS.match(after, found.start(2)):
+        return True
+    value = re.split(r"[,;]", value)[0]
+    if NOT_A_PASSWORD.match(value):
+        return False
+    alone = label and not more and re.fullmatch(r"[a-z][!-~]{3,}", value)               # pass: lantern，後面沒有別的英文
+    return _looks_secret(value) or bool(alone and value.lower().rstrip("0123456789-") not in REPORT_RESULT)
 
 
-def _whole(text: str) -> set[str]:
-    """標籤隔壁那一格：整格都是值。"""
-    text = visible(text).translate(HALF).strip()
-    return {*_runs(text), *([text] if SHORTEST <= len(text) <= 30 and re.search(r"[A-Za-z0-9]", text) else [])}
+def _secret_words(half: str) -> list:
+    """密碼類字樣在哪裡。"""
+    return [match for match in SECRET_WORD.finditer(half) if match.group().lower() != "pass" or _pass_is_a_label(half, match)]
+
+
+def _secretive(text: object) -> bool:
+    return bool(_secret_words(visible(str(text)).translate(HALF)))
+
+
+def _looks_secret(token: str) -> bool:
+    """第 3 層：這個字串像不像密碼或權杖。英文夾著數字或符號，而且切開之後有哪一節說不出是什麼。"""
+    if all(map(FORMULA.fullmatch, re.split(r"[+-]?\d?[+>-]+", re.sub(r"[()\[\]]", "", token.strip("\"'`,.;:!?"))))):          # 先看化學式再去括號：(NH4)2SO4 去掉前面的括號就認不得了
+        return False
+    token = re.sub(r"^(?:\[\d{1,3}\]|\(?\d{1,3}[.)](?=[A-Za-z(]))|\[\d{1,3}\]\W*$", "", token).strip("\"'`()[]<>,.;:!?*_~|+-\\")            # 前後的條列編號與文獻編號 [3] 不算
+    if len(token) < 6 or not re.search(r"[A-Za-z]", token) or token.isalpha():
+        return False
+    if len(token) > LONGEST_SHAPE:
+        return bool(re.search(r"\d", token)) and not ADDRESS.match(token) and not re.search(r"[(){}<>;\"']|data:", token)
+    if ADDRESS.fullmatch(token) or CODE.fullmatch(token) or sensitive.EMAIL.fullmatch(token):
+        return False
+    if re.search(r"[=+^()<>/]", token) and all(len(run) == 1 or run.lower() in ("sin", "cos", "tan", "log", "ln", "lim", "max", "min", "sqrt", "pi", "sup") for run in re.findall(r"[A-Za-z]+", token)):
+        return False                            # 算式：2x+3y=12、f(x)=x^2+1
+    parts = [part.strip("\"'`()[]{}<>,.;:!?*$%") for part in re.split(r"[/,;|&=:~()]|->", token)]
+    return any(len(part) > 3 and re.search(r"[A-Za-z]", part) and not part.isalpha() and not KNOWN_SHAPES.fullmatch(part) and not FORMULA.fullmatch(part) for part in parts)
 
 
 def _whole_number(text: str) -> set[str]:
     """標籤隔壁那一格是一串號碼（7 位以上，沒有別的字）時，整格都是值。"""
     text = visible(text).translate(HALF).strip()
-    return {text} if re.fullmatch(r"[A-Za-z]{0,2}(?:[^\w\n]{0,40}\d){7,30}", text) else set()
+    return {text} if re.fullmatch(rf"[A-Za-z]{{0,2}}(?:{DIGIT_GAP}{{0,40}}\d){{7,30}}", text) else set()
 
 
 def _beside(item, items: list) -> list:
@@ -2855,14 +3166,19 @@ def _beside(item, items: list) -> list:
             + [other for other in following if other.text.strip()][:1])
 
 
+def _names_a_number(text: str) -> bool:
+    """這段字只寫了電話、卡號這類標籤，號碼在別處。"""
+    return bool(NAMED.search(visible(text).translate(HALF)))
+
+
 def _strings(value: object):
     """規格裡的每一段字，照順序；清單組成的表格另外配好同一欄的上下格。"""
     if isinstance(value, dict):
         for key, item in value.items():
-            if isinstance(item, (dict, list)) or item is None or not _labelled(str(key))[1]:
+            if isinstance(item, (dict, list)) or item is None or not _names_a_number(str(key)):
                 yield from _strings(item)
             else:
-                yield f"{key}：{item}"          # 「密碼: 值」寫成欄位名稱和值
+                yield f"{key}：{item}"          # 「電話: 號碼」寫成欄位名稱和值
     elif isinstance(value, list):
         for item in value:
             yield from _strings(item)
@@ -2887,65 +3203,199 @@ class Shown(str):
     """已經遮好、可以印出來的訊息；再交給 clean() 時原樣送回，不會把遮完的字又當成密碼的值。"""
 
 
-def _any_of(values: set[str]) -> re.Pattern:
+@functools.lru_cache(maxsize=64)
+def _any_of(values: frozenset[str]) -> re.Pattern:
     """找得到其中任何一個值的樣式，長的優先；值中間的空白可多可少。"""
     ordered = sorted(values, key=len, reverse=True)
     return re.compile("|".join(r"\s*".join(map(re.escape, value.split())) for value in ordered) or r"(?!)")
 
 
 class Redactor:
-    """收集整份簡報與規格的敏感值，再把每一條訊息變成可以給人看的樣子。"""
+    """收集整份簡報與規格，決定這次能不能引用內容，再把每一條訊息變成可以給人看的樣子。"""
 
-    def __init__(self, pages=(), notes=(), spec: object = None):
-        self.values: set[str] = set()               # 密碼
+    def __init__(self, pages=(), notes=(), spec: object = None, extra=(), show_text: bool = False):
+        """notes 是一段一段的字，或 (頁碼, 備註)；extra 是其他地方的字 (字, 位置)，例如替代文字與註解。show_text 是使用者自己要看引文。"""
         self.numbers: set[str] = set()              # 前面寫著電話、卡號這類字的號碼；引用單獨一行時看不到那個字，所以先記下來
+        self.pieces: set[str] = set()               # 一個號碼直著分成好幾行時的每一行
+        self.values: set[str] = set()               # 金鑰被斷行時的每一段；單獨引用後半段時看不出是金鑰
+        self.places: dict[str, list[tuple[int | None, str]]] = {}         # 每一行在哪裡：(頁碼, 位置)
+        self.mentions: list[str] = []               # 密碼類字樣在哪裡
+        self.names: dict[str, str] = {}             # 物件名稱 → 第幾個物件；名稱剛好就是內容時改寫這個
+        self.show_text = show_text
+        self._patterns = self._content = None
+        for page in pages:
+            for items in (page.items, page.backdrop):      # backdrop 是母片上的
+                shown = self._labels(items)
+                for number, item in enumerate(items, 1):
+                    self.names.setdefault(item.name, f"第 {number} 個物件")
+                    self._see(item.text, page.number, shown[id(item)])
+                    self._collect(item.lines)
+                    if item.lines and _names_a_number(item.text.rstrip().split("\n")[-1]):
+                        self._learn([other.text for other in _beside(item, items)])
+                    if item.chart:
+                        self._see("\n".join(item.chart.words), page.number, shown[id(item)], "項")
+                        for text in item.chart.values:
+                            self._remember(text, page.number, f"{shown[id(item)]}的數值")
+                    if _secretive(item.name):
+                        self.mentions.append(f"第 {page.number} 頁第 {number} 個物件的名稱")
+        for note in notes:
+            page, text = note if isinstance(note, tuple) else (None, note)
+            self._see(str(text), page, "備註" if page else "")
+            self._collect(str(text).splitlines())
+        for text, where in extra:
+            self._see(str(text), None, where, "")
+        self.include(spec)
+        texts = list(_strings(spec))
+        for text in texts:
+            self._collect([text])
+        for column in [texts, *_columns(spec)]:
+            self._collect(column, stacked=False)            # 表格同一欄的數字各是各的，不可以接成一個號碼
+            if column and _names_a_number(column[0]):
+                self._learn(column[1:])
+
+    @property
+    def quiet(self) -> bool:
+        """這次是不是整份都不引用內容。"""
+        return bool(self.mentions) and not self.show_text
+
+    def include(self, data: object, name: str = "規格") -> None:
+        """再收一份 YAML（規格、圖片紀錄）。"""
+        self._see_spec(data, name)
+
+    def notice(self) -> str | None:
+        """為什麼訊息都不引用內容；印在最前面。"""
+        if not self.quiet:
+            return None
+        more = f" 等 {len(self.mentions)} 處" if len(self.mentions) > 1 else ""
+        return f"這份檔案有密碼類字樣（{self.mentions[0]}{more}），所以每一條訊息都不引用內容，只寫位置，照位置到檔案裡看。要在訊息裡看到引文，由使用者自己加 --show-text。"
+
+    @staticmethod
+    def _labels(items: list) -> dict[int, str]:
+        """每個物件怎麼稱呼：「文字方塊 3」；表格的格子加第幾列第幾欄。"""
+        edges: dict[int, tuple[list, list]] = {}
+        for table in {item.table for item in items if item.kind == "cell"}:
+            cells = [item for item in items if item.kind == "cell" and item.table == table]
+            edges[table] = tuple(sorted({round(cell.box[axis], 2) for cell in cells}) for axis in (1, 0))
+        names = {}
+        for item in items:
+            names[id(item)] = f"「{item.name}」"
+            if item.kind == "cell":
+                row, column = (places.index(round(item.box[axis], 2)) + 1 for places, axis in zip(edges[item.table], (1, 0)))
+                names[id(item)] += f"第 {row} 列第 {column} 欄"
+        return names
+
+    def _see(self, text: str, page: int | None, name: str, unit: str = "行") -> None:
+        """記下每一行的位置，順便看有沒有密碼類字樣。"""
+        spot = lambda number: f"{name}第 {number} {unit}" if name and unit else name
+        for number, line in enumerate(text.splitlines(), 1):
+            self._remember(line, page, spot(number))
+        half = visible(text).translate(HALF)
+        for match in _secret_words(half):
+            where = spot(half.count("\n", 0, match.start()) + 1)
+            self.mentions.append((f"第 {page} 頁" if page and not where.startswith(("規格", "圖片紀錄")) else "") + where or "內容裡")
+
+    def _remember(self, line: object, page: int | None, where: str) -> None:
+        key = _key(str(line))
+        if key and where and (page, where) not in self.places.get(key, [])[-1:]:
+            self.places.setdefault(key, []).append((page, where))
+            self._content = None
+
+    def _see_spec(self, value: object, source: str, page: int | None = None, path: str = "") -> None:
+        """規格：每一段字的位置寫成欄位名稱與第幾項；表格寫第幾列第幾欄。"""
+        head = f"{source}{f'第 {page} 頁' if page else ''}{' ' if path else ''}{path}"
+        if isinstance(value, dict):
+            page, path = (value["page"], "") if type(value.get("page")) is int else (page, path)
+            for spot, (key, item) in enumerate(value.items(), 1):
+                name = str(key) if re.fullmatch(r"[A-Za-z_]{1,30}", str(key)) else f"第 {spot} 個欄位"
+                if key not in OWN_FIELDS and _secretive(key):
+                    self.mentions.append(f"{head} 第 {spot} 個欄位的名稱")
+                elif isinstance(item, (str, int)) and re.search(PIN_WORD, visible(f"{key}\n{item}").translate(HALF)):         # pin: 7391 寫成欄位
+                    self.mentions.append(f"{head} 第 {spot} 個欄位")
+                self._see_spec(item, source, page, f"{path} › {name}" if path else name)
+        elif isinstance(value, list):
+            if re.search(PIN_WORD, visible("\n".join(str(item) for item in value if isinstance(item, (str, int)))).translate(HALF)):           # 清單的每一項是一行
+                self.mentions.append(head)
+            for spot, item in enumerate(value, 1):
+                if isinstance(item, list):
+                    for column, cell in enumerate(item, 1):
+                        self._see_spec(cell, source, page, f"{path} 第 {spot} 列第 {column} 欄")
+                else:
+                    self._see_spec(item, source, page, f"{path} 第 {spot} 項")
+        elif value is not None:
+            self._see(str(value), page, head + " ")
+
+    def _collect(self, lines: list[str], stacked: bool = True) -> None:
+        """記下標了是什麼的號碼，引用單獨一行時才認得出來。"""
+        whole = visible("\n".join(line for text in lines for line in text.splitlines() if line.strip())).translate(HALF)
+        self.numbers |= {match.group(1) for match in NAMED_NUMBER.finditer(whole)}
+        if stacked:
+            self.pieces |= {line.strip() for start, end in _stacked(whole) for line in whole[start:end].split("\n")}
+        plain = sensitive.unescaped(whole)
+        for start, end, _, value in sensitive.key_spans(whole, sensitive.KEYS + sensitive.MAYBE_KEYS):
+            self.values |= {piece for piece in (*value.split(), *plain[start:end].split()) if len(piece) > 7 and "-----" not in piece and not sensitive.is_word(piece)}
         self._patterns = None
-        for items in [items for page in pages for items in (page.items, page.backdrop)]:      # backdrop 是母片上的
-            for item in items:
-                self._sequence(item.lines)
-                last = visible(item.text.rstrip().split("\n")[-1]).translate(HALF) if item.lines else ""
-                for named, found, take in ((_labelled(last)[1], self.values, _whole), (NAMED.search(last), self.numbers, _whole_number)):
-                    for other in _beside(item, items) if named else []:
-                        found |= take(other.text)
-                if item.chart:
-                    self._sequence(item.chart.words)
-        for text in notes:
-            self._sequence(str(text).splitlines())
-        self._sequence(list(_strings(spec)))
-        for column in _columns(spec):
-            self._sequence(column)
-            if column and _labelled(column[0])[1]:
-                for text in column[1:]:
-                    self.values |= _whole(text)
 
-    def _sequence(self, lines: list[str]) -> None:
-        """一串前後相接的字：值可能在同一行，也可能在下一行。"""
-        lines = [line for text in lines for line in text.splitlines() if line.strip()]
-        for index, line in enumerate(lines):
-            values, waiting = _labelled(line)
-            self.values |= values | {value for value in sensitive.find_passwords(visible(line).translate(HALF)) if len(value) >= SHORTEST}
-            if waiting and index + 1 < len(lines):
-                self.values |= _whole(lines[index + 1])
-        self.numbers |= {match.group(1) for match in NAMED_NUMBER.finditer(visible("\n".join(lines)).translate(HALF))}
-        self._patterns = None
+    def _learn(self, texts: list[str]) -> None:
+        """標籤和號碼不在同一段字。"""
+        for text in texts:
+            self.numbers |= _whole_number(text)
 
-    def _long(self, half: str) -> list[tuple[int, int]]:
-        """長數字的位置，加上先前記下來的號碼。"""
-        return _joined(_long_numbers(half) + [match.span() for match in self._found()[1].finditer(half)])
-
-    def _found(self) -> tuple[re.Pattern, re.Pattern]:
+    def _numbers(self, half: str) -> list[tuple[int, int]]:
+        """號碼的位置，加上先前記下來的。"""
         if self._patterns is None:
-            self._patterns = _any_of(self.values), _any_of(self.numbers)
-        return self._patterns
+            self._patterns = _any_of(frozenset(self.numbers)), re.compile("|".join(rf"^[ \t]*{re.escape(piece)}[ \t]*$" for piece in self.pieces) or r"(?!)", re.M)
+        return _joined(_long_numbers(half) + [match.span() for pattern in self._patterns for match in pattern.finditer(half)])
+
+    def _place(self, text: str, near: str, page: int | None) -> str:
+        """不顯示內容時寫的位置：同一頁的優先。"""
+        if near.startswith("\x1e") and "," in near:             # 只引用其中一段：從那一段所在的行找起
+            start = int(near[1:].split(",")[0])
+            text = text[text.rfind("\n", 0, start) + 1:]
+        keys = [key for key in map(_key, text.splitlines()) if key]
+        spots = [spot for key in keys for spot in self.places.get(key, [])]
+        spots = spots or [spot for key in keys for known, places in self.places.items() if key in known for spot in places]          # 引用的只是一行裡的一段
+        spot = next((spot for spot in spots if spot[0] == page), spots[0] if spots else None)
+        return "" if spot is None else spot[1] if spot[1].startswith(("規格", "圖片紀錄")) or spot[0] is None else f"第 {spot[0]} 頁{spot[1]}"
+
+    def _known(self, text: str) -> bool:
+        """這幾個字是不是檔案裡的內容。"""
+        if self._content is None:
+            self._content = "\n".join(self.places)
+        key = _key(text)
+        return len(key) > 2 and key in self._content
+
+    def _named(self, text: str) -> str:
+        """物件名稱有時就是內容（工具拿文字當名稱）：在檔案裡出現過的改寫第幾個物件；名稱裡有密碼類字樣的不顯示。照常引用時只換掉像密碼的。"""
+        def name(match) -> str:
+            inside = match.group(1)
+            if self.quiet and _secretive(inside):
+                return self.names.get(inside, "（名稱不顯示）")
+            hide = self.quiet or any(_looks_secret(word) for word in WORD.findall(inside.translate(HALF)))
+            return self.names[inside] if hide and inside in self.names and any(map(self._known, [inside, *re.findall(r"[A-Za-z0-9]{4,}", inside)])) else match.group()
+        return re.sub("「([^「」]+)」", name, text)
+
+    def _loose(self, text: str) -> str:
+        """訊息裡不在引文裡的字。不引用內容的時候，物件名稱是內容的換掉；漏網的英數字串與長一點的數字在檔案裡出現過也遮掉。"""
+        shown = "".join(self._mask(self._named(text)))
+        half = visible(shown).translate(HALF)
+        if _secret_words(half):
+            for start, end in reversed(_joined([match.span() for match in LOOSE_VALUE.finditer(half)] + [match.span(1) for match in LOOSE_WORD.finditer(half)])):
+                shown = shown if HIDDEN in shown[start:end] else shown[:start] + HIDDEN + shown[end:]
+        if not self.quiet:
+            return shown
+        return re.sub(r"(?<![A-Za-z0-9])(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{4,}(?![A-Za-z0-9])|(?<![\d.])\d{5,}(?![\d.])",
+                      lambda match: HIDDEN if self._known(match.group()) else match.group(), shown)
 
     def spans(self, text: str, long_numbers: bool = True) -> list[tuple[int, int, str]]:
         """要遮的地方 (起點, 終點, 換成什麼)；重疊的併成一塊。"""
-        half = text.translate(HALF)
+        half = sensitive.unescaped(text.translate(HALF))
         found = [(match.start(), match.end(), match.group()[:4] + "…" + HIDDEN) for _, rule in sensitive.KEYS + sensitive.MAYBE_KEYS for match in rule.finditer(half)]
-        found += [(match.start(), match.end(), HIDDEN) for match in self._found()[0].finditer(half)]
+        found += [(start, end, half[start:end].replace(" ", "").replace("\n", "")[:4] + "…" + HIDDEN) for start, end, _ in sensitive.find_split_keys(half)]
+        if self.values:
+            found += [(match.start(), match.end(), HIDDEN) for match in _any_of(frozenset(self.values)).finditer(half)]
         addresses = _in_addresses(half)
         found += [(start, end, HIDDEN) for start, end in addresses]
-        words = {**{value: HIDDEN for value in [*sensitive.find_passwords(half), *_labelled(half)[0]]},
+        words = {**{value: HIDDEN for value in sensitive.find_passwords(half)},
                  **{value: f"〔{label}〕" for label, values in sensitive.find_personal(half).items() for value in values}}
         for value, shown in words.items():
             start = half.find(value)
@@ -2954,7 +3404,7 @@ class Redactor:
                     found.append((start, start + len(value), shown))
                 start = half.find(value, start + len(value))
         if long_numbers:
-            found += [(start, end, HIDDEN_NUMBER) for start, end in self._long(half)]
+            found += [(start, end, HIDDEN_NUMBER) for start, end in self._numbers(half)]
         merged: list[tuple[int, int, str]] = []
         for start, end, shown in sorted(found, key=lambda span: (span[0], -span[1], span[2] == HIDDEN_NUMBER)):      # 同一塊時留說得出是什麼的那個
             if merged and start < merged[-1][1]:
@@ -2963,11 +3413,15 @@ class Redactor:
                 merged.append((start, end, shown))
         return merged
 
-    def _pieces(self, text: str, part: tuple[int, int] | None = None) -> list[str]:
-        """一個字一格，遮掉的地方整塊算一格，截短時才不會露出一半。part 是只要第幾到第幾個字；要不要遮還是看整段。"""
+    def _mask(self, text: str, part: tuple[int, int] | None = None, shapes: bool = False) -> list[str]:
+        """一個字一格，遮掉的地方整塊算一格，截短時才不會露出一半。part 是只要第幾到第幾個字；要不要遮還是看整段。shapes 是要不要看第 3 層。"""
         spot, last = (len(visible(text[:edge])) for edge in part or (0, len(text)))
         text, pieces = visible(text), []
-        for start, end, shown in self.spans(text):
+        spans = self.spans(text)
+        if shapes:
+            half = text.translate(HALF)
+            spans = sorted(spans + [(*match.span(), HIDDEN) for match in WORD.finditer(half) if _looks_secret(match.group()) and not any(start < match.end() and match.start() < end for start, end, _ in spans)])
+        for start, end, shown in spans:
             if end > spot and start < last:
                 pieces += [*text[spot:start], shown]
                 spot = end
@@ -2977,16 +3431,32 @@ class Redactor:
         """把一條訊息變成可以印出來的樣子。"""
         if isinstance(message, Shown):
             return message
-        out, spot = [], 0
-        for match in QUOTE.finditer(message):
-            out += [*self._pieces(message[spot:match.start()]), self._quoted(match.group(3), int(match.group(1)), match.group(2))]
+        quotes = list(QUOTE.finditer(message))
+        quiet = self.quiet or (not self.show_text and any(_secretive(match.group(3)) for match in quotes))
+        page = re.search(r"第 ([\d、]+)(?: 等 \d+)? 頁", message)
+        number = int(page.group(1)) if page and page.group(1).isdigit() else None
+        out, spot, told = [], 0, set()
+        for match in quotes:
+            limit, near, text, where, kind = match.groups()
+            out.append(self._loose(message[spot:match.start()]))
             spot = match.end()
-        return Shown("".join(out + self._pieces(message[spot:])))
+            place = where or self._place(text, near, number) or (page.group() if page else "")
+            if not quiet:
+                out.append(self._quoted(text, int(limit), near, kind))
+                if self.show_text and place and place not in told:          # 使用者要看引文：連位置一起給
+                    out.append(f"［{self._loose(' '.join(place.split()))}］")
+                    told.add(place)
+                continue
+            out.append("（同上）" if place and place in told else WITHHELD + (f"［{self._loose(' '.join(place.split()))}］" if place else ""))
+            told.add(place)
+        return Shown("".join(out) + self._loose(message[spot:]))
 
-    def _quoted(self, text: str, limit: int, near: str) -> str:
+    def _quoted(self, text: str, limit: int, near: str, kind: str) -> str:
         def tidy(source: str, part: tuple[int, int] | None = None) -> list[str]:
-            pieces = [" " if piece.isspace() else piece for piece in self._pieces(source, part)]
+            pieces = [" " if piece.isspace() else piece for piece in self._mask(source, part, shapes=kind != "markup" and not self.show_text)]
             return [piece for index, piece in enumerate(pieces) if piece != " " or (index and pieces[index - 1] != " ")]
+        if kind == "value":
+            return "".join(tidy(text)[:limit]).strip()
         if near.startswith("\x1e") and "," in near:
             return "「" + "".join(tidy(text, tuple(map(int, near[1:].split(","))))[:limit]).strip() + "」"
         pieces, start = tidy(text), 0
@@ -3001,26 +3471,28 @@ class Redactor:
         first, second = visible(first), visible(second)
         offset = len(os.path.commonprefix([first, second]))
         one, two = (quote_from(text, offset, limit) if offset > limit - 8 else quote(text, limit) for text in (first, second))
-        return one, two, self.clean(one) == self.clean(two)
+        return one, two, not self.quiet and self.clean(one) == self.clean(two)
 
     def without_secrets(self, text: str) -> tuple[str, list[str]]:
-        """拿掉要遮的值與長數字之後的字，以及裡面的長數字；抽出頁面數字之前先過這裡，才不會把電話拆成一段一段。"""
+        """拿掉要遮的值與號碼之後的字，以及裡面的號碼；抽出頁面數字之前先過這裡，才不會把電話拆成一段一段。"""
         text, kept, spot = visible(text), [], 0
         for start, end, _ in self.spans(text, long_numbers=False):
             kept += [text[spot:start], " \u2502 "]
             spot = end
         kept = "".join(kept) + text[spot:]
         half, rest, spot = kept.translate(HALF), [], 0
-        places = self._long(half)
+        places = self._numbers(half)
         for start, end in places:
             rest += [half[spot:start], " \u2502 "]
             spot = end
         return "".join(rest) + half[spot:], [half[start:end] for start, end in places]
 
 
-def report(errors: list[str], warnings: list[str], notes: list[str], closing: str) -> int:
-    """唯一把檢查結果印到畫面的地方；回傳結束代碼。"""
+def report(errors: list[str], warnings: list[str], notes: list[str], closing: str, notice: str | None = None) -> int:
+    """唯一把檢查結果印到畫面的地方；回傳結束代碼。notice 是這次為什麼不引用內容，印在最前面。"""
     redactor = Redactor()
+    if notice:
+        print(f"NOTE：{notice}")
     for kind, lines in (("ERROR", errors), ("WARN", warnings), ("NOTE", notes)):
         for line in lines:
             print(f"{kind}：{redactor.clean(line)}")
@@ -3029,7 +3501,7 @@ def report(errors: list[str], warnings: list[str], notes: list[str], closing: st
 
 
 def _yaml_reason(error) -> str:
-    """YAML 的錯誤：只取行號與原因。原因裡用引號括起來的多半是檔案內容（!QAZ2wsx 會被當成標籤），只留語法符號。"""
+    """YAML 的錯誤：只寫第幾行與原因。原因裡用引號括起來的多半是檔案內容（!QAZ2wsx 會被當成標籤），只留語法符號。"""
     problem = getattr(error, "problem", "") or "YAML 格式錯"
     if not all(re.fullmatch(r"<[a-z ]+>|\\?\W|\\\w", part) for part in re.findall(r"'(.*?)'", problem, re.S)) or '"' in problem:
         problem = re.sub(r"(['\"]).*\1", "（內容不顯示）", problem, flags=re.S)
@@ -3038,14 +3510,19 @@ def _yaml_reason(error) -> str:
 
 
 def show_path(path: object) -> str:
-    """檔案路徑：家目錄、檔名裡的電話這類一樣遮掉。"""
-    return Redactor().clean(str(path))
+    """檔案路徑或系統給的錯誤原因：家目錄、檔名裡的電話這類一樣遮掉；哪一層的名稱有密碼類字樣，那一層就不顯示。"""
+    parts = [WITHHELD if _secretive(part) else part for part in str(path).split("/")]
+    return Redactor().clean("/".join(parts))
 
 
 def fail(what: str, error: object = None, path: object = None) -> int:
     """讀不到檔案或規格：印原因，不印檔案內容。"""
-    reason = _yaml_reason(error) if getattr(error, "problem_mark", None) is not None else str(error or "")
-    print(what + Redactor().clean(reason) + (show_path(path) if path is not None else ""), file=sys.stderr)
+    if getattr(error, "problem_mark", None) is not None:
+        reason = _yaml_reason(error)                    # 沒有檔案內容；PyYAML 自己的說法裡有 token 這個字，不能當成密碼類字樣
+    else:
+        reason = str(error or "")
+        reason = Redactor().clean(reason) if QUOTE.search(reason) else show_path(reason)           # 已經用 quote() 引的由出口處理
+    print(what + reason + (show_path(path) if path is not None else ""), file=sys.stderr)
     return 2
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_MESSAGES_PY_F2BB7F801C
 
@@ -3068,6 +3545,7 @@ import zlib
 from chart_reader import CHART
 import deck_checks
 import guarded
+import messages
 from messages import page_list, quote
 from slide_reader import A, P, Page, attached_workbook, chart_space, placed_shapes
 
@@ -3115,7 +3593,7 @@ def _axis_range(space) -> list[str]:
         if (low is not None and min(values) < low) or (high is not None and max(values) > high and not stacked):
             found.append("圖表的數值軸範圍沒有包住全部的數值，有資料畫不出來或被切掉：改成自動，或把範圍放大。")
         elif low is not None and low > 0 and "bar" in plot.tag:
-            found.append(f"長條圖的數值軸從 {low:g} 開始，不是 0：長短差距會被放大，改成從 0 開始，或換成折線圖。")
+            found.append(f"長條圖的數值軸從 {messages.literal(f'{low:g}')} 開始，不是 0：長短差距會被放大，改成從 0 開始，或換成折線圖。")
     return found
 
 
@@ -3215,6 +3693,8 @@ def object_problems(presentation, pages: list[Page], spec: object) -> tuple[list
                                             ("broken", _workbook_broken(shape)), ("keynote", unreadable_in_keynote(shape))):
                             if wrong:
                                 found[name].append(page.number)
+                            if wrong and name == "broken":          # 裡面的資料沒辦法和圖表比對
+                                guarded.note(f"第 {page.number} 頁圖表「{shape.name}」附的試算表", zipfile.BadZipFile())
                         ranges += [f"第 {page.number} 頁{problem}" for problem in _axis_range(space)]
                         if space.find(f"{CHART}externalData") is not None and attached_workbook(shape) is None:
                             found["linked"].append(page.number)
@@ -3737,7 +4217,7 @@ def delivery_checks(data: object, slides: list) -> tuple[list[str], list[str]]:
             if not isinstance(pages, list) or not pages:
                 warnings.append(f"{label}{messages.quote(entry[field], 20)}還沒有任何一頁處理。")
             elif any(type(page) is not int or not 1 <= page <= total for page in pages):
-                errors.append(f"{name}的 pages {pages} 有不存在的頁碼（這份是 1 到 {total}）。")
+                errors.append(f"{name}的 pages {messages.literal(pages, name)} 有不存在的頁碼（這份是 1 到 {total}）。")
     if total >= 5 and not any(isinstance(slide, dict) and slide.get("key") is True for slide in slides):
         warnings.append("沒有任何一頁標 key: true：標出一到三個關鍵頁，版面上要看得出比其他頁重要。")
     return errors, warnings
@@ -4282,7 +4762,7 @@ import re
 # 前後不能接英數字的條件都寫明 A-Za-z0-9，不用 \w：\w 也包含中文，「電話0912…」「路徑/Users/…」就會漏掉。
 START = r"(?<![A-Za-z0-9])"
 KEYS = tuple((label, re.compile(pattern)) for label, pattern in (
-    ("私鑰", r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[A-Za-z0-9+/=\s:,-]{40,}"),
+    ("私鑰", r"-----BEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY(?:\s+BLOCK)?\s*-----[A-Za-z0-9+/=\s:,-]{40,}"),
     ("私鑰", r"PuTTY-User-Key-File-\d+:"),
     ("Anthropic 金鑰", START + r"sk-ant-[\w-]{20,}"),
     ("OpenAI 金鑰", r"(?<![A-Za-z0-9-])sk-(?!ant-)(?:proj-|svcacct-|admin-)?[\w-]{32,}"),
@@ -4313,6 +4793,13 @@ SECRET_NAME = r"(?:(?:api[_-]?key|token|secret|password|passwd|passcode|(?<![A-Z
 ASSIGNED = re.compile(r"(?i)" + SECRET_NAME + r"[\"'\]]*\s*(?:[=:：「『（(【→]|是|為|is\b)\s*[\"']?([!-~]{8,})")
 SPACED = re.compile(r"(?i)(?:" + SECRET_NAME + r"|bearer)\s+[\"']?([A-Za-z0-9_.~+/=$!@#%&*-]{10,})")
 IN_URL = re.compile(r"(?i)(?<![a-z0-9])[a-z][a-z0-9+.-]{0,20}://[^/\s:@\"']{0,200}:([^@\s/\"']{6,200})@")
+# JSON、YAML、環境變數檔與網址會把換行寫成 \\n 兩個字、把 / + = 寫成別的樣子（服務帳號的 private_key 就是這樣）。找金鑰前先換成空白，長度不變，位置才對得回去
+ESCAPED = re.compile(r"\\+(?:[nrt/]|u00[0-9a-fA-F]{2}|\r?\n)|%(?:0[aAdD]|20|2[bBfF]|3[dD])")
+# 程式裡的私鑰常寫成好幾段字串相接："-----BEGIN…" + "MIIE…"、括號裡一行一段、陣列再 join。只給私鑰用，其他金鑰不這樣寫
+STRING_JOINT = re.compile(r"\\*[\"'`](?:[\s+,.()&_\\`]|vb(?:CrLf|Lf|Cr|NewLine)|Chr\(1[03]\)|\[?(?:System\.)?Environment\]?(?:\.|::)NewLine|\n\s{0,20}\$?\w{1,30}\s{0,3}(?:[+.&]=|=\s{0,3}\$?\w{1,30}\s{0,3}[+.&])){0,60}[bfruBFRU]{0,2}[\"'`]")
+POWERSHELL_BREAK = re.compile(r"`[nr]")              # PowerShell 字串裡的換行寫成 `n
+# 網址路徑裡的 sk-…是頁面或檔案的代號，不是金鑰；?key=sk-… 才是
+ADDRESS_PATH = re.compile(r"(?i)(?:://|www\.|\.[a-z]{2,12}/)[^\s?#=\"'<>]*/$")
 SAMPLE_KEY = re.compile(r"(?i)your|example|sample|placeholder|dummy|x{4,}|\.\.\.")
 SAMPLE = re.compile(r"(?i)your|example|sample|placeholder|dummy|changeme|xxx|\.\.\.|environ|getenv|process\.env|<|\{\{|\$\{|\$\(|^\$[A-Z_]+|password|123456|abcdef")
 
@@ -4346,12 +4833,129 @@ def _is_real_key(label: str, value: str) -> bool:
         return False
     if value.startswith("sk-"):         # sk- 後面也可能是網址或檔名的英文字：真的金鑰大小寫與數字都有
         return all(re.search(pattern, value[3:]) for pattern in (r"[A-Z]", r"[a-z]", r"\d"))
-    return bool(re.search(r"\d", value))
+    return label == "AWS 金鑰" or bool(re.search(r"\d", value))         # AWS 的 20 碼剛好沒有數字的大約百分之四
+
+
+def unescaped(text: str) -> str:
+    """跳脫過的換行與符號換成空白（代表的字放最後一格），長度不變。"""
+    def plain(match) -> str:
+        code = re.search(r"(?:u00|%)([0-9a-fA-F]{2})$", match.group())
+        char = chr(int(code.group(1), 16)) if code else match.group()[-1] if match.group()[-1] == "/" else " "
+        return (char if char.isprintable() else " ").rjust(len(match.group()))
+    return ESCAPED.sub(plain, text) if "\\" in text or "%" in text else text
 
 
 def find_keys(text: str, rules=KEYS) -> list[tuple[str, str]]:
-    """文字裡每一把真的金鑰（種類, 原文）；前面有示範寫法不影響後面的。"""
-    return [(label, match.group()) for label, pattern in rules for match in pattern.finditer(text) if _is_real_key(label, match.group())]
+    """文字裡每一把真的金鑰（種類, 原文）；前面有示範寫法不影響後面的。被斷行、空白切開或跳脫過的也算，原文是接起來的樣子。"""
+    return [(label, value) for _, _, label, value in key_spans(text, rules)]
+
+
+def key_spans(text: str, rules=KEYS) -> list[tuple[int, int, str, str]]:
+    """每一把真的金鑰（起點, 終點, 種類, 原文）。"""
+    plain = unescaped(text)
+    joined = plain
+    if "-----BEGIN" in plain:
+        for joint in (POWERSHELL_BREAK, STRING_JOINT):
+            joined = joint.sub(lambda match: " " * len(match.group()), joined)
+    whole = [(*match.span(), label, match.group()) for label, pattern in rules for match in pattern.finditer(joined if label == "私鑰" else plain)
+             if _is_real_key(label, match.group()) and not _in_an_address(plain, match)]
+    labels = {label for label, _ in rules}
+    return whole + [(start, end, label, "".join(plain[start:end].split())) for start, end, label in find_split_keys(plain)
+                    if label in labels and not any(start < last and first < end for first, last, *_ in whole)]
+
+
+# 金鑰的開頭。貼在投影片上時常常自動換行，或被空白切成幾段；開頭本身被切開也認得
+KEY_STARTS = ("sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "AIza", "AQ.", "GOCSPX-", "ya29.", "AKIA", "ASIA", "xoxa-", "xoxb-", "xoxp-", "xoxo-", "xoxs-", "xoxr-", "hf_", "npm_",
+              "https://hooks.slack.com/services/", *(f"https://{host}/api/webhooks/" for host in ("discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com")), "SG.", "shpat_", "shpss_", "shpca_", "shppa_", "dop_v1_", "doo_v1_", "dor_v1_", "xai-", "gsk_", "sk_live_", "rk_live_", "sk_test_", "rk_test_", "ntn_", "secret_", "eyJ")
+KEY_START = re.compile(START + "(?:" + "|".join(r"\s{0,3}".join(map(re.escape, start)) for start in KEY_STARTS) + r")|(?:" + START + r"|(?<=/bot))\d(?:\s{0,3}\d){7,9}\s{0,3}:\s{0,3}A\s{0,3}A(?=[\w-]|\s)")         # 最後一種是 Telegram，網址裡前面緊接著 bot
+KEY_PIECES = re.compile(r"[A-Za-z0-9_.+/=:-]+(?:\s{1,8}[A-Za-z0-9_.+/=:-]+)*")
+LONGEST_KEY = 600
+
+
+MIXED = 0.4                  # 亂數裡相鄰兩個字大多換了種類（大寫、小寫、數字、符號），平均六成；英文字與 GridSearchCV 這種寫法只有三成
+HEXADECIMAL = {"Shopify 權杖", "DigitalOcean 權杖"}                 # 固定長度的十六進位：一般文字接不出來，不用再看上面那一項
+SLACK = re.compile(r"xox[abposr]-\d{6,}-(?:\d{6,}-)?([A-Za-z0-9]{10,})")
+
+
+def fixed_start(key: str) -> str:
+    """金鑰開頭的固定字樣（ghp_、AIza…）：看得出是哪一把，又不會露出內容。"""
+    return next((start for start in (*KEY_STARTS, "-----BEGIN", "PuTTY-", "https://") if key.startswith(start) and len(start) < 13), "開頭略")
+
+
+def first_letters(key: str) -> str:
+    """金鑰的前四個字；Telegram 的開頭是帳號數字，不寫。"""
+    return "開頭略" if key[:1].isdigit() else key[:4]
+
+
+def is_word(piece: str) -> bool:
+    """一般的英文字或數字，不像金鑰的其中一段。"""
+    return bool(re.fullmatch(r"[A-Z]?[a-z]{2,}|[A-Z]{3,}|\d+", piece.strip(".,-_=/+")))
+
+
+def _looks_random(body: str) -> bool:
+    kinds = ["d" if char.isdigit() else "u" if char.isupper() else "l" if char.islower() else "-" for char in body]
+    return sum(first != second for first, second in zip(kinds, kinds[1:])) >= (MIXED if len(body) > 24 else 0.34) * max(len(kinds) - 1, 1)       # 短的起伏大，標準放寬
+
+
+def _joined_key(pieces: list[str], start: str) -> str | None:
+    """接起來的字符合哪一家的格式；長度、字元與排列都要像，一般文字剛好接成那個長度不算。"""
+    joined = "".join(pieces)
+    for label, rule in KEYS + MAYBE_KEYS:
+        if not (rule.fullmatch(joined) and _is_real_key(label, joined)):
+            continue
+        if label == "聊天室 webhook":
+            return label if _looks_random(joined.rsplit("/", 1)[1]) else None
+        if label == "AWS 金鑰":              # 只有大寫與數字，剛好 20 碼：數字要夾在字母裡面，「AKIA KEYS HAVE 20 …」是分開的；ASIA 本身是英文字，要更像才算
+            if joined.isalpha():             # 剛好沒有數字：第一段就連著開頭往下寫才算，「AKIA ACCESS KEYS SECRET」不是
+                return label if start == "AKIA" and len(pieces[0]) > 7 else None
+            return label if sum(len(re.findall(r"(?<=[A-Z])(?=\d)|(?<=\d)(?=[A-Z])", piece)) for piece in pieces) >= (1 if start == "AKIA" or len(pieces[0]) > 4 else 2) else None
+        if start.startswith("xox"):
+            match = SLACK.fullmatch(joined)
+            return label if match and _looks_random(match.group(1)) else None
+        # JWT 要三段都對，格式本身就夠嚴格
+        return label if start == "eyJ" or label in HEXADECIMAL or _looks_random(joined[len(start):]) else None
+    return None
+
+
+def _in_an_address(text: str, match) -> bool:
+    """網址路徑裡的 sk-…；整段就是 /sk-… 的相對路徑，看後面是不是大半由英文字組成。"""
+    if not text.startswith("sk-", match.start()) or text[match.start() - 1:match.start()] != "/":
+        return False
+    before = text[max(match.start() - 300, 0):match.start()]
+    slug = text[match.start() + 3:].split(maxsplit=1)[0] if not before[:-1].strip() else ""
+    return bool(ADDRESS_PATH.search(before)) or sum(map(len, re.findall(r"[a-z]{4,}", slug))) > 0.4 * max(len(slug), 1)
+
+
+def find_split_keys(text: str) -> list[tuple[int, int, str]]:
+    """中間斷行或被空白切開的金鑰（起點, 終點, 種類）：從固定的開頭往後，一段一段接起來看是不是一把真的金鑰。"""
+    found, last = [], 0
+    starts = list(KEY_START.finditer(text))
+    for index, match in enumerate(starts):
+        if match.start() < last or _in_an_address(text, match):
+            continue
+        # 空白後面又是另一把金鑰的開頭，這一把就到那裡為止；JWT 自己有兩段 eyJ
+        limit = next((other.start() for other in starts[index + 1:index + 4] if text[other.start() - 1].isspace() and not (match.group() == other.group() == "eyJ")), len(text))
+        run = KEY_PIECES.match(text[match.start():min(match.start() + LONGEST_KEY, limit)])
+        if run and not match.group().startswith("https"):
+            run = re.match(r"[^/]+", run.group())           # 只有 webhook 裡有斜線；…/getMe 是網址的下一節
+        pieces = [(piece.group(), piece.end()) for piece in re.finditer(r"\S+", run.group())] if run else []
+        start = "".join(match.group().split())
+        if len(pieces) < 2 or not (start == "AKIA" or re.search(r"\d", run.group())):
+            continue
+        taken, best = [], None
+        for piece, stop in pieces:
+            if best and (is_word(piece) or (len(piece) < 3 and max(map(len, taken)) > 2)):          # 夠長了，後面接的是一般的字：到這裡為止
+                break
+            taken.append(piece)
+            label = _joined_key(taken, start) if sum(map(len, taken)) >= 16 else None
+            if label:
+                best = stop, label
+            elif best:
+                break
+        if best:
+            last = match.start() + best[0]
+            found.append((match.start(), last, best[1]))
+    return found
 
 
 def _is_password(value: str, scrambled: bool) -> bool:
@@ -4380,9 +4984,14 @@ def _personal_numbers(text: str, pattern, check=None) -> list[str]:
             if (check is None or check(match.group())) and not CODE_LABEL.search(text[max(match.start() - 8, 0):match.start()])]
 
 
+def _not_four_years(value: str) -> bool:
+    """1911 1949 1987 1996：四節都像年份的不是卡號。"""
+    return not all(group[0] in "12" for group in re.findall(r"\d{4}", value))
+
+
 def find_personal(text: str) -> dict[str, list[str]]:
     found = {"身分證字號": _personal_numbers(text, TAIWAN_ID, _valid_taiwan_id), "手機號碼": _personal_numbers(text, MOBILE),
-             "電話號碼": _personal_numbers(text, LANDLINE), "信用卡號": _personal_numbers(text, CARD),
+             "電話號碼": _personal_numbers(text, LANDLINE), "信用卡號": _personal_numbers(text, CARD, _not_four_years),
              "電子郵件": EMAIL.findall(text), "內部網址": [match.group() for match in INTERNAL.finditer(text)],
              "本機資料夾路徑": [match.group() for match in HOME.finditer(text) if not SAMPLE_USER.search(match.group(1) or match.group(2))]}
     return {label: values for label, values in found.items() if values}
@@ -4454,6 +5063,7 @@ def _normal(text: object) -> str:
     text = DATE.sub(lambda match: "-".join(str(int(part)) for part in match.groups()), text)
     text = ARROWS.sub(" ", text)
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    text = re.sub(r"(?<=\d)\s+[-‐‑–—−~～]\s+(?=\.?\d)", "-", text)          # 2024 - 2026 是範圍，不是負的 2026
     text = re.sub(r"[-‐‑–—−~～]\s*(?=\.?\d)", "-", text)
     text = re.sub(r"(?<=\d)\s*[x*]\s*(?=\d)", "×", text)
     text = re.sub(r"(?<=\d)\^(?=(?:st|nd|rd|th)\b)|(?<=[\u3400-\u9fff」』）)。，])\^(?=\d)", "", text)      # 21ˢᵗ 的字尾、中文後面的註腳編號
@@ -4693,9 +5303,9 @@ def _chart_warnings(page: Page, checks: list[dict], known: str) -> list[str]:
     odd = list(dict.fromkeys(odd))
     if not odd:
         return []
-    values = "、".join(odd[:6]) + (f" 等 {len(odd)} 個" if len(odd) > 6 else "")
+    values = "、".join(messages.literal(value) for value in odd[:6]) + (f" 等 {len(odd)} 個" if len(odd) > 6 else "")
     if records:
-        return [f"第 {page.number} 頁圖表的數值 {values} 不在這頁 kind: data 的核對紀錄裡（紀錄列了 {'、'.join(list(listed_here.values())[:6])}）：圖表改過就重新核對，或把其餘數值也寫進 item。"]
+        return [f"第 {page.number} 頁圖表的數值 {values} 不在這頁 kind: data 的核對紀錄裡（紀錄列了 {'、'.join(messages.literal(value, f'規格第 {page.number} 頁的 content_checks') for value in list(listed_here.values())[:6])}）：圖表改過就重新核對，或把其餘數值也寫進 item。"]
     return [f"第 {page.number} 頁圖表的數值 {values} 沒有核對紀錄：回到來源逐一對過，在 content_checks 記一筆 kind: data。"]
 
 
@@ -4770,7 +5380,7 @@ def content_warnings(presentation, pages: list[Page], spec: object, redactor: Re
             rest, long_numbers = redactor.without_secrets("\n".join(balance.unplanned))         # 電話、證號與密碼由 leak_checks 說
             unknown = {value: _grouped(written) for value, written in _numbers(rest).items() if value not in verified}
             digits = re.sub(r"\D", "", "\n".join(known).translate(HALF))
-            unknown |= {value: messages.HIDDEN_NUMBER for written in long_numbers if (value := re.sub(r"\D", "", written)) not in digits}
+            unknown |= {value: written for written in long_numbers if (value := re.sub(r"\D", "", written)) not in digits}
             if unknown:
                 extra[page.number] = unknown
             warnings += _chart_warnings(page, here, "\n".join(known))
@@ -4785,7 +5395,7 @@ def content_warnings(presentation, pages: list[Page], spec: object, redactor: Re
     for number, numbers in extra.items():     # 每頁都有的是頁尾（日期、班級），不是這頁的內容
         left = [written for value, written in numbers.items() if not (counted[value] >= 3 and counted[value] * 2 > len(pages))]
         if left:
-            warnings.append(f"第 {number} 頁有規格沒有的數字 {'、'.join(left[:6])}：visible_text、這頁的 content_checks 與引用的來源都找不到，等於沒核對過。改回規格的數字，或補進規格並寫核對紀錄。")
+            warnings.append(f"第 {number} 頁有規格沒有的數字 {'、'.join(messages.literal(written) for written in left[:6])}：visible_text、這頁的 content_checks 與引用的來源都找不到，等於沒核對過。改回規格的數字，或補進規格並寫核對紀錄。")
     return warnings
 
 
@@ -5097,11 +5707,26 @@ def picture_and_slide_warnings(presentation) -> list[str]:
     return found
 
 
-def review(presentation, text_context, spec: object = None, archive=None) -> tuple[list[str], list[str], list[str], Redactor]:
+def elsewhere(presentation, archive) -> list[tuple[str, str]]:
+    """頁面與備註以外寫得到字的地方（字, 位置）：替代文字、連結、註解、檔案資訊。只用來看有沒有密碼類字樣。"""
+    found = []
+    for number, slide in enumerate(presentation.slides, 1):
+        with guarded.item(f"第 {number} 頁的替代文字"):
+            found += [(text, f"第 {number} 頁的替代文字或連結") for text in leak_checks._attributes(slide._element) + leak_checks._links(slide.part)]
+    for name in archive.namelist() if archive is not None else ():
+        if name.startswith(("ppt/comments", "docProps/", "ppt/diagrams/data")) and name.endswith(".xml"):
+            found.append((re.sub(r"<[^>]*>", "\n", archive.read(name).decode("utf-8", "replace")), "註解" if "comment" in name else "檔案資訊" if name.startswith("docProps/") else "SmartArt"))
+        elif name.startswith("ppt/embeddings/"):
+            found += [(text, f"內嵌檔案「{name.rsplit('/', 1)[-1]}」") for text in leak_checks.attached_texts(archive.read(name))]
+    return found
+
+
+def review(presentation, text_context, spec: object = None, archive=None, show_text: bool = False) -> tuple[list[str], list[str], list[str], Redactor]:
     """check_pptx.py 的入口，回傳 (錯誤, 提醒, 說明, 遮罩)；訊息還沒遮，要經過 Redactor.clean() 才能看。
     spec 沒給時，跳過要對照規格的項目。"""
     pages = slide_reader.read_pages(presentation, text_context)
-    redactor = Redactor(pages, [slide_reader.all_text(notes._element) for slide in presentation.slides if (notes := slide_reader.notes_of(slide)) is not None], spec)
+    redactor = Redactor(pages, [(number, slide_reader.all_text(notes._element)) for number, slide in enumerate(presentation.slides, 1) if (notes := slide_reader.notes_of(slide)) is not None], spec,
+                        elsewhere(presentation, archive), show_text)
     slides = spec.get("slides") if isinstance(spec, dict) else spec
     slides = slides if isinstance(slides, list) else []
     width, height = (presentation.slide_width or 12192000) / EMU, (presentation.slide_height or 6858000) / EMU
@@ -6036,6 +6661,7 @@ def validate(data: object) -> tuple[list[str], list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--spec", type=Path, required=True)
+    parser.add_argument("--show-text", action="store_true", help=messages.SHOW_TEXT_HELP)
     parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）與範本沒換掉的「【填入】…」文字")
     args = parser.parse_args()
     try:
@@ -6050,8 +6676,8 @@ def main() -> int:
         warnings += content_warnings + delivery_warnings
     closing = ("CORE INVALID" if errors else "CORE VALID（含內容核對紀錄）；仍須渲染並逐頁驗收。" if args.final
                else "CORE VALID；仍須渲染並逐頁驗收，交付前再跑 --final。")
-    redactor = messages.Redactor(spec=data)
-    return messages.report([redactor.clean(error) for error in errors], [redactor.clean(warning) for warning in warnings], [], closing)
+    redactor = messages.Redactor(spec=data, show_text=args.show_text)
+    return messages.report([redactor.clean(error) for error in errors], [redactor.clean(warning) for warning in warnings], [], closing, redactor.notice())
 
 
 if __name__ == "__main__":
@@ -6659,6 +7285,55 @@ class CheckPptxTests(unittest.TestCase):
                 self.assertTrue(any(words in line for line in check_pptx.check(self.rewritten(path, change), None, None)[level]))
         self.assertEqual(check_pptx.check(path, None, None)[0], [])
 
+    def test_notes_font_is_one_line_and_never_blocks(self):
+        # 驗收：備註的中文字型只寫在西文字型，原本一個字都不說。備註不投影，所以整份只提醒一行
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        for index in range(3):
+            frame = deck.slides.add_slide(deck.slide_layouts[6]).notes_slide.notes_text_frame
+            frame.text = "講稿內容"
+            if index < 2:
+                frame.paragraphs[0].runs[0].font.name = "Microsoft JhengHei"
+        path = self.base / "notes.pptx"
+        save(deck, path)
+        code, text = self.run_check(path)
+        lines = [line for line in text.splitlines() if "講者備註把中文字型" in line]
+        self.assertEqual((code, len(lines)), (0, 1), text)
+        self.assertTrue(lines[0].startswith("WARN：第 1、2 頁的講者備註把中文字型「Microsoft JhengHei」只寫在西文字型（共 2 處）"), lines)
+        self.assertIn("PPTX CHECKED", text)
+        from pptx.oxml.ns import qn
+        for slide in list(deck.slides)[:2]:
+            fonts = slide.notes_slide.notes_text_frame.paragraphs[0].runs[0]._r.rPr
+            fonts.append(fonts.makeelement(qn("a:ea"), {"typeface": "Microsoft JhengHei"}))
+        save(deck, path)
+        self.assertNotIn("講者備註把中文字型", self.run_check(path)[1])
+
+    def test_damaged_attachment_is_not_a_pass(self):
+        # 驗收：內嵌的 Excel 附件損壞時直接跳過、回 0；裡面有沒有金鑰根本不知道
+        import openpyxl
+        from pptx.enum.shapes import PROG_ID
+        book = io.BytesIO()
+        openpyxl.Workbook().save(book)
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_ole_object(io.BytesIO(book.getvalue()), PROG_ID.XLSX, Inches(1), Inches(2))
+        path = self.base / "ole.pptx"
+        save(deck, path)
+        self.assertEqual(self.run_check(path)[0], 0)
+
+        def half_a_sheet(content):          # 外面的 ZIP 完整，裡面的工作表只剩前半段
+            target = io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(content)) as source, zipfile.ZipFile(target, "w") as copy:
+                for name in source.namelist():
+                    data = source.read(name)
+                    copy.writestr(name, data[:len(data) // 2] if name.endswith("sheet1.xml") else data)
+            return target.getvalue()
+        for change in (lambda content: content[:len(content) // 2], lambda content: b"garbage" * 99, half_a_sheet):
+            broken = self.rewritten(path, lambda part, content, change=change: change(content) if part.startswith("ppt/embeddings/") else content)
+            code, text = self.run_check(broken)
+            self.assertEqual(code, 3, text)
+            self.assertRegex(text, r"試算表「[^」]+\.xlsx」沒有查完")
+
     def test_missing_parts_mean_not_finished(self):
         # 驗收：備註頁、影片、內嵌的檔案、圖表的填滿圖不見時，不可以印 CHECKED、回 0；印表機設定與標記不影響檢查
         path = self.chart_deck("Microsoft JhengHei", "Microsoft JhengHei")
@@ -6717,6 +7392,70 @@ class CheckPptxTests(unittest.TestCase):
                 self.run_check(broken)                       # 超過 120 秒就算失敗
                 sizes = [size for item in check_pptx.slide_reader.read_pages(Presentation(str(broken)), check_pptx.TextContext)[0].items for size, *_ in item.sizes]
                 self.assertLessEqual(max(sizes), 4000)       # PowerPoint 字級的上限
+
+    def test_one_secret_word_stops_all_quoting_until_asked(self):
+        # 密碼兩個字在另一頁：訊息都只寫位置，第一行說明原因；--show-text 才引用
+        value, far = "butter" + "cup", "第二組先發平板"
+        from pptx.util import Pt
+        deck = Presentation()
+        for page, words in enumerate(([far, value], ["各教室密碼"]), 1):
+            slide = deck.slides.add_slide(deck.slide_layouts[6])
+            for row, text in enumerate(words):
+                box = slide.shapes.add_textbox(Inches(1), Inches(1 + row), Inches(6), Inches(.6))
+                box.text_frame.text = text
+                box.text_frame.paragraphs[0].runs[0].font.size = Pt(9)
+        path = self.base / "quiet.pptx"
+        save(deck, path)
+        _, text = self.run_check(path)
+        self.assertTrue(text.startswith("NOTE：這份檔案有密碼類字樣（第 2 頁「"), text[:200])
+        self.assertIn("（不顯示內容）［第 1 頁「", text)
+        self.assertNotIn(value, text)
+        self.assertNotIn(far, text)
+        _, asked = self.run_check(path, "--show-text")
+        self.assertIn(value, asked)
+        self.assertNotIn("不顯示內容", asked)
+
+    def test_word_only_in_the_image_record(self):
+        # 簡報與規格都沒有字樣，圖片紀錄寫了：訊息也不引用
+        from pptx.util import Pt
+        words = "第二組先發平板"
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        box = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(.6))
+        box.text_frame.text = words
+        box.text_frame.paragraphs[0].runs[0].font.size = Pt(9)
+        path, record = self.base / "record.pptx", self.base / "assets.yaml"
+        save(deck, path)
+        for note, quoted in (("自己拍的", True), ("教室密碼表截圖", False)):
+            record.write_text(f"commercial_use: false\nimages:\n  - {{file: a.png, pages: [1], source: user_provided, license_note: {note}}}\n", encoding="utf-8")
+            _, text = self.run_check(path, "--assets", record)
+            self.assertEqual(words in text, quoted, text)
+            self.assertEqual("圖片紀錄 images 第 1 項" in text, not quoted, text)
+
+    def test_chart_values_and_object_names_are_content_too(self):
+        # 圖表標題寫 OTP、值在長條上；另一個物件的名稱就是它的文字：訊息裡都不可以出現
+        from pptx.chart.data import CategoryChartData
+        from pptx.enum.chart import XL_CHART_TYPE
+        from pptx.util import Pt
+        number, word = "739" + "104", "butter" + "cup"
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        data = CategoryChartData()
+        data.categories = ("甲", "乙")
+        data.add_series("OTP", (3, int(number)))
+        slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1), Inches(2), Inches(6), Inches(4), data)
+        box = slide.shapes.add_textbox(Inches(8), Inches(2), Inches(.4), Inches(.5))
+        box.name, box.text_frame.text = word, word
+        box.text_frame.paragraphs[0].runs[0].font.size = Pt(9)
+        path, spec = self.base / "chart.pptx", self.base / "chart.yaml"
+        save(deck, path)
+        spec.write_text("slides:\n  - page: 1\n    visible_text: {title: 各班件數}\n", encoding="utf-8")
+        _, text = self.run_check(path, "--spec", spec)
+        self.assertIn("圖表的數值 （不顯示內容）［第 1 頁「", text)
+        self.assertIn("第 2 個物件", text)
+        self.assertNotIn(number, text)
+        self.assertNotIn(word, text)
 
     def test_broken_relations_never_stop_the_check(self):
         # 驗收 #1：每一條關聯輪流改成連到外部、指到不存在的檔，整支不可以當掉，原本查得到的錯誤也要還在
@@ -7226,6 +7965,384 @@ class NoBytecodeTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_CHECK_PPTX_PY_47C5E56672
+
+# soil-general-deck/tests/test_masking.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_masking.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_masking.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_MASKING_PY_40CE619E46'
+"""訊息裡哪些要遮、哪些要照常顯示。這兩張表是先寫好期望才改程式的；要改規則就先改表。
+
+假的號碼、驗證碼與金鑰都拆開寫，提交前的掃描才不會誤認成真的。
+"""
+from pathlib import Path
+import re
+import sys
+import time
+import types
+import unicodedata
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import messages  # noqa: E402
+
+CODE, LONG_CODE = "482" + "913", "7391" + "0482"
+MOBILE, CARD, COMPANY, CITIZEN, PASSPORT = "0912" + "345" + "678", "4539" + "1488" + "0343" + "6467", "1234" + "5675", "A135" + "792" + "468", "312" + "345" + "678"
+ANTHROPIC = "sk-ant-" + "api03-Zx9Kq2Wm7Rt4Yp1Lc8Vb"
+OPENAI, OLD_OPENAI = "sk-proj-" + "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE", "sk-" + "Tq8Lm2Xw9Bn4Rk7Vz1Hc6Yd3Gf5Js0Pa8Qe2Wt4Ur6"
+GITHUB, FINE_GRAINED = "ghp_" + "a8Kd92LmQz71XcVb63NnRt05YuIoPw4eGh7J", "github_pat_" + "11ABCDEFG0aZ9xY8wV7uT6sR5qP4oN3mL2kJ1iH0gF9eD8cB7a"
+GOOGLE, AMAZON = "AIza" + "SyB9xK2mQ7rT4wL1pZ8vC3nD6fG5hJ0sA2k", "AKIA" + "Q3ZB7XKLM9PT2WRV"
+TOKEN = "eyJ" + "hbGciOiJIUzI1NiJ9.eyJ" + "zdWIiOiIxMjM0NTY3In0.dQw4w9WgXcQ7rT4wL1pZ8vC3nD6"
+SLACK, FACE, GROQ = "xoxb-" + "2847562847-Kd92LmQz71Xc8Vb", "hf_" + "Qw7Er9Ty2Ui4Op6As8Df1Gh3Jk5Lz7Xc", "gsk_" + "Wm4Kd8Xz2Qv6Tb1Np9Rj3Lf7Hs5Yc0Gu4Ae8Io2Mk6Bw1Zt9Vx"
+
+
+def cut(text: str, mark: str, *spots: int) -> str:
+    """在第幾個字後面插進 mark；沒有給位置就每個字後面都插。"""
+    spots = spots or range(1, len(text))
+    return "".join(char + (mark if index in spots else "") for index, char in enumerate(text, 1))
+
+
+HIDE = (          # (整段字, 不可以露出來的值)
+    # 驗證碼
+    (f"驗證碼：{CODE}", CODE), (f"驗證碼 {CODE}", CODE), (f"驗證碼{CODE}", CODE), (f"驗　證　碼：{CODE}", CODE), (f"您的驗證碼為 {cut(CODE, ' ', 4)}", CODE), (f"驗證碼是「{cut(CODE, ' ', 3)}」", CODE),
+    (f"驗證碼（5 分鐘內有效）：{CODE}，請勿告訴他人", CODE), (f"認證碼：{LONG_CODE[:4]}", LONG_CODE[:4]), (f"認證碼: {LONG_CODE}", LONG_CODE), (f"動態密碼 {CODE}", CODE), (f"動態碼：{CODE}", CODE),
+    (f"一次性密碼：{CODE}", CODE), (f"一次性密碼 {cut(CODE, '-', 3)}", CODE), (f"OTP {CODE}", CODE), (f"OTP: {LONG_CODE[:4]}", LONG_CODE[:4]), (f"otp={CODE}", CODE), (f"OTP code: {cut(CODE, ' ', 3)}", CODE),
+    (f"PIN {LONG_CODE[:4]}", LONG_CODE[:4]), (f"PIN 碼：{CODE}", CODE), (f"verification code {CODE}", CODE), (f"Verification Code: {cut(LONG_CODE, '-', 4)}", LONG_CODE), (f"Your security code is {CODE}", CODE),
+    (f"安全碼：{CODE[:3]}", CODE[:3]), (f"CVV {CODE[:3]}", CODE[:3]), (f"CVC: {LONG_CODE[:4]}", LONG_CODE[:4]), (f"背面安全碼 {cut(CODE[:3], ' ')}", CODE[:3]), (f"簡訊驗證碼\n{CODE}", CODE), (f"OTP\n\n{CODE}", CODE),
+    (f"{CODE} 是您的驗證碼", CODE), (f"{CODE} is your verification code", CODE), ("驗證碼：" + "A7K" + "9Q2", "A7K" + "9Q2"), (f"驗證碼{CODE.translate({48 + n: 0xFF10 + n for n in range(10)})}", CODE),
+    # 被斷行或空白切開的金鑰
+    (f"key {cut(ANTHROPIC, chr(10), 20)}", ANTHROPIC), (f"key {cut(ANTHROPIC, chr(10), 7)}", ANTHROPIC), (f"金鑰：{cut(OPENAI, ' ', 18, 29)}", OPENAI), (cut(OLD_OPENAI, "\n", 15, 30), OLD_OPENAI),
+    (cut(GITHUB, "\n", 22), GITHUB), (f"token {cut(GITHUB, ' ', 12, 25)} 不要外流", GITHUB), (cut(FINE_GRAINED, "\n", 30), FINE_GRAINED), (cut(GOOGLE, "\n", 21), GOOGLE), (cut(GOOGLE, "  ", 10, 20, 30), GOOGLE),
+    (cut(AMAZON, " ", 4, 8, 12, 16), AMAZON), (f"存取金鑰\n{cut(AMAZON, chr(10), 11)}", AMAZON), (cut(TOKEN, "\n", 25, 50), TOKEN), (cut(TOKEN, " ", 30), TOKEN), (cut(SLACK, "\n", 14), SLACK), (cut(FACE, "\n", 18), FACE),
+    (cut(GROQ, "\n", 20, 40), GROQ), (cut(GOOGLE, " "), GOOGLE),
+    # 中間塞怪符號、前面寫明是什麼
+    (f"電話 {cut(MOBILE, '!')}", MOBILE), (f"手機：{cut(MOBILE, '#')}", MOBILE), (f"卡號 {cut(CARD, '?')}", CARD), (f"統編 {cut(COMPANY, '!')}", COMPANY), (f"統一編號：{cut(COMPANY, '!', 4)}", COMPANY),
+    (f"統編 {cut(COMPANY, '★', 4)}", COMPANY), (f"統編：{cut(COMPANY, '^', 2, 4, 6)}", COMPANY), (f"身分證 {cut(CITIZEN, '!')}", CITIZEN), (f"身分證字號：{cut(CITIZEN, '★', 4, 7)}", CITIZEN), (f"護照號碼 {cut(PASSPORT, '^')}", PASSPORT),
+    (f"聯絡電話\n{cut(MOBILE, '$')}", MOBILE), (f"卡號 {cut(CARD, '_')}", CARD),
+    # 沒有寫是什麼，還原後像手機或通過卡號檢查碼
+    (cut(MOBILE, "!"), MOBILE), (f"找我 {cut(MOBILE, '★')} 謝謝", MOBILE), (cut(MOBILE, "、"), MOBILE), (cut(MOBILE, "&", 2, 6), MOBILE), (cut(CARD, "!"), CARD), (cut(CARD, "=", 4, 8, 12), CARD), (cut(CARD, "、", 4, 8, 12), CARD),
+    (cut("886" + MOBILE[1:], "%"), MOBILE[1:]),
+)
+
+SHOW = (
+    # 年份與日期
+    "2024-2026", "1911 1949 1987 1996", "1996-1911-1949-1987", "2024–2026 年", "2021、2022、2023、2024", "2023 2024 2025", "民國 113-115 年", "1895–1945", "2023/2024/2025", "2026/12/28", "12/28–12/31", "09/01–09/30", "12/28/2026",
+    "2026-12-28 09:30", "115/12/28", "2026 年 12 月 28 日", "上課 09:10–10:00、10:10–11:00", "2026/12/28–2027/01/03", "108、109、110 學年度",
+    # 金額、頁碼、百分比
+    "NT$1,234,567", "1234567 元", "$3,500,000", "淨利 -1,234,567", "(1,234,567)", "1,234,567.89 元", "人口 23,400,000 人", "第 1001–1050 頁", "p. 12–18", "第 3、5、7、9、11、13、15 頁", "100–200 頁",
+    "12.5%、25%、37.5%、50%", "98.76%", "合格率 85% → 92%",
+    # 題號與數列
+    "1 2 3 4 5 6 7 8 9 10", "第 1、2、3、4、5、6、7 題", "1-1、1-2、1-3、2-1", "10 20 30 40 50", "100 200 300 400", "09、10、11、12、13", "1000、2000、3000、4000", "圓周率 3.14159265", "9 × 8 = 72",
+    # 版本號與課綱代碼
+    "v1.2.3", "Chrome 138.0.7204.101", "Python 3.12.4", "macOS 14.6.1", "1.0.0-beta.2", "A-IV-1", "N-7-1、N-7-2、N-7-3", "S-9-12", "數-J-A1", "n-IV-4", "108 課綱",
+    # 程式碼教學
+    "import sklearn", "from sk-learn", "skill_score = 100", "card_number = input()", 
+    # 提到驗證碼、金鑰，但沒有寫出來
+    "eyJ 開頭的是 JWT", "AKIA 開頭共 20 碼", "ghp_ 後面接 36 個字元",
+    "sk- followed by 48 random characters such as letters and Digits",
+)
+
+# 第二批：第一批改好之後才寫的例子，專挑規則的邊界
+HIDE_EDGES = (
+    (f"【銀行】您的OTP為{CODE}，5分鐘內有效", CODE), (f"驗證碼:{CODE}(5分鐘內有效)", CODE), (f"驗證碼 {CODE} 時效 5 分鐘", CODE), (f"驗證碼 {CODE[:4]} 時效 5 分鐘", CODE[:4]), (f"驗證碼 {CODE[:4]} 5 分鐘內有效", CODE[:4]),
+    (f"驗證碼 {CODE} 張老師", CODE), (f"簡訊密碼：{CODE}", CODE), (f"pin code {LONG_CODE[:4]}", LONG_CODE[:4]), (f"PIN: {cut(LONG_CODE[:4], ' ')}", LONG_CODE[:4]), (f"CVV/CVC {CODE[:3]}", CODE[:3]), (f"安全碼(CVV)：{CODE[:3]}", CODE[:3]),
+    (f"驗證碼\n\n\n{cut(CODE, ' ', 4)}", CODE), (f"verification_code = {CODE}", CODE), (f"驗證碼｜{CODE}", CODE), (f"驗證碼：G-{CODE}", CODE), (f"驗證碼：{cut(CODE, ' ')}", CODE),
+    (cut(GOOGLE, "\u3000", 18), GOOGLE), (cut(GOOGLE, "\u00a0", 18), GOOGLE), (f"金鑰如下：\n{cut(GITHUB, chr(10), 10, 20, 30)}\n請妥善保管", GITHUB), (cut(OPENAI, " "), OPENAI),
+    (f"Phone: {cut(MOBILE, '#')}", MOBILE), ("統編：１２３４★５６" + "７５", COMPANY), (f"統編 {cut(COMPANY, '、')}", COMPANY), (cut(MOBILE, "😀"), MOBILE), (cut(MOBILE, " ! "), MOBILE), (f"1. {cut(MOBILE, '!')}", MOBILE),
+    ('password = hash("Kx92' + 'mmP1")', "Kx92" + "mmP1"), ('if password == "hunter' + '22":', "hunter" + "22"), ("Wi-Fi (password)\nTiger" + "2026", "Tiger" + "2026"),
+    ("02 2024 " + "2026", "0220242026"), ("電話 2024-" + "2026", "20242026"), ("統編 12.34." + "56.75", COMPANY), ("+886 2 2712 " + "3456", "88622712" + "3456"), ("123 456 " + "789", "123456" + "789"),
+    (f"統編 {cut(COMPANY, '_!', 4)}", COMPANY),
+    ("09-12 34-56 " + "78", "0912" + "345678"), ("電話 27-12 34-" + "56", "2712" + "3456"),
+)
+SHOW_EDGES = (
+    "3.1、3.2、3.3、3.4 節", "圖 1-1 ~ 圖 1-12", "8:00–17:30", "09:10–10:00、10 分", "週一 08:10–09:00、週三 10:10–11:00", "1/2、1/3、1/4", "1,2,3,4,5,6,7,8,9", "x = [1,2,3,4,5,6,7,8]", "2 4 8 16 32 64 128", "成績 85 92 78 88 90 75",
+    "rgb(255,255,255)", "1920×1080", "Windows 10.0.19045.5131", "緯度 25.0330、經度 121.5654",
+    "12/31~1/3", "2026/2027 學年", "1990-2000-2010", "p. 1234–1240", "from sklearn.linear_model import LogisticRegression", 
+    "hf_hub_download 下載模型", "電話費 1,234 元", "1. 甲 2. 乙 3. 丙 4. 丁",
+    "3-1 3-2 3-3 3-4", "113-1 113-2 114-1", "1~10 11~20 21~30", "1895–1945 1945–1987", "1. 12 2. 34 3. 56 4. 78", "(1) 23 (2) 34 (3) 45", "1/2 3/4 5/6 7/8", "100/200/300", "98.5 / 97.2 / 96.1", "0.125 0.250 0.375", "25.0330 121.5654",
+    "12+34+56+78", "1920*1080", "A4 210*297",
+)
+
+# 有密碼類字樣的句子：不管是不是真的寫了值，整段都不引用，只給位置。這是刻意的，不要為了哪一句開例外；要說的話寫得再清楚，也猜不準下一種寫法
+BY_WORD = (
+    "驗證碼每天最多 1000 次", "驗證碼有效時間 10 分鐘", "驗證碼共 6 位數", "驗證碼 60 秒後失效", "驗證碼 2026/12/28 更新", "驗證碼 2026 年改版", "驗證碼 1000 組", "請輸入 6 位數驗證碼", "安全碼在卡片背面，共 3 碼",
+    "while password != saved:\n    password = ask()", "verification_code = generate_code()", "user.login(name, password)\nresult = user.profile()",
+    "token_count = 4096", "token = get_token(user)", "print(password)\nprint(username)", 'password = input("請輸入密碼")',
+    "otp_length = 6", "let otp = generateOtp(6)", "if password == saved_password:", "def login(username, password):\n    return check(username)",
+    "OTP 2026 年上線",
+    "Erlang/OTP 26.2.1", 'API_KEY = os.environ["API_KEY"]', "AIza 開頭的金鑰是 Google 的",
+)
+# 驗收與後來想到的寫法：句型怎麼變都一樣
+HIDE_PHRASES = tuple((phrase.replace("#", value), value) for value, phrases in (
+    (CODE, ("驗證碼如下：#", "驗證碼 6 碼：#", "驗證碼請輸入 #", "驗證碼，#", "驗證碼寄到信箱了：#", "驗證碼已傳送到手機：#", "本次登入請用這組驗證碼（勿外流）\n\n#", "認證碼就是#喔", "Your code to verify the token is #", "# 這組是驗證碼")),
+    (CODE[:3], ("安全碼\n#", "卡片安全碼（背面三碼）：#", "CVV 在背面，是 #")),
+    ("butter" + "cup", ("Wi-Fi 密碼 #", "密碼設為 #", "密碼改成：#", "密碼統一為#", "密碼還是老樣子，#", "通關口令 #", "password changed to #", "credentials: guest / #", "client secret #")),
+) for phrase in phrases)
+
+
+def squeeze(text: str) -> str:
+    """只留英數字，全形、上標也換成一般寫法：用什麼符號隔開都不影響比對。"""
+    return re.sub(r"[^A-Za-z0-9]", "", "".join(str(unicodedata.digit(char, None) if unicodedata.digit(char, None) is not None else unicodedata.normalize("NFKC", char)) for char in text))
+
+
+def leaked(printed: str, value: str) -> list[str]:
+    """值裡連續 4 個字（3 碼的安全碼就 3 個）有沒有露出來。金鑰開頭的固定字樣可以顯示，看得出是哪一種。"""
+    value = squeeze(value)
+    start = 4 if len(value) > 16 and not value.isdigit() else 0
+    size = min(len(value), 4 if len(value) <= 8 else 5)
+    return [value[index:index + size] for index in range(start, len(value) - size + 1) if value[index:index + size] in squeeze(printed)]
+
+
+# 第 2 層：出現就整份不引用的字樣，與長得像但不算的
+WORDS = ("Pass code: 1", "pass word", "p/w: a", "PW a", "dbpwd=a", "DB_PASS=a", "Wi-Fi key: a", "WPA2 PSK", "SSID a", "暗號是", "暗碼", "解鎖碼", "啟用碼", "授權碼", "通關密語", "登錄碼", "簡訊碼", "認證號碼", "TOTP", "2FA", "OTP碼", "CVN 1", "密码",
+         "パスワード", "密-碼", "密．碼", "密\n碼", "P@ssword", "登入：a", "帳密", "Pin Code", "Authorization: a", "access key", "client_secret=a", "passcode's", "口令", "金鑰", "私鑰", "權杖", "credential", "Login", "mfa", "密　　碼", "accessToken", "api-key", "passphrase", "平板密碼表", "驗證碼表", "密碼頭兩碼", "door code 1", "Recovery code")
+NOT_WORDS = ("頁碼", "電話號碼", "代碼", "條碼", "數碼相機", "解碼", "編碼", "亂碼", "起碼", "籌碼", "砝碼", "尺碼", "價碼", "程式碼", "原始碼", "二維碼", "條形碼", "共 16 碼", "後三碼", "機密\n碼頭", "碼錶", "按碼表", "source code", "QR code", "zip code", "bypass", "compass", "passage", "pinned", "spin", "opinion", "tokenizer", "https://x.tw/a%2FA-1", "7C02FA-41",
+             "secretary", "key point", "keyboard", "blogging", "密度", "密集", "秘書", "登山", "入口")
+# 第 3 層：單獨看就像密碼或權杖，與長得像但說得出是什麼的
+LOOKS_SECRET = ("lantern" + "88", "Kx92" + "mmP1", "sunflower" + "1", "Summer#" + "2026!", "P@ssw" + "0rd-x", "Hello@" + "2026", "a1b2" + "c3d4", "T7-kQ9" + "-zz4", "sun!" + "flower", "Abcd-" + "1234-efgh", "xK9$" + "mQ2z", "wifi-guest-" + "8842")
+LOOKS_PLAIN = ("A-IV-1", "N-10-12", "ah-V-2", "iPhone15", "RTX4090", "ISO9001:2015", "v2.14.3", "1.0.0-rc.1", "https://example.com/a1b2c3", "docs/a1b2.md", "2.54mm", "100km/h", "C6H12O6", "2H2O+CO2", "Ca(OH)2", '<div class="a1">', "font-size:16px", ".card-1",
+               "COVID-19", "gpt-4o-mini", "2x+3y=12", "f(x)=x^2+1", "Fig.12", "Step3", "M3x0.5", "1.Flow", "3-5pm", "PM2.5", "Windows11", "1920x1080", "#FF8800", "Ctrl+Shift+F5", "df.groupby", "hf_hub_download", "Sensor#1", "5W1H", "20-30cm", "NT$1,234,567")
+
+# 最後補的一批說法；期望先寫好才改程式。之後新的說法算已知限制，不再補
+W, W8, X8, N3, N4, N6 = "lan" + "tern", "lan" + "tern88", "Kx92" + "mmP1", "58" + "2", "73" + "91", "73" + "9104"
+LAST_WORDS = (  # 要讓整份不引用
+    f"帳/密 t01/{W}", f"帳、密：t01、{W}", f"帳 密 {W}", "帳／密", f"pswd: {W}", f"psw {W}", "PSWD", "passkey", "Passkeys", f"creds: t01 {W}", "creds", f"logon {W}", "Logon",
+    f"pass {W8}", f"pass: {W8}", f"pass：{W}", f"Pass {X8}", f"pass is {W8}", f"guest pass: {W}", f"pass {N6}", f"DB_PASS={W}", f"pass={W8}", f"pass:\n{W8}", f"Wi-Fi pass {W}", f"WiFi pass：{W}", "wifi pass",
+    f"解鎖：{W}", f"解鎖 {N4}", f"開鎖：{N4}", f"開鎖 {N6}", f"解鎖:{W}", f"驗證數字 {N4}", f"末三碼 {N3}", f"卡片末三碼：{N3}", f"The code is {N6}", f"Your code is: {N4}", f"code is {N3}",
+    f"Mật khẩu: {W}", f"mat khau {W}", f"비밀번호: {W}", f"비밀 번호 {W}", f"Contraseña: {W}", f"contrasena {W}", f"kata sandi: {W}", f"Kata Sandi {W}", f"パスワード：{W}",
+)
+LAST_NORMAL = (  # 不可以讓整份不引用
+    "pass", "Pass", "PASS", "pass rate 98.5%", "Pass: 35", "PASS：1200 pcs", "Pass 1200 / Fail 3", "Pass: 95%", "all tests pass", "pass the exam", "Please pass the salt", "PASS：全部通過", "Pass：外觀無刮傷", "Pass/Fail", "pass criteria: 0.05 mm", "Pass 500hrs 鹽霧測試",
+    "pass IEC60068", "PASS UL94-V0", "Pass: S001~S030", "Pass: all items", "one-pass", "low-pass filter 1000 Hz", "band pass 2400 MHz", "boarding pass", "pass 2 of 3", "Pass 12345 cycles", "first pass yield", "WiFi pass/fail 測試", "WiFi 測試 pass", "Wi-Fi pass rate",
+    "對帳、密集作業", "記帳/密度", "解鎖成就", "解鎖 3 個關卡", "解鎖新技能", "開鎖師傅", "解鎖 2026 年新市場", "手機末四碼", "後三碼", "驗證數據", "驗證 3 次", "error code is 404", "zip code is 10617", "status code is 200", "code isolation", "The code is clean", "source code is 1200 lines",
+    "credit", "credible", "psi 100", "PPAP 送審", "passenger 1234", "logo", "passive", "matching", "kata", "sand",
+)
+PART_NUMBERS = (  # 第 3 層不可以遮
+    "STM32F407VGT6", "GRM188R71H104KA93D", "A6061-T6", "SUS304-2B", "ESP32-S3-WROOM-1", "LM358/NOPB", "BSS138.215", "TPS7A4700RGWR", "MAX232CPE+", "74HC595D", "C0603C104K5RACTU", "SAE1045/S45C", "AB12-CD34",
+    "(NH4)2SO4", "Ca3(PO4)2", "K4[Fe(CN)6]", "Al2(SO4)3", "(CH3)2CO", "US$2.5M", "NT$1.2B", "US$2.5M–3M", "$3.5K", "p.45–p.62", "p.45-62", "pp.12–18", "P.45~P.62", "ch.3–ch.5", "No.12", "A6061-T6（H112）",
+)
+STILL_HIDDEN = (W8, X8, "Summer#" + "2026!", "a1b2" + "c3d4", "T7-kQ9" + "-zz4", "wifi-guest-" + "8842", "Qx52-" + "vB17", "p4ss" + "-w0rd9", "stm32" + "Lantern")
+# pass 在測試報告裡是「通過」
+PASS_REPORTS = (
+    "Pass: 95%，Fail: 5%", "Pass: 48/50", "PASS：3 項，FAIL：0 項", "Pass rate 98.5%", "Pass (≤0.3 mm)", "Hi-pot Pass", "Pass 1 / Pass 2", "by-pass", "Pass-through", "1st pass yield",
+    "Pass (0.3mm)", "Pass: 10/10pcs", "Pass：98.5%，NG：1.5%", "Pass: 120pcs, Fail: 3pcs", "Pass — 5V3A", "Pass/Fail: lot2", "Pass spec: 0.1mm", "Pass OK 12pcs", "Pass criteria: t<2ms", "Pass: Vout=5V", "良率 99%，Pass: lot12a", "Pass: sample3",
+    "Pass: 500hrs，無異常", "Pass 24hrs@85C", "Pass: functional\nFail: 0", "by-pass 10uF 電容", "Low-pass: fc=1kHz", "Pass: 5.0V±5%", "Fail: 2pcs, Pass: 98pcs", "合格 Pass: a12b34 批", "Pass: electrical", "pass 3x", "PASS: 1.2kV/60s", "Pass: rev2b", "Pass: 97.2% (n=36)", "Burn-in Pass 168hrs",
+)
+PASS_SECRETS = (f"pass: {W8}", f"Pass: {X8}", f"pass {W8}", f"guest pass: {W}", f"pass：{W}", f"pass {N6}", f"Wi-Fi pass: {W8}", f"DB_PASS={W8}", f"帳號 t01，pass: {W8}", f"pass:\n{W8}", f"user t01 / pass is {X8}", f"測試帳號 pass: {W8}，請勿外流")
+# pin 是接腳還是密碼
+N4, N6, N8 = "73" + "91", "73" + "9104", "58" + "201746"
+PIN_PARTS = (
+    "pin 1", "Pin 1 to GND", "8-pin", "24 pin 連接器", "pin pitch 0.5 mm", "pogo pin", "Pogo pin 壽命 10000 次", "定位 pin", "定位 pin：φ3.0", "guide pin: SUS304",
+    "PIN 腳定義", "pin assignment 2026/3/1", "Pin header 1000 pcs", "pin 接觸電阻 1500 cycles", "Dowel pin 偏移 0.05 mm", "ejector pin 頂白", "GND PIN: 1, 5, 9", "8-pin: power", "電源 Pin：3.3V", "PIN 數 1024 根",
+    "Pin force 測試\n2025 年第三季", "pin map\n1 VCC\n2 GND", "Pin 歪斜，料號 AB12345CD6", "M.2 PIN 75", "pin 彎曲造成 2026 年客訴", "Pin plating: Au 30 u\"", "pin-out 圖", "Pin count: 1024", "locating pin 直徑 4000 um", "PIN diode",
+    "接地 PIN : 3", "Pin 插拔力\n1500 gf", "輸入 pin 腳", "pin 料號 " + N8, "guide pin：不鏽鋼",
+    "def check_pin(pin):\n    return pin in allowed", "Pin pitch 0.50 mm，耐壓 250V", "Pin 10 11 12 13", "PIN 2、3、4、5 接 LED", "8 pin 排線\n長度 1.25m", "2pin 接頭，間距 2.54mm", "pin_number = 13", 'pin = encode(name)',
+)
+PIN_SECRETS = (
+    f"PIN 碼：{N6}", "PIN碼", "Pin code", f"PIN code is {N4}", "PIN：", f"PIN: {N4}", f"PIN {N4}", f"PIN 是 {N6}", f"PIN is {N4}", f"PIN\n{N4}",
+    f"平板 PIN\n{N6}", "SIM PIN", f"sim pin：{N4}", "掃 QR 後輸入 PIN", f"請輸入PIN {N6}", f"PIN（每學期更換）是 {N4}", f"PIN for all the tablets is {N6}", f"Your PIN: {N4}", f"PIN={N8}", f"ＰＩＮ：{N4}",
+    f"PIN {N4} is for the tablets", f"PIN {N4}喔", f"平板的PIN是{N8}", f"PIN：\n{N4}", "PIN：看白板", "PIN 2026",
+)
+
+
+class MaskingTests(unittest.TestCase):
+    def test_file_names_and_reasons(self):
+        value = "butter" + "cup"
+        for path in (f"/tmp/教室 A/Wi-Fi 密碼 {value}.pptx", f"/tmp/credentials guest {value}/a.pptx", f"/tmp/{MOBILE} 名單.pptx"):
+            shown = messages.show_path(path)
+            self.assertEqual(leaked(shown, value) + leaked(shown, MOBILE), [], shown)
+            self.assertTrue(shown.startswith("/tmp/"))
+        self.assertIn("a.pptx", messages.show_path(f"/tmp/credentials guest {value}/a.pptx"))
+
+    def test_every_way_of_quoting_hides_it(self):
+        for text, value in HIDE + HIDE_EDGES + HIDE_PHRASES:
+            for name, printed in (("收集過", messages.Redactor(spec=[text]).clean(messages.quote(text, 300))), ("只看這一句", messages.Redactor().clean(messages.quote(text, 300))), ("不在引號裡", messages.Redactor().clean(text)),
+                                  ("一行一行引用", "\n".join(messages.Redactor(spec=[text]).clean(messages.quote(line, 300)) for line in text.split("\n")))):
+                if name == "不在引號裡" and (text, value) in HIDE_PHRASES:          # 訊息裡不在引文裡的只有檔名與錯誤原因，另外測
+                    continue
+                with self.subTest(text=text, how=name):
+                    self.assertEqual(leaked(printed, value), [], printed)
+
+    def test_ordinary_text_stays_readable(self):
+        for text in SHOW + SHOW_EDGES:
+            shown = "「" + re.sub(r"\s+", " ", text).strip() + "」"
+            for redactor in (messages.Redactor(spec=[text]), messages.Redactor()):
+                with self.subTest(text):
+                    self.assertEqual(redactor.clean(messages.quote(text, 300)), shown)
+
+    def test_unnamed_number_that_fails_the_card_check_is_shown(self):
+        wrong = CARD[:-1] + str((int(CARD[-1]) + 1) % 10)                # 沒寫是什麼，還原後也不是真的卡號
+        for mark in ("!", "★"):
+            self.assertEqual(messages.Redactor().clean(messages.quote(cut(wrong, mark), 300)), f"「{cut(wrong, mark)}」")
+
+    def test_number_named_or_split_on_other_lines(self):
+        # 引用單獨一行時看不到上一行的「卡號」，也看不出四行各四碼是同一個號碼：事先收集過才遮得到
+        pieces = CARD[:4], CARD[4:8], CARD[8:12], CARD[12:]
+        named = messages.Redactor(notes=["統編\n" + cut(COMPANY, "、")])
+        self.assertEqual(leaked(named.clean(messages.quote(cut(COMPANY, "、"), 60)), COMPANY), [])
+        self.assertEqual(messages.Redactor().clean(messages.quote(cut(COMPANY, "、"), 60)), f"「{cut(COMPANY, '、')}」")
+        body = "MIIEvQIBADANBgkqhkiG9w0B", "AQEFAASCBKcwggSjAgEAAoIBAQC7"
+        private = messages.Redactor(notes=["-----BEGIN PRIVATE KEY" + "-----\n" + "\n".join(body)])
+        for line in body:
+            self.assertEqual(leaked(private.clean(messages.quote(line, 60)), line), [])
+        split = messages.Redactor(notes=["\n".join(pieces)])
+        for piece in pieces:
+            self.assertNotIn(piece, split.clean(messages.quote(piece, 60)))
+        self.assertEqual(split.clean(messages.quote("2026", 60)), "「2026」")
+
+    def test_two_split_keys_in_a_row_are_two(self):
+        shown = messages.Redactor().clean(messages.quote(f"{cut(OPENAI, ' ', 20)} {cut(GITHUB, ' ', 20)} 兩把都要撤銷", 300))
+        self.assertEqual(shown, "「sk-p…（已遮） ghp_…（已遮） 兩把都要撤銷」")
+
+    def test_sentence_with_a_secret_word_is_withheld_with_its_place(self):
+        for text in BY_WORD:
+            with self.subTest(text):
+                self.assertEqual(messages.Redactor().clean(messages.quote(text, 300)), messages.WITHHELD)
+                self.assertEqual(messages.Redactor(notes=[(3, "第一行\n" + text)]).clean(messages.quote(text, 300)), f"{messages.WITHHELD}［第 3 頁備註第 2 行］")
+
+    def test_one_secret_word_anywhere_closes_the_whole_file(self):
+        # 標籤和值離多遠、在哪一種物件裡都一樣：整份不引用，只寫位置
+        value, far = "butter" + "cup", "第十二行的說明文字"
+        lines = ["Wi-Fi 密碼", *(f"第 {number} 段課文" for number in range(2, 12)), far, value]
+        for redactor in (messages.Redactor(notes=["\n".join(lines)]), messages.Redactor(spec={"slides": [{"page": 2, "visible_text": {"items": lines}}]}), messages.Redactor(spec={"note_密碼": "平板用", "a": [far, value]}),
+                         messages.Redactor(spec={"table": [["姓名", "密\n碼"], ["王小明", "另一個值"], [far, value]]}), messages.Redactor(notes=[far + "\n" + value], extra=[("教室密碼", "第 3 頁的替代文字或連結")])):
+            for text in (value, far):
+                self.assertTrue(redactor.clean(messages.quote(text, 60)).startswith(messages.WITHHELD), text)
+            self.assertIn("--show-text", redactor.notice())
+            self.assertNotIn(value, redactor.notice())
+        table = messages.Redactor(spec={"table": [["姓名", "密碼"], ["王小明", value]]})
+        self.assertEqual(table.clean(messages.quote(value, 60)), f"{messages.WITHHELD}［規格 table 第 2 列第 2 欄 第 1 行］")
+        self.assertIn("［規格 table 第 1 列第 2 欄 第 1 行］" [1:-1], table.notice())
+        self.assertIsNone(messages.Redactor(spec=lines[1:12]).notice())
+        self.assertEqual(messages.Redactor(spec=lines[1:12]).clean(messages.quote(far, 60)), f"「{far}」")
+
+    def test_show_text_quotes_with_places_but_never_shows_keys_or_phones(self):
+        # 使用者自己要看：像密碼的字串也引用，並附上位置；金鑰（斷行後的每一段也是）、電話、卡號照樣遮
+        first, second = GITHUB[:20], GITHUB[20:]
+        redactor = messages.Redactor(notes=[(2, "Wi-Fi 密碼寫在白板\n第一組先開機\nKx92" + "mmP1\n" + first + "\n" + second + "\n" + MOBILE)], show_text=True)
+        self.assertIsNone(redactor.notice())
+        self.assertEqual(redactor.clean(messages.quote("第一組先開機", 60)), "「第一組先開機」［第 2 頁備註第 2 行］")
+        self.assertEqual(redactor.clean(messages.quote("Kx92" + "mmP1", 60)), "「Kx92" + "mmP1」［第 2 頁備註第 3 行］")
+        for text in (first, second, first + "\n" + second, MOBILE, "電話 " + CARD):
+            shown = redactor.clean(messages.quote(text, 60))
+            self.assertIn("已遮", shown.replace("〔手機號碼〕", "已遮").replace("〔信用卡號〕", "已遮"), text)
+            self.assertNotIn(text.split("\n")[-1][-8:], shown)
+        self.assertEqual(redactor.clean("規格" + messages.quote("第一組先開機") + "、頁面" + messages.quote("第一組先開機")), "規格「第一組先開機」［第 2 頁備註第 2 行］、頁面「第一組先開機」")
+
+    def test_word_in_an_object_name(self):
+        # 名稱含密碼類字樣：整份不引用，訊息裡的名稱改寫第幾個物件；不是這份的物件（版面配置名稱）寫「名稱不顯示」
+        item = types.SimpleNamespace(name="密碼 butter" + "cup", text="第一課", lines=["第一課"], kind="text", table=None, box=(1, 1, 2, 1), chart=None)
+        redactor = messages.Redactor([types.SimpleNamespace(number=1, items=[item], backdrop=[])])
+        self.assertIn("第 1 頁第 1 個物件的名稱", redactor.notice())
+        self.assertEqual(redactor.clean(f"第 1 頁「{item.name}」超出頁面"), "第 1 頁第 1 個物件超出頁面")
+        self.assertEqual(redactor.clean("版面「口令 butter" + "cup」沒有用到"), "版面（名稱不顯示）沒有用到")
+
+    def test_image_record_counts_too(self):
+        redactor = messages.Redactor(notes=["第一課"])
+        self.assertFalse(redactor.quiet)
+        redactor.include({"images": [{"file": "a.png", "license_note": "教室密碼表截圖"}]}, "圖片紀錄")
+        self.assertIn("圖片紀錄 images 第 1 項 › license_note 第 1 行", redactor.notice())
+        self.assertTrue(redactor.clean(messages.quote("第一課")).startswith(messages.WITHHELD))
+
+    def test_values_outside_quotes_follow_the_same_rule(self):
+        # 圖表數值、版型名稱、檔名：不在引號裡，也要經過 literal()；物件名稱剛好是內容時改寫第幾個物件
+        closed = messages.Redactor(notes=["OTP\n739" + "104"])
+        self.assertNotIn("739" + "104", closed.clean(f"第 1 頁圖表的數值 {messages.literal('739' + '104')} 沒有核對紀錄"))
+        self.assertEqual(messages.Redactor().clean(f"數值 {messages.literal('128')}、{messages.literal('0.5')}"), "數值 128、0.5")
+
+    def test_words_that_close_a_file(self):
+        for text in WORDS:
+            self.assertTrue(messages.Redactor(notes=[text]).quiet, text)
+        for text in NOT_WORDS:
+            self.assertFalse(messages.Redactor(notes=[text]).quiet, text)
+
+    def test_last_batch_of_words(self):
+        for text in LAST_WORDS:
+            self.assertTrue(messages.Redactor(notes=[text]).quiet, text)
+        for text in LAST_NORMAL:                        # pass 多半是「通過」，解鎖多半是遊戲或功能
+            self.assertFalse(messages.Redactor(notes=[text]).quiet, text)
+
+    def test_pass_in_a_test_report_is_not_a_password(self):
+        for text in PASS_REPORTS:
+            self.assertFalse(messages.Redactor(notes=[text]).quiet, text)
+        for text in PASS_SECRETS:
+            self.assertTrue(messages.Redactor(notes=[text]).quiet, text)
+
+    def test_part_numbers_are_shown(self):
+        for text in PART_NUMBERS:
+            self.assertEqual(messages.Redactor().clean(messages.quote(text, 90)), "「" + text + "」")
+        for text in STILL_HIDDEN:
+            self.assertNotIn(text, messages.Redactor().clean(messages.quote(text, 90)))
+
+    def test_pin_is_a_part_unless_it_is_written_like_a_code(self):
+        for text in PIN_PARTS:
+            self.assertFalse(messages.Redactor(notes=[text]).quiet, text)
+        for text in PIN_SECRETS:
+            self.assertTrue(messages.Redactor(notes=[text]).quiet, text)
+        for spec, quiet in (({"pin": int(N4)}, True), ({"pin": "SUS304"}, False), ({"steps": ["PIN", N4]}, True), ({"steps": ["pin", "1000 pcs"]}, False)):
+            self.assertEqual(messages.Redactor(spec=spec).quiet, quiet, spec)
+
+    def test_registering_is_not_logging_in(self):
+        # 台灣的「登錄」多半是登記、記錄；「登錄密碼」「登錄碼」靠後面的字，簡體的「登录」才是登入
+        for text in ("商品登錄", "成績登錄表", "請到系統登錄出席人數"):
+            self.assertFalse(messages.Redactor(notes=[text]).quiet, text)
+        for text in ("登錄密碼", "登錄碼", "登录", "登入"):
+            self.assertTrue(messages.Redactor(notes=[text]).quiet, text)
+
+    def test_shapes_that_look_like_a_secret(self):
+        # 第 3 層：沒有任何字樣也遮
+        for text in LOOKS_SECRET:
+            for shown in (messages.Redactor().clean(messages.quote("先抄下 " + text + " 再開機", 90)), messages.Redactor().clean(messages.literal(text))):
+                self.assertNotIn(text, shown)
+        for text in LOOKS_PLAIN:
+            self.assertEqual(messages.Redactor().clean(messages.quote(text, 90)), f"「{text}」")
+        self.assertEqual(messages.Redactor().clean(messages.quote("card-12ab99", 90, kind="markup")), "「card-12ab99」")         # 網頁的 id 與 class 本來就這樣寫
+
+    def test_columns_are_not_one_long_number(self):
+        # 表格同一欄的數字各是各的：1200、1350、2480 不可以接成一個號碼
+        rows = [["學校", "人數"], ["甲校", "1200"], ["乙校", "1350"], ["丙校", "2480"]]
+        for redactor in (messages.Redactor(spec={"table": rows}), messages.Redactor(notes=["1200\n1350\n2480"]), messages.Redactor(notes=["2026\n1911\n1949\n1987"])):
+            for text in ("1200", "甲校 1200 人最多", "2026"):
+                self.assertEqual(redactor.clean(messages.quote(text, 60)), f"「{text}」")
+        parts = [CARD[spot:spot + 4] for spot in range(0, 16, 4)]                 # 四格各四碼，接起來剛好通過卡號檢查碼，也還是四個數字
+        for redactor in (messages.Redactor(spec={"table": [["學校", "人數"], *([f"第{spot}校", part] for spot, part in enumerate(parts))]}), messages.Redactor(spec={"counts": parts})):
+            for part in parts:
+                self.assertEqual(redactor.clean(messages.quote(part, 60)), f"「{part}」")
+        for number in (MOBILE[:4] + "\n" + MOBILE[4:7] + "\n" + MOBILE[7:], "電話 " + MOBILE[:4] + "\n" + MOBILE[4:7] + "\n" + MOBILE[7:]):
+            self.assertEqual(leaked(messages.Redactor().clean(messages.quote(number, 60)), MOBILE), [])
+
+    def test_templates_do_not_close_themselves(self):
+        # 範本自己的欄位名稱與說明有密碼類字樣的話，每一份帶規格的簡報都會變成不引用
+        for path in sorted((Path(__file__).resolve().parents[1] / "assets").glob("*.yaml")):
+            self.assertFalse(messages.Redactor(spec=messages.deck_checks.load_yaml(path)).quiet, path.name)
+        self.assertTrue(messages.Redactor(spec={"image_policy": {"style_tokens": "平板密碼"}}).quiet)
+
+    def test_object_names_that_are_the_content(self):
+        # 有些工具拿文字當物件名稱：不引用內容時，名稱也要換掉；照常引用時只換掉像密碼的
+        def page(name, text, words=()):
+            item = types.SimpleNamespace(name=name, text=text, lines=text.split("\n"), kind="text", table=None, box=(1, 1, 2, 1), chart=types.SimpleNamespace(words=list(words), values=[]) if words else None)
+            return types.SimpleNamespace(number=1, items=[item], backdrop=[])
+        value, odd = "butter" + "cup", "Kx92" + "mmP1"
+        closed = messages.Redactor([page(value, value)], notes=["密碼"])
+        self.assertEqual(closed.clean(f"第 1 頁「{value}」超出頁面"), "第 1 頁第 1 個物件超出頁面")
+        self.assertEqual(messages.Redactor([page(value, value)]).clean(f"第 1 頁「{value}」超出頁面"), f"第 1 頁「{value}」超出頁面")
+        self.assertEqual(messages.Redactor([page(odd, odd)]).clean(f"第 1 頁「{odd}」超出頁面"), "第 1 頁第 1 個物件超出頁面")
+        self.assertTrue(messages.Redactor([page("圖表 1", "", ["各班密碼", "甲"])]).quiet)
+        self.assertTrue(messages.Redactor([page("平板密碼框", "第一課")]).quiet)
+
+    def test_long_strings_stay_fast(self):
+        started = time.monotonic()
+        for text in ("a1" * 4000, "H2" * 5000 + "x", "H2" * 58 + "xy", "ab-" * 38 + "9!", "密" + "_" * 9000, "aA1_" * 3000, "pass " * 3000, "0912\n" * 3000):
+            messages.Redactor(notes=[text]).clean(messages.quote(text, 60))
+        self.assertLess(time.monotonic() - started, 8)
+
+    def test_enough_examples(self):
+        self.assertGreaterEqual(min(len(set(HIDE)), len(set(SHOW + SHOW_EDGES)), len(set(WORDS + LOOKS_SECRET)), len(set(NOT_WORDS + LOOKS_PLAIN))), 55)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_MASKING_PY_40CE619E46
 
 # soil-general-deck/tests/test_safe_save.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_safe_save.py")"
@@ -8551,7 +9668,9 @@ class ObjectTests(SlideCase):
         chart.part.chart_workbook.xlsx_part._blob = b"\xd0\xcf\x11\xe0 old xls"
         self.assertFalse(self.said("試算表"))                     # 舊式的 .xls 讀不了，但不算壞
         chart.part.chart_workbook.xlsx_part._blob = b"not a workbook"
-        self.assertTrue(self.said("附的試算表壞了"))
+        warnings = self.review(unfinished=1)[1]
+        self.assertTrue(any("附的試算表壞了" in line for line in warnings))
+        self.assertIn("第 1 頁圖表「", guarded.unfinished()[0])              # 裡面的資料沒辦法比對，不能當成通過
 
     def test_empty_placeholder_and_master_text(self):
         slide = self.slide(layout=1)
@@ -8682,7 +9801,6 @@ class LeakTests(SlideCase):
             self.assertNotIn(value, printed)
         for label in ("手機號碼", "電話號碼", "信用卡號", "身分證字號", "密碼或權杖"):
             self.assertIn(label, printed)
-        self.assertNotIn("規格沒有的數字", printed)
 
     PHONES = ("0923.456.781", "０９２３４５６７８１", "0923–456–781", "(0923)456-781", "0923\u00a0456\u00a0781", "09-2345-6781", "0923－456－781", "0923  456  781",
               "886-923-456-781", "00886-923-456-781", "(+886) 923-456-781", "＋886 923 456 781", "+886 2 2788 1234", "0227881234", "02-27881234", "037-123456",
@@ -8729,10 +9847,10 @@ class LeakTests(SlideCase):
         for text in ("密\u3000碼：", "帳\u3000號：admin\n密\u3000碼：", "密 碼: ", "帳密：admin / ", "登入碼：", "登 入 碼 ", "pass：", "Pass: ", "通 行 碼："):
             with self.subTest(text):
                 printed = self.everything(lambda slide: self.card(slide, text + secret, w=1.2, h=0.3, size=11, color="F5F5F5"), {"a": text + secret + "x"})
-                self.assertIn("已遮", printed)
+                self.assertIn(messages.WITHHELD, printed)
                 self.assertNotIn(secret[:4], printed)
         redactor = messages.Redactor()
-        for text in ("機密\n碼頭位置 A12B", "pass: 及格", "bypass: abcd1234", "compass=north", "帳密管理原則"):
+        for text in ("機密\n碼頭位置 A12B", "bypass: abcd", "compass=north"):
             self.assertEqual(redactor.clean(messages.quote(text, 60)), f"「{text}」".replace("\n", " "))
 
     def test_number_after_its_name_is_hidden_however_it_is_split(self):
@@ -8765,6 +9883,27 @@ class LeakTests(SlideCase):
         self.assertIn("處不同", printed)
         for piece in parts["卡號"]:
             self.assertNotIn(piece, printed)
+
+    def test_code_in_the_next_cell_or_box(self):
+        # 驗證碼和標籤不在同一段字：隔壁儲存格、下面的儲存格、下面的文字框；規格差一碼，兩邊都不能印
+        code, other = "482" + "913", "482" + "914"
+
+        def table(slide, rows):
+            frame = slide.shapes.add_table(2, 2, Inches(1), Inches(2), Inches(8), Inches(1.4))
+            for r, row in enumerate(rows):
+                for c, word in enumerate(row):
+                    self.write(frame.table.cell(r, c).text_frame, word, size=11, color=None)
+        for name, build, visible in (
+                ("右邊儲存格", lambda s: table(s, [["帳號", "guest"], ["驗證碼", code]]), {"t": [["帳號", "guest"], ["驗證碼", other]]}),
+                ("下面儲存格", lambda s: table(s, [["帳號", "OTP"], ["guest", code]]), {"t": [["帳號", "OTP"], ["guest", other]]}),
+                ("下面的文字框", lambda s: (self.text(s, "登入驗證碼", y=1.5), self.card(s, code, y=2.6, size=11)), {"a": "登入驗證碼", "b": other}),
+                ("下一段", lambda s: self.text(s, f"登入驗證碼：\n{code}", h=1.5, size=11), {"a": f"登入驗證碼：\n{other}"}),
+                ("規格的欄位名稱", lambda s: self.text(s, f"驗證碼：{code}", size=11), {"驗證碼": other})):
+            with self.subTest(name):
+                printed = self.everything(build, visible)
+                self.assertIn(messages.WITHHELD, printed)
+                self.assertIn("第 1 頁「", printed)                   # 看不到內容，但找得到在哪個物件
+                self.assertNotIn(code[:4], printed)
 
     def test_secret_split_into_two_formats(self):
         # 驗收：前半 24pt、後半 10pt（或顏色太淡）時，「字太小」「太接近」只引用後半，單看後半認不出是密碼
@@ -8809,10 +9948,15 @@ class LeakTests(SlideCase):
                 self.assertIn("處不同", printed)
                 self.assertNotIn("Kx88", printed)
 
-    def test_ordinary_words_after_the_label_stay_readable(self):
-        redactor = messages.Redactor(spec=["密碼至少 12 個字元，不要用生日", "password must contain letters and digits", "起始密碼子是 AUG", "全班 40 人"])
-        for text in ("要用生日", "must contain letters", "AUG", "全班 40 人", "1.28 億", "18%"):
-            self.assertEqual(redactor.clean(messages.quote(text, 60)), f"「{text}」")
+    def test_a_lesson_about_passwords_is_not_quoted_until_asked(self):
+        # 整份有密碼類字樣就都不引用（教密碼安全也一樣），改寫第幾行；使用者加 --show-text 才引用
+        lines = ["密碼至少 12 個字元，不要用生日", "定期更換", "不要重複使用", *(f"第 {number} 點補充說明" for number in range(4, 14)), "全班 40 人"]
+        redactor = messages.Redactor(notes=["\n".join(lines)])
+        for text in lines:
+            self.assertTrue(redactor.clean(messages.quote(text, 60)).startswith(messages.WITHHELD))
+        asked = messages.Redactor(notes=["\n".join(lines)], show_text=True)
+        for text in (*lines, "1.28 億", "18%"):
+            self.assertEqual(asked.clean(messages.quote(text, 60)), f"「{text}」")
 
     def test_numbers_split_by_look_alike_characters(self):
         # 驗收 #3：看起來像分隔的字元、零寬字元、別種數字，都不可以讓整串號碼露出來
@@ -8840,6 +9984,22 @@ class LeakTests(SlideCase):
     def test_an_unplanned_amount_is_named(self):
         self.assertTrue(any("規格沒有的數字 1,234,567：" in warning for warning in self.unplanned("總額 NT$1,234,567")))
 
+    def test_unplanned_numbers_in_a_list_are_hidden_too(self):
+        # 驗收弄壞沒抓到：數字清單不在引文裡，號碼與密碼類字樣那幾行也不能把值寫出來
+        phone, code = "0912" + "345" + "678", "48" + "2913"
+        for text, value in ((f"聯絡 {phone[:4]}、{phone[4:7]}、{phone[7:]}", phone), ("統編 5312、" + "8876", "5312" + "8876"), (f"驗證碼如下：{code}", code), (f"token 上限 {code}", code)):
+            self.setUp()
+            line = next(warning for warning in self.unplanned(text) if "規格沒有的數字" in warning)
+            self.assertNotIn(value[:4], line)
+            self.assertIn("第 1 頁「" if value == code else "已遮", line)
+        self.setUp()
+        self.assertFalse(any("規格沒有的數字" in warning for warning in self.unplanned("token 上限 5 個")))           # 沒有要核對的數字就不說
+
+    def test_a_range_with_spaces_is_two_numbers(self):
+        self.assertEqual(set(slide_checks._numbers("2024 - 2026")), {"2024", "2026"})
+        self.assertEqual(set(slide_checks._numbers("溫度 5 -12 度")), {"-12"})
+        self.assertTrue(any("規格沒有的數字 2024、2026：" in warning for warning in self.unplanned("計畫期間 2024 - 2026")))
+
     def unplanned(self, text):
         slide = self.slide()
         self.card(slide, "預算")
@@ -8849,15 +10009,25 @@ class LeakTests(SlideCase):
     def test_amounts_and_year_ranges_are_shown(self):
         # 驗收：很常見又明顯不是個資的長數字照常顯示；標了密碼的、像電話的照樣遮
         redactor = messages.Redactor()
-        for text in ("2024-2026 年", "2024–2026 學年度", "NT$1,234,567", "1,234,567 元", "共 1,234,567 人", "1234567 元", "$1234567", "成長 1,234,567.5", "US$ 2,000,000", "NTD 1234567", "1234567 萬元", "1234567%",
+        for text in ("2024-2026", "2024-2026 年", "2024–2026 學年度", "NT$1,234,567", "1,234,567 元", "共 1,234,567 人", "1234567 元", "$1234567", "成長 1,234,567.5", "US$ 2,000,000", "NTD 1234567", "1234567 萬元", "1234567%",
                      "-1,234,567", "淨利 -1,234,567 元", "(1,234,567)", "GDP 1,234,567 億元"):
             self.assertEqual(redactor.clean(messages.quote(text, 60)), f"「{text}」")
-        for text in ("2712-3456 年", "0912345678 元", "+886,912,345,678", "1234567", "A$123456789", "12345678901234 元", "0912,345,678", "2024-2026", "27123456 張老師", "預約 27123456", "會計 27123456",
+        for text in ("2712-3456 年", "0912345678 元", "+886,912,345,678", "1234567", "A$123456789", "12345678901234 元", "0912,345,678", "2712-3456", "電話 2024-2026", "27123456 張老師", "預約 27123456", "會計 27123456",
                      "4110512 元智", "4110512 年級", "學號 1,234,567", "手機 912,345,678", "ID 1234567 元", "X 12345678 元", "A 123,456,789", "27123456 位於", "電話 (1,234,567)", "02-1,234,567", "(0912,345,678)"):
             self.assertRegex(redactor.clean(messages.quote(text, 60)), "已遮|〔", text)
         self.assertNotIn("1,234", redactor.clean(messages.quote("密碼：" + "1,234,567", 60)))
 
     def test_broken_yaml_never_prints_the_value(self):
+        for value in ("!!int " + "QAZ2" + "wsx9", "!!float " + "QAZ2" + "wsx9", "!!timestamp " + "QAZ2" + "wsx9", "2026-02-30"):
+            path = self.base / "typed.yaml"
+            path.write_text(f"a: 1\nb:\n  - 密碼: {value}\n", encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stderr(output), self.assertRaises(yaml.YAMLError) as caught:
+                messages.deck_checks.load_yaml(path)
+            with contextlib.redirect_stderr(output):
+                messages.fail("無法讀取規格：", caught.exception)
+            self.assertNotIn("QAZ2", output.getvalue())
+            self.assertIn("第 3 行", output.getvalue())
         # 驗收 #4：沒加引號的 !QAZ2wsx、*Tr0ub4dor 會被當成標籤或別名，錯誤訊息裡有原文
         for start in "!*&%@`|>?-:,[]{}#\"'":
             for value in (start + "QAZ2wsx" + "Edc", start + "QAZ2wsx" + "Edc: x", "a " + start + "QAZ2wsx" + "Edc", start + "QAZ2" + "'wsxEdc'"):
@@ -8871,6 +10041,11 @@ class LeakTests(SlideCase):
                         self.assertEqual(messages.fail("無法讀取規格：", error), 2)
                 self.assertNotRegex(output.getvalue(), "QAZ2|wsx", value)
                 self.assertIn("行", output.getvalue())
+
+    def test_four_years_are_not_a_card_number(self):
+        for text in ("1911 1949 1987 1996", "1996-1911-1949-1987"):
+            self.assertEqual(sensitive.find_personal(text), {})
+        self.assertIn("信用卡號", sensitive.find_personal("4539-1488-" + "0343-6467"))
 
     def test_real_dates_are_shown_and_look_alikes_are_not(self):
         # 第二階段 #4：日期照樣顯示；不存在的日期、沒有分隔的八位數、電話與卡號仍然遮
@@ -9000,6 +10175,151 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SLIDE_CHECKS_PY_C447094467
 
+# soil-general-deck/tests/test_split_keys.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_split_keys.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_split_keys.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SPLIT_KEYS_PY_E2DD6F04F4'
+"""被斷行、軟換行或空白切開的金鑰：檢查要和完整的金鑰一樣報出來；一般文字不可以被接成假金鑰。
+
+正反例是先寫好才改程式的。假金鑰都拆開寫，提交前的掃描才不會誤認成真的。
+"""
+from pathlib import Path
+import random
+import string
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(SKILL / "scripts"), str(SKILL / "tests")]
+import sensitive  # noqa: E402
+from test_masking import AMAZON, ANTHROPIC, FACE, FINE_GRAINED, GITHUB, GOOGLE, GROQ, OLD_OPENAI, OPENAI, SLACK, TOKEN, cut  # noqa: E402
+
+SLACK_HOOK = "https://hooks.slack" + ".com/services/T0AB12CD3/B0EF45GH6/" + "aB3dE5gH7jK9mN1pQ3sT5vW7"
+DISCORD_HOOK = "https://discord" + ".com/api/webhooks/123456789012345678/" + "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE-Tq8Lm2Xw9Bn4Rk7Vz1Hc6Yd3Gf5Js0Pa8"
+TELEGRAM = "6172839405" + ":AA" + "Hd8kLm2Xw9Bn4Rk7Vz1Hc6Yd3Gf5Js0Pa"
+PEM = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj"
+KEYS = {"Anthropic 金鑰": ANTHROPIC, "OpenAI 金鑰": OPENAI, "GitHub 權杖": GITHUB, "Google API 金鑰": GOOGLE, "AWS 金鑰": AMAZON, "Slack 權杖": SLACK, "Hugging Face 權杖": FACE, "Groq 金鑰": GROQ}
+SPLIT = [(label, how, text) for label, key in KEYS.items() for how, text in (
+    ("換行", cut(key, "\n", len(key) // 2)), ("空白", cut(key, " ", len(key) // 2)), ("切成四段", cut(key, " ", *(len(key) * part // 4 for part in (1, 2, 3)))), ("換行加縮排", cut(key, "\n    ", len(key) // 3)),
+    ("前後有字", f"金鑰是 {cut(key, chr(10), len(key) // 2)} 不要外流"), ("後面接英文", f"key: {cut(key, chr(10), len(key) // 2)}\nkeep it secret and rotate every 90 days"))]
+SPLIT += [("OpenAI 金鑰", "舊格式", cut(OLD_OPENAI, "\n", 15, 30)), ("GitHub 權杖", "細部權限", cut(FINE_GRAINED, "\n", 30)), ("Anthropic 金鑰", "開頭自己一行", cut(ANTHROPIC, "\n", 7)),
+          ("聊天室 webhook", "Slack", cut(SLACK_HOOK, "\n", 45)), ("聊天室 webhook", "Discord", cut(DISCORD_HOOK, "\n", 60)), ("聊天室 webhook", "Discord 四段", cut(DISCORD_HOOK, " ", 20, 45, 80)),
+          ("Telegram 機器人權杖", "換行", cut(TELEGRAM, "\n", 24)), ("AWS 金鑰", "剛好沒有數字", "AKIA" + "QXZBTKWLMPRSTWRV"), ("AWS 金鑰", "沒有數字又斷行", "AKIA" + "QXZBTK\nWLMPRSTWRV"),
+          # JSON、YAML、環境變數檔把換行寫成 \n 兩個字，/ + 也可能換了寫法
+          ("私鑰", "服務帳號 JSON", '{"type": "service' + '_account", "private_key": "-----BEGIN PRIVATE KEY' + "-----\\n" + cut(PEM, "\\n", 32) + '\\n-----END PRIVATE KEY-----\\n"}'),
+          ("私鑰", "JSON 裡又包一層", "-----BEGIN PRIVATE KEY" + "-----\\\\n" + cut(PEM, "\\\\n", 32)), ("私鑰", "Windows 換行", "-----BEGIN PRIVATE KEY" + "-----\\r\\n" + cut(PEM, "\\r\\n", 32)),
+          ("私鑰", "斜線與加號跳脫", "-----BEGIN PRIVATE KEY" + "-----\\n" + cut(PEM, "\\/", 10, 20) + "\\u002bAbc\\u002F9"), ("私鑰", "YAML 折行", "-----BEGIN PRIVATE KEY" + "-----\\\n    " + cut(PEM, "\\\n    ", 32)),
+          ("私鑰", "網址編碼", "-----BEGIN%20PRIVATE%20KEY" + "-----%0A" + cut(PEM, "%0A", 32)), ("GitHub 權杖", "字串裡的換行", cut(GITHUB, "\\n", 20)),
+          ("私鑰", "標頭斷行", "-----BEGIN RSA\nPRIVATE KEY" + "-----\n" + cut(PEM, "\n", 20, 40)), ("私鑰", "內容斷行", "-----BEGIN PRIVATE KEY" + "-----\n" + cut(PEM, "\n", 32) + "\n-----END PRIVATE KEY-----"),
+          # 程式裡寫成好幾段字串再接起來
+          ("私鑰", "括號裡一行一段", '("-----BEGIN PRIVATE KEY' + '-----\\n"\n     "' + cut(PEM, '\\n"\n     "', 32) + '\\n")'), ("私鑰", "加號", "'-----BEGIN PRIVATE KEY" + "-----\\n'+\n'" + cut(PEM, "\\n'+\n'", 32) + "'"),
+          ("私鑰", "陣列", '["-----BEGIN PRIVATE KEY' + '-----", "' + cut(PEM, '", "', 32) + '"].join("\\n")'), ("私鑰", "反斜線換行", '"-----BEGIN PRIVATE KEY' + '-----\\n" \\\n  "' + cut(PEM, '" \\\n  "', 32) + '"'),
+          ("私鑰", "PowerShell", '"-----BEGIN PRIVATE KEY' + '-----`n" +\n  "' + cut(PEM, '`n" +\n  "', 32) + '`n"'), ("私鑰", "PowerShell 累加", '$k = "-----BEGIN PRIVATE KEY' + '-----`n"\n$k += "' + cut(PEM, '`n"\n$k += "', 32) + '"'),
+          ("私鑰", "VB", '"-----BEGIN PRIVATE KEY' + '-----" & vbCrLf & _\n  "' + cut(PEM, '" & vbCrLf & _\n  "', 32) + '"'), ("私鑰", "VB 累加", 'k = "-----BEGIN PRIVATE KEY' + '-----"\nk = k & "' + cut(PEM, '"\nk = k & "', 32) + '"'),
+          ("Telegram 機器人權杖", "斷在帳號數字中間", cut(TELEGRAM, "\n", 5)), ("Telegram 機器人權杖", "網址裡斷在帳號中間", "https://api.telegram.org/bot" + cut(TELEGRAM, "\n", 4) + "/getMe"), ("Telegram 機器人權杖", "空白切兩處", cut(TELEGRAM, " ", 3, 20)), ("OpenAI 金鑰", "行首斜線", "/" + OLD_OPENAI),
+          ("Telegram 機器人權杖", "網址", "https://api.telegram.org/bot" + TELEGRAM + "/getMe"), ("Telegram 機器人權杖", "網址斷行", "https://api.telegram.org/bot" + cut(TELEGRAM, "\n", 24) + "/getMe"), ("OpenAI 金鑰", "網址參數", "https://a.example.tw/v1?key=" + OLD_OPENAI),
+          ("私鑰", "空白切開", "-----BEGIN  PRIVATE  KEY" + "----- " + cut(PEM, " ", 16, 32, 48))]
+ORDINARY = (
+    # 示範寫法
+    "sk-xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx", "sk-ant-api03-\nxxxxxxxxxxxxxxxxxxxxxxxx", "OPENAI_API_KEY=\nYOUR_API_KEY", "sk-your-api-key-here-1234\nABCDefgh5678", "AKIAIOSFODNN7\nEXAMPLE", "AIza... 後面 35 個字",
+    "ghp_xxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxx", "github_pat_ <your token>",
+    # 說明開頭長什麼樣子
+    "OpenAI 的金鑰是 sk- 開頭，GitHub 是 ghp_ 開頭", "sk- followed by 48 random characters such as Letters and 10 Digits", "ghp_ is followed by 36 characters like A1 b2 C3", "AIza\n開頭共 39 碼", "Google keys start with AIza and have 39 characters in total 2026",
+    "AKIA KEYS ARE 20 CHARACTERS LONG", "AKIA ACCESS KEYS 2026 OK", "AKIA ACCESS KEYS SECRET", "ASIA PACIFIC ECONOMIC COOPERATION", "https://hooks.slack.com/services/\n你的/專屬/網址", "123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 是機器人權杖的樣子", "AKIA\nASIA\n開頭代表長期與臨時金鑰", "xoxb-\nBot token\nxoxp-\nUser token", "eyJ\n開頭的是 JWT，三段用點隔開", "eyJhbGciOiJIUzI1NiJ9\n是標頭，後面還有 payload 與 signature", "eyJhbGciOiJIUzI1NiJ9 .\npayload .\nsignature",
+    "-----BEGIN PRIVATE KEY" + "-----\n開頭的檔案是私鑰，不要上傳", "github_pat_\n11 開頭，共 93 個字元", "sk-ant-\nAnthropic\nsk-proj-\nOpenAI 2024 之後的格式",
+    # 剛好以同樣字母開頭的一般內容；網址路徑裡的 sk- 是頁面代號
+    "https://www.example.org/blog/" + OLD_OPENAI, "/sk-" + "learn-tutorial-2026-Edition-With-Python3-And-Pandas2", "https://cdn.example.org/a/" + cut(OLD_OPENAI, "\n", 20), 'print("-----BEGIN PRIVATE KEY" + "-----", "請換成自己的")',
+    "sk-learn GridSearchCV RandomForest100 XGBoost2 LightGBM", "sk-learn\nPipeline\nStandardScaler\nTruncatedSVD100\nKMeans8", "sk-SK Slovak sk-CZ 2024 Edition HelloWorld Version10", "hf_hub_download HuggingFace2024 AutoModelForCausalLM Llama3Tokenizer8B", "npm_config_registry NodeJS22 PackageManager10 WorkspaceRoot",
+    "secret_santa 2026 ChristmasParty ExchangeGift500 TaipeiOffice", "sk_test_mode EnabledByDefault2024 StripeCheckoutSession Webhook2", "ASIA PACIFIC 2026 REPORT TAIPEI", "SG.\nSingapore 2026 HeadOffice MarinaBay10",
+)
+
+
+class SplitKeyTests(unittest.TestCase):
+    def test_split_keys_are_found_like_whole_ones(self):
+        for label, how, text in SPLIT:
+            with self.subTest(label=label, how=how):
+                self.assertEqual([found for found, _ in sensitive.find_keys(text)], [label], text)
+
+    def test_words_after_the_key_are_not_swallowed(self):
+        for label, key in KEYS.items():
+            for after in ("keep it secret", "expires 2027", "Then rotate"):
+                (found, value), = sensitive.find_keys(f"{cut(key, ' ', 12)} {after}")
+                self.assertEqual((found, value), (label, key))
+
+    def test_split_web_token_is_reported_like_a_whole_one(self):
+        for text in (TOKEN, cut(TOKEN, "\n", 25, 50), cut(TOKEN, " ", 30), f"token\n{cut(TOKEN, chr(10), len(TOKEN) // 2)}\n一小時後失效"):
+            self.assertEqual(len(sensitive.find_keys(text, sensitive.MAYBE_KEYS)), 1, text)
+            self.assertEqual(sensitive.find_keys(text), [])
+
+    def test_ordinary_text_is_never_joined_into_a_key(self):
+        for text in ORDINARY:
+            with self.subTest(text):
+                self.assertEqual(sensitive.find_keys(text) + sensitive.find_keys(text, sensitive.MAYBE_KEYS), [])
+
+    def test_whole_key_is_reported_once(self):
+        for label, key in KEYS.items():
+            for text in (key, f"{key}\nA1b2C3 next line", f"{key} {key}"):
+                self.assertEqual(list(dict.fromkeys(sensitive.find_keys(text))), [(label, key)], text)
+
+    def test_random_keys_split_anywhere(self):
+        # 不挑例子：各家格式隨機產生、隨機切開；另外拿開頭接上英文與程式碼的字，一次都不可以接成金鑰
+        chance, base62 = random.Random(20261228), string.ascii_letters + string.digits
+        forms = (("sk-ant-api03-", base62 + "-_", 93), ("sk-proj-", base62 + "-_", 120), ("sk-", base62, 48), ("ghp_", base62, 36), ("github_pat_", base62, 82), ("AIza", base62 + "-_", 35), ("gsk_", base62, 52), ("glpat-", base62, 20))
+        missed = total = 0
+        for start, letters, length in forms:
+            for _ in range(150):
+                key = start + "".join(chance.choice(letters) for _ in range(length))
+                spots = sorted(chance.sample(range(4, len(key) - 3), chance.choice((1, 1, 2, 3))))
+                total += 1
+                missed += not sensitive.find_keys(cut(key, chance.choice(("\n", " ", "\n  ")), *spots))
+        self.assertLess(missed / total, 0.02)
+        words = [word for path in sorted((SKILL / "scripts").glob("*.py")) for word in path.read_text(encoding="utf-8").split() if word.isascii()]
+        for start in ("sk-", "sk-ant-", "ghp_", "github_pat_", "AIza", "AKIA", "xoxb-", "hf_", "gsk_", "eyJ", "glpat-", "npm_", "secret_"):
+            for _ in range(400):
+                spot = chance.randrange(len(words) - 12)
+                text = start + chance.choice((" ", "\n", "")) + " ".join(words[spot:spot + 12])
+                self.assertEqual(sensitive.find_keys(text), [], text)
+
+
+class DeckTests(unittest.TestCase):
+    def test_every_place_on_a_slide(self):
+        try:
+            from pptx import Presentation
+            from pptx.chart.data import CategoryChartData
+            from pptx.enum.chart import XL_CHART_TYPE
+            from pptx.util import Inches
+        except ImportError:
+            self.skipTest("需要 python-pptx")
+        import check_pptx
+        broken = cut(GOOGLE, "\n", 20)
+        box = Inches(1), Inches(1), Inches(8), Inches(3)
+
+        def chart(slide):
+            data = CategoryChartData()
+            data.categories = (broken, "乙")
+            data.add_series("件數", (3, 5))
+            slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, *box, data)
+        places = {"文字框": lambda slide: setattr(slide.shapes.add_textbox(*box).text_frame, "text", broken), "空白切開": lambda slide: setattr(slide.shapes.add_textbox(*box).text_frame, "text", cut(GOOGLE, " ", 20)),
+                  "軟換行": lambda slide: setattr(slide.shapes.add_textbox(*box).text_frame, "text", cut(GOOGLE, "\v", 20)), "表格": lambda slide: setattr(slide.shapes.add_table(2, 2, *box).table.cell(0, 1), "text", broken),
+                  "備註": lambda slide: setattr(slide.notes_slide.notes_text_frame, "text", broken), "圖表": chart}
+        for name, put in places.items():
+            deck = Presentation()
+            put(deck.slides.add_slide(deck.slide_layouts[6]))
+            folder = tempfile.TemporaryDirectory()
+            self.addCleanup(folder.cleanup)
+            target = Path(folder.name) / "deck.pptx"
+            deck.save(str(target))
+            with self.subTest(name):
+                errors = [error for error in check_pptx.check(target, None, None)[0] if "Google API 金鑰" in error]
+                self.assertTrue(errors)
+                self.assertNotIn(GOOGLE[4:12], "".join(errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SPLIT_KEYS_PY_E2DD6F04F4
+
 # soil-general-deck/tests/test_validate_core.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_validate_core.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_validate_core.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_VALIDATE_CORE_PY_BBBFD9E665'
@@ -9018,6 +10338,7 @@ import yaml
 SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
 import deck_checks  # noqa: E402
+import messages  # noqa: E402
 import validate_core  # noqa: E402
 
 TEMPLATE = SKILL / "assets" / "soil-core-template.yaml"
@@ -9169,7 +10490,7 @@ class RhythmTests(unittest.TestCase):
         spec = self.deck(["question_focus", "comparison_split", "process_timeline", "data_focus", "summary_three"],
                          ["comparison", "comparison", "comparison", "data", "summary"])
         _, warnings = validate_core.validate(spec)
-        self.assertTrue(any("角色都是 comparison" in warning for warning in warnings), warnings)
+        self.assertTrue(any("角色都是 comparison" in messages.Redactor().clean(warning) for warning in warnings), warnings)
 
 
 class TeachingRhythmTests(unittest.TestCase):

@@ -654,8 +654,8 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
 - `references/placements/infographic.md`：單畫布資訊圖版位；語意與版型配對、內容量、字數與縮圖字級、plate 禁項段、確認關卡與轉圖。
 - `scripts/validate_infographic.py`：資訊圖唯一入口：規格驗證、生圖提示詞、分區底圖合成、原生疊字 SVG、Chrome 轉 PNG 與成品核對。
   它會呼叫 `infographic_advice.py`（只提醒的規格檢查）、`infographic_plate.py`（提示詞、AI 圖紀錄、合成）與
-  `infographic_render_audit.py`（量實際畫面、比對成品、OCR）；擋不擋只由它決定，拿不準的畫面檢查放在
-  `infographic_hints.py`，只會提醒。這四支不單獨執行。
+  `infographic_render_audit.py`（量實際畫面、比對成品、OCR）。畫面要 `infographic_stops.py`（封存的判斷，不要改）說有問題、
+  `infographic_render_audit.py` 實際量也說有問題才擋；拿不準的檢查放在 `infographic_hints.py`，只會提醒。這五支不單獨執行。
 - `scripts/validate_infographic_approvals.py`：正式生圖前驗證資訊圖的三次確認與內容指紋。
 - `scripts/validate_visual_dna.py`：驗證 library 選擇的完整來源記錄、原始 Prompt 與共用 DNA schema，避免風格在示意或正式生圖前漂移。
 - `assets/infographic-template.yaml`、`assets/infographic-approval-log-template.md`：資訊圖規格與三次確認紀錄模板。
@@ -3522,13 +3522,15 @@ python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic
 
 ### 實際畫面：哪些擋、哪些只提醒
 
-擋的只有確定錯的；推測出來的一律只提醒，因為刪除線、圈選、外框、斜放、浮水印這些正常設計也長那樣。提醒要逐條看原尺寸再決定。
+**兩次判斷都說有問題才擋。** 第一次用固定的規則（下表左邊）；「讀不出來」和「超出畫布」這兩種，再直接量一次畫面，量過沒問題就改成提醒。只有第二次量到的問題也只提醒。太小、顛倒、壓扁、疊字、缺字沒有第二次，第一次說了算。
 
-| 擋（規格列的字） | 只提醒 |
+推測出來的一律只提醒，因為刪除線、圈選、外框、斜放、浮水印這些正常設計也長那樣。提醒要逐條看原尺寸再決定。
+
+| 第一次的規則（規格列的字） | 只提醒 |
 | :-- | :-- |
-| 一個字有三分之一以上的筆畫邊緣不到 3:1：藏起來、透明、被蓋住、裁掉、和底色太像、糊到散開 | 有一部分被蓋到或切掉（刪除線、圈選、底線就不用理）；少部分不到 4.5:1 |
+| 一個字有三分之一以上的筆畫邊緣不到 3:1：藏起來、透明、被蓋住、裁掉、和底色太像、糊到散開 | 有一部分被蓋到或切掉（刪除線、圈選、底線就不用理）；少部分不到 4.5:1；描邊太淡、太細或被蓋住一部分 |
 | 橫排的兩段規格字疊在一起 | 斜的、直排的、規格沒列的字，或符號疊到字；同一句字錯開疊兩份 |
-| 超出畫布 | 左右超出自己的區塊；`textLength` 撐開後好像超出畫布 |
+| 外框超出畫布 | 左右超出自己的區塊；`textLength` 撐開後好像超出畫布；描邊或底線超出畫布 |
 | 左右或上下顛倒 | 斜放到快要倒過來 |
 | 被壓扁、字距緊到黏住 | 看起來模糊 |
 | 縮圖上小於最小字級、被縮到看不見 | 表情符號看不到或和底色太像 |
@@ -3537,10 +3539,11 @@ python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic
 
 規格沒列的字，左邊那些問題也只提醒；一半以上的字都淡的當成浮水印，不提醒。
 
-左邊的規則只有兩種例外，條件要全部成立，缺一項就照擋：
+第二次量到下面三種情況，就把第一次的擋改成提醒；條件要全部成立，缺一項就照擋：
 
-1. **靠描邊讀得出來的字**（對比不到 3:1 改成提醒）：這個字自己有描邊，外層有、內層寫 `none` 的不算；描邊的顏色看得懂、不透明、寬度大於 0，而且和字不同色；畫面上的描邊和字真的是那兩個顏色，沒有被蓋住或變淡；描邊和字，或描邊和它外側的底，至少一個對比達到 3:1；字不是和底幾乎同色。外框分好幾層畫時，同一句字疊在一起，其中一層成立就算。
-2. **斜的字，墨色沒有出界**（外框的空角超出畫布時不擋）：字是用 `transform` 轉斜或拉斜的，橫排、直排和逐字旋轉（`rotate` 屬性）都不算；算出來的墨色範圍在畫布裡；實際畫出來的筆畫沒有碰到畫布邊緣，而且和算出來的位置一致。
+1. **靠描邊讀得出來的字**：這個字自己有描邊（外層有、內層寫 `none` 的不算），顏色看得懂、不透明、和字不同色，畫出來兩邊各 1px 以上；逐字看，筆畫和描邊各有 85% 以上真的是寫的顏色（被蓋住、變淡、模糊、虛線都不算）；描邊和字、描邊和外側的底都看得出不同，而且至少一個對比達到 3:1，大字（畫出來 24px 以上，或 19px 以上的粗體）達到 2.9:1；字不是和底幾乎同色。同一句字疊兩份（外框分層、陰影）、位置差不到四分之一個字時，其中一份成立就算。
+2. **斜的或直排的字，墨色沒有出界**：字是用 `transform` 轉斜、拉斜，或直排；橫排不算，有逐字旋轉（`rotate` 屬性不是 0）也不算。程式把畫布四周也畫出來，畫布外沒有這段字的任何筆畫才算；底線、直排標點、表情符號、`textLength`、描邊的寬度都包含在內，旁邊別段字出界不算它的。超出超過畫布長邊的一成（至少 160px；長邊接近 16000px 的長圖只量得到約 190px）不量，圖太大（正方形約 5600 × 5600 以上）或最外層的 `<svg>` 自己有 `transform` 也不量，照擋。
+3. **「一」和同色的刪除線連在一起**：橫排；讀不出來的只有「一」，而且沒事的字至少一樣多；拿掉字以後，那個位置只有一或兩條橫貫整個字的同色直線，每條不超過字級的 0.2 倍、合計不超過 0.25 倍，其他地方幾乎沒有字色。前面是數字或「第」、後面是數字時照擋（「二十一」少了「一」就是另一個數；「一千二」不受影響）；數字和「一」拆成兩個 `<text>` 時程式看不出來，只會提醒。其他字少一橫就是另一個字，照擋；要劃掉就用細一點或不同色的線。
 
 實際畫面的檢查只在 `--rasterize`，或 `--artifact` 搭配 `--overlay`／`--render-svg` 時跑；只給 `--artifact` 只核對尺寸與檔案。SVG只接受最小renderer與靜態幾何子集，拒絕style、CSS跳脫、動畫、DTD、事件與外部資產；它不是通用SVG sanitizer。原生數據標籤使用「label: value unit」格式核對。它不核實來源數字、不判斷排版美醜。
 
@@ -5140,7 +5143,7 @@ SEEN = 0.75          # 表情符號該有的像素，看得到的不到這麼多
 FAINT = 12           # 表情符號常常是淺色，和底差這麼多就算看得到
 ENOUGH = 64          # 字級大過這個就抽樣到這個大小再量，大字才不會拖慢
 
-# 接在量測頁後面跑：每段字的描邊（outline）、墨色範圍（ink）、斜不斜（slanted、lean）、表情符號（signs）、沒有字型的字（tofu）、和後面各段字疊到的墨色面積（over）
+# 接在量測頁後面跑：每段字的描邊（outline、edge）、墨色範圍（ink）、斜不斜（slanted）、外框比墨色大很多的（loose：斜的、直排的）、傾斜角度（lean）、表情符號（signs）、沒有字型的字（tofu）、和後面各段字疊到的墨色面積（over）
 MEASURE_MORE = r"""
 function measureMore(runs, nodes) {
   const pad = (wide, high) => {
@@ -5168,7 +5171,13 @@ function measureMore(runs, nodes) {
     const family = `${css.fontStyle} ${css.fontWeight} 64px ${css.fontFamily}`, font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
     run.outline = host.getAttribute("data-outline");                // 只看自己：沒有描邊的 tspan 不沾外層的光
     run.zoom = run.size / parseFloat(css.fontSize);
-    run.slanted = Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6;
+    run.bold = parseInt(css.fontWeight) >= 700;
+    run.edge = parseFloat(host.getAttribute("data-edge") || 0) * run.zoom / 2;      // 描邊往外長的寬度
+    run.slanted = Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6;      // 給 infographic_stops 用，算法不要改
+    run.spun = false;                                               // 逐字旋轉（全是 0 不算）
+    for (let item = host; item && item.getAttribute; item = item.parentElement)
+      if ((item.getAttribute("rotate") || "0").trim().split(/[\s,]+/).some(turn => parseFloat(turn) % 360 !== 0)) run.spun = true;
+    run.loose = !run.spun && (Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6 || !css.writingMode.startsWith("horizontal"));
     if (!run.flipped) run.lean = Math.atan2(m.b, m.a) * 180 / Math.PI;
     run.signs = [];
     const range = document.createRange(), letters = [...segments.segment(node.data)].filter(item => item.segment.trim());
@@ -5191,7 +5200,7 @@ function measureMore(runs, nodes) {
       const past = before.toString() + node.data.slice(0, index), at = whole ? past.length : tidy(past).length;
       const box = host.getExtentOfChar(at), q = region.measureText(segment), turn = host.getRotationOfChar(at);
       const [left, right, up, down] = [q.actualBoundingBoxLeft, q.actualBoundingBoxRight, q.actualBoundingBoxAscent, q.actualBoundingBoxDescent];
-      if (turn % 360) run.slanted = false, run.spun = true;          // 逐字旋轉時算不準位置，照外框判斷
+      if (turn % 360) run.slanted = false;
       let place = new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]);
       if (!css.writingMode.startsWith("horizontal")) {              // 直排：中日韓字直立，其他轉 90 度，都置中
         const upright = /[\u2e80-\u9fff\uf900-\ufaff\uff01-\uff60]|[\u{20000}-\u{3ffff}]|\p{Extended_Pictographic}/u.test(segment);
@@ -5335,7 +5344,7 @@ def hints(runs, pictures):
             note("有一部分被蓋到或切掉，是刪除線、圈選、底線就不用理", name + f"的「{lost[:10]}」")
         if blur >= BLURRED:
             note("看起來模糊，請看原尺寸與縮圖", name)
-        if run.get("ink") and not run.get("spun") and _outside(run["ink"], pictures[0]) and not _outside(run["box"], pictures[0]):      # textLength 撐開的字
+        if run.get("ink") and not run.get("spun") and "inside" not in run and _outside(run["ink"], pictures[0]) and not _outside(run["box"], pictures[0]):      # textLength 撐開的字
             note("好像超出畫布，請看邊緣", name)
         if abs(run.get("lean", 0)) > 100:
             note("倒過來了", name)
@@ -5562,7 +5571,8 @@ SVG 在呼叫前已由 validate_svg 拒絕 DTD、ENTITY 與外部資源，這裡
 
 一次畫四份：full（成品）、plain（字藏起來）、reference（只有字、每段字一個顏色、拿掉所有塗色與遮罩）、量測結果。
 reference 說「這個字應該在哪些像素」，full 和 plain 在那些像素的對比說「它看不看得見」，所以被蓋住、裁掉、透明、模糊、
-和底色同色都是同一個檢查。擋下的只有確定錯的；規格沒列的字只提醒，拿不準的檢查在 infographic_hints.py，也只提醒。
+和底色同色都是同一個檢查。擋的條件：封存的判斷（infographic_stops.py）說要擋，而且這裡實際量也說有問題；只有一邊說的只提醒。
+規格沒列的字只提醒，拿不準的檢查在 infographic_hints.py，也只提醒。
 """
 import contextlib
 import io
@@ -5580,12 +5590,13 @@ import time
 import unicodedata
 import xml.etree.ElementTree as ElementTree
 import zlib
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from pathlib import Path
 
 import infographic_hints
+import infographic_stops
+from infographic_stops import DRAWN, UNREADABLE, _core, _luminance, _names, _pixels, _touch, bare, missing_texts
 
 try:
     import fcntl
@@ -5599,12 +5610,13 @@ CHROME_CANDIDATES = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
 ]
 CHROME_LIMIT = 90        # 秒；平常 1–5 秒，卡住就停掉再試一次
+CHROME_GRACE = 1.5       # 東西都產出後，再等它自己關這麼多秒
 CHROME_SLOTS = 2         # 這台電腦同時最多開幾個（跨程序一起算）；用環境變數 INFOGRAPHIC_CHROME_SLOTS 調整
-UNREADABLE = 3.0         # 低於這個對比，大字也讀不出來
-COMFORTABLE = 4.5        # 內文對比門檻
-DRAWN = 40               # 畫面上的顏色和 SVG 寫的差不到這麼多，才算照寫的畫出來
-BAD_SHARE = 1 / 3        # 一個字的邊緣有這麼多像素讀不出來，這個字就算壞了
-WEAK_SHARE = 0.10        # 一段字有這麼多像素不到 COMFORTABLE 就提醒
+OUTLINED = 2.9           # 大字靠描邊讀出來時的對比門檻；描邊讓字形有兩道邊，比單靠底色好認
+SHOWN = 0.85             # 靠描邊讀的字：筆畫和描邊各至少這麼多，真的是寫的那個顏色
+MARGIN = 0.1             # 參考圖四周多畫畫布長邊的一成（至少 160px），看有沒有筆畫跑到外面
+CHROME_WIDEST = 16384    # Chrome 截圖的邊長上限
+MOST_PIXELS = 8e7        # 截圖大過這個就不多畫四周，省時間和記憶體
 CHANGED = 32             # 2x2 像素平均差到這個灰階就是內容不同；JPEG 品質 60 的雜訊最高 25，12px 的字改一個字最低 38
 TELLABLE = 12            # 比這更小的字，壓縮雜訊會蓋過改一個字的差異
 CHANGED_COLOUR = 24      # 8x8 平均後的色差；抓圖形換色
@@ -5743,16 +5755,21 @@ def _seat():
     raise ValueError("已中斷")
 
 
-def run_chrome(page, width, height, *extra, made=lambda text: True):
-    """跑無頭 Chrome，回傳 stdout。它偶爾會卡住，或結束得好好的卻沒產出東西（made 說沒有），再試一次。"""
+def run_chrome(page, width, height, *extra, made=None):
+    """跑無頭 Chrome，回傳 stdout。made(目前的 stdout) 說東西產出了沒。
+
+    2026-12-28 連開兩千多次查到的兩種毛病（系統記錄與 Chrome 自己的訊息都對得上）：
+    - 剛啟動就被 macOS 的安全檢查（syspolicyd，記錄寫 Malware rejection）誤殺，結束代碼 -9、什麼都沒產出：再跑一次就好。
+    - 東西寫好了，卻卡在關閉（stderr 寫 Teardown watchdog expired），電腦忙時才有：產出就收工，不等它關完。"""
     for _ in range(2):
-        text, code = _launch(page, width, height, *extra)
-        if code is not None and made(text):
+        text, code = _launch(page, width, height, *extra, made=made)
+        if code is not None and (made is None or made(text)):
             return text
-    raise ValueError("Chrome 試了兩次都沒有產出畫面（" + (f"{CHROME_LIMIT} 秒內沒轉完" if code is None else f"結束代碼 {code}") + "）；再跑一次，還是這樣就重開電腦")
+    why = f"{CHROME_LIMIT} 秒內沒轉完" if code is None else f"結束代碼 {code}" + ("，被 macOS 的安全檢查擋下" if code == -9 else "")
+    raise ValueError(f"Chrome 試了兩次都沒有產出畫面（{why}）；再跑一次，還是這樣就重開電腦")
 
 
-def _launch(page, width, height, *extra):
+def _launch(page, width, height, *extra, made=None):
     """自己的暫存設定檔，所有網址都解析失敗，所以不連網。回傳 (stdout, 結束代碼)，逾時的結束代碼是 None。"""
     chrome = find_chrome()
     if not chrome:
@@ -5768,10 +5785,18 @@ def _launch(page, width, height, *extra):
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                        start_new_session=True)
             _running.add(process)
+        begun, ready = time.monotonic(), None
         try:
-            return process.communicate(timeout=CHROME_LIMIT)[0].decode("utf-8", "replace"), process.returncode
-        except subprocess.TimeoutExpired:
-            return "", None
+            while True:
+                try:
+                    return process.communicate(timeout=0.2)[0].decode("utf-8", "replace"), process.returncode
+                except subprocess.TimeoutExpired as waiting:
+                    text, now = (waiting.output or b"").decode("utf-8", "replace"), time.monotonic()
+                ready = ready or (now if made and made(text) else None)
+                if ready and now - ready > CHROME_GRACE:
+                    return text, 0
+                if now - begun > CHROME_LIMIT:
+                    return "", None
         finally:
             for _ in range(5):              # 漏掉的子程序會佔著輸出管線：限時等，沒結束就再停一次
                 _kill(process)
@@ -5786,7 +5811,8 @@ def _launch(page, width, height, *extra):
 
 def screenshot(svg, output, width, height):
     from PIL import Image
-    run_chrome(svg, width, height, f"--screenshot={output}", made=lambda _: output.is_file())
+    output.unlink(missing_ok=True)          # 舊圖還在的話，會被當成這次已經產出
+    run_chrome(svg, width, height, f"--screenshot={output}", made=lambda _: output.is_file() and output.read_bytes()[-8:-4] == b"IEND")      # 寫完整了
     with Image.open(output) as image:
         if image.size != (width, height):
             raise ValueError(f"Chrome 截圖是 {image.size[0]}x{image.size[1]}，不是畫布 {width}x{height}")
@@ -5817,6 +5843,8 @@ def _mark_outlines(root):
     for element, style in styles.items():
         fill, stroke = _rgb(style["fill"]), _rgb(style["stroke"])
         wide = re.fullmatch(r"\s*(\d*\.?\d+)(px)?\s*", style["stroke-width"])
+        if style["stroke"].strip() != "none":       # 描邊會往外長這麼寬；看不懂的寬度當成無限寬，不給例外
+            element.set("data-edge", wide[1] if wide else "1e9")
         solid = all(re.fullmatch(r"\s*(1(\.0*)?|100%)\s*", style[name]) for name in ("stroke-opacity", "fill-opacity"))
         if _local(element) in {"text", "tspan"} and fill and stroke and fill != stroke and wide and float(wide[1]) and solid:
             element.set("data-outline", json.dumps([fill, stroke, float(wide[1])]))
@@ -5857,7 +5885,8 @@ def render_views(svg, folder, width, height):
             element.set("visibility", "hidden")
     (folder / "plain.svg").write_bytes(ElementTree.tostring(hidden, encoding="utf-8", xml_declaration=True))
     reference = _reference(raw, width, height)
-    (folder / "reference.svg").write_bytes(reference)
+    margin, wide, high = _margin(reference, width, height)
+    (folder / "reference.svg").write_bytes(_with_surroundings(reference, width, height, margin) if margin else reference)
     page = folder / "measure.html"
     page.write_text(MEASURE_PAGE.replace("__MORE__", infographic_hints.MEASURE_MORE).replace("__SVG__", json.dumps(reference.decode("utf-8")).replace("</", "<\\/")), encoding="utf-8")
     try:
@@ -5865,7 +5894,7 @@ def render_views(svg, folder, width, height):
             try:
                 full = pool.submit(screenshot, Path(svg), folder / "full.png", width, height)
                 plain = pool.submit(screenshot, folder / "plain.svg", folder / "plain.png", width, height)
-                words = pool.submit(screenshot, folder / "reference.svg", folder / "reference.png", width, height)
+                words = pool.submit(screenshot, folder / "reference.svg", folder / "reference.png", wide, high)
                 runs = re.compile(r'<pre id="runs">(.*?)</pre>', re.S)
                 measured = pool.submit(run_chrome, page, width, height, "--dump-dom", made=runs.search)
                 found = runs.search(measured.result())
@@ -5876,105 +5905,93 @@ def render_views(svg, folder, width, height):
     finally:
         _stopping.clear()
     text = found.group(1).replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").replace("&amp;", "&")
-    return (*views, json.loads(text))
+    runs = json.loads(text)
+    if margin:
+        from PIL import Image
+        with Image.open(views[2]) as image:
+            both = image.convert("RGB")
+        both.crop((0, 0, width, height)).save(views[2], compress_level=1)
+        _look_outside(runs, both.crop((wide - width - 2 * margin, high - height - 2 * margin, wide, high)), margin)
+    return (*views, runs)
 
 
-def _pixels(box, width, height, pad=0):
-    left, top = max(0, math.floor(box[0] - pad)), max(0, math.floor(box[1] - pad))
-    right, bottom = min(width, math.ceil(box[2] + pad)), min(height, math.ceil(box[3] + pad))
-    return (left, top, right, bottom) if right > left and bottom > top else None
+def _margin(reference, width, height):
+    """(四周要多畫多少, 只有字的截圖寬, 高)。沒有斜字、直排，圖太大，或最外層自己有 transform 時不多畫，是 0。"""
+    long, short = max(width, height), min(width, height)
+    margin = min(max(160, math.ceil(MARGIN * long)), (CHROME_WIDEST - long) // 2, (CHROME_WIDEST - 2 * short) // 2)
+    size = (2 * width + 2 * margin, height + 2 * margin) if width <= height else (width + 2 * margin, 2 * height + 2 * margin)
+    if margin < 1 or size[0] * size[1] > MOST_PIXELS or not re.search(rb"rotate|skew|matrix|writing-mode", reference):
+        return 0, width, height
+    if ElementTree.fromstring(reference).get("transform"):      # 最外層的 svg 繞自己的中心轉，放進另一個 svg 就改繞左上角，位置會和成品對不上
+        return 0, width, height
+    return margin, *size
 
 
-def bare(text):
-    return re.sub(r"\s+", "", text)
+def _with_surroundings(reference, width, height, margin):
+    """只有字的 SVG 放兩份：左上角是原來那份（封存的判斷要用，一個像素都不能變），右邊或下面再放一份，四周各多畫 margin。"""
+    def copy(corner, overflow):
+        root = ElementTree.fromstring(reference)
+        for name, value in (("x", corner), ("y", corner), ("width", width), ("height", height), ("overflow", overflow)):
+            root.set(name, str(value))
+        return ElementTree.tostring(root, encoding="unicode")
+
+    left, top = (width, 0) if width <= height else (0, height)
+    wide, high = width + 2 * margin, height + 2 * margin
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{left + wide}" height="{top + high}">{copy(0, "hidden")}'
+            f'<svg x="{left}" y="{top}" width="{wide}" height="{high}">{copy(margin, "visible")}</svg></svg>').encode("utf-8")
 
 
-def missing_texts(required, lines):
-    """規格要求、但 lines（圖上一行一行的字）裡找不到的字串；空白、換行不算差異，同一句要求兩次就要有兩次。
-    先扣掉包含它的較長字串，「甲班: 9 分」不會被「超甲班: 9 分」頂替。一行一行找；找不到才把各行黏起來找（一句話折成好幾行），
-    否則「早睡」「早起」兩行黏起來會被當成另一句「早睡早起」。"""
-    wanted, lines, absent = Counter(map(bare, required)), [bare(line) for line in lines], []
-    written = {bare(text): text.strip() for text in required}
-    for text, times in wanted.items():
-        for pool in ("\n".join(lines), "".join(lines)):
-            for longer in sorted(wanted, key=len, reverse=True):
-                if longer != text and text in longer:
-                    pool = pool.replace(longer, "\n")
-            if pool.count(text) >= times:
-                break
-        else:
-            absent.append(written[text])
-    return absent
-
-
-def _core(text):
-    return re.sub(r"^(?:\d+[.、)]\s*|[・•·]\s*)", "", text)
-
-
-def _names(texts):
-    unique = list(dict.fromkeys(texts))
-    return "、".join(unique[:4]) + (f"等 {len(unique)} 處" if len(unique) > 4 else "")
-
-
-def _planned(run, required, allowed):
-    """這段字是不是規格要的（字被拆成好幾個 tspan 也算）；座標軸數字這類額外的字不算。"""
-    for text in (run["whole"], run["text"]):
-        core = bare(_core(text))
-        if core in required or (len(core) >= 2 and core in allowed) or any(wanted in bare(text) for wanted in required):
-            return True
-    return False
-
-
-def _luminance(pixels):
+def _whose(ink):
+    """每個像素是哪一段字的筆畫：識別色換回編號 0–224；認不出來的墨色（表情符號、兩段字交疊）是 -2，沒有墨色是 -1。"""
     import numpy
-    steps = numpy.arange(256) / 255
-    table = numpy.where(steps <= 0.04045, steps / 12.92, ((steps + 0.055) / 1.055) ** 2.4).astype("float32")
-    return table[pixels] @ numpy.array([0.2126, 0.7152, 0.0722], dtype="float32")
+    ink = ink.astype("float32")
+    visible, parts = 255 - ink.min(axis=2) > 80, (ink[..., 1:] - ink[..., :1]) * 15 / numpy.maximum(255 - ink[..., :1], 1)
+    number = numpy.rint(parts)
+    known = visible & ((abs(parts - number) <= 0.3) & (number >= 0) & (number <= 14)).all(axis=2)
+    return numpy.where(known, number[..., 0] * 15 + number[..., 1], numpy.where(visible, -2, -1)).astype("int16")
 
 
-def _legibility(run, shown, bare_view, words):
-    """這段字每個字的邊緣像素有多少讀不出來：[(字, 讀不出來的比例, 對比中位數)]，以及整段不到 COMFORTABLE 的比例。"""
+def _number(run):
+    _, green, blue = (int(part) for part in re.findall(r"\d+", run["colour"])[:3])
+    return green // 17 * 15 + blue // 17
+
+
+def _look_outside(runs, around, margin):
+    """斜的、直排的字，外框含空角與行距，超出畫布不代表字被切到：直接看畫布外面有沒有這段字的筆畫，記在 run["inside"]。
+
+    不推算位置，所以底線、直排標點、textLength、描邊的寬度都算得到；旁邊別段字出界不算它的。表情符號不吃識別色，
+    這段字有表情符號時，附近半個字以內認不出是誰的墨色都算它的。超出得比多畫的還遠就不看，照擋。"""
     import numpy
-    from PIL import Image, ImageFilter
-    reach = max(2, round(run["size"] * 0.05))
-    area = _pixels(run["box"], *shown.size, pad=reach + 2)
-    if not area:
-        return [], 0.0
-    front, back = (_luminance(numpy.asarray(view.crop(area))) for view in (shown, bare_view))
-    contrast = (numpy.maximum(front, back) + 0.05) / (numpy.minimum(front, back) + 0.05)
-    # 附近 reach 像素內最清楚的筆畫：細字的邊緣像素本來就淡，描邊字靠旁邊的描邊就讀得出來
-    near = numpy.asarray(Image.fromarray(numpy.minimum(contrast * 12, 255).astype("uint8")).filter(
-        ImageFilter.MaxFilter(2 * reach + 1))) / 12
-    ink = numpy.asarray(words.crop(area)).astype("int32")
-    cover = 255 - ink[..., 0]
-    solid = cover >= 153
-    _, green, blue = (int(n) for n in re.findall(r"\d+", run["colour"])[:3])
-    mine = solid & (abs(ink[..., 1] - (255 - cover + cover * green // 255)) <= 8) & (
-        abs(ink[..., 2] - (255 - cover + cover * blue // 255)) <= 8)
-    inside = numpy.asarray(Image.fromarray(solid.astype("uint8") * 255).filter(ImageFilter.MinFilter(3))) > 0
-    edge = mine & ~inside
-    letters, values = [], []
-    for letter, left, top, right, bottom in run["cells"]:
-        columns = slice(max(0, round(left) - area[0]), max(0, round(right) - area[0]))
-        rows = slice(max(0, round(top) - area[1]), max(0, round(bottom) - area[1])) if run["turned"] else slice(None)
-        here = near[rows, columns][edge[rows, columns]]
-        if here.size >= 3:                  # 表情符號不吃指定顏色，量不到就不判斷
-            letters.append((letter, float((here < UNREADABLE).mean()), float(numpy.median(here))))
-            values.append(here)
-    return letters, float((numpy.concatenate(values) < COMFORTABLE).mean()) if values else 0.0
+    width, height, everyone = around.width - 2 * margin, around.height - 2 * margin, {_number(run) for run in runs}
+    for run in runs:
+        boxes = [run["box"], run.get("ink") or run["box"]]
+        box = [min(one[0] for one in boxes), min(one[1] for one in boxes), max(one[2] for one in boxes), max(one[3] for one in boxes)]
+        beyond, near, edge = max(-box[0], -box[1], box[2] - width, box[3] - height), 0.5 * run["size"], run.get("edge", 0)
+        area = _pixels([side + margin for side in box], *around.size, pad=near)
+        if not run.get("loose") or not 1 < beyond <= margin or not area or edge >= margin:
+            continue
+        whose = _whose(numpy.asarray(around.crop(area)))
+        mine = whose == _number(run)
+        if run.get("signs"):
+            mine |= (whose != -1) & ~numpy.isin(whose, list(everyone))
+        if not mine.any():                  # 外框分層畫，底層被上面那份整個蓋住：看附近所有的墨色
+            mine = whose != -1
+        rows, columns = numpy.nonzero(mine)
+        x, y = columns + area[0] - margin, rows + area[1] - margin
+        run["inside"] = bool(len(x) and x.min() >= edge and y.min() >= edge and x.max() < width - edge and y.max() < height - edge)
 
 
 def audit(views, runs, spec, required, minimum, optional=()):
     """(確定錯的, 要人看一眼的)。required 是規格要求出現的字串；optional 是可以有、不強制的。
 
-    擋不擋只由 _judge 決定。拿不準的檢查都在 infographic_hints，擋的已經定案才跑，它回傳什麼、甚至自己出錯，都只會變成提醒。
-    新增檢查一律放那邊；只有不靠推測的事實（例如字型缺字）才放進 _judge，而且要先用一百份以上正常內容確認不會誤擋。"""
+    擋不擋只由 _verdict 決定。拿不準的檢查都在 infographic_hints，擋的已經定案才跑，它回傳什麼、甚至自己出錯，都只會變成提醒。
+    新增檢查一律放那邊。"""
     from PIL import Image
     pictures = []
     for view in views:
         with Image.open(view) as image:
             pictures.append(image.convert("RGB"))
-    errors, warnings = _judge(pictures, runs, spec, required, minimum, optional)
+    errors, warnings = _verdict(pictures, runs, spec, required, minimum, optional)
     try:
         warnings += [_names(names) + problem for problem, names in infographic_hints.hints(runs, pictures).items()]
     except Exception as error:
@@ -5982,150 +5999,142 @@ def audit(views, runs, spec, required, minimum, optional=()):
     return errors, warnings
 
 
-def _drawn(run, words, pad):
-    """(截圖範圍, 這段字的筆畫, 所有字的筆畫)；筆畫由參考圖的識別色認出來。"""
-    import numpy
-    area = _pixels(run["box"], *words.size, pad=pad)
-    if not area:
-        return None, None, None
-    ink = numpy.asarray(words.crop(area)).astype("int32")
-    cover = 255 - ink[..., 0]
-    _, green, blue = (int(n) for n in re.findall(r"\d+", run["colour"])[:3])
-    return area, (cover >= 153) & (abs(ink[..., 1] - (255 - cover + cover * green // 255)) <= 8) & (
-        abs(ink[..., 2] - (255 - cover + cover * blue // 255)) <= 8), cover > 0
+def _verdict(pictures, runs, spec, required, minimum, optional):
+    """擋的條件：封存的判斷說要擋，而且實際再量也說有問題。
+
+    結果只從封存的擋項裡挑，所以這裡怎麼改都不會多擋；只有一邊說有問題的改成提醒。太小、顛倒、壓扁、疊字、缺字沒有第二種量法，照封存的。"""
+    _, warnings, stops = infographic_stops.judge(pictures, runs, spec, required, minimum, optional)
+    _read_again(runs, pictures)
+    kept, told, out = {}, {}, set()
+
+    def tell(run, problem, letters=()):
+        name = f"「{run['text'][:14]}」" + (f"的「{''.join(item[0] for item in letters)[:10]}」" if letters else "")
+        told.setdefault(problem, []).append(name)
+
+    for run, problem, name in stops:
+        if problem.startswith("超出畫布"):
+            out.add(id(run))
+            if run.get("inside"):
+                tell(run, "外框超出畫布，量過筆畫都在畫布裡，看一眼邊緣就好")
+                continue
+        elif problem.startswith(("看不到", "對比不到")):
+            still = [item for item in run["stopped"] if item in run["unread"]]
+            fine = [item for item in run["stopped"] if item not in run["unread"]]
+            struck = [item for item in fine if item in run["struck"]]
+            framed = [item for item in fine if item not in run["struck"]]
+            if struck:
+                tell(run, "有筆畫和同色的線連在一起，是刪除線、底線就不用理", struck)
+            if framed:
+                tell(run, f"和底的對比不到 {UNREADABLE:g}:1，靠描邊才讀得出來，請看原尺寸與縮圖", framed)
+            if not still:
+                continue
+            if fine:
+                name = f"「{run['text'][:14]}」的「{''.join(item[0] for item in still)[:10]}」"
+        kept.setdefault(problem, []).append(name)
+    for run in runs:                        # 只有這次量到的
+        if run["pale"] or not run["planned"]:
+            continue
+        if run.get("inside") is False and id(run) not in out:
+            tell(run, "有筆畫、底線或描邊超出畫布，請看邊緣")
+        missed = [item for item in run["unread"] if item not in run.get("stopped", [])]
+        if missed:
+            tell(run, "描邊太淡、太細或被蓋住一部分，可能讀不出來，請看原尺寸與縮圖", missed)
+    return ([_names(names) + problem for problem, names in kept.items()],
+            warnings + [_names(names) + problem for problem, names in told.items()])
 
 
-# 早上版會擋、現在不擋的只有下面兩種，條件都要成立；其他一律照擋。要再加，先在這裡列出完整條件並各寫測試。
-def _ink_inside(run, pictures):
-    """斜的字，外框的空角超出畫布，但每一筆都畫在裡面。
-
-    條件：用 transform 轉斜或拉斜（橫排、直排、逐字旋轉都不算）；算出來的墨色範圍在畫布裡；參考圖上真正畫出來的筆畫沒有碰到畫布邊緣，
-    而且和算出來的範圍差不到 0.3 個字。"""
-    import numpy
-    width, height = pictures[2].size if run.get("slanted") and run.get("ink") else (0, 0)
-    if not width or run["ink"][0] < 0 or run["ink"][1] < 0 or run["ink"][2] > width or run["ink"][3] > height:
-        return False
-    area, mine, _ = _drawn(run, pictures[2], 2)
-    rows, columns = numpy.nonzero(mine) if area else ((), ())
-    if not len(rows):
-        return False
-    real = [columns.min() + area[0], rows.min() + area[1], columns.max() + area[0] + 1, rows.max() + area[1] + 1]
-    return real[0] > 0 and real[1] > 0 and real[2] < width and real[3] < height and all(
-        abs(one - two) <= 0.3 * run["size"] + 2 for one, two in zip(real, run["ink"]))
+def _read_again(runs, pictures):
+    """讀不出來的字再看一次：扣掉靠描邊讀得出來的、有一份清楚的疊在上面的、和同色刪除線連在一起的（struck），剩下的記在 unread。"""
+    for run in runs:
+        run["framed"] = _framed(run, pictures) if run["bad"] else []
+    for run in runs:
+        twin = any(other is not run and other["text"] == run["text"] and _touch(other["box"], run["box"]) and (      # 同一句字墊一份淡色當陰影
+            not other["bad"] or len(other["bad"]) == len(other["framed"]) and max(abs(one - two) for one, two in zip(other["box"], run["box"])) <= 0.25 * run["size"])
+            for other in runs)
+        run["struck"] = _struck(run, pictures) if run["bad"] else []
+        run["unread"] = [] if twin else [item for item in run["bad"] if item not in run["framed"] and item not in run["struck"]]
 
 
-def _outline_carries(run, pictures):
-    """字和底的對比不足，但靠描邊讀得出來。
+def _framed(run, pictures):
+    """字和底的對比不足，但靠描邊讀得出來的字（逐字看）。
 
-    條件：這個元素自己畫得出描邊（顏色能換成 RGB、不透明、寬度大於 0、和字不同色）；畫面上的描邊和字真的是寫的那兩個顏色
-    （被蓋住、變淡就不是）；描邊和字，或描邊和它外側的底，至少一個對比達到 UNREADABLE。外框分好幾層畫時，同一句字疊在一起，
-    其中一份成立就算（沿用早上版「墊一份當陰影」的規則）。"""
+    條件：這個元素自己畫得出描邊（顏色能換成 RGB、不透明、和字不同色，畫出來兩邊各 1px 以上）；這個字的筆畫和描邊各有 SHOWN 以上真的是
+    寫的那兩個顏色（被蓋住、變淡、模糊、虛線就不是）；描邊和字、描邊和外側的底（兩成以上的地方）都看得出不同（1.2 以上），而且至少一個達到 UNREADABLE，
+    大字（24px 以上，或 19px 以上的粗體）達到 OUTLINED；字不是和底幾乎同色。"""
     import numpy
     from PIL import Image, ImageFilter
     if not run.get("outline"):
-        return False
+        return []
     fill, stroke, wide = json.loads(run["outline"])
     half = wide * run["zoom"] / 2
-    area, mine, inked = _drawn(run, pictures[2], math.ceil(half) + 5)
-    if not area or not mine.any() or half < 1:
-        return False
-    seen = numpy.asarray(pictures[0].crop(area))
+    far = math.ceil(half) + 3
+    area = _pixels(run["box"], *pictures[2].size, pad=far + 2)
+    if not area or half < 1:
+        return []
+    seen, ink = (numpy.asarray(view.crop(area)).astype("int16") for view in (pictures[0], pictures[2]))
+    cover = 255 - ink[..., 0]
+    mine = (_whose(ink) == _number(run)) & (cover >= 153)
 
     def grown(reach):
         return numpy.asarray(Image.fromarray(mine.astype("uint8") * 255).filter(ImageFilter.MaxFilter(2 * reach + 1))) > 0
 
-    def colour(spot):
-        return numpy.median(seen[spot], axis=0) if spot.any() else numpy.full(3, 999)
+    mixed = numpy.array(stroke) + (numpy.array(fill) - stroke) * (cover[..., None] / 255)      # 筆畫邊緣是兩個顏色的混色
+    right = abs(seen - mixed).max(axis=2) <= DRAWN
 
-    beyond = colour(grown(math.ceil(half) + 3) & ~grown(math.ceil(half) + 1) & ~inked)
-    if max(abs(colour(mine) - fill).max(), abs(colour(grown(max(1, int(half * 0.7))) & ~inked) - stroke).max()) > DRAWN or beyond.max() > 255:
-        return False
-    edge, letter, ground = (float(_luminance(numpy.array([value], dtype="uint8"))[0]) + 0.05 for value in (stroke, fill, beyond))
-    return max(max(edge, other) / min(edge, other) for other in (letter, ground)) >= UNREADABLE
+    def shown(spot):
+        return bool(spot.any()) and right[spot].mean() >= SHOWN
 
+    def weight(colour):
+        return float(_luminance(numpy.array([colour], dtype="uint8"))[0]) + 0.05
 
-def _judge(pictures, runs, spec, required, minimum, optional):
-    width, height = spec["canvas"]["width"], spec["canvas"]["height"]
-    wanted = [bare(text) for text in [*required, *optional]]
-    allowed = "\n".join(wanted)
-    zones = {section["id"]: section["zone"] for section in spec["sections"]}
-    found = {True: {}, False: {}}          # 是否擋下 → 問題 → 哪些字
+    rim, beyond = grown(max(1, int(half * 0.7))) & (cover == 0), grown(far) & ~grown(far - 2) & (cover == 0)
+    need = OUTLINED if run["size"] >= 24 or run["size"] >= 19 and run.get("bold") else UNREADABLE
 
-    def note(run, problem, block=True, letters="", always=False):
-        if run["pale"]:                     # 浮水印、墊底大字
-            return
-        name = f"「{run['text'][:14]}」" + (f"的「{letters[:10]}」" if letters else "")
-        found[block and (run["planned"] or always)].setdefault(problem, []).append(name)
+    def reads(cell):
+        window = numpy.zeros_like(mine)
+        window[max(0, round(cell[2]) - area[1] - far):max(0, round(cell[4]) - area[1] + far), max(0, round(cell[1]) - area[0] - far):max(0, round(cell[3]) - area[0] + far)] = True
+        if not shown(mine & window) or not shown(rim & window) or not (beyond & window).any():
+            return False
+        around, edge = _luminance(seen[beyond & window].astype("uint8")) + 0.05, weight(stroke)
+        ratio = numpy.maximum(around, edge) / numpy.minimum(around, edge)
+        apart = ratio[ratio >= 1.2]                     # 其餘是隔壁字的描邊
+        letter = max(edge, weight(fill)) / min(edge, weight(fill))
+        return len(apart) >= 0.2 * len(ratio) and letter >= 1.2 and max(letter, float(numpy.median(apart))) >= need
 
-    for run in runs:
-        run["planned"], run["measured"] = _planned(run, wanted, allowed), _legibility(run, *pictures)
-        run["bad"] = [item for item in run["measured"][0] if item[1] >= BAD_SHARE]
-        run["faint"] = bool(run["bad"]) and len(run["bad"]) == len(run["measured"][0])
-    extra = list(dict.fromkeys(run["text"] for run in runs if not run["planned"]))
-    # 讀不清的字，如果規格要的內容在別處都讀得到，它就是裝飾（淡色大字、陰影），只提醒
-    lacking = [bare(text) for text in missing_texts([*required, *optional], [run["text"] for run in runs if not run["bad"]])]
-    for run in runs:
-        if run["bad"] and not any(bare(_core(run["text"])) in text or text in bare(run["whole"]) for text in lacking):
-            run["planned"] = False
-        # 一半以上的字都淡、規格沒列，又不是規格某句話的一部分：當成浮水印，不提醒；同一句平鋪好幾份時，壓到深色字的那幾份也算
-        run["pale"] = not run["planned"] and bool(run["bad"]) and len(run["bad"]) * 2 >= len(run["measured"][0]) and not any(
-            bare(run["text"]) in text for text in lacking)
-    marks = {run["text"] for run in runs if run["pale"]}
-    for run in runs:
-        run["pale"] = run["pale"] or not run["planned"] and run["text"] in marks
-    for run in runs:
-        left, top, right, bottom = run["box"]
-        if (left < -1 or top < -1 or right > width + 1 or bottom > height + 1) and not _ink_inside(run, pictures):
-            note(run, "超出畫布，會被切掉")
-        if run.get("tofu"):
-            note(run, "沒有字型可用，畫成方框或空白；換字或換 font_family", letters=run["tofu"])
-        if run["size"] < 1:                 # scale(0) 連寬度都量不到（fit 是空的），規格沒列的字也擋
-            note(run, "被縮到看不見（transform 的 scale 是 0 或接近 0）", always=run["fit"] is None)
-        elif run["size"] < minimum - 0.5:
-            note(run, f"縮放後不到 {minimum}px，縮圖看不清")
-        if run["flipped"]:
-            note(run, "左右或上下顛倒")
-        if run["fit"] is not None and run["fit"] < 0.7:
-            note(run, "被壓扁或字和字疊在一起")
-        letters, weak = run["measured"]
-        if not run["bad"] and weak >= WEAK_SHARE:
-            note(run, f"有一部分對比不到 {COMFORTABLE}:1，請看原尺寸與縮圖", block=False)
-        zone = zones.get(run["section"])
-        if zone and not run["turned"] and (left < zone["x"] - 2 or right > zone["x"] + zone["width"] + 2):
-            note(run, f"左右超出自己的區塊 {run['section']}", block=False)
-    for run in runs:
-        run["carried"] = [item for item in run["bad"] if item[2] >= 1.2] if run["bad"] and _outline_carries(run, pictures) else []      # 和底幾乎同色（看不到）的不算
-    for run in runs:
-        clear_twin = any(other is not run and other["text"] == run["text"] and len(other["bad"]) == len(other["carried"])      # 同一段字墊一份淡色當陰影
-                         and _touch(other["box"], run["box"]) for other in runs)
-        if run["bad"] and not clear_twin:
-            excused = run["carried"]
-            stopped = [item for item in run["bad"] if item not in excused]
-            if excused:
-                note(run, f"和底的對比不到 {UNREADABLE:g}:1，靠描邊才讀得出來，請看原尺寸與縮圖", block=False, letters="".join(item[0] for item in excused))
-            if stopped:
-                some = "" if run["faint"] and not excused else "".join(letter for letter, _, _ in stopped)
-                gone = all(middle < 1.2 for _, _, middle in stopped)
-                note(run, "看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）" if gone else
-                     f"對比不到 {UNREADABLE:g}:1，讀不出來；換文字色、換底圖或加底框", letters=some)
-    for index, one in enumerate(runs):
-        for other, two in enumerate(runs[index + 1:], index + 1):      # 兩段都是規格的字才在這裡擋，其他的疊字由 infographic_hints 提醒
-            if one["turned"] or two["turned"] or one["text"] == two["text"] or not (one["planned"] and two["planned"]):
-                continue
-            a, b = one["box"], two["box"]
-            across, down = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
-            small = min(one["size"], two["size"])
-            if across > 0.3 * small and down > 0.2 * small:
-                note(one, f"和「{two['text'][:14]}」疊在一起")
-                one.setdefault("told", []).append(other)
-    errors, warnings = ([_names(names) + problem for problem, names in found[block].items()] for block in (True, False))
-    if extra:
-        warnings.append("SVG 有規格沒列的文字，請確認不是多出來的字或數字：" + "、".join(extra)[:120])
-    return errors, warnings
+    return [item for item in run["bad"] if item[2] >= 1.2 and all(reads(cell) for cell in run["cells"] if cell[0] == item[0])]
 
 
-def _touch(a, b):
-    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+def _struck(run, pictures):
+    """「一」和同色的刪除線連在一起：線和筆畫同色，拿不拿掉字都一樣，量起來像看不見。只有「一」算；別的字少一橫就會變成另一個字。
+
+    條件：橫排；讀不出來的只有「一」，而且沒事的字至少一樣多；前面不是數字或「第」、後面不是數字（「二十一」少了「一」就是
+    另一個數；「一千二」少了還是千二）；拿掉字以後，這個字的範圍裡只有一或兩條和字同色、橫貫整個字的直線，每條粗不超過 0.2 個字、
+    合計不超過 0.25 個字，其他地方幾乎沒有字色（不到 1%）；「一」在線裡，露出來的部分看得見。"""
+    import numpy
+    if run["turned"] or {item[0] for item in run["bad"]} != {"一"} or len(run["bad"]) * 2 > len(run["measured"][0]):
+        return []
+    digit = "0-9０-９〇零一二三四五六七八九兩"
+    if re.search(f"[{digit}十百千萬億第]一|一[{digit}]", bare(run["whole"])):       # 看整句，數字拆成兩段也算
+        return []
+    area = _pixels(run["box"], *pictures[2].size, pad=2)
+    if not area:
+        return []
+    seen, under, ink = (numpy.asarray(view.crop(area)).astype("int16") for view in pictures)
+    mine = (_whose(ink) == _number(run)) & (ink[..., 0] <= 102)
+    plain = mine & (abs(seen - under).max(axis=2) > DRAWN)
+    if not plain.any():
+        return []
+    alike = abs(under - numpy.median(seen[plain], axis=0)).max(axis=2) <= DRAWN / 2      # 拿掉字以後，還和字同色的地方
+    for cell in run["cells"]:
+        if cell[0] != "一":
+            continue
+        spot = (slice(None), slice(max(0, round(cell[1]) - area[0]), max(0, round(cell[3]) - area[0])))
+        crossed = alike[spot].mean(axis=1) >= 0.95                 # 這一列從左到右都是線
+        bands = [len(part) for part in "".join("#" if row else " " for row in crossed).split()]
+        if not 1 <= len(bands) <= 2 or max(bands) > 0.2 * run["size"] or sum(bands) > 0.25 * run["size"] or (
+                alike[spot] & ~crossed[:, None]).mean() > 0.01 or (mine[spot] & ~plain[spot] & ~crossed[:, None]).sum() > 0.1 * mine[spot].sum() or not (mine[spot] & crossed[:, None]).any():
+            return []
+    return run["bad"]
 
 
 def compare_artifact(artifact, full, runs, digest):
@@ -6243,6 +6252,259 @@ def ocr_warnings(lines, required):
         warnings.append("圖上有規格沒有的字：" + "、".join(dict.fromkeys(extra))[:120])
     return warnings
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_INFOGRAPHIC_RENDER_AUDIT_PY_CFE58AF21B
+
+# visual-prompt-kit/scripts/infographic_stops.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/infographic_stops.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/infographic_stops.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_INFOGRAPHIC_STOPS_PY_86EA6E9DAF'
+"""封存的擋項判斷（2026-12-28 提交版），逐字搬過來，不要改：測試核對這個檔的雜湊。
+
+它說不擋的，成品一定過；它說要擋的，infographic_render_audit 再實際量一次，也說有問題才擋。
+要放寬就改那邊的量法。要多擋一種東西才動這裡：先用一百份以上正常內容確認不會誤擋，再更新測試裡的雜湊。
+"""
+import json
+import math
+import re
+from collections import Counter
+
+UNREADABLE = 3.0         # 低於這個對比，大字也讀不出來
+COMFORTABLE = 4.5        # 內文對比門檻
+DRAWN = 40               # 畫面上的顏色和 SVG 寫的差不到這麼多，才算照寫的畫出來
+BAD_SHARE = 1 / 3        # 一個字的邊緣有這麼多像素讀不出來，這個字就算壞了
+WEAK_SHARE = 0.10        # 一段字有這麼多像素不到 COMFORTABLE 就提醒
+
+
+def _pixels(box, width, height, pad=0):
+    left, top = max(0, math.floor(box[0] - pad)), max(0, math.floor(box[1] - pad))
+    right, bottom = min(width, math.ceil(box[2] + pad)), min(height, math.ceil(box[3] + pad))
+    return (left, top, right, bottom) if right > left and bottom > top else None
+
+
+def bare(text):
+    return re.sub(r"\s+", "", text)
+
+
+def missing_texts(required, lines):
+    """規格要求、但 lines（圖上一行一行的字）裡找不到的字串；空白、換行不算差異，同一句要求兩次就要有兩次。
+    先扣掉包含它的較長字串，「甲班: 9 分」不會被「超甲班: 9 分」頂替。一行一行找；找不到才把各行黏起來找（一句話折成好幾行），
+    否則「早睡」「早起」兩行黏起來會被當成另一句「早睡早起」。"""
+    wanted, lines, absent = Counter(map(bare, required)), [bare(line) for line in lines], []
+    written = {bare(text): text.strip() for text in required}
+    for text, times in wanted.items():
+        for pool in ("\n".join(lines), "".join(lines)):
+            for longer in sorted(wanted, key=len, reverse=True):
+                if longer != text and text in longer:
+                    pool = pool.replace(longer, "\n")
+            if pool.count(text) >= times:
+                break
+        else:
+            absent.append(written[text])
+    return absent
+
+
+def _core(text):
+    return re.sub(r"^(?:\d+[.、)]\s*|[・•·]\s*)", "", text)
+
+
+def _names(texts):
+    unique = list(dict.fromkeys(texts))
+    return "、".join(unique[:4]) + (f"等 {len(unique)} 處" if len(unique) > 4 else "")
+
+
+def _planned(run, required, allowed):
+    """這段字是不是規格要的（字被拆成好幾個 tspan 也算）；座標軸數字這類額外的字不算。"""
+    for text in (run["whole"], run["text"]):
+        core = bare(_core(text))
+        if core in required or (len(core) >= 2 and core in allowed) or any(wanted in bare(text) for wanted in required):
+            return True
+    return False
+
+
+def _luminance(pixels):
+    import numpy
+    steps = numpy.arange(256) / 255
+    table = numpy.where(steps <= 0.04045, steps / 12.92, ((steps + 0.055) / 1.055) ** 2.4).astype("float32")
+    return table[pixels] @ numpy.array([0.2126, 0.7152, 0.0722], dtype="float32")
+
+
+def _legibility(run, shown, bare_view, words):
+    """這段字每個字的邊緣像素有多少讀不出來：[(字, 讀不出來的比例, 對比中位數)]，以及整段不到 COMFORTABLE 的比例。"""
+    import numpy
+    from PIL import Image, ImageFilter
+    reach = max(2, round(run["size"] * 0.05))
+    area = _pixels(run["box"], *shown.size, pad=reach + 2)
+    if not area:
+        return [], 0.0
+    front, back = (_luminance(numpy.asarray(view.crop(area))) for view in (shown, bare_view))
+    contrast = (numpy.maximum(front, back) + 0.05) / (numpy.minimum(front, back) + 0.05)
+    # 附近 reach 像素內最清楚的筆畫：細字的邊緣像素本來就淡，描邊字靠旁邊的描邊就讀得出來
+    near = numpy.asarray(Image.fromarray(numpy.minimum(contrast * 12, 255).astype("uint8")).filter(
+        ImageFilter.MaxFilter(2 * reach + 1))) / 12
+    ink = numpy.asarray(words.crop(area)).astype("int32")
+    cover = 255 - ink[..., 0]
+    solid = cover >= 153
+    _, green, blue = (int(n) for n in re.findall(r"\d+", run["colour"])[:3])
+    mine = solid & (abs(ink[..., 1] - (255 - cover + cover * green // 255)) <= 8) & (
+        abs(ink[..., 2] - (255 - cover + cover * blue // 255)) <= 8)
+    inside = numpy.asarray(Image.fromarray(solid.astype("uint8") * 255).filter(ImageFilter.MinFilter(3))) > 0
+    edge = mine & ~inside
+    letters, values = [], []
+    for letter, left, top, right, bottom in run["cells"]:
+        columns = slice(max(0, round(left) - area[0]), max(0, round(right) - area[0]))
+        rows = slice(max(0, round(top) - area[1]), max(0, round(bottom) - area[1])) if run["turned"] else slice(None)
+        here = near[rows, columns][edge[rows, columns]]
+        if here.size >= 3:                  # 表情符號不吃指定顏色，量不到就不判斷
+            letters.append((letter, float((here < UNREADABLE).mean()), float(numpy.median(here))))
+            values.append(here)
+    return letters, float((numpy.concatenate(values) < COMFORTABLE).mean()) if values else 0.0
+
+
+def _drawn(run, words, pad):
+    """(截圖範圍, 這段字的筆畫, 所有字的筆畫)；筆畫由參考圖的識別色認出來。"""
+    import numpy
+    area = _pixels(run["box"], *words.size, pad=pad)
+    if not area:
+        return None, None, None
+    ink = numpy.asarray(words.crop(area)).astype("int32")
+    cover = 255 - ink[..., 0]
+    _, green, blue = (int(n) for n in re.findall(r"\d+", run["colour"])[:3])
+    return area, (cover >= 153) & (abs(ink[..., 1] - (255 - cover + cover * green // 255)) <= 8) & (
+        abs(ink[..., 2] - (255 - cover + cover * blue // 255)) <= 8), cover > 0
+
+
+def _ink_inside(run, pictures):
+    """斜的字，外框的空角超出畫布，但每一筆都畫在裡面。
+
+    條件：用 transform 轉斜或拉斜（橫排、直排、逐字旋轉都不算）；算出來的墨色範圍在畫布裡；參考圖上真正畫出來的筆畫沒有碰到畫布邊緣，
+    而且和算出來的範圍差不到 0.3 個字。"""
+    import numpy
+    width, height = pictures[2].size if run.get("slanted") and run.get("ink") else (0, 0)
+    if not width or run["ink"][0] < 0 or run["ink"][1] < 0 or run["ink"][2] > width or run["ink"][3] > height:
+        return False
+    area, mine, _ = _drawn(run, pictures[2], 2)
+    rows, columns = numpy.nonzero(mine) if area else ((), ())
+    if not len(rows):
+        return False
+    real = [columns.min() + area[0], rows.min() + area[1], columns.max() + area[0] + 1, rows.max() + area[1] + 1]
+    return real[0] > 0 and real[1] > 0 and real[2] < width and real[3] < height and all(
+        abs(one - two) <= 0.3 * run["size"] + 2 for one, two in zip(real, run["ink"]))
+
+
+def _outline_carries(run, pictures):
+    """字和底的對比不足，但靠描邊讀得出來。
+
+    條件：這個元素自己畫得出描邊（顏色能換成 RGB、不透明、寬度大於 0、和字不同色）；畫面上的描邊和字真的是寫的那兩個顏色
+    （被蓋住、變淡就不是）；描邊和字，或描邊和它外側的底，至少一個對比達到 UNREADABLE。外框分好幾層畫時，同一句字疊在一起，
+    其中一份成立就算（沿用早上版「墊一份當陰影」的規則）。"""
+    import numpy
+    from PIL import Image, ImageFilter
+    if not run.get("outline"):
+        return False
+    fill, stroke, wide = json.loads(run["outline"])
+    half = wide * run["zoom"] / 2
+    area, mine, inked = _drawn(run, pictures[2], math.ceil(half) + 5)
+    if not area or not mine.any() or half < 1:
+        return False
+    seen = numpy.asarray(pictures[0].crop(area))
+
+    def grown(reach):
+        return numpy.asarray(Image.fromarray(mine.astype("uint8") * 255).filter(ImageFilter.MaxFilter(2 * reach + 1))) > 0
+
+    def colour(spot):
+        return numpy.median(seen[spot], axis=0) if spot.any() else numpy.full(3, 999)
+
+    beyond = colour(grown(math.ceil(half) + 3) & ~grown(math.ceil(half) + 1) & ~inked)
+    if max(abs(colour(mine) - fill).max(), abs(colour(grown(max(1, int(half * 0.7))) & ~inked) - stroke).max()) > DRAWN or beyond.max() > 255:
+        return False
+    edge, letter, ground = (float(_luminance(numpy.array([value], dtype="uint8"))[0]) + 0.05 for value in (stroke, fill, beyond))
+    return max(max(edge, other) / min(edge, other) for other in (letter, ground)) >= UNREADABLE
+
+
+def judge(pictures, runs, spec, required, minimum, optional):
+    """(擋的, 提醒, 擋的逐筆：[(哪段字, 問題, 名稱)])；讀不出來的字另外記在 run["stopped"]。"""
+    width, height = spec["canvas"]["width"], spec["canvas"]["height"]
+    wanted = [bare(text) for text in [*required, *optional]]
+    allowed = "\n".join(wanted)
+    zones = {section["id"]: section["zone"] for section in spec["sections"]}
+    found, stops = {True: {}, False: {}}, []          # 是否擋下 → 問題 → 哪些字
+
+    def note(run, problem, block=True, letters="", always=False):
+        if run["pale"]:                     # 浮水印、墊底大字
+            return
+        name = f"「{run['text'][:14]}」" + (f"的「{letters[:10]}」" if letters else "")
+        found[block and (run["planned"] or always)].setdefault(problem, []).append(name)
+        if block and (run["planned"] or always):
+            stops.append((run, problem, name))
+
+    for run in runs:
+        run["planned"], run["measured"] = _planned(run, wanted, allowed), _legibility(run, *pictures)
+        run["bad"] = [item for item in run["measured"][0] if item[1] >= BAD_SHARE]
+        run["faint"] = bool(run["bad"]) and len(run["bad"]) == len(run["measured"][0])
+    extra = list(dict.fromkeys(run["text"] for run in runs if not run["planned"]))
+    # 讀不清的字，如果規格要的內容在別處都讀得到，它就是裝飾（淡色大字、陰影），只提醒
+    lacking = [bare(text) for text in missing_texts([*required, *optional], [run["text"] for run in runs if not run["bad"]])]
+    for run in runs:
+        if run["bad"] and not any(bare(_core(run["text"])) in text or text in bare(run["whole"]) for text in lacking):
+            run["planned"] = False
+        # 一半以上的字都淡、規格沒列，又不是規格某句話的一部分：當成浮水印，不提醒；同一句平鋪好幾份時，壓到深色字的那幾份也算
+        run["pale"] = not run["planned"] and bool(run["bad"]) and len(run["bad"]) * 2 >= len(run["measured"][0]) and not any(
+            bare(run["text"]) in text for text in lacking)
+    marks = {run["text"] for run in runs if run["pale"]}
+    for run in runs:
+        run["pale"] = run["pale"] or not run["planned"] and run["text"] in marks
+    for run in runs:
+        left, top, right, bottom = run["box"]
+        if (left < -1 or top < -1 or right > width + 1 or bottom > height + 1) and not _ink_inside(run, pictures):
+            note(run, "超出畫布，會被切掉")
+        if run.get("tofu"):
+            note(run, "沒有字型可用，畫成方框或空白；換字或換 font_family", letters=run["tofu"])
+        if run["size"] < 1:                 # scale(0) 連寬度都量不到（fit 是空的），規格沒列的字也擋
+            note(run, "被縮到看不見（transform 的 scale 是 0 或接近 0）", always=run["fit"] is None)
+        elif run["size"] < minimum - 0.5:
+            note(run, f"縮放後不到 {minimum}px，縮圖看不清")
+        if run["flipped"]:
+            note(run, "左右或上下顛倒")
+        if run["fit"] is not None and run["fit"] < 0.7:
+            note(run, "被壓扁或字和字疊在一起")
+        letters, weak = run["measured"]
+        if not run["bad"] and weak >= WEAK_SHARE:
+            note(run, f"有一部分對比不到 {COMFORTABLE}:1，請看原尺寸與縮圖", block=False)
+        zone = zones.get(run["section"])
+        if zone and not run["turned"] and (left < zone["x"] - 2 or right > zone["x"] + zone["width"] + 2):
+            note(run, f"左右超出自己的區塊 {run['section']}", block=False)
+    for run in runs:
+        run["carried"] = [item for item in run["bad"] if item[2] >= 1.2] if run["bad"] and _outline_carries(run, pictures) else []      # 和底幾乎同色（看不到）的不算
+    for run in runs:
+        clear_twin = any(other is not run and other["text"] == run["text"] and len(other["bad"]) == len(other["carried"])      # 同一段字墊一份淡色當陰影
+                         and _touch(other["box"], run["box"]) for other in runs)
+        if run["bad"] and not clear_twin:
+            excused = run["carried"]
+            stopped = run["stopped"] = [item for item in run["bad"] if item not in excused]
+            if excused:
+                note(run, f"和底的對比不到 {UNREADABLE:g}:1，靠描邊才讀得出來，請看原尺寸與縮圖", block=False, letters="".join(item[0] for item in excused))
+            if stopped:
+                some = "" if run["faint"] and not excused else "".join(letter for letter, _, _ in stopped)
+                gone = all(middle < 1.2 for _, _, middle in stopped)
+                note(run, "看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）" if gone else
+                     f"對比不到 {UNREADABLE:g}:1，讀不出來；換文字色、換底圖或加底框", letters=some)
+    for index, one in enumerate(runs):
+        for other, two in enumerate(runs[index + 1:], index + 1):      # 兩段都是規格的字才在這裡擋，其他的疊字由 infographic_hints 提醒
+            if one["turned"] or two["turned"] or one["text"] == two["text"] or not (one["planned"] and two["planned"]):
+                continue
+            a, b = one["box"], two["box"]
+            across, down = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+            small = min(one["size"], two["size"])
+            if across > 0.3 * small and down > 0.2 * small:
+                note(one, f"和「{two['text'][:14]}」疊在一起")
+                one.setdefault("told", []).append(other)
+    errors, warnings = ([_names(names) + problem for problem, names in found[block].items()] for block in (True, False))
+    if extra:
+        warnings.append("SVG 有規格沒列的文字，請確認不是多出來的字或數字：" + "、".join(extra)[:120])
+    return errors, warnings, stops
+
+
+def _touch(a, b):
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_INFOGRAPHIC_STOPS_PY_86EA6E9DAF
 
 # visual-prompt-kit/scripts/recommend_styles.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/recommend_styles.py")"
@@ -9772,13 +10034,12 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_i
 cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_infographic_audit.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_INFOGRAPHIC_AUDIT_PY_D7B61DA77A'
 """Checks on what the picture really looks like, reminders about the spec, prompts, zone plates and the content
 fingerprint. The picture tests need Chrome and are skipped without it; no test draws an AI image or needs a network."""
-import ast
 import base64
 import contextlib
 import hashlib
 import importlib.util
-import inspect
 import io
+import itertools
 import json
 import re
 import os
@@ -9798,6 +10059,7 @@ import infographic_advice as ADVICE  # noqa: E402
 import infographic_hints as HINTS  # noqa: E402
 import infographic_plate as PLATE  # noqa: E402
 import infographic_render_audit as AUDIT  # noqa: E402
+import infographic_stops as STOPS  # noqa: E402
 import validate_infographic as INFO  # noqa: E402
 import validate_infographic_approvals as APPROVALS  # noqa: E402
 
@@ -10441,18 +10703,41 @@ class CleanUpTests(Base):
 
     @unittest.skipUnless(hasattr(os, "killpg"), "POSIX only")
     def test_chrome_ending_without_a_picture_gets_one_more_try(self):
-        fake = self.fake_chrome(f'echo x >> "{self.base}/tries"\ntest $(wc -l < "{self.base}/tries") -ge $NEEDED && cp "{self.base}/ready.png" "{self.base}/out.png"\nexit 7\n')
+        fake = self.fake_chrome(f'echo x >> "{self.base}/tries"\ntest $(wc -l < "{self.base}/tries") -ge $NEEDED && cp "{self.base}/ready.png" "{self.base}/out.png"\ntest $NEEDED = 9 && kill -9 $$\nexit 7\n')
         self.picture("ready.png")
-        for needed, works in (("1", True), ("2", True), ("3", False)):
+        for needed, works in (("1", True), ("2", True), ("3", False), ("9", False)):
             for name in ("tries", "out.png"):
                 (self.base / name).unlink(missing_ok=True)
             with self.subTest(needed), mock.patch.dict(os.environ, {"CHROME_PATH": str(fake), "NEEDED": needed}):
                 if works:
                     AUDIT.screenshot(self.base / "a.svg", self.base / "out.png", 1200, 900)
                 else:
-                    with self.assertRaisesRegex(ValueError, "試了兩次.*結束代碼 7"):
+                    with self.assertRaisesRegex(ValueError, "試了兩次.*結束代碼 " + ("7" if needed == "3" else "-9，被 macOS 的安全檢查擋下")):
                         AUDIT.screenshot(self.base / "a.svg", self.base / "out.png", 1200, 900)
                 self.assertEqual(len((self.base / "tries").read_text().split()), min(int(needed), 2))
+
+    @unittest.skipUnless(hasattr(os, "killpg"), "POSIX only")
+    def test_a_chrome_that_does_not_close_is_not_waited_for(self):
+        """Once what was asked for is there, the run is over, whatever Chrome is still doing; half a file does not count."""
+        self.picture("ready.png")
+        half = self.base / "half.png"
+        half.write_bytes((self.base / "ready.png").read_bytes()[:-20])
+        for source, works in (("ready.png", True), ("half.png", False), (None, False)):
+            (self.base / "out.png").write_bytes((self.base / "ready.png").read_bytes())      # left over from an earlier run
+            fake = self.fake_chrome((f'cp "{self.base}/{source}" "{self.base}/out.png"\n' if source else "") + "sleep 60\n")
+            started = time.time()
+            with self.subTest(source), mock.patch.dict(os.environ, {"CHROME_PATH": str(fake)}), mock.patch.object(AUDIT, "CHROME_LIMIT", 3):
+                if works:
+                    AUDIT.screenshot(self.base / "a.svg", self.base / "out.png", 1200, 900)
+                else:
+                    with self.assertRaisesRegex(ValueError, "3 秒內沒轉完"):
+                        AUDIT.screenshot(self.base / "a.svg", self.base / "out.png", 1200, 900)
+                self.assertLess(time.time() - started, 4 if works else 12)
+        fake = self.fake_chrome("printf 'one '\nsleep 0.5\nprintf 'two'\nsleep 60\n")
+        with mock.patch.dict(os.environ, {"CHROME_PATH": str(fake)}):
+            started = time.time()
+            self.assertEqual(AUDIT.run_chrome(self.base / "a.svg", 100, 100, made=lambda text: "two" in text), "one two")
+        self.assertLess(time.time() - started, 5)
 
     def test_chrome_is_started_without_a_network(self):
         with mock.patch.dict(os.environ, {"CHROME_PATH": str(self.fake_chrome('echo "$@"\n'))}):
@@ -10509,38 +10794,50 @@ class CleanUpTests(Base):
 
 
 class RuleTests(unittest.TestCase):
-    """What may stop a picture is a closed list. Everything that is a guess lives in infographic_hints and can only remind."""
+    """A picture is stopped by what the sealed judgement (infographic_stops) stops and a second, direct look confirms. Nothing else can."""
 
-    # what stopped a picture before the guesses were added (2026-12-28 morning)
-    BLOCKED_BEFORE = {"超出畫布，會被切掉", "縮放後不到 {}px，縮圖看不清", "左右或上下顛倒", "被壓扁或字和字疊在一起", "和「{}」疊在一起",
-                      "看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）", "對比不到 {}:1，讀不出來；換文字色、換底圖或加底框"}
-    # facts read from the drawn picture; scale(0) used to stop with a type error
-    FACTS = {"沒有字型可用，畫成方框或空白；換字或換 font_family", "被縮到看不見（transform 的 scale 是 0 或接近 0）"}
+    # sha256 of infographic_stops.py. It is a copy of what was in use on 2026-12-28; relaxing a rule belongs in infographic_render_audit
+    SEALED = "f82ae6aa7666b8973064e17d1b7a470d5141b80845be79a0cdfcb913fa316ced"
 
-    def test_nothing_new_stops_a_picture(self):
-        def words(node):
-            if isinstance(node, ast.IfExp):
-                return words(node.body) | words(node.orelse)
-            parts = node.values if isinstance(node, ast.JoinedStr) else [node]
-            return {"".join(part.value if isinstance(part, ast.Constant) else "{}" for part in parts)}
-        found = set()
-        for call in ast.walk(ast.parse(inspect.getsource(AUDIT._judge))):
-            if isinstance(call, ast.Call) and getattr(call.func, "id", "") == "note" and "block" not in {word.arg for word in call.keywords}:
-                found |= words(call.args[1])
-        self.assertLessEqual(found, self.BLOCKED_BEFORE | self.FACTS)                # a subset: rules may be relaxed, not added
-        self.assertGreater(len(found), 6)                                       # and the search above really found them
+    def test_the_sealed_judgement_has_not_been_touched(self):
+        text = Path(STOPS.__file__).read_text(encoding="utf-8")                 # line ends do not count
+        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), self.SEALED, "infographic_stops.py 是封存的判斷：要放寬就改 infographic_render_audit 的量法")
+
+    def test_the_second_look_can_only_take_stops_away(self):
+        """Whatever is measured, right or wrong: what the sealed judgement lets through is never stopped."""
+        letters = [("甲", 1.0, 1.0), ("乙", 0.5, 2.0), ("一", 0.9, 1.1)]
+        problems = [("超出畫布，會被切掉", True), ("對比不到 3:1，讀不出來；換文字色、換底圖或加底框", False), ("看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）", False),
+                    ("縮放後不到 24px，縮圖看不清", True), ("沒有字型可用，畫成方框或空白；換字或換 font_family", True)]
+        seen = set()
+        for inside, unread, struck, pale in itertools.product((None, True, False), (letters, letters[:1], letters[2:], []), (letters[2:], []), (True, False)):
+            for stopped in (letters, letters[1:2], []):
+                run = {"text": "甲乙一", "whole": "甲乙一", "planned": True, "pale": pale, "bad": letters, "unread": unread, "struck": struck, **({} if inside is None else {"inside": inside}), **({"stopped": stopped} if stopped else {})}
+                other = {**run, "text": "沒被擋"}
+                other.pop("stopped", None)
+                stops = [(run, problem, "「甲乙一」") for problem, always in problems if always or stopped]
+                with mock.patch.object(STOPS, "judge", return_value=([], [], stops)), mock.patch.object(AUDIT, "_read_again"):
+                    errors, warnings = AUDIT._verdict([], [run, other], {}, [], 24, [])
+                kept = {problem for problem, _ in problems if any(line.endswith(problem) for line in errors)}
+                self.assertEqual(len(kept), len(errors))
+                self.assertLessEqual(kept, {problem for _, problem, _ in stops})
+                self.assertFalse(any("沒被擋" in line for line in errors), errors)
+                self.assertLessEqual({problem for problem, always in problems[3:]}, kept)      # nothing measures these a second time
+                self.assertEqual(problems[0][0] in kept, inside is not True)
+                self.assertEqual(problems[1][0] in kept, any(item in unread for item in stopped))
+                seen.add((len(errors), bool(warnings)))
+        self.assertGreater(len(seen), 4)
 
     def judged(self, *changes, share=0.0, weak=0.0, turned=False, stops=True, listed=9, middle=2.0):
-        """What _judge stops (or mentions) for texts of the spec with these measures; 1000x1000, smallest size 24."""
+        """What is stopped (or mentioned) for texts of the spec with these measures; 1000x1000, smallest size 24."""
         runs = [{"text": f"第{n}句話", "whole": f"第{n}句話", "box": [100, 100 + n * 100, 300, 140 + n * 100], "cells": [], "colour": "rgb(0, 0, 0)", "turned": turned,
                  "flipped": False, "fit": 1, "size": 40, "section": "", **change} for n, change in enumerate(changes)]
-        with mock.patch.object(AUDIT, "_legibility", return_value=([("字", share, middle)], weak)):
-            found = AUDIT._judge([], runs, {"canvas": {"width": 1000, "height": 1000}, "sections": []}, [run["text"] for run in runs[:listed]], 24, [])
+        with mock.patch.object(STOPS, "_legibility", return_value=([("字", share, middle)], weak)):
+            found = AUDIT._verdict([], runs, {"canvas": {"width": 1000, "height": 1000}, "sections": []}, [run["text"] for run in runs[:listed]], 24, [])
         return [line.split("」")[-1] for line in found[0 if stops else 1]]
 
     def test_the_limits_have_not_become_stricter(self):
         """Just inside and just outside of every limit as it was before the guesses were added."""
-        self.assertEqual((AUDIT.UNREADABLE, AUDIT.BAD_SHARE), (3.0, 1 / 3))
+        self.assertEqual((STOPS.UNREADABLE, STOPS.BAD_SHARE), (3.0, 1 / 3))
         for inside, outside, words in (({"fit": 0.7}, {"fit": 0.69}, "被壓扁"), ({"size": 23.5}, {"size": 23.4}, "縮放後不到"), ({"box": [-1, 0, 1001, 1001]}, {"box": [-1.1, 0, 90, 40]}, "超出畫布"),
                                        ({"box": [0, 0, 1001, 40]}, {"box": [0, 0, 1001.1, 40]}, "超出畫布"), ({}, {"flipped": True}, "顛倒"), ({}, {"tofu": "字"}, "沒有字型可用")):
             with self.subTest(outside):
@@ -10556,36 +10853,113 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(self.judged(near, {"box": [100, 132, 300, 172]}), [])
         self.assertEqual(self.judged(near, {"box": [287, 131, 400, 171]}), ["疊在一起"])
         self.assertEqual(self.judged(near, {"box": [100, 100, 300, 140]}, turned=True), [])
-        self.assertEqual(self.judged({"box": [-9, 0, 90, 40], "ink": [5, 5, 80, 35]}), ["超出畫布，會被切掉"])      # only slanted words are measured by their ink
+        self.assertEqual([self.judged({"box": [-9, 0, 90, 40], **more}) for more in ({"ink": [5, 5, 80, 35]}, {"inside": False}, {"inside": True})], [["超出畫布，會被切掉"]] * 2 + [[]])
         shrunk = {"fit": None, "size": 0, "box": [5, 5, 5, 5]}
         self.assertEqual(self.judged(shrunk), ["被縮到看不見（transform 的 scale 是 0 或接近 0）"])
         self.assertEqual(self.judged({}, {**shrunk, "text": "規格外", "whole": "規格外"}, listed=1), ["被縮到看不見（transform 的 scale 是 0 或接近 0）"])
 
-    def test_the_ink_of_slanted_words_has_to_be_where_it_was_measured(self):
+    def test_not_a_dot_of_ink_may_lie_outside_the_canvas(self):
         from PIL import Image
-        def inside(drawn, **change):
-            words = Image.new("RGB", (200, 100), (255, 255, 255))
-            words.paste((0, 0, 0), drawn)
-            return AUDIT._ink_inside({"slanted": True, "ink": [20, 20, 80, 60], "box": [-9, -9, 120, 90], "size": 40, "colour": "rgb(0, 0, 0)", **change}, [None, None, words])
-        self.assertTrue(inside((20, 20, 80, 60)))
-        self.assertTrue(inside((28, 26, 74, 58)))                               # empty corners
-        self.assertFalse(inside((20, 40, 80, 80)))                              # drawn half a letter lower
-        self.assertTrue(inside((2, 20, 80, 60), ink=[3, 20, 80, 60]))
-        self.assertFalse(inside((0, 20, 80, 60), ink=[3, 20, 80, 60]))          # at the very edge: some of it may be missing
-        self.assertFalse(inside((1, 20, 80, 60), ink=[-1, 20, 80, 60]))
-        for change in ({"slanted": False}, {"slanted": None}, {"ink": None}):
-            self.assertFalse(inside((20, 20, 80, 60), **change), change)
+        def inside(drawn, colour=(0, 0, 0), also=(), others=(), **change):      # a 100x60 canvas with 50px around it
+            picture = Image.new("RGB", (200, 160), (255, 255, 255))
+            for box, paint in ((drawn, colour), *also):
+                picture.paste(paint, [edge + 50 for edge in box])
+            run = {"box": [-9, -9, 60, 40], "size": 40, "loose": True, "colour": "rgb(0, 0, 0)", **change}
+            AUDIT._look_outside([run, *others], picture, 50)
+            return run.get("inside")
+        self.assertIs(inside((0, 0, 60, 40)), True)
+        for drawn in ((-1, 5, 60, 40), (5, -1, 60, 40), (5, 5, 101, 40), (5, 5, 60, 61)):
+            self.assertIs(inside(drawn, box=[-9, -9, 109, 69]), False, drawn)
+        self.assertEqual([inside((6, 6, 60, 40), edge=edge) for edge in (6, 7, 1e9)], [True, False, None])      # an outline that grows over the edge; one of unknown width
+        self.assertIs(inside((80, 55, 90, 59), box=[-9, -9, 30, 20], size=10), False)      # no ink where the words should be
+        # ink of another text belongs to that text; ink of nobody is an emoji, and only counts for a text that has one, up to half a letter away
+        neighbour = {"box": [-40, 0, 9, 40], "size": 40, "loose": False, "colour": "rgb(0, 17, 0)"}
+        for paint, signs, distance, whole in (((0, 17, 0), [], 5, True), ((255, 200, 0), [], 5, True), ((255, 200, 0), [["🎁"]], 5, False), ((255, 200, 0), [["🎁"]], 28, False), ((255, 200, 0), [["🎁"]], 31, True),
+                                              ((0, 17, 0), [["🎁"]], 5, True), ((0, 34, 0), [["🎁"]], 5, False)):
+            with self.subTest(paint=paint, signs=signs, distance=distance):
+                self.assertIs(inside((5, 5, 60, 40), also=[((-distance - 1, 5, -distance, 20), paint)], others=[neighbour], signs=signs), whole)
+        self.assertIs(inside((5, 5, 60, 40), also=[((103, 5, 106, 20), (0, 0, 0))], ink=[5, 5, 106, 40]), False)      # stretched further than its box
+        self.assertEqual([inside(drawn, colour=(0, 17, 0), others=[neighbour]) for drawn in ((5, 5, 60, 40), (-1, 5, 60, 40))], [True, False])      # the lowest of three layers cannot be seen itself
+        self.assertEqual([inside((5, 5, 60, 40), **change) for change in ({"box": [-51, 0, 9, 40]}, {"loose": False}, {"box": [-1, 0, 9, 40]})], [None] * 3)      # far out, level, not out: not looked at
+
+    def test_only_a_thin_line_of_the_same_colour_is_taken_for_a_strike(self):
+        from PIL import Image
+        ink = (31, 31, 31)
+        def joined(*lines, bad="一", words="川一川", others=(), **change):
+            shown, plain, drawn = (Image.new("RGB", (160, 80), (255, 255, 255)) for _ in range(3))
+            for box in ((14, 15, 20, 65), (30, 15, 36, 65), (60, 38, 90, 42), (110, 15, 116, 65), (126, 15, 132, 65)):      # 川 一 川, 40px
+                shown.paste(ink, box)
+                drawn.paste((0, 0, 0), box)
+            for picture in (shown, plain):
+                for box in [(5, top, 150, top + high) for top, high in lines] + list(others):
+                    picture.paste(ink, box)
+            letters = [(letter, 1.0, 1.0) if letter in bad else (letter, 0.0, 9.0) for letter in words]
+            run = {"size": 40, "turned": False, "box": [10, 15, 136, 65], "colour": "rgb(0, 0, 0)", "bad": [item for item in letters if item[1]], "whole": words,
+                   "cells": [[letter, *place] for letter, place in zip(words, ((10, 0, 40, 80), (56, 0, 94, 80), (106, 0, 136, 80)))], "measured": (letters, 0.0), **change}
+            return [item[0] for item in AUDIT._struck(run, [shown, plain, drawn])]
+        self.assertEqual([joined((40 - high // 2, high)) for high in (6, 8, 10, 16, 50)], [["一"], ["一"], [], [], []])      # up to a fifth of the size
+        self.assertEqual(joined((37, 4), (43, 4)), ["一"])                       # a double line
+        self.assertEqual(joined((36, 6), (44, 6)), [])                          # more than a quarter in all
+        self.assertEqual(joined((34, 3), (39, 3), (44, 3)), [])                  # a blind
+        self.assertEqual(joined((37, 6), others=[(70, 20, 78, 28)]), [])         # something else of that colour in the letter
+        self.assertEqual(joined((37, 6), others=[(56, 15, 94, 65)]), [])
+        self.assertEqual(joined(others=[(60, 37, 80, 43)]), [])                 # a line that ends inside the letter
+        self.assertEqual(joined((50, 6)), [])                                   # a line that does not touch it
+        self.assertEqual(joined((37, 6), turned=True), [])
+        self.assertEqual(joined((37, 6), bad="一川"), [])                        # not only 一
+        self.assertEqual(joined((37, 6), words="一川一"), [])                    # more words gone than left
+        self.assertEqual(joined((37, 6), bad="三", words="川三川"), [])           # another letter with a stroke less is another letter
+        for whole, found in (("二十一", []), ("第一川", []), ("3一川", []), ("川一２", []), ("川一百", ["一"]), ("川一千二", ["一"])):      # 21 without 一 is another number, 1200 is not
+            self.assertEqual(joined((37, 6), whole=whole), found, whole)
+
+    def test_only_large_words_need_a_little_less_from_their_outline(self):
+        """2.94 to 1 (#CA8A04 framed in white) is enough from 24px on, or from 19px on when bold; 2.64 to 1 never is."""
+        from PIL import Image
+        def carries(size, bold=False, fill=(202, 138, 4), frame=(255, 255, 255), ground=(186, 230, 253)):
+            shown, words = Image.new("RGB", (120, 120), ground), Image.new("RGB", (120, 120), (255, 255, 255))
+            shown.paste(frame, (36, 36, 84, 84))
+            for picture, colour in ((shown, fill), (words, (0, 0, 0))):
+                picture.paste(colour, (40, 40, 80, 80))
+            run = {"outline": json.dumps([fill, frame, 8]), "zoom": 1, "size": size, "bold": bold, "box": [40, 40, 80, 80], "colour": "rgb(0, 0, 0)"}
+            return bool(AUDIT._framed({**run, "cells": [["字", 40, 40, 80, 80]], "bad": [("字", 1.0, 2.0)]}, [shown, None, words]))
+        self.assertEqual([carries(size) for size in (24, 23.9, 19)], [True, False, False])
+        self.assertEqual([carries(size, bold=True) for size in (24, 19, 18.9)], [True, True, False])
+        self.assertFalse(carries(90, bold=True, fill=(214, 146, 9)))
+        white = {"fill": (202, 138, 4), "ground": (255, 255, 255)}                # 2.9 to 1 between outline and ground: enough, but not when the letter looks like its outline
+        self.assertEqual([carries(90, **white, frame=frame) for frame in ((90, 60, 0), (202, 134, 10))], [True, False])
+
+    def test_an_outline_has_to_be_seen_all_around_the_letter(self):
+        from PIL import Image
+        fill, white, sky = (234, 88, 12), (255, 255, 255), (186, 230, 253)
+        def carried(middle=2.0, ground=sky, frame=white, over=(), **change):
+            shown, words = Image.new("RGB", (160, 120), ground), Image.new("RGB", (160, 120), white)
+            for left in (40, 90):                                               # two letters, 40px wide
+                shown.paste(frame, (left - 4, 36, left + 44, 84))
+                shown.paste(fill, (left, 40, left + 40, 80))
+                words.paste((0, 0, 0), (left, 40, left + 40, 80))
+            for box, colour in over:
+                shown.paste(colour, box)
+            run = {"outline": json.dumps([fill, frame, 8]), "zoom": 1, "size": 40, "box": [40, 40, 130, 80], "colour": "rgb(0, 0, 0)", "turned": False,
+                   "cells": [["甲", 40, 40, 80, 80], ["乙", 90, 40, 130, 80]], "bad": [("甲", 1.0, middle), ("乙", 1.0, middle)], **change}
+            return "".join(item[0] for item in AUDIT._framed(run, [shown, None, words]))
+        self.assertEqual(carried(), "甲乙")
+        self.assertEqual((carried(middle=1.2), carried(middle=1.19)), ("甲乙", ""))      # as good as the colour of the ground
+        self.assertEqual((carried(over=[((36, 66, 84, 84), sky)]), carried(over=[((36, 36, 84, 84), (240, 170, 140))])), ("乙", "乙"))      # one letter covered in part, one faded
+        self.assertEqual(carried(over=[((36, top, 134, top + 5), fill) for top in range(30, 90, 10)]), "")      # stripes in the colour of the letters
+        self.assertEqual(carried(ground=(250, 250, 250)), "")                   # nobody sees that frame
+        self.assertEqual(carried(turned=True), "甲乙")
+        self.assertEqual(carried(outline=None), "")
 
     def test_one_readable_layer_is_enough_and_none_is_not(self):
-        """Outlines drawn as several copies of the same words, one on top of the other."""
-        layers = [{"text": "外框", "whole": "外框", "box": [100, 100, 300, 140]}] * 2
-        for carries, stops in (([False, False], 1), ([False, True], 0), ([True, False], 0)):
-            with self.subTest(carries), mock.patch.object(AUDIT, "_outline_carries", side_effect=carries):
-                self.assertEqual(len(self.judged(*layers, share=1.0)), stops)
-        with mock.patch.object(AUDIT, "_outline_carries", return_value=True):               # as good as the colour of the ground: an outline is no excuse
-            self.assertEqual((len(self.judged(layers[0], share=1.0, middle=1.2)), len(self.judged(layers[0], share=1.0, middle=1.19))), (0, 1))
-        with mock.patch.object(AUDIT, "_outline_carries", side_effect=[False, True]):       # the other copy lies somewhere else
-            self.assertEqual(len(self.judged(layers[0], {**layers[1], "box": [100, 400, 300, 440]}, share=1.0)), 1)
+        """Outlines drawn as several copies of the same words, one on top of the other; the sealed judgement finds none of them readable."""
+        layers, letter = [{"text": "外框", "whole": "外框", "box": [100, 100, 300, 140]}] * 2, [("字", 1.0, 2.0)]
+        def stops(framed, *runs):
+            with mock.patch.object(AUDIT, "_framed", side_effect=framed):
+                return len(self.judged(*runs, share=1.0))
+        self.assertEqual([stops(framed, *layers) for framed in ([[], []], [[], letter], [letter, []])], [1, 0, 0])
+        for shift, stopped in ((9, 0), (11, 1)):                                 # a shadow is at most a quarter of a letter (40px) away
+            for box in ([100, 100 + shift, 300, 140 + shift], [100 + shift, 100, 300 + shift, 140]):
+                self.assertEqual(stops([[], letter], layers[0], {**layers[1], "box": box}), stopped, box)
 
     def test_a_watermark_is_not_mentioned(self):
         """Pale words the spec does not list are a watermark, and so are its copies that lie on dark text; pale words of the spec are not."""
@@ -10593,8 +10967,8 @@ class RuleTests(unittest.TestCase):
         def seen(*texts):
             runs = [{"text": text, "whole": text, "box": [-90, 0, 300, 40], "cells": [], "colour": "rgb(0, 0, 0)", "turned": True, "flipped": False, "fit": 1, "size": 40, "section": ""}
                     for text, _ in texts]
-            with mock.patch.object(AUDIT, "_legibility", side_effect=[(letters, 0.0) for _, letters in texts]):
-                errors, warnings = AUDIT._judge([], runs, {"canvas": {"width": 1000, "height": 1000}, "sections": []}, ["規格的句子"], 24, [])
+            with mock.patch.object(STOPS, "_legibility", side_effect=[(letters, 0.0) for _, letters in texts]):
+                errors, warnings = AUDIT._verdict([], runs, {"canvas": {"width": 1000, "height": 1000}, "sections": []}, ["規格的句子"], 24, [])
             return len(errors), len([line for line in warnings if "規格沒列" not in line])
         self.assertEqual(seen(("內部使用", pale), ("內部使用", half)), (0, 0))
         self.assertEqual(seen(("內部使用", half)), (0, 2))                      # off the canvas, and one letter is hard to read
@@ -10787,9 +11161,10 @@ class PictureTests(Base):
 
     def setUp(self):
         super().setUp()
-        patcher = mock.patch.object(AUDIT, "_names", lambda names: "、".join(dict.fromkeys(names)))      # name every case, not the first four
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for module in (AUDIT, STOPS):                                           # name every case, not the first four
+            patcher = mock.patch.object(module, "_names", lambda names: "、".join(dict.fromkeys(names)))
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def own(self, change=lambda text: text, name="own.svg"):
         svg = self.base / name
@@ -10878,8 +11253,65 @@ class PictureTests(Base):
         kept = Path(re.search(r"截圖在 (.+?\.png)", out)[1])
         self.assertTrue(kept.is_file() and kept.parent.name == "infographic_failed", kept)
 
+    def sealed_board(self):
+        """(SVG, views, runs) of one picture on which the judgement of 2026-12-28 has something to say about nearly every cell."""
+        text = self.text
+        blue, frame = '<rect x="{x}" y="{top}" width="300" height="60" fill="#BAE6FD" />', 'stroke="#FFFFFF" stroke-width="8" paint-order="stroke" stroke-linejoin="round" '
+        def line(high):
+            return f'<rect x="{{x}}" y="{{y}}" width="180" height="{high}" transform="translate(0 {-14 - high // 2})" />'
+        def upright(x, more=""):
+            return f'<text transform="translate({x} {{y}})" y="-20" font-size="30" writing-mode="vertical-rl" {more}>{{words}}</text>'
+        def leaning(x):
+            return f'<text transform="translate({x} {{y}}) rotate(-25)" font-size="40" font-weight="700">{{words}}</text>'
+        cells = [("正常句子", text()), ("淡到不行", text('fill="#BBBBBB"')), ("橘字白邊", blue + text(frame + 'fill="#EA580C"')), ("土黃白邊", blue + text(frame + 'fill="#CA8A04"')), ("劃掉一次", text() + line(6)), ("粗線一次", text() + line(22)),
+                 ("霧蓋兩字", blue + text(frame + 'fill="#EA580C"') + '<rect x="{x}" y="{top}" width="80" height="60" fill="#FFFFFF" fill-opacity="0.75" />'), ("斜斜的字", '<text transform="translate({x} {y}) rotate(-8)" font-size="40">{words}</text>'),
+                 ("右緣直排", upright(1183)), ("右緣轉字", upright(1183, 'rotate="8 -8"')), ("切到直排", upright(1196)), ("左緣斜貼", leaning(17)), ("左緣切角", leaning(4)),
+                 ("淡影墊底", text('fill="#C9C9C9"', x="{x}") + text()), ("縮得太小", '<g transform="translate({x} {y}) scale(0.4)"><text font-size="40">{words}</text></g>'), ("縮到不見", '<g transform="translate({x} {y}) scale(0)"><text font-size="40">{words}</text></g>'),
+                 ("左右相反", '<g transform="translate({x} {y}) translate(200 0) scale(-1 1)"><text font-size="40">{words}</text></g>'), ("寬度壓扁", text('textLength="50" lengthAdjust="spacingAndGlyphs"')),
+                 ("行距太擠", '<text font-size="40"><tspan x="{x}" y="{y}">行距</tspan><tspan x="{x}" dy="14">太擠</tspan></text>'), ("缺\u0379字", text()), ("幾乎同色", text('fill="#FDFDFD"')), ("有點偏淡", text('fill="#7E7E7E"')),
+                 ("超出區塊", '<g id="{id}"><text x="{x}" y="{y}" font-size="40" transform="translate(-20 0)">{words}</text></g>'), ("跑出右邊", '<g transform="translate(1150 0)">' + text() + "</g>")]
+        extra = '<text x="700" y="80" font-size="60" fill="#EEEEEE">浮水印</text><text x="1150" y="40" font-size="30">多出來的</text>'
+        svg = self.board(cells, before=extra)
+        with mock.patch.object(INFO, "check_glyphs", return_value=[]):
+            *views, runs = AUDIT.render_views(svg, self.base, self.spec["canvas"]["width"], self.spec["canvas"]["height"])
+        return svg, views, runs
+
+    # what the version of 2026-12-28 said about sealed_board(), word for word
+    SAID = ([
+        "「右緣直排」、「右緣轉字」、「切到直排」、「左緣切角」、「跑出右邊」超出畫布，會被切掉",
+        "「縮得太小」縮放後不到 24px，縮圖看不清",
+        "「縮到不見」被縮到看不見（transform 的 scale 是 0 或接近 0）",
+        "「左右相反」左右或上下顛倒",
+        "「寬度壓扁」被壓扁或字和字疊在一起",
+        "「缺\u0379字」的「\u0379」沒有字型可用，畫成方框或空白；換字或換 font_family",
+        "「淡到不行」、「土黃白邊」、「劃掉一次」的「一」、「粗線一次」、「霧蓋兩字」對比不到 3:1，讀不出來；換文字色、換底圖或加底框",
+        "「幾乎同色」看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）",
+        "「行距」和「太擠」疊在一起",
+    ], [
+        "「多出來的」超出畫布，會被切掉",
+        "「有點偏淡」有一部分對比不到 4.5:1，請看原尺寸與縮圖",
+        "「超出區塊」左右超出自己的區塊 c22",
+        "「橘字白邊」的「橘字白邊」和底的對比不到 3:1，靠描邊才讀得出來，請看原尺寸與縮圖",
+        "SVG 有規格沒列的文字，請確認不是多出來的字或數字：浮水印、多出來的",
+    ])
+
+    def test_the_sealed_judgement_says_what_the_version_it_came_from_said(self):
+        from PIL import Image
+        _, views, runs = self.sealed_board()
+        pictures = [Image.open(view).convert("RGB") for view in views]
+        errors, warnings, stops = STOPS.judge(pictures, runs, self.spec, INFO.required_texts(self.spec), 24, ())
+        self.assertEqual((errors, warnings), self.SAID)
+        self.assertEqual(sorted({problem for _, problem, _ in stops}), sorted({re.sub("^(「[^」]*」(的「[^」]*」)?、?)+", "", line) for line in errors}))
+        # the second look clears three and adds none
+        def names(lines):
+            return {pair for line in lines for pair in re.findall("「([^」]*)」(?:的「([^」]*)」)?", line)}
+        final, notes = AUDIT.audit(views, runs, self.spec, INFO.required_texts(self.spec), 24)
+        cleared = {("右緣直排", ""), ("土黃白邊", ""), ("劃掉一次", "一")}
+        self.assertEqual(names(final), names(errors) - cleared - {("霧蓋兩字", "")} | {("霧蓋兩字", "霧蓋")})      # and it says which two letters are under the veil
+        self.assertLessEqual({"右緣直排", "土黃白邊", "劃掉一次"}, {name for name, _ in names(notes)})
+
     def test_low_contrast_is_only_mentioned_when_an_outline_carries_the_words(self):
-        """Exception 1 of 2 to what was stopped before, with every one of its conditions."""
+        """Exception 1 of 3 to what was stopped before, with every one of its conditions."""
         text, round_ = self.text, 'paint-order="stroke" stroke-linejoin="round"'
         blue, frame = '<rect x="{x}" y="{top}" width="300" height="70" fill="#BAE6FD" />', f'stroke="#FFFFFF" stroke-width="8" {round_}'
         amber = text(f'fill="#FFFFFF" stroke="#F59E0B" stroke-width="7" {round_}')
@@ -10887,11 +11319,12 @@ class PictureTests(Base):
             return blue + f'<text x="{{x}}" y="{{y}}" font-size="40" font-weight="900" {frame}>' + "".join(f'<tspan fill="{colour}">{letter}</tspan>' for letter, colour in zip(words, colours)) + "</text>"
         carried = [("彩色白框", letters("彩色白框", ("#DC2626", "#EA580C", "#15803D", "#EA580C"))),                # stroke against letter: 3.6; the letters inherit it
                    ("雙層外框", text(f'fill="#1F1F1F" stroke="#1D4ED8" stroke-width="16" {round_}') + amber),      # stroke against what lies around it: 3.1
+                   ("土黃大字", blue + text(f'fill="#CA8A04" {frame}')),                                                  # 2.94: enough for large words
                    ("顏色寫法", blue + text(f'fill="rgb(234,88,12)" stroke="white" stroke-width="8px" {round_}'))]
         code, out, _ = self.check_board({"靠描邊": carried})
         self.assertEqual(code, 0, out)
         found = [names for names, what in self.reported(out, "WARN") if "靠描邊" in what]
-        self.assertEqual({name for names in found for name in names} - {"彩色白框"}, {"色", "框", "雙層外框", "顏色寫法"}, out)      # 彩, 白 are above 3:1 anyway
+        self.assertEqual({name for names in found for name in names} - {"彩色白框"}, {"色", "框", "雙層外框", "土黃大字", "顏色寫法"}, out)      # 彩, 白 are above 3:1 anyway
         pale = f'fill="#BBBBBB" {round_} '
         stopped = {"對比不到 3:1": [
             ("沒有描邊", text(pale)), ("短碼同色", text(f'fill="#aaa" stroke="#AAAAAA" stroke-width="4" {round_}')), ("名稱同色", text(f'fill="#C0C0C0" stroke="silver" stroke-width="4" {round_}')),
@@ -10900,7 +11333,8 @@ class PictureTests(Base):
             ("看不懂的", text(pale + 'stroke="oklch(0.79 0 0)" stroke-width="6"')),
             ("外層才有", '<text x="{x}" y="{y}" font-size="40" stroke="#C0392B" stroke-width="4"><tspan fill="#BBBBBB" stroke="none">{words}</tspan></text>'),
             ("白底白邊", text(pale + 'stroke="#FFFFFF" stroke-width="6"')), ("兩邊都淡", text(f'fill="#CFCFCF" stroke="#E8D8B0" stroke-width="6" {round_}')),
-            ("差在門檻", blue + text(f'fill="#CA8A04" {frame}')),                                                      # 2.94 to 1
+            ("差在門檻", blue + text(f'fill="#D69209" {frame}')),                                                      # 2.64 to 1
+            ("大字沒邊", blue + text('fill="#CA8A04"')),                                                               # 2.2 to 1 with the ground
             ("整組變淡", '<g opacity="0.25">' + text(f'fill="#FFFFFF" stroke="#000000" stroke-width="6" {round_}') + "</g>"),
             ("蓋了白霧", text(f'fill="#FFFFFF" stroke="#1D4ED8" stroke-width="6" {round_}') + '<rect x="{x}" y="{top}" width="300" height="70" fill="#FFFFFF" fill-opacity="0.8" />')],
             # white words on the 💬 emoji: the bubble is white on Apple systems, so nobody can read them
@@ -10910,6 +11344,68 @@ class PictureTests(Base):
         code, out, _ = self.check_board(stopped)
         self.assertEqual(code, 1)
         self.every_case_is_named(stopped, {}, self.reported(out, "FAIL"))
+
+    def test_attacks_on_the_exception_for_a_line_through_the_words(self):
+        """Exception 3 of 3. Every stopped case looks like a line in the colour of the words and hides something."""
+        from PIL import Image
+        text = self.text
+        noise = Image.effect_noise((60, 40), 26).point(lambda value: max(0, min(255, value - 97)))      # as dark as the words, with grain
+        data = io.BytesIO()
+        noise.convert("RGB").save(data, "PNG")
+        grain = '<image x="{x}" y="{y}" width="%d" height="60" preserveAspectRatio="none" transform="translate(%d -48)" href="data:image/png;base64,' + base64.b64encode(data.getvalue()).decode() + '" />'
+        def line(y, high, wide=200, x=0, colour="#1F1F1F"):
+            return f'<rect x="{{x}}" y="{{y}}" width="{wide}" height="{high}" fill="{colour}" transform="translate({x} {y})" />'
+        joined = [("抄一遍", text() + line(-17, 6)), ("原價一千二", text() + line(-17, 6)), ("買一雙吧", text() + line(-17, 3) + line(-13, 3)), ("一次買一年", text('fill="#1B2A49"') + line(-18, 8, 230, colour="#1B2A49"))]
+        code, out, _ = self.check_board({"同色的線": joined})
+        self.assertEqual(code, 0, out)
+        self.every_case_is_named({"同色的線": [case for case in joined if case[0] != "買一雙吧"]}, {}, self.reported(out, "WARN"))      # 一 may show between the two lines
+        strike = line(-17, 6)
+        split = '<text x="{x}" y="{y}" font-size="40" font-weight="700"><tspan>共二十</tspan><tspan>一元喔</tspan></text>'
+        stopped = [("整段蓋住", text() + line(-40, 50)), ("蓋掉兩字", text() + line(-40, 50, 80, 40)), ("蓋掉一字", text() + line(-40, 50, 40, 80)), ("底就同色", line(-45, 60, 300) + text()),
+                   ("一", text() + line(-19, 9)), ("一一二人", text() + strike), ("粗線一條", text() + line(-22, 14)), ("一片窗簾", text() + "".join(line(-38 + 9 * n, 6) for n in range(5))),
+                   ("我一塊擋", text() + line(-40, 50, 44, 38)), ("線一加塊", text() + strike + line(-40, 50, 44, 38)), ("卡一上線", text() + line(-40, 50, 44, 38, "#93C5FD") + strike),
+                   ("夜一粗粒", grain % (90, 30) + text()), ("全一粗粒", grain % (180, -4) + text()), ("短一線塊", text() + line(-17, 6, 24, 38) + line(-40, 50, 44, 78)), ("花二十一", text() + strike),
+                   ("第一名獎", text() + strike), ("剩一3個", text() + strike), ("共二十一元喔", split + strike), ("溫度－度", text() + strike)]
+        (self.base / "board.svg").unlink()
+        code, out, _ = self.check_board({"": stopped})
+        self.assertEqual(code, 1)
+        named = {name for names, _ in self.reported(out, "FAIL") for name in names}
+        for words, _ in stopped:
+            with self.subTest(words):
+                self.assertIn({"共二十一元喔": "一元喔"}.get(words, words), named, out)
+
+    def test_attacks_on_the_exception_for_outlines(self):
+        """Exception 1 of 3, attacked: framed words that are covered, faded, or framed in vain."""
+        from PIL import Image
+        text = self.text
+        frame = 'stroke="#FFFFFF" stroke-width="7" paint-order="stroke" stroke-linejoin="round" '
+        def ground(colour="#BAE6FD"):
+            return f'<rect x="{{x}}" y="{{top}}" width="320" height="80" fill="{colour}" transform="translate(-6 -16)" />'
+        def over(x, y, wide, high, colour="#BAE6FD", more=""):
+            return f'<rect x="{{x}}" y="{{y}}" width="{wide}" height="{high}" fill="{colour}" transform="translate({x} {y})" {more}/>'
+        orange, yellow = text(frame + 'fill="#EA580C"'), text(frame + 'fill="#CA8A04"')
+        photo = io.BytesIO()
+        Image.effect_noise((30, 30), 60).convert("RGB").save(photo, "PNG")
+        photo = '<image x="{x}" y="{y}" width="30" height="56" preserveAspectRatio="none" transform="translate(42 -44)" href="data:image/png;base64,' + base64.b64encode(photo.getvalue()).decode() + '" />'
+        stopped = [("白底白邊", yellow), ("灰底白邊", ground("#F4F4F4") + yellow), ("霧蓋兩字", ground() + orange + over(-4, -42, 84, 56, "#FFFFFF", 'fill-opacity="0.75" ')), ("下半蓋掉", ground() + orange + over(-6, -17, 180, 26)),
+                   ("照片半字", ground() + orange + photo), ("整組變淡", ground() + f'<g opacity="0.55">{orange}</g>'), ("糊掉的字", ground() + f'<g filter="blur(4px)">{orange}</g>'),
+                   ("虛線邊框", text('fill="#F2B705" stroke="#8A6D00" stroke-width="3" stroke-dasharray="2 9" paint-order="stroke"')), ("邊細如絲", ground() + yellow.replace('stroke-width="7"', 'stroke-width="0.8"')),
+                   ("兩邊都淡", ground() + orange.replace("#EA580C", "#FBBF24")), ("邊蓋住字", ground() + orange.replace('stroke-width="7" paint-order="stroke"', 'stroke-width="13"')),
+                   ("只框一字", ground() + f'<text x="{{x}}" y="{{y}}" font-size="40" font-weight="900" fill="#8CC7E0"><tspan {frame}fill="#EA580C">只</tspan><tspan>框一字</tspan></text>'),
+                   ("橫條遮住", ground() + orange + "".join(over(-6, -40 + 6 * n, 180, 3.4) for n in range(9))), ("字色橫條", ground() + orange + "".join(over(-6, -40 + 6 * n, 180, 3, "#EA580C") for n in range(9))),
+                   ("邊和字近", ground() + text('fill="#EF8A4F" stroke="#F3A878" stroke-width="7" paint-order="stroke"'))]
+        code, out, _ = self.check_board({"": stopped})
+        self.assertEqual(code, 1)
+        named = {name for names, _ in self.reported(out, "FAIL") for name in names}
+        for words, _ in stopped:
+            with self.subTest(words):
+                self.assertIn({"只框一字": "框一字"}.get(words, words), named, out)
+        # the sealed judgement lets these through, so the second look may only mention them
+        mentioned = [("旁邊那份", ground() + orange + text('fill="#A9D8EC"').replace(" font-size", ' dx="26" dy="22" font-size')), ("斜著蓋半", ground() + '<g transform="rotate(-12 {x} {y})">' + orange + over(44, -20, 34, 24) + "</g>")]
+        (self.base / "board.svg").unlink()
+        code, out, _ = self.check_board({"描邊太淡": mentioned})
+        self.assertEqual(code, 0, out)
+        self.every_case_is_named({"描邊太淡": mentioned}, {}, self.reported(out, "WARN"))
 
     def test_every_text_answers_for_its_own_outline(self):
         cases = [('stroke="#C0392B" stroke-width="3"', [[51, 51, 51], [192, 57, 43], 3.0]), ('stroke="red"', [[51, 51, 51], [255, 0, 0], 1.0]), ('stroke="#C0392BFF" stroke-width="2px"', [[51, 51, 51], [192, 57, 43], 2.0]),
@@ -10925,24 +11421,53 @@ class PictureTests(Base):
         blue = [[51, 51, 51], [0, 0, 255], 4.0]
         self.assertEqual(found, {**{f"第{n}行": expected for n, (_, expected) in enumerate(cases)}, "外層": blue, "沒有": None, "零寬": None, "同色": None, "有的": blue})
 
-    def test_only_slanted_words_may_reach_over_the_edge_with_their_empty_corners(self):
-        """Exception 2 of 2, with every one of its conditions."""
-        slant = 'transform="rotate(-8 60 166)" x="60" y="166" font-size="110"'
-        cases = [(slant, False), ('transform="skewX(-14)" x="24" y="88" font-size="80"', False),
-                 ('transform="rotate(-8 60 120)" x="60" y="120" font-size="110"', True),                              # really over the edge
-                 ('x="452" y="300" font-size="50"', True), ('x="575" y="60" font-size="50" writing-mode="vertical-rl"', True),      # not slanted: judged as before
-                 ('x="300" y="395" font-size="50" rotate="-6 5 -4"', True), ('x="250" y="370" font-size="50" rotate="15" dominant-baseline="hanging"', True),
-                 ('transform="rotate(3 250 385)" x="250" y="385" font-size="50" rotate="-6 5 -4"', True), ('transform="rotate(3 250 370)" x="250" y="370" font-size="50" dominant-baseline="hanging"', True)]
-        spec = {"canvas": {"width": 600, "height": 400}, "sections": []}
-        for number, (place, stopped) in enumerate(cases):
-            with self.subTest(place):
-                svg = self.base / f"edge{number}.svg"
-                svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" font-family="\'{FONT}\'" fill="#1F1F1F"><rect width="600" height="400" fill="#FFFFFF" />'
-                               f"<text {place}>轟隆隆</text></svg>", encoding="utf-8")
-                *views, runs = AUDIT.render_views(svg, self.base, 600, 400)
-                box = runs[0]["box"]
-                self.assertTrue(box[0] < -1 or box[1] < -1 or box[2] > 601 or box[3] > 401, box)      # stopped before
-                self.assertEqual(any("超出畫布" in line for line in AUDIT.audit(views, runs, spec, ["轟隆隆"], 24)[0]), stopped, (runs[0]["ink"], box))
+    def test_attacks_on_the_exception_for_slanted_and_vertical_words(self):
+        """Exception 2 of 3: all of them on one tall canvas, one below the other, at its left or right edge. The outer box is over the edge
+        every time; what counts is whether anything of the words is."""
+        def slanted(x, more="", angle=-25, drop=100):
+            return f'<text transform="translate({x} {drop}) rotate({angle})" font-size="60" font-weight="700" {more}>{{}}</text>'
+        def vertical(x, more=""):
+            return f'<text x="{x}" y="0" font-size="60" writing-mode="vertical-rl" {more}>{{}}</text>'
+        frame = 'stroke="#F9A825" stroke-width="{}" paint-order="stroke" '
+        left = [("斜貼完整", slanted(25), True), ("斜貼切角", slanted(8), False), ("底線完整", slanted(24, 'text-decoration="underline" '), True), ("底線出去", slanted(2, 'text-decoration="underline" ', 25, 10), False),
+                ("中線完整", slanted(24, 'text-decoration="line-through" '), True), ("上線出去", slanted(24, 'text-decoration="overline" '), False), ("零度逐字", slanted(24, 'rotate="0" '), True), ("真的逐字", slanted(24, 'rotate="0 0 9" '), False),
+                ("細邊完整", slanted(24, frame.format(4)), True), ("粗邊出去", slanted(24, frame.format(24)), False), ("🎁禮物", slanted(18), True), ("🎁出去", slanted(-6), False), ("墊高出去", slanted(14, 'dominant-baseline="text-after-edge" '), False),
+                ("拉斜完整", '<text transform="translate(0 60) skewX(20)" x="21" font-size="60">{}</text>', True), ("拉斜出去", '<text transform="translate(0 60) skewX(20)" x="8" font-size="60">{}</text>', False),
+                ("隔太遠了", slanted(-150), False)]
+        right = [("直排完整", vertical(568), True), ("直排切邊", vertical(576), False), ("「直排」", vertical(568), True), ("「出去」", vertical(580), False), ("（直）排", vertical(568), True), ("🎁直排", vertical(566), True), ("🎁切邊", vertical(576), False),
+                 ("直排，點", vertical(568), True), ("直排底線", vertical(560, 'text-decoration="underline" '), True), ("底線切邊", vertical(572, 'text-decoration="underline" '), False), ("SALE", vertical(570, 'font-weight="700" '), True), ("SOLD", vertical(584, 'font-weight="700" '), False),
+                 ("直排細邊", vertical(562, frame.format(4)), True), ("直排粗邊", vertical(562, frame.format(24)), False), ("直排逐字", vertical(568, 'rotate="0 0 9" '), False), ("直排加斜", '<text transform="translate(556 0) rotate(-7)" font-size="60" writing-mode="vertical-rl">{}</text>', False),
+                 ("橫排照舊", '<text x="320" y="60" font-size="50" letter-spacing="24">{}</text>', False)]      # nothing is out but the space after the words
+        body = "".join(f'<g transform="translate(0 {90 + 270 * n})">{draw.format(words)}</g>' for group in (left, right) for n, (words, draw, _) in enumerate(group))
+        high = 110 + 270 * max(len(left), len(right))
+        svg = self.base / "edges.svg"
+        svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 {high}" font-family="\'{FONT}\'" fill="#1F1F1F"><rect width="600" height="{high}" fill="#FFFFFF" />{body}</svg>', encoding="utf-8")
+        *views, runs = AUDIT.render_views(svg, self.base, 600, high)
+        boxes = {run["text"]: run["box"] for run in runs}
+        errors, warnings = AUDIT.audit(views, runs, {"canvas": {"width": 600, "height": high}, "sections": []}, [words for words, _, _ in left + right], 24)
+        def names(lines):
+            return {name for line in lines for name in re.findall("「(「?[^「」]*」?[^「」]*)」", line)}
+        named, only = names(line for line in errors if "超出畫布" in line), names(line for line in warnings if "描邊超出畫布" in line)
+        self.assertEqual(only, {"粗邊出去"})                                     # its letters are inside, its outline is not: the sealed judgement lets that through
+        for words, _, whole in left + right:
+            with self.subTest(words):
+                self.assertTrue(boxes[words][0] < -1 or boxes[words][2] > 601, boxes[words])      # stopped before
+                self.assertEqual(words not in named | only, whole, (boxes[words], errors))
+
+    def test_a_picture_turned_or_scaled_as_a_whole_is_measured_where_it_is(self):
+        """Chrome turns the outermost svg around its middle and a nested one around its corner: the words have to be looked for where they are drawn."""
+        slanted = '<text transform="translate({x} {y}) rotate(-8)" font-size="40" font-weight="700">{words}</text>'
+        for change in ("rotate(-3)", "scale(0.95)", "translate(12 8)", "matrix(0.98 0.05 -0.05 0.98 0 0)"):
+            with self.subTest(change):
+                svg = self.board([("斜貼大字", slanted), ("第二句話", self.text()), ("第三句話", self.text()), ("第四句話", self.text())])
+                svg.write_text(svg.read_text(encoding="utf-8").replace("<svg ", f'<svg transform="{change}" ', 1), encoding="utf-8")
+                code, out, _ = self.raster("--overlay", svg)
+                self.assertEqual(code, 0, out)
+                self.assertNotIn("對比不到", out)
+        pale = self.board([("斜貼大字", slanted), ("太淡的字", self.text('fill="#DDDDDD"'))])      # and what cannot be read is still stopped
+        pale.write_text(pale.read_text(encoding="utf-8").replace("<svg ", '<svg transform="rotate(-3)" ', 1), encoding="utf-8")
+        code, out, _ = self.raster("--overlay", pale)
+        self.assertEqual((code, "太淡的字" in out), (1, True), out)
 
     def test_a_wrong_browser_path_does_not_switch_the_check_off(self):
         svg = self.own()

@@ -521,6 +521,83 @@ class CaseCheck(Base):
             self.bad("case-check", "case.json", says="❌")
         self.bad("case-check", "nofile.json", says="找不到")
 
+    def test_fields_nobody_prints_are_refused(self):
+        q = {"question": "阿明佮啥人去？", "options": ["阿母", "阿爸"], "answer_index": 0, "explanation": "短文有寫。"}
+        d = {"role": "甲", "hanji": "多謝。", "zh_tw": "謝謝。"}
+        w = {"hanji": "公園", "zh_tw": "公園"}
+        (self.project / "p.png").write_bytes(b"x")
+        for over, says in (
+                ({"questions": [q, {"passage": "阿明佮阿母去菜市仔。", **q}]},
+                 "第 2 題的 passage 不會出現在教材上；可用的欄位：id、question、options、answer_index、explanation"),
+                ({"questions": [{**q, "explaination": "x"}]}, "是不是要寫 explanation？"),
+                ({"questions": [{**q, "tailo_numeric": "to1-sia7"}]}, "第 1 題的 tailo_numeric 不會出現在教材上；"),
+                ({"questions": [{**q, "answer": 0}]},"第 1 題的 answer 不會出現在教材上，是不是要寫 answer_index？"),
+                ({"vocabulary": [{**w, "tailo": "kong-uân"}]}, "詞彙第 1 個的 tailo 不會出現在教材上，是不是要寫 tailo_diacritic？可用的欄位：hanji、"),
+                ({"vocabulary": [{**w, "Image_file": "p.png"}]}, "是不是要寫 image？"),
+                ({"vocabulary": [{**w, "note": "備註"}]}, "詞彙第 1 個的 note 不會出現在教材上；"),
+                ({"dialogues": [d, {**d, "image": "p.png"}]}, "對話第 2 句不能放 image：只有詞彙的圖會印出來"),
+                ({"dialogues": [{**d, "tailo_diacritics": "To-siā."}]}, "是不是要寫 tailo_diacritic？"),
+                ({"official_material": True}, "案例的 official_material 不會出現在教材上，是不是要寫 official_materials？"),
+                ({"": "x"}, "案例的  不會出現在教材上；"),
+                ({"curriculum": {"learning_contents": ["Aa"]}}, "curriculum 的 learning_contents 不會出現在教材上，是不是要寫 learning_content？")):
+            self.case(**over)
+            with self.subTest(over=str(over)):
+                self.bad("case-check", "case.json", says=says)
+                self.bad("generate", "--case", "case.json", "--output", "out", "--no-media", says=says)
+                self.assertFalse(self.out.exists())
+
+    def test_defaults_are_for_absent_fields_only(self):
+        q = {"question": "問？", "options": ["一", "二"], "answer_index": 0, "explanation": "說明"}
+        wrong = [({"vocabulary": [{"hanji": "今仔日", "zh_tw": v}]}, "詞彙第 1 個的 zh_tw 要填文字") for v in ("", " ", None, ["今天"], {"a": "今天"}, 5, "pending")]
+        wrong += [({"questions": [{**q, "id": v}]}, "第 1 題的 id 要是") for v in ("", None, 0, ["q1"], False)]
+        wrong += [({"curriculum": v}, "curriculum 的每一欄都要是文字清單") for v in (None, [], "")]
+        wrong += [({"official_materials": None}, "official_materials 只能填"), ({"vocabulary": [{"hanji": "今仔日", "tailo_diacritic": None}]}, "要是一個讀音"),
+                  ({"vocabulary": [{"hanji": "今仔日", "audio": ""}]}, "的 audio 找不到檔案"), ({"vocabulary": [{"hanji": "今仔日", "image": None}]}, "的 image 找不到檔案")]
+        for over, says in wrong:
+            self.case(**over)
+            with self.subTest(over=str(over)):
+                self.bad("case-check", "case.json", says=says)
+        self.case(vocabulary=[{"hanji": "今仔日"}], questions=[{**q, "id": 7}], curriculum=...)
+        self.generate("--no-media")
+        self.assertEqual(self.lesson()["vocabulary"][0]["zh_tw"], "今天")
+
+    def test_a_field_written_twice_is_refused(self):
+        self.case()
+        text = (self.project / "case.json").read_text(encoding="utf-8")
+        for old, new, key in (('{"title"', '{"questions": [{"question": "會不見的題目"}], "title"', "questions"),
+                              ('"answer_index": 0', '"answer_index": 1, "answer_index": 0', "answer_index")):
+            self.assertEqual(text.count(old), 1)
+            (self.project / "case.json").write_text(text.replace(old, new), encoding="utf-8")
+            for args in (("case-check", "case.json"), ("generate", "--case", "case.json", "--output", "out", "--no-media")):
+                self.bad(*args, says=f"同一層寫了兩次「{key}」")
+        self.assertFalse(self.out.exists())
+
+    def test_every_known_field_passes(self):
+        shutil.copy(SOUNDS / "human.wav", self.project / "a.wav")
+        subprocess.run([PYTHON, "-c", "from PIL import Image; Image.new('RGB', (9, 9), 'red').save('p.png')"], cwd=self.project, check=True)
+        self.case(vocabulary=["今仔日", {"hanji": "公園", "zh_tw": "公園", "tailo_diacritic": "kong-hn̂g", "audio": "a.wav", "image": "p.png"}],
+                  dialogues=[{"role": "甲", "hanji": "多謝。", "zh_tw": "謝謝。", "tailo_diacritic": "To-siā.", "audio": "a.wav"}],
+                  questions=[{"id": "q1", "question": "問？", "options": ["一", "二"], "answer_index": 0, "explanation": "說明"}],
+                  curriculum={"learning_performance": ["1-Ⅳ-1 能聆聽"], "learning_content": ["Aa-Ⅳ-1 羅馬拼音"]}, official_materials=False)
+        self.assertIn("0 個錯誤，0 項", self.ok("case-check", "case.json"))
+        self.generate()
+        self.assertTrue((self.out / "images/vocab_02.jpg").is_file())
+        # the fields of upstream's own sample case and of what it asks a model for
+        self.case(dialogues=[{"role": "甲", "hanji": "多謝。", "tailo_numeric": "to1-sia7", "zh_tw": "謝謝。"},
+                             {"role": "乙", "hanji": "多謝。", "tailo_numeric": "to1-sia7", "tailo_diacritic": "To-siā.", "zh_tw": "謝謝。"}],
+                  questions=[{"id": "q1", "question": "問？", "options": ["一", "二"], "answer_index": 0, "explanation": "說明"}])
+        log = self.ok("case-check", "case.json")
+        self.assertIn("對話第 1 句的 tailo_numeric 不會採用", log)
+        self.assertNotIn("對話第 2 句的 tailo_numeric", log)
+        self.generate("--no-media")
+        self.assertIn("對話第 1 句的 tailo_numeric 不會採用", (self.out / DRAFT).read_text(encoding="utf-8"))
+        for page in (HERE.parents[2] / "lazy-pack").glob("35-*.md"):  # the cases printed in the document
+            blocks = re.findall(r"^```json\n(.*?)^```$", page.read_text(encoding="utf-8"), re.S | re.M)
+            self.assertTrue(blocks)
+            for block in blocks:
+                (self.project / "case.json").write_text(block, encoding="utf-8")
+                self.assertIn("0 個錯誤", self.ok("case-check", "case.json"))
+
     def test_hints(self):
         self.case(dialogues=[{"role": "甲", "hanji": "你跟我去公園。", "zh_tw": "你和我去公園。"}], curriculum=...,
                   questions=[{"question": "「豬肉」的臺羅？", "options": ["ti-bah", "kong"], "answer_index": 0, "explanation": "說明"}])
@@ -797,8 +874,10 @@ class Other(Base):
         q = {"id": "q1", "question": "問？", "options": ["一", "二", "三", "四"], "answer_index": 0, "explanation": "說明"}
         MODE["outline"] = {"title": "天氣", "grade": "國中七年級", "vocabulary": ["天氣", "公園", "今仔日"], "questions": [q],
                            "dialogues": [{"role": "甲", "hanji": "天氣真好。", "tailo_numeric": "thinn1-khi3 tsin1 ho2", "zh_tw": "天氣真好。"}]}
-        self.assertIn("詞彙第 1 個缺 zh_tw", self.ok("draft", "天氣", "-o", "d.json"))
-        case = json.loads((self.project / "d.json").read_text(encoding="utf-8"))
+        log = self.ok("draft", "天氣", "-o", "d.json")
+        self.assertIn("詞彙第 1 個缺 zh_tw", log)
+        self.assertNotIn("不會", log)  # everything it writes is a field the check knows
+        case =json.loads((self.project / "d.json").read_text(encoding="utf-8"))
         self.assertEqual(case["vocabulary"][1:], ["公園", "今仔日"])
         self.assertNotIn("tailo_numeric", case["dialogues"][0])
         self.bad("draft", "天氣", "-o", "d.json", says="已經存在")
@@ -902,12 +981,20 @@ class Other(Base):
 
     def test_official(self):
         catalog = [{"title": "好", "source_id": "s", "resource_id": "r", "local_path": "data\\official_materials\\raw\\a\\好.pdf", "attachment_url": "https://127.0.0.1:9/a.pdf"},
-                   {"title": "越界", "local_path": "..\\..\\x.pdf", "attachment_url": "https://example.invalid/x.pdf"},
+                   {"title": "越界", "source_id": "s", "resource_id": "x", "local_path": "..\\secret.pdf", "attachment_url": "https://example.invalid/x.pdf"},
+                   {"title": "不加密", "source_id": "s", "resource_id": "y", "local_path": "data\\official_materials\\raw\\http.pdf", "attachment_url": "http://example.invalid/y.pdf"},
+                   {"title": "捷徑", "source_id": "s", "resource_id": "z", "local_path": "data\\official_materials\\raw\\link.pdf", "attachment_url": "https://example.invalid/z.pdf"},
                    {"title": "頁面", "local_path": None, "attachment_url": "https://example.invalid/p"}]
         (self.root / "data/official_materials/catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+        raw = self.root / "data/official_materials/raw"
+        raw.mkdir(exist_ok=True)
+        for path in (self.tmp / "secret.pdf", raw / "http.pdf"):  # they exist, and must not be read either
+            path.write_bytes(b"%PDF-1.4 secret")
+        (raw / "link.pdf").symlink_to(self.tmp / "secret.pdf")
         log = self.ok("official")
         self.assertIn("共 1 份", log)
-        self.assertIn("略過可疑的項目：越界", log)
+        for title in ("越界", "不加密", "捷徑"):
+            self.assertIn(f"略過可疑的項目：{title}", log)
         self.bad("official", "--analyze", says="先加 --download")
         self.bad("official", "--download", says="失敗 1 份")
         target = self.root / "data/official_materials/raw/a/好.pdf"
@@ -941,7 +1028,7 @@ class Other(Base):
         self.assertIn("2 份打不開，可能損壞或有密碼，已略過：壞檔（壞檔.pdf，", log)
         self.assertIn("、上鎖（上鎖.pdf，", log)
         found = self.root / "data/official_materials/analysis"
-        self.assertEqual(len(json.loads((found / "pdf_text_index.json").read_text(encoding="utf-8"))), 1)
+        self.assertEqual([x["title"] for x in json.loads((found / "pdf_text_index.json").read_text(encoding="utf-8"))], ["好"])
         if UPSTREAM:
             self.assertGreater(json.loads((found / "official_material_snippets.json").read_text(encoding="utf-8"))["snippet_count"], 0)
             self.case(title="今仔日天氣", official_materials=True)

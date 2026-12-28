@@ -1051,8 +1051,8 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.5.2"
-  last-updated: "2026-12-28"
+  version: "0.5.5"
+  last-updated: "2026-12-29"
 ---
 
 # Google Flow 雲端拍片
@@ -1277,7 +1277,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/flow-ui.md" <<'AGENT_LA
 1. `python3 <skill>/scripts/flow_stage.py stage <圖片> --name S01.png`，印出暫存路徑。
 2. 用瀏覽器工具的 `upload_file` 傳那個暫存路徑（chrome-devtools-mcp 預設只收系統暫存資料夾；`--workspace` 參數可以另外開放資料夾，本技能不開）。也可以從「+」選單的「上傳媒體」。
 3. 傳完在素材清單點一下新檔名，確認預覽換成新圖（角色頁點檔名就直接掛上；工作區還要再按「新增至提示詞」）。
-4. 整支片做完 `flow_stage.py clean`。
+4. 整支片做完 `flow_stage.py clean`：只刪 `stage` 放進去、之後沒人動過的檔。
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_REFERENCES_FLOW_UI_MD_86B847AB0D
 
 # google-flow-video/references/pitfalls.md
@@ -1349,7 +1349,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 | macOS 不讓 Agent 讀 `~/Downloads`，`latest-download` 卡住後報 `Interrupted system call` | 專用視窗改存到自己的下載資料夾，不必開放整個下載資料夾給 Agent | 本技能（2026-12-23） |
 | 沒音軌的鏡也被收進來 | 應有聲的鏡 `collect` 加 `--expect-audio` | 上游（本技能加了這個參數） |
 | 下載到別鏡的檔案 | `collect --expect-seconds` 檢查長度 | 本技能 |
-| 重抽後的新檔蓋掉舊版 | `collect` 預設不覆寫；`--replace` 把舊檔改名 `flow_raw.prev-*.mp4` 留著 | 本技能 |
+| 重抽後的新檔蓋掉舊版 | `collect` 預設不覆寫；`--replace` 把舊檔改名 `flow_raw.prev-*.mp4` 留著，旁邊的 `.review.jpg` 一起改名 | 本技能 |
 | 上游組裝腳本只出 16:9，9:16 素材會被加黑邊塞進橫式畫面 | 本技能的 `assemble_flow.py` 依 `aspect_ratio` 出 1080×1920 | 本技能 |
 | 上游逐鏡用 loudnorm 動態模式，只有環境音的鏡也被拉到 −16 LUFS，粉筆聲和講話一樣大 | 有台詞的鏡拉到 −16、只有環境音的鏡 −24，用固定增益；全片再補一次增益與限制器 | 本技能（和 `local-ai-short-film` 記過的 loudnorm 兩段式會退回動態模式同一件事） |
 | Windows 的 ffmpeg drawtext 吃到中文絕對路徑會當掉 | 字型與字幕文字檔複製到暫存資料夾、用英數相對檔名 | 上游（本技能沿用） |
@@ -1371,6 +1371,9 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 | 上游自審清單的 `stutter.py check <資料夾>`、`blurcheck.py --clips <資料夾>` 照寫會失敗 | 不用它們：`film_check.py` 已經量抖與糊；真的要跑就逐檔給 `work/*/flow_raw.mp4` | 上游寫錯（讀上游 `tools/stutter.py`、`blurcheck.py`） |
 | 量測和簽核的是組好的成片，交出去的卻是另外配樂的檔 | `film_check.py film cut --deliver <那個檔>`：量、簽、核對都是它 | 本技能（2026-12-28） |
 | 重抽一鏡、重組之後，忘了重做配樂版，把舊的那個檔交出去 | `--deliver` 會逐鏡和組好的成片比畫面，也看哪個檔比較早做；不一樣就 WARN 是哪幾鏡。重抽後構圖幾乎一樣的鏡可能比不出來，所以重組後一律重做 | 本技能（2026-12-28 驗收找到） |
+| 清暫存只認資料夾名稱，`film_check_homework`、`film_check_20261226` 這種使用者自己取的名字也符合，兩天沒動就整個被刪 | 自己建的暫存一律放標記檔 `.owner.json`（程式、pid、電腦、使用者）；沒有標記、內容有不認得的檔、有子資料夾或捷徑、程式還在跑、不到一天，都不刪，而且只逐檔刪認得的檔名 | 本技能（2026-12-28 補驗收找到） |
+| 標記檔被一起複製到別的資料夾，那個資料夾也變成「自己建的」，裡面的檔全被清掉 | 標記寫上資料夾自己的完整路徑，對不上就不算；`stage` 的標記另外記每個檔的雜湊，改過或換過的 `clean` 不刪 | 本技能 |
+| 輸出位置是捷徑時，直接寫檔會寫穿到捷徑指的那個檔 | 先寫暫名檔再改名換上；同名的捷徑只移開捷徑本身。`stage` 遇到捷徑就停 | 本技能 |
 | 兩個 Agent 的暫存資料夾不同，互相看不到對方正在寫同一個資料夾 | 同時拿兩把鎖：`GOOGLE_FLOW_VIDEO_HOME/locks`（這台電腦共用）和系統暫存資料夾，不能寫的那一把就略過。兩個程式只要有一處相同就擋得住；沙盒不能寫 `locks`、暫存資料夾又不同時才擋不住，所以沙盒最好也能寫 `locks` | 本技能（2026-12-28 驗收找到） |
 | `gate` 印的建議列原樣貼上就能過驗證 | 理由欄改成 `<…>` 空格，沒改寫就會被擋 | 本技能（獨立稽核實測） |
 | 直式字幕放太低，被 Reels／Shorts 下方的說明文字與按鈕蓋住 | 直式預設離底部 20%，`--sub-bottom` 可調 | 本技能（保留題測試） |
@@ -1407,7 +1410,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 ├── 劇本.md
 ├── shots.json
 ├── first/                    本機留存的首幀、尾幀（Flow 媒體庫裡也有）
-├── work/<shot_id>/flow_raw.mp4   collect 收進來的各鏡原檔（重抽時舊版改名 flow_raw.prev-*.mp4）；旁邊的 .review.jpg 是每半秒一格
+├── work/<shot_id>/flow_raw.mp4   collect 收進來的各鏡原檔（重抽時舊版改名 flow_raw.prev-*.mp4）；旁邊的 .review.jpg 是每半秒一格，畫過記號也會跟舊版一起改名留著
 ├── cut/                      assemble_flow.py 的輸出，與 film_check.json（成片量測、使用者看片的結論）、render_check/
 └── youtube/                  上架包
 ```
@@ -1475,7 +1478,11 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 `assemble_flow.py` 已產出 1fps 審查總表與 `assemble_report.json`（每鏡響度、增益、字幕行數、講話鏡響度 `dialogue_lufs`、全片響度與峰值）。有台詞的片以講話鏡 −16 LUFS 為準，全片平均會被環境音鏡拉低，是正常的。再做：
 
 1. 逐格看 `review_1fps*.jpg`；聲音由第 3 項的驗證與使用者的成片關卡把關（Agent 聽不到）。
-2. `film_check.py film cut` 結束碼要是 0。它不量的：手指、臉、口型、錯字、念錯；抖、糊、斷音、偏色只量得到比較明顯的（門檻見 [pitfalls.md](pitfalls.md)〈量測門檻〉），其餘要靠看圖、看片與聽。要交的是另外配樂或上字幕的檔，加 `--deliver <那個檔>`。刻意的閃光用 `--flash-ok <秒>`，超過 1 秒的黑畫面用 `--max-black <秒>` 並說明。紀錄有校驗碼，手改會被看出來，但擋不了刻意偽造：它防的是漏看和拿錯檔，不是防作假。
+2. `film_check.py film cut` 結束碼要是 0。它不量的：手指、臉、口型、錯字、念錯；抖、糊、斷音、偏色只量得到比較明顯的（門檻見 [pitfalls.md](pitfalls.md)〈量測門檻〉），其餘要靠看圖、看片與聽。要交的是另外配樂或上字幕的檔，加 `--deliver <那個檔>`：
+   - 幀率可以和成片不同，只提醒（沒有理由就照成片的幀率輸出，免得動作一頓一頓）；忽快忽慢（平均剛好對也算）、或中間缺 0.5 秒以上的畫面才擋。這兩條、尺寸不對、解不開、超過 1 秒的黑畫面、整支沒聲音，有沒有裝 `check_render.py` 都會擋。
+   - 沒裝 `check_render.py` 時有三種不會擋：一兩格的閃黑閃白（只提醒「整個畫面突然變亮／變暗」，不會指明是多出一格）、聲音或畫面提早結束（只提醒）、編碼不是 H.264（例如 VP9，不提醒）。所以要用 `--no-render-check` 寫原因，並請使用者整支盯著看。
+   - 真峰值超過 −1 dBTP、又比組好的成片高就提醒，壓下來再輸出；換過聲音的看全片響度 −15～−13 LUFS。
+   - 畫面中途換尺寸（把不同尺寸的片直接接在一起）只提醒，重新輸出成同一個尺寸。刻意的閃光用 `--flash-ok <秒>`，超過 1 秒的黑畫面用 `--max-black <秒>` 並說明。紀錄有校驗碼，手改會被看出來，但擋不了刻意偽造：它防的是漏看和拿錯檔，不是防作假。
 3. 有台詞：`voice-reply`〈Verify Before Delivery〉第 3–4 項（響度只看 `dialogue_lufs`，不加 `--loudness`：它量的是全片平均，有環境音鏡就會誤判），例如
    `python-tools-python {{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py --media cut/<片名>_1080p.mp4 --script <台詞稿.txt> --engine flow --allow-cloud`。
 4. 首幀可用 `split_frame_check.py <首幀資料夾>` 找分割畫面。上游的 `preflight.py`、`framecheck.py`、`flashcheck.py`、`stutter.py check`、`blurcheck.py` 不用再跑，上面兩項已經涵蓋（後兩支的門檻是為 H3 訂的，還要另外裝 OpenCV）。
@@ -1526,7 +1533,7 @@ ffmpeg／ffprobe。兩種來源可以混在同一支片。
 """
 from __future__ import annotations
 from pathlib import Path
-import argparse, contextlib, errno, functools, hashlib, json, math, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, contextlib, errno, functools, hashlib, json, math, os, platform, re, shutil, stat, subprocess, sys, tempfile, time
 
 SOURCES = {"flow": "flow_raw.mp4", "muse": "muse_raw.mp4"}
 SIZES = {"16:9": ((1920, 1080), (1280, 720)), "9:16": ((1080, 1920), (720, 1280)), "1:1": ((1080, 1080), (720, 720))}
@@ -1563,6 +1570,9 @@ FONT_CANDIDATES = (
 ONE_GRAPH = ["-reinit_filter:v", "0"]    # before -i: a clip joined without re-encoding may change its colour tag or size half
                                          # way, and ffmpeg would start every filter again there: counts and sheets go wrong
 SCRATCH = re.compile(r"(?:flow_assemble|flow_sheet|film_check)_[a-z0-9_]{8}")
+OWNER, SCRATCH_PROGRAM = ".owner.json", "google-flow-video scratch"          # the note in every temporary folder of ours
+SCRATCH_FILES = re.compile(r"\.busy|\.owner\.json|\d{3}\.(?:mov|txt)|subfont\.\w{3}|label\.\w{3}|joined\.mov|list\.txt|sheet\.jpg"
+                           r"|(?:step|far|level|sound)\.txt|(?:maps|thumbs)\.raw")           # all that these scripts write there
 STALE_SECONDS = 86400
 FULL_FFMPEG = ("/opt/homebrew/opt/ffmpeg-full/bin", "/usr/local/opt/ffmpeg-full/bin")
 
@@ -1677,37 +1687,116 @@ def try_lock(handle) -> bool:
     return True
 
 
+def owner_note(program: str, folder: Path) -> dict:
+    """Who made a temporary folder, and which one: a note that was copied into another folder says nothing about that one.
+    Nothing is ever cleared away on the strength of its name alone."""
+    return {"program": program, "folder": str(Path(folder).resolve()), "pid": os.getpid(), "host": platform.node(),
+            "user": os.getuid() if hasattr(os, "getuid") else os.environ.get("USERNAME", "")}
+
+
+def made_by(folder: Path, program: str) -> dict:
+    """The owner's note in a folder, when it was written for this very folder by this program, on this computer, for this
+    user; {} otherwise."""
+    path = folder / OWNER
+    with contextlib.suppress(OSError, ValueError):
+        if path.is_file() and not path.is_symlink():
+            note, ours = json.loads(path.read_text(encoding="utf-8")), owner_note(program, folder)
+            if isinstance(note, dict) and isinstance(note.get("pid"), int) and all(note.get(k) == ours[k] for k in ("program", "folder", "host", "user")):
+                return note
+    return {}
+
+
+def spare(path: Path, tail: str = "") -> Path:
+    """A free name beside a file for the version that has to make room: flow_raw.mp4 -> flow_raw.prev-20261228-190000.mp4"""
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    ext = tail or path.suffix
+    stem = path.name[:-len(ext)] if ext else path.name
+    while True:
+        name = path.with_name(f"{stem}.prev-{stamp}{'' if n == 1 else f'-{n}'}{ext}")
+        if not os.path.lexists(name):
+            return name
+        n += 1
+
+
+def make_room(path: Path, tail: str = "") -> Path | None:
+    """What is there under this name steps aside (a link as a link, so nothing is written through it); None when it is free."""
+    if not os.path.lexists(path):
+        return None
+    old = spare(path, tail)
+    os.rename(path, old)
+    return old
+
+
+def still_running(pid: int) -> bool:
+    """Unknown counts as running. (On Windows the locked file has to tell: os.kill would end the program there.)"""
+    if os.name == "nt":
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (OSError, OverflowError, ValueError):
+        return True
+    return True
+
+
 @contextlib.contextmanager
 def scratch(prefix: str):
-    """A temporary folder of our own, locked while in use, so what a killed run leaves behind can be told from a live one."""
+    """A temporary folder of our own, signed and locked while in use, so what a killed run leaves behind can be told from a
+    live one and from anybody else's folder."""
     sweep_scratch()
     with tempfile.TemporaryDirectory(prefix=prefix) as tmp, (Path(tmp) / ".busy").open("a+b") as busy:
         try_lock(busy)
+        (Path(tmp) / OWNER).write_text(json.dumps(owner_note(SCRATCH_PROGRAM, Path(tmp))), encoding="utf-8")
         yield Path(tmp)
+
+
+def abandoned(folder: Path, old: float) -> list[Path]:
+    """The files of a temporary folder that a killed run of ours left behind; [] when there is any doubt that it is one:
+    no owner's note, somebody else's, the run still going, younger than a day, or anything in it that we do not write."""
+    note = {} if folder.is_symlink() or not folder.is_dir() else made_by(folder, SCRATCH_PROGRAM)
+    if not note or still_running(note["pid"]):
+        return []
+    files = list(folder.iterdir())
+    if any(f.is_symlink() or not f.is_file() or not SCRATCH_FILES.fullmatch(f.name) for f in files):
+        return []
+    if max(f.lstat().st_mtime for f in [folder, *files]) > old or hasattr(os, "getuid") and folder.lstat().st_uid != os.getuid():
+        return []
+    return files
 
 
 @functools.lru_cache(maxsize=None)
 def sweep_scratch() -> None:
-    """Once per run: clear folders and lock files that earlier runs of these scripts left in the temporary folder. Only our
-    own names, only ours by owner, untouched for a day, and with nobody holding the lock."""
+    """Once per run: clear what killed runs of these scripts left: temporary folders that carry our own note (see abandoned),
+    and empty lock files. File by file and by name, so what somebody puts there meanwhile stays."""
     old = time.time() - STALE_SECONDS
-    for path in [p for place in lock_folders() for p in place.glob("f*")]:
-        folder = bool(SCRATCH.fullmatch(path.name))
-        if not folder and not re.fullmatch(r"flow-[0-9a-f]{20}\.lock", path.name) or path.is_symlink():
+    for path in Path(tempfile.gettempdir()).glob("f*"):
+        if not SCRATCH.fullmatch(path.name):
             continue
         with contextlib.suppress(OSError):
-            parts = [path, *path.iterdir()] if folder else [path]
-            if max(p.lstat().st_mtime for p in parts) > old or hasattr(os, "getuid") and path.lstat().st_uid != os.getuid():
+            files = abandoned(path, old)
+            if not files:
                 continue
-            lock = path / ".busy" if folder else path
-            if lock.is_file():
-                with lock.open("r+b") as handle:
-                    if not try_lock(handle) or not same_file(handle, lock):           # in use, or another run has just made a new one
+            busy = path / ".busy"
+            if busy.is_file():
+                with busy.open("r+b") as handle:
+                    if not try_lock(handle):
                         continue
-                    if not folder and os.name != "nt":
-                        path.unlink()              # while we hold it
-                        continue
-            shutil.rmtree(path) if folder else path.unlink()
+            for f in sorted(files, key=lambda f: f.name == OWNER):           # the note last: a half cleared folder is still ours
+                f.unlink()
+            path.rmdir()
+    for path in [p for place in lock_folders() for p in place.glob("flow-*.lock")]:
+        with contextlib.suppress(OSError):
+            seen = path.lstat()
+            if (not re.fullmatch(r"flow-[0-9a-f]{20}\.lock", path.name) or not stat.S_ISREG(seen.st_mode) or seen.st_size or seen.st_mtime > old
+                    or hasattr(os, "getuid") and seen.st_uid != os.getuid()):
+                continue
+            with path.open("r+b") as handle:
+                mine = try_lock(handle) and same_file(handle, path)           # else in use, or another run has just made a new one
+                if mine and os.name != "nt":
+                    path.unlink()                                             # while we hold it
+            if mine and os.name == "nt":
+                path.unlink()
 
 
 def same_file(handle, path: Path) -> bool:
@@ -1754,13 +1843,16 @@ def take_lock(path: Path):
 
 
 def drop_lock(path: Path, handle) -> None:
-    """The work is done: an empty file that cannot be taken away is no reason to call it failed. It is swept up a day later."""
+    """The work is done: an empty file that cannot be taken away is no reason to call it failed. It is swept up a day later.
+    We never write into it, so a file with something in it is not ours to delete."""
+    empty = False
     with contextlib.suppress(OSError):
-        if os.name != "nt":                # while it is still ours; Windows does not delete an open file
+        empty = os.fstat(handle.fileno()).st_size == 0
+        if empty and os.name != "nt":      # while it is still ours; Windows does not delete an open file
             path.unlink(missing_ok=True)
     handle.close()
     with contextlib.suppress(OSError):
-        if os.name == "nt":
+        if empty and os.name == "nt":
             path.unlink(missing_ok=True)
 
 
@@ -1817,6 +1909,15 @@ def picture_size(path: Path, *, stored: bool = False) -> tuple[int, int]:
             w = round(w * pixel_shape(track))
             return (h, w) if turned else (w, h)
     return 0, 0
+
+
+def picture_sizes(path: Path) -> list[str]:
+    """["1920x1080"], or more when the picture changes its size on the way. A new size can only begin at a key frame, so only
+    those are looked at."""
+    with contextlib.suppress(AssembleError):
+        told = run(["ffprobe", "-v", "error", "-skip_frame", "nokey", "-of", "csv=p=0", "-show_entries", "frame=width,height", "-select_streams", "v:0", str(path)]).stdout
+        return list(dict.fromkeys(line.strip(",").replace(",", "x") for line in told.split()))
+    return []
 
 
 def square_pixels(path: Path) -> list[str]:
@@ -2209,10 +2310,7 @@ def encode(sid: str, raw: Path, command: list[str], cwd: Path) -> subprocess.Com
     try:
         return run(command, cwd=cwd)
     except AssembleError as failed:
-        sizes = []
-        with contextlib.suppress(AssembleError):
-            told = run(["ffprobe", "-v", "error", "-of", "csv=p=0", "-show_entries", "frame=width,height", "-select_streams", "v:0", str(raw)]).stdout
-            sizes = list(dict.fromkeys(line.strip(",").replace(",", "x") for line in told.split()))
+        sizes = picture_sizes(raw)
         if len(sizes) > 1:
             raise AssembleError(f"{sid}：原檔的畫面中途換了尺寸（{' → '.join(sizes[:4])}），轉不出來；多半是把不同的片段直接接在一起。"
                                 "先用 ffmpeg 重新轉成同一個尺寸，再收一次") from failed
@@ -2254,15 +2352,22 @@ def contact_sheet(video: Path, out: Path, *, cells: int, rate: float, cols: int,
         vf.append(f"tile={cols}x{math.ceil(cells / cols)}")
         run(["ffmpeg", "-y", "-hide_banner", *ONE_GRAPH, "-ss", str(start), "-i", str(Path(video).resolve()), "-vf", ",".join(vf),
              "-frames:v", "1", "-q:v", "3", "sheet.jpg"], cwd=tmp)
-        shutil.copyfile(tmp / "sheet.jpg", out)        # by a plain name first: ffmpeg would read a % in the folder as a number
+        fresh = out.with_name(f".{os.getpid()}.sheet.new")
+        shutil.copyfile(tmp / "sheet.jpg", fresh)      # by a plain name first: ffmpeg would read a % in the folder as a number
+        os.replace(fresh, out)
     return out
+
+
+def own_sheets(out_dir: Path) -> list[Path]:
+    """The review sheets this script made there; review_1fps_notes.jpg would be somebody else's."""
+    return [p for p in out_dir.glob("review_1fps*.jpg") if re.fullmatch(r"review_1fps(?:_\d{2,})?\.jpg", p.name)]
 
 
 def review_sheets(film: Path, out_dir: Path, portrait: bool, shots: list[dict] = (), font: Path | None = None) -> list[str]:
     total = max(1, int(duration(film) + 0.5))          # one cell more would add a black tile
     cols, per_page, thumb = (6, 48, 180) if portrait else (4, 48, 384)
-    for old in out_dir.glob("review_1fps*.jpg"):
-        old.unlink()
+    for old in own_sheets(out_dir):                    # assemble has moved the last version away; whatever is here now is not ours
+        make_room(old)
     places, clock = [], 0.0
     for info in shots:
         places.append((clock, clock + float(info["seconds"]), str(info["shot_id"])))
@@ -2311,7 +2416,7 @@ def keep_previous(out_dir: Path, title: str) -> None:
         names |= {str(n) for n in json.loads((out_dir / "assemble_report.json").read_text(encoding="utf-8"))["outputs"]}
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    old = sorted({out_dir / Path(n).name for n in names if (out_dir / Path(n).name).is_file()} | set(out_dir.glob("review_1fps*.jpg")))
+    old = sorted({out_dir / Path(n).name for n in names if (out_dir / Path(n).name).is_file() or (out_dir / Path(n).name).is_symlink()} | set(own_sheets(out_dir)))
     if not old:
         return
     old += [p for p in [out_dir / "render_check"] if p.is_dir()]
@@ -2605,9 +2710,12 @@ HOLE, EDGE_HOLE = 0.08, 1.0                 # seconds without any sound inside a
 CAST_COOL, CAST_WARM, CAST_WARM_ONE = 5.0, 8.0, 14.0       # even the most neutral tenth of the colours is this far from grey
 SAME_SOUND = 22.0                           # dB: what is left when one sound is taken from the other is only the re-encoding
 MUSIC_LUFS = (-15.0, -13.0)
+SAME_RATE, HOLE_IN_PICTURE = 0.05, 0.498    # pictures a second; seconds. The limits of check_render.py
+RATES = (24000 / 1001, 24.0, 25.0, 30000 / 1001, 30.0, 48.0, 50.0, 60000 / 1001, 60.0)
 THUMB, TILE = (64, 36), (8, 9)              # small grey pictures, compared in 8 x 4 tiles, so a logo costs only the tiles it covers
 TILE_FLAT, TILE_SAME, SHOT_SAME = 2.0, 0.9, 0.55           # below this spread a tile says nothing; the same tile; share of tiles in a shot
 FEW = 3                                     # this many lines of one kind for a shot; more become one line
+SAID_OF_PACE = re.compile(r"no picture frame between |fps \S+ != ")
 SAID_PER_SHOT = ("held frames:", "sudden light:")          # check_render.py says these once for the film, this script for every shot
 HARMLESS = ("mmco: unref short failure", "co located pocs unavailable", "referenced qt chapter track not found",
             "timescale not set")          # said about good files too: not worth passing on
@@ -2619,23 +2727,23 @@ class CheckError(Exception):
 
 # ---------------------------------------------------------------- measuring
 
-def motion(path: Path) -> dict:
+def motion(path: Path, fps: float | None = None) -> dict:
     """Decode the whole picture once: {levels (mean Y, U, V per frame), tops (luma that nine tenths of the frame stay under), steps (mean Y, U, V
     change to the next frame), far (mean luma change over every 4 frames), tints (10% and 90% of U and V, from grey), maps (see
-    region_maps), times, bad (what the decoder said), exit}.
+    region_maps), times, bad (what the decoder said), exit}. With fps the pictures are taken at that many a second.
     exit is not 0 when the decoder itself gave up on a frame. What it says is only passed on: intact clips that were cut or
     joined without re-encoding make it talk as well."""
-    strict = decode(path, ["-xerror"])            # stops at the first damaged frame ...
+    strict = decode(path, ["-xerror"], fps)       # stops at the first damaged frame ...
     if not strict["exit"] and strict["levels"]:
         return strict
-    whole = decode(path, [])                      # ... so look at the rest without stopping
+    whole = decode(path, [], fps)                 # ... so look at the rest without stopping
     if not whole["levels"]:
         raise CheckError("解不出任何畫面：" + (whole["bad"] or ["ffmpeg 沒有說明"])[-1][:200])
     return {**whole, "exit": strict["exit"] or whole["exit"]}
 
 
-def decode(path: Path, options: list[str]) -> dict:
-    graph = (f"[0:v:0]split[small][large];{region_maps(path)};"
+def decode(path: Path, options: list[str], fps: float | None = None) -> dict:
+    graph = (f"[0:v:0]{f'fps={fps:g},' if fps else ''}split[small][large];{region_maps(path)};"
              "[small]scale=160:90:flags=area,format=yuv420p,split=3[one][two][four];"
              "[two]tblend=all_mode=difference,signalstats,metadata=print:file=step.txt,nullsink;"
              "[four]framestep=4,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=far.txt,nullsink;"
@@ -2946,7 +3054,11 @@ def cmd_clip(ns: argparse.Namespace) -> int:
     for text in look:
         print(f"[WARN] {text}")
     if ns.sheet and not broken:
-        print(f"[ok] 每半秒一格：{clip_sheet(path, Path(ns.sheet).expanduser().resolve())}")
+        wanted = Path(os.path.abspath(Path(ns.sheet).expanduser()))          # not resolved: a link there steps aside, not the file behind it
+        if wanted.is_dir() or wanted.resolve() == path:
+            raise CheckError(f"--sheet 要是新的圖檔路徑：{wanted}")
+        kept = AF.make_room(wanted)
+        print(f"[ok] 每半秒一格：{clip_sheet(path, wanted)}" + (f"｜原本那張改名為 {kept.name}" if kept else ""))
     print(f"RESULT clip={'broken' if broken else 'ok'} look_at={len(look)}")
     return 1 if broken else 0
 
@@ -3004,8 +3116,8 @@ def read_render(cut: Path) -> tuple[list[str], list[str], str]:
     return [*lists, hashlib.sha256(raw).hexdigest()]
 
 
-def run_render_check(report: dict, film: Path, cut: Path, ns: argparse.Namespace, quiet: bool) -> tuple[list[str], list[str], str]:
-    """(errors, warnings, fingerprint) of check_render.py on this film. Shot joints go in as extra pictures to look at, not as
+def run_render_check(report: dict, film: Path, cut: Path, ns: argparse.Namespace, quiet: bool, fps: float) -> tuple[list[str], list[str], str]:
+    """(errors, warnings, fingerprint) of check_render.py on this film, which should run at fps. Shot joints go in as extra pictures to look at, not as
     transitions: there a stray black frame would only be a note, and a stray frame at a joint is exactly what to catch."""
     width, height = AF.SIZES[report["aspect"]][0]
     joints, clock = [], 0.0
@@ -3013,9 +3125,10 @@ def run_render_check(report: dict, film: Path, cut: Path, ns: argparse.Namespace
         clock += float(shot["seconds"])
         joints.append(f"{clock:.2f}")
     out = cut / "render_check"
-    (out / "render_check.json").unlink(missing_ok=True)            # an answer about an older film must not pass for this one
+    written = lambda: (out / "render_check.json").stat().st_mtime_ns if (out / "render_check.json").is_file() else None
+    before = written()                         # an answer about an older film must not pass for this one
     cmd = [sys.executable, str(render_checker()), str(film), "--width", str(width), "--height", str(height),
-           "--fps", f"{float(report['fps']):g}", "--out-dir", str(out)]
+           "--fps", f"{fps:.6g}", "--out-dir", str(out)]
     cmd += ["--times", ",".join(joints)] if joints else []
     cmd += ["--silent"] if quiet else []
     cmd += ["--flash-ok", ns.flash_ok] if ns.flash_ok else []
@@ -3024,6 +3137,8 @@ def run_render_check(report: dict, film: Path, cut: Path, ns: argparse.Namespace
     try:
         errors, warnings, mark = read_render(cut)
     except (OSError, ValueError, KeyError):
+        errors, warnings, mark = [], [], ""
+    if written() == before:
         errors, warnings, mark = [], [], ""
     if not mark or done.returncode and not errors:
         errors = ["check_render.py 沒有跑完：" + ((done.stderr or done.stdout).strip().splitlines() or ["沒有留下報告"])[-1][:300]]
@@ -3047,12 +3162,34 @@ def black_stretches(seen: dict, fps: float, limit: float) -> list[tuple[float, f
     return found
 
 
+def frame_rate(times: list[float]) -> tuple[float, str]:
+    """(pictures a second as most of them come, what is wrong with the pace or ""): it changes on the way, whatever the
+    average, or half a second and more is missing somewhere. The same limits as in check_render.py."""
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    usual = sorted(gaps)[len(gaps) // 2] if gaps else 0.0
+    if usual <= 0:
+        return 0.0, ""
+    odd = sum(abs(g - usual) > max(0.002, usual * 0.2) for g in gaps)
+    average, hole = len(gaps) / sum(gaps), max(gaps) - usual
+    coarse = all(abs(t * 1000 - round(t * 1000)) < 1e-6 for t in times)          # MKV and WebM round to 1 ms: 60 a second is 16 or 17
+    near = lambda c: abs(c * usual - 1) <= 0.015 or coarse and abs(1 / c - usual) <= 0.001
+    # exact times say which one it is; rounded ones do not, there the average has to tell
+    own = min(filter(near, RATES), key=lambda c: (abs(c * usual - 1) > 5e-4, abs(c - average)), default=1 / usual)
+    if odd <= max(2, len(gaps) * 0.01) and hole < HOLE_IN_PICTURE:
+        return own, ""
+    where = f"第 {times[gaps.index(max(gaps))]:.1f} 秒之後少了 {hole:.1f} 秒的畫面" if hole >= HOLE_IN_PICTURE else "畫格忽快忽慢"
+    return own, f"{where}（平均每秒 {average:.4g} 格，大多是 {own:.4g} 格）；重新輸出成固定幀率"
+
+
 def own_errors(report: dict, seen: dict, frames: int, alone: float | None, size: tuple[int, int], heard: bool) -> list[str]:
     """What this script can say for certain by itself. Only `frames` is about the assembled film; seen, size (width, height)
     and heard (is there any sound) are about the file that is handed over. `alone`: check_render.py does not run, so nobody
     else looks; the number is how many seconds of black are allowed."""
     fps, found = float(report["fps"]), []
     want = sum(round(float(s["seconds"]) * fps) for s in report["shots"])
+    own, uneven = frame_rate(seen["times"])
+    if uneven:                                 # check_render.py lets a changing pace pass when the average is right
+        found.append(f"要交的檔{uneven}")
     if abs(frames - want) > 1:
         found.append(f"成片有 {frames} 格，各鏡加起來應該是 {want} 格；少了或多了畫面，重組一次")
     if seen["exit"]:
@@ -3060,20 +3197,21 @@ def own_errors(report: dict, seen: dict, frames: int, alone: float | None, size:
     if alone and size != AF.SIZES[report["aspect"]][0]:
         found.append(f"要交的檔是 {size[0]}x{size[1]}，應該是 {'x'.join(map(str, AF.SIZES[report['aspect']][0]))}")
     if alone:
-        found += [f"黑畫面 {a:.2f}–{b:.2f} 秒（刻意的就用 --max-black）" for a, b in black_stretches(seen, fps, alone)]
+        found += [f"黑畫面 {a:.2f}–{b:.2f} 秒（刻意的就用 --max-black）" for a, b in black_stretches(seen, own or fps, alone)]
     if alone and not heard and not all_silent(report):
         found.append("整支沒有聲音（刻意無聲：每一鏡寫 audio_mode: \"silent\" 再重組）")
     return found
 
 
-def shot_notes(report: dict, seen: dict, levels: list[float], start: int = 0) -> list[str]:
+def shot_notes(report: dict, seen: dict, levels: list[float], start: int = 0, slack: int = 0) -> list[str]:
     """Look inside every shot of the film; the joints between shots are left out, so a cut there is no finding. Gaps in the
     sound are only looked for where the clip's own sound is used: between two narrated lines there is nothing to hear.
-    start: the frame at which the first shot begins (a file with a title in front, or with its beginning cut off)."""
+    start: the frame at which the first shot begins (a file with a title in front, or with its beginning cut off). slack: how
+    many frames beside that the joints may be, in a file that runs at another rate; so much is left out at both ends of a shot."""
     fps, notes, begin, tints, leans = float(report["fps"]), [], start, [], []
     for shot in report["shots"]:
         end = begin + max(1, round(float(shot["seconds"]) * fps))
-        first, last = max(0, begin), min(len(seen["levels"]), max(0, end))
+        first, last = max(0, begin + slack), min(len(seen["levels"]), max(0, end - slack))
         for at, note in look_at(seen, first, last, fps):
             notes.append(f"{shot['shot_id']} 鏡內 {at:.1f} 秒（成片 {first / fps + at:.1f} 秒）{'' if note[0] in '到起' else '：'}{note}")
         if not shot.get("silent") and "audio" not in shot and (not shot.get("voice_wav") or "clip_sound_gain_db" in shot):
@@ -3108,7 +3246,10 @@ def cmd_film(ns: argparse.Namespace) -> int:
         return 1
     # From here on everything is measured on `given`, the file that is handed over. The assembled film is only asked how many
     # frames it has (do the shots add up?) and what it looks and sounds like (was the other file made from this version?).
-    seen, start = motion(given), 0
+    seen, start, fps = motion(given), 0, float(report["fps"])
+    own = frame_rate(seen["times"])[0] or fps
+    if not deliver or abs(own - fps) <= SAME_RATE:             # 23.976 is no other rate than 24
+        own = fps
     frames = AF.frame_count(film) if deliver else len(seen["levels"])
     loud, peak = AF.measure_lufs(given) if AF.has_audio(given) else (float("-inf"), float("-inf"))
     heard = loud > AF.SILENCE_FLOOR
@@ -3119,19 +3260,23 @@ def cmd_film(ns: argparse.Namespace) -> int:
         if heard and abs(shown - sounds) > 0.5:
             warnings.append(f"要交的檔畫面 {shown:.1f} 秒、聲音 {sounds:.1f} 秒，不一樣長；聽結尾是不是斷掉")
     else:
-        more, told, mark = run_render_check(report, given, cut, ns, all_silent(report) and not heard)
-        errors += more
+        more, told, mark = run_render_check(report, given, cut, ns, all_silent(report) and not heard, own)
+        errors += [e for e in more if not (frame_rate(seen["times"])[1] and SAID_OF_PACE.match(e))]         # said already, once is enough
         warnings = [f"check_render：{w}" for w in told if not w.startswith(SAID_PER_SHOT)]
     if deliver:
-        said, start = other_file_notes(report, film, given, loud, peak, len(seen["levels"]))
+        said, start = other_file_notes(report, film, given, loud, peak, own)
         warnings += said
+        if own != fps and start is not None:           # its shots are looked at in the film's own steps, picture by picture
+            seen = motion(given, fps)
     if start is None:                          # nowhere in it are the shots to be found: at least look at them in the film itself
         seen, given, start = motion(film), film, 0
-    warnings = [f"組片：{w}" for w in report.get("warnings") or []] + warnings + shot_notes(report, seen, sound_levels(given), start)
+    warnings = [f"組片：{w}" for w in report.get("warnings") or []] + warnings + shot_notes(report, seen, sound_levels(given), start, 2 if own != fps and given != film else 0)
     if with_deliver(same_version(cut, report), cut, deliver) != version:          # swapped while it was being looked at
         raise CheckError("量到一半，要交的檔被換過；再量一次")
     old = read_record(cut)
     kept = old["signed"] if old else []
+    if not old and (aside := AF.make_room(cut / RECORD)):         # changed by hand, or cut short: what people wrote in it is not lost
+        print(f"[note] 原本的 {RECORD} 讀不懂或被改過，改名成 {aside.name} 留著；裡面的看片結論不算數，要再請使用者看一次")
     record = {"film": film.name, "deliver": deliver, "sha256": version, "checked_at": time.strftime("%Y-%m-%d %H:%M:%S"), "errors": errors,
               "warnings": warnings, "render_check": f"skipped: {ns.no_render_check}" if ns.no_render_check else "done",
               "render_report": mark, "options": {"flash_ok": ns.flash_ok or "", "max_black": ns.max_black}, "signed": kept}
@@ -3194,8 +3339,9 @@ def same_tiles(one: bytes, other: bytes) -> float:
     return sum(told) / len(told) if len(told) >= 4 else float(abs(sum(one) - sum(other)) <= 40 * len(one))
 
 
-def compare_shots(report: dict, film: list[bytes], given: list[bytes]) -> tuple[int | None, list[str]]:
-    """(frame of the other file at which the first shot begins, shots that look different there). None: not found anywhere."""
+def compare_shots(report: dict, film: list[bytes], given: list[bytes], slack: int = 0) -> tuple[int | None, list[str]]:
+    """(frame of the other file at which the first shot begins, shots that look different there). None: not found anywhere.
+    slack: how many frames beside it the same picture may be; at 12 a second it stays up for two of the film's 24."""
     fps, more, spans, at = float(report["fps"]), len(given) - len(film), [], 0
     for shot in report["shots"]:
         long = max(1, round(float(shot["seconds"]) * fps))
@@ -3211,23 +3357,21 @@ def compare_shots(report: dict, film: list[bytes], given: list[bytes]) -> tuple[
     for sid, frames in spans:
         likeness = []
         for late in {start, 0, more}:            # a new shot of another length moves the ones before or after it, which are the same
-            pairs = [(film[k], given[k + late]) for k in frames if k < len(film) and 0 <= k + late < len(given)]
-            likeness += [statistics.median(same_tiles(a, b) for a, b in pairs)] if pairs else []
+            pairs = [(film[max(0, k - slack):k + slack + 1], given[k + late]) for k in frames if k < len(film) and 0 <= k + late < len(given)]
+            likeness += [statistics.median(max(same_tiles(a, b) for a in near) for near, b in pairs)] if pairs else []
         looked += bool(likeness)
         if likeness and max(likeness) < SHOT_SAME:
             other.append(sid)
     return (None if looked == 0 or abs(more) > 1 and len(other) == looked else start), other
 
 
-def other_file_notes(report: dict, film: Path, given: Path, loud: float, peak: float, frames: int) -> tuple[list[str], int | None]:
+def other_file_notes(report: dict, film: Path, given: Path, loud: float, peak: float, own: float) -> tuple[list[str], int | None]:
     """(what to say about a file that was made from the film, the frame at which the shots begin in it or None): was it made
     from this version, how long is it, how high its peaks are, and how loud it is when the sound is a new mix. loud, peak and
-    frames were measured on the other file."""
-    fps, long = float(report["fps"]), AF.stream_seconds(given)[0]
-    rate = frames / long if long else fps
-    faster = abs(rate / fps - 1) > 0.02                      # 23.976 for 24 is no other rate
-    notes, a, b = [], thumbs(film), thumbs(given, fps if faster else None)
-    start, other = compare_shots(report, a, b)
+    own (pictures a second) were measured on the other file."""
+    fps = float(report["fps"])
+    notes, a, b = [], thumbs(film), thumbs(given, fps if own != fps else None)
+    start, other = compare_shots(report, a, b, math.ceil(fps / own) if own != fps else 0)
     more = len(b) - len(a)
     if given.stat().st_mtime < film.stat().st_mtime - 2:
         notes.append("要交的檔比組好的成片還早做出來，不會是用這一版做的；重組過就要用新的成片重做（只是複製檔案弄亂了時間就不用管）")
@@ -3239,10 +3383,14 @@ def other_file_notes(report: dict, film: Path, given: Path, loud: float, peak: f
         where = "" if start is None else f"（前面{'多' if start >= 0 else '少'} {abs(start) / fps:.2f} 秒）"
         notes.append(f"要交的檔比組好的成片{'多' if more > 0 else '少'} {abs(more) / fps:.2f} 秒{where}；不是刻意加減片頭片尾就查一下"
                      + ("。找不到各鏡在哪裡，逐鏡的提醒只好用組好的成片量，這個檔要整支看過" if start is None else ""))
-    if faster:
-        notes.append(f"要交的檔是每秒 {rate:.4g} 格，組好的成片是 {fps:g} 格；沒有理由就照 {fps:g} 格重新輸出。逐鏡的提醒改用組好的成片量")
-        start = None
-    if loud > AF.SILENCE_FLOOR and not MUSIC_LUFS[0] <= loud <= MUSIC_LUFS[1] and not same_sound(film, given, (start or 0) / fps):
+    if own != fps:
+        notes.append(f"組好的成片是每秒 {fps:g} 格，要交的檔是 {own:.4g} 格；沒有理由就照 {fps:g} 格重新輸出，免得動作一頓一頓")
+    sizes = AF.picture_sizes(given)
+    if len(sizes) > 1:
+        notes.append(f"要交的檔畫面中途換了尺寸（{' → '.join(sizes[:4])}），有的播放器會閃一下、變糊或停住；重新輸出成同一個尺寸")
+    begin = start or 0                                       # found in the film's steps; at another rate the true place is up to one step beside it
+    places = [begin / fps] if own == fps else [(begin + k) / fps for k in (0, 1, -1)] + [(round(begin * own / fps) + k) / own for k in (0, 1, -1)]
+    if loud > AF.SILENCE_FLOOR and not MUSIC_LUFS[0] <= loud <= MUSIC_LUFS[1] and not any(same_sound(film, given, late) for late in places):
         notes.append(f"要交的檔換過聲音（配樂版），全片響度 {loud:.1f} LUFS，不在 {MUSIC_LUFS[0]:g}～{MUSIC_LUFS[1]:g}；先調響度再量一次")
     before = report.get("final_true_peak")
     if peak > AF.PEAK_CEILING and (before is None or peak > float(before)):              # whatever was done to it: encoded again, mono, a new mix
@@ -3868,7 +4016,10 @@ FIXABLE = ("wrong-mode", "no-connect")
 
 def backup(path: Path) -> Path:
     stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    dst = path.with_name(f"{path.name}.bak-google-flow-{stamp}")
+    dst, n = path.with_name(f"{path.name}.bak-google-flow-{stamp}"), 1
+    while dst.exists():
+        n += 1
+        dst = path.with_name(f"{path.name}.bak-google-flow-{stamp}-{n}")
     shutil.copyfile(path, dst)
     os.chmod(dst, 0o600)
     return dst
@@ -4231,13 +4382,15 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/flow_stage.py" <<'AGENT_LA
                              送出會扣點或扣用量的影片前，確認 TOOL_EVALUATION.md 通過驗證，且這條路線（預設
                              paid-google-flow）是 selected 或 fallback
   stage <檔案> [--name N]     把要上傳的圖片（Muse 還可以有聲音、影片）複製到系統暫存資料夾，給瀏覽器工具上傳
-                              （chrome-devtools-mcp 預設只收暫存資料夾）；同名但內容不同會停下，--replace 才換掉
-  clean                       清掉 stage 建的暫存資料夾
+                              （chrome-devtools-mcp 預設只收暫存資料夾）；同名但內容不同會停下，--replace 才換掉，
+                              而且只換 stage 自己放、之後沒人動過的檔；捷徑一律不寫
+  clean                       清掉 stage 放進暫存資料夾、之後沒人動過的檔；不是它放的、改過的留著，沒有它的標記就不動
   latest-download [--images]  列出專用視窗的下載資料夾裡最近完成的影片或圖片（唯讀）；視窗是舊版開的、檔案跑到
                               ~/Downloads 時加 --dir
   collect --file F --out O    驗證下載的影片後搬進鏡頭資料夾；預設不覆寫，--replace 會把舊檔改名保留。會把整支解一遍：
                               檔案壞掉或少一截就不收；停格、卡住、來回抖、糊掉、突然變亮變暗、自己跳切、聲音斷掉、
-                              整支偏色、HEVC 壞幾個位元組只提醒。旁邊多放一張每半秒一格的 <檔名>.review.jpg 給人和 Agent 看
+                              整支偏色、HEVC 壞幾個位元組只提醒。旁邊多放一張每半秒一格的 <檔名>.review.jpg 給人和 Agent 看；
+                              原本就有的那張（例如畫過記號）和舊檔一起改名留著
 
 結束代碼：0 通過，1 錯誤，2 用法錯，6 是 gate 的工具評估沒過
 """
@@ -4252,6 +4405,7 @@ sys.path.insert(0, str(HERE))
 import assemble_flow as AF  # noqa: E402
 
 STAGE_DIR = Path(tempfile.gettempdir()) / "google_flow_upload"
+STAGE_PROGRAM = "google-flow-video stage"
 ROUTE_ID = "paid-google-flow"
 ROUTES = {      # route -> (tool cell, project_reason template, boundary cell) of the row the user has to fill in
     ROUTE_ID: ("Google Flow（flow.google.com）經瀏覽器操作", "<為什麼這支片用 Flow：哪幾鏡、使用者的方案>",
@@ -4554,14 +4708,49 @@ def cmd_stage(ns: argparse.Namespace) -> int:
     staged_name = safe_name(ns.name or picture.name, "--name")
     if Path(staged_name).suffix.lower() != ext:
         staged_name += ext
+    if STAGE_DIR.is_symlink():
+        err(f"[error] {STAGE_DIR} 是捷徑，不是本工具建立的暫存資料夾；看過它指到哪裡，自己處理後再跑")
+        return 1
     STAGE_DIR.mkdir(parents=True, exist_ok=True)
-    staged = STAGE_DIR / staged_name
-    if staged.exists() and not ns.replace and staged.read_bytes() != picture.read_bytes():
+    if os.path.lexists(STAGE_DIR / AF.OWNER) and not AF.made_by(STAGE_DIR, STAGE_PROGRAM):
+        err(f"[error] {STAGE_DIR} 裡的 {AF.OWNER} 不是本工具在這台電腦留的標記（別的程式、別的使用者，或內容壞了），不放進去也不改它；"
+            "看過那個資料夾是誰的，把它改名或移走再跑")
+        return 1
+    staged, ours, mark = STAGE_DIR / staged_name, staged_files(), AF.sha256(picture)
+    if staged.is_symlink() or staged.exists() and not staged.is_file():
+        err(f"[error] 暫存資料夾裡的 {staged_name} 是捷徑或資料夾，不寫進去；加 --name 取別的名字")
+        return 1
+    if staged.exists() and AF.sha256(staged) == mark:           # there already; whoever put it there keeps it
+        say(str(staged))
+        return 0
+    if staged.exists() and ours.get(staged_name) != AF.sha256(staged):
+        err(f"[error] 暫存資料夾裡的 {staged_name} 不是 stage 放的，或放進去之後有人改過，不蓋掉；加 --name 取別的名字")
+        return 1
+    if staged.exists() and not ns.replace:
         err(f"[error] 暫存資料夾已經有另一個 {staged_name}；兩個都要用就加 --name 取不同名字，要換掉就加 --replace")
         return 1
-    shutil.copyfile(picture, staged)
+    into_stage(staged_name, lambda fresh: shutil.copyfile(picture, fresh))
+    note = {**AF.owner_note(STAGE_PROGRAM, STAGE_DIR), "files": {**ours, staged_name: mark}}
+    into_stage(AF.OWNER, lambda fresh: fresh.write_text(json.dumps(note, ensure_ascii=False), encoding="utf-8"))
     say(str(staged))
     return 0
+
+
+def into_stage(name: str, write) -> None:
+    """Under a temporary name first: nothing is written through a link, and no half file is ever uploaded."""
+    fresh = STAGE_DIR / f".{os.getpid()}.new"
+    try:
+        write(fresh)
+        os.replace(fresh, STAGE_DIR / name)
+    except OSError:
+        fresh.unlink(missing_ok=True)
+        raise
+
+
+def staged_files() -> dict[str, str]:
+    """{name: SHA-256} of what `stage` put into its folder, from its own note there; {} without one."""
+    files = AF.made_by(STAGE_DIR, STAGE_PROGRAM).get("files")
+    return {n: m for n, m in files.items() if isinstance(m, str) and Path(n).name == n} if isinstance(files, dict) else {}
 
 
 def cmd_clean(_ns: argparse.Namespace) -> int:
@@ -4571,7 +4760,22 @@ def cmd_clean(_ns: argparse.Namespace) -> int:
     if STAGE_DIR.is_symlink() or STAGE_DIR.parent.resolve() != Path(tempfile.gettempdir()).resolve():
         err(f"[error] {STAGE_DIR} 不是本工具建立的暫存資料夾，不刪")
         return 1
-    shutil.rmtree(STAGE_DIR)
+    ours = staged_files()
+    if not ours:
+        err(f"[error] {STAGE_DIR} 裡沒有本工具的標記（別人的，或舊版留下的），不刪；看過內容後自己處理")
+        return 1
+    gone = 0
+    for name, mark in ours.items():
+        path = STAGE_DIR / name
+        if path.is_file() and not path.is_symlink() and AF.sha256(path) == mark:
+            path.unlink()
+            gone += 1
+    left = [p.name for p in STAGE_DIR.iterdir() if p.name != AF.OWNER]
+    (STAGE_DIR / AF.OWNER).unlink()
+    if left:
+        say(f"[ok] 已清掉 stage 放的 {gone} 個檔；另外 {len(left)} 個不是它放的，或之後有人改過，留著：{STAGE_DIR}")
+        return 0
+    STAGE_DIR.rmdir()
     say(f"[ok] 已清掉暫存資料夾：{STAGE_DIR}")
     return 0
 
@@ -4624,15 +4828,16 @@ def put_in_place(source: Path, target: Path) -> str:
             os.link(source, fresh)
         except OSError:                           # another disk, or one without hard links
             shutil.copyfile(source, fresh)
-        old = None
-        if target.exists():
-            stamp, n = _dt.datetime.now().strftime("%Y%m%d-%H%M%S"), 1
-            old = target.with_name(f"{target.stem}.prev-{stamp}{target.suffix}")
-            while old.exists():
-                n += 1
-                old = target.with_name(f"{target.stem}.prev-{stamp}-{n}{target.suffix}")
-            os.rename(target, old)
-        os.rename(fresh, target)
+        old, sheet = AF.make_room(target), target.with_name(f"{target.stem}.review.jpg")
+        try:
+            if os.path.lexists(sheet):                # its sheet, perhaps with marks on it, goes with it
+                twin = old.with_name(f"{old.stem}.review.jpg") if old else sheet
+                os.rename(sheet, AF.spare(sheet, ".review.jpg") if os.path.lexists(twin) else twin)
+            os.rename(fresh, target)
+        except OSError:
+            if old and not os.path.lexists(target):
+                os.rename(old, target)
+            raise
     except OSError:
         fresh.unlink(missing_ok=True)
         raise
@@ -4666,7 +4871,8 @@ def cmd_collect(ns: argparse.Namespace) -> int:
     if not wanted or wanted[-1] in "/\\":
         err(f"[error] --out 要是檔案路徑，不是資料夾：{ns.out!r}")
         return 2
-    dst = Path(wanted).expanduser().resolve()
+    given = Path(wanted).expanduser()
+    dst = given.parent.resolve() / given.name              # a link of that name steps aside, not the file behind it
     if dst.is_dir():
         err(f"[error] --out 指到一個資料夾：{dst}")
         return 2
@@ -4675,7 +4881,7 @@ def cmd_collect(ns: argparse.Namespace) -> int:
     if not src.is_file():
         err(f"[error] 找不到下載的檔案：{src}")
         return 1
-    if src == dst:
+    if src == dst.resolve():
         err("[error] --file 和 --out 是同一個檔案")
         return 2
     if partial_exists(src):
@@ -4723,7 +4929,7 @@ def cmd_collect(ns: argparse.Namespace) -> int:
         look.append("音軌整條都是靜音")
     try:
         with AF.only_one(dst.parent):
-            if dst.exists() and not ns.replace:
+            if os.path.lexists(dst) and not ns.replace:
                 err(f"[error] {dst} 已經有了，不覆寫；要換成新的一版就加 --replace（舊檔會改名留著）")
                 return 1
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -5013,7 +5219,7 @@ class SrtTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
-class WrapTests(unittest.TestCase):
+class WrapPunctuationTests(unittest.TestCase):
     def test_wrap_prefers_punctuation(self):
         text = assemble_flow.wrap("今天我們來看一個問題，它其實很簡單", 12)
         self.assertEqual(text.split("\n")[0], "今天我們來看一個問題，")
@@ -5514,34 +5720,118 @@ class ScratchTests(unittest.TestCase):
             patched.start()
             self.addCleanup(patched.stop)
 
-    def leave(self, name: str, hours: float, inside: str = "001.mov") -> Path:
+    def leave(self, name: str, hours: float = 48, files=("001.mov",), note=True, **change) -> Path:
+        """What a run that was killed so many hours ago left; note=False: a folder that carries no owner's note."""
         path = self.tmp / name
         path.mkdir()
-        (path / inside).write_bytes(b"x")
-        for p in (path / inside, path):
+        for f in files:
+            (path / f).parent.mkdir(parents=True, exist_ok=True)
+            (path / f).write_bytes(b"x")
+        if note:
+            gone = subprocess.Popen([sys.executable, "-c", ""])
+            gone.wait()
+            told = {**assemble_flow.owner_note(assemble_flow.SCRATCH_PROGRAM, path), "pid": gone.pid, **change}
+            (path / assemble_flow.OWNER).write_text(json.dumps(told) if note is True else note, encoding="utf-8")
+        for p in [*sorted(path.rglob("*"), reverse=True), path]:
             os.utime(p, (time.time() - hours * 3600,) * 2)
         return path
 
-    def test_only_our_own_old_and_unused_leftovers_are_cleared(self):
-        gone = [self.leave("flow_assemble_ab12cd_x", 30), self.leave("film_check_abcdefgh", 30, ".busy"), self.leave("flow_sheet_abcdefgh", 25)]
-        kept = [self.leave("flow_assemble_12345678", 2), self.leave("flow_assemble_notes", 99), self.leave("flow_assemble_abcdefgh.old", 99),
-                self.leave("somebody_abcdefgh", 99), self.leave("flow_sheet_12345678", 99, ".busy")]
-        fresh = self.leave("film_check_12345678", 99)
-        os.utime(fresh / "001.mov", None)                                    # an old folder that is still being written into
-        locks = [self.tmp / f"flow-{c * 20}.lock" for c in "ab"]
-        for path in locks:
-            path.write_bytes(b"")
-            os.utime(path, (time.time() - 99 * 3600,) * 2)
-        (self.tmp / "flow_assemble_linked__").symlink_to(kept[3])
-        with (kept[4] / ".busy").open("r+b") as busy, locks[0].open("r+b") as held:
-            self.assertTrue(assemble_flow.try_lock(busy) and assemble_flow.try_lock(held))
-            assemble_flow.sweep_scratch.cache_clear()
-            with assemble_flow.scratch("flow_assemble_") as here:
-                self.assertTrue((here / ".busy").is_file())
+    def sweep(self):
+        assemble_flow.sweep_scratch.cache_clear()
+        assemble_flow.sweep_scratch()
+
+    def test_a_folder_without_our_note_is_never_touched(self):
+        """Its name proves nothing: eight letters or a date after film_check_ is what people write as well."""
+        kept = [self.leave("film_check_20261226", files=("report.md", "photo.jpg"), note=False), self.leave("film_check_homework", files=("a.docx",), note=False),
+                self.leave("flow_sheet_20261220", files=("sheet.jpg",), note=False), self.leave("flow_assemble_projects", note=False),
+                self.leave("film_check_20261225", files=("sub/new.txt",), note=False), self.leave("flow_assemble_ab12cd_x", note=False),       # an old version left this one
+                self.leave("film_check_abcdefgh", files=(), note=False)]
+        self.sweep()
+        self.assertEqual([p.name for p in kept if not p.exists() or not (list(p.rglob("*")) or p == kept[-1])], [])
+
+    def test_what_a_killed_run_left_is_cleared(self):
+        gone = [self.leave("flow_assemble_ab12cd_x", files=("001.mov", "001.txt", "subfont.otf", "joined.mov", "list.txt", ".busy")), self.leave("film_check_abcdefgh", 25, ("maps.raw", "level.txt")),
+                self.leave("flow_sheet_abcdefgh", files=("label.ttc", "sheet.jpg")), self.leave("film_check_12345678", files=())]
+        self.sweep()
+        self.assertEqual([p.name for p in gone if p.exists()], [])
+
+    def test_any_doubt_keeps_the_folder(self):
+        outside = self.tmp / "precious"
+        outside.mkdir()
+        (outside / "homework.txt").write_text("x", encoding="utf-8")
+        kept = {name: self.leave(f"film_check_{n:08d}", **how) for n, (name, how) in enumerate({
+            "somebody put a file in": {"files": ("maps.raw", "我的筆記.docx")}, "a folder in it": {"files": ("maps.raw", "sub/level.txt")}, "young": {"hours": 2},
+            "still running": {"pid": os.getpid()}, "another computer": {"host": "somewhere-else"}, "another user": {"user": -5}, "another program": {"program": "film"},
+            "not a number": {"pid": "12"}, "a broken note": {"note": "{"}, "a list": {"note": "[]"}, "an empty note": {"note": "{}"}, "held": {"files": (".busy",)}, "new inside": {}, "linked": {}, "a note copied from another folder of ours": {"folder": str(self.tmp / "film_check_12345678")},
+            "a note without a folder": {"folder": None}}.items())}
+        os.utime(kept["new inside"] / "001.mov", None)
+        (kept["linked"] / "002.mov").symlink_to(outside / "homework.txt")                       # an allowed name, a real file behind it, and old
+        os.utime(kept["linked"] / "002.mov", (time.time() - 48 * 3600,) * 2, follow_symlinks=False)
+        os.utime(kept["linked"], (time.time() - 48 * 3600,) * 2)
+        (self.tmp / "film_check_linkdir1").symlink_to(outside)
+        note = self.leave("film_check_notelink", note=False)
+        (outside / "note.json").write_text((self.leave("flow_sheet_forthenote") / assemble_flow.OWNER).read_text(encoding="utf-8"), encoding="utf-8")
+        (note / assemble_flow.OWNER).symlink_to(outside / "note.json")
+        os.utime(note, (time.time() - 48 * 3600,) * 2)
+        with (kept["held"] / ".busy").open("r+b") as busy:
+            self.assertTrue(assemble_flow.try_lock(busy))
+            self.sweep()
+        self.assertEqual([name for name, p in kept.items() if not p.exists()], [])
+        self.assertTrue(note.exists() and (outside / "homework.txt").exists() and (self.tmp / "film_check_linkdir1").is_symlink())
+
+    def test_a_whole_folder_of_ours_copied_under_another_name_stays(self):
+        first = self.leave("flow_assemble_abcdefgh", files=("001.mov", "sheet.jpg"))
+        shutil.copytree(first, self.tmp / "film_check_mybackup")
+        (self.tmp / "film_check_mybackup" / "001.mov").write_bytes(b"my film")
+        for p in [*(self.tmp / "film_check_mybackup").iterdir(), self.tmp / "film_check_mybackup"]:
+            os.utime(p, (time.time() - 48 * 3600,) * 2)
+        self.sweep()
+        self.assertEqual((first.exists(), (self.tmp / "film_check_mybackup" / "001.mov").read_bytes()), (False, b"my film"))
+
+    def test_our_folders_carry_a_note_while_they_are_used(self):
+        with assemble_flow.scratch("flow_assemble_") as here:
+            note = assemble_flow.made_by(here, assemble_flow.SCRATCH_PROGRAM)
+            self.assertEqual((note["pid"], (here / ".busy").is_file()), (os.getpid(), True))
+            self.assertEqual(assemble_flow.abandoned(here, time.time() + 9), [])                   # ours, and running
         self.assertFalse(here.exists())
-        self.assertEqual([p.exists() for p in gone], [False] * 3)
-        self.assertEqual([p.exists() for p in kept + [fresh]], [True] * 6)
-        self.assertEqual([p.exists() for p in locks], [True, False])
+
+    def test_everything_these_scripts_write_there_is_on_the_list(self):
+        """Else a folder that a killed run left would stay for ever: something in it would look like somebody else's."""
+        import film_check
+        seen, real = set(), assemble_flow.tempfile.TemporaryDirectory.cleanup
+        raw = self.tmp / "work" / "S01" / "muse_raw.mp4"
+        clip(raw, "320x180", "sine=d=1", 1)
+        (self.tmp / "s.json").write_text(json.dumps({"project": "m", "shots": [{"shot_id": "S01", "dialogue": "你好" if FONT else ""}]}), encoding="utf-8")
+
+        def looked(folder):
+            seen.update(p.name for p in Path(folder.name).iterdir())
+            real(folder)
+        with mock.patch.object(assemble_flow.tempfile.TemporaryDirectory, "__exit__", lambda self, *a: looked(self)), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(assemble_flow.main([str(self.tmp / "s.json"), "--work-dir", str(self.tmp / "work"), "--out-dir", str(self.tmp / "cut")]), 0)
+            film_check.check_clip(raw)
+            film_check.thumbs(raw)
+        self.assertGreater(len(seen), 8)
+        self.assertEqual([n for n in seen if not assemble_flow.SCRATCH_FILES.fullmatch(n)], [])
+
+    def test_lock_files_are_only_cleared_when_empty_old_and_free(self):
+        place = assemble_flow.lock_folders()[0]
+        paths = {c: place / f"flow-{c * 20}.lock" for c in "abcd"}
+        for c, path in paths.items():
+            path.write_bytes(b"somebody's" if c == "b" else b"")
+            os.utime(path, (time.time() - (2 if c == "c" else 99) * 3600,) * 2)
+        with paths["d"].open("r+b") as held:
+            self.assertTrue(assemble_flow.try_lock(held))
+            self.sweep()
+        self.assertEqual({c: p.exists() for c, p in paths.items()}, {"a": False, "b": True, "c": True, "d": True})
+        with mock.patch.object(assemble_flow.hashlib, "sha256", lambda *a: mock.Mock(hexdigest=lambda: "b" * 64)):
+            with assemble_flow.only_one(self.tmp / "x"):
+                pass
+        self.assertEqual(paths["b"].read_bytes(), b"somebody's")                                 # nor does the run that locked it
+
+    def test_only_our_own_review_sheets_are_replaced(self):
+        for name in ("review_1fps.jpg", "review_1fps_02.jpg", "review_1fps_notes.jpg", "review_1fps (1).jpg"):
+            (self.tmp / name).write_bytes(b"x")
+        self.assertEqual(sorted(p.name for p in assemble_flow.own_sheets(self.tmp)), ["review_1fps.jpg", "review_1fps_02.jpg"])
 
 
 class LockTests(unittest.TestCase):
@@ -5664,6 +5954,19 @@ class LockTests(unittest.TestCase):
             with mock.patch.object(assemble_flow, "same_file", lambda *a: same):
                 assemble_flow.sweep_scratch()
             self.assertEqual(old.exists(), not gone)
+
+
+class TestFileTests(unittest.TestCase):
+    def test_no_test_hides_another_of_the_same_name(self):
+        """Python keeps the last of two classes or methods with one name; the tests in the first never run."""
+        import ast
+        skills, twice = Path(__file__).resolve().parents[2], []
+        for path in [p for s in ("google-flow-video", "muse-video") for p in (skills / s / "tests").glob("*.py")]:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for scope in [tree, *(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef))]:
+                names = [n.name for n in scope.body if isinstance(n, (ast.ClassDef, ast.FunctionDef))]
+                twice += [(path.name, n) for n in set(names) if names.count(n) > 1]
+        self.assertEqual(twice, [])
 
 
 class FontAndToolTests(unittest.TestCase):
@@ -6028,6 +6331,17 @@ class ClipTests(unittest.TestCase):
             self.assertEqual(code, 0, text)
             self.assertEqual(assemble_flow.picture_size(out.with_name("muse_raw.review.jpg")), sheet)
 
+    def test_a_sheet_never_takes_the_place_of_another_picture(self):
+        video, out, real = make(self.tmp / "a.mp4", SLIDE.format(2)), self.tmp / "look.jpg", self.tmp / "real.jpg"
+        real.write_bytes(b"mine")
+        out.symlink_to(real)
+        self.assertEqual(call(film_check.main, "clip", video, "--sheet", out)[0], 0)
+        out.write_bytes(b"marked")
+        code, text = call(film_check.main, "clip", video, "--sheet", out)
+        self.assertEqual((code, real.read_bytes(), sorted(p.read_bytes() for p in self.tmp.glob("look.prev-*.jpg"))), (0, b"mine", [b"marked", b"mine"]), text)
+        self.assertEqual(call(film_check.main, "clip", video, "--sheet", video)[0], 1)
+        self.assertGreater(video.stat().st_size, 1000)
+
     def test_a_missing_or_empty_file(self):
         self.assertEqual(call(film_check.main, "clip", self.tmp / "none.mp4")[0], 2)
         sound = self.tmp / "a.mp4"
@@ -6225,7 +6539,7 @@ class FilmTests(unittest.TestCase):
         for name, args, words in (("louder", ("-c:v", "copy", "-af", f"volume={-0.3 - peak:.2f}dB", "-c:a", "aac", "-b:a", "256k"), ["真峰值 -0"]),
                                   ("a little louder", ("-c:v", "copy", "-af", f"volume={-1.6 - peak:.2f}dB", "-c:a", "aac", "-b:a", "256k"), []),
                                   ("half the sound", ("-c:v", "copy", "-af", "atrim=0:3", "-c:a", "aac"), ["畫面 6.0 秒、聲音 3.0 秒"]),
-                                  ("30 a second", ("-r", "30", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "copy"), ["每秒 30 格，組好的成片是 24 格"])):
+                                  ("30 a second", ("-r", "30", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "copy"), ["每秒 24 格，要交的檔是 30 格"])):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), *args, str(out)], check=True)
             with mock.patch.dict(os.environ, {"FILM_CHECK_RENDER": str(self.tmp / "none.py")}):
                 code, text = call(film_check.main, "film", self.cut, "--no-render-check", "沒裝", "--deliver", out)
@@ -6233,8 +6547,59 @@ class FilmTests(unittest.TestCase):
             self.assertEqual((code, len(told)), (0, len(words)), (name, told))
             self.assertTrue(all(w in t for w, t in zip(words, told)), (name, told))
         report = json.loads((self.cut / "assemble_report.json").read_text(encoding="utf-8"))
-        said = lambda before: [n for n in film_check.other_file_notes({**report, "final_true_peak": before}, film, film, -16.0, -0.4, 144)[0] if "真峰值" in n]
+        said = lambda before: [n for n in film_check.other_file_notes({**report, "final_true_peak": before}, film, film, -16.0, -0.4, 24.0)[0] if "真峰值" in n]
         self.assertEqual([len(said(before)) for before in (-3.0, -0.4, -0.1, None)], [1, 0, 0, 1])       # no higher than the film's own: the assembler has said so
+
+    def test_another_frame_rate_is_said_and_a_broken_one_stops(self):
+        tone = ("-f", "lavfi", "-i", "sine=f=220:d=3", "-c:a", "aac")
+        for sid in ("S01", "S02"):
+            make(self.tmp / "work" / sid / "muse_raw.mp4", "testsrc2=s=640x360:r=24:d=3" + (",hue=h=90" if sid == "S02" else ""), "null", *tone)
+        (self.tmp / "s.json").write_text(json.dumps({"project": "m", "shots": [{"shot_id": "S01"}, {"shot_id": "S02"}]}), encoding="utf-8")
+        self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        film = self.cut / "m_1080p.mp4"
+        real = Path(film_check.__file__).resolve().parents[2] / "code-animation-video" / "scripts" / "check_render.py"
+        ways = [((), {"FILM_CHECK_RENDER": str(real)})] if real.is_file() else []
+        ways.append((("--no-render-check", "沒裝"), {"FILM_CHECK_RENDER": str(self.tmp / "none.py")}))
+        hole = "select='not(between(n\\,60\\,75))'"
+        for name, args, stops, rate in (("same", ("-c:v", "copy"), False, ""), ("film rate", ("-vf", "fps=24000/1001"), False, ""), ("25", ("-vf", "fps=25"), False, "25 格"),
+                                        ("60", ("-r", "60"), False, "60 格"), ("12", ("-vf", "fps=12"), False, "12 格"), ("20", ("-vf", "fps=20"), False, "20 格"),
+                                        ("60 in an mkv", ("-r", "60"), False, "60 格"), ("limping, 24 on average", ("-vf", "settb=1/12000,setpts='(N+0.35*mod(N,2))*500'", "-fps_mode", "passthrough",
+                                                                                                          "-enc_time_base", "1/12000", "-video_track_timescale", "12000"), True, "格"), ("mkv, rounded times", ("-c:v", "copy"), False, ""), ("a hole", ("-vf", hole, "-fps_mode", "vfr"), True, ""),
+                                        ("30 with a hole", ("-vf", "fps=30," + hole, "-fps_mode", "vfr"), True, "30 格"),
+                                        ("two paces", ("-vf", "fps=60,select='if(lt(t\\,3)\\,not(mod(n\\,2))\\,not(mod(n\\,5)))'", "-fps_mode", "vfr"), True, "30 格")):
+            out = self.tmp / ("o.mkv" if "mkv" in name else "o.mp4")
+            coded = () if "copy" in args else ("-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), *args, *coded, "-c:a", "copy", str(out)], check=True)
+            for option, env in ways:
+                with mock.patch.dict(os.environ, env):
+                    code, text = call(film_check.main, "film", self.cut, *option, "--deliver", out)
+                told = [w for w in text.splitlines() if "組好的成片是每秒 24 格" in w]
+                self.assertEqual((code, len(told), rate in "".join(told)), (int(stops), int(bool(rate)), True), (name, option, text))
+                self.assertNotIn("舊版", text, (name, option))
+                self.assertEqual(text.count("[ERROR]"), int(stops), (name, option, text))         # once is enough
+
+    def test_a_title_in_front_at_another_rate_is_no_new_mix(self):
+        self.build({"shot_id": "S01"}, {"shot_id": "S02"}, source="testsrc2=s=320x180:r=24:d=2")
+        for sid in ("S01", "S02"):
+            make(self.tmp / "work" / sid / "muse_raw.mp4", "testsrc2=s=320x180:r=24:d=2" + (",negate" if sid == "S02" else ""), "null", "-f", "lavfi", "-i", "sine=f=220:d=2,tremolo=f=5:d=0.6", "-c:a", "aac")
+        self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        out = self.tmp / "o.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(self.cut / "m_1080p.mp4"), "-vf", "tpad=start=24:start_mode=add:color=gray,fps=30", "-af", "adelay=1000:all=1", "-c:v", "libx264",
+                        "-preset", "ultrafast", "-c:a", "aac", str(out)], check=True)
+        text = call(film_check.main, "film", self.cut, "--deliver", out)[1]
+        self.assertTrue("要交的檔是 30 格" in text and "換過聲音" not in text and "鏡內" not in text, text)
+        self.assertRegex(text, "前面多 (?:0.96|1.00|1.04) 秒")                                       # to the frame, seen in the film's steps
+
+    def test_a_file_that_changes_its_size_half_way(self):
+        self.build({"shot_id": "S01"}, source="testsrc2=s=320x180:r=24:d=2")
+        film = self.cut / "m_1080p.mp4"
+        for name, size in (("a", "1920:1080"), ("b", "1280:720")):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-t", "1", "-vf", f"scale={size}", "-an", "-c:v", "libx264", "-preset", "ultrafast", str(self.tmp / f"{name}.ts")], check=True)
+        for parts, said in (("aa", False), ("ab", True)):
+            (self.tmp / "l.txt").write_text("".join(f"file '{p}.ts'\n" for p in parts), encoding="utf-8")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", str(self.tmp / "l.txt"), "-c", "copy", str(self.tmp / "o.mp4")], check=True)
+            text = call(film_check.main, "film", self.cut, "--deliver", self.tmp / "o.mp4")[1]
+            self.assertEqual("中途換了尺寸（1920x1080 → 1280x720）" in text, said, text)
 
     def test_the_approval_of_an_earlier_version_still_finds_its_file(self):
         self.signed()
@@ -6345,6 +6710,17 @@ class FilmTests(unittest.TestCase):
         (self.cut / "render_check" / "render_check.json").unlink()
         self.assertEqual(call(film_check.main, "status", self.cut)[0], 1)
 
+    def test_what_people_wrote_into_the_record_is_kept(self):
+        self.build({"shot_id": "S01"})
+        self.assertEqual(call(film_check.main, "film", self.cut)[0], 0)
+        record = self.cut / film_check.RECORD
+        mine = record.read_text(encoding="utf-8").replace('"signed": []', '"signed": ["第 3 秒的手怪怪的"]')
+        record.write_text(mine, encoding="utf-8")
+        code, text = call(film_check.main, "film", self.cut)
+        self.assertEqual((code, [p.read_text(encoding="utf-8") for p in self.cut.glob("film_check.prev-*.json")]), (0, [mine]), text)
+        self.assertIn("改名成 film_check.prev-", text)
+        self.assertNotIn("改名成", call(film_check.main, "film", self.cut)[1])
+
     def test_no_single_word_of_the_record_can_be_changed(self):
         """Errors struck out, a refusal turned into an approval or taken away, the shared checker said to be missing."""
         self.build({"shot_id": "S01"})
@@ -6442,7 +6818,7 @@ class FilmTests(unittest.TestCase):
             self.assertIn(part, text)
         report = {"fps": 24, "aspect": "16:9", "shots": [{"shot_id": "S01", "seconds": 5.0}]}
         light, dark = (200.0, 90.0), (22.0, 18.0)
-        film = lambda rows, **k: {"levels": [(m, 128.0, 128.0) for _, m in rows], "tops": [t for t, _ in rows], "bad": [], "exit": 0, **k}
+        film = lambda rows, **k: {"levels": [(m, 128.0, 128.0) for _, m in rows], "tops": [t for t, _ in rows], "times": [i / 24 for i in range(len(rows))], "bad": [], "exit": 0, **k}
         self.assertIn("解不開", film_check.own_errors(report, film([light] * 120, exit=183), 120, 1.0, (1920, 1080), True)[0])
         self.assertIn("解不開", film_check.own_errors(report, film([light] * 120, exit=183), 120, None, (1920, 1080), True)[0])      # with the shared checker as well
         for size, heard, silent, alone, word in (((1280, 720), True, False, 1.0, "1280x720"), ((1920, 1080), False, False, 1.0, "沒有聲音"), ((1920, 1080), False, True, 1.0, ""),
@@ -6455,6 +6831,21 @@ class FilmTests(unittest.TestCase):
             found = film_check.own_errors(report, film(([light] * 48 + [dark] * n + [light] * 120)[:120]), 120, limit, (1920, 1080), True)
             self.assertEqual([f.split("（")[0] for f in found], [want] if want else [], (n, limit))
         self.assertEqual(film_check.own_errors(report, film([(31.0, 36.0)] * 120), 120, 1.0, (1920, 1080), True), [])               # a small lamp in a dark room
+
+    def test_how_many_pictures_a_second(self):
+        steady = lambda fps, n=120: [i / fps for i in range(n)]
+        for times, rate, wrong in ((steady(24), 24, ""), (steady(24000 / 1001), 23.976, ""), (steady(59.94005994), 59.94, ""), (steady(17), 17, ""),
+                                   ([round(t, 3) for t in steady(24)], 24, ""), ([round(t, 3) for t in steady(30)], 30, ""), ([], 0, ""), ([0.0], 0, ""),
+                                   (steady(24)[:60] + [t + 0.25 for t in steady(24)[60:]], 24, ""), (steady(24)[:60] + [t + 0.8 for t in steady(24)[60:]], 24, "少了 0.8 秒"),
+                                   (steady(30, 90) + [3 + t for t in steady(12, 60)], 30, "忽快忽慢"),
+                                   ([round(t, 3) for t in steady(60)], 60, ""), ([round(t, 3) for t in steady(60000 / 1001, 900)], 59.94, ""),            # MKV: 16 or 17 ms
+                                   ([round(t, 3) for t in steady(24000 / 1001, 900)], 23.976, ""), (steady(12), 12, ""), (steady(50), 50, ""), (steady(25), 25, ""),
+                                   (steady(24, 7200)[:2400] + [t + 0.6 for t in steady(24, 7200)[2400:]], 24, "少了 0.6 秒"),                              # a hole in a long film hardly moves the average
+                                   ([(n + 0.35 * (n % 2)) / 24 for n in range(193)], None, "忽快忽慢"),                                                    # nor does a pace that limps
+                                   (steady(20, 60) + [3 + t for t in steady(30, 72)] + [5.4 + t for t in steady(24, 60)], None, "忽快忽慢")):
+            own, told = film_check.frame_rate(times)
+            self.assertTrue(rate is None or abs(own - rate) <= 0.02, (rate, own))
+            self.assertTrue(wrong in told and bool(wrong) == bool(told), (rate, told))
 
     def test_a_black_shot_with_a_subtitle_without_the_shared_checker(self):
         for k, line in enumerate(("短句", "這一句很長很長要講到兩行才放得下，所以字幕會佔掉畫面下方比較大的一塊地方，看看會不會漏掉")):
@@ -6624,6 +7015,16 @@ class AntigravityTests(unittest.TestCase):
         backups = list(self.tmp.glob("mcp_config.json.bak-google-flow-*"))
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].stat().st_mode & 0o777, 0o600)
+
+    def test_two_backups_in_one_second(self):
+        cfg = self.tmp / "mcp_config.json"
+        with mock.patch.object(flow_setup, "_dt") as clock:
+            clock.datetime.now.return_value.strftime.return_value = "20261229-120000"
+            for text in ("one", "two"):
+                cfg.write_text(text)
+                flow_setup.backup(cfg)
+        saved = sorted(self.tmp.glob("mcp_config.json.bak-*"))
+        self.assertEqual([(p.read_text(), p.stat().st_mode & 0o777) for p in saved], [("one", 0o600), ("two", 0o600)])
 
     def test_existing_auto_entry_needs_fix_flag(self):
         cfg = self.tmp / "mcp_config.json"
@@ -6875,6 +7276,7 @@ import io, json, os, shutil, subprocess, sys, tempfile, unittest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
+import assemble_flow  # noqa: E402
 import flow_stage  # noqa: E402
 
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
@@ -7112,6 +7514,79 @@ class StageTests(unittest.TestCase):
         self.assertEqual(call("clean")[0], 0)
         self.assertFalse(flow_stage.STAGE_DIR.exists())
 
+    def test_clean_takes_only_what_stage_put_there(self):
+        img, folder = self.tmp / "first.png", flow_stage.STAGE_DIR
+        img.write_bytes(b"\x89PNG fake")
+        folder.mkdir()
+        (folder / "homework.docx").write_bytes(b"x")
+        self.assertEqual(call("clean")[0], 1)                                        # nobody of ours has been here
+        self.assertEqual(call("stage", str(img))[0], 0)
+        self.assertEqual(call("stage", str(img), "--name", "S02")[0], 0)
+        (folder / "sub").mkdir()
+        code, out, _ = call("clean")
+        self.assertEqual((code, sorted(p.name for p in folder.iterdir())), (0, ["homework.docx", "sub"]), out)
+        self.assertIn("2 個不是它放的", out)
+        self.assertEqual(call("clean")[0], 1)
+        mark = assemble_flow.sha256(folder / "homework.docx")
+        for note in ("{", "[]", json.dumps({"files": ["homework.docx"]}), json.dumps({**assemble_flow.owner_note("another program", folder), "files": {"homework.docx": mark}}),
+                     json.dumps({**assemble_flow.owner_note(flow_stage.STAGE_PROGRAM, self.tmp), "files": {"homework.docx": mark}}),       # copied from another folder
+                     json.dumps({**assemble_flow.owner_note(flow_stage.STAGE_PROGRAM, folder), "files": ["homework.docx"]}),                 # an old version's note
+                     json.dumps({**assemble_flow.owner_note(flow_stage.STAGE_PROGRAM, folder), "files": {"../outside.txt": mark}})):
+            (folder / assemble_flow.OWNER).write_text(note, encoding="utf-8")
+            self.assertEqual(call("clean")[0], 1, note)
+            self.assertTrue((folder / "homework.docx").is_file(), note)
+
+    def test_what_was_changed_or_put_there_since_is_never_lost(self):
+        img, folder = self.tmp / "first.png", flow_stage.STAGE_DIR
+        img.write_bytes(b"\x89PNG fake")
+        for name in ("a", "b", "c", "d", "f"):
+            self.assertEqual(call("stage", str(img), "--name", name)[0], 0)
+        precious = self.tmp / "precious.png"
+        precious.write_bytes(b"mine")
+        (folder / "a.png").write_bytes(b"drawn on")                      # changed in place
+        os.replace(shutil.copyfile(precious, self.tmp / "x"), folder / "b.png")          # another file under the same name
+        (folder / "c.png").unlink()
+        (folder / "c.png").symlink_to(precious)
+        os.replace(folder / "f.png", self.tmp / "moved.png")             # moved away, a link to it left behind: the same contents
+        (folder / "f.png").symlink_to(self.tmp / "moved.png")
+        img.write_bytes(b"a new picture")
+        for name in ("a", "b", "c", "f"):
+            for more in ((), ("--replace",)):
+                self.assertEqual(call("stage", str(img), "--name", name, *more)[0], 1, (name, more))
+        self.assertEqual(call("stage", str(img), "--name", "d", "--replace")[0], 0)      # untouched since: that one may go
+        (folder / "e.png").write_bytes(img.read_bytes())                 # the same picture, put there by somebody else
+        self.assertEqual(call("stage", str(img), "--name", "e")[0], 0)
+        self.assertEqual(call("clean")[0], 0)
+        self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir()}, {"a.png": b"drawn on", "b.png": b"mine", "c.png": b"mine", "e.png": b"a new picture", "f.png": b"\x89PNG fake"})
+        self.assertEqual(precious.read_bytes(), b"mine")
+
+    def test_a_note_of_another_program_stops_stage_and_survives_clean(self):
+        img, folder, owner = self.tmp / "first.png", flow_stage.STAGE_DIR, flow_stage.STAGE_DIR / assemble_flow.OWNER
+        img.write_bytes(b"\x89PNG fake")
+        folder.mkdir()
+        elsewhere = self.tmp / "note.json"
+        elsewhere.write_text("{}", encoding="utf-8")
+        for note in (json.dumps(assemble_flow.owner_note("another program", folder)), "{", ""):
+            owner.write_text(note, encoding="utf-8")
+            code, _, told = call("stage", str(img))
+            self.assertEqual((code, call("clean")[0], owner.read_text(encoding="utf-8"), [p.name for p in folder.iterdir()]), (1, 1, note, [owner.name]))
+            self.assertIn(assemble_flow.OWNER, told)
+        owner.unlink()
+        owner.symlink_to(elsewhere)
+        self.assertEqual((call("stage", str(img))[0], owner.is_symlink(), elsewhere.read_text(encoding="utf-8")), (1, True, "{}"))
+        owner.unlink()
+        self.assertEqual([call("stage", str(img))[0], call("stage", str(img), "--name", "S02")[0], call("clean")[0]], [0, 0, 0])
+
+    def test_a_folder_that_is_a_link_is_not_written_into(self):
+        real, img = self.tmp / "real", self.tmp / "first.png"
+        real.mkdir()
+        (real / "first.png").write_bytes(b"mine")
+        img.write_bytes(b"x")
+        flow_stage.STAGE_DIR.symlink_to(real)
+        self.addCleanup(flow_stage.STAGE_DIR.unlink)
+        self.assertEqual([call("stage", str(img), "--replace")[0], call("clean")[0]], [1, 1])
+        self.assertEqual([p.read_bytes() for p in real.iterdir()], [b"mine"])
+
     def test_stage_never_swaps_one_file_for_another_silently(self):
         for who in ("lin", "bo"):
             (self.tmp / who).mkdir()
@@ -7159,6 +7634,35 @@ class CollectTests(unittest.TestCase):
         code, text, _ = call("collect", "--file", str(src), "--out", str(out), "--replace")
         self.assertEqual(code, 0)
         self.assertEqual(len(list(out.parent.glob("flow_raw.prev-*.mp4"))), 1)
+
+    def test_a_sheet_with_marks_on_it_goes_with_the_old_clip(self):
+        out = self.tmp / "work" / "S01" / "flow_raw.mp4"
+        sheet, own = out.with_name("flow_raw.review.jpg"), self.tmp / "elsewhere.jpg"
+        own.write_bytes(b"somebody's picture")
+        out.parent.mkdir(parents=True)
+        sheet.symlink_to(own)                                   # there before the first clip, and only a link
+        for k, marks in enumerate((b"", b"red circle", b"another one")):
+            if marks:
+                sheet.write_bytes(sheet.read_bytes() + marks)
+            clip(self.tmp / "dl.mp4", secs=2)
+            code, text, errs = call("collect", "--file", str(self.tmp / "dl.mp4"), "--out", str(out), "--replace")
+            self.assertEqual(code, 0, text + errs)
+            self.assertTrue(sheet.read_bytes().startswith(b"\xff\xd8") and sheet.read_bytes().endswith(b"\xff\xd9") and not sheet.is_symlink(), k)
+        self.assertEqual(own.read_bytes(), b"somebody's picture")
+        old = {p.name: p.read_bytes() for p in out.parent.glob("flow_raw.prev-*.review.jpg")}
+        self.assertEqual(sorted(k for k in (b"red circle", b"another one") for v in old.values() if v.endswith(k)), [b"another one", b"red circle"])
+        self.assertEqual(sum((out.parent / n.replace(".review.jpg", ".mp4")).exists() for n in old), 2)            # each beside its clip
+
+    def test_a_link_in_the_place_of_the_clip_is_moved_not_followed(self):
+        out, film = self.tmp / "work" / "S01" / "flow_raw.mp4", self.tmp / "my film.mp4"
+        film.write_bytes(b"mine")
+        out.parent.mkdir(parents=True)
+        out.symlink_to(film)
+        clip(self.tmp / "dl.mp4", secs=2)
+        self.assertEqual(call("collect", "--file", str(self.tmp / "dl.mp4"), "--out", str(out))[0], 1)
+        self.assertEqual(call("collect", "--file", str(self.tmp / "dl.mp4"), "--out", str(out), "--replace")[0], 0)
+        self.assertEqual((film.read_bytes(), out.is_symlink(), len(list(out.parent.glob("flow_raw.prev-*.mp4")))), (b"mine", False, 1))
+        self.assertEqual(call("collect", "--file", str(out), "--out", str(out), "--replace")[0], 2)
 
     def test_collect_goes_by_the_picture(self):
         """A short picture under a long sound used to pass for the full length."""
@@ -7250,6 +7754,107 @@ class CollectTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_TEST_FLOW_STAGE_PY_1EFC5E1523
+
+# google-flow-video/tests/test_write_sites.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/tests/test_write_sites.py")"
+cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/test_write_sites.py" <<'AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_TEST_WRITE_SITES_PY_C6021560D6'
+"""Every place that writes, replaces, moves or deletes is in write_sites.json. The search itself belongs to code-animation-video;
+without that skill beside this one there is nothing to compare with."""
+from pathlib import Path
+import sys, unittest
+
+HERE = Path(__file__).resolve().parent
+SKILLS = HERE.parents[1]
+SEARCH = SKILLS / "code-animation-video" / "tests"
+
+
+@unittest.skipUnless((SEARCH / "write_sites.py").is_file(), "code-animation-video is not beside this skill")
+class WriteSiteTests(unittest.TestCase):
+    def test_every_place_that_writes_is_written_down(self):
+        sys.path.insert(0, str(SEARCH))
+        self.addCleanup(sys.path.remove, str(SEARCH))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("cav_write_sites_test", SEARCH / "test_write_sites.py")
+        shared = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(shared)
+        shared.compare(self, HERE.parent, HERE)
+        if (SKILLS / "muse-video").is_dir():          # it writes nothing itself; collecting and assembling are done by this skill
+            self.assertEqual(shared.write_sites.scan(SKILLS / "muse-video"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_TEST_WRITE_SITES_PY_C6021560D6
+
+# google-flow-video/tests/write_sites.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/tests/write_sites.json")"
+cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/write_sites.json" <<'AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871'
+{
+ "assemble_flow.py": {
+  "assemble | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "assemble | Path.write_bytes": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "assemble | Path.write_text": [1, "assemble_report.json", "上一版整套已先移走", "test_a_new_cut_keeps_the_last_one"],
+  "assemble | ffmpeg -y": [3, "暫存的接片與成片", "上一版整套已先移走", "test_a_new_cut_keeps_the_last_one"],
+  "assemble | shutil.copyfile": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "build_shot | Path.write_bytes": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "build_shot | ffmpeg -y": [3, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "contact_sheet | ffmpeg -y": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "contact_sheet | os.replace": [1, "審查總表", "呼叫前已先移走", "test_a_sheet_never_takes_the_place_of_another_picture"],
+  "contact_sheet | shutil.copyfile": [2, "暫名檔", "寫完才換上", "test_a_sheet_never_takes_the_place_of_another_picture"],
+  "drop_lock | Path.unlink": [2, "自己的鎖檔", "空的才刪", "test_the_lock_is_gone_afterwards"],
+  "keep_previous | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "keep_previous | Path.replace": [1, "上一版整套（成片、SRT、報告、總表、量測）", "移到新的 prev-<時間>/", "test_a_new_cut_keeps_the_last_one"],
+  "lock_folders | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "make_room | os.rename": [1, "同名的舊檔或捷徑", "舊的改名成 .prev-<時間> 留著（捷徑也只移捷徑），不蓋同名", "test_a_sheet_with_marks_on_it_goes_with_the_old_clip"],
+  "review_sheets | own make_room": [1, "還留著的 review_1fps*.jpg", "舊的改名成 .prev-<時間> 留著（捷徑也只移捷徑）", "test_a_new_cut_keeps_the_last_one"],
+  "scratch | Path.write_text": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "scratch | open": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "scratch | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "sweep_scratch | Path.rmdir": [1, "同上", "空的才刪", "test_any_doubt_keeps_the_folder"],
+  "sweep_scratch | Path.unlink": [3, "被中斷的執行留下的暫存與空鎖檔", "標記要寫著這個資料夾自己的路徑、本機、本人，而且超過一天、程式不在、只有認得的檔名", "test_a_whole_folder_of_ours_copied_under_another_name_stays"],
+  "sweep_scratch | open": [2, "自己的鎖檔", "不改內容", "test_lock_files_are_only_cleared_when_empty_old_and_free"],
+  "take_lock | open": [1, "鎖檔", "只開啟，不寫內容", "test_lock_files_are_only_cleared_when_empty_old_and_free"],
+  "write_srt | Path.write_text": [1, "<片名>.srt（會手改）", "上一版整套已先移到 prev-<時間>/", "test_a_new_cut_keeps_the_last_one"]},
+ "film_check.py": {
+  "clip_sheet | assemble_flow.contact_sheet": [1, "--sheet 的圖、<檔名>.review.jpg", "呼叫前已先移走", "test_a_sheet_never_takes_the_place_of_another_picture"],
+  "cmd_clip | assemble_flow.make_room": [1, "--sheet 指到的舊圖", "舊的改名成 .prev-<時間> 留著（捷徑也只移捷徑）", "test_a_sheet_never_takes_the_place_of_another_picture"],
+  "cmd_film | assemble_flow.make_room": [1, "被手改過的 film_check.json", "舊的改名成 .prev-<時間> 留著（捷徑也只移捷徑）", "test_what_people_wrote_into_the_record_is_kept"],
+  "run_render_check | command with an output": [1, "render_check/", "由 check_render.py 處理：改過的移到 _prev/", "test_what_the_shared_checker_is_asked"],
+  "save | Path.write_text": [1, "暫名檔", "寫完才換上", "test_two_runs_at_once"],
+  "save | os.replace": [1, "film_check.json（自己的紀錄）", "看片結論帶到新紀錄；手改過的上一列先留", "test_the_approval_of_an_earlier_version_still_finds_its_file"]},
+ "flow_setup.py": {
+  "backup | os.chmod": [1, "同上", "只有本人讀得到", "test_two_backups_in_one_second"],
+  "backup | shutil.copyfile": [1, "設定檔的備份", "新檔名，不蓋同名", "test_two_backups_in_one_second"],
+  "install_antigravity | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_antigravity | Path.write_text": [1, "AntiGravity 的 MCP 設定", "先備份，只加或改這一項", "test_adds_entry_and_keeps_others"],
+  "install_codex | Path.write_text": [1, "~/.codex/config.toml", "先備份，只改這一項的參數", "test_existing_auto_entry_needs_fix_flag"],
+  "install_upstream | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_upstream | command git": [2, "上游副本", "資料夾有別的東西就停；更新只用 --ff-only", "test_occupied_folder_is_not_touched"],
+  "mcp_args | ffmpeg -y": [1, "（npx 的 -y，不是檔案）", "不寫檔", ""],
+  "open_tab | open": [1, "（連本機連接埠，不是檔案）", "不寫檔", ""],
+  "probe_port | open": [1, "（連本機連接埠，不是檔案）", "不寫檔", ""],
+  "set_download_dir | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "set_download_dir | Path.replace": [1, "專用 Chrome 視窗的設定", "只改下載位置；讀不懂就不動", "test_the_window_saves_into_its_own_folder_and_keeps_other_settings"],
+  "set_download_dir | Path.write_text": [1, "暫名檔", "寫完才換上", "test_the_window_saves_into_its_own_folder_and_keeps_other_settings"],
+  "start_flow_chrome | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "start_flow_chrome | os.chmod": [2, "專用視窗的設定資料夾", "只改權限", ""],
+  "upstream_state | command git": [3, "上游副本", "只讀", "test_occupied_folder_is_not_touched"]},
+ "flow_stage.py": {
+  "cmd_clean | Path.rmdir": [1, "暫存資料夾", "空的才刪", "test_clean_takes_only_what_stage_put_there"],
+  "cmd_clean | Path.unlink": [2, "stage 放的檔", "雜湊和放進去時相同才刪", "test_what_was_changed_or_put_there_since_is_never_lost"],
+  "cmd_collect | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_stage | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_stage | Path.write_text": [1, "自己的標記", "寫完才換上", "test_what_was_changed_or_put_there_since_is_never_lost"],
+  "cmd_stage | shutil.copyfile": [1, "暫名檔", "寫完才換上", "test_what_was_changed_or_put_there_since_is_never_lost"],
+  "into_stage | Path.unlink": [1, "自己的暫名檔", "失敗時清掉", ""],
+  "into_stage | os.replace": [1, "上傳用暫存資料夾裡的檔", "是捷徑、不是自己放的、放了之後改過，都停下不寫", "test_what_was_changed_or_put_there_since_is_never_lost"],
+  "put_in_place | Path.unlink": [3, "自己的暫名檔；收好的下載檔", "新檔確定就位才刪下載檔（搬檔的一部分）", "test_a_full_disk_leaves_the_old_clip_where_it_is"],
+  "put_in_place | assemble_flow.make_room": [1, "flow_raw.mp4 或同名捷徑", "沒有 --replace 就停；舊的改名成 .prev-<時間> 留著（捷徑也只移捷徑）", "test_a_link_in_the_place_of_the_clip_is_moved_not_followed"],
+  "put_in_place | os.link": [1, "暫名檔", "寫完才換上", "test_a_full_disk_leaves_the_old_clip_where_it_is"],
+  "put_in_place | os.rename": [3, "新檔就位；總表跟舊片一起改名", "舊的改名成 .prev-<時間> 留著（捷徑也只移捷徑）", "test_a_sheet_with_marks_on_it_goes_with_the_old_clip"],
+  "put_in_place | shutil.copyfile": [1, "暫名檔", "寫完才換上", "test_a_full_disk_leaves_the_old_clip_where_it_is"]}
+}
+AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871
 
 test -f "{{SYNC_ROOT}}/skills/google-flow-video/SKILL.md" && echo "google-flow-video installed for Codex, Claude, and AntiGravity"
 ````

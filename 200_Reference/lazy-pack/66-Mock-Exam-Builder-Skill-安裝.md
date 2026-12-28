@@ -186,7 +186,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷、離線自習頁、答題卡、適性練習；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.13.0"
+  version: "0.14.0"
   last-updated: "2026-12-28"
 ---
 
@@ -408,21 +408,20 @@ metadata:
 
 ## 從舊版升級
 
-0.7.0～0.12.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
+0.7.0～0.13.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
 
-### 0.13.0
+### 0.14.0
 
-沒有新的擋項；變的是題本印出來的樣子，舊卷重排會看到。
+沒有新的擋項。會考、段考的藍圖和上一版逐字相同。
 
 | 變更 | 舊卷會看到什麼 | 怎麼做 |
 | :-- | :-- | :-- |
-| 變數斜體、單位正體 | 數學卷的變數、點名、線段字母（A、AB、m）排成斜體，單位、函數名、化學式、代號、縮寫維持正體 | 判斷和你要的不同時寫 `\text{A}` 或 `\mathit{A}`；歧義寫法怎麼判列在 `references/layout-and-rendering.md` |
-| 高中寫法 | `\hat`、`\det`、`\mathbb`、`Bmatrix`、增廣矩陣、`\binom` 等 130 多種以前印成原始記號，現在排得出來；聯立式大括號跟著高度伸縮 | 重跑 `render` |
-| 超過一頁的長文 | 以前是 ERROR，現在從句子之間自動分頁；單張圖或一列選項本身比一頁高仍是 ERROR | 重跑 `render`；圖縮小或拆開 |
-| 圖上的字 | 國中至少 8.5 pt、高中 8 pt；字夠大的圖形選項兩兩並排 | 不用處理 |
-| 答案一覽的填充答案 | 改用詳解的排法，`31/6` 印成直式分數 | 不用處理 |
-| 逐題診斷 | 英文結論句（the answer is…）、時刻、幾個解、答案欄不是字母的題也會和詳解比，提醒可能變多 | 照「要查」重算；確定沒錯就在回報說明 |
-| 自習頁 | 圖說和題組材料的式子改用和題本同一套排法 | 重新產生一次 |
+| 學測難易比例 | 新排的學測藍圖從高中通用的 25／50／25 改成各科 111～115 年官方比例（例如數學A 8／36／57），難題變多；建議代碼與題型卡以前是空的，現在每題都有；社會、自然每個題位多了主科 `strand`。英文完整卷以前會因為文意選填 10 選一、作文只有一題被擋，現在不擋。已存好的 `blueprint.json` 與照它出的卷不變，沒有藍圖的學測完整卷可能多一則【難度】提醒 | 要照新比例就重跑 `init`／`plan`；要簡單一點寫 `meta.difficulty_request` |
+| 複合單位與缺字型提醒 | `3 A/s`、`5 N/C` 以前排成直式分數，現在是斜線、正體；電腦裡整類字型（明體、楷體、黑體、西文）都沒有而卷子用得到時，`render` 會出 WARN | 重跑 `render`；真的是兩個變數相除時寫 `\frac{A}{s}`；看到缺字型的提醒就安裝字型再排 |
+| 少見單位 | `20K`、`2.5t`、`3F` 這類緊貼數字的字母，題目在講溫度、重量、電容時排正體；`10^{-9}m` 的單位排正體；`$Q=It$` 後面接中文時不再變正體 | 重跑 `render`；要自己指定就寫 `\text{}`、`\mathit{}` |
+| 沒有瀏覽器的電腦 | PyMuPDF 排的 PDF 以前沒有斜體、黑體太細、`⁴` 印成方框，現在都正常；排得比較慢（小卷約 10 秒） | 重跑 `render` |
+| 學測補強卷 | 社會、自然各科題數不平均以前是 ERROR，現在只提醒（完整卷照舊擋） | 不用處理 |
+
 ## 隱私與著作權
 
 - 會考、學測試題、官方詳解與樣卷著作權屬心測中心與大考中心：原題只能放在 `private` 卷裡自己練，不放網站、不進 Git；技能不帶任何官方試題本或由它做成的版型頁。
@@ -1449,6 +1448,19 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     }
    },
    "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "difficulty_mix": {"易": 0.2036, "中": 0.4731, "難": 0.3234},
+   "difficulty_official": {
+    "years": [111, 112, 113, 114, 115],
+    "n": 167,
+    "kinds": {"單選": 132, "多選": 35},
+    "counts": {"易": 34, "中": 79, "難": 54},
+    "by_year": {"111": {"易": 6, "中": 18, "難": 10}, "112": {"易": 10, "中": 13, "難": 11}, "113": {"易": 10, "中": 13, "難": 10}, "114": {"易": 4, "中": 19, "難": 10}, "115": {"易": 4, "中": 16, "難": 13}},
+    "range": {"易": [0.121, 0.303], "中": [0.382, 0.576], "難": [0.294, 0.394]},
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "大考中心公布的逐題答對率（單選、選填）與得分率（多選）照切點分級，五年合計題數相除得到 difficulty_mix；range 是逐年比例的最小與最大。非選與寫作 15 題沒有列入：大考中心沒有公布平均得分。",
+    "source": "question-bank-builder 的題庫 gsat-國文 111～115 年（bank.py stats --years 111-115 可重算）",
+    "use": "排藍圖用 difficulty_mix（同題號通過率中位數高的排易、低的排難）；gates.py 用 range 檢查，不用平均，免得正常的卷一直被提醒。使用者指定難度、難度等級不是「學測」、補強卷都不套用。"
+   },
    "gsat_position_p": {
     "years": [
      111,
@@ -1939,6 +1951,19 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    },
    "rules_note": "文意選填 21～30 共用 A～J 十個選項；篇章結構 115 年起五個選項；混合題 47～48 是同一題兩格（每格一個單詞，常要改字形），49 是六個選項 (A)～(F) 的多選、不說幾個對，50 是從材料找片語的簡答；中譯英兩句同一主題；作文看圖寫。閱讀測驗正解是唯一最長選項的最多 4 題。",
    "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "difficulty_mix": {"易": 0.1106, "中": 0.5362, "難": 0.3532},
+   "difficulty_official": {
+    "years": [111, 112, 113, 114, 115],
+    "n": 235,
+    "kinds": {"單選": 230, "多選": 5},
+    "counts": {"易": 26, "中": 126, "難": 83},
+    "by_year": {"111": {"易": 6, "中": 31, "難": 10}, "112": {"易": 5, "中": 23, "難": 19}, "113": {"易": 4, "中": 20, "難": 23}, "114": {"易": 6, "中": 24, "難": 17}, "115": {"易": 5, "中": 28, "難": 14}},
+    "range": {"易": [0.085, 0.128], "中": [0.426, 0.66], "難": [0.213, 0.489]},
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "大考中心公布的逐題答對率（單選、選填）與得分率（多選）照切點分級，五年合計題數相除得到 difficulty_mix；range 是逐年比例的最小與最大。非選與寫作 24 題沒有列入：大考中心沒有公布平均得分。",
+    "source": "question-bank-builder 的題庫 gsat-英文 111～115 年（bank.py stats --years 111-115 可重算）",
+    "use": "排藍圖用 difficulty_mix（同題號通過率中位數高的排易、低的排難）；gates.py 用 range 檢查，不用平均，免得正常的卷一直被提醒。使用者指定難度、難度等級不是「學測」、補強卷都不套用。"
+   },
    "gsat_position_p": {
     "years": [
      111,
@@ -2446,6 +2471,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "note": "第貳部分題組算三題；每題依第一個對得到的代碼歸類；只提醒（gates.py【學測卷面】）"
    },
    "gates": {
+    "gsat_form": {"math": {"hard_points_min": 55, "very_hard_points_min": 30, "easy_points_max": 24,
+     "points_note": "官方 111～115 年各卷的最低（未滿 0.5、未滿 0.4 的配分，不含非選）與最高（0.65 以上的配分加 1）；上游原本是 67、27、10，官方卷自己有兩三年過不了"}},
     "difficulty": {
      "mean_p": [
       0.33,
@@ -2466,6 +2493,19 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
       ]
      }
     }
+   },
+   "difficulty_mix": {"易": 0.0778, "中": 0.3556, "難": 0.5667},
+   "difficulty_official": {
+    "years": [111, 112, 113, 114, 115],
+    "n": 90,
+    "kinds": {"單選": 35, "多選": 30, "選填": 25},
+    "counts": {"易": 7, "中": 32, "難": 51},
+    "by_year": {"111": {"易": 0, "中": 7, "難": 11}, "112": {"易": 2, "中": 8, "難": 8}, "113": {"易": 1, "中": 7, "難": 10}, "114": {"易": 0, "中": 7, "難": 11}, "115": {"易": 4, "中": 3, "難": 11}},
+    "range": {"易": [0.0, 0.222], "中": [0.167, 0.444], "難": [0.444, 0.611]},
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "大考中心公布的逐題答對率（單選、選填）與得分率（多選）照切點分級，五年合計題數相除得到 difficulty_mix；range 是逐年比例的最小與最大。非選與寫作 10 題沒有列入：大考中心沒有公布平均得分。",
+    "source": "question-bank-builder 的題庫 gsat-數學A 111～115 年（bank.py stats --years 111-115 可重算）",
+    "use": "排藍圖用 difficulty_mix（同題號通過率中位數高的排易、低的排難）；gates.py 用 range 檢查，不用平均，免得正常的卷一直被提醒。使用者指定難度、難度等級不是「學測」、補強卷都不套用。"
    },
    "gsat_position_p": {
     "years": [
@@ -2791,6 +2831,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "note": "第貳部分題組算三題；每題依第一個對得到的代碼歸類；只提醒（gates.py【學測卷面】）"
    },
    "gates": {
+    "gsat_form": {"math": {"hard_points_min": 45, "very_hard_points_min": 20, "easy_points_max": 21,
+     "points_note": "官方 111～115 年各卷的最低（未滿 0.5、未滿 0.4 的配分，不含非選）與最高（0.65 以上的配分加 1）；上游原本是 67、27、10，官方卷自己有兩三年過不了"}},
     "difficulty": {
      "mean_p": [
       0.33,
@@ -2811,6 +2853,19 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
       ]
      }
     }
+   },
+   "difficulty_mix": {"易": 0.0778, "中": 0.4, "難": 0.5222},
+   "difficulty_official": {
+    "years": [111, 112, 113, 114, 115],
+    "n": 90,
+    "kinds": {"單選": 39, "多選": 25, "選填": 26},
+    "counts": {"易": 7, "中": 36, "難": 47},
+    "by_year": {"111": {"易": 3, "中": 9, "難": 6}, "112": {"易": 2, "中": 8, "難": 8}, "113": {"易": 1, "中": 7, "難": 10}, "114": {"易": 1, "中": 7, "難": 10}, "115": {"易": 0, "中": 5, "難": 13}},
+    "range": {"易": [0.0, 0.167], "中": [0.278, 0.5], "難": [0.333, 0.722]},
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "大考中心公布的逐題答對率（單選、選填）與得分率（多選）照切點分級，五年合計題數相除得到 difficulty_mix；range 是逐年比例的最小與最大。非選與寫作 10 題沒有列入：大考中心沒有公布平均得分。",
+    "source": "question-bank-builder 的題庫 gsat-數學B 111～115 年（bank.py stats --years 111-115 可重算）",
+    "use": "排藍圖用 difficulty_mix（同題號通過率中位數高的排易、低的排難）；gates.py 用 range 檢查，不用平均，免得正常的卷一直被提醒。使用者指定難度、難度等級不是「學測」、補強卷都不套用。"
    },
    "gsat_position_p": {
     "years": [
@@ -3090,6 +3145,25 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     }
    },
    "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "strand_official": {
+    "years": [111, 112, 113, 114, 115],
+    "counts": {"歷史": 99, "地理": 86, "公民": 87},
+    "cross": 54,
+    "note": "題庫 gsat-社會 111～115 年各科題數（含非選）；跨科 54 題不列入比例。藍圖照這個比例排每個題位的主科，最多與最少的差距不超過 gates.py 的上限。"
+   },
+   "difficulty_mix": {"易": 0.2545, "中": 0.4218, "難": 0.3236},
+   "difficulty_official": {
+    "years": [111, 112, 113, 114, 115],
+    "n": 275,
+    "kinds": {"單選": 275},
+    "counts": {"易": 70, "中": 116, "難": 89},
+    "by_year": {"111": {"易": 21, "中": 23, "難": 13}, "112": {"易": 12, "中": 22, "難": 22}, "113": {"易": 11, "中": 27, "難": 16}, "114": {"易": 13, "中": 19, "難": 22}, "115": {"易": 13, "中": 25, "難": 16}},
+    "range": {"易": [0.204, 0.368], "中": [0.352, 0.5], "難": [0.228, 0.407]},
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "大考中心公布的逐題答對率（單選、選填）與得分率（多選）照切點分級，五年合計題數相除得到 difficulty_mix；range 是逐年比例的最小與最大。非選與寫作 51 題沒有列入：大考中心沒有公布平均得分。",
+    "source": "question-bank-builder 的題庫 gsat-社會 111～115 年（bank.py stats --years 111-115 可重算）",
+    "use": "排藍圖用 difficulty_mix（同題號通過率中位數高的排易、低的排難）；gates.py 用 range 檢查，不用平均，免得正常的卷一直被提醒。使用者指定難度、難度等級不是「學測」、補強卷都不套用。"
+   },
    "gsat_position_p": {
     "years": [
      111,
@@ -3578,6 +3652,25 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     }
    },
    "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "strand_official": {
+    "years": [111, 112, 113, 114, 115],
+    "counts": {"物理": 64, "化學": 68, "生物": 71, "地科": 56},
+    "cross": 30,
+    "note": "題庫 gsat-自然 111～115 年各科題數（含非選）；跨科 30 題不列入比例。藍圖照這個比例排每個題位的主科，最多與最少的差距不超過 gates.py 的上限。"
+   },
+   "difficulty_mix": {"易": 0.1613, "中": 0.625, "難": 0.2137},
+   "difficulty_official": {
+    "years": [111, 112, 113, 114, 115],
+    "n": 248,
+    "kinds": {"單選": 127, "多選": 121},
+    "counts": {"易": 40, "中": 155, "難": 53},
+    "by_year": {"111": {"易": 8, "中": 32, "難": 12}, "112": {"易": 5, "中": 36, "難": 11}, "113": {"易": 8, "中": 33, "難": 7}, "114": {"易": 9, "中": 29, "難": 10}, "115": {"易": 10, "中": 25, "難": 13}},
+    "range": {"易": [0.096, 0.208], "中": [0.521, 0.692], "難": [0.146, 0.271]},
+    "cut": "易 ≥0.70、中 0.45～0.70、難 <0.45（和 pass_rate_bands 相同）",
+    "method": "大考中心公布的逐題答對率（單選、選填）與得分率（多選）照切點分級，五年合計題數相除得到 difficulty_mix；range 是逐年比例的最小與最大。非選與寫作 41 題沒有列入：大考中心沒有公布平均得分。",
+    "source": "question-bank-builder 的題庫 gsat-自然 111～115 年（bank.py stats --years 111-115 可重算）",
+    "use": "排藍圖用 difficulty_mix（同題號通過率中位數高的排易、低的排難）；gates.py 用 range 檢查，不用平均，免得正常的卷一直被提醒。使用者指定難度、難度等級不是「學測」、補強卷都不套用。"
+   },
    "gsat_position_p": {
     "years": [
      111,
@@ -6530,6 +6623,8 @@ function load(){
   return got||fresh(D);
 }
 function save(){
+  away();   // 離開太久的那段先扣掉，才把用時存進去
+  if(since!==null){const now=Date.now();R().elapsed+=Math.max(0,now-since);since=now}   // 用時跟著每次作答一起存：瀏覽器當掉、關掉時來不及寫，也只少最後一小段
   try{localStorage.setItem(KEY,JSON.stringify(S));storage=true;dirty=false}catch{storage=false;dirty=true}
   stored();
 }
@@ -7650,6 +7745,14 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 - **斜體與正體（數學科）**：先找出不是變數的字，其餘都當變數、點、線、集合排斜體（`ax+by=c`、`五邊形 ABCDE` 也是）。正體的有：單位、選項代號 `(A)`、等第（A++）、函數名、縮寫（QR Code、BMI）、固定詞（A 型、T 細胞、M 號、P 波、SAS 全等）、化學式（CO₂、2H₂＋O₂→2H₂O）、科目名（數學A）。
   - **單位前面空一格**：左邊是數、分數、根號、空格（＿＿＿、□、（　））、括號算式或變數，隔一個空白接單位，一定是正體：`5 m`、`＿＿＿ L`、`(20−x) m`、`$2\pi$ m`、`$20\ m/s$`。算式結果後的括號也是：`5×4=20（m²）`。
   - **數字緊貼單位字母**（`300g`、`5m`、`15m²`、`$5m$`）一律當單位，和課文的寫法一樣。同一題有**明確的變數證據**才當「係數×變數」：那個字母單獨當未知數（`m=5`、`求 m`、`設 m 為…`、`m、n 為整數`、`直線 L`）、和別的字母相乘（`mn`）、在方程式裡（`2m+1`、`x=2m`、`2m 的值`）、或後面又接了單位（`2m 公尺`、`2h m`）。
+  - **十的次方後面緊接單位字母**（`$10^{-9}m$`、`3×10^{-9}m`、`$10^{-9}\,m$`、`$a\times10^{n}m$`、`10^3g`、`10^{-6}L`、`10^{2}A`）是單位，`x=` 後面也一樣；同題拿那個字母當未知數（`x=10^{2}m，且 m 為正整數`），或在方程式裡（`10^{-3}m=2`、`10^{2}A+3B`）才是變數。同題的字母是有單位的量時不算未知數：`質量 m=9.1×10^{-31}kg，r=5.3×10^{-11}m` 的後一個 m 還是公尺。
+  - **複合單位**（`5 N/C`、`3 A/s`、`200 V/m`、`5 W/m²`、`5 C/kg`）：斜線兩邊都是單位，前面是數字、空格，或在「單位」後面、中文後面的括號裡（`電場（N/C）`），就保留斜線、排正體。前面沒有數字（`x=N/C`），或同題把兩個字母都當成數（`設 N、C 為正整數`）時是直式分數。
+    數字緊貼的 `3V/A`、`2A/h` 不會改成直式；同題寫明是量或變數（`體積 V、底面積 A`、`設 V、A 為正整數`，或 `h=3V/A，A 為底面積`）時排斜體。沒有證據，或旁邊就在講那種單位的量（`電阻 3V/A`、`E=3V/m`、`在 3V/m 的電場中`）是單位。
+  - **`$…$` 裡的兩三個字母是變數相乘**，排斜體，和後面接什麼字無關：`$Q=It$ 計算`、`$W=Fs$`、`$As$`、`$Be$`、`$nRT$`。例外：函數名、單位（`kg`、`Hz`，和前面有數字的 `$5Nm$`、`$5Kg$`）；題目在講化學時的元素與化合物（`$Na$`、`$HCl$`；寫過 `W=Mg` 就是相乘）；`$Re(z)$`、`$Var(X)$` 這類函數名；`$If x>0$` 這種英文句。
+  - **少見的單位**（`3.5t`、`300K`、`6C`、`2T`、`3F`、`2H`、`5S`、`3G`、`5M`，和 `20mT`、`6μC`、`100pF` 這種加了字頭的）相反，要同時符合兩件事才當單位（`300 K` 隔一個空白時不必有證據）：
+    1. 整題在講那個量，或換算到同類單位。`t`：噸、載重、貨車、重量、`kg`、公斤，或「共 5t」；`K`：溫度、氣溫、沸點、`°C`（路跑、月薪的 K 也算）；`C`：電量、電荷、電場、攝氏；`F`：電容、`μF`（樓層、電梯的 F 也算）；`T`：磁場、`mT`；`H`：電感；`S`：電導；`G`、`M`、`T`：檔案、流量、硬碟。
+    2. 同題沒有拿同一個字母當未知數。`設 t 小時`、`6C=30`、`電容 C` 出現過，整題的 `5t`、`5C` 都是變數。`A、B、C 三個小球`、`C 點` 只是名字，不算。
+    數字前面講的是別的量（`路程 20t`、`速度 v=9.8t`、`週期為 2T`）或後面有量詞（`6C 人`）也是變數。
   - 證據看整題：題幹、選項、小題、詳解、材料一起讀。題幹寫了 `$m=5$`，選項的 `2m` 就是變數；題幹同時又寫「竹竿長 5m」，選項的 `3m` 仍是長度。
   - 判斷和你要的不同時自己指定：`\text{A}` 一定正體，`\mathit{A}` 一定斜體（各科都可以用）。
   - **上下文決定不了、固定這樣判的**：
@@ -7657,6 +7760,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
     | 寫法 | 判成 | 要另一種時 |
     | :-- | :-- | :-- |
     | `2m`、`$2m$`、`$-2m$`、`2m²`，整題都沒有變數證據 | 單位 | `2\mathit{m}` |
+    | `2^{-3}m`（不是十的次方）、`10^{3}K`（沒有溫度的詞） | 變數 | `\text{m}`、`\text{K}` |
     | `x=2m` | 變數；同題講到長度、重量或有 cm、kg 時是單位 | `2\text{m}`、`2\mathit{m}` |
     | `(20−2x)m` | 單位；整段在 `$…$` 裡是相乘 | 同上 |
     | `$2 m$`（`$…$` 裡一般空白） | 單位；同一題有 `m=…` 時是變數 | 單位寫 `$2\ m$` |
@@ -7665,8 +7769,10 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
     | `x(m)`、`2(m)+3` | 函數、相乘，斜體；`x (m)`、`=2(m)`、`周長＝4a（m）` 是單位 | 同上 |
     | `A 餐`、`B 袋`、`A 組` | 代稱，斜體 | `\text{A}` |
     | `AB = 7 MB` | 線段；句子講到容量、檔案時是單位 | `\text{MB}` |
-    | `5 C`、`3 T`（庫侖、特斯拉）等少見單位 | 變數 | `5\text{ C}` |
-  - 期望值都在 `scripts/tests/test_gsat_layout.py`：標準答案表 `LETTERS`、整題 `QUESTIONS`、組合表與隨機算式 `LetterGridTest`（`MOCK_EXAM_FULL=1` 跑全部 20 多萬種組合）。要改規則先改那裡。
+    | `3.5t`、`5 C`、`300K` 這類少見單位，整題沒有那個量的詞（`回收紙 1.2t`） | 變數 | `1.2\text{t}`，或寫 1.2 公噸 |
+    | 載重 `5t`，同題又有 `t 小時` | 兩個 t 都是變數 | `5\text{t}` |
+    | `共 5t` | 單位（公噸）；`共 5C` 沒有電量的詞是變數 | `5\mathit{t}` |
+  - 期望值都在 `scripts/tests/test_gsat_layout.py`：標準答案表 `LETTERS`、整題 `QUESTIONS`、組合表與隨機算式 `LetterGridTest`（`MOCK_EXAM_FULL=1` 跑全部組合）；`ItalicInPdfTest` 把整張答案表印成 PDF，讀每個字母的字型，兩條路線都看；`PdfFontsTest` 看 PyMuPDF 的字重、粗體與每個符號有沒有字形。要改規則先改那裡。
 - 圖片：PNG、JPEG、GIF、SVG、WebP，單檔 15 MB 以內。路徑一律經 `safe_asset_path` 檢查，跳出 paper.json 資料夾（`..`、絕對路徑、網址、符號連結）就略過並出 WARN；SVG 先經 `sanitize_svg` 去掉 script、事件屬性與外部連結，`<switch>` 的多國語言版本只留一個（繁體中文 → 其他中文 → 沒標語言的 → 第一個），拿掉了什麼會出 WARN（要看頁圖確認字和圖都還在）；圖片都內嵌在 HTML 裡，不連外。
 - 圖檔壞掉（下載一半、空檔、不是圖片、SVG 格式錯誤或裡面沒有圖形）、選項圖缺檔都是 ERROR，寫明第幾題；副檔名寫錯但圖是好的照常用。
 - 圖在題幹下方置中（最寬 62%），或 `position: right` 放題幹右側（最寬 42%）；`options_are_images` 且選項是圖檔路徑時，選項排成兩欄或四欄。
@@ -7717,8 +7823,15 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 
 - 偵測方式：有 `fc-list` 就用它；沒有就掃系統字型資料夾（macOS 含下載字型的 AssetsV2 資料夾、Linux 的 fonts 資料夾、Windows 的 Fonts），讀字型檔的 name 表。同一字族有好幾個檔時挑一般字重。
 - 瀏覽器路線：CSS 先放西文字型，再放找到的中文字型，最後才是 `serif`／`sans-serif`。
-- PyMuPDF 路線：字型檔直接嵌進 PDF（存檔前取子集）；它不會沿著字型清單逐字找字，所以西文與數字另外包起來指定 Times。
-- 全部找不到時中文會落到系統預設字型，`fonts` 會提示安裝；Linux 可裝 Noto CJK 系列。
+- PyMuPDF 路線：字型檔直接嵌進 PDF。瀏覽器會自己挑字面、加粗、逐字找有字形的字型，PyMuPDF 都不會，所以規則集中在 `layout.py` 的 `PdfFonts`（`layout.py fonts` 的 `PYMUPDF` 那幾行會列出實際用的檔和字重）：
+  - **字重**：同一字族先用正常字重（350～500）的靜態檔；只有可變字型時，用 fontTools 產生字重 400 的實例（只留用得到的字，在記憶體裡做，不留暫存檔）；沒有 fontTools 就換下一套有正常字重的字型並出 WARN。粗體同理（600～900，產生 700），而且墨量至少是一般字的 1.3 倍才算：`Kaiti TC Bold` 名叫粗體，和標楷體差不多細。
+  - **沒有粗體檔的字族**（新細明體、標楷體）：粗體改用同一類裡下一套有粗體的（例如 Noto Serif TC、Kaiti TC），出 WARN；瀏覽器是把原字型加粗，所以標題字形會不同。
+  - **斜體**：另外嵌 Times 的斜體檔，沒有就用 PyMuPDF 內建的；中文不斜。排完會讀 PDF 核對，該斜的字母印成正體就出 WARN，寫明幾個字。
+  - **`.ttc`**：一個檔裝好幾個字面，照字族名稱拆出對的那一個（只拿第一個的話，新細明體會變成等寬的細明體）。
+  - **西文、數字、空白、符號**：明體、楷體卷面先用 Times，和瀏覽器的順序一樣；黑體卷面用黑體自己的。
+  - **缺字**：字型裡沒有的字元（新細明體沒有 `⁴`、`⁻`、`₅`、`⅕`）換成有這個字的那一套；同一類（上標、下標、分數、圈號…）用同一套字型；哪一套都沒有的上下標改用真正的上下標。不靠 PyMuPDF 自己找：它看前後文，單獨的 `⁴` 沒事，夾在中文裡就變方框。
+  - **試排**：每個字型嵌之前先排幾個字，把直接畫的圖和存成 PDF 再畫的圖比一次，不一樣就換下一個。編號式的 `.otf`（Noto Sans TC Regular）會整頁印成別的字，抽字卻是對的，只有比圖才看得出來（程式已經處理）。
+- 某一類字型（明體、楷體、黑體、西文）這台電腦一套都沒有，而卷子用得到時，`render` 會出 WARN，寫明缺哪一類、改用什麼；中文字型全部沒有時，PyMuPDF 路線用內建字型，標題也沒有粗體。`fonts` 會提示安裝；Linux 可裝 Noto CJK 系列。
 
 ## PDF 方式比較
 
@@ -7728,7 +7841,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 | :-- | :-- | :-- | :-- |
 | Playwright（`chrome-pw`） | `playwright` 套件＋它內附的 Chromium 或本機 Chrome | 在同一個瀏覽器量高度、驗證成品、印 PDF；直式分數、根號上線、線段、向量都正確；manifest 是實際位置 | 要 python-tools-python；頁面只載入自己產生的靜態 HTML，所有網路要求一律擋掉 |
 | 本機 Chrome（`chrome-cli`） | 本機 Chrome／Chromium／Edge | 不用裝 Python 套件；高度實量、成品再驗一次，頁數和 manifest 位置與 Playwright 一致；題本、答案卷、審查版從頭到尾只開一次 Chrome（用管線控制，不開網路埠） | Windows 或管線開不起來時改成一步一步用命令列做，結果一樣、比較慢；量不到時（Chrome 太舊）退回估計值並提醒。PDF 沒印出來是 ERROR，資料夾裡上一次的同名 PDF 會一併拿掉，不會被當成這次的 |
-| PyMuPDF（`pymupdf`） | `pymupdf` | 不用瀏覽器；高度用 PyMuPDF 自己量，和 PDF 一致；題號、題幹、右側的圖、每個選項各有固定的位置與寬度，圖形選項也能用 | 比瀏覽器慢；矩陣、聯立式寫成一行（`（1，2；3，4）`）。不支援行內方塊：分數改成「¹⁄₂」或「(a)/(b)」、根號不畫上線、線段與向量沒有上方符號（會出 WARN）；粗體要字型本身有粗體檔；數學卷建議用瀏覽器路線 |
+| PyMuPDF（`pymupdf`） | `pymupdf` | 不用瀏覽器；高度用 PyMuPDF 自己量，和 PDF 一致；題號、題幹、右側的圖、每個選項各有固定的位置與寬度，圖形選項也能用 | 比瀏覽器慢；矩陣、聯立式寫成一行（`（1，2；3，4）`）。不支援行內方塊：分數改成「¹⁄₂」或「(a)/(b)」、根號不畫上線、線段與向量沒有上方符號（會出 WARN）；粗體要有粗體檔（見〈字型搜尋順序〉）；數學卷建議用瀏覽器路線 |
 | 只輸出 HTML（`html`） | 無 | 用瀏覽器開啟後「列印 → 儲存為 PDF」（勾選背景圖形） | 沒有 Playwright 也沒有 Chrome 時分頁用估計值 |
 
 - **PyMuPDF 會把某些 SVG 畫錯又不報錯**（網點與漸層變全黑、箭頭與上下標不見）。排版前先查每張圖：白邊字與直線的虛線會自動改寫；其他畫不對的，有瀏覽器就整份自動改用瀏覽器排並出 WARN，沒有瀏覽器就是 ERROR（安裝 Chrome，或用 `--engine html` 輸出後自己用瀏覽器列印）。
@@ -8175,7 +8288,7 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 
 - **答案鍵**：題數到選項數的兩倍（四選一 8 題）才看分布（上游的作法）。8～11 題時每個字母至少出現一次、最多「平均＋1」題；12 題以上交給 `paper.py`（15～35%）。同一週期 p 重複到 2p＋2 題就擋（兩輪半就看得出規律，上游的觀察）。16 題相鄰從不重複：隨機排出這種答案鍵的機率約 1.3%，像是刻意輪流排（上游）。國小短卷常由老師手排，只提醒（自訂）。
 - **難度標示**：`forms.json` 的通過率分段（易 0.70 以上、中 0.45～0.70、難未滿 0.45；0.9.1 起和 question-bank-builder 統一，原本中、難的切點是 0.40）前後各放寬 0.05。國小段考的目的是確認學會，題目普遍偏易，所以國小的「易」要 0.75 以上、「難」放到 0.60 以下（自訂）。高中「易」放到 0.60（學測整體答對率比會考低，自訂）。
-- **易中難比例**（段考，自訂、寬範圍、只提醒）：國小易 50%～85%、難 0～15%；國中易 30%～60%、難 5%～25%；高中易 20%～50%、難 10%～30%。會考完整卷沒有藍圖時，用官方 113～115 同題位通過率加難度等級位移推算各題位的易中難，題數差距 ≤ max(2, 題數 10%)。整份 8 題以上都標同一級要改（上游：不能把整份預設成「中」）。
+- **易中難比例**（段考，自訂、寬範圍、只提醒）：國小易 50%～85%、難 0～15%；國中易 30%～60%、難 5%～25%；高中易 20%～50%、難 10%～30%。會考完整卷沒有藍圖時，用官方 113～115 同題位通過率加難度等級位移推算各題位的易中難，題數差距 ≤ max(2, 題數 10%)。學測完整卷沒有藍圖時，用官方 111～115 年各卷的比例範圍（各科不同，見 `quality-gates.md`〈學測易中難比例〉）。整份 8 題以上都標同一級要改（上游：不能把整份預設成「中」）。
 - **平均通過率**：會考用 `forms.json` 的 `mean_p_band`（官方 113～115）加等級位移；段考國小 0.75～0.95、國中 0.60～0.85、高中 0.50～0.78；學測 0.45～0.70（自訂；學測是常模參照，平均答對率較低）。
 - **單題時間**：數學單題預估超過 10 分鐘就擋（上游）；各題時間加總超過作答時間就擋。
 - **閱讀負荷上限**（自訂、只提醒）：國小題幹 100 字、材料國文 600／其他 400 字、選項 25 字、全卷每分鐘國文 90／其他 70 字（國小高年級默讀約每分鐘 200 字上下的推估，讀題時間抓作答時間的四成以內）；國中 160／900／600／35 字、每分鐘 160／130 字；高中 220／1,300／900／45 字、每分鐘 170／150 字（上游量測學測國綜、社會、自然最少一年約 1.07 萬～1.27 萬字，以 90～110 分鐘換算約每分鐘 100～130 字，上限抓 1.3～1.5 倍）。英文：國小題幹 20、材料 120、每分鐘 20 字；國中 40／300／40；高中 60／450／45（學測英文最少一年約 3,000 字，以約 100 分鐘換算每分鐘約 30 字）。
@@ -8477,7 +8590,7 @@ python3 scripts/paper.py plan --form cap-數學 --focus-file <診斷資料夾>/D
 | 非選、寫作 | 打字，或勾「我寫在紙上了」 | 看參考答案與評分標準後自己核對，只分全對與還沒全對 |
 
 - 只算答對幾題，不給部分分、不換算級分或等第（要換算用 `paper.py score`，而且要正式作答的成績）。
-- 作答就會開始計時，關掉重開後再作答也會接著走；自己按過暫停就不自動開。超過 3 小時沒碰頁面當成離開，那段不算用時（畫面會說明）；適性練習一題超過 1 小時不記秒數。超過 `meta.time_minutes` 只提醒，不強制交卷。
+- 作答就會開始計時，關掉重開後再作答也會接著走；自己按過暫停就不自動開。用時跟著每次作答一起存，瀏覽器當掉也只少最後一次作答之後的那段。超過 3 小時沒碰頁面當成離開，那段不算用時（畫面會說明）；適性練習一題超過 1 小時不記秒數。超過 `meta.time_minutes` 只提醒，不強制交卷。
 - 重練是另外一輪，不會改掉原卷結果；紀錄只在原題旁邊記「重練結果」。
 - 答錯的題可以選「卡在哪裡」（觀念不清、方法選錯、計算失誤、條件漏看、題意誤解，和 `homework-grader` 同一套）；不確定就不選，不要猜。
 - 答題卡貼答案的寫法：`A B AC -`（空白或逗號隔開，`-` 是自己核對）、`ABCD`（每題一個字連寫）、`ABCDA BCDAB`（五題一組）、`1.A 2.AC 3.-`（帶題號，順序不拘）。題數不合或字母不在選項裡會指出是第幾題。沒寫 `--size` 是 25 題，`--multi`、`--manual` 的題號更大就開到那一題；同一題不能又是多選又是自己核對。交卷後可以再改答案，作答不變。
@@ -8703,7 +8816,7 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 | 國寫（`gsat-國寫`，`meta.subject` 寫國文也會跑） | 不是兩大題；第一大題沒有分成問題（一）80 字 4 分、問題（二）400 字 21 分（`parts` 的 `max_chars`、`points`）；兩大題的題目與材料不到 942 字 |
 | 自然（完整卷） | 1～36 題不是四段各 9 題、每段一科（看 `strand` 或高中自然代碼，推不出科別的題號也列出）；1～36 題的多選不在 12～19 題；多選題幹沒印「（應選 n 項）」或 n 和答案數不同（全卷的多選都看）；1～36 題少於 3 個題組、6 題；第貳部分題組材料中位數不到 175 字、不到 120 字的超過 2 組；第貳部分用到兩科以上的題組少於 2 組；一年內時事題 180 天內的來源少於 2 個，或只出現在其中一個部分 |
 | 社會 | `codes` 放了學習表現碼（`歷1b-Ⅴ-2` 這種）；代碼不在高一、高二部定必修學習內容（`assets/gsat-social-required-codes.json`，206 碼）；非選印了（1）（2）小題標籤。完整卷另看：第壹部分少於 5 個題組或第貳部分少於 7 個；第壹部分的獨立單題同一科分成好幾段（依科連續成段，題組不算）；一年內時事題（`current_context.event_date` 在截稿日前一年內）180 天內至少 4 題、至少 5 份材料、兩個部分各至少 4 題 |
-| 數學A／B | 用了另一類的 11 年級代碼（數B 卷出現 `-11A-`、數A 卷出現 `-11B-`）；第 18 題題幹結尾沒有「（單選題，N分）」、19～20 題沒有「（非選擇題，N分）」。完整卷另看：預估通過率未滿 0.5 的題目配分合計少於約 67 分、未滿 0.4 的少於約 27 分、0.65 以上的達 10 分（官方預設中偏難＋難約 70、難約 30；使用者指定別的難度時以使用者為準）；單元分布（`forms.json` 的 `unit_families`：每年都考的單元缺席、單元超過上限、多項式少於 2 題、任一單元超過 5 題、帶本類 11 年級代碼的題數不在官方範圍） |
+| 數學A／B | 用了另一類的 11 年級代碼（數B 卷出現 `-11A-`、數A 卷出現 `-11B-`）；第 18 題題幹結尾沒有「（單選題，N分）」、19～20 題沒有「（非選擇題，N分）」。完整卷另看：預估通過率未滿 0.5 的題目配分合計少於 55 分（數B 45）、未滿 0.4 的少於 30 分（數B 20）、0.65 以上的達 24 分（數B 21）（取官方 111～115 年各卷裡最容易的一份，寫在 `forms.json` 的 `gates.gsat_form.math`；使用者指定別的難度時以使用者為準）；單元分布（`forms.json` 的 `unit_families`：每年都考的單元缺席、單元超過上限、多項式少於 2 題、任一單元超過 5 題、帶本類 11 年級代碼的題數不在官方範圍） |
 | 英文（完整卷） | 11～46 題都沒標 `reasoning_span`（`local`／`cross_sentence`／`cross_paragraph`／`text_visual`）時提醒沒比；有標時 11～34 題跨句以上少於約 11 題、35～46 題跨句以上（跨句、跨段或圖文）少於約 7 題；詞彙題預估通過率未滿 0.5 的少於約 4 題；英文作文沒寫「120」個單詞的要求；11～34 題的題組沒設 `inline_blanks: true`（題本會逐題印題幹），或文章裡找不到空格編號 |
 | 國綜（完整卷） | 第 1 題不是字音題、第 2 題不是字形題；25～31 題印了「應選 n 項」；30～31 題不是同一個題組；第貳部分作答小題不是 2 分或 4 分，或 2 分給超過 20 字、4 分給超過 40 字 |
 | 社會、自然、國綜（完整卷） | 有題目沒寫 `reasoning_ops`：推理動作數（易至少 2、中與難至少 3）沒有核對，提醒「這一項沒有比，不算通過」 |
@@ -8712,11 +8825,28 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 
 ### 學測題位通過率參考（`gsat_position_p`，不是關卡）
 
-`assets/forms.json` 的學測卷型（國寫除外）有 `gsat_position_p`：111～115 年同題號的官方通過率中位數（`p_median`）與四分位距（`p_iqr`），單選、選填是答對率，多選是得分率。寫 `target_pass_rate`、估 `estimated_p` 或審查難度時，可以拿同題號的數字當起點。它**不進任何關卡**，也不讓卷型變成「有題位通過率」：`p_by_position` 仍留空，因為 `workflow.py init` 看到 `p_by_position` 會改走會考的題位藍圖（`--baseline` 會被略過），`gates.py` 的難度關卡也會拿它比易中難題數，學測卷會因此多出 ERROR。
+`assets/forms.json` 的學測卷型（國寫除外）有 `gsat_position_p`：111～115 年同題號的官方通過率中位數（`p_median`）與四分位距（`p_iqr`），單選、選填是答對率，多選是得分率。寫 `target_pass_rate`、估 `estimated_p` 或審查難度時，可以拿同題號的數字當起點。藍圖用它決定哪些題位排易、哪些排難（題數照 `difficulty_mix`）。它**不進任何關卡**，也不讓卷型變成「有題位通過率」：`p_by_position` 仍留空，因為 `workflow.py init` 看到 `p_by_position` 會改走會考的題位藍圖（`--baseline` 會被略過），`gates.py` 的難度關卡也會拿它比易中難題數，學測卷會因此多出 ERROR。
 
 - 上游五年都有數字的題號全部收（0.11.0 驗收後補齊，例如國綜第 25 題、社會第 39、41、45 題、自然第 37、39、55 題）；五年不齊的才是 `null`，理由寫在 `null_positions`（只有幾年有答對率或得分率）。同一題號各年題型不一定相同，`metric_mix` 列出混了答對率與得分率的題號，那些數字只當同區段的大致難度。
 - 自然 1～36 題每年哪幾號是多選都不同，這段中位數混了答對率與得分率；國綜 26～31 題在 111、112 年和 113 年起差一號，只當同區段的大致難度。
 - 年份和試卷不同時數字會變，出卷用的題位目標仍以 `question-bank-builder` 匯入後的 `分析/baseline.json`（`workflow.py init --baseline`）為準。
+
+### 學測易中難比例（`difficulty_mix`、`difficulty_official`）
+
+`forms.json` 的學測卷型（國寫除外）各有自己的官方比例。算法：題庫 111～115 年有官方答對率（單選、選填）或得分率（多選）的題，照易 ≥0.70、中 0.45～0.70、難 <0.45 分級，五年合計題數相除；非選大考中心沒有公布平均得分，不列入。
+
+| 卷型 | 題數 | 易／中／難 | 逐年範圍（易；中；難） |
+| :-- | --: | :-- | :-- |
+| 國綜 | 167 | 20%／47%／32% | 12～30%；38～58%；29～39% |
+| 英文 | 235 | 11%／54%／35% | 9～13%；43～66%；21～49% |
+| 數學A | 90 | 8%／36%／57% | 0～22%；17～44%；44～61% |
+| 數學B | 90 | 8%／40%／52% | 0～17%；28～50%；33～72% |
+| 社會 | 275 | 25%／42%／32% | 20～37%；35～50%；23～41% |
+| 自然 | 248 | 16%／63%／21% | 10～21%；52～69%；15～27% |
+
+- 藍圖用平均排題數；【難度】關卡對**沒有藍圖**的學測完整卷用逐年範圍檢查（前後再放寬 1 題，只提醒），有藍圖就只和藍圖比。
+- 使用者指定難度（`meta.difficulty_request`）、`meta.level` 不是「學測」、補強卷（`meta.focus_codes`）不套這個範圍，用 `stage-gates.json` 原本的寬範圍。
+- 題庫多一年試題時重算：`question-bank-builder` 的 `bank.py stats <題庫> --years 111-116`，把題數填回 `forms.json`；`tests/test_workflow.py` 會核對比例、逐年題數與範圍對得起來。
 
 ### 延伸 B：數學、英文與跨科（`scripts/gsat_fields_b.py`）
 
@@ -9168,7 +9298,7 @@ AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_SUBJECT_GUIDES_MD_CDAFFC2DCB
 # mock-exam-builder/references/upgrade-notes.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C'
-# 從舊版升級：0.7.0～0.12.0
+# 從舊版升級：0.7.0～0.13.0
 
 舊卷或舊指令在新版跑出不同結果時看這裡；最新一版的變更寫在 `SKILL.md`〈從舊版升級〉。
 
@@ -9178,6 +9308,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AG
 - 0.8.0、0.9.0、0.9.1
 - 0.10.0、0.10.1、0.11.0（只提醒）
 - 0.12.0（只有答案欄壞掉的題目會多擋）
+- 0.13.0（題本印出來的樣子）
 
 ## 0.7.0
 
@@ -9282,6 +9413,20 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AG
 | 排版 | 數學的 `3/4^2` 印成 3/(4²)、`x^2/3` 印成 (x²)/3（以前次方掛錯位置）；向量、根號、分數後面的平方不會掉到下一行；（應選 n 項）與（N 分）不斷行；印出來不到 130 dpi 的圖會提醒；學測整份卷多一則佔格率提醒；正式卷列出要翻頁對照的題組 | 重跑 `render`；數學卷看一次分數 |
 | 學測數B | 條件機率（D-11B-2）改算「機率」，不再算「數據分析」 | 提醒缺「數據分析」時，補一題 D-10-2 |
 | `workflow.py save-batch` | 重存一模一樣的一批，以前報「重複題號」，現在直接略過 | 不用處理 |
+
+## 0.13.0
+
+沒有新的擋項；變的是題本印出來的樣子，舊卷重排會看到。
+
+| 變更 | 舊卷會看到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 變數斜體、單位正體 | 數學卷的變數、點名、線段字母（A、AB、m）排成斜體，單位、函數名、化學式、代號、縮寫維持正體 | 判斷和你要的不同時寫 `\text{A}` 或 `\mathit{A}`；歧義寫法怎麼判列在 `references/layout-and-rendering.md` |
+| 高中寫法 | `\hat`、`\det`、`\mathbb`、`Bmatrix`、增廣矩陣、`\binom` 等 130 多種以前印成原始記號，現在排得出來；聯立式大括號跟著高度伸縮 | 重跑 `render` |
+| 超過一頁的長文 | 以前是 ERROR，現在從句子之間自動分頁；單張圖或一列選項本身比一頁高仍是 ERROR | 重跑 `render`；圖縮小或拆開 |
+| 圖上的字 | 國中至少 8.5 pt、高中 8 pt；字夠大的圖形選項兩兩並排 | 不用處理 |
+| 答案一覽的填充答案 | 改用詳解的排法，`31/6` 印成直式分數 | 不用處理 |
+| 逐題診斷 | 英文結論句（the answer is…）、時刻、幾個解、答案欄不是字母的題也會和詳解比，提醒可能變多 | 照「要查」重算；確定沒錯就在回報說明 |
+| 自習頁 | 圖說和題組材料的式子改用和題本同一套排法 | 重新產生一次 |
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C
 
 # mock-exam-builder/references/workflow-automation.md
@@ -9337,11 +9482,13 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 - **題位編號**是 `S<區塊>-<題號>`，例如 `S2-7` 是第 2 個區塊的第 7 題。學測整卷連號；段考同一種題型接續編號（閱讀題組接在選擇題後面），不同題型各自從 1 起；會考照官方（選擇 1～25、非選另起 1～2）。
 - **混合題組**的小題各有 `item_type`：卷型逐題寫明的照寫（數學 18～20、國綜 32～36、英文 47～50），沒寫的（社會、自然第貳部分）依題組數平均分組，每組最後放非選，其餘照比例交錯放單選與多選；實際每組題數自己調整。
 - **自然 1～36** 是四段各 9 題，每段預設 4 題多選（111～115 年多選 12～19 題）。
-- **難度**：有題位通過率的會考卷型，用官方同題位平均＋難度位移；其他卷型每個區塊前易後難，比例用卷型的 `difficulty_mix` 或學習階段預設（國小 4:4.5:1.5、國中 3:5:2、高中 2.5:5:2.5），`--level 中／高／極難` 把一成到三成從易移到難。這只是起點，不是官方數字。
+- **難度**：有題位通過率的會考卷型，用官方同題位平均＋難度位移。**學測卷型**照 111～115 年官方逐題答對率、得分率算出來的比例（`forms.json` 各科的 `difficulty_mix`；題數、逐年題數、範圍與算法在同一段的 `difficulty_official`），題位先後看同題號的通過率中位數（`gsat_position_p`）；非選官方沒有公布得分，照同一比例排。段考卷型每個區塊前易後難，比例用卷型的 `difficulty_mix` 或學習階段預設（國小 4:4.5:1.5、國中 3:5:2、高中 2.5:5:2.5），這一種只是起點，不是官方數字。`--level 中／高／極難` 把一成到三成從易移到難；學測易題本來就少，不夠時從中題移。補強卷（`--focus-file`、`--focus-codes`）不套官方比例，沿用學習階段預設。
+- **學測的建議代碼與題型卡**：從題庫 111 年起同大題、同題型、同科別、同難度的官方題抽部定必修代碼，再配那些題歸到的題型卡，不看卡片的難度標籤（標籤是平均，標「中」的卡也常出難題）；一張卡用到官方平均一年的題數就先換別張。找不到同難度的題就取同大題的其他難度，題型對不上只給代碼、不給卡，大題不放寬；這些題號都寫在藍圖的 `notes`。每一年同題號都是同一張卡才算固定題位（國文第 1、2 題的字音、字形），照那張卡。
+- **學測社會、自然的主科**：每個題位先排好 `strand`，各科題數照官方五年的比例（`forms.json` 的 `strand_official`），最多與最少的差距不超過關卡上限（3 題）；社會 3 題以上的題組三科合一，自然第貳部分至少兩組跨兩科。題組可以互換題位，換完各科題數要一樣。補強卷不排。
 - **範圍**：學測沒給 `--books` 時填官方考試範圍（例如數學A 的 10 年級必修與 11 年級 A 類），會考填 B1～B6，段考要自己給，不然自檢會擋。
 - **補強卷**：`--focus-file <DIAGNOSIS.json>`（`learning-diagnosis` 產生）或 `--focus-codes`，把弱點代碼照建議的題數比例放進約六成題位（`--focus-share` 可調），從容易的題位放起；會考數學的 `unit` 跟著代碼走，國文、英語查不出單元就留空自己填，單元題數不再和官方分布比；社會、自然的 `strand` 也跟著代碼走（自然的跨科代碼查不出來就留空），其他題位維持官方比例，分科比例與換科次數只提醒；細項寫進 `subtopic`，只考探究能力的寫 `perf` 與 `content_none`。會考卷型只放選擇題位，段考、學測卷型連是非、填充、計算的題位也放。弱點代碼不在 `--scope` 範圍內時藍圖的 notes 會說。
 - 有 `--bank` 時，每個題位依題庫近三年的出題率建議代碼（`codes_hint`）與題型卡（`card_hint`）。
-- **題庫基準**：`--baseline <baseline.json 或題庫資料夾>`（`question-bank-builder` 的 `official_baseline.py build` 產生；`--bank` 的題庫裡有 `分析/baseline.json` 也會自動讀）。題位目標通過率改用基準裡同題號的中位數（`slots[].target.p_center`）加難度位移，易中難跟著重算，藍圖一起改寫；對不到的題位不編數字。基準的 `readiness` 不是 `ready` 時，卷上與交付要註明「基準資料不足」。會考卷型已有官方題位通過率，不用它。
+- **題庫基準**：`--baseline <baseline.json 或題庫資料夾>`（`question-bank-builder` 的 `official_baseline.py build` 產生；`--bank` 的題庫裡有 `分析/baseline.json` 也會自動讀）。題位目標通過率改用基準裡同題號的中位數（`slots[].target.p_center`）加難度位移，易中難跟著重算，藍圖一起改寫（學測例外：同題號的中位數會往中間靠，易中難題數仍照官方比例，基準只決定先後，目標通過率收在同一級的範圍內）；對不到的題位不編數字。基準的 `readiness` 不是 `ready` 時，卷上與交付要註明「基準資料不足」。會考卷型已有官方題位通過率，不用它。
 
 ## 命題構想（brief）
 
@@ -13735,6 +13882,7 @@ def build_profile(paper: dict | None = None, *, form: str | None = None, stage: 
         "rules": entry.get("rules") or {}, "time_minutes": entry.get("time_minutes"),
         "levels": forms.get("levels") or {}, "pass_rate_bands": forms.get("pass_rate_bands") or {},
         "unit_ranges": entry.get("unit_ranges"), "unit_families": entry.get("unit_families"),
+        "difficulty_official": entry.get("difficulty_official"),
         "gates": resolve_gates(stage, exam, entry.get("gates")),
     }
 
@@ -14009,11 +14157,19 @@ def gate_difficulty(c: Ctx) -> None:
                 c.hard("difficulty", "易中難題數和官方題位通過率推算的不同（卷子／推算）："
                                      + "、".join(f"{d} {a}／{b}" for d, (a, b) in bad.items()) + f"，差距要在 {slack} 題內")
         else:
-            slack = cfg.get("share_slack", 1)
-            for d, (lo, hi) in (cfg.get("share") or {}).items():
+            slack, share, who = cfg.get("share_slack", 1), cfg.get("share") or {}, f"{c.stage}{c.exam}建議"
+            off = c.profile.get("difficulty_official") or {}
+            # 學測完整卷用官方逐年範圍（只比有官方通過率的題型）；使用者指定難度、改了難度等級、補強卷照原本的寬範圍
+            asked = c.meta.get("difficulty_request") or c.meta.get("focus_codes") or str(c.meta.get("level") or "學測") != "學測"
+            if off.get("range") and c.full and not asked:
+                share, who = off["range"], f"{c.stage}{c.exam}官方 {off['years'][0]}～{off['years'][-1]} 年各卷"
+                counts = collections.Counter(q.get("difficulty") for t, q in c.items
+                                             if (q.get("item_type") or t) in ("choice", "multi", "fill") and q.get("difficulty") in DIFF)
+                n = sum(counts.values())
+            for d, (lo, hi) in share.items():
                 k = counts.get(d, 0)
                 if k < math.floor(lo * n) - slack or k > math.ceil(hi * n) + slack:
-                    c.hard("difficulty", f"「{d}」有 {k}/{n} 題，{c.stage}{c.exam}建議 {lo:.0%}～{hi:.0%}")
+                    c.hard("difficulty", f"「{d}」有 {k}/{n} 題，{who} {lo:.0%}～{hi:.0%}")
     band = c.profile.get("mean_p_band")
     if band:
         shift = ((c.profile.get("levels") or {}).get(c.meta.get("level") or "會考") or {}).get("shift", 0.0)
@@ -14725,8 +14881,8 @@ def gate_social(c: Ctx) -> None:
         if gap:
             cnt = collections.Counter(q.get("strand") for q in c.choice + c.essays if q.get("strand"))
             vals = [cnt.get(s, 0) for s in ("歷史", "地理", "公民")]
-            if max(vals) - min(vals) > gap:
-                c.hard("social", f"歷史、地理、公民題數 {vals}，相差最多 {gap} 題")
+            if max(vals) - min(vals) > gap:     # 補強卷照弱點出題，科別本來就會偏：只提醒
+                (c.soft if c.meta.get("focus_codes") else c.hard)("social", f"歷史、地理、公民題數 {vals}，相差最多 {gap} 題")
         if c.exam == "會考" and cfg.get("grade_min"):
             social_grades(c, float(cfg["grade_min"]), m)
         current = sum(1 for q in c.choice + c.essays if isinstance(q.get("current_context"), dict)
@@ -14937,12 +15093,13 @@ def gate_science(c: Ctx) -> None:
             if cap and k > cap:
                 c.soft("science", f"次主題 {t} 有 {k} 題，同一個次主題最多 {cap} 題")
         if cfg.get("discipline_min"):
+            put = c.soft if c.meta.get("focus_codes") else c.hard     # 補強卷照弱點出題，科別本來就會偏：只提醒
             for name in SCIENCE_DISC.values():
                 if disc.get(name, 0) < cfg["discipline_min"]:
-                    c.hard("science", f"{name}只有 {disc.get(name, 0)} 題，學測自然完整卷每科至少 {cfg['discipline_min']} 題")
+                    put("science", f"{name}只有 {disc.get(name, 0)} 題，學測自然完整卷每科至少 {cfg['discipline_min']} 題")
             vals = [disc.get(n, 0) for n in SCIENCE_DISC.values()]
             if cfg.get("discipline_gap") and max(vals) - min(vals) > cfg["discipline_gap"]:
-                c.hard("science", f"物理、化學、生物、地科題數 {vals}，相差最多 {cfg['discipline_gap']} 題")
+                put("science", f"物理、化學、生物、地科題數 {vals}，相差最多 {cfg['discipline_gap']} 題")
             for name, th in disc_themes.items():
                 if len(th) < cfg.get("theme_letters_min", 0):
                     c.soft("science", f"{name}只考到 {len(th)} 個主題，學測每科至少 {cfg.get('theme_letters_min')} 個")
@@ -15144,7 +15301,7 @@ def gate_writing(c: Ctx) -> None:
             notes = len(re.findall(r"(?:改寫|節錄|摘錄|取材|摘|譯)自", prompt))
             if srcs and notes < len(srcs):
                 c.hard("writing", f"{w}：用了 {len(srcs)} 個來源，題面只註記 {notes} 處（每個來源都要有「改寫自…」）")
-    if cfg.get("gsat_rules") and c.full and len(tasks) != 2:
+    if cfg.get("gsat_rules") and c.subj == "國文" and c.full and len(tasks) != 2:   # 英文作文只有一題
         c.hard("writing", f"學測國寫完整卷是兩大題，現在 {len(tasks)} 題")
     c.measures["writing"] = {"tasks": len(tasks)}
 
@@ -15798,7 +15955,7 @@ def gsat_math(c: Ctx, nums: dict[int, dict], m: dict) -> None:
         if pts["easy"] >= cfg.get("easy_points_max", 10):
             lack.append(f"{cfg.get('easy_p', 0.65)} 以上的簡單題合計 {pts['easy']:g} 分（要少於 {cfg.get('easy_points_max', 10)} 分）")
         if lack:
-            c.at("warn", "gsat_form", f"學測數學難度比官方卷容易：{'；'.join(lack)}（官方預設中偏難＋難約 70 分、難約 30 分；"
+            c.at("warn", "gsat_form", f"學測數學難度比官方卷容易：{'；'.join(lack)}（門檻是官方 111～115 年各卷裡最容易的一份；"
                                       "使用者指定別的難度時以使用者為準）")
     fams = uf.get("families") or {}
     if not fams:
@@ -19967,7 +20124,9 @@ import importlib.util
 import io
 import itertools
 import json
+import logging
 import math
+import mmap
 import os
 import re
 import secrets
@@ -19977,6 +20136,7 @@ import struct
 import subprocess
 import sys
 import time
+import types
 import unicodedata
 import xml.etree.ElementTree as ET
 from tempfile import TemporaryDirectory
@@ -20064,8 +20224,10 @@ FONT_ROLES = {
              "微軟正黑體", "Heiti TC"),
     "latin": ("Times New Roman", "Times", "Liberation Serif", "Nimbus Roman", "TeX Gyre Termes"),
 }
+ROLE_NAME = {"ming": "明體", "kai": "楷體", "sans": "黑體", "latin": "西文"}
 GENERIC = {"ming": "serif", "kai": "serif", "sans": "sans-serif", "latin": "serif"}
 _FONT_CACHE: dict | None = None
+_FONT_FILES: dict[str, list[Path]] = {}            # {字族名稱（小寫）: 這個字族的每一個檔}，PyMuPDF 路線挑字重、粗體、斜體用
 
 
 def font_dirs() -> list[Path]:
@@ -20165,6 +20327,8 @@ def scan_fonts(refresh: bool = False) -> dict[str, Path]:
     # 同一字族有好幾個檔時挑一般字重（Regular），不要拿到粗體或斜體
     found = {k: sorted(v, key=lambda x: (x[0], len(str(x[1]))))[0][1] for k, v in cands.items()}
     _FONT_CACHE = found
+    _FONT_FILES.clear()
+    _FONT_FILES.update({k: sorted({p for _rank, p in v}, key=lambda p: (len(str(p)), str(p))) for k, v in cands.items()})
     return found
 
 
@@ -20380,14 +20544,26 @@ def _balanced(s: str, i: int, open_: str, close: str) -> int:
 BEFORE_UNIT = re.compile(rf"(?:\d\s*|[（(]\s*|[\x02\x03\x07＿_□◯〕】]\s*|(?:^|[\s=＝，。；：、])[?？]\s*|(?<!log)(?<!sin)(?<!cos)(?<!tan)(?<!ln)[A-Za-z)）}}₀-₉ₙ⁰¹²³⁴-⁹ⁿπ{MATH_OFF}\U000F0000-\U000FFFFD][ \u00a0])\Z")
 
 
-def slash_frac(m: re.Match) -> str:
-    """a/b → 直式分數；單位與日期維持斜線。"""
+# 斜線兩邊都是單位的寫法（一個字母對一個字母）。5 N/C、3 A/s 前面有數字或空格就是單位；設 N、C 為整數時才是分數
+UNIT_OVER_UNIT = set("A/s A/m A/V C/s C/V C/m F/m H/m J/s J/g J/C J/K J/m K/s K/m K/W L/s L/h N/m N/C N/A N/s V/m V/A V/s W/m W/K W/h T/s T/m g/L g/s g/m g/h m/s m/h s/m t/h t/m".split())
+BEFORE_OVER = re.compile(rf"(?:\d\s*|[\x02\x03\x07＿_□◯〕】]\s*|(?:^|[\s=＝，。；：、])[?？]\s*|[)）}}₀-₉ₙ⁰¹²³⁴-⁹ⁿπ{MATH_OFF}\U000F0000-\U000FFFFD][ \u00a0]|[（(]\s*[)）]\s*|[\u3400-\u9fff\d][（(]\s*|[½⅓⅔¼¾]\s*|單位[^，。；\n]{{0,12}})\Z")
+
+
+def is_number_name(w: str, text: str) -> bool:
+    """文字裡把字母 w 當成一個數：N=6（後面沒有單位）、N、C 為正整數。"""
+    return bool(re.search(rf"(?<![A-Za-z]){w}[\x11$]*\s*(?:[=＝]\s*[-−]?[\d.]+[\x11$]*\s*(?:$|[，。；、）)\n])|(?:[、,，]\s*[\x10$]*[A-Za-z][\x11$]*\s*)*(?:[皆都均])?(?:為|是)\S{{0,3}}數)", text))
+
+
+def slash_frac(m: re.Match, about: str = "") -> str:
+    """a/b → 直式分數；單位與日期維持斜線。about：整題的文字。"""
     a, b = m.group(1), m.group(2)
     before, after = m.string[:m.start()], m.string[m.end():]
     pair = f"{a.partition('^')[0]}/{b.partition('^')[0]}"
     if b.isdigit() and re.fullmatch(r"[gLmsh]", a) and re.match(r"\s?(?:g|kg|mg|mL|L|m|km|s|min|h)(?![A-Za-z])", after):
         return m.group(0)                                                   # PER_AMOUNT：g/100 mL 不是分數
-    if pair in UNIT_PAIRS and (pair == "m/s" or BEFORE_UNIT.search(before)):
+    if pair == "m/s":
+        return m.group(0)
+    if (pair in UNIT_PAIRS and BEFORE_UNIT.search(before) or pair in UNIT_OVER_UNIT and BEFORE_OVER.search(re.sub(r"\\[ ,;:]\s*\Z", " ", before[-40:]))) and not all(is_number_name(w, m.string + "\n" + about) for w in (pair[0], pair[-1])):
         return m.group(0)
     if a.isdigit() and b.isdigit() and 1 <= int(a) <= 12 and 1 <= int(b) <= 31 and (DATE_AFTER.match(after) or DATE_BEFORE.search(before)):
         return m.group(0)
@@ -20681,6 +20857,7 @@ class _Math:
 # 先在整句裡找出「不是變數」的字（單位、選項代號、等第、縮寫…），剩下的字母都是變數、點、線、集合，排斜體。
 # 單位怎麼認：往左掃出一個完整的值（數、分數、根號、空格、括號算式、變數），往右看下一項有沒有單位。不逐句寫規則。
 # 數字緊貼單位字母（300g、5m、$5m$）一律先當單位，和課文的寫法一樣；同一題有明確的變數證據才當「係數×變數」（_Letters.variable、in_formula）。
+# 少見的單位（3.5t、300K、6C、2T）相反：預設是變數，同一題在講那個量、又沒有拿同一個字母當未知數，才當單位（RARE、_Letters.rare_units）。
 # 期望值在 tests/test_gsat_layout.py：標準答案表（LETTERS）和組合表（LetterGridTest）。改規則先改那裡。
 # 讀整句時的邊界記號：上標、下標、分子、分母。沒有它們，r²h 的 h 看起來就像「2 小時」
 SUP, SUP_, SUB, SUB_, NUMER, NUMER_, DENOM, DENOM_ = map(chr, range(0x12, 0x1a))
@@ -20699,13 +20876,45 @@ _UNIT = rf"(?<![A-Za-z])(?:{_WORDS}|[{UNIT_LETTERS}])(?![A-Za-z]){_EXP}"
 _PER = r"平方公尺|立方公尺|立方公分|公升|公尺|公斤|小時|分鐘|秒|分|時|天|日|年|人|元"
 _JOIN = r"\s?[·・⋅‧∙/／]\s?"
 MEASURE = re.compile(rf"{_UNIT}(?:{_JOIN}(?:[(（]{_UNIT}(?:{_JOIN}{_UNIT})*[)）]|{_UNIT}|{_PER}))*(?:\s(?:{_WORDS}|[{UNIT_LETTERS}])(?![A-Za-z])(?:{SUP}[-−]\d{SUP_}|⁻[¹²³]))*")
+# 5 N/C、2 C/s、5 C/kg：斜線還在（沒有排成分數）的複合單位，C、t、T 這類少見的字母不必另外有證據
+OVER = re.compile(rf"(?<![A-Za-z])([μµ]?[A-Za-z]{{1,4}}){_EXP}\s?[/／]\s?([μµ]?[A-Za-z]{{1,4}}){_EXP}(?![A-Za-z])")
 PER_AMOUNT = re.compile(rf"(?:{_UNIT})[/／]\d[\d.]*\s?(?:{_UNIT})")     # 溶解度 g/100g 水、mg/100 mL
+# 少見的單位：3.5t 可能是 3.5 噸，也可能是 3.5 乘時間。題目裡有這些詞（那個量，或換算到同類單位）才可能是單位
+_STORED = "記憶體|檔案|下載|上傳|流量|網速|頻寬|隨身碟|硬碟|光碟|儲存空間|USB|[KMGT]B(?![A-Za-z])"
+RARE = {"t": r"噸|載重|限重|載貨|貨[車櫃輪物運]|卡車|砂石|重量|[貨總淨毛]重|重[約達]|重[為是]?\s*[\d＿□]|公斤|(?<![A-Za-z])kg(?![A-Za-z])|truck|cargo|weigh|tonne|(?:共[重載運]?|合計)\s*\d[\d.,]*\s?t\s*(?:$|[，。；、？！\n)）])",
+        "K": r"溫度|溫差|[氣水室體高低升降]溫|沸點|熔點|凝固點|絕對零度|[凱克攝華]氏|\d\s*度\s*[=＝]|[=＝]\s*[\d.]+\s*度|理想氣體|加熱|冷卻|(?:升高|上升|下降|降低)\s*\d[\d.]*\s?K|temperature|°\s?[CF]|℃|℉|路跑|馬拉松|[月年日]薪|薪水|畫質|解析度",
+        "C": r"electric charge|電量|電荷|電場|庫侖|帶電|攝氏|溫度|[氣水室體]溫|[mnμµ]C(?![A-Za-z])", "F": r"capacit|電容|法拉|華氏|℉|[mnpμµ]F(?![A-Za-z])|樓|電梯|百貨|每層",
+        "T": rf"magnetic|磁場|磁感|磁通|特斯拉|(?<![A-Za-z])mT(?![A-Za-z])|{_STORED}", "H": r"inductance|電感|亨利|[自互]感|(?<![A-Za-z])[mμµ]H(?![A-Za-z])|鉛筆|筆芯", "S": r"conductance|電導|西門子",
+        "G": rf"高斯|磁場|{_STORED}", "M": rf"溶液|濃度|莫耳|{_STORED}"}
+RARE_TOKEN = re.compile(r"(?<![A-Za-zμµ])(?:[μµmnpk]?[CFTHS]|[tKGM])(?![A-Za-z])")
+RARE_SAME = {"t": r"(?:kg(?![A-Za-z])|g(?![A-Za-z])|公斤|公噸|噸|公克)", "K": r"(?:°|℃|℉|度)", "C": r"(?:[mnμµ]C|A\s?[·・]\s?s|庫侖|°|℃|℉|度)", "F": r"(?:[mnpμµ]F|法拉|°|℃|℉|度)", "T": r"(?:mT|特斯拉|[KMG]B?(?![A-Za-z]))",
+             "H": r"(?:[mμµ]H|亨利)", "S": r"(?:[mμµ]S|西門子)", "G": r"(?:[KMT]B?(?![A-Za-z]))", "M": r"(?:[KGT]B?(?![A-Za-z]))"}
+RARE_SYMBOL = {"t": "mMWw", "K": "TtΔθxyz", "C": "Qqexyz", "F": "Cxyz", "T": "Bxyz", "H": "Lxyz", "S": "Gxyz", "G": "xyz", "M": "xyz"}          # Q=6C 是電量等於 6 庫侖；v=9.8t 的 t 是時間
+RARE_OWN = {"t": "重量?|質量|載", "K": "溫度?|溫差|點", "C": "電量|電荷量?|帶電|溫度?", "F": "電容值?|溫度?", "T": "磁場(?:強度)?|容量", "H": "電感", "S": "電導", "G": "容量|流量", "M": "濃度|容量|流量"}
+_SAYS = r"(?:大小|值)?\s*(?:上升|升高|提高|增加|減少|降低|下降|變[為成]|[增減]為|[升降][到為])?了?\s*(?:大?約|共|只|僅)?\s*(?:為|是|有|達|等於|[＝=：:])?\s*約?\s*"
+# 數字前面講的是別的量（路程 20t、速度為 9.8t、週期為 2T），後面還有量詞（6C 人、20t 秒）：是變數
+RARE_OTHER = re.compile(r"(?:溫度?|時間|距離|位移|路程|速度|速率|[長高深寬]度|(?<![增成延])長|(?<![升提增])高|寬|(?<![磁電])力|電流|電壓|電阻|體積|容積|面積|動量|能量?|功率?|位置|座標|[人個秒次]數|數量|年齡|價[格錢]|[售票]價|費用|運費|成本|金額|總和|週期|頻率|[半直]徑)" + _SAYS + r"\Z")
+RARE_COUNTER = re.compile(r"[^\S\n]*(?:秒|噸|斤|天(?![氣橋空])|人(?![口工員造事])|年(?!產)|次|包(?![含括裝圍])|袋(?!裝)|盒|瓶|名(?![為稱])|位(?![於置在])|頭|輛|層|頁|題|片|條(?!件)|坪|呎|吋|週|個月|度(?![假過量])|分(?![布別成為給配散析])|%|％)")
 SAME_KIND = {"長": "m cm mm km".split(), "容": "L mL ml kL".split(), "重": "g kg mg".split(), "時": "s min sec h hr".split()}
 # 一條式子的範圍：數字、字母、運算符號、括號、上下標；碰到中文、標點就停
 _FORMULA_CHARS = rf"[A-Za-z\d.+＋\-−－=＝<>＜＞≤≥≠≦≧×÷·*/√()（）π½¼¾⅓⅔{SUP}{SUP_}{SUB}{SUB_}{NUMER}{NUMER_}{DENOM}{DENOM_}⁄₀-₉⁰¹²³⁴-⁹ \u00a0]*"
 FORMULA_LEFT, FORMULA_RIGHT = re.compile(_FORMULA_CHARS + r"\Z"), re.compile(_FORMULA_CHARS)
 MIXED_UNIT = re.compile(rf"(?<![A-Za-z])(?:{'|'.join(sorted(UNIT_WORDS, key=len, reverse=True))})(?![A-Za-z])|(?<![A-Za-z])[{UNIT_LETTERS}]/[{UNIT_LETTERS}](?![A-Za-z])")
 _DIGITS = r"\d[\d,]*(?:\.\d+)?"         # \\d 也收全形數字
+
+
+class _Units:
+    """一題裡哪些字母是單位，和用它們組成的樣式。平常就是上面那些；有證據時再加上 t、K、C…（rare）。"""
+
+    def __init__(self, rare: tuple = ()):
+        one = f"(?:{'|'.join((*rare, _WORDS))}|[{UNIT_LETTERS}])(?![A-Za-z])"
+        unit = rf"(?<![A-Za-z]){one}{_EXP}"
+        self.letters = UNIT_LETTERS + (" " + " ".join(w[-1] for w in rare if len(w.lstrip("μµ")) == 1) if rare else "")
+        self.unit = unit
+        self.measure = re.compile(rf"{unit}(?:{_JOIN}(?:[(（]{unit}(?:{_JOIN}{unit})*[)）]|{unit}|{_PER}))*(?:\s{one}(?:{SUP}[-−]\d{SUP_}|⁻[¹²³]))*") if rare else MEASURE
+        self.per_amount = re.compile(rf"(?:{unit})[/／]\d[\d.]*\s?(?:{unit})") if rare else PER_AMOUNT
+
+
 COUNTED = re.compile(r"[^\S\n]*(?:公[尺分里斤克升噸釐頃]|平方|立方|毫[升米克]|小時|分鐘|個(?![別人])|元|歲|倍|顆|枝|張|隻|棵)")   # 後面已經有中文單位：前面的字母是變數
 CHINESE_UNIT = re.compile(rf"{COUNTED.pattern}|[^\S\n]*(?:秒|分|度|%|％|°)")
 OPERATOR = re.compile(r"\s*([+＋\-−－=＝<>＜＞≤≥≠≦≧])\s*")
@@ -20716,10 +20925,16 @@ QUANTITY = r"時間|距離|位移|路程|速度|速率|加速度|長度|高度|�
 # 括號裡的字母前面是這些詞時，是量的代號不是單位：高(h)、體積(V)
 SYMBOL_OF = {"h": "高", "V": "體積|容積", "A": "面積|矩陣|集合|事件|點|角", "m": "質量|斜率|整數|中位數|平均數", "s": "周長|弧長|標準差|總和", "g": "重力加速度",
              "N": "數|人數", "L": "直線|線|長度|全長", "W": "寬|寬度|重量"}
+# 字母前面有這些詞時，字母是有單位的量（質量 m），不是未知的數（正整數 m）
+MEASURED_BY = {"m": "質量", "V": "體積|容積|電壓", "A": "面積", "h": "高度?|深度?", "s": "位移|路程|弧長|周長", "g": "重力加速度", "L": "長度|全長|電感", "W": "功|重量", "J": "熱量", "N": "正向力"}
+# 複合單位量的是什麼：（旁邊會寫的詞, 常用的代號）
+OVER_KIND = {"V/m": ("電場", "E"), "N/C": ("電場", "E"), "V/A": ("電阻", "R"), "N/m": ("彈力|彈性|力常數|張力", "k"), "C/s": ("電流", "Ii"), "J/C": ("電壓|電位", "V"), "C/V": ("電容", "C"), "J/s": ("功率", "P"),
+             "J/K": ("熱容", "C"), "A/s": ("變化率", ""), "V/s": ("變化率", ""), "T/s": ("變化率", ""), "g/L": ("濃度|密度|溶解度", "ρ"), "L/s": ("流量|流率", "Q"), "L/h": ("流量|流率", "Q"), "m/h": ("速", "v"), "W/m": ("強度", "I"), "J/g": ("熱", "")}
 # 句子在講哪一種量：算式裡隔空白的「x + 5 m」「y = 3 x + 2 m」要靠這些詞分
 UNIT_TOPIC = {"m": "長|寬|高|深|遠|距|跑|走|游|行駛|公尺|公分|身高|海拔|繩|路|每秒|[ck]m|面積|體積|教室|房間|土地|坪", "g": "重|克|質量|糖|鹽|粉|藥|水|肉|米|kg", "L": "水|油|容|公升|奶|汁|酒|液|瓶|桶|mL",
               "s": "秒|時間|歷時|經過|跑", "h": "小時|時間|歷時|經過|時速", "N": "力|牛頓|物重|重量|kg", "J": "功|能量|熱|焦耳", "W": "瓦|功率|燈|電", "V": "電|伏特|電池", "A": "電|安培", "K": "絕對溫度|凱氏"}
 STORAGE = "發電|電廠|功率|容量|記憶|檔案|下載|上傳|流量|隨身碟|硬碟|光碟|儲存|DVD|USB"
+POWER_OF_TEN = re.compile(rf"(?:(?<![\d.])\d[\d.]*\s*[×·]\s*)?(?<![\d.])10(?:{SUP}\s*[-−]?\s*(?:\d+|[a-z])\s*{SUP_}|⁻?[⁰¹²³⁴-⁹ⁿ]+)\s*\Z")     # 科學記號：3×10^{-9}m 的 3×10^{-9}
 KIND_AFTER = re.compile(r"\s*(?:的值|的行列式|的反矩陣|的轉置|(?:為|是)(?:正|負|偶|奇|整|質|有理|無理)|互為)")
 _PLACE = "餐|袋|車|牌|組|班|隊|案|攤|店|家|點|箱|盒|瓶|杯|桶|球|卡|票|棟|區|站|地|國|校|機|套"        # 「A 餐」「B 袋」是代稱，照變數排
 LABELS = [re.compile(p) for p in (
@@ -20776,7 +20991,23 @@ ALWAYS_WORDS = {"SAS", "ASA", "SSS", "AAS", "RHS", "ATP", "HIV", "WTO", "GNP", "
 ELEMENTS = set("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Cr Mn Fe Co Ni Cu Zn Br Ag Sn I Ba Pt Au Hg Pb".split())
 FORMULA = re.compile(rf"(?<![A-Za-z])(?:[A-Z][a-z]?(?:[₀-₉]+|{SUB}\d+{SUB_})?|[()])+(?![A-Za-z])")
 CHEMISTRY = re.compile("氣體|氧|氫|氮|碳|氯|硫|溶液|分子|反應|化學|酸|鹼|莫耳|離子|原子|沉澱|燃燒|→")
+# 在講這些時，$Na$、$Be$ 是元素；不然是兩個變數相乘
+SUBSTANCE = re.compile(rf"→\s*\d*[A-Z][a-z]?[A-Z(₀-₉{SUB}]|氣體|[氧氫氮碳氯硫氦鋰鈹氖鈉鎂鋁矽氬鉀鈣鉻錳鐵鈷鎳銅鋅溴銀錫鋇汞鉛鐳氡]|黃金|金屬|溶[液質劑解]|反應|化學|酸|鹼|莫耳|離子|原子|分子[量式]|元素|沉澱|燃燒")
+
+
+def is_substance(w: str) -> bool:
+    """整個拆得成元素符號，而且有兩個字母的元素：Na、HCl、MgO。"""
+    atoms = re.findall(r"[A-Z][a-z]?", w)
+    return "".join(atoms) == w and set(atoms) <= ELEMENTS | CHEMICAL and bool(set(atoms) & CHEMICAL)
+
+
+# $…$ 裡兩三個字母、不是變數相乘的：沒寫點的複合單位、打成大寫的單位（前面要有數字）、大寫開頭的函數名（後面要接括號或變數）
+MATH_UNITS = {"Nm", "Ns", "Js", "Wb", "Sv", "Gy", "Bq", "Kg", "Km", "Cm", "Mm", "Ml", "Kw", "Hr", "Min", "Sec", "Kb", "Mb", "Gb"}
+MATH_NAMES = {"Re", "Im", "Var", "Cov", "Arg", "Std", "Exp", "Adj", "Log", "Ln", "Sin", "Cos", "Tan", "Cot", "Sec", "Csc", "Max", "Min", "Det", "Lim", "Gcd", "Lcm"}
 CHEMICAL = {"He", "Li", "Be", "Ne", "Na", "Mg", "Al", "Si", "Cl", "Ar", "Ca", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Br", "Ag", "Sn", "Ba", "Au", "Hg", "Pb", "Ra", "Rn"}
+
+
+UNITS = {(): _Units()}                             # 用過的組合留著，不必每次重編
 
 
 class Hints:
@@ -20784,7 +21015,8 @@ class Hints:
 
     def __init__(self, seen: list):
         self.text = "\n".join(x.s for x in seen)
-        self.variables = {w for w in UNIT_LETTERS if any(x.variable(w) for x in seen)}
+        self.variables = {w for w in {*UNIT_LETTERS, *(w for w in RARE if re.search(RARE[w], self.text))} if any(x.variable(w) for x in seen)}
+        self.elsewhere = {w for w in {*UNIT_LETTERS, *RARE} if re.search(rf"\d{w}[/／]|[/／]{w}(?![A-Za-z])", self.text) and any(x.elsewhere(w) for x in seen)}
         self.names = set().union(*(x.names for x in seen))
         self.graded = any(x.graded for x in seen)
         self.lengths = set().union(*(x.lengths for x in seen)) - {x.s[a] for x in seen for a in x.terms}   # 有變數 m，但緊貼的 5m 講的是長度
@@ -20811,6 +21043,7 @@ class _Letters:
         self.geometry = bool(GEOMETRY.search(text) or about and GEOMETRY.search(about.text))
         self.values: dict[int, _Value | None] = {}
         self.terms: set[int] = set()                       # 這些位置的字母是係數乘的變數（2m+1 的 m）
+        self.units, self.rare, self.bare, self.taken = UNITS[()], set(), set(), set()   # rare：這一題有證據、當單位的少見字母（bare：去掉 μ）；taken：有證據，但同題拿來當未知數的
         for pat in LABELS + LABELS_IN_MATH:
             for m in pat.finditer(text):
                 for k in range(1, (m.lastindex or 0) + 1):
@@ -20827,7 +21060,7 @@ class _Letters:
         self.grades()
         self.options()
         self.english()
-        for m in PER_AMOUNT.finditer(text):
+        for m in self.units.per_amount.finditer(text):
             self.mark(m.start(), m.end())
         self.measures()
 
@@ -20836,7 +21069,7 @@ class _Letters:
 
     def topic(self, w: str, pattern: str | None = None) -> bool:
         """這句（或這題）在講的是不是 w 這個單位的量：m 要有長、寬、公尺…"""
-        key = pattern or UNIT_TOPIC.get(w, "$^")
+        key = pattern or (RARE[w[-1]] if w in self.rare else UNIT_TOPIC.get(w, "$^"))
         if key not in self.topics:
             self.topics[key] = bool(re.search(key, self.s) or self.about and re.search(key, self.about.text))
         return self.topics[key]
@@ -20869,7 +21102,10 @@ class _Letters:
     def value_before(self, a: int) -> _Value | None:
         """位置 a 左邊緊接（或隔空白）的那個值；左邊不是值就回 None。"""
         if a not in self.values:
-            self.values[a] = self.scan_back(a)
+            v = self.scan_back(a)
+            if v and v.kind != "number" and (m := POWER_OF_TEN.search(self.s[max(0, a - NEAR):a])):
+                v = _Value(max(0, a - NEAR) + m.start(), "number", v.gap, v.math)      # 3×10^{-2}m×4×10^{-2}m、a×10^{3}m：只看科學記號那一段
+            self.values[a] = v
         return self.values[a]
 
     def scan_back(self, a: int) -> _Value | None:
@@ -20896,7 +21132,7 @@ class _Letters:
                 j, kind = k, "number"
             elif c in "～~–" and kinds and j > 1 and s[j - 2].isdigit():
                 j, kind = j - 1, "number"
-            elif c in "/／" and (m := re.search(r"(?<![A-Za-z])[A-Za-z]+\Z", s[max(0, j - 9):j - 1])) and (m.group(0) in UNIT_WORDS or m.group(0) in UNIT_LETTERS):
+            elif c in "/／" and (m := re.search(r"(?<![A-Za-z])[A-Za-z]+\Z", s[max(0, j - 9):j - 1])) and (m.group(0) in UNIT_WORDS or m.group(0) in self.units.letters or m.group(0) in self.bare):
                 break                                                      # g/100g 水：每 100 g，不是 g÷100
             elif c in "×·*/／" and kinds and j > 1 and (s[j - 2].isalnum() or s[j - 2] in f"π{SUP_}{SUB_}{DENOM_}{SMALL}"):
                 j, kind = j - 1, "number"
@@ -20982,7 +21218,7 @@ class _Letters:
                 i = j + 1
             elif c.isascii() and c.isalpha() and not kinds & {"letters"}:
                 m = re.match(r"[A-Za-z]+", s[i:i + NEAR])
-                if kinds and MEASURE.match(s, i) or len(m.group(0)) > 3:
+                if kinds and self.units.measure.match(s, i) or len(m.group(0)) > 3:
                     break
                 kinds.add("letters")
                 i += len(m.group(0))
@@ -20994,7 +21230,84 @@ class _Letters:
 
     # ── 單位 ──
     def measures(self) -> None:
-        found = [(m.start(), m.end()) for m in MEASURE.finditer(self.s)]
+        rare = self.rare_units()
+        while True:
+            key = tuple(sorted(rare))
+            if key not in UNITS:
+                UNITS[key] = _Units(key)
+            self.rare, self.units = rare, UNITS[key]
+            self.bare = {w.lstrip("μµ") for w in rare}
+            self.values.clear()
+            self.seen.clear()
+            found = self.find_terms()
+            taken = {w for w in rare if self.variable(w) or self.about and w in self.about.variables}
+            if not taken:
+                break
+            rare, self.taken = rare - taken, self.taken | taken            # 同題拿 t 當時間：5t 就不是 5 噸，重看一次
+        for a, b in found:
+            if self.is_unit(a, b):
+                self.mark(a, b)
+        for m in OVER.finditer(self.s):
+            if self.is_over(m):
+                self.mark(m.start(), m.end())
+
+    def is_over(self, m: re.Match) -> bool:
+        """斜線兩邊都是單位，前面是數字、空格，或在括號裡（電場（N/C））。"""
+        one, two = m.group(1), m.group(2)
+        if self.quotient(m.start(), m.end()):
+            return False
+        single = "".join(RARE) + UNIT_LETTERS
+        if not (f"{one}/{two}" in UNIT_OVER_UNIT or (one in UNIT_WORDS or one in single) and (two in UNIT_WORDS or two in single) and (one in UNIT_WORDS or two in UNIT_WORDS)):
+            return False
+        v, text = self.value_before(m.start()), self.s + ("\n" + self.about.text if self.about else "")
+        framed = re.search(r"[（(]\s*\Z", self.s[max(0, m.start() - 3):m.start()]) and re.match(r"\s*[)）]", self.s[m.end():m.end() + 3])
+        framed = framed or re.search(r"單位[^，。；\n]{0,12}\Z", self.s[max(0, m.start() - 16):m.start()])
+        return bool(framed or v and v.kind != "letters") and not (len(one + two) == 2 and all(is_number_name(w, text) for w in one + two))
+
+    def elsewhere(self, w: str) -> bool:
+        """斜線算式以外的地方，w 是不是變數。5J/C 的 J 自己不能當 J 是變數的證據。"""
+        terms, seen = self.terms, self.seen.get(w)
+        self.terms = {x for x in terms if self.s[x + 1:x + 2] not in ("/", "／") and self.s[max(0, x - 1):x] not in ("/", "／")}
+        self.seen.pop(w, None)
+        try:
+            return self.variable(w)
+        finally:
+            self.terms = terms
+            self.seen.pop(w, None)
+            if seen is not None:
+                self.seen[w] = seen
+
+    def quotient(self, a: int, b: int) -> bool:
+        """數字緊貼的 3V/A 是不是兩個變數相除。兩個字母都是變數或量名（體積 V、面積 A）才算；只有一個時，還要是等式，而且左邊不是這種單位量的東西。
+        旁邊就在講這種單位的量（電場 3V/m、E=3V/m）一定是單位；沒有證據也是單位。"""
+        m = re.fullmatch(rf"([A-Za-z])[/／]([A-Za-z]){_EXP}", self.s[a:b])
+        v = self.value_before(a) if m else None
+        if not v or v.gap or v.kind != "number" or m.group(1) + m.group(2) == "ms":
+            return False
+        words, symbols = OVER_KIND.get(f"{m.group(1)}/{m.group(2)}", ("(?!)", ""))
+        head = self.s[max(0, v.start - 16):v.start]
+        left = re.search(r"(?<![A-Za-z\d])([A-Za-z])[^\S\n]*[=＝][^\S\n]*\Z", head)
+        if re.search(rf"(?:{words})[^，。；\n]{{0,6}}\Z", head) or re.match(rf"[^，。；\n]{{0,4}}(?:{words})", self.s[b:b + 12]) or left and left.group(1) in symbols:
+            return False
+        text = self.s + ("\n" + self.about.text if self.about else "")
+        known = [w for w in m.groups() if self.elsewhere(w) or self.about and w in self.about.elsewhere or w in MEASURED_BY
+                 and re.search(rf"(?:{MEASURED_BY[w]})\s*(?:為|是)?\s*{w}(?![A-Za-z])|(?<![A-Za-z]){w}\s*(?:為|是|表示|代表)[^，。；\n]{{0,3}}(?:{MEASURED_BY[w]})", text)]
+        return len(known) == 2 or bool(known and left)
+
+    def rare_units(self) -> set[str]:
+        """t、K、C、F、T 這類少見的單位：接在數字後面（或寫成「多少 t」「載重（t）」），而且這一題在講那個量，才列進來。"""
+        out = set()
+        for m in RARE_TOKEN.finditer(self.s):
+            w, a, b = m.group(0), m.start(), m.end()
+            if w in out or a in self.up or not self.topic(w, RARE[w[-1]]):
+                continue
+            v = self.value_before(a)
+            if v and v.kind != "letters" or self.said(a, b, w) or re.search(rf"\d\s?{_UNIT}[/／·・⋅‧∙]\Z", self.s[max(0, a - 12):a]) or re.search(r"[（(]\s*\Z", self.s[max(0, a - 3):a]) and re.match(r"\s*[)）]", self.s[b:b + 3]) and self.in_brackets(a, b, w):
+                out.add(w)
+        return out
+
+    def find_terms(self) -> list[tuple[int, int]]:
+        found = [(m.start(), m.end()) for m in self.units.measure.finditer(self.s)]
         # 緊貼在數字後面的（5m、300g）：先找出確定在式子裡當變數的，再沿著＋－、與、、傳給同一條式子的其他項（5m−3m=3、2L 與 3N 相交）
         glued = {a: b for a, b in found if (v := self.value_before(a)) and not v.gap and v.kind in ("number", "group") and not re.search(r"[/／·・⋅‧∙]", self.s[a:b])}
         inside: set[int] = set()                           # 後面又隔空白接了單位：(15−3m) V、$3g+7$ kg、2h m 裡的字母不可能再是單位
@@ -21014,9 +21327,7 @@ class _Letters:
                     if last in self.terms and re.fullmatch(r"\s*[+＋\-−－=＝與和、]\s*", between):
                         self.terms.add(a)
                 last = a
-        for a, b in found:
-            if self.is_unit(a, b):
-                self.mark(a, b)
+        return found
 
     def in_formula(self, v: _Value, a: int, b: int) -> bool:
         """緊貼數字的單位字母，看前後就知道是式子裡的一項：2m+1、x=2m、3m=9、log 2m、(2m, 3)、2m 為偶數。"""
@@ -21026,14 +21337,22 @@ class _Letters:
             return True                                                    # 2^{3m}、a_{2m}
         if NUMER in scope or DENOM in scope:
             other = self.other_half(a)
-            if other and not MEASURE.search(other):
+            if other and not self.units.measure.search(other):
                 return True                                                # 2m/3 的直式分數；20m/5s 是單位
+        token = re.match(r"[μµ]?[A-Za-z]*", s[a:b]).group(0)
+        if token in self.rare:
+            w, verdict = token, self.rare_term(v, a, b, token)
+            if verdict is not None:
+                return verdict
+        power = bool(POWER_OF_TEN.search(s[v.start:a]))
         op = OPERATOR.match(after)
         if op:
             kind, end = self.term_after(b + op.end())
             clause = re.split(r"[，。；、\n]", s[end:end + NEAR])[0]
-            named = MEASURE.match(s[end:end + 24].lstrip()) or CHINESE_UNIT.match(s, end) or re.search(r"[（(]\s*(?:%s|公|平方|立方|小時|分鐘|秒|元)" % MEASURE.pattern, clause)
-            if kind in ("number", "letters", "group") and not named and not (op.group(1) in "=＝" and MEASURE.search(clause)):
+            named = self.units.measure.match(s[end:end + 24].lstrip()) or CHINESE_UNIT.match(s, end) or power and re.match(r"\s*(?:[奈微皮毫]米|埃|光年)", s[end:end + 8]) or re.search(r"[（(]\s*(?:%s|公|平方|立方|小時|分鐘|秒|元)" % self.units.measure.pattern, clause)
+            if power and named and op.group(1) in "=＝":
+                return False                                               # 10^{-9}m=1 奈米：換算
+            if kind in ("number", "letters", "group") and not named and not (op.group(1) in "=＝" and self.units.measure.search(clause)):
                 return True
         prior = re.search(r"\s*([+＋\-−－])\s*\Z", head)
         left = self.value_before(v.start - len(prior.group(0))) if prior else None
@@ -21051,18 +21370,49 @@ class _Letters:
                     or re.search(r"[（(]\s*\Z", head) and (m := re.match(r"\s*[,，]\s*[-−－]?([\d.]+|[A-Za-z])\s*[)）]", after)) and m.group(1) != w
                     or re.search(r"[（(]\s*[-−－]?(?:[\d.]+|[A-Za-z])\s*[,，]\s*\Z", head) and re.match(r"\s*[)）]", after)
                     or w == "A" and re.search(r"求出\s*\Z", head) or re.search(r"(?:求|化簡|直線|矩陣|行列式|集合)\s*\Z", head)
-                    or re.search(r"(?<![A-Za-z\d])[xyzabcknpq]\s*[=＝]\s*\Z", head) and not self.topic(w) and not self.context
-                    or re.search(r"(?<![A-Za-z\d])[a-z]\s*[×·*]\s*\Z", head)
+                    or re.search(r"(?<![A-Za-z\d])[xyzabcknpq]\s*[=＝]\s*\Z", head) and not self.topic(w) and not self.context and not power
+                    or re.search(r"(?<![A-Za-z\d])[a-z]\s*[×·*]\s*\Z", head) and not power
                     or re.match(rf"\([A-Za-z\d][^(){_CJK}]*\)", after)
-                    or ratio and not MEASURE.match(after[ratio.end():].lstrip()))
+                    or ratio and not self.units.measure.match(after[ratio.end():].lstrip()))
+
+    def stands_for(self, name: str, w: str) -> bool:
+        """同題說過這個字母就是 w 量的那個量：載重 x、x 公噸。"""
+        said = rf"(?:{RARE_OWN[w[-1]]}){_SAYS}{name}(?![A-Za-z])|(?<![A-Za-z]){name}\s*{RARE_SAME[w[-1]]}"
+        return bool(re.search(said, self.s) or self.about and re.search(said, self.about.text))
+
+    def rare_term(self, v: _Value, a: int, b: int, w: str) -> bool | None:
+        """少見的單位字母，看前後能不能確定是變數（True）或單位（False）；看不出來回 None，照一般單位的規則。"""
+        s = self.s
+        head, after = s[max(0, v.start - NEAR):v.start], s[b:b + NEAR]
+        if b > a + len(w) and s[a + len(w)] in f"²³¹⁻{SUP}" or after[:1] in tuple(SUB + SMALL) or RARE_COUNTER.match(after):
+            return True                                                    # 4.9t²、2C₁、6C 人
+        other = RARE_OTHER.search(head)
+        if other and not re.search(rf"(?:{RARE_OWN[w[-1]]}){_SAYS}\Z", head):
+            return True                                                    # 路程 20t、週期為 2T
+        if re.match(rf"\s*[（(]\s*{_DIGITS}\s?{RARE_SAME[w[-1]]}", after):
+            return False                                                   # 2.5t(2500kg)
+        lhs = re.search(rf"([A-Za-zΔθ]+)(?:{SUB}[^{SUB_}]*{SUB_}|[{SMALL}])*\s*[=＝]\s*\Z", head)
+        if lhs and not re.search(rf"(?:[\d{BLANKS}{SUP_}{DENOM_})）]|⁄{SUB}[^{SUB_}]*{SUB_})\s?{self.units.measure.pattern}\s*[=＝]\s*\Z", head) and (len(lhs.group(1).lstrip("Δ")) > 1 or lhs.group(1)[-1] not in RARE_SYMBOL[w[-1]] and not self.stands_for(lhs.group(1), w)):
+            return True                                                    # v=9.8t；Q=6C、「載重 x 公噸，x=3.5t」是單位
+        op = OPERATOR.match(after)
+        if op:
+            kind, end = self.term_after(b + op.end())
+            same = re.match(rf"\s*(?:{RARE_SAME[w[-1]]}|[μµmnpk]?{w[-1]}(?![A-Za-z]))", s[end:end + 12]) or re.match(rf"{_DIGITS}\s?{RARE_SAME[w[-1]]}", after[op.end():])
+            if kind == "number" or same:                                   # 2.5t=2500kg、3t+2t 是單位；6C=30、2t+1 是變數
+                return None if same and op.group(1) not in "=＝" else not same
+        return None
 
     def in_equation(self, v: _Value, a: int, b: int, w: str) -> bool:
         """這一項所在的式子裡，有沒有別的變數或沒有單位的數和它相加減（3u−2w≤0.5m³、15−3g²）。h=5m、I=V÷R=2A 是量等於多少，不算。"""
         s = self.s
         lo = v.start - len(FORMULA_LEFT.search(s[max(0, v.start - NEAR):v.start]).group(0))
         times = "1" if v.kind == "group" else s[v.start:a]                  # (20−2x)m 的括號是倍數，裡面的項不算
-        text = s[lo:v.start] + times + s[a:b] + FORMULA_RIGHT.match(s[b:b + NEAR]).group(0)
-        at, sides = v.start - lo + len(times), []
+        near = re.sub("[μµ]", " ", s[b:b + NEAR]) if w in self.rare else s[b:b + NEAR]       # 5μC＋3μC：μ 不在算式的字元裡
+        parts = [s[lo:v.start], times, s[a:b] + FORMULA_RIGHT.match(near).group(0)]
+        if w in self.rare or POWER_OF_TEN.search(s[v.start:a]):            # 10^{-9}m 的負號是次方，不是減
+            parts = [re.sub(rf"{SUP}[^{SUP_}]*{SUP_}|[μµ]", lambda m: " " if len(m.group(0)) == 1 else "", x) for x in parts]
+            parts = [re.sub(r"(?<![A-Za-z])[a-z]\s*[×·]\s*(?=10(?!\d)|\Z)", "", x) for x in parts]                   # a×10^{n}m 的 a 是係數
+        text, at, sides = "".join(parts), len(parts[0] + parts[1]), []
         for m in re.finditer(r"[^=＝<>＜＞≤≥≠≦≧]+", text):
             sides.append((m.start() <= at < m.end(), m.group(0)))
         mine = next((x for on, x in sides if on), "")
@@ -21072,7 +21422,7 @@ class _Letters:
         if any(re.fullmatch(r"[\d.√]+", x) for x in others) and re.fullmatch(rf"\s*[\d.]+{w}(?:[²³]|{SUP}\d{SUP_})?\s*", mine) and len(sides) == 2:
             return True                                                    # 3=2m、2m≤5
         # x+3=2m、3T=5m：另一邊是別的變數的式子；講長度、重量的句子不算（2x=10m）
-        return any(re.search(rf"\d\s*(?![{UNIT_LETTERS}](?![A-Za-z]))[A-Za-z]", x) or self.loose_terms(x, w, True) for x in others) and not self.topic(w) and not self.context
+        return any(re.search(rf"\d\s*(?![{self.units.letters}](?![A-Za-z]))[A-Za-z]", x) or self.loose_terms(x, w, True) for x in others) and not self.topic(w) and not self.context
 
     def loose_terms(self, side: str, w: str, letters_only: bool = False) -> bool:
         """式子的一邊，用＋－隔開後，有沒有哪一項是變數或純數（和帶單位的項不能相加減）。只有一項時不算。"""
@@ -21083,8 +21433,8 @@ class _Letters:
         for x in terms:
             bare = re.sub(rf"[{SUP}{SUB}][^{SUP_}{SUB_}]*[{SUP_}{SUB_}]|[{SMALL}{NUMER}{NUMER_}{DENOM}{DENOM_}()（）\s×÷·*/√]", " ", x)
             letters = re.findall(r"[A-Za-z]+", bare)
-            kinds |= {next((k for k, v in SAME_KIND.items() if y in v), y) for y in letters}
-            if not letters and not letters_only or any(y not in UNIT_WORDS and y not in UNIT_LETTERS and y not in UNIT_PRODUCTS and y not in FUNCS for y in letters):
+            kinds |= {("重" if y == "t" else y[-1]) if y in self.bare else next((k for k, v in SAME_KIND.items() if y in v), y) for y in letters}
+            if not letters and not letters_only or any(y not in UNIT_WORDS and y not in self.units.letters and y not in self.bare and y not in UNIT_PRODUCTS and y not in FUNCS for y in letters):
                 return True
         return len(kinds) > 1                                              # 12h+3V：時間和電壓不能相加，是變數；3m+20cm 可以
 
@@ -21111,21 +21461,25 @@ class _Letters:
 
     def measured(self, p: int) -> bool:
         """p 前面那個字母是「數字＋單位」（5m＋3m 的第一個 m），不是單獨的變數。"""
-        m = re.search(rf"(?<![A-Za-z]){_UNIT}\Z", self.s[max(0, p - 12):p])
+        m = re.search(rf"(?<![A-Za-z]){self.units.unit}\Z", self.s[max(0, p - 12):p])
         v = self.value_before(p - len(m.group(0))) if m else None
         return bool(v and v.kind != "letters")
 
     def is_unit(self, a: int, b: int) -> bool:
         s, math, text = self.s, self.math[a], self.s[a:b]
+        if self.quotient(a, b):
+            return False                                                   # h=3V/A，V 為體積、A 為面積
         if re.search(r"[/／]", text):
             return True                                                    # m/s、kg·m/s²；真的分數早就排成直式了
         w = (re.match(r"[μµ°]?[A-Za-z]+|.", text) or [""])[0]
-        if re.search(r"[（(][^\S\n]*\Z", s[max(0, a - NEAR):a]) and re.match(r"\s*[)）]", s[b:b + NEAR]):
+        if re.search(r"[（(]\s*\Z", s[max(0, a - NEAR):a]) and re.match(r"\s*[)）]", s[b:b + NEAR]):      # 距離（⏎m）：括號裡可以換行，和 alone、rare_units 一致
             return self.in_brackets(a, b, text)
         v = self.value_before(a)
         if len(re.split(r"[·・⋅‧∙ ]", text)) > 1:                           # N·m、A·h、m s⁻¹
             return bool(v or AS_UNIT_BEFORE.search(s[max(0, a - 12):a]) or re.search(rf"{SUP}[-−]|⁻", text) or any(p.rstrip("²³") in UNIT_WORDS for p in re.split(r"[·・⋅‧∙ ]", text)))
         if v and v.gap:
+            if w in self.rare and w not in UNIT_LETTERS and self.rare_term(v, a, b, w):
+                return False                                               # 6 C 人、週期為 2 T
             if math and a - 1 in self.wide:
                 return True
             if math and (v.kind in ("letters", "group") or "π" in s[v.start:a]):
@@ -21154,8 +21508,8 @@ class _Letters:
         if op:
             kind, end = self.term_after(b + op.end())
             if kind in ("number", "letters", "group"):
-                other = re.match(rf"[^\S\n]*({MEASURE.pattern})", s[end:end + 24])
-                if not (other or CHINESE_UNIT.match(s, end) or re.match(rf"[^\S\n]*(?:[:：]|[（(]\s*(?:{MEASURE.pattern}|公|平方|立方|小時|分鐘|秒|元))", s[end:end + NEAR])):
+                other = re.match(rf"[^\S\n]*({self.units.measure.pattern})", s[end:end + 24])
+                if not (other or CHINESE_UNIT.match(s, end) or re.match(rf"[^\S\n]*(?:[:：]|[（(]\s*(?:{self.units.measure.pattern}|公|平方|立方|小時|分鐘|秒|元))", s[end:end + NEAR])):
                     return not (kind == "letters" and op.group(1) in "=＝" and self.topic(w))
                 if other and w.isupper() and op.group(1) in "+＋-−" and re.fullmatch(r"[A-Z]", other.group(1)) and other.group(1) != w:
                     return True                                            # 3 A + 2 V 沒有意義，是矩陣
@@ -21173,27 +21527,42 @@ class _Letters:
 
     def glued(self, v: _Value, a: int, b: int, text: str, w: str) -> bool:
         """數字緊貼單位（300g、5m、$5m$）：預設就是單位。只有同一題有明確的變數證據才當係數乘變數。"""
-        if v.kind == "letters" or a in self.terms or w == "K":
-            return False                                                   # r²h、2m+1；5K 沒有人這樣寫溫度
+        if v.kind == "letters" or a in self.terms or w == "K" and w not in self.rare:
+            return False                                                   # r²h、2m+1；5K 要有溫度的證據
         if w in UNIT_AFTER_VALUE and w.isupper():
             return self.topic(w, STORAGE)
         if not (self.variable(w) or self.about and w in self.about.variables):
-            return True
+            left = re.search(r"(?<![A-Za-z\d])([A-Za-z])\s*[=＝]\s*\Z", self.s[max(0, v.start - 16):v.start])
+            return not (left and POWER_OF_TEN.search(self.s[v.start:a]) and left.group(1) not in w + QUANTITY_OF.get(w, "") and w in MEASURED_BY        # E=10^{5}A，A 為面積
+                        and re.search(rf"(?<![A-Za-z]){w}\s*(?:為|是|表示|代表)\s*(?:{MEASURED_BY[w]})", self.s + (self.about.text if self.about else "")))
+        known = self.has_unit(w) if POWER_OF_TEN.search(self.s[v.start:a]) else 2
+        if not known:
+            return False                                                   # x=10^{2}m，且 m 為正整數
         head, after = self.s[max(0, v.start - 16):v.start], self.s[b:b + 8]   # 同題有變數 m，這裡講的還是長度：「長為 5m」「h=5m」「5m 高」
         lhs = re.search(r"(?:\A|[^A-Za-z\d×÷·*/=＝+＋\-−－)）½])([A-Za-z])(?:[₀-₉]|_\d)?\s*(?:[=＝]|為|是)\s*\Z", head)
-        if (re.search(rf"(?:{UNIT_TOPIC.get(w, '$^')})\s*(?:約|為|是|有|共|＝|=)?\s*\Z", head) or lhs and lhs.group(1) in w + QUANTITY_OF.get(w, "")
+        if (re.search(rf"(?:{UNIT_TOPIC.get(w, '$^')})\s*(?:約|為|是|有|共|＝|=)?\s*\Z", head) or lhs and lhs.group(1) in w + QUANTITY_OF.get(w, "") and (known == 2 or lhs.group(1) != "x")
                     or w == "m" and re.match(r"\s*(?:長|寬|高|遠|深|厚|處|外)", after)):
             self.lengths.add(w)
             return True
         return bool(self.about and w in self.about.lengths and not self.variable(w))      # 題幹「竹竿長 5m」，選項的 2m 也是長度
+
+    def has_unit(self, w: str) -> int:
+        """同題的字母 w 是不是有單位的量，而不是未知的數。2：質量 m、m=9.1×10^{-31}kg（r=5.3×10^{-11}m 的 m 還是公尺）；1：只寫了 m 公斤；0：不是。"""
+        text = self.s + ("\n" + self.about.text if self.about else "")
+        if re.search(rf"(?:{MEASURED_BY.get(w, '$^')})\s*{w}(?![A-Za-z])", text):
+            return 2
+        return 2 if any((unit := MEASURE.search(re.split(r"[，。；、=＝\n]", text[m.end():m.end() + 40])[0])) and unit.group(0) != w for m in re.finditer(rf"(?<![A-Za-z]){w}\s*[=＝]", text)) else int(bool(re.search(rf"(?<![A-Za-z\d)）{SUP_}]){w}\s*(?:公[尺分里斤克升噸]|平方|立方|毫|(?:kg|cm|km|mL)(?![A-Za-z]))", text)))
 
     def in_brackets(self, a: int, b: int, text: str) -> bool:
         """距離(m)、面積（m²）、5×4=20（m²）是單位；f(m)、P(A) 是函數，高(h)、體積(V) 是量的代號。"""
         s, w = self.s, text[0]
         if self.math[a]:
             return False
-        p = a - len(re.search(r"\s*[（(][^\S\n]*\Z", s[max(0, a - NEAR):a]).group(0))                          # 括號前面的內容到這裡
+        rare = text not in UNIT_LETTERS and RARE_TOKEN.fullmatch(text)
+        p = a - len(re.search(r"\s*[（(]\s*\Z", s[max(0, a - NEAR):a]).group(0))                          # 括號前面的內容到這裡
         v = self.value_before(p) if p else None
+        if rare and not (v and v.kind != "letters"):
+            return bool(re.search(rf"(?:{RARE_OWN[text[-1]]})\s*\Z", s[max(0, p - NEAR):p]))    # 載重（t）、電量(C)；時間(t)、f(t) 不是單位
         q = a - 1 - (len(s[max(0, a - NEAR):a]) - len(s[max(0, a - NEAR):a].rstrip()))                                          # 括號本身
         if v and v.kind == "letters" and s[q] == "（" and not re.search(r"(?<![A-Za-z\d×·])[fgPE]\Z", s[max(0, p - 2):p]) and re.match(r"\s*[)）]\s*(?:$|[，。；、：\n])", s[b:b + 8]):
             return True                                                    # 周長＝4a（m）、剩下 20－x（m）
@@ -21205,7 +21574,7 @@ class _Letters:
             return not name or len(text) > 1 and not re.match(r"[fghPE](?![A-Za-z])", name.group(0)) or spaced and not re.match(r"[fghPEFGnN](?![A-Za-z])", name.group(0))
         if s[q] == "(" and not p and re.match(r"\)\s*[=＝]", s[b:b + NEAR]):
             return False
-        if s[q] == "(" and (re.search(r"[+\-−<>≤≥]\s*\Z", s[max(0, (v.start if v else p) - NEAR):v.start if v else p]) and not (v and v.kind == "blank") or re.match(rf"\)\s*[+\-−<>≤≥]|\)[^\S\n]+{_UNIT}", s[b:b + NEAR])):
+        if s[q] == "(" and (re.search(r"[+\-−<>≤≥]\s*\Z", s[max(0, (v.start if v else p) - NEAR):v.start if v else p]) and not (v and v.kind == "blank") or re.match(rf"\)\s*[+\-−<>≤≥]|\)[^\S\n]+{self.units.unit}", s[b:b + NEAR])):
             return False                                                   # 2(A)+3、5−2(m²)、5(V) N/m²：括號是相乘，不是標單位
         if v or s[p - 1:p] in (")", "）"):
             return True
@@ -21227,10 +21596,13 @@ class _Letters:
 
     def variable(self, w: str) -> bool:
         """明確的變數證據：這個字母在同一段別的地方單獨當未知數（m=5、求 m、設 m 為、m、n 為整數、2^m、f(m)），或和別的字母相乘（mn、mx）。"""
+        if w in self.taken:
+            return True
         if w not in self.seen:
             self.seen[w] = False                           # 判斷過程會用到自己，先當作沒有
             self.seen[w] = any(self.s[a] == w for a in self.terms) or any(self.alone(m.start(), w) for m in re.finditer(rf"(?<![A-Za-z]){w}(?![A-Za-z])", self.s)) or len(w) == 1 and any(
                 m.group(0) not in PROSE | UNIT_WORDS | UNIT_PRODUCTS | UNIT_AFTER_VALUE | FUNCS | {"nm", "dm"} and m.start() not in self.up and self.is_name(m.group(0), m.start())
+                and not (RARE_TOKEN.fullmatch(m.group(0)) and self.value_before(m.start()))
                 and not re.search(r"[A-Za-z][ ,.]*\Z", self.s[max(0, m.start() - 4):m.start()]) and not re.match(r"[ ,.]*[A-Za-z]", self.s[m.end():m.end() + 4])
                 for m in re.finditer(rf"(?<![A-Za-z])(?:[a-z]{{0,2}}{w}[a-z]{{0,2}}|{w}[xyz])(?![A-Za-z])", self.s) if 1 < len(m.group(0)) < 4)
         return self.seen[w]
@@ -21248,9 +21620,19 @@ class _Letters:
         if w.isupper():                                    # 點 N、A 地、A 餐是名稱，和 3N、5A 無關；A 還要真的在算
             if re.search(r"(?:點|圓|△|∠|線段|弦|弧)\s*\Z", before) or re.match(rf"\s*(?:{_PLACE}|為\s*[A-Z]{{2}}\s*的?中點)", after):
                 return False
+            if w in RARE and w not in UNIT_LETTERS and self.listed(p):
+                return False
             if w == "A":
-                return bool(re.match(rf"\s*(?:{_OPS}|[×·∪∩{SUP}²⁻])", after) or re.search(rf"(?:{_OPS}|[×·∪∩]|求|設|令|矩陣|集合|事件|數(?:為|是)?)\s*\Z", before) or re.search(r"(?<![A-Za-z])[A-Za-z]\(\Z", before))
+                if re.match(r"\s*(?:[、,，和與及]\s*[A-Za-z]\s*)*[皆都均]?(?:為|是)\S{0,3}數", s[q:q + 24]):
+                    return True                            # A 為正整數、A、B 都是質數；「A 為甲電器」「A 點」不算
+                return bool(re.match(rf"\s*(?:{_OPS}|[×·∪∩{SUP}²⁻])", after) or re.search(rf"(?:{SUP}|{_OPS}|[×·∪∩]|求|設|令|矩陣|集合|事件|數(?:為|是)?)\s*\Z", before) or re.search(r"(?<![A-Za-z])[A-Za-z]\(\Z", before))
         return True
+
+    def listed(self, p: int) -> bool:
+        """「A、B、C 三個小球」裡的 C 是名字，不是未知數；「A、B、C 為正整數」才是。"""
+        s = self.s
+        a, b = p - len(re.search(r"(?:(?<![A-Za-z])[A-Z]\s*[、,，和與及]\s*)*\Z", s[max(0, p - NEAR):p]).group(0)), p + len(re.match(r"[A-Z](?:\s*[、,，和與及]\s*[A-Z](?![A-Za-z]))*", s[p:p + NEAR]).group(0))
+        return b - a > 1 and not re.match(rf"\s*(?:{_OPS}|[皆都均各]?(?:為|是)?\s*[正負整實有自質]\S{{0,3}}數)", s[b:b + 12]) and not re.search(r"(?:設|令|求|未知數|變數)\s*\Z", s[max(0, a - 6):a])
 
     # ── 其他正體的字 ──
     def grades(self) -> None:
@@ -21307,7 +21689,7 @@ class _Letters:
         s, math, b = self.s, self.math[a], a + len(w)
         if len(w) == 1:
             return True
-        if w in FUNCS or w in UNIT_WORDS or w in CHEMICAL:
+        if w in FUNCS or w in UNIT_WORDS or (is_substance(w) and not self.is_product(w) if math else w in CHEMICAL):
             return False
         if w.isupper():
             return self.is_vertices(w, a, math)
@@ -21317,9 +21699,18 @@ class _Letters:
         joined = math or bool(re.search(rf"(?:{_OPS}|[×÷·]|[∥⊥∼])[^\S\n]*\Z|[\d½¼¾⅓⅔{SUP_}{DENOM_}²³(（|√]\Z", s[max(0, a - NEAR):a]) or re.match(rf"\s*(?:{_OPS}|[×÷·])|[²³{SUP}|]", s[b:b + NEAR]))
         if w.islower():
             return joined or w not in PROSE | UNIT_PRODUCTS
-        if w != "pH" and re.search(r"[A-Za-z\d)）][^\S\n]*[=＝][^\S\n]*\Z", s[max(0, a - 8):a]) and re.match(rf"[^\S\n]*(?:{_OPS}|[，。；、）)]|$)", s[b:b + 8]):
+        if math and w not in ("pH", "pOH"):                                # $Q=It$ 計算、$Be$、$nRT$：數學式裡就是相乘，和後面接什麼字無關
+            after = s[b:b + NEAR]
+            return not (w in MATH_UNITS and self.value_before(a) or w in MATH_NAMES and re.match(r"[^\S\n]*[(（A-Za-z\d]", after)
+                        or w.lower() in PROSE | ENGLISH_WORDS and re.match(r"[^\S\n]+[A-Za-z]", after))     # $If x>0$ 是英文句
+        if w != "pH" and re.search(r"[A-Za-z\d)）][^\S\n]*[=＝][^\S\n]*\Z", s[max(0, a - 8):a]) and re.match(rf"[^\S\n]*(?:{_OPS}|[，。；、）)]|${'' if w in ('No', 'Yes', 'Ok') else f'|[{_CJK}]'})", s[b:b + 8]):
             return True                                                    # W＝Fs、PV＝nRT
         return (joined or s[b:b + 1] == "(") and bool(re.fullmatch(r"[A-Z][xyzhr]{1,2}|[a-z]{1,2}[A-Z]", w))      # Ax+By、aX、kX；NaCl、iPhone 不是
+
+    def is_product(self, w: str) -> bool:
+        """數學式裡的 Mg、Ne 是相乘還是元素：整題寫過 W=Mg 就是相乘；沒有在講元素、化學也是。"""
+        text = self.s + ("\n" + self.about.text if self.about else "")
+        return bool(re.search(rf"[A-Za-z)）][^\S\n]*[=＝][^\S\n]*{w}(?![A-Za-z])", text)) or not SUBSTANCE.search(text)
 
     def is_vertices(self, w: str, a: int, math: bool) -> bool:
         """AB、ABC、ABCDE：點名還是縮寫（QR、AI、CD、GPS）。"""
@@ -21661,7 +22052,7 @@ class TextCtx:
             if self.cells:
                 t = MATH_ON + t + MATH_OFF
             if self.math_subject:
-                t = SLASH_FRAC.sub(slash_frac, t)
+                t = SLASH_FRAC.sub(lambda m: slash_frac(m, self.about.text if self.about else ""), t)
             m = _Math(t, self.dialect, self.tall, self.mats, self.math_subject)
             t = m.run()
             self.lossy |= m.lossy
@@ -21682,9 +22073,15 @@ LATIN_RUN = re.compile(r"[0-9A-Za-z](?:[0-9A-Za-z .,:;!?'()+=/%\-]*[0-9A-Za-z.,!
 
 
 def latin_runs(t: str) -> str:
-    """PyMuPDF 不會沿著字型清單逐字找字，西文與數字要另外包起來才會用 Times。"""
-    wrap = lambda m: f'<span class="la">{m.group(0)}</span>'  # noqa: E731
-    return "".join(x if (not x or x[0] in "&<") else LATIN_RUN.sub(wrap, x) for x in TAG_SPLIT.split(t))
+    """PyMuPDF 不會沿著字型清單逐字找字，西文與數字要另外包起來才會用 Times；在 <i> 裡的用斜體檔（lai），中文不包、不會斜。"""
+    out, italic = [], 0
+    for x in TAG_SPLIT.split(t):
+        if x[:1] in ("&", "<"):
+            italic += bool(re.match(r"<i[ >]", x)) - (x == "</i>")
+        elif x:
+            x = LATIN_RUN.sub(lambda m: f'<span class="{"lai" if italic else "la"}">{m.group(0)}</span>', x)
+        out.append(x)
+    return "".join(out)
 
 
 def char_em(ch: str) -> float:
@@ -23399,20 +23796,14 @@ BRACE_SHAPE = _brace_shape()
 
 
 # ───────────── 樣式 ─────────────
-def css_for(prof: dict, fonts: dict, dialect: str) -> str:
+def css_for(prof: dict, fonts, dialect: str) -> str:
     p = prof
     W, H = p["page"]
     size, lh = p["size"], p["lh"]
-    fam = {r: css_stack(r, fonts) for r in FONT_ROLES}
-    if dialect == "mupdf":
-        faces, names = [], {}
-        for role in ("ming", "kai", "sans", "latin"):
-            f = fonts.get(role, {}).get("file")
-            if f:
-                names[role] = role.capitalize()
-                faces.append(f"@font-face{{font-family:{names[role]};src:url({role}{Path(f).suffix.lower()})}}")
-        fam = {r: names.get(r, "serif" if r != "sans" else "sans-serif") for r in FONT_ROLES}
-        base = "\n".join(faces) + "\n"
+    fam = {r: css_stack(r, fonts) for r in FONT_ROLES} if dialect == "browser" else {}
+    if dialect == "mupdf":                                  # fonts 是 PdfFonts：挑好字重、可以直接嵌的字型
+        fam = fonts.names
+        base = fonts.css
         va = "baseline"
     else:
         base = f"@page{{size:{_fmt(W)}pt {_fmt(H)}pt;margin:0}}\n*{{box-sizing:border-box}}\n"
@@ -23481,7 +23872,9 @@ sup,sub{{font-size:0.7em;line-height:0;white-space:nowrap}}
 @media screen{{html{{background:#e8e8e8}} .sheet{{margin:12px auto;box-shadow:0 1px 4px rgba(0,0,0,.25)}} .measure{{background:#fff;margin:12px}}}}
 """
     else:
-        css += f".v{{font-style:italic;font-family:{fam['latin']}}} .la{{font-family:{fam['latin']}}}\n"
+        # 斜體要指定真的斜體檔：PyMuPDF 不會把正體弄斜，只寫 font-style 會靜靜印成正體。中文不套，維持原本的字型
+        css += f".la{{font-family:{fam['sans' if p['family'] == 'sans' else 'latin']}}} .v,.lai{{font-style:italic;font-family:Latinitalic}}\n"
+        css += " ".join(f".g-{r}{{font-family:{n}}} .n-{r}{{font-family:{n};font-weight:normal}}" for r, n in fam.items()) + "\n"      # 缺字換字型用，見 PdfFonts.fit
     return css
 
 
@@ -23732,24 +24125,419 @@ def mupdf_picture(info: dict) -> tuple[bytes, list[str]]:
     return info["mupdf"]
 
 
-def mupdf_archive(fonts: dict, images: Images, pymupdf):
-    arch = pymupdf.Archive()
-    for role in ("ming", "kai", "sans", "latin"):
-        f = fonts.get(role, {}).get("file")
-        if f and Path(f).is_file():
-            arch.add((Path(f).read_bytes(), f"{role}{Path(f).suffix.lower()}"))
-    for info in images.cache.values():
-        if not info:
-            continue
-        data = mupdf_picture(info)[0]
-        if info["suffix"] in (".svg", ".webp", ".gif"):
-            try:
-                with pymupdf.open(stream=data, filetype=info["suffix"][1:]) as d:
-                    data = d[0].get_pixmap(dpi=200, alpha=False).tobytes("png")
-            except Exception:  # noqa: BLE001
+# ───────────── PyMuPDF 路線的字型：挑字重、粗體、斜體、缺字換字型，規則都在這一段 ─────────────
+# 瀏覽器會自己照字族名稱挑字面、合成粗體、逐字找有字形的字型；PyMuPDF 都不會：
+#   .ttc 只拿第一個字面（新細明體變細明體）、可變字型只用預設字重（Noto Sans TC 印成最細的 Thin）、
+#   沒有粗體／斜體檔就靜靜印成一般字、字型沒有的字元夾在中文裡就印成方框（²⁴ 的 ⁴、⁻⁷、₅）、
+#   編號式的 .otf（Noto Sans TC Regular）印成別的字，抽字卻是對的。所以嵌之前每個字型都先試排，比對畫出來的樣子。
+REGULAR, BOLD = (350, 500, 400), (600, 900, 700)            # 正常字重、粗體：最輕、最重、最想要的
+BOLD_INK = 1.3                                              # 粗體的墨至少要是一般字的幾倍：Kaiti TC Bold 名叫粗體，和標楷體差不多細
+WEIGHTS = (("extralight", 200), ("ultralight", 200), ("demilight", 350), ("semilight", 350), ("hairline", 100), ("thin", 100), ("light", 300), ("semibold", 600), ("demibold", 600), ("extrabold", 800),
+           ("ultrabold", 800), ("bold", 700), ("black", 900), ("heavy", 900), ("medium", 500))
+BUILT_IN = {(False, False): "tiro", (True, False): "tibo", (False, True): "tiit", (True, True): "tibi"}      # PyMuPDF 內建的 Times：（粗體, 斜體）
+_FACES: dict[Path, list[dict]] = {}
+_FACE_DATA: dict[tuple, bytes] = {}
+# 同一類的字元要用同一套字型，不能 ² 一種樣子、⁴ 另一種
+GLYPH_GROUPS = ("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₙₖₘ", "½⅓⅔¼¾⅕⅖⅗⅘⅙⅛⅜⅝⅞", "≤≥≠≈", "∈∉∋⊂⊆⊄∪∩∅", "∽∼≅≌", "→←↔⇒⇔⇌", "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳", "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ")
+SCRIPT_TAG = {**{c: ("sup", d) for c, d in zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ", "0123456789+−=()ni")}, **{c: ("sub", d) for c, d in zip("₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₙₖₘ", "0123456789+−=()aeoxnkm")}}
+
+
+def _tables(data: bytes, index: int) -> dict[bytes, tuple[int, int]]:
+    """第 index 個字面的表：{名稱: (位置, 長度)}。"""
+    start = struct.unpack_from(">I", data, 12 + 4 * index)[0] if data[:4] == b"ttcf" else 0
+    return {data[p:p + 4]: struct.unpack_from(">II", data, p + 8) for p in range(start + 12, start + 12 + 16 * struct.unpack_from(">H", data, start + 4)[0], 16)}
+
+
+def font_faces(path: Path) -> list[dict]:
+    """字型檔裡的每一個字面：第幾個、字族名稱、字重、是不是斜體、可變字重的範圍。只用標準函式庫。"""
+    if path in _FACES:
+        return _FACES[path]
+    faces = _FACES[path] = []
+    try:
+        with open(path, "rb") as fh:
+            data = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)      # 有的一個檔上百 MB，只讀用得到的地方
+        for index in range(struct.unpack_from(">I", data, 8)[0] if data[:4] == b"ttcf" else 1):
+            t = _tables(data, index)
+            at, size = t[b"name"]
+            count, storage = struct.unpack_from(">HH", data, at + 2)
+            names, styles = set(), {}
+            for k in range(count):
+                pid, _enc, _lang, nid, length, off = struct.unpack_from(">HHHHHH", data, at + 6 + 12 * k)
+                if nid in (1, 2, 16, 17):
+                    raw = data[at + storage + off:at + storage + off + length]
+                    text = raw.decode("utf-16-be" if pid in (0, 3) else "mac_roman", "replace").strip("\x00 ")
+                    if nid in (1, 16):
+                        names.add(text.lower())
+                    else:
+                        styles.setdefault(nid, []).append(text)
+            style = "".join(styles.get(17) or styles.get(2) or []).lower().replace(" ", "").replace("-", "")
+            mac = struct.unpack_from(">H", data, t[b"head"][0] + 44)[0]
+            stated = struct.unpack_from(">H", data, t[b"OS/2"][0] + 4)[0] if b"OS/2" in t else 400
+            weight = next((w for word, w in WEIGHTS if word in style), 700 if mac & 1 and stated < 600 else stated)      # Kaiti TC Bold 的欄位寫 400，要看樣式名稱
+            if b"glyf" not in t and b"CFF " not in t:                      # 新版 macOS 的蘋方：外框是別的格式，PDF 用不了
                 continue
-        arch.add((data, mu_name(info)))
-    return arch
+            axis = None
+            if b"fvar" in t and b"glyf" in t:
+                f = t[b"fvar"][0]
+                first, _r, axes, each = struct.unpack_from(">HHHH", data, f + 4)
+                for k in range(axes):
+                    tag, *limits = struct.unpack_from(">4siii", data, f + first + k * each)
+                    if tag == b"wght":
+                        axis = tuple(v / 65536 for v in limits)            # 最輕、預設、最重
+                        weight = axis[1]
+            faces.append({"path": path, "index": index, "names": names, "weight": weight, "italic": bool(mac & 2) or "italic" in style or "oblique" in style, "axis": axis, "make": None})
+    except (OSError, ValueError, struct.error, KeyError):
+        pass
+    return faces
+
+
+def faces_for(role: str, bold: bool = False, italic: bool = False, instancer: bool = True) -> list:
+    """這個角色可以嵌的字面，最合適的在前面；中間的字串是「只有可變字型、又沒有 fontTools」而跳過的字族。
+    照字族順序；同一字族先用字重剛好的靜態字面，沒有才從可變字型產生；都沒有時一般字重才拿字重最接近的頂著。"""
+    low, high, goal = BOLD if bold else REGULAR
+    out, rest = [], []
+    for family in FONT_ROLES[role]:
+        usual = scan_fonts().get(family.lower())                           # 同樣合適時先用平常挑到的那個檔
+        faces = [dict(f, family=family) for p in _FONT_FILES.get(family.lower(), ()) for f in font_faces(p) if f["italic"] == italic and (family.lower() in f["names"] or len(font_faces(p)) == 1)]
+        rest += faces
+        fit = [f for f in faces if low <= f["weight"] <= high]
+        out += sorted(fit, key=lambda f: (bool(f["axis"]), abs(f["weight"] - goal), f["path"] != usual))
+        ranged = [f for f in faces if f not in fit and f["axis"] and f["axis"][0] <= goal <= f["axis"][2]]
+        out += [dict(f, make=goal, weight=goal) for f in ranged[:1]] if instancer else [family] if ranged and not fit else []
+    return out + (sorted((f for f in rest if f not in out), key=lambda f: abs(f["weight"] - goal)) if not bold and not italic else [])
+
+
+def same_numbers(data: bytes) -> bytes:
+    """編號式的 CFF 字型（Noto、思源的 .otf）：字的編號改成和字形的順序一樣。PyMuPDF 嵌進 PDF 時當作一樣，不改會整頁印成別的字。"""
+    at = _tables(data, 0).get(b"CFF ")
+    if data[:4] != b"OTTO" or not at:
+        return data
+
+    def index(p: int) -> tuple[list, int]:
+        n = struct.unpack_from(">H", data, p)[0]
+        if not n:
+            return [], p + 2
+        z = data[p + 2]
+        ends = [int.from_bytes(data[p + 3 + z * k:p + 3 + z * k + z], "big") + p + 2 + z * (n + 1) for k in range(n + 1)]
+        return list(zip(ends, ends[1:])), ends[-1]
+    base = at[0]
+    _names, p = index(base + data[base + 2])
+    (p, end), = index(p)[0][:1]
+    found, stack = {}, []
+    while p < end:                                         # 讀 Top DICT：數字在前、運算子在後
+        b = data[p]
+        if b <= 21:
+            p += b == 12
+            found[(12, data[p]) if b == 12 else b], stack = stack, []
+        elif b in (28, 29):
+            size = 2 if b == 28 else 4
+            stack.append(int.from_bytes(data[p + 1:p + 1 + size], "big", signed=True))
+            p += size
+        elif b == 30:
+            p += 1
+            while data[p] & 15 != 15:
+                p += 1
+            stack.append(0)
+        elif b <= 246:
+            stack.append(b - 139)
+        else:
+            stack.append((b - 247) * 256 + data[p + 1] + 108 if b <= 250 else -(b - 251) * 256 - data[p + 1] - 108)
+            p += 1
+        p += 1
+    if (12, 30) not in found or found.get(15, [0])[0] <= 2:
+        return data                                        # 不是編號式，或本來就用內建的順序
+    out, spot = bytearray(data), base + found[15][0]
+    out[spot:spot + 5] = struct.pack(">BHH", 2, 1, struct.unpack_from(">H", data, base + found[17][0])[0] - 2)
+    return bytes(out)
+
+
+def face_data(face: dict, text: str, own: set = frozenset()) -> bytes:
+    """要嵌的字型內容（全在記憶體，不留暫存檔）。有 fontTools：先只留用得到的字，可變字型再固定字重；沒有：.ttc 拆出那一個字面，整套嵌。own：卷子裡真的有的字。
+    PyMuPDF 每排一小塊就重讀一次整個字型，30 MB 的楷體不縮小會慢好幾倍。"""
+    shrink = bool(face["make"]) or has_module("fontTools")
+    key = (face["path"], face["index"], face["make"], hash((text, "".join(sorted(own)))) if shrink else 0)      # 縮小過的才和卷子有關；整套的只留一份
+    if key in _FACE_DATA:
+        return _FACE_DATA[key]
+    data = face["path"].read_bytes()
+    if shrink:                                             # .otf 尤其要先縮小：PyMuPDF 自己縮不了，每份 PDF 會多 5 MB
+        from fontTools import subset
+        logging.getLogger("fontTools").setLevel(logging.ERROR)             # 「哪個表不會縮、已丟掉」的訊息用不到
+        options = subset.Options(layout_features=["kern"], name_IDs=["*"], notdef_outline=True, hinting=True, font_number=face["index"])       # 新細明體靠微調指令組筆畫，不能拿掉
+        options.drop_tables += ["GSUB", "BASE", "vhea", "vmtx", "VORG", "VVAR"]      # 直排、字形替換用不到；字距調整（kern）留著
+        font = subset.load_font(io.BytesIO(data), options)
+        cut = subset.Subsetter(options)
+        cut.populate(text=text)
+        cut.subset(font)
+        if face["make"]:
+            from fontTools.varLib import instancer
+            font = instancer.instantiateVariableFont(font, {"wght": face["make"]}, inplace=True)
+            for record in font["name"].names:              # 名稱還寫著預設字重（Thin），改成真正的字重
+                if record.nameID in (2, 4, 6, 17):
+                    record.string = {2: "Bold", 4: f"{face['family']} Bold", 6: f"{face['family'].replace(' ', '')}-Bold", 17: "Bold"}[record.nameID].replace("Bold", "Bold" if face["make"] >= 600 else "Regular")
+        for table in font["cmap"].tables:                  # - 和軟連字號、⁄ 和 ∕ 共用一個字形：PyMuPDF 回填文字時會挑錯，搜尋不到 N-7-2，只留一個
+            if hasattr(table, "cmap") and table.format != 14:
+                shared: dict[str, list[int]] = {}
+                for code, glyph in table.cmap.items():
+                    shared.setdefault(glyph, []).append(code)
+                for codes in shared.values():
+                    keep = {c for c in codes if chr(c) in own or c < 0x7f or unicodedata.category(chr(c))[0] == "Z"} or {min(codes)}      # 不斷行空白和空白也共用，不能拿掉
+                    for c in set(codes) - keep:
+                        del table.cmap[c]
+        out = io.BytesIO()
+        font.save(out)
+        data = out.getvalue()
+    elif data[:4] == b"ttcf":
+        start = struct.unpack_from(">I", data, 12 + 4 * face["index"])[0]
+        count = struct.unpack_from(">H", data, start + 4)[0]
+        head, body = bytearray(data[start:start + 12 + 16 * count]), bytearray()
+        for p in range(12, len(head), 16):
+            off, length = struct.unpack_from(">II", head, p + 8)
+            struct.pack_into(">I", head, p + 8, len(head) + len(body))
+            body += data[off:off + length] + bytes(-length % 4)
+        data = bytes(head + body)
+    data = same_numbers(data)
+    _FACE_DATA[key] = data
+    return data
+
+
+def no_alternates(data: bytes) -> bytes:
+    """關掉中文字型的字形替換（GSUB）：西文旁邊的 1、… 會被換成沒有文字對應的變體，印得對，抽字、檢查卻變成缺字。"""
+    out, count = bytearray(data), struct.unpack_from(">H", data, 4)[0]
+    for p in range(12, 12 + 16 * count, 16):
+        if out[p:p + 4] == b"GSUB":
+            out[p:p + 4] = b"GSUX"                         # 換個沒人認得的名字，表的順序和位置都不用動
+    return bytes(out)
+
+
+def printable(paper: dict) -> str:
+    """可能印出來的字：卷子裡的每個字、程式自己寫的字（說明、頁首、公式），加上常用符號。產生固定字重的字型時只留這些。"""
+    ranges = ((0x20, 0x250), (0x370, 0x400), (0x2000, 0x2c00), (0x3000, 0x3130), (0x3200, 0x3400), (0xfe30, 0xfe50), (0xff00, 0xfff0))
+    own = "".join(p.read_text(encoding="utf-8") for p in sorted(Path(__file__).parent.glob("*.py")))
+    chars = set(json.dumps(paper, ensure_ascii=False)) | set(own) | {chr(c) for a, b in ranges for c in range(a, b)}
+    return "".join(sorted(chars - set("ﬀﬁﬂﬃﬄﬅﬆ")))         # 字型裡有連字，PyMuPDF 就會把 fi 印成一個字，搜尋不到 figure
+
+
+def css_roles(css: str, names: dict[str, str]) -> tuple[str, dict[str, str], set[str]]:
+    """樣式表裡：內文是哪個角色、哪些 class 換了字型、哪些 class 是粗體。names：{角色: 樣式表裡的字族名}。"""
+    role = {n: r for r, n in names.items()}
+    body, families, bolds = "sans", {}, set()
+    for selectors, rule in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        family = re.search(r"font-family:([\w-]+)", rule)
+        for x in map(str.strip, selectors.split(",")):
+            if x == "body" and family:
+                body = role.get(family.group(1), body)
+            elif found := re.findall(r"\.([\w-]+)", x):
+                if family and family.group(1) in role and found[-1][:2] not in ("g-", "n-"):
+                    families[found[-1]] = role[family.group(1)]
+                if "font-weight:bold" in rule:
+                    bolds.add(found[-1])
+    return body, families, bolds
+
+
+def roles_in(html: str, rules: tuple) -> tuple[tuple, bool]:
+    """這一塊 HTML 用到哪些中文字型角色、有沒有粗體。"""
+    body, families, bolds = rules
+    classes = {n for x in re.findall(r'class="([^"]*)"', html) for n in x.split()}
+    return tuple(sorted({body} | {families[n] for n in classes if n in families and n not in ("la", "f-latin")})), bool(classes & bolds) or "<b>" in html or "font-weight:bold" in html
+
+
+def missing_font_notes(fonts: dict, prof: dict, pieces: list[str]) -> list[str]:
+    """瀏覽器路線：卷子用到的字型角色，這台電腦一套都沒有（只印 missing= 太不顯眼）。"""
+    if all(fonts[r]["family"] for r in FONT_ROLES):
+        return []
+    names = {r: r.capitalize() for r in FONT_ROLES}
+    rules = css_roles(css_for(prof, types.SimpleNamespace(names=names, css=""), "mupdf"), names)
+    used = {r for x in pieces for r in roles_in(x, rules)[0]} | {"latin"}
+    return [f"這台電腦沒有{ROLE_NAME[r]}字型（{'、'.join(FONT_ROLES[r][:3])}…都找不到）：{ROLE_NAME[r]}的字會用瀏覽器的預設字型，樣子和換行可能不同；安裝字型後再排一次"
+            for r in FONT_ROLES if r in used and not fonts[r]["family"]]
+
+
+class PdfFonts:
+    """一份卷子的 PyMuPDF 字型：css（@font-face）、names（{角色: 字族}）、arch（字型檔和圖）、fit（缺字換字型）。"""
+
+    def __init__(self, pymupdf, paper: dict, warn=lambda m: None):
+        self.pm, self.arch, self.names, self.css, self.has, self.family = pymupdf, pymupdf.Archive(), {}, "", {}, {}
+        self.text, self.own, self.said, self.warn = printable(paper), set(json.dumps(paper, ensure_ascii=False)), set(), warn
+        self.notes: dict[tuple, list[str]] = {}
+        self.ink: dict[str, int] = {}
+        self.rules: dict[str, tuple] = {}
+        self.swaps: dict[tuple, str] = {}
+        self.pictures: set[str] = set()
+        instancer = has_module("fontTools")
+        for role in FONT_ROLES:
+            for bold, italic in ((False, False), (True, False)) + (((False, True), (True, True)) if role == "latin" else ()):
+                self.add(role, bold, italic, instancer)
+        self.names = {r: r.capitalize() for r in FONT_ROLES}
+
+    def add(self, role: str, bold: bool, italic: bool, instancer: bool) -> None:
+        best, skipped, label = (0, None, None), [], "粗體" if bold else "一般字重"
+        for face in faces_for(role, bold, italic, instancer):
+            if isinstance(face, str):
+                skipped.append(face)
+                continue
+            with contextlib.suppress(Exception):           # 檔案讀不到、字型壞掉：試下一個
+                data = face_data(face, self.text, self.own)
+                data = data if role == "latin" else no_alternates(data)
+                ink = self.sound(data, "Rag 258" if role == "latin" else "國題永（12）")
+                best = max(best, (ink, face, data), key=lambda x: x[0])
+                if ink and (not bold or italic or ink >= BOLD_INK * self.ink.get(role, 0)):
+                    best = ink, face, data
+                    break
+        ink, face, data = best
+        if not bold and not italic:
+            self.ink[role] = ink
+        if skipped and not italic:
+            self.note(role, bold, f"{'、'.join(skipped)} 只有可變字型，這個 Python 沒有 fontTools，產生不出{label}：PyMuPDF 排的 PDF " + (f"改用 {face['family']}" if data else f"沒有{label}可用") + "；用 python-tools-python 執行（有 fontTools）就會用原本的字型")
+        if role == "latin" and data is None:
+            face, data = {"family": "Times", "weight": 700 if bold else 400}, self.pm.Font(BUILT_IN[bold, italic]).buffer
+            if not bold and not italic:
+                self.note(role, False, f"這台電腦沒有{ROLE_NAME[role]}的字型（{'、'.join(FONT_ROLES[role][:3])}…）：PyMuPDF 排的 PDF 改用內建的 Times")
+        if data is None:                                   # 這一類整個沒有：先掛上內建的中文字型，實際換哪一套要等全部看完才知道，見 announce
+            if not bold and not italic:
+                self.arch.add((self.pm.Font("cjk").buffer, f"{role}.ttf"))
+                self.css += f"@font-face{{font-family:{role.capitalize()};src:url({role}.ttf)}}\n"
+            return
+        name = f"{role}{'-bold' if bold else ''}{'-italic' if italic else ''}.ttf"
+        self.arch.add((data, name))
+        self.css += f"@font-face{{font-family:{role.capitalize()}{'italic' if italic else ''}{';font-style:italic' if italic else ''}{';font-weight:bold' if bold else ''};src:url({name})}}\n"
+        if not italic:
+            self.has[role, bold] = set(self.pm.Font(fontbuffer=data).valid_codepoints())
+            self.family[role, bold] = face
+            if not bold and not REGULAR[0] <= face["weight"] <= REGULAR[1]:
+                self.note(role, False, f"{face['family']} 沒有一般字重的字型檔（最接近的字重是 {face['weight']:g}）：PyMuPDF 排的 PDF 字會太細或太粗，建議改用瀏覽器排版，或安裝 Noto Sans TC／Noto Serif TC 的 Regular 字型檔")
+
+    def sound(self, data: bytes, sample: str) -> int:
+        """試排幾個字 → 墨量；直接畫出來和存成 PDF 再畫出來不一樣（印成別的字）就是 0。抽字比不出來，要比圖。"""
+        self.pm.Font(fontbuffer=data)
+        arch, rect = self.pm.Archive(), self.pm.Rect(0, 0, 260, 100)
+        arch.add((data, "f.ttf"))
+        story = self.pm.Story(f"<p>{sample}</p>", user_css="@font-face{font-family:F;src:url(f.ttf)} body{font-family:F;font-size:20pt;margin:0} p{margin:0}", archive=arch)
+        story.place(rect)
+        direct = self.pm.Pixmap(self.pm.csGRAY, self.pm.IRect(rect), False)
+        direct.clear_with(255)
+        canvas = self.pm.DeviceWrapper(direct, None)
+        story.draw(canvas)
+        self.pm.mupdf.fz_close_device(canvas.this)
+        out = io.BytesIO()
+        writer = self.pm.DocumentWriter(out)
+        story.reset()
+        story.place(rect)
+        story.draw(writer.begin_page(rect))
+        writer.end_page()
+        writer.close()
+        printed = self.pm.open("pdf", out.getvalue())[0].get_pixmap(colorspace=self.pm.csGRAY, alpha=False)
+        dark = sum(v < 128 for v in direct.samples)
+        same = sum(abs(a - b) > 100 for a, b in zip(direct.samples, printed.samples)) < dark * 0.1
+        return sum(255 - v for v in direct.samples) if dark > 100 and same else 0
+
+    def note(self, role: str, bold: bool, message: str) -> None:
+        """先記下來，卷子真的用到這一類字型（或它的粗體）才提醒。"""
+        self.notes.setdefault((role, bold), []).append(message)
+
+    def announce(self, roles, bold: bool) -> None:
+        """用到這些角色：說出缺什麼、改用什麼。每件事只講一次。"""
+        for r in dict.fromkeys((*roles, "latin")):
+            real = r
+            if (r, False) not in self.has:
+                real = next((x for x in ("ming", "kai", "sans") if (x, False) in self.has), "")
+                self.say(f"這台電腦沒有{ROLE_NAME[r]}字型（{'、'.join(FONT_ROLES[r][:3])}…都找不到）：PyMuPDF 排的 PDF，{ROLE_NAME[r]}的字改用"
+                         + (f"{ROLE_NAME[real]}（{self.family[real, False]['family']}）" if real else "內建的中文字型，標題也沒有粗體") + "；安裝字型後再排一次，或改用有字型的電腦")
+            for key in [(real, False)] + [(real, True)] * bold:
+                for message in self.notes.get(key, ()):
+                    self.say(message)
+            if bold and real and real != "latin":
+                self.note_bold(real)
+
+    def say(self, message: str) -> None:
+        if message not in self.said:
+            self.said.add(message)
+            self.warn(message)
+
+    def add_pictures(self, images: Images) -> None:
+        for info in images.cache.values():
+            if not info or mu_name(info) in self.pictures:
+                continue
+            data = mupdf_picture(info)[0]
+            if info["suffix"] in (".svg", ".webp", ".gif"):
+                try:
+                    with self.pm.open(stream=data, filetype=info["suffix"][1:]) as d:
+                        data = d[0].get_pixmap(dpi=200, alpha=False).tobytes("png")
+                except Exception:  # noqa: BLE001
+                    continue
+            self.arch.add((data, mu_name(info)))
+            self.pictures.add(mu_name(info))
+
+    # ── 缺字換字型 ──
+    def scan_css(self, css: str) -> tuple:
+        if css not in self.rules:
+            self.rules[css] = css_roles(css, self.names)
+        return self.rules[css]
+
+    def lacks(self, c: str, roles: tuple, bold: bool) -> str:
+        """這些字型裡缺不缺這個字元："" 不缺、"bold" 只有粗體缺、"all" 缺。"""
+        if any(ord(c) not in self.has.get((r, False), ()) for r in roles):
+            return "all"
+        return "bold" if bold and any((r, True) in self.has and ord(c) not in self.has[r, True] for r in roles) else ""
+
+    def swap(self, c: str, roles: tuple, bold: bool) -> str:
+        """這個字元要包的 class（g-latin、n-ming）；"sup"、"sub" 是改用真正的上下標；"" 是不必換。"""
+        key = (c, roles, bold)
+        if key not in self.swaps:
+            self.swaps[key] = ""
+            pool = next((g for g in GLYPH_GROUPS if c in g), "")
+            pool = [x for x in pool if x == c or x in self.own]
+            if set(roles) <= {"ming", "kai"} and c not in "\n\t\r" and all(ord(x) in self.has["latin", False] for x in pool or [c]):
+                whole = not bold or all(ord(x) in self.has["latin", True] for x in pool or [c])
+                self.swaps[key] = "g-latin" if whole else "n-latin"        # 和瀏覽器的順序一樣：明體、楷體的西文、數字、空白和符號先用 Times
+                return self.swaps[key]
+            if unicodedata.category(c) in ("Cf", "Cc", "Zs", "Zl", "Zp", "Co"):
+                return ""
+            state = max((self.lacks(x, roles, bold) for x in pool or [c]), key=("", "bold", "all").index)
+            if state == "bold" and len(roles) == 1:
+                self.swaps[key] = f"n-{roles[0]}"
+            elif state:
+                order = [r for r in ("latin", "ming", "kai", "sans") if (r, False) in self.has]
+                for want in (pool, [c]):                   # 整類都有的優先，沒有才只顧這一個字
+                    hit = next((r for r in order if want and all(ord(x) in self.has[r, False] for x in want)), None)
+                    if hit:
+                        whole = not bold or (hit, True) in self.has and all(ord(x) in self.has[hit, True] for x in want)
+                        self.swaps[key] = ("g-" if whole else "n-") + hit
+                        break
+                else:
+                    self.swaps[key] = SCRIPT_TAG.get(c, ("",))[0]
+        return self.swaps[key]
+
+    def fit(self, html: str, css: str) -> str:
+        """字型裡沒有的字元，換成有這個字的那一套。PyMuPDF 自己找備援字型時看前後文，夾在中文裡的 ⁴、₅ 會變方框。"""
+        roles, bold = roles_in(html, self.scan_css(css))
+        self.announce(roles, bold)
+
+        def wrap(m: re.Match) -> str:
+            out = ""
+            for name, run in itertools.groupby(m.group(0), key=lambda c: self.swap(c, roles, bold)):
+                run = "".join(run)
+                out += run if not name else f"<{name}>{''.join(SCRIPT_TAG[c][1] for c in run)}</{name}>" if name in ("sup", "sub") else f'<span class="{name}">{run}</span>'
+            return out
+        out, inside = [], []                                # inside：外面每一層 span、i 是不是已經指定西文字型
+        for x in TAG_SPLIT.split(html):
+            if x[:1] == "<":
+                if re.match(r"<(?:span|i)[ >]", x):
+                    inside.append(bool(re.search(r'class="(?:la|lai|v)"', x)) or bool(inside and inside[-1]))
+                elif x in ("</span>", "</i>") and inside:
+                    inside.pop()
+            elif x and not (inside and inside[-1]):
+                name = self.swap(_html.unescape(x), roles, bold) if x[0] == "&" and len(_html.unescape(x)) == 1 else ""
+                x = f'<span class="{name}">{x}</span>' if name[1:2] == "-" else x if x[0] == "&" else re.sub(r"[^\n\t\r]+", wrap, x)
+            out.append(x)
+        return "".join(out)
+
+    def note_bold(self, r: str) -> None:
+        face, real = self.family.get((r, True)), self.family[r, False]
+        if not face or face["family"] != real["family"] and not set(font_faces(face["path"])[face["index"]]["names"]) & set(font_faces(real["path"])[real["index"]]["names"]):
+            self.say(f"{real['family']} 沒有粗體字型檔：PyMuPDF 排的 PDF，粗體字" + (f"改用 {face['family']}" if face else "印成一般字重") + "（瀏覽器會把原字型加粗）")
+
+    def story(self, html: str, css: str):
+        return self.pm.Story(self.fit(html, css), user_css=css, archive=self.arch)
 
 
 def _recorder(pos: dict):
@@ -23759,7 +24547,7 @@ def _recorder(pos: dict):
     return rec
 
 
-def measure_grid(b: Block, css: str, arch, prof: dict, pymupdf) -> None:
+def measure_grid(b: Block, css: str, arch: PdfFonts, prof: dict, pymupdf) -> None:
     """一格一格量：每一列的高度是最高的那一格；順便記下每一格要畫在哪裡。"""
     y, b.boxes = 0.0, []
     spans: dict[int, list[float]] = {}
@@ -23767,7 +24555,7 @@ def measure_grid(b: Block, css: str, arch, prof: dict, pymupdf) -> None:
     for row in b.grid or []:
         top, made = 0.0, []
         for x, w, html_ in row["cells"]:
-            story = pymupdf.Story(html_ or "&nbsp;", user_css=css, archive=arch)
+            story = arch.story(html_ or "&nbsp;", css)
             _, filled = story.place(pymupdf.Rect(0, 0, w, 60000))
             pos: dict[str, tuple] = {}
             story.element_positions(_recorder(pos), {})
@@ -23790,13 +24578,13 @@ def measure_grid(b: Block, css: str, arch, prof: dict, pymupdf) -> None:
     b.m_figs = [figs.get(j, (0, 0, 0, 0)) for j in range(len(b.figs))]
 
 
-def measure_story(blocks: list[Block], css: str, arch, prof: dict, pymupdf) -> None:
+def measure_story(blocks: list[Block], css: str, arch: PdfFonts, prof: dict, pymupdf) -> None:
     width = prof["body_w"]
     for b in blocks:
         if b.grid is not None:
             measure_grid(b, css, arch, prof, pymupdf)
             continue
-        story = pymupdf.Story(b.html, user_css=css, archive=arch)
+        story = arch.story(b.html, css)
         _, filled = story.place(pymupdf.Rect(0, 0, width, 60000))
         pos: dict[str, tuple] = {}
         story.element_positions(_recorder(pos), {})
@@ -24344,12 +25132,19 @@ def print_chrome_cli(chrome: str, html_path: Path, pdf_path: Path) -> str | None
     return None
 
 
-def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch, pdf_path: Path, pymupdf, errors: list[str]) -> None:
+def lost_italics(doc, drawn: list[str]) -> int:
+    """HTML 標了斜體的西文字母，有幾個在 PDF 裡不是斜體字型。看成品，不看標記；ﬁ 連字拆開算。"""
+    want = sum(len(re.findall(r"[A-Za-z]", re.sub(r"<[^>]*>|&#?\w+;", "", m))) for h in drawn for m in re.findall(r'<i(?: class="v")?>(.*?)</i>', h, re.S))
+    got = sum(len(re.findall(r"[A-Za-z]", unicodedata.normalize("NFKC", x["text"]))) for page in doc for b in page.get_text("dict")["blocks"] for line in b.get("lines", []) for x in line["spans"] if x["flags"] & 2) if want else 0
+    return max(0, want - got)
+
+
+def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch: PdfFonts, pdf_path: Path, pymupdf, errors: list[str], warnings: list[str]) -> None:
     """整份 PDF 用同一個寫入器畫：中文字型只嵌一次，不會每一格都嵌一整套（又慢又大）。"""
     W, H = prof["page"]
     x0, y0, x1, y1 = prof["body"]
     fx_css = css + NOTICE_CSS.replace("display:inline-block;width:1.4em;", "")
-    buffer, tight = io.BytesIO(), []
+    buffer, tight, drawn = io.BytesIO(), [], []
     writer = pymupdf.DocumentWriter(buffer)
     for i, s in enumerate(seq):
         dev = writer.begin_page(pymupdf.Rect(0, 0, W, H))
@@ -24357,7 +25152,8 @@ def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch, pdf_path: Path, py
             if pr[0] == "text":
                 _, rect, inner, style, cls = pr
                 html_ = f'<div class="{cls}" style="{style}">{inner}</div>'
-                story = pymupdf.Story(html_, user_css=fx_css, archive=arch)
+                drawn.append(html_)
+                story = arch.story(html_, fx_css)
                 more, _ = story.place(pymupdf.Rect(rect))
                 if more:
                     tight.append((i, rect, html_))  # 封面說明這類固定框，放不下就縮小字級再放
@@ -24365,7 +25161,8 @@ def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch, pdf_path: Path, py
                     story.draw(dev)
         for b, t in s["blocks"]:
             for x, y, w, h, html_ in b.boxes if b.grid is not None else [(0.0, 0.0, x1 - x0, b.h, b.html)]:
-                story = pymupdf.Story(html_, user_css=css, archive=arch)
+                drawn.append(html_)
+                story = arch.story(html_, css)
                 more, _ = story.place(pymupdf.Rect(x0 + x, y0 + t + y, x0 + x + w, y0 + t + y + h + 2))
                 story.draw(dev)
                 if more:
@@ -24374,7 +25171,10 @@ def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch, pdf_path: Path, py
     writer.close()
     doc = pymupdf.open("pdf", buffer.getvalue())
     for i, rect, html_ in tight:
-        doc[i].insert_htmlbox(pymupdf.Rect(rect), html_, css=fx_css, archive=arch, scale_low=0.5)
+        doc[i].insert_htmlbox(pymupdf.Rect(rect), arch.fit(html_, fx_css), css=fx_css, archive=arch.arch, scale_low=0.5)
+    lost = lost_italics(doc, drawn)
+    if lost:
+        warnings.append(f"{pdf_path.name} 有 {lost} 個該排斜體的字母（變數、點、線）印成正體：PyMuPDF 沒有斜體字型可用。安裝 Times New Roman 的斜體檔，或改用瀏覽器排版")
     for page, s in zip(doc, seq):
         for pr in s["prims"]:
             if pr[0] == "rect":  # 框線與灰底墊在文字下面
@@ -24390,9 +25190,12 @@ def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch, pdf_path: Path, py
                     page.insert_image(pymupdf.Rect(rect), stream=base64.b64decode(uri.split(",", 1)[1]))
     doc.set_metadata({"title": "", "author": "", "creator": "mock-exam-builder layout.py", "producer": "PyMuPDF"})
     try:
+        pymupdf.TOOLS.mupdf_display_errors(False)          # .otf 縮不了會印錯誤訊息；那些已經先縮小過，不影響
         doc.subset_fonts()  # 嵌的是整套中文字型，不取子集檔案會很大
     except Exception:  # noqa: BLE001
         errors.append("PyMuPDF 無法取字型子集，PDF 會很大")
+    finally:
+        pymupdf.TOOLS.mupdf_display_errors(True)
     doc.save(str(pdf_path), garbage=3, deflate=True)
     doc.close()
 
@@ -24684,7 +25487,7 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
     manifests: dict[str, str] = {}
     measures: dict = {"layout": layout, "kind": prof["kind"], "stage": prof["stage"], "pages": {}}
     lossy = False
-    session = None
+    session = pdf_fonts = None
     if kind in ("chrome-pw", "chrome-cli") or meas == "dom":
         try:
             if not eng["playwright"]:
@@ -24730,8 +25533,9 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
                         return got
                     for rel, ws in wrong.items():
                         fail(f"圖 {rel} 有 PyMuPDF 畫不對的寫法（{'、'.join(ws)}），印出來會是錯的：安裝 Chrome 再排一次，或用 --engine html 輸出後自己用瀏覽器列印")
-                css_m = css_for(prof, fonts, "mupdf")
-                arch = mupdf_archive(fonts, images, pm)
+                pdf_fonts = pdf_fonts or PdfFonts(pm, paper, warnings.append)
+                css_m, arch = css_for(prof, pdf_fonts, "mupdf"), pdf_fonts
+                arch.add_pictures(images)
                 measure_story(mb.blocks, css_m, arch, prof, pm)
                 for b, m in zip(blocks, mb.blocks):
                     b.h, b.m_parts, b.m_figs = m.h, m.m_parts, m.m_figs
@@ -24806,7 +25610,7 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
                     s2 = dict(s)
                     s2["blocks"] = [(mb.blocks[b.idx], t) for b, t in s["blocks"]]
                     mseq.append(s2)
-                draw_pymupdf(mseq, prof, css_m, arch, pdf_path, pm, errors)
+                draw_pymupdf(mseq, prof, css_m, arch, pdf_path, pm, errors, warnings)
                 files[mode]["pdf"] = str(pdf_path)
             if "pdf" in files[mode]:
                 n = pdf_page_count(pdf_path)
@@ -24828,6 +25632,10 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
             manifests[mode] = str(mpath)
             measures["pages"][mode] = len(seq)
             measures.setdefault("gap_scale", {})[mode] = gscale
+            if kind != "pymupdf":                          # PyMuPDF 路線由 PdfFonts 提醒，它知道實際改用哪一套
+                pieces = [x for page in seq for b, _t in page["blocks"] for x in ([c[2] for row in b.grid for c in row["cells"]] if b.grid is not None else [b.html])]
+                pieces += [f'<div class="{pr[4]}">' for page in seq for pr in page["prims"] if pr[0] == "text"]
+                warnings += [x for x in missing_font_notes(fonts, prof, pieces) if x not in warnings]
     finally:
         if session is not None:
             session.__exit__(None, None, None)
@@ -24884,6 +25692,17 @@ def cmd_fonts(a) -> int:
         else:
             print(f"FONT {role:5s} {label[role]}：{v['family']}（{Path(v['file']).name}）")
     print(fonts_summary(fonts))
+    pymupdf = import_pymupdf()
+    if pymupdf:
+        tried = PdfFonts(pymupdf, {}, lambda m: print(f"WARN  {m}"))               # 真的試排過才選中的
+        tried.announce(fonts, True)
+        chosen = tried.family
+        for role in fonts:
+            names = []
+            for bold in (False, True):
+                face = chosen.get((role, bold))
+                names.append(("粗體 " if bold else "一般 ") + (f"{face['family']}（{face['path'].name}，字重 {face['weight']:g}{'，從可變字型產生' if face['make'] else ''}）" if face and face.get("path") else "內建 Times" if role == "latin" else "沒有"))
+            print(f"PYMUPDF {role:5s} " + "；".join(names))
     return 0
 
 
@@ -27885,7 +28704,8 @@ def plan_via_workflow(a, level: str) -> int:
         prof, notes = wf.resolve_profile(a.form, stage=a.stage, subject=a.subject, blocks=a.blocks,
                                          time=a.time or None, total=a.total, bank=a.bank)
         slots = wf.slots_from_layout(prof)
-        wf.assign_difficulty(slots, prof, level)
+        remedial = bool(a.focus_file or a.focus_codes)
+        notes += [x for x in [wf.assign_difficulty(slots, prof, level, focus=remedial), None if remedial else wf.assign_strands(slots, prof, a.seed)] if x]
         books = parse_books(a.books) or list(prof.get("scope") or [])
         sc, origin, more = wf.pick_scope(getattr(a, "scope", None), parse_books(a.books), prof, a.bank)
         notes += more
@@ -27893,9 +28713,9 @@ def plan_via_workflow(a, level: str) -> int:
             books = list(sc.books)
         bpath = wf.baseline_path(a.baseline, a.bank)
         if bpath:
-            notes += wf.apply_baseline(slots, bpath, level)
+            notes += wf.apply_baseline(slots, bpath, level, None if remedial else prof)
         if a.bank:
-            notes += wf.bank_hints(slots, Path(a.bank), books, a.seed, a.last, scope=sc)
+            notes += wf.bank_hints(slots, Path(a.bank), wf.hint_books(prof, a.books, books), a.seed, a.last, scope=sc, prof=prof)
         elif sc:
             n = scope_fallback_hints(slots, sc, a.seed)
             notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放")
@@ -28932,7 +29752,9 @@ def _check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | 
         if got and got != list(range(got[0], got[-1] + 1)):
             rep.err(f"題組 {gid}：題號要連續")
         lo, hi = G["group_size"]
-        if got and not lo <= len(got) <= hi:
+        # 共用選項庫的題組照卷型的題數（英文文意選填一組 10 題）
+        whole = {b["to"] - b["from"] + 1 for b in (forms["forms"].get(str(meta.get("form") or "")) or {}).get("layout") or [] if b.get("shared_options")}
+        if got and not lo <= len(got) <= hi and len(got) not in whole:
             rep.err(f"題組 {gid}：{len(got)} 題，要 {lo}～{hi} 題")
         if not g.get("stimulus_text") and not has_picture(g):
             rep.err(f"題組 {gid}：沒有引文")
@@ -32501,6 +33323,7 @@ def resolve_profile(form_key: str, *, stage=None, subject=None, blocks=None, tim
                 "layout": f.get("layout"), "section_titles": f.get("sections") or [], "rules": f.get("rules") or {},
                 "gates": f.get("gates") or {}, "scoring": f.get("scoring") or {}, "group_leadin": f.get("group_leadin") or "",
                 "difficulty_mix": f.get("difficulty_mix"), "has_position_p": bool(f.get("p_by_position")),
+                "strand_official": f.get("strand_official"), "difficulty_official": f.get("difficulty_official"), "position_ref": (f.get("gsat_position_p") or {}).get("p_median"),
                 "source": f.get("source", ""), "rules_note": f.get("rules_note", ""), "scope": f.get("scope") or [],
                 "unit_ranges": f.get("unit_ranges")}
         if stage and stage != prof["stage"]:
@@ -32614,9 +33437,49 @@ def spread(k: int, n: int) -> set[int]:
     return {min(n - 1, max(0, round((i + 1) * n / (k + 1)) - 1)) for i in range(k)}
 
 
-def assign_difficulty(slots: list[dict], prof: dict, level: str) -> None:
-    """沒有題位通過率的卷型：每個區塊前易後難，比例用卷型或學習階段的預設（只是預設，不是官方數字）。"""
-    mix = prof.get("difficulty_mix")
+def split_mix(n: int, mix: tuple) -> list[int]:
+    """n 題照比例分成易中難（最大餘數法，合計剛好 n）。"""
+    raw = [n * x / (sum(mix) or 1) for x in mix]
+    out = [int(x + 1e-6) for x in raw]
+    for i in sorted(range(3), key=lambda i: (-round(raw[i] - out[i], 2), -i))[:n - sum(out)]:   # 同分時給比較難的那一級
+        out[i] += 1
+    return out
+
+
+def assign_official(slots: list[dict], prof: dict, level: str) -> str:
+    """學測：選擇、多選、選填的易中難題數照官方比例；同題號通過率中位數高的排易、低的排難。
+    沒有同題號數字的題位和非選（官方沒有公布得分）照同一個比例前易後難。"""
+    mix = prof["difficulty_mix"]
+    easy, mid, hard = (mix[d] for d in DIFFICULTY)
+    move = LEVEL_HARDER.get(level, 0.0)       # 官方的易題本來就少：移完易題還不夠就從中題移
+    a = min(move, easy)
+    b = min(move - a, mid)
+    share = (easy - a, mid - b, hard + a + b)
+    ref = prof.get("position_ref") or []
+    p_of = lambda s: s["target_p"] if s.get("target_p") is not None else ref[s["num"] - 1] if 0 < s["num"] <= len(ref) else None  # noqa: E731
+    objective = [s for s in slots if kind_of(s) in ("choice", "multi", "fill", "truefalse", "match")]
+    loose = [s for s in objective if p_of(s) is None]
+    rated = sorted((s for s in objective if p_of(s) is not None), key=lambda s: (-p_of(s), s["num"]))
+    essays = [s for s in slots if s["type"] != "writing" and s not in objective]
+    want, part = split_mix(len(objective), share), split_mix(len(loose), share)
+    plan = [(loose, part), (essays, split_mix(len(essays), share)), (rated, [max(0, w - x) for w, x in zip(want, part)])]
+    for items, (n_easy, _, n_hard) in plan:
+        for i, s in enumerate(items):
+            s["difficulty"] = "易" if i < n_easy else ("難" if i >= len(items) - n_hard else "中")
+    off = prof["difficulty_official"]
+    pct = lambda x: f"{int(x * 100 + 0.5)}%"  # noqa: E731  四捨五入，和文件、報告的寫法一致
+    return (f"易中難照 {off['years'][0]}～{off['years'][-1]} 年學測官方逐題通過率的比例（易 {pct(easy)}、中 {pct(mid)}、難 {pct(hard)}，{off['n']} 題）"
+            + (f"，難度等級「{level}」再把 {a + b:.0%} 移到難" if move else "") + "，題位先後看同題號的通過率中位數；"
+            "非選官方沒有公布得分，照同一比例排")
+
+
+def assign_difficulty(slots: list[dict], prof: dict, level: str, focus: bool = False) -> str | None:
+    """沒有題位通過率的卷型：學測照官方比例（補強卷除外），回傳說明；其他卷型每個區塊前易後難，
+    比例用卷型或學習階段的預設（只是預設，不是官方數字）。"""
+    official = bool(prof.get("difficulty_official"))
+    if official and not focus:
+        return assign_official(slots, prof, level)
+    mix = None if official else prof.get("difficulty_mix")
     easy, mid, hard = (mix["易"], mix["中"], mix["難"]) if mix else STAGE_MIX.get(prof["stage"], STAGE_MIX["國中"])
     move = min(LEVEL_HARDER.get(level, 0.0), easy)
     easy, hard = easy - move, hard + move
@@ -32696,14 +33559,176 @@ def assign_units(slots: list[dict], ur: dict, seed) -> dict[str, int]:
     return collections.Counter(s["unit"] for s in choice)
 
 
-def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last: int = 3, scope=None) -> list[str]:
+def slot_strand(slot: dict, prof: dict) -> str | None:
+    """題位的科別（社會的公民、歷史、地理；自然四段）換成題庫的寫法；沒有分科就是 None。"""
+    blocks = (prof.get("rules") or {}).get("strand_blocks") or []
+    n = slot.get("strand_block")
+    name = slot.get("strand") or (blocks[n - 1] if isinstance(n, int) and 0 < n <= len(blocks) else None)
+    return {"地球科學": "地科"}.get(name, name)
+
+
+def strand_gap(prof: dict) -> int:
+    """各科題數最多差幾題：讀 gates.py 用的同一份門檻，藍圖才不會排出過不了關卡的卷。"""
+    g = ((read_json(SKILL_DIR / "assets" / "stage-gates.json", {}) or {}).get("exams") or {}).get(prof.get("exam") or "") or {}
+    return int((g.get("social") or {}).get("balance_gap") or 3) if prof.get("subject") == "社會" else int((g.get("science") or {}).get("discipline_gap") or 3)
+
+
+def assign_strands(slots: list[dict], prof: dict, seed: int) -> str | None:
+    """學測社會、自然：每個題位排好主科，全卷各科題數照官方五年的比例。卷型已經指定科別的題位不動。
+    社會 3 題以上的題組三科合一、2 題的題組同一科；自然一個題組以一科為主，至少兩組跨兩科（都是 gates.py 要看的）。"""
+    off = prof.get("strand_official")
+    if not off:
+        return None
+    names = list(off["counts"])
+    todo = []
+    for s in slots:
+        if s["type"] == "writing":
+            continue
+        known = slot_strand(s, prof)
+        if known:
+            s["strand"] = known
+        else:
+            todo.append(s)
+    have = collections.Counter(s["strand"] for s in slots if s.get("strand"))
+    n, total = len(todo) + sum(have.values()), sum(off["counts"].values())
+    raw = {k: n * off["counts"][k] / total for k in names}
+    want = {k: int(raw[k]) for k in names}
+    for k in sorted(names, key=lambda k: -(raw[k] - want[k]))[:n - sum(want.values())]:
+        want[k] += 1
+    while max(want.values()) - min(want.values()) > strand_gap(prof):
+        want[max(names, key=lambda k: want[k])] -= 1
+        want[min(names, key=lambda k: want[k])] += 1
+    left = collections.Counter({k: max(0, want[k] - have[k]) for k in names})
+    rng = random.Random(seed)
+    groups: dict = collections.OrderedDict()
+    for s in todo:
+        groups.setdefault(s.get("group") or f"#{s['num']}", []).append(s)
+    if (prof.get("rules") or {}).get("strand_blocks"):       # 自然：一科接一科排，跨在交界的題組就是跨科題組
+        for _ in range(50):
+            order = rng.sample(names, len(names))
+            line = [k for k in order for _ in range(left[k])]
+            pos, cross = 0, 0
+            for g in groups.values():
+                cross += len(set(line[pos:pos + len(g)])) > 1
+                pos += len(g)
+            if cross >= 2:
+                break
+        for s, k in zip(todo, line):
+            s["strand"] = k
+    else:
+        for g in sorted(groups.values(), key=lambda g: -len(g)):     # 大題組先排，三科合一才排得滿
+            ranked = sorted(names, key=lambda k: (-left[k], rng.random()))
+            if len(g) == 2 and left[ranked[0]] >= 2:
+                pick = [ranked[0]] * 2
+            else:
+                pick = []
+                while len(pick) < len(g):
+                    pick += [k for k in sorted(names, key=lambda k: (-(left[k] - pick.count(k)), rng.random())) if left[k] > pick.count(k)][:len(g) - len(pick)]
+            rng.shuffle(pick)
+            for s, k in zip(g, pick):
+                s["strand"] = k
+                left[k] -= 1
+    got = collections.Counter(s["strand"] for s in slots if s.get("strand"))
+    return (f"各題位的主科照 {off['years'][0]}～{off['years'][-1]} 年官方題數比例排：" + "、".join(f"{k} {got[k]}" for k in names)
+            + "（題組可以互換題位，換完各科題數要一樣）")
+
+
+def required_codes(prof: dict, scope=None):
+    """學測只考部定必修：回傳「這個代碼是不是必修」的判斷；使用者給了範圍就用那個範圍，範圍解析不了就都算。"""
+    sc = scope or paper.gsat_scope({"meta": {"form": prof["key"], "exam": "學測", "subject": prof.get("subject")}})[0]
+    allow = None
+    if prof.get("subject") == "社會":      # gates.py【學測卷面】用的必修白名單
+        norm = lambda c: re.sub(r"\s+", "", str(c)).replace("Ⅴ", "V")  # noqa: E731
+        d = read_json(SKILL_DIR / "assets" / "gsat-social-required-codes.json", {}) or {}
+        allow = {norm(c) for v in (d.get("domains") or {}).values() for c in v}
+        return lambda c: (sc is None or sc.contains(c)) and (not allow or norm(c) in allow)
+    return lambda c: sc is None or sc.contains(c)
+
+
+def official_hints(slots: list[dict], every: list[dict], years: list[int], cards: list[dict], prof: dict, seed: int, scope=None) -> list[str]:
+    """學測：從官方同大題、同題型、同科別、同難度的題目抽必修代碼（出題率先看 years），再配這些題目歸到的題型卡。
+    不拿卡片的難度標籤去比：標籤是平均，標「中」的卡也常出難題，只認標籤的話難題位會一直重複同幾張卡。
+    找不到就一層一層放寬，但大題不放寬；題型對不上的只給代碼、不給卡。回傳要記進藍圖的說明。"""
+    part2 = lambda name: bool(re.search(r"第貳部分|混合|非選", name or ""))  # noqa: E731
+    mixes_group = {s["section_name"] for s in slots if s.get("group")} & {s["section_name"] for s in slots if not s.get("group")}
+    names = {c.get("id") for c in cards}
+    core = required_codes(prof, scope)
+    codes_in = lambda q: [c for c in q.get("codes") or [] if core(c)]  # noqa: E731
+    span = len({q["year"] for q in every}) or 1
+    rng, used, used_card = random.Random(seed), collections.Counter(), collections.Counter()
+    loose, bare, fixed = [], [], []
+    for s in slots:
+        if s["type"] == "writing":
+            continue
+        kind, st, name, d = kind_of(s), slot_strand(s, prof), s["section_name"], s.get("difficulty")
+        kinds = {kind, "essay"} if kind == "fill" and s["type"] == "mixed" else {kind}     # 混合題的填字，題庫記成非選
+        rated = kind in ("choice", "multi", "fill") and "essay" not in kinds                 # 非選沒有官方難度，不比
+        tests = {"sec": lambda q: part2(q.get("section")) if s["type"] == "mixed" else name in str(q.get("section")) and not part2(q.get("section")),
+                 "kind": lambda q: q.get("type") in kinds, "strand": lambda q: st is None or q.get("strand") == st,
+                 "group": lambda q: name not in mixes_group or bool(q.get("group")) == bool(s.get("group")),
+                 "level": lambda q: not rated or q.get("difficulty") == d}
+        same: list[dict] = []
+        for keys in (("sec", "kind", "strand", "group", "level"), ("sec", "kind", "strand", "level"), ("sec", "kind", "strand"),
+                     ("sec", "kind", "level"), ("sec", "kind"), ("sec", "strand"), ("sec",)):
+            same = [q for q in every if codes_in(q) and all(tests[k](q) for k in keys)]
+            if same:
+                break
+        if not same:
+            bare.append(s["num"])
+            continue
+        if rated and "level" not in keys:
+            loose.append(s["num"])
+        # 每一年同一題號都是同一張卡（國文第 1 題字音、第 2 題字形）：題位固定，照那張卡。只有幾年碰巧同卡的不算
+        here = [q for q in every if q.get("num") == s["num"] and tests["sec"](q) and tests["kind"](q)]
+        if span >= 3 and len({q["year"] for q in here}) == span and len({q.get("skeleton") for q in here}) == 1 and here[0].get("skeleton"):
+            usable = [q for q in here if codes_in(q) and tests["strand"](q)]
+            if usable:
+                same = usable
+                if not any(tests["level"](q) for q in usable):
+                    fixed.append(s["num"])
+        pool = [q for q in same if q["year"] in years] or same
+        freq = collections.Counter(c for q in pool for c in codes_in(q))
+        keys_ = sorted(freq)
+        soft = {c: (paper.UNCERTAIN_WEIGHT if scope is not None and c in scope.uncertain else 1.0) for c in keys_}
+        per_year = collections.Counter(q.get("skeleton") for q in same)
+        # 每個代碼先看配得到哪張卡、那張卡用滿了幾輪（官方平均一年的題數算一輪），只從最不重複的代碼裡抽
+        options = {}
+        for code in keys_:
+            hit = collections.Counter(q["skeleton"] for q in same if code in q["codes"] and q.get("skeleton") in names) if "kind" in keys else {}
+            full = {c: used_card[c] // max(1, math.ceil(per_year[c] / span)) for c in hit}
+            hint = sorted(hit, key=lambda c: (full[c], -hit[c], c))
+            options[code] = (full[hint[0]] if hint else 99, hint)
+        least = min(v[0] for v in options.values())
+        fresh = [c for c in keys_ if options[c][0] == least]
+        code = rng.choices(fresh, weights=[freq[c] * soft[c] / (1 + used[c]) for c in fresh])[0]
+        hint = options[code][1]
+        used[code] += 1
+        s["codes_hint"] = [code]
+        if hint:
+            s["card_hint"] = hint[:3]
+            used_card[hint[0]] += 1
+        else:
+            bare.append(s["num"])
+    out = []
+    if loose:
+        out.append(f"第 {'、'.join(map(str, loose))} 題：官方同大題沒有這個難度的題目，代碼與題型卡取自同大題的其他難度")
+    if fixed:
+        out.append(f"第 {'、'.join(map(str, fixed))} 題：官方每年都考同一種題型，照那張卡；但這一題還沒出過這個難度，寫題時自己調整")
+    if bare:
+        out.append(f"第 {'、'.join(map(str, bare))} 題：題庫同大題沒有同題型的題目，沒有建議題型卡，照代碼自己找")
+    return out
+
+
+def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last: int = 3, scope=None, prof: dict | None = None) -> list[str]:
     """有題庫時，依最近幾年的出題率給每個題位建議代碼與題型卡（同代碼重複時降權）；有範圍時只從範圍內取。"""
+    official = bool((prof or {}).get("difficulty_official"))
     qs = [q for q in paper.bank_questions(bank) if not q.get("source") and isinstance(q.get("year"), int)]
     if not qs:
         if scope is not None:
             n = paper.scope_fallback_hints(slots, scope, seed)
             return [f"題庫沒有有年份的試題：{n} 個題位的建議代碼從範圍平均輪流放"]
         return ["題庫沒有有年份的試題，沒有建議代碼"]
+    every = qs
     years = sorted({q["year"] for q in qs})[-last:]
     if scope is not None and scope.years and set(scope.years) & {q["year"] for q in qs}:
         years = sorted(set(scope.years) & {q["year"] for q in qs})
@@ -32727,6 +33752,10 @@ def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last:
             return [f"題庫 {years[0]}～{years[-1]} 年沒有範圍內代碼的試題：{n} 個題位的建議代碼從範圍平均輪流放"]
     else:
         cards = [c for c in paper.bank_cards(bank) if not books or not c.get("books") or set(c["books"]) & set(books)]
+    if official:
+        since = prof["difficulty_official"]["years"][0]     # 舊制（110 以前）的題目不拿來配現制的卷
+        more = official_hints(slots, [q for q in every if q["year"] >= since] or every, years, cards, prof, seed, scope)
+        return [f"建議代碼依題庫 {years[0]}～{years[-1]} 年的出題率抽，只取部定必修，只是起點"] + more
     rng = random.Random(seed)
     used: collections.Counter = collections.Counter()
     for s in slots:
@@ -32750,6 +33779,12 @@ def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last:
             + "，只是起點"]
 
 
+def hint_books(prof: dict, asked, books: list[str]) -> list[str]:
+    """抽建議代碼時用的冊別篩選。學測卷型的預設範圍（「10年級必修數學」…）不是題庫的冊別，題庫本身就是那一科，不拿來篩；
+    拿來篩會把整個題庫篩掉，建議代碼與題型卡全空。"""
+    return [] if prof.get("difficulty_official") and not asked else books
+
+
 def baseline_path(spec: str | None, bank: str | None) -> Path | None:
     """question-bank-builder 的 official_baseline.py 產生的 <題庫>/分析/baseline.json（給檔案或題庫資料夾都可以）。"""
     for cand in (spec, bank):
@@ -32764,8 +33799,9 @@ def baseline_path(spec: str | None, bank: str | None) -> Path | None:
     return None
 
 
-def apply_baseline(slots: list[dict], path: Path, level: str) -> list[str]:
-    """題位目標通過率改用題庫基準的同題位中位數（slots[].target），再加難度等級的位移；沒有對到的題位不動。"""
+def apply_baseline(slots: list[dict], path: Path, level: str, prof: dict | None = None) -> list[str]:
+    """題位目標通過率改用題庫基準的同題位中位數（slots[].target），再加難度等級的位移；沒有對到的題位不動。
+    給 prof 而且是學測卷型時，易中難題數仍照官方比例：同題位的中位數會往中間靠，直接照它分級會排出太多「中」。"""
     forms = paper.load_forms()
     bl = read_json(path) or {}
     shift = (forms["levels"].get(level) or {}).get("shift", 0.0)
@@ -32782,11 +33818,18 @@ def apply_baseline(slots: list[dict], path: Path, level: str) -> list[str]:
         tp = round(min(max(row["target"]["p_center"] + shift, 0.15), 0.95), 2)
         s["target_p"] = tp
         s["baseline_range"] = row["target"].get("p_range")
-        if s["type"] != "writing":
+        if s["type"] != "writing" and not (prof or {}).get("difficulty_official"):
             s["difficulty"] = paper.band_of(tp, forms["pass_rate_bands"])
         hit += 1
     notes = [f"題位目標通過率用題庫基準 {path.name}（{bl.get('bank', '')}，{bl.get('years', '')}）的同題位中位數"
              f"{'＋' if shift >= 0 else '－'}{abs(shift):.2f}，對到 {hit}／{len(slots)} 個題位"]
+    if (prof or {}).get("difficulty_official"):
+        assign_official(slots, prof, level)
+        for s in slots:     # 目標和標籤要在同一級：落在外面的收到那一級的邊上
+            if s.get("target_p") is not None and s.get("difficulty") in forms["pass_rate_bands"]:
+                lo, hi = forms["pass_rate_bands"][s["difficulty"]]
+                s["target_p"] = round(min(max(s["target_p"], lo), hi if hi >= 1 else hi - 0.01), 2)
+        notes.append("學測的易中難題數仍照官方比例，題位先後看基準的目標通過率；目標通過率收在同一級的範圍內")
     if (bl.get("readiness") or {}).get("status") != "ready":
         notes.append("基準資料不足（readiness 不是 ready）：卷上與交付時要註明")
     return notes
@@ -32897,7 +33940,8 @@ def write_blueprint(d: Path, prof: dict, slots: list[dict], meta: dict, notes: l
           "target": meta.get("target"), "time_minutes": prof.get("time_minutes"), "seed": meta.get("seed", 1),
           "difficulty_counts": dict(collections.Counter(r.get("difficulty") for r in choice)),
           "mean_target_p": None, "official_mean_band": None,
-          "pass_rate_note": "這個卷型沒有題位通過率；易中難是依卷型或學習階段預設比例排的（前易後難），只是起點。",
+          "pass_rate_note": ("這個卷型沒有題位目標通過率；易中難怎麼排寫在 notes，只是起點。" if prof.get("difficulty_official") else
+                             "這個卷型沒有題位通過率；易中難是依卷型或學習階段預設比例排的（前易後難），只是起點。"),
           "notes": notes, "slots": rows}
     if scope:
         bp["meta"] = {"scope": scope}
@@ -33054,12 +34098,13 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
         slots = slots_from_layout(prof)
         if choices:
             notes.append("--choices 縮小版只用在會考卷型；段考請改 --blocks")
-        assign_difficulty(slots, prof, level)
+        remedial = bool(focus_file or focus_codes)      # 補強卷照弱點出，難度沿用學習階段的預設
+        notes += [x for x in [assign_difficulty(slots, prof, level, focus=remedial), None if remedial else assign_strands(slots, prof, seed)] if x]
         bpath = baseline_path(baseline, bank)
         if bpath:
-            notes += apply_baseline(slots, bpath, level)
+            notes += apply_baseline(slots, bpath, level, None if remedial else prof)
         if bank:
-            notes += bank_hints(slots, Path(bank), books_list, seed, scope=sc)
+            notes += bank_hints(slots, Path(bank), hint_books(prof, books, books_list), seed, scope=sc, prof=prof)
         elif sc is not None:
             n = paper.scope_fallback_hints(slots, sc, seed)
             notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放")
@@ -34008,6 +35053,9 @@ def new_paper(st: dict) -> dict:
         pts = {x.get("points") for x in st["slots"] if x["section"] == st["profile"]["sections"].index(sec)}
         if len(pts) == 1 and None not in pts:
             s["points_each"] = pts.pop()
+        ks = {x.get("options") for x in st["slots"] if x["section"] == st["profile"]["sections"].index(sec) and kind_of(x) in ("choice", "multi")}
+        if sec["type"] in ("choice", "multi") and len(ks) == 1 and not ks & {None, st["profile"].get("options_per_choice", 4)}:
+            s["options"] = ks.pop()     # 這個大題的選項數和整份卷不同（英文文意選填 10、篇章結構 5）：check 照這個數字看
         secs.append(s)
     return {"meta": meta, "groups": [], "sections": secs}
 
@@ -39233,6 +40281,54 @@ def run(paper, **gates_cfg):
     return gates.run_gates(paper, prof)
 
 
+def mix_paper(labels, **meta):
+    """學測數學A 完整卷的骨架：只放難度標籤，給難度關卡的比例檢查用。"""
+    kinds = ["choice"] * 6 + ["multi"] * 6 + ["fill"] * 5 + ["choice"]
+    qs = [{"num": n, "stem": f"第{n}題", "difficulty": d, "item_type": k, "codes": []} for n, (d, k) in enumerate(zip(labels, kinds), 1)]
+    qs += [{"num": n, "stem": f"第{n}題", "difficulty": "中", "item_type": "essay", "codes": []} for n in (19, 20)]
+    return {"meta": {"form": "gsat-數學A", "exam": "學測模擬", "stage": "高中", "subject": "數學", **meta},
+            "sections": [{"type": "choice", "questions": qs[:6]}, {"type": "multi", "questions": qs[6:12]}, {"type": "fill", "questions": qs[12:17]},
+                         {"type": "mixed", "questions": qs[17:]}]}
+
+
+class OfficialMixGateTest(unittest.TestCase):
+    def share(self, labels, **meta):
+        return [w for w in run(mix_paper(labels, **meta))["warnings"] if w.startswith("【難度】「")]
+
+    def test_range_not_average(self):
+        """每一年的官方比例都不能被提醒；高中通用的 25／50／25 才要提醒。"""
+        off = gates.build_profile(mix_paper(["中"] * 18))["difficulty_official"]
+        for y, v in off["by_year"].items():
+            self.assertEqual(self.share([d for d in "易中難" for _ in range(v[d])]), [], y)
+        msg = self.share(["易"] * 5 + ["中"] * 9 + ["難"] * 4)
+        self.assertTrue(any("「難」有 4/18 題，高中學測官方 111～115 年各卷 44%～61%" in w for w in msg), msg)
+
+    def test_not_applied_when_user_asks_or_remedial(self):
+        labels = ["易"] * 5 + ["中"] * 9 + ["難"] * 4
+        for meta in ({"difficulty_request": {"quote": "簡單一點", "share": {"難": 0.2}}}, {"level": "中"}, {"focus_codes": ["G-10-2"]}):
+            self.assertFalse([w for w in self.share(labels, **meta) if "官方 111～115" in w], meta)
+        self.assertEqual(self.share(labels, blueprint="blueprint.json"), [])   # 有藍圖（含舊藍圖）只和藍圖比
+
+
+class RemedialBalanceTest(unittest.TestCase):
+    def test_strand_imbalance_only_warns_for_remedial(self):
+        """補強卷照弱點出題，科別會偏：只提醒；完整卷照舊是 ERROR。"""
+        for form, subject, strands, word in (("gsat-社會", "社會", ["歷史"] * 40 + ["地理"] * 13 + ["公民"] * 12, "歷史、地理、公民題數"),
+                                             ("gsat-自然", "自然", ["物理"] * 35 + ["化學"] * 10 + ["生物"] * 9 + ["地科"] * 2, "物理、化學、生物、地科題數")):
+            qs = [{"num": n, "stem": f"第{n}題", "strand": s, "difficulty": "中", "codes": []} for n, s in enumerate(strands, 1)]
+            pp = {"meta": {"form": form, "exam": "學測模擬", "stage": "高中", "subject": subject}, "sections": [{"type": "choice", "questions": qs}]}
+            for focus, where, other in ((None, "errors", "warnings"), (["X"], "warnings", "errors")):
+                pp["meta"].pop("focus_codes", None)
+                if focus:
+                    pp["meta"]["focus_codes"] = focus
+                res = run(pp)
+                self.assertTrue([x for x in res[where] if word in x], (form, focus))
+                self.assertFalse([x for x in res[other] if word in x], (form, focus))
+                if subject == "自然":
+                    self.assertTrue([x for x in res[where] if "地科只有 2 題" in x])
+                    self.assertFalse([x for x in res[other] if "地科只有 2 題" in x])
+
+
 def form_warns(res):
     return [w for w in res["warnings"] if w.startswith("【學測卷面】")]
 
@@ -39620,6 +40716,7 @@ import os
 import re
 import sys
 import tempfile
+import io
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -39813,7 +40910,7 @@ class InlineTextTest(unittest.TestCase):
             self.assertIn('class="frac"', self.rich(s), s)
 
     def test_letters_follow_the_answer_table(self):
-        """斜體或正體的標準答案表（LETTERS）：兩條路線都要一字不差。改判斷規則前先改表。原文和標記寫在同一行；有 ⇒ 時，左邊是原文、右邊是答案。"""
+        """斜體或正體的標準答案表（LETTERS）：兩條路線的 HTML 標記都要一字不差；印出來的字型看 ItalicInPdfTest。改判斷規則前先改表。原文和標記寫在同一行；有 ⇒ 時，左邊是原文、右邊是答案。"""
         rows, subject = [], ""
         for line in LETTERS.strip().split("\n"):
             if line.startswith("# "):
@@ -39833,7 +40930,7 @@ class InlineTextTest(unittest.TestCase):
     def test_whole_questions_with_glued_units(self):
         """數字緊貼單位（300g、5m）預設是單位；同題有明確的變數證據（m=5、設 m 為、2m+1）才是變數。每題＝題幹、選項、詳解。"""
         plain = lambda s: s.replace("⟨", "").replace("⟩", "")  # noqa: E731
-        for q in WHOLE:
+        for q in WHOLE + RARE_WHOLE + POWER_WHOLE + TENTH_WHOLE + QUOTIENT_WHOLE:
             t = layout.TextCtx("數學", "", "browser", False)
             t.about = t.study(list(map(plain, q)))
             for want in q:
@@ -40409,6 +41506,60 @@ class LetterGridTest(unittest.TestCase):
             rate, wrong = self.error_rate([r for r in self.sample(grid2_rows(), n) if not re.match(r"⟨AB⟩ = .* MB", r)], dialect)
             self.assertEqual(wrong[:10], [], f"{dialect} {rate:.2%}")
 
+    def test_rare_units_need_evidence(self):
+        """3.5t、300K、6C、2T：同題在講那個量才是單位；同題拿來當未知數、或沒有證據，都是變數。"""
+        for dialect, n in (("browser", 20000), ("mupdf", 6000)):
+            rate, wrong = self.error_rate(self.sample(rare_rows(), n), dialect)
+            self.assertEqual(wrong[:10], [], f"{dialect} {rate:.2%}")
+
+    def test_powers_of_ten_and_products(self):
+        """10^{-9}m 是單位，除非同題拿 m 當未知數；$…$ 裡兩三個字母一律是相乘，不因為後面接中文變成英文字。"""
+        for dialect, n in (("browser", 20000), ("mupdf", 6000)):
+            rate, wrong = self.error_rate(self.sample(power_rows(), n), dialect)
+            self.assertEqual(wrong[:10], [], f"{dialect} {rate:.2%}")
+
+    def test_units_over_units(self):
+        """5 N/C、3 A/s 是單位，斜線留著；設 N、C 為整數、x＝N/C 才是直式分數。"""
+        plain = lambda x: x.replace("⟨", "").replace("⟩", "")  # noqa: E731
+        for dialect in ("browser", "mupdf"):
+            for rows, fraction in ((OVER_UNITS, False), (OVER_FRACTIONS, True)):
+                for want in rows:
+                    t = layout.TextCtx("數學", "", dialect, False)
+                    t.about = t.study([plain(want)])
+                    out = t.rich(plain(want))
+                    self.assertEqual(show_marks(letter_marks(out)), show_marks(wanted_marks(want)), (dialect, want))
+                    if dialect == "browser":
+                        self.assertEqual('class="frac"' in out, fraction, want)
+        for dialect, n in (("browser", 20000), ("mupdf", 6000)):
+            rate, wrong = self.error_rate(self.sample(over_rows(), n), dialect)
+            self.assertEqual(wrong[:10], [], f"{dialect} {rate:.2%}")
+
+    def test_glued_quotients(self):
+        """h=3V/A：同題有體積 V、面積 A 或 V、A 為整數才是兩個變數相除；電阻 3V/A、沒有證據都是單位。"""
+        for dialect, n in (("browser", 10000), ("mupdf", 4000)):
+            rate, wrong = self.error_rate(self.sample(quotient_rows(), n), dialect)
+            self.assertEqual(wrong[:10], [], f"{dialect} {rate:.2%}")
+
+    def test_strange_line_breaks_never_crash(self):
+        """括號裡換行、單位拆成兩行：以前「距離（⏎m）」整題排不出來。"""
+        r = random.Random(20261229)
+        parts = ["3", "5.2", "$", "$", "(", ")", "（", "）", "m", "t", "K", "C", "A", "s", "N/C", "A/s", "/", "kg", "μC", "mT", "=", "＋", "−", "×", "10", "^{-9}", "_1", "²", "\\n", "\\n", "。", "距離", "單位", "設", "為整數", " ", "x", "__"]
+        for _ in range(20000 if self.FULL else 3000):
+            text = "".join(r.choice(parts) for _ in range(r.randint(2, 24)))
+            for dialect in ("browser", "mupdf"):
+                t = layout.TextCtx("數學", "", dialect, False)
+                try:
+                    t.about = t.study([text, "2m"])
+                    t.rich(text)
+                except Exception as exc:  # noqa: BLE001
+                    self.fail(f"{text!r}：{exc!r}")
+
+    def test_brackets_with_any_unit(self):
+        """括號裡放什麼單位都不能當掉。"""
+        for u in ("GB", "Gb/s", "m/s", "t/h", "mT", "μC", "t", "K", "C", "kg·m", "G", "M"):
+            for form in ("（{u}）", "載重（{u}）", "電量({u})", "5×4=20（{u}）", "⟨x⟩({u})", "$({u})$"):
+                self.assertTrue(layout.TextCtx("數學", "", "browser", False).rich(form.replace("{u}", u)))
+
     def test_random_expressions(self):
         """隨機算式每次都一樣（固定種子）；留一點點餘裕給真正有歧義的寫法。"""
         r = RandomLetters(1)
@@ -40432,6 +41583,291 @@ class LetterGridTest(unittest.TestCase):
             for form, italic in (("5\\text{%s}", False), ("5 \\text{ %s}", False), ("$5\\text{%s}$", False), ("5 \\mathit{%s}", True), ("$5\\ \\mathit{%s}$", True), ("（\\mathit{%s}）", True), ("(\\text{%s})", False)):
                 got = letter_marks(layout.TextCtx("數學", "", "browser", False).rich(form % u))
                 self.assertEqual({i for _c, i in got}, {italic}, form % u)
+
+
+class ItalicInPdfTest(unittest.TestCase):
+    """看印出來的 PDF：每個西文字母用的是不是斜體字型。只看 HTML 標記會漏掉「標了斜體，字型卻沒有斜體」。"""
+    PER_PAGE = 50
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pymupdf = layout.import_pymupdf()
+        if cls.pymupdf is None:
+            raise unittest.SkipTest("沒有 PyMuPDF，讀不了 PDF")
+        cls.prof = layout.make_profile({"meta": {"subject": "數學", "stage": "高中"}, "sections": []}, "plain")
+        cls.fonts = layout.resolve_fonts()
+        r = random.Random(20261228)
+        cls.rows = [("數學", x) for x in r.sample([x for f in (grid_rows, grid2_rows, rare_rows, power_rows) for _k, x, _u in f() if not re.match(r"⟨AB⟩ = .* MB", x)], 3000)]
+        subject = ""
+        for line in LETTERS.strip().split("\n"):
+            if line.startswith("# "):
+                subject = line[2:].split("｜")[0]
+            else:
+                cls.rows.append((subject, line))
+
+    def pages(self, dialect: str, fonts: dict | None = None, rows=None) -> tuple[list, object]:
+        """每頁 PER_PAGE 句 → （每頁的期望值, PDF）。"""
+        fonts, rows, contexts, want, html_ = fonts or (self.fonts if dialect == "browser" else layout.PdfFonts(self.pymupdf, {"rows": [x for _s, x in rows or self.rows]})), rows or self.rows, {}, [], []
+        css = layout.css_for(self.prof, fonts, dialect)
+        for i in range(0, len(rows), self.PER_PAGE):
+            part = [(subject, *(line.split(" ⇒ ") * 2)[:2]) for subject, line in rows[i:i + self.PER_PAGE]]
+            want.append([m for _s, _raw, w in part for m in wanted_marks(w)])
+            html_.append("".join(f"<div>{contexts.setdefault(s, layout.TextCtx(s, '', dialect)).rich(raw.replace('⟨', '').replace('⟩', ''))}</div>" for s, raw, _w in part))
+        if dialect == "browser":
+            with tempfile.TemporaryDirectory() as tmp:
+                try:
+                    session = layout.Chrome().__enter__()
+                except Exception as exc:  # noqa: BLE001
+                    raise unittest.SkipTest(f"沒有 Playwright：{exc}")
+                try:
+                    session.load(f"<meta charset=utf-8><style>{css}@page{{size:1000pt 6000pt;margin:20pt}} .rw{{break-after:page}}</style>" + "".join(f'<div class="rw">{h}</div>' for h in html_))
+                    session.pdf(Path(tmp) / "a.pdf")
+                finally:
+                    session.__exit__(None, None, None)
+                return want, self.pymupdf.open("pdf", (Path(tmp) / "a.pdf").read_bytes())
+        buffer, rect = io.BytesIO(), self.pymupdf.Rect(0, 0, 1000, 6000)
+        writer = self.pymupdf.DocumentWriter(buffer)
+        for h in html_:
+            story, page = fonts.story(h, css), writer.begin_page(rect)
+            self.assertFalse(story.place(rect + (20, 20, -20, -20))[0])
+            story.draw(page)
+            writer.end_page()
+        writer.close()
+        return want, self.pymupdf.open("pdf", buffer.getvalue())
+
+    def printed(self, page) -> tuple[list, str]:
+        """一頁 PDF → （每個西文字母是不是斜體, 斜掉的中文）。"""
+        lines = [line for b in page.get_text("rawdict")["blocks"] for line in b.get("lines", [])]
+        chars = [y for line in lines for y in [(k, bool(x["flags"] & 2)) for x in line["spans"] for c in x["chars"] for k in {"ﬁ": "fi", "ﬂ": "fl"}.get(c["c"], c["c"])] + [("\n", False)]]
+        text = "".join(f"⟨{c}⟩" if i and c.isascii() and c.isalpha() else c for c, i in chars)
+        return wanted_marks(text), "".join(c for c, i in chars if i and "\u2e80" <= c <= "\uffef")
+
+    def check(self, dialect: str, fonts: dict | None = None, rows=None) -> None:
+        want, doc = self.pages(dialect, fonts, rows)
+        for n, (expected, page) in enumerate(zip(want, doc)):
+            got, slanted = self.printed(page)
+            self.assertEqual(slanted, "", "中文不能斜")
+            if dialect == "browser":                       # 分數、上下標在 PDF 裡的先後和原文不一定一樣，只比有哪些
+                expected, got = sorted(expected), sorted(got)
+            self.assertEqual(show_marks(got), show_marks(expected), f"{dialect} 第 {n + 1} 頁")
+
+    def test_pymupdf_prints_italics(self):
+        self.check("mupdf")
+
+    def test_browser_prints_italics(self):
+        self.check("browser")
+
+    def test_italics_without_an_installed_italic_font(self):
+        """電腦裡沒有斜體檔：用 PyMuPDF 內建的 Times 斜體；連正體 Times 都沒有也一樣。"""
+        rows = [x for x in self.rows if x[0] == "數學"][-200:]
+        real = layout.faces_for
+        broken = {"path": Path("/no/such/file.ttf"), "index": 0, "make": None, "family": "Times New Roman", "weight": 400}
+        for fake in (lambda role, bold=False, italic=False, instancer=True: [] if italic else real(role, bold, italic, instancer), lambda role, bold=False, italic=False, instancer=True: [broken] if role == "latin" else real(role, bold, italic, instancer)):
+            with mock.patch.object(layout, "faces_for", fake):
+                self.check("mupdf", None, rows)
+
+    def test_upright_letters_are_reported(self):
+        """真的排不出斜體時要提醒，不可以靜靜變正體。"""
+        paper = {"meta": {"subject": "數學", "exam": "練習", "stage": "國中", "title": "斜體", "time_minutes": 20}, "groups": [],
+                 "sections": [{"title": "填充", "type": "fill", "questions": [{"num": 1, "stem": "設 x+y=5，求 $x^2$＿＿，見 \\textit{figure office}", "answer": "4", "solution": "x＝2"}]}]}
+        real = layout.css_for
+        for broken in (False, True):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(layout, "css_for", lambda *a: real(*a).replace(".v,.lai{", ".none{") if broken else real(*a)):
+                done = layout.render(copy.deepcopy(paper), Path(tmp), "plain", answers=False, engine="pymupdf")
+            self.assertEqual(done["errors"], [])
+            self.assertEqual(any("印成正體" in w for w in done["warnings"]), broken, done["warnings"])
+
+
+# 卷子裡會直接打的符號：上下標、分數、單位、關係、幾何、集合、箭頭、圈號、標點
+SYMBOLS_PRINTED = "".join(layout.GLYPH_GROUPS) + "⁄℃℉ΩµμÅ°′″ℓ‰㎝㎏㎡㎎㏄㎜㎞√∛πθαβγδλμσφωΔΣΩ∝±∓×÷·‧⋅∙∞≡≦≧≒△▽∠∟⊥∥∦⊙▱◇□■○●◎☆★▲▼⌒∵∴∀∃¬∧∨∑∏∫∂∇⌊⌋⌈⌉∣‖｜│↑↓⟶" + \
+    "⑴⑵⑽ⅰⅱⅲⅹ㈠㈡㊀㊁❶❷⓪…—–－～〜「」『』〈〉《》【】〔〕“”‘’•※＊✓✔✗✘☐☑☒◯甲乙丙丁戊己庚辛壬癸ㄅㄆㄇㄈˊˇˋ˙〇臺羣裏峯牀啟囪瞭ˆ˜˙¨¯"
+
+
+class PdfFontsTest(unittest.TestCase):
+    """PyMuPDF 路線的字型：字重、粗體、缺字。都看印出來的 PDF（字形編號、字型、圖），不只看抽出來的字。"""
+    BODIES = (("ming", "高中", "school"), ("kai", "國小", "school"), ("sans", "高中", "plain"))
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pymupdf = layout.import_pymupdf()
+        if cls.pymupdf is None:
+            raise unittest.SkipTest("沒有 PyMuPDF")
+        layout.scan_fonts()
+        cls.fonts = layout.PdfFonts(cls.pymupdf, {"all": SYMBOLS_PRINTED})
+
+    def css(self, stage: str, style: str, fonts=None) -> str:
+        return layout.css_for(layout.make_profile({"meta": {"subject": "數學", "stage": stage}, "sections": []}, style), fonts or self.fonts, "mupdf")
+
+    def page(self, html_: str, css: str, fonts=None, height: int = 14000):
+        buffer = io.BytesIO()
+        writer, story, rect = self.pymupdf.DocumentWriter(buffer), (fonts or self.fonts).story(html_, css), self.pymupdf.Rect(0, 0, 400, height)
+        page = writer.begin_page(rect)
+        self.assertFalse(story.place(rect)[0], "放不下")
+        story.draw(page)
+        writer.end_page()
+        writer.close()
+        doc = self.pymupdf.open("pdf", buffer.getvalue())
+        self.pymupdf.TOOLS.mupdf_display_errors(False)      # 和 draw_pymupdf 一樣：.otf 縮不了會印訊息
+        doc.subset_fonts()
+        self.pymupdf.TOOLS.mupdf_display_errors(True)
+        doc = self.pymupdf.open("pdf", doc.tobytes(garbage=3, deflate=True))
+        return doc, [(chr(u), glyph, t["font"], origin[0], width[2] - width[0]) for t in doc[0].get_texttrace() for u, glyph, origin, width in t["chars"]]
+
+    def test_every_symbol_prints_in_every_context(self):
+        """缺字的字元單獨出現時 PyMuPDF 找得到備援字型，夾在中文裡就變方框，所以前後文都要測。"""
+        for role, stage, style in self.BODIES:
+            css = self.css(stage, style)
+            self.assertEqual(self.fonts.scan_css(css)[0], role)
+            for cls in ("", ' class="heading"'):
+                for form in ("中{}", "{}中", "x{}", "{}"):
+                    t = layout.TextCtx("社會", "", "mupdf")
+                    _doc, chars = self.page("".join(f"<p{cls}>{t.rich(form.format(c))}</p>" for c in dict.fromkeys(SYMBOLS_PRINTED)), css)
+                    self.assertGreaterEqual(len(chars), len(set(SYMBOLS_PRINTED)))
+                    self.assertEqual("".join(c for c, glyph, *_ in chars if glyph == 0 or c == "\ufffd"), "", (role, cls, form))
+
+    def test_one_kind_of_symbol_uses_one_font(self):
+        """²⁴ 不能一個細明體、一個 Times。"""
+        for role, stage, style in self.BODIES:
+            for group in ("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "₀₁₂₃₄₅₆₇₈₉", "½⅓⅔¼¾⅕", "≤≥≠≈", "①②⑩⑪⑳", "∈⊂∪∩"):
+                _doc, chars = self.page(f"<p>中{group}中</p>", self.css(stage, style), height=200)
+                self.assertEqual(len({font for c, _g, font, *_ in chars if c in group}), 1, (role, group))
+
+    def test_spaces_keep_their_width(self):
+        """新細明體的不斷行空白寬度是 0，選項的「(A) 53」會黏在一起。"""
+        for role, stage, style in self.BODIES:
+            for space in ("\u00a0", "&nbsp;", " "):
+                _doc, chars = self.page(f"<p>(A){space}題</p>", self.css(stage, style), height=200)
+                close, after = next(c for c in chars if c[0] == ")"), next(c for c in chars if c[0] == "題")
+                self.assertGreater(after[3] - close[3], close[4] + 1.5, (role, space))
+
+    def test_normal_and_bold_weights_are_used(self):
+        for (role, bold), face in self.fonts.family.items():
+            low, high, _goal = layout.BOLD if bold else layout.REGULAR
+            self.assertTrue(low <= face["weight"] <= high, (role, bold, face["family"], face["weight"]))
+        for role, stage, style in self.BODIES:
+            if (role, True) in self.fonts.has:             # 同樣大小比墨量：名叫 Bold 不一定真的粗
+                ink = []
+                for weight in ("normal", "bold"):
+                    doc, _chars = self.page(f'<p style="font-size:30pt;font-weight:{weight}">選擇題計算數學</p>', self.css(stage, style), height=200)
+                    ink.append(sum(255 - v for v in doc[0].get_pixmap(dpi=100, colorspace=self.pymupdf.csGRAY).samples))
+                self.assertGreater(ink[1], ink[0] * 1.25, role)
+
+    def fake(self, faces: dict[str, list[dict]]):
+        """{字族: 字面} → 假的字型清單。"""
+        table = {Path(f"/{name}.ttf"): [{"path": Path(f"/{name}.ttf"), "index": k, "names": {name.lower()}, "italic": False, "axis": None, "make": None, **f} for k, f in enumerate(v)] for name, v in faces.items()}
+        return mock.patch.multiple(layout, _FONT_FILES={p.stem.lower(): [p] for p in table}, font_faces=lambda p: table[p], scan_fonts=lambda: {})
+
+    def test_static_normal_weight_comes_first(self):
+        thin = {"weight": 100, "axis": (100, 100, 900)}
+        short = lambda faces: [f if isinstance(f, str) else (f["family"], f["weight"], f["make"]) for f in faces]  # noqa: E731
+        with self.fake({"Noto Sans TC": [thin, {"weight": 700}, {"weight": 400}]}):
+            self.assertEqual(short(layout.faces_for("sans"))[0], ("Noto Sans TC", 400, None))
+            self.assertEqual(short(layout.faces_for("sans", True))[0], ("Noto Sans TC", 700, None))
+        with self.fake({"Noto Sans TC": [thin], "Microsoft JhengHei": [{"weight": 400}, {"weight": 700}]}):
+            self.assertEqual(short(layout.faces_for("sans"))[:2], [("Noto Sans TC", 400, 400), ("Microsoft JhengHei", 400, None)])       # 只有可變字型：產生一般字重
+            self.assertEqual(short(layout.faces_for("sans", True))[0], ("Noto Sans TC", 700, 700))
+            self.assertEqual(short(layout.faces_for("sans", instancer=False))[:2], ["Noto Sans TC", ("Microsoft JhengHei", 400, None)])   # 沒有 fontTools：換一套，留下名字好提醒
+            self.assertEqual(short(layout.faces_for("sans", True, instancer=False))[:2], ["Noto Sans TC", ("Microsoft JhengHei", 700, None)])
+        with self.fake({"Noto Sans TC": [thin], "Heiti TC": [{"weight": 300}]}):
+            self.assertEqual(short(layout.faces_for("sans", instancer=False))[:2], ["Noto Sans TC", ("Heiti TC", 300, None)])            # 都沒有：拿最接近的
+            self.assertEqual(short(layout.faces_for("sans", True, instancer=False)), ["Noto Sans TC"])
+
+    def test_without_fonttools_it_says_so(self):
+        """只有可變字型又沒有 fontTools：換一套正常字重的字型，而且要提醒。"""
+        variable = next((f for name in layout.FONT_ROLES["sans"] for p in layout._FONT_FILES.get(name.lower(), ()) for f in layout.font_faces(p) if f["axis"]), None)
+        if not variable:
+            self.skipTest("這台電腦沒有可變字型的黑體")
+        files = {k: [p for p in v if p == variable["path"] or k not in variable["names"]] for k, v in layout._FONT_FILES.items()}
+        real = layout.has_module
+        for tools in (True, False):
+            notes = []
+            with mock.patch.object(layout, "_FONT_FILES", files), mock.patch.object(layout, "has_module", lambda n: tools if n == "fontTools" else real(n)):
+                fonts = layout.PdfFonts(self.pymupdf, {"t": "題"}, notes.append)
+                self.assertEqual(notes, [])                # 還沒用到，不提醒
+                fonts.fit("<p>題</p>", self.css("高中", "plain", fonts))
+            face = fonts.family["sans", False]
+            self.assertTrue(layout.REGULAR[0] <= face["weight"] <= layout.REGULAR[1])
+            self.assertEqual(any("fontTools" in n for n in notes), not tools, notes)
+            self.assertEqual(face["path"] == variable["path"], tools)
+            self.assertTrue(all(x.isdigit() is False for x in notes))
+
+    def test_a_missing_kind_of_font_is_reported(self):
+        """某一類字型整類都沒有：不能只靠 missing= 那一行，用到的才提醒，兩條路線都要。"""
+        paper = {"meta": {"subject": "國語", "exam": "段考", "stage": "國小", "title": "缺字型", "time_minutes": 20, "books": ["B1"]}, "groups": [],
+                 "sections": [{"title": "選擇題", "type": "single", "questions": [{"num": 1, "stem": "選一個", "options": ["一", "二", "三", "四"], "answer": "A", "solution": "略"}]}]}
+        files, found = {k: list(v) for k, v in layout._FONT_FILES.items()}, dict(layout.scan_fonts())
+        for stage, gone, said, silent in (("國小", ("kai",), "楷體", "黑體"), ("國小", ("ming", "kai", "sans"), "楷體", "黑體"), ("國中", ("ming", "kai", "sans"), "明體", "黑體"), ("國小", ("sans",), "", "黑體"), ("國中", ("latin",), "西文", "明體"), ("國小", (), "", "楷體字型")):
+            paper["meta"]["stage"] = stage
+            names = {n.lower() for r in gone for n in layout.FONT_ROLES[r]}
+            left = {k: v for k, v in files.items() if k not in names}, {k: v for k, v in found.items() if k not in names}
+            for engine in ("pymupdf", "html"):
+                with tempfile.TemporaryDirectory() as tmp, mock.patch.object(layout, "_FONT_FILES", left[0]), mock.patch.object(layout, "_FONT_CACHE", left[1]):
+                    done = layout.render(copy.deepcopy(paper), Path(tmp), "school", answers=False, engine=engine)
+                notes = [w for w in done["warnings"] if "這台電腦沒有" in w]
+                self.assertEqual(bool([w for w in notes if re.search(f"沒有{said}的?字型", w)]), bool(said), (gone, engine, notes))
+                self.assertFalse([w for w in notes if f"沒有{silent}" in w], (gone, engine, notes))
+                if engine == "pymupdf" and len(gone) == 3:
+                    self.assertTrue(any("沒有粗體" in w for w in notes), notes)
+
+    def test_numbered_otf_prints_the_right_characters(self):
+        """Noto Sans TC 的 .otf 直接嵌會整頁印成別的字，抽字卻是對的：一定要比圖。"""
+        path = next((p for v in layout._FONT_FILES.values() for p in v if p.suffix.lower() == ".otf" and "noto" in p.name.lower() and "tc" in p.name.lower()), None)
+        if not path:
+            self.skipTest("這台電腦沒有 Noto 的 .otf")
+        data = path.read_bytes()
+        self.assertFalse(self.fonts.sound(data, "國題永（12）"))
+        self.assertTrue(self.fonts.sound(layout.same_numbers(data), "國題永（12）"))
+        times = self.pymupdf.Font("tiro").buffer
+        self.assertEqual(layout.same_numbers(times), times)
+
+    def test_collections_give_the_named_face(self):
+        """.ttc 只拿第一個字面的話，新細明體會變成等寬的細明體。"""
+        for (role, bold), face in self.fonts.family.items():
+            if face.get("path") and face["path"].suffix.lower() == ".ttc":
+                name = self.pymupdf.Font(fontbuffer=layout.face_data(face, self.fonts.text)).name.lower().replace(" ", "")
+                others = {n.replace(" ", "") for f in layout.font_faces(face["path"]) if f["index"] != face["index"] and f["weight"] == face["weight"] for n in f["names"] if n.isascii()} - {n.replace(" ", "") for n in face["names"]}
+                self.assertFalse(any(name.startswith(o) for o in others if not any(n.replace(" ", "").startswith(o) for n in face["names"])), (role, bold, name))
+
+    def test_no_font_has_it_then_real_scripts(self):
+        """哪一套都沒有的上下標字元，改成真正的上下標。"""
+        css = self.css("高中", "school")
+        fonts = layout.PdfFonts(self.pymupdf, {"t": "⁴₅"})
+        fonts.has = {k: v - {ord(c) for c in "⁴⁻₅"} for k, v in fonts.has.items()}
+        self.assertEqual(fonts.fit("中⁻⁴₅", css), "中<sup>−4</sup><sub>5</sub>")
+
+    def test_words_stay_searchable(self):
+        """fi 不合併成連字、- 不變成軟連字號：PDF 裡搜尋得到 figure、N-7-2。"""
+        if not layout.has_module("fontTools"):
+            self.skipTest("沒有 fontTools 時嵌整套字型，連字留著")
+        words, line = "The figure in the office", "學習內容 N-7-2，a·b，5−3，20°C，{frac(1,2)}，A–B"
+        fonts = layout.PdfFonts(self.pymupdf, {"t": words + line})
+        for _role, stage, style in self.BODIES:
+            doc, _chars = self.page(f"<p>{layout.TextCtx('英語', '', 'mupdf').rich(words)}</p>", self.css(stage, style, fonts), fonts, height=200)
+            self.assertIn("figure in the office", doc[0].get_text().replace(" ", " "))
+            doc, _chars = self.page(f"<p>{layout.TextCtx('數學', '', 'mupdf').rich(line)}</p>", self.css(stage, style, fonts), fonts, height=200)
+            got = "".join(doc[0].get_text().split())
+            for word in ("N-7-2", "a·b", "5−3", "20°C", "⁄", "A–B"):
+                self.assertIn(word, got, (_role, got))
+
+    def test_browser_styles_do_not_change(self):
+        for _role, stage, style in self.BODIES:
+            css = layout.css_for(layout.make_profile({"meta": {"subject": "數學", "stage": stage}, "sections": []}, style), layout.resolve_fonts(), "browser")
+            for word in ("@font-face", ".g-latin", ".n-ming", "Latinitalic", ".lai"):
+                self.assertNotIn(word, css)
+
+    def test_whole_papers_have_no_boxes(self):
+        stem = "計算 2⁴÷2⁵、(−2)⁻³、5 × 10⁻⁷，a₁₅ ≤ ⅓，∠A=60℃，⑪ x≥½"
+        for stage, style in (("國中", "school"), ("國小", "school"), ("國中", "plain")):
+            paper = {"meta": {"subject": "數學", "exam": "段考", "stage": stage, "title": "符號", "time_minutes": 20, "books": ["B1"]}, "groups": [],
+                     "sections": [{"title": "選擇題 2⁴", "type": "single", "questions": [{"num": 1, "stem": stem, "options": ["2⁴", "10⁻⁵", "a₅", "⅔"], "answer": "A", "solution": stem}]}]}
+            with tempfile.TemporaryDirectory() as tmp:
+                done = layout.render(paper, Path(tmp), style, answers=True, engine="pymupdf")
+                self.assertEqual(done["errors"], [])
+                for role, files in done["files"].items():
+                    with self.pymupdf.open(files["pdf"]) as doc:
+                        chars = [(chr(u), glyph) for page in doc for t in page.get_texttrace() for u, glyph, *_ in t["chars"]]
+                        self.assertEqual([c for c in chars if c[1] == 0 or c[0] == "\ufffd"], [], (stage, style, role))
+                        self.assertIn("⁴", {c for c, _g in chars})
 
 
 SKIP_WORDS = r"sin|cos|tan|log|ln|det|gcd|lcm|lim|tri|angle|bar|frac|sqrt|cases|arc|blank|answer"
@@ -40549,6 +41985,103 @@ def grid2_rows():
         yield "變數｜兩個字母相乘", f.replace("{w}", w) + tail, w
 
 
+# 少見的單位：證據×值×後文是正體；未知數的寫法×證據×值是斜體；沒有證據是斜體
+RARE_LEADS = {"t": ["貨車載重 ", "這批貨物重 ", "貨車載重 5 公噸以下，這裡有 ", "大象重約 ", "共載了 5 噸，又載 ", "載重為", "重量＝", "重量 ⟨m⟩="],
+         "K": ["氣溫 ", "溫度升高 ", "絕對溫度為 ", "水溫由 280K 變為 ", "溫度 ⟨T⟩＝", "沸點約 "],
+         "C": ["電量 ", "帶電 ", "電荷為 ", "通過的電量是 ", "電量 ⟨Q⟩=", "電荷 ⟨q⟩＝"], "F": ["電容 ", "電容為 ", "電容器的電容 ⟨C⟩＝", "電容約 "],
+         "T": ["磁場 ", "磁場強度為 ", "磁場 ⟨B⟩=", "均勻磁場約 "], "H": ["電感 ", "電感為 ", "電感 ⟨L⟩="], "S": ["電導 ", "電導為 "], "G": ["下載流量 ", "檔案大小為 "], "M": ["檔案大小 ", "下載流量為 "],
+         "mT": ["磁場 ", "磁場強度為 "], "μF": ["電容 ", "電容為 "], "pF": ["電容 "], "mC": ["電量 "], "μC": ["電量 ", "點電荷帶電 "], "nC": ["電荷 "], "mH": ["電感 "]}
+RARE_VALUES = ["5{u}", "3.5{u}", "1,200{u}", "{frac(1,2)}{u}", "$5{u}$", "$3.5{u}$", "$\\frac{3}{4}{u}$", "1.5×10^3{u}", "$1.5\\times10^{3}{u}$", "$1.5\\times10^{-3}{u}$", "1.5×10^{-3}{u}", "√2{u}", "＿＿＿{u}", "{{blank}}{u}", "□{u}", "（　　）{u}", "(20−⟨x⟩){u}", "(5+3){u}", "5 {u}", "3.5 {u}", "$5\\,{u}$", "$5\\ {u}$", "5\\text{{u}}", "$5\\text{ {u}}$"]
+RARE_TAILS = ["", "。", "，", "；", "、", "？", "）", "的東西", " 以上", " × 2", " ÷ 4", "＋3{u}", " + 3{u}", "－1{u}", " − 1{u}", "＝3{u}", " = 3{u}", "＞2{u}", " < 8{u}", "：3{u}", "\n再來", "或 8{u}", "～8{u}", "、3{u}、2{u}", "，長 5m", "，故選 (B)。", "，求 ⟨x⟩ 的值", "，⟨y⟩=2⟨x⟩", "時", "的 2 倍", "，3{u}＋2{u}＝5{u}", "，共 8{u}"]
+RARE_DEFS = ["設 {w} 為未知數，", "已知 ${w}=5$，", "若 {w}＝5，", "求 {w}，", "{w} 為正整數，", "⟨y⟩=2{w}+1，", "⟨f⟩({w})=3，", "2^{w}＝8，", "3{w}＝12，", "{w}²＝4，", "⟨x⟩+{w}=7，", "$⟨a⟩_{w}$，", "|{w}|＝3，", "$\\frac{1}{{w}}$，", "令 {w}=⟨a⟩+⟨b⟩，", "未知數 {w}，", "3{w}+1=10，", "⟨x⟩={w}，"]
+RARE_VAR_VALUES = ["5{w}", "3.5{w}", "$5{w}$", "$\\frac{3}{4}{w}$", "5{w}＋3{w}", "2{w}+1", "$2{w}=6$", "6{w}＝30", "5{w}²", "3{w} 人", "20{w} 公尺", "⟨v⟩=9{w}", "2^{3{w}}"]
+RARE_VAR_TAILS = ["", "。", "，", "的值", " 為多少？", "，故選 (B)。", "\n再來"]
+
+
+def rare_rows():
+    for u, leads in RARE_LEADS.items():
+        for lead, v, tail in itertools.product(leads, RARE_VALUES, RARE_TAILS):
+            if "\\text" in v and "{u}" in tail or v[0] == "(" and tail.strip()[:1] in tuple("×÷＋+－−＝=＞<"):
+                continue                                   # (20−x)m＋3m 也是當變數：括號算式後面接運算，和一般單位一樣
+            yield "單位｜有證據", lead + (v + tail).replace("{u}", u), u
+    for w in (w for w in RARE_LEADS if len(w) == 1):
+        x = f"⟨{w}⟩"
+        for d, lead, v, tail in itertools.product(RARE_DEFS, RARE_LEADS[w], RARE_VAR_VALUES, RARE_VAR_TAILS):
+            if not (lead[-1] in "=＝" and re.search("[=＝]", v) or "280K" in lead):
+                yield "變數｜同題當未知數", d.replace("{w}", x) + lead + v.replace("{w}", x) + tail, w
+        for lead, v, tail in itertools.product(("", "得 ", "結果＝", "路程為 ", "速度 ⟨v⟩=", "⟨x⟩="), RARE_VALUES, RARE_TAILS):
+            if not re.search(r"text| \{u\}|\\[, ]", v) and not (w == "t" and "共" in tail or w == "K" and v[0] in "＿{□（" and "frac" not in v):   # ＿＿＿K 一定是單位
+                yield "變數｜沒有證據", lead + (v + tail).replace("{u}", x), w
+
+
+# 十的次方×單位×後文；大寫加小寫 676 種×前後文
+POWERS = ["10^{-9}", "10^{3}", "10^3", "10^-9", "3×10^{-9}", "1.6×10^{-19}", "2.5·10^{-3}", "10⁻⁹", "4×10⁶", "-10^{-3}", "⟨a⟩×10^{3}"]
+MATH_POWERS = ["10^{-9}", "10^{3}", "3\\times10^{-9}", "1.6\\times10^{-19}", "-10^{-3}", "2\\cdot10^{4}", "⟨a⟩\\times10^{-2}", "10^{⟨n⟩}", "⟨a⟩\\times10^{⟨n⟩}"]
+P_UNITS = list("gLmshNJWVA") + ["m^2", "m^3"]
+P_LEADS = ["", "約 ", "長為 ", "得 ", "= ", "是", "⟨x⟩=", "⟨d⟩＝"]
+P_TAILS = ["", "。", "，", "；", "、", "？", "的東西", " 的東西", " 以上", "，求 ⟨x⟩", "，⟨y⟩=2⟨x⟩", "，故選 (B)。", "\n再來", " 或 8 {u}", "，另一個 {v}{u}"]
+P_INNER = ["", "\\times 2", "+{v}{u}", "-{v}{u}", "={v}{u}", "<{v}{u}"]
+P_DEFS = ["設 {w} 為未知數，", "已知 ${w}=5$，", "若 {w}＝5，", "求 {w}，", "{w} 為正整數，", "⟨y⟩=2{w}+1，", "⟨f⟩({w})=3，", "2^{w}＝8，", "3{w}＝12，", "⟨x⟩+{w}=7，"]
+P_VAR_TAILS = ["", "。", "，", "的值", " 為何？", "+1", "=5"]
+W_FORMS = ["${w}$ 為何", "${w}$的值", "$⟨y⟩={w}$ 表示", "$⟨y⟩={w}+⟨b⟩$ 是直線", "$2{w}$ 的值", "$⟨x⟩+{w}$ 的和", "${w}^2$ 的值", "$\\frac{{w}}{2}$ 的值", "用 ${w}$，", "$({w})$ 是", "${w}$\n再來", "$⟨x⟩\\le {w}$ 時", "$\\sqrt{{w}}$ 的值", "$|{w}|$ 為正", "$⟨y⟩={w}$。", "$⟨y⟩={w}$"]
+WORD_UNITS = {"Hz", "Pa", "Wh", "Pr"}
+
+
+def power_rows():
+    for v, u, lead, tail in itertools.product(POWERS, P_UNITS, P_LEADS, P_TAILS):
+        yield "十的次方｜單位", lead + v + u + tail.replace("{v}", v).replace("{u}", u), u
+    for v, u, lead, inner, tail in itertools.product(MATH_POWERS, P_UNITS, ("", "約 ", "長為 ", "⟨x⟩＝"), P_INNER, ("", "。", "，", "的東西", " 時", "，求 ⟨x⟩")):
+        if inner[:1] == "-" and v[0] == "-": continue
+        yield "十的次方｜單位", lead + "$" + v + u + inner.replace("{v}", v).replace("{u}", u) + "$" + tail, u
+    for d, v, w, tail in itertools.product(P_DEFS, POWERS[:-1], "gLmshNJWVA", P_VAR_TAILS):
+        x = f"⟨{w}⟩"; yield "十的次方｜未知數", d.replace("{w}", x) + v + x + tail, w
+    for v, w, tail in itertools.product(MATH_POWERS[:6], "abcdekpqxyzBCDPQRXYZ", ("", "。", "+1", "=5", " 的值")):
+        yield "十的次方｜別的字母", "$" + v + f"⟨{w}⟩" + "$" + tail, w
+    for a, b, form in itertools.product("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", W_FORMS):
+        if a + b not in WORD_UNITS and not (form[:2] == "$2" and a + b in ("Nm", "Ns", "Js", "Wb", "Sv", "Gy", "Bq", "Kg", "Km", "Cm", "Mm", "Ml", "Kw", "Hr", "Kb", "Mb", "Gb")): yield "數學式｜大寫加小寫", form.replace("{w}", f"⟨{a}{b}⟩"), a + b
+    for w, form in itertools.product(["is", "at", "or", "to", "an", "as", "be", "by", "of", "on", "no", "so", "we", "me", "Mgh", "Fst", "nRT", "mgh", "Ihr", "Bqv", "kAt", "Wst"], W_FORMS):
+        yield "數學式｜其他", form.replace("{w}", f"⟨{w}⟩"), w
+
+
+# 複合單位×值×前後文；兩個變數相除
+OVER_PAIRS = "A/s A/m A/V C/s C/V J/C J/K N/C N/m V/m V/s W/m W/K T/s K/s L/s t/h g/L".split()
+OVER_WORDS = ["C/kg", "J/kg", "kg/s", "g/mol", "kJ/mol", "V/cm", "mA/s", "N/m^2", "W/m^2", "C/m^2", "J/m^3", "kg/m^3", "W/m²", "C/m²", "A/m²", "t/m³"]
+OVER_VALUES = ["5 {u}", "3.5 {u}", "1,200 {u}", "5{u}", "$5\\ {u}$", "$5\\,{u}$", "3×10^{2} {u}", "$3\\times10^{2}\\ {u}$", "10^{-3} {u}", "＿＿＿ {u}", "{{blank}} {u}", "（　　）{u}", "□ {u}", "√2 {u}", "2π {u}", "3/4 {u}", "$\\frac{3}{4}$ {u}", "(20−⟨x⟩) {u}", "大小（{u}）", "單位：{u}"]
+OVER_LEADS = ["", "約 ", "大小為 ", "⟨E⟩＝", "由 2 {u} 變為 "]
+OVER_TAILS = ["", "。", "，", "；", "、", "？", "的東西", " 以上", "，求 ⟨x⟩", "＝3 {u}", " + 3 {u}", " 或 8 {u}", "，長 5 m", "，故選 (B)。", "\n再來"]
+OVER_FRACS = ["⟨{a}⟩/⟨{b}⟩", "⟨x⟩=⟨{a}⟩/⟨{b}⟩", "求 ⟨{a}⟩/⟨{b}⟩", "⟨{a}⟩/⟨{b}⟩＋1", "設 ⟨{a}⟩、⟨{b}⟩ 為正整數，5 ⟨{a}⟩/⟨{b}⟩", "⟨{a}⟩=6，⟨{b}⟩=3，則 5 ⟨{a}⟩/⟨{b}⟩", "5 ⟨a⟩/⟨{b}⟩", "3 ⟨{a}⟩/⟨n⟩"]
+
+
+def over_rows():
+    for u, v, lead, tail in itertools.product(OVER_PAIRS + OVER_WORDS, OVER_VALUES, OVER_LEADS, OVER_TAILS):
+        if lead == "⟨E⟩＝" and v[0] in "大單": continue
+        yield "複合單位", (lead + v + tail).replace("{u}", u), u
+    for u, f, tail in itertools.product(OVER_PAIRS, OVER_FRACS, ("", "。", "，", " 的值", "，故選 (B)。")):
+        a, b = u.split("/")
+        yield "變數相除", f.replace("{a}", a).replace("{b}", b) + tail, u
+
+
+# 3V/A：證據×係數×前後文；講這種單位的量；沒有證據
+QUOTIENT_NAME = {"V": "體積", "A": "面積", "m": "質量", "h": "高", "L": "長度", "s": "位移", "W": "功"}
+QUOTIENT_PAIR = [("V", "A"), ("A", "h"), ("V", "h"), ("W", "s"), ("A", "L"), ("V", "L"), ("m", "V"), ("L", "s"), ("W", "h")]
+QUOTIENT_COEF = ["2", "3", "0.5", "12", "½"]
+QUOTIENT_LEADS = ["", "所求為 ", "⟨x⟩=", "⟨y⟩＝", "則 "]
+QUOTIENT_TAILS = ["", "。", "，", " 為何？", "，故選 (B)。", "的值", "\n再來"]
+QUOTIENT_EVID = ["{n1} ⟨{a}⟩、{n2} ⟨{b}⟩，", "{n1}為 ⟨{a}⟩，{n2}為 ⟨{b}⟩，", "⟨{a}⟩ 為{n1}，⟨{b}⟩ 為{n2}，", "設 ⟨{a}⟩、⟨{b}⟩ 為正整數，", "已知 $⟨{a}⟩=6$、$⟨{b}⟩=3$，"]
+QUOTIENT_UNITS = [("V", "A", "電阻"), ("V", "m", "電場"), ("N", "m", "彈力常數"), ("g", "L", "濃度"), ("L", "s", "流量"), ("A", "s", "變化率"), ("m", "s", "速率"), ("J", "s", "功率")]
+
+
+def quotient_rows():
+    for (a, b), e, l, c, t in itertools.product(QUOTIENT_PAIR, QUOTIENT_EVID, QUOTIENT_LEADS, QUOTIENT_COEF, QUOTIENT_TAILS):
+        fill = lambda x: x.replace("{a}", a).replace("{b}", b).replace("{n1}", QUOTIENT_NAME[a]).replace("{n2}", QUOTIENT_NAME[b])  # noqa: E731
+        yield "有證據", fill(e) + l + f"{c}⟨{a}⟩/⟨{b}⟩" + t, a
+        yield "有證據", fill(e) + l + f"${c}⟨{a}⟩/⟨{b}⟩$".replace("½", "0.5") + t, a
+    for (a, b, w), pre, c, t in itertools.product(QUOTIENT_UNITS, ["", "質量 ⟨m⟩，", "質量 ⟨m⟩、體積 ⟨V⟩，", "面積 ⟨A⟩ 的裝置，"], QUOTIENT_COEF, QUOTIENT_TAILS):
+        yield "講這種單位的量", f"{pre}{w}為 {c}{a}/{b}{t}", a
+        yield "講這種單位的量", f"{pre}{w} ${c}{a}/{b}$".replace("½", "0.5") + t, a
+        if not pre: yield "沒有證據", f"共 {c}{a}/{b}{t}", a
+
+
 class RandomLetters:
     """隨機算式：接上單位（單位正體、算式裡的字母斜體），或寫成等式（全部斜體）。"""
     NOT_PRODUCTS = set("US NZ HK SG AU CA NT GB MB TB KB MW GW nm dm atm ha mg ml hr am pm cm mm km kg cc dB kB kV kN kJ kW mA mL Hz Pa log ln is in on or if at by an as be we it no to of".split())
@@ -40654,6 +42187,14 @@ A 型與 B 型
 ⟨AB⟩ = 7 ⟨MB⟩
 檔案 7 MB
 5 ⟨C⟩
+電量 5 C
+電容 ⟨C⟩ 的電量為 5⟨C⟩
+3.5⟨t⟩
+載重 3.5t
+共 5t
+共 5⟨C⟩
+回收紙 1.2⟨t⟩
+載重 5t，行駛 ⟨t⟩ 小時 ⇒ 載重 5⟨t⟩，行駛 ⟨t⟩ 小時
 """
 
 # 斜體或正體的標準答案：⟨ ⟩ 框起來的要排斜體（變數、點、線、集合），其他西文都要正體（單位、代號、等第、縮寫）。標題第一欄是科目
@@ -41864,8 +43405,8 @@ N₂＋3H₂→2NH₃
 ⟨A⟩ 車每分鐘行駛 900 m，⟨B⟩ 車每分鐘行駛 1200 m。
 ⟨A⟩ 組有 5 人，⟨B⟩ 組有 7 人。
 ⟨AB⟩ = 7 ⟨MB⟩
-電量 5 ⟨C⟩
-磁場 3 ⟨T⟩
+電量 5 C
+磁場 3 T
 若 $⟨m⟩$ 為整數，則 $2⟨m⟩+1$ 為奇數。
 設 ⟨m⟩ 為整數，且 1＜⟨m⟩＜5，求 ⟨m⟩。
 ⟨N⟩ 為 ⟨BC⟩ 的中點，⟨M⟩ 為 ⟨AB⟩ 的中點，⟨MN⟩＝6 cm。
@@ -42216,6 +43757,475 @@ $20m/s$
 面積為 $24m^2$
 $5kg$
 $30cm$
+# 數學｜少見的單位，有證據
+溫度升高 20K
+氣溫 300K
+2.5t=2500kg
+貨車載重 3.5t
+共 5t
+電容 3F
+磁場 2T
+電量 6C
+絕對溫度 273K 等於 0°C。
+水溫由 300K 升到 350K，升高 50K。
+溫度 ⟨T⟩＝300K 時，體積為 6 L。
+$⟨T⟩=300K$，溫度不變
+溫差為 20K。
+27°C＝300K
+液態氮的沸點約 77K。
+2500kg=2.5t
+1t=1000kg
+1t＝1000 公斤
+1.2t＝＿＿＿kg
+3.5t＝（　　）公斤
+0.8t＝800 公斤，再加 200 公斤是 1t。
+把 2.5t 換算成 kg
+2.5t 等於 2500 公斤
+一輛卡車載重 5t，另一輛 3t，兩車共 8t。
+大象重 5t，馬重 500kg。
+貨車載了 3.5t 的砂石
+載重 3t+2t=5t
+載重上限為 $3.5t$
+貨櫃重 20t，拖車重 8t，合計 28t。
+這批貨物重約 12.5t。
+橋的限重是 15t，總重 18t 的貨車不能通過。
+每輛貨車可載 4t，運 20t 的貨物要幾輛？
+貨車載重 3.5 t，共運 7 t。
+電容 3F 與 6F 串聯
+電容為 2F 的電容器
+$⟨C⟩=3F$ 的電容，電壓 5V
+磁場 0.5T 的方向向上
+磁場強度為 3T，導線長 2m。
+均勻磁場 $⟨B⟩=2T$
+電荷 ⟨Q⟩=6C
+帶電 2C 的點電荷
+電量為 $1.6\times10^{-19}C$
+電量 5C，歷時 2s，電流為 2.5A。
+通過的電量是 {frac(1,2)}C
+電感 2H 的線圈
+電導為 5S
+電量 ＿＿＿C
+載重 {{blank}}t
+從 1F 搭電梯到 8F
+溫度升高 20K，體積增加 {frac(1,15)}
+電量 6C 與 4C 的比
+電量 6C＞4C
+電容 3F＋6F＝9F
+氣溫 300K 時
+溫度為 300K 條件下
+12t、800kg、3.5t 由重到輕排列
+2t－800kg＝1200kg
+5t＞4500kg
+磁場 20mT
+電容 100pF
+電量 3mC
+# 數學｜少見的單位字母，沒有證據或同題當未知數
+時間 ⟨t⟩ 秒，路程 20⟨t⟩ 公尺
+設共有 ⟨C⟩ 人，6⟨C⟩=30
+⟨k⟩=3⟨K⟩
+共 5⟨t⟩ 公尺
+設時間為 ⟨t⟩，共 5⟨t⟩
+設 ⟨t⟩ 為整數，5⟨t⟩
+貨車行駛 ⟨t⟩ 小時，路程為 60⟨t⟩ 公里。
+貨車的速度 ⟨v⟩=20⟨t⟩
+重 2 公斤的球落下，⟨v⟩=9.8⟨t⟩
+重 2 公斤的球落下，速度為 9.8⟨t⟩
+質量 2kg，⟨s⟩=4.9⟨t⟩²
+2⟨t⟩+1=5
+2⟨t⟩=10
+5⟨t⟩
+⟨x⟩=5⟨t⟩
+3⟨t⟩²
+$5⟨t⟩$
+$⟨x⟩=2⟨t⟩$，$⟨y⟩=3⟨t⟩$
+20⟨t⟩ m
+水溫每分鐘升高 3 度，⟨t⟩ 分鐘後升高 3⟨t⟩ 度。
+溫度 ⟨y⟩=20+3⟨t⟩
+5⟨C⟩
+3⟨T⟩
+4⟨F⟩
+20⟨K⟩
+2⟨H⟩
+7⟨S⟩
+6⟨C⟩=30
+2⟨K⟩+3=9
+設常數 ⟨K⟩，2⟨K⟩=8
+溫度為 ⟨K⟩ 度，2⟨K⟩=600
+⟨F⟩=1.8⟨C⟩+32
+攝氏 ⟨C⟩ 度等於華氏 1.8⟨C⟩+32 度
+溫度 ⟨C⟩ 與 ⟨F⟩ 的關係為 5⟨F⟩=9⟨C⟩+160
+電容 ⟨C⟩ 變為 2⟨C⟩
+電容 ⟨C⟩ 的電量為 3⟨C⟩
+電量 ⟨C⟩ 的 2 倍是 2⟨C⟩
+磁場中，週期 ⟨T⟩ 變成 2⟨T⟩
+週期為 ⟨T⟩，經過 3⟨T⟩
+合力為 2⟨F⟩
+若 ⟨F⟩ 為焦點，2⟨F⟩
+設共有 ⟨S⟩ 元，3⟨S⟩ 元
+高為 ⟨H⟩，體積為 3⟨H⟩
+△⟨ABC⟩ 中，∠⟨A⟩=2∠⟨C⟩，3∠⟨C⟩=90°
+2⟨C⟩+3⟨T⟩
+$3⟨C⟩$
+$2⟨K⟩=6$
+設甲有 ⟨T⟩ 元，乙有 3⟨T⟩ 元
+貨車有 ⟨t⟩ 輛，每輛載 3 噸，共 3⟨t⟩ 噸。
+每輛貨車載重 5 公噸，⟨t⟩ 輛共載重 5⟨t⟩ 公噸
+繩長 5⟨t⟩ 公分
+費用為 30⟨t⟩ 元
+電流 ⟨I⟩=2⟨t⟩，電量為多少？
+氣溫 ⟨T⟩=15−6⟨h⟩
+溫度 20°C
+穿 T 恤的有 3⟨T⟩
+維生素 C 和 5⟨C⟩
+⟨n⟩=5⟨K⟩+1
+⟨K⟩=2 時，3⟨K⟩=6
+集合 ⟨S⟩ 有 5 個元素，2⟨S⟩
+⟨f⟩(⟨t⟩)=5⟨t⟩
+時間(⟨t⟩)與路程的關係，貨車走了 60⟨t⟩
+# 數學｜少見的單位，保留題
+一頭藍鯨約 150t，相當於 150000 公斤。
+貨車的路程為 60⟨t⟩（公里）
+工廠每天生產 5 噸鋼，⟨t⟩ 天生產 5⟨t⟩ 噸。
+絕對溫度 ⟨T⟩ 與攝氏溫度 ⟨t⟩ 的關係為 ⟨T⟩=⟨t⟩+273，⟨t⟩=27 時，⟨T⟩=300K。
+一金屬棒每升高 1K 伸長 0.02mm，升高 50K 時伸長 1mm。
+$\frac{⟨V⟩_1}{300K}=\frac{⟨V⟩_2}{400K}$，溫度的比為 3:4
+兩點電荷分別為 3μC 與 −2μC，相距 2m。
+波的週期為 ⟨T⟩，經過 2⟨T⟩ 後，波前進多少？
+令 ⟨S⟩=1+2+4+8，則 2⟨S⟩=2+4+8+16，2⟨S⟩−⟨S⟩=⟨S⟩=15
+⟨S⟩ 為等比級數和，3⟨S⟩−⟨S⟩=2⟨S⟩
+若 ⟨H⟩ 為 △⟨ABC⟩ 的垂心，⟨AH⟩=3
+正立方體表面積為 ⟨S⟩，則邊長 2 倍時為 4⟨S⟩
+甲數為 ⟨K⟩，乙數為 3⟨K⟩，兩數和為 4⟨K⟩
+The temperature rises by 20K.
+A truck carries 3.5t of sand.
+Let ⟨t⟩ be the time, the distance is 20⟨t⟩.
+一桶水重 5⟨t⟩ 公斤，⟨t⟩ 為正整數
+載重 3.5t 的貨車 4 輛，共可載 14t。
+載重（單位：t）
+某工程車重 12t，1t＝1000kg，所以重 12000kg。
+$⟨T⟩_1=300K$，$⟨T⟩_2=450K$，溫度比為 2:3
+電量由 3C 增加到 8C，增加 5C。
+溫度升高 5K 後，3⟨x⟩＋2＝8
+重量由 5t 減為 3.2t
+3⟨t⟩−2⟨t⟩=⟨t⟩
+載重不超過 5t，也就是 ⟨x⟩≤5
+{cases(2⟨t⟩+3⟨s⟩=8, ⟨t⟩−⟨s⟩=1)}
+貨車載重 ⟨x⟩ 公噸，⟨x⟩=3.5t
+設這批貨重 ⟨x⟩，⟨x⟩＝3.5t
+貨車行駛的距離 ⟨y⟩=60⟨t⟩
+貨車的速度為 ⟨x⟩，⟨x⟩=60⟨t⟩
+2.5t(2500kg)
+2.5t（2500 公斤）
+電量 5C（5000mC）
+$2.5t=2500kg$
+2.5t ≈ 2500 kg
+2.5t 為 2500kg
+2500kg，即 2.5t
+磁場 ⟨B⟩ 不變時，週期為 2 ⟨T⟩
+電量相同的有 6 ⟨C⟩ 人
+電量 6 C，電流 2 A
+磁場 3 T 的方向
+電容 ⟨C⟩=3 F
+電量 6 C＝6000 mC
+電容 3 F＋2 F＝5 F
+電感 2 H 以上
+電感 ＿＿＿ H
+電量 $5\,C$
+電量 5 ⟨C⟩ − 2
+# 數學｜十的次方：單位
+$10^{-9}m$
+$3\times10^{-9}m$
+$10^{-9}\,m$
+$10^{-9}\ m$
+$10^3g$
+$10^{3}g$
+$10^{-6}L$
+$10^{2}A$
+$10^{-3}s$
+$10^{-3}h$
+$10^{5}N$
+$10^{-19}J$
+$10^{6}W$
+$10^{-3}V$
+10^{-9}m
+3×10^{-9}m
+1.6×10^{-19}J
+10^3g
+10⁻⁹m
+1.5×10⁻⁷m
+10^{-9} m
+長度為 $10^{-9}m$
+波長為 $5.5\times10^{-7}m$ 的光
+$⟨x⟩=10^{-9}m$
+$⟨d⟩=3\times10^{-9}m$
+質量 $⟨m⟩_0$ 為 $10^{-6}g$
+1 奈米等於 $10^{-9}m$，1 微米等於 $10^{-6}m$
+$10^{-9}m$ 是 1 奈米
+$10^{-9}m$、$10^{-6}m$、$10^{-3}m$
+$10^{-9}m\times 5$
+$10^{-9}m+3\times10^{-9}m$
+$2\times10^{-9}m＝2$ 奈米
+$10^{-9}m<10^{-6}m$
+面積為 $10^{-6}m^2$
+$10^{-4}m²$
+$-10^{-9}m$
+$2.5\cdot10^{-9}m$
+電流為 $10^{-3}A$，電阻 $5Ω$
+容積 $10^{-6}L$ 的水
+$10^{8}m/s$
+# 數學｜十的次方：變數
+設 $⟨m⟩=5$，則 $10^{-9}⟨m⟩$ 為何？
+求 ⟨m⟩，使 $10^{-3}⟨m⟩=2$
+$10^{-3}⟨m⟩=2$
+$10^{-3}⟨m⟩+5$
+$10^{2}⟨A⟩+3⟨B⟩$
+矩陣 $⟨A⟩$ 的 $10^{2}⟨A⟩$
+⟨m⟩ 為正整數，$10^{3}⟨m⟩$
+$10^{⟨m⟩}$
+$10^{-⟨m⟩}$
+$2^{-3}⟨m⟩$
+$10^{-3}⟨x⟩$
+$10^{-9}⟨a⟩$
+$10^{3}⟨m⟩$ 公尺
+$10^{3}⟨t⟩$
+$10^{-3}⟨k⟩+1$
+$10^{3}⟨mn⟩$
+$⟨y⟩=10^{3}⟨x⟩$
+直線 ⟨L⟩ 與 $10^{2}⟨L⟩$
+10^{-3}⟨m⟩=2
+$10^{-3}⟨gh⟩$
+# 數學｜數學式裡像英文字的：斜體
+用 $⟨Q⟩=⟨It⟩$ 計算電量
+$⟨Q⟩=⟨It⟩$
+$⟨It⟩$ 為電量
+$⟨It⟩$的值
+$⟨At⟩$ 的意思
+$⟨y⟩=⟨At⟩$ 表示
+$⟨F⟩=⟨Is⟩$ 可得
+$⟨As⟩$ 是乘積
+$⟨y⟩=⟨As⟩$ 的圖形
+$⟨y⟩=⟨Be⟩$ 成立
+$⟨Or⟩$ 為何
+$⟨x⟩=⟨Or⟩$ 時
+$⟨In⟩$ 項
+$⟨On⟩$ 項
+$⟨An⟩$ 是等差
+$⟨Am⟩$ 與 $⟨Bn⟩$
+$⟨No⟩$ 個
+$⟨So⟩$ 為起點
+$⟨Us⟩$ 的乘積
+$⟨We⟩$ 為能量
+$⟨Me⟩$ 是
+$⟨Do⟩$ 的長
+$⟨Go⟩$ 的值
+$⟨Hi⟩$ 的和
+$⟨If⟩$ 為何
+$⟨Up⟩$ 的值
+$⟨W⟩=⟨Fs⟩$ 計算功
+$⟨W⟩=⟨Pt⟩$ 計算電能
+$⟨F⟩=⟨Ma⟩$ 求出
+$⟨U⟩=⟨Mgh⟩$ 為位能
+$⟨V⟩=⟨Ah⟩$ 是體積
+$⟨V⟩=⟨IR⟩$ 是歐姆定律
+$⟨PV⟩=⟨nRT⟩$ 為方程式
+$⟨is⟩$ 為乘積
+$⟨at⟩$ 的值
+$⟨or⟩$ 的值
+$⟨to⟩$ 的值
+$⟨an⟩$ 的值
+$⟨It⟩+⟨c⟩$ 為直線
+$⟨Q⟩=2⟨It⟩$ 是電量
+$2⟨It⟩$ 的值
+$⟨Ca⟩+⟨b⟩$ 的值
+$⟨Al⟩$ 為面積
+$⟨Be⟩$ 是乘積
+$⟨It⟩$，$⟨At⟩$，$⟨Is⟩$
+$\frac{⟨It⟩}{2}$ 的值
+$⟨It⟩^2$ 的值
+電量 ⟨Q⟩＝⟨It⟩ 計算
+功 ⟨W⟩＝⟨Fs⟩ 的單位
+# 數學｜不是數學式的英文字、化學、單位：正體
+It is 5 cm.
+Is it a square?
+$5\text{ is}$ 的
+$\text{It}$ 是英文
+As the figure shows
+Be careful
+鈉離子 $Na$ 的電荷
+原子 $Be$ 的質量數
+氯原子 $Cl$ 有 17 個質子
+$5Hz$ 的頻率
+壓力 $3Pa$ 的氣體
+$\sin ⟨x⟩$ 的值
+$\log ⟨x⟩$ 的值
+It 產業有 5 家
+No 的有 5 人
+# 數學｜十的次方與數學式裡的乘積，保留題
+$⟨F⟩=⟨Bq⟩⟨v⟩$ 為磁力
+$⟨x⟩=⟨As⟩+⟨Bt⟩$ 的係數
+$(⟨It⟩)$ 是電量
+$⟨Mg⟩$ 與 $⟨mg⟩$ 為重量
+$⟨Ne⟩$ 為總電量
+$⟨Ra⟩+⟨Rb⟩$ 的和
+$⟨Co⟩$ 為乘積
+金屬 $Mg$ 的原子量為 24
+元素 $Ne$ 為惰性氣體
+$⟨x⟩ \le ⟨It⟩$ 時
+面積 $⟨A⟩$ 為 $10^{-4}m^2$
+$⟨λ⟩=6\times10^{-7}m$ 的光
+$6\times10^{-7}m$ 與 $4\times10^{-7}m$ 的差
+$10^{-3}⟨m⟩−10^{-3}⟨n⟩$
+⟨m⟩ 是整數，$2\times10^{-3}⟨m⟩$ 也是
+$10^{-10}m=1$ 埃
+兩點相距 $10^{3}m$，時間 $10^{2}s$
+$3\times10^{-2}m\times 4\times10^{-2}m=12\times10^{-4}m^2$
+$10^{-3}⟨V⟩+2⟨R⟩=5$
+$10^{4}N/m^2$
+力為 $10^{3}N$，面積 $10^{-2}m^2$
+$⟨V⟩=10^{-3}⟨h⟩$，求 $⟨h⟩$
+$10^{2}⟨s⟩+10^{3}⟨t⟩=50$
+$\log 10^{-3}=-3$
+10^{-3} 倍
+$⟨a⟩\times10^{3}m$ 的長度
+$⟨a⟩\times10^{⟨n⟩}m$，其中 $1\le ⟨a⟩<10$
+$10^{⟨n⟩}⟨m⟩$，⟨m⟩ 為整數
+$⟨x⟩\times10^{-3}⟨m⟩+2$
+$2\times10^{3}g\times 3$
+# 數學｜十的次方與數學式裡的乘積，保留題
+導線中有 ⟨N⟩ 個電子，總電量 $⟨Q⟩=⟨Ne⟩$
+導線中有 ⟨N⟩ 個電子，總電量 $⟨Q⟩=⟨Ne⟩$ 庫侖
+獎金共 $⟨Al⟩$ 元
+分子為 $⟨Ca⟩$，分母為 2
+$⟨x⟩→0$ 時 $⟨Be⟩$ 的極限
+基金的淨值 $⟨Au⟩$ 元
+鈉 $Na$ 與氯 $Cl$ 結合
+鐵 $Fe$ 的密度
+氖 $Ne$ 有 10 個電子
+金屬 $Cu$ 導電
+$Na$、$Li$ 都是鹼金屬元素
+$⟨y⟩=⟨Mg⟩$ 為重力，物體是銅塊
+$⟨F⟩=⟨Mg⟩$ 為重力
+鎂燃燒：$2Mg+O_2→2MgO$
+$2Mg+O_2→2MgO$
+$Zn+2HCl→ZnCl_2+H_2$
+鹽酸 $HCl$ 的濃度
+$HCl$ 為強酸
+$CaO$ 與水反應
+$⟨U⟩=⟨MgH⟩$ 為位能
+$⟨MgH⟩$ 為位能
+溶質為 $KCl$，溶劑為水
+$NaCl$ 為食鹽
+HCl 的濃度
+位能 ⟨U⟩＝⟨MgH⟩，⟨H⟩ 為高度
+力 ⟨F⟩＝⟨Mst⟩，⟨s⟩ 為常數
+$5Kg$ 的米
+$3Km$ 的路
+$10Cm$ 的繩子
+$20Min$ 後
+$⟨y⟩=⟨Km⟩$ 為直線
+$⟨Kg⟩$ 的值
+# 數學｜第十輪：十的次方，同題有變數證據
+$⟨x⟩=10^{2}⟨m⟩$，且 ⟨m⟩ 為正整數
+$⟨x⟩=10^{2}⟨m⟩$，且 $⟨m⟩$ 為正整數
+$⟨x⟩=10^{2}⟨m⟩$，$⟨m⟩$ 為整數
+$⟨x⟩=10^{2}⟨m⟩$，$⟨m⟩>0$
+$⟨x⟩=10^{2}⟨m⟩$，其中 ⟨m⟩ 為正整數
+$⟨x⟩=2×10^{2}⟨m⟩$，且 ⟨m⟩ 為整數
+設 ⟨m⟩ 為正整數，$⟨x⟩=10^{2}⟨m⟩$
+$⟨x⟩=10^{2}⟨g⟩$，且 ⟨g⟩ 為整數
+$⟨y⟩=10^{3}⟨h⟩$，且 ⟨h⟩ 為整數
+$⟨P⟩=10^{4}⟨s⟩$，且 ⟨s⟩ 為正數
+$⟨d⟩=10^{2}⟨m⟩$，且 ⟨m⟩ 為正整數
+$⟨W⟩=10^{3}⟨V⟩$，⟨V⟩ 為電壓
+$⟨I⟩=10^{3}⟨A⟩$，求 $⟨A⟩$
+$⟨x⟩=10^{⟨n⟩}⟨m⟩$，⟨m⟩、⟨n⟩ 為整數
+# 數學｜第十輪：十的次方，沒有變數證據
+$⟨x⟩=10^{2}m$
+波長 $λ=6\times10^{-7}m$，頻率 $⟨f⟩=5\times10^{14}$ Hz
+$⟨h⟩=10^{2}m$
+# 數學｜第十輪：十的次方，字母是有單位的量
+電子質量 $⟨m⟩=9.1\times10^{-31}kg$，軌道半徑 $⟨r⟩=5.3\times10^{-11}m$
+質量 ⟨m⟩ 的球落下，$⟨h⟩=10^{2}m$
+截面積 ⟨A⟩，電流 $⟨I⟩=10^{-3}A$
+# 數學｜第十輪：括號裡換行
+$⟨x⟩=10^{2}⟨m⟩+10⟨n⟩$，⟨m⟩、⟨n⟩ 為個位數
+設 ⟨L⟩ 為直線，$⟨y⟩=10^{2}⟨L⟩$
+質量 $⟨m⟩=2kg$ 的物體移動 $⟨x⟩=10^{2}m$
+面積 ⟨A⟩＝2 m²，電流 $⟨I⟩=10^{-3}A$
+體積 $⟨V⟩=2L$，電壓 $⟨V⟩=10^{3}V$
+光速 $3\times10^{8}m/s$，⟨m⟩ 為質量
+每袋 ⟨m⟩ 公斤，100 袋共 $⟨x⟩=10^{2}⟨m⟩$
+$⟨x⟩=10^{2}⟨m⟩$，其中正整數 ⟨m⟩ 最小為何？
+$⟨x⟩=10^{2}⟨m⟩$，斜率 ⟨m⟩ 為 3
+水深 ⟨h⟩ 公分時體積 $⟨V⟩=10^{2}⟨h⟩$
+$⟨P⟩=10^{5}⟨A⟩$，⟨A⟩ 為面積
+$⟨I⟩=10^{-3}A$，⟨A⟩ 為截面積
+面積 ⟨A⟩ 的導線通過 $10^{-3}A$ 的電流
+$⟨W⟩=10^{5}⟨V⟩$，⟨V⟩ 為體積
+# 數學｜第十一輪：A 當數、緊貼的斜線算式
+$⟨p⟩=10^{5}⟨A⟩$，⟨A⟩ 為正整數
+$⟨p⟩=10^{5}⟨A⟩$，且 $⟨A⟩$ 為正整數
+設 ⟨A⟩ 為正整數，$10^{2}⟨A⟩$
+⟨A⟩、⟨B⟩ 為整數，$⟨x⟩=10^{2}⟨A⟩$
+$⟨x⟩=10^{2}⟨A⟩$，$⟨A⟩>0$
+2^⟨A⟩＝8，$10^{2}⟨A⟩$
+$⟨x⟩=3\times10^{2}⟨A⟩$，其中 ⟨A⟩ 是整數
+5⟨A⟩ 為 25 的倍數，⟨A⟩ 為正整數
+$⟨N⟩=10^{3}⟨A⟩$，⟨A⟩、⟨B⟩ 都是質數
+$⟨I⟩=10^{-3}A$
+電流 $10^{-3}A$，⟨n⟩ 為正整數
+$⟨I⟩=10^{-3}A$，⟨n⟩、⟨m⟩ 為整數
+⟨A⟩ 為甲電器，電流 $10^{-3}A$
+電流 5A，⟨A⟩ 點接地
+⟨A⟩ 車的電流為 $2\times10^{2}A$
+A 型與 B 型，電流 $10^{2}A$
+$⟨h⟩=3⟨V⟩/⟨A⟩$，⟨V⟩ 為體積、⟨A⟩ 為底面積
+體積 ⟨V⟩、面積 ⟨A⟩ 的角錐，高 $⟨h⟩=3⟨V⟩/⟨A⟩$
+角錐體積為 ⟨V⟩、底面積為 ⟨A⟩，則 ⟨h⟩=3⟨V⟩/⟨A⟩
+設 $⟨V⟩=12$、$⟨A⟩=4$，則 $3⟨V⟩/⟨A⟩$ 為何？
+$⟨h⟩=3⟨V⟩/⟨A⟩$，⟨A⟩ 為底面積
+$⟨h⟩=3⟨V⟩/⟨A⟩$，其中 ⟨V⟩ 是體積
+三角形面積 ⟨A⟩、高 ⟨h⟩，則底為 2⟨A⟩/⟨h⟩
+$⟨b⟩=2⟨A⟩/⟨h⟩$，⟨A⟩ 為面積，⟨h⟩ 為高
+⟨x⟩=5⟨m⟩/⟨g⟩，⟨m⟩、⟨g⟩ 為正數
+設 ⟨m⟩、⟨L⟩ 為正整數，則 3⟨m⟩/⟨L⟩ 為整數
+$⟨h⟩=2⟨A⟩/⟨L⟩$，⟨A⟩ 為面積，⟨L⟩ 為底長
+$⟨r⟩=2⟨V⟩/⟨h⟩$，⟨V⟩ 為體積，⟨h⟩ 為高
+電阻 3V/A
+$3V/A$
+$⟨R⟩=3V/A$
+電場 $3V/m$
+$⟨E⟩=3V/m$，質量 ⟨m⟩
+質量 ⟨m⟩ 的粒子在 3V/m 的電場中
+兩板電壓 ⟨V⟩，粒子質量 ⟨m⟩，電場為 3V/m
+電壓 ⟨V⟩、質量 ⟨m⟩ 的粒子在 3V/m 的電場中
+電場 5N/C
+速率 3m/s，質量 ⟨m⟩
+設 ⟨m⟩ 為質量，⟨s⟩ 為位移，速率 3m/s
+電流變化率 3A/s，面積 ⟨A⟩
+濃度 3g/L，體積 ⟨V⟩
+彈力常數 50N/m，質量 ⟨m⟩
+耗電 5W/h
+若 ⟨A⟩ 為質數，則 $10^{2}⟨A⟩$ 有幾個因數？
+$⟨y⟩=10^{4}⟨A⟩$，⟨A⟩ 是正數
+$10^{2}A$ 的電流通過導線
+保險絲 $1.5\times10^{1}A$，插座 ⟨A⟩ 與插座 ⟨B⟩
+⟨A⟩ 班有 30 人，用電 $10^{1}A$
+電流 $⟨I⟩=2\times10^{-3}A$，⟨R⟩ 為正數
+長方體體積 ⟨V⟩，底面積 ⟨A⟩，$⟨h⟩=⟨V⟩/⟨A⟩$
+圓錐的體積為 $⟨V⟩$，底面積為 $⟨A⟩$，高 $⟨h⟩=3⟨V⟩/⟨A⟩$
+梯形面積 $⟨A⟩$，高 $⟨h⟩$，上下底和為 $2⟨A⟩/⟨h⟩$
+功 $⟨W⟩$，位移 $⟨s⟩$，$⟨F⟩=2⟨W⟩/⟨s⟩$
+⟨m⟩、⟨s⟩ 為正整數
+導線電阻為 3V/A，截面積 ⟨A⟩
+通過電阻的電壓為 ⟨V⟩、電流為 ⟨A⟩ 安培
+體積 ⟨V⟩ 的氣球在 5V/m 的電場中，質量為 ⟨m⟩
+速率 5m/s 的物體質量為 ⟨m⟩，位移 ⟨s⟩
+溶液濃度 5g/L，質量 ⟨m⟩、體積 ⟨V⟩
+每秒 3L/s 的流量注入，時間 ⟨s⟩ 秒
+$⟨k⟩=50N/m$，質量 ⟨m⟩
+面積 ⟨A⟩ 的電路板，電流變化率 $3A/s$
+⟨E⟩＝5J/C + 3 J/C
 """
 
 # 整題一致性：材料（st）、題幹、選項、詳解、圖說
@@ -42328,6 +44338,242 @@ WHOLE = [['已知 $⟨m⟩=5$，則 2⟨m⟩＋3 的值為何？', '2⟨m⟩', '
  ['已知 ⟨m⟩＝4，竹竿長 5m，影子長 2m', '5m', '2m', '3m', '7m', '5－2＝3m'],
  ['$⟨m⟩=3$ 時，$2⟨m⟩+1$ 與 $5⟨m⟩$ 何者大？', '$2⟨m⟩+1$', '$5⟨m⟩$', '一樣大', '無法比較', '$5⟨m⟩=15$ 較大'],
  ['比較 2⟨a⟩ 與 3⟨m⟩，其中 ⟨a⟩＝⟨m⟩＋1', '2⟨a⟩ 大', '3⟨m⟩ 大', '相等', '不一定', '2⟨a⟩＝2⟨m⟩＋2']]
+
+# A 當數、3V/A 是兩個量相除
+QUOTIENT_WHOLE = [['⟨A⟩ 為正整數，何者正確？', '$⟨p⟩=10^{5}⟨A⟩$', '$10^{2}⟨A⟩$', '$⟨A⟩$', '$⟨p⟩=10^{5}⟨A⟩$'],
+ ['角錐的體積為 ⟨V⟩、底面積為 ⟨A⟩，高為何？', '3⟨V⟩/⟨A⟩', '⟨V⟩＋⟨A⟩', '$3⟨V⟩/⟨A⟩$', '2⟨V⟩/⟨A⟩', '$⟨h⟩=3⟨V⟩/⟨A⟩$'],
+ ['$⟨V⟩$ 為體積，$⟨A⟩$ 為面積', '$⟨h⟩=3⟨V⟩/⟨A⟩$', '$⟨h⟩=2⟨V⟩/⟨A⟩$'],
+ ['質量 ⟨m⟩ 的帶電粒子，電場多大？', '3V/m', '5V/m', '5N/C', '2V/m', '$⟨E⟩=3V/m$'],
+ ['$⟨A⟩$ 為正整數，且 $10^{2}⟨A⟩$ 為完全平方數', '$⟨A⟩=1$', '$⟨A⟩=4$', '$⟨A⟩=5$', '$⟨A⟩=9$', '$10^{2}⟨A⟩$ 的平方根'],
+ ['長方體的體積為 ⟨V⟩、高為 ⟨h⟩，兩倍底面積？', '2⟨V⟩/⟨h⟩', '⟨V⟩/⟨h⟩', '3⟨V⟩/⟨h⟩', '2⟨Vh⟩'],
+ ['電阻多大？', '3V/A', '5V/A', '2V/A'],
+ ['電位差為何？', '⟨E⟩＝5J/C + 3 J/C', '8J/C', '2J/C'],
+ ['⟨E⟩＝5N/C＋3N/C', '8N/C', '2N/C'],
+ ['電阻 ⟨R⟩＝3V/A＋2V/A', '5V/A', '1V/A']]
+
+# 十的次方遇到變數證據、括號裡換行
+TENTH_WHOLE = [['設 ⟨m⟩ 為正整數，⟨x⟩ 為何？', '$⟨x⟩=10^{2}⟨m⟩$', '$⟨x⟩=10^{3}⟨m⟩$', '$10^{2}⟨m⟩$', '$⟨m⟩$', '$⟨x⟩=10^{2}⟨m⟩$'],
+ ['某波長 ⟨x⟩ 為何？', '$⟨x⟩=10^{-7}m$', '$⟨x⟩=10^{-6}m$', '$10^{-5}m$', '$10^{-4}m$', '$⟨x⟩=10^{-7}m$'],
+ ['電子的質量為 $⟨m⟩=9.1\\times10^{-31}kg$，半徑為何？', '$⟨r⟩=5\\times10^{-11}m$', '$⟨r⟩=6\\times10^{-11}m$'],
+ ['已知距離（\nm）與時間的關係，何者正確？', '1', '2'],
+ ['距離（m\n）與時間', '1'],
+ ['距離（\nm\n）與時間', '1'],
+ ['距離(\nm)與時間（\ns）的關係', '1'],
+ ['質量（\nkg）', '1'],
+ ['載重（\nt）', '1'],
+ ['電量(\nC)', '1'],
+ ['面積＝4\n（m²）', '1'],
+ ['⟨f⟩(\n⟨m⟩)=3，求 ⟨m⟩', '⟨m⟩'],
+ ['$⟨m⟩$ 為正整數，則 $10^{2}⟨m⟩$ 的因數個數？', '$⟨x⟩=10^{2}⟨m⟩$ 時有 9 個', '9', '18', '27', '因為 $⟨x⟩=10^{2}⟨m⟩$'],
+ ['質量為 ⟨m⟩ 公斤的物體，從高 $10^{2}m$ 處落下', '$⟨h⟩=10^{2}m$'],
+ ['時間（\n秒）', '距離（ \n m ）'],
+ ['單位（\nm\n）', '1'],
+ ['⟨P⟩(\n⟨A⟩)=0.3，求 ⟨P⟩(⟨A⟩)', '0.3'],
+ ['高（\n⟨h⟩）為 5', '5'],
+ ['電流（\nA）', '1'],
+ ['功率(\nW\n)與電壓（\nV\n）', '1'],
+ ['電場（\nN/C）與距離的關係', '1']]
+# 複合單位（斜線留著、正體）；兩個變數相除（直式分數、斜體）
+OVER_UNITS = ['3 A/s',
+ '5 N/C',
+ '$5\\ V/m$',
+ '$20\\,N/m$',
+ '5N/C',
+ '3A/s',
+ '$3\\ A/s$',
+ '$5\\,N/C$',
+ '$⟨E⟩$ 的大小為 5 N/C',
+ '電場 300 N/C',
+ '電場 300N/C',
+ '線圈的電感為 2H，電流變化率為 3 A/s',
+ '電流每秒變化 3 A/s，求感應電動勢',
+ '電荷 3C，電場 5 N/C，力 15 N',
+ '電場強度為 200 V/m',
+ '電位為 6 J/C',
+ '電流為 2 C/s',
+ '電容為 3 C/V',
+ '強度為 5 W/m²',
+ '強度為 5 W/m^2',
+ '$5\\ W/m^2$',
+ '壓力為 20 N/m²',
+ '彈力常數 50 N/m',
+ '熱容量 4 J/K',
+ '熱傳導 3 W/K',
+ '貨運量 5 t/h',
+ '磁場變化率 2 T/s',
+ '$3\\times10^{2}\\ N/C$',
+ '3×10^{2} N/C',
+ '$⟨E⟩=5\\ N/C$',
+ '電場 ＿＿＿ N/C',
+ '電流變化率（\u3000\u3000）A/s',
+ '電流變化率 {{blank}} A/s',
+ '電場強度（N/C）',
+ '電流變化率（A/s）',
+ '比熱 1 cal/g',
+ '荷質比 5 C/kg',
+ '密度 5 kg/m³',
+ '莫耳質量 18 g/mol',
+ '反應熱 100 kJ/mol',
+ '電流密度 3 A/m²',
+ '電荷密度 2 C/m²',
+ '表面張力 0.07 N/m',
+ '電場 5 N/C＝5 V/m',
+ '電場由 5 N/C 增為 8 N/C',
+ '√2 N/C',
+ '2π N/C',
+ '½ N/C',
+ '流量 3 L/s',
+ '速率 5 m/s',
+ '加速度 9.8 m/s²',
+ '密度 3 g/L',
+ '耗電 5 W/h',
+ '電阻率 3 V/A',
+ '每秒 20 J/s',
+ '均勻電場大小為 $2\\times10^{3}\\ N/C$，方向向右',
+ '平行板間電場 $⟨E⟩$＝1000 V/m',
+ '電流從 2A 增加到 8A，歷時 2s，變化率為 3 A/s',
+ '自感 0.5 H 的線圈，電流變化率 $4\\ A/s$，感應電動勢 2 V',
+ '電位差 12 V 即 12 J/C',
+ '電流 0.5 A 即 0.5 C/s',
+ '太陽能板每平方公尺接收 1000 W/m²',
+ '某彈簧的彈力常數為 200 N/m，伸長 0.1 m',
+ '卸貨速率為 12 t/h，共 60 t',
+ '金屬塊的熱容量為 200 J/K',
+ '電場 _____ N/C',
+ '電場（\u3000\u3000）N/C',
+ '答：800 N/C',
+ '電場的單位是 N/C 或 V/m',
+ '電流變化率（單位：A/s）',
+ '通過的電量率 5 C/s，共 3 s',
+ '雨量強度 5 mm/h',
+ '流速 0.2 m/s、流量 5 L/s',
+ '磁場隨時間的變化率為 0.5 T/s',
+ '$⟨F⟩=⟨qE⟩=2\\times5\\ N/C$',
+ '$⟨x⟩$ A/s']
+OVER_FRACTIONS = ['$\\frac{⟨A⟩}{⟨s⟩}$',
+ '⟨a⟩/⟨b⟩',
+ '3 ⟨a⟩/⟨b⟩',
+ '⟨N⟩/⟨C⟩',
+ '⟨A⟩/⟨s⟩',
+ '設 ⟨N⟩/⟨C⟩ 為整數',
+ '⟨x⟩=⟨A⟩/⟨s⟩',
+ '⟨y⟩=⟨N⟩/⟨C⟩＋1',
+ '⟨V⟩/⟨A⟩ 的比值',
+ '求 ⟨A⟩/⟨m⟩',
+ '3 ⟨x⟩/⟨y⟩',
+ '5 ⟨m⟩/⟨n⟩',
+ '⟨S⟩/⟨T⟩',
+ '設 ⟨N⟩=6，⟨C⟩=3，則 5 ⟨N⟩/⟨C⟩ 為何？',
+ '設 ⟨A⟩、⟨s⟩ 為正整數，3 ⟨A⟩/⟨s⟩',
+ '若 $⟨A⟩=4$，$⟨s⟩=2$，求 3 ⟨A⟩/⟨s⟩',
+ '設 ⟨A⟩/⟨V⟩=2',
+ '將 ⟨V⟩/⟨m⟩ 化簡',
+ '已知 ⟨N⟩/⟨m⟩=3',
+ '令 ⟨t⟩=⟨s⟩/⟨m⟩',
+ '⟨J⟩/⟨C⟩＋⟨C⟩/⟨J⟩',
+ '設 ⟨J⟩、⟨K⟩ 為正整數，2 ⟨J⟩/⟨K⟩ 為整數',
+ 'sin ⟨A⟩/⟨a⟩']
+
+# 十的次方接單位、$…$ 裡像英文字的乘積
+POWER_WHOLE = [['某病毒直徑為 $1.2\\times10^{-7}m$，合多少奈米？', '120', '12', '1200', '1.2', '$1.2\\times10^{-7}m=120$ 奈米'],
+ ['一粒沙重 $2\\times10^{-3}g$，$10^6$ 粒沙重多少？', '$2\\times10^{3}g$', '$2\\times10^{9}g$', '$2\\times10^{-9}g$', '$2g$', '$2\\times10^{-3}\\times10^{6}=2\\times10^{3}g$'],
+ ['光速約 $3\\times10^{8}m/s$，走 $6\\times10^{8}m$ 要多久？', '2s', '18s', '0.5s', '3s', '6÷3＝2s'],
+ ['一滴水的體積是 $5\\times10^{-5}L$，1 L 的水有幾滴？', '20000', '2000', '200', '5000', '$1\\div(5\\times10^{-5})=20000$'],
+ ['設 $⟨m⟩=2$，則 $10^{-3}⟨m⟩$ 為何？', '0.002', '0.2', '2000', '$10^{-3}⟨m⟩=2$', '$10^{-3}⟨m⟩=0.002$'],
+ ['已知 ⟨m⟩、⟨n⟩ 為正整數，$⟨m⟩\\times10^{3}+10^{2}⟨n⟩$ 為何？', '$10^{3}⟨m⟩$', '$10^{2}⟨n⟩$', '$10^{5}⟨mn⟩$', '0', '略'],
+ ['電流 $2\\times10^{-3}A$ 流過 $10^{3}Ω$ 的電阻，電壓為何？', '2V', '$2\\times10^{-6}V$', '$10^{6}V$', '$5V$', '2÷1000×1000＝2V'],
+ ['用電量公式 $⟨Q⟩=⟨It⟩$ 計算，$⟨I⟩=2$、$⟨t⟩=3$，則 $⟨Q⟩$ 為何？', '6', '5', '1.5', '$⟨It⟩^2$', '$⟨It⟩$ 等於 $2\\times3=6$'],
+ ['設 $⟨y⟩=⟨At⟩+⟨B⟩$ 為一直線，斜率為何？', '$⟨A⟩$', '$⟨B⟩$', '$⟨At⟩$', '$⟨AB⟩$', '$⟨At⟩$ 的係數為 $⟨A⟩$'],
+ ['功 $⟨W⟩=⟨Fs⟩$ 的定義中，⟨F⟩ 為力', '$⟨Fs⟩$ 越大功越大', '$⟨F⟩$ 不變', '$⟨s⟩$ 不變', '以上皆非', '$⟨Fs⟩$ 為乘積'],
+ ['熱量 $⟨H⟩=⟨mst⟩$ 求出後', '$⟨mst⟩$', '$⟨ms⟩$', '$⟨st⟩$', '$⟨mt⟩$', '略'],
+ ['電功率 $⟨P⟩=⟨IV⟩$ 可得，電能 $⟨E⟩=⟨Pt⟩$ 可得', '$⟨Pt⟩$', '$⟨IV⟩$', '$⟨IVt⟩$', '$⟨It⟩$', '$⟨E⟩=⟨Pt⟩=⟨IVt⟩$ 為電能'],
+ ['質量為 ⟨M⟩ 的鐵塊，重力 $⟨W⟩=⟨Mg⟩$ 為何？', '$⟨Mg⟩$', '$2⟨Mg⟩$', '$⟨M⟩$', '$⟨g⟩$', '$⟨W⟩=⟨Mg⟩$'],
+ ['一條直線 $⟨y⟩=⟨At⟩$ 的斜率', '$⟨A⟩$', '$⟨t⟩$', '$⟨At⟩$', '$1$', '略'],
+ ['$10^{-9}m$ 稱為 1 奈米，1 m 是幾奈米？', '$10^{9}$', '$10^{-9}$', '$10^{6}$', '$10^{3}$', '$1\\div10^{-9}=10^{9}$']]
+
+# 少見的單位（t、K、C、F、T…）：證據在題幹，選項和詳解跟著判
+RARE_WHOLE = [['一輛貨車可載多少貨物？', '3.5t', '2.5t', '5t', '4.5t', '載重為 3.5t'],
+ ['絕對溫度由 280K 升高到 300K，升高多少？', '20K', '10K', '580K', '300K', '300－280＝20K'],
+ ['電容器並聯，總電容是多少？', '3F', '6F', '9F', '2F', '3＋6＝9F'],
+ ['帶電粒子通過截面的電量是多少？', '2C', '4C', '6C', '8C', '⟨Q⟩＝⟨It⟩＝2×3＝6C'],
+ ['磁場大小為何？', '1T', '2T', '3T', '4T', '⟨B⟩＝2T'],
+ ['甲貨物 1.5t，乙貨物 800kg，共重多少？', '2.3t', '2300t', '9.5t', '801.5kg', '1.5t＝1500kg，1500＋800＝2300kg＝2.3t'],
+ ['2.5t 是多少公斤？', '25', '250', '2500', '25000', '1t＝1000 公斤，2.5t＝2500 公斤'],
+ ['貨車以 60 公里的時速行駛 ⟨t⟩ 小時，走了多少公里？', '60⟨t⟩', '60＋⟨t⟩', '30⟨t⟩', '120⟨t⟩', '60×⟨t⟩＝60⟨t⟩'],
+ ['水溫每分鐘上升 3 度，現在 20 度，⟨t⟩ 分鐘後？', '20＋3⟨t⟩', '3⟨t⟩', '20⟨t⟩', '23⟨t⟩', '20＋3⟨t⟩'],
+ ['設電容為 ⟨C⟩，兩個並聯？', '2⟨C⟩', '⟨C⟩', '4⟨C⟩', '⟨C⟩/2', '⟨C⟩＋⟨C⟩＝2⟨C⟩'],
+ ['導線在磁場中，週期 ⟨T⟩ 與速率無關，轉 3 圈要多久？', '3⟨T⟩', '⟨T⟩', '2⟨T⟩', '6⟨T⟩', '3×⟨T⟩＝3⟨T⟩'],
+ ['全班 ⟨C⟩ 人，每人 6 顆糖', '6⟨C⟩', '⟨C⟩＋6', '3⟨C⟩', '2⟨C⟩', '6⟨C⟩＝180'],
+ ['若 ⟨K⟩＝5，則 3⟨K⟩＝？', '3⟨K⟩＝15', '3⟨K⟩＝8', '5⟨K⟩＝25', '2⟨K⟩＝7', '3×5＝15'],
+ ['△⟨ABC⟩ 中，∠⟨C⟩＝90°', '⟨AB⟩ 最長', '⟨AC⟩ 最長', '⟨BC⟩ 最長', '一樣長', '斜邊最長'],
+ ['⟨A⟩、⟨B⟩、⟨C⟩ 三個小球各帶電 2C，電量共多少？', '6C', '2C', '4C', '8C', '2×3＝6C'],
+ ['⟨C⟩ 點的電荷帶電 5C', '5C', '10C', '15C', '20C', '略'],
+ ['球的質量為 2kg，由靜止落下，⟨t⟩ 秒後速度？', '9.8⟨t⟩', '4.9⟨t⟩', '9.8⟨t⟩²', '19.6⟨t⟩', '⟨v⟩＝9.8⟨t⟩'],
+ ['運費每噸 300 元，載了 2.5t', '750 元', '300 元', '600 元', '900 元', '300×2.5＝750'],
+ ['一批 5t 的稻米平均分給 4 個鄉，每鄉多少公斤？', '1250', '1.25', '125', '12500', '5t＝5000 公斤'],
+ ['某氣體 300K 時體積 6 公升，升溫到 400K 時體積是多少？', '8 公升', '6 公升', '4 公升', '9 公升', '6×{frac(400,300)}＝8'],
+ ['一條參數式直線 ⟨x⟩＝1＋2⟨t⟩，⟨y⟩＝3⟨t⟩', '過 (1,0)', '斜率 {frac(3,2)}', '⟨t⟩＝1 時為 (3,3)', '過原點', '略'],
+ ['設貨車有 ⟨t⟩ 輛，每輛載重 5 公噸', '5⟨t⟩', '⟨t⟩＋5', '5', '⟨t⟩', '5×⟨t⟩＝5⟨t⟩'],
+ ['一座橋限重 10t，下列哪一輛車可以通過？', '總重 12t 的貨車', '總重 9.5t 的貨車', '總重 11t 的砂石車', '總重 10.5t 的卡車', '9.5＜10，所以 9.5t 的可以通過'],
+ ['甲倉庫有 12t 米，運走 3.5t，剩下多少公斤？', '8500', '8.5', '850', '85000', '12－3.5＝8.5t＝8500 公斤'],
+ ['甲、乙兩輛貨車同時從兩地相向而行，時速分別為 60 公里與 80 公里，⟨t⟩ 小時後相遇，兩地相距 420 公里，列式為何？', '60⟨t⟩＋80⟨t⟩＝420', '60⟨t⟩－80⟨t⟩＝420', '140⟨t⟩＝80', '60⟨t⟩＝420', '140⟨t⟩＝420，⟨t⟩＝3'],
+ ['貨車追客車，60⟨t⟩=40⟨t⟩+20，求 ⟨t⟩。', '1', '2', '3', '4', '20⟨t⟩＝20'],
+ ['設每輛貨車載 ⟨x⟩ 噸，6 輛共載 21t，⟨x⟩＝？', '3.5', '3', '4', '2.5', '6⟨x⟩＝21，⟨x⟩＝3.5，所以每輛載 3.5t'],
+ ['某地白天氣溫 298K，夜晚 283K，相差多少？', '15K', '25K', '581K', '5K', '298－283＝15K'],
+ ['攝氏溫度 ⟨C⟩ 與華氏溫度 ⟨F⟩ 的關係是 ⟨F⟩＝1.8⟨C⟩＋32', '⟨C⟩＝0 時 ⟨F⟩＝32', '5⟨F⟩＝9⟨C⟩＋160', '1.8⟨C⟩＝⟨F⟩－32', '⟨F⟩＝2⟨C⟩ 時 ⟨C⟩＝160', '略'],
+ ['兩個電容 2F 和 3F 並聯，等效電容為何？', '1.2F', '5F', '6F', '1F', '2F＋3F＝5F'],
+ ['一電子帶電 $-1.6\times10^{-19}C$，10 個電子帶電多少？', '$-1.6\times10^{-18}C$', '$1.6\times10^{-20}C$', '$-16C$', '$1.6C$', '略'],
+ ['⟨A⟩、⟨B⟩、⟨C⟩ 三導線置於 0.5T 的磁場中，⟨C⟩ 導線的電流為 2A', '⟨A⟩ 受力最大', '⟨B⟩ 受力最大', '⟨C⟩ 受力最大', '都一樣', '略'],
+ ['一質點做圓周運動，週期 ⟨T⟩，磁場 ⟨B⟩ 加倍時', '週期變為 {frac(1,2)}⟨T⟩', '週期變為 2⟨T⟩', '週期仍為 ⟨T⟩', '週期變為 4⟨T⟩', '⟨T⟩ 與 ⟨B⟩ 成反比'],
+ ['百貨公司從 1F 到 5F，每層高 4 m，共高多少？', '16 m', '20 m', '12 m', '24 m', '5－1＝4 層'],
+ ['小明買了 2 支 2H 鉛筆和 3 支 2B 鉛筆', '5', '6', '4', '3', '2＋3＝5'],
+ ['班上有 ⟨C⟩ 位女生，男生是女生的 2 倍', '2⟨C⟩', '⟨C⟩＋2', '3⟨C⟩', '⟨C⟩', '2×⟨C⟩＝2⟨C⟩'],
+ ['設 ⟨a⟩=2⟨K⟩，⟨b⟩=3⟨K⟩，則 ⟨a⟩:⟨b⟩ 為何？', '2:3', '3:2', '5⟨K⟩', '6⟨K⟩²', '略'],
+ ['路跑活動有 5K、10K、21K 三組，10K 組有 200 人', '5K', '10K', '21K', '一樣多', '略'],
+ ['檔案大小 3G，網速每秒 5M，要多久？', '600 秒', '614 秒', '60 秒', '15 秒', '3G＝3072M'],
+ ['水桶以固定速率注水，水重每分鐘增加 3 公斤，⟨t⟩ 分鐘後增加多少公斤？', '3⟨t⟩', '⟨t⟩＋3', '3', '6⟨t⟩', '3×⟨t⟩＝3⟨t⟩'],
+ ['2 公斤的球從 80 公尺高處落下，幾秒後著地？落下距離為 5⟨t⟩² 公尺', '4', '2', '8', '16', '5⟨t⟩²＝80，⟨t⟩＝4'],
+ ['2 公斤的物體受力 10 N，速度與時間的關係 ⟨v⟩＝5⟨t⟩', '3 秒後 15 m/s', '加速度 5 m/s²', '6 秒後 30 m/s', '以上皆是', '⟨v⟩＝5⟨t⟩'],
+ ['貨車載著每箱 20kg 的貨物 ⟨t⟩ 箱', '20⟨t⟩', '⟨t⟩＋20', '10⟨t⟩', '40⟨t⟩', '20×⟨t⟩＝20⟨t⟩'],
+ ['電流 2A 通電 3s，通過的電量是幾庫侖？', '6C', '5C', '1.5C', '0.67C', '2×3＝6（C）'],
+ ['電流 ⟨I⟩＝2，電量 ⟨Q⟩＝2⟨t⟩，⟨t⟩＝3 時電量為多少？', '6C', '5C', '3C', '2C', '⟨Q⟩＝2×3＝6C'],
+ ['某廠月產量（單位：t）如下表', '12t', '15t', '18t', '21t', '總重為 66t'],
+ ['回收紙 1.2⟨t⟩ 可少砍 24 棵樹，回收 3.5⟨t⟩ 可少砍幾棵？', '70', '60', '84', '42', '24÷1.2×3.5＝70'],
+ ['一輛卡車空車重 4t，載滿貨物後重 11.5t，貨物重多少？', '7.5t', '15.5t', '7t', '8t', '11.5－4＝7.5t'],
+ ['某隧道限重 20 公噸，貨車總重 18.5t，還可再載多少？', '1.5t', '38.5t', '2.5t', '0.5t', '20－18.5＝1.5t'],
+ ['一輛貨車每次可載 4.5t，⟨x⟩ 次共載 36t，⟨x⟩ 為多少？', '6', '7', '8', '9', '4.5⟨x⟩＝36，⟨x⟩＝8'],
+ ['一公噸的水體積是 1 立方公尺，2.4t 的水是多少立方公尺？', '2.4', '24', '240', '2400', '略'],
+ ['鐵的密度為 7.8 g/cm³，1 m³ 的鐵重多少？', '7.8t', '78t', '0.78t', '780t', '7800kg＝7.8t'],
+ ['速度 ⟨v⟩ 與時間 ⟨t⟩ 的關係為 ⟨v⟩＝3⟨t⟩＋2，貨車在 ⟨t⟩＝4 時的速度？', '14', '12', '10', '16', '3×4＋2＝14'],
+ ['貨車油箱有 60 公升，每小時耗 8 公升，⟨t⟩ 小時後剩多少？', '60－8⟨t⟩', '8⟨t⟩', '60＋8⟨t⟩', '52⟨t⟩', '60－8×⟨t⟩＝60－8⟨t⟩'],
+ ['若每公斤蘋果 50 元，買 ⟨t⟩ 公斤要付多少？', '50⟨t⟩', '50＋⟨t⟩', '⟨t⟩', '25⟨t⟩', '50×⟨t⟩＝50⟨t⟩'],
+ ['設甲的體重為 ⟨t⟩ 公斤，乙是甲的 2 倍', '2⟨t⟩', '⟨t⟩＋2', '3⟨t⟩', '⟨t⟩', '2×⟨t⟩＝2⟨t⟩'],
+ ['理想氣體在 300K 時壓力為 1 atm，加熱到 450K，體積不變，壓力為何？', '1.5 atm', '2 atm', '3 atm', '0.67 atm', '450÷300＝1.5'],
+ ['某反應溫度每升高 10K，速率變為 2 倍，升高 30K 時變為幾倍？', '8', '6', '4', '2', '2³＝8'],
+ ['反應速率常數 ⟨K⟩ 在溫度升高後變為 2⟨K⟩', '加倍', '不變', '減半', '變 4 倍', '2⟨K⟩÷⟨K⟩＝2'],
+ ['將 27°C 換算成絕對溫度', '300K', '246K', '27K', '327K', '27＋273＝300K'],
+ ['等溫線圖中，⟨K⟩ 點的溫度為 25 度，⟨L⟩ 點為 20 度，相差？', '5 度', '45 度', '10 度', '15 度', '25－20＝5'],
+ ['電容器充電後帶電 6μC，電壓 3V，電容為何？', '2μF', '18μF', '0.5μF', '9μF', '6÷3＝2μF'],
+ ['電容 ⟨C⟩ 與電壓 ⟨V⟩ 的乘積為電量，⟨C⟩ 變成 2 倍、⟨V⟩ 不變時，電量為', '2⟨CV⟩', '⟨CV⟩', '4⟨CV⟩', '3⟨C⟩', '2⟨C⟩×⟨V⟩＝2⟨CV⟩'],
+ ['導線長 0.5m，電流 4A，垂直置於 3T 的磁場中，受力多少？', '6N', '12N', '24N', '1.5N', '⟨F⟩＝⟨ILB⟩＝4×0.5×3＝6N'],
+ ['磁場 ⟨B⟩ 隨時間 ⟨t⟩ 變化，⟨B⟩＝2⟨t⟩＋1，⟨t⟩＝3 時磁場為何？', '7T', '6T', '5T', '3T', '2×3＋1＝7T'],
+ ['磁場 ⟨B⟩＝2⟨t⟩ 隨時間增加，⟨t⟩＝3 時', '6T', '5T', '1.5T', '9T', '⟨B⟩＝2×3＝6T'],
+ ['線圈電感 0.2H，電流每秒變化 5A，感應電動勢？', '1V', '25V', '0.04V', '5V', '0.2×5＝1V'],
+ ['手機每月流量 3G，已用 1.2G，還剩多少？', '1.8G', '4.2G', '2.8G', '0.8G', '3－1.2＝1.8G'],
+ ['電梯從 3F 上升到 10F，每層高 3.2 m，上升多少？', '22.4 m', '25.6 m', '32 m', '19.2 m', '3.2×7＝22.4'],
+ ['四面體的一頂點為 ⟨F⟩，樓高 30 m，⟨F⟩ 到地面的距離為何？', '30 m', '2⟨F⟩', '15 m', '60 m', '略'],
+ ['有 ⟨T⟩ 元，買 3 張票，每張 ⟨T⟩ 元，共需', '3⟨T⟩', '⟨T⟩', '2⟨T⟩', '⟨T⟩＋3', '3×⟨T⟩＝3⟨T⟩'],
+ ['設圓 ⟨C⟩ 的半徑為 5，電荷置於圓心，帶電 2C', '2C', '5C', '10C', '25C', '略'],
+ ['拋物線焦點為 ⟨F⟩，準線為 ⟨L⟩，⟨PF⟩＝5', '5', '2⟨F⟩', '10', '25', '略'],
+ ['甲班有 ⟨S⟩ 人，乙班比甲班多 5 人，兩班共', '2⟨S⟩＋5', '2⟨S⟩', '⟨S⟩＋5', '3⟨S⟩', '⟨S⟩＋⟨S⟩＋5＝2⟨S⟩＋5'],
+ ['等差級數和 ⟨S⟩，若每項都乘以 3，則和為', '3⟨S⟩', '⟨S⟩', '⟨S⟩＋3', '9⟨S⟩', '略'],
+ ['一貨船載貨 1,500t，卸下 {frac(1,3)}，剩多少？', '1,000t', '500t', '750t', '1,200t', '1,500×{frac(2,3)}＝1,000t'],
+ ['載重量為 $2.5t$ 的車 4 輛，共可載幾噸？', '$10t$', '$6.5t$', '$8t$', '$12t$', '$2.5\\times4=10$'],
+ ['每輛車載重 5 公噸，⟨t⟩ 輛共載 $5⟨t⟩$ 公噸', '$5⟨t⟩=40$ 時，$⟨t⟩=8$', '$5⟨t⟩=30$ 時，$⟨t⟩=6$', '以上皆是', '以上皆非', '略'],
+ ['設貨車的載重為 ⟨x⟩ 公噸，4 輛共載 14 公噸，⟨x⟩＝？', '⟨x⟩=3.5t', '⟨x⟩=4t', '⟨x⟩=2.5t', '⟨x⟩=3t', '4⟨x⟩＝14，⟨x⟩＝3.5t'],
+ ['設貨車載重 ⟨x⟩ 公噸，行駛 ⟨t⟩ 小時', '⟨x⟩=3⟨t⟩', '⟨x⟩=5⟨t⟩', '⟨x⟩+⟨t⟩', '⟨xt⟩', '略'],
+ ['設最後的絕對溫度為 ⟨y⟩，求 ⟨y⟩。', '⟨y⟩=300K', '⟨y⟩=320K', '⟨y⟩=350K', '⟨y⟩=400K', '⟨y⟩＝280＋20＝300K'],
+ ['物體質量 5 公斤，速度 ⟨v⟩ 與時間成正比，⟨v⟩=2⟨t⟩', '3 秒後 6 m/s', '5 秒後 12 m/s', '⟨v⟩=2⟨t⟩+1', '2⟨t⟩', '略']]
 QUESTIONS = [{"stem": "若 ⟨m⟩=5，則下列何者正確？", "options": ["2⟨m⟩=10", "3⟨m⟩=12", "4⟨m⟩=25", "5⟨m⟩=30"], "solution": "2⟨m⟩=2×5=10，故選 (A)。", "caption": "⟨m⟩ 的數線"},
  {"stem": "一條繩子長 12 m，剪去 3 m 後剩多少？", "options": ["9m", "8m", "7m", "15m"], "solution": "12−3=9，剩 9 m，故選 A。", "caption": "繩長 12 m"},
  {"stem": "長方形的寬為 ⟨x⟩ m，長比寬多 5 m，面積為多少 m²？", "options": ["⟨x⟩(⟨x⟩+5) m²", "⟨x⟩²+5 m²", "2⟨x⟩+5 m²", "5⟨x⟩ m²"], "solution": "長為 (⟨x⟩+5) m，面積為 ⟨x⟩(⟨x⟩+5) m²，選 (A)。", "caption": "寬 ⟨x⟩ m"},
@@ -47207,6 +49453,23 @@ class BrowserCases:
         self.pick(page, 3, "A")
         self.assertEqual(self.button(page, "繼續計時").count(), 1)
 
+    def test_time_is_kept_when_the_browser_dies(self):
+        """當掉或斷電時不會有離開頁面的通知：用時要跟著作答一起存好，也不能算兩次。"""
+        r, _ = self.page()
+        dies = "for(const n of ['pagehide','visibilitychange'])addEventListener(n,e=>e.stopImmediatePropagation(),true);"
+        page = self.open(r["path"], init=dies + "const N=Date.now;window.LATER=0;Date.now=()=>N()+window.LATER")
+        self.pick(page, 0, "A")
+        page.evaluate("window.LATER=20*60e3")
+        self.pick(page, 1, "C")
+        page.evaluate("window.LATER=30*60e3")
+        self.pick(page, 2, "A")
+        page.evaluate("localStorage.length")
+        page.close()
+        page = self.open(r["path"], ctx=self.ctx)
+        self.assertEqual(self.button(page, "繼續計時").count(), 1)
+        self.submit(page)
+        self.assertTrue(1800 <= self.download(page)[1]["elapsed_seconds"] < 1860)
+
     def test_time_away_is_not_counted(self):
         r, _ = self.page()
         page = self.open(r["path"], init="const N=Date.now;window.LATER=0;Date.now=()=>N()+window.LATER")
@@ -47214,7 +49477,8 @@ class BrowserCases:
         page.evaluate("window.LATER=9*3600e3")                       # 頁面開著過了一夜
         self.pick(page, 1, "C")
         self.assertIn("沒有算進用時", page.locator("#notice").inner_text())
-        self.submit(page)
+        page.evaluate("""window.LATER=20*3600e3;[...document.querySelectorAll('#q2 button')].find(b=>b.textContent.includes('標記')).click()""")
+        self.submit(page)                                            # 上一行：剛醒來就由輔助工具按下按鈕，沒有滑鼠或鍵盤的通知
         self.assertLess(self.download(page)[1]["elapsed_seconds"], 60)
         ad, _ = self.page(mode="adaptive", out="a")
         page = self.open(ad["path"], init="const N=Date.now;window.LATER=0;Date.now=()=>N()+window.LATER")
@@ -49233,6 +51497,222 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("homework-grader", out)
 
     # ── 學測數學A：完整流程到自檢 ──
+    # 學測卷型的官方難易比例
+    GSAT = ("gsat-國文綜合", "gsat-英文", "gsat-數學A", "gsat-數學B", "gsat-社會", "gsat-自然")
+
+    @staticmethod
+    def objective(slots):
+        return [s for s in slots if workflow.kind_of(s) in ("choice", "multi", "fill")]
+
+    def test_gsat_official_mix_data_is_consistent(self):
+        """設定檔的比例、題數、逐年與範圍要對得起來，不能各寫各的。"""
+        forms = paper.load_forms()["forms"]
+        for f in self.GSAT:
+            mix, off = forms[f]["difficulty_mix"], forms[f]["difficulty_official"]
+            self.assertEqual(sum(off["counts"].values()), off["n"], f)
+            self.assertEqual(sum(off["kinds"].values()), off["n"], f)
+            self.assertEqual([int(y) for y in off["by_year"]], off["years"], f)
+            for d in "易中難":
+                self.assertAlmostEqual(mix[d], off["counts"][d] / off["n"], places=4)
+                self.assertEqual(sum(v[d] for v in off["by_year"].values()), off["counts"][d], f)
+                rates = [v[d] / sum(v.values()) for v in off["by_year"].values()]
+                self.assertEqual(off["range"][d], [round(min(rates), 3), round(max(rates), 3)], (f, d))
+        for f in ("school-國小", "school-國中", "school-高中", "cap-數學"):
+            self.assertNotIn("difficulty_official", forms[f])
+
+    def test_gsat_slots_follow_official_mix(self):
+        for f in self.GSAT:
+            prof, _ = workflow.resolve_profile(f)
+            slots = workflow.slots_from_layout(prof)
+            note = workflow.assign_difficulty(slots, prof, "學測")
+            got = collections.Counter(s["difficulty"] for s in self.objective(slots))
+            n = sum(got.values())
+            for d in "易中難":
+                self.assertLess(abs(got[d] - prof["difficulty_mix"][d] * n), 1, (f, d, got))
+            self.assertIn("111～115 年學測官方", note)
+        prof, _ = workflow.resolve_profile("gsat-數學A")
+        slots = workflow.slots_from_layout(prof)
+        workflow.assign_difficulty(slots, prof, "學測")
+        label = {s["num"]: s["difficulty"] for s in slots}
+        self.assertEqual((label[1], label[17], label[20]), ("易", "難", "難"))   # 同題號通過率 0.78、0.06；第 20 題要難
+        workflow.assign_difficulty(slots, prof, "高")     # 官方易題只有一成，難度等級往上時從中題移
+        self.assertGreater(sum(s["difficulty"] == "難" for s in self.objective(slots)), 12)
+        workflow.assign_difficulty(slots, prof, "學測", focus=True)   # 補強卷不套官方比例
+        self.assertEqual([s["difficulty"] for s in slots if s["type"] == "choice"], ["易", "易", "中", "中", "難", "難"])
+        prof, _ = workflow.resolve_profile("school-高中", subject="數學")
+        self.assertIsNone(workflow.assign_difficulty(workflow.slots_from_layout(prof), prof, "段考"))
+
+    def make_bank(self, name, subject, rows):
+        bank = self.root / name
+        (bank / "data").mkdir(parents=True)
+        (bank / "題型卡").mkdir()
+        (bank / "BANK.json").write_text(dumps({"exam": "學測", "subject": subject, "stage": "高中"}), "utf-8")
+        (bank / "data" / "questions_115.json").write_text(dumps(rows), "utf-8")
+        cards = [{"id": c, "kind": "choice", "codes": ["X-0"], "difficulty": "中"} for c in sorted({r["skeleton"] for r in rows})]
+        (bank / "題型卡" / "cards.json").write_text(dumps(cards), "utf-8")
+        return bank
+
+    def english_bank(self):
+        """學測英文題庫：冊別都是「未判定」；每個大題有自己的卡，同一題號每年換卡（不是固定題位）；混合題的填字記成 essay。"""
+        rows = []
+        for y in (113, 114, 115):
+            for n in range(1, 51):
+                sec = ("一、詞彙題" if n <= 10 else "二、綜合測驗" if n <= 20 else "三、文意選填" if n <= 30 else "四、篇章結構" if n <= 34
+                       else "五、閱讀測驗" if n <= 46 else "第貳部分、混合題")
+                mixed = n > 46
+                rows.append({"id": f"{y}-{n:02d}", "year": y, "num": n, "type": "multi" if n == 49 else "essay" if mixed else "choice", "section": sec,
+                             "book": "未判定", "codes": ["Ac-V-3", "Ad-V-1", "B-V-8"][(n + y) % 3:][:1], "difficulty": "中" if mixed else "易中難"[(n + y) % 3],
+                             "skeleton": ("混合多選" if n == 49 else "混合填字") if mixed else f"{sec[2:4]}{(n * 2 + y) % 5}", "group": None if n <= 10 else f"{y}-G"})
+            rows.append({"id": f"{y}-W1", "year": y, "num": 1, "type": "writing", "section": "二、英文作文", "book": "未判定", "codes": ["B-V-1"],
+                         "difficulty": "中", "skeleton": "作文"})
+            rows.append({"id": f"{y}-E1", "year": y, "num": 1, "type": "essay", "section": "一、中譯英", "book": "未判定", "codes": ["Ac-V-3"],
+                         "difficulty": "中", "skeleton": "翻譯"})
+        return self.make_bank("gsat-en", "英文", rows)
+
+    def slots_of(self, form, bank, seed):
+        d = self.root / f"{form}-{seed}"
+        code, out = run("init", d, "--form", form, "--bank", bank, "--seed", seed)
+        self.assertEqual(code, 0, out)
+        return json.loads((d / "workflow-state.json").read_text("utf-8")), out
+
+    def test_gsat_card_hints_follow_section_and_kind(self):
+        """每個題位只配同一大題、同題型的卡：混合題填字不能配到作文或詞彙卡；沒有一張卡標「難」，難題位照樣有卡。"""
+        bank = self.english_bank()
+        rows = json.loads((bank / "data" / "questions_115.json").read_text("utf-8"))
+        cards_at = collections.defaultdict(set)
+        for r in rows:
+            cards_at[r["num"], r["section"]].add(r["skeleton"])
+        self.assertTrue(all(len(v) > 1 for (n, sec), v in cards_at.items() if n <= 46 and "作文" not in sec and "中譯英" not in sec))   # 沒有固定題位
+        for seed in (1, 2, 3):
+            st, _ = self.slots_of("gsat-英文", bank, seed)
+            slots = [s for s in st["slots"] if s["type"] != "writing"]
+            for s in slots:
+                want = {47: "混合填字", 48: "混合填字", 49: "混合多選", 50: "混合填字"}.get(s["num"]) or ("翻譯" if s["type"] == "essay" else s["section_name"][:2])
+                self.assertTrue(s["card_hint"][0].startswith(want), (seed, s["num"], s["card_hint"]))
+                if s["type"] == "choice":      # 卡底下真的有這個難度的題目
+                    self.assertTrue(any(r["skeleton"] == s["card_hint"][0] and r["difficulty"] == s["difficulty"] for r in rows), s)
+            hard = [s["card_hint"][0] for s in slots if s.get("difficulty") == "難"]
+            self.assertGreater(len(set(hard)), 8)
+            self.assertEqual(workflow.skeleton_item(st, next(s for s in slots if s["num"] == 47))["card"], "混合填字")
+
+    def test_gsat_hints_stay_blank_when_section_has_no_match(self):
+        """大題裡沒有同題型的題目：只給同大題的代碼、不給卡，而且寫出題號；整個大題都沒有就兩個都留空，不從別的大題抽。"""
+        bank = self.english_bank()
+        p = bank / "data" / "questions_115.json"
+        rows = [r for r in json.loads(p.read_text("utf-8")) if r["section"] != "四、篇章結構" and r["num"] != 49]
+        p.write_text(dumps(rows), "utf-8")
+        st, out = self.slots_of("gsat-英文", bank, 1)
+        slot = {s["num"]: s for s in st["slots"] if s["section_name"] in ("篇章結構", "混合題")}
+        self.assertNotIn("card_hint", slot[49])
+        self.assertIn("codes_hint", slot[49])
+        for n in (31, 32, 33, 34):
+            self.assertNotIn("card_hint", slot[n])
+            self.assertNotIn("codes_hint", slot[n])
+        self.assertIn("第 31、32、33、34、49 題：題庫同大題沒有同題型的題目", out)
+
+    def test_gsat_fixed_position_keeps_card_and_says_so(self):
+        """每一年同題號都是同一張卡才算固定題位（國文字音、字形）；那一題沒出過這個難度時照用，但要寫進說明。"""
+        bank = self.english_bank()
+        p = bank / "data" / "questions_115.json"
+        rows = json.loads(p.read_text("utf-8"))
+        for r in rows:
+            if r["num"] == 9 and r["section"] == "一、詞彙題":      # 第 9 題的位置排「難」
+                r.update(skeleton="詞彙固定", difficulty="易")
+        p.write_text(dumps(rows), "utf-8")
+        (bank / "題型卡" / "cards.json").write_text(dumps([{"id": c, "kind": "choice", "codes": ["X-0"], "difficulty": "中"} for c in sorted({r["skeleton"] for r in rows})]), "utf-8")
+        st, out = self.slots_of("gsat-英文", bank, 1)
+        slot = next(s for s in st["slots"] if s["num"] == 9)
+        self.assertEqual((slot["difficulty"], slot["card_hint"]), ("難", ["詞彙固定"]))
+        self.assertIn("第 9 題：官方每年都考同一種題型", out)
+
+    def test_gsat_strand_quota_and_required_codes(self):
+        """社會、自然每個題位都有主科，全卷各科差距在關卡的上限內；代碼只取部定必修，題目只有選修代碼就不抽。"""
+        need = json.loads((SCRIPTS.parent / "assets" / "gsat-social-required-codes.json").read_text("utf-8"))["domains"]
+        code = {k[:2]: v for k, v in need.items()}
+        rows = []
+        for y in range(111, 116):
+            for n in range(1, 66):
+                st = ("歷史", "地理", "公民")[n % 3]
+                if n == 36 and y in (113, 115):     # 第 36 題：有兩年這一部分沒有這個題號
+                    continue
+                lucky = n == 36 or n == 2 and y >= 113     # 只有三年碰巧同一張卡、又都是易題（第 2 題是另兩年換科別），不算固定題位
+                if n == 2:
+                    st = "公民" if lucky else "歷史"
+                own = next(v for k, v in code.items() if st.startswith(k))
+                part2 = n > 38
+                rows.append({"id": f"{y}-{n:02d}", "year": y, "num": n, "type": "essay" if part2 and n % 4 == 0 else "choice", "strand": st, "book": "未判定",
+                             "section": "第貳部分、混合題或非選擇題" if part2 else "第壹部分、選擇題", "group": f"{y}-G{n // 3}" if n > 25 else None,
+                             "codes": [f"{st[0]}Zz-Ⅴ-9"] + ([] if n % 5 == 0 else [own[(n + y) % 6]]), "difficulty": "易" if lucky else "易中難"[(n // 3 + y) % 3],
+                             "skeleton": f"{'二' if part2 else '一'}{st}{'碰巧' if lucky else (n + 2 * y) % 7}"})
+        bank = self.make_bank("gsat-so", "社會", rows)
+        for seed in range(1, 9):
+            st, out = self.slots_of("gsat-社會", bank, seed)
+            cnt = collections.Counter(s["strand"] for s in st["slots"])
+            self.assertEqual(sum(cnt.values()), 65)
+            self.assertLessEqual(max(cnt.values()) - min(cnt.values()), 3)
+            for s in st["slots"]:
+                self.assertTrue(s["codes_hint"][0].startswith(s["strand"][0]), s)
+                self.assertNotIn("Zz", s["codes_hint"][0])
+                self.assertEqual(s["card_hint"][0][:3], ("二" if s["type"] == "mixed" else "一") + s["strand"], s)     # 兩個部分各配各的卡
+                if workflow.kind_of(s) == "choice":
+                    self.assertNotIn("官方每年都考", out)
+                    fits = any(r["skeleton"] == s["card_hint"][0] and r["difficulty"] == s["difficulty"] for r in rows)
+                    self.assertTrue(fits or re.search(rf"[第、]{s['num']}[、 ].*(?:其他難度|還沒出過這個難度)", out), (seed, s))      # 難度不符要寫出題號
+            trio = [g for g in {s["group"] for s in st["slots"] if s.get("group") and s["num"] > 38} if len({s["strand"] for s in st["slots"] if s.get("group") == g}) == 3]
+            self.assertGreaterEqual(len(trio), 2)
+        self.assertIn("各題位的主科照 111～115 年官方題數比例排", out)
+        prof, _ = workflow.resolve_profile("gsat-自然")
+        for seed in range(1, 9):
+            slots = workflow.slots_from_layout(prof)
+            workflow.assign_strands(slots, prof, seed)
+            cnt = collections.Counter(s["strand"] for s in slots)
+            self.assertLessEqual(max(cnt.values()) - min(cnt.values()), 3)
+            self.assertGreaterEqual(min(cnt.values()), 8)
+            self.assertEqual([slots[i]["strand"] for i in (0, 9, 18, 27)], ["物理", "化學", "生物", "地科"])
+            groups = collections.defaultdict(set)
+            for s in slots[36:]:
+                groups[s["group"]].add(s["strand"])
+            self.assertGreaterEqual(sum(len(v) > 1 for v in groups.values()), 2)     # 至少兩組跨科
+
+    def test_gsat_english_paper_structure_passes_check(self):
+        """文意選填 10 選一、一組 10 題，篇章結構 5 選一，英文作文一題：以前這三樣讓任何英文完整卷都有 ERROR。"""
+        code, out = run("init", self.root / "en", "--form", "gsat-英文", "--seed", 1)
+        self.assertEqual(code, 0, out)
+        secs = {s["title"][:6]: s.get("options") for s in workflow.new_paper(json.loads((self.root / "en" / "workflow-state.json").read_text("utf-8")))["sections"]}
+        self.assertEqual((secs["三、文意選填"], secs["四、篇章結構"], secs["一、詞彙題（"]), (10, 5, None))
+        import gates
+        pp = {"meta": {"form": "gsat-英文", "exam": "學測模擬", "stage": "高中", "subject": "英語"},
+              "sections": [{"type": "choice", "questions": [{"num": n, "stem": "x"} for n in range(1, 47)]}, {"type": "writing", "questions": [{"num": 1, "prompt": "提示：文長至少 120 個單詞。"}]}]}
+        self.assertFalse([e for e in gates.run_gates(pp, gates.build_profile(pp))["errors"] if "兩大題" in e])
+
+    def test_gsat_baseline_decides_the_order(self):
+        """基準只決定先後：同題號目標通過率高的排易、低的排難，和卷型內附的中位數相反時聽基準的。"""
+        rows = [{"num": n, "type": "choice", "target": {"p_center": round(0.2 + n * 0.012, 3), "p_range": [0.2, 0.8]}} for n in range(1, 47)]
+        f = self.root / "rising.json"
+        f.write_text(dumps({"bank": "t", "years": [115], "readiness": {"status": "ready"}, "slots": rows}), "utf-8")
+        code, out = run("init", self.root / "o", "--form", "gsat-英文", "--baseline", f)
+        self.assertEqual(code, 0, out)
+        label = {s["num"]: s["difficulty"] for s in json.loads((self.root / "o" / "workflow-state.json").read_text("utf-8"))["slots"] if s["type"] == "choice"}
+        self.assertEqual([label[n] for n in (1, 2, 3, 44, 45, 46)], ["難", "難", "難", "易", "易", "易"])
+        prof, _ = workflow.resolve_profile("gsat-英文")
+        slots = workflow.slots_from_layout(prof)
+        workflow.assign_difficulty(slots, prof, "學測")
+        self.assertEqual({s["num"]: s["difficulty"] for s in slots if s["type"] == "choice"}[1], "易")      # 沒有基準時看內附的中位數
+
+    def test_gsat_baseline_keeps_official_counts(self):
+        """同題號的中位數往中間靠，直接照它分級會排出太多「中」：題數照官方，目標通過率和標籤同一級。"""
+        rows = [{"num": n, "type": "choice", "target": {"p_center": 0.55, "p_range": [0.5, 0.6]}} for n in range(1, 47)]
+        f = self.root / "flat.json"
+        f.write_text(dumps({"bank": "t", "years": [115], "readiness": {"status": "ready"}, "slots": rows}), "utf-8")
+        code, out = run("init", self.root / "b", "--form", "gsat-英文", "--baseline", f)
+        self.assertEqual(code, 0, out)
+        slots = self.objective(json.loads((self.root / "b" / "workflow-state.json").read_text("utf-8"))["slots"])
+        self.assertEqual(collections.Counter(s["difficulty"] for s in slots), {"易": 5, "中": 27, "難": 18})
+        bands = paper.load_forms()["pass_rate_bands"]
+        for s in slots:
+            if s.get("target_p") is not None:
+                self.assertEqual(paper.band_of(s["target_p"], bands), s["difficulty"])
+
     def test_gsat_math_a_flow(self):
         d = self.root / "學測數A"
         code, out = run("init", d, "--form", "gsat-數學A")
@@ -49293,10 +51773,11 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("題庫基準", out)
         st = json.loads((d / "workflow-state.json").read_text("utf-8"))
         s1 = st["slots"][0]
-        self.assertEqual((s1["target_p"], s1["difficulty"]), (0.67, "中"))
+        # 學測的易中難題數照官方比例（數學A 易 1 題），基準只決定先後；目標收到同一級裡，不會標「易」卻寫 0.67
+        self.assertEqual((s1["target_p"], s1["difficulty"]), (0.7, "易"))
         self.assertNotIn("target_p", st["slots"][6])  # 多選沒有對到基準，不編數字
         bp = json.loads((d / "blueprint.json").read_text("utf-8"))
-        self.assertEqual(bp["slots"][0]["target_p"], 0.67)
+        self.assertEqual(bp["slots"][0]["target_p"], 0.7)
         code, out = run("init", self.root / "沒有", "--form", "gsat-數學A", "--baseline", self.root / "不存在.json")
         self.assertEqual(code, 1)
 

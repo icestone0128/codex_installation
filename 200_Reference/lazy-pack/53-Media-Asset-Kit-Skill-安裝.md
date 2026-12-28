@@ -1188,8 +1188,8 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.37.1"
-  last-updated: "2026-12-26"
+  version: "0.37.5"
+  last-updated: "2026-12-29"
 ---
 
 # 影音素材工具箱
@@ -1390,6 +1390,8 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。短劇的模糊檢查必過：`film_mac.py run` 的 h3 自審發現 4 步鏡 p10 < 1.00，會自動改 14 步重拍（2026-12-02 Arry 規定，見 [references/film-mac.md](references/film-mac.md)〈模糊檢查必過〉）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
 - 輸出檔已經存在時不拿舊檔交差：`edit`、`image`、`voice-design --out` 做成功才把舊檔移到旁邊的 `_prev/` 換上新的，失敗就不動舊檔並以非 0 結束（mflux 本身不覆蓋，會另存 `_1`）。`tts --out` 只收 `.wav`；`tts --text` 遇到同名舊檔，只有紀錄證明就是這個檔、台詞與參考聲音內容都相同才沿用，否則做成功後舊檔移到 `_prev/`。`--jobs` 批次續跑：只有檔案仍是紀錄的那一份、而台詞或參考聲音內容改了才重做；沒有紀錄、舊格式紀錄、事後被換過的檔一律保留（內容不符時印「注意」，要重做先把檔移走）。`voice-design --film` 照上游沿用既有的角色參考音，要重做先刪檔。
+- 重跑不會弄丟人改過的成品：歌、配樂、分離檔、放大後的片、本機 H3 的片段、`ming`／`drama3` 的聲音、報告與並排圖，和上次做的一模一樣就直接換、不堆檔；改過、別人放的、捷徑、唯讀或沒有紀錄的，先移到旁邊的 `_prev/<時間>/`（文字檔是 `<檔名>.before-<時間>`），印一行 `note:` 與檔案大小（要告訴使用者）。新檔做完才換上，失敗或中斷不動舊檔（被強制結束留下的 `.new-*/` 下次自動清掉，只清自己標記的）。三個素材庫的 `sync` 也一樣：本機剪過、調過音量的檔先移到那一類的 `_prev/<時間>/`，再放回清單上的原檔。自己要複製、搬移檔案時不用 `cp`、`mv`，用 `scripts/keep_edits.py copy <檔> <新位置>`、`move`，規則相同。`upscale` 的 `--out` 和輸入是同一個檔會停。
+- **花錢做的一律留**（2026-12-29 起）：`kie_video.py`、`minimax_h3.py` 的片段與 `kie_suno.py` 的歌，重做時不管有沒有改過，舊的都改名成旁邊的 `<檔名>.before-<時間>`，印 `note:` 與大小；取回同一個檔不會多留。不要的由使用者自己刪。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
@@ -1880,6 +1882,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - 離線測試：`python3 -m unittest discover -s <media-asset-kit>/tests -p 'test_blur*'`。
 - 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（片：`voices`、`frames`、`h3`、`cut`；對決：`songs`、`audio`、`frames`、`h3`、`cut`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段；但報告照樣重寫（`out/review/qa/` 與各工具自己的輸出，例如 `out/review/clipcheck.json`，數字可能在小數點後差一點），所以要證明片沒被動過時，在 APFS 複本（`cp -cR <片> <暫存>/`，幾乎不佔空間）上跑，原資料夾前後算雜湊比對（2026-11-29 實測：h3 關卡重寫 5 個報告檔，片段一個都沒變）。Colab 做好、同步回這台的片也能直接跑 `qa`（不需要顯卡的工具）；片資料夾裡要有範本程式（`finger_sheet.py`、`poly_check.py` 等），缺的那支算沒跑成，`qa` 不拿上游範本裡那份來跑（那份會審、也會寫進上游資料夾的 `out/`，2026-11-29 修正）。`qa` 不複製程式進片資料夾，但和每個指令一樣會重寫 Mac 用的設定檔 `film_mac.json`／`battle_mac.json`，並在 `out/review/qa/asr.log` 加一行標記。
 - 版本：`run … --ver N`。對決把 `--ver` 交給上游（成片檔名帶 `_vN`、接觸表 `fc_vN`）；短片的範本沒有版號，`film_mac` 在 `cut` 之後把成片與手機版、自審之後把 `out/review/qa/` 複製到 `out/versions/v<N>/`（沒給 `--ver` 是 v1，`--ver 0` 也算），下一版不會蓋掉上一版。`v<N>` 裡已經有另一版成片時（同一個版號重剪），這一版放 `v<N>-2`、`v<N>-3`…，舊的不覆蓋；上游剪到一半的 `*_f.mp4`、`.lock` 不算版本。
+- 重跑時手改過的檔：`out/review/` 的報告、總表、每支工具的輸出，片資料夾裡的範本程式與 `film_mac.json`／`battle_mac.json`，改過或畫過記號的都先留一份（圖在同資料夾的 `_prev/<時間>/`，文字檔是 `<檔名>.before-<時間>`），印一行 `note:`；沒改過的直接換。要改設定就改 `film.json`／`battle.json`：`*_mac.json` 每次重做。階段程式（`make_film.py`、`make_battle.py`）自己寫的檔照上游，不在這裡管。
 - 其他防護：短片的台詞是 voice-reply 產生的（有 `out/voice/vr/manifest.json`）時，含 `voices` 的 `run` 會擋下，`h3` 之後的階段要先過 `film_voice_reply.py check`（跟 `colab film` 一樣）。對決的 `image_backend` 是 `img25`（OpenAI 付費生圖）時，畫圖的階段先擋下，使用者同意張數與費用才加 `--allow-img25`。上游會直接付費送出、不先估價的工具（`img25.py`、`sd25_shot.py`、`kie_suno.py`、`suno_replace.py`，清單在 `h3_upstream.PAID_TOOLS`）`film_mac.py tool` 與 `h3_upstream.py` 都不跑，以 `STOP：` 與 2 結束並指向先估價的做法（`sd25_shot.py` 改用 `kie_video.py`）；上游的 `vc_swap.py` 也不經 `tool` 跑，改用 `vc_swap_mac.py`。上游程式或工具失敗時 `film_mac.py` 一律以 `STOP：` 與 1 結束，訊息寫出它的結束代碼或訊號；沒有上游副本時 `qa`、`tool` 先停下要你 `install h3local`。`run` 只做 `cut`、沒做 `review` 時，`out/versions/v<N>/` 只放成片，不放上一版的自審報告，結尾也會說自審沒跑。短片的片尾名單會依實際紀錄補上 Ming、真人錄音、`vc_swap` 換字、H3 FaceRefine。
 - Mac 上的差異：
   - `finger_sheet.py` 要 `ultralytics`（AGPL-3.0）。上游只在遠景小臉修補的安裝裡把它裝進 H3 venv，所以 `media_kit.py install h3local` 現在也會裝（只在本機審片用），自審用 H3 的 Python 跑它；舊的安裝沒有它時，自審會說要重跑 `install h3local` 補裝。它用 Windows 反斜線組模型路徑，`film_mac_site` 的啟動修補把它換成 `$MEDIA_KIT_HOME/film-mac/airoot/tools/models/yolo/yolo11x-pose.pt`，第一次執行時 ultralytics 從官方 GitHub 下載（118 MB）。
@@ -1889,7 +1892,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
   - `gap_check.py` 拿接回後的人聲和原唱比，只在用 `splice_resing.py` 接回時才有意義：自審找片資料夾裡 `{"base","out","windows"}` 的接歌設定，`out` 是這首歌時才比，`GAP_VOCALS` 指向接好那首分出來的人聲軌。整首換成另一個版本（例如 YuE 的第二名）不是接歌，不比。
   - `voice_diff.py` 只認 `<BATTLE_FILMS>/*/battle/` 這種結構；自審把同層有 `battle.json` 的資料夾（加上 `BATTLE_PREV_DIRS` 列的）連結成這個結構再跑。
   - 角色臉孔盤點（`scripts/castcheck.py`）：上游 checklist 要新角色跟既有角色並排比、提到一支沒收錄的 `castcheck.py`（YuNet＋SFace）。這裡分三級：有 SFace 模型（OpenCV Zoo 的 `face_recognition_sface_2021dec.onnx`，約 37 MB，Apache-2.0，不自動下載）才量兩兩相似度，上游作者用自己 66 張定妝照校準的參考值是 ≥ 0.45 太像、0.40–0.45 要並排看，換畫風要重新校準，這裡只拿來排順序；只有 YuNet（對決的 frames 階段會下載，約 230 KB）就裁臉、量歪頭（兩眼連線 > 10°）與脖子被裁，兩兩並排給人勾；連 YuNet 或 OpenCV 都沒有就整張定妝照並排。片在人工關卡 1、對決在定妝關卡自動跑，看 `out/review/qa/castcheck/` 的 `faces.jpg`、`pairs_*.jpg`，在 `castcheck.md` 逐組勾「不像／太像」（表上記兩張圖的指紋；圖沒變，重跑保留已勾的，任一張重畫就清掉重勾）。模型檔壞掉或 OpenCV 太舊時退到下一級並寫在表頭，不會中斷。同系列舊片的角色用 `FILM_MAC_CAST_AGAINST=<舊片>/out/chars`（多個用 `:` 隔開）加進來比。
-  - 剪接點並排圖（`scripts/cut_sheet.py`）：上游 checklist 要把同人同構圖的接點列出來、剪接點前後格並排看，但叫你「用自己的腳本」。剪接關卡從 `out/post/edl.json`（片）或 `out/h3/timeline.json`（對決）取切點，每個切點前後各 3 格（間隔 2 格，前面最後一格就是切點前一格）拼成 `out/review/qa/cutsheet/cut_*.jpg`；切點前後兩格很像（32×18 灰階縮圖平均差 < 6）的標「可能跳接」排在最前面，同構圖的跳接與刻意的對位剪接看起來一樣，由人判斷。只用 ffmpeg 與 Pillow。切點不在片長內、抓不到格、沒有畫面，或剪接表有切點卻一張圖都沒做出來，都判要修（工具結束碼 1），不會當成「只有一鏡」。
+  - 剪接點並排圖（`scripts/cut_sheet.py`）：上游 checklist 要把同人同構圖的接點列出來、剪接點前後格並排看，但叫你「用自己的腳本」。剪接關卡從 `out/post/edl.json`（片）或 `out/h3/timeline.json`（對決）取切點，每個切點前後各 3 格（間隔 2 格，前面最後一格就是切點前一格）拼成 `out/review/qa/cutsheet/cut_*.jpg`；切點前後兩格很像（32×18 灰階縮圖平均差 < 6）的標「可能跳接」排在最前面，同構圖的跳接與刻意的對位剪接看起來一樣，由人判斷。只用 ffmpeg 與 Pillow。切點不在片長內、抓不到格、沒有畫面，或剪接表有切點卻一張圖都沒做出來，都判要修（工具結束碼 1），不會當成「只有一鏡」。重跑只換掉自己上次做、沒人動過的圖；畫過記號的 `cut_NN.jpg` 移到 `_prev/<時間>/`，改過的 `cuts.json` 改名留著。
   - 嘴部量測（`scripts/film_mac_qa_tools.py mouth`）上游沒有工具：用對決範本已在用的 YuNet 臉部偵測找嘴角，依鏡表的人數只取最大的那幾張臉，在實際用到的那段算嘴部逐格變化，排出唱的鏡最少動、不唱的鏡最常動的幾支給人看；它是排名，不是門檻。殺句後的音量（`… tail`）同一支。
 - 已知誤報：對決成片的 `flashcheck.py` 會列出範本 `battle_gfx.py` 自己畫的特效（韻腳字閃白、攻擊爆開、「雙押！」這類 COMBO、切進閃回的閃白），微積分之戰亮度跳 3 以上 211 格、跳 10 以上 13 格，多半在鏡尾前 0.1–0.2 秒；抽看其中 4 處（F01、R01、N04、N06）都是「押韻！」「雙押！」特效；H3 自己的閃爍要看人工關卡 2 的逐鏡 `flashcheck --clips`。`split_frame_check.py` 會把畫面中央的麥克風直桿、左右兩色的舞台燈當成拼圖接縫（微積分之戰 L03、N03、N06 都是單一畫面）；`clipcheck.py` 對走位多的對決鏡常標 CHECK（`review` 的切鏡偵測有扣掉走位，比較準）；`colordrift.py` 會把打光變化算進去。這些都列為要人看，逐張確認。
 - 實測（2026-11-28，微積分之戰 v1 做完後用 `qa … --check-only` 逐關補跑，片子沒動，片段與成片雜湊前後一樣；獨立審查的 22 個錯修好後五關重跑一次，片段、首幀、歌、混音與成片的雜湊仍然一樣，各關結果與下列相同，只有成片閃爍改判）：
@@ -2205,7 +2208,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 1. `run` 或 `regen` 先印計畫：模型、解析度、長度、每個輸入檔、估計費用、注意事項。
 2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。這個資料夾已經送過時，`prompt.txt` 屬於那支片（`regen` 要用），新的提示詞改寫到 `prompt.next.txt`。
 3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
-4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，提示詞（`run` 記在 `prompt`，`regen` 記在 `regen_prompt`）與片子的雜湊值也會記。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；MiniMax 拒收時資料夾恢復原樣（原因與這次的提示詞記在 `last_send_error`；舊片沒有紀錄時記在 `error`）；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務與這次的提示詞記在 `last_failed_task`，提示詞也會放一份在 `prompt.next.txt`，那裡已有別的就不蓋；舊片本來沒有 `prompt.txt` 就拿掉這次寫的，舊片沒有紀錄時 `meta.json` 留著失敗的那份）。`prompt.txt` 只要有人改過就不動它，上傳素材時、送出途中、送出之後都一樣：改的字留在 `prompt.txt`，這次送出的記在 `meta.json`，送出前的那一份在 `_prev/<時間>/`。換回途中被打斷時，下一次 `run --yes` 或 `regen`（不加 `--yes` 也會）先補完，補不完就停下、不送出。`regen` 給的是影片旁邊的 `prompt.txt`，而紀錄查得到這支片（用雜湊值認）當初的提示詞、兩者又不同時，以 2 結束並印出當初提示詞的開頭與完整內容在哪份 `meta.json`；真的要用別的，用 `--prompt` 直接給文字。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
+4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，提示詞（`run` 記在 `prompt`，`regen` 記在 `regen_prompt`）與片子的雜湊值也會記。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；新片取回來時，舊片一律改名成旁邊的 `clip.before-<時間>.mp4` 並印出大小（不管有沒有改過；`_prev/` 裡內容相同的那份就不重複留，紀錄與提示詞還在那裡）；MiniMax 拒收時資料夾恢復原樣（原因與這次的提示詞記在 `last_send_error`；舊片沒有紀錄時記在 `error`）；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務與這次的提示詞記在 `last_failed_task`，提示詞也會放一份在 `prompt.next.txt`，那裡已有別的就不蓋；舊片本來沒有 `prompt.txt` 就拿掉這次寫的，舊片沒有紀錄時 `meta.json` 留著失敗的那份）。`prompt.txt` 只要有人改過就不動它，上傳素材時、送出途中、送出之後都一樣：改的字留在 `prompt.txt`，這次送出的記在 `meta.json`，送出前的那一份在 `_prev/<時間>/`。換回途中被打斷時，下一次 `run --yes` 或 `regen`（不加 `--yes` 也會）先補完，補不完就停下、不送出。`regen` 給的是影片旁邊的 `prompt.txt`，而紀錄查得到這支片（用雜湊值認）當初的提示詞、兩者又不同時，以 2 結束並印出當初提示詞的開頭與完整內容在哪份 `meta.json`；真的要用別的，用 `--prompt` 直接給文字。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
 5. exit 5 表示任務已建立（已計費）、片子還沒到手：等太久（預設 30 分鐘）、查詢一直失敗、下載不完整或失敗都算。不要重送，用 `status <task_id> --download --out <資料夾>` 接回來；**MiniMax 只查得到最近 7 天的任務**，過期就拿不回來。資料夾記的是別的任務時，`status --download` 會拒絕，換一個 `--out`；`meta.json` 寫不進去時照樣先把片子抓下來，但仍以 5 結束，能寫入後再跑一次同一個指令。排隊中的任務可以 `cancel <task_id>`（不扣款）：程式先查狀態，只取消還在排隊的；在跑的不能取消。MiniMax 用同一個動作刪除已做完任務的紀錄，刪了片子就拿不回來，所以做完的會先叫你取回，確定不要才加 `--delete-record`。
    送出前 `meta.json` 先記 `"status": "submitting"`（程式在送出途中被中斷也會留下這個標記）。送出時逾時、連線中斷、TLS 錯誤、回 HTTP 408 或 5xx、回 2xx 卻不是 JSON 或沒有 task_id，都表示不知道雲端有沒有收下：`meta.json` 改記 `"status": "submit-unknown"` 並 **exit 7**（這時不知道有沒有任務；exit 5 是確定有），不重試。錯誤碼是伺服器端問題（1000、1001、1024、1033、2064 等），或 HTTP 200 帶著明確拒收（1002、1004、1008、1026、2013、2049）以外的錯誤碼，也算不明；回應裡有 task_id 就一律當成已建立。同一個 `--out` 之後的 `run`／`regen --yes`，遇到這兩種標記，或已經有 task_id 卻還沒下載、任務也沒失敗或取消的，都會拒送（exit 1），`meta.json` 讀不出內容時也一樣；兩個程序同時送同一個資料夾，只有一個會送出（鎖在這台電腦，擋不住另一台）；先到 MiniMax 後台查任務清單或等幾分鐘，再用 `status <task_id> --download --out <資料夾>`：片子取回、或任務是失敗／取消時標記才清掉，任務還在跑時保留（2026-12-21 起）。型號、解析度、秒數或建立時間和這次送出對不上的任務會被拒絕，不能拿來抵；拿不準時換一個 `--out` 先取回來看，不要移走原資料夾的 `meta.json`。後台確定沒有任務時照訊息做：資料夾裡有上一次的片子，就先把現在的 `meta.json` 移到別處，再把 `_prev/<時間>/` 的 `meta.json` 與 `prompt.txt` 複製回來。只有連線被拒、網域查不到、憑證驗證失敗（確定沒送出）與 MiniMax 自己拒收（4xx，限速 429 會自動重試）照一般失敗 exit 1。
 
@@ -2258,6 +2261,7 @@ Agent 不註冊、不儲值、不建立 key，也不把 key 寫進環境變數�
 - 官方價格：https://kie.ai/seedance-2-5（模型頁）與 https://kie.ai/pricing（總表）。2026-12-07 模型頁寫的每秒點數（不帶參考影片；本轉接程式不送參考影片）：480p 28 點、720p 63 點、1080p 158 點、4K 251 點；1 點 US$0.005，也就是 200 點約 1 美元。總表的「每秒 17 點起」是帶參考影片時的最低價，不適用這裡。上游實測 720p 含聲音也是每秒 63 點。
 - `kie_video.py` 依 `--resolution` 照上面的表估價。送出前先開模型頁核對當天價格，不同就加 `--credits-per-second <點數>`（要大於 0）；表裡沒有的解析度會停下，要求加這個參數。
 - 每鏡秒數取整數、至少 4 秒、最多 30 秒。每支片的成本＝各鏡秒數相加 × 每秒點數。例：6 秒對話鏡＋4 秒無台詞鏡，720p 約 (6＋4)×63＝630 點，約 US$3.15；同樣兩鏡 1080p 約 (6＋4)×158＝1580 點，約 US$7.90。
+- 重做同一鏡時，舊片一律留成 `<鏡>.before-<時間>.mp4`（不管有沒有改過）並印出大小；是花錢做的，不自動刪，不要的由使用者自己清。
 - 上游規則是每鏡只送一版，不行就拆成更短的鏡再送，不要同一鏡反覆重送；估價時照「一鏡一版」算，並告訴使用者重送會再收一次。
 
 ## 用法
@@ -2505,7 +2509,7 @@ S="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py"
 python3 "$S" key-check                                   # KEY_OK 才走這條；不扣點
 python3 "$S" submit --lyrics 歌詞.txt --style 曲風.txt --title 歌名 --gender f --out song   # 先印估價，exit 3
 python3 "$S" submit ... --yes                             # 使用者同意點數後才加；要有通過的 TOOL_EVALUATION.md（見〈共用步驟〉0）
-python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
+python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3；同名舊歌內容不同就一律留成 <檔名>.before-<時間>.mp3
 ```
 
 - 每次送出生 2 版。不滿意先改曲風再抽，換 `--tag a2`，每次送出前都再報一次點數。
@@ -2675,6 +2679,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
 import library_common as lc  # noqa: E402
 import music_library as ml  # noqa: E402
 import sfx_library as fs  # noqa: E402  (Freesound key, API calls and preview URLs)
@@ -2984,7 +2989,7 @@ def download(item: dict, dest: Path, expect_bytes: int | None) -> tuple[int, str
     """`sha256` is there for a track already in the list (sync): its content must be the listed one."""
     return lc.fetch(item["source_url"], dest, AGENT, allowed=set(item["hosts"]), max_bytes=MAX_BYTES,
                     expect_bytes=expect_bytes, expect_sha256=item.get("sha256"), expect_secs=item.get("duration"),
-                    check=audio_check(item.get("duration")))
+                    check=audio_check(item.get("duration")), book=dest.parent.parent)
 
 
 def cmd_apply(a, home: Path) -> int:
@@ -3107,7 +3112,7 @@ def cmd_sync(a, home: Path) -> int:
         try:
             if i.get("import_id"):
                 lc.import_restore(i["file"], kind=KIND, manifest=manifest_path(a.manifest), dest=path,
-                                  sha256=i.get("sha256"))
+                                  sha256=i.get("sha256"), book=root(home))
             else:
                 download(i, path, i.get("bytes"))
             got += 1
@@ -3179,7 +3184,7 @@ def cmd_page(a, home: Path) -> int:
             "用在影片時把 <code>media_kit.py bgmlib credits &lt;id&gt;</code> 印出的署名句放進片尾或說明欄。</p>"
             + "".join(rows) + "</html>")
     out = r / "index.html"
-    out.write_text(page, encoding="utf-8")
+    keep_edits.write_text(out, page)
     print(out)
     return lc.EXIT_OK
 
@@ -3204,14 +3209,13 @@ def cmd_planpage(a, home: Path) -> int:
                     f"{lc.esc(i.get('note', ''))}｜<a href=\"{lc.esc(i['page'])}\">來源頁</a></small></div></div>")
     total = sum(i.get("size") or 0 for i in items)
     out = root(home) / "plan.html"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport "
+    keep_edits.write_text(out, "<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport "
                    "content=\"width=device-width,initial-scale=1\"><title>配樂下載計畫</title>"
                    "<style>body{font-family:sans-serif;max-width:960px;margin:1.5em auto;padding:0 1em}"
                    ".r{display:flex;flex-wrap:wrap;gap:.8em;align-items:center;margin:.6em 0}audio{width:300px}</style>"
                    f"<h1>配樂下載計畫（{len(items)} 首，約 {lc.esc(lc.fmt_mb(total))}）</h1>"
                    f"<p>還沒下載；按播放直接從來源試聽。計畫碼 <code>{lc.esc(code)}</code></p>"
-                   + "".join(rows) + "</html>", encoding="utf-8")
+                   + "".join(rows) + "</html>")
     print(out)
     return lc.EXIT_OK
 
@@ -3374,10 +3378,9 @@ def cmd_top(a, home: Path) -> int:
         credit = sum(1 for i in take if i["credit_required"])
         print(f"  下載量 {take[0]['downloads']}–{take[-1]['downloads']} 次；要署名（CC BY）{credit} 首")
     listing = root(home) / "top-plan.txt"
-    listing.parent.mkdir(parents=True, exist_ok=True)
-    listing.write_text("".join(f"{i['category']}｜{i['title']}｜{i['creator']}｜{i['license_label']}｜"
+    keep_edits.write_text(listing, "".join(f"{i['category']}｜{i['title']}｜{i['creator']}｜{i['license_label']}｜"
                                f"{ml.fmt_duration(i['duration'])}｜下載 {i['downloads']}｜{', '.join(i['keywords'])}\n"
-                               for i in take), encoding="utf-8")
+                               for i in take))
     print(f"完整清單：{listing}")
     if not a.yes:
         print("使用者同意後加 --yes 下載。")
@@ -3622,7 +3625,7 @@ def cmd_keywords(a, home: Path) -> int:
         rows = [{"category": cat, "query": info["openverse_query"], "count": a.count, "min_secs": 60,
                  "max_secs": 300, "note": "由配樂庫的分類關鍵字產生"}
                 for cat, info in summary.items() if cat != OTHER and info["openverse_query"]]
-        lc.save_json(Path(a.wishlist), rows)
+        keep_edits.write_text(Path(a.wishlist).expanduser(), json.dumps(rows, ensure_ascii=False, indent=1) + "\n")   # a list worked on by hand is kept beside it
         print(f"Openverse 願望清單 {len(rows)} 列：{a.wishlist}（media_kit.py bgmlib build {a.wishlist}）")
     return lc.EXIT_OK
 
@@ -3783,6 +3786,11 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import placing  # noqa: E402  (stdlib only)
+sys.dont_write_bytecode = _bytecode
+
 # A designed voice must say who is speaking (the skill's rule: gender and age written out, never guessed).
 _PERSON = r"(?:man|woman|men|women|lady|ladies|gentleman|gentlemen|guy|person|people|voice|narrator|speaker|grandpa|grandma)"
 GENDER = re.compile(
@@ -3865,7 +3873,8 @@ def main(argv: list[str] | None = None) -> int:
             audio = np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
             if audio.size == 0:
                 raise RuntimeError("no audio")
-            sf.write(str(dest), audio, sr, subtype="PCM_16")
+            with placing.making(dest) as new:   # stopped half way, it must not pass for a finished take next time
+                sf.write(str(new), audio, sr, subtype="PCM_16")
             print("TAKE " + json.dumps({"name": job["name"], "ok": True, "file": str(dest), "seed": seed, "cfg": cfg,
                                         "seconds": round(time.time() - t1, 1), "audio_seconds": round(audio.size / sr, 2),
                                         "peak_gb": round(mx.get_peak_memory() / 2 ** 30, 1)}, ensure_ascii=False), flush=True)
@@ -3913,13 +3922,14 @@ import json
 import os
 import re
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
-import pron_rules  # noqa: E402  (stdlib only)
+import keep_edits  # noqa: E402  (stdlib only, like the next two)
+import placing  # noqa: E402
+import pron_rules  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
 for _stream in (sys.stdout, sys.stderr):
@@ -4051,7 +4061,10 @@ def keep_previous(dest: Path) -> Path:
         if not old.exists():
             break
         n += 1
-    dest.rename(old)
+    if dest.is_symlink():
+        keep_edits.move_link(dest, old)
+    else:
+        dest.rename(old)
     return old
 
 
@@ -4080,7 +4093,7 @@ def main() -> int:
         if not (args.text and args.ref_audio and args.ref_text and args.out):
             ap.error("single job needs --text, --ref-audio, --ref-text and --out (or use --jobs)")
         base = Path.cwd()
-        out_path = Path(args.out).expanduser().resolve()
+        out_path = placing.place_of(args.out)
         if out_path.suffix.lower() != ".wav":
             ap.error(f"--out 要是 .wav（這個程式只寫 WAV）：{out_path.name}；要別的格式先做成 .wav 再用 ffmpeg 轉")
         out_dir = out_path.parent
@@ -4139,9 +4152,8 @@ def main() -> int:
             t = time.time()
             result = voice.inference_zero_shot_no_normalize(tagged, prompt_text, speech)
             # written aside first: a take that fails leaves whatever is at dest where it is
-            out_dir.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(prefix=".bv-new-", dir=out_dir) as aside:
-                new = Path(aside) / dest.name
+            with keep_edits.scratch(out_dir, ".bv-new-") as aside:
+                new = aside / dest.name
                 save_wav(new, result["tts_speech"])
                 digest = sha256_of(new)
                 if dest.exists():
@@ -4213,6 +4225,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
 import library_common as lc  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
@@ -4593,7 +4606,7 @@ def fetch_thumb(item: dict, home: Path) -> bool:
         return True
     try:
         lc.fetch(item["thumb_url"], root(home) / item["thumb"], AGENT, allowed=allowed_hosts(), max_bytes=5_000_000,
-                 check=jpeg_check)
+                 check=jpeg_check, book=root(home))
         return True
     except lc.LibError as e:
         print(f"  ⚠ {item['pexels_id']} 縮圖沒抓到：{e}（影片照收，試看頁會沒有封面）")
@@ -4606,7 +4619,7 @@ def download(item: dict, home: Path, expect_bytes: int | None) -> tuple[int, str
                             allowed=set(item["hosts"]) & allowed_hosts(), max_bytes=MAX_BYTES,
                             expect_bytes=expect_bytes, expect_sha256=item.get("sha256"),
                             expect_secs=item.get("duration"), slack=1.5,       # Pexels gives whole seconds
-                            check=video_check(item.get("duration")))
+                            check=video_check(item.get("duration")), book=root(home))
     fetch_thumb(item, home)
     return size, digest
 
@@ -4736,9 +4749,9 @@ def cmd_sync(a, home: Path) -> int:
         try:
             if i.get("import_id"):
                 mpath = manifest_path(a.manifest)
-                lc.import_restore(i["file"], kind="broll", manifest=mpath, dest=path, sha256=i.get("sha256"))
+                lc.import_restore(i["file"], kind="broll", manifest=mpath, dest=path, sha256=i.get("sha256"), book=root(home))
                 if i.get("thumb"):
-                    lc.import_restore(i["thumb"], kind="broll", manifest=mpath, dest=root(home) / i["thumb"])
+                    lc.import_restore(i["thumb"], kind="broll", manifest=mpath, dest=root(home) / i["thumb"], book=root(home))
             else:
                 download(i, home, i.get("bytes"))
             got += 1
@@ -4826,7 +4839,7 @@ def cmd_page(a, home: Path) -> int:
             f"（{LICENSE}：{LICENSE_NOTE}）。不要的用 <code>media_kit.py brolllib remove &lt;編號&gt;</code> 移除。</p>"
             + "".join(rows) + "</html>")
     out = r / "index.html"
-    out.write_text(page, encoding="utf-8")
+    keep_edits.write_text(out, page)
     print(out)
     return lc.EXIT_OK
 
@@ -4855,14 +4868,14 @@ def cmd_planpage(a, home: Path) -> int:
         rows.append("</div>")
     total = sum(i.get("size") or 0 for i in items)
     out = root(home) / "plan.html"
-    out.write_text("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport "
+    keep_edits.write_text(out, "<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport "
                    "content=\"width=device-width,initial-scale=1\"><title>B-roll 下載計畫</title>"
                    "<style>body{font-family:sans-serif;max-width:1200px;margin:1.5em auto;padding:0 1em}"
                    ".g{display:flex;flex-wrap:wrap;gap:1em}figure{margin:0;width:340px}figure.portrait{width:170px}"
                    "video{width:100%;background:#222}figcaption{font-size:.85em}</style>"
                    f"<h1>B-roll 下載計畫（{len(items)} 段，約 {lc.esc(lc.fmt_mb(total))}）</h1>"
                    f"<p>還沒下載；點影片可以直接從 Pexels 播放預覽。授權 {LICENSE}：{LICENSE_NOTE}。計畫碼 <code>{lc.esc(code)}</code></p>"
-                   + "".join(rows) + "</html>", encoding="utf-8")
+                   + "".join(rows) + "</html>")
     print(out)
     return lc.EXIT_OK
 
@@ -5157,6 +5170,13 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
+import placing  # noqa: E402
+sys.dont_write_bytecode = _bytecode
+
+PAIR_SHEET = re.compile(r"pairs_\d{2,}\.jpg")
 TOO_ALIKE, LOOK = 0.45, 0.40          # upstream's reference values (see the docstring)
 TILT_DEG = 10.0
 YUNET = "face_detection_yunet_2023mar.onnx"
@@ -5337,8 +5357,9 @@ def write_outputs(out: Path, mode: str, rows: list[dict], pairs: list[dict], til
                   notes: list[str] | None = None) -> dict:
     from PIL import Image, ImageDraw
     out.mkdir(parents=True, exist_ok=True)
-    for old in out.glob("pairs_*.jpg"):
-        old.unlink()
+    for old in sorted(out.glob("pairs_*.jpg")):    # fewer portraits, fewer sheets: none may be left over from before
+        if PAIR_SHEET.fullmatch(old.name) and not keep_edits.set_aside(old, shelf=True):
+            old.unlink()
     thumbs = [r["crop"].resize((tile, tile)) for r in rows]
     cols = min(6, max(1, len(rows)))
     sheet = Image.new("RGB", (cols * tile, ((len(rows) + cols - 1) // cols) * (tile + 20)), (24, 24, 24))
@@ -5347,7 +5368,8 @@ def write_outputs(out: Path, mode: str, rows: list[dict], pairs: list[dict], til
         x, y = (k % cols) * tile, (k // cols) * (tile + 20)
         sheet.paste(th, (x, y + 20))
         d.text((x + 4, y + 4), r["label"][:36], fill=(255, 230, 0))
-    sheet.save(out / "faces.jpg", quality=85)
+    with placing.making(out / "faces.jpg") as new:
+        sheet.save(new, quality=85)
     sheets = []
     for s in range(0, len(pairs), per_sheet):
         chunk = pairs[s:s + per_sheet]
@@ -5361,7 +5383,8 @@ def write_outputs(out: Path, mode: str, rows: list[dict], pairs: list[dict], til
             img.paste(thumbs[p["i"]], (0, y + 20))
             img.paste(thumbs[p["j"]], (tile + 8, y + 20))
         dst = out / f"pairs_{s // per_sheet + 1:02d}.jpg"
-        img.save(dst, quality=85)
+        with placing.making(dst) as new:
+            img.save(new, quality=85)
         sheets.append(dst.name)
     md = out / "castcheck.md"
     ticks = keep_ticks(md)
@@ -5380,11 +5403,11 @@ def write_outputs(out: Path, mode: str, rows: list[dict], pairs: list[dict], til
     notes = [f"- {r['label']}：{'、'.join(r['notes'])}" for r in rows if r["notes"]]
     if notes:
         lines += ["", "## 每張定妝照", ""] + notes
-    md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    keep_edits.write_text(md, "\n".join(lines) + "\n")    # ticks are carried over; other notes stay in the copy it keeps
     report = {"mode": mode, "notes": notes or [], "too_alike": TOO_ALIKE, "look": LOOK, "faces_sheet": "faces.jpg", "pair_sheets": sheets,
               "portraits": [{k: v for k, v in r.items() if k not in ("crop", "feature")} for r in rows],
               "pairs": [{k: v for k, v in p.items() if k not in ("i", "j")} for p in pairs]}
-    (out / "castcheck.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    keep_edits.write_text(out / "castcheck.json", json.dumps(report, ensure_ascii=False, indent=1))
     return report
 
 
@@ -5557,7 +5580,8 @@ Each row is one cut: `frames` frames before it (`gap` frames apart, the last one
 `frames` frames from the cut on. Rows whose last-before and first-after frames look alike (mean grey difference of
 small thumbnails below --similar, 0-255) are marked "可能跳接" and listed first in cuts.json: same framing on both
 sides of a cut is what a jump cut looks like, but a wanted match cut looks the same, so a person decides.
-Writes <out>/cut_01.jpg ... and <out>/cuts.json; prints one summary line starting with CUT_SHEET. Exit 1 when a cut
+Writes <out>/cut_01.jpg ... and <out>/cuts.json (sheets somebody marked up since are moved to <out>/_prev/<time>/, a
+changed cuts.json is renamed to cuts.before-<time>.json); prints one summary line starting with CUT_SHEET. Exit 1 when a cut
 lies outside the video, a frame cannot be read, or there are cuts but no sheet; 1 (STOP) when the file has no video.
 Needs ffmpeg (frames) and Pillow (the sheets); nothing is downloaded.
 """
@@ -5568,8 +5592,14 @@ import json
 import shutil
 import subprocess
 import sys
+import re
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402  the same file as in code-animation-video; tests compare them byte for byte
+sys.dont_write_bytecode = _bytecode
 
 
 def cuts_from_edl(path: Path) -> list[dict]:
@@ -5653,8 +5683,10 @@ def build(video: Path, cuts: list[dict], out: Path, frames: int = 3, gap: int = 
     from PIL import Image, ImageDraw
     fps, duration = probe(video)
     out.mkdir(parents=True, exist_ok=True)
-    for old in out.glob("cut_*.jpg"):   # this tool's own sheets: a shorter cut list must not leave old ones behind
-        old.unlink()
+    for old in sorted(p for p in out.iterdir() if re.fullmatch(r"cut_\d{2,}\.jpg", p.name)):
+        # a shorter cut list must not leave old sheets behind; one that was marked up, or is not ours, goes to _prev/
+        if not keep_edits.set_aside(old, shelf=True):
+            old.unlink()
     rows, problems = [], []
     with tempfile.TemporaryDirectory(prefix="cutsheet-") as tmp:
         for i, cut in enumerate(cuts, 1):
@@ -5692,7 +5724,9 @@ def build(video: Path, cuts: list[dict], out: Path, frames: int = 3, gap: int = 
                     sheet.paste(im, (x, y + label_h))
             d.rectangle([frames * width, y + label_h, frames * width + bar - 1, y + label_h + h], fill=(230, 30, 30))
         dst = out / f"cut_{s // per_sheet + 1:02d}.jpg"
-        sheet.save(dst, quality=85)
+        fresh = out / f".{dst.name}"
+        sheet.save(fresh, format="JPEG", quality=85)
+        keep_edits.put(fresh, dst, shelf=True)
         sheets.append(str(dst))
     if cuts and not sheets:
         problems.append("有剪接點卻一張圖都沒做出來")
@@ -5700,7 +5734,7 @@ def build(video: Path, cuts: list[dict], out: Path, frames: int = 3, gap: int = 
               "similar_below": similar, "sheets": sheets, "cuts_in": len(cuts), "problems": problems,
               "cuts": sorted(({k: v for k, v in r.items() if k != "images"} for r in rows),
                              key=lambda r: (not r["jump_suspect"], r["t"]))}
-    (out / "cuts.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    keep_edits.write_text(out / "cuts.json", json.dumps(report, ensure_ascii=False, indent=1))
     return report
 
 
@@ -5782,6 +5816,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import pron_rules  # noqa: E402  (stdlib only)
+import placing  # noqa: E402  (stdlib only)
 sys.dont_write_bytecode = _bytecode
 
 for _stream in (sys.stdout, sys.stderr):
@@ -5830,8 +5865,8 @@ def main(argv: list[str] | None = None) -> int:
         print("STOP：Drama 3 沒有產生聲音", file=sys.stderr)
         return 1
     audio = np.concatenate(pieces)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(str(args.out), audio, rate)
+    with placing.making(args.out) as new:   # a take trimmed or mended since is kept in _prev/
+        sf.write(str(new), audio, rate)
     print(f"[ok] {args.out.name} {len(audio) / rate:.2f}s audio, load {loaded:.1f}s, "
           f"total {time.time() - started:.1f}s, peak {peak:.1f}GB")
     return 0
@@ -5953,8 +5988,10 @@ _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pyca
 import film_mac_qa as qa  # noqa: E402
 import h3_local  # noqa: E402
 import h3_upstream  # noqa: E402
+import keep_edits  # noqa: E402
 import pron_rules  # noqa: E402
 import shared_files  # noqa: E402
+import placing  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
 KINDS = {
@@ -6256,6 +6293,7 @@ def adopt_template_script(folder: Path, kind: str, name: str, up: Path) -> Path:
         src, dst = template / n, folder / n
         if src.is_file() and not dst.exists():
             shutil.copyfile(src, dst)
+            keep_edits.remember(dst)
             copied.append(n)
     print(f"[film_mac] {Path(name).name} 只在上游範本裡：範本程式會讀寫自己旁邊的 out/，不在上游副本跑；"
           f"先複製進片資料夾（{'、'.join(copied) or '沒有缺的'}，已有的不換；film_mac.py run 會換成上游目前的版本）", flush=True)
@@ -6323,7 +6361,7 @@ def mac_json(folder: Path, kind: str, upstream: Path) -> Path:
                 if refined and row[0].startswith("MiniMax H3") and "FaceRefine" not in row[0]:
                     row[0] += "＋H3 FaceRefine"
     dst = folder / k["mac_json"]   # two gates of one film may run together: never half a file for the other
-    shared_files.write_shared(dst, json.dumps(cfg, ensure_ascii=False, indent=1))
+    keep_edits.write_text(dst, json.dumps(cfg, ensure_ascii=False, indent=1))
     return dst
 
 
@@ -6331,7 +6369,8 @@ def refresh_scripts(folder: Path, template: Path, names: list[str] | None) -> No
     for src in ([template / n for n in names] if names else sorted(template.glob("*.py"))):
         dst = folder / src.name
         if not dst.exists() or dst.read_bytes() != src.read_bytes():
-            shared_files.write_shared(dst, src.read_bytes())   # another run may be starting this very script
+            keep_edits.write_bytes(dst, src.read_bytes())   # in one step, another run may be starting this very script;
+            # one changed for this film stays beside it as <name>.before-<time>.py
             print(f"[film_mac] {src.name} 換成上游目前的版本", flush=True)
 
 
@@ -6349,6 +6388,8 @@ def cmd_new(args, home: Path) -> int:
     for src in template.iterdir():
         if src.is_file() and src.suffix in (".py", ".json", ".md"):
             shutil.copyfile(src, folder / src.name)
+            if src.name != k["json"]:   # the film's own file from here on
+                keep_edits.remember(folder / src.name)
     print(f"[ok] {folder}\n改 {k['json']}，然後：python3 film_mac.py run \"{folder}\"")
     return 0
 
@@ -6546,7 +6587,8 @@ TAKE_FILES = ("clip.mp4", "clip_before_stutter_fix.mp4", "clip_stutter_fixed.jso
 def set_take_aside(shot: Path) -> int:
     """Rename a shot's current take to *_take<N> (clip.mp4 -> clip_take<N>.mp4, meta.json -> meta_take<N>.json, spec
     copied to spec_take<N>.json) so a new take can be shot in its place; nothing is deleted. Returns N."""
-    used = [int(m.group(1)) for f in shot.glob("clip_take*") for m in [re.match(r"clip_take(\d+)", f.name)] if m]
+    # every *_take<N>, not only clips: a take that ended without a clip has left its spec and lint under that number
+    used = [int(m.group(1)) for f in shot.glob("*_take*") for m in [re.search(r"_take(\d+)", f.name)] if m]
     n = 1 + max(used or [0])
     for name in TAKE_FILES:
         src = shot / name
@@ -6582,7 +6624,7 @@ def blur_retake(folder: Path, kind: str, ids: list[str], env: dict, up: Path, ro
                 return 5
             n = set_take_aside(shot)
             spec.update(draft=False, steps=14)
-            spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
+            keep_edits.update(spec_path, json.dumps(spec, ensure_ascii=False, indent=1))
             minutes = round(float(spec.get("duration", 5)) * 18.5)
             print(f"[film_mac] {sid} 模糊檢查沒過：自動改 14 步重拍（舊版留成 clip_take{n}；這台約 {minutes} 分鐘）", flush=True)
             code = subprocess.call([env["PY_H3"], str(script), str(spec_path), "--out", str(shot)], cwd=folder, env=env)
@@ -6669,7 +6711,7 @@ def prelint_specs(folder: Path, env: dict) -> list[str]:
             tail = " ".join(text.strip().splitlines()[-2:])[-160:]
             lines.append(f"{sid} ERROR h3_shot.py --dry-run 沒跑完（回傳 {r.returncode}）：{tail}")
             errors.append(f"{sid}：h3_shot.py --dry-run 沒跑完（回傳 {r.returncode}）：{tail}")
-    (qa_dir / "h3_prelint.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    keep_edits.write_text(qa_dir / "h3_prelint.txt", "\n".join(lines) + "\n")
     if lines:
         print(f"[film_mac] H3 提示詞檢查：{len(lines)} 條警告／錯誤寫在 out/review/qa/h3_prelint.txt", flush=True)
     return errors
@@ -6681,6 +6723,18 @@ def _same(a: Path, b: Path) -> bool:
     return sa.st_size == sb.st_size and int(sa.st_mtime) == int(sb.st_mtime)
 
 
+def keep_reports(src: Path, dst: Path) -> None:
+    """A version's reports, copied again after another self-review of the same cut. One that somebody wrote in, there in
+    the version's folder, is kept beside the new one."""
+    for f in sorted(p for p in src.rglob("*") if p.is_file()):
+        inside = f.relative_to(src)
+        if f.suffix in (".wav", ".lock") or f.name == keep_edits.RECORD or keep_edits.is_kept(f, src) \
+                or set(inside.parts[:-1]) & {"prelint", "pron", "voice_diff_films", "_f"}:
+            continue
+        with placing.making(dst / inside) as new:
+            shutil.copy2(f, new)
+
+
 def keep_version(folder: Path, kind: str, ver: int, qa_only: bool = False, dst: Path | None = None) -> Path | None:
     """Upstream keeps every version (battles: --ver in the file names; the short-film example kept v0, v1, v2 by hand).
     Copy this cut into out/versions/v<N>/ and, after the self-review, its reports. A folder that already holds a
@@ -6688,8 +6742,7 @@ def keep_version(folder: Path, kind: str, ver: int, qa_only: bool = False, dst: 
     if qa_only:
         src = folder / "out" / "review" / "qa"
         if dst and src.is_dir():
-            shutil.copytree(src, dst / "qa", dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns("*.wav", "prelint", "pron", "voice_diff_films", "*.lock"))
+            keep_reports(src, dst / "qa")
         return dst
     cut = folder / "out" / "cut"
     if kind == "film":
@@ -6988,12 +7041,32 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
+import placing  # noqa: E402
+sys.dont_write_bytecode = _bytecode
+
+# What the checks write by themselves, (folder, names): one with notes or marks on it stays in _prev/ of that folder.
+TOOL_FILES = {
+    "blurcheck.py": ("out/review/qa", "blurcheck.jpg"),
+    "clipcheck.py": ("out/review", "clipcheck.jpg", "clipcheck.json"),
+    "dj_align.py": ("out/voice/ming", "dj_align.json"),
+    "finger_sheet.py": ("out/review", "fingers_*.jpg", "cfingers_*.jpg"),
+    "framecheck.py": ("out/review/qa/framecheck", "fc_*.jpg"),
+    "lyric_audit.py": ("out/song", "lyric_audit_*.md"),
+    "motion_check.py": ("out/review", "motion.json"),
+    "poly_check.py": ("out/review", "poly_check.md"),
+    "preflight.py": ("out/review/qa/preflight", "*"),
+    "pron_guard.py": ("out/review/qa/pron", "pron_guard_report.txt"),
+}
 
 # Upstream's groups of stages, each ending at a human review (same groups as local_film_setup.py's Colab check).
 GATES = {
@@ -7012,7 +7085,7 @@ GATES = {
     ],
     "battle": [
         ("songs", ["songtext", "yue"],
-         "選歌：out/yue/ 的候選要人聽，定案的歌放成 song/A.mp3、song/B.mp3（上游階段 4：使用者聽過說可以）"),
+         "選歌：out/yue/ 的候選要人聽，定案的歌放成 song/A.mp3、song/B.mp3（已經有的用 media-asset-kit 的 keep_edits.py copy 換，舊的會留著；上游階段 4：使用者聽過說可以）"),
         ("audio", ["songs", "dj", "audio"],
          "聽 DJ 口白（out/voice/）與混音（out/audio/mix.wav），下面的聽寫、讀音與音量稽核逐條交代"),
         ("chars", ["chars", "scenes"],
@@ -7120,8 +7193,7 @@ def film_timeline(folder: Path) -> Path | None:
     except (OSError, ValueError, KeyError, TypeError):
         return None
     dst = folder / "out" / "review" / "qa" / "film_timeline.json"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(json.dumps({"shots": shots}, ensure_ascii=False), encoding="utf-8")
+    keep_edits.write_text(dst, json.dumps({"shots": shots}, ensure_ascii=False))
     return dst
 
 
@@ -7149,9 +7221,8 @@ def battle_timeline(folder: Path) -> Path | None:
     if isinstance(rows, dict):
         return src
     dst = folder / "out" / "review" / "qa" / "flash_timeline.json"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(json.dumps({"shots": {r["id"]: {"start": r["start"], "dur": round(r["end"] - r["start"], 3)}
-                                         for r in rows}}, ensure_ascii=False), encoding="utf-8")
+    keep_edits.write_text(dst, json.dumps({"shots": {r["id"]: {"start": r["start"], "dur": round(r["end"] - r["start"], 3)}
+                                         for r in rows}}, ensure_ascii=False))
     return dst
 
 
@@ -7237,10 +7308,12 @@ class Runner:
         cmd = f"film_mac.py tool --py {py} <片資料夾> {script} {' '.join(args)}".strip()
         if path is None:
             return 127, f"找不到 {script}", cmd
-        r = subprocess.run([exe, str(path), *args], cwd=self.folder, env={**self.env, **(extra or {})},
-                           capture_output=True, text=True)
+        where, *names = TOOL_FILES.get(script, ("out",))
+        with placing.written_by_a_tool(self.folder / where, *names):
+            r = subprocess.run([exe, str(path), *args], cwd=self.folder, env={**self.env, **(extra or {})},
+                               capture_output=True, text=True)
         text = (r.stdout or "") + (r.stderr or "")
-        (self.qa / f"{name}.txt").write_text(text, encoding="utf-8")
+        keep_edits.write_text(self.qa / f"{name}.txt", text)
         return r.returncode, text, cmd
 
     def error(self, name: str, code: int, text: str, cmd: str) -> Result:
@@ -7272,7 +7345,7 @@ class Runner:
         if not prev:
             return Result("voice_diff", "ok", "沒有前幾場對決可比（同層資料夾或 BATTLE_PREV_DIRS）；這場的聲音設定記進跨場紀錄")
         root = self.qa / "voice_diff_films"
-        shutil.rmtree(root, ignore_errors=True)
+        placing.clear(root)
         for i, p in enumerate(prev):
             (root / f"{i:02d}_{p.name}").mkdir(parents=True, exist_ok=True)
             (root / f"{i:02d}_{p.name}" / "battle").symlink_to(p.resolve())
@@ -7577,7 +7650,8 @@ class Runner:
                 except (OSError, ValueError):
                     ours = False
                 if not ours or not orig.exists():   # a take straight from H3: the first fix, or a new take
-                    shutil.copy2(clip, orig)
+                    with placing.making(orig) as new:
+                        shutil.copy2(clip, new)
                 tmp = clip.with_name("clip_stutter_fixed.mp4")
                 c, _t, _ = self.run(f"stutter_fix_{sid}", "stutter.py", ["fix", str(orig.relative_to(self.folder)),
                                                                       str(tmp.relative_to(self.folder))])
@@ -7716,7 +7790,8 @@ class Runner:
         """docs/04: one frame a second, looked at sheet by sheet; shanshiba-drama's checklist: wide shots every 0.5 s
         at 640 px or more, so the sheets are two frames a second at 640 px."""
         out = self.qa / "framecheck"
-        shutil.rmtree(out, ignore_errors=True)   # this module's own sheets: a shorter cut must not leave old ones behind
+        shutil.rmtree(out / "_f", ignore_errors=True)   # framecheck.py's single frames
+        placing.clear(out)   # its sheets: a shorter cut must not leave old ones behind; one somebody marked goes to _prev/
         tl = film_timeline(self.folder)
         code, text, cmd = self.run("framecheck", "framecheck.py", [str(film), "--out", str(out), "--fps", "2", "--w", "640",
                                                                     *(["--tl", str(tl)] if tl else [])])
@@ -7809,7 +7884,7 @@ class Runner:
             return Result("pron_guard", "fix" if has_lines else "ok",
                           "film.json 有台詞，卻沒有 out/voice_picks.json（台詞沒收）" if has_lines else "沒有台詞")
         lines, wav = [], self.qa / "pron" / "wav"
-        shutil.rmtree(wav, ignore_errors=True)
+        placing.clear(wav)
         wav.mkdir(parents=True, exist_ok=True)
         shots = [s for s in self.cfg.get("shots", []) if s.get("line")]
         for i, s in enumerate(shots):
@@ -7823,7 +7898,7 @@ class Runner:
             return Result("pron_guard", "fix" if has_lines else "ok",
                           "film.json 有台詞，卻找不到任何一句的聲音檔" if has_lines else "沒有台詞")
         lj = self.qa / "pron" / "lines.json"
-        lj.write_text(json.dumps(lines, ensure_ascii=False, indent=1), encoding="utf-8")
+        keep_edits.write_text(lj, json.dumps(lines, ensure_ascii=False, indent=1))
         tool = Path(self.env.get("AI_TOOLS", "")) / "pron_guard.py"   # not resolved: the rules file sits next to it
         code, text, cmd = self.run("pron_guard", "pron_guard.py", [str(lj), str(wav), "--all-asr"], py="voice",
                                    path=tool if tool.exists() else None)
@@ -7851,9 +7926,13 @@ class Runner:
             if not src:
                 continue
             wav = self.qa / f"audio_{'film' if label == '成片' else 'phone'}.wav"
-            wav.unlink(missing_ok=True)   # never measure the sound left from an earlier cut
-            r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-vn", "-ac", "2", "-ar", "48000",
-                                str(wav)], check=False, capture_output=True, text=True)
+            if keep_edits.there(wav) and not keep_edits.set_aside(wav, shelf=True):
+                wav.unlink()   # never measure the sound left from an earlier cut
+            with placing.making(wav) as new:
+                r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-vn", "-ac", "2", "-ar", "48000",
+                                    str(new)], check=False, capture_output=True, text=True)
+                if r.returncode:
+                    new.unlink(missing_ok=True)
             if r.returncode or not wav.exists():
                 res.append(Result(f"level_{label}", "fix", f"{label}抽不出音軌：{(r.stderr or '').strip()[-160:]}"))
                 continue
@@ -8079,8 +8158,7 @@ def write_report(folder: Path, kind: str, gate: str, results: list[Result]) -> P
     lines += ["", "重跑一支：" + "；".join(sorted({x.cmd for x in results if x.cmd}))]
     lines += asr_section(folder)
     dst = folder / "out" / "review" / "qa" / f"{gate}.md"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    keep_edits.write_text(dst, "\n".join(lines) + "\n")   # answers written into the last one stay in the copy it keeps
     return dst
 
 
@@ -8123,6 +8201,11 @@ import json
 import os
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 
 def tail(argv: list[str]) -> int:
@@ -8213,8 +8296,7 @@ def mouth(argv: list[str]) -> int:
         result.append(item)
         print(json.dumps(item, ensure_ascii=False), flush=True)
     dst = folder / "out" / "review" / "qa" / "mouth.json"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    keep_edits.write_text(dst, json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 
 
@@ -8252,6 +8334,11 @@ import argparse
 import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 
 def stamp(sec: float) -> str:
@@ -8303,16 +8390,14 @@ def main(argv: list[str] | None = None) -> int:
     if srt.exists() and srt.read_text(encoding="utf-8") != text and not a.force:
         print(f"STOP：{srt} 已經有不一樣的字幕（可能人改過），沒有覆蓋；要換成這次產生的加 --force，或用 --srt 寫到別的檔名。")
         return 1
-    srt.parent.mkdir(parents=True, exist_ok=True)
-    srt.write_text(text, encoding="utf-8")
+    keep_edits.write_text(srt, text)
     cards = (a.cards or folder / "out" / "review" / "qa" / "line_cards.md").expanduser()
-    cards.parent.mkdir(parents=True, exist_ok=True)
     rows = ["# 台詞字卡", "", f"{folder.name}，共 {len(lines)} 句。時間是成片時間；「念法」只在配音用了同音字時才寫。", "",
             "| # | 鏡 | 時間 | 角色 | 台詞 | 念法 |", "|:--|:--|:--|:--|:--|:--|"]
     for n, x in enumerate(lines, 1):
         said = x["tts"] if x["tts"] and x["tts"] != x["text"] else ""
         rows.append(f"| {n} | {x['shot']} | {stamp(x['a'])[3:8]} | {names.get(x['who'], x['who'])} | {x['text']} | {said} |")
-    cards.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    keep_edits.write_text(cards, "\n".join(rows) + "\n")
     print(f"字幕 {srt}（{len(lines)} 句）\n字卡 {cards}")
     return 0
 
@@ -8598,6 +8683,12 @@ def stage_tag() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     utf8_streams()
+    # here and not at the top: film_mac_site imports this module into every upstream process
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+    import keep_edits
+    import placing
+    sys.dont_write_bytecode = _bytecode
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
     p.add_argument("--first-frame", type=Path, required=True, help="<Picture 1>, pinned at frame 0")
@@ -8670,17 +8761,17 @@ def main(argv: list[str] | None = None) -> int:
         if not clip or not clip.exists():
             print("STOP：找不到輸出的 mp4。")
             return 1
-        args.out.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(clip), args.out / "clip.mp4")
+        with placing.making(args.out / "clip.mp4") as new:   # a clip trimmed or graded since is kept in _prev/
+            shutil.move(str(clip), new)
         took = round(time.time() - t0)
         exec_s = run_seconds(entry)
-        (args.out / "h3_meta.json").write_text(json.dumps({
+        keep_edits.write_text(args.out / "h3_meta.json", json.dumps({
             "engine": "MiniMax H3 Ref2VA pruned Q8_0 GGUF (ComfyUI, Apple Silicon)", "mode": mode,
             "loras": list(args.lora), "size": args.size, "frames": length, "secs": args.secs, "seed": args.seed,
             "first_frame": str(args.first_frame), "ref_images": [str(x) for x in args.ref_image],
             "ref_audios": [str(x) for x in args.ref_audio], "prompt": args.prompt, "seconds": took,
             "exec_seconds": exec_s,
-            "made_at": dt.datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False, indent=2), encoding="utf-8")
+            "made_at": dt.datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False, indent=2))
         print(f"[ok] {args.out / 'clip.mp4'}  ComfyUI 執行 {exec_s}s（含排隊與載入的牆鐘 {took}s）")
         return 0
     finally:
@@ -8882,6 +8973,400 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_UPSTREAM_PY_96A129E5AD
 
+# media-asset-kit/scripts/keep_edits.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/keep_edits.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/keep_edits.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KEEP_EDITS_PY_1A34F3BB9A'
+#!/usr/bin/env python3
+"""Never lose a file somebody edited, or put there, when a script makes it again.
+
+The other scripts in this folder import it. For what an agent copies or writes itself:
+
+  keep_edits.py copy <file> <new place or folder> [--book <folder>]     in place of cp: what is there already is kept as below
+  keep_edits.py move <file> <new place or folder> [--book <folder>]     in place of mv
+  keep_edits.py keep <file> ...                                         just before writing over a file oneself
+
+The SHA-256 of what they make goes into
+.generated.json. On the next run a file that is still exactly what was made is simply replaced. One that differs, that
+has no record (made by hand, or older than this check), that is a link or that was made read-only is moved first and stays
+(the note that says so gives its size, for clips and songs are big):
+
+  narration.srt -> narration.before-20261228-190000.srt              beside it
+  review-2.png  -> _prev/20261228-190000/review-2.png                shelf=True, for folders people read page by page
+  index.html    -> .hyperframes/kept/20261228-190000/index.html      into=pages(project), for what HyperFrames would mount
+
+`book` is the folder that holds the record (default: the file's own folder), so a delivery folder can stay clean.
+New contents always come in under a temporary name and are renamed into place, and only then does the old file move: a run
+that is cut off, or a full disk, leaves the old file where it was, and nothing is ever written through a link into a file somewhere else. A script that only changes part of a file
+(theme, subset, transitions) uses update(): an edited file then still counts as edited; of a link or a read-only file the
+original is moved away first, as above, and the changed text gets a file of its own.
+tests/write_sites.json lists every place in these scripts that writes, replaces, moves or deletes.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import stat
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+RECORD = ".generated.json"
+KEPT_NAME = re.compile(r"\.(?:before|prev)-\d{8}-\d{6}")
+LONGEST = 240            # bytes in a file name; most disks stop at 255
+OWNER = ".scratch.json"  # in every scratch() folder: whose it is
+DAY = 86400.0
+
+
+def digest(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def value_digest(value) -> str:
+    """The same for one part of a JSON file, whatever its layout."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def recorded(book: Path) -> dict[str, str]:
+    """What the record says; an absent or damaged one says nothing, so everything there is kept."""
+    try:
+        files = json.loads((Path(book) / RECORD).read_text(encoding="utf-8"))["files"]
+        return {str(k): str(v) for k, v in files.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def note(book: Path, entries: dict[str, str]) -> None:
+    """Add entries to the record. Failing to write it must not fail the work: the next run only keeps one file more."""
+    with contextlib.suppress(OSError):
+        swap_in(Path(book) / RECORD, (json.dumps({"by": "code-animation-video", "files": {**recorded(book), **entries}},
+                                                 ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+
+
+def name_in(book: Path, path: Path) -> str:
+    here = path.parent.resolve() / path.name
+    try:
+        return Path(os.path.relpath(here, Path(book).resolve())).as_posix()
+    except ValueError:  # another drive on Windows
+        return here.as_posix()
+
+
+def there(path: Path) -> bool:
+    """A file or a link has this name (a link to nowhere too: writing to it would make a file somewhere else)."""
+    return path.is_file() or path.is_symlink()
+
+
+def guarded(path: Path) -> bool:
+    """A link, or a file somebody made read-only: never changed where it is."""
+    return path.is_symlink() or path.is_file() and not path.stat().st_mode & stat.S_IWUSR
+
+
+def untouched(path: Path, book: Path | None = None) -> bool:
+    """True when the file is there and is exactly what a script here made last time."""
+    path = Path(path)
+    book = book or path.parent
+    if guarded(path) or not path.is_file():
+        return False
+    return recorded(book).get(name_in(book, path)) == digest(path)
+
+
+def remember(*paths: Path, book: Path | None = None) -> None:
+    for path in map(Path, paths):
+        if path.is_file():
+            note(book or path.parent, {name_in(book or path.parent, path): digest(path)})
+
+
+def is_kept(path: Path, root: Path) -> bool:
+    """A copy that was put aside. It is never material: not a frame, a font, a script of the film or a take."""
+    inside = Path(path).relative_to(root).parts
+    return bool(KEPT_NAME.search(inside[-1])) or "_prev" in inside[:-1] or inside[0] == ".hyperframes"
+
+
+def material(found, root: Path) -> list[Path]:
+    """What a search found, sorted, without the copies that were put aside and without hidden files."""
+    return sorted(p for p in found if not p.name.startswith(".") and not is_kept(p, root))
+
+
+def pages(project: Path) -> Path:
+    """Where edited HTML of a HyperFrames project is kept: beside the original it could be mounted, themed or linted."""
+    return Path(project) / ".hyperframes" / "kept"
+
+
+def spare_name(path: Path, shelf: bool = False, into: Path | None = None) -> Path:
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    while True:
+        when = stamp if n == 1 else f"{stamp}-{n}"
+        if into:
+            spare = into / when / name_in(into.parent.parent, path)
+        elif shelf:
+            spare = path.parent / "_prev" / when / path.name
+        else:
+            tail, stem = f".before-{when}{path.suffix}", path.stem
+            while len((stem + tail).encode("utf-8")) > LONGEST:
+                stem = stem[:-1]
+            spare = path.with_name(stem + tail)
+        if not there(spare) and not spare.exists():
+            return spare
+        n += 1
+
+
+def size(path: Path) -> str:
+    n = path.stat().st_size
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
+
+
+def move_link(link: Path, spare: Path) -> Path:
+    """A link moved into another folder still has to lead to the same file."""
+    target = os.readlink(link)
+    if not os.path.isabs(target):
+        with contextlib.suppress(ValueError):       # another drive on Windows: the full path then
+            target = os.path.relpath(link.parent.resolve() / target, spare.parent.resolve())
+    try:
+        os.symlink(target, spare)
+    except OSError:                                 # no right to make links here: keep it where it is, under the other name
+        spare = spare_name(link)
+        os.rename(link, spare)
+        return spare
+    os.unlink(link)
+    return spare
+
+
+def set_aside(path: Path, book: Path | None = None, shelf: bool = False, copy: bool = False, into: Path | None = None,
+              always: bool = False) -> Path | None:
+    """Keep a file that is not what a script made last time, and say so. None: there was nothing to keep. always: also one that is.
+    copy=True leaves the file where it is as well, for files that update() changes next (it moves a link or a read-only one itself)."""
+    path = Path(path)
+    ours = there(path) and untouched(path, book)
+    if not there(path) or ours and not always or copy and guarded(path):
+        return None
+    spare = spare_name(path, shelf, into)
+    spare.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if copy:
+            shutil.copyfile(path, spare)
+        elif path.is_symlink() and spare.parent != path.parent:
+            spare = move_link(path, spare)
+        else:
+            os.rename(path, spare)
+    except FileNotFoundError:            # another run of the same script moved it a moment ago
+        return None
+    why = "is the file that was read" if ours else "was edited, or was not made by this script"
+    print(f"note: {path.name} {why}; kept as {spare}" + ("" if spare.is_symlink() else f" ({size(spare)})"))
+    return spare
+
+
+def give_back(spare: Path | None, path: Path) -> None:
+    """The new file did not make it into its place: the one that had been moved for it goes back."""
+    if spare and there(spare) and not there(path):
+        with contextlib.suppress(OSError):
+            if spare.is_symlink() and spare.parent != path.parent:
+                move_link(spare, path)
+            else:
+                os.rename(spare, path)
+
+
+def keep_block(path: Path, key: str, old: list[str], new: list[str], book: Path, into: Path, more: bool = False) -> None:
+    """Before update() replaces blocks a script put into a file earlier (transitions, placed media, font faces): when somebody
+    changed the inside of one, the whole file is kept first. Changes outside the blocks stay where they are anyway; more=True:
+    this time something outside them is replaced as well."""
+    entry = lambda blocks: f"{key} #{value_digest(blocks)[:16]}"        # every block ever written: theme.py goes back to older ones
+    if more or old and old != new and entry(old) not in recorded(book):
+        set_aside(path, book, copy=True, into=into)
+    if new:
+        note(book, {entry(new): "made"})
+
+
+def swap_in(path: Path, data: bytes, first=None) -> None:
+    """The new contents under the old name, all or nothing. first(): what has to happen to the old file, once the new one is
+    written and nothing but a rename is left to go wrong; it returns where it put it, or None."""
+    fresh, spare = path.with_name(f".keep_edits.{os.getpid()}.new"), None
+    try:
+        fresh.write_bytes(data)
+        spare = first() if first else None
+        if path.is_file():
+            shutil.copymode(path, fresh)
+        os.replace(fresh, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            fresh.unlink()
+        give_back(spare, path)
+        raise
+
+
+def put(fresh: Path, path: Path, book: Path | None = None, shelf: bool = False) -> None:
+    """Move a finished file into its place."""
+    fresh, path, spare = Path(fresh), Path(path), None
+    if path.is_symlink() or path.is_file() and digest(path) != digest(fresh):
+        spare = set_aside(path, book, shelf)
+    try:
+        os.replace(fresh, path)
+    except BaseException:
+        give_back(spare, path)
+        raise
+    remember(path, book=book)
+
+
+def write_bytes(path: Path, data: bytes, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    differs = path.is_symlink() or path.is_file() and path.read_bytes() != data
+    swap_in(path, data, (lambda: set_aside(path, book, into=into, always=always)) if differs else None)
+    remember(path, book=book)
+
+
+def write_text(path: Path, text: str, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
+    write_bytes(path, text.encode("utf-8"), book, into, always)
+
+
+def update(path: Path, text: str, book: Path | None = None, into: Path | None = None) -> None:
+    """Write a file back after changing part of it. As made before: still as made. Edited before: still edited. A link or a
+    read-only file is moved away first; the file that takes its place counts as made here, for the original is still there."""
+    path, data = Path(path), text.encode("utf-8")
+    ours = untouched(path, book)
+    if guarded(path):
+        if not path.is_symlink() and path.read_bytes() == data:      # read-only and already right
+            return
+        ours = True
+        swap_in(path, data, lambda: set_aside(path, book, into=into))
+    else:
+        swap_in(path, data)
+    if ours:
+        remember(path, book=book)
+
+
+@contextlib.contextmanager
+def keeping(files, root: Path, store: Path):
+    """Around another program that may replace or delete some of these files: copies of all of them first, in store/<time>/,
+    and afterwards only the copies of those that are gone or different stay."""
+    root, copies = Path(root), {}
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    folder = Path(store) / stamp
+    while folder.exists():
+        n += 1
+        folder = Path(store) / f"{stamp}-{n}"
+    for f in map(Path, files):
+        if f.is_file():
+            copies[f] = folder / name_in(root, f)
+            copies[f].parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, copies[f])
+    try:
+        yield
+    finally:
+        lost = []
+        for f, kept in copies.items():
+            if f.is_file() and digest(f) == digest(kept):
+                kept.unlink()
+            else:
+                lost.append(f"{f.name} {size(kept)}")
+        for d in sorted({p for k in copies.values() for p in k.parents if folder in [p, *p.parents]}, key=lambda p: -len(p.parts)):
+            with contextlib.suppress(OSError):
+                d.rmdir()                # only when empty
+        with contextlib.suppress(OSError):
+            Path(store).rmdir()
+        if lost:
+            print(f"note: {len(lost)} earlier file(s) were replaced or cleared away ({', '.join(lost[:4])}{' ...' if len(lost) > 4 else ''}); "
+                  f"kept in {folder}")
+
+
+def running(pid: int) -> bool:
+    if os.name == "nt":                  # os.kill(pid, 0) is no question there; the day in clear_scratch() decides
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass
+    return True
+
+
+def clear_scratch(beside: Path, prefix: str = ".new-") -> None:
+    """What a killed run left half made in `beside`: only folders with scratch()'s own note, written for that very folder, whose
+    program is gone; from another computer (a synced folder), only after a day."""
+    for folder in Path(beside).glob(f"{prefix}*"):
+        with contextlib.suppress(OSError, ValueError, TypeError, KeyError):
+            note = json.loads((folder / OWNER).read_text(encoding="utf-8"))
+            if folder.is_symlink() or note["by"] != "keep_edits.scratch" or note["folder"] != str(folder.resolve()):
+                continue
+            here, old = note["host"] == platform.node(), time.time() - float(note["started"]) > DAY
+            if not running(int(note["pid"])) if here and os.name != "nt" else old:
+                shutil.rmtree(folder, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def scratch(beside: Path, prefix: str = ".new-"):
+    """A folder of this run's own in `beside`, on the same disk as the place its files will take; gone afterwards. One that a
+    killed run left there goes first."""
+    beside = Path(beside)
+    beside.mkdir(parents=True, exist_ok=True)
+    clear_scratch(beside, prefix)
+    folder = Path(tempfile.mkdtemp(prefix=prefix, dir=beside))
+    try:
+        (folder / OWNER).write_text(json.dumps({"by": "keep_edits.scratch", "folder": str(folder.resolve()), "pid": os.getpid(),
+                                                "host": platform.node(), "started": time.time()}), encoding="utf-8")
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def copy(source: Path, path: Path, book: Path | None = None, move: bool = False) -> Path:
+    """In place of cp and mv. `path` may be a folder. The same file under another name is refused: it would be read while written."""
+    source, path = Path(source), Path(path)
+    if path.is_dir():
+        path = path / source.name
+    if not source.is_file():
+        raise FileNotFoundError(2, "no such file", str(source))
+    if path.exists() and path.samefile(source):
+        raise shutil.SameFileError(f"{source} and {path} are the same file")
+    with scratch(path.parent) as desk:
+        fresh = desk / path.name
+        shutil.copyfile(source, fresh)
+        if fresh.stat().st_size != source.stat().st_size:
+            raise OSError(f"{path} came out shorter than {source}; run it again")
+        put(fresh, path, book)
+    if move:
+        source.unlink()
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("copy", "move"):
+        p = sub.add_parser(name)
+        p.add_argument("source", type=Path)
+        p.add_argument("path", type=Path)
+        p.add_argument("--book", type=Path, help="folder that holds the record, to keep a delivery folder clean (default: beside the new file)")
+    sub.add_parser("keep").add_argument("files", type=Path, nargs="+")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "keep":
+            for f in a.files:
+                set_aside(f)
+        else:
+            if a.book and not a.book.is_dir():
+                raise FileNotFoundError(2, "--book is not a folder", str(a.book))
+            print(copy(a.source, a.path, a.book, move=a.cmd == "move"))
+    except (OSError, shutil.SameFileError) as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KEEP_EDITS_PY_1A34F3BB9A
+
 # media-asset-kit/scripts/kie_suno.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KIE_SUNO_PY_F12DD61D71'
@@ -8931,6 +9416,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import shared_files  # noqa: E402
+import keep_edits  # noqa: E402
+import placing  # noqa: E402
 import tool_eval_gate  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
@@ -9296,13 +9783,14 @@ def cmd_poll(args: argparse.Namespace) -> int:
             except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as err:
                 raise SystemExit(f"NET_FAIL 下載中斷（{getattr(err, 'reason', err)}）；歌已經生成，網路恢復後重跑 poll 即可，不用重送")
             try:
-                dest.write_bytes(audio)
+                with placing.making(dest, paid=True) as new:
+                    new.write_bytes(audio)
             except OSError as err:
                 raise SystemExit(f"WRITE_FAIL 歌已經生成也下載了，但寫不進 {dest}（{err}）；確認資料夾可寫、空間夠，檔名太長時改短任務檔裡的 title，再重跑 poll，不用重送")
             task["files"].append(dest.name)
             print(f"SAVED {dest}", flush=True)
         print(LICENCE_NOTE, flush=True)
-    task_file.write_text(json.dumps(task, ensure_ascii=False, indent=1), encoding="utf-8")
+    keep_edits.update(task_file, json.dumps(task, ensure_ascii=False, indent=1))
     return 0 if state == "success" else 1
 
 
@@ -9383,7 +9871,8 @@ cannot do. Takes the same shot spec as upstream's h3_shot.py (one spec.json per 
   kie_video.py submit <spec.json ...> --out <dir> --yes [--tool-evaluation <TOOL_EVALUATION.md>]
                                                           upload, then create one task per shot (charged)
   kie_video.py poll --out <dir> [--timeout 3600]          needs the key; checks every 20 s until each task ends or
-                                                          the timeout, downloads <dir>/<shot>.mp4, exit 1 when
+                                                          the timeout, downloads <dir>/<shot>.mp4 (an earlier one
+                                                          always stays as <shot>.before-<time>.mp4), exit 1 when
                                                           some are still running (run poll again later)
 
 --yes guards only the step that spends money: submit. Nothing is uploaded and nothing is charged unless submit gets
@@ -9425,6 +9914,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import kie_suno  # noqa: E402  (key location and the JSON caller, shared with the Suno route)
 import shared_files  # noqa: E402
+import placing  # noqa: E402
 import tool_eval_gate  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
@@ -9758,8 +10248,8 @@ def cmd_poll(args) -> int:
             if state == "success":
                 url = json.loads(d["resultJson"])["resultUrls"][0]
                 req = urllib.request.Request(url, headers={"User-Agent": UA})
-                with urllib.request.urlopen(req, timeout=300) as resp:
-                    (out / f"{shot}.mp4").write_bytes(resp.read())
+                with urllib.request.urlopen(req, timeout=300) as resp, placing.making(out / f"{shot}.mp4", paid=True) as new:
+                    new.write_bytes(resp.read())
                 tasks[shot]["file"] = f"{shot}.mp4"
             print(shot, state, d.get("creditsConsumed"), d.get("failMsg") or "", flush=True)
             pending.discard(shot)
@@ -9832,6 +10322,11 @@ import os
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import placing  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 LABEL_PX = 16
 
@@ -9922,8 +10417,8 @@ def main(argv: list[str] | None = None) -> int:
     sheet = Image.new("RGB", (cols * a.width, rows * h), (30, 30, 30))
     for i, t in enumerate(tiles):
         sheet.paste(t, ((i % cols) * a.width, (i // cols) * h))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(out, quality=85)
+    with placing.making(out) as new:   # a sheet with notes drawn on it is kept in _prev/
+        sheet.save(new, quality=85)
     print(f"總覽 {out}（{len(tiles)} 張）")
     return 0
 
@@ -9968,6 +10463,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
 import shared_files  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
@@ -10250,12 +10746,13 @@ def head(url: str, agent: str, *, allowed: set[str] | None = None, timeout: floa
 
 def fetch(url: str, dest: Path, agent: str, *, allowed: set[str], max_bytes: int, expect_bytes: int | None = None,
           expect_sha256: str | None = None, expect_secs: float | None = None, slack: float = 0.5, check=None,
-          timeout: float = 120) -> tuple[int, str]:
+          timeout: float = 120, book: Path | None = None) -> tuple[int, str]:
     """Download to a temp file beside dest, refuse redirects outside `allowed`, stop past max_bytes, compare the
     size with the server's Content-Length (a connection closed early looks like the end of the file) and with
     expect_bytes, the content with expect_sha256; when the server names no size, the seconds really in the file with
-    expect_secs (less `slack` or 5 %). Then run check(tmp_path) -> error text or None and move it in place.
-    Returns (size, sha256)."""
+    expect_secs (less `slack` or 5 %). Then run check(tmp_path) -> error text or None and move it in place: a file there
+    that this toolkit did not store as it is now (trimmed, retuned) is kept in _prev/<time>/ of its folder.
+    `book`: the library's folder, which holds the record. Returns (size, sha256)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".dl-", suffix=dest.suffix)
     out = os.fdopen(fd, "wb")
@@ -10295,7 +10792,7 @@ def fetch(url: str, dest: Path, agent: str, *, allowed: set[str], max_bytes: int
             why = check(Path(tmp))
             if why:
                 raise LibError(why)
-        os.replace(tmp, dest)
+        _place(Path(tmp), dest, book)
         return size, h.hexdigest()
     finally:
         if not out.closed:
@@ -10592,15 +11089,28 @@ def imports_dir(manifest: Path, kind: str) -> Path:
     return base / kind
 
 
-def _copy(src: Path, dest: Path) -> None:
-    """Under a name of its own first: two runs restoring the same file must not take each other's half copy."""
+def _place(new: Path, dest: Path, book: Path | None) -> None:
+    """A whole new file into a library. The one there is only replaced when it is as this toolkit stored it (book holds the
+    record) or the very same; a changed one goes to _prev/<time>/ of its folder. The shared folder on the synced drive has no
+    record (book None): file names there carry the content's hash, so one that differs was changed."""
+    if book:
+        keep_edits.put(new, dest, book, shelf=True)
+        return
+    if dest.is_symlink() or dest.is_file() and sha256_file(dest) != sha256_file(new):
+        keep_edits.set_aside(dest, shelf=True)
+    os.replace(new, dest)
+
+
+def _copy(src: Path, dest: Path, book: Path | None = None) -> None:
+    """Under a name of its own first: two runs restoring the same file must not take each other's half copy. A changed file
+    that is there is kept, as in fetch()."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".imp-", suffix=dest.suffix)
     os.close(fd)
     try:
         shutil.copyfile(src, tmp)
         os.chmod(tmp, 0o644)
-        os.replace(tmp, dest)
+        _place(Path(tmp), dest, book)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
@@ -10617,17 +11127,18 @@ def clean_temps(folder: Path) -> None:
 def import_copy(src: Path, rel: str, *, kind: str, manifest: Path, lib_root: Path) -> None:
     """Copy an imported file to the shared imports folder and to this machine's library folder."""
     _copy(src, imports_dir(manifest, kind) / rel)
-    _copy(src, lib_root / rel)
+    _copy(src, lib_root / rel, lib_root)
 
 
-def import_restore(rel: str, *, kind: str, manifest: Path, dest: Path, sha256: str | None = None) -> int:
+def import_restore(rel: str, *, kind: str, manifest: Path, dest: Path, sha256: str | None = None,
+                   book: Path | None = None) -> int:
     """Copy an imported file from the shared imports folder to this machine (sync for imports). Returns its size."""
     shared = imports_dir(manifest, kind) / rel
     if not shared.exists():
         raise LibError(f"匯入檔不在 {imports_dir(manifest, kind)}（雲端硬碟可能還沒同步完）：{rel}")
     if sha256 and sha256_file(shared) != sha256:
         raise LibError(f"雲端硬碟上的匯入檔和清單記的 sha256 不同：{rel}")
-    _copy(shared, dest)
+    _copy(shared, dest, book)
     return dest.stat().st_size
 
 
@@ -10715,7 +11226,10 @@ SKILL_VERSION = "0.1.0"
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
 import shared_files  # noqa: E402
+import placing  # noqa: E402
+from placing import pending_path  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 STATE_FILE = "install-state.json"
 SFX_REPO = "https://github.com/mathruffian-dot/shanshiba-workflow-32gvram-64gram.git"
@@ -11195,21 +11709,12 @@ def keep_previous(dst: Path) -> Path | None:
         if not old.exists():
             break
         n += 1
-    os.replace(dst, old)
+    if dst.is_symlink():
+        keep_edits.move_link(dst, old)   # in _prev/ it still leads to its file, which stays as it is
+    else:
+        os.replace(dst, old)
     print(f"原本的 {dst.name} 移到 {old}", flush=True)
     return old
-
-
-@contextlib.contextmanager
-def pending_path(dst: Path):
-    """Where a new render goes before it replaces dst: the same name inside a throwaway folder beside it. The file
-    must not exist (mflux never overwrites, it writes <name>_1 beside an existing file, and the old file would then
-    pass for the new one), and whatever a failed run leaves goes with the folder, out of reach of *.png globs."""
-    folder = Path(tempfile.mkdtemp(prefix=".new-", dir=dst.parent))
-    try:
-        yield folder / dst.name
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
 
 
 def begin_smoke(home: Path, component: str, sample: Path) -> None:
@@ -12187,7 +12692,8 @@ def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: 
     bad = 0
     for i, (shot, light) in enumerate(LORA_SHOTS[:n], start=1):
         png, txt = dst / f"{i:02d}.png", dst / f"{i:02d}.txt"
-        if not png.exists():
+        drawn = png.exists()
+        if not drawn:
             prompt = (f"Photorealistic photo of the same person as in the reference image: {desc}. {shot}, {light}. "
                       "Keep the face, age, hairstyle and clothing exactly as in the reference. Natural skin texture, "
                       "real camera photo. Exactly one person. No text, no logos, no watermark.")
@@ -12204,7 +12710,11 @@ def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: 
                 bad += 1
                 print(f"[dataset] {png.name} 沒畫出來", flush=True)
                 continue
-        txt.write_text(f"{trigger}, {desc}, {shot}, {light}", encoding="utf-8")
+        caption = f"{trigger}, {desc}, {shot}, {light}"
+        if drawn and keep_edits.there(txt) and not keep_edits.untouched(txt) and txt.is_file() and txt.read_text(encoding="utf-8") != caption:
+            print(f"[dataset] {png}（{txt.name} 不是上次寫的那樣，照你的留著；要換回自動寫的就刪掉它再跑）", flush=True)
+            continue
+        keep_edits.write_text(txt, caption)
         print(f"[dataset] {png}", flush=True)
     print(f"[dataset] {n - bad}/{n} 張；訓練前逐張看，刪掉臉不像、多手多腳、有字的圖（png 和同名 txt 一起刪）。")
     return 0 if bad < n else 1
@@ -12239,7 +12749,7 @@ def lora_train(home: Path, *, dataset: str, name: str, out: str, steps: int = 10
                    "prompts": ["a portrait photo"], "seed": 42, "guidance_scale": 4, "sample_steps": 20}}]},
         "meta": {"name": "[name]", "version": "1.0"}}
     cfg_path = work / f"{name}.json"
-    cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    keep_edits.write_text(cfg_path, json.dumps(cfg, ensure_ascii=False, indent=1))
     print(f"角色 LoRA 訓練：{len(pairs)} 張、{res}px、rank {rank}、{steps} 步（這台約每步 4 秒）；設定 {cfg_path}", flush=True)
     t0 = time.time()
     code = subprocess.call([str(root / ".venv" / "bin" / "python"), "run.py", str(cfg_path)], cwd=root,
@@ -12248,7 +12758,8 @@ def lora_train(home: Path, *, dataset: str, name: str, out: str, steps: int = 10
     if code != 0 or not final.exists():
         print(f"STOP：訓練失敗（exit {code}）；看上面的訊息。")
         return code or 1
-    shutil.copyfile(final, work / f"{name}.safetensors")
+    with placing.making(work / f"{name}.safetensors") as new:
+        shutil.copyfile(final, new)
     print(f"[ok] {work / f'{name}.safetensors'}  {time.time() - t0:.0f}s  （{AITK_LICENSE}）")
     return 0
 
@@ -12524,18 +13035,19 @@ def cmd_stems(args: argparse.Namespace) -> int:
         return 1
     src = Path(args.input).expanduser().resolve()
     out = Path(args.out).expanduser().resolve() if args.out else src.parent / f"{src.stem}_stems"
-    cmd = [exe, src, "--model_filename", SEP_MODEL, "--model_file_dir", model_dir,
-           "--output_dir", out, "--output_format", args.format.upper()]
+    cmd = [exe, src, "--model_filename", SEP_MODEL, "--model_file_dir", model_dir, "--output_format", args.format.upper()]
     if args.single:
         cmd += ["--single_stem", args.single]
     if args.fast:
         # 2 overlapping passes instead of 8: ~4x faster; on a 15 s test the stems stayed ~35 dB SDR from the default
         cmd += ["--mdxc_overlap", "2"]
     t = time.time()
-    done = subprocess.run([str(c) for c in cmd])
-    if done.returncode != 0:
-        return done.returncode
-    files = sorted(p for p in out.iterdir() if p.is_file())
+    with pending_path(out / "stems") as made:   # stems worked on since are kept in _prev/; a failed run changes nothing
+        made.mkdir()
+        done = subprocess.run([str(c) for c in [*cmd, "--output_dir", made]])
+        if done.returncode != 0:
+            return done.returncode
+        files = placing.put_all(made, out)
     print(f"完成（{time.time() - t:.0f} 秒；輸出固定 44.1kHz，混進 48kHz 影片時再轉）：")
     for f in files:
         print(f"  {f}")
@@ -12561,7 +13073,7 @@ def tts(home: Path, *, text: str | None = None, ref_audio: str | None = None, re
         cmd += ["--jobs", Path(jobs).expanduser().resolve()]
     else:
         cmd += ["--text", text, "--ref-audio", Path(ref_audio).expanduser().resolve(), "--ref-text", ref_text,
-                "--out", Path(out).expanduser().resolve(), "--seeds", str(seeds)]
+                "--out", placing.place_of(out), "--seeds", str(seeds)]
     return subprocess.run([str(c) for c in cmd], env=env).returncode
 
 
@@ -12572,7 +13084,7 @@ def ming(home: Path, *, text: str, out: str, voice: str | None = None, ref_audio
     if not (py.exists() and (root / "model" / "model.safetensors").exists()):
         print("Ming 還沒裝：media_kit.py install ming（只限 Apple Silicon Mac）")
         return 1
-    cmd = [py, HERE / "ming_tts.py", "--home", root, "--text", text, "--out", Path(out).expanduser().resolve()]
+    cmd = [py, HERE / "ming_tts.py", "--home", root, "--text", text, "--out", placing.place_of(out)]
     if voice:
         cmd += ["--voice", voice]
     if instruct:
@@ -12606,7 +13118,7 @@ def drama3(home: Path, *, text: str, out: str, ref_audio: str | None = None, ref
     if ace_health():
         print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
         return 1
-    cmd = [py, HERE / "drama3_tts.py", "--home", root, "--text", text, "--out", Path(out).expanduser().resolve()]
+    cmd = [py, HERE / "drama3_tts.py", "--home", root, "--text", text, "--out", placing.place_of(out)]
     if ref_audio:
         cmd += ["--ref-audio", Path(ref_audio).expanduser().resolve(), "--ref-text", ref_text or ""]
     # Everything is on disk: stay offline so a confidential line never needs the network.
@@ -12680,7 +13192,7 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
         if not text.strip():   # blank (spaces, a full-width space, a line break): nothing to say
             print("STOP：--text 是空白，沒有要念的句子。")
             return 2
-        dst = Path(out).expanduser().resolve()
+        dst = placing.place_of(out)
         if dst.suffix.lower() != ".wav":   # the runner writes WAV only; never touch a same-named .wav behind the caller's back
             print(f"STOP：--out 要是 .wav（Breeze TTS 2 只寫 WAV）：{dst.name}")
             return 2
@@ -12869,7 +13381,7 @@ def music3_run(home: Path, *, caption: str, lyrics: str, secs: float, seeds: lis
     """Render one Music 3 take per seed (model loaded once); returns the TAKE records."""
     out.mkdir(parents=True, exist_ok=True)
     lyrics_file = out / f"{name}_lyrics.txt"
-    lyrics_file.write_text(lyrics, encoding="utf-8")
+    keep_edits.write_text(lyrics_file, lyrics)
     cmd = [venv_python(home / "mlx-audio" / "venv"), HERE / "music3_song.py", "--home", home / "music3",
            "--caption", caption, "--lyrics-file", lyrics_file, "--secs", str(secs),
            "--seeds", *[str(s) for s in seeds], "--steps", str(steps), "--out-dir", out, "--name", name]
@@ -12935,12 +13447,15 @@ def score(home: Path, *, style: str, secs: float, out: str, name: str = "bed", s
         if check:
             sep = outdir / f"{name}_s{t['seed']}_stems"
             exe = venv_bin(home / "separator" / "venv", "audio-separator")
-            # --mdxc_overlap 2: about 4x faster; enough to rank takes (it is not the delivered audio)
-            subprocess.run([str(c) for c in [exe, t["file"], "--model_filename", SEP_MODEL, "--model_file_dir",
-                            home / "separator" / "models", "--output_dir", sep, "--output_format", "WAV",
-                            "--mdxc_overlap", "2"]], capture_output=True)
-            voc = next(iter(sep.glob("*Vocals*.wav")), None)
-            inst = next(iter(sep.glob("*Instrumental*.wav")), None)
+            with pending_path(sep) as made:   # only this take's stems are measured, never what an earlier run left there
+                made.mkdir()
+                # --mdxc_overlap 2: about 4x faster; enough to rank takes (it is not the delivered audio)
+                subprocess.run([str(c) for c in [exe, t["file"], "--model_filename", SEP_MODEL, "--model_file_dir",
+                                home / "separator" / "models", "--output_dir", made, "--output_format", "WAV",
+                                "--mdxc_overlap", "2"]], capture_output=True)
+                split = placing.put_all(made, sep)
+            voc = next((f for f in split if "Vocals" in f.name), None)
+            inst = next((f for f in split if "Instrumental" in f.name), None)
             v, i = (mean_db(voc), mean_db(inst)) if voc and inst else (None, None)
             resid = round(10 ** ((v - i) / 20), 3) if v is not None and i is not None else None
         rank = (resid if resid is not None else 0.5) + (1.0 if dur < secs * 0.6 else 0.0) + (0.03 if dur < secs else 0.0)
@@ -12953,8 +13468,7 @@ def score(home: Path, *, style: str, secs: float, out: str, name: str = "bed", s
             "obligations": MUSIC3_OBLIGATIONS, "style": style, "caption": caption, "lyrics": SCORE_LYRICS,
             "need_seconds": secs, "ceiling_seconds": ceiling, "takes": ranked, "pick": ranked[0]["file"] if ranked else None,
             "made_at": dt.datetime.now().isoformat(timespec="seconds")}
-    outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / f"{name}_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    keep_edits.write_text(outdir / f"{name}_meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
     if not ranked:
         return 1
     best = ranked[0]
@@ -13015,7 +13529,7 @@ def ace_song(home: Path, *, lyrics: str, style: str, secs: float, out: str, name
                 continue
             a = results[0]
             dst = outdir / f"{name}_s{s}.wav"
-            with urllib.request.urlopen(ace_url(a["file"]), timeout=600) as r, open(dst, "wb") as f:
+            with placing.making(dst) as new, urllib.request.urlopen(ace_url(a["file"]), timeout=600) as r, open(new, "wb") as f:
                 shutil.copyfileobj(r, f)
             took = round(time.time() - t0, 1)
             takes.append({"seed": s, "ok": True, "file": str(dst), "seconds": took, "metas": a.get("metas"),
@@ -13031,7 +13545,7 @@ def ace_song(home: Path, *, lyrics: str, style: str, secs: float, out: str, name
             "secs": secs, "bpm": bpm, "key": key, "time_signature": time_signature, "language": language,
             "steps": steps, "takes": takes, "new_downloads": new,
             "made_at": dt.datetime.now().isoformat(timespec="seconds")}
-    (outdir / f"{name}_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    keep_edits.write_text(outdir / f"{name}_meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
     return rc
 
 
@@ -13094,12 +13608,13 @@ def yue2_song(home: Path, *, lyrics: str, style: str, secs: float = 150, out: st
             takes.append({"seed": s, "ok": False, "log": str(log)})
             continue
         dst = outdir / f"{name}_s{s}.flac"
-        shutil.move(str(audio), dst)
+        with placing.making(dst) as new:
+            shutil.move(str(audio), new)
         result = json.loads((run_dir / "result.json").read_text(encoding="utf-8")) if (run_dir / "result.json").exists() else {}
         plan = json.loads((run_dir / "plan.json").read_text(encoding="utf-8")) if (run_dir / "plan.json").exists() else {}
         abc = plan.get("abc") or (plan.get("request") or {}).get("abc")
         if isinstance(abc, str) and abc.strip():
-            dst.with_suffix(".abc").write_text(abc, encoding="utf-8")
+            keep_edits.write_text(dst.with_suffix(".abc"), abc)
         took = round(time.time() - t0, 1)
         secs_out = round(result.get("audio_seconds") or 0, 2) or None
         takes.append({"seed": s, "ok": True, "file": str(dst), "seconds": took, "audio_seconds": secs_out,
@@ -13110,8 +13625,7 @@ def yue2_song(home: Path, *, lyrics: str, style: str, secs: float = 150, out: st
             "code_commit": git_head(root / "code"), "license": YUE2_LICENSE, "style": style, "lyrics": lyrics,
             "ceiling_seconds": secs, "mode": mode, "takes": takes,
             "made_at": dt.datetime.now().isoformat(timespec="seconds")}
-    outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / f"{name}_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    keep_edits.write_text(outdir / f"{name}_meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
     if any(t["ok"] for t in takes):
         print("提醒：YuE2 " + YUE2_LICENSE)
     return rc
@@ -13206,8 +13720,7 @@ def edit(home: Path, *, images: list[str], prompt: str, out: str, fast: bool = F
             print("讀不到輸入圖的尺寸；請加 --width 與 --height。")
             return 2
         width, height = fit_size(*size)
-    dst = Path(out).expanduser().resolve()
-    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst = placing.place_of(out)
     with pending_path(dst) as new:
         cmd = [exe, "--model", model, "--base-model", QWEN_EDIT_BASE, "--image-paths", *srcs, "--prompt", prompt,
                "--width", str(width), "--height", str(height), "--output", new,
@@ -13251,8 +13764,7 @@ def image(home: Path, *, prompt: str, out: str, width: int = 1024, height: int =
         print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
         return 1
     width, height = max(256, width // 16 * 16), max(256, height // 16 * 16)
-    dst = Path(out).expanduser().resolve()
-    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst = placing.place_of(out)
     with pending_path(dst) as new:
         cmd = [exe, "--model", model, "--base-model", QWEN_IMAGE_BASE, "-q", "8", "--prompt", prompt,
                "--width", str(width), "--height", str(height), "--steps", str(steps or QWEN_IMAGE_STEPS),
@@ -13290,9 +13802,12 @@ def upscale(home: Path, *, src: str, out: str, shot: str, width: int = 1920, hei
     if ace_health():
         print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
         return 1
-    srcp, dst = Path(src).expanduser().resolve(), Path(out).expanduser().resolve()
+    srcp, dst = Path(src).expanduser().resolve(), placing.place_of(out)
     if not srcp.is_file():
         print(f"找不到輸入影片：{srcp}")
+        return 2
+    if dst.exists() and dst.samefile(srcp):
+        print(f"STOP：--out 和輸入是同一個檔（{srcp.name}）；放大後另取一個檔名。")
         return 2
     probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                             "-of", "csv=p=0", str(srcp)], capture_output=True, text=True).stdout.strip()
@@ -13303,10 +13818,8 @@ def upscale(home: Path, *, src: str, out: str, shot: str, width: int = 1920, hei
         return 2
     has_audio = bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
                                      "-of", "csv=p=0", str(srcp)], capture_output=True, text=True).stdout.strip())
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="upscale_", dir=str(dst.parent)))
     t0 = time.time()
-    try:
+    with keep_edits.scratch(dst.parent, "upscale_") as work:
         if shot in UPSCALE_NEAR:
             big = work / "vt.mov"
             done = subprocess.run([str(vt_bin(home)), str(srcp), str(big), "4"], capture_output=True, text=True)
@@ -13338,10 +13851,9 @@ def upscale(home: Path, *, src: str, out: str, shot: str, width: int = 1920, hei
                 return 1
             engine = f"FlashVSR+ turbo 2x（vpipe，{w}x{h}→{tw}x{th}）"
         maps = ["-map", "0:v:0"] + (["-map", "1:a:0", "-c:a", "copy"] if has_audio else [])
-        step(["ffmpeg", "-v", "error", "-y", "-i", big, "-i", srcp, *maps, "-vf", f"scale={width}:{height}:flags=lanczos",
-              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-movflags", "+faststart", dst])
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+        with placing.making(dst) as new:   # an upscaled clip cut or graded since is kept in _prev/
+            step(["ffmpeg", "-v", "error", "-y", "-i", big, "-i", srcp, *maps, "-vf", f"scale={width}:{height}:flags=lanczos",
+                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-movflags", "+faststart", new])
     print(f"[ok] {dst}  {engine} → {width}x{height}  {time.time() - t0:.0f}s")
     return 0
 
@@ -13627,6 +14139,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 from breezyvoice_tts import spell_int  # noqa: E402  (stdlib-only at import time)
 import pron_rules  # noqa: E402  (stdlib only)
+import placing  # noqa: E402  (stdlib only)
 sys.dont_write_bytecode = _bytecode
 
 _converter = None
@@ -13700,8 +14213,8 @@ def main(argv: list[str] | None = None) -> int:
         print("STOP：Ming 沒有產生聲音", file=sys.stderr)
         return 1
     audio = np.concatenate(pieces)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(str(args.out), audio, rate)
+    with placing.making(args.out) as new:   # a take trimmed or mended since is kept in _prev/
+        sf.write(str(new), audio, rate)
     print(f"[ok] {args.out.name} {len(audio) / rate:.2f}s audio, load {loaded:.1f}s, "
           f"total {time.time() - started:.1f}s")
     return 0
@@ -13747,8 +14260,8 @@ With --yes, run / regen also need the project's TOOL_EVALUATION.md (found above 
 fallback (tool_eval_gate.py); otherwise they stop with exit 6 before anything is sent.
 
 Paid clips are never lost (2026-12-26): a second send into the same --out first copies the clip it will replace,
-its meta.json and prompt.txt to <out>/_prev/<time>/; a refused send puts the folder back as it was; a download
-never replaces a clip that is not kept there. Once a task exists, its task_id is printed and a query or download
+its meta.json and prompt.txt to <out>/_prev/<time>/; a refused send puts the folder back as it was. When the new
+clip arrives, the old one stays beside it as clip.before-<time>.mp4 (its record and prompt in _prev/<time>/). Once a task exists, its task_id is printed and a query or download
 that goes wrong (dropped connection, HTTP 408 / 429 / 5xx, a file that is not a whole MP4, an expired address, a
 full disk) ends with exit 5, never with "done". MiniMax answers queries for the last 7 days only.
 Pricing alone never touches the prompt.txt of a clip that was already sent: it writes prompt.next.txt.
@@ -13785,6 +14298,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import placing  # noqa: E402
 import shared_files  # noqa: E402
 import tool_eval_gate  # noqa: E402
 sys.dont_write_bytecode = _bytecode
@@ -14411,11 +14925,12 @@ def drop_kept(kept: Path) -> None:
         kept.parent.rmdir()   # only when empty
 
 
-def keep_replaced(dest: Path, new: Path) -> None:
-    """Before `new` takes the place of `dest`: the old clip goes to _prev/, unless it is the same or already there."""
-    if dest.exists() and not any(filecmp.cmp(dest, other, shallow=False)
-                                 for other in [new, *(dest.parent / "_prev").glob(f"*/{dest.name}")]):
-        print(f"資料夾裡原有的 {dest.name} 先複製到 {keep(dest.parent, (dest.name,))}")
+def drop_same_copies(clip: Path, name: str) -> None:
+    """The send before this put a copy of the clip into _prev/<time>/ with its record and prompt. Now that the clip itself
+    stays beside the new one, a copy with the very same bytes only takes up room."""
+    for copy in (clip.parent / "_prev").glob(f"*/{name}"):
+        if not copy.is_symlink() and copy.is_file() and clip.is_file() and filecmp.cmp(copy, clip, shallow=False):
+            copy.unlink()
 
 
 def download(url: str, dest: Path) -> None:
@@ -14438,8 +14953,15 @@ def download(url: str, dest: Path) -> None:
                 aside, n = dest.with_name(f"{dest.stem}.unchecked-{n}{dest.suffix}"), n + 1
             tmp.replace(aside)
             raise BadDownload(f"收到的檔案不是完整的 MP4，另存成 {aside} 供查看")
-        keep_replaced(dest, tmp)
-        tmp.replace(dest)
+        old = placing.keep_paid(dest, tmp)   # the clip it replaces always stays: <name>.before-<time>.mp4
+        try:
+            tmp.replace(dest)
+        except BaseException:
+            if old and not dest.exists():
+                os.rename(old, dest)
+            raise
+        if old:
+            drop_same_copies(old, dest.name)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -15402,6 +15924,11 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import placing  # noqa: E402  (stdlib only)
+sys.dont_write_bytecode = _bytecode
+
 for _stream in (sys.stdout, sys.stderr):
     try:
         _stream.reconfigure(encoding="utf-8", errors="replace")
@@ -15439,7 +15966,8 @@ def main(argv: list[str] | None = None) -> int:
                                               steps=args.steps, seed=seed)))
             audio = np.asarray(result.audio, dtype=np.float32)
             dst = args.out_dir / f"{args.name}_s{seed}.wav"
-            sf.write(str(dst), audio, result.sample_rate)
+            with placing.making(dst) as new:
+                sf.write(str(new), audio, result.sample_rate)
             print("TAKE " + json.dumps({
                 "seed": seed, "ok": True, "file": str(dst), "seconds": round(time.time() - t0, 1),
                 "audio_seconds": round(result.samples / result.sample_rate, 2),
@@ -16938,6 +17466,119 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC_LIBRARY_PY_11C1292DE4
 
+# media-asset-kit/scripts/placing.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/placing.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/placing.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_PLACING_PY_1BB961A779'
+"""How finished songs, stems, clips, pictures and reports get to their place (media-asset-kit).
+
+These are big and every rerun makes them again, so an earlier one stays only when it is not exactly what these scripts made
+last time: cut or graded since, somebody else's, a link, read-only, or from before there was a record. It then goes to
+_prev/<time>/ beside it and its size is printed (keep_edits.py decides; the record is .generated.json in the same folder).
+A new file is written in a hidden folder beside its place and moved in when it is whole, so a run that fails or is stopped
+leaves the old one. Standard library only: it also runs inside the MLX, Ming and H3 environments.
+"""
+from __future__ import annotations
+
+import contextlib
+import filecmp
+import os
+from pathlib import Path
+
+import keep_edits
+
+
+def place_of(path) -> Path:
+    """Absolute, with the folder resolved and the name as given: resolving a name that is a link would lead to the file
+    behind it, and that one would be replaced."""
+    path = Path(path).expanduser()
+    return path.parent.resolve() / path.name
+
+
+@contextlib.contextmanager
+def pending_path(dst: Path):
+    """Where a new render goes before it replaces dst: the same name inside a throwaway folder beside it. The file
+    must not exist (mflux never overwrites, it writes <name>_1 beside an existing file, and the old file would then
+    pass for the new one), and whatever a failed run leaves goes with the folder, out of reach of *.png globs."""
+    with keep_edits.scratch(dst.parent) as folder:      # .new-…, marked as ours; what a killed run left goes first
+        yield folder / dst.name
+
+
+def keep_paid(old: Path, new: Path) -> Path | None:
+    """Before `new`, which was paid for, takes the place of `old`: the old one always stays, changed since or not, as
+    <name>.before-<time> beside it (since 2026-12-29: money made it, and no rerun brings it back). None when
+    nothing is there or it holds the very same bytes."""
+    if not keep_edits.there(old) or not old.is_symlink() and filecmp.cmp(old, new, shallow=False):
+        return None
+    spare = keep_edits.spare_name(old)
+    os.rename(old, spare)
+    print(f"note: 付費做的舊檔 {old.name} 留成 {spare}" + ("（捷徑）" if spare.is_symlink() else f"（{keep_edits.size(spare)}）"), flush=True)
+    return spare
+
+
+@contextlib.contextmanager
+def making(dst: Path, paid: bool = False):
+    """`with making(dst) as new:` write `new`; it takes dst's place when the block ends without an error. paid: see keep_paid()."""
+    dst = Path(dst)
+    with pending_path(dst) as new:
+        yield new
+        if new.is_file() and paid:
+            keep_paid(dst, new)
+            os.replace(new, dst)
+        elif new.is_file() and dst.name.startswith("."):
+            os.replace(new, dst)      # a caller's temporary name (voice-reply): it moves the file on itself, so leave no record there
+        elif new.is_file():
+            keep_edits.put(new, dst, shelf=True)
+
+
+def put_all(made: Path, folder: Path) -> list[Path]:
+    """Move every file a tool wrote into `made` (its own empty folder) to `folder`; the places they took, sorted."""
+    folder.mkdir(parents=True, exist_ok=True)
+    out = []
+    for f in sorted(p for p in Path(made).iterdir() if p.is_file()):
+        keep_edits.put(f, folder / f.name, shelf=True)
+        out.append(folder / f.name)
+    return out
+
+
+def clear(folder: Path) -> None:
+    """Empty a tool's own work folder before it is filled again: what was made last time goes, and links (only the link;
+    the file it leads to stays); anything else moves to _prev/<time>/ in that folder."""
+    if not folder.is_dir():
+        return
+    for p in sorted(folder.iterdir()):
+        if p.is_symlink():
+            p.unlink()
+        elif p.is_dir():
+            if p.name != "_prev":
+                clear(p)
+                if not [f for f in p.iterdir() if f.name != keep_edits.RECORD]:      # nothing of somebody's is left in it
+                    (p / keep_edits.RECORD).unlink(missing_ok=True)
+                    p.rmdir()
+        elif p.name != keep_edits.RECORD and not keep_edits.set_aside(p, shelf=True):
+            p.unlink()
+
+
+@contextlib.contextmanager
+def written_by_a_tool(folder: Path, *patterns: str):
+    """Around a program that writes these files of `folder` itself: one that was not made this way last time stays in
+    _prev/<time>/ when it is replaced; a link is moved away first (and comes back when nothing took its place)."""
+    folder = Path(folder)
+
+    def found() -> list[Path]:
+        return [p for pattern in patterns for p in folder.glob(pattern) if keep_edits.there(p) and not keep_edits.is_kept(p, folder)]
+    links = [(p, os.readlink(p), keep_edits.set_aside(p, shelf=True)) for p in found() if p.is_symlink()]
+    before = {p: keep_edits.digest(p) for p in found()}
+    try:
+        with keep_edits.keeping([p for p in before if not keep_edits.untouched(p)], folder, folder / "_prev"):
+            yield
+    finally:
+        for p, target, spare in links:
+            if spare and not keep_edits.there(p):
+                os.symlink(target, p)
+                spare.unlink()
+        keep_edits.remember(*[p for p in found() if not p.is_symlink() and before.get(p) != keep_edits.digest(p)])
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_PLACING_PY_1BB961A779
+
 # media-asset-kit/scripts/pron_rules.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/pron_rules.json")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/pron_rules.json" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_PRON_RULES_JSON_28F787ED08'
@@ -18377,6 +19018,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
 import library_common as lc  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 SYNC_ROOT = HERE.parents[2]
@@ -18542,7 +19184,7 @@ def download(url: str, dest: Path, timeout: float = 60, secs: float | None = Non
     host the URL names)."""
     try:
         return lc.fetch(url, dest, AGENT, allowed=set(PREVIEW_HOSTS) | {lc.host_of(url)}, max_bytes=MAX_BYTES,
-                        expect_sha256=sha256, expect_secs=secs, check=mp3_check, timeout=timeout)
+                        expect_sha256=sha256, expect_secs=secs, check=mp3_check, timeout=timeout, book=dest.parent.parent)
     except ApiError:
         raise
     except lc.LibError as e:
@@ -18774,7 +19416,7 @@ def cmd_sync(a, home: Path) -> int:
         try:
             if item.get("import_id"):
                 size = lc.import_restore(item["file"], kind="sfx", manifest=manifest_path(a.manifest), dest=path,
-                                         sha256=item.get("sha256"))
+                                         sha256=item.get("sha256"), book=audio_root(home))
             else:
                 size, _ = download(item["preview_url"], path, secs=item.get("duration"), sha256=item.get("sha256"))
         except (lc.LibError, OSError, KeyError, TypeError) as e:   # one bad file, not the whole sync
@@ -18860,7 +19502,7 @@ def cmd_page(a, home: Path) -> int:
             ".r{display:flex;gap:1em;align-items:center;margin:.4em 0}audio{width:280px}</style>"
             f"<h1>常用音效庫（{len(items)} 個，CC0 為主；匯入的另標授權）</h1>" + "".join(rows) + "</html>")
     out = root / "index.html"
-    out.write_text(page, encoding="utf-8")
+    keep_edits.write_text(out, page)
     print(out)
     return EXIT_OK
 
@@ -19099,8 +19741,7 @@ def cmd_top(a, home: Path) -> int:
         lo = take[-1].get("num_downloads", "?")
         print(f"  收進來的下載量從 {take[0].get('num_downloads', '?')} 到 {lo} 次")
     listing = audio_root(home) / "top-plan.txt"
-    listing.parent.mkdir(parents=True, exist_ok=True)
-    listing.write_text("\n".join(f"{top_category(r)}｜{describe(r)}" for r in take) + "\n", encoding="utf-8")
+    keep_edits.write_text(listing, "\n".join(f"{top_category(r)}｜{describe(r)}" for r in take) + "\n")
     print(f"完整清單：{listing}")
     if not a.yes:
         print("確認後加 --yes。")
@@ -19691,6 +20332,7 @@ Exit 0 for -h/--help, 2 when not given exactly one job.json, 1 when the vcswap c
 from __future__ import annotations
 
 import difflib
+import glob
 import hashlib
 import json
 import os
@@ -19704,6 +20346,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import shared_files  # noqa: E402
+import placing  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 TURBO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
 
@@ -20042,7 +20685,8 @@ def pick_ming_takes(work, items, ref, ref_text, asr, simplify, duration, make_ta
         if not best[0]:
             raise SystemExit(f"STOP：[ming] {name}：8 次沒有一次念對「{text}」（最接近的是 {best[2].name}，聽成「{best[3]}」，"
                              f"{best[1]:.2f}）；上游會標 NEEDS_REVIEW。換參考音、在 swaps 裡用 tts 換個說法，或把那幾個候選移走再跑。")
-        shutil.copyfile(best[2], out / f"{name}.wav")
+        with placing.making(out / f"{name}.wav") as new:
+            shutil.copyfile(best[2], new)
         got[name] = out / f"{name}.wav"
     return got
 
@@ -20182,8 +20826,11 @@ def main() -> int:
                                lambda p: sf.info(str(p)).duration, ming_take)
 
     vc.ming = ming
+    job = Path(sys.argv[1]).resolve()
+    result = job.parent / str(json.loads(job.read_text(encoding="utf-8"))["out"])
     sys.argv = [str(tools / "vc_swap.py"), sys.argv[1]]
-    vc.main()
+    with placing.written_by_a_tool(result.parent, glob.escape(result.name)):   # upstream writes over the file `out` names
+        vc.main()
     return 0
 
 
@@ -20222,6 +20869,12 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
+import placing  # noqa: E402
+sys.dont_write_bytecode = _bytecode
+
 PEAK_LIMIT = 0.99   # linear; 20*log10(0.99) is about -0.09 dBFS
 
 
@@ -20248,7 +20901,7 @@ def stop(out: Path, report: dict, why: str, advice: str = "") -> None:
     saved = ""
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
-        rep.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        keep_edits.write_text(rep, json.dumps(report, ensure_ascii=False, indent=2))
         saved = f"; report: {rep}"
     except OSError:
         pass
@@ -20447,10 +21100,10 @@ def build(args, report: dict) -> None:
                f"{20 * np.log10(PEAK_LIMIT):.2f} dBFS (linear {PEAK_LIMIT})")
         stop(args.out, report, why, "; lower --unduck or --max-db")
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ar", rate, "-ac", 2, "-i", "-",
-         "-c:a", "pcm_f32le", args.out], data=bed.astype("<f4", copy=False).tobytes())
-    rep.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    with placing.making(args.out) as new:   # a bed worked on in an audio editor since is kept in _prev/
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ar", rate, "-ac", 2, "-i", "-",
+             "-c:a", "pcm_f32le", new], data=bed.astype("<f4", copy=False).tobytes())
+    keep_edits.write_text(rep, json.dumps(report, ensure_ascii=False, indent=2))
     lifted = [p for p in plan if p["gain_db"] > 0]
     print(f"bed: {args.out}  ({n / rate:.2f}s, peak {report['peak_dbfs']} dBFS)")
     print(f"speech vs pauses: {report['ducking_before_db']} dB -> {report['ducking_after_db']} dB; "
@@ -21108,6 +21761,12 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))   # last: a name upstream's tools use must stay upstream's
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402,F401  (the stand-ins take it from here)
+import placing  # noqa: E402,F401
+sys.dont_write_bytecode = _bytecode
+
 
 def home() -> Path:
     return Path(os.environ["MEDIA_KIT_HOME"])
@@ -21173,7 +21832,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _film_mac_common import free_comfy, say, scripts  # noqa: E402
+from _film_mac_common import free_comfy, keep_edits, placing, say, scripts  # noqa: E402
 
 sys.path.insert(0, str(scripts()))
 import shared_files  # noqa: E402
@@ -21201,11 +21860,11 @@ if m:
     tags = (tags[:m.start()] + tags[m.end():]).strip(" ,")
     say(f"風格標籤裡的「{m.group(1)} BPM」拿掉，改用 --bpm {bpm}（上游 ACE-Step 的寫法）")
 style = out / "ace_style.txt"
-style.write_text(tags + "\n", encoding="utf-8")
+keep_edits.write_text(style, tags + "\n")
 if a.model != "xl_turbo":
     say(f"這台只有 ACE-Step XL turbo（8 步）；上游要的 {a.model} 改用 turbo")
-(out / "config.json").write_text(json.dumps({**vars(a), "bpm": bpm, "model_used": "acestep-v15-xl-turbo (Apple Silicon, MLX)",
-                                              "style_used": str(style)}, ensure_ascii=False, indent=1), encoding="utf-8")
+keep_edits.write_text(out / "config.json", json.dumps({**vars(a), "bpm": bpm, "model_used": "acestep-v15-xl-turbo (Apple Silicon, MLX)",
+                                              "style_used": str(style)}, ensure_ascii=False, indent=1))
 todo = [s for s in seeds if not (out / f"{a.who}_s{s}.flac").exists()]
 free_comfy()
 say(f"ACE-Step：{a.who} 共 {len(seeds)} 版，要做 {len(todo)} 版（{a.secs:g} 秒、{bpm} BPM、{a.key}）")
@@ -21220,7 +21879,8 @@ try:
         if code or not wav.exists():
             sys.exit(f"STOP：ACE-Step seed {s} 失敗（media_kit.py song exit {code}）")
         flac = out / f"{a.who}_s{s}.flac"   # pick_song.py only looks at *.flac
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "flac", str(flac)], check=True)
+        with placing.making(flac) as new:   # a run stopped here must not leave half a take: the next one would skip it
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "flac", str(new)], check=True)
         wav.unlink()
 finally:
     subprocess.call([sys.executable, kit, "song-server", "stop"])
@@ -21391,7 +22051,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _film_mac_common import free_comfy, home, say, scripts, venv_python  # noqa: E402
+from _film_mac_common import free_comfy, home, placing, say, scripts, venv_python  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--caption"); ap.add_argument("--caption-file")
@@ -21408,24 +22068,22 @@ out.mkdir(parents=True, exist_ok=True)
 py = venv_python(home() / "mlx-audio" / "venv")
 if not py.exists() or not (home() / "music3" / "model").exists():
     sys.exit("STOP：這台還沒裝 Music 3：media_kit.py install music3（先列下載量，同意後加 --yes）。")
-lyr = out / "_lyrics.txt"
-lyr.write_text(lyrics, encoding="utf-8")
 name = f"film_{a.seed}"
+flac = out / f"{name}.flac"
 free_comfy()
 say(f"Music 3（mlx-audio）：seed {a.seed}，最長 {a.seconds:.0f} 秒")
-cmd = [str(py), str(scripts() / "music3_song.py"), "--home", str(home() / "music3"), "--caption", caption, "--lyrics-file", str(lyr),
-       "--secs", str(a.seconds), "--seeds", str(a.seed), "--steps", str(a.steps), "--out-dir", str(out), "--name", name]
-done = subprocess.run(cmd, env={**os.environ, "PYTHONUTF8": "1", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"},
-                      capture_output=True, text=True, encoding="utf-8", errors="replace")
-takes = [json.loads(line[5:]) for line in done.stdout.splitlines() if line.startswith("TAKE ")]
-ok = [t for t in takes if t.get("ok")]
-if not ok:
-    sys.exit("STOP：Music 3 沒做出來：\n" + (done.stdout + done.stderr)[-2000:])
-wav = Path(ok[0]["file"])
-flac = out / f"{name}.flac"
-subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(wav), str(flac)], check=True)
-wav.unlink()
-lyr.unlink()
+with placing.making(flac) as new:   # the lyrics and the wav stay in the hidden folder; an earlier cue mixed since goes to _prev/
+    lyr = new.with_name("_lyrics.txt")
+    lyr.write_text(lyrics, encoding="utf-8")
+    cmd = [str(py), str(scripts() / "music3_song.py"), "--home", str(home() / "music3"), "--caption", caption, "--lyrics-file", str(lyr),
+           "--secs", str(a.seconds), "--seeds", str(a.seed), "--steps", str(a.steps), "--out-dir", str(new.parent), "--name", name]
+    done = subprocess.run(cmd, env={**os.environ, "PYTHONUTF8": "1", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"},
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    takes = [json.loads(line[5:]) for line in done.stdout.splitlines() if line.startswith("TAKE ")]
+    ok = [t for t in takes if t.get("ok")]
+    if not ok:
+        sys.exit("STOP：Music 3 沒做出來：\n" + (done.stdout + done.stderr)[-2000:])
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", ok[0]["file"], str(new)], check=True)
 print(flac, flush=True)
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_GEN_MUSIC3_PY_E3C96D8229
 
@@ -21449,6 +22107,10 @@ from pathlib import Path
 REAL = Path(os.environ.get("FILM_MAC_UPSTREAM_TOOLS", "")) / "h3_shot.py"
 
 if __name__ == "__main__":
+    sys.path.append(str(Path(__file__).resolve().parents[1]))   # last, so upstream's own modules win
+    _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+    import keep_edits
+    sys.dont_write_bytecode = _bytecode
     size = os.environ.get("FILM_MAC_H3_SIZE")
     if size and len(sys.argv) > 1 and sys.argv[1].endswith(".json"):
         w, h = (int(v) for v in size.lower().split("x"))
@@ -21456,7 +22118,7 @@ if __name__ == "__main__":
         spec = json.loads(spec_path.read_text(encoding="utf-8"))
         if spec.get("size") != [w, h]:
             spec["size"] = [w, h]
-            spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
+            keep_edits.update(spec_path, json.dumps(spec, ensure_ascii=False, indent=1))
             print(f"[film_mac] H3 試拍尺寸 {w}×{h}（{spec_path.parent.name}）", flush=True)
     sys.path.insert(0, str(REAL.parent))
     sys.argv[0] = str(REAL)
@@ -21486,8 +22148,7 @@ if __name__ == "__main__":
     finally:
         sys.stdout = sys.stdout.stream
         if out_dir is not None:
-            out_dir.mkdir(parents=True, exist_ok=True)
-            (out_dir / "h3_lint.txt").write_text("".join(f"{l}\n" for l in kept), encoding="utf-8")
+            keep_edits.write_text(out_dir / "h3_lint.txt", "".join(f"{l}\n" for l in kept))
 else:
     _spec = importlib.util.spec_from_file_location(__name__, REAL)
     _mod = importlib.util.module_from_spec(_spec)
@@ -21577,6 +22238,11 @@ from pypinyin import lazy_pinyin
 HERE = Path.cwd()
 sys.path.insert(0, str(HERE))
 import make_battle as mb  # noqa: E402  the template's own stem splitter
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
+import keep_edits  # noqa: E402
+sys.dont_write_bytecode = _bytecode
 
 SR = 16000
 CC = opencc.OpenCC("s2twp")
@@ -21671,7 +22337,7 @@ def main() -> int:
             out.append(f"- {r['start']:.1f} {want} ｜人聲 {hv} ｜混音 {hm} ｜都缺 {both}")
         print("\n".join(out[-len(rows) - 3:]), flush=True)
     dst = work / f"lines_{take_file(tags[0]).stem}.md"
-    dst.write_text("\n".join(out) + "\n", encoding="utf-8")
+    keep_edits.write_text(dst, "\n".join(out) + "\n")   # notes written into the last list stay in the copy it keeps
     print(f"→ {dst}")
     return 0
 
@@ -23397,6 +24063,67 @@ class CutSheetOnARealVideo(unittest.TestCase):
             self.assertFalse(by_t[4.0]["jump_suspect"])           # a real change of picture
             self.assertFalse(by_t[6.0]["jump_suspect"])
             self.assertEqual(rep["cuts"][0]["t"], 2.0)            # suspects first
+
+
+@unittest.skipUnless(HAVE_FFMPEG and HAVE_PIL, "needs ffmpeg and Pillow")
+class CutSheetsSomebodyMarkedUp(unittest.TestCase):
+    """2026-12-29: a rerun deleted every cut_*.jpg first, with the marks on them and pictures that only had such a name."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name)
+        self.video, self.out = self.d / "demo.mp4", self.d / "out"
+        make_video(self.video)
+
+    def again(self, cuts=(2.0, 4.0, 6.0), per_sheet=1):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            cut_sheet.build(self.video, [{"t": t, "from": "", "to": ""} for t in cuts], self.out, per_sheet=per_sheet)
+        return said.getvalue()
+
+    def files(self):
+        return sorted(p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.is_file() and p.name != ".generated.json")
+
+    def holding(self, data):
+        return [p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.is_file() and p.read_bytes() == data]
+
+    def test_untouched_sheets_are_replaced_and_marked_ones_kept(self):
+        self.assertEqual(self.again(), "")
+        first = self.files()
+        self.assertEqual(first, ["cut_01.jpg", "cut_02.jpg", "cut_03.jpg", "cuts.json"])
+        self.assertEqual((self.again(), self.files()), ("", first))
+        marks = {}
+        for name in ("cut_01.jpg", "cut_03.jpg", "cuts.json"):
+            marks[name] = (self.out / name).read_bytes() + b" marked"
+            (self.out / name).write_bytes(marks[name])
+        (self.out / "cut_notes.jpg").write_bytes(b"mine")
+        said = self.again(cuts=(2.0, 4.0))                      # one cut fewer: cut_03.jpg would be left over
+        self.assertEqual([n for n in self.files() if n.startswith("cut_")], ["cut_01.jpg", "cut_02.jpg", "cut_notes.jpg"])
+        self.assertEqual(said.count("kept as"), 3)
+        for name, data in marks.items():
+            self.assertRegex(self.holding(data)[0], r"^_prev/\d{8}-\d{6}(-\d+)?/cut_0[13]\.jpg$|^cuts\.before-\d{8}-\d{6}\.json$")
+        after = self.files()
+        self.again(cuts=(2.0, 4.0))
+        self.assertEqual(self.files(), after)
+
+    def test_an_older_folder_without_a_record_and_a_link(self):
+        self.out.mkdir()
+        (self.out / "cut_02.jpg").write_bytes(b"from before")
+        (self.d / "picture.jpg").write_bytes(b"mine")
+        (self.out / "cut_01.jpg").symlink_to(self.d / "picture.jpg")
+        self.again()
+        self.assertEqual((self.d / "picture.jpg").read_bytes(), b"mine")
+        self.assertFalse((self.out / "cut_01.jpg").is_symlink())
+        self.assertEqual(len(self.holding(b"from before")), 1)
+
+    def test_every_copy_of_keep_edits_is_the_same(self):
+        here = Path(cut_sheet.__file__).resolve().parent / "keep_edits.py"
+        others = [here.parents[2] / s / "scripts" / "keep_edits.py" for s in ("code-animation-video", "video-processing-automation")]
+        found = [p for p in others if p.is_file()]
+        if not found:
+            self.skipTest("no other skill beside this one")
+        self.assertEqual([str(p) for p in found if p.read_bytes() != here.read_bytes()], [], "change the one in code-animation-video, then copy it")
 
 
 @unittest.skipUnless(HAVE_FFMPEG and HAVE_PIL, "needs ffmpeg and Pillow")
@@ -25432,6 +26159,914 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_INSTALL_PLANNED_PY_67F2A95A84
 
+# media-asset-kit/tests/test_keep_takes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_keep_takes.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_keep_takes.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KEEP_TAKES_PY_BB7B792132'
+"""Songs, stems, clips, upscaled films and reports: a rerun replaces what these scripts made last time and keeps what
+somebody changed, put there, linked or made read-only (2026-12-29). Every maker runs with stand-ins: no model, no
+network, no paid call. `again` puts each one through the same steps."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import bgm_library  # noqa: E402
+import castcheck  # noqa: E402
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import film_subs  # noqa: E402
+import h3_local  # noqa: E402
+import keep_edits  # noqa: E402
+import kie_suno  # noqa: E402
+import kie_video  # noqa: E402
+import layout_sheet  # noqa: E402
+import media_kit as kit  # noqa: E402
+import placing  # noqa: E402
+import vc_swap_mac  # noqa: E402
+
+FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+try:
+    import numpy  # noqa: F401
+    NUMPY = True
+except ImportError:
+    NUMPY = False
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+RECORD = keep_edits.RECORD
+
+
+def program(path: Path, body: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!{sys.executable}\n" + textwrap.dedent(body), encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+@unittest.skipIf(sys.platform == "win32", "stand-in programs and links")
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name).resolve()
+        self.home = self.d / "home"
+        self.n = 0
+
+    def patch(self, target, name, value):
+        p = mock.patch.object(target, name, value)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def files(self, folder):
+        return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if (p.is_file() or p.is_symlink()) and p.name != RECORD)
+
+    def holding(self, folder, data):
+        return [p for p in folder.rglob("*") if p.is_file() and not p.is_symlink() and p.read_bytes() == data]
+
+    def again(self, make, target: Path, folder: Path | None = None):
+        """make() writes `target`, with other contents every time (self.n counts)."""
+        folder = folder or target.parent
+
+        def go():
+            self.n += 1
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                make()
+            return said.getvalue()
+        self.assertNotIn("kept as", go())
+        self.assertTrue(target.is_file(), self.files(folder))
+        first, was = self.files(folder), target.read_bytes()
+        self.assertNotIn("kept as", go(), "untouched: simply replaced")
+        self.assertEqual(self.files(folder), first, "untouched: no copy, however often it runs")
+        self.assertNotEqual(target.read_bytes(), was, "the stand-in has to write something new each time")
+        mine = target.read_bytes() + b" mine"
+        target.write_bytes(mine)
+        said = go()
+        self.assertEqual(said.count(f"note: {target.name} was edited"), 1, said)
+        self.assertRegex(said, r"kept as .*\(\d[\d.]* (KB|MB|GB)\)")
+        self.assertEqual(len(self.holding(folder, mine)), 1)
+        self.assertNotEqual(target.read_bytes(), mine)
+        after = self.files(folder)
+        go()
+        self.assertEqual(self.files(folder), after, "and the run after that adds nothing")
+        (target.parent / RECORD).unlink()                                  # a folder from before there was a record
+        old = target.read_bytes()
+        self.assertIn(f"note: {target.name} was edited", go())
+        self.assertEqual(len(self.holding(folder, old)), 1)
+        elsewhere = self.d / "elsewhere" / f"{target.name}.mine"
+        elsewhere.parent.mkdir(exist_ok=True)
+        elsewhere.write_bytes(b"somebody's")
+        target.unlink()
+        target.symlink_to(elsewhere)
+        go()
+        self.assertFalse(target.is_symlink())
+        self.assertEqual(elsewhere.read_bytes(), b"somebody's", "nothing goes through a link")
+        locked = target.read_bytes()
+        target.chmod(0o444)
+        go()
+        self.assertEqual(len(self.holding(folder, locked)), 1, "read-only: kept")
+        self.assertEqual([p for p in folder.rglob(".new-*")], [])
+
+
+    def always(self, make, target: Path):
+        """What was paid for stays each time something else takes its place, changed since or not."""
+        folder, was = target.parent, []
+
+        def go():
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                make()
+            return said.getvalue()
+        self.n = 1
+        self.assertNotIn("note:", go())
+        self.assertNotIn("note:", go(), "the same bytes fetched again: nothing to keep")
+        self.assertEqual([p.name for p in folder.glob("*.before-*")], [])
+        for self.n in (2, 3):                                              # untouched, and still each one stays
+            was.append(target.read_bytes())
+            self.assertRegex(go(), rf"note: 付費做的舊檔 {re.escape(target.name)} 留成 .*\.before-\d{{8}}-\d{{6}}(-\d+)?{re.escape(target.suffix)}（1 KB）")
+        was.append(b"cut by hand")
+        target.write_bytes(was[-1])
+        self.n = 4
+        go()
+        elsewhere = self.d / "elsewhere"
+        elsewhere.write_bytes(b"somebody's")
+        was.append(target.read_bytes())
+        target.unlink()
+        target.symlink_to(elsewhere)
+        self.n = 5
+        go()
+        self.assertEqual((target.is_symlink(), elsewhere.read_bytes()), (False, b"somebody's"))
+        kept = sorted(p.read_bytes() for p in folder.glob(f"{target.stem}.before-*{target.suffix}") if not p.is_symlink())
+        self.assertEqual(kept, sorted(was[:-1]))
+        self.assertEqual([p for p in folder.iterdir() if p.name in ("_prev", RECORD)], [])
+
+
+class PlacingHelper(Case):
+    def test_a_failed_run_leaves_the_old_one(self):
+        dst = self.d / "song.wav"
+        dst.write_bytes(b"old")
+        with self.assertRaises(RuntimeError), placing.making(dst) as new:
+            new.write_bytes(b"half")
+            raise RuntimeError
+        self.assertEqual((self.files(self.d), dst.read_bytes()), (["song.wav"], b"old"))
+        with placing.making(dst):                                              # nothing was written: nothing to put there
+            pass
+        self.assertEqual((self.files(self.d), dst.read_bytes()), (["song.wav"], b"old"))
+
+    def test_a_callers_temporary_name_leaves_nothing_behind(self):
+        for text in (b"one", b"two"):
+            with placing.making(self.d / ".voice-reply-ming-x.wav") as new:
+                new.write_bytes(text)
+        self.assertEqual({p.name: p.read_bytes() for p in self.d.iterdir()}, {".voice-reply-ming-x.wav": b"two"})
+
+    def test_the_size_of_a_big_file_is_printed(self):
+        dst = self.d / "film.mp4"
+        dst.write_bytes(b"0" * 12_300_000)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), placing.making(dst) as new:
+            new.write_bytes(b"new")
+        self.assertIn("film.mp4 (12.3 MB)", said.getvalue())
+
+    def test_a_tools_own_folder_is_emptied_without_losing_anything(self):
+        work, voice = self.d / "wav", self.d / "voice.wav"
+        voice.write_bytes(b"voice")
+        (work / "a").mkdir(parents=True)
+        (work / "line0.wav").symlink_to(voice)
+        (work / "a" / "battle").symlink_to(self.d)
+        keep_edits.write_text(work / "a" / "made.txt", "made")
+        (work / "notes.txt").write_text("mine", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            placing.clear(work)
+            placing.clear(self.d / "not there")
+        self.assertEqual([p.name for p in work.iterdir()], ["_prev"])
+        self.assertEqual([p.read_text() for p in work.rglob("notes.txt")], ["mine"])
+        self.assertEqual(voice.read_bytes(), b"voice")
+
+    def test_a_program_that_writes_by_itself(self):
+        out, target = self.d / "review", self.d / "review" / "sheet.jpg"
+        out.mkdir()
+
+        def tool():
+            with placing.written_by_a_tool(out, "sheet*.jpg"):
+                target.write_bytes(f"sheet {self.n}".encode())
+        with self.assertRaises(AssertionError) as told:                      # its note has other words (keep_edits.keeping)
+            self.again(tool, target)
+        self.assertIn("kept in", str(told.exception))
+        marked = f"sheet {self.n - 1} mine".encode()
+        self.assertEqual(len(self.holding(out, marked)), 1)
+
+    def test_a_program_that_fails_leaves_a_link_where_it_was(self):
+        out, other = self.d / "review", self.d / "other.jpg"
+        out.mkdir()
+        other.write_bytes(b"mine")
+        (out / "sheet.jpg").symlink_to("../other.jpg")
+        with contextlib.redirect_stdout(io.StringIO()):
+            with placing.written_by_a_tool(out, "sheet.jpg"):
+                pass
+            self.assertEqual(os.readlink(out / "sheet.jpg"), "../other.jpg")
+            with placing.written_by_a_tool(out, "sheet.jpg"):
+                (out / "sheet.jpg").write_bytes(b"made")
+        self.assertEqual(other.read_bytes(), b"mine")
+        kept = [p for p in out.rglob("sheet.jpg") if p.is_symlink()]
+        self.assertEqual([p.read_bytes() for p in kept], [b"mine"], "the link that was moved still leads there")
+
+
+def fake_modules(case, write):
+    """mlx, numpy, soundfile and mlx-audio as far as the runners use them."""
+    class Audio(list):
+        def reshape(self, *_a):
+            return self
+    result = types.SimpleNamespace(audio=[0] * 10, sample_rate=10, samples=10)
+    model = types.SimpleNamespace(generate=lambda *a, **k: iter([result]))
+    core = types.SimpleNamespace(get_peak_memory=lambda: 0, clear_cache=lambda: None, random=types.SimpleNamespace(seed=lambda s: None))
+    mlx = types.ModuleType("mlx")
+    mlx.core = core
+    np = types.SimpleNamespace(asarray=lambda a, dtype=None: Audio(a), concatenate=lambda p: p[0], float32=None)
+    utils = types.SimpleNamespace(load_model=lambda *_a: model)
+    mods = {"mlx": mlx, "mlx.core": core, "numpy": np, "soundfile": types.SimpleNamespace(write=write),
+            **{n: types.ModuleType(n) for n in ("mlx_audio", "mlx_audio.tts", "mlx_audio.music")},
+            "mlx_audio.tts.utils": utils, "mlx_audio.music.utils": utils}
+    p = mock.patch.dict(sys.modules, mods)
+    p.start()
+    case.addCleanup(p.stop)
+
+
+class VoicesAndSongs(Case):
+    def write(self, path, _audio, _rate):
+        Path(path).write_bytes(f"take {self.n}".encode())
+
+    def test_spoken_lines(self):
+        import drama3_tts
+        import ming_tts
+        fake_modules(self, self.write)
+        self.patch(ming_tts, "prepare", lambda text, swap=True: text)
+        self.patch(drama3_tts, "prepare", lambda text: text)
+        for k, (runner, more) in enumerate(((ming_tts, ["--voice", "x"]), (drama3_tts, []))):
+            out = self.d / f"voice{k}" / "line.wav"
+            self.again(lambda: runner.main(["--home", str(self.d), "--text", "句", "--out", str(out), *more]), out)
+
+    def test_the_front_door_hands_on_the_name_not_the_file_behind_a_link(self):
+        real, link = self.d / "real.wav", self.d / "line.wav"
+        real.write_bytes(b"mine")
+        link.symlink_to(real)
+        for f in ("ming/model/model.safetensors", "ming/venv/bin/python", "drama3/model/config.json", "mlx-audio/venv/bin/python"):
+            (self.home / f).parent.mkdir(parents=True, exist_ok=True)
+            (self.home / f).touch()
+        seen = []
+        self.patch(kit, "apple_silicon", lambda: True)
+        self.patch(kit, "ace_health", lambda: None)
+        self.patch(kit.subprocess, "run", lambda cmd, **kw: seen.append(cmd[cmd.index("--out") + 1]) or types.SimpleNamespace(returncode=0))
+        kit.ming(self.home, text="句", out=str(link), voice="x")
+        kit.drama3(self.home, text="句", out=str(link))
+        self.assertEqual(seen, [str(link)] * 2)
+
+    def test_music3_takes(self):
+        import music3_song
+        fake_modules(self, self.write)
+        (self.d / "tags.txt").write_text("[Instrumental]", encoding="utf-8")
+        out = self.d / "bed"
+        self.again(lambda: music3_song.main(["--home", str(self.d), "--caption", "c", "--lyrics-file", str(self.d / "tags.txt"), "--secs", "5",
+                                             "--seeds", "61", "--out-dir", str(out), "--name", "bed"]), out / "bed_s61.wav")
+
+    def score_and_songs(self):
+        self.patch(kit, "apple_silicon", lambda: True)
+        self.patch(kit, "ace_health", lambda: None)
+
+    def test_ace_step_songs(self):
+        self.score_and_songs()
+        ck = self.home / "ace-step" / "code" / "checkpoints"
+        (ck / kit.ACE_DIT).mkdir(parents=True)
+        program(kit.venv_bin(self.home / "ace-step" / "code" / ".venv", "acestep-api"), "")
+        self.patch(kit, "ace_lm", lambda home: "lm")
+        self.patch(kit, "ace_health", lambda: {"ok": 1})
+        self.patch(kit.time, "sleep", lambda s: None)
+        self.patch(kit, "ace_post", lambda path, body: {"data": {"task_id": "t"}} if path == "/release_task" else
+                   {"data": [{"status": 1, "result": json.dumps([{"file": "/x"}])}]})
+        self.patch(kit.urllib.request, "urlopen", lambda url, timeout=0: io.BytesIO(f"song {self.n}".encode()))
+        out = self.d / "songs"
+        make = lambda: kit.ace_song(self.home, lyrics=f"第 {self.n} 版", style="s", secs=60, out=str(out), name="A", seeds=1)
+        self.again(make, out / "A_s1.wav")
+        self.again(make, out / "A_meta.json")
+
+    def test_yue2_songs(self):
+        self.score_and_songs()
+        root = self.home / "yue2"
+        (root / "code").mkdir(parents=True)
+        self.patch(kit, "yue2_ready", lambda home: True)
+        self.patch(kit, "git_head", lambda path: "abc")
+        program(kit.venv_bin(root / "code" / ".venv", "mlx-yue"), """\
+            import json, os, sys
+            from pathlib import Path
+            run = Path(sys.argv[sys.argv.index("--output") + 1]); run.mkdir(parents=True)
+            (run / "audio.flac").write_text("song " + str(run)); (run / "plan.json").write_text(json.dumps({"abc": "X: " + str(run)}))
+            """)
+        clock = iter(range(10**6))
+        self.patch(kit.time, "time", lambda: 1_700_000_000 + next(clock))
+        out = self.d / "songs"
+        make = lambda: kit.yue2_song(self.home, lyrics="詞", style="s", out=str(out), name="A", seeds=1)
+        visible = lambda: [f for f in self.files(out) if not f.startswith(".yue2-runs")]
+        files = self.files
+        self.files = lambda folder: [f for f in files(folder) if not f.startswith(".yue2-runs")]     # one folder a run, as before
+        self.again(make, out / "A_s1.flac")
+        self.again(make, out / "A_s1.abc")
+        self.assertIn("A_meta.json", visible())
+
+    def separator(self):
+        for name in ("models", "venv"):
+            (self.home / "separator" / name).mkdir(parents=True, exist_ok=True)
+        self.patch(kit, "component_status", lambda home: {"separator": {"installed": True}})
+        program(kit.venv_bin(self.home / "separator" / "venv", "audio-separator"), f"""\
+            import os, sys
+            from pathlib import Path
+            out = Path(sys.argv[sys.argv.index("--output_dir") + 1]); stem = Path(sys.argv[1]).stem
+            n = Path({str(self.d / 'count')!r}); k = int(n.read_text()) + 1 if n.exists() else 1; n.write_text(str(k))
+            (out / (stem + "_(Vocals)_m.wav")).write_text("vocals %d" % k)
+            if os.environ.get("BREAK"): sys.exit(3)
+            (out / (stem + "_(Instrumental)_m.wav")).write_text("band %d" % k)
+            """)
+
+    def test_stems(self):
+        self.separator()
+        (self.d / "a.wav").write_bytes(b"x")
+        out = self.d / "a_stems"
+        args = types.SimpleNamespace(home=self.home, input=str(self.d / "a.wav"), out=None, format="wav", single=None, fast=False)
+        self.again(lambda: self.assertEqual(kit.cmd_stems(args), 0), out / "a_(Vocals)_m.wav")
+        before = {f: (out / f).read_bytes() for f in self.files(out)}
+        with mock.patch.dict(os.environ, {"BREAK": "1"}), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(kit.cmd_stems(args), 3)
+        self.assertEqual({f: (out / f).read_bytes() for f in self.files(out)}, before, "a run that fails changes nothing")
+
+    def test_score_measures_and_places_only_its_own_stems(self):
+        self.score_and_songs()
+        self.separator()
+        self.patch(kit, "music3_ready", lambda home: True)
+        self.patch(kit, "music3_run", lambda home, **kw: [{"seed": 61, "ok": True, "file": str(self.d / "bed_s61.wav"), "audio_seconds": 60}])
+        seen = []
+        self.patch(kit, "mean_db", lambda path: seen.append(path.read_text()) or -20.0)
+        out = self.d / "bed"
+        make = lambda: kit.score(self.home, style=f"style {self.n}", secs=30, out=str(out), seeds=1)
+        self.again(make, out / "bed_s61_stems" / "bed_s61_(Vocals)_m.wav")
+        self.again(make, out / "bed_meta.json")
+        self.assertEqual(seen[-2:], [f"vocals {self.n}", f"band {self.n}"])
+
+    def test_songs_from_kie(self):
+        task = self.d / "kie_task_a.json"
+        task.write_text(json.dumps({"taskId": "t", "input": {"title": "歌"}}), encoding="utf-8")
+        self.patch(kie_suno, "require_key", lambda: "k")
+        self.patch(kie_suno, "call", lambda key, path, body=None: {"data": {"state": "success", "resultJson": json.dumps(
+            {"data": [{"audio_url": "https://example.invalid/x.mp3"}]})}})
+        self.patch(kie_suno.urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(f"song {self.n}".encode()))
+        self.always(lambda: kie_suno.cmd_poll(types.SimpleNamespace(task=str(task), timeout=1, interval=0)), self.d / "歌+a_v1.mp3")
+        self.assertEqual(json.loads(task.read_text(encoding="utf-8"))["files"], ["歌+a_v1.mp3"])
+
+    @unittest.skipUnless(FFMPEG and NUMPY, "needs ffmpeg and numpy")
+    def test_dialogue_free_beds(self):
+        stems, out = self.d / "stems", self.d / "bed" / "bed.wav"
+        stems.mkdir()
+        for name, hz in (("a_(Instrumental)", 220), ("a_(Vocals)", 440)):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine={hz}:duration=3", str(stems / f"{name}.wav")], check=True)
+        # another length every time, so the bed is another file every time
+        make = lambda: subprocess.run([sys.executable, str(SCRIPTS / "vocal_bed.py"), "--stems", str(stems), "--out", str(out), "--unduck", "0",
+                                       "--length", str(1 + self.n / 10)], check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+        loud = lambda: print(make().stdout)
+        self.again(loud, out)
+        self.again(loud, out.with_name("bed.wav.json"))
+
+
+class Pictures(Case):
+    @unittest.skipUnless(Image, "needs Pillow")
+    def test_layout_sheets(self):
+        for k in (1, 2):
+            Image.new("RGB", (64, 36), (90 * k, 0, 0)).save(self.d / f"s{k}.png")
+        out = self.d / "sheets" / "_sheet.jpg"
+        self.again(lambda: layout_sheet.main([str(self.d), "--out", str(out), "--width", str(50 + self.n)]), out)
+
+    @unittest.skipUnless(Image, "needs Pillow")
+    def test_cast_sheets_ticks_and_notes(self):
+        out = self.d / "castcheck"
+
+        salt = lambda: ""
+
+        def rows(n):
+            return [{"label": f"角{k}", "sha": f"s{k}{salt()}", "notes": [], "crop": Image.new("RGB", (40, 40), (k * 20, self.n * 3 % 255, 0)), "feature": None}
+                    for k in range(n)]
+
+        def make(n=3, per_sheet=2):
+            r = rows(n)
+            castcheck.write_outputs(out, "manual", r, castcheck.pairs_of(r, n), tile=32, per_sheet=per_sheet, notes=[f"第 {self.n} 次"])
+        for name in ("faces.jpg", "pairs_01.jpg", "castcheck.md"):
+            self.again(make, out / name)
+        salt = lambda: f"-{self.n}"                                          # portraits drawn again
+        self.again(make, out / "castcheck.json")
+        salt = lambda: ""
+        with contextlib.redirect_stdout(io.StringIO()):
+            make()
+        md, last = out / "castcheck.md", out / "pairs_02.jpg"
+        md.write_text(md.read_text(encoding="utf-8").replace("[ ] 不像 [ ] 太像 |", "[x] 不像 [ ] 太像 |", 1) + "\n角1 要換髮型\n", encoding="utf-8")
+        last.write_bytes(last.read_bytes() + b" circled")
+        (out / "pairs_mine.jpg").write_bytes(b"mine")
+        circled = last.read_bytes()
+        with contextlib.redirect_stdout(io.StringIO()):
+            make(n=2)                                                        # one pair now: pairs_02.jpg is left over
+        self.assertFalse(last.exists())
+        self.assertEqual(len(self.holding(out, circled)), 1)
+        self.assertEqual((out / "pairs_mine.jpg").read_bytes(), b"mine")
+        self.assertIn("[x] 不像", md.read_text(encoding="utf-8"), "ticks are carried over")
+        self.assertTrue(any("角1 要換髮型" in p.read_text(encoding="utf-8") for p in out.glob("castcheck.before-*.md")))
+
+    def test_captions_of_a_training_set_stay_as_they_were_corrected(self):
+        skills = self.d / "skills"
+        program(skills / "image-generator" / "scripts" / "codex_image.py", """\
+            import sys; from pathlib import Path
+            Path(sys.argv[sys.argv.index("--out") + 1]).write_bytes(b"png")""")
+        self.patch(kit, "HERE", skills / "media-asset-kit" / "scripts")
+        out = self.d / "set"
+
+        def make(desc="a girl"):
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(kit.lora_dataset(self.home, ref=str(self.d / "r.png"), trigger="mei", desc=desc, out=str(out), n=2), 0)
+            return said.getvalue()
+        make()
+        self.assertNotIn("照你的留著", make("a tall girl"))
+        self.assertIn("a tall girl", (out / "01.txt").read_text(encoding="utf-8"))
+        (out / "01.txt").write_text("mei, corrected", encoding="utf-8")
+        self.assertIn("照你的留著", make("a tall girl"))
+        self.assertEqual((out / "01.txt").read_text(encoding="utf-8"), "mei, corrected")
+        self.assertEqual(self.files(out), ["01.png", "01.txt", "02.png", "02.txt"])
+
+    def test_a_trained_lora_and_its_settings(self):
+        data, out = self.d / "set", self.d / "lora"
+        data.mkdir()
+        for k in range(8):
+            (data / f"{k}.png").touch()
+            (data / f"{k}.txt").touch()
+        self.patch(kit, "apple_silicon", lambda: True)
+        self.patch(kit, "loratrain_ready", lambda home: True)
+
+        def trained(cmd, **_kw):
+            made = out / "runs" / "mei" / "mei.safetensors"
+            made.parent.mkdir(parents=True, exist_ok=True)
+            made.write_text(f"weights {self.n}", encoding="utf-8")
+            return 0
+        self.patch(kit.subprocess, "call", trained)
+        make = lambda: kit.lora_train(self.home, dataset=str(data), name="mei", out=str(out), steps=100 + self.n)
+        self.again(make, out / "mei.safetensors")
+        self.again(make, out / "mei.json")
+
+
+class Clips(Case):
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_upscaled_clips(self):
+        self.patch(kit, "apple_silicon", lambda: True)
+        self.patch(kit, "ace_health", lambda: None)
+        self.patch(kit, "upscale_ready", lambda home: True)
+        program(kit.vt_bin(self.home), "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])")
+        src, out = self.d / "in.mp4", self.d / "up" / "S1.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=64x36:rate=5:duration=1", "-pix_fmt", "yuv420p", str(src)],
+                       check=True)
+        make = lambda: self.assertEqual(kit.upscale(self.home, src=str(src), out=str(out), shot="near", width=64 + 2 * self.n, height=36), 0)
+        self.again(make, out)
+        before, link = src.read_bytes(), self.d / "same.mp4"
+        link.symlink_to(src)
+        for same in (src, link):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(kit.upscale(self.home, src=str(src), out=str(same), shot="near"), 2)
+            self.assertIn("同一個檔", said.getvalue())
+        self.assertEqual(src.read_bytes(), before)
+
+    def test_local_h3_clips(self):
+        root = self.home / "h3"
+        (root / "ComfyUI" / "models" / "loras").mkdir(parents=True)
+        (root / "ComfyUI" / "models" / "loras" / h3_local.DMAD_LORA).touch()
+        program(root / "venv" / "bin" / "python", "")
+        (self.d / "first.png").write_bytes(b"png")
+
+        def api(path, data=None, timeout=60):
+            if path == "/prompt":
+                made = root / "ComfyUI" / "output" / "x.mp4"
+                made.parent.mkdir(exist_ok=True)
+                made.write_text(f"clip {self.n}", encoding="utf-8")
+                return {"prompt_id": "p"}
+            return {"p": {"status": {"completed": True, "status_str": "success"}, "outputs": {h3_local.SAVE_NODE: {"videos": [{"filename": "x.mp4"}]}}}}
+        self.patch(h3_local, "server_up", lambda: True)
+        self.patch(h3_local, "api", api)
+        self.patch(h3_local.time, "sleep", lambda s: None)
+        out = self.d / "S1"
+        make = lambda: self.assertEqual(h3_local.main(["--home", str(self.home), "--first-frame", str(self.d / "first.png"), "--prompt", f"x {self.n}",
+                                                       "--out", str(out)]), 0)
+        self.again(make, out / "clip.mp4")
+        self.again(make, out / "h3_meta.json")
+
+    def test_paid_clips(self):
+        out = self.d / "kie"
+        self.patch(kie_suno, "load_key", lambda: "k")
+        self.patch(kie_video, "call", lambda key, path, body=None, query="": {"data": {"state": "success", "resultJson": json.dumps(
+            {"resultUrls": ["https://example.invalid/x.mp4"]})}})
+        self.patch(kie_video.urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(f"clip {self.n}".encode()))
+
+        def make():
+            kie_video.save_tasks(out, {"S01": {"taskId": "t"}})
+            self.assertEqual(kie_video.cmd_poll(types.SimpleNamespace(out=str(out), timeout=5)), 0)
+        self.always(make, out / "S01.mp4")
+
+    def test_swapped_voice_takes(self):
+        def make():
+            def take(text, ref, ref_text, cand):
+                Path(cand).write_text("take", encoding="utf-8")
+            shutil.rmtree(self.d / "ming" / "cand", ignore_errors=True)
+            heard = types.SimpleNamespace(transcribe=lambda *a, **k: ([types.SimpleNamespace(text="你好")], None))
+            (self.d / "ref.wav").write_bytes(b"r")
+            vc_swap_mac.pick_ming_takes(self.d, [("w", "你好")], self.d / "ref.wav", "別的", heard, lambda t: t, lambda p: 9.0,
+                                        lambda *a: Path(a[3]).write_text(f"take {self.n}", encoding="utf-8"))
+        self.again(make, self.d / "ming" / "w.wav")
+
+
+class FilmFolder(Case):
+    def setUp(self):
+        super().setUp()
+        self.f = self.d / "片"
+        (self.f / "out").mkdir(parents=True)
+
+    def runner(self, tools: dict, cfg=None):
+        (self.f / "film.json").write_text(json.dumps(cfg or {"shots": []}), encoding="utf-8")
+        for name, body in tools.items():
+            program(self.d / "tools" / name, body)
+        return qa.Runner(self.f, "film", {"PY_H3": sys.executable, "PY_VOICE": sys.executable, "PATH": os.environ["PATH"], "N": str(self.n)},
+                         lambda n: self.d / "tools" / n)
+
+    def test_subtitles_and_line_cards(self):
+        (self.f / "out" / "post").mkdir()
+        (self.f / "film.json").write_text(json.dumps({"title": "片", "shots": []}), encoding="utf-8")
+
+        def make(*more):
+            (self.f / "out" / "post" / "edl.json").write_text(json.dumps({"shots": [{"id": "S1", "start": 0, "dur": 9, "lines": [
+                {"id": "line0", "who": "A", "text": f"第 {self.n} 句", "film_start": 1, "film_end": 2}]}]}), encoding="utf-8")
+            return film_subs.main([str(self.f), *more])
+        srt = self.f / "youtube" / "片.srt"
+        self.again(lambda: make("--force"), self.f / "out" / "review" / "qa" / "line_cards.md")
+        self.again(lambda: make("--force"), srt)
+        srt.write_text("corrected", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(make(), 1, "without --force it still stops, as before")
+        self.assertIn("--force", said.getvalue())
+        self.assertEqual(srt.read_text(encoding="utf-8"), "corrected")
+
+    def test_the_output_of_every_check(self):
+        def make():
+            self.runner({"colordrift.py": "import os; print('run', os.environ['N'])"}).run("colordrift", "colordrift.py", [])
+        self.again(make, self.f / "out" / "review" / "qa" / "colordrift.txt")
+
+    def test_sheets_of_the_whole_film(self):
+        tool = """\
+            import os, sys
+            from pathlib import Path
+            out = Path(sys.argv[sys.argv.index("--out") + 1]); (out / "_f").mkdir(parents=True, exist_ok=True)
+            (out / "_f" / "0001.jpg").write_text("frame")
+            for k in range(int(os.environ.get("SHEETS", "2"))):
+                (out / f"fc_{k + 1:02d}.jpg").write_text(f"sheet {k} of run {os.environ['N']}")"""
+        out = self.f / "out" / "review" / "qa" / "framecheck"
+        self.again(lambda: self.runner({"framecheck.py": tool}).framecheck(self.f / "film.mp4"), out / "fc_01.jpg")
+        (out / "mine.png").write_bytes(b"mine")
+        with mock.patch.dict(os.environ, {"SHEETS": "1"}), contextlib.redirect_stdout(io.StringIO()):
+            r = self.runner({"framecheck.py": tool})
+            r.env["SHEETS"] = "1"
+            found = r.framecheck(self.f / "film.mp4")
+        self.assertEqual(found.items, ["out/review/qa/framecheck/fc_01.jpg"], "a shorter cut leaves no old sheet")
+        self.assertEqual(len(self.holding(out, b"mine")), 1)
+
+    def test_reports_upstreams_checks_write(self):
+        for script, (folder, *names) in qa.TOOL_FILES.items():
+            where = self.f / folder
+            name = names[0].replace("*", "01")
+            body = f"import os; from pathlib import Path; p = Path({folder!r}); p.mkdir(parents=True, exist_ok=True); (p / {name!r}).write_text('run ' + os.environ['N'])"
+            with self.subTest(script), contextlib.redirect_stdout(io.StringIO()) as said:
+                for self.n in (1, 2):
+                    self.runner({script: body}).run("x", script, [])
+                self.assertEqual(said.getvalue(), "")
+                (where / name).write_text(f"mine {script}", encoding="utf-8")
+                self.n = 3
+                self.runner({script: body}).run("x", script, [])
+                self.assertIn("kept in", said.getvalue())
+                self.assertEqual(((where / name).read_text(), len(self.holding(where, f"mine {script}".encode()))), ("run 3", 1))
+                count = len(self.files(where))
+                self.n = 4
+                self.runner({script: body}).run("x", script, [])
+                self.assertEqual(len(self.files(where)), count)
+
+    def test_voice_links_and_the_list_of_lines(self):
+        voice = self.d / "line.wav"
+        voice.write_bytes(b"voice")
+        (self.f / "out" / "voice_picks.json").write_text(json.dumps({"0": {"file": str(voice)}}), encoding="utf-8")
+        wav = self.f / "out" / "review" / "qa" / "pron" / "wav"
+
+        def make():
+            self.runner({"pron_guard.py": "print('ok')"}, {"shots": [{"id": "S1", "line": {"text": f"第 {self.n} 句"}}]}).pron_guard()
+        self.again(make, wav.parent / "lines.json")
+        (wav / "line0.wav").unlink()
+        (wav / "line0.wav").write_bytes(b"re-recorded here")
+        with contextlib.redirect_stdout(io.StringIO()):
+            make()
+        self.assertTrue((wav / "line0.wav").is_symlink())
+        self.assertEqual((voice.read_bytes(), len(self.holding(wav, b"re-recorded here"))), (b"voice", 1))
+
+    def test_earlier_battles_are_only_linked(self):
+        before = self.d / "上一場"
+        (before / "out" / "song").mkdir(parents=True)
+        (before / "battle.json").write_text("{}", encoding="utf-8")
+        root = self.f / "out" / "review" / "qa" / "voice_diff_films"
+        r = self.runner({"voice_diff.py": "print('ok')"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            r.voice_diff([self.f / "film.json"])
+            (root / "notes.txt").write_text("mine", encoding="utf-8")
+            r.voice_diff([self.f / "film.json"])
+        self.assertEqual(len(self.holding(root, b"mine")), 1)
+        self.assertTrue((before / "battle.json").is_file())
+        self.assertEqual(len([p for p in root.rglob("battle") if p.is_symlink()]), 1)
+
+    def test_the_take_kept_before_a_stutter_fix(self):
+        clip = self.f / "out" / "h3" / "S1" / "clip.mp4"
+        clip.parent.mkdir(parents=True)
+        tool = """\
+            import shutil, sys
+            from pathlib import Path
+            if sys.argv[1] == "fix":
+                Path(sys.argv[3]).write_bytes(Path(sys.argv[2]).read_bytes() + b" fixed"); sys.exit(0)
+            print("STUTTER: 1 ['out/h3/S1/clip.mp4']"); print("SHAKE: 0 []"); sys.exit(1)"""
+
+        def make():
+            clip.write_text(f"take {self.n}", encoding="utf-8")          # shot again
+            self.runner({"stutter.py": tool}, {"shots": [{"id": "S1"}]}).stutter()
+            self.assertEqual(clip.read_text(encoding="utf-8"), f"take {self.n} fixed")
+        self.again(make, clip.with_name("clip_before_stutter_fix.mp4"))
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_the_sound_taken_out_of_the_film(self):
+        film, wav = self.f / "film.mp4", self.f / "out" / "review" / "qa" / "audio_film.wav"
+
+        def make():
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine={200 + self.n}:duration=1", str(film)], check=True)
+            self.runner({"level_scan.py": "print('x')"}).final_audio(film)
+        self.again(make, wav)
+        film.write_bytes(b"no film")
+        with contextlib.redirect_stdout(io.StringIO()):
+            found = self.runner({}).final_audio(film)
+        self.assertIn("抽不出音軌", found[-1].summary)
+        self.assertFalse(wav.exists(), "the sound of an earlier cut is never measured")
+
+    def test_a_gate_report_somebody_answered(self):
+        self.again(lambda: qa.write_report(self.f, "film", "cut", [qa.Result("a", "look", f"第 {self.n} 次")]), self.f / "out" / "review" / "qa" / "cut.md")
+
+    def test_a_sheet_somebody_fills_in_is_written_once(self):
+        sheet = self.f / "out" / "review" / "acceptance.md"
+        self.assertTrue(qa.template(sheet, "blank"))
+        sheet.write_text("通過", encoding="utf-8")
+        self.assertFalse(qa.template(sheet, "blank"))
+        self.assertEqual(sheet.read_text(encoding="utf-8"), "通過")
+
+    def test_the_reports_kept_with_a_version(self):
+        src, dst = self.f / "out" / "review" / "qa", self.f / "out" / "versions" / "v1"
+        (src / "framecheck" / "_f").mkdir(parents=True)
+        (src / "framecheck" / "_f" / "0001.jpg").write_bytes(b"frame")
+        (src / "a.wav").write_bytes(b"sound")
+        dst.mkdir(parents=True)
+
+        def make():
+            keep_edits.write_text(src / "cut.md", f"第 {self.n} 次")
+            film_mac.keep_version(self.f, "film", 1, qa_only=True, dst=dst)
+        self.again(make, dst / "qa" / "cut.md")
+        self.assertEqual([f for f in self.files(dst / "qa") if "_prev" not in f], ["cut.md"])
+
+    def test_scripts_and_settings_of_a_film(self):
+        template = self.d / "template"
+        template.mkdir()
+
+        def make():
+            (template / "make_film.py").write_text(f"# upstream {self.n}", encoding="utf-8")
+            film_mac.refresh_scripts(self.f, template, None)
+        self.again(make, self.f / "make_film.py")
+
+        def settings():
+            (self.f / "film.json").write_text(json.dumps({"title": f"第 {self.n} 版"}), encoding="utf-8")
+            film_mac.mac_json(self.f, "film", self.d)
+        self.again(settings, self.f / "film_mac.json")
+
+    def test_two_takes_without_a_clip_do_not_share_a_number(self):
+        shot = self.f / "out" / "h3" / "S1"
+        shot.mkdir(parents=True)
+        for k in (1, 2):                                                     # both ended before there was a clip
+            (shot / "spec.json").write_text(f"spec {k}", encoding="utf-8")
+            (shot / "prompt.txt").write_text(f"prompt {k}", encoding="utf-8")
+            self.assertEqual(film_mac.set_take_aside(shot), k)
+        self.assertEqual([(shot / f"spec_take{k}.json").read_text() for k in (1, 2)], ["spec 1", "spec 2"])
+        self.assertEqual([(shot / f"prompt_take{k}.txt").read_text() for k in (1, 2)], ["prompt 1", "prompt 2"])
+
+    def test_the_prompt_check_before_shooting(self):
+        shot, tools = self.f / "out" / "h3" / "S1", self.d / "tools"
+        shot.mkdir(parents=True)
+        (shot / "spec.json").write_text("{}", encoding="utf-8")
+        make = lambda: film_mac.prelint_specs(self.f, {"PY_H3": sys.executable, "AI_TOOLS": str(tools), "N": str(self.n)})
+        program(tools / "h3_shot.py", "import os; print('WARN run', os.environ['N'])")
+        self.again(make, self.f / "out" / "review" / "qa" / "h3_prelint.txt")
+
+
+class StandIns(Case):
+    """film_mac_tools/*.py, started the way upstream's scripts start them."""
+
+    def start(self, tool, *args, cwd=None, **env):
+        done = subprocess.run([sys.executable, str(SCRIPTS / "film_mac_tools" / tool), *map(str, args)], cwd=cwd or self.d, stdin=subprocess.DEVNULL,
+                              env={**os.environ, "MEDIA_KIT_HOME": str(self.home), "MEDIA_KIT_SCRIPTS": str(self.d / "kit"), "COMFY_HOST": "http://127.0.0.1:9",
+                                   "PYTHONDONTWRITEBYTECODE": "1", "N": str(self.n), **env}, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        print(done.stdout)
+        return done.stdout
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_film_music(self):
+        (self.home / "music3" / "model").mkdir(parents=True)
+        python = self.home / "mlx-audio" / "venv" / "bin" / "python"
+        python.parent.mkdir(parents=True)
+        python.symlink_to(sys.executable)
+        program(self.d / "kit" / "music3_song.py", """\
+            import json, os, subprocess, sys
+            from pathlib import Path
+            at = lambda k: sys.argv[sys.argv.index(k) + 1]
+            assert Path(at("--lyrics-file")).read_text(encoding="utf-8") == "詞"
+            wav = Path(at("--out-dir")) / (at("--name") + "_s7.wav")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=%d:duration=1" % (200 + int(os.environ["N"])), str(wav)], check=True)
+            print("TAKE " + json.dumps({"ok": True, "file": str(wav)}))""")
+        out = self.d / "music"
+        self.again(lambda: self.start("gen_music3.py", "--caption", "c", "--lyrics", "詞", "--seed", "7", "--out", out), out / "film_7.flac")
+        self.assertEqual([f for f in self.files(out) if "_prev" not in f], ["film_7.flac"])
+
+    def test_the_prompt_notes_of_a_shot(self):
+        up, out = self.d / "up", self.d / "S1"
+        program(up / "h3_shot.py", "import os; print('WARN run', os.environ['N'])")
+        spec = self.d / "spec.json"
+        spec.write_text('{"size": [1344, 768], "note": "mine"}', encoding="utf-8")
+        self.again(lambda: self.start("h3_shot.py", spec, "--out", out, FILM_MAC_UPSTREAM_TOOLS=str(up), FILM_MAC_H3_SIZE="672x384"), out / "h3_lint.txt")
+        self.assertEqual(json.loads(spec.read_text(encoding="utf-8")), {"size": [672, 384], "note": "mine"})
+
+    @unittest.skipUnless(NUMPY and FFMPEG, "needs numpy and ffmpeg")
+    def test_the_lines_of_a_song_sung_again(self):
+        work = self.d / "battle"
+        for name, body in {
+                "librosa": "import numpy as np\ndef load(p, sr=None, mono=True): return np.random.RandomState(1).randn(sr * 6).astype('float32'), sr",
+                "opencc": "class OpenCC:\n    def __init__(self, x): pass\n    def convert(self, t): return t",
+                "faster_whisper": "import os, types\nclass WhisperModel:\n    def __init__(self, *a, **k): pass\n    def transcribe(self, *a, **k):\n"
+                                  "        return [types.SimpleNamespace(text='你' * int(os.environ['N']))], None",
+                "pypinyin": "def lazy_pinyin(t, **k): return list(t)", "make_battle": "def sep_stems(clip, out): return clip, clip"}.items():
+            program(work / "lib" / f"{name}.py", body)
+        (work / "battle.json").write_text(json.dumps({"rappers": {"A": {}}}), encoding="utf-8")
+        (work / "out" / "song").mkdir(parents=True)
+        (work / "out" / "song" / "align_A.json").write_text(json.dumps({"rows": [{"start": 2, "end": 3, "text": "你好"}]}), encoding="utf-8")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=6", str(work / "take.wav")], check=True)
+        out = work / "out" / "song" / "resing"
+        self.again(lambda: self.start("resing_lines.py", "A", "1", "4", work / "take.wav", cwd=work, PYTHONPATH=str(work / "lib")), out / "lines_take.md")
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_song_candidates_and_their_settings(self):
+        (self.d / "kit").mkdir()
+        shutil.copy(SCRIPTS / "shared_files.py", self.d / "kit")
+        program(self.d / "kit" / "media_kit.py", """\
+            import subprocess, sys
+            if sys.argv[1] == "song":
+                at = lambda k: sys.argv[sys.argv.index(k) + 1]
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=1", f"{at('--out')}/{at('--name')}_s{at('--seed')}.wav"], check=True)""")
+        (self.d / "words.txt").write_text("詞", encoding="utf-8")
+        out = self.d / "yue"
+        make = lambda: self.start("ace_song.py", "片", "A", "--style", f"rock {self.n}", "--lyrics", self.d / "words.txt", "--out", out, "--seeds", "1",
+                                  "--secs", str(20 + self.n))
+        self.again(make, out / "ace_style.txt")
+        self.again(make, out / "config.json")
+        flac = (out / "A_s1.flac").read_bytes()
+        (out / "A_s1.flac").write_bytes(flac + b" mine")
+        with contextlib.redirect_stdout(io.StringIO()):
+            make()
+        self.assertEqual((out / "A_s1.flac").read_bytes(), flac + b" mine", "one that is there is not made again")
+
+
+class KilledRuns(Case):
+    def test_what_a_killed_run_left_is_cleared_by_the_next(self):
+        out = self.d / "bed.wav"
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import placing; from pathlib import Path\n"
+                "with placing.making(Path(sys.argv[2])) as new:\n    new.write_bytes(b'half'); print('ready', flush=True); time.sleep(60)")
+        run = subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), str(out)], stdout=subprocess.PIPE, text=True,
+                               env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        self.addCleanup(run.stdout.close)
+        self.assertEqual(run.stdout.readline(), "ready\n")
+        with placing.making(out) as new:                                       # it is still at work: hands off
+            new.write_bytes(b"mine")
+        self.assertEqual(len(list(self.d.glob(".new-*"))), 1)
+        run.kill()
+        run.wait()
+        self.assertEqual([p.read_bytes() for p in self.d.glob(".new-*/bed.wav")], [b"half"])
+        with placing.making(out) as new:
+            new.write_bytes(b"whole")
+        self.assertEqual((self.files(self.d), out.read_bytes()), (["bed.wav"], b"whole"))
+
+
+class Libraries(Case):
+    def test_sync_keeps_a_file_somebody_changed(self):
+        import broll_library
+        import hashlib
+        import sfx_library
+        lc = bgm_library.lc
+        shared = self.d / "imports"
+        env = mock.patch.dict(os.environ, {"MEDIA_KIT_IMPORTS": str(shared)})
+        env.start()
+        self.addCleanup(env.stop)
+        good, sha = b"as listed" * 500, hashlib.sha256(b"as listed" * 500).hexdigest()
+        for lib, folder, kind, ident in ((sfx_library, "sfx-library", "sfx", {"import_id": "imp1"}), (bgm_library, "bgm-library", "bgm", {"import_id": "imp1"}),
+                                         (broll_library, "broll-library", "broll", {"import_id": "imp1", "thumb": None})):
+            with self.subTest(kind):
+                row = {**self.ROW, **ident, "bytes": len(good), "sha256": sha}
+                (shared / kind / "歡樂").mkdir(parents=True)
+                (shared / kind / row["file"]).write_bytes(good)
+                local, listed = self.home / folder / row["file"], self.d / f"{kind}.json"
+                listed.write_text(json.dumps([row]), encoding="utf-8")
+
+                def sync():
+                    said = io.StringIO()
+                    with contextlib.redirect_stdout(said):
+                        self.assertEqual(lib.cmd_sync(types.SimpleNamespace(manifest=str(listed), ids=[]), self.home), 0, said.getvalue())
+                    return said.getvalue()
+                self.assertNotIn("kept as", sync() + sync())
+                local.write_bytes(good + b"trimmed by hand")
+                self.assertRegex(sync(), r"kept as .*_prev.*\(\d+ KB\)")
+                self.assertEqual((local.read_bytes(), len(self.holding(self.home / folder, good + b"trimmed by hand"))), (good, 1))
+                self.assertEqual(lc.strays(self.home / folder, [row]), [], "what was put aside is not reported as a stray")
+                self.assertNotIn("kept as", sync())
+        # what a download goes through as well (lc.fetch), and the shared folder on the synced drive
+        root = self.d / "lib"
+        lc._copy(shared / "sfx" / self.ROW["file"], root / "歡樂" / "a.mp3", root)
+        (root / "歡樂" / "a.mp3").write_bytes(b"changed")
+        with contextlib.redirect_stdout(io.StringIO()):
+            lc._place(self.fresh(root, good), root / "歡樂" / "a.mp3", root)
+            (shared / "sfx" / self.ROW["file"]).write_bytes(b"changed too")
+            lc._place(self.fresh(shared / "sfx", good), shared / "sfx" / self.ROW["file"], None)
+        self.assertEqual((len(self.holding(root, b"changed")), len(self.holding(shared, b"changed too"))), (1, 1))
+        self.assertEqual(list(shared.rglob(RECORD)), [], "no record on the synced drive")
+
+    def fresh(self, folder, data):
+        path = folder / ".dl-new"
+        path.write_bytes(data)
+        return path
+
+    ROW = {"category": "歡樂", "file": "歡樂/a.mp3", "title": "a", "creator": "c", "creator_url": "u", "page": "p", "source_url": "s", "license_label": "CC0",
+           "license": "cc0", "credit_required": False, "duration": 3, "size": 9, "width": 1920, "height": 1080, "orientation": "landscape",
+           "thumb": "歡樂/a.jpg", "thumb_url": "t"}
+
+    def rows(self, **ident):
+        return [{**self.ROW, **ident, "note": f"第 {self.n} 次"}]
+
+    def test_the_pages_of_the_three_libraries(self):
+        import broll_library
+        import sfx_library
+        for lib, folder, ident in ((bgm_library, "bgm-library", {"track_id": "1", "openverse_id": "1", "id": "1"}), (sfx_library, "sfx-library", {"freesound_id": 1}),
+                                   (broll_library, "broll-library", {"pexels_id": 1})):
+            with self.subTest(folder):
+                listed = mock.patch.object(lib.lc, "split_rows", lambda items, ident_of, ident=ident: (self.rows(**ident), []))
+                known = mock.patch.object(lib.lc, "load_list", lambda path: [])
+                with listed, known, mock.patch.object(lib, "load_manifest", lambda path: [], create=True):
+                    self.again(lambda: lib.cmd_page(types.SimpleNamespace(manifest=None), self.home), self.home / folder / "index.html")
+                if lib is not sfx_library:
+                    def plan():
+                        (self.home / folder / ".plan.json").write_text(json.dumps({"code": "x", "items": self.rows(**ident)}), encoding="utf-8")
+                        lib.cmd_planpage(types.SimpleNamespace(manifest=None), self.home)
+                    self.again(plan, self.home / folder / "plan.html")
+
+    def test_pages_and_wish_lists(self):
+        out = self.d / "wish.json"
+        self.patch(bgm_library, "write_keywords", lambda mpath, home: self.summary())
+        self.again(lambda: bgm_library.cmd_keywords(types.SimpleNamespace(manifest=str(self.d / "m.json"), wishlist=str(out), count=self.n), self.home), out)
+
+    def summary(self):
+        path = self.d / "k" / "keywords.json"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps({"歡樂": {"tracks": 1, "keywords": ["a"], "openverse_query": "a"}}), encoding="utf-8")
+        return path
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KEEP_TAKES_PY_BB7B792132
+
 # media-asset-kit/tests/test_kie_video.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_kie_video.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_kie_video.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KIE_VIDEO_PY_3652066D34'
@@ -25718,6 +27353,7 @@ Every request goes to a throw-away server on 127.0.0.1 with a made-up key; nothi
 from __future__ import annotations
 
 import contextlib
+import gc
 import http.server
 import io
 import json
@@ -25920,6 +27556,7 @@ class PaidClipTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_small_letters_cost_the_same_and_supported_prices_stand(self):
+        gc.collect()   # Python 3.15 warns on stderr when it clears the HTTP errors of an earlier test, and that is captured here
         for low, up, price in (("768p", "768P", "19.20"), ("2k", "2K", "31.20"), (" 768P ", "768P", "19.20")):
             prices = [self.cli("estimate", "--resolution", r, "--duration", 6, "--count", 40) for r in (low, up)]
             self.assertEqual(prices[0], prices[1])
@@ -25940,6 +27577,21 @@ class PaidClipTests(unittest.TestCase):
             self.assertEqual((code, "US$" in printed, self.server.posts), (2, False, []), printed)
 
     # -------------------------------------------------- A7: the clip already paid for
+    def kept_clips(self):
+        return sorted(self.out.glob("clip.before-*.mp4"))
+
+    def test_a_clip_that_cannot_take_its_place_leaves_the_old_one_there(self):
+        self.earlier()
+        real = Path.replace
+
+        def no_room(path, target):
+            if Path(target).name == "clip.mp4":
+                raise OSError(28, "No space left on device")
+            return real(path, target)
+        with mock.patch.object(Path, "replace", no_room):
+            self.assertEqual(self.run_cli("--yes")[0], 5)
+        self.assertEqual(((self.out / "clip.mp4").read_bytes(), self.kept_clips()), (OLD, []))
+
     def test_a_second_send_keeps_the_first_clip_and_its_record(self):
         self.earlier()
         self.server.on_post = lambda: sorted(p.name for p in (self.out / "_prev").glob("*/*"))
@@ -25949,7 +27601,9 @@ class PaidClipTests(unittest.TestCase):
         self.assertEqual(((self.out / "clip.mp4").read_bytes(), (self.out / "prompt.txt").read_text(encoding="utf-8")),
                          (CLIP, "第二版"))
         kept = self.out / self.meta()["previous"]
-        self.assertEqual((kept / "clip.mp4").read_bytes(), OLD)
+        self.assertEqual([p.read_bytes() for p in self.kept_clips()], [OLD], "one copy, beside the new clip")
+        self.assertRegex(printed, r"note: 付費做的舊檔 clip\.mp4 留成 .*clip\.before-\d{8}-\d{6}\.mp4（\d+ KB）")
+        self.assertFalse((kept / "clip.mp4").exists(), "not a second time in _prev/")
         self.assertEqual((self.meta(kept)["task_id"], self.meta(kept)["estimate"]), ("T-OLD", {"usd": 0.4}))
         self.assertEqual((kept / "prompt.txt").read_text(encoding="utf-8"), "第一版")
         self.assertEqual(self.run_cli("--yes", prompt="第三版")[0], 0)
@@ -26075,7 +27729,7 @@ class PaidClipTests(unittest.TestCase):
         (self.out / "clip.mp4").write_bytes(b"put here by hand")
         code, printed = self.cli("status", "T-9", "--download", "--out", self.out)
         self.assertEqual((code, (self.out / "clip.mp4").read_bytes()), (0, CLIP), printed)
-        self.assertEqual([p.read_bytes() for p in (self.out / "_prev").glob("*/clip.mp4")], [b"put here by hand"])
+        self.assertEqual([p.read_bytes() for p in self.kept_clips()], [b"put here by hand"])
 
 
     # -------------------------------------------------- found by the independent review
@@ -26134,10 +27788,10 @@ class PaidClipTests(unittest.TestCase):
     def test_an_edited_clip_is_kept_and_the_same_one_is_not_copied_again(self):
         self.assertEqual(self.run_cli("--yes")[0], 0)
         self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 0)
-        self.assertFalse((self.out / "_prev").exists(), "the same clip again")
+        self.assertEqual((self.kept_clips(), (self.out / "_prev").exists()), ([], False), "the same clip again")
         (self.out / "clip.mp4").write_bytes(mp4(b"cut by hand "))
         self.assertEqual(self.cli("status", "T-NEW", "--download", "--out", self.out)[0], 0)
-        self.assertEqual([p.read_bytes() for p in (self.out / "_prev").glob("*/clip.mp4")], [mp4(b"cut by hand ")])
+        self.assertEqual([p.read_bytes() for p in self.kept_clips()], [mp4(b"cut by hand ")])
         self.assertEqual((self.out / "clip.mp4").read_bytes(), CLIP)
 
     def test_two_runs_at_once_pay_once(self):
@@ -27004,8 +28658,8 @@ class PaidClipTests(unittest.TestCase):
             self.assertEqual(self.run_cli("--yes", prompt="第二版")[0], 0)
         self.assertEqual(self.regen_clip()[0], minimax_h3.EXIT_NEEDS_CONFIRM)
         kept = self.out / self.meta()["previous"]
-        for name in ("clip.mp4", "prompt.txt"):   # the first one is chosen after all
-            shutil.copyfile(kept / name, self.out / name)
+        for was, name in ((self.kept_clips()[0], "clip.mp4"), (kept / "prompt.txt", "prompt.txt")):   # the first one is chosen after all
+            shutil.copyfile(was, self.out / name)
         code, printed = self.regen_clip("--yes")
         self.assertEqual((code, self.sent_text()), (0, "第一版"), printed)
         # made again once: the record of the clip is in _prev/ now, and still tells
@@ -33379,6 +35033,15 @@ class LocalImageNeverReturnsTheOldFile(unittest.TestCase):
             self.assertIn("old", [p.read_text(encoding="utf-8") for p in (self.dst.parent / "_prev").iterdir()])
             self.assertEqual(sorted(p.name for p in self.dst.parent.iterdir()), ["_prev", "pic.png"])
 
+    def test_a_link_at_out_is_moved_and_its_file_left_alone(self):
+        for which in ("edit", "image"):
+            mine = touch(self.root / f"mine-{which}.png", "mine")
+            self.dst.unlink()
+            self.dst.symlink_to(f"../{mine.name}")
+            self.assertEqual(self.run_it(which)[0], 0)
+            self.assertEqual((self.dst.is_symlink(), self.dst.read_text(encoding="utf-8"), mine.read_text(encoding="utf-8")), (False, "new", "mine"))
+            self.assertIn(str(mine.resolve()), [str(p.resolve()) for p in (self.dst.parent / "_prev").iterdir()], "the link still leads there")
+
     def test_failure_leaves_the_old_picture_and_reports_failure(self):
         self.rc = 1
         for which in ("edit", "image"):
@@ -33444,6 +35107,14 @@ class SingleDesignedVoice(unittest.TestCase):
             self.assertEqual(out.read_text(encoding="utf-8"), "new")
             self.assertNotIn("已存在", text)
             self.assertIn(str(out.resolve()), text)
+
+    def test_a_link_at_out_is_moved_and_its_file_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            mine = touch(root / "mine.wav", "mine")
+            (root / "voice.wav").symlink_to("mine.wav")
+            self.run_design(root / "voice.wav")
+            self.assertEqual(((root / "voice.wav").read_text(encoding="utf-8"), mine.read_text(encoding="utf-8")), ("new", "mine"))
 
     def test_non_wav_out_is_refused_and_a_same_named_wav_stays(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -33534,6 +35205,13 @@ class BreezyVoiceExistingTake(unittest.TestCase):
         self.assertEqual(code, 0, text)
         self.assertEqual(self.read("line.wav"), "new")
         self.assertEqual([p.read_text(encoding="utf-8") for p in (self.root / "_prev").iterdir()], ["old"])
+
+    def test_a_link_at_out_is_moved_and_its_file_left_alone(self):
+        mine = touch(self.root / "mine.wav", "mine")
+        (self.root / "line.wav").symlink_to("mine.wav")
+        self.assertEqual(self.single("第一句")[0], 0)
+        self.assertEqual((self.read("line.wav"), mine.read_text(encoding="utf-8")), ("new", "mine"))
+        self.assertEqual([p.resolve() for p in (self.root / "_prev").iterdir()], [mine.resolve()])
 
     def test_same_words_are_kept_and_changed_words_are_redone(self):
         self.single("第一句")
@@ -33827,6 +35505,702 @@ class FilmGatesNameTheChecklist(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_UPSTREAM_20261202_PY_EBB5185317
+
+# media-asset-kit/tests/test_write_sites.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_write_sites.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_write_sites.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_WRITE_SITES_PY_C6021560D6'
+"""所有會寫檔、換檔、改名、刪檔的地方都登記在 write_sites.json：目標是誰的、已存在時怎麼處理、哪一項測試。
+新增一處沒登記就會失敗。write_sites.py（掃描器）和 code-animation-video 的那一支逐位元相同，keep_edits.py 自己的寫檔點登記在那邊。"""
+from collections import Counter
+from pathlib import Path
+import json, re, sys, unittest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import write_sites  # noqa: E402
+
+
+class WriteSiteTests(unittest.TestCase):
+    def test_every_place_that_writes_is_written_down(self):
+        book = json.loads((HERE / "write_sites.json").read_text(encoding="utf-8"))
+        told = {(file, key): row for file, rows in book.items() for key, row in rows.items()}
+        found = Counter((r["file"].replace("scripts/", "", 1), f"{r['func']} | {r['kind']}") for r in write_sites.scan(HERE.parent))
+        found = {k: n for k, n in found.items() if k[0] != "keep_edits.py"}
+        self.assertEqual({k: n for k, n in found.items() if told.get(k, [0])[0] != n}, {},
+                         "先看那個檔可能是誰的、改過的、捷徑會怎樣，文字用 keep_edits.write_text、成品用 placing.making 寫，再登記到 write_sites.json："
+                         "\"函式 | 種類\": [幾處, 誰的, 已存在時, 測試]")
+        self.assertEqual(sorted(k for k in told if k not in found), [], "腳本裡已經沒有了，從 write_sites.json 拿掉")
+        names = set(re.findall(r"def (test_\w+)", "\n".join(f.read_text(encoding="utf-8") for f in HERE.glob("test_*.py"))))
+        self.assertEqual(sorted({row[3] for row in told.values() if row[3]} - names), [], "沒有這項測試")
+
+    def test_the_search_is_the_shared_one(self):
+        other = HERE.parents[1] / "code-animation-video" / "tests" / "write_sites.py"
+        if not other.is_file():
+            self.skipTest("旁邊沒有 code-animation-video")
+        self.assertEqual(other.read_bytes(), (HERE / "write_sites.py").read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_WRITE_SITES_PY_C6021560D6
+
+# media-asset-kit/tests/write_sites.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_WRITE_SITES_JSON_887CB1B871'
+{
+ "bgm_library.py": {
+  "cmd_keywords | keep_edits.write_text": [1, "--wishlist 的願望清單（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_pages_and_wish_lists"],
+  "cmd_move.change | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_move.change | os.replace": [1, "素材庫的一首", "搬到新分類，檔名帶編號，不撞名", "test_move_files_a_track_by_hand_and_reclassify_leaves_it"],
+  "cmd_page | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_page | keep_edits.write_text": [1, "素材庫總覽頁", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_pages_of_the_three_libraries"],
+  "cmd_planpage | keep_edits.write_text": [1, "下載計畫頁", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_pages_of_the_three_libraries"],
+  "cmd_reclassify | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_reclassify | library_common.save_json": [1, "素材庫的清單", "鎖住再讀、改、寫；暫名檔寫完才換上，其他列照舊", "test_an_entry_added_meanwhile_is_kept"],
+  "cmd_reclassify | os.replace": [1, "素材庫的一首", "搬到新分類，檔名帶編號，不撞名", "test_reclassify_moves_freesound_tracks_and_leaves_openverse_ones"],
+  "cmd_remove | Path.unlink": [1, "本機素材庫的一首", "使用者指名完整編號才刪", "test_remove_wants_the_whole_id"],
+  "cmd_top | keep_edits.write_text": [1, "下載清單 top-plan.txt", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_top_lists_then_downloads_popular_music_by_mood_with_keywords"],
+  "download | library_common.fetch": [1, "本機素材庫（MEDIA_KIT_HOME，可以用 sync 重抓）", "檔名帶編號，內容要和清單的雜湊一樣", ""],
+  "drop_empty_dirs | Path.rmdir": [1, "素材庫的分類資料夾", "空的才刪", "test_reclassify_moves_freesound_tracks_and_leaves_openverse_ones"],
+  "write_keywords | library_common.save_json": [1, "keywords.json（由清單算出來的摘要）", "整份重算；不是手寫的檔", "test_a_rejected_track_stays_out_and_keywords_make_an_openverse_wishlist"]},
+ "breeze_tts.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | placing.making": [1, "角色參考音", "已經有的一律不重做；先寫在旁邊的隱藏資料夾，寫完才換上", "test_film_mode_keeps_existing_reference_voices_without_any_record"],
+  "main | soundfile.write": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""]},
+ "breezyvoice_tts.py": {
+  "append_record | open": [1, "執行紀錄", "只往後加", ""],
+  "keep_previous | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "keep_previous | Path.rename": [1, "舊的一句", "一律移到 _prev/，不蓋同名", "test_unknown_old_file_is_not_returned_as_the_new_line"],
+  "keep_previous | keep_edits.move_link": [1, "輸出位置上的捷徑", "搬到 _prev/，仍指到原來的檔；那個檔不動", "test_a_link_at_out_is_moved_and_its_file_left_alone"],
+  "main | Path.replace": [1, "一句台詞", "舊的已移到 _prev/", "test_a_link_at_out_is_moved_and_its_file_left_alone"],
+  "main | keep_edits.scratch": [1, "旁邊的暫存資料夾（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_what_a_killed_run_left_is_cleared_by_the_next"],
+  "save_wav | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "save_wav | soundfile.write": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", "test_a_failed_redo_leaves_the_file_at_out"]},
+ "broll_library.py": {
+  "cmd_apply | Path.unlink": [1, "剛下載、檢查沒過的檔", "只刪這次自己下載的", "test_without_ffprobe_at_plan_time_apply_records_the_measured_size"],
+  "cmd_page | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_page | keep_edits.write_text": [1, "素材庫總覽頁", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_pages_of_the_three_libraries"],
+  "cmd_planpage | keep_edits.write_text": [1, "下載計畫頁", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_pages_of_the_three_libraries"],
+  "cmd_remove | Path.unlink": [1, "本機素材庫的一段", "使用者指名完整編號才刪", "test_remove_drops_video_and_thumbnail"],
+  "download | library_common.fetch": [1, "本機素材庫（MEDIA_KIT_HOME，可以用 sync 重抓）", "檔名帶編號，內容要和清單的雜湊一樣", ""],
+  "fetch_thumb | library_common.fetch": [1, "本機素材庫（MEDIA_KIT_HOME，可以用 sync 重抓）", "檔名帶編號，內容要和清單的雜湊一樣", ""],
+  "import_thumb | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "import_thumb | ffmpeg -y": [1, "匯入影片的縮圖", "檔名帶編號，內容由影片決定", "test_import_measures_the_clip_keeps_its_licence_and_restores_on_sync"]},
+ "castcheck.py": {
+  "write_outputs | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "write_outputs | Path.save": [2, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "write_outputs | Path.unlink": [1, "上次做、沒改過的並排圖", "只刪 pairs_NN.jpg 裡和上次一樣的", "test_cast_sheets_ticks_and_notes"],
+  "write_outputs | keep_edits.set_aside": [1, "上次的並排圖（會畫記號）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_cast_sheets_ticks_and_notes"],
+  "write_outputs | keep_edits.write_text": [2, "castcheck.md（會勾、會寫字）、castcheck.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小；勾選另外帶到新的那份", "test_cast_sheets_ticks_and_notes"],
+  "write_outputs | placing.making": [2, "faces.jpg、pairs_NN.jpg（會畫記號）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_cast_sheets_ticks_and_notes"]},
+ "cut_sheet.py": {
+  "build | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "build | Path.save": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "build | Path.unlink": [1, "上次做、沒改過的並排圖", "只刪 cut_NN.jpg 裡和上次一樣的", "test_untouched_sheets_are_replaced_and_marked_ones_kept"],
+  "build | keep_edits.put": [1, "剪接點並排圖（會畫記號）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_untouched_sheets_are_replaced_and_marked_ones_kept"],
+  "build | keep_edits.set_aside": [1, "剪接點並排圖（會畫記號）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_untouched_sheets_are_replaced_and_marked_ones_kept"],
+  "build | keep_edits.write_text": [1, "cuts.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_untouched_sheets_are_replaced_and_marked_ones_kept"],
+  "build | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "grab | ffmpeg -y": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""]},
+ "drama3_tts.py": {
+  "main | placing.making": [1, "一句台詞（會剪、會修）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_spoken_lines"],
+  "main | soundfile.write": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""]},
+ "film_mac.py": {
+  "adopt_template_script | shutil.copyfile": [1, "片資料夾裡的範本程式", "只補缺的，已有的不換", ""],
+  "ai_root | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "ai_root | shared_files.link_to": [3, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "blur_retake | command with an output": [1, "那一鏡的新片", "舊的已改名成 _take<N>", "test_blur_fix_reshoots_then_rechecks_and_goes_on"],
+  "blur_retake | keep_edits.update": [1, "那一鏡的 spec.json", "先複製成 spec_take<N>.json，只改步數", "test_blur_fix_reshoots_then_rechecks_and_goes_on"],
+  "cmd_check | command git": [1, "（git log，只讀）", "不寫檔", ""],
+  "cmd_new | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_new | shutil.copyfile": [1, "新的片資料夾", "資料夾有東西就停", ""],
+  "cmd_tool | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "edge_path_dir | shared_files.link_to": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "edge_path_dir | shared_files.write_shared": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "keep_reports | placing.making": [1, "out/versions/ 裡的自審報告（會批註）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_the_reports_kept_with_a_version"],
+  "keep_reports | shutil.copy2": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "keep_version | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "keep_version | shutil.copy2": [1, "out/versions/ 裡的成片", "資料夾裡是別版就改放 v<N>-2，不蓋", "test_a_recut_under_the_same_number_never_overwrites"],
+  "mac_json | keep_edits.write_text": [1, "film_mac.json／battle_mac.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_scripts_and_settings_of_a_film"],
+  "merge_pron_rules | shared_files.write_shared": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "overlay_tools | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "overlay_tools | Path.unlink": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "overlay_tools | shared_files.link_to": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "prelint_specs | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "prelint_specs | command with an output": [1, "自審資料夾裡的試跑紀錄", "只試跑，不生片；每次重做", "test_current_takes_are_skipped_and_a_crash_is_an_error"],
+  "prelint_specs | keep_edits.write_text": [1, "h3_prelint.txt", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_prompt_check_before_shooting"],
+  "refresh_scripts | keep_edits.write_bytes": [1, "片資料夾裡的範本程式（可能為這支片改過）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_scripts_and_settings_of_a_film"],
+  "set_take_aside | Path.rename": [1, "重拍前的那一次", "改名成 _take<N>，號碼不重複", "test_two_takes_without_a_clip_do_not_share_a_number"],
+  "set_take_aside | shutil.copyfile": [1, "重拍前的 spec", "複製成 spec_take<N>.json，號碼不重複", "test_two_takes_without_a_clip_do_not_share_a_number"],
+  "voice_bin | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "voice_bin | shared_files.link_to": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "voice_bin | shared_files.write_shared": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""]},
+ "film_mac_qa.py": {
+  "Runner.__init__ | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "Runner.castcheck | command with an output": [1, "由被呼叫的腳本處理", "見 castcheck.py", ""],
+  "Runner.cut_sheet | command with an output": [1, "由被呼叫的腳本處理", "見 cut_sheet.py", ""],
+  "Runner.final_audio | Path.unlink": [2, "上次抽的、沒改過的聲音，或這次失敗的暫名檔", "不拿舊聲音來量", "test_the_sound_taken_out_of_the_film"],
+  "Runner.final_audio | ffmpeg -y": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "Runner.final_audio | keep_edits.set_aside": [1, "從成片抽出來的聲音", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_the_sound_taken_out_of_the_film"],
+  "Runner.final_audio | placing.making": [1, "從成片抽出來的聲音", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_the_sound_taken_out_of_the_film"],
+  "Runner.framecheck | command with an output": [1, "總表", "由 Runner.run 顧（見上）", "test_sheets_of_the_whole_film"],
+  "Runner.framecheck | placing.clear": [1, "上次的總表（會畫記號）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_sheets_of_the_whole_film"],
+  "Runner.framecheck | shutil.rmtree": [1, "framecheck.py 自己拆的單格 _f/", "每次重拆", "test_sheets_of_the_whole_film"],
+  "Runner.h3_lint | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "Runner.h3_lint | command with an output": [1, "自審資料夾裡的試跑紀錄", "只試跑，不生片；每次重做", "test_h3_lint_keeps_the_newest_lint_newer_than_the_spec"],
+  "Runner.preflight | command with an output": [1, "上架前檢查的報告", "由 Runner.run 顧（見上）", "test_reports_upstreams_checks_write"],
+  "Runner.pron_guard | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "Runner.pron_guard | Path.symlink_to": [1, "台詞聲音的捷徑", "剛清空才建", "test_voice_links_and_the_list_of_lines"],
+  "Runner.pron_guard | keep_edits.write_text": [1, "lines.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_voice_links_and_the_list_of_lines"],
+  "Runner.pron_guard | placing.clear": [1, "台詞聲音的捷徑", "只拿掉捷徑；別人放的檔移到 _prev/", "test_voice_links_and_the_list_of_lines"],
+  "Runner.run | keep_edits.write_text": [1, "每支工具的輸出", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_output_of_every_check"],
+  "Runner.run | placing.written_by_a_tool": [1, "上游檢查工具自己寫的報告與圖（會批註）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_reports_upstreams_checks_write"],
+  "Runner.stutter | Path.replace": [1, "那一鏡的片", "修之前的已存成 clip_before_stutter_fix.mp4", "test_the_take_kept_before_a_stutter_fix"],
+  "Runner.stutter | Path.write_text": [1, "修好的片的雜湊", "只有這支程式讀", ""],
+  "Runner.stutter | placing.making": [1, "clip_before_stutter_fix.mp4", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_the_take_kept_before_a_stutter_fix"],
+  "Runner.stutter | shutil.copy2": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "Runner.voice_diff | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "Runner.voice_diff | Path.symlink_to": [1, "前幾場對決的捷徑", "剛清空才建", "test_earlier_battles_are_only_linked"],
+  "Runner.voice_diff | placing.clear": [1, "前幾場對決的捷徑", "只拿掉捷徑；別人放的檔移到 _prev/", "test_earlier_battles_are_only_linked"],
+  "battle_timeline | keep_edits.write_text": [1, "時間表", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_battle_timeline_is_converted_for_flashcheck"],
+  "film_timeline | keep_edits.write_text": [1, "時間表", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_sheets_of_the_whole_film"],
+  "mark_asr_log | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "mark_asr_log | open": [1, "執行紀錄", "只往後加", ""],
+  "template | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "template | Path.write_text": [1, "要人填的表", "已經有就不寫", "test_a_sheet_somebody_fills_in_is_written_once"],
+  "write_report | keep_edits.write_text": [1, "每一關的報告（會在上面回答）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_a_gate_report_somebody_answered"]},
+ "film_mac_qa_tools.py": {
+  "mouth | keep_edits.write_text": [1, "mouth.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", ""]},
+ "film_mac_site/sitecustomize.py": {
+  "_asr_log | open": [1, "執行紀錄", "只往後加", ""],
+  "_asr_log | os.makedirs": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "_patch_ultralytics.YOLO.__init__ | os.makedirs": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "_soundfile_io.save | soundfile.write": [2, "上游程式指定的檔", "代替 torchaudio.save，寫到哪由上游決定", ""]},
+ "film_mac_tools/ace_song.py": {
+  "<module> | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "<module> | Path.unlink": [1, "剛生出來的 wav", "已轉成 flac", "test_song_candidates_and_their_settings"],
+  "<module> | command with an output": [1, "由被呼叫的腳本處理", "見 media_kit.py ace_song", ""],
+  "<module> | ffmpeg -y": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "<module> | keep_edits.write_text": [2, "ace_style.txt、config.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_song_candidates_and_their_settings"],
+  "<module> | placing.making": [1, "候選歌", "已經有的不重做；先寫在旁邊的隱藏資料夾，寫完才換上", "test_song_candidates_and_their_settings"]},
+ "film_mac_tools/gen_image.py": {
+  "<module> | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "<module> | command with an output": [3, "首幀、定妝照", "上游看到已有就不叫它；本機路線由 media_kit.py 移到 _prev/", "test_the_message_names_the_file_upstream_looks_for"],
+  "<module> | open": [1, "執行紀錄", "只往後加", ""]},
+ "film_mac_tools/gen_music3.py": {
+  "<module> | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "<module> | Path.write_text": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "<module> | command with an output": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "<module> | ffmpeg -y": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "<module> | placing.making": [1, "片子的配樂（會剪、會混）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_film_music"]},
+ "film_mac_tools/h3_shot.py": {
+  "<module> | keep_edits.update": [1, "那一鏡的 spec.json", "試拍時只改 size，其他照舊", "test_the_prompt_notes_of_a_shot"],
+  "<module> | keep_edits.write_text": [1, "h3_lint.txt", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_prompt_notes_of_a_shot"]},
+ "film_mac_tools/make_ming.py": {
+  "<module> | tempfile.mkdtemp": [1, "系統暫存資料夾", "這次執行自己建", ""],
+  "gen_one | command with an output": [1, "由被呼叫的腳本處理", "見 ming_tts.py", ""]},
+ "film_mac_tools/resing_lines.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | ffmpeg -y": [1, "切好的候選片段（快取，檔名帶窗的秒數）", "由候選音檔重切", ""],
+  "main | keep_edits.write_text": [1, "逐句聽寫表（會批註）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_lines_of_a_song_sung_again"]},
+ "film_mac_tools/upscale_vsr.py": {
+  "<module> | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "<module> | command with an output": [1, "由被呼叫的腳本處理", "見 media_kit.py upscale", ""]},
+ "film_mac_tools/yue_song.py": {
+  "<module> | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "<module> | command with an output": [1, "由被呼叫的腳本處理", "見 media_kit.py yue2_song", ""]},
+ "film_subs.py": {
+  "main | keep_edits.write_text": [2, "上架用的 .srt、台詞字卡（都會手改）", ".srt 不一樣就停，--force 才換；和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_subtitles_and_line_cards"]},
+ "h3_gguf_patch.py": {
+  "main | Path.write_bytes": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""]},
+ "h3_local.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | Path.unlink": [1, "ComfyUI/input 裡這次的輸入", "只刪自己放的", "test_main_stages_inputs_under_the_unique_tag"],
+  "main | keep_edits.write_text": [1, "h3_meta.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_local_h3_clips"],
+  "main | placing.making": [1, "生好的一鏡 clip.mp4", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_local_h3_clips"],
+  "main | shutil.copyfile": [3, "ComfyUI/input 裡這次的輸入", "檔名帶亂數，不撞別人的", "test_main_stages_inputs_under_the_unique_tag"],
+  "main | shutil.move": [1, "ComfyUI 剛輸出的片", "搬到暫名檔再換上", "test_local_h3_clips"],
+  "start_server | open": [1, "這一次執行的伺服器或模型紀錄", "每次重開；不是作品", ""]},
+ "kie_suno.py": {
+  "cmd_poll | Path.write_bytes": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "cmd_poll | keep_edits.update": [1, "付費任務的紀錄", "只加結果，其他照舊；一步換上", "test_songs_from_kie"],
+  "cmd_poll | placing.making": [1, "下載的付費歌曲", "舊檔一律留成 .before-<時間>（見 placing.keep_paid）", "test_songs_from_kie"],
+  "cmd_save_key | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_save_key | Path.write_text": [1, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
+  "cmd_save_key | os.chmod": [2, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
+  "cmd_submit | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "read_clipboard | command with an output": [1, "（xclip -o，讀剪貼簿）", "不寫檔", ""],
+  "save_task | Path.write_text": [1, "付費任務的紀錄", "同名已存在就先停，不送出", ""]},
+ "kie_video.py": {
+  "cmd_poll | Path.write_bytes": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "cmd_poll | placing.making": [1, "下載的付費片段", "舊檔一律留成 .before-<時間>（見 placing.keep_paid）", "test_paid_clips"],
+  "save_tasks | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "save_tasks | Path.replace": [1, "付費任務的紀錄 tasks.json", "讀進來加上結果再寫回", "test_submit_uploads_creates_tasks_and_skips_sent_shots"],
+  "save_tasks | Path.write_text": [1, "暫名檔", "寫完才換上", ""]},
+ "layout_sheet.py": {
+  "main | Path.save": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "main | placing.making": [1, "布置圖總覽（會畫記號）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_layout_sheets"]},
+ "library_common.py": {
+  "_copy | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "_copy | os.chmod": [1, "匯入的素材", "檔名帶雜湊；暫名檔寫完才換上", "test_every_import_and_removal_is_kept"],
+  "_copy | os.unlink": [1, "匯入的素材", "檔名帶雜湊；暫名檔寫完才換上", "test_every_import_and_removal_is_kept"],
+  "_copy | shutil.copyfile": [1, "匯入的素材", "檔名帶雜湊；暫名檔寫完才換上", "test_every_import_and_removal_is_kept"],
+  "_copy | tempfile.mkstemp": [1, "匯入的素材", "檔名帶雜湊；暫名檔寫完才換上", "test_every_import_and_removal_is_kept"],
+  "_open | open": [1, "（開網址，不是檔案）", "不寫檔", ""],
+  "_place | keep_edits.put": [1, "素材庫裡的檔（可能剪過、調過音量）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_sync_keeps_a_file_somebody_changed"],
+  "_place | keep_edits.set_aside": [1, "雲端共用的匯入原檔", "內容不同才移到 _prev/", "test_sync_keeps_a_file_somebody_changed"],
+  "_place | os.replace": [1, "雲端共用的匯入原檔", "上一列先留過才換", "test_sync_keeps_a_file_somebody_changed"],
+  "clean_temps | Path.unlink": [1, "自己的暫名檔", "超過一小時才清", "test_sync_drops_old_leftovers_only"],
+  "fetch | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "fetch | os.fdopen": [1, "本機素材庫（MEDIA_KIT_HOME，可以用 sync 重抓）", "檔名帶編號，內容要和清單的雜湊一樣", ""],
+  "fetch | os.unlink": [1, "本機素材庫（MEDIA_KIT_HOME，可以用 sync 重抓）", "檔名帶編號，內容要和清單的雜湊一樣", ""],
+  "fetch | tempfile.mkstemp": [1, "本機素材庫（MEDIA_KIT_HOME，可以用 sync 重抓）", "檔名帶編號，內容要和清單的雜湊一樣", ""],
+  "save_json | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "save_json | os.fdopen": [1, "素材庫的清單", "鎖住再讀、改、寫；暫名檔寫完才換上，其他列照舊", "test_an_entry_added_meanwhile_is_kept"],
+  "save_json | os.replace": [1, "素材庫的清單", "鎖住再讀、改、寫；暫名檔寫完才換上，其他列照舊", "test_an_entry_added_meanwhile_is_kept"],
+  "save_json | os.unlink": [1, "素材庫的清單", "鎖住再讀、改、寫；暫名檔寫完才換上，其他列照舊", "test_an_entry_added_meanwhile_is_kept"],
+  "save_json | tempfile.mkstemp": [1, "素材庫的清單", "鎖住再讀、改、寫；暫名檔寫完才換上，其他列照舊", "test_an_entry_added_meanwhile_is_kept"],
+  "write_catalog | shared_files.write_shared": [1, "CATALOG.md", "檔頭寫明「由程式自動產生，不要手改（下次更新會蓋掉）」", "test_apply_downloads_the_plan_and_records_credits"]},
+ "media_kit.py": {
+  "_change_state | os.replace": [1, "讀不了的安裝紀錄", "改名留著", "test_a_broken_install_record_is_named_and_kept"],
+  "_change_state | shared_files.write_shared": [1, "安裝紀錄", "鎖住再讀、改、寫", "test_installs_side_by_side_keep_every_record"],
+  "ace_server_pid | command with an output": [1, "（ps -o，只讀）", "不寫檔", ""],
+  "ace_song | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "ace_song | keep_edits.write_text": [1, "歌的紀錄", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_ace_step_songs"],
+  "ace_song | open": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "ace_song | placing.making": [1, "歌（會剪、會混）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_ace_step_songs"],
+  "ace_song | shutil.copyfileobj": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "ace_start | Path.unlink": [1, "自己的 server.pid", "關掉伺服器就刪", "test_ctrl_c_while_the_server_starts"],
+  "ace_start | Path.write_text": [1, "自己的 server.pid", "關掉伺服器就刪", "test_ctrl_c_while_the_server_starts"],
+  "ace_start | open": [1, "這一次執行的伺服器或模型紀錄", "每次重開；不是作品", ""],
+  "ace_stop | Path.unlink": [1, "自己的 server.pid", "關掉伺服器就刪", "test_ctrl_c_while_the_server_starts"],
+  "begin_smoke | Path.unlink": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "cmd_detect | command git": [2, "（查有沒有裝）", "不寫檔", ""],
+  "cmd_stems | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_stems | command with an output": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "cmd_stems | placing.pending_path": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "cmd_stems | placing.put_all": [1, "分離出來的人聲與伴奏（會再修）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_stems"],
+  "drama3 | command with an output": [1, "由被呼叫的腳本處理", "見 drama3_tts.py", ""],
+  "edit | command with an output": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "edit | os.replace": [1, "一張圖", "舊的一律移到 _prev/", "test_success_puts_the_new_picture_at_out_and_keeps_the_old"],
+  "edit | placing.pending_path": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "fetch | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "fetch | Path.replace": [2, "模型檔（可以重抓）", "先下載成 .part，核對過才換上", ""],
+  "fetch | Path.unlink": [1, "模型檔（可以重抓）", "先下載成 .part，核對過才換上", ""],
+  "fetch | command with an output": [1, "模型檔（可以重抓）", "先下載成 .part，核對過才換上", ""],
+  "fetch | open": [1, "模型檔（可以重抓）", "先下載成 .part，核對過才換上", ""],
+  "fetch | shutil.copyfileobj": [1, "模型檔（可以重抓）", "先下載成 .part，核對過才換上", ""],
+  "git_head | command git": [1, "（git rev-parse，只讀）", "不寫檔", ""],
+  "image | command with an output": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "image | os.replace": [1, "一張圖", "舊的一律移到 _prev/", "test_success_puts_the_new_picture_at_out_and_keeps_the_old"],
+  "image | placing.pending_path": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "image_size | command sips": [1, "（讀圖片尺寸）", "不寫檔", ""],
+  "install_acestep | command git": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_breezyvoice | command git": [3, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_h3extras | command git": [3, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_h3extras | shared_files.link_to": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_h3local | Path.mkdir": [4, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_h3local | command git": [5, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_h3local | command with an output": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_h3local | shared_files.link_to": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_h3local | shutil.copyfile": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_loratrain | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_loratrain | command git": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_qwenedit | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_sfx | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_sfx | command git": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_sfx | shutil.copy2": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_sfx | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "install_upscale | Path.mkdir": [3, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_upscale | command git": [4, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_upscale | command with an output": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_upscale | ffmpeg -y": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "install_vcswap | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "install_yue2 | command git": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "keep_previous | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "keep_previous | keep_edits.move_link": [1, "輸出位置上的捷徑", "搬到 _prev/，仍指到原來的檔；那個檔不動", "test_a_link_at_out_is_moved_and_its_file_left_alone"],
+  "keep_previous | os.replace": [1, "舊的圖或聲音", "一律移到 _prev/，不蓋同名", "test_success_puts_the_new_picture_at_out_and_keeps_the_old"],
+  "lora_dataset | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "lora_dataset | command with an output": [1, "訓練用的圖", "已經有的不重畫", "test_captions_of_a_training_set_stay_as_they_were_corrected"],
+  "lora_dataset | keep_edits.write_text": [1, "每張圖的說明（會手改）", "圖是舊的、說明又改過就照原樣留著；其他和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_captions_of_a_training_set_stay_as_they_were_corrected"],
+  "lora_train | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "lora_train | keep_edits.write_text": [1, "訓練設定（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_a_trained_lora_and_its_settings"],
+  "lora_train | placing.making": [1, "練好的 LoRA", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_a_trained_lora_and_its_settings"],
+  "lora_train | shutil.copyfile": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "ming | command with an output": [1, "由被呼叫的腳本處理", "見 ming_tts.py", ""],
+  "move_aside | shutil.move": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "music3_run | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "music3_run | command with an output": [1, "由被呼叫的腳本處理", "見 music3_song.py", ""],
+  "music3_run | keep_edits.write_text": [1, "配樂的歌詞檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", ""],
+  "score | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "score | command with an output": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "score | keep_edits.write_text": [1, "配樂的紀錄", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_score_measures_and_places_only_its_own_stems"],
+  "score | placing.pending_path": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "score | placing.put_all": [1, "量殘留用的分離檔", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_score_measures_and_places_only_its_own_stems"],
+  "tts | command with an output": [1, "由被呼叫的腳本處理", "見 breezyvoice_tts.py", ""],
+  "upscale | ffmpeg -y": [2, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "upscale | keep_edits.scratch": [1, "旁邊的暫存資料夾（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_what_a_killed_run_left_is_cleared_by_the_next"],
+  "upscale | placing.making": [1, "放大後的片", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小；和輸入同一個檔就停", "test_upscaled_clips"],
+  "upstream_tools | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "upstream_tools | command git": [3, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "voice_design | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "voice_design | Path.write_text": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "voice_design | shutil.move": [1, "設計出來的聲音", "舊的已移到 _prev/", "test_existing_clip_is_replaced_not_skipped"],
+  "voice_design | shutil.rmtree": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "voice_design | tempfile.mkdtemp": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "write_test_png | Path.write_bytes": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "write_text_stub | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "write_text_stub | Path.write_text": [3, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "yue2_link | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "yue2_link | Path.rmdir": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "yue2_link | Path.unlink": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "yue2_link | os.link": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "yue2_song | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "yue2_song | Path.write_text": [1, "這次的請求檔", "檔名帶時間，每次一個新的", "test_yue2_songs"],
+  "yue2_song | command with an output": [1, "這次的工作資料夾", "名稱帶時間，每次一個新的", "test_yue2_songs"],
+  "yue2_song | keep_edits.write_text": [2, "樂譜 .abc、歌的紀錄", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_yue2_songs"],
+  "yue2_song | open": [1, "這次的紀錄檔", "檔名帶時間，每次一個新的", "test_yue2_songs"],
+  "yue2_song | placing.making": [1, "歌（會剪、會混）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_yue2_songs"],
+  "yue2_song | shutil.move": [1, "剛生出來的歌", "搬到暫名檔再換上", "test_yue2_songs"]},
+ "ming_tts.py": {
+  "main | placing.making": [1, "一句台詞（會剪、會修）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_spoken_lines"],
+  "main | soundfile.write": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""]},
+ "minimax_h3.py": {
+  "cmd_run | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_save_key | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_save_key | Path.write_text": [1, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
+  "cmd_save_key | os.chmod": [2, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
+  "download | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "download | Path.replace": [2, "付費片段", "舊片一律留成 clip.before-<時間>.mp4（見 placing.keep_paid）", "test_a_second_send_keeps_the_first_clip_and_its_record"],
+  "download | Path.unlink": [2, "自己的 .part", "超過一小時或這次用完才清", "test_leftovers_of_killed_downloads_go_after_an_hour"],
+  "download | open": [1, "自己的 .part", "檢查完整才換上", "test_a_cut_off_or_empty_download_is_not_done"],
+  "download | os.rename": [1, "剛改名的舊片", "新片換不上時改回原名", "test_a_clip_that_cannot_take_its_place_leaves_the_old_one_there"],
+  "download | shutil.copyfileobj": [1, "自己的 .part", "檢查完整才換上", "test_a_cut_off_or_empty_download_is_not_done"],
+  "drop_kept | Path.rmdir": [1, "_prev/", "空的才刪", "test_a_copy_that_fails_half_way_is_taken_back"],
+  "drop_kept | shutil.rmtree": [1, "剛才自己複製的那份", "只收回自己剛建的", "test_a_copy_that_fails_half_way_is_taken_back"],
+  "drop_same_copies | Path.unlink": [1, "送出前自己複製到 _prev/ 的那份", "和旁邊留著的舊片逐位元相同才刪", "test_a_second_send_keeps_the_first_clip_and_its_record"],
+  "keep | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "keep | shutil.copyfile": [1, "舊片、提示詞、紀錄", "付費片段的資料夾：舊片、提示詞與紀錄先複製到 _prev/<時間>/，送出失敗就放回去", "test_a_second_send_keeps_the_first_clip_and_its_record"],
+  "one_send | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "put | open": [1, "提示詞與紀錄", "磁碟滿時的最後手段：直接寫回原檔", "test_a_refusal_with_no_room_left_still_frees_the_folder"],
+  "put | shared_files.write_shared": [1, "提示詞與紀錄", "付費片段的資料夾：舊片、提示詞與紀錄先複製到 _prev/<時間>/，送出失敗就放回去；捷徑照樣是捷徑（付費紀錄要跟著原檔）", "test_links_stay_links"],
+  "query_task | shutil.copy2": [1, "壞掉的紀錄", "另存新名，不蓋", "test_a_broken_record_blocks_the_send"],
+  "read_clipboard | command with an output": [1, "（xclip -o，讀剪貼簿）", "不寫檔", ""],
+  "restore_previous | Path.unlink": [1, "這次寫的 prompt.txt", "本來就沒有才刪，內容已另存", "test_a_clip_that_had_no_prompt_does_not_get_one_from_a_send_that_made_nothing"],
+  "send_failed | Path.unlink": [2, "自己多寫的一份提示詞", "原本的還在才刪", "test_a_refusal_without_a_change_still_leaves_nothing_behind"],
+  "submit | Path.unlink": [4, "_prev/ 裡重複的提示詞、送出標記", "內容另有一份才刪", "test_a_prompt_with_no_other_copy_is_not_deleted"],
+  "submit | os.open": [1, "（/dev/null）", "不寫檔", ""]},
+ "music3_song.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | placing.making": [1, "配樂（會剪、會混）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_music3_takes"],
+  "main | soundfile.write": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""]},
+ "music_library.py": {
+  "cmd_get | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_get | open": [1, "自己的 .part", "檢查完才放到位；失敗就清掉", "test_manifest_failure_removes_the_new_file"],
+  "cmd_get | os.chmod": [1, "自己的 .part", "檢查完才放到位；失敗就清掉", "test_manifest_failure_removes_the_new_file"],
+  "cmd_get | os.unlink": [2, "自己的 .part", "檢查完才放到位；失敗就清掉", "test_manifest_failure_removes_the_new_file"],
+  "cmd_get | tempfile.mkstemp": [1, "自己的 .part", "檢查完才放到位；失敗就清掉", "test_manifest_failure_removes_the_new_file"],
+  "manifest_lock | Path.unlink": [2, "自己的鎖", "用完就刪；舊的才清", "test_manifest_lock_waits_and_clears_stale_locks"],
+  "manifest_lock | os.fdopen": [1, "自己的鎖", "用完就刪；舊的才清", "test_manifest_lock_waits_and_clears_stale_locks"],
+  "manifest_lock | os.open": [1, "自己的鎖", "用完就刪；舊的才清", "test_manifest_lock_waits_and_clears_stale_locks"],
+  "open_url | open": [1, "（開網址，不是檔案）", "不寫檔", ""],
+  "place_exclusive | os.fdopen": [1, "下載的音樂", "同名已存在就停，一律不蓋", "test_file_appearing_during_the_download_is_never_overwritten"],
+  "place_exclusive | os.link": [1, "下載的音樂", "同名已存在就停，一律不蓋", "test_file_appearing_during_the_download_is_never_overwritten"],
+  "place_exclusive | os.open": [1, "下載的音樂", "同名已存在就停，一律不蓋", "test_file_appearing_during_the_download_is_never_overwritten"],
+  "place_exclusive | os.unlink": [1, "下載的音樂", "同名已存在就停，一律不蓋", "test_file_appearing_during_the_download_is_never_overwritten"],
+  "place_exclusive | shutil.copyfileobj": [1, "下載的音樂", "同名已存在就停，一律不蓋", "test_file_appearing_during_the_download_is_never_overwritten"],
+  "update_manifest | Path.replace": [1, "讀不了的舊紀錄", "改名留著，不蓋", "test_credits_are_never_dropped"],
+  "write_text_atomic | os.chmod": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"],
+  "write_text_atomic | os.fdopen": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"],
+  "write_text_atomic | os.replace": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"],
+  "write_text_atomic | os.unlink": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"],
+  "write_text_atomic | tempfile.mkstemp": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"]},
+ "placing.py": {
+  "clear | Path.rmdir": [1, "空的子資料夾", "空的才刪", "test_a_tools_own_folder_is_emptied_without_losing_anything"],
+  "clear | Path.unlink": [3, "工作資料夾裡的捷徑、上次做的檔、空紀錄", "只拿掉捷徑；檔案要和上次做的一樣才刪", "test_a_tools_own_folder_is_emptied_without_losing_anything"],
+  "clear | keep_edits.set_aside": [1, "別人放的或改過的檔", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_a_tools_own_folder_is_emptied_without_losing_anything"],
+  "keep_paid | os.rename": [1, "付費做的舊檔", "不管有沒有改過一律改名成 .before-<時間> 並印大小；內容完全相同才不留", "test_paid_clips"],
+  "making | keep_edits.put": [1, "成品", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_the_size_of_a_big_file_is_printed"],
+  "making | os.replace": [2, "呼叫的程式自己的暫名檔（. 開頭），或付費做的成品", "前者由它自己搬到位、不留紀錄；後者的舊檔已由 keep_paid 改名留著", "test_a_callers_temporary_name_leaves_nothing_behind"],
+  "pending_path | keep_edits.scratch": [1, "旁邊的暫存資料夾（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_what_a_killed_run_left_is_cleared_by_the_next"],
+  "put_all | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "put_all | keep_edits.put": [1, "成品", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_stems"],
+  "written_by_a_tool | Path.unlink": [1, "自己剛移開的捷徑", "已放回原位才刪", "test_a_program_that_fails_leaves_a_link_where_it_was"],
+  "written_by_a_tool | keep_edits.keeping": [1, "工具自己會蓋的檔", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_a_program_that_writes_by_itself"],
+  "written_by_a_tool | keep_edits.set_aside": [1, "同名的捷徑", "先移開，工具沒寫就放回去", "test_a_program_that_fails_leaves_a_link_where_it_was"],
+  "written_by_a_tool | os.symlink": [1, "同名的捷徑", "原樣放回去", "test_a_program_that_fails_leaves_a_link_where_it_was"]},
+ "references/film-mac.md": {
+  "document | command cp": [1, "複製到暫存資料夾的測試用片資料夾", "只在暫存資料夾，不碰原片", ""]},
+ "sfx_library.py": {
+  "cmd_page | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_page | keep_edits.write_text": [1, "素材庫總覽頁", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_the_pages_of_the_three_libraries"],
+  "cmd_reclassify | Path.rmdir": [1, "素材庫的分類資料夾", "空的才刪", "test_sounds_move_to_use_based_categories_and_old_names_stay_searchable"],
+  "cmd_remove | Path.unlink": [1, "本機素材庫的一個音效", "使用者指名完整編號才刪", "test_remove_wants_the_whole_id"],
+  "cmd_top | keep_edits.write_text": [1, "下載清單 top-plan.txt", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_top_takes_popular_sound_effects_and_leaves_out_music_explicit_and_profanity"],
+  "download | library_common.fetch": [1, "本機素材庫（MEDIA_KIT_HOME，可以用 sync 重抓）", "檔名帶編號，內容要和清單的雜湊一樣", ""],
+  "move_files | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "move_files | os.replace": [1, "素材庫的一個音效", "搬到新分類，檔名帶編號，不撞名", "test_sounds_move_to_use_based_categories_and_old_names_stay_searchable"]},
+ "shared_files.py": {
+  "link_to | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "link_to | Path.symlink_to": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "link_to | Path.unlink": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "link_to | os.replace": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "locked | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "locked | open": [1, "自己的鎖", "空檔，只拿來排隊", "test_a_held_lock_is_said_and_then_given_up"],
+  "write_shared | Path.chmod": [1, "工具自己的共用檔與清單", "一樣就不寫；暫名檔寫完才換上", "test_a_script_being_renewed_is_never_half_there"],
+  "write_shared | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "write_shared | Path.unlink": [1, "工具自己的共用檔與清單", "一樣就不寫；暫名檔寫完才換上", "test_a_script_being_renewed_is_never_half_there"],
+  "write_shared | Path.write_bytes": [1, "工具自己的共用檔與清單", "一樣就不寫；暫名檔寫完才換上", "test_a_script_being_renewed_is_never_half_there"],
+  "write_shared | os.replace": [1, "工具自己的共用檔與清單", "一樣就不寫；暫名檔寫完才換上", "test_a_script_being_renewed_is_never_half_there"]},
+ "vc_swap_mac.py": {
+  "ai_root | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "ai_root | Path.unlink": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "ai_root | shared_files.link_to": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "ai_root | shared_files.write_shared": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
+  "asr_log | open": [1, "執行紀錄", "只往後加", ""],
+  "asr_log | os.makedirs": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | placing.written_by_a_tool": [1, "job.json 的 out（上游自己寫，影片或人聲）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_a_program_that_writes_by_itself"],
+  "ming_take | command with an output": [1, "由被呼叫的腳本處理", "見 ming_tts.py", ""],
+  "pick_ming_takes | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "pick_ming_takes | Path.unlink": [1, "讀不了的候選", "空的或壞的才重做", "test_an_empty_take_is_made_again"],
+  "pick_ming_takes | placing.making": [1, "挑中的一句", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_swapped_voice_takes"],
+  "pick_ming_takes | shutil.copyfile": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""]},
+ "vocal_bed.py": {
+  "build | ffmpeg -y": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
+  "build | keep_edits.write_text": [1, "量測報告", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_dialogue_free_beds"],
+  "build | placing.making": [1, "去人聲的底（會再修）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_dialogue_free_beds"],
+  "stop | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "stop | keep_edits.write_text": [1, "量測報告", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_dialogue_free_beds"]}
+}
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_WRITE_SITES_JSON_887CB1B871
+
+# media-asset-kit/tests/write_sites.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_WRITE_SITES_PY_226CEDFD75'
+"""Every call in a skill's Python that can write, replace, delete, rename or move something on disk, and every command in its
+documents that does so by itself: cp, mv, rm, >, tee, ffmpeg -y … (it only reads).
+
+Used by test_write_sites.py in code-animation-video, google-flow-video, video-processing-automation, video-creation-automation and media-asset-kit: a
+place that is not in write_sites.json fails the test, so nobody adds a write without saying whose file it is and what happens
+to one that is there already. Names are followed through `import shutil as sh` and `from os import replace`; when it cannot
+be told whether something writes (a mode in a variable), it counts as writing.
+
+  write_sites.py <skill folder> ...  -> JSON {skill: [{file, line, func, kind, code}]} on stdout
+"""
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+METHODS = {"write_text", "write_bytes", "unlink", "rmdir", "rename", "touch", "mkdir", "symlink_to", "hardlink_to", "save", "chmod",
+           "writestr", "extractall", "extract", "save_font"}
+LIBRARY = {"imwrite", "imsave", "savefig", "savez", "savez_compressed", "savetxt", "tofile", "to_csv", "to_excel", "to_json", "to_parquet", "dump_stats",
+           "VideoWriter", "urlretrieve", "FileHandler", "RotatingFileHandler"}
+ON_A_PAGE = {"screenshot", "pdf"}                                                # playwright: page.screenshot(path=…)
+MODULES = {"os": {"remove", "unlink", "rename", "replace", "removedirs", "renames", "rmdir", "link", "symlink", "truncate", "makedirs", "mkdir", "chmod",
+                  "open", "system", "popen"},
+           "shutil": {"copy", "copy2", "copyfile", "copytree", "copyfileobj", "move", "rmtree", "make_archive", "unpack_archive"},
+           "tempfile": {"mkdtemp", "mkstemp", "NamedTemporaryFile", "TemporaryDirectory"},
+           # our own helpers that write for their callers
+           "keep_edits": {"put", "write_text", "write_bytes", "set_aside", "update", "swap_in", "keeping", "move_link", "copy", "scratch"},
+           "assemble_flow": {"make_room", "contact_sheet"},
+           "outputs": {"save_text"},
+           "probe_media": {"replace_file"},
+           "placing": {"making", "put_all", "clear", "written_by_a_tool", "pending_path"},
+           "shared_files": {"link_to", "write_shared"},
+           "library_common": {"save_json", "fetch", "_copy"},
+           "music_library": {"write_text_atomic"},
+           "sqlite3": {"connect"}}
+OWN = {"make_room", "swap_in", "set_aside", "ff"}
+OUTPUTS = {"-o", "--out", "--output", "--out-dir", "--output-dir", "--output_dir", "--outdir", "--raw-json"}
+MODE = re.compile(r"^[rwax][bt]?\+?[bt]?(?:[:|](?:gz|bz2|xz|zst|\*)?)?$")               # tarfile.open(p, "w:gz") too
+FFMPEG = re.compile(r"^\s*ffmpeg\b.*\s-y\b", re.S)                                 # the whole command in one string
+
+
+def writes(mode) -> bool:
+    return isinstance(mode, str) and MODE.match(mode) is not None and any(c in mode for c in "wax+")
+
+
+def may_write(mode) -> bool:
+    """`mode` is the node of an open()'s mode, None without one."""
+    if mode is None:
+        return False
+    told = [n.value for n in ast.walk(mode) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    return any(writes(s) for s in told) if told else not isinstance(mode, ast.Constant)
+
+
+def imported(tree) -> tuple[dict, dict]:
+    """({name here: module}, {name here: (module, name there)})"""
+    modules, names = {}, {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                modules[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                names[a.asname or a.name] = ((node.module or "").split(".")[-1], a.name)
+    return modules, names
+
+
+def option_list(node) -> list[str]:
+    return [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+
+
+def calls(path: Path):
+    text = path.read_text(encoding="utf-8", errors="replace")
+    tree = ast.parse(text)
+    modules, names = imported(tree)
+    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    stack = []
+
+    def argument(node, at: int, name: str = "mode"):
+        return node.args[at] if len(node.args) > at else next((k.value for k in node.keywords if k.arg == name), None)
+
+    def call_kind(node):
+        f = node.func
+        strings = [a.value for a in [*node.args, *(k.value for k in node.keywords)] if isinstance(a, ast.Constant)]
+        if any(k.arg == "shell" and not (isinstance(k.value, ast.Constant) and not k.value.value) for k in node.keywords):
+            return "shell command"
+        if any(k.arg == "input" and isinstance(k.value, ast.Constant) and str(k.value.value).lstrip("b'\"")[:1] in ("y", "Y") for k in node.keywords):
+            return "answered yes"                     # a program that asks before it writes over a file (ffmpeg without -y)
+        words = [n.value for a in node.args for n in ast.walk(a) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        if any(FFMPEG.match(s) for s in strings if isinstance(s, str)) or any(isinstance(a, ast.JoinedStr) and FFMPEG.match("".join(words)) for a in node.args):
+            return "ffmpeg -y"
+        if isinstance(f, ast.Name):
+            if f.id == "getattr" and METHODS & {s for s in strings if isinstance(s, str)}:
+                return f"Path.{next(s for s in strings if s in METHODS)}"
+            if f.id == "open":
+                return "open" if may_write(argument(node, 1)) else None
+            module, there = names.get(f.id, ("", ""))
+            if there in MODULES.get(module, ()):
+                return f"{module}.{there}"
+            if f.id in OWN:
+                return f"own {f.id}"
+            if there in LIBRARY:
+                return f"library .{there}"
+            if f.id in {"ZipFile", "TarFile"}:
+                return "archive" if any(isinstance(s, str) and s[:1] in "wax" and len(s) < 6 for s in strings) else None
+            return None
+        if not isinstance(f, ast.Attribute):
+            return None
+        base = f.value.id if isinstance(f.value, ast.Name) else ""
+        if f.attr == "fdopen":
+            return "os.fdopen" if may_write(argument(node, 1)) else None
+        if isinstance(f.value, ast.Constant) and isinstance(f.value.value, str) and FFMPEG.match(f.value.value):         # "ffmpeg -y …".split()
+            return "ffmpeg -y"
+        module = modules.get(base, "") or (names[base][1] if base in names and names[base][1] in MODULES else "")      # from common import keep_edits
+        module = module or (base if base in MODULES and base not in names else "")          # the import is somewhere this does not see
+        if module in MODULES:
+            return f"{module}.{f.attr}" if f.attr in MODULES[module] else None
+        if f.attr == "open":                          # Path.open(mode), but wave.open(path, mode) and Image.open(path)
+            return "open" if may_write(argument(node, 1 if module or base in names else 0)) else None
+        if f.attr in ON_A_PAGE and any(k.arg == "path" for k in node.keywords):
+            return f"page.{f.attr}"
+        if f.attr == "input" and any(k.arg == "inplace" for k in node.keywords):
+            return "fileinput"
+        if f.attr == "replace" and (len(node.args) == 1 or any(k.arg == "target" for k in node.keywords)):
+            return "Path.replace"
+        if f.attr in METHODS:
+            return f"Path.{f.attr}"
+        if f.attr in LIBRARY:
+            return f"library .{f.attr}"
+        if f.attr == "write" and (module or base in names or base and len(node.args) > 1):     # soundfile.write(path, …), wavfile.write(path, …); a file takes one
+            return f"{(module or '.'.join(names.get(base, (base,)))).split('.')[-1]}.write"
+        if f.attr == "write" and node.args and re.match(r"(str|os\.fspath)\(|(args|a|ns)\.", ast.get_source_segment(text, node.args[0]) or ""):
+            return "library .write"
+        if f.attr in {"ZipFile", "TarFile"}:
+            return "archive" if any(isinstance(s, str) and s[:1] in "wax" and len(s) < 6 for s in strings) else None
+        if f.attr in {"append", "insert"} and "-y" in strings:
+            return "ffmpeg -y"
+        if f.attr in {"append", "insert"} and OUTPUTS & {s for s in strings if isinstance(s, str)}:
+            return "command with an output"
+        return None
+
+    def visit(node):
+        named = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        if named:
+            stack.append(node.name)
+        kind = None
+        if isinstance(node, ast.Call):
+            kind = call_kind(node)
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            words = option_list(node)
+            if words and words[0] in {"rm", "mv", "cp", "ln", "ditto", "rsync", "trash", "install", "curl", "git", "magick", "convert", "sips", "tee"} or words and words[0] == "sed" and "-i" in words:
+                kind = f"command {words[0]}"
+            elif len(words) > 1 and words[0] in {"sh", "bash", "zsh"} and "-c" in words:
+                kind = "shell command"
+            elif "-y" in words and not {"npx", "npm"} & set(words):               # also a piece of a command: cmd += ["-y", …]
+                kind = "ffmpeg -y"
+            elif OUTPUTS & set(words) and len(node.elts) > 1:
+                kind = "command with an output"
+        elif isinstance(node, ast.Attribute) and node.attr in {"write_text", "write_bytes", "unlink", "rmtree"} and id(node) not in called:
+            kind = f"{'shutil' if node.attr == 'rmtree' else 'Path'}.{node.attr}"       # handed on: pool.map(Path.unlink, files)
+        if kind:
+            code = re.sub(r"\s+", " ", ast.get_source_segment(text, node) or "")
+            yield {"line": node.lineno, "func": ".".join(stack) or "<module>", "kind": kind, "code": code}
+        for child in ast.iter_child_nodes(node):
+            yield from visit(child)
+        if named:
+            stack.pop()
+
+    yield from visit(tree)
+
+
+# where a command can begin: a line, after ; | & ( {, after do / then / xargs / sudo …; also LC_ALL=C cp and /bin/cp
+STARTS = (r"(?:^|[;&|({]|\b(?:do|then|else|sudo|command|exec|time|nohup|env)\s|\bxargs\s(?:-\S+\s+(?:\d+\s+|\{\}\s+)?)*)\s*"
+          r"(?:\w+=(?:\"[^\"]*\"|'[^']*'|\S*)\s+)*(?:/\S*/)?")
+TOLD = re.compile(STARTS + r"(cp|mv|rm|rmdir|trash|tee|ln|ditto|rsync|unzip|dd|truncate|sed\s+-i|curl\s.*-[oO]|wget|magick|convert"
+                  r"|install(?=\s+(?:-[a-zA-Z]|[^\s-]*[/.$]\S*\s+[^\s-])))\s+(?!-version)[^\s|]")             # not `media_kit.py install yue2`
+IN_PYTHON = re.compile(r"python\S*\s(?:.*\s)?-c\s.*(?:write_text|write_bytes|\.save\(|shutil\.|os\.(?:replace|rename|remove|unlink)|\.unlink\("
+                       r"|open\([^)]*,\s*(?:mode\s*=\s*)?[\\\"']+[wax])", re.S)
+REDIRECT = re.compile(r"(?<![-=<>&\d])>{1,2}\s*(?!/dev/null|&|=|\s|\d+(?:\.\d+)?s?\b)")
+PLACEHOLDER = re.compile(r"<[^<>\n]{1,60}>|\{\{\w+\}\}")
+
+
+def told(path: Path):
+    """The same for a document: what a reader is told to type, in code blocks (a command that goes on after a backslash is one
+    command) and between backticks."""
+    block, n, whole = False, 0, []
+    for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if re.match(r"\s*(```|~~~)", line):
+            block, whole = not block, []
+            continue
+        n = n if whole else number
+        if block and re.search(r"(?<!\\)\\$", line.rstrip()):
+            whole.append(line.rstrip()[:-1])
+            continue
+        line, whole = " ".join([*whole, line]), []
+        for text in [line] if block else re.findall(r"`([^`]+)`", line):
+            if block and re.match(r"\s*(#|<|//)", text) or " " not in text.strip():
+                continue
+            bare = re.sub(r"\s#\s.*$", "", PLACEHOLDER.sub("X", text))
+            kinds = [f"command {m.split()[0]}" for m in TOLD.findall(bare)]
+            kinds += ["ffmpeg -y"] if re.search(r"\bffmpeg\b.*\s-y\b", bare) else []
+            kinds += ["python -c"] if IN_PYTHON.search(bare) else []
+            kinds += ["redirect"] if REDIRECT.search(re.sub(r"'[^']*'|\"[^\"]*\"", "Q", bare)) and re.search(r"[\w.)\"'}]\s+>", bare) else []
+            for kind in kinds:
+                yield {"line": n, "func": "document", "kind": kind, "code": re.sub(r"\s+", " ", text).strip()}
+
+
+def scan(skill: Path):
+    out = []
+    for f in sorted(skill.rglob("*.md")):
+        rel = f.relative_to(skill)
+        if not {"local-examples", "node_modules", ".venv", "tests"} & set(rel.parts):
+            out += [{"file": rel.as_posix(), **row} for row in told(f)]
+    for f in sorted(skill.rglob("*.py")):
+        rel = f.relative_to(skill)
+        if rel.parts[0] == "tests" or "local-examples" in rel.parts or "__pycache__" in rel.parts or ".venv" in rel.parts or "node_modules" in rel.parts:
+            continue
+        for row in calls(f):
+            out.append({"file": rel.as_posix(), **row})
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps({Path(s).name: scan(Path(s)) for s in sys.argv[1:]}, ensure_ascii=False, indent=1))
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_WRITE_SITES_PY_226CEDFD75
 
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
 ````

@@ -1197,8 +1197,8 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.3.7"
-  last-updated: "2026-12-23"
+  version: "1.4.0"
+  last-updated: "2026-12-29"
 ---
 
 # Video Processing Automation
@@ -1351,7 +1351,7 @@ draft and final folders and document the route before writing files.
      stay on this machine;
 3. Smart cut:
    - 使用者說影片已經自己剪好、不要去靜音時跳過這一步：先確認這支就是定稿、之後不會再剪，
-     複製成 `<video-id>.cut.mp4` 照常往下（字幕時間軸必須對成片；之後又剪就要重新轉錄）；
+     用 `outputs.py copy` 放成 `<video-id>.cut.mp4` 照常往下（字幕時間軸必須對成片；之後又剪就要重新轉錄）；
    - read `references/smart-cut.md`;
    - run `scripts/smart_cut.py` on the raw video（可變幀率會先轉固定幀率，螢幕錄影常見，比較慢是刻意的；
      `--force-cfr` 一律先轉）;
@@ -1424,6 +1424,11 @@ draft and final folders and document the route before writing files.
      `apply_vocab.py --replace` 讀 cleaned 寫→ `<video-id>.clean.srt`；驗證一律
      `validate_srt.py --raw <video-id>.vocab.srt --clean <video-id>.clean.srt --video <video-id>.cut.mp4`（成片前面接了片頭時先用 `shift_srt.py` 整段往後移、再加 `--intro <片頭秒數>` 驗，見 `references/audio-subtitle.md` 第 6 步），
      段數與時間碼以 vocab 為基準；
+   - **重跑前不必先備份，但不要自己 `cp`、`mv` 或直接蓋掉**：腳本的輸出手改過再重跑，會先改名成
+     `<檔名>.before-<時間>` 留著並印 `note: … kept as …`（要告訴使用者），沒改過的直接換新。
+     複製、搬移一律用 `scripts/outputs.py copy`／`move`，規則相同；Agent 自己寫的檔（`cleaned.srt`、`titles.md`、
+     `metadata.md`、`edit-plan.json`…）同名的已經在時，先 `outputs.py keep <檔>` 再寫。
+     規則見 `references/audio-subtitle.md`〈重跑與手改過的檔〉；
    - 依 `references/audio-subtitle.md`〈清字規則〉整理文字，寫成
      `<video-id>.cleaned.srt`：不動段數、段號與時間碼，補全形標點，刪口頭禪，
      清完變空的段保留原文不刪；突兀的中文名詞先想是不是英文詞被聽成同音字；
@@ -1432,8 +1437,8 @@ draft and final folders and document the route before writing files.
      等使用者改完才能燒字幕或交付；`review_subtitle_terms.py --auto --words-json <逐字 JSON>`
      只能幫忙抓英文、數字、重複段、稀疏段、聽寫編出來的句子與念出來的個資；
    - 使用者每一列都不用改時勾確認表頂端的「全部無誤（no_changes）」，要改的只填那幾列。
-     接續前跑 `review_subtitle_terms.py --check term-review.md`：`no_changes` 把 `cleaned.srt`
-     複製成 `clean.srt`；`has_changes` 照填的列用 `apply_vocab.py --replace` 產生 `clean.srt`；
+     接續前跑 `review_subtitle_terms.py --check term-review.md`：`no_changes` 用 `outputs.py copy` 把
+     `cleaned.srt` 放成 `clean.srt`；`has_changes` 照填的列用 `apply_vocab.py --replace` 產生 `clean.srt`；
      其他結果以代碼 3 結束，停下來問。非互動執行時看到勾了就直接繼續；
    - when the narration was voiced by TTS with pronunciation swaps (recorded in
      `{{SYNC_ROOT}}/knowledge/讀音換字表.md`), fix the transcript as `voice-reply`
@@ -1462,9 +1467,10 @@ draft and final folders and document the route before writing files.
      之後要出片的步驟都從 `leveled.mp4` 開始：封裝、混配樂（第 11 步）、燒字幕、切精華短片
      （第 12 步；從沒配樂的這支切，配樂才不會在接點斷掉）。配樂和燒字幕都要時先混配樂，
      再拿 `mixed.mp4` 燒字幕。`cut.mp4` 只留給轉錄與對字幕；
-   - copy/rename the finished video (`mixed.mp4` when BGM was mixed in, otherwise
+   - put the finished video (`mixed.mp4` when BGM was mixed in, otherwise
      `leveled.mp4`), clean SRT, and TXT into `100_Todo/projects/<video-id>/`
-     when `100_Todo/` exists. 有燒字幕時成品就是燒錄指令的輸出，已經在那裡，不再複製影片，
+     when `100_Todo/` exists, with `outputs.py copy … --book <草稿資料夾>`（指令見〈Common Commands〉：交付資料夾裡
+     使用者改過的會留著，紀錄檔不進交付資料夾）. 有燒字幕時成品就是燒錄指令的輸出，已經在那裡，不再複製影片，
      否則會用沒字幕的檔蓋掉它。
 8. 交付自檢（逐項實際確認，不憑印象打勾；有一項不過就照實回報，不說「做完了」）：
    影片、SRT、TXT 進交付資料夾後先勾長片清單第 2 到 5 項；封面與 metadata（第 9、10
@@ -1607,7 +1613,9 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" 
   --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
 
 ffmpeg -y -i "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
-  -vn -ac 1 -ar 16000 "100_Todo/drafts/<video-id>/<video-id>.wav"
+  -vn -ac 1 -ar 16000 "100_Todo/drafts/<video-id>/.<video-id>.new.wav" \
+  && python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" move \
+  "100_Todo/drafts/<video-id>/.<video-id>.new.wav" "100_Todo/drafts/<video-id>/<video-id>.wav"   # 降噪過、剪過的那份會先留著
 
 python-tools-python \
   "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" \
@@ -1627,9 +1635,12 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitl
   --words-json "100_Todo/drafts/<video-id>/_subtitles/<video-id>.groq.json" \
   --out "100_Todo/drafts/<video-id>/term-review.md"
 
-# 使用者填完後判讀；no_changes 就把 cleaned.srt 複製成 clean.srt，has_changes 才跑下一行
+# 使用者填完後判讀；no_changes 就跑 outputs.py copy，has_changes 改跑 apply_vocab.py，兩個只跑一個
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
   --check "100_Todo/drafts/<video-id>/term-review.md"
+
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
 
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
   "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" \
@@ -1641,8 +1652,9 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.p
   --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
   --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
 
-# 驗證與排版檢查都過了：定稿字幕複製成 <video-id>.srt（之後切短片、燒字幕都讀它），再轉文字稿
-cp "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" "100_Todo/drafts/<video-id>/<video-id>.srt"
+# 驗證與排版檢查都過了：定稿字幕放成 <video-id>.srt（之後切短片、燒字幕都讀它），再轉文字稿
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" "100_Todo/drafts/<video-id>/<video-id>.srt"
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py" \
   "100_Todo/drafts/<video-id>/<video-id>.srt" --out "100_Todo/drafts/<video-id>/<video-id>.txt"
 
@@ -1657,6 +1669,12 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
   "100_Todo/drafts/<video-id>/assets/background-music.mp3" \
   --below-voice 22 --target-lufs -14 \
   --out "100_Todo/drafts/<video-id>/<video-id>.mixed.mp4"
+
+# 第 7 步：放進交付資料夾。影片給 mixed.mp4（有配樂）或 leveled.mp4；有燒字幕時影片已經在那裡，跳過第一行
+D="100_Todo/drafts/<video-id>"; P="100_Todo/projects/<video-id>"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.leveled.mp4" "$P/<chosen-title>.mp4" --book "$D"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.srt" "$P/<chosen-title>.srt" --book "$D"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.txt" "$P/<chosen-title>.txt" --book "$D"
 
 # 交付前量成片；直式版加 --portrait，刻意的閃屏用 --flash-ok <秒,…>
 python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/check_render.py" \
@@ -1855,7 +1873,9 @@ or maintenance only.
 
 ```bash
 ffmpeg -y -i "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
-  -vn -ac 1 -ar 16000 "100_Todo/drafts/<video-id>/<video-id>.wav"
+  -vn -ac 1 -ar 16000 "100_Todo/drafts/<video-id>/.<video-id>.new.wav" \
+  && python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" move \
+  "100_Todo/drafts/<video-id>/.<video-id>.new.wav" "100_Todo/drafts/<video-id>/<video-id>.wav"
 ```
 
 2. Transcribe:
@@ -2006,7 +2026,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py
 
 If the project does not have `200_Reference/vocabulary.md`, omit `--vocab`.
 內建替換清單是空的，沒有詞彙表就不會替換任何字；可先把
-`references/vocabulary.example.md` 複製成專案的詞彙表再增修。
+`references/vocabulary.example.md` 複製成專案的詞彙表再增修（專案已經有詞彙表就直接改那份，不要再複製）。
 正確寫法本身包含聽錯的字時（例如 `Agen=>Agent`），命中處已經是正確寫法就
 跳過，不會變成 `Agentt`。替換完會印出 `[CHECK]` 清單，列出前一段以英文結尾、
 下一段以英文或數字開頭的交界，請人工確認是不是一個詞被切開；英文規則改到同一段裡更長的
@@ -2023,6 +2043,23 @@ subtitle.
 5. Clean text manually or with the active Agent, preserving all SRT structure. If Groq
    repeatedly misrecognizes a project term, add the correction to
    `200_Reference/vocabulary.md` before rerunning instead of relying on memory.
+
+### 重跑與手改過的檔
+
+這個技能的腳本寫輸出前都先看同名的舊檔（2026-12-29 起）：
+
+- 和上次自己寫的一樣：直接換新，不多出檔案。
+- 改過、不是這些腳本寫的、設成唯讀，或只是捷徑：先改名成 `<檔名>.before-<時間>` 留在旁邊，印一行 `note:` 和檔案大小；捷徑指到的檔不會被寫到。
+- 輸出和輸入寫同一個檔（`apply_vocab.py`、`srt_to_txt.py`、`convert_srt_traditional.py`、`convert_json_traditional.py`）：原檔一定先留一份；同一步再跑、中間沒有人改過就不再多留。`shift_srt.py`、`clip_cut.py` 與燒錄腳本照舊直接擋下。簡轉繁的 `--in-place` 是路由器給剛產生的中繼檔用的，自己下指令不要加。
+- 留下來的是舊版，新檔裡沒有你改的字：要沿用就比對兩份搬過去，或直接拿改過的那份往下跑。
+- **自己複製、搬移、改寫檔案時也要守同一套規則**：不用 `cp`、`mv`、`>`，改用 `scripts/outputs.py`。
+  `copy <檔> <新位置>`、`move <檔> <新位置>`：同名的舊檔改過就先留；放進交付資料夾時加 `--book <草稿資料夾>`。
+  `keep <檔> …`：Agent 要自己改寫（`cleaned.srt`、`clean.trimmed.srt`、`titles.md`、`metadata.md`…）而同名檔已經在時，先跑這個再寫。
+- 判斷靠同一個資料夾裡的 `.generated.json`（隱藏檔），刪掉只會多留一份。燒字幕的紀錄放在字幕檔那邊，交付資料夾裡不會有。舊專案第一次重跑沒有紀錄，會各多留一份。
+- 被強制結束的那一次會在旁邊留下 `.new-*/` 半成品；下次寫同一個資料夾時自動清掉（只清自己標記的）。
+- 逐字 JSON 另外只留上一次的 `.prev.json`；手改過的那份不會被擠掉。確認表照舊改名成 `term-review.previous-<時間>.md`。
+
+### 清字結果另存
 
 清字結果一律另存 `cleaned.srt`，不覆寫 `vocab.srt`：`vocab.srt` 要留著當驗證
 的段數與時間碼基準。確認表對 `cleaned.srt` 產生，確認後的修正讀 `cleaned.srt`、
@@ -2041,7 +2078,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py
 
 確認表頂端有「全部無誤（no_changes）」一格，使用者每一列都不用改時只要把
 `[ ]` 改成 `[x]`。`--check` 印 `review_decision=`：`no_changes` 時把
-`cleaned.srt` 原樣複製成 `clean.srt`；`has_changes` 時照填好的列跑上面的
+`cleaned.srt` 用 `outputs.py copy` 原樣放成 `clean.srt`；`has_changes` 時照填好的列跑上面的
 `--replace`；`unfilled`、`conflict`、`not-run` 結束代碼 3，停下來問使用者。
 
 The review table matches only the supplied project vocabulary or repeated
@@ -3273,7 +3310,7 @@ Default max duration is 120 seconds. YouTube Shorts 自 2024-10 起可到 3 分�
 - 每段的起訖會對齊到來源的整格（最多挪半格），畫面、聲音、字幕用同一個長度累加，段數多也不會越差越遠；
   可變幀率的來源輸出成固定幀率，沒有聲音軌的來源照樣剪。剪完量到的長度和算出來的差超過 0.1 秒就不
   交付、回傳 1。
-- 要同時切出好幾個候選給人挑時，每個候選用不同的 `--out-dir`：輸出檔名固定是 `short.mp4`，同一個資料夾會互相覆蓋。
+- 要同時切出好幾個候選給人挑時，每個候選用不同的 `--out-dir`：輸出檔名固定是 `short.mp4`，同一個資料夾會互相覆蓋（手改過的 `short.srt`、`short.txt`、`short.mp4` 會先改名成 `short.before-<時間>` 留著，沒改過的直接換掉）。
 
 ## 9:16 直式版（使用者明確要求才做）
 
@@ -3339,6 +3376,16 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.
 一行 WARN，但照樣轉完（輸入本來就沒有字幕時這樣用沒問題）。背景影片不存在、沒有影像軌、
 畫面尺寸不同、畫面長度差超過 0.5 秒，或和輸入是同一個檔，都以代碼 2 停下、不寫檔。`--out` 是資料夾，
 或其實就是輸入、背景影片（只差大小寫、硬連結都認得出來）時也一樣。
+
+交付時把選好的那支放進 `100_Todo/projects/<video-id>/short/`，不用 `cp`：使用者改過的同名檔會先留著，紀錄檔也不進交付資料夾。
+
+```bash
+T="100_Todo/drafts/<video-id>/short-tmp"; P="100_Todo/projects/<video-id>/short"
+O="{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py"
+python3 "$O" copy "$T/short.mp4" "$P/<short-title>.mp4" --book "$T"    # 調過響度給 short.leveled.mp4，直式版給 short_9x16.mp4
+python3 "$O" copy "$T/short.srt" "$P/<short-title>.srt" --book "$T"
+python3 "$O" copy "$T/short.txt" "$P/<short-title>.txt" --book "$T"
+```
 
 ## Short Metadata
 
@@ -3519,7 +3566,7 @@ Tuning:
   很多示範等待或換場空檔；也可能是門檻太高把小聲的字吃掉。先試聽開頭、中段、結尾，轉錄後
   算每分鐘字數，和這位講者其他片子比（同一人語速通常很穩定），句子完整、語速正常才往下。
   背景噪音高時 `silencedetect` 可能一段靜音都找不到，不能拿它來判斷，改用語速。
-- 使用者已經自己剪好、不要去靜音時不跑這支：把定稿複製成 `<video-id>.cut.mp4` 照常往下，
+- 使用者已經自己剪好、不要去靜音時不跑這支：把定稿用 `outputs.py copy` 放成 `<video-id>.cut.mp4` 照常往下，
   轉字幕一定要在影片不會再動之後。
 - Confirm the output still has both video and audio streams:
   `ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration <file>`.
@@ -3632,6 +3679,8 @@ TikTok 在 y 840 以下較窄的右緣，改成上下兩段；`make_vertical.py`
 下一段開始的絕對誤差中位數：往後延 0.28、取中間 0.42、縮短前一段 0.55 秒；晚超過 0.3 秒的 4 處，早超過 0.3 秒的依序 70、101、125 處。
 1.3.6–1.3.7：聽寫時間倒退超過 1.5 秒會列 `[CHECK]`（116 集裡 5 集 11 段）；日文片裡單純的道謝不標成編的；確認表照表頭找「確認後文字」那一欄；
 短片與長片的純文字稿用同一套接字規則。
+2026-12-29（1.3.8，本技能自己的問題，不是上游）：重跑會蓋掉手改過的字幕、文字稿、清單與影片，輸出是捷徑時還會寫穿。文字輸出改走 `outputs.py`，影片走 `probe_media.replace_file`，判斷用 `keep_edits.py`（和 `code-animation-video` 的那一支逐位元相同，測試會比對）；所有寫檔的地方登記在 `tests/write_sites.json`，新增沒登記測試就失敗。
+同日（1.4.0）：文件裡還有 `cp` 把定稿字幕蓋到 `<video-id>.srt` 這類寫法，手改過的會直接不見；加 `outputs.py copy`／`move`／`keep`，文件全部改用它。燒字幕的紀錄改放字幕檔的資料夾；新檔寫好才移走舊檔；被強制結束的半成品下次自動清掉。
 
 ## Codex Adaptation
 
@@ -3854,7 +3903,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/vocabulary.example.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_VOCABULARY_EXAMPLE_MD_405F45C5F8'
 # 專案詞彙表範例
 
-# 這是範例，不會自動套用。複製到專案的 200_Reference/vocabulary.md，
+# 這是範例，不會自動套用。複製到專案的 200_Reference/vocabulary.md（已經有就直接改那份，不要再複製），
 # 刪掉用不到的行，再補上自己的人名、產品名與常被聽錯的詞。
 # 格式：一行一條，「聽錯的字=>正確的字」或用 Tab 分隔；以 # 開頭的行會被略過。
 # 只針對某一段的修正寫成「段號:原文=>新文」，例如 12:蘋果=>Apple，不會影響其他段。
@@ -3903,6 +3952,9 @@ import argparse
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import outputs  # noqa: E402
 
 # 內建替換刻意留空：頻道、課程或個人的專有詞屬於專案輸入，不放進全域 skill。
 DEFAULT_REPLACEMENTS: list[tuple[str, str]] = []
@@ -4195,8 +4247,7 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
     for index, block_position in enumerate(text_positions):
         output[block_position] = headers[index] + "\n" + updated_bodies[index] + trailing[index]
 
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text("".join(output), encoding="utf-8")
+    outputs.save_text(dst, "".join(output), src)
     print(f"[OK] 輸出 {dst}")
     print(f"     {n_replaced} 段有替換")
     if inside_notes:
@@ -4500,9 +4551,10 @@ def main():
                 print(f"[CHECK] 請打開 {check_frame} 確認沒有方框字；有方框就改交外掛 SRT。")
         except ValueError as exc:
             print(f"[WARN] 無法抽檢查畫面：{exc}")
-        shutil.copy2(tmp_final, out_video)
-        if out_video.stat().st_size != tmp_final.stat().st_size:
-            sys.exit(f"[ERR] 複製到 {out_video} 後大小不符，請重跑")
+        try:
+            probe_media.replace_file(tmp_final, out_video, book=Path(args.input_srt).resolve().parent)  # 交付資料夾裡不留紀錄檔
+        except (OSError, ValueError) as exc:
+            sys.exit(f"[ERR] 放不到 {out_video}：{exc}")
         print(f"[OK] 字幕影片製作完成：{out_video}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -4743,9 +4795,10 @@ def main() -> int:
                       "確認沒有方框字；有方框就不要交付燒錄版，改交外掛 SRT。")
             else:
                 print("[WARN] 抽檢查畫面失敗，交付前請手動播放確認字幕字型。", file=sys.stderr)
-        shutil.copy2(temp_output, args.out)
-        if args.out.stat().st_size != temp_output.stat().st_size:
-            print(f"[ERR] 複製到 {args.out} 後大小不符，請重跑。", file=sys.stderr)
+        try:
+            probe_media.replace_file(temp_output, args.out, book=args.srt.resolve().parent)  # 交付資料夾裡不留紀錄檔
+        except (OSError, ValueError) as exc:
+            print(f"[ERR] 放不到 {args.out}：{exc}", file=sys.stderr)
             return 1
     print(f"Wrote FFmpeg/libass subtitle burn without cropping: {args.out}")
     return 0
@@ -4794,10 +4847,11 @@ clip_cut.py — 從長片切多段 + 組片 + 重編 SRT
 
 輸出：
   short.mp4 — ffmpeg trim+concat（重新編碼確保乾淨切點）；先寫本機暫存檔，
-              確認有內容後才 shutil.copy2 到 --out-dir 並核對大小（--out-dir 常在
+              確認有內容後才放到 --out-dir 並核對大小（--out-dir 常在
               雲端同步資料夾，讓 ffmpeg 直接寫進去可能留下不完整的檔案）
   short.srt — 依新時間軸重編
   short.txt — 純文字稿
+  三個都用固定檔名：上次剪完有人改過的，先改名成 short.before-<時間>.* 留著
 """
 from __future__ import annotations
 
@@ -4812,6 +4866,7 @@ import tempfile
 from pathlib import Path
 
 import edit_plan
+import outputs
 import probe_media
 from resegment import ms_tc
 from srt_to_txt import paragraphs as join_paragraphs
@@ -5108,14 +5163,14 @@ def cut_srt(input_srt: Path, segments, out_srt: Path, rate: Fraction = DEFAULT_R
         out_lines.extend(txt)
         out_lines.append('')
 
-    out_srt.write_text('\n'.join(out_lines), encoding='utf-8')
+    outputs.save_text(out_srt, '\n'.join(out_lines))
     print(f"[OK] {out_srt}（{len(new_blocks)} 段）")
 
 
 def srt_to_txt(srt_path: Path, txt_path: Path):
     entries = parse_srt(srt_path)
     paragraphs = join_paragraphs((line.strip() for (_, _, _, txt) in entries for line in txt if line.strip()), '。！？.!?')
-    txt_path.write_text('\n\n'.join(paragraphs), encoding='utf-8')
+    outputs.save_text(txt_path, '\n\n'.join(paragraphs))
     print(f"[OK] {txt_path}（{len(paragraphs)} 段、{sum(len(p) for p in paragraphs)} 字）")
 
 
@@ -5225,6 +5280,9 @@ import json
 from pathlib import Path
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import outputs  # noqa: E402
+
 try:
     from opencc import OpenCC
 except ImportError as exc:
@@ -5262,6 +5320,8 @@ def main() -> int:
     parser.add_argument("input", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--config", default="s2twp")
+    parser.add_argument("--in-place", action="store_true",
+                        help="--out 就是輸入檔、而且是剛產生的中繼檔時用：直接換掉，不另外留一份（手改過的仍會留）")
     args = parser.parse_args()
 
     if not args.input.is_file():
@@ -5270,11 +5330,8 @@ def main() -> int:
 
     source = json.loads(args.input.read_text(encoding="utf-8"))
     converted = convert_value(source, OpenCC(args.config))
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(
-        json.dumps(converted, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    outputs.save_text(args.out, json.dumps(converted, ensure_ascii=False, indent=2) + "\n",
+                      None if args.in_place else args.input)
     print(f"Converted transcript JSON to Traditional Chinese: {args.out}")
     return 0
 
@@ -5297,6 +5354,9 @@ from pathlib import Path
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import outputs  # noqa: E402
+
 try:
     from opencc import OpenCC
 except ImportError as exc:
@@ -5315,6 +5375,8 @@ def main() -> int:
     parser.add_argument("input", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--config", default="s2twp")
+    parser.add_argument("--in-place", action="store_true",
+                        help="--out 就是輸入檔、而且是剛產生的中繼檔時用：直接換掉，不另外留一份（手改過的仍會留）")
     args = parser.parse_args()
 
     if not args.input.is_file():
@@ -5333,8 +5395,7 @@ def main() -> int:
         converted_lines.append(converted)
         changed += converted != line
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(converted_lines) + "\n", encoding="utf-8")
+    outputs.save_text(args.out, "\n".join(converted_lines) + "\n", None if args.in_place else args.input)
     print(f"Converted {changed} subtitle line(s) to Traditional Chinese: {args.out}")
     return 0
 
@@ -5374,6 +5435,9 @@ import re
 import subprocess
 import sys
 import unicodedata
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
 
 FORMAT = "edit-plan/1"
 ORDERS = ("timeline", "listed")
@@ -5650,8 +5714,7 @@ def load(path: Path) -> dict:
 
 def save(plan: dict, path: Path) -> None:
     data = (json.dumps(plan, ensure_ascii=False, indent=2) + "\n").encode("utf-8")   # 先編碼：失敗時原檔還在
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    keep_edits.write_bytes(path, data)     # 手改過的清單先改名留著
 
 
 def pick_to_remove(candidates: list[dict], excess: float) -> dict:
@@ -5848,6 +5911,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
+
 PREFERRED_FAMILIES = (
     "PingFang TC",
     "Noto Sans TC",
@@ -5971,12 +6037,17 @@ def default_check_path(srt_path: Path) -> Path:
 
 def extract_check_frame(ffmpeg: str, video: Path, seconds: float, out_png: Path) -> bool:
     out_png.parent.mkdir(parents=True, exist_ok=True)
+    fresh = out_png.with_name(f".{out_png.name}")     # 先寫暫名檔：抽不到畫面時舊的還在，畫過記號的先留著
     result = subprocess.run(
         [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-         "-ss", f"{seconds:.3f}", "-i", str(video), "-frames:v", "1", str(out_png)],
+         "-ss", f"{seconds:.3f}", "-i", str(video), "-frames:v", "1", str(fresh)],
         check=False,
     )
-    return result.returncode == 0 and out_png.is_file() and out_png.stat().st_size > 0
+    if result.returncode or not fresh.is_file() or not fresh.stat().st_size:
+        fresh.unlink(missing_ok=True)
+        return False
+    keep_edits.put(fresh, out_png)
+    return True
 
 
 def missing_glyphs(font_file: str, index: int, text: str) -> list[str]:
@@ -6971,6 +7042,400 @@ log "WhisperX runtime installed"
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_INSTALL_WHISPERX_SH_6ABACD0DC5
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh"
 
+# video-processing-automation/scripts/keep_edits.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/keep_edits.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/keep_edits.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_KEEP_EDITS_PY_1A34F3BB9A'
+#!/usr/bin/env python3
+"""Never lose a file somebody edited, or put there, when a script makes it again.
+
+The other scripts in this folder import it. For what an agent copies or writes itself:
+
+  keep_edits.py copy <file> <new place or folder> [--book <folder>]     in place of cp: what is there already is kept as below
+  keep_edits.py move <file> <new place or folder> [--book <folder>]     in place of mv
+  keep_edits.py keep <file> ...                                         just before writing over a file oneself
+
+The SHA-256 of what they make goes into
+.generated.json. On the next run a file that is still exactly what was made is simply replaced. One that differs, that
+has no record (made by hand, or older than this check), that is a link or that was made read-only is moved first and stays
+(the note that says so gives its size, for clips and songs are big):
+
+  narration.srt -> narration.before-20261228-190000.srt              beside it
+  review-2.png  -> _prev/20261228-190000/review-2.png                shelf=True, for folders people read page by page
+  index.html    -> .hyperframes/kept/20261228-190000/index.html      into=pages(project), for what HyperFrames would mount
+
+`book` is the folder that holds the record (default: the file's own folder), so a delivery folder can stay clean.
+New contents always come in under a temporary name and are renamed into place, and only then does the old file move: a run
+that is cut off, or a full disk, leaves the old file where it was, and nothing is ever written through a link into a file somewhere else. A script that only changes part of a file
+(theme, subset, transitions) uses update(): an edited file then still counts as edited; of a link or a read-only file the
+original is moved away first, as above, and the changed text gets a file of its own.
+tests/write_sites.json lists every place in these scripts that writes, replaces, moves or deletes.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import stat
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+RECORD = ".generated.json"
+KEPT_NAME = re.compile(r"\.(?:before|prev)-\d{8}-\d{6}")
+LONGEST = 240            # bytes in a file name; most disks stop at 255
+OWNER = ".scratch.json"  # in every scratch() folder: whose it is
+DAY = 86400.0
+
+
+def digest(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def value_digest(value) -> str:
+    """The same for one part of a JSON file, whatever its layout."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def recorded(book: Path) -> dict[str, str]:
+    """What the record says; an absent or damaged one says nothing, so everything there is kept."""
+    try:
+        files = json.loads((Path(book) / RECORD).read_text(encoding="utf-8"))["files"]
+        return {str(k): str(v) for k, v in files.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def note(book: Path, entries: dict[str, str]) -> None:
+    """Add entries to the record. Failing to write it must not fail the work: the next run only keeps one file more."""
+    with contextlib.suppress(OSError):
+        swap_in(Path(book) / RECORD, (json.dumps({"by": "code-animation-video", "files": {**recorded(book), **entries}},
+                                                 ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+
+
+def name_in(book: Path, path: Path) -> str:
+    here = path.parent.resolve() / path.name
+    try:
+        return Path(os.path.relpath(here, Path(book).resolve())).as_posix()
+    except ValueError:  # another drive on Windows
+        return here.as_posix()
+
+
+def there(path: Path) -> bool:
+    """A file or a link has this name (a link to nowhere too: writing to it would make a file somewhere else)."""
+    return path.is_file() or path.is_symlink()
+
+
+def guarded(path: Path) -> bool:
+    """A link, or a file somebody made read-only: never changed where it is."""
+    return path.is_symlink() or path.is_file() and not path.stat().st_mode & stat.S_IWUSR
+
+
+def untouched(path: Path, book: Path | None = None) -> bool:
+    """True when the file is there and is exactly what a script here made last time."""
+    path = Path(path)
+    book = book or path.parent
+    if guarded(path) or not path.is_file():
+        return False
+    return recorded(book).get(name_in(book, path)) == digest(path)
+
+
+def remember(*paths: Path, book: Path | None = None) -> None:
+    for path in map(Path, paths):
+        if path.is_file():
+            note(book or path.parent, {name_in(book or path.parent, path): digest(path)})
+
+
+def is_kept(path: Path, root: Path) -> bool:
+    """A copy that was put aside. It is never material: not a frame, a font, a script of the film or a take."""
+    inside = Path(path).relative_to(root).parts
+    return bool(KEPT_NAME.search(inside[-1])) or "_prev" in inside[:-1] or inside[0] == ".hyperframes"
+
+
+def material(found, root: Path) -> list[Path]:
+    """What a search found, sorted, without the copies that were put aside and without hidden files."""
+    return sorted(p for p in found if not p.name.startswith(".") and not is_kept(p, root))
+
+
+def pages(project: Path) -> Path:
+    """Where edited HTML of a HyperFrames project is kept: beside the original it could be mounted, themed or linted."""
+    return Path(project) / ".hyperframes" / "kept"
+
+
+def spare_name(path: Path, shelf: bool = False, into: Path | None = None) -> Path:
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    while True:
+        when = stamp if n == 1 else f"{stamp}-{n}"
+        if into:
+            spare = into / when / name_in(into.parent.parent, path)
+        elif shelf:
+            spare = path.parent / "_prev" / when / path.name
+        else:
+            tail, stem = f".before-{when}{path.suffix}", path.stem
+            while len((stem + tail).encode("utf-8")) > LONGEST:
+                stem = stem[:-1]
+            spare = path.with_name(stem + tail)
+        if not there(spare) and not spare.exists():
+            return spare
+        n += 1
+
+
+def size(path: Path) -> str:
+    n = path.stat().st_size
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
+
+
+def move_link(link: Path, spare: Path) -> Path:
+    """A link moved into another folder still has to lead to the same file."""
+    target = os.readlink(link)
+    if not os.path.isabs(target):
+        with contextlib.suppress(ValueError):       # another drive on Windows: the full path then
+            target = os.path.relpath(link.parent.resolve() / target, spare.parent.resolve())
+    try:
+        os.symlink(target, spare)
+    except OSError:                                 # no right to make links here: keep it where it is, under the other name
+        spare = spare_name(link)
+        os.rename(link, spare)
+        return spare
+    os.unlink(link)
+    return spare
+
+
+def set_aside(path: Path, book: Path | None = None, shelf: bool = False, copy: bool = False, into: Path | None = None,
+              always: bool = False) -> Path | None:
+    """Keep a file that is not what a script made last time, and say so. None: there was nothing to keep. always: also one that is.
+    copy=True leaves the file where it is as well, for files that update() changes next (it moves a link or a read-only one itself)."""
+    path = Path(path)
+    ours = there(path) and untouched(path, book)
+    if not there(path) or ours and not always or copy and guarded(path):
+        return None
+    spare = spare_name(path, shelf, into)
+    spare.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if copy:
+            shutil.copyfile(path, spare)
+        elif path.is_symlink() and spare.parent != path.parent:
+            spare = move_link(path, spare)
+        else:
+            os.rename(path, spare)
+    except FileNotFoundError:            # another run of the same script moved it a moment ago
+        return None
+    why = "is the file that was read" if ours else "was edited, or was not made by this script"
+    print(f"note: {path.name} {why}; kept as {spare}" + ("" if spare.is_symlink() else f" ({size(spare)})"))
+    return spare
+
+
+def give_back(spare: Path | None, path: Path) -> None:
+    """The new file did not make it into its place: the one that had been moved for it goes back."""
+    if spare and there(spare) and not there(path):
+        with contextlib.suppress(OSError):
+            if spare.is_symlink() and spare.parent != path.parent:
+                move_link(spare, path)
+            else:
+                os.rename(spare, path)
+
+
+def keep_block(path: Path, key: str, old: list[str], new: list[str], book: Path, into: Path, more: bool = False) -> None:
+    """Before update() replaces blocks a script put into a file earlier (transitions, placed media, font faces): when somebody
+    changed the inside of one, the whole file is kept first. Changes outside the blocks stay where they are anyway; more=True:
+    this time something outside them is replaced as well."""
+    entry = lambda blocks: f"{key} #{value_digest(blocks)[:16]}"        # every block ever written: theme.py goes back to older ones
+    if more or old and old != new and entry(old) not in recorded(book):
+        set_aside(path, book, copy=True, into=into)
+    if new:
+        note(book, {entry(new): "made"})
+
+
+def swap_in(path: Path, data: bytes, first=None) -> None:
+    """The new contents under the old name, all or nothing. first(): what has to happen to the old file, once the new one is
+    written and nothing but a rename is left to go wrong; it returns where it put it, or None."""
+    fresh, spare = path.with_name(f".keep_edits.{os.getpid()}.new"), None
+    try:
+        fresh.write_bytes(data)
+        spare = first() if first else None
+        if path.is_file():
+            shutil.copymode(path, fresh)
+        os.replace(fresh, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            fresh.unlink()
+        give_back(spare, path)
+        raise
+
+
+def put(fresh: Path, path: Path, book: Path | None = None, shelf: bool = False) -> None:
+    """Move a finished file into its place."""
+    fresh, path, spare = Path(fresh), Path(path), None
+    if path.is_symlink() or path.is_file() and digest(path) != digest(fresh):
+        spare = set_aside(path, book, shelf)
+    try:
+        os.replace(fresh, path)
+    except BaseException:
+        give_back(spare, path)
+        raise
+    remember(path, book=book)
+
+
+def write_bytes(path: Path, data: bytes, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    differs = path.is_symlink() or path.is_file() and path.read_bytes() != data
+    swap_in(path, data, (lambda: set_aside(path, book, into=into, always=always)) if differs else None)
+    remember(path, book=book)
+
+
+def write_text(path: Path, text: str, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
+    write_bytes(path, text.encode("utf-8"), book, into, always)
+
+
+def update(path: Path, text: str, book: Path | None = None, into: Path | None = None) -> None:
+    """Write a file back after changing part of it. As made before: still as made. Edited before: still edited. A link or a
+    read-only file is moved away first; the file that takes its place counts as made here, for the original is still there."""
+    path, data = Path(path), text.encode("utf-8")
+    ours = untouched(path, book)
+    if guarded(path):
+        if not path.is_symlink() and path.read_bytes() == data:      # read-only and already right
+            return
+        ours = True
+        swap_in(path, data, lambda: set_aside(path, book, into=into))
+    else:
+        swap_in(path, data)
+    if ours:
+        remember(path, book=book)
+
+
+@contextlib.contextmanager
+def keeping(files, root: Path, store: Path):
+    """Around another program that may replace or delete some of these files: copies of all of them first, in store/<time>/,
+    and afterwards only the copies of those that are gone or different stay."""
+    root, copies = Path(root), {}
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    folder = Path(store) / stamp
+    while folder.exists():
+        n += 1
+        folder = Path(store) / f"{stamp}-{n}"
+    for f in map(Path, files):
+        if f.is_file():
+            copies[f] = folder / name_in(root, f)
+            copies[f].parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, copies[f])
+    try:
+        yield
+    finally:
+        lost = []
+        for f, kept in copies.items():
+            if f.is_file() and digest(f) == digest(kept):
+                kept.unlink()
+            else:
+                lost.append(f"{f.name} {size(kept)}")
+        for d in sorted({p for k in copies.values() for p in k.parents if folder in [p, *p.parents]}, key=lambda p: -len(p.parts)):
+            with contextlib.suppress(OSError):
+                d.rmdir()                # only when empty
+        with contextlib.suppress(OSError):
+            Path(store).rmdir()
+        if lost:
+            print(f"note: {len(lost)} earlier file(s) were replaced or cleared away ({', '.join(lost[:4])}{' ...' if len(lost) > 4 else ''}); "
+                  f"kept in {folder}")
+
+
+def running(pid: int) -> bool:
+    if os.name == "nt":                  # os.kill(pid, 0) is no question there; the day in clear_scratch() decides
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass
+    return True
+
+
+def clear_scratch(beside: Path, prefix: str = ".new-") -> None:
+    """What a killed run left half made in `beside`: only folders with scratch()'s own note, written for that very folder, whose
+    program is gone; from another computer (a synced folder), only after a day."""
+    for folder in Path(beside).glob(f"{prefix}*"):
+        with contextlib.suppress(OSError, ValueError, TypeError, KeyError):
+            note = json.loads((folder / OWNER).read_text(encoding="utf-8"))
+            if folder.is_symlink() or note["by"] != "keep_edits.scratch" or note["folder"] != str(folder.resolve()):
+                continue
+            here, old = note["host"] == platform.node(), time.time() - float(note["started"]) > DAY
+            if not running(int(note["pid"])) if here and os.name != "nt" else old:
+                shutil.rmtree(folder, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def scratch(beside: Path, prefix: str = ".new-"):
+    """A folder of this run's own in `beside`, on the same disk as the place its files will take; gone afterwards. One that a
+    killed run left there goes first."""
+    beside = Path(beside)
+    beside.mkdir(parents=True, exist_ok=True)
+    clear_scratch(beside, prefix)
+    folder = Path(tempfile.mkdtemp(prefix=prefix, dir=beside))
+    try:
+        (folder / OWNER).write_text(json.dumps({"by": "keep_edits.scratch", "folder": str(folder.resolve()), "pid": os.getpid(),
+                                                "host": platform.node(), "started": time.time()}), encoding="utf-8")
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def copy(source: Path, path: Path, book: Path | None = None, move: bool = False) -> Path:
+    """In place of cp and mv. `path` may be a folder. The same file under another name is refused: it would be read while written."""
+    source, path = Path(source), Path(path)
+    if path.is_dir():
+        path = path / source.name
+    if not source.is_file():
+        raise FileNotFoundError(2, "no such file", str(source))
+    if path.exists() and path.samefile(source):
+        raise shutil.SameFileError(f"{source} and {path} are the same file")
+    with scratch(path.parent) as desk:
+        fresh = desk / path.name
+        shutil.copyfile(source, fresh)
+        if fresh.stat().st_size != source.stat().st_size:
+            raise OSError(f"{path} came out shorter than {source}; run it again")
+        put(fresh, path, book)
+    if move:
+        source.unlink()
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("copy", "move"):
+        p = sub.add_parser(name)
+        p.add_argument("source", type=Path)
+        p.add_argument("path", type=Path)
+        p.add_argument("--book", type=Path, help="folder that holds the record, to keep a delivery folder clean (default: beside the new file)")
+    sub.add_parser("keep").add_argument("files", type=Path, nargs="+")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "keep":
+            for f in a.files:
+                set_aside(f)
+        else:
+            if a.book and not a.book.is_dir():
+                raise FileNotFoundError(2, "--book is not a folder", str(a.book))
+            print(copy(a.source, a.path, a.book, move=a.cmd == "move"))
+    except (OSError, shutil.SameFileError) as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_KEEP_EDITS_PY_1A34F3BB9A
+
 # video-processing-automation/scripts/make_vertical.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_MAKE_VERTICAL_PY_8CED7658D1'
@@ -7158,10 +7623,10 @@ def main() -> int:
         if abs(duration - source_duration) > 1.0:
             print(f"[ERR] 輸出 {duration:.2f}s 與來源 {source_duration:.2f}s 差太多", file=sys.stderr)
             return 1
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(temp_output, args.out)
-        if args.out.stat().st_size != temp_output.stat().st_size:
-            print(f"[ERR] 複製到 {args.out} 後大小不符，請重跑", file=sys.stderr)
+        try:
+            probe_media.replace_file(temp_output, args.out)
+        except (OSError, ValueError) as exc:
+            print(f"[ERR] 放不到 {args.out}：{exc}", file=sys.stderr)
             return 1
     backdrop = f"模糊背景取自 {args.background.name}" if args.background else "模糊背景"
     print(f"[OK] 直式版 {args.width}x{args.height}（{backdrop}、內容未裁切）：{args.out}")
@@ -7512,6 +7977,54 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_MIX_AUDIO_PY_ED8F86FB64
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py"
 
+# video-processing-automation/scripts/outputs.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_OUTPUTS_PY_B70A91486B'
+#!/usr/bin/env python3
+"""輸出怎麼寫：字幕、逐字稿、文字稿、清單都經過這裡，重跑才不會蓋掉有人改過的檔。自己複製、搬移、改寫檔案時用這三個指令，
+不要直接 cp、mv 或蓋掉（<新位置> 可以是資料夾）：
+
+  outputs.py copy <檔> <新位置> [--book <草稿資料夾>]     複製；同名的舊檔照下面的規則留
+  outputs.py move <檔> <新位置> [--book <草稿資料夾>]     搬移
+  outputs.py keep <檔> …                                  Agent 自己要改寫這些檔之前先跑：有人改過或來路不明的先留一份
+
+放進交付資料夾時加 --book，紀錄（.generated.json）就留在草稿資料夾。規則：
+
+- 還是上次自己寫的原樣：直接換新，不多出檔案。
+- 改過、不是這些腳本寫的、設成唯讀或只是捷徑：先改名成 <檔名>.before-<時間> 留著，並印一行 note。
+- 輸出就是輸入（同一個檔）：原檔一定先留一份，不管是不是自己寫的；沒改過就再跑同一步，不再多留。
+
+判斷靠同一個資料夾裡的 .generated.json（keep_edits.py），刪掉它只會多留一份。影片走 probe_media.replace_file，規則相同。
+keep_edits.py 和 code-animation-video 的那一支逐位元相同（tests/test_outputs.py 會比對），要改就改那邊再複製過來。
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import edit_plan
+import keep_edits
+
+
+def save_text(path: Path, text: str, *sources: Path | None) -> None:
+    """sources：這次讀的輸入檔。內容要先算好再呼叫；新檔寫好才移走同名的舊檔。"""
+    path = Path(path)
+    same = any(edit_plan.same_file(path, source) for source in sources if source is not None)
+    key = f"{path.name} written over what {Path(sys.argv[0]).stem} read"
+    # 上次同一支腳本原地寫出來的那份、沒有人動過：更早的原檔已經留過了
+    again = same and not path.is_symlink() and keep_edits.recorded(path.parent).get(key) == keep_edits.digest(path)
+    keep_edits.write_text(path, text, always=same and not again)
+    if same:
+        keep_edits.note(path.parent, {key: keep_edits.digest(path)})
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        sys.exit(0 if len(sys.argv) > 1 else 2)
+    sys.exit(keep_edits.main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_OUTPUTS_PY_B70A91486B
+
 # video-processing-automation/scripts/plan_review.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/plan_review.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/plan_review.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PLAN_REVIEW_PY_0DB7F6AB22'
@@ -7546,6 +8059,7 @@ import subprocess
 import sys
 
 import edit_plan
+import keep_edits
 
 FEEDBACK_FORMAT = "edit-feedback/1"
 VERDICTS_FOR_KEPT = ("keep", "drop")
@@ -7921,8 +8435,7 @@ def command_page(args) -> int:
                   f"{edit_plan.for_terminal('、'.join(missing))}（多半是時間超出片長，"
                   "用 edit_plan.py check --video 確認）", file=sys.stderr)
     page = render_page(plan, thumbnails).encode("utf-8")      # 先編碼再開檔：失敗時既有的頁面還在
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_bytes(page)
+    keep_edits.write_bytes(args.out, page)
     print(f"[OK] 回饋頁：{args.out}（{len(plan['clips'])} 段，{len(thumbnails)} 張畫面，指紋 {edit_plan.digest(plan)}）")
     print("請使用者用瀏覽器打開，填完按「匯出回饋檔」。edit-feedback.json 會存到瀏覽器的下載資料夾，"
           "先搬到清單旁邊（short-tmp/）再跑 apply。")
@@ -8020,6 +8533,9 @@ import os
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
 
 
 def clock(seconds: float) -> str:
@@ -8151,18 +8667,17 @@ def constant_rate_drift(path: Path, fps: float) -> float:
     return max(abs(moment - opening - index / fps) for index, moment in enumerate(times))
 
 
-def replace_file(finished: Path, destination: Path) -> None:
-    """把本機做好、驗過的檔放到目的地：先複製成旁邊的暫存檔、核對大小，再改名蓋過去。
-    中途失敗時，目的地原本的檔還在。"""
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_name(f".{destination.name}.partial-{os.getpid()}")
-    try:
+def replace_file(finished: Path, destination: Path, book: Path | None = None) -> None:
+    """把本機做好、驗過的檔放到目的地：先複製成旁邊的暫存檔、核對大小，再改名換上。
+    中途失敗時，目的地原本的檔還在。原本的檔有人改過（或不是這些腳本做的、只是捷徑）就先改名成
+    <檔名>.before-<時間> 留著，和上次做的一樣才直接換掉。book：紀錄放哪個資料夾（輸出到交付資料夾時給草稿資料夾）。
+    被強制結束留下的半個檔在旁邊的 .new-*/，下次寫同一個資料夾時清掉。"""
+    with keep_edits.scratch(destination.parent) as desk:
+        partial = desk / destination.name
         shutil.copyfile(finished, partial)
         if partial.stat().st_size != finished.stat().st_size:
             raise ValueError(f"複製到 {destination} 後大小不符，請重跑")
-        os.replace(partial, destination)
-    finally:
-        partial.unlink(missing_ok=True)
+        keep_edits.put(partial, destination, book)
 
 
 def measure(path: Path) -> dict:
@@ -8235,6 +8750,7 @@ import sys
 from pathlib import Path
 
 import edit_plan
+import outputs
 
 MAX_DUR = 3.0
 MIN_DUR = 0.6
@@ -8789,7 +9305,7 @@ def pushed_late(entries) -> list[tuple[int, float]]:
             if placed[0] - given[0] > PUSHED_LATE]
 
 
-def write_srt(entries, out: Path) -> None:
+def write_srt(entries, out: Path, *sources: Path) -> None:
     """寫出 SRT，並對時間碼做單調化（避免段間重疊）。"""
     lines = []
     for i, (start, end, text) in enumerate(one_after_another(entries), start=1):
@@ -8797,7 +9313,7 @@ def write_srt(entries, out: Path) -> None:
         lines.append(f"{ms_tc(start)} --> {ms_tc(end)}")
         lines.append(text)
         lines.append("")
-    out.write_text("\n".join(lines), encoding="utf-8")
+    outputs.save_text(out, "\n".join(lines), *sources)
 
 
 def main() -> int:
@@ -8831,7 +9347,7 @@ def main() -> int:
             # 沒有口白（只有配樂或靜音）時，聽寫引擎回空結果是對的，不是錯誤。寫出空字幕檔並正常結束，
             # transcribe_preferred.py 才不會把它當成後段失敗、改走下一個會幻聽出字的引擎。
             args.out.parent.mkdir(parents=True, exist_ok=True)
-            write_srt([], args.out)
+            write_srt([], args.out, args.json_file)
             print(f"[OK] 輸出 {args.out}")
             print("     段數：0（逐字 JSON 沒有 words 也沒有 segments：音訊裡沒有可辨識的語音）")
             return 0
@@ -8865,7 +9381,7 @@ def main() -> int:
         entries = apply_silence_gaps(entries, first_word_ends, args.audio, args.silence_db, args.silence_dur)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    write_srt(entries, args.out)
+    write_srt(entries, args.out, args.json_file)
     late = pushed_late(entries)
     if late:
         print(f"[CHECK] {len(late)} 段的聽寫時間倒退，被往後推超過 {PUSHED_LATE:g} 秒：段 {number_list([i for i, _ in late])}"
@@ -8929,6 +9445,7 @@ import sys
 import unicodedata
 
 import edit_plan
+import keep_edits
 from transcribe_groq import BUILT_IN_PROMPT
 
 LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9.+#'-]*")
@@ -9363,14 +9880,19 @@ def main() -> int:
         output.append("| " + " | ".join(markdown_cell(cell) for cell in cells) + " |")
     report = "\n".join(output) + "\n"
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    kept, data = [], report.encode("utf-8")
+
+    def move_old() -> Path | None:
+        kept.append(keep_previous_report(args.out, report))
+        return kept[-1]
     try:
-        kept = keep_previous_report(args.out, report)
+        if not args.out.is_file() or args.out.read_bytes() != data:      # 內容相同就不動：唯讀、捷徑都照原樣
+            keep_edits.swap_in(args.out, data, move_old)                 # 新表寫好才移走舊表
     except OSError as exc:
-        print(f"[ERR] {args.out} 已經有一份內容不同的確認表，改名保留失敗，沒有覆寫：{exc}", file=sys.stderr)
+        print(f"[ERR] {args.out} 寫不進去，或舊的確認表改名保留失敗，沒有覆寫：{exc}", file=sys.stderr)
         return 2
-    if kept:
-        print(f"[INFO] 上一份確認表和這次的不同，留在 {kept}；填過的修正、補的列與備註不會自動帶進新表")
-    args.out.write_text(report, encoding="utf-8")
+    if any(kept):
+        print(f"[INFO] 上一份確認表和這次的不同，留在 {kept[0]}；填過的修正、補的列與備註不會自動帶進新表")
     print(f"review={'pending' if terms or args.auto else 'not-run'} terms={len(terms)} "
           f"auto={'on' if args.auto else 'off'} matched_segments={len(rows)}")
     return 0
@@ -9407,6 +9929,7 @@ from pathlib import Path
 import unicodedata
 
 import edit_plan
+import outputs
 
 from resegment import ALL_PUNCT, apply_silence_gaps, char_w, ms_tc, one_after_another
 
@@ -9581,7 +10104,7 @@ def main() -> int:
             record = {"segments": ["".join(word["word"] for word in words)], "word_boundaries": cuts,
                       "reading_aid": pause_marked_text(words),
                       "reading_aid_note": "⏸秒數⏸ 是明顯停頓、· 是短停頓，只給人看；segments.json 不能含這些記號"}
-            args.out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            outputs.save_text(args.out, json.dumps(record, ensure_ascii=False, indent=2) + "\n")
             return 0
         if not args.segments:
             parser.error("生成 SRT 時必須指定 --segments")
@@ -9601,7 +10124,7 @@ def main() -> int:
             entries, extended = extend_display(entries, args.rate, args.min_display)
         text = "\n\n".join(f"{index}\n{ms_tc(start)} --> {ms_tc(end)}\n{body}"
                              for index, (start, end, body) in enumerate(entries, 1)) + "\n"
-        args.out.write_text(text, encoding="utf-8")
+        outputs.save_text(args.out, text)
         print(f"segments={len(entries)} exact_text=yes boundary=word extended={extended} output={args.out}")
         return 0
     except (OSError, ValueError, TypeError) as exc:
@@ -9639,6 +10162,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I 不會自動加腳本自己的資料夾
+import outputs  # noqa: E402
 from edit_plan import same_file, seconds_argument  # noqa: E402
 from validate_srt import TIMECODE_RE, parse_srt, stray_text, tc_to_ms  # noqa: E402
 
@@ -9735,7 +10259,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[ERR] {exc}", file=sys.stderr)
         return 2
     try:
-        args.out.write_text(text, encoding="utf-8")
+        if not args.out.parent.is_dir():
+            raise FileNotFoundError(2, "No such file or directory")
+        outputs.save_text(args.out, text)
     except OSError as exc:
         print(f"[ERR] 寫不了 {args.out}：{exc.strerror or type(exc).__name__}（資料夾在不在、能不能寫）", file=sys.stderr)
         return 2
@@ -10238,6 +10764,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import outputs  # noqa: E402
+
 STRONG_PUNCT = set("。！？!?…")
 LONG_PARAGRAPH = 500   # 一段超過這麼多字，多半是清字時沒補句號、問號
 
@@ -10311,8 +10840,7 @@ def main() -> int:
     args = ap.parse_args()
 
     text = "\n\n".join(paragraphs(srt_lines(args.src), STRONG_PUNCT))
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(text + "\n", encoding="utf-8")
+    outputs.save_text(args.out, text + "\n", args.src)
 
     n_chars = sum(1 for c in text if not c.isspace())
     n_paras = text.count("\n\n") + 1
@@ -11097,6 +11625,9 @@ from pathlib import Path
 import urllib.request
 import urllib.error
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
+
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 SIZE_LIMIT_MB = 24.0  # Groq 上限 25MB，留 1MB 緩衝
 EXIT_TOO_LARGE = 3    # 壓縮後仍超過上傳上限，或 HTTP 413 而錯誤內容不是額度錯誤
@@ -11474,10 +12005,7 @@ def main() -> int:
             except OSError:
                 pass
 
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    keep_edits.write_text(out, json.dumps(data, ensure_ascii=False, indent=2))
 
     n_words = len(data.get("words", []))
     n_segs = len(data.get("segments", []))
@@ -11504,6 +12032,7 @@ import json
 from pathlib import Path
 import sys
 
+import keep_edits
 from resegment import chunk_to_entry, resegment, write_srt
 
 
@@ -11593,8 +12122,7 @@ def main() -> int:
     )
     data = collect_transcript(segments, info)
     raw_json = args.raw_json or args.out.with_suffix(".local.json")
-    raw_json.parent.mkdir(parents=True, exist_ok=True)
-    raw_json.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    keep_edits.write_text(raw_json, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     if not args.json_only:
         entries = [chunk_to_entry(chunk) for chunk in resegment(data["words"], data["segments"])]
         write_srt(entries, args.out)
@@ -11635,6 +12163,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
 
 
 DEFAULT_BINARY = Path("/Applications/MacWhisper.app/Contents/MacOS/mw")
@@ -11829,7 +12360,7 @@ def main() -> int:
                 "--traditional requires opencc-python-reimplemented."
             ) from exc
         srt_text = OpenCC("s2twp").convert(srt_text)
-    args.out.write_text(srt_text.rstrip() + "\n", encoding="utf-8")
+    keep_edits.write_text(args.out, srt_text.rstrip() + "\n")
     print(f"Wrote local MacWhisper SRT: {args.out}")
     return 0
 
@@ -11869,6 +12400,9 @@ import signal
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -12117,6 +12651,7 @@ def convert_traditional(output: Path, dry_run: bool) -> int:
             str(output),
             "--out",
             str(output),
+            "--in-place",   # 這一步之前才剛寫好的中繼檔
         ],
         dry_run,
     )
@@ -12131,6 +12666,7 @@ def convert_json_traditional(output: Path, dry_run: bool) -> int:
             str(output),
             "--out",
             str(output),
+            "--in-place",   # 這一步之前才剛寫好的中繼檔
         ],
         dry_run,
     )
@@ -12534,7 +13070,11 @@ def move_aside(path: Path, what: str) -> None:
     """上一次的輸出改名留著（可能是付費的 Groq 結果），不讓沒寫這個檔的引擎把它當成這次的結果。"""
     if path.exists():
         kept = path.with_name(path.stem + ".prev" + path.suffix)
+        ours = keep_edits.untouched(path)
+        keep_edits.set_aside(kept)     # 再上一次那份有人改過就另外留著，沒改過才換掉
         path.replace(kept)
+        if ours:
+            keep_edits.remember(kept)
         print(f"[INFO] 上一次的{what}改名留在 {kept}", file=sys.stderr)
 
 
@@ -12737,6 +13277,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
+
 
 RICH_TAG = re.compile(r"<\|[^|>]+\|>")
 DEFAULT_HOME = Path.home() / ".codex" / "sensevoice"
@@ -12852,7 +13395,7 @@ def main() -> int:
                 "--traditional requires opencc-python-reimplemented from LazyPack Item 34."
             ) from exc
         text = OpenCC("s2twp").convert(text)
-    args.out.write_text(text + "\n", encoding="utf-8")
+    keep_edits.write_text(args.out, text + "\n")
     print(f"Wrote local SenseVoice transcript: {args.out}")
     return 0
 
@@ -12876,6 +13419,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
 
 
 DEFAULT_MODEL = (
@@ -13007,7 +13553,7 @@ def main() -> int:
                     "--traditional requires opencc-python-reimplemented from LazyPack Item 34."
                 ) from exc
             srt_text = OpenCC("s2twp").convert(srt_text)
-        args.out.write_text(srt_text, encoding="utf-8")
+        keep_edits.write_text(args.out, srt_text)
     print(f"Wrote local whisper.cpp SRT: {args.out}")
     return 0
 
@@ -13054,6 +13600,9 @@ import sys
 import time
 import unicodedata
 import warnings
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits  # noqa: E402
 
 MODEL = "large-v3-turbo"
 TOKEN_FILE = Path.home() / ".codex" / "secrets" / "huggingface_api_key"
@@ -13399,8 +13948,7 @@ def align(segments, language: str, audio, device: str):
 
 
 def write_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    keep_edits.write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -14844,7 +15392,12 @@ class FinishedCutReplacesTheOldOneSafely(TemporaryFolder):
     def test_new_cut_replaces_the_old_one(self):
         smart_cut.deliver(self.new, self.out)
         self.assertEqual(self.out.read_bytes(), b"new version")
-        self.assertEqual([path.name for path in self.out.parent.iterdir()], ["cut.mp4"])
+        kept = [path for path in self.out.parent.iterdir() if path.name not in ("cut.mp4", ".generated.json")]
+        self.assertEqual([path.read_bytes() for path in kept], [b"old version"])     # 不是它做的那一支，改名留著
+        self.new.write_bytes(b"newer version")
+        smart_cut.deliver(self.new, self.out)                                         # 換掉自己上次做的：不再多一支
+        self.assertEqual(self.out.read_bytes(), b"newer version")
+        self.assertEqual(len(list(self.out.parent.glob("*.mp4"))), 2)
 
     def test_copy_that_breaks_off_leaves_the_old_cut(self):
         def half(source, target, **_):                       # 雲端資料夾寫到一半：留下不完整的檔就出錯
@@ -18088,6 +18641,261 @@ class ArgumentsThatCannotWork(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_AUDIO_PY_C9AEBF1176
+
+# video-processing-automation/tests/test_outputs.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_outputs.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_outputs.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_OUTPUTS_PY_EFCABB0964'
+"""重跑不蓋掉有人改過的字幕、文字稿、清單與影片（2026-12-29）。
+
+每支腳本都走同樣的情況：重跑沒改過（不多檔案）、重跑改過（改過的那份改名留著、印一行）、沒有紀錄的舊專案（不掉檔、再跑一次就安靜）、
+輸出是捷徑（不寫穿到捷徑指的檔）。"""
+from __future__ import annotations
+
+from pathlib import Path
+from unittest import mock
+import contextlib, importlib.util, io, json, os, shutil, subprocess, sys, tempfile, unittest
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+SKILLS = SCRIPTS.parents[1]
+sys.path.insert(0, str(SCRIPTS))
+import keep_edits  # noqa: E402
+import outputs  # noqa: E402
+import transcribe_preferred  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+HAVE_OPENCC = bool(importlib.util.find_spec("opencc"))
+SRT = "1\n00:00:00,000 --> 00:00:01,500\n今天天氣很好\n\n2\n00:00:01,500 --> 00:00:03,000\n我們出去走走。\n"
+WORDS = {"words": [{"start": i * 0.25, "end": i * 0.25 + 0.2, "word": c} for i, c in enumerate("今天天氣很好我們出去走走")], "segments": []}
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="vpa_outputs_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name).resolve()
+        (self.d / "in.srt").write_text(SRT, encoding="utf-8")
+        (self.d / "words.json").write_text(json.dumps(WORDS, ensure_ascii=False), encoding="utf-8")
+
+    def tool(self, name, *args):
+        r = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=self.d, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def files(self):
+        return {p for p in self.d.rglob("*") if p.is_file() and p.name != ".generated.json"}
+
+    def holding(self, data):
+        return [p for p in self.files() if p.read_bytes() == data]
+
+    def rerun(self, again, path, edited=lambda b: b + "\n手改\n".encode("utf-8")):
+        self.assertNotIn("kept as", again())
+        made, before = path.read_bytes(), self.files()
+        self.assertNotIn("kept as", again())
+        self.assertEqual(self.files(), before, "沒改過卻多了檔案")
+        mine = edited(made)
+        path.write_bytes(mine)
+        said = again()
+        kept = self.holding(mine)
+        self.assertEqual((path.read_bytes() == made, len(kept)), (True, 1), f"改過的 {path.name} 不見了")
+        self.assertRegex(kept[0].name, rf"^{path.stem}\.before-\d{{8}}-\d{{6}}(-\d+)?\{path.suffix}$")
+        self.assertIn(kept[0].name, said)
+        before = self.files()
+        again()
+        self.assertEqual(self.files(), before, "同一次手改留了兩份")
+        for old in (made, mine + b" "):                       # 還沒有紀錄的舊專案
+            for record in self.d.rglob(".generated.json"):
+                record.unlink()
+            path.write_bytes(old)
+            again()
+            self.assertTrue(self.holding(old))
+            before = self.files()
+            again()
+            self.assertEqual(self.files(), before)
+        real = self.d / "somebody.bin"
+        real.write_bytes(b"mine")
+        path.unlink()
+        path.symlink_to(real)
+        again()
+        self.assertEqual((real.read_bytes(), path.is_symlink(), path.read_bytes() == made), (b"mine", False, True), "寫穿到捷徑指的檔")
+
+
+class TextTests(Case):
+    def test_vocabulary(self):
+        (self.d / "vocab.txt").write_text("天氣=>天候\n", encoding="utf-8")
+        self.rerun(lambda: self.tool("apply_vocab.py", "in.srt", "--out", "out/a.srt", "--vocab", "vocab.txt"), self.d / "out" / "a.srt")
+
+    def test_resegment(self):
+        self.rerun(lambda: self.tool("resegment.py", "words.json", "--out", "out/b.srt"), self.d / "out" / "b.srt")
+
+    def test_shift(self):
+        (self.d / "out").mkdir()
+        self.rerun(lambda: self.tool("shift_srt.py", "in.srt", "--shift", "2", "--out", "out/c.srt"), self.d / "out" / "c.srt")
+
+    def test_text(self):
+        self.rerun(lambda: self.tool("srt_to_txt.py", "in.srt", "--out", "out/d.txt"), self.d / "out" / "d.txt")
+
+    @unittest.skipUnless(HAVE_OPENCC, "需要 OpenCC")
+    def test_traditional(self):
+        self.rerun(lambda: self.tool("convert_srt_traditional.py", "in.srt", "--out", "out/e.srt"), self.d / "out" / "e.srt")
+        self.rerun(lambda: self.tool("convert_json_traditional.py", "words.json", "--out", "out/e.json"), self.d / "out" / "e.json", lambda b: b + b" ")
+
+    def test_semantic(self):
+        (self.d / "cuts.json").write_text(json.dumps(["今天天氣很好", "我們出去走走"], ensure_ascii=False), encoding="utf-8")
+        self.rerun(lambda: self.tool("semantic_subtitles.py", "words.json", "--segments", "cuts.json", "--out", "out/f.srt"), self.d / "out" / "f.srt")
+        self.rerun(lambda: self.tool("semantic_subtitles.py", "words.json", "--dump", "--out", "out/dump.json"), self.d / "out" / "dump.json", lambda b: b + b" ")
+
+    def test_edit_plan(self):
+        plan = {"format": "edit-plan/1", "clips": [{"key": k, "start": s, "end": s + 5, "weight": n + 1, "text": "x"} for n, (k, s) in enumerate((("a", 0), ("b", 10)))]}
+        (self.d / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+        self.rerun(lambda: self.tool("edit_plan.py", "fit", "plan.json", "--target", "6", "--out", "out/plan.json"), self.d / "out" / "plan.json", lambda b: b + b" ")
+        self.rerun(lambda: self.tool("plan_review.py", "page", "plan.json", "--out", "out/page.html"), self.d / "out" / "page.html")
+
+
+class SameFileTests(Case):
+    """輸出就是輸入：原檔一定先留一份，別支腳本剛做好的也一樣；同一步再跑、中間沒有人改過就不再多留。"""
+
+    def check(self, name, *args, source="in.srt"):
+        path = self.d / source
+        before = path.read_bytes()
+        self.assertIn("kept as", self.tool(name, source, "--out", source, *args))
+        self.assertTrue(self.holding(before) and path.is_file(), name)
+        count = len(self.files())
+        for _ in range(3):
+            self.assertNotIn("kept as", self.tool(name, source, "--out", source, *args))
+        self.assertEqual((len(self.files()), len(self.holding(before))), (count, 1), "沒改過卻越跑越多")
+        mine = path.read_bytes() + "\n手改\n".encode("utf-8") if source.endswith(".srt") else path.read_bytes() + b" "
+        path.write_bytes(mine)
+        self.tool(name, source, "--out", source, *args)
+        self.assertTrue(self.holding(mine))
+
+    def test_vocabulary_and_text(self):
+        (self.d / "vocab.txt").write_text("天氣=>天候\n天候=>氣候\n", encoding="utf-8")
+        self.check("apply_vocab.py", "--vocab", "vocab.txt")
+        self.check("srt_to_txt.py")                              # 輸入是上一支剛寫的：那一份也要留
+
+    def test_copy_move_and_keep(self):
+        draft, final = self.d / "draft", self.d / "final"
+        draft.mkdir()
+        final.mkdir()
+        (draft / "clean.srt").write_text(SRT, encoding="utf-8")
+        copy = lambda: self.tool("outputs.py", "copy", "draft/clean.srt", "final/片名.srt", "--book", "draft")
+        for _ in range(2):
+            self.assertNotIn("kept as", copy())
+        self.assertEqual([p.name for p in final.iterdir()], ["片名.srt"], "交付資料夾裡不留紀錄檔")
+        (final / "片名.srt").write_text("使用者改過", encoding="utf-8")
+        (draft / "clean.srt").write_text(SRT + "\n", encoding="utf-8")
+        self.assertIn("kept as", copy())
+        self.assertEqual(len(self.holding("使用者改過".encode("utf-8"))), 1)
+        (draft / "titles.md").write_text("選 3", encoding="utf-8")
+        self.assertIn("kept as", self.tool("outputs.py", "keep", "draft/titles.md"))
+        self.assertEqual(len(self.holding("選 3".encode("utf-8"))), 1)
+        bare = subprocess.run([sys.executable, str(SCRIPTS / "outputs.py")], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual((bare.returncode, "copy" in bare.stdout), (2, True))
+
+    def test_a_link_to_the_input_is_the_same_file(self):
+        (self.d / "vocab.txt").write_text("天氣=>天候\n", encoding="utf-8")
+        (self.d / "again.srt").symlink_to(self.d / "in.srt")
+        self.tool("apply_vocab.py", "in.srt", "--out", "again.srt", "--vocab", "vocab.txt")
+        self.assertEqual((self.d / "in.srt").read_text(encoding="utf-8"), SRT)
+        self.assertIn("天候", (self.d / "again.srt").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(HAVE_OPENCC, "需要 OpenCC")
+    def test_traditional(self):
+        self.assertNotIn("kept as", self.tool("convert_srt_traditional.py", "in.srt", "--out", "in.srt"), "已經是繁體、內容沒變：不必留")
+        (self.d / "in.srt").write_text(SRT.replace("天氣", "天气"), encoding="utf-8")
+        self.check("convert_srt_traditional.py")
+        self.check("convert_json_traditional.py", source="words.json")
+
+    @unittest.skipUnless(HAVE_OPENCC, "需要 OpenCC")
+    def test_a_fresh_file_is_converted_in_place_without_a_copy(self):
+        self.tool("resegment.py", "words.json", "--out", "raw.srt")
+        before = self.files()
+        self.assertNotIn("留", self.tool("convert_srt_traditional.py", "raw.srt", "--out", "raw.srt", "--in-place"))
+        self.assertEqual(self.files(), before)
+        mine = (self.d / "raw.srt").read_bytes() + "手改\n".encode("utf-8")
+        (self.d / "raw.srt").write_bytes(mine)
+        self.tool("convert_srt_traditional.py", "raw.srt", "--out", "raw.srt", "--in-place")
+        self.assertEqual(len(self.holding(mine)), 1)
+
+
+class RouterTests(Case):
+    """transcribe_preferred.py 一條龍：聽寫 → 簡轉繁 → 斷句 → 簡轉繁，聽寫那一步用假的。"""
+
+    def route(self, words=WORDS):
+        fake = self.d / "fake_whisperx.py"
+        fake.write_text(f"import sys\nsys.path.insert(0, {str(SCRIPTS)!r})\nimport transcribe_whisperx as t\nfrom pathlib import Path\n"
+                        f"t.write_json(Path(sys.argv[sys.argv.index('--out') + 1]), {words!r})\n", encoding="utf-8")
+        real = transcribe_preferred.run_command
+        swap = lambda cmd, dry: real([sys.executable, str(fake), *cmd[2:]] if Path(cmd[1]).name == "transcribe_whisperx.py" else cmd, dry)
+        (self.d / "talk.wav").write_bytes(b"RIFF")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), mock.patch.object(transcribe_preferred, "run_command", swap), \
+                mock.patch.object(transcribe_preferred, "find_whisperx_python", lambda: sys.executable), \
+                mock.patch.object(transcribe_preferred, "available_python", lambda *_: sys.executable), \
+                mock.patch.object(sys, "argv", ["x", str(self.d / "talk.wav"), "--out", str(self.d / "talk.srt"), "--raw-json", str(self.d / "talk.json"),
+                                                "--engine", "whisperx", "--traditional", "--no-silence-align"]):
+            self.assertEqual(transcribe_preferred.main(), 0, out.getvalue())
+
+    @unittest.skipUnless(HAVE_OPENCC, "需要 OpenCC")
+    def test_a_normal_rerun_leaves_one_earlier_word_json_and_nothing_else(self):
+        for _ in range(3):
+            self.route()
+            self.assertEqual({p.name for p in self.files()} - {"talk.json", "talk.prev.json"}, {"in.srt", "words.json", "fake_whisperx.py", "talk.wav", "talk.srt"})
+
+    @unittest.skipUnless(HAVE_OPENCC, "需要 OpenCC")
+    def test_corrected_subtitles_and_words_survive_three_more_runs(self):
+        self.route()
+        srt, words = ((self.d / n).read_bytes() + "\n手改\n".encode("utf-8") for n in ("talk.srt", "talk.json"))
+        (self.d / "talk.srt").write_bytes(srt)
+        (self.d / "talk.json").write_bytes(words)
+        for _ in range(3):
+            self.route()
+        self.assertEqual((len(self.holding(srt)), len(self.holding(words))), (1, 1))
+        self.assertLessEqual(len(self.files()), 11)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 FFmpeg")
+class VideoTests(Case):
+    def setUp(self):
+        super().setUp()
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4", "-f", "lavfi", "-i", "sine=d=4", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", str(self.d / "v.mp4")], check=True, stdin=subprocess.DEVNULL)
+
+    def test_highlight(self):
+        cut = lambda: self.tool("clip_cut.py", "--input-mp4", "v.mp4", "--input-srt", "in.srt", "--segments", "0:00-0:03", "--out-dir", "short")
+        for name in ("short.srt", "short.txt", "short.mp4"):
+            with self.subTest(name):
+                self.rerun(cut, self.d / "short" / name)
+
+    def test_vertical(self):
+        self.rerun(lambda: self.tool("make_vertical.py", "v.mp4", "--out", "out/tall.mp4", "--width", "180", "--height", "320", "--preset", "ultrafast"), self.d / "out" / "tall.mp4")
+
+    def test_burned_subtitles_and_their_check_picture(self):
+        import burn_subtitles_ffmpeg
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        burn = lambda: self.tool("burn_subtitles_ffmpeg.py", "v.mp4", "in.srt", "--out", "out/burned.mp4", "--preset", "ultrafast")
+        self.rerun(burn, self.d / "out" / "burned.mp4")
+        self.assertEqual([p.name for p in (self.d / "out").iterdir() if p.name.startswith(".")], [], "交付資料夾裡不留紀錄檔")
+        self.rerun(burn, self.d / "in.burn-check.png")
+
+
+class SharedFileTests(unittest.TestCase):
+    def test_every_copy_of_keep_edits_is_the_same(self):
+        mine = (SCRIPTS / "keep_edits.py").read_bytes()
+        others = [SKILLS / s / "scripts" / "keep_edits.py" for s in ("code-animation-video", "media-asset-kit", "video-creation-automation")]
+        found = [p for p in others if p.is_file()]
+        if not found:
+            self.skipTest("旁邊沒有其他技能")
+        self.assertEqual([str(p) for p in found if p.read_bytes() != mine], [], "改 code-animation-video 的那一支，再複製到其他技能")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_OUTPUTS_PY_EFCABB0964
 
 # video-processing-automation/tests/test_processing_gates.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_processing_gates.py")"
@@ -22469,6 +23277,22 @@ class NoiseAndPersonalDetails(unittest.TestCase):
             self.assertNotIn("previous-", said)
             self.assertEqual(sorted(path.name for path in folder.iterdir()), ["s.srt", "term-review.md"])
 
+    def test_a_read_only_table_with_the_same_contents_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            out, real = folder / "term-review.md", folder / "real.md"
+            self.make_report(folder, out, "用 Codex 跑")
+            out.chmod(0o444)
+            self.assertEqual(self.make_report(folder, out, "用 Codex 跑")[0], 0)
+            self.assertEqual(out.stat().st_mode & 0o777, 0o444)
+            code, said = self.make_report(folder, out, "換成 Claude 跑")               # 內容不同：唯讀的那份改名留著
+            self.assertEqual((code, len(list(folder.glob("term-review.previous-*.md")))), (0, 1), said)
+            out.rename(real)
+            out.symlink_to("real.md")
+            before = real.read_bytes()
+            self.assertEqual(self.make_report(folder, out, "又換成 Gemini 跑")[0], 0)
+            self.assertEqual((out.is_symlink(), real.read_bytes()), (False, before), "不寫穿捷徑")
+
     def test_old_report_that_cannot_be_renamed_stops_the_run(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -22900,6 +23724,410 @@ class PageVideoMustGiveFrames(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_TIME_INPUTS_PY_E600048810
+
+# video-processing-automation/tests/test_write_sites.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_write_sites.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_write_sites.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_WRITE_SITES_PY_C6021560D6'
+"""所有會寫檔、換檔、改名、刪檔的地方都登記在 write_sites.json：目標是誰的、已存在時怎麼處理、哪一項測試。
+新增一處沒登記就會失敗。write_sites.py（掃描器）和 code-animation-video 的那一支逐位元相同，keep_edits.py 自己的寫檔點登記在那邊。"""
+from collections import Counter
+from pathlib import Path
+import json, os, re, sys, unittest
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import write_sites  # noqa: E402
+
+
+class WriteSiteTests(unittest.TestCase):
+    def test_every_place_that_writes_is_written_down(self):
+        book = json.loads((HERE / "write_sites.json").read_text(encoding="utf-8"))
+        told = {(file, key): row for file, rows in book.items() for key, row in rows.items()}
+        found = Counter((r["file"].replace("scripts/", "", 1), f"{r['func']} | {r['kind']}") for r in write_sites.scan(HERE.parent))
+        found = {k: n for k, n in found.items() if k[0] != "keep_edits.py"}
+        self.assertEqual({k: n for k, n in found.items() if told.get(k, [0])[0] != n}, {},
+                         "先看那個檔可能是誰的、改過的、捷徑會怎樣，用 outputs.save_text 或 probe_media.replace_file 寫，再登記到 write_sites.json："
+                         "\"函式 | 種類\": [幾處, 誰的, 已存在時, 測試]")
+        self.assertEqual(sorted(k for k in told if k not in found), [], "腳本裡已經沒有了，從 write_sites.json 拿掉")
+        names = set(re.findall(r"def (test_\w+)", "\n".join(f.read_text(encoding="utf-8") for f in HERE.glob("test_*.py"))))
+        self.assertEqual(sorted({row[3] for row in told.values() if row[3]} - names), [], "沒有這項測試")
+
+    def test_the_search_is_the_shared_one(self):
+        other = HERE.parents[1] / "code-animation-video" / "tests" / "write_sites.py"
+        if not other.is_file():
+            self.skipTest("旁邊沒有 code-animation-video")
+        self.assertEqual(other.read_bytes(), (HERE / "write_sites.py").read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_WRITE_SITES_PY_C6021560D6
+
+# video-processing-automation/tests/write_sites.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_WRITE_SITES_JSON_887CB1B871'
+{
+ "SKILL.md": {
+  "document | ffmpeg -y": [1, "旁邊的隱藏暫名檔 .<video-id>.new.wav", "下一行用 outputs.py move 換上，降噪過、剪過的那份會先留", "test_copy_move_and_keep"]},
+ "apply_vocab.py": {
+  "process_srt | outputs.save_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留", "test_vocabulary"]},
+ "burn_subtitles.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | library .VideoWriter": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | probe_media.replace_file": [1, "燒好字幕的影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_vertical"],
+  "main | shutil.rmtree": [2, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | tempfile.mkdtemp": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "burn_subtitles_ffmpeg.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | probe_media.replace_file": [1, "燒好字幕的影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_burned_subtitles_and_their_check_picture"],
+  "main | shutil.copy2": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "clip_cut.py": {
+  "cut_srt | outputs.save_text": [1, "short.srt（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_highlight"],
+  "cut_video | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "deliver | probe_media.replace_file": [1, "short.mp4", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_highlight"],
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "srt_to_txt | outputs.save_text": [1, "short.txt（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_highlight"]},
+ "convert_json_traditional.py": {
+  "main | outputs.save_text": [1, "--out 的逐字 JSON", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留，--in-place 只給剛產生的中繼檔", "test_traditional"]},
+ "convert_srt_traditional.py": {
+  "main | outputs.save_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留，--in-place 只給剛產生的中繼檔", "test_a_fresh_file_is_converted_in_place_without_a_copy"]},
+ "edit_plan.py": {
+  "save | keep_edits.write_bytes": [1, "剪輯清單（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_edit_plan"]},
+ "font_check.py": {
+  "extract_check_frame | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "extract_check_frame | Path.unlink": [1, "自己的暫名檔", "抽不到畫面時清掉", ""],
+  "extract_check_frame | ffmpeg -y": [1, "暫名檔", "寫完才換上", "test_burned_subtitles_and_their_check_picture"],
+  "extract_check_frame | keep_edits.put": [1, "檢查畫面（會畫記號）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_burned_subtitles_and_their_check_picture"]},
+ "font_widths.py": {
+  "measure | Path.write_text": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "measure | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "make_vertical.py": {
+  "main | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | probe_media.replace_file": [1, "直式影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_vertical"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "mix_audio.py": {
+  "main | probe_media.replace_file": [1, "混好音的影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_new_cut_replaces_the_old_one"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "run_ffmpeg | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "outputs.py": {
+  "save_text | keep_edits.write_text": [1, "文字輸出", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_vocabulary"]},
+ "plan_review.py": {
+  "command_apply | Path.save": [1, "剪輯清單", "由 edit_plan.save 處理；不能和輸入同一個檔", "test_edit_plan"],
+  "command_page | keep_edits.write_bytes": [1, "離線回饋頁", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_edit_plan"]},
+ "probe_media.py": {
+  "replace_file | keep_edits.put": [1, "影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_new_cut_replaces_the_old_one"],
+  "replace_file | keep_edits.scratch": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_copy_that_breaks_off_leaves_the_old_cut"],
+  "replace_file | shutil.copyfile": [1, "暫名檔", "核對大小後才換上", "test_copy_that_breaks_off_leaves_the_old_cut"]},
+ "references/audio-subtitle.md": {
+  "document | ffmpeg -y": [1, "旁邊的隱藏暫名檔 .<video-id>.new.wav", "下一行用 outputs.py move 換上，降噪過、剪過的那份會先留", "test_copy_move_and_keep"]},
+ "references/setup.md": {
+  "document | redirect": [1, "使用者自己存的金鑰檔", "本人貼上新的金鑰；金鑰不留備份", ""]},
+ "resegment.py": {
+  "main | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "write_srt | outputs.save_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_resegment"]},
+ "review_subtitle_terms.py": {
+  "keep_previous_report | Path.unlink": [1, "自己剛占住的空檔", "改名失敗時清掉", ""],
+  "keep_previous_report | open": [1, "舊確認表的新名字", "先占住檔名，不蓋同名", ""],
+  "keep_previous_report | os.replace": [1, "填過的確認表", "內容不同就改名留著", ""],
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | keep_edits.swap_in": [1, "確認表（人填的）", "內容相同就不動；不同就先寫好新表，再把舊表改名成 .previous-<時間>", "test_a_read_only_table_with_the_same_contents_is_left_alone"]},
+ "semantic_subtitles.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | outputs.save_text": [2, "--out 的字幕或切點檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_semantic"]},
+ "shift_srt.py": {
+  "main | outputs.save_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；不能和輸入同一個檔", "test_shift"]},
+ "smart_cut.py": {
+  "convert_to_constant_rate | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "deliver | probe_media.replace_file": [1, "剪好的影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_new_cut_replaces_the_old_one"],
+  "extract_sample | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | command with an output": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "resolve_temp_root | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "speech_edges | command with an output": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "srt_to_txt.py": {
+  "main | outputs.save_text": [1, "--out 的文字稿（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留", "test_text"]},
+ "transcribe_groq.py": {
+  "compress_audio | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | Path.unlink": [2, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | keep_edits.write_text": [1, "--out 的逐字 JSON", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_normal_rerun_leaves_one_earlier_word_json_and_nothing_else"]},
+ "transcribe_local.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | keep_edits.write_text": [1, "逐字 JSON", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_normal_rerun_leaves_one_earlier_word_json_and_nothing_else"]},
+ "transcribe_macwhisper.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | command with an output": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | keep_edits.write_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_resegment"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "transcribe_preferred.py": {
+  "_main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "_main | Path.unlink": [3, "這次執行寫的逐字 JSON", "開跑時舊的已移成 .prev，刪的是這次失敗留下的", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "convert_json_traditional | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "convert_traditional | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "discard_failed_words_json | Path.unlink": [1, "這次執行寫的逐字 JSON", "開跑時舊的已移成 .prev，刪的是這次失敗留下的", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "faster_whisper_route | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "groq_route | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "macwhisper_route | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "move_aside | Path.replace": [1, "上一次的逐字 JSON", "改名成 .prev，只留最近一份", "test_a_normal_rerun_leaves_one_earlier_word_json_and_nothing_else"],
+  "move_aside | keep_edits.set_aside": [1, ".prev 裡再上一次那份", "有人改過就另外留著", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "resegment_route | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "speaker_probe | Path.unlink": [3, "自己的 .probe.json", "用完就刪", ""],
+  "whisper_cpp_route | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"],
+  "whisperx_route | command with an output": [1, "中繼檔或輸出", "由被呼叫的腳本處理（見那支）", "test_corrected_subtitles_and_words_survive_three_more_runs"]},
+ "transcribe_sensevoice.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | keep_edits.write_text": [1, "--out 的逐字稿（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_text"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "transcribe_whisper_cli.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | keep_edits.write_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_resegment"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "transcribe_whisperx.py": {
+  "write_json | keep_edits.write_text": [1, "逐字與說話者 JSON", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_normal_rerun_leaves_one_earlier_word_json_and_nothing_else"]},
+ "whisperx_client.py": {
+  "WhisperXModel.transcribe | library .tofile": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "WhisperXModel.transcribe | os.unlink": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "WhisperXModel.transcribe | tempfile.mkstemp": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+ "whisperx_worker.py": {
+  "Engine.transcribe | Path.replace": [1, "（dataclasses.replace，不是檔案）", "不寫檔", ""],
+  "main | os.fdopen": [1, "（自己的標準輸出，不是檔案）", "不寫檔", ""]}
+}
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_WRITE_SITES_JSON_887CB1B871
+
+# video-processing-automation/tests/write_sites.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_WRITE_SITES_PY_226CEDFD75'
+"""Every call in a skill's Python that can write, replace, delete, rename or move something on disk, and every command in its
+documents that does so by itself: cp, mv, rm, >, tee, ffmpeg -y … (it only reads).
+
+Used by test_write_sites.py in code-animation-video, google-flow-video, video-processing-automation, video-creation-automation and media-asset-kit: a
+place that is not in write_sites.json fails the test, so nobody adds a write without saying whose file it is and what happens
+to one that is there already. Names are followed through `import shutil as sh` and `from os import replace`; when it cannot
+be told whether something writes (a mode in a variable), it counts as writing.
+
+  write_sites.py <skill folder> ...  -> JSON {skill: [{file, line, func, kind, code}]} on stdout
+"""
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+METHODS = {"write_text", "write_bytes", "unlink", "rmdir", "rename", "touch", "mkdir", "symlink_to", "hardlink_to", "save", "chmod",
+           "writestr", "extractall", "extract", "save_font"}
+LIBRARY = {"imwrite", "imsave", "savefig", "savez", "savez_compressed", "savetxt", "tofile", "to_csv", "to_excel", "to_json", "to_parquet", "dump_stats",
+           "VideoWriter", "urlretrieve", "FileHandler", "RotatingFileHandler"}
+ON_A_PAGE = {"screenshot", "pdf"}                                                # playwright: page.screenshot(path=…)
+MODULES = {"os": {"remove", "unlink", "rename", "replace", "removedirs", "renames", "rmdir", "link", "symlink", "truncate", "makedirs", "mkdir", "chmod",
+                  "open", "system", "popen"},
+           "shutil": {"copy", "copy2", "copyfile", "copytree", "copyfileobj", "move", "rmtree", "make_archive", "unpack_archive"},
+           "tempfile": {"mkdtemp", "mkstemp", "NamedTemporaryFile", "TemporaryDirectory"},
+           # our own helpers that write for their callers
+           "keep_edits": {"put", "write_text", "write_bytes", "set_aside", "update", "swap_in", "keeping", "move_link", "copy", "scratch"},
+           "assemble_flow": {"make_room", "contact_sheet"},
+           "outputs": {"save_text"},
+           "probe_media": {"replace_file"},
+           "placing": {"making", "put_all", "clear", "written_by_a_tool", "pending_path"},
+           "shared_files": {"link_to", "write_shared"},
+           "library_common": {"save_json", "fetch", "_copy"},
+           "music_library": {"write_text_atomic"},
+           "sqlite3": {"connect"}}
+OWN = {"make_room", "swap_in", "set_aside", "ff"}
+OUTPUTS = {"-o", "--out", "--output", "--out-dir", "--output-dir", "--output_dir", "--outdir", "--raw-json"}
+MODE = re.compile(r"^[rwax][bt]?\+?[bt]?(?:[:|](?:gz|bz2|xz|zst|\*)?)?$")               # tarfile.open(p, "w:gz") too
+FFMPEG = re.compile(r"^\s*ffmpeg\b.*\s-y\b", re.S)                                 # the whole command in one string
+
+
+def writes(mode) -> bool:
+    return isinstance(mode, str) and MODE.match(mode) is not None and any(c in mode for c in "wax+")
+
+
+def may_write(mode) -> bool:
+    """`mode` is the node of an open()'s mode, None without one."""
+    if mode is None:
+        return False
+    told = [n.value for n in ast.walk(mode) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    return any(writes(s) for s in told) if told else not isinstance(mode, ast.Constant)
+
+
+def imported(tree) -> tuple[dict, dict]:
+    """({name here: module}, {name here: (module, name there)})"""
+    modules, names = {}, {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                modules[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                names[a.asname or a.name] = ((node.module or "").split(".")[-1], a.name)
+    return modules, names
+
+
+def option_list(node) -> list[str]:
+    return [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+
+
+def calls(path: Path):
+    text = path.read_text(encoding="utf-8", errors="replace")
+    tree = ast.parse(text)
+    modules, names = imported(tree)
+    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    stack = []
+
+    def argument(node, at: int, name: str = "mode"):
+        return node.args[at] if len(node.args) > at else next((k.value for k in node.keywords if k.arg == name), None)
+
+    def call_kind(node):
+        f = node.func
+        strings = [a.value for a in [*node.args, *(k.value for k in node.keywords)] if isinstance(a, ast.Constant)]
+        if any(k.arg == "shell" and not (isinstance(k.value, ast.Constant) and not k.value.value) for k in node.keywords):
+            return "shell command"
+        if any(k.arg == "input" and isinstance(k.value, ast.Constant) and str(k.value.value).lstrip("b'\"")[:1] in ("y", "Y") for k in node.keywords):
+            return "answered yes"                     # a program that asks before it writes over a file (ffmpeg without -y)
+        words = [n.value for a in node.args for n in ast.walk(a) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        if any(FFMPEG.match(s) for s in strings if isinstance(s, str)) or any(isinstance(a, ast.JoinedStr) and FFMPEG.match("".join(words)) for a in node.args):
+            return "ffmpeg -y"
+        if isinstance(f, ast.Name):
+            if f.id == "getattr" and METHODS & {s for s in strings if isinstance(s, str)}:
+                return f"Path.{next(s for s in strings if s in METHODS)}"
+            if f.id == "open":
+                return "open" if may_write(argument(node, 1)) else None
+            module, there = names.get(f.id, ("", ""))
+            if there in MODULES.get(module, ()):
+                return f"{module}.{there}"
+            if f.id in OWN:
+                return f"own {f.id}"
+            if there in LIBRARY:
+                return f"library .{there}"
+            if f.id in {"ZipFile", "TarFile"}:
+                return "archive" if any(isinstance(s, str) and s[:1] in "wax" and len(s) < 6 for s in strings) else None
+            return None
+        if not isinstance(f, ast.Attribute):
+            return None
+        base = f.value.id if isinstance(f.value, ast.Name) else ""
+        if f.attr == "fdopen":
+            return "os.fdopen" if may_write(argument(node, 1)) else None
+        if isinstance(f.value, ast.Constant) and isinstance(f.value.value, str) and FFMPEG.match(f.value.value):         # "ffmpeg -y …".split()
+            return "ffmpeg -y"
+        module = modules.get(base, "") or (names[base][1] if base in names and names[base][1] in MODULES else "")      # from common import keep_edits
+        module = module or (base if base in MODULES and base not in names else "")          # the import is somewhere this does not see
+        if module in MODULES:
+            return f"{module}.{f.attr}" if f.attr in MODULES[module] else None
+        if f.attr == "open":                          # Path.open(mode), but wave.open(path, mode) and Image.open(path)
+            return "open" if may_write(argument(node, 1 if module or base in names else 0)) else None
+        if f.attr in ON_A_PAGE and any(k.arg == "path" for k in node.keywords):
+            return f"page.{f.attr}"
+        if f.attr == "input" and any(k.arg == "inplace" for k in node.keywords):
+            return "fileinput"
+        if f.attr == "replace" and (len(node.args) == 1 or any(k.arg == "target" for k in node.keywords)):
+            return "Path.replace"
+        if f.attr in METHODS:
+            return f"Path.{f.attr}"
+        if f.attr in LIBRARY:
+            return f"library .{f.attr}"
+        if f.attr == "write" and (module or base in names or base and len(node.args) > 1):     # soundfile.write(path, …), wavfile.write(path, …); a file takes one
+            return f"{(module or '.'.join(names.get(base, (base,)))).split('.')[-1]}.write"
+        if f.attr == "write" and node.args and re.match(r"(str|os\.fspath)\(|(args|a|ns)\.", ast.get_source_segment(text, node.args[0]) or ""):
+            return "library .write"
+        if f.attr in {"ZipFile", "TarFile"}:
+            return "archive" if any(isinstance(s, str) and s[:1] in "wax" and len(s) < 6 for s in strings) else None
+        if f.attr in {"append", "insert"} and "-y" in strings:
+            return "ffmpeg -y"
+        if f.attr in {"append", "insert"} and OUTPUTS & {s for s in strings if isinstance(s, str)}:
+            return "command with an output"
+        return None
+
+    def visit(node):
+        named = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        if named:
+            stack.append(node.name)
+        kind = None
+        if isinstance(node, ast.Call):
+            kind = call_kind(node)
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            words = option_list(node)
+            if words and words[0] in {"rm", "mv", "cp", "ln", "ditto", "rsync", "trash", "install", "curl", "git", "magick", "convert", "sips", "tee"} or words and words[0] == "sed" and "-i" in words:
+                kind = f"command {words[0]}"
+            elif len(words) > 1 and words[0] in {"sh", "bash", "zsh"} and "-c" in words:
+                kind = "shell command"
+            elif "-y" in words and not {"npx", "npm"} & set(words):               # also a piece of a command: cmd += ["-y", …]
+                kind = "ffmpeg -y"
+            elif OUTPUTS & set(words) and len(node.elts) > 1:
+                kind = "command with an output"
+        elif isinstance(node, ast.Attribute) and node.attr in {"write_text", "write_bytes", "unlink", "rmtree"} and id(node) not in called:
+            kind = f"{'shutil' if node.attr == 'rmtree' else 'Path'}.{node.attr}"       # handed on: pool.map(Path.unlink, files)
+        if kind:
+            code = re.sub(r"\s+", " ", ast.get_source_segment(text, node) or "")
+            yield {"line": node.lineno, "func": ".".join(stack) or "<module>", "kind": kind, "code": code}
+        for child in ast.iter_child_nodes(node):
+            yield from visit(child)
+        if named:
+            stack.pop()
+
+    yield from visit(tree)
+
+
+# where a command can begin: a line, after ; | & ( {, after do / then / xargs / sudo …; also LC_ALL=C cp and /bin/cp
+STARTS = (r"(?:^|[;&|({]|\b(?:do|then|else|sudo|command|exec|time|nohup|env)\s|\bxargs\s(?:-\S+\s+(?:\d+\s+|\{\}\s+)?)*)\s*"
+          r"(?:\w+=(?:\"[^\"]*\"|'[^']*'|\S*)\s+)*(?:/\S*/)?")
+TOLD = re.compile(STARTS + r"(cp|mv|rm|rmdir|trash|tee|ln|ditto|rsync|unzip|dd|truncate|sed\s+-i|curl\s.*-[oO]|wget|magick|convert"
+                  r"|install(?=\s+(?:-[a-zA-Z]|[^\s-]*[/.$]\S*\s+[^\s-])))\s+(?!-version)[^\s|]")             # not `media_kit.py install yue2`
+IN_PYTHON = re.compile(r"python\S*\s(?:.*\s)?-c\s.*(?:write_text|write_bytes|\.save\(|shutil\.|os\.(?:replace|rename|remove|unlink)|\.unlink\("
+                       r"|open\([^)]*,\s*(?:mode\s*=\s*)?[\\\"']+[wax])", re.S)
+REDIRECT = re.compile(r"(?<![-=<>&\d])>{1,2}\s*(?!/dev/null|&|=|\s|\d+(?:\.\d+)?s?\b)")
+PLACEHOLDER = re.compile(r"<[^<>\n]{1,60}>|\{\{\w+\}\}")
+
+
+def told(path: Path):
+    """The same for a document: what a reader is told to type, in code blocks (a command that goes on after a backslash is one
+    command) and between backticks."""
+    block, n, whole = False, 0, []
+    for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if re.match(r"\s*(```|~~~)", line):
+            block, whole = not block, []
+            continue
+        n = n if whole else number
+        if block and re.search(r"(?<!\\)\\$", line.rstrip()):
+            whole.append(line.rstrip()[:-1])
+            continue
+        line, whole = " ".join([*whole, line]), []
+        for text in [line] if block else re.findall(r"`([^`]+)`", line):
+            if block and re.match(r"\s*(#|<|//)", text) or " " not in text.strip():
+                continue
+            bare = re.sub(r"\s#\s.*$", "", PLACEHOLDER.sub("X", text))
+            kinds = [f"command {m.split()[0]}" for m in TOLD.findall(bare)]
+            kinds += ["ffmpeg -y"] if re.search(r"\bffmpeg\b.*\s-y\b", bare) else []
+            kinds += ["python -c"] if IN_PYTHON.search(bare) else []
+            kinds += ["redirect"] if REDIRECT.search(re.sub(r"'[^']*'|\"[^\"]*\"", "Q", bare)) and re.search(r"[\w.)\"'}]\s+>", bare) else []
+            for kind in kinds:
+                yield {"line": n, "func": "document", "kind": kind, "code": re.sub(r"\s+", " ", text).strip()}
+
+
+def scan(skill: Path):
+    out = []
+    for f in sorted(skill.rglob("*.md")):
+        rel = f.relative_to(skill)
+        if not {"local-examples", "node_modules", ".venv", "tests"} & set(rel.parts):
+            out += [{"file": rel.as_posix(), **row} for row in told(f)]
+    for f in sorted(skill.rglob("*.py")):
+        rel = f.relative_to(skill)
+        if rel.parts[0] == "tests" or "local-examples" in rel.parts or "__pycache__" in rel.parts or ".venv" in rel.parts or "node_modules" in rel.parts:
+            continue
+        for row in calls(f):
+            out.append({"file": rel.as_posix(), **row})
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps({Path(s).name: scan(Path(s)) for s in sys.argv[1:]}, ensure_ascii=False, indent=1))
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_WRITE_SITES_PY_226CEDFD75
 
 test -f "{{SYNC_ROOT}}/skills/video-processing-automation/SKILL.md" && echo "video-processing-automation installed for Codex, Claude, and AntiGravity"
 ````

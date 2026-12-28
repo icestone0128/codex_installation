@@ -202,7 +202,7 @@ name: clasp-setup
 description: "觸發：Apps Script、clasp、GAS Web App、把試算表做成網頁表單；用 clasp 連線、推送、部署與排錯。"
 metadata:
   short-description: Safe clasp v3 and Apps Script workflow
-  version: "0.4.0"
+  version: "0.5.0"
   last-updated: "2026-12-28"
 ---
 
@@ -269,7 +269,7 @@ steps.
 ## Checker
 
 `CHECK` judges clasp's output, `LINT` reads the project's files, and `COMPARE`
-compares them with the online files before a deployment. An Agent often
+compares them with the online files before a push and before a deployment. An Agent often
 gets a new shell for every call, so each block below sets them again; copy whole
 blocks and run them from the Apps Script project folder. `test -f` stops a
 cloud write before it starts when the path is wrong. Replace `<temp>` with one
@@ -445,8 +445,23 @@ python3 "$LINT" --status "<temp>/clasp-status.json"
    and code that stays local because it is ignored (also inside whole folders),
    unreadable, in a folder that cannot be opened, a symbolic link, or uncompiled
    `.ts`. The push deletes the online copy of those.
-5. Confirm the target project and upload set with the user. If
-   `appsscript.json` changed, show that diff too.
+5. A push replaces the whole online project, including changes that somebody
+   else, another computer, or the browser editor made. When the project already
+   has code online, compare first:
+
+```bash
+COMPARE="{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py"
+python3 "$COMPARE"
+```
+
+   Exit 2 is normal here, but every line it lists must be a change made in this
+   folder. If one is not, or nobody can tell, follow the steps it prints: fetch
+   the current online files with `--keep`, merge, and compare again. On exit 1 the
+   online copy is unknown, so do not push yet. Never merge from a `--version`
+   copy; it is older than what is online. Then confirm the target project and
+   upload set with the user, and the `appsscript.json` diff if it changed.
+   clasp has no lock, so push soon after this comparison and repeat it when the
+   user's answer took a while.
 6. Push without force first, against the approved list:
 
 ```bash
@@ -459,26 +474,27 @@ STATUS="<temp>/clasp-status.json"
 ```
 
 7. Read the result. After any exit other than 0, fix the cause and go back to
-   step 4: save the file status again and let the user confirm it. Never rerun a
-   failed push with the old list; `up to date` could then hide the failure.
+   step 4: save the file status, compare with the online copy, and let the user
+   confirm again. Never rerun a failed push with the old list; `up to date` could
+   then hide the failure.
    - Exit 0 with files: report the pushed set. Do not deploy automatically just
      because push succeeded.
    - Exit 0 with `up to date`: nothing was uploaded; never report it as a
      successful upload. Files that exist only online are not noticed (step 8).
      Exit 2 on it means clasp skipped an approved file it could not read.
-   - Exit 2, `push skipped`: the manifest changed and nothing was uploaded.
-     After the user approved the manifest diff, save the file status again and
-     run the same block with `push --force`.
+   - Exit 2, `push skipped`: the online manifest differs and nothing was
+     uploaded. Somebody may have changed it online, so repeat steps 4 and 5. After
+     the user approved the manifest diff, run the same block with `push --force`.
    - Exit 2, files `approved but not uploaded` or a symbolic-link warning: the
      online copies of those files are already gone. Check their permissions, make
-     them readable, real files, and push again right away.
+     them readable, real files, and go back to step 4 right away.
    - Do not add `--json` to push; clasp then hides the symbolic-link warning.
 8. clasp compares local files with their online copies only. To remove files
    that exist only online (typically browser files pushed before `.claspignore`
    was fixed, seen as `ReferenceError: document is not defined`), add
    `--expect-upload`; if it fails on `up to date`, change one pushed file (a
-   comment) and push again. To see the online files, run `COMPARE` with `--keep`
-   (Deploy A Web App, step 1).
+   comment) and go back to step 4. Step 5 lists the online-only files; check that
+   none is somebody else's work.
 
 ## Deploy A Web App
 
@@ -512,10 +528,9 @@ python3 "$COMPARE"
    changes nothing, but needs network access and the user's login. Deploy only on
    exit 0, or on exit 3 after the user agreed to what it lists, and only when the
    listed files are the ones the user approved before the push. Exit 1 means the
-   online copy could not be checked. Exit 2 names the files that differ. When
-   somebody else changed the project online, do not push over their work: fetch it
-   with `--keep` and merge it into this folder first. When this folder is right,
-   go back to step 4 of Edit And Push, push, and repeat this whole step.
+   online copy could not be checked. Exit 2 names the files that differ and prints
+   the steps to follow. They start with the current online files, so that a push
+   does not erase somebody else's work. Then repeat this whole step.
 
    Deploy right away. A change made online after this comparison is not seen, so
    steps 5 and 7 stay required. If other people edit the project, deploy an exact
@@ -828,7 +843,9 @@ Clasp replaces the remote source set. Before push:
 4. Run lint/tests.
 5. Save `show-file-status --json` to a temporary file, run the `file-status`
    check on it, and review every path in `filesToPush`.
-6. Ask for confirmation, then run `push` without `--force`.
+6. Compare with the online copy (`clasp_online_compare.py`). Every difference
+   must be a change made in this folder; merge anything else first. Ask for
+   confirmation, then run `push` without `--force`.
 7. Read the push output. Without a TTY, a changed `appsscript.json` makes clasp
    print `Skipping push.` (nothing with `--json`) and exit 0 without uploading.
    `--force` only skips that manifest-overwrite confirmation; use it after the
@@ -838,7 +855,8 @@ Clasp replaces the remote source set. Before push:
    online are ignored by that comparison. When the goal is to remove online
    files (for example browser files pushed before `.claspignore` was fixed),
    use `--expect-upload`, edit one pushed file if it reports `up to date`, and
-   push again. The upload itself replaces the full online file list.
+   repeat this gate from step 5. The upload itself replaces the full online file
+   list, so check in step 6 that no online-only file is somebody else's work.
 
 The status, lint, and push blocks are in `SKILL.md`, Edit And Push. When
 online-only files must disappear, push with `--expect-upload`:
@@ -978,10 +996,11 @@ The commands and checks are in `SKILL.md`, Deploy A Web App. Details:
 
 ### Compare With The Online Copy
 
-`clasp_online_compare.py` keeps no record of earlier pushes. On every run it
-fetches the online files into a folder it has just created, checks that the clone
-is complete and belongs to the same script, lists what would be pushed, and
-matches the two. It never prints the script ID or any code.
+Run it before a push, to see what the push would replace, and before a
+deployment. `clasp_online_compare.py` keeps no record of earlier pushes. On every
+run it fetches the online files into a folder it has just created, checks that
+the clone is complete and belongs to the same script, lists what would be pushed,
+and matches the two. It never prints the script ID or any code.
 
 - Names: online files have a name and a type but no extension. `Code.gs` and
   `Code.js` are both the server file `Code`. Letter case and accents must match.
@@ -994,8 +1013,11 @@ matches the two. It never prints the script ID or any code.
   difference, including an extra blank line at the start, exits 2.
 - Server files share one global scope and load in their online order. When
   `.clasp.json` sets `filePushOrder`, the online order must follow it. clasp does
-  not notice a changed order and says `up to date`; change one pushed file (a
-  comment) and push. Without `filePushOrder` the order is not compared.
+  not notice a changed order and says `up to date`, so the push must also change
+  one file (a comment). clasp compares each entry with the path that
+  `show-file-status` prints, extension and `rootDir` included. It ignores an entry
+  that matches nothing; the check prints a `NOTE`. Without `filePushOrder` the
+  order is not compared.
 - The manifest may be written in another key order or layout; its settings must
   be the same.
 - clasp lists an empty online file but does not write it to disk. The check
@@ -1029,8 +1051,11 @@ test -f "$CHECK" || { echo "checker not found: $CHECK" >&2; false; } && \
 ```
 
 When the comparison exits 2, repeating it with the same number cannot help,
-because that version never changes. Fix the difference, push, run
-`create-version` again, and compare the new number.
+because that version never changes. It is also the wrong thing to merge: it is a
+snapshot, and other people may have changed the project online since. Follow the
+steps it prints: fetch the current online files with `--keep` and **without**
+`--version`, merge what was not made in this folder, compare again without
+`--version`, push, run `create-version` again, and compare the new number.
 
 For a first deployment use `create-deployment --versionNumber <new>` and leave
 out `--deployment-id`.
@@ -1109,6 +1134,10 @@ forms and should not be described as retained aliases.
 Login and OAuth client errors (`invalid_grant`, `disabled_client`,
 `client_user_mismatch`, a disabled API) are in `own-oauth-client.md`.
 
+"Push" in this table always means Edit And Push in `SKILL.md` from step 4 on,
+including the comparison with the online copy in step 5. A push replaces the
+whole online project.
+
 | Signal | Meaning | Response |
 |---|---|---|
 | `admin_policy_enforced` | Workspace admin blocks the OAuth client | Stop; use an authorized account or request domain-admin allowlisting. |
@@ -1121,10 +1150,10 @@ Login and OAuth client errors (`invalid_grant`, `disabled_client`,
 | `/exec` page "unable to open the file" right after an update | The new version has no `webapp` section, or the owner never authorized the script | Run the `web-app-url` check, restore the manifest section, push, and update the same deployment; then have the owner run a function in the editor. |
 | `Deployment ID is required` | Non-interactive open omitted its target | Run `list-deployments`, select the intended ID, and retry explicitly. |
 | `No web app entry point found` | The deployment is not exposed as a Web App | Check `doGet`/`doPost`, manifest access settings, and deployment type; also confirm the last push was not skipped. |
-| `Skipping push.` | Manifest changed in a non-interactive session; nothing uploaded | Show the manifest diff; after approval rerun `push --force`. |
+| `Skipping push.` | Manifest changed in a non-interactive session; nothing uploaded | Compare with the online copy: somebody may have changed the manifest there. Show the manifest diff; after approval rerun `push --force`. |
 | `Script is already up to date.` when online files must go | Local files all match their online copies; online-only files are not compared | Edit one pushed file, push again through `--expect-upload`, then update the deployment. |
 | `ReferenceError: document is not defined` in the execution log | Browser code was uploaded as server code | Fix `.claspignore`, force a real push as above, update the deployment. |
-| `/exec` still runs old code after push | The deployment points at an older version | `update-deployment <id>`, then check `list-deployments`. |
+| `/exec` still runs old code after push | The deployment points at an older version | Follow Deploy A Web App in `SKILL.md` from step 1. |
 | `Invalid script type "<type>"` | `create-script --type` value is unknown | Use a listed type; prefer `standalone` plus an explicit manifest. |
 | `Project file already exists.` | The folder already has `.clasp.json` | Confirm the intended project; do not create or clone over it. |
 | npm cache `EPERM` | The Agent cannot write npm cache | Use a task-specific cache or narrowly grant the cache path. |
@@ -1424,6 +1453,11 @@ API, without a login or a network call.
   fetches the online files every time and compares them. A random simulation in
   `tests/test_clasp_online_compare.py` checks its answer against the real state,
   and was also run with clasp's own code in place of the model.
+- Corrected in this skill after an acceptance review (run): when an exact version
+  differed, the advice was to merge that version and push, which could erase
+  later online edits by somebody else. Every path to a push now starts from the
+  files that are online at that moment, and the tests follow the printed steps
+  literally to check it.
 - Corrected in this skill: cloning into a folder outside the current one, or
   from inside a project, does not work, although the reference told readers to.
 - Corrected in this skill: the suggested `.claspignore` allowlist dropped the
@@ -1651,10 +1685,13 @@ cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py" <<'AGEN
 資料夾是這支程式剛建的、內容是剛抓的，script ID 直接從 .clasp.json 讀，抓完再核對一次；都不印出來。
 不留、也不讀任何「上次推了什麼」的紀錄。
 
-用法（在 clasp 專案資料夾）：
+用法（在 clasp 專案資料夾，推送前與部署前都用）：
   python3 scripts/clasp_online_compare.py
-  python3 scripts/clasp_online_compare.py --version <N>   # 比對已建立的版本 N；版本不會再變
-  python3 scripts/clasp_online_compare.py --keep          # 留下抓回來的線上內容，方便看差在哪
+  python3 scripts/clasp_online_compare.py --keep          # 留下目前的線上內容，用來看差在哪、合併別人的修改
+  python3 scripts/clasp_online_compare.py --version <N>   # 比對已建立的版本 N；版本不會再變，也可能比線上舊
+
+推送會整包取代線上內容，所以每一條叫人推送的提示，都先要求看過「目前」的線上內容、合併別人的修改。版本 N 是當時
+的快照，不能拿來合併。
 
 比對規則：
 - 檔名：線上沒有副檔名，只有名稱與類型。本機照 .clasp.json 的 scriptExtensions／htmlExtensions 換算，大小寫與
@@ -1662,7 +1699,8 @@ cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py" <<'AGEN
 - 內容：逐字相同才算同。clasp 自己就是逐字比對才會說「已是最新」，官方文件也沒有說伺服器會改內容，所以不替它找
   理由；只有換行、開頭的 BOM 或檔尾空白不同時回 3，讓使用者決定。
 - 順序：所有伺服器檔共用一個執行環境，載入順序會影響結果。.clasp.json 有設 filePushOrder 時，線上的順序也要照它；
-  沒設就不比。clasp 只比內容，改了 filePushOrder 卻沒改檔案時會說「已是最新」而不重推。
+  沒設就不比。clasp 只比內容，改了 filePushOrder 卻沒改檔案時會說「已是最新」而不重推。clasp 用整段路徑逐字比對
+  filePushOrder（副檔名、rootDir 都要寫對），對不到的項目它不理會，這裡會提醒。
 - manifest：文字不同但解析後的 JSON 完全相同（鍵的順序、縮排）算相同，會印 NOTE。
 - 空檔：線上的空檔 clasp 不會寫到磁碟，以它印出的清單為準，當成空內容比對。
 
@@ -1720,21 +1758,26 @@ def run_clasp(args: list[str], folder: Path) -> str:
     )
     try:
         return process.communicate(timeout=CLASP_SECONDS)[0].decode("utf-8", errors="replace")
-    except subprocess.TimeoutExpired as exc:
-        raise CannotCompare(f"clasp did not answer within {CLASP_SECONDS} seconds; check the network and try again") from exc
-    finally:
-        if process.poll() is None:
+    except BaseException as exc:  # 逾時，或中斷訊號變成的 SystemExit
+        with on_stop(signal.SIG_IGN):  # 停到一半不再被打斷
             stop_group(process)
+        if isinstance(exc, subprocess.TimeoutExpired):
+            raise CannotCompare(f"clasp did not answer within {CLASP_SECONDS} seconds; check the network and try again") from exc
+        raise
 
 
 def stop_group(process: subprocess.Popen) -> None:
-    try:
-        if hasattr(os, "killpg"):
-            os.killpg(process.pid, signal.SIGKILL)  # start_new_session：群組編號就是它的 pid
-        else:
-            process.kill()
-    except (ProcessLookupError, PermissionError):
-        pass
+    """停掉整個程序群組。npx 可能已經先結束、只剩它開的子程序，所以不看 npx 還在不在。"""
+    if hasattr(os, "killpg"):
+        for _ in range(100):  # 送一次就夠；重複送是為了等到群組裡真的沒有程序，才去刪資料夾
+            try:
+                os.killpg(process.pid, signal.SIGKILL)  # start_new_session：群組編號就是它的 pid
+            except (ProcessLookupError, PermissionError):  # 都結束了（macOS 對只剩殭屍的群組回 PermissionError）
+                break
+            process.poll()
+            time.sleep(0.02)
+    elif process.poll() is None:
+        process.kill()
     process.wait()
 
 
@@ -1753,7 +1796,7 @@ def on_stop(action: object) -> Iterator[None]:
 
 def leave_cleanly(number: int, _frame: object) -> None:
     """收到中斷訊號時改成正常離開，讓 finally 把程序與暫存資料夾收乾淨。"""
-    print("interrupted; the online copy was not confirmed, so do not deploy yet", file=sys.stderr)
+    print("interrupted; the online copy was not confirmed, so do not push or deploy yet", file=sys.stderr)
     sys.exit(128 + number)
 
 
@@ -1809,7 +1852,9 @@ def fetch_online(project: Project, folder: Path, options: list[str], version: in
     if double:
         raise CannotCompare(
             "these online names differ only in letter case or accents, or repeat, so this disk cannot hold them side by "
-            f"side and they cannot be compared: {', '.join(double)}. Rename one of each pair and push again", FAILED)
+            f"side and they cannot be compared: {', '.join(double)}. Rename one of each pair in the browser editor, then "
+            + (f"create a new version and compare that number (version {version} never changes)" if version else "run this again")
+            + ". Do not push first: a push would replace online code that nobody has looked at", FAILED)
     on_disk = [p.relative_to(folder).as_posix() for p in folder.rglob("*") if not p.is_dir()]
     extra = sorted(name for name in on_disk if name != ".clasp.json" and folded(name) not in names)
     if extra:
@@ -1824,9 +1869,12 @@ def fetch_online(project: Project, folder: Path, options: list[str], version: in
     return online
 
 
-def read_local(project: Project, project_dir: Path, files: list[str]) -> tuple[dict[Key, tuple[str, bytes]], list[str]]:
-    """回傳 (線上名稱 → (本機路徑, 內容), 問題)。"""
+def read_local(
+    project: Project, project_dir: Path, files: list[str],
+) -> tuple[dict[Key, tuple[str, bytes]], set[Key], list[str]]:
+    """回傳 (線上名稱 → (本機路徑, 內容), 讀不到的, 問題)。"""
     local: dict[Key, tuple[str, bytes]] = {}
+    unread: set[Key] = set()
     problems: list[str] = []
     for name in files:
         path = Path(os.path.normpath(project_dir.resolve() / name))
@@ -1839,8 +1887,9 @@ def read_local(project: Project, project_dir: Path, files: list[str]) -> tuple[d
             try:
                 local[key] = (name, path.read_bytes())
             except OSError:
+                unread.add(key)
                 problems.append(f"{name} cannot be read: check its permission first, and that a cloud drive has downloaded it")
-    return local, problems
+    return local, unread, problems
 
 
 def manifest_value(text: str) -> str | None:
@@ -1874,7 +1923,7 @@ def compare(local: dict[Key, tuple[str, bytes]], online: dict[Key, bytes]) -> tu
         try:
             here, there = data.decode("utf-8"), online[key].decode("utf-8")
         except UnicodeDecodeError:
-            problems.append(f"{name} is not UTF-8 text, so the online copy is garbled; convert it and push again")
+            problems.append(f"{name} is not UTF-8 text, so clasp uploads it garbled; convert it to UTF-8")
             continue
         if key[1] == MANIFEST and manifest_value(here) is not None and manifest_value(here) == manifest_value(there):
             notes.append(f"{name} has the same settings online, written in another order or layout")
@@ -1889,36 +1938,72 @@ def compare(local: dict[Key, tuple[str, bytes]], online: dict[Key, bytes]) -> tu
     return problems, confirms, notes
 
 
-def order_problem(project: Project, project_dir: Path, local: dict[Key, tuple[str, bytes]], online: dict[Key, bytes]) -> str:
-    """有設 filePushOrder 時，線上的伺服器檔要先照它排；沒問題回傳空字串。
+def check_order(
+    project: Project, files: list[str], local: dict[Key, tuple[str, bytes]], online: dict[Key, bytes],
+) -> tuple[str, list[str]]:
+    """有設 filePushOrder 時，線上的伺服器檔要先照它排；回傳 (問題, clasp 不認的項目)。
 
-    只看伺服器檔：HTML 與 manifest 的位置不影響執行。清單以外的檔排在後面就好，不管彼此的順序。
+    照 clasp 的比法：把項目與檔案路徑（相對於執行 clasp 的資料夾）各自整理後逐字比對，副檔名或 rootDir 寫錯就不算；
+    結尾多一個斜線也不算（Node 的 path.normalize 會留著它，Python 的會去掉）。
+    只看伺服器檔的順序：HTML 與 manifest 的位置不影響執行。清單以外的檔排在後面就好，不管彼此的順序。
     """
+    pushed = {os.path.normpath(name) for name in files}
+    keys = {os.path.normpath(name): key for key, (name, _) in local.items()}
     wanted: list[Key] = []
-    for name in project.push_order:
-        path = Path(os.path.normpath(project.root / name))
-        key = split_type(os.path.relpath(path, project.content).replace(os.sep, "/"), project.script_extensions, project.html_extensions)
-        if key in local and key in online and key[1] == SERVER and key not in wanted:
+    ignored: list[str] = []
+    for entry in project.push_order:
+        path = os.path.normpath(entry)
+        key = keys.get(path)
+        if path not in pushed or entry.endswith("/"):
+            ignored.append(entry)
+        elif key in online and key[1] == SERVER and key not in wanted:
             wanted.append(key)
     actual = [key for key in online if key[1] == SERVER][: len(wanted)]
     if wanted == actual:
-        return ""
+        return "", ignored
     return (
         f"the online files load in another order than filePushOrder says: {', '.join(map(shown, actual))} instead of "
-        f"{', '.join(map(shown, wanted))}. clasp does not notice an order change: change one pushed file (a comment), then push"
-    )
+        f"{', '.join(map(shown, wanted))}. clasp does not notice an order change, so the next push must also change one "
+        "pushed file (a comment)"
+    ), ignored
 
 
-NEXT_STEP = (
-    "Do not deploy. If somebody else changed the project online, do not push over their work: run this with --keep, merge "
-    "their version into this folder, then push. If this folder already holds the right version, go back to step 4 of Edit And "
-    "Push and push until its check exits 0 (with --expect-upload when files must disappear online). Then "
+# 逐字照做也不能蓋掉別人的線上修改：先拿到目前的線上內容，合併，再確認剩下的差異都是自己的，才推送。
+LOOK_FIRST = (
+    "A push replaces the whole online project. Before you push:",
+    "  1. {fetch} to get the files that are online now.",
+    "  2. Merge every change in them that was not made in this folder. Server files are saved there as .js.",
+    "  3. Run this again without --keep{plain}. Everything it still lists must be a change made in this folder; if not, go back to 1.",
+    "  4. Go back to step 4 of Edit And Push and push until its check exits 0 (with --expect-upload when files must disappear online).",
 )
-AGAIN = "run this again."
-NEW_VERSION = (
-    "create a new version with create-version and compare that new number. Version {version} never changes, so repeating this "
-    "command cannot succeed."
-)
+
+DEPLOY_WHEN = "Deploy only on exit 0, or on exit 3 after the user agreed to what it lists."
+
+
+def next_steps(version: int | None) -> list[str]:
+    if not version:
+        lines = [line.format(fetch="Run this with --keep", plain="") for line in LOOK_FIRST]
+        return ["Do not deploy.", *lines, f"  5. Run this again. {DEPLOY_WHEN}"]
+    lines = [line.format(fetch="Run this with --keep and without --version", plain=" and without --version") for line in LOOK_FIRST]
+    return [
+        f"Do not deploy version {version}. It is a snapshot that never changes, so repeating this command cannot succeed, and the "
+        "project may have changed online since then.", *lines,
+        f"  5. Create a new version with create-version and compare that new number. {DEPLOY_WHEN}",
+    ]
+
+
+def kept_message(folder: Path, version: int | None, complete: bool) -> str:
+    if not complete:
+        return (
+            f"whatever was fetched is kept in {folder}. It may be incomplete or out of date: do not merge it into this folder. Solve "
+            "the error, run this again, and delete the folder when done"
+        )
+    if version:
+        return (
+            f"files of version {version} kept in {folder}. This is an old snapshot, not what is online now: do not merge it into "
+            "this folder. To get the current online files, run this with --keep and without --version. Delete the folder when done"
+        )
+    return f"the files that are online now are kept in {folder} (server files as .js); delete the folder when done"
 
 
 def check(project_dir: Path, folder: Path, options: list[str], version: int | None, run: Runner, list_all: bool = False) -> int:
@@ -1935,19 +2020,22 @@ def check(project_dir: Path, folder: Path, options: list[str], version: int | No
     except ValueError as exc:
         errors = find_known_errors(text)
         raise CannotCompare("\n".join(["the files to push could not be listed:", *(errors or meaningful_lines(text)[:10])])) from exc
-    local, problems = read_local(project, project_dir, status.files)
-    differences, confirms, notes = compare(local, online)
-    if any("cannot be read" in line for line in problems):  # 讀不到的檔不要再報一次「線上多了它」
-        differences = [line for line in differences if not line.endswith("not in this folder's push set")]
+    local, unread, problems = read_local(project, project_dir, status.files)
+    # 讀不到的那幾個檔已經報過，不要再說「線上多了它」；別人放上去的檔照樣要列。
+    differences, confirms, notes = compare(local, {key: data for key, data in online.items() if key not in unread})
     problems += differences
     if ("appsscript", MANIFEST) not in local.keys() | online.keys():
         problems.append(
             "appsscript.json is neither online nor in this folder's push set, and every project needs it: check that the file "
             "exists, is not ignored, and can be read"
         )
-    order = order_problem(project, project_dir, local, online)
+    order, ignored = check_order(project, status.files, local, online)
     if order:
         problems.append(order)
+    notes += [
+        f"filePushOrder lists {entry}, which matches no pushed file the way clasp compares them, so clasp ignores it and that "
+        "order is not applied. Write the path exactly as show-file-status prints it" for entry in ignored
+    ]
     left_out = scan_untracked(status.untracked, project_dir, project, [normalise(f) for f in status.files])
     locked, cut_off = locked_folders(project, project_dir)
     hidden = left_out.unreadable + [f"{name}/" for name in locked]
@@ -1967,7 +2055,8 @@ def check(project_dir: Path, folder: Path, options: list[str], version: int | No
             print(f"{label}: {line}")
     where = f"version {version}" if version else "the online copy"
     if problems:
-        print(f"ERROR: {where} is not what this folder would push. {NEXT_STEP}{NEW_VERSION.format(version=version) if version else AGAIN}")
+        print(f"ERROR: {where} is not what this folder would push.")
+        print("\n".join(next_steps(version)))
         return FAILED
     print(f"{'apart from that, ' if confirms else ''}{where} holds exactly the {len(local)} file(s) this folder would push:")
     names = sorted(name for name, _ in local.values())  # 相同不等於核准過，列出來讓使用者看得到
@@ -1992,7 +2081,7 @@ def main(argv: list[str] | None = None, run: Runner = run_clasp) -> int:
     parser.add_argument("--version", type=int, help="compare this existing version instead of the current online code")
     parser.add_argument("--user", help="named clasp login, when the project uses `clasp --user <name>`")
     parser.add_argument("--allow-symlinks", action="store_true", help="when the project is pushed with clasp's --allow-symlinks")
-    parser.add_argument("--keep", action="store_true", help="keep the fetched online files and print where they are")
+    parser.add_argument("--keep", action="store_true", help="keep the fetched files and print where they are; with --version these are old files, not for merging")
     parser.add_argument("--list-all", action="store_true", help="on success, print every file name instead of the first 20")
     args = parser.parse_args(argv)
     if "" in (args.project_dir, args.user) or not Path(args.project_dir).is_dir():
@@ -2009,12 +2098,15 @@ def main(argv: list[str] | None = None, run: Runner = run_clasp) -> int:
 
 def compare_and_clean_up(args: argparse.Namespace, options: list[str], run: Runner) -> int:
     folder = None
+    complete = False
     try:
         folder = Path(tempfile.mkdtemp(prefix="clasp-online-")).resolve()
-        return check(Path(args.project_dir), folder, options, args.version, run, args.list_all)
+        result = check(Path(args.project_dir), folder, options, args.version, run, args.list_all)
+        complete = True
+        return result
     except CannotCompare as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
-        print("The online copy was not confirmed, so do not deploy yet.", file=sys.stderr)
+        print("The online copy was not confirmed, so do not push or deploy yet.", file=sys.stderr)
         return exc.code
     except (OSError, ValueError) as exc:  # ConfigError 也是 ValueError
         print(f"ERROR: cannot compare: {exc}", file=sys.stderr)
@@ -2023,7 +2115,7 @@ def compare_and_clean_up(args: argparse.Namespace, options: list[str], run: Runn
         if folder is None:
             pass
         elif args.keep:
-            print(f"online files kept in {folder}; delete the folder when done", file=sys.stderr)
+            print(kept_message(folder, args.version, complete), file=sys.stderr)
         else:
             with on_stop(signal.SIG_IGN):  # 刪到一半不再被打斷
                 shutil.rmtree(folder, ignore_errors=True)
@@ -2131,19 +2223,22 @@ CLIENT_RETIREMENT_MESSAGE = (
 
 UP_TO_DATE_MESSAGE = (
     "up to date: every local file in the push set matches its online copy, so nothing was "
-    "uploaded. Files that exist only online are not compared and stay online; if you removed "
-    "files from the push set (for example after fixing .claspignore), rerun with --expect-upload."
+    "uploaded. Files that exist only online are not compared and stay online. If they must go (for "
+    "example after fixing .claspignore), first see with clasp_online_compare.py that none of them is "
+    "somebody else's work, then push with --expect-upload."
 )
 EXPECTED_UPLOAD_MESSAGE = (
     "nothing was uploaded although an upload was expected: clasp compares local files with their "
-    "online copies only, so files that exist only online were left in place. Change one file in "
-    "the push set (a comment is enough) and push again; a real push replaces the whole online "
-    "file set and drops the online-only files."
+    "online copies only, so files that exist only online were left in place. They may be somebody "
+    "else's work: run clasp_online_compare.py first to see them. If they must go, change one file in "
+    "the push set (a comment is enough) and go back to step 4 of Edit And Push; a real push replaces "
+    "the whole online file set."
 )
 
 SKIPPED_MESSAGE = (
-    "push skipped: appsscript.json changed and clasp had no TTY to ask, so nothing was "
-    "uploaded. Show the user the manifest diff; rerun with `push --force` only after approval."
+    "push skipped: the online appsscript.json differs from the local one and clasp had no TTY to ask, so nothing "
+    "was uploaded. Somebody may have changed it online: compare with clasp_online_compare.py and merge first. Show "
+    "the user the manifest diff; only after approval repeat Edit And Push from step 4 with `push --force`."
 )
 
 SYMLINK_WARNING = "Security Warning: Skipping symbolic link"
@@ -2216,7 +2311,7 @@ def up_to_date(expect_upload: bool, approved: set[str] | None, project_dir: Path
         return report(FAILED, [
             "these approved files cannot be read. Check their read permission first, and that a cloud drive has "
             "downloaded them. Nothing was uploaded, and clasp never compared them, so their local changes are not "
-            "online and the next real push would delete their online copies. Then save the file status again and push:",
+            "online and the next real push would delete their online copies. Then go back to step 4 of Edit And Push:",
         ] + [f"  {f}" for f in unread])
     return report(OK, [UP_TO_DATE_MESSAGE])
 
@@ -2234,7 +2329,7 @@ def pushed_result(files: list[str], approved: set[str] | None) -> int:
         problems += [
             "approved but not uploaded — the push replaced the online file set, so their online copies are gone. "
             "Check their read permission first, and that a cloud drive has downloaded them: clasp silently leaves "
-            "out files it cannot read. Then save the file status again and push:",
+            "out files it cannot read. Then go back to step 4 of Edit And Push at once:",
         ] + [f"  {f}" for f in missing]
     if extra:
         problems += ["uploaded without approval; tell the user:"] + [f"  {f}" for f in extra]
@@ -2257,7 +2352,7 @@ def check_push(text: str, expect_upload: bool, approved: set[str] | None, projec
         return report(FAILED, [
             "push skipped symbolic links; the upload replaced the online file set, so any online "
             "copy of these files is gone. Replace each link with a real file (or rerun with clasp's "
-            "--allow-symlinks after the user agrees), push again, and check the online file list:",
+            "--allow-symlinks after the user agrees), then go back to step 4 of Edit And Push at once:",
         ] + [f"  {ln}" for ln in symlinks])
     pushed = [match for match in map(PUSHED_LINE.match, lines) if match]
     if len(pushed) > 1:
@@ -2772,7 +2867,7 @@ class Project:
     html_extensions: tuple[str, ...] = (".html",)
     allow_symlinks: bool = False
     script_id: str = ""
-    push_order: tuple[str, ...] = ()  # filePushOrder：相對於 .clasp.json 的路徑
+    push_order: tuple[str, ...] = ()  # filePushOrder 原文；clasp 拿它和檔案相對於執行資料夾的路徑逐字比對
 
 
 def load_project(project_dir: Path) -> Project:
@@ -3326,7 +3421,7 @@ def lint(project: Project, files: list[Path]) -> tuple[list[str], list[str], lis
     return errors + server_errors, confirms, warnings + server_warnings + check_pages(pages, functions)
 
 
-LOCAL_ONLY = "NOTE: checked local files, not the online copy; clasp_online_compare.py compares the two before a deployment"
+LOCAL_ONLY = "NOTE: checked local files, not the online copy; clasp_online_compare.py compares the two before a push or a deployment"
 
 
 class Parser(argparse.ArgumentParser):
@@ -3571,7 +3666,8 @@ class CompareTests(unittest.TestCase):
         for change in ({("Code", "SERVER_JS"): SERVER + "// 別人改的"}, {("New", "HTML"): "<p>"}, {("Code", "SERVER_JS"): ""}):
             before = dict(self.online)
             self.online.update(change)
-            self.expect(FAILED, "do not push over their work", "--keep, merge their version into this folder")
+            self.expect(FAILED, "Before you push", "1. Run this with --keep to get the files that are online now", "2. Merge every change",
+                        "5. Run this again. Deploy only on exit 0, or on exit 3 after the user agreed")
             self.online.clear()
             self.online.update(before)
         self.expect(OK)
@@ -3595,7 +3691,7 @@ class CompareTests(unittest.TestCase):
         self.pushed()
         self.online[("lib/b", "SERVER_JS")] = "// a"
         self.online[("lib/B", "SERVER_JS")] = "// b"
-        self.expect(FAILED, "differ only in letter case")
+        self.expect(FAILED, "differ only in letter case", "in the browser editor", "Do not push first")
 
     def test_js_and_gs_are_the_same_type(self):
         self.pushed()
@@ -3679,6 +3775,25 @@ class CompareTests(unittest.TestCase):
         manifest.chmod(0o600)
         self.expect(FAILED, "src/appsscript.json is not online")
 
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "root can read everything")
+    def test_files_that_become_unreadable_do_not_hide_online_additions(self):
+        self.world.write("Lib.gs", "//")
+        self.pushed()
+        self.online[("Colleague", "SERVER_JS")] = "// 同事新增的"
+        lib, real = self.world.src / "Lib.gs", self.world.clasp.show_status
+
+        def then_lock(root):
+            text = real(root)
+            lib.chmod(0)
+            return text
+
+        self.world.clasp.show_status = then_lock
+        self.world.configure(filePushOrder=["src/Lib.gs"])
+        text = self.expect(FAILED, "src/Lib.gs cannot be read", "Colleague.gs is online but not in this folder's push set")
+        self.assertNotIn("Lib.gs is online but", text)
+        self.assertNotIn("filePushOrder lists", text)  # 路徑沒寫錯，只是讀不到
+        lib.chmod(0o600)
+
     def test_file_that_is_not_utf8(self):
         (self.world.src / "Big5.gs").write_bytes("// 中文".encode("big5"))
         self.pushed()
@@ -3693,11 +3808,45 @@ class CompareTests(unittest.TestCase):
         self.assertIn("--versionNumber 2", text)
         code, text = self.world.compare("--version", "1")
         self.assertEqual(code, FAILED)
-        self.assertIn("create a new version with create-version", text)  # 版本不會變，重跑同一行沒有用
-        self.assertIn("Version 1 never changes", text)
+        self.assertIn("Deploy only on exit 0, or on exit 3 after the user agreed", text)
+        self.assertIn("5. Create a new version with create-version", text)  # 版本不會變，重跑同一行沒有用
+        self.assertIn("a snapshot that never changes", text)
+        self.assertIn("1. Run this with --keep and without --version", text)
+        self.assertIn("3. Run this again without --keep and without --version", text)
+        code, text = self.world.compare()  # 不帶 --version 比的是目前線上，提示也不提版本
+        self.assertEqual(code, FAILED)
+        self.assertNotIn("version", text)
+
+    def test_kept_version_is_not_offered_for_merging(self):
+        self.pushed()
+        self.world.clasp.versions = [dict(self.online)]
+        for extra, words, other in ((["--version", "1"], "do not merge it into this folder", "online now are kept"),
+                                    ([], "files that are online now are kept", "do not merge")):
+            code, text = self.world.compare("--keep", *extra)
+            self.assertEqual(code, OK)
+            self.assertIn(words, text)
+            self.assertNotIn(other, text)
+            online_compare.shutil.rmtree(re.search(r"kept in (/.*?clasp-online-\w+)", text)[1])
+
+    def test_kept_files_of_a_failed_fetch_are_not_offered_for_merging(self):
+        self.pushed()
+        real = self.world.clasp.clone
+        for broken in (lambda args, folder: real(args, folder).replace("Cloned 2", "Cloned 3"), lambda args, folder: "No credentials found.\n"):
+            self.world.clasp.clone = broken
+            code, text = self.world.compare("--keep")
+            self.assertEqual(code, UNKNOWN)
+            self.assertIn("do not merge it into this folder", text)
+            self.assertNotIn("online now", text)
+            online_compare.shutil.rmtree(re.search(r"kept in (/.*?clasp-online-\w+)", text)[1])
+
+    def test_names_that_clash_in_a_version_need_a_new_version(self):
+        self.pushed()
+        self.online[("code", "SERVER_JS")] = "// 大小寫不同"
+        self.world.clasp.versions = [dict(self.online)]
+        code, text = self.world.compare("--version", "1")
+        self.assertEqual(code, FAILED)
+        self.assertIn("create a new version and compare that number", text)
         self.assertNotIn("run this again", text)
-        self.assertNotIn("create-version", self.world.compare()[1])
-        self.assertEqual(self.world.compare()[0], FAILED)
 
     def test_order_only_matters_with_file_push_order(self):
         self.world.write("A.gs", "const total = BASE + 1;")
@@ -3712,13 +3861,18 @@ class CompareTests(unittest.TestCase):
 
         online_order("appsscript", "Page", "Code", "B", "A")
         self.expect(OK)
-        self.world.configure(filePushOrder=["src/B.gs", "./src/A.gs", "src/Gone.gs", "src/Page.html"])
-        self.expect(FAILED, "Code.gs, B.gs instead of B.gs, A.gs", "change one pushed file")
+        self.world.configure(filePushOrder=["src/B.gs", "./src//A.gs", "src/Gone.gs", "src/Page.html"])
+        self.expect(FAILED, "Code.gs, B.gs instead of B.gs, A.gs", "must also change one pushed file", "filePushOrder lists src/Gone.gs")
         online_order("appsscript", "A", "B", "Code", "Page")
         self.expect(FAILED, "A.gs, B.gs instead of B.gs, A.gs")
         for names in (("B", "A", "Code", "Page", "appsscript"), ("appsscript", "Page", "B", "A", "Code")):
             online_order(*names)
             self.expect(OK)
+        # clasp 逐字比對整段路徑：副檔名不同、少了 rootDir、絕對路徑都不認，順序沒有套用，所以線上照原本的排也對。
+        online_order("Code", "A", "B", "Page", "appsscript")
+        for entry in ("src/B.js", "B.gs", str(self.world.src / "B.gs"), "SRC/B.gs", "src/B", "src/B.gs/"):
+            self.world.configure(filePushOrder=[entry])
+            self.expect(OK, f"NOTE: filePushOrder lists {entry}, which matches no pushed file")
         for value in ([], None, "src/B.gs"):
             self.world.configure(filePushOrder=value)
             online_order("Code", "A", "B", "Page", "appsscript")
@@ -3759,7 +3913,7 @@ class CompareTests(unittest.TestCase):
             code, text = self.world.compare()
             self.assertEqual(code, UNKNOWN, output)
             self.assertIn(words, text)
-            self.assertIn("do not deploy yet", text)
+            self.assertIn("do not push or deploy yet", text)
         self.world.clasp.clone = real
         self.world.clasp.show_status = lambda root: '{"filesToPush":["src/Co'
         self.assertEqual(self.world.compare()[0], UNKNOWN)
@@ -3835,7 +3989,10 @@ class CompareTests(unittest.TestCase):
 class InterruptTests(unittest.TestCase):
     """被中斷或逾時：npx 開的子程序要一起停，抓到一半的線上程式碼不能留在暫存資料夾。"""
 
-    def start(self, seconds: str = "180") -> tuple[subprocess.Popen, Path]:
+    # 子程序自己報到之後才送訊號、才開始計時，所以那時它一定活著；放著不管，過幾秒會重建資料夾、寫出 late.js。
+    CHILD = 'echo $$ > "{0}/pid.tmp"; mv "{0}/pid.tmp" "{0}/pid"; sleep 8; mkdir -p "$PWD"; echo late > "$PWD/late.js"; touch "{0}/survived"'
+
+    def start(self, seconds: str = "180", leader_exits: bool = False, setup: str = "") -> tuple[subprocess.Popen, Path]:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name).resolve()
@@ -3843,40 +4000,167 @@ class InterruptTests(unittest.TestCase):
         (folder / "bin").mkdir()
         self.temp = folder / "tmp"
         self.temp.mkdir()
-        npx = folder / "bin" / "npx"  # 像真的 npx：自己再開一個子程序，過一會兒才寫檔
-        npx.write_text(f'#!/bin/sh\necho code > Code.js\ntouch "{folder}/started"\nsh -c \'sleep 2; echo late > "$PWD/late.js"; touch "{folder}/survived"\'\necho done\n', encoding="utf-8")
+        npx = folder / "bin" / "npx"
+        ending = "&\nexit 0" if leader_exits else "\necho done"  # npx 先結束、子程序還占著輸出，也是真的會發生的
+        npx.write_text(f"#!/bin/sh\necho code > Code.js\nsh -c '{self.CHILD.format(folder)}' {ending}\n", encoding="utf-8")
         npx.chmod(0o700)
-        code = f"import sys; sys.argv = ['x']; sys.path.insert(0, {str(SKILL / 'scripts')!r}); import clasp_online_compare as c; " \
-               f"c.CLASP_SECONDS = {seconds}; sys.exit(c.main())"
+        code = f"import os, signal, sys; sys.argv = ['x']; sys.path.insert(0, {str(SKILL / 'scripts')!r}); import clasp_online_compare as c\n" \
+               f"c.CLASP_SECONDS = {seconds}\nreal_wait = c.subprocess.Popen.communicate\ndef wait(process, timeout=None):\n" \
+               f"    while not os.path.exists({str(folder / 'pid')!r}): c.time.sleep(0.02)\n    return real_wait(process, timeout=timeout)\n" \
+               f"c.subprocess.Popen.communicate = wait\n{setup}\nsys.exit(c.main())"
         process = subprocess.Popen([sys.executable, "-c", code], cwd=world.root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, env={**os.environ, "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "TMPDIR": str(self.temp)})
-        for _ in range(200):
-            if (folder / "started").exists():
+        for _ in range(1200):
+            if (folder / "pid").exists():
                 return process, folder
             time.sleep(0.05)
-        self.fail("npx never started")
+        self.fail("the child never started")
+
+    @staticmethod
+    def stopped(pid: int, seconds: float = 5) -> bool:
+        """等子程序結束。電腦忙時系統會晚一點才收掉它，殭屍狀態（Z）也算已停；等待時間比子程序自己跑完短。"""
+        end = time.monotonic() + seconds
+        while True:
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], stdout=subprocess.PIPE, text=True).stdout.strip()
+            if not state or state.startswith("Z"):
+                return True
+            if time.monotonic() > end:
+                return False
+            time.sleep(0.05)
 
     def finish(self, process: subprocess.Popen, folder: Path) -> tuple[int, str]:
-        text = process.communicate(timeout=20)[0]
-        time.sleep(2.3)
-        self.assertFalse((folder / "survived").exists(), "子程序還活著")
+        text = process.communicate(timeout=30)[0]
+        self.assertTrue(self.stopped(int((folder / "pid").read_text())), "子程序還活著")
+        self.assertFalse((folder / "survived").exists())
         self.assertEqual(list(self.temp.iterdir()), [])
         return process.returncode, text
 
+    def test_the_child_really_outlives_a_kill_of_npx_alone(self):
+        # 對照組：只砍 npx 時子程序會活下來，上面的檢查才有意義。
+        process, folder = self.start(setup="c.os.killpg = os.kill", seconds="0.5")
+        process.communicate(timeout=30)
+        pid = int((folder / "pid").read_text())
+        self.assertFalse(self.stopped(pid, seconds=0.3))
+        os.kill(pid, signal.SIGKILL)
+        self.assertTrue(self.stopped(pid))
+
     def test_signals(self):
         for name in ("SIGTERM", "SIGHUP", "SIGINT"):
-            process, folder = self.start()
-            process.send_signal(getattr(signal, name))
-            code, text = self.finish(process, folder)
-            self.assertEqual(code, 128 + getattr(signal, name), name)
-            self.assertIn("do not deploy yet", text)
-            self.assertNotIn("Traceback", text)
+            for leader_exits in (False, True):
+                process, folder = self.start(leader_exits=leader_exits)
+                time.sleep(0.2)
+                process.send_signal(getattr(signal, name))
+                code, text = self.finish(process, folder)
+                self.assertEqual(code, 128 + getattr(signal, name), (name, leader_exits))
+                self.assertIn("do not push or deploy yet", text)
+                self.assertNotIn("Traceback", text)
 
     def test_time_limit(self):
-        process, folder = self.start(seconds="0.3")
-        code, text = self.finish(process, folder)
-        self.assertEqual(code, UNKNOWN)
-        self.assertIn("did not answer within", text)
+        for leader_exits in (False, True):
+            process, folder = self.start(seconds="0.5", leader_exits=leader_exits)
+            code, text = self.finish(process, folder)
+            self.assertEqual(code, UNKNOWN)
+            self.assertIn("did not answer within", text)
+
+    def test_removing_the_folder_is_not_interrupted(self):
+        setup = "real = c.shutil.rmtree\ndef slow(path, **options):\n    os.kill(os.getpid(), signal.SIGTERM); real(path, **options)\nc.shutil.rmtree = slow"
+        process, folder = self.start(seconds="0.5", setup=setup)
+        code, _ = self.finish(process, folder)
+        self.assertEqual(code, UNKNOWN)  # 刪除途中的訊號不算數，照原本的結果結束
+
+
+class FollowTheStepsTests(unittest.TestCase):
+    """把印出來的步驟當成使用者會逐字照做，確認同事的線上修改不會被蓋掉。"""
+
+    MINE, THEIRS = SERVER + "// 我改的\n", SERVER + "// 同事改的\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.world = World(Path(tmp.name).resolve())
+        for name in ("Shared.gs", "Mine.gs", "Old.gs"):
+            self.world.write(name, SERVER.replace("doGet", name[:-3]))
+        self.world.push()
+        self.mine = {"src/Mine.gs"}  # 在這個資料夾改過的檔
+
+    def colleague(self) -> None:
+        online = self.world.clasp.online
+        online[("Shared", "SERVER_JS")] = self.THEIRS
+        online[("New", "SERVER_JS")] = "// 同事新增的"
+        online.pop(("Old", "SERVER_JS"), None)
+
+    def assert_safe(self) -> None:
+        online = self.world.clasp.online
+        self.assertEqual(online[("Shared", "SERVER_JS")], self.THEIRS)
+        self.assertEqual(online[("New", "SERVER_JS")], "// 同事新增的")
+        self.assertNotIn(("Old", "SERVER_JS"), online)
+        self.assertEqual(online[("Mine", "SERVER_JS")], self.MINE)
+
+    def do(self, text: str, version: int | None) -> tuple[int, str]:
+        """照編號一步一步做，只看印出來的字。"""
+        steps = dict(re.findall(r"^  (\d)\. (.*)$", text, re.M))
+        self.assertEqual(sorted(steps), ["1", "2", "3", "4", "5"], text)
+        same = ["--version", str(version)] if version else []
+        fetched = self.world.compare("--keep", *([] if "without --version" in steps["1"] else same))[1]
+        folder = Path(re.search(r"kept in (/.*?clasp-online-\w+)", fetched)[1])
+        self.assertNotIn("do not merge", fetched)
+        for path in self.world.src.glob("*.gs"):  # 2. 不是在這裡改的，一律以抓回來的為準
+            theirs = folder / (path.stem + ".js")
+            if f"src/{path.name}" not in self.mine:
+                path.write_bytes(theirs.read_bytes()) if theirs.exists() else path.unlink()
+        for theirs in folder.glob("*.js"):
+            if not (self.world.src / (theirs.stem + ".gs")).exists():
+                (self.world.src / (theirs.stem + ".gs")).write_bytes(theirs.read_bytes())
+        online_compare.shutil.rmtree(folder)
+        code, again = self.world.compare(*([] if not version or "without --version" in steps["3"] else same))
+        left = set(re.findall(r"^ERROR: (\S+) (?:differs|is )", again, re.M))
+        self.assertLessEqual(left, self.mine, again)  # 3. 剩下的都是自己的
+        self.world.push()  # 4.
+        if version:
+            self.assertIn("create-version", steps["5"])
+            self.world.clasp.versions.append(dict(self.world.clasp.online))
+            return self.world.compare("--version", str(len(self.world.clasp.versions)))
+        return self.world.compare()
+
+    def test_colleague_changed_the_project_before_the_comparison(self):
+        self.world.write("Mine.gs", self.MINE)
+        self.colleague()
+        code, text = self.world.compare()
+        self.assertEqual(code, FAILED)
+        self.assertEqual(self.do(text, None)[0], OK)
+        self.assert_safe()
+
+    def test_colleague_changed_the_project_after_the_version_was_created(self):
+        # 驗收找到的漏洞：版本 1 裡沒有同事後來的修改，拿版本 1 來合併再推送，同事的修改就不見了。
+        self.world.clasp.versions = [dict(self.world.clasp.online)]
+        self.world.write("Mine.gs", self.MINE)
+        self.colleague()
+        code, text = self.world.compare("--version", "1")
+        self.assertEqual(code, FAILED)
+        self.assertEqual(self.do(text, 1)[0], OK)
+        self.assert_safe()
+
+    def test_no_message_tells_the_user_to_push_before_looking(self):
+        """每一種會回 1、2、3 的訊息：提到推送的地方，前面都要先說看過目前的線上內容。"""
+        cases = []
+        self.world.write("Mine.gs", self.MINE)
+        cases.append(self.world.compare())
+        (self.world.src / "Big5.gs").write_bytes("// 中文".encode("big5"))
+        cases.append(self.world.compare())
+        self.world.clasp.online[("Big5", "SERVER_JS")] = "x"
+        cases.append(self.world.compare())
+        self.world.configure(filePushOrder=["src/Shared.gs"])
+        cases.append(self.world.compare())
+        self.world.clasp.online[("shared", "SERVER_JS")] = "x"
+        cases.append(self.world.compare())
+        self.world.clasp.clone = lambda args, folder: "No credentials found.\n"
+        cases.append(self.world.compare())
+        for code, text in cases:
+            self.assertIn(code, (UNKNOWN, FAILED))
+            self.assertIn("do not push or deploy yet" if code == UNKNOWN or "letter case" in text else "Before you push", text)
+            for line in text.split("Before you push:")[0].split("\n"):
+                told = re.sub(r"push set|would push|Do not push first: a push would replace|A push replaces the whole online project\.", "", line)
+                self.assertNotRegex(told, r"\b(then|and) push\b|\bpush (it )?again\b", line)
 
 
 # ---- 隨機模擬 ----

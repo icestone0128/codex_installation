@@ -155,7 +155,7 @@ name: question-bank-builder
 description: "觸發：建題庫、整理考古題、分析出題規律、做題型卡、從題庫挑題練習、量考卷卷面、原題指紋；國小到高中，會考學測段考各科。"
 metadata:
   short-description: "各科蒐集歷屆考題（會考、學測、段考）、整理成固定格式題庫、分析出題規律與卷型基準、量測考卷卷面、做原題指紋與題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.15.1"
+  version: "0.16.0"
   last-updated: "2026-12-28"
 ---
 
@@ -259,7 +259,7 @@ metadata:
 | `traps <題庫> [--code] [--years] [--min-low 35] [--min-all 25] [--json]` | 誘答熱點：從官方選項分析（`options_pct`）找出吸走最多待加強或全體考生的錯誤選項，只輸出題號、代碼與比例；出題的誘答設計、批改的常見錯誤、觀念頁先講哪個誤解都從這裡拿 |
 | `lookup --subject <科目> --code <代碼>` | 查課綱代碼的官方敘述，不需要題庫（國中、高中都查） |
 | `check <題庫>` | 必填欄位、id 重複、依題型檢查答案格式（單選、多選、選填格、段考填充、混合題、是非）、配分與 `rate_kind`、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選與混合題有沒有規準、`subtopic` 格式；官方學習內容為「無」的題目（`content_none`）有學習表現就只提醒；國小題庫沒有課綱對照時缺代碼只提醒；連題型卡一起查（多選卡要誘答、混合題卡要 `rubric.levels`）。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
-| `relabel <題庫> [--protect <_overrides.json 或 _labels/*.json>]… [--write]` | 依官方 `pass_rate` 和新切點（≥0.70 易、0.45～0.70 中、<0.45 難）重算 2026-12-07 以前匯入的 `difficulty`，不用重新匯入（`_labels`、overrides 不會被蓋掉）。只動「現有標記剛好是舊切點 0.40 推出來的」題；得分率的題和匯入程式（`ceec_import.py` 用的 `cap_import.difficulty()`）一樣照新切點重算，`notes` 註明是得分率。會自動找題庫對應的官方根（BANK.json 的 `official_root` → `sources.md` 裡的 `../<名>-official/` → 會考用同層 `cap-official`、學測用同層 `ceec-official`），讀 `_overrides.json`（依題庫名或科目分段時只讀那一段）與 `_labels/<題庫名>.json`、`_labels/<科目>.json`，有寫 `difficulty` 的題一律不動；找不到 overrides 時印「沒找到 overrides，未保護」，可用 `--protect` 另外指定。沒有通過率、`notes` 寫了難度判斷的題也不動。預設只列出，`--write` 才寫回並在 `notes` 記一筆；寫入前自己先備份 `data/` |
+| `relabel <題庫> [--protect <_overrides.json 或 _labels/*.json>]… [--write]` | 依官方 `pass_rate` 和新切點（≥0.70 易、0.45～0.70 中、<0.45 難）重算 2026-12-07 以前匯入的 `difficulty`，不用重新匯入（`_labels`、overrides 不會被蓋掉）。只動「現有標記剛好是舊切點 0.40 推出來的」題；得分率的題和匯入程式（`ceec_import.py` 用的 `cap_import.difficulty()`）一樣照新切點重算，`notes` 註明是得分率。會自動找題庫對應的官方根（BANK.json 的 `official_root` → `sources.md` 裡的 `../<名>-official/` → 會考用同層 `cap-official`、學測用同層 `ceec-official`），讀 `_overrides.json`（依題庫名或科目分段時只讀那一段）與 `_labels/<題庫名>.json`、`_labels/<科目>.json`，有寫 `difficulty` 的題一律不動；找不到 overrides 時印「沒找到 overrides，未保護」，可用 `--protect` 另外指定。沒有通過率、`notes` 寫了難度判斷的題也不動。預設只列出，`--write` 才寫回並在 `notes` 記一筆；寫入前自己先備份 `data/`。加 `--cards [--only 卡號,…]` 改成重算題型卡的 `difficulty`（近五年有 5 題以上用近五年平均，不夠用全部年度；全部不到 3 題的照算並加註 `difficulty_note`）；`check` 會列出標籤和切點不符的卡 |
 | `grades <題庫> [--years \| --last N] [--cutoffs] [--essay-level 3] [--md] [--json]` | 等第分析（報告第七節）：官方等級門檻 × 每題全國通過率 → 各年門檻表、每個等級平均要對幾題與可以錯幾題、「通過率線」（依通過率排序第 N 題的通過率，近幾年平均）、每張題型卡落在「拿 B 的基本盤／B 到 B++ 的主戰場／拿 A 要多拿的／A++ 才拿得到的」哪一層，以及給讀書與出卷的建議；數學依非選擇題級分（`--essay-level`）查選擇題門檻。通過率線是推估，不是官方定義 |
 | `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、題型卡（依題目的 `skeleton` 算每張卡的題數、各年題數、平均與待加強通過率）、細項（`subtopic`）、只考學習表現的題目、各冊題數、通過率分布（≥0.70、0.45～0.69、<0.45）；預設只算官方試題；學測多選等打星號的題是得分率，報告會另外標出並把分布依指標分開（`bins_by_kind`） |
 | `cards <題庫> [--copy-len 20]` | 題型卡必填欄位、佐證題號存在、誘答至少 3 條、非選要有 `rubric.levels`、和原題連續 20 字相同就報錯 |
@@ -10173,6 +10173,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 | `strand` | 分科的科目填 | 分科或主軸，例如自然 `生物`／`理化`／`地科`／`跨科`、社會 `歷史`／`地理`／`公民`；名稱要在 `BANK.json` 的 `strands` 裡 |
 | `group` | 題組才填 | 題組 id，要在 `groups_*.json` 裡 |
 | `pass_rate` | 有公布才填 | 全國通過率，0～1 的小數；不准估。學測多選等統計表上打星號的題，官方數字是得分率，同樣填這欄並寫 `rate_kind` |
+| `relative_difficulty_percentile` | 選填 | 卷內相對難度，0～1：同一卷有通過率（或得分率）的題由易到難排，最容易 0、最難 1。學測由 `ceec_import.py build` 從官方答對率算出，非選沒有；只看這題在該卷算前段還是後段，不跨年比較，出題用 `difficulty` |
 | `rate_kind` | 有 `pass_rate` 時建議 | `答對率`、`得分率` 或 `通過率`；沒寫當答對率 |
 | `score` | 有配分才填 | 這題的配分（數字），例如學測數學單選 5；段考依考卷 |
 | `section`、`part` | 選填 | 所屬區塊與部分的標題（去掉配分），例如 `二、多選題`、`第壹部分、選擇（填）題`；`official_baseline.py` 依它分區塊，沒有就依題型分段 |
@@ -10279,6 +10280,10 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 
 卷型引用時的建議：題位目標用 `slots[].target`（沒有就用 `blocks[].pass`），題型比例用 `type_share`，題組用 `groups`；`readiness.status` 不是 `ready` 時在卷上註明「基準資料不足」。
 
+## 重建時保留後來補的 `notes`
+
+`notes` 一部分是匯入程式寫的，一部分是匯入後複核、重算、人工補的。會考與學測的資料根各有一份 `_notes.json`：`{題庫: {id: {"auto": 當時程式寫的, "notes": 定稿}}}`。重建時程式寫的和 `auto` 相同就用定稿；不同就用新的，再接上定稿裡後來補的段落。就地重建還會把題庫現有、兩邊都沒有的段落接在後面，並列警告；要讓從零重建也一樣，就把那一題加進 `_notes.json`。
+
 ## 匯出成練習卷（bank.py export）
 
 `python3 scripts/bank.py export <題庫> --out <資料夾> …` 產生 `paper.json`＋`fig/`，格式就是 `mock-exam-builder/references/paper-schema.md`，題庫本身不動。
@@ -10289,6 +10294,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 | `id` | `source: "bank:<id>"`（練習紀錄的 `ref` 也是它，`--exclude-records` 靠它認已經練過的題） |
 | `img` | 複製到 `fig/`，寫進 `figure`；選項印在圖裡時加 `options_in_figure: true`、`options_n`。會考固定 4；學測照題型（數學、自然、多選 5，其他 4），題目文字有證據才往上加（「(A) 到 (F)」、文意選填的材料），數學不看文字；大考的 `options_n` 有些是從文字數出來的，不採信。其他考卷用題目寫的 → 文字記號 → 4。改過選項數、疑似裁掉選項、文字版沒有選項的題都列 WARN（有 `options_visible` 而且圖沒換過的，後兩種不列；圖換過會改列「題目圖換過了…要重看」）；疑似裁掉的在圖說註明，而且排最後才挑 |
 | `text` | 沒有圖才當題幹，並拆出選項；拆不乾淨的題不收。有圖時國文、英語、社會另附 `alt_text`（手機上比圖好讀，標明是自動擷取）；數學、自然的公式擷取後會亂，不附 |
+| `text` 提到圖、卻沒有 `img` | 看圖作文這類題：`check` 與 `export` 都列 WARN，題目照收，要對原卷才看得到圖 |
 | `answer` | 單選字母、多選字母清單、填充清單（0 照收，缺一格就不收）、是非 O／X（認不得的寫法不收，不猜）；學測數學的 (1)～(5) 換成 A～E，`meta.form` 寫 `gsat-數學A`／`gsat-數學B`，頁面照樣印數字 |
 | `codes`、`perf`、`subtopic`、`content_none`、`difficulty`、`topic`、`stimulus` | 照抄（`stimulus` → `stimulus_type`） |
 | `solution`、`trap`、`topic`、`pass_rate` | 合成詳解；沒有詳解時寫明，並附這題考什麼與全國答對率 |
@@ -10335,7 +10341,8 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/card-schema.md" <<'
 | `subtopic` | 代碼粗的科目建議 | 給學習診斷用的細項，和題目的 `subtopic` 同一套寫法 |
 | `perf` | 建議 | 學習表現代碼 |
 | `books` | 建議 | 可以出在哪幾冊 |
-| `difficulty` | 是 | 易／中／難 |
+| `difficulty` | 是 | 易／中／難；照這張卡的平均通過率（0.70 以上易、0.45～0.70 中、未滿 0.45 難）：題庫最新年度往回五年有 5 題以上，用近五年平均；不夠 5 題才用全部年度（累積十幾年的卡，早年題目會把平均拉離現在的考法）。`bank.py check` 會列出不符的卡，用 `bank.py relabel <題庫> --cards` 重算 |
+| `difficulty_note` | 自動 | 全部年度有通過率的題不到 3 題時寫「題數少，僅供參考」；`relabel --cards` 會自己加上或拿掉 |
 | `target_pass_rate` | 建議 | 依佐證題通過率給的範圍，例如 `[0.45, 0.6]`；沒有通過率就省略 |
 | `evidence` | 是 | 佐證題號，至少 2 題（只有 1 題時工具會警告） |
 | `stem_pattern` | 是 | 題幹骨架：給什麼材料、問什麼，用自己的話 |
@@ -10483,13 +10490,15 @@ python3 scripts/official_baseline.py build <題庫根>/gsat-數學A
 | 英文中譯英、舊制國文的非選大題（沒有阿拉伯數字題號） | `essay`，id `<年>-N1` | 見規準 |
 | 英文作文、國寫 | `writing`，id `<年>-W1`、`<年>-W2` | 見規準 |
 
+沒有題號的大題照標題切圖（`<年>_N1.png`、`<年>_W1.png`），寫進 `img`：看圖作文的照片、國寫的圖文只看文字寫不出來。找不到標題行時 `build` 會列警告。
+
 區塊標題與說明要配在一起看：說明裡的「第 X 題至第 Y 題」與「每題 N 分」決定題號範圍和配分，比題目出現的位置更優先；「第 X 至 Y 題為題組」只用來標題組，不會被當成區塊範圍。區塊寫單選、答案卻有好幾個字母時，改當多選並寫在 `notes`。
 
 ## 切題與評分原則的版面
 
 2026-12-05 用 111～115 年七科真實檔案逐一核對後補上的規則（切題在 `cap_import.split_booklet`，版面解析在 `ceec_import.parse_layout`、`split_guide`）：
 
-- **題號寫在文章空格裡**（英文文意選填 21～30、篇章結構 31～34）：一整組都找不到「21.」這種題號行，下一個題組或題號緊接在這組後面時，就把這組當成空格題跳過去，每題的圖是題組文章圖、文字留空（`blank_items`）。區塊說明寫明的題號範圍也會讓 `parse_layout` 跳過這些題號。
+- **題號寫在文章空格裡**（英文文意選填 21～30、篇章結構 31～34）：一整組都找不到「21.」這種題號行，下一個題組或題號緊接在這組後面時，就把這組當成空格題跳過去，每題的圖是題組文章圖、文字切不出來（`blank_items`），由 `_labels/gsat-英文.json` 的 `text` 提供；兩邊都沒有而題庫現在有內容時沿用題庫的，並列警告。區塊說明寫明的題號範圍也會讓 `parse_layout` 跳過這些題號。
 - **幾小題共用一段題目**（混合題「47-48 請從文章中找出…」）：兩小題用同一張圖 `<年>_Q47-48.png`、同一段文字。後面接「題」或「為題組」的不算（那是題組標題）。
 - **題組標題的寫法**：「第21至30題為題組」「18-20題為題組」「23-25 為題組」（社會沒有「題」字）都認。只寫「本部分共有1題組」、沒寫題號範圍時（112 英文），整個部分當成一個題組。「第貳部分」「第參部分」的標題是上一題的終點，上一題不會把下一部分的文章切進來。
 - **頁首頁尾**（第 9 頁、113年學測、英文考科、簽名提醒）不進題目文字。
@@ -11347,6 +11356,10 @@ def check_questions(bank: Path, rep: Report) -> list[dict]:
     items = load_questions(bank, rep)
     rubric_text = "\n".join(p.read_text(encoding="utf-8", errors="ignore")
                             for p in sorted(data_dir(bank).glob("*rubric*.json")))
+    rubrics = {}
+    for p in sorted(data_dir(bank).glob("*rubric*.json")):
+        d = load_json(p)
+        rubrics |= {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
     seen: dict[str, str] = {}
     group_members: dict[str, list[int]] = collections.defaultdict(list)
     for q in items:
@@ -11410,6 +11423,8 @@ def check_questions(bank: Path, rep: Report) -> list[dict]:
             rep.warn(f"{where}：沒有題目圖 img 也沒有題目文字 text")
         if q.get("img") and not (bank / q["img"]).exists():
             rep.warn(f"{where}：題目圖不存在 {q['img']}")
+        if (pic := px.lacks_picture(q, groups.get(q.get("group")))):
+            rep.warn(f"{where}：文字提到圖（「{pic}」），題目和題組都沒有圖；要看圖才能作答的題補 img")
         if "options_visible" in q:
             state, problem = px.options_confirmed(q, bank)
             if problem:
@@ -11423,6 +11438,9 @@ def check_questions(bank: Path, rep: Report) -> list[dict]:
         pr = q.get("pass_rate")
         if pr is not None and not (isinstance(pr, (int, float)) and 0 <= pr <= 1):
             rep.err(f"{where}：pass_rate 要是 0～1 的小數")
+        full = re.fullmatch(r"0-([\d.]+)", str((rubrics.get(str(q.get("rubric") or qid)) or {}).get("scale") or ""))
+        if full and isinstance(q.get("max_score"), (int, float)) and float(full[1]) != q["max_score"]:
+            rep.warn(f"{where}：規準滿分 {full[1]} 和題目配分 {q['max_score']:g} 不同")
         if t in OPEN_TYPES and not q.get("rubric") and not (qid and f'"{qid}"' in rubric_text):
             rep.warn(f"{where}：非選、寫作或混合題沒有 rubric，data/ 的規準檔裡也找不到這個 id")
         gid = q.get("group")
@@ -11471,6 +11489,7 @@ def check_cards(bank: Path, rep: Report, items: list[dict] | None = None, copy_l
     if items is None:
         items = load_questions(bank, Report())
     by_id = {q.get("id"): q for q in items}
+    check_card_labels(cards, items, rep)
     cur = load_curriculum(bank) or {}
     contents = {norm_code(k): v for k, v in (cur.get("學習內容") or {}).items()}
     senior = {norm_code(x) for x in cur.get("高中學習內容") or []}
@@ -11531,6 +11550,49 @@ def check_cards(bank: Path, rep: Report, items: list[dict] | None = None, copy_l
             if any(w in card_text for w in windows):
                 rep.err(f"{where}：有連續 {copy_len} 字以上和原題 {e} 相同，題型卡要用自己的話寫骨架")
                 break
+
+
+CARD_RECENT_YEARS, CARD_RECENT_MIN = 5, 5   # 近五年有 5 題以上就用近五年：累積十幾年的卡，早年題目會把平均拉離現在的考法
+CARD_FEW = 3                                # 全部年度不到 3 題：照算，但在卡片註明
+CARD_FEW_NOTE = "題數少，僅供參考"
+
+
+def card_rates(items: list[dict]) -> dict[str, list[tuple]]:
+    """每張題型卡（題目的 skeleton 欄）底下有官方比率的題目：卡號 → [(年份, 比率), …]。"""
+    out: dict[str, list[tuple]] = collections.defaultdict(list)
+    for q in items:
+        r = official_rate(q)
+        if q.get("skeleton") and r is not None and 0 <= r <= 1:
+            out[str(q["skeleton"])].append((q.get("year"), r))
+    return out
+
+
+def latest_year(items: list[dict]) -> int:
+    return max((q["year"] for q in items if isinstance(q.get("year"), int)), default=0)
+
+
+def card_label(rows: list[tuple], latest: int) -> tuple[str, str]:
+    """這張卡照現行切點該標的難度與說明：題庫最新年度往回五年有 5 題以上用近五年平均，不夠才用全部年度。"""
+    new = [r for y, r in rows if isinstance(y, int) and y > latest - CARD_RECENT_YEARS]
+    use, name = (new, "近五年") if len(new) >= CARD_RECENT_MIN else ([r for _, r in rows], "全部年度")
+    avg = sum(use) / len(use)
+    return difficulty_of(avg), f"{name}平均通過率 {avg:.3f}（{len(use)} 題）"
+
+
+def check_card_labels(cards: list, items: list[dict], rep: Report) -> None:
+    """卡的易中難要和現行切點一致：出卷時照「題位難度＝卡片難度」建議卡片，切點改了、卡沒跟著改就會配錯。"""
+    rates, latest, few = card_rates(items), latest_year(items), []
+    for c in cards:
+        rows = rates.get(str(c.get("id"))) if isinstance(c, dict) else None
+        if not rows or c.get("difficulty") not in DIFFICULTY:
+            continue
+        if len(rows) < CARD_FEW:
+            few.append(str(c["id"]))
+        want, why = card_label(rows, latest)
+        if want != c["difficulty"]:
+            rep.warn(f"題型卡 {c['id']}：標「{c['difficulty']}」，但{why}照切點是「{want}」（relabel --cards 可以重算）")
+    if few:
+        rep.warn(f"題型卡 {'、'.join(few)}：有通過率的題不到 {CARD_FEW} 題，難度僅供參考")
 
 
 def parse_years(spec: str | None, available: list[int], last: int | None) -> list[int]:
@@ -11964,7 +12026,7 @@ def cmd_export(a) -> int:
     if unread:
         print(f"WARN  讀不懂 {len(unread)} 個紀錄檔（{'、'.join(unread[:8])}），裡面練過的題可能又被挑到")
     for why, ids in res["notes"].items():
-        print(f"WARN  {why}：{len(ids)} 題（{'、'.join(ids[:12])}{'…' if len(ids) > 12 else ''}），請對題目圖看一眼")
+        print(f"WARN  {why}：{len(ids)} 題（{'、'.join(ids[:12])}{'…' if len(ids) > 12 else ''}），" + ("要對原卷才看得到圖" if why == px.NO_PICTURE else "請對題目圖看一眼"))
     for why, n in res["skipped"].most_common():
         print(f"NOTE 沒收 {n} 題：{why}")
     print("NOTE 含官方原題（meta.private: true）：只能自己練習，不公開、不進 Git")
@@ -12151,23 +12213,82 @@ def protected_ids(paths) -> set[str]:
     return out
 
 
+BY_MEAN = "難度依官方平均得分 ÷ 3 判斷"  # cap_import 寫在非選題 notes 裡的話
+
+
+def official_rate(q: dict) -> float | None:
+    """難度用的官方比率：選擇題是通過率；非選沒有通過率，用平均得分 ÷ 滿分（匯入程式也是這樣判）。"""
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    p = q.get("pass_rate")
+    if num(p):
+        return p
+    m, full = q.get("score_mean"), q.get("max_score")
+    return m / full if num(m) and num(full) and full > 0 else None
+
+
 def relabel_reason(q: dict, protect: set[str]) -> str | None:
     """這題能不能依新切點重算 difficulty；能就回 None，不能就回原因。"""
-    p = q.get("pass_rate")
-    if isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= 1:
+    p = official_rate(q)
+    if p is None or not 0 <= p <= 1:
         return "沒有通過率"
     if str(q.get("id")) in protect:
         return "人工指定（overrides／labels）"
-    if "難度" in str(q.get("notes") or ""):
+    if "難度" in str(q.get("notes") or "").replace(BY_MEAN, ""):  # 依官方平均得分判的不算人工判斷
         return "notes 寫了難度判斷"
     if q.get("difficulty") != difficulty_of(p, OLD_PASS_HARD):
         return "現有標記不是由舊切點推出"
     return None
 
 
+def relabel_cards(bank: Path, only: set[str], write: bool) -> int:
+    """重算題型卡的 difficulty（規則見 card_label），題數太少的加註 difficulty_note；題目歸屬與題目自己的難度不變。"""
+    p = cards_path(bank)
+    if not p.exists():
+        print("ERROR 沒有 題型卡/cards.json")
+        return 1
+    raw = p.read_text(encoding="utf-8")
+    cards = json.loads(raw)
+    unknown = only - {str(c.get("id")) for c in cards}
+    if unknown:
+        print(f"ERROR 沒有這些卡：{'、'.join(sorted(unknown))}")
+        return 1
+    items = load_questions(bank, Report())
+    rates, latest, changed, noted, out = card_rates(items), latest_year(items), 0, 0, []
+    for c in cards:
+        rows = rates.get(str(c.get("id")))
+        if not rows or (only and c["id"] not in only):
+            out.append(c)
+            continue
+        want, why = card_label(rows, latest)
+        if want != c.get("difficulty"):
+            print(f"{'CHANGE' if write else 'WOULD'} {c['id']}\t{c.get('difficulty')} → {want}\t{why}")
+            c["difficulty"] = want
+            changed += 1
+        note = CARD_FEW_NOTE if len(rows) < CARD_FEW else None
+        if c.get("difficulty_note") != note:
+            print(f"{'NOTE' if write else 'WOULD'} {c['id']}\t{'註明' if note else '拿掉'}「{CARD_FEW_NOTE}」\t全部年度 {len(rows)} 題")
+            noted += 1
+            new = {}
+            for k, v in c.items():      # 註記放在 difficulty 後面
+                if k != "difficulty_note":
+                    new[k] = v
+                if k == "difficulty" and note:
+                    new["difficulty_note"] = note
+            c = new
+        out.append(c)
+    if (changed or noted) and write:
+        m = re.match(r"\[\n( +)\{", raw)
+        p.write_text(json.dumps(out, ensure_ascii=False, indent=len(m.group(1)) if m else None) + ("\n" if raw.endswith("\n") else ""),
+                     encoding="utf-8")
+    print(f"RELABEL_CARDS bank={bank.name} changed={changed} noted={noted} written={'yes' if write and (changed or noted) else 'no'}")
+    return 0
+
+
 def cmd_relabel(a) -> int:
     """依官方 pass_rate 與新切點（0.45）重算舊題庫的 difficulty；不重新匯入，_labels 與 overrides 不受影響。"""
     bank = Path(a.bank)
+    if a.cards or a.only:
+        return relabel_cards(bank, {x.strip() for x in (a.only or "").split(",") if x.strip()}, a.write)
     protect = protected_ids(a.protect)
     auto, used, warns = auto_protect(bank)
     protect |= auto
@@ -12185,17 +12306,19 @@ def cmd_relabel(a) -> int:
         for q in data:
             if not isinstance(q, dict):
                 continue
-            new = difficulty_of(q["pass_rate"]) if isinstance(q.get("pass_rate"), (int, float)) else None
+            rate = official_rate(q)
+            new = difficulty_of(rate) if rate is not None else None
             if new is None or new == q.get("difficulty"):
                 continue
             why = relabel_reason(q, protect)
             if why:
                 skipped[why] += 1
                 continue
-            changed.append((q.get("id"), q.get("difficulty"), new, q["pass_rate"]))
+            changed.append((q.get("id"), q.get("difficulty"), new, round(rate, 4)))
             q["difficulty"] = new
-            kind = "得分率（部分給分題，和匯入程式一樣照通過率切點算）" if q.get("rate_kind") == "得分率" else "通過率"
-            note = f"difficulty 依{kind} {q['pass_rate']} 和新切點（≥0.70 易、0.45～0.70 中、<0.45 難）重算（2026-12-07，原本 0.40 切點）"
+            kind = ("平均得分率" if q.get("pass_rate") is None else
+                    "得分率（部分給分題，和匯入程式一樣照通過率切點算）" if q.get("rate_kind") == "得分率" else "通過率")
+            note = f"difficulty 依{kind} {round(rate, 4)} 和新切點（≥0.70 易、0.45～0.70 中、<0.45 難）重算（切點 2026-12-07 從 0.40 改成 0.45）"
             q["notes"] = f"{q['notes']}；{note}" if q.get("notes") else note
             dirty = True
         if dirty and a.write:
@@ -12490,7 +12613,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("bank")
     p.add_argument("--protect", action="append",
                    help="另外指定 _overrides.json 或 _labels/*.json（可重複）；對應官方根的 overrides 與 labels 會自動找")
-    p.add_argument("--write", action="store_true", help="真的寫回 data/questions_*.json（寫入前自己先備份 data/）")
+    p.add_argument("--cards", action="store_true",
+                   help=f"改成重算題型卡的 difficulty（近五年有 {CARD_RECENT_MIN} 題以上用近五年平均，不夠用全部年度；"
+                        f"全部不到 {CARD_FEW} 題的加註「{CARD_FEW_NOTE}」）")
+    p.add_argument("--only", help="搭配 --cards：只重算這幾張卡，逗號分隔")
+    p.add_argument("--write", action="store_true", help="真的寫回 data/questions_*.json 或 題型卡/cards.json（寫入前自己先備份）")
     p.set_defaults(func=cmd_relabel)
     p = sub.add_parser("stats")
     p.add_argument("bank")
@@ -12608,6 +12735,7 @@ def clean_block(lines: list[str]) -> str:
         if re.fullmatch(r"\s*\d{1,3}\s*", ln):
             continue  # page number
         ln = re.sub(r"^(\s*)題目(\s{2,}|$)", r"\1", ln)
+        ln = re.sub(r"^(\s*)題目(?=\s)", r"\1  ", ln)  # 112 年表格左欄的「題目」和內文只隔一格
         out.append(ln.rstrip())
     while out and not out[0].strip():
         out.pop(0)
@@ -12659,6 +12787,7 @@ def parse_analysis_text(t: str) -> dict:
         lines = seg.splitlines()
         j_goal = next((j for j, l in enumerate(lines) if "評量目標" in l), None)
         stem = clean_block(lines[:j_goal]) if j_goal is not None else clean_block(lines)
+        stem = re.sub(r"\n\s*第[一二三貳壹參]部分\s*[：:].*\Z", "", stem, flags=re.S)  # 接在題目後面的下一大題標題（114 年英語第 19 題）
         rest = "\n".join(lines[j_goal:]) if j_goal is not None else ""
         goal = ""
         mg = re.search(r"評量目標[：:]\s*(.*?)\s*(?=命題依據|學習表現|$)", rest, re.S)
@@ -12853,7 +12982,7 @@ def parse_tables(year: int) -> dict:
         res["answers"] = {k: {int(n): a for n, a in v.items()} for k, v in json.loads(tr.read_text(encoding="utf-8"))["answers"].items()}
         res["files"][0] = tr.name
     if pass_pdf:
-        res["pass"] = {k: {n: float(v) for n, v in vs.items() if re.fullmatch(r"\d?\.\d+", v)}
+        res["pass"] = {k: {n: round(float(v), 2) for n, v in vs.items() if re.fullmatch(r"\d?\.\d+", v)}  # 113 年給四位，其他年兩位：統一兩位
                        for k, vs in _table(pass_pdf).items()}
     return res
 
@@ -12895,7 +13024,7 @@ def is_running_line(txt: str, bbox, W: float, H: float, pno: int) -> bool:
     認內容，不用「離頁緣多少以內都不要」：會考、學測的題目常排到頁碼旁邊，固定距離會把最後一行選項、圖說一起丟掉。"""
     x0, y0, x1, y1 = bbox
     t = _nfkc(txt)
-    if y1 < 40:
+    if y1 < 40 or (x0 > W * 0.6 and re.fullmatch(r"試\s*題\s*結\s*束", t)):  # 「試題結束」跟著最後一題，不一定在頁底
         return True
     head, foot = y1 < H * 0.12, y0 > H * 0.75
     if (head or foot) and FOOTER_LINE.match(t):
@@ -12916,6 +13045,53 @@ def option_marks(text: str, digits: bool = False) -> str:
     while n < len(names) and names[n] in got:
         n += 1
     return names[:n]
+
+
+def keep_filled(new: list[dict], path: Path, fields: tuple[str, ...]) -> list[str]:
+    """重建時抓不到、題庫現在有的內容不清掉 → 沿用的 "id 欄位"。（學測英文第 21～34 題的句子不在題號行上，切不出來）"""
+    old = {x["id"]: x for x in json.loads(path.read_text(encoding="utf-8"))} if path.exists() else {}
+    kept = []
+    for x in new:
+        for f in fields:
+            if not x.get(f) and old.get(x["id"], {}).get(f):
+                x[f] = old[x["id"]][f]
+                kept.append(f"{x['id']} {f}")
+    return kept
+
+
+DERIVED_NOTE = "分科／冊別依 113-115 年同代碼的標記多數決推得（不是官方，也不是逐題判斷）"  # derive-science 事後加的
+
+
+def _segments(notes: str | None) -> list[str]:
+    return [x for x in str(notes or "").split("；") if x.strip()]
+
+
+def settle_notes(questions: list[dict], root: Path, bank_name: str, path: Path) -> int:
+    """`notes` 有兩個來源：匯入程式寫的，和匯入之後人工、複核、重算補的。後者重建時不可以掉。
+
+    `<資料根>/_notes.json` 記 {題庫: {id: {"auto": 當時程式寫的, "notes": 題庫定稿}}}：程式這次寫的和 auto 一樣就用定稿；
+    程式或官方資料改了、兩者不同，就用新的再接上定稿裡後來補的那幾段。題庫現有檔裡兩邊都沒有的段落也接在後面（就地重建）。
+    回傳從題庫現有檔接回來的題數。"""
+    book = root / "_notes.json"
+    saved = (json.loads(book.read_text(encoding="utf-8")).get(bank_name) or {}) if book.is_file() else {}
+    old = {x["id"]: x.get("notes") for x in json.loads(path.read_text(encoding="utf-8"))} if path.exists() else {}
+    kept = 0
+    for q in questions:
+        auto, rec = _segments(q.get("notes")), saved.get(q["id"])
+        base = _segments(rec["auto"]) if rec else auto
+        if rec and auto == base:
+            out = rec["notes"]
+        else:
+            out = "；".join(auto + [x for x in _segments((rec or {}).get("notes")) if x not in auto and x not in base])
+        extra = [x for x in _segments(old.get(q["id"])) if x not in _segments(out) and x not in auto and x not in base
+                 and x != DERIVED_NOTE and not re.search(r"待標|待判|未判定", x)]  # 「代碼待標」這類是當時的狀態，補好了就不該再接回來
+        if extra:
+            kept += 1
+            out = "；".join([out, *extra] if out else extra)
+        q.pop("notes", None)
+        if out:
+            q["notes"] = out
+    return kept
 
 
 def keep_options_visible(q: dict, label: dict, bank: Path) -> None:
@@ -12947,7 +13123,7 @@ def option_warnings(split: dict, expected: dict[int, int]) -> list[str]:
     return out
 
 
-SECTION_LINE = re.compile(r"^[一二三四五六七八]、\s*(?:單題|題組|單選題|多選題|選填題|選擇題|非選擇題|混合題|詞彙題|綜合測驗|文意選填|篇章結構|閱讀測驗|中譯英|英文作文)")
+SECTION_LINE = re.compile(r"^[一二三四五六七八]、\s*(?:單題|題組|單選題|多選題|選填題|選擇題|非選擇題|混合題|詞彙題|綜合測驗|文意選填|篇章結構|閱讀測驗|中譯英|英文作文)|^第[一二三四五六]題\s*[（(]\s*占")
 FIG_LABEL = re.compile(r"[圖表][(（]?(?:[一二三四五六七八九十]{1,4}|\d{1,2})[)）]?")
 
 
@@ -12965,6 +13141,10 @@ def drawn_rects(page) -> list:
             clips[lv] = d["scissor"]
         elif d["type"] != "group" and d.get("rect") is not None:
             r, w = +d["rect"], d.get("width") or 0
+            for it in d.get("items") or []:  # 一筆畫裡有好幾段時，rect 不含後面幾段的起點（106 年社會第 13 題的路口圖）：用每一段的端點補
+                ends = [it[1], it[-1]] if it[0] in "lc" else [it[1].tl, it[1].br] if it[0] == "re" else [it[1].rect.tl, it[1].rect.br]
+                r = type(r)(min(r.x0, *(p.x for p in ends)), min(r.y0, *(p.y for p in ends)),
+                            max(r.x1, *(p.x for p in ends)), max(r.y1, *(p.y for p in ends)))
             if w >= 3:  # 粗線（道路、箭頭）：框是線的中心，實際畫出來往外多半條線寬
                 r = type(r)(r.x0 - w / 2, r.y0 - w / 2, r.x1 + w / 2, r.y1 + w / 2)
             for c in clips.values():
@@ -12972,6 +13152,23 @@ def drawn_rects(page) -> list:
             if r.x1 >= r.x0 and r.y1 >= r.y0:
                 out.append(r)
     return out
+
+
+def ink_mask(data: bytes, width: int, height: int, stride: int) -> list[bytes]:
+    """RGB 像素 → 每一列一串 bytes，0 是內容、255 是空白。三個色版都比 240 暗才算內容：
+    淺灰的地圖、照片算；粉紅色的「試題本」浮水印不算。"""
+    dark = bytes(0 if v < 240 else 255 for v in range(256))
+    out = []
+    for y in range(height):
+        row = data[y * stride:y * stride + width * 3].translate(dark)
+        r, g, b = (int.from_bytes(row[c::3], "big") for c in range(3))
+        out.append((r | g | b).to_bytes(width, "big"))
+    return out
+
+
+def ink_rows(data: bytes, width: int, height: int, stride: int) -> list[int]:
+    """哪幾列有內容（看 ink_mask）。"""
+    return [y for y, row in enumerate(ink_mask(data, width, height, stride)) if 0 in row]
 
 
 def body_lines(lines: list[tuple], W: float) -> list[bool]:
@@ -13050,13 +13247,14 @@ def figures_across(y: float, shapes: list[tuple], lines: list[tuple], W: float, 
             mine = {_plain(g[4]) for g in group if len(g) > 4 and FIG_LABEL.fullmatch(_plain(g[4]))}
             up, down = (any(n in _plain(t) for n in mine) for t in (above, below))
             pic = any(box[0] - 10 <= o[0] <= box[2] and box[1] - 20 < o[1] < y - 8 for o in blank)  # 吃到上一題的圖形選項
-            if not (len(mine) > 1 and up and down) and not pic and not (lost and not up and box[1] <= top + 25 and box[3] > y):
+            if not (len(mine) > 1 and up and down) and not pic and box[3] - box[1] <= H * 0.6 and not (
+                    lost and not up and box[1] <= top + 25 and box[3] > y):
                 break  # 否則是兩題的圖表上下緊接、併成一群了：縮小距離再分一次
         else:
             continue  # 還是分不開：不處理，照題號行切
         art = [g for g in group if len(g) == 4]
         seen.update(art)
-        if len(art) < 10 and not any(g[2] - g[0] >= 14 and g[3] - g[1] >= 14 for g in art):
+        if len(art) < 10 and not any((g[2] - g[0] >= 14 and g[3] - g[1] >= 14) or (g[2] - g[0] < 2 and g[3] - g[1] >= 30) for g in art):  # 長直線是座標軸；聯立方程式的大括號有寬度，不算圖
             continue  # 只有字和分數線：不是圖
         if box[1] >= y - 0.5 or box[3] <= cut or box[3] - box[1] > H * 0.6 or box[3] - box[1] < 14 or box[2] - box[0] < 14:
             continue
@@ -13086,15 +13284,23 @@ def figures_across(y: float, shapes: list[tuple], lines: list[tuple], W: float, 
     return out
 
 
-def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: int | None = None, start: int = 1) -> dict:
+def _title_key(t: str) -> str:
+    """大題標題拿掉空白與「（占20分）」，用來對標題行。"""
+    return re.sub(r"\s|[（(][^（）()]*分\s*[)）]", "", _nfkc(t)).strip("：:")
+
+
+def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: int | None = None, start: int = 1,
+                  tasks: list[tuple[str, str]] | None = None) -> dict:
     """Crop each numbered item (and each group stimulus) to PNG; return text per item.
 
     數學題本分兩部分：選擇題之後的「第二部分：非選擇題」重新從 1 編號（存成 <年>_N1.png），
-    最後一頁的「參考公式」不切進最後一題。"""
+    最後一頁的「參考公式」不切進最後一題。
+    tasks：沒有題號的非選大題 [(代號, 標題)]，例：[("N1", "一、中譯英"), ("W1", "二、英文作文")]；依序找標題行，存成 <年>_<代號>.png。"""
     m = fitz()
     doc = m.open(str(pdf))
     marks = []  # (page, y, kind, value, x0)
     lines_by_page, boxes_by_page = [], []
+    base: dict[tuple, float] = {}  # (頁, 行) → 基線的 y：這一行字坐在哪裡。行框的上緣會被分數、箭號、括號撐高，不能拿來分題
     running: dict[int, list] = {}  # 各頁的頁首、頁尾文字框；圖切到那個範圍時塗白
     tilted: dict[int, list] = {}  # 直排、斜排、抽不出文字的字（座標軸名稱、圖裡的地名）：不算題目文字，但是要切進來
     for pno, page in enumerate(doc):
@@ -13119,6 +13325,8 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
                     continue
                 lines.append((y0, x0, y1, txt))
                 boxes.append((x0, y0, x1, y1, txt))
+                feet = [s["origin"][1] for s in l["spans"] if s["text"].strip() and not re.fullmatch(r"[\ue000-\uf8ff\s]+", s["text"])]
+                base[(pno, *lines[-1])] = max(feet or [s["origin"][1] for s in l["spans"]])
         lines.sort()
         lines_by_page.append(lines)
         boxes_by_page.append(boxes)
@@ -13128,6 +13336,7 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
     digits = subject.startswith("gsat-數學")
     blank_groups: dict[tuple[int, int], tuple[int, int]] = {}  # 整組都是文章裡的空格（學測文意選填、篇章結構）
     last_group: list = [None]  # [(a, b) 剛收的題組、收的時候 nxt 是多少]
+    todo = list(tasks or [])
 
     def skip_blank_group(n: int) -> bool:
         """題號 n 接在上一個題組後面，而那一組一題也沒找到題號行：那組是文章裡的空格，跳過去。"""
@@ -13150,10 +13359,40 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
             y = y0
         return y
 
+    @functools.lru_cache(maxsize=None)
+    def boxes_on(pno):
+        W, H = doc[pno].rect.width, doc[pno].rect.height
+        return [r for r in drawn_rects(doc[pno]) if r.width > 60 and 25 < r.height < H * 0.6 and r.width < W * 0.95]
+
+    def boxed(pno, y0, x0, y1, essay=False):
+        """在圖框裡的「2. 冷卻」是圖的字，不是題號。整題（或整組小題）印在外框裡的不算：同一個框裡、下一個號碼之前就有自己的選項；
+        非選沒有選項，看它是不是框裡的第一行。"""
+        inside = lambda r, y, x: r.x0 - 1 <= x < r.x1 and r.y0 - 1 <= y < r.y1  # noqa: E731
+        hit = [r for r in boxes_on(pno) if inside(r, y0, x0) and r.x1 > x0 + 20 and y1 <= r.y1 + 3]
+        for r in hit:
+            body = [l for l in lines_by_page[pno] if inside(r, l[0], l[1])]
+            if essay:
+                if body and abs(body[0][0] - y0) < 3:
+                    return False
+                continue
+            for l in body:
+                if l[0] < y0 - 1:
+                    continue
+                if l[0] > y0 + 1 and re.match(r"^\d{1,2}\s*[.．](?!\d)", l[3]):
+                    break
+                if re.search(r"[（(]\s*[A1]\s*[)）]", _nfkc(l[3])):
+                    return False
+        return bool(hit)
+
     for pno, lines in enumerate(lines_by_page):
         if pno == 0:
             continue  # cover / instructions
         for li, (y0, x0, y1, txt) in enumerate(lines):
+            if todo and x0 < 140 and _title_key(txt) == _title_key(todo[0][1]):
+                marks.append((pno, y0, "task", todo.pop(0)[0], x0))
+                continue
+            if marks and marks[-1][2] == "task":
+                continue  # 大題裡的「1.」是小題，不是題號
             if has_essay and not essay_mode and nxt > start and re.match(r"^第二部分\s*[：:]?\s*非選擇題", txt):
                 marks.append((pno, y0, "part", None, x0))
                 essay_mode = True
@@ -13172,7 +13411,7 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
                 continue
             if essay_mode:
                 mm = re.match(r"^(\d{1,2})\s*[.．](?!\d)", txt)
-                if mm and int(mm.group(1)) == nxt_e and x0 < 110:
+                if mm and int(mm.group(1)) == nxt_e and x0 < 110 and not boxed(pno, y0, x0, y1, essay=True):
                     marks.append((pno, y0, "essay", nxt_e, x0))
                     nxt_e += 1
                 continue
@@ -13200,19 +13439,19 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
                     nxt = b_ + 1
                     continue
             mm = re.match(r"^(\d{1,2})\s*[.．](?!\d)", txt)  # "5." but not a decimal such as 5.57
-            if mm and int(mm.group(1)) != nxt and skip_blank_group(int(mm.group(1))):
+            if mm and int(mm.group(1)) != nxt and not boxed(pno, y0, x0, y1) and skip_blank_group(int(mm.group(1))):
                 nxt = int(mm.group(1))
             W = doc[pno].rect.width
             left = x0 < 110
             right_col = x0 > W * 0.45 and not re.match(r"^\d{1,2}\s*[.．]\s*[\d.%]+\s*$", txt)
-            if mm and int(mm.group(1)) == nxt and (left or right_col):  # older English booklets put questions in a right column
+            if mm and int(mm.group(1)) == nxt and (left or right_col) and not boxed(pno, y0, x0, y1):  # older English booklets put questions in a right column
                 marks.append((pno, y0, "item", nxt, x0))
                 nxt += 1
     for k in range(len(marks) - 1, -1, -1):  # 「本部分共有1題組」卻沒寫題號範圍（112 學測英文）：整個部分當成一個題組
         if marks[k][2] == "part" and marks[k][3] == "one_group":
             nums = []
             for mm in marks[k + 1:]:
-                if mm[2] in ("part", "end", "essay", "group"):
+                if mm[2] in ("part", "end", "essay", "group", "task"):
                     break
                 if mm[2] == "item":
                     nums.append(mm[3])
@@ -13223,7 +13462,7 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
                 marks.insert(k + 1, (marks[k][0], marks[k][1] + 1, "group", (min(nums), max(nums)), marks[k][4]))
     found = nxt - start
     out_dir.mkdir(parents=True, exist_ok=True)
-    results = {"items": {}, "groups": [], "essays": {}, "found": found, "found_essays": nxt_e - 1,
+    results = {"items": {}, "groups": [], "essays": {}, "tasks": {}, "found": found, "found_essays": nxt_e - 1,
                "expected": expected, "pdf": pdf.name}
 
     graphics_cache: dict[int, list[tuple]] = {}
@@ -13257,22 +13496,51 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
             graphics_cache[pno] = out
         return graphics_cache[pno]
 
-    def inked(pno, a, b, x0=30, x1=None, level=150):
+    def inked(pno, a, b, x0=30, x1=None):
         """這一頁 a～b（左右 x0～x1）之間真的有墨水的上下緣（頁首頁尾不算）；沒有就回傳 None。
 
         get_drawings 會列出被裁切掉、畫面上看不到的圖（106 年自然最後一頁），所以圖的範圍要看畫面確認。"""
         gfx = graphics(pno)  # 先跑：會把「請翻頁」的框補進 running
-        page, k = doc[pno], 1.5
+        page, k = doc[pno], 150 / 72
         if not gfx or b - a < 1:
             return None
-        px = page.get_pixmap(clip=m.Rect(x0, a, x1 or page.rect.width - 30, b), matrix=m.Matrix(k, k), colorspace=m.csGRAY, alpha=False)
+        px = page.get_pixmap(clip=m.Rect(x0, a, x1 or page.rect.width - 30, b), dpi=150, colorspace=m.csRGB, alpha=False)
         for f in running.get(pno, []):
             hit = m.IRect(int(f.x0 * k) - 2, int(f.y0 * k) - 2, int(f.x1 * k) + 3, int(f.y1 * k) + 3) & px.irect
             if not hit.is_empty:
-                px.set_rect(hit, (255,))
-        data, w = px.samples, px.stride
-        ys = [y for y in range(px.height) if min(data[y * w:y * w + px.width]) < level]
+                px.set_rect(hit, (255, 255, 255))
+        ys = ink_rows(px.samples, px.width, px.height, px.stride)
         return ((px.y + ys[0]) / k, (px.y + ys[-1] + 1) / k) if ys else None
+
+    def frame_end(pno, y, down):
+        """題組材料的外框剛好在頁尾收掉（或在頁首重新開始），橫線在最後一行字、最後一張圖的外面：
+        從 y 往外找左右兩條直線一路連著的長橫線，回傳它外緣的 y；沒有就回傳 None。"""
+        page, k = doc[pno], 150 / 72
+        W, H = page.rect.width, page.rect.height
+        a, b = (y + 0.5, H - 45) if down else (45, y - 0.5)
+        if b - a < 2:
+            return None
+        px = page.get_pixmap(clip=m.Rect(30, a, W - 30, b), dpi=150, colorspace=m.csRGB, alpha=False)
+        rows = ink_mask(px.samples, px.width, px.height, px.stride)
+        order = range(len(rows)) if down else range(len(rows) - 1, -1, -1)
+        hit, x0, x1 = None, 0, 0
+        for i in order:
+            if hit is None:
+                run = max(map(len, rows[i].split(b"\xff")))
+                if run >= 0.6 * px.width:
+                    x0 = rows[i].find(b"\0" * run)
+                    x1 = x0 + run
+                    hit = i
+            elif rows[i][x0:x1].count(0) >= 0.9 * (x1 - x0):  # 線有好幾像素粗
+                hit = i
+            else:
+                break
+        if hit is None:
+            return None
+        side = rows[:hit] if down else rows[hit + 1:]
+        if sum(0 in r[max(0, x0 - 2):x0 + 5] and 0 in r[max(0, x1 - 5):x1 + 2] for r in side) < 0.95 * len(side):
+            return None
+        return (px.y + hit + (1 if down else 0)) / k
 
     @functools.lru_cache(maxsize=None)
     def content_span(pno):
@@ -13283,7 +13551,12 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
         top, bottom = (min(l[0] for l in ls), max(l[2] for l in ls)) if ls else (max(g[3] for g in gs), min(g[1] for g in gs))
         g_top, g_bottom = min([g[1] for g in gs] + [top]), max([g[3] for g in gs] + [bottom])
         up, down = inked(pno, g_top - 1, top), inked(pno, bottom, g_bottom + 1)
-        return (min(top, up[0]) if up else top) - 4, (max(bottom, down[1]) if down else bottom) + 4
+        top, bottom = min(top, up[0]) if up else top, max(bottom, down[1]) if down else bottom
+        while (y := frame_end(pno, top, False)) is not None:  # 外框可能有內外兩層：一路找到最外面那條
+            top = y
+        while (y := frame_end(pno, bottom, True)) is not None:
+            bottom = y
+        return top - 4, bottom + 4
 
     def content_bottom(pno):
         return content_span(pno)[1]
@@ -13293,6 +13566,24 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
 
     def lines_text(p, y0, y1):
         return "\n".join(l[3] for l in lines_by_page[p] if y0 - 1 <= l[0] < y1 - 1)
+
+    @functools.lru_cache(maxsize=None)
+    def corner_figures():
+        """題目寫「如右上圖」、圖整張印在前面幾題的旁邊 → [(第幾個標記, 頁, 圖框)]（學測 114 國文第 8 題的卡片印在第 6、7 題右邊）。"""
+        out = []
+        for k, (p, y, kind, _, x0) in enumerate(marks):
+            W, H = doc[p].rect.width, doc[p].rect.height
+            if kind != "item" or x0 > W * 0.4:
+                continue
+            y_next = marks[k + 1][1] if k + 1 < len(marks) and marks[k + 1][0] == p else H
+            mm = re.search(r"([右左])上方?[的之]?圖", re.sub(r"\s", "", _nfkc(lines_text(p, y - 2, y_next))))
+            if not mm:
+                continue
+            side = (lambda r: r[0] > W * 0.4) if mm[1] == "右" else (lambda r: r[2] < W * 0.6)
+            near = [g for g in graphics(p) if side(g) and g[2] - g[0] >= 30 and g[3] - g[1] >= 30 and y - 40 < g[3] <= y + 6]
+            if near:
+                out.append((k, p, (min(g[0] for g in near), min(g[1] for g in near), max(g[2] for g in near), max(g[3] for g in near))))
+        return out
 
     @functools.lru_cache(maxsize=None)
     def across(k):
@@ -13318,12 +13609,16 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
                 continue
             b = (max(b[0], side + 1), *b[1:])  # 圖的外框比畫面上看得到的寬一點：讓開本文
             if own == "below" and not first:  # 公式圖的框常有一大塊空白：上緣以看得到的為準，全空白就不用往上切
-                seen = inked(p, b[1] - 1, y - 0.5, b[0] - 1, b[2] + 1, 235)
+                seen = inked(p, b[1] - 1, y - 0.5, b[0] - 1, b[2] + 1)
                 if not seen:
                     continue
                 if seen[0] > b[1] + 8:
                     b = (b[0], seen[0] - 2, *b[2:])
             out.append((b, own))
+        for kk, pp, box in corner_figures():  # 整張歸給寫「如右上圖」的那一題；夾在中間的題目兩邊都塗白
+            if pp == p and box[1] < y and (k == kk or (k < kk and y < box[3])):
+                out = [(b, own) for b, own in out if b[2] <= box[0] or b[0] >= box[2]]
+                out.append(((box[0], box[1], box[2], y), "below") if k == kk else (box, "none"))
         return out
 
     @functools.lru_cache(maxsize=None)
@@ -13333,7 +13628,7 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
         page, r = doc[p], 150 / 72
         if kind not in ("item", "items") or x0 > page.rect.width * 0.4 or across(k):
             return None
-        stop = max([(l[1] + l[3]) / 2 + 1 for l in boxes_by_page[p] if l[1] < y - 5 and (
+        stop = max([(l[1] + l[3]) / 2 + 1 for l in boxes_by_page[p] if (l[1] + l[3]) / 2 < y - 4 and (
             l[0] < page.rect.width * 0.2 or re.match(r"^[（(]\s*(?:[A-J]|[1-9])\s*[)）]", _nfkc(l[4])))] + [y - 45, 0])
         px = page.get_pixmap(clip=m.Rect(30, stop, page.rect.width - 30, y - 1), dpi=150, colorspace=m.csGRAY, alpha=False)
         data, w = px.samples, px.stride
@@ -13347,7 +13642,7 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
         while i >= 2 and any(ink[i - 2:i + 1]):
             i -= 1
         top = (px.y + i + 1) / r
-        return top if i >= 2 and low - i > 3 * r and top < y - 6 else None
+        return top if i >= 2 and low - i > 3 * r and top < y - 5 else None
 
     def edge(k, side):
         """第 k 個標記當作起點（side="start"）或前一塊的終點（"end"）時：(y, 要塗白的框, 從分界另一側撈回來的框)。"""
@@ -13355,10 +13650,15 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
         W = doc[p].rect.width
         up = blank_above(k)
         if up is not None:
-            return (up + 3.5 if side == "start" else up - 2), [], []
+            return (up + 2.5 if side == "start" else up - 2), [], []
         mine = [b for b, own in across(k) if own == ("below" if side == "start" else "above")]
         other = [b for b, own in across(k) if own != ("below" if side == "start" else "above")]
-        hide = [(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2) for b in other]
+        hide = []
+        for b in other:  # 往外多塗 2pt，但兩張圖上下緊接時不可以壓到這一題自己的圖（上框線會缺一段）
+            own = [g for g in graphics(p) if g[0] < b[2] + 2 and g[2] > b[0] - 2]
+            lo = max([b[1] - 2] + ([g[3] + 2 for g in own if b[1] - 4 < g[3] < b[1] + 1 and g[1] < b[1] - 12] if side == "end" else []))
+            hi = min([b[3] + 2] + ([g[1] - 2 for g in own if b[3] - 1 < g[1] < b[3] + 4 and g[3] > b[3] + 12] if side == "start" else []))
+            hide.append((b[0] - 2, lo, b[2] + 2, hi))
         if side == "start":
             top = min([y - 2] + [b[1] - 2 for b in mine])
             band = (top - 6, y - 1)
@@ -13426,20 +13726,33 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
         canvas.save(str(path))
         trim_slivers(path, keep=keep)
 
-    def text_of(parts, xr=None, hide=None, extra=()):
-        """這一塊的文字。隔壁題的圖裡的字不算；從分界另一側撈回來的圖（extra）裡的字排在選項前面。"""
-        out, more = [], []
+    def text_of(parts, xr=None, hide=None, extra=(), head=None):
+        """這一塊的文字。隔壁題的圖裡的字不算；從分界另一側撈回來的圖（extra）裡的字排在選項前面。
+        head：題號行 (頁, y, x)；行框比題號高的字（分數、註解框）排到題號行後面，題號才會在最前面。"""
+        out, more, tall, first = [], [], [], 0
         for (p, y0, y1) in parts:
             for l in lines_by_page[p]:
-                (ly0, lx0, ly1, txt) = l
-                if ly0 >= y0 - 1 and ly0 < y1 - 1 and (xr is None or lx0 >= xr[0] - 2) and not hidden(p, l, hide or {}):
-                    out.append(txt)
+                if y0 <= base[(p, *l)] < y1 and (xr is None or l[1] >= xr[0] - 2) and not hidden(p, l, hide or {}):
+                    out.append(l[3])
+                    if head and p == head[0] and l[0] < head[1] - 3:
+                        tall.append(out.pop())
+                    elif head == (p, l[0], l[1]):
+                        first = len(out)  # 題號行的下一個位置
+                        out += tall
+                        tall = []
         for p, side, y, b in extra:
-            more += [l[3] for l in lines_by_page[p] if b[0] - 1 <= l[1] <= b[2] and b[1] - 1 <= l[0] and l[2] <= b[3] + 1
-                     and (l[0] < y - 3 if side == "start" else l[0] >= y - 3)]
-        if more:
-            at = next((i for i, t in enumerate(out) if re.match(r"^[（(]\s*A\s*[)）]", _nfkc(t))), len(out))
-            out[at:at] = more
+            more += [(p, l, side) for l in lines_by_page[p] if b[0] - 1 <= l[1] <= b[2]  # 圖說可能剛好壓在分界上：那一側只看基線
+                     and (b[1] - 1 <= l[0] and base[(p, *l)] < y - 2 if side == "start" else l[2] <= b[3] + 1 and base[(p, *l)] >= y - 2)]
+        out = tall + out  # 題號行不在這一塊時也不漏字
+        more = {(p, l): side for p, l, side in more}  # 兩個框疊在一起時同一行只收一次
+        at = next((i for i, t in enumerate(out) if re.match(r"^[（(]\s*A\s*[)）]", _nfkc(t))), None)
+        up = [l[3] for (_, l), side in more.items() if side == "start"]
+        down = [l[3] for (_, l), side in more.items() if side == "end"]
+        if at is not None:
+            out[at:at] = up + down
+        else:  # 沒有 (A) 可以插（選填、數學的 (1)(2)）：上面撈回來的接在題號行後面，下面的放最後
+            out[first:first] = up
+            out += down
         return "\n".join(out)
 
     end_mark = (len(doc) - 1, content_bottom(len(doc) - 1))
@@ -13448,7 +13761,7 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
         if kind in ("part", "end"):
             continue
         if kind == "group":  # the whole group block: up to the next group or the first item after it
-            nk = next((j for j, mm in enumerate(marks[k + 1:], k + 1) if mm[2] in ("group", "part", "essay", "end")
+            nk = next((j for j, mm in enumerate(marks[k + 1:], k + 1) if mm[2] in ("group", "part", "essay", "end", "task")
                        or (mm[2] == "item" and mm[3] > val[1])
                        or (mm[2] == "items" and mm[3][0] > val[1])), None)
         else:
@@ -13475,10 +13788,13 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
                     parts = parts + [(p_, content_top(p_), to)]
             else:
                 parts = [((q[0], to, q[2]) if side == "start" else (q[0], q[1], to)) if n == i else q for n, q in enumerate(parts)]
+                if blank_above(j) is not None:  # 分數、矩陣比題號高：文字也照圖的分界分
+                    core = [((q[0], blank_above(j), q[2]) if side == "start" else (q[0], q[1], blank_above(j))) if n == i else q
+                            for n, q in enumerate(core)]
         if len(parts) > 1 and not text_of(parts[-1:], xr, hide) and not any(
                 g[1] < parts[-1][2] and not any(h[0] <= g[0] + 1 and g[2] <= h[2] + 1 and h[1] <= g[1] + 1 for h in hide.get(parts[-1][0], []))
                 for g in graphics(parts[-1][0])):  # 接到下一頁的那一塊只有隔壁題的圖
-            parts = core = parts[:-1]
+            parts, core = parts[:-1], core[:-1]
         if kind == "items":  # 共用一段題目的幾小題（學測混合題的填充）
             name = f"{year}_Q{val[0]:02d}-{val[1]:02d}.png"
             render(parts, out_dir / name, None, hide)
@@ -13489,14 +13805,19 @@ def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: i
         elif kind == "item":
             name = f"{year}_Q{val:02d}.png"
             render(parts, out_dir / name, xr, hide)
-            txt = text_of(core, xr, hide, extra)
+            txt = text_of(core, xr, hide, extra, (pno, y, x0))
             txt = re.sub(r"^\d{1,2}\s*[.．]\s*", "", txt)
             results["items"][val] = {"img": name, "text": txt, "pages": sorted({p for p, _, _ in parts}),
                                      "marks": option_marks(txt, digits)}
+        elif kind == "task":
+            name = f"{year}_{val}.png"
+            render(parts, out_dir / name, None, hide)
+            title, _, body_text = text_of(core, None, hide, extra).partition("\n")
+            results["tasks"][val] = {"img": name, "title": title, "text": body_text.strip(), "pages": sorted({p for p, _, _ in parts})}
         elif kind == "essay":
             name = f"{year}_N{val}.png"
             render(parts, out_dir / name, None, hide)
-            txt = re.sub(r"^\d{1,2}\s*[.．]\s*", "", text_of(core, None, hide, extra))
+            txt = re.sub(r"^\d{1,2}\s*[.．]\s*", "", text_of(core, None, hide, extra, (pno, y, x0)))
             results["essays"][val] = {"img": name, "text": txt, "pages": sorted({p for p, _, _ in parts})}
         else:
             name = f"{year}_G{val[0]:02d}-{val[1]:02d}.png"
@@ -13521,11 +13842,11 @@ def trim_slivers(path: Path, max_h: int = 30, min_gap: int = 5, edge: int = 2, k
         from PIL import Image
     except ImportError:
         return False
-    im = Image.open(path).convert("L")
+    with Image.open(path) as f:
+        im = f.convert("RGB")
     w, h = im.size
-    px = im.load()
-    dark = [sum(1 for x in range(0, w, 2) if px[x, y] < 160) for y in range(h)]
-    rows = [d > 0 for d in dark]
+    inky = set(ink_rows(im.tobytes(), w, h, w * 3))
+    rows = [y in inky for y in range(h)]
     top, bottom = 0, h
 
     def runs():
@@ -13665,6 +13986,7 @@ def build(year: int, subject: str, bank: Path | None = None, verbose=True) -> di
         if a and answers.get(n) and st.get("answer") and answers[n] != st["answer"]:
             warnings.append(f"{year}-{n:02d} 參考答案 {answers[n]} 與試題分析 {st['answer']} 不同")
         p = passes.get(n, st.get("p"))
+        p = None if p is None else round(p, 2)  # 113 年的試題分析給四位小數，其他年兩位：統一兩位，難度才照同一把尺
         q = {"id": f"{year}-L{n:02d}" if n in listening_nums else f"{year}-{n:02d}", "year": year, "num": n,
              "type": "listening" if n in listening_nums else "choice", "answer": ans,
              "codes": (a or {}).get("codes") or [], "perf": (a or {}).get("perf") or [],
@@ -13730,6 +14052,10 @@ def build(year: int, subject: str, bank: Path | None = None, verbose=True) -> di
             for k in ("skeleton", "subtopic"):
                 if lb.get(k):
                     q[k] = lb[k]
+            if lb.get("content_none") and lb.get("perf") and not q["codes"]:  # 只考學習表現的題（和學測匯入同一個寫法）
+                q["content_none"], q["perf"] = True, q["perf"] or lb["perf"]
+                notes[:] = [n for n in notes if "課綱代碼待標" not in n]
+                notes.append(lb.get("note") or "只考學習表現，沒有對應的學習內容代碼（人工或 Agent 判斷，非官方）")
             if not q["codes"] and not q.get("content_none"):
                 for k in ("codes", "perf"):
                     if lb.get(k):
@@ -13773,6 +14099,12 @@ def build(year: int, subject: str, bank: Path | None = None, verbose=True) -> di
         warnings.append(f"題本切出 {sp['found']} 題，題庫選擇題 {n_choice} 題")
     if info.get("essay") and bk and sp.get("found_essays") != len(questions) - n_choice:
         warnings.append(f"題本切出非選 {sp.get('found_essays')} 題，題庫非選 {len(questions) - n_choice} 題")
+    if n := settle_notes(questions, OFFICIAL, bank.name, data / f"questions_{year}.json"):
+        warnings.append(f"{n} 題的 notes 有後來補的說明，已接在後面；要讓從零重建也一樣，寫進 {OFFICIAL.name}/_notes.json")
+    kept = keep_filled(questions, data / f"questions_{year}.json", ("text", "img"))
+    kept += keep_filled(groups_out, data / f"groups_{year}.json", ("stimulus_text", "stimulus_img"))
+    if kept:
+        warnings.append(f"重建抓不到、沿用題庫現有內容 {len(kept)} 項：{'、'.join(kept[:10])}{'…' if len(kept) > 10 else ''}")
     (data / f"questions_{year}.json").write_text(json.dumps(questions, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if groups_out:
         (data / f"groups_{year}.json").write_text(json.dumps(groups_out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -13906,7 +14238,9 @@ def derive_science(verbose=True) -> dict:
                     q["book"] = top
                     filled["book"] += 1
             if q.get("strand") or q["book"] != "未判定":
-                note = "分科／冊別依 113-115 年同代碼的標記多數決推得（不是官方，也不是逐題判斷）"
+                note = DERIVED_NOTE
+                if note in q.get("notes", ""):
+                    continue  # 定稿的 notes 已經有這段
                 q["notes"] = "；".join([n for n in q.get("notes", "").split("；") if n and n != "冊別未判定"] + [note]) if q["book"] != "未判定" else (q.get("notes", "") + "；" + note).strip("；")
         p.write_text(json.dumps(qs, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if verbose:
@@ -14512,6 +14846,7 @@ from __future__ import annotations
 
 # 只用標準函式庫；PDF 交給 cap_import.fitz()（PyMuPDF）
 import argparse
+import collections
 import contextlib
 import csv
 import hashlib
@@ -15109,7 +15444,7 @@ def inline_type(text: str) -> tuple[str | None, float | None]:
         return 2 <= pos - ls <= 16 and not t[end:le if le >= 0 else len(t)].strip()  # 單獨一行的「（1 分）」是換行，不是表頭
     # 答案卷會把題目的配分重印一次：表頭的「連鎖關係（2 分）」和題幹同一個標籤只算一次；
     # 社會「（3 分，30 字內）」整段重印也只算一次
-    seen_lbl, seen_par, scores, heads = set(), set(), [], []
+    seen_lbl, seen_par, seen_pos, scores, heads = set(), set(), [], [], []
     for pos, end, v in sorted(found):
         lbl = (re.sub(r"\s", "", t[max(0, pos - 12):pos])[-4:], v)
         par = re.sub(r"\s", "", t[pos:end])
@@ -15118,6 +15453,7 @@ def inline_type(text: str) -> tuple[str | None, float | None]:
             continue
         seen_lbl.add(lbl)
         seen_par.add(par)
+        seen_pos.append(pos)
         scores.append(v)
         heads.append(hl)
     for m in re.finditer(r"[（(][^（）()\d\n]{0,8}[，,、]\s*(?=\n|$)", t):
@@ -15139,6 +15475,17 @@ def inline_type(text: str) -> tuple[str | None, float | None]:
         if len(vals) - i > 2 and all(heads[i + 1:]) and abs(sum(vals[i + 1:]) - vals[i]) < 1e-9:
             vals = vals[:i + 1]
             break
+    if "□" in t and len(scores) == len(seen_pos):  # 勾選題：答案卷把題幹的配分拆成各格重印（自然 115 第 41 題、社會 114 第 58 題）
+        marks = [(pos, end, float(v)) for pos, end, v in sorted(found)]
+
+        def in_sheet(pos, end):
+            """答案卷的格子：短標籤、勾選項目，或單獨一行的「（2 分）」。"""
+            le = t.find("\n", end)
+            return pos - (t.rfind("\n", 0, pos) + 1) <= 16 and not t[end:le if le >= 0 else len(t)].strip()
+        for i in range(1, len(marks) - 1):
+            if all(in_sheet(a, b) for a, b, _ in marks[i:]) and abs(sum(v for *_, v in marks[:i]) - sum(v for *_, v in marks[i:])) < 1e-9:
+                vals = [v for *_, v in marks[:i]]
+                break
     score = sum(vals) if vals else None
     if "essay" in kinds and kinds - {"essay"}:
         return "mixed", score
@@ -15169,7 +15516,7 @@ def trim_item_text(txt: str) -> str:
     out = []
     for ln in txt.splitlines():
         s = norm_line(ln).strip()
-        if PART_RX.match(s) or (SEC_RX.match(s) and kind_of(s) and len(s) < 60) or s.startswith("說明"):
+        if PART_RX.match(s) or (SEC_RX.match(s) and kind_of(s) and len(s) < 60) or re.match(r"說明\s*[：:︰]", s):  # 只有「說明：」是大題說明；題目折行也會有「說明。」「說明理由」
             break
         if FOOTER_RX.match(s):  # 頁首頁尾（第 9 頁、113年學測、英文考科、簽名提醒）
             continue
@@ -15684,6 +16031,17 @@ def score_fill(key: dict, response: dict, points: float) -> float:
 
 
 # ---------------------------------------------------------------- 組題庫
+def task_keys(tasks: list[dict]) -> list[tuple[str, str]]:
+    """沒有題號的非選大題 → [(代號, 標題)]：作文是 W1、W2…，其他（中譯英）是 N1、N2…。"""
+    k = collections.Counter()
+    out = []
+    for t in tasks:
+        c = "W" if t["type"] == "writing_task" else "N"
+        k[c] += 1
+        out.append((f"{c}{k[c]}", t["title"]))
+    return out
+
+
 def resolve_type(sec: dict | None, inline: str | None, answer, text: str) -> tuple[str, list[str]]:
     notes = []
     st = (sec or {}).get("type")
@@ -15770,7 +16128,7 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
         text = "\n".join(booklet_text(files["question"]))
         layout = parse_layout(text, subject)
         try:
-            split = ci.split_booklet(files["question"], year, f"gsat-{subject}", img_dir)
+            split = ci.split_booklet(files["question"], year, f"gsat-{subject}", img_dir, tasks=task_keys(layout["tasks"]))
         except Exception as exc:  # noqa: BLE001 切圖失敗不擋匯入，只少了逐題圖
             warnings.append(f"切圖失敗：{exc}")
     else:
@@ -15803,6 +16161,8 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
         for k in ("skeleton", "subtopic", "chapter"):
             if lb.get(k):
                 q[k] = lb[k]
+        if lb.get("text") and not q.get("text"):  # 切不出文字的題（文意選填、篇章結構）由標記檔提供
+            q["text"] = lb["text"]
         for k in ("codes", "perf"):
             if lb.get(k) and not q.get(k):
                 q[k] = lb[k]
@@ -15824,6 +16184,8 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
         if ov:
             q.update({k: v for k, v in ov.items() if k != "note"})
             notes.append(ov.get("note") or "人工修正")
+        if q["id"] in rubrics:  # 配分可能被人工修正過：套用之後才寫規準的滿分
+            rubrics[q["id"]]["scale"] = f"0-{q['max_score']:g}" if q.get("max_score") else "見原檔"
         if notes:
             q["notes"] = "；".join(dict.fromkeys(notes))
 
@@ -15887,7 +16249,7 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
             g = guide.get(str(n)) or (guide.get("*") if len(guide) == 1 else None)
             if g:
                 q["rubric"] = q["id"]
-                rubrics[q["id"]] = {"scale": f"0-{score:g}" if score else "見原檔", "guide_text": g,
+                rubrics[q["id"]] = {"scale": "", "guide_text": g,
                                     "source": f"{year}/{files['scoring'].name}", "note": "大考中心評分原則原文；只供自用"}
             else:
                 warnings.append(f"{q['id']} 沒有找到評分原則")
@@ -15898,14 +16260,9 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
             notes.append("沒有官方答對率，難度待判")
         common(q, notes)
         questions.append(q)
-    w_k = e_k = 0
-    for ti, t in enumerate(layout["tasks"], 1):  # 沒有阿拉伯數字題號的非選大題：英文中譯英與作文、國寫、舊制國文
+    for ti, (t, (tkey, _)) in enumerate(zip(layout["tasks"], task_keys(layout["tasks"])), 1):  # 沒有阿拉伯數字題號的非選大題：英文中譯英與作文、國寫、舊制國文
         writing = t["type"] == "writing_task"
-        if writing:
-            w_k += 1
-        else:
-            e_k += 1
-        qid = f"{year}-W{w_k}" if writing else f"{year}-N{e_k}"
+        qid = f"{year}-{tkey}"
         q = {"id": qid, "year": year, "num": ti, "type": "writing" if writing else "essay", "answer": "見規準",
              "codes": [], "book": "未判定", "difficulty": "中", "section": t["title"]}
         notes = ["大考中心沒有公布逐題課綱代碼，代碼待標", "冊別未判定", "非選大題難度暫填「中」待判"]
@@ -15915,13 +16272,18 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
                 q["part"] = sec["part"]
         if t["score"]:
             q["score"] = q["max_score"] = clean_num(t["score"])
-        if t.get("text"):
-            q["text"] = t["text"]
+        sp = split.get("tasks", {}).get(tkey)
+        if sp:  # 圖和文字同一次切出來：頁首頁尾、「背面還有試題」不會夾在中間
+            q["img"] = f"01_題目圖片/{year}/{sp['img']}"
+        elif split.get("items") or split.get("tasks"):
+            warnings.append(f"{qid} 找不到「{t['title']}」的標題行，沒有切圖")
+        if (sp or {}).get("text") or t.get("text"):
+            q["text"] = (sp or {}).get("text") or t["text"]
         key = CHINESE_NUM[ti - 1] if ti <= len(CHINESE_NUM) else str(ti)
         g = guide.get(key) or (guide.get("*") if len(guide) == 1 else None)
         if g:
             q["rubric"] = qid
-            rubrics[qid] = {"scale": f"0-{t['score']:g}" if t["score"] else "見原檔", "guide_text": g,
+            rubrics[qid] = {"scale": "", "guide_text": g,
                             "source": f"{year}/{files['scoring'].name}", "note": "大考中心評分原則原文；只供自用"}
         else:
             warnings.append(f"{qid} 沒有找到評分原則")
@@ -15940,6 +16302,12 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
             rec["mixed"] = True
         groups_out.append(rec)
     data.mkdir(parents=True, exist_ok=True)
+    if n := ci.settle_notes(questions, root, info["bank"], data / f"questions_{year}.json"):
+        warnings.append(f"{n} 題的 notes 有後來補的說明，已接在後面；要讓從零重建也一樣，寫進 {root.name}/_notes.json")
+    kept = ci.keep_filled(questions, data / f"questions_{year}.json", ("text", "img"))
+    kept += ci.keep_filled(groups_out, data / f"groups_{year}.json", ("stimulus_text", "stimulus_img"))
+    if kept:
+        warnings.append(f"重建抓不到、沿用題庫現有內容 {len(kept)} 項：{'、'.join(kept[:10])}{'…' if len(kept) > 10 else ''}")
     (data / f"questions_{year}.json").write_text(json.dumps(questions, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     gp = data / f"groups_{year}.json"
     if groups_out:
@@ -19712,6 +20080,23 @@ FALSE_WORDS = {"×", "✕", "╳", "✗", "✘", "X", "Ｘ", "F", "FALSE", "錯"
 CUT = "題目圖可能裁掉了最後的選項"
 NO_MARKS = "文字版沒有選項（多半是圖形選項，少數是選項沒切進圖裡）"
 STALE = "題目圖換過了，之前「選項齊全」的確認（options_visible）作廢，要重看"
+NO_PICTURE = "題目要看圖才能作答，但題庫沒有這題的圖"
+_NUM = r"(?:[（(]?\s*(?:[一二三四五六七八九十甲乙丙丁]+|\d+|[A-DＡ-Ｄ](?![A-Za-z]))\s*[)）]?)"
+_THING = (r"(?:(?<![企意試拼力版藍構縮貪宏拉])圖[片表文]?(?![卡釘章騰鑑謀利])|照片|相片|漫畫|海報|表格|表情符號"
+          r"|(?<![代發外圖手鐘年課儀電報上下])表(?![示達現明揚演決皮面情徵者格]))")
+PICTURE_RX = re.compile(  # 要「指著圖說」才算：圖(一)、如右圖、下列三張照片、甲圖、示意圖、表1、in the picture below
+    rf"(?<![地企意試拼力版藍構縮貪宏])圖\s*(?:{_NUM}|中|示(?!意))"
+    r"|[如看依見下上右左附此該甲乙丙丁]圖(?![書謀利騰騙])|(?:[這此二兩三四五六\d][張幅]|一張)圖(?![書卡])|圖文(?!並茂|不符)|(?:示意|統計|長條|圓餅|折線|曲線|直方|關係|流程|結構|分布|分佈|剖面|電路|等高線|天氣)圖"
+    rf"|(?:下列|下方|以下|上列|上方|以上|右方|左方|右側|左側|附上?的?|這[張幅則]|此[張幅]|[二兩三四五六\d][張幅]|一張)[^。，,！？\n]{{0,8}}?{_THING}(?!所繪)"
+    rf"|(?:依據?|根據|參[考照閱]|觀察|閱讀|對照)[^。，,！？\n]{{0,6}}?{_THING}(?!所繪)"
+    rf"|(?<!答題卷)(?<!答題卷的)(?<!作答)(?<!答案卷)(?<!答案卷的)(?:照片|漫畫|圖片|地圖|海報|表格)\s*(?:中|裡|所示|[（(]?\s*[甲乙丙丁\d]\s*[)）]?)"
+    r"|(?:[如下上附右左]表|(?<![代發外手鐘年課儀電報列])表\s*(?:[（(]\s*[一二三四五六七八九十甲乙\d]+\s*[)）]|\d+|[一二三四五六七八九十](?=[為是中所，、的可]|$)))(?![現達明揚演決皮面情徵])"
+    r"|\b(?:look at|see|based on|according to|refer to|as shown in|shown in|study|use)\s+(?:the|this|these)\s+(?:following\s+)?(?:picture|photo|chart|graph|map|table|figure|diagram|poster|comic)s?\b"
+    r"|\bwhich (?:picture|photo|chart|graph|map|table|figure|diagram|poster|comic)s?\b(?!\s+book)"
+    r"|\b(?:in|from) the (?:picture|photo|chart|graph|figure|diagram)s?\b|\bfrom the maps?\b|\bfollowing (?:picture|photo|chart|graph|map|table|figure|diagram|poster|comic)s?\b"
+    r"|\b(?:picture|photo|chart|graph|map|table|figure|diagram|poster|comic)s?\s+(?:below|above)\b(?!\s+(?:the|a|an|my|his|her|its|their|our)\b)"
+    r"|\b(?:picture|chart|graph|table|figure)\s*\d", re.I)
+DRAW_RX = re.compile(r"(?<![漫計策企規])畫|繪|製作|做成|設計|拍(?!攝於)|\bdraw\b|\btook\b|\btake\b", re.I)  # 「請畫出示意圖」是要學生畫，不是題目附圖
 RECORD_FORMAT = "mock-exam-builder/practice-record"
 
 
@@ -19825,6 +20210,25 @@ def options_confirmed(q: dict, bank: Path) -> tuple[str, str]:
     return ("ok" if hashlib.sha256(img.read_bytes()).hexdigest() == v["sha256"].lower() else "stale"), ""
 
 
+def lacks_picture(q: dict, group: dict | None) -> str:
+    """文字提到圖、照片、圖表，這題和它的題組卻都沒有圖 → 提到圖的那幾個字；沒問題就回傳空字串。"""
+    if q.get("img") or q.get("visual") or q.get("table") or (group or {}).get("stimulus_img"):
+        return ""
+    return picture_mention(str(q.get("text") or q.get("stem") or ""))
+
+
+def picture_mention(text: str) -> str:
+    """文字裡「指著圖說」的地方，前後各帶幾個字；要學生自己畫圖、拍照的不算。"""
+    text = re.sub(r"(?<=[\u4e00-\u9fff])[ \t]*\n\s*(?=[\u4e00-\u9fff])", "", text)  # 「示意／圖」這種折行接回來
+    for m in PICTURE_RX.finditer(text):
+        before = re.split(r"[。，,！？!?\n]", text[max(0, m.start() - 14):m.start()])[-1]
+        if re.match(r"[這此]", m.group(0)):
+            before = re.sub(r"拍攝?", "", before)  # 「小明拍攝此張照片時」指的就是題目附的照片
+        if not DRAW_RX.search(before + m.group(0)):
+            return re.sub(r"\s+", " " if m.group(0).isascii() else "", text[max(0, m.start() - 6):m.end() + 4]).strip()
+    return ""
+
+
 def cut_options(q: dict, group: dict | None, n: int, exam: str, digits: bool) -> tuple[str, bool]:
     """大考題目圖有時裁掉最後的選項（文字版也跟著少）→ (看不到的那幾個, 文字版完全沒有選項)。
     完全沒有的多半是圖形選項，圖上看得到；少數是選項整個在下一頁，兩種程式分不出來，只列題號請人看。"""
@@ -19914,13 +20318,15 @@ def convert(q: dict, group: dict | None, bank: Path, subject: str, digits: bool,
     if has_img:
         name = "fig/" + re.sub(r"[^\w.\-]", "_", f"{qid}{img.suffix.lower()}")
         files[name] = img
-        out["figure"] = {"path": name, "alt": f"題目圖（{qid}），選項也在圖裡"}
+        out["figure"] = {"path": name, "alt": f"題目圖（{qid}）" + ("，選項也在圖裡" if kind in ("choice", "multi") else "")}
         if q.get("text") and subject not in GARBLED:
             out["alt_text"] = q["text"]
     elif not q.get("text") and not q.get("stem"):
         return "沒有題目圖也沒有文字"
     else:
         out["stem"] = str(q.get("stem") or q["text"]).strip()
+        if lacks_picture(q, group):
+            notes.setdefault(NO_PICTURE, []).append(qid)
     if kind in ("choice", "multi"):
         letters = to_letters(q.get("answer"), digits)
         if not letters or any(c not in LETTERS for c in letters) or (kind == "choice" and len(letters) != 1):
@@ -20128,7 +20534,7 @@ STAGES = ("國小", "國中", "高中")
 NEW_YEAR = 111  # 108 課綱新制會考從 111 年開始
 # 科目別名：（課綱科目, 自動加上的分科篩選）
 SUBJECT_ALIAS = {
-    "英文": ("英語", None), "國語": ("國文", None), "國語文": ("國文", None), "寫作": ("國文", None), "寫作測驗": ("國文", None),
+    "英文": ("英語", None), "數學A": ("數學", None), "數學B": ("數學", None), "國語": ("國文", None), "國語文": ("國文", None), "寫作": ("國文", None), "寫作測驗": ("國文", None),
     "理化": ("自然", "理化"), "生物": ("自然", "生物"), "地科": ("自然", "地科"), "地球科學": ("自然", "地科"),
     "自然科學": ("自然", None), "歷史": ("社會", "歷史"), "地理": ("社會", "地理"), "公民": ("社會", "公民"),
 }
@@ -22212,6 +22618,73 @@ class PassBandTest(_Base):
         self.assertIn("得分率分布", out)
 
 
+class CardLabelTest(_Base):
+    def cards(self, **label):
+        (self.bank / "題型卡").mkdir(exist_ok=True)
+        rows = [{"id": k, "kind": "choice", "skeleton": k, "codes": ["A-7-1"], "difficulty": v, "evidence": []} for k, v in label.items()]
+        self.path = self.bank / "題型卡" / "cards.json"
+        self.path.write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", "utf-8")
+
+    def rows(self, card, rates, start=1):
+        """rates：[(年份, 通過率), …]；題目自己的難度照切點填。"""
+        return [q(f"{y}-{start + i:02d}", y, start + i, skeleton=card, pass_rate=r, difficulty="易" if r >= .7 else "中" if r >= .45 else "難")
+                for i, (y, r) in enumerate(rates)]
+
+    def test_recent_five_years_first(self):
+        """近五年有 5 題以上用近五年；不夠 5 題用全部年度；最新年度看題庫，不看那張卡最後一次出現的年份。"""
+        old = [(104, .40), (105, .42), (106, .41)]
+        qs = self.rows("A", old + [(111, .72), (112, .74), (113, .75), (114, .73), (115, .71)])          # 近五年 0.730、全部 0.610
+        qs += self.rows("B", old + [(112, .74), (113, .75), (114, .73), (115, .71)], 21)                 # 近五年只有 4 題：全部 0.594
+        qs += self.rows("C", [(104, .72), (105, .74), (106, .75), (107, .73), (108, .71)], 41)           # 近五年沒出：全部 0.730
+        self.write("questions_115.json", qs)
+        self.write("groups_115.json", [])
+        self.cards(A="中", B="易", C="易")
+        out = run("check", str(self.bank))[1]
+        self.assertIn("題型卡 A：標「中」，但近五年平均通過率 0.730（5 題）照切點是「易」", out)
+        self.assertIn("題型卡 B：標「易」，但全部年度平均通過率 0.594（7 題）照切點是「中」", out)
+        self.assertNotIn("題型卡 C：標", out)
+        self.assertNotIn("僅供參考", out)
+
+    def test_relabel_cards_only_touches_labels(self):
+        """切點從 0.40 改成 0.45 之後，卡片還標「中」：check 要列出來，relabel --cards 改得動；不到 3 題的照算並加註，check 只列一行。"""
+        qs = self.rows("C1", [(115, .42), (115, .40), (115, .46)]) + self.rows("C2", [(115, .42), (115, .42)], 11) + self.rows("C3", [(115, .5)] * 3, 21)
+        qs += self.rows("C4", [(115, .8)], 31)
+        self.write("questions_115.json", qs)
+        self.write("groups_115.json", [])
+        self.cards(C1="中", C2="中", C3="中", C4="易")
+        before = (self.bank / "data" / "questions_115.json").read_text("utf-8")
+        out = run("check", str(self.bank))[1]
+        self.assertIn("題型卡 C1：標「中」，但全部年度平均通過率 0.427（3 題）照切點是「難」", out)
+        self.assertEqual([l for l in out.splitlines() if "僅供參考" in l], ["WARN  題型卡 C2、C4：有通過率的題不到 3 題，難度僅供參考"])
+        self.assertIn("written=no", run("relabel", str(self.bank), "--cards")[1])
+        run("relabel", str(self.bank), "--cards", "--only", "C1", "--write")
+        read = lambda: {c["id"]: (c["difficulty"], c.get("difficulty_note")) for c in json.loads(self.path.read_text("utf-8"))}  # noqa: E731
+        self.assertEqual(read(), {"C1": ("難", None), "C2": ("中", None), "C3": ("中", None), "C4": ("易", None)})
+        run("relabel", str(self.bank), "--cards", "--write")
+        self.assertEqual(read(), {"C1": ("難", None), "C2": ("難", "題數少，僅供參考"), "C3": ("中", None), "C4": ("易", "題數少，僅供參考")})
+        self.assertIn("changed=0 noted=0", run("relabel", str(self.bank), "--cards", "--write")[1])
+        self.write("questions_114.json", self.rows("C2", [(114, .5)] * 4, 41))     # 題數夠了：註記拿掉、難度重算
+        self.write("groups_114.json", [])
+        run("relabel", str(self.bank), "--cards", "--write")
+        self.assertEqual(read()["C2"], ("中", None))
+        self.assertEqual((self.bank / "data" / "questions_115.json").read_text("utf-8"), before)
+        code, out = run("relabel", str(self.bank), "--cards", "--only", "C9")
+        self.assertEqual(code, 1)
+        self.assertIn("沒有這些卡：C9", out)
+
+
+class RubricScaleTest(_Base):
+    def test_scale_must_match_the_item_score(self):
+        """規準寫 0-8、題目配分是 4：批改會用錯滿分，check 要提醒。"""
+        self.write("questions_115.json", [q("115-01", 115, 1, type="essay", answer="見規準", rubric="115-01", max_score=4),
+                                          q("115-02", 115, 2, type="essay", answer="見規準", rubric="115-02", max_score=3)])
+        self.write("groups_115.json", [])
+        self.write("rubrics.json", {"115-01": {"scale": "0-8"}, "115-02": {"scale": "0-3"}})
+        out = run("check", str(self.bank))[1]
+        self.assertIn("115-01：規準滿分 8 和題目配分 4 不同", out)
+        self.assertNotIn("115-02：規準滿分", out)
+
+
 class RelabelTest(_Base):
     """relabel（2026-12-07）：只重算由舊切點 0.40 推出的題；官方根的 overrides、labels 自動保護。"""
 
@@ -22258,6 +22731,18 @@ class RelabelTest(_Base):
         self.assertIn("得分率", rows[1]["notes"])
         self.assertIn("changed=0", run("relabel", str(self.bank))[1])                # 再跑一次不會重複改
         self.assertEqual(run("check", str(self.bank))[0], 0)
+
+    def test_essays_are_judged_by_mean_score(self):
+        """非選沒有通過率，難度是平均得分 ÷ 滿分判的：改切點時也要重算（會考 112 數學非選第 2 題曾經漏掉）。"""
+        by_mean = "非選擇題滿分 3 級分；難度依官方平均得分 ÷ 3 判斷"
+        rows = [{**q("115-01", 115, 1, notes=by_mean), "type": "essay", "score_mean": 1.2286, "max_score": 3, "difficulty": "中"},
+                {**q("115-02", 115, 2, notes=by_mean + "；難度由老師改判"), "type": "essay", "score_mean": 1.2286, "max_score": 3, "difficulty": "中"}]
+        self.write("questions_115.json", rows)
+        self.write("groups_115.json", [])
+        run("relabel", str(self.bank), "--write")
+        got = json.loads((self.bank / "data" / "questions_115.json").read_text("utf-8"))
+        self.assertEqual([x["difficulty"] for x in got], ["難", "中"])
+        self.assertIn("平均得分率 0.4095", got[0]["notes"])
 
     def test_root_from_sources_md(self):
         other = Path(self.tmp.name) / "my-official"
@@ -22381,6 +22866,76 @@ class AnalysisTest(unittest.TestCase):
         g = self.r["groups"]
         self.assertEqual(g[0]["nums"], [2, 3])
         self.assertIn("借書", g[0]["stimulus_text"])
+
+
+class AnalysisCleanupTest(unittest.TestCase):
+    def test_table_label_with_one_space(self):
+        """112 年的「題目」和內文只隔一格，也要拿掉，縮排和其他行對齊。"""
+        self.assertEqual(ci.clean_block(["   哪一句有語病？", "   (A)甲", "題目 (B)乙", "   (C)丙"]), "哪一句有語病？\n(A)甲\n(B)乙\n(C)丙")
+        self.assertEqual(ci.clean_block(["(A)題目為小梁州", "題目為何？"]), "(A)題目為小梁州\n題目為何？")
+
+    def test_next_part_title_is_cut_off(self):
+        t = FAKE_ANALYSIS.replace("       (D)杯子本身會產生水\n", "       (D)杯子本身會產生水\n第二部分：題組 (第2-3題，共2題)\n")
+        self.assertTrue(ci.parse_analysis_text(t)["items"][0]["text"].endswith("(D)杯子本身會產生水"))
+
+    def test_pass_rates_have_two_decimals(self):
+        """113 年的通過率表給四位小數，其他年兩位：統一兩位，難度才不會因為進位方式不同而變。"""
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "113").mkdir()
+            (Path(t) / "113" / "113通過率.pdf").write_bytes(b"")
+            old, table = ci.OFFICIAL, ci._table
+            ci.OFFICIAL, ci._table = Path(t), lambda pdf: {"數學": {1: ".6953", 2: "0.4481", 3: "--"}}
+            try:
+                self.assertEqual(ci.parse_tables(113)["pass"]["數學"], {1: 0.7, 2: 0.45})
+            finally:
+                ci.OFFICIAL, ci._table = old, table
+
+    def test_build_reads_content_none_and_rounds_rates(self):
+        """標記檔寫「只考學習表現」的舊題重建後要留著；試題分析給四位小數的通過率也統一兩位。"""
+        saved = {k: getattr(ci, k) for k in ("OFFICIAL", "parse_tables", "booklet_path")}
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "_labels").mkdir()
+            (t / "_labels" / "自然.json").write_text(json.dumps({"106-01": {"content_none": True, "codes": [], "perf": ["po-IV-2"], "strand": "生物"}}), encoding="utf-8")
+            ci.OFFICIAL, ci.booklet_path = t, lambda y, s: None
+            ci.parse_tables = lambda y: {"answers": {"自然": {1: "A", 2: "B"}}, "pass": {"自然": {1: 0.6953, 2: 0.4481}}}
+            try:
+                ci.build(106, "自然", t / "bank", verbose=False)
+            finally:
+                for k, v in saved.items():
+                    setattr(ci, k, v)
+            q1, q2 = json.loads((t / "bank" / "data" / "questions_106.json").read_text(encoding="utf-8"))
+        self.assertTrue(q1["content_none"])
+        self.assertEqual((q1["perf"], q1["strand"], q1["pass_rate"], q1["difficulty"]), (["po-IV-2"], "生物", 0.7, "易"))
+        self.assertNotIn("content_none", q2)
+        self.assertEqual((q2["pass_rate"], q2["difficulty"]), (0.45, "中"))
+
+    def test_reviewed_notes_survive_a_rebuild(self):
+        """notes 裡人工、複核補的說明重建後要在：從零重建看 _notes.json，就地重建另外接回題庫現有的。"""
+        with tempfile.TemporaryDirectory() as t:
+            root, qp = Path(t), Path(t) / "q.json"
+            (root / "_notes.json").write_text(json.dumps({"bank": {
+                "1": {"auto": "程式甲；程式乙", "notes": "複核說明；程式甲"},          # 次序與刪減都照定稿
+                "2": {"auto": "舊的程式說明", "notes": "舊的程式說明；複核說明"}}}), encoding="utf-8")
+            rows = [{"id": "1", "notes": "程式甲；程式乙"}, {"id": "2", "notes": "新的程式說明"}, {"id": "3", "notes": "程式丙"}, {"id": "4"}]
+            self.assertEqual(ci.settle_notes(rows, root, "bank", qp), 0)
+            self.assertEqual([x.get("notes") for x in rows], ["複核說明；程式甲", "新的程式說明；複核說明", "程式丙", None])
+            qp.write_text(json.dumps([{"id": "3", "notes": "課綱代碼待標；程式丙；剛補的說明"}, {"id": "4", "notes": "看圖核對過"}]), encoding="utf-8")
+            rows = [{"id": "3", "notes": "程式丙"}, {"id": "4"}]
+            self.assertEqual(ci.settle_notes(rows, root, "bank", qp), 2)
+            self.assertEqual([x["notes"] for x in rows], ["程式丙；剛補的說明", "看圖核對過"])
+            qp.write_text(json.dumps([{"id": "3", "notes": "程式丙；" + ci.DERIVED_NOTE}]), encoding="utf-8")
+            rows = [{"id": "3", "notes": "程式丙"}]
+            self.assertEqual(ci.settle_notes(rows, root, "bank", qp), 0)      # derive-science 會自己再加，不重複接
+            self.assertEqual(rows[0]["notes"], "程式丙")
+
+    def test_rebuild_never_empties_what_the_bank_has(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "q.json"
+            p.write_text(json.dumps([{"id": "115-21", "text": "有內容"}, {"id": "115-22", "text": "舊"}]), encoding="utf-8")
+            new = [{"id": "115-21"}, {"id": "115-22", "text": "新"}, {"id": "115-23"}]
+            self.assertEqual(ci.keep_filled(new, p, ("text",)), ["115-21 text"])
+            self.assertEqual([x.get("text") for x in new], ["有內容", "新", None])
 
 
 class TableTest(unittest.TestCase):
@@ -22851,6 +23406,269 @@ class FigureAcrossItemsTest(BookletCase):
             h = pymupdf.Pixmap(str(self.dir / r["items"][1]["img"])).height * 535 / 1116
             self.assertFalse(self.ink(r["items"][1]["img"], 122, 140, h - 16, h))
 
+    def test_tall_first_line_belongs_to_its_own_item(self):
+        """題幹第一行有分數、大括號，行框比題號高：整行仍是這一題的字（會考 107 數學第 2 題，題幹掛到第 1 題）。"""
+        def p1(page, put):
+            put(65, 100, "1. 第一題")
+            put(92, 118, "(A)甲 (B)乙")
+            put(120, 199, "很高的算式", size=26)
+            put(260, 189, "上標", size=7)
+            put(92, 230, "(A)丙 (B)丁")
+            put(65, 200, "2.")
+            put(92, 200, "已知")
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1])
+            for w in ("已知", "很高的算式", "上標"):
+                self.assertNotIn(w, r["items"][1]["text"])
+                self.assertIn(w, r["items"][2]["text"])
+            self.assertIn("(B)乙", r["items"][1]["text"])
+            self.assertTrue(r["items"][2]["text"].startswith("已知"))     # 題號照樣去掉，題幹在最前面
+
+    def test_caption_on_the_boundary_stays_with_its_figure(self):
+        """圖說剛好壓在下一題的題號行上：文字仍跟著圖歸上一題，不可以兩題都沒有（會考 106 自然第 21 題）。"""
+        for base in (191, 193, 195, 198, 202):   # 行框上緣在分界上面、基線在下面
+            def page_fn(page, put, base=base):
+                put(65, 100, "1. 如圖(三)所示，何者正確？")
+                for i, o in enumerate("ABCD"):
+                    put(92, 120 + i * 18, f"({o})選項{o}")
+                page.draw_rect(pymupdf.Rect(400, 90, 500, 179))
+                put(430, base, "圖(三)")
+                put(65, 202, "2. 第二題")
+                put(92, 220, "(A)甲 (B)乙")
+            with self.subTest(base=base), tempfile.TemporaryDirectory() as t:
+                r = self.split(t, [page_fn])
+                self.assertIn("圖(三)", r["items"][1]["text"].splitlines())
+                self.assertNotIn("圖(三)", r["items"][2]["text"])
+
+    def test_first_row_of_equations_goes_with_the_picture(self):
+        """聯立方程式的第一列比題號高一整行：圖切在它上面，文字也要一起歸這一題（學測 111 數學A 第 14 題）。"""
+        def p1(page, put):
+            put(64, 100, "1. 第一題")
+            put(82, 118, "(1) 甲 (2) 乙")
+            for i, v in enumerate(("ax+5y=4", "x+ay=7", "3x+8y=1")):
+                put(160, 186 + i * 16, v)
+            page.draw_bezier((156, 174), (150, 174), (158, 197), (152, 197))
+            page.draw_bezier((152, 197), (158, 197), (150, 222), (156, 222))
+            put(64, 202, "2. 已知方程組")
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1], subject="gsat-數學A")
+            self.assertNotIn("ax+5y=4", r["items"][1]["text"])
+            self.assertIn("ax+5y=4", r["items"][2]["text"])
+            self.assertTrue(self.ink(r["items"][2]["img"], 130, 180, 0, 16))
+
+    def test_frame_closed_at_the_page_end_is_kept(self):
+        """題組材料的外框在頁尾收、下一頁重新開始，第一題排在下一頁：上下兩條框線都要在圖上（會考 114 英語 29-31）。"""
+        def p1(page, put):
+            put(65, 70, "請閱讀下列短文，回答第 1 至 2 題")
+            put(80, 110, "短文前半段。")
+            page.draw_rect(pymupdf.Rect(65, 85, 530, 700))
+            page.draw_rect(pymupdf.Rect(75, 94, 520, 690))           # 內外兩層框：最外面那條也要在
+            page.insert_text((290, 780), "1", fontname="china-t", fontsize=11)
+
+        def p2(page, put):
+            put(80, 110, "短文後半段。")
+            page.draw_rect(pymupdf.Rect(65, 60, 530, 180))
+            put(65, 210, "1. 第一題")
+            put(65, 300, "2. 第二題")
+            page.draw_line((65, 640), (530, 640))                    # 沒有左右直線：是分隔線，不是外框
+
+        def rows(img, x):
+            px = pymupdf.Pixmap(str(self.dir / img))
+            k = px.width / 535
+            return [y for y in range(px.height) if all(px.pixel(int(v * k), y)[0] < 140 for v in (x, x + 100, x + 200, x + 300))]
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1, p2])
+            got = rows(r["groups"][0]["img"], 60)
+            lines = [y for i, y in enumerate(got) if i == 0 or y - got[i - 1] > 3]
+            self.assertEqual(len(lines), 6)                          # 第一頁兩層框、第二頁一層，各有上緣與下緣
+            self.assertEqual(rows(r["items"][2]["img"], 60), [])
+            self.assertNotIn("第一題", r["groups"][0]["text"].splitlines()[0])
+
+    def test_box_of_a_path_with_several_segments(self):
+        """一筆畫裡有好幾段線：框要含後面幾段的起點，不然隔壁題會留下一小段線（會考 106 社會第 12、13 題）。"""
+        doc = pymupdf.open()
+        page = doc.new_page(width=595, height=842)
+        xref = doc.get_new_xref()
+        doc.update_object(xref, "<<>>")
+        doc.update_stream(xref, b"150 700 m 200 700 l 50 600 m 200 600 l S")
+        page.set_contents(xref)
+        box = ci.drawn_rects(page)[0]
+        self.assertEqual([round(v) for v in box], [50, 142, 200, 242])
+
+    def test_axis_is_a_figure_but_a_brace_is_not(self):
+        """座標軸只有一條長直線也是圖（會考 110 數學第 1 題）；聯立方程式的大括號不是（115 數學第 1 題）。"""
+        lines = [(65, 90, 300, 104, "1. 如圖"), (430, 82, 440, 98, "A"), (445, 62, 452, 79, "y"), (515, 110, 522, 128, "x")]
+        got = ci.figures_across(90, [(450, 82, 450, 198), (425, 140, 515, 140)], lines, 595, 842, "", "1. 如圖")
+        self.assertEqual([o for _, o in got], ["below"])
+        self.assertLess(got[0][0][1], 64)                   # y 的字也算進來
+        lines = [(65, 90, 220, 104, "1. 解聯立方程式"), (232, 75, 290, 95, "x + 2y = 5"), (232, 92, 297, 111, "2x - 2y = 1")]
+        self.assertEqual(ci.figures_across(90, [(226, 76, 231, 110)], lines, 595, 842, "", "1. 解聯立方程式"), [])
+
+    def test_too_tall_cluster_is_split_again(self):
+        """圖和字併成一整頁高的一群時，縮小距離再分一次，不是放棄（會考 108 國文第 43 題的註解框）。"""
+        lines = [(65, 640, 300, 654, "43. 題目")] + [(330, 66 + i * 20, 500, 80 + i * 20, "選項" + str(i)) for i in range(28)]
+        shapes = [(330, 632, 520, 680)]
+        got = ci.figures_across(640, shapes, lines, 595, 842, "42. 題目", "43. 題目")
+        self.assertEqual([o for _, o in got], ["below"])
+        self.assertLessEqual(got[0][0][1], 632)
+
+    def test_brace_equation_keeps_its_top(self):
+        """第一題題號行有聯立方程式：算式比題號高，上緣不可以被切掉或塗白（會考 115 數學第 1 題）。"""
+        def p1(page, put):
+            put(65, 98, "1.")
+            put(92, 90, "解下面這個有兩個未知數的聯立方程式")      # 和算式同一行，比題號高
+            put(232, 107, "2x - 2y = 1")
+            page.draw_bezier((230, 78), (224, 78), (232, 94), (226, 94))
+            page.draw_bezier((226, 94), (232, 94), (224, 110), (230, 110))
+            page.draw_rect(pymupdf.Rect(226, 78, 230, 110))
+            put(92, 130, "(A) 1 (B) 2")
+            put(65, 200, "2. 第二題")
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1], subject="數學")
+            page = pymupdf.open(str(Path(t) / "b.pdf"))[1].get_pixmap(clip=pymupdf.Rect(236, 70, 300, 116), dpi=150)
+            img, k = pymupdf.Pixmap(str(self.dir / r["items"][1]["img"])), 150 / 72
+
+            def dark(px, xs):
+                return sum(px.pixel(x, y)[0] < 140 for y in range(px.height) for x in xs)
+            want = dark(page, range(page.width))
+            self.assertGreater(want, 200)
+            self.assertGreaterEqual(dark(img, range(int(206 * k), int(270 * k))), want - 12)
+
+    def test_end_of_exam_box_above_the_formulas(self):
+        """「試題結束」印在最後一題下面、不在頁底：也不收進最後一題（會考 102～107 數學非選第 2 題）。"""
+        def p1(page, put):
+            put(65, 100, "1. 第一題")
+            put(65, 140, "2. 第二題")
+            put(92, 160, "請說明理由。")
+            put(452, 420, "試題結束")
+            page.draw_rect(pymupdf.Rect(437, 402, 530, 430))
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1])
+            img = pymupdf.Pixmap(str(self.dir / r["items"][2]["img"]))
+            self.assertLess(img.height * 72 / 150, 120)
+            self.assertNotIn("試題結束", r["items"][2]["text"])
+
+    def test_number_inside_a_box_is_not_an_item(self):
+        """步驟圖裡靠左的「2. 冷卻」不是第 2 題。"""
+        def p1(page, put):
+            put(65, 100, "1. 依步驟圖判斷，何者正確？")
+            page.draw_rect(pymupdf.Rect(82, 115, 500, 220))
+            for i, w in enumerate(("1. 加熱", "2. 冷卻", "3. 過濾")):
+                put(100, 140 + i * 25, w)
+            put(92, 240, "(A)甲 (B)乙")
+            put(65, 330, "2. 真正的第二題")
+            put(65, 430, "3. 第三題")
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1])
+            self.assertEqual(r["found"], 3)
+            self.assertIn("冷卻", r["items"][1]["text"])
+            self.assertTrue(r["items"][2]["text"].startswith("真正的第二題"))
+
+    def test_items_printed_inside_a_frame_are_kept(self):
+        """整題加外框、或小題和題組材料印在同一個框裡：框裡有自己的選項，就是題目。"""
+        def framed(page, put):
+            for n, y in ((1, 100), (2, 220)):
+                page.draw_rect(pymupdf.Rect(60, y - 18, 530, y + 82))
+                put(65, y, f"{n}. 第{n}題")
+                for i, o in enumerate("ABCD"):
+                    put(92, y + 18 + i * 17, f"({o})選項{o}")
+            put(65, 340, "3. 框外的第三題")
+            put(92, 358, "(A)甲 (B)乙")
+
+        def grouped(page, put):
+            put(65, 80, "請閱讀下列短文，回答第 1 至 2 題")
+            page.draw_rect(pymupdf.Rect(60, 90, 530, 330))
+            put(70, 110, "短文內容。")
+            for n, y in ((1, 140), (2, 230)):
+                put(70, y, f"{n}. 小題{n}")
+                put(92, y + 18, "(A)甲 (B)乙")
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [framed])
+            self.assertEqual([r["items"][n]["text"].splitlines()[0] for n in (1, 2, 3)], ["第1題", "第2題", "框外的第三題"])
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [grouped])
+            self.assertEqual([r["items"][n]["text"].splitlines()[0] for n in (1, 2)], ["小題1", "小題2"])
+            self.assertEqual(r["groups"][0]["nums"], [1, 2])
+
+    def test_stacked_figures_keep_the_lower_border(self):
+        """兩張圖上下緊接、分屬兩題：塗掉上面那張的圖說時，不可以塗到下面那張的上框線。"""
+        def p1(page, put):
+            put(65, 100, "1. 依圖(一)判斷")
+            for i, o in enumerate("ABCD"):
+                put(92, 118 + i * 18, f"({o})選項{o}")
+            page.draw_rect(pymupdf.Rect(400, 95, 520, 180))
+            put(440, 193, "圖(一)")
+            put(65, 205, "2. 依圖(二)判斷")
+            for i, o in enumerate("ABCD"):
+                put(92, 223 + i * 18, f"({o})選項{o}")
+            page.draw_rect(pymupdf.Rect(400, 197, 520, 285))
+            put(440, 298, "圖(二)")
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1])
+            px = pymupdf.Pixmap(str(self.dir / r["items"][2]["img"]))
+            k = px.width / 535
+            top = [y for y in range(px.height // 2) if all(px.pixel(int(x * k), y)[0] < 140 for x in range(372, 488, 4))]
+            self.assertTrue(top)                                        # 上框線從左到右都在
+            self.assertNotIn("圖(一)", r["items"][2]["text"])
+
+    def test_figure_called_upper_right_goes_to_that_item(self):
+        """題目寫「如右上圖」、圖整張印在前兩題旁邊：歸給那一題，前兩題塗白（學測 114 國文第 8 題）。"""
+        def p1(page, put):
+            for n, y in ((1, 100), (2, 200)):
+                put(65, y, f"{n}. 第{n}題")
+                for i, o in enumerate("ABCD"):
+                    put(92, y + 18 + i * 18, f"({o})選項{o}")
+            page.draw_rect(pymupdf.Rect(400, 150, 500, 285))
+            put(420, 220, "祝福卡片")
+            put(65, 300, "3. 擬印製如右上圖的卡片，何者最適合？")
+            put(92, 318, "(A)甲 (B)乙")
+        with tempfile.TemporaryDirectory() as t:
+            r = self.split(t, [p1])
+            for n in (1, 2):
+                h = pymupdf.Pixmap(str(self.dir / r["items"][n]["img"])).height * 535 / 1116
+                self.assertFalse(self.ink(r["items"][n]["img"], 360, 480, 0, h))
+                self.assertNotIn("祝福卡片", r["items"][n]["text"])
+            self.assertTrue(self.ink(r["items"][3]["img"], 368, 472, 0, 12))
+            self.assertIn("祝福卡片", r["items"][3]["text"])
+            self.assertEqual(r["items"][3]["text"].count("祝福卡片"), 1)
+
+    def test_tasks_without_numbers_are_cut_by_title(self):
+        """中譯英、作文沒有題號：照標題切，說明、小題和圖都在，頁首頁尾不在。"""
+        def p1(page, put):
+            put(65, 60, "第 1 頁")
+            put(65, 100, "1. 最後一題 (A)甲 (B)乙")
+            put(65, 160, "一、中譯英（占8分）")
+            put(65, 180, "1. 第一句")
+            put(65, 200, "2. 第二句")
+            put(65, 260, "二、英文作文（占 20 分）")
+            put(65, 280, "提示：依下列圖片寫作。")
+
+        def p2(page, put):
+            put(65, 60, "第 2 頁")
+            page.draw_rect(pymupdf.Rect(100, 120, 400, 300))
+        with tempfile.TemporaryDirectory() as t:
+            r = ci.split_booklet(_booklet(t, [p1, p2]), 115, "gsat-英文", Path(t) / "img", tasks=[("N1", "一、中譯英"), ("W1", "二、英文作文")])
+            self.dir = Path(t) / "img"
+            self.assertEqual(r["found"], 1)                             # 大題裡的「1.」「2.」不是題號
+            self.assertEqual(r["tasks"]["N1"]["text"].splitlines(), ["1. 第一句", "2. 第二句"])
+            self.assertEqual(r["tasks"]["W1"]["img"], "115_W1.png")
+            self.assertEqual(r["tasks"]["W1"]["pages"], [1, 2])
+            self.assertNotIn("頁", r["tasks"]["W1"]["text"])
+            h = pymupdf.Pixmap(str(self.dir / "115_W1.png")).height * 535 / 1116
+            self.assertTrue(self.ink("115_W1.png", 60, 380, h - 30, h))     # 第二頁的圖切到下框
+
+    def test_part_title_is_not_kept(self):
+        self.assertTrue(ci.SECTION_LINE.match("第二題（占14 分）"))
+        self.assertFalse(ci.SECTION_LINE.match("第二題的答案"))
+
+    def test_light_grey_counts_and_pink_watermark_does_not(self):
+        """淺灰的地圖要算內容（學測 111 社會第 64 題的臺灣南端）；粉紅色的「試題本」浮水印不算。"""
+        def rows(*rgb):
+            return ci.ink_rows(bytes((255, 255, 255) * 4 + rgb + (255, 255, 255) * 3), 4, 2, 12)
+        self.assertEqual(rows(215, 215, 215), [1])
+        self.assertEqual(rows(250, 180, 200), [])
+        self.assertEqual(rows(248, 248, 248), [])
+
 
 class TrimSliversTest(unittest.TestCase):
     def test_bottom_fragment_of_next_item_is_cut(self):
@@ -23082,9 +23900,13 @@ class BuildMathTest(unittest.TestCase):
         labels = {f"115-{n:02d}": {"codes": ["N-10-1"]} for n in range(1, 10)}
         (self.root / "_labels").mkdir()
         (self.root / "_labels" / "gsat-數學A.json").write_text(json.dumps(labels, ensure_ascii=False), "utf-8")
+        (self.root / "_overrides.json").write_text(json.dumps({"gsat-數學A": {"115-09": {"max_score": 4, "score": 4}}}), "utf-8")
         self.build()
+        rub = json.loads((self.bank / "data" / "rubrics.json").read_text("utf-8"))
+        self.assertEqual(rub["115-09"]["scale"], "0-4")          # 配分人工改過：規準滿分跟著改
         code, out = run_bank("check", str(self.bank))
         self.assertEqual(code, 0, out)
+        self.assertNotIn("規準滿分", out)
         js = Path(self.tmp.name) / "s.json"
         code, out = run_bank("stats", str(self.bank), "--json", str(js))
         self.assertEqual(code, 0, out)
@@ -23150,6 +23972,10 @@ class EnglishTasksTest(unittest.TestCase):
             self.assertEqual(qs["115-N1"]["score"], 8)
             self.assertEqual(qs["115-W1"]["type"], "writing")
             self.assertEqual(qs["115-W1"]["max_score"], 20)
+            self.assertEqual(qs["115-W1"]["img"], "01_題目圖片/115/115_W1.png")          # 大題也有圖：作文的照片只看文字寫不出來
+            self.assertTrue((bank_dir / qs["115-W1"]["img"]).is_file())
+            self.assertEqual(qs["115-W1"]["text"], "說明：依提示寫一篇英文作文。")
+            self.assertTrue((bank_dir / qs["115-N1"]["img"]).is_file())
             rub = json.loads((bank_dir / "data" / "rubrics.json").read_text("utf-8"))
             self.assertIn("分項給分", rub["115-W1"]["guide_text"])
             self.assertIn("沒有答對率與鑑別度統計檔", " ".join(rep["warnings"]))
@@ -23223,6 +24049,19 @@ class EnglishBlankGroupsTest(unittest.TestCase):
             self.assertIn("每句四分", rub["115-N1"]["guide_text"])
             self.assertNotIn("share", rub["115-N1"]["guide_text"])               # 混合題答案不是中譯英的規準
             self.assertIn("分項給分", rub["115-W1"]["guide_text"])
+            self.assertNotIn("text", qs["115-03"])                                # 空格題切不出文字：由標記檔提供，或沿用題庫現有的
+            (root / "_labels").mkdir()
+            (root / "_labels" / "gsat-英文.json").write_text(json.dumps({"115-03": {"text": "Many people enjoy __3__ in the park."}}), encoding="utf-8")
+            qp = bank_dir / "data" / "questions_115.json"
+            old = json.loads(qp.read_text("utf-8"))
+            next(q for q in old if q["id"] == "115-04")["text"] = "some like to __4__ by the lake."
+            qp.write_text(json.dumps(old), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rep = ce.build(115, "英文", root, bank_dir)
+            qs = {q["id"]: q for q in json.loads(qp.read_text("utf-8"))}
+            self.assertIn("__3__", qs["115-03"]["text"])
+            self.assertIn("__4__", qs["115-04"]["text"])
+            self.assertIn("115-04 text", " ".join(rep["warnings"]))
             groups = json.loads((bank_dir / "data" / "groups_115.json").read_text("utf-8"))
             self.assertEqual([g["nums"][0] for g in groups], [3, 5, 7])
             self.assertTrue(all(g["stimulus_img"] for g in groups))
@@ -23246,6 +24085,15 @@ class GroupAndOptionRangeTest(unittest.TestCase):
         self.assertEqual(ce.option_count("(1) 甲 (2) 乙 (3) 丙 (4) 丁 (5) 戊"), 5)                          # 學測數學
 
 
+class TrimItemTextTest(unittest.TestCase):
+    def test_only_the_section_note_ends_the_text(self):
+        """「說明：第 1 題至…」是大題說明，後面不要；題目折行開頭的「說明。」「說明理由」不是（學測 113 國文第 21 題、115 自然第 54 題）。"""
+        self.assertEqual(ce.trim_item_text("題幹\n(A)甲\n說明：第 8 題至第 12 題，每題 5 分。\n殘字"), "題幹\n(A)甲")
+        self.assertEqual(ce.trim_item_text("題幹\n說明︰本部分共有 1 題組\n殘字"), "題幹")
+        for wrapped in ("說明。", "說明理由。（2 分）", "說明判斷依據"):
+            self.assertEqual(ce.trim_item_text(f"題幹請寫出並\n{wrapped}\n(A)甲"), f"題幹請寫出並\n{wrapped}\n(A)甲")
+
+
 class InlineScoreTest(unittest.TestCase):
     def test_content_numbers_are_not_scores(self):
         self.assertEqual(ce.inline_type("全班總分（總分為100 分），不及格（小於60 分）的人數")[1], None)
@@ -23266,6 +24114,14 @@ class InlineScoreTest(unittest.TestCase):
         self.assertEqual(ce.inline_type("（①占2分，10字以內；②占2\n分，10字以內）\n第二題（占8 分）")[1], 4.0)
         self.assertEqual(ce.inline_type("規則為何？（占2分，作答字數：20字以內）\n（（1）請抄錄文句，占2分）")[1], 4.0)
         self.assertEqual(ce.inline_type("特徵？（占4分）\n路徑是什麼？（「感官」與「大腦」各占2分，作答字數：各10字）")[1], 8.0)
+
+    def test_scores_reprinted_in_a_tick_box_sheet(self):
+        """勾選題的答案卷把題幹的配分拆成各格再印一次：不可以加兩次。"""
+        self.assertEqual(ce.inline_type("推論影響並說明理由。（4 分）（於答題卷作答）\n對食量的影響\n□ 抑制\n□ 吸引   （1 分）\n"
+                                        "（範例）\n□ 抑制\n（2 分）\n□ 吸引   （1 分）")[1], 4.0)
+        self.assertEqual(ce.inline_type("勾選連鎖關係（2 分），並說明依據。（30 字內，需配對才給分，3 分）\n連鎖關係（2 分）\n"
+                                        "說明（3 分，30 字內）\n□ 整合\n□ 分工")[1], 5.0)
+        self.assertEqual(ce.inline_type("勾選一項。（1 分）\n□ 甲\n□ 乙\n寫出兩個理由。（2 分）")[1], 3.0)   # 真的是兩小題：照加
 
 
 class GuideSplitTest(unittest.TestCase):
@@ -25258,6 +26114,43 @@ class ExportTest(unittest.TestCase):
     def ids(self, paper):
         return [x["source"][5:] for s in paper["sections"] for x in s["questions"]]
 
+    def test_picture_wording(self):
+        """指著圖說的才算；純文字題的 on the table、took a photo、代表、企圖不算。"""
+        yes = ("如圖(一)所示", "由圖一判斷", "右圖為某地的氣溫圖", "請依據下列兩張圖片的內容寫作", "請參考下列表情符號", "請閱讀下列圖文",
+               "如示意圖所示，小球滾下", "氣體分子的示意\n圖，何者正確", "甲圖與乙圖的差別", "表1是某班的成績", "表(三)為實驗結果", "由表一可知",
+               "如表所示", "照片中的建築", "小明拍攝此張照片時，他在哪裡", "根據漫畫，何者正確", "下方地圖中的甲地", "計畫興建圖(十三)中的水庫",
+               "Look at the picture. What is the boy doing?", "What is the man in the picture doing?", "According to the table, which is true?",
+               "Read the chart below.", "Figure 1 shows the result.", "Which of the following pictures shows it?", "From the charts, which is true?")
+        no = ("去圖書館看地圖集", "他企圖說服大家", "這代表一種新的想法", "下列何者代表的意義最接近", "她發表1篇文章，外表一致好評", "請畫出示意圖說明",
+              "請繪製統計圖", "他拍了很多照片", "下列何者最接近柏拉圖的想法", "如表現良好可以加分", "葉片上表皮的細胞", "請在答題卷表格中作答", "藍圖還沒有完成",
+              "他的手表1點就停了", "There is a cup on the table.", "She took a photo of her cat.", "Mom put the picture book on the table.",
+              "We need a map to find the hotel.", "The picture above the sofa is new.", "Please draw a picture of your family.", "Which picture book do you like?")
+        self.assertEqual([t for t in yes if not px.picture_mention(t)], [])
+        self.assertEqual([t for t in no if px.picture_mention(t)], [])
+
+    def test_writing_task_brings_its_picture(self):
+        """看圖作文：有圖就帶出去；文字提到圖、題庫卻沒有圖時，check 和匯出都要提醒。"""
+        img = self.bank / "01_題目圖片" / "115" / "115_W1.png"
+        rows = [{**q("115-08", "Bb-IV-2", "中", typ="writing", ans="見規準", rubric="r5"), "text": "提示：請依下列三張圖片寫一篇作文。"},
+                {**q("115-09", "Bb-IV-2", "中", typ="writing", ans="見規準", rubric="r5"), "text": "請以「圖書館的地圖」為題，寫出你的企圖心。"}]
+        self.write(self.bank, "questions_113.json", rows)
+        self.assertRegex(run("check", self.bank)[1], r"115-08：文字提到圖")
+        self.assertNotIn("115-09：文字提到圖", run("check", self.bank)[1])
+        code, out = run("export", self.bank, "--type", "writing", "--include-open", "--out", self.root / "w1")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, px.NO_PICTURE + r"：1 題（115-08）")
+        img.write_bytes(png())
+        rows[0]["img"] = "01_題目圖片/115/115_W1.png"
+        self.write(self.bank, "questions_113.json", rows)
+        self.assertNotIn("文字提到圖", run("check", self.bank)[1])
+        code, out = run("export", self.bank, "--type", "writing", "--include-open", "--out", self.root / "w2")
+        self.assertNotIn(px.NO_PICTURE, out)
+        paper = json.loads((self.root / "w2" / "paper.json").read_text(encoding="utf-8"))
+        got = next(x for x in paper["sections"][0]["questions"] if x["source"] == "bank:115-08")
+        self.assertTrue((self.root / "w2" / got["figure"]["path"]).is_file())
+        self.assertEqual(got["item_type"], "writing")
+        self.assertNotIn("選項", got["figure"]["alt"])
+
     def test_paper_shape_and_private(self):
         before = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.bank.rglob("*") if p.is_file()}
         paper, text = self.out()
@@ -25594,6 +26487,13 @@ class ParseTest(_Base):
             self.assertTrue(scope.is_perf(c), c)
         for c in ("Ba-IV-1", "N-7-1", "歷Ba-IV-1", "INa-Ⅳ-1"):
             self.assertFalse(scope.is_perf(c), c)
+
+    def test_gsat_math_subject_names(self):
+        """學測題庫的科目叫「數學A」「數學B」：以前不認得，帶題庫檢查時範圍整個沒有比。"""
+        for name in ("數學A", "數學B"):
+            self.assertEqual(scope.subject_alias(name), scope.subject_alias("數學"))
+        with self.assertRaises(scope.ScopeError):
+            scope.subject_alias("數學C")
 
     def test_unknown_field_and_subject(self):
         with self.assertRaises(scope.ScopeError):

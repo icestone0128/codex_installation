@@ -1165,8 +1165,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.12.3"
-  last-updated: "2026-12-28"
+  version: "0.12.9"
+  last-updated: "2026-12-29"
 ---
 
 # 程式動畫影片
@@ -1258,7 +1258,7 @@ metadata:
 
 2. **核心訊息與逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息，`planning/SHOTS.md` 每一鏡都寫「觀眾要懂」「正在發生的動作」和「怎麼帶到下一鏡」。不准有只換靜態圖的鏡頭。
 3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；要對拍時看它估的強拍（每小節第一拍）與 drop（能量突然拉高並維持的那一小節），大轉場放在 drop；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定）；使用者要現成、不是生成的曲子時改用 `media_kit.py music` 從 Openverse 找 CC0／CC BY 曲（`asset-music-library`，下載前先問），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
-4. **做動畫**：複製 `assets/starter/` 成 `project/`，所有動作、鏡頭、Canvas、字幕掛在同一條 seek 驅動的時間軸上。字幕只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。
+4. **做動畫**：複製 `assets/starter/` 成 `project/`（`project/` 已經在就不要再複製，會蓋掉做好的頁面），所有動作、鏡頭、Canvas、字幕掛在同一條 seek 驅動的時間軸上。字幕只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。
 5. **試片**：`make_pilot.py` 算 10–15 秒試片（有歌詞時延到第一句之後），跑 `check_render.py`，逐張看抽查畫面。
 
 ### 共同的收尾：審查、全片、交付
@@ -1300,7 +1300,7 @@ metadata:
 
 ## 檔案
 
-- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，擋哪些錯見 review-loop.md；剪接或燒字幕的片用 `--source <來源檔>`、直式用 `--portrait`；`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成 49 種音效，單一音效或 JSON cue sheet：點擊、彈出、whoosh、漸強與撞擊在 `scripts/sfx_engine/`，復古遊戲、警示、日常物品、鼓、卡通與影片強調、天氣在 `scripts/sfx_extra.py`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，擋哪些錯見 review-loop.md；剪接或燒字幕的片用 `--source <來源檔>`、直式用 `--portrait`；`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成 49 種音效，單一音效或 JSON cue sheet：點擊、彈出、whoosh、漸強與撞擊在 `scripts/sfx_engine/`，復古遊戲、警示、日常物品、鼓、卡通與影片強調、天氣在 `scripts/sfx_extra.py`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）、`keep_edits.py`（別的腳本共用：重跑前先留下手改過的檔，看到 `note: … kept …` 要告訴使用者；新增會寫檔的程式要登記在 `tests/write_sites.json`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
 - A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
 - B 模式：`audio_probe.py`（長度、靜音、能量段、拍點，以及強拍與 drop；`--print-beats` 直接產出 `--beats` 用的時間）、`lyrics_timeline.py`（歌詞或講稿對時間，字永遠用原稿）、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
@@ -4225,7 +4225,7 @@ python3 "$SKILL/explainer_build.py" sync-durations --project "$P"
 - `narrate_lines.py` 印出每句實際引擎並寫進 `assets/voice/raw/engines.json`；混到不同引擎時會警告，那就整組刪掉重產，全片只用一個聲音。
 - `voice_meta.py` 去頭尾靜音、用原稿子句加 ffmpeg 停頓偵測對時間，寫 `audio_meta.json`。印出「N spans, N clauses」數字相同最理想；不同時它照字數比例分配再貼齊子句開始之後最近的停頓，時間只往前走，像「對」這種很短的子句也至少有 0.2 秒。重跑時保留檔案裡原本的 `bgm`、`sfx` 與其他欄位，放好配樂或音效之後再重產旁白不會把它們清掉。全片第一個子句至少從 0.1 秒開始：字幕用 `tl.set` 切換高亮，排在 0 秒的切換在渲染裡不會發生（實測第一句整句沒高亮），`HF/references/captions.md` 也說字幕不要正好在 0 秒出現。
 - **字幕不用聽寫的時間**：上游現在的字幕做法是先轉錄、拿每個字的時間（`HF/references/captions.md`）；旁白原稿已知時，本 skill 仍用原稿子句加停頓，字幕不會出現簡體、錯字或阿拉伯數字。
-- **轉錄只當念錯初篩**：`voice_check.py` 把各句接成一個檔（每句後空 1 秒），經 `video-processing-automation/scripts/transcribe_preferred.py` 轉錄一次（Groq 優先，失敗或沒有上傳同意時用本機 WhisperX、再來 faster-whisper；`--local-only` 一律本機），不帶提示詞，再逐句和原稿比對（標點拿掉、數字照原稿的唸法換成國字）。比對率低於 0.85，或差異碰到數字、否定詞（不、沒、無、非、未、別、勿、否、莫）、英文名字的句子標 `LOOK`，結束碼 1：去聽那幾句，真的念錯就用 `fix_voice.py`（漏一個「不」整句比對率仍有 0.98，所以不能只看比對率）。共用路線一路退到 MacWhisper、只產生 SRT 時，它改拿 SRT 的每一條比對。結束碼 2 是檢查本身跑不了（沒有旁白檔、`SCRIPT.md` 格式不對、ffmpeg／ffprobe 讀不了、沒有任何轉錄結果），和「有句子要聽」分開。它印出實際引擎與 Groq 失敗原因，`DELIVERY.md` 照抄。聲調錯 ASR 聽不出來，仍要人耳。
+- **轉錄只當念錯初篩**：`voice_check.py` 把各句接成一個檔（每句後空 1 秒），經 `video-processing-automation/scripts/transcribe_preferred.py` 轉錄一次（Groq 優先，失敗或沒有上傳同意時用本機 WhisperX、再來 faster-whisper；`--local-only` 一律本機），不帶提示詞，再逐句和原稿比對（標點拿掉、數字照原稿的唸法換成國字）。比對率低於 0.85，或差異碰到數字、否定詞（不、沒、無、非、未、別、勿、否、莫）、英文名字的句子標 `LOOK`，結束碼 1：去聽那幾句，真的念錯就用 `fix_voice.py`（漏一個「不」整句比對率仍有 0.98，所以不能只看比對率）。共用路線一路退到 MacWhisper、只產生 SRT 時，它改拿 SRT 的每一條比對。結束碼 2 是檢查本身跑不了（沒有旁白檔、`SCRIPT.md` 格式不對、ffmpeg／ffprobe 讀不了、沒有任何轉錄結果），和「有句子要聽」分開。它印出實際引擎與 Groq 失敗原因，`DELIVERY.md` 照抄。重跑時，`checks/voice_check/` 裡手改過的 `narration.srt` 會先改名成 `narration.before-<時間>.srt`，不會被刪掉。聲調錯 ASR 聽不出來，仍要人耳。
 - `sync-durations` 把 `audio_meta.json` 的 `duration_s`（真實旁白長度加句後停頓 `--pad 0.7`、最後一句 `--last-pad 1.8`）寫成每格的 `- duration:`，沒有那一行就補上；不要手改。
 - 沒有旁白的片：`STORYBOARD.md` 寫 `music: none`、不寫 `SCRIPT.md`、沒有音效，就是無聲片；這時考慮改用 B 模式。
 
@@ -4260,7 +4260,7 @@ python3 "$SKILL/explainer_build.py" packets --project "$P"
 - 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896；髮絲線 880 是畫出來的線，不是第二個上限）、`## Video direction` 原文、內容色、共用素材（哪些部件不能變形、哪些線段可以延長）、相鄰格要接的幾何。它是 worker 唯一的工作契約（舊版另有官方 `_role.md`，已隨工作流退役），最後一節講定 A 模式自己的規則（自己預覽、id 寫法、0.5 秒主角、可讀檔案、字幕帶、回報），不要刪。
 - `theme.json` 在派工前就要寫好（至少三色、`source` 與 `font`）：worker 的單格預覽靠它套色。
 - 有 3D 格時，派工前由主控 Agent 把 `three.min.js` 放進 `$P/assets/lib/`（取得方式見 [threejs-frames.md](threejs-frames.md) 第 1 條）；worker 不能自己下載。少了它 `lint` 不會發現（只檢查 script 標籤有沒有寫），預覽會沒有 3D 畫面、console 報 `THREE` 未定義，所以派工前先確認：`test -f "$P/assets/lib/three.min.js"`。
-- 有數學格（`note` 寫 `math`）時，派工前由主控 Agent 把元件庫放進專案：`mkdir -p "$P/assets/lib" && cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math-kit.js" "$P/assets/lib/"`。少了它，該格預覽只剩背景與髮絲線，`preview_frames.py` 卻照樣成功結束、log 不報錯（2026-11-28 實測），所以派工前先確認：`test -f "$P/assets/lib/math-kit.js"`。
+- 有數學格（`note` 寫 `math`）時，派工前由主控 Agent 把元件庫放進專案：`python3 "$SKILL/keep_edits.py" copy "$SKILL/../assets/explainer/math-kit.js" "$P/assets/lib/math-kit.js"`（為這支片改過的那份會先留著）。少了它，該格預覽只剩背景與髮絲線，`preview_frames.py` 卻照樣成功結束、log 不報錯（2026-11-28 實測），所以派工前先確認：`test -f "$P/assets/lib/math-kit.js"`。
 - 每格的工作者依序讀：`_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。HyperFrames 本身的規則以 `HF/../SKILL.md`〈Contract〉與 `HF/references/format.md` 為準，A 模式的重點：
   - 整個檔案只有一個 `<template>…</template>`，GSAP 與 CustomEase 的 `<script>`（照派工範本那兩行，附 SRI）、所有 `<style>`、`<script>` 都在裡面。
   - 最外層用 `div#root`，屬性帶 `data-composition-id`（填 frame_id）與寬高的 `data-width`、`data-height`；根樣式**只透過 `#root` 選擇器**寫。
@@ -4347,7 +4347,7 @@ python3 "$SKILL/check_render.py" "$V/01_Final_Output/<影片名>.mp4" --loudness
 - render log 第一行是這次實際用的 HyperFrames 版本（`@latest` 在製作期間可能換版，驗收時一支片從 0.8.170 變成 0.8.188），`DELIVERY.md` 照 high 那份 log 寫。`-q high` 與上游的 `delivery` 是同一級。
 - **字型與 GSAP 要看畫面確認**：0.8 版的 log 會印 `Inlined CDN script`（GSAP）與 `Embedded local font file`，0.9.104 實測已經不印這兩行。現在改看抽查畫面：動畫有沒有動（`check_render.py` 的「畫面靜止」）、字形是不是源石黑體（放大一格看）。log 裡看到 HyperFrames 從 Google Fonts 抓 `EB Garamond`，是它替通用 `serif` 補的決定性字型，渲染時要連網，但不影響套色後的文字。
 - 有數學格時，high 渲染後再跑一次 `python3 "$SKILL/math_check.py" verify "$V/checks/math_check.json" --project "$P"`（字型瘦身不影響指紋，改過字或數字才會失敗）。
-- 響度不在 −14 ±1 LUFS 時：`python3 "$SKILL/voice_meta.py" --project "$P" --gain-db <目標減實測>`，每句加同樣的增益再過 limiter。它在量停頓之後才加增益，子句時間不變，不必重建字幕；重新渲染 high 再量一次。注意它會從 `assets/voice/raw/` 重做，**用過 `fix_voice.py` 的句子會被蓋回原錄音**：那種情況改成只對修過的檔案手動加增益，或修句之前先調好響度。
+- 響度不在 −14 ±1 LUFS 時：`python3 "$SKILL/voice_meta.py" --project "$P" --gain-db <目標減實測>`，每句加同樣的增益再過 limiter。它在量停頓之後才加增益，子句時間不變，不必重建字幕；重新渲染 high 再量一次。注意它會從 `assets/voice/raw/` 重做，**用過 `fix_voice.py` 的句子會換回原錄音**（修好的那一句留在 `assets/voice/NN.before-<時間>.wav`，子句時間留在 `audio_meta.before-<時間>.json`）：那種情況改成只對修過的檔案手動加增益，或修句之前先調好響度。
 - 實測速度：Apple Silicon 8 GB、`--workers 1`：17 秒、3 格的片 draft 約 24 秒、high 約 26 秒；51 秒、6 格的片 draft 1 分 12 秒、high 1 分 20 秒。2026-11-29 新流程的 12.1 秒、2 格測試片在本機 draft 4.9 秒算完（auto 開 8 個瀏覽器）。
 - `check_render.py` 的「畫面靜止」：只有小元素在動（例如幾顆 8 px 的點飛出）時，它會改列在 `small_motion_intervals`（INFO，附中間時間點的抽查畫面），不算警告；看一下那張抽查畫面確認真的在動就好。
 
@@ -4359,10 +4359,23 @@ python3 "$SKILL/check_render.py" "$V/01_Final_Output/<影片名>.mp4" --loudness
 | 某個字唸錯 | `fix_voice.py`（見 [narration.md](narration.md)）→ `build` → `subset_fonts.py` |
 | 某一格的畫面 | 重寫那格 → `unify_frames.py` → `build` |
 | 三色或字型 | 改 `theme.json` → `build` → `hf lint`、`hf check`（換字型後字寬會變，可能溢出或重疊） → `subset_fonts.py` |
-| 套色後才發現某格或字幕有小錯 | 改 `.hyperframes/pre-theme/` 裡的同名檔（不要改套色後的檔） → `build` → `hf lint`、`hf check` → `subset_fonts.py` |
+| 套色後才發現某格有小錯 | 改 `.hyperframes/pre-theme/compositions/frames/` 裡的同名檔（不要改套色後的檔） → `build` → `hf lint`、`hf check` → `subset_fonts.py` |
+| 字幕有小錯 | 字：改 `SCRIPT.md` 那一句與 `audio_meta.json` 裡那個子句的 `text`；樣式：改 `.hyperframes/caption-skin.html` → `build` → `hf lint`、`hf check` → `subset_fonts.py`。`captions.html` 每次 `build` 都重做，改它或它在 `pre-theme/` 的原檔都留不住 |
 | 轉場種類或秒數 | 改 `STORYBOARD.md` 的 `transition_in` → `build` |
 | 照片或 AI 影片 | `treat_images.py` → `build` → `hf lint`、`hf check` → `subset_fonts.py` |
 | 有數學的格（字、數字、圖形） | 照上面該改的那一列重跑 → 重算 draft、重看那幾鏡 → 更新 `math_check.json` → `math_check.py stamp` → `verify` |
+
+**手改過的檔，重跑會怎樣**
+
+- **改過的、別人放的、捷徑、設成唯讀的，都先留一份**，並印一行 `note:` 和檔案大小（要告訴使用者）；和腳本上次做的一模一樣才直接換新。紀錄是資料夾裡的 `.generated.json`，刪掉只會多留一份。留在哪裡：
+  - 一般檔（SRT、轉錄稿、`timeline.json`、`audio_meta.json`、`NN.wav`、`frame.md`、圖、聲音、成片）：旁邊的 `<檔名>.before-<時間>`。
+  - `index.html`、`captions.html`、`compositions/frames/` 的格、專案根目錄的 `timeline.js`：`.hyperframes/kept/<時間>/`，放在旁邊會被當成影片的一部分，`hf lint` 會停。
+  - contact sheet、截圖、`check_render.py` 的圖與報告：`_prev/<時間>/`。
+  - 只改一部分的檔（格、`STORYBOARD.md`、`audio_meta.json`…）是捷徑或唯讀時，原來的移開留著（捷徑仍指到原檔，那個檔不會被寫到），改好的內容寫成新檔放回原位。`unify_frames.py` 第一次補字型、改髮絲線會改到你寫的樣式，所以那一格也先留一份。
+- **留了也不會用到**：`index.html`、`captions.html`、套過色的格、`caption_groups.json`、工作包每次重做，`STORYBOARD.md` 裡 `shots.json` 管的那幾行整組換新（手寫的先存 `STORYBOARD.before-<時間>.md`），`duration` 由旁白決定：`sync-durations` 換掉手改的秒數時會印一行 `note:` 寫出原來的值，想多停一下就調 `voice_meta.py --pad`／`--last-pad`。要改就改它們的來源。
+- **暫存、不用留也不會留**：`assets/voice/fix/work/` 是 `fix_voice.py` 試聽與套用時的中間音檔，每次覆寫；自己的檔不要放進去。
+- `theme.py --restore` 不碰還沒套色的格（那是剛重寫、比原檔新的）。
+- `hf render -o` 指到有東西的資料夾（`png-sequence`、`hls`）會停下：CLI 會先把那個資料夾整個清空。`hf snapshot -o` 清掉的舊截圖留在 `_prev/`。
 
 ## 12. 交付
 
@@ -4499,7 +4512,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/math-visuals.md" <<'
 
 ### 接上元件庫
 
-1. **主控 Agent**：派工前把元件庫放進專案，和 `three.min.js` 一樣：`mkdir -p "$P/assets/lib" && cp "<skill>/assets/explainer/math-kit.js" "$P/assets/lib/"`。用到元件庫的格在 `shots.json` 的 `note` 寫 `math`，`_dispatch_context.md` 的〈Math frames〉一節會叫那格的 worker 讀本檔與範本。
+1. **主控 Agent**：派工前把元件庫放進專案，和 `three.min.js` 一樣：`python3 "<skill>/scripts/keep_edits.py" copy "<skill>/assets/explainer/math-kit.js" "$P/assets/lib/math-kit.js"`。用到元件庫的格在 `shots.json` 的 `note` 寫 `math`，`_dispatch_context.md` 的〈Math frames〉一節會叫那格的 worker 讀本檔與範本。
 2. **worker**：把範本複製成自己的 `compositions/frames/NN-名稱.html`，把 `FRAME_ID` 全部換成自己的 composition id，填 `C`（子句開始時間）、`DUR` 與背景 clip 的 `data-duration`，改寫 `scene` 那段。
 3. **一定要留著**：範本 `<template>` 裡、在兩個 GSAP 標籤之後的 `<script src="assets/lib/math-kit.js">`；`#root` 裡空的 `<div id="FRAME_ID-math">`；寫在框架檔裡的 `PAL`（`frame.md` 的 ink、ink-soft、paper 色碼字串，`theme.py` 只換框架檔裡的顏色，不會去換元件庫）。
 
@@ -4667,7 +4680,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 
    `run` 不論走哪條 runner，送出前（連只估價也一樣）都先做同一套提示詞檢查：spec 現在產生的提示詞和 `prompt.meta.json` 記的不同（改了 spec 卻忘了重跑 `prompt`；只改 seed、size 這類不影響提示詞的欄位不算），或沒有紀錄而 `prompt.txt` 又和 spec 現在會產生的不同，那一段不估價也不生成、印 `[fail]`、算進結束碼（`h3local` 加 `--yes` 時直接停下，不加時也不估時間）；判斷只看內容雜湊，不看檔案時間（複製或同步專案會改時間）。雲端只收整數秒、不收 seed（每次都是隨機結果）：spec 的秒數無條件進位（4.4 秒送 5 秒），提示詞的切換時間照 spec 自己的秒數核對（進位只用來決定送幾秒）；短於 4 秒或長於 15 秒直接擋下，訊息會請你拆成兩個 spec 或改用本機 runner。雲端估價寫在暫存資料夾（`minimax_h3.py` 估價時也會重寫輸出資料夾的 `prompt.txt`），專案裡的提示詞估價前後一個位元組都不變；估價沒有走到「等你確認」（結束碼 3），讀不到報價，或報價超過 `--max-usd`（那樣加 `--yes` 也會停下不送），都算失敗，不會叫你加 `--yes`。估價成功時在那一段的資料夾寫 `estimate.json`（送出的秒數、報價、`prompt.txt` 的雜湊）；加 `--yes` 時先在暫存資料夾重新估一次，三項有任何一項和 `estimate.json` 不同（例如估價後改了 spec 秒數或提示詞），或根本沒有估價紀錄，就不送、印 `[fail]`，請你重新估價、把新價格給使用者看；送出前把 `estimate.json` 移到 `_prev/<時間>/`，所以每一次付費送出都要先有一次對應的估價（送出失敗、沒扣款時也要重估）。加 `--yes` 送出後任務還在跑（`minimax_h3.py` 回 5，已扣款）時印出 task_id 與 `status <task_id> --download --out <資料夾>` 指令；之後那個資料夾的 `meta.json` 有 task_id 時（資料夾裡有沒有舊的 `clip.mp4` 都一樣）：任務沒有狀態、還沒結束，或標成功卻還沒下載（沒有 `output`），`run` 就不再送同一段，先查狀態把片子下載回來；已經下載過（有 `output`）、後來因為不合格刪掉 `clip.mp4` 的，`run` 把舊的 `meta.json` 移到 `_prev/<時間>/` 後照常估價或送出；任務標失敗或取消的也照常送。`minimax_h3.py` 送出前會先在 `meta.json` 記 `"status": "submitting"`；送出後沒等到回應（逾時、連線中斷、HTTP 5xx、回應裡沒有 task_id 等）時改記 `"status": "submit-unknown"` 並回 7（回 5 只表示任務還在跑）：MiniMax 那邊可能已經建立任務並扣款，所以 `run` 之後不論估價或 `--yes` 都擋下那一段（留著 `submitting` 的，也就是送出途中被中斷的，同樣擋下），要人先到 MiniMax 後台的任務清單查（或等幾分鐘）：有任務就用 `status <task_id> --download --out <資料夾>` 取回（片子取回或任務失敗、取消時才清掉標記）；確定沒有任務，才把 `meta.json` 移到別處再估價。`meta.json` 讀不出來（寫到一半、沒有權限）時同樣擋下，因為看不出送過沒有；改用別的 runner 重做同一段時，這種還沒確定的 `meta.json` 會留在原位，不跟舊片移走（自己寫的 runner 不要寫 `meta.json` 這個檔名，那是雲端任務的收費紀錄）。任務超過 7 天、MiniMax 查不到時片子拿不回來了，把 `meta.json` 移到 `_prev/` 後重新估價。`minimax_h3.py` 在送出前就停下（沒有金鑰、結束碼 2、4、6，`meta.json` 沒被動過）時，`estimate.json` 與 `--force-clip` 移走的舊片都放回原位，修好後直接 `--yes`，不必重估。有任何一段失敗、被擋下或還在跑，`run` 以 1 結束。
 
-   每一段由 `run` 生成成功時，同一個資料夾另寫 `clip.meta.json`，記下這段片是用哪一份 `prompt.txt`（雜湊，在開始生成前就算好，生成途中改了檔也不算）做的。之後提示詞變了（重跑 `prompt` 或手改），`run` 遇到已經有片的那一段會印 `WARN`、照舊跳過，`check` 也會列出；要重做就加 `--force-clip`（只給 `run`），只重做紀錄不符的那幾段，舊片連同紀錄（`clip.meta.json`、雲端的 `meta.json`、Mac 本機的 `h3_meta.json`、ComfyUI 參考 runner 的 `comfy_meta.json`）先移到 `_prev/<時間>/` 再生成（雲端沒加 `--yes` 時只估價、舊片不動）。用 `status --download` 取回的片，看 `meta.json` 記的提示詞與影片雜湊來判斷；手動放的、沒有紀錄的分不出來，不會被警告。
+   每一段由 `run` 生成成功時，同一個資料夾另寫 `clip.meta.json`，記下這段片是用哪一份 `prompt.txt`（雜湊，在開始生成前就算好，生成途中改了檔也不算）做的。之後提示詞變了（重跑 `prompt` 或手改），`run` 遇到已經有片的那一段會印 `WARN`、照舊跳過，`check` 也會列出；要重做就加 `--force-clip`（只給 `run`），只重做紀錄不符的那幾段：舊片一律改名成旁邊的 `clip.before-<時間>.mp4` 並印出大小（可能是花錢做的，不管有沒有改過都留，不要的由使用者自己刪），紀錄（`clip.meta.json`、雲端的 `meta.json`、Mac 本機的 `h3_meta.json`、ComfyUI 參考 runner 的 `comfy_meta.json`）先移到 `_prev/<時間>/` 再生成（雲端沒加 `--yes` 時只估價、舊片不動）。用 `status --download` 取回的片，看 `meta.json` 記的提示詞與影片雜湊來判斷；手動放的、沒有紀錄的分不出來，不會被警告。
 
    `ai_video.py run` 的 runner 規格（自己寫 runner 時照這個）：`video_config.json` 的 `runner` 是一串指令，四個代號會被換掉——`{spec}`（spec JSON；`seed`、`size`、`duration`、`draft` 等欄位由 runner 自己讀）、`{out}`（這段影片的資料夾）、`{prompt}`（已組好的官方六段提示詞 `{out}/prompt.txt`）、`{first_frame}`（首幀的絕對路徑，沒有首幀時是空字串）。runner 要把結果存成 `{out}/clip.mp4`（H.264；放進片子時會靜音）並以 0 結束，log 會寫到 `{out}/gen.log`。以非 0 結束卻留下 `clip.mp4` 的，那段片不算數：改名成 `clip.failed-<時間>.mp4` 留著（不刪），那一段算失敗、`run` 以 1 結束；Mac 本機 `h3local` 也照這個規則。
 5. **檢查**：`$PY "$SKILL/ai_video.py" check --project "$P"`，每段抽 8 格拼成 `check-1.png`（上一次的 `check-*.png` 一律先移到 `_prev/<時間>/`，缺片或讀不了的片也一樣；缺片、讀不了的片或拼圖失敗都以 1 結束，拼圖失敗時照 `sheet.py` 自己的訊息說原因；找不到 ffprobe 時一開始就停下），**每一張都要親眼看**：
@@ -4918,7 +4931,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
 - 其他每一行就是畫面上的一個字幕單位。一句太長時只能拆成兩行，不改字；標點、空白、英文大小寫都照抄。
 - 聽不清楚的字不猜，以原稿為準；原稿本身有疑問就列進交付說明的「待確認」，不自己改。
 - 歌裡重複唱、但原稿只寫一次的句子（例如尾奏把最後兩句再唱一遍），不補字幕。把它列進「待確認」，畫面可以用動作呼應。
-- 音檔複製成 `project/audio/track.<原副檔名>`，位元組不變（只改檔名，避開中文檔名在各工具間的編碼問題）。不轉檔、不改速、不移調、不剪前奏或結尾。
+- 音檔用 `keep_edits.py copy` 放成 `project/audio/track.<原副檔名>`，位元組不變（只改檔名，避開中文檔名在各工具間的編碼問題）。不轉檔、不改速、不移調、不剪前奏或結尾。
 
 ## 2. 聽寫：主要結果＋第二意見＋補洞
 
@@ -5003,7 +5016,7 @@ $LT "$SKILL/lyrics_timeline.py" js  "$V/planning/timeline.json" --out "$V/projec
 $LT "$SKILL/lyrics_timeline.py" srt "$V/planning/timeline.json" --out "$V/01_Final_Output/<影片名>.srt"
 ```
 
-- 畫面上的字幕與 SRT 都來自同一份 `timeline.json`，所以兩者一定一致。改時間只改 JSON，再重新輸出兩個檔。
+- 畫面上的字幕與 SRT 都來自同一份 `timeline.json`，所以兩者一定一致。改時間用 `set`，再重新輸出兩個檔；直接在 JSON 打的時間沒有標成 `manual`，下次 `align` 會重算（改過的那份先留成 `timeline.before-<時間>.json`）。手改過的 SRT 或 `timeline.js` 重新輸出時、已對好時間的 `timeline.json` 再跑一次 `init` 時，舊的也一樣先改名留著；starter 帶來的空白 `timeline.js` 沒改過，第一次輸出直接換掉。
 - `--max-width` 是每行最多幾個全形字（預設 16，配 60px 字級、1920 寬剛好）。改字級時一起調整，`check` 與輸出要用同一個值。
 
 ## 5. 畫面怎麼跟著歌走
@@ -5091,13 +5104,13 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
    ```
 
    它把每個候選的關鍵片段串成 `assets/voice/fix/audition_lineNN.wav`，第 n 個候選前面嗶 n 聲（終端機會印出對照）。請使用者用耳朵選。
-3. 套用：`python3 "$SKILL/fix_voice.py" --project "$P" apply --line N --take NN_X`。它把選中的整句**等比伸縮回原本的長度**（通常只差 ±5%，聽不出來），音量對齊原句，重算那一句的字幕時間，原檔備份成 `assets/voice/fix/NN.before-fix.wav`。每一格的長度不變。
+3. 套用：`python3 "$SKILL/fix_voice.py" --project "$P" apply --line N --take NN_X`。它把選中的整句**等比伸縮回原本的長度**（通常只差 ±5%，聽不出來），音量對齊原句，重算那一句的字幕時間，原檔備份成 `assets/voice/fix/NN.before-fix.wav`。每一格的長度不變。`assets/voice/fix/work/` 只是中間暫存，每次覆寫，不要放自己的檔。
 4. 接著 `explainer_build.py build`（字幕 → 組裝 → `theme.py` → 轉場 → `place_media.py`）→ `subset_fonts.py` → 重新輸出（[explainer-workflow.md](explainer-workflow.md) §11）。
 5. 套用之後跑 `python3 "$SKILL/voice_check.py" --project "$P"`（共用 STT：Groq 優先，失敗改本機 WhisperX、再來 faster-whisper；機密加 `--local-only`），它**不帶提示詞**把每一句聽寫一次、和原稿比對有沒有漏字或重複；伸縮回原長度時字可能被吃掉。自主模式沒有人聽，這一步就是驗收；有人在時再請人聽一次。
 
 - **重錄的句子整句對時間，別再依停頓切成子句**：新錄音的停頓落點和舊的不同，照舊切點切會切在字的中間，聽起來會少字或多唸一次（上游實測過）。
 - ASR 只能篩掉明顯錯的；聲調對不對，ASR 聽不出來，要人耳。
-- 修過句子之後**不要再跑 `voice_meta.py`**：它會從 `raw/` 重做，把修好的句子蓋回原錄音。需要調響度時，先調好再修句。
+- 修過句子之後**不要再跑 `voice_meta.py`**：它會從 `raw/` 重做，那一句又變回原錄音。真的重跑了，修好的那一句在 `assets/voice/NN.before-<時間>.wav`、它的子句時間在 `audio_meta.before-<時間>.json`：WAV 改回原名，再把 JSON 裡那一格的 `words` 貼回 `audio_meta.json`。需要調響度時，先調好再修句。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_NARRATION_MD_DB05BD5B9C
 
 # code-animation-video/references/pitfalls.md
@@ -5126,6 +5139,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 - **斷網時渲染會「成功」但字型與 GSAP 是錯的**：Google Fonts 失敗只出 `no_faces` 警告、改用別的字型；GSAP CDN 下載失敗也只是警告。驗收時剛好音訊混音卡住才擋下整個輸出，否則會交出一支字型錯誤的片，而 `check_render.py` 抓不到字型。渲染時把輸出存成 log（`2>&1 | tee renders/render.log`）。0.8 版算完要確認 log 裡有 `Fetched` 字型與 `Inlined CDN script` 兩行；0.9.104 實測（2026-11-29）已經不印 `Inlined CDN script` 與本機字型內嵌訊息（A 模式測試片的 log 只剩替通用 `serif` 抓的 `Fetched … EB Garamond`；B 模式從 Google Fonts 載入的字型是否仍各有一行沒重新實測），所以改看抽查畫面：動畫在動、字形放大看是對的字型，不對就重算。
 - **`hyperframes check --at-transitions` 很慢**：193 秒的片要 7 分鐘以上，而且會開 Chrome，不能和渲染同時跑。修改期間用 `lint` 加 `preview_frames.py`；算試片前、算 high 前各跑一次完整的 `check`。
 - **速度參考（低記憶體模式，8GB 以下自動啟用）**：12 秒片約 25–55 秒，30 秒片 standard 約 70 秒，片長變長大約等比例增加。
+- **`render -o <資料夾>` 會先把資料夾整個清空**：`--format png-sequence`、`hls` 輸出到資料夾時，CLI 連裡面的子資料夾都刪（2026-12-28 在 0.10.80 實測）。`hf_cli.py` 遇到有東西的資料夾就停，換一個新資料夾。`snapshot -o` 不加 `--keep` 也會刪掉名字像截圖的檔，`hf_cli.py` 與 `preview_frames.py` 先留到 `_prev/`。
 
 ## 時間軸與畫面
 
@@ -5232,7 +5246,9 @@ $V/                         四格專案放 100_Todo/projects/<影片名>/
     └── DELIVERY.md
 ```
 
-`ASSETS.md` 放在根目錄，因為它和 MP4 一樣是交付物；`SHOTS.md` 交付時另外複製一份到 `01_Final_Output/`。
+`ASSETS.md` 放在根目錄，因為它和 MP4 一樣是交付物；`SHOTS.md` 交付時另外放一份到 `01_Final_Output/`：`python3 "$SKILL/scripts/keep_edits.py" copy "$V/planning/SHOTS.md" "$V/01_Final_Output/SHOTS.md" --book "$V/planning"`。
+
+**複製、搬移、改寫檔案不用 `cp`、`mv`**：用 `scripts/keep_edits.py copy <檔> <新位置>`、`move`；自己要改寫已經在的檔（`SCRIPT.md`、`DELIVERY.md`…）先 `keep <檔>`。人改過的、不是腳本做的舊檔會先留成 `<檔名>.before-<時間>` 並印 `note:`（要告訴使用者），沒改過的直接換；放進 `01_Final_Output/` 時加 `--book "$V/planning"`，紀錄檔就不進交付資料夾。
 
 ## 2. 環境檢查（只讀）
 
@@ -5307,7 +5323,7 @@ python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evalua
 有歌曲或旁白：
 
 ```bash
-cp "$V/00_Source_Media/<歌>.mp3" "$V/project/audio/track.mp3"   # 位元組相同，只改成英文檔名
+python3 "$SKILL/scripts/keep_edits.py" copy "$V/00_Source_Media/<歌>.mp3" "$V/project/audio/track.mp3"   # 位元組相同，只改成英文檔名
 python3 "$SKILL/scripts/audio_probe.py" "$V/project/audio/track.mp3" --out "$V/planning/audio_probe.json"
 ```
 
@@ -5418,7 +5434,7 @@ python3 "$SKILL/scripts/check_render.py" "$V/renders/pilot.mp4" --out-dir "$V/ch
 - 風格是不是 BRIEF 寫的方向；中文字有沒有變成豆腐方塊或錯字。字型要裁切放大一格看，縮圖上楷體和黑體分不出來：
 
 ```bash
-ffmpeg -v error -y -ss 3 -i "$V/renders/pilot.mp4" -frames:v 1 -vf "crop=1200:260:360:800" "$V/checks/pilot/caption_zoom.png"
+ffmpeg -v error -n -ss 3 -i "$V/renders/pilot.mp4" -frames:v 1 -vf "crop=1200:260:360:800" "$V/checks/pilot/caption_zoom_$(date +%H%M%S).png"   # 每次一個新檔名，畫過記號的不會被蓋掉
 ```
 - 相鄰兩張抽查畫面是否明顯不同，也就是畫面真的在動。
 - 字幕出現的時間是否跟 `timeline.json` 一致。
@@ -5534,8 +5550,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
 4. **逐張看**：用看圖工具打開每一張 sheet，對照下面的檢查表與踩坑紀錄（A：[explainer-lessons.md](explainer-lessons.md)；兩種模式：[pitfalls.md](pitfalls.md)）。
 5. **可疑的地方放大**：
    - 掃一段轉場：`sheet.py --video … --from 3 --to 5 --every 0.2 --name scrub`
+     （同名重跑只換掉自己上次做的那幾張；你畫過記號或自己放進去的同名圖移到 `_prev/<時間>/`）
    - 鎖定某幾個時間點：`sheet.py --video … --at 3.7,3.75,3.8 --name exact`
-   - 單格要看全解析度，或裁一塊放大：`ffmpeg -v error -y -ss <秒> -i <draft.mp4> -frames:v 1 -vf "crop=寬:高:x:y" <檔名>.png`
+   - 單格要看全解析度，或裁一塊放大：`ffmpeg -v error -n -ss <秒> -i <draft.mp4> -frames:v 1 -vf "crop=寬:高:x:y" <檔名>.png`（`-n` 不蓋已有的檔，重看時換一個檔名）
 6. **數學（畫面有算式、數字推導、幾何圖或函數圖時，必過）**：用這一版 draft 的截圖逐鏡填 `math_check.json`，`stamp` 後 `verify` 要 `RESULT PASS`。做法與五個欄位在 [math-visuals.md](math-visuals.md)〈交片前的數學檢查〉。
 7. **修正後回到第 0 步**。完整跑一輪都沒有發現問題，才停。
 8. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，有數學時再跑一次 `math_check.py verify`，再做聲音檢查。有音軌時 `check_render.py` 會一起畫 `waveform.png`：整條聲音、每秒一條淡格線，`--transitions` 與 `--beats` 的每個時間點各一條橘線。片中有音效或配樂時**必看**（只有旁白時選看）：`--beats` 給「聲音應該落在這裡」的時間（音效的 `data-start`、`synth_score.py` 的 `--hits`／`--whoosh`、`track.json` 或 `audio_probe.json` 的拍點與小節），打開圖確認每個尖峰落在橘線上或線後一點點；尖峰落在兩線之間，多半是手打的秒數或沒重產的舊音檔。順便看配樂在旁白段落有沒有退到旁白下面。
@@ -5814,7 +5831,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/threejs-frames.md" <
    ```bash
    npm pack three@0.149.0          # r149，相容上限，理由見下一句
    tar xzf three-0.149.0.tgz
-   mkdir -p "$P/assets/lib" && cp package/build/three.min.js "$P/assets/lib/"
+   python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/keep_edits.py" copy package/build/three.min.js "$P/assets/lib/three.min.js"
    shasum -a 256 "$P/assets/lib/three.min.js"   # 抄進 ASSETS.md，和字型一樣
    ```
 
@@ -5915,8 +5932,8 @@ run `prompt` again), stops that clip. `prompt` prints the same check and leaves 
 alone (--force rewrites it, --keep-edits keeps it for the current spec; a rewritten file goes to _prev/).
 `run` exits 1 when any clip failed, was stopped or is not here yet. Each clip made by `run` gets
 <out>/clip.meta.json with the hash of the prompt it was made from; `run` and `check` warn about a clip made
-from another prompt than prompt.txt now, and `run --force-clip` makes only those again (the old clip goes to
-_prev/<time>/).
+from another prompt than prompt.txt now, and `run --force-clip` makes only those again (the old clip always
+stays as clip.before-<time>.mp4 beside the new one).
 
 Adapted from mathruffian-dot/claude-motion-explainer-video (MIT; cloud and local Mac runners added, check
 uses the sibling sheet.py, the prompt check runs for every runner); see references/third-party-licenses.md.
@@ -5937,6 +5954,9 @@ import tempfile
 import time
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 SECTIONS = ["subject_definitions", "summary", "retention_analysis", "detailed_description",
             "overall_soundscape", "non_diegetic_music"]
@@ -5995,7 +6015,7 @@ def build_prompt(spec):
 def specs(project, only):
     """The shot specs to work on; stops when there are none or a --only name matches no spec (it used to do nothing)."""
     d = project / "assets" / "videos" / "gen" / "specs"
-    found = sorted(d.glob("*.json")) if d.is_dir() else []
+    found = ke.material(d.glob("*.json"), project) if d.is_dir() else []
     if not found:
         sys.exit(f"STOP: no shot specs in {d} (check --project; a spec is assets/videos/gen/specs/<name>.json)")
     names = {p.stem for p in found}
@@ -6138,13 +6158,13 @@ def clip_stale(out):
 UNKNOWN_CLIP = ("clip.mp4 is not the one its record was written for (edited afterwards, or fetched later), so nothing shows whether "
                 "it still fits prompt.txt: look at it, and delete clip.mp4 if it is to be made again")
 STALE_CLIP = ("clip.mp4 was made from another prompt than prompt.txt has now (clip.meta.json): "
-              "`run --force-clip` makes it again (the old clip goes to _prev/)")
+              "`run --force-clip` makes it again (the old clip stays as clip.before-<time>.mp4)")
 
 
 def keep_clip(name, out, force_clip):
     """True when <out>/clip.mp4 is there and stays, so the runner skips it (with a warning when it was made from
     another prompt). False when there is no clip, or --force-clip and the clip is from another prompt: the
-    runner moves it to _prev/ with remake() just before it generates, so a stopped run keeps the clip."""
+    runner renames it with remake() just before it generates, so a stopped run keeps the clip."""
     if not (out / "clip.mp4").exists():
         return False
     stale = clip_stale(out)
@@ -6168,9 +6188,9 @@ def keep_clip(name, out, force_clip):
 
 
 def remake(name, out):
-    """Move the clip being made again, with its records (clip.meta.json, the cloud's meta.json, h3local's
-    h3_meta.json, h3_runner.py's comfy_meta.json), to _prev/<time>/ right before generating; returns [(where it went, where it was)] for
-    put_back(). A meta.json of a cloud send that is not settled stays: another runner making the clip must not hide
+    """Right before generating, whatever the runner: the clip being made again is renamed clip.before-<time>.mp4 beside it, changed
+    since or not (it may have been paid for), and its records (clip.meta.json, the cloud's meta.json, h3local's h3_meta.json,
+    h3_runner.py's comfy_meta.json) go to _prev/<time>/; returns [(where it went, where it was)] for put_back(). A meta.json of a cloud send that is not settled stays: another runner making the clip must not hide
     a task that may be paid for (2026-12-26)."""
     clip = out / "clip.mp4"
     if not clip.exists():
@@ -6180,10 +6200,12 @@ def remake(name, out):
         print(f"  {name}: meta.json stays where it is: a cloud task may still be open (see `run --runner minimax-cloud`)")
     else:
         records.insert(1, out / "meta.json")
-    present = [clip] + [f for f in records if f.exists()]
-    moved = shelve(*present)
-    print(f"  {name}: the old clip is now {moved}")
-    return [(moved.parent / f.name, f) for f in present]
+    kept = ke.spare_name(clip)
+    clip.rename(kept)
+    present = [f for f in records if f.exists()]
+    shelf = shelve(*present).parent if present else None
+    print(f"  {name}: the old clip is now {kept}" + ("" if kept.is_symlink() else f" ({ke.size(kept)})") + (f", its records are in {shelf}" if shelf else ""))
+    return [(kept, clip)] + [(shelf / f.name, f) for f in present]
 
 
 def put_back(moved):
@@ -6855,7 +6877,7 @@ def main():
     ap.add_argument("--max-usd", type=float, default=2.0, help="run --runner minimax-cloud: cap per clip")
     ap.add_argument("--force-clip", action="store_true",
                     help="run: make again the clips whose clip.meta.json records another prompt than prompt.txt now "
-                         "(the old clip goes to _prev/<time>/); other clips are still skipped")
+                         "(the old clip stays as clip.before-<time>.mp4); other clips are still skipped")
     edits = ap.add_mutually_exclusive_group()
     edits.add_argument("--force", action="store_true",
                        help="prompt: also rewrite a prompt.txt edited by hand (the old one goes to _prev/<time>/)")
@@ -6910,7 +6932,8 @@ Frames are found with the same reader as explainer_build.py (`## Frame N — tit
 higher, so a `## Notes` after the last frame stays untouched). On every run the lines this script owns
 are replaced: device, motion, focal, roles, sfx, blueprint, rules, the Shot note and the Scene lines.
 `reads` and `sound` are storyboard keys (see the storyboard-format reference of the shared skill):
-a hand-written one is kept unless shots.json gives that frame its own value.
+a hand-written one is kept unless shots.json gives that frame its own value. When lines about to be replaced are not the
+ones this script wrote last time, the whole storyboard is first copied to STORYBOARD.before-<time>.md.
   python3 apply_shots.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
@@ -6924,6 +6947,7 @@ sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or acce
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from explainer_build import META, parse_storyboard  # noqa: E402  one storyboard reader for the whole skill
+import keep_edits as ke  # noqa: E402
 
 KEYS = ("device", "motion", "focal", "roles", "reads", "sound", "sfx", "blueprint", "rules")
 OWNED = {"device", "motion", "focal", "roles", "sfx", "blueprint", "rules"}
@@ -6953,6 +6977,12 @@ def scene_lines(n, spec, voice):
         t1 = words[scenes[k + 1][0]]["start"] if k + 1 < len(scenes) else dur
         out.append(f"Scene {k + 1} ({t0:.1f}–{t1:.1f}s) [VO: 「{words[i]['text']}」]: {text}")
     return out
+
+
+def owned(section, spec):
+    """The lines of a frame that this script is about to replace."""
+    keys = OWNED | {k for k in SHARED if spec.get(k)}
+    return [line.strip() for line in section if OURS.match(line) or (m := META.match(line)) and m.group(1).lower() in keys]
 
 
 def rewrite(section, spec, scenes):
@@ -6997,10 +7027,21 @@ def main():
         if n not in voices:
             stop(f"audio_meta.json has no narration for frame {n}; run voice_meta.py")
         jobs.append((by_number[n], spec, scene_lines(n, spec, voices[n])))
+    known, made, edited = ke.recorded(project), {}, []
     for frame, spec, scenes in sorted(jobs, key=lambda j: j[0]["first"], reverse=True):  # bottom-up keeps indexes
         lo, hi = frame["first"] + 1, frame["last"] + 1
-        lines[lo:hi] = rewrite(lines[lo:hi], spec, scenes)
-    sb_path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+        before, key = owned(lines[lo:hi], spec), f"STORYBOARD.md frame {frame['number']}"
+        lines[lo:hi] = after = rewrite(lines[lo:hi], spec, scenes)
+        made[key] = ke.value_digest(owned(after, spec))
+        if before and ke.value_digest(before) not in (known.get(key), made[key]):
+            edited.append(str(frame["number"]))
+    # their motion, device or Scene lines are not the ones written here last time (update() moves a link or a read-only one away itself)
+    if edited and not ke.guarded(sb_path):
+        spare = ke.spare_name(sb_path)
+        ke.swap_in(spare, sb_path.read_bytes())
+        print(f"note: the shot lines of frame {', '.join(sorted(edited, key=int))} were written by hand; the storyboard before this is kept as {spare}")
+    ke.update(sb_path, "\n".join(lines).rstrip("\n") + "\n")
+    ke.note(project, made)
     print("shot sequences written for frames", ", ".join(shots))
 
 
@@ -7048,6 +7089,9 @@ import shutil
 import subprocess
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 ANALYSIS_RATE = 8000  # Hz, mono; plenty for loudness and onset envelopes
 LOW_CUTOFF_HZ = 140.0  # kick drum and bass live below this
@@ -7467,8 +7511,7 @@ def main() -> int:
         report["check_render_beats"] = beats_csv(report["tempo"], "downbeats+drop")
 
     if args.out:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        ke.write_text(args.out, json.dumps(report, ensure_ascii=False, indent=2))
     if args.print_beats:
         print(beats_csv(report["tempo"], args.print_beats))
         return 0
@@ -7562,7 +7605,11 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 
 def tool(name: str) -> str:
@@ -8088,11 +8135,24 @@ def take_frame(video: Path, index: int, at: float, target: Path) -> bool:
 
 def clean_old_output(out_dir: Path) -> None:
     """Drop this script's own files from an earlier run, so neither an old picture nor an old PASS in
-    render_check.json stands in for a run that stopped half way."""
-    ours = re.compile(r"spot_\d{2,}\.jpg|contact_sheet\.jpg|waveform\.png|render_check\.json")
-    for old in out_dir.iterdir() if out_dir.is_dir() else ():
-        if ours.fullmatch(old.name) and old.is_file():
+    render_check.json stands in for a run that stopped half way. Only files still exactly as the last whole run left
+    them are deleted; others with such a name (marked up since, somebody else's, a run cut off) are moved to _prev/."""
+    names = re.compile(r"spot_\d{2,}\.jpg|contact_sheet\.jpg|waveform\.png|render_check\.json")
+    found = [p for p in out_dir.iterdir() if names.fullmatch(p.name) and ke.there(p)] if out_dir.is_dir() else []
+    rest = [p for p in found if not ke.untouched(p)]
+    for old in found:
+        if old not in rest:
             old.unlink()
+    if rest:
+        stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+        keep = out_dir / "_prev" / stamp
+        while keep.exists():
+            n += 1
+            keep = keep.with_name(f"{stamp}-{n}")
+        keep.mkdir(parents=True)
+        for old in rest:
+            old.rename(keep / old.name)
+        print(f"note: {len(rest)} earlier file(s) here were edited, or were not made by this script; kept in {keep}")
 
 
 def check_flashes(flashes: list[dict], transitions: list[float], allowed: list[float],
@@ -8423,6 +8483,7 @@ def main() -> int:
     report["errors"], report["warnings"], report["notes"] = errors, warnings, notes
     report_text = json.dumps(report, indent=2, ensure_ascii=False)
     (out_dir / "render_check.json").write_text(report_text, encoding="utf-8")
+    ke.remember(*(out_dir / name for name in ("render_check.json", "contact_sheet.jpg", "waveform.png", *(s["file"] for s in shots))))
     print(f"video={args.video.name} duration_s={report['duration_s']} "
           f"{report.get('width')}x{report.get('height')}@{report.get('fps')} "
           f"codec={report.get('codec')} audio={'yes' if a else 'no'}"
@@ -8496,6 +8557,9 @@ import sys
 import tempfile
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 GUARD = ("Completely unbranded: no logos, no badges, no emblems, no text or lettering anywhere, "
          "not any real brand's design.")
@@ -8598,7 +8662,7 @@ def main():
             print(f"skip    {name}: reference not found: {', '.join(map(str, missing_refs))}")
             continue
         run_codex(task, out_dir, spec["refs"], a.effort, f"codex_run_{name}.log")
-    (out_dir / "codex_prompt.txt").write_text("\n\n---\n\n".join(log), encoding="utf-8")
+    ke.write_text(out_dir / "codex_prompt.txt", "\n\n---\n\n".join(log), book=project)
     if a.dry_run:
         print("\n\n---\n\n".join(log))
         return
@@ -8662,6 +8726,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
+import keep_edits as ke  # noqa: E402
 import sfx_timing  # noqa: E402  build asks it whether index.html plays any effect
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese on a non-UTF-8 console
 
@@ -8927,6 +8992,7 @@ def cmd_new(a) -> int:
         f = target / name
         if f.exists():
             f.write_text(PROJECT_NOTE if name == "AGENTS.md" else "@AGENTS.md\n", encoding="utf-8")
+    ke.remember(target / "index.html")  # the CLI's empty page: assemble may simply replace it
     version = subprocess.run(cli + ["--version"], env=env, text=True, capture_output=True).stdout.strip().splitlines()
     print(f"project={target}")
     print(f"hyperframes={version[-1] if version else 'unknown'} (skills untouched: HYPERFRAMES_SKIP_SKILLS=1)")
@@ -8948,11 +9014,10 @@ def cmd_preset(a) -> int:
     project = Path(a.project).resolve()
     if (project / "frame.md").exists() and not a.force:
         raise StopError(f"{project / 'frame.md'} already exists (pass --force to replace it)")
-    shutil.copyfile(src / "FRAME.md", project / "frame.md")
+    ke.write_bytes(project / "frame.md", (src / "FRAME.md").read_bytes())  # --force: the filled-in one is kept beside it
     print(f"frame.md <- {a.name}/FRAME.md")
     if (src / "caption-skin.html").is_file():
-        (project / ".hyperframes").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src / "caption-skin.html", project / ".hyperframes" / "caption-skin.html")
+        ke.write_bytes(project / ".hyperframes" / "caption-skin.html", (src / "caption-skin.html").read_bytes(), book=project)
         print(f".hyperframes/caption-skin.html <- {a.name}/caption-skin.html")
     roles = color_roles(frame_colors(project))
     print("source palette: " + ", ".join(f"{k} {v}" for k, v in roles.items()))
@@ -8972,7 +9037,7 @@ def cmd_sync(a) -> int:
     path = project / "STORYBOARD.md"
     lines = path.read_text(encoding="utf-8").splitlines()
     _, frames = parse_storyboard("\n".join(lines))
-    updated, inserted = [], []
+    updated, inserted, replaced = [], [], []
     for f in reversed(frames):  # bottom-up so inserted lines never shift the ones still to visit
         if f["number"] not in want:
             continue
@@ -8980,16 +9045,22 @@ def cmd_sync(a) -> int:
         for n in range(f["first"] + 1, f["last"] + 1):
             m = re.match(r"^(\s*[-*]\s+duration\s*:\s*).*$", lines[n], re.I)
             if m:
+                was = lines[n][m.end(1):].split("#")[0].strip()
+                if was and seconds(was) != want[f["number"]]:
+                    replaced.append(f"frame {f['number']} {was} -> {value}")
                 lines[n] = m.group(1) + value
                 updated.append(f["number"])
                 break
         else:
             lines.insert(f["first"] + 1, f"- duration: {value}")
             inserted.append(f["number"])
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    ke.update(path, "\n".join(lines) + "\n")
     missing = sorted(set(want) - {f["number"] for f in frames})
     print(f"durations synced: {len(updated)} updated, {len(inserted)} inserted"
           + (f"; audio_meta frames with no storyboard section: {missing}" if missing else ""))
+    if replaced:
+        print(f"note: `duration` follows the narration, so what STORYBOARD.md said is replaced: {', '.join(reversed(replaced))}; "
+              "to hold a frame longer, change the pause after the line (voice_meta.py --pad, --last-pad) and run this again")
     return 0
 
 
@@ -9039,7 +9110,7 @@ def cmd_packets(a) -> int:
                 "## Narration clauses (frame seconds, from audio_meta.json)\n\n"
                 + ("| # | start | end | clause |\n| - | - | - | - |\n" + rows if rows else "(no narration yet)")
                 + "\n\n## Storyboard block (verbatim)\n\n" + f["block"] + "\n")
-        (out / f"{f['id']}.md").write_text(text, encoding="utf-8")
+        ke.write_text(out / f"{f['id']}.md", text, book=project)
         print(f"packet {f['id']}.md ({len(clauses)} clauses)")
     ctx = out / "_dispatch_context.md"
     if not ctx.exists():
@@ -9181,8 +9252,11 @@ def skip_captions(project: Path, reason: str) -> int:
     """No captions this time: move an old compositions/captions.html aside so assemble cannot mount it."""
     old = project / "compositions" / "captions.html"
     if old.exists():
-        old.replace(old.with_name("captions.html.stale"))
-        print(f"captions: skipped ({reason}); moved the old compositions/captions.html to captions.html.stale")
+        stale = old.with_name("captions.html.stale")
+        if ke.there(stale):  # the one from the time before
+            stale = ke.spare_name(stale)
+        old.rename(stale)
+        print(f"captions: skipped ({reason}); moved the old compositions/captions.html to {stale.name}")
     else:
         print(f"captions: skipped ({reason})")
     return 0
@@ -9202,9 +9276,8 @@ def cmd_captions(a) -> int:
     groups = caption_groups(timed, meta, a.max_chars)
     if not groups:
         return skip_captions(project, "no usable clauses")
-    (project / "caption_groups.json").write_text(json.dumps(
-        {"total_duration_s": total, "width": w, "height": h, "groups": groups}, ensure_ascii=False, indent=2),
-        encoding="utf-8")
+    ke.write_text(project / "caption_groups.json", json.dumps(
+        {"total_duration_s": total, "width": w, "height": h, "groups": groups}, ensure_ascii=False, indent=2))
     roles = color_roles(frame_colors(project))
     top, height = band(h)
     font = caption_font(project)
@@ -9232,7 +9305,7 @@ def cmd_captions(a) -> int:
     html = html.replace('<template id="captions-template"',
                         f'<template id="captions-template" data-cav-source="{caption_source(timed, meta)}"', 1)
     (project / "compositions").mkdir(exist_ok=True)
-    (project / "compositions" / "captions.html").write_text(html, encoding="utf-8")
+    ke.write_text(project / "compositions" / "captions.html", html, book=project, into=ke.pages(project))
     shim = project / "caption-overrides.json"  # the runtime asks for it whenever captions exist
     if not shim.exists():
         shim.write_text("[]\n", encoding="utf-8")
@@ -9344,7 +9417,7 @@ def cmd_assemble(a) -> int:
         html = path.read_text(encoding="utf-8")
         fixed, errors, frame_notes = check_frame(html, f["id"], w, h)
         if fixed != html:
-            path.write_text(fixed, encoding="utf-8")
+            ke.update(path, fixed, book=project, into=ke.pages(project))
         problems += [f"{label} ({f['src']}): {e}" for e in errors]
         notes += [f"{label}: {n}" for n in frame_notes]
         body.append(f'      <div id="el-{f["id"]}" class="scene" data-composition-id="{f["id"]}" '
@@ -9422,7 +9495,7 @@ def cmd_assemble(a) -> int:
   </body>
 </html>
 """
-    (project / "index.html").write_text(html, encoding="utf-8")
+    ke.write_text(project / "index.html", html, into=ke.pages(project))
     expect = seconds(front.get("duration"))
     print(f"index.html: {len(timed)} frame(s), {sum(1 for v in voices.values() if v.get('path'))} voice line(s), "
           f"captions {'yes' if has_captions else 'no'}, total {total}s"
@@ -9490,7 +9563,7 @@ def root_duration(path: Path, comp_id: str) -> float | None:
     return None
 
 
-def extend_frame(path: Path, comp_id: str, base: float, target: float) -> int:
+def extend_frame(path: Path, comp_id: str, base: float, target: float, project: Path | None = None) -> int:
     """Hold the outgoing frame through its transition: its root and every clip that reached the old end."""
     html = path.read_text(encoding="utf-8")
     state = {"root": False, "clips": 0}
@@ -9520,7 +9593,7 @@ def extend_frame(path: Path, comp_id: str, base: float, target: float) -> int:
     if not state["root"]:
         raise StopError(f"{path.name} has no data-composition-id=\"{comp_id}\" root")
     if out != html:
-        path.write_text(out, encoding="utf-8")
+        ke.update(path, out, book=project, into=ke.pages(project))
     return state["clips"]
 
 
@@ -9544,7 +9617,9 @@ def cmd_inject(a) -> int:
     if not index.exists():
         raise StopError("index.html not found; run assemble first")
     html = index.read_text(encoding="utf-8")
-    html = re.sub(r"\n[ \t]*" + re.escape(TX_START) + r".*?" + re.escape(TX_END), "", html, flags=re.S)
+    ours = re.compile(re.escape(TX_START) + r".*?" + re.escape(TX_END), re.S)
+    before = ours.findall(html)
+    html = re.sub(r"\n[ \t]*" + ours.pattern, "", html, flags=re.S)
     order = [f for f in frames if f["id"]]
     hosts = frame_hosts(html, {f["id"] for f in order})
     order = [f for f in order if f["id"] in hosts]
@@ -9564,7 +9639,7 @@ def cmd_inject(a) -> int:
         t = round(hosts[cur["id"]]["start"], 3)
         base = durations[prev["id"]]
         durations[prev["id"]] = round(base + d, 3)
-        clips = extend_frame(project / prev["src"], prev["id"], base, durations[prev["id"]])
+        clips = extend_frame(project / prev["src"], prev["id"], base, durations[prev["id"]], project)
         lines += tween_lines(kind, prev["id"], cur["id"], t, d, spec["dir"], w, h)
         applied.append(f"{prev['id']} -> {cur['id']}: {kind} {d}s at {t}s (held {clips} tail clip(s))")
     overlap = bool(applied)
@@ -9583,7 +9658,8 @@ def cmd_inject(a) -> int:
         if ANCHOR not in html:
             raise StopError("the main timeline line is missing from index.html; run assemble again")
         html = html.replace(ANCHOR, ANCHOR + "\n" + "\n".join(stamp), 1)
-    index.write_text(html, encoding="utf-8")
+    ke.keep_block(index, "index.html transitions", before, ours.findall(html), project, ke.pages(project))
+    ke.update(index, html, into=ke.pages(project))
     print(f"transitions: {len(applied)} injected" + ("" if applied else " (all cuts)"))
     for line in applied:
         print("  " + line)
@@ -9855,7 +9931,8 @@ def genseki(dest: Path) -> None:
                 f"published_digest={'sha256:' + published if published else 'none (release publishes no checksum)'}\n"
                 f"url={asset['browser_download_url']}\n", encoding="utf-8")
     shutil.copy(otf, dest / GENSEKI_FILE)
-    shutil.copy(lic, dest / lic.name)
+    if not (dest / lic.name).exists():
+        shutil.copy(lic, dest / lic.name)
     print(f"[ok]   {GENSEKI_FILE} (GenSeki {tag}, OFL); provenance: {cache / 'SOURCE.txt'}")
     print("       " + (cache / "SOURCE.txt").read_text(encoding="utf-8").replace("\n", " ").strip())
 
@@ -9880,9 +9957,10 @@ def latin(dest: Path) -> None:
                 for src, name in files:
                     if src not in members:
                         sys.exit(f"STOP: @fontsource/{pkg} no longer ships {src}")
-                    (dest / name).write_bytes(t.extractfile(members[src]).read())
+                    if not (dest / name).exists():  # one that is there already may be the user's own
+                        (dest / name).write_bytes(t.extractfile(members[src]).read())
                 licence = members.get("LICENSE")
-                if licence:
+                if licence and not (dest / f"OFL-{pkg}.txt").exists():
                     (dest / f"OFL-{pkg}.txt").write_bytes(t.extractfile(licence).read())
             print(f"[ok]   @fontsource/{pkg} {version}: {', '.join(n for _, n in files)}")
 
@@ -9962,6 +10040,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 API = "https://commons.wikimedia.org/w/api.php"
@@ -10093,14 +10174,20 @@ def get(title, name, project, width):
     dest = dest_dir / f"{name}{ext}"
     if r["mime"] and r["mime"] not in STILLS:
         print(f"note: {title} is {r['mime']}, not a photo; the saved file is a rendered page of it")
-    dest.write_bytes(fetch(r["thumb"], 60))
+    ke.write_bytes(dest, fetch(r["thumb"], 60), book=Path(project))  # one cropped or retouched since is kept
     credits = dest_dir / "CREDITS.md"
     lic = f'{r["license"]} ({r["license_url"]})' if r.get("license_url") else r["license"]
     line = (f'- {dest.name} — "{r["title"][5:]}" by {r["artist"] or "unknown"}, {lic}, via Wikimedia Commons: '
             f'{r["page"]} — modified for the film (cropped and resized; colour treatment as listed in media.json)\n')
     old = credits.read_text(encoding="utf-8") if credits.exists() else "# Image credits (web)\n\n"
-    old = "".join(l for l in old.splitlines(keepends=True) if not l.startswith(f"- {dest.name} — "))  # re-fetch replaces
-    credits.write_text(old + line, encoding="utf-8")
+    mine = [l for l in old.splitlines(keepends=True) if l.startswith(f"- {dest.name} — ")]  # re-fetch replaces
+    key = f"CREDITS.md {dest.name}"
+    if mine and mine != [line] and not ke.guarded(credits) and ke.recorded(project).get(key) != ke.value_digest(mine):
+        spare = ke.spare_name(credits)
+        ke.swap_in(spare, credits.read_bytes())
+        print(f"note: the credit line of {dest.name} was written by hand; the list before this is kept as {spare}")
+    ke.update(credits, "".join(l for l in old.splitlines(keepends=True) if l not in mine) + line)
+    ke.note(project, {key: ke.value_digest([line])})
     print(f"saved {dest}")
     print(f'on-screen credit: Photo: {r["artist"] or "unknown"} · {r["license"]} · Wikimedia Commons')
     if "SA" in r["license"].upper():
@@ -10145,6 +10232,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/fix_voice.py" <<'AGENT_
             loudness; re-time that line's clauses in audio_meta.json for the captions. (Never cut a
             re-take into clauses by its pauses — it pauses in different places, and the cuts land
             mid-word, duplicating or dropping words.)
+            A line you mended by hand since is kept first: NN.before-<time>.wav, audio_meta.before-<time>.json.
+            assets/voice/fix/work/ only holds temporary sound of these two steps, written over every time: put nothing there.
             Afterwards: `explainer_build.py build` (captions, assemble, theme.py, transitions inject,
             place_media.py), then subset_fonts.py and render.
 
@@ -10161,12 +10250,14 @@ The user picks by ear from the audition file; never pick by ASR score.
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 import voice_meta as vm  # noqa: E402  (trim, speech_spans, clauses, time_clauses, script_lines)
 
 ROOT = Path(".").resolve()   # set from --project in main()
@@ -10200,7 +10291,7 @@ def label(count, work):
 
 def audition(line, clause_ids):
     text = vm.script_lines(ROOT)[line]
-    takes = sorted((FIX / "cand").glob(f"{line:02d}_*.wav"))
+    takes = ke.material((FIX / "cand").glob(f"{line:02d}_*.wav"), ROOT)
     work = FIX / "work"
     work.mkdir(parents=True, exist_ok=True)
     parts = []
@@ -10224,7 +10315,9 @@ def audition(line, clause_ids):
         seq += [p, gap]
     listing.write_text("".join(f"file '{p.as_posix()}'\n" for p in seq), encoding="utf-8")
     out = FIX / f"audition_line{line:02d}.wav"
+    ke.set_aside(out, book=ROOT)
     ff("-f", "concat", "-safe", "0", "-i", str(listing), "-ar", "24000", "-ac", "1", str(out))
+    ke.remember(out, book=ROOT)
     print("->", out)
 
 
@@ -10256,8 +10349,17 @@ def apply(line, take, _gain=None):
     stretched = FIX / "work" / f"{take}.stretched.wav"
     ff("-i", str(tw), "-af", f"atempo={tempo:.5f},apad,atrim=0:{total:.3f}", "-ar", "24000", "-ac", "1", str(stretched))
     gain = lufs(backup) - lufs(stretched)
+    # What the line is now goes, unless voice_meta.py or the last `apply` made it: noise taken out by hand, clause times
+    # moved by hand. Our own keys in the record, so voice_meta.py still sees that this line is no longer the one it made.
+    wav_key, words_key, known = f"fix_voice line {line} wav", f"fix_voice line {line} words", ke.recorded(ROOT)
+    if ke.there(dest) and not ke.untouched(dest, ROOT) and known.get(wav_key) != ke.digest(dest):
+        ke.set_aside(dest, book=ROOT)
+    if voice.get("words") and ke.value_digest(voice) not in (known.get(vm.voice_key(line)), known.get(words_key)):
+        ke.set_aside(meta_path, copy=True)
+    louder = dest.with_name(f".{dest.stem}.new.wav")
     ff("-i", str(stretched), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.84:level=false",
-       "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(dest))
+       "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(louder))
+    os.replace(louder, dest)
     # captions follow the new audio
     text = vm.script_lines(ROOT)[line]
     spans, _ = vm.speech_spans(dest)
@@ -10265,7 +10367,8 @@ def apply(line, take, _gain=None):
                       for t, s, e in vm.time_clauses(vm.clauses(text), spans)]
     if line == min(v["frame"] for v in meta["voices"]) and voice["words"][0]["start"] < vm.FIRST_CUE_MIN:
         voice["words"][0]["start"] = vm.FIRST_CUE_MIN  # see voice_meta.FIRST_CUE_MIN
-    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    ke.update(meta_path, json.dumps(meta, ensure_ascii=False, indent=2))
+    ke.note(ROOT, {wav_key: ke.digest(dest), words_key: ke.value_digest(voice)})
     print(f"{take}: {cand_total:.2f}s -> {total:.2f}s (atempo {tempo:.3f}), gain {gain:+.1f} dB -> {dest.name}; "
           f"captions re-timed ({len(spans)} pauses / {len(voice['words'])} clauses); backup {backup.name}")
 
@@ -10561,11 +10664,12 @@ def main():
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import keep_edits as ke
     prompt_file = Path(a.prompt) if a.prompt else out / "prompt.txt"
     if prompt_file.exists():
         prompt = prompt_file.read_text(encoding="utf-8")
     else:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from ai_video import build_prompt  # same folder; the official six-section layout
         prompt = build_prompt(spec)
         prompt_file.write_text(prompt, encoding="utf-8")
@@ -10586,7 +10690,7 @@ def main():
     if a.dry_run:
         g, length, steps = build_graph(spec, prompt, models, {"first": first and Path(first).name,
                                                                "last": last and Path(last).name}, tag)
-        (out / "workflow_api.json").write_text(json.dumps(g, ensure_ascii=False, indent=1), encoding="utf-8")
+        ke.write_text(out / "workflow_api.json", json.dumps(g, ensure_ascii=False, indent=1))
         print(f"[dry-run] {out / 'workflow_api.json'}  {length} frames, {steps} steps")
         return
 
@@ -10595,7 +10699,7 @@ def main():
     images = {"first": first and comfy.upload(first, f"{tag}_first{Path(first).suffix}"),
               "last": last and comfy.upload(last, f"{tag}_last{Path(last).suffix}")}
     g, length, steps = build_graph(spec, prompt, models, images, tag)
-    (out / "workflow_api.json").write_text(json.dumps(g, ensure_ascii=False, indent=1), encoding="utf-8")
+    ke.write_text(out / "workflow_api.json", json.dumps(g, ensure_ascii=False, indent=1))
     t0 = time.time()
     pid = comfy.json("/prompt", {"prompt": g, "client_id": uuid.uuid4().hex})["prompt_id"]
     print(f"[queued] {tag}: {length} frames, {steps} steps, seed {spec.get('seed', 42)}", flush=True)
@@ -10612,12 +10716,12 @@ def main():
         o = e["outputs"]["15"]
         v = (o.get("videos") or o.get("images") or o.get("gifs"))[0]
         q = urllib.parse.urlencode({"filename": v["filename"], "subfolder": v.get("subfolder", ""), "type": v.get("type", "output")})
-        (out / "clip.mp4").write_bytes(comfy.get(f"/view?{q}", timeout=300))
+        ke.write_bytes(out / "clip.mp4", comfy.get(f"/view?{q}", timeout=300))  # a clip trimmed since is kept
     else:
         print(json.dumps(e.get("status", {}), ensure_ascii=False)[:3000])
     meta = {"ok": ok, "frames": length, "steps": steps, "seed": spec.get("seed", 42), "draft": bool(spec.get("draft")),
             "models": models, "wall_s": round(time.time() - t0, 1), "comfy": comfy.url}
-    (out / "comfy_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    ke.write_text(out / "comfy_meta.json", json.dumps(meta, ensure_ascii=False, indent=1))
     print(f"[{'ok' if ok else 'FAIL'}] {out / 'clip.mp4'}  {meta['wall_s']} s", flush=True)
     sys.exit(0 if ok else 1)
 
@@ -10686,6 +10790,7 @@ unusual place).
 
 from __future__ import annotations
 
+import contextlib
 import os
 from pathlib import Path
 import re
@@ -10693,6 +10798,9 @@ import shlex
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 SAFE_ENV = {"HYPERFRAMES_SKIP_SKILLS": "1", "HYPERFRAMES_NO_TELEMETRY": "1"}
 # Every key HyperFrames 0.9.104 reads to reach a paid or vision service (env or project .env).
@@ -10895,6 +11003,39 @@ def films_in(folder: Path) -> dict[Path, tuple[float, int]]:
             if f.is_file() and f.suffix.lower() in FILM_SUFFIXES and ".incomplete" not in f.name}
 
 
+def captures(folder: Path) -> list[Path]:
+    """The pictures directly in a folder that `snapshot -o <folder>` may clear away or write over: without --keep the CLI
+    empties the folder of everything named like a capture first (measured 2026-12-28 on 0.10.80)."""
+    return [f for f in folder.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg")] if folder.is_dir() else []
+
+
+def option(args: list[str], *names: str) -> str | None:
+    """The value of a flag; the last one wins, as in the CLI."""
+    found = None
+    for i, arg in enumerate(args):
+        name, eq, value = arg.partition("=")
+        if name in names:
+            found = value if eq else args[i + 1] if i + 1 < len(args) else None
+    return found
+
+
+INSTALLED = (".html", ".js", ".mjs", ".css", ".json", ".svg", ".glsl", ".md")
+
+
+def in_reach(word: str | None, args: list[str]):
+    """Around a command that writes where the person says: what is there already is kept when the command takes it away."""
+    if word == "snapshot" and (given := option(args, "-o", "--output", "--out", "--output-dir")):
+        return ke.keeping(captures(Path(given)), Path(given), Path(given) / "_prev")
+    if word == "keyframes" and (given := option(args, "--shot")):
+        return ke.keeping([Path(given)], Path(given).parent, Path(given).parent / "_prev")
+    if word == "add" and "--force" in args:          # "Overwrite files you have edited since installing them"
+        project = Path(option(args, "--dir") or ".").resolve()
+        files = [f for f in project.rglob("*") if f.suffix.lower() in INSTALLED and f.is_file() and f.stat().st_size < 5_000_000
+                 and not {".hyperframes", "node_modules", ".git"} & set(f.relative_to(project).parts)]
+        return ke.keeping(files, project, ke.pages(project))
+    return contextlib.nullcontext()
+
+
 def set_aside_incomplete(film: Path | None) -> Path | None:
     """Rename a film that lacks files to `<name>.incomplete<ext>`, so no later check can pass it."""
     if film is None or not film.is_file():
@@ -11082,8 +11223,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     word = next((a for a in allowed if not a.startswith("-")), None)
     if word == "render" and "--help" not in allowed and "-h" not in allowed:
-        return run_watching(command, cli_env(), render_output(allowed), render_folder(allowed))
-    return subprocess.run(command, env=cli_env()).returncode
+        film, project = render_output(allowed), render_folder(allowed).parent
+        if film is not None and film.is_dir() and any(film.iterdir()):
+            print(f"STOP: {film} is a folder with files in it, and a render into a folder (png-sequence, hls) deletes everything "
+                  "there first. Give a new folder.", file=sys.stderr)
+            return 2
+        if film is not None:  # a film changed since it was rendered (cut, graded, another sound) is kept beside the new one
+            ke.set_aside(film, book=project)
+        code = run_watching(command, cli_env(), render_output(allowed), render_folder(allowed))
+        if code == 0 and film is not None:
+            ke.remember(film, book=project)
+        return code
+    with in_reach(None if "--help" in allowed or "-h" in allowed else word, allowed):
+        return subprocess.run(command, env=cli_env()).returncode
 
 
 if __name__ == "__main__":
@@ -11310,6 +11462,400 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_HW_CHECK_PY_482E0856A6
 
+# code-animation-video/scripts/keep_edits.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/keep_edits.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/keep_edits.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_KEEP_EDITS_PY_1A34F3BB9A'
+#!/usr/bin/env python3
+"""Never lose a file somebody edited, or put there, when a script makes it again.
+
+The other scripts in this folder import it. For what an agent copies or writes itself:
+
+  keep_edits.py copy <file> <new place or folder> [--book <folder>]     in place of cp: what is there already is kept as below
+  keep_edits.py move <file> <new place or folder> [--book <folder>]     in place of mv
+  keep_edits.py keep <file> ...                                         just before writing over a file oneself
+
+The SHA-256 of what they make goes into
+.generated.json. On the next run a file that is still exactly what was made is simply replaced. One that differs, that
+has no record (made by hand, or older than this check), that is a link or that was made read-only is moved first and stays
+(the note that says so gives its size, for clips and songs are big):
+
+  narration.srt -> narration.before-20261228-190000.srt              beside it
+  review-2.png  -> _prev/20261228-190000/review-2.png                shelf=True, for folders people read page by page
+  index.html    -> .hyperframes/kept/20261228-190000/index.html      into=pages(project), for what HyperFrames would mount
+
+`book` is the folder that holds the record (default: the file's own folder), so a delivery folder can stay clean.
+New contents always come in under a temporary name and are renamed into place, and only then does the old file move: a run
+that is cut off, or a full disk, leaves the old file where it was, and nothing is ever written through a link into a file somewhere else. A script that only changes part of a file
+(theme, subset, transitions) uses update(): an edited file then still counts as edited; of a link or a read-only file the
+original is moved away first, as above, and the changed text gets a file of its own.
+tests/write_sites.json lists every place in these scripts that writes, replaces, moves or deletes.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import stat
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+RECORD = ".generated.json"
+KEPT_NAME = re.compile(r"\.(?:before|prev)-\d{8}-\d{6}")
+LONGEST = 240            # bytes in a file name; most disks stop at 255
+OWNER = ".scratch.json"  # in every scratch() folder: whose it is
+DAY = 86400.0
+
+
+def digest(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def value_digest(value) -> str:
+    """The same for one part of a JSON file, whatever its layout."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def recorded(book: Path) -> dict[str, str]:
+    """What the record says; an absent or damaged one says nothing, so everything there is kept."""
+    try:
+        files = json.loads((Path(book) / RECORD).read_text(encoding="utf-8"))["files"]
+        return {str(k): str(v) for k, v in files.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def note(book: Path, entries: dict[str, str]) -> None:
+    """Add entries to the record. Failing to write it must not fail the work: the next run only keeps one file more."""
+    with contextlib.suppress(OSError):
+        swap_in(Path(book) / RECORD, (json.dumps({"by": "code-animation-video", "files": {**recorded(book), **entries}},
+                                                 ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+
+
+def name_in(book: Path, path: Path) -> str:
+    here = path.parent.resolve() / path.name
+    try:
+        return Path(os.path.relpath(here, Path(book).resolve())).as_posix()
+    except ValueError:  # another drive on Windows
+        return here.as_posix()
+
+
+def there(path: Path) -> bool:
+    """A file or a link has this name (a link to nowhere too: writing to it would make a file somewhere else)."""
+    return path.is_file() or path.is_symlink()
+
+
+def guarded(path: Path) -> bool:
+    """A link, or a file somebody made read-only: never changed where it is."""
+    return path.is_symlink() or path.is_file() and not path.stat().st_mode & stat.S_IWUSR
+
+
+def untouched(path: Path, book: Path | None = None) -> bool:
+    """True when the file is there and is exactly what a script here made last time."""
+    path = Path(path)
+    book = book or path.parent
+    if guarded(path) or not path.is_file():
+        return False
+    return recorded(book).get(name_in(book, path)) == digest(path)
+
+
+def remember(*paths: Path, book: Path | None = None) -> None:
+    for path in map(Path, paths):
+        if path.is_file():
+            note(book or path.parent, {name_in(book or path.parent, path): digest(path)})
+
+
+def is_kept(path: Path, root: Path) -> bool:
+    """A copy that was put aside. It is never material: not a frame, a font, a script of the film or a take."""
+    inside = Path(path).relative_to(root).parts
+    return bool(KEPT_NAME.search(inside[-1])) or "_prev" in inside[:-1] or inside[0] == ".hyperframes"
+
+
+def material(found, root: Path) -> list[Path]:
+    """What a search found, sorted, without the copies that were put aside and without hidden files."""
+    return sorted(p for p in found if not p.name.startswith(".") and not is_kept(p, root))
+
+
+def pages(project: Path) -> Path:
+    """Where edited HTML of a HyperFrames project is kept: beside the original it could be mounted, themed or linted."""
+    return Path(project) / ".hyperframes" / "kept"
+
+
+def spare_name(path: Path, shelf: bool = False, into: Path | None = None) -> Path:
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    while True:
+        when = stamp if n == 1 else f"{stamp}-{n}"
+        if into:
+            spare = into / when / name_in(into.parent.parent, path)
+        elif shelf:
+            spare = path.parent / "_prev" / when / path.name
+        else:
+            tail, stem = f".before-{when}{path.suffix}", path.stem
+            while len((stem + tail).encode("utf-8")) > LONGEST:
+                stem = stem[:-1]
+            spare = path.with_name(stem + tail)
+        if not there(spare) and not spare.exists():
+            return spare
+        n += 1
+
+
+def size(path: Path) -> str:
+    n = path.stat().st_size
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
+
+
+def move_link(link: Path, spare: Path) -> Path:
+    """A link moved into another folder still has to lead to the same file."""
+    target = os.readlink(link)
+    if not os.path.isabs(target):
+        with contextlib.suppress(ValueError):       # another drive on Windows: the full path then
+            target = os.path.relpath(link.parent.resolve() / target, spare.parent.resolve())
+    try:
+        os.symlink(target, spare)
+    except OSError:                                 # no right to make links here: keep it where it is, under the other name
+        spare = spare_name(link)
+        os.rename(link, spare)
+        return spare
+    os.unlink(link)
+    return spare
+
+
+def set_aside(path: Path, book: Path | None = None, shelf: bool = False, copy: bool = False, into: Path | None = None,
+              always: bool = False) -> Path | None:
+    """Keep a file that is not what a script made last time, and say so. None: there was nothing to keep. always: also one that is.
+    copy=True leaves the file where it is as well, for files that update() changes next (it moves a link or a read-only one itself)."""
+    path = Path(path)
+    ours = there(path) and untouched(path, book)
+    if not there(path) or ours and not always or copy and guarded(path):
+        return None
+    spare = spare_name(path, shelf, into)
+    spare.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if copy:
+            shutil.copyfile(path, spare)
+        elif path.is_symlink() and spare.parent != path.parent:
+            spare = move_link(path, spare)
+        else:
+            os.rename(path, spare)
+    except FileNotFoundError:            # another run of the same script moved it a moment ago
+        return None
+    why = "is the file that was read" if ours else "was edited, or was not made by this script"
+    print(f"note: {path.name} {why}; kept as {spare}" + ("" if spare.is_symlink() else f" ({size(spare)})"))
+    return spare
+
+
+def give_back(spare: Path | None, path: Path) -> None:
+    """The new file did not make it into its place: the one that had been moved for it goes back."""
+    if spare and there(spare) and not there(path):
+        with contextlib.suppress(OSError):
+            if spare.is_symlink() and spare.parent != path.parent:
+                move_link(spare, path)
+            else:
+                os.rename(spare, path)
+
+
+def keep_block(path: Path, key: str, old: list[str], new: list[str], book: Path, into: Path, more: bool = False) -> None:
+    """Before update() replaces blocks a script put into a file earlier (transitions, placed media, font faces): when somebody
+    changed the inside of one, the whole file is kept first. Changes outside the blocks stay where they are anyway; more=True:
+    this time something outside them is replaced as well."""
+    entry = lambda blocks: f"{key} #{value_digest(blocks)[:16]}"        # every block ever written: theme.py goes back to older ones
+    if more or old and old != new and entry(old) not in recorded(book):
+        set_aside(path, book, copy=True, into=into)
+    if new:
+        note(book, {entry(new): "made"})
+
+
+def swap_in(path: Path, data: bytes, first=None) -> None:
+    """The new contents under the old name, all or nothing. first(): what has to happen to the old file, once the new one is
+    written and nothing but a rename is left to go wrong; it returns where it put it, or None."""
+    fresh, spare = path.with_name(f".keep_edits.{os.getpid()}.new"), None
+    try:
+        fresh.write_bytes(data)
+        spare = first() if first else None
+        if path.is_file():
+            shutil.copymode(path, fresh)
+        os.replace(fresh, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            fresh.unlink()
+        give_back(spare, path)
+        raise
+
+
+def put(fresh: Path, path: Path, book: Path | None = None, shelf: bool = False) -> None:
+    """Move a finished file into its place."""
+    fresh, path, spare = Path(fresh), Path(path), None
+    if path.is_symlink() or path.is_file() and digest(path) != digest(fresh):
+        spare = set_aside(path, book, shelf)
+    try:
+        os.replace(fresh, path)
+    except BaseException:
+        give_back(spare, path)
+        raise
+    remember(path, book=book)
+
+
+def write_bytes(path: Path, data: bytes, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    differs = path.is_symlink() or path.is_file() and path.read_bytes() != data
+    swap_in(path, data, (lambda: set_aside(path, book, into=into, always=always)) if differs else None)
+    remember(path, book=book)
+
+
+def write_text(path: Path, text: str, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
+    write_bytes(path, text.encode("utf-8"), book, into, always)
+
+
+def update(path: Path, text: str, book: Path | None = None, into: Path | None = None) -> None:
+    """Write a file back after changing part of it. As made before: still as made. Edited before: still edited. A link or a
+    read-only file is moved away first; the file that takes its place counts as made here, for the original is still there."""
+    path, data = Path(path), text.encode("utf-8")
+    ours = untouched(path, book)
+    if guarded(path):
+        if not path.is_symlink() and path.read_bytes() == data:      # read-only and already right
+            return
+        ours = True
+        swap_in(path, data, lambda: set_aside(path, book, into=into))
+    else:
+        swap_in(path, data)
+    if ours:
+        remember(path, book=book)
+
+
+@contextlib.contextmanager
+def keeping(files, root: Path, store: Path):
+    """Around another program that may replace or delete some of these files: copies of all of them first, in store/<time>/,
+    and afterwards only the copies of those that are gone or different stay."""
+    root, copies = Path(root), {}
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    folder = Path(store) / stamp
+    while folder.exists():
+        n += 1
+        folder = Path(store) / f"{stamp}-{n}"
+    for f in map(Path, files):
+        if f.is_file():
+            copies[f] = folder / name_in(root, f)
+            copies[f].parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, copies[f])
+    try:
+        yield
+    finally:
+        lost = []
+        for f, kept in copies.items():
+            if f.is_file() and digest(f) == digest(kept):
+                kept.unlink()
+            else:
+                lost.append(f"{f.name} {size(kept)}")
+        for d in sorted({p for k in copies.values() for p in k.parents if folder in [p, *p.parents]}, key=lambda p: -len(p.parts)):
+            with contextlib.suppress(OSError):
+                d.rmdir()                # only when empty
+        with contextlib.suppress(OSError):
+            Path(store).rmdir()
+        if lost:
+            print(f"note: {len(lost)} earlier file(s) were replaced or cleared away ({', '.join(lost[:4])}{' ...' if len(lost) > 4 else ''}); "
+                  f"kept in {folder}")
+
+
+def running(pid: int) -> bool:
+    if os.name == "nt":                  # os.kill(pid, 0) is no question there; the day in clear_scratch() decides
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass
+    return True
+
+
+def clear_scratch(beside: Path, prefix: str = ".new-") -> None:
+    """What a killed run left half made in `beside`: only folders with scratch()'s own note, written for that very folder, whose
+    program is gone; from another computer (a synced folder), only after a day."""
+    for folder in Path(beside).glob(f"{prefix}*"):
+        with contextlib.suppress(OSError, ValueError, TypeError, KeyError):
+            note = json.loads((folder / OWNER).read_text(encoding="utf-8"))
+            if folder.is_symlink() or note["by"] != "keep_edits.scratch" or note["folder"] != str(folder.resolve()):
+                continue
+            here, old = note["host"] == platform.node(), time.time() - float(note["started"]) > DAY
+            if not running(int(note["pid"])) if here and os.name != "nt" else old:
+                shutil.rmtree(folder, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def scratch(beside: Path, prefix: str = ".new-"):
+    """A folder of this run's own in `beside`, on the same disk as the place its files will take; gone afterwards. One that a
+    killed run left there goes first."""
+    beside = Path(beside)
+    beside.mkdir(parents=True, exist_ok=True)
+    clear_scratch(beside, prefix)
+    folder = Path(tempfile.mkdtemp(prefix=prefix, dir=beside))
+    try:
+        (folder / OWNER).write_text(json.dumps({"by": "keep_edits.scratch", "folder": str(folder.resolve()), "pid": os.getpid(),
+                                                "host": platform.node(), "started": time.time()}), encoding="utf-8")
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def copy(source: Path, path: Path, book: Path | None = None, move: bool = False) -> Path:
+    """In place of cp and mv. `path` may be a folder. The same file under another name is refused: it would be read while written."""
+    source, path = Path(source), Path(path)
+    if path.is_dir():
+        path = path / source.name
+    if not source.is_file():
+        raise FileNotFoundError(2, "no such file", str(source))
+    if path.exists() and path.samefile(source):
+        raise shutil.SameFileError(f"{source} and {path} are the same file")
+    with scratch(path.parent) as desk:
+        fresh = desk / path.name
+        shutil.copyfile(source, fresh)
+        if fresh.stat().st_size != source.stat().st_size:
+            raise OSError(f"{path} came out shorter than {source}; run it again")
+        put(fresh, path, book)
+    if move:
+        source.unlink()
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("copy", "move"):
+        p = sub.add_parser(name)
+        p.add_argument("source", type=Path)
+        p.add_argument("path", type=Path)
+        p.add_argument("--book", type=Path, help="folder that holds the record, to keep a delivery folder clean (default: beside the new file)")
+    sub.add_parser("keep").add_argument("files", type=Path, nargs="+")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "keep":
+            for f in a.files:
+                set_aside(f)
+        else:
+            if a.book and not a.book.is_dir():
+                raise FileNotFoundError(2, "--book is not a folder", str(a.book))
+            print(copy(a.source, a.path, a.book, move=a.cmd == "move"))
+    except (OSError, shutil.SameFileError) as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_KEEP_EDITS_PY_1A34F3BB9A
+
 # code-animation-video/scripts/lyrics_timeline.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/lyrics_timeline.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/lyrics_timeline.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_LYRICS_TIMELINE_PY_C35C0A3F95'
@@ -11342,6 +11888,10 @@ Subcommands:
     srt       export SRT (max two lines per cue)
     js        export timeline.js (window.CUE_TIMELINE) for the composition
 
+Files changed by hand are kept (keep_edits.py): `init` never writes over a timeline that is already there, `align`
+keeps a copy when times were typed into the JSON instead of given to `set`, and `srt` / `js` keep an edited export,
+all as <name>.before-<time>.<ext>.
+
 Needs only Python 3.9+. ffprobe is used when --audio is given.
 """
 
@@ -11360,6 +11910,10 @@ import sys
 import unicodedata
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
+
+STARTER = Path(__file__).resolve().parents[1] / "assets" / "starter" / "timeline.js"
 LABEL = re.compile(r"^\s*\[(.+?)\]\s*$")
 SRT_TIME = re.compile(
     r"(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})"
@@ -11459,14 +12013,22 @@ def load(path: Path) -> dict:
     return data
 
 
-def save(path: Path, data: dict) -> None:
-    write_file(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+def save(path: Path, data: dict, ours: bool = True) -> None:
+    """ours=False: the file holds changes typed in by hand, so a later `align` must still see it as edited."""
+    write_file(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n", ours=ours)
 
 
-def write_file(path: Path, text: str) -> None:
+def write_file(path: Path, text: str, ours: bool = True, book: Path | None = None) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        if book:  # an export: made again from the timeline, so look before writing over it
+            if path.is_file() and not ke.guarded(path) and STARTER.is_file() and path.read_bytes() == STARTER.read_bytes():
+                ke.remember(path, book=book)     # the empty one that came with assets/starter/: nobody's work
+            ke.write_text(path, text, book=book)
+            return
+        ke.update(path, text)
+        if ours:
+            ke.remember(path)
     except OSError as exc:
         sys.exit(f"STOP: cannot write {path}: {exc.strerror}")
 
@@ -11593,6 +12155,14 @@ def char_times(units, to_simplified):
 
 # ---------- subcommands ----------
 
+def still_blank(path: Path) -> bool:
+    """True for a timeline no cue of which has a time yet, as `init` leaves it."""
+    try:
+        return all(c["start"] is None and c["end"] is None for c in json.loads(path.read_text(encoding="utf-8"))["cues"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def cmd_init(args) -> int:
     cues = read_text_file(args.text)
     data = {
@@ -11608,6 +12178,13 @@ def cmd_init(args) -> int:
             for i, c in enumerate(cues)
         ],
     }
+    if args.out.is_file() and not (ke.untouched(args.out) and still_blank(args.out)):  # aligned or corrected: hours of work
+        spare = ke.spare_name(args.out)
+        try:
+            args.out.rename(spare)
+        except OSError as exc:
+            sys.exit(f"STOP: cannot write {args.out}: {exc.strerror}")
+        print(f"note: {args.out.name} was there already; kept as {spare}")
     save(args.out, data)
     print(f"cues={len(cues)} timeline={args.out}")
     return 0
@@ -11740,6 +12317,10 @@ def cmd_align(args) -> int:
     data["stt_files"] = [str(p) for p in paths]
     data.pop("stt_file", None)
     data["opencc_used"] = bool(to_simplified)
+    try:
+        ke.set_aside(args.timeline, copy=True)  # times typed into the JSON are not marked manual, so they go
+    except OSError as exc:
+        sys.exit(f"STOP: cannot write {args.timeline}: {exc.strerror}")
     save(args.timeline, data)
     review = [c["id"] for c in cues if needs_review(c)]
     print(f"aligned={sum(c['source'] == 'stt-aligned' for c in cues)}/{len(cues)} "
@@ -11855,7 +12436,7 @@ def cmd_set(args) -> int:
         cue["source"], cue["confidence"] = "estimated", 0.0
     else:
         cue["source"], cue["confidence"] = "manual", 1.0
-    save(args.timeline, data)
+    save(args.timeline, data, ours=ke.untouched(args.timeline))
     print(f"cue {cue['id']} {start} -> {end} {cue['source']}")
     print("next: lyrics_timeline.py align " + str(args.timeline)
           + "   (re-flows the untimed neighbours; manual and estimated cues are kept)")
@@ -11973,7 +12554,7 @@ def cmd_srt(args) -> int:
             sys.exit(f"STOP: cue {cue['id']} has no time; run align or set first")
         text = "\n".join(wrap(cue["text"], args.max_width))
         blocks.append(f"{n}\n{fmt_srt(cue['start'])} --> {fmt_srt(cue['end'])}\n{text}\n")
-    write_file(args.out, "\n".join(blocks))
+    write_file(args.out, "\n".join(blocks), book=args.timeline.parent)
     print(f"srt={args.out} cues={len(blocks)}")
     return 0
 
@@ -11991,7 +12572,8 @@ def cmd_js(args) -> int:
         ],
     }
     write_file(args.out, "// Generated by lyrics_timeline.py from timeline.json; edit the JSON, not this file.\n"
-               "window.CUE_TIMELINE = " + json.dumps(payload, ensure_ascii=False, indent=2) + ";\n")
+               "window.CUE_TIMELINE = " + json.dumps(payload, ensure_ascii=False, indent=2) + ";\n",
+               book=args.timeline.parent)
     print(f"js={args.out} cues={len(payload['cues'])}")
     return 0
 
@@ -12101,6 +12683,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hf_cli import cli_command, cli_env, run_watching  # noqa: E402  the sibling launcher helper
+import keep_edits as ke  # noqa: E402
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 MARK = "<!-- generated by make_pilot.py; deleted after the pilot render -->\n"
@@ -12149,7 +12732,7 @@ def main() -> int:
     if pilot.exists() and MARK not in pilot.read_text(encoding="utf-8", errors="replace"):
         sys.exit(f"STOP: {pilot} exists and was not written by this script; rename it first")
 
-    out = args.out.resolve()
+    out = args.out.parent.resolve() / args.out.name  # a link of that name is moved aside, not the film behind it
     cli = shlex.split(args.hyperframes) if args.hyperframes else cli_command()
     command = cli + [
         "render", str(index.parent), "-c", pilot.name, "-q", args.quality, "-o", str(out)]
@@ -12169,7 +12752,7 @@ def main() -> int:
     if out.is_dir():
         sys.exit(f"STOP: --out {out} is a folder; give the pilot's .mp4 file name")
     out.parent.mkdir(parents=True, exist_ok=True)
-    if out.exists():  # an earlier pilot would pass for this one if the render wrote nothing: move it aside
+    if ke.there(out):  # an earlier pilot would pass for this one if the render wrote nothing: move it aside
         stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
         keep = out.parent / "_prev" / f"{out.stem}.{stamp}{out.suffix}"
         while keep.exists():  # never replace an earlier kept pilot
@@ -12178,12 +12761,13 @@ def main() -> int:
         keep.parent.mkdir(exist_ok=True)
         out.rename(keep)
         print(f"moved the earlier {out.name} to {keep}")
-    pilot.write_text(body, encoding="utf-8")
+    ke.write_text(pilot, body, into=ke.pages(index.parent))  # one left by a stopped run, tried out by hand since, is kept
     try:
         # a render that dropped files fails with 3 and the film is renamed to <name>.incomplete.mp4
         result = run_watching(command, env, out)
     finally:
-        pilot.unlink(missing_ok=True)
+        if ke.untouched(pilot):
+            pilot.unlink()
     if result or not out.is_file():
         print(f"pilot_render=failed exit={result}", file=sys.stderr)
         return result or 1
@@ -12252,6 +12836,9 @@ from pathlib import Path
 
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese on a non-UTF-8 console
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
+
 CHECKS = ("syntax", "numbers", "figure", "graph", "symbols")
 NEED_REASON = ("syntax", "numbers", "symbols")
 VALUES = ("pass", "n/a")
@@ -12301,7 +12888,7 @@ def shows_math(text: str) -> bool:
 
 
 def frame_files(project: Path) -> list[Path]:
-    return sorted((project / "compositions" / "frames").glob("*.html"))
+    return ke.material((project / "compositions" / "frames").glob("*.html"), project)
 
 
 def frame_for_key(project: Path, key: str) -> Path | None:
@@ -12437,7 +13024,7 @@ def cmd_stamp(a) -> int:
         return 1
     for entry in data["shots"]:
         entry["fingerprint"] = fingerprint((project / entry["file"]).read_text(encoding="utf-8"))
-    record.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    ke.update(record, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     print(f"stamped {len(data['shots'])} shot(s) in {record}")
     return 0
 
@@ -12523,7 +13110,8 @@ Each cue lingers 0.12 s after the clause ends, never past the next cue. Text is 
 own wording, never a transcription.
 
 It only reads audio_meta.json, so it is safe after fix_voice.py (re-running voice_meta.py would
-re-trim the raw takes and undo a fixed line).
+re-trim the raw takes and undo a fixed line). An SRT you corrected by hand is not lost on a rerun: it is renamed
+to <film>.before-<time>.srt first (keep_edits.py; the record is in the project folder, not beside the film).
 
   python3 meta_srt.py --project <dir> --out <film>.srt
 """
@@ -12534,6 +13122,9 @@ import json
 from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 HOLD = 0.12
 
@@ -12562,8 +13153,7 @@ def main() -> int:
     lines = []
     for n, (s, e, text) in enumerate(cues, 1):
         lines += [str(n), f"{stamp(s)} --> {stamp(e)}", text, ""]
-    a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text("\n".join(lines), encoding="utf-8")
+    ke.write_text(a.out, "\n".join(lines), book=Path(a.project))
     print(f"srt={a.out} cues={len(cues)} total={offset:.2f}s")
     return 0
 
@@ -12761,6 +13351,9 @@ from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
+
 MARK = "/* caption face (patch_captions.py) */"
 
 
@@ -12773,7 +13366,7 @@ def mark_caption_track(project):
     m = re.search(r'<div\b(?=[^>]*\bid="el-captions")[^>]*>', t)
     if m and "data-track-kind" not in m.group(0):
         tag = m.group(0)[:-1].rstrip() + '\n        data-track-kind="captions"\n      >'
-        index.write_text(t[:m.start()] + tag + t[m.end():], encoding="utf-8")
+        ke.update(index, t[:m.start()] + tag + t[m.end():], into=ke.pages(project))
         print('marked #el-captions data-track-kind="captions" in index.html')
 
 
@@ -12797,7 +13390,7 @@ def main():
     fonts = project / "assets" / "fonts"
     faces = [f'@font-face {{ font-family: "{cjk}"; src: url("assets/fonts/{cjk_file}"); font-weight: 200 900; }}']
     # declare every local woff2 so all families captions.html names resolve (lint: font_family_without_font_face)
-    for f in sorted(fonts.glob("*.woff2")):
+    for f in ke.material(fonts.glob("*.woff2"), project):
         fam, _, style = f.stem.partition("-")
         fam = {"HankenGrotesk": "Hanken Grotesk", "DMMono": "DM Mono"}.get(fam, re.sub(r"(?<=[a-z])(?=[A-Z])", " ", fam))
         w = {"Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700}.get(style, 400)
@@ -12807,7 +13400,7 @@ def main():
            f'\n  .caption-line {{ font-family: "{latin}", "{cjk}", sans-serif !important; font-weight: {weight} !important;'
            f" letter-spacing: 0.02em !important; line-height: 1.3 !important; }}\n")
     i = html.index("</style>")
-    html_path.write_text(html[:i] + css + html[i:], encoding="utf-8")
+    ke.update(html_path, html[:i] + css + html[i:], book=project, into=ke.pages(project))
     print("patched captions.html")
 
 
@@ -12878,6 +13471,9 @@ from urllib.parse import quote
 from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 START, END = "<!-- PLACE:start -->", "<!-- PLACE:end -->"
 JS_START, JS_END = "<!-- PLACE-JS:start -->", "<!-- PLACE-JS:end -->"
@@ -13317,7 +13913,7 @@ def check_placements(project, spec):
     no entry is only checked for its treated file.
     """
     frames_dir = project / "compositions" / "frames"
-    stems = {f.stem: f for f in frames_dir.glob("*.html")} if frames_dir.is_dir() else {}
+    stems = {f.stem: f for f in ke.material(frames_dir.glob("*.html"), project)} if frames_dir.is_dir() else {}
     lengths = frame_lengths(project)
     treated_dir = project / "assets" / "images" / "treated"
     problems, warnings = [], []
@@ -13434,7 +14030,7 @@ def plan_frames(project, spec, theme, text):
     for k, p in enumerate(spec.get("placements", [])):
         by_frame.setdefault(p["frame"], []).append((k, p))
     plans, problems = {}, []
-    for f in sorted((project / "compositions" / "frames").glob("*.html")):
+    for f in ke.material((project / "compositions" / "frames").glob("*.html"), project):
         with open(f, encoding="utf-8", newline="") as fh:
             original = fh.read()
         t = strip_previous(original)
@@ -13469,6 +14065,11 @@ def plan_frames(project, spec, theme, text):
                 t = t[:close] + js + t[close:]
         plans[f] = (t, len(items), original)
     return plans, problems
+
+
+def blocks(text):
+    """What an earlier run placed into a frame, or this one is about to."""
+    return re.findall(re.escape(START) + r".*?" + re.escape(END) + "|" + re.escape(JS_START) + r".*?" + re.escape(JS_END), text, re.S)
 
 
 def is_number(value):
@@ -13540,8 +14141,8 @@ def main():
         sys.exit("STOP: nothing placed; fix these first:\n" + "\n".join(f"  - {x}" for x in problems))
     for f, (new_text, count, original) in plans.items():
         if new_text != original:  # a frame with nothing to place (or no change) keeps its bytes, CRLF included
-            with open(f, "w", encoding="utf-8", newline="") as fh:
-                fh.write(new_text)
+            ke.keep_block(f, f"{f.stem} placed media", blocks(original), blocks(new_text), project, ke.pages(project))
+            ke.update(f, new_text, book=project, into=ke.pages(project))
         if count:
             print("placed", count, "item(s) in", f.name)
 
@@ -13597,7 +14198,8 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
+from hf_cli import captures, cli_command, cli_env  # noqa: E402  the sibling launcher helper
+import keep_edits as ke  # noqa: E402
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 from explainer_build import GSAP_TAG as GSAP  # noqa: E402  the same tag index.html loads
@@ -13642,7 +14244,7 @@ def frame_duration(project: Path, stem: str, text: str) -> str:
 
 def frame_project(project: Path, frame: str, guides: bool, use_theme: bool) -> tuple[Path, str]:
     frames = project / "compositions" / "frames"
-    hits = [f for f in sorted(frames.glob("*.html")) if f.stem == frame or f.stem.startswith(frame + "-")]
+    hits = [f for f in ke.material(frames.glob("*.html"), project) if f.stem == frame or f.stem.startswith(frame + "-")]
     if len(hits) != 1:
         sys.exit(f"STOP: --frame {frame} matches {len(hits)} files in {frames}")
     src = hits[0]
@@ -13736,7 +14338,8 @@ def main() -> int:
         shelved = shelve_previous(out)
         if shelved:
             print(f"moved {len(shelved)} earlier file(s) to {shelved[0].parent}")
-        result = subprocess.run(command, env=env, check=False).returncode
+        with ke.keeping(captures(out), out, out / "_prev"):  # the CLI clears every picture there that looks like a capture
+            result = subprocess.run(command, env=env, check=False).returncode
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)  # removes the assets symlink, never the project's files
@@ -14361,6 +14964,7 @@ import sys
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 import sfx_extra  # noqa: E402
 from sfx_engine import synth  # noqa: E402
 from sfx_engine.mix import Mix  # noqa: E402
@@ -14552,7 +15156,9 @@ def main(argv: list[str] | None = None) -> int:
             if warning:
                 print(f"WARN: {warning}")
             left, right = render_one(args.sound, parse_pairs(args.args), args.peak_db, args.pan, args.seed)
+            ke.set_aside(args.out)
             write_stereo(args.out, left, right)
+            ke.remember(args.out)
             print(f"wrote {args.out}: {args.sound}, {len(left) / SR:.3f}s, {SR} Hz stereo, peak {args.peak_db} dBFS")
             return 0
         data = load_cues(args.sheet)
@@ -14569,7 +15175,9 @@ def main(argv: list[str] | None = None) -> int:
     target = args.lufs if args.lufs is not None else float(data.get("target_lufs", -14.0))
     stats = mix.master(target_lufs=target)
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    ke.set_aside(args.out)
     mix.write(str(args.out))
+    ke.remember(args.out)
     print(f"wrote {args.out}: {data['duration']}s, {mix.count} sounds, {stats['lufs']:.1f} LUFS, "
           f"true peak {stats['peak_db']:.1f} dBFS")
     print("check_render_beats=" + ",".join(f"{t:g}" for t in times))
@@ -14871,6 +15479,9 @@ Frames come from a rendered video (via ffmpeg) or from existing images
 (e.g. hyperframes snapshot output). Tiles default to 360 px wide, the
 phone-feed width, so a readable tile means a readable phone.
 
+A rerun replaces its own earlier pages. A <name>-N.png that it did not make, or that
+somebody drew on since, is moved to _prev/<time>/ first.
+
   python3 sheet.py --video out/draft.mp4 --timeline timeline.js
   python3 sheet.py --video out/draft.mp4 --from 3 --to 5 --every 0.2
   python3 sheet.py --video out/draft.mp4 --at 3.7,3.75,3.8
@@ -14888,6 +15499,9 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 COLS, ROWS = 4, 2
@@ -14976,7 +15590,9 @@ def build_sheets(tiles, out_dir, width, stem):
             draw.text((x + 4, y + 4), label, fill=(240, 240, 240), font=font)
             sheet.paste(img, (x, y + LABEL_H))
         dest = out_dir / f"{stem}-{n // per + 1}.png"
-        sheet.save(dest)
+        fresh = out_dir / f".{dest.name}"
+        sheet.save(fresh, format="PNG")
+        ke.put(fresh, dest, shelf=True)
         written.append(dest)
     drop_stale(out_dir, stem, len(written))
     return written
@@ -14987,15 +15603,17 @@ def drop_stale(out_dir, stem, kept):
 
     Otherwise a folder reviewed with "open every sheet" still holds pages of the previous
     render, and an old frame passes for the current one. Only exact <stem>-<number>.png
-    names are touched, so other files in the folder stay.
+    names are touched, so other files in the folder stay. A page this script did not make,
+    or one marked up since, goes to _prev/<time>/ instead.
     """
     pattern = re.compile(rf"^{re.escape(stem)}-(\d+)\.png$")
     removed = []
     for f in sorted(Path(out_dir).glob(f"{stem}-*.png")):
         m = pattern.match(f.name)
         if m and int(m.group(1)) > kept:
-            f.unlink()
-            removed.append(f.name)
+            if not ke.set_aside(f, shelf=True):
+                f.unlink()
+                removed.append(f.name)
     if removed:
         print(f"removed {len(removed)} sheet(s) left from an earlier run: {', '.join(removed)}")
     return removed
@@ -15040,12 +15658,13 @@ def main():
             sys.exit("with --video, give --timeline, --at, or --from/--to")
         if not moments:
             sys.exit(f"STOP: {why}; no sheet written and earlier {a.name}-*.png pages left as they were")
-        tmp = Path(tempfile.mkdtemp(prefix="sheet-"))
         end = duration(a.video)
-        tiles = [(lbl, grab(a.video, t, tmp / f"f{i:03d}.png", end)) for i, (lbl, t) in enumerate(moments)]
 
-    for path in build_sheets(tiles, Path(a.out), a.width, a.name):
-        print(path)
+    with tempfile.TemporaryDirectory(prefix="sheet-") as tmp:
+        if not a.images:
+            tiles = [(lbl, grab(a.video, t, Path(tmp) / f"f{i:03d}.png", end)) for i, (lbl, t) in enumerate(moments)]
+        for path in build_sheets(tiles, Path(a.out), a.width, a.name):
+            print(path)
 
 
 if __name__ == "__main__":
@@ -15091,6 +15710,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 LABEL = re.compile(r"^\s*\[(.+?)\]\s*$")
@@ -15201,12 +15823,11 @@ def main() -> int:
                 words.append({"word": w.word, "start": w_start, "end": w_end})
                 last_word_end = max(last_word_end, w_end)
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps({
+    ke.write_text(args.out, json.dumps({  # a transcript corrected by hand is kept beside it
         "engine": "faster-whisper", "model": args.model, "window": [args.start, args.end],
         "chunk_s": args.chunk, "vad": args.vad, "prompt": bool(prompt), "temperature": 0.0,
         "segments": seg_out, "words": words, "dropped": dropped,
-    }, ensure_ascii=False, indent=1), encoding="utf-8")
+    }, ensure_ascii=False, indent=1))
     for seg in seg_out:
         print(f"{seg['start']:>8.2f} {seg['end']:>8.2f} {seg['text']}")
     for seg in dropped:
@@ -15255,6 +15876,9 @@ from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
+
 EXTRA = "".join(chr(c) for c in range(0x20, 0x7F)) + "，。、？！：；「」『』（）《》〈〉—…·・～％＋－×÷＝≈≠→←↑↓①②③④⑤⑥⑦⑧⑨⑩²³°μ"
 # symbols assets/explainer/math-kit.js writes at runtime (its tex() turns "-" into U+2212, "<=" into ≤, \angle into ∠ ...),
 # so they never appear literally in the frame files this script scans
@@ -15264,7 +15888,7 @@ EXTRA += "−±≤≥∠△∥⊥≅∽√π∞⇒∴∵⋯"
 def compositions(project):
     comp = project / "compositions"
     # root *.js too: a single-file film (mode B) keeps its captions in timeline.js
-    files = sorted(comp.glob("**/*.html")) + [project / "index.html"] + sorted(project.glob("*.js"))
+    files = ke.material(comp.glob("**/*.html"), project) + [project / "index.html"] + ke.material(project.glob("*.js"), project)
     return [f for f in files if f.exists()]
 
 
@@ -15292,7 +15916,7 @@ def main():
             t2 = re.sub(r"assets/fonts/([\w.-]+?)\.subset\.(?:woff2|ttf|otf)",
                         lambda m: f"assets/fonts/{full_name(m.group(1))}", t)
             if t2 != t:
-                f.write_text(t2, encoding="utf-8")
+                ke.update(f, t2, book=project, into=ke.pages(project))
         print("url()s point at the full fonts again")
         return
 
@@ -15336,7 +15960,9 @@ def main():
         sub = subset.Subsetter(opts)
         sub.populate(text="".join(sorted(chars)))
         sub.subset(font)
-        subset.save_font(font, str(out), opts)
+        fresh = out.with_name(f".{out.name}")
+        subset.save_font(font, str(fresh), opts)
+        ke.put(fresh, out, book=project)
         print(f"{name}: {src.stat().st_size / 1e6:.1f} MB -> {out.name} {out.stat().st_size / 1e3:.0f} KB")
         renames[name] = out.name
 
@@ -15347,7 +15973,7 @@ def main():
             stem = Path(full).stem
             t2 = re.sub(rf"assets/fonts/{re.escape(stem)}(?:\.subset\.(?:woff2|ttf|otf)|\.(?:ttf|otf))", f"assets/fonts/{small}", t2)
         if t2 != t:
-            f.write_text(t2, encoding="utf-8")
+            ke.update(f, t2, book=project, into=ke.pages(project))
             print("repointed", f.relative_to(project))
 
 
@@ -15384,6 +16010,9 @@ from pathlib import Path
 import random
 import wave
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 RATE = 44100
@@ -15555,21 +16184,23 @@ def main() -> int:
         pcm[2 * i] = int(max(-1.0, min(1.0, left[i] * gain)) * 32767)
         pcm[2 * i + 1] = int(max(-1.0, min(1.0, right[i] * gain)) * 32767)
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    ke.set_aside(args.out)
     with wave.open(str(args.out), "wb") as wav:
         wav.setnchannels(2)
         wav.setsampwidth(2)
         wav.setframerate(RATE)
         wav.writeframes(pcm.tobytes())
 
+    ke.remember(args.out)
     sidecar = args.out.with_suffix(".json")
-    sidecar.write_text(json.dumps({
+    ke.write_text(sidecar, json.dumps({
         "file": args.out.name, "duration_s": round(n / RATE, 3), "bpm": args.bpm,
         "key": args.key, "mode": args.mode, "mood": args.mood, "seed": args.seed,
         "beat_s": round(beat, 4), "bar_s": round(bar, 4), "bar_times": bar_times,
         "beat_times": [round(i * beat, 4) for i in range(int(args.duration / beat) + 1)],
         "hits": hits, "whoosh": whooshes,
         "licence": "original output of synth_score.py; no third-party material",
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    }, ensure_ascii=False, indent=2))
     print(f"score={args.out} duration_s={n / RATE:.3f} bpm={args.bpm} bars={bars} sidecar={sidecar}")
     return 0
 
@@ -15603,7 +16234,10 @@ The first run keeps pristine copies in .hyperframes/pre-theme/; every later run 
 so the theme can be changed and re-applied any number of times. Also recolors index.html's ground.
 Every themed file carries a THEMED marker. A file WITHOUT the marker was regenerated since the last
 run (explainer_build.py captions / assemble, a frame worker rewrite), so its pristine copy is
-refreshed from it first; upstream had to delete stale pre-theme copies by hand. Re-run
+refreshed from it first; upstream had to delete stale pre-theme copies by hand. A pristine copy
+somebody corrected is kept as <name>.before-<time>.html when that happens, and a themed file somebody
+edited by hand goes to .hyperframes/kept/<time>/ before it is made again. --restore leaves a file without
+the marker alone: it was written again since, so it is not themed and newer than its copy. Re-run
 `explainer_build.py transitions inject` and place_media.py after every theme.py run (both edit
 themed output); `explainer_build.py build` runs them in that order.
 
@@ -15615,10 +16249,12 @@ Adapted from mathruffian-dot/claude-motion-explainer (MIT); see references/third
 import argparse
 import json
 import re
-import shutil
 from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 MARK = "/* theme accents (theme.py) */"
 THEMED = "/* themed by theme.py */"
@@ -15692,13 +16328,17 @@ def main():
     a = ap.parse_args()
     project = Path(a.project).resolve()
     comp, keep = project / "compositions", project / ".hyperframes" / "pre-theme"
-    files = sorted((comp / "frames").glob("*.html")) + [comp / "captions.html", project / "index.html"]
+    files = ke.material((comp / "frames").glob("*.html"), project) + [comp / "captions.html", project / "index.html"]
     files = [f for f in files if f.exists()]
     if a.restore:
         for f in files:
             k = keep / f.relative_to(project)
-            if k.exists():
-                shutil.copy2(k, f)
+            if not k.exists():
+                continue
+            if THEMED not in f.read_text(encoding="utf-8"):  # written again since: not themed, and newer than the copy
+                print("left as it is (written again since the last theme.py run):", f.relative_to(project))
+                continue
+            ke.write_bytes(f, k.read_bytes(), book=project, into=ke.pages(project))
         print("restored the source palette")
         return
     th = json.loads((project / "theme.json").read_text(encoding="utf-8"))
@@ -15706,10 +16346,11 @@ def main():
         k = keep / f.relative_to(project)
         regenerated = k.exists() and THEMED not in f.read_text(encoding="utf-8")
         if not k.exists() or regenerated:
-            k.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(f, k)
+            ke.write_bytes(k, f.read_bytes(), book=project)
             if regenerated:
                 print("refreshed pristine copy of", f.relative_to(project))
+        else:  # it starts again from the pristine copy, so what was changed in the themed file goes
+            ke.set_aside(f, book=project, into=ke.pages(project), copy=True)
         text = recolor(k.read_text(encoding="utf-8"), th)
         if f.name == "captions.html":
             i = text.rindex("</style>")
@@ -15718,7 +16359,8 @@ def main():
             i = text.index("</style>")
             accents = th.get("accents", {}).get(f.stem)
             text = text[:i] + (accent_css(accents, th) if accents else "") + font_css(th, "#root") + text[i:]
-        f.write_text(stamp(text), encoding="utf-8")
+        ke.update(f, stamp(text), book=project, into=ke.pages(project))
+        ke.remember(f, book=project)
         print("themed", f.relative_to(project))
     print(f"theme: bg {th['bg']} / fg {th['fg']} / accent {th['accent']}")
 
@@ -15742,7 +16384,8 @@ modes:
   duotone — grayscale, then shadows -> theme bg, highlights -> theme fg (photos from the web:
             they join the palette and leave the accent color to the film's key points)
   keep    — keep the colors (images generated on-theme), optional darken factor
-Writes assets/images/treated/<name>.jpg.   python3 treat_images.py --project <dir>
+Writes assets/images/treated/<name>.jpg (one retouched by hand is kept as <name>.before-<time>.jpg).
+  python3 treat_images.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer-video (MIT); see references/third-party-licenses.md.
 """
@@ -15753,6 +16396,9 @@ from pathlib import Path
 from PIL import Image, ImageEnhance, ImageOps
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
 
 
 def hex_rgb(h):
@@ -15787,7 +16433,9 @@ def main():
         if s.get("darken"):
             im = ImageEnhance.Brightness(im).enhance(s["darken"])
         dest = out_dir / f"{name}.jpg"
-        im.save(dest, quality=88)
+        fresh = out_dir / f".{dest.name}"
+        im.save(fresh, format="JPEG", quality=88)
+        ke.put(fresh, dest, book=project)
         print(f"{name}: {im.size[0]}x{im.size[1]} -> {dest.relative_to(project)}")
 
 
@@ -15821,6 +16469,9 @@ from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
+
 MARK = "/* local Latin faces (unify_frames.py) */"
 END = "/* end local Latin faces */"
 # Matches one line exactly as faces() writes it. Only used for frames written before END existed, so a
@@ -15835,7 +16486,7 @@ FAMILY_NAMES = {"HankenGrotesk": "Hanken Grotesk", "DMMono": "DM Mono", "JetBrai
 
 def faces(fonts_dir):
     out = []
-    for f in sorted(fonts_dir.glob("*.woff2")):
+    for f in ke.material(fonts_dir.glob("*.woff2"), fonts_dir):
         fam, _, style = f.stem.partition("-")
         fam = FAMILY_NAMES.get(fam, re.sub(r"(?<=[a-z])(?=[A-Z])", " ", fam))
         w = WEIGHTS.get(style.replace("Italic", "") or "Regular", 400) if style != "Italic" else 400
@@ -15866,9 +16517,10 @@ def main():
                 return m.group(0).replace(stack, f'"{lat}", ' + stack.lstrip(), 1)
         return m.group(0)
 
-    for f in sorted((project / "compositions" / "frames").glob("*.html")):
+    for f in ke.material((project / "compositions" / "frames").glob("*.html"), project):
         t0 = f.read_text(encoding="utf-8")
         t = re.sub(r"[ \t]*@import url\(\"https://fonts\.googleapis\.com[^\n]*\n", "", t0)
+        own = t != t0                       # whether anything of the page itself changes, not only the block below
         if MARK in t and END in t:
             t = re.sub(re.escape(MARK) + r".*?" + re.escape(END) + r"[ \t]*\n", lambda m: block, t, count=1, flags=re.S)
         elif MARK in t:
@@ -15876,12 +16528,16 @@ def main():
         else:
             i = re.search(r"<style[^>]*>", t).end()
             t = t[:i] + "\n    " + block + t[i:]
+        before = t
         t = re.sub(r"font-family:\s*([^;{}]*,[^;{}]*);", fix_stack, t)
         if hair:
             t = re.sub(r'(hair(?:line)?-top"\]\s*\{\s*top:\s*)[\d.]+(px|cqw)', rf"\g<1>{hair['top']}", t)
             t = re.sub(r'(hair(?:line)?-bottom"\]\s*\{\s*top:\s*)[\d.]+(px|cqw)', rf"\g<1>{hair['bottom']}", t)
+        own = own or t != before
         if t != t0:
-            f.write_text(t, encoding="utf-8")
+            faces_in = lambda text: re.findall(re.escape(MARK) + r".*?" + re.escape(END), text, re.S)
+            ke.keep_block(f, f"{f.stem} font faces", faces_in(t0), faces_in(t), project, ke.pages(project), more=own)
+            ke.update(f, t, book=project, into=ke.pages(project))
         print("patched" if t != t0 else "ok     ", f.name)
 
 
@@ -15917,6 +16573,9 @@ difference touches a number, a negation (不、沒、無、非、未、別、勿
 differences that change the meaning while barely moving the ratio (one dropped 「不」 in a 47-character
 line still scores 0.98). When the shared route falls back to MacWhisper, which writes only the SRT,
 the cues of that SRT are compared instead of words.
+A run never reads an earlier transcript, but it does not throw away one you corrected either: narration.srt (and
+the other files here) is replaced only when it is exactly what the last run made; otherwise it is first renamed to
+narration.before-<time>.srt.
 Exit 0: nothing flagged. Exit 1: some lines are flagged; listen to them, and fix a real misreading
 with fix_voice.py. Exit 2: the check could not run (no voice files, an unreadable SCRIPT.md, ffmpeg
 or ffprobe failing, or no transcript at all).
@@ -15938,6 +16597,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import keep_edits as ke  # noqa: E402
 import voice_meta  # noqa: E402  script_lines(), the same parser narrate_lines.py follows
 sys.stdout.reconfigure(errors="replace")
 
@@ -16110,11 +16770,13 @@ def run(argv: list[str] | None = None) -> int:
     if a.dry_run:
         return 0
     out.mkdir(parents=True, exist_ok=True)
-    for stale in (srt, words_json):  # never read a transcript left by an earlier run
-        if stale.exists():
-            stale.unlink()
+    for stale in (srt, words_json):  # never read a transcript left by an earlier run, nor lose an edited one
+        if not ke.set_aside(stale):
+            stale.unlink(missing_ok=True)
+    ke.set_aside(joined)
     spans = join_lines(files, joined)
     r = subprocess.run(cmd, capture_output=True, text=True)
+    ke.remember(joined, srt, words_json)
     route = [ln for ln in r.stdout.splitlines() if re.match(r"(local-only|route|skip|fallback|engine_used)=", ln)]
     for ln in route:
         print(ln)
@@ -16145,7 +16807,7 @@ def run(argv: list[str] | None = None) -> int:
     report = {"engine_used": used,
               "groq_fallback_reason": next((r for r in reasons if r.startswith("groq-")), None),
               "fallback_reasons": reasons, "threshold": a.threshold, "flagged": flagged, "lines": rows}
-    (out / "voice_check.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    ke.write_text(out / "voice_check.json", json.dumps(report, ensure_ascii=False, indent=2))
     print(f"voice_check: {len(rows) - len(flagged)}/{len(rows)} lines match (engine {used})"
           + (f"; listen to line(s) {flagged}" if flagged else "") + f" -> {out / 'voice_check.json'}")
     return 1 if flagged else 0
@@ -16167,6 +16829,8 @@ For each <project>/assets/voice/raw/NN.wav (NN = storyboard frame number, from a
   3. write audio_meta.json: voices[{frame, path, source:"host", speech_s, duration_s,
      words:[{text,start,end}]}]; an existing file's "bgm", "sfx" and any other keys are kept, so
      re-running after placing music or effects does not drop them
+A line changed since the last run (fix_voice.py, a hand edit of its WAV or of its clause times) is made again from
+raw/, but what was there is kept first as NN.before-<time>.wav and audio_meta.before-<time>.json.
 
 Clause-level "words" keep captions in the script's own text — no ASR, so no simplified-character
 or digit/number mismatches. `explainer_build.py captions` then groups clauses into caption lines;
@@ -16188,6 +16852,9 @@ import sys
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keep_edits as ke  # noqa: E402
+
 HEAD_KEEP, TAIL_KEEP = 0.08, 0.15
 # The film's very first caption cue must not sit at 0.000: the caption skin switches the active word
 # with tl.set(..., start), and a set at position 0 never fires in a seek-driven render, so the
@@ -16198,6 +16865,12 @@ NOISE, MIN_GAP = "-38dB", 0.10
 SPLIT = r"[，。？！；、：,.?!;:]"
 MIN_CLAUSE = 0.2   # a clause shorter than this (say 「對」) still gets this much time, never a negative span
 LINE_HEAD = re.compile(r"^##[ \t]+Line[ \t]+(\d+)\b.*$", re.M)
+
+
+def voice_key(n):
+    """In the record, line by line: only the voices of audio_meta.json are made here, bgm and sfx are yours."""
+    return f"audio_meta.json voice {int(n)}"
+
 
 
 class ScriptError(Exception):
@@ -16342,7 +17015,7 @@ def main():
         src = raw / f"{n:02d}.wav"
         if not src.exists():
             sys.exit(f"missing {src}")
-        dst = out / f"{n:02d}.wav"
+        final, dst = out / f"{n:02d}.wav", out / f".{n:02d}.new.wav"
         trim(src, dst)
         spans, total = speech_spans(dst)  # pauses measured at the original level, so timing stays put
         timed = time_clauses(clauses(lines[n]), spans)
@@ -16354,6 +17027,7 @@ def main():
                  f"volume={a.gain_db:.2f}dB,alimiter=limit=0.84:level=false",
                  "-c:a", "pcm_s16le", str(louder)])
             louder.replace(dst)
+        ke.put(dst, final, book=project)
         pad = a.last_pad if n == frames[-1] else a.pad
         voices.append({
             "frame": n, "path": f"assets/voice/{n:02d}.wav", "source": "host",
@@ -16365,10 +17039,15 @@ def main():
     old = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     meta = {"bgm": old.get("bgm"), "voices": voices, "sfx": old.get("sfx") or []}
     meta.update({k: v for k, v in old.items() if k not in meta})
+    known, now = ke.recorded(project), {v["frame"]: v for v in voices}
+    if any(v != now.get(v.get("frame")) and known.get(voice_key(v.get("frame") or 0)) != ke.value_digest(v)
+           for v in old.get("voices") or []):
+        ke.set_aside(meta_path, copy=True)
     if old.get("bgm") or old.get("sfx"):
         print(f"kept from the existing audio_meta.json: bgm {'yes' if old.get('bgm') else 'no'}, "
               f"{len(old.get('sfx') or [])} sound effect(s)")
-    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    ke.update(meta_path, json.dumps(meta, ensure_ascii=False, indent=2))
+    ke.note(project, {voice_key(v["frame"]): ke.value_digest(v) for v in voices})
     print("total", round(sum(v["duration_s"] for v in voices), 2), "s -> audio_meta.json")
 
 
@@ -16994,7 +17673,8 @@ class H3LocalRunnerTests(unittest.TestCase):
         self.assertIn("--force-clip", printed)
         code, calls, printed = self.run_runner(True, force_clip=True)
         self.assertEqual((code, len(calls)), (0, 1), printed)
-        self.assertEqual(len(list((out / "_prev").glob("*/clip.mp4"))), 1)
+        self.assertEqual(len(list(out.glob("clip.before-*.mp4"))), 1)
+        self.assertRegex(printed, r"the old clip is now .*clip\.before-\d{8}-\d{6}\.mp4 \(\d+ KB\), its records are in ")
         self.assertEqual(len(list((out / "_prev").glob("*/h3_meta.json"))), 1, "fifth review: h3_meta.json goes too")
 
     def quiet_prompt(self):
@@ -17806,7 +18486,7 @@ class Fix1221RemainingTests(CloudProjectHelpers, unittest.TestCase):
         code, out = self.quiet(ai_video.cmd_run, self.project, None, "config", False, 2.0, True)
         self.assertEqual(code, 0, out)
         self.assertEqual(self.runs(), ["v-a", "v-a"])
-        self.assertEqual(len(list((out_dir / "_prev").glob("*/clip.mp4"))), 1)
+        self.assertEqual(len(list(out_dir.glob("clip.before-*.mp4"))), 1)
         for args in (("check", "--project", str(self.project), "--force-clip"),
                      ("prompt", "--project", str(self.project), "--force-clip")):
             r = self.run_main(*args)
@@ -17921,7 +18601,7 @@ class Review1221FifthTests(CloudProjectHelpers, unittest.TestCase):
 
     def test_no_runner_overwrites_the_cloud_record(self):  # 2026-12-26: h3_runner.py wrote meta.json too
         code = (Path(ai_video.__file__).resolve().parent / "h3_runner.py").read_text(encoding="utf-8")
-        self.assertIn('(out / "comfy_meta.json").write_text', code)
+        self.assertIn('ke.write_text(out / "comfy_meta.json"', code)
         self.assertNotIn('"meta.json"', code)
 
     def test_a_record_of_another_clip_is_not_used(self):  # 2026-12-26: a fetched clip beside the record of the one before
@@ -18722,6 +19402,55 @@ class ChangingFilmTests(unittest.TestCase):
             code, errors = self.check(self.tmp / "b.mp4")
             self.assertEqual(code, 1, k)
             self.assertIn("does not decode cleanly", errors[0])
+
+
+class OldOutputTests(unittest.TestCase):
+    def setUp(self):
+        self.out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.out, True)
+
+    def put(self, *names):
+        for name in names:
+            (self.out / name).write_text(name, encoding="utf-8")
+
+    def left(self):
+        return (sorted(p.name for p in self.out.iterdir() if p.name != ".generated.json"),
+                sorted(p.name for p in self.out.glob("_prev/*/*")))
+
+    def clean(self):
+        with redirect_stdout(io.StringIO()):
+            check_render.clean_old_output(self.out)
+
+    def test_only_what_an_earlier_run_made_is_deleted(self):
+        self.put("spot_01.jpg", "contact_sheet.jpg", "render_check.json")
+        check_render.ke.remember(*self.out.iterdir())
+        self.put("spot_02.jpg", "waveform.png", "notes.txt")
+        self.clean()
+        self.assertEqual(self.left(), (["_prev", "notes.txt"], ["spot_02.jpg", "waveform.png"]))
+
+    def test_a_sheet_marked_up_since_is_kept(self):
+        self.put("spot_01.jpg", "contact_sheet.jpg", "render_check.json")
+        check_render.ke.remember(*self.out.iterdir())
+        (self.out / "contact_sheet.jpg").write_text("red circle", encoding="utf-8")
+        self.clean()
+        self.assertEqual(self.left(), (["_prev"], ["contact_sheet.jpg"]))
+
+    def test_without_a_report_of_ours_nothing_is_deleted(self):
+        for report in (None, "{", "[]", '{"video": "x"}'):
+            shutil.rmtree(self.out)
+            self.out.mkdir()
+            self.put("contact_sheet.jpg", "spot_01.jpg", "my contact_sheet.jpg")
+            if report is not None:
+                (self.out / "render_check.json").write_text(report, encoding="utf-8")
+            self.clean()
+            kept, moved = self.left()
+            self.assertEqual(kept, ["_prev", "my contact_sheet.jpg"], report)
+            self.assertEqual(moved, ["contact_sheet.jpg", *(["render_check.json"] if report is not None else []), "spot_01.jpg"], report)
+
+    def test_an_empty_or_missing_folder(self):
+        self.clean()
+        self.assertEqual(self.left(), ([], []))
+        check_render.clean_old_output(self.out / "none")
 
 
 class FlashRuleTests(unittest.TestCase):
@@ -20952,7 +21681,7 @@ class OutsideFilesTests(unittest.TestCase):
         cli = (SCRIPTS / "hf_cli.py").read_text(encoding="utf-8")
         pilot = (SCRIPTS / "make_pilot.py").read_text(encoding="utf-8")
         self.assertIn('if word == "render"', cli)
-        self.assertIn("return run_watching(command, cli_env(), render_output(allowed), render_folder(allowed))", cli)
+        self.assertIn("run_watching(command, cli_env(), render_output(allowed), render_folder(allowed))", cli)
         self.assertIn("run_watching(command, env, out)", pilot)
         self.assertNotIn("subprocess.run(command", pilot)
         with mock.patch.object(hf_cli, "run_watching", return_value=0) as watched, \
@@ -21080,6 +21809,1311 @@ class UnknownRamTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HW_CHECK_PY_637811D7E6
+
+# code-animation-video/tests/test_keep_edits.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_keep_edits.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_keep_edits.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_KEEP_EDITS_PY_53E54B1D4C'
+"""Running a script again must not lose what somebody changed by hand since (2026-12-28).
+
+Case.rerun() puts every script through the same four situations: made for the first time (nothing is kept, nothing is
+said), run again untouched (no extra copy), run again after an edit (the edited file stays under another name and the
+script says so), and a project from before there was a record (nothing is lost, and the run after that is quiet).
+"""
+import io
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.path[:0] = [str(SCRIPTS), str(Path(__file__).resolve().parent)]
+import find_images  # noqa: E402
+import h3_runner  # noqa: E402
+import hf_cli  # noqa: E402
+import test_explainer_build as film  # noqa: E402  its small two-frame project
+import voice_check as vc  # noqa: E402
+try:
+    import keep_edits as ke  # noqa: E402
+except ImportError:   # so the cases below can also be run against an older copy of the scripts
+    ke = None
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+SCRIPT = "## Line 1\n\n    天空為什麼是藍色的？陽光混著顏色。\n\n## Line 2\n\n    藍光波長短，最容易散射。\n"
+
+TRANSCRIBER = textwrap.dedent("""
+    import json, sys
+    a = sys.argv[1:]
+    at = lambda flag: a[a.index(flag) + 1]
+    if "--fail" in open(__file__, encoding="utf-8").readline():
+        sys.exit(1)
+    json.dump({"words": [{"start": 0.1, "end": 1.2, "word": "天空為什麼是藍色的陽光混著顏色"},
+                         {"start": 2.6, "end": 3.4, "word": "藍光波長短最容易散射"}]}, open(at("--raw-json"), "w"))
+    open(at("--out"), "w", encoding="utf-8").write("1\\n00:00:00,100 --> 00:00:01,200\\n天空為什麼是藍色的\\n")
+    print("engine_used=whisperx")
+""")
+
+
+def tool(name, *args, **more):
+    return subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, **more)
+
+
+def speech(path, seconds=1.2, pitch=300):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency={pitch}:duration={seconds}",
+                    "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(path)], check=True, stdin=subprocess.DEVNULL)
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="keep_edits_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name)
+
+    def files(self):
+        return {p for p in self.d.rglob("*") if p.is_file() and not p.name.startswith(".generated.json")}
+
+    def holding(self, data):
+        return [p for p in self.files() if p.read_bytes() == data]
+
+    def rerun(self, again, path, edited, *, place=None):
+        """`again()` makes `path`. Returns what it printed on the run over the edited file."""
+        self.assertNotIn("kept as", again())
+        made, before = path.read_bytes(), self.files()
+        again()
+        self.assertEqual(self.files(), before, "a rerun over an untouched file left a copy")
+        edited = edited(made) if callable(edited) else edited
+        path.write_bytes(edited)
+        said = again()
+        self.assertEqual(path.read_bytes(), made, "the fresh file is not where it belongs")
+        kept = self.holding(edited)
+        self.assertEqual(len(kept), 1, f"the edited {path.name} is gone")
+        if place:
+            self.assertRegex(kept[0].relative_to(self.d).as_posix(), place)
+        self.assertIn(str(kept[0]), said)
+        after = self.files()
+        again()
+        self.assertEqual(self.files(), after, "a second copy of the same edit")
+        self.assertTrue(kept[0].exists())
+        for old in (made, edited + b" "):                        # an old project: no record, untouched or edited
+            for record in self.d.rglob(".generated.json"):
+                record.unlink()
+            path.write_bytes(old)
+            again()
+            self.assertEqual(path.read_bytes(), made)
+            self.assertTrue(self.holding(old), f"{path.name} of an old project is gone")
+            after = self.files()
+            again()
+            self.assertEqual(self.files(), after)
+        return said
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class VoiceCheckTests(Case):
+    def setUp(self):
+        super().setUp()
+        self.p, self.out = self.d / "project", self.d / "checks" / "voice_check"
+        self.p.mkdir()
+        (self.p / "SCRIPT.md").write_text(SCRIPT, encoding="utf-8")
+        for n in (1, 2):
+            speech(self.p / "assets" / "voice" / f"0{n}.wav", 1.5)
+        voices = [{"frame": n, "path": f"assets/voice/0{n}.wav", "words": []} for n in (1, 2)]
+        (self.p / "audio_meta.json").write_text(json.dumps({"voices": voices}), encoding="utf-8")
+        self.fake = self.d / "fake.py"
+        self.fake.write_text(TRANSCRIBER, encoding="utf-8")
+
+    def again(self, expect=0):
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch("sys.stderr", io.StringIO()):
+            code = vc.main(["--project", str(self.p), "--local-only", "--transcriber", str(self.fake)])
+        self.assertEqual(code, expect, out.getvalue())
+        return out.getvalue()
+
+    def test_a_corrected_transcript_is_renamed_not_deleted(self):
+        self.rerun(self.again, self.out / "narration.srt", lambda b: b + "\n改過的一行\n".encode("utf-8"),
+                   place=r"^checks/voice_check/narration\.before-\d{8}-\d{6}\.srt$")
+
+    def test_the_other_files_there_are_kept_too(self):
+        for name in ("narration.words.json", "voice_check.json", "narration.wav"):
+            with self.subTest(name):
+                self.rerun(self.again, self.out / name, lambda b: b + b" ")
+
+    def test_a_transcript_without_a_record_is_kept(self):
+        self.out.mkdir(parents=True)
+        mine = "1\n00:00:00,000 --> 00:00:01,000\n早就在這裡的字幕\n".encode("utf-8")
+        (self.out / "narration.srt").write_bytes(mine)
+        self.again()
+        self.assertEqual(len(self.holding(mine)), 1)
+
+    def test_a_failed_run_neither_reads_nor_loses_it(self):
+        self.again()
+        mine = "改過\n".encode("utf-8")
+        (self.out / "narration.srt").write_bytes(mine)
+        self.fake.write_text("# --fail\n" + TRANSCRIBER, encoding="utf-8")
+        self.again(expect=2)
+        self.assertFalse((self.out / "narration.srt").exists())   # nothing stale left to be read
+        self.assertFalse((self.out / "narration.words.json").exists())
+        self.assertEqual(len(self.holding(mine)), 1)
+
+
+@unittest.skipUnless(Image, "needs Pillow")
+class SheetTests(Case):
+    def shots(self, n):
+        out = []
+        for i in range(n):
+            f = self.d / f"f{i}.png"
+            Image.new("RGB", (64, 36), (i * 12, 0, 0)).save(f)
+            out.append(f)
+        return out
+
+    def sheets(self, n):
+        r = tool("sheet.py", "--images", *self.shots(n), "--out", self.d / "sheets", "--name", "review", "--width", "64")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def marked(self, data):
+        picture = Image.open(io.BytesIO(data)).convert("RGB")
+        picture.paste((255, 0, 0), (0, 0, 20, 20))
+        out = io.BytesIO()
+        picture.save(out, format="PNG")
+        return out.getvalue()
+
+    def test_a_page_somebody_drew_on_goes_to_prev(self):
+        self.rerun(lambda: self.sheets(9), self.d / "sheets" / "review-2.png", self.marked,
+                   place=r"^sheets/_prev/\d{8}-\d{6}(-\d+)?/review-2\.png$")
+
+    def test_a_shorter_run_removes_its_own_pages_and_shelves_the_others(self):
+        self.sheets(20)
+        mine = self.marked((self.d / "sheets" / "review-3.png").read_bytes())
+        (self.d / "sheets" / "review-3.png").write_bytes(mine)
+        (self.d / "sheets" / "review-7.png").write_bytes(b"mine")
+        said = self.sheets(2)
+        self.assertEqual([p.name for p in (self.d / "sheets").glob("*.png")], ["review-1.png"])
+        self.assertIn("removed 1 sheet(s) left from an earlier run: review-2.png", said)
+        for data in (mine, b"mine"):
+            kept = self.holding(data)
+            self.assertEqual(len(kept), 1)
+            self.assertEqual(kept[0].parents[1].name, "_prev")
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class VoiceMetaTests(Case):
+    def setUp(self):
+        super().setUp()
+        (self.d / "SCRIPT.md").write_text(SCRIPT, encoding="utf-8")
+        for n in (1, 2):
+            speech(self.d / "assets" / "voice" / "raw" / f"0{n}.wav", 1 + n / 5)
+
+    def again(self):
+        r = tool("voice_meta.py", "--project", self.d)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def meta(self):
+        return json.loads((self.d / "audio_meta.json").read_text(encoding="utf-8"))
+
+    def test_a_line_mended_since_is_kept(self):
+        fixed = self.d / "fixed.wav"
+        speech(fixed, 1.1, pitch=500)
+        data = fixed.read_bytes()
+        fixed.unlink()
+        self.rerun(self.again, self.d / "assets" / "voice" / "01.wav", data,
+                   place=r"^assets/voice/01\.before-\d{8}-\d{6}\.wav$")
+
+    def test_clause_times_changed_by_hand_are_kept(self):
+        def later(data):
+            meta = json.loads(data)
+            meta["voices"][0]["words"][0]["end"] = 0.777
+            return json.dumps(meta, ensure_ascii=False).encode("utf-8")
+        self.rerun(self.again, self.d / "audio_meta.json", later, place=r"^audio_meta\.before-\d{8}-\d{6}\.json$")
+
+    def test_placing_music_is_no_edit_of_the_voices(self):
+        self.again()
+        meta = dict(self.meta(), bgm={"path": "assets/bgm/bed.wav"})
+        (self.d / "audio_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        before = self.files()
+        self.again()
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.meta()["bgm"], {"path": "assets/bgm/bed.wav"})
+
+
+class CaptionFileTests(Case):
+    def test_a_corrected_srt_is_kept_and_the_delivery_folder_stays_clean(self):
+        project, final = self.d / "project", self.d / "01_Final_Output"
+        project.mkdir()
+        (project / "audio_meta.json").write_text(json.dumps(film.META, ensure_ascii=False), encoding="utf-8")
+
+        def again():
+            r = tool("meta_srt.py", "--project", project, "--out", final / "影片.srt")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.rerun(again, final / "影片.srt", lambda b: b.replace("天空".encode("utf-8"), "藍天".encode("utf-8")),
+                   place=r"^01_Final_Output/影片\.before-\d{8}-\d{6}\.srt$")
+        self.assertEqual([p.name for p in final.iterdir() if p.name.startswith(".")], [])
+
+
+class LyricsTests(Case):
+    def setUp(self):
+        super().setUp()
+        self.text, self.line, self.stt = self.d / "words.txt", self.d / "timeline.json", self.d / "stt.json"
+        self.text.write_text("今天要整理的是筆記\n第一步先放進資料夾\n最後再檢查一次\n", encoding="utf-8")
+        words, t = [], 1.0
+        for sentence in self.text.read_text(encoding="utf-8").split():
+            for c in sentence:
+                words.append({"word": c, "start": round(t, 2), "end": round(t + 0.2, 2)})
+                t += 0.2
+            t += 1.5
+        self.stt.write_text(json.dumps({"words": words}, ensure_ascii=False), encoding="utf-8")
+
+    def ok(self, *args):
+        r = tool("lyrics_timeline.py", *args)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def init(self):
+        return self.ok("init", self.text, "--out", self.line)
+
+    def align(self):
+        return self.ok("align", self.line, "--stt", self.stt)
+
+    def start(self, path, n=0):
+        return json.loads(path.read_text(encoding="utf-8"))["cues"][n]["start"]
+
+    def moved(self, data):
+        times = json.loads(data)
+        times["cues"][0]["start"] = 0.123
+        return json.dumps(times, ensure_ascii=False).encode("utf-8")
+
+    def test_init_does_not_throw_an_aligned_timeline_away(self):
+        self.init()
+        self.init()                                             # blank and untouched: simply replaced
+        self.assertEqual(list(self.d.glob("*.before-*")), [])
+        self.align()
+        aligned = self.line.read_bytes()
+        self.assertIn("kept as", self.init())
+        self.assertIsNone(self.start(self.line))
+        self.assertEqual(len(self.holding(aligned)), 1)
+
+    def test_times_typed_into_the_json_survive_align(self):
+        self.init()
+        self.rerun(self.align, self.line, self.moved, place=r"^timeline\.before-\d{8}-\d{6}\.json$")
+
+    def test_set_does_not_hide_a_typed_time(self):
+        self.init()
+        self.align()
+        self.line.write_bytes(self.moved(self.line.read_bytes()))
+        self.ok("set", self.line, "3", "--start", self.start(self.line, 2) + 0.1)
+        self.align()
+        kept = list(self.d.glob("timeline.before-*.json"))
+        self.assertEqual([self.start(p) for p in kept], [0.123])
+
+    def test_set_alone_leaves_no_copy(self):
+        self.init()
+        self.align()
+        self.ok("set", self.line, "3", "--start", self.start(self.line, 2) + 0.1)
+        self.align()
+        self.assertEqual(list(self.d.glob("*.before-*")), [])
+
+    @unittest.skipIf(sys.platform == "win32", "links")
+    def test_a_timeline_that_is_a_link_or_read_only(self):
+        self.init()
+        self.align()
+        shared = self.d / "shared.json"
+        self.line.rename(shared)
+        self.line.symlink_to("shared.json")
+        was = shared.read_bytes()
+        said = self.ok("set", self.line, "3", "--start", self.start(self.line, 2) + 0.1)
+        self.assertIn("kept as", said)
+        self.assertEqual((self.line.is_symlink(), shared.read_bytes()), (False, was))
+        self.line.chmod(0o444)
+        self.assertNotIn("kept as", self.align())                      # nothing in it changes: it stays as it is
+        self.line.chmod(0o644)
+        locked = self.moved(self.line.read_bytes())
+        self.line.write_bytes(locked)
+        self.line.chmod(0o444)
+        self.assertIn("kept as", self.align())
+        self.assertEqual(len(self.holding(locked)), 1)
+
+    def test_the_empty_timeline_of_the_starter_is_nobodys_work(self):
+        self.init()
+        self.align()
+        out = self.d / "project" / "timeline.js"
+        out.parent.mkdir()
+        shutil.copyfile(SKILL / "assets" / "starter" / "timeline.js", out)
+        self.assertNotIn("kept as", self.ok("js", self.line, "--out", out))
+        self.assertEqual([p.name for p in out.parent.iterdir()], ["timeline.js"])
+        out.write_text((SKILL / "assets" / "starter" / "timeline.js").read_text(encoding="utf-8") + "// mine\n", encoding="utf-8")
+        self.assertIn("kept as", self.ok("js", self.line, "--out", out))
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "needs a folder that cannot be written")
+    def test_a_folder_that_cannot_be_written_stops_with_a_message(self):
+        self.init()
+        self.align()
+        self.line.write_bytes(self.moved(self.line.read_bytes()))
+        self.d.chmod(0o500)
+        self.addCleanup(self.d.chmod, 0o700)
+        for args in (("init", self.text, "--out", self.line), ("align", self.line, "--stt", self.stt)):
+            r = tool("lyrics_timeline.py", *args)
+            self.assertEqual(r.returncode, 1)
+            self.assertRegex(r.stderr, r"(?m)^STOP: cannot write ")
+            self.assertNotIn("Traceback", r.stderr)
+
+    def test_exports_changed_by_hand_are_kept(self):
+        self.init()
+        self.align()
+        for kind in ("srt", "js"):
+            with self.subTest(kind):
+                out = self.d / "out" / f"film.{kind}"
+                self.rerun(lambda: self.ok(kind, self.line, "--out", out), out, lambda b: b + "// 改過\n".encode("utf-8"))
+        self.assertEqual([p.name for p in (self.d / "out").iterdir() if p.name.startswith(".")], [])
+
+
+class ExplainerTests(Case):
+    def test_a_filled_in_frame_md_is_kept_when_forced(self):
+        presets = self.d / "presets"
+        for name in ("one", "two"):
+            (presets / name).mkdir(parents=True)
+            (presets / name / "FRAME.md").write_text(film.FRAME_MD.replace("test preset", name), encoding="utf-8")
+            (presets / name / "caption-skin.html").write_text(f"<style data-brand-tokens></style><!-- {name} -->",
+                                                              encoding="utf-8")
+        p = self.d / "project"
+        p.mkdir()
+
+        def preset(name, *more):
+            r = tool("explainer_build.py", "preset", "--project", p, "--name", name, "--presets", presets, *more)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        preset("one")
+        preset("two", "--force")                                # untouched: another choice of preset, nothing to keep
+        self.assertEqual(list(p.rglob("*.before-*")), [])
+        mine, skin = b"---\nname: two\n---\nmy own rules\n", b"<style></style><!-- my skin -->"
+        (p / "frame.md").write_bytes(mine)
+        (p / ".hyperframes" / "caption-skin.html").write_bytes(skin)
+        preset("one", "--force")
+        self.assertIn("name: one", (p / "frame.md").read_text(encoding="utf-8"))
+        self.assertEqual((len(self.holding(mine)), len(self.holding(skin))), (1, 1))
+
+    def test_a_corrected_source_copy_survives_a_rebuild(self):
+        p = film.project(self.d)
+        keep = p / ".hyperframes" / "pre-theme" / "compositions"
+
+        def build():
+            r = tool("explainer_build.py", "build", "--project", p)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            return r.stdout
+        self.rerun(build, keep / "captions.html", lambda b: b.replace("天空".encode("utf-8"), "藍天".encode("utf-8")),
+                   place=r"pre-theme/compositions/captions\.before-\d{8}-\d{6}\.html$")
+        frame = keep / "frames" / "01-hook.html"               # a frame is not made again, so the correction is used
+        frame.write_bytes(frame.read_bytes().replace(b"inset: 0", b"inset: 3px"))
+        before = self.files()
+        build()
+        self.assertEqual(self.files(), before)
+        self.assertIn("inset: 3px", (p / "compositions" / "frames" / "01-hook.html").read_text(encoding="utf-8"))
+
+
+    def build(self, p, *more):
+        r = tool("explainer_build.py", "build", "--project", p, *more)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def test_pages_changed_by_hand_are_kept_out_of_the_films_way(self):
+        p = film.project(self.d)
+        self.build(p)
+        before = self.files()
+        self.build(p)
+        self.assertEqual(self.files(), before)
+        mine = {}
+        for name in ("index.html", "compositions/captions.html", "compositions/frames/01-hook.html"):
+            mine[name] = (p / name).read_bytes() + b"<!-- mine -->"
+            (p / name).write_bytes(mine[name])
+        said = self.build(p)
+        for name, data in mine.items():
+            kept = self.holding(data)
+            self.assertEqual(len(kept), 1, name)
+            self.assertRegex(kept[0].relative_to(p).as_posix(), r"^\.hyperframes/kept/\d{8}-\d{6}(-\d+)?/" + name)
+            self.assertIn(str(kept[0]), said)
+            self.assertNotIn(b"mine", (p / name).read_bytes())
+        after = self.files()
+        self.build(p)
+        self.assertEqual(self.files(), after)
+
+    def test_a_frame_written_again_survives_restore(self):
+        p = film.project(self.d)
+        self.build(p)
+        frame, other = (p / "compositions" / "frames" / n for n in ("01-hook.html", "02-why.html"))
+        new = film.FRAME.format(id="01-hook", dur=5).replace("inset: 0", "inset: 9px").encode("utf-8")
+        frame.write_bytes(new)                                       # the frame is built again, `build` has not run yet
+        touched = other.read_bytes() + b"<!-- mine -->"
+        other.write_bytes(touched)                                   # themed, then changed by hand
+        r = tool("theme.py", "--project", p, "--restore")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(frame.read_bytes(), new)
+        self.assertIn("left as it is", r.stdout)
+        self.assertEqual(other.read_bytes(), (p / ".hyperframes" / "pre-theme" / "compositions" / "frames" / "02-why.html").read_bytes())
+        self.assertEqual(len(self.holding(touched)), 1)
+
+    def test_a_block_changed_inside_a_page_is_kept_when_only_that_step_runs_again(self):
+        p = film.project(self.d)
+        self.build(p)
+        index, frame = p / "index.html", p / "compositions" / "frames" / "02-why.html"
+
+        def step(*args):
+            r = tool(args[0], *args[1:], "--project", p)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            return r.stdout
+        step("unify_frames.py")
+        self.build(p)                                                # themed again from the copy with the older block
+        step("unify_frames.py")
+        for page, inside, again in ((index, "// transitions (explainer_build.py) start", ("explainer_build.py", "transitions", "inject")),
+                                    (frame, "/* local Latin faces (unify_frames.py) */", ("unify_frames.py",))):
+            with self.subTest(page.name):
+                before = self.files()
+                step(*again)
+                self.assertEqual(self.files(), before)
+                mine = page.read_text(encoding="utf-8").replace(inside, inside + "\n/* mine */").encode("utf-8")
+                page.write_bytes(mine)
+                self.assertIn("kept as", step(*again))
+                self.assertEqual((len(self.holding(mine)), b"mine" in page.read_bytes()), (1, False))
+                before = self.files()
+                step(*again)
+                self.assertEqual(self.files(), before)
+
+    def test_a_page_is_kept_before_its_own_styles_are_changed(self):
+        p = film.project(self.d)
+        (p / "theme.json").write_text(json.dumps({**film.THEME, "hairlines": {"top": "4cqw", "bottom": "800px"}}), encoding="utf-8")
+        frame = p / "compositions" / "frames" / "01-hook.html"
+        page = frame.read_text(encoding="utf-8").replace("</style>", '[id="01-hook-hair-top"] { top: 3px; }\n.x { font-family: "NotoSansTC", sans-serif; }\n</style>', 1)
+
+        def again():
+            r = tool("unify_frames.py", "--project", p)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        for what, data in (("both", page), ("only the font stack", page.replace("top: 3px", "top: 4cqw")),
+                           ("only a hairline", page.replace('"NotoSansTC", ', '"Hanken Grotesk", "NotoSansTC", '))):
+            with self.subTest(what):
+                frame.write_text(data, encoding="utf-8")
+                self.assertIn("kept as", again())
+                kept = self.holding(data.encode("utf-8"))
+                self.assertEqual(len(kept), 1)
+                self.assertIn(".hyperframes/kept/", kept[0].as_posix())
+                self.assertIn("top: 4cqw", frame.read_text(encoding="utf-8"))
+                before = self.files()
+                self.assertNotIn("kept as", again())
+                self.assertEqual(self.files(), before)
+
+    @unittest.skipIf(sys.platform == "win32", "links")
+    def test_linked_and_read_only_pages_are_moved_away_and_the_film_still_builds(self):
+        shots = {"1": {"motion": "slide", "scenes": [[0, "a"]]}, "2": {"motion": "fade", "scenes": [[0, "c"]]}}
+        steps = (("explainer_build.py", "sync-durations"), ("apply_shots.py",), ("unify_frames.py",), ("explainer_build.py", "build"), ("place_media.py",))
+        for way in ("links", "read-only"):
+            with self.subTest(way):
+                p = film.project(self.d / way)
+                library = self.d / way / "library"
+                (p / "shots.json").write_text(json.dumps(shots), encoding="utf-8")
+                (p / "media.json").write_text('{"placements": []}', encoding="utf-8")
+
+                def walk():
+                    said = ""
+                    for name, *more in steps:
+                        r = tool(name, *more, "--project", p)
+                        self.assertEqual(r.returncode, 0, (name, more, r.stdout[-300:], r.stderr[-600:]))
+                        said += r.stdout
+                    return said
+                walk()
+                mine = {}
+                for name in ("STORYBOARD.md", "audio_meta.json", "index.html", "compositions/captions.html", "compositions/frames/01-hook.html", "compositions/frames/02-why.html"):
+                    f = p / name
+                    mine[name] = f.read_bytes()
+                    if way == "links":
+                        (library / name).parent.mkdir(parents=True, exist_ok=True)
+                        f.rename(library / name)
+                        f.symlink_to(os.path.relpath(library / name, f.parent))
+                    else:
+                        f.chmod(0o444)
+                self.assertIn("kept as", walk())
+                if way == "links":
+                    self.assertEqual({n: (library / n).read_bytes() for n in mine}, mine, "nothing was written behind a link")
+                else:
+                    self.assertEqual([n for n, data in mine.items() if not self.holding(data)], [])
+                self.assertEqual([f.name for f in p.glob("*.html")], ["index.html"], "a second page in the project folder stops hf lint")
+                self.assertEqual([f for f in (p / "compositions").rglob("*.html") if ".before-" in f.name], [])
+                after = {f for f in p.rglob("*") if f.name != ".generated.json"}
+                walk()
+                self.assertEqual({f for f in p.rglob("*") if f.name != ".generated.json"}, after, "and the next run adds nothing")
+
+    def test_a_duration_changed_by_hand_is_said_before_the_narration_takes_it(self):
+        p = film.project(self.d)
+        board = p / "STORYBOARD.md"
+        sync = lambda: tool("explainer_build.py", "sync-durations", "--project", p).stdout
+        sync()
+        self.assertNotIn("note:", sync())
+        given = [l for l in board.read_text(encoding="utf-8").splitlines() if l.startswith("- duration:")]
+        board.write_text(board.read_text(encoding="utf-8").replace(given[0], "- duration: 9.5s"), encoding="utf-8")
+        said = sync()
+        self.assertEqual(said.count("note:"), 1)
+        self.assertIn(f"frame 1 9.5s -> {given[0].split(': ')[1]}", said)
+        self.assertNotIn("frame 2 ", said)
+        self.assertIn("--pad", said)
+        self.assertNotIn("note:", sync())
+
+    def test_placed_media_changed_by_hand_is_kept(self):
+        p = film.project(self.d)
+        (p / "assets" / "images" / "treated").mkdir(parents=True)
+        (p / "assets" / "images" / "treated" / "ice.jpg").write_bytes(b"jpg")
+        (p / "media.json").write_text(json.dumps({"placements": [{"frame": "01-hook", "image": "ice", "mode": "card", "box": [100, 100, 400, 300],
+                                                                  "at": 1.0, "label": "冰塊"}]}), encoding="utf-8")
+        self.build(p)
+        frame = p / "compositions" / "frames" / "01-hook.html"
+
+        def again():
+            r = tool("place_media.py", "--project", p)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            return r.stdout
+        made, before = frame.read_bytes(), self.files()
+        again()
+        self.assertEqual(self.files(), before)
+        mine = made.replace("冰塊".encode("utf-8"), "會化的冰塊".encode("utf-8"))
+        frame.write_bytes(mine)
+        self.assertIn("kept as", again())
+        self.assertEqual((len(self.holding(mine)), frame.read_bytes()), (1, made))
+        before = self.files()
+        again()
+        self.assertEqual(self.files(), before)
+
+    def test_captions_that_are_skipped_twice(self):
+        p = film.project(self.d)
+        page = p / "compositions" / "captions.html"
+        silent = {**film.META, "voices": []}
+        for text in (b"first", b"second"):
+            page.write_bytes(text)
+            (p / "audio_meta.json").write_text(json.dumps(silent), encoding="utf-8")
+            self.assertEqual(tool("explainer_build.py", "captions", "--project", p).returncode, 0)
+        self.assertEqual((len(self.holding(b"first")), len(self.holding(b"second"))), (1, 1))
+
+    def test_shot_lines_written_by_hand_are_kept(self):
+        p = film.project(self.d)
+        shots = {"1": {"motion": "slide", "scenes": [[0, "a"], [1, "b"]]}, "2": {"motion": "fade", "scenes": [[0, "c"]]}}
+        (p / "shots.json").write_text(json.dumps(shots), encoding="utf-8")
+        board = p / "STORYBOARD.md"
+
+        def again():
+            r = tool("apply_shots.py", "--project", p)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        first = board.read_bytes()                                   # it has a Scene line of its own already
+        self.assertIn("frame 1 were written by hand", again())
+        self.assertEqual(len(self.holding(first)), 1)
+        self.rerun(again, board, lambda b: b.replace(b"- motion: fade", "- motion: 慢慢淡入".encode("utf-8")),
+                   place=r"^project/STORYBOARD\.before-\d{8}-\d{6}(-\d+)?\.md$")
+
+    def test_packets_changed_by_hand_are_kept(self):
+        p = film.project(self.d)
+
+        def again():
+            r = tool("explainer_build.py", "packets", "--project", p)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.rerun(again, p / ".hyperframes" / "frame-packets" / "01-hook.md", lambda b: b + b"mine")
+        self.assertFalse(list((p / ".hyperframes" / "frame-packets").glob("_dispatch_context.before-*")))
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class MendedLineTests(VoiceMetaTests):
+    """fix_voice.py apply, a line mended by hand after it, then another take."""
+
+    def setUp(self):
+        super().setUp()
+        for name, pitch in (("01_A", 420), ("01_B", 480)):
+            speech(self.d / "assets" / "voice" / "fix" / "cand" / f"{name}.wav", 1.15, pitch)
+
+    def apply(self, take):
+        r = tool("fix_voice.py", "--project", self.d, "apply", "--line", "1", "--take", take)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def kept(self):
+        return sorted(p.name.split(".")[0] for p in self.files() if ".before-2" in p.name)
+
+    def test_the_second_take(self):
+        self.again()
+        self.apply("01_A")
+        self.apply("01_B")
+        self.assertEqual(self.kept(), [])                            # nothing by hand so far: the takes are all still in cand/
+        wav, meta = self.d / "assets" / "voice" / "01.wav", self.meta()
+        mine = wav.read_bytes()[:-3000] + bytes(3000)
+        wav.write_bytes(mine)
+        meta["voices"][0]["words"][0]["end"] = 0.777
+        meta["voices"][1]["words"][0]["end"] = 0.888                 # another line: stays where it is
+        (self.d / "audio_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        self.apply("01_A")
+        self.assertEqual((self.kept(), len(self.holding(mine))), (["01", "audio_meta"], 1))
+        self.assertIn(0.777, [v["words"][0]["end"] for p in self.d.glob("audio_meta.before-*") for v in json.loads(p.read_text(encoding="utf-8"))["voices"]])
+        self.assertEqual(self.meta()["voices"][1]["words"][0]["end"], 0.888)
+        self.apply("01_B")
+        self.assertEqual(self.kept(), ["01", "audio_meta"])
+
+    def test_a_line_mended_before_the_first_take(self):
+        self.again()
+        wav = self.d / "assets" / "voice" / "01.wav"
+        mine = wav.read_bytes()[:-3000] + bytes(3000)
+        wav.write_bytes(mine)
+        self.apply("01_A")
+        self.assertEqual(self.kept(), ["01"])
+        self.assertIn("01.before-2", " ".join(p.name for p in self.holding(mine)))
+
+    def test_voice_meta_still_sees_that_the_line_was_mended(self):
+        self.again()
+        self.apply("01_A")
+        mended = (self.d / "assets" / "voice" / "01.wav").read_bytes()
+        self.again()
+        self.assertEqual((self.kept()[:1], len(self.holding(mended))), (["01"], 1))      # its clause times too, when they differ
+
+    def test_an_audition_somebody_cut_is_kept(self):
+        self.again()
+
+        def audition():
+            r = tool("fix_voice.py", "--project", self.d, "audition", "--line", "1", "--clauses", "0")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("3 beep(s)", r.stdout)                  # no copy put aside is taken for a take
+            return r.stdout
+        self.rerun(audition, self.d / "assets" / "voice" / "fix" / "audition_line01.wav", lambda b: b + b"mine")
+
+
+class MediaTests(Case):
+    def test_a_measurement_with_notes_in_it_is_kept(self):
+        if not FFMPEG:
+            self.skipTest("needs ffmpeg")
+        speech(self.d / "song.wav", 2)
+
+        def again():
+            r = tool("audio_probe.py", self.d / "song.wav", "--no-tempo", "--out", self.d / "planning" / "probe.json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.rerun(again, self.d / "planning" / "probe.json", lambda b: b + b" ")
+
+    def test_fonts_and_scripts_put_aside_are_not_scanned_and_an_own_subset_is_kept(self):
+        try:
+            import fontTools.subset  # noqa: F401
+        except ImportError:
+            self.skipTest("needs fontTools")
+        font = next((p for p in Path.home().glob(".local/share/agent-tools/fonts/genseki/*/GenSekiGothic2TW-B.otf")), None)
+        if not font:
+            self.skipTest("needs the cached GenSeki Gothic")
+        fonts = self.d / "assets" / "fonts"
+        fonts.mkdir(parents=True)
+        shutil.copy(font, fonts)
+        (self.d / "index.html").write_text('<style>@font-face{src:url("assets/fonts/GenSekiGothic2TW-B.otf")}</style>天空', encoding="utf-8")
+        (self.d / "timeline.before-20261228-120000.js").write_text('"\U0001F600"', encoding="utf-8")
+
+        def again():
+            r = tool("subset_fonts.py", "--project", self.d, "--fonts", "GenSekiGothic2TW-B.otf")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.assertNotIn("1F600", again())
+        self.rerun(again, next(fonts.glob("*.subset.*")), b"mine")
+
+    def test_a_credit_line_written_by_hand_is_kept(self):
+        page = lambda who: {"title": "File:Moon.jpg", "imageinfo": [{
+            "thumburl": "https://upload.wikimedia.org/moon.jpg", "url": "https://upload.wikimedia.org/moon.jpg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Moon.jpg", "width": 9, "height": 9,
+            "mime": "image/jpeg", "extmetadata": {"LicenseShortName": {"value": "CC BY 2.0"}, "Artist": {"value": who}}}]}
+
+        def get(who):
+            out = io.StringIO()
+            with redirect_stdout(out), mock.patch.object(find_images, "api", lambda q: {"query": {"pages": {"1": page(who)}}}), \
+                    mock.patch.object(find_images, "fetch", lambda *a: b"the picture"):
+                find_images.get("File:Moon.jpg", "moon", self.d, 1920)
+            return out.getvalue()
+        credits = self.d / "assets" / "images" / "web" / "CREDITS.md"
+        get("A")
+        get("B")
+        self.assertEqual(list(credits.parent.glob("CREDITS.before-*")), [])
+        mine = credits.read_text(encoding="utf-8").replace("by B", "by 王小明（已同意）")
+        credits.write_text(mine, encoding="utf-8")
+        self.assertIn("written by hand", get("C"))
+        self.assertEqual([p.read_text(encoding="utf-8") for p in credits.parent.glob("CREDITS.before-*")], [mine])
+        self.assertIn("by C", credits.read_text(encoding="utf-8"))
+    @unittest.skipUnless(Image, "needs Pillow")
+    def test_a_retouched_picture_is_kept(self):
+        (self.d / "theme.json").write_text(json.dumps(film.THEME), encoding="utf-8")
+        (self.d / "media.json").write_text(json.dumps({"moon": {"src": "moon.png"}}), encoding="utf-8")
+        Image.linear_gradient("L").save(self.d / "moon.png")
+
+        def again():
+            r = tool("treat_images.py", "--project", self.d)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.rerun(again, self.d / "assets" / "images" / "treated" / "moon.jpg", b"retouched")
+
+    def test_a_cropped_web_picture_is_kept(self):
+        page = {"title": "File:Moon.jpg", "imageinfo": [{
+            "thumburl": "https://upload.wikimedia.org/moon.jpg", "url": "https://upload.wikimedia.org/moon.jpg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Moon.jpg", "width": 9, "height": 9,
+            "mime": "image/jpeg", "extmetadata": {"LicenseShortName": {"value": "CC BY 2.0"}, "Artist": {"value": "A"}}}]}
+
+        def again():
+            out = io.StringIO()
+            with redirect_stdout(out), mock.patch.object(find_images, "api", lambda q: {"query": {"pages": {"1": page}}}), \
+                    mock.patch.object(find_images, "fetch", lambda *a: b"the picture"):
+                find_images.get("File:Moon.jpg", "moon", self.d, 1920)
+            return out.getvalue()
+        self.rerun(again, self.d / "assets" / "images" / "web" / "moon.jpg", b"cropped")
+
+    def test_sounds_edited_in_an_audio_editor_are_kept(self):
+        cues = self.d / "cues.json"
+        cues.write_text(json.dumps({"duration": 0.6, "cues": [{"t": 0.1, "sound": "click"}]}), encoding="utf-8")
+        for args, name in ((("synth_score.py", "--duration", "1", "--out"), "score.wav"),
+                           (("sfx_synth.py", "one", "click", "--out"), "click.wav"),
+                           (("sfx_synth.py", "cues", cues, "--out"), "sfx.wav")):
+            with self.subTest(name):
+                def again():
+                    r = tool(*args, self.d / name)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    return r.stdout
+                self.rerun(again, self.d / name, lambda b: b[:-2] + b"\x01\x01")
+
+    def test_a_score_does_not_write_over_a_cue_sheet_of_the_same_name(self):
+        sheet = b'{"duration": 1, "cues": []}'
+        (self.d / "music.json").write_bytes(sheet)
+        r = tool("synth_score.py", "--duration", "1", "--out", self.d / "music.wav")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len(self.holding(sheet)), 1)
+
+    def test_a_trimmed_clip_is_kept(self):
+        spec = {"duration": 5, "seed": 1, "size": [768, 448]}
+        (self.d / "s.json").write_text(json.dumps(spec), encoding="utf-8")
+        out = self.d / "clip"
+        out.mkdir()
+        (out / "prompt.txt").write_text("a prompt", encoding="utf-8")
+
+        class Comfy:
+            url = "http://127.0.0.1:0"
+
+            def __init__(self, *_):
+                pass
+
+            def json(self, path, *_, **__):
+                done = {"status": {"status_str": "success"}, "outputs": {"15": {"videos": [{"filename": "a.mp4"}]}}}
+                return {"prompt_id": "1"} if path == "/prompt" else {"1": done}
+
+            def get(self, *_, **__):
+                return b"the clip"
+
+        def again():
+            said = io.StringIO()
+            with redirect_stdout(said), mock.patch.object(h3_runner, "Comfy", Comfy), \
+                    mock.patch.object(h3_runner, "check", lambda *a: True), mock.patch.object(h3_runner, "lint", lambda *a: ([], [])), \
+                    mock.patch.object(h3_runner, "build_graph", lambda *a: ({}, 1, 1)), mock.patch("time.sleep"), \
+                    mock.patch.object(sys, "argv", ["h3_runner.py", str(self.d / "s.json"), "--out", str(out)]):
+                with self.assertRaises(SystemExit) as stop:
+                    h3_runner.main()
+            self.assertEqual(stop.exception.code, 0)
+            return said.getvalue()
+        self.rerun(again, out / "clip.mp4", b"trimmed")
+
+
+class NewProjectTests(Case):
+    def test_the_empty_page_of_a_new_project_is_simply_replaced(self):
+        import explainer_build
+        p, real = self.d / "project", subprocess.run
+
+        def init(cmd, **more):
+            if "init" in cmd:
+                p.mkdir()
+                (p / "index.html").write_text("<html>empty</html>", encoding="utf-8")
+            return mock.Mock(returncode=0, stdout="0.10.80", stderr="")
+        with redirect_stdout(io.StringIO()), mock.patch.object(explainer_build, "cli_command", lambda *a: ["cli"]), \
+                mock.patch.object(explainer_build.subprocess, "run", init):
+            self.assertEqual(explainer_build.main(["new", str(p)]), 0)
+        self.assertIs(subprocess.run, real)
+        shutil.copytree(film.project(self.d / "other"), p, dirs_exist_ok=True)
+        r = tool("explainer_build.py", "build", "--project", p)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("kept as", r.stdout)
+
+
+class LauncherTests(Case):
+    """hf_cli.py with a stand-in for the HyperFrames CLI. What the real one clears away was measured on 0.10.80 (2026-12-28)."""
+
+    def hf(self, *args, does=""):
+        cli = self.d / "cli.py"
+        cli.write_text("import sys, pathlib, shutil\na = sys.argv[1:]\nat = lambda f: pathlib.Path(a[a.index(f) + 1])\n" + textwrap.dedent(does), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch("sys.stderr", io.StringIO()) as err, mock.patch("os.getcwd", return_value=str(self.d)), \
+                mock.patch.object(hf_cli, "cli_command", lambda *a: [sys.executable, str(cli)]):
+            code = hf_cli.main([str(a) for a in args])
+        return code, out.getvalue() + err.getvalue()
+
+    def test_a_film_changed_since_it_was_rendered_is_kept(self):
+        p, film_file = self.d / "project", self.d / "final" / "film.mp4"
+        p.mkdir()
+        film_file.parent.mkdir()
+        render = "at('-o').write_bytes(b'rendered')"
+
+        def again():
+            code, said = self.hf("render", p, "-o", film_file, does=render)
+            self.assertEqual(code, 0, said)
+            return said
+        self.rerun(again, film_file, b"graded in another program", place=r"^final/film\.before-\d{8}-\d{6}\.mp4$")
+        self.assertFalse((film_file.parent / ".generated.json").exists())
+        film_file.write_bytes(b"graded again")
+        self.assertEqual(self.hf("render", p, "-o", film_file, does="sys.exit(1)")[0], 1)
+        self.assertEqual((film_file.exists(), len(self.holding(b"graded again"))), (False, 1))      # an old film never passes for the new one
+
+    def test_a_render_into_a_folder_with_files_is_refused(self):
+        out = self.d / "frames"
+        (out / "sub").mkdir(parents=True)
+        (out / "sub" / "notes.txt").write_text("mine", encoding="utf-8")
+        code, said = self.hf("render", self.d, "--format", "png-sequence", "-o", out, does="shutil.rmtree(at('-o'))")
+        self.assertEqual((code, (out / "sub" / "notes.txt").exists()), (2, True), said)
+        self.assertIn("deletes everything", said)
+
+    def test_captures_that_are_cleared_away_are_kept(self):
+        out = self.d / "shots"
+        out.mkdir()
+        for name in ("frame-00-at-1s.png", "beat-01-at-2s.png", "photo.png"):
+            (out / name).write_text(name, encoding="utf-8")
+        clear = "[p.unlink() for p in at('-o').glob('*-at-*.png')]\n(at('-o') / 'frame-00-at-1s.png').write_text('new')"
+        code, said = self.hf("snapshot", ".", "-o", out, does=clear)
+        self.assertEqual((code, (out / "photo.png").exists()), (0, True))
+        self.assertEqual(sorted(p.name for p in (out / "_prev").rglob("*.png")), ["beat-01-at-2s.png", "frame-00-at-1s.png"], said)
+
+    def test_one_picture_and_forced_blocks(self):
+        shot = self.d / "onion.png"
+        shot.write_text("mine", encoding="utf-8")
+        self.hf("keyframes", ".", "--shot", shot, does="at('--shot').write_text('new')")
+        self.assertEqual(len(self.holding(b"mine")), 1)
+        block = self.d / "p" / "compositions" / "leak.html"
+        block.parent.mkdir(parents=True)
+        block.write_text("my changes", encoding="utf-8")
+        self.hf("add", "leak", "--dir", self.d / "p", "--force", does="(at('--dir') / 'compositions/leak.html').write_text('new')")
+        kept = self.holding(b"my changes")
+        self.assertEqual(len(kept), 1)
+        self.assertRegex(kept[0].relative_to(self.d / "p").as_posix(), r"^\.hyperframes/kept/[^/]+/compositions/leak\.html$")
+
+    def test_a_pilot_page_tried_out_by_hand_is_kept(self):
+        import make_pilot
+        page = self.d / "index.html"
+        page.write_text('<!doctype html><div data-composition-id="main" data-duration="30"></div>', encoding="utf-8")
+        mine = make_pilot.MARK + "my try"
+        (self.d / "pilot.html").write_text(mine, encoding="utf-8")
+        cli = self.d / "cli.py"
+        cli.write_text("import sys, pathlib\na = sys.argv\npathlib.Path(a[a.index('-o') + 1]).write_bytes(b'x')", encoding="utf-8")
+        r = tool("make_pilot.py", page, "--out", self.d / "out" / "pilot.mp4", "--hyperframes", f"{shlex.quote(sys.executable)} {shlex.quote(str(cli))}")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(([p.read_text(encoding="utf-8") for p in (self.d / ".hyperframes" / "kept").rglob("pilot.html")], (self.d / "pilot.html").exists()), ([mine], False))
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class RenderCheckTests(Case):
+    def test_links_with_the_names_of_its_pictures_are_not_written_through(self):
+        film_file, out, real = self.d / "film.mp4", self.d / "film_checks", self.d / "mine.jpg"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=1", "-pix_fmt", "yuv420p",
+                        str(film_file)], check=True, stdin=subprocess.DEVNULL)
+        real.write_bytes(b"mine")
+        out.mkdir()
+        for name in ("contact_sheet.jpg", "spot_01.jpg", "render_check.json"):
+            (out / name).symlink_to(real)
+        tool("check_render.py", film_file)
+        self.assertEqual(real.read_bytes(), b"mine")
+        self.assertFalse(any((out / n).is_symlink() for n in ("contact_sheet.jpg", "spot_01.jpg", "render_check.json")))
+
+    def test_a_marked_picture_or_report_is_kept(self):
+        film_file, out = self.d / "film.mp4", self.d / "film_checks"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2", "-pix_fmt", "yuv420p",
+                        str(film_file)], check=True, stdin=subprocess.DEVNULL)
+
+        def again():
+            r = tool("check_render.py", film_file)
+            self.assertNotIn("Traceback", r.stderr)
+            return r.stdout
+        for name in ("contact_sheet.jpg", "spot_02.jpg", "render_check.json"):
+            with self.subTest(name):
+                again()
+                made, before = (out / name).read_bytes(), self.files()
+                again()
+                self.assertEqual(self.files(), before)
+                mine = made + b"\nmarked"
+                (out / name).write_bytes(mine)
+                said = again()
+                self.assertEqual((out / name).read_bytes(), made)
+                self.assertRegex(self.holding(mine)[0].relative_to(out).as_posix(), r"^_prev/\d{8}-\d{6}(-\d+)?/" + name)
+                self.assertIn("1 earlier file(s) here were edited", said)
+
+
+class FilesThatAreThereTests(Case):
+    def test_the_list_of_prompts_is_kept_when_somebody_wrote_in_it(self):
+        (self.d / "gen_prompts.json").write_text(json.dumps({"moon": "a moon"}), encoding="utf-8")
+
+        def again():
+            r = tool("codex_images.py", "--project", self.d, "--dry-run")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.rerun(again, self.d / "assets" / "images" / "gen" / "codex_prompt.txt", lambda b: b + b"mine")
+
+    def test_fonts_that_are_there_already_are_left_alone(self):
+        import fetch_fonts
+        import tarfile
+        fonts, home = self.d / "fonts", self.d / "home"
+        fonts.mkdir()
+        cache = home / "fonts" / "genseki" / "v9"
+        cache.mkdir(parents=True)
+        for name in (fetch_fonts.GENSEKI_FILE, "OFL-GenSekiGothic.txt", "SOURCE.txt"):
+            (cache / name).write_bytes(b"downloaded")
+        pkg, files = next(iter(fetch_fonts.LATIN.items()))
+        mine = [fonts / files[0][1], fonts / f"OFL-{pkg}.txt", fonts / "OFL-GenSekiGothic.txt", *(fonts / n for n in fetch_fonts.NOTO)]
+        for f in mine:
+            f.write_bytes(b"mine")
+
+        def pack(cmd, cwd, **_):
+            name = next(k for k in fetch_fonts.LATIN if f"/{k}@" in cmd[2])
+            with tarfile.open(Path(cwd) / "p.tgz", "w:gz") as t:
+                for member in ["package.json", "LICENSE", *(src for src, _ in fetch_fonts.LATIN[name])]:
+                    data = b'{"version": "1"}' if member == "package.json" else b"downloaded"
+                    info = tarfile.TarInfo(f"package/files/{member}")
+                    info.size = len(data)
+                    t.addfile(info, io.BytesIO(data))
+            return mock.Mock(returncode=0, stdout="p.tgz\n", stderr="")
+        release = json.dumps({"tag_name": "v9", "assets": [{"name": fetch_fonts.GENSEKI_ASSET}]}).encode("utf-8")
+        with redirect_stdout(io.StringIO()), mock.patch.dict(os.environ, {"AGENT_DATA_HOME": str(home)}), mock.patch.object(fetch_fonts, "get", lambda *a, **k: release), \
+                mock.patch.object(fetch_fonts.shutil, "which", lambda *_: "npm"), mock.patch.object(fetch_fonts.subprocess, "run", pack):
+            fetch_fonts.genseki(fonts)
+            fetch_fonts.latin(fonts)
+            fetch_fonts.noto(fonts)
+        self.assertEqual([f.name for f in mine if f.read_bytes() != b"mine"], [])
+        made = [n for rows in fetch_fonts.LATIN.values() for _, n in rows if fonts / n not in mine]
+        self.assertEqual([n for n in [fetch_fonts.GENSEKI_FILE, *made] if (fonts / n).read_bytes() != b"downloaded"], [])
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_a_line_that_is_there_is_never_made_again(self):
+        (self.d / "SCRIPT.md").write_text(SCRIPT, encoding="utf-8")
+        speech(self.d / "take.wav", 0.5)
+        voice = self.d / "voice-reply"
+        voice.write_text(f"#!{sys.executable}\nimport shutil, sys\nshutil.copy({str(self.d / 'take.wav')!r}, sys.argv[sys.argv.index('--out') + 1])\nprint('mode=say')\n", encoding="utf-8")
+        voice.chmod(0o755)
+        raw = self.d / "assets" / "voice" / "raw"
+        raw.mkdir(parents=True)
+        (raw / "01.wav").write_bytes(b"mine")
+        r = tool("narrate_lines.py", "--project", self.d, "--voice-gender", "female", "--engine", "say", "--voice-reply", voice)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(((raw / "01.wav").read_bytes(), (raw / "02.wav").exists()), (b"mine", True))
+
+
+class TranscriptTests(Case):
+    def test_a_corrected_transcript_is_kept(self):
+        """stt_words.py with a stand-in for the recogniser."""
+        if not FFMPEG:
+            self.skipTest("needs ffmpeg")
+        (self.d / "lib").mkdir()
+        (self.d / "lib" / "faster_whisper.py").write_text(textwrap.dedent("""
+            from types import SimpleNamespace as N
+            def decode_audio(path, sampling_rate): return [0.0] * sampling_rate * 2
+            class WhisperModel:
+                def __init__(self, *a, **k): pass
+                def transcribe(self, *a, **k):
+                    return [N(start=0.1, end=0.9, text="天空", words=[N(word="天空", start=0.1, end=0.9)])], None
+        """), encoding="utf-8")
+        speech(self.d / "song.wav", 2)
+        env = dict(os.environ, PYTHONPATH=str(self.d / "lib"), PYTHONDONTWRITEBYTECODE="1")
+
+        def again():
+            r = tool("stt_words.py", self.d / "song.wav", "--out", self.d / "planning" / "stt.json", env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.rerun(again, self.d / "planning" / "stt.json", lambda b: b.replace("天空".encode("utf-8"), "藍天".encode("utf-8")))
+
+
+@unittest.skipUnless(ke, "keep_edits.py is not in this copy")
+class RemadeClipTests(Case):
+    def test_remaking_a_clip_always_keeps_the_old_one(self):
+        import ai_video
+        out = self.d / "gen" / "v-a"
+        out.mkdir(parents=True)
+        for text in ("first", "second"):                                   # as the runner left it, nobody touched it
+            (out / "clip.mp4").write_text(text, encoding="utf-8")
+            (out / "clip.meta.json").write_text("{}", encoding="utf-8")
+            with redirect_stdout(io.StringIO()) as said:
+                moved = ai_video.remake("v-a", out)
+            self.assertRegex(said.getvalue(), r"clip\.before-\d{8}-\d{6}(-\d+)?\.mp4 \(1 KB\)")
+            self.assertFalse((out / "clip.mp4").exists())
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in out.glob("clip.before-*.mp4")), ["first", "second"])
+        ai_video.put_back(moved)                                           # nothing was sent after all
+        self.assertEqual(((out / "clip.mp4").read_text(encoding="utf-8"), len(list(out.glob("clip.before-*.mp4")))), ("second", 1))
+        self.assertTrue((out / "clip.meta.json").is_file())
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(ai_video.remake("v-b", self.d), [])
+
+
+class HelperTests(Case):
+    def test_a_damaged_record_keeps_everything(self):
+        f = self.d / "a.srt"
+        for text in ("", "[]", '{"files": []}', '{"files": null}', "{"):
+            with self.subTest(text):
+                ke.write_text(f, "one")
+                (self.d / ke.RECORD).write_text(text, encoding="utf-8")
+                with redirect_stdout(io.StringIO()):
+                    kept = ke.set_aside(f)
+                self.assertEqual(kept.read_text(encoding="utf-8"), "one")
+                kept.unlink()
+
+    def test_the_same_content_is_never_copied(self):
+        f = self.d / "a.srt"
+        f.write_text("one", encoding="utf-8")                    # by hand, so no record of it
+        with redirect_stdout(io.StringIO()) as said:
+            ke.write_text(f, "one")
+        self.assertEqual((said.getvalue(), self.files()), ("", {f}))
+
+    def test_two_edits_in_one_second_get_two_names(self):
+        f = self.d / "a.srt"
+        with redirect_stdout(io.StringIO()), mock.patch("time.strftime", lambda *_: "20261228-120000"):
+            for text in ("one", "two", "three"):
+                f.write_text(text, encoding="utf-8")
+                ke.write_text(f, "made")
+        self.assertEqual(sorted(p.name for p in self.files()),
+                         ["a.before-20261228-120000-2.srt", "a.before-20261228-120000-3.srt", "a.before-20261228-120000.srt", "a.srt"])
+
+    def test_the_record_moves_with_the_folder(self):
+        old, new = self.d / "old", self.d / "搬過的"
+        (old / "sub").mkdir(parents=True)
+        ke.write_text(old / "sub" / "a.srt", "one", book=old)
+        old.rename(new)
+        self.assertTrue(ke.untouched(new / "sub" / "a.srt", book=new))
+        self.assertFalse((new / "sub" / ke.RECORD).exists())
+
+    def test_a_record_that_cannot_be_written_does_not_stop_the_work(self):
+        (self.d / ke.RECORD).mkdir()
+        ke.write_text(self.d / "a.srt", "one")
+        self.assertEqual({p.name for p in self.d.iterdir()}, {"a.srt", ke.RECORD})
+
+    def test_nothing_is_written_through_a_link(self):
+        real, f = self.d / "real.srt", self.d / "a.srt"
+        for write in (lambda: ke.write_text(f, "made"), lambda: ke.put(self.fresh(), f)):
+            real.write_text("mine", encoding="utf-8")
+            for target in (real, self.d / "nowhere.srt"):
+                f.symlink_to(target)
+                with redirect_stdout(io.StringIO()):
+                    write()
+                self.assertFalse(f.is_symlink())
+                self.assertEqual((f.read_text(encoding="utf-8"), real.read_text(encoding="utf-8"), (self.d / "nowhere.srt").exists()),
+                                 ("made", "mine", False))
+                f.unlink()
+        ke.write_text(f, "made")                                   # as made, then swapped for a link to a file just like it
+        shutil.copy(f, real)
+        f.unlink()
+        f.symlink_to(real)
+        with redirect_stdout(io.StringIO()):
+            ke.write_text(f, "made again")
+        self.assertEqual(real.read_text(encoding="utf-8"), "made")
+
+    def fresh(self):
+        (self.d / "fresh").write_text("made", encoding="utf-8")
+        return self.d / "fresh"
+
+    def test_a_second_name_of_the_same_file_keeps_its_contents(self):
+        f, twin = self.d / "a.srt", self.d / "approved.srt"
+        ke.write_text(f, "one")
+        os.link(f, twin)
+        ke.write_text(f, "two")
+        ke.update(f, "three")
+        self.assertEqual((twin.read_text(encoding="utf-8"), f.read_text(encoding="utf-8")), ("one", "three"))
+
+    def test_a_link_put_aside_still_leads_to_its_file(self):
+        real, page = self.d / "library" / "page.html", self.d / "project" / "index.html"
+        real.parent.mkdir()
+        page.parent.mkdir()
+        real.write_text("mine", encoding="utf-8")
+        for refused in (False, True):                                 # where no links can be made it stays beside the new file
+            page.unlink(missing_ok=True)
+            page.symlink_to("../library/page.html")
+            with redirect_stdout(io.StringIO()) as said, mock.patch.object(ke.os, "symlink", side_effect=OSError) if refused else redirect_stdout(io.StringIO()) as said:
+                ke.write_text(page, "made", into=ke.pages(page.parent))
+            kept = [p for p in page.parent.rglob("*") if p.is_symlink()]
+            self.assertEqual([p.resolve() for p in kept], [real.resolve()], refused)
+            self.assertEqual(kept[0].parent == page.parent, refused)
+            self.assertEqual((page.read_text(encoding="utf-8"), real.read_text(encoding="utf-8")), ("made", "mine"))
+            kept[0].unlink()
+
+    def test_part_of_a_link_or_a_read_only_file_is_changed_in_a_copy(self):
+        real, f = self.d / "real.md", self.d / "a.md"
+        real.write_text("mine", encoding="utf-8")
+        f.symlink_to("real.md")
+        with redirect_stdout(io.StringIO()) as said:
+            ke.update(f, "mine, timed")
+        self.assertEqual((f.is_symlink(), f.read_text(encoding="utf-8"), real.read_text(encoding="utf-8")), (False, "mine, timed", "mine"))
+        self.assertIn("kept as", said.getvalue())
+        with redirect_stdout(io.StringIO()) as said:
+            ke.update(f, "mine, timed again")
+        self.assertEqual((said.getvalue(), len(list(self.d.glob("a.before-*")))), ("", 1))
+        f.chmod(0o444)
+        with redirect_stdout(io.StringIO()) as said:
+            ke.update(f, "third")
+        self.assertRegex(said.getvalue(), r"kept as .*\(1 KB\)")
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in self.d.glob("a*.md")), ["mine", "mine, timed again", "third"])
+        f.write_text("fourth", encoding="utf-8")                       # the new one can be written to
+
+    def test_a_full_disk_leaves_the_old_file_in_its_place(self):
+        f = self.d / "a.srt"
+        real = Path.write_bytes
+
+        def full(path, data):
+            if path.name.startswith(".keep_edits"):
+                raise OSError(28, "No space left on device")
+            return real(path, data)
+        f.write_text("mine", encoding="utf-8")
+        locked = self.d / "b.srt"
+        locked.write_text("mine", encoding="utf-8")
+        locked.chmod(0o444)
+        with mock.patch.object(Path, "write_bytes", full), redirect_stdout(io.StringIO()):
+            for write in (lambda: ke.write_text(f, "new"), lambda: ke.update(f, "new"), lambda: ke.update(locked, "new")):
+                with self.assertRaises(OSError):
+                    write()
+        (self.d / "fresh").write_text("new", encoding="utf-8")
+        with mock.patch.object(ke.os, "replace", side_effect=OSError(5, "io")), redirect_stdout(io.StringIO()):    # only the last step fails
+            for write in (lambda: ke.write_text(f, "new"), lambda: ke.update(locked, "new"), lambda: ke.put(self.d / "fresh", f)):
+                with self.assertRaises(OSError):
+                    write()
+        self.assertEqual({p.name: p.read_text(encoding="utf-8") for p in self.d.iterdir()}, {"a.srt": "mine", "b.srt": "mine", "fresh": "new"})
+        f.unlink()
+        f.symlink_to("b.srt")
+        with mock.patch.object(ke.os, "replace", side_effect=OSError(5, "io")), redirect_stdout(io.StringIO()), self.assertRaises(OSError):
+            ke.write_text(f, "new", into=self.d / "kept" / "pages")
+        self.assertEqual((os.readlink(f), locked.read_text(encoding="utf-8")), ("b.srt", "mine"))
+
+    def test_a_killed_run_is_cleaned_up_only_when_it_is_ours(self):
+        def leave(name, **note):
+            folder = self.d / name
+            folder.mkdir()
+            (folder / "film.mp4").write_bytes(b"half")
+            told = {"by": "keep_edits.scratch", "folder": str(folder.resolve()), "pid": 2 ** 22 + 1, "host": ke.platform.node(), "started": 0, **note}
+            (folder / ke.OWNER).write_text(json.dumps(told), encoding="utf-8")
+        leave(".new-dead")
+        leave(".new-elsewhere-old", host="another")
+        leave(".new-running", pid=os.getpid())
+        leave(".new-elsewhere-today", host="another", started=ke.time.time())
+        leave(".new-copied", folder="/somewhere/else")
+        leave(".new-other-program", by="somebody")
+        leave(".other-dead")
+        (self.d / ".new-damaged").mkdir()
+        (self.d / ".new-damaged" / ke.OWNER).write_text("{", encoding="utf-8")
+        (self.d / ".new-unmarked").mkdir()
+        (self.d / ".new-linked").symlink_to(self.d / ".other-dead")
+        with ke.scratch(self.d) as desk:
+            inside = {p.name for p in self.d.iterdir()} - {desk.name}
+        self.assertEqual(inside, {".new-running", ".new-elsewhere-today", ".new-copied", ".new-other-program", ".other-dead", ".new-damaged", ".new-unmarked", ".new-linked"})
+        self.assertFalse(desk.exists())
+
+    def command(self, *args):
+        r = tool("keep_edits.py", *args)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_copy_and_move_in_place_of_cp_and_mv(self):
+        source, there, book = self.d / "clean.srt", self.d / "out" / "talk.srt", self.d / "draft"
+        there.parent.mkdir()
+        book.mkdir()
+        for n, text in enumerate(("one", "two", "two")):                  # untouched, however often it is copied again
+            source.write_text(text, encoding="utf-8")
+            code, said = self.command("copy", source, there, "--book", book)
+            self.assertEqual((code, "kept as" in said, [p.name for p in there.parent.iterdir()]), (0, False, ["talk.srt"]), said)
+        there.write_text("corrected", encoding="utf-8")
+        self.assertIn("kept as", self.command("copy", source, there, "--book", book)[1])
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in there.parent.iterdir()), ["corrected", "two"])
+        self.assertEqual(self.command("copy", source, there.parent)[0], 0)              # into a folder, under its own name
+        self.assertEqual((there.parent / "clean.srt").read_text(encoding="utf-8"), "two")
+        self.assertEqual((self.command("move", source, self.d / "moved.srt")[0], source.exists(), (self.d / "moved.srt").exists()), (0, False, True))
+        (self.d / "again.srt").symlink_to("moved.srt")
+        for args in (("copy", self.d / "moved.srt", self.d / "again.srt"), ("copy", self.d / "gone", there), ("copy", self.d / "moved.srt", there, "--book", self.d / "gone")):
+            code, said = self.command(*args)
+            self.assertEqual((code, "STOP" in said, "Traceback" in said), (2, True, False), said)
+        self.assertEqual((self.d / "moved.srt").read_text(encoding="utf-8"), "two")
+
+    def test_keep_before_writing_over_a_file_oneself(self):
+        mine, made = self.d / "titles.md", self.d / "made.md"
+        mine.write_text("picked: 3", encoding="utf-8")
+        ke.write_text(made, "made")
+        code, said = self.command("keep", mine, made, self.d / "not there.md")
+        self.assertEqual((code, said.count("kept as")), (0, 1))
+        self.assertEqual(([p.read_text(encoding="utf-8") for p in self.d.glob("titles.before-*.md")], mine.exists(), made.exists()), (["picked: 3"], False, True))
+
+    def test_the_size_of_what_is_kept_is_shown(self):
+        f = self.d / "film.mp4"
+        for size, told in ((999, "1 KB"), (12_300_000, "12.3 MB")):
+            f.write_bytes(b"0" * size)
+            with redirect_stdout(io.StringIO()) as said:
+                self.assertIsNotNone(ke.set_aside(f))
+            self.assertIn(f"({told})", said.getvalue())
+        self.assertEqual(ke.size(mock.Mock(stat=lambda: mock.Mock(st_size=2_140_000_000))), "2.1 GB")
+
+    def test_a_file_made_read_only_is_somebodys(self):
+        f = self.d / "a.srt"
+        ke.write_text(f, "one")
+        f.chmod(0o444)
+        with redirect_stdout(io.StringIO()):
+            ke.write_text(f, "two")
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in self.files()), ["one", "two"])
+
+    def test_a_run_that_is_cut_off_leaves_the_old_file_whole(self):
+        f = self.d / "a.srt"
+        ke.write_text(f, "one")
+        with mock.patch.object(ke.os, "replace", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            ke.write_text(f, "two")
+        self.assertEqual([p.read_text(encoding="utf-8") for p in self.files()], ["one"])
+
+    def test_changing_part_of_an_edited_file_does_not_make_it_ours(self):
+        f = self.d / "index.html"
+        ke.write_text(f, "one")
+        ke.update(f, "one, themed")
+        self.assertTrue(ke.untouched(f))
+        f.write_text("one, themed, mine", encoding="utf-8")
+        ke.update(f, "one, themed, mine, subset")
+        self.assertFalse(ke.untouched(f))
+
+    def test_a_long_chinese_name_still_gets_a_copy(self):
+        f = self.d / ("片" * 78 + ".srt")
+        f.write_text("mine", encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            ke.write_text(f, "made")
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in self.files()), ["made", "mine"])
+
+    def test_copies_put_aside_are_no_material(self):
+        root = self.d / "_prev" / "film"                              # the project itself may lie anywhere
+        names = ("01.html", "01.before-20261228-120000.html", "01.prev-20261228-120000-2.html", "_prev/20261228-120000/01.html",
+                 ".01.html", ".hyperframes/kept/20261228-120000/01.html", "before-20261228.html")
+        for n in names:
+            (root / n).parent.mkdir(parents=True, exist_ok=True)
+            (root / n).write_text("x", encoding="utf-8")
+        self.assertEqual([p.name for p in ke.material(root.rglob("*.html"), root)], ["01.html", "before-20261228.html"])
+
+    def test_what_another_program_takes_away_is_kept(self):
+        a, b, c = (self.d / n for n in ("a.png", "b.png", "c.png"))
+        for p in (a, b, c):
+            p.write_text(p.name, encoding="utf-8")
+        with redirect_stdout(io.StringIO()) as said, ke.keeping([a, b, c], self.d, self.d / "_prev"):
+            a.unlink()
+            b.write_text("new", encoding="utf-8")
+        self.assertEqual(sorted(p.name for p in (self.d / "_prev").rglob("*.png")), ["a.png", "b.png"])
+        self.assertIn("2 earlier file(s)", said.getvalue())
+        shutil.rmtree(self.d / "_prev")
+        with redirect_stdout(io.StringIO()) as said, ke.keeping([b, c], self.d, self.d / "_prev"):
+            pass
+        self.assertEqual((said.getvalue(), (self.d / "_prev").exists()), ("", False))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_KEEP_EDITS_PY_53E54B1D4C
 
 # code-animation-video/tests/test_lyrics_timeline.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_lyrics_timeline.py")"
@@ -22866,7 +24900,7 @@ class StaleSheetTests(unittest.TestCase):
             (sheets / "scrub-4.png").write_bytes(b"x")        # another stem: kept
             written = sheet.build_sheets(self.frames(d, 9), sheets, 64, "review")
             self.assertEqual([p.name for p in written], ["review-1.png", "review-2.png"])
-            names = sorted(p.name for p in sheets.iterdir())
+            names = sorted(p.name for p in sheets.iterdir() if p.name != ".generated.json")
             self.assertEqual(names, ["review-1.png", "review-2.png", "review-notes.png", "scrub-4.png"])
 
     def test_empty_tiles_stop_before_deleting(self):
@@ -22876,7 +24910,7 @@ class StaleSheetTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as stop:
                 sheet.build_sheets([], sheets, 64, "review")
             self.assertIn("no frames", str(stop.exception.code))
-            self.assertEqual(sorted(p.name for p in sheets.iterdir()), ["review-1.png", "review-2.png"])
+            self.assertEqual(sorted(p.name for p in sheets.glob("*.png")), ["review-1.png", "review-2.png"])
 
 
 @unittest.skipIf(sheet is None, "needs Pillow")
@@ -23207,6 +25241,574 @@ class RerunTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_VOICE_META_PY_762F3F4686
+
+# code-animation-video/tests/test_write_sites.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_write_sites.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_write_sites.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_WRITE_SITES_PY_C6021560D6'
+"""Every place that writes, replaces, moves or deletes is in write_sites.json, with whose file it is and what happens to one
+that is there already (2026-12-29: files of the user's had been lost on a rerun three times, each time on another path)."""
+import json
+import re
+import unittest
+from collections import Counter
+from pathlib import Path
+
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import write_sites  # noqa: E402
+
+HOW_TO = ("\nLook at each one first: whose file can that be, what happens to a changed one, to somebody else's, to a link? Use keep_edits.py. "
+          "Then write it down in tests/write_sites.json: \"function | kind\": [how many, whose, what happens, test].")
+
+
+def compare(case: unittest.TestCase, skill: Path, tests: Path) -> None:
+    book = json.loads((tests / "write_sites.json").read_text(encoding="utf-8"))
+    told = {(file, key): row for file, rows in book.items() for key, row in rows.items()}
+    found = Counter((r["file"].replace("scripts/", "", 1), f"{r['func']} | {r['kind']}") for r in write_sites.scan(skill))
+    case.assertEqual({k: n for k, n in found.items() if told.get(k, [0])[0] != n}, {}, HOW_TO)
+    case.assertEqual(sorted(k for k in told if k not in found), [], "gone from the scripts: take it out of write_sites.json")
+    case.assertEqual([k for k, row in told.items() if len(row) != 4 or not row[1].strip() or not row[2].strip()], [])
+    names = set(re.findall(r"def (test_\w+)", "\n".join(f.read_text(encoding="utf-8") for f in tests.glob("test_*.py"))))
+    case.assertEqual(sorted({row[3] for row in told.values() if row[3]} - names), [], "no such test")
+
+
+class WriteSiteTests(unittest.TestCase):
+    def test_every_place_that_writes_is_written_down(self):
+        compare(self, HERE.parent, HERE)
+
+    def test_the_search_sees_the_usual_ways(self):
+        import tempfile
+        head = ["import numpy as np", "import os, shutil, tempfile, wave, zipfile, tarfile, logging, sqlite3, shlex, cv2, urllib.request", "import shutil as sh", "import soundfile as sf", "import keep_edits as ke",
+                "from os import replace, unlink as gone", "from PIL import Image", "from common import probe_media"]
+        ways = {"open(p, 'w')": "open", "p.open('ab')": "open", "open(p, mode='x')": "open", "p.write_text('')": "Path.write_text", "p.unlink()": "Path.unlink", "p.replace(q)": "Path.replace",
+                "p.rename(q)": "Path.rename", "os.replace(p, q)": "os.replace", "shutil.rmtree(p)": "shutil.rmtree", "shutil.move(p, q)": "shutil.move", "image.save(p)": "Path.save",
+                "run(['ffmpeg', '-y', '-i', p, q])": "ffmpeg -y", "run([tool, '--out', p])": "command with an output", "run(['rm', p])": "command rm", "run(['magick', p, q])": "command magick", "wave.open(p, 'wb')": "open",
+                "zipfile.ZipFile(p, 'w')": "archive", "os.symlink(p, q)": "os.symlink", "ke.put(p, q)": "keep_edits.put",
+                # 2026-12-29: each of these went by unseen
+                "cmd += ['-y']": "ffmpeg -y", "cmd.append('-y')": "ffmpeg -y", "replace(p, q)": "os.replace", "gone(p)": "os.unlink", "sh.copyfile(p, q)": "shutil.copyfile",
+                "os.system('mv a b')": "os.system", "run(['ffmpeg', '-i', p, q], input=b'y')": "answered yes", "run('mv a b', shell=True)": "shell command", "np.savez(p, a=a)": "library .savez", "a.tofile(p)": "library .tofile",
+                "sf.write(p, a, 48000)": "soundfile.write", "audio.write(p, a, 48000)": "audio.write", "open(p, mode)": "open", "p.open(mode)": "open", "open(p, 'a' if more else 'w')": "open", "wave.open(p, mode)": "open", "probe_media.replace_file(p, q)": "probe_media.replace_file",
+                "page.screenshot(path=p)": "page.screenshot", "page.pdf(path=p)": "page.pdf", "cv2.VideoWriter(p, 0, 1, (1, 1))": "library .VideoWriter",
+                "urllib.request.urlretrieve(u, p)": "library .urlretrieve", "tarfile.open(p, 'w:gz')": "open", "logging.FileHandler(p)": "library .FileHandler",
+                "sqlite3.connect(p)": "sqlite3.connect", "p.replace(target=q)": "Path.replace", "os.fdopen(fd, 'w')": "os.fdopen", "run(['tee', p], input=b'x')": "command tee",
+                "run(['sed', '-i', '', p])": "command sed", "run(['sh', '-c', 'echo > ' + p])": "shell command", "run('ffmpeg -y -i a b'.split())": "ffmpeg -y",
+                "run(shlex.split(f'ffmpeg -y -i {a} {p}'))": "ffmpeg -y", "w = Path.write_text": "Path.write_text", "getattr(p, 'write_text')('x')": "Path.write_text",
+                "keep_edits.copy(p, q)": "keep_edits.copy"}
+        quiet = ("open(p)", "p.open()", "open(p, 'rb')", "p.read_text()", "'a'.replace('b', 'c')", "text.replace(old, new, 1)", "Image.open(p)", "wave.open(p, 'rb')",
+                 "open(p, 'r' if text else 'rb')", "f.write(data)", "run(['npx', '-y', p])", "run(cmd, shell=False)", "run(cmd, input=text)", "run(cmd, input='no')", "tarfile.open(p)", "tarfile.open(p, 'r:gz')", "page.screenshot()", "os.fdopen(fd)", "say('use ffmpeg -y here')", "run(['sed', 's/a/b/', p])")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "scripts").mkdir()
+            (Path(d) / "scripts" / "a.py").write_text("\n".join([*head, *ways, *quiet]), encoding="utf-8")
+            seen = {r["line"]: r["kind"] for r in write_sites.scan(Path(d))}
+        lines = [*head, *ways, *quiet]
+        self.assertEqual({lines[n - 1]: kind for n, kind in seen.items()}, ways)
+
+    def test_the_search_reads_the_documents_too(self):
+        import tempfile
+        text = """# a page
+Copy it with `cp "a b" c`, not `cp`. When a > b nothing happens; `x => y`, `--max > 3` no.
+```bash
+# cp in a comment
+mkdir -p x && mv a b
+ffmpeg -y -i a \\
+ffmpeg -i a b
+tool --json > "$V/check.json"
+{ tool; } 2>&1 | tee run.log
+tool 2>/dev/null >/dev/null
+python3 keep_edits.py copy a b
+<script src="a">
+ffmpeg -i a \\
+  -vn \\
+  -y b
+for f in *.srt; do cp "$f" out/; done
+/bin/cp a b
+find . -name x | xargs -I {} cp {} out/
+LC_ALL=C cp a b
+install -m 644 a b
+install a.sh bin/
+python3 -c "from pathlib import Path; Path('a').write_text('x')"
+python3 -c "open('a', 'w').write('x')"
+if x; then mv a b; fi
+python3 media_kit.py install yue2 --yes
+python3 -c "print(open('a').read())"
+```
+`install yue2`, `install --fix-connect`, `echo do cpu`
+"""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "SKILL.md").write_text(text, encoding="utf-8")
+            seen = [(r["line"], r["kind"]) for r in write_sites.scan(Path(d))]
+        self.assertEqual(seen, [(2, "command cp"), (5, "command mv"), (6, "ffmpeg -y"), (8, "redirect"), (9, "command tee"),
+                                (13, "ffmpeg -y"), (16, "command cp"), (17, "command cp"), (18, "command cp"), (19, "command cp"), (20, "command install"),
+                                (21, "command install"), (22, "python -c"), (23, "python -c"), (24, "command mv")])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_WRITE_SITES_PY_C6021560D6
+
+# code-animation-video/tests/write_sites.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871'
+{
+ "ai_video.py": {
+  "clip_dir | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_check | command with an output": [1, "check-N.png", "舊的先移到 _prev/，再由 sheet.py 寫", "test_a_page_somebody_drew_on_goes_to_prev"],
+  "cmd_run | open": [1, "gen.log（純紀錄）", "每次重寫", ""],
+  "h3_local_cmd | command with an output": [1, "clip.mp4", "已有片就跳過；要重做先移到 _prev/", "test_failed_run_with_a_clip_and_stale_clips"],
+  "minimax_cloud | command with an output": [3, "clip.mp4 與雲端紀錄", "已有片就不送；要重做先移到 _prev/", "test_a_remade_clip_comes_back_when_minimax_made_nothing"],
+  "minimax_cloud | tempfile.TemporaryDirectory": [2, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "put_back | shutil.move": [1, "剛移走的舊片", "原位置空著才放回去", "test_a_remade_clip_comes_back_when_nothing_was_sent"],
+  "remake | Path.rename": [1, "要重做的那段片（可能是付費的）", "不管有沒有改過一律改名成 clip.before-<時間>.mp4 並印大小；沒送出就改回來", "test_remaking_a_clip_always_keeps_the_old_one"],
+  "settle | Path.rename": [1, "失敗的 runner 留下的片", "改名成 clip.failed-<時間>.mp4，不蓋同名", "test_failed_run_with_a_clip_and_stale_clips"],
+  "shelve | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "shelve | shutil.move": [1, "使用者或 runner 的檔", "移到新的 _prev/<時間>/，不蓋同名", "test_prompt_keeps_hand_edits_unless_forced_and_backs_up_before_overwriting"],
+  "write_clip_record | Path.write_text": [1, "自己的紀錄 clip.meta.json", "舊片重做時先和片一起移到 _prev/", "test_no_runner_overwrites_the_cloud_record"],
+  "write_estimate | Path.write_text": [1, "自己的估價紀錄", "只有它寫，直接換", "test_a_send_stopped_before_it_left_keeps_the_estimate"],
+  "write_prompt | Path.write_text": [1, "prompt.txt（會手改）", "手改過就不寫；--force 先移到 _prev/", "test_prompt_keeps_hand_edits_unless_forced_and_backs_up_before_overwriting"],
+  "write_record | Path.write_text": [1, "自己的紀錄 prompt.meta.json", "只有它寫，直接換", "test_keep_edits_only_adopts_hand_edits"]},
+ "apply_shots.py": {
+  "main | keep_edits.swap_in": [1, "分鏡的備份", "新檔名，不蓋同名", "test_shot_lines_written_by_hand_are_kept"],
+  "main | keep_edits.update": [1, "STORYBOARD.md（使用者的）", "只換 shots.json 管的那幾行；那幾行是手寫的就先存一份", "test_shot_lines_written_by_hand_are_kept"]},
+ "audio_probe.py": {
+  "main | keep_edits.write_text": [1, "--out 的量測報告", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_measurement_with_notes_in_it_is_kept"]},
+ "check_render.py": {
+  "clean_old_output | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "clean_old_output | Path.rename": [1, "改過的、別人的、捷徑", "移到 _prev/<時間>/", "test_a_sheet_marked_up_since_is_kept"],
+  "clean_old_output | Path.unlink": [1, "腳本的輸出", "和上次做的一模一樣才刪", "test_only_what_an_earlier_run_made_is_deleted"],
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | Path.write_text": [1, "腳本的輸出（render_check.json）", "這時同名的舊檔已經先移走", "test_a_marked_picture_or_report_is_kept"],
+  "main | ffmpeg -y": [2, "腳本的輸出（波形、總表）", "這時同名的舊檔已經先移走", "test_links_with_the_names_of_its_pictures_are_not_written_through"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "motion_step | Path.unlink": [1, "這次執行自己建的暫存資料夾", "自己剛寫的統計檔", ""],
+  "take_frame | ffmpeg -y": [1, "腳本的輸出（抽查圖）", "這時同名的舊檔已經先移走", "test_a_marked_picture_or_report_is_kept"]},
+ "codex_images.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | keep_edits.write_text": [1, "codex_prompt.txt", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_the_list_of_prompts_is_kept_when_somebody_wrote_in_it"],
+  "run_codex | open": [1, "codex_run*.log（純紀錄）", "每次重寫；圖已存在就不重生", "test_a_missing_reference_still_skips_the_image"],
+  "run_codex | shutil.copyfile": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "run_codex | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""]},
+ "explainer_build.py": {
+  "cmd_assemble | keep_edits.update": [1, "格檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
+  "cmd_assemble | keep_edits.write_text": [1, "腳本的輸出（index.html）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
+  "cmd_captions | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_captions | Path.write_text": [1, "caption-overrides.json", "已存在就不動", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
+  "cmd_captions | keep_edits.write_text": [2, "腳本的輸出（字幕、分組）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
+  "cmd_inject | keep_edits.update": [1, "index.html", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開；自動區塊裡手改過就整頁先留", "test_a_block_changed_inside_a_page_is_kept_when_only_that_step_runs_again"],
+  "cmd_new | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_new | Path.write_text": [1, "HyperFrames 剛產生的說明檔", "只在空資料夾或新資料夾跑", "test_new_refuses_a_non_empty_folder"],
+  "cmd_packets | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_packets | keep_edits.write_text": [1, "腳本的輸出（工作包）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_packets_changed_by_hand_are_kept"],
+  "cmd_packets | shutil.copyfile": [1, "_dispatch_context.md（會手填）", "已存在就不動", "test_packets_changed_by_hand_are_kept"],
+  "cmd_preset | keep_edits.write_bytes": [2, "frame.md、字幕皮膚（會手改）", "沒有 --force 就停；和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_filled_in_frame_md_is_kept_when_forced"],
+  "cmd_sync | keep_edits.update": [1, "STORYBOARD.md（使用者的）", "只換 duration 那一行（文件寫明由旁白決定）", "test_sync_durations_updates_and_inserts"],
+  "extend_frame | keep_edits.update": [1, "格檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
+  "skip_captions | Path.rename": [1, "captions.html", "改名成 .stale；已有就換新名字", "test_captions_that_are_skipped_twice"]},
+ "fetch_fonts.py": {
+  "genseki | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "genseki | Path.write_bytes": [2, "本機快取", "已有就不寫", ""],
+  "genseki | Path.write_text": [1, "本機快取", "已有就不寫", ""],
+  "genseki | shutil.copy": [2, "專案的 assets/fonts/", "已有同名檔就不動", "test_fonts_that_are_there_already_are_left_alone"],
+  "genseki | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "get | open": [1, "暫存或還不存在的字型", "已有同名字型就不下載", ""],
+  "get | shutil.copyfileobj": [1, "同上", "同上", ""],
+  "latin | Path.write_bytes": [2, "專案的 assets/fonts/", "已有同名檔就不動", "test_fonts_that_are_there_already_are_left_alone"],
+  "latin | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "noto | shutil.copy": [1, "專案的 assets/fonts/", "已有同名檔就不動", "test_fonts_that_are_there_already_are_left_alone"]},
+ "find_images.py": {
+  "get | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "get | keep_edits.swap_in": [1, "CREDITS.md 的備份", "新檔名，不蓋同名", "test_a_credit_line_written_by_hand_is_kept"],
+  "get | keep_edits.update": [1, "CREDITS.md（會手寫）", "只換這張圖那一行；手寫的先存一份", "test_a_credit_line_written_by_hand_is_kept"],
+  "get | keep_edits.write_bytes": [1, "下載的照片（會裁切修圖）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_cropped_web_picture_is_kept"]},
+ "fix_voice.py": {
+  "apply | keep_edits.set_aside": [2, "NN.wav、audio_meta.json", "不是 voice_meta 或上次 apply 做的就先留一份", "test_the_second_take"],
+  "apply | keep_edits.update": [1, "audio_meta.json", "只換這一句的子句時間", "test_the_second_take"],
+  "apply | os.replace": [1, "NN.wav", "上一列先留過才換", "test_a_line_mended_before_the_first_take"],
+  "apply | own ff": [3, "NN.before-fix.wav、工作區、暫名檔", "備份已存在就不寫", "test_the_second_take"],
+  "audition | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "audition | Path.write_text": [1, "自己的工作區", "每次重做", ""],
+  "audition | keep_edits.set_aside": [1, "試聽檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_an_audition_somebody_cut_is_kept"],
+  "audition | own ff": [3, "自己的工作區與試聽檔", "試聽檔剪過就先改名留著", "test_an_audition_somebody_cut_is_kept"],
+  "ff | ffmpeg -y": [1, "由呼叫的地方決定", "見下面各列", ""],
+  "label | own ff": [1, "assets/voice/fix/work/（自己的工作區）", "每次重做", ""],
+  "trimmed | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""]},
+ "h3_runner.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | Path.write_text": [1, "prompt.txt", "已存在就不寫", ""],
+  "main | keep_edits.write_bytes": [1, "clip.mp4（會剪）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_trimmed_clip_is_kept"],
+  "main | keep_edits.write_text": [3, "workflow_api.json、comfy_meta.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_trimmed_clip_is_kept"]},
+ "hf_cli.py": {
+  "in_reach | keep_edits.keeping": [3, "snapshot -o、keyframes --shot、add --force 會清掉或蓋掉的檔", "先各留一份，跑完只留真的被動到的", "test_captures_that_are_cleared_away_are_kept"],
+  "main | keep_edits.set_aside": [1, "render -o 的成片", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；-o 是有東西的資料夾就停", "test_a_film_changed_since_it_was_rendered_is_kept"],
+  "render_output | command with an output": [1, "（只是比對參數名稱）", "不寫檔", ""],
+  "set_aside_incomplete | Path.rename": [1, "缺檔的成片", "改名成 .incomplete，不蓋同名", "test_incomplete_film_is_renamed"]},
+ "keep_edits.py": {
+  "clear_scratch | shutil.rmtree": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "標記寫的是這個資料夾、這台電腦、程式已經不在（別台電腦的要過一天）才刪", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
+  "copy | Path.unlink": [1, "move 的來源檔", "新位置寫好、核對過才刪", "test_copy_and_move_in_place_of_cp_and_mv"],
+  "copy | shutil.copyfile": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "核對大小後才換上", "test_copy_and_move_in_place_of_cp_and_mv"],
+  "give_back | os.rename": [1, "剛移開的舊檔", "新檔換不上時改回原名", "test_a_full_disk_leaves_the_old_file_in_its_place"],
+  "keep_block | own set_aside": [1, "頁面裡被手改過的自動區塊", "整頁先留到 .hyperframes/kept/", "test_a_block_changed_inside_a_page_is_kept_when_only_that_step_runs_again"],
+  "keeping | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "keeping | Path.rmdir": [2, "自己剛建的資料夾", "空的才刪", "test_what_another_program_takes_away_is_kept"],
+  "keeping | Path.unlink": [1, "自己剛留的備份", "原檔沒變才刪備份", "test_what_another_program_takes_away_is_kept"],
+  "keeping | shutil.copyfile": [1, "備份", "新的時間資料夾", "test_what_another_program_takes_away_is_kept"],
+  "main | own set_aside": [1, "Agent 要自己改寫的檔", "和上次做的一樣就不動；其他先留一份", "test_keep_before_writing_over_a_file_oneself"],
+  "move_link | os.rename": [1, "被移開的捷徑", "這台不能建捷徑時，原地改名", "test_a_link_put_aside_still_leads_to_its_file"],
+  "move_link | os.symlink": [1, "被移開的捷徑", "換到收藏資料夾，仍指到原來那個檔", "test_a_link_put_aside_still_leads_to_its_file"],
+  "move_link | os.unlink": [1, "被移開的捷徑", "新位置的捷徑做好才拿掉舊的；只拿掉捷徑，不動它指到的檔", "test_a_link_put_aside_still_leads_to_its_file"],
+  "note | own swap_in": [1, "自己的紀錄 .generated.json", "寫不進去也不影響工作", "test_a_record_that_cannot_be_written_does_not_stop_the_work"],
+  "put | os.replace": [1, "舊檔", "上一列先留過才換", "test_nothing_is_written_through_a_link"],
+  "put | own set_aside": [1, "舊檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_nothing_is_written_through_a_link"],
+  "scratch | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "scratch | Path.write_text": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
+  "scratch | shutil.rmtree": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
+  "scratch | tempfile.mkdtemp": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
+  "set_aside | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "set_aside | os.rename": [1, "改過的檔", "新檔名，不蓋同名", "test_two_edits_in_one_second_get_two_names"],
+  "set_aside | shutil.copyfile": [1, "備份", "新檔名，不蓋同名", "test_times_typed_into_the_json_survive_align"],
+  "swap_in | Path.unlink": [1, "自己的暫名檔", "失敗時清掉", "test_a_run_that_is_cut_off_leaves_the_old_file_whole"],
+  "swap_in | Path.write_bytes": [1, "暫名檔", "寫完才換上", "test_a_run_that_is_cut_off_leaves_the_old_file_whole"],
+  "swap_in | os.replace": [1, "由呼叫的函式決定", "呼叫前已經留過", "test_nothing_is_written_through_a_link"],
+  "update | own set_aside": [1, "捷徑或唯讀的檔", "先移開留著，改好的內容另外寫成新檔", "test_part_of_a_link_or_a_read_only_file_is_changed_in_a_copy"],
+  "update | own swap_in": [2, "使用者或腳本的檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_changing_part_of_an_edited_file_does_not_make_it_ours"],
+  "write_bytes | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "write_bytes | own set_aside": [1, "舊檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_damaged_record_keeps_everything"],
+  "write_bytes | own swap_in": [1, "舊檔", "上一列先留過才換", "test_a_second_name_of_the_same_file_keeps_its_contents"]},
+ "lyrics_timeline.py": {
+  "cmd_align | keep_edits.set_aside": [1, "timeline.json（會手改）", "手打過時間就先存一份", "test_times_typed_into_the_json_survive_align"],
+  "cmd_init | Path.rename": [1, "timeline.json（會手改）", "空白又沒動過才換，否則先改名", "test_init_does_not_throw_an_aligned_timeline_away"],
+  "write_file | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "write_file | keep_edits.update": [1, "timeline.json（會手改）", "align 前已留過；捷徑和唯讀的先移開，改好的另外寫成新檔", "test_a_timeline_that_is_a_link_or_read_only"],
+  "write_file | keep_edits.write_text": [1, "SRT、timeline.js", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_exports_changed_by_hand_are_kept"]},
+ "make_pilot.py": {
+  "main | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | Path.rename": [1, "上一支試片或同名捷徑", "移到 _prev/，不蓋同名", "test_an_earlier_pilot_does_not_count_as_this_render"],
+  "main | Path.unlink": [1, "自己剛寫的 pilot.html", "這段時間沒被改過才刪", "test_a_pilot_page_tried_out_by_hand_is_kept"],
+  "main | command with an output": [1, "試片", "這時同名的舊檔已經先移走", "test_an_earlier_pilot_does_not_count_as_this_render"],
+  "main | keep_edits.write_text": [1, "pilot.html", "不是自己做的就停；手改過先留到 .hyperframes/kept/", "test_a_pilot_page_tried_out_by_hand_is_kept"]},
+ "math_check.py": {
+  "cmd_init | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_init | Path.write_text": [1, "數學檢查紀錄（手填）", "已存在就停", "test_init_finds_noted_and_mathkit_frames_and_never_overwrites"],
+  "cmd_stamp | keep_edits.update": [1, "數學檢查紀錄（手填）", "只加指紋", "test_complete_and_stamped_record_passes_with_delivery_line"]},
+ "meta_srt.py": {
+  "main | keep_edits.write_text": [1, "SRT（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_corrected_srt_is_kept_and_the_delivery_folder_stays_clean"]},
+ "narrate_lines.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | Path.write_text": [1, "engines.json（純紀錄）", "保留舊的各句，只加新的", ""],
+  "main | command with an output": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "main | ffmpeg -y": [1, "raw/NN.wav", "已存在就跳過", "test_a_line_that_is_there_is_never_made_again"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""]},
+ "patch_captions.py": {
+  "main | keep_edits.update": [1, "captions.html", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_changing_part_of_an_edited_file_does_not_make_it_ours"],
+  "mark_caption_track | keep_edits.update": [1, "index.html", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_changing_part_of_an_edited_file_does_not_make_it_ours"]},
+ "place_media.py": {
+  "main | keep_edits.update": [1, "格檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開；自動區塊裡手改過就整頁先留", "test_placed_media_changed_by_hand_is_kept"]},
+ "preview_frames.py": {
+  "frame_project | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "frame_project | Path.symlink_to": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "frame_project | Path.write_text": [2, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "frame_project | tempfile.mkdtemp": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | command with an output": [1, "--out 的截圖", "這時同名的舊檔已經先移走", "test_earlier_pngs_do_not_count_as_this_preview"],
+  "main | keep_edits.keeping": [1, "--out 裡 CLI 會清掉的圖", "先各留一份，跑完只留真的被動到的", "test_captures_that_are_cleared_away_are_kept"],
+  "main | shutil.rmtree": [1, "自己的暫存專案", "assets 是捷徑，只刪捷徑", "test_bad_pin_stops_before_a_temporary_project_exists"],
+  "shelve_previous | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "shelve_previous | Path.rename": [1, "上一次的截圖", "移到新的 _prev/<時間>/", "test_earlier_pngs_do_not_count_as_this_preview"]},
+ "references/explainer-workflow.md": {
+  "document | command tee": [2, "算圖的紀錄", "每次重算就換新；只拿來查問題，不在上面改字", ""],
+  "document | redirect": [1, "檢查工具的原始輸出", "下一步馬上讀它；結果不對是改參數（例如 --keep-clear），不改這個檔", ""]},
+ "references/pitfalls.md": {
+  "document | command tee": [1, "算圖的紀錄", "每次重算就換新；只拿來查問題，不在上面改字", ""]},
+ "references/production-workflow.md": {
+  "document | command tee": [2, "算圖的紀錄", "每次重算就換新；只拿來查問題，不在上面改字", ""]},
+ "references/review-loop.md": {
+  "document | command tee": [1, "算圖的紀錄", "每次重算就換新；只拿來查問題，不在上面改字", ""]},
+ "sfx_engine/mix.py": {
+  "Mix.write | open": [1, "由 sfx_synth.py 決定", "呼叫前已經留過", "test_sounds_edited_in_an_audio_editor_are_kept"],
+  "Mix.write | os.makedirs": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""]},
+ "sfx_synth.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | keep_edits.set_aside": [2, "--out 的聲音（會剪）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_sounds_edited_in_an_audio_editor_are_kept"],
+  "main | library .write": [1, "--out 的聲音", "上一列先留過才寫", "test_sounds_edited_in_an_audio_editor_are_kept"],
+  "write_stereo | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "write_stereo | open": [1, "--out 的聲音", "呼叫前已經留過", "test_sounds_edited_in_an_audio_editor_are_kept"]},
+ "sheet.py": {
+  "build_sheets | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "build_sheets | Path.save": [1, "暫名檔", "寫完才換上", "test_a_page_somebody_drew_on_goes_to_prev"],
+  "build_sheets | keep_edits.put": [1, "<名稱>-N.png（會畫記號）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著（移到 _prev/）", "test_a_page_somebody_drew_on_goes_to_prev"],
+  "drop_stale | Path.unlink": [1, "多出來的舊頁", "和上次做的一模一樣才刪", "test_a_shorter_run_removes_its_own_pages_and_shelves_the_others"],
+  "drop_stale | keep_edits.set_aside": [1, "多出來的舊頁", "改過的、別人的移到 _prev/", "test_a_shorter_run_removes_its_own_pages_and_shelves_the_others"],
+  "grab | ffmpeg -y": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""]},
+ "stt_words.py": {
+  "main | ffmpeg -y": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "main | keep_edits.write_text": [1, "--out 的轉錄稿（會校正）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_corrected_transcript_is_kept"],
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""]},
+ "subset_fonts.py": {
+  "main | Path.save_font": [1, "暫名檔", "寫完才換上", "test_fonts_and_scripts_put_aside_are_not_scanned_and_an_own_subset_is_kept"],
+  "main | keep_edits.put": [1, "*.subset.woff2", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_fonts_and_scripts_put_aside_are_not_scanned_and_an_own_subset_is_kept"],
+  "main | keep_edits.update": [2, "HTML 與根目錄的 .js", "只換字型網址；只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"]},
+ "synth_score.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | keep_edits.set_aside": [1, "--out 的配樂（會剪）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_sounds_edited_in_an_audio_editor_are_kept"],
+  "main | keep_edits.write_text": [1, "同名的 .json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_score_does_not_write_over_a_cue_sheet_of_the_same_name"],
+  "main | open": [1, "--out 的配樂", "上一列先留過才寫", "test_sounds_edited_in_an_audio_editor_are_kept"]},
+ "theme.py": {
+  "main | keep_edits.set_aside": [1, "手改過的套色檔", "先留到 .hyperframes/kept/", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
+  "main | keep_edits.update": [1, "套過色的格、字幕、index.html", "上一列先留過，或原檔已收進 pre-theme/；捷徑和唯讀的先移到 .hyperframes/kept/", "test_linked_and_read_only_pages_are_moved_away_and_the_film_still_builds"],
+  "main | keep_edits.write_bytes": [2, "pre-theme/ 原檔；--restore 時的套色檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；沒有套色標記的新格不還原", "test_a_frame_written_again_survives_restore"]},
+ "treat_images.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | Path.save": [1, "暫名檔", "寫完才換上", "test_a_retouched_picture_is_kept"],
+  "main | keep_edits.put": [1, "treated/<名稱>.jpg（會修圖）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_retouched_picture_is_kept"]},
+ "unify_frames.py": {
+  "main | keep_edits.update": [1, "格檔（worker 寫的）", "補字型、改髮絲線之前先留（不是腳本上次做的那樣才留）；捷徑和唯讀的先移開", "test_a_block_changed_inside_a_page_is_kept_when_only_that_step_runs_again"]},
+ "voice_check.py": {
+  "join_lines | ffmpeg -y": [1, "narration.wav", "這時同名的舊檔已經先移走", "test_the_other_files_there_are_kept_too"],
+  "run | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "run | Path.unlink": [1, "上次的轉錄稿", "和上次做的一模一樣才刪", "test_a_failed_run_neither_reads_nor_loses_it"],
+  "run | command with an output": [1, "narration.srt、narration.words.json", "這時同名的舊檔已經先移走", "test_a_corrected_transcript_is_renamed_not_deleted"],
+  "run | keep_edits.set_aside": [2, "同上（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_corrected_transcript_is_renamed_not_deleted"],
+  "run | keep_edits.write_text": [1, "voice_check.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_the_other_files_there_are_kept_too"]},
+ "voice_meta.py": {
+  "main | Path.replace": [1, "暫名檔", "寫完才換上", ""],
+  "main | ffmpeg -y": [1, "暫名檔", "寫完才換上", "test_a_line_mended_since_is_kept"],
+  "main | keep_edits.put": [1, "NN.wav（會修）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_line_mended_since_is_kept"],
+  "main | keep_edits.set_aside": [1, "audio_meta.json（會手改）", "任一句不是上次做的就先存一份", "test_clause_times_changed_by_hand_are_kept"],
+  "main | keep_edits.update": [1, "audio_meta.json", "只換旁白；配樂、音效與其他欄位照舊", "test_rerun_keeps_music_and_effects"],
+  "trim | ffmpeg -y": [1, "暫名檔或 fix/work/", "寫完才換上", "test_a_line_mended_since_is_kept"]}
+}
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871
+
+# code-animation-video/tests/write_sites.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_WRITE_SITES_PY_226CEDFD75'
+"""Every call in a skill's Python that can write, replace, delete, rename or move something on disk, and every command in its
+documents that does so by itself: cp, mv, rm, >, tee, ffmpeg -y … (it only reads).
+
+Used by test_write_sites.py in code-animation-video, google-flow-video, video-processing-automation, video-creation-automation and media-asset-kit: a
+place that is not in write_sites.json fails the test, so nobody adds a write without saying whose file it is and what happens
+to one that is there already. Names are followed through `import shutil as sh` and `from os import replace`; when it cannot
+be told whether something writes (a mode in a variable), it counts as writing.
+
+  write_sites.py <skill folder> ...  -> JSON {skill: [{file, line, func, kind, code}]} on stdout
+"""
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+METHODS = {"write_text", "write_bytes", "unlink", "rmdir", "rename", "touch", "mkdir", "symlink_to", "hardlink_to", "save", "chmod",
+           "writestr", "extractall", "extract", "save_font"}
+LIBRARY = {"imwrite", "imsave", "savefig", "savez", "savez_compressed", "savetxt", "tofile", "to_csv", "to_excel", "to_json", "to_parquet", "dump_stats",
+           "VideoWriter", "urlretrieve", "FileHandler", "RotatingFileHandler"}
+ON_A_PAGE = {"screenshot", "pdf"}                                                # playwright: page.screenshot(path=…)
+MODULES = {"os": {"remove", "unlink", "rename", "replace", "removedirs", "renames", "rmdir", "link", "symlink", "truncate", "makedirs", "mkdir", "chmod",
+                  "open", "system", "popen"},
+           "shutil": {"copy", "copy2", "copyfile", "copytree", "copyfileobj", "move", "rmtree", "make_archive", "unpack_archive"},
+           "tempfile": {"mkdtemp", "mkstemp", "NamedTemporaryFile", "TemporaryDirectory"},
+           # our own helpers that write for their callers
+           "keep_edits": {"put", "write_text", "write_bytes", "set_aside", "update", "swap_in", "keeping", "move_link", "copy", "scratch"},
+           "assemble_flow": {"make_room", "contact_sheet"},
+           "outputs": {"save_text"},
+           "probe_media": {"replace_file"},
+           "placing": {"making", "put_all", "clear", "written_by_a_tool", "pending_path"},
+           "shared_files": {"link_to", "write_shared"},
+           "library_common": {"save_json", "fetch", "_copy"},
+           "music_library": {"write_text_atomic"},
+           "sqlite3": {"connect"}}
+OWN = {"make_room", "swap_in", "set_aside", "ff"}
+OUTPUTS = {"-o", "--out", "--output", "--out-dir", "--output-dir", "--output_dir", "--outdir", "--raw-json"}
+MODE = re.compile(r"^[rwax][bt]?\+?[bt]?(?:[:|](?:gz|bz2|xz|zst|\*)?)?$")               # tarfile.open(p, "w:gz") too
+FFMPEG = re.compile(r"^\s*ffmpeg\b.*\s-y\b", re.S)                                 # the whole command in one string
+
+
+def writes(mode) -> bool:
+    return isinstance(mode, str) and MODE.match(mode) is not None and any(c in mode for c in "wax+")
+
+
+def may_write(mode) -> bool:
+    """`mode` is the node of an open()'s mode, None without one."""
+    if mode is None:
+        return False
+    told = [n.value for n in ast.walk(mode) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    return any(writes(s) for s in told) if told else not isinstance(mode, ast.Constant)
+
+
+def imported(tree) -> tuple[dict, dict]:
+    """({name here: module}, {name here: (module, name there)})"""
+    modules, names = {}, {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                modules[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                names[a.asname or a.name] = ((node.module or "").split(".")[-1], a.name)
+    return modules, names
+
+
+def option_list(node) -> list[str]:
+    return [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+
+
+def calls(path: Path):
+    text = path.read_text(encoding="utf-8", errors="replace")
+    tree = ast.parse(text)
+    modules, names = imported(tree)
+    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    stack = []
+
+    def argument(node, at: int, name: str = "mode"):
+        return node.args[at] if len(node.args) > at else next((k.value for k in node.keywords if k.arg == name), None)
+
+    def call_kind(node):
+        f = node.func
+        strings = [a.value for a in [*node.args, *(k.value for k in node.keywords)] if isinstance(a, ast.Constant)]
+        if any(k.arg == "shell" and not (isinstance(k.value, ast.Constant) and not k.value.value) for k in node.keywords):
+            return "shell command"
+        if any(k.arg == "input" and isinstance(k.value, ast.Constant) and str(k.value.value).lstrip("b'\"")[:1] in ("y", "Y") for k in node.keywords):
+            return "answered yes"                     # a program that asks before it writes over a file (ffmpeg without -y)
+        words = [n.value for a in node.args for n in ast.walk(a) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        if any(FFMPEG.match(s) for s in strings if isinstance(s, str)) or any(isinstance(a, ast.JoinedStr) and FFMPEG.match("".join(words)) for a in node.args):
+            return "ffmpeg -y"
+        if isinstance(f, ast.Name):
+            if f.id == "getattr" and METHODS & {s for s in strings if isinstance(s, str)}:
+                return f"Path.{next(s for s in strings if s in METHODS)}"
+            if f.id == "open":
+                return "open" if may_write(argument(node, 1)) else None
+            module, there = names.get(f.id, ("", ""))
+            if there in MODULES.get(module, ()):
+                return f"{module}.{there}"
+            if f.id in OWN:
+                return f"own {f.id}"
+            if there in LIBRARY:
+                return f"library .{there}"
+            if f.id in {"ZipFile", "TarFile"}:
+                return "archive" if any(isinstance(s, str) and s[:1] in "wax" and len(s) < 6 for s in strings) else None
+            return None
+        if not isinstance(f, ast.Attribute):
+            return None
+        base = f.value.id if isinstance(f.value, ast.Name) else ""
+        if f.attr == "fdopen":
+            return "os.fdopen" if may_write(argument(node, 1)) else None
+        if isinstance(f.value, ast.Constant) and isinstance(f.value.value, str) and FFMPEG.match(f.value.value):         # "ffmpeg -y …".split()
+            return "ffmpeg -y"
+        module = modules.get(base, "") or (names[base][1] if base in names and names[base][1] in MODULES else "")      # from common import keep_edits
+        module = module or (base if base in MODULES and base not in names else "")          # the import is somewhere this does not see
+        if module in MODULES:
+            return f"{module}.{f.attr}" if f.attr in MODULES[module] else None
+        if f.attr == "open":                          # Path.open(mode), but wave.open(path, mode) and Image.open(path)
+            return "open" if may_write(argument(node, 1 if module or base in names else 0)) else None
+        if f.attr in ON_A_PAGE and any(k.arg == "path" for k in node.keywords):
+            return f"page.{f.attr}"
+        if f.attr == "input" and any(k.arg == "inplace" for k in node.keywords):
+            return "fileinput"
+        if f.attr == "replace" and (len(node.args) == 1 or any(k.arg == "target" for k in node.keywords)):
+            return "Path.replace"
+        if f.attr in METHODS:
+            return f"Path.{f.attr}"
+        if f.attr in LIBRARY:
+            return f"library .{f.attr}"
+        if f.attr == "write" and (module or base in names or base and len(node.args) > 1):     # soundfile.write(path, …), wavfile.write(path, …); a file takes one
+            return f"{(module or '.'.join(names.get(base, (base,)))).split('.')[-1]}.write"
+        if f.attr == "write" and node.args and re.match(r"(str|os\.fspath)\(|(args|a|ns)\.", ast.get_source_segment(text, node.args[0]) or ""):
+            return "library .write"
+        if f.attr in {"ZipFile", "TarFile"}:
+            return "archive" if any(isinstance(s, str) and s[:1] in "wax" and len(s) < 6 for s in strings) else None
+        if f.attr in {"append", "insert"} and "-y" in strings:
+            return "ffmpeg -y"
+        if f.attr in {"append", "insert"} and OUTPUTS & {s for s in strings if isinstance(s, str)}:
+            return "command with an output"
+        return None
+
+    def visit(node):
+        named = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        if named:
+            stack.append(node.name)
+        kind = None
+        if isinstance(node, ast.Call):
+            kind = call_kind(node)
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            words = option_list(node)
+            if words and words[0] in {"rm", "mv", "cp", "ln", "ditto", "rsync", "trash", "install", "curl", "git", "magick", "convert", "sips", "tee"} or words and words[0] == "sed" and "-i" in words:
+                kind = f"command {words[0]}"
+            elif len(words) > 1 and words[0] in {"sh", "bash", "zsh"} and "-c" in words:
+                kind = "shell command"
+            elif "-y" in words and not {"npx", "npm"} & set(words):               # also a piece of a command: cmd += ["-y", …]
+                kind = "ffmpeg -y"
+            elif OUTPUTS & set(words) and len(node.elts) > 1:
+                kind = "command with an output"
+        elif isinstance(node, ast.Attribute) and node.attr in {"write_text", "write_bytes", "unlink", "rmtree"} and id(node) not in called:
+            kind = f"{'shutil' if node.attr == 'rmtree' else 'Path'}.{node.attr}"       # handed on: pool.map(Path.unlink, files)
+        if kind:
+            code = re.sub(r"\s+", " ", ast.get_source_segment(text, node) or "")
+            yield {"line": node.lineno, "func": ".".join(stack) or "<module>", "kind": kind, "code": code}
+        for child in ast.iter_child_nodes(node):
+            yield from visit(child)
+        if named:
+            stack.pop()
+
+    yield from visit(tree)
+
+
+# where a command can begin: a line, after ; | & ( {, after do / then / xargs / sudo …; also LC_ALL=C cp and /bin/cp
+STARTS = (r"(?:^|[;&|({]|\b(?:do|then|else|sudo|command|exec|time|nohup|env)\s|\bxargs\s(?:-\S+\s+(?:\d+\s+|\{\}\s+)?)*)\s*"
+          r"(?:\w+=(?:\"[^\"]*\"|'[^']*'|\S*)\s+)*(?:/\S*/)?")
+TOLD = re.compile(STARTS + r"(cp|mv|rm|rmdir|trash|tee|ln|ditto|rsync|unzip|dd|truncate|sed\s+-i|curl\s.*-[oO]|wget|magick|convert"
+                  r"|install(?=\s+(?:-[a-zA-Z]|[^\s-]*[/.$]\S*\s+[^\s-])))\s+(?!-version)[^\s|]")             # not `media_kit.py install yue2`
+IN_PYTHON = re.compile(r"python\S*\s(?:.*\s)?-c\s.*(?:write_text|write_bytes|\.save\(|shutil\.|os\.(?:replace|rename|remove|unlink)|\.unlink\("
+                       r"|open\([^)]*,\s*(?:mode\s*=\s*)?[\\\"']+[wax])", re.S)
+REDIRECT = re.compile(r"(?<![-=<>&\d])>{1,2}\s*(?!/dev/null|&|=|\s|\d+(?:\.\d+)?s?\b)")
+PLACEHOLDER = re.compile(r"<[^<>\n]{1,60}>|\{\{\w+\}\}")
+
+
+def told(path: Path):
+    """The same for a document: what a reader is told to type, in code blocks (a command that goes on after a backslash is one
+    command) and between backticks."""
+    block, n, whole = False, 0, []
+    for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if re.match(r"\s*(```|~~~)", line):
+            block, whole = not block, []
+            continue
+        n = n if whole else number
+        if block and re.search(r"(?<!\\)\\$", line.rstrip()):
+            whole.append(line.rstrip()[:-1])
+            continue
+        line, whole = " ".join([*whole, line]), []
+        for text in [line] if block else re.findall(r"`([^`]+)`", line):
+            if block and re.match(r"\s*(#|<|//)", text) or " " not in text.strip():
+                continue
+            bare = re.sub(r"\s#\s.*$", "", PLACEHOLDER.sub("X", text))
+            kinds = [f"command {m.split()[0]}" for m in TOLD.findall(bare)]
+            kinds += ["ffmpeg -y"] if re.search(r"\bffmpeg\b.*\s-y\b", bare) else []
+            kinds += ["python -c"] if IN_PYTHON.search(bare) else []
+            kinds += ["redirect"] if REDIRECT.search(re.sub(r"'[^']*'|\"[^\"]*\"", "Q", bare)) and re.search(r"[\w.)\"'}]\s+>", bare) else []
+            for kind in kinds:
+                yield {"line": n, "func": "document", "kind": kind, "code": re.sub(r"\s+", " ", text).strip()}
+
+
+def scan(skill: Path):
+    out = []
+    for f in sorted(skill.rglob("*.md")):
+        rel = f.relative_to(skill)
+        if not {"local-examples", "node_modules", ".venv", "tests"} & set(rel.parts):
+            out += [{"file": rel.as_posix(), **row} for row in told(f)]
+    for f in sorted(skill.rglob("*.py")):
+        rel = f.relative_to(skill)
+        if rel.parts[0] == "tests" or "local-examples" in rel.parts or "__pycache__" in rel.parts or ".venv" in rel.parts or "node_modules" in rel.parts:
+            continue
+        for row in calls(f):
+            out.append({"file": rel.as_posix(), **row})
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps({Path(s).name: scan(Path(s)) for s in sys.argv[1:]}, ensure_ascii=False, indent=1))
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_WRITE_SITES_PY_226CEDFD75
 
 test -f "{{SYNC_ROOT}}/skills/code-animation-video/SKILL.md" && echo "code-animation-video installed for Codex, Claude, and AntiGravity"
 ````

@@ -167,7 +167,7 @@ cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_YAML_IM
   `pack_pptx.py` 打包、`render_check.py` 轉圖複查（需要一起安裝 `soil-image-deck` 與 `image-generator`）。
 - `scripts/validate_spec.py` 已有本機改動，檔頭逐項列出；`scripts/verify_images.py` 只剩入口，檢查在 `scripts/image_deck_checks.py`。
   上游更新時逐段合併，不直接覆蓋。
-- `scripts/make_deck.py`、`scripts/image_deck_checks.py`、`scripts/picture_words.py`、`scripts/scratch.py`、`scripts/spec_yaml.py`、`references/gates-and-redo.md`、`tests/` 是本機新增；`assets/spec-template.yaml` 的字型候選加上 macOS 內建的圓體-繁。
+- `scripts/make_deck.py`、`scripts/image_deck_checks.py`、`scripts/picture_words.py`、`scripts/scratch.py`、`scripts/whole_picture.py`、`scripts/spec_yaml.py`、`references/gates-and-redo.md`、`tests/` 是本機新增；`assets/spec-template.yaml` 的字型候選加上 macOS 內建的圓體-繁。
 - `references/validation.md`、`references/subagent-batching.md`、`references/prompting.md` 以繁體中文重寫並補上本機流程；
   `prompting.md` 的英文字體段是上游原文。
 - `references/layout-library.md`、`agents/openai.yaml` 維持上游內容。
@@ -186,8 +186,9 @@ cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_YAML_IM
   上游那兩項檢查（每頁的圖都在、16:9）在共用檔裡。圖本身被換成別份的，靠紀錄的提示詞判斷：`baked` 一頁的字全都對不上、
   `plate` 每一頁的畫面都對不上時擋，其餘提醒。
 - 新增 `scripts/picture_words.py`：用 macOS 內建的文字辨識讀圖上的字，像別頁的、少一整句、多出來的字、`plate` 底圖有字時提醒；讀不成時說明，不影響其他檢查。
-- 新增 `scripts/scratch.py`：暫存資料夾的建立、清除與被要求停止時的收尾，讀圖和 `soil-image-deck` 的打包共用。
-- `soil-image-deck` 帶同樣的 `make_deck.py`、`image_deck_checks.py`、`picture_words.py`、`scratch.py`、`spec_yaml.py`、`tests/test_image_deck_checks.py`、
+- 新增 `scripts/scratch.py`：暫存資料夾的建立、清除，與被要求停止時的收尾（包括正在跑的程式），讀圖和 `soil-image-deck` 的打包共用。
+- 新增 `scripts/whole_picture.py`：整張讀完一張圖，截斷、沒寫完、損毀、不是圖片就說明；圖的檢查、讀字、打包、轉圖複查共用。
+- `soil-image-deck` 帶同樣的 `make_deck.py`、`image_deck_checks.py`、`picture_words.py`、`scratch.py`、`whole_picture.py`、`spec_yaml.py`、`tests/test_image_deck_checks.py`、
   `references/gates-and-redo.md`、`references/subagent-batching.md`，兩邊的測試都會逐位元比對；改一邊就複製到另一邊。
 - `scripts/validate_spec.py`：版型和語意關係對不上、項目太多、欄位空白、baked 字太多時提醒；其餘新檢查在共用檔。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_NOTICE_MD_53337BF7EA
@@ -465,8 +466,8 @@ cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/gates-and-redo.md" <<'AGE
 | 可編輯字（plate） | `pack_pptx.py --check-only` | 沒有粗圓字型、字型缺字、顏色名稱打錯、框超出投影片、估算放不下 | 用到內建配色、spec 指定的字型沒裝而改用別套 |
 | 圖與樣張 | `verify_images.py` | 缺圖、圖檔損毀、多出 spec 沒列的圖、不是 16:9、寬度不到 640 px、圖資料夾不是 spec 寫的那個、紀錄附的參考圖就是這張圖本身（把樣張誤存成某一頁）、沒附目前的樣張、紀錄過期。只限 `baked`：兩頁用同一張圖而文字不同（字相同的議程頁可以重複）、提示詞裡沒有這一頁現在的任何一句字。只限 `plate`：每一頁的提示詞都不是在畫 spec 現在的 `visual` | 紀錄的提示詞和 spec 有一部分字、版型或畫面不同，或沒要求粗圓字；`plate` 兩頁共用一張底圖；寬度 640～1280 px；兩頁幾乎一樣；各頁來自不同引擎；檔名只差大小寫；macOS 上另讀圖裡的字（見〈讀圖上的字〉） |
 | AI 圖紀錄 | `ai_image_record.py check` | 沒有紀錄、紀錄和圖對不上、沒有提示詞；加 `--commercial` 時另擋不能商用的圖 | 子資料夾裡還有圖沒查 |
-| 打包 | `pack_pptx.py` | 模式和 spec 不同、缺圖、寫不進去（舊的 PPTX 留在原位） | — |
-| 轉圖複查 | `render_check.py` | 字型沒裝或被換掉、頁數不符、空白頁；結束代碼 3 是字型核對不到，補工具後重跑 | PDF 多出沒指定的字型（多半是缺字） |
+| 打包 | `pack_pptx.py` | 模式和 spec 不同、缺圖、圖檔不完整或損毀、圖超過 1.78 億像素、寫不進去（舊的 PPTX 都留在原位）。JPEG、WebP 只查得出截斷與沒寫完；中段改到但還解得開的看不出來，要看圖 | 圖和旁邊的 AI 圖紀錄不符（單獨打包時才會看到）：自己沒改過圖，就是檔案壞了 |
+| 轉圖複查 | `render_check.py` | 字型沒裝或被換掉、頁數不符、空白頁、簡報裡的圖不完整或損毀（說是第幾頁或哪個版面配置；以前做的簡報也可以這樣查）。JPEG、WebP 只查得出截斷與沒寫完；中段改到但還解得開的看不出來，要看 `montage.png`；結束代碼 3 是字型核對不到，補工具後重跑 | PDF 多出沒指定的字型（多半是缺字） |
 
 結束代碼：0 通過、1 有一關沒過、2 缺技能或套件、3 字型核對不到。`baked` 每頁超過 20 個字，`soil-image-deck` 擋、`yaml-image-deck` 提醒；
 欄位空白也是。程式看不出畫面上的字對不對、版型像不像，要照 `references/validation.md` 用眼睛看。
@@ -747,6 +748,7 @@ import unicodedata
 
 import picture_words
 from spec_yaml import read_spec
+import whole_picture
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}   # what pack_pptx.py looks for
 BAKED_TEXT_LIMIT = 20
@@ -938,20 +940,24 @@ def find_reference(value, spec, spec_path, folder):
     return next((candidate for candidate in candidates if candidate.is_file()), None)
 
 
+SHRINK = "make it 3840 px wide and write its AI image record again"
+
+
 def look_at(path):
     """What the checks need from one picture, or why it cannot be read. Decodes all of it: a file cut short still has a
     good header."""
-    from PIL import Image
     if not path.is_file():
         return None, "is not a file"
     try:
         digest = sha256(path)
-        with Image.open(path) as image:
-            size, pixels = image.size, image.convert("RGB")
-    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
-        why = "not a picture" if type(error).__name__ == "UnidentifiedImageError" else str(error) or type(error).__name__
-        return None, f"cannot be read ({why})"
-    return {"size": size, "sha": digest, "pixels": hashlib.sha256(pixels.tobytes()).hexdigest(),
+        stored = whole_picture.read(path)
+        image = whole_picture.upright(stored)
+        size, pixels = image.size, whole_picture.rgb(image)
+    except whole_picture.TooLarge as error:
+        return None, f"is too large ({error}); {SHRINK}"
+    except (OSError, ValueError, whole_picture.Broken) as error:
+        return None, f"cannot be read ({error})"
+    return {"size": size, "stored": stored.size, "sha": digest, "pixels": hashlib.sha256(pixels.tobytes()).hexdigest(),
             "small": pixels.convert("L").resize((64, 36))}, None
 
 
@@ -1330,13 +1336,15 @@ def verify(argv=None):
                 fault(expected, remark)
         look, why = look_at(folder / actual)
         if why:
-            fault(expected, f"{why}; draw this page again")
+            fault(expected, why if why.endswith(SHRINK) else f"{why}; draw this page again")
             continue
         looks[expected], slides[expected] = look, slide
         width, height = look["size"]
         print(f"{expected}: {width}x{height} ratio={width / height:.4f}")
         if abs(width / height - RATIO) > args.ratio_tolerance:
-            fault(expected, f"ratio {width / height:.4f} is not 16:9")
+            turned = (" after it is turned the way its orientation note says (how the phone was held); file information shows "
+                      f"{look['stored'][0]}x{look['stored'][1]}, the size before turning") if look["stored"] != look["size"] else ""
+            fault(expected, f"ratio {width / height:.4f} is not 16:9{turned}")
         if width < TOO_NARROW:
             fault(expected, f"only {width} px wide, too small for a slide; draw it again at 1920x1080")
         elif width < MIN_WIDTH:
@@ -1447,6 +1455,8 @@ import subprocess
 import sys
 import tempfile
 
+import scratch
+
 HERE = Path(__file__).resolve().parent
 STAGES = ("spec", "images", "pack", "render")
 
@@ -1471,19 +1481,10 @@ class Gate:
 
     def run(self, title, script, *arguments):
         print(f"\n=== {title}（{script.name}）", flush=True)
-        done = subprocess.Popen([sys.executable, str(script), *map(str, arguments)], stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUTF8": "1"})
-        try:
-            said = done.communicate()[0]
-        except BaseException as stop:   # Ctrl-C 它也收到了；要求停止時可能只有這支收到，轉給它。等它把自己的暫存清掉
-            if not isinstance(stop, KeyboardInterrupt):
-                done.terminate()
-            try:
-                done.communicate(timeout=10)
-            except subprocess.TimeoutExpired:
-                done.kill()
-            raise
-        self.lines = said.decode("utf-8", "replace").splitlines()
+        # 要求停止時可能只有這支收到：轉給它，等它把自己的暫存清掉
+        done = scratch.run([sys.executable, str(script), *map(str, arguments)], patience=10, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUTF8": "1"})
+        self.lines = done.stdout.decode("utf-8", "replace").splitlines()
         print("\n".join(self.lines), flush=True)
         self.warnings |= {line.strip() for line in self.lines if line.lstrip().startswith(("WARN", "[warn]", "NOTE"))}
         return done.returncode
@@ -1622,8 +1623,6 @@ def main(argv=None):
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
-    sys.path.insert(0, str(HERE))
-    import scratch
     scratch.stop_cleanly()
     try:
         sys.exit(main())
@@ -1653,6 +1652,7 @@ import sys
 import unicodedata
 
 import scratch
+import whole_picture
 
 WIDTHS = (1344, 1920, 960)   # the first for every page; the others when something looks wrong (one size may misread a page, the next not)
 BATCH = 30
@@ -1708,20 +1708,18 @@ def read(paths):
 
 def look(files, widths):
     """{name: [the lines read at each width]} for {name: picture file}."""
-    from PIL import Image
     folder = None
     try:
         scratch.clear(WORK, COPIES)
         folder = scratch.make(WORK)
         copies = []
         for index, path in enumerate(files.values()):
-            with Image.open(path) as image:
-                whole = image.convert("RGB")
+            whole = whole_picture.rgb(whole_picture.upright(whole_picture.read(path)))
             for width in widths:
                 copies.append(folder / f"{index}_{width}.jpg")
                 whole.resize((width, max(1, round(whole.height * width / whole.width)))).save(copies[-1], quality=92)
         seen = read(copies)
-    except OSError as error:   # nowhere to write, or the disk is full
+    except (OSError, whole_picture.Broken) as error:   # nowhere to write, or the disk is full
         raise CannotRead(f"no small copies could be made: {error}") from error
     finally:
         if folder:
@@ -1829,11 +1827,11 @@ AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_PICTURE_WORDS_PY_845ED003C1
 # yaml-image-deck/scripts/scratch.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/scratch.py")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/scratch.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_SCRATCH_PY_4AB354FCC2'
-"""Scratch folders that clean up after themselves, also when the run before was killed.
+"""Scratch folders that clean up after themselves, also when the run before was killed, and programs that end with this one.
 
 yaml-image-deck and soil-image-deck carry this same file; change one, copy it to the other (a test in each compares them).
-A folder is only ever deleted when it is certainly one of these: our prefix, our note in it (or nothing at all), otherwise
-only files we name ourselves, untouched for a day, and the process that made it gone.
+A folder is only ever deleted when it is certainly one of these: our prefix, our note in it, otherwise only files we
+name ourselves, untouched for a day, and the process that made it gone. Without the note it is left, also when it is empty.
 """
 import atexit
 import json
@@ -1845,10 +1843,12 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 OWNER = "owner.json"   # whose folder it is: {"pid", "host"}
 OLD = 24 * 3600        # seconds; no run takes this long
+_held = None           # while a program is being started: the requests to stop that came in the meantime
 
 
 def make(prefix, folder=None):
@@ -1882,9 +1882,9 @@ def clear(prefix, names, folder=None):
         try:
             if work.is_symlink() or not work.is_dir():
                 continue
-            files = list(work.iterdir())
-            if files and not (work / OWNER).is_file():   # someone's own folder that happens to have such a name
+            if not (work / OWNER).is_file():   # someone's own folder that happens to have such a name
                 continue
+            files = list(work.iterdir())
             if not all(path.is_file() and not path.is_symlink() and (path.name in (OWNER, ".DS_Store") or names.fullmatch(path.name)) for path in files):
                 continue
             newest = max(path.lstat().st_mtime for path in [work, *files])
@@ -1928,11 +1928,54 @@ def stop_cleanly():
         for name in ("SIGTERM", "SIGHUP"):
             if hasattr(signal, name):
                 signal.signal(getattr(signal, name), signal.SIG_IGN)
-        sys.exit(128 + number)
+        if _held is None:
+            sys.exit(128 + number)
+        _held.append(SystemExit(128 + number))
     for name in ("SIGTERM", "SIGHUP"):
         # a run started with nohup has SIGHUP ignored already; leave it so
         if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) is not signal.SIG_IGN:
             signal.signal(getattr(signal, name), stop)
+
+
+def run(command, timeout=None, patience=0, **options):
+    """subprocess.run() for a program that would go on by itself: when this one is stopped, by a request, Ctrl-C or an
+    error, it is ended first. patience: seconds it gets to clear up after itself; 0 ends it at once.
+    A request that comes while it is being started waits until it is known which program to end."""
+    global _held
+    child, keyboard, asked = None, None, []
+    try:
+        _held = asked
+        if threading.current_thread() is threading.main_thread() and signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+            keyboard = signal.signal(signal.SIGINT, lambda *_: asked.append(KeyboardInterrupt()))
+        try:
+            child = subprocess.Popen(command, **options)
+        finally:
+            _held = None
+            if keyboard:
+                signal.signal(signal.SIGINT, keyboard)
+        if asked:
+            raise asked[0]
+        out, said = child.communicate(timeout=timeout)
+    except BaseException as reason:
+        if child:
+            _end(child, patience, isinstance(reason, KeyboardInterrupt))
+        if asked:   # also when the program could not be started
+            raise asked[0] from None
+        raise
+    return subprocess.CompletedProcess(command, child.returncode, out, said)
+
+
+def _end(child, patience, told):
+    """told: it had the same Ctrl-C, so it is on its way out already."""
+    for ask in ([] if not patience else [child.terminate] if not told else [lambda: None, child.terminate]):
+        ask()
+        try:
+            child.communicate(timeout=patience)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+    child.kill()
+    child.communicate()
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_SCRATCH_PY_4AB354FCC2
 
 # yaml-image-deck/scripts/spec_yaml.py
@@ -2450,11 +2493,117 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VERIFY_IMAGES_PY_D0F52176BC
 
+# yaml-image-deck/scripts/whole_picture.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/whole_picture.py")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/whole_picture.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_WHOLE_PICTURE_PY_084EB5757E'
+"""Read a picture to its last byte, or say that this is not possible.
+
+yaml-image-deck and soil-image-deck carry this same file; change one, copy it to the other (a test in each compares them).
+A download or a sync that stopped half way leaves a file with a good header: it opens, has a size, and shows half a page.
+Some leave the full length with zeros where the rest belongs; decoders take those for picture data.
+PNG carries checksums, so bytes changed in the middle are found as well. JPEG and WebP have none: a changed byte that
+still decodes only shows in the picture, or against the sha256 in its AI image record.
+"""
+import io
+from pathlib import Path
+import struct
+import warnings
+
+NEEDLESS = 16   # zeros at the end of WebP data that a decoder can do without: whole files have 3 at most (1,100 measured)
+
+
+class Broken(Exception):
+    """The file is cut short, damaged or no picture; the text says which."""
+
+
+class TooLarge(Broken):
+    """Nothing is known to be wrong with it, but Pillow does not open a picture of this size."""
+
+
+def read(source):
+    """The picture (Pillow's, with its format and mode) of a file, or of the bytes of one, all of it decoded."""
+    from PIL import Image
+    # python-pptx opens the picture once more, so not only for this call: up to twice the limit is opened with a warning
+    warnings.filterwarnings("ignore", category=Image.DecompressionBombWarning)
+    try:
+        data = source if isinstance(source, bytes) else Path(source).read_bytes()
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format == "PNG":
+                image.verify()   # decoding alone does not compare the checksums
+        image = Image.open(io.BytesIO(data))
+        image.load()
+        unfinished = image.format in ("JPEG", "MPO") and not _jpeg_ends(data) or image.format == "WEBP" and _webp_unfinished(data)
+    except Image.DecompressionBombError as error:
+        size = next((int(word.strip("(")) for word in str(error).split() if word.strip("(").isdigit()), 0)
+        raise TooLarge(f"{size:,} pixels, the limit is {2 * Image.MAX_IMAGE_PIXELS:,}") from error
+    except Exception as error:   # decoders fail in many ways on damaged data
+        raise Broken("not a picture" if type(error).__name__ == "UnidentifiedImageError" else str(error) or type(error).__name__) from error
+    if unfinished:
+        raise Broken("the end of the file was never written")
+    return image
+
+
+def _jpeg_ends(data):
+    """Whether the (first) picture has its end marker."""
+    at = data.find(b"\xff", 2)
+    while 0 <= at < len(data) - 1:
+        kind = data[at + 1]
+        if kind == 0xD9:
+            return True
+        if kind == 0xFF:                             # padding before a marker
+            at += 1
+        elif kind <= 0x01 or 0xD0 <= kind <= 0xD8:   # an FF of the picture data, or a marker without a length
+            at += 2
+        else:                                        # a part with its length: a thumbnail in it has an end marker of its own
+            at += 2 + int.from_bytes(data[at + 2:at + 4], "big")
+        at = data.find(b"\xff", at)
+    return False
+
+
+def _webp_unfinished(data):
+    """Whether the picture data ends in zeros that are not needed. A plain page may well end in thousands of zeros, but its
+    encoder writes no more of them than it takes; without the last ones it does not decode."""
+    from PIL import Image
+    parts, at, end = [], 12, 8 + int.from_bytes(data[4:8], "little")
+    while at + 8 <= min(end, len(data)):
+        size = int.from_bytes(data[at + 4:at + 8], "little")
+        parts.append((data[at:at + 4], data[at + 8:at + 8 + size]))
+        at += 8 + size + size % 2
+    for index, (name, body) in enumerate(parts):
+        if name in (b"VP8 ", b"VP8L") and body.endswith(bytes(NEEDLESS)):
+            shorter = [*parts[:index], (name, body[:-NEEDLESS]), *parts[index + 1:]]
+            packed = b"".join(name + struct.pack("<I", len(body)) + body + bytes(len(body) % 2) for name, body in shorter)
+            try:
+                with Image.open(io.BytesIO(b"RIFF" + struct.pack("<I", 4 + len(packed)) + b"WEBP" + packed)) as image:
+                    image.load()
+            except Exception:
+                return False
+            return True
+    return False
+
+
+def upright(image):
+    """As it is meant to be seen: a phone notes how it was held instead of turning the picture."""
+    from PIL import ImageOps
+    try:
+        turned = image.getexif().get(0x0112) in range(2, 9)
+    except Exception:   # notes that cannot be read turn nothing
+        return image
+    return ImageOps.exif_transpose(image) if turned else image
+
+
+def rgb(image):
+    """In RGB. Grey with 16 bits is scaled first: Pillow would cut everything above 255 to white."""
+    if image.mode.startswith("I;16") or image.mode == "I":
+        image = image.convert("I").point(lambda value: value * (1 / 257)).convert("L")
+    return image.convert("RGB")
+AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_WHOLE_PICTURE_PY_084EB5757E
+
 # yaml-image-deck/tests/test_image_deck_checks.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_image_deck_checks.py")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_image_deck_checks.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_IMAGE_DECK_CHECKS_PY_99150ED043'
 """Tests of what yaml-image-deck and soil-image-deck share: image_deck_checks.py, picture_words.py, scratch.py,
-make_deck.py and spec_yaml.py.
+whole_picture.py, make_deck.py and spec_yaml.py.
 
 Both skills carry this same file, so each of them is tested with its own spec template and validate_spec.py:
 
@@ -2463,24 +2612,30 @@ Both skills carry this same file, so each of them is tested with its own spec te
 """
 import contextlib
 import copy
+import functools
 import importlib
 import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import unicodedata
 import unittest
+import warnings
+import zipfile
+import zlib
 from pathlib import Path
 from unittest import mock
 
 import yaml
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageCms, ImageDraw, ImageFont, PngImagePlugin
 
 SKILL = Path(__file__).resolve().parents[1]
 SCRIPTS = SKILL / "scripts"
@@ -2500,11 +2655,96 @@ def load(path, name):
 
 CHECKS = load(SCRIPTS / "image_deck_checks.py", "shared_image_deck_checks")
 WORDS = CHECKS.picture_words
+CMYK_PROFILE = Path("/System/Library/ColorSync/Profiles/Generic CMYK Profile.icc")
 CHINESE_FONT = Path("/System/Library/Fonts/STHeiti Medium.ttc")
 VALIDATE = load(SCRIPTS / "validate_spec.py", "shared_validate_spec")
 RECORD = load(RECORD_PATH, "shared_ai_image_record") if RECORD_PATH.is_file() else None
 PACK_PATH = next((path for path in (SCRIPTS / "pack_pptx.py", SKILL.parent / "soil-image-deck" / "scripts" / "pack_pptx.py") if path.is_file()), None)
 HAS_PPTX = importlib.util.find_spec("pptx") is not None
+
+
+def listed(pictures):
+    """The pictures are drawn and saved once for each size."""
+    return functools.lru_cache(maxsize=None)(lambda size: list(pictures(size)))
+
+
+@listed
+def good_pictures(size):
+    """(what it is, suffix, bytes) of whole pictures as engines, cameras and editors write them."""
+    down = Image.linear_gradient("L").resize(size)
+    base = Image.merge("RGB", (down, down.transpose(Image.Transpose.ROTATE_180), Image.effect_noise(size, 40)))
+    ImageDraw.Draw(base).rectangle((40, 60, 200, 160), fill=(20, 60, 140))
+    clear = base.copy()
+    clear.putalpha(down)
+    exif = Image.Exif()
+    exif[0x010E], exif[0x0131] = "春天的校園", "an editor"
+    notes = PngImagePlugin.PngInfo()
+    notes.add_text("Software", "an engine")
+    notes.add_itxt("Description", "春天的校園", "zh", "說明")
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    grey16 = down.convert("I").point(lambda value: value * 257).convert("I;16")
+
+    def saved(image, kind, **options):
+        out = io.BytesIO()
+        image.save(out, kind, **options)
+        return out.getvalue()
+
+    def colour16():
+        chunk = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+        wide, high = size
+        line = b"\0" + b"".join(struct.pack(">HHH", x * 65535 // wide, 30000, 65535 - x * 65535 // wide) for x in range(wide))
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", wide, high, 16, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(line * high)) + chunk(b"IEND", b"")
+
+    png, jpg = saved(base, "PNG"), saved(base, "JPEG", quality=90)
+    for name, image, options in (("rgb", base, {}), ("transparent", clear, {}), ("grey", down, {}), ("grey, transparent", clear.convert("LA"), {}), ("palette", base.quantize(64), {}), ("palette, transparent", base.quantize(64), {"transparency": 3}),
+                                 ("black and white", base.convert("1"), {}), ("grey 16 bits", grey16, {}), ("optimized", base, {"optimize": True}), ("not compressed", base, {"compress_level": 0}), ("texts", base, {"pnginfo": notes}),
+                                 ("exif", base, {"exif": exif}), ("colour profile", base, {"icc_profile": icc}), ("dpi", base, {"dpi": (300, 300)})):
+        yield f"png {name}", ".png", saved(image, "PNG", **options)
+    yield "png colour 16 bits", ".png", colour16()
+    yield "png with bytes after its end", ".png", png + b"\0" * 7
+    for name, image, options in (("95", base, {"quality": 95}), ("50", base, {"quality": 50}), ("no subsampling", base, {"subsampling": 0}), ("optimized", base, {"optimize": True}), ("progressive", base, {"progressive": True}), ("grey", down, {}),
+                                 ("grey progressive", down, {"progressive": True}), ("cmyk", base.convert("CMYK"), {}), ("cmyk progressive", base.convert("CMYK"), {"progressive": True}), ("exif", base, {"exif": exif}), ("colour profile", base, {"icc_profile": icc}),
+                                 ("comment", base, {"comment": "春天".encode()}), ("dpi", base, {"dpi": (72, 72)}), ("restart markers", base, {"restart_marker_rows": 1})):
+        yield f"jpeg {name}", ".jpg", saved(image, "JPEG", **options)
+    yield "jpeg with bytes after its end", ".jpg", jpg + b"\0\0\r\n"
+    yield "jpeg .jpeg", ".jpeg", jpg
+    yield "jpeg named .png", ".png", jpg
+    for name, image, options in (("lossy", base, {}), ("lossless", base, {"lossless": True}), ("transparent", clear, {}), ("exif", base, {"exif": exif})):
+        yield f"webp {name}", ".webp", saved(image, "WEBP", **options)
+    plain = Image.new("RGB", size, (250, 245, 232))   # its data ends in a thousand zeros, all of them needed
+    yield "webp of one colour", ".webp", saved(plain, "WEBP", quality=100, method=0)
+    yield "webp with bytes after its end", ".webp", saved(base, "WEBP") + bytes(40)
+    half = plain.copy()
+    half.paste(base.crop((0, 0, size[0], size[1] // 3)), (0, 0))
+    yield "webp plain below", ".webp", saved(half, "WEBP", quality=100, method=0)
+    yield "jpeg of one colour", ".jpg", saved(plain.convert("L"), "JPEG", optimize=True)
+    yield "jpeg with zeros after its end", ".jpg", jpg + bytes(5000)
+    small = io.BytesIO()
+    base.resize((160, 90)).save(small, "JPEG")
+    best = saved(base, "JPEG", quality=95)
+    yield "jpeg with a thumbnail in its notes", ".jpg", best[:2] + b"\xff\xe5" + struct.pack(">H", 2 + len(small.getvalue())) + small.getvalue() + best[2:]
+
+
+@listed
+def damaged_pictures(size):
+    """(what happened, suffix, bytes) of files that are no whole picture."""
+    good = {name: data for name, _, data in good_pictures(size)}
+    for name, suffix in (("png rgb", ".png"), ("jpeg 95", ".jpg"), ("jpeg progressive", ".jpg"), ("webp lossy", ".webp")):
+        data = good[name]
+        for what, part in (("half of it", data[:len(data) // 2]), ("the last 300 bytes gone", data[:-300]), ("only the header", data[:60]), ("empty", b""), ("a text", "這不是圖片".encode() * 50), ("a web page", b"<html><body>404</body></html>")):
+            yield f"{name}: {what}", suffix, part
+    for name, suffix in (("png rgb", ".png"), ("jpeg 95", ".jpg"), ("jpeg grey", ".jpg"), ("jpeg exif", ".jpg"), ("jpeg with a thumbnail in its notes", ".jpg"), ("jpeg progressive", ".jpg"), ("webp lossy", ".webp"), ("webp lossless", ".webp"), ("webp exif", ".webp")):
+        data = good[name]
+        for part in (3, 6, 9):   # the length is right, the rest was never written
+            at = len(data) * part // 10
+            yield f"{name}: zeros from {part}0% on", suffix, data[:at] + bytes(len(data) - at)
+    yield "jpeg 95: the end marker gone", ".jpg", good["jpeg 95"][:-2]
+    yield "png rgb: the end chunk gone", ".png", good["png rgb"][:-12]
+    yield "jpeg 95 named .png: half of it", ".png", good["jpeg 95"][:len(good["jpeg 95"]) // 2]
+    data = good["png rgb"]
+    for part in range(2, 9):   # some of these decode without a word and only show in the checksum
+        at = len(data) * part // 10
+        yield f"png rgb: a byte changed at {part}0%", ".png", data[:at] + bytes([data[at] ^ 0x55]) + data[at + 1:]
 
 
 def quiet(function, *args):
@@ -2577,7 +2817,7 @@ class DeckCase(unittest.TestCase):
 class SharedFilesTests(unittest.TestCase):
     @unittest.skipUnless(NEIGHBOUR.is_dir(), "the other image deck skill is not installed next to this one")
     def test_both_skills_carry_the_same_files(self):
-        for name in ("scripts/image_deck_checks.py", "scripts/picture_words.py", "scripts/scratch.py", "scripts/make_deck.py", "scripts/spec_yaml.py", "tests/test_image_deck_checks.py", "references/gates-and-redo.md", "references/subagent-batching.md"):
+        for name in ("scripts/image_deck_checks.py", "scripts/picture_words.py", "scripts/scratch.py", "scripts/whole_picture.py", "scripts/make_deck.py", "scripts/spec_yaml.py", "tests/test_image_deck_checks.py", "references/gates-and-redo.md", "references/subagent-batching.md"):
             self.assertEqual((SKILL / name).read_bytes(), (NEIGHBOUR / name).read_bytes(), f"{name}: copy the newer one to the other skill")
 
     def test_the_skill_calls_make_deck(self):
@@ -2609,10 +2849,11 @@ class ScratchTests(unittest.TestCase):
 
     def test_only_old_folders_of_our_own_are_cleared(self):
         here = self.scratch.platform.node()
-        gone = [self.left("a", owner={"pid": 10 ** 9, "host": here}), self.left("b", ()), self.left("c", owner={"pid": os.getpid(), "host": "another"}), self.left("d", owner="[" * 200000), self.left("e", owner={"pid": 10 ** 30, "host": here}),
+        gone = [self.left("a", owner={"pid": 10 ** 9, "host": here}), self.left("b", (), "{"), self.left("c", owner={"pid": os.getpid(), "host": "another"}), self.left("d", owner="[" * 200000), self.left("e", owner={"pid": 10 ** 30, "host": here}),
                 self.left("f", owner={"pid": 0, "host": here}), self.left("g", owner={"pid": -1, "host": here}), self.left("h", owner="[1]"), self.left("i", owner={"pid": None, "host": here}), self.left("j", owner='{"pid": 1e999, "host": "%s"}' % here)]
         kept = [self.left("young", owner="{", hours=23), self.left("mine", owner={"pid": os.getpid(), "host": here}), self.left("photo", ("0_1344.jpg", "holiday.jpg"), "{"),
                 self.left("copy", ("0_1344.jpg.bak",), "{"), self.left("unit1", ("1_1.jpg", "1_2.jpg"))]   # the last has names like ours, but not our note
+        empty = self.left("empty", ())
         if os.name != "nt":
             (self.root / "elsewhere").mkdir()
             (self.root / "elsewhere/0_1344.jpg").write_bytes(b"x")
@@ -2623,6 +2864,7 @@ class ScratchTests(unittest.TestCase):
             kept[-1].symlink_to(self.root / "elsewhere")
         self.assertEqual(sorted(self.scratch.clear(WORDS.WORK, WORDS.COPIES, self.root)), sorted(path.name for path in gone))
         self.assertEqual([path.name for path in kept if not path.exists() or not list(path.iterdir())], [])
+        self.assertTrue(empty.is_dir())
         self.assertEqual(self.scratch.clear(WORDS.WORK, WORDS.COPIES, self.root / "nowhere"), [])
         with mock.patch.object(self.scratch.tempfile, "gettempdir", side_effect=FileNotFoundError(2, "No usable temporary directory")):
             self.assertEqual(self.scratch.clear(WORDS.WORK, WORDS.COPIES), [])
@@ -2662,6 +2904,41 @@ class ScratchTests(unittest.TestCase):
             self.scratch.make("picture_words_", self.root)
         self.assertEqual(list(self.root.iterdir()), [])
         self.assertTrue(self.scratch.in_use(self.scratch.make("picture_words_", self.root)))
+
+    def test_a_stop_while_a_program_starts_ends_it(self):
+        note = self.root / "pid"
+        code = f"""if True:
+            import os, signal, subprocess, sys, time
+            sys.path.insert(0, {str(SCRIPTS)!r}); import scratch
+            scratch.stop_cleanly(); start = subprocess.Popen
+            def slow(*command, **options):   # the request comes when the program runs, but nobody knows its number yet
+                if sys.argv[3] == "before": os.kill(os.getpid(), int(sys.argv[1]))
+                child = start(*command, **options); open({str(note)!r}, "w").write(str(child.pid))
+                if sys.argv[3] == "during": os.kill(os.getpid(), int(sys.argv[1]))
+                return child
+            subprocess.Popen = slow
+            scratch.run([sys.executable, "-c", "import time; time.sleep(60)"], patience=float(sys.argv[2]), stdout=subprocess.PIPE)"""
+        for number, wanted in ((signal.SIGTERM, 143), (signal.SIGHUP, 129), (signal.SIGINT, -signal.SIGINT)):
+            for patience in ("0", "0.5"):
+                for when in ("during", "before"):
+                    with self.subTest(number=number, patience=patience, when=when):
+                        note.unlink(missing_ok=True)
+                        done = subprocess.run([sys.executable, "-c", code, str(int(number)), patience, when], stdin=subprocess.DEVNULL, capture_output=True, timeout=50,
+                                              preexec_fn=lambda: [signal.signal(each, signal.SIG_DFL) for each in (signal.SIGINT, signal.SIGHUP)])
+                        self.assertEqual(done.returncode, wanted, done.stderr)
+                        self.assertRaises(ProcessLookupError, os.kill, int(note.read_text()), 0)
+
+    def test_a_request_to_stop_is_kept_when_the_program_cannot_start(self):
+        def fails(*_, **__):
+            self.scratch._held.append(SystemExit(143))
+            raise FileNotFoundError(2, "no such program")
+        with mock.patch.object(self.scratch.subprocess, "Popen", side_effect=fails), self.assertRaises(SystemExit) as stop:
+            self.scratch.run(["nothing"])
+        self.assertEqual((stop.exception.code, self.scratch._held), (143, None))
+        self.assertRaises(FileNotFoundError, self.scratch.run, ["/nowhere/nothing"])
+        self.assertRaises(subprocess.TimeoutExpired, self.scratch.run, [sys.executable, "-c", "import time; time.sleep(60)"], timeout=0.2)
+        done = self.scratch.run([sys.executable, "-c", "print('out'); import sys; print('err', file=sys.stderr); sys.exit(5)"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertEqual((done.returncode, done.stdout.strip(), done.stderr.strip()), (5, "out", "err"))
 
     def test_a_stop_before_the_caller_clears_leaves_nothing(self):
         code = f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); import scratch; scratch.make('picture_words_', {str(self.root)!r}); raise SystemExit(143)"
@@ -2851,6 +3128,287 @@ class PictureTests(DeckCase):
         self.assertIn("golden sample not found: slides_ch1/images/page_02.png", self.errors()[0])
         self.spec["design_system"]["style_reference"] = SAMPLE   # a bare name means the images folder
         self.assertEqual(self.warnings(), [])
+
+
+class WholePictureTests(DeckCase):
+    """2026-12-28: a picture of the right shape went into the deck without being decoded; half a file made half a black page."""
+
+    def pack(self, mode, suffix, data, record=None):
+        """(exit text or None, everything printed) of packing three pages, the third with these bytes, over an old deck."""
+        spec = copy.deepcopy(self.spec)
+        spec["deck"]["output_mode"] = mode
+        spec["slides"][2]["output"] = f"slides/images/page_03{suffix}"
+        for page in spec["slides"]:
+            if mode == "plate":
+                page["overlay_blocks"] = [{"type": "body", "text": "春天", "x": 0.8, "y": 0.5, "w": 11.5, "h": 1.8}]
+        for old in self.images.glob("page_03*"):
+            old.unlink()
+        picture = self.images / f"page_03{suffix}"
+        picture.write_bytes(data)
+        if record:
+            Path(f"{picture}.ai.json").write_text(record, encoding="utf-8")
+        out = self.root / "deck.pptx"
+        out.write_bytes(b"old deck")
+        shutil.rmtree(self.root / "_prev", ignore_errors=True)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            try:
+                if mode == "plate":
+                    self.packer.pack_plate(self.images, out, spec, families=[["Yuanti TC"]], coverage=lambda font: None, ratio_of=lambda font: 1.25)
+                else:
+                    self.packer.pack_baked(self.images, out, spec if mode == "baked" else None)
+                stopped = None
+            except SystemExit as stop:
+                stopped = str(stop)
+        self.assertEqual(out.read_bytes() == b"old deck", stopped is not None)
+        self.assertEqual(list(self.root.glob(".pack_pptx_*")), [])
+        self.assertEqual((self.root / "_prev").exists(), stopped is None)
+        return stopped, said.getvalue()
+
+    @property
+    def packer(self):
+        if not hasattr(type(self), "_packer"):
+            type(self)._packer = load(PACK_PATH, "shared_pack_pptx")
+        return type(self)._packer
+
+    def test_whole_pictures_are_read_and_damaged_ones_are_not(self):
+        for size in ((640, 360), (600, 400)):
+            good = good_pictures(size)
+            self.assertGreaterEqual(len(good) * 2, 70)
+            for what, _, data in good:
+                with self.subTest(what, size=size):
+                    self.assertEqual(CHECKS.whole_picture.read(data).size, size)
+            plain = next(data for what, _, data in good if what == "webp of one colour")
+            self.assertTrue(plain.endswith(bytes(CHECKS.whole_picture.NEEDLESS)))
+            for what, _, data in damaged_pictures(size):
+                with self.subTest(what, size=size):
+                    self.assertRaises(CHECKS.whole_picture.Broken, CHECKS.whole_picture.read, data)
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_every_whole_picture_is_packed_and_found_whole_in_the_deck(self):
+        render = load(PACK_PATH.with_name("render_check.py"), "shared_render_check")
+        for size in ((640, 360), (600, 400)):
+            for number, (what, suffix, data) in enumerate(good_pictures(size)):
+                for mode in ("baked", "plate") if number % 5 == 0 else ("baked",):
+                    with self.subTest(what, size=size, mode=mode):
+                        stopped, said = self.pack(mode, suffix, data)
+                        self.assertIsNone(stopped)
+                        self.assertNotIn("紀錄不符", said)
+                        self.assertEqual(render.broken_pictures(self.root / "deck.pptx"), [])
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_the_packer_stops_at_a_damaged_picture(self):
+        for size in ((640, 360), (836, 471), (600, 400)):
+            for what, suffix, data in damaged_pictures(size):
+                for mode in ("baked", "plate") + (("no spec",) if suffix == ".png" else ()):
+                    with self.subTest(what, size=size, mode=mode):
+                        stopped, _ = self.pack(mode, suffix, data)
+                        self.assertRegex(stopped or "", rf"^page_03\{suffix} 讀不了（.+）：.*沒有打包，已有的簡報沒有動。換成完整的原檔")
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_a_jpeg_changed_after_its_record_is_pointed_out(self):
+        data = next(data for name, _, data in good_pictures((640, 360)) if name == "jpeg 95")
+        middle = len(data) // 2
+        changed = data[:middle] + bytes(byte ^ 0x15 for byte in data[middle:middle + 4]) + data[middle + 4:]
+        CHECKS.whole_picture.read(changed)   # JPEG has no checksum: this decodes
+        self.path(3).unlink()
+        (self.images / "page_03.jpg").write_bytes(data)
+        RECORD.write_record(self.images / "page_03.jpg", engine="codex-cli", prompt=self.prompt(3), refs=[self.images / SAMPLE], note="")
+        note = (self.images / "page_03.jpg.ai.json").read_text(encoding="utf-8")
+        for bytes_, record, told in ((data, note, False), (changed, note, True), (changed, "{", False), (changed, '{"sha256": 5}', False)):
+            stopped, said = self.pack("baked", ".jpg", bytes_, record)
+            self.assertIsNone(stopped)
+            self.assertEqual("page_03.jpg 和它的 AI 圖紀錄不符" in said, told, (record[:20], said))
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_make_deck_stops_before_packing(self):
+        deck = self.root / "slides" / "deck.pptx"
+        deck.write_bytes(b"old deck")
+        for size in ((640, 360), (600, 400)):
+            cases = [case for case in damaged_pictures(size) if case[0].startswith(("png rgb: ", "jpeg 95: "))]
+            whole = next(data for what, _, data in good_pictures(size) if what == "jpeg 95")
+            cases.append(("jpeg 95: bytes changed after the record", ".jpg", whole))
+            for what, suffix, data in cases:
+                with self.subTest(what, size=size):
+                    for old in self.images.glob("page_03*"):
+                        old.unlink()
+                    page = self.images / f"page_03{suffix}"
+                    page.write_bytes(whole)
+                    self.pages[2]["output"] = f"slides/images/page_03{suffix}"
+                    RECORD.write_record(page, engine="codex-cli", prompt=self.prompt(3), refs=[self.images / SAMPLE], note="")
+                    if "after the record" in what:
+                        middle = len(data) // 2
+                        page.write_bytes(data[:middle] + bytes(byte ^ 0x15 for byte in data[middle:middle + 4]) + data[middle + 4:])
+                    else:   # the worst case: the record was written for the damaged file
+                        page.write_bytes(data)
+                        record = Path(f"{page}.ai.json")
+                        record.write_text(json.dumps({**json.loads(record.read_text(encoding="utf-8")), "sha256": CHECKS.sha256(page)}), encoding="utf-8")
+                    done = subprocess.run([sys.executable, str(SCRIPTS / "make_deck.py"), "--spec", str(self.save()), "--no-ocr", "--until", "pack"], cwd=self.root, stdin=subprocess.DEVNULL,
+                                          capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"})
+                    self.assertEqual(done.returncode, 1, done.stdout)
+                    self.assertNotIn("Traceback", done.stdout + done.stderr)
+                    self.assertRegex(done.stdout, rf"page_03\{suffix}: cannot be read \(" if "after the record" not in what else rf"page_03\{suffix}")
+                    self.assertNotIn("=== 打包", done.stdout)
+                    self.assertEqual(deck.read_bytes(), b"old deck")
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_a_damaged_picture_inside_a_deck_is_found(self):
+        render = load(PACK_PATH.with_name("render_check.py"), "shared_render_check")
+        deck, broken = self.root / "deck.pptx", self.root / "broken.pptx"
+        rgb = good_pictures((640, 360))[0][2]
+        self.pack("baked", ".png", rgb)
+        for what, _, data in damaged_pictures((640, 360)):
+            with self.subTest(what), zipfile.ZipFile(deck) as old, zipfile.ZipFile(broken, "w") as new:
+                for part in old.namelist():
+                    content = old.read(part)
+                    if part == "ppt/presentation.xml":   # the third slide is moved to the second place
+                        ids = re.findall(rb"<p:sldId [^>]*/>", content)
+                        content = content.replace(b"".join(ids), ids[0] + ids[2] + ids[1])
+                    new.writestr(part, data if content == rgb else content)
+            found = render.broken_pictures(broken)
+            self.assertEqual(len(found), 1, what)
+            self.assertRegex(found[0], r"^第 2 頁的圖壞了（image\d\.png：.+）；用完整的原圖重新打包")
+        with mock.patch.object(render, "to_pdf", side_effect=RuntimeError("no LibreOffice here")):
+            code, out = quiet(render.main, ["--pptx", str(broken), "--out-dir", str(self.root / "render")])
+        self.assertEqual(code, 1)
+        self.assertLess(out.index("FAIL：第 2 頁的圖壞了"), out.index("FAIL：no LibreOffice here"))
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_a_damaged_picture_in_a_layout_is_placed(self):
+        from pptx import Presentation
+        render = load(PACK_PATH.with_name("render_check.py"), "shared_render_check")
+        good, other = (data for what, _, data in good_pictures((640, 360)) if what in ("png rgb", "png grey"))
+        deck, broken = Presentation(), self.root / "broken.pptx"
+        slides = [deck.slides.add_slide(deck.slide_layouts[number]) for number in (6, 5, 6)]
+        relation = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+
+        def place(part, tree):
+            picture = slides[0].shapes.add_picture(io.BytesIO(good), 0, 0)._element
+            tree.append(picture)
+            next(each for each in picture.iter() if each.tag.endswith("}blip")).set(relation, part.get_or_add_image_part(io.BytesIO(other))[1])
+        for owner, words in ((deck.slide_layouts[6], "版面配置「Blank」（第 1、3 頁用到）的圖壞了"), (deck.slide_layouts[2], "版面配置「Section Header」（沒有頁面用到）的圖壞了"), (deck.slide_master, "投影片母片（第 1、2、3 頁用到）的圖壞了")):
+            place(owner.part, owner.shapes._spTree)
+            deck.save(self.root / "deck.pptx")
+            with zipfile.ZipFile(self.root / "deck.pptx") as old, zipfile.ZipFile(broken, "w") as new:
+                for part in old.namelist():
+                    content = old.read(part)
+                    new.writestr(part, content[:len(content) // 2] if content == other else content)
+            self.assertEqual(render.broken_pictures(self.root / "deck.pptx"), [])
+            found = render.broken_pictures(broken)
+            self.assertEqual(len(found), 1)
+            self.assertIn(words, found[0])
+            self.assertIn("「投影片母片」換掉或刪掉", found[0])
+            next(each for each in owner.shapes._spTree if each.tag.endswith("}pic")).getparent().remove(owner.shapes._spTree[-1])
+            for key in [key for key, each in owner.part.rels.items() if each.reltype.endswith("/image")]:
+                owner.part.drop_rel(key) if hasattr(owner.part, "drop_rel") else owner.part.rels.pop(key)
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_a_picture_too_large_to_check_is_not_called_damaged(self):
+        render = load(PACK_PATH.with_name("render_check.py"), "shared_render_check")
+        data = good_pictures((640, 360))[0][2]
+        self.pack("baked", ".png", data)
+        shutil.copy(self.root / "deck.pptx", self.root / "large.pptx")
+        for limit, large in ((640 * 360 // 2, False), (640 * 360 // 2 - 1, True)):   # Pillow warns above the limit and stops above twice of it
+            with mock.patch.object(Image, "MAX_IMAGE_PIXELS", limit), warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter("always")
+                look, why = CHECKS.look_at(self.path(3))
+                try:
+                    self.packer.crop_to_ratio(str(self.path(3)), 13.333, 7.5, self.root)
+                    stopped = None
+                except SystemExit as stop:
+                    stopped = str(stop)
+                unchecked = []
+                self.assertEqual(render.broken_pictures(self.root / "large.pptx", unchecked), [])
+                with mock.patch.object(render, "to_pdf", side_effect=RuntimeError("no LibreOffice here")):
+                    out = quiet(render.main, ["--pptx", str(self.root / "large.pptx"), "--out-dir", str(self.root / "render")])[1]
+                self.assertEqual("WARN：第 3 頁的圖太大" in out, large)
+            self.assertEqual(seen, [])
+            if large:
+                self.assertIn("is too large (230,400 pixels, the limit is 230,398); make it 3840 px wide", why)
+                self.assertRegex(stopped, r"^page_03\.png 太大（230,400 pixels.*沒有打包.*sips --resampleWidth 3840 \S*page_03\.png；")
+                self.assertRegex(unchecked[-1], r"^第 3 頁的圖太大（image\d\.png：.*沒有檢查")
+            else:
+                self.assertIsNone(stopped)
+                self.assertEqual([line for line in unchecked if "第 3 頁" in line], [])
+
+    def test_what_to_do_is_said_once_and_fits(self):
+        with mock.patch.object(Image, "MAX_IMAGE_PIXELS", 640 * 360):   # the pages are 1280x720
+            lines = self.errors()
+        large = [line for line in lines if "is too large" in line]
+        self.assertEqual(len(large), 4)   # the pages, and the golden sample by its path
+        for line in large:
+            self.assertRegex(line, r"make it 3840 px wide and write its AI image record again$")
+        self.path(3).write_bytes(self.path(3).read_bytes()[:3000])
+        self.assertRegex(next(line for line in self.errors() if "page_03.png: cannot be read" in line), r"; draw this page again$")
+
+    def test_a_wide_photo_held_upright_is_explained(self):
+        for note, size, words in ((6, (1280, 720), "ratio 0.5625 is not 16:9 after it is turned the way its orientation note says (how the phone was held); file information shows 1280x720, the size before turning"),
+                                  (1, (720, 1280), "ratio 0.5625 is not 16:9"), (3, (720, 1280), "ratio 0.5625 is not 16:9")):
+            exif = Image.Exif()
+            exif[0x0112] = note
+            picture(self.path(3), 3, size)
+            Image.open(self.path(3)).save(self.path(3), exif=exif)
+            self.record(3)
+            self.assertEqual([line for line in self.errors() if "is not 16:9" in line], [f"- page_03.png: {words}"])
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck and python-pptx")
+    def test_a_photo_is_turned_before_it_is_cropped(self):
+        def packed(picture, suffix=".jpg"):
+            self.assertIsNone(self.pack("baked", suffix, picture)[0])
+            with zipfile.ZipFile(self.root / "deck.pptx") as deck:
+                media = max((name for name in deck.namelist() if name.startswith("ppt/media/")), key=lambda name: int(re.findall(r"\d+", name)[0]))
+                return deck.read(media), Image.open(io.BytesIO(deck.read(media)))
+        for size in ((640, 360), (600, 400)):   # as it is meant to be seen: red above, blue below, green on the left
+            seen = Image.new("RGB", size, (200, 40, 40))
+            seen.paste((40, 40, 200), (0, size[1] // 2, *size))
+            seen.paste((40, 180, 40), (0, 0, size[0] // 4, size[1]))
+            for note, back in {2: "FLIP_LEFT_RIGHT", 3: "ROTATE_180", 4: "FLIP_TOP_BOTTOM", 5: "TRANSPOSE", 6: "ROTATE_90", 7: "TRANSVERSE", 8: "ROTATE_270"}.items():
+                exif = Image.Exif()
+                exif[0x0112] = note
+                out = io.BytesIO()
+                seen.transpose(Image.Transpose[back]).save(out, "JPEG", quality=95, exif=exif)
+                with self.subTest(note=note, size=size):
+                    _, picture = packed(out.getvalue())
+                    self.assertAlmostEqual(picture.width / picture.height, 16 / 9, delta=0.02)
+                    self.assertEqual(picture.getexif().get(0x0112), None)
+                    wide, high = picture.size
+                    for at, colour in (((wide * 3 // 4, high // 4), (200, 40, 40)), ((wide * 3 // 4, high * 3 // 4), (40, 40, 200)), ((wide // 8, high // 2), (40, 180, 40))):
+                        self.assertLess(max(abs(one - other) for one, other in zip(picture.convert("RGB").getpixel(at), colour)), 12, (note, at))
+                    look, why = CHECKS.look_at(self.path(3).with_suffix(".jpg"))
+                    self.assertEqual((look["size"], why), (size, None))
+        exif = Image.Exif()
+        exif[0x0112] = 1
+        out = io.BytesIO()
+        seen.resize((640, 360)).save(out, "JPEG", exif=exif)
+        self.assertEqual(packed(out.getvalue())[0], out.getvalue())   # nothing to turn: the file itself
+
+    @unittest.skipUnless(PACK_PATH and HAS_PPTX and CMYK_PROFILE.is_file(), "needs soil-image-deck, python-pptx and a CMYK profile")
+    def test_cmyk_is_changed_with_its_profile(self):
+        inks, screen = ImageCms.ImageCmsProfile(str(CMYK_PROFILE)), ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+        colours = Image.new("RGB", (600, 400), (200, 60, 40))
+        colours.paste((60, 120, 180), (300, 0, 600, 400))
+        cmyk = ImageCms.profileToProfile(colours, screen, inks, outputMode="CMYK")
+        for profile, off in ((inks.tobytes(), 12), (b"no profile", 90), (screen.tobytes(), 90), (None, 90)):
+            out = io.BytesIO()
+            cmyk.save(out, "JPEG", quality=95, **({"icc_profile": profile} if profile else {}))
+            self.assertIsNone(self.pack("baked", ".jpg", out.getvalue())[0])
+            with zipfile.ZipFile(self.root / "deck.pptx") as deck:
+                picture = next(image for image in (Image.open(io.BytesIO(deck.read(name))) for name in deck.namelist() if name.startswith("ppt/media/")) if image.size == (600, 338) or image.size == (600, 337))
+            self.assertEqual(picture.mode, "RGB")
+            kept = picture.info.get("icc_profile")
+            self.assertEqual(ImageCms.ImageCmsProfile(io.BytesIO(kept)).profile.xcolor_space.strip() if kept else None, "RGB" if off == 12 else None)
+            for at, colour in (((100, 100), (200, 60, 40)), ((450, 100), (60, 120, 180))):
+                self.assertLess(max(abs(one - other) for one, other in zip(picture.getpixel(at), colour)), off)
+
+    def test_grey_pages_with_16_bits_are_told_apart(self):
+        for number in (1, 2, 3):
+            grey = Image.open(self.path(number)).convert("L").convert("I").point(lambda value: value * 257).convert("I;16")
+            grey.save(self.path(number))
+        for number in (2, 1, 3):
+            self.record(number)
+        self.assertEqual(self.warnings(), [])
+        with mock.patch.object(WORDS, "read", side_effect=lambda paths: [[str(Image.open(path).convert("L").getextrema()[0] < 200)] for path in paths]):
+            self.assertEqual(WORDS.look({"a": self.path(1)}, (640,)), {"a": [["True"]]})
 
 
 class SamePictureTests(DeckCase):
