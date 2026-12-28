@@ -4,7 +4,7 @@
 
 快照（2026-12-27 晚上更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
-- **上游核對**：12-28 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`、12-27 vendor／extra 都做完並推送；12-28 留下的限制同日下午也補完（clasp 改成直接抓線上內容比對）。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
+- **上游核對**：12-28 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`、12-27 vendor／extra 都做完並推送；12-28 留下的限制同日下午補了大部分（clasp 改成直接抓線上內容比對），還剩的見 Next action。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
 - **影片**：`code-animation-video` 0.12.1（合成音效 49 種，`sfx_synth.py list`）、`video-processing-automation` 1.3.7、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。`muse-video` 0.2.0（LazyPack Item 69）與 `google-flow-video` 0.3.1 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
 - **換模型**：`cross-device-sync/scripts/switch-agent-model.py`（12-23 新增），三個 Agent 通用，見 Next action。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 69 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 103 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
@@ -26,6 +26,7 @@
 ## Next action
 
 - **12-28 週一 mathruffian 要 Arry 本人的**：clasp 內建的登入用戶端 **2027-03-01 停用**，之前要換成自己的 OAuth 用戶端（每台有用 clasp 的電腦各登入一次；步驟在 `clasp-setup/references/own-oauth-client.md`）。說一聲「換 clasp 登入」就由 Agent 帶著做，建立用戶端與登入要你自己按。
+- **12-28 mathruffian 還沒修完的**：可以修的 6 項與程式判斷不了、要人看的，列在 `100_Todo/backlog.md`〈12-28 mathruffian 還沒修完的〉。
 - **12-28 mathruffian 已自動決定**（要改請說，下一輪不重問；各報告〈已自動決定〉有完整清單）：
   - 出卷：新檢查預設只提醒；補強卷依弱點出題，分科比例只提醒（另一個選項：照官方比例，排不進去的弱點略過）；兩位以上盲解是選用（另一個選項：會考、學測必做）。
   - 自習頁：填充寫法完全相同才自動算對，其他自己核對（另一個選項：程式判等值）；同一天同一題只算第一次；超過 3 小時沒碰就不算用時；不做班級分析與本機教師服務（另一個選項：照上游做）。
@@ -160,4 +161,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-28 17:30，Claude Code（Opus 5.6），device=Mac mini；mathruffian 群組 8 個單位深度核對，加上同日下午把上午留下的限制全部補完：改過的 15 個技能與工具測試 3,047 項、0 失敗，另有 `work_note_organization` 字型檢查 69 項，每組都經獨立審查與全新驗收；LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致。沒驗：clasp 真的登入與部署、Muse／Flow 真的生片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放（只開檔看過）。
+- 2026-12-28 17:30，Claude Code（Opus 5.6），device=Mac mini；mathruffian 群組 8 個單位深度核對，加上同日下午補上午留下的限制（沒有全部補完，見 Next action）：改過的 15 個技能與工具測試 3,047 項、0 失敗，另有 `work_note_organization` 字型檢查 69 項，每組都有全新 Agent 驗收過，但最後一次修正只由主 Agent 自己驗、沒有再派全新 Agent 的有：clasp、一般與 HTML 簡報、圖像簡報、拍片、資訊圖、考卷斜體、題庫匯出、臺語工具、字型檢查；LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致。沒驗：clasp 真的登入與部署、Muse／Flow 真的生片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放（只開檔看過）。
