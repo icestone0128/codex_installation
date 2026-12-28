@@ -1240,6 +1240,8 @@ def check_image(image: Path, commercial: bool = False) -> tuple[bool, str, dict 
         record = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as error:   # ValueError: not JSON, or not UTF-8
         return False, f"紀錄檔讀不了：{error}", None
+    except RecursionError:
+        return False, "紀錄檔讀不了：括號一層包一層，深到讀不完，不是這支程式寫的紀錄；重寫這張圖的紀錄", None
     if not isinstance(record, dict) or record.get("schema") != SCHEMA:
         return False, f"紀錄檔不是 {SCHEMA}", None
     if not same_name(record.get("image"), image.name):
@@ -1899,6 +1901,9 @@ def stop_group(process: subprocess.Popen) -> None:
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
     process.wait()
+    if process.stdin:   # the prompt pipe stays open when communicate() was interrupted
+        with contextlib.suppress(OSError):
+            process.stdin.close()
 
 
 def codex_home() -> Path:
@@ -2955,6 +2960,14 @@ class RecordTests(unittest.TestCase):
             code = RECORD.main(["check", str(self.dir)])
         self.assertEqual(code, 1)
         self.assertIn("page_02.png", out.getvalue())
+
+    def test_record_nested_too_deeply_fails_without_crash(self):
+        RECORD.write_record(self.image, engine="codex-cli", prompt="ok")
+        for text in ("[" * 200000, '{"a":' * 200000):
+            RECORD.record_path(self.image).write_text(text, encoding="utf-8")
+            ok, message, record = RECORD.check_image(self.image)
+            self.assertEqual((ok, record), (False, None))
+            self.assertIn("深到讀不完", message)
 
     def test_record_that_is_not_utf8_fails_without_crash(self):
         RECORD.write_record(self.image, engine="codex-cli", prompt="ok")
@@ -4329,6 +4342,13 @@ class ApprovalGateTests(unittest.TestCase):
                 (self.task / "visual-dna.yaml").write_text("style: [broken", encoding="utf-8")
                 self.assertEqual(self.run_main(["--approval", f"{kind}:{ok}"])[0], CODEX.BLOCKED)
                 self.assertEqual(self.calls, ["codex", "codex"])
+
+    def test_a_stopped_engine_leaves_no_open_prompt_pipe(self):
+        process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.PIPE, start_new_session=os.name != "nt")
+        process.stdin.write(b"half a prompt")           # still in the buffer when the engine is stopped
+        CODEX.stop_group(process)
+        self.assertIsNotNone(process.returncode)
+        self.assertTrue(process.stdin.closed)
 
     @unittest.skipUnless(VPK.is_dir(), "visual-prompt-kit is not installed next to image-generator")
     def test_infographic_changed_after_confirmation_blocks_wherever_the_spec_is(self):

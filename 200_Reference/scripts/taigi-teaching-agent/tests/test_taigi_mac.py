@@ -3,12 +3,13 @@
 Run with an interpreter that has `requests`, `python-pptx` and `Pillow`, e.g. from the repo root:
   python-tools-python -m unittest discover -s 200_Reference/scripts/taigi-teaching-agent/tests
 
-TAIGI_UPSTREAM=<installed tool folder> runs the same tests on the real upstream code. Either way only
+TAIGI_UPSTREAM=<installed tool folder> runs the same tests on a copy of the real upstream code. Either way only
 the local web server is reached: any other host is refused, written down, and fails the test. The
 page tests need `playwright` with its Chromium and are skipped without it. The stub folder keeps the upstream interface names only
 (MIT, mathruffian-dot/taigi-teaching-agent).
 """
 import atexit
+import contextlib
 import datetime
 import hashlib
 import http.server
@@ -100,7 +101,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = json.dumps({"models": [{"name": n} for n in MODE.get("models", [])]}).encode()
         elif path == "/api/chat" and MODE.get("outline"):
             body = json.dumps({"message": {"content": json.dumps(MODE["outline"])}}).encode()
+        elif path.startswith("/pdf/"):
+            body, length = MODE["pdf"].get(path[5:], (None, None))
         self.send_response(200 if body else 500)
+        if path.startswith("/pdf/") and body and length:
+            self.send_header("Content-Length", str(length))
         self.end_headers()
         if body and self.command != "HEAD":
             self.wfile.write(body)
@@ -126,9 +131,9 @@ class Base(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp()).resolve()
         self.root, self.project = self.tmp / "tool", self.tmp / "專案"
         if UPSTREAM:
-            self.root.mkdir()
-            for name in ("src", "taigi", "scripts", "knowledge", "data"):
-                (self.root / name).symlink_to(Path(UPSTREAM).resolve() / name)
+            for name in ("src", "taigi", "scripts", "knowledge", "data"):  # a copy: some tests change it
+                shutil.copytree(Path(UPSTREAM) / name, self.root / name,
+                                ignore=shutil.ignore_patterns("raw", "processed", "analysis", "__pycache__"))
         else:
             shutil.copytree(HERE / "stub", self.root)
         shutil.copy(HELPER, self.root / "taigi_mac.py")
@@ -323,6 +328,71 @@ class Generate(Base):
             "情境會話", "情境會話（2）", "情境會話（3）", "課堂測驗", "課堂測驗（2）"])
         self.assertIn("只出前 5 個詞，沒有出：天氣5、", (self.out / DRAFT).read_text(encoding="utf-8"))
 
+    def test_long_sentences_stay_inside_the_slide(self):
+        hanji = "今仔日天氣真好，咱來去公園行行咧，順紲買寡果子轉來予阿媽食，你講按呢好無？若是落雨，咱就佇厝內讀冊、寫字、聽音樂。"
+        tailo = ("Kin-á-ji\u030dt thinn-khì tsin-hó, lán lâi-khì kong-hn̂g kiânn-kiânn--leh, sūn-suà bé kuá kué-tsí tńg-lâi hōo a-má "
+                 "tsia\u030dh, lí kóng án-ne hó--bô? Nā-sī lo\u030dh-hōo, lán tō tī tshù-lāi tha\u030dk-tsheh, siá-jī, thiann im-ga\u030dk.")
+        self.case(title="今仔日天氣真好咱來去公園行行咧順紲買寡果子轉來予阿媽食的一課",
+                  vocabulary=[{"hanji": "天氣", "zh_tw": "早晚會變化的那個天氣，" * 5, "tailo_diacritic": "thinn-khì"}] * 6,
+                  dialogues=[{"role": "甲", "hanji": f"{n}{hanji}", "zh_tw": "好。", "tailo_diacritic": tailo} for n in range(5)],
+                  questions=[{"question": f"{n}「{hanji * 2}」是什麼意思？", "options": ["一" * 60, "二"], "answer_index": 0,
+                              "explanation": "說明"} for n in range(4)],
+                  curriculum={"learning_performance": ["能聆聽並理解閩南語對話的主題，並思辨其內容。" * 4] * 6, "learning_content": []})
+        self.generate("--no-media")
+        code = ("import json,sys\nfrom pptx import Presentation\nd=Presentation(sys.argv[1])\nprint(json.dumps([d.slide_height/12700,"
+                "[[[s.text_frame.word_wrap, s.top/12700, s.width/12700-14.4, s.height/12700-7.2, [[p.text, p.runs[0].font.size and"
+                " p.runs[0].font.size.pt] for p in s.text_frame.paragraphs]] for s in p.shapes if s.has_text_frame and s.text_frame.text]"
+                " for p in d.slides]]))")
+        r = subprocess.run([PYTHON, "-c", code, str(self.out / "teaching_slides.pptx")], capture_output=True, text=True, check=True)
+        bottom, pages = json.loads(r.stdout)
+        text = "\n".join(line for page in pages for box in page for line, _ in box[4])
+        for n in range(5):
+            self.assertEqual(text.count(f"甲：{n}{hanji}\n  {tailo}"), 1, "a sentence and its reading stay together")
+        self.assertEqual([text.count(f"{n + 1}. {n}「") for n in range(4)], [1] * 4)
+        for number, page in enumerate(pages):
+            self.assertTrue(all(box[0] for box in page), "every box wraps")
+            _, top, width, height, lines = page[-1] if number else page[0]  # the body, or the title on the cover
+            tall = 0
+            for line, size in lines:
+                self.assertGreaterEqual(size, 18)
+                wide = sum(size if unicodedata.east_asian_width(c) in "WF" else size * 0.55 for c in line if not unicodedata.combining(c))
+                tall += (int(wide // width) + 1) * size * 1.33
+            self.assertLessEqual(tall, height, lines)
+            self.assertLessEqual(top + height, bottom)
+        self.assertGreater(len([p for p in pages if p[0][4][0][0].startswith("情境會話")]), 1)
+        self.case(dialogues=[{"role": "甲", "hanji": hanji * 15, "zh_tw": "好。", "tailo_diacritic": tailo * 15}])
+        self.bad("generate", "--case", "case.json", "--output", "out2", "--no-media", says="一頁投影片還是放不下")
+        self.assertFalse((self.project / "out2").exists())
+
+    def test_line_breaks_on_slides(self):
+        passage = "\n".join(f"短文第{n}行。" for n in range(6))
+        self.case(title="天氣\n真好",
+                  vocabulary=[{"hanji": "天氣", "zh_tw": "天氣\n（氣象）", "tailo_diacritic": "thinn-khì"}, {"hanji": "公園", "zh_tw": "公園", "tailo_diacritic": "kong-hn̂g"}],
+                  dialogues=[{"role": "甲", "hanji": "天氣真好，\n來去。", "zh_tw": "好。", "tailo_diacritic": "Thinn-khì tsin-hó,\nlâi-khì."},
+                             {"role": "乙", "hanji": "多謝。", "zh_tw": "謝。", "tailo_diacritic": "To-siā."}],
+                  questions=[{"question": f"{passage if n == 0 else ''}\n問題{n}？", "options": ["甲案\n接下行", "二"], "answer_index": n % 2, "explanation": "說明"}
+                             for n in range(3)],
+                  curriculum={"learning_performance": ["表現一\n表現二", "表現三"], "learning_content": []})
+        self.generate("--no-media")
+        code = ("import json,sys\nfrom pptx import Presentation\nd=Presentation(sys.argv[1])\n"
+                "print(json.dumps([[len(s._element.xpath('.//a:br')) + sum('\\n' in t.text for t in s._element.xpath('.//a:t'))"
+                " for s in p.shapes] for p in d.slides]))")
+        r = subprocess.run([PYTHON, "-c", code, str(self.out / "teaching_slides.pptx")], capture_output=True, text=True, check=True)
+        self.assertEqual(sum(sum(page) for page in json.loads(r.stdout)), 0, "a line is a paragraph, so that it is counted")
+        pages = self.slides()
+        self.assertEqual(pages[0][0], "天氣 真好")
+        text = "\n".join(page[-1] for page in pages)
+        for wanted in [f"短文第{n}行。" for n in range(6)] + [f"問題{n}？" for n in range(3)] + [
+                "（氣象）", "甲：天氣真好，\n來去。\n  Thinn-khì tsin-hó,\nlâi-khì.\n乙：多謝。\n  To-siā.", "表現一\n表現二\n表現三"]:
+            self.assertEqual(text.count(wanted), 1, wanted)
+        self.assertEqual(text.count("接下行"), 2)
+        for mark in ("\v", "\x00", "\ud83d"):  # Word cannot hold these
+            self.case()
+            case = json.loads((self.project / "case.json").read_text(encoding="utf-8"))
+            case["questions"][0]["question"] += mark
+            (self.project / "case.json").write_text(json.dumps(case), encoding="utf-8")
+            self.bad("generate", "--case", "case.json", "--output", "out2", "--no-media", says="看不見的控制字元")
+
     def test_official_materials_only_when_asked(self):
         self.case(title="菜市場買菜")
         self.generate("--no-media")
@@ -400,10 +470,14 @@ class Generate(Base):
         self.bad("generate", "--case", "case.json", "--output", "case.json", says="已經有別的內容")
         self.assertEqual(self.cli("generate", "--case", "case.json")[0], 2)
 
-    @unittest.skipIf(UPSTREAM, "changes the template")
     def test_a_second_score_button_stops(self):
-        os.environ["STUB_SECOND_SCORE"] = "<a onclick='evaluateSpeech(event)'>score</a>"
-        self.addCleanup(os.environ.pop, "STUB_SECOND_SCORE")
+        button = "<a onclick='evaluateSpeech(event)'>score</a>"
+        if UPSTREAM:
+            path = self.root / "src/generators/templates/interactive_website.html.j2"
+            path.write_text(path.read_text(encoding="utf-8").replace("</body>", button + "</body>"), encoding="utf-8")
+        else:
+            os.environ["STUB_SECOND_SCORE"] = button
+            self.addCleanup(os.environ.pop, "STUB_SECOND_SCORE")
         self.case()
         self.bad("generate", "--case", "case.json", "--output", "out", says="模擬評分")
 
@@ -728,12 +802,46 @@ class Other(Base):
         self.assertEqual(case["vocabulary"][1:], ["公園", "今仔日"])
         self.assertNotIn("tailo_numeric", case["dialogues"][0])
         self.bad("draft", "天氣", "-o", "d.json", says="已經存在")
+        good = MODE["outline"]
+        for wrong in ([1, 2], {**good, "dialogues": good["dialogues"] + ["一句話"]}, {**good, "vocabulary": ["天氣", 5]},
+                      {**good, "vocabulary": ["天氣", None]}, {**good, "vocabulary": "天氣公園"}, {**good, "vocabulary": {"天氣": 1, "公園": 2}}):
+            MODE["outline"] = wrong
+            self.bad("draft", "天氣", "-o", "wrong.json", says="模型回傳的格式不對")
+            self.assertFalse((self.project / "wrong.json").exists())
+        MODE["outline"] = {**good, "title": "天氣\ud83d"}
+        self.bad("draft", "天氣", "-o", "wrong.json", says="內容有壞掉的字元")
+        self.assertFalse((self.project / "wrong.json").exists())
+        for name, part, says in (("a", {"dialogues": []}, "模型沒有寫 dialogues"), ("b", {"questions": []}, "模型沒有寫 questions"),
+                                 ("c", {"dialogues": [{**good["dialogues"][0], "hanji": "好" * 161}]}, "對話第 1 句超過 160 個字")):
+            MODE["outline"] = {**good, **part}
+            self.bad("draft", "天氣", "-o", f"{name}.json", says=says)  # incomplete, but worth keeping
+            self.assertEqual(json.loads((self.project / f"{name}.json").read_text(encoding="utf-8"))["title"], "天氣")
+        MODE["outline"] = {**good, "dialogues": [{**good["dialogues"][0], "hanji": "好" * 160}]}
+        self.ok("draft", "天氣", "-o", "e.json")
+
+    def test_draft_with_nameless_models(self):
+        MODE["outline"] = {"title": "天氣", "vocabulary": ["公園", "今仔日"], "questions": [
+            {"id": "q1", "question": "問？", "options": ["一", "二", "三", "四"], "answer_index": 0, "explanation": "說明"}],
+            "dialogues": [{"role": "甲", "hanji": "多謝。", "tailo_numeric": "to1-sia7", "zh_tw": "謝謝。"}]}
+        MODE["models"] = [None]
+        self.bad("draft", "天氣", "-o", "d.json", says="本機沒有 Ollama 模型")
+        MODE["models"] = [None, "SARC-Taigi-LLM-12b:latest"]
+        config = json.loads((self.root / "config.json").read_text(encoding="utf-8"))
+        config["ollama"]["model"] = None
+        (self.root / "config.json").write_text(json.dumps(config), encoding="utf-8")
+        self.ok("draft", "天氣", "-o", "d.json")
 
     def test_doctor_and_usage(self):
-        if not UPSTREAM:
-            self.assertIn(f"doctor cwd {self.root}", self.ok("doctor"))
-            self.assertIn("✅ 辭典音檔主機", self.ok("doctor"))
-            self.assertIn("certificate check: True", self.ok("doctor"))
+        log = self.ok("doctor")
+        self.assertIn("✅ 辭典音檔主機", log)
+        if UPSTREAM:  # it asks two services whether they are up; the guard refuses both
+            self.assertIn("必要項目全部通過", log)
+            self.assertTrue((self.root / "output").is_dir() and not (self.project / "output").exists())
+            self.assertEqual(set(self.outside.read_text().split()), {"hokbu.ithuan.tw", "www.moedict.tw"})
+            self.outside.unlink()
+        else:
+            self.assertIn(f"doctor cwd {self.root}", log)
+            self.assertIn("certificate check: True", log)
         self.ok("--help")
         self.assertEqual(self.cli("nope")[0], 2)
 
@@ -742,7 +850,6 @@ class Other(Base):
         self.assertNotIn("FAIL", log)
         self.assertIn("ok   用上游程式試做一份教材與遊戲頁", log)
 
-    @unittest.skipIf(UPSTREAM, "changes the source")
     def test_selftest_notices_a_changed_layout(self):
         path = self.root / "src/generators/material_generator.py"
         path.write_text(path.read_text(encoding="utf-8").replace("核心詞彙", "重點詞彙"), encoding="utf-8")
@@ -750,16 +857,51 @@ class Other(Base):
         self.assertEqual(code, 1, log)
         self.assertIn("上游改了簡報的版面", log)
 
-    @unittest.skipIf(UPSTREAM, "changes the source")
     def test_a_renamed_upstream_function_stops(self):
         path = self.root / "src/tts/generator.py"
-        path.write_text(path.read_text().replace("_synthesize_ithuan", "_speak"))
+        path.write_text(path.read_text(encoding="utf-8").replace("_synthesize_ithuan", "_speak"), encoding="utf-8")
         self.bad("tts", "多謝", "-o", "a.wav", says="找不到 TaigiTTS._synthesize_ithuan")
         self.assertEqual(self.cli("selftest")[0], 1)
 
-    @unittest.skipIf(UPSTREAM, "changes the catalog")
+    def test_official_download_limits(self):
+        spec = importlib.util.spec_from_file_location("taigi_mac_official", self.root / "taigi_mac.py")
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        small, big = b"%PDF-1.4" + b"x" * 3000, b"%PDF-1.4" + b"x" * 400_000
+        MODE["pdf"] = {"big": (big, len(big)), "unsaid": (big, None), "a": (small, len(small)), "b": (small, None), "page": (b"<html>", 6),
+                       "cut": (small, len(small) + 9), "c": (small, len(small)), "d": (small, len(small))}
+        raw = self.tmp / "raw"
+        helper.official_items = lambda: [({"title": n, "attachment_url": f"{self.url}/pdf/{n}"}, raw / f"{n}.pdf") for n in MODE["pdf"]]
+        helper.time = type("Clock", (), {"sleep": staticmethod(lambda _: None)})
+
+        def run(*args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = helper.cmd_official([*args])
+            return code, out.getvalue(), sorted(p.name for p in raw.iterdir()) if raw.exists() else []
+
+        code, log, files = run("--download", "--limit", "2", "--max-mb", "0.1")
+        self.assertEqual((code, files), (0, ["a.pdf", "b.pdf"]), log)  # too large is no failure and does not count
+        self.assertIn("太大略過（0.4 MB）｜big｜big.pdf", log)
+        self.assertIn("太大略過（網站沒有寫大小，超過 0.1 MB 就停）｜unsaid｜unsaid.pdf", log)
+        self.assertIn("這次下載 2 份，太大略過 2 份，失敗 0 份", log)
+        code, log, files = run("--download", "--limit", "1", "--max-mb", "0.1")
+        self.assertEqual((code, files), (1, ["a.pdf", "b.pdf"]), log)  # stops at as many failures
+        MODE["pdf"].pop("page")
+        code, log, files = run("--download", "--limit", "2", "--max-mb", "0.1")
+        self.assertEqual((code, files), (0, ["a.pdf", "b.pdf", "c.pdf", "d.pdf"]), log)  # got as many as asked for
+        self.assertIn("失敗 1 份", log)
+        MODE["pdf"]["page"] = (b"<html>", 6)
+        code, log, files = run("--download", "--max-mb", "0.1")
+        self.assertEqual((code, files), (1, ["a.pdf", "b.pdf", "c.pdf", "d.pdf"]), log)  # and no half files
+        self.assertIn("失敗（不是 PDF）｜page", log)
+        self.assertIn("失敗（沒有下載完整）｜cut", log)
+        code, log, files = run("--download", "--limit", "1")
+        self.assertEqual((code, "big.pdf" in files, "unsaid.pdf" in files), (0, True, False), log)  # 50 MB unless told otherwise
+        self.assertIn("共 2 份", run("--limit", "2")[1])
+
     def test_official(self):
-        catalog = [{"title": "好", "local_path": "data\\official_materials\\raw\\a\\好.pdf", "attachment_url": "https://127.0.0.1:9/a.pdf"},
+        catalog = [{"title": "好", "source_id": "s", "resource_id": "r", "local_path": "data\\official_materials\\raw\\a\\好.pdf", "attachment_url": "https://127.0.0.1:9/a.pdf"},
                    {"title": "越界", "local_path": "..\\..\\x.pdf", "attachment_url": "https://example.invalid/x.pdf"},
                    {"title": "頁面", "local_path": None, "attachment_url": "https://example.invalid/p"}]
         (self.root / "data/official_materials/catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
@@ -770,10 +912,45 @@ class Other(Base):
         self.bad("official", "--download", says="失敗 1 份")
         target = self.root / "data/official_materials/raw/a/好.pdf"
         target.parent.mkdir(parents=True)
-        target.write_bytes(b"%PDF-1.4")
+        make = ("import fitz, sys\nd = fitz.open()\np = d.new_page()\np.draw_rect((50, 50, 90, 90))\n"
+                "if sys.argv[2]: p.insert_textbox((50, 50, 500, 700), sys.argv[2], fontname='china-t')\nd.save(sys.argv[1])\n")
+        for text in ("", "今仔日天氣真好，咱做伙來去公園行行，順紲買一寡果子。明仔載若是落雨，咱就佇厝內讀冊、寫字佮聽音樂。" * 8):  # the ministry's are pictures only
+            if UPSTREAM:
+                target.unlink(missing_ok=True)
+                subprocess.run([PYTHON, "-W", "ignore", "-c", make, str(target), text], check=True)
+            else:
+                target.write_bytes(b"%PDF-1.4")
+                catalog[0].update(han_char_count=len(text), romanized_token_count=len(text))
+                (self.root / "data/official_materials/catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+            if not text:
+                self.assertIn("1 份整份是圖片，抽不到文字，素材庫不會有內容：好", self.bad("official", "--analyze", says="沒有一份抽得到文字"))
+        for wrong in ("0", "-1", "x"):
+            self.assertEqual(self.cli("official", "--limit", wrong)[0], 2)
         log = self.ok("official", "--analyze")
-        self.assertIn("analyzed 1", log)
-        self.assertIn("build_official_generation_packs ran", log)
+        self.assertNotIn("整份是圖片", log)
+        self.assertNotIn("打不開", log)
+        catalog += [{**catalog[0], "title": t, "resource_id": t, "local_path": f"data\\official_materials\\raw\\a\\{t}.pdf"} for t in ("壞檔", "上鎖")]
+        (self.root / "data/official_materials/catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+        for name in ("壞檔", "上鎖"):
+            target.with_name(f"{name}.pdf").write_bytes(b"not a PDF at all")
+        if UPSTREAM:
+            lock = ("import fitz, sys\nd = fitz.open(sys.argv[1])\n"
+                    "d.save(sys.argv[2], encryption=fitz.PDF_ENCRYPT_AES_256, user_pw='a', owner_pw='b')\n")
+            subprocess.run([PYTHON, "-W", "ignore", "-c", lock, str(target), str(target.with_name("上鎖.pdf"))], check=True)
+        log = self.ok("official", "--analyze")
+        self.assertIn("2 份打不開，可能損壞或有密碼，已略過：壞檔（壞檔.pdf，", log)
+        self.assertIn("、上鎖（上鎖.pdf，", log)
+        found = self.root / "data/official_materials/analysis"
+        self.assertEqual(len(json.loads((found / "pdf_text_index.json").read_text(encoding="utf-8"))), 1)
+        if UPSTREAM:
+            self.assertGreater(json.loads((found / "official_material_snippets.json").read_text(encoding="utf-8"))["snippet_count"], 0)
+            self.case(title="今仔日天氣", official_materials=True)
+            log = self.generate("--no-media")
+            pages = self.slides()  # the text reaches the slides, and the sheet asks about it
+            self.assertTrue(any(p[0].startswith("官方教材延伸素材") and "今仔日天氣真好" in "".join(p) for p in pages), pages)
+            self.assertIn("- [ ] 已處理：學生網頁與簡報會列出官方教材「好」", (self.out / DRAFT).read_text(encoding="utf-8"))
+        else:
+            self.assertIn("build_official_generation_packs ran", log)
 
 
 if __name__ == "__main__":

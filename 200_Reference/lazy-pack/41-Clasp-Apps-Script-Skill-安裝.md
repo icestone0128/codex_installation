@@ -125,7 +125,14 @@ npx -y @google/clasp@latest show-file-status --json > "<暫存資料夾>/clasp-s
 python3 "$LINT" --status "<暫存資料夾>/clasp-status.json"
 ```
 
-這個檢查讀的是**本機檔**，部署用的卻是線上那一份：修了任何檔，都要回〈Push 安全閘門〉重新推送成功，才可以部署。它不能證明線上內容和本機一樣，所以部署後一定要取網址，並用低風險的資料實際試一次。
+這個檢查讀的是**本機檔**，部署用的卻是線上那一份。所以接著把線上內容抓下來和本機比對（唯讀，要先登入）：
+
+```bash
+COMPARE="{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py"
+python3 "$COMPARE"
+```
+
+結束碼 0 是線上和本機會推送的內容相同，才可以部署；2 是不同：自己改的就回〈Push 安全閘門〉重新推送，別人改過線上內容就先抓下來合併，不要直接蓋掉；1 是沒辦法比對（例如沒登入），也不可部署；3 是只差換行、檔尾空白這類小地方，或有讀不到的檔，要先問使用者。比對完到部署之間如果有人改了線上內容，仍然擋不住，所以部署後一定要取網址，並用低風險的資料實際試一次；要完全排除，照技能的〈Deploy An Exact Version〉先建版本再部署同一版。
 
 第一次部署：
 
@@ -195,7 +202,7 @@ name: clasp-setup
 description: "觸發：Apps Script、clasp、GAS Web App、把試算表做成網頁表單；用 clasp 連線、推送、部署與排錯。"
 metadata:
   short-description: Safe clasp v3 and Apps Script workflow
-  version: "0.3.0"
+  version: "0.4.0"
   last-updated: "2026-12-28"
 ---
 
@@ -228,7 +235,7 @@ steps.
 ## Safety Boundaries
 
 - Read-only inspection may check versions, help, local files, Git status, login
-  status, file status, project lists, and deployment lists.
+  status, file status, project lists, deployment lists, and the online files.
 - `login`, `create-script`, `push`, `create-deployment`, `update-deployment`,
   `delete-script`, and `delete-deployment` change credentials or cloud state.
   State the target and wait for explicit authorization before running them.
@@ -261,12 +268,13 @@ steps.
 
 ## Checker
 
-`CHECK` judges clasp's output, `LINT` reads the project's files. An Agent often
+`CHECK` judges clasp's output, `LINT` reads the project's files, and `COMPARE`
+compares them with the online files before a deployment. An Agent often
 gets a new shell for every call, so each block below sets them again; copy whole
 blocks and run them from the Apps Script project folder. `test -f` stops a
 cloud write before it starts when the path is wrong. Replace `<temp>` with one
 temporary folder outside the project, and every placeholder with an absolute
-path: `~` does not expand inside quotes. Both scripts use the same exit codes:
+path: `~` does not expand inside quotes. All scripts use the same exit codes:
 
 - 0: go on. Read any `WARN` or `note` line first.
 - 1: output not recognised, a wrong or empty argument, or a file (such as
@@ -361,7 +369,8 @@ npx -y @google/clasp@latest login --creds "$HOME/.codex/secrets/clasp_oauth_clie
 1. Confirm project folder and intended online script.
 2. If `.clasp.json` exists, inspect its presence and project layout without
    exposing the ID. Do not run `create-script` in that folder.
-3. If no local project exists, clone into the confirmed destination:
+3. If no local project exists, clone from inside the confirmed destination
+   folder; `--rootDir` must be a folder in it:
 
 ```bash
 npx -y @google/clasp@latest clone-script "<script-id-or-url>" --rootDir "<source-dir>"
@@ -468,8 +477,8 @@ STATUS="<temp>/clasp-status.json"
    that exist only online (typically browser files pushed before `.claspignore`
    was fixed, seen as `ReferenceError: document is not defined`), add
    `--expect-upload`; if it fails on `up to date`, change one pushed file (a
-   comment) and push again. To see the online file list, run `clone-script` into
-   a new empty temporary folder.
+   comment) and push again. To see the online files, run `COMPARE` with `--keep`
+   (Deploy A Web App, step 1).
 
 ## Deploy A Web App
 
@@ -485,16 +494,32 @@ npx -y @google/clasp@latest show-file-status --json > "<temp>/clasp-status.json"
 python3 "$LINT" --status "<temp>/clasp-status.json"
 ```
 
-   This reads the local files. It cannot see the online copy, which is what a
-   deployment uses. Deploy only when the last push check exited 0 and no file was
-   added, removed, or changed since, here or online. After fixing any file, go
-   back to step 4 of Edit And Push, push until its check exits 0, and repeat this
-   step. Always finish with steps 5 and 7, which test the live page.
-
    Exit 2 blocks the deployment, most often because `appsscript.json` has no
    `webapp` section. Updating a deployment that was created in the browser editor
-   without that section takes its `/exec` page down. Exit 3 names the public access level and whose
-   permissions the code uses; confirm both. Review every `WARN`.
+   without that section takes its `/exec` page down. After a fix, go back to step
+   4 of Edit And Push. Exit 3 names the public access level and whose permissions
+   the code uses; confirm both. Review every `WARN`.
+
+   Then compare with the online copy, because that is what a deployment uses:
+
+```bash
+COMPARE="{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py"
+python3 "$COMPARE"
+```
+
+   It fetches the online files with `clone-script` into a new temporary folder,
+   compares each one with what this folder would push, and deletes the folder. It
+   changes nothing, but needs network access and the user's login. Deploy only on
+   exit 0, or on exit 3 after the user agreed to what it lists, and only when the
+   listed files are the ones the user approved before the push. Exit 1 means the
+   online copy could not be checked. Exit 2 names the files that differ. When
+   somebody else changed the project online, do not push over their work: fetch it
+   with `--keep` and merge it into this folder first. When this folder is right,
+   go back to step 4 of Edit And Push, push, and repeat this whole step.
+
+   Deploy right away. A change made online after this comparison is not seen, so
+   steps 5 and 7 stay required. If other people edit the project, deploy an exact
+   version instead (`references/clasp-v3-workflow.md`, Deploy An Exact Version).
 2. Match `access` to who calls the endpoint. Visitors who are not signed in to
    Google, including any page on another site such as Netlify, need
    `ANYONE_ANONYMOUS`; `ANYONE` means signed-in Google users only and `DOMAIN`
@@ -562,16 +587,18 @@ npx -y @google/clasp@latest --json open-web-app "<deployment-id>" 2>&1 | python3
   the error table of `references/clasp-v3-workflow.md`; login and OAuth client
   errors are in `references/own-oauth-client.md`.
 - The `/exec` URL still behaves like the old code after a successful push: the
-  deployment still points at an older version; go to step 4 of Deploy A Web App.
+  deployment still points at an older version; follow Deploy A Web App from step
+  1, so that the lint and the comparison run before the update.
 - Local file or auth permission error: repair only the narrow npm cache or auth
   file boundary and retry after the active Agent reloads its permissions.
 
 ## Agent Execution Notes
 
 - Shared steps: use the same `npx -y @google/clasp@latest` commands, OAuth boundary,
-  project target, backup rule, file-status gate, `clasp_output_check.py` and
-  `web_app_lint.py` checks, write confirmation, and deployment verification in
-  all three Agents.
+  project target, backup rule, file-status gate, `clasp_output_check.py`,
+  `web_app_lint.py`, and `clasp_online_compare.py` checks, write confirmation, and
+  deployment verification in all three Agents. The comparison runs `npx` itself
+  and needs the same network and auth-file permission as clasp.
 - Codex adapter: use the terminal and, when sandboxed, grant only the needed
   project root, npm cache, and `{{HOME}}/.clasprc.json`; start a fresh task after
   changing adapter permissions.
@@ -603,7 +630,9 @@ npx -y @google/clasp@latest --json open-web-app "<deployment-id>" 2>&1 | python3
   or `--input` and never calls clasp.
 - `scripts/web_app_lint.py`: read-only manifest and code checks on the local
   files, before a push and before a Web App deployment.
-- Both scripts share `scripts/clasp_project.py` (reads `.clasp.json` the way
+- `scripts/clasp_online_compare.py`: fetches the online files and compares them
+  with what would be pushed, before a deployment.
+- The scripts share `scripts/clasp_project.py` (reads `.clasp.json` the way
   clasp does) and use only the standard library. Tests:
   `python3 -m unittest discover -s tests` in this folder.
 AGENT_LAZYPACK_CLASP_SETUP_SKILL_MD_0E95F5A366
@@ -826,9 +855,8 @@ STATUS="<temp>/clasp-status.json"
 A deployment snapshots the online copy, while `web_app_lint.py` reads the local
 files. The two differ when a fix was never pushed, when a file was saved while a
 push was running, or when somebody changed the project online or from another
-computer. No check here proves that they are equal, so push after every change,
-deploy right after a push whose check exited 0, and test the live page. To look
-at the online files, clone them into an empty folder as shown below.
+computer. `clasp_online_compare.py` therefore fetches the online files before a
+deployment and compares them; see Compare With The Online Copy.
 
 `--approved` compares the uploaded files with the list the user confirmed. It
 matters because clasp drops a file it cannot read without printing anything,
@@ -861,12 +889,18 @@ deletes the online copy of anything left out:
 `--approved` the push check opens each approved file and exits 2 if one fails.
 
 `show-file-status` lists local files only, so it cannot reveal stray online
-files. To inspect the online list without touching the working folder, clone
-the project into a new empty temporary folder:
+files. To look at the online files without touching the working folder:
 
 ```bash
-npx -y @google/clasp@latest clone-script "<script-id>" --rootDir "<empty-temp-dir>"
+COMPARE="{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py"
+python3 "$COMPARE" --keep
 ```
+
+It prints where the fetched files are; delete that folder afterwards. Running
+`clone-script` by hand works only from inside an empty folder that has no
+`.clasp.json` above it. From the project folder it prints
+`Project file already exists.` and exits 0, and `--rootDir` cannot point outside
+the current folder.
 
 A custom `.claspignore` replaces the default rules, including the
 `node_modules/**` and `.git/**` exclusions. An allowlist form keeps the upload
@@ -941,6 +975,65 @@ The commands and checks are in `SKILL.md`, Deploy A Web App. Details:
 - A script deployed before 2026 may be pinned to a version that still uses the
   retired Rhino runtime. Set `"runtimeVersion": "V8"`, push, and update the
   deployment.
+
+### Compare With The Online Copy
+
+`clasp_online_compare.py` keeps no record of earlier pushes. On every run it
+fetches the online files into a folder it has just created, checks that the clone
+is complete and belongs to the same script, lists what would be pushed, and
+matches the two. It never prints the script ID or any code.
+
+- Names: online files have a name and a type but no extension. `Code.gs` and
+  `Code.js` are both the server file `Code`. Letter case and accents must match.
+  Two online names that differ only in case cannot be told apart on a Mac or
+  Windows disk; rename one.
+- Content must be identical. Neither Google's API reference nor clasp's issue
+  tracker says that the server changes a file, and clasp itself compares exact
+  text before it says `up to date`. If only line endings, a byte order mark, or
+  white space at the end differ, the check exits 3 and the user decides. Any other
+  difference, including an extra blank line at the start, exits 2.
+- Server files share one global scope and load in their online order. When
+  `.clasp.json` sets `filePushOrder`, the online order must follow it. clasp does
+  not notice a changed order and says `up to date`; change one pushed file (a
+  comment) and push. Without `filePushOrder` the order is not compared.
+- The manifest may be written in another key order or layout; its settings must
+  be the same.
+- clasp lists an empty online file but does not write it to disk. The check
+  treats it as empty content.
+- Code files or folders that cannot be read exit 3, because clasp leaves them
+  out of the push without a message.
+- Use `--user <name>` or `--allow-symlinks` when the project is pushed that way.
+
+### Deploy An Exact Version
+
+A change made online between the comparison and the deployment is not seen,
+because `create-deployment` and `update-deployment` snapshot whatever is online
+at that moment. When other people edit the project, create the version first,
+compare that version, and deploy it. A version never changes. Creating one is a
+cloud write that needs the user's approval, and a script can hold 200.
+
+```bash
+npx -y @google/clasp@latest --json create-version "<description>"
+```
+
+```bash
+COMPARE="{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py"
+python3 "$COMPARE" --version <new>
+```
+
+```bash
+CHECK="{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py"
+test -f "$CHECK" || { echo "checker not found: $CHECK" >&2; false; } && \
+  npx -y @google/clasp@latest --json update-deployment "<deployment-id>" --versionNumber <new> --description "<description>" 2>&1 \
+  | python3 "$CHECK" deployment --deployment-id "<deployment-id>" --expect-version <new>
+```
+
+When the comparison exits 2, repeating it with the same number cannot help,
+because that version never changes. Fix the difference, push, run
+`create-version` again, and compare the new number.
+
+For a first deployment use `create-deployment --versionNumber <new>` and leave
+out `--deployment-id`.
 
 ### Roll Back
 
@@ -1057,8 +1150,8 @@ Script editor or a specific admin action.
 - The intended script and local folder are unambiguous.
 - Local changes and upload set were reviewed, and the push check shows that the
   uploaded files match the approved list.
-- `web_app_lint.py` reports no errors, every `WARN` was read, and no file changed
-  after the last push whose check exited 0. Apps
+- `web_app_lint.py` reports no errors and every `WARN` was read. Right before the
+  deployment, `clasp_online_compare.py` exited 0, or 3 with the user's approval. Apps
   Script-hosted HTML calls the server through `google.script.run` with a failure
   handler, and read-then-write code holds a script lock.
 - First-run authorization scopes were checked against the code before the user
@@ -1327,7 +1420,12 @@ API, without a login or a network call.
   missing.
 - Tried and removed: a local record of what was pushed, meant to prove before a
   deployment that the online copy equals the local files. It cannot know about
-  edits made online or during a push. Only reading the online files would.
+  edits made online or during a push. `clasp_online_compare.py` replaced it: it
+  fetches the online files every time and compares them. A random simulation in
+  `tests/test_clasp_online_compare.py` checks its answer against the real state,
+  and was also run with clasp's own code in place of the model.
+- Corrected in this skill: cloning into a folder outside the current one, or
+  from inside a project, does not work, although the reference told readers to.
 - Corrected in this skill: the suggested `.claspignore` allowlist dropped the
   `.js` files a default clone creates, and `/dev` was called owner-only although
   every editor of the script can open it.
@@ -1540,6 +1638,401 @@ Sources: Google's guides on
 [quotas](https://developers.google.com/apps-script/guides/services/quotas).
 AGENT_LAZYPACK_CLASP_SETUP_REFERENCES_WEB_APP_CODE_MD_7858D60E48
 
+# clasp-setup/scripts/clasp_online_compare.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py")"
+cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_online_compare.py" <<'AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_ONLINE_COMPARE_PY_463835B71F'
+#!/usr/bin/env python3
+"""部署前把線上的 Apps Script 內容抓下來，和本機現在會推送的內容逐檔比對。
+
+部署用的是線上那一版，本機檔再正確也不算數，所以直接去看線上：
+  1. 建一個全新的空暫存資料夾，在裡面跑 `clone-script`（唯讀，但要已登入）。
+  2. 在專案資料夾跑 `show-file-status --json`，取得現在會推送的清單。
+  3. 一一對應、比內容，然後刪掉暫存資料夾。
+資料夾是這支程式剛建的、內容是剛抓的，script ID 直接從 .clasp.json 讀，抓完再核對一次；都不印出來。
+不留、也不讀任何「上次推了什麼」的紀錄。
+
+用法（在 clasp 專案資料夾）：
+  python3 scripts/clasp_online_compare.py
+  python3 scripts/clasp_online_compare.py --version <N>   # 比對已建立的版本 N；版本不會再變
+  python3 scripts/clasp_online_compare.py --keep          # 留下抓回來的線上內容，方便看差在哪
+
+比對規則：
+- 檔名：線上沒有副檔名，只有名稱與類型。本機照 .clasp.json 的 scriptExtensions／htmlExtensions 換算，大小寫與
+  Unicode 寫法都要相同。
+- 內容：逐字相同才算同。clasp 自己就是逐字比對才會說「已是最新」，官方文件也沒有說伺服器會改內容，所以不替它找
+  理由；只有換行、開頭的 BOM 或檔尾空白不同時回 3，讓使用者決定。
+- 順序：所有伺服器檔共用一個執行環境，載入順序會影響結果。.clasp.json 有設 filePushOrder 時，線上的順序也要照它；
+  沒設就不比。clasp 只比內容，改了 filePushOrder 卻沒改檔案時會說「已是最新」而不重推。
+- manifest：文字不同但解析後的 JSON 完全相同（鍵的順序、縮排）算相同，會印 NOTE。
+- 空檔：線上的空檔 clasp 不會寫到磁碟，以它印出的清單為準，當成空內容比對。
+
+結束代碼（和其他檢查相同）：0 線上就是這些檔；1 沒辦法比對（沒登入、沒網路、參數錯）；2 不同，不可部署；
+3 先讓使用者確認列出的事。只有 0，或 3 而且使用者同意，才可以部署。
+比對之後到部署之前別人改了線上，這支程式不會知道；要連這段空檔都排除，用 --version。
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path, PurePosixPath
+from typing import Callable, Iterator
+
+from clasp_output_check import find_known_errors, locked_folders, meaningful_lines, scan_untracked, shorten
+from clasp_project import CONFIRM, FAILED, OK, UNKNOWN, ConfigError, Project, folded, load_project, normalise, parse_status
+
+SERVER, PAGE, MANIFEST = "SERVER_JS", "HTML", "JSON"
+SHOWN_SUFFIX = {SERVER: ".gs", PAGE: ".html", MANIFEST: ".json"}
+CLONED = re.compile(r"^Cloned (no files|one file|(\d[\d,.\s]*) files)\.")
+CLASP_SECONDS = 180  # 一個 clasp 指令最多等這麼久
+MAX_SECONDS = 300  # 從開始抓到比完超過這麼久，線上那份就不算「剛抓的」
+STOP_SIGNALS = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
+Key = tuple[str, str]  # (線上的名稱, 類型)
+Runner = Callable[[list[str], Path], str]
+
+
+class CannotCompare(Exception):
+    """沒辦法比對；code 是要回的結束代碼。"""
+
+    def __init__(self, message: str, code: int = UNKNOWN):
+        super().__init__(message)
+        self.code = code
+
+
+def run_clasp(args: list[str], folder: Path) -> str:
+    """跑 npx clasp，回傳合在一起的輸出。clasp 的結束代碼不可靠，由呼叫端看文字。"""
+    npx = shutil.which("npx")
+    if not npx:
+        raise CannotCompare("npx was not found; install Node.js or fix PATH")
+    # npx 會再開 node；放進自己的程序群組，逾時或被中斷時才能整組停掉，不會在資料夾刪掉之後又寫檔。
+    process = subprocess.Popen(
+        [npx, "-y", "@google/clasp@latest", *args], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, start_new_session=True,
+    )
+    try:
+        return process.communicate(timeout=CLASP_SECONDS)[0].decode("utf-8", errors="replace")
+    except subprocess.TimeoutExpired as exc:
+        raise CannotCompare(f"clasp did not answer within {CLASP_SECONDS} seconds; check the network and try again") from exc
+    finally:
+        if process.poll() is None:
+            stop_group(process)
+
+
+def stop_group(process: subprocess.Popen) -> None:
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(process.pid, signal.SIGKILL)  # start_new_session：群組編號就是它的 pid
+        else:
+            process.kill()
+    except (ProcessLookupError, PermissionError):
+        pass
+    process.wait()
+
+
+@contextlib.contextmanager
+def on_stop(action: object) -> Iterator[None]:
+    """這段期間收到中斷訊號時改做 action，結束後還原。不在主執行緒時訊號送不到這裡，略過。"""
+    before = {}
+    if threading.current_thread() is threading.main_thread():
+        before = {name: signal.signal(name, action) for name in STOP_SIGNALS}
+    try:
+        yield
+    finally:
+        for name, handler in before.items():
+            signal.signal(name, handler)
+
+
+def leave_cleanly(number: int, _frame: object) -> None:
+    """收到中斷訊號時改成正常離開，讓 finally 把程序與暫存資料夾收乾淨。"""
+    print("interrupted; the online copy was not confirmed, so do not deploy yet", file=sys.stderr)
+    sys.exit(128 + number)
+
+
+def split_type(path: str, server: tuple[str, ...], pages: tuple[str, ...]) -> Key | None:
+    """照 clasp 的規則把檔案路徑換成 (線上名稱, 類型)；不會推送的副檔名回傳 None。"""
+    folder, _, base = path.rpartition("/")
+    stem, suffix = os.path.splitext(base)
+    if suffix.lower() in server:
+        kind = SERVER
+    elif suffix.lower() in pages:
+        kind = PAGE
+    elif base == "appsscript.json":
+        return ("appsscript", MANIFEST)  # 不論在哪個資料夾，clasp 都當成專案的 manifest
+    else:
+        return None
+    # clasp 用 normalize-path 組名稱：反斜線會變成斜線，連續斜線併成一個。
+    return (re.sub(r"[\\/]+", "/", f"{folder}/{stem}" if folder else stem), kind)
+
+
+def shown(key: Key) -> str:
+    return key[0] + SHOWN_SUFFIX[key[1]]
+
+
+def fetch_online(project: Project, folder: Path, options: list[str], version: int | None, run: Runner) -> dict[Key, bytes]:
+    """在全新的空資料夾抓線上內容，照線上的順序排；任何一點對不上就丟 CannotCompare。"""
+    above = next((f for f in (folder, *folder.parents) if (f / ".clasp.json").exists()), None)
+    if above:
+        raise CannotCompare(f"{above} holds a .clasp.json, so clasp cannot clone below it; set TMPDIR to another folder")
+    text = run([*options, "clone-script", project.script_id, *([str(version)] if version else [])], folder)
+    text = text.replace(project.script_id, "<script-id>")
+    lines = meaningful_lines(text)
+    result = next((match for match in map(CLONED.match, lines) if match), None)
+    if not result:
+        errors = find_known_errors(text)
+        raise CannotCompare("\n".join(["the online copy could not be fetched:", *(errors or lines[:10] or ["clasp printed nothing"])]))
+    skipped = [ln for ln in lines if ln.startswith("Security Warning")]
+    if skipped:
+        raise CannotCompare("\n".join(["clasp did not write every online file:", *skipped]))
+    listed = [ln[len("└─ "):] for ln in lines if ln.startswith("└─ ")]
+    expected = {"no files": 0, "one file": 1}.get(result[1])
+    if expected is None:
+        expected = int(re.sub(r"\D", "", result[2]))
+    if len(listed) != expected:
+        raise CannotCompare(f"clasp reports {expected} online file(s) but lists {len(listed)}; the output is cut off")
+    try:
+        cloned = load_project(folder)
+    except ConfigError as exc:
+        raise CannotCompare(f"the fetched folder has no usable .clasp.json: {exc}") from exc
+    if cloned.root != folder or cloned.script_id != project.script_id:
+        raise CannotCompare("the fetched folder belongs to another script", FAILED)
+    names = [folded(name) for name in listed]
+    double = sorted({name for name, key in zip(listed, names) if names.count(key) > 1})
+    if double:
+        raise CannotCompare(
+            "these online names differ only in letter case or accents, or repeat, so this disk cannot hold them side by "
+            f"side and they cannot be compared: {', '.join(double)}. Rename one of each pair and push again", FAILED)
+    on_disk = [p.relative_to(folder).as_posix() for p in folder.rglob("*") if not p.is_dir()]
+    extra = sorted(name for name in on_disk if name != ".clasp.json" and folded(name) not in names)
+    if extra:
+        raise CannotCompare(f"the fetched folder holds files that clasp did not list: {', '.join(extra)}")
+    online: dict[Key, bytes] = {}
+    for name in listed:
+        key = split_type(name, (".js",), (".html",))
+        if key is None:
+            raise CannotCompare(f"unexpected online file: {name}")
+        path = folder / name
+        online[key] = path.read_bytes() if path.exists() else b""  # clasp 不寫空檔，但清單裡有
+    return online
+
+
+def read_local(project: Project, project_dir: Path, files: list[str]) -> tuple[dict[Key, tuple[str, bytes]], list[str]]:
+    """回傳 (線上名稱 → (本機路徑, 內容), 問題)。"""
+    local: dict[Key, tuple[str, bytes]] = {}
+    problems: list[str] = []
+    for name in files:
+        path = Path(os.path.normpath(project_dir.resolve() / name))
+        key = split_type(os.path.relpath(path, project.content).replace(os.sep, "/"), project.script_extensions, project.html_extensions)
+        if key is None:
+            problems.append(f"{name}: unexpected file type in the push set")
+        elif key in local:
+            problems.append(f"{name} and {local[key][0]} get the same online name; keep one")
+        else:
+            try:
+                local[key] = (name, path.read_bytes())
+            except OSError:
+                problems.append(f"{name} cannot be read: check its permission first, and that a cloud drive has downloaded it")
+    return local, problems
+
+
+def manifest_value(text: str) -> str | None:
+    """manifest 的內容，去掉鍵順序與排版；不是合法 JSON 或有重複的鍵就回傳 None。"""
+    def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        if len({key for key, _ in pairs}) != len(pairs):
+            raise ValueError("repeated key")
+        return dict(pairs)
+
+    try:
+        return json.dumps(json.loads(text, object_pairs_hook=unique), sort_keys=True)
+    except ValueError:
+        return None
+
+
+def plain(text: str) -> str:
+    """去掉 BOM、換行寫法與檔尾空白的差別；這些不影響 JavaScript 與 HTML 的執行。"""
+    return text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").rstrip()
+
+
+def compare(local: dict[Key, tuple[str, bytes]], online: dict[Key, bytes]) -> tuple[list[str], list[str], list[str]]:
+    """回傳 (不同的地方, 要使用者確認的, 提醒)。"""
+    problems = [f"{shown(key)} is online but not in this folder's push set" for key in sorted(online.keys() - local.keys())]
+    problems += [f"{local[key][0]} is not online" for key in sorted(local.keys() - online.keys())]
+    confirms: list[str] = []
+    notes: list[str] = []
+    for key in sorted(local.keys() & online.keys()):
+        name, data = local[key]
+        if data == online[key]:
+            continue
+        try:
+            here, there = data.decode("utf-8"), online[key].decode("utf-8")
+        except UnicodeDecodeError:
+            problems.append(f"{name} is not UTF-8 text, so the online copy is garbled; convert it and push again")
+            continue
+        if key[1] == MANIFEST and manifest_value(here) is not None and manifest_value(here) == manifest_value(there):
+            notes.append(f"{name} has the same settings online, written in another order or layout")
+        elif plain(here) == plain(there):
+            confirms.append(
+                f"{name} differs from the online copy only in line endings, a byte order mark, or white space at its end"
+            )
+        else:
+            pairs = enumerate(zip(here.split("\n") + [None], there.split("\n") + [None]), 1)
+            line = next((number for number, (a, b) in pairs if a != b), 0)
+            problems.append(f"{name} differs from the online copy" + (f" (first at line {line})" if line else ""))
+    return problems, confirms, notes
+
+
+def order_problem(project: Project, project_dir: Path, local: dict[Key, tuple[str, bytes]], online: dict[Key, bytes]) -> str:
+    """有設 filePushOrder 時，線上的伺服器檔要先照它排；沒問題回傳空字串。
+
+    只看伺服器檔：HTML 與 manifest 的位置不影響執行。清單以外的檔排在後面就好，不管彼此的順序。
+    """
+    wanted: list[Key] = []
+    for name in project.push_order:
+        path = Path(os.path.normpath(project.root / name))
+        key = split_type(os.path.relpath(path, project.content).replace(os.sep, "/"), project.script_extensions, project.html_extensions)
+        if key in local and key in online and key[1] == SERVER and key not in wanted:
+            wanted.append(key)
+    actual = [key for key in online if key[1] == SERVER][: len(wanted)]
+    if wanted == actual:
+        return ""
+    return (
+        f"the online files load in another order than filePushOrder says: {', '.join(map(shown, actual))} instead of "
+        f"{', '.join(map(shown, wanted))}. clasp does not notice an order change: change one pushed file (a comment), then push"
+    )
+
+
+NEXT_STEP = (
+    "Do not deploy. If somebody else changed the project online, do not push over their work: run this with --keep, merge "
+    "their version into this folder, then push. If this folder already holds the right version, go back to step 4 of Edit And "
+    "Push and push until its check exits 0 (with --expect-upload when files must disappear online). Then "
+)
+AGAIN = "run this again."
+NEW_VERSION = (
+    "create a new version with create-version and compare that new number. Version {version} never changes, so repeating this "
+    "command cannot succeed."
+)
+
+
+def check(project_dir: Path, folder: Path, options: list[str], version: int | None, run: Runner, list_all: bool = False) -> int:
+    project = load_project(project_dir)
+    if not project.found:
+        raise CannotCompare(f"no .clasp.json for {project_dir.resolve()}; run this in the project folder")
+    if not re.fullmatch(r"\w[\w-]*", project.script_id, re.ASCII):
+        raise CannotCompare("the scriptId in .clasp.json is missing or not a script ID")
+    started = time.monotonic()
+    online = fetch_online(project, folder, options, version, run)
+    text = run([*options, "show-file-status", "--json"], project_dir)
+    try:
+        status = parse_status(text)
+    except ValueError as exc:
+        errors = find_known_errors(text)
+        raise CannotCompare("\n".join(["the files to push could not be listed:", *(errors or meaningful_lines(text)[:10])])) from exc
+    local, problems = read_local(project, project_dir, status.files)
+    differences, confirms, notes = compare(local, online)
+    if any("cannot be read" in line for line in problems):  # 讀不到的檔不要再報一次「線上多了它」
+        differences = [line for line in differences if not line.endswith("not in this folder's push set")]
+    problems += differences
+    if ("appsscript", MANIFEST) not in local.keys() | online.keys():
+        problems.append(
+            "appsscript.json is neither online nor in this folder's push set, and every project needs it: check that the file "
+            "exists, is not ignored, and can be read"
+        )
+    order = order_problem(project, project_dir, local, online)
+    if order:
+        problems.append(order)
+    left_out = scan_untracked(status.untracked, project_dir, project, [normalise(f) for f in status.files])
+    locked, cut_off = locked_folders(project, project_dir)
+    hidden = left_out.unreadable + [f"{name}/" for name in locked]
+    if left_out.cut_off or cut_off:
+        confirms.append(
+            "this folder holds too many files to search them all, so unreadable code that clasp leaves out may have been missed; "
+            "move large output folders out of the project, or confirm that nothing is missing from the list"
+        )
+    if hidden:
+        confirms.append(
+            f"these cannot be read, so clasp leaves them out and nobody can tell whether they belong online: {', '.join(hidden)}"
+        )
+    if time.monotonic() - started > MAX_SECONDS:
+        raise CannotCompare("this took too long, so the online copy may be out of date; run it again")
+    for label, lines in (("ERROR", problems), ("CONFIRM", confirms), ("NOTE", notes)):
+        for line in lines:
+            print(f"{label}: {line}")
+    where = f"version {version}" if version else "the online copy"
+    if problems:
+        print(f"ERROR: {where} is not what this folder would push. {NEXT_STEP}{NEW_VERSION.format(version=version) if version else AGAIN}")
+        return FAILED
+    print(f"{'apart from that, ' if confirms else ''}{where} holds exactly the {len(local)} file(s) this folder would push:")
+    names = sorted(name for name, _ in local.values())  # 相同不等於核准過，列出來讓使用者看得到
+    for line in [f"  {name}" for name in names] if list_all else shorten(names):
+        print(line + ("; add --list-all to see every name" if line.startswith("  ... and ") and not list_all else ""))
+    if version:
+        print(f"deploy this same version: add --versionNumber {version}")
+    return CONFIRM if confirms else OK
+
+
+class Parser(argparse.ArgumentParser):
+    """參數打錯時以 1 結束；2 在這裡代表「不同，不可部署」。"""
+
+    def error(self, message: str):
+        self.print_usage(sys.stderr)
+        self.exit(UNKNOWN, f"{self.prog}: error: {message}\n")
+
+
+def main(argv: list[str] | None = None, run: Runner = run_clasp) -> int:
+    parser = Parser(description="Fetch the online Apps Script files and compare them with what this folder would push.")
+    parser.add_argument("--project-dir", default=".", help="the clasp project folder (default: current folder)")
+    parser.add_argument("--version", type=int, help="compare this existing version instead of the current online code")
+    parser.add_argument("--user", help="named clasp login, when the project uses `clasp --user <name>`")
+    parser.add_argument("--allow-symlinks", action="store_true", help="when the project is pushed with clasp's --allow-symlinks")
+    parser.add_argument("--keep", action="store_true", help="keep the fetched online files and print where they are")
+    parser.add_argument("--list-all", action="store_true", help="on success, print every file name instead of the first 20")
+    args = parser.parse_args(argv)
+    if "" in (args.project_dir, args.user) or not Path(args.project_dir).is_dir():
+        parser.error("--project-dir must be a folder and --user a name; a variable in the command was probably not set")
+    if args.version is not None and args.version < 1:
+        parser.error("--version must be 1 or higher")
+    for name in ("clasp_config_project", "clasp_config_ignore"):
+        if os.environ.get(name):
+            parser.error(f"unset {name} first; it would point clasp at another project")
+    options = (["--user", args.user] if args.user else []) + (["--allow-symlinks"] if args.allow_symlinks else [])
+    with on_stop(leave_cleanly):
+        return compare_and_clean_up(args, options, run)
+
+
+def compare_and_clean_up(args: argparse.Namespace, options: list[str], run: Runner) -> int:
+    folder = None
+    try:
+        folder = Path(tempfile.mkdtemp(prefix="clasp-online-")).resolve()
+        return check(Path(args.project_dir), folder, options, args.version, run, args.list_all)
+    except CannotCompare as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        print("The online copy was not confirmed, so do not deploy yet.", file=sys.stderr)
+        return exc.code
+    except (OSError, ValueError) as exc:  # ConfigError 也是 ValueError
+        print(f"ERROR: cannot compare: {exc}", file=sys.stderr)
+        return UNKNOWN
+    finally:
+        if folder is None:
+            pass
+        elif args.keep:
+            print(f"online files kept in {folder}; delete the folder when done", file=sys.stderr)
+        else:
+            with on_stop(signal.SIG_IGN):  # 刪到一半不再被打斷
+                shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_ONLINE_COMPARE_PY_463835B71F
+
 # clasp-setup/scripts/clasp_output_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py")"
 cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py" <<'AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_OUTPUT_CHECK_PY_C114B91F7E'
@@ -1585,7 +2078,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from clasp_project import (
     CONFIRM, FAILED, OK, SKIP_DIRS, UNKNOWN, ConfigError, Project,
-    file_list, is_code, load_project, normalise, paths_in_content, read_status,
+    file_list, folded, is_code, load_project, normalise, paths_in_content, read_status, unreadable_files,
 )
 
 # clasp 會印出、但結束代碼不一定反映的訊息 → 給 Agent 的下一步。
@@ -1706,22 +2199,14 @@ def report(code: int, lines: list[str]) -> int:
     return code
 
 
-def can_read(path: Path) -> bool:
-    try:
-        with open(path, "rb") as handle:
-            handle.read(1)
-    except OSError:
-        return False
-    return True
-
-
 def up_to_date(expect_upload: bool, approved: set[str] | None, project_dir: Path) -> int:
     if expect_upload:
         return report(FAILED, [EXPECTED_UPLOAD_MESSAGE])
     if not approved:
         return report(OK, [UP_TO_DATE_MESSAGE])
     # clasp 比對時一樣會略過讀不到的檔，所以「已是最新」不包含它們。
-    unread = sorted(f for f in approved if not can_read(project_dir / f))
+    blocked = unreadable_files([project_dir / f for f in approved])
+    unread = sorted(f for f in approved if project_dir / f in blocked)
     if len(unread) == len(approved):
         return report(UNKNOWN, [
             f"nothing was uploaded, and none of the approved files can be read from {project_dir.resolve()}; run this "
@@ -1949,11 +2434,12 @@ def locked_folders(project: Project, base: Path) -> tuple[list[str], bool]:
 def scan_untracked(entries: list[str], base: Path, project: Project, pushed: list[str]) -> LocalCode:
     """clasp 會把整個沒推送的資料夾收成一行（`lib/`），所以要走進去看有沒有程式檔。
 
-    連結只用 lstat 看，不跟進。直接列出的程式檔真的讀 1 個位元組；資料夾裡的只看讀取權限，
-    免得為了檢查把整個被忽略的資料夾從雲端硬碟下載下來。
+    連結只用 lstat 看，不跟進。程式檔都要真的讀得到第一個位元組，雲端硬碟還沒下載的檔只看權限看不出來。
     """
     result = LocalCode()
     walked = 0
+    inside: dict[str, str] = {}  # 資料夾裡的程式檔 → 它屬於哪一個沒推送的資料夾
+
     def covered(name: str) -> bool:  # 連結已經跟著推上去（allowSymlinks 或 --allow-symlinks）
         return any(f == name or f.startswith(name + "/") for f in pushed)
 
@@ -1971,11 +2457,10 @@ def scan_untracked(entries: list[str], base: Path, project: Project, pushed: lis
             continue
         if not path.is_dir():
             if is_code(rel, project):
-                (result.code if can_read(path) else result.unreadable).append(rel)
+                result.code.append(rel)
             continue
         if path.name in SKIP_DIRS or result.cut_off:
             continue
-        inside: list[str] = []
         for root, dirs, names in os.walk(path, followlinks=False):
             linked = [d for d in dirs if (Path(root) / d).is_symlink()]
             dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and d not in linked)
@@ -1987,12 +2472,17 @@ def scan_untracked(entries: list[str], base: Path, project: Project, pushed: lis
                     if (item in linked or is_code(item, project)) and not covered(name):
                         result.links.append(name)
                 elif is_code(item, project):
-                    (inside if os.access(candidate, os.R_OK) else result.unreadable).append(name)
+                    inside[name] = rel
             if walked > MAX_WALK_ENTRIES:
                 result.cut_off = True
                 break
-        if inside:
-            result.folders[rel] = inside
+    on_disk = [name for name in (*result.code, *inside) if os.path.lexists(base / name)]
+    blocked = unreadable_files([base / name for name in on_disk])
+    result.unreadable = [name for name in on_disk if base / name in blocked]
+    result.code = [name for name in result.code if name not in result.unreadable]
+    for name, folder in inside.items():
+        if name not in result.unreadable:
+            result.folders.setdefault(folder, []).append(name)
     return result
 
 
@@ -2039,6 +2529,12 @@ def check_file_status(text: str, project_dir: str = ".") -> int:
     if not any(f.lower().endswith((*project.script_extensions, ".gs", ".js")) for f in files):
         # push 整包取代：只推 manifest 或只有 HTML，線上所有程式都會被刪掉。
         blocking.append("(no server script (.gs/.js) in filesToPush; pushing would delete the online code)")
+    # 線上沒有副檔名：Old.gs 與 old.js 會變成 Old 與 old，抓回來都是 .js，在這種磁碟上會互相蓋掉。
+    same_name: dict[str, list[str]] = {}
+    for name in files:
+        if name.lower().endswith((*project.script_extensions, ".gs", ".js")):
+            same_name.setdefault(folded(os.path.splitext(name)[0]), []).append(name)
+    twins = [", ".join(names) for names in same_name.values() if len(names) > 1]
     local = scan_untracked(untracked, base, project, [normalise(f) for f in files])
     if project.found:  # 沒有 .clasp.json 就不知道專案在哪，不去走不相干的資料夾
         local.locked, cut_off = locked_folders(project, base)
@@ -2063,6 +2559,11 @@ def check_file_status(text: str, project_dir: str = ".") -> int:
             "these look like cloud-drive conflict copies; all server files share one global scope, so a second "
             "copy silently replaces functions of the same name. Remove them from the push set unless intended:",
         ] + [f"  {f}" for f in copies]
+    if twins:
+        confirm += [
+            "the online names of these files differ only in letter case or accents. A pull or clone on this computer keeps "
+            "only one of them, and the comparison before a deployment cannot tell them apart. Rename one:",
+        ] + [f"  {names}" for names in twins]
     if local.unreadable:
         confirm += [
             "these code files cannot be read. Check their permission first, and that a cloud drive has downloaded "
@@ -2201,7 +2702,7 @@ AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_OUTPUT_CHECK_PY_C114B91F7E
 # clasp-setup/scripts/clasp_project.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_project.py")"
 cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_project.py" <<'AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_PROJECT_PY_2EE67FA40C'
-"""兩支檢查程式共用：照 clasp 的規則找專案、讀 .clasp.json。只讀檔，不連網。
+"""三支檢查程式共用：照 clasp 的規則找專案、讀 .clasp.json。只讀檔，不連網。
 
 clasp 用 JSON5 讀 .clasp.json（可以有註解、結尾逗號、單引號、沒加引號的鍵、BOM），這裡讀同樣的寫法。
 讀不懂就丟 ConfigError，不當成空設定：猜錯根目錄，後面的檢查會全部對錯地方。
@@ -2211,13 +2712,17 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
+import time
+import unicodedata
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 OK, UNKNOWN, FAILED, CONFIRM = 0, 1, 2, 3
 SKIP_DIRS = {"node_modules", ".git"}
 JSON5_TOKEN = re.compile(
-    r"""(?P<skip>[\s\ufeff]+|//[^\n]*|/\*.*?\*/)|(?P<double>"(?:\\.|[^"\\\n])*")|(?P<single>'(?:\\.|[^'\\\n])*')"""
+    r"""(?P<skip>[\s\ufeff]+|//[^\n\r\u2028\u2029]*|/\*.*?\*/)|(?P<double>"(?:\\.|[^"\\\n])*")|(?P<single>'(?:\\.|[^'\\\n])*')"""
     r"""|(?P<mark>[{}\[\]:,])|(?P<word>[^\s{}\[\]:,"'/]+)""",
     re.S,
 )
@@ -2266,6 +2771,8 @@ class Project:
     script_extensions: tuple[str, ...] = (".js", ".gs")
     html_extensions: tuple[str, ...] = (".html",)
     allow_symlinks: bool = False
+    script_id: str = ""
+    push_order: tuple[str, ...] = ()  # filePushOrder：相對於 .clasp.json 的路徑
 
 
 def load_project(project_dir: Path) -> Project:
@@ -2291,11 +2798,19 @@ def load_project(project_dir: Path) -> Project:
         script_extensions=extensions(config.get("scriptExtensions") or config.get("fileExtension"), (".js", ".gs")),
         html_extensions=extensions(config.get("htmlExtensions"), (".html",)),
         allow_symlinks=bool(config.get("allowSymlinks")),
+        script_id=str(config.get("scriptId") or ""),
+        push_order=tuple(n for n in config.get("filePushOrder") or [] if isinstance(n, str)) if isinstance(
+            config.get("filePushOrder"), list) else (),
     )
 
 
 def normalise(name: object) -> str:
     return PurePosixPath(str(name).replace("\\", "/")).as_posix()
+
+
+def folded(name: str) -> str:
+    """不分大小寫、不分 Unicode 寫法的磁碟（Mac、Windows 預設）會當成同一個檔的名稱。"""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
 
 
 def paths_in_content(project: Project, project_dir: Path, files: list[str]) -> dict[str, tuple[str, ...]]:
@@ -2328,15 +2843,14 @@ def file_list(value: object, key: str) -> list[str] | None:
 
 @dataclass(frozen=True)
 class Status:
-    """一份存檔的 show-file-status --json。"""
+    """一次 show-file-status --json 的結果。"""
 
     files: list[str]
     untracked: list[str]
 
 
-def read_status(path: Path) -> Status:
-    """讀不到或不完整就丟 OSError／ValueError。"""
-    text = path.read_text(encoding="utf-8")
+def parse_status(text: str) -> Status:
+    """從 clasp 的輸出取出清單；不完整就丟 ValueError。"""
     for match in re.finditer(r"^\{", text, re.M):
         try:
             value, _ = json.JSONDecoder().raw_decode(text[match.start():])
@@ -2345,7 +2859,49 @@ def read_status(path: Path) -> Status:
         files, untracked = file_list(value, "filesToPush"), file_list(value, "untrackedFiles")
         if files is not None and untracked is not None:
             return Status(files, untracked)
-    raise ValueError(f"no complete filesToPush and untrackedFiles lists in {path}")
+    raise ValueError("no complete filesToPush and untrackedFiles lists")
+
+
+def read_status(path: Path) -> Status:
+    """讀存檔；讀不到或不完整就丟 OSError／ValueError。"""
+    try:
+        return parse_status(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+
+
+def can_read(path: Path) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            handle.read(1)
+    except OSError:
+        return False
+    return True
+
+
+def unreadable_files(paths: list[Path], seconds: float = 20) -> set[Path]:
+    """真的讀出第一個位元組才算讀得到；雲端硬碟離線時讀取會卡住，超過時限也算讀不到。
+
+    用背景執行緒讀，卡住的那幾個不會拖住整支程式。
+    """
+    waiting = deque(paths)
+    results: dict[Path, bool] = {}
+
+    def work() -> None:
+        while True:
+            try:
+                path = waiting.popleft()
+            except IndexError:
+                return
+            results[path] = can_read(path)
+
+    threads = [threading.Thread(target=work, daemon=True) for _ in range(min(8, len(paths)))]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + seconds
+    for thread in threads:
+        thread.join(max(0.0, deadline - time.monotonic()))
+    return {path for path in paths if not results.get(path, False)}
 
 
 def is_code(name: str, project: Project) -> bool:
@@ -2368,8 +2924,8 @@ cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/web_app_lint.py" <<'AGENT_LAZYPA
 用法（在 clasp 專案資料夾，推送前與部署前都用剛存的清單跑）：
   python3 scripts/web_app_lint.py --status <show-file-status --json 的存檔>
 
-只讀本機檔，看不到線上：部署用的是最後一次推送成功的內容，所以修了任何檔都要先重新推送。沒給 --status 時，
-掃 .clasp.json 的 rootDir（沒有就是專案資料夾）底下的 .gs／.js／.html。
+只讀本機檔，看不到線上；線上是不是這些內容，由 clasp_online_compare.py 去抓來比。沒給 --status 時，掃
+.clasp.json 的 rootDir（沒有就是專案資料夾）底下的 .gs／.js／.html。
 結束代碼（和 clasp_output_check.py 相同）：0 沒有會擋的問題（WARN 要看過）；1 參數打錯，或專案檔、
 .clasp.json 讀不到、看不懂；
 2 確定會壞，先修；3 可以往下，但必須先讓使用者確認公開範圍。
@@ -2560,23 +3116,68 @@ def scan_page(html: str) -> tuple[str, str]:
     return "".join(clean) + html[position:], "".join(masked) + html[position:]
 
 
-def server_calls(clean: str, masked: str) -> list[tuple[str, bool, str]]:
-    """找出 google.script.run 呼叫鏈：(後端函式名, 有沒有接 withFailureHandler, 傳入的參數文字)。"""
-    calls = []
-    method = re.compile(rf"\s*\.\s*({NAME})\s*\(")
-    for start in re.finditer(r"google\.script\.run\b", masked):
-        position, handled = start.end(), False
+METHOD = re.compile(rf"\s*\.\s*({NAME})\s*\(")
+ASSIGNED = re.compile(rf"(?<![\w$.])({NAME})\s*=\s*$")
+# 把整個 google.script 存起來或解構（`const { run } = google.script`），後面的呼叫就看不到了。
+WHOLE_OBJECT = re.compile(r"google\.script\b(?!\s*\.\s*(?:run|host|history|url)\b)")
+
+
+def only_tested(masked: str, start: int, end: int) -> bool:
+    """`if (google.script.run)`、`google.script.run && …` 只是在看有沒有這個功能，不是呼叫。"""
+    if re.match(r"\s*(?:&&|\|\||\?(?!\.)|[!=]==?)", masked[end:end + 40]):
+        return True
+    if not re.match(r"\s*\)", masked[end:end + 40]):
+        return False
+    depth = 0
+    for i in range(start - 1, -1, -1):  # 找包住它的左括號，看前面是不是 if 或 while
+        depth += {")": 1, "(": -1}.get(masked[i], 0)
+        if depth < 0:
+            return bool(re.search(r"\b(?:if|while)\s*$", masked[max(0, i - 20):i]))
+    return False
+
+
+def server_calls(clean: str, masked: str) -> tuple[list[tuple[str, bool, str]], bool]:
+    """找出頁面對後端的呼叫：(後端函式名, 有沒有接 withFailureHandler, 傳入的參數文字)。
+
+    `const server = google.script.run…` 這種存進變數的會再追一層。第二個回傳值：有沒有追不到、又看不到
+    withFailureHandler 的用法（傳給別的函式、放進物件、用算出來的名稱呼叫）。
+    """
+    calls: list[tuple[str, bool, str]] = []
+    lost = False
+
+    def follow(position: int, handled: bool) -> tuple[bool, bool, int]:
+        """沿著 .withX(...).fn(...) 往下讀；回傳 (有沒有讀到呼叫, 有沒有接錯誤, 停下的位置)。"""
         while True:
-            step = method.match(masked, position)
+            step = METHOD.match(masked, position)
             end = balanced(masked, step.end() - 1) if step else -1
             if end < 0:
-                break
+                return False, handled, position
             if step[1] not in HANDLER_METHODS:
                 calls.append((step[1], handled, clean[step.end():end - 1]))
-                break
+                return True, handled, end
             handled = handled or step[1] == "withFailureHandler"
             position = end
-    return calls
+
+    stored: dict[str, bool] = {}
+    for start in re.finditer(r"google\.script\.run\b", masked):
+        called, handled, end = follow(start.end(), False)
+        if called:
+            continue
+        name = ASSIGNED.search(masked, max(0, start.start() - 200), start.start())
+        if name and not re.match(r"\s*\[", masked[end:]):
+            stored[name[1]] = stored.get(name[1], True) and handled
+        elif not handled and not only_tested(masked, start.start(), end):
+            lost = True
+    lost = lost or any(not only_tested(masked, m.start(), m.end()) for m in WHOLE_OBJECT.finditer(masked))
+    for name, handled in stored.items():
+        for use in re.finditer(rf"(?<![\w$.]){re.escape(name)}(?![\w$])", masked):
+            declared = re.search(r"\b(?:var|let|const)\s+$", masked[max(0, use.start() - 20):use.start()])
+            if declared or re.match(r"\s*=(?!=)", masked[use.end():]):
+                continue  # 宣告或指定它的地方
+            called, safe, end = follow(use.end(), handled)
+            if not called and not safe and not only_tested(masked, use.start(), end):
+                lost = True
+    return calls, lost
 
 
 def collect_files(project_dir: Path, project: Project, status: Status | None) -> list[Path]:
@@ -2673,10 +3274,15 @@ def check_pages(pages: dict[str, str], functions: dict[str, str]) -> list[str]:
     warnings: list[str] = []
     for name, source in pages.items():
         page, masked = scan_page(source)
-        calls = server_calls(page, masked)
+        calls, lost = server_calls(page, masked)
         unhandled = sorted({function for function, handled, _ in calls if not handled})
         if unhandled:
             warnings.append(f"{name}: {', '.join(unhandled)} called without withFailureHandler, so visitors never see an error")
+        if lost:
+            warnings.append(
+                f"{name}: google.script.run is handed on or called by a computed name where no withFailureHandler is visible; "
+                "check that every such call has one"
+            )
         for function in sorted({function for function, _, _ in calls}):
             if function.endswith("_"):
                 warnings.append(f"{name}: {function} ends with an underscore, so it is private and the page cannot call it")
@@ -2720,7 +3326,7 @@ def lint(project: Project, files: list[Path]) -> tuple[list[str], list[str], lis
     return errors + server_errors, confirms, warnings + server_warnings + check_pages(pages, functions)
 
 
-LOCAL_ONLY = "NOTE: checked local files, not the online copy; if you change any of them, push again before deploying"
+LOCAL_ONLY = "NOTE: checked local files, not the online copy; clasp_online_compare.py compares the two before a deployment"
 
 
 class Parser(argparse.ArgumentParser):
@@ -2764,6 +3370,692 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_WEB_APP_LINT_PY_8D6E0CF0EE
+
+# clasp-setup/tests/test_clasp_online_compare.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/tests/test_clasp_online_compare.py")"
+cat > "{{SYNC_ROOT}}/skills/clasp-setup/tests/test_clasp_online_compare.py" <<'AGENT_LAZYPACK_CLASP_SETUP_TESTS_TEST_CLASP_ONLINE_COMPARE_PY_26D12992FC'
+"""clasp_online_compare.py 測試：各種不同都要擋、相同才放行，另有隨機模擬。
+
+執行：python3 -m unittest discover -s tests（在 clasp-setup 資料夾裡；只用標準函式庫，不連網、不需要 clasp）
+隨機模擬放大：CLASP_SIM_RUNS=20000 CLASP_SIM_SEED=1 python3 tests/test_clasp_online_compare.py
+ModelClasp 照 clasp 3 原始碼的 clone-script（fetchRemote、WriteFiles）與 show-file-status 寫成。
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import random
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import unittest
+from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import clasp_online_compare as online_compare  # noqa: E402
+
+OK, UNKNOWN, FAILED, CONFIRM = 0, 1, 2, 3
+MANIFEST = {"timeZone": "Asia/Taipei", "runtimeVersion": "V8", "webapp": {"executeAs": "USER_DEPLOYING", "access": "MYSELF"}}
+SERVER = "function doGet() { return HtmlService.createHtmlOutput('x'); }\n"
+SUFFIX = {"SERVER_JS": ".js", "HTML": ".html", "JSON": ".json"}
+SCRIPT = "FAKE-script_ID"
+
+
+class ModelClasp:
+    """假的 clasp：online 是「線上」，key 是 (名稱, 類型)。"""
+
+    def __init__(self, script: str = SCRIPT):
+        self.script = script
+        self.online: dict[tuple[str, str], str] = {}
+        self.versions: list[dict[tuple[str, str], str]] = []
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args: list[str], folder: Path) -> str:
+        self.calls.append(args)
+        if "show-file-status" in args:
+            return self.show_status(folder)
+        return self.clone(args[args.index("clone-script") + 1:], folder)
+
+    def clone(self, args: list[str], folder: Path) -> str:
+        if args[0] != self.script:
+            return "Requested entity was not found.\n"
+        files = self.versions[int(args[1]) - 1] if len(args) > 1 else self.online
+        lines = []
+        for (name, kind), text in files.items():
+            path = folder / (name + SUFFIX[kind])
+            lines.append("└─ " + name + SUFFIX[kind])
+            if text:  # clasp 不寫空檔
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(text.encode("utf-8"))
+        (folder / ".clasp.json").write_text(json.dumps({"scriptId": self.script, "rootDir": ""}), encoding="utf-8")
+        total = {0: "no files", 1: "one file"}.get(len(lines), f"{len(lines)} files")
+        return "\n".join(["npm notice run npx", *lines, f"Cloned {total}."]) + "\n"
+
+    @staticmethod
+    def rules(root: Path) -> list[str]:
+        path = root / ".claspignore"
+        return [ln for ln in path.read_text(encoding="utf-8").split("\n") if ln] if path.exists() else []
+
+    @staticmethod
+    def config(root: Path) -> dict:
+        return json.loads((root / ".clasp.json").read_text(encoding="utf-8"))
+
+    def collect(self, root: Path) -> dict[tuple[str, str], list[bytes]]:
+        """現在會推送的內容：(線上名稱, 類型) → 每一個對應到它的本機檔內容。"""
+        extensions = self.config(root).get("scriptExtensions", [".js", ".gs"])
+        source, found = root / "src", {}
+        for path in sorted(p for p in source.rglob("*") if p.is_file()):
+            name = path.relative_to(source).as_posix()
+            if any(name == rule or (rule.endswith("/**") and name.startswith(rule[:-2])) for rule in self.rules(root)):
+                continue
+            kind = "SERVER_JS" if path.suffix in extensions else "HTML" if path.suffix == ".html" else "JSON" if path.name == "appsscript.json" else ""
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            if kind:
+                key = ("appsscript" if kind == "JSON" else name[: -len(path.suffix)], kind)
+                found.setdefault(key, []).append((name, data))
+        return found
+
+    def show_status(self, root: Path) -> str:
+        found = self.collect(root)
+        if any(len(v) > 1 and k[1] == "SERVER_JS" for k, v in found.items()):
+            return "Conflicting files found\n"
+        tracked = {name for files in found.values() for name, _ in files}
+        keep = {parent for name in tracked for parent in map(str, Path(name).parents)}
+        untracked = set()
+        for path in (p for p in (root / "src").rglob("*") if p.is_file()):
+            label = name = path.relative_to(root / "src").as_posix()
+            if name in tracked:
+                continue
+            for parent in map(str, Path(name).parents):
+                if parent == "." or parent in keep:
+                    break
+                label = parent + "/"
+            untracked.add("src/" + label)
+        return json.dumps({"filesToPush": ["src/" + n for n in sorted(tracked)], "untrackedFiles": sorted(untracked)}, ensure_ascii=False) + "\n"
+
+
+class World:
+    """一個專案資料夾，加上它的線上內容。"""
+
+    def __init__(self, folder: Path, clasp: ModelClasp | None = None):
+        self.root = folder / "我的 專案"
+        self.src = self.root / "src"
+        self.src.mkdir(parents=True)
+        self.clasp = clasp or ModelClasp()
+        self.configure()
+        self.write("appsscript.json", json.dumps(MANIFEST))
+        self.write("Code.gs", SERVER)
+
+    def configure(self, **settings) -> None:
+        base = {"scriptId": self.clasp.script, "rootDir": "src", "scriptExtensions": [".gs", ".js"]}
+        (self.root / ".clasp.json").write_text(json.dumps({**base, **settings}), encoding="utf-8")
+
+    def write(self, name: str, text: str) -> None:
+        path = self.src / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+    def push(self) -> None:
+        """完整推送：線上整包換成本機現在的內容。"""
+        self.clasp.online = {key: files[0][1].decode("utf-8", errors="replace") for key, files in self.clasp.collect(self.root).items()}
+
+    def compare(self, *extra: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            try:
+                code = online_compare.main(["--project-dir", str(self.root), *extra], run=self.clasp)
+            except SystemExit as exc:
+                code = exc.code
+        return code, out.getvalue()
+
+
+class CompareTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name).resolve()
+        self.world = World(self.folder)
+        self.online = self.world.clasp.online
+
+    def pushed(self) -> World:
+        self.world.push()
+        self.online = self.world.clasp.online
+        return self.world
+
+    def expect(self, code: int, *words: str) -> str:
+        got, text = self.world.compare()
+        self.assertEqual(got, code, text)
+        for word in words:
+            self.assertIn(word, text)
+        self.assertNotIn(SCRIPT, text)
+        return text
+
+    def test_same_content_passes_for_every_file_type(self):
+        for name, text in (("lib/工具.js", "// a\r\n"), ("頁面.html", "<p>é</p>"), ("x.server.gs", "\ufeff// b"), (" lead.gs", "//"), ("空.gs", ""), ("空.html", "")):
+            self.world.write(name, text)
+        self.pushed()
+        self.expect(OK, "the online copy holds exactly the 8 file(s)", "\n  src/lib/工具.js\n")
+
+    def test_both_commands_are_read_only_and_run_where_they_should(self):
+        self.pushed().compare("--user", "work", "--allow-symlinks")
+        first, second = self.world.clasp.calls
+        self.assertEqual(first, ["--user", "work", "--allow-symlinks", "clone-script", SCRIPT])
+        self.assertEqual(second, ["--user", "work", "--allow-symlinks", "show-file-status", "--json"])
+
+    def test_local_change_or_new_file_that_was_never_pushed(self):
+        self.pushed().write("Code.gs", SERVER + "// v2\n")
+        self.world.write("Helpers.gs", "// new\n")
+        text = self.expect(FAILED, "src/Code.gs differs from the online copy (first at line 2)", "src/Helpers.gs is not online", "Do not deploy")
+        self.assertNotIn("v2", text)  # 不把程式內容印出來
+
+    def test_removed_file_that_is_still_online(self):
+        self.world.write("Old.gs", "//")
+        self.pushed()
+        (self.world.src / "Old.gs").unlink()
+        self.expect(FAILED, "Old.gs is online but not in this folder's push set", "--expect-upload")
+
+    def test_somebody_changed_the_project_online(self):
+        self.pushed()
+        for change in ({("Code", "SERVER_JS"): SERVER + "// 別人改的"}, {("New", "HTML"): "<p>"}, {("Code", "SERVER_JS"): ""}):
+            before = dict(self.online)
+            self.online.update(change)
+            self.expect(FAILED, "do not push over their work", "--keep, merge their version into this folder")
+            self.online.clear()
+            self.online.update(before)
+        self.expect(OK)
+
+    def test_same_name_with_another_type_or_letter_case(self):
+        self.world.write("Page.html", "<p>")
+        self.pushed()
+        text = self.online.pop(("Page", "HTML"))
+        self.online[("Page", "SERVER_JS")] = text
+        self.expect(FAILED, "Page.gs is online", "src/Page.html is not online")
+        del self.online[("Page", "SERVER_JS")]
+        self.online[("page", "HTML")] = text
+        self.expect(FAILED, "page.html is online", "src/Page.html is not online")
+        del self.online[("page", "HTML")]
+        self.online[(unicodedata.normalize("NFD", "é"), "HTML")] = "x"
+        self.online[("Page", "HTML")] = text
+        self.world.write(unicodedata.normalize("NFC", "é") + ".html", "x")
+        self.expect(FAILED)
+
+    def test_online_names_that_differ_only_in_case(self):
+        self.pushed()
+        self.online[("lib/b", "SERVER_JS")] = "// a"
+        self.online[("lib/B", "SERVER_JS")] = "// b"
+        self.expect(FAILED, "differ only in letter case")
+
+    def test_js_and_gs_are_the_same_type(self):
+        self.pushed()
+        (self.world.src / "Code.gs").rename(self.world.src / "Code.js")
+        self.expect(OK)
+        self.world.write("Code.gs", SERVER)
+        self.expect(UNKNOWN, "Conflicting files found")
+
+    def test_typescript_extension_from_the_config(self):
+        self.world.configure(scriptExtensions=["ts"])
+        (self.world.src / "Code.gs").rename(self.world.src / "Code.ts")
+        self.world.clasp.config = lambda root: {"scriptExtensions": [".ts"]}
+        self.pushed()
+        self.expect(OK)
+
+    def test_white_space_only_differences_need_the_user(self):
+        self.world.write("Page.html", "<p>\n</p>\n")
+        self.pushed()
+        for name, text in (("Code", SERVER.replace("\n", "\r\n")), ("Code", SERVER.rstrip()), ("Code", "\ufeff" + SERVER), ("Code", SERVER + "\n \n")):
+            self.online[(name, "SERVER_JS")] = text
+            self.expect(CONFIRM, "only in line endings, a byte order mark, or white space at its end", "apart from that")
+        for text in (" " + SERVER, "\n" + SERVER):  # 檔頭的空白不算
+            self.online[("Code", "SERVER_JS")] = text
+            self.expect(FAILED, "Code.gs differs")
+        self.online[("Code", "SERVER_JS")] = SERVER.replace("{ ", "{")
+        self.expect(FAILED)
+
+    def test_manifest_layout_and_key_order_do_not_matter(self):
+        self.pushed()
+        key = ("appsscript", "JSON")
+        self.online[key] = json.dumps(dict(reversed(MANIFEST.items())), indent=4) + "\n"
+        self.expect(OK, "same settings online")
+        for text in (
+            json.dumps({**MANIFEST, "runtimeVersion": "V9"}), json.dumps({**MANIFEST, "exceptionLogging": "NONE"}), "{}", "not json",
+            json.dumps(MANIFEST)[:-1] + ', "timeZone": "Asia/Taipei"}',
+        ):
+            self.online[key] = text
+            self.expect(FAILED, "appsscript.json differs")
+        self.world.write("appsscript.json", '{"a": 1}')
+        self.online[key] = '{"a": true}'
+        self.expect(FAILED)
+        self.online[key] = '{"a": 1.0}'
+        self.expect(FAILED)
+
+    def test_second_manifest_in_a_subfolder(self):
+        self.pushed()
+        self.world.write("backup/appsscript.json", "{}")
+        self.expect(FAILED, "get the same online name")
+
+    def test_ignored_code_is_not_part_of_the_comparison(self):
+        self.world.write("draft/New.gs", "//")
+        (self.world.root / ".claspignore").write_text("draft/**\n", encoding="utf-8")
+        self.pushed()
+        self.expect(OK)
+        (self.world.root / ".claspignore").unlink()
+        self.expect(FAILED, "src/draft/New.gs is not online")
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "root can read everything")
+    def test_unreadable_files(self):
+        self.world.write("Lib.gs", "//")
+        self.world.write("secret/S.gs", "//")
+        self.pushed()
+        lib, secret = self.world.src / "Lib.gs", self.world.src / "secret"
+        self.addCleanup(secret.chmod, 0o700)
+        lib.chmod(0)
+        self.expect(FAILED, "Lib.gs is online but not in this folder's push set", "cannot be read")
+        del self.online[("Lib", "SERVER_JS")]
+        self.expect(CONFIRM, "src/Lib.gs")
+        lib.chmod(0o600)
+        lib.unlink()
+        secret.chmod(0)
+        self.expect(FAILED, "secret/S.gs is online", "src/secret/")
+        secret.chmod(0o700)
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "root can read everything")
+    def test_manifest_that_is_missing_on_both_sides(self):
+        manifest = self.world.src / "appsscript.json"
+        manifest.chmod(0)
+        self.pushed()  # 讀不到的 manifest 沒推上去，兩邊「一樣」都沒有
+        self.expect(FAILED, "appsscript.json is neither online nor in this folder's push set")
+        manifest.chmod(0o600)
+        self.expect(FAILED, "src/appsscript.json is not online")
+
+    def test_file_that_is_not_utf8(self):
+        (self.world.src / "Big5.gs").write_bytes("// 中文".encode("big5"))
+        self.pushed()
+        self.expect(FAILED, "src/Big5.gs is not UTF-8 text")
+
+    def test_version(self):
+        self.pushed()
+        self.world.clasp.versions = [{}, dict(self.online)]
+        self.online[("Code", "SERVER_JS")] = "// 之後線上又被改了"
+        code, text = self.world.compare("--version", "2")
+        self.assertEqual(code, OK, text)
+        self.assertIn("--versionNumber 2", text)
+        code, text = self.world.compare("--version", "1")
+        self.assertEqual(code, FAILED)
+        self.assertIn("create a new version with create-version", text)  # 版本不會變，重跑同一行沒有用
+        self.assertIn("Version 1 never changes", text)
+        self.assertNotIn("run this again", text)
+        self.assertNotIn("create-version", self.world.compare()[1])
+        self.assertEqual(self.world.compare()[0], FAILED)
+
+    def test_order_only_matters_with_file_push_order(self):
+        self.world.write("A.gs", "const total = BASE + 1;")
+        self.world.write("B.gs", "const BASE = 1;")
+        self.world.write("Page.html", "<p>")
+        self.pushed()
+
+        def online_order(*names: str) -> None:
+            items = {name: (key, text) for key, text in self.online.items() for name in [key[0]]}
+            self.online.clear()
+            self.online.update([items[name] for name in names])
+
+        online_order("appsscript", "Page", "Code", "B", "A")
+        self.expect(OK)
+        self.world.configure(filePushOrder=["src/B.gs", "./src/A.gs", "src/Gone.gs", "src/Page.html"])
+        self.expect(FAILED, "Code.gs, B.gs instead of B.gs, A.gs", "change one pushed file")
+        online_order("appsscript", "A", "B", "Code", "Page")
+        self.expect(FAILED, "A.gs, B.gs instead of B.gs, A.gs")
+        for names in (("B", "A", "Code", "Page", "appsscript"), ("appsscript", "Page", "B", "A", "Code")):
+            online_order(*names)
+            self.expect(OK)
+        for value in ([], None, "src/B.gs"):
+            self.world.configure(filePushOrder=value)
+            online_order("Code", "A", "B", "Page", "appsscript")
+            self.expect(OK)
+
+    def test_folder_that_was_not_searched_completely(self):
+        self.pushed()
+        checker = sys.modules["clasp_output_check"]
+        old, checker.MAX_WALK_ENTRIES = checker.MAX_WALK_ENTRIES, 5
+        self.addCleanup(setattr, checker, "MAX_WALK_ENTRIES", old)
+        self.expect(OK)
+        for n in range(8):
+            self.world.write(f"docs/{n}.txt", "x")
+        self.expect(CONFIRM, "too many files to search them all")
+
+    def test_long_success_list(self):
+        for n in range(25):
+            self.world.write(f"f{n:02}.gs", "//")
+        self.pushed()
+        text = self.expect(OK, "exactly the 27 file(s)", "... and 7 more; add --list-all")
+        self.assertNotIn("f24.gs", text)
+        code, text = self.world.compare("--list-all")
+        self.assertEqual(code, OK)
+        self.assertIn("f24.gs", text)
+        self.assertNotIn("more", text)
+
+    def test_output_of_clasp_that_is_not_a_complete_clone(self):
+        self.pushed()
+        good = self.world.clasp.clone([SCRIPT], Path(tempfile.mkdtemp(dir=self.folder)))
+        cases = {
+            "No credentials found.\n": "the user must run login", "invalid_grant\n": "login expired", "Project file already exists.\n": "already has .clasp.json",
+            "request failed, reason: getaddrinfo ENOTFOUND\n": "could not be fetched", "": "printed nothing", good.replace("Cloned 2", "Cloned 3"): "cut off",
+            good.replace("└─ Code.js\n", ""): "cut off", "Security Warning: Skipping write of a.js (x).\n" + good: "did not write every online file",
+        }
+        real = self.world.clasp.clone
+        for output, words in cases.items():
+            self.world.clasp.clone = lambda args, folder, output=output: (real(args, folder), output)[1]
+            code, text = self.world.compare()
+            self.assertEqual(code, UNKNOWN, output)
+            self.assertIn(words, text)
+            self.assertIn("do not deploy yet", text)
+        self.world.clasp.clone = real
+        self.world.clasp.show_status = lambda root: '{"filesToPush":["src/Co'
+        self.assertEqual(self.world.compare()[0], UNKNOWN)
+
+    def test_fetched_folder_must_be_this_script_and_nothing_else(self):
+        self.pushed()
+        real = self.world.clasp.clone
+
+        def other_script(args, folder):
+            text = real(args, folder)
+            (folder / ".clasp.json").write_text('{"scriptId": "OTHER"}', encoding="utf-8")
+            return text
+
+        def left_over(args, folder):
+            (folder / "old.js").write_text("//", encoding="utf-8")
+            return real(args, folder)
+
+        for clone, code, words in ((other_script, FAILED, "another script"), (left_over, UNKNOWN, "did not list: old.js")):
+            self.world.clasp.clone = clone
+            self.expect(code, words)
+
+    def test_slow_run_is_not_trusted(self):
+        self.pushed()
+        old, online_compare.MAX_SECONDS = online_compare.MAX_SECONDS, -1
+        self.addCleanup(setattr, online_compare, "MAX_SECONDS", old)
+        self.expect(UNKNOWN, "took too long")
+
+    def test_temporary_folder_is_removed_unless_kept(self):
+        self.pushed()
+        folders = []
+        real = self.world.clasp.clone
+        self.world.clasp.clone = lambda args, folder: (folders.append(folder), self.assertEqual(list(folder.iterdir()), []), real(args, folder))[2]
+        self.expect(OK)
+        self.assertFalse(folders[0].exists())
+        code, text = self.world.compare("--keep")
+        self.assertEqual(code, OK)
+        self.assertIn(str(folders[1]), text)
+        self.assertEqual((folders[1] / "Code.js").read_text(encoding="utf-8"), SERVER)
+        online_compare.shutil.rmtree(folders[1])
+
+    def test_project_that_cannot_be_used(self):
+        for config in ('{"rootDir": "src"}', '{"scriptId": "--help"}', '{"scriptId": "a b"}', "not json"):
+            (self.world.root / ".clasp.json").write_text(config, encoding="utf-8")
+            self.assertEqual(self.world.compare()[0], UNKNOWN, config)
+        (self.world.root / ".clasp.json").unlink()
+        self.expect(UNKNOWN, "no .clasp.json")
+        self.assertEqual(self.world.clasp.calls, [])
+
+    def test_wrong_arguments(self):
+        for extra in (["--version", "0"], ["--version", "x"], ["--user", ""], ["--project-dir", ""], ["--project-dir", "/nonexistent"], ["--onlin", "x"]):
+            self.assertEqual(self.world.compare(*extra)[0], UNKNOWN, extra)
+        os.environ["clasp_config_project"] = "/x"
+        self.addCleanup(os.environ.pop, "clasp_config_project", None)
+        self.expect(UNKNOWN, "unset clasp_config_project")
+
+    def test_real_process_uses_npx_in_the_right_folders(self):
+        bin_dir = self.folder / "bin"
+        bin_dir.mkdir()
+        npx = bin_dir / "npx"
+        npx.write_text(f'#!/bin/sh\necho "$PWD|$*" >> "{self.folder}/log"\necho "No credentials found."\n', encoding="utf-8")
+        npx.chmod(0o700)
+        done = subprocess.run(
+            [sys.executable, str(SKILL / "scripts" / "clasp_online_compare.py")], cwd=self.world.root, capture_output=True, text=True,
+            env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}, stdin=subprocess.DEVNULL, check=False)
+        self.assertEqual(done.returncode, UNKNOWN)
+        self.assertNotIn(SCRIPT, done.stdout + done.stderr)
+        where, command = (self.folder / "log").read_text(encoding="utf-8").strip().split("|")
+        self.assertIn("clasp-online-", where)
+        self.assertEqual(command, f"-y @google/clasp@latest clone-script {SCRIPT}")
+
+
+@unittest.skipUnless(hasattr(os, "killpg"), "needs process groups")
+class InterruptTests(unittest.TestCase):
+    """被中斷或逾時：npx 開的子程序要一起停，抓到一半的線上程式碼不能留在暫存資料夾。"""
+
+    def start(self, seconds: str = "180") -> tuple[subprocess.Popen, Path]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name).resolve()
+        world = World(folder)
+        (folder / "bin").mkdir()
+        self.temp = folder / "tmp"
+        self.temp.mkdir()
+        npx = folder / "bin" / "npx"  # 像真的 npx：自己再開一個子程序，過一會兒才寫檔
+        npx.write_text(f'#!/bin/sh\necho code > Code.js\ntouch "{folder}/started"\nsh -c \'sleep 2; echo late > "$PWD/late.js"; touch "{folder}/survived"\'\necho done\n', encoding="utf-8")
+        npx.chmod(0o700)
+        code = f"import sys; sys.argv = ['x']; sys.path.insert(0, {str(SKILL / 'scripts')!r}); import clasp_online_compare as c; " \
+               f"c.CLASP_SECONDS = {seconds}; sys.exit(c.main())"
+        process = subprocess.Popen([sys.executable, "-c", code], cwd=world.root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, env={**os.environ, "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "TMPDIR": str(self.temp)})
+        for _ in range(200):
+            if (folder / "started").exists():
+                return process, folder
+            time.sleep(0.05)
+        self.fail("npx never started")
+
+    def finish(self, process: subprocess.Popen, folder: Path) -> tuple[int, str]:
+        text = process.communicate(timeout=20)[0]
+        time.sleep(2.3)
+        self.assertFalse((folder / "survived").exists(), "子程序還活著")
+        self.assertEqual(list(self.temp.iterdir()), [])
+        return process.returncode, text
+
+    def test_signals(self):
+        for name in ("SIGTERM", "SIGHUP", "SIGINT"):
+            process, folder = self.start()
+            process.send_signal(getattr(signal, name))
+            code, text = self.finish(process, folder)
+            self.assertEqual(code, 128 + getattr(signal, name), name)
+            self.assertIn("do not deploy yet", text)
+            self.assertNotIn("Traceback", text)
+
+    def test_time_limit(self):
+        process, folder = self.start(seconds="0.3")
+        code, text = self.finish(process, folder)
+        self.assertEqual(code, UNKNOWN)
+        self.assertIn("did not answer within", text)
+
+
+# ---- 隨機模擬 ----
+NAMES = ["Old.gs", "old.js", "Help.gs", "Help.js", "頁面.html", "é頁.html", unicodedata.normalize("NFD", "é頁.html"), "lib/工具.gs", "lib/b.gs",
+         "Lib/b.gs", "draft/New.gs", "draft/deep/x.html", "sub dir/c.gs", "sub dir/appsscript.json", "docs/readme.md", "m.ts", "Code.html", " lead.gs"]
+TEXTS = ["// a\n", "// b\n", "// a", "// a\r\n", "\ufeff// a\n", "", " \n", "<p>x</p>\n"]
+IGNORES = ["Old.gs", "draft/**", "lib/**", "sub dir/**"]
+
+
+def soft(text: str) -> str:
+    return text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").rstrip()
+
+
+def truth(world: World) -> str:
+    """標準答案：same、soft（只差換行與頭尾空白）、different。"""
+    local, online = world.clasp.collect(world.root), world.clasp.online
+    if any(len(files) > 1 for files in local.values()) or local.keys() != online.keys():
+        return "different"
+    answer = "same"
+    for key, files in local.items():
+        here, there = files[0][1].decode("utf-8"), online[key]
+        if here == there or (key[1] == "JSON" and sorted(json.loads(here).items(), key=str) == sorted(json.loads(there).items(), key=str)):
+            continue
+        if soft(here) != soft(there):
+            return "different"
+        answer = "soft"
+    return answer
+
+
+def hidden(world: World) -> bool:
+    """有沒有讀不到的程式檔或打不開的資料夾。"""
+    return any(not os.access(p, os.R_OK | (os.X_OK if p.is_dir() else 0)) and (p.is_dir() or p.suffix in (".gs", ".js", ".html", ".ts"))
+               for p in world.src.rglob("*"))
+
+
+def random_step(world: World, rng: random.Random) -> str:
+    clasp = world.clasp
+    files = [p for p in world.src.rglob("*") if p.is_file() and p.name not in ("appsscript.json", "Code.gs")]
+    step = rng.choice(["edit", "add", "add", "delete", "rename", "manifest", "ignore", "unignore", "lock", "lock folder", "extension",
+                       "push", "push", "push", "push", "push", "online edit", "online add", "online delete", "online rename", "online type",
+                       "online manifest", "online empty", "online spaces", "online spaces", "online spaces", "undo"])
+    keys = [k for k in clasp.online if k[1] != "JSON"]
+    if step == "edit":
+        (rng.choice(files) if files and rng.random() < 0.7 else world.src / "Code.gs").write_bytes(rng.choice(TEXTS).encode("utf-8"))
+    elif step == "add":
+        name = rng.choice(NAMES)
+        world.write(name, json.dumps(MANIFEST) if name.endswith(".json") else rng.choice(TEXTS))
+    elif step == "delete" and files:
+        rng.choice(files).unlink()
+    elif step == "rename" and files:
+        path = rng.choice(files)
+        path.rename(path.with_name(rng.choice([path.name.swapcase()[:-len(path.suffix)] + path.suffix, path.stem + rng.choice([".gs", ".js", ".html"])])))
+    elif step == "manifest":
+        world.write("appsscript.json", json.dumps({**MANIFEST, "timeZone": rng.choice(["Asia/Taipei", "Asia/Tokyo"])}, indent=rng.choice([None, 2])))
+    elif step == "ignore":
+        (world.root / ".claspignore").write_text("\n".join(rng.sample(IGNORES, rng.randint(1, 2))), encoding="utf-8")
+    elif step == "unignore":
+        (world.root / ".claspignore").unlink(missing_ok=True)
+    elif step == "lock" and files:
+        rng.choice(files).chmod(rng.choice([0o000, 0o600]))
+    elif step == "lock folder":
+        folders = [p for p in world.src.rglob("*") if p.is_dir()]
+        if folders:
+            rng.choice(folders).chmod(rng.choice([0o000, 0o700]))
+    elif step == "extension":
+        world.configure(scriptExtensions=rng.choice([[".gs", ".js"], [".js", ".gs"], [".gs", ".js", ".ts"]]))
+    elif step == "push" and all(len(v) == 1 for v in clasp.collect(world.root).values()):
+        world.push()
+    elif step == "online edit" and keys:
+        clasp.online[rng.choice(keys)] = rng.choice(TEXTS)
+    elif step == "online add":
+        name = rng.choice(NAMES)
+        kind = {".gs": "SERVER_JS", ".js": "SERVER_JS", ".html": "HTML"}.get(Path(name).suffix)
+        if kind:
+            clasp.online[(name[: -len(Path(name).suffix)], kind)] = rng.choice(TEXTS)
+    elif step == "online delete" and keys:
+        del clasp.online[rng.choice(keys)]
+    elif step == "online rename" and keys:
+        name, kind = rng.choice(keys)
+        clasp.online[(name.swapcase() if rng.random() < 0.5 else name + "2", kind)] = clasp.online.pop((name, kind))
+    elif step == "online type" and keys:
+        name, kind = rng.choice(keys)
+        clasp.online[(name, "HTML" if kind == "SERVER_JS" else "SERVER_JS")] = clasp.online.pop((name, kind))
+    elif step == "online manifest" and ("appsscript", "JSON") in clasp.online:
+        value = json.loads(clasp.online[("appsscript", "JSON")])
+        if rng.random() < 0.3:
+            value["exceptionLogging"] = "STACKDRIVER"
+        clasp.online[("appsscript", "JSON")] = json.dumps(dict(sorted(value.items(), reverse=rng.random() < 0.5)), indent=rng.choice([None, 2]))
+    elif step == "online empty" and keys:
+        clasp.online[rng.choice(keys)] = ""
+    elif step == "online spaces" and keys:
+        key = rng.choice(keys)
+        text = clasp.online[key]
+        clasp.online[key] = rng.choice([text.replace("\n", "\r\n"), text + "\n", text.rstrip(), "\ufeff" + text])
+    elif step == "undo" and clasp.online:  # 本機改成和線上一樣
+        for (name, kind), text in clasp.online.items():
+            world.write(name + {"SERVER_JS": ".gs", "HTML": ".html", "JSON": ".json"}[kind], text)
+    return step
+
+
+def unlock(world: World) -> None:
+    for _ in range(5):  # 一層一層打開
+        for path in [world.src, *world.src.rglob("*")]:
+            path.chmod(0o700 if path.is_dir() else 0o600)
+
+
+def simulate(seed: int, totals: Counter, make=ModelClasp) -> list[str]:
+    rng = random.Random(seed)
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        world = World(Path(tmp).resolve(), make())
+        history: list[str] = []
+
+        def check(label: str) -> None:
+            answer, locked = truth(world), hidden(world)
+            code, text = world.compare()
+            totals[f"{answer}{'＋讀不到' if locked else ''} → {code}"] += 1
+            folds = Counter(online_compare.folded(n + SUFFIX[k]) for n, k in world.clasp.online)
+            wrong = (
+                (code == OK and (answer != "same" or locked))  # 放行錯誤
+                or (code == CONFIRM and answer == "different")
+                or (answer == "same" and not locked and code != OK and max(folds.values(), default=0) < 2)  # 誤擋
+                or (answer != "different" and code not in (OK, CONFIRM) and max(folds.values(), default=0) < 2)
+            )
+            if wrong:
+                problems.append(f"seed {seed}: 標準答案 {answer}（讀不到：{locked}）卻回 {code}；{label}；{history}；{text}")
+
+        try:
+            for _ in range(rng.randint(2, 12)):
+                try:
+                    history.append(random_step(world, rng))
+                except OSError:  # 動到鎖住的檔，等於沒做
+                    history.append("(鎖住)")
+                check("隨機操作後")
+            # 正常流程：不論前面多亂，修好權限、去掉重名、完整推送之後一定要放行。
+            unlock(world)
+            seen: set[str] = set()
+            for (online_name, kind), files in sorted(world.clasp.collect(world.root).items()):
+                for name, _ in files:  # 線上名稱重複或只差大小寫的，照提示改名
+                    if online_compare.folded(online_name + kind) in seen:
+                        path = world.src / name
+                        path.unlink() if kind == "JSON" else path.rename(path.with_name(f"改名{len(seen)}{path.suffix}"))
+                        totals["改名"] += 1
+                    seen.add(online_compare.folded(online_name + kind))
+            world.push()
+            check("完整推送之後")
+            totals["正常流程"] += 1
+            if world.compare()[0] != OK:
+                problems.append(f"seed {seed}: 完整推送後仍不能部署；{history}")
+        finally:
+            unlock(world)
+    return problems
+
+
+def run_many(first: int, runs: int, make=ModelClasp) -> tuple[Counter, list[str]]:
+    totals: Counter = Counter()
+    problems: list[str] = []
+    for seed in range(first, first + runs):
+        problems += simulate(seed, totals, make)
+    totals["組數"] = runs
+    return totals, problems
+
+
+@unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "root can read everything")
+class SimulationTests(unittest.TestCase):
+    def test_only_identical_content_is_allowed(self):
+        totals, problems = run_many(int(os.environ.get("CLASP_SIM_SEED", "1")), int(os.environ.get("CLASP_SIM_RUNS", "150")))
+        self.assertEqual(problems[:3], [])
+        for expected in ("same → 0", "soft → 3", "different → 2"):
+            self.assertGreater(totals[expected], 5, totals)  # 每一種都真的測到
+
+
+if __name__ == "__main__":
+    result, found = run_many(int(os.environ.get("CLASP_SIM_SEED", "1")), int(os.environ.get("CLASP_SIM_RUNS", "150")))
+    print(json.dumps(dict(sorted(result.items())), ensure_ascii=False))
+    print(f"問題 {len(found)} 個")
+    print("\n".join(found[:5]))
+    sys.exit(bool(found))
+AGENT_LAZYPACK_CLASP_SETUP_TESTS_TEST_CLASP_ONLINE_COMPARE_PY_26D12992FC
 
 # clasp-setup/tests/test_clasp_output_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/tests/test_clasp_output_check.py")"
@@ -3326,6 +4618,13 @@ class FileStatusTests(unittest.TestCase):
         self.assertIn("lib/Deep.gs", text)
         self.assertNotIn("stay local", text)
 
+    def test_names_that_collide_after_a_pull(self):
+        code, text = self.status('{"filesToPush":["appsscript.json","Old.gs","lib/old.js","old.js","Page.html","page.gs"],"untrackedFiles":[]}')
+        self.assertEqual(code, coc.CONFIRM)
+        self.assertIn("  Old.gs, old.js\n", text)
+        self.assertNotIn("Page.html,", text)
+        self.assertEqual(self.status('{"filesToPush":["appsscript.json","Old.gs","Old.html","lib/Old.gs"],"untrackedFiles":[]}')[0], coc.OK)
+
     def test_drive_conflict_copies_need_confirmation(self):
         status = '{"filesToPush":["appsscript.json","Code.gs","Code (1).gs","lib/index [Conflict].html"],"untrackedFiles":[]}'
         code, text = self.status(status)
@@ -3800,6 +5099,39 @@ class PageTests(Project):
         page = self.script("const t = `<i title=\"${v.replace(/\"/g, '&quot;')}\">`;\ngoogle.script.run.save(1);")
         self.assertIn("save called without", self.warnings(self.READ, page))
 
+    def test_stored_runner_is_followed_one_level(self):
+        for code in (
+            "const server = google.script.run;\nserver.withSuccessHandler(ok).save(1);",
+            "let api = google.script.run.withSuccessHandler(ok); function go() { api.save(1); }",
+            "var r;\nr = google.script.run;\nr\n  .save({a: 1});",
+        ):
+            text = self.warnings(self.READ, self.script(code))
+            self.assertIn("save called without withFailureHandler", text, code)
+            self.assertNotIn("handed on", text, code)
+        for code in (
+            "const server = google.script.run.withFailureHandler(f);\nserver.save(1); server.withSuccessHandler(ok).save(2);",
+            "const server = google.script.run;\nserver.withFailureHandler(f).save(1);",
+        ):
+            self.assertIn("no problems", self.warnings(self.READ, self.script(code)), code)
+        code = "const s = google.script.run.withFailureHandler(f); s.rows(); s.nope(); s.save(new Date());"
+        text = self.warnings(self.READ, self.script(code))
+        for words in ("rows reads cells", "nope is not a top-level", "Date object is passed"):
+            self.assertIn(words, text)
+
+    def test_runner_that_cannot_be_followed_is_a_warning(self):
+        for code in (
+            "wrap(google.script.run);", "const api = { run: google.script.run };", "google.script.run[name](1);",
+            "const s = google.script.run; wrap(s);", "const s = google.script.run; s[name](1);",
+            "const { run } = google.script; run.save(1);", "const g = google.script; g.run.save(1);",
+        ):
+            self.assertIn("handed on or called by a computed name", self.warnings(self.READ, self.script(code)), code)
+        for code in (
+            "wrap(google.script.run.withFailureHandler(f));", "if (google.script.run) { start(); }",
+            "if (window.google && google.script && google.script.run) { start(); }", "const live = google.script.run ? 1 : 0;",
+            "google.script.host.close();", "google.script.history.push(null); google.script.url.getLocation(f);",
+        ):
+            self.assertIn("no problems", self.warnings(self.READ, self.script(code)), code)
+
     def test_inline_handler_attribute(self):
         self.assertIn("save called without", self.warnings(self.READ, '<button onclick="google.script.run.save(1)">x</button>'))
 
@@ -3897,7 +5229,7 @@ class CommandBlockTests(unittest.TestCase):
     def test_every_block_sets_the_paths_it_uses(self):
         used = 0
         for name, block in self.blocks():
-            for variable, script in (("CHECK", "clasp_output_check.py"), ("LINT", "web_app_lint.py")):
+            for variable, script in (("CHECK", "clasp_output_check.py"), ("LINT", "web_app_lint.py"), ("COMPARE", "clasp_online_compare.py")):
                 if f'"${variable}"' in block:
                     used += 1
                     self.assertTrue(block.startswith(f'{variable}="{{{{SYNC_ROOT}}}}/skills/clasp-setup/scripts/{script}"\n'), (name, block))
@@ -3938,7 +5270,7 @@ class CommandBlockTests(unittest.TestCase):
                     (Path(tmp) / "clasp-status.json").write_text("{}", encoding="utf-8")
                     for root, runs in (("/nonexistent", False), (str(SKILL.parents[1]), True)):
                         script = f"npx() {{ touch '{tmp}/ran'; }}\n" + block.replace("{{SYNC_ROOT}}", root).replace("<temp>", tmp)
-                        for name in ("<current>", "<old>"):
+                        for name in ("<current>", "<old>", "<new>"):
                             script = script.replace(name, "1")
                         done = subprocess.run([shell, "-c", script], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
                         self.assertNotEqual(done.returncode, 0)  # 假的 npx 沒有輸出，檢查一定不會通過

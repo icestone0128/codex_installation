@@ -18,7 +18,7 @@ Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，
 
 12-19 週六 selfcheck 同樣略過的（要真實素材、帳號、登入或 Windows 實機）：audio-to-md 的 Groq 真實上傳、Windows 的 `install.bat` 新分支與視窗「停止」；deid 的 `deid_gui.py` 實機操作與真實資料；waki-brain 官網版本與真實 ZIP（要課程登入）；ai-study-commander 的 Google 行事曆寫入與真實學生照片；diary-interview-assistant 與 future-coach 的真人多輪訪談、Heptabase 日誌與 Notion 查詢；media-asset-kit 的 `music get … --yes` 真的下載一首曲子。
 
-12-28 週一 mathruffian 同樣略過的（要真實環境、登入或付費）：clasp 真的登入、推送與部署；臺語工具配真服務的遊戲頁、官方教材下載與本機臺語模型（約 7 GB）；Muse 接續、多張參考圖、聲音樣本等還沒試過的生片功能；自習頁在實體 iPhone／iPad 與 Firefox；`check_pptx.py` 在 PowerPoint 實機；兩位真人或兩個不同 Agent 的盲解；Codex、AntiGravity 的 App 內操作。
+12-28 週一 mathruffian 同樣略過的（要真實環境、登入或付費）：clasp 真的登入、推送與部署；臺語工具配真服務的遊戲頁、官方教材下載與本機臺語模型（約 7 GB）；Muse 接續、多張參考圖、聲音樣本等還沒試過的生片功能；自習頁在實體 iPhone／iPad；`check_pptx.py` 在 PowerPoint 實機；兩位真人的盲解；Codex、AntiGravity 的 App 內操作。
 
 12-20 週日 vendor／extra 同樣略過的（要真實素材）：doc-to-md 用真實掃描檔校準「字太淡或太模糊、偵測器沒框到」的行（RapidOCR 單元 B2）；agent-wrapped 的 ChatGPT 讀取器用真實的 `conversations.json` 匯出檔實跑（目前只有合成資料的測試）。
 
@@ -272,9 +272,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 ## 其他選做
 
-- **12-28 mathruffian 交給別的專案的**：
-  - `straight-a_student`：真題庫有 25 張題目圖切掉了選項，其中 10 題看不到的正好包含正解，要重切。題號在 `100_Todo/archive/上游深度核對/20261228-mathruffian/niansia__taiwan-exam--practice.md`（搜尋「25 張題目圖」）；匯出練習題時會先列 WARN。
-  - `work_note_organization`：`font_check.py`、`render_pptx_pages.sh` 還不看圖表裡的中文字型，見 `knowledge/文件轉圖字型.md`〈圖表裡的中文也一樣〉。
+- **12-28 mathruffian 交給別的專案的**：已完成（12-28 下午）。`straight-a_student` 重切 422 張題目圖（含 25 題看不到全部選項的），經過見 `100_Todo/archive/上游深度核對/20261228-mathruffian/題庫裁圖修正.md`；`work_note_organization` 的字型檢查補了圖表與 SmartArt（本機提交 `e20c311`）。
 - **12-21 mathruffian 交給別的專案的**：已完成（12-21 上午）。`work_note_organization` 的 `font_check.py`／`render_pptx_pages.sh`／`rerender_build.py` 補了「只設西文字型」的東亞字型檢查，細節在 `knowledge/文件轉圖字型.md`。
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。

@@ -65,7 +65,9 @@ import copy
 import datetime
 import hashlib
 import html
+import http.client
 import json
+import math
 import os
 import re
 import runpy
@@ -90,6 +92,8 @@ DONE_SHEET = "00_已審核_教師審核單.md"
 DOCUMENTS = ("student_worksheet.docx", "teacher_guide.docx", "exam_paper.docx", "exam_answer_key.docx",
              "quiz_bank.json", "quiz_teacher_key.md", "teaching_slides.pptx", "interactive_website.html",
              "teacher_review_report.md")
+SMALLEST = 18  # points, on slides
+LONGEST = 160  # characters in one drafted sentence
 EDITABLE = (".docx", ".pptx")  # layout may be adjusted by hand; the sheet then asks for a page-by-page look
 FOR_STUDENTS = "student_worksheet.docx、exam_paper.docx、interactive_website.html（連同 audio、images）與 games"
 WORD, SENTENCE, HUMAN = "辭典原檔", "意傳合成", "真人錄音"
@@ -119,7 +123,7 @@ CONTRACT = {
         ("retrieve_official_materials", "recommend_official_materials", "recommend_official_generation_assets")],
     "src/tailo/piauim.py": ["Piauim.__init__", "Piauim.piau"],
     "src/tts/generator.py": ["TaigiTTS._synthesize_ithuan", "TaigiTTS._synthesize_concatenative"],
-    "scripts/analyze_official_materials.py": ["load_catalog", "main"],
+    "scripts/analyze_official_materials.py": ["load_catalog", "extract_pdf_text", "main"],
 }
 
 
@@ -141,7 +145,11 @@ def read_json(path):
 
 
 def write_json(path, data) -> None:
-    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        body = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    except UnicodeEncodeError:
+        raise Stop("內容有壞掉的字元（例如半個 emoji），沒有存檔") from None
+    Path(path).write_bytes(body)
 
 
 def nfc(text) -> str:
@@ -248,11 +256,19 @@ def listed(case: dict, key: str, errors: list[str]) -> list[dict]:
     return value
 
 
+def all_text(value) -> str:
+    if isinstance(value, dict):
+        value = list(value.values())
+    return "".join(map(all_text, value)) if isinstance(value, list) else value if isinstance(value, str) else ""
+
+
 def check_case(case, seeds, folder: Path) -> tuple[list[str], list[str]]:
     """Everything the documents print has to be in the case; nothing is filled in silently."""
     if not isinstance(case, dict):
         return ["案例要是一個 JSON 物件"], []
     errors, notes = [], []
+    if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", all_text(case)):
+        errors.append("有看不見的控制字元或半個 emoji，Word 存不了：找出來刪掉（換行用 \\n）")
     for key in ("title", "grade"):
         if not filled(case.get(key)):
             errors.append(f"{key} 要填文字")
@@ -515,41 +531,43 @@ def credit_line(audio: dict, readings: set[str]) -> str:
     return (f"語音來源：{sounds}。" if sounds else "") + (f"臺羅標音：{'、'.join(sorted(readings))}。" if readings else "")
 
 
+def fits(lines: list[str], size: int, shape) -> bool:
+    """Whether the lines, wrapped, stay inside the box. Text widths are estimates on the wide side."""
+    width, height = shape.width / 12700 - 15, shape.height / 12700 - 7  # in points, less the inner margins
+    rows = 0
+    for line in lines:
+        wide = sum(1 if unicodedata.east_asian_width(c) in "WF" else 0.6 for c in line if not unicodedata.combining(c))
+        rows += max(1, math.ceil(wide * size * 1.05 / width))
+    return rows * size * 1.35 <= height
+
+
+def next_page(items: list[list[str]], most: int, size: int, shape) -> tuple[int, int]:
+    """How many items this page takes and in what size: smaller text first, then fewer items."""
+    for count in range(min(most, len(items)), 0, -1):
+        for points in range(size, SMALLEST - 1, -1):
+            if fits([line for item in items[:count] for line in item], points, shape):
+                return count, points
+    raise Stop(f"「{items[0][0][:20]}…」太長，縮到 {SMALLEST} 點一頁投影片還是放不下，請縮短或拆成短句")
+
+
 def complete_slides(path: Path, data: dict, official: bool) -> None:
-    """Upstream prints the first few items on one slide each; carry on until everything is there."""
+    """Upstream prints the first few items on one slide each, unwrapped; show everything, inside the box."""
     from pptx import Presentation
+    from pptx.oxml.ns import qn
+    from pptx.util import Pt
     deck = Presentation(str(path))
     order = deck.slides._sldIdLst
     titled = {slide.shapes[0].text_frame.text: slide for slide in deck.slides if slide.shapes and slide.shapes[0].has_text_frame}
     curriculum = data["curriculum"]
-    wanted = {
-        "學習目標與課綱連結": (6, [[c] for c in curriculum["learning_performance"] + curriculum["learning_content"]]),
-        "核心詞彙": (6, [[f"{v['hanji']}｜{v['tailo_diacritic']}｜{v['zh_tw']}"] for v in data["vocabulary"]]),
-        "情境會話": (4, [[f"{d['role']}：{d['hanji']}", f"  {d['tailo_diacritic']}"] for d in data["dialogues"]]),
-        "課堂測驗": (3, [[f"{i}. {q['question']}", f"   答案：{q['options'][q['answer_index']]}"]
-                     for i, q in enumerate(data["questions"], 1)]),
+    wanted = {  # items per page at most, text size, items
+        "學習目標與課綱連結": (6, 18, [[c] for c in curriculum["learning_performance"] + curriculum["learning_content"]]),
+        "核心詞彙": (6, 21, [[f"{v['hanji']}｜{v['tailo_diacritic']}｜{v['zh_tw']}"] for v in data["vocabulary"]]),
+        "情境會話": (4, 18, [[f"{d['role']}：{d['hanji']}", f"  {d['tailo_diacritic']}"] for d in data["dialogues"]]),
+        "課堂測驗": (3, 18, [[f"{i}. {q['question']}", f"   答案：{q['options'][q['answer_index']]}"]
+                         for i, q in enumerate(data["questions"], 1)]),
     }
     if not {*wanted, "官方教材參考"} <= titled.keys():
         raise Stop("上游改了簡報的版面，這個入口要先更新")
-    for title, (size, items) in wanted.items():
-        slide = titled[title]
-        for start in range(0, len(items), size):
-            if start:
-                more = deck.slides.add_slide(deck.slide_layouts[6])
-                for shape in slide.shapes:
-                    more.shapes._spTree.append(copy.deepcopy(shape._element))
-                entry = order[-1]
-                order.remove(entry)
-                order.insert(list(deck.slides).index(slide) + 1, entry)
-                slide = more
-                slide.shapes[0].text_frame.paragraphs[0].runs[0].text = f"{title}（{start // size + 1}）"
-            frame = slide.shapes[-1].text_frame
-            first = copy.deepcopy(frame.paragraphs[0]._p)
-            for paragraph in list(frame.paragraphs):
-                paragraph._p.getparent().remove(paragraph._p)
-            for line in (line for item in items[start:start + size] for line in item):
-                frame._txBody.append(copy.deepcopy(first))
-                frame.paragraphs[-1].runs[0].text = line
     if not official:
         entry = order[list(deck.slides).index(titled["官方教材參考"])]
         deck.part.drop_rel(entry.rId)
@@ -557,6 +575,47 @@ def complete_slides(path: Path, data: dict, official: bool) -> None:
         for shape in deck.slides[0].shapes:
             if shape.has_text_frame and "官方教材" in shape.text_frame.text:
                 shape.text_frame.paragraphs[0].runs[0].text = "教師審核後使用。"
+    cover, *others = deck.slides
+    name, run = cover.shapes[0], cover.shapes[0].text_frame.paragraphs[0].runs[0]
+    run.text = " ".join(data["title"].split())
+    run.font.size = Pt(next_page([[run.text]], 1, 34, name)[1])
+    for slide in others:
+        title = slide.shapes[0].text_frame.text
+        most, size, items = wanted.get(title, (6, 18, []))
+        items = items or [[p.text] for p in slide.shapes[-1].text_frame.paragraphs]
+        items = [[part for line in item for part in line.splitlines() or [""]] for item in items]  # a paragraph per line
+        page = 1
+        while items:
+            if page > 1:
+                more = deck.slides.add_slide(deck.slide_layouts[6])
+                for shape in slide.shapes:
+                    more.shapes._spTree.append(copy.deepcopy(shape._element))
+                entry = order[-1]
+                order.remove(entry)
+                order.insert(list(deck.slides).index(slide) + 1, entry)
+                slide = more
+                slide.shapes[0].text_frame.paragraphs[0].runs[0].text = f"{title}（{page}）"
+            count, points = next_page(items, most, size, slide.shapes[-1])
+            frame = slide.shapes[-1].text_frame
+            first = copy.deepcopy(frame.paragraphs[0]._p)
+            for extra in [*first.findall(qn("a:br")), *first.findall(qn("a:r"))[1:]]:  # it may hold a line break itself
+                first.remove(extra)
+            color = frame.paragraphs[0].font.color
+            for paragraph in list(frame.paragraphs):
+                paragraph._p.getparent().remove(paragraph._p)
+            for line in (line for item in items[:count] for line in item):
+                frame._txBody.append(copy.deepcopy(first))
+                run = frame.paragraphs[-1].runs[0]
+                run.text, run.font.size = line, Pt(points)
+                if color.type:  # upstream styles the paragraph only, which not every program honours
+                    run.font.color.rgb = color.rgb
+            items, page = items[count:], page + 1
+    for shape in (shape for slide in deck.slides for shape in slide.shapes if shape.has_text_frame):
+        shape.text_frame.word_wrap = True
+        for run in (run for paragraph in shape.text_frame.paragraphs for run in paragraph.runs):
+            run.font.name = "Tahoma"  # has every tone mark; Chinese text needs a font of its own
+            latin = run._r.rPr.find(qn("a:latin"))
+            latin.addnext(latin.makeelement(qn("a:ea"), {"typeface": "Microsoft JhengHei"}))
     deck.save(str(path))
 
 
@@ -943,32 +1002,45 @@ def cmd_draft(argv) -> int:
     url = (settings.get("url") or "http://localhost:11434").rstrip("/")
     try:
         models = [m["name"] for m in json.loads(fetch(url + "/api/tags") or b"{}").get("models") or []]
+        models = [m for m in models if isinstance(m, str) and m]
     except (ValueError, AttributeError, KeyError, TypeError):
         models = []
     if not models:
         raise Stop("本機沒有 Ollama 模型。改由 Agent 寫案例 JSON")
-    wanted = str(settings.get("model") or "").split(":")[0]
-    if wanted and not any(m.startswith(wanted) for m in models):
-        say(f"👀 沒有 {wanted}，會改用一般模型寫臺語，用字要審得更仔細")
+    model = str(settings.get("model") or "SARC-Taigi-LLM-12b:latest")
+    if not any(m.startswith(model.split(":")[0]) for m in models):
+        say(f"👀 沒有 {model.split(':')[0]}，會改用一般模型寫臺語，用字要審得更仔細")
     load_upstream()
     from agent.outline_generator import TaigiOutlineGenerator
     writer = TaigiOutlineGenerator(a.config)
+    writer.ollama_url, writer.configured_model, writer._get_available_models = url, model, lambda: models  # no nulls
 
     def refuse(*args, **kwargs):  # upstream would return a canned lesson about something else
         raise Stop("模型沒有寫出合格的大綱。再試一次，或改由 Agent 寫案例 JSON")
     writer._generate_via_mock = refuse
-    outline, seeds = writer.generate_outline(a.topic, a.grade, duration_minutes=a.minutes), seed_words()
-    words = [w if isinstance(w, str) else w.get("hanji", "") for w in outline.get("vocabulary") or []]
-    lines = [{k: d.get(k, "") for k in ("role", "hanji", "zh_tw")} for d in outline.get("dialogues") or []]
-    case = {"title": outline.get("title") or a.topic, "grade": a.grade, "duration_minutes": a.minutes,
-            "curriculum": {"learning_performance": [], "learning_content": []},
-            "vocabulary": [w if w in seeds else {"hanji": w, "zh_tw": ""} for w in words],
-            "dialogues": lines, "questions": outline.get("questions") or []}
+    seeds = seed_words()
+    try:
+        outline = writer.generate_outline(a.topic, a.grade, duration_minutes=a.minutes)
+        parts = {key: outline.get(key) or [] for key in ("vocabulary", "dialogues", "questions")}
+        if not all(isinstance(part, list) for part in parts.values()):
+            raise TypeError("a list was expected")
+        words = [w if isinstance(w, str) else w.get("hanji", "") for w in parts["vocabulary"]]
+        lines = [{k: d.get(k, "") for k in ("role", "hanji", "zh_tw")} for d in parts["dialogues"]]
+        case = {"title": outline.get("title") or a.topic, "grade": a.grade, "duration_minutes": a.minutes,
+                "curriculum": {"learning_performance": [], "learning_content": []},
+                "vocabulary": [w if w in seeds else {"hanji": w, "zh_tw": ""} for w in words],
+                "dialogues": lines, "questions": parts["questions"]}
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:  # a list where an object belongs, and the like
+        raise Stop("模型回傳的格式不對：詞彙、對話、題目都要是清單，對話的每一句要是物件。再試一次，或改由 Agent 寫案例 JSON") from exc
     out.parent.mkdir(parents=True, exist_ok=True)
     write_json(out, case)
     say(f"草稿：{out}。下面列的補好，再跑 case-check")
     report(*check_case(case, seeds, out.parent))
-    return 0
+    wrong = [f"模型沒有寫 {key}，要自己補" for key, part in parts.items() if not part]
+    wrong += [f"對話第 {i} 句超過 {LONGEST} 個字，要拆成短句" for i, d in enumerate(lines, 1) if len(str(d["hanji"])) > LONGEST]
+    for text in wrong:
+        say(f"❌ {text}")
+    return 1 if wrong else 0
 
 
 # ---------- environment ----------
@@ -1003,46 +1075,90 @@ def official_items(root: Path = ROOT) -> list[tuple[dict, Path]]:
     return items
 
 
+def download_pdf(url: str, path: Path, most: float) -> str:
+    """Save one PDF of at most this many MB; the answer starts with 已下載, 太大 or 失敗."""
+    part = path.with_suffix(".part")
+    try:
+        request = urllib.request.Request(urllib.parse.quote(url, safe=":/?&=%#+,;@!$'()*~"), headers={"User-Agent": "taigi-mac"})
+        with urllib.request.urlopen(request, timeout=60) as res:
+            size, got = int(res.headers.get("Content-Length") or 0), 0
+            if size > most * 1e6:
+                return f"太大略過（{size / 1e6:.1f} MB）"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with part.open("wb") as f:
+                while chunk := res.read(1 << 16):
+                    if not got and not chunk.startswith(b"%PDF"):
+                        return "失敗（不是 PDF）"
+                    got += len(chunk)
+                    if got > most * 1e6:
+                        return f"太大略過（網站沒有寫大小，超過 {most:g} MB 就停）"
+                    f.write(chunk)
+        if not got or size and got != size:
+            return "失敗（沒有下載完整）"
+        os.replace(part, path)
+        return f"已下載（{got / 1e6:.1f} MB）"
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        return f"失敗（{getattr(exc, 'reason', None) or exc or type(exc).__name__}）"
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def at_least_one(text: str) -> int:
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError("要是 1 以上的整數")
+    return int(text)
+
+
 def cmd_official(argv) -> int:
     p = argparse.ArgumentParser(prog="official", description="官方教材 PDF：預設只列清單")
     p.add_argument("--download", action="store_true")
     p.add_argument("--analyze", action="store_true", help="抽文字並建立素材庫")
-    p.add_argument("--limit", type=int, default=0, help="只處理前 N 份")
+    p.add_argument("--limit", type=at_least_one, default=0, help="成功下載 N 份就停（失敗 N 份也停）；已有的與太大略過的不算。只列清單時是前 N 份")
+    p.add_argument("--max-mb", type=float, default=50, help="單份大小上限，預設 50")
     a = p.parse_args(argv)
     items = official_items()
-    items = items[:a.limit] if a.limit else items
-    failed = 0
+    items = items[:a.limit] if a.limit and not a.download else items
+    count = {"已下載": 0, "太大": 0, "失敗": 0}
     for item, path in items:
+        if a.limit and a.limit in (count["已下載"], count["失敗"]):
+            break
         state = "已有" if path.exists() else "未下載"
         if a.download and not path.exists():
-            data = fetch(urllib.parse.quote(item["attachment_url"], safe=":/?&=%#+,;@!$'()*~")) or b""
-            state = "已下載" if data.startswith(b"%PDF") else "失敗"
-            if state == "失敗":
-                failed += 1
-            else:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                part = path.with_suffix(".part")
-                part.write_bytes(data)
-                os.replace(part, path)
+            state = download_pdf(item["attachment_url"], path, a.max_mb)
+            count[next(kind for kind in count if state.startswith(kind))] += 1
             time.sleep(0.5)
-        print(f"{state}｜{item.get('title')}｜{item['attachment_url']}")
-    have = sum(path.exists() for _, path in items)
-    say(f"共 {len(items)} 份，本機有 {have} 份，失敗 {failed} 份")
+        print(f"{state}｜{item.get('title')}｜{path.name}｜{item['attachment_url']}")
+    have, failed = sum(path.exists() for _, path in items), count["失敗"]
+    say(f"共 {len(items)} 份，本機有 {have} 份；這次下載 {count['已下載']} 份，太大略過 {count['太大']} 份，失敗 {failed} 份")
     if a.analyze:
         if not have:
             raise Stop("還沒有下載任何 PDF，先加 --download")
         load_upstream()
         sys.path.insert(0, str(ROOT / "scripts"))
         import analyze_official_materials as analysis
-        original = analysis.load_catalog
-        analysis.load_catalog = lambda: [
-            {**x, "local_path": (x.get("local_path") or "").replace("\\", "/") or None} for x in original()]
+        rows = [{**x, "local_path": (x.get("local_path") or "").replace("\\", "/") or None} for x in analysis.load_catalog()]
+        extract, texts, unreadable = analysis.extract_pdf_text, {}, []
+        for row in rows:  # upstream stops at the first file it cannot open
+            path = ROOT / (row["local_path"] or "")
+            if path.is_file():
+                try:
+                    texts[path] = extract(path)
+                except Exception as exc:
+                    unreadable.append(f"{row.get('title')}（{path.name}，{type(exc).__name__}）")
+                    row["local_path"] = None
+        if unreadable:
+            say(f"👀 {len(unreadable)} 份打不開，可能損壞或有密碼，已略過：{'、'.join(unreadable)}")
+        analysis.load_catalog, analysis.extract_pdf_text = lambda: rows, lambda path: texts[path]
         analysis.main()
-        if not read_json(ROOT / "data/official_materials/analysis/pdf_text_index.json"):
-            raise Stop("一份都沒有分析到")
+        index = read_json(ROOT / "data/official_materials/analysis/pdf_text_index.json")
+        blank = [str(x.get("title")) for x in index if not x.get("han_char_count", 1) and not x.get("romanized_token_count", 1)]
+        if blank:
+            say(f"👀 {len(blank)} 份整份是圖片，抽不到文字，素材庫不會有內容：{'、'.join(blank)}")
+        if len(blank) == len(index):
+            raise Stop("沒有一份抽得到文字，素材庫沒有重建。要先用 OCR 工具轉出文字層，或換別份 PDF")
         for name in ("build_official_snippet_index", "build_official_material_bank", "build_official_generation_packs"):
             runpy.run_path(str(ROOT / f"scripts/{name}.py"), run_name="__main__")
-    return 1 if failed else 0
+    return 1 if failed and not (a.limit and count["已下載"] == a.limit) else 0  # got as many as asked for
 
 
 # ---------- self test: no network ----------

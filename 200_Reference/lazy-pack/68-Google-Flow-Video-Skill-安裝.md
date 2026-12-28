@@ -1051,7 +1051,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.4.0"
+  version: "0.5.2"
   last-updated: "2026-12-28"
 ---
 
@@ -1112,9 +1112,9 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 4. **首幀與尾幀**：切「圖片」模式，比例跟片子一樣、數量 `x 1`，掛上角色生成各鏡首幀（轉場鏡另生尾幀）；設定面板寫 0 點才直接生成，不是 0 點照影片先問（數量預設 x 2，改成 x 1）。本機圖片先 `flow_stage.py stage <圖片>` 再上傳。逐張檢查手指、分割畫面、亂碼字、服裝與光線是否一致。**人工關卡：首幀總覽。**
 5. **送出前檢查**：`python3 "$S/flow_stage.py" gate --start <片資料夾>` 要通過（結束代碼 6 是工具評估沒過，照它印的列補上）。
 6. **逐鏡生片**：一次一鏡。照 `plan` 印的設定切到「影片 → 素材」或「影片 → 影格」，模型、比例、片長、數量 `x 1` 都核對一次。`@角色`、`@語音`、參考圖用左下「+ 新增素材」點選加入，`fill` 只填提示詞文字；第一次做時 `take_snapshot` 確認素材格裡看得到它們（寫法見 production-flow〈提示詞〉）。**按「開始生成」前，把設定面板寫的「生成內容會使用 X 點」告訴使用者，得到同意才按**（實測影片不一定跳確認框，按下就開始扣）；有確認框時數字一致才按單次「核准」，不按「一律核准」。可以一次報好幾鏡的點數、一次取得同意，但仍一鏡一鏡送。介面操作與等待訊號見 [references/flow-ui.md](references/flow-ui.md)。
-7. **下載與歸檔**：照模型與方案選畫質下載，一鏡下載完才做下一鏡；`flow_stage.py latest-download` 找檔，`flow_stage.py collect --file <下載檔> --out work/<shot_id>/flow_raw.mp4 --expect-seconds <秒數> --expect-aspect <比例>`（應該有聲音的鏡，台詞或環境音都算，加 `--expect-audio`）。它會把整支解一遍：檔案壞掉、少一截就不收，重新下載即可；畫面長度或比例不對、加了 `--expect-audio` 卻整條靜音也不收；`[WARN]` 說的停格、卡住、忽亮忽暗、跳切、插進別的畫面，要看那幾秒。逐格看旁邊的 `flow_raw.review.jpg`（每半秒一格：手指、臉、衣服、亂碼字）；有台詞的鏡把那一句存成文字檔，對 `work/<shot_id>/flow_raw.mp4` 跑 `voice-reply` 的 `verify_voice_delivery.py --media … --script <那一句> --engine flow --allow-cloud`，念錯或被切掉就在這一鏡重抽，不要等全片組完才發現（後面幾鏡的點數就白花了）。**重抽也要再問一次點數**。
-8. **組裝與自審**：`python3 "$S/assemble_flow.py" shots.json --out-dir cut --work-dir work`（字型、字色照〈個人風格優先序〉傳參數）。看 `review_1fps*.jpg` 每一格（標了秒數與鏡號；Agent 聽不到聲音：聲音交給下面的驗證與第 9 步的使用者）；跑 `python3 "$S/film_check.py" film cut`，**結束碼 0 才往下**：它用 `code-animation-video` 的 `check_render.py` 量缺畫格、閃黑閃白、沒聲音與提早停，再逐鏡量停格、卡住、忽亮忽暗與跳切，WARN 逐條處理或說明（這台沒裝那個技能才能加 `--no-render-check "<原因>"`）；有台詞就照 `voice-reply`〈Verify Before Delivery〉做第 3–4 項（`--engine flow --allow-cloud`，Flow 的聲音是合成聲音），`RESULT PASS` 才往下。退件清單見 production-flow〈自審〉。要配樂的話在這一步、使用者看片之前做：另外做（有 `knowledge/music-generation-options.md` 就先讀），混音交給 `video-processing-automation`；混好的是另一個檔，不在 `film_check.py` 的核對範圍，要照那個技能的成片量測再過一次，響度也改用它的標準（全片 `lufs` −15～−13），不再看 `dialogue_lufs`。後製另加的旁白（不是 Flow 片裡的聲音）走 `voice-reply --use narration`，先問男聲或女聲。
-9. **人工關卡：使用者看成片。** 照他說的記下來：`film_check.py sign cut --by <使用者> --result pass|reject --note "<他看了什麼、說了什麼>"`，Agent 不代簽。給他看的要是最後要交的那個檔（有配樂就是配樂版），`--note` 寫檔名；之後那個檔再動過，就重量、重看、重簽。要改的鏡回第 6 步重抽，其他鏡不動。簽核綁成片、字幕檔、分鏡與各鏡原檔，任何一個換過就失效：重組、重量、重看。交付前 `film_check.py status cut` 要以 0 結束。
+7. **下載與歸檔**：照模型與方案選畫質下載，一鏡下載完才做下一鏡；`flow_stage.py latest-download` 找檔，`flow_stage.py collect --file <下載檔> --out work/<shot_id>/flow_raw.mp4 --expect-seconds <秒數> --expect-aspect <比例>`（應該有聲音的鏡，台詞或環境音都算，加 `--expect-audio`）。它會把整支解一遍：檔案壞掉、少一截就不收，重新下載即可；畫面長度或比例不對、加了 `--expect-audio` 卻整條靜音也不收；`[WARN]` 說的停格、卡住、來回抖、糊掉、忽亮忽暗、跳切、插進別的畫面、聲音斷掉、偏色，要看（聽）那幾秒。逐格看旁邊的 `flow_raw.review.jpg`（每半秒一格：手指、臉、衣服、亂碼字）；有台詞的鏡把那一句存成文字檔，對 `work/<shot_id>/flow_raw.mp4` 跑 `voice-reply` 的 `verify_voice_delivery.py --media … --script <那一句> --engine flow --allow-cloud`，念錯或被切掉就在這一鏡重抽，不要等全片組完才發現（後面幾鏡的點數就白花了）。**重抽也要再問一次點數**。
+8. **組裝與自審**：`python3 "$S/assemble_flow.py" shots.json --out-dir cut --work-dir work`（字型、字色照〈個人風格優先序〉傳參數）。看 `review_1fps*.jpg` 每一格（標了秒數與鏡號；Agent 聽不到聲音：聲音交給下面的驗證與第 9 步的使用者）；跑 `python3 "$S/film_check.py" film cut`，**結束碼 0 才往下**：它用 `code-animation-video` 的 `check_render.py` 量缺畫格、閃黑閃白、沒聲音與提早停，再逐鏡量停格、卡住、來回抖、糊掉、忽亮忽暗、跳切、斷音與整支偏色，WARN 逐條處理或說明（這台沒裝那個技能才能加 `--no-render-check "<原因>"`）；有台詞就照 `voice-reply`〈Verify Before Delivery〉做第 3–4 項（`--engine flow --allow-cloud`，Flow 的聲音是合成聲音），`RESULT PASS` 才往下。退件清單見 production-flow〈自審〉。要配樂或另外上字幕，在這一步、使用者看片之前做：配樂另外做（有 `knowledge/music-generation-options.md` 就先讀），混音與上字幕交給 `video-processing-automation`。做出來的是另一個檔，所以再跑 `python3 "$S/film_check.py" film cut --deliver <那個檔>`，結束碼 0 才往下：量的、簽的、`status` 核對的都換成它。配樂版響度看它自己的全片 `lufs`（−15～−13，不在範圍會 WARN），不再看 `dialogue_lufs`。後製另加的旁白（不是 Flow 片裡的聲音）走 `voice-reply --use narration`，先問男聲或女聲。
+9. **人工關卡：使用者看成片。** 照他說的記下來：`film_check.py sign cut --by <使用者> --result pass|reject --note "<他看了什麼、說了什麼>"`，Agent 不代簽。給他看的就是 `film` 印的 `file=` 那個檔（有 `--deliver` 就是它）。要改的鏡回第 6 步重抽，其他鏡不動；**重組之後，配樂版、另外上字幕的版本也要用新的成片重做**，再跑一次 `film cut --deliver`（舊的那個檔會 WARN 哪幾鏡不一樣）。簽核綁成片、字幕檔、分鏡、各鏡原檔與 `--deliver` 的檔，任何一個換過就失效：重組、重量、重看。交付前 `film_check.py status cut` 要以 0 結束，交的就是它印的 `file=`。
 10. **封面與上架包**：封面在 Flow 圖片模式（`x 1`）出 3 張候選給使用者選。上 YouTube 時照上游副本 `agent/skills/upload-pack/` 做，跑它的 `check_pack.py`（字幕用 `assemble_flow.py` 輸出的 `.srt`）；IG、FB 等其他平台不跑 `check_pack.py`（它只認 YouTube 規格），照平台規定與交付表。片尾或說明欄標示 AI 生成與使用的工具（Google Flow 與模型名），平台有 AI 標籤就勾。
 
 ## Gotchas
@@ -1150,14 +1150,14 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 ## 驗收
 
 - 安裝：`flow_setup.py check` 印出 `RESULT ready=yes`、`CHROME … state=up`；三個 Agent 的新對話都看得到 chrome-devtools 工具，`list_pages` 列得出 Flow 專用視窗的分頁。
-- 一支片：`TOOL_EVALUATION.md` 通過驗證且 `paid-google-flow` 是 `selected`；`plan` 是 `errors=0`；每鏡 `collect` 都有 `[ok]` 行；`assemble_flow.py` 印出 `RESULT`、`assemble_report.json` 沒有未處理的 WARN、講話鏡響度（`dialogue_lufs`）在 −16 ± 1 LUFS（整支沒有台詞才看 `lufs`；交的是配樂版就看配樂版的 `lufs`，−15～−13）；有台詞時 `verify_voice_delivery.py` 是 `RESULT PASS`；`film_check.py status cut` 印 `deliver=yes`；三個人工關卡與成片都有使用者確認；上 YouTube 時上架包 `check_pack.py` 通過；片尾有 AI 生成標示。
+- 一支片：`TOOL_EVALUATION.md` 通過驗證且 `paid-google-flow` 是 `selected`；`plan` 是 `errors=0`；每鏡 `collect` 都有 `[ok]` 行；`assemble_flow.py` 印出 `RESULT`、`assemble_report.json` 沒有未處理的 WARN、講話鏡響度（`dialogue_lufs`）在 −16 ± 1 LUFS（整支沒有台詞才看 `lufs`；交的是配樂版就看配樂版的 `lufs`，−15～−13）；有台詞時 `verify_voice_delivery.py` 是 `RESULT PASS`；`film_check.py status cut` 印 `deliver=yes`，`file=` 就是交出去的檔；三個人工關卡與成片都有使用者確認；上 YouTube 時上架包 `check_pack.py` 通過；片尾有 AI 生成標示。
 - 回報寫清楚：每鏡用的模式與模型、實際扣的點數、重抽次數、聲音驗證的 STT 引擎、成片與上架包的完整路徑。
 - 維護回歸：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "{{SYNC_ROOT}}/skills/google-flow-video/tests"`（離線，用 ffmpeg 合成的假片，不連網、不開瀏覽器）。
 
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都用同一支 `flow_setup.py`、`flow_stage.py`、`assemble_flow.py`、`film_check.py`，同一份 `shots.json` 與 `TOOL_EVALUATION.md`；瀏覽器操作一律是 Flow 專用的 Chrome 視窗（`flow_setup.py chrome` 開），經 chrome-devtools MCP（`list_pages`、`new_page`、`take_snapshot`、`click`、`fill`、`upload_file`、`press_key`、`list_network_requests`）。
-- Codex adapter：MCP 名稱沿用既有的 `chrome_devtools` 或新註冊的 `chrome-devtools`（`install --fix-connect` 把連線改好）。Codex 另有自己的瀏覽器工具，呼叫時要指名這個 MCP，否則它可能去用別的瀏覽器（2026-12-07 實測）。sandbox 要能連 `127.0.0.1:9334`、寫片資料夾、專用視窗的下載資料夾（`chrome` 印的 `downloads=`；`collect` 會把檔案搬走）與系統暫存資料夾。等生成時隔 30–45 秒看一次畫面，不寫忙等迴圈。
+- Codex adapter：MCP 名稱沿用既有的 `chrome_devtools` 或新註冊的 `chrome-devtools`（`install --fix-connect` 把連線改好）。Codex 另有自己的瀏覽器工具，呼叫時要指名這個 MCP，否則它可能去用別的瀏覽器（2026-12-07 實測）。sandbox 要能連 `127.0.0.1:9334`、寫片資料夾、專用視窗的下載資料夾（`chrome` 印的 `downloads=`；`collect` 會把檔案搬走）、系統暫存資料夾與 `GOOGLE_FLOW_VIDEO_HOME/locks`（和其他 Agent 互相避開用的鎖；不能寫時只靠暫存資料夾的鎖）。等生成時隔 30–45 秒看一次畫面，不寫忙等迴圈。
 - Claude adapter：用 chrome-devtools MCP（`claude mcp add --scope user`，由 `install` 處理）。chrome-devtools MCP 不能用時才改用 Claude in Chrome：它操作的是使用者平常的 Chrome，違背專用視窗的用意，所以要先講清楚並得到使用者同意，只動 Flow 分頁；上傳用它的檔案上傳工具。等待：隔 30–45 秒再 `take_snapshot`，中間不在前景跑 `sleep`（Claude Code 會擋），要等更久用背景指令或 Monitor。
 - AntiGravity adapter：MCP 寫在 `{{GEMINI_CONFIG}}/mcp_config.json`（`install` 處理），改完到 Settings 的 Customizations，在已安裝的 MCP 清單按 Refresh。無人值守的 `agy -p` 不能回答 MCP 權限詢問，Flow 操作只在互動模式做。互動模式的自動執行設定是 EAGER 時，chrome-devtools 的呼叫不會跳允許，直接執行（2026-12-12 實測）。AntiGravity 的終端機會設 `HTTP_PROXY`；`flow_setup.py` 0.2.2 起連本機偵錯埠不走代理，自己用 `curl` 檢查時要加 `--noproxy '*'`。
 - Fallback：Agent 沒有可用的瀏覽器工具時，使用者照 `flow_stage.py plan` 印的逐鏡設定自己在 Flow 操作、下載，Agent 只負責 `collect`、組裝與自審。
@@ -1368,12 +1368,28 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 | 某一鏡聲音比畫面短（Flow 偶爾會），接片後後面每一鏡的聲音都提早，程式還不報錯 | 每鏡以畫面長度為準：聲音起點歸零（`aresample` 的 `first_pts=0`）、太短用 `apad` 補、太長截掉；報告用實際封包長度比對成片聲音與畫面 | 本技能（獨立稽核實測；上游組裝腳本一樣有這個問題） |
 | 一鏡寫多人台詞陣列，字幕與 `.srt` 變成程式碼字串 | `plan` 判錯誤、組裝拒絕；一鏡一人說話 | 本技能（獨立稽核實測） |
 | 直式片混進橫式的鏡會默默補黑邊 | 組裝報告列出比例不同的鏡 | 本技能（獨立稽核實測） |
-| 上游自審清單的 `stutter.py check <資料夾>`、`blurcheck.py --clips <資料夾>` 照寫會失敗 | 逐檔給 `work/*/flow_raw.mp4` | 上游寫錯（讀上游 `tools/stutter.py`、`blurcheck.py`） |
+| 上游自審清單的 `stutter.py check <資料夾>`、`blurcheck.py --clips <資料夾>` 照寫會失敗 | 不用它們：`film_check.py` 已經量抖與糊；真的要跑就逐檔給 `work/*/flow_raw.mp4` | 上游寫錯（讀上游 `tools/stutter.py`、`blurcheck.py`） |
+| 量測和簽核的是組好的成片，交出去的卻是另外配樂的檔 | `film_check.py film cut --deliver <那個檔>`：量、簽、核對都是它 | 本技能（2026-12-28） |
+| 重抽一鏡、重組之後，忘了重做配樂版，把舊的那個檔交出去 | `--deliver` 會逐鏡和組好的成片比畫面，也看哪個檔比較早做；不一樣就 WARN 是哪幾鏡。重抽後構圖幾乎一樣的鏡可能比不出來，所以重組後一律重做 | 本技能（2026-12-28 驗收找到） |
+| 兩個 Agent 的暫存資料夾不同，互相看不到對方正在寫同一個資料夾 | 同時拿兩把鎖：`GOOGLE_FLOW_VIDEO_HOME/locks`（這台電腦共用）和系統暫存資料夾，不能寫的那一把就略過。兩個程式只要有一處相同就擋得住；沙盒不能寫 `locks`、暫存資料夾又不同時才擋不住，所以沙盒最好也能寫 `locks` | 本技能（2026-12-28 驗收找到） |
 | `gate` 印的建議列原樣貼上就能過驗證 | 理由欄改成 `<…>` 空格，沒改寫就會被擋 | 本技能（獨立稽核實測） |
 | 直式字幕放太低，被 Reels／Shorts 下方的說明文字與按鈕蓋住 | 直式預設離底部 20%，`--sub-bottom` 可調 | 本技能（保留題測試） |
 | 上架包自查 `check_pack.py` 只認 YouTube（橫式封面、一定要 srt），IG 直式片照做會卡住 | 上 YouTube 才跑它；`assemble_flow.py` 會輸出 `.srt` | 本技能（保留題測試） |
 | 每鏡都寫 `no new people appear`，角色中途入鏡時互相衝突 | 改寫成 `no people other than @角色` | 本技能（保留題測試） |
 | 上游片尾範本與印章圖是 CC BY-NC 素材 | 營利片不用 | 本技能（讀上游 `LICENSE-docs.md`） |
+
+## 量測門檻
+
+`film_check.py` 的提醒都只是「去看那幾秒」，不擋。門檻用 244 支真實影片（94 支 AI 單鏡、99 支後製片、51 支其他）當正常分布，再把其中 36 支故意弄壞來定（2026-12-28）。
+
+| 量什麼 | 怎麼判 | 真實影片 | 弄壞的抓到多少 | 抓不到 |
+| :-- | :-- | :-- | :-- | :-- |
+| 來回抖 | 畫面分 144 塊；一塊每格都在變，2–6 格後卻回到原樣，8 塊以上就提醒 | 2／244 支（都是畫面上有重複動的圖案） | 整個畫面抖 1、2、3 px：36／36；每 3、4、6 格一輪：35–36／36；只有中間的人抖 2 px：24／36，3 px：27／36 | 衣服或背景沒有紋路的地方、每次抖的方向都不一樣的、前後兩格順序對調的 |
+| 糊掉 | 細節除以邊緣強度；動的地方低於 0.15，或整個畫面低於 0.145，持續半秒 | 1／244 支 | 動的地方糊 6 px：33／36，3 px：24／36；整個畫面糊 8 px：36／36，4 px：31／36，2 px：21／36；只糊 1 秒也差不多 | 只糊一點、只糊一隻手 |
+| 聲音斷掉 | 鏡頭中間 0.08 秒以上，或頭尾 1 秒以上，連底噪都沒有（−70 dB 以下） | 有聲音的 96 支裡 7 支：5 支是剪好的片，2 支 AI 單鏡最後 1.2 秒真的沒聲音 | 測試檔 0.2 秒起都抓到 | 變小聲但沒有斷的 |
+| 整支偏色 | 每一鏡連最接近灰的一成顏色都偏同一邊；偏黃、偏紅的門檻比較鬆，因為真實片本來就會偏暖 | 0／244 支、真實的同片鏡組 0／5 | 偏很多（色度差 30）大多抓得到，偏一些（20）約一半 | 淡淡的偏色、本來就很多顏色的畫面 |
+| HEVC（H.265）壞幾個位元組 | 再用顯示晶片解一次，兩邊每一格都要一樣 | 完好的檔（含剪過、接過的）全部一樣 | 18／18，包括只錯 1 個位元 | 沒有硬體解碼的電腦：不會提醒，只能看總表 |
+| 要交的檔是不是用這一版做的 | 每鏡抽 7 格，切成 32 塊逐塊比，相同的不到 55% 就提醒；檔案比成片早做也提醒 | 上字幕、標題、標誌、調色、重新壓縮後最低 60%（太重的暗角會誤報） | 同一部片的其他鏡 1078／1081 對低於 50% | 構圖幾乎一樣的重抽 |
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_REFERENCES_PITFALLS_MD_5871A3759E
 
 # google-flow-video/references/production-flow.md
@@ -1459,10 +1475,10 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 `assemble_flow.py` 已產出 1fps 審查總表與 `assemble_report.json`（每鏡響度、增益、字幕行數、講話鏡響度 `dialogue_lufs`、全片響度與峰值）。有台詞的片以講話鏡 −16 LUFS 為準，全片平均會被環境音鏡拉低，是正常的。再做：
 
 1. 逐格看 `review_1fps*.jpg`；聲音由第 3 項的驗證與使用者的成片關卡把關（Agent 聽不到）。
-2. `film_check.py film cut` 結束碼要是 0。它不量的：手指、臉、動作糊掉、口型、錯字、身體前後來回抖、整支一致的偏色、鏡頭裡不到 2 秒的無聲，要靠看圖、看片與聽。刻意的閃光用 `--flash-ok <秒>`，超過 1 秒的黑畫面用 `--max-black <秒>` 並說明。紀錄有校驗碼，手改會被看出來，但擋不了刻意偽造：它防的是漏看和拿錯檔，不是防作假。
+2. `film_check.py film cut` 結束碼要是 0。它不量的：手指、臉、口型、錯字、念錯；抖、糊、斷音、偏色只量得到比較明顯的（門檻見 [pitfalls.md](pitfalls.md)〈量測門檻〉），其餘要靠看圖、看片與聽。要交的是另外配樂或上字幕的檔，加 `--deliver <那個檔>`。刻意的閃光用 `--flash-ok <秒>`，超過 1 秒的黑畫面用 `--max-black <秒>` 並說明。紀錄有校驗碼，手改會被看出來，但擋不了刻意偽造：它防的是漏看和拿錯檔，不是防作假。
 3. 有台詞：`voice-reply`〈Verify Before Delivery〉第 3–4 項（響度只看 `dialogue_lufs`，不加 `--loudness`：它量的是全片平均，有環境音鏡就會誤判），例如
    `python-tools-python {{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py --media cut/<片名>_1080p.mp4 --script <台詞稿.txt> --engine flow --allow-cloud`。
-4. 動作大的鏡懷疑糊掉或在抖時，再用上游的兩支量（選用，要 numpy 與 OpenCV，用 `python-tools-python` 跑）：`<up>/tools/blurcheck.py work/*/flow_raw.mp4`（動作糊邊）、`<up>/tools/stutter.py check work/*/flow_raw.mp4`（看它的 `SHAKE`，來回抖）。兩支都要逐檔給影片，門檻是為 H3 訂的，只當參考。首幀可用 `split_frame_check.py <首幀資料夾>` 找分割畫面。上游的 `preflight.py`、`framecheck.py`、`flashcheck.py` 不用再跑，上面兩項已經涵蓋。
+4. 首幀可用 `split_frame_check.py <首幀資料夾>` 找分割畫面。上游的 `preflight.py`、`framecheck.py`、`flashcheck.py`、`stutter.py check`、`blurcheck.py` 不用再跑，上面兩項已經涵蓋（後兩支的門檻是為 H3 訂的，還要另外裝 OpenCV）。
 5. 退件清單，逐格人工看：多手多腳或手指變形；路人突然出現或消失；主角換臉、換衣服或髮型；牆面、衣服、黑板出現亂碼字；台詞被切掉、念錯、口音跑掉或雜音太大；鏡頭自己跳切；字幕錯字或擋到重點；剪接點明暗跳動、動作不連貫。
 
 不合格就回 Flow 重抽那一鏡（點數再問一次），用成片時間碼加鏡號回報；合格的鏡不重拍，也不靠硬剪藏穿幫。
@@ -1565,7 +1581,7 @@ def run(command: list[str], cwd: Path | None = None) -> subprocess.CompletedProc
 
 def probe(path: Path) -> dict:
     res = run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format",
-               "-show_entries", "stream=codec_type,width,height,sample_aspect_ratio,r_frame_rate,duration,color_space,color_primaries:"
+               "-show_entries", "stream=codec_type,codec_name,pix_fmt,nb_frames,width,height,sample_aspect_ratio,r_frame_rate,duration,color_space,color_primaries:"
                "stream_side_data=rotation", str(path)])
     return json.loads(res.stdout or "{}")
 
@@ -1584,6 +1600,15 @@ def stream_seconds(path: Path) -> tuple[float, float]:
     picture, sound = shown_packets(path, "v:0"), shown_packets(path, "a:0")
     timed = [(at, at + long) for at, long in picture if at is not None]
     return max(b for _, b in timed) - min(a for a, _ in timed) if timed else sum(d for _, d in picture), sum(d for _, d in sound)
+
+
+@functools.lru_cache(maxsize=None)
+def every_frame() -> list[str]:
+    """The option that writes each frame once, whatever its time says. ffmpeg before 5.1 has it under its old name."""
+    with contextlib.suppress(AssembleError):
+        if "fps_mode" in run(["ffmpeg", "-hide_banner", "-h", "long"]).stdout:
+            return ["-fps_mode", "passthrough"]
+    return ["-vsync", "0"]
 
 
 def shown_packets(path: Path, selector: str) -> list[tuple[float | None, float]]:
@@ -1606,8 +1631,9 @@ def picture_header(path: Path) -> float:
 
 def missing_frames(path: Path, fps: float) -> int:
     """Frames the header promises and the file no longer holds. A clip trimmed in QuickTime also holds fewer than its
-    header counts, but it runs as long as it says."""
-    late = picture_header(path) - stream_seconds(path)[0]
+    header counts, but it runs as long as it says. Lengths are added up: with B-frames the frames lost at the end of the
+    file are not the last ones shown, so the span from first to last says too little."""
+    late = picture_header(path) - sum(long for _, long in shown_packets(path, "v:0"))
     told = next((int(t["nb_frames"]) for t in probe(path).get("streams", [])
                  if t.get("codec_type") == "video" and str(t.get("nb_frames")).isdigit()), 0)
     if late * fps <= LOST_FRAMES + 0.5 or not told and late < LOST_SECONDS:
@@ -1665,7 +1691,7 @@ def sweep_scratch() -> None:
     """Once per run: clear folders and lock files that earlier runs of these scripts left in the temporary folder. Only our
     own names, only ours by owner, untouched for a day, and with nobody holding the lock."""
     old = time.time() - STALE_SECONDS
-    for path in Path(tempfile.gettempdir()).glob("f*"):
+    for path in [p for place in lock_folders() for p in place.glob("f*")]:
         folder = bool(SCRATCH.fullmatch(path.name))
         if not folder and not re.fullmatch(r"flow-[0-9a-f]{20}\.lock", path.name) or path.is_symlink():
             continue
@@ -1676,19 +1702,91 @@ def sweep_scratch() -> None:
             lock = path / ".busy" if folder else path
             if lock.is_file():
                 with lock.open("r+b") as handle:
-                    if not try_lock(handle):
+                    if not try_lock(handle) or not same_file(handle, lock):           # in use, or another run has just made a new one
+                        continue
+                    if not folder and os.name != "nt":
+                        path.unlink()              # while we hold it
                         continue
             shutil.rmtree(path) if folder else path.unlink()
 
 
+def same_file(handle, path: Path) -> bool:
+    """Is the open file still the one that has this name?"""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.fstat(handle.fileno()), path.stat())
+    return False
+
+
+def data_folder() -> Path:
+    """Where these scripts keep what belongs to this computer; flow_setup.py uses the same place."""
+    given, shared = os.environ.get("GOOGLE_FLOW_VIDEO_HOME"), os.environ.get("AGENT_DATA_HOME")
+    if given:
+        return Path(given).expanduser()
+    if shared:
+        return Path(shared).expanduser() / "google-flow-video"
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "agent-tools" / "google-flow-video"
+    return Path.home() / ".local" / "share" / "agent-tools" / "google-flow-video"
+
+
+def lock_folders() -> list[Path]:
+    """Where a lock is taken, always in this order: the one place all agents on this computer share, and the temporary folder.
+    One place is not enough: a sandbox may keep us out of the first, and two agents may have different temporary folders.
+    With both, two runs meet as long as they have one of the two in common."""
+    places = []
+    with contextlib.suppress(OSError):
+        shared = data_folder() / "locks"
+        shared.mkdir(parents=True, exist_ok=True)
+        places.append(shared)
+    return list(dict.fromkeys([*places, Path(tempfile.gettempdir())]))
+
+
+def take_lock(path: Path):
+    """The open, locked file, or None when another run has it. OSError when it cannot be opened for writing."""
+    while True:
+        handle = path.open("a+b")
+        if not try_lock(handle):
+            handle.close()
+            return None
+        if same_file(handle, path):
+            return handle
+        handle.close()                     # the run before took this very file away between our opening and locking it
+
+
+def drop_lock(path: Path, handle) -> None:
+    """The work is done: an empty file that cannot be taken away is no reason to call it failed. It is swept up a day later."""
+    with contextlib.suppress(OSError):
+        if os.name != "nt":                # while it is still ours; Windows does not delete an open file
+            path.unlink(missing_ok=True)
+    handle.close()
+    with contextlib.suppress(OSError):
+        if os.name == "nt":
+            path.unlink(missing_ok=True)
+
+
 @contextlib.contextmanager
 def only_one(folder: Path):
-    """Keep two runs from writing into one folder. The system drops the lock when a run ends, however it ends."""
+    """Keep two runs from writing into one folder. The system drops the locks when a run ends, however it ends; the empty
+    files are taken away as well."""
     name = hashlib.sha256(str(Path(folder).resolve()).encode("utf-8")).hexdigest()[:20]
-    with (Path(tempfile.gettempdir()) / f"flow-{name}.lock").open("a+b") as handle:
-        if not try_lock(handle):
-            raise AssembleError(f"另一個程式正在寫 {folder}；等它做完再跑一次")
+    held, problem = [], None
+    try:
+        for place in lock_folders():
+            path = place / f"flow-{name}.lock"
+            try:
+                handle = take_lock(path)
+            except OSError as closed:      # we may not write there; the other place has to do
+                problem = closed
+                continue
+            if handle is None:
+                raise AssembleError(f"另一個程式正在寫 {folder}；等它做完再跑一次")
+            held.append((path, handle))
+        if not held:
+            raise problem
         yield
+    finally:
+        for path, handle in reversed(held):
+            drop_lock(path, handle)
 
 
 def dialogue_text(shot: dict) -> str:
@@ -2068,7 +2166,7 @@ def build_shot(idx: int, shot: dict, args, size: tuple[int, int], tmp: Path, fon
                       ";[say][bed]amix=inputs=2:duration=longest:normalize=0[a]")
         else:
             graph += ";[say]anull[a]"
-        made = run(["ffmpeg", "-y", "-hide_banner", *ONE_GRAPH, *seek, "-i", str(raw), "-i", str(voice), "-filter_complex", graph,
+        made = encode(sid, raw, ["ffmpeg", "-y", "-hide_banner", *ONE_GRAPH, *seek, "-i", str(raw), "-i", str(voice), "-filter_complex", graph,
              "-map", "[v]", "-map", "[a]", *common_v, *common_a, *cut], cwd=tmp)
     elif keep_clip_sound and has_audio(raw):
         lufs, _tp = measure_lufs(raw, begin, secs)       # only the stretch that is kept
@@ -2092,18 +2190,33 @@ def build_shot(idx: int, shot: dict, args, size: tuple[int, int], tmp: Path, fon
             af = f"{to_stereo},volume={gain:.2f}dB,{fill}"
             info["gain_db"] = round(gain, 2)
             info["target_lufs"] = target
-        made = run(["ffmpeg", "-y", "-hide_banner", *ONE_GRAPH, *seek, "-i", str(raw), "-map", "0:v:0", "-map", "0:a:0",
+        made = encode(sid, raw, ["ffmpeg", "-y", "-hide_banner", *ONE_GRAPH, *seek, "-i", str(raw), "-map", "0:v:0", "-map", "0:a:0",
              "-vf", ",".join(vf), "-af", af, *common_v, *common_a, *cut], cwd=tmp)
     else:
         info["audio"] = "none (silence added)"
         if line and str(shot.get("audio_mode") or "").strip().lower() != "silent":
             raise AssembleError(mute)
-        made = run(["ffmpeg", "-y", "-hide_banner", *ONE_GRAPH, *seek, "-i", str(raw), "-f", "lavfi",
+        made = encode(sid, raw, ["ffmpeg", "-y", "-hide_banner", *ONE_GRAPH, *seek, "-i", str(raw), "-f", "lavfi",
              "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v:0", "-map", "1:a:0", "-vf", ",".join(vf),
              "-af", f"atrim=end={secs:.6f}", *common_v, *common_a, *cut], cwd=tmp)
     if DAMAGED.search(made.stderr):                # collect would have refused it; somebody put this file here by hand
         notes.append("原檔解碼有錯誤，畫面可能花掉；重新下載，用 flow_stage.py collect 收進來")
     return seg, info
+
+
+def encode(sid: str, raw: Path, command: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    """Run ffmpeg for one shot; when it fails, say what is wrong with the clip instead of only that it failed."""
+    try:
+        return run(command, cwd=cwd)
+    except AssembleError as failed:
+        sizes = []
+        with contextlib.suppress(AssembleError):
+            told = run(["ffprobe", "-v", "error", "-of", "csv=p=0", "-show_entries", "frame=width,height", "-select_streams", "v:0", str(raw)]).stdout
+            sizes = list(dict.fromkeys(line.strip(",").replace(",", "x") for line in told.split()))
+        if len(sizes) > 1:
+            raise AssembleError(f"{sid}：原檔的畫面中途換了尺寸（{' → '.join(sizes[:4])}），轉不出來；多半是把不同的片段直接接在一起。"
+                                "先用 ffmpeg 重新轉成同一個尺寸，再收一次") from failed
+        raise AssembleError(f"{sid}：{failed}") from failed
 
 
 def srt_time(sec: float) -> str:
@@ -2441,23 +2554,26 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/film_check.py" <<'AGENT_LA
 
 子指令：
   clip <影片> [--sheet 圖檔]     解一遍整支鏡頭：檔案有沒有壞、畫面有沒有少一截；再提醒幾件事：固定每幾格停一格、動作中間
-                                卡住、整個畫面突然變亮或變暗、自己跳切、中間插了幾格別的畫面。`flow_stage.py collect`
-                                會自動跑這一項
-  film <cut 資料夾> [--flash-ok 秒,…] [--max-black 秒] [--no-render-check 原因]
+                                卡住、來回抖、糊掉、整個畫面突然變亮或變暗、自己跳切、中間插了幾格別的畫面、聲音斷掉、
+                                整支偏色。HEVC 檔另外用第二個解碼器對照。`flow_stage.py collect` 會自動跑這一項
+  film <cut 資料夾> [--deliver 檔] [--flash-ok 秒,…] [--max-black 秒] [--no-render-check 原因]
                                 量成片：先核對成片、字幕檔、分鏡與各鏡原檔都還是組片時那一份；再跑 `code-animation-video`
                                 的 check_render.py（解碼、尺寸、幀率、缺畫格、閃黑閃白、長黑畫面、整支沒聲音、聲音畫面
-                                提早停），逐鏡看上面幾件事，連同組片的 WARN 寫進 film_check.json。有錯以 1 結束，不能交片
+                                提早停），逐鏡看上面幾件事，連同組片的 WARN 寫進 film_check.json。有錯以 1 結束，不能交片。
+                                要交的不是組好的那個檔（另外配樂、另外上字幕）就用 --deliver 指給它：量的、簽的都是那個檔
   sign <cut 資料夾> --by 誰 --result pass|reject --note "看了什麼"
-                                記下使用者看完成片的結論。綁這一版（成片、小尺寸版、字幕檔、分鏡、原檔），任何一個換過就
-                                失效；Agent 不替使用者簽。紀錄有校驗碼，手改會被看出來；刻意重算校驗碼偽造的擋不了
+                                記下使用者看完成片的結論。綁這一版（成片、小尺寸版、字幕檔、分鏡、原檔，和 --deliver 的
+                                檔），任何一個換過就失效；Agent 不替使用者簽。紀錄有校驗碼，手改會被看出來；刻意重算校驗碼偽造的擋不了
   status <cut 資料夾>            這一版量過、沒有錯、使用者也簽了通過，才以 0 結束；交付前跑
 
-提醒（WARN）是量出來的可疑處，不代表一定有問題，要看那幾秒。量不到、要人看或聽的：手指、臉、動作糊掉、口型、錯字、
-身體前後抖、整支片一致的偏色、鏡頭裡有一段沒聲音（2 秒以上 check_render.py 會提醒）、念錯。
+提醒（WARN）是量出來的可疑處，不代表一定有問題，要看那幾秒。抖、糊、斷音、偏色的門檻是用 244 支真實影片定的（見
+references/pitfalls.md〈量測門檻〉）：很輕微的量不到。完全量不到、要人看或聽的：手指、臉、口型、錯字、念錯。
 結束代碼：0 通過，1 不通過或還沒完成，2 用法錯
 """
 from __future__ import annotations
 from pathlib import Path
+from array import array
+from operator import add, mul, sub
 import argparse, contextlib, hashlib, json, math, os, re, statistics, subprocess, sys, time
 
 HERE = Path(__file__).resolve().parent
@@ -2478,6 +2594,21 @@ STRAY_FRAMES = 3          # two of those this close are a few wrong frames, not 
 CAST_STEP, CAST_RATIO = 20.0, 1.5   # a shot this far in tint from both neighbours, and further than they are from each other
 BLACK, BLACK_MEAN = 38.0, 30.0      # nine tenths of the picture no brighter than this (16 is black), and hardly any light at
 BLACK_SECONDS = 1.0                 # all: a subtitle on black stays under it, a small lamp in a dark room does not
+# The picture is also measured in 144 regions of 40x40 px at 640x360 (upright 360x640, square 480x480): how far each is from
+# 1-6 frames later, its fine detail and its edges. Limits set on 244 real clips and on the same clips damaged on purpose.
+KINDS, REGIONS, UNIT = 8, 144, 256          # maps per frame; a mean of 1 (8-bit) is stored as 256
+SHAKE_MOVES, SHAKE_BACK, SHAKE_REGIONS = 0.5, 0.5, 8       # it changes from frame to frame, yet 2-6 frames later it is back
+MOVES, EDGES, SOFT_REGIONS = 4.0, 3.0, 6    # regions that move and have edges in them, and how many it takes
+SOFT_MOVING, SOFT_WHOLE = 0.15, 0.145       # fine detail per edge; the lowest 1% of real clips and the lowest one
+SOUND_STEP, NO_SOUND = 0.02, -70.0          # seconds; dB: nothing is left there, not even the noise of the room
+HOLE, EDGE_HOLE = 0.08, 1.0                 # seconds without any sound inside a shot, at its start or end
+CAST_COOL, CAST_WARM, CAST_WARM_ONE = 5.0, 8.0, 14.0       # even the most neutral tenth of the colours is this far from grey
+SAME_SOUND = 22.0                           # dB: what is left when one sound is taken from the other is only the re-encoding
+MUSIC_LUFS = (-15.0, -13.0)
+THUMB, TILE = (64, 36), (8, 9)              # small grey pictures, compared in 8 x 4 tiles, so a logo costs only the tiles it covers
+TILE_FLAT, TILE_SAME, SHOT_SAME = 2.0, 0.9, 0.55           # below this spread a tile says nothing; the same tile; share of tiles in a shot
+FEW = 3                                     # this many lines of one kind for a shot; more become one line
+SAID_PER_SHOT = ("held frames:", "sudden light:")          # check_render.py says these once for the film, this script for every shot
 HARMLESS = ("mmco: unref short failure", "co located pocs unavailable", "referenced qt chapter track not found",
             "timescale not set")          # said about good files too: not worth passing on
 
@@ -2490,7 +2621,8 @@ class CheckError(Exception):
 
 def motion(path: Path) -> dict:
     """Decode the whole picture once: {levels (mean Y, U, V per frame), tops (luma that nine tenths of the frame stay under), steps (mean Y, U, V
-    change to the next frame), far (mean luma change over every 4 frames), times, bad (what the decoder said), exit}.
+    change to the next frame), far (mean luma change over every 4 frames), tints (10% and 90% of U and V, from grey), maps (see
+    region_maps), times, bad (what the decoder said), exit}.
     exit is not 0 when the decoder itself gave up on a frame. What it says is only passed on: intact clips that were cut or
     joined without re-encoding make it talk as well."""
     strict = decode(path, ["-xerror"])            # stops at the first damaged frame ...
@@ -2503,13 +2635,15 @@ def motion(path: Path) -> dict:
 
 
 def decode(path: Path, options: list[str]) -> dict:
-    graph = ("[0:v:0]scale=160:90:flags=area,format=yuv420p,split=3[one][two][four];"
+    graph = (f"[0:v:0]split[small][large];{region_maps(path)};"
+             "[small]scale=160:90:flags=area,format=yuv420p,split=3[one][two][four];"
              "[two]tblend=all_mode=difference,signalstats,metadata=print:file=step.txt,nullsink;"
              "[four]framestep=4,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=far.txt,nullsink;"
              "[one]signalstats,metadata=print:file=level.txt,settb=1,setpts=N[out]")       # joined clips may repeat a time
     with AF.scratch("film_check_") as tmp:
         done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "repeat+error", *options, *AF.ONE_GRAPH, "-i", str(Path(path).resolve()), "-filter_complex",
-                               graph, "-map", "[out]", "-f", "null", "-"], cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                               graph, "-map", "[out]", "-f", "null", "-", "-map", "[maps]", *AF.every_frame(), "-f", "rawvideo",
+                               "-pix_fmt", "gray16le", "maps.raw"], cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
                               encoding="utf-8", errors="replace")
 
         def read(name: str) -> str:
@@ -2517,11 +2651,32 @@ def decode(path: Path, options: list[str]) -> dict:
             return made.read_text(encoding="utf-8", errors="replace") if made.is_file() else ""
 
         rows, stepped, far = read("level.txt"), read("step.txt"), read("far.txt")
+        maps, packed = array("H"), (tmp / "maps.raw").read_bytes() if (tmp / "maps.raw").is_file() else b""
+    maps.frombytes(packed[:len(packed) // 2 * 2])
+    if sys.byteorder == "big":
+        maps.byteswap()
     levels = planes(rows)
     bad = [line.strip() for line in done.stderr.splitlines() if line.strip() and not any(h in line.lower() for h in HARMLESS)]
     return {"times": [float(x) for x in re.findall(r"pts_time:(-?[\d.]+)", rows)], "levels": levels, "steps": planes(stepped),
-            "tops": [float(x) for x in re.findall(r"\.YHIGH=([\d.]+)", rows)],
+            "tops": [float(x) for x in re.findall(r"\.YHIGH=([\d.]+)", rows)], "maps": maps,
+            "tints": list(zip(*([float(x) - 128 for x in re.findall(rf"\.{k}=([\d.]+)", rows)] for k in ("ULOW", "UHIGH", "VLOW", "VHIGH")))),
             "far": [float(x) for x in re.findall(r"YAVG=([\d.]+)", far)], "bad": bad, "exit": done.returncode}
+
+
+def region_maps(path: Path) -> str:
+    """The part of the filter graph that writes, for every frame, KINDS small pictures of REGIONS points each: the mean
+    change to 1, 2 ... 6 frames later, the mean fine detail (Laplacian) and the mean edge strength (Sobel)."""
+    w, h = AF.picture_size(path)
+    wide = w / h if h else 1.7
+    w, h = (640, 360) if wide > 1.2 else (360, 640) if wide < 1 / 1.2 else (480, 480)
+    gaps = range(1, KINDS - 1)
+    parts = [f"[large]scale={w}:{h}:flags=area,format=gray,tpad=stop={len(gaps)}:stop_mode=clone,settb=1,setpts=N,split=3[all][fine][edge]",
+             f"[all]split={2 * len(gaps)}" + "".join(f"[now{k}][in{k}]" for k in gaps)]
+    parts += [f"[in{k}]trim=start_frame={k},setpts=N[later{k}];[later{k}][now{k}]blend=all_mode=difference:shortest=1[gap{k}]" for k in gaps]
+    parts += ["[fine]convolution='0 1 0 1 -4 1 0 1 0':0rdiv=1:0bias=128,lut=c0='abs(val-128)'[detail]", "[edge]sobel[edges]",
+              "".join(f"[gap{k}]" for k in gaps) + f"[detail][edges]vstack=inputs={KINDS}:shortest=1,"
+              f"scale={w // 40}:{h // 40 * KINDS}:flags=area,format=gray16le[maps]"]             # shrunk once, together: half the time
+    return ";".join(parts)
 
 
 def planes(text: str) -> list[tuple[float, float, float]]:
@@ -2609,6 +2764,60 @@ def other_pictures(steps: list[float]) -> list[tuple[int, int]]:
     return found
 
 
+def shaking(maps: array, first: int, last: int, fps: float) -> list[tuple[int, int]]:
+    """[(first frame, last frame)]: part of the picture goes back and forth. Motion gets further away with every frame;
+    a shake of a few pixels changes a region from one frame to the next and has it back 2-6 frames later."""
+    row, window, found = REGIONS * KINDS, max(16, round(0.6 * fps)), []
+    last -= KINDS - 2                                   # these compare with frames after the shot
+    if last - first < window:
+        return []
+    total = [0] * (REGIONS * (KINDS - 2))
+    for t in range(first, last):
+        total = list(map(add, total, maps[t * row:t * row + len(total)]))
+        old = t - window
+        if old >= first:
+            total = list(map(sub, total, maps[old * row:old * row + len(total)]))
+        if t - first + 1 < window or (t - first + 1 - window) % 4:
+            continue
+        back = map(min, *(total[k * REGIONS:(k + 1) * REGIONS] for k in range(1, KINDS - 2)))
+        if sum(a >= SHAKE_MOVES * UNIT * window and b < SHAKE_BACK * a for a, b in zip(total, back)) >= SHAKE_REGIONS:
+            at = t - window + 1
+            if found and at <= found[-1][1]:
+                found[-1] = (found[-1][0], t + 1)
+            else:
+                found.append((at, t + 1))
+    return found
+
+
+def soft(maps: array, first: int, last: int, fps: float) -> tuple[int, str] | None:
+    """(frame, what) where the picture is at its softest for half a second, when it is softer than real clips get. Fine
+    detail is set against the edges that are there, so a plain wall is not called blurred."""
+    row, window, series = REGIONS * KINDS, max(12, round(fps / 2)), ([], [])
+    for t in range(first, last - (KINDS - 2)):
+        part = maps[t * row:(t + 1) * row]
+        detail, edges = part[-2 * REGIONS:-REGIONS], part[-REGIONS:]
+        moves = maps[(t - 2) * row + REGIONS:(t - 2) * row + 2 * REGIONS] if t - 2 >= first else []
+        pick = [(d, e) for m, d, e in zip(moves, detail, edges) if m >= MOVES * UNIT and e >= EDGES * UNIT]
+        series[0].append(sum(d for d, _ in pick) / sum(e for _, e in pick) if len(pick) >= SOFT_REGIONS else None)
+        series[1].append(sum(detail) / sum(edges) if sum(edges) >= UNIT * REGIONS else None)
+    for values, limit, what in zip(series, (SOFT_MOVING, SOFT_WHOLE), ("動的地方", "整個畫面")):
+        lows = []
+        for at in range(0, len(values) - window + 1, 3):
+            told = [v for v in values[at:at + window] if v is not None]
+            if len(told) >= 0.8 * window:
+                lows.append((statistics.median(told), at))
+        if lows and min(lows)[0] < limit:
+            return min(lows)[1], f"{what}很糊（清晰度 {min(lows)[0]:.2f}，真實影片很少低於 {limit:g}），看手、臉和身體邊緣"
+    return None
+
+
+def few(notes: list[tuple[float, str]], what: str) -> list[tuple[float, str]]:
+    """The notes as they are, or one line for all of them when there are more than anybody reads."""
+    if len(notes) <= FEW:
+        return notes
+    return [(notes[0][0], f"起{what}，共 {len(notes)} 次：第 {'、'.join(f'{at:.1f}' for at, _ in notes[:4])} … 秒")]
+
+
 def look_at(seen: dict, first: int, last: int, fps: float) -> list[tuple[float, str]]:
     """[(second, what to look at)] of one shot, frames first..last of what motion() read."""
     luma, steps = [y for y, _, _ in seen["levels"][first:last]], seen["steps"][first:max(first, last - 1)]
@@ -2617,10 +2826,82 @@ def look_at(seen: dict, first: int, last: int, fps: float) -> list[tuple[float, 
     notes = [(a / fps, f"到 {b / fps:.1f} 秒，每 {n} 格就停一格，動起來會一頓一頓") for a, b, n in held_beats(moves, fps, far, lag)]
     notes += [(a / fps, f"動作卡住 {(b - a) / fps:.1f} 秒才繼續") for a, b in stuck(moves, fps)]
     light = dict(sudden_light(luma, moves))
-    notes += [(i / fps, f"整個畫面突然變{'亮' if x > 0 else '暗'} {abs(x):.0f} 級") for i, x in light.items()]
-    notes += [(i / fps, f"插了 {n} 格別的畫面" if n else "畫面跳成另一個，像是自己切了鏡頭") for i, n in other_pictures(any_plane)
-              if i not in light]
-    return sorted(notes)
+    notes = few(notes, "動作一頓一頓或卡住")
+    notes += few([(i / fps, f"整個畫面突然變{'亮' if x > 0 else '暗'} {abs(x):.0f} 級") for i, x in light.items()], "整個畫面突然變亮或變暗")
+    notes += few([(i / fps, f"插了 {n} 格別的畫面" if n else "畫面跳成另一個，像是自己切了鏡頭") for i, n in other_pictures(any_plane)
+                  if i not in light], "畫面跳成別的")
+    notes += few([((a - first) / fps, f"到 {(b - first) / fps:.1f} 秒，畫面有一塊在來回抖") for a, b in shaking(seen["maps"], first, last, fps)], "畫面有一塊在來回抖")
+    blurred = soft(seen["maps"], first, last, fps)
+    return sorted(notes + ([(blurred[0] / fps, blurred[1])] if blurred else []))
+
+
+# ---------------------------------------------------------------- sound, tint, a second decoder
+
+def sound_levels(path: Path) -> list[float]:
+    """Loudness (RMS, dB) of every 20 ms of the first sound track, all channels together; [] without one."""
+    with AF.scratch("film_check_") as tmp:
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(Path(path).resolve()), "-map", "0:a:0?", "-af",
+                        f"aresample=16000,asetnsamples={round(16000 * SOUND_STEP)}:p=0,astats=metadata=1:reset=1:measure_perchannel=none:"
+                        "measure_overall=RMS_level,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=sound.txt", "-f", "null", "-"],
+                       cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True)
+        text = (tmp / "sound.txt").read_text(encoding="utf-8", errors="replace") if (tmp / "sound.txt").is_file() else ""
+    return [float(x) for x in re.findall(r"RMS_level=(\S+)", text)]
+
+
+def sound_holes(levels: list[float]) -> list[tuple[float, float]]:
+    """[(second, how long)] where the sound is gone altogether although the shot has sound."""
+    found, i = [], 0
+    while i < len(levels):
+        j = i
+        while j < len(levels) and not levels[j] > NO_SOUND:             # -inf and nan are silence too
+            j += 1
+        inside = i > 2 and j < len(levels) - 2                 # the first steps of a shot may still hold the end of the one before
+        if (j - i) * SOUND_STEP >= (HOLE if inside else EDGE_HOLE) - 1e-6 and j - i < len(levels):
+            found.append((i * SOUND_STEP, (j - i) * SOUND_STEP))
+        i = j + 1
+    return found
+
+
+def hole_note(holes: list[tuple[float, float]]) -> list[str]:
+    if not holes:
+        return []
+    return [f"聲音斷了 {len(holes)} 次，最長 {max(b for _, b in holes):.2f} 秒：第 {'、'.join(f'{a:.1f}' for a, _ in holes[:4])}{' …' if len(holes) > 4 else ''} 秒"]
+
+
+def tint(rows: list[tuple[float, float, float, float]]) -> tuple[float, float]:
+    """How far (blue-yellow, red-green) even the most neutral tenth of the colours is from grey, in the middle frame."""
+    away = lambda low, high: low if low > 0 else high if high < 0 else 0.0
+    return tuple(statistics.median(away(r[k], r[k + 1]) for r in rows) if rows else 0.0 for k in (0, 2))
+
+
+def cast(shots: list[tuple[float, float]]) -> str:
+    """The colour everything leans to, or "". Real films lean to warm at most, so the other ways are called out earlier."""
+    if not shots:
+        return ""
+    blue, red = (statistics.median(s[k] for s in shots) for k in (0, 1))
+    warm = CAST_WARM if len(shots) >= 3 else CAST_WARM_ONE
+    leans = [(blue / CAST_COOL, "藍"), (-red / CAST_COOL, "綠"), (-blue / warm, "黃"), (red / warm, "紅")]
+    return max(leans)[1] if max(leans)[0] >= 1 else ""
+
+
+def second_decoder(path: Path) -> float | None:
+    """The second from which the graphics chip decodes an HEVC file differently. ffmpeg's own decoder says nothing about a few
+    wrong bytes in HEVC; two decoders agree on every frame of a good file. None: no difference, or no such chip."""
+    def pictures(*option: str) -> list[str]:
+        out = subprocess.run(["ffmpeg", "-v", "error", *option, "-i", str(Path(path).resolve()), "-map", "0:v:0", *AF.every_frame(),
+                              "-pix_fmt", str(track.get("pix_fmt") or "yuv420p"), "-f", "framemd5", "-"],
+                             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace").stdout
+        return [",".join(line.split(",")[i].strip() for i in (2, 5)) for line in out.splitlines() if line.count(",") == 5 and line[0] != "#"]
+    track = next((t for t in AF.probe(path).get("streams", []) if t.get("codec_type") == "video"), {})
+    if track.get("codec_name") != "hevc":
+        return None
+    one, other = pictures(), pictures("-hwaccel", "auto")
+    if not one or not other or one == other:
+        return None
+    if len(one) == len(other) and all(a != b for a, b in zip(one, other)):
+        return None              # not one frame alike: no damage, but a layer (transparency) that only one of them draws
+    first = next((i for i, (a, b) in enumerate(zip(one, other)) if a != b), min(len(one), len(other)))
+    return AF.stream_seconds(path)[0] * first / len(one)
 
 
 def check_clip(path: Path) -> tuple[list[str], list[str]]:
@@ -2638,7 +2919,13 @@ def check_clip(path: Path) -> tuple[list[str], list[str]]:
         broken.append(f"有畫格解不開，畫面會花掉：{(seen['bad'] or ['ffmpeg 中途停下'])[0][:120]}")
     elif seen["bad"]:
         said.append(f"解碼時有 {len(seen['bad'])} 行訊息，但畫格都在；看一下有沒有花掉：{seen['bad'][0][:120]}")
-    return broken, said + [f"{at:.1f} 秒{'' if note.startswith('到') else '：'}{note}" for at, note in look_at(seen, 0, len(seen["levels"]), fps)]
+    said += [f"{at:.1f} 秒{'' if note[0] in '到起' else '：'}{note}" for at, note in look_at(seen, 0, len(seen["levels"]), fps)]
+    said += hole_note(sound_holes(sound_levels(path)))
+    leans = cast([tint(seen["tints"])])
+    said += [f"整支偏{leans}，連最接近灰色的地方也是；刻意調的就不用管"] if leans else []
+    other = second_decoder(path) if not broken else None
+    said += [f"兩個解碼器從第 {other:.1f} 秒左右起解出不同的畫面，檔案可能壞了幾個位元組；重新下載一次，還是這樣就看那幾秒有沒有花掉"] if other is not None else []
+    return broken, said
 
 
 def clip_sheet(path: Path, out: Path) -> Path:
@@ -2717,7 +3004,7 @@ def read_render(cut: Path) -> tuple[list[str], list[str], str]:
     return [*lists, hashlib.sha256(raw).hexdigest()]
 
 
-def run_render_check(report: dict, film: Path, cut: Path, ns: argparse.Namespace) -> tuple[list[str], list[str], str]:
+def run_render_check(report: dict, film: Path, cut: Path, ns: argparse.Namespace, quiet: bool) -> tuple[list[str], list[str], str]:
     """(errors, warnings, fingerprint) of check_render.py on this film. Shot joints go in as extra pictures to look at, not as
     transitions: there a stray black frame would only be a note, and a stray frame at a joint is exactly what to catch."""
     width, height = AF.SIZES[report["aspect"]][0]
@@ -2730,7 +3017,7 @@ def run_render_check(report: dict, film: Path, cut: Path, ns: argparse.Namespace
     cmd = [sys.executable, str(render_checker()), str(film), "--width", str(width), "--height", str(height),
            "--fps", f"{float(report['fps']):g}", "--out-dir", str(out)]
     cmd += ["--times", ",".join(joints)] if joints else []
-    cmd += ["--silent"] if all_silent(report) else []
+    cmd += ["--silent"] if quiet else []
     cmd += ["--flash-ok", ns.flash_ok] if ns.flash_ok else []
     cmd += ["--max-black", f"{ns.max_black:g}"] if ns.max_black is not None else []
     done = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace")
@@ -2760,43 +3047,58 @@ def black_stretches(seen: dict, fps: float, limit: float) -> list[tuple[float, f
     return found
 
 
-def own_errors(report: dict, seen: dict, alone: float | None) -> list[str]:
-    """What this script can say for certain by itself. `alone`: check_render.py does not run, so nobody else looks; the
-    number is how many seconds of black are allowed."""
+def own_errors(report: dict, seen: dict, frames: int, alone: float | None, size: tuple[int, int], heard: bool) -> list[str]:
+    """What this script can say for certain by itself. Only `frames` is about the assembled film; seen, size (width, height)
+    and heard (is there any sound) are about the file that is handed over. `alone`: check_render.py does not run, so nobody
+    else looks; the number is how many seconds of black are allowed."""
     fps, found = float(report["fps"]), []
     want = sum(round(float(s["seconds"]) * fps) for s in report["shots"])
-    if abs(len(seen["levels"]) - want) > 1:
-        found.append(f"成片有 {len(seen['levels'])} 格，各鏡加起來應該是 {want} 格；少了或多了畫面，重組一次")
-    if alone and seen["exit"]:
-        found.append(f"成片有畫格解不開：{(seen['bad'] or ['ffmpeg 中途停下'])[0][:120]}")
+    if abs(frames - want) > 1:
+        found.append(f"成片有 {frames} 格，各鏡加起來應該是 {want} 格；少了或多了畫面，重組一次")
+    if seen["exit"]:
+        found.append(f"要交的檔有畫格解不開，畫面會花掉；重新輸出一次：{(seen['bad'] or ['ffmpeg 中途停下'])[0][:120]}")
+    if alone and size != AF.SIZES[report["aspect"]][0]:
+        found.append(f"要交的檔是 {size[0]}x{size[1]}，應該是 {'x'.join(map(str, AF.SIZES[report['aspect']][0]))}")
     if alone:
         found += [f"黑畫面 {a:.2f}–{b:.2f} 秒（刻意的就用 --max-black）" for a, b in black_stretches(seen, fps, alone)]
-    if alone and report.get("final_lufs") is None and not all_silent(report):
-        found.append("整支沒有聲音")
+    if alone and not heard and not all_silent(report):
+        found.append("整支沒有聲音（刻意無聲：每一鏡寫 audio_mode: \"silent\" 再重組）")
     return found
 
 
-def shot_notes(report: dict, seen: dict) -> list[str]:
-    """Look inside every shot of the film; the joints between shots are left out, so a cut there is no finding."""
-    fps, notes, first, tints = float(report["fps"]), [], 0, []
+def shot_notes(report: dict, seen: dict, levels: list[float], start: int = 0) -> list[str]:
+    """Look inside every shot of the film; the joints between shots are left out, so a cut there is no finding. Gaps in the
+    sound are only looked for where the clip's own sound is used: between two narrated lines there is nothing to hear.
+    start: the frame at which the first shot begins (a file with a title in front, or with its beginning cut off)."""
+    fps, notes, begin, tints, leans = float(report["fps"]), [], start, [], []
     for shot in report["shots"]:
-        last = min(len(seen["levels"]), first + max(1, round(float(shot["seconds"]) * fps)))
+        end = begin + max(1, round(float(shot["seconds"]) * fps))
+        first, last = max(0, begin), min(len(seen["levels"]), max(0, end))
         for at, note in look_at(seen, first, last, fps):
-            notes.append(f"{shot['shot_id']} 鏡內 {at:.1f} 秒（成片 {first / fps + at:.1f} 秒）{'' if note.startswith('到') else '：'}{note}")
+            notes.append(f"{shot['shot_id']} 鏡內 {at:.1f} 秒（成片 {first / fps + at:.1f} 秒）{'' if note[0] in '到起' else '：'}{note}")
+        if not shot.get("silent") and "audio" not in shot and (not shot.get("voice_wav") or "clip_sound_gain_db" in shot):
+            a, b = (round(x / fps / SOUND_STEP) for x in (first, last))
+            notes += [f"{shot['shot_id']} {n}（成片 {first / fps:.1f} 秒起的這一鏡）" for n in hole_note(sound_holes(levels[a:b]))]
+        if seen["tints"][first:last]:
+            leans.append(tint(seen["tints"][first:last]))
         part = seen["levels"][first:last] or [(0.0, 128.0, 128.0)]
         tints.append(tuple(sum(row[k] for row in part) / len(part) for k in (1, 2)))
-        first = last
+        begin = end
     apart = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
     for k in range(1, len(tints) - 1):
         if min(apart(tints[k], tints[k - 1]), apart(tints[k], tints[k + 1])) >= max(CAST_STEP, CAST_RATIO * apart(tints[k - 1], tints[k + 1])):
             notes.append(f"{report['shots'][k]['shot_id']} 整鏡的色調和前後兩鏡差很多，看一下是不是偏色")
-    return notes
+    return notes + ([f"整支片都偏{cast(leans)}，連最接近灰色的地方也是；刻意調的就不用管"] if cast(leans) else [])
 
 
 def cmd_film(ns: argparse.Namespace) -> int:
     cut = Path(ns.cut).expanduser().resolve()
     report, film = finished_film(cut)
-    version = same_version(cut, report)
+    given = Path(ns.deliver).expanduser().resolve() if ns.deliver else film
+    if not given.is_file():
+        raise CheckError(f"找不到要交的檔 {given}")
+    deliver = "" if given == film else AF.beside(given, cut)
+    version = with_deliver(same_version(cut, report), cut, deliver)
     if not ns.no_render_check and not render_checker().is_file():
         print(f"STOP：找不到 {render_checker()}。把 code-animation-video 裝在同一個 skills 資料夾；真的不裝，就加 "
               "--no-render-check \"原因\"，並請使用者整片盯著看缺畫格、閃黑與聲音中斷")
@@ -2804,19 +3106,33 @@ def cmd_film(ns: argparse.Namespace) -> int:
     if ns.no_render_check and render_checker().is_file():
         print("STOP：這台有 check_render.py，不能略過；拿掉 --no-render-check 再跑。它報的錯要修，刻意的閃光或黑畫面用 --flash-ok、--max-black")
         return 1
-    seen = motion(film)
-    errors, mark = own_errors(report, seen, (ns.max_black or BLACK_SECONDS) if ns.no_render_check else None), ""
+    # From here on everything is measured on `given`, the file that is handed over. The assembled film is only asked how many
+    # frames it has (do the shots add up?) and what it looks and sounds like (was the other file made from this version?).
+    seen, start = motion(given), 0
+    frames = AF.frame_count(film) if deliver else len(seen["levels"])
+    loud, peak = AF.measure_lufs(given) if AF.has_audio(given) else (float("-inf"), float("-inf"))
+    heard = loud > AF.SILENCE_FLOOR
+    errors, mark = own_errors(report, seen, frames, (ns.max_black or BLACK_SECONDS) if ns.no_render_check else None, AF.picture_size(given), heard), ""
     if ns.no_render_check:
         warnings = [f"沒有跑 check_render.py（{ns.no_render_check}）：缺畫格、閃黑閃白、一段沒聲音都沒有量，使用者要整片盯著看這三樣"]
+        shown, sounds = AF.stream_seconds(given)
+        if heard and abs(shown - sounds) > 0.5:
+            warnings.append(f"要交的檔畫面 {shown:.1f} 秒、聲音 {sounds:.1f} 秒，不一樣長；聽結尾是不是斷掉")
     else:
-        more, told, mark = run_render_check(report, film, cut, ns)
+        more, told, mark = run_render_check(report, given, cut, ns, all_silent(report) and not heard)
         errors += more
-        warnings = [f"check_render：{w}" for w in told]
-    warnings = [f"組片：{w}" for w in report.get("warnings") or []] + warnings + shot_notes(report, seen)
-    same_version(cut, report)                          # nothing was swapped while it was being looked at
+        warnings = [f"check_render：{w}" for w in told if not w.startswith(SAID_PER_SHOT)]
+    if deliver:
+        said, start = other_file_notes(report, film, given, loud, peak, len(seen["levels"]))
+        warnings += said
+    if start is None:                          # nowhere in it are the shots to be found: at least look at them in the film itself
+        seen, given, start = motion(film), film, 0
+    warnings = [f"組片：{w}" for w in report.get("warnings") or []] + warnings + shot_notes(report, seen, sound_levels(given), start)
+    if with_deliver(same_version(cut, report), cut, deliver) != version:          # swapped while it was being looked at
+        raise CheckError("量到一半，要交的檔被換過；再量一次")
     old = read_record(cut)
     kept = old["signed"] if old else []
-    record = {"film": film.name, "sha256": version, "checked_at": time.strftime("%Y-%m-%d %H:%M:%S"), "errors": errors,
+    record = {"film": film.name, "deliver": deliver, "sha256": version, "checked_at": time.strftime("%Y-%m-%d %H:%M:%S"), "errors": errors,
               "warnings": warnings, "render_check": f"skipped: {ns.no_render_check}" if ns.no_render_check else "done",
               "render_report": mark, "options": {"flash_ok": ns.flash_ok or "", "max_black": ns.max_black}, "signed": kept}
     save(cut, record)
@@ -2825,8 +3141,127 @@ def cmd_film(ns: argparse.Namespace) -> int:
     for text in warnings:
         print(f"[WARN] {text}")
     print(f"RESULT film_check={'FAIL' if errors else 'PASS'} errors={len(errors)} warnings={len(warnings)} "
-          f"{told_checks(record)} signed={verdict(record)} report={cut / RECORD}")
+          f"{told_checks(record)} signed={verdict(record)} file={handed_over(cut, record)} report={cut / RECORD}")
     return 1 if errors else 0
+
+
+def with_deliver(version: str, cut: Path, deliver: str) -> str:
+    """The fingerprint of what is handed over: this version of the film and, when it is another file, that file as well."""
+    if not deliver:
+        return version
+    path = handed_over(cut, {"deliver": deliver})
+    if not path.is_file():
+        raise CheckError(f"要交的檔不見了：{path}")
+    return hashlib.sha256(f"{version} {AF.sha256(path)}".encode("utf-8")).hexdigest()
+
+
+def handed_over(cut: Path, record: dict) -> Path:
+    """The file a record is about. An earlier version was moved one folder down, into prev-…, and its record with it."""
+    path = (cut / (record.get("deliver") or record["film"])).resolve()
+    if record.get("deliver") and cut.name.startswith("prev-") and not path.is_file():
+        return (cut.parent / record["deliver"]).resolve()
+    return path
+
+
+def thumbs(path: Path, fps: float | None = None) -> list[bytes]:
+    """Every frame as a small grey picture; with fps as many a second as that, for a file that runs at another rate."""
+    with AF.scratch("film_check_") as tmp:
+        subprocess.run(["ffmpeg", "-v", "error", *AF.ONE_GRAPH, "-i", str(Path(path).resolve()), "-map", "0:v:0", "-vf",
+                        (f"fps={fps:g}," if fps else "") + f"scale={THUMB[0]}:{THUMB[1]}:flags=area,format=gray", *AF.every_frame(), "-f", "rawvideo", "thumbs.raw"],
+                       cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True)
+        raw = (tmp / "thumbs.raw").read_bytes() if (tmp / "thumbs.raw").is_file() else b""
+    size = THUMB[0] * THUMB[1]
+    return [raw[k:k + size] for k in range(0, len(raw) - size + 1, size)]
+
+
+def alike(one: bytes, other: bytes) -> float:
+    """How well two pictures (or two tiles) go up and down together, 1.0 at best. Lighter, darker or more contrast do not matter."""
+    n, a, b = len(one), sum(one), sum(other)
+    spread = (sum(map(mul, one, one)) - a * a / n) * (sum(map(mul, other, other)) - b * b / n)
+    return (sum(map(mul, one, other)) - a * b / n) / math.sqrt(spread) if spread > 0 else 0.0
+
+
+def same_tiles(one: bytes, other: bytes) -> float:
+    """Share of the tiles that show the same thing. Plain pictures without anything in them are the same when they are
+    about as light."""
+    (w, _), (tw, th) = THUMB, TILE
+    told = []
+    for top in range(0, len(one), w * th):
+        for left in range(0, w, tw):
+            a, b = (b"".join(p[top + y * w + left:top + y * w + left + tw] for y in range(th)) for p in (one, other))
+            if max(statistics.pstdev(a), statistics.pstdev(b)) >= TILE_FLAT:
+                told.append(alike(a, b) >= TILE_SAME)
+    return sum(told) / len(told) if len(told) >= 4 else float(abs(sum(one) - sum(other)) <= 40 * len(one))
+
+
+def compare_shots(report: dict, film: list[bytes], given: list[bytes]) -> tuple[int | None, list[str]]:
+    """(frame of the other file at which the first shot begins, shots that look different there). None: not found anywhere."""
+    fps, more, spans, at = float(report["fps"]), len(given) - len(film), [], 0
+    for shot in report["shots"]:
+        long = max(1, round(float(shot["seconds"]) * fps))
+        spans.append((str(shot["shot_id"]), [at + long * k // 8 for k in range(1, 8)]))
+        at += long
+    some = [len(film) * k // 13 for k in range(1, 13)]
+
+    def fits(start: int) -> float:
+        pairs = [(film[k], given[k + start]) for k in some if k < len(film) and 0 <= k + start < len(given)]
+        return statistics.median(alike(a, b) for a, b in pairs) if len(pairs) >= len(some) // 2 else -1.0
+    start = max(range(min(0, more), max(0, more) + 1), key=fits) if abs(more) > 1 else 0
+    other, looked = [], 0
+    for sid, frames in spans:
+        likeness = []
+        for late in {start, 0, more}:            # a new shot of another length moves the ones before or after it, which are the same
+            pairs = [(film[k], given[k + late]) for k in frames if k < len(film) and 0 <= k + late < len(given)]
+            likeness += [statistics.median(same_tiles(a, b) for a, b in pairs)] if pairs else []
+        looked += bool(likeness)
+        if likeness and max(likeness) < SHOT_SAME:
+            other.append(sid)
+    return (None if looked == 0 or abs(more) > 1 and len(other) == looked else start), other
+
+
+def other_file_notes(report: dict, film: Path, given: Path, loud: float, peak: float, frames: int) -> tuple[list[str], int | None]:
+    """(what to say about a file that was made from the film, the frame at which the shots begin in it or None): was it made
+    from this version, how long is it, how high its peaks are, and how loud it is when the sound is a new mix. loud, peak and
+    frames were measured on the other file."""
+    fps, long = float(report["fps"]), AF.stream_seconds(given)[0]
+    rate = frames / long if long else fps
+    faster = abs(rate / fps - 1) > 0.02                      # 23.976 for 24 is no other rate
+    notes, a, b = [], thumbs(film), thumbs(given, fps if faster else None)
+    start, other = compare_shots(report, a, b)
+    more = len(b) - len(a)
+    if given.stat().st_mtime < film.stat().st_mtime - 2:
+        notes.append("要交的檔比組好的成片還早做出來，不會是用這一版做的；重組過就要用新的成片重做（只是複製檔案弄亂了時間就不用管）")
+    if other:
+        every = len(other) == len(report["shots"])
+        notes.append(f"要交的檔裡，{'整支' if every else '、'.join(other[:8]) + (' …' if len(other) > 8 else '')} 的畫面和組好的成片不一樣，可能{'拿錯檔' if every else '是重組前的舊版'}；"
+                     "刻意蓋圖、裁切、加框或大改顏色的就不用管" + ("；刻意改過長度（例如加了片頭又剪短片尾）也可以忽略" if every else ""))
+    if abs(more) > 1:
+        where = "" if start is None else f"（前面{'多' if start >= 0 else '少'} {abs(start) / fps:.2f} 秒）"
+        notes.append(f"要交的檔比組好的成片{'多' if more > 0 else '少'} {abs(more) / fps:.2f} 秒{where}；不是刻意加減片頭片尾就查一下"
+                     + ("。找不到各鏡在哪裡，逐鏡的提醒只好用組好的成片量，這個檔要整支看過" if start is None else ""))
+    if faster:
+        notes.append(f"要交的檔是每秒 {rate:.4g} 格，組好的成片是 {fps:g} 格；沒有理由就照 {fps:g} 格重新輸出。逐鏡的提醒改用組好的成片量")
+        start = None
+    if loud > AF.SILENCE_FLOOR and not MUSIC_LUFS[0] <= loud <= MUSIC_LUFS[1] and not same_sound(film, given, (start or 0) / fps):
+        notes.append(f"要交的檔換過聲音（配樂版），全片響度 {loud:.1f} LUFS，不在 {MUSIC_LUFS[0]:g}～{MUSIC_LUFS[1]:g}；先調響度再量一次")
+    before = report.get("final_true_peak")
+    if peak > AF.PEAK_CEILING and (before is None or peak > float(before)):              # whatever was done to it: encoded again, mono, a new mix
+        notes.append(f"要交的檔真峰值 {peak:.1f} dBTP，比組好的成片高，播放時可能破音；壓到 {AF.PEAK_CEILING:g} 以下再輸出")
+    return notes, start
+
+
+def same_sound(film: Path, given: Path, late: float = 0.0) -> bool:
+    """Is it still the film's own sound, only encoded again? One is taken from the other and what is left is measured.
+    late: how many seconds later the film begins in the other file."""
+    if not AF.has_audio(film):
+        return False
+    level = lambda *a: float((re.findall(r"mean_volume: (-?[\d.]+)", subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", *a, "-f", "null", "-"], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+        errors="replace").stderr) or ["0"])[-1])
+    tidy = "aresample=48000,aformat=channel_layouts=stereo,lowpass=f=4000"           # encoding noise sits higher up
+    left = level("-ss", f"{max(0.0, -late):.6f}", "-i", str(film), "-ss", f"{max(0.0, late):.6f}", "-i", str(given), "-filter_complex",
+                 f"[0:a:0]{tidy}[a];[1:a:0]{tidy},aeval='-val(0)|-val(1)':c=stereo[b];[a][b]amix=inputs=2:duration=shortest:normalize=0,volumedetect")
+    return left <= level("-i", str(film), "-map", "0:a:0", "-af", f"{tidy},volumedetect") - SAME_SOUND
 
 
 def told_checks(record: dict) -> str:
@@ -2867,7 +3302,7 @@ def read_record(cut: Path) -> dict | None:
         record = json.loads((cut / RECORD).read_text(encoding="utf-8"))
         fine = (all(isinstance(record[k], str) for k in ("film", "sha256", "checked_at", "render_check", "render_report"))
                 and all(isinstance(record[k], list) and all(isinstance(x, str) for x in record[k]) for k in ("errors", "warnings"))
-                and isinstance(record["options"], dict) and isinstance(record["signed"], list) and all(map(signature, record["signed"]))
+                and isinstance(record.get("deliver", ""), str) and isinstance(record["options"], dict) and isinstance(record["signed"], list) and all(map(signature, record["signed"]))
                 and record["seal"] == seal(record))
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -2889,8 +3324,8 @@ def checked(cut: Path) -> dict:
             record = None
     if not record:
         raise CheckError(f"{RECORD} 或 render_check.json 缺了東西或被改過；重跑 film_check.py film，再請使用者看一次")
-    if record["film"] != film.name or record["sha256"] != version:
-        raise CheckError("現在的成片和上次量的不是同一版；重跑 film_check.py film，再請使用者看一次")
+    if record["film"] != film.name or record["sha256"] != with_deliver(version, cut, record.get("deliver", "")):
+        raise CheckError("現在的成片或要交的檔和上次量的不是同一版；重跑 film_check.py film，再請使用者看一次")
     return record
 
 
@@ -2906,12 +3341,13 @@ def cmd_sign(ns: argparse.Namespace) -> int:
     record["signed"].append({"result": ns.result, "by": ns.by.strip(), "note": ns.note.strip(),
                              "time": time.strftime("%Y-%m-%d %H:%M:%S"), "sha256": record["sha256"]})
     save(cut, record)
-    print(f"[ok] 已記下：{ns.by.strip()} {'通過' if ns.result == 'pass' else '退回'}")
+    print(f"[ok] 已記下：{ns.by.strip()} {'通過' if ns.result == 'pass' else '退回'}｜簽的是 {handed_over(cut, record)}")
     return 0
 
 
 def cmd_status(ns: argparse.Namespace) -> int:
-    record = checked(Path(ns.cut).expanduser().resolve())
+    cut = Path(ns.cut).expanduser().resolve()
+    record = checked(cut)
     said = verdict(record)
     ready = not record["errors"] and said == "pass"
     if record["render_check"] != "done":
@@ -2921,7 +3357,7 @@ def cmd_status(ns: argparse.Namespace) -> int:
     elif said == "reject":
         print(f"STOP：使用者退回這一版：{last_word(record)['note']}")
     print(f"RESULT deliver={'yes' if ready else 'no'} errors={len(record['errors'])} warnings={len(record['warnings'])} "
-          f"{told_checks(record)} signed={said}")
+          f"{told_checks(record)} signed={said} file={handed_over(cut, record)}")
     return 0 if ready else 1
 
 
@@ -2950,6 +3386,7 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=cmd_clip)
     s = sub.add_parser("film", help="量 assemble_flow.py 組好的成片")
     s.add_argument("cut", help="assemble_flow.py 的 --out-dir")
+    s.add_argument("--deliver", metavar="檔", help="實際要交的檔（配樂版、另外上字幕的版本）；沒給就是組好的 1080p 成片")
     s.add_argument("--flash-ok", type=seconds, help="刻意的閃光在第幾秒，用逗號分開")
     s.add_argument("--max-black", type=black_seconds, help="允許的黑畫面秒數（預設 1）")
     s.add_argument("--no-render-check", metavar="原因", help="沒有裝 code-animation-video 時才用；原因會寫進紀錄")
@@ -3051,15 +3488,7 @@ def run(cmd: list[str], timeout: int = 60, cwd: Path | None = None) -> subproces
 # ---------------------------------------------------------------- paths and connection
 
 def flow_home() -> Path:
-    given = os.environ.get("GOOGLE_FLOW_VIDEO_HOME")
-    if given:
-        return Path(given).expanduser()
-    data = os.environ.get("AGENT_DATA_HOME")
-    if data:
-        return Path(data).expanduser() / "google-flow-video"
-    if os.name == "nt":
-        return Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "agent-tools" / "google-flow-video"
-    return Path.home() / ".local" / "share" / "agent-tools" / "google-flow-video"
+    return assemble_flow.data_folder()
 
 
 def upstream_dir() -> Path:
@@ -3807,8 +4236,8 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/flow_stage.py" <<'AGENT_LA
   latest-download [--images]  列出專用視窗的下載資料夾裡最近完成的影片或圖片（唯讀）；視窗是舊版開的、檔案跑到
                               ~/Downloads 時加 --dir
   collect --file F --out O    驗證下載的影片後搬進鏡頭資料夾；預設不覆寫，--replace 會把舊檔改名保留。會把整支解一遍：
-                              檔案壞掉或少一截就不收；停格、突然變亮變暗、自己跳切只提醒。旁邊多放一張每半秒一格的
-                              <檔名>.review.jpg 給人和 Agent 看
+                              檔案壞掉或少一截就不收；停格、卡住、來回抖、糊掉、突然變亮變暗、自己跳切、聲音斷掉、
+                              整支偏色、HEVC 壞幾個位元組只提醒。旁邊多放一張每半秒一格的 <檔名>.review.jpg 給人和 Agent 看
 
 結束代碼：0 通過，1 錯誤，2 用法錯，6 是 gate 的工具評估沒過
 """
@@ -4955,6 +5384,21 @@ class MuseClipTests(unittest.TestCase):
             found = self.build({"shot_id": "S01"})[1]["warnings"]
             self.assertTrue(any(word in w for w in found), (part, found))
 
+    def test_a_clip_that_changes_its_size_and_cannot_be_read_on(self):
+        raw = self.work / "S01" / "muse_raw.mp4"
+        clip(raw, "160x90", None, 1)
+        for sizes, word in (("160,90\n160,90\n90,90\n", "中途換了尺寸（160x90 → 90x90）"), ("160,90\n160,90\n", "指令失敗")):
+            real = assemble_flow.run
+
+            def broken(command, cwd=None):
+                if command[0] == "ffmpeg" and command[-1] == "001.mov":
+                    raise assemble_flow.AssembleError("指令失敗（234）：Conversion failed!")
+                return mock.Mock(stdout=sizes) if "frame=width,height" in command else real(command, cwd=cwd)
+            errs = io.StringIO()
+            with mock.patch.object(assemble_flow, "run", broken), contextlib.redirect_stderr(errs):
+                self.assertEqual(self.build({"shot_id": "S01"})[0], 1)
+            self.assertTrue("S01：" in errs.getvalue() and word in errs.getvalue(), errs.getvalue())
+
     def test_a_clip_swapped_while_the_film_is_made(self):
         clip(self.work / "S01" / "muse_raw.mp4", "160x90", None, 1)
         real, spec = assemble_flow.keep_previous, self.tmp / "s.json"
@@ -5066,9 +5510,9 @@ class ScratchTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.addCleanup(assemble_flow.sweep_scratch.cache_clear)
-        patched = mock.patch.object(tempfile, "tempdir", str(self.tmp))
-        patched.start()
-        self.addCleanup(patched.stop)
+        for patched in (mock.patch.object(tempfile, "tempdir", str(self.tmp)), mock.patch.dict(os.environ, {"GOOGLE_FLOW_VIDEO_HOME": str(self.tmp / "home")})):
+            patched.start()
+            self.addCleanup(patched.stop)
 
     def leave(self, name: str, hours: float, inside: str = "001.mov") -> Path:
         path = self.tmp / name
@@ -5098,6 +5542,128 @@ class ScratchTests(unittest.TestCase):
         self.assertEqual([p.exists() for p in gone], [False] * 3)
         self.assertEqual([p.exists() for p in kept + [fresh]], [True] * 6)
         self.assertEqual([p.exists() for p in locks], [True, False])
+
+
+class LockTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for patched in (mock.patch.object(tempfile, "tempdir", str(self.tmp)), mock.patch.dict(os.environ, {"GOOGLE_FLOW_VIDEO_HOME": str(self.tmp / "home")})):
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def left(self):
+        """Names, not files: every lock is taken in two places."""
+        return sorted({p.name for p in self.tmp.rglob("flow-*.lock")})
+
+    def test_the_lock_is_gone_afterwards(self):
+        with assemble_flow.only_one(self.tmp / "cut"):
+            self.assertEqual(len(self.left()), 1)
+            with self.assertRaises(assemble_flow.AssembleError):
+                with assemble_flow.only_one(self.tmp / "cut"):
+                    self.fail("two at once")
+            self.assertEqual(len(self.left()), 1)                  # the one that was turned away leaves it alone
+            with assemble_flow.only_one(self.tmp / "other"):
+                self.assertEqual(len(self.left()), 2)
+        self.assertEqual(self.left(), [])
+        with self.assertRaises(ValueError):
+            with assemble_flow.only_one(self.tmp / "cut"):
+                raise ValueError
+        self.assertEqual(self.left(), [])
+
+    @unittest.skipIf(os.name == "nt", "an open file cannot be deleted there")
+    def test_a_lock_taken_on_a_file_that_was_just_deleted_does_not_count(self):
+        real, turns = assemble_flow.try_lock, []
+
+        def slow(handle):
+            if not turns:                                          # the run before ends between our opening and our locking
+                turns.append(1)
+                next(self.tmp.rglob("flow-*.lock")).unlink()
+            return real(handle)
+        with mock.patch.object(assemble_flow, "try_lock", slow):
+            with assemble_flow.only_one(self.tmp / "cut"):
+                self.assertEqual(len(self.left()), 1)              # ours is one that others can see
+                with self.assertRaises(assemble_flow.AssembleError):
+                    with assemble_flow.only_one(self.tmp / "cut"):
+                        self.fail("two at once")
+
+    def test_many_at_once(self):
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import tempfile; tempfile.tempdir = tempfile.mkdtemp(dir=sys.argv[2])\n"       # each its own
+                "import assemble_flow as A\nfrom pathlib import Path\nd = Path(sys.argv[2])\nfor i in range(60):\n"
+                "    try:\n        with A.only_one(d / 'cut'):\n            f = d / 'inside'\n            f.open('x').close(); time.sleep(0.001); f.unlink()\n"
+                "    except A.AssembleError: pass\n")
+        runs = [subprocess.Popen([sys.executable, "-B", "-c", code, str(Path(assemble_flow.__file__).parent), str(self.tmp)], stdin=subprocess.DEVNULL,
+                                 stderr=subprocess.PIPE, text=True) for _ in range(6)]
+        told = [run.communicate()[1] for run in runs]
+        self.assertEqual([run.returncode for run in runs], [0] * 6, told)       # FileExistsError: two were inside together
+        self.assertEqual(self.left(), [])
+
+
+    def test_an_empty_file_that_cannot_be_taken_away_is_no_failure(self):
+        done = []
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError(13, "no")):
+            with assemble_flow.only_one(self.tmp / "cut"):
+                done.append(1)
+        self.assertEqual((done, len(self.left())), ([1], 1))
+        with assemble_flow.only_one(self.tmp / "cut"):              # and it does not block the next run
+            done.append(2)
+        self.assertEqual((done, self.left()), ([1, 2], []))
+
+    def test_where_the_locks_are(self):
+        self.assertEqual(assemble_flow.lock_folders(), [self.tmp / "home" / "locks", self.tmp])
+        (self.tmp / "file").write_text("x", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"GOOGLE_FLOW_VIDEO_HOME": str(self.tmp / "file")}):       # cannot be made: the temporary folder has to do
+            self.assertEqual(assemble_flow.lock_folders(), [self.tmp])
+        with mock.patch.dict(os.environ, {"AGENT_DATA_HOME": str(self.tmp / "data")}):
+            os.environ.pop("GOOGLE_FLOW_VIDEO_HOME")
+            self.assertEqual(assemble_flow.lock_folders()[0], self.tmp / "data" / "google-flow-video" / "locks")
+
+    @unittest.skipIf(os.name == "nt" or hasattr(os, "getuid") and os.getuid() == 0, "needs folders that cannot be written")
+    def test_a_run_in_a_sandbox_and_one_outside_see_each_other(self):
+        """The one in the sandbox may not write the shared folder; both have the same temporary folder. And the other way round."""
+        locks = self.tmp / "home" / "locks"
+        locks.mkdir(parents=True)
+        others = self.tmp / "elsewhere"
+        others.mkdir()
+
+        @contextlib.contextmanager
+        def shut(folder):
+            folder.chmod(0o555)
+            try:
+                yield
+            finally:
+                folder.chmod(0o755)
+
+        def second():
+            with self.assertRaises(assemble_flow.AssembleError):
+                with assemble_flow.only_one(self.tmp / "cut"):
+                    self.fail("two at once")
+        with shut(locks):
+            first = assemble_flow.only_one(self.tmp / "cut")
+            first.__enter__()
+        second()                                                         # outside, while the one in the sandbox works
+        first.__exit__(None, None, None)
+        with assemble_flow.only_one(self.tmp / "cut"):
+            with shut(locks):
+                second()                                                 # in the sandbox, while the one outside works
+            with mock.patch.object(tempfile, "tempdir", str(others)):
+                second()                                                 # another temporary folder, the same shared one
+        self.assertEqual(self.left(), [])
+        with shut(locks), shut(others), mock.patch.object(tempfile, "tempdir", str(others)):
+            with self.assertRaises(OSError):                             # nowhere to lock: do not go on as if all were well
+                with assemble_flow.only_one(self.tmp / "cut"):
+                    self.fail("without a lock")
+
+    def test_the_sweep_leaves_a_lock_that_was_made_anew(self):
+        old = assemble_flow.lock_folders()[0] / f"flow-{'c' * 20}.lock"
+        self.addCleanup(assemble_flow.sweep_scratch.cache_clear)
+        for same, gone in ((False, False), (True, True)):
+            old.write_bytes(b"")
+            os.utime(old, (time.time() - 99 * 3600,) * 2)
+            assemble_flow.sweep_scratch.cache_clear()
+            with mock.patch.object(assemble_flow, "same_file", lambda *a: same):
+                assemble_flow.sweep_scratch()
+            self.assertEqual(old.exists(), not gone)
 
 
 class FontAndToolTests(unittest.TestCase):
@@ -5136,6 +5702,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/test_film_check.py" <<'AGENT
 from __future__ import annotations
 
 from contextlib import redirect_stderr, redirect_stdout
+from array import array
 from pathlib import Path
 from unittest import mock
 import io, json, os, random, shutil, subprocess, sys, tempfile, unittest
@@ -5160,6 +5727,128 @@ def make(path: Path, source: str, vf: str = "null", *extra: str) -> Path:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, *extra, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
                     "-crf", "12", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)], check=True)
     return path
+
+
+TEXTURE = ("nullsrc=s=640x360:r=24:d=2,geq=lum='128+50*sin((X+{0}*N)/5)*cos(Y/7)+30*sin((X+{0}*N)/2.5+Y/3)':cb=128:cr=128")
+BACK = "(2*mod(n\\,2)-1)"
+
+
+def shake(by: str) -> str:
+    return f"pad=656:376:8:8,crop=640:360:x='8+{by}':y=8"
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class RegionTests(unittest.TestCase):
+    """Shake, blur, gaps in the sound, an overall tint: what the small maps of every frame show."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def said(self, source, vf="null", *extra):
+        broken, look = film_check.check_clip(make(self.tmp / "c.mp4", source, vf, *extra))
+        self.assertEqual(broken, [])
+        return " / ".join(look)
+
+    def test_a_picture_that_goes_back_and_forth(self):
+        still, pan = TEXTURE.format(0), TEXTURE.format(1)
+        for name, source, vf, bad in (("still", still, "null", False), ("grain", still, "noise=alls=12:allf=t", False), ("slow pan", pan, "null", False),
+                                      ("fast pan", TEXTURE.format(4), "null", False), ("1 px", still, shake(BACK), True),
+                                      ("3 px in a pan", pan, shake(f"3*{BACK}"), True), ("every 3 frames", still, shake("2*sin(2*PI*n/3)"), True),
+                                      ("every 4 frames", still, shake("2*sin(2*PI*n/4)"), True)):
+            self.assertEqual("來回抖" in self.said(source, vf), bad, name)
+        body = f"split[a][b];[b]crop=200:200:220:80[c];[a][c]overlay=x='220+2*{BACK}':y=80"
+        self.assertIn("來回抖", self.said(still, body))                                  # only somebody in the middle
+        short = shake(f"2*{BACK}*between(n\\,10\\,30)")
+        found = film_check.shaking(film_check.motion(make(self.tmp / "s.mp4", still, short))["maps"], 0, 48, 24)
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0][0] <= 10 and 30 <= found[0][1] < 47, found)             # half a second wide at each end, no more
+
+    def test_a_picture_that_flashes_all_the_time_gets_one_line(self):
+        said = self.said("testsrc2=s=320x180:r=24:d=4", "eq=brightness='0.12*mod(n,2)':eval=frame").split(" / ")
+        self.assertEqual(sum("突然變亮或變暗，共" in s for s in said), 1, said)
+        self.assertLessEqual(len(said), 3, said)
+        self.assertEqual(self.said("testsrc2=s=320x180:r=24:d=4", "eq=brightness='if(between(t,1,2),0.12,0)':eval=frame").count("整個畫面突然變"), 2)      # two are told one by one
+
+    def test_a_soft_picture(self):
+        moving = "nullsrc=s=640x360:r=24:d=2,geq=lum='if(mod(floor((X+4*N)/23)+floor(Y/17),2),180,80)':cb=128:cr=128"
+        for name, source, vf, bad in (("sharp", moving, "null", False), ("soft", moving, "gblur=sigma=4", True),
+                                      ("soft for a second", moving, "gblur=sigma=5:enable='between(t,0.5,1.5)'", True),
+                                      ("a wall", "color=0x808890:s=640x360:r=24:d=2", "noise=alls=4:allf=t", False),
+                                      ("black", "color=black:s=640x360:r=24:d=2", "null", False)):
+            self.assertEqual("很糊" in self.said(source, vf), bad, name)
+        for size in ("360x640", "480x480"):
+            self.assertIn("很糊", self.said(moving.replace("640x360", size), "gblur=sigma=4"), size)
+
+    def test_sound_that_breaks_off(self):
+        room = lambda gate: ("-f", "lavfi", "-i", f"anoisesrc=d=2:c=pink:a=0.05:seed=3:r=48000,volume='{gate}':eval=frame", "-c:a", "aac")
+        for name, gate, bad in (("whole", "1", False), ("gone for 0.2 s", "if(between(t,1,1.2),0,1)", True), ("quiet, not gone", "if(between(t,1,1.2),0.05,1)", False),
+                                ("starts a little late", "if(lt(t,0.3),0,1)", False), ("stops early", "if(gt(t,0.8),0,1)", True)):
+            self.assertEqual("聲音斷了 1 次" in self.said("testsrc2=s=320x180:r=24:d=2", "null", *room(gate)), bad, name)
+        self.assertNotIn("聲音斷了", self.said("testsrc2=s=320x180:r=24:d=2"))              # no sound track at all is said elsewhere
+        self.assertEqual(film_check.sound_holes([float("-inf")] * 100), [])
+        self.assertEqual(film_check.sound_holes([-20.0] * 10 + [float("nan")] * 5 + [-20.0] * 10), [(0.2, 0.1)])
+        for before, after in ((0, 90), (2, 90), (90, 0), (90, 2)):                               # a quiet start, with a rest of the shot before
+            self.assertEqual(film_check.sound_holes([-20.0] * before + [-90.0] * 20 + [-20.0] * after), [])
+            self.assertEqual(len(film_check.sound_holes([-20.0] * before + [-90.0] * 60 + [-20.0] * after)), 1)
+
+    def test_everything_leans_to_one_colour(self):
+        for shots, want in (([(0.0, 0.0)] * 5, ""), ([(-7.0, 7.0)] * 5, ""), ([(-9.0, 0.0)] * 3, "黃"), ([(-9.0, 0.0)] * 2, ""), ([(-15.0, 0.0)], "黃"),
+                            ([(6.0, 0.0)], "藍"), ([(0.0, -6.0)] * 4, "綠"), ([(0.0, 9.0)] * 4, "紅"), ([(6.0, 0.0), (0.0, 0.0), (0.0, 0.0)], ""), ([], "")):
+            self.assertEqual(film_check.cast(shots), want, shots)
+        grey = TEXTURE.format(2)
+        self.assertNotIn("整支偏", self.said(grey))
+        self.assertIn("整支偏藍", self.said(grey.replace("cb=128", "cb=142")))
+        self.assertNotIn("整支偏", self.said("testsrc2=s=320x180:r=24:d=1"))
+
+    def test_a_clip_of_a_few_frames(self):
+        for n in (1, 2, 6, 7, 13):
+            clip = make(self.tmp / f"{n}.mp4", "testsrc2=s=320x180:r=24:d=2", "null", "-frames:v", str(n))
+            self.assertEqual(film_check.check_clip(clip), ([], []), n)
+            self.assertEqual(len(film_check.motion(clip)["maps"]), n * film_check.KINDS * film_check.REGIONS)
+
+    def test_an_ffmpeg_from_before_the_option_was_renamed(self):
+        self.addCleanup(assemble_flow.every_frame.cache_clear)
+        for told, want in (("-vsync  set video sync", ["-vsync", "0"]), ("-fps_mode  set framerate mode", ["-fps_mode", "passthrough"])):
+            assemble_flow.every_frame.cache_clear()
+            with mock.patch.object(assemble_flow, "run", lambda *a, **k: mock.Mock(stdout=told)):
+                self.assertEqual(assemble_flow.every_frame(), want)
+
+    def test_files_that_stop_between_two_frames(self):
+        for rate, between in (("24", "0"), ("24", "3"), ("30000/1001", "3"), ("60", "3")):              # with B-frames the last in the file are not the last shown
+            whole = make(self.tmp / "w.mp4", f"testsrc2=s=320x180:r={rate}:d=3", "null", "-bf", between)
+            rows = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "packet=size,pos", "-of", "csv=p=0", str(whole)], capture_output=True, text=True).stdout.split()
+            ends = sorted(sum(int(x) for x in r.split(",")[:2]) for r in rows)
+            for short in (0, 2, 3, 4, 6):
+                bad = self.tmp / f"{short}.mp4"
+                bad.write_bytes(whole.read_bytes()[:ends[-1 - short]] if short else whole.read_bytes())
+                self.assertEqual([f"少 {short} 格" in b for b in film_check.check_clip(bad)[0]], [True] if short > 2 else [], (rate, between, short))
+
+    def test_two_decoders_on_hevc(self):
+        clip = make(self.tmp / "a.mp4", "testsrc2=s=320x180:r=24:d=1")
+        with mock.patch.object(film_check.subprocess, "run", side_effect=AssertionError("H.264 needs no second look")), \
+                mock.patch.object(assemble_flow, "probe", lambda p: {"streams": [{"codec_type": "video", "codec_name": "h264"}]}):
+            self.assertIsNone(film_check.second_decoder(clip))
+        for other, want in (([1, 2, 3, 4], None), ([1, 2, 9, 4], 0.5), ([1, 2, 3], 0.75), ([], None), ([9, 2, 3, 4], 0.0), ([5, 6, 7, 8], None)):      # last: transparency
+            told = iter([[1, 2, 3, 4], other])
+            answer = lambda *a, **k: mock.Mock(stdout="#x\n" + "".join(f"0, {i}, {i}, 1, 9, {h}\n" for i, h in enumerate(next(told))))
+            with mock.patch.object(film_check.subprocess, "run", answer), mock.patch.object(assemble_flow, "stream_seconds", lambda p: (1.0, 0.0)), \
+                    mock.patch.object(assemble_flow, "probe", lambda p: {"streams": [{"codec_type": "video", "codec_name": "hevc"}]}):
+                self.assertEqual(film_check.second_decoder(clip), want, other)
+
+    def test_a_flipped_bit_in_hevc(self):
+        have = lambda what, word: word in subprocess.run(["ffmpeg", "-hide_banner", what], capture_output=True, text=True).stdout
+        if sys.platform != "darwin" or not have("-encoders", "libx265") or not have("-hwaccels", "videotoolbox"):
+            self.skipTest("needs macOS and libx265")
+        good = self.tmp / "h.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=24:d=3", "-c:v", "libx265", "-preset", "ultrafast", "-tag:v", "hvc1",
+                        "-x265-params", "log-level=error", "-pix_fmt", "yuv420p", str(good)], check=True)
+        self.assertNotIn("兩個解碼器", " ".join(film_check.check_clip(good)[1]))
+        data = bytearray(good.read_bytes())
+        data[data.find(b"mdat") + (len(data) - data.find(b"mdat")) // 3] ^= 16
+        good.write_bytes(data)
+        broken, look = film_check.check_clip(good)
+        self.assertTrue(broken or "兩個解碼器" in " ".join(look), (broken, look))
 
 
 class DetectorTests(unittest.TestCase):
@@ -5213,7 +5902,7 @@ class DetectorTests(unittest.TestCase):
     def test_a_shot_tinted_unlike_both_neighbours(self):
         def notes(*tints):
             seen = {"levels": [(120.0, u, v) for u, v in tints for _ in range(24)], "steps": [(0.1, 0.0, 0.0)] * (24 * len(tints) - 1), "far": []}
-            return film_check.shot_notes({"fps": 24, "shots": [{"shot_id": f"S{i}", "seconds": 1.0} for i in range(len(tints))]}, seen)
+            return film_check.shot_notes({"fps": 24, "shots": [{"shot_id": f"S{i}", "seconds": 1.0} for i in range(len(tints))]}, {"maps": array("H"), "tints": [], **seen}, [])
         self.assertEqual([n[:2] for n in notes((130, 128), (100, 98), (128, 124))], ["S1"])
         for calm in (((130, 128), (120, 118), (128, 124)), ((130, 128), (105, 128), (80, 128)), ((130, 128), (100, 98))):      # near, a steady change, only two
             self.assertEqual(notes(*calm), [])
@@ -5227,7 +5916,8 @@ class ClipTests(unittest.TestCase):
 
     def test_what_is_said_about_real_files(self):
         clean = make(self.tmp / "a.mp4", SLIDE.format(3))
-        self.assertEqual(film_check.check_clip(clean), ([], []))
+        broken, look = film_check.check_clip(clean)
+        self.assertEqual((broken, [n for n in look if "很糊" not in n]), ([], []))           # smooth stripes have no fine detail
         jerky = make(self.tmp / "b.mp4", SLIDE.format(3), "select='mod(n,4)',setpts=N/18/TB,fps=24")
         broken, look = film_check.check_clip(jerky)
         self.assertEqual(broken, [])
@@ -5411,6 +6101,199 @@ class FilmTests(unittest.TestCase):
         self.assertEqual(call(film_check.main, "sign", self.cut, "--by", "a", "--note", "b", "--result", "pass")[0], 0)
         self.assertEqual(call(film_check.main, "status", self.cut)[0], 0)
 
+    def test_the_file_that_is_really_handed_over(self):
+        """Music or subtitles added elsewhere make another file: that one is measured, watched and signed."""
+        self.signed()
+        film, other = self.cut / "m_1080p.mp4", self.tmp / "配樂版.mp4"
+        shutil.copy(film, other)
+        sign = ("sign", self.cut, "--by", "a", "--note", "b", "--result")
+        code, text = call(film_check.main, "film", self.cut, "--deliver", other)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.argv()[0], str(other.resolve()))
+        self.assertIn("signed=no", text)                                                    # the other file has not been watched yet
+        self.assertEqual(call(film_check.main, "status", self.cut)[0], 1)
+        self.assertIn("配樂版.mp4", call(film_check.main, *sign, "pass")[1])
+        code, text = call(film_check.main, "status", self.cut)
+        self.assertEqual((code, f"file={other.resolve()}" in text), (0, True), text)
+        kept = other.read_bytes()
+        other.write_bytes(kept + b"x")
+        code, text = call(film_check.main, "status", self.cut)
+        self.assertEqual((code, "要交的檔" in text), (1, True), text)
+        other.unlink()
+        self.assertEqual(call(film_check.main, "status", self.cut)[0], 1)
+        other.write_bytes(kept)
+        self.assertEqual(call(film_check.main, "status", self.cut)[0], 0)
+        self.assertEqual(call(film_check.main, "film", self.cut)[0], 0)                      # back to the film itself, which was signed before
+        code, text = call(film_check.main, "status", self.cut)
+        self.assertEqual((code, "file=" + str(film.resolve()) in text), (0, True), text)
+        self.assertEqual(call(film_check.main, "film", self.cut, "--deliver", film)[0], 0)   # the same file under its own name
+        self.assertEqual(call(film_check.main, "status", self.cut)[0], 0)
+        self.assertEqual(call(film_check.main, "film", self.cut, "--deliver", self.tmp / "none.mp4")[0], 1)
+        path = self.cut / "film_check.json"                                                  # a record from before --deliver is still good
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record.pop("deliver")
+        film_check.save(self.cut, record)
+        self.assertEqual(call(film_check.main, "status", self.cut)[0], 0)
+
+    def damaged(self, path):
+        """Half of one picture overwritten: ffmpeg shows it all the same and only remarks that the frame is damaged."""
+        rows = subprocess.run(["ffprobe", "-v", "error", "-of", "csv=p=0", "-show_entries", "packet=size,pos", "-select_streams", "v:0", str(path)], capture_output=True, text=True).stdout.split()
+        size, at = (int(x) for x in rows[len(rows) // 2].split(",")[:2])
+        data, noise = bytearray(path.read_bytes()), random.Random(4)
+        data[at + 8 + size // 4:at + size] = noise.randbytes(size - 8 - size // 4)
+        path.write_bytes(data)
+        return path
+
+    def test_everything_is_measured_on_the_file_that_is_handed_over(self):
+        tone = ("-f", "lavfi", "-i", "sine=f=220:d=2", "-c:a", "aac")
+        for sid in ("S01", "S02"):
+            make(self.tmp / "work" / sid / "muse_raw.mp4", f"testsrc2=s=640x360:r=24:d=2,hue=h={90 * int(sid[-1])}", "null", *tone)
+        spec = {"project": "m", "shots": [{"shot_id": "S01"}, {"shot_id": "S02"}]}
+        (self.tmp / "s.json").write_text(json.dumps(spec), encoding="utf-8")
+        self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        film, out = self.cut / "m_1080p.mp4", self.tmp / "o.mp4"
+        black = "drawbox=t=fill:color=black:enable='between(t,1,2.2)'"
+        for name, args, word in (("mute", ("-c", "copy", "-an"), "整支沒有聲音"), ("silent", ("-c:v", "copy", "-af", "volume=0", "-c:a", "aac"), "整支沒有聲音"), ("small", ("-vf", "scale=1280:720", "-c:a", "copy"), "1280x720"),
+                                 ("black", ("-vf", black, "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "copy"), "黑畫面 1.0"), ("fine", ("-c", "copy"), "")):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), *args, str(out)], check=True)
+            with mock.patch.dict(os.environ, {"FILM_CHECK_RENDER": str(self.tmp / "none.py")}):
+                code, text = call(film_check.main, "film", self.cut, "--no-render-check", "沒裝", "--deliver", out)
+            self.assertEqual((code, word in text), (1 if word else 0, True), (name, text))
+        self.damaged(out)
+        for option, checker in ((("--no-render-check", "沒裝"), {"FILM_CHECK_RENDER": str(self.tmp / "none.py")}), ((), {})):
+            with mock.patch.dict(os.environ, checker):
+                code, text = call(film_check.main, "film", self.cut, *option, "--deliver", out)
+            self.assertEqual((code, "[ERROR] 要交的檔有畫格解不開" in text), (1, True), text)
+        self.assertEqual(call(film_check.main, "film", self.cut)[0], 0)                     # the film itself is fine
+        spec["shots"] = [{**s, "audio_mode": "silent"} for s in spec["shots"]]              # silent on purpose, and music put to it afterwards
+        (self.tmp / "s.json").write_text(json.dumps(spec), encoding="utf-8")
+        self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        self.assertEqual(call(film_check.main, "film", self.cut)[0], 0)
+        self.assertIn("--silent", self.argv())
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-f", "lavfi", "-i", "sine=f=220:d=4,volume=6dB", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", str(out)], check=True)
+        self.assertEqual(call(film_check.main, "film", self.cut, "--deliver", out)[0], 0)
+        self.assertNotIn("--silent", self.argv())                                           # so a hole in the music is not waved through
+
+    def test_a_file_made_from_an_earlier_version(self):
+        pictures = {"S01": "testsrc2=s=640x360:r=24:d=2", "S02": "mandelbrot=s=640x360:r=24", "S03": "smptebars=s=640x360:r=24:d=2"}
+        for sid, source in pictures.items():
+            make(self.tmp / "work" / sid / "muse_raw.mp4", source, "null", "-t", "2")
+        (self.tmp / "s.json").write_text(json.dumps({"project": "m", "shots": [{"shot_id": s} for s in pictures]}), encoding="utf-8")
+        again = lambda: self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        again()
+        film, out = self.cut / "m_1080p.mp4", self.tmp / "o.mp4"
+
+        def told(*args):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), *args, "-c:v", "libx264", "-preset", "ultrafast", str(out)], check=True)
+            return [w for w in call(film_check.main, "film", self.cut, "--deliver", out)[1].splitlines() if "要交的檔" in w]
+        for name, look in (("subtitle", "drawbox=x=200:y=880:w=1500:h=120:color=white:t=fill"), ("title", "drawbox=x=400:y=380:w=1100:h=160:color=white:t=fill"),
+                           ("logo", "drawbox=x=1600:y=40:w=280:h=120:color=red:t=fill"), ("graded", "eq=contrast=1.2:gamma=1.2:saturation=0.6"), ("warm", "colorbalance=rs=.2:bs=-.2")):
+            self.assertEqual(told("-vf", look), [], name)
+        found = told("-vf", "tpad=start=24:start_mode=add:color=gray,drawbox=t=fill:color=white:enable='between(n,95,95)'")
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("多 1.00 秒（前面多 1.00 秒）", found[0])
+        flash = [w for w in json.loads((self.cut / "film_check.json").read_text(encoding="utf-8"))["warnings"] if w.startswith("S02 鏡內 0.9") or w.startswith("S02 鏡內 1.0")]
+        self.assertTrue(flash and "成片 4.0 秒" in flash[0] or "成片 3.9 秒" in flash[0], flash)       # one second later than in the film, and seen in the other file
+        found = told("-ss", "1")
+        self.assertIn("少 1.00 秒（前面少 1.00 秒）", found[0])
+        told("-vf", "null")
+        make(self.tmp / "work" / "S02" / "muse_raw.mp4", "cellauto=s=640x360:r=24:rule=110", "null", "-t", "2")
+        again()                                                                             # the shot was made anew, the other file was forgotten
+        film_time = film.stat().st_mtime
+        for when, lines in ((film_time - 60, 2), (film_time + 60, 1)):
+            os.utime(out, (when, when))
+            code, text = call(film_check.main, "film", self.cut, "--deliver", out)
+            found = [w for w in text.splitlines() if "要交的檔" in w]
+            self.assertEqual((code, len(found), "S02 的畫面" in found[-1]), (0, lines, True), found)
+        told("-vf", "null")
+        make(self.tmp / "work" / "S02" / "muse_raw.mp4", "testsrc=s=640x360:r=24", "null", "-t", "3")               # made anew, and longer: S01 and S03 are what they were
+        again()
+        found = [w for w in call(film_check.main, "film", self.cut, "--deliver", out)[1].splitlines() if "的畫面" in w]
+        self.assertTrue(len(found) == 1 and "S02 的畫面" in found[0] and "S03" not in found[0] and "S01" not in found[0], found)
+        make(out, "life=s=1920x1080:r=24:mold=10", "null", "-t", "6")
+        self.assertTrue(any("整支 的畫面" in w and "拿錯檔" in w and "刻意改過長度" in w for w in call(film_check.main, "film", self.cut, "--deliver", out)[1].splitlines()))
+
+    def test_what_is_said_about_the_other_file_without_the_shared_checker(self):
+        for sid in ("S01", "S02"):
+            make(self.tmp / "work" / sid / "muse_raw.mp4", "testsrc2=s=640x360:r=24:d=3" + (",hue=h=90" if sid == "S02" else ""), "null",
+                 "-f", "lavfi", "-i", "aevalsrc='0.9*sin(2*PI*330*t)*exp(-11*mod(t,0.8))+0.05*sin(2*PI*110*t)':s=48000:d=3", "-c:a", "aac")
+        (self.tmp / "s.json").write_text(json.dumps({"project": "m", "shots": [{"shot_id": "S01"}, {"shot_id": "S02"}]}), encoding="utf-8")
+        self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        film, out = self.cut / "m_1080p.mp4", self.tmp / "o.mp4"
+        peak = json.loads((self.cut / "assemble_report.json").read_text(encoding="utf-8"))["final_true_peak"]
+        self.assertLess(peak, -1.5)
+        for name, args, words in (("louder", ("-c:v", "copy", "-af", f"volume={-0.3 - peak:.2f}dB", "-c:a", "aac", "-b:a", "256k"), ["真峰值 -0"]),
+                                  ("a little louder", ("-c:v", "copy", "-af", f"volume={-1.6 - peak:.2f}dB", "-c:a", "aac", "-b:a", "256k"), []),
+                                  ("half the sound", ("-c:v", "copy", "-af", "atrim=0:3", "-c:a", "aac"), ["畫面 6.0 秒、聲音 3.0 秒"]),
+                                  ("30 a second", ("-r", "30", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "copy"), ["每秒 30 格，組好的成片是 24 格"])):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), *args, str(out)], check=True)
+            with mock.patch.dict(os.environ, {"FILM_CHECK_RENDER": str(self.tmp / "none.py")}):
+                code, text = call(film_check.main, "film", self.cut, "--no-render-check", "沒裝", "--deliver", out)
+            told = [w for w in text.splitlines() if "要交的檔" in w and "LUFS" not in w]
+            self.assertEqual((code, len(told)), (0, len(words)), (name, told))
+            self.assertTrue(all(w in t for w, t in zip(words, told)), (name, told))
+        report = json.loads((self.cut / "assemble_report.json").read_text(encoding="utf-8"))
+        said = lambda before: [n for n in film_check.other_file_notes({**report, "final_true_peak": before}, film, film, -16.0, -0.4, 144)[0] if "真峰值" in n]
+        self.assertEqual([len(said(before)) for before in (-3.0, -0.4, -0.1, None)], [1, 0, 0, 1])       # no higher than the film's own: the assembler has said so
+
+    def test_the_approval_of_an_earlier_version_still_finds_its_file(self):
+        self.signed()
+        other = self.tmp / "o.mp4"
+        shutil.copy(self.cut / "m_1080p.mp4", other)
+        self.assertEqual(call(film_check.main, "film", self.cut, "--deliver", other)[0], 0)
+        self.assertEqual(call(film_check.main, "sign", self.cut, "--by", "a", "--note", "b", "--result", "pass")[0], 0)
+        self.build({"shot_id": "S01"})
+        old = next(self.cut.glob("prev-*"))
+        code, text = call(film_check.main, "status", old)
+        self.assertEqual((code, f"file={other.resolve()}" in text), (0, True), text)
+
+    def test_a_new_mix_has_its_own_loudness(self):
+        for sid in ("S01", "S02"):
+            make(self.tmp / "work" / sid / "muse_raw.mp4", "testsrc2=s=320x180:r=24:d=3", "null", "-f", "lavfi", "-i", "sine=f=220:d=3,tremolo=f=5:d=0.6", "-c:a", "aac")
+        (self.tmp / "s.json").write_text(json.dumps({"project": "m", "shots": [{"shot_id": "S01", "dialogue": "一"}, {"shot_id": "S02", "dialogue": "二"}]}), encoding="utf-8")
+        self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        film, out = self.cut / "m_1080p.mp4", self.tmp / "o.mp4"
+        music = ("-f", "lavfi", "-i", "anoisesrc=d=6:c=pink:a=0.05:r=48000,aformat=channel_layouts=stereo", "-filter_complex")
+        for name, args, word in (("encoded again", ("-af", "anull", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k"), ""),
+                                 ("subtitles", ("-vf", "drawbox=x=300:y=900:w=900:h=80:color=white:t=fill", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "copy"), ""),
+                                 ("music, too quiet", (*music, "[0:a][1:a]amix=inputs=2:duration=first:normalize=0,volume=-4dB[a]", "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac"), "配樂版"),
+                                 ("music, as it should be", (*music, "[0:a][1:a]amix=inputs=2:duration=first:normalize=0,volume=1.8dB[a]", "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac"), ""),
+                                 ("music, clipped", (*music, "[0:a][1:a]amix=inputs=2:duration=first:normalize=0,volume=30dB,alimiter=limit=1:level=0,volume=-0.1dB[a]", "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac"), "真峰值"),
+                                 ("a title in front", ("-vf", "tpad=start=24:start_mode=clone", "-af", "adelay=1000:all=1", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac"), "多 1.00 秒"),
+                                 ("a second cut off", ("-t", "5", "-c", "copy"), "少 0.9")):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), *args, str(out)], check=True)
+            code, text = call(film_check.main, "film", self.cut, "--deliver", out)
+            told = [w for w in text.splitlines() if "要交的檔" in w]
+            self.assertEqual((code, len(told), word in " ".join(told)), (0, 2 if "clipped" in name else 1 if word else 0, True), (name, text))      # clipped: too loud as well
+
+    def test_gaps_in_the_sound_are_looked_for_in_the_clips_own_sound(self):
+        room = ("-f", "lavfi", "-i", "anoisesrc=d=3:c=pink:a=0.05:seed=3:r=48000,volume='if(between(t,1,1.3),0,1)':eval=frame", "-c:a", "aac")
+        for sid in ("S01", "S02"):
+            make(self.tmp / "work" / sid / "muse_raw.mp4", "testsrc2=s=320x180:r=24:d=3", "null", *room)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=220:d=3,volume='if(between(t,1,1.5),0,1)':eval=frame", str(self.tmp / "work" / "S02" / "voice.wav")], check=True)
+        (self.tmp / "s.json").write_text(json.dumps({"project": "m", "shots": [{"shot_id": "S01"}, {"shot_id": "S02", "voice_wav": "voice.wav"}]}), encoding="utf-8")
+        self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
+        told = [w for w in call(film_check.main, "film", self.cut)[1].splitlines() if "聲音斷了" in w]
+        self.assertEqual(len(told), 1, told)
+        self.assertIn("S01 聲音斷了 1 次", told[0])
+
+    def test_the_shared_checker_measures_beats_and_light_the_same_way(self):
+        place = Path(film_check.__file__).resolve().parents[2] / "code-animation-video" / "scripts"
+        if not (place / "check_render.py").is_file():
+            self.skipTest("code-animation-video is not installed")
+        sys.path.insert(0, str(place))
+        self.addCleanup(sys.path.remove, str(place))
+        import check_render
+        noise = random.Random(8)
+        for n in (2, 3, 4, 5, 7, 10):
+            steps = [0.05 if i % n == 1 else noise.uniform(0.7, 1.4) for i in range(90)]
+            far = [noise.uniform(1.5, 3) for _ in range(22)]
+            self.assertEqual(check_render.held_beats(steps, 24, far), film_check.held_beats(steps, 24, far), n)
+        levels = [100.0] * 20 + [112.0] * 20 + [90.0] * 20
+        steps, frames = [abs(b - a) for a, b in zip(levels, levels[1:])], [{"u": 128, "v": 128, "low": y - 9, "high": y + 9} for y in levels]
+        self.assertEqual(check_render.sudden_light(levels, steps, frames), film_check.sudden_light(levels, steps))
+        self.assertEqual([w for w in film_check.SAID_PER_SHOT if w not in (place / "check_render.py").read_text(encoding="utf-8")], [])
+
     def test_everything_the_film_is_made_of_belongs_to_the_approval(self):
         self.signed()
         work, spec = self.tmp / "work", self.tmp / "s.json"
@@ -5557,16 +6440,21 @@ class FilmTests(unittest.TestCase):
             code, text = call(film_check.main, "film", self.cut, "--no-render-check", "沒裝")
             self.assertEqual(code, 1, text)
             self.assertIn(part, text)
-        report = {"fps": 24, "shots": [{"shot_id": "S01", "seconds": 5.0}], "final_lufs": -16}
+        report = {"fps": 24, "aspect": "16:9", "shots": [{"shot_id": "S01", "seconds": 5.0}]}
         light, dark = (200.0, 90.0), (22.0, 18.0)
         film = lambda rows, **k: {"levels": [(m, 128.0, 128.0) for _, m in rows], "tops": [t for t, _ in rows], "bad": [], "exit": 0, **k}
-        self.assertIn("解不開", film_check.own_errors(report, film([light] * 120, exit=183), 1.0)[0])
-        self.assertEqual(film_check.own_errors(report, film([light] * 120, exit=183), None), [])           # the shared checker says that
-        self.assertEqual(film_check.own_errors(report, film([light] * 120, bad=["Invalid NAL unit size"]), 1.0), [])
+        self.assertIn("解不開", film_check.own_errors(report, film([light] * 120, exit=183), 120, 1.0, (1920, 1080), True)[0])
+        self.assertIn("解不開", film_check.own_errors(report, film([light] * 120, exit=183), 120, None, (1920, 1080), True)[0])      # with the shared checker as well
+        for size, heard, silent, alone, word in (((1280, 720), True, False, 1.0, "1280x720"), ((1920, 1080), False, False, 1.0, "沒有聲音"), ((1920, 1080), False, True, 1.0, ""),
+                                                 ((1280, 720), False, False, None, "")):          # those two the shared checker says by itself
+            shots = {**report, "shots": [{**report["shots"][0], "silent": silent}]}
+            found = film_check.own_errors(shots, film([light] * 120), 120, alone, size, heard)
+            self.assertEqual((len(found), word in "".join(found)), (1 if word else 0, True), (size, heard, silent, alone))
+        self.assertEqual(film_check.own_errors(report, film([light] * 120, bad=["Invalid NAL unit size"]), 120, 1.0, (1920, 1080), True), [])
         for n, limit, want in ((24, 1.0, "黑畫面 2.00–3.00 秒"), (20, 1.0, ""), (24, 1.5, ""), (72, 1.0, "黑畫面 2.00–5.00 秒")):
-            found = film_check.own_errors(report, film(([light] * 48 + [dark] * n + [light] * 120)[:120]), limit)
+            found = film_check.own_errors(report, film(([light] * 48 + [dark] * n + [light] * 120)[:120]), 120, limit, (1920, 1080), True)
             self.assertEqual([f.split("（")[0] for f in found], [want] if want else [], (n, limit))
-        self.assertEqual(film_check.own_errors(report, film([(31.0, 36.0)] * 120), 1.0), [])               # a small lamp in a dark room
+        self.assertEqual(film_check.own_errors(report, film([(31.0, 36.0)] * 120), 120, 1.0, (1920, 1080), True), [])               # a small lamp in a dark room
 
     def test_a_black_shot_with_a_subtitle_without_the_shared_checker(self):
         for k, line in enumerate(("短句", "這一句很長很長要講到兩行才放得下，所以字幕會佔掉畫面下方比較大的一塊地方，看看會不會漏掉")):
@@ -5582,7 +6470,7 @@ class FilmTests(unittest.TestCase):
         self.build({"shot_id": "S01"}, {"shot_id": "S02"}, source=SLIDE.format(1))
         make(self.tmp / "work" / "S02" / "muse_raw.mp4", SLIDE.format(2), "negate=enable='gte(t,1)'")
         self.assertEqual(call(assemble_flow.main, self.tmp / "s.json", "--work-dir", self.tmp / "work", "--out-dir", self.cut, "--no-subs")[0], 0)
-        found = [line for line in call(film_check.main, "film", self.cut)[1].splitlines() if "鏡內" in line]
+        found = [line for line in call(film_check.main, "film", self.cut)[1].splitlines() if "鏡內" in line and "很糊" not in line]
         self.assertEqual(len(found), 1, found)
         self.assertIn("S02 鏡內 1.0 秒（成片 2.0 秒）", found[0])
 

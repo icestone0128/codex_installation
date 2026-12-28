@@ -1165,8 +1165,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.12.1"
-  last-updated: "2026-12-27"
+  version: "0.12.3"
+  last-updated: "2026-12-28"
 ---
 
 # 程式動畫影片
@@ -1281,7 +1281,7 @@ metadata:
 ## 驗收標準
 
 - `planning/TOOL_EVALUATION.md` 通過 `video-tool-evaluation` 的 validator。
-- 全片 `check_render.py` 結果是 `PASS`：尺寸、fps、編碼、音軌正確，整支能解碼，畫面和聲音一起結束，沒有 1 秒以上的黑畫面或一閃而過的黑白格；B 模式的畫面與聲音都不比原音檔短；A 模式響度在目標 ±1 LU 內、true peak ≤ −1 dBFS，或在交付說明寫明理由。「畫面靜止」「近乎空白」警告都已修掉或寫明理由。
+- 全片 `check_render.py` 結果是 `PASS`：尺寸、fps、編碼、音軌正確，整支能解碼，畫面和聲音一起結束，沒有 1 秒以上的黑畫面或一閃而過的黑白格；B 模式的畫面與聲音都不比原音檔短；A 模式響度在目標 ±1 LU 內、true peak ≤ −1 dBFS，或在交付說明寫明理由。「畫面靜止」「近乎空白」「held frames」（固定每幾格停一格）「sudden light」（整個畫面突然變亮或變暗）警告都已修掉或寫明理由；刻意兩格一動的動畫，held frames 寫一句說明即可。
 - 最後一版的 contact sheet 每一張都親眼看過：A 是每個子句落定的畫面，B 是開頭、中段、每個轉場、每段副歌與結尾。指定文字逐字正確，沒有簡體、缺字或豆腐字。
 - A：每個數字在畫面上標了宣稱或估算；照片的作者與授權、AI 生成的標示都在畫面上；字型只有一種且已瘦身。
 - 有數學（兩種模式都算）：最後一版的 `math_check.py verify` 是 `RESULT PASS`，`DELIVERY.md` 的「已渲染並檢查」抄了它的最後一行。
@@ -5562,7 +5562,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 | 一閃而過（不到 0.09 秒：24–30 fps 是 1–2 格，60 fps 是 5 格以內）的全黑或全白，前後 0.5 秒內沒有 `--transitions` 的時間；硬切中間夾的那一格、片頭第一格和片尾最後一格也算 | `--flash-ok <秒,...>`（寫它印出的時間，前後 0.1 秒內才算）；素材裡本來就有的閃光燈也用它放行 |
 | 抽查畫面或 `contact_sheet.jpg` 有一張沒產生（會寫出是哪一秒） | 沒有放行參數 |
 
-- 要處理的警告：轉場旁邊的閃黑閃白、切到白底或黑底頁面時字晚一兩格才出現（那一瞬間是空頁）、其他亮度突然跳開又跳回同一個畫面的格、較短的黑畫面、2 秒以上完全不動、字幕帶以上「近乎空白」（多半是轉場蓋住段落開頭）、幀率忽快忽慢、2 秒以上靜音、破音、`--loudness` 時響度不在目標 ±1 LU 或 true peak 高於 −1 dBFS。每條要修掉，或在 `DELIVERY.md` 寫理由（例如結尾停格）。
+- 要處理的警告：轉場旁邊的閃黑閃白、切到白底或黑底頁面時字晚一兩格才出現（那一瞬間是空頁）、其他亮度突然跳開又跳回同一個畫面的格、較短的黑畫面、2 秒以上完全不動、固定每隔幾格停一格（`held frames`，看起來一頓一頓；多半是來源幀率和成片不同；刻意每兩三格才畫一次的除外）、整個畫面一格內突然變亮或變暗又不是轉場（`sudden light`，看那一秒是不是閃爍）、字幕帶以上「近乎空白」（多半是轉場蓋住段落開頭）、幀率忽快忽慢、2 秒以上靜音、破音、`--loudness` 時響度不在目標 ±1 LU 或 true peak 高於 −1 dBFS。每條要修掉，或在 `DELIVERY.md` 寫理由（例如結尾停格）。
 - **預期的尺寸與幀率**，由上往下取第一個有的：`--width`／`--height`／`--fps` → `--portrait`（1080×1920）→ `--source <剪接前或燒字幕前的檔>`（照來源，尺寸已算進手機直拍的旋轉與非正方形像素）→ 1920×1080、30 fps。只剪接、燒字幕、混音的片給 `--source` 就好；橫片轉直式給 `--source <來源檔> --portrait`，尺寸查 1080×1920、幀率仍照來源查。來源是可變幀率、或平均被缺格與停久的最後一格拉低時，沒有單一數字可比，只列出數字，並檢查成片自己的幀率穩不穩。來源本來就沒有聲音時，成片沒有音軌只警告。
 - 尺寸看的是**播放出來的樣子**：ffmpeg 只寫 `scale=1080:1920` 會留下像素比例標記，檔案存成 1080×1920、播出來卻還是橫的，這種會 `FAIL`，在 `scale` 後面加 `setsar=1` 重新輸出。有好幾條音軌時，量播放器預設開的那一條。
 - 閃屏檢查看的是整格平均亮度，深色底的片裡元素消失一格、只剩底色時亮度變化太小，抓不到；轉場前後的抽查畫面仍要自己看。
@@ -7517,8 +7517,9 @@ Hard checks (exit 1):
   - no stray black or white frames (under 0.09 s: 1-2 frames at 24-30 fps, up to 5 at 60 fps)
     away from --transitions, the first and last frames included; list a deliberate flash with --flash-ok
   - every spot frame and the contact sheet were really written
-Reported for review: other sudden brightness flickers, shorter black stretches, static
-stretches where nothing moves, near-blank pictures above the caption band (a transition
+Reported for review: other sudden brightness flickers, shorter black stretches, motion that
+stops on every n-th frame, the whole picture getting lighter or darker in one step (one line
+each for the whole film; both can be meant), static stretches where nothing moves, near-blank pictures above the caption band (a transition
 covering a section start), a variable frame rate, long silences, clipping, and a spot-check
 contact sheet of the opening, quarter points, transitions, flashes and ending.
 
@@ -7557,6 +7558,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -7761,6 +7763,10 @@ FLASH_STILL = 5.0       # beside a blank frame that stands out less than FLASH_J
 FLASH_BLINK = 3.0       # the very same picture a frame or two later, not another page that looks alike
 FLASH_OK_REACH = 0.1    # a --flash-ok time clears the flash it points at, not the next one
 FLASH_LINES = 8         # flashes printed one by one; the report file keeps all of them
+BEAT_HELD, BEAT_SHARE = 0.4, 0.8        # a held picture moves this little against its neighbours; this share of the beat has to
+BEAT_MOTION, BEAT_FAR = 0.5, 1.3        # mean step below which nothing looks jerky; how far four frames of real motion get
+LIGHT_STEP, LIGHT_WHOLE = 3.0, 0.85     # mean luma step; share of the change that goes the same way everywhere
+LIGHT_TINT = 3.0        # the colours stay where they were, or it is another picture
 NEARLY_BLACK, NEARLY_WHITE = 32.0, 222.0  # limited-range luma: #121212 is 31, #FFFFFF is 235
 # Printed at error level by files that still show every frame: reference bookkeeping after a
 # stream copy, and QuickTime side tracks. Listed as a warning instead of failing the film.
@@ -7886,6 +7892,73 @@ def edge_flash(run: list[dict], extreme, film_end: float = 0.0) -> list[dict]:
              "soft": late_drawing(kind, None, picture)}] if end - start < FLASH_MAX else []
 
 
+def held_beats(steps: list[float], fps: float, far: list[float]) -> list[tuple[int, int, int]]:
+    """[(first frame, last frame, n)]: stretches where every n-th picture (2-10) hardly differs from the one before while
+    the others move on. Looked at a second at a time, or for as long as four held pictures take. far[k] is the change
+    from frame 4k to four frames later: real motion adds up, the shimmer of a coded still picture does not.
+    Same measure and limits as film_check.py in google-flow-video, set on real clips there."""
+    found = []
+    for n in range(2, 11):
+        window = max(12, round(fps), 4 * n)
+        for at in range(0, len(steps) - window + 1, max(1, window // 4)):
+            part = steps[at:at + window]
+            for phase in range(n):
+                beat, rest = part[phase::n], [x for i, x in enumerate(part) if i % n != phase]
+                usual = statistics.median(rest)
+                if usual < BEAT_MOTION or sum(x < 0.6 * usual for x in beat) < BEAT_SHARE * len(beat):
+                    continue
+                later = far[(at + 3) // 4:(at + window) // 4]
+                if statistics.median(beat) < BEAT_HELD * usual and not (later and statistics.median(later) < BEAT_FAR * usual):
+                    found.append((at, at + window, n))
+                    break
+    merged: list[tuple[int, int, int]] = []
+    for at, end, n in sorted(found):
+        if merged and at <= merged[-1][1]:  # every 2nd held is every 4th held as well: the shorter beat names it
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]), min(n, merged[-1][2]))
+        else:
+            merged.append((at, end, n))
+    return merged
+
+
+def sudden_light(levels: list[float], steps: list[float], frames: list[dict]) -> list[tuple[int, float]]:
+    """[(frame, change)]: the whole picture gets lighter or darker in one step. A fade moves on in the next frame and is
+    left out, and so is a cut, where the colours or the contrast change along with the brightness."""
+    jump = [b - a if abs(b - a) >= LIGHT_WHOLE * s else 0.0 for a, b, s in zip(levels, levels[1:], steps)]
+    found = []
+    for i, x in enumerate(jump):
+        beside = [jump[k] for k in (i - 1, i + 1) if 0 <= k < len(jump)]
+        if abs(x) < LIGHT_STEP or any(y * x > 0 and abs(y) > abs(x) / 2 for y in beside) or i + 1 >= len(frames):
+            continue
+        a, b = frames[i], frames[i + 1]
+        if any(f["high"] <= NEARLY_BLACK or f["low"] >= NEARLY_WHITE for f in (a, b)):
+            continue  # to or from an empty page: the black, flash and near-blank checks speak about those
+        if max(abs(a["u"] - b["u"]), abs(a["v"] - b["v"])) <= LIGHT_TINT and (b["low"] - a["low"]) * x >= 0 and (b["high"] - a["high"]) * x >= 0:
+            found.append((i + 1, x))
+    return found
+
+
+def beat_and_light(seen: dict, near: list[float], report: dict, warnings: list[str]) -> None:
+    """One line at most for each kind: an animation drawn on twos on purpose must not bury the other findings."""
+    frames, moved = seen["frames"], seen["moved"]
+    times = [f["t"] for f in frames]
+    usual = frame_steps(times)["usual"]
+    if not usual or len(moved["step"]) + 1 != len(frames):
+        return
+    beats = [(times[a], times[min(b, len(times) - 1)], n) for a, b, n in held_beats(moved["step"], 1 / usual, moved["far"])]
+    light = [(times[i], x) for i, x in sudden_light(moved["level"], moved["step"], frames)
+             if not any(abs(times[i] - m) <= 0.5 for m in near)]
+    report["held_beats"] = [[round(a, 2), round(b, 2), n] for a, b, n in beats]
+    report["sudden_light"] = [[round(t, 3), round(x)] for t, x in light]
+    if beats:
+        every = "/".join({2: "2nd", 3: "3rd"}.get(n, f"{n}th") for n in sorted({n for *_, n in beats}))
+        warnings.append(f"held frames: motion stops on every {every} frame in {len(beats)} stretch{'es' if len(beats) > 1 else ''}, "
+                        f"the longest {max(b - a for a, b, _ in beats):.1f}s, the first {beats[0][0]:.2f}-{beats[0][1]:.2f}s; it looks jerky "
+                        "unless the drawing moves on twos or threes on purpose")
+    if light:
+        warnings.append(f"sudden light: the whole picture turns lighter or darker in one step in {len(light)} place{'s' if len(light) > 1 else ''}, "
+                        f"the first at {light[0][0]:.2f}s ({light[0][1]:+.0f}); look for a flicker")
+
+
 def read_stats(path: Path) -> list[dict]:
     """signalstats rows printed by the metadata filter: one dict per frame, `t` plus the values."""
     rows: list[dict] = []
@@ -7908,7 +7981,13 @@ def scan(video: Path, v: dict | None, a: dict | None, args, work: Path) -> dict:
     if v:
         keep = 1 - args.caption_band
         chains += [
-            f"[0:{v['index']}]split=3[whole][upper][small]",
+            # first one size and one pixel format: a film joined from different clips may change them half way, and
+            # not every filter can follow; for any other film this scale does nothing
+            f"[0:{v['index']}]scale=iw:ih,format={v.get('pix_fmt') or 'yuv420p'},split=4[whole][upper][small][beat]",
+            "[beat]scale=160:90:flags=area,format=yuv420p,split=3[beat_level][beat_step][beat_far]"]
+        for name, change in (("level", ""), ("step", "tblend=all_mode=difference,"), ("far", "framestep=4,tblend=all_mode=difference,")):
+            chains.append(f"[beat_{name}]{change}signalstats,metadata=mode=print:file={name}.txt:key=lavfi.signalstats.YAVG,nullsink")
+        chains += [
             f"[whole]blackdetect=d=0.1:pix_th={args.black_pix},freezedetect=n=0.001:d={args.min_freeze},nullsink",
             f"[upper]crop=iw:ih*{keep:.3f}:0:0,fps=5,{EIGHT_BIT},signalstats,metadata=print:file=upper.txt,nullsink",
             "[small]scale=64:64:flags=area,format=yuv420p,split=3[picked][light][dark]",
@@ -7925,14 +8004,15 @@ def scan(video: Path, v: dict | None, a: dict | None, args, work: Path) -> dict:
         else:
             chains.append(f"[0:{a['index']}]{measure}[sound]")
         maps += ["-map", "[sound]"]
-    done = call([tool("ffmpeg"), "-hide_banner", "-nostats", "-loglevel", "repeat+level+info",
+    # a film joined without re-encoding may change its colour tag half way; ffmpeg would start every filter again there
+    done = call([tool("ffmpeg"), "-hide_banner", "-nostats", "-loglevel", "repeat+level+info", "-reinit_filter:v", "0",
                  "-i", str(video.resolve()), "-filter_complex", ";".join(chains), *maps,
                  "-f", "null", "-"], str(work))
     bad, harmless = [], []
     for line in done.stderr.splitlines():
-        row = re.match(r"((?:\[[^\]]* @ [^\]]*\] )*)\[(?:error|fatal|panic)\] (.*)", line)
+        row = re.match(r"((?:\[[^\]]* @ [^\]]*\] )*)\[(?:error|fatal|panic|warning(?=\] corrupt decoded frame))\] (.*)", line)
         if not row or "null @" in row.group(1):  # the null output is ours, not the film's
-            continue
+            continue  # a frame the decoder itself marks as damaged is only a warning to ffmpeg; the picture is broken all the same
         text = re.sub(r" @ [^\]]*", "", row.group(1)) + row.group(2).strip()
         (harmless if any(h in text.lower() for h in HARMLESS) else bad).append(text)
     frames = [{"t": r["t"], "avg": r["YAVG"], "low": r["YLOW"], "high": r["YHIGH"], "min": r["YMIN"],
@@ -7942,7 +8022,8 @@ def scan(video: Path, v: dict | None, a: dict | None, args, work: Path) -> dict:
         for f, r in zip(frames, read_stats(work / f"{name}.txt")):
             f[share] = ((r.get("YAVG") or 16.0) - 16) / 219
     return {"log": done.stderr, "exit": done.returncode, "bad": bad, "harmless": harmless,
-            "upper": read_stats(work / "upper.txt"), "frames": frames}
+            "upper": read_stats(work / "upper.txt"), "frames": frames,
+            "moved": {name: [r.get("YAVG") or 0.0 for r in read_stats(work / f"{name}.txt")] for name in ("level", "step", "far")}}
 
 
 WAVE_W, WAVE_H = 1800, 280
@@ -8135,7 +8216,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="check_render_") as tmp:
         work = Path(tmp)
         seen = scan(args.video, v, a, args, work) if v or a else {
-            "log": "", "exit": 0, "bad": [], "harmless": [], "upper": [], "frames": []}
+            "log": "", "exit": 0, "bad": [], "harmless": [], "upper": [], "frames": [], "moved": {"level": [], "step": [], "far": []}}
         log, frames = seen["log"], seen["frames"]
         report["decode"] = {"exit_code": seen["exit"], "error_lines": len(seen["bad"]), "first": seen["bad"][:5]}
         if seen["exit"] or seen["bad"]:
@@ -8257,6 +8338,7 @@ def main() -> int:
 
             report["flashes"] = find_flashes(frames, picture[1] if picture else 0.0)
             check_flashes(report["flashes"], transitions, flash_ok, errors, warnings)
+            beat_and_light(seen, transitions + flash_ok + [f[k] for f in report["flashes"] for k in ("start", "end")], report, warnings)
 
     if a:
         quiet = [(s, e if e is not None else duration)
@@ -18545,6 +18627,101 @@ def clip(levels, fps=30.0):
 
 
 BLACK, WHITE = frame(0, 16), frame(0, 235)
+
+
+class BeatAndLightTests(unittest.TestCase):
+    def lines(self, vf="null", source="testsrc2=s=320x180:r=24:d=4", *options, second=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            film, out = Path(tmp) / "f.mp4", Path(tmp) / "o"
+            make = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, *(["-f", "lavfi", "-i", second] if second else []),
+                    *(["-filter_complex", vf] if second else ["-vf", vf]), "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", str(film)]
+            subprocess.run(make, check=True)
+            with mock.patch.object(sys, "argv", ["check_render.py", str(film), "--source", str(film), "--silent", "--out-dir", str(out), *options]), redirect_stdout(io.StringIO()):
+                code = check_render.main()
+            report = json.loads((out / "render_check.json").read_text(encoding="utf-8"))
+        return code, [w for w in report["warnings"] if w.startswith(("held frames:", "sudden light:"))], report
+
+    def test_a_steady_film_gets_no_line(self):
+        code, lines, report = self.lines()
+        self.assertEqual((code, lines, report["held_beats"], report["sudden_light"]), (0, [], [], []))
+
+    def test_held_frames_are_one_line_and_never_fail(self):
+        for n in (2, 3, 4):
+            code, lines, report = self.lines(f"select='mod(n,{n})',setpts=N/24/TB,fps=24*{n - 1}/{n},fps=24" if n > 2 else "fps=12,fps=24")
+            self.assertEqual((code, len(lines)), (0, 1), (n, lines))
+            self.assertIn("held frames: motion stops on every", lines[0])
+        code, lines, report = self.lines("fps=12,fps=24,split=2[a][b];[a]trim=0:1.5[x];[b]trim=2:3.5,setpts=PTS-STARTPTS[y];[1:v]trim=0:1.5[z];[x][z][y]concat=n=3",
+                                         second="testsrc2=s=320x180:r=24:d=4,negate")
+        self.assertEqual((code, len(lines)), (0, 1), lines)                    # two stretches, still one line
+        self.assertEqual(len(report["held_beats"]), 2)
+
+    def test_a_step_in_brightness_is_said_and_a_cut_is_not(self):
+        step = "eq=brightness='if(between(t,1,2),0.1,0)':eval=frame"
+        code, lines, report = self.lines(step)
+        self.assertEqual((code, len(lines)), (0, 1), lines)
+        self.assertIn("in 2 places, the first at 1.0", lines[0])
+        self.assertEqual(self.lines("fade=t=in:st=1:d=1:color=gray")[1], [])
+        for page in ("black", "white"):                                        # an ending on an empty page has its own lines
+            self.assertEqual(self.lines(f"drawbox=t=fill:color={page}:enable='gte(t,3.5)'")[1], [], page)
+        self.assertEqual(self.lines(step, "testsrc2=s=320x180:r=24:d=4", "--transitions", "1,2")[1], [])
+        cut = self.lines("[0:v]trim=0:2[a];[1:v]trim=0:2[b];[a][b]concat=n=2", second="testsrc2=s=320x180:r=24:d=4,hue=h=120:s=0.6")[1]
+        self.assertEqual(cut, [])
+
+    def test_a_stray_frame_before_the_colour_tag_changes(self):
+        """Joined without re-encoding: ffmpeg would start its filters again at the change and forget the first half."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, tag, vf in (("a", "bt709", "drawbox=t=fill:color=black:enable='eq(n,20)'"), ("b", "smpte170m", "null")):
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=2", "-vf",
+                                f"{vf},setparams=colorspace={tag}:color_primaries={tag}:color_trc={tag}", "-c:v", "libx264", "-pix_fmt", "yuv420p", f"{tmp}/{name}.mp4"], check=True)
+            (Path(tmp) / "l.txt").write_text("file 'a.mp4'\nfile 'b.mp4'\n", encoding="utf-8")
+            film = f"{tmp}/j.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", f"{tmp}/l.txt", "-c", "copy", film], check=True)
+            with mock.patch.object(sys, "argv", ["check_render.py", film, "--source", film, "--silent", "--out-dir", f"{tmp}/o"]), redirect_stdout(io.StringIO()) as told:
+                self.assertEqual(check_render.main(), 1)
+            self.assertIn("goes black for 1 frame", told.getvalue())
+
+
+class ChangingFilmTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def part(self, name, size="320x180", pix="yuv420p", vf="null"):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=24:d=2", "-vf", vf, "-c:v", "libx264", "-pix_fmt", pix, str(self.tmp / name)], check=True)
+
+    def check(self, film):
+        with mock.patch.object(sys, "argv", ["check_render.py", str(film), "--source", str(film), "--silent", "--out-dir", str(self.tmp / "o")]), redirect_stdout(io.StringIO()):
+            code = check_render.main()
+        return code, json.loads((self.tmp / "o" / "render_check.json").read_text(encoding="utf-8"))["errors"]
+
+    def join(self, *names):
+        (self.tmp / "l.txt").write_text("".join(f"file '{n}'\n" for n in names), encoding="utf-8")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", str(self.tmp / "l.txt"), "-c", "copy", str(self.tmp / "j.mp4")], check=True)
+        return self.tmp / "j.mp4"
+
+    def test_a_film_that_changes_its_size_or_pixels_half_way(self):
+        black = "drawbox=t=fill:color=black:enable='eq(n,20)'"
+        self.part("a.mp4")
+        for name, args in (("small", {"size": "160x90"}), ("444", {"pix": "yuv444p"}), ("upright", {"size": "180x320"})):
+            self.part("b.mp4", **args)
+            self.assertEqual(self.check(self.join("a.mp4", "b.mp4")), (0, []), name)
+            self.part("b.mp4", vf=black, **args)
+            code, errors = self.check(self.join("a.mp4", "b.mp4"))
+            self.assertEqual((code, len(errors)), (1, 1), (name, errors))
+            self.assertIn("goes black for 1 frame at 2.8", errors[0])
+
+    def test_a_damaged_picture_that_ffmpeg_only_remarks_on(self):
+        self.part("a.mp4")
+        good = (self.tmp / "a.mp4").read_bytes()
+        rows = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "packet=size,pos", "-of", "csv=p=0", str(self.tmp / "a.mp4")], capture_output=True, text=True).stdout.split()
+        for k in (12, 20, 30, 40):
+            size, at = (int(x) for x in rows[k].split(",")[:2])
+            data = bytearray(good)
+            data[at + 8 + size // 4:at + size] = bytes((i * 73 + k) % 256 for i in range(size - 8 - size // 4))
+            (self.tmp / "b.mp4").write_bytes(data)
+            code, errors = self.check(self.tmp / "b.mp4")
+            self.assertEqual(code, 1, k)
+            self.assertIn("does not decode cleanly", errors[0])
 
 
 class FlashRuleTests(unittest.TestCase):

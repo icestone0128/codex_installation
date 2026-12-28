@@ -186,7 +186,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷、離線自習頁、答題卡、適性練習；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.12.0"
+  version: "0.13.0"
   last-updated: "2026-12-28"
 ---
 
@@ -310,7 +310,7 @@ metadata:
 | `editorial.py profile`／`history`／`compare` | 留比對用摘要（不可公開）；和舊卷比素材與解題策略；A／B 卷並排 |
 | `editorial.py shortlist <構想.json> --target 中` | 同一題位的幾個構想排順序 |
 | `editorial.py blind`／`reconcile`／`sheet` | 兩位以上盲解：白名單包、列出歧見與反例、改題後過期；不用多數決 |
-| `python-tools-python scripts/review_report.py <paper.json …> --out <新檔.html>` | 教師用離線複核頁：時間、翻頁、選項與詳解提醒、佔格率 |
+| `python-tools-python scripts/review_report.py <paper.json …> --out <新檔.html>` | 教師用離線複核頁：時間、翻頁、選項與詳解提醒、題圖與圖形選項縮圖、佔格率 |
 
 都只提醒，不取代第 5～7 步；做法見 `references/review-and-comparison.md`。
 
@@ -408,33 +408,21 @@ metadata:
 
 ## 從舊版升級
 
-0.7.0～0.11.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
+0.7.0～0.12.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
 
-### 0.12.0
+### 0.13.0
 
-新檢查都只提醒；會多擋下來的只有答案欄本來就壞掉的題目：單選空白或寫了兩個字母、多選少了一個字母。
+沒有新的擋項；變的是題本印出來的樣子，舊卷重排會看到。
 
-| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| 變更 | 舊卷會看到什麼 | 怎麼做 |
 | :-- | :-- | :-- |
-| 四選一的 `answer` 要剛好一個 A～D | 空白、`AB` 這類以前會安靜通過，現在是 ERROR「answer 要是 A～D」 | 補上答案 |
-| 逐題診斷 | 多出「…；要查：…」的 WARN：兩個選項數值相同、選項殘留「正解」、詳解選的和答案欄不同、詳解只重寫答案、不同題詳解整段一樣、誘答說明寫到正解、印出的配分和配分欄不同、最後算出的數值對不上 | 照「要查」重算再改；確定沒問題就留著 |
-| 作答時間 | 有寫預估分鐘的卷，缺幾題或缺共讀時間會提醒；剩不到 3 分鐘（或限時的 3%）也提醒。完全沒估的卷不提醒 | 補齊，或拿題本實際寫一次 |
-| 盲測包改用白名單 | `blind/packet.json` 不再有 `originality`、`evidence_span`、圖的替代文字這些會洩題的欄位；自己加的欄位被拿掉時印 WARN；圖複製到 `blind/圖/` | 看到 WARN 就確認題面沒有少東西 |
-| 多選答案寫成「A、」「(A」 | 以前默默存成 `["A"]`，現在 `lint`／`save-batch` 是 ERROR | 補上漏掉的字母或把符號拿掉 |
-| 圖 | `figure.py` 畫的 SVG 以前被頁面檢查當成外部資源，有 `visual` 的卷子 `render` 一定是 ERROR；題組的 `visual`、四個圖形選項 `visual_options` 以前不會畫、題本少一張圖也顯示沒有錯；現在會畫，畫不出來或版面少了題組材料圖是 ERROR | 重跑 `render`；規格錯就照訊息修 |
-| 金額與數學式 | 一段文字有兩個 `$` 時金額符號以前會不見（$5、NT$180）；巢狀分數、聯立式以前印成 `frac(…)` 原始記號；集合 `{x\|x>0}` 的大括號以前會不見 | 重跑 `render` |
-| 段考、學測補強卷 | `plan` 以前不吃 `--focus-file`；現在 `plan` 與 `workflow.py init` 都可以 | 不用處理 |
-| 欄位型別錯（題組寫成清單、小題寫成數字…） | 以前檢查中途當掉，現在寫出是第幾題哪一欄 | 照訊息修好再重跑 |
-| 盲測結果搬家 | 有答案的 `result.json` 以前放在要交出去的 `blind/` 裡，現在是卷資料夾的 `blind-result.json`（舊檔重發時自動搬）；非選沒作答算還沒盲測 | 只交 `blind/`；`resolution` 寫在新檔 |
-| 換圖也算改過 | 同檔名換掉圖檔、改大題說明或共用選項，審查、盲測、排版都會退回 | 照 `status` 補做 |
-| 下一步只有一個說法 | `NEXT.md`、`status`、`advance` 用同一個判斷；完成之後又改題會退回 | 自己改過審查手冊或盲測結果後跑一次 `status` |
-| 檢查程式不見了 | 找不到 `gates.py` 或 `item_diagnostics.py` 時 `check` 是 ERROR（以前只提醒） | 重裝技能 |
-| `--replace` | 題組整組換掉，不再留下舊的圖與共讀時間；兩個 Agent 同時存批次會排隊 | 看到「已經拿掉」的提醒時確認 |
-| 盲測會過期 | 盲測後改了題幹、選項、圖或答案：會考、學測的 `advance` 會退回盲測；段考與舊格式的盲測包只提醒 | `blind-packet --changed` 只重做那幾題 |
-| 排版 | 數學的 `3/4^2` 印成 3/(4²)、`x^2/3` 印成 (x²)/3（以前次方掛錯位置）；向量、根號、分數後面的平方不會掉到下一行；（應選 n 項）與（N 分）不斷行；印出來不到 130 dpi 的圖會提醒；學測整份卷多一則佔格率提醒；正式卷列出要翻頁對照的題組 | 重跑 `render`；數學卷看一次分數 |
-| 學測數B | 條件機率（D-11B-2）改算「機率」，不再算「數據分析」 | 提醒缺「數據分析」時，補一題 D-10-2 |
-| `workflow.py save-batch` | 重存一模一樣的一批，以前報「重複題號」，現在直接略過 | 不用處理 |
-
+| 變數斜體、單位正體 | 數學卷的變數、點名、線段字母（A、AB、m）排成斜體，單位、函數名、化學式、代號、縮寫維持正體 | 判斷和你要的不同時寫 `\text{A}` 或 `\mathit{A}`；歧義寫法怎麼判列在 `references/layout-and-rendering.md` |
+| 高中寫法 | `\hat`、`\det`、`\mathbb`、`Bmatrix`、增廣矩陣、`\binom` 等 130 多種以前印成原始記號，現在排得出來；聯立式大括號跟著高度伸縮 | 重跑 `render` |
+| 超過一頁的長文 | 以前是 ERROR，現在從句子之間自動分頁；單張圖或一列選項本身比一頁高仍是 ERROR | 重跑 `render`；圖縮小或拆開 |
+| 圖上的字 | 國中至少 8.5 pt、高中 8 pt；字夠大的圖形選項兩兩並排 | 不用處理 |
+| 答案一覽的填充答案 | 改用詳解的排法，`31/6` 印成直式分數 | 不用處理 |
+| 逐題診斷 | 英文結論句（the answer is…）、時刻、幾個解、答案欄不是字母的題也會和詳解比，提醒可能變多 | 照「要查」重算；確定沒錯就在回報說明 |
+| 自習頁 | 圖說和題組材料的式子改用和題本同一套排法 | 重新產生一次 |
 ## 隱私與著作權
 
 - 會考、學測試題、官方詳解與樣卷著作權屬心測中心與大考中心：原題只能放在 `private` 卷裡自己練，不放網站、不進 Git；技能不帶任何官方試題本或由它做成的版型頁。
@@ -6012,7 +6000,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/practice-page.html" <<'AGEN
 :root{@@VARS@@;color-scheme:light}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-padding:16px 0 96px}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.75 var(--font);overflow-wrap:anywhere}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.75 "Math Not",var(--font);overflow-wrap:anywhere}
 h1,h2,h3,p,ul,ol,figure,fieldset{margin:0;padding:0}
 *,*::before,*::after{box-sizing:border-box}
 fieldset{border:0;min-width:0}
@@ -6169,9 +6157,6 @@ sup,sub{font-size:.7em;line-height:0}
 .gapno{display:inline-block;min-width:2.6em;text-align:center;border-bottom:1.5px solid currentColor;margin:0 .2em}
 .mat{line-height:1.3;display:inline-table;vertical-align:middle;margin:0 .2em;padding:0 .35em;border:0 solid currentColor}
 .mr{display:table-row}.mc{display:table-cell;padding:.1em .35em}
-.mat.cases{margin-left:0;padding-left:.1em}
-.lb{display:inline-block;vertical-align:middle;line-height:1;margin-left:.1em}
-.r2{transform:scaleY(2.6)}.r3{transform:scaleY(3.9)}.r4{transform:scaleY(5.2)}.r5{transform:scaleY(6.5)}.r6{transform:scaleY(7.8)}
 .mat.paren{border-width:0 1.5px;border-radius:.8em}
 .mat.brack,.mat.bars{border-width:0 1.5px}
 .mat{border-collapse:separate;border-spacing:0}
@@ -6185,6 +6170,43 @@ sup,sub{font-size:.7em;line-height:0}
 .rad.tall>.rs::before{content:"";position:absolute;visibility:visible;inset:0;border-left:.62em solid currentColor;clip-path:polygon(0 calc(100% - .72em),30% calc(100% - .86em),52% calc(100% - .3em),90% 0,100% 0,100% .09em,95% .09em,58% 100%,46% 100%,22% calc(100% - .72em),4% calc(100% - .64em))}
 .rad.tall>.rc{display:block;padding:.16em .12em 0 .08em}
 .rad.tall>.ri{align-self:center;margin:0 -.5em 0 0;line-height:1;position:relative;top:-.2em}
+.rad:not(.tall){display:inline-flex;align-items:stretch;vertical-align:baseline}
+.rad:not(.tall)>.rs{position:relative;width:.62em;visibility:hidden;line-height:1}
+.rad:not(.tall)>.rs::before{content:"";position:absolute;visibility:visible;inset:0;border-left:.62em solid currentColor;clip-path:polygon(0 calc(100% - .72em),30% calc(100% - .86em),52% calc(100% - .3em),90% 0,100% 0,100% .09em,95% .09em,58% 100%,46% 100%,22% calc(100% - .72em),4% calc(100% - .64em))}
+.rad:not(.tall)>.rc{display:block;align-self:baseline;line-height:1.25;padding:.06em .12em 0 .08em}
+.rad:not(.tall)>.ri{line-height:1;margin:0 -.45em 0 0}
+@font-face{font-family:"Math Not";src:local("STIX Two Math"),local("STIXTwoMath-Regular"),local("Cambria Math"),local("Apple Symbols");unicode-range:U+2102,U+210D,U+2115,U+2119,U+211A,U+211D,U+2124,U+1D538-1D56B,U+2209,U+220C,U+2224,U+2226,U+2241,U+2244,U+2247,U+2249,U+2262,U+226E-2271,U+2284-2289}
+.lb{display:none}
+.mat.cases{position:relative;margin-left:.1em;padding-left:.62em}
+.mat.brace{position:relative;padding:0 .7em}
+.mat.cases::before,.mat.brace::before,.mat.brace::after{content:"";position:absolute;left:0;top:.12em;bottom:.12em;border-left:.5em solid currentColor;clip-path:polygon(100% 0em,78% .03em,58% .12em,47% .28em,44% .5em,44% calc(50% - .5em),40% calc(50% - .24em),26% calc(50% - .09em),0% calc(50% - 0em),0% calc(50% + 0em),26% calc(50% + .09em),40% calc(50% + .24em),44% calc(50% + .5em),44% calc(100% - .5em),47% calc(100% - .28em),58% calc(100% - .12em),78% calc(100% - .03em),100% calc(100% - 0em),100% calc(100% - .05em),82% calc(100% - .09em),68% calc(100% - .17em),60% calc(100% - .3em),58% calc(100% - .5em),58% calc(50% + .5em),53% calc(50% + .2em),38% calc(50% + .06em),22% calc(50% + 0em),22% calc(50% - 0em),38% calc(50% - .06em),53% calc(50% - .2em),58% calc(50% - .5em),58% .5em,60% .3em,68% .17em,82% .09em,100% .05em)}
+.mat.brace::after{left:auto;right:0;transform:scaleX(-1)}
+.mat.dbl{border-width:0 4px;border-style:double}
+.mat.binom{line-height:1.2;padding:0 .12em}
+.binom .mc{padding:0 .15em;text-align:center}
+.mc.vr{border-left:1.5px solid currentColor}
+.mr.hr>.mc{border-top:1.5px solid currentColor}
+.mr.hb>.mc{border-bottom:1.5px solid currentColor}
+.acc{position:relative;display:inline-block;padding-top:.25em}
+.acc::before{position:absolute;left:0;right:0;top:.12em;text-align:center;font-size:.95em;line-height:1;font-style:normal}
+.acc.hat::before{content:"ˆ"}
+.acc.tilde::before{content:"˜"}
+.acc.dot::before{content:"˙"}
+.acc.ddot::before{content:"¨"}
+.acc.lr::before{content:"↔";font-size:.7em;top:-.1em}
+.acc.la::before{content:"←";font-size:.7em;top:-.1em}
+.stk{display:inline-block;text-align:center;line-height:1.15;white-space:nowrap;margin:0 .1em}
+.so{display:block;font-size:.65em}
+.su{display:block;font-size:.65em}
+.sb{display:inline-block}
+.stk.low{display:inline-flex;flex-direction:column;align-items:center;vertical-align:baseline}
+.stk.arw{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle}
+.arw>.sb{line-height:.9}
+.arw>.so,.arw>.su{padding:0 .6em}
+.ub>.sb::after{content:"";display:block;height:.26em;margin:.08em 0 .06em;border:.06em solid currentColor;border-top:0;border-radius:0 0 .25em .25em}
+.ob>.sb::before{content:"";display:block;height:.26em;margin:.06em 0 .08em;border:.06em solid currentColor;border-bottom:0;border-radius:.25em .25em 0 0}
+.bxd{display:inline-block;border:1.5px solid currentColor;padding:0 .25em;line-height:1.35}
+.frac,.mat,.rad,.stk,.bxd{margin-top:.15em;margin-bottom:.15em}
 @media(max-width:860px){
   .wrap{width:calc(100% - 24px)}
   header{padding:18px 0 14px}
@@ -7569,7 +7591,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 
 ### 段考（`school-*`）
 
-- 國小：字級 14 pt、行距 1.9、內文用楷體；國中 12 pt；高中 11.5 pt。國小卷的圖縮到預設寬度後，字會小於 10.5 pt 時自動放寬（最多到原寸、最多占滿一欄），圖形選項兩兩並排字會太小時改成一個一列，整題不超過一頁；寫了 `width_pt` 就照寫的排。
+- 國小：字級 14 pt、行距 1.9、內文用楷體；國中 12 pt；高中 11.5 pt。
+- 圖縮到預設寬度後，字會小於 10.5 pt（國小）、8.5 pt（國中）、8 pt（高中）時自動放寬（最多到原寸、最多占滿一欄），各種版型都一樣。圖形選項兩兩並排看得清楚就並排，字會太小時改成一個一列，整題不超過一頁。寫了 `width_pt` 就照寫的排。
 - 是非題題號前留（　　）；配合題左欄（`left`）每項前留（　　），右欄是選項。兩種都不留作答區。
 - 紙張預設 A4，可用 `--page-size B4`（或 `meta.page_size`）。
 - 大題標題自動加「一、二、三」與配分（`points_each` 或每題 `points`），卷頭算滿分。標題自己寫了「每題 4 分」「占 76 分」這種數字加「分」才不補；「第一部分」「分數的加減」照樣補。
@@ -7578,8 +7601,10 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 ## 排版流程
 
 1. 把卷子切成區塊：卷頭、大題標題、說明框、題組引導語、題組材料（一段一塊，可跨頁）、每一題（題幹＋圖＋選項＋作答區）。
-2. 量每塊的實際高度：有 Playwright 就在瀏覽器裡量；只有本機 Chrome 時用命令列（`--dump-dom`）量，兩種量出來一樣；用 PyMuPDF 畫 PDF 時用它自己的排版引擎量；都沒有就用字寬估計（多留 8%，矩陣、聯立式照列數算），並提醒要逐頁看。
+2. 量每塊的實際高度：有 Playwright 就在瀏覽器裡量；只有本機 Chrome 時直接控制它量，兩種量出來一樣；用 PyMuPDF 畫 PDF 時用它自己的排版引擎量；都沒有就用字寬估計（多留 8%，矩陣、聯立式照列數算），並提醒要逐頁看。
 3. 分頁：題目不拆開；大題標題不留在頁底；題組能放一頁就整組換頁，放不下才從材料段落之間切開。
+   - **比一頁還長的**題目、材料段落、詳解、樣卷、作答區才會拆：先拆成題幹、圖、小題、一列選項、作答區，文字再從句子之間切到下一頁（算式與括號裡面不切，`Mr.`、`e.g.`、`U.S.` 不算句尾；沒有標點的長句，英文切在空白、中文切在兩個字之間），先填滿這一頁再換頁。圖原本在右邊的，拆開後改放題幹下面。清單會標 `split`，檢查只提醒「學生要翻頁看」。
+   - 拆不開的是單一張比一頁高的圖、一列比一頁高的選項：報 ERROR，寫明第幾題、是什麼、怎麼改。
 4. 密度：最後一頁填不到 20% 時，依序把題距縮成 0.8、0.65 倍重排，頁數變少才採用；不為了填滿而放大題距或圖片。中間頁下方留白超過 32%（英文 42%、段考與練習卷 45%）會出 WARN；換大題、會考數學非選的計算頁不算。
 5. 組頁：加封面、空白頁（湊偶數頁）、參考公式頁與頁首頁尾，輸出 HTML、PDF 與 manifest。用瀏覽器（Playwright 或 Chrome 命令列）時會再量一次成品，有內容超出版心、區塊重疊、圖顯示不出來就報 ERROR。
 
@@ -7614,18 +7639,39 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 
 ## 數學式與圖
 
-- 支援 `\frac{a}{b}`、`\sqrt{x}`、`\sqrt[3]{x}`、`x^2`、`x^{n-1}`、`a_1`、`\overline{AB}`（線段）、`\vec{v}`、`|x|`、`\times \div \pm \le \ge \ne \approx \pi \angle \triangle` 等，也接受 `math-practice-kit` 的 `{frac(a,b)}`、`{sqrt(x)}`、`{bar(AB)}`、`{angle ABC}`、`{tri ABC}`、`{cases(x+y=7; x-y=1)}`、`{arc(BC)}`（可以一層包一層，例如 `{frac(-b+sqrt(5),2a)}`），以及 `\begin{cases}`、`pmatrix`、`bmatrix`、`vmatrix`、`\overset{\frown}{BC}`、`\sum`、`\in` 這類符號。`\left\{\begin{array}…\end{array}\right.` 當成聯立式，`\left[\begin{array}…\right]` 當成矩陣。離線自習頁用同一份程式，兩邊印出來一樣。
+- 支援 `\frac{a}{b}`、`\sqrt{x}`、`\sqrt[3]{x}`、`x^2`、`x^{n-1}`、`a_1`、`\overline{AB}`（線段）、`\vec{v}`、`|x|`、`\times \div \pm \le \ge \ne \approx \pi \angle \triangle` 等，也接受 `math-practice-kit` 的 `{frac(a,b)}`、`{sqrt(x)}`、`{bar(AB)}`、`{angle ABC}`、`{tri ABC}`、`{cases(x+y=7; x-y=1)}`、`{arc(BC)}`（可以一層包一層，例如 `{frac(-b+sqrt(5),2a)}`），以及 `\begin{cases}`、`pmatrix`、`bmatrix`、`vmatrix`、`Bmatrix`、`Vmatrix`、`\overset{\frown}{BC}`、`\sum`、`\in` 這類符號。聯立式的大括號跟著實際高度，列裡有分數也包得住。`\left\{\begin{array}…\end{array}\right.` 當成聯立式，`\left[\begin{array}…\right]` 當成矩陣。離線自習頁用同一份程式，兩邊印出來一樣。
+- **高中常用的也支援**：`\hat{p}`、`\bar{x}`、`\tilde{x}`、`0.\dot{3}`、`\overleftrightarrow{AB}`、`\det`、`\binom{5}{2}`、`\mathbb{R}`、`\pmod{5}`、`\arcsin`、`f\circ g`、`\not\in`、`\nmid`、`\underset`、`\overset`、`\underbrace{…}_{n 個}`、`\xrightarrow{加熱}`、`\boxed`、`\underline`、`\substack`、`\left`／`\big` 系列括號、化學式 `\ce{2H2 + O2 -> 2H2O}`；`array` 的直線（`{cc|c}`，增廣矩陣）與 `\hline`（綜合除法）照畫。不認得的指令會留在卷面上，由 `layout_check.py` 報出來。
 - **分段函數**：`{cases(x+1, x>=0; -x, x<0)}`，分號分列、逗號後面是條件，排成兩欄。
 - **指數、下標有兩個字以上**要包起來：`x^(n+1)`、`10^(-3)`、`a_(n+1)` 或 `x^{n+1}`；括號不會印。`e^-x` 的負號和後面那個字母一起升上去（數學科；化學式的 `Cl^-` 不受影響）。
 - **集合的大括號會印出來**，裡面的記號照樣轉：`{1,frac(1,2)}`、`{x|x>=3}`、`{x \mid x>0}`、`{x:x>0}`、`{(x,y):x+y<1}`、`A={3}`、`A={1/2}`、`解集合為 {5}`、`{{1},{2}}`、空集合 `{}`；`{x^2}`、`{3:4}`、`{a:b=3:4}`、`{abs(x-3)}` 這類是數學記號，大括號不印。`A={a}`、`A={frac(1,2)}` 分不出是集合還是記號，不印；要印就寫 `\{a\}`（外面用 `$…$` 包起來）。
 - **金額的 `$`**：`$5`、`NT$180`、`NT$/US$`、`\$5` 照印；`$x^2$` 這種成對、內側沒有空白、後面不接數字的才當數學式，`$$x^2$$` 也算。同一句混用（`成本$500，售價$x$元`）分得開。
 - 次方只屬於它緊跟的數或字母：`3/4^2` 是 3/(4²)、`x^2/3` 是 (x²)/3；要整個分數的次方就加括號 `(3/4)^2`。
-- 數學科另外把 `3/4` 這類簡單斜線分數改成直式；單位（`5 m/s`、`3 g/L`）與看得出是日期的（`12/25（五）`、`日期 12/25`）維持斜線。單一字母與點名（AB、ABC）用斜體；自然科只轉上下標（例如 `H_2O`）；其他科不動 `^`、`_`，除非題目裡明寫了上面的指令。
-- 圖片：PNG、JPEG、GIF、SVG、WebP，單檔 15 MB 以內。路徑一律經 `safe_asset_path` 檢查，跳出 paper.json 資料夾（`..`、絕對路徑、網址、符號連結）就略過並出 WARN；SVG 先經 `sanitize_svg` 去掉 script、事件屬性與外部連結，拿掉了什麼會出 WARN（要看頁圖確認字和圖都還在）；圖片都內嵌在 HTML 裡，不連外。
+- 數學科另外把 `3/4` 這類簡單斜線分數改成直式；單位（`5 m/s`、`3 g/L`）與看得出是日期的（`12/25（五）`、`日期 12/25`）維持斜線。自然科只轉上下標（例如 `H_2O`）；其他科不動 `^`、`_`，除非題目裡明寫了上面的指令。
+- **斜體與正體（數學科）**：先找出不是變數的字，其餘都當變數、點、線、集合排斜體（`ax+by=c`、`五邊形 ABCDE` 也是）。正體的有：單位、選項代號 `(A)`、等第（A++）、函數名、縮寫（QR Code、BMI）、固定詞（A 型、T 細胞、M 號、P 波、SAS 全等）、化學式（CO₂、2H₂＋O₂→2H₂O）、科目名（數學A）。
+  - **單位前面空一格**：左邊是數、分數、根號、空格（＿＿＿、□、（　））、括號算式或變數，隔一個空白接單位，一定是正體：`5 m`、`＿＿＿ L`、`(20−x) m`、`$2\pi$ m`、`$20\ m/s$`。算式結果後的括號也是：`5×4=20（m²）`。
+  - **數字緊貼單位字母**（`300g`、`5m`、`15m²`、`$5m$`）一律當單位，和課文的寫法一樣。同一題有**明確的變數證據**才當「係數×變數」：那個字母單獨當未知數（`m=5`、`求 m`、`設 m 為…`、`m、n 為整數`、`直線 L`）、和別的字母相乘（`mn`）、在方程式裡（`2m+1`、`x=2m`、`2m 的值`）、或後面又接了單位（`2m 公尺`、`2h m`）。
+  - 證據看整題：題幹、選項、小題、詳解、材料一起讀。題幹寫了 `$m=5$`，選項的 `2m` 就是變數；題幹同時又寫「竹竿長 5m」，選項的 `3m` 仍是長度。
+  - 判斷和你要的不同時自己指定：`\text{A}` 一定正體，`\mathit{A}` 一定斜體（各科都可以用）。
+  - **上下文決定不了、固定這樣判的**：
+
+    | 寫法 | 判成 | 要另一種時 |
+    | :-- | :-- | :-- |
+    | `2m`、`$2m$`、`$-2m$`、`2m²`，整題都沒有變數證據 | 單位 | `2\mathit{m}` |
+    | `x=2m` | 變數；同題講到長度、重量或有 cm、kg 時是單位 | `2\text{m}`、`2\mathit{m}` |
+    | `(20−2x)m` | 單位；整段在 `$…$` 裡是相乘 | 同上 |
+    | `$2 m$`（`$…$` 裡一般空白） | 單位；同一題有 `m=…` 時是變數 | 單位寫 `$2\ m$` |
+    | `3 m + 2`、`3 m = 9`（另一邊沒有單位） | 變數 | `3\text{ m}` |
+    | `高(h)`、`質量(m)`、`體積(V)`、`面積(A)` | 量的代號，斜體；`高度(h)`、`距離(m)` 是單位 | `\text`、`\mathit` |
+    | `x(m)`、`2(m)+3` | 函數、相乘，斜體；`x (m)`、`=2(m)`、`周長＝4a（m）` 是單位 | 同上 |
+    | `A 餐`、`B 袋`、`A 組` | 代稱，斜體 | `\text{A}` |
+    | `AB = 7 MB` | 線段；句子講到容量、檔案時是單位 | `\text{MB}` |
+    | `5 C`、`3 T`（庫侖、特斯拉）等少見單位 | 變數 | `5\text{ C}` |
+  - 期望值都在 `scripts/tests/test_gsat_layout.py`：標準答案表 `LETTERS`、整題 `QUESTIONS`、組合表與隨機算式 `LetterGridTest`（`MOCK_EXAM_FULL=1` 跑全部 20 多萬種組合）。要改規則先改那裡。
+- 圖片：PNG、JPEG、GIF、SVG、WebP，單檔 15 MB 以內。路徑一律經 `safe_asset_path` 檢查，跳出 paper.json 資料夾（`..`、絕對路徑、網址、符號連結）就略過並出 WARN；SVG 先經 `sanitize_svg` 去掉 script、事件屬性與外部連結，`<switch>` 的多國語言版本只留一個（繁體中文 → 其他中文 → 沒標語言的 → 第一個），拿掉了什麼會出 WARN（要看頁圖確認字和圖都還在）；圖片都內嵌在 HTML 裡，不連外。
 - 圖檔壞掉（下載一半、空檔、不是圖片、SVG 格式錯誤或裡面沒有圖形）、選項圖缺檔都是 ERROR，寫明第幾題；副檔名寫錯但圖是好的照常用。
 - 圖在題幹下方置中（最寬 62%），或 `position: right` 放題幹右側（最寬 42%）；`options_are_images` 且選項是圖檔路徑時，選項排成兩欄或四欄。
 - 選項依最長選項的寬度自動排成四欄、兩欄或一欄（五個選項：數學一欄或五欄，其他另可三欄）；要固定排法就寫 `option_layout`。短數值五選項（例如 1、2、3、4、5）放得下就排一列，不因為題幹長就拆成兩列。
-- 題目的 `visual`、四個圖形選項 `visual_options`、題組的 `visual` 都會先畫好再排；畫不出來是 ERROR，不會少一張圖還顯示正常。有 `visual_options` 就一定畫，`options` 寫「甲乙丙丁」、空字串或沒寫都一樣；只有標了 `options_are_images`、而且每個選項本身已經是圖檔時才用現成的檔。國小卷的統計圖選項沒寫 `width`、`height` 時，改用小一點的畫布畫，縮進選項格之後字還看得清楚。PDF 路線用 PyMuPDF 時聯立式只能印成一行，數學卷用 `--engine chrome`。
+- 題目的 `visual`、四個圖形選項 `visual_options`、題組的 `visual` 都會先畫好再排；畫不出來是 ERROR，不會少一張圖還顯示正常。有 `visual_options` 就一定畫，`options` 寫「甲乙丙丁」、空字串或沒寫都一樣；只有標了 `options_are_images`、而且每個選項本身已經是圖檔時才用現成的檔。統計圖選項沒寫 `width`、`height` 時（各學習階段都一樣），改用小一點的畫布畫，縮進選項格之後字還看得清楚。PDF 路線用 PyMuPDF 時聯立式只能印成一行，數學卷用 `--engine chrome`。
 - 改了題目數值或難度，圖要重畫：圖上的標示要和新的條件一致，不可留下第二組互相矛盾的數字。
 
 ## 答案卷與內部審查版
@@ -7681,10 +7727,11 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 | 方式 | 需要 | 優點 | 限制 |
 | :-- | :-- | :-- | :-- |
 | Playwright（`chrome-pw`） | `playwright` 套件＋它內附的 Chromium 或本機 Chrome | 在同一個瀏覽器量高度、驗證成品、印 PDF；直式分數、根號上線、線段、向量都正確；manifest 是實際位置 | 要 python-tools-python；頁面只載入自己產生的靜態 HTML，所有網路要求一律擋掉 |
-| Chrome 命令列（`chrome-cli`） | 本機 Chrome／Chromium／Edge | 不用裝 Python 套件；高度實量、成品再驗一次，頁數和 manifest 位置與 Playwright 一致 | 每份要多開兩次 Chrome，比較慢；量不到時（Chrome 太舊）退回估計值並提醒。PDF 沒印出來是 ERROR，資料夾裡上一次的同名 PDF 會一併拿掉，不會被當成這次的 |
-| PyMuPDF（`pymupdf`） | `pymupdf` | 不用瀏覽器；高度用 PyMuPDF 自己量，和 PDF 一致 | 不支援行內方塊：分數改成「¹⁄₂」或「(a)/(b)」、根號不畫上線、線段與向量沒有上方符號（會出 WARN）；粗體要字型本身有粗體檔；數學卷建議用瀏覽器路線 |
+| 本機 Chrome（`chrome-cli`） | 本機 Chrome／Chromium／Edge | 不用裝 Python 套件；高度實量、成品再驗一次，頁數和 manifest 位置與 Playwright 一致；題本、答案卷、審查版從頭到尾只開一次 Chrome（用管線控制，不開網路埠） | Windows 或管線開不起來時改成一步一步用命令列做，結果一樣、比較慢；量不到時（Chrome 太舊）退回估計值並提醒。PDF 沒印出來是 ERROR，資料夾裡上一次的同名 PDF 會一併拿掉，不會被當成這次的 |
+| PyMuPDF（`pymupdf`） | `pymupdf` | 不用瀏覽器；高度用 PyMuPDF 自己量，和 PDF 一致；題號、題幹、右側的圖、每個選項各有固定的位置與寬度，圖形選項也能用 | 比瀏覽器慢；矩陣、聯立式寫成一行（`（1，2；3，4）`）。不支援行內方塊：分數改成「¹⁄₂」或「(a)/(b)」、根號不畫上線、線段與向量沒有上方符號（會出 WARN）；粗體要字型本身有粗體檔；數學卷建議用瀏覽器路線 |
 | 只輸出 HTML（`html`） | 無 | 用瀏覽器開啟後「列印 → 儲存為 PDF」（勾選背景圖形） | 沒有 Playwright 也沒有 Chrome 時分頁用估計值 |
 
+- **PyMuPDF 會把某些 SVG 畫錯又不報錯**（網點與漸層變全黑、箭頭與上下標不見）。排版前先查每張圖：白邊字與直線的虛線會自動改寫；其他畫不對的，有瀏覽器就整份自動改用瀏覽器排並出 WARN，沒有瀏覽器就是 ERROR（安裝 Chrome，或用 `--engine html` 輸出後自己用瀏覽器列印）。
 - 每頁都是固定大小的頁面，內容超出版心會被截掉，所以用瀏覽器量測時有超出就報 ERROR，不會默默截斷。
 - PyMuPDF 路線會清空作者欄、產生工具寫 `mock-exam-builder layout.py`；瀏覽器路線由 Chromium 寫入。出處標記與逐頁檢查交給 `layout_check.py`（`provenance stamp`、`inspect`）。
 - 印完一定要轉圖逐頁看過（`fill_ratio`、頁數、ERROR 都只是機械檢查）。
@@ -7704,7 +7751,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 ## 常見問題
 
 - **WARN 某頁下方留白**：下一題或下一組題組放不下。先看是不是圖太大（`figure.width_pt` 調小）或題組太長；不要為了湊滿而拆題組或放大字。
-- **ERROR 區塊超過版心**：單一題（多半是大圖或很長的材料）比一頁還高，縮圖或拆成題組。
+- **ERROR「本身就比一頁高」**：訊息會寫第幾題的什麼（圖、一列選項、共用選項庫）。圖用 `figure.width_pt` 縮小；大表格拆成兩張；選項太長就精簡。
+- **WARN「比一頁長，已…分到第 N 頁」**：內容都在，但學生要翻頁看；能精簡就精簡。
 - **分數在選項裡錯位**：表示用了 PyMuPDF 路線；數學卷改用 `--engine chrome`。
 - **QR Code 沒印**：網址不是 http／https，或執行的 Python 沒有 `qrcode`（改用 python-tools-python）。
 - **想要舊版的簡單 HTML**：`--layout plain`。
@@ -7801,6 +7849,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 | 原文有 �（從 PDF 或網頁複製時掉的字；字型剛好有這個符號時 PDF 看不出來，所以看 `paper.json`） | 全部 | ERROR | ERROR |
 | 配合題的左欄（`left`）每一項都印出來（含數學記號的項目不比） | 配合題 | ERROR | ERROR |
 | 選擇題不拆頁 | 全部 | ERROR | WARN |
+| 本身比一頁長、排版程式從句子之間分頁的題目（清單標 `split`） | 全部 | WARN | WARN |
 | 題組選文和題目在同一頁或攤開的左右兩頁 | 國文、英語閱讀 | ERROR | WARN |
 | 克漏字（綜合測驗、文意選填）整組同一頁 | 英語 | ERROR | WARN |
 | 題組的材料和小題要翻頁才對得到（合併成一則，列出題組與頁碼） | 數學、社會、自然的正式卷 | WARN | — |
@@ -8414,6 +8463,7 @@ python3 scripts/paper.py plan --form cap-數學 --focus-file <診斷資料夾>/D
 - **自習頁與適性練習都有答案**：詳解與正解就在檔案裡，交卷前只是先藏起來，擋不住想看的人。發給應試者的是 `paper.py render` 的題本 PDF；檔名帶「含答案，個人練習用」的檔不給應試者，也不放公開網站。
 - 含官方原題（`meta.private` 或 `source` 是 `bank:`）的頁面底部會註明只能自己練習，不公開、不進 Git。
 - 卷子先走完 `SKILL.md` 第 5～7 步再做自習頁；資料夾有 `workflow-state.json` 而自檢、審查、盲測還沒完成時會提醒。題目改過要重新產生。
+- 選項都是圖時可以只寫 `visual_options`（每個選項一個圖形規格），不必寫 `options`；頁面印代號加圖。兩個都寫時數目要一樣。
 - 有錯就不產生檔案：答案對不到選項、選項重複、圖讀不到或畫不出來、題組材料不見、填充沒答案、要自己核對卻沒有任何參考答案。沒有詳解、沒有代碼只提醒。
 
 ## 作答與核對規則
@@ -8484,10 +8534,15 @@ python3 scripts/paper.py plan --form cap-數學 --focus-file <診斷資料夾>/D
 | :-- | :-- |
 | 分數、根號、上下標、線段、向量、常用符號 | `layout-and-rendering.md`〈數學式與圖〉列的寫法 |
 | 巢狀分數與根號、聯立式、絕對值、弧、`<=`、`*` | `math-practice-kit` 的大括號記號，例如 `{frac(-b+sqrt(b^2-4a*c),2a)}`、`{cases(x+y=7; x-y=1)}` |
-| 聯立式、矩陣 | `\begin{cases}`、`pmatrix`、`bmatrix`、`vmatrix` |
+| 聯立式、矩陣 | `\begin{cases}`、`pmatrix`、`bmatrix`、`Bmatrix`、`vmatrix`、`Vmatrix`；`array` 的直線（增廣矩陣）與 `\hline`（綜合除法） |
+| 高中常用的 | `\hat{p}`、`0.\dot{3}`、`\binom{5}{2}`、`\mathbb{R}`、`\underbrace`、`\overset`、`\xrightarrow`、`\boxed`、`\ce{…}` |
 | ∑、∫、∈、∪、∩ 等 | `\sum`、`\int`、`\in`、`\cup`、`\cap`（上下限排在右邊，不在正上下方） |
 
-其他 TeX 指令排不出來：頁面印出原始文字（看得懂但不好看），產生時 WARN 會指出是第幾題的哪個指令；改寫成上表的寫法，或把式子做成圖。金額的 `$30` 不會被當成數學。
+其他 TeX 指令排不出來：頁面印出原始文字（看得懂但不好看），產生時 WARN 會指出是第幾題的哪個指令；改寫成上表的寫法，或把式子做成圖。字母排斜體或正體時先讀過整題（材料、題幹、選項、詳解），和題本同一套；圖說也當題目文字排，出處照原樣。括號與根號用 CSS 照式子高度畫，換題、放大、轉向都會跟著變。
+
+`layout.py` 的式子加了新的 class 或 `::before`／`::after` 記號時，`assets/practice-page.html` 要補同名樣式，不然那個記號會無聲消失；`test_every_formula_class_has_a_style_here` 會列出缺哪些。
+
+金額的 `$30` 不會被當成數學。
 
 ## 不做的事
 
@@ -8496,7 +8551,7 @@ python3 scripts/paper.py plan --form cap-數學 --focus-file <診斷資料夾>/D
 - 不自動出新題：題目用完就停，要新題回第 3 步出題或從題庫再匯出。
 - 不把鑑別、難度回寫題庫：一個人的作答不能拿來校準題目。
 
-測試：`python-tools-python -m unittest discover -s scripts/tests -p 'test_practice_page.py'`；加 `PRACTICE_BROWSER=webkit` 用 Safari 的引擎再跑一次。
+測試：`python-tools-python -m unittest discover -s scripts/tests -p 'test_practice_page.py'`；Chromium、WebKit（Safari 的引擎）、Firefox 各跑桌面寬與 375 寬；只要其中一個引擎就加 `PRACTICE_BROWSER=webkit`。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_PRACTICE_PAGES_MD_1F97AFB365
 
 # mock-exam-builder/references/quality-gates.md
@@ -8760,18 +8815,21 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 
 | 代碼 | 抓什麼 | 不算的情況 |
 | :-- | :-- | :-- |
-| `equivalent_options` | 兩個選項寫法不同、數值一樣（0.5 和 1/2、50%；2³ 和 8；√12 和 2√3；1 公尺和 100 公分），並說明是不是牽涉正解 | 題目在考寫法、單位、近似值（最簡、有效數字、四捨五入、科學記號、換算…）、或問哪一個和其他不相等而誘答彼此相同 → 跳過並寫原因；含變數、看不懂的單位、面積與體積單位不換算；不四捨五入（0.33 和 1/3 不同） |
+| `equivalent_options` | 兩個選項寫法不同、數值一樣（0.5 和 1/2、50%；2³ 和 8；√12 和 2√3；1 公尺和 100 公分），並說明是不是牽涉正解 | 題目在考寫法、單位、近似值（最簡、有效數字、四捨五入、科學記號、換算…）、或問哪一個和其他不相等而誘答彼此相同 → 跳過並寫原因；看不懂的單位、面積與體積單位不換算；不四捨五入（0.33 和 1/3 不同） |
+| `equivalent_options`（比、代數式、化學式） | 比：1:2 和 2:4；代數式：2(x+1) 和 2x+2，把同一組分數代進兩邊比，不需要 SymPy；化學式：H2O、H₂O、`H_2O` | 比：題幹問相等、不相等、最簡、整數比，或不是在問比（時刻、比數、「小明比小華早 5 分」）；代數式：題幹要化簡、展開、因式分解、整理、排列、配方；等式只在問方程式、直線、函數時比，「下列哪個等式成立」不比；化學式：題幹在考怎麼寫；沒有題幹（題目只在圖上）都不比 |
 | `marker_leftover` | 選項帶著 ✓ 或「正解」、題目或材料還留著（待補）這種註記 | 好幾個選項都有勾號（題目自己的符號） |
 | `private_use_character` | 題目、選項或材料有從 PDF 複製來的符號字元（私用區），換一台電腦會印成方框或空白 | — |
-| `solution_key_conflict` | 詳解的結論和答案欄不同。讀三個地方：最後一句、開頭第一句與「故／所以」那幾句、逐項寫的「(A) 錯誤…(B) 正確…」（全形、「B」也認得） | 「若選(B)」「不可選(B)」、引號裡的話；問哪個錯誤時「(B) 正確」不算選 (B)；三處都讀不出結論的列進跳過清單 |
+| `solution_key_conflict` | 詳解的結論和答案欄不同。讀三個地方：最後一句、開頭第一句與「故／所以」那幾句、逐項寫的「(A) 錯誤…(B) 正確…」（全形、「B」、英文的 the answer is (B)、Therefore, (B)、Answer: B 也認得） | 「若選(B)」「不可選(B)」、引號裡的話；問哪個錯誤時「(B) 正確」不算選 (B)；三處都讀不出結論的列進跳過清單。選項是圖、或印在題組與選項庫的，也比代號；配合題的詳解寫「1-B、2-A」時逐格比 |
 | `solution_only_restates_key` | 詳解只寫「選(A)」或照抄選項、參考答案 | 有任何一句理由 |
 | `copied_reasoning` | 不同題的詳解整段一樣，尤其是只換了最後的選項 | 同一題組 |
 | `cites_missing_option`、`distractor_note_on_key` | 詳解提到沒印的選項代號；誘答說明寫到正解那一個。通常是調換選項後沒有一起改 | 四個選項都寫說明的寫法 |
-| `final_answer_conflict` | 詳解最後算出的數值對到別的選項，或和填充、小題的答案不同；是非題開頭或結尾說的對錯和答案相反 | 有約、≈、四捨五入；說明錯誤選項那一段的算式；答案問百分之幾而詳解寫小數；一次解出好幾個未知數；答案有好幾格或不是單一數值；詳解裡出現過答案的數值；驗算那幾句；否定問法 |
+| `final_answer_conflict` | 詳解的結論對到別的選項，或和填充、小題的答案不同（數值、式子、比、「x=2 或 x=−5」這種幾個解都比）；是非題開頭或結尾說的對錯和答案相反 | 有約、≈、四捨五入；說明錯誤選項那一段的算式；答案問百分之幾而詳解寫小數；一次解出好幾個未知數；詳解裡出現過答案的數或式子；驗算那幾句；否定問法；答案不只一種（舉例、答案不唯一）；詳解看得出還沒寫到最後（見下面「詳解只寫到一半」） |
 | `points_mismatch` | 題目印的配分、規準分數（級分式看最高、累加式看總和）、小題加總、詳解寫的滿分，和配分欄不同 | 會考數學非選（規準是 0～3 級分，不是配分） |
 | `absolute_distractors`、`reused_distractor` | 三個誘答都有「一定」「所有」而正解沒有；同一句誘答（12 字以上）用在 3 題以上 | 選項本身就是 always、never 這種字；同一題組共用選項庫；同一題組只算一次 |
 | `longest_key`、`shortest_key`、`position_concentration`、`fixed_inclusion` | 8 題以上才看：三分之二的正解是唯一最長／最短、擠在同一位置；多選某個位置每次都選或從不選。`check` 已有更細的規則，所以只印最短與固定入選 | 選項是數字、時間這類有固定順序的 |
 
+- **詳解只寫到一半不算錯**：只有「所以／答：」帶出來的話，或等號左邊就是題目問的東西，才當成結論拿來比。收在依據（內角和是 180°）、平方（2²+3²=13，答案 √13）、還有係數（3x=54）、題目問 x+3 卻收在 x、並列兩個值（f(2)=5，f(1)=2）、別的量（1 公頃=10000 平方公尺）、提醒（不是 20）的都不提醒，會列在 `--all` 的跳過清單。想讓程式幫忙比，詳解最後一句就把答案再寫一次。
+- **抓不到的一類**：答案欄誤寫成詳解的中間值（分子量 18，2×18＝36，答案寫 18）。這和「邊長 15，周長差是 27−15＝12」這種正常寫法分不開，只列在跳過清單，寫「詳解裡有出現答案的數值…請人看」。
 - **時間**（`timing`）：各題預估分鐘加總，共讀時間只算一次（`meta.shared_reading_minutes`；或各題組的 `reading_minutes`；已經算進各題就寫 0）。缺一題就不給總數，只說缺哪幾題，不當成 0 分鐘。剩餘不到 3 分鐘或限時的 3%（取小的）提醒用題本實際寫一次。不要改分鐘數讓提醒消失。
 - **總分**（`paper.py check`）：`meta.total_score`、大題標題印的「每題 5 分，共 100 分」和實際題數、配分不符時提醒；配分沒寫齊、或寫「每格」的不比。
 - **沒被提醒不等於沒問題**：`python3 scripts/item_diagnostics.py <paper.json> --all` 會列出每一筆跳過的題目和原因，那些都要人看。
@@ -8918,6 +8976,7 @@ python-tools-python scripts/review_report.py 卷A/paper.json 卷B/paper.json --o
 | :-- | :-- |
 | 這一科先做的一件事 | 見下表 |
 | 要回頭看的題目（附題幹、選項、答案欄） | `item_diagnostics.py` 的選項、詳解、配分提醒；同一份卷裡的重複；`--solver` 給的盲解彙整裡還沒處理的題目 |
+| 題目的圖 | 題圖、題組材料圖、小題的圖、圖形選項都縮成小圖直接放在頁面裡，下面列圖說與替代文字；被點名的題目，圖跟著題目放，不重複。只寫了圖形規格（`visual`、`visual_options`）的會當場畫出來，不寫進卷資料夾 |
 | 作答時間 | 每題寫的分鐘加總，共讀只算一次；有缺就不給總數 |
 | 題組與翻頁 | 排版清單裡的頁碼：同一頁、左右對頁、要翻頁 |
 | 每頁佔格率 | `layout_check.py occupancy` 的量法；學測整份卷才有參考範圍 |
@@ -8926,6 +8985,7 @@ python-tools-python scripts/review_report.py 卷A/paper.json 卷B/paper.json --o
 - 頁碼與佔格率只用「同一版 `paper.json`」排出來的結果：沒給 `--render <排版資料夾>` 時自動找卷資料夾裡最新、雜湊相同的那一份；題目改過就不採用，並寫明要重新排版。量 PDF 要用 `python-tools-python`。
 - 好幾份卷依序給，`--render`、`--solver` 也依同樣順序各給一次。
 - 顏色與字型執行時讀 `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`，讀不到用中性色；`--style none` 強制用中性色。
+- 圖和題本走同一套檢查：路徑不安全、格式不支援、SVG 裡的程式碼與外部連結都不會進頁面；讀不到或畫不出來的圖，頁面與終端機都會寫是哪一題。點陣圖縮到寬 900 像素；整頁的圖合計超過 12 MB 時，其餘寫「請對照題本」。縮圖只用來找題目，刻度與小字還是看題本。
 - 題文一律跳脫，文字裡的網址印成〔網址〕。頁面有題目、答案和解題者寫的反例，只給老師；`--json` 那一份只有題號與提醒。
 
 收到提醒之後：
@@ -9108,7 +9168,7 @@ AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_SUBJECT_GUIDES_MD_CDAFFC2DCB
 # mock-exam-builder/references/upgrade-notes.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C'
-# 從舊版升級：0.7.0～0.11.0
+# 從舊版升級：0.7.0～0.12.0
 
 舊卷或舊指令在新版跑出不同結果時看這裡；最新一版的變更寫在 `SKILL.md`〈從舊版升級〉。
 
@@ -9117,6 +9177,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AG
 - 0.7.0（會擋下舊卷的變更最多）
 - 0.8.0、0.9.0、0.9.1
 - 0.10.0、0.10.1、0.11.0（只提醒）
+- 0.12.0（只有答案欄壞掉的題目會多擋）
 
 ## 0.7.0
 
@@ -9196,6 +9257,31 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AG
 | 詳解點名 | 會考、學測的數學卷也開始提醒「詳解沒有說明選項 (A)…」（以前只看非數學科）；五選一看到 (E)；完全沒用選項代號的詳解改成一條「程式無法核對」的提醒（取代舊的「沒有逐一說明 (A)～(D)」） | 詳解逐一寫每個選項為什麼對或錯，用 (A)、選項A、甲／乙這類代號 |
 | 會考社會七、八、九年級各至少兩成 | 會考社會完整卷可能多出年級比例或「推不出年級」的 WARN | 題目寫 `grade` 或 `book`，或調整幾題的主題年級 |
 | 存檔時的 running mean | `save-batch`、`status` 多印一行預估通過率平均與目標差距；差超過 ±0.08 是 WARN | 接下來的題目往目標調 |
+
+## 0.12.0
+
+新檢查都只提醒；會多擋下來的只有答案欄本來就壞掉的題目：單選空白或寫了兩個字母、多選少了一個字母。
+
+| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 四選一的 `answer` 要剛好一個 A～D | 空白、`AB` 這類以前會安靜通過，現在是 ERROR「answer 要是 A～D」 | 補上答案 |
+| 逐題診斷 | 多出「…；要查：…」的 WARN：兩個選項是同一個數、比、代數式或化學式、選項殘留「正解」、詳解選的和答案欄不同、詳解只重寫答案、不同題詳解整段一樣、誘答說明寫到正解、印出的配分和配分欄不同、詳解的結論（數值、式子、比、幾個解、配合題的對應）對不上 | 照「要查」重算再改；確定沒問題就留著。詳解只寫到一半的不會提醒，用 `--all` 看哪幾題沒比 |
+| 作答時間 | 有寫預估分鐘的卷，缺幾題或缺共讀時間會提醒；剩不到 3 分鐘（或限時的 3%）也提醒。完全沒估的卷不提醒 | 補齊，或拿題本實際寫一次 |
+| 盲測包改用白名單 | `blind/packet.json` 不再有 `originality`、`evidence_span`、圖的替代文字這些會洩題的欄位；自己加的欄位被拿掉時印 WARN；圖複製到 `blind/圖/` | 看到 WARN 就確認題面沒有少東西 |
+| 多選答案寫成「A、」「(A」 | 以前默默存成 `["A"]`，現在 `lint`／`save-batch` 是 ERROR | 補上漏掉的字母或把符號拿掉 |
+| 圖 | `figure.py` 畫的 SVG 以前被頁面檢查當成外部資源，有 `visual` 的卷子 `render` 一定是 ERROR；題組的 `visual`、四個圖形選項 `visual_options` 以前不會畫、題本少一張圖也顯示沒有錯；現在會畫，畫不出來或版面少了題組材料圖是 ERROR | 重跑 `render`；規格錯就照訊息修 |
+| 金額與數學式 | 一段文字有兩個 `$` 時金額符號以前會不見（$5、NT$180）；巢狀分數、聯立式以前印成 `frac(…)` 原始記號；集合 `{x\|x>0}` 的大括號以前會不見 | 重跑 `render` |
+| 段考、學測補強卷 | `plan` 以前不吃 `--focus-file`；現在 `plan` 與 `workflow.py init` 都可以 | 不用處理 |
+| 欄位型別錯（題組寫成清單、小題寫成數字…） | 以前檢查中途當掉，現在寫出是第幾題哪一欄 | 照訊息修好再重跑 |
+| 盲測結果搬家 | 有答案的 `result.json` 以前放在要交出去的 `blind/` 裡，現在是卷資料夾的 `blind-result.json`（舊檔重發時自動搬）；非選沒作答算還沒盲測 | 只交 `blind/`；`resolution` 寫在新檔 |
+| 換圖也算改過 | 同檔名換掉圖檔、改大題說明或共用選項，審查、盲測、排版都會退回 | 照 `status` 補做 |
+| 下一步只有一個說法 | `NEXT.md`、`status`、`advance` 用同一個判斷；完成之後又改題會退回 | 自己改過審查手冊或盲測結果後跑一次 `status` |
+| 檢查程式不見了 | 找不到 `gates.py` 或 `item_diagnostics.py` 時 `check` 是 ERROR（以前只提醒） | 重裝技能 |
+| `--replace` | 題組整組換掉，不再留下舊的圖與共讀時間；兩個 Agent 同時存批次會排隊 | 看到「已經拿掉」的提醒時確認 |
+| 盲測會過期 | 盲測後改了題幹、選項、圖或答案：會考、學測的 `advance` 會退回盲測；段考與舊格式的盲測包只提醒 | `blind-packet --changed` 只重做那幾題 |
+| 排版 | 數學的 `3/4^2` 印成 3/(4²)、`x^2/3` 印成 (x²)/3（以前次方掛錯位置）；向量、根號、分數後面的平方不會掉到下一行；（應選 n 項）與（N 分）不斷行；印出來不到 130 dpi 的圖會提醒；學測整份卷多一則佔格率提醒；正式卷列出要翻頁對照的題組 | 重跑 `render`；數學卷看一次分數 |
+| 學測數B | 條件機率（D-11B-2）改算「機率」，不再算「數據分析」 | 提醒缺「數據分析」時，補一題 D-10-2 |
+| `workflow.py save-batch` | 重存一模一樣的一批，以前報「重複題號」，現在直接略過 | 不用處理 |
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C
 
 # mock-exam-builder/references/workflow-automation.md
@@ -18500,19 +18586,21 @@ UNITS = {  # 名稱 → (量, 換成基準單位的倍數)；沒列的中文單�
     "公升": ("容量", 1000), "L": ("容量", 1000), "毫升": ("容量", 1), "mL": ("容量", 1), "ml": ("容量", 1),
     "小時": ("時間", 3600), "分鐘": ("時間", 60), "秒": ("時間", 1), "秒鐘": ("時間", 1),
     "°C": ("°C", 1), "℃": ("°C", 1), "°": ("角度", 1), "度": ("度", 1), "N": ("N", 1), "J": ("J", 1), "W": ("W", 1), "V": ("V", 1),
+    **{u: (u, 1) for u in ("m/s", "m/s^2", "cm/s", "km/h", "km/hr", "g/cm^3", "kg/m^3", "mol", "mol/L", "Hz", "Pa", "hPa", "atm", "cal", "kcal", "kJ", "kW", "mA", "Ω", "kΩ")},
     "元": ("元", 1), "萬元": ("元", 10000), "億元": ("元", 100000000),
 }
 NUM = r"(?:\d{1,3}(?:,\d{3})+|\d{1,24})(?:\.\d{1,24})?|\.\d{1,24}"
 CORE = (rf"(?P<sign>[+-]?)(?:(?P<whole>\d{{1,12}})(?:又|(?=\()))?"
         rf"(?:\((?P<a>-?(?:{NUM}))\)/\((?P<b>-?(?:{NUM}))\)|(?P<p>{NUM})/(?P<q>{NUM})|"
         rf"(?P<base>{NUM})\^(?P<exp>-?\d{{1,2}})|(?P<k>{NUM})?√\(?(?P<r>{NUM})\)?|(?P<n>{NUM}))")
-VALUE = re.compile(CORE + r"(?P<unit>%|°C|℃|°|[A-Za-z]{1,2}|[一-鿿]{1,4})?$")
+COMPOUND = "|".join(sorted((re.escape(u) for u in UNITS if u.isascii() and len(u) > 2 or "Ω" in u), key=len, reverse=True))
+VALUE = re.compile(CORE + rf"(?P<unit>%|°C|℃|°|{COMPOUND}|[A-Za-z]{{1,2}}|[一-鿿]{{1,4}})?$")
 ANY_VALUE = re.compile(CORE.replace("?P<", "?P<x_"))
 
 
 def math_text(v) -> str:
     """把常見的分數、根號、上標寫法換成同一種，方便比較；不動其他字。"""
-    s = tidy(v).replace("$", "")
+    s = re.sub(r"\^\{?\\circ\}?|\\degree(?![A-Za-z])", "°", tidy(v).replace("$", "")).replace("\\%", "%")
     s = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+", lambda m: "^" + m.group(0).translate(SUPS), s)
     s = re.sub(r"<sup>\s*(-?\d+)\s*</sup>|\^\{\s*([-−]?\d+)\s*\}", lambda m: "^" + (m.group(1) or m.group(2)), s)
     s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}|\{frac\(([^(),{}]*),([^(),{}]*)\)\}",
@@ -18552,10 +18640,13 @@ def _core_value(g: dict) -> Fraction | None:
         return None
 
 
+NAMED = re.compile(r"^(?:\\(?:overline|angle|triangle)\{?)?[∠△]?[A-Za-z]{1,3}\}?=")  # x=、∠CED=、\overline{DQ}=：後面才是值
+
+
 def value_of(v) -> tuple[str, Fraction] | None:
     """「12 公分」「−1/2」「50%」「2√3」→（量, 帶號平方）；有變數、算式或看不懂的單位就回 None。"""
     s = re.sub(r"\s+", "", math_text(v)).rstrip("。.")
-    s = re.sub(r"^[A-Za-z]=", "", s)
+    s = NAMED.sub("", s)
     sci = re.fullmatch(rf"([+-]?)({NUM})[×xX*]10\^(-?\d{{1,2}})([^\d].*)?", s)
     if sci:  # 5×10^3 公尺：先換成一般的數，單位照原來的算
         plain_num = _frac(sci.group(2)) * Fraction(10) ** int(sci.group(3))
@@ -18587,6 +18678,199 @@ def numbers_in(s: str) -> set[Fraction]:
     return out
 
 
+# ───────────── 比、代數式、化學式：寫法不同但一樣的東西 ─────────────
+
+RATIO = re.compile(r"(\d+(?:\.\d+)?)((?::\d+(?:\.\d+)?){1,3})")
+# 要問的是「比」：的比、面積比、比是、比值、x:y＝；「小明比小華早 5 分」「比賽」「比數」不是
+RATIO_ASKED = re.compile(r"[的之連]比(?![數賽分較])|比(?:值|例(?!尺)|是|為|何|多少|應|\s*$|\s*[，。、？?：:＝=；_＿])|"
+                         r"(?:面積|周長|體積|邊長|長度|高度|重量|質量|人數|速率|速度|時間|數量|濃度|半徑|相似|整數|兩數)比(?!賽|數|分|較|例尺|[一-鿿]{1,8}[早晚多少快慢])|(?:[A-Za-z甲乙丙丁]|\}|△\w+)\s*[:：∶]\s*(?:[A-Za-z甲乙丙丁]|\\|△)")
+CLOCK_ASKED = re.compile(r"幾點|[點時]鐘|\d\s*點|[上下]午|早上|晚上|中午|凌晨|時刻|幾時|[早晚]\s*\d+\s*(?:分|小時)|分鐘[前後]|o'clock|what time|\b[ap]\.?m\b", re.I)
+CLOCK_FACE = re.compile(r"(?:[01]?\d|2[0-4])[:：][0-5]\d")
+RATIO_SAME_ASKED = re.compile(r"相等|等於|相同|一樣|不等|等值|相當|最簡|化簡|成比例|整數比|同樣")
+ALGEBRA_FORM_ASKED = re.compile(r"化簡|展開|因式|分解|整理|乘開|合併|公因|配方|標準式|一般式|頂點式|寫成|改寫|化成|化為|表示|移項|通分|有理化|等量公理|步驟|過程|排列|[升降]冪|[換合配]律|驗算")
+EQUATION_ASKED = re.compile(r"方程式|直線|圖形|列式|函數|關係式|對稱軸|equation", re.I)  # 選項是「哪個等式成立」這種恆等式時不比
+FORMULA_FORM_ASKED = re.compile(r"化學式[^。？?]{0,8}(?:寫|表示|書寫|正確)|(?:寫|表示|書寫)[^。？?]{0,8}化學式|下標|上標|係數")
+TOKEN = re.compile(r"\d+(?:\.\d+)?|[A-Za-z](?:_\{?\w+\}?)?|[-+*/^()=√]")
+
+
+class NotAlgebra(Exception):
+    """看不懂、或不是單純的代數式。"""
+
+
+class Algebra:
+    """只認數字、單一字母、四則、乘方、括號與省略的乘號，代入有理數算出值；不用 eval，也不需要 SymPy。"""
+
+    def __init__(self, text: str):
+        s = re.sub(r"\s+", "", text).translate(str.maketrans("×·⋅÷−－＋＝（）［］[]", "***/--+=()()()"))
+        self.tokens = TOKEN.findall(s)
+        if "".join(self.tokens) != s or not s or len(self.tokens) > 60:
+            raise NotAlgebra
+        letters = [t for t in self.tokens if t[0].isalpha()]
+        if not letters or not re.search(r"[\d+\-*/^=()]", s) or len(set(letters)) > 5 or re.search(r"[A-Za-z]\d|[A-Za-z]{4}|√|[fgh]\([A-Za-z]\)", s):
+            raise NotAlgebra  # x2、H2O 不是代數式；單字也不是
+        if self.tokens.count("=") > 1:
+            raise NotAlgebra
+        self.names = frozenset(letters)
+        self.equation = "=" in self.tokens
+
+    def at(self, values: dict[str, Fraction]) -> Fraction:
+        """這組數字代進去的值；等式回傳左邊減右邊。"""
+        self.i, self.v = 0, values
+        out = self._sum()
+        if self.equation:
+            if self._peek() != "=":
+                raise NotAlgebra
+            self.i += 1
+            out -= self._sum()
+        if self.i != len(self.tokens):
+            raise NotAlgebra
+        return out
+
+    def _peek(self) -> str:
+        return self.tokens[self.i] if self.i < len(self.tokens) else ""
+
+    def _sum(self) -> Fraction:
+        out = self._product()
+        while self._peek() in ("+", "-"):
+            op = self._peek()
+            self.i += 1
+            out = out + self._product() if op == "+" else out - self._product()
+        return out
+
+    def _product(self) -> Fraction:
+        out = self._power()
+        while True:
+            t = self._peek()
+            if t in ("*", "/"):
+                self.i += 1
+                x = self._power()
+                if t == "/" and x == 0:
+                    raise ZeroDivisionError
+                out = out * x if t == "*" else out / x
+            elif t and (t == "(" or t[0].isalnum()):
+                out *= self._power()
+            else:
+                return out
+
+    def _power(self) -> Fraction:
+        if self._peek() in ("+", "-"):
+            sign = -1 if self._peek() == "-" else 1
+            self.i += 1
+            return sign * self._power()
+        t = self._peek()
+        self.i += 1
+        if t == "(":
+            base = self._sum()
+            if self._peek() != ")":
+                raise NotAlgebra
+            self.i += 1
+        elif t and t[0].isdigit():
+            base = Fraction(t)
+        elif t and t[0].isalpha():
+            base = self.v[t]
+        else:
+            raise NotAlgebra
+        if self._peek() == "^":
+            self.i += 1
+            neg = self._peek() == "-"
+            self.i += neg
+            e = self._peek()
+            self.i += 1
+            if not re.fullmatch(r"\d", e):
+                raise NotAlgebra
+            if neg and base == 0:
+                raise ZeroDivisionError
+            base = base ** (-int(e) if neg else int(e))
+        return base
+
+
+def algebra_of(v) -> Algebra | None:
+    s = math_text(v)
+    s = re.sub(r"\\(?:left|right|,|;|!|quad)|[{}]", "", s).replace("\\times", "*").replace("\\cdot", "*").replace("\\div", "/")
+    try:
+        a = Algebra(s.strip().rstrip("。."))
+        a.at({n: Fraction(7 + 2 * i, 3) for i, n in enumerate(sorted(a.names))})
+        return a
+    except (NotAlgebra, ZeroDivisionError, OverflowError):
+        return None
+
+
+def same_algebra(a: Algebra, b: Algebra) -> bool:
+    """代入好幾組互質的分數，每一組都一樣才算恆等；等式看兩邊相減是不是只差一個固定倍數（2x+y=4 和 4x+2y=8）。"""
+    if a.names != b.names or a.equation != b.equation:
+        return False
+    names, ratio, seen, left = sorted(a.names), None, 0, set()
+    for k in range(9):
+        vals = {n: Fraction((37 * (k + 2) + 101 * i * i + 13 * i) % 89 + 2, (11 * k + 7 * i) % 13 + 3) * (-1) ** (k + i) for i, n in enumerate(names)}
+        try:
+            x, y = a.at(vals), b.at(vals)
+        except ZeroDivisionError:
+            continue
+        if a.equation:
+            left.add(x)
+            if x == 0 or y == 0:
+                if x != y:
+                    return False
+                continue
+            if ratio is None:
+                ratio = x / y
+            if x != ratio * y:
+                return False
+        elif x != y:
+            return False
+        seen += 1
+    return seen >= 5 and (not a.equation or len(left) > 1)  # 兩邊只差一個常數的等式沒有解，不能說是同一條
+
+
+FORMULA = re.compile(r"\d*(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+(?:\^\d*[+-])?")
+
+
+def formula_of(v) -> str | None:
+    """化學式的上下標換成同一種寫法：H₂O、H_2O、H<sub>2</sub>O、H2O 都是 H2O。至少要有一個下標數字，不然可能只是字母。"""
+    s = re.sub(r"\s+", "", tidy(v)).replace("$", "")
+    s = re.sub(r"[₀-₉]", lambda m: str(ord(m.group(0)) - 0x2080), s)
+    s = re.sub(r"<sub>(\d+)</sub>|_\{?(\d+)\}?", lambda m: m.group(1) or m.group(2), s)
+    s = re.sub(r"<sup>(\d*)([+\-−])</sup>|\^\{?(\d*)([+\-−])\}?", lambda m: "^" + (m.group(1) or m.group(3) or "") + (m.group(2) or m.group(4)).replace("−", "-"), s)
+    s = re.sub(r"([⁰¹²³⁴⁵⁶⁷⁸⁹]*)([⁺⁻])", lambda m: "^" + m.group(1).translate(SUPS) + ("+" if m.group(2) == "⁺" else "-"), s)
+    return s if FORMULA.fullmatch(s) and re.search(r"[A-Za-z)]\d", s) else None
+
+
+def ratio_of(v) -> tuple | None:
+    s = re.sub(r"\s+", "", math_text(v)).replace("：", ":").replace("∶", ":").rstrip("。.")
+    if not RATIO.fullmatch(s):
+        return None
+    nums = [Fraction(x) for x in s.split(":")]
+    return tuple(x / nums[0] for x in nums) if all(nums) else None
+
+
+def same_written(texts: list[str], stem: str) -> tuple[str, list[int]] | None:
+    """選項裡寫法不同、其實一樣的比、代數式、化學式 →（種類, 是哪幾個選項）；題目本來就在考寫法、或沒有題幹看不出來時回 None。"""
+    if not stem.strip():
+        return None
+    clock = CLOCK_ASKED.search(stem) and all(CLOCK_FACE.search(t) or not RATIO.search(tidy(t).replace("：", ":")) for t in texts)
+    if RATIO_ASKED.search(stem) and not RATIO_SAME_ASKED.search(stem) and not clock:
+        got = [ratio_of(t) for t in texts]
+        for i, x in enumerate(got):
+            same = [j for j, y in enumerate(got) if x is not None and x == y]
+            if len(same) > 1:
+                return "比", same
+    if not FORMULA_FORM_ASKED.search(stem):
+        got = [formula_of(t) for t in texts]
+        for i, x in enumerate(got):
+            same = [j for j, y in enumerate(got) if x is not None and x == y]
+            if len(same) > 1:
+                return "化學式", same
+    if not ALGEBRA_FORM_ASKED.search(stem) and not FORMAT_ASKED.search(re.sub(r"列式|算式", "", stem)):
+        alg = [algebra_of(t) for t in texts]
+        if not EQUATION_ASKED.search(stem):
+            alg = [x if x and not x.equation else None for x in alg]
+        for i, x in enumerate(alg):
+            same = [i] + [j for j in range(i + 1, len(alg)) if x and alg[j] and same_algebra(x, alg[j])]
+            if len(same) > 1:
+                return "代數式", same
+    return None
+
+
 # ───────────── 選項 ─────────────
 
 MARK_START = re.compile(r"^(?:[✓✔✅☑★]\ufe0f?|(?:正解|正確答案|答案|標準答案|answer)\s*[:：])\s*(?=\S)", re.I)
@@ -18607,7 +18891,7 @@ def option_values(texts: list[str]) -> list[tuple[str, Fraction] | None]:
     vals = [value_of(t) for t in texts]
     if any(v and v[0] == "角度" for v in vals):
         vals = [("角度", v[1]) if v and v[0] == "度" else v for v in vals]
-    names = [(re.match(r"\s*([A-Za-z])\s*[=＝]", t) or [None, ""])[1] for t in texts]
+    names = [(re.match(r"\s*([^=＝<>＜＞]{1,16}?)\s*[=＝]", t) or [None, ""])[1] for t in texts]
     if len(set(names)) > 1:  # x=5 和 y=5 是兩條不同的線
         vals = [(f"{n}={v[0]}", v[1]) if v else v for n, v in zip(names, vals)]
     return vals
@@ -18652,6 +18936,12 @@ def check_options(rows: list[dict], out: "Findings") -> None:
                 out.add("equivalent_options", where,
                         "有兩個選項寫法不同、數值卻相同" + ("，其中一個是正解，等於有兩個答案" if hit else "，誘答少了一個"),
                         "重算每個選項的值；如果題目在考寫法，題幹要寫明要哪一種形式")
+            else:
+                twin = same_written(texts, tidy(q.get("stem")))
+                if twin and not (UNEQUAL_ASKED.search(tidy(q.get("stem"))) and not any(LETTERS[i] in key for i in twin[1])):
+                    hit = any(LETTERS[i] in key for i in twin[1])
+                    out.add("equivalent_options", where, f"有兩個選項是同一個{twin[0]}，只是寫法不同" + ("，其中一個是正解，等於有兩個答案" if hit else "，誘答少了一個"),
+                            "把兩個都化成同一種寫法再比；如果題目在考寫法，題幹要寫明要哪一種形式")
         plain = [re.sub(r"\s", "", re.sub(r"<[^>]+>", "", t)) for t in texts]
         k = len(texts)
         fixed = bool(q.get("fixed_order")) or str(q.get("option_order")) in FIXED_ORDER
@@ -18702,9 +18992,15 @@ def check_options(rows: list[dict], out: "Findings") -> None:
 KEY = r"(?P<key>(?:\(\s*[A-Ja-j1-9]\s*\)|[A-J](?![A-Za-z]))(?:[\s,，、和與及]*(?:\(\s*[A-Ja-j1-9]\s*\)|[A-J](?![A-Za-z])))*)"
 SO = r"(?:因此|所以|故|因而|由此可知|綜上(?:所述)?|可知|可見)"
 PICK = (r"(?:應選|選擇|選|(?:正確|標準|最佳)?(?:的)?答案(?:應)?(?:為|是|選)?|正解(?:為|是)?|(?:正確|最適當)(?:的)?選項(?:為|是)|"
-        r"the\s+(?:correct\s+|best\s+)?answer\s+is|answer\s*(?=:))")
-CLAIM = re.compile(rf"(?:^|[。；;！!，,.\n])\s*{SO}?\s*[,，]?\s*(?:本題)?{PICK}\s*[:：]?\s*(?:選項)?\s*{KEY}\s*(?:選項|項|這一項)?\s*(?P<end>$|(?=[。；;！!，,.\n]))", re.I)
+        r"the\s+(?:correct\s+|best\s+|right\s+)?(?:answer|choice|option)\s+(?:is|should\s+be|must\s+be)|(?:correct\s+|best\s+)?answer\s*(?=:))")
+SO_EN = r"(?:(?:and\s+)?(?:so|therefore|thus|hence|consequently)\b)"
+# 「Therefore, (B).」「(B) is the correct answer」：代號要有括號，不然 a、I 這種英文字會被當成選項
+ENGLISH = re.compile(rf"(?:(?:^|[。；;！!，,.\n])\s*{SO_EN}\s*,?\s*(?P<key>\(\s*[A-J]\s*\))|(?:(?:^|[。；;！!，,.\n])\s*{SO_EN}?\s*,?\s*(?:(?:choice|option)\s*)?"
+                     rf"(?P<key2>\(\s*[A-J]\s*\))\s*is\s+(?:the\s+)?(?:correct|right|best)(?:\s+(?:answer|choice|option|one))?))\s*$", re.I)
+CLAIM = re.compile(rf"(?:^|[。；;！!，,.\n])\s*(?:{SO}|{SO_EN})?\s*[,，]?\s*(?:本題)?{PICK}\s*[:：]?\s*(?:選項)?\s*{KEY}\s*(?:選項|項|這一項)?\s*(?P<end>$|(?=[。；;！!，,.\n])|(?=\s+(?:because|since)\b))", re.I)
 JUDGED = re.compile(rf"(?:{SO}|^|[。；;！!，,\n])\s*(?:選項)?\s*{KEY}\s*(?:選項|項)?\s*(?:為|是|才是|最)?\s*(?:正確|正解|答案|適當|對)(?:的)?(?:答案|選項)?\s*(?P<end>$|(?=[。；;！!，,\n]))")
+# 「故答案為 (D) 2¹⁵」：代號後面接著抄選項內容；「答案為(B)的人」不算
+QUOTED_PICK = re.compile(rf"{SO}\s*[,，]?\s*(?:本題)?{PICK}\s*[:：]?\s*(?:選項)?\s*(?P<key>\(\s*[A-J]\s*\))\s*(?![的者])[^。；;\n]*$", re.I)
 TRUE_WORD, FALSE_WORD = r"(?:正確|對|無誤|成立|符合|○|✓|✔)", r"(?:不正確|錯誤|錯|不對|有誤|不成立|不符合|不符|╳|✗|✘)"
 VERDICT_HEAD = re.compile(rf"^\s*[:：,，]?\s*(?:(?P<no>{FALSE_WORD})|(?P<yes>{TRUE_WORD}))(?:的)?\s*(?=$|[。；;：:，,、！!\s(（])")
 VERDICT_TAIL = re.compile(rf"[，,；;。]\s*(?:{SO}|這個?(?:敘述|說法)|此(?:敘述|說法))?\s*(?:是|為)?\s*(?:(?P<no>{FALSE_WORD})|(?P<yes>{TRUE_WORD}))(?:的)?$")
@@ -18719,6 +19015,7 @@ NEGATIVE = re.compile(r"(?:下列|以下|何者|哪)[^。？?\n]{0,24}(?:不|錯
 ROUNDING = re.compile(r"(?<!公)約(?![分數定束會去掉簡])(?!成(?!長))(?![為到]最簡)|≈|≒|四捨五入|近似|無條件|概數|估[計算]")
 RECHECK = re.compile(r"驗算|檢查|代回|檢驗|驗證|核對")
 CONCLUDED = re.compile(rf"^(?:{SO}|答)[^=＝\d]*(?P<v>\d[\d.,/]*\s*[^\d\s=＝]{{0,3}})$")
+OPEN_ENDED = re.compile(r"(?m)^\s*(?:例|舉例)[：:如]|答案不(?:唯一|只)|不只一[個種組]|任(?:意|寫|舉|選)|皆可|合理即可|自行舉例|寫出[一二兩三]個")
 PERCENT_ASKED = re.compile(r"百分之|百分比|百分率|%|％|percent", re.I)
 EXPLICIT = re.compile(r"(?:答案?|解答)\s*(?:為|是|[:：])\s*(?P<v>[^。；;\n]+)$")
 FULL_MARK = re.compile(r"(?:^|[。；;，,：:\n（(])\s*(?:本小題|本題|整題)?(?:配分|滿分)\s*(?:為|是|[:：])?\s*(\d+(?:\.\d+)?)\s*分(?!鐘)")
@@ -18790,8 +19087,12 @@ def claims(text: str, question: str) -> tuple[frozenset | None, list[frozenset]]
             got = key_set(m.group("key"))
             if m.end() == len(s):
                 last = last or got
-            elif not s[:m.start()].strip() or re.match(rf"[。；;！!，,.\n]?\s*{SO}", m.group(0)) or ends_a_sentence(s, m):
+            elif not s[:m.start()].strip() or re.match(rf"[。；;！!，,.\n]?\s*(?:{SO}|{SO_EN})", m.group(0), re.I) or ends_a_sentence(s, m):
                 rest.append(got)
+    if last is None and (m := QUOTED_PICK.search(s)):
+        last = key_set(m.group("key"))
+    if last is None and (m := ENGLISH.search(s)) and (m.group("key") or not NEGATIVE.search(question)):
+        last = key_set(m.group("key") or m.group("key2"))
     return last, rest
 
 
@@ -18871,34 +19172,398 @@ def same_value(a: tuple[str, Fraction], b: tuple[str, Fraction]) -> bool | None:
                                               b[0] in {u[0] for u in UNITS.values()} - {"元"}) else False
 
 
+SYMBOL = {"times": "×", "cdot": "×", "div": "÷", "pm": "±", "angle": "∠", "triangle": "△", "leq": "≤", "le": "≤", "geq": "≥", "ge": "≥",
+          "neq": "≠", "ne": "≠", "circ": "°", "sim": "~", "cong": "≅", "pi": "π", "perp": "⊥", "parallel": "//", "square": "□"}
+
+
+def canon(v) -> str:
+    """數學式的比對用寫法：TeX 指令換成符號，去掉空白、大括號與版面指令。只用來看「同一個式子有沒有出現過」，不求值。"""
+    s = re.sub(r"\\(?:left|right|quad|qquad|displaystyle|[,;! ])", "", math_text(v))
+    s = re.sub(r"\\(?:overline|text|mathrm|operatorname)\{([^{}]*)\}", r"\1", s)
+    s = re.sub(r"\\([A-Za-z]+)", lambda m: SYMBOL.get(m.group(1), m.group(0)), s)
+    s = re.sub(r"[{}\s]", "", s).translate(str.maketrans("＞＜：（）∶", "><:():"))
+    s = re.sub(r"√\((\w+)\)", r"√\1", s)
+    return re.sub(r"\((√?\w+)\)/\((√?\w+)\)", r"\1/\2", s)
+
+
+def answer_atoms(answer) -> list[str]:
+    """答案欄拆成一個一個可以找的數或式子：「x=2 或 x=-5」「4x²-2x；4」「(2,3)」。純文字的部分不算。"""
+    out = []
+    for blank in answer if isinstance(answer, list) else [answer]:
+        s = re.sub(r"\([^()]*[一-鿿A-Z]{2}[^()]*\)$", "", canon(blank).rstrip("。."))
+        s = re.sub(r"\((?:[1-9])\)(?=[^,，)])", "；", s) if len(re.findall(r"\([1-9]\)", s)) > 1 else s  # 「(1) 半圓 (2) 6π」是兩個答案
+        depth, cur, cells = 0, "", []
+        for ch in s + "；":
+            depth += (ch == "(") - (ch == ")")
+            if depth <= 0 and ch in "或和及與、，,;；\n":
+                cells.append(cur)
+                cur = ""
+            else:
+                cur += ch
+        out += [c for c in cells if c and re.search(r"\d|[A-Za-z][\^+\-*/=<>]|[=<>≤≥~√π]", c) and len(re.findall(r"[一-鿿]", c)) <= 3]
+    return out
+
+
+class Shown:
+    """一段詳解裡出現過的數值與式子。"""
+
+    def __init__(self, solution: str):
+        self.text = canon(solution)
+        self.numbers = numbers_in(solution)
+        self._algebra: list[Algebra] | None = None
+
+    def has(self, atom: str) -> bool:
+        atom = re.sub(r"^(?:\(\d\))?[一-鿿]*", "", atom)  # 「(1)」「應為」「相差」這些不是答案本身
+        bare = NAMED.sub("", atom)
+        if "=" in bare:  # 「(56+44)(56-44)=1200」：每一段都寫過就算
+            return all(self.has(x) for x in bare.split("=") if x.strip("□_"))
+        got = value_of(atom)
+        if got is not None and got[1] in self.numbers:
+            return True
+        if any(re.search(rf"(?<![\d.]){re.escape(x)}(?!\d)", self.text) for x in {atom, bare} if x):
+            return True
+        if re.search(r"[一-鿿]", atom):  # 「△EBD面積2.16」：看裡面的數
+            nums = numbers_in(re.sub(r"[A-Za-z△∠]+", "", atom))
+            return bool(nums) and nums <= self.numbers
+        if (r := ratio_of(bare)) is not None:  # 6:10 化簡就是 3:5
+            return any(ratio_of(x) == r for x in re.findall(r"(?<![\d.:])\d[\d.]*(?::\d[\d.]*)+(?![\d:])", self.text))
+        mine = algebra_of(bare)
+        if mine is None:
+            return False
+        if self._algebra is None:
+            self._algebra = [a for a in map(algebra_of, re.split(r"[=<>，,。；;、:\n]|[一-鿿]+", self.text)[:60]) if a]
+        return any(same_algebra(mine, a) for a in self._algebra)
+
+
+SUMMED = r"(?:合起來|加起來|合計|總共|相加|相減|相乘|相除)(?:後|之後)?(?:就?是|為|得到?|共)"
+LEAD = re.compile(rf"^(?:{SO}[,，]?(?:正確)?答案(?:應)?[:是為]|{SO}|{SUMMED}|∴|答案?[:是為]|解[:得]|解得|可得|得到?|即)[,，]?")
+SIDE_NOTE = re.compile(r"注意|記得|不要|不能|不可|別|忘|漏|都要|順序|課本|才對")
+UNKNOWN_ASKED = re.compile(r"解(?!釋|說)|方程|不等式|根")
+
+
+def drop_note(s: str) -> str:
+    """拿掉句尾括號裡的註解（重根）與單位 (%)、(m/s^2)；(x+3)(x-3) 的括號是式子，不動。"""
+    return re.sub(rf"\([^()]*[一-鿿][^()]*\)$|(?<=[\dπ])\((?:%|°C?|{COMPOUND}|[A-Za-z]{{1,2}})\)$", "", s)
+
+
+def asked(name: str, question: str) -> bool:
+    """等號左邊（或「是」前面）的東西是不是題目問的。題目問 x+3，詳解收在 x=1，就不是。"""
+    if not name:
+        return True
+    if not re.search(r"[A-Za-z一-鿿]", name) and not re.search(r"[-+×÷/^√(]", name):
+        return False  # 單獨一個數
+    q = canon(question)
+    for m in re.finditer(re.escape(name), q):
+        before, after = q[:m.start()][-1:], q[m.end():]
+        if re.match(r"=(?![?？□_＿])", after) and len(name) <= 3 or before and re.search(r"[\w+\-*/^×÷√:]", before) and re.match(r"[A-Za-z\d]", name) and not re.search(r"[一-鿿]", before):
+            continue
+        if re.match(r"[+\-*/^×÷(:\d]|=(?![?？□_＿])|(?:是|為|等於)[\d√(-]", after):
+            continue
+        return True
+    return bool(re.fullmatch(r"[A-Za-z]", name) and name in q and UNKNOWN_ASKED.search(q))
+
+
+def conclusion(solution: str, question: str) -> str | None:
+    """詳解最後的結論（比對用寫法）。只認「所以／答：／得」帶出來的，或等號左邊就是題目問的東西；
+    收在依據（內角和是 180°）、中間步驟（25×3=75）、提醒（不是 20）的都回 None，不拿來比。"""
+    for step in [p for p in pieces(solution) if not RECHECK.search(p)][:-4:-1]:
+        s = drop_note(canon(step).rstrip("。.!！"))
+        depth, cut = 0, 0
+        for k, ch in enumerate(s):
+            depth += (ch == "(") - (ch == ")")
+            if ch in "，,、" and depth <= 0:
+                cut = k + 1
+        last = s[cut:]
+        if not re.search(r"\d", last) and SIDE_NOTE.search(s):
+            continue  # 「要用弦長的一半，不是整條弦」：附註，結論在前一句
+        if re.search(r"[不非]是|不等於|≠|若|如果|假設|例如|才對|先", last):
+            return None
+        last = re.sub(r"^(?!答案?:).*[一-鿿□)]:(?=[^:]*$)", "", last)  # 「乘進去：3(2x-2)=6x-6」：冒號前是說明
+        said = LEAD.match(last)
+        body = last[said.end():] if said else last
+        if "或" in body:
+            name = re.match(r"([^=]*)=", body)
+            return body if said or name and asked(name.group(1), question) else None
+        if "=" in body:
+            return body.rsplit("=", 1)[1] if asked(body.split("=", 1)[0], question) else None
+        m = re.match(r"(.*?)(?:應該是|應為|應是|就是|是|為|得)(.+)$", body)
+        if m:
+            return m.group(2) if asked(m.group(1), question) else None
+        return body if said else None
+    return None
+
+
+def exactly_asked(name: str, question: str) -> bool:
+    """題目問的就是這一個（求 f(1)），不是把它當成算式的一部分（求 f(2)-f(1)）。"""
+    q = canon(question)
+    return any(not re.search(r"[+\-*/×÷]$", q[:m.start()]) for m in re.finditer(re.escape(name), q)) and asked(name, question)
+
+
+def stops_midway(solution: str, question: str, want: Fraction | None) -> bool:
+    """詳解最後一個等號看得出還沒做完：收在平方、還有係數、題目問的是 x+3 卻收在 x、兩個並列的算式。"""
+    steps = [p for p in pieces(solution) if not RECHECK.search(p)]
+    s = re.sub(r"\([^()]*[一-鿿][^()]*\)$", "", canon(steps[-1]).rstrip("。.!！")) if steps else ""
+    if "=" not in s:
+        return False
+    clauses = [c for c in re.split(r"[，、]|,(?!\d{3})", s) if "=" in c]
+    last = clauses[-1] if clauses else s
+    left, right = last.split("=", 1)[0], last.rsplit("=", 1)[1]
+    got = value_of(right)
+    if got and want is not None and abs(got[1]) == want ** 2 and want ** 2 != abs(want):
+        return True  # 2²+3²=13，答案 √13（值都是帶號平方，所以比平方）
+    if re.search(r"[在當令設代]入?[A-Za-z]$", left) or re.search(r"\d[A-Za-z]$", left) or got and re.match(r"[是為]", got[0]):
+        return True  # 頂點在 x=1、3x=54、3×4=12 是常數項
+    if re.fullmatch(r"\d+[A-Za-zπ]", last.split("=")[-2]):
+        return True  # a/sinA=2R=10
+    what = LEAD.sub("", re.sub(r"^.*[一-鿿)]:", "", left))
+    words = {what[k:k + 2] for k in range(len(what) - 1) if re.fullmatch(r"[一-鿿]{2}", what[k:k + 2])}
+    if re.fullmatch(r"[一-鿿]+[A-Za-z]", what):
+        what = what[-1]  # 「由定義 x=8」：前面是說明
+    if re.fullmatch(r"\d+[一-鿿]+", what) or len(what) > 1 and not re.search(r"\d", what) and not asked(what, question) and not any(
+            w in question for w in words) and not re.match(r"原式|答案?|[?？□]", what):
+        return True  # cosθ=3/5、[H+]=0.01、1公頃=10000平方公尺：是別的量，不是題目問的
+    name = re.search(r"(?<![A-Za-z∠△])([A-Za-z])$", left)
+    if name and last.count("=") >= 1:
+        x = re.escape(name.group(1))
+        for ask in re.split(r"[，。；;\n]", canon(question)):
+            if re.search(r"[求值何幾?？]|多少", ask) and "=" not in ask.rstrip("=?？") and re.search(
+                    rf"(?<![A-Za-z]){x}[+\-*/^×÷]|[+\-*/×÷\d]{x}(?![A-Za-z])", ask):
+                return True  # 求 x+3，收在 x=1
+    if len(clauses) >= 2:
+        form = [re.sub(r"[A-Za-z]", "a", re.sub(r"\d+", "0", c.split("=", 1)[0])) for c in clauses[-2:]]
+        if form[0] == form[1] and re.search(r"[a一-鿿]", form[1]) and not exactly_asked(left, question):
+            return True  # f(2)=5，f(1)=2：列出兩個同類的值，最後一步沒寫
+        before = value_of(clauses[-2].rsplit("=", 1)[1])
+        if before and value_of(right) and not re.search(r"[A-Za-z]", re.sub(r"^[A-Z]\d?$", "", left)) and before[1] not in numbers_in(last.rsplit("=", 1)[0]) and re.search(
+                r"\d", clauses[-2].split("=", 1)[0]):
+            return True  # 1×4=4，2×3=6：並列，還差最後一步
+    return False
+
+
+def final_atom(solution: str, question: str) -> tuple[str, object] | None:
+    """詳解的結論 →（"比", 比) （"數", 值) （"式", 代數式或原文）；讀不出結論回 None。"""
+    tail = conclusion(solution, question)
+    if tail is None:
+        return None
+    if (r := ratio_of(tail)) is not None:
+        return "比", r
+    v = value_of(tail)
+    if v is not None and len(re.findall(r"[一-鿿]", v[0])) <= 2:  # 「2倍圓周角」不是答案
+        return "數", v
+    if (a := algebra_of(tail)) is not None:
+        return "式", a
+    return ("式", tail) if shape(tail) else None
+
+
+def shape(s: str) -> str:
+    """不能代數字比的式子（有 √、±、∠ 這些）看用了哪些符號：同一型的式子才拿來比。純文字回空字串。"""
+    s = NAMED.sub("", s)
+    if re.search(r"[一-鿿]", s) or not re.search(r"\d", s) or not re.search(r"[A-Za-z√±×÷/^<>≤≥,π°]", s):
+        return ""
+    return "".join(sorted(set(re.sub(r"[\d.()+\-]", "", s))))
+
+
+def close(a: tuple[str, Fraction], b: tuple[str, Fraction]) -> bool:
+    """27.5714 和 193/7：詳解把除不盡的結果寫成小數。"""
+    return bool(b[1]) and a[1] * b[1] > 0 and abs(a[1] / b[1] - 1) < Fraction(1, 2000)
+
+
+def concluded_value(solution: str, question: str, want: Fraction | None = None) -> tuple[tuple[str, Fraction], bool] | None:
+    """詳解的結論是一個數時 →（值, 是不是「答：…」這樣明講的）；看得出還沒做完的回 None。"""
+    got = last_value(solution)
+    if got and (got[1] or not stops_midway(solution, question, want)):
+        return got
+    tail = final_atom(solution, question) if got is None else None
+    summed = re.search(rf"(?:^|[，,]){SUMMED}[^，,=]+$", canon(pieces(solution)[-1]).rstrip("。.!！")) if tail else None
+    return (tail[1], bool(summed)) if tail and tail[0] == "數" else None  # 「合起來是 5√3」：前面的 3√3 只是中間值
+
+
+def other_roots(answer, solution: str, question: str) -> bool:
+    """答案和詳解的結論都寫成「x=… 或 x=…」、個數一樣、數值卻不同。"""
+    if isinstance(answer, list) or "或" not in text_of(answer):
+        return False
+    tail = conclusion(solution, question)
+    if tail is None or "或" not in tail:
+        return False
+    a, b = ([value_of(x) for x in answer_atoms(t)] for t in (answer, tail))
+    return len(a) == len(b) > 1 and None not in a and None not in b and set(a) != set(b)
+
+
+def plain_number(s: str) -> Fraction | None:
+    m = re.fullmatch(r"(-?)\(?(\d+(?:\.\d+)?)\)?(?:/\(?(\d+)\)?)?", s)
+    return None if not m or m.group(3) and not int(m.group(3)) else (-1 if m.group(1) else 1) * Fraction(m.group(2)) / int(m.group(3) or 1)
+
+
+def not_roots(answer, solution: str) -> bool:
+    """詳解收在 (x-2)(x-3)=0、沒有寫出解：把答案欄的「x=… 或 x=…」代進去，有一個不是 0 就是不同。"""
+    if isinstance(answer, list) or "或" not in text_of(answer):
+        return False
+    got = [re.fullmatch(r"([A-Za-z])=(.+)", a) for a in answer_atoms(answer)]
+    steps = [p for p in pieces(solution) if not RECHECK.search(p)]
+    if len(got) < 2 or None in got or len({m.group(1) for m in got}) != 1 or not steps:
+        return False
+    clause = re.sub(r"^[^A-Za-z\d(-]*", "", re.split(r"[，,、]", drop_note(canon(steps[-1]).rstrip("。.!！")))[-1])
+    eq, x = algebra_of(clause), got[0].group(1)
+    vals = [plain_number(m.group(2)) for m in got]
+    if eq is None or not eq.equation or eq.names != {x} or not re.search(r"\).*=0$", clause) or None in vals:
+        return False
+    try:
+        return any(eq.at({x: v}) != 0 for v in vals)
+    except (NotAlgebra, ZeroDivisionError):
+        return False
+
+
+def other_line(answer, solution: str, question: str) -> bool:
+    """答案是 y=3x+2 這種式子，詳解結論（所以 y=2x+3）左邊同一個字、右邊不同。詳解接著求 x 的不算。"""
+    atoms = answer_atoms(answer)
+    steps = [p for p in pieces(solution) if not RECHECK.search(p)]
+    if len(atoms) != 1 or not steps or not re.fullmatch(r"[A-Za-z]=.*[A-Za-z].*", atoms[0]):
+        return False
+    clause = re.split(r"[，,、]", drop_note(canon(steps[-1]).rstrip("。.!！")))[-1]
+    said = LEAD.match(clause)
+    if not said or not clause[said.end():].startswith(atoms[0][:2]):
+        return False
+    a, b = algebra_of(atoms[0]), algebra_of(clause[said.end():])
+    return bool(a and b and a.equation and b.equation and a.names == b.names and not same_algebra(a, b))
+
+
 def check_final_value(where: str, question: str, answer, solution: str, out: "Findings") -> None:
     ans = answer[0] if isinstance(answer, list) and len(answer) == 1 else answer
-    if isinstance(ans, (list, dict)) or not text_of(ans).strip():
-        out.skip(where, "答案有好幾格或沒有寫，不比最後的數值")
-        return
-    want = value_of(ans)
-    if want is None:
-        out.skip(where, "答案不是單一數值，不比最後的數值")
+    if isinstance(ans, dict) or not text_of(ans).strip():
+        out.skip(where, "答案沒有寫，不比最後的數值")
         return
     if ROUNDING.search(question + solution + text_of(ans)):
         out.skip(where, "題目或詳解用到近似值，不比最後的數值")
         return
-    got = last_value(solution)
-    if got is None:
-        out.skip(where, "詳解最後沒有寫出單一數值，不比答案欄")
+    if OPEN_ENDED.search(question + "\n" + text_of(ans)):
+        out.skip(where, "答案不只一種，不和詳解比")
         return
-    value, explicit = got
-    if same_value(value, want) is not False:
+    if isinstance(ans, str) and re.fullmatch(r"[（(]?\s*[A-J]\s*[）)]?", ans):  # 選項印在圖上、答案欄只有字母
+        against = reads_against_key(solution, question, key_set(ans), len(LETTERS))
+        if against:
+            out.add("solution_key_conflict", where, "詳解選的（或逐項寫的對錯）和答案欄不同", "重解一次並對照印出來的選項順序；調換過選項的題目最容易發生")
+        elif against is None:
+            out.skip(where, "讀不出詳解最後選哪一個，沒有和答案欄比")
         return
-    if PERCENT_ASKED.search(question + text_of(ans)) and any(value[1] * k == want[1] for k in (10000, Fraction(1, 10000))):
-        return  # 0.25 和「百分之 25」是同一個答案
-    if not explicit and len(set(re.findall(r"(?<![A-Za-z])([A-Za-z])\s*[=＝]", tidy(solution)))) >= 2:
-        out.skip(where, "詳解算出好幾個未知數，答案是哪一個要人看")
+    advice = ("照題目重算一次，再決定要改詳解還是答案欄",)
+    shown = Shown(solution)
+    want = None if isinstance(ans, list) else value_of(ans)
+    if want is not None:
+        got = concluded_value(solution, question, want[1])
+        if got is None:
+            if want[1] in shown.numbers:
+                return  # 收尾不是單獨一個數，但答案的數值寫出來了
+        if got is None:
+            out.skip(where, "詳解最後沒有寫出單一數值，不比答案欄")
+            return
+        value, explicit = got
+        same = same_value(value, want)
+        if same is None and not want[0]:  # 答案欄寫 80，題幹已經印「___ 度」
+            k = next((k for u, (dim, k) in UNITS.items() if dim == value[0] and re.search(rf"(?:[_＿）)]|多少|幾)\s*{re.escape(u)}(?![A-Za-z/])", question)), None)
+            same = None if k is None else value[1] == want[1] * Fraction(k) ** 2
+        if same is not False or close(value, want):
+            return
+        if PERCENT_ASKED.search(question + text_of(ans)) and any(value[1] * k == want[1] for k in (10000, Fraction(1, 10000))):
+            return  # 0.25 和「百分之 25」是同一個答案
+        if not explicit and len(set(re.findall(r"(?<![A-Za-z])([A-Za-z])\s*[=＝]", tidy(solution)))) >= 2:
+            out.skip(where, "詳解算出好幾個未知數，答案是哪一個要人看")
+            return
+        if not explicit and (want[1] in shown.numbers or shown.has(canon(ans).rstrip("。."))):
+            out.skip(where, "詳解裡有出現答案的數值，但最後一個算式是別的量，請人看")
+            return
+        out.add("final_answer_conflict", where, "詳解最後得到的數值和答案欄不同", *advice)
         return
-    if not explicit and want[1] in numbers_in(solution):
-        out.skip(where, "詳解裡有出現答案的數值，但最後一個算式是別的量，請人看")
+    mine, last = clocks(ans), re.split(r"[，,]", canon(pieces(solution)[-1]).rstrip("。.!！"))[-1] if pieces(solution) else ""
+    if len(mine) == 1 and re.search(r"幾點|幾時|時刻|什麼時候|what time", question, re.I):  # 答案是時刻：看「所以／答／＝」後面那一個
+        got = clocks(last)
+        if (LEAD.match(last) or "=" in last) and got and got[-1] != mine[0] and mine[0] not in clocks(solution) and not re.search(r"[不非]是|之?[前後]|若|如果", last):
+            out.add("final_answer_conflict", where, "詳解最後得到的時刻和答案欄不同", *advice)
+        elif mine[0] not in clocks(solution):
+            out.skip(where, "詳解沒有寫出答案的時刻，請人看")
         return
-    out.add("final_answer_conflict", where, "詳解最後得到的數值和答案欄不同", "照題目重算一次，再決定要改詳解還是答案欄")
+    atoms = answer_atoms(ans)
+    if not atoms:
+        out.skip(where, "答案是文字或看不懂的寫法，不和詳解比")
+        return
+    if other_roots(ans, solution, question) or not_roots(ans, solution):
+        out.add("final_answer_conflict", where, "詳解最後寫的幾個解和答案欄不同", *advice)
+        return
+    if other_line(ans, solution, question):
+        out.add("final_answer_conflict", where, "詳解最後寫的方程式和答案欄不同", *advice)
+        return
+    found = [shown.has(a) for a in atoms]
+    if all(found):
+        return
+    tail = final_atom(solution, question)
+    bare = [NAMED.sub("", re.sub(r"^(?:\(\d\))?[一-鿿]*", "", a)) for a in atoms]
+    bare = [a.split("=")[-1] for a in bare if "=" not in a or not re.search(r"[A-Za-z]", a)]  # 答案本身是方程式就不拿右邊那個數比
+    if tail is None:
+        same_kind = False
+    elif tail[0] == "比":
+        same_kind = any(ratio_of(a) for a in bare)
+    elif tail[0] == "數":
+        same_kind = any(value_of(a) is not None for a in bare)
+    elif isinstance(tail[1], str):
+        same_kind = any(shape(a) == shape(tail[1]) for a in bare)
+    else:
+        same_kind = any(algebra_of(a) is not None for a in bare)
+    if any(found) or not same_kind:
+        out.skip(where, f"答案有 {len(atoms)} 個數或式子，詳解裡只對到 {sum(found)} 個，請人看")
+        return
+    out.add("final_answer_conflict", where, "詳解最後得到的結果和答案欄不同，答案欄的數或式子在詳解裡都沒有出現", *advice)
+
+
+def clocks(v) -> list[str]:
+    """文字裡的時刻：8:15、8：15、8 點 15 分 → 8:15。"""
+    s = re.sub(r"(\d{1,2})[點時](?:(\d{1,2})分)?(?!間|半)", lambda m: f"{m.group(1)}:{int(m.group(2) or 0):02d}", canon(v))
+    return [f"{int(h)}:{m}" for h, m in re.findall(r"(?<![\d.])(?<!\d:)([01]?\d|2[0-4]):([0-5]\d)(?![\d:])", s)]
+
+
+def concluded_clock(text: str, texts: list[str]) -> tuple[int, bool] | None:
+    """選項都是時刻時，看「所以 8:15 到校」「答：8:15」說的是哪一個；一句話有兩個時刻、或沒有「所以／答」的不算。"""
+    mine = [clocks(t) for t in texts]
+    steps = [p for p in pieces(text) if not RECHECK.search(p)]
+    if not steps or any(len(t) != 1 for t in mine) or len({t[0] for t in mine}) != len(mine):
+        return None
+    last = re.split(r"[，,]", canon(steps[-1]).rstrip("。.!！"))[-1]
+    said, got = LEAD.match(last), clocks(last)
+    if not said or len(got) != 1 or re.search(r"[不非]是|之?[前後]|若|如果", last) or [got[0]] not in mine:
+        return None
+    return mine.index([got[0]]), "答" in said.group(0)
+
+
+def concluded_option(text: str, texts: list[str], question: str) -> tuple[int, bool] | None:
+    """詳解沒寫代號時，看結論的數、式子或整句文字是哪一個選項 →（第幾個, 是不是整組解都對上）；對到零個或好幾個都回 None。"""
+    opts = [canon(t).rstrip("。.") for t in texts]
+    words = [p for p in pieces(text) if not RECHECK.search(p)]
+    whole = canon(words[-1]).rstrip("。.!！") if words else ""
+    same = [i for i, o in enumerate(opts) if o and re.sub(rf"^{SO}(?:是|為|選)?[,，]?", "", whole) == o]
+    if len(same) == 1:
+        return same[0], True
+    if (at := concluded_clock(text, texts)) is not None:
+        return at
+    tail = conclusion(text, question)
+    if tail is None:
+        return None
+    if "或" in tail:  # x=0 或 x=-3：幾個解要整組比
+        got = frozenset(NAMED.sub("", x) for x in answer_atoms(tail))
+        hit = [i for i, t in enumerate(texts) if len(got) > 1 and frozenset(NAMED.sub("", x) for x in answer_atoms(t)) == got]
+        return (hit[0], True) if len(hit) == 1 else None
+    hit = [i for i, o in enumerate(opts) if o == tail]
+    if not hit and (v := value_of(tail)) is not None:
+        hit = [i for i, x in enumerate(option_values(texts)) if x is not None and (same_value(v, x) or close(v, x))]
+    if not hit and (a := algebra_of(tail)) is not None:
+        hit = [i for i, o in enumerate(opts) if (x := algebra_of(NAMED.sub("", o))) is not None and same_algebra(a, x)]
+    return (hit[0], False) if len(hit) == 1 else None
+
+
+def match_pairs(sol: str, n: int) -> dict[int, str]:
+    """配合題詳解裡「1-B」「2→C」「3：A」這種對應 → {第幾格: 字母}。"""
+    out = {}
+    for m in re.finditer(r"(?<![\d.])\(?(\d{1,2})\)?\s*(?:[-–—→:：配]|=>)\s*\(?([A-J])\)?(?![A-Za-z])", plain_letters(sol)):
+        if 1 <= int(m.group(1)) <= n:
+            out.setdefault(int(m.group(1)), m.group(2))
+    return out
 
 
 def check_solution(r: dict, out: "Findings", bodies: dict) -> None:
@@ -18910,7 +19575,19 @@ def check_solution(r: dict, out: "Findings", bodies: dict) -> None:
             out.skip(where, "沒有詳解")
             return
         texts, key = r.get("texts"), r.get("key")
-        if not texts or key is None:
+        if not texts:  # 選項是圖、或放在題組與大題共用：還是比得到代號
+            k = len(options_of(q)) or len(listed(q.get("visual_options"))) or len(LETTERS)
+            key = key_letters(q, k)
+            if key is None:
+                out.skip(where, "選項或答案欄讀不出來，詳解沒有比")
+                return
+            against = reads_against_key(sol, question, key, k)
+            if against:
+                out.add("solution_key_conflict", where, "詳解選的（或逐項寫的對錯）和答案欄不同", "重解一次並對照印出來的選項順序；調換過選項的題目最容易發生")
+            elif against is None:
+                out.skip(where, "讀不出詳解最後選哪一個，沒有和答案欄比")
+            return
+        if key is None:
             out.skip(where, "選項或答案欄讀不出來，詳解沒有比")
             return
         claim = split_claim(sol)
@@ -18924,7 +19601,16 @@ def check_solution(r: dict, out: "Findings", bodies: dict) -> None:
                     "補上支持這個答案的依據或算式，並說明最容易選錯的是哪一個")
             return
         if against is None:
-            out.skip(where, "讀不出詳解最後選哪一個，沒有和答案欄比")
+            told_by = concluded_option(own_steps(sol, key, len(texts)), texts, question) if kind == "choice" and not (
+                NEGATIVE.search(question) or ROUNDING.search(question + sol)) else None
+            i, sure = told_by or (None, False)
+            mine = LETTERS.index(next(iter(key))) if kind == "choice" else None
+            wrote = mine is not None and (Shown(sol).has(canon(texts[mine])) or bool(set(clocks(texts[mine])) & set(clocks(sol))))
+            if i is not None and i != mine and (sure or not wrote):
+                out.add("final_answer_conflict", where, "詳解最後得到的結果是別的選項，不是答案欄那一個", "重算一次，再決定要改詳解、選項順序還是答案欄")
+                return
+            if i is None or i != mine:
+                out.skip(where, "讀不出詳解最後選哪一個，沒有和答案欄比")
         cited = {LETTERS[int(x) - 1] if x.isdigit() else x for x in CITED.findall(unicodedata.normalize("NFKC", sol))}
         ghost = sorted(x for x in cited if x not in LETTERS[:len(texts)])
         if ghost:
@@ -18947,8 +19633,8 @@ def check_solution(r: dict, out: "Findings", bodies: dict) -> None:
             if NEGATIVE.search(question) or ROUNDING.search(question + sol):
                 out.skip(where, "否定問法或用到近似值，不拿最後的數值比選項")
                 return
-            got = last_value(own_steps(body, key, len(texts)))
             i = LETTERS.index(next(iter(key)))
+            got = concluded_value(own_steps(body, key, len(texts)), question, values[i][1])
             if got and same_value(got[0], values[i]) is False and any(
                     same_value(got[0], v) for j, v in enumerate(values) if j != i) and values[i][1] not in numbers_in(body):
                 out.add("final_answer_conflict", where, "詳解最後算出的數值對到別的選項，不是答案欄那一個",
@@ -18968,8 +19654,16 @@ def check_solution(r: dict, out: "Findings", bodies: dict) -> None:
             out.skip(where, "讀不出詳解說這句是對還是錯，沒有和答案欄比")
         bodies[re.sub(r"\s+", "", sol)].append((unit_key(r["sec"], q, where), where, truth))
         return
-    if kind in ("match", "writing"):
-        out.skip(where, f"{KIND_NAME[kind]}題不比詳解和答案欄")
+    if kind == "match":
+        key = [str(x).strip().strip("()（）").upper() for x in listed(q.get("answer"))]
+        pairs = match_pairs(sol, len(key))
+        if len(pairs) < 2:
+            out.skip(where, "配合題的詳解沒有寫「1-B」這種對應，沒有和答案欄比")
+        elif any(key[n - 1] != x for n, x in pairs.items()):
+            out.add("solution_key_conflict", where, "詳解寫的對應和答案欄不同", "逐格重配一次，再決定要改詳解還是答案欄")
+        return
+    if kind == "writing":
+        out.skip(where, "寫作題不比詳解和答案欄")
         return
     parts = parts_of(q)
     targets = [(f"{where}-{part_name(p, i)}", question + tidy(p.get("text")), p.get("answer"), tidy(p.get("solution")))
@@ -19270,17 +19964,21 @@ import datetime as _dt
 import hashlib
 import html as _html
 import importlib.util
+import io
 import itertools
 import json
 import math
 import os
 import re
 import secrets
+import select
 import shutil
 import struct
 import subprocess
 import sys
+import time
 import unicodedata
+import xml.etree.ElementTree as ET
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
@@ -19550,19 +20248,20 @@ def engines() -> dict:
 
 # ───────────── 文字、數學式 ─────────────
 MATH_SUBJECTS = ("數學",)
-FUNCS = {"log", "ln", "exp", "lim", "sin", "cos", "tan", "sec", "csc", "cot", "min", "max", "lcm", "gcd", "mod"}
-UNITS = {"cm", "mm", "km", "kg", "mg", "g", "ml", "mL", "L", "m", "s", "h", "min", "sec", "hr", "am", "pm", "km/h", "Hz", "N", "J", "W", "V", "A"}
+FUNCS = {"log", "ln", "lg", "exp", "lim", "sin", "cos", "tan", "sec", "csc", "cot", "min", "max", "lcm", "gcd", "mod", "det", "dim", "arg", "deg",
+         "sup", "inf", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "Pr", "rank", "tr"}
 PROSE = {"is", "in", "on", "or", "and", "the", "of", "to", "if", "at", "by", "an", "as", "be", "we", "it", "no", "not", "for",
          "are", "can", "cos", "sin", "tan", "log", "max", "min", "mod", "gcd", "lcm"}
 ACRONYMS = {"QR", "LED", "AI", "GPS", "USB", "MRT", "DNA", "ATM", "TV", "OK", "ID", "APP", "PM", "CEO", "NBA", "LINE", "PVC",
-            "UV", "CO", "NT", "US", "HK", "SDGs", "IC", "CD", "HP"}
+            "UV", "CO", "NT", "US", "HK", "SDGs", "IC", "CD", "HP", "IQ", "EQ", "BMI", "GDP", "CPU", "RAM", "WHO", "UFO", "KTV", "DVD", "VIP", "SOP", "PPT", "PDF",
+            "MVP", "BBQ", "SUV", "LCD", "DIY", "GMT", "UTC", "PCR", "RNA", "ESG"}
 SYMBOLS = {"times": "×", "div": "÷", "pm": "±", "mp": "∓", "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "ne": "≠",
            "neq": "≠", "approx": "≈", "pi": "π", "theta": "θ", "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ",
            "lambda": "λ", "mu": "μ", "sigma": "σ", "omega": "ω", "Delta": "Δ", "cdot": "·", "circ": "°", "degree": "°",
            "angle": "∠", "triangle": "△", "parallel": "∥", "perp": "⊥", "cong": "≅", "sim": "∼", "infty": "∞",
            "ldots": "…", "cdots": "⋯", "rightarrow": "→", "to": "→", "Rightarrow": "⇒", "therefore": "∴",
            "because": "∵", "quad": "　", "qquad": "　　", "lt": "&lt;", "gt": "&gt;"}
-MARKUP = re.compile(r"\\(?:frac|dfrac|sqrt|overline|vec|times|div|pm|le|ge|ne)\b|\{(?:frac|sqrt|bar)\(|\^\{|_\{|\$")
+MARKUP = re.compile(r"\\(?:frac|dfrac|sqrt|overline|vec|times|div|pm|le|ge|ne|mathit|text|mathrm)\b|\{(?:frac|sqrt|bar)\(|\^\{|_\{|\$")
 BLANK = re.compile(r"_{3,}|＿{2,}|\{\{blank\}\}")
 GAPNO = re.compile(r"_{2,}[ \t]*(\d{1,3})[ \t]*_{2,}")  # 克漏字、文意選填的編號空格 __11__：印成底線空格，題號在線上面
 # 斜線分數改直式。次方屬於它緊跟的那個數或字母：3/4^2 是 3/(4²)、x^2/3 是 (x²)/3，不可以把次方掛到整個分數上
@@ -19598,8 +20297,8 @@ def _kit_to_tex(s: str) -> str:
     s = re.sub(r"\{angle\s+([^{}]*)\}", r"∠\1", s)
     s = re.sub(r"\{tri\s+([^{}]*)\}", r"△\1", s)
     s = s.replace("{times}", "×").replace(" cong ", " ≅ ")
-    s = re.sub(r"\$([^$]{1,300})\$", r"\1", s)
-    return s.replace("\\(", "").replace("\\)", "")
+    s = re.sub(r"\$([^$]{1,300})\$", lambda m: MATH_ON + re.sub(r"(?<=\d)~(?=\\?[A-Za-z])", " ", m.group(1)) + MATH_OFF, s)
+    return s.replace("\\(", MATH_ON).replace("\\)", MATH_OFF)
 
 
 # 題目文字裡的數學記號：math-practice-kit 的 {frac(…)}、{cases(…)}（可以巢狀）、TeX 環境，以及金額的 $。
@@ -19613,18 +20312,54 @@ KIT_FUNC = re.compile(r"(frac|sqrt|cases|abs|bar|arc)(?:\[([^\[\]]*)\])?\(")
 KIT_WORDS = {"pi": "π", "deg": "°", "times": "×", "div": "÷", "pm": "±", "cdot": "·", "perp": "⊥", "parallel": "∥",
              "angle": "∠", "tri": "△", "cong": "≅", "sim": "∼", "therefore": "∴", "because": "∵", "theta": "θ",
              "alpha": "α", "beta": "β", "inf": "∞"}
-KIT_OPS = (("<=", "≤"), (">=", "≥"), ("!=", "≠"), ("+-", "±"), ("*", "×"))
+KIT_OPS = (("<=", "≤"), (">=", "≥"), ("!=", "≠"), ("+-", "±"), ("->", "→"), ("*", "×"))
 TEX_EXTRA = {"sum": "∑", "int": "∫", "in": "∈", "notin": "∉", "cup": "∪", "cap": "∩", "subset": "⊂", "subseteq": "⊆",
              "emptyset": "∅", "varnothing": "∅", "prime": "′", "leftrightarrow": "↔", "Leftrightarrow": "⇔", "bullet": "•",
              "star": "★", "equiv": "≡", "propto": "∝", "forall": "∀", "exists": "∃", "dots": "…", "phi": "φ", "rho": "ρ",
              "epsilon": "ε", "Omega": "Ω", "Sigma": "Σ", "Pi": "Π", "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉",
-             "langle": "⟨", "rangle": "⟩", "mid": "|", "vert": "|", "lvert": "|", "rvert": "|", "overset": "", "limits": ""}
+             "langle": "⟨", "rangle": "⟩", "mid": "|", "vert": "|", "lvert": "|", "rvert": "|", "limits": "",
+             # 以下照高中課綱會用到的補齊：集合、邏輯、整除、箭頭、希臘字母、向量與統計
+             "supset": "⊃", "supseteq": "⊇", "subsetneq": "⊊", "supsetneq": "⊋", "nsubseteq": "⊈", "nsubset": "⊄", "setminus": "∖", "ni": "∋",
+             "complement": "∁", "bigcup": "⋃", "bigcap": "⋂", "land": "∧", "wedge": "∧", "lor": "∨", "vee": "∨", "neg": "¬", "lnot": "¬", "nexists": "∄",
+             "leqslant": "≤", "geqslant": "≥", "leqq": "≦", "geqq": "≧", "ll": "≪", "gg": "≫", "simeq": "≃", "nmid": "∤", "nparallel": "∦", "doteq": "≐",
+             "leftarrow": "←", "Leftarrow": "⇐", "iff": "⇔", "implies": "⇒", "impliedby": "⇐", "mapsto": "↦", "uparrow": "↑", "downarrow": "↓",
+             "longrightarrow": "→", "longleftarrow": "←", "longleftrightarrow": "↔", "Longrightarrow": "⇒", "Longleftrightarrow": "⇔",
+             "nearrow": "↗", "searrow": "↘", "rightleftharpoons": "⇌", "leftrightharpoons": "⇌", "gets": "←",
+             "eta": "η", "zeta": "ζ", "kappa": "κ", "nu": "ν", "xi": "ξ", "tau": "τ", "chi": "χ", "psi": "ψ", "iota": "ι", "upsilon": "υ",
+             "varphi": "φ", "varepsilon": "ε", "vartheta": "ϑ", "Gamma": "Γ", "Lambda": "Λ", "Theta": "Θ", "Phi": "Φ", "Psi": "Ψ", "Xi": "Ξ",
+             "ell": "ℓ", "hbar": "ℏ", "Re": "Re", "Im": "Im", "aleph": "ℵ", "partial": "∂", "nabla": "∇", "prod": "∏", "iint": "∬", "oint": "∮",
+             "ast": "∗", "oplus": "⊕", "otimes": "⊗", "odot": "⊙", "vdots": "⋮", "ddots": "⋱", "dotsb": "⋯", "dotsc": "…", "dotsm": "⋯",
+             "lVert": "‖", "rVert": "‖", "Vert": "‖", "lbrack": "[", "rbrack": "]", "colon": ":", "cdotp": "·", "square": "□", "Box": "□", "blacksquare": "■",
+             "diamond": "⋄", "Diamond": "◇", "bigcirc": "○", "bigstar": "★", "bigtriangleup": "△", "blacktriangle": "▲", "measuredangle": "∠", "sphericalangle": "∠",
+             "checkmark": "✓", "dagger": "†", "textdegree": "°", "celsius": "℃", "AA": "Å", "enspace": " ", "thinspace": " ", "negthinspace": "", "nobreakspace": " "}
+# 只影響排版大小或字型的指令：拿掉就好，不影響內容
+TEX_DROP = {"left", "right", "middle", "big", "Big", "bigg", "Bigg", "bigl", "bigr", "bigm", "Bigl", "Bigr", "Bigm", "biggl", "biggr", "Biggl", "Biggr",
+            "displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle", "nolimits", "nonumber", "notag", "rm", "bf", "it", "sf", "tt", "normalsize", "small", "large",
+            "centering", "noindent", "smallskip", "medskip", "bigskip", "hfill"}
+TEX_TEXT = {"text", "mathrm", "operatorname", "textrm", "mbox", "textnormal", "textup", "textsf", "texttt", "mathsf", "mathtt"}   # 裡面的字一律正體（單位、名稱）
+TEX_PLAIN = {"mathbf", "boldsymbol", "bm", "mathcal", "mathscr", "mathfrak", "ensuremath", "mathop", "mathrel", "mathbin"}   # 換字體的指令：照一般變數排
+ACCENTS = {"hat": ("hat", "\u0302"), "widehat": ("hat", "\u0302"), "tilde": ("tilde", "\u0303"), "widetilde": ("tilde", "\u0303"), "dot": ("dot", "\u0307"), "ddot": ("ddot", "\u0308"),
+           "overleftrightarrow": ("lr", "\u20e1"), "overleftarrow": ("la", "\u20d6")}
+BOARD = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ"))
+TEX_NOT = {"=": "≠", "\\in": "∉", "∈": "∉", "\\ni": "∌", "∋": "∌", "\\subset": "⊄", "⊂": "⊄", "\\subseteq": "⊈", "⊆": "⊈", "\\supset": "⊅", "\\parallel": "∦", "∥": "∦", "\\mid": "∤", "|": "∤",
+           "\\equiv": "≢", "≡": "≢", "\\sim": "≁", "\\cong": "≇", "\\approx": "≉", "\\exists": "∄", "\\le": "≰", "\\leq": "≰", "\\ge": "≱", "\\geq": "≱", "<": "≮", ">": "≯"}
+NOT_CMD = re.compile(r"\\not\s*(\\[A-Za-z]+|[=∈∋⊂⊆∥|≡<>])")
+SUBSTACK = re.compile(r"\\substack\s*\{([^{}]*)\}")
+CHEM = re.compile(r"\\ce\s*\{")
+MATH_SPACE = "\x1a"                  # 算式裡明寫的間距（\\,、\\ ）：後面接的是單位；排完斜體換回空白
+MATH_ON, MATH_OFF = "\x10", "\x11"   # $…$、\\(…\\)、{frac(…)} 的範圍：裡面數字緊接的字母是係數的變數，不是單位
+RM_ON, RM_OFF = "\x0e", "\x0f"   # 包住一律正體的字（單位、\text 裡的字）；排完斜體就拿掉
 KIT_MARK = re.compile(r"\{(?:frac|sqrt|cases|abs|bar|arc)[(\[]|\\begin\{")
 LEFTOVER = re.compile(r"\\[A-Za-z]{2,}|(?<![A-Za-z])(?:frac|sqrt|cases|abs|bar|arc)(?:\[[^\]]*\])?\(")
 HAN = re.compile("[\u3400-\u9fff]")
 SLOT_MARK = re.compile(r"\{\{(?:blank|answer)\}\}")   # 填充線、選填格的位置，不是大括號
-WRAPPED_ENV = re.compile(r"(?:\\left\s*)?(\\\{|(?<=\\left)\s*[(\[|])\s*\\begin\{(array|matrix|aligned)\}(?:\{[lcr|\s]+\})?(.*?)\\end\{\2\}"
-                         r"(?:\s*\\right\s*(\.|\\\}|[)\]|]))?(?!\s*\\\})", re.S)
+ENV_CLASS = {"cases": "cases", "dcases": "cases", "pmatrix": "paren", "bmatrix": "brack", "vmatrix": "bars", "Bmatrix": "brace", "Vmatrix": "bars dbl"}
+ENV_NAMES = r"cases|dcases|[pbBvV]?matrix|smallmatrix|array|aligned|align\*?|alignedat|alignat\*?|gathered|gather\*?|split|equation\*?|eqnarray\*?|multline\*?"
+ENV_HEAD = r"\\begin\{(%s)\}(?:\s*\[[tbc]\])?(?:\s*\{([lcr|\s\d]+)\})?"
+ENV_BODY = r"((?:(?!\\begin\{).)*?)\\end\{\%d\}"       # 一次只認最裡面那一層，外層下一輪再認
+PLAIN_ENV = re.compile(ENV_HEAD % ENV_NAMES + ENV_BODY % 1, re.S)
+WRAPPED_ENV = re.compile(r"(?:\\left\s*)?(\\\{|(?<=\\left)\s*[(\[|])\s*" + ENV_HEAD % "array|matrix|aligned" + ENV_BODY % 2
+                         + r"(?:\s*\\right\s*(\.|\\\}|[)\]|]))?(?!\s*\\\})", re.S)
 OVER_ARC = re.compile(r"\\overset\s*\{?\s*\\(?:frown|smallfrown)\s*\}?\s*\{?\s*([A-Za-z]{1,4})\s*\}?")
 
 
@@ -19641,12 +20376,18 @@ def _balanced(s: str, i: int, open_: str, close: str) -> int:
     return -1
 
 
+# V/m、J/s 前面是數字、空格，或隔一個空白接著變數、算式、$…$，或在括號開頭，就是單位；其他（設 V/A 為…）是分數
+BEFORE_UNIT = re.compile(rf"(?:\d\s*|[（(]\s*|[\x02\x03\x07＿_□◯〕】]\s*|(?:^|[\s=＝，。；：、])[?？]\s*|(?<!log)(?<!sin)(?<!cos)(?<!tan)(?<!ln)[A-Za-z)）}}₀-₉ₙ⁰¹²³⁴-⁹ⁿπ{MATH_OFF}\U000F0000-\U000FFFFD][ \u00a0])\Z")
+
+
 def slash_frac(m: re.Match) -> str:
     """a/b → 直式分數；單位與日期維持斜線。"""
     a, b = m.group(1), m.group(2)
     before, after = m.string[:m.start()], m.string[m.end():]
     pair = f"{a.partition('^')[0]}/{b.partition('^')[0]}"
-    if pair in UNIT_PAIRS and (pair == "m/s" or re.search(r"\d\s*$", before)):
+    if b.isdigit() and re.fullmatch(r"[gLmsh]", a) and re.match(r"\s?(?:g|kg|mg|mL|L|m|km|s|min|h)(?![A-Za-z])", after):
+        return m.group(0)                                                   # PER_AMOUNT：g/100 mL 不是分數
+    if pair in UNIT_PAIRS and (pair == "m/s" or BEFORE_UNIT.search(before)):
         return m.group(0)
     if a.isdigit() and b.isdigit() and 1 <= int(a) <= 12 and 1 <= int(b) <= 31 and (DATE_AFTER.match(after) or DATE_BEFORE.search(before)):
         return m.group(0)
@@ -19721,9 +20462,11 @@ class _Math:
         # tall、mats：占位字元裡哪些是聯立式或矩陣、哪些是矩陣；signed：e^-x 的負號和字母一起升上去（化學式 Cl^- 不可以）
         self.s, self.i, self.d, self.lossy = s, 0, dialect, False
         self.tall, self.mats, self.signed = tall, mats, signed
+        self.depth = 0      # 在幾層上下標裡：^\\circ 是度，f\\circ g 是合成函數
 
     def sub(self, s: str) -> str:
         m = _Math(s, self.d, self.tall, self.mats, self.signed)
+        m.depth = self.depth
         html_ = m.run()
         self.lossy |= m.lossy
         return html_
@@ -19734,7 +20477,7 @@ class _Math:
         prev = next((x for x in reversed(out) if x), "")
         if not prev or prev.startswith("&"):
             return False
-        c = prev[-1]
+        c = prev.rstrip(RM_OFF + MATH_OFF)[-1:]
         return c == ">" or c in ")]'′°" or (c.isalnum() and not HAN.match(c))
 
     def run(self, stop: str | None = None) -> str:
@@ -19753,12 +20496,14 @@ class _Math:
                     out.append(self.command(m.group(1)))
                     continue
                 nxt = s[self.i + 1:self.i + 2]
-                out.append(" " if nxt in (",", ";", ":", " ") else ("" if nxt == "!" else nxt))
+                out.append(MATH_SPACE if nxt in (",", ";", ":", " ") else "" if nxt == "!" else "‖" if nxt == "|" else nxt)
                 self.i += 2
                 continue
             if c in "^_":
                 self.i += 1
+                self.depth += 1
                 arg = self.arg(script=True)
+                self.depth -= 1
                 mark = f"<sup>{arg}</sup>" if c == "^" else f"<sub>{arg}</sub>"
                 if self.d == "browser" and out and out[-1] and (out[-1] in self.mats or out[-1].startswith('<span class="rad tall"')):
                     mark = f'<span class="mexp">{out.pop()}{mark}</span>'  # 矩陣、拉高的根號：次方對齊右上角，不是停在中間
@@ -19809,8 +20554,31 @@ class _Math:
         self.i += len(m.group(0))
         return m.group(0)
 
+    def optional(self) -> str:
+        """指令後面的 [選填]；沒有就回空字串。"""
+        if self.s[self.i:self.i + 1] == "[" and (j := _balanced(self.s, self.i, "[", "]")) > 0:
+            inner, self.i = self.sub(self.s[self.i + 1:j]), j + 1
+            return inner
+        return ""
+
+    def label(self, mark: str) -> str:
+        """\\underbrace{…}_{說明}、\\overbrace{…}^{說明} 的說明。"""
+        if self.s[self.i:self.i + 1] != mark:
+            return ""
+        self.i += 1
+        return self.arg()
+
+    def stack(self, over: str, base: str, under: str, cls: str = "") -> str:
+        """上下疊起來：上面的字、本體、下面的字。"""
+        if self.d != "browser":
+            self.lossy = True
+            return base + (f"<sup>{over}</sup>" if over else "") + (f"<sub>{under}</sub>" if under else "")
+        up = f'<span class="so">{over}</span>' if over else ""
+        down = f'<span class="su">{under}</span>' if under else ""
+        return f'<span class="stk{cls}{" low" * bool(under and not over)}">{up}<span class="sb">{base}</span>{down}</span>'
+
     def command(self, name: str) -> str:
-        if name in ("frac", "dfrac", "tfrac"):
+        if name in ("frac", "dfrac", "tfrac", "cfrac", "sfrac"):
             a = self.arg()
             b = self.arg()
             if self.d != "browser":
@@ -19823,25 +20591,84 @@ class _Math:
                 if j > 0:
                     idx, self.i = self.s[self.i + 1:j], j + 1
             a = self.arg()
-            return sqrt_html(a, idx, self.d, 'class="frac"' in a or 'class="rad tall"' in a or any(ch in a for ch in self.tall))
-        if name in ("overline", "bar", "overleftrightarrow"):
+            return sqrt_html(a, idx, self.d, any(x in a for x in ('class="frac"', 'class="rad tall"', 'class="mat ', 'class="stk')) or any(ch in a for ch in self.tall))
+        if name in ACCENTS:
+            a, (cls, mark) = self.arg(), ACCENTS[name]
+            if self.d == "browser":
+                return f'<span class="acc {cls}">{a}</span>'
+            self.lossy |= len(re.sub(r"<[^>]+>", "", a)) != 1
+            return a + mark
+        if name in ("binom", "dbinom", "tbinom"):
+            n, k = self.arg(), self.arg()
+            if self.d == "browser":
+                return f'<span class="mat paren binom"><span class="mr"><span class="mc">{n}</span></span><span class="mr"><span class="mc">{k}</span></span></span>'
+            self.lossy = True
+            return f"C<sup>{n}</sup><sub>{k}</sub>"
+        if name == "underline":
+            return f"<u>{self.arg()}</u>"
+        if name == "mathit":  # 和 \\text 成對：一律斜體（各科都一樣）
+            return RM_ON + re.sub(r"(<[^>]+>|&#?\w+;)|[A-Za-z]+", lambda m: m.group(1) or f'<i class="v">{m.group(0)}</i>', self.arg()) + RM_OFF
+        if name == "textbf":
+            return f"<b>{RM_ON}{self.arg()}{RM_OFF}</b>"
+        if name in ("textit", "emph"):
+            return f"<i>{RM_ON}{self.arg()}{RM_OFF}</i>"
+        if name in ("boxed", "fbox"):
+            a = self.arg()
+            return f'<span class="bxd">{a}</span>' if self.d == "browser" else f"〔{a}〕"
+        if name == "mathbb":
+            return "".join(BOARD.get(c, c) for c in self.arg())
+        if name in ("pmod", "bmod", "mod", "pod"):
+            return f" (mod {self.arg()})" if name == "pmod" else f" ({self.arg()})" if name == "pod" else " mod "
+        if name in ("underbrace", "overbrace"):
+            a = self.arg()
+            if name == "underbrace":
+                return self.stack("", a, self.label("_"), " ub")
+            return self.stack(self.label("^"), a, "", " ob")
+        if name in ("overset", "stackrel"):
+            over = self.arg()
+            return self.stack(over, self.arg(), "")
+        if name == "underset":
+            under, base = self.arg(), self.arg()
+            return f"{base}<sub>{under}</sub>" if base in FUNCS else self.stack("", base, under)
+        if name in ("xrightarrow", "xleftarrow", "xleftrightarrow", "xrightleftharpoons"):
+            under, over = self.optional(), self.arg()
+            arrow = {"xrightarrow": "→", "xleftarrow": "←", "xleftrightarrow": "↔", "xrightleftharpoons": "⇌"}[name]
+            return self.stack(over, arrow, under, " arw")
+        if name == "tag":
+            return f"　({self.arg()})"
+        if name in ("phantom", "hphantom", "vphantom"):
+            return "　" * bool(self.arg())
+        if name in ("hspace", "vspace", "label", "color"):
+            self.arg()
+            return " " * (name == "hspace")
+        if name == "textcolor":
+            self.arg()
+            return self.arg()
+        if name in ("lbrace", "rbrace"):
+            return "{" if name == "lbrace" else "}"
+        if name == "circ" and not self.depth:
+            before = self.s[:self.i - 5].rstrip(" " + MATH_ON + MATH_OFF)[-1:]
+            return "°" if before.isdigit() else "◦"      # 小圈用 Times 有的 U+25E6，U+2218 會換到別的字型、寬度不對
+        if name in ("overline", "bar"):
             a = self.arg()
             if self.d == "browser":
                 return f'<span class="seg">{a}</span>'
             self.lossy = True
-            return a
+            return f"{MATH_ON}{a}{MATH_OFF}"
         if name in ("vec", "overrightarrow"):
             a = self.arg()
             if self.d == "browser":
                 return f'<span class="vec">{a}</span>'
             self.lossy = True
-            return f"<b>{a}</b>"
-        if name in ("text", "mathrm", "mathbf", "operatorname", "textrm"):
+            return f"<b>{MATH_ON}{a}{MATH_OFF}</b>"
+        if name in TEX_TEXT:
+            return RM_ON + self.arg() + RM_OFF
+        if name in TEX_PLAIN:
             return self.arg()
         if name in ("left", "right") and self.s[self.i:self.i + 1] == ".":
             self.i += 1  # \\right. 的句點是「這邊沒有括號」，不印
             return ""
-        if name in ("left", "right", "displaystyle", "big", "Big"):
+        if name in TEX_DROP:
             return ""
         if name in SYMBOLS:
             return SYMBOLS[name]
@@ -19850,17 +20677,735 @@ class _Math:
         return "\\" + name
 
 
-def italicize(t: str) -> str:
-    """數學科：單一字母變數與點名（AB、ABC）用斜體 Times；函數、單位、縮寫維持正體。"""
-    def word(m):
-        w = m.group(0)
-        if w in FUNCS or w in UNITS or w in ACRONYMS:
-            return w
-        if len(w) == 1 or (2 <= len(w) <= 4 and w.isupper()) or (2 <= len(w) <= 3 and w.islower() and w not in PROSE):
-            return f'<i class="v">{w}</i>'
-        return w
-    pieces = TAG_SPLIT.split(t)
-    return "".join(x if (not x or x[0] in "&<") else re.sub(r"(?<![A-Za-z])[A-Za-z]{1,4}(?![A-Za-z])", word, x) for x in pieces)
+# ── 斜體還是正體 ──
+# 先在整句裡找出「不是變數」的字（單位、選項代號、等第、縮寫…），剩下的字母都是變數、點、線、集合，排斜體。
+# 單位怎麼認：往左掃出一個完整的值（數、分數、根號、空格、括號算式、變數），往右看下一項有沒有單位。不逐句寫規則。
+# 數字緊貼單位字母（300g、5m、$5m$）一律先當單位，和課文的寫法一樣；同一題有明確的變數證據才當「係數×變數」（_Letters.variable、in_formula）。
+# 期望值在 tests/test_gsat_layout.py：標準答案表（LETTERS）和組合表（LetterGridTest）。改規則先改那裡。
+# 讀整句時的邊界記號：上標、下標、分子、分母。沒有它們，r²h 的 h 看起來就像「2 小時」
+SUP, SUP_, SUB, SUB_, NUMER, NUMER_, DENOM, DENOM_ = map(chr, range(0x12, 0x1a))
+OPENER = {SUP_: SUP, SUB_: SUB, NUMER_: NUMER, DENOM_: DENOM, "\x07": "\x06", ")": "(", "）": "（", "〕": "〔", "】": "【", "］": "［"}
+CLOSER = {v: k for k, v in OPENER.items()}
+UNIT_LETTERS = "gLmshNJWVAK"
+# 在哪裡都是單位
+UNIT_WORDS = {"cm", "mm", "km", "kg", "mL", "min", "sec", "Hz", "kHz", "MHz", "GHz", "kW", "kWh", "Wh", "mW", "mA", "mAh", "kV", "mV", "kN", "kJ", "Pa", "hPa", "kPa", "mol", "cal", "kcal", "cc", "ppm", "rpm", "dB", "rad", "Mbps", "Gbps", "kB", "kL", "dL"}
+UNIT_PRODUCTS = {"mg", "ml", "hr", "am", "pm"}   # 單位，但在 $…$ 裡可能是兩個變數相乘（F=mg）
+UNIT_AFTER_VALUE = {"nm", "dm", "atm", "ha", "GB", "MB", "TB", "KB", "MW", "GW", "px"}   # 前面有數字才是單位；線段 GB、KB 不是
+_WORDS = "|".join(sorted(UNIT_WORDS | UNIT_PRODUCTS | UNIT_AFTER_VALUE | {"°C", "°F", "℃", "Ω"} | {f"{u}{x}" for u in "μµ" for x in "gmLsAF"}, key=len, reverse=True))
+_EXP = rf"(?:⁻?[¹²³]|{SUP}[-−]?\d{SUP_})?"
+NEAR = 80                                          # 往左、往右最多看幾個字：判斷用不到更遠，長文也不會越來越慢
+SMALL = "₀₁₂₃₄₅₆₇₈₉ₙₖ⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁻⁺"               # 直接打成一個字的上下標
+_UNIT = rf"(?<![A-Za-z])(?:{_WORDS}|[{UNIT_LETTERS}])(?![A-Za-z]){_EXP}"
+_PER = r"平方公尺|立方公尺|立方公分|公升|公尺|公斤|小時|分鐘|秒|分|時|天|日|年|人|元"
+_JOIN = r"\s?[·・⋅‧∙/／]\s?"
+MEASURE = re.compile(rf"{_UNIT}(?:{_JOIN}(?:[(（]{_UNIT}(?:{_JOIN}{_UNIT})*[)）]|{_UNIT}|{_PER}))*(?:\s(?:{_WORDS}|[{UNIT_LETTERS}])(?![A-Za-z])(?:{SUP}[-−]\d{SUP_}|⁻[¹²³]))*")
+PER_AMOUNT = re.compile(rf"(?:{_UNIT})[/／]\d[\d.]*\s?(?:{_UNIT})")     # 溶解度 g/100g 水、mg/100 mL
+SAME_KIND = {"長": "m cm mm km".split(), "容": "L mL ml kL".split(), "重": "g kg mg".split(), "時": "s min sec h hr".split()}
+# 一條式子的範圍：數字、字母、運算符號、括號、上下標；碰到中文、標點就停
+_FORMULA_CHARS = rf"[A-Za-z\d.+＋\-−－=＝<>＜＞≤≥≠≦≧×÷·*/√()（）π½¼¾⅓⅔{SUP}{SUP_}{SUB}{SUB_}{NUMER}{NUMER_}{DENOM}{DENOM_}⁄₀-₉⁰¹²³⁴-⁹ \u00a0]*"
+FORMULA_LEFT, FORMULA_RIGHT = re.compile(_FORMULA_CHARS + r"\Z"), re.compile(_FORMULA_CHARS)
+MIXED_UNIT = re.compile(rf"(?<![A-Za-z])(?:{'|'.join(sorted(UNIT_WORDS, key=len, reverse=True))})(?![A-Za-z])|(?<![A-Za-z])[{UNIT_LETTERS}]/[{UNIT_LETTERS}](?![A-Za-z])")
+_DIGITS = r"\d[\d,]*(?:\.\d+)?"         # \\d 也收全形數字
+COUNTED = re.compile(r"[^\S\n]*(?:公[尺分里斤克升噸釐頃]|平方|立方|毫[升米克]|小時|分鐘|個(?![別人])|元|歲|倍|顆|枝|張|隻|棵)")   # 後面已經有中文單位：前面的字母是變數
+CHINESE_UNIT = re.compile(rf"{COUNTED.pattern}|[^\S\n]*(?:秒|分|度|%|％|°)")
+OPERATOR = re.compile(r"\s*([+＋\-−－=＝<>＜＞≤≥≠≦≧])\s*")
+_OPS = r"[+＋\-−－=＝<>＜＞≤≥≠≦≧]"
+_CJK = "\u3400-\u9fff"
+BLANKS = "\x02\x03＿_□◯"
+QUANTITY = r"時間|距離|位移|路程|速度|速率|加速度|長度|高度|深度|質量|重量|力|電流|電壓|電阻|體積|容積|面積|溫度|功|能量|功率|位置"
+# 括號裡的字母前面是這些詞時，是量的代號不是單位：高(h)、體積(V)
+SYMBOL_OF = {"h": "高", "V": "體積|容積", "A": "面積|矩陣|集合|事件|點|角", "m": "質量|斜率|整數|中位數|平均數", "s": "周長|弧長|標準差|總和", "g": "重力加速度",
+             "N": "數|人數", "L": "直線|線|長度|全長", "W": "寬|寬度|重量"}
+# 句子在講哪一種量：算式裡隔空白的「x + 5 m」「y = 3 x + 2 m」要靠這些詞分
+UNIT_TOPIC = {"m": "長|寬|高|深|遠|距|跑|走|游|行駛|公尺|公分|身高|海拔|繩|路|每秒|[ck]m|面積|體積|教室|房間|土地|坪", "g": "重|克|質量|糖|鹽|粉|藥|水|肉|米|kg", "L": "水|油|容|公升|奶|汁|酒|液|瓶|桶|mL",
+              "s": "秒|時間|歷時|經過|跑", "h": "小時|時間|歷時|經過|時速", "N": "力|牛頓|物重|重量|kg", "J": "功|能量|熱|焦耳", "W": "瓦|功率|燈|電", "V": "電|伏特|電池", "A": "電|安培", "K": "絕對溫度|凱氏"}
+STORAGE = "發電|電廠|功率|容量|記憶|檔案|下載|上傳|流量|隨身碟|硬碟|光碟|儲存|DVD|USB"
+KIND_AFTER = re.compile(r"\s*(?:的值|的行列式|的反矩陣|的轉置|(?:為|是)(?:正|負|偶|奇|整|質|有理|無理)|互為)")
+_PLACE = "餐|袋|車|牌|組|班|隊|案|攤|店|家|點|箱|盒|瓶|杯|桶|球|卡|票|棟|區|站|地|國|校|機|套"        # 「A 餐」「B 袋」是代稱，照變數排
+LABELS = [re.compile(p) for p in (
+    r"數學\s*(?:科|考科)?\s*([ABC])(?![A-Za-z])",                                                       # 科目名
+    r"(?:維生素|維他命)\s*([A-K])(?![A-Za-z])", r"(?<![A-Za-z])(C)\s*語言", r"(?<![A-Za-z])Plan\s+([A-Z])(?![A-Za-z])", r"(?<![A-Za-z])(H)\d{1,2}(N)\d{1,2}",
+    r"第\s*([A-Z])\s*(?:小?題|部分|卷)", r"題號\s*([A-Z])(?![A-Za-z])", r"(?:選填|選擇|填充|計算|多選|單選)題\s*([A-J])(?![A-Za-z(（])",
+    r"(?:^|\n)[^\S\n]*([A-J])[.．]\s*(?=[^\s\d])", r"(?:^|[\n（(])[^\S\n]*(Q)(?=\d+\s*[.．:：)）])",               # 「A. 正三角形」「Q1：」
+    r"(?<![A-Za-z\d∠△線點])(AB|X{1,3}[LS]|[A-Z])\s*(?:型(?!數)|形(?!成)|字(?!母)|種|號(?!碼)|抗[原體])",                  # O 型、L 形、T 字路口、A 種票、M 號
+    r"(?<![A-Za-z])([A-Z][a-z]?)\s*(?:原子|離子|分子|元素|細胞|染色體)", r"(?<![A-Za-z])([A-E])\s*肝",           # H 原子、T 細胞、C 肝
+    r"(?<![A-Za-z])([PS])\s*波", r"(?<![A-Za-z])([NS])\s*極", r"(?<![A-Za-z])(AA|SSA|HL)\s*(?:相似|全等|性質|[、,，]\s*S[AS])",
+    r"(?:座位|位子|車位|停車格|教室|包廂|月台|登機門|櫃位|出口)(?:在|為|是|號碼|[：:])?\s*([A-Z])(?=\d)", r"(?<![A-Za-z])([A-Z])(?=\d{1,3}\s*(?:停車場|樓層|出口|車廂|座位|教室|月台|登機門|櫃位))",
+    r"(?:密碼|帳號|車牌|編號|序號|型號|貨號)(?:為|是|[：:])?\s*([A-Za-z]{1,10})(?=[\d\-])", r"(?<![A-Za-z])(AM|PM)(?=\s*\d{1,2}[:：]\d)", r"\d[:：]\d\d\s*(AM|PM|am|pm)(?![A-Za-z])", r"(?<![A-Za-z])([ap])\.(m)\.",
+    r"(?<![A-Za-z])(X)\s*光", r"(?<![A-Za-z])(T)\s*恤", r"(?<![A-Za-z])(K)\s*[歌書]",
+    r"\d([BCDGK])(?=\s*(?:鉛筆|列印|印表|立體|電影|動畫|網路|產品|門市|訊號|手機|電視|影像|模型|眼鏡|每月|上網|吃到飽))",   # 2B 鉛筆、3D 列印
+    r"(?<![A-Za-z])([ABC])(?=\d\s*(?:影印紙|紙|尺寸|大小|規格))",                                         # A4 紙
+    rf"[\d＿)）] ?{_UNIT} ?(x) ?(?=\d)",                                                               # 2 m x 3 m 的 x 是乘號
+    r"(?<![A-Za-z])([A-Ze])(?=-[a-z]{2,})", r"(?<![A-Za-z])([A-Z][a-z])(?=-[A-Z][a-z](?![A-Za-z]))(?<!A[xy])(?<!B[xy])",   # E-mail、T-shirt、Wi-Fi
+    rf"(?:^|[.?!\"“」\n][^\S\n]*)([AI])(?=(?: \$?[\d.,]+)? (?!(?:and|or|is|are|{'|'.join(sorted(FUNCS))})(?![A-Za-z]))[a-z]{{2,}})",   # 英文句子開頭的 A、I
+    r"(?<![A-Za-z])([A-E])\s*選項", r"(?<![A-Za-z])(HB)(?=\s*(?:鉛筆|筆芯))",
+    r"(?<![A-Za-z])(M[RCS]?)(?=[+＋\-−]?\s*[」】]|[+＋\-−]\s*鍵)",                                             # 計算機的「M+」「MR」鍵
+    r"(?<![A-Za-z])([A-Z])-(?:\d{1,2}([A-Z])?|[IV]+)-\d",                                                 # 學習內容代碼 A-7-5、G-11A-1
+    r"(?<!\d)(?:1\d|20)\d0(s)(?![A-Za-z])", r"(?:early|mid|late|['’])[ -]?[2-9]0(s)(?![A-Za-z])",           # 1970s、’70s
+    r"選項\s*([A-E])(?![A-Za-z(（=＝+＋\-−])",                                                              # 選項 A 沒有…、選項 A 中的
+    rf"(?<![任挑])(?:故選|應選|誤選|選|答案(?:應?該?[為是])?\s*[：:]?|正解(?:為|是)?\s*[：:]?)\s*([A-E])(?![A-Za-z\d]|\s*(?:[(（=＝+＋\-−×÷∪∩]|{_PLACE}))",
+    r"(?<![A-Za-z\d.])\d([ABC])(?=\d{1,2}[+＋])")]                                                        # 會考成績 5A10+
+# 句子裡要有另一個詞才算的固定用法：（字母的樣子, 要有的詞）
+LABELS_WHEN = [(re.compile(p), re.compile(when)) for p, when in (
+    (r"[\d＿□)）][^\S\n](t)(?![A-Za-z])", "噸|載重|貨|kg|公斤"), (r"\d[^\S\n]?(M)(?![A-Za-z])", "溶液|濃度|莫耳|HCl|NaOH|COOH"),                 # 2.5 t、0.5 M 的 HCl
+    (r"(?<![A-Za-z])([ATCGU])(?![A-Za-z])", "鹼基|DNA|RNA"), (r"得到?\s*([A-F])(?=\s*(?:[的，。、]|$))", "成績|測驗|等第|等級|會考|段考"),
+    (r"(?:^|[\s，；])([A-J])[.．：:](?=\s*[-−]?\d)", r"A[.．：:].*B[.．：:].*C[.．：:]"),                                                             # A. 3 m　B. 4 m　C. 5 m
+    (r"(?<![A-Za-z])([HCNOSPKFI]|[A-Z][a-z])(?![A-Za-z₀-₉])", "金屬元素|元素符號|原子|化學式"))]
+LABELS_IN_MATH = [re.compile(p) for p in (                                                               # 這幾種寫在 $…$ 裡也是
+    r"°\s?([CFK])(?![A-Za-z])", r"\d\s?[°′″]\s?([NSEW])(?![A-Za-z])",                                    # 20°C、北緯 23.5°N
+    r"(?<![A-Za-z])([A-Za-z]{1,3})(?=\$)",                                                              # NT$、US$
+    rf"(?<![A-Za-z∠△])(H)(?:{SUB}2{SUB_}|[2₂])(O)(?![A-Za-z])", rf"(?<![A-Za-z∠△])(CO)(?:{SUB}2{SUB_}|[2₂])(e?)(?![A-Za-z\d])")]
+LABEL_LIST = re.compile(r"(?:維生素|維他命|選項|(?<![任挑])(?:故選|應選|誤選|選)|答案(?:為|是)?\s*[：:]?)\s*([A-K](?:\s*[、,，和與及或]\s*[A-K](?![A-Za-z(（=＝]))+)")
+GRADE = re.compile(rf"(?<![A-Za-z\d])([A-F])[+＋]{{1,2}}(?=\s*(?:$|[、，。；：,;:）)」』\n]|[{_CJK}]))")
+GRADE_WORD = re.compile(r"(?<![A-Za-z\d])([A-F])\s*(?:等(?![於腰邊差比式號高分長距價速量])|級(?!數))")
+PLAIN_LETTER = re.compile(rf"(?<![A-Za-z\d])([A-C])(?=\s*(?:$|[、，。；：,;:）)」』\n]|[{_CJK}]))")
+OPTION = re.compile(r"[（(]\s*([A-E])\s*[)）]")
+AS_UNIT_BEFORE = re.compile(r"(?:單位\s*(?:為|是|[：:])?|單位都?是|每一?|多少|幾|(?<![A-Za-z])(?:many|per)|換算?成|化成|改成|以|用|把|將|從|由)[^\S\n]*\Z")
+AS_UNIT_AFTER = re.compile(rf"\s*(?:$|[，。、；：:）)」\n？?]|\d|[{_CJK}]|(?:is|are|of|in)(?![A-Za-z]))")
+GEOMETRY = re.compile(r"[∠△▱⊙⊥∥]|線段|直線|射線|三角形|[四五六七八九十多n]\s*邊形|長方形|正方形|梯形|菱形|圓|扇形|平分線|中點|垂足|角[柱錐]|頂點|五角星")
+GEO_BEFORE = re.compile(r"(?:求|線段|直線|射線|邊長?|弦|弧|向量|中線|中垂線|對角線|切線|割線|直徑|半徑|高|底|股|點|過|連接?|作|延長|交|於|[∠△▱⊙⊥∥=＝+\-−×÷:：∼~≅≌<>≤≥/])[^\S\n]*\Z")
+GEO_AFTER = re.compile(r"\s*(?:[⊥∥=＝+\-−×÷:：∼~≅≌<>≤≥/]|(?:之|的)?長|兩點|邊|線段|平分|垂直|平行|弧|上|相交|交於|為直徑|為半徑|的中點)")
+IDIOM_AFTER = re.compile(r"\s*(?:Code|Pro|機器人|技術|工具|軟體|晶片|唱片|播放|光碟|證|卡|公司|手機|電視|課程)")
+ENGLISH = re.compile(r"(?<![A-Za-z\\])[A-Za-z][A-Za-z'’]*(?:[ ,]+(?:[A-Za-z][A-Za-z'’]*|\$?\d[\d.,]*(?![A-Za-z]))){2,}")
+ENGLISH_WORDS = PROSE - FUNCS | {"am", "has", "have", "had", "was", "were", "this", "that", "with", "from", "you", "he", "she", "they", "his", "her", "my", "each", "how", "many", "what", "which", "let", "then", "than"}
+FUNCTION_BEFORE = re.compile(r"(?:log|ln|sin|cos|tan)[^\S\n]*\Z")
+# 單位量的是哪個符號：I=2A、V=5V、F=10N。同題有別的 A、V 也還是單位
+QUANTITY_OF = {"A": "I", "V": "VEU", "W": "P", "N": "FfWT", "J": "WEQKU", "s": "tT", "h": "tT", "m": "sdhrlLxR", "g": "mM", "L": "V"}
+# 這些字母組合一定是縮寫，不是頂點名（△SAS 這種除外）
+ALWAYS_WORDS = {"SAS", "ASA", "SSS", "AAS", "RHS", "ATP", "HIV", "WTO", "GNP", "STP", "ISBN", "UFO", "KTV", "BMI", "GDP", "WHO", "HTML", "NASA"}
+ELEMENTS = set("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Cr Mn Fe Co Ni Cu Zn Br Ag Sn I Ba Pt Au Hg Pb".split())
+FORMULA = re.compile(rf"(?<![A-Za-z])(?:[A-Z][a-z]?(?:[₀-₉]+|{SUB}\d+{SUB_})?|[()])+(?![A-Za-z])")
+CHEMISTRY = re.compile("氣體|氧|氫|氮|碳|氯|硫|溶液|分子|反應|化學|酸|鹼|莫耳|離子|原子|沉澱|燃燒|→")
+CHEMICAL = {"He", "Li", "Be", "Ne", "Na", "Mg", "Al", "Si", "Cl", "Ar", "Ca", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Br", "Ag", "Sn", "Ba", "Au", "Hg", "Pb", "Ra", "Rn"}
+
+
+class Hints:
+    """整題（題幹、選項、小題、詳解、材料）的線索：哪些字母是變數、有哪些點名、有沒有等第。選項只寫 2m、CD 時，照題幹的意思判斷。"""
+
+    def __init__(self, seen: list):
+        self.text = "\n".join(x.s for x in seen)
+        self.variables = {w for w in UNIT_LETTERS if any(x.variable(w) for x in seen)}
+        self.names = set().union(*(x.names for x in seen))
+        self.graded = any(x.graded for x in seen)
+        self.lengths = set().union(*(x.lengths for x in seen)) - {x.s[a] for x in seen for a in x.terms}   # 有變數 m，但緊貼的 5m 講的是長度
+
+
+class _Value:
+    """單位左邊的那個值。kind：number（數、分數、根號、π）、blank（空格）、group（括號算式）、letters（變數）；gap：和字母之間有沒有空白。"""
+
+    def __init__(self, start: int, kind: str, gap: bool, math: bool):
+        self.start, self.kind, self.gap, self.math = start, kind, gap, math
+
+
+class _Letters:
+    """整句裡哪些位置的字母是正體。text：純文字加邊界記號；math：每個字在不在 $…$、分數、上下標裡；about：整題的線索（可以沒有）；
+    wide：哪些空白是 $…$ 裡明寫的間距（\\,、\\ ），寫了就是要接單位。"""
+
+    def __init__(self, text: str, math: list[bool], about: Hints | None = None, wide: set[int] = frozenset(), formula: bool = False):
+        self.s, self.math, self.up, self.about, self.graded, self.wide, self.formula = text, math, set(), about, False, wide, formula
+        self.names = set(re.findall(r"(?<![A-Za-z])[A-Z]{1,10}(?![A-Za-z])", text))
+        self.context = bool(MIXED_UNIT.search(text))        # 句子裡有 cm、kg、m/s 這種一看就是單位的
+        self.seen: dict[str, bool] = {}
+        self.topics: dict[str, bool] = {}
+        self.lengths: set[str] = set()
+        self.geometry = bool(GEOMETRY.search(text) or about and GEOMETRY.search(about.text))
+        self.values: dict[int, _Value | None] = {}
+        self.terms: set[int] = set()                       # 這些位置的字母是係數乘的變數（2m+1 的 m）
+        for pat in LABELS + LABELS_IN_MATH:
+            for m in pat.finditer(text):
+                for k in range(1, (m.lastindex or 0) + 1):
+                    if m.group(k) and (pat in LABELS_IN_MATH or not math[m.start(k)]):
+                        self.mark(m.start(k), m.end(k))
+        for pat, when in LABELS_WHEN:
+            for m in pat.finditer(text) if when.search(text) else ():
+                if not math[m.start(1)]:
+                    self.mark(m.start(1), m.end(1))
+        self.chemistry()
+        for m in LABEL_LIST.finditer(text):
+            if not math[m.start(1)]:
+                self.mark(m.start(1), m.end(1))
+        self.grades()
+        self.options()
+        self.english()
+        for m in PER_AMOUNT.finditer(text):
+            self.mark(m.start(), m.end())
+        self.measures()
+
+    def mark(self, a: int, b: int) -> None:
+        self.up.update(range(a, b))
+
+    def topic(self, w: str, pattern: str | None = None) -> bool:
+        """這句（或這題）在講的是不是 w 這個單位的量：m 要有長、寬、公尺…"""
+        key = pattern or UNIT_TOPIC.get(w, "$^")
+        if key not in self.topics:
+            self.topics[key] = bool(re.search(key, self.s) or self.about and re.search(key, self.about.text))
+        return self.topics[key]
+
+    def chemistry(self) -> None:
+        """化學式：CO₂、CaCO₃、2H₂＋O₂→2H₂O。只有一種元素的（O₂）要看是不是在講化學，兩圓 O₁、O₂ 不是。"""
+        context, found = bool(CHEMISTRY.search(self.s)), False
+        for m in FORMULA.finditer(self.s):
+            atoms = re.findall(r"[A-Z][a-z]?", m.group(0))
+            if atoms and set(atoms) <= ELEMENTS and re.search(rf"[₀-₉{SUB}]", m.group(0)) and (context or len(atoms) > 1 and m.group(0) in ("CO₂", "H₂O", "NH₃", "CaCO₃")):
+                self.mark(m.start(), m.end())
+                found = True
+        for m in re.finditer(r"(?<![A-Za-z])[A-Z][a-z]?(?![A-Za-z₀-₉])", self.s) if found and "→" in self.s else ():
+            if m.group(0) in ELEMENTS and re.search(r"(?:^|[+＋→\s\d])\Z", self.s[max(0, m.start() - 1):m.start()]):
+                self.mark(m.start(), m.end())                              # C＋O₂→CO₂ 的 C
+
+    # ── 掃描 ──
+    def match_open(self, i: int) -> int:
+        """s[i] 是收尾記號，回傳對應開頭的位置；沒有就 -1。"""
+        close, open_, depth = self.s[i], OPENER[self.s[i]], 0
+        for j in range(i, max(-1, i - 4 * NEAR), -1):
+            if self.s[j] == close:
+                depth += 1
+            elif self.s[j] == open_:
+                depth -= 1
+                if not depth:
+                    return j
+        return -1
+
+    def value_before(self, a: int) -> _Value | None:
+        """位置 a 左邊緊接（或隔空白）的那個值；左邊不是值就回 None。"""
+        if a not in self.values:
+            self.values[a] = self.scan_back(a)
+        return self.values[a]
+
+    def scan_back(self, a: int) -> _Value | None:
+        s, i = self.s, a
+        while i and s[i - 1].isspace() and s[i - 1] != "\n":
+            i -= 1
+        if not i or s[i - 1] == "\n":
+            return None
+        gap, j, kinds, in_math = i < a, i, set(), self.math[i - 1] and not (a < len(s) and self.math[a])
+        if in_math:                                                        # 前面是一整段 $…$：整段就是一個值
+            while j and self.math[j - 1] and i - j < NEAR:
+                j -= 1
+            kinds.add("letters" if re.search(r"[A-Za-z]", s[j:i]) else "number")
+        while j and i - j < NEAR:
+            c = s[j - 1]
+            if c.isdecimal() or c in ".," and j > 1 and j < len(s) and s[j - 2].isdigit() and s[j].isdigit():
+                j, kind = j - 1, "number"
+            elif c in "½¼¾⅓⅔π" or c == "√" and kinds:
+                j, kind = j - 1, "number"
+            elif c in SMALL:
+                k = len(s[:j].rstrip(SMALL))
+                if not k or not (s[k - 1].isalnum() or s[k - 1] in "π)）") or re.search(r"(?:log|ln)\Z", s[max(0, k - NEAR):k]):
+                    break
+                j, kind = k, "number"
+            elif c in "～~–" and kinds and j > 1 and s[j - 2].isdigit():
+                j, kind = j - 1, "number"
+            elif c in "/／" and (m := re.search(r"(?<![A-Za-z])[A-Za-z]+\Z", s[max(0, j - 9):j - 1])) and (m.group(0) in UNIT_WORDS or m.group(0) in UNIT_LETTERS):
+                break                                                      # g/100g 水：每 100 g，不是 g÷100
+            elif c in "×·*/／" and kinds and j > 1 and (s[j - 2].isalnum() or s[j - 2] in f"π{SUP_}{SUB_}{DENOM_}{SMALL}"):
+                j, kind = j - 1, "number"
+            elif c in BLANKS:
+                j, kind = j - 1, "blank"
+            elif c in "?？" and (j == 1 or s[j - 2].isspace() or s[j - 2] in "=＝(（，。；：、"):
+                j, kind = j - 1, "blank"
+            elif c in OPENER:
+                k = self.match_open(j - 1)
+                if k < 0:
+                    break
+                inner = s[k + 1:j - 1]
+                if c == "\x07":
+                    kind = "blank"
+                elif c in "〕】］":
+                    kind = None if inner.strip() else "blank"
+                    if not kind:
+                        break
+                elif c in ")）":
+                    kind = self.group_kind(k, inner)
+                    if not kind:
+                        break
+                elif c == SUB_ and s[k - 1:k] == "⁄" and s[k - 2:k - 1] == SUP_:           # PyMuPDF 路線的分數 ¹⁄₂
+                    k = self.match_open(k - 2)
+                    kind = "letters" if re.search(r"[A-Za-z]", s[k:j]) else "number"
+                elif c == SUB_ and not (name := re.search(r"[A-Za-z]+\Z", s[max(0, k - NEAR):k])) or c == SUB_ and name.group(0) in FUNCS:
+                    break                                                  # log₂ A 的 2 是底數
+                else:
+                    kind = "letters" if re.search(r"[A-Za-z]", inner) and c in (DENOM_, NUMER_) else "number"
+                j = k
+            elif c.isascii() and c.isalpha():
+                k = j
+                while k and s[k - 1].isascii() and s[k - 1].isalpha():
+                    k -= 1
+                run = s[k:j]
+                if len(run) > 3 or run in FUNCS or run in UNIT_WORDS or (run in PROSE or k in self.up) and not self.math[k]:
+                    break
+                j, kind = k, "letters"
+            else:
+                break
+            kinds.add(kind)
+        if not kinds:
+            return None
+        return _Value(j, next(k for k in ("letters", "group", "blank", "number") if k in kinds), gap, in_math)
+
+    def group_kind(self, k: int, inner: str) -> str | None:
+        """括號裡是什麼：空的是答案格；算式是值；(1)、(A)、（公尺）不是值。"""
+        t = inner.strip()
+        if not t:
+            return "blank"
+        before = self.s[k - 1:k]
+        if re.search(rf"[{_CJK}，。、；]", t) or re.fullmatch(r"[A-Z]", t) and not before.isdigit():
+            return None
+        if before.isascii() and before.isalpha():
+            return "letters"                                               # f(x)
+        if re.search(r"[+＋\-−－×÷·*/=＝]", t) or before.isdigit() or before in (SUP_, DENOM_, ")", "）"):
+            return "group"
+        return "group" if re.search(r"[A-Za-z]", t) and len(t) > 1 or re.fullmatch(r"[a-z]", t) else None
+
+    def term_after(self, i: int) -> tuple[str | None, int]:
+        """位置 i 開始的下一項 → （種類, 結束位置）。種類同 _Value；不是值就回 None。"""
+        s, n, kinds = self.s, min(len(self.s), i + NEAR), set()
+        while i < n and s[i] in "+＋-−－±":
+            i += 1
+        while i < n:
+            c = s[i]
+            if c.isdecimal() or c in "½¼¾⅓⅔π√⁄" + SMALL or c in ".," and i + 1 < n and s[i + 1].isdigit() and "number" in kinds:
+                kinds.add("number")
+                i += 1
+            elif c in BLANKS:
+                kinds.add("blank")
+                i += 1
+            elif c in CLOSER:
+                close, depth, j = CLOSER[c], 0, i
+                while j < n:
+                    depth += (s[j] == c) - (s[j] == close)
+                    if not depth:
+                        break
+                    j += 1
+                if j >= n or c in "(（" and (re.fullmatch(r"\s*[A-J]\s*", s[i + 1:j]) or re.search(rf"[{_CJK}]", s[i + 1:j])):
+                    break
+                kinds.add("blank" if c == "\x06" or c in "(（" and not s[i + 1:j].strip() else "letters" if re.search(r"[A-Za-z]", s[i:j]) and c in (NUMER, DENOM) else "group" if c in "(（" else "number")
+                i = j + 1
+            elif c.isascii() and c.isalpha() and not kinds & {"letters"}:
+                m = re.match(r"[A-Za-z]+", s[i:i + NEAR])
+                if kinds and MEASURE.match(s, i) or len(m.group(0)) > 3:
+                    break
+                kinds.add("letters")
+                i += len(m.group(0))
+            elif kinds and (m := re.match(r"\s*[×÷·*/]\s*(?=[\d(（√π])", s[i:i + NEAR])):
+                i += len(m.group(0))
+            else:
+                break
+        return next((k for k in ("letters", "group", "blank", "number") if k in kinds), None), i
+
+    # ── 單位 ──
+    def measures(self) -> None:
+        found = [(m.start(), m.end()) for m in MEASURE.finditer(self.s)]
+        # 緊貼在數字後面的（5m、300g）：先找出確定在式子裡當變數的，再沿著＋－、與、、傳給同一條式子的其他項（5m−3m=3、2L 與 3N 相交）
+        glued = {a: b for a, b in found if (v := self.value_before(a)) and not v.gap and v.kind in ("number", "group") and not re.search(r"[/／·・⋅‧∙]", self.s[a:b])}
+        inside: set[int] = set()                           # 後面又隔空白接了單位：(15−3m) V、$3g+7$ kg、2h m 裡的字母不可能再是單位
+        for a, b in found:
+            v = self.value_before(a)
+            if v and v.gap and (v.kind == "group" or v.math) and self.unit_tail(b):
+                inside.update(range(v.start, a))
+            elif v and v.gap and v.kind == "letters" and not v.math and self.unit_tail(b) and not (self.s[v.start:a].rstrip()[-1:] + self.s[a:b]) in ("Nm", "gm", "Ah", "Wh", "VA", "Js", "Ns"):
+                inside.update(range(v.start, a))
+        self.terms = {a for a, b in glued.items() if a in inside or self.in_formula(self.value_before(a), a, b)}
+        for order in (sorted(glued), sorted(glued, reverse=True)):
+            last = None
+            for a in order:
+                if last is not None:
+                    left, right = min(a, last), max(a, last)
+                    between = self.s[glued[left]:self.value_before(right).start]
+                    if last in self.terms and re.fullmatch(r"\s*[+＋\-−－=＝與和、]\s*", between):
+                        self.terms.add(a)
+                last = a
+        for a, b in found:
+            if self.is_unit(a, b):
+                self.mark(a, b)
+
+    def in_formula(self, v: _Value, a: int, b: int) -> bool:
+        """緊貼數字的單位字母，看前後就知道是式子裡的一項：2m+1、x=2m、3m=9、log 2m、(2m, 3)、2m 為偶數。"""
+        s, math = self.s, self.math[a]
+        w, head, after = s[a], s[max(0, v.start - NEAR):v.start], s[b:b + NEAR]
+        if SUP in (scope := self.scope(a)) or SUB in scope:
+            return True                                                    # 2^{3m}、a_{2m}
+        if NUMER in scope or DENOM in scope:
+            other = self.other_half(a)
+            if other and not MEASURE.search(other):
+                return True                                                # 2m/3 的直式分數；20m/5s 是單位
+        op = OPERATOR.match(after)
+        if op:
+            kind, end = self.term_after(b + op.end())
+            clause = re.split(r"[，。；、\n]", s[end:end + NEAR])[0]
+            named = MEASURE.match(s[end:end + 24].lstrip()) or CHINESE_UNIT.match(s, end) or re.search(r"[（(]\s*(?:%s|公|平方|立方|小時|分鐘|秒|元)" % MEASURE.pattern, clause)
+            if kind in ("number", "letters", "group") and not named and not (op.group(1) in "=＝" and MEASURE.search(clause)):
+                return True
+        prior = re.search(r"\s*([+＋\-−－])\s*\Z", head)
+        left = self.value_before(v.start - len(prior.group(0))) if prior else None
+        if left and not left.gap and (left.kind == "letters" and not self.measured(v.start - len(prior.group(0))) or left.kind == "group" and re.search("[A-Za-z]", s[left.start:v.start]) or left.kind == "number" and prior.group(1) in "+＋"):
+            return True                                                    # x+2m、5+2m；5m+3m 要看另一項
+        if self.in_equation(v, a, b, w):
+            return True
+        if self.formula or re.match(rf"(?:{'|'.join(UNIT_PRODUCTS)})(?:[²³]|{SUP})", s[a:b]) or math and "√" in s[v.start:a] or COUNTED.match(after):
+            return True                                                    # 矩陣裡、√(2m)、2m 公尺
+        if v.kind == "group" and (math or re.search("[A-Za-z]", s[v.start:a]) and re.match(rf"\s*(?:{_OPS}|[×÷·])", after)):
+            return True                                                    # (a+b)h÷2；長 (20−2x)m 是單位
+        ratio = re.match(rf"\s*[:：]\s*{_DIGITS}", after)
+        return bool(KIND_AFTER.match(after) or FUNCTION_BEFORE.search(head)
+                    or re.search(r"\|\s*\Z", head) and re.match(r"\s*\|", after)
+                    or re.search(r"[（(]\s*\Z", head) and (m := re.match(r"\s*[,，]\s*[-−－]?([\d.]+|[A-Za-z])\s*[)）]", after)) and m.group(1) != w
+                    or re.search(r"[（(]\s*[-−－]?(?:[\d.]+|[A-Za-z])\s*[,，]\s*\Z", head) and re.match(r"\s*[)）]", after)
+                    or w == "A" and re.search(r"求出\s*\Z", head) or re.search(r"(?:求|化簡|直線|矩陣|行列式|集合)\s*\Z", head)
+                    or re.search(r"(?<![A-Za-z\d])[xyzabcknpq]\s*[=＝]\s*\Z", head) and not self.topic(w) and not self.context
+                    or re.search(r"(?<![A-Za-z\d])[a-z]\s*[×·*]\s*\Z", head)
+                    or re.match(rf"\([A-Za-z\d][^(){_CJK}]*\)", after)
+                    or ratio and not MEASURE.match(after[ratio.end():].lstrip()))
+
+    def in_equation(self, v: _Value, a: int, b: int, w: str) -> bool:
+        """這一項所在的式子裡，有沒有別的變數或沒有單位的數和它相加減（3u−2w≤0.5m³、15−3g²）。h=5m、I=V÷R=2A 是量等於多少，不算。"""
+        s = self.s
+        lo = v.start - len(FORMULA_LEFT.search(s[max(0, v.start - NEAR):v.start]).group(0))
+        times = "1" if v.kind == "group" else s[v.start:a]                  # (20−2x)m 的括號是倍數，裡面的項不算
+        text = s[lo:v.start] + times + s[a:b] + FORMULA_RIGHT.match(s[b:b + NEAR]).group(0)
+        at, sides = v.start - lo + len(times), []
+        for m in re.finditer(r"[^=＝<>＜＞≤≥≠≦≧]+", text):
+            sides.append((m.start() <= at < m.end(), m.group(0)))
+        mine = next((x for on, x in sides if on), "")
+        if self.loose_terms(mine, w):
+            return True
+        others = [x.strip() for on, x in sides if not on and x.strip()]
+        if any(re.fullmatch(r"[\d.√]+", x) for x in others) and re.fullmatch(rf"\s*[\d.]+{w}(?:[²³]|{SUP}\d{SUP_})?\s*", mine) and len(sides) == 2:
+            return True                                                    # 3=2m、2m≤5
+        # x+3=2m、3T=5m：另一邊是別的變數的式子；講長度、重量的句子不算（2x=10m）
+        return any(re.search(rf"\d\s*(?![{UNIT_LETTERS}](?![A-Za-z]))[A-Za-z]", x) or self.loose_terms(x, w, True) for x in others) and not self.topic(w) and not self.context
+
+    def loose_terms(self, side: str, w: str, letters_only: bool = False) -> bool:
+        """式子的一邊，用＋－隔開後，有沒有哪一項是變數或純數（和帶單位的項不能相加減）。只有一項時不算。"""
+        terms = [x.strip(" \t()（）") for x in re.split(r"(?<=[^\s(（])\s*[+＋\-−－]\s*", side) if x.strip(" \t()（）")]
+        if len(terms) < 2:
+            return False
+        kinds = set()
+        for x in terms:
+            bare = re.sub(rf"[{SUP}{SUB}][^{SUP_}{SUB_}]*[{SUP_}{SUB_}]|[{SMALL}{NUMER}{NUMER_}{DENOM}{DENOM_}()（）\s×÷·*/√]", " ", x)
+            letters = re.findall(r"[A-Za-z]+", bare)
+            kinds |= {next((k for k, v in SAME_KIND.items() if y in v), y) for y in letters}
+            if not letters and not letters_only or any(y not in UNIT_WORDS and y not in UNIT_LETTERS and y not in UNIT_PRODUCTS and y not in FUNCS for y in letters):
+                return True
+        return len(kinds) > 1                                              # 12h+3V：時間和電壓不能相加，是變數；3m+20cm 可以
+
+    def scope(self, a: int) -> str:
+        """位置 a 在哪些結構裡（上標、下標、分子、分母）。"""
+        out, skip = "", 0
+        for c in reversed(self.s[max(0, a - NEAR):a]):
+            if c in (SUP_, SUB_, NUMER_, DENOM_):
+                skip += 1
+            elif c in (SUP, SUB, NUMER, DENOM):
+                if skip:
+                    skip -= 1
+                else:
+                    out += c
+        return out
+
+    def other_half(self, a: int) -> str:
+        """a 在分子時回分母的內容，在分母時回分子的內容。"""
+        s, near = self.s, self.s[a:a + NEAR]
+        if (i := near.find(NUMER_ + DENOM)) >= 0 and DENOM not in near[:i]:
+            return near[i + 2:].split(DENOM_)[0]
+        back = s[max(0, a - NEAR):a]
+        return back[:back.rfind(NUMER_ + DENOM)].rpartition(NUMER)[2] if NUMER_ + DENOM in back else ""
+
+    def measured(self, p: int) -> bool:
+        """p 前面那個字母是「數字＋單位」（5m＋3m 的第一個 m），不是單獨的變數。"""
+        m = re.search(rf"(?<![A-Za-z]){_UNIT}\Z", self.s[max(0, p - 12):p])
+        v = self.value_before(p - len(m.group(0))) if m else None
+        return bool(v and v.kind != "letters")
+
+    def is_unit(self, a: int, b: int) -> bool:
+        s, math, text = self.s, self.math[a], self.s[a:b]
+        if re.search(r"[/／]", text):
+            return True                                                    # m/s、kg·m/s²；真的分數早就排成直式了
+        w = (re.match(r"[μµ°]?[A-Za-z]+|.", text) or [""])[0]
+        if re.search(r"[（(][^\S\n]*\Z", s[max(0, a - NEAR):a]) and re.match(r"\s*[)）]", s[b:b + NEAR]):
+            return self.in_brackets(a, b, text)
+        v = self.value_before(a)
+        if len(re.split(r"[·・⋅‧∙ ]", text)) > 1:                           # N·m、A·h、m s⁻¹
+            return bool(v or AS_UNIT_BEFORE.search(s[max(0, a - 12):a]) or re.search(rf"{SUP}[-−]|⁻", text) or any(p.rstrip("²³") in UNIT_WORDS for p in re.split(r"[·・⋅‧∙ ]", text)))
+        if v and v.gap:
+            if math and a - 1 in self.wide:
+                return True
+            if math and (v.kind in ("letters", "group") or "π" in s[v.start:a]):
+                return False                                               # $x m$、$2\\pi h$：相乘
+            if v.kind == "letters" and (not self.unit_tail(b) or not v.math and re.search(rf"(?:(?<![\dA-Za-z])[A-Z]{{2}}|(?<![A-Za-z]){re.escape(w)})\s+\Z", s[v.start:a])):
+                return False                                               # 「線段 AB m…」「L L 的斜率」是點名黏在一起
+            return not self.algebra(v, b, text, w)
+        if v:
+            if v.kind == "blank":
+                return True
+            return self.glued(v, a, b, text, w)
+        return (len(w) == 1 or w in UNIT_AFTER_VALUE) and not math and self.said(a, b, w)
+
+    def unit_tail(self, b: int) -> bool:
+        """變數、空白、單位（長 x m）：後面要告一段落或接算式，不能又黏著字母、數字、括號。"""
+        return not re.match(r"[^\S\n]*(?:[A-Za-z\d√]|[（(]\s*[A-Za-z\d\-−]|的值)", self.s[b:b + NEAR])
+
+    def algebra(self, v: _Value, b: int, text: str, w: str) -> bool:
+        """數字、空白、字母，但看前後是算式裡的一項：3 m = 9、3 A + 2 B、y = 3 x + 2 m。單位的加減與相等，另一邊也要有單位。"""
+        s, math = self.s, self.math[b - 1]
+        after = s[b:b + 60]
+        if w in UNIT_AFTER_VALUE and w.isupper() and not self.topic(w, STORAGE) and (
+                re.search(r"(?<![A-Z])(?!GB|MB|TB|KB|MW|GW)[A-Z]{2}\s*[=＝][^\S\n]*\Z", s[max(0, v.start - NEAR):v.start]) or re.match(r"\s*[=＝]\s*\d*\s*(?!GB|MB|TB|KB|MW|GW)[A-Z]{2}(?![A-Za-z])", after)):
+            return True                                                    # AK = 2 KB
+        op = OPERATOR.match(after)
+        if op:
+            kind, end = self.term_after(b + op.end())
+            if kind in ("number", "letters", "group"):
+                other = re.match(rf"[^\S\n]*({MEASURE.pattern})", s[end:end + 24])
+                if not (other or CHINESE_UNIT.match(s, end) or re.match(rf"[^\S\n]*(?:[:：]|[（(]\s*(?:{MEASURE.pattern}|公|平方|立方|小時|分鐘|秒|元))", s[end:end + NEAR])):
+                    return not (kind == "letters" and op.group(1) in "=＝" and self.topic(w))
+                if other and w.isupper() and op.group(1) in "+＋-−" and re.fullmatch(r"[A-Z]", other.group(1)) and other.group(1) != w:
+                    return True                                            # 3 A + 2 V 沒有意義，是矩陣
+        prior = re.search(r"\s*[+＋\-−－][^\S\n]*\Z", s[max(0, v.start - NEAR):v.start])
+        if prior and not v.math:
+            left = self.value_before(v.start - len(prior.group(0)))
+            if left and left.kind == "letters" and not (v.gap and (text != w or self.topic(w) or self.context)):
+                return True
+        if COUNTED.match(after) or w.isupper() and re.match(r"\s*點(?!心)", after):
+            return True
+        if w.isupper() and re.search(r"(?:\A|\n)[^\S\n]*\Z", s[max(0, v.start - NEAR):v.start]) and (
+                re.match(rf"\s*、\s*[A-Z](?:\s*[、{_CJK}])", after) or re.match(r"\s*(?:為|是)(?:直線|圓|點|集合|矩陣|正?整數|實數)", after)):
+            return True                                                    # 行首的題號：「1 A、B 兩地」
+        return math and (bool(re.match(rf"\s?[A-Za-z\d(（√{NUMER}]", after)) or self.variable(w) and not self.context)
+
+    def glued(self, v: _Value, a: int, b: int, text: str, w: str) -> bool:
+        """數字緊貼單位（300g、5m、$5m$）：預設就是單位。只有同一題有明確的變數證據才當係數乘變數。"""
+        if v.kind == "letters" or a in self.terms or w == "K":
+            return False                                                   # r²h、2m+1；5K 沒有人這樣寫溫度
+        if w in UNIT_AFTER_VALUE and w.isupper():
+            return self.topic(w, STORAGE)
+        if not (self.variable(w) or self.about and w in self.about.variables):
+            return True
+        head, after = self.s[max(0, v.start - 16):v.start], self.s[b:b + 8]   # 同題有變數 m，這裡講的還是長度：「長為 5m」「h=5m」「5m 高」
+        lhs = re.search(r"(?:\A|[^A-Za-z\d×÷·*/=＝+＋\-−－)）½])([A-Za-z])(?:[₀-₉]|_\d)?\s*(?:[=＝]|為|是)\s*\Z", head)
+        if (re.search(rf"(?:{UNIT_TOPIC.get(w, '$^')})\s*(?:約|為|是|有|共|＝|=)?\s*\Z", head) or lhs and lhs.group(1) in w + QUANTITY_OF.get(w, "")
+                    or w == "m" and re.match(r"\s*(?:長|寬|高|遠|深|厚|處|外)", after)):
+            self.lengths.add(w)
+            return True
+        return bool(self.about and w in self.about.lengths and not self.variable(w))      # 題幹「竹竿長 5m」，選項的 2m 也是長度
+
+    def in_brackets(self, a: int, b: int, text: str) -> bool:
+        """距離(m)、面積（m²）、5×4=20（m²）是單位；f(m)、P(A) 是函數，高(h)、體積(V) 是量的代號。"""
+        s, w = self.s, text[0]
+        if self.math[a]:
+            return False
+        p = a - len(re.search(r"\s*[（(][^\S\n]*\Z", s[max(0, a - NEAR):a]).group(0))                          # 括號前面的內容到這裡
+        v = self.value_before(p) if p else None
+        q = a - 1 - (len(s[max(0, a - NEAR):a]) - len(s[max(0, a - NEAR):a].rstrip()))                                          # 括號本身
+        if v and v.kind == "letters" and s[q] == "（" and not re.search(r"(?<![A-Za-z\d×·])[fgPE]\Z", s[max(0, p - 2):p]) and re.match(r"\s*[)）]\s*(?:$|[，。；、：\n])", s[b:b + 8]):
+            return True                                                    # 周長＝4a（m）、剩下 20－x（m）
+        if v and v.kind == "letters":
+            name = re.search(rf"[A-Za-z]+(?:{SUB}[^{SUB_}]*{SUB_}|{SUP}[^{SUP_}]*{SUP_}|['′])*\Z", s[max(0, p - NEAR):p])
+            if re.search(rf"(?:{QUANTITY})\s*[A-Za-z](?:{SUB}[^{SUB_}]*{SUB_})?\Z", s[max(0, p - NEAR):p]):
+                return True                                                # 時間 t(s)
+            spaced = s[p:p + 1].isspace()
+            return not name or len(text) > 1 and not re.match(r"[fghPE](?![A-Za-z])", name.group(0)) or spaced and not re.match(r"[fghPEFGnN](?![A-Za-z])", name.group(0))
+        if s[q] == "(" and not p and re.match(r"\)\s*[=＝]", s[b:b + NEAR]):
+            return False
+        if s[q] == "(" and (re.search(r"[+\-−<>≤≥]\s*\Z", s[max(0, (v.start if v else p) - NEAR):v.start if v else p]) and not (v and v.kind == "blank") or re.match(rf"\)\s*[+\-−<>≤≥]|\)[^\S\n]+{_UNIT}", s[b:b + NEAR])):
+            return False                                                   # 2(A)+3、5−2(m²)、5(V) N/m²：括號是相乘，不是標單位
+        if v or s[p - 1:p] in (")", "）"):
+            return True
+        return len(text) > 1 or w not in SYMBOL_OF or not re.search(rf"(?:{SYMBOL_OF[w]})\Z", s[max(0, p - NEAR):p])
+
+    def said(self, a: int, b: int, w: str) -> bool:
+        """沒有數字，但句子說了它是單位：單位是 m、每 m、剩幾 g、把 m 換算成 cm。"""
+        before, after = self.s[max(0, a - 12):a], self.s[b:b + 24]
+        said = AS_UNIT_BEFORE.search(before)
+        if said and AS_UNIT_AFTER.match(after):
+            word = said.group(0).strip()
+            if word[:1] == "每":
+                return not (COUNTED.match(after) or re.match(r"\s*(?:秒|分|元|人|天)", after))
+            if word in ("以", "用"):
+                return bool(re.match(r"\s*(?:為|作|當)?(?:單位|計)", after))
+            return word not in ("把", "將", "從", "由") or bool(re.match(r"\s*(?:換|轉換)", after))
+        kin = {"m": "cm|mm|km", "g": "kg|mg", "L": "mL|ml", "h": "min", "s": "min"}.get(w)
+        return bool(kin and (re.search(rf"(?<![A-Za-z])(?:{kin})\s*[、和與或及][^\S\n]*\Z", before) or re.match(rf"\s*[、和與或及]\s*(?:{kin})(?![A-Za-z])", after)))
+
+    def variable(self, w: str) -> bool:
+        """明確的變數證據：這個字母在同一段別的地方單獨當未知數（m=5、求 m、設 m 為、m、n 為整數、2^m、f(m)），或和別的字母相乘（mn、mx）。"""
+        if w not in self.seen:
+            self.seen[w] = False                           # 判斷過程會用到自己，先當作沒有
+            self.seen[w] = any(self.s[a] == w for a in self.terms) or any(self.alone(m.start(), w) for m in re.finditer(rf"(?<![A-Za-z]){w}(?![A-Za-z])", self.s)) or len(w) == 1 and any(
+                m.group(0) not in PROSE | UNIT_WORDS | UNIT_PRODUCTS | UNIT_AFTER_VALUE | FUNCS | {"nm", "dm"} and m.start() not in self.up and self.is_name(m.group(0), m.start())
+                and not re.search(r"[A-Za-z][ ,.]*\Z", self.s[max(0, m.start() - 4):m.start()]) and not re.match(r"[ ,.]*[A-Za-z]", self.s[m.end():m.end() + 4])
+                for m in re.finditer(rf"(?<![A-Za-z])(?:[a-z]{{0,2}}{w}[a-z]{{0,2}}|{w}[xyz])(?![A-Za-z])", self.s) if 1 < len(m.group(0)) < 4)
+        return self.seen[w]
+
+    def alone(self, p: int, w: str) -> bool:
+        """位置 p 的字母是單獨出現的變數：前面不是數或值，也沒有被說成單位、代號。"""
+        s, q = self.s, p + len(w)
+        if p in self.up or self.value_before(p) or re.search(r"[/／·・⋅‧∙μµ]\Z", s[max(0, p - 1):p]) or re.match(r"[/／·・⋅‧∙]", s[q:q + 1]):
+            return False
+        if len(w) == 1 and not self.math[p] and self.said(p, q, w):
+            return False
+        before, after = s[max(0, p - 12):p], s[q:q + 12]
+        if re.search(r"[（(]\s*\Z", before) and re.match(r"\s*[)）]", after) and self.in_brackets(p, q, w):
+            return False
+        if w.isupper():                                    # 點 N、A 地、A 餐是名稱，和 3N、5A 無關；A 還要真的在算
+            if re.search(r"(?:點|圓|△|∠|線段|弦|弧)\s*\Z", before) or re.match(rf"\s*(?:{_PLACE}|為\s*[A-Z]{{2}}\s*的?中點)", after):
+                return False
+            if w == "A":
+                return bool(re.match(rf"\s*(?:{_OPS}|[×·∪∩{SUP}²⁻])", after) or re.search(rf"(?:{_OPS}|[×·∪∩]|求|設|令|矩陣|集合|事件|數(?:為|是)?)\s*\Z", before) or re.search(r"(?<![A-Za-z])[A-Za-z]\(\Z", before))
+        return True
+
+    # ── 其他正體的字 ──
+    def grades(self) -> None:
+        """等第 A++、B+、C：＋ 後面是句尾、標點或中文才算；∠B＋∠C、X＋√3 的不是。"""
+        found = False
+        operator = lambda i: self.s[max(0, i - NEAR):i].rstrip()[-1:] in tuple("∠△+＋-−=＝×÷·<>≤≥|∪∩(（")  # noqa: E731
+        for pat in (GRADE, GRADE_WORD):
+            for m in pat.finditer(self.s):
+                if not self.math[m.start()] and not operator(m.start()):
+                    self.mark(m.start(1), m.end(1))
+                    found = True
+        everything = self.s + (self.about.text if self.about else "")
+        if "會考" in self.s:
+            for m in re.finditer(r"(?<![\dA-Za-z.])[1-5]([ABC])(?![A-Za-z(（=＝])", self.s):
+                self.mark(m.start(1), m.end(1))
+        for word, letters in (("血型|型血", "AB|[ABO]"), ("尺寸|尺碼", "X{0,3}[SL]|M")):
+            for m in re.finditer(rf"(?<![A-Za-z])(?:{letters})(?![A-Za-z(（=＝])", self.s) if re.search(word, everything) else ():
+                self.mark(m.start(), m.end())
+        self.graded = found
+        for m in PLAIN_LETTER.finditer(self.s) if found or self.about and self.about.graded else ():
+            if not self.math[m.start()] and not operator(m.start()) and not re.search(r"[點線角圓][^\S\n]*\Z", self.s[max(0, m.start() - NEAR):m.start()]):
+                self.mark(m.start(), m.end())
+
+    def options(self) -> None:
+        """(A) 是選項還是函數。單獨出現時看前面有沒有緊貼字母、數字；句子裡列了好幾個（題幹和選項黏在一起）時，只有 P(A)、n(A) 這種才是函數。"""
+        def called(m, names: str) -> bool:
+            before = self.s[max(0, m.start() - NEAR):m.start()]
+            hit = re.search(rf"(?<![A-Za-z])(?<!\d\s)[{names}]([^\S\n]*)\Z", before)
+            return bool(hit) and (not hit.group(1) or self.math[m.start() - len(before) + hit.start()] == self.math[m.start()])
+        found = [m for m in OPTION.finditer(self.s) if not self.math[m.start()] and not called(m, "PnNfgEV")]
+        listed = len({m.group(1) for m in found}) > 1
+        for m in found:
+            before = self.s[max(0, m.start() - NEAR):m.start()]
+            if not listed and (re.search(r"[+\-−×÷·<>≤≥√]\Z", before) or called(m, "A-Za-z") or re.search(r"[A-Za-z'′]\Z", before)
+                               or re.search(rf"[\d)）\]{SUP_}{SUB_}{DENOM_}]\Z", before) and not re.match(rf"\s*(?![的之])[{_CJK}]", self.s[m.end():m.end() + NEAR]) or re.search(r"(?:矩陣|集合|事件|點|面積)[^\S\n]*\Z", before)):
+                continue
+            self.mark(m.start(1), m.end(1))
+
+    def english(self) -> None:
+        for m in ENGLISH.finditer(self.s):
+            if self.math[m.start()]:
+                continue
+            words = [w for w in re.finditer(r"[A-Za-z][A-Za-z'’]*", m.group(0))]
+            if not any(w.group(0).lower() in ENGLISH_WORDS or len(w.group(0)) > 4 and w.group(0).lower() not in FUNCS for w in words[1:]):
+                continue
+            for w, nxt in zip(words, words[1:] + [None]):
+                t = w.group(0)
+                if (len(t) > 1 and not t.isupper()) or t == "a" or (t in "AI" and nxt and nxt.group(0).islower() and len(nxt.group(0)) > 1 and nxt.group(0) not in ("and", "or", "is", "are")):
+                    self.mark(m.start() + w.start(), m.start() + w.end())
+
+    # ── 單字 ──
+    def is_name(self, w: str, a: int) -> bool:
+        """沒有被認成單位、代號的字：是不是變數（或幾個變數相乘）、點名。a 是它的位置。"""
+        s, math, b = self.s, self.math[a], a + len(w)
+        if len(w) == 1:
+            return True
+        if w in FUNCS or w in UNIT_WORDS or w in CHEMICAL:
+            return False
+        if w.isupper():
+            return self.is_vertices(w, a, math)
+        if len(w) > 3:
+            return False
+        # 在算式裡：前後緊接運算符號、次方、分數，或在 $…$ 裡
+        joined = math or bool(re.search(rf"(?:{_OPS}|[×÷·]|[∥⊥∼])[^\S\n]*\Z|[\d½¼¾⅓⅔{SUP_}{DENOM_}²³(（|√]\Z", s[max(0, a - NEAR):a]) or re.match(rf"\s*(?:{_OPS}|[×÷·])|[²³{SUP}|]", s[b:b + NEAR]))
+        if w.islower():
+            return joined or w not in PROSE | UNIT_PRODUCTS
+        if w != "pH" and re.search(r"[A-Za-z\d)）][^\S\n]*[=＝][^\S\n]*\Z", s[max(0, a - 8):a]) and re.match(rf"[^\S\n]*(?:{_OPS}|[，。；、）)]|$)", s[b:b + 8]):
+            return True                                                    # W＝Fs、PV＝nRT
+        return (joined or s[b:b + 1] == "(") and bool(re.fullmatch(r"[A-Z][xyzhr]{1,2}|[a-z]{1,2}[A-Z]", w))      # Ax+By、aX、kX；NaCl、iPhone 不是
+
+    def is_vertices(self, w: str, a: int, math: bool) -> bool:
+        """AB、ABC、ABCDE：點名還是縮寫（QR、AI、CD、GPS）。"""
+        s, about = self.s, self.about
+        before, after = s[max(0, a - 12):a], s[a + len(w):a + len(w) + 12]
+        geometry = self.geometry
+        if w in ALWAYS_WORDS and not math:
+            return bool(re.search(r"[∠△▱]\s*\Z", before))
+        if w not in ACRONYMS and len(w) < 5:
+            return True
+        if len(w) > 4:                                                     # 五邊形 ABCDE、$ABCDE$
+            return math or geometry or "ABCDEFGHIJKLMNOPQRSTUVWXYZ".find(w) >= 0
+        if re.search(r"[\d½][（(]?\Z", before):                                   # 2CD：係數乘線段或兩個變數
+            return True
+        if IDIOM_AFTER.match(after) or w == "AI" and re.search(r"(?:用|請|個|位)[^\S\n]*\Z", before):
+            return False
+        names = self.names | (about.names if about else set()) if len(self.names) < 400 else self.names
+        others = any(n != w and len(n) > 1 and n not in ACRONYMS and set(n) & set(w) for n in names)
+        if len(w) > 2:
+            return bool(re.search(r"[∠△▱][^\S\n]*\Z", before) or others and geometry)
+        if s.strip() == w:                                                 # 選項整個就是 CD
+            return w not in ("QR", "OK", "TV", "US", "NT", "HK")
+        return bool(math or others or set(w) <= names or geometry or GEO_BEFORE.search(before) or GEO_AFTER.match(after))
+
+
+def italicize(t: str, points: bool = False, about: Hints | None = None, seen: list | None = None, formula: bool = False) -> str:
+    """數學科：變數、點、集合、矩陣與線段名稱用斜體 Times；函數、單位、選項代號、縮寫維持正體。
+    points：整段就是點名（弧 CD），兩個字母的縮寫也照點名排。about：整題的線索；seen：把這一段看到的線索記下來；formula：在矩陣、聯立式的格子裡。"""
+    pieces = re.split(r"(<[^>]+>|&#?\w+;|[\x04\x05\x0e-\x11])", t)
+    text, flags, at, stack, dollars, wide = "", [], [], [], 0, set()
+    for x in pieces:
+        at.append(len(text))
+        add = ""
+        if x[:1] == "<":
+            if x[1] == "/":
+                add = stack.pop() if stack else ""
+            elif not re.match(r"<(?:br|img|hr)\b", x):
+                pair = ("", "") if 'class="ri"' in x else (SUP, SUP_) if x.startswith("<sup") else (SUB, SUB_) if x.startswith("<sub") else \
+                    (NUMER, NUMER_) if 'class="fn"' in x else (DENOM, DENOM_) if 'class="fd"' in x else ("", "")
+                add = pair[0]
+                stack.append(pair[1])
+        elif x in (MATH_ON, "\x04"):
+            dollars += 1
+        elif x in (MATH_OFF, "\x05"):
+            dollars -= 1
+        elif x not in (RM_ON, RM_OFF):
+            add = (_html.unescape(x) if x[:1] == "&" else x).replace(DOLLAR, "$")
+            wide.update(len(text) + k for k, c in enumerate(add) if c == MATH_SPACE)
+            add = add.replace(MATH_SPACE, " ")
+        text += add
+        flags += [dollars > 0 or any(stack)] * len(add)
+    letters = _Letters(text, flags, about, wide, formula)
+    if seen is not None:
+        seen.append(letters)
+    out, upright = [], 0
+    for i, x in enumerate(pieces):
+        if x in (RM_ON, RM_OFF):
+            upright += 1 if x == RM_ON else -1
+            continue
+        if x and x[0] not in "&<" and not upright:
+            boxed = points or bool(re.search(r'<span class="(?:seg|vec|arc|acc)\b[^>]*>$', "".join(pieces[max(0, i - 2):i])))
+
+            def word(m):
+                w, a = m.group(0), at[i] + m.start()
+                name = boxed and (len(w) == 1 or w.isupper() and len(w) <= 3) or a not in letters.up and letters.is_name(w, a)
+                return f'<i class="v">{w}</i>' if name else w
+            x = re.sub(r"(?<![A-Za-z])[A-Za-z]{1,10}(?![A-Za-z])", word, x)
+        out.append(x)
+    return "".join(out)
+
+
+def question_texts(q: dict, group: dict | None = None) -> list[str]:
+    """一題裡會一起看的文字：材料、題幹、選項、小題、答案、詳解。"""
+    parts = [p for p in q.get("parts") or [] if isinstance(p, dict)]
+    out = [(group or {}).get("stimulus_text"), q.get("stem"), q.get("prompt"), *(q.get("options") if isinstance(q.get("options"), list) else []), *(q.get("left") if isinstance(q.get("left"), list) else []),
+           *(p.get(k) for p in parts for k in ("text", "answer", "solution")), q.get("answer"), *(q["solution"] if isinstance(q.get("solution"), list) else [q.get("solution")])]
+    return [x for x in out if isinstance(x, str) and x.strip()]
+
+
+def chem(s: str) -> str:
+    """\\ce{2H2 + O2 -> 2H2O} → 上下標與箭頭：元素或括號後面的數字是下標，電荷是上標。"""
+    s = re.sub(r"<?=?>|<-?->?|->", lambda m: {"->": "→", "<=>": "⇌", "<->": "⇌", "<-->": "⇌", "<-": "←"}.get(m.group(0), m.group(0)), s)
+    s = re.sub(r"\^\{?(\d*[+\-−])\}?", r"^{\1}", s)
+    s = re.sub(r"(?<=[A-Za-z)\]\d])([+\-−])(?=\s|$|[)\],，])", r"^{\1}", s)
+    s = re.sub(r"(?<![\^{\d])(?<=[A-Za-z)\]])(\d+)(?![+\-−\d]*\})", r"_{\1}", s)
+    return re.sub(r"\s*[*.]\s*(?=\d*H_)", "·", re.sub(r"\s\^(?=\s|$)", "↑", re.sub(r"\sv(?=\s|$)", "↓", s)))
 
 
 # 集合只有一個元素時，要看它前面寫什麼：A={3}、A'={2}、{1,2}∩{2}={2}、A∪{3}
@@ -19910,7 +21455,28 @@ class TextCtx:
         self.gsat_math = gsat_math and self.math_subject  # 學測數學：全形運算子改半形、短算式不斷行
         self.lossy = False
         self.held: list[str] = []  # 已經排好的片段（聯立式、弧），先用記號占位，跳脫之後再放回去
+        self.points = False
+        self.cells = 0             # 在矩陣、聯立式的格子裡
+        self.about: Hints | None = None  # 現在排的是哪一題：整題的線索，選項單寫 2m、CD 時才會和題幹一致
+        self.seen: list | None = None
         self.tall = self.mats = ""  # 占位記號裡，哪些比一行高（聯立式、矩陣）、哪些是矩陣
+
+    def study(self, texts: list) -> Hints | None:
+        """先讀過整題的文字，記下哪些字母是變數、有哪些點名。用法：t.about = t.study(question_texts(q))，排完這一題再設回 None。"""
+        if not self.math_subject:
+            return None
+        lossy, about, self.about, self.seen = self.lossy, self.about, None, []
+        try:
+            for s in texts:                                                # 第一輪只收文字：單看詳解「x＝3m」，不知道題幹講的是長度
+                self.rich(s)
+            whole = Hints(self.seen)
+            whole.variables, whole.lengths = set(), set()
+            self.about, self.seen = whole, []
+            for s in texts:                                                # 第二輪帶著整題的文字，才判斷哪些字母有變數的證據
+                self.rich(s)
+            return Hints(self.seen)
+        finally:
+            self.lossy, self.about, self.seen = lossy, about, None
 
     def blank(self) -> str:
         return '<span class="blank">＿＿＿＿＿</span>'
@@ -19919,11 +21485,22 @@ class TextCtx:
         self.held.append(html)
         return chr(HOLD_BASE + len(self.held) - 1)
 
-    def rows(self, cls: str, rows: list[list[str]]) -> str:
+    def rows(self, cls: str, rows: list[list[str]], bars=(), rules=(), last: bool = False) -> str:
+        """bars：哪幾欄左邊有直線；rules：哪幾列上面有橫線；last：最下面有橫線。"""
+        self.cells += 1  # 格子裡是算式，和 $…$ 一樣看
+        try:
+            return self.grid(cls, rows, bars, rules, last)
+        finally:
+            self.cells -= 1
+
+    def grid(self, cls: str, rows: list[list[str]], bars, rules, last: bool) -> str:
         if self.dialect != "browser":  # 這條路線排不出多列的括號：寫成一行，並記下來提醒改用 chrome
             self.lossy = True
-            return self.hold("｛" * (cls == "cases") + "；".join("，".join(self.inner(c.strip().rstrip(",") if len(r) > 1 else c.strip()) for c in r) for r in rows) + "｝" * (cls == "cases"))
-        body = "".join('<span class="mr">' + "".join(f'<span class="mc">{self.inner(c.strip())}</span>' for c in r) + "</span>" for r in rows)
+            left, right = {"cases": "｛｝", "brace": "｛｝", "paren": "（）", "brack": "［］", "bars": "｜｜", "bars dbl": "‖‖"}.get(cls, ("", ""))
+            return self.hold(left + "；".join("，".join(self.inner(c.strip().rstrip(",") if len(r) > 1 else c.strip()) for c in r) for r in rows) + right)
+        line = lambda i: " hr" * (i in rules) + " hb" * (last and i == len(rows) - 1)  # noqa: E731
+        body = "".join(f'<span class="mr{line(i)}">' + "".join(f'<span class="mc{" vr" * (j in bars)}">{self.inner(c.strip())}</span>' for j, c in enumerate(r)) + "</span>"
+                       for i, r in enumerate(rows))
         brace = f'<span class="lb r{min(max(len(rows), 1), 6)}">{{</span>' if cls == "cases" else ""  # 大括號照列數拉高
         mark = self.hold(f'{brace}<span class="mat {cls}">{body}</span>')
         self.tall += mark
@@ -19958,7 +21535,9 @@ class TextCtx:
                     elif name == "bar":
                         out += f"\\overline{{{self.kit(arg)}}}"
                     else:
+                        self.points = True  # 弧的名稱一定是點
                         out += self.hold(f'<span class="arc">{self.inner(self.kit(arg))}</span>')
+                        self.points = False
                     i = j + 1
                     continue
             if s[i] == '"':
@@ -20016,28 +21595,40 @@ class TextCtx:
                         out += "\\{" + self.groups(self.kit(inner), True) + "\\}"
                     else:
                         k = self.kit(inner)
-                        out += k if HOLD.fullmatch(k) else "{" + k + "}"
+                        out += k if HOLD.fullmatch(k) else "{" + MATH_ON + k + MATH_OFF + "}"
                     i = j + 1
                     continue
             out += c
             i += 1
         return out
 
-    def envs(self, s: str) -> str:
-        def table(cls, body):
-            return self.rows(cls, [r.split("&") for r in re.split(r"\\\\", body) if r.strip()])
+    def table(self, cls: str, spec: str | None, body: str) -> str:
+        """一個環境 → 一列一列的格子。array 欄位設定裡的直線（增廣矩陣）與 \\hline（綜合除法）照畫。"""
+        rows, rules, line, last = [], [], False, False
+        for r in re.split(r"\\\\(?:\s*\[\s*-?[\d.]+\s*(?:pt|em|ex|mm|cm)\s*\])?", body):
+            line = line or "\\hline" in r
+            r = r.replace("\\hline", "").strip()
+            last = line
+            if r:
+                rows.append(r.split("&"))
+                rules.append(line)
+                line = last = False
+        cols = re.sub(r"[^lcr|]", "", spec or "") if not (spec or "").strip().isdigit() else ""
+        bars = {len(cols[:i].replace("|", "")) for i, c in enumerate(cols) if c == "|" and 0 < len(cols[:i].replace("|", "")) < len(cols.replace("|", ""))}
+        return self.rows(cls, rows, bars, {i for i, x in enumerate(rules) if x and i}, last and bool(rows))
 
+    def envs(self, s: str) -> str:
         def wrapped(m):  # \\left\\{ \\begin{array}…\\end{array} \\right.：括號要跟著列數拉高，換成同樣意思的環境
             cls = {("{", ""): "cases", ("{", "."): "cases", ("(", ")"): "paren", ("[", "]"): "brack", ("|", "|"): "bars"}.get(
-                (m.group(1)[-1], (m.group(4) or "")[-1:]))
-            return table(cls, m.group(3)) if cls else m.group(0)
+                (m.group(1)[-1], (m.group(5) or "")[-1:]))
+            return self.table(cls, m.group(3), m.group(4)) if cls else m.group(0)
 
-        def repl(m):
-            name, body = m.group(1), m.group(2)
-            cls = {"cases": "cases", "pmatrix": "paren", "bmatrix": "brack", "vmatrix": "bars"}.get(name, "plain")
-            return table(cls, body)
-        s = WRAPPED_ENV.sub(wrapped, s)
-        return re.sub(r"\\begin\{(cases|p?matrix|bmatrix|vmatrix|array|aligned|align\*?)\}(?:\{[lcr|]+\})?(.*?)\\end\{\1\}", repl, s, flags=re.S)
+        for _ in range(8):   # 矩陣裡還有矩陣時由裡往外排
+            new = PLAIN_ENV.sub(lambda m: self.table(ENV_CLASS.get(m.group(1), "plain"), m.group(2), m.group(3)), WRAPPED_ENV.sub(wrapped, s))
+            if new == s:
+                break
+            s = new
+        return s
 
     def rich(self, s) -> str:
         if s is None:
@@ -20051,6 +21642,10 @@ class TextCtx:
         s = protect_dollars(s)
         if self.math_parse or MARKUP.search(s) or KIT_MARK.search(s):
             s = OVER_ARC.sub(r"{arc(\1)}", s)
+            s = NOT_CMD.sub(lambda m: TEX_NOT.get(m.group(1), m.group(0)), s)
+            s = SUBSTACK.sub(lambda m: "{" + re.sub(r"\s*\\\\\s*", "，", m.group(1)) + "}", s)
+            while (m := CHEM.search(s)) and (j := _balanced(s, m.end() - 1, "{", "}")) > 0:
+                s = s[:m.start()] + "\\mathrm{" + chem(s[m.end():j]) + "}" + s[j + 1:]
             s = re.sub(r"\\([A-Za-z]+)", lambda m: TEX_EXTRA.get(m.group(1), m.group(0)), self.groups(self.envs(s)))
         out = self.basic(s)
         return HOLD.sub(lambda m: self.held[ord(m.group(0)) - HOLD_BASE] if ord(m.group(0)) - HOLD_BASE < len(self.held) else "", out).replace(DOLLAR, "$")
@@ -20063,6 +21658,8 @@ class TextCtx:
             t = SHORT_FORMULA.sub(lambda m: "\x04" + m.group(1) + "\x05", t)
         if self.math_parse or MARKUP.search(t):
             t = _kit_to_tex(t)
+            if self.cells:
+                t = MATH_ON + t + MATH_OFF
             if self.math_subject:
                 t = SLASH_FRAC.sub(slash_frac, t)
             m = _Math(t, self.dialect, self.tall, self.mats, self.math_subject)
@@ -20070,7 +21667,8 @@ class TextCtx:
             self.lossy |= m.lossy
             if self.math_subject:
                 t = ABS_BARS.sub(r'<span class="abs">|</span>\1<span class="abs">|</span>', t)
-                t = italicize(t)
+                t = italicize(t, self.points, self.about, self.seen, self.cells > 0)
+            t = re.sub(f"[{RM_ON}{RM_OFF}{MATH_ON}{MATH_OFF}]", "", t).replace(MATH_SPACE, " ")
         if self.dialect == "mupdf":
             t = latin_runs(t)
         if self.dialect == "browser":
@@ -20149,6 +21747,74 @@ def est_lines(text: str, width_pt: float, size: float) -> int:
     for para in str(text).split("\n"):
         total += max(1, math.ceil(text_em(para) / per_line))
     return total
+
+
+SENTENCE_END = re.compile(r"[。！？；…]+[」』”’）)]*|[.!?]+[\"”’)]*(?=\s)|\n+")
+CLAUSE_END = re.compile(r"[，、：]|[,;:](?=\s)")
+# 句點不是句尾的縮寫（單一字母與 e.g.、U.S. 這種中間有點的另外認）
+ABBREVIATIONS = set("mr mrs ms dr prof st jr sr vs etc no nos fig figs eq sec ch vol ed eds pp approx dept est inc ltd co corp gen gov sen rep rev hon capt sgt col lt mt ave blvd "
+                    "jan feb mar apr jun jul aug sep sept oct nov dec mon tue tues wed thu thur thurs fri sat sun cf al".split())
+WORD_CHAR = re.compile(r"[A-Za-z0-9.,'’%°$\-−/_^\\]")
+
+
+def ends_sentence(text: str, m: re.Match) -> bool:
+    """英文的句點、問號是不是真的句尾：Mr.、e.g.、U.S.、題號 1. 不是；後面接小寫字母的也不是。"""
+    if not m.group(0)[0] in ".!?":
+        return True
+    after = text[m.end():].lstrip()[:1]
+    if after.islower():
+        return False
+    if m.group(0)[0] != ".":
+        return True
+    before = text[max(0, m.start() - 24):m.start()]
+    number = re.search(r"(?:^|\n|([A-Za-z]*)[.?!]\s+)\s*\d{1,3}$", before)
+    if number:                                                             # 題號「2.」不是句尾；No. 5.、Fig. 3. 是
+        return (number.group(1) or "").lower() in ABBREVIATIONS
+    word = re.search(r"[A-Za-z][A-Za-z.]*$", before)
+    w = word.group(0).lower() if word else ""
+    return not (len(w) == 1 or "." in w or w in ABBREVIATIONS)
+
+
+def soft_breaks(text: str, a: int, b: int, guard: list[bool], step: int = 60) -> list[int]:
+    """連逗號都沒有的長句：英文切在空白，中文切在兩個字之間；單字、數字、算式中間不切，標點不留在下一行開頭。"""
+    ok = lambda e: not guard[e - 1] and not (WORD_CHAR.match(text[e - 1]) and WORD_CHAR.match(text[e])) and text[e] not in "，。、；：！？）」』”’)]}%" and text[e - 1] not in "（「『“‘([{"  # noqa: E731
+    out, at = [], a
+    while b - at > step:
+        near = range(min(at + step, b - 1), at + step // 3, -1)
+        e = next((e for e in near if text[e - 1].isspace() and not guard[e - 1]), None) or next((e for e in near if ok(e) and not text[e].isspace()), None) \
+            or next((e for e in range(at + step + 1, b) if text[e - 1].isspace() and not guard[e - 1] or ok(e) and not text[e].isspace()), None)
+        if e is None:
+            break
+        out.append(e)
+        at = e
+    return out
+
+
+def sentences(text: str, longest: int = 220) -> list[str]:
+    """把一段文字切成句子（接起來和原文一字不差），給比一頁長的段落找換頁的地方。
+    算式、大括號、方程組與括號裡面不切；一句超過 longest 個字就改在逗號、頓號切，連逗號都沒有才在空白或兩個中文字之間切。"""
+    guard = [False] * (len(text) + 1)
+    for m in re.finditer(r"\$[^$\n]{1,300}\$|\\begin\{.*?\\end\{[^}]*\}|\\[A-Za-z]+|&#?\w+;|https?://\S+", text, re.S):
+        guard[m.start():m.end() - 1] = [True] * (m.end() - 1 - m.start())
+    for open_, close in ("{}", "()", "（）"):
+        i = text.find(open_)
+        while i >= 0:
+            j = _balanced(text, i, open_, close)
+            if 0 < j - i < 200:
+                guard[i:j] = [True] * (j - i)
+            i = text.find(open_, (j if j > 0 else i) + 1)
+
+    def cut(a: int, b: int, ends: list[int]) -> list[tuple[int, int]]:
+        marks = [a, *sorted({e for e in ends if a < e < b and not guard[e - 1]}), b]
+        return list(zip(marks, marks[1:]))
+    out = []
+    for a, b in cut(0, len(text), [m.end() for m in SENTENCE_END.finditer(text) if ends_sentence(text, m)]):
+        if b - a > longest:
+            for c, d in cut(a, b, [m.end() for m in CLAUSE_END.finditer(text, a, b)]):
+                out += cut(c, d, soft_breaks(text, c, d, guard)) if d - c > longest else [(c, d)]
+        else:
+            out.append((a, b))
+    return [text[a:b] for a, b in out if b > a]
 
 
 # ───────────── 圖片 ─────────────
@@ -20292,6 +21958,96 @@ def mu_name(info: dict) -> str:
     return info["name"] + (".jpg" if info["suffix"] in (".jpg", ".jpeg") else ".png")
 
 
+# PyMuPDF 畫 SVG 時，看不懂的寫法不會報錯：網點與漸層塗成全黑、虛線畫成實線、白邊字整個不見。所以只放行確定畫得對的寫法
+MU_ELEMENTS = {"svg", "g", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan", "image", "defs", "title", "desc"}
+MU_ATTRS = set("""id class x y x1 y1 x2 y2 cx cy r rx ry width height viewBox d points dx dy fill stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit
+    fill-rule fill-opacity stroke-opacity opacity transform font-size font-family font-weight font-style text-anchor href version role lang space focusable""".split())
+MU_WHY = {"pattern": "網點", "linearGradient": "漸層", "radialGradient": "漸層", "stroke-dasharray": "虛線", "baseline-shift": "上下標", "dominant-baseline": "字的對齊", "style": "樣式表",
+          "marker": "箭頭", "marker-end": "箭頭", "marker-start": "箭頭", "clipPath": "裁切", "clip-path": "裁切", "mask": "遮罩"}
+
+
+def _dashes(points: list[tuple[float, float]], pattern: list[float], offset: float = 0.0) -> str:
+    """把折線照虛線的長短切成一段一段，回傳 path 的 d。"""
+    out, k, left, on = [], 0, pattern[0], True
+    while offset > 0:
+        step = min(offset, left)
+        offset, left = offset - step, left - step
+        if left <= 1e-9:
+            k, on = k + 1, not on
+            left = pattern[k % len(pattern)]
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        length, done = math.hypot(x1 - x0, y1 - y0), 0.0
+        while length - done > 1e-9:
+            step = min(left, length - done)
+            if on and step > 1e-9:
+                a, b = done / length, (done + step) / length
+                out.append(f"M{x0 + (x1 - x0) * a:.2f},{y0 + (y1 - y0) * a:.2f} L{x0 + (x1 - x0) * b:.2f},{y0 + (y1 - y0) * b:.2f}")
+            done, left = done + step, left - step
+            if left <= 1e-9:
+                k, on = k + 1, not on
+                left = pattern[k % len(pattern)]
+    return " ".join(out)
+
+
+def mupdf_svg(data: bytes) -> tuple[bytes, list[str]]:
+    """SVG 改寫成 PyMuPDF 畫得對的樣子 → (改好的 SVG, 還是畫不對的寫法)。白邊字拿掉白邊，直線與折線的虛線切成一段一段。"""
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return data, ["SVG 格式"]
+    bad: dict[str, None] = {}
+    for el in list(root.iter()):
+        name = el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
+        if not name:
+            continue
+        if name not in MU_ELEMENTS or (name == "svg" and el is not root):
+            bad[MU_WHY.get(name, name)] = None
+            continue
+        for part in (el.attrib.pop("style", "") or "").split(";"):  # style 裡的寫法換成屬性，兩邊都有時 style 優先
+            key, colon, value = part.partition(":")
+            if colon:
+                el.set(key.strip().lower(), value.replace("!important", "").strip())
+        if str(el.get("paint-order") or "").split()[:1] == ["stroke"]:
+            el.set("stroke", "none")
+        el.attrib.pop("paint-order", None)
+        dash = str(el.attrib.pop("stroke-dasharray", "") or "none").strip()
+        shift = el.attrib.pop("stroke-dashoffset", "0")
+        if dash not in ("none", "0"):
+            try:
+                steps = [float(x) for x in re.split(r"[\s,]+", dash)]
+                if name == "line":
+                    pts = [(float(el.get(f"x{i}", 0)), float(el.get(f"y{i}", 0))) for i in (1, 2)]
+                elif name in ("polyline", "polygon") and el.get("fill") == "none":
+                    nums = [float(x) for x in re.split(r"[\s,]+", el.get("points", "").strip())]
+                    pts = list(zip(nums[::2], nums[1::2]))
+                    pts += pts[:1] if name == "polygon" else []
+                else:
+                    raise ValueError(name)
+                if min(steps) < 0 or sum(steps) < 0.05 or float(shift) < 0:
+                    raise ValueError(dash)
+            except ValueError:
+                bad["虛線"] = None
+            else:
+                el.tag = el.tag.replace(name, "path")
+                for key in ("x1", "y1", "x2", "y2", "points"):
+                    el.attrib.pop(key, None)
+                el.set("fill", "none")
+                el.set("d", _dashes(pts, steps * (1 + len(steps) % 2), float(shift)))
+        for key, value in el.attrib.items():
+            key = key.rsplit("}", 1)[-1]
+            value = value.strip().lower()
+            if key in ("fill", "stroke") and not re.fullmatch(r"none|#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\([\d\s,]+\)|(?!currentcolor|transparent|inherit)[a-z]+", value):
+                if "url(" not in value:  # 指到網點、漸層的，那個元素自己會被記下來
+                    bad[f"顏色 {value[:20]}"] = None
+            elif key in ("dominant-baseline", "baseline-shift") and value in ("auto", "alphabetic", "baseline", "0"):
+                continue
+            elif key == "font-size" and "%" in value:
+                bad["字級用百分比"] = None
+            elif key not in MU_ATTRS and not key.startswith(("aria-", "data-")):
+                bad[MU_WHY.get(key, key)] = None
+    return ET.tostring(root), list(bad)
+
+
 def number(v) -> float | None:
     """版面欄位的數字：200、"200"、"200pt" 都收；看不懂回 None。"""
     if isinstance(v, bool) or v is None:
@@ -20309,7 +22065,7 @@ def fit_image(info: dict, max_w: float, want_w: float | None = None, max_h: floa
     return round(w, 2), round(h, 2)
 
 
-KID_FIGURE_PT = 10.5  # 國小卷圖上的字印出來至少這麼大（和 figure.py 的門檻一樣；layout_check 會擋）
+FIGURE_TEXT_PT = {"國小": 10.5, "國中": 8.5, "高中": 8.0}  # 圖上的字印出來至少這麼大（和 figure.py 的門檻一樣；layout_check 會查）
 
 
 def svg_text_pt(info: dict) -> float | None:
@@ -20413,6 +22169,31 @@ class Block:
         self.h = 0.0
         self.m_parts: list[tuple] = []
         self.m_figs: list[tuple] = []
+        self.rows = None                # () -> [Row]：比一頁高時拆成哪幾段；None 是不能拆
+        self.frame: dict = {}           # 拆開之後每一段的外框（題號欄、材料框）
+        self.slice: tuple | None = None  # 拆出來的一段：（原本的區塊, 第幾段, 從第幾句, 到第幾句）
+        self.measured = False           # 拆出來的一段量過了沒有
+        self.what = ""                  # 放不下時跟使用者說這是什麼
+        self.grid: list[dict] | None = None   # PyMuPDF 用：一列一列的格子，欄寬自己算，不交給它的表格
+        self.boxes: list[tuple] = []    # PyMuPDF 用：量好的每一格 (x, y, 寬, 高, HTML)
+
+    def place(self) -> str:
+        num = self.parts[0]["num"] if self.parts else None
+        group = self.parts[0]["group"] if self.parts else None
+        return f"第 {num} 題" if num is not None else f"題組 {group} " if group else ""
+
+
+class Row:
+    """一塊裡可以單獨放的一段：題幹、圖、一列選項、作答區…。
+    make(區塊, 從第幾句, 到第幾句) → 一格或好幾格 (離左邊多遠, 寬, HTML)；text 是可以拆開的句子（None 是不能再拆）；
+    unit 有值時 text 只是份數（作答線幾條），每份一樣高。"""
+
+    def __init__(self, part: str, make, *, text: list[str] | None = None, unit: float = 0.0, width: float = 0.0, what: str = ""):
+        self.part, self.make, self.text, self.unit, self.width, self.what = part, make, text, unit, width, what
+
+    @property
+    def n(self) -> int:
+        return len(self.text) if self.text is not None else 1
 
 
 class Unit:
@@ -20474,6 +22255,11 @@ def _n(v: float) -> str:
     return str(int(v)) if float(v).is_integer() else _fmt(v)
 
 
+def p_wr(p: dict, kind: str) -> bool:
+    """學測國寫：「一、」獨占一行、沒有題號欄。"""
+    return bool(p["cn_writing"] and kind == "writing")
+
+
 class Builder:
     """把 paper.json 變成區塊。mode：questions（題本）、answers（答案卷）、review（內部審查版）。"""
 
@@ -20486,6 +22272,10 @@ class Builder:
         self.groups = {g.get("id"): g for g in paper.get("groups") or [] if g.get("id")}
         self.cur_sec: int | None = None
         self.overflow: list[tuple[str, float]] = []  # 審查版放不進題目那一塊的灰框
+        self.taken: dict[tuple, Block] = {}
+        self.row_cache: dict[int, list[Row]] = {}
+        self.twin: Builder | None = None  # 同一份卷的 PyMuPDF 版（區塊編號一一對應）
+        self.studied: dict[int, Hints | None] = {}
 
     # 共用小工具
     def add(self, b: Block) -> Block:
@@ -20505,10 +22295,10 @@ class Builder:
 
     def img(self, b: Block, info: dict, w: float, h: float, num, cls: str = "fig") -> str:
         j = len(b.figs)
-        b.figs.append({"num": num, "file": info["rel"], "sec": self.cur_sec, "part": "選項" if cls == "ofig" else None})
-        src = info["uri"] if self.d == "browser" else mu_name(info)
+        b.figs.append({"num": num, "file": info["rel"], "sec": self.cur_sec, "part": "選項" if cls == "ofig" else None, "size": (w, h)})
+        src, unit = (info["uri"], PX_TO_PT) if self.d == "browser" else (mu_name(info), 1.0)  # PyMuPDF 把 width 當成 pt
         return (f'<img class="{cls}" id="b{b.idx}f{j}" data-fig="{esc(num) if num is not None else ""}" src="{src}" '
-                f'width="{_fmt(w / PX_TO_PT)}" height="{_fmt(h / PX_TO_PT)}" style="width:{_fmt(w)}pt;height:{_fmt(h)}pt" alt="">')
+                f'width="{_fmt(w / unit)}" height="{_fmt(h / unit)}" style="width:{_fmt(w)}pt;height:{_fmt(h)}pt" alt="">')
 
     def est_text(self, s, width: float, size: float | None = None, lh: float | None = None) -> float:
         size = size or self.p["size"]
@@ -20695,6 +22485,10 @@ class Builder:
                 est += h + 6 + cap_h
             body = self.part(b, "選文", inner, None, g.get("id"))
             b.html = f'<div class="blk stim {pos.strip()}" data-b="{b.idx}">{body}</div>'
+            b.frame, b.what = {"cls": "stim", "first": i == 0, "last": i == len(chunks) - 1, "num": None, "group": g.get("id"), "sec": self.cur_sec}, "材料圖" if im else "材料"
+            if para and not im:
+                b.rows = lambda para=para: [Row("選文", lambda _b, lo, hi, s=sentences(para): [(0, width, f'<p class="sp{cls_lang}{" cont" * (lo > 0)}">{self.t.rich("".join(s[lo:hi]).strip(chr(10)))}</p>')],
+                                                text=sentences(para), width=width, what="材料")]
             b.est_h = est + (6 if i == 0 else 0) + (6 if i == len(chunks) - 1 else 0)
             out.append(b)
         if bank:
@@ -20713,12 +22507,12 @@ class Builder:
         self.images.fail(msg)
 
     def readable(self, info: dict, size: tuple[float, float], room_w: float, room_h: float = 420.0) -> tuple[float, float]:
-        """國小卷：圖縮到預設寬度後字會太小時，放寬到看得清楚（最多到原寸、最多占滿一欄）。其他學習階段照原來的大小。"""
-        pt = svg_text_pt(info) if self.p["stage"] == "國小" and not self.p.get("snug") else None
+        """圖縮到預設寬度後字會太小時，放寬到看得清楚（最多到原寸、最多占滿一欄）；字夠大就照原來的大小。"""
+        pt, least = svg_text_pt(info), FIGURE_TEXT_PT.get(self.p["stage"], 8.5)
         natural = info["px"][0] * PX_TO_PT
-        if not pt or pt * size[0] / natural >= KID_FIGURE_PT:
+        if not pt or pt * size[0] / natural >= least:
             return size
-        w = min(natural * min(1.0, KID_FIGURE_PT / pt * 1.01), room_w, room_h * info["px"][0] / max(info["px"][1], 1))
+        w = min(natural * min(1.0, least / pt * 1.01), room_w, room_h * info["px"][0] / max(info["px"][1], 1))
         return (round(w, 2), round(w * info["px"][1] / info["px"][0], 2)) if w > size[0] else size
 
     def match_rows(self, left: list, cells: list[str], heights: list[float]) -> tuple[str, float]:
@@ -20733,12 +22527,15 @@ class Builder:
 
     # 一道題
     def option_size(self, im: dict, cols: int, n: int, room: float | None = None) -> tuple[float, float]:
-        """一張圖形選項印多大。國小卷會放寬到看得清楚，但所有列加起來不超過 room（這一頁還剩的高度）。"""
+        """一張圖形選項印多大：字太小就放寬到看得清楚，但所有列加起來不超過 room（這一頁還剩的高度）。"""
         w = self.p["content_w"] / cols - 30
-        if self.p["stage"] != "國小":
-            return fit_image(im, w, None, 150)
-        each = max((room or 0.75 * self.p["body_h"]) / math.ceil(n / cols) - 6, 40.0)
-        return self.readable(im, fit_image(im, w, None, min(150.0, each)), w, each)
+        each = max((room or 0.79 * self.p["body_h"]) / math.ceil(n / cols) - 6, 40.0)
+        usual = fit_image(im, w, None, min(150.0, each))
+        return max(usual, self.readable(im, usual, w, each))
+
+    def option_text(self, images: list, cols: int, n: int, room: float | None) -> float:
+        """排成 cols 欄時，圖上最小的字印出來幾 pt（沒有字的圖不算）。"""
+        return min((svg_text_pt(im) or 99.0) * self.option_size(im, cols, n, room)[0] / (im["px"][0] * PX_TO_PT) for im in images)
 
     def option_cols(self, labels: list[str], opts: list, images: list, q: dict | None = None, room: float | None = None) -> int:
         n = len(opts)
@@ -20759,9 +22556,6 @@ class Builder:
                     (text_em(lab + " ") + text_em(strip_math(o))) * self.p["size"] * 1.06 <= cw / 2 - 6
                     for lab, o in zip(labels, opts)) else 1
         if images and all(images):
-            if self.p["stage"] == "國小" and n > 1:  # 字夠大就兩兩並排；不夠大時，看兩欄還是一欄印出來的字比較大
-                text = {c: min((svg_text_pt(im) or 99.0) * self.option_size(im, c, n, room)[0] / (im["px"][0] * PX_TO_PT) for im in images) for c in (2, 1)}
-                return 1 if text[2] < KID_FIGURE_PT and text[1] > text[2] else 2
             widths = [fit_image(im, cw / 2 - 10, None, 150)[0] + 26 for im in images]
         else:
             widths = [(text_em(lab + " ") + text_em(strip_math(o))) * self.p["size"] * 1.06 for lab, o in zip(labels, opts)]
@@ -20773,10 +22567,14 @@ class Builder:
             cands = (n, 1)
         else:
             cands = tuple(c for c in (5, 4, 3, 2, 1) if c <= n)
-        for c in cands:
-            if all(w <= cw / c - 6 for w in widths):
-                return c
-        return 1
+        best = next((c for c in cands if all(w <= cw / c - 6 for w in widths)), 1)
+        if images and all(images) and n > 1:
+            least, text = FIGURE_TEXT_PT.get(self.p["stage"], 8.5), {c: self.option_text(images, c, n, room) for c in {best, 2, 1}}
+            if best == 1 and least <= text[2] < 99:
+                best = 2                                             # 兩兩並排字也看得清楚，就不要一個一列占掉一整頁
+            elif text[best] < least:
+                best = 2 if text[2] >= text[1] else 1                # 圖上的字太小：挑字印出來比較大的
+        return best
 
     def labels(self, n: int) -> list[str]:
         if self.p["kind"] == "gsat" and self.p["math"]:
@@ -20806,7 +22604,8 @@ class Builder:
             return f'<span class="frac slots"><span class="fn">{row1}</span><span class="fd">{row2}</span></span>'
         return f"<sup>{row1}</sup>&#8260;<sub>{row2}</sub>"
 
-    def area(self, q: dict, kind: str) -> tuple[str, float] | None:
+    def area_plan(self, q: dict, kind: str) -> tuple[str, int, float, int] | None:
+        """作答區：（種類, 幾份, 一份多高, 稿紙幾欄）；份數是比一頁高時可以拆開的單位。"""
         p = self.p
         if self.mode != "questions" or p["kind"] in ("cap", "gsat"):
             return None
@@ -20826,17 +22625,29 @@ class Builder:
         if akind == "space":
             rows = int(spec.get("rows") or (8 if small else 6))
             h = float(spec.get("height_pt") or rows * p["L"])
-            return f'<div class="ar-space" style="height:{_fmt(h)}pt"></div>', h + 4
+            return "space", max(1, round(h / 24)), h / max(1, round(h / 24)), 0
         if akind == "lines":
             rows = int(spec.get("rows") or (12 if kind == "writing" else (5 if small else 4)))
-            lh = round(p["L"] * 1.15, 2)
-            return ('<div class="ar-lines">' + "".join(f'<div class="ln" style="height:{_fmt(lh)}pt"></div>' for _ in range(rows))
-                    + "</div>"), rows * lh + 4
+            return "lines", rows, round(p["L"] * 1.15, 2), 0
         cell = float(spec.get("cell_pt") or (26 if small else 21))
         cols = int(spec.get("cols") or max(5, int((cw - 2) // cell)))
-        rows = int(spec.get("rows") or (10 if small else 15))
-        row = "<tr>" + "".join(f'<td style="width:{_fmt(cell)}pt;height:{_fmt(cell)}pt"></td>' for _ in range(cols)) + "</tr>"
-        return f'<table class="grid">{row * rows}</table>', rows * cell + 6
+        return "grid", int(spec.get("rows") or (10 if small else 15)), cell, cols
+
+    @staticmethod
+    def area_html(akind: str, n: int, unit: float, cols: int) -> str:
+        if akind == "space":
+            return f'<div class="ar-space" style="height:{_fmt(n * unit)}pt"></div>'
+        if akind == "lines":
+            return '<div class="ar-lines">' + f'<div class="ln" style="height:{_fmt(unit)}pt"></div>' * n + "</div>"
+        row = "<tr>" + f'<td style="width:{_fmt(unit)}pt;height:{_fmt(unit)}pt"></td>' * cols + "</tr>"
+        return f'<table class="grid">{row * n}</table>'
+
+    def area(self, q: dict, kind: str) -> tuple[str, float] | None:
+        plan = self.area_plan(q, kind)
+        if plan is None:
+            return None
+        akind, n, unit, cols = plan
+        return self.area_html(akind, n, unit, cols), n * unit + (6 if akind == "grid" else 4)
 
     def item_block(self, sec: dict, q: dict, group: str | None) -> Block:
         p, t = self.p, self.t
@@ -20851,36 +22662,11 @@ class Builder:
         if (group and (self.groups.get(group) or {}).get("inline_blanks") and kind in ("choice", "multi")
                 and self.mode == "questions"):
             stem_src = ""
-        stem = self.cn_writing_stem(stem_src) if cn_wr else t.rich(stem_src)
-        if "{{answer}}" in stem and p["gsat_math"] and self.d == "browser":
-            # 選填格和它前面的字、後面的標點不拆開
-            stem = re.sub(r"((?:<[^<>]+>[^<>]{0,6}</[a-z]+>)|[^\s<>;&])\{\{answer\}\}([。，、．.,；;）)]?)",
-                          r'<span class="nw">\1{{answer}}\2</span>', stem, count=1)
-        if "{{answer}}" in stem:
-            stem = stem.replace("{{answer}}", self.slots_html(q) if p["kind"] == "gsat" else t.blank())
-        elif kind == "fill" and p["kind"] == "gsat" and self.mode == "questions" and not p["english"]:
-            stem += "　" + self.slots_html(q)  # 英文混合題的填充、簡答寫在答題卷，不印劃記格
+        stem = self.stem_html(sec, q, kind, stem_src)
         est_y = p["L"] if cn_wr else 0.0
-        # 答案線：學測英文混合題的簡答題（題末寫「簡答題」或 answer_line: true）在題目下印一條作答線
         aline = self.answer_line(sec, q, kind)
-        if aline:
-            stem += '<div class="aline"></div>'
         # 圖
-        fig = q.get("figure")
-        fig_info = self.images.get(fig, f"第 {num} 題") if fig else None
-        fig_html, fig_w, fig_h = "", 0.0, 0.0
-        position = (fig or {}).get("position", "below") if isinstance(fig, dict) else "below"
-        if fig_info:
-            raw = (fig or {}).get("width_pt") if isinstance(fig, dict) else None
-            want = number(raw)
-            if raw is not None and want is None:
-                self.fail(f"第 {num} 題的 figure.width_pt 要寫數字（pt），現在是 {raw!r}；先用預設寬度排")
-            max_w = cw * (0.42 if position == "right" else 0.62)
-            fig_w, fig_h = fit_image(fig_info, max_w, want, 300)
-            if want is None and position != "right":
-                fig_w, fig_h = self.readable(fig_info, (fig_w, fig_h), cw)
-            cap, cap_h = self.caption(fig, fig_info, q.get("visual"), fig_w)
-            fig_html = self.img(b, fig_info, fig_w, fig_h, num) + cap
+        fig_html, fig_w, fig_h, cap_h, position = self.figure_html(b, q, cw)
         sub = ""
         sub_src = []
         for part in q.get("parts") or []:
@@ -20888,7 +22674,7 @@ class Builder:
             if cn_wr and label and not label.endswith(("：", ":")):
                 label += "："  # 國寫印「問題（一）：」
             sep = "" if cn_wr else " "
-            sub += f'<p class="sub{" wr" if cn_wr else ""}">{esc(label)}{sep}{t.rich(part.get("text", ""))}</p>'
+            sub += self.sub_html(label + sep, str(part.get("text", "")), cn_wr)
             sub_src.append(f'{label}{sep}{part.get("text", "")}')
         if fig_html and position == "right":
             text_w = cw - fig_w - 10
@@ -20921,78 +22707,293 @@ class Builder:
             pieces.append(self.part(b, "作答區", area[0], num, group))
             b.est_parts.append((p["num_w"], est_y + 4, p["body_w"], est_y + 4 + area[1]))
             est_y += area[1] + 4
+        inline_meta = ""
         if self.mode == "review":
             meta_html, mh = self.review_meta(q, kind)
             if est_y + mh > 0.85 * p["body_h"]:  # 題目加灰框快要比一頁高：灰框另外成塊，接在題目後面
-                self.overflow = self.meta_blocks(meta_html, num, group)
+                self.overflow = self.meta_blocks(q, kind)
             else:
                 pieces.append(meta_html)
+                inline_meta = meta_html
                 est_y += mh
-        no_style = ""
+        no_w = p["num_w"]
         if cn_wr:
             head = f"{CN_NUM[num - 1]}、" if isinstance(num, int) and 1 <= num <= len(CN_NUM) else f"{esc(num)}、"
             b.html = f'<div class="blk item wr" data-b="{b.idx}"><p class="wno">{head}</p>{"".join(pieces)}</div>'
             b.est_h = est_y
+            b.frame = {"cls": "wr", "no": head, "num": num, "group": group, "sec": self.cur_sec}
+            b.rows = lambda: self.item_rows(sec, q, kind, stem_src, p["body_w"], inline_meta)
             return b
         shown_num = q.get("number_display") if self.mode == "questions" and q.get("number_display") else num
         if p["paren"] and kind in ("choice", "multi", "truefalse"):
             no = f'{BLANK_PAREN}{esc(shown_num)}.'
         elif kind == "truefalse":  # 是非題在哪一種版型都要有地方寫 ○×
             no = f'{BLANK_PAREN}{esc(shown_num)}.'
-            no_style = f' style="width:{_fmt(p["size"] * 5.7)}pt"'
+            no_w = p["size"] * 5.7
         else:
             no = f"{esc(shown_num)}."
             if shown_num != num:  # 「47-48.」比一般題號寬，題號欄跟著加寬
-                no_style = f' style="width:{_fmt(p["size"] * max(1.9, 0.5 * len(str(shown_num)) + 0.8))}pt"'
+                no_w = p["size"] * max(1.9, 0.5 * len(str(shown_num)) + 0.8)
             elif p["paren"]:  # 段考的填充、計算題不用（　　），題號欄縮回一般寬度
-                no_style = f' style="width:{_fmt(p["size"] * 1.9)}pt"'
+                no_w = p["size"] * 1.9
         cls = " en" if p["english"] else ""
+        no_style = f' style="width:{_fmt(no_w)}pt"' if no_w != p["num_w"] else ""
         b.html = (f'<div class="blk item{cls}" data-b="{b.idx}"><table class="q"><tr><td class="no"{no_style}>{no}</td>'
                   f'<td class="qb">{"".join(pieces)}</td></tr></table></div>')
         b.est_h = est_y
+        b.frame = {"cls": f"item{cls}", "no": no, "no_w": no_w, "num": num, "group": group, "sec": self.cur_sec}
+        width = p["body_w"] - no_w
+        b.rows = lambda: self.item_rows(sec, q, kind, stem_src, width, inline_meta)
+        if self.d == "mupdf":
+            self.make_grid(b, self.item_rows(sec, q, kind, stem_src, width, inline_meta, side=True))
         return b
+
+    def item_rows(self, sec: dict, q: dict, kind: str, stem_src, width: float, meta: str, side: bool = False) -> list[Row]:
+        """一題拆成可以單獨放的幾段：題幹（在句子之間可以換頁）、圖、小題、一列一列的選項、作答區、審查版的灰框。
+        side：圖在右邊的題目照樣左右並排（整題放得進一頁時用）。"""
+        p, wr, cw = self.p, p_wr(self.p, kind), width
+        subs = []
+        for part in q.get("parts") or []:
+            label = str(part.get("label", ""))
+            if wr and label and not label.endswith(("：", ":")):
+                label += "："
+            subs.append((label + ("" if wr else " "), str(part.get("text", ""))))
+        rows: list[Row] = []
+        src = str(stem_src if stem_src is not None else "")
+        stem = sentences(src) or [""]
+        beside = side and isinstance(q.get("figure"), dict) and q["figure"].get("position") == "right" and self.images.get(q["figure"], f"第 {q.get('num')} 題")
+        if beside:
+            def both(b, lo, hi):
+                fig, w, _h, _c, _p = self.figure_html(b, q, self.p["content_w"])
+                tw = cw - w - 10
+                return [(0, tw, self.stem_html(sec, q, kind, src) + "".join(self.sub_html(a, x, wr) for a, x in subs)), (tw + 10, w, fig)]
+            rows.append(Row("題幹", both))
+        else:
+            if src or kind == "fill" or self.answer_line(sec, q, kind):
+                rows.append(Row("題幹", lambda b, lo, hi: [(0, cw, self.stem_html(sec, q, kind, "".join(stem[lo:hi]).strip("\n" if lo else ""), hi == len(stem)))],
+                                text=stem, width=cw, what="題幹"))
+            if q.get("figure") and self.images.get(q["figure"], f"第 {q.get('num')} 題"):
+                def picture(b, lo, hi):
+                    html_, w, *_ = self.figure_html(b, q, p["body_w"] if wr else p["content_w"], below=True)
+                    return [((cw - w) / 2, w, html_)] if self.d == "mupdf" and not wr else [(0, cw, f'<div class="figc">{html_}</div>')]
+                rows.append(Row("題幹", picture, what="圖"))
+            for a, x in subs:
+                cut = sentences(x) or [""]
+                rows.append(Row("題幹", lambda b, lo, hi, a=a, cut=cut: [(0, cw, self.sub_html(a if lo == 0 else "", "".join(cut[lo:hi]).strip("\n" if lo else ""), wr, lo > 0))], text=cut, width=cw, what="小題"))
+        rows += self.option_rows(q, kind, cw)
+        area = self.area_plan(q, kind)
+        if area:
+            akind, n, unit, cols = area
+            rows.append(Row("作答區", lambda b, lo, hi: [(0, cw, self.area_html(akind, hi - lo, unit, cols))], text=["\n"] * n, unit=unit, what="作答區"))
+        if meta:
+            rows.append(Row("", lambda b, lo, hi: [(0, cw, meta)], what="審查資料"))
+        return rows or [Row("題幹", lambda b, lo, hi: [(0, cw, "")])]
+
+    def option_rows(self, q: dict, kind: str, cw: float) -> list[Row]:
+        opts = q.get("options") if isinstance(q.get("options"), (list, str)) else []
+        left = q["left"] if kind == "match" and isinstance(q.get("left"), list) else []
+        if not opts and not left:
+            return []
+        cols, room, imgs = self.option_plan(q, opts, left, 0.0)
+        cell = lambda h: f'<div class="ocell">{h}</div>'  # noqa: E731
+        tag = 2.1 * self.p["size"]
+
+        def split(x: float, w: float, h: str) -> list[tuple]:
+            """PyMuPDF 會把代號排在圖的底邊：代號和圖各放一格，才會像瀏覽器那樣對齊圖的上緣。"""
+            lab, img, rest = h.partition("<img")
+            return [(x, tag, lab.strip()), (x + tag, w - tag, img + rest)] if img and self.d == "mupdf" else [(x, w, cell(h))]
+        if left:
+            def pair(b, k):
+                a = f'<div class="mleft">{BLANK_PAREN}({k + 1})&nbsp;{self.t.rich(left[k])}</div>' if k < len(left) else ""
+                return [(0, cw / 2 - 8, a)] + (split(cw / 2, cw / 2, self.option_cells(b, q, opts, cols, room, imgs, [k])[0][0]) if k < len(opts) else [(cw / 2, cw / 2, "")])
+            return [Row("選項", lambda b, lo, hi, k=k: pair(b, k), what="配合題的一列") for k in range(max(len(left), len(opts)))]
+        return [Row("選項", lambda b, lo, hi, k=k: [c for i, (h, _) in enumerate(self.option_cells(b, q, opts, cols, room, imgs, range(k, min(k + cols, len(opts))))) for c in split(i * cw / cols, cw / cols - 6, h)],
+                    what="一列選項") for k in range(0, len(opts), cols)]
+
+    # 拆開與重組
+    def framed(self, b: Block, frame: dict, body: str, first: bool, last: bool) -> str:
+        """拆出來的一段套上原本的外框：第一段才有題號，材料框的上下邊只畫在頭尾。"""
+        if frame["cls"] == "stim":
+            pos = ("first " if first and frame["first"] else "") + ("last" if last and frame["last"] else "")
+            return f'<div class="blk stim {pos.strip()}" data-b="{b.idx}">{body}</div>'
+        no = frame["no"] if first else ""
+        if frame["cls"] == "wr":
+            return f'<div class="blk item wr" data-b="{b.idx}">' + (f'<p class="wno">{no}</p>' if no else "") + body + "</div>"
+        return (f'<div class="blk {frame["cls"]}" data-b="{b.idx}"><table class="q"><tr><td class="no" style="width:{_fmt(frame["no_w"])}pt">{no}</td>'
+                f'<td class="qb">{body}</td></tr></table></div>')
+
+    @staticmethod
+    def cells_html(cells: list[tuple]) -> str:
+        if len(cells) == 1:
+            return cells[0][2]
+        ends = [c[0] for c in cells[1:]] + [cells[-1][0] + cells[-1][1]]
+        return '<table class="cells"><tr>' + "".join(f'<td style="width:{_fmt(e - x)}pt">{h}</td>' for (x, _w, h), e in zip(cells, ends)) + "</tr></table>"
+
+    def make_grid(self, b: Block, rows: list[Row], frame: dict | None = None, first: bool = True, lo: int = 0, hi: int | None = None) -> None:
+        """PyMuPDF 路線：每一格自己算位置與寬度，分開量、分開畫。它的表格不照指定的欄寬，圖一多就會把整題擠出版心。"""
+        frame = frame or b.frame
+        b.parts, b.figs, b.grid = [], [], []
+        x0 = frame.get("no_w", 0.0)
+        now = None
+        for r, row in enumerate(rows):
+            if row.part and row.part != now:
+                self.part(b, row.part, "", frame.get("num"), frame.get("group"))
+                now = row.part
+            cells = [(x0 + dx, w, h) for dx, w, h in row.make(b, lo, row.n if hi is None else hi)]
+            if r == 0 and first and frame.get("no"):
+                cells.insert(0, (0.0, x0, f'<div class="nocell">{frame["no"]}</div>'))
+            b.grid.append({"part": len(b.parts) - 1 if row.part else None, "cells": cells})
+
+    def take(self, src: Block, rows: list[Row], r: int, lo: int, hi: int) -> Block:
+        """原本那一塊的第 r 段、第 lo～hi 句做成一塊。同一段做過就用同一塊（量過的高度留著）。"""
+        key = (src.idx, r, lo, hi)
+        if key in self.taken:
+            return self.taken[key]
+        row = rows[r]
+        first, last = r == 0 and lo == 0, r == len(rows) - 1 and hi == row.n
+        self.cur_sec, self.t.about = src.frame.get("sec"), src.frame.get("about")
+        b = self.add(Block(src.kind, "", gap=src.gap if last else 0.0))
+        b.slice, b.what, b.frame = (src, rows, r, lo, hi), row.what, src.frame
+        if self.d == "mupdf" and src.frame.get("no_w") is not None:
+            self.make_grid(b, [row], src.frame, first, lo, hi)
+        else:
+            body = self.cells_html(row.make(b, lo, hi))
+            if row.part:
+                body = self.part(b, row.part, body, src.frame.get("num"), src.frame.get("group"))
+            b.html = self.framed(b, src.frame, body, first, last)
+        for x in b.parts:
+            x["split"] = True
+        b.est_h = self.row_height(row, lo, hi)
+        b.h = b.est_h
+        self.taken[key] = b
+        if self.twin is not None:  # PyMuPDF 那一份同時做，兩邊的編號才會一樣
+            other = self.twin.blocks[src.idx]
+            self.twin.take(other, self.twin.rows_of(other), r, lo, hi)
+        return b
+
+    def rows_of(self, b: Block) -> list[Row]:
+        if b.idx not in self.row_cache:
+            self.t.about = b.frame.get("about")
+            self.row_cache[b.idx] = b.rows()
+        return self.row_cache[b.idx]
+
+    def row_height(self, row: Row, lo: int, hi: int) -> float:
+        if row.unit:
+            return (hi - lo) * row.unit + 4
+        return self.est_text("".join(row.text[lo:hi]).strip("\n"), row.width or self.p["content_w"]) if row.text is not None else self.p["L"]
+
+    def cut(self, b: Block, room: float) -> tuple[Block, Block] | None:
+        """把一段文字（或作答線）切成兩塊，前一塊不高過 room；切不開或剩不到三行就回 None。"""
+        if b.slice is None:
+            return None
+        src, rows, r, lo, hi = b.slice
+        row = rows[r]
+        if row.text is None or hi - lo < 2 or room < 3 * (row.unit or self.p["L"]):
+            return None
+        whole = max(self.row_height(row, lo, hi), 1.0)
+        for k in range(hi - lo - 1, 0, -1):
+            if self.row_height(row, lo, lo + k) * b.h / whole > room + self.p["L"] / 2:
+                continue
+            a = self.take(src, rows, r, lo, lo + k)
+            if not a.measured:
+                a.h = self.row_height(row, lo, lo + k) * b.h / whole
+            if a.h <= room + 0.5:
+                rest = self.take(src, rows, r, lo + k, hi)
+                if not rest.measured:
+                    rest.h = max(b.h - a.h + self.p["L"], self.p["L"])
+                return a, rest
+        return None
+
+    def stem_html(self, sec: dict, q: dict, kind: str, src, last: bool = True) -> str:
+        """題幹（或拆頁時的一部分）。last：這是題幹的最後一段，選填格與作答線接在後面。"""
+        p, t = self.p, self.t
+        stem = self.cn_writing_stem(src) if p["cn_writing"] and kind == "writing" else t.rich(src)
+        if "{{answer}}" in stem and p["gsat_math"] and self.d == "browser":
+            # 選填格和它前面的字、後面的標點不拆開
+            stem = re.sub(r"((?:<[^<>]+>[^<>]{0,6}</[a-z]+>)|[^\s<>;&])\{\{answer\}\}([。，、．.,；;）)]?)",
+                          r'<span class="nw">\1{{answer}}\2</span>', stem, count=1)
+        if "{{answer}}" in stem:
+            stem = stem.replace("{{answer}}", self.slots_html(q) if p["kind"] == "gsat" else t.blank())
+        elif last and kind == "fill" and p["kind"] == "gsat" and self.mode == "questions" and not p["english"] and "{{answer}}" not in str(q.get("stem") or ""):
+            stem += "　" + self.slots_html(q)  # 英文混合題的填充、簡答寫在答題卷，不印劃記格
+        # 答案線：學測英文混合題的簡答題（題末寫「簡答題」或 answer_line: true）在題目下印一條作答線
+        return stem + '<div class="aline"></div>' * bool(last and self.answer_line(sec, q, kind))
+
+    def figure_html(self, b: Block, q: dict, cw: float, below: bool = False) -> tuple[str, float, float, float, str]:
+        """題目的圖連同圖說 → (HTML, 寬, 高, 圖說高, 位置)；沒有圖時 HTML 是空字串。below：不管寫什麼都放題幹下面。"""
+        fig, num = q.get("figure"), q.get("num")
+        info = self.images.get(fig, f"第 {num} 題") if fig else None
+        position = (fig or {}).get("position", "below") if isinstance(fig, dict) and not below else "below"
+        if not info:
+            return "", 0.0, 0.0, 0.0, position
+        raw = fig.get("width_pt") if isinstance(fig, dict) else None
+        want = number(raw)
+        if raw is not None and want is None:
+            self.fail(f"第 {num} 題的 figure.width_pt 要寫數字（pt），現在是 {raw!r}；先用預設寬度排")
+        w, h = fit_image(info, cw * (0.42 if position == "right" else 0.62), want, 300)
+        if want is None and position != "right":
+            w, h = self.readable(info, (w, h), cw)
+        cap, cap_h = self.caption(fig, info, q.get("visual"), w)
+        return self.img(b, info, w, h, num) + cap, w, h, cap_h, position
+
+    def sub_html(self, label: str, text: str, wr: bool, cont: bool = False) -> str:
+        return f'<p class="sub{" wr" if wr else ""}{" cont" if cont else ""}">{esc(label)}{self.t.rich(text)}</p>'
+
+    def option_cells(self, b: Block, q: dict, opts: list, cols: int, room: float, imgs: list, only=None) -> list[tuple[str, float]]:
+        """每個選項的（HTML, 估計高度）；only 只做其中幾個（圖要登記在實際放它的那一塊）。"""
+        labels, num, out = self.labels(len(opts)), q.get("num"), []
+        for i in only if only is not None else range(len(opts)):
+            lab, o, im = labels[i], opts[i], imgs[i] if i < len(imgs) else None
+            if im:
+                w, h = self.option_size(im, cols, len(opts), room)
+                out.append((f'{esc(lab)} {self.img(b, im, w, h, num, "ofig")}', h + 4))
+            elif q.get("options_are_images") and (isinstance(o, dict) or OPTION_IMAGE.search(str(o or ""))):
+                self.fail(f"第 {num} 題選項 {lab} 的圖沒有排進去：{o.get('path') if isinstance(o, dict) else o}")
+                out.append((f"{esc(lab)}&nbsp;（缺圖）", self.p["L"]))
+            else:
+                out.append((f"{esc(lab)}&nbsp;{self.t.rich(o)}", self.est_text(o, self.p["content_w"] / cols - self.p["size"] * 2.2)))
+        return out
+
+    def option_plan(self, q: dict, opts: list, left: list, used: float) -> tuple[int, float, list]:
+        """選項排幾欄、還剩多少高度、選項圖。"""
+        room = (0.79 if self.p["stage"] == "國小" else 0.83) * self.p["body_h"] - used  # 留給卷頭與大題標題，不要為了一題空掉一頁
+        imgs = [self.images.get(o, f"第 {q.get('num')} 題選項") if is_image_option(o) else None for o in opts] if q.get("options_are_images") else []
+        return 2 if left else self.option_cols(self.labels(len(opts)), opts, imgs, q, room), room, imgs
 
     def option_table(self, b: Block, q: dict, opts: list, left: list, used: float = 0.0) -> tuple[str, float]:
         """選項（配合題連同左欄）的表格與估計高度，題本、審查版、答案卷共用；used 是同一塊前面的題幹已經占掉的高度。"""
-        room = 0.75 * self.p["body_h"] - used  # 留一點給卷頭與大題標題，不要為了一題空掉一頁
-        p, t, num, cw = self.p, self.t, q.get("num"), self.p["content_w"]
-        labels = self.labels(len(opts))
-        imgs = []
-        if q.get("options_are_images"):
-            imgs = [self.images.get(o, f"第 {num} 題選項") if is_image_option(o) else None for o in opts]
-        cols = 2 if left else self.option_cols(labels, opts, imgs, q, room)
-        width = 100 / cols
-        cells, row_h = [], []
-        for i, (lab, o) in enumerate(zip(labels, opts)):
-            im = imgs[i] if imgs and i < len(imgs) else None
-            if im:
-                w, h = self.option_size(im, cols, len(opts), room)
-                cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)} {self.img(b, im, w, h, num, "ofig")}</td>')
-                row_h.append(h + 4)
-            elif q.get("options_are_images") and (isinstance(o, dict) or OPTION_IMAGE.search(str(o or ""))):
-                path = o.get("path") if isinstance(o, dict) else o
-                self.fail(f"第 {num} 題選項 {lab} 的圖沒有排進去：{path}")
-                cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)}&nbsp;（缺圖）</td>')
-                row_h.append(p["L"])
-            else:
-                cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)}&nbsp;{t.rich(o)}</td>')
-                row_h.append(self.est_text(o, cw / cols - p["size"] * 2.2))
+        cols, room, imgs = self.option_plan(q, opts, left, used)
+        made = self.option_cells(b, q, opts, cols, room, imgs)
+        width, row_h = 100 / cols, [h for _, h in made]
         if left:
-            opt_html, oh = self.match_rows(left, [re.sub(r"^<td[^>]*>|</td>$", "", c) for c in cells], row_h)
+            opt_html, oh = self.match_rows(left, [c for c, _ in made], row_h)
         else:
+            cells = [f'<td class="oc" style="width:{_fmt(width)}%">{c}</td>' for c, _ in made]
             rows = ["<tr>" + "".join(cells[i:i + cols]) + "</tr>" for i in range(0, len(cells), cols)]
             opt_html = f'<table class="opt c{cols}">{"".join(rows)}</table>'
             oh = sum(max(row_h[i:i + cols]) + 2 for i in range(0, len(row_h), cols)) + 3
         return opt_html, oh
 
-    def meta_blocks(self, meta_html: str, num, group) -> list[tuple[str, float]]:
-        """審查版的灰框太長時分成幾份（HTML, 高度），每份不到大半頁。"""
-        width = self.p["content_w"] - 10
-        height = lambda h: self.est_text(re.sub(r"<[^>]+>", "", h), width, 9.0, 1.45) + 2  # noqa: E731
+    def meta_blocks(self, q: dict, kind: str) -> list[tuple[str, float]]:
+        """審查版的灰框太長時分成幾份（HTML, 高度），每份不到大半頁；一項本身就很長時從句子之間拆。"""
+        most = 0.6 * self.p["body_h"]
+        height = lambda x: self.est_text(x, self.p["content_w"] - 10, 9.0, 1.45) + 2  # noqa: E731
+        lines: list[tuple[str, float]] = []
+        for k, v, rich in self.meta_rows(q, kind):
+            for i, line in enumerate(v.split("\n") if "\\begin" not in v else [v]):
+                parts = [line]
+                if height(line) > most:
+                    parts = [""]
+                    for s in sentences(line):
+                        if parts[-1] and height(parts[-1] + s) > most:
+                            parts.append("")
+                        parts[-1] += s
+                for j, x in enumerate(parts):
+                    head = f"<b>{esc(k)}</b>：" if i == j == 0 else ""
+                    lines.append((head + (self.t.rich(x) if rich else esc(x)), height(x)))
         out: list[tuple[str, float]] = []
-        for line in re.sub(r'^<div class="meta">|</div>$', "", meta_html).split("<br>"):
-            h = height(line)
-            if out and out[-1][1] + h < 0.6 * self.p["body_h"]:
+        for line, h in lines:
+            if out and out[-1][1] + h < most:
                 out[-1] = (out[-1][0] + "<br>" + line, out[-1][1] + h)
             else:
                 out.append((line, h))
@@ -21022,14 +23023,15 @@ class Builder:
         return (self.p["english"] and kind == "fill" and str(sec.get("type")) == "mixed"
                 and "簡答" in str(q.get("stem") or ""))
 
-    def review_meta(self, q: dict, kind: str) -> tuple[str, float]:
+    def meta_rows(self, q: dict, kind: str) -> list[tuple[str, str, bool]]:
+        """審查版灰框的每一項：（名稱, 內容, 內容要不要排數學式）。"""
         rows = []
 
         def add(k, v, rich: bool = False):
             if v not in (None, "", [], {}):
                 if isinstance(v, (list, tuple)):
                     v = "\n".join(str(x) for x in v) if rich else "、".join(str(x) for x in v)
-                rows.append(f"<b>{esc(k)}</b>：{self.t.rich(v) if rich else esc(v)}")
+                rows.append((str(k), str(v), rich))
         numbered = self.labels(1) == ["(1)"]
         add("答案", self.answer_text(kind, q["answer"]) if numbered and kind in ("choice", "multi") and q.get("answer") not in (None, "", []) else q.get("answer"))
         add("難度", q.get("difficulty"))
@@ -21057,6 +23059,10 @@ class Builder:
             add(f"{part.get('label', '')} 答案", f"{part.get('answer', '')}　{part.get('solution', '')}".strip(), True)
         if q.get("rubric"):
             add("評分規準", "\n".join(q["rubric"]), True)
+        return rows
+
+    def review_meta(self, q: dict, kind: str) -> tuple[str, float]:
+        rows = [f"<b>{esc(k)}</b>：{self.t.rich(v) if rich else esc(v)}" for k, v, rich in self.meta_rows(q, kind)]
         if not rows:
             return "", 0.0
         html_ = '<div class="meta">' + "<br>".join(rows) + "</div>"
@@ -21064,15 +23070,26 @@ class Builder:
         return html_, self.est_text(plain, self.p["content_w"] - 10, 9.0, 1.45) + len(rows) * 2 + 10
 
     # 答案卷
+    def key_text(self, sec: dict, q: dict) -> str:
+        """答案一覽的一格。填充的答案和詳解用同一套排法（20t m 的 t 是斜體）；選項代號、○×照印。"""
+        kind = qtype(sec, q)
+        text = self.answer_text(kind, q["answer"])
+        if kind != "fill" and not re.search(r"[\\{$^_]", text):
+            return esc(text)
+        self.t.about = self.hints(q)
+        try:
+            return self.t.rich(text)
+        finally:
+            self.t.about = None
+
     def answer_units(self) -> None:
         p = self.p
-        keys = [(si, q.get("num"), self.answer_text(qtype(s, q), q["answer"])) for si, s in enumerate(self.paper.get("sections") or [])
+        keys = [(si, q.get("num"), self.key_text(s, q)) for si, s in enumerate(self.paper.get("sections") or [])
                 for q in s.get("questions") or []
                 if qtype(s, q) in ("choice", "multi", "fill", "truefalse", "match") and q.get("answer") not in (None, "", [])]
         if keys:
             per = 10
             rows = []
-            show = lambda a: self.t.rich(a) if re.search(r"[\\{$^_]", a) else esc(a)  # noqa: E731
             nums = [n for _, n, _ in keys]
             # 每個大題的題號都從 1 開始時分開列，標出是哪一大題，才不會有兩個第 1 題
             parts = [[k for k in keys if k[0] == si] for si in sorted({k[0] for k in keys})] if len(set(map(str, nums))) < len(nums) else [keys]
@@ -21082,10 +23099,10 @@ class Builder:
                 for i in range(0, len(part), per):
                     chunk = part[i:i + per]
                     rows.append("<tr><th>題號</th>" + "".join(f"<td>{esc(n)}</td>" for _, n, _ in chunk) + "</tr>")
-                    rows.append("<tr><th>答案</th>" + "".join(f'<td class="ans">{show(a)}</td>' for *_, a in chunk) + "</tr>")
+                    rows.append("<tr><th>答案</th>" + "".join(f'<td class="ans">{a}</td>' for *_, a in chunk) + "</tr>")
             b = self.add(Block("key", ""))
             b.html = f'<div class="blk" data-b="{b.idx}"><div class="heading">答案一覽</div><table class="key">{"".join(rows)}</table></div>'
-            b.est_h = p["head"] * 1.5 + len(rows) * (p["size"] * 1.5 + 4) + 4
+            b.est_h = p["head"] * 1.5 + len(rows) * (p["size"] * 1.5 + 4) + 4 + sum('class="frac"' in r for r in rows) * p["size"]      # 有直式分數的那一列比較高
             self.units.append(Unit([b]))
         every = [str(q.get("num")) for s in self.paper.get("sections") or [] for q in s.get("questions") or []]
         for si, s in enumerate(self.paper.get("sections") or []):
@@ -21163,6 +23180,10 @@ class Builder:
                       f'<td class="qb">{inner}</td></tr></table></div>')
             b.est_h = height(chunk) + 4
             b.est_parts.append((0, 0, p["body_w"], b.est_h))
+            b.frame = {"cls": "sol", "no": f"{esc(num)}." if k == 0 else "", "no_w": p["num_w"], "num": num, "group": q.get("group"), "sec": self.cur_sec}
+            b.rows = lambda chunk=chunk: [self.solution_row(h, x) for h, x in chunk]
+            if self.d == "mupdf":
+                self.make_grid(b, [Row("題幹", lambda _b, lo, hi, inner="<br>".join(h for h, _ in chunk): [(0, p["content_w"], inner)])])
             blocks.append(b)
         opts = q.get("options") if isinstance(q.get("options"), list) else []
         if q.get("options_are_images") and any(is_image_option(o) for o in opts):  # 選項是圖：答案卷也印圖，不然只看得到一個代號
@@ -21172,15 +23193,37 @@ class Builder:
                       f'<td class="qb">{self.part(b, "選項", html_, num, q.get("group"))}</td></tr></table></div>')
             b.est_h = h + 4
             b.est_parts.append((p["num_w"], 0, p["body_w"], b.est_h))
+            b.frame = {"cls": "sol", "no": "", "no_w": p["num_w"], "num": num, "group": q.get("group"), "sec": self.cur_sec}
+            b.rows = lambda: self.option_rows(q, kind, p["content_w"])
+            if self.d == "mupdf":
+                self.make_grid(b, self.option_rows(q, kind, p["content_w"]))
             blocks[0].gap = 3.0
             blocks.insert(1, b)
         return blocks
+
+    def solution_row(self, html_: str, text: str) -> Row:
+        """答案卷的一行（答案、詳解、一份樣卷）：整行放得下照原樣，放不下從句子之間接到下一頁。"""
+        sample = html_.startswith('<div class="sample">')
+        head, _, body = text.partition("\n") if sample else ("", "", text)
+        cut = sentences(body) or [""]
+
+        def make(_b, lo, hi):
+            if (lo, hi) == (0, len(cut)):
+                return [(0, self.p["content_w"], html_)]
+            inner = self.t.rich("".join(cut[lo:hi]).strip("\n"))
+            name = f"<b>{esc(head)}{'（續）' if lo else ''}</b><br>"
+            return [(0, self.p["content_w"], f'<div class="sample">{name}{inner}</div>' if sample else inner)]
+        return Row("題幹", make, text=cut, width=self.p["content_w"], what="詳解")
 
     def guard(self, q: dict, make) -> list[Block]:
         """排一題；欄位寫錯排不出來時講清楚是第幾題，其他題照樣排完，不讓整份卷只剩一串程式錯誤。"""
         n = len(self.blocks)
         try:
-            return make()
+            self.t.about = self.hints(q)
+            blocks = make()
+            for b in blocks:
+                b.frame["about"] = self.t.about  # 比一頁長、之後再拆開的時候還用得到
+            return blocks
         except Exception as exc:  # noqa: BLE001
             msg = f"第 {q.get('num')} 題排不出來"
             self.fail(f"{msg}：{type(exc).__name__}: {exc}（檢查這一題的欄位格式）")
@@ -21190,6 +23233,13 @@ class Builder:
             b.est_h = self.p["L"]
             b.est_parts.append((0, 0, self.p["body_w"], b.est_h))
             return [b]
+        finally:
+            self.t.about = None
+
+    def hints(self, q: dict) -> Hints | None:
+        if id(q) not in self.studied:
+            self.studied[id(q)] = self.t.study(question_texts(q, self.groups.get(q.get("group"))))
+        return self.studied[id(q)]
 
     def credits_unit(self) -> None:
         """外來圖片的出處（figure.credit、license）印在答案卷最後；題本不印照片出處（見 originality-and-sourcing.md〈出處標示〉）。"""
@@ -21323,13 +23373,29 @@ def qr_uri(url) -> str | None:
     if not url or not allowed_url(url):
         return None
     try:
-        import io
         import qrcode  # python-tools-python 有
     except ImportError:
         return None
     buf = io.BytesIO()
     qrcode.make(url).save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+# 大括號的形狀：上下兩勾和中間的尖用 em 定大小，直的部分隨高度伸縮，幾列、列裡有沒有分數都剛好包住
+def _brace_shape() -> str:
+    outer = [(100, 0), (78, .03), (58, .12), (47, .28), (44, .5)]
+    nose = [(44, .5), (40, .24), (26, .09), (0, 0)]
+    inner = [(100, .05), (82, .09), (68, .17), (60, .3), (58, .5)]
+    tip = [(58, .5), (53, .2), (38, .06), (22, 0)]
+    top = lambda y: f"{y:g}em"                              # noqa: E731
+    mid = lambda y, s: f"calc(50% {s} {y:g}em)"             # noqa: E731
+    low = lambda y: f"calc(100% - {y:g}em)"                 # noqa: E731
+    pts = [(x, top(y)) for x, y in outer] + [(x, mid(y, "-")) for x, y in nose] + [(x, mid(y, "+")) for x, y in nose[::-1]] + [(x, low(y)) for x, y in outer[::-1]]
+    pts += [(x, low(y)) for x, y in inner] + [(x, mid(y, "+")) for x, y in tip] + [(x, mid(y, "-")) for x, y in tip[::-1]] + [(x, top(y)) for x, y in inner[::-1]]
+    return "polygon(" + ",".join(f"{x}% {y}" for x, y in pts) + ")"
+
+
+BRACE_SHAPE = _brace_shape()
 
 
 # ───────────── 樣式 ─────────────
@@ -21362,7 +23428,7 @@ table{{border-spacing:0;border-collapse:collapse}}
 .q{{width:100%}} .q td{{padding:0;vertical-align:{va}}} .q td.no{{width:{_fmt(p['num_w'])}pt;white-space:nowrap}}
 .paren{{letter-spacing:0}}
 .opt{{width:100%;margin-top:2pt}} .opt td.oc{{vertical-align:{va};padding:0 6pt 2pt 2.1em;text-indent:-2.1em}}
-.ofig{{vertical-align:top}}
+.ofig{'' if dialect == 'browser' else ',.fig'}{{vertical-align:top}}
 .sub{{padding-left:1.6em;text-indent:-1.6em;margin-top:2pt}}
 .heading{{font-weight:bold;font-size:{_fmt(p['head'])}pt;line-height:1.45}}
 .dirbox{{border:0.6pt solid #000;padding:3pt 6pt;line-height:1.4;font-family:{fam['kai']}}}
@@ -21392,7 +23458,7 @@ table.grid{{margin-top:4pt}} table.grid td{{border:0.4pt solid #999;padding:0}}
 .hd-score{{width:76pt;text-align:right}} .hd-qr{{width:62pt;text-align:right}}
 .score-box{{width:68pt;height:56pt;border:1pt solid #000;margin-left:auto}} .score-box .sl{{font-size:{'12pt;width:36pt' if p['stage'] == '國小' else '9pt;width:30pt'};padding:1pt 3pt;border-bottom:0.5pt solid #000}}
 .formula .fbox{{border:0.75pt solid #000;padding:6pt 10pt;margin-top:4pt}} .fm{{line-height:2}}
-.slot{{font-size:8pt;border:0.6pt solid #000;padding:0 2pt;margin:0 1pt}} .sp.zh{{font-family:{fam['kai']};text-indent:2em}} .wno{{font-family:{fam['ming']};font-size:{_fmt(size * 1.08)}pt;margin-bottom:2pt}} .wmat{{font-family:{fam['kai']};padding-left:2em;margin:2pt 0 6pt 0}} .wmat .wp{{margin-bottom:4pt}} .wask{{font-family:{fam['ming']};margin:2pt 0}} .sub.wr{{padding-left:6em;text-indent:-6em;margin-top:3pt}} .aline{{border-bottom:0.6pt solid #000;height:{_fmt(p['L'])}pt;width:62%;margin-top:2pt}} .nw{{white-space:nowrap}} .cap{{text-align:center;text-indent:0;line-height:1.35;font-size:{_fmt(max(size - 1, 9))}pt;margin-top:2pt}} .mt{{width:100%;margin-top:2pt}} .mt td{{vertical-align:{va};padding:0 8pt 3pt 0;width:50%}} .mt .ml{{padding-left:5.6em;text-indent:-5.6em}} .mt .mo{{padding-left:2.1em;text-indent:-2.1em}} .key .ks{{text-align:left;font-weight:bold}} .credits{{line-height:1.4;font-size:{_fmt(max(size - 2, 9))}pt}}
+.slot{{font-size:8pt;border:0.6pt solid #000;padding:0 2pt;margin:0 1pt}} .sp.zh{{font-family:{fam['kai']};text-indent:2em}} .wno{{font-family:{fam['ming']};font-size:{_fmt(size * 1.08)}pt;margin-bottom:2pt}} .wmat{{font-family:{fam['kai']};padding-left:2em;margin:2pt 0 6pt 0}} .wmat .wp{{margin-bottom:4pt}} .wask{{font-family:{fam['ming']};margin:2pt 0}} .sub.wr{{padding-left:6em;text-indent:-6em;margin-top:3pt}} .aline{{border-bottom:0.6pt solid #000;height:{_fmt(p['L'])}pt;width:62%;margin-top:2pt}} .nw{{white-space:nowrap}} .cap{{text-align:center;text-indent:0;line-height:1.35;font-size:{_fmt(max(size - 1, 9))}pt;margin-top:2pt}} .mt{{width:100%;margin-top:2pt}} .mt td{{vertical-align:{va};padding:0 8pt 3pt 0;width:50%}} .mt .ml{{padding-left:5.6em;text-indent:-5.6em}} .mt .mo{{padding-left:2.1em;text-indent:-2.1em}} .key .ks{{text-align:left;font-weight:bold}} .cells{{width:100%;table-layout:fixed}} .cells td{{padding:0;vertical-align:{va}}} .ocell{{padding:0 6pt 2pt 2.1em;text-indent:-2.1em}} .mleft{{padding:0 0 3pt 5.6em;text-indent:-5.6em}} .nocell{{white-space:nowrap}} .sp.cont,.sub.cont{{text-indent:0}} .credits{{line-height:1.4;font-size:{_fmt(max(size - 2, 9))}pt}}
 """
     if dialect == "browser":
         css += f"""
@@ -21407,10 +23473,10 @@ table.grid{{margin-top:4pt}} table.grid td{{border:0.4pt solid #999;padding:0}}
 .frac *,.rad,.rad *,.vec,.vec *{{text-indent:0}}
 .frac>.fn{{display:block;border-bottom:0.06em solid #000;padding:0 0.15em}} .frac>.fd{{display:block;padding:0 0.15em}}
 .rad{{white-space:nowrap}} .rad>.rc{{border-top:0.06em solid #000;padding:0 0.08em}} .rad>.ri{{font-size:0.6em;margin-right:-0.35em}} .rad.tall{{display:inline-flex;align-items:stretch;vertical-align:middle}} .rad.tall>.rs{{position:relative;width:0.62em;visibility:hidden}} .rad.tall>.rs::before{{content:"";position:absolute;visibility:visible;left:0;right:0;top:0;bottom:0;border-left:0.62em solid #000;clip-path:polygon(0 calc(100% - 0.72em),30% calc(100% - 0.86em),52% calc(100% - 0.3em),90% 0,100% 0,100% 0.06em,95% 0.06em,58% 100%,46% 100%,22% calc(100% - 0.72em),4% calc(100% - 0.64em))}} .rad.tall>.rc{{display:block;padding:0.16em 0.12em 0 0.08em}} .rad.tall>.ri{{align-self:center;margin:0 -0.5em 0 0;line-height:1;position:relative;top:-0.2em}}
-.seg{{text-decoration:overline}} .mat{{display:inline-table;vertical-align:middle;margin:0 0.15em;padding:0 0.3em;border:0 solid #000;border-collapse:separate;border-spacing:0;text-indent:0}} .mr{{display:table-row}} .mc{{display:table-cell;padding:0.05em 0.3em}} .mat.cases{{margin-left:0;padding-left:0.1em}} .lb{{display:inline-block;vertical-align:middle;line-height:1;text-indent:0;font-style:normal;margin-left:0.1em}} .r2{{transform:scaleY(2.4)}} .r3{{transform:scaleY(4.3)}} .r4{{transform:scaleY(6.2)}} .r5{{transform:scaleY(8.2)}} .r6{{transform:scaleY(10.1)}} .mat.paren{{border-width:0 0.9pt;border-radius:0.8em}} .mat.bars{{border-width:0 0.9pt}} .mat.brack{{position:relative}} .mat.brack::before,.mat.brack::after{{content:"";position:absolute;top:0;bottom:0;width:0.32em;border:0.9pt solid #000}} .mat.brack::before{{left:0;border-right:0}} .mat.brack::after{{right:0;border-left:0}} .mexp{{display:inline-flex;align-items:flex-start;vertical-align:middle;white-space:nowrap}} .mexp>sup{{line-height:1;vertical-align:baseline}} .mexp>sub{{align-self:flex-end;line-height:1;vertical-align:baseline}} .arc{{position:relative;display:inline-block;padding-top:0.25em}} .arc::before{{content:"⌢";position:absolute;left:0;right:0;top:-0.4em;text-align:center;font-size:0.8em;font-style:normal}}
-.vec{{position:relative;display:inline-block;padding-top:0.25em}} .vec::before{{content:"→";position:absolute;left:0;right:0;top:-0.32em;text-align:center;font-size:0.7em;font-style:normal}}
+.seg{{text-decoration:overline}} .mat{{display:inline-table;vertical-align:middle;margin:0 0.15em;padding:0 0.3em;border:0 solid #000;border-collapse:separate;border-spacing:0;text-indent:0}} .mr{{display:table-row}} .mc{{display:table-cell;padding:0.05em 0.3em}} .lb{{display:none}} .mat.cases{{position:relative;margin-left:0.1em;padding-left:0.62em}} .mat.brace{{position:relative;padding:0 0.7em}} .mat.cases::before,.mat.brace::before,.mat.brace::after{{content:"";position:absolute;left:0;top:0.12em;bottom:0.12em;border-left:0.5em solid #000;clip-path:{BRACE_SHAPE}}} .mat.brace::after{{left:auto;right:0;transform:scaleX(-1)}} .mat.paren{{border-width:0 0.9pt;border-radius:0.8em}} .mat.bars{{border-width:0 0.9pt}} .mat.dbl{{border-width:0 2.4pt;border-style:double}} .mat.binom{{line-height:1.2;padding:0 0.12em}} .binom .mc{{padding:0 0.15em;text-align:center}} .mc.vr{{border-left:0.6pt solid #000}} .mr.hr>.mc{{border-top:0.6pt solid #000}} .mr.hb>.mc{{border-bottom:0.6pt solid #000}} .mat.brack{{position:relative}} .mat.brack::before,.mat.brack::after{{content:"";position:absolute;top:0;bottom:0;width:0.32em;border:0.9pt solid #000}} .mat.brack::before{{left:0;border-right:0}} .mat.brack::after{{right:0;border-left:0}} .mexp{{display:inline-flex;align-items:flex-start;vertical-align:middle;white-space:nowrap}} .mexp>sup{{line-height:1;vertical-align:baseline}} .mexp>sub{{align-self:flex-end;line-height:1;vertical-align:baseline}} .arc{{position:relative;display:inline-block;padding-top:0.25em}} .arc::before{{content:"⌢";position:absolute;left:0;right:0;top:-0.4em;text-align:center;font-size:0.8em;font-style:normal}}
+.vec{{position:relative;display:inline-block;padding-top:0.25em}} .vec::before{{content:"→";position:absolute;left:0;right:0;top:-0.32em;text-align:center;font-size:0.7em;font-style:normal}} .acc{{position:relative;display:inline-block;padding-top:0.25em;text-indent:0}} .acc::before{{position:absolute;left:0;right:0;top:0.12em;text-align:center;font-size:0.95em;line-height:1;font-style:normal}} .acc.hat::before{{content:"ˆ"}} .acc.tilde::before{{content:"˜"}} .acc.dot::before{{content:"˙"}} .acc.ddot::before{{content:"¨"}} .acc.lr::before{{content:"↔";font-size:0.7em;top:-0.1em}} .acc.la::before{{content:"←";font-size:0.7em;top:-0.1em}} .stk{{display:inline-block;text-align:center;text-indent:0;line-height:1.15;white-space:nowrap;margin:0 0.1em}} .so{{display:block;font-size:0.65em}} .su{{display:block;font-size:0.65em}} .sb{{display:inline-block}} .stk.low{{display:inline-flex;flex-direction:column;align-items:center;vertical-align:baseline}} .stk.arw{{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle}} .arw>.sb{{line-height:0.9}} .arw>.so,.arw>.su{{padding:0 0.6em;border:0 solid #000}} .arw>.so{{border-bottom-width:0}} .ub>.sb::after{{content:"";display:block;height:0.26em;margin:0.08em 0 0.06em;border:0.06em solid #000;border-top:0;border-radius:0 0 0.25em 0.25em}} .ob>.sb::before{{content:"";display:block;height:0.26em;margin:0.06em 0 0.08em;border:0.06em solid #000;border-bottom:0;border-radius:0.25em 0.25em 0 0}} .bxd{{display:inline-block;border:0.7pt solid #000;padding:0 0.25em;line-height:1.35;text-indent:0}}
 .abs{{padding:0 0.06em}} .gapno{{display:inline-block;min-width:3.2em;text-align:center;text-indent:0;line-height:1.2;border-bottom:0.6pt solid #000;margin:0 0.15em}}
-sup,sub{{font-size:0.7em;line-height:0}}
+sup,sub{{font-size:0.7em;line-height:0;white-space:nowrap}}
 .slots{{white-space:nowrap}}
 @media screen{{html{{background:#e8e8e8}} .sheet{{margin:12px auto;box-shadow:0 1px 4px rgba(0,0,0,.25)}} .measure{{background:#fff;margin:12px}}}}
 """
@@ -21491,8 +23557,114 @@ class Chrome:
         self.page.pdf(path=str(path), prefer_css_page_size=True, print_background=True)
 
 
+class ChromePipe:
+    """沒有 Playwright、有本機 Chrome 時：整份卷只開一次 Chrome，量高度、驗證、印 PDF 都在同一個視窗做；介面和 Chrome 一樣。
+    走 DevTools 的管線（--remote-debugging-pipe），不開網路埠，別的程式連不進來；頁面設成離線。Windows 不支援，改用 ChromeCLI。"""
+    # Chrome 固定從 3 號讀指令、從 4 號寫回應；用一小段 Python 接好再換成 Chrome
+    WIRE = "import os,sys;a,b=int(sys.argv[1]),int(sys.argv[2]);os.dup2(a,3);os.dup2(b,4);os.execv(sys.argv[3],sys.argv[3:])"
+    READY = ("Promise.all([document.fonts.ready,document.readyState==='complete'?0:new Promise(r=>addEventListener('load',r)),"
+             "...[...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r}))]).then(()=>1)")
+
+    def __init__(self, exe: str, timeout: float = 120.0):
+        self.exe, self.timeout, self.count, self.buffer = exe, timeout, 0, b""
+        self.proc = self.tmp = None
+        self.fds: list[int] = []
+
+    def __enter__(self):
+        if os.name == "nt":
+            raise RuntimeError("Windows 的 Chrome 不能用管線控制")
+        import fcntl
+        self.tmp = TemporaryDirectory(prefix="mock-exam-chrome-", ignore_cleanup_errors=True)
+        try:
+            low = [*os.pipe(), *os.pipe()]                                   # 我們寫 → Chrome 讀；Chrome 寫 → 我們讀
+            r_in, w_in, r_out, w_out = (fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 10) for fd in low)   # 避開 3、4 號
+            for fd in low:
+                os.close(fd)
+            self.fds = [w_in, r_out]
+            with open(Path(self.tmp.name) / "chrome.log", "wb") as log:
+                self.proc = subprocess.Popen(
+                    [sys.executable, "-I", "-S", "-c", self.WIRE, str(r_in), str(w_out), self.exe, "--headless=new", "--remote-debugging-pipe", "--disable-gpu", "--no-first-run",
+                     "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-extensions",
+                     f"--user-data-dir={Path(self.tmp.name) / 'profile'}", "about:blank"], pass_fds=(r_in, w_out), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            os.close(r_in)
+            os.close(w_out)
+            self.session = None
+            target = self.call("Target.createTarget", url="about:blank")["targetId"]
+            self.session = self.call("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+            self.call("Page.enable")
+            self.call("Network.enable")
+            self.call("Network.emulateNetworkConditions", offline=True, latency=0, downloadThroughput=0, uploadThroughput=0)
+            self.frame = self.call("Page.getFrameTree")["frameTree"]["frame"]["id"]
+        except Exception:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *exc):
+        if self.proc is not None:
+            with contextlib.suppress(Exception):
+                self.session, self.timeout = None, 5.0
+                self.call("Browser.close")
+            with contextlib.suppress(Exception):
+                self.proc.wait(5)
+            if self.proc.poll() is None:
+                self.proc.kill()
+                self.proc.wait()
+            self.proc = None
+        for fd in self.fds:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+        self.fds = []
+        if self.tmp is not None:
+            self.tmp.cleanup()
+            self.tmp = None
+
+    def call(self, method: str, **params) -> dict:
+        self.count += 1
+        msg = {"id": self.count, "method": method, "params": params, **({"sessionId": self.session} if self.session else {})}
+        data = json.dumps(msg).encode("utf-8") + b"\0"
+        end = time.monotonic() + self.timeout
+        while data:
+            data = data[os.write(self.fds[0], data):]
+        while True:
+            head, zero, rest = self.buffer.partition(b"\0")
+            if zero:
+                self.buffer = rest
+                got = json.loads(head)
+                if got.get("id") == self.count:
+                    if "error" in got:
+                        raise RuntimeError(f"{method}：{got['error'].get('message')}")
+                    return got.get("result") or {}
+                continue
+            left = end - time.monotonic()
+            if left <= 0 or not select.select([self.fds[1]], [], [], left)[0]:
+                raise RuntimeError(f"Chrome 超過 {self.timeout:g} 秒沒有回應（{method}）")
+            chunk = os.read(self.fds[1], 1 << 20)
+            if not chunk:
+                raise RuntimeError(f"Chrome 自己關掉了（{method}）")
+            self.buffer += chunk
+
+    def load(self, html_text: str) -> None:
+        self.call("Page.setDocumentContent", frameId=self.frame, html=html_text)
+        self.eval(f"() => {self.READY}")
+
+    def eval(self, js: str):
+        # 和 Chrome.eval 一樣：只執行本檔寫死的量測腳本
+        got = self.call("Runtime.evaluate", expression=f"({js})()", returnByValue=True, awaitPromise=True)
+        if got.get("exceptionDetails"):
+            raise RuntimeError(f"量測腳本出錯：{str(got['exceptionDetails'].get('text'))[:120]}")
+        return (got.get("result") or {}).get("value")
+
+    def pdf(self, path: Path) -> None:
+        got = self.call("Page.printToPDF", preferCSSPageSize=True, printBackground=True, displayHeaderFooter=False)
+        data = base64.b64decode(got.get("data") or "")
+        if len(data) < 800 or not data.startswith(b"%PDF"):
+            raise RuntimeError("Chrome 沒有產生 PDF")
+        Path(path).write_bytes(data)
+
+
 class ChromeCLI:
-    """沒有 Playwright 時，用 Chrome 命令列（--dump-dom）量高度、驗證成品；介面和 Chrome 一樣。
+    """沒有 Playwright、管線也不能用時（Windows），用 Chrome 命令列（--dump-dom）量高度、驗證成品；介面和 Chrome 一樣。
     頁面仍是自己產生的靜態 HTML：CSP 只放行這一段帶隨機碼的量測腳本，題目文字裡的東西照樣不能執行，也不能連網。"""
 
     def __init__(self, exe: str):
@@ -21547,10 +23719,17 @@ def measured(session, blocks: list[Block], css: str, prof: dict, warnings: list[
         measure_dom(session, blocks, css, prof)
         return True
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
-        if not isinstance(session, ChromeCLI):
+        if isinstance(session, Chrome):
             raise
         warnings.append(f"Chrome 命令列量不到高度（{str(exc)[:120]}），改用估計值")
         return False
+
+
+def mupdf_picture(info: dict) -> tuple[bytes, list[str]]:
+    """這張圖給 PyMuPDF 用的內容，和它畫不對的寫法（SVG 才有）。"""
+    if "mupdf" not in info:
+        info["mupdf"] = mupdf_svg(info["data"]) if info["suffix"] == ".svg" else (info["data"], [])
+    return info["mupdf"]
 
 
 def mupdf_archive(fonts: dict, images: Images, pymupdf):
@@ -21562,7 +23741,7 @@ def mupdf_archive(fonts: dict, images: Images, pymupdf):
     for info in images.cache.values():
         if not info:
             continue
-        data = info["data"]
+        data = mupdf_picture(info)[0]
         if info["suffix"] in (".svg", ".webp", ".gif"):
             try:
                 with pymupdf.open(stream=data, filetype=info["suffix"][1:]) as d:
@@ -21580,16 +23759,54 @@ def _recorder(pos: dict):
     return rec
 
 
+def measure_grid(b: Block, css: str, arch, prof: dict, pymupdf) -> None:
+    """一格一格量：每一列的高度是最高的那一格；順便記下每一格要畫在哪裡。"""
+    y, b.boxes = 0.0, []
+    spans: dict[int, list[float]] = {}
+    figs: dict[int, tuple] = {}
+    for row in b.grid or []:
+        top, made = 0.0, []
+        for x, w, html_ in row["cells"]:
+            story = pymupdf.Story(html_ or "&nbsp;", user_css=css, archive=arch)
+            _, filled = story.place(pymupdf.Rect(0, 0, w, 60000))
+            pos: dict[str, tuple] = {}
+            story.element_positions(_recorder(pos), {})
+            h = float(pymupdf.Rect(filled).y1) + 1.0 if html_ else 0.0
+            made.append((x, y, w, h, html_))
+            top = max(top, h)
+            for key, r in pos.items():
+                m = re.fullmatch(rf"b{b.idx}f(\d+)", key)
+                if m:  # 它只回報圖從哪裡開始，寬高用排版時就知道的大小
+                    fw, fh = b.figs[int(m.group(1))]["size"]
+                    figs[int(m.group(1))] = (x + r[0], y + r[1], x + r[0] + fw, y + r[1] + fh)
+        b.boxes += [c for c in made if c[4]]
+        if row["part"] is not None:
+            old = spans.get(row["part"])
+            left = min([c[0] for c in made if c[4]] or [0.0])
+            spans[row["part"]] = [min(old[0], left), old[1], prof["body_w"], y + top] if old else [left, y, prof["body_w"], y + top]
+        y += top
+    b.h = y
+    b.m_parts = [tuple(spans.get(j, (0, 0, prof["body_w"], y))) for j in range(len(b.parts))]
+    b.m_figs = [figs.get(j, (0, 0, 0, 0)) for j in range(len(b.figs))]
+
+
 def measure_story(blocks: list[Block], css: str, arch, prof: dict, pymupdf) -> None:
     width = prof["body_w"]
     for b in blocks:
+        if b.grid is not None:
+            measure_grid(b, css, arch, prof, pymupdf)
+            continue
         story = pymupdf.Story(b.html, user_css=css, archive=arch)
         _, filled = story.place(pymupdf.Rect(0, 0, width, 60000))
         pos: dict[str, tuple] = {}
         story.element_positions(_recorder(pos), {})
         b.h = float(pymupdf.Rect(filled).y1) + 1.0
         b.m_parts = [pos.get(f"b{b.idx}p{j}", (0, 0, width, b.h)) for j in range(len(b.parts))]
-        b.m_figs = [pos.get(f"b{b.idx}f{j}", (0, 0, 0, 0)) for j in range(len(b.figs))]
+        b.m_figs = []
+        for j, f in enumerate(b.figs):  # 不分格的區塊（題組材料、國寫）圖都置中
+            fw, fh = f["size"]
+            top = pos.get(f"b{b.idx}f{j}", (0, 0, 0, 0))[1]
+            b.m_figs.append(((width - fw) / 2, top, (width + fw) / 2, top + fh))
 
 
 def measure_estimate(blocks: list[Block], prof: dict) -> None:
@@ -21608,7 +23825,8 @@ TRAILING_FILL = 0.2
 GAP_SCALES = (1.0, 0.8, 0.65)
 
 
-def paginate(units: list[Unit], prof: dict, gscale: float, facing_ok: bool, errors: list[str]) -> list[dict]:
+def paginate(units: list[Unit], prof: dict, gscale: float, facing_ok: bool, errors: list[str], cut=None) -> list[dict]:
+    """cut(區塊, 剩下的高度) → (放得下的前半, 剩下的) 或 None：比一頁長的題目拆出來的段落，放不下時從句子之間切開。"""
     body_h = prof["body_h"]
     pages: list[dict] = [{"blocks": [], "fill_page": False, "breaks_after": False}]
     state = {"y": 0.0}
@@ -21628,10 +23846,26 @@ def paginate(units: list[Unit], prof: dict, gscale: float, facing_ok: bool, erro
         pages[-1]["blocks"].append((b, t))
         state["y"] = t + b.h + gap(b)
         if b.h > body_h + 0.5:
-            errors.append(f"區塊 {b.kind}（{b.parts[0]['num'] if b.parts else ''}）高 {b.h:.0f}pt，超過版心 {body_h:.0f}pt，會被截斷：請縮小圖或拆題")
+            what = b.what or {"bank": "共用選項庫", "header": "卷頭", "formula": "參考公式"}.get(b.kind, "內容")
+            errors.append(f"{b.place()}的{what}本身就比一頁高（{b.h:.0f}pt，版心 {body_h:.0f}pt），中間沒有可以換頁的地方，會被截斷："
+                          "把圖縮小（figure.width_pt）、把大表格拆成兩張，或把內容分成兩題")
 
     def height(blocks: list[Block]) -> float:
         return sum(b.h for b in blocks) + sum(gap(b) for b in blocks[:-1])
+
+    def flow(b: Block):
+        """放一塊；放不下就換頁，拆得開的先把這一頁填滿再換。"""
+        while top() + b.h > body_h + 0.5:
+            parts = cut(b, body_h - top()) if cut else None
+            if parts:
+                put(parts[0])
+                new()
+                b = parts[1]
+            elif pages[-1]["blocks"]:
+                new()
+            else:
+                break
+        put(b)
 
     for u in units:
         if not u.blocks:
@@ -21657,12 +23891,14 @@ def paginate(units: list[Unit], prof: dict, gscale: float, facing_ok: bool, erro
                 else:
                     chunks.append([b])
             for ch in chunks:
-                if top() + height(ch) > body_h + 0.5 and pages[-1]["blocks"]:
+                need = height(ch)
+                if cut and any(b.slice for b in ch):  # 拆得開的只要求標題加前幾行在同一頁
+                    need = height([b for b in ch if not b.slice]) + min(b.h for b in ch if b.slice)
+                    need = min(need, height([b for b in ch if not b.slice]) + 5 * prof.get("L", 20.0))
+                if top() + need > body_h + 0.5 and pages[-1]["blocks"]:
                     new()
                 for b in ch:
-                    if top() + b.h > body_h + 0.5 and pages[-1]["blocks"]:
-                        new()
-                    put(b)
+                    flow(b)
         if u.fill_page:
             pages[-1]["fill_page"] = True
             new()
@@ -21674,14 +23910,44 @@ def paginate(units: list[Unit], prof: dict, gscale: float, facing_ok: bool, erro
     return pages
 
 
-def paginate_balanced(units: list[Unit], prof: dict, facing_ok: bool) -> tuple[list[dict], float, list[str]]:
+def split_tall(units: list[Unit], builder, body_h: float) -> list[Block]:
+    """比一頁還高的題目、材料、詳解拆成一段一段；回傳新做出來、還沒量的區塊。"""
+    fresh: list[Block] = []
+    for u in units:
+        out: list[Block] = []
+        for b in u.blocks:
+            if b.h > body_h + 0.5 and b.rows is not None and b.slice is None:
+                rows = builder.rows_of(b)
+                pieces = [builder.take(b, rows, r, 0, row.n) for r, row in enumerate(rows)]
+                fresh += pieces
+                out += pieces
+            else:
+                out.append(b)
+        u.blocks = out
+    return fresh
+
+
+def paginate_measured(units: list[Unit], prof: dict, facing_ok: bool, cut, measure) -> tuple[list[dict], float, list[str]]:
+    """分頁後把切出來的段落實際量過，量出來和估的不同就重分；最多試幾次，直到每一頁都是量過的高度。"""
+    for _ in range(12):
+        pages, scale, errs = paginate_balanced(units, prof, facing_ok, cut)
+        fresh = [b for pg in pages for b, _t in pg["blocks"] if b.slice and not b.measured]
+        if not fresh:
+            break
+        measure(fresh)
+        for b in fresh:
+            b.measured = True
+    return pages, scale, errs
+
+
+def paginate_balanced(units: list[Unit], prof: dict, facing_ok: bool, cut=None) -> tuple[list[dict], float, list[str]]:
     errs: list[str] = []
-    best = paginate(units, prof, 1.0, facing_ok, errs)
+    best = paginate(units, prof, 1.0, facing_ok, errs, cut)
     scale = 1.0
     if len(best) > 1 and best[-1]["fill"] < TRAILING_FILL:
         for s in GAP_SCALES[1:]:
             tmp: list[str] = []
-            cand = paginate(units, prof, s, facing_ok, tmp)
+            cand = paginate(units, prof, s, facing_ok, tmp, cut)
             if len(cand) < len(best):
                 best, scale, errs = cand, s, tmp
                 break
@@ -22021,7 +24287,7 @@ def manifest_pages(seq: list[dict], prof: dict, dom: list | None) -> list[dict]:
                 if meta["part"] == "題幹":
                     bbox[0] = x0
                 items.append({"num": meta["num"], "bbox": [round(v, 1) for v in bbox], "group": meta["group"], "part": manifest_part(meta["part"]),
-                              "sec": meta.get("section"), **manifest_label(meta["part"])})
+                              "sec": meta.get("section"), **manifest_label(meta["part"]), **({"split": True} if meta.get("split") else {})})
             fc: dict[str, int] = {}
             for e in d["figs"]:
                 b = bmap.get(e["b"])
@@ -22037,7 +24303,7 @@ def manifest_pages(seq: list[dict], prof: dict, dom: list | None) -> list[dict]:
                     bx0 = x0 if meta["part"] == "題幹" else x0 + r[0]
                     items.append({"num": meta["num"], "bbox": [round(bx0, 1), round(y0 + t + r[1], 1), round(x0 + r[2], 1), round(y0 + t + r[3], 1)],
                                   "group": meta["group"], "part": manifest_part(meta["part"]), "sec": meta.get("section"),
-                                  **manifest_label(meta["part"])})
+                                  **manifest_label(meta["part"]), **({"split": True} if meta.get("split") else {})})
                 for fm, r in zip(b.figs, b.m_figs):
                     figs.append({**fm, "bbox": [round(x0 + r[0], 1), round(y0 + t + r[1], 1), round(x0 + r[2], 1), round(y0 + t + r[3], 1)]})
         if s["role"] == "working" and s["blocks"]:
@@ -22048,6 +24314,17 @@ def manifest_pages(seq: list[dict], prof: dict, dom: list | None) -> list[dict]:
         pages.append({"n": s["n"], "kind": s["kind"], "role": s["role"], "items": items, "figures": figs,
                       "fill_ratio": s["fill"]})
     return pages
+
+
+def print_session(session, chrome: str, html_path: Path, pdf_path: Path) -> str | None:
+    """頁面已經在開著的 Chrome 裡就直接印；印不出來或沒有開著的，再另外開一次命令列印。"""
+    if isinstance(session, ChromePipe):
+        try:
+            session.pdf(pdf_path)
+            return None
+        except (RuntimeError, OSError, ValueError):
+            pass
+    return print_chrome_cli(chrome, html_path, pdf_path)
 
 
 def print_chrome_cli(chrome: str, html_path: Path, pdf_path: Path) -> str | None:
@@ -22068,27 +24345,42 @@ def print_chrome_cli(chrome: str, html_path: Path, pdf_path: Path) -> str | None
 
 
 def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch, pdf_path: Path, pymupdf, errors: list[str]) -> None:
+    """整份 PDF 用同一個寫入器畫：中文字型只嵌一次，不會每一格都嵌一整套（又慢又大）。"""
     W, H = prof["page"]
     x0, y0, x1, y1 = prof["body"]
-    import inspect
-    knob = "_scale_word_width"  # 新版 PyMuPDF 會依字寬縮放，關掉才和量測一致
-    box_fn = pymupdf.Page.insert_htmlbox
-    accepted = set(inspect.signature(box_fn).parameters)
-    opts = {knob: False} if knob in accepted else {}
     fx_css = css + NOTICE_CSS.replace("display:inline-block;width:1.4em;", "")
-    doc = pymupdf.open()
-    for s in seq:
-        page = doc.new_page(width=W, height=H)
-        for pr in s["prims"]:
-            if pr[0] == "rect":
-                _, rect, w, fill = pr
-                page.draw_rect(pymupdf.Rect(rect), color=(0, 0, 0) if w else None, fill=(fill, fill, fill) if fill is not None else None,
-                               width=w or 0)
+    buffer, tight = io.BytesIO(), []
+    writer = pymupdf.DocumentWriter(buffer)
+    for i, s in enumerate(seq):
+        dev = writer.begin_page(pymupdf.Rect(0, 0, W, H))
         for pr in s["prims"]:
             if pr[0] == "text":
                 _, rect, inner, style, cls = pr
-                page.insert_htmlbox(pymupdf.Rect(rect), f'<div class="{cls}" style="{style}">{inner}</div>', css=fx_css,
-                                    archive=arch, scale_low=0.5, **opts)
+                html_ = f'<div class="{cls}" style="{style}">{inner}</div>'
+                story = pymupdf.Story(html_, user_css=fx_css, archive=arch)
+                more, _ = story.place(pymupdf.Rect(rect))
+                if more:
+                    tight.append((i, rect, html_))  # 封面說明這類固定框，放不下就縮小字級再放
+                else:
+                    story.draw(dev)
+        for b, t in s["blocks"]:
+            for x, y, w, h, html_ in b.boxes if b.grid is not None else [(0.0, 0.0, x1 - x0, b.h, b.html)]:
+                story = pymupdf.Story(html_, user_css=css, archive=arch)
+                more, _ = story.place(pymupdf.Rect(x0 + x, y0 + t + y, x0 + x + w, y0 + t + y + h + 2))
+                story.draw(dev)
+                if more:
+                    errors.append(f"第 {s['n']} 頁有區塊放不下（PyMuPDF 排版比量測高）")
+        writer.end_page()
+    writer.close()
+    doc = pymupdf.open("pdf", buffer.getvalue())
+    for i, rect, html_ in tight:
+        doc[i].insert_htmlbox(pymupdf.Rect(rect), html_, css=fx_css, archive=arch, scale_low=0.5)
+    for page, s in zip(doc, seq):
+        for pr in s["prims"]:
+            if pr[0] == "rect":  # 框線與灰底墊在文字下面
+                _, rect, w, fill = pr
+                page.draw_rect(pymupdf.Rect(rect), color=(0, 0, 0) if w else None, fill=(fill, fill, fill) if fill is not None else None,
+                               width=w or 0, overlay=False)
             elif pr[0] == "line":
                 _, (a, b, c, d), w = pr
                 page.draw_line((a, b), (c, d), width=w)
@@ -22096,14 +24388,9 @@ def draw_pymupdf(seq: list[dict], prof: dict, css: str, arch, pdf_path: Path, py
                 _, rect, uri = pr
                 with contextlib.suppress(Exception):
                     page.insert_image(pymupdf.Rect(rect), stream=base64.b64decode(uri.split(",", 1)[1]))
-        for b, t in s["blocks"]:
-            spare, _scale = page.insert_htmlbox(pymupdf.Rect(x0, y0 + t, x1, y0 + t + b.h + 2), b.html, css=css,
-                                                archive=arch, scale_low=1, **opts)
-            if spare < 0:
-                errors.append(f"第 {s['n']} 頁有區塊放不下（PyMuPDF 排版比量測高）")
     doc.set_metadata({"title": "", "author": "", "creator": "mock-exam-builder layout.py", "producer": "PyMuPDF"})
     try:
-        doc.subset_fonts()  # 每次 insert_htmlbox 都嵌入整套中文字型，不取子集檔案會到上百 MB
+        doc.subset_fonts()  # 嵌的是整套中文字型，不取子集檔案會很大
     except Exception:  # noqa: BLE001
         errors.append("PyMuPDF 無法取字型子集，PDF 會很大")
     doc.save(str(pdf_path), garbage=3, deflate=True)
@@ -22250,23 +24537,24 @@ def drop_bases(paper: dict) -> None:
                 x.pop("_base", None)
 
 
-KID_OPTION_SIZES = ((250, 200), (420, 195))  # 國小圖形選項的畫布（寬, 高）：兩兩並排放得下的，和一個一列放得下的
+OPTION_CANVAS = ((250, 200), (420, 195))  # 統計圖選項的畫布（寬, 高）：兩兩並排放得下的，和一個一列放得下的
 
 
-def kid_option_specs(specs: list, stage: str | None, base: Path | None) -> list:
-    """國小卷的統計圖選項：照一般大小畫好再縮小，字會小到看不清楚；沒指定寬高時改用小一點的畫布畫（字的大小不變）。
-    四張都要通過圖面檢查才換，不然照原本的規格畫。"""
-    if stage != "國小" or not all(isinstance(s, dict) and s.get("kind") == "chart" and not s.get("width") and not s.get("height") for s in specs):
+def option_specs(specs: list, stage: str | None, base: Path | None) -> list:
+    """統計圖選項：照一般大小畫好再縮小，字會小到看不清楚；沒指定寬高的統計圖改用小一點的畫布畫（字的大小不變）。
+    換過的每一張都要通過圖面檢查，不然照原本的規格畫；幾何圖、數線這些不動。"""
+    charts = [isinstance(s, dict) and s.get("kind") == "chart" and not s.get("width") and not s.get("height") for s in specs]
+    if not any(charts):
         return specs
     try:
         import figure  # type: ignore
     except ImportError:
         return specs
     with TemporaryDirectory(prefix="mock-exam-options-") as tmp:
-        for w, h in KID_OPTION_SIZES:
-            sized = [{**s, "width": w, "height": h} for s in specs]
+        for w, h in OPTION_CANVAS:
+            sized = [{**s, "width": w, "height": h} if c else s for s, c in zip(specs, charts)]
             try:
-                reports = [figure.render_checked(s, Path(tmp), f"o{i}", stage=stage, base=base)[1] for i, s in enumerate(sized)]
+                reports = [figure.render_checked(s, Path(tmp), f"o{i}", stage=stage, base=base)[1] for i, s in enumerate(sized) if charts[i]]
             except Exception:  # noqa: BLE001 - 規格有錯的，等一下正式畫的時候會講是第幾題
                 return specs
             if not any(r["errors"] or r["warnings"] for r in reports):
@@ -22292,7 +24580,7 @@ def prepare_visuals(paper: dict, out_dir: Path, warn, stage: str | None = None, 
                 if len(specs) != len(q.get("options") or specs):
                     fail(f"{label}的 visual_options 有 {len(specs)} 個，選項有 {len(q.get('options') or [])} 個，沒有畫")
                     continue
-                specs = kid_option_specs(specs, stage, base)
+                specs = option_specs(specs, stage, base)
                 q["options"] = list(q.get("options") or [None] * len(specs))
                 todo += [(q["options"], i, sp, f"{name}-{'ABCDEFGHIJ'[i]}", f"{label}選項") for i, sp in enumerate(specs[:10])]
                 q["options_are_images"] = True
@@ -22351,7 +24639,7 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
            base: Path | None = None, engine: str = "auto", measure: str = "auto", template: str | None = None,
            cover: str = "own", page_size: str | None = None, paper_name: str | None = None) -> dict:
     """排版並輸出。回傳 {"files", "manifest", "manifests", "errors", "warnings", "measures", "engine", "measure", "fonts"}。"""
-    paper = copy.deepcopy(paper)
+    source, paper = paper, copy.deepcopy(paper)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     base = Path(base) if base else out_dir
@@ -22407,8 +24695,11 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
                 warnings.append(f"Playwright 無法啟動瀏覽器（{str(exc)[:120]}）：改用其他方式")
             if kind == "chrome-pw":
                 kind = "chrome-cli" if eng["chrome"] else ("pymupdf" if eng["pymupdf"] else "none")
-            if eng["chrome"] and kind != "pymupdf":  # 命令列一樣量得到：高度實量、成品再驗一次
-                session = ChromeCLI(eng["chrome"])
+            if eng["chrome"] and kind != "pymupdf":  # 直接控制 Chrome 一樣量得到：高度實量、成品再驗一次
+                try:
+                    session = ChromePipe(eng["chrome"]).__enter__()
+                except Exception:  # noqa: BLE001 - 管線開不起來就一步一步用命令列做，慢一點但結果一樣
+                    session = ChromeCLI(eng["chrome"])
             elif meas == "dom" or kind == "pymupdf":
                 meas = "story" if kind == "pymupdf" else "estimate"
                 pm = import_pymupdf() if kind == "pymupdf" else None
@@ -22425,11 +24716,20 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
             css_b = css_for(prof, fonts, "browser")
             arch = css_m = None
             if meas == "story":  # 同樣的區塊再做一份 PyMuPDF 看得懂的寫法（索引一一對應）
-                mb = Builder(paper, prof, mode, "mupdf", images, out_dir)
+                mb = bb.twin = Builder(paper, prof, mode, "mupdf", images, out_dir)
                 mb.build()
                 if formula is not None:
                     mb.formula_block()
                 lossy |= mb.t.lossy and kind == "pymupdf"
+                wrong = {i["rel"]: mupdf_picture(i)[1] for i in images.cache.values() if i and mupdf_picture(i)[1]} if kind == "pymupdf" else {}
+                if wrong:
+                    ways = "、".join(dict.fromkeys(w for ws in wrong.values() for w in ws))
+                    if eng["playwright"] or eng["chrome"]:  # 有瀏覽器就整份改用瀏覽器排，不印出錯的圖
+                        got = render(source, out_dir, layout, pdf=pdf, answers=answers, base=base, engine="chrome", template=template, cover=cover, page_size=page_size, paper_name=paper_name)
+                        got["warnings"].insert(0, f"圖裡有 PyMuPDF 畫不對的寫法（{ways}；{len(wrong)} 張圖）：已自動改用瀏覽器排版")
+                        return got
+                    for rel, ws in wrong.items():
+                        fail(f"圖 {rel} 有 PyMuPDF 畫不對的寫法（{'、'.join(ws)}），印出來會是錯的：安裝 Chrome 再排一次，或用 --engine html 輸出後自己用瀏覽器列印")
                 css_m = css_for(prof, fonts, "mupdf")
                 arch = mupdf_archive(fonts, images, pm)
                 measure_story(mb.blocks, css_m, arch, prof, pm)
@@ -22440,8 +24740,23 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
             else:
                 meas = "estimate"
                 measure_estimate(blocks, prof)
+
+            def remeasure(new: list[Block]) -> None:
+                """拆出來的段落量實際高度，方法和前面整份量的時候一樣。"""
+                if meas == "story":
+                    measure_story([mb.blocks[b.idx] for b in new], css_m, arch, prof, pm)
+                    for b in new:
+                        m = mb.blocks[b.idx]
+                        b.h, b.m_parts, b.m_figs = m.h, m.m_parts, m.m_figs
+                elif meas != "dom" or not measured(session, new, css_b + NOTICE_CSS, prof, warnings):
+                    measure_estimate(new, prof)
+            fresh = split_tall(units, bb, prof["body_h"])
+            if fresh:
+                remeasure(fresh)
+                for b in fresh:
+                    b.measured = True
             facing = layout == "official" and mode == "questions"
-            pages, gscale, perr = paginate_balanced(units, prof, facing)
+            pages, gscale, perr = paginate_measured(units, prof, facing, bb.cut, remeasure)
             errors += perr
             label = {"questions": "題本", "answers": "答案卷", "review": "審查版"}[mode]
             if mode == "questions":  # 答案卷與審查版不檢查密度
@@ -22461,7 +24776,7 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
                     session.load(html_text)
                     dom = session.eval(VERIFY_JS)
                 except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
-                    if not isinstance(session, ChromeCLI):
+                    if isinstance(session, Chrome):
                         raise
                     warnings.append(f"{label}排好之後沒有實量到（{str(exc)[:120]}）：逐頁看有沒有重疊或被截掉的題目")
                 for d in dom or []:
@@ -22479,7 +24794,7 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
                 session.pdf(pdf_path)
                 files[mode]["pdf"] = str(pdf_path)
             elif pdf and kind == "chrome-cli":
-                err = print_chrome_cli(eng["chrome"], html_path, pdf_path)
+                err = print_session(session, eng["chrome"], html_path, pdf_path)
                 if err:
                     pdf_path.unlink(missing_ok=True)  # 上一次排的 PDF 和這次的 HTML、清單對不起來，留著會被當成這次的
                     fail(f"{label}的 PDF 沒有印出來，Chrome 列印失敗：{err}")
@@ -22973,7 +25288,7 @@ def placements(manifest: dict, questions: list[dict] | None = None) -> dict:
             else:
                 key = (0, n)
             out.setdefault(key, []).append({"page": pg.get("n"), "kind": pg.get("kind"), "part": it.get("part"),
-                                            "bbox": list(it["bbox"]), "group": it.get("group")})
+                                            "bbox": list(it["bbox"]), "group": it.get("group"), "split": bool(it.get("split"))})
     return out
 
 
@@ -23016,7 +25331,9 @@ def inspect_manifest(manifest: dict, ctx: dict, paper: dict | None = None) -> di
         only_answer = all(l["part"] == "作答區" for l in locs if l["page"] != pages[0])
         is_choice = (x and x["type"] == "choice") or any(l["part"] == "選項" for l in locs)
         split.append(label)
-        if only_answer and not is_choice:
+        if any(l["split"] for l in locs):  # 排版程式主動拆的：這題本身比一頁長，沒有別的放法
+            res["warnings"].append(f"{label}比一頁長，已從句子或段落之間分到第 {'、'.join(map(str, pages))} 頁；學生要翻頁看，能精簡就精簡")
+        elif only_answer and not is_choice:
             res["warnings"].append(f"{label}的作答區接到第 {pages[-1]} 頁（學生要翻頁寫）")
         else:
             flag(res, strict, f"{label}被拆到第 {'、'.join(map(str, pages))} 頁")
@@ -23271,6 +25588,13 @@ def inspect_pdf(pdf: Path, manifest: dict | None = None, *, ctx: dict | None = N
                 res["errors"].append(f"字型 {f['name']} 沒有內嵌：換一台電腦或印表機會換字、跑版")
     man_pages = (manifest or {}).get("pages") or []
     # 計算頁、公式頁（layout 的 role）本來就留白，不算正文頁
+    for p in man_pages:  # 作答線是整條橫線，量墨水時當成框線跳過了；清單說作答區排到哪裡，就算到哪裡
+        if isinstance(p, dict) and isinstance(p.get("n"), int) and 1 <= p["n"] <= len(pages) and _bbox_ok(manifest.get("body_box")):
+            lows = [it["bbox"][3] for it in p.get("items") or [] if isinstance(it, dict) and it.get("part") == "作答區" and _bbox_ok(it.get("bbox"))]
+            y0, y1 = manifest["body_box"][1], manifest["body_box"][3]
+            fill = p.get("fill_ratio") if isinstance(p.get("fill_ratio"), (int, float)) else 0.0  # 會考非選的作答區框到頁底，但那是空白，不算排滿
+            if lows and y1 > y0:
+                pages[p["n"] - 1]["used"] = max(pages[p["n"] - 1]["used"], round(min(fill, (max(lows) - y0) / (y1 - y0)), 3))
     kinds = {p.get("n"): (p.get("role") if p.get("role") in ("working", "formula") else p.get("kind"))
              for p in man_pages if isinstance(p, dict)}
     smallest, small_pages, blank_pages, low_pages = None, [], [], []
@@ -23524,7 +25848,7 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
         if not x or x["type"] != "choice":
             continue
         pg = {l["page"] for l in locs}
-        if len(pg) > 1:
+        if len(pg) > 1 and not any(l["split"] for l in locs):  # 比一頁長而拆開的，inspect 已經提醒
             flag(res, strict, f"{x['label']}（選擇題）被拆到第 {'、'.join(map(str, sorted(pg)))} 頁")
     group_pages: dict = {}
     for key, locs in where.items():
@@ -28022,7 +30346,7 @@ def kind_of(sec: dict, q: dict) -> str:
         return t
     if t in ("essay", "writing"):
         return "open"
-    if q.get("options") or q.get("options_n"):
+    if q.get("options") or q.get("options_n") or q.get("visual_options"):
         return "multi" if len(letters_of(q.get("answer"), list(LETTERS)) or []) > 1 else "choice"
     return "open" if q.get("parts") or q.get("rubric") or not q.get("answer") else "fill"
 
@@ -28072,7 +30396,7 @@ def question_key(paper: dict, sec: dict, q: dict) -> str | None:
     group = next((g for g in paper.get("groups") or [] if isinstance(g, dict) and g.get("id") == q.get("group")), {}) if q.get("group") else {}
     pic = lambda o: o.get("visual") or (o["figure"].get("path") if isinstance(o.get("figure"), dict) else o.get("figure"))  # noqa: E731 - 圖說、大小不算
     parts = [[p.get("text"), p.get("table"), pic(p)] for p in q.get("parts") or [] if isinstance(p, dict)]
-    body = [q.get("stem"), q.get("prompt"), q.get("options"), q.get("left"), q.get("table"), pic(q), parts,
+    body = [q.get("stem"), q.get("prompt"), q.get("visual_options") or q.get("options"), q.get("left"), q.get("table"), pic(q), parts,
             group.get("stimulus_text"), group.get("table"), group.get("visual") or group.get("stimulus_img")]
     if not any(body):
         return None
@@ -28105,12 +30429,23 @@ class Reader:
             self.warnings.append(m)
 
     # 圖
-    def picture(self, info: dict | None, alt: str, caption: str = "", spec=None) -> str:
+    def caption(self, fig, visual, info: dict | None) -> tuple[str, str]:
+        """→ (圖說, 出處)。圖說和題本同一套：figure.caption，沒有就用 visual.caption；已經畫在 SVG 裡的不再印一次。出處題本印在答案卷，這裡接在圖說後面。"""
+        fig, visual = fig if isinstance(fig, dict) else {}, visual if isinstance(visual, dict) else {}
+        text = str(fig.get("caption") or visual.get("caption") or "").strip()
+        squash = lambda t: re.sub(r"\s", "", t)  # noqa: E731
+        if text and info and info["suffix"] == ".svg" and squash(text) in squash(unescape(re.sub(r"<[^>]+>", "", info["data"].decode("utf-8", "replace")))):
+            text = ""
+        return text, str(fig.get("credit") or "").strip()
+
+    def picture(self, info: dict | None, alt: str, caption: tuple[str, str] = ("", ""), spec=None) -> str:
         if not info:
             return ""
         self.seen.append(spec if spec is not None else hashlib.sha256(info["data"]).hexdigest())   # 程式畫的圖認規格，不認畫法
-        self.seen.append(caption)
-        cap = f"<figcaption>{layout.esc(caption)}</figcaption>" if caption else ""
+        text, credit = caption
+        self.seen.append("　".join(x for x in caption if x))
+        words = "　".join(x for x in (self.t.rich(text, alt) if text else "", layout.esc(credit)) if x)       # 圖說當題目文字排；出處照原樣，網址的底線不是下標
+        cap = f"<figcaption>{words}</figcaption>" if words else ""
         return (f'<figure class="fig"><div class="pic"><img src="{info["uri"]}" alt="{layout.esc(alt)}" decoding="async" '
                 f'width="{info["px"][0]:g}" height="{info["px"][1]:g}"></div>{cap}</figure>')
 
@@ -28132,8 +30467,8 @@ class Reader:
                 self.errors.append(f"{where}：有附圖但讀不到（{fig.get('path') if isinstance(fig, dict) else fig}）")
         elif obj.get("visual"):
             info = self.draw(obj["visual"], name, where)
+        cap = self.caption(fig, obj.get("visual"), info)
         fig = fig if isinstance(fig, dict) else {}
-        cap = "　".join(str(fig[k]) for k in ("caption", "credit") if fig.get(k))
         vis = obj.get("visual") if isinstance(obj.get("visual"), dict) else {}
         alt = fig.get("alt") or vis.get("alt")
         return self.picture(info, str(alt or f"{where}的圖"), cap, None if fig else obj.get("visual"))
@@ -28169,7 +30504,7 @@ class Reader:
                 self.errors.append(f"{where}：材料圖讀不到（{g['stimulus_img']}）")
         elif g.get("visual"):
             info = self.draw(g["visual"], f"g{g.get('id')}", where)
-        inner += self.picture(info, f"{where}的材料圖", spec=None if g.get("stimulus_img") else g.get("visual")) + self.table_html(g.get("table")) + self.alt_text(g.get("alt_text"))
+        inner += self.picture(info, f"{where}的材料圖", self.caption(g.get("stimulus_img"), g.get("visual"), info), spec=None if g.get("stimulus_img") else g.get("visual")) + self.table_html(g.get("table")) + self.alt_text(g.get("alt_text"))
         if not inner:
             self.warn(f"{where}沒有材料文字也沒有圖")
         return (f'<section class="stim card" data-group="{layout.esc(g.get("id"))}"><p class="kick">{layout.esc(nums)}共用的材料</p>'
@@ -28183,7 +30518,13 @@ class Reader:
         else:
             g = self.groups.get(q.get("group")) or {}
             # 自己的 → 題組的 → 整個大題共用的（文意選填、篇章結構）；都只寫數字時頁面只印代號
-            opts = next((o for o in map(option_texts, (q.get("options"), g.get("options"), g.get("shared_options"), sec.get("shared_options"), sec.get("options"))) if o), [])
+            specs = as_list(q.get("visual_options"))
+            own = option_texts(q.get("options"))
+            if specs and own and len(specs) != len(own):
+                self.errors.append(f"{where}：visual_options 有 {len(specs)} 個，選項有 {len(own)} 個，要一樣多")
+                return [], [], ""
+            # 選項只有圖形規格、沒寫 options：每個規格就是一個選項，頁面印代號加圖（和 layout.py render 一樣）
+            opts = own or [None] * len(specs) or next((o for o in map(option_texts, (g.get("options"), g.get("shared_options"), sec.get("shared_options"), sec.get("options"))) if o), [])
             n = len(opts) or next((v for v in (q.get("options_n"), sec.get("options"), g.get("options")) if isinstance(v, int) and not isinstance(v, bool)), 0)
             if not isinstance(n, int) or not 2 <= n <= len(LETTERS):
                 self.errors.append(f"{where}：選擇題要有 2～{len(LETTERS)} 個選項（現在 {n or 0} 個）")
@@ -28192,13 +30533,13 @@ class Reader:
             shown = [str(k + 1) for k in range(n)] if self.digits else labels
             opts = opts or [None] * n
         texts = [json.dumps(o, ensure_ascii=False) if isinstance(o, dict) else str(o) for o in opts if o is not None]
+        if q.get("visual_options"):              # 學生看到的是圖，選項文字（甲乙丙丁、空字串、沒寫）不印
+            texts = [json.dumps(s, ensure_ascii=False, sort_keys=True) for s in as_list(q["visual_options"])]
         if len(set(texts)) != len(texts):
             self.errors.append(f"{where}：有兩個選項一模一樣")
         pics: list[dict | None] = [None] * len(opts)
         if q.get("visual_options"):
-            specs = as_list(q["visual_options"])
-            if len(specs) == len(opts):
-                pics = [self.draw(s, f"q{i}o{k}", f"{where}選項") for k, s in enumerate(specs)]
+            pics = [self.draw(s, f"q{i}o{k}", f"{where}選項") for k, s in enumerate(as_list(q["visual_options"]))]
         elif q.get("options_are_images"):
             for k, o in enumerate(opts):
                 path = o.get("path") if isinstance(o, dict) else o
@@ -28213,7 +30554,7 @@ class Reader:
             body = self.picture(pics[k], f"選項 {sh}", spec=as_list(q["visual_options"])[k] if q.get("visual_options") else None) if pics[k] else (self.t.rich(o, where) if o is not None else "")
             rows.append(f'<label class="opt" data-o="{lab}"><input type="{typ}" name="o{i}" value="{lab}"><b>{sh}</b>'
                         f'<span class="ot">{body}</span><span class="om"></span></label>')
-        bare = " bare" if all(o is None for o in opts) else ""
+        bare = " bare" if all(o is None for o in opts) and not any(pics) else ""
         return labels, shown, (f'<fieldset class="opts{bare}"><legend class="sr">{layout.esc(where)}的選項</legend>{"".join(rows)}</fieldset>')
 
     def solution_html(self, q: dict, kind: str, answer: str, where: str) -> str:
@@ -28398,7 +30739,12 @@ class Reader:
                     self.html.append(self.group_html(g, span))
                 elif q.get("group") and not g:
                     self.errors.append(f"{label}：題組 {q['group']} 不在 groups 裡，看不到材料")
-                self.question(sec, si, q, ident, label, str(num))
+                # 先讀過整題（材料、題幹、選項、詳解）再排：選項單寫 2m、CD 時照題幹的意思，和題本一致；排完清掉，不留到下一題與大題說明
+                self.t.ctx.about = self.t.ctx.study(layout.question_texts(q, g))
+                try:
+                    self.question(sec, si, q, ident, label, str(num))
+                finally:
+                    self.t.ctx.about = None
         self.sections = [str(s.get("title") or SHORT.get(str(s.get("type")), "")) for s in secs]
         for rows, why in ((self.bare, "沒有詳解，交卷後只看得到答案或評分標準"),
                           (self.uncoded, "沒有學習內容代碼：可以練，但結果對不到單元，不會影響下一份補強卷")):
@@ -28765,9 +31111,12 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/review_report.py" <<'AGENT
 from __future__ import annotations
 
 import argparse
+import base64
+import io
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -29020,6 +31369,11 @@ ul.todo>li{padding:16px 18px;display:grid;grid-template-columns:18px 1fr;gap:12p
 .item .opts{display:block;margin-top:4px}
 .item .opts span{display:inline-block;margin-right:1.2em}
 .item .key{display:block;margin-top:4px;color:var(--tea)}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px;margin-top:10px;white-space:normal}
+.pics figure{margin:0;padding:10px;border:1px solid var(--sand);border-radius:12px;background:var(--snow);min-width:0}
+.pics img{display:block;max-width:100%;max-height:240px;width:auto;height:auto;margin:0 auto}
+.pics figcaption{margin-top:6px;font-size:13.5px;line-height:1.5;color:var(--tea)}
+.pics figcaption b{color:var(--ink)}
 .track{height:10px;border-radius:999px;background:var(--sand);overflow:hidden}
 .track i{display:block;height:100%;background:var(--main);border-radius:999px}
 .pages{list-style:none;padding:16px 18px;display:grid;gap:14px 18px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
@@ -29052,7 +31406,8 @@ h1{font-size:20pt}h2{font-size:16pt}h3{font-size:12pt;margin:16pt 0 6pt;break-af
 .lead{font-size:12pt}
 section.paper{margin-top:24pt}
 section.paper+section.paper{margin-top:0;break-before:page}
-ul.todo>li,.pages li,.skip div,.keep,.focus{break-inside:avoid}
+ul.todo>li,.pages li,.skip div,.keep,.focus,.pics figure{break-inside:avoid}
+.pics img{max-height:55mm}
 a{text-decoration:none;color:inherit}
 .focus,.tag{background:none;border:1px solid var(--sand)}
 .track{border:1px solid var(--tea);background:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -29068,6 +31423,93 @@ def css_of(style: dict) -> str:
     root = ";".join(f"--{v}:{c[k]}" for k, v in names.items())
     return (f":root{{{root};--shadow:{style['shadow']};--font:{','.join(fonts)}}}"
             + CSS.replace("UNDERLAY", f"background:{style['underlay']}" if style["underlay"] else "text-decoration:underline"))
+
+
+# ───────────── 圖 ─────────────
+
+THUMB_PX = 900           # 點陣圖縮到這個寬度再內嵌
+MAX_PICTURES = 12_000_000  # 整頁的圖合計上限（位元組），超過的請老師對照題本
+
+
+def shrink(info: dict) -> str:
+    """圖片的 data URI；大張的點陣圖先縮小（有 Pillow 才縮得了，沒有就原樣放）。"""
+    if info["mime"] == "image/svg+xml" or info["px"][0] <= THUMB_PX and len(info["data"]) < 400_000:
+        return info["uri"]
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(io.BytesIO(info["data"])) as im:
+            im = ImageOps.exif_transpose(im)
+            im.thumbnail((THUMB_PX, THUMB_PX * 3))
+            flat = im.mode in ("RGBA", "LA", "P")
+            out = io.BytesIO()
+            im.convert("RGBA" if flat else "RGB").save(out, "PNG" if flat else "JPEG", **({} if flat else {"quality": 82}))
+        return f"data:image/{'png' if flat else 'jpeg'};base64," + base64.b64encode(out.getvalue()).decode()
+    except Exception:  # noqa: BLE001 - 沒有 Pillow 或格式太特別：用原圖
+        return info["uri"]
+
+
+def pictures(src: Path, paper: dict) -> dict:
+    """卷子裡的圖 → {"items": {題號: [圖]}, "groups": {題組: [圖]}, "notes": [讀不到的圖]}。圖一律經 layout.Images 檢查與清理；
+    只寫了圖形規格（visual、visual_options）的，在暫存資料夾畫出來，不寫進卷資料夾。"""
+    import figure
+    import layout
+    notes: list[str] = []
+    base, meta = Path(src).resolve().parent, materials.meta_of(paper)
+    images, total = layout.Images(base, notes.append), 0
+
+    def add(got: list, what: str, label: str, rel=None, spec=None, caption="", alt="") -> None:
+        nonlocal total
+        info = None
+        if rel:
+            info = images.get(rel if isinstance(rel, str) else {"path": rel.get("path")}, label)
+        elif spec:
+            with tempfile.TemporaryDirectory() as t:
+                try:
+                    f = Path(figure.render(spec, Path(t), "x", stage=meta.get("stage"), base=base))
+                    info = layout.Images(Path(t), notes.append).get(f.name, label)
+                except Exception as e:  # noqa: BLE001 - 規格不完整：說出來，其他圖照放
+                    notes.append(f"{label}的圖畫不出來（{type(e).__name__}：{e}）")
+        if not info:
+            return
+        uri = shrink(info)
+        if total + len(uri) > MAX_PICTURES:
+            notes.append(f"{label}的圖沒有放進來（這一頁的圖太多了），請對照題本")
+            return
+        total += len(uri)
+        got.append({"uri": uri, "what": what, "label": label, "caption": diag.text_of(caption), "alt": diag.text_of(alt)})
+
+    def own(obj: dict, label: str, what: str) -> list[dict]:
+        got: list[dict] = []
+        fig = obj.get("figure") or obj.get("stimulus_img")
+        fd, vis = editorial.dict_of(fig), editorial.dict_of(obj.get("visual"))
+        if fig or vis:
+            add(got, what, label, rel=fig, spec=None if fig else vis, caption=fd.get("caption"), alt=fd.get("alt") or vis.get("alt"))
+        specs = materials.as_list(obj.get("visual_options"))
+        opts = diag.options_of(obj)
+        for i, sp in enumerate(specs[:len(diag.LETTERS)]):
+            add(got, f"選項 ({diag.LETTERS[i]})", f"{label}選項 {diag.LETTERS[i]}", spec=sp)
+        if obj.get("options_are_images") and not specs:
+            for i, o in enumerate(opts[:len(diag.LETTERS)]):
+                path = o.get("path") if isinstance(o, dict) else o
+                if isinstance(path, str) and re.search(r"\.(?:png|jpe?g|gif|svg|webp)$", path, re.I):
+                    add(got, f"選項 ({diag.LETTERS[i]})", f"{label}選項 {diag.LETTERS[i]}", rel=path)
+        for i, p in enumerate(diag.parts_of(obj), 1):
+            if p.get("figure") or p.get("visual"):
+                add(got, f"小題 {diag.part_name(p, i)}", f"{label}小題", rel=p.get("figure"), spec=None if p.get("figure") else p.get("visual"))
+        return got
+    items = {r["where"]: own(r["q"], diag.where_text(r["where"]), "題目的圖") for r in editorial.rows_of(paper)}
+    groups = {str(g): own(editorial.dict_of(v), f"題組 {g}", "題組材料") for g, v in editorial.groups_of(paper).items()}
+    return {"items": {k: v for k, v in items.items() if v}, "groups": {k: v for k, v in groups.items() if v}, "notes": list(dict.fromkeys(notes))}
+
+
+def pics_html(pics: list[dict], name: bool = True) -> str:
+    """縮圖列；圖說與替代文字一起列出來，老師才看得到有沒有寫對。"""
+    out = ""
+    for p in pics:
+        words = "".join(f"<br>{k}：{esc(p[f])}" for k, f in (("圖說", "caption"), ("替代文字", "alt")) if p[f])
+        head = f"{p['label']}・{p['what']}" if name and not p["what"].startswith("選項") else p["label"] if name else p["what"]
+        out += f'<figure><img alt="{esc(p["label"])}的圖" src="{p["uri"]}"><figcaption><b>{esc(head)}</b>{words}</figcaption></figure>'
+    return f'<div class="pics">{out}</div>' if out else ""
 
 
 # ───────────── 頁面 ─────────────
@@ -29107,10 +31549,16 @@ def excerpt(r: dict) -> str:
         ans = q["answer"]
         text = "、".join(readable(a) for a in ans) if isinstance(ans, list) else readable(ans)
         out += f'<span class="key">答案欄：{esc(text[:80])}</span>'
-    if editorial.art_mark(q, None):
-        out += '<span class="key">這題有圖表，請對照題本。</span>'
-    if r.get("group_art"):
-        out += '<span class="key">這題的題組材料有圖表，請對照題本。</span>'
+    seen, own, shared = r["seen"], r["pics"], r["group_pics"]
+    if own and r["where"] not in seen:
+        out += pics_html(own, name=False)
+    elif editorial.art_mark(q, None):
+        out += f'<span class="key">{"這題的圖在上面已經列過。" if own else "這題有圖表，請對照題本。"}</span>'
+    if shared and r["group"] not in seen:
+        out += pics_html(shared)
+    elif r.get("group_art"):
+        out += f'<span class="key">{"題組材料的圖在上面已經列過。" if shared else "這題的題組材料有圖表，請對照題本。"}</span>'
+    seen |= {r["where"], r["group"]} - {None}  # 同一張圖一頁只放一次
     return f'<div class="item">{out}</div>'
 
 
@@ -29189,16 +31637,28 @@ def skipped_html(rows: list[dict]) -> str:
     return f'<h3>沒檢查到的</h3><p class="muted">下面這些程式看不出來，不算通過，要自己看。</p><dl class="card skip gap">{items}</dl>'
 
 
-def paper_html(i: int, r: dict, paper: dict) -> str:
+def gallery_html(pics: dict, seen: set) -> str:
+    """上面沒有列到的圖，全部排成縮圖：圖形選項、題組材料圖不用翻題本就看得到。"""
+    rest = [p for k, v in pics["groups"].items() if k not in seen for p in v] + [p for k, v in pics["items"].items() if k not in seen for p in v]
+    notes = "".join(f'<p class="muted gap">{esc(n)}</p>' for n in pics["notes"])
+    if not rest and not notes:
+        return ""
+    head = f"其他題目的圖（{len(rest)} 張）" if seen & (set(pics["groups"]) | set(pics["items"])) else f"題目的圖（{len(rest)} 張）"
+    return f"<h3>{head if rest else '圖'}</h3>{pics_html(rest)}{notes}"
+
+
+def paper_html(i: int, r: dict, paper: dict, pics: dict | None = None) -> str:
     groups = editorial.groups_of(paper)
-    by_where = {x["where"]: dict(x, group_art=bool(x["group"] and editorial.art_mark(editorial.dict_of(groups.get(x["group"])), None)))
+    pics, seen = pics or {"items": {}, "groups": {}, "notes": []}, set()
+    by_where = {x["where"]: dict(x, group_art=bool(x["group"] and editorial.art_mark(editorial.dict_of(groups.get(x["group"])), None)),
+                                 pics=pics["items"].get(x["where"], []), group_pics=pics["groups"].get(str(x["group"]), []), seen=seen)
                 for x in editorial.rows_of(paper)}
     todo = "".join(finding_html(f, by_where) for f in r["findings"])
     focus = f'<div class="focus"><b>{esc(r["subject"])}卷先做這件事</b>{esc(FOCUS[r["subject"]])}</div>' if r["subject"] in FOCUS else ""
     body = f'<ul class="todo">{todo}</ul>' if todo else '<p>程式沒有列出提醒。題意、解法與規準仍要自己看過。</p>'
     facts = "・".join(x for x in (r["exam"], r["subject"], f'{r["count"]} 題') if x)
     return (f'<section class="paper" id="p{i}"><h2>{esc(r["title"])}</h2><p class="muted">{esc(facts)}</p>{focus}'
-            f'<h3>要回頭看的（{len(r["findings"])} 處）</h3>{body}{time_html(r["timing"])}{group_html(r)}{occupancy_html(r)}'
+            f'<h3>要回頭看的（{len(r["findings"])} 處）</h3>{body}{gallery_html(pics, seen)}{time_html(r["timing"])}{group_html(r)}{occupancy_html(r)}'
             f'{skipped_html(r["skipped"])}</section>')
 
 
@@ -29212,15 +31672,16 @@ def lead(reports: list[dict]) -> str:
 
 
 # 不准載入任何東西、不准送出表單；只留頁內樣式
-POLICY = "; ".join(("form-action 'none'", "base-uri 'none'", "style-src 'unsafe-inline'", "default-src 'none'"))
+POLICY = "; ".join(("form-action 'none'", "base-uri 'none'", "style-src 'unsafe-inline'", "img-src data:", "default-src 'none'"))
 
 
 # 只看標籤裡和樣式裡：題目文字都跳脫過，「AB//CD」「https://」寫在文字裡不會連出去
 EXTERNAL = re.compile(r"<[a-z][^<>]*(?:https?:|=\s*[\"']?\s*//)[^<>]*>|<style>[^<]*(?:@import|url\()", re.I)
 
 
-def render_page(reports: list[dict], papers: list[dict], style: dict) -> str:
-    body = "".join(paper_html(i, r, p) for i, (r, p) in enumerate(zip(reports, papers), 1))
+def render_page(reports: list[dict], papers: list[dict], style: dict, pics: list | None = None) -> str:
+    pics = pics or [None] * len(papers)
+    body = "".join(paper_html(i, r, p, g) for i, (r, p, g) in enumerate(zip(reports, papers, pics), 1))
     page = ('<!doctype html>\n<html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>命題複核</title>'
             f'<meta content="{POLICY}" http-equiv="Content-Security-Policy">'
             '<meta name="robots" content="noindex"><meta content="width=device-width, initial-scale=1" name="viewport">'
@@ -29256,14 +31717,15 @@ def main(argv: list[str] | None = None) -> int:
         for p in outs:
             if p.exists():
                 raise ValueError(f"{p} 已經存在，換一個檔名（不覆蓋舊報告）")
-        reports, papers = [], []
+        reports, papers, pics = [], [], []
         for i, f in enumerate(a.papers):
             src = Path(f)
             folder = Path(a.render[i]) if a.render else find_render(src)
             reports.append(review(src, folder, editorial.read(a.solver[i]) if a.solver else None))
             papers.append(editorial.read(src))
+            pics.append(pictures(src, papers[-1]))
         style = load_style(a.style)
-        editorial.save(a.out, render_page(reports, papers, style))
+        editorial.save(a.out, render_page(reports, papers, style, pics))
         print(f"OK {a.out}")
         if a.json:
             bare = [{**r, "findings": [{k: v for k, v in f.items() if k != "detail"} for f in r["findings"]]} for r in reports]
@@ -29272,8 +31734,12 @@ def main(argv: list[str] | None = None) -> int:
         for r in reports:
             if r["layout_missing"]:
                 print(f"NOTE  〈{r['title']}〉{r['layout_missing']}")
+        for r, g in zip(reports, pics):
+            for n in g["notes"]:
+                print(f"WARN  〈{r['title']}〉{n}")
         total = sum(len(r["findings"]) for r in reports)
-        print(f"REVIEW_REPORT papers={len(reports)} findings={total} style={style['source']}")
+        shown = sum(len(v) for g in pics for k in ("items", "groups") for v in g[k].values())
+        print(f"REVIEW_REPORT papers={len(reports)} findings={total} pictures={shown} style={style['source']}")
         return 0
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(f"ERROR {editorial.explain(e)}", file=sys.stderr)
@@ -29345,7 +31811,7 @@ SVG_STATIC = {
     "fegaussianblur", "femerge", "femergenode", "femorphology", "feoffset",
 }
 # 連結元素只拆殼、保留裡面的圖形（避免題目用到的標示跟著消失）
-SVG_UNWRAP = {"a", "switch"}
+SVG_UNWRAP = {"a"}
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 FRAGMENT_RE = re.compile(r"#[A-Za-z_][\w:.\-]*")
 DATA_IMAGE_RE = re.compile(r"data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=\s]+)", re.I)
@@ -29493,6 +31959,17 @@ def _keep_text(parent: ET.Element, i: int, text: str | None) -> None:
         parent.text = (parent.text or "") + text
 
 
+def _pick_language(switch: ET.Element) -> ET.Element | None:
+    """<switch> 只會顯示一個版本：繁體中文 → 其他中文 → 沒寫 systemLanguage 的；都沒有就用第一個。畫不出來的（foreignObject…）先跳過。"""
+    def rank(el: ET.Element) -> int:
+        tags = [x.strip().lower() for x in str(el.get("systemLanguage") or "").split(",") if x.strip()]
+        if any(x.startswith(("zh-hant", "zh-tw", "zh-hk", "zh-mo")) for x in tags):
+            return 0
+        return 1 if any(x == "zh" or x.startswith("zh-") for x in tags) else 3 if tags else 2
+    kids = [k for k in switch if isinstance(k.tag, str) and _local(k.tag)[0] in ("", SVG_NS) and _local(k.tag)[1].lower() in SVG_STATIC | SVG_UNWRAP | {"switch"}]
+    return min(kids, key=rank, default=None)   # 同一級取先出現的
+
+
 def _drop(parent: ET.Element, i: int) -> None:
     tail = parent[i].tail
     parent.remove(parent[i])
@@ -29511,6 +31988,16 @@ def _clean_tree(parent: ET.Element, removed: list[str]) -> None:
         if ns not in ("", SVG_NS):
             removed.append(f"{tag}（外來命名空間元素）")
             _drop(parent, i)
+            continue
+        if low == "switch":
+            kept = _pick_language(child)
+            if kept is not None and len([k for k in child if isinstance(k.tag, str)]) > 1:
+                removed.append("switch（好幾個版本只留一個，內容保留）")
+            _drop(parent, i)
+            if kept is not None:
+                kept.attrib.pop("systemLanguage", None)
+                kept.tail = None
+                parent.insert(i, kept)
             continue
         if low in SVG_UNWRAP:  # 拆殼：子元素往上提一層
             removed.append(f"{tag}（連結外殼，內容保留）")
@@ -33582,6 +36069,7 @@ import json
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent
@@ -33617,9 +36105,9 @@ def codes(res) -> set:
 
 
 def answers(packet, name, given, **extra):
-    """一份作答紀錄；given 是 {題目: 答案}，理由每人每題不同。"""
+    """一份作答紀錄；given 是 {題目: 答案}，理由每人每題不同（固定四位數：內建的 hash() 每次執行都變，偶爾會短到低於抄襲門檻）。"""
     return {"reviewer": name, "fingerprint": packet["fingerprint"],
-            "items": [{"id": k, "answer": v, "reasoning": f"{name} 對 {k} 的推論：{hash((name, k)) % 9973}", **extra} for k, v in given.items()]}
+            "items": [{"id": k, "answer": v, "reasoning": f"{name} 對 {k} 的推論：{1000 + zlib.crc32(f'{name}{k}'.encode()) % 9000}", **extra} for k, v in given.items()]}
 
 
 def flags(res, i) -> set:
@@ -37124,6 +39612,11 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_layout.py"
 執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_layout.py'
 """
 import copy
+import html
+import time
+import itertools
+import random
+import os
 import re
 import sys
 import tempfile
@@ -37318,6 +39811,92 @@ class InlineTextTest(unittest.TestCase):
             self.assertNotIn("frac", self.rich(s), s)
         for s in ("12/25", "a/b", "x/2", "m/n", "又 3/4 公升", "g/L"):                                      # 沒有日期、單位的線索就是分數
             self.assertIn('class="frac"', self.rich(s), s)
+
+    def test_letters_follow_the_answer_table(self):
+        """斜體或正體的標準答案表（LETTERS）：兩條路線都要一字不差。改判斷規則前先改表。原文和標記寫在同一行；有 ⇒ 時，左邊是原文、右邊是答案。"""
+        rows, subject = [], ""
+        for line in LETTERS.strip().split("\n"):
+            if line.startswith("# "):
+                subject = line[2:].split("｜")[0]
+            else:
+                raw, _, want = line.partition(" ⇒ ")
+                rows.append((subject, raw.replace("⟨", "").replace("⟩", ""), want or raw))
+        self.assertGreater(len(rows), 1300)
+        for dialect in ("browser", "mupdf"):
+            wrong = []
+            for subject, raw, want in rows:
+                got = letter_marks(layout.TextCtx(subject, "", dialect).rich(raw))
+                if got != wanted_marks(want):
+                    wrong.append((raw, show_marks(got)))
+            self.assertEqual(wrong, [], dialect)
+
+    def test_whole_questions_with_glued_units(self):
+        """數字緊貼單位（300g、5m）預設是單位；同題有明確的變數證據（m=5、設 m 為、2m+1）才是變數。每題＝題幹、選項、詳解。"""
+        plain = lambda s: s.replace("⟨", "").replace("⟩", "")  # noqa: E731
+        for q in WHOLE:
+            t = layout.TextCtx("數學", "", "browser", False)
+            t.about = t.study(list(map(plain, q)))
+            for want in q:
+                self.assertEqual(show_marks(letter_marks(t.rich(plain(want)))), show_marks(wanted_marks(want)), (want, q[0]))
+
+    def test_long_text_stays_fast(self):
+        """沒有斷行、沒有空白的長文不會越來越慢（原本 4 萬字要兩分鐘）。"""
+        t = layout.TextCtx("數學", "", "browser", False)
+        begin = time.process_time()
+        for text in ("3m" * 10000, "長 3m，寬 5m。" * 2000, "3 kg 5 m " * 2000, "\n" * 10000, "ABCDEFGHIJ " * 1000):
+            t.rich(text)
+        self.assertLess(time.process_time() - begin, 20)
+
+    def test_amounts_per_hundred_are_not_fractions(self):
+        for s in ("溶解度 36 g/100 g 水", "g/100g 水", "mg/100 mL"):
+            self.assertEqual(re.sub(r"<[^>]+>", "", self.rich(s)), s)
+            self.assertNotIn("<", self.rich(s))
+        self.assertEqual(self.rich(r"單位 \text{C}、\mathit{x}", "社會"), '單位 C、<i class="v">x</i>')
+
+    def test_whole_questions(self):
+        """整題（材料、題幹、選項、詳解、圖說）一起看，同一個字母前後一致。"""
+        plain = lambda s: s.replace("⟨", "").replace("⟩", "")  # noqa: E731
+        for q in QUESTIONS:
+            t = layout.TextCtx("數學", "", "browser", False)
+            t.about = t.study(layout.question_texts({"stem": plain(q["stem"]), "options": list(map(plain, q["options"])), "solution": plain(q["solution"])}, {"stimulus_text": plain(q.get("st", ""))}))
+            for want in [q.get("st", ""), q["stem"], *q["options"], q["solution"], q["caption"]]:
+                self.assertEqual(show_marks(letter_marks(t.rich(plain(want)))), show_marks(wanted_marks(want)), want)
+
+    def test_letters_agree_within_a_question(self):
+        """選項單寫 2m、CD、A 時，照題幹的意思判斷。"""
+        for stem, options, want in (("若 $m=5$，下列何者為偶數？", ["m", "2m", "m+2"], "⟨m⟩ 2⟨m⟩ ⟨m⟩+2"), ("繩子有多長？", ["2m", "5 m"], "2m 5 m"), ("求矩陣 $A$ 的 3 倍", ["3A", "A"], "3⟨A⟩ ⟨A⟩"),
+                                    ("△ABC 中，何者最長？", ["AB", "CD"], "⟨AB⟩ ⟨CD⟩"), ("成績是哪一級？", ["A++", "A+", "A", "B"], "A++ A+ A B"), ("設 $h=3$，水深 5 m", ["2h", "5 h"], "2⟨h⟩ 5 h")):
+            t = layout.TextCtx("數學", "", "browser", False)
+            t.about = t.study(layout.question_texts({"stem": stem, "options": options}))
+            look = lambda s: re.sub(r"<[^>]+>", "", re.sub(r'<i class="v">(.*?)</i>', r"⟨\1⟩", t.rich(s)))  # noqa: B023, E731
+            self.assertEqual(" ".join(map(look, options)), want, stem)
+        self.assertIsNone(layout.TextCtx("社會", "", "browser", False).study(["m=5"]))
+
+    def test_senior_high_notation(self):
+        for s, want in (("\\hat{p}", 'class="acc hat"'), ("0.\\dot{3}", 'class="acc dot"'), ("\\overleftrightarrow{AB}", 'class="acc lr"'), ("\\bar{x}", 'class="seg"'), ("\\binom{5}{2}", 'class="mat paren binom"'),
+                        ("\\begin{Bmatrix}1&2\\\\3&4\\end{Bmatrix}", 'class="mat brace"'), ("\\begin{Vmatrix}1\\\\2\\end{Vmatrix}", 'class="mat bars dbl"'), ("\\left[\\begin{array}{cc|c}1&2&3\\end{array}\\right]", '<span class="mc vr">3'),
+                        ("\\begin{array}{cc}1&2\\\\\\hline 3&4\\end{array}", 'class="mr hr"'), ("\\underbrace{a+a}_{n}", 'class="stk ub low"'), ("\\overset{?}{=}", 'class="so">?'), ("A\\xrightarrow{加熱}B", 'class="stk arw"'),
+                        ("\\boxed{5}", 'class="bxd"'), ("\\underline{AB}", "<u>"), ("\\sqrt{\\binom{5}{2}}", 'class="rad tall"')):
+            self.assertIn(want, self.rich(s), s)
+        for s, want in (("\\det(A)", "det(A)"), ("a\\det A", "a det A"), ("x\\in\\mathbb{R}", "x∈ℝ"), ("\\mathbb{N}\\subset\\mathbb{Z}", "ℕ⊂ℤ"), ("x\\equiv 1\\pmod{5}", "x≡ 1 (mod 5)"), ("a\\bmod 3", "a mod  3"), ("3\\nmid 7", "3∤ 7"),
+                        ("a\\not=b", "a≠b"), ("x\\not\\in A", "x∉ A"), ("A\\supset B", "A⊃ B"), ("f\\circ g", "f◦ g"), ("90^\\circ", "90°"), ("30\\circ", "30°"), ("\\|v\\|", "‖v‖"), ("\\bigl(x\\bigr)", "(x)"),
+                        ("\\arcsin x", "arcsin x"), ("\\Gamma\\varphi\\eta", "Γφη"), ("\\underset{x\\to0}{\\lim}f", "limx→0f"), ("\\sum_{\\substack{i<j\\\\j<3}}", "∑i<j，j<3"), ("\\textcolor{red}{x}", "x"), ("\\cfrac{1}{2}", "12"),
+                        ("{x->0}", "x→0"), ("\\left\\{\\begin{array}{l}1\\\\2\\end{array}\\right\\}", "{12}")):
+            self.assertEqual(self.plain(s), want, s)
+        for s, want in (("\\ce{2H2 + O2 -> 2H2O}", "2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O"), ("\\ce{SO4^2-}", 'SO<span class="nw"><sub>4</sub><sup>2-</sup></span>'), ("\\ce{Ca(OH)2}", "Ca(OH)<sub>2</sub>"), ("\\ce{Na+}", "Na<sup>+</sup>"),
+                        ("\\ce{N2 <=> 2N}", "N<sub>2</sub> ⇌ 2N")):
+            self.assertEqual(self.rich(s, "自然"), want, s)
+        nested = self.rich("\\begin{pmatrix}\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}&5\\\\6&7\\end{pmatrix}")
+        self.assertEqual((nested.count('class="mat paren"'), nested.count('class="mat bars"')), (1, 1))
+        for s in ("\\oiint x", "\\foo{x}"):
+            self.assertTrue(layout.LEFTOVER.search(self.plain(s)), s)                                              # 不認得的照樣留給檢查程式抓
+
+    def test_one_line_matrices_keep_their_brackets(self):
+        """PyMuPDF 路線寫成一行：矩陣、行列式、聯立式要分得出來。"""
+        for env, want in (("pmatrix", "（1，2；3，4）"), ("bmatrix", "［1，2；3，4］"), ("vmatrix", "｜1，2；3，4｜"), ("cases", "｛1，2；3，4｝")):
+            t = layout.TextCtx("數學", "數學", "mupdf", False)
+            self.assertEqual(re.sub(r"<[^>]+>", "", t.rich(f"\\begin{{{env}}}1&2\\\\3&4\\end{{{env}}}")), want)
+            self.assertTrue(t.lossy)
 
     def test_numbered_blank_is_a_ruled_blank(self):
         for sub in ("英語", "數學", "自然"):
@@ -37803,6 +40382,1978 @@ class GsatPdfChecksTest(unittest.TestCase):
         self.assertEqual(lc._face("BiauKaiTC"), "kai")
         self.assertEqual(lc._face("Type3 (12 0 R)"), "unknown")  # 看不出字型名的不算
 
+class LetterGridTest(unittest.TestCase):
+    """斜體或正體：不一句一句測，用組合表和隨機算式。平常抽樣；設環境變數 MOCK_EXAM_FULL=1 跑全部。"""
+    FULL = bool(os.environ.get("MOCK_EXAM_FULL"))
+
+    def error_rate(self, rows, dialect: str = "browser") -> tuple[float, list]:
+        t, wrong = layout.TextCtx("數學", "", dialect, False), []
+        for line in rows:
+            got = letter_marks(t.rich(line.replace("⟨", "").replace("⟩", "")))
+            if got != wanted_marks(line):
+                wrong.append((line, show_marks(got)))
+        return len(wrong) / max(len(rows), 1), wrong
+
+    def sample(self, rows, n: int) -> list[str]:
+        rows = [line for _kind, line, _u in rows]
+        return rows if self.FULL else random.Random(20261228).sample(rows, n)
+
+    def test_grid_values_units_and_tails(self):
+        for dialect, n in (("browser", 30000), ("mupdf", 8000)):
+            rate, wrong = self.error_rate(self.sample(grid_rows(), n), dialect)
+            self.assertEqual(wrong[:10], [], f"{dialect} {rate:.2%}")
+
+    def test_second_grid(self):
+        """改完規則才寫的第二份；唯一刻意不同的是「AB = 7 MB」（MB 當線段）。"""
+        for dialect, n in (("browser", 20000), ("mupdf", 6000)):
+            rate, wrong = self.error_rate([r for r in self.sample(grid2_rows(), n) if not re.match(r"⟨AB⟩ = .* MB", r)], dialect)
+            self.assertEqual(wrong[:10], [], f"{dialect} {rate:.2%}")
+
+    def test_random_expressions(self):
+        """隨機算式每次都一樣（固定種子）；留一點點餘裕給真正有歧義的寫法。"""
+        r = RandomLetters(1)
+        rate, wrong = self.error_rate([r.with_unit() if i % 2 else r.equation() for i in range(60000 if self.FULL else 12000)])
+        self.assertLess(rate, 0.0005, wrong[:10])
+
+    def test_sentences_do_not_disturb_each_other(self):
+        """兩三句接在一起，前後句的字母不能互相影響。"""
+        r, rows = random.Random(3), [line for k, line, _u in grid_rows() if k != "緊貼單位字母"]
+        rows = [r.choice(("。", "，", "；", "。又 ")).join(r.choice(rows).strip("\n").rstrip("。，；、？") for _ in range(r.choice((2, 2, 3)))) for _ in range(40000 if self.FULL else 8000)]
+        rate, wrong = self.error_rate(rows)
+        self.assertLess(rate, 0.002, wrong[:10])
+
+    def test_ambiguous_cases_are_decided_on_purpose(self):
+        """上下文決定不了的，固定這樣判（寫在 layout-and-rendering.md）；\\\\text、\\\\mathit 一定改得動。"""
+        for line in AMBIGUOUS.strip().split("\n"):
+            line, _, want = line.partition(" ⇒ ")
+            got = letter_marks(layout.TextCtx("數學", "", "browser", False).rich(line.replace("⟨", "").replace("⟩", "")))
+            self.assertEqual(show_marks(got), show_marks(wanted_marks(want or line)), line)
+        for u in GRID_LETTERS + ["AB", "ax", "GB"]:
+            for form, italic in (("5\\text{%s}", False), ("5 \\text{ %s}", False), ("$5\\text{%s}$", False), ("5 \\mathit{%s}", True), ("$5\\ \\mathit{%s}$", True), ("（\\mathit{%s}）", True), ("(\\text{%s})", False)):
+                got = letter_marks(layout.TextCtx("數學", "", "browser", False).rich(form % u))
+                self.assertEqual({i for _c, i in got}, {italic}, form % u)
+
+
+SKIP_WORDS = r"sin|cos|tan|log|ln|det|gcd|lcm|lim|tri|angle|bar|frac|sqrt|cases|arc|blank|answer"
+
+
+def letter_marks(out: str) -> list[tuple[str, bool]]:
+    """排好的 HTML → 每個西文字母是不是斜體（函數名不比）。"""
+    out = re.sub(r'<i class="v">(.*?)</i>', lambda m: "⟨" + re.sub(r"<[^>]+>", "", m.group(1)) + "⟩", out)
+    return wanted_marks(html.unescape(re.sub(r"<[^>]+>", "\x00", out)))
+
+
+def wanted_marks(line: str) -> list[tuple[str, bool]]:
+    line = re.sub(rf"\\(?:begin|end)\{{[a-z]+\}}|\\[A-Za-z]+|(?<![A-Za-z⟨])(?:{SKIP_WORDS})(?![A-Za-z])", " ", line)
+    out, italic = [], False
+    for c in line:
+        italic = c == "⟨" or italic and c != "⟩"
+        if c.isascii() and c.isalpha():
+            out.append((c, italic))
+    return out
+
+
+def show_marks(marks: list[tuple[str, bool]]) -> str:
+    return " ".join(f"⟨{c}⟩" if i else c for c, i in marks)
+
+
+# ── 組合表：值×單位×後文、句型×字母×後文。期望值由句型決定，和程式怎麼判斷無關。⟨ ⟩ 框的要斜體 ──
+GRID_LETTERS = list("gLmshNJWVAK")
+GRID_UNITS = ["m²", "m³", "m^2", "cm", "cm²", "km", "kg", "mL", "min", "m/s", "m/s²", "km/h", "g/cm³", "N·m", "A·h", "W·h", "kg·m/s²", "N/m²", "L/min", "rad/s", "GB", "MHz", "hPa", "kWh", "mAh", "°C", "Ω", "μg"]
+# 值：〔種類, 寫法〕。每一種都接「空一格＋單位」
+GRID_VALUES = [("數字", "5"), ("小數", "3.5"), ("千分位", "1,200"), ("分數", "{frac(1,2)}"), ("帶分數", "1{frac(1,2)}"), ("分數", "3/4"), ("分數", "$\\frac{3}{4}$"), ("負數", "−3"), ("負數", "-3"),
+          ("根號", "√2"), ("根號", "3√2"), ("根號", "$\\sqrt{3}$"), ("根號", "2{sqrt(3)}"), ("圓周率", "2π"), ("圓周率", "$2\\pi$"), ("圓周率", "9π"), ("次方", "10^3"), ("次方", "$2^3$"), ("科學記號", "1.5×10^8"), ("科學記號", "$1.5\\times10^{8}$"),
+          ("空格", "＿＿＿"), ("空格", "___"), ("空格", "{{blank}}"), ("空格", "{{answer}}"), ("空格", "□"), ("空格", "（　　）"), ("空格", "(   )"), ("空格", "__3__"),
+          ("括號算式", "(20−⟨x⟩)"), ("括號算式", "(⟨x⟩−5)"), ("括號算式", "(60+⟨v⟩)"), ("括號算式", "(⟨x⟩+2)"), ("括號算式", "2(⟨x⟩+1)"), ("括號算式", "$(20-⟨x⟩)$"), ("括號算式", "（12－3⟨x⟩）"), ("括號算式", "(100 − 2⟨x⟩)"),
+          ("變數", "⟨x⟩"), ("變數", "$⟨x⟩$"), ("變數", "2⟨x⟩"), ("變數", "$2⟨x⟩$"), ("變數", "$⟨x⟩+5$"), ("變數", "⟨x⟩²"), ("變數", "$⟨x⟩^2$"), ("變數", "⟨t⟩"), ("變數", "⟨a⟩_1"), ("變數", "⟨ab⟩"), ("變數", "⟨a⟩/2"),
+          ("範圍", "5～8"), ("範圍", "5~8"), ("範圍", "3–5")]
+GRID_LEADS = ["", "長為 ", "約 ", "共 ", "得 ⟨d⟩=", "結果＝", "，", "剩下", "= ", "是"]
+GRID_TAILS = ["", "。", "，", "；", "、", "？", "）", "的東西", " 的東西", "高", "（約）", "，求 ⟨x⟩ 的值", "×2", " × 2", " ÷ 4", "＋3 {u}", " + 3 {u}", " − 1 {u}", "＝3 {u}", " = 3 {u}", " > 2 {u}", "：3 {u}", "\n再來",
+         "或 8 {u}", " = ＿＿＿ cm", " = 100 cm", "，長 5 m", "、⟨R⟩=5 Ω", "，⟨P⟩ 為壓力", " 以上", "，故選 (B)。"]
+MATH_UNITS = ["$5\\ {u}$", "$5\\,{u}$", "$⟨d⟩=5\\ {u}$", "$5 {u}$", "$5\\text{{ {u}}}$", "$\\frac{{3}}{{4}}\\text{{ {u}}}$", "$3.5\\;{u}$", "$⟨x⟩\\text{{ {u}}}$"]
+# 括號裡的單位：前面是算式結果、文字、空格
+BRACKET_LEADS = ["5×4=20", "12÷4＝3", "3.6−1.8=1.8", "答：24", "24 ", "⟨x⟩=6", "⟨x⟩=6 ", "√25=5", "(20−8)÷2=6", "＿＿＿", "＿＿＿ ", "□", "共 12", "$2\\times 3=6$", "$\\frac{1}{2}$", "2^3", "用量", "單位", "", "單位 ", "9π"]
+BRACKETS = [("（", "）"), ("(", ")"), (" (", ")")]
+
+VARS = "abcdefghjklmnopqrstuvwxyz" + "ABCDEFGHJKLMNOPQRSTUVWXYZ"
+VAR_FORMS = [("係數", "$2{w}$"), ("係數", "$3{w}+1$"), ("係數", "$-2{w}$"), ("係數", "3{w}+2=11"), ("係數", "⟨x⟩=2{w}"), ("係數", "求 3{w}"), ("係數", "$0.5{w}$"), ("係數", "$\\frac{{1}}{{2}}{w}$"), ("係數", "5{w}−3{w}"), ("係數", "|2{w}|"),
+             ("次方", "${w}^2$"), ("次方", "{w}²"), ("次方", "2^{w}"), ("次方", "$2^{w}$"), ("次方", "$⟨a⟩^{{{w}+1}}$"), ("次方", "2{w}²"),
+             ("分母", "$\\frac{{1}}{{{w}}}$"), ("分母", "{{frac(3,{w})}}"), ("分母", "$\\frac{{2{w}}}{{3}}$"),
+             ("函數引數", "⟨f⟩({w})"), ("函數引數", "$⟨f⟩({w})$"), ("函數引數", "$\\log {w}$"), ("函數引數", "$\\sin {w}$"), ("函數引數", "⟨P⟩({w})"),
+             ("相乘", "$\\pi ⟨r⟩^2{w}$"), ("相乘", "π⟨r⟩²{w}"), ("相乘", "$(⟨x⟩+1){w}$"),
+             ("下標", "$⟨a⟩_{w}$"), ("下標", "${w}_1$"), ("下標", "⟨a⟩_{w}"), ("下標", "{w}_1"), ("下標", "$⟨S⟩_{{2{w}}}$"),
+             ("單獨", "${w}$"), ("單獨", "設 {w}"), ("單獨", "求 {w}"), ("單獨", "若 {w}"), ("單獨", "已知 {w}"), ("單獨", "因此 {w}"), ("單獨", "⟨x⟩ 與 {w}"), ("單獨", "⟨x⟩、{w}"), ("單獨", "|{w}|"), ("單獨", "√{w}"), ("單獨", "$\\sqrt{{{w}}}$"),
+             ("運算", "⟨x⟩+{w}"), ("運算", "⟨x⟩ − {w}"), ("運算", "⟨x⟩={w}"), ("運算", "$⟨x⟩={w}$"), ("運算", "3×{w}"), ("運算", "{w}+⟨y⟩"), ("運算", "$⟨x⟩ \\le {w}$"), ("座標", "({w}, 3)"), ("座標", "$({w},3)$")]
+VAR_TAILS = ["", "。", "，", "；", "、", "？", "的值", " 的值", "為正數", " 為正數", " 是整數", "（已知）", "×2", " × 2", " ÷ 4", " + 3", " − 1", "＝3", " = 3", " > 2", "≠0", "\n再來", " 或 8", "，又 ⟨x⟩=3", " 與 ⟨n⟩", "，故選 (B)。"]
+# 數字緊貼單位字母、前後又沒有變數的證據：一律當單位（正體）；後面是「的值」「＋3」「＝3」這些才是變數
+GLUED = {"$2{w}$", "$-2{w}$", "$0.5{w}$", "$\\frac{{1}}{{2}}{w}$", "2{w}²", "5{w}−3{w}"}
+NO_EVIDENCE = {"", "。", "，", "；", "、", "？", "（已知）", "×2", " × 2", " ÷ 4", "\n再來", " 或 8", "，又 ⟨x⟩=3", " 與 ⟨n⟩", "，故選 (B)。"}
+PRODUCTS = ["ax", "by", "at", "vt", "mx", "an", "in", "am", "mg", "Ax", "By", "Cy", "Kx", "aX", "kX", "abc", "mnp", "xy", "is", "or", "to", "Ah", "Bxy"]
+PRODUCT_FORMS = ["⟨{w}⟩+⟨b⟩=0", "⟨y⟩=⟨{w}⟩", "$⟨{w}⟩$", "$⟨y⟩=⟨{w}⟩+⟨b⟩$", "3⟨{w}⟩+1", "$2⟨{w}⟩$", "⟨y⟩ = ⟨{w}⟩ + ⟨b⟩", "½⟨{w}⟩²", "⟨c⟩−⟨{w}⟩=2", "⟨x⟩²+⟨{w}⟩+1", "$\\frac{{⟨{w}⟩}}{{2}}$", "⟨E⟩(⟨{w}⟩+⟨b⟩)"]
+VERTICES = [("五邊形", "ABCDE"), ("正六邊形", "ABCDEF"), ("正八邊形 ", "ABCDEFGH"), ("五角星", "PQRST"), ("多邊形 ", "ABCDEFG"), ("四角錐 ", "OABCD"), ("凸五邊形 ", "KLMNO"), ("△", "ABC"), ("四邊形 ", "PQRS"), ("△", "GLM"), ("∠", "NVA")]
+
+
+def grid_rows():
+    for (kind, v), u, tail in itertools.product(GRID_VALUES, GRID_LETTERS + GRID_UNITS, GRID_TAILS):
+        yield "單位｜" + kind, f"{v} {u}{tail.format(u=u)}", u
+    for lead, v, u in itertools.product(GRID_LEADS, ("5", "3.5", "＿＿＿", "(20−⟨x⟩)", "{frac(1,2)}", "⟨x⟩"), GRID_LETTERS + GRID_UNITS):
+        for tail in ("", "。", "的東西", "，"):
+            yield "單位｜前文", f"{lead}{v} {u}{tail}", u
+    for form, u, tail in itertools.product(MATH_UNITS, GRID_LETTERS + ["cm", "m^2", "m/s", "N\\cdot m", "km/h"], ("", "。", "，", "的東西", "、⟨R⟩", "，求 ⟨x⟩")):
+        yield "單位｜$ 裡", form.format(u=u) + tail, u
+    for lead, (a, b), u, tail in itertools.product(BRACKET_LEADS, BRACKETS, GRID_LETTERS + GRID_UNITS, ("", "。", "，", "的東西", "÷8", "=2")):
+        if lead or tail != "=2":                           # 句首的 (m)=2 是等式
+            yield "單位｜括號", f"{lead}{a}{u}{b}{tail}", u
+    for (kind, form), w, tail in itertools.product(VAR_FORMS, VARS, VAR_TAILS):
+        unit = form in GLUED and tail in NO_EVIDENCE and w in "gLmshNJWVA"
+        yield "緊貼單位字母" if unit else "變數｜" + kind, form.replace("{w}", w if unit else f"⟨{w}⟩").replace("{{", "{").replace("}}", "}") + tail, w
+    for w, form, tail in itertools.product(PRODUCTS, PRODUCT_FORMS, ("", "。", "，求 ⟨x⟩", " 的圖形")):
+        if w in ("am", "mg") and form == "$2⟨{w}⟩$":       # 2 mg、2 am 和 2×m×g 分不出來，照課文當單位
+            continue
+        yield "變數｜兩個字母相乘", form.replace("{w}", w).replace("{{", "{").replace("}}", "}") + tail, w
+    for (kind, w), form, tail in itertools.product(VERTICES, ("{k}⟨{w}⟩", "如圖，{k}⟨{w}⟩", "${w2}$", "{k}$⟨{w}⟩$"), ("", "。", " 中", "的面積", "，求 ⟨x⟩")):
+        yield "變數｜頂點名", form.replace("{k}", kind).replace("{w2}", f"⟨{w}⟩").replace("{w}", w) + tail, w
+
+
+# 第二份組合表：改完規則之後才寫，值、單位、後文、句型都換過，用來估真正的錯誤率
+GRID2_UNITS = list("gLmshNJWVA") + ["mol", "dm", "nm", "atm", "J/s", "V/m", "g/mL", "mL/s", "m³/s", "kg/m³", "mm", "mm²", "Gbps", "kJ", "kN", "m^3", "μm", "MB", "N·s", "m·s⁻²", "m s⁻¹", "m s^{-1}"]
+GRID2_VALUES = [("數字", x) for x in ("5.0", "12", "１２", "0.5", "±2", "+3", "約3", "大約 3", "將近 100", "第一段 3", "2 或 3", "1/2", "2.5×10^{-3}", "$2.5\\times 10^{-3}$", "3.14", "2.5×10⁸", "10⁻³")] + \
+         [("算式", x) for x in ("$\\sqrt{2}+1$", "$\\frac{⟨x⟩}{2}$", "{frac(⟨x⟩,3)}", "(⟨a⟩+⟨b⟩)", "$\\frac{⟨a⟩+⟨b⟩}{2}$", "3(⟨n⟩−1)", "($⟨x⟩+3$)", "(2⟨n⟩+1)", "$3⟨n⟩-1$", "(⟨x⟩−1)/2", "2√(⟨x⟩)", "$2\\sqrt{⟨x⟩}$", "⟨x⟩(⟨x⟩+5)")] + \
+         [("變數", x) for x in ("⟨y⟩", "⟨h⟩", "⟨d⟩", "⟨V⟩", "⟨S⟩", "⟨x⟩_2", "$⟨x⟩_2$", "⟨xy⟩", "3⟨ab⟩", "⟨r⟩^2", "½⟨a⟩", "⟨x⟩₁", "⟨a⟩₂", "⟨r⟩²", "$\\overline{⟨AB⟩}$")] + \
+         [("空格", x) for x in ("______", "＿＿", "（  ）", "（）", "〔　　〕", "□□", "◯", "？", "□.□")]
+GRID2_TAILS = ["", "以內。", "（估計值）", "！", "…", "」", "』的意思", "]", ")。", "；⟨k⟩=3", " ≥ 2 {u}", " ≠ 3 {u}", " 和 8 {u}", "與 8 {u}", " = 2 × 3 {u}", "＝6 {u}÷2", " × ⟨x⟩", " + ⟨x⟩ {u}", " = (⟨x⟩+2) {u}", " = ＿＿＿ {u}", "，設 ⟨k⟩ 為正數",
+         "\n(A) 1", "，⟨A⟩、⟨B⟩ 兩點", " ÷ (3 {u})", " 時", "就", "\n", "，5 {u}，7 {u}", " → 3 {u}", " 減 2 {u}"]
+GRID2_LEADS = ["", "高度是 ", "＝", "= ", "⟨x⟩ = ", "∴ ", "(", "「", "，", "減少 ", "≒", "比 ⟨x⟩ 多 ", "(1) ", "1. ", "答：", "⟨AB⟩ = "]
+UP, LO = "ABCDEFGHJKLMNOPQRSTUVWXYZ", "abcdefghjklmnopqrstuvwxyz"
+ANY = ["令 {w}=⟨x⟩+1", "{w}:⟨n⟩=2:3", "{w}∈⟨S⟩", "{w}⊥⟨n⟩", "|{w}−3|", "$\\sqrt[3]{{{w}}}$", "${w}^{{-1}}$", "{{sqrt({w})}}", "$\\hat{{{w}}}$", "$\\bar{{{w}}}$", "2({w}+1)", "({w}+1)²", "3{w}:4", "$-{w}$", "若 2{w} 為偶數", "{w} 的 2 倍", "⟨x⟩ 是 {w} 的函數",
+       "變數 {w}", "常數 {w}", "{w} 增加 3", "把 {w} 代入", "以 {w} 表示", "用 {w} 表示 ⟨x⟩", "當 {w} 變大時", "和 {w} 一樣大", "即 {w}", "$2{w}+⟨x⟩$", "$⟨x⟩^{{2{w}}}$", "$\\frac{{{w}+1}}{{2}}$", "⟨x⟩>{w}>0", "∵{w}>0", "（{w}>0）", "$|{w}|\\ge 2$", "{w}²+1", "$({w}+1)({w}-1)$", "{{cases({w}+1=2; 3{w}=6)}}", "$⟨a⟩_{{{w}-1}}$",
+       "若 {w}、⟨n⟩ 互質", "$\\log_2 {w}$", "$⟨f⟩({w})=2{w}$", "解得 {w}=3", "所以{w}=3", "其中{w}為實數", "$3{w}=9$", "⟨x⟩+{w}+⟨y⟩", "⟨x⟩−2{w}+1", "$2^{{{w}}}\\times 3$"]
+LOWER = ["第 {w} 項", "{w} 個", "每人 {w} 元", "有 {w} 人", "{w} 歲", "走 {w} 公里", "{w} 軸", "{w}%", "{w}°", "正 {w} 邊形", "{w}′"]
+UPPER = ["點 {w}", "直線 {w}", "圓 {w}", "{w}(2, 3)", "$\\angle {w}$", "∠{w}=30°", "△⟨ABC⟩ 與 {w} 點", "集合 {w}", "{w}∩⟨S⟩", "平面 {w}", "{w} 點坐標", "事件 {w} 發生", "矩陣 {w}", "{w} 袋", "{w} 為 ⟨BC⟩ 的中點", "{w}′"]
+GRID2_VAR_TAILS = ["", "。", "，求 ⟨x⟩", "；", "，長 5 m", " 時", "，故選 (C)。", "\n(A) 1", "（如圖）", "，而 ⟨p⟩=3"]
+
+
+def grid2_rows():
+    for (k, v), u, tail in itertools.product(GRID2_VALUES, GRID2_UNITS, GRID2_TAILS):
+        if u[0] not in v:                                  # 「h h」「V V」同一個字母又當變數又當單位，不測
+            yield "單位｜" + k, f"{v} {u}{tail.format(u=u)}", u
+    for lead, v, u in itertools.product(GRID2_LEADS, ("7", "2.5", "3/5", "______", "(⟨x⟩−1)", "⟨y⟩"), GRID2_UNITS):
+        for tail in ("", "。", "，", "左右"):
+            yield "單位｜前文", f"{lead}{v} {u}{tail}", u
+    for lead, u, tail in itertools.product(("＝30", "=2.5", "3+4=7", "總共 9", "{frac(1,2)}", "$⟨x⟩=5$", "約 8", "______", "結果是 100", "（1/2）", "−3"), GRID2_UNITS, ("", "。", "，合計", "的水", "＋2＝3")):
+        yield "單位｜結果後的括號", f"{lead}（{u}）{tail}", u
+    for forms, letters, k in ((ANY, UP + LO, "通用"), (LOWER, LO, "小寫"), (UPPER, UP, "大寫")):
+        for f, w, tail in itertools.product(forms, letters, GRID2_VAR_TAILS):
+            yield "變數｜" + k, f.replace("{w}", f"⟨{w}⟩").replace("{{", "{").replace("}}", "}") + tail, w
+    for w, f, tail in itertools.product(["bx", "ay", "cx", "dt", "gt", "ma", "mv", "pq", "rs", "uv", "kx", "am", "is", "be", "we", "Bx", "Ay", "Dx", "bY", "pV", "nR"], ["⟨x⟩²−⟨{w}⟩=0", "⟨{w}⟩=6", "2⟨{w}⟩=6", "$3⟨{w}⟩-1$", "⟨p⟩+⟨{w}⟩", "$\\sqrt{⟨{w}⟩}$", "⟨{w}⟩≤5", "（⟨{w}⟩−1）", "⟨y⟩＝⟨{w}⟩＋1"], GRID2_VAR_TAILS):
+        yield "變數｜兩個字母相乘", f.replace("{w}", w) + tail, w
+
+
+class RandomLetters:
+    """隨機算式：接上單位（單位正體、算式裡的字母斜體），或寫成等式（全部斜體）。"""
+    NOT_PRODUCTS = set("US NZ HK SG AU CA NT GB MB TB KB MW GW nm dm atm ha mg ml hr am pm cm mm km kg cc dB kB kV kN kJ kW mA mL Hz Pa log ln is in on or if at by an as be we it no to of".split())
+
+    def __init__(self, seed: int):
+        self.r = random.Random(seed)
+
+    def product(self, letters: str) -> str:
+        while True:
+            w = "".join(self.r.choice(letters) for _ in range(self.r.choice((1, 1, 1, 2))))
+            if w not in self.NOT_PRODUCTS and w not in layout.FUNCS:
+                return w
+
+    def term(self, tex: bool, deep: bool = False) -> str:
+        r, pick = self.r.random(), self.r.choice
+        num, letters = pick(("", "2", "3", "5", "12", "0.5")), "abcdefghjklmnpqrstuvwxyz" if self.r.random() < .75 else "ABCDEFGHJKLMNPQRSTUVWXYZ"
+        if r < .15:
+            return pick(("3", "7", "15", "2.5"))
+        if r < .55:
+            return f"{num}⟨{self.product(letters)}⟩"
+        if r < .68:
+            return f"{num}⟨{pick(letters)}⟩" + (pick(("^2", "^3")) if tex or self.r.random() < .5 else pick("²³"))
+        if r < .76:
+            return f"⟨{pick('abcdefghjklmnpqrstuvwxyz')}⟩_{pick('123')}"
+        if not deep and r < .86:
+            return f"{num}({self.expression(tex, True)})"
+        if r < .93:
+            return f"\\frac{{{self.term(tex, True)}}}{{{pick(('2', '3', '⟨x⟩'))}}}" if tex else f"{{frac(⟨{pick(letters)}⟩,{pick('235')})}}"
+        return f"\\sqrt{{{pick(('2', '⟨x⟩', '⟨a⟩+1'))}}}" if tex else f"√{pick('235')}"
+
+    def expression(self, tex: bool, deep: bool = False) -> str:
+        space, out = "" if tex else self.r.choice(("", " ")), self.term(tex, deep)
+        for _ in range(self.r.choice((0, 1, 1, 2))):
+            out += space + self.r.choice("+-" if tex else "+−") + space + self.term(tex, deep)
+        return out
+
+    def with_unit(self) -> str:
+        pick = self.r.choice
+        while True:
+            u, k = pick(GRID_LETTERS + GRID_UNITS + GRID2_UNITS), self.r.random()
+            e = f"${self.expression(True)}$" if k < .45 else f"({self.expression(False)})" if k < .8 else self.term(False)
+            same = set(re.findall("[A-Za-z]", e)) & set(u)          # 同一個字母又當變數又當單位，不考
+            if not same and not re.fullmatch(r"\([\d.]+\)|⟨[A-Z]{2}⟩", e) and ("√" not in e or k < .8) and (k < .45 or k >= .8 or re.search("[+−]", e)):
+                return pick(("長為 ", "", "剩下 ", "答：", "共有 ", "⟨p⟩=", "得到")) + e + " " + u + pick(GRID_TAILS + GRID2_TAILS).replace("{u}", u).rstrip("\n")
+
+    @staticmethod
+    def settled(side: str) -> bool:
+        """緊貼數字的單位字母，同一邊要有別的變數或純數當證據；沒有的（5m、r=5g）照規則是單位，不拿來考變數。"""
+        glued = r"⟨[gLmshNJWVA]⟩"
+        if not re.search(rf"\d(?:{glued}|⟨(?:mg|am)⟩)", side.replace("(", "")):
+            return True
+        terms = [x for x in re.split(r"\s*[+−-]\s*", re.sub(r"\([^()]*\)|\\(?:frac|sqrt)(?:\{[^{}]*\})+|\{frac\([^)]*\)\}", "⟨x⟩", side)) if x]
+        return not re.search(rf"\([^()]*\d{glued}", side) and len(terms) > 1 and any(not re.search(glued, x) for x in terms)
+
+    def equation(self) -> str:
+        pick = self.r.choice
+        while True:
+            tex = self.r.random() < .4
+            left, right = self.expression(tex), self.expression(tex)
+            e = left + pick(("=", ">", "\\le ") if tex else ("=", " = ", "＝", ">", "≤")) + right
+            if re.search("[A-Za-z]", e) and self.settled(left) and self.settled(right):
+                return pick(("", "若 ", "已知 ", "解 ", "∴ ", "設")) + (f"${e}$" if tex else e) + pick(("", "。", "，求 ⟨x⟩", "，則", "的解", " 的圖形"))
+
+
+# 上下文決定不了、刻意這樣判的寫法
+AMBIGUOUS = r"""
+2m
+長 2m
+2m²
+2⟨m⟩²+1
+$2m$
+$-2m$
+設 $⟨m⟩=3$，$2⟨m⟩$
+設 ⟨m⟩ 為整數，2⟨m⟩
+設 ⟨m⟩=3，長 5m
+2⟨m⟩ 公尺
+⟨x⟩=2⟨m⟩
+⟨h⟩=2m
+2⟨h⟩ m
+長 (20−2⟨x⟩)m
+($⟨x⟩+1$)m
+$2 m$
+$2\ m$
+設 $⟨m⟩=3$，$2 ⟨m⟩$
+高(⟨h⟩)
+高度(h)
+質量(⟨m⟩)
+距離(m)
+⟨x⟩ (m)
+⟨x⟩(⟨m⟩)
+2(⟨m⟩)+3
+=2(m)
+3 ⟨m⟩ + 2
+3 m + 2 m
+⟨A⟩ 餐與 ⟨B⟩ 餐
+A 型與 B 型
+⟨A⟩、⟨B⟩
+5 A、⟨R⟩=2 Ω
+1 ⟨A⟩、⟨B⟩ 兩地
+每 m 5 元
+以 ⟨m⟩ 表示
+以 m 為單位
+⟨AB⟩ = 7 ⟨MB⟩
+檔案 7 MB
+5 ⟨C⟩
+"""
+
+# 斜體或正體的標準答案：⟨ ⟩ 框起來的要排斜體（變數、點、線、集合），其他西文都要正體（單位、代號、等第、縮寫）。標題第一欄是科目
+LETTERS = r"""
+# 數學｜單位：數字、空白、單位（後面接運算符號、平方、標點都一樣）
+1 m = 100 cm
+1 L = 1000 mL
+1 h = 60 min
+1 h = 60 × 60 s
+1 kg = 1000 g
+1 m = 100 公分
+1 m＝100 cm
+5 m = ＿＿＿ cm
+1 m² = 10000 cm²
+1 N = 1 kg·m/s²
+1 J = 1 N·m
+3 L + 2 L = 5 L
+水桶原有 3 L 的水，再加 2 L，3 L + 2 L = 5 L。
+3 m－1 m＝2 m
+5 km + 3 m
+12 h − 3 h = 9 h
+5 m × 3 m 的地毯
+2 m x 3 m 的布
+5 V ÷ 2 A = 2.5 Ω
+5 N > 3 N
+10 g：20 g = 1：2
+5 m～8 m
+長方形長 5 m、寬 3 m，面積是 15 m²，合 150000 cm²。
+體積 2 m³ 的水
+20 m^2 的房間
+面積 15 m2
+500 m^3 的水庫
+水 5 L，倒掉 2 L，剩 3 L
+2 m 50 cm
+3 h 20 min
+100 m 賽跑
+2 m 長
+每 1 m 賣 30 元
+5 m 和 3 m
+2 L 裝
+5 m（約）
+5 m (公尺)
+電流 5 A、電壓 220 V、功率 1100 W
+5 A 的電流
+有 5 N 的力
+300 K 約是 27°C
+氣溫 20°C，華氏 68°F
+比例尺 1：50000，圖上 2 cm 代表 1000 m
+海拔 3952 m 的玉山
+北緯 23.5°N、東經 121°E
+繩長 {frac(1,2)} m
+繩長 $\frac{3}{4}$ m
+繩長 3/4 m
+約 1.5×10^8 m
+光速約 $3\times10^{8}\ m/s$
+2√3 m 的鋼索
+圓面積 9π m²
+$20\ m/s$
+$5\,m$ 與 $5~m$
+速率 $⟨v⟩=20\ m/s$
+電流 $⟨I⟩=2\ A$
+功 $⟨W⟩=20\ J$
+$⟨F⟩=10\ N$
+$20\text{ m}^2$
+$50\text{ m}$
+$\overline{⟨AB⟩}=3\ m$
+⟨AB⟩=5 m、⟨BC⟩=3 m
+# 數學｜單位：緊接在數字後面（課文常見）
+長 3m 的繩子
+跑 100m
+220V 的電壓
+100g 的水
+3L 的牛奶
+5A 的電流
+每秒 5m
+一間 15m² 的教室
+身高 1.7m，體重 60kg
+繩子（5m）
+時速 60km/h
+1m=100cm
+5m
+100g
+# 數學｜複合單位
+9.8 m/s²
+加速度 9.8 m/s^2
+密度 1 g/cm³
+密度 $1\ g/cm^3$
+3 N·m 的力矩
+1 A·h 的電池
+0.5 W·h
+10 kg·m/s²
+力的單位是 kg·m/s²
+力矩的單位是 N·m
+流量 3 L/min
+速率 2 m/秒
+速率 5 m s^{-1}
+壓力 5 N/m²
+60 km/h = 1 km/min
+比熱 1 cal/(g·°C)
+每日 3 g/kg
+# 數學｜括號裡的單位、沒有數字的單位
+(m²)
+距離(m)
+距離 (m)
+面積（m²）
+電流(A)
+電壓（V）
+質量(g)
+速率 (km/h)
+時間(s)與距離(m)的關係
+時間 ⟨t⟩(s)
+位移 ⟨x⟩ (m)
+速度 ⟨v⟩ (m/s)
+BMI = 體重(kg) ÷ 身高(m)²
+單位：m
+（單位：m²）
+以 m 為單位
+每 m² 賣 100 元
+每 m 賣 30 元
+把 5 km 換成 m
+cm、m、km 都是長度單位
+mL 和 L 的換算
+高(⟨h⟩)、底(⟨a⟩)
+圓柱體積(⟨V⟩)
+# 數學｜變數後面接單位
+長 ⟨x⟩ m、寬 ⟨y⟩ m
+水深 ⟨x⟩ m。
+時間 $⟨t⟩$ s 後
+質量 $⟨m⟩$ kg
+水桶容量 ⟨x⟩ L
+寬 (⟨x⟩+2) m
+長 $(2⟨x⟩+1)$ m
+底 ⟨a⟩ 公分、高 ⟨h⟩ 公分
+走了 $2⟨m⟩$ 公尺
+走了 2⟨m⟩ 公尺
+每小時 3⟨h⟩ 個
+$⟨h⟩$ 小時走 $⟨s⟩$ 公里
+# 數學｜變數與係數
+$⟨V⟩=\pi ⟨r⟩^2⟨h⟩$
+$⟨V⟩=\pi ⟨r⟩^2 ⟨h⟩$
+$⟨V⟩=\frac{1}{3}\pi ⟨r⟩^2⟨h⟩$
+⟨V⟩=π⟨r⟩^2⟨h⟩
+⟨V⟩=π⟨r⟩²⟨h⟩
+圓柱半徑 $⟨r⟩$、高 $⟨h⟩$，體積 $⟨V⟩=\pi ⟨r⟩^2⟨h⟩$；又 $2^⟨m⟩=8$，求 $⟨m⟩$。
+$2\pi ⟨rh⟩$
+$2\pi ⟨h⟩$
+$⟨x⟩^2⟨m⟩$
+$2^⟨m⟩$ 的值
+2^⟨m⟩ 的值
+$⟨a⟩^⟨m⟩\times ⟨a⟩^⟨n⟩=⟨a⟩^{⟨m⟩+⟨n⟩}$
+$3^⟨m⟩=27$，求 $⟨m⟩$
+$⟨x⟩=2⟨m⟩$
+⟨x⟩=2⟨m⟩
+求 $3⟨A⟩$
+求 3⟨A⟩
+求矩陣 $2⟨A⟩$ 與 $⟨A⟩^2$
+$2⟨A⟩$ 的行列式
+2⟨A⟩ 的行列式
+3⟨A⟩+2⟨B⟩
+3 ⟨A⟩ + 2 ⟨B⟩
+$3 ⟨A⟩ + 2 ⟨B⟩$
+⟨A⟩、⟨B⟩ 是矩陣，3⟨A⟩+2⟨B⟩
+$⟨y⟩=3⟨x⟩+2⟨m⟩$
+⟨y⟩ = 3 ⟨x⟩ + 2 ⟨m⟩
+$3⟨m⟩-2⟨n⟩=5$
+3 ⟨m⟩ − 2 ⟨n⟩ = 5
+2⟨m⟩+1=7
+3 ⟨m⟩ = 9
+若 $⟨m⟩=5$，則 $2⟨m⟩$ 的值
+若 ⟨m⟩=5，則 2⟨m⟩ 的值
+若 $⟨m⟩=5$，則 $2 ⟨m⟩$ 的值
+$-2m$
+$2⟨g⟩$ 與 $3⟨h⟩$ 互為相反數
+$⟨x⟩+3⟨m⟩$、$⟨x⟩-2⟨m⟩$
+$⟨a⟩=2⟨m⟩$，$⟨b⟩=3⟨n⟩$
+$⟨a⟩_⟨m⟩$
+$⟨S⟩_{2⟨m⟩}$
+$⟨C⟩^5_⟨m⟩$
+$⟨x⟩^2+2⟨mx⟩+⟨m⟩^2$
+$(⟨x⟩+⟨m⟩)(⟨x⟩-⟨m⟩)$
+$\frac{⟨m⟩}{⟨n⟩}$
+$\frac{2⟨m⟩}{3⟨n⟩}$
+$\frac{2⟨m⟩}{3}$
+$\sqrt{2⟨m⟩}$
+$⟨m⟩<2$
+$2⟨s⟩=⟨a⟩+⟨b⟩+⟨c⟩$
+$\log 2⟨m⟩$
+$|2⟨m⟩|$
+|2⟨m⟩|
+$(2⟨m⟩,3)$
+(2⟨m⟩,3)
+$2⟨m⟩$ 為偶數
+2⟨m⟩ 為偶數
+$⟨h⟩=\frac{1}{2}⟨gt⟩^2$
+$⟨h⟩=\frac{1}{2} ⟨g⟩ ⟨t⟩^2$
+$⟨v⟩=⟨gt⟩$
+$⟨F⟩=⟨mg⟩$
+$⟨m⟩\cdot ⟨g⟩$
+{cases(⟨x⟩+⟨y⟩=7; ⟨x⟩-⟨y⟩=2⟨m⟩)}
+\begin{pmatrix}2⟨m⟩&1\\0&3⟨g⟩\end{pmatrix}
+\(2⟨m⟩+1\)
+{frac(2⟨m⟩,3)}
+直線 ⟨L⟩ 的斜率 ⟨m⟩
+直線 $⟨L⟩$ 過 $⟨A⟩$
+直線 $⟨L⟩$：$⟨y⟩=⟨mx⟩+⟨b⟩$
+$2L$
+⟨m⟩、⟨n⟩ 為正整數
+$⟨A⟩=\frac{1}{2}⟨bh⟩$
+⟨f⟩(⟨m⟩)=0
+標準差 ⟨s⟩=2、平均數 ⟨m⟩=50
+高 ⟨h⟩ 為何
+# 數學｜同一句裡單位和變數用同一個字母
+質量 ⟨m⟩=2 kg 的球，從 5 m 高落下
+設 $⟨m⟩=3$，長為 5 m，求 $2⟨m⟩+1$
+⟨h⟩=5 m，歷時 2 h
+⟨V⟩=⟨IR⟩，電壓 5 V
+面積 ⟨A⟩=20 m²，電流 3 A
+⟨L⟩ 是直線，水有 3 L
+金額大於 2⟨N⟩ 元，就減少一半
+直線 2⟨L⟩ 與 3⟨N⟩ 相交
+先求出 3⟨A⟩，再平方
+# 數學｜點、角、線段
+∠⟨B⟩+∠⟨C⟩=120°
+∠⟨A⟩+∠⟨B⟩+∠⟨C⟩=180°
+∠⟨B⟩＋∠⟨C⟩＝120°
+$\angle ⟨A⟩+\angle ⟨B⟩+\angle ⟨C⟩=180^\circ$
+在 △⟨ABC⟩ 中，∠⟨B⟩+∠⟨C⟩=120°，求 ∠⟨A⟩。
+求 ∠⟨A⟩+∠⟨B⟩。
+$⟨X⟩+\sqrt{3}$
+$⟨B⟩+\overline{⟨CD⟩}$
+$⟨P⟩+|⟨x⟩|$
+$⟨B⟩+\frac{1}{2}⟨C⟩$
+$⟨A⟩+\vec{⟨v⟩}$
+⟨S⟩+{frac(1,2)}
+點 ⟨A⟩、⟨B⟩、⟨C⟩，線段 ⟨CD⟩
+\overline{⟨CD⟩}
+⟨CD⟩ 的長
+求 ⟨CD⟩
+⟨CD⟩＝5 公分
+⟨BC⟩ = ⟨CD⟩ = ⟨DA⟩
+且⟨ID⟩ ⊥ ⟨BC⟩
+線段 ⟨PM⟩ 與 ⟨AI⟩
+內心 ⟨I⟩，⟨AI⟩=⟨BI⟩
+線段 ⟨PM⟩ 長 5 cm
+已知 ⟨CD⟩ 為 ∠⟨C⟩ 的角平分線
+長方形 ⟨ABCD⟩，⟨CD⟩ 是底
+點 ⟨A⟩(3,4)
+$⟨A⟩(2,3)$、$⟨B⟩(5,1)$
+{arc(⟨CD⟩)}
+圓 ⟨O⟩ 上一點 ⟨P⟩
+∠⟨ACD⟩=30°
+$\triangle ⟨PQR⟩$
+⟨L⟩∥⟨M⟩
+切下 ⟨PDQ⟩ 與 ⟨PCR⟩ 後得到五邊形 ⟨PQAB⟩
+圖中 ⟨P⟩1423⟨K⟩
+# 數學｜集合、機率、函數
+⟨P⟩(⟨A⟩)=0.3
+⟨P⟩ (⟨A⟩) 為何
+⟨P⟩(⟨A⟩)=⟨n⟩(⟨A⟩)/2
+⟨A⟩={1,2}
+⟨n⟩(⟨A⟩∪⟨B⟩)=⟨n⟩(⟨A⟩)+⟨n⟩(⟨B⟩)
+事件 ⟨A⟩ 發生
+集合 ⟨A⟩、⟨B⟩、⟨C⟩
+⟨A⟩∩⟨B⟩
+$⟨P⟩(⟨A⟩|⟨B⟩)$
+$\sin ⟨A⟩=\frac{3}{5}$
+$\sin 2⟨A⟩=2\sin ⟨A⟩\cos ⟨A⟩$
+# 數學｜等第、選項代號、題號
+成績 A+，表現很好
+A++ 等級
+得到 B+ 的人
+成績分為 A++、A+、A、B++、B+、B、C
+會考拿 5A10+ 的學生
+得 A 等的有 3 人、B 等的有 5 人
+(A) 與 (B)
+故選 (A)。
+(A)(B)(C)
+(A)(B) 都對
+選項 A 正確
+答案：C
+故選 B。
+應選 A、C
+A. 正三角形
+Q1：下列何者正確
+第 A 題
+(A) 3 m (B) 5 m (C) 7 m
+(A) 2⟨m⟩+1 (B) 3⟨m⟩ (C) 4⟨m⟩
+(A) $⟨m⟩$ (B) $2⟨m⟩$
+下列何者等於 ⟨x⟩？(A) 1 (B) 2 (C) 3
+數學A 與數學 B 考科
+⟨y⟩=⟨ax⟩+⟨b⟩(A) 33(B) 9(C) −3
+6√2(A)(B) 值相同
+因為 3√2>2√3(A) 只看根號內的數
+求 2(⟨A⟩)+3 的值
+反函數 $⟨f⟩^{-1}(⟨A⟩)$
+⟨a⟩^2+⟨b⟩^2(A) 漏掉中間項；(C) 沒有平方
+機率為何？1(A) 2(B) 15(C) 11
+⟨P⟩(⟨A⟩)、⟨P⟩(⟨B⟩)、⟨P⟩(⟨C⟩) 都是 0.5
+已知 ⟨P⟩(⟨A⟩)=0.5。(A) 1 (B) 2 (C) 3
+學習內容 A-7-5、N-8-3
+# 數學｜縮寫與一般文字
+掃描 QR Code
+用 AI 批改
+買 CD 與 LED 燈
+買 CD 送海報
+BMI=24
+GPS 定位
+歌神 KTV 的收費
+A4 紙
+按計算機的「M+」鍵與「MR」鍵
+O 型
+A 型血
+血型有 A、B、O、AB 四種
+AB 型的人
+NT$50、US$3
+用 2B 鉛筆
+3D 列印
+5G 網路
+L 形的土地
+T 字路口
+X 光片
+維生素 C 每日 100 mg
+PM2.5 濃度
+CO2 排放量
+CO2e 排放
+H_2O 分子
+I am a boy.
+A box has 3 balls.
+A $20 bill
+⟨A⟩ and ⟨B⟩ are points.
+# 數學｜自己指定正體或斜體
+\text{A} 餐與 \text{B} 餐
+\mathrm{A}
+5\text{A}
+5\text{ N}
+\mathit{⟨A⟩} 餐
+長 3 \mathit{⟨m⟩}
+\mathit{⟨AI⟩} 機器人
+5\mathit{⟨A⟩} 與 $5\text{A}$
+# 自然｜物理、化學：一律正體，只轉上下標
+電壓 V、電流 A、P(A)
+$F=ma$，$V=IR$
+3 N·m、9.8 m/s²、1 A·h
+重 5 N，移動 3 m，作功 15 J
+電阻 10 Ω，電流 2 A
+\ce{2H2 + O2 -> 2H2O}
+pH 值 7 的水溶液
+2 mol 的 H_2O，濃度 0.5 M
+動能 $\frac{1}{2}mv^2$
+角色 \mathit{⟨m⟩}
+# 社會｜地理、歷史：一律正體
+比例尺 1：50000，圖上 1 cm 代表 500 m
+北緯 23.5°N、東經 121°E
+年雨量 2500 mm，海拔 3952 m
+人口密度 640 人/km²
+A 地與 B 地相距 3 km
+# 數學｜改完規則之後才寫的句子（驗證用）
+小明家到學校 800 m，他每分鐘走 50 m。
+甲車時速 90 km，乙車 2 h 後追上
+一塊長 12 m、寬 8 m 的草地，四周圍 1 m 寬的步道
+將 2 L 果汁平分成 8 杯，每杯 0.25 L
+一袋米重 5 kg，用去 800 g 後剩下多少 g？
+正方形邊長 ⟨a⟩ m，面積是 ⟨a⟩² m²
+水面上升 2 m/h
+已知 $⟨a⟩=3$、$⟨h⟩=4$，則 $\frac{1}{2}⟨ah⟩=6$
+梯形面積 $⟨A⟩=\frac{(⟨a⟩+⟨b⟩)⟨h⟩}{2}$
+解方程式 $5⟨m⟩-3=2⟨m⟩+9$
+化簡 $4⟨m⟩+3⟨n⟩-2⟨m⟩$
+若 $⟨m⟩$ 為整數且 $1<⟨m⟩<5$
+$⟨a⟩_1=2$，$⟨a⟩_⟨n⟩=⟨a⟩_1+(⟨n⟩-1)⟨d⟩$
+$⟨S⟩_⟨n⟩=\frac{⟨n⟩(⟨a⟩_1+⟨a⟩_⟨n⟩)}{2}$
+直線 $⟨L⟩_1$ 與 $⟨L⟩_2$ 垂直
+⟨L⟩1、⟨L⟩2 互相平行
+∠⟨A⟩：∠⟨B⟩：∠⟨C⟩=1：2：3
+若 ∠⟨A⟩=⟨x⟩°，∠⟨B⟩=2⟨x⟩°
+⟨AB⟩⊥⟨CD⟩ 於 ⟨H⟩ 點
+圓 ⟨O⟩ 的半徑 5 cm，⟨OM⟩=3 cm
+△⟨ABC⟩∼△⟨DEF⟩，⟨AB⟩：⟨DE⟩=2：3
+四邊形 ⟨ABCD⟩ 的對角線 ⟨AC⟩、⟨BD⟩ 交於 ⟨O⟩
+擲骰子，令 ⟨A⟩ 為出現偶數的事件，求 ⟨P⟩(⟨A⟩)
+$⟨P⟩(⟨A⟩\cup ⟨B⟩)=⟨P⟩(⟨A⟩)+⟨P⟩(⟨B⟩)-⟨P⟩(⟨A⟩\cap ⟨B⟩)$
+$⟨n⟩(⟨S⟩)=36$
+設集合 $⟨A⟩=\{1,2,3\}$，⟨B⟩={2,4}
+$⟨A⟩^{-1}$ 是 $⟨A⟩$ 的反方陣
+$⟨AB⟩\ne ⟨BA⟩$
+$⟨f⟩(⟨x⟩)=⟨x⟩^2-2⟨mx⟩+⟨m⟩^2$ 的頂點
+函數 $⟨g⟩(⟨x⟩)=⟨f⟩(⟨x⟩)+3$
+⟨y⟩=⟨mx⟩+⟨b⟩ 通過 ⟨A⟩(1,2)
+斜率 ⟨m⟩=−2
+$⟨m⟩=\frac{⟨y⟩_2-⟨y⟩_1}{⟨x⟩_2-⟨x⟩_1}$
+自由落體 $⟨h⟩=4.9⟨t⟩^2$，⟨h⟩ 的單位是 m
+球從 20 m 高處落下，$⟨t⟩$ 秒後高度為 $⟨h⟩$ m
+$⟨s⟩=⟨v⟩_0⟨t⟩+\frac{1}{2}⟨at⟩^2$
+功率 60 W 的燈泡用 5 h
+一度電是 1 kW·h
+重力加速度約 9.8 m/s²，以 $⟨g⟩$ 表示
+拉力 12 N，木塊重 2 kg
+鹽水重 200 g，濃度 5%
+每 100 g 含糖 12 g
+某藥每次 5 mL，一天 3 次
+這條路長 3 km，等於 3000 m
+一公頃等於 10000 m²
+體積 60 cm³＝60 mL
+$1\text{ L}=1000\text{ mL}$
+$3\ kg=3000\ g$
+$⟨V⟩=⟨IR⟩$ 中，$⟨I⟩=3\ A$
+電流 0.5 A 通過電阻
+學測數學 A 考科第 5 題
+某班英文成績 A 等的有 12 人
+等級分成 A、B、C 三等，A++ 占 5%
+故答案為 (C)
+因此選 (B)、(D)
+選項 (A) 與 (C) 錯誤
+答案是 D
+A 選項把 3 看成 8
+B4 影印紙
+O 型血可以輸給 A 型血的人
+AB 型與 O 型
+使用 USB 隨身碟
+ATM 提款
+TV 特價 US$200
+GPS 顯示距離 2 km
+看 3D 電影
+用 HB 鉛筆
+V 形山谷
+Let ⟨x⟩ be a number.
+Tom has 5 apples and 3 oranges.
+How many m are there in 3 km?
+座標 ⟨A⟩(⟨a⟩, ⟨b⟩)
+⟨k⟩ 值為何
+若 2⟨k⟩+1=7，求 ⟨k⟩
+甲、乙兩地相距 ⟨d⟩ km
+半徑 ⟨r⟩ cm 的圓，周長 2π⟨r⟩ cm
+票價 ⟨x⟩ 元，買 3 張共 3⟨x⟩ 元
+$\sqrt{⟨a⟩^2+⟨b⟩^2}=⟨c⟩$
+$\log_2 ⟨m⟩+\log_2 ⟨n⟩$
+$⟨C⟩^⟨n⟩_⟨k⟩$
+$\overrightarrow{⟨AB⟩}\cdot \overrightarrow{⟨AC⟩}=6$
+$|\vec{⟨a⟩}|=3$
+$⟨E⟩(⟨X⟩)=⟨np⟩$，$⟨X⟩\sim ⟨B⟩(⟨n⟩,⟨p⟩)$
+旗桿高 6 m，影長 4 m
+圍籬全長 48 m，長比寬多 4 m，求面積幾 m²
+浴缸裝水 240 L，每分鐘流出 15 L，幾分鐘流完？
+⟨A⟩ 牌洗衣粉 3 kg 賣 270 元
+車速由 10 m/s 加速到 25 m/s
+一桶油連桶重 9 kg，油重 7500 g
+地圖上 1 cm 等於實際 5 km
+工人 8 h 可完成
+排水孔每小時排出 5⟨h⟩ 公升
+$2⟨m⟩+3⟨n⟩=12$ 的正整數解
+當 $⟨m⟩=2$ 時，$3⟨m⟩^2$ 為多少
+$⟨m⟩^2-2⟨m⟩-3=0$
+方程式 $⟨x⟩^2+⟨mx⟩+9=0$ 有重根
+$⟨y⟩=⟨a⟩(⟨x⟩-⟨h⟩)^2+⟨k⟩$ 的頂點 $(⟨h⟩,⟨k⟩)$
+等比級數 $⟨S⟩=\frac{⟨a⟩(1-⟨r⟩^⟨n⟩)}{1-⟨r⟩}$
+圓錐側面積 $\pi ⟨rs⟩$
+球體積 $\frac{4}{3}\pi ⟨R⟩^3$
+$\cos ⟨C⟩=\frac{⟨a⟩^2+⟨b⟩^2-⟨c⟩^2}{2⟨ab⟩}$
+海龍公式 $⟨s⟩=\frac{⟨a⟩+⟨b⟩+⟨c⟩}{2}$
+$⟨A⟩=\begin{bmatrix}⟨a⟩&⟨b⟩\\⟨c⟩&⟨d⟩\end{bmatrix}$，$\det ⟨A⟩=⟨ad⟩-⟨bc⟩$
+$3⟨A⟩-2⟨B⟩=⟨I⟩$
+⟨A⟩、⟨B⟩ 兩點相距 5 m
+由 ⟨A⟩ 走到 ⟨B⟩ 要 3 min
+在 $\overline{⟨AB⟩}$ 上取 ⟨M⟩，使 ⟨AM⟩=⟨MB⟩
+∠⟨AOB⟩=90°，⟨OA⟩=⟨OB⟩
+過 ⟨P⟩ 作 ⟨PH⟩⊥⟨L⟩
+若 ⟨L⟩⊥⟨N⟩，則 ⟨M⟩∥⟨N⟩
+△⟨ABC⟩ 的內心 ⟨I⟩、外心 ⟨O⟩、重心 ⟨G⟩
+⟨AI⟩ 平分 ∠⟨A⟩
+$⟨N⟩=2^3\times 3^2$ 的因數
+數列 $⟨a⟩_⟨m⟩$ 與 $⟨a⟩_⟨h⟩$
+$⟨P⟩(⟨B⟩|⟨A⟩)=\frac{⟨P⟩(⟨A⟩\cap ⟨B⟩)}{⟨P⟩(⟨A⟩)}$
+樣本平均 $\bar{⟨x⟩}$、標準差 $⟨s⟩$
+$\hat{⟨p⟩}=\frac{⟨m⟩}{⟨n⟩}$
+$⟨V⟩$ 是圓柱體積，$⟨A⟩$ 是底面積
+電費：用電 200 kWh
+$⟨x⟩$ kg 的米，每 kg 60 元
+正確答案為 A
+(A) $3⟨A⟩$ (B) $⟨A⟩^2$ (C) $⟨A⟩+⟨I⟩$
+(A) 5 N (B) 10 N (C) 15 N
+(A) 1 m² (B) 2 m² (C) 3 m²
+甲的成績是 B++，乙是 A
+會考五科 5A
+第 B 題
+A3 紙的長寬
+T 恤一件 250 元
+CD 一片 300 元
+LED 燈泡 10 W
+WHO 公布的標準
+他在 K 書中心讀了 4 h
+S 型函數
+$\tan ⟨A⟩+\tan ⟨B⟩$
+$\log ⟨A⟩$ 與 $\log ⟨h⟩$
+$⟨h⟩'(⟨x⟩)$、$⟨g⟩'(1)$
+$⟨A⟩'$ 是 $⟨A⟩$ 的餘集
+$[⟨m⟩,⟨n⟩]=12$、$(⟨m⟩,⟨n⟩)=2$
+$⟨m⟩\ne 0$
+$4⟨s⟩+6=2⟨s⟩$
+$\triangle ⟨ABC⟩$ 面積為 $24\ cm^2$
+# 自然｜驗證用
+甲球質量 2 kg，以 3 m/s 前進
+在 25°C、1 atm 下
+NaCl 溶於水
+$P=\frac{W}{t}$
+地震規模 M 6.2
+# 社會｜驗證用
+A、B 兩國的 GDP
+東經 120°E 通過本島西側
+# 數學｜驗收題組 E
+已知 1 m = 100 cm，則 3.5 m 等於多少 cm？
+一塊長方形花圃的面積為 15 m²，長為 5 m，求寬。
+扳手施力所產生的力矩為 3 N·m。
+一輛車以 5 m/s 等速前進，加速度為 0 m/s²。
+△⟨ABC⟩ 中，∠⟨B⟩+∠⟨C⟩=110°，求 ∠⟨A⟩ 的度數。
+圓柱體積公式為 ⟨V⟩=π⟨r⟩²⟨h⟩，其中 ⟨r⟩ 為底面半徑、⟨h⟩ 為高。
+若 2^⟨m⟩=32，求 ⟨m⟩ 的值。
+若 ⟨x⟩=2⟨m⟩ 且 ⟨m⟩=5，求 ⟨x⟩。
+若矩陣 ⟨A⟩ 滿足 3⟨A⟩=⟨B⟩，求 ⟨B⟩。
+小明的英語等第為 A+，數學等第為 B++，自然為 C。
+下列敘述中，(A) 與 (C) 是正確的。
+一顆芭樂含維生素 C 約 80 mg。
+某班 A 型血的有 12 人，AB 型血的有 5 人，O 型血的有 9 人。
+某溶液的 pH 值由 7 降為 4，氫離子濃度變為幾倍？
+人類的 DNA 約有 30 億個鹼基對。
+甲、乙、丙三人的年齡分別為 ⟨a⟩、⟨b⟩、⟨c⟩ 歲。
+在 △⟨ABC⟩ 中，cos ⟨A⟩=0.6，求 sin ⟨A⟩ 的值。
+求 sin 30°+cos 60° 的值。
+量筒內有 10 mL 的水，溫度為 5 °C。
+在 U 形管的一側加入高 4 cm 的油。
+線段 ⟨AB⟩ 的長為 8 cm，⟨P⟩ 為 ⟨AB⟩ 的中點。
+方案 \text{A} 與方案 \mathit{B}。 ⇒ 方案 A 與方案 ⟨B⟩。
+點 $\mathit{A}$ 在直線 $L$ 上。 ⇒ 點 ⟨A⟩ 在直線 ⟨L⟩ 上。
+方程式 $x^2-5x+6=0$ 的兩根為 $\alpha$。 ⇒ 方程式 ⟨x⟩²−5⟨x⟩+6=0 的兩根為 ⟨α⟩。
+物體落下的距離 ⟨s⟩=½⟨gt⟩²，其中 ⟨g⟩=9.8 m/s²。
+由 ⟨V⟩=⟨IR⟩，當 ⟨I⟩=2 A、⟨R⟩=5 Ω 時，⟨V⟩=10 V。
+由 ⟨F⟩=⟨ma⟩，當 ⟨m⟩=2 kg、⟨a⟩=3 m/s² 時，⟨F⟩=6 N。
+某電器的電流為 5 A，電壓為 110 V，功率為 550 W。
+一顆球以初速 20 m/s 鉛直上拋，⟨t⟩ 秒後的高度為 ⟨h⟩ 公尺。
+彈簧常數為 200 N/m，伸長 3 cm。
+聲音在空氣中每秒約走 340 m。
+用電 3 kWh 相當於 3 度電。
+某收音機頻率為 98.1 MHz，波長約 3 m。
+動能 ⟨E⟩=½⟨mv⟩²，若 ⟨v⟩ 變為 2 倍，則 ⟨E⟩ 變為 4 倍。
+甲車速率為 ⟨v⟩ m/s，乙車速率為 2⟨v⟩ m/s。
+鐵塊的密度為 7.8 g/cm³，體積為 10 cm³，質量為 78 g。
+大氣壓力為 1013 hPa。
+他跑了 800 m，花了 ⟨t⟩ 分鐘。
+一根長 2 m 的繩子剪成 ⟨n⟩ 段，每段長 25 cm。
+小華 100m 短跑的成績是 13.2 s。
+把 ⟨x⟩ g 的糖加入 200 g 的水中，濃度為 20%。
+一瓶 2 L 的果汁倒掉 ⟨x⟩ L 後，剩下 (2−⟨x⟩) L。
+3 L+2 L=5 L，所以水桶裡共有 5 L 的水。
+水分子由 2 個 H 原子與 1 個 O 原子組成。
+食鹽 NaCl 的式量為 58.5。
+大氣中 CO₂ 的濃度約為 420 ppm。
+B 型肝炎帶原者占 ⟨p⟩%。
+X 光片上的腫塊直徑為 6 mm。
+T 細胞每 ⟨k⟩ 小時分裂一次。
+PM2.5 的濃度為 35 μg/m³。
+⟨A⟩、⟨B⟩ 兩地相距 30 km，在地圖上的距離為 6 cm。
+某地海拔 1200 m，氣溫為 18 °C，每上升 100 m 降 0.6 °C。
+利用 GPS 測得甲地在北緯 23.5°。
+飛機以時速 900 km/h 飛行 ⟨t⟩ 小時。
+公園的面積為 3 km²，約占全鄉的 ⟨r⟩%。
+設 ⟨f⟩(⟨x⟩)=⟨ax⟩²+⟨bx⟩+⟨c⟩，且 ⟨f⟩(1)=3。
+等差數列的第 ⟨n⟩ 項 ⟨a⟩_⟨n⟩=3⟨n⟩−1。
+等比數列的首項為 ⟨a⟩，公比為 ⟨r⟩，求前 ⟨n⟩ 項和 ⟨S⟩_⟨n⟩。
+已知 ⟨a⟩:⟨b⟩=3:4，且 ⟨a⟩+⟨b⟩=28。
+若 ⟨m⟩、⟨n⟩ 為正整數，且 ⟨mn⟩=24。
+若 log ⟨x⟩=2，求 ⟨x⟩。
+已知 ⟨z⟩=3+4⟨i⟩，其中 ⟨i⟩ 為虛數單位，求 |⟨z⟩|。
+設 ⟨k⟩ 為實數，若 ⟨x⟩²+⟨kx⟩+9=0 有重根，求 ⟨k⟩。
+若 3⟨m⟩=9，則 ⟨m⟩=3。
+已知 5⟨s⟩+2⟨t⟩=16，求 ⟨s⟩、⟨t⟩ 的正整數解。
+二元一次方程式 2⟨x⟩+3⟨y⟩=12 的圖形通過點 (⟨a⟩, 2)。
+長方形的長為 (2⟨m⟩+3) 公尺，寬為 ⟨m⟩ 公尺。
+設 ⟨N⟩ 為三位數，且 ⟨N⟩ 被 7 除餘 3。
+若 ⟨g⟩ 為 ⟨A⟩ 與 ⟨B⟩ 的最大公因數，則 ⟨g⟩=12。
+設 gcd(⟨a⟩, ⟨b⟩)=6、lcm(⟨a⟩, ⟨b⟩)=72。
+若 ⟨h⟩(⟨x⟩)=⟨x⟩³−⟨x⟩，則 ⟨h⟩(2)=6。
+已知 ⟨L⟩=2⟨W⟩ 且 ⟨L⟩+⟨W⟩=30，求 ⟨L⟩。
+不等式 ⟨m⟩−3>2 的解為 ⟨m⟩>5。
+若 ⟨V⟩ 與 ⟨T⟩ 成正比，且 ⟨T⟩=300 時 ⟨V⟩=6，求 ⟨V⟩ 與 ⟨T⟩ 的關係式。
+若 ⟨A⟩=2⟨x⟩+1，⟨B⟩=⟨x⟩−3，求 3⟨A⟩−2⟨B⟩。
+若 ⟨s⟩=⟨a⟩+⟨b⟩，⟨p⟩=⟨ab⟩，則 ⟨a⟩²+⟨b⟩²=⟨s⟩²−2⟨p⟩。
+如果 ⟨K⟩>0，則函數 ⟨y⟩=⟨Kx⟩ 為遞增函數。
+函數 ⟨y⟩=2^⟨x⟩ 的圖形恆在 ⟨x⟩ 軸上方。
+長方形 ⟨ABCD⟩ 中，⟨AB⟩=8 cm，⟨BC⟩=6 cm，求 ⟨AC⟩ 的長。
+直線 ⟨L⟩ 與直線 ⟨M⟩ 互相垂直。
+圓 ⟨O⟩ 的半徑為 5，弦 ⟨AB⟩ 的長為 8。
+如圖，⟨G⟩ 為 △⟨ABC⟩ 的重心，⟨D⟩ 為 ⟨BC⟩ 的中點。
+已知 ⟨A⟩(3, 4)、⟨B⟩(−1, 2)，求 ⟨AB⟩ 的中點 ⟨M⟩。
+設 ⟨O⟩ 為原點，⟨P⟩ 點在 ⟨x⟩ 軸上。
+四邊形 ⟨ABCD⟩ 為平行四邊形，⟨AD⟩∥⟨BC⟩。
+若 △⟨ABC⟩∼△⟨DEF⟩，且 ⟨AB⟩:⟨DE⟩=2:3。
+∠⟨BAC⟩=90°，⟨AB⟩=3，⟨AC⟩=4，則 ⟨BC⟩=5。
+過 ⟨P⟩ 點作 ⟨PH⟩ 垂直 ⟨L⟩ 於 ⟨H⟩ 點。
+正六邊形 ⟨ABCDEF⟩ 的邊長為 ⟨s⟩，面積為何？
+射線 ⟨OA⟩ 與射線 ⟨OB⟩ 的夾角為 60°。
+⟨P⟩ 點從 ⟨A⟩ 出發，以每秒 2 cm 的速度沿 ⟨AB⟩ 移動。
+設長方體的長、寬、高分別為 ⟨a⟩、⟨b⟩、⟨c⟩，表面積為 ⟨S⟩。
+扇形 ⟨AOB⟩ 的半徑為 6 cm，圓心角為 ⟨θ⟩。
+在坐標平面上，圓 ⟨C⟩ 的方程式為 ⟨x⟩²+⟨y⟩²=25。
+平面 ⟨E⟩ 與平面 ⟨F⟩ 的夾角為 60°。
+向量 $\vec{AB}$ 與 $\vec{AC}$ 的內積為 12。 ⇒ 向量 ⟨AB⟩ 與 ⟨AC⟩ 的內積為 12。
+線段 \overline{AB} 的長為 10。 ⇒ 線段 ⟨AB⟩ 的長為 10。
+設事件 ⟨A⟩、⟨B⟩ 互斥，則 ⟨P⟩(⟨A⟩∪⟨B⟩)=⟨P⟩(⟨A⟩)+⟨P⟩(⟨B⟩)。
+集合 ⟨A⟩={1, 2, 3}，⟨B⟩={2, 3, 4}，求 ⟨A⟩∩⟨B⟩。
+隨機變數 ⟨X⟩ 的期望值 ⟨E⟩(⟨X⟩)=3。
+設 ⟨n⟩(⟨A⟩)=12、⟨n⟩(⟨B⟩)=9、⟨n⟩(⟨A⟩∩⟨B⟩)=4。
+某班身高的平均數為 ⟨m⟩ 公分，標準差為 ⟨s⟩ 公分。
+餐廳提供 ⟨A⟩ 餐與 ⟨B⟩ 餐，兩種各有 ⟨x⟩ 份與 ⟨y⟩ 份。
+從 ⟨A⟩ 袋中隨機取出一球，放入 ⟨B⟩ 袋。
+掃描 QR Code 可得 ⟨x⟩ 點。
+小明的 BMI 為 22.5，身高 1.6 m。
+一張 A4 紙的長為 297 mm，寬為 210 mm。
+一件 T 恤原價 ⟨x⟩ 元，打八折後為 320 元。
+衣服有 S、M、L 三種尺寸，各賣出 5 件。
+某 NBA 球員投進 ⟨x⟩ 個三分球。
+一片 DVD 的容量為 4.7 GB，一支 USB 隨身碟為 32 GB。
+LED 燈每顆 ⟨a⟩ 元，買 10 顆送 1 顆。
+積木排成 L 形，共用了 7 塊。
+道路在前方形成 T 字路口。
+數學A 與數學B 的考試時間都是 100 分鐘。
+他選修了 AI 課程，每週 ⟨h⟩ 小時。
+KTV 包廂每小時 ⟨p⟩ 元，低消另計。
+3D 列印機每小時用掉 15 g 的線材。
+電影票分 A 級與 B 級，票價不同。
+捷運 MRT 每 ⟨t⟩ 分鐘一班。
+所以 ⟨x⟩=3，故選 (C)。
+因為 ⟨a⟩>⟨b⟩，故選 B。
+選項 A 沒有考慮 ⟨x⟩=0，選項 D 才正確。
+正解為 (B)，因為 ⟨AB⟩=⟨AC⟩。
+設 $x=2m$。 ⇒ 設 ⟨x⟩=2⟨m⟩。
+重力 $F=mg$。 ⇒ 重力 ⟨F⟩=⟨mg⟩。
+車速為 $20\ m/s$。 ⇒ 車速為 20 m/s。
+長度為 $5\text{ m}$。 ⇒ 長度為 5 m。
+面積為 $12\,\mathrm{cm}^2$。 ⇒ 面積為 12 cm²。
+$\triangle ABC \sim \triangle DEF$。 ⇒ △⟨ABC⟩∼△⟨DEF⟩。
+求 $\cos A+\log x$。 ⇒ 求 cos ⟨A⟩+log ⟨x⟩。
+反矩陣 $A^{-1}$ 存在，$\det(A)\ne 0$。 ⇒ 反矩陣 ⟨A⟩−1 存在，det(⟨A⟩)≠0。
+分數 $\frac{a}{b}$。 ⇒ 分數 ⟨ab⟩。
+寬為 $x\text{ cm}$。 ⇒ 寬為 ⟨x⟩ cm。
+$P(A|B)=0.4$。 ⇒ ⟨P⟩(⟨A⟩|⟨B⟩)=0.4。
+設 $3m+2n=12$。 ⇒ 設 3⟨m⟩+2⟨n⟩=12。
+# 自然｜驗收題組 E
+水的化學式為 H_2O，二氧化碳為 CO_2。 ⇒ 水的化學式為 H2O，二氧化碳為 CO2。
+施力 F=10 N，位移 S=2 m，作功 W=20 J。
+U 形管左側水面比右側高 3 cm。
+某溶液的 pH=3，加入 10 mL 的 NaOH。
+A 型血的人紅血球表面有 A 抗原。
+維生素 C 可以被碘液檢驗。
+DNA 的兩股由含氮鹼基 A、T、G、C 配對。
+等速率 v=5 m/s，則 t=4 s 時走了 20 m。
+甲、乙、丙三支試管的溫度為 5 °C、25 °C、90 °C。
+電阻 R 為 \mathit{R} 的兩倍。 ⇒ 電阻 R 為 ⟨R⟩ 的兩倍。
+Zn+2HCl→ZnCl_2+H_2。 ⇒ Zn+2HCl→ZnCl2+H2。
+基因型 Aa 與 aa 交配。
+# 社會｜驗收題組 E
+圖中 A 國的 GDP 成長率高於 B 國。
+P 點海拔 1200 m，Q 點海拔 800 m，兩點相距 2 km。
+等高線間距為 20 m，比例尺 1 cm 代表 5 km。
+WTO 的會員國 \mathit{X} 國。 ⇒ WTO 的會員國 ⟨X⟩ 國。
+甲、乙、丙、丁四地的氣溫都在 5 °C 以上。
+某商品的需求量 Q 隨價格 P 上升而下降。
+# 國文｜驗收題組 E
+下列選項「」中的字，何者讀音與 A 相同？
+DNA 三個字母是縮寫，(A) 與 (B) 的說法皆可。
+他的作文得到 A+，老師寫下 OK 兩字。
+文中的 K 先生一天走 10 km。
+# 數學｜驗收題組 B
+長方形的寬為 ⟨x⟩ m，長為 (20−⟨x⟩) m，面積為 96 m²。
+剪掉後剩下 (100−2⟨x⟩) cm。
+還剩 (5−⟨x⟩) L 的水。
+甲杯有 (200+⟨x⟩) g 的糖水。
+繩子剩下 (12−3⟨x⟩) m。
+長為 (⟨x⟩+5) m，寬為 ⟨x⟩ m。
+車速變成 (60+⟨v⟩) km/h。
+邊長 2(⟨x⟩+1) m 的正方形。
+寬是 (10−⟨x⟩) m，所以面積是 ⟨x⟩(10−⟨x⟩) m²。
+長度為 $(20-⟨x⟩)$ m。
+已知電流 ⟨I⟩=3 A，電阻 ⟨R⟩=4 Ω，求電壓。
+⟨V⟩=6 V，⟨R⟩=3 Ω，求 ⟨I⟩。
+電流 2 A、電阻 5 Ω。
+力 10 N，⟨F⟩ 為合力。
+長 5 m、寬 3 m。
+甲 3 L、乙 5 L、丙 ⟨x⟩ L。
+⟨P⟩=60 W、⟨V⟩=12 V，則 ⟨I⟩=5 A。
+水量為 3 L，⟨P⟩ 為水龍頭每分鐘的出水量。
+質量 5 g，⟨A⟩ 為底面積。
+路程 100 m、⟨T⟩ 為時間。
+直線 ⟨Ax⟩+⟨By⟩+⟨C⟩=0 的斜率為何？
+⟨E⟩(⟨aX⟩+⟨b⟩)=⟨aE⟩(⟨X⟩)+⟨b⟩。
+設 ⟨y⟩=⟨Kx⟩，⟨K⟩≠0。
+圓的面積 ⟨S⟩=π⟨R⟩²，周長為 2π⟨R⟩。
+五邊形 ⟨ABCDE⟩ 的內角和為 540°。
+正八邊形 ⟨ABCDEFGH⟩ 的一個內角為 135°。
+設平面 ⟨E⟩：⟨ax⟩+⟨by⟩+⟨cz⟩=⟨d⟩。
+三角形面積為 ½⟨ab⟩ sin ⟨C⟩。
+若 ⟨xP⟩(⟨x⟩) 為三次多項式。
+選項 B 忽略了負根。
+選項 C 把 ⟨x⟩ 與 ⟨y⟩ 弄反了。
+選 A 的同學忘了乘 2。
+選項 A、B 都不對，因為 ⟨x⟩>0。
+(A) 錯誤：⟨x⟩=2 時不成立。(B) 正確。
+誤選 B 的人是把 ⟨a⟩ 看成 ⟨b⟩。
+答案是 D，⟨x⟩=7。
+故答案為 (D)。
+由此可知 A 選項正確。
+選項 A 中的 ⟨x⟩ 應為 3。
+這次段考 A 等有 5 人、B 等有 12 人。
+小華的數學會考成績為 A++，⟨x⟩ 分。
+血型為 A 型的有 ⟨a⟩ 人，AB 型的有 ⟨b⟩ 人。
+T 恤與 K 書中心。
+他買了 M 號的衣服 3 件、L 號的 2 件。
+維生素 B 與維生素 D 的含量比為 2:3。
+每顆含鈣 200 mg、維生素 D 5 μg。
+C 肝帶原者約占 2%。
+H₂O 分子由氫與氧組成。
+碳的原子量為 12，C 原子有 ⟨n⟩ 個。
+某菌的 RNA 長度為 ⟨L⟩。
+Wi-Fi 每月 ⟨x⟩ 元，5G 每月 ⟨y⟩ 元。
+iPhone 的售價為 ⟨p⟩ 元。
+一支 64 GB 的隨身碟可以存 ⟨n⟩ 首歌。
+下載速度為 100 Mbps。
+某電池的容量為 5000 mAh。
+火車票 A 種票每張 ⟨x⟩ 元。
+面積的單位是 m²，體積的單位是 m³。
+圖中縱軸為高度（m），橫軸為時間（s）。
+距離(km)與時間(h)的關係圖如下。
+把 m 換算成 cm 要乘以 100。
+1 公升 = 1 L = 1000 mL。
+1 N = 1 kg·m/s²。
+每 100 g 含糖 12 g。
+時速 60 km 等於每分鐘 1 km。
+2 h 30 min 等於 150 min。
+3 m 20 cm = 320 cm。
+5 kg 200 g 等於 5200 g。
+聲速為 340 m/s，⟨t⟩ s 後聽到回音。
+水深 ⟨h⟩ m 的水池。
+角速度為 2 rad/s。
+地震規模 ⟨M⟩ 與能量 ⟨E⟩ 的關係為 log ⟨E⟩=11.8+1.5⟨M⟩。
+半徑為 ⟨r⟩ cm 的圓，面積為 π⟨r⟩² cm²。
+3 m × 4 m 的房間，面積 12 m²。
+1.5 V 的電池 4 顆串聯為 6 V。
+10 m 高的樹，影長 ⟨x⟩ m。
+設直線 ⟨y⟩=⟨mx⟩+⟨k⟩ 通過原點。
+斜率 ⟨m⟩ 為 2 的直線 ⟨L⟩。
+⟨L⟩ 與 ⟨x⟩ 軸交於 ⟨A⟩ 點，與 ⟨y⟩ 軸交於 ⟨B⟩ 點。
+已知 ⟨m⟩+⟨n⟩=5 且 ⟨mn⟩=6。
+設 ⟨s⟩、⟨t⟩ 為實數。
+周長 ⟨s⟩=⟨a⟩+⟨b⟩+⟨c⟩。
+若 2⟨A⟩=3⟨B⟩，則 ⟨A⟩:⟨B⟩=3:2。
+圓錐的高 ⟨h⟩ 為 12，母線長 ⟨L⟩ 為 13。
+設矩陣 ⟨A⟩ 為二階方陣，求 2⟨A⟩+3⟨B⟩。
+從 1 到 ⟨N⟩ 的整數中，3 的倍數有幾個？
+⟨N⟩=2³×3²，⟨N⟩ 的因數有幾個？
+設 ⟨g⟩(⟨x⟩)=2⟨x⟩+1，求 ⟨g⟩(3)。
+若點 ⟨K⟩ 在 ⟨AB⟩ 上，且 ⟨AK⟩=2⟨KB⟩。
+設 ⟨J⟩ 為 ⟨CD⟩ 的中點，則 ⟨CJ⟩=⟨JD⟩。
+⟨AD⟩ 為 ∠⟨A⟩ 的角平分線。
+若 ⟨A⟩ 點坐標為 (⟨m⟩, 3)，⟨B⟩ 點坐標為 (2, ⟨n⟩)。
+共有 ⟨m⟩ 人參加，每人付 ⟨n⟩ 元。
+梯形的上底為 ⟨a⟩、下底為 ⟨b⟩、高為 ⟨h⟩。
+設 ⟨W⟩=⟨a⟩+⟨b⟩⟨i⟩，⟨i⟩²=−1。
+若事件 ⟨A⟩ 與事件 ⟨C⟩ 獨立。
+設 ⟨V⟩ 為角錐體積，則 ⟨V⟩=⅓⟨Ah⟩。
+數列 ⟨a⟩₁, ⟨a⟩₂, …, ⟨a⟩ₙ 的和為 ⟨S⟩ₙ。
+設 ⟨ω⟩ 為 ⟨x⟩³=1 的虛根。
+甲以每分鐘 ⟨v⟩ 公尺的速度跑 400 m。
+若 5⟨m⟩ 是 15 的倍數，⟨m⟩ 可以是多少？
+一個正 ⟨n⟩ 邊形的內角和為 (⟨n⟩−2)×180°。
+# 數學｜空格後面的單位
+繩子剪去 1.2 m，剩＿＿＿ m。
+剩下＿＿＿ m。
+水桶的容量為＿＿＿ L。
+糖重＿＿＿ g。
+面積為＿＿＿ m²。
+體積為＿＿＿ m³。
+斜邊長為＿＿＿ m。
+斜邊長為＿＿＿ cm。
+斜邊長為（　　）m。
+斜邊長為 ___ m。
+斜邊長為 {{blank}} m。
+斜邊長為 {{answer}} m。
+高度為 □ m。
+時速為＿＿＿ km/h，也就是＿＿＿ m/s。
+電流為＿＿＿ A。
+3 h = ＿＿＿ min
+180 min = ＿＿＿ h
+2500 mL = ＿＿＿ L
+3500 g = ＿＿＿ kg，4 kg = ＿＿＿ g
+3 m = ＿＿＿ cm，500 cm = ＿＿＿ m
+甲比乙多（　　）L 的水。
+長為＿＿＿m。
+？ m
+長度是 ? m
+長 12 m，寬 ＿＿ m
+$x$＝＿＿＿ m ⇒ ⟨x⟩m
+# 數學｜算式結果後面的單位
+3.6−1.8=1.8（m）
+5×4=20（m²）
+12÷4＝3（L）
+500×3＝1500（g）
+60×2=120 (m)
+180÷60＝3（h）
+5×4=20（cm²）
+120÷3＝40（km/h）
+答：24（m）
+24 (g)
+2×3=6（A）
+72（m）÷8（s）＝9（m/s）
+2×3.14×5＝31.4（m）
+√25=5（m）
+水費（元）與用水量（m³）
+寬＝60÷12＝5（m）
+(20−8)÷2=6（m）
+⟨f⟩(⟨m⟩)=2
+⟨a⟩(⟨m⟩)
+# 數學｜組合句
+距離為 √2 m。
+距離為 3√2 m。
+高為 $\sqrt{3}$ m。
+高為 $\sqrt{3}$ L。
+重 {frac(3,4)} g。
+水有 1{frac(1,2)} L。
+水有 $\frac{3}{4}$ L。
+水有 3/4 L。
+周長為 2π m。
+周長為 $2\pi$ m。
+寬為 ⟨x⟩ m。
+寬為 $⟨x⟩$ m。
+寬為 $2⟨x⟩$ m。
+寬為 2⟨x⟩ m。
+面積為 3⟨x⟩ m²。
+寬為 $⟨x⟩+5$ m。
+寬為 $(⟨x⟩+5)$ m。
+寬為 $20-⟨x⟩$ m。
+寬為 ⟨a⟩/2 m。
+水量為 ⟨V⟩ L。
+質量為 ⟨m⟩ g。
+時間為 ⟨t⟩ s。
+時間為 ⟨t⟩ h。
+電流 ⟨I⟩ A。
+位移 ⟨d⟩ m，歷時 ⟨t⟩ s。
+長 ⟨a⟩ m、寬 ⟨b⟩ m。
+長為 ⟨n⟩² m。
+長為 ⟨a⟩⟨b⟩ m。
+速度為 −3 m/s。
+高度為 −3 m。
+長約 3～5 m。
+長約 3~5 m。
+厚 0.5 m 的牆。
+誤差 ±2 g。
+⟨AB⟩=5 m，⟨BC⟩=12 m。
+底 6 m，高 4 m。
+面積＝6 m×4 m＝24 m²。
+6 m × 4 m ÷ 2 = 12 m²。
+20 m−8 m＝12 m。
+2 L＋500 mL＝2.5 L。
+8 L ÷ 4 = 2 L。
+100 g × 3 = 300 g。
+3 × 5 m = 15 m。
+120 g : 80 g = 3 : 2。
+120 g：80 g＝3：2。
+5 A × 4 Ω = 20 V。
+5 N × 2 m = 10 J。
+20 J ÷ 5 s = 4 W。
+60 m ÷ 12 s = 5 m/s。
+72 km/h = 20 m/s。
+1 J = 1 N·m。
+1 m³ = 1000 L。
+3 m 長的木板。
+每 m 重 5 kg。
+每 L 汽油 30 元。
+每公升（L）30 元。
+單位：m。
+（單位：m）
+(單位: g)
+長度(m)
+重量 (g)
+甲：3 m；乙：5 m
+3m、5m、8m
+3 m 或 5 m
+3 m 和 5 m
+3 m＜5 m
+3 m > 2 m
+共 12 A。
+甲地高 ⟨h⟩ m，乙地比甲地高 5 m。
+2⟨m⟩+1=7，長 5 m。
+設 ⟨m⟩ 為正整數，長 5 m 的線段。
+設 ⟨A⟩ 為集合，電流 5 A。
+⟨A⟩ 車 3 h 行駛 180 km。
+走了 3 h。
+用 3 h 走完。
+1.5 h = 90 min
+0.5 h 後
+半徑 ⟨r⟩=3 m 的圓
+表面積 = 6⟨a⟩² = 24 m²
+體積 ⟨V⟩=⟨abc⟩=60 m³
+因此 ⟨h⟩=8 m。
+得 ⟨x⟩=6（m）。
+得 ⟨x⟩=6 (m)。
+⟨t⟩=3 s 時
+當 ⟨t⟩=3，⟨s⟩=45 m。
+⟨s⟩=⟨vt⟩=5×3=15 m
+# 數學｜第三批沒看過的句子
+水塔原有水 ⟨V⟩ m³，每小時流出 3 m³，⟨t⟩ 小時後剩下 (⟨V⟩−3⟨t⟩) m³。
+將一段長 ⟨L⟩ cm 的鐵絲圍成正方形，邊長為 {frac(⟨L⟩,4)} cm。
+某車以 ⟨v⟩ km/h 行駛 ⟨t⟩ h，共走了 ⟨vt⟩ km。
+電梯載重上限 900 kg，每人平均 65 kg，最多可載幾人？
+商店賣出 ⟨m⟩ 件，每件賺 ⟨n⟩ 元，共賺 ⟨mn⟩ 元。
+設圓的半徑為 ⟨R⟩，則面積 ⟨A⟩=π⟨R⟩²，若 ⟨R⟩=3 m，面積為 9π m²。
+比熱公式 ⟨H⟩=⟨ms⟩Δ⟨T⟩ 中，⟨m⟩=100 g。
+橋長 ⟨x⟩ m，火車長 120 m，速率 20 m/s，完全通過需 $\frac{⟨x⟩+120}{20}$ s。
+小華體重 ⟨w⟩ kg，身高 ⟨h⟩ m，則 BMI=$\frac{⟨w⟩}{⟨h⟩^2}$。
+一包糖重 ⟨g⟩ 公克，買 3 包共 3⟨g⟩ 公克。
+這條繩子比 ⟨x⟩ m 短 2 m。
+面積（m²）與邊長（m）的關係
+答：（　　　）m
+周長是（　　　）cm，面積是（　　　）cm²。
+3 kg = （　　）g
+2.5 L = □ mL
+水面高度由 ⟨h⟩₁ m 升到 ⟨h⟩₂ m。
+若 ⟨N⟩=5⟨k⟩+3，則 ⟨N⟩ 除以 5 的餘數為何？
+設 ⟨C⟩ 為 ⟨AB⟩ 上一點，且 ⟨AC⟩:⟨CB⟩=2:1。
+等腰 △⟨ABC⟩ 中，⟨AB⟩=⟨AC⟩=10 cm，⟨BC⟩=12 cm。
+⟨AH⟩⊥⟨BC⟩ 於 ⟨H⟩，⟨AH⟩=8 cm。
+正方形 ⟨ABCD⟩ 與正方形 ⟨EFGH⟩ 的面積比為 4:9。
+直線 ⟨L⟩₁：⟨y⟩=2⟨x⟩ 與 ⟨L⟩₂：⟨y⟩=−⟨x⟩+3 交於 ⟨P⟩。
+∠⟨A⟩=2∠⟨B⟩，∠⟨C⟩=90°。
+二次函數 ⟨y⟩=⟨a⟩(⟨x⟩−⟨h⟩)²+⟨k⟩ 的對稱軸為 ⟨x⟩=⟨h⟩。
+若 ⟨p⟩、⟨q⟩ 為質數，且 ⟨p⟩+⟨q⟩=40。
+$⟨K⟩$ 值愈大，開口愈小。
+設 ⟨T⟩=⟨a⟩+⟨b⟩+⟨c⟩，⟨S⟩=⟨abc⟩。
+甲數為 ⟨A⟩，乙數為 ⟨B⟩，⟨A⟩×⟨B⟩=24。
+集合 ⟨U⟩={1,2,3,4,5}，⟨A⟩⊂⟨U⟩。
+⟨P⟩(⟨A⟩∪⟨B⟩)=0.8，⟨P⟩(⟨A⟩)=0.5。
+$⟨E⟩(3⟨X⟩+2)=3⟨E⟩(⟨X⟩)+2$
+標準差 ⟨S⟩=5 分
+$⟨a⟩_⟨n⟩=⟨ar⟩^{⟨n⟩-1}$
+$\log ⟨AB⟩=\log ⟨A⟩+\log ⟨B⟩$
+$\sin ⟨C⟩=\frac{⟨c⟩}{2⟨R⟩}$
+$⟨AX⟩=⟨B⟩$ 的解為 $⟨X⟩=⟨A⟩^{-1}⟨B⟩$
+方程組 ⟨x⟩+2⟨y⟩=⟨m⟩、3⟨x⟩−⟨y⟩=⟨n⟩。
+⟨ax⟩²+⟨bx⟩+⟨c⟩=0 有兩相異實根。
+⟨x⟩ 截距為 −⟨c⟩/⟨a⟩
+功率 ⟨P⟩=⟨VI⟩=110×5=550 W
+由 ⟨s⟩=½⟨at⟩² 得 ⟨s⟩=½×2×5²=25 m。
+動摩擦力 ⟨f⟩=μ⟨N⟩
+甲燈泡 60 W，乙燈泡 40 W，同時點 5 h，共用電 0.5 kWh。
+電池電壓 1.5 V，串聯 4 個得 6 V。
+在比例尺 1：25000 的地圖上，⟨A⟩ 地到 ⟨B⟩ 地為 4 cm，實際 1 km。
+氣溫每升高 1 °C，聲速增加 0.6 m/s。
+甲溶液 200 mL，濃度 ⟨a⟩%；乙溶液 300 mL，濃度 ⟨b⟩%。
+一杯珍奶 700 mL，M 號 500 mL。
+這款手機有 128 GB 與 256 GB 兩種容量。
+某影片長 1.5 h，檔案大小 2 GB。
+班上有 5 人得 A+，8 人得 A。
+⟨A⟩ 組平均 80 分，⟨B⟩ 組平均 75 分。
+依題意選 (D)
+所以答案選 C
+選項 B 的圖形開口向下
+(A) ⟨a⟩>0 (B) ⟨b⟩<0 (C) ⟨c⟩=0 (D) ⟨ac⟩<0
+(A) 2 m (B) 4 m (C) 6 m (D) 8 m
+維生素 B 群
+他用 iPad 看 YouTube
+⟨T⟩ 檢定與 ⟨F⟩ 檢定
+買 3 件 L 號 T 恤
+# 數學｜第三次驗收
+1 m＝（　　）cm
+3 km 50 m＝（　　）m
+繩子長 12 m，剪掉 7.5 m，還剩＿＿＿ m。
+一瓶果汁有 2 L，倒出 650 mL，剩下（　　）L。
+一包米重 5 kg，吃掉 1.2 kg，剩下 □ kg。
+長方形花圃長 5 m、寬 4 m，面積是 5×4=20（m²）。
+正方體的邊長是 3 cm，體積是 3×3×3=27（cm³）。
+爸爸開車每小時行駛 80 km，3 小時行駛 □ km。
+2.5 t＝（　　）kg
+水桶裝了 3 L 200 mL 的水，等於＿＿＿ mL。
+一塊地的面積是 2 ha，等於（　　）m²。
+甲數是 ⟨A⟩，乙數是 ⟨B⟩，⟨A⟩：⟨B⟩＝3：4，⟨B⟩ 是 ⟨A⟩ 的幾倍？
+圖中 ⟨A⟩ 點到 ⟨B⟩ 點的距離是 6 cm。
+長方形 ⟨ABCD⟩ 的周長是 24 cm，⟨AB⟩ 長 7 cm，⟨BC⟩ 長多少 cm？
+時速 72 km/h，等於秒速（　　）m/s。
+一個圓的半徑是 ⟨r⟩ 公分，圓周長是 2×⟨r⟩×3.14 公分。
+小明今年 ⟨x⟩ 歲，爸爸比小明大 28 歲，爸爸今年（⟨x⟩＋28）歲。
+一枝鉛筆 ⟨a⟩ 元，買 5 枝共要 5⟨a⟩ 元。
+三角形的底是 8 cm，高是 ⟨h⟩ cm，面積是 20 cm²，⟨h⟩＝（　　）。
+每杯 250 mL，8 杯共有（　　）L。
+100 g 的糖加入 400 g 的水，糖水共重（　　）g。
+小華身高 1 m 42 cm，合（　　）m。
+時速 90 km 的車子行駛 20 min，走了＿＿＿ km。
+一個水塔可裝水 1.5 kL，等於＿＿＿ L。
+一張 A4 紙的長是 29.7 cm，寬是 21 cm。
+把 4 m 長的緞帶平分成 5 段，每段長 4÷5=0.8（m）。
+3 m 的繩子重 120 g，1 m 的繩子重幾 g？
+5 L－1.8 L＝（　　）L
+4000 g＝（　　）kg，0.6 kg＝（　　）g。
+圓柱的底面半徑是 5 cm，高是 10 cm，體積是＿＿＿ cm³。
+三角形 ⟨ABC⟩ 中，角 ⟨A⟩ 是 50 度，角 ⟨B⟩ 是 60 度，角 ⟨C⟩ 是多少度？
+兩地相距 ⟨x⟩ km，小明走了 3 km，還剩（⟨x⟩－3）km。
+1 個西瓜重 ⟨w⟩ kg，3 個一樣重的西瓜共重多少 kg？
+教室長 9 m，寬 7 m，周長是（9＋7）×2＝32（m）。
+量杯裡有水 350 mL，再加入（　　）mL 就是 1 L。
+6 m 5 cm＝（　　）m（　　）cm
+跑道一圈 400 m，小美跑了 3 圈又 150 m，共跑了（　　）km（　　）m。
+用含有 ⟨x⟩ 的式子表示：一本書 ⟨x⟩ 元，買 3 本付 500 元，應找回 500－3⟨x⟩ 元。
+一個正方形的邊長為 ⟨a⟩ m，周長是 4⟨a⟩ m。
+油漆 1 L 可以刷 6 m² 的牆，刷 15 m² 需要（　　）L。
+解一元一次方程式 3⟨x⟩－5＝7，則 ⟨x⟩＝？
+解聯立方程式 {cases(2⟨x⟩+⟨y⟩=7; ⟨x⟩-⟨y⟩=2)}
+直線 ⟨L⟩ 通過點 ⟨P⟩(2, －3) 且與 ⟨x⟩ 軸垂直，求 ⟨L⟩ 的方程式。
+二元一次方程式 ⟨ax⟩＋⟨by⟩＝⟨c⟩ 的圖形通過原點，則 ⟨c⟩＝0。
+△⟨ABC⟩ 中，∠⟨A⟩＝50°，∠⟨B⟩＝60°，則∠⟨C⟩＝？
+平行四邊形 ⟨ABCD⟩ 中，⟨AB⟩＝5，⟨BC⟩＝8，對角線 ⟨AC⟩、⟨BD⟩ 交於 ⟨O⟩ 點。
+已知 ⟨a⟩：⟨b⟩＝2：3，⟨b⟩：⟨c⟩＝4：5，求 ⟨a⟩：⟨b⟩：⟨c⟩。
+若 ⟨m⟩、⟨n⟩ 為正整數，且 ⟨mn⟩＝12，則 ⟨m⟩＋⟨n⟩ 的最小值是多少？
+設 $⟨x⟩^2+⟨bx⟩+⟨c⟩=(⟨x⟩+2)(⟨x⟩-5)$，求 $⟨b⟩$、$⟨c⟩$ 的值。
+二次函數 ⟨y⟩＝⟨a⟩(⟨x⟩－⟨h⟩)²＋⟨k⟩ 的頂點是 (⟨h⟩, ⟨k⟩)。
+等差數列首項 ⟨a⟩₁＝3，公差 ⟨d⟩＝4，求第 ⟨n⟩ 項 ⟨a⟩ₙ。
+圓 ⟨O⟩ 的半徑為 5，弦 ⟨AB⟩ 的弦心距為 3，求 ⟨AB⟩ 的長。
+投擲一枚公正骰子，設出現點數為 ⟨n⟩，求 ⟨n⟩ 為質數的機率。
+長方形的長為（⟨x⟩＋3）cm，寬為（⟨x⟩－1）cm，面積為 45 cm²，求 ⟨x⟩。
+直角三角形 ⟨ABC⟩ 中，∠⟨C⟩＝90°，⟨AC⟩＝6 cm，⟨BC⟩＝8 cm，求 ⟨AB⟩。
+甲地到乙地 120 km，車速為 ⟨v⟩ km/h，需 ⟨t⟩ 小時，則 ⟨vt⟩＝120。
+邊長 ⟨a⟩ 的正方形面積為 ⟨a⟩²，⟨a⟩＝3 cm 時面積為 9 cm²。
+因式分解 $2⟨x⟩^2-5⟨x⟩-3$。
+若 $\frac{⟨x⟩}{3}=\frac{⟨y⟩}{4}$，則 $⟨x⟩:⟨y⟩=3:4$。
+梯形 ⟨ABCD⟩ 中，⟨AD⟩ // ⟨BC⟩，⟨E⟩、⟨F⟩ 分別為 ⟨AB⟩、⟨CD⟩ 的中點，求 ⟨EF⟩。
+數線上 ⟨A⟩、⟨B⟩ 兩點的坐標分別為 －3、5，則 ⟨AB⟩＝？
+⟨G⟩ 為△⟨ABC⟩ 的重心，⟨D⟩ 為 ⟨BC⟩ 的中點，則 ⟨AG⟩：⟨GD⟩＝2：1。
+如圖，直線 ⟨L⟩₁ // ⟨L⟩₂，⟨M⟩ 為 ⟨L⟩₁ 和 ⟨L⟩₂ 的截線。
+（A）5 cm　（B）6 cm　（C）7 cm　（D）8 cm
+圓柱的底面半徑為 ⟨r⟩ cm，高為 ⟨h⟩ cm，則體積為 π⟨r⟩²⟨h⟩ cm³。
+用一根長 40 cm 的鐵絲圍成長方形，設長為 ⟨x⟩ cm，則寬為 (20－⟨x⟩) cm。
+繩長 20 m，剪去 ⟨x⟩ m 後，剩下 (20－⟨x⟩) m。
+小明以每分鐘 ⟨x⟩ m 的速度走了 10 分鐘，共走 10⟨x⟩ m。
+手機方案每月基本費 ⟨a⟩ 元，每 GB 加收 ⟨b⟩ 元，用了 ⟨x⟩ GB 要付 (⟨a⟩＋⟨bx⟩) 元。
+某班學生 BMI 的平均數為 21.5。
+掃描 QR Code 可觀看解題影片。
+資料的中位數為 ⟨m⟩，全距為 ⟨R⟩，求 ⟨m⟩＋⟨R⟩。
+拋物線 ⟨y⟩＝⟨x⟩²－4⟨x⟩＋3 與 ⟨x⟩ 軸交於 ⟨A⟩、⟨B⟩ 兩點，與 ⟨y⟩ 軸交於 ⟨C⟩ 點。
+若 |⟨a⟩－3|＝5，則 ⟨a⟩ 的值為何？
+⟨I⟩ 為△⟨ABC⟩ 的內心，∠⟨BIC⟩＝120°，求∠⟨A⟩。
+坐標平面上，⟨P⟩(⟨a⟩, ⟨b⟩) 在第二象限，則 ⟨Q⟩(－⟨a⟩, ⟨b⟩) 在第幾象限？
+如圖，$\overline{⟨AB⟩}=\overline{⟨AC⟩}$，$\overline{⟨AD⟩}\perp\overline{⟨BC⟩}$。
+兩圓 ⟨O⟩₁、⟨O⟩₂ 外切，半徑分別為 3 cm、5 cm。
+一輛車行駛 ⟨s⟩ 公里需 ⟨t⟩ 小時，平均時速為多少公里？
+扇形 ⟨OAB⟩ 的圓心角為 60°，半徑 ⟨OA⟩＝6 m，求弧 ⟨AB⟩ 的長。
+一水池長 8 m、寬 5 m、深 ⟨h⟩ m，容積為 60 m³，則 ⟨h⟩＝？
+已知 ⟨k⟩ 為常數，若方程式 ⟨x⟩²－6⟨x⟩＋⟨k⟩＝0 有重根，求 ⟨k⟩。
+將△⟨ABC⟩ 以 ⟨A⟩ 為中心順時針旋轉 90°，得到△⟨AB⟩'⟨C⟩'。
+設 ⟨S⟩ 為等差級數前 ⟨n⟩ 項的和，⟨S⟩＝⟨n⟩(⟨a⟩₁＋⟨a⟩ₙ)÷2。
+若 5⟨x⟩＞3⟨x⟩＋8，則 ⟨x⟩ 的範圍為何？
+圓 ⟨O⟩ 中，⟨PA⟩ 切圓 ⟨O⟩ 於 ⟨A⟩ 點，⟨PA⟩＝12，⟨OA⟩＝5，求 ⟨PO⟩。
+一次函數 ⟨f⟩(⟨x⟩)＝⟨ax⟩＋⟨b⟩，若 ⟨f⟩(1)＝3、⟨f⟩(2)＝5，求 ⟨a⟩、⟨b⟩。
+正方形 ⟨ABCD⟩ 的邊長為 10 cm，⟨E⟩ 在 ⟨CD⟩ 上，且 ⟨CE⟩＝4 cm。
+函數 ⟨y⟩＝⟨mx⟩＋⟨k⟩ 的圖形是一條直線，⟨m⟩ 是斜率。
+某數為 ⟨s⟩，它的 3 倍減 2 是 3⟨s⟩－2。
+∠1＋∠2＝180°，因此 ⟨L⟩ // ⟨M⟩。
+甲箱有 ⟨m⟩ 顆紅球，乙箱有 ⟨n⟩ 顆白球，⟨m⟩：⟨n⟩＝3：2。
+長方體的長、寬、高分別為 ⟨a⟩ cm、⟨b⟩ cm、⟨c⟩ cm，表面積為 2(⟨ab⟩＋⟨bc⟩＋⟨ca⟩) cm²。
+梯子 ⟨AB⟩ 長 2.5 m，梯腳 ⟨B⟩ 離牆 0.7 m，求 ⟨A⟩ 離地面多少 m？
+在 Rt△⟨ABC⟩ 中，⟨AB⟩²＝⟨AC⟩²＋⟨BC⟩²。
+會考數學成績分為 A、B、C 三等級，小華得到 A++。
+小明英語得到 A，數學得到 B++，自然得到 C。
+甲班有 3 人得到 A 等，5 人得到 B 等。
+本題答案為 (C)，故選 C。
+第 1 題選 (A)，第 2 題選 (D)。
+選項 B 與選項 D 皆正確。
+他穿 L 號的衣服，弟弟穿 S 號，媽媽穿 M 號。
+數學A 與 數學B 的考試時間相同。
+小華的學測數學 A 考了 13 級分。
+電路中 ⟨I⟩＝2 A，⟨R⟩＝5 Ω，則 ⟨V⟩＝⟨IR⟩＝10 V。
+⟨I⟩=2 A，⟨R⟩=5 Ω，求電壓 ⟨V⟩。
+燈泡標示 110 V、60 W，正常使用 2 h 消耗電能多少 kWh？
+物體由靜止以 ⟨a⟩＝2 m/s² 的加速度運動，⟨v⟩＝⟨at⟩，求 ⟨t⟩＝5 s 時的速度。
+質量 ⟨m⟩＝3 kg 的物體受力 ⟨F⟩＝12 N，求加速度 ⟨a⟩。
+密度 ⟨D⟩＝⟨M⟩÷⟨V⟩，其中 ⟨M⟩＝54 g，⟨V⟩＝20 cm³。
+水的比熱為 1 cal/g·°C。
+NaOH 與 HCl 反應生成 NaCl 和 H₂O。
+取 0.5 M 的 HCl 溶液 200 mL。
+氧氣 O₂ 的分子量為 32 g/mol。
+將 5 g 的 NaCl 溶於 95 g 的水中，重量百分濃度為 5%。
+CO₂ 通入澄清石灰水，會產生 CaCO₃ 沉澱。
+溶液的 pH 值為 3，呈酸性。
+波速 ⟨v⟩＝⟨f⟩λ，頻率 ⟨f⟩＝50 Hz，波長 λ＝2 m。
+凸透鏡的焦點為 ⟨F⟩，焦距 ⟨f⟩＝10 cm。
+電阻 ⟨R⟩₁＝3 Ω、⟨R⟩₂＝6 Ω 並聯後接 6 V 的電池，求總電流 ⟨I⟩。
+施力 10 N 使物體沿水平方向移動 3 m，作功 ⟨W⟩＝⟨Fs⟩＝30 J。
+C＋O₂→CO₂
+2H₂＋O₂→2H₂O
+Na、K、Ca 皆為金屬元素。
+壓力 ⟨P⟩＝⟨F⟩÷⟨A⟩，⟨F⟩＝20 N，⟨A⟩＝0.5 m²。
+銅線的電阻與長度 ⟨L⟩ 成正比，與截面積 ⟨A⟩ 成反比。
+聲速約為 340 m/s，2 s 後聽到回聲。
+磁鐵的 N 極與 S 極互相吸引。
+葡萄糖的分子式為 C₆H₁₂O₆。
+安培計的讀數為 0.3 A，伏特計的讀數為 1.5 V。
+物體的 ⟨v⟩-⟨t⟩ 圖如附圖所示。
+力矩 ⟨L⟩＝⟨F⟩×⟨d⟩，單位為 N·m。
+電功率 ⟨P⟩＝⟨IV⟩，單位為 W。
+一臺 1200 W 的電熱水壺使用 5 min，消耗電能＿＿＿ J。
+碳的元素符號是 C，氮是 N，氧是 O。
+原子核由質子和中子組成，氫原子 H 只有 1 個質子。
+彈簧下掛 50 g 砝碼，伸長 2 cm，掛 ⟨x⟩ g 時伸長 5 cm。
+家用電壓為 110 V，若通過的電流為 5 A，功率為＿＿＿ W。
+小明的血型是 A 型，小華是 AB 型，小美是 O 型。
+缺乏維生素 C 容易罹患壞血病。
+維生素 A、D、E、K 屬於脂溶性維生素。
+T 細胞與 B 細胞都屬於淋巴球。
+人類的性染色體有 X 染色體與 Y 染色體。
+DNA 上含有 A、T、C、G 四種含氮鹼基。
+ATP 是細胞可直接利用的能量。
+某生每天攝取 500 mg 的鈣。
+HIV 會攻擊輔助性 T 細胞。
+空腹血糖濃度為 90 mg/dL。
+B 型肝炎疫苗需接種三劑。
+小腸絨毛長約 1 mm，紅血球直徑約 7 μm。
+維生素 B12 與造血有關。
+O 型血的人可捐血給 A 型的人。
+小雞的體重由 40 g 增加到 1.2 kg。
+心臟每次輸出血液 70 mL，每分鐘跳 72 次，每分鐘共輸出＿＿＿ L。
+某校 A 型血的學生有 120 人，B 型血有 90 人，AB 型血有 20 人。
+P 波的速度比 S 波快，P 波先到達測站。
+震央距離測站 120 km，P 波速度為 6 km/s。
+玉山海拔 3952 m，是臺灣最高峰。
+颱風中心氣壓 950 hPa，最大風速 45 m/s。
+比例尺 1：25000 的地圖上，2 cm 代表實際距離＿＿＿ m。
+高度每上升 100 m，氣溫下降 0.6°C。
+板塊每年移動約 8 cm，100 年約移動＿＿＿ m。
+GPS 定位的誤差約 5 m。
+某地位於東經 121°E、北緯 25°N。
+某地年雨量 2500 mm，蒸發量 900 mm。
+國道 1 號全長 372 km，速限 100 km/h。
+等高線間距為 20 m，⟨A⟩ 點高度為 120 m，⟨B⟩ 點高度為 60 m。
+臺灣的 GDP 與 GNP 有何不同？
+WTO 是世界貿易組織的英文縮寫。
+The boy ran 100 m in 15 s.
+What is the value of ⟨x⟩ if 3⟨x⟩ = 12?
+How many cm are there in 2 m?
+Tom is 150 cm tall and weighs 45 kg.
+I have a pen, and you have a book.
+(A) He is a doctor. (B) She has a dog.
+Plan B is better than Plan A.
+老師說：「請把答案寫在 A4 紙上。」
+Wi-Fi 的下載速度為 100 MB/s。
+他搭乘 MRT 到站後轉乘 YouBike。
+KTV、DVD 與 CD 都是外來語。
+一份 PDF 檔大小為 3 MB，隨身碟容量 16 GB，可存幾個檔？
+NBA 球員平均身高約 2 m。
+A 級防火材料比 B 級更耐燃。
+LED 燈泡的功率為 10 W，傳統燈泡為 60 W。
+H7N9 是一種禽流感病毒。
+log 100＝2，若 log ⟨x⟩＝3，則 ⟨x⟩＝1000。
+設 $\sin\theta=\frac{3}{5}$，求 $\cos\theta$。
+設 ⟨P⟩(⟨A⟩)＝0.5，⟨P⟩(⟨B⟩)＝0.4，⟨P⟩(⟨A⟩∩⟨B⟩)＝0.2，求 ⟨P⟩(⟨A⟩∪⟨B⟩)。
+已知 ⟨f⟩(⟨x⟩)＝2⟨x⟩＋3，若 ⟨f⟩(⟨m⟩)＝11，則 ⟨m⟩＝？
+設 $⟨A⟩=\begin{bmatrix}1&2\\3&4\end{bmatrix}$，求 $⟨A⟩^2$。
+$\lim_{⟨n⟩\to\infty}\frac{1}{⟨n⟩}=0$
+sin ⟨A⟩：sin ⟨B⟩：sin ⟨C⟩＝⟨a⟩：⟨b⟩：⟨c⟩
+向量 $\vec{⟨u⟩}=(1,2)$，$\vec{⟨v⟩}=(3,⟨k⟩)$，若 $\vec{⟨u⟩}\perp\vec{⟨v⟩}$，求 ⟨k⟩。
+隨機變數 ⟨X⟩ 的期望值 ⟨E⟩(⟨X⟩)＝⟨np⟩。
+從 ⟨n⟩ 人中選 2 人，共有 ⟨C⟩(⟨n⟩,2)＝15 種選法。
+複數 ⟨z⟩＝⟨a⟩＋⟨bi⟩，其中 ⟨a⟩、⟨b⟩ 為實數。
+平面 ⟨E⟩：2⟨x⟩－⟨y⟩＋2⟨z⟩＝5，求點 ⟨P⟩(1,0,2) 到平面 ⟨E⟩ 的距離。
+設集合 ⟨A⟩＝{1,2,3}，⟨B⟩＝{2,3,4}，求 ⟨A⟩∩⟨B⟩。
+橢圓的兩焦點為 ⟨F⟩₁、⟨F⟩₂，長軸長 2⟨a⟩＝10。
+數列滿足 $⟨a⟩_{⟨n⟩+1}=2⟨a⟩_{⟨n⟩}+1$，⟨a⟩₁＝1。
+若 $\log_{⟨a⟩}⟨b⟩=2$，則 $⟨b⟩=⟨a⟩^2$。
+空間中 ⟨A⟩(1,0,0)、⟨B⟩(0,1,0)，求向量 ⟨AB⟩ 的長度。
+max{⟨a⟩, ⟨b⟩} 表示 ⟨a⟩、⟨b⟩ 中較大者。
+tan ⟨A⟩＝2，其中∠⟨A⟩ 為銳角。
+矩陣 ⟨A⟩、⟨B⟩ 為二階方陣，⟨AB⟩＝⟨BA⟩ 是否成立？
+△⟨ABC⟩ 中，⟨a⟩²＝⟨b⟩²＋⟨c⟩²－2⟨bc⟩ cos ⟨A⟩。
+$⟨y⟩=3\sin(2⟨x⟩+\frac{\pi}{6})$ 的週期為何？
+設 ⟨s⟩ 為樣本標準差，⟨n⟩＝100，求 ⟨s⟩。
+塔高 ⟨h⟩ m，在地面 ⟨A⟩ 點測得仰角 30°，前進 50 m 到 ⟨B⟩ 點，仰角 45°。
+事件 ⟨A⟩ 與事件 ⟨B⟩ 獨立，則 ⟨P⟩(⟨A⟩∩⟨B⟩)＝⟨P⟩(⟨A⟩)⟨P⟩(⟨B⟩)。
+圓 ⟨C⟩：⟨x⟩²＋⟨y⟩²＝25 與直線 ⟨L⟩：3⟨x⟩＋4⟨y⟩＝⟨k⟩ 相切。
+聲音強度 ⟨I⟩ 的分貝數為 10 log(⟨I⟩/⟨I⟩₀) dB。
+理想氣體方程式 ⟨PV⟩＝⟨nRT⟩，其中 ⟨T⟩ 為絕對溫度。
+光子能量 ⟨E⟩＝⟨h⟩ν，⟨h⟩＝6.63×10⁻³⁴ J·s。
+動能 ⟨K⟩＝½⟨mv⟩²，⟨m⟩＝2 kg，⟨v⟩＝3 m/s，⟨K⟩＝9 J。
+彈簧的彈性係數 ⟨k⟩＝200 N/m，壓縮量 ⟨x⟩＝0.1 m。
+N₂＋3H₂→2NH₃
+0.1 M 的 CH₃COOH 水溶液，pH 約為 2.9。
+重力加速度 ⟨g⟩＝10 m/s²，質量 5 kg 的物體重量 ⟨W⟩＝⟨mg⟩＝50 N。
+電壓 ⟨V⟩＝12 V，電阻 ⟨R⟩＝4 Ω，電流 ⟨I⟩＝3 A。
+絕對溫度 300 K 相當於 27°C。
+⟨n⟩ 莫耳的 H₂ 在 STP 下體積為 22.4⟨n⟩ L。
+⟨s⟩＝⟨vt⟩，若 ⟨v⟩＝20 m/s，⟨t⟩＝3 s，則 ⟨s⟩＝60 m。
+物體自高 ⟨h⟩＝20 m 處自由落下，⟨h⟩＝½⟨gt⟩²。
+繩子長 2m。
+2⟨m⟩＋1 是奇數。
+若 $2 m$ 為偶數
+3 ⟨m⟩ + 2
+高(⟨h⟩)
+質量(⟨m⟩)
+體積(⟨V⟩)
+高度(h)
+⟨x⟩(⟨m⟩)
+2(⟨m⟩)+3
+⟨x⟩ (m)
+5+3=8(m)
+⟨A⟩ 餐 120 元，⟨B⟩ 餐 150 元。
+⟨A⟩ 車每分鐘行駛 900 m，⟨B⟩ 車每分鐘行駛 1200 m。
+⟨A⟩ 組有 5 人，⟨B⟩ 組有 7 人。
+⟨AB⟩ = 7 ⟨MB⟩
+電量 5 ⟨C⟩
+磁場 3 ⟨T⟩
+若 $⟨m⟩$ 為整數，則 $2⟨m⟩+1$ 為奇數。
+設 ⟨m⟩ 為整數，且 1＜⟨m⟩＜5，求 ⟨m⟩。
+⟨N⟩ 為 ⟨BC⟩ 的中點，⟨M⟩ 為 ⟨AB⟩ 的中點，⟨MN⟩＝6 cm。
+四邊形 ⟨KLMN⟩ 為菱形，⟨KM⟩＝8，⟨LN⟩＝6。
+函數 ⟨g⟩(⟨x⟩)＝⟨x⟩²，求 ⟨g⟩(3)。
+設 ⟨h⟩(⟨x⟩)＝⟨f⟩(⟨x⟩)＋⟨g⟩(⟨x⟩)，求 ⟨h⟩(1)。
+樣本空間 ⟨S⟩ 有 36 個元素。
+直線 ⟨L⟩ 與 ⟨x⟩ 軸交於 ⟨A⟩ 點，與 ⟨y⟩ 軸交於 ⟨B⟩ 點。
+過 ⟨A⟩ 點作 ⟨L⟩ 的垂線，垂足為 ⟨H⟩。
+角錐 ⟨V⟩－⟨ABCD⟩ 的高 ⟨VO⟩＝12 cm。
+⟨A⟩、⟨B⟩、⟨C⟩ 三點共線。
+已知 ⟨s⟩、⟨t⟩ 為實數，且 ⟨s⟩＋⟨t⟩＝3。
+連接 ⟨AN⟩、⟨AM⟩，則△⟨AMN⟩ 為正三角形。
+求 ⟨A⟩、⟨B⟩ 兩點間的距離。
+⟨K⟩ 為整數，⟨K⟩ 除以 5 餘 2。
+已知 ⟨W⟩＝⟨x⟩－⟨y⟩，求 ⟨W⟩ 的最大值。
+若 ⟨A⟩＝2⟨x⟩＋1，⟨B⟩＝3⟨x⟩－2，則 ⟨A⟩－⟨B⟩＝？
+多項式 ⟨A⟩ 除以 ⟨x⟩－1，商式為 ⟨x⟩＋2，餘式為 3，求 ⟨A⟩。
+甲、乙兩人的速度分別為 ⟨m⟩ 公尺／秒與 ⟨n⟩ 公尺／秒。
+⟨g⟩ 是 ⟨f⟩ 的反函數。
+$⟨A⟩(⟨m⟩, 3)$ 在直線 $⟨y⟩=2⟨x⟩-1$ 上，求 $⟨m⟩$。
+點 ⟨A⟩(3, ⟨m⟩) 與點 ⟨B⟩(⟨n⟩, －2) 對稱於原點。
+$3⟨m⟩-2⟨n⟩=7$，$⟨m⟩+⟨n⟩=4$
+⟨m⟩：⟨n⟩＝3：2，則 2⟨m⟩＝3⟨n⟩。
+若 $⟨m⟩^2-5⟨m⟩+6=0$，則 $⟨m⟩=2$ 或 $⟨m⟩=3$。
+⟨AB⟩ 的長為 ⟨m⟩，⟨CD⟩ 的長為 ⟨n⟩。
+線段 ⟨AB⟩ 的中點為 ⟨M⟩，⟨AM⟩＝⟨MB⟩＝5。
+正六邊形 ⟨ABCDEF⟩ 的邊長為 4 cm。
+⟨L⟩：3⟨x⟩＋4⟨y⟩＝12
+直線 ⟨L⟩ 的斜率為 ⟨m⟩，⟨y⟩ 截距為 ⟨k⟩。
+圓柱體積 ⟨V⟩＝π⟨r⟩²⟨h⟩，當 ⟨r⟩＝2、⟨h⟩＝5 時，⟨V⟩＝20π。
+三角形面積 ⟨A⟩＝½⟨bh⟩，⟨b⟩ 是底，⟨h⟩ 是高。
+已知三角形的底為 ⟨b⟩ cm，高為 ⟨h⟩ cm。
+設圓的面積為 ⟨S⟩ cm²，半徑為 ⟨r⟩ cm，則 ⟨S⟩＝π⟨r⟩²。
+球從高 ⟨h⟩ m 處落下，經過 ⟨t⟩ s 後著地。
+設樹高 ⟨h⟩ m，影長 6 m。
+每次投球命中機率為 ⟨p⟩，投 ⟨n⟩ 次命中次數的期望值為 ⟨np⟩。
+從 A4 紙剪下一個邊長 ⟨a⟩ cm 的正方形。
+若 ⟨AB⟩⊥⟨CD⟩，垂足為 ⟨H⟩，⟨AH⟩＝3。
+將點 ⟨P⟩ 向右平移 ⟨h⟩ 單位，再向上平移 ⟨k⟩ 單位。
+一條鐵絲長 $20$ m，剪去 $\frac{3}{4}$ m。
+剩下 $\frac{1}{2}$ L 的牛奶。
+緞帶長 $3\frac{1}{2}$ m，用去 $1\frac{3}{4}$ m。
+對角線長 $5\sqrt{2}$ m。
+$\sqrt{13}$ m
+圓周長為 6π m，面積為 9π m²。
+$⟨h⟩=5$ m
+$⟨h⟩=5\text{ m}$
+$5\ \text{m/s}$
+$30\ m^2$
+12 m²
+0.5 L
+1/2 L 的果汁
+約 3.6 m 高
+車速 60 km/h＝_____ m/s
+答：＿＿＿＿ m
+答：（　　）m²
+答：□□ g
+大約是（　）L。
+水深 1.2 m，池底面積 50 m²，水的體積是（　　）m³。
+1 m³＝（　　）L
+1 L＝1000 cm³
+3600 s＝（　　）h
+1 h＝60 min＝3600 s
+2 h 30 min
+重 3 kg 200 g
+3 m～5 m
+介於 1.5 m 和 1.8 m 之間
+長、寬、高分別為 3 m、4 m、5 m
+邊長 3 m 的正方形
+時間（s）
+身高（cm）
+速率（m/s）
+體積（L）
+（單位：g）
+用電量（kWh）
+5×6＝30（m）
+20－8＝12（L）
+60×3＝180（g）
+15÷3＝5（s）
+2×(5＋3)＝16（m）
+100－(20＋30)＝50 (g)
+3×4÷2＝6（m²）
+8÷2＝4（h）
+$2\times 5=10$（m）
+$\frac{1}{2}\times 6\times 4=12$（m²）
+面積＝⟨a⟩²（m²）
+周長＝4⟨a⟩（m）
+周長＝2(⟨x⟩＋3)（m）
+共注水 8⟨x⟩（L）
+剩下 20－⟨x⟩（m）
+＝⟨x⟩＋5（m）
+總重＝3⟨x⟩＋2（g）
+距離＝60⟨t⟩（m）
+圓周長＝2π⟨r⟩（m）
+圓面積＝π⟨r⟩²（m²）
+設寬為 ⟨x⟩（m），長為 ⟨x⟩＋5（m）。
+(⟨x⟩＋2) m
+$(⟨x⟩+2)$ m
+$(20-⟨x⟩)$ L
+2(⟨x⟩＋3) m
+$⟨x⟩$ m
+$2⟨x⟩$ g
+⟨x⟩² m²
+$⟨x⟩^2$ m²
+⟨ab⟩ m²
+$\frac{⟨x⟩}{2}$ m
+π⟨r⟩² m²
+設甲桶有水 ⟨x⟩ L，乙桶有水 ⟨y⟩ L。
+甲重 ⟨a⟩ g，乙重 ⟨b⟩ g，共重 (⟨a⟩＋⟨b⟩) g。
+每秒 ⟨v⟩ m
+速度為 ⟨v⟩ m/s，行駛 ⟨t⟩ s，距離為 ⟨vt⟩ m。
+繩子長 5m，剪去 2m。
+身高 170cm、體重 65kg
+水 500mL
+12g
+3L
+$⟨a⟩⟨x⟩^2+⟨b⟩⟨x⟩+⟨c⟩=0$，判別式 $⟨D⟩=⟨b⟩^2-4⟨a⟩⟨c⟩$
+$⟨x⟩=\frac{-⟨b⟩\pm\sqrt{⟨b⟩^2-4⟨ac⟩}}{2⟨a⟩}$
+(⟨a⟩＋⟨b⟩)²＝⟨a⟩²＋2⟨ab⟩＋⟨b⟩²
+⟨a⟩²－⟨b⟩²＝(⟨a⟩＋⟨b⟩)(⟨a⟩－⟨b⟩)
+⟨y⟩＝⟨kx⟩，當 ⟨x⟩＝3 時 ⟨y⟩＝12，求 ⟨k⟩。
+⟨xy⟩＝12
+⟨a⟩ₙ＝⟨a⟩₁＋(⟨n⟩－1)⟨d⟩
+⟨S⟩ₙ＝⟨n⟩(⟨a⟩₁＋⟨a⟩ₙ)/2
+⟨pq⟩＝6 且 ⟨p⟩＋⟨q⟩＝5
+當 ⟨a⟩＞0 時，圖形開口向上。
+⟨x⟩＝1、⟨y⟩＝2 是方程式 ⟨ax⟩＋2⟨y⟩＝7 的解，則 ⟨a⟩＝？
+⟨abc⟩≠0
+2⟨ab⟩ 與 3⟨ba⟩ 是同類項。
+(⟨a⟩^⟨m⟩)^⟨n⟩＝⟨a⟩^{⟨mn⟩}
+$\sqrt{⟨ab⟩}=\sqrt{⟨a⟩}\times\sqrt{⟨b⟩}$
+三位數 ⟨abc⟩ 中，百位數字為 ⟨a⟩。
+$⟨i⟩^2=-1$
+$\sum_{⟨k⟩=1}^{⟨n⟩}⟨k⟩=\frac{⟨n⟩(⟨n⟩+1)}{2}$
+sin²θ＋cos²θ＝1
+log ⟨a⟩＋log ⟨b⟩＝log ⟨ab⟩
+ln ⟨x⟩
+$\log_2 ⟨x⟩=5$
+$⟨f⟩'(⟨x⟩)=2⟨x⟩$
+$\lim_{⟨h⟩\to 0}\frac{⟨f⟩(⟨a⟩+⟨h⟩)-⟨f⟩(⟨a⟩)}{⟨h⟩}$
+$\frac{⟨dy⟩}{⟨dx⟩}$
+gcd(⟨a⟩, ⟨b⟩)＝1
+sin 30°＝½
+cos ⟨A⟩＝(⟨b⟩²＋⟨c⟩²－⟨a⟩²)/(2⟨bc⟩)
+$⟨P⟩(⟨X⟩=⟨k⟩)=⟨C⟩^⟨n⟩_⟨k⟩⟨p⟩^⟨k⟩(1-⟨p⟩)^{⟨n⟩-⟨k⟩}$
+∠⟨AOB⟩＝2∠⟨ACB⟩
+△⟨ABC⟩≅△⟨DEF⟩（SAS）
+△⟨ABC⟩～△⟨DEF⟩（AA 相似）
+依據 ASA 全等性質
+依據 SSS 全等性質，△⟨ABD⟩≅△⟨ACD⟩。
+由 RHS 全等可知
+⟨AB⟩ // ⟨CD⟩
+⟨DE⟩：⟨BC⟩＝⟨AD⟩：⟨AB⟩
+⟨P⟩ 點在 ⟨AB⟩ 上，⟨AP⟩：⟨PB⟩＝1：2
+延長 ⟨BC⟩ 至 ⟨D⟩，使 ⟨CD⟩＝⟨AC⟩。
+在 ⟨BC⟩ 上取一點 ⟨D⟩
+⟨A⟩'⟨B⟩' 是 ⟨AB⟩ 的像。
+四面體 ⟨OABC⟩
+長方體 ⟨ABCD⟩－⟨EFGH⟩ 中，⟨AB⟩＝3 m，⟨AE⟩＝4 m。
+平面 ⟨ABC⟩ 與平面 ⟨ABD⟩ 的夾角
+⟨AM⟩ 為中線，⟨G⟩ 為重心，則 ⟨AG⟩＝2⟨GM⟩。
+梯形的面積＝(⟨a⟩＋⟨b⟩)⟨h⟩÷2
+直線 ⟨AB⟩ 的方程式為 ⟨x⟩＋⟨y⟩＝5
+圓心 ⟨O⟩ 到弦 ⟨CD⟩ 的距離為 ⟨OM⟩。
+⟨PT⟩ 為切線，⟨T⟩ 為切點。
+外心 ⟨O⟩、內心 ⟨I⟩、重心 ⟨G⟩
+以 ⟨A⟩ 為圓心，⟨AB⟩ 為半徑畫弧，交 ⟨L⟩ 於 ⟨C⟩。
+⟨A⟩(2,3)、⟨B⟩(5,7)，求 ⟨AB⟩ 的長。
+四邊形 ⟨ABCD⟩ 中，⟨E⟩、⟨F⟩、⟨G⟩、⟨H⟩ 分別為四邊中點。
+超商推出 ⟨A⟩、⟨B⟩ 兩種優惠方案。
+每 GB 收費 20 元。
+LINE 貼圖每組 60 元。
+捷運 MRT 票價為 ⟨x⟩ 元。
+USB 隨身碟容量為 32 GB，已用 ⟨x⟩ GB。
+她買了 3 件 T 恤。
+T 恤每件 ⟨x⟩ 元，買 2 件共 2⟨x⟩ 元。
+一盒 CD 有 10 片。
+小明的 BMI＝體重（kg）÷身高（m）²。
+BMI＝⟨w⟩÷⟨h⟩²，其中 ⟨w⟩ 為體重（kg），⟨h⟩ 為身高（m）。
+他穿 XL 號。
+數學測驗得到 A 的有 5 人，得到 B 的有 12 人，得到 C 的有 3 人。
+全校 A++ 的比例為 5%。
+冷氣每小時耗電 1.2 kWh，也就是 1.2 度。
+電動車充滿電可行駛 400 km。
+手機電池容量為 5000 mAh。
+某 LED 燈功率 ⟨x⟩ W，點亮 5 h 用電 5⟨x⟩ Wh。
+冰箱容量 300 L，高 1.8 m。
+PM2.5 濃度為 35 μg/m³。
+AM 9:00 到 PM 5:00
+上午 9:00 a.m.
+IQ 分數的平均數為 100。
+輸入密碼 ABC123
+座位在 A3。
+B1 停車場
+ISBN 的檢查碼
+Excel 表格
+Google 地圖顯示距離為 5 km。
+4K 電視
+水費每度 ⟨m⟩ 元，用了 ⟨n⟩ 度，共 ⟨mn⟩ 元。
+火車 ⟨s⟩ 秒行駛 ⟨d⟩ 公尺。
+將 ⟨a⟩ g 的鹽溶於 ⟨b⟩ g 的水。
+濃度 ⟨x⟩% 的食鹽水 200 g
+A 選項錯誤，因為 3＜5。
+故答案為 B。
+答案：D
+(A)(B)(C) 皆正確
+甲：⟨x⟩＋2；乙：3⟨x⟩。
+NT$500
+2 L 的水倒入底面積 100 cm² 的容器，水高（　　）cm。
+一條緞帶5m，分成 4 段。
+鐵絲 3m 圍成正方形。
+買了 2L 牛奶，喝掉 0.5L。
+將 5g 的鹽加入水中。
+旗桿的影子是 4m。
+兩棵樹相距 500m。
+水位上升 2m。
+每包餅乾 300g。
+天平左盤放 50g 砝碼。
+水龍頭漏水 3L。
+小球滾動需時 5s。
+燈泡功率 60W。
+電流 2A 通過電阻。
+電壓 6V 的電池。
+半徑 5m 的圓形水池。
+花園周長 20m。
+正方形水池邊長 10m。
+潛水員下潛到 200m 處。
+電線桿間隔 30m。
+電梯上升 12m。
+滑梯 3m 高。
+小明每步 0.6m。
+橋 120m，火車 80m，火車過橋共走 200m。
+操場一圈 200m，跑 5 圈。
+一桶油 18L。
+一瓶可樂 2L 賣 40 元。
+一顆蘋果 200g，一顆橘子 150g。
+樓高 3m。
+樹苗高 1.2m。
+無人機飛到 50m 高。
+從 10m 高台跳下。
+圍籬 24m。
+壁紙每捲 10m。
+馬拉松選手跑了 800m 後休息。
+蝸牛白天爬 3m，晚上滑下 2m。
+水井 10m，蝸牛每天爬 3m。
+一袋砂糖 500g，用去 120g。
+魚缸裝水 20L。
+汽油每公升 30 元，加了 35L。
+小華的書包 3kg，水壺 500g。
+機器人前進 5m 後右轉。
+球落下 5m 後反彈 2m。
+麵粉 250g、奶油 100g、糖 50g。
+船往東行駛 300m，再往北 400m。
+甲、乙相距 100m，甲每秒走 2m。
+桌子長 2m、寬 1m。
+鋪設地磚的走廊 15m。
+繩子一端固定，拉直 13m。
+風箏線放出 50m。
+斜坡 100m，坡度 30 度。
+倒入 2L 後，水面升高 5cm。
+3m 的木板鋸成 6 段。
+竹竿 4m 斜靠牆上。
+河 60m。
+A4 紙一張重 5g。
+選 A。
+故選 (B)。
+選項(A)正確。
+故 (A) 正確、(C) 錯誤。
+正確答案是 C。
+選項 (B)、(D) 皆錯。
+答案應為 B，因為 3＞2。
+（B）錯誤：5 是質數。
+應選 (A)(C)(E)。
+A. 3 m　B. 4 m　C. 5 m　D. 6 m
+A：3，B：5，C：7，D：9
+(1) ⟨AB⟩ 的長　(2) △⟨ABC⟩ 的面積
+$5\text{ m}$
+$5\,\text{m}$
+$5\,m$
+速度為 $20\,\text{m/s}$
+$3\ \text{kg}$
+$\text{甲}=3⟨x⟩$
+面積為 $24\text{ cm}^2$
+$⟨v⟩=20\ \text{m/s}$
+$⟨m⟩=3\ \text{kg}$
+$\mathrm{km/h}$
+$\triangle ⟨ABC⟩\sim\triangle ⟨DEF⟩$
+$\angle ⟨A⟩=60^\circ$
+$\frac{\overline{⟨AD⟩}}{\overline{⟨AB⟩}}=\frac{1}{3}$
+$\begin{cases}⟨x⟩+⟨y⟩=5\\⟨x⟩-⟨y⟩=1\end{cases}$
+{frac(⟨a⟩+⟨b⟩,2)}
+{sqrt(⟨x⟩+1)}
+$2^⟨n⟩$
+2^⟨m⟩×2^⟨n⟩＝2^{⟨m⟩+⟨n⟩}
+⟨x⟩^2＋2⟨x⟩－3＝0
+⟨a⟩_1＝2，⟨a⟩_⟨n⟩＝3⟨n⟩－1
+$⟨L⟩_1$ 與 $⟨L⟩_2$ 平行
+$⟨S⟩_{10}=100$
+{tri ⟨ABC⟩} 中，{angle ⟨B⟩}＝90°
+{bar(⟨AB⟩)}＝5 cm
+{arc(⟨BC⟩)} 的度數為 80°
+⟨y⟩ 與 ⟨x⟩ 成正比，當 ⟨x⟩＝2 時 ⟨y⟩＝6。
+每件 ⟨a⟩ 元，打 8 折後為 0.8⟨a⟩ 元。
+若 ⟨n⟩ 是 3 的倍數，則 ⟨n⟩＋1 不是。
+設共有 ⟨x⟩ 人，每人分 5 顆剩 3 顆。
+甲車時速 ⟨x⟩ 公里，乙車時速 ⟨y⟩ 公里。
+一個兩位數，十位數字為 ⟨a⟩，個位數字為 ⟨b⟩，則此數為 10⟨a⟩＋⟨b⟩。
+長 ⟨x⟩ 公尺、寬 ⟨y⟩ 公尺
+座標 (⟨x⟩, ⟨y⟩)
+第 ⟨n⟩ 個圖形有 3⟨n⟩＋1 根火柴。
+⟨x⟩、⟨y⟩、⟨z⟩ 為連續整數
+設 ⟨s⟩＝⟨a⟩＋⟨b⟩＋⟨c⟩
+⟨h⟩＝3 時
+⟨W⟩ 為 ⟨x⟩ 的函數
+水溫 ⟨y⟩ °C 與時間 ⟨x⟩ 分的關係為 ⟨y⟩＝5⟨x⟩＋20。
+溫度為 25 °C
+華氏 77 °F
+1 mol 的氣體
+聲音 60 dB
+頻率 440 Hz
+螢幕 1920 px
+檔案 500 KB
+照片大小約 4 MB，記憶卡 64 GB 可存幾張？
+甲、乙、丙三人平均身高 165 cm，丙 170 cm。
+⟨P⟩ 為 ⟨AB⟩ 上一點，⟨PA⟩＝3 m，⟨PB⟩＝5 m。
+圖書館在 ⟨A⟩，學校在 ⟨B⟩，⟨AB⟩＝600 m。
+已知 ⟨A⟩、⟨B⟩ 兩地相距 300 km。
+從 ⟨A⟩ 地到 ⟨B⟩ 地要 2 h。
+在 ⟨x⟩ 軸上，⟨y⟩ 坐標為 0。
+圓 ⟨A⟩ 與圓 ⟨B⟩ 外切。
+正方體 ⟨ABCDEFGH⟩
+矩形 ⟨ABCD⟩ 中，⟨AB⟩＝8 m，⟨AD⟩＝6 m，⟨P⟩ 從 ⟨A⟩ 出發，每秒 2 m。
+⟨P⟩ 點以每秒 2 cm 的速度從 ⟨A⟩ 移動到 ⟨B⟩，⟨t⟩ 秒後 ⟨AP⟩＝2⟨t⟩ cm。
+ㄅ：圖中 ⟨S⟩ 為陰影面積，⟨S⟩＝25π cm²。
+設甲容器的容積為 ⟨V⟩，則乙為 2⟨V⟩。
+⟨N⟩ 除以 7 餘 3，⟨N⟩ 的最小值為何？
+設 ⟨A⟩＝⟨x⟩²＋1，則 2⟨A⟩＝2⟨x⟩²＋2。
+梯形上底 ⟨a⟩、下底 ⟨b⟩、高 ⟨h⟩，面積 ⟨S⟩＝½(⟨a⟩＋⟨b⟩)⟨h⟩
+單位換算：1 m＝100 cm，1 L＝1000 mL，1 kg＝1000 g
+60 s＝1 min
+下表是時間 ⟨t⟩（s）與距離 ⟨d⟩（m）的關係。
+時間 ⟨t⟩ (s)
+圖中橫軸為時間 ⟨x⟩（分），縱軸為距離 ⟨y⟩（公尺）。
+$5m$
+$20m/s$
+長 $5m$、寬 $3m$ 的長方形
+面積為 $24m^2$
+$5kg$
+$30cm$
+"""
+
+# 整題一致性：材料（st）、題幹、選項、詳解、圖說
+WHOLE = [['已知 $⟨m⟩=5$，則 2⟨m⟩＋3 的值為何？', '2⟨m⟩', '3⟨m⟩', '⟨m⟩＋3', '將 ⟨m⟩＝5 代入，2⟨m⟩＋3＝13。'],
+ ['長方形 ⟨ABCD⟩ 中，⟨AB⟩＝6，⟨BC⟩＝8，求對角線的長。', '⟨AC⟩', '⟨BD⟩', '⟨AB⟩', '⟨CD⟩', '⟨AC⟩＝⟨BD⟩＝10'],
+ ['小明跑 100 m 花了 20 s，速率是多少？', '5 m/s', '5 m', '20 s', '2000 m/s', '100÷20＝5（m/s）'],
+ ['一條繩子長 ⟨x⟩ m，用去 3 m 後剩多少？', '(⟨x⟩－3) m', '(⟨x⟩＋3) m', '3⟨x⟩ m', '⟨x⟩ m', '剩下 (⟨x⟩－3) m。'],
+ ['電阻 ⟨R⟩＝10 Ω，電壓 ⟨V⟩＝5 V，求電流。', '0.5 A', '2 A', '5 A', '50 A', '⟨I⟩＝⟨V⟩÷⟨R⟩＝0.5 A，故選 (A)。'],
+ ['若 ⟨s⟩＋⟨t⟩＝10、⟨s⟩－⟨t⟩＝4，求 ⟨s⟩。', '3', '7', '10', '14', '兩式相加得 2⟨s⟩＝14，⟨s⟩＝7。'],
+ ['一桶水 ⟨V⟩ L，漏掉 3 L 後剩 12 L，求 ⟨V⟩。', '9 L', '12 L', '15 L', '36 L', '⟨V⟩－3＝12，⟨V⟩＝15。'],
+ ['△⟨ABC⟩ 中，⟨AB⟩＝⟨AC⟩，下列哪一個角與∠⟨B⟩ 相等？', '∠⟨A⟩', '∠⟨C⟩', '∠⟨BAC⟩', '∠⟨CAB⟩', '等腰三角形底角相等，故選 B。'],
+ ['某次會考，小明數學得 A+，小華得 B++，誰的等級較高？', '小明', '小華', '一樣高', '無法比較', 'A+ 高於 B++，故選 (A)。'],
+ ['正方形的邊長為 ⟨a⟩ cm，周長為多少？', '2⟨a⟩ cm', '4⟨a⟩ cm', '⟨a⟩² cm', '8⟨a⟩ cm', '周長＝4×⟨a⟩＝4⟨a⟩（cm）。'],
+ ['設直線 ⟨y⟩＝⟨mx⟩＋3 通過 (1, 5)，求 ⟨m⟩。', '1', '2', '3', '5', '5＝⟨m⟩＋3，⟨m⟩＝2。'],
+ ['一塊長方形土地長 30 m、寬 20 m，面積是多少？', '50 m', '100 m²', '600 m', '600 m²', '30×20＝600（m²）'],
+ ['游泳池每分鐘注水 ⟨x⟩ L，8 分鐘注水多少 L？', '8⟨x⟩ L', '(⟨x⟩＋8) L', '⟨x⟩ L', '8 L', '8×⟨x⟩＝8⟨x⟩（L）'],
+ ['一長方形的長比寬多 5 m，面積為 84 m²，設寬為 ⟨x⟩ m，可列出哪個方程式？', '⟨x⟩(⟨x⟩＋5)＝84', '⟨x⟩(⟨x⟩－5)＝84', '2(2⟨x⟩＋5)＝84', '⟨x⟩＋5＝84', '面積＝⟨x⟩(⟨x⟩＋5)＝84（m²）。'],
+ ['直線 ⟨L⟩ 的斜率為 ⟨m⟩，若 ⟨L⟩ 過 (0,1)、(2,5)，求 ⟨m⟩。', '⟨m⟩＝1', '⟨m⟩＝2', '⟨m⟩＝3', '⟨m⟩＝4', '⟨m⟩＝(5－1)÷(2－0)＝2，選 (B)。'],
+ ['一輛車以 20 m/s 行駛，⟨t⟩ 秒後行駛多少 m？', '20⟨t⟩', '20＋⟨t⟩', '20÷⟨t⟩', '⟨t⟩÷20', '距離＝20×⟨t⟩＝20⟨t⟩（m）'],
+ ['水塔可裝 ⟨V⟩ L 的水，已裝 3 L，還可裝多少？', '(⟨V⟩－3) L', '(⟨V⟩＋3) L', '3⟨V⟩ L', '⟨V⟩ L', '剩餘容量＝⟨V⟩－3（L）'],
+ ['甲袋重 ⟨m⟩ kg，乙袋重 ⟨n⟩ kg，兩袋共重？', '(⟨m⟩＋⟨n⟩) kg', '⟨mn⟩ kg', '(⟨m⟩－⟨n⟩) kg', '2⟨m⟩ kg', '相加得 ⟨m⟩＋⟨n⟩（kg）。'],
+ ['△⟨ABC⟩ 的面積為 12 m²，⟨BC⟩＝6 m，求高 ⟨AH⟩。', '2 m', '4 m', '6 m', '8 m', '½×6×⟨AH⟩＝12，⟨AH⟩＝4（m）。'],
+ ['若 ⟨A⟩＝3⟨m⟩²⟨n⟩，⟨B⟩＝2⟨mn⟩²，求 ⟨A⟩×⟨B⟩。', '6⟨m⟩²⟨n⟩²', '6⟨m⟩³⟨n⟩³', '5⟨m⟩³⟨n⟩³', '6⟨mn⟩', '⟨A⟩×⟨B⟩＝6⟨m⟩³⟨n⟩³'],
+ ['一個圓的半徑為 ⟨r⟩ m，圓周長為？', '2π⟨r⟩ m', 'π⟨r⟩ m', 'π⟨r⟩² m', '⟨r⟩ m', '圓周長＝2×π×⟨r⟩＝2π⟨r⟩（m）'],
+ ['某等差數列 ⟨a⟩₁＝2，⟨d⟩＝3，則 ⟨a⟩₅＝？', '11', '12', '14', '17', '⟨a⟩₅＝⟨a⟩₁＋4⟨d⟩＝14'],
+ ['箱子重 ⟨g⟩ 公斤，書重 3 公斤，共重 10 公斤，求 ⟨g⟩。', '5', '6', '7', '8', '⟨g⟩＋3＝10，⟨g⟩＝7'],
+ ['一根竹竿長 ⟨x⟩ m，插入水中 2 m，露出水面 1.5 m，求 ⟨x⟩。', '3 m', '3.5 m', '4 m', '4.5 m', '⟨x⟩＝2＋1.5＝3.5（m）'],
+ ['甲、乙兩地相距 ⟨s⟩ km，車速 60 km/h，需幾小時？', '60⟨s⟩', '⟨s⟩÷60', '60÷⟨s⟩', '⟨s⟩＋60', '時間＝距離÷速率＝⟨s⟩÷60（小時）'],
+ ['等腰梯形 ⟨ABCD⟩ 中，⟨AB⟩ // ⟨CD⟩，∠⟨A⟩＝70°，求∠⟨C⟩。', '70°', '90°', '110°', '120°', '∠⟨C⟩＝180°－70°＝110°'],
+ ['有一數列 ⟨a⟩₁、⟨a⟩₂、⟨a⟩₃，⟨a⟩₂＝5，公差為 ⟨d⟩，用 ⟨d⟩ 表示 ⟨a⟩₁＋⟨a⟩₃。', '10', '10⟨d⟩', '5＋⟨d⟩', '5－⟨d⟩', '⟨a⟩₁＝5－⟨d⟩，⟨a⟩₃＝5＋⟨d⟩，和為 10。'],
+ ['設 ⟨m⟩ 為方程式 2⟨x⟩－6＝0 的解，則 ⟨m⟩＋4＝？', '5', '6', '7', '8', '⟨x⟩＝3，⟨m⟩＝3，⟨m⟩＋4＝7。故選 C。'],
+ ['容器內有水 6 L，每分鐘流出 ⟨x⟩ L，4 分鐘後剩多少 L？', '(6－4⟨x⟩) L', '(6＋4⟨x⟩) L', '4⟨x⟩ L', '(4⟨x⟩－6) L', '流出 4⟨x⟩ L，剩 (6－4⟨x⟩) L。'],
+ ['一條緞帶 5m，平均分成 4 段，每段是多少？', '1m', '1.25m', '1.5m', '20m', '5÷4＝1.25'],
+ ['一顆蘋果 200g，一顆橘子 150g，兩顆合起來是多少？', '50g', '300g', '350g', '400g', '200＋150＝350'],
+ ['電梯從 3 樓上升 12m 後停下，每層樓 3m，電梯停在幾樓？', '5 樓', '6 樓', '7 樓', '8 樓', '12÷3＝4，3＋4＝7'],
+ ['一個圓形水池的半徑是 5m，圓周是多少？', '15.7m', '31.4m', '78.5m', '10m', '2×3.14×5＝31.4'],
+ ['旗桿的影子是 4m，同時 1.5m 的竹竿影子是 1m，旗桿有多高？', '4m', '5m', '6m', '8m', '4×1.5＝6'],
+ ['每包餅乾 300g，5 包一共多少 g？', '300g', '1500g', '1200g', '60g', '300×5＝1500'],
+ ['蝸牛白天往上爬 3m，晚上滑下 2m，井有 10m，第幾天爬出？', '7', '8', '9', '10', '前 7 天共爬 7m，第 8 天到頂。'],
+ ['用 24m 的圍籬圍成正方形，每邊是多少？', '4m', '6m', '8m', '12m', '24÷4＝6'],
+ ['一瓶果汁 2L，倒出 0.5L，還剩多少？', '1L', '1.5L', '2.5L', '0.5L', '2－0.5＝1.5'],
+ ['一袋砂糖 500g，用去 120g，還剩多少？', '380g', '420g', '620g', '280g', '500－120＝380'],
+ ['機器人前進 5m 後右轉，再前進 12m，與起點的直線距離是多少？', '7m', '13m', '17m', '60m', '√(25＋144)＝13'],
+ ['球從 10m 處落下，每次反彈的高度是落下時的一半，第二次反彈多高？', '5m', '2.5m', '1.25m', '1m', '10÷2÷2＝2.5'],
+ ['甲、乙相距 100m，甲每秒走 2m，乙每秒走 3m，幾秒後相遇？', '10', '20', '30', '50', '100÷(2＋3)＝20'],
+ ['天平左盤放 50g 砝碼 2 個，右盤放 20g 砝碼 3 個，要再放多少才平衡？', '20g', '40g', '60g', '80g', '100－60＝40'],
+ ['一個長方形長 8m、寬 5m，面積是多少？', '13m²', '26m²', '40m²', '80m²', '8×5＝40'],
+ ['木板 3m 鋸成 6 段，每段幾公尺？', '0.5', '2', '18', '3', '3÷6＝0.5'],
+ ['一杯水 250g，8 杯是多少？', '2kg', '20kg', '200g', '2g', '250×8＝2000'],
+ ['電線桿每隔 30m 立一根，頭尾都立，共立 11 根，全長是多少？', '300m', '330m', '360m', '270m', '30×10＝300'],
+ ['壁紙每捲 10m，貼一面牆要 25m，至少要買幾捲？', '2', '3', '4', '5', '25÷10＝2.5'],
+ ['竹竿 4m 斜靠在牆上，底部離牆 2.4m，頂端離地多少？', '3m', '3.2m', '3.6m', '4m', '√(16－5.76)＝3.2'],
+ ['潛水員在海面下 20m 處，再往下 15m，此時位置是多少？', '－5m', '－35m', '35m', '5m', '－20－15＝－35'],
+ ['一盒雞蛋 10 顆 600g，每顆平均多少？', '6g', '60g', '600g', '16g', '600÷10＝60'],
+ ['火車 160m，以每秒 20m 通過 240m 的橋，要幾秒？', '8', '12', '20', '4', '(160＋240)÷20＝20'],
+ ['1 個 50g 的砝碼和 2 個 20g 的砝碼，一共多少？', '70g', '90g', '120g', '60g', '50＋40＝90'],
+ ['圓形花圃的直徑 8m，每 2m 種一棵樹，約可種幾棵？', '4', '12', '13', '25', '8×3.14÷2＝12.56'],
+ ['一塊正方形布，每邊 2m，剪下一塊 1m 的正方形，剩下多少？', '1m²', '2m²', '3m²', '4m²', '4－1＝3'],
+ ['金塊 19.3g，銀塊 10.5g，相差多少？', '8.8g', '9.8g', '29.8g', '7.8g', '19.3－10.5＝8.8'],
+ ['小明立定跳 1.8m，小華跳 1.65m，相差多少？', '0.15m', '0.25m', '1.5m', '3.45m', '1.8－1.65＝0.15'],
+ ['兩根竹竿分別是 2.4m 和 3.6m，要鋸成一樣的小段，最多是幾公尺？', '0.6', '1.2', '2.4', '3.6', '最大公因數'],
+ ['風箏線放出 50m，與地面夾 30 度，風箏離地多少？', '25m', '50m', '100m', '43m', '50÷2＝25'],
+ ['一隻貓 4000g，一隻狗 12000g，狗是貓的幾倍？', '2', '3', '4', '8', '12000÷4000＝3'],
+ ['海平面上升 3m，某島原本海拔 15m，現在是多少？', '12m', '18m', '5m', '45m', '15－3＝12'],
+ ['麵粉 250g 可以做 10 個餅，1kg 可以做幾個？', '20', '25', '40', '100', '1000÷25＝40'],
+ ['扇形的半徑 6m，圓心角 60 度，弧是多少？', '2πm', '3πm', '6πm', 'πm', '2π×6÷6＝2π'],
+ ['一輛車煞車後滑行 20m，若車速加倍，滑行 80m，速度與滑行的關係為何？', '正比', '反比', '平方正比', '無關', '略'],
+ ['溜滑梯 5m，樓梯 4m，兩者水平相差多少？', '1m', '2m', '3m', '4m', '√(25－16)＝3'],
+ ['長方形花圃長 8m、寬 5m，面積是多少？', '13m²', '26m²', '40m²', '80m²', '8×5＝40m²'],
+ ['教室長 9m，寬 7m，面積是多少？', '16m²', '32m²', '63m²', '126m²', '9×7＝63m²'],
+ ['正方體水箱邊長 2m，體積是多少？', '4m³', '6m³', '8m³', '16m³', '2×2×2＝8m³'],
+ ['一條繩子長 12m，剪成 3 段，每段多長？', '3m', '4m', '6m', '36m', '12÷3＝4m'],
+ ['小明跑 100m 後又跑 200m，共跑多少？', '100m', '200m', '300m', '400m', '100＋200＝300m'],
+ ['一塊土地面積 300m²，用去 120m²，剩下多少？', '180m²', '420m²', '120m²', '300m²', '300－120＝180m²'],
+ ['一桶水 18L，倒出 5L，剩下多少？', '13L', '23L', '5L', '18L', '18－5＝13L'],
+ ['一袋米重 500g，吃掉 120g，剩下多少？', '380g', '620g', '120g', '500g', '500－120＝380g'],
+ ['游泳池長 50 m、寬 25 m，面積是多少？', '75m²', '150m²', '1250m²', '2500m²', '50×25＝1250m²'],
+ ['三角形的底長 6m，高 4m，面積是多少？', '10m²', '12m²', '24m²', '48m²', '6×4÷2＝12m²'],
+ ['房間地板面積 24m²，每片地磚 0.25m²，需要幾片？', '6', '48', '96', '100', '24÷0.25＝96'],
+ ['長方體水池長 5m、寬 4m、深 2m，容積是多少？', '11m³', '20m³', '40m³', '80m³', '5×4×2＝40m³'],
+ ['操場跑道 200m，小華跑了 3 圈，共跑多少？', '600m', '200m', '300m', '203m', '200×3＝600m'],
+ ['直角三角形兩股長 6m、8m，斜邊長是多少？', '10m', '14m', '12m', '48m', '√(36＋64)＝10m'],
+ ['兩地相距 800m，走了 350m，還剩多少？', '450m', '1150m', '350m', '800m', '800－350＝450m'],
+ ['竹竿長 8m，水面上露出 5m，水中的部分有多少？', '3m', '13m', '5m', '40m', '設水中 ⟨x⟩，⟨x⟩＝8－5＝3m'],
+ ['一塊布寬 2m，長是寬的 3 倍', '6m', '5m', '⟨x⟩＝6m', '1m', '⟨x⟩＝2×3＝6m'],
+ ['設 ⟨x⟩＝2⟨m⟩，⟨y⟩＝3⟨m⟩，則 ⟨x⟩＋⟨y⟩？', '5⟨m⟩', '6⟨m⟩', '⟨m⟩', '5', '2⟨m⟩＋3⟨m⟩＝5⟨m⟩'],
+ ['青蛙每次跳 0.4m，跳 5 次共前進多少？', '2m', '0.8m', '5.4m', '20m', '0.4×5＝2m'],
+ ['小狗吃了 150g 飼料，袋子裡還有 850g，原來有多少？', '700g', '1000g', '1kg', '950g', '150＋850＝1000g'],
+ ['把 6m 的彩帶剪成每段 1.5m，可剪幾段？', '3', '4', '5', '6', '6÷1.5＝4'],
+ ['兩支隊伍拔河，繩子中點移動 0.5m，再移回 0.2m，離原點多遠？', '0.3m', '0.7m', '0.1m', '0.5m', '0.5－0.2＝0.3m'],
+ ['一塊起司 80g，切成 4 等份，每份？', '20g', '40g', '320g', '84g', '80÷4＝20（g）'],
+ ['游了 25m 後折返，再游 10m，離起點？', '15m', '35m', '10m', '25m', '25－10＝15m'],
+ ['正方形 ⟨ABCD⟩ 每邊 6m，⟨E⟩ 為 ⟨AB⟩ 中點，⟨AE⟩ 是多少？', '3m', '6m', '12m', '2m', '6÷2＝3m'],
+ ['燈泡 60W 點 2h，風扇 40W 點 5h，哪個用電多？', '燈泡', '風扇', '一樣', '無法比較', '60×2＝120，40×5＝200'],
+ ['電池 1.5V 三個串聯是多少？', '1.5V', '3V', '4.5V', '5V', '1.5×3＝4.5V'],
+ ['推力 5N，拉力 3N，方向相同，合力？', '2N', '8N', '15N', '5N', '5＋3＝8N'],
+ ['一杯咖啡 240mL，加了 2g 的糖和 5g 的奶精，共加了幾 g？', '7g', '3g', '10g', '240g', '2＋5＝7g'],
+ ['直徑 10m 的摩天輪轉一圈，座位走了多少？', '10πm', '5πm', '20πm', '25πm', 'π×10＝10πm'],
+ ['樹上的猴子往下 3m，再往上 1m，又往下 2m，共往下多少？', '4m', '6m', '2m', '3m', '3－1＋2＝4m'],
+ ['機器手臂伸長 0.25m，縮回 0.1m', '0.15m', '0.35m', '$0.15m$', '$0.35m$', '略'],
+ ['一片口香糖 2.7g，一包 12 片', '32.4g', '30g', '2.7g', '14.7g', '2.7×12＝32.4g'],
+ ['設 ⟨m⟩ 為正整數，3⟨m⟩ 除以 4 餘 1，則 ⟨m⟩ 可為？', '1', '2', '3', '4', '3⟨m⟩＝9 時，⟨m⟩＝3'],
+ ['若 ⟨g⟩(⟨x⟩)=⟨x⟩+1，則 2⟨g⟩(3) 為何？', '8', '7', '6', '4', '⟨g⟩(3)＝4，2⟨g⟩(3)＝8'],
+ ['設矩陣 ⟨A⟩、⟨B⟩ 滿足 2⟨A⟩＝⟨B⟩，則 5⟨A⟩ 等於？', '2.5⟨B⟩', '5⟨B⟩', '2⟨B⟩', '⟨B⟩', '5⟨A⟩＝2.5×2⟨A⟩＝2.5⟨B⟩'],
+ ['高為 ⟨h⟩、底為 4 的三角形面積？', '2⟨h⟩', '4⟨h⟩', '8⟨h⟩', '⟨h⟩', '½×4×⟨h⟩＝2⟨h⟩'],
+ ['⟨s⟩ 為 5 的倍數，下列何者也是？', '2⟨s⟩', '⟨s⟩＋1', '⟨s⟩－2', '3⟨s⟩＋1', '2⟨s⟩ 是 10 的倍數'],
+ ['直線 ⟨L⟩ 平移後與 3⟨x⟩＋⟨y⟩＝2 重合', '⟨L⟩ 的斜率為 －3', '⟨L⟩ 過原點', '⟨L⟩ 垂直 ⟨x⟩ 軸', '⟨L⟩ 平行 ⟨y⟩ 軸', '略'],
+ ['若 ⟨N⟩＝12，則 2⟨N⟩ 有幾個因數？', '6', '8', '10', '12', '2⟨N⟩＝24，有 8 個'],
+ ['每份 ⟨m⟩ 元，買 3 份送 5g 糖果，共付？', '3⟨m⟩ 元', '5⟨m⟩ 元', '⟨m⟩ 元', '8⟨m⟩ 元', '3⟨m⟩'],
+ ['已知 ⟨m⟩＝4，竹竿長 5m，影子長 2m', '5m', '2m', '3m', '7m', '5－2＝3m'],
+ ['$⟨m⟩=3$ 時，$2⟨m⟩+1$ 與 $5⟨m⟩$ 何者大？', '$2⟨m⟩+1$', '$5⟨m⟩$', '一樣大', '無法比較', '$5⟨m⟩=15$ 較大'],
+ ['比較 2⟨a⟩ 與 3⟨m⟩，其中 ⟨a⟩＝⟨m⟩＋1', '2⟨a⟩ 大', '3⟨m⟩ 大', '相等', '不一定', '2⟨a⟩＝2⟨m⟩＋2']]
+QUESTIONS = [{"stem": "若 ⟨m⟩=5，則下列何者正確？", "options": ["2⟨m⟩=10", "3⟨m⟩=12", "4⟨m⟩=25", "5⟨m⟩=30"], "solution": "2⟨m⟩=2×5=10，故選 (A)。", "caption": "⟨m⟩ 的數線"},
+ {"stem": "一條繩子長 12 m，剪去 3 m 後剩多少？", "options": ["9m", "8m", "7m", "15m"], "solution": "12−3=9，剩 9 m，故選 A。", "caption": "繩長 12 m"},
+ {"stem": "長方形的寬為 ⟨x⟩ m，長比寬多 5 m，面積為多少 m²？", "options": ["⟨x⟩(⟨x⟩+5) m²", "⟨x⟩²+5 m²", "2⟨x⟩+5 m²", "5⟨x⟩ m²"], "solution": "長為 (⟨x⟩+5) m，面積為 ⟨x⟩(⟨x⟩+5) m²，選 (A)。", "caption": "寬 ⟨x⟩ m"},
+ {"stem": "周長 40 m 的長方形，寬為 ⟨x⟩ m，則長為何？", "options": ["(20−⟨x⟩) m", "(40−⟨x⟩) m", "(20+⟨x⟩) m", "(40−2⟨x⟩) m"], "solution": "長+寬=20，所以長為 (20−⟨x⟩) m，故選 (A)。", "caption": "寬為 ⟨x⟩ m"},
+ {"stem": "如圖，線段 ⟨AB⟩ 與 ⟨CD⟩ 交於 ⟨E⟩ 點，若 ⟨AE⟩=⟨BE⟩，則？", "options": ["⟨CD⟩=⟨AB⟩", "⟨CD⟩⊥⟨AB⟩", "⟨CE⟩=⟨DE⟩", "⟨AC⟩=⟨BD⟩"], "solution": "因為 ⟨AE⟩=⟨BE⟩，所以 ⟨CD⟩ 平分 ⟨AB⟩。", "caption": "⟨AB⟩ 與 ⟨CD⟩"},
+ {"stem": "已知矩陣 ⟨A⟩ 與 ⟨B⟩，若 3⟨A⟩=⟨B⟩，求 ⟨B⟩。", "options": ["3⟨A⟩", "⟨A⟩", "2⟨A⟩", "⟨A⟩+3"], "solution": "⟨B⟩=3⟨A⟩，故選 (A)。", "caption": "矩陣 ⟨A⟩"},
+ {"stem": "電流 3 A 通過 4 Ω 的電阻，電壓為多少 V？", "options": ["12 V", "7 V", "1 V", "0.75 V"], "solution": "⟨V⟩=⟨IR⟩=3×4=12，電壓為 12 V。", "caption": "電流 3 A"},
+ {"stem": "小明的英語等第為 A，數學為 B+，自然為 C，則？", "options": ["A 最好", "B+ 最好", "C 最好", "一樣好"], "solution": "等第 A 高於 B+，故選 (A)。", "caption": "等第 A 的人數"},
+ {"stem": "設 ⟨s⟩、⟨t⟩ 為整數且 5⟨s⟩+3⟨t⟩=1，則 (⟨s⟩, ⟨t⟩) 可為何？", "options": ["⟨s⟩=2，⟨t⟩=−3", "⟨s⟩=1，⟨t⟩=2", "⟨s⟩=3，⟨t⟩=1", "⟨s⟩=0，⟨t⟩=1"], "solution": "5⟨s⟩=10，3⟨t⟩=−9，相加為 1。", "caption": "5⟨s⟩+3⟨t⟩=1 的格子點"},
+ {"stem": "小華 5s 跑 30m，他的速率為何？", "options": ["6 m/s", "5 m/s", "150 m/s", "30 m/s"], "solution": "30÷5=6，速率為 6 m/s。", "caption": "30m 跑道"},
+ {"stem": "若 ⟨h⟩ 為三角形的高，底為 6，面積為 3⟨h⟩，當 ⟨h⟩=4 時面積為何？", "options": ["12", "3⟨h⟩+1", "24", "6⟨h⟩"], "solution": "3⟨h⟩=3×4=12。", "caption": "高 ⟨h⟩"},
+ {"stem": "溶液 200 g 中含糖 ⟨g⟩ 公克，濃度為何？", "options": ["⟨g⟩/200", "200⟨g⟩", "⟨g⟩+200", "2⟨g⟩%"], "solution": "濃度為 ⟨g⟩/200。", "caption": "糖 ⟨g⟩ 公克"},
+ {"stem": "設 ⟨L⟩ 為斜率 2 的直線，過點 (1, 3)，求 ⟨L⟩ 的方程式。", "options": ["⟨y⟩=2⟨x⟩+1", "⟨y⟩=2⟨x⟩−1", "⟨y⟩=⟨x⟩+2", "⟨y⟩=3⟨x⟩"], "solution": "⟨L⟩：⟨y⟩−3=2(⟨x⟩−1)。", "caption": "直線 ⟨L⟩"},
+ {"stem": "甲瓶 2 L，乙瓶 3L，合起來是多少？", "options": ["5 L", "5L", "6L", "1L"], "solution": "2 L+3 L=5 L。", "caption": "甲瓶 2 L"},
+ {"stem": "△⟨ABC⟩ 中，⟨AI⟩ 平分 ∠⟨A⟩，⟨I⟩ 為內心，則？", "options": ["⟨AI⟩=⟨BI⟩", "∠⟨BAI⟩=∠⟨CAI⟩", "⟨AI⟩⊥⟨BC⟩", "⟨AI⟩=⟨CI⟩"], "solution": "⟨AI⟩ 是角平分線，故選 (B)。", "caption": "內心 ⟨I⟩ 與 ⟨AI⟩"},
+ {"st": "某校舉辦園遊會，⟨A⟩ 攤的套餐每份 ⟨m⟩ 元，⟨B⟩ 攤每份 ⟨n⟩ 元。", "stem": "買 2 份 ⟨A⟩ 攤套餐共多少元？", "options": ["2⟨m⟩", "2⟨n⟩", "⟨m⟩+⟨n⟩", "⟨m⟩+2"], "solution": "每份 ⟨m⟩ 元，2 份是 2⟨m⟩ 元。", "caption": "⟨A⟩ 攤與 ⟨B⟩ 攤"},
+ {"st": "一座水池長 25 m、寬 10 m、深 2 m。", "stem": "水池的容積為多少 m³？", "options": ["500 m³", "250 m³", "50 m³", "37 m³"], "solution": "25×10×2=500，容積 500 m³。", "caption": "池深 2 m"},
+ {"st": "汽車行駛 ⟨x⟩ h 後，距離目的地還有 (200−50⟨x⟩) km。", "stem": "行駛 3 h 後，還有多少 km？", "options": ["50 km", "150 km", "100 km", "0 km"], "solution": "200−50×3=50，所以還有 50 km。", "caption": "距離 (km)"},
+ {"stem": "若 ⟨N⟩=2×3²，則 5⟨N⟩ 是多少？", "options": ["90", "5⟨N⟩=18", "45", "⟨N⟩+5"], "solution": "⟨N⟩=18，5⟨N⟩=90。", "caption": "⟨N⟩ 的因數"},
+ {"stem": "力 ⟨F⟩=6 N 作用於質量 2 kg 的物體，加速度 ⟨a⟩ 為何？", "options": ["3 m/s²", "12 m/s²", "4 m/s²", "8 m/s²"], "solution": "⟨a⟩=⟨F⟩/2=3，單位是 m/s²。", "caption": "⟨F⟩=6 N"},
+ {"stem": "血型調查：A 型 20 人、B 型 15 人、AB 型 5 人，O 型 ⟨x⟩ 人，共 60 人，求 ⟨x⟩。", "options": ["20", "A 型的人數", "15", "25"], "solution": "⟨x⟩=60−40=20，和 A 型一樣多，故選 A。", "caption": "A 型血的比例"},
+ {"stem": "設事件 ⟨A⟩ 的機率 ⟨P⟩(⟨A⟩)=0.3，⟨P⟩(⟨B⟩)=0.5，且獨立，求 ⟨P⟩(⟨A⟩∩⟨B⟩)。", "options": ["0.15", "0.8", "0.2", "⟨P⟩(⟨A⟩)"], "solution": "⟨P⟩(⟨A⟩∩⟨B⟩)=0.3×0.5=0.15，選 (A)。", "caption": "事件 ⟨A⟩ 與 ⟨B⟩"},
+ {"stem": "在 ⟨x⟩ 軸上取一點 ⟨P⟩，使 ⟨PA⟩+⟨PB⟩ 最小，其中 ⟨A⟩(0, 2)、⟨B⟩(4, 4)。", "options": ["⟨P⟩(1, 0)", "⟨P⟩(2, 0)", "⟨P⟩(4/3, 0)", "⟨P⟩(3, 0)"], "solution": "取 ⟨A⟩ 對 ⟨x⟩ 軸的對稱點，得 ⟨P⟩(4/3, 0)，選項 C 正確。", "caption": "⟨A⟩、⟨B⟩ 與 ⟨x⟩ 軸"},
+ {"stem": "直線 ⟨ax⟩+⟨by⟩=6 過 (1, 2) 與 (3, 0)，求 ⟨a⟩+⟨b⟩。", "options": ["4", "2", "6", "⟨a⟩−⟨b⟩"], "solution": "3⟨a⟩=6，⟨a⟩=2；⟨a⟩+2⟨b⟩=6，⟨b⟩=2，和為 4。", "caption": "⟨ax⟩+⟨by⟩=6"},
+ {"stem": "設直線 ⟨L⟩：⟨Ax⟩+⟨By⟩=6，若 ⟨A⟩=2，⟨B⟩=3，斜率為何？", "options": ["−2/3", "2/3", "⟨A⟩/⟨B⟩", "−3/2"], "solution": "斜率為 −⟨A⟩/⟨B⟩，故選 (A)。", "caption": "直線 ⟨L⟩"}]
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -38279,7 +42830,7 @@ class Options(unittest.TestCase):
     def test_distinct_values_are_not_rounded_or_flattened(self):
         for opts in (["1/0", "−1/2", "1/2", "50.01%"], ["x²", "x2", "x<sup>3</sup>", "x<sub>2</sub>"],
                      ["a part", "a Part", "A part", "A Part"], ["0.3333333333", "1/3", "0.33", ".333"],
-                     ["12 公分", "12 平方公分", "12 立方公分", "12"], ["3x", "3", "3y", "3xy"], ["2x + 3", "3 + 2x", "2x", "3"],
+                     ["12 公分", "12 平方公分", "12 立方公分", "12"], ["3x", "3", "3y", "3xy"], ["2x + 3", "3 - 2x", "2x", "3"],
                      ["2π", "2", "4π", "4"], ["(2, 3)", "(3, 2)", "2", "3"], ["−2³", "(−2)³", "2³", "9"]):
             self.assertEqual(found(book(choice(1, opts))), [], opts)
 
@@ -38440,6 +42991,136 @@ class ReadsTheConclusion(unittest.TestCase):
     def test_frequency_adverbs_are_words_not_tone(self):
         for o in (["always", "never", "only", "sometimes"], ["must", "never", "always", "might"]):
             self.assertNotIn("absolute_distractors", self.codes("依句意，選(D)。", "D", options=o, stem="He ___ walks.")[0])
+
+
+class SameThingWrittenTwice(unittest.TestCase):
+    def test_ratio_algebra_and_formula(self):
+        for opts, stem in ((["1:2", "2:4", "3:4", "4:5"], "甲、乙兩數的比是多少？"), (["1：2：3", "2：4：6", "1：3：2", "3：2：1"], "三邊的比為何？"), (["3:2", "6:4", "2:3", "4:6"], "若 2x=3y，則 x：y＝？"),
+                           (["3:2", "6:4", "5:2", "1:2"], "兩車早上 7 點出發，速率比是多少？"), (["2(x+3)", "2x+6", "x+6", "2x+3"], "長方形周長可以怎麼列式？"),
+                           (["2(x+1)", "2x+2", "2x+1", "x+2"], "長方形的周長是多少？"), (["(x-1)^2", "x²-2x+1", "x²-1", "x²+1"], "面積是多少？"),
+                           (["\\frac{x}{2}", "0.5x", "2x", "x"], "每人分到多少？"), (["2x+y=4", "4x+2y=8", "x+y=4", "x=2"], "下列哪一個方程式符合題意？"),
+                           (["H2O", "H₂O", "CO₂", "O₂"], "哪一個是水？"), (["SO₄²⁻", "SO_4^{2-}", "SO₃²⁻", "S²⁻"], "哪一個是硫酸根？")):
+            self.assertEqual(found(book(choice(1, opts, stem=stem))), [("equivalent_options", "1")], opts)
+
+    def test_not_the_same_or_the_form_is_what_is_asked(self):
+        for opts, stem in ((["3:2", "2:3", "4:9", "6:4"], "下列哪一個比和 6:9 相等？"), (["1:2", "2:4", "3:4", "4:5"], "下列何者是最簡整數比？"), (["1:30", "2:60", "3:15", "4:00"], "幾點幾分到達？"),
+                           (["7：35", "8：40", "7：45", "6：40"], "小明比小華早 5 分鐘出門，小華 7：40 出門，小明幾點出門？"), (["2:1", "4:2", "3:1", "1:2"], "班上比數最後是幾比幾？"),
+                           (["2(x+1)", "2x+2", "2x+1", "x+2"], "把 3x+2-x 化簡。"), (["(x+1)(x+2)", "x²+3x+2", "x(x+3)+2", "x²+2"], "因式分解的結果是？"), (["4x³-x+6", "6-x+4x³", "4x³+x", "x"], "依降冪排列，正確的是？"),
+                           (["(x+1)^2=x^2+2x+1", "(x+1)^2=x^2+1", "(x+1)^2=x^2+x+1", "(2x)^2=2x^2"], "下列哪一個等式成立？"), (["H2O", "HO2", "H2O2", "OH2"], "哪一個是水？"), (["no", "on", "in", "at"], "Choose the best word."),
+                           (["x=5", "y=5", "x=-5", "y=-5"], "對稱軸的方程式為何？"), (["Co", "CO", "C", "O"], "哪一個是一氧化碳？"), (["2(x+1)", "2x+2", "2x+1", "x+2"], "")):
+            self.assertEqual(found(book(choice(1, opts, stem=stem))), [], (opts, stem))
+
+    def test_own_algebra_agrees_with_sympy(self):
+        try:
+            import sympy
+            from sympy.parsing.sympy_parser import parse_expr
+        except ImportError:
+            self.skipTest("這個 Python 沒有 SymPy；檢查本身不需要它")
+        for a, b in (("2*(x+1)-y", "2*x-y+2"), ("(x+y)^2", "x^2+y^2"), ("(x^2-1)/(x-1)", "x+1"), ("x*(y+3)", "x*y+3*x"), ("(x-2)^3", "x^3-6*x^2+12*x-8"), ("x/3+x/6", "x/2"), ("x-(y-1)", "x-y-1")):
+            want = sympy.simplify(parse_expr(a.replace("^", "**")) - parse_expr(b.replace("^", "**"))) == 0
+            self.assertEqual(D.same_algebra(D.algebra_of(a), D.algebra_of(b)), want, (a, b))
+        for bad in ("__import__('os')", "f(x)", "x2", "(x+1", "x+", "9**9**9", "x^99", "一個數", "x=y=z"):
+            self.assertIsNone(D.algebra_of(bad), bad)
+
+
+class MoreKindsOfAnswers(unittest.TestCase):
+    """答案不是單一數值時也比：式子、比、幾個解、只有字母、配合題。"""
+
+    def codes(self, kind, answer, sol, stem="求值。", **k):
+        r = D.diagnose({"meta": {}, "sections": [{"type": kind, "questions": [{"num": 1, "stem": stem, "answer": answer, "solution": sol, **k}]}]})
+        return [f["code"] for f in r["findings"]]
+
+    def test_right_answers_stay_quiet_and_wrong_ones_are_named(self):
+        for stem, right, wrong, sol in (
+                ("因式分解 $x^2-13x+42$。", "$(x-6)(x-7)$", "$(x-6)(x-8)$", "十字交乘，所以 $x^2-13x+42=(x-6)(x-7)$。"),
+                ("求 $\\angle CED$。", "$75^\\circ$", "$70^\\circ$", "$\\angle CED=(180^\\circ-30^\\circ)\\div2=75^\\circ$。"),
+                ("解方程式 $2x^2-9x-1=0$。", "$x=\\dfrac{9\\pm\\sqrt{89}}{4}$", "$x=\\dfrac{9\\pm\\sqrt{79}}{4}$", "$b^2-4ac=89$，$x=\\dfrac{9\\pm\\sqrt{89}}{4}$。"),
+                ("兩個三角形的面積比是多少？", "4：9", "4：12", "面積比＝底的比＝$4：9$。"),
+                ("解方程式 $x^2+16x+55=0$。", "$x=-11$ 或 $x=-5$", "$x=-12$ 或 $x=-5$", "$(x+11)(x+5)=0$；$x=-11$ 或 $x=-5$。"),
+                ("求 $\\overline{DQ}$。", "$\\overline{DQ}=12$", "$\\overline{DQ}=14$", "$7DQ=84$，$\\overline{DQ}=12$。"),
+                ("這一組有幾人？", "14 人", "15 人", "右端點減左端點：$18-4=14$（人）。"), ("若 $\\log_2 x=3$，則 $x$ 之值為何？", "8", "9", "由定義 x=2^3=8。"), ("", "D", "B", "2³⁰÷2¹⁵＝2¹⁵。\n故答案為 (D) 2¹⁵。")):
+            self.assertEqual(self.codes("fill", right, sol, stem), [], right)
+            self.assertEqual(len(self.codes("fill", wrong, sol, stem)), 1, wrong)
+
+    def test_signs_units_radicals_and_lines(self):
+        for stem, right, wrong, sol in (
+                ("解方程式 x²−5x+6=0。", "x=2 或 x=3", "x=−2 或 x=−3", "因式分解得 (x−2)(x−3)=0，所以 x=2 或 x=3。"),       # 答案的 −2 出現在 (x−2) 裡，不能算寫對
+                ("解方程式 x²−5x+6=0。", "x=2 或 x=3", "x=−2 或 x=−3", "因式分解得 (x−2)(x−3)=0。"),
+                ("化簡 √12+√27 ＝ ___。", "5√3", "3√3", "√12＝2√3，√27＝3√3，合起來是 5√3。"), ("第三個內角 ___ 度。", "70", "80", "180−50−60＝70，所以第三個內角是 70 度。"),
+                ("直線通過 (0,3) 且斜率為 2，方程式為 ___。", "y=2x+3", "y=3x+2", "m=2、b=3，所以 y=2x+3。")):
+            self.assertEqual(self.codes("fill", right, sol, stem), [], right)
+            self.assertEqual(self.codes("fill", wrong, sol, stem), ["final_answer_conflict"], (wrong, sol))
+        for stem, opts, right, wrong, sol in (
+                ("因式分解 x²−9。", ["(x−3)²", "(x+3)(x−3)", "x(x−9)", "(x+9)(x−1)"], "B", "A", "用平方差，x²−9＝(x+3)(x−3)。"),            # 句尾括號是式子，不是註解
+                ("質量 2 kg 受 10 N，加速度為多少？", ["20 m/s²", "5 m/s²", "0.2 m/s²", "12 m/s²"], "B", "A", "a=F/m=10/2=5 m/s²。")):
+            self.assertEqual(self.codes("choice", right, sol, stem, options=opts), [], stem)
+            self.assertEqual(self.codes("choice", wrong, sol, stem, options=opts), ["final_answer_conflict"], stem)
+        for stem, ans, sol in (("列出 y 與 x 的關係式。", "y=30+15x", "所以 x=4 時，y=90。"), ("寫出直線方程式。", "y=x/2+1", "所以 y=0.5x+1。"), ("甲有幾顆？", "5 顆", "乙有 7 顆，兩人合起來是 12 顆。"),
+                               ("兩數是多少？", "5 或 8", "(x-1)(x-4)=0"), ("長 ___ 公分。", "150", "所以是 1.5 公尺。"), ("解 (2x-1)(x+4)=0。", "x=1/2 或 x=-4", "(2x-1)(x+4)=0")):
+            self.assertEqual(self.codes("fill", ans, sol, stem), [], (stem, sol))
+
+    def test_english_conclusions_and_clock_times(self):
+        words, times = ["small", "large", "tiny", "thin"], ["8:05", "8:15", "8:25", "7:25"]
+        stem, when = "Which word is closest in meaning to 'big'?", "小華 7:50 出門，走 25 分鐘到校，幾點到校？"
+        for s in ("Large means big, so the answer is (B).", "The answer is (B).", "The correct answer is B.", "Therefore, (B).", "It means big; therefore, (B) is correct.", "Answer: B", "The correct answer is (B) because large means big.",
+                  "The best choice is (B).", "Large means big. (B) is the correct answer.", "Thus the answer should be (B)."):
+            self.assertEqual(self.codes("choice", "C", s, stem, options=words), ["solution_key_conflict"], s)
+            self.assertNotIn("solution_key_conflict", self.codes("choice", "B", s, stem, options=words), s)
+        for s in ("If the answer is (B), the sentence makes no sense.", "Some students think the answer is (B).", "The answer is not (B).", "Therefore, a big one fits.", "So I choose the longest word."):
+            self.assertEqual(self.codes("choice", "C", s, stem, options=words), [], s)
+        self.assertEqual(self.codes("choice", "C", "Large means big, so (B) is correct.", "Which is NOT true?", options=words), [])      # 問哪個不對時，說 (B) 對不是在選 (B)
+        for s in ("所以答案是 8:15。", "答：8:15", "7:50 再過 25 分是 8:15，所以 8:15 到校。", "7 點 50 分加 25 分，所以是 8 點 15 分。"):
+            self.assertEqual(self.codes("choice", "A", s, when, options=times), ["final_answer_conflict"], s)
+            self.assertNotIn("final_answer_conflict", self.codes("choice", "B", s, when, options=times), s)
+        end = "球賽 19:00 開始，打了 2 小時 30 分，幾點結束？"
+        for s in ("19:00 加 2 小時是 21:00，所以 21:30 結束。", "19:00＋2:30＝21:30。", "答：21 點 30 分"):
+            self.assertEqual(self.codes("fill", "21:30", s, end), [], s)
+        self.assertEqual(self.codes("fill", "22:00", "19:00＋2:30＝21:30。", end), ["final_answer_conflict"])
+        self.assertEqual(self.codes("fill", "22:00", "答：21 點 30 分", end), ["final_answer_conflict"])
+        self.assertEqual(self.codes("fill", "21:30", "開始是 19:00，再加 2 個半小時。", end), [])
+        for s in ("所以 8:15 之前要出門。", "10 分後是 8:00，再過 5 分。", "所以小明 8:15 走，小華 8:05 到。", "弟弟 8:15 到，哥哥早 10 分。"):
+            self.assertEqual(self.codes("choice", "A", s, when, options=times), [], s)
+
+    def test_solutions_that_stop_before_the_answer_are_not_wrong(self):
+        """答案對、詳解收在依據、中間步驟或提醒：這些是正常寫法，不能說詳解和答案不同。"""
+        for stem, ans, sol in (
+                ("設原子筆買了 x 枝，列出方程式。", "15x+75=135", "原子筆 15x 元，筆記本 25×3=75 元"), ("正三角形的一個內角是幾度？", "60°", "三個角相等，內角和是 180°。"),
+                ("平均是多少？", "82", "總分除以人數，人數是 5。"), ("比是多少？", "2:3", "兩邊同除以 4，原來是 8:12"), ("寫成連比。", "6:4:3", "x:y=3:2，y:z=4:3"),
+                ("展開。", "x²+4x+4", "用和的平方公式，中間項是 2×x×2=4x"), ("求斜邊。", "√13", "2²+3²=13"), ("幾次方？", "5", "2^5=32"), ("求機率。", "1/6", "全部有 36 種，符合的有 6 種"),
+                ("(1) 直徑 (2) 周長", "(1) 10 (2) 10π", "半徑是 5"), ("求 x+3 的值。", "4", "解得 x=1。"), ("甲有幾顆糖？", "18 顆", "設乙有 x 顆，3x=54。"),
+                ("四分位距？", "12", "Q3=30，Q1=18"), ("求 f(2)-f(1)。", "3", "f(2)=5，f(1)=2"), ("求 tan θ。", "4/3", "sin θ=4/5，cos θ=3/5"),
+                ("pH 值？", "2", "[H⁺]=0.01"), ("5 公頃是幾平方公尺？", "50000 平方公尺", "1 公頃=10000 平方公尺"), ("行列式？", "-2", "1×4=4，2×3=6"), ("求體積。", "120 立方公分", "長×寬×高，不是 20+6。"), ("半徑多少？", "4", "配方後右邊是 16。")):
+            self.assertEqual(self.codes("fill", ans, sol, stem), [], (stem, sol))
+            self.assertEqual(self.codes("essay", None, None, stem, parts=[{"label": "(1)", "text": "求", "answer": ans, "solution": sol}]), [], (stem, sol))
+        for stem, opts, ans, sol in (
+                ("面積？", ["20", "25", "10", "5"], "B", "邊長 5，面積是 5×5，不是 20。"), ("周長？", ["20", "25", "10", "5"], "A", "四個邊都一樣長，一邊是 5。"),
+                ("機率？", ["1/6", "1/2", "1/3", "5/6"], "B", "偶數有 3 種，每一種的機率是 1/6。"), ("正根是？", ["3", "-2", "0", "3 或 -2"], "A", "x²-x-6=0，x=3 或 x=-2。取正的。"),
+                ("AC 長？", ["10", "14", "100", "48"], "A", "6²+8²=100"), ("外接圓半徑？", ["5", "10", "20", "2.5"], "A", "a/sinA=2R=10"), ("最小值？", ["-4", "1", "0", "4"], "A", "頂點在 x=1。"), ("x 的係數？", ["7", "12", "1", "19"], "A", "(x+3)(x+4)，3×4=12 是常數項。"),
+                ("變異數是 4，標準差？", ["2", "4", "16", "8"], "A", "標準差的平方等於變異數，變異數是 4。"), ("x+3 是多少？", ["1", "4", "3", "7"], "B", "解得 x=1。")):
+            self.assertEqual(self.codes("choice", ans, sol, stem, options=opts), [], (stem, sol))
+
+    def test_things_that_cannot_be_compared(self):
+        for ans, sol, stem in (("例：$12:20:16$（答案不唯一）", "同除以 $2$，得 $3:5:4$。", "寫出兩個相等的連比。"), ("(1) 半圓　(2) $6\\pi$", "叫做半圓；$12\\pi\\div2=6\\pi$。", "求弧長。"),
+                               ("$\\square=3\\times200=600$", "缺的是 $3\\times200=600$。", "填入。"), ("相似（AA）", "$\\angle A=\\angle D$，AA 相似。", "相似嗎？"), ("$\\dfrac{193}{7}$", "解得 $x=27.5714$。", "半徑？"),
+                               (["3", "1/2"], "第一格是 3，第二格是 1/2。", "填空。")):
+            self.assertEqual(self.codes("fill", ans, sol, stem), [], ans)
+
+    def test_option_named_by_its_content(self):
+        o = ["$x=3$ 或 $x=0$", "$x=3$", "$x=0$ 或 $x=-3$", "$x=-3$"]
+        self.assertEqual(self.codes("choice", "A", "$x(x-3)=0$，$x=0$ 或 $x=3$。", "方程式 $x^2=3x$ 的解是？", options=o), [])
+        self.assertEqual(self.codes("choice", "C", "$x(x-3)=0$，$x=0$ 或 $x=3$。", "方程式 $x^2=3x$ 的解是？", options=o), ["final_answer_conflict"])
+        o = ["$2x+3$", "$x-7$", "$6(x-1)$", "$5x$"]
+        self.assertEqual(self.codes("choice", "C", "乘進去：$3(2x-2)=6x-6$。", "$3(2x-2)$ 等於哪一個？", options=o), [])
+        self.assertEqual(self.codes("choice", "B", "乘進去：$3(2x-2)=6x-6$。", "$3(2x-2)$ 等於哪一個？", options=o), ["final_answer_conflict"])
+        self.assertEqual(self.codes("choice", "C", "形狀相同、大小不同 → 相似，不是全等。", options=["完全相同", "全等", "相似但不全等", "沒有關係"]), [])
+
+    def test_matching_and_shared_bank(self):
+        self.assertEqual(self.codes("match", ["B", "A", "C"], "1-B、2-A、3-C，看第一欄。", left=["甲", "乙", "丙"], options=["x", "y", "z"]), [])
+        self.assertEqual(self.codes("match", ["A", "B", "C"], "1-B、2-A、3-C，看第一欄。", left=["甲", "乙", "丙"], options=["x", "y", "z"]), ["solution_key_conflict"])
+        self.assertEqual(self.codes("choice", "G", "依句意要用冰河，故選(C)。"), ["solution_key_conflict"])     # 選項在大題共用的選項庫
+        self.assertEqual(self.codes("choice", "C", "依句意要用冰河，故選(C)。"), [])
+        pics = {"options": ["a.png", "b.png", "c.png", "d.png"], "options_are_images": True}
+        self.assertEqual(self.codes("choice", "A", "乙圖的一月最少，選(B)。", **pics), ["solution_key_conflict"])     # 選項是圖也比代號
 
 
 class Solutions(unittest.TestCase):
@@ -39149,7 +43830,7 @@ class TestPictures(LayoutTestCase):
 
 class TestBrowserRoutes(LayoutTestCase):
     FORMULAS = ("\\sqrt{\\frac{1}{2}}", "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}^{-1}", "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}", "\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}",
-                "\\begin{cases}x>0\\\\y>0\\\\x+y<6\\\\x<4\\end{cases}")
+                "\\begin{cases}x>0\\\\y>0\\\\x+y<6\\\\x<4\\end{cases}", "{cases(frac(x,2)+y=1; x-2y=0)}")
 
     def math_paper(self):
         return school([{"title": "填充", "type": "fill", "questions": [{"num": i, "stem": s, "answer": "1"} for i, s in enumerate(self.FORMULAS, 1)]}], subject="數學")
@@ -39163,9 +43844,9 @@ class TestBrowserRoutes(LayoutTestCase):
             c.load(html)
             g = c.eval("""() => { const r = (s, k) => { const b = document.querySelectorAll(s)[k || 0].getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
               const cs = (s, e) => { const x = getComputedStyle(document.querySelector(s), e); return [x.borderLeftWidth, x.borderTopWidth, x.borderTopLeftRadius, x.borderCollapse]; };
-              const rows = [...document.querySelectorAll('.mat.cases .mr')].map(e => e.getBoundingClientRect());
               return {rc: r('.rad.tall>.rc'), fn: r('.rad.tall .fn'), rs: r('.rad.tall>.rs'), brack: cs('.mat.brack', '::before'), paren: cs('.mat.paren'), bars: cs('.mat.bars'),
-                      lb: r('.lb'), first: rows[0].top + rows[0].height / 2, last: rows[3].top + rows[3].height / 2, sup: r('.mexp>sup'), m: r('.mat.brack')}; }""")
+                      cases: ['.fill1', '.fill2'].map((_, k) => { const m = document.querySelectorAll('.mat.cases')[k], x = getComputedStyle(m, '::before'), b = m.getBoundingClientRect();
+                        return [b.height, parseFloat(x.height), parseFloat(x.top), x.clipPath.startsWith('polygon')]; }), sup: r('.mexp>sup'), m: r('.mat.brack')}; }""")
         self.assertLessEqual(g["rc"][1], g["fn"][1])
         self.assertAlmostEqual(g["rs"][1], g["rc"][1], delta=1)                                                 # √ 和橫線一樣高
         self.assertAlmostEqual(g["rs"][3], g["rc"][3], delta=1)
@@ -39173,8 +43854,12 @@ class TestBrowserRoutes(LayoutTestCase):
         self.assertNotEqual(g["paren"][2], "0px")
         self.assertEqual(g["paren"][3], "separate")                                                              # collapse 時圓角不會畫，圓括號會變直線
         self.assertEqual((g["bars"][1], g["bars"][2]), ("0px", "0px"))
-        self.assertLess(g["lb"][1], g["first"] + 4)
-        self.assertGreater(g["lb"][3], g["last"] - 4)
+        heights = [c[0] for c in g["cases"]]
+        self.assertGreater(abs(heights[0] - heights[1]), 10)                                                      # 四列、兩列（其中一列是分數）高度不同
+        for whole, brace, top, shaped in g["cases"]:                                                             # 大括號跟著實際高度，上下只各留一點點
+            self.assertTrue(shaped)
+            self.assertAlmostEqual(brace + 2 * top, whole, delta=0.6)
+            self.assertLess(top, 3)
         self.assertLess((g["sup"][1] + g["sup"][3]) / 2, g["m"][1] + (g["m"][3] - g["m"][1]) * 0.3)
 
     def test_picture_the_browser_cannot_show(self):
@@ -39212,8 +43897,13 @@ class TestBrowserRoutes(LayoutTestCase):
         if not exe or not layout.engines()["playwright"]:
             self.skipTest("這台沒有 Chrome 或 Playwright")
         want = self.manifest(self.render(self.math_paper()))
-        with mock.patch.object(layout, "engines", return_value={"playwright": False, "chrome": exe, "pymupdf": True}):
-            res = self.render(self.math_paper(), out="cli", pdf=True)
+        opened = []
+        real = layout.subprocess.Popen
+        with mock.patch.object(layout, "engines", return_value={"playwright": False, "chrome": exe, "pymupdf": True}), \
+                mock.patch.object(layout.subprocess, "Popen", side_effect=lambda *a, **k: opened.append(a[0]) or real(*a, **k)):
+            res = self.render(self.math_paper(), out="cli", pdf=True, answers=True)
+        if os.name != "nt":
+            self.assertEqual(len([a for a in opened if exe in a]), 1)                                              # 三本卷量、驗、印，只開一次 Chrome
         self.assertEqual((res["engine"], res["measure"], res["errors"], res["warnings"]), ("chrome-cli", "dom", [], []))
         got = self.manifest(res)
         self.assertEqual(got["measure"], "dom")
@@ -39222,6 +43912,16 @@ class TestBrowserRoutes(LayoutTestCase):
                 self.assertAlmostEqual(x, y, delta=3)
         self.assertTrue(Path(res["files"]["questions"]["pdf"]).read_bytes().startswith(b"%PDF"))
         self.assertNotIn("<script", Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8"))       # 量測腳本只在暫存檔裡
+
+    def test_one_step_at_a_time_when_the_pipe_is_not_available(self):
+        exe = layout.find_chrome()
+        if not exe or not layout.engines()["playwright"]:
+            self.skipTest("這台沒有 Chrome 或 Playwright")
+        with mock.patch.object(layout, "engines", return_value={"playwright": False, "chrome": exe, "pymupdf": True}), \
+                mock.patch.object(layout.ChromePipe, "__enter__", side_effect=RuntimeError("Windows")):
+            res = self.render(self.math_paper(), out="step", pdf=True)
+        self.assertEqual((res["engine"], res["measure"], res["errors"], res["warnings"]), ("chrome-cli", "dom", [], []))
+        self.assertTrue(Path(res["files"]["questions"]["pdf"]).read_bytes().startswith(b"%PDF"))
 
     def test_estimate_counts_rows_and_nested_fractions(self):
         paper = self.math_paper()
@@ -39232,6 +43932,157 @@ class TestBrowserRoutes(LayoutTestCase):
         flat, nested = b.est_text("\\frac{1}{2}", 400), b.est_text("\\frac{1}{1+\\frac{1}{x}}", 400)
         self.assertGreater(nested, flat + 10)
         self.assertEqual(layout.frac_depths("{frac(1+frac(1,x),2)}+\\frac{1}{2}"), [2, 1])
+
+
+class TestLongerThanAPage(LayoutTestCase):
+    S = ["春天的清晨，薄霧還沒有散去，小鎮的街道上只有幾個早起的人。", "賣豆漿的老闆把爐火生起來，熱氣往上飄；", "他說：「今天會是好天氣。」", "你同意嗎？"]
+
+    def long(self, n):
+        return "".join(f"【{i}】{self.S[i % 4]}" for i in range(n))
+
+    def body(self, res, mode="questions"):
+        import html
+        return html.unescape(re.sub(r"<[^>]+>", "", Path(res["files"][mode]["html"]).read_text(encoding="utf-8").split("</style>")[1]))
+
+    def test_sentences(self):
+        for s in (self.long(9), "It is 3.5 km. Dr. Lee said \"No.\" Really? Yes!", "成本 $500。設 $x>0。y$，{cases(x=1; y=2)}。（甲。乙）丙。", "一行\n二行\n\n三行", "沒有標點" * 200, ""):
+            self.assertEqual("".join(layout.sentences(s)), s)                                                      # 接起來一字不差
+        self.assertEqual(layout.sentences("他說：「好。」然後走了。"), ["他說：「好。」", "然後走了。"])
+        self.assertEqual(layout.sentences("設 $a。b$ 成立。\\begin{cases}x。\\\\y。\\end{cases} 完"), ["設 $a。b$ 成立。", "\\begin{cases}x。\\\\y。\\end{cases} 完"])
+        self.assertLessEqual(max(map(len, layout.sentences("沒有標點" * 200))), 220)
+        self.assertEqual(layout.sentences("One is 1.5. Two."), ["One is 1.5.", " Two."])
+        self.assertEqual(layout.sentences('Fruits, e.g. apples, are sweet. Mr. Lee left the U.S. in 1999. It cost 3.5 dollars. "Really?" he asked. See Fig. 3 and No. 5. J. K. Rowling wrote it.'),
+                         ["Fruits, e.g. apples, are sweet.", " Mr. Lee left the U.S. in 1999.", " It cost 3.5 dollars.", ' "Really?" he asked.', " See Fig. 3 and No. 5.", " J. K. Rowling wrote it."])
+        self.assertEqual(layout.sentences("1. What is it? 2. Why?"), ["1. What is it?", " 2. Why?"])                    # 題號不單獨留在行尾
+        plain = ("The scientist who had been working on the project for many years without telling anybody about the strange results that kept appearing in the laboratory notebooks every "
+                 "single morning finally decided that it was time to share everything with 3.14159 researchers around the world")
+        cut = layout.sentences(plain)                                                                              # 沒有標點的長句：切在空白，不切單字和小數
+        self.assertGreater(len(cut), 3)
+        self.assertEqual(("".join(cut), {x[-1] for x in cut[:-1]}), (plain, {" "}))
+        mixed = "這是一段沒有標點的中文長句子其中有3.14159和photosynthesis以及$x+y$還有數字12345678" * 8
+        cut = layout.sentences(mixed)
+        self.assertEqual("".join(cut), mixed)
+        self.assertFalse([1 for a, b in zip(cut, cut[1:]) if re.search(r"[A-Za-z0-9.]$", a) and re.match(r"[A-Za-z0-9.]", b)])
+
+    def cases(self):
+        fig = {"path": "fig/tri.svg", "position": "right"}
+        long = self.long(90)
+        yield "題幹", school([{"title": "選擇", "type": "choice", "questions": [choice(1, "短題", "甲乙丙丁", "A"), choice(2, long, "甲乙丙丁", "A", figure=dict(fig, position="below")), choice(3, "後面的題", "甲乙丙丁", "A")]}]), long
+        yield "右圖與小題", school([{"title": "問答", "type": "essay", "questions": [{"num": 1, "stem": "看圖回答。", "figure": fig, "parts": [{"label": "(1)", "text": long}, {"label": "(2)", "text": "短"}]}]}]), long
+        yield "材料", school([{"title": "題組", "type": "choice", "questions": [choice(n, "依據上文？", "甲乙丙丁", "A", group="G") for n in (1, 2)]}], [{"id": "G", "nums": [1, 2], "stimulus_text": long + "\n\n第二段。"}]), long
+        yield "作答線", school([{"title": "問答", "type": "essay", "questions": [{"num": 1, "stem": "請回答。", "answer_area": {"kind": "lines", "rows": 70}}]}]), None
+
+    def check(self, engine, **kw):
+        for name, paper, long in self.cases():
+            res = self.render(paper, out=f"{name}{engine}", engine=engine, **kw)
+            self.assertEqual(res["errors"], [], (name, engine))
+            text = self.body(res)
+            if long:
+                self.assertEqual(re.findall(r"【(\d+)】", text), [str(i) for i in range(90)], (name, engine))             # 每一句都在、照順序、沒有重複
+            m = self.manifest(res)
+            y0, y1 = m["body_box"][1], m["body_box"][3]
+            split = [it for p in m["pages"] for it in p["items"] if it.get("split")]
+            self.assertTrue(split, name)
+            self.assertTrue(all(y0 - 1 <= it["bbox"][1] and it["bbox"][3] <= y1 + 3 for it in split), name)
+            if name == "作答線":
+                self.assertEqual(Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8").count('class="ln"'), 70)
+            if name == "題幹":
+                self.assertGreater(m["pages"][0]["fill_ratio"], 0.85)                                                # 先填滿這一頁再換頁
+                self.assertEqual(len([f for p in m["pages"] for f in p["figures"]]), 1)
+
+    def test_split_between_sentences(self):
+        self.check("html")
+
+    def test_split_with_pymupdf_and_with_estimates(self):
+        self.check("html", measure="estimate")
+        if layout.engines()["pymupdf"]:
+            self.check("pymupdf", pdf=True)
+
+    def test_answers_and_review_flow_too(self):
+        p = school([{"title": "選擇", "type": "choice", "questions": [choice(1, "短題", "甲乙丙丁", "A", solution=self.long(110))]},
+                    {"title": "作文", "type": "writing", "questions": [{"num": 1, "prompt": "寫", "samples": {"6": self.long(110)}}]}])
+        res = self.render(p, answers=True)
+        self.assertEqual(res["errors"], [])
+        self.assertEqual(re.findall(r"【(\d+)】", self.body(res, "answers")), [str(i) for i in range(110)] * 2)
+        self.assertEqual(re.findall(r"【(\d+)】", self.body(res, "review")), [str(i) for i in range(110)])
+        self.assertIn("6 分樣卷（續）", self.body(res, "answers"))
+
+    def test_what_cannot_be_split_says_so(self):
+        p = school([{"title": "選擇", "type": "choice", "questions": [choice(4, "哪一個？", [self.long(120), "乙", "丙", "丁"], "A")]}])
+        errs = self.render(p)["errors"]
+        self.assertTrue(any("第 4 題的一列選項本身就比一頁高" in e and "中間沒有可以換頁的地方" in e for e in errs), errs)
+
+
+class TestAnswerKey(LayoutTestCase):
+    def test_answer_key_matches_the_solutions(self):
+        """答案一覽的填充答案和詳解同一套排法：變數斜體、單位正體、直式分數；選項代號照印。"""
+        p = school([{"title": "填充", "type": "fill", "questions": [{"num": 1, "stem": "以 20 m/s 走 $t$ 秒，距離？", "answer": "20t m", "solution": "20t m"}, {"num": 2, "stem": "若 $m=5$，求值", "answer": "2m", "solution": "略"},
+                                                                    {"num": 3, "stem": "剩多少？", "answer": "3m", "solution": "略"}]},
+                    {"title": "選擇", "type": "choice", "questions": [choice(4, "哪一個？", "甲乙丙丁", "A")]}])
+        p["meta"]["subject"] = "數學"
+        html = Path(self.render(p, answers=True)["files"]["answers"]["html"]).read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'<td class="ans">(.*?)</td>', html), ['20<i class="v">t</i> m', '2<i class="v">m</i>', "3m", "A"])
+
+
+class TestPyMuPDFRoute(LayoutTestCase):
+    def test_columns_have_fixed_widths(self):
+        if not layout.engines()["pymupdf"]:
+            self.skipTest("沒有 PyMuPDF")
+        import layout_check
+        (self.dir / "fig" / "big.png").write_bytes(tiny_png(900, 600))
+        p = school([{"title": "選擇", "type": "choice", "questions": [
+            {"num": 1, "stem": "哪一張？", "answer": "A", "options": ["fig/tri.svg", "fig/big.png", "fig/tri.svg", "fig/big.png"], "options_are_images": True},
+            choice(2, "如圖，求三角形的周長，並說明你的理由是什麼。", ["20", "25", "30", "35"], "A", figure={"path": "fig/tri.svg", "position": "right"})]},
+            {"title": "配合", "type": "match", "questions": [{"num": 1, "stem": "配對", "left": ["東京", "巴黎"], "options": ["日本", "法國", "埃及"], "answer": ["A", "B"]}]}])
+        res = self.render(p, pdf=True, engine="pymupdf", answers=True)
+        self.assertEqual((res["engine"], res["errors"]), ("pymupdf", []))
+        for mode in ("questions", "review", "answers"):
+            m = self.manifest(res, mode)
+            chk = layout_check.inspect_pdf(Path(res["files"][mode]["pdf"]), m, paper=p)
+            self.assertEqual(chk["errors"], [], mode)
+        m = self.manifest(res)
+        x0, x1 = m["body_box"][0], m["body_box"][2]
+        figs = [f["bbox"] for f in m["pages"][0]["figures"]]
+        self.assertEqual(len(figs), 5)
+        self.assertTrue(all(x0 <= a < c <= x1 + 1 for a, _b, c, _d in figs), figs)
+        self.assertLess(abs(figs[0][0] - figs[2][0]), 1)                                                          # 上下兩列的同一欄對齊
+        self.assertGreater(figs[1][0], figs[0][2])
+        with layout.import_pymupdf().open(res["files"]["questions"]["pdf"]) as d:
+            lines = [ln for b in d[0].get_text("dict")["blocks"] for ln in b.get("lines", []) if "周長" in "".join(s["text"] for s in ln["spans"])]
+        self.assertGreater(lines[0]["bbox"][2] - lines[0]["bbox"][0], 150)                                         # 圖在右邊時，題幹不會被擠成一行一兩個字
+
+
+    HATCH = ('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120"><defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse">'
+             '<path d="M0,6 L6,0" stroke="#000"/></pattern></defs><rect x="20" y="20" width="100" height="80" fill="url(#h)" stroke="#000"/></svg>')
+
+    def test_pictures_it_would_draw_wrong_go_to_the_browser(self):
+        """PyMuPDF 把網點塗成全黑也不報錯：有瀏覽器就自動改走瀏覽器並說明；沒有就報錯，不印出錯的圖。"""
+        eng = layout.engines()
+        if not eng["pymupdf"]:
+            self.skipTest("沒有 PyMuPDF")
+        (self.dir / "fig" / "hatch.svg").write_text(self.HATCH, encoding="utf-8")
+        p = school([{"title": "選擇", "type": "choice", "questions": [choice(1, "看圖回答。", "甲乙丙丁", "A", figure="fig/hatch.svg")]}])
+        if eng["playwright"]:
+            res = self.render(p, pdf=True, engine="pymupdf")
+            self.assertEqual((res["engine"], res["errors"]), ("chrome-pw", []))
+            self.assertTrue(any("網點" in w and "已自動改用瀏覽器" in w for w in res["warnings"]))
+        with mock.patch.object(layout, "engines", return_value={"playwright": False, "chrome": None, "pymupdf": True}):
+            res = self.render(p, pdf=True, out="none")
+        self.assertEqual(res["engine"], "pymupdf")
+        self.assertTrue(any("hatch.svg" in e and "網點" in e and "--engine html" in e for e in res["errors"]), res["errors"])
+
+    def test_svg_rewritten_for_pymupdf(self):
+        svg = lambda inner: f'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60" viewBox="0 0 100 60">{inner}</svg>'.encode()  # noqa: E731
+        out, bad = layout.mupdf_svg(svg('<line x1="0" y1="30" x2="100" y2="30" stroke="#000" stroke-dasharray="20 10"/>'))
+        self.assertEqual((bad, out.count(b"M"), b"dasharray" in out), ([], 4, False))                              # 0–20、30–50、60–80、90–100
+        self.assertIn(b"M90.00,30.00 L100.00,30.00", out)
+        out, bad = layout.mupdf_svg(svg('<text x="1" y="20" style="fill:#000;stroke:#fff;stroke-width:4;paint-order:stroke">A</text>'))
+        self.assertEqual((bad, b'stroke="none"' in out), ([], True))
+        for inner, why in (('<rect width="9" height="9" fill="url(#p)"/><defs><pattern id="p"/></defs>', "網點"), ('<circle r="9" stroke-dasharray="3 3"/>', "虛線"), ('<text dominant-baseline="middle">A</text>', "字的對齊"),
+                           ('<text>10<tspan baseline-shift="super">2</tspan></text>', "上下標"), ("<style>.a{fill:#888}</style>", "樣式表"), ('<rect visibility="hidden"/>', "visibility"), ('<rect fill="currentColor"/>', "顏色 currentcolor"),
+                           ('<svg viewBox="0 0 1 1"/>', "svg"), ('<rect clip-path="url(#c)"/>', "裁切")):
+            self.assertIn(why, layout.mupdf_svg(svg(inner))[1], inner)
+        self.assertEqual(layout.mupdf_svg(svg('<g transform="scale(2)"><path d="M0,0H9" stroke="black" fill="none"/><text text-anchor="middle" aria-label="x">A</text></g>'))[1], [])
 
 
 class TestUnits(unittest.TestCase):
@@ -39757,6 +44608,30 @@ class SubjectRules(Base):
         p["groups"][0]["stimulus_text"] = "台灣的產業"
         p["sections"][0]["questions"][0]["note"] = "\ufffd"                                            # 沒有印出來的欄位不算
         self.assertFalse(any("�" in e for e in lc.contract(self.html(), m, paper=p)["errors"]))
+
+    def test_items_split_on_purpose_only_warn(self):
+        """題目本身比一頁長、排版程式主動分頁的：正式卷也只提醒；不是主動分的照樣擋。"""
+        p = paper("社會", "cap-社會", sections=[{"type": "choice", "questions": [choice(1)]}])
+        for split in (True, False):
+            m = manifest([{"items": [item(1, 80, 700, split=split)]}, {"items": [item(1, 60, 300, part="選項", split=split)]}], form="cap-社會")
+            a, b = lc.inspect_manifest(m, lc.build_context(m, p), p), lc.contract(self.html(), m, paper=p)
+            self.assertEqual(bool(a["errors"] or b["errors"]), not split)
+            self.assertEqual(any("比一頁長" in w for w in a["warnings"]), split)
+
+    @NEED_PDF
+    def test_answer_lines_count_as_content(self):
+        p = paper("社會", "school-國中", exam="段考", sections=[{"type": "essay", "questions": [{"num": 1, "stem": "說明"}, {"num": 2, "stem": "說明"}]}])
+        m = manifest([{"items": [item(1, 80, 100), item(1, 100, 760, part="作答區")], "fill_ratio": 0.95}, {"items": [item(2, 80, 100), item(2, 100, 300, part="作答區")]}],
+                     layout="school", form="school-國中", body_box=[40, 42, 555, 788])
+        pdf = self.dir / "線.pdf"
+        doc = pymupdf.open()
+        for n in (30, 8):
+            page = doc.new_page(width=W, height=H)
+            page.insert_text((60, 95), "Q1 explain.", fontsize=12)
+            for k in range(n):
+                page.draw_line((60, 120 + 21 * k), (535, 120 + 21 * k), width=0.5)
+        doc.save(pdf)
+        self.assertFalse(any("第 1 頁" in w and "填" in w or "大片空白" in w for w in lc.inspect_pdf(pdf, m, paper=p)["warnings"]))
 
     def test_matching_left_column_must_be_printed(self):
         q = {"num": 1, "stem": "配對", "left": ["東京", "x^2 的值"], "options": ["日本", "法國"], "answer": ["A", "B"]}
@@ -41475,10 +46350,13 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_practice_page.p
 
 執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_practice_page.py'
 沒有 Node 或 Playwright 時，那幾組測試會自動跳過，其餘只用標準函式庫。題目都是自編的假題。
-環境變數 PRACTICE_BROWSER=webkit 改用 WebKit（iPhone、iPad 的 Safari 用的引擎）跑瀏覽器那一組。
+瀏覽器那一組用 Chromium、WebKit（iPhone、iPad 的 Safari 用的引擎）、Firefox 各跑桌面寬與 375 寬；
+環境變數 PRACTICE_BROWSER=webkit（可逗號分隔）只跑指定的引擎。
 """
 import contextlib
 import copy
+import html
+import inspect
 import io
 import json
 import os
@@ -41493,6 +46371,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
+import layout  # noqa: E402
 import practice_page as pp  # noqa: E402
 
 SKILLS = SCRIPTS.parent.parent
@@ -41561,6 +46440,34 @@ class Base(unittest.TestCase):
 
     def data(self, text):
         return json.loads(text.split('id="data">', 1)[1].split("</script>", 1)[0])
+
+
+def formula_samples() -> list[str]:
+    """layout.py 認得的數學寫法。指令從它自己的對照表與程式碼列出來，加了新指令這裡自動跟著有；疊法、環境、記號另外寫。"""
+    names = set(layout.SYMBOLS) | set(layout.TEX_EXTRA) | set(layout.ACCENTS) | layout.TEX_TEXT | layout.TEX_PLAIN | layout.TEX_DROP | set(layout.FUNCS)
+    names |= set(re.findall(r'"([A-Za-z]{2,})"', inspect.getsource(layout._Math.command)))
+    out = [form % n for n in sorted(names) for form in ("\\%s x", "\\%s{ab}{c}", "\\%s[2]{ab}_{c}^{d}", "\\%s{ab}^{d}")]
+    out += [f"\\not{k}" + " A" * k[-1].isalpha() for k in layout.TEX_NOT] + [f"3 {w} 4" for w in layout.KIT_WORDS]
+    envs = sorted(set(layout.ENV_CLASS) | set(re.sub(r"\\\*\?|\[pbBvV\]\?", "", layout.ENV_NAMES).split("|")) | {"pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix"})
+    for env in envs:
+        spec = "{cc|c}" if env.startswith("array") else ""
+        for rows in ("1&2&3", "1&2&3\\\\\\hline 4&5&6", "\\frac{1}{2}&2&3\\\\4&5&6\\\\7&8&9\\\\\\hline"):
+            out += [f"\\begin{{{env}}}{spec}{rows}\\end{{{env}}}" + tail for tail in ("", "^{-1}", "_{n}")]
+    for a, b in (("(", ")"), ("[", "]"), ("|", "|"), ("\\{", "."), ("\\{", "\\}")):
+        out.append(f"\\left{a}\\begin{{array}}{{c|c}}1&2\\\\3&4\\end{{array}}\\right{b}")
+    doc = (SCRIPTS.parent / "references" / "layout-and-rendering.md").read_text("utf-8")
+    out += re.findall(r"`([^`\n]*[\\^_{][^`\n]*)`", doc)                                     # 文件列的寫法
+    return out + ["{frac(-b+sqrt(b^2-4*a*c),2a)}", "{sqrt[3](frac(1,2))}^2", "{cases(x+y=7; x-y=1)}", "{cases(x+1, x>=0; -x, x<0; 0, x=9)}", "{abs(x-3)}", "{bar(AB)}^2", "{arc(CD)}",
+                  "3/4", "AB=CD", "x^2+y_1", "\\ce{2H2 + O2 -> 2H2O}", "\\sqrt[3]{\\frac{1}{2}}^2", "\\vec{AB}^2", "答案是 {{blank}}。", "It __11__ well.", "＿＿＿＿", "(A) 5 分", "共 10 分"]
+
+
+def css_selectors(css: str) -> set[str]:
+    """樣式表裡有哪些選擇器；只調 margin 的規則不算「有樣式」。"""
+    out: set[str] = set()
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        if any(x.strip() and not x.strip().startswith("margin") for x in body.split(";")):
+            out |= {re.sub(r"\s*>\s*", ">", x.strip()) for x in sel.split(",")}
+    return out
 
 
 def run(*argv):
@@ -41683,6 +46590,30 @@ class PageTest(Base):
         (self.dir / "fig" / "q2.svg").write_text(SVG.replace("圖甲", "圖乙"), "utf-8")
         self.assertNotEqual(self.page(force=True)[0]["id"], base)
 
+    @unittest.skipUnless(DIAGNOSE.exists(), "沒有 learning-diagnosis")
+    def test_page_and_diagnosis_name_a_question_the_same_way(self):
+        paper = sample()
+        paper["sections"][0]["questions"][0]["source"] = "bank:115-07"
+        r, text = self.page(paper)
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(DIAGNOSE.parent)}
+        code = ("import json,sys,diagnose as d;p=json.load(open(sys.argv[1],encoding='utf-8'));"
+                "print(json.dumps([d.question_key(p,s,q) for s in p['sections'] for q in s['questions']]))")
+        got = subprocess.run([sys.executable, "-c", code, str(self.dir / "paper.json")], capture_output=True, text=True, env=env)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        want = [i["ref"] for i in self.data(text)["items"]]
+        self.assertEqual(json.loads(got.stdout), want)
+        self.assertEqual((want[0], len(set(want))), ("bank:115-07", len(want)))
+        ids = "import json,sys,diagnose as d;print(json.dumps(list(d.page_ids(json.load(open(sys.argv[1],encoding='utf-8'))))))"
+        for k, edit in enumerate((lambda p: None, lambda p: p.update(sections=p["sections"][:1]), lambda p: p["sections"][0]["questions"][1].update(slot="S1-2"),
+                                  lambda p: p["sections"].append(copy.deepcopy(p["sections"][1])), lambda p: p["sections"][4]["questions"][0].pop("num"))):
+            p = sample()                                # 舊紀錄沒有 ref，靠題號找回卷子：兩邊給題號的方法也要一樣
+            edit(p)
+            mine = [i["id"] for i in self.data(self.page(p, force=True)[1])["items"]]
+            got = subprocess.run([sys.executable, "-c", ids, str(self.dir / "paper.json")], capture_output=True, text=True, env=env)
+            self.assertEqual(json.loads(got.stdout), mine, k)
+        for ref in want[1:]:
+            self.assertRegex(ref, r"^q:[0-9a-f]{24}$")
+
     def test_continuous_numbers_keep_plain_ids_and_gsat_digits(self):
         paper = {"meta": {"subject": "數學", "title": "學測", "form": "gsat-數學A"}, "sections": [
             {"title": "單選", "type": "choice", "questions": [dict(choice(1, "一"), options=["1", "2", "3", "4", "5"], answer="E")]},
@@ -41723,6 +46654,125 @@ class PageTest(Base):
         self.assertEqual({k: pp.plain_answer(k) for k in ok}, ok)
         for bad in ("1{frac(1,2)}", "{frac(a+b,2)}", "\\frac{a+b}{2}", "{frac(1,2)}π", "\\sqrt{3}", "{sqrt(3)}", "x^{2}", "$x$ 和 $y$", ""):
             self.assertIsNone(pp.plain_answer(bad), bad)
+
+    def test_every_formula_class_has_a_style_here(self):
+        """layout.py 排式子用的每一個 class，自習頁都要有樣式：少了的話帽子、括號、直線會無聲消失，頁面照樣產生。
+        失敗時照名字把 layout.py css_for 的規則抄進 practice-page.html；完全不用樣式的才加進 PLAIN。"""
+        PLAIN = {"plain"} | {f"r{n}" for n in range(1, 7)}      # 沒有括號的矩陣；.lb 的列數（大括號改用 .mat.cases::before 畫，.lb 不顯示）
+        used: dict[str, str] = {}
+        samples = formula_samples()
+        self.assertGreater(len(samples), 162)
+        for subject, gsat in (("數學", False), ("數學", True), ("自然", False), ("英語", False)):
+            t = layout.TextCtx(subject, subject, "browser", gsat)
+            for f in samples:
+                for names in re.findall(r'class="([^"]*)"', t.rich(f)):
+                    for n in names.split():
+                        used.setdefault(n, f)
+        lines = inspect.getsource(layout).splitlines()
+        body = "\n".join(lines[:inspect.getsourcelines(layout.latin_runs)[1]])          # 檔案前半是式子，後半是題本版面
+        written = {n for x in re.findall(r'class="([^"{]*(?:(?<= )(?=\{)|(?=")))', body) for n in x.split() if re.fullmatch(r"[a-z][\w-]*", n)}   # 接著 {…} 的半個名字不算
+        self.assertEqual(sorted(written - set(used)), [], "layout.py 會用到、但取樣沒有排出來的 class：在 formula_samples 加一條會用到它的式子")
+        css = css_selectors(re.search(r"<style>(.*?)</style>", pp.TEMPLATE.read_text("utf-8"), re.S).group(1))
+        styled = {n for x in css for n in re.findall(r"\.([A-Za-z_][\w-]*)", x)}
+        self.assertEqual({n: f for n, f in used.items() if n not in styled | PLAIN}, {}, "practice-page.html 沒有這些 class 的樣式（後面是用到它的式子）")
+        # 同一個 class 換了情況（.acc.hat::before、.stk.low）也要有：逐條比題本的選擇器。這三個在自習頁寫法不同或用不到
+        other = {".la", ".paren", ".blank"}                     # PyMuPDF 路線、題本的作答括號、.stem .blank
+        theirs = {x for x in css_selectors(inspect.getsource(layout.css_for).replace("{{", "{").replace("}}", "}"))
+                  if (names := set(re.findall(r"\.([A-Za-z_][\w-]*)", x))) and names <= set(used) and not x.endswith("*")} - other
+        self.assertGreater(len(theirs), 50)
+        self.assertEqual(sorted(x for x in theirs if x not in css and x.split(">")[-1] not in css), [], "題本有、practice-page.html 沒有的式子樣式")
+
+    @staticmethod
+    def letters(h: str) -> str:
+        """排好的 HTML → 看得到的字，斜體的字母用 ⟨ ⟩ 包起來；兩邊的容器標籤不同，只比這個。"""
+        h = re.sub(r'<i class="v">(.*?)</i>', r"⟨\1⟩", h.replace("<br>", "\n"))
+        return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", h)).replace("\u2060", "").replace("\xa0", " ")).strip()
+
+    def booklet(self, paper: dict) -> dict:
+        """同一份 paper.json 用題本的程式排，拿每一題的題幹、選項、答案卷，與題組材料。"""
+        files = layout.render(copy.deepcopy(paper), self.dir / "book", pdf=False, answers=True)["files"]
+        out: dict = {}
+        for name in ("questions", "answers"):
+            text = Path(files[name]["html"]).read_text("utf-8")
+            for part, num, group, inner in re.findall(r'<div class="pt"[^>]*data-part="([^"]*)" data-num="([^"]*)" data-group="([^"]*)">(.*?)</div>', text, re.S):
+                cells = [self.letters(c) for c in re.findall(r'<td class="oc"[^>]*>(.*?)</td>', inner, re.S)]
+                out[name, part, num or group] = [re.sub(r"^\([A-J]\) ?", "", c) for c in cells] or self.letters(inner)
+        return out
+
+    def test_letters_look_the_same_as_in_the_booklet(self):
+        """斜體與正體和題本一字不差：標準答案表（test_gsat_layout.LETTERS）各類型平均抽 40 句，連選項、詳解一起比。"""
+        import test_gsat_layout
+        kinds: dict[tuple, list[str]] = {}
+        for line in test_gsat_layout.LETTERS.strip().split("\n"):
+            if line.startswith("# "):
+                rows = kinds.setdefault(tuple(line[2:].split("｜")), [])
+            else:
+                rows.append(re.sub("[⟨⟩]", "", line))
+        picked = [(subject, rows[(k * 7) % len(rows)]) for k in range(6) for (subject, _), rows in kinds.items() if k < len(rows)][:40]      # 每一類先各一句，再補第二句
+        self.assertEqual((len(picked), len(kinds) > 12), (40, True))
+        for subject in dict.fromkeys(s for s, _ in picked):
+            qs = []
+            for s in (line for sub, line in picked if sub == subject):
+                w = next(iter(re.findall(r"(?<![A-Za-z\\])[A-Za-z](?![A-Za-z])", s)), "m")
+                qs.append(choice(len(qs) + 1, s, "B", options=[f"2{w}", w, f"{w}+2", f"5 {w}"], solution=f"因為 {s}，所以 2{w}=10"))
+            paper = {"meta": {"subject": subject, "title": "字母", "form": "school-國中", "stage": "國中"}, "groups": [],
+                     "sections": [{"title": "選擇題", "type": "choice", "questions": qs}]}
+            book, text = self.booklet(paper), self.page(paper, force=True)[1]
+            for i, q in enumerate(qs):
+                art = re.search(rf'<article class="q card" id="q{i}".*?</article>', text, re.S).group(0)
+                n = str(i + 1)
+                self.assertEqual(self.letters(re.search(r'<div class="stem">(.*?)</div>', art, re.S).group(1)), book["questions", "題幹", n], q["stem"])
+                self.assertEqual([self.letters(x) for x in re.findall(r'<span class="ot">(.*?)</span><span class="om">', art, re.S)], book["questions", "選項", n], q["stem"])
+                self.assertEqual("詳解：" + self.letters(re.search(r'<div class="why">(.*?)</div>', art, re.S).group(1)), book["answers", "題幹", n].split(" ", 1)[1], q["stem"])
+
+    def test_letters_agree_everywhere_in_a_question(self):
+        """題幹說 m 是變數，選項、小題、表格、圖說、答案、詳解、評分標準、誘答說明的 2m 都是變數；下一題的 2m 是公尺，不受上一題影響。"""
+        fig = {"path": "fig/q2.svg", "caption": "圖中的 2m", "credit": "https://example.org/a_b"}
+        var = choice(1, "若 $m=5$，求 2m。", "B", options=["2m", "3m", "m", "4m"], solution="2m=10", distractor_notes=["(A) 2m 少乘"], table=[["長", "寬"], ["2m", "3m"]], figure=fig)
+        unit = choice(2, "繩子有多長？", "A", options=["2m", "3m", "5 m", "4 m"], solution="繩子長 2m", figure={**fig, "caption": "繩子長 2m"})
+        essay = {"num": 3, "stem": "若 $m=5$，回答下列問題。", "codes": ["N-7-9"], "difficulty": "中", "source": "self", "parts": [{"label": "(1)", "text": "求 2m", "answer": "2m=10", "solution": "3m"}], "rubric": ["3 分：寫出 2m"]}
+        fill = {"num": 4, "stem": "設 $m>0$，化簡 $m+m$ ＿＿＿＿", "answer": ["2m"], "codes": ["N-7-9"], "difficulty": "中", "solution": "2m", "source": "self"}
+        match = {"num": 5, "stem": "設 $m=1$，配對。", "left": ["2m", "3m"], "options": ["2m", "m+2"], "answer": ["A", "B"], "codes": ["N-7-9"], "difficulty": "中", "solution": "2m", "source": "self"}
+        paper = {"meta": {"subject": "數學", "title": "前後一致", "form": "school-國中", "stage": "國中"}, "groups": [{"id": "G", "nums": [6], "stimulus_text": "若 $m=5$，水管長 2m。", "stimulus_img": fig}], "sections": [
+            {"title": "選擇題", "type": "choice", "questions": [var, unit]}, {"title": "非選題", "type": "essay", "questions": [essay]}, {"title": "填充題", "type": "fill", "heading": ["2m"], "questions": [fill]},
+            {"title": "配合題", "type": "match", "questions": [match]}, {"title": "題組", "type": "choice", "questions": [choice(6, "求 3m", "A", options=["2m", "m", "5m", "7m"], solution="2m", group="G")]}]}
+        for mode in ("paper", "adaptive"):
+            text = self.page(paper, mode=mode, out=mode)[1]
+            for i in range(6):
+                art = re.search(rf'<article class="q card" id="q{i}".*?</article>', text, re.S).group(0)
+                seen = re.findall(r"⟨m⟩|(?<![A-Za-z⟨])m(?![A-Za-z⟩])", self.letters(re.sub(r"</(?:label|td|th|li|p|figcaption|div)>", " ", art)))
+                self.assertGreater(len(seen), 4, i)
+                self.assertEqual(set(seen), {"m"} if i == 1 else {"⟨m⟩"}, (mode, i, self.letters(art)))
+            self.assertIn("a_b", text)                                       # 出處的網址照原樣
+            self.assertNotIn("a<sub>b", text)
+            self.assertIn("<p>2m</p>", text)                                 # 大題說明單獨看是公尺，不沿用上一題的判斷
+        book = self.booklet({**paper, "sections": paper["sections"][4:]})
+        stim = re.search(r'<section class="stim card".*?</section>', text, re.S).group(0)
+        self.assertEqual(self.letters(re.search(r"<p>(若.*?)</p>", stim, re.S).group(1)), book["questions", "選文", "G"])
+
+    def test_options_given_only_as_figures(self):
+        spec = lambda k: {"kind": "table", "rows": [["月份", "人數"], ["一月", str(k)]]}  # noqa: E731
+        def paper(options, specs=None, **extra):
+            q = choice(1, "哪一張表正確？", "C", **extra)
+            q.pop("options")
+            if options is not None:
+                q["options"] = options
+            q["visual_options"] = specs or [spec(k) for k in range(4)]
+            return {"meta": {"subject": "數學", "title": "圖形選項"}, "groups": [], "sections": [{"title": "選擇題", "type": "choice", "questions": [q]}]}
+        ids = set()
+        for options in (None, [None] * 4, [""] * 4, ["甲", "乙", "丙", "丁"]):
+            r, text = self.page(paper(options), force=True)
+            it = self.data(text)["items"][0]
+            self.assertEqual((it["labels"], it["key"]), (["A", "B", "C", "D"], ["C"]), options)
+            self.assertEqual(len(re.findall(r'<label class="opt"[^>]*>.*?<img src="data:image/', text)), 4, options)
+            self.assertNotIn('class="opts bare"', text)
+            ids.add(r["id"])
+        self.assertEqual(len(ids), 1)                       # 學生看到的一樣，就是同一份
+        for options, specs, why in ((["甲", "乙", "丙"], None, "visual_options 有 4 個，選項有 3 個"), (None, [spec(1)] * 4, "一模一樣"), (None, [spec(1)], "2～"),
+                                    (None, [spec(1), {"kind": "沒這種"}, spec(2), spec(3)], "圖畫不出來")):
+            with self.assertRaises(pp.PageError) as e:
+                self.page(paper(options, specs), force=True)
+            self.assertIn(why, str(e.exception))
 
     def test_shared_options_written_as_a_list(self):
         words = ["apple", "bridge", "cloud", "dream", "engine"]
@@ -41979,23 +47029,40 @@ assert.match(rec.submitted_at,/^2026-12-28T\d\d:00:00[+-]\d\d:\d\d$/);
 """, {"d": d})
 
 
-@unittest.skipUnless(sync_playwright, "需要 Playwright（python-tools-python）")
-class BrowserTest(Base):
+class BrowserCases:
+    """每個引擎、每種寬度都跑同一組（檔尾的六個類別）。"""
+    engine, size = "chromium", (1280, 900)
+
     @classmethod
     def setUpClass(cls):
+        only = os.environ.get("PRACTICE_BROWSER")
+        if only and cls.engine not in only.split(","):
+            raise unittest.SkipTest(f"PRACTICE_BROWSER={only}")
+        if sync_playwright is None:
+            raise unittest.SkipTest("需要 Playwright（python-tools-python）")
+        cls.home = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        how = {}
+        if cls.engine == "firefox":
+            # macOS 不讓測試用的 Firefox 在真的 ~/Library 建設定檔資料夾（Could not find profile folder），給它一個用完就丟的家目錄
+            for d in ("Application Support", "Caches"):
+                (Path(cls.home.name) / "Library" / d).mkdir(parents=True)
+            how["env"] = {**os.environ, "HOME": cls.home.name, "CFFIXED_USER_HOME": cls.home.name}
         cls.pw = sync_playwright().start()
         try:
-            cls.browser = getattr(cls.pw, os.environ.get("PRACTICE_BROWSER", "chromium")).launch()
+            cls.browser = getattr(cls.pw, cls.engine).launch(**how)
         except Exception as exc:  # noqa: BLE001
             cls.pw.stop()
-            raise unittest.SkipTest(f"Chromium 開不起來：{exc}") from exc
+            cls.home.cleanup()
+            raise unittest.SkipTest(f"{cls.engine} 開不起來：{exc}") from exc
 
     @classmethod
     def tearDownClass(cls):
         cls.browser.close()
         cls.pw.stop()
+        cls.home.cleanup()
 
-    def open(self, path, w=1280, h=900, init=None, ctx=None):
+    def open(self, path, w=None, h=None, init=None, ctx=None):
+        w, h = w or self.size[0], h or self.size[1]
         self.ctx = ctx or self.browser.new_context(viewport={"width": w, "height": h}, accept_downloads=True)
         if ctx is None:
             self.net, self.logs = [], []
@@ -42015,11 +47082,19 @@ class BrowserTest(Base):
         self.assertEqual([u for u in self.net if not u.startswith(("file:", "data:", "blob:"))], [])
         self.assertIsNone(page.evaluate("window.HACK ?? null"))
 
+    def panel(self, page, want: bool):
+        """窄螢幕的工具列收在底部：要按裡面的按鈕先展開，要作答先收起來。"""
+        more = page.locator("#more")
+        if more.is_visible() and (more.get_attribute("aria-expanded") == "true") != want:
+            more.click()
+
     def pick(self, page, i, *labels):
+        self.panel(page, False)
         for lab in labels:
             page.locator(f'#q{i} .opt[data-o="{lab}"]').click()
 
     def button(self, page, name, scope="#panel"):
+        self.panel(page, scope == "#panel")
         return page.locator(scope).get_by_role("button", name=name, exact=True)
 
     def small(self, page):
@@ -42200,17 +47275,60 @@ class BrowserTest(Base):
         self.assertGreater(got["long"], 2)
         self.assertLess(got["longW"], 375)
 
-    def test_brace_grows_with_the_rows(self):
-        """聯立式的大括號要跟著列數拉高；少了樣式就只剩一個字高，兩三條式子看不出是一組。"""
+    MARKS = """() => {
+      const px = v => parseFloat(v) || 0, out = {};
+      for (const [k, sel, side] of [['cases2', '#q0 .mat.cases', 'before'], ['cases3', '#q2 .mat.cases', 'before'], ['cases4', '#q3 .mat.cases', 'before'],
+                                    ['braceL', '#q1 .mat.brace', 'before'], ['braceR', '#q1 .mat.brace', 'after'], ['brackL', '#q1 .mat.brack', 'before'], ['root', '#q1 .rad.tall>.rs', 'before'], ['short', '#q1 .rad:not(.tall)>.rs', 'before']]) {
+        const e = document.querySelector(sel); if (!e || !e.getClientRects().length) continue;
+        const c = getComputedStyle(e, '::' + side);
+        const border = px(c.borderTopWidth) + px(c.borderBottomWidth), own = c.boxSizing === 'border-box' ? px(c.height) : px(c.height) + border;
+        out[k] = {ratio: own / e.offsetHeight, drawn: px(c.borderLeftWidth) + px(c.borderRightWidth), box: e.offsetHeight, over: e.getBoundingClientRect().right - innerWidth}}
+      return out}"""
+
+    def marks(self, page, want):
+        got = page.evaluate(self.MARKS)
+        self.assertEqual(sorted(got), sorted(want))
+        for k, m in got.items():
+            self.assertTrue(0.75 < m["ratio"] <= 1.05, (k, m))
+            self.assertGreaterEqual(m["drawn"], 1, (k, m))
+            self.assertLessEqual(m["over"], 0, (k, m))
+        return got
+
+    def test_brackets_follow_the_formula(self):
+        """大括號、中括號、根號都用 CSS 照式子的高度畫：列數多就高，改視窗寬度、放大字、轉向、換題之後還是包住整組式子。"""
         paper = sample()
-        rows = ["x+y=1", "x-y=2", "y+z=3", "z=4"]
-        for i, n in enumerate((2, 3, 4)):
-            paper["sections"][0]["questions"][i]["stem"] = "解 {cases(" + "; ".join(rows[:n]) + ")}"
+        qs = paper["sections"][0]["questions"]
+        rows = ["x+y=1", "x-y=2", "y+{frac(z,2)}=3", "z=4"]
+        for i, n in ((0, 2), (2, 3), (3, 4)):
+            qs[i]["stem"] = "解 {cases(" + "; ".join(rows[:n]) + ")}"
+        qs[1]["stem"] = "\\begin{Bmatrix}1&2\\\\3&4\\end{Bmatrix}、\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}、\\sqrt{\\frac{1}{2}}、\\sqrt{x+1}"
         page = self.open(self.page(paper)[0]["path"])
-        got = page.evaluate("""() => [0, 1, 2].map(i => ['.lb', '.mat.cases'].map(s => document.querySelector('#q' + i + ' .stem ' + s).getBoundingClientRect().height))""")
-        for n, (brace, box) in zip((2, 3, 4), got):
-            self.assertTrue(0.75 < brace / box < 1.4, f"{n} 列：括號 {brace:.0f}px、式子 {box:.0f}px")
-        self.assertTrue(got[0][0] < got[1][0] < got[2][0], got)
+        every = ("cases2", "cases3", "cases4", "braceL", "braceR", "brackL", "root", "short")
+        got = self.marks(page, every)
+        self.assertTrue(got["cases2"]["box"] < got["cases3"]["box"] < got["cases4"]["box"], got)
+        for w, h in ((375, 812), (812, 375), (1280, 900)):                    # 直拿、橫拿、桌面
+            page.set_viewport_size({"width": w, "height": h})
+            self.marks(page, every)
+        page.evaluate("document.body.style.fontSize = '26px'")                 # 只放大字
+        big = self.marks(page, every)
+        self.assertGreater(big["cases2"]["box"], got["cases2"]["box"] * 1.3)
+        page.evaluate("document.body.style.fontSize = ''; document.body.style.zoom = 1.5")
+        self.marks(page, every)
+        self.clean(page)
+        paper["sections"], paper["groups"] = [{**paper["sections"][0], "questions": [{k: v for k, v in q.items() if k != "group"} for q in qs]}], []
+        page = self.open(self.page(paper, mode="adaptive", out="a")[0]["path"])   # 一次一題：藏著的題目換出來時也要對
+        seen = set()
+        for _ in range(4):
+            i = int(page.locator("#list .q:visible").get_attribute("data-i"))
+            want = {0: ["cases2"], 1: ["braceL", "braceR", "brackL", "root", "short"], 2: ["cases3"], 3: ["cases4"]}[i]
+            self.marks(page, want)
+            seen.add(i)
+            self.pick(page, i, "A")
+            page.locator(f"#q{i}").get_by_role("button", name="核對答案").click()
+            if len(seen) < 4:
+                page.locator(f"#q{i} .next button").click()
+        self.assertEqual(seen, {0, 1, 2, 3})
+        self.clean(page)
 
     def test_broken_and_blocked_storage(self):
         r, text = self.page()
@@ -42265,6 +47383,20 @@ class BrowserTest(Base):
         got = self.small(page)
         self.assertEqual((got["over"], got["bad"]), (0, []))
 
+    def test_figure_only_options_can_be_picked(self):
+        q = choice(1, "哪一張表正確？", "C")
+        q.pop("options")
+        q["visual_options"] = [{"kind": "table", "rows": [["月份", "人數"], ["一月", str(k)]]} for k in range(4)]
+        page = self.open(self.page({"meta": {"subject": "數學", "title": "圖形選項"}, "groups": [], "sections": [{"title": "選擇題", "type": "choice", "questions": [q]}]})[0]["path"])
+        self.assertTrue(page.locator("#q0 .opt img").evaluate_all("l => l.length === 4 && l.every(i => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 60)"))
+        got = self.small(page)
+        self.assertEqual((got["over"], got["bad"]), (0, []))
+        page.locator('#q0 .opt[data-o="C"] img').click(force=True)       # 透明的選項鈕蓋在整格上面：點圖的位置就是選這個選項
+        self.assertTrue(page.locator('#q0 input[value="C"]').is_checked())
+        self.submit(page)
+        self.assertIn("✓ 答對", page.locator("#q0 .verdict").inner_text())
+        self.clean(page)
+
     def test_keyboard_only(self):
         r, _ = self.page()
         page = self.open(r["path"])
@@ -42274,7 +47406,7 @@ class BrowserTest(Base):
         self.assertTrue(page.locator('#q0 input[value="B"]').is_checked())
         page.locator("#q4 input").first.focus()
         page.keyboard.press("Space")
-        page.keyboard.press("Alt+Tab" if os.environ.get("PRACTICE_BROWSER") == "webkit" else "Tab")   # Safari 預設用 Option＋Tab 走到按鈕與選項
+        page.keyboard.press("Alt+Tab" if self.engine == "webkit" else "Tab")   # Safari 預設用 Option＋Tab 走到按鈕與選項
         page.keyboard.press("Space")
         self.assertEqual(page.locator("#q4 input:checked").count(), 2)
         self.button(page, "交卷").focus()
@@ -42412,22 +47544,6 @@ class BrowserTest(Base):
         self.clean(page)
 
     @unittest.skipUnless(DIAGNOSE.exists(), "沒有 learning-diagnosis")
-    def test_page_and_diagnosis_name_a_question_the_same_way(self):
-        paper = sample()
-        paper["sections"][0]["questions"][0]["source"] = "bank:115-07"
-        r, text = self.page(paper)
-        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(DIAGNOSE.parent)}
-        code = ("import json,sys,diagnose as d;p=json.load(open(sys.argv[1],encoding='utf-8'));"
-                "print(json.dumps([d.question_key(p,s,q) for s in p['sections'] for q in s['questions']]))")
-        got = subprocess.run([sys.executable, "-c", code, str(self.dir / "paper.json")], capture_output=True, text=True, env=env)
-        self.assertEqual(got.returncode, 0, got.stderr)
-        want = [i["ref"] for i in self.data(text)["items"]]
-        self.assertEqual(json.loads(got.stdout), want)
-        self.assertEqual((want[0], len(set(want))), ("bank:115-07", len(want)))
-        for ref in want[1:]:
-            self.assertRegex(ref, r"^q:[0-9a-f]{24}$")
-
-    @unittest.skipUnless(DIAGNOSE.exists(), "沒有 learning-diagnosis")
     def test_record_changes_the_next_paper(self):
         """paper.json → 自習頁 → 瀏覽器作答 → 下載 → diagnose.py run → next_paper → check → paper.py plan。"""
         paper = {"meta": {"subject": "數學", "exam": "段考", "stage": "國中", "title": "端到端卷", "form": "school-國中", "books": ["B2"]}, "groups": [],
@@ -42462,6 +47578,30 @@ class BrowserTest(Base):
             self.assertEqual(plan.returncode, 0, plan.stdout + plan.stderr)
             slots = json.loads((self.dir / "blueprint.json").read_text("utf-8"))["slots"]
             self.assertGreaterEqual(sum(s.get("focus") is True and s.get("codes_hint") == ["A-7-3"] for s in slots), 5, form)
+
+
+class ChromiumTest(BrowserCases, Base):
+    pass
+
+
+class WebKitTest(BrowserCases, Base):
+    engine = "webkit"
+
+
+class FirefoxTest(BrowserCases, Base):
+    engine = "firefox"
+
+
+class ChromiumPhoneTest(BrowserCases, Base):
+    size = (375, 812)
+
+
+class WebKitPhoneTest(BrowserCases, Base):
+    engine, size = "webkit", (375, 812)
+
+
+class FirefoxPhoneTest(BrowserCases, Base):
+    engine, size = "firefox", (375, 812)
 
 
 if __name__ == "__main__":
@@ -43189,6 +48329,79 @@ class LayoutTests(Base):
         self.assertIn("對不上", rr.review(src, out)["layout_missing"])
 
 
+class PictureTests(Base):
+    SPEC = {"kind": "chart", "type": "bar", "categories": ["一月", "二月"], "series": [{"name": "雨量", "values": [10, 20]}], "unit": "mm"}
+    SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><script>alert(1)</script><rect width="80" height="40"/></svg>'
+
+    def paper(self):
+        p = mk([item(1, "看圖回答", answer="C", solution="看得出來，故選(B)。", figure={"path": "fig/a.svg", "caption": "圖一", "alt": "甲比乙高"}),
+                item(2, "哪一張圖正確", answer="A", visual_options=[self.SPEC] * 4), item(3, "依材料回答", group="G1"), item(4, "壞圖", figure={"path": "../../秘密.png"})],
+               [{"id": "G1", "nums": [3], "stimulus_text": "材料", "visual": self.SPEC}])
+        src = self.write("圖", p)
+        (src.parent / "fig").mkdir()
+        (src.parent / "fig" / "a.svg").write_text(self.SVG, "utf-8")
+        return src, p
+
+    def page(self, src, p):
+        pics = rr.pictures(src, p)
+        return pics, rr.render_page([rr.review(src)], [p], rr.load_style("none"), [pics])
+
+    def test_options_group_and_figure_are_all_visible(self):
+        src, p = self.paper()
+        before = sorted(x.name for x in src.parent.rglob("*"))
+        pics, html = self.page(src, p)
+        self.assertEqual({k: len(v) for k, v in pics["items"].items()}, {"1": 1, "2": 4})
+        self.assertEqual({k: len(v) for k, v in pics["groups"].items()}, {"G1": 1})
+        self.assertEqual(html.count("<img "), 6)                              # 被點名的題目在摘錄裡、其他在縮圖區，不重複放
+        for word in ("第 2 題選項 A", "第 2 題選項 D", "題組 G1・題組材料", "圖說：圖一", "替代文字：甲比乙高"):
+            self.assertIn(word, html)
+        self.assertRegex(html, r"其他題目的圖（\d 張）")
+        self.assertTrue(any("第 4 題" in n for n in pics["notes"]))
+        self.assertNotIn("秘密", html.split("<h3>其他題目的圖")[0])
+        self.assertEqual(sorted(x.name for x in src.parent.rglob("*")), before)     # 畫圖不寫進卷資料夾
+
+    def test_embedded_pictures_are_clean_and_offline(self):
+        import base64
+        src, p = self.paper()
+        _, html = self.page(src, p)
+        self.assertEqual(rr.scan_html(html), [])
+        self.assertFalse(rr.EXTERNAL.search(html))
+        self.assertIn("img-src data:", html)
+        uris = re.findall(r'src="data:image/svg\+xml;base64,([^"]+)"', html)
+        self.assertEqual(len(uris), 6)
+        self.assertFalse(any("script" in base64.b64decode(u).decode("utf-8") for u in uris))
+        code, text = CliTests.run_cli(self, src, "--out", self.root / "p.html", "--json", self.root / "p.json", "--style", "none")
+        self.assertEqual(code, 0, text)
+        self.assertIn("pictures=6", text)
+        self.assertNotIn("base64", (self.root / "p.json").read_text("utf-8"))
+
+    def test_too_many_pictures_are_named_not_dropped(self):
+        src, p = self.paper()
+        keep = rr.MAX_PICTURES
+        self.addCleanup(setattr, rr, "MAX_PICTURES", keep)
+        rr.MAX_PICTURES = 5000
+        pics = rr.pictures(src, p)
+        self.assertTrue(any("請對照題本" in n for n in pics["notes"]))
+
+    @unittest.skipIf(sync_playwright is None, "沒有 Playwright")
+    def test_pictures_fit_a_phone(self):
+        src, p = self.paper()
+        out = self.root / "手機.html"
+        out.write_text(self.page(src, p)[1], "utf-8")
+        with sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch()
+            except Exception as e:  # noqa: BLE001 - 沒裝瀏覽器就跳過
+                self.skipTest(f"瀏覽器開不起來：{type(e).__name__}")
+            for width in (375, 1280):
+                page = browser.new_page(viewport={"width": width, "height": 800})
+                page.goto(out.as_uri())
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                self.assertTrue(page.evaluate("[...document.images].every(i => i.naturalWidth > 0 && i.getBoundingClientRect().right <= innerWidth)"))
+                page.close()
+            browser.close()
+
+
 class StyleTests(Base):
     def test_reads_values_at_run_time(self):
         f = self.root / "style.yaml"
@@ -43373,6 +48586,19 @@ class SanitizeSvg(unittest.TestCase):
                             ('<text><tspan>1</tspan>中<a><tspan>2</tspan>後</a>末</text>', "1中2後末"), ("<text>甲<animate/>乙<b/>丙</text>", "甲乙丙")):
             out, removed = self.clean(f"<svg {SVG}>{inner}</svg>")
             self.assertEqual("".join(ET.fromstring(out).itertext()), want, inner)
+
+    def test_switch_keeps_one_language(self):
+        g = lambda lang, t: f'<g{f" systemLanguage={chr(34)}{lang}{chr(34)}" if lang else ""}><text>{t}</text></g>'  # noqa: E731
+        for kids, want in (([("en", "EN"), ("zh", "中"), ("zh-Hant", "繁"), ("", "預設")], "繁"), ([("en", "EN"), ("", "預設"), ("zh-CN", "中")], "中"), ([("en", "EN"), ("", "預設")], "預設"),
+                           ([("ja", "日"), ("en", "EN")], "日"), ([("en, zh-TW", "都有"), ("zh", "中")], "都有")):
+            out, removed = self.clean(f"<svg {SVG}><switch>{''.join(g(*k) for k in kids)}</switch></svg>")
+            self.assertEqual("".join(ET.fromstring(out).itertext()), want, kids)
+            self.assertTrue(any("switch" in m and "內容保留" in m for m in removed))
+            self.assertNotIn("systemLanguage", out)
+        out, _ = self.clean(f'<svg {SVG}><switch><foreignObject><div/></foreignObject><text>字</text></switch></svg>')   # 畫不出來的不算一個版本
+        self.assertIn("字", out)
+        out, _ = self.clean(f'<svg {SVG}><text>前<switch><tspan systemLanguage="zh">中</tspan><tspan>x</tspan></switch>後</text></svg>')
+        self.assertEqual(sorted("".join(ET.fromstring(out).itertext())), sorted("前中後"))
 
     def test_style_with_elements_inside_is_checked_as_one_text(self):
         out, removed = self.clean(f'<svg {SVG}><style><g/>@import "https://evil.example/a.css";</style><rect width="1"/></svg>')

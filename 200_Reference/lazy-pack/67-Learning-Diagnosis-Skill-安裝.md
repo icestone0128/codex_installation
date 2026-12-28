@@ -68,7 +68,7 @@ name: learning-diagnosis
 description: "觸發：學習紀錄診斷、孩子哪裡弱、彙整考卷與練習紀錄、有沒有進步、一直犯的錯、下一步練什麼、補強卷考哪些代碼；各科。"
 metadata:
   short-description: "彙整批改結果、考卷、自習與適性練習、練習遊戲與錯題總表，依學習內容代碼找出弱點、持續的誤解與走勢，產出補強卷代碼、建議行動與複習日"
-  version: "0.4.0"
+  version: "0.4.1"
   last-updated: "2026-12-28"
 ---
 
@@ -261,7 +261,7 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/input-formats.md" <<'A
 ## 練習紀錄怎麼算
 
 - 每題照代碼與難度算進「答對幾題中幾題」，和考卷的題目一起決定狀態與補強卷；`overall.by_kind` 把考卷和練習分開列。
-- 不算的：`unrated`（還沒自己核對）、同一輪的重複檔（取核對得比較完整的那份）、同一題同一天的第二次以後。批改結果、自習頁、答題卡用同一把鑰匙認題：題庫的題認題庫 id，其他認題目內容的雜湊（紀錄的 `ref`；批改結果與答題卡從旁邊的 `paper.json` 算出來，所以卷子要放在一起，沒有就認不出；卷子只登了題號與代碼、沒有題目內容時改認資料夾）。同一天有批改結果時以批改那次為準，不論先考還是先練；批改檔裡看不清、要覆核的題沒有計分，不會擋掉練習。答題卡沒有卷子就認輪次，所以同一張空白卡同一天考兩份都算。
+- 不算的：`unrated`（還沒自己核對）、同一輪的重複檔（取核對得比較完整的那份）、同一題同一天的第二次以後。批改結果、自習頁、答題卡用同一把鑰匙認題：題庫的題認題庫 id，其他認題目內容的雜湊（紀錄的 `ref`；批改結果與答題卡從旁邊的 `paper.json` 算出來，所以卷子要放在一起，沒有就認不出；卷子只登了題號與代碼、沒有題目內容時改認資料夾）。沒有 `ref` 的舊紀錄（2026-12-28 以前下載的自習頁）用卷名、題數、題號與代碼找回同一份 `paper.json`，先看同一個資料夾，再看這次掃到的其他卷子。認不出來的（舊紀錄找不到卷子、批改結果或答題卡旁邊沒有卷子、卷子沒有題目內容、題號對不上），同一天同一科又有代碼相近的另一份時兩邊都算，並警告可能重複計入、是哪兩份、要補什麼檔。同一天有批改結果時以批改那次為準，不論先考還是先練；批改檔裡看不清、要覆核的題沒有計分，不會擋掉練習。答題卡沒有卷子就認輪次，所以同一張空白卡同一天考兩份都算。
 - 「最近一次」照練習的先後：同一天先對後錯就是錯。
 - `basis: self`（自己核對）照算，但另外計數；全部都是自己核對的代碼不判「已掌握」。
 - `mode: adaptive` 的題目跟著作答變難變簡單，不放進成績走勢，也不影響代碼的走勢；其他照算。
@@ -497,6 +497,8 @@ class Store:
         self.warnings: list[str] = []
         self.sources: list[dict] = []
         self.graded: set[tuple] = set()      # 哪一份卷的哪一題、哪一天已經有批改結果
+        self.papers: dict[Path, dict] = {}   # 掃到的 paper.json（資料夾 → 卷子）
+        self.unsure: dict[str, dict] = {}    # 認不出是哪一份卷的來源（sources 的名稱 → 原因），同一天有別的來源時要提醒
         self.unit_votes: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
         self.label_to_code: dict[str, str] = {}
 
@@ -592,7 +594,7 @@ def load_grading(p: Path, g: dict, st: Store, since: str | None, subject_filter:
     if not paper and not all(isinstance(it, dict) and it.get("codes") for it in g.get("items") or []):
         st.warn(f"{folder.name}：沒有 paper.json，題目的代碼只能靠誤解的 unit，難度不明")
     src = folder.name if p.name.upper().startswith("GRADING") else f"{folder.name}/{p.stem}"
-    n_items = 0
+    n_items = n_lost = n_bare = 0
     for it in g.get("items") or []:
         key = item_key(it.get("id"))
         q = idx.get(key) or {}
@@ -626,11 +628,15 @@ def load_grading(p: Path, g: dict, st: Store, since: str | None, subject_filter:
         }
         st.items.append(rec)
         n_items += 1
+        n_lost += not q
+        n_bare += bool(q) and by_folder(keys[id(q)], folder)
         if mcode and mlabel:
             st.label_to_code.setdefault(mlabel, mcode)
         if mcode and is_code(munit):
             st.unit_votes[mcode][norm_code(munit)] += 1
     st.graded |= scored
+    if d and n_lost + n_bare:
+        st.unsure[src] = {"why": "no-paper" if not paper else "bare" if n_bare else "ids", "n": n_lost + n_bare, "folder": folder}
     st.sources.append({"kind": "grading", "source": src, "date": d, "subject": subject, "items": n_items,
                        "paper": bool(paper)})
 
@@ -713,7 +719,7 @@ def question_key(paper: dict, sec: dict, q: dict) -> str | None:
     group = next((g for g in paper.get("groups") or [] if isinstance(g, dict) and g.get("id") == q.get("group")), {}) if q.get("group") else {}
     pic = lambda o: o.get("visual") or (o["figure"].get("path") if isinstance(o.get("figure"), dict) else o.get("figure"))  # noqa: E731 - 圖說、大小不算
     parts = [[p.get("text"), p.get("table"), pic(p)] for p in q.get("parts") or [] if isinstance(p, dict)]
-    body = [q.get("stem"), q.get("prompt"), q.get("options"), q.get("left"), q.get("table"), pic(q), parts,
+    body = [q.get("stem"), q.get("prompt"), q.get("visual_options") or q.get("options"), q.get("left"), q.get("table"), pic(q), parts,
             group.get("stimulus_text"), group.get("table"), group.get("visual") or group.get("stimulus_img")]
     if not any(body):
         return None
@@ -726,6 +732,86 @@ def paper_keys(paper: dict | None, folder: Path) -> dict[int, str]:
     只登了題號與代碼、沒有題目內容的卷子（外面的考卷）分不出是哪一份，改認資料夾。"""
     secs = paper.get("sections") if isinstance(paper, dict) else None
     return {id(q): question_key(paper, sec, q) or f"{folder}|{sec.get('type')}|{q.get('num')}|{q.get('slot')}" for sec in secs or [] if isinstance(sec, dict) for q in sec.get("questions") or [] if isinstance(q, dict)}
+
+
+def by_folder(key: str, folder: Path) -> bool:
+    """這把鑰匙是不是退回去認資料夾的（卷子沒有題目內容）。"""
+    return key.startswith(f"{folder}|")
+
+
+PAGE_WORDS = {"choice": "選擇", "multi": "多選", "fill": "填充", "truefalse": "是非", "match": "配合", "mixed": "混合題", "essay": "非選", "writing": "寫作"}
+
+
+def page_ids(paper: dict) -> dict[str, dict]:
+    """自習頁給每一題的題號 → 卷子題目；和 practice_page.py 的 Reader.read 同一套（題位、整卷不重複就用題號、否則題型＋題號）。"""
+    secs = [sec for sec in paper.get("sections") or [] if isinstance(sec, dict)] if isinstance(paper.get("sections"), list) else []
+    rows = [[q for q in sec.get("questions") or [] if isinstance(q, dict)] for sec in secs]
+    nums = [str(q.get("num")) for qs in rows for q in qs]
+    unique = len(set(nums)) == len(nums) and "None" not in nums
+    out: dict[str, dict] = {}
+    for si, (sec, qs) in enumerate(zip(secs, rows)):
+        for k, q in enumerate(qs):
+            num = q.get("num") if q.get("num") is not None else k + 1
+            i = str(q.get("slot") or (num if unique else f"{PAGE_WORDS.get(str(q.get('item_type') or sec.get('type')), '題目')}{num}"))
+            out[f"{si + 1}-{k + 1}" if i in out else i] = q
+    return out
+
+
+def old_record_keys(p: Path, d: dict, st: Store) -> dict[str, str]:
+    """舊版自習頁的紀錄沒有 ref：用卷名、題數、題號找回是哪一份 paper.json → {題號: 鑰匙}；找不到、或有兩份都像就回傳 {}。
+    先看同一個資料夾，再看這次掃到的其他卷子。適性練習只練一部分題，題數不用一樣。"""
+    name = lambda x: re.sub(r"\s", "", str(x or "練習"))  # noqa: E731
+    ids = [str(it["id"]) for it in d["items"]]
+    found = []
+    for folder, paper in sorted(st.papers.items(), key=lambda x: (x[0] != p.parent, str(x[0]))):
+        at = page_ids(paper)
+        meta = paper.get("meta") if isinstance(paper.get("meta"), dict) else {}
+        if (name(meta.get("title")) != name(d["paper"].get("title")) or not set(ids) <= set(at) or (d["mode"] == "paper" and len(ids) != len(at))
+                or not alike([texts(it.get("codes")) for it in d["items"]], [texts(at[i].get("codes")) for i in ids])):
+            continue
+        keys = paper_keys(paper, folder)
+        got = {i: keys[id(at[i])] for i in ids}
+        if folder == p.parent:
+            return got
+        if got not in found:
+            found.append(got)
+    return found[0] if len(found) == 1 else {}
+
+
+def alike(a: list[list[str]], b: list[list[str]]) -> bool:
+    """兩邊每題的代碼像不像同一份卷。有題目沒代碼就說不準（算像）；代碼齊全而且一半以上對不上才說不像。"""
+    if not a or not b:
+        return False
+    x, y = (collections.Counter(tuple(sorted(norm_code(c) for c in codes)) for codes in side) for side in (a, b))
+    return () in x or () in y or 2 * sum((x & y).values()) >= min(len(a), len(b))
+
+
+def warn_double(st: Store) -> None:
+    """認不出是哪一份卷的來源，同一天、同一科又有別的來源：可能是同一份卷算了兩次，講清楚是哪兩份、怎麼補。"""
+    by: dict[str, list[dict]] = collections.defaultdict(list)
+    for r in st.items:
+        by[r["source"]].append(r)
+    told: set[frozenset] = set()
+    for src, u in sorted(st.unsure.items(), key=lambda x: ("old", "no-card", "bare", "no-paper", "ids").index(x[1]["why"])):
+        rows = by.get(src) or []
+        for other, theirs in by.items():
+            v = st.unsure.get(other) or {}
+            if (other == src or not rows or frozenset((src, other)) in told or (rows[0]["date"], rows[0]["subject"]) != (theirs[0]["date"], theirs[0]["subject"])
+                    or rows[0]["kind"] == theirs[0]["kind"] == "exam"                 # 兩份批改結果就是兩次考試
+                    or (u.get("page") and u.get("page") == v.get("page"))             # 同一個舊頁面：已經用題號比過
+                    or (u["why"] == v.get("why") == "bare" and u["folder"] == v["folder"])
+                    or not alike([r["codes"] for r in rows], [r["codes"] for r in theirs])):
+                continue
+            told.add(frozenset((src, other)))
+            exam = theirs[0]["kind"] == "exam"
+            who = f"{rows[0]['date']} 的「{other}」（{'考試批改結果' if exam else '練習'}，{len(theirs)} 題）"
+            what = {"old": f"{u.get('file')}：這份舊紀錄可能和{'考試' if exam else '同一天的另一次練習'}重複計入。它是舊版自習頁下載的，沒有寫是哪一題（ref），"
+                           f"{u.get('note')}，分不出和 {who}是不是同一份卷，兩邊都算了。把這份卷的 paper.json 放在紀錄同一個資料夾再跑一次",
+                    "no-card": f"{u.get('file')}：答題卡旁邊沒有它的 paper.json，分不出和 {who}是不是同一份卷，兩邊都算了，可能重複計入。把那份卷的 paper.json 放在同一個資料夾再跑一次",
+                    "bare": f"「{src}」的 paper.json 只登了題號與代碼、沒有題目內容，分不出和 {who}是不是同一份卷，兩邊都算了，可能重複計入。換成有題目的 paper.json 再跑一次",
+                    "no-paper": f"「{src}」的批改結果旁邊沒有 paper.json，分不出和 {who}是不是同一份卷，兩邊都算了，可能重複計入。把那份卷的 paper.json 放在同一個資料夾再跑一次",
+                    "ids": f"「{src}」有 {u['n']} 題的題號在 paper.json 找不到，分不出和 {who}有沒有重複，可能重複計入。把題號改成和 paper.json 一樣再跑一次"}[u["why"]]
+            st.warn(what + "；確定是同一份就只留一份，不是同一份就不用管")
 
 
 def sheet_lookup(paper: dict | None, n_items: int):
@@ -824,6 +910,8 @@ def one_round(p: Path, d: dict, order: int, st: Store, since: str | None, subjec
         st.warn(f"{p.name}：練習紀錄沒有寫科目；用 --subject 指定後重跑")
     look, keys = sheet_lookup(paper, len(d["items"])), paper_keys(paper, p.parent)
     mine: set[tuple] = set()
+    old = {} if sheet or all(it.get("ref") for it in d["items"]) else old_record_keys(p, d, st)
+    lost = bare = 0
     title = str(d["paper"].get("title") or "練習")[:60]
     src = f"{title}（{MODES[d['mode']]}・{d['attempt'][:6]}）"
     n = collections.Counter()
@@ -840,7 +928,9 @@ def one_round(p: Path, d: dict, order: int, st: Store, since: str | None, subjec
         q = look(k, it["id"])
         # 自習頁、適性練習的紀錄帶著 ref；答題卡從旁邊的卷子算出來。同一張空白卡會拿去考好幾份卷：
         # 對不到卷子就認這一輪，不用卡的代碼當成同一題
-        key = it.get("ref") or (keys[id(q)] if q else f"{d['attempt']}:{it['id']}" if sheet else f"{d['paper']['id']}:{it['id']}")
+        key = it.get("ref") or (keys[id(q)] if q else f"{d['attempt']}:{it['id']}" if sheet else old.get(str(it["id"])) or f"{d['paper']['id']}:{it['id']}")
+        bare += by_folder(key, p.parent) and sheet
+        lost += not it.get("ref") and not old.get(str(it["id"])) and not q
         if (key, when) in done | mine | st.graded:     # 同一天已有批改結果就以考試那次為準
             n["repeated"] += 1
             continue
@@ -861,6 +951,11 @@ def one_round(p: Path, d: dict, order: int, st: Store, since: str | None, subjec
         if txt(mis.get("code")) and is_code(mis.get("unit")):
             st.unit_votes[mis["code"]][norm_code(mis["unit"])] += 1
     done |= mine
+    if lost + bare:
+        here = st.papers.get(p.parent)
+        st.unsure[src] = {"why": "old" if not sheet else "no-card" if not paper else "bare" if bare else "ids", "n": lost + bare, "folder": p.parent, "file": p.name,
+                          "page": None if sheet else d["paper"]["id"],
+                          "note": "同一個資料夾的 paper.json 卷名、題數、題號或代碼對不上" if here else "同一個資料夾也沒有 paper.json"}
     spent = num(d.get("elapsed_seconds"))
     st.studies.append({"subject": subject, "date": when, "mode": MODES[d["mode"]], "title": title, "attempt": d["attempt"][:6],
                        "elapsed_seconds": spent if spent is not None and 0 <= spent <= 86400 else None,
@@ -881,6 +976,8 @@ def load_all(paths: list[Path], since: str | None, subject: str | None, unit_map
         if not isinstance(data, dict):
             continue
         fmt = data.get("format")
+        if p.name == "paper.json" and not fmt:
+            st.papers[p.parent] = data
         if fmt == GRADING:
             st.guard(f"{p.parent.name}/{p.name}", load_grading, p, data, st, since, subject)
         elif fmt == MISTAKE_LOG:
@@ -889,7 +986,14 @@ def load_all(paths: list[Path], since: str | None, subject: str | None, unit_map
             st.guard(p.name, load_progress, p, data, st, subject)
         elif fmt == PRACTICE:
             records.append((p, data))
+    for p, _ in records:                      # 只給紀錄檔、沒給資料夾時，卷子不在掃描清單裡
+        beside = p.parent / "paper.json"
+        if p.parent not in st.papers and beside.exists():
+            paper = load_json(beside)
+            if isinstance(paper, dict):
+                st.papers[p.parent] = paper
     load_practice(records, st, since, subject)
+    warn_double(st)
     for p, data in logs:
         st.guard(p.name, load_mistake_log, p, data, st, since, subject)
     # 練習遊戲的科目：沒指定時，用誤解代碼去對批改紀錄；紀錄裡只有一科就歸那一科
@@ -2055,6 +2159,84 @@ class PracticeRecordTest(unittest.TestCase):
         self.assertEqual((x["overall"]["graded"], x["overall"]["correct"]), (8, 8))
         self.write("downloads/page.json", page(True, day="2026-12-27"))
         self.assertEqual(self.go()[1]["overall"]["graded"], 16)                              # 隔天以後照算
+
+    DOUBT = "可能重複計入"
+
+    def test_old_records_without_ref_find_their_paper(self):
+        self.exam()
+        old = lambda **k: record([row(i, "A-7-3", True) for i in range(1, 9)], paper="7", **k)  # noqa: E731
+        rec = old()
+        rec["paper"]["title"] = "段考 卷"
+        for place in ("s/old.json", "downloads/old.json"):                                   # 放在卷子旁邊，或在別的資料夾但只有一份卷像
+            self.write(place, rec)
+            _, x, text, _ = self.go()
+            self.assertEqual((x["overall"]["graded"], x["overall"]["correct"]), (8, 0), text)
+            self.assertNotIn("重複計入", text)
+            (self.root / place).unlink()
+        for name, change in {"卷名": lambda r: r["paper"].update(title="別的卷"), "題數": lambda r: r["items"].pop(), "題號": lambda r: r["items"][0].update(id="99")}.items():
+            bad = json.loads(json.dumps(rec))
+            change(bad)
+            self.write("s/old.json", bad)
+            _, x, text, _ = self.go()
+            self.assertGreater(x["overall"]["graded"], 8, name)
+            self.assertRegex(text, r"old\.json：這份舊紀錄可能和考試重複計入.*對不上.*「s」（考試批改結果，8 題）", name)
+        self.write("s/old.json", {**rec, "submitted_at": "2026-12-21T19:30:00+08:00", "paper": {**rec["paper"], "title": "別的卷"}})
+        self.assertNotIn("重複計入", self.go()[2])                                           # 不同天就沒有重複的問題
+        part = json.loads(json.dumps(rec))                                                   # 適性練習只練一部分題
+        part.update(mode="adaptive", items=part["items"][:3])
+        self.write("s/old.json", part)
+        self.assertEqual(self.go()[1]["overall"]["graded"], 8)
+
+    def test_old_record_without_any_paper_is_never_silent(self):
+        self.exam()
+        (self.root / "s/paper.json").unlink()
+        self.write("old.json", record([row(i, "A-7-3", True) for i in range(1, 9)], paper="7"))
+        g = json.loads((self.root / "s/GRADING.json").read_text("utf-8"))
+        for codes, warned in ((["A-7-3"], True), (["D-7-1"], False)):                        # 代碼完全不同：看得出不是同一份
+            self.write("s/GRADING.json", {**g, "items": [{**i, "codes": codes} for i in g["items"]]})
+            _, _, text, _ = self.go()
+            self.assertEqual("這份舊紀錄可能和考試重複計入" in text, warned, text)
+        self.assertNotIn(self.DOUBT, text)
+
+    def test_two_papers_that_look_alike_are_not_guessed(self):
+        self.exam("s")
+        self.exam("t")
+        p = json.loads((self.root / "t/paper.json").read_text("utf-8"))
+        p["sections"][0]["questions"][0]["stem"] = "改過的題目"
+        self.write("t/paper.json", p)
+        rec = record([row(i, "A-7-3", True) for i in range(1, 9)], paper="7")
+        rec["paper"]["title"] = "段考卷"
+        self.write("downloads/old.json", rec)
+        self.assertIn("這份舊紀錄可能和考試重複計入", self.go()[2])
+
+    def test_paper_with_only_numbers_and_codes_says_so(self):
+        refs = self.exam()
+        p = json.loads((self.root / "s/paper.json").read_text("utf-8"))
+        p["sections"][0]["questions"] = [{k: q[k] for k in ("num", "codes", "difficulty")} for q in p["sections"][0]["questions"]]
+        self.write("s/paper.json", p)
+        self.write("page.json", record([row(i, "A-7-3", True, ref=refs[i - 1]) for i in range(1, 9)]))
+        _, x, text, _ = self.go()
+        self.assertEqual(x["overall"]["graded"], 16)
+        self.assertRegex(text, "「s」的 paper.json 只登了題號與代碼、沒有題目內容，分不出和 2026-12-20 的「練習卷1（自習・aaaaaa）」（練習，8 題）是不是同一份卷.*" + self.DOUBT + ".*換成有題目的 paper.json")
+        (self.root / "page.json").unlink()
+        self.write("s/r.json", record([row(i, None, True, None) for i in range(1, 9)], mode="sheet"))   # 答題卡和批改在同一個資料夾：認得出來
+        _, x, text, _ = self.go()
+        self.assertEqual(x["overall"]["graded"], 8)
+        self.assertNotIn(self.DOUBT, text)
+
+    def test_exam_or_sheet_without_a_paper_says_so(self):
+        refs = self.exam()
+        (self.root / "s/paper.json").unlink()
+        self.write("page.json", record([row(i, "A-7-3", True, ref=refs[i - 1]) for i in range(1, 9)]))
+        self.assertRegex(self.go()[2], "「s」的批改結果旁邊沒有 paper.json.*" + self.DOUBT)
+        self.exam()
+        (self.root / "page.json").unlink()
+        self.write("downloads/card.json", record([row(i, None, True, None) for i in range(1, 9)], mode="sheet"))
+        text = self.go()[2]
+        self.assertRegex(text, "card.json：答題卡旁邊沒有它的 paper.json.*" + self.DOUBT)
+        self.assertEqual(text.count(self.DOUBT), 1)                                          # 同一對只講一次
+        (self.root / "downloads/card.json").unlink()
+        self.assertNotIn(self.DOUBT, self.go()[2])                                           # 只有考試：沒有可以重複的
 
     def test_ungraded_exam_items_do_not_block_practice(self):
         for extra in ({"verdict": "unreadable"}, {"verdict": "correct", "needs_review": True}):

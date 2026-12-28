@@ -31,15 +31,19 @@ class MaterialGenerator:
 
     def _generate_pptx(self, data, output_dir):
         from pptx import Presentation  # like upstream: fixed slides that show the first few items only
+        from pptx.util import Inches
         deck = Presentation()
-        pages = [("封面", ["依據官方教材索引輔助生成，教師審核後使用。"]), ("學習目標與課綱連結", data["curriculum"]["learning_content"][:3] or ["一般目標"]),
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        pages = [(data["title"], ["依據官方教材索引輔助生成，教師審核後使用。"]), ("學習目標與課綱連結", data["curriculum"]["learning_content"][:3] or ["一般目標"]),
                  ("核心詞彙", [v["hanji"] for v in data["vocabulary"][:6]]), ("情境會話", [d["hanji"] for d in data["dialogues"][:4]]),
                  ("課堂測驗", [q["question"] for q in data["questions"][:3]]),
                  ("官方教材參考", [m["title"] for m in self._flatten_recommended_materials(data)] or ["尚未命中，請教師補充來源。"])]
         for title, lines in pages:
             slide = deck.slides.add_slide(deck.slide_layouts[6])
-            slide.shapes.add_textbox(0, 0, 9, 9).text_frame.text = title
-            slide.shapes.add_textbox(0, 9, 9, 9).text_frame.text = "\n".join(lines)
+            slide.shapes.add_textbox(Inches(0.65), Inches(0.35), Inches(11.8), Inches(0.8)).text_frame.paragraphs[0].add_run().text = title
+            frame = slide.shapes.add_textbox(Inches(0.9), Inches(1.55), Inches(11.5), Inches(5.2)).text_frame
+            for n, line in enumerate(lines):  # a line break inside a line stays inside its paragraph
+                (frame.add_paragraph() if n else frame.paragraphs[0]).text = line
         deck.save(os.path.join(output_dir, "teaching_slides.pptx"))
 
     def _generate_html(self, data, output_dir):

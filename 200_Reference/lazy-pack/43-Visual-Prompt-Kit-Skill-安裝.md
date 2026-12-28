@@ -654,7 +654,8 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
 - `references/placements/infographic.md`：單畫布資訊圖版位；語意與版型配對、內容量、字數與縮圖字級、plate 禁項段、確認關卡與轉圖。
 - `scripts/validate_infographic.py`：資訊圖唯一入口：規格驗證、生圖提示詞、分區底圖合成、原生疊字 SVG、Chrome 轉 PNG 與成品核對。
   它會呼叫 `infographic_advice.py`（只提醒的規格檢查）、`infographic_plate.py`（提示詞、AI 圖紀錄、合成）與
-  `infographic_render_audit.py`（量實際畫面、比對成品、OCR），這三支不單獨執行。
+  `infographic_render_audit.py`（量實際畫面、比對成品、OCR）；擋不擋只由它決定，拿不準的畫面檢查放在
+  `infographic_hints.py`，只會提醒。這四支不單獨執行。
 - `scripts/validate_infographic_approvals.py`：正式生圖前驗證資訊圖的三次確認與內容指紋。
 - `scripts/validate_visual_dna.py`：驗證 library 選擇的完整來源記錄、原始 Prompt 與共用 DNA schema，避免風格在示意或正式生圖前漂移。
 - `assets/infographic-template.yaml`、`assets/infographic-approval-log-template.md`：資訊圖規格與三次確認紀錄模板。
@@ -3484,9 +3485,25 @@ python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic
 
 - `FAIL` 是確定錯的，擋下；`WARN` 不擋，但每一條都要處理，或在回報寫明為什麼沒關係。
 - 第二行沒有 `--plate`，是原生草稿，不需要確認紀錄，不能當正式成品。帶 `--plate`、`--artifact` 或 `--rasterize` 就是正式成品，一定要附 `--approvals`，三道確認都 `confirmed` 才過；只有加 `--draft`（示意稿，輸出放 drafts）時才不查確認紀錄與 AI 圖紀錄。
-- `--rasterize` 用 Chrome 無頭模式（直接讀系統字型、不連網）把疊字SVG轉成和畫布同尺寸的PNG：轉之前先查 `font_family` 有沒有裝（全域〈文件轉圖、截圖與列印的字型〉），第一個沒裝會印出改用哪一個，全部沒裝就停；字型缺字會提醒，整台電腦都沒有的字直接擋。接著逐字量實際畫面再存檔，沒過就不產出 PNG，截圖留在系統暫存的 `infographic_failed/`（只留最近 5 份），路徑會印出來。不覆寫既有檔；沒過或中途被中斷時，這次新建的 SVG 會收掉、Chrome 也會停掉，可以直接重跑。Chrome 不連網，SVG 引用外部檔案一律擋下。這台電腦同時最多開 2 個 Chrome，好幾張一起轉時會自動排隊；要調整就設 `INFOGRAPHIC_CHROME_SLOTS`。
-- 最後一行用現在的 SVG 重畫一次，和成品比整張圖：改一個數字、少一列、長條或圓餅變了都會擋。`--rasterize` 產的 PNG 記著來源 SVG 的雜湊；轉成 JPEG、WebP 也能比（壓縮雜訊不算差異），只有小於 12px 的字（畫布不到 600px 寬）改一個字可能看不出來，會提醒改用那張 PNG 核對。找不到 Chrome 時設 `CHROME_PATH`，或用其他方式匯出同尺寸 PNG 再跑最後一行；別的工具匯出、確認過只是字型粗細不同時加 `--other-exporter`，差異改成提醒。
+- `--rasterize` 用 Chrome 無頭模式（直接讀系統字型、不連網）把疊字SVG轉成和畫布同尺寸的PNG：轉之前先查 `font_family` 有沒有裝（全域〈文件轉圖、截圖與列印的字型〉），第一個沒裝會印出改用哪一個，全部沒裝就停；字型缺字會提醒，沒有任何字型可用、會畫成方框的字直接擋。接著逐字量實際畫面再存檔，沒過就不產出 PNG，截圖留在系統暫存的 `infographic_failed/`（只留最近 5 份），路徑會印出來。不覆寫既有檔；沒過或中途被中斷時，這次新建的 SVG 會收掉、Chrome 也會停掉，可以直接重跑。Chrome 不連網，SVG 引用外部檔案一律擋下。這台電腦同時最多開 2 個 Chrome，好幾張一起轉時會自動排隊；要調整就設 `INFOGRAPHIC_CHROME_SLOTS`。
+- 最後一行用現在的 SVG 重畫一次，和成品比整張圖：改一個數字、少一列、長條或圓餅變了都會擋。`--rasterize` 產的 PNG 記著來源 SVG 的雜湊；轉成 JPEG、WebP 也能比（壓縮雜訊不算差異），只有小於 12px 的字（畫布不到 600px 寬）改一個字可能看不出來，會提醒改用那張 PNG 核對。沒有 Chrome 時見下一節；別的工具匯出、確認過只是字型粗細不同時加 `--other-exporter`，差異改成提醒。
 - SVG輸出拒絕覆寫，保留可編輯文字並內嵌底圖；最小bar只支援非負值。產出final.svg、最終點陣圖、規格、visual DNA、來源／資料表、alt text、確認紀錄與底圖的AI圖紀錄（實際生成prompt就在紀錄裡）。
+
+## 沒有 Chrome 時
+
+轉圖會先停下並說明，不會留下半成品。依序試：
+
+1. 有 Edge、Brave 這類 Chromium 系瀏覽器：把 `CHROME_PATH` 指到它（執行檔或 `.app` 都可以）再重跑，檢查和 Chrome 一樣完整。指錯時會提醒，並改用這台電腦找得到的 Chrome。
+2. 都沒有：先只加 `--render-svg` 產出 `final.svg`（不要加 `--rasterize`），用別的工具匯出同尺寸 PNG。Python 工具裡的 Playwright 可以用 WebKit 做（實測 1200×1500 約 1 秒；沒裝過 WebKit 要先 `playwright install webkit`，會下載）：
+
+```bash
+python-tools-python -m playwright screenshot -b webkit --viewport-size "<寬>,<高>" "file://<final.svg 的絕對路徑>" <任務>/final.png
+python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --approvals <任務>/briefs/infographic-approval-log.md \
+  --overlay <任務>/final.svg --artifact <任務>/final.png --other-exporter
+```
+
+3. 這時程式只查得到尺寸、檔案完整和 SVG 裡的字與數字；切字、疊字、看不清、缺字，以及 PNG 上每個數字，都要逐項看原尺寸，並在回報寫明沒有用 Chrome 量過。之後換到有 Chrome 的電腦，重跑最後一行就會補量。
+4. 不要用 macOS 的 `qlmanage` 縮圖：它會補成正方形，尺寸不符。
 
 ## 哪一條由誰擋
 
@@ -3496,20 +3513,44 @@ python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic
 | 圖上的字逐字正確 | 擋：SVG 逐字核對，成品再和 SVG 比對 | 提示詞漏列會擋；圖上的字只有 OCR 提醒，**一定要逐字目視** |
 | 數字與單位 | 擋：從 dataset 畫，缺一筆或改過都不過 | 帶 dataset 就擋；文字裡的數字沒出處會提醒 |
 | 來源 | dataset 沒有有效來源會擋；圖上沒寫出處、缺日期、留著「待補」會提醒 | 文字裡的數字沒出處會提醒 |
-| 對比 | 色票不到 4.5 擋；疊好後逐字量，任何一個字有三分之一以上的筆畫邊緣不到 3:1 就擋，少部分不到 4.5:1 提醒 | 目視 |
-| 切字、重疊、看不見、壓扁、顛倒、縮圖太小 | 擋：轉圖時量實際畫面 | 目視（原尺寸與縮圖） |
+| 對比 | 色票不到 4.5 擋；疊好後逐字量，任何一個字有三分之一以上的筆畫邊緣不到 3:1 就擋（描邊的例外見下），少部分不到 4.5:1 提醒 | 目視 |
+| 實際畫面：看不見、疊字、出界、顛倒、模糊、表情符號 | 有的擋、有的只提醒，見下表 | 目視（原尺寸與縮圖） |
 | 尺寸與檔案 | 像素不符、檔案不完整、整張空白都擋 | 同左 |
 | alt text | 沒寫擋；太短、數字和資料不符提醒 | 同左 |
 | 比例、配色和 visual DNA 不同 | 提醒 | 提醒 |
 | 確認後改過內容 | 有內容指紋就擋，沒有就提醒 | 同左 |
 
+### 實際畫面：哪些擋、哪些只提醒
+
+擋的只有確定錯的；推測出來的一律只提醒，因為刪除線、圈選、外框、斜放、浮水印這些正常設計也長那樣。提醒要逐條看原尺寸再決定。
+
+| 擋（規格列的字） | 只提醒 |
+| :-- | :-- |
+| 一個字有三分之一以上的筆畫邊緣不到 3:1：藏起來、透明、被蓋住、裁掉、和底色太像、糊到散開 | 有一部分被蓋到或切掉（刪除線、圈選、底線就不用理）；少部分不到 4.5:1 |
+| 橫排的兩段規格字疊在一起 | 斜的、直排的、規格沒列的字，或符號疊到字；同一句字錯開疊兩份 |
+| 超出畫布 | 左右超出自己的區塊；`textLength` 撐開後好像超出畫布 |
+| 左右或上下顛倒 | 斜放到快要倒過來 |
+| 被壓扁、字距緊到黏住 | 看起來模糊 |
+| 縮圖上小於最小字級、被縮到看不見 | 表情符號看不到或和底色太像 |
+| 沒有任何字型可用，畫成方框或空白（以 Chrome 實際畫出來的為準） | 指定的字型缺字，由別的字型補 |
+| 成品和 SVG 重畫的樣子不同 | 有一塊顏色差一點 |
+
+規格沒列的字，左邊那些問題也只提醒；一半以上的字都淡的當成浮水印，不提醒。
+
+左邊的規則只有兩種例外，條件要全部成立，缺一項就照擋：
+
+1. **靠描邊讀得出來的字**（對比不到 3:1 改成提醒）：這個字自己有描邊，外層有、內層寫 `none` 的不算；描邊的顏色看得懂、不透明、寬度大於 0，而且和字不同色；畫面上的描邊和字真的是那兩個顏色，沒有被蓋住或變淡；描邊和字，或描邊和它外側的底，至少一個對比達到 3:1；字不是和底幾乎同色。外框分好幾層畫時，同一句字疊在一起，其中一層成立就算。
+2. **斜的字，墨色沒有出界**（外框的空角超出畫布時不擋）：字是用 `transform` 轉斜或拉斜的，橫排、直排和逐字旋轉（`rotate` 屬性）都不算；算出來的墨色範圍在畫布裡；實際畫出來的筆畫沒有碰到畫布邊緣，而且和算出來的位置一致。
+
 實際畫面的檢查只在 `--rasterize`，或 `--artifact` 搭配 `--overlay`／`--render-svg` 時跑；只給 `--artifact` 只核對尺寸與檔案。SVG只接受最小renderer與靜態幾何子集，拒絕style、CSS跳脫、動畫、DTD、事件與外部資產；它不是通用SVG sanitizer。原生數據標籤使用「label: value unit」格式核對。它不核實來源數字、不判斷排版美醜。
 
 ## 容易出錯的地方
 
+- 字的下緣、上緣被切掉一點，或貼邊被切，多半只會提醒；切掉不到字級十分之一時可能連提醒都沒有。貼邊的字要看原尺寸。
+- 表情符號一定要目視：被蓋掉一小塊、淺色符號放在淺色底、不同系統畫法不同，程式都可能看不出來。
 - OCR 會自己把錯字讀成正字（實測「寫講槁」讀成「寫講稿」），所以沒有 OCR 提醒不代表 baked 沒有錯字。
 - 自己畫的 SVG 裡，座標軸數字這類規格沒列的字會列成提醒，逐一確認不是多出來的數字。
-- 旋轉與直排的字不查重疊，表情符號不查看不看得見（它不吃指定的顏色）；規格沒列的字、和規格內容重複的淡色裝飾字有問題只提醒。這三種要目視。
+- 規格沒列的字看不清、出界或疊到別的字都只提醒，和規格內容重複的淡色裝飾字不提醒。這些要目視。
 - `value: 1,234` 在 YAML 裡會變成 1，所以千分位逗號一律擋下，寫 `1234`。`Yes`、`12:30`、`0912` 這類標籤會照打的字顯示。
 - `items:` 打成 `item:` 這類不認得的欄位只會提醒，內容不會出現在圖上。
 
@@ -5063,7 +5104,7 @@ def _listed(*arguments):
 
 
 def font_gaps(family, text):
-    """(這個字型沒有的字, 其中整台電腦都沒有、會變成方框的字)；沒有 fontconfig 時回傳 None。"""
+    """(這個字型沒有的字, 其中整台電腦都沒有、會變成方框的字, 其中只有 macOS 的方框字型 LastResort 有的字)；沒有 fontconfig 時回傳 None。"""
     lines = _listed(":family=" + re.sub(r"([\\\-:,=])", r"\\\1", family), "--format=%{charset}\n")
     if not lines:
         return None
@@ -5073,9 +5114,247 @@ def font_gaps(family, text):
         covered.append((int(low, 16), int(high or low, 16)))
     needed = sorted({ch for ch in text if not ch.isspace() and unicodedata.category(ch) not in {"Cf", "Mn", "Cc"}})
     lacking = [ch for ch in needed if not any(low <= ord(ch) <= high for low, high in covered)]
-    nowhere = [ch for ch in lacking[:40] if _listed(f":charset={ord(ch):x}", "--format=%{family}\n") == []]
-    return "".join(lacking), "".join(nowhere)
+    owners = {ch: _listed(f":charset={ord(ch):x}", "--format=%{family}\n") for ch in lacking[:40]}
+    nowhere = [ch for ch, names in owners.items() if names == []]
+    boxed = [ch for ch, names in owners.items() if names and all("lastresort" in name.replace(" ", "").casefold() for name in names)]
+    return "".join(lacking), "".join(nowhere), "".join(boxed)
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_INFOGRAPHIC_ADVICE_PY_91B0563920
+
+# visual-prompt-kit/scripts/infographic_hints.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/infographic_hints.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/infographic_hints.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_INFOGRAPHIC_HINTS_PY_3F81BE2B18'
+"""資訊圖的「請人看一眼」檢查：字被蓋到、疊字、模糊、表情符號不見、倒字。
+
+這裡的每一項都是推測，真人的設計常常剛好長這樣（刪除線、圈選、外框、光暈、斜放），所以只回傳提醒。
+infographic_render_audit 的擋項定案之後才呼叫 hints()，這裡沒有任何方法能擋下成品；要新增拿不準的檢查，也加在這裡。
+"""
+import math
+import unicodedata
+
+SAME = 24            # 三個顏色頻道都差不到這麼多，眼睛看就是同一個顏色
+COVERED = 0.05       # 一個字該有筆畫的邊緣像素，這麼多不見了就提醒
+BLURRED = 0.07       # 模糊半徑是字級的這麼多倍就提醒
+STACKED = 0.03       # 兩段字的墨色疊到這麼多（單位：較小那段字級的平方，約四分之一個字）就提醒
+APART = 0.25         # 同一句字的兩份離這麼多倍字級以上，就不是陰影或立體字
+SEEN = 0.75          # 表情符號該有的像素，看得到的不到這麼多就請人看
+FAINT = 12           # 表情符號常常是淺色，和底差這麼多就算看得到
+ENOUGH = 64          # 字級大過這個就抽樣到這個大小再量，大字才不會拖慢
+
+# 接在量測頁後面跑：每段字的描邊（outline）、墨色範圍（ink）、斜不斜（slanted、lean）、表情符號（signs）、沒有字型的字（tofu）、和後面各段字疊到的墨色面積（over）
+MEASURE_MORE = r"""
+function measureMore(runs, nodes) {
+  const pad = (wide, high) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [wide, high];
+    return canvas.getContext("2d", {willReadFrequently: true});
+  };
+  const small = pad(96, 96), region = pad(240, 240), memo = new Map(), pieces = [];
+  const picture = (letter, font) => {                               // 單獨畫一個字的點陣圖
+    const key = font + "|" + letter;
+    if (!memo.has(key)) {
+      small.font = font;
+      small.clearRect(0, 0, 96, 96);
+      small.fillText(letter, 16, 70);
+      const data = small.getImageData(0, 0, 96, 96).data, dots = [];
+      for (let n = 3; n < data.length; n += 4) if (data[n] > 128) dots.push(n);
+      memo.set(key, dots.join() + "|" + small.measureText(letter).width);
+    }
+    return memo.get(key);
+  };
+  const segments = new Intl.Segmenter("zh", {granularity: "grapheme"});      // 家庭、旗子這類表情符號由好幾個字碼組成
+  const tidy = text => text.replace(/[ \t\r\n]+/g, " ").replace(/^ /, "");
+  runs.forEach((run, number) => {
+    const node = nodes[number], host = node.parentElement, css = getComputedStyle(host), m = host.getScreenCTM();
+    const family = `${css.fontStyle} ${css.fontWeight} 64px ${css.fontFamily}`, font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+    run.outline = host.getAttribute("data-outline");                // 只看自己：沒有描邊的 tspan 不沾外層的光
+    run.zoom = run.size / parseFloat(css.fontSize);
+    run.slanted = Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6;
+    if (!run.flipped) run.lean = Math.atan2(m.b, m.a) * 180 / Math.PI;
+    run.signs = [];
+    const range = document.createRange(), letters = [...segments.segment(node.data)].filter(item => item.segment.trim());
+    for (const {segment, index} of letters) {
+      if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(segment)) continue;
+      range.setStart(node, index); range.setEnd(node, index + segment.length);
+      const r = range.getBoundingClientRect();
+      run.signs.push([segment, r.left, r.top, r.right, r.bottom]);
+    }
+    // U+0378 是永久沒有定義的字碼；畫出來和它一模一樣，就是瀏覽器找不到任何字型
+    run.tofu = [...new Set(node.data)].filter(letter => !/[\p{M}\p{Z}\p{Cc}\p{Cf}\p{Cs}\u2800\u3164\u115f\u1160\uffa0\u25a1\u25af\u2610]/u.test(letter)
+      && picture(letter, family) === picture("\u0378", family)).join("");
+    const before = document.createRange(), drawn = pieces[number] = [];
+    before.setStart(host, 0); before.setEnd(node, 0);
+    if (host.getNumberOfChars() !== tidy(host.textContent).trimEnd().length && host.getNumberOfChars() !== host.textContent.length) return;
+    const whole = host.getNumberOfChars() === host.textContent.length;
+    region.font = font;
+    const line = region.measureText(node.data), high = line.fontBoundingBoxAscent + line.fontBoundingBoxDescent;
+    for (const {segment, index} of letters) {
+      const past = before.toString() + node.data.slice(0, index), at = whole ? past.length : tidy(past).length;
+      const box = host.getExtentOfChar(at), q = region.measureText(segment), turn = host.getRotationOfChar(at);
+      const [left, right, up, down] = [q.actualBoundingBoxLeft, q.actualBoundingBoxRight, q.actualBoundingBoxAscent, q.actualBoundingBoxDescent];
+      if (turn % 360) run.slanted = false, run.spun = true;          // 逐字旋轉時算不準位置，照外框判斷
+      let place = new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]);
+      if (!css.writingMode.startsWith("horizontal")) {              // 直排：中日韓字直立，其他轉 90 度，都置中
+        const upright = /[\u2e80-\u9fff\uf900-\ufaff\uff01-\uff60]|[\u{20000}-\u{3ffff}]|\p{Extended_Pictographic}/u.test(segment);
+        place = place.translate(box.x + box.width / 2, box.y + box.height / 2).rotate(upright ? 0 : 90).translate((left - right) / 2, (up - down) / 2);
+      } else if (turn % 360) {
+        const start = host.getStartPositionOfChar(at);
+        place = place.translate(start.x, start.y).rotate(turn);
+      } else {
+        place = place.translate(box.x, box.y + line.fontBoundingBoxAscent * box.height / high).scale(box.width / (q.width + (parseFloat(css.letterSpacing) || 0) || 1), 1);
+      }
+      const spots = [[-left, -up], [right, -up], [right, down], [-left, down]].map(([x, y]) => place.transformPoint(new DOMPoint(x, y)));
+      const xs = spots.map(p => p.x), ys = spots.map(p => p.y);
+      if (right > -left && down > -up) drawn.push({segment, place, font, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]});
+    }
+    if (drawn.length) {
+      run.ink = [0, 1, 2, 3].map(side => (side < 2 ? Math.min : Math.max)(...drawn.map(piece => piece.box[side])));
+      run.from = [drawn[0].box[0], drawn[0].box[1]];
+    }
+  });
+  const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+  const paint = (list, area, k) => {
+    region.setTransform(1, 0, 0, 1, 0, 0);
+    region.clearRect(0, 0, 240, 240);
+    for (const {segment, place, font, box} of list) {
+      const [l, t, r, b] = meet(box, area);
+      if (r <= l || b <= t) continue;
+      region.font = font;
+      region.setTransform(new DOMMatrix([k, 0, 0, k, -area[0] * k, -area[1] * k]).multiply(place));
+      region.fillText(segment, 0, 0);
+    }
+    return region.getImageData(0, 0, 240, 240).data;
+  };
+  let tries = 3000;
+  runs.forEach((one, i) => {
+    one.over = [];
+    for (let j = i + 1; j < runs.length && one.ink; j++) {
+      const area = runs[j].ink && meet(one.ink, runs[j].ink);
+      if (!area || area[2] - area[0] < 2 || area[3] - area[1] < 2 || tries-- < 0) continue;
+      const k = Math.min(1, 240 / Math.max(area[2] - area[0], area[3] - area[1])), wide = (area[2] - area[0]) * k, tall = (area[3] - area[1]) * k;
+      const a = paint(pieces[i], area, k), b = paint(pieces[j], area, k);
+      let both = 0;
+      for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++) if (a[(y * 240 + x) * 4 + 3] > 128 && b[(y * 240 + x) * 4 + 3] > 128) both++;
+      if (both) one.over.push([j, both / k ** 2]);
+    }
+  });
+}
+"""
+
+
+def _grow(mask, reach):
+    import numpy
+    from PIL import Image, ImageFilter
+    return numpy.asarray(Image.fromarray(mask.astype("uint8") * 255).filter(ImageFilter.MaxFilter(2 * reach + 1))) > 0
+
+
+def _look(run, pictures):
+    """(被蓋到或切掉一部分的字, 模糊半徑是字級的幾倍)。"""
+    import numpy
+    every = max(1, int(run["size"] // ENOUGH))
+    size, extra = run["size"] / every, max(4, round(run["size"] * 0.16))
+    left, top = max(0, math.floor(run["box"][0] - extra)), max(0, math.floor(run["box"][1] - extra))
+    right, bottom = min(pictures[0].width, math.ceil(run["box"][2] + extra)), min(pictures[0].height, math.ceil(run["box"][3] + extra))
+    if right <= left or bottom <= top:
+        return "", 0.0
+    seen, under, ink = (numpy.asarray(view.crop((left, top, right, bottom)))[::every, ::every].astype("int32") for view in pictures)
+    spread, cover = abs(seen - under).max(axis=2), 255 - ink[..., 0]
+    red, green, blue = (int(part) for part in run["colour"][4:-1].split(","))
+    mine = (cover >= 153) & (abs(ink[..., 1] - (255 - cover + cover * green // 255)) <= 8) & (abs(ink[..., 2] - (255 - cover + cover * blue // 255)) <= 8)
+    edge = mine & _grow(cover < 153, 1)
+    if edge.sum() < 3:
+        return "", 0.0
+    shows, told, lost = _grow(spread > SAME, 1), {item[0] for item in run["bad"]}, ""      # 放寬一個像素：細線、空心字的筆畫不算被蓋
+    for letter, x0, y0, x1, y1 in run["cells"]:
+        columns = slice(max(0, round((x0 - left) / every)), max(0, round((x1 - left) / every)))
+        rows = slice(max(0, round((y0 - top) / every)), max(0, round((y1 - top) / every))) if run["turned"] else slice(None)
+        spot = (rows, columns)
+        where, strokes = edge[spot], mine[spot] & (spread[spot] > SAME)
+        if letter in told or where.sum() < 12 or not strokes.any():
+            continue
+        own = numpy.median(seen[spot][strokes], axis=0)
+        gone = where & ~shows[spot] & (abs(seen[spot] - own).max(axis=2) > 2 * SAME)      # 底剛好和字同色時筆畫還在，只是分不出來
+        if gone.sum() >= max(6, COVERED * where.sum()):
+            lost += letter
+    # 模糊看筆畫邊緣那一圈裡最銳利的一成：清楚的字、外框、陰影都有銳利的邊，不管字多大、筆畫多粗
+    ring, few = _grow(edge, max(3, round(size * 0.15))), max(3, int(edge.sum()) // 10)
+    steps = numpy.concatenate([abs(numpy.diff(spread, axis=axis))[ring[1:] if axis == 0 else ring[:, 1:]] for axis in (0, 1)])
+    sharpest, rise = float(numpy.sort(steps)[-few:][0]), float(numpy.ptp(spread[ring]))
+    return lost, 0.4 * rise / max(sharpest, 0.1) / size if rise > SAME else 0.0
+
+
+def _missing_signs(run, pictures):
+    """看不到或太像底色的表情符號：和它單獨畫在白底上時看得到的像素比；連白底上都認不出的，一律請人看。"""
+    import numpy
+    found = []
+    for letter, left, top, right, bottom in run.get("signs", []):
+        spot = (max(0, math.floor(left)), max(0, math.floor(top)), min(pictures[0].width, math.ceil(right)), min(pictures[0].height, math.ceil(bottom)))
+        if spot[2] <= spot[0] or spot[3] <= spot[1] or letter in run.get("tofu", ""):
+            continue
+        seen, under, own = (numpy.asarray(view.crop(spot)).astype("int16") for view in pictures)
+        same = (own.min(axis=2) < 195) & (abs(seen - own).max(axis=2) <= 2 * SAME)      # 底和符號同色時，看顏色對不對
+        expected = (own.min(axis=2) < 255 - FAINT).sum()
+        if expected < 20 or ((abs(seen - under).max(axis=2) > FAINT) | same).sum() < SEEN * expected:
+            found.append(letter)
+    return found
+
+
+def _outside(box, picture):
+    return box[0] < -1 or box[1] < -1 or box[2] > picture.width + 1 or box[3] > picture.height + 1
+
+
+def _symbol(text):
+    return not any(unicodedata.category(letter)[0] in "LN" for letter in text)
+
+
+def _copies(runs):
+    """同一句字的每一份屬於哪一組：陰影、立體字的各份離得很近，串成同一組。"""
+    group = list(range(len(runs)))
+    for i, one in enumerate(runs):
+        for j in range(i):
+            if runs[j]["text"] == one["text"] and one.get("from") and runs[j].get("from") and math.dist(one["from"], runs[j]["from"]) < APART * one["size"]:
+                group = [group[i] if number == group[j] else number for number in group]
+    return group
+
+
+def hints(runs, pictures):
+    """問題 → 哪些字。只給人看，不影響過不過。"""
+    found = {}
+
+    def note(problem, name):
+        found.setdefault(problem, []).append(name)
+
+    group = _copies(runs)
+    if any("unmeasured" in run for run in runs):
+        note("疊字、缺字、表情符號與斜字沒量到，請多看一次原尺寸", "")
+    for number, run in enumerate(runs):
+        if run["pale"]:
+            continue
+        name = f"「{run['text'][:14]}」"
+        lost, blur = _look(run, pictures)
+        if lost:
+            note("有一部分被蓋到或切掉，是刪除線、圈選、底線就不用理", name + f"的「{lost[:10]}」")
+        if blur >= BLURRED:
+            note("看起來模糊，請看原尺寸與縮圖", name)
+        if run.get("ink") and not run.get("spun") and _outside(run["ink"], pictures[0]) and not _outside(run["box"], pictures[0]):      # textLength 撐開的字
+            note("好像超出畫布，請看邊緣", name)
+        if abs(run.get("lean", 0)) > 100:
+            note("倒過來了", name)
+        for letter in _missing_signs(run, pictures):
+            note("看不到或和底色太像，請目視這幾個表情符號", f"「{letter}」")
+    for number, one in enumerate(runs):
+        for other, area in one.get("over", []):
+            two = runs[other]
+            if one["pale"] or two["pale"] or area < STACKED * min(one["size"], two["size"]) ** 2 or other in one.get("told", []):
+                continue
+            if one["text"] == two["text"]:
+                if group[number] != group[other]:
+                    note("同一句字有兩份錯開疊在一起", f"「{one['text'][:14]}」")
+            elif _symbol(one["text"]) != _symbol(two["text"]):
+                note("壓在字上或墊在字下，是刻意的就不用理", f"「{(one if _symbol(one['text']) else two)['text'][:6]}」")
+            elif not _symbol(one["text"]):
+                note("疊在一起，是刻意的就不用理", f"「{one['text'][:10]}」和「{two['text'][:10]}」")
+    return found
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_INFOGRAPHIC_HINTS_PY_3F81BE2B18
 
 # visual-prompt-kit/scripts/infographic_plate.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/infographic_plate.py")"
@@ -5283,7 +5562,7 @@ SVG 在呼叫前已由 validate_svg 拒絕 DTD、ENTITY 與外部資源，這裡
 
 一次畫四份：full（成品）、plain（字藏起來）、reference（只有字、每段字一個顏色、拿掉所有塗色與遮罩）、量測結果。
 reference 說「這個字應該在哪些像素」，full 和 plain 在那些像素的對比說「它看不看得見」，所以被蓋住、裁掉、透明、模糊、
-和底色同色都是同一個檢查。擋下的只有確定錯的；規格沒列的字只提醒。
+和底色同色都是同一個檢查。擋下的只有確定錯的；規格沒列的字只提醒，拿不準的檢查在 infographic_hints.py，也只提醒。
 """
 import contextlib
 import io
@@ -5306,6 +5585,8 @@ from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import infographic_hints
+
 try:
     import fcntl
 except ImportError:         # Windows
@@ -5317,15 +5598,18 @@ CHROME_CANDIDATES = [
     "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
 ]
-CHROME_LIMIT = 180       # 秒
+CHROME_LIMIT = 90        # 秒；平常 1–5 秒，卡住就停掉再試一次
 CHROME_SLOTS = 2         # 這台電腦同時最多開幾個（跨程序一起算）；用環境變數 INFOGRAPHIC_CHROME_SLOTS 調整
 UNREADABLE = 3.0         # 低於這個對比，大字也讀不出來
 COMFORTABLE = 4.5        # 內文對比門檻
+DRAWN = 40               # 畫面上的顏色和 SVG 寫的差不到這麼多，才算照寫的畫出來
 BAD_SHARE = 1 / 3        # 一個字的邊緣有這麼多像素讀不出來，這個字就算壞了
 WEAK_SHARE = 0.10        # 一段字有這麼多像素不到 COMFORTABLE 就提醒
 CHANGED = 32             # 2x2 像素平均差到這個灰階就是內容不同；JPEG 品質 60 的雜訊最高 25，12px 的字改一個字最低 38
 TELLABLE = 12            # 比這更小的字，壓縮雜訊會蓋過改一個字的差異
 CHANGED_COLOUR = 24      # 8x8 平均後的色差；抓圖形換色
+SHIFTED_COLOUR = 8       # 原本單一顏色的地方差這麼多，而且有 SHIFTED_TILES 格以上，就提醒；那裡的壓縮雜訊不到 3
+SHIFTED_TILES = 12
 KEEP_FAILURES = 5        # 沒過的截圖只留最近幾份
 SVG_TAG = "infographic-svg-sha256"
 PAINT = {"fill", "fill-opacity", "opacity", "clip-path", "clip", "mask", "filter", "visibility", "display", "color",
@@ -5335,7 +5619,7 @@ MEASURE_PAGE = """<!doctype html><meta charset="utf-8"><style>body{margin:0}svg{
 const parsed = new DOMParser().parseFromString(__SVG__, "image/svg+xml");
 const svg = document.importNode(parsed.documentElement, true);
 document.body.appendChild(svg);
-const pen = document.createElement("canvas").getContext("2d"), runs = [];
+const pen = document.createElement("canvas").getContext("2d"), runs = [], nodes = [];
 const walker = document.createTreeWalker(svg, NodeFilter.SHOW_TEXT);
 while (walker.nextNode()) {
   const node = walker.currentNode, host = node.parentElement, holder = host.closest("text");
@@ -5372,7 +5656,10 @@ while (walker.nextNode()) {
     }
   }
   runs.push(run);
+  nodes.push(node);
 }
+__MORE__
+try { measureMore(runs, nodes); } catch (error) { runs.forEach(run => { run.unmeasured = String(error); }); }      // 壞了也不影響上面量好的，只是少幾項提醒
 document.body.textContent = "";
 const out = document.createElement("pre");
 out.id = "runs";
@@ -5383,11 +5670,29 @@ document.body.appendChild(out);
 _running, _lock, _stopping, _seats = set(), threading.Lock(), threading.Event(), {}
 
 
+def _browser(candidate):
+    if candidate.rstrip("/").endswith(".app") and (Path(candidate) / "Contents/MacOS").is_dir():
+        candidate = str(Path(candidate) / "Contents/MacOS" / Path(candidate).stem)
+    return shutil.which(candidate) or (candidate if candidate and Path(candidate).is_file() else None)
+
+
 def find_chrome():
-    for candidate in [os.environ.get("CHROME_PATH", ""), *CHROME_CANDIDATES]:
-        if candidate and (shutil.which(candidate) or Path(candidate).is_file()):
-            return shutil.which(candidate) or candidate
-    return None
+    """CHROME_PATH 優先（可以指到 Edge、Brave 等 Chromium 系瀏覽器，.app 也行）；沒設或指錯就找常見的安裝位置。"""
+    return next(filter(None, map(_browser, [os.environ.get("CHROME_PATH", ""), *CHROME_CANDIDATES])), None)
+
+
+def wrong_chrome_path():
+    """CHROME_PATH 指錯、改用別的瀏覽器時的提醒。"""
+    asked = os.environ.get("CHROME_PATH", "")
+    return f"CHROME_PATH 指的 {asked} 不存在，改用 {find_chrome()}" if asked and not _browser(asked) and find_chrome() else ""
+
+
+def without_chrome():
+    """找不到瀏覽器時照著做就能走完的說明。"""
+    asked = os.environ.get("CHROME_PATH", "")
+    return (f"CHROME_PATH 指的 {asked} 不存在" if asked else "找不到 Chrome／Chromium") + (
+        "。有 Edge、Brave 這類瀏覽器時，把 CHROME_PATH 指到它再重跑；都沒有時照 infographic.md〈沒有 Chrome 時〉"
+        "：先只用 --render-svg 產出 SVG，用別的工具匯出同尺寸 PNG，再用 --overlay、--artifact、--other-exporter 驗收")
 
 
 def _kill(process):
@@ -5399,10 +5704,17 @@ def _kill(process):
 
 
 def stop_chrome():
+    """停掉全部 Chrome。剛啟動就停時，它可能正在開子程序而漏掉，所以停到每一個都收乾淨為止（最多 10 秒）。"""
     _stopping.set()
-    with _lock:
-        for process in list(_running):
+    limit = time.monotonic() + 10
+    while time.monotonic() < limit:
+        with _lock:
+            left = list(_running)
+        if not left:
+            return
+        for process in left:
             _kill(process)
+        time.sleep(0.05)
 
 
 @contextlib.contextmanager
@@ -5431,11 +5743,20 @@ def _seat():
     raise ValueError("已中斷")
 
 
-def run_chrome(page, width, height, *extra):
-    """跑一次無頭 Chrome（自己的暫存設定檔，所有網址都解析失敗，所以不連網），回傳 stdout。"""
+def run_chrome(page, width, height, *extra, made=lambda text: True):
+    """跑無頭 Chrome，回傳 stdout。它偶爾會卡住，或結束得好好的卻沒產出東西（made 說沒有），再試一次。"""
+    for _ in range(2):
+        text, code = _launch(page, width, height, *extra)
+        if code is not None and made(text):
+            return text
+    raise ValueError("Chrome 試了兩次都沒有產出畫面（" + (f"{CHROME_LIMIT} 秒內沒轉完" if code is None else f"結束代碼 {code}") + "）；再跑一次，還是這樣就重開電腦")
+
+
+def _launch(page, width, height, *extra):
+    """自己的暫存設定檔，所有網址都解析失敗，所以不連網。回傳 (stdout, 結束代碼)，逾時的結束代碼是 None。"""
     chrome = find_chrome()
     if not chrome:
-        raise ValueError("找不到 Chrome／Chromium；設定 CHROME_PATH，或用其他瀏覽器開 SVG 匯出同尺寸 PNG 後用 --artifact 驗收")
+        raise ValueError(without_chrome())
     with _seat(), tempfile.TemporaryDirectory(prefix="infographic_chrome_", ignore_cleanup_errors=True) as profile:
         command = [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                    "--no-default-browser-check", "--disable-extensions", "--disable-background-networking",
@@ -5448,21 +5769,24 @@ def run_chrome(page, width, height, *extra):
                                        start_new_session=True)
             _running.add(process)
         try:
-            return process.communicate(timeout=CHROME_LIMIT)[0].decode("utf-8", "replace")
+            return process.communicate(timeout=CHROME_LIMIT)[0].decode("utf-8", "replace"), process.returncode
         except subprocess.TimeoutExpired:
-            raise ValueError(f"Chrome {CHROME_LIMIT // 60} 分鐘內沒轉完") from None
+            return "", None
         finally:
-            _kill(process)
-            process.communicate()
+            for _ in range(5):              # 漏掉的子程序會佔著輸出管線：限時等，沒結束就再停一次
+                _kill(process)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    process.communicate(timeout=1)
+                    break
+            else:
+                process.stdout.close()
             with _lock:
                 _running.discard(process)
 
 
 def screenshot(svg, output, width, height):
     from PIL import Image
-    run_chrome(svg, width, height, f"--screenshot={output}")
-    if not output.is_file():
-        raise ValueError("Chrome 沒有產生截圖")
+    run_chrome(svg, width, height, f"--screenshot={output}", made=lambda _: output.is_file())
     with Image.open(output) as image:
         if image.size != (width, height):
             raise ValueError(f"Chrome 截圖是 {image.size[0]}x{image.size[1]}，不是畫布 {width}x{height}")
@@ -5473,6 +5797,31 @@ def _local(element):
     return element.tag.split("}")[-1]
 
 
+def _rgb(value):
+    """不透明的顏色換成 [R, G, B]；透明、半透明或看不懂的寫法回傳 None。"""
+    from PIL import ImageColor
+    try:
+        colour = ImageColor.getrgb((value or "").strip())
+    except ValueError:
+        return None
+    return list(colour[:3]) if len(colour) == 3 or colour[3] == 255 else None
+
+
+def _mark_outlines(root):
+    """每個文字元素自己畫得出描邊時，記下 [字色, 描邊色, 寬度]。照 SVG 的繼承規則由外往內算，內層寫了 none 就是沒有。"""
+    names = {"fill": "#000000", "stroke": "none", "stroke-width": "1", "stroke-opacity": "1", "fill-opacity": "1"}
+    styles = {root: {name: root.get(name, value) for name, value in names.items()}}
+    for parent in root.iter():
+        for child in parent:
+            styles[child] = {name: child.get(name, value) for name, value in styles[parent].items()}
+    for element, style in styles.items():
+        fill, stroke = _rgb(style["fill"]), _rgb(style["stroke"])
+        wide = re.fullmatch(r"\s*(\d*\.?\d+)(px)?\s*", style["stroke-width"])
+        solid = all(re.fullmatch(r"\s*(1(\.0*)?|100%)\s*", style[name]) for name in ("stroke-opacity", "fill-opacity"))
+        if _local(element) in {"text", "tspan"} and fill and stroke and fill != stroke and wide and float(wide[1]) and solid:
+            element.set("data-outline", json.dumps([fill, stroke, float(wide[1])]))
+
+
 def _reference(raw, width, height):
     """只剩文字的 SVG：位置與字型照舊，拿掉塗色、遮罩與圖形，每段字給一個自己的顏色（紅色頻道留給筆畫濃淡）。"""
     root = ElementTree.fromstring(raw)
@@ -5480,6 +5829,7 @@ def _reference(raw, width, height):
     root.attrib.setdefault("width", str(width))
     root.attrib.setdefault("height", str(height))
     number = 0
+    _mark_outlines(root)
     for element in list(root.iter()):
         for child in element:
             if _local(child) not in {"svg", "g", "text", "tspan"}:      # 清空而不移除，後面接著的字才不會掉
@@ -5509,23 +5859,22 @@ def render_views(svg, folder, width, height):
     reference = _reference(raw, width, height)
     (folder / "reference.svg").write_bytes(reference)
     page = folder / "measure.html"
-    page.write_text(MEASURE_PAGE.replace("__SVG__", json.dumps(reference.decode("utf-8")).replace("</", "<\\/")), encoding="utf-8")
+    page.write_text(MEASURE_PAGE.replace("__MORE__", infographic_hints.MEASURE_MORE).replace("__SVG__", json.dumps(reference.decode("utf-8")).replace("</", "<\\/")), encoding="utf-8")
     try:
         with ThreadPoolExecutor(4) as pool:
             try:
                 full = pool.submit(screenshot, Path(svg), folder / "full.png", width, height)
                 plain = pool.submit(screenshot, folder / "plain.svg", folder / "plain.png", width, height)
                 words = pool.submit(screenshot, folder / "reference.svg", folder / "reference.png", width, height)
-                measured = pool.submit(run_chrome, page, width, height, "--dump-dom")
-                found = re.search(r'<pre id="runs">(.*?)</pre>', measured.result(), re.S)
+                runs = re.compile(r'<pre id="runs">(.*?)</pre>', re.S)
+                measured = pool.submit(run_chrome, page, width, height, "--dump-dom", made=runs.search)
+                found = runs.search(measured.result())
                 views = full.result(), plain.result(), words.result()
             except BaseException:           # 中斷或其中一份失敗：先停掉還在跑和排隊的，否則會等到它們自己結束
                 stop_chrome()
                 raise
     finally:
         _stopping.clear()
-    if not found:
-        raise ValueError("Chrome 量不到 SVG 裡的文字位置")
     text = found.group(1).replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").replace("&amp;", "&")
     return (*views, json.loads(text))
 
@@ -5616,21 +5965,97 @@ def _legibility(run, shown, bare_view, words):
 
 
 def audit(views, runs, spec, required, minimum, optional=()):
-    """(確定錯的, 要人看一眼的)。required 是規格要求出現的字串；optional 是可以有、不強制的。其他文字的問題只提醒。"""
+    """(確定錯的, 要人看一眼的)。required 是規格要求出現的字串；optional 是可以有、不強制的。
+
+    擋不擋只由 _judge 決定。拿不準的檢查都在 infographic_hints，擋的已經定案才跑，它回傳什麼、甚至自己出錯，都只會變成提醒。
+    新增檢查一律放那邊；只有不靠推測的事實（例如字型缺字）才放進 _judge，而且要先用一百份以上正常內容確認不會誤擋。"""
     from PIL import Image
-    width, height = spec["canvas"]["width"], spec["canvas"]["height"]
     pictures = []
     for view in views:
         with Image.open(view) as image:
             pictures.append(image.convert("RGB"))
+    errors, warnings = _judge(pictures, runs, spec, required, minimum, optional)
+    try:
+        warnings += [_names(names) + problem for problem, names in infographic_hints.hints(runs, pictures).items()]
+    except Exception as error:
+        warnings.append(f"有些提醒項目沒量完（{type(error).__name__}），請多看一次原尺寸：切字、疊字、模糊、表情符號")
+    return errors, warnings
+
+
+def _drawn(run, words, pad):
+    """(截圖範圍, 這段字的筆畫, 所有字的筆畫)；筆畫由參考圖的識別色認出來。"""
+    import numpy
+    area = _pixels(run["box"], *words.size, pad=pad)
+    if not area:
+        return None, None, None
+    ink = numpy.asarray(words.crop(area)).astype("int32")
+    cover = 255 - ink[..., 0]
+    _, green, blue = (int(n) for n in re.findall(r"\d+", run["colour"])[:3])
+    return area, (cover >= 153) & (abs(ink[..., 1] - (255 - cover + cover * green // 255)) <= 8) & (
+        abs(ink[..., 2] - (255 - cover + cover * blue // 255)) <= 8), cover > 0
+
+
+# 早上版會擋、現在不擋的只有下面兩種，條件都要成立；其他一律照擋。要再加，先在這裡列出完整條件並各寫測試。
+def _ink_inside(run, pictures):
+    """斜的字，外框的空角超出畫布，但每一筆都畫在裡面。
+
+    條件：用 transform 轉斜或拉斜（橫排、直排、逐字旋轉都不算）；算出來的墨色範圍在畫布裡；參考圖上真正畫出來的筆畫沒有碰到畫布邊緣，
+    而且和算出來的範圍差不到 0.3 個字。"""
+    import numpy
+    width, height = pictures[2].size if run.get("slanted") and run.get("ink") else (0, 0)
+    if not width or run["ink"][0] < 0 or run["ink"][1] < 0 or run["ink"][2] > width or run["ink"][3] > height:
+        return False
+    area, mine, _ = _drawn(run, pictures[2], 2)
+    rows, columns = numpy.nonzero(mine) if area else ((), ())
+    if not len(rows):
+        return False
+    real = [columns.min() + area[0], rows.min() + area[1], columns.max() + area[0] + 1, rows.max() + area[1] + 1]
+    return real[0] > 0 and real[1] > 0 and real[2] < width and real[3] < height and all(
+        abs(one - two) <= 0.3 * run["size"] + 2 for one, two in zip(real, run["ink"]))
+
+
+def _outline_carries(run, pictures):
+    """字和底的對比不足，但靠描邊讀得出來。
+
+    條件：這個元素自己畫得出描邊（顏色能換成 RGB、不透明、寬度大於 0、和字不同色）；畫面上的描邊和字真的是寫的那兩個顏色
+    （被蓋住、變淡就不是）；描邊和字，或描邊和它外側的底，至少一個對比達到 UNREADABLE。外框分好幾層畫時，同一句字疊在一起，
+    其中一份成立就算（沿用早上版「墊一份當陰影」的規則）。"""
+    import numpy
+    from PIL import Image, ImageFilter
+    if not run.get("outline"):
+        return False
+    fill, stroke, wide = json.loads(run["outline"])
+    half = wide * run["zoom"] / 2
+    area, mine, inked = _drawn(run, pictures[2], math.ceil(half) + 5)
+    if not area or not mine.any() or half < 1:
+        return False
+    seen = numpy.asarray(pictures[0].crop(area))
+
+    def grown(reach):
+        return numpy.asarray(Image.fromarray(mine.astype("uint8") * 255).filter(ImageFilter.MaxFilter(2 * reach + 1))) > 0
+
+    def colour(spot):
+        return numpy.median(seen[spot], axis=0) if spot.any() else numpy.full(3, 999)
+
+    beyond = colour(grown(math.ceil(half) + 3) & ~grown(math.ceil(half) + 1) & ~inked)
+    if max(abs(colour(mine) - fill).max(), abs(colour(grown(max(1, int(half * 0.7))) & ~inked) - stroke).max()) > DRAWN or beyond.max() > 255:
+        return False
+    edge, letter, ground = (float(_luminance(numpy.array([value], dtype="uint8"))[0]) + 0.05 for value in (stroke, fill, beyond))
+    return max(max(edge, other) / min(edge, other) for other in (letter, ground)) >= UNREADABLE
+
+
+def _judge(pictures, runs, spec, required, minimum, optional):
+    width, height = spec["canvas"]["width"], spec["canvas"]["height"]
     wanted = [bare(text) for text in [*required, *optional]]
     allowed = "\n".join(wanted)
     zones = {section["id"]: section["zone"] for section in spec["sections"]}
     found = {True: {}, False: {}}          # 是否擋下 → 問題 → 哪些字
 
-    def note(run, problem, block=True, letters=""):
+    def note(run, problem, block=True, letters="", always=False):
+        if run["pale"]:                     # 浮水印、墊底大字
+            return
         name = f"「{run['text'][:14]}」" + (f"的「{letters[:10]}」" if letters else "")
-        found[block and run["planned"]].setdefault(problem, []).append(name)
+        found[block and (run["planned"] or always)].setdefault(problem, []).append(name)
 
     for run in runs:
         run["planned"], run["measured"] = _planned(run, wanted, allowed), _legibility(run, *pictures)
@@ -5642,15 +6067,25 @@ def audit(views, runs, spec, required, minimum, optional=()):
     for run in runs:
         if run["bad"] and not any(bare(_core(run["text"])) in text or text in bare(run["whole"]) for text in lacking):
             run["planned"] = False
+        # 一半以上的字都淡、規格沒列，又不是規格某句話的一部分：當成浮水印，不提醒；同一句平鋪好幾份時，壓到深色字的那幾份也算
+        run["pale"] = not run["planned"] and bool(run["bad"]) and len(run["bad"]) * 2 >= len(run["measured"][0]) and not any(
+            bare(run["text"]) in text for text in lacking)
+    marks = {run["text"] for run in runs if run["pale"]}
+    for run in runs:
+        run["pale"] = run["pale"] or not run["planned"] and run["text"] in marks
     for run in runs:
         left, top, right, bottom = run["box"]
-        if left < -1 or top < -1 or right > width + 1 or bottom > height + 1:
+        if (left < -1 or top < -1 or right > width + 1 or bottom > height + 1) and not _ink_inside(run, pictures):
             note(run, "超出畫布，會被切掉")
-        if run["size"] < minimum - 0.5:
+        if run.get("tofu"):
+            note(run, "沒有字型可用，畫成方框或空白；換字或換 font_family", letters=run["tofu"])
+        if run["size"] < 1:                 # scale(0) 連寬度都量不到（fit 是空的），規格沒列的字也擋
+            note(run, "被縮到看不見（transform 的 scale 是 0 或接近 0）", always=run["fit"] is None)
+        elif run["size"] < minimum - 0.5:
             note(run, f"縮放後不到 {minimum}px，縮圖看不清")
         if run["flipped"]:
             note(run, "左右或上下顛倒")
-        if run["fit"] < 0.7:
+        if run["fit"] is not None and run["fit"] < 0.7:
             note(run, "被壓扁或字和字疊在一起")
         letters, weak = run["measured"]
         if not run["bad"] and weak >= WEAK_SHARE:
@@ -5659,24 +6094,30 @@ def audit(views, runs, spec, required, minimum, optional=()):
         if zone and not run["turned"] and (left < zone["x"] - 2 or right > zone["x"] + zone["width"] + 2):
             note(run, f"左右超出自己的區塊 {run['section']}", block=False)
     for run in runs:
-        clear_twin = any(other is not run and other["text"] == run["text"] and not other["bad"]      # 同一段字墊一份淡色當陰影
+        run["carried"] = [item for item in run["bad"] if item[2] >= 1.2] if run["bad"] and _outline_carries(run, pictures) else []      # 和底幾乎同色（看不到）的不算
+    for run in runs:
+        clear_twin = any(other is not run and other["text"] == run["text"] and len(other["bad"]) == len(other["carried"])      # 同一段字墊一份淡色當陰影
                          and _touch(other["box"], run["box"]) for other in runs)
         if run["bad"] and not clear_twin:
-            some = "" if run["faint"] else "".join(letter for letter, _, _ in run["bad"])
-            gone = all(middle < 1.2 for _, _, middle in run["bad"])
-            note(run, "看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）" if gone else
-                 f"對比不到 {UNREADABLE:g}:1，讀不出來；換文字色、換底圖或加底框", letters=some)
+            excused = run["carried"]
+            stopped = [item for item in run["bad"] if item not in excused]
+            if excused:
+                note(run, f"和底的對比不到 {UNREADABLE:g}:1，靠描邊才讀得出來，請看原尺寸與縮圖", block=False, letters="".join(item[0] for item in excused))
+            if stopped:
+                some = "" if run["faint"] and not excused else "".join(letter for letter, _, _ in stopped)
+                gone = all(middle < 1.2 for _, _, middle in stopped)
+                note(run, "看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）" if gone else
+                     f"對比不到 {UNREADABLE:g}:1，讀不出來；換文字色、換底圖或加底框", letters=some)
     for index, one in enumerate(runs):
-        for two in runs[index + 1:]:
-            if one["turned"] or two["turned"] or one["text"] == two["text"]:
-                continue
-            if any(run["faint"] and not run["planned"] for run in (one, two)):      # 淡淡的裝飾字墊在底下是常見設計
+        for other, two in enumerate(runs[index + 1:], index + 1):      # 兩段都是規格的字才在這裡擋，其他的疊字由 infographic_hints 提醒
+            if one["turned"] or two["turned"] or one["text"] == two["text"] or not (one["planned"] and two["planned"]):
                 continue
             a, b = one["box"], two["box"]
             across, down = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
             small = min(one["size"], two["size"])
             if across > 0.3 * small and down > 0.2 * small:
-                note(one, f"和「{two['text'][:14]}」疊在一起", block=two["planned"])
+                note(one, f"和「{two['text'][:14]}」疊在一起")
+                one.setdefault("told", []).append(other)
     errors, warnings = ([_names(names) + problem for problem, names in found[block].items()] for block in (True, False))
     if extra:
         warnings.append("SVG 有規格沒列的文字，請確認不是多出來的字或數字：" + "、".join(extra)[:120])
@@ -5705,16 +6146,22 @@ def compare_artifact(artifact, full, runs, digest):
     notes = [f"圖上有小於 {TELLABLE}px 的字，沒有來源雜湊時看不出改了一個字；用 --rasterize 產的 PNG 核對"] if tag is None and any(
         run["size"] < TELLABLE for run in runs) else []
     high, wide = got.shape[0] // 8 * 8, got.shape[1] // 8 * 8
-    clump = tiles = True
+    clump = tiles = shifted = True
     for want in wanted:                 # 和其中一份一樣就算一樣
         apart = got - numpy.asarray(want).astype("int16")
         if not apart.any():
             return [], []
         grey = apart @ numpy.array([0.299, 0.587, 0.114], dtype="float32")
         clump = clump & (numpy.abs(grey[:-1, :-1] + grey[1:, :-1] + grey[:-1, 1:] + grey[1:, 1:]) / 4 > CHANGED)
-        tiles = tiles & (numpy.abs(apart[:high, :wide].reshape(high // 8, 8, wide // 8, 8, 3).mean(axis=(1, 3))).max(axis=2) > CHANGED_COLOUR)
+        blocks = numpy.asarray(want)[:high, :wide].reshape(high // 8, 8, wide // 8, 8, 3)
+        flat = (blocks.max(axis=(1, 3)).astype("int16") - blocks.min(axis=(1, 3))).max(axis=2) <= 4
+        colour = numpy.abs(apart[:high, :wide].reshape(high // 8, 8, wide // 8, 8, 3).mean(axis=(1, 3))).max(axis=2)
+        tiles, shifted = tiles & (colour > CHANGED_COLOUR), shifted & flat & (colour > SHIFTED_COLOUR)
     spots = [(x, y) for y, x in numpy.argwhere(clump)] + [(x * 8 + 4, y * 8 + 4) for y, x in numpy.argwhere(tiles)]
     if not spots and (tag is None or tag == digest):
+        if shifted.sum() >= SHIFTED_TILES:
+            y, x = numpy.argwhere(shifted)[0] * 8
+            notes.append(f"有一塊顏色和 SVG 差一點（約從 x {x}、y {y} 起），請確認是不是改過顏色沒重轉")
         return [], notes
     spots = spots or [(x, y) for y, x in numpy.argwhere(apart.any(axis=2))]
     points = numpy.array(spots)
@@ -7811,11 +8258,12 @@ def check_glyphs(family, spec):
     gaps = font_gaps(family, "".join(required_texts(spec)))
     if gaps is None:
         return [f"沒有 fontconfig，沒查 {family} 缺不缺字；請看原尺寸有沒有方框或字形不一致"]
-    lacking, nowhere = gaps
+    lacking, nowhere, boxed = gaps
     if nowhere:
         raise ValueError(f"這台電腦沒有字型有這些字，會變成方框：{nowhere}")
-    lacking = "".join(ch for ch in lacking if ord(ch) < 0x1F000 and not 0x2600 <= ord(ch) <= 0x27BF)      # 表情符號本來就由系統的彩色字型畫
-    return [f"{family} 沒有這些字：{lacking[:30]}；瀏覽器會拿別的字型補，粗細字形可能不一致，建議換 font_family"] if lacking else []
+    lacking = "".join(ch for ch in lacking if ch not in boxed and unicodedata.category(ch) != "Me" and not (0x2600 <= ord(ch) <= 0x27BF or 0x2B1B <= ord(ch) <= 0x2B55 or 0x1F000 <= ord(ch) <= 0x1FBFF))      # 表情符號本來就由系統的彩色字型畫
+    return ([f"這台電腦大概沒有字型有這些字：{boxed}；轉圖時會實際量，畫成方框就會停下"] if boxed else []) + (
+        [f"{family} 沒有這些字：{lacking[:30]}；瀏覽器會拿別的字型補，粗細字形可能不一致，建議換 font_family"] if lacking else [])
 
 
 def check_embedded_plate(svg, spec, base):
@@ -7891,6 +8339,8 @@ def check_flags(args):
         raise ValueError("--compose-plate 和 --zone-plate 要一起用")
     if args.prompt_zone and not args.write_prompt:
         raise ValueError("--prompt-zone 要搭配 --write-prompt")
+    if args.rasterize and not render_audit.find_chrome():      # 先講清楚再停，不要等 SVG 產了又收掉
+        raise ValueError(render_audit.without_chrome())
     if args.render_svg and args.overlay:
         raise ValueError("--render-svg 和 --overlay 擇一")
     for output in (args.rasterize, args.render_svg, args.write_prompt, args.compose_plate):
@@ -7964,8 +8414,10 @@ def run_steps(args, yaml, warnings, made):
             read_text_on(args.plate, spec, warnings, plate=True)
     if svg and (args.rasterize or args.artifact):
         if not args.rasterize and not render_audit.find_chrome():
-            warnings.append("找不到 Chrome，沒有量實際畫面，也沒有核對成品和 SVG 是不是同一份")
+            warnings.append("找不到 Chrome，沒有量實際畫面，也沒有核對成品和 SVG 是不是同一份；請逐項看原尺寸：切字、疊字、看不清、缺字，"
+                            "每個數字和 SVG 對一次")
             return spec
+        warnings += filter(None, [render_audit.wrong_chrome_path()])
         digest = hashlib.sha256(svg.read_bytes()).hexdigest()
         with tempfile.TemporaryDirectory(prefix="infographic_raster_", ignore_cleanup_errors=True) as work:
             errors, seen, full, runs = look_at(svg, spec, Path(work))
@@ -9320,9 +9772,12 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_i
 cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_infographic_audit.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_INFOGRAPHIC_AUDIT_PY_D7B61DA77A'
 """Checks on what the picture really looks like, reminders about the spec, prompts, zone plates and the content
 fingerprint. The picture tests need Chrome and are skipped without it; no test draws an AI image or needs a network."""
+import ast
+import base64
 import contextlib
 import hashlib
 import importlib.util
+import inspect
 import io
 import json
 import re
@@ -9340,6 +9795,7 @@ from unittest import mock
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import infographic_advice as ADVICE  # noqa: E402
+import infographic_hints as HINTS  # noqa: E402
 import infographic_plate as PLATE  # noqa: E402
 import infographic_render_audit as AUDIT  # noqa: E402
 import validate_infographic as INFO  # noqa: E402
@@ -9519,17 +9975,23 @@ class ReminderTests(Base):
                 INFO.validate_spec(spec, self.base)
 
     def test_emoji_do_not_ask_for_another_font(self):
-        with mock.patch.object(INFO, "font_gaps", return_value=("🎯✨", "")):
+        with mock.patch.object(INFO, "font_gaps", return_value=("🎯✨🫨\u20e3", "", "")):
             self.assertEqual(INFO.check_glyphs("Some Font", self.spec), [])
-        with mock.patch.object(INFO, "font_gaps", return_value=("🎯課", "")):
-            self.assertIn("沒有這些字：課；", INFO.check_glyphs("Some Font", self.spec)[0])
+        with mock.patch.object(INFO, "font_gaps", return_value=("🎯課\U00020BB7", "", "")):           # a rare Han letter is not an emoji
+            self.assertIn("沒有這些字：課\U00020BB7；", INFO.check_glyphs("Some Font", self.spec)[0])
 
     def test_font_gaps(self):
         answers = {"--format=%{charset}\n": ["20-7e 5099"], "--format=%{family}\n": []}
         with mock.patch.object(ADVICE, "_listed", side_effect=lambda query, form: answers[form]):
-            self.assertEqual(ADVICE.font_gaps("Some Font", "備課 A"), ("課", "課"))
+            self.assertEqual(ADVICE.font_gaps("Some Font", "備課 A1\ufe0f\u20e3"), ("\u20e3課", "\u20e3課", ""))
             with mock.patch.object(INFO, "font_gaps", ADVICE.font_gaps), self.assertRaisesRegex(ValueError, "方框"):
                 INFO.check_glyphs("Some Font", self.spec)
+            answers["--format=%{family}\n"] = [".LastResort"]                  # macOS: this font has a box for every code
+            self.assertEqual(ADVICE.font_gaps("Some Font", "備課"), ("課", "", "課"))
+            with mock.patch.object(INFO, "font_gaps", ADVICE.font_gaps):
+                self.assertIn("轉圖時會實際量", INFO.check_glyphs("Some Font", self.spec)[0])
+            answers["--format=%{family}\n"] = [".LastResort", "Other Font"]
+            self.assertEqual(ADVICE.font_gaps("Some Font", "備課"), ("課", "", ""))
         with mock.patch.object(ADVICE, "_listed", return_value=None):
             self.assertIsNone(ADVICE.font_gaps("Some Font", "備課"))
 
@@ -9783,7 +10245,6 @@ class PromptAndPlateTests(Base):
         self.assertIn("紀錄格式不對", out)
 
     def test_every_embedded_picture_needs_a_record(self):
-        import base64
         plate, chart = self.record(self.picture("plate.png")), self.picture("chart.png", (300, 200), (10, 20, 200))
         svg = self.base / "own.svg"
         INFO.render_svg(self.spec, svg, plate)
@@ -9912,13 +10373,62 @@ class CleanUpTests(Base):
     def test_a_hung_chrome_is_stopped_with_its_children(self):
         with mock.patch.dict(os.environ, {"CHROME_PATH": str(self.fake_chrome("sleep 60 &\nwait\n"))}), mock.patch.object(AUDIT, "CHROME_LIMIT", 1):
             started = time.time()
-            with self.assertRaisesRegex(ValueError, "沒轉完"):
+            with self.assertRaisesRegex(ValueError, "試了兩次.*1 秒內沒轉完"):
                 AUDIT.run_chrome(self.base / "a.svg", 100, 100)
             self.assertLess(time.time() - started, 10)
 
     @unittest.skipUnless(hasattr(os, "killpg"), "POSIX only")
+    def test_a_child_missed_by_the_first_stop_is_stopped_again(self):
+        """A child started at the very moment of the stop survives it and keeps the output pipe open."""
+        kill, missed = AUDIT._kill, []
+
+        def first_misses(process):
+            if missed:
+                return kill(process)
+            missed.append(process.pid)
+            os.kill(process.pid, signal.SIGKILL)                                 # the leader only
+        with mock.patch.dict(os.environ, {"CHROME_PATH": str(self.fake_chrome("sleep 60 &\nwait\n"))}), mock.patch.object(AUDIT, "CHROME_LIMIT", 0.5), \
+                mock.patch.object(AUDIT, "_kill", first_misses):
+            started = time.time()
+            with self.assertRaises(ValueError):
+                AUDIT.run_chrome(self.base / "a.svg", 100, 100)
+        self.assertLess(time.time() - started, 10)
+        for _ in range(40):                                                      # the group is gone once the child has been collected
+            try:
+                os.killpg(missed[0], 0)
+            except (ProcessLookupError, PermissionError):
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("the child is still running")
+
+    def test_stopping_goes_on_until_every_chrome_is_gone(self):
+        stubborn, times = object(), []
+
+        def kill(process):
+            times.append(process)
+            if len(times) == 3:
+                AUDIT._running.discard(process)
+        AUDIT._running.add(stubborn)
+        self.addCleanup(AUDIT._running.discard, stubborn)
+        self.addCleanup(AUDIT._stopping.clear)
+        with mock.patch.object(AUDIT, "_kill", kill):
+            AUDIT.stop_chrome()
+        self.assertEqual(times, [stubborn] * 3)
+
+    @unittest.skipUnless(hasattr(os, "killpg"), "POSIX only")
+    def test_a_failed_picture_does_not_stop_the_next_one(self):
+        svg = self.base / "a.svg"
+        svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text>字</text></svg>', encoding="utf-8")
+        with mock.patch.dict(os.environ, {"CHROME_PATH": str(self.fake_chrome("exit 3\n"))}):
+            with self.assertRaisesRegex(ValueError, "結束代碼 3|已中斷"):
+                AUDIT.render_views(svg, self.base, 10, 10)
+        with mock.patch.dict(os.environ, {"CHROME_PATH": str(self.fake_chrome("echo fine\n"))}):
+            self.assertEqual(AUDIT.run_chrome(svg, 10, 10).strip(), "fine")
+
+    @unittest.skipUnless(hasattr(os, "killpg"), "POSIX only")
     def test_only_two_run_at_once_and_the_number_can_be_changed(self):
-        fake = self.fake_chrome(f'echo + >> "{self.base}/log"\nsleep 0.4\necho - >> "{self.base}/log"\n')
+        fake = self.fake_chrome(f'echo + >> "{self.base}/log"\nsleep 0.15\necho - >> "{self.base}/log"\n')
         for seats, most in (("", AUDIT.CHROME_SLOTS), ("1", 1), ("3", 3)):
             (self.base / "log").unlink(missing_ok=True)
             with mock.patch.dict(os.environ, {"CHROME_PATH": str(fake), "INFOGRAPHIC_CHROME_SLOTS": seats}), AUDIT.ThreadPoolExecutor(6) as pool:
@@ -9929,9 +10439,54 @@ class CleanUpTests(Base):
                 peak = max(peak, now)
             self.assertEqual((now, peak), (0, most), seats)
 
+    @unittest.skipUnless(hasattr(os, "killpg"), "POSIX only")
+    def test_chrome_ending_without_a_picture_gets_one_more_try(self):
+        fake = self.fake_chrome(f'echo x >> "{self.base}/tries"\ntest $(wc -l < "{self.base}/tries") -ge $NEEDED && cp "{self.base}/ready.png" "{self.base}/out.png"\nexit 7\n')
+        self.picture("ready.png")
+        for needed, works in (("1", True), ("2", True), ("3", False)):
+            for name in ("tries", "out.png"):
+                (self.base / name).unlink(missing_ok=True)
+            with self.subTest(needed), mock.patch.dict(os.environ, {"CHROME_PATH": str(fake), "NEEDED": needed}):
+                if works:
+                    AUDIT.screenshot(self.base / "a.svg", self.base / "out.png", 1200, 900)
+                else:
+                    with self.assertRaisesRegex(ValueError, "試了兩次.*結束代碼 7"):
+                        AUDIT.screenshot(self.base / "a.svg", self.base / "out.png", 1200, 900)
+                self.assertEqual(len((self.base / "tries").read_text().split()), min(int(needed), 2))
+
     def test_chrome_is_started_without_a_network(self):
         with mock.patch.dict(os.environ, {"CHROME_PATH": str(self.fake_chrome('echo "$@"\n'))}):
             self.assertIn("--host-resolver-rules=MAP * ~NOTFOUND", AUDIT.run_chrome(self.base / "a.svg", 100, 100))
+
+    def test_a_chosen_browser_comes_first_and_a_wrong_path_is_mentioned(self):
+        chosen, usual = self.fake_chrome(""), self.base / "usual"
+        app = self.base / "Some Browser.app" / "Contents" / "MacOS"
+        app.mkdir(parents=True)
+        for path in (app / "Some Browser", usual):
+            path.write_text("#!/bin/sh\n", encoding="utf-8")
+            path.chmod(0o755)
+        with mock.patch.object(AUDIT, "CHROME_CANDIDATES", ["/nowhere/either", str(usual)]):
+            for value, expected in (("", usual), (str(chosen), chosen), (str(self.base / "Some Browser.app"), app / "Some Browser"), ("/nowhere/chrome", usual)):
+                with self.subTest(value), mock.patch.dict(os.environ, {"CHROME_PATH": value}):
+                    self.assertEqual(AUDIT.find_chrome(), str(expected))
+                    self.assertEqual("/nowhere/chrome 不存在，改用" in AUDIT.wrong_chrome_path(), value == "/nowhere/chrome")
+
+    def test_without_chrome_the_message_leads_to_a_finished_picture(self):
+        """The three steps in the message, with a stand-in for the other tool that exports the PNG."""
+        svg, png = self.base / "final.svg", self.picture("final.png", stripes=(0, 0, 0))
+        with mock.patch.dict(os.environ, {"CHROME_PATH": "/nowhere/chrome"}), mock.patch.object(AUDIT, "CHROME_CANDIDATES", []):
+            with mock.patch.object(INFO, "render_svg", side_effect=AssertionError("nothing may be made first")):
+                code, out = self.cli("--render-svg", svg, "--rasterize", self.base / "x.png")
+            self.assertEqual(code, 1)
+            for words in ("/nowhere/chrome", "Edge", "--render-svg", "--other-exporter", "沒有 Chrome 時"):
+                self.assertIn(words, out)
+            self.assertFalse(svg.exists())
+            self.assertEqual(self.cli("--render-svg", svg)[0], 0)
+            code, out = self.cli("--overlay", svg, "--artifact", png, "--other-exporter")
+            self.assertEqual(code, 0)
+            self.assertIn("請逐項看原尺寸", out)
+        reference = (SCRIPTS.parent / "references" / "placements" / "infographic.md").read_text(encoding="utf-8")
+        self.assertIn("## 沒有 Chrome 時", reference)
 
     def test_only_the_latest_rejected_pictures_are_kept(self):
         for _ in range(AUDIT.KEEP_FAILURES + 3):
@@ -9951,6 +10506,242 @@ class CleanUpTests(Base):
             code, out = self.cli("--render-svg", self.base / "a.svg", approvals=False)
         self.assertEqual(code, 1)
         self.assertIn("FAIL: 處理不了這個輸入（RuntimeError）", out)
+
+
+class RuleTests(unittest.TestCase):
+    """What may stop a picture is a closed list. Everything that is a guess lives in infographic_hints and can only remind."""
+
+    # what stopped a picture before the guesses were added (2026-12-28 morning)
+    BLOCKED_BEFORE = {"超出畫布，會被切掉", "縮放後不到 {}px，縮圖看不清", "左右或上下顛倒", "被壓扁或字和字疊在一起", "和「{}」疊在一起",
+                      "看不到（藏起來、透明、被蓋住、被裁掉或和底色幾乎同色）", "對比不到 {}:1，讀不出來；換文字色、換底圖或加底框"}
+    # facts read from the drawn picture; scale(0) used to stop with a type error
+    FACTS = {"沒有字型可用，畫成方框或空白；換字或換 font_family", "被縮到看不見（transform 的 scale 是 0 或接近 0）"}
+
+    def test_nothing_new_stops_a_picture(self):
+        def words(node):
+            if isinstance(node, ast.IfExp):
+                return words(node.body) | words(node.orelse)
+            parts = node.values if isinstance(node, ast.JoinedStr) else [node]
+            return {"".join(part.value if isinstance(part, ast.Constant) else "{}" for part in parts)}
+        found = set()
+        for call in ast.walk(ast.parse(inspect.getsource(AUDIT._judge))):
+            if isinstance(call, ast.Call) and getattr(call.func, "id", "") == "note" and "block" not in {word.arg for word in call.keywords}:
+                found |= words(call.args[1])
+        self.assertLessEqual(found, self.BLOCKED_BEFORE | self.FACTS)                # a subset: rules may be relaxed, not added
+        self.assertGreater(len(found), 6)                                       # and the search above really found them
+
+    def judged(self, *changes, share=0.0, weak=0.0, turned=False, stops=True, listed=9, middle=2.0):
+        """What _judge stops (or mentions) for texts of the spec with these measures; 1000x1000, smallest size 24."""
+        runs = [{"text": f"第{n}句話", "whole": f"第{n}句話", "box": [100, 100 + n * 100, 300, 140 + n * 100], "cells": [], "colour": "rgb(0, 0, 0)", "turned": turned,
+                 "flipped": False, "fit": 1, "size": 40, "section": "", **change} for n, change in enumerate(changes)]
+        with mock.patch.object(AUDIT, "_legibility", return_value=([("字", share, middle)], weak)):
+            found = AUDIT._judge([], runs, {"canvas": {"width": 1000, "height": 1000}, "sections": []}, [run["text"] for run in runs[:listed]], 24, [])
+        return [line.split("」")[-1] for line in found[0 if stops else 1]]
+
+    def test_the_limits_have_not_become_stricter(self):
+        """Just inside and just outside of every limit as it was before the guesses were added."""
+        self.assertEqual((AUDIT.UNREADABLE, AUDIT.BAD_SHARE), (3.0, 1 / 3))
+        for inside, outside, words in (({"fit": 0.7}, {"fit": 0.69}, "被壓扁"), ({"size": 23.5}, {"size": 23.4}, "縮放後不到"), ({"box": [-1, 0, 1001, 1001]}, {"box": [-1.1, 0, 90, 40]}, "超出畫布"),
+                                       ({"box": [0, 0, 1001, 40]}, {"box": [0, 0, 1001.1, 40]}, "超出畫布"), ({}, {"flipped": True}, "顛倒"), ({}, {"tofu": "字"}, "沒有字型可用")):
+            with self.subTest(outside):
+                self.assertEqual(self.judged(inside), [])
+                self.assertEqual(len(self.judged(outside)), 1)
+                self.assertIn(words, self.judged(outside)[0])
+        self.assertEqual(self.judged({}, share=0.33), [])
+        self.assertIn("對比不到", self.judged({}, share=0.34)[0])
+        self.assertEqual((self.judged({}, weak=0.09, stops=False), self.judged({}, weak=0.11)), ([], []))
+        self.assertIn("4.5:1", self.judged({}, weak=0.11, stops=False)[0])
+        near = {"box": [100, 100, 300, 140]}                                       # both limits at once: 12 across and 8 down for 40px
+        self.assertEqual(self.judged(near, {"box": [288, 100, 400, 140]}), [])
+        self.assertEqual(self.judged(near, {"box": [100, 132, 300, 172]}), [])
+        self.assertEqual(self.judged(near, {"box": [287, 131, 400, 171]}), ["疊在一起"])
+        self.assertEqual(self.judged(near, {"box": [100, 100, 300, 140]}, turned=True), [])
+        self.assertEqual(self.judged({"box": [-9, 0, 90, 40], "ink": [5, 5, 80, 35]}), ["超出畫布，會被切掉"])      # only slanted words are measured by their ink
+        shrunk = {"fit": None, "size": 0, "box": [5, 5, 5, 5]}
+        self.assertEqual(self.judged(shrunk), ["被縮到看不見（transform 的 scale 是 0 或接近 0）"])
+        self.assertEqual(self.judged({}, {**shrunk, "text": "規格外", "whole": "規格外"}, listed=1), ["被縮到看不見（transform 的 scale 是 0 或接近 0）"])
+
+    def test_the_ink_of_slanted_words_has_to_be_where_it_was_measured(self):
+        from PIL import Image
+        def inside(drawn, **change):
+            words = Image.new("RGB", (200, 100), (255, 255, 255))
+            words.paste((0, 0, 0), drawn)
+            return AUDIT._ink_inside({"slanted": True, "ink": [20, 20, 80, 60], "box": [-9, -9, 120, 90], "size": 40, "colour": "rgb(0, 0, 0)", **change}, [None, None, words])
+        self.assertTrue(inside((20, 20, 80, 60)))
+        self.assertTrue(inside((28, 26, 74, 58)))                               # empty corners
+        self.assertFalse(inside((20, 40, 80, 80)))                              # drawn half a letter lower
+        self.assertTrue(inside((2, 20, 80, 60), ink=[3, 20, 80, 60]))
+        self.assertFalse(inside((0, 20, 80, 60), ink=[3, 20, 80, 60]))          # at the very edge: some of it may be missing
+        self.assertFalse(inside((1, 20, 80, 60), ink=[-1, 20, 80, 60]))
+        for change in ({"slanted": False}, {"slanted": None}, {"ink": None}):
+            self.assertFalse(inside((20, 20, 80, 60), **change), change)
+
+    def test_one_readable_layer_is_enough_and_none_is_not(self):
+        """Outlines drawn as several copies of the same words, one on top of the other."""
+        layers = [{"text": "外框", "whole": "外框", "box": [100, 100, 300, 140]}] * 2
+        for carries, stops in (([False, False], 1), ([False, True], 0), ([True, False], 0)):
+            with self.subTest(carries), mock.patch.object(AUDIT, "_outline_carries", side_effect=carries):
+                self.assertEqual(len(self.judged(*layers, share=1.0)), stops)
+        with mock.patch.object(AUDIT, "_outline_carries", return_value=True):               # as good as the colour of the ground: an outline is no excuse
+            self.assertEqual((len(self.judged(layers[0], share=1.0, middle=1.2)), len(self.judged(layers[0], share=1.0, middle=1.19))), (0, 1))
+        with mock.patch.object(AUDIT, "_outline_carries", side_effect=[False, True]):       # the other copy lies somewhere else
+            self.assertEqual(len(self.judged(layers[0], {**layers[1], "box": [100, 400, 300, 440]}, share=1.0)), 1)
+
+    def test_a_watermark_is_not_mentioned(self):
+        """Pale words the spec does not list are a watermark, and so are its copies that lie on dark text; pale words of the spec are not."""
+        pale, half, clear = [("字", 1.0, 1.1)] * 4, [("字", 1.0, 1.1)] + [("字", 0.0, 9.0)] * 3, [("字", 0.0, 9.0)] * 4
+        def seen(*texts):
+            runs = [{"text": text, "whole": text, "box": [-90, 0, 300, 40], "cells": [], "colour": "rgb(0, 0, 0)", "turned": True, "flipped": False, "fit": 1, "size": 40, "section": ""}
+                    for text, _ in texts]
+            with mock.patch.object(AUDIT, "_legibility", side_effect=[(letters, 0.0) for _, letters in texts]):
+                errors, warnings = AUDIT._judge([], runs, {"canvas": {"width": 1000, "height": 1000}, "sections": []}, ["規格的句子"], 24, [])
+            return len(errors), len([line for line in warnings if "規格沒列" not in line])
+        self.assertEqual(seen(("內部使用", pale), ("內部使用", half)), (0, 0))
+        self.assertEqual(seen(("內部使用", half)), (0, 2))                      # off the canvas, and one letter is hard to read
+        self.assertEqual(seen(("內部使用", clear)), (0, 1))
+        self.assertEqual(seen(("規格的句子", pale)), (2, 0))
+        self.assertEqual(seen(*((letter, pale) for letter in "規格的句子")), (0, 2))      # one element per letter: still the sentence of the spec
+
+    def test_a_reminder_can_never_stop_a_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            from PIL import Image
+            views = []
+            for name in ("full", "plain", "words"):
+                views.append(Path(folder) / f"{name}.png")
+                Image.new("RGB", (60, 60), (255, 255, 255)).save(views[-1])
+            spec, broken = {"canvas": {"width": 60, "height": 60}, "sections": []}, {"text": "壞掉的字", "whole": "壞掉的字", "box": [0, 0, 90, 20], "cells": [], "colour": "rgb(0, 0, 0)",
+                                                                                "turned": False, "flipped": True, "fit": 1, "size": 40, "section": ""}
+            wanted = ["「壞掉的字」超出畫布，會被切掉", "「壞掉的字」左右或上下顛倒"]
+            for answer, words in (({"return_value": {}}, None), ({"return_value": {"亂說的問題": ["「字」"]}}, "「字」亂說的問題"), ({"side_effect": KeyError("x")}, "提醒項目沒量完")):
+                with self.subTest(answer), mock.patch.object(HINTS, "hints", **answer):
+                    errors, warnings = AUDIT.audit(views, [dict(broken)], spec, ["壞掉的字"], 24)
+                    self.assertEqual(errors, wanted)
+                    self.assertEqual(any(words in line for line in warnings), True) if words else self.assertEqual(warnings, [])
+
+
+class HintTests(unittest.TestCase):
+    """The reminders on drawn pixels, without Chrome: strokes in a 160x160 picture stand for one letter."""
+
+    RING = [(30, 30, 129, 41), (30, 118, 129, 129), (30, 30, 41, 129), (118, 30, 129, 129)]
+
+    def look(self, strokes, over=(), size=100, blur=0, scale=1, ink=(31, 31, 31)):
+        from PIL import Image, ImageDraw, ImageFilter
+        words, shown, plain = (Image.new("RGB", (160 * scale, 160 * scale), (255, 255, 255)) for _ in range(3))
+        for picture, colour in ((words, (0, 0, 0)), (shown, ink)):
+            for box in strokes:
+                ImageDraw.Draw(picture).rectangle([edge * scale for edge in box], fill=colour)
+        shown = shown.filter(ImageFilter.GaussianBlur(blur)) if blur else shown
+        for box, colour in over:
+            for picture in (shown, plain):
+                ImageDraw.Draw(picture).rectangle([edge * scale for edge in box], fill=colour)
+        area = [30 * scale, 30 * scale, 130 * scale, 130 * scale]
+        run = {"text": "口", "size": size * scale, "box": area, "colour": "rgb(0, 0, 0)", "turned": False, "bad": [], "cells": [["口", *area]]}
+        return HINTS._look(run, (shown, plain, words))
+
+    def test_a_letter_that_lost_a_piece_is_named(self):
+        white, red = (255, 255, 255), (220, 38, 38)
+        self.assertEqual(self.look(self.RING)[0], "")
+        for size in (1, 4):                                                                 # big letters are measured on fewer pixels
+            self.assertEqual(self.look(self.RING, over=[((0, 118, 159, 159), white)], scale=size)[0], "口")
+            self.assertEqual(self.look(self.RING, over=[((0, 124, 159, 131), red)], scale=size)[0], "口")
+        self.assertEqual(self.look(self.RING, over=[((0, 78, 159, 80), red)])[0], "")       # twelve edge pixels of some seven hundred
+        self.assertEqual(self.look(self.RING, over=[((0, 118, 159, 159), (31, 31, 31))])[0], "")      # the ground has the colour of the letter
+        self.assertEqual(self.look([(60, 78, 71, 80)], over=[((69, 0, 159, 159), white)], size=24)[0], "")      # five pixels are not a piece
+
+    def test_blur_is_measured_at_the_edges_of_the_strokes(self):
+        for scale in (1, 6):                                                                # crisp, also when most of the letter is solid
+            self.assertLess(self.look([(30, 30, 129, 129)], scale=scale)[1], HINTS.BLURRED / 2)
+            self.assertGreater(self.look(self.RING, blur=12 * scale, scale=scale)[1], HINTS.BLURRED)
+        self.assertLess(self.look(self.RING, blur=2)[1], HINTS.BLURRED)
+
+    def test_an_emoji_that_cannot_be_seen_is_named(self):
+        from PIL import Image
+        def look(sign, ground, cover=None, opacity=1.0):
+            def draw(back, with_sign):
+                picture = Image.new("RGB", (60, 60), back)
+                if with_sign:
+                    picture.paste(Image.blend(Image.new("RGB", (40, 40), back), Image.new("RGB", (40, 40), sign), opacity), (10, 10))
+                if cover and back == ground:
+                    picture.paste(cover[1], cover[0])
+                return picture
+            run = {"signs": [["☁️", 5, 5, 55, 55]]}
+            return HINTS._missing_signs(run, (draw(ground, True), draw(ground, False), Image.blend(Image.new("RGB", (60, 60), (255, 255, 255)), draw((255, 255, 255), True), 1)))
+        pale, white, blue = (235, 238, 245), (250, 250, 252), (56, 189, 248)
+        self.assertEqual(look(pale, blue), [])
+        self.assertEqual(look(pale, blue, cover=((0, 0, 60, 60), blue)), ["☁️"])
+        self.assertEqual(look(pale, (255, 255, 255)), [])
+        self.assertEqual(look(white, blue), ["☁️"])                                          # not seen on white paper either: only a person can tell
+        self.assertEqual(look(blue, blue), [])                                              # a blue drop on a blue card
+        self.assertEqual(look(blue, (255, 255, 255), opacity=0.03), ["☁️"])
+        self.assertEqual(look(blue, (254, 254, 254), cover=((0, 30, 60, 60), (254, 254, 254))), ["☁️"])      # the lower half
+
+    def test_which_overlaps_are_worth_a_look(self):
+        def found(first, second, area, apart=100, **more):
+            runs = [{"text": text, "size": 40, "pale": False, "bad": [], "cells": [], "box": [0, 0, 0, 0], "colour": "rgb(0, 0, 0)", "turned": False, "from": [n * apart, 0], "over": []}
+                    for n, text in enumerate((first, second))]
+            runs[0].update(over=[[1, area]], **more)
+            from PIL import Image
+            return HINTS.hints(runs, [Image.new("RGB", (9, 9))] * 3)
+        self.assertEqual(found("早睡", "早起", 0.02 * 1600), {})                              # two strokes that touch
+        self.assertEqual(found("早睡", "早起", 0.1 * 1600), {"疊在一起，是刻意的就不用理": ["「早睡」和「早起」"]})
+        self.assertEqual(found("早睡", "早起", 0.1 * 1600, told=[1]), {})                      # already stopped for it
+        self.assertEqual(found("早睡", "早起", 0.1 * 1600, pale=True), {})
+        for pair in (("早睡", "✕"), ("✕", "早睡")):
+            self.assertEqual(found(*pair, 0.1 * 1600), {"壓在字上或墊在字下，是刻意的就不用理": ["「✕」"]})
+        self.assertEqual(found("□", "✓", 0.1 * 1600), {})
+        self.assertEqual(found("早睡", "早睡", 0.1 * 1600, apart=4), {})                       # a shadow
+        self.assertEqual(found("早睡", "早睡", 0.1 * 1600, apart=30), {"同一句字有兩份錯開疊在一起": ["「早睡」"]})
+
+    def test_stretched_words_over_the_edge_are_mentioned(self):
+        from PIL import Image
+        run = {"text": "拉寬", "size": 40, "pale": False, "bad": [], "cells": [], "box": [10, 10, 80, 50], "colour": "rgb(0, 0, 0)", "turned": False, "ink": [10, 10, 140, 50]}
+        blank = [Image.new("RGB", (100, 100))] * 3
+        self.assertEqual(list(HINTS.hints([run], blank)), ["好像超出畫布，請看邊緣"])
+        self.assertEqual(HINTS.hints([{**run, "ink": [10, 10, 90, 50]}], blank), {})
+        self.assertEqual(HINTS.hints([{**run, "spun": True}], blank), {})                    # the place of letters turned one by one is not certain
+        self.assertEqual(HINTS.hints([{**run, "box": [10, 10, 140, 50]}], blank), {})          # stopped for it already
+
+    def test_a_failed_measurement_is_admitted(self):
+        self.assertIn("沒量到", " ".join(HINTS.hints([{"text": "字", "pale": True, "size": 40, "unmeasured": "TypeError"}], [])))
+
+    def test_a_long_shadow_is_one_text(self):
+        runs = [{"text": "長影", "size": 40, "from": [n * 5, n * 5]} for n in range(12)] + [{"text": "別的", "size": 40, "from": [0, 0]}]
+        group = HINTS._copies(runs)
+        self.assertEqual(len(set(group[:12])), 1)
+        self.assertNotEqual(group[12], group[0])
+
+
+class CompareTests(unittest.TestCase):
+    def test_a_colour_change_and_a_tiny_mark_are_both_changes(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = Path(folder) / "a.png", Path(folder) / "b.png"
+            for change in (((60, 60, 60), (40, 40, 80, 80)), ((0, 0, 0), (120, 120, 122, 122))):         # same brightness as the red; two pixels wide
+                picture = Image.new("RGB", (160, 160), (255, 255, 255))
+                picture.paste((200, 0, 0), (40, 40, 80, 80))
+                picture.save(first)
+                picture.paste(*change)
+                picture.save(second)
+                self.assertTrue(AUDIT.compare_artifact(second, first, [], "x")[0], change)
+
+    def test_a_slightly_different_colour_and_an_extra_shape_are_mentioned(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = Path(folder) / "a.png", Path(folder) / "b.jpg"
+            picture = Image.new("RGB", (160, 160), (255, 255, 255))
+            picture.paste((29, 78, 216), (40, 40, 120, 80))
+            picture.save(first)
+            picture.save(second, quality=60)
+            self.assertEqual(AUDIT.compare_artifact(second, first, [], "x"), ([], []))
+            picture.paste((37, 99, 235), (40, 40, 120, 80))
+            picture.save(second, quality=60)
+            problems, notes = AUDIT.compare_artifact(second, first, [], "x")
+            self.assertEqual((problems, len(notes)), ([], 1))
+            self.assertRegex(notes[0], "顏色和 SVG 差一點（約從 x 4[08]、y 4[08] 起）")
+            picture.paste((0, 0, 0), (20, 120, 60, 150))                        # outside every text
+            picture.save(second, quality=60)
+            text = {"text": "藍色那條", "size": 40, "box": [40, 40, 120, 80]}
+            self.assertRegex(AUDIT.compare_artifact(second, first, [text], "x")[0][0], "圖形或多出來的內容（約在 x (19|20)、y (119|120)）")
 
 
 class ArtifactFileTests(Base):
@@ -9991,15 +10782,20 @@ class ArtifactFileTests(Base):
 
 @unittest.skipUnless(CHROME, "needs Chrome and a Chinese font")
 class PictureTests(Base):
-    """One real render per case: a wrong picture must be blocked, a normal design must pass."""
+    """What Chrome really draws. One picture carries many cases, each in its own cell with its own words, and every case is
+    looked up by those words in the messages, so a case that goes unnoticed fails on its own."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(AUDIT, "_names", lambda names: "、".join(dict.fromkeys(names)))      # name every case, not the first four
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def own(self, change=lambda text: text, name="own.svg"):
         svg = self.base / name
         svg.unlink(missing_ok=True)
         INFO.render_svg(self.spec, svg)
-        text = svg.read_text(encoding="utf-8")
-        changed = change(text)
-        svg.write_text(changed, encoding="utf-8")
+        svg.write_text(change(svg.read_text(encoding="utf-8")), encoding="utf-8")
         return svg
 
     def raster(self, *arguments):
@@ -10008,104 +10804,364 @@ class PictureTests(Base):
         self.assertEqual(png.exists(), code == 0)                               # a rejected picture is not delivered
         return code, out, png
 
-    def test_good_picture_passes_and_is_checked_again(self):
+    def board(self, cells, before="", after=""):
+        """Spec and own SVG with one 360x130 cell per case; a cell is words, or (words, svg made from x, y and the words)."""
+        columns, wide, high = 3, 360, 130
+        rows = -(-len(cells) // columns)
+        size = {"width": 1200, "height": 100 + rows * high}
+        sections, body = [], ""
+        for number, (words, draw) in enumerate(cells):
+            x, y = 60 + number % columns * wide, 60 + number // columns * high
+            sections.append({"id": f"c{number}", "relation": "focus", "layout": "text", "text": words, "zone": zone(x, y, wide - 20, high - 10)})
+            body += draw.format(x=x, y=y + 60, words=words, top=y + 25, id=f"c{number}")
+        self.spec.update(canvas=size, sections=sections, datasets=[], sources=[], alt_text="一張圖放很多個檢查用的小格子，每格一個例子")
+        self.spec.pop("source_note", None)
+        svg = self.base / "board.svg"
+        svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size["width"]} {size["height"]}" font-family="\'{FONT}\'" fill="#1F1F1F">'
+                       f'<rect width="100%" height="100%" fill="#FFFFFF" />{before}{body}{after}</svg>', encoding="utf-8")
+        return svg
+
+    TEXT = '<text x="{x}" y="{y}" font-size="40" font-weight="700"{more}>{{words}}</text>'
+
+    @classmethod
+    def text(cls, more="", x="{x}", y="{y}"):
+        return cls.TEXT.format(more=" " + more if more else "", x=x, y=y)
+
+    def check_board(self, cases, extra=()):
+        """Draw every case on one picture; returns (exit code, output, svg)."""
+        noise = io.BytesIO()
+        from PIL import Image
+        Image.effect_noise((300, 60), 90).convert("RGB").save(noise, "PNG")
+        photo = "data:image/png;base64," + base64.b64encode(noise.getvalue()).decode()
+        svg = self.board([*extra, *((words, draw.replace("{photo}", photo)) for group in cases.values() for words, draw in group)])
+        return (*self.raster("--overlay", svg)[:2], svg)
+
+    def every_case_is_named(self, cases, shown, found):
+        for problem, group in cases.items():
+            for words, _ in group:
+                with self.subTest(f"{problem}：{words}"):
+                    self.assertTrue(any(problem in what and shown.get(words, words) in names for names, what in found), found)
+
+    def test_every_kind_of_wrong_text_is_blocked(self):
+        text, group = self.text, lambda extra: f"<g {extra}>" + self.text() + "</g>"
+        cases = {      # problem -> cases that must be stopped with it; the same cases were stopped before the reminders were added
+            "看不到": [("藏起來了", group('display="none"')), ("全部透明", group('opacity="0"')), ("幾乎同色", text('fill="#FDFDFD"')),
+                    ("裁到剩一", '<defs><clipPath id="{id}a"><rect x="{x}" y="0" width="1" height="9000" /></clipPath></defs>' + group('clip-path="url(#{id}a)"')),
+                    ("右半裁掉", '<defs><clipPath id="{id}b"><rect x="{x}" y="0" width="80" height="9000" /></clipPath></defs>' + group('clip-path="url(#{id}b)"')),
+                    ("形狀裁掉", text('clip-path="inset(0 50% 0 0)"')),
+                    ("內層裁掉", '<svg x="{x}" y="{top}" width="80" height="60"><text x="0" y="35" font-size="40" font-weight="700">{words}</text></svg>'),
+                    ("拆字藏著", '<text x="{x}" y="{y}" font-size="40"><tspan>拆</tspan><tspan>字</tspan><tspan visibility="hidden">藏</tspan><tspan>著</tspan></text>'),
+                    ("立著蓋住", '<text transform="translate({x} {y}) rotate(-90)" x="-55" y="40" font-size="28">{words}</text>'
+                     '<rect x="{x}" y="{y}" width="44" height="28" transform="translate(6 -29)" fill="#FFFFFF" />')],
+            "對比不到 3:1": [("透明顏色", text('fill="rgba(31,31,31,0.15)"')), ("八碼顏色", text('fill="#1F1F1F26"')), ("新式顏色", text('fill="oklch(0.88 0 0)"')),
+                     ("蓋一層紗", text() + '<rect x="{x}" y="{top}" width="300" height="60" fill="#FFFFFF" fill-opacity="0.8" />'),
+                     ("遮罩變淡", '<defs><mask id="{id}m"><rect width="9000" height="9000" fill="#333333" /></mask></defs>' + group('mask="url(#{id}m)"')),
+                     ("糊到散開", group('filter="blur(16px)"')),
+                     ("深塊 92 分", '<rect x="{x}" y="{top}" width="150" height="50" fill="#333333" />' + text())],
+            "超出畫布": [("跑出右邊", group('transform="translate(1150 0)"')), ("斜著跑出", '<text transform="translate({x} {y}) rotate(-20)" x="1150" y="400" font-size="40">{words}</text>')],
+            "縮放後不到": [("縮得太小", '<g transform="translate({x} {y}) scale(0.4)"><text font-size="40">{words}</text></g>')],
+            "scale 是 0": [("縮到不見", '<g transform="translate({x} {y}) scale(0)"><text font-size="40">{words}</text></g>')],
+            "顛倒": [("左右相反", '<g transform="translate({x} {y}) translate(200 0) scale(-1 1)"><text font-size="40">{words}</text></g>'),
+                   ("上下相反", '<g transform="translate({x} {y}) translate(200 -30) rotate(180)"><text font-size="40">{words}</text></g>')],
+            "壓扁": [("寬度壓扁", text('textLength="50" lengthAdjust="spacingAndGlyphs"')), ("字距太緊", text('letter-spacing="-24"'))],
+            "疊在一起": [("行距太擠", '<text font-size="40"><tspan x="{x}" y="{y}">行距</tspan><tspan x="{x}" dy="14">太擠</tspan></text>')],
+            "沒有字型可用": [("缺\u0379字", text())],
+        }
+        with mock.patch.object(INFO, "check_glyphs", return_value=[]):
+            code, out, _ = self.check_board(cases, extra=[("完全正常", text())])
+        self.assertEqual(code, 1)
+        blocked = self.reported(out, "FAIL")
+        self.every_case_is_named(cases, {"拆字藏著": "藏", "行距太擠": "行距"}, blocked)               # a tspan is reported by its own words
+        self.assertNotIn("完全正常", out)
+        for words, letter in (("深塊 92 分", "深塊92"), ("右半裁掉", "裁掉"), ("立著蓋住", "蓋"), ("缺\u0379字", "\u0379")):      # the letters it names
+            self.assertIn((words, letter), [pair for names, _ in blocked for pair in self.pairs(names)], out)
+        kept = Path(re.search(r"截圖在 (.+?\.png)", out)[1])
+        self.assertTrue(kept.is_file() and kept.parent.name == "infographic_failed", kept)
+
+    def test_low_contrast_is_only_mentioned_when_an_outline_carries_the_words(self):
+        """Exception 1 of 2 to what was stopped before, with every one of its conditions."""
+        text, round_ = self.text, 'paint-order="stroke" stroke-linejoin="round"'
+        blue, frame = '<rect x="{x}" y="{top}" width="300" height="70" fill="#BAE6FD" />', f'stroke="#FFFFFF" stroke-width="8" {round_}'
+        amber = text(f'fill="#FFFFFF" stroke="#F59E0B" stroke-width="7" {round_}')
+        def letters(words, colours):
+            return blue + f'<text x="{{x}}" y="{{y}}" font-size="40" font-weight="900" {frame}>' + "".join(f'<tspan fill="{colour}">{letter}</tspan>' for letter, colour in zip(words, colours)) + "</text>"
+        carried = [("彩色白框", letters("彩色白框", ("#DC2626", "#EA580C", "#15803D", "#EA580C"))),                # stroke against letter: 3.6; the letters inherit it
+                   ("雙層外框", text(f'fill="#1F1F1F" stroke="#1D4ED8" stroke-width="16" {round_}') + amber),      # stroke against what lies around it: 3.1
+                   ("顏色寫法", blue + text(f'fill="rgb(234,88,12)" stroke="white" stroke-width="8px" {round_}'))]
+        code, out, _ = self.check_board({"靠描邊": carried})
+        self.assertEqual(code, 0, out)
+        found = [names for names, what in self.reported(out, "WARN") if "靠描邊" in what]
+        self.assertEqual({name for names in found for name in names} - {"彩色白框"}, {"色", "框", "雙層外框", "顏色寫法"}, out)      # 彩, 白 are above 3:1 anyway
+        pale = f'fill="#BBBBBB" {round_} '
+        stopped = {"對比不到 3:1": [
+            ("沒有描邊", text(pale)), ("短碼同色", text(f'fill="#aaa" stroke="#AAAAAA" stroke-width="4" {round_}')), ("名稱同色", text(f'fill="#C0C0C0" stroke="silver" stroke-width="4" {round_}')),
+            ("差一點點", text(f'fill="#AAAAAA" stroke="#ABABAB" stroke-width="4" {round_}')), ("透明八碼", text(pale + 'stroke="#00000000" stroke-width="6"')),
+            ("半透明的", text(pale + 'stroke="#000000" stroke-opacity="0.2" stroke-width="6"')), ("寬度是零", text(pale + 'stroke="#000000" stroke-width="0"')),
+            ("看不懂的", text(pale + 'stroke="oklch(0.79 0 0)" stroke-width="6"')),
+            ("外層才有", '<text x="{x}" y="{y}" font-size="40" stroke="#C0392B" stroke-width="4"><tspan fill="#BBBBBB" stroke="none">{words}</tspan></text>'),
+            ("白底白邊", text(pale + 'stroke="#FFFFFF" stroke-width="6"')), ("兩邊都淡", text(f'fill="#CFCFCF" stroke="#E8D8B0" stroke-width="6" {round_}')),
+            ("差在門檻", blue + text(f'fill="#CA8A04" {frame}')),                                                      # 2.94 to 1
+            ("整組變淡", '<g opacity="0.25">' + text(f'fill="#FFFFFF" stroke="#000000" stroke-width="6" {round_}') + "</g>"),
+            ("蓋了白霧", text(f'fill="#FFFFFF" stroke="#1D4ED8" stroke-width="6" {round_}') + '<rect x="{x}" y="{top}" width="300" height="70" fill="#FFFFFF" fill-opacity="0.8" />')],
+            # white words on the 💬 emoji: the bubble is white on Apple systems, so nobody can read them
+            "看不到": [("好棒", '<text x="{x}" y="{y}" dy="40" font-size="110">💬</text><text x="{x}" y="{y}" dx="25" dy="5" font-size="30" fill="#FFFFFF">{words}</text>'),
+                    ("和底同色", text(f'fill="#FEFEFE" stroke="#FFFFFF" stroke-width="3" {round_}'))]}
+        (self.base / "board.svg").unlink()
+        code, out, _ = self.check_board(stopped)
+        self.assertEqual(code, 1)
+        self.every_case_is_named(stopped, {}, self.reported(out, "FAIL"))
+
+    def test_every_text_answers_for_its_own_outline(self):
+        cases = [('stroke="#C0392B" stroke-width="3"', [[51, 51, 51], [192, 57, 43], 3.0]), ('stroke="red"', [[51, 51, 51], [255, 0, 0], 1.0]), ('stroke="#C0392BFF" stroke-width="2px"', [[51, 51, 51], [192, 57, 43], 2.0]),
+                 ('', None), ('stroke="none"', None), ('stroke="#C0392B00"', None), ('stroke="#C0392B80"', None), ('stroke="transparent"', None), ('stroke="#333"', None), ('stroke="rgb(51, 51, 51)"', None),
+                 ('stroke="oklch(0.5 0.1 20)"', None), ('stroke="currentColor"', None), ('stroke="red" stroke-width="0"', None), ('stroke="red" stroke-width="0.0px"', None), ('stroke="red" stroke-width="5%"', None),
+                 ('stroke="red" stroke-opacity="0.5"', None), ('stroke="red" fill-opacity="0.5"', None), ('stroke="red" fill="url(#g)"', None)]
+        body = "".join(f'<text x="20" y="{40 + n * 30}" font-size="24" {style}>第{n}行</text>' for n, (style, _) in enumerate(cases))
+        body += ('<g stroke="#00F" stroke-width="4"><text x="300" y="40" font-size="24">外層<tspan stroke="none">沒有</tspan><tspan stroke-width="0">零寬</tspan>'
+                 '<tspan fill="#0000FF">同色</tspan><tspan>有的</tspan></text></g>')
+        svg = self.base / "own.svg"
+        svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" font-family="\'{FONT}\'" fill="#333333">{body}</svg>', encoding="utf-8")
+        found = {run["text"]: run["outline"] and json.loads(run["outline"]) for run in AUDIT.render_views(svg, self.base, 600, 600)[3]}
+        blue = [[51, 51, 51], [0, 0, 255], 4.0]
+        self.assertEqual(found, {**{f"第{n}行": expected for n, (_, expected) in enumerate(cases)}, "外層": blue, "沒有": None, "零寬": None, "同色": None, "有的": blue})
+
+    def test_only_slanted_words_may_reach_over_the_edge_with_their_empty_corners(self):
+        """Exception 2 of 2, with every one of its conditions."""
+        slant = 'transform="rotate(-8 60 166)" x="60" y="166" font-size="110"'
+        cases = [(slant, False), ('transform="skewX(-14)" x="24" y="88" font-size="80"', False),
+                 ('transform="rotate(-8 60 120)" x="60" y="120" font-size="110"', True),                              # really over the edge
+                 ('x="452" y="300" font-size="50"', True), ('x="575" y="60" font-size="50" writing-mode="vertical-rl"', True),      # not slanted: judged as before
+                 ('x="300" y="395" font-size="50" rotate="-6 5 -4"', True), ('x="250" y="370" font-size="50" rotate="15" dominant-baseline="hanging"', True),
+                 ('transform="rotate(3 250 385)" x="250" y="385" font-size="50" rotate="-6 5 -4"', True), ('transform="rotate(3 250 370)" x="250" y="370" font-size="50" dominant-baseline="hanging"', True)]
+        spec = {"canvas": {"width": 600, "height": 400}, "sections": []}
+        for number, (place, stopped) in enumerate(cases):
+            with self.subTest(place):
+                svg = self.base / f"edge{number}.svg"
+                svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" font-family="\'{FONT}\'" fill="#1F1F1F"><rect width="600" height="400" fill="#FFFFFF" />'
+                               f"<text {place}>轟隆隆</text></svg>", encoding="utf-8")
+                *views, runs = AUDIT.render_views(svg, self.base, 600, 400)
+                box = runs[0]["box"]
+                self.assertTrue(box[0] < -1 or box[1] < -1 or box[2] > 601 or box[3] > 401, box)      # stopped before
+                self.assertEqual(any("超出畫布" in line for line in AUDIT.audit(views, runs, spec, ["轟隆隆"], 24)[0]), stopped, (runs[0]["ink"], box))
+
+    def test_a_wrong_browser_path_does_not_switch_the_check_off(self):
+        svg = self.own()
+        _, _, png = self.raster("--overlay", svg)
+        self.spec["datasets"][0]["values"][1]["value"] = 69
+        self.spec["alt_text"] = self.spec["alt_text"].replace("64", "69")
+        svg.unlink()
+        with mock.patch.dict(os.environ, {"CHROME_PATH": "/nowhere/chrome"}):
+            code, out = self.cli("--render-svg", svg, "--artifact", png)
+        self.assertEqual(code, 1, out)
+        self.assertIn("乙班: 69 %", out)
+        self.assertIn("/nowhere/chrome 不存在，改用", out)
+
+    def test_guesses_are_mentioned_and_never_stop_the_picture(self):
+        text = self.text
+        cover = '<rect x="{x}" y="%s" width="%s" height="%s" fill="#FFFFFF" />'
+        cases = {
+            "被蓋到或切掉": [("下緣少了", text() + (cover % ("{y}", 300, 40)).replace(" />", ' transform="translate(0 -5)" />')), ("頭頂切掉", text() + cover % ("{top}", 300, 9)),
+                       ("左邊少了", text() + cover % ("{top}", 12, 60)), ("照片壓到", text() + '<image x="{x}" y="{y}" width="300" height="60" transform="translate(0 -6)" href="{photo}" />'),
+                       ("打了大叉", text() + '<path d="M0 -36L170 6M170 -36L0 6" stroke="#DC2626" stroke-width="4" transform="translate({x} {y})" />'),
+                       ("圈起來的", text() + '<ellipse cx="80" cy="-14" rx="86" ry="22" fill="none" stroke="#DC2626" stroke-width="4" transform="translate({x} {y})" />')],
+            "模糊": [("有點糊掉", text('filter="blur(3.6px)"'))],
+            "倒過來了": [("快要倒立", '<text transform="translate({x} {y}) translate(200 -30) rotate(170)" font-size="40">{words}</text>')],
+            "這幾個表情符號": [("🎯 符號被蓋", text() + cover % ("{top}", 46, 60)), ("👨\u200d👩\u200d👧 全家被蓋", text() + cover % ("{top}", 46, 60)),
+                         ("🎁 符號缺角", text() + (cover % ("{y}", 46, 30)).replace(" />", ' transform="translate(0 -12)" />')),
+                         ("☁️ 淺色被蓋", ('<rect x="{x}" y="{top}" width="300" height="60" fill="#7DD3FC" />' + text() + cover % ("{top}", 46, 60)).replace('60" fill="#FFFFFF"', '60" fill="#7DD3FC"')),
+                         ("🎈 符號透明", '<text x="{x}" y="{y}" font-size="40"><tspan fill-opacity="0" opacity="0">🎈</tspan> 符號透明</text>')],
+            "壓在字上": [("不要熬夜", text() + '<text x="{x}" y="{y}" dx="40" dy="16" font-size="90" fill="#DC2626">✕</text>')],
+            "疊在一起，是刻意的": [("被人疊上", text() + '<text x="{x}" y="{y}" dy="12" font-size="40">規格外的</text>'),
+                         ("前後有空白", '<text transform="translate({x} {y}) rotate(-6)" font-size="40">\n   {words}\n  </text><text transform="translate({x} {y}) rotate(-6)" x="6" y="6" font-size="40">斜疊</text>'),
+                         ("斜著被疊", text() + '<text transform="translate({x} {y}) rotate(-30)" x="10" y="30" font-size="40">歪的附註</text>'),
+                         ("直的被疊", text() + '<text transform="translate({x} {y})" x="60" y="-60" font-size="40" writing-mode="vertical-rl">直排字</text>')],
+            "同一句字": [("錯開兩份", text() + text().replace(" font-size", ' dx="20" dy="16" font-size'))],
+            "對比不到 4.5:1": [("有點偏淡", text('fill="#8A8A8A"'))],
+            "看不到（": [("逐字透明", "".join(f'<text x="{{x}}" y="{{y}}" dx="{n * 44}" font-size="40" opacity="0">{letter}</text>' for n, letter in enumerate("逐字透明")))],
+        }
+        code, out, _ = self.check_board(cases)
+        self.assertEqual(code, 0, out)
+        found = self.reported(out, "WARN")
+        self.every_case_is_named(cases, {"🎯 符號被蓋": "🎯", "👨\u200d👩\u200d👧 全家被蓋": "👨\u200d👩\u200d👧", "🎁 符號缺角": "🎁", "☁️ 淺色被蓋": "☁️", "🎈 符號透明": "🎈",
+                                         "不要熬夜": "✕", "逐字透明": "透"}, found)
+        self.assertIn(("左邊少了", "左"), [pair for names, _ in found for pair in self.pairs(names)], out)
+        self.assertEqual([sorted(names) for names, what in found if "這幾個表情符號" in what], [sorted(["🎯", "👨\u200d👩\u200d👧", "🎁", "☁️", "🎈"])])
+
+    @staticmethod
+    def reported(out, start):
+        """[(names, problem)] of the FAIL line, or of all WARN lines. The names are kept apart from the wording, which has words like
+        「藏起來」 in it too."""
+        lines = [line.split("實際畫面沒過：")[-1].split("（截圖在")[0] for line in out.splitlines() if line.startswith(start)]
+        found = []
+        for part in "；".join(lines).split("；"):
+            end = part.rfind("」") + 1
+            names = part[:end] if end else ""
+            found.append((PictureTests.Names(re.findall(r"「([^」]*)」", names), names), part[end:]))
+        return found
+
+    class Names(list):
+        def __init__(self, items, raw):
+            super().__init__(items)
+            self.raw = raw
+
+    @staticmethod
+    def pairs(names):
+        """「words」的「letters」 as (words, letters)."""
+        return re.findall(r"「([^」]*)」的「([^」]*)」", names.raw)
+
+    def test_normal_designs_pass(self):
+        text = self.text
+        cells = [
+            ("深底白字", '<rect x="{x}" y="{top}" width="300" height="60" fill="#7A3B10" />' + text('fill="#FFFFFF"')),
+            ("陰影文字", '<text x="{x}" y="{y}" dx="3" dy="3" font-size="40" font-weight="700" fill="#BBBBBB">{words}</text>' + text()),
+            ("條紋描邊", "".join('<rect x="{x}" y="{top}" width="300" height="%d" fill="#222222" transform="translate(0 %d)" />' % (10, n) for n in (0, 20, 40))
+             + text('fill="#FFFFFF" stroke="#000000" stroke-width="6" paint-order="stroke"')),
+            ("淡色數字", '<text x="{x}" y="{y}" dy="20" font-size="110" opacity="0.12">1</text>' + text()),
+            ("甲班: 92 %", '<text x="{x}" y="{y}" font-size="40">甲班: <tspan fill="#B00020">92</tspan> %</text>'),
+            ("直排新制", '<text x="{x}" y="{top}" dx="30" font-size="24" writing-mode="vertical-rl">{words}</text>'),
+            ("直排舊制", '<text x="{x}" y="{top}" dx="30" font-size="24" writing-mode="tb">{words}</text>'),
+            ("空心文字", text('fill="none" stroke="#1F1F1F" stroke-width="2"')),
+            ("漸層文字", '<defs><linearGradient id="{id}g"><stop stop-color="#8E420B" /><stop offset="1" stop-color="#2B2420" /></linearGradient></defs>'
+             + text('fill="url(#{id}g)"')),
+            ("一字一格", '<text x="{x}" y="{y}" font-size="40">' + "".join(f"<tspan>{letter}</tspan>" for letter in "一字一格") + "</text>"),
+            ("早睡早起", text()), ("早睡", text()), ("早起", text()),
+            ("🎯 目標", text()), ("👨\u200d👩\u200d👧 全家", text()), ("斜的標籤", '<text transform="translate({x} {y}) rotate(-12)" x="0" y="20" font-size="40">{words}</text>'),
+            ("旁邊有直字", text() + '<text transform="translate({x} {y})" x="250" y="-55" font-size="24" writing-mode="vertical-rl">直排字</text>'),
+            ("斜字沒碰到", text() + '<text transform="translate({x} {y}) rotate(-45)" x="180" y="215" font-size="24">附註</text>'),
+            ("互疊只提醒", text() + "".join('<text x="{x}" y="{y}" dx="230" dy="%d" font-size="24">%s</text>' % pair for pair in ((30, "補充甲"), (38, "補充乙")))),
+            ("黃字黑框", text('fill="#FDE047" stroke="#1F1F1F" stroke-width="8" paint-order="stroke" stroke-linejoin="round"')),
+            ("深藍外框", text('fill="#1D4ED8" stroke="#0B1220" stroke-width="6" paint-order="stroke" stroke-linejoin="round"')),
+            ("加粗描邊", text('stroke="#1F1F1F" stroke-width="8" stroke-linejoin="round"')),
+            ("底線 gypq", text() + '<rect x="{x}" y="{y}" width="190" height="3" fill="#F97316" transform="translate(0 5)" />'),
+            ("注音", '<text x="{x}" y="{y}" font-size="40" letter-spacing="36">{words}</text>'
+             + "".join('<text transform="translate({x} {y})" x="%d" y="-44" font-size="24" writing-mode="vertical-rl">%s</text>' % pair for pair in ((58, "ㄓㄨ"), (134, "ㄧㄣ")))),
+            ("填（　　）空", text() + '<text x="{x}" y="{y}" dx="88" font-size="34" fill="#DC2626">甲</text>'),
+            ("💧 同色底", '<rect x="{x}" y="{top}" width="300" height="56" fill="#38BDF8" />' + text()),
+            ("⭐ 同色底", '<rect x="{x}" y="{top}" width="300" height="56" fill="#FCD34D" />' + text()),
+            ("斜字有空白", '<text transform="translate({x} {y}) rotate(-20)" x="0" y="50" font-size="30">\n    {words}\n  </text><text x="{x}" y="{y}" dy="-20" font-size="24">附註</text>'),
+            ("外圍光暈", '<text x="{x}" y="{y}" font-size="40" font-weight="700" fill="#F0A000" filter="blur(6px)">{words}</text>' + text()),
+            ("淡淡陰影", '<g filter="drop-shadow(0 3px 4px #00000055)">' + text() + "</g>"), ("稍微柔邊", text('filter="blur(0.6px)"')),
+            ("大一點的", '<text x="{x}" y="{y}" dy="20" font-size="90" font-weight="900">{words}</text>'.replace("{words}", "大")
+             + '<text x="{x}" y="{y}" dx="110" font-size="40">一點的</text>'),
+            ("斜字靠邊", '<text transform="translate(1196 {y}) rotate(-90)" x="-60" y="-6" font-size="32">{words}</text>'),
+            ("浮水印蓋著", text() + "".join('<text transform="translate({x} {y}) rotate(-20)" x="%d" y="%d" font-size="30" fill="#1D4ED8" fill-opacity="0.12">會員專用</text>' % spot
+                                       for spot in ((0, 0), (0, 40), (130, 40)))),
+            ("最後一格", text()),
+        ]
+        svg = self.board(cells, before='<text x="640" y="900" font-size="260" fill="#F3F3F3">早睡</text>')      # a title word as a pale backdrop
+        code, out, png = self.raster("--overlay", svg)
+        self.assertEqual(code, 0, out)
+        seen = [(names, what) for names, what in self.reported(out, "WARN") if names and "指紋" not in names.raw and "不在任何 dataset" not in what and "4.5" not in what]
+        self.assertEqual([(list(names), what) for names, what in seen], [(["補充甲", "補充乙"], "疊在一起，是刻意的就不用理")], out)      # nothing else to say
+        self.assertEqual(self.cli("--overlay", svg, "--artifact", png)[0], 0)
+
+    def test_the_measured_ink_is_where_the_picture_has_it(self):
+        """Overlaps and the edge of the canvas are judged by these boxes, so they have to fit what Chrome draws."""
+        from PIL import Image
+        spin = lambda angle, x=0, y=0: f'transform="translate({{x}} {{y}}) rotate({angle})" x="{x}" y="{y}"'
+        cases = ['x="{x}" y="{y}">橫排 gj', 'x="{x}" y="{y}" letter-spacing="12">字距', 'x="{x}" y="{y}" text-anchor="middle" dx="60">置中 Ag', spin(-25) + ">斜的字", spin(90, -40, 0) + ">立著",
+                 'x="{x}" y="{y}" dy="-60" writing-mode="vertical-rl">直排字', 'x="{x}" y="{y}" dy="-60" writing-mode="vertical-rl">Wide', 'x="{x}" y="{y}" rotate="0 40 80">逐字轉',
+                 spin(-10) + ">\n   前後空白\n  ", 'x="{x}" y="{y}">甲 <tspan font-size="24">小 y</tspan>', 'x="{x}" y="{y}" textLength="70" lengthAdjust="spacingAndGlyphs">壓窄的字']
+        places = [(60 + n % 4 * 280, 110 + n // 4 * 200) for n in range(len(cases))]
+        svg = self.base / "ink.svg"
+        svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="\'{FONT}\'"><rect width="1200" height="640" fill="#FFFFFF" />'
+                       + "".join('<text font-size="36" ' + draw.format(x=x, y=y) + "</text>" for draw, (x, y) in zip(cases, places)) + "</svg>", encoding="utf-8")
+        full, _, _, runs = AUDIT.render_views(svg, self.base, 1200, 640)
+        with Image.open(full) as image:
+            drawn = image.convert("L").point(lambda value: 255 if value < 200 else 0)
+        for draw, (x, y) in zip(cases, places):
+            area = (x - 50, y - 105, x + 225, y + 90)
+            real = [edge + area[side % 2] for side, edge in enumerate(drawn.crop(area).getbbox())]
+            boxes = [run["ink"] for run in runs if area[0] <= run["ink"][0] < area[2] and area[1] <= run["ink"][1] < area[3]]
+            measured = [min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes), max(box[3] for box in boxes)]
+            with self.subTest(draw):
+                slack = 8 if "rotate" in draw and "90" not in draw else 3      # the box of a turned letter includes its empty corners
+                self.assertLessEqual(max(abs(one - two) for one, two in zip(real, measured)), slack, (real, measured))
+
+    def test_a_delivered_picture_is_checked_again(self):
+        from PIL import Image
+        self.spec["sections"][1].update(text="甲班交得最齊\n", items=[" 乙班要追 ", "兩行\n文字"], zone=zone(60, 580, 1000, 210))      # untidy but fine
+        self.spec["sources"][0]["title"] = "World Health Organization Global Health Observatory Annual Statistics Report 2025 Edition"
+        self.spec["source_note"]["zone"] = zone(60, 795, 1000, 100)
         svg = self.base / "final.svg"
         code, out, png = self.raster("--render-svg", svg)
         self.assertEqual(code, 0, out)
         self.assertEqual(self.cli("--overlay", svg, "--artifact", png)[0], 0)
-        from PIL import Image
+        digest = hashlib.sha256(svg.read_bytes()).hexdigest()
         with Image.open(png) as image:
-            image.convert("RGB").save(self.base / "final.jpg", quality=85)
-        self.assertEqual(self.cli("--overlay", svg, "--artifact", self.base / "final.jpg")[0], 0)
-        old = deepcopy(self.spec)
+            self.assertEqual(image.text[AUDIT.SVG_TAG], digest)
+            plain = image.convert("RGB")
         self.spec["datasets"][0]["values"][1]["value"] = 69                     # one digit differs from the PNG
         self.spec["alt_text"] = self.spec["alt_text"].replace("64", "69")
         svg.unlink()
         code, out = self.cli("--render-svg", svg, "--artifact", png)
         self.assertEqual(code, 1)
         self.assertIn("乙班: 69 %", out)
-        self.assertEqual(self.cli("--render-svg", svg, "--artifact", png, "--other-exporter")[0], 0)
-        self.spec = old
-        empty = self.picture("no-text.png", colour=(255, 255, 255))
-        with Image.open(empty) as image:
-            marked = image.convert("RGB")
-        marked.paste((0, 0, 0), (1150, 850, 1190, 890))                          # not blank, but none of the text is there
-        marked.save(empty)
-        self.assertIn("成品和 SVG 不一樣", self.cli("--overlay", self.own(), "--artifact", empty)[1])
 
-    def test_rows_items_and_shapes_that_no_longer_match_are_found(self):
-        self.spec["text_scale"] = 1.4
-        self.spec["sections"][1].update(items=["乙班缺交多", "丙班也要追"], zone=zone(60, 560, 1000, 200))
-        self.spec["datasets"][0]["values"].append({"label": "丙班", "value": 37})
-        first, second = self.base / "a.svg", self.base / "b.svg"
-        code, out, png = self.raster("--render-svg", first)
-        self.assertEqual(code, 0, out)
-        self.spec["datasets"][0]["values"].pop()
-        self.spec["sections"][1]["items"].pop()
-        code, out = self.cli("--render-svg", second, "--artifact", png)
-        self.assertEqual(code, 1)
-        self.assertIn("多出來的內容", out)
-        self.spec["datasets"][0]["values"].append({"label": "丙班", "value": 37})
-        self.spec["sections"][1]["items"].append("丙班也要追")
-        text = first.read_text(encoding="utf-8")
-        shorter = re.sub(r'(<rect x="60" y="[\d.]+" width=")[\d.]+', r"\g<1>600", text, count=1)
-        self.assertNotEqual(shorter, text)
-        second.write_text(shorter, encoding="utf-8")
-        self.assertEqual(self.cli("--overlay", second, "--artifact", png)[0], 1)
-        second.write_text(text.replace('font-size="34"', 'font-size="34" fill="#1F1F20"', 1), encoding="utf-8")       # invisible to the eye
-        from PIL import Image
-        with Image.open(png) as image:
-            self.assertEqual(image.text[AUDIT.SVG_TAG], hashlib.sha256(first.read_bytes()).hexdigest())
-            painted = image.convert("RGB")
-        painted.paste((20, 20, 20), (900, 300, 940, 330))
-        painted.save(self.base / "painted.png")
-        self.assertEqual(self.cli("--overlay", first, "--artifact", self.base / "painted.png")[0], 1)
-        self.assertEqual(self.cli("--overlay", first, "--artifact", self.base / "painted.png", "--other-exporter")[0], 0)
+        def compare(change=None, tag=digest, name="other.png"):                  # the same picture, touched up afterwards
+            copy = plain.copy()
+            if change:
+                copy.paste(*change)
+            path = self.base / name
+            copy.save(path)
+            if tag:
+                path.write_bytes(AUDIT.tag_png(path, tag))
+            return AUDIT.compare_artifact(path, png, [], digest)[0]
+        self.assertEqual(compare(), [])
+        self.assertEqual(compare(tag="0" * 64), [])                             # another SVG that draws the very same picture
+        self.assertEqual(compare(((250, 250, 250), (1150, 20, 1152, 21))), [])
+        self.assertTrue(compare(((250, 250, 250), (1150, 20, 1152, 21)), tag="0" * 64))      # another SVG: not one pixel may differ
+        for tag in (digest, None):
+            self.assertTrue(compare(((20, 20, 20), (900, 300, 940, 330)), tag=tag))
+            self.assertTrue(compare(((255, 255, 255), (0, 0, 1200, 850)), tag=tag))          # the words are gone
+        with mock.patch.object(INFO, "look_at", side_effect=lambda *_: ([], [], shown, [{"text": "很小", "size": 8, "box": [0, 0, 9, 9]}])):
+            shown = self.base / "shown.png"                                      # what Chrome would draw now
+            self.spec["datasets"][0]["values"][1]["value"] = 64
+            self.spec["alt_text"] = self.spec["alt_text"].replace("69", "64")
+            svg.unlink(missing_ok=True)
+            INFO.render_svg(self.spec, svg)
+            plain.save(shown)
+            plain.save(self.base / "small.jpg", quality=85)
+            code, out = self.cli("--overlay", svg, "--artifact", self.base / "small.jpg")
+            self.assertEqual(code, 0)
+            self.assertIn("小於 12px", out)
+            self.assertNotIn("小於 12px", self.cli("--overlay", svg, "--artifact", png)[1])
+            compare(((20, 20, 20), (900, 300, 940, 330)))
+            self.assertEqual(self.cli("--overlay", svg, "--artifact", self.base / "other.png")[0], 1)
+            plain.save(shown)                                                    # the rejected picture was moved away
+            code, out = self.cli("--overlay", svg, "--artifact", self.base / "other.png", "--other-exporter")
+            self.assertEqual(code, 0)
+            self.assertIn("成品和 SVG 不一樣", out)
 
-    def test_the_same_picture_as_jpeg_or_webp_is_the_same(self):
+    def test_changed_rows_bars_and_colours_are_found_in_every_format(self):
+        """Four colour pairs on one picture: saving it as JPEG or WebP is not a change, one digit, row or bar is."""
         from PIL import Image
-        for number, (text, background) in enumerate((("0000FF", "FFFFFF"), ("FFFFFF", "0046FF"), ("FFE600", "0A2A8C"), ("00E5FF", "000000"))):
-            self.spec["palette"] = {"text": text, "background": background}
-            svg = self.base / f"c{number}.svg"
-            code, out, png = self.raster("--render-svg", svg)
-            self.assertEqual(code, 0, out)
-            with Image.open(png) as image:
-                plain = image.convert("RGB")
-            for name, options in (("a.jpg", {"quality": 60}), ("b.jpg", {"quality": 80, "subsampling": 0}), ("c.webp", {"quality": 60})):
-                plain.save(self.base / name, **options)
-                self.assertEqual(self.cli("--overlay", svg, "--artifact", self.base / name)[0], 0, (text, name))
-        self.spec["datasets"][0]["values"][1]["value"] = 84                     # one digit of the last colour pair
-        changed = self.base / "changed.svg"
-        INFO.render_svg(self.spec, changed)
-        for name in ("a.jpg", "b.jpg", "c.webp"):
-            self.assertEqual(self.cli("--overlay", changed, "--artifact", self.base / name)[0], 1, name)
+        pairs = [("0000FF", "FFFFFF"), ("FFFFFF", "0046FF"), ("FFE600", "0A2A8C"), ("00E5FF", "000000")]
 
-    def test_very_small_text_in_a_jpeg_asks_for_the_png(self):
-        from PIL import Image
-        self.spec.update(canvas={"width": 400, "height": 300}, text_scale=1)
-        for section, height in zip(self.spec["sections"], (150, 40)):
-            section["zone"] = zone(20, 20 if height == 150 else 200, 360, height)
-        self.spec["source_note"]["zone"] = zone(20, 270, 360, 20)
-        svg = self.base / "s.svg"
-        code, out, png = self.raster("--render-svg", svg)
-        self.assertEqual(code, 0, out)
-        with Image.open(png) as image:
-            image.convert("RGB").save(self.base / "s.jpg", quality=85)
-        self.assertNotIn("小於 12px", self.cli("--overlay", svg, "--artifact", png)[1])
-        code, out = self.cli("--overlay", svg, "--artifact", self.base / "s.jpg")
-        self.assertEqual(code, 0)
-        self.assertIn("小於 12px", out)
-
-    def test_a_dark_patch_under_the_digits_is_blocked(self):
-        from PIL import Image
-        plate = self.picture("patch.png", colour=(245, 245, 240))
-        with Image.open(plate) as image:
-            patched = image.convert("RGB")
-        patched.paste((35, 35, 35), (228, 195, 303, 260))
-        patched.save(plate)
-        code, out, _ = self.raster("--plate", plate, "--user-plate", "--render-svg", self.base / "f.svg")
-        self.assertEqual(code, 1, out)
-        self.assertIn("「甲班: 92 %」的「", out)
+        def draw(name, digit="4", row=True, bar=300, fill=None):
+            body = "".join(
+                f'<g transform="translate(0 {n * 200})" fill="#{text}"><rect width="800" height="200" fill="#{back}" />'
+                f'<text x="40" y="70" font-size="40">乙班: 6{digit} 分</text><rect x="40" y="85" width="{bar}" height="16" fill="#{fill or text}" />'
+                + ('<text x="40" y="150" font-size="32">丙班也要追</text>' if row else "") + "</g>" for n, (text, back) in enumerate(pairs))
+            svg = self.base / f"{name}.svg"
+            svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" font-family="\'{FONT}\'">{body}</svg>', encoding="utf-8")
+            return AUDIT.screenshot(svg, self.base / f"{name}.png", 800, 800)
+        first = draw("first")
+        bands = [{"text": f"第{n}段", "size": 40, "box": [0, n * 200, 800, n * 200 + 199]} for n in range(4)]
+        with Image.open(first) as image:
+            plain = image.convert("RGB")
+        saved = []
+        for name, options in (("a.jpg", {"quality": 60}), ("b.jpg", {"quality": 80, "subsampling": 0}), ("c.webp", {"quality": 60}), ("d.png", {})):
+            plain.save(self.base / name, **options)
+            saved.append(self.base / name)
+            self.assertEqual(AUDIT.compare_artifact(saved[-1], first, bands, "x"), ([], []), name)
+        for changes in ({"digit": "6"}, {"row": False}, {"bar": 260}, {"fill": "D0006F"}):
+            other = draw("other", **changes)
+            for path in saved:
+                found = AUDIT.compare_artifact(path, other, bands, "x")[0]
+                for band in bands:
+                    self.assertIn(band["text"], "".join(found), (changes, path.name))
+            self.assertIn("圖形或多出來的內容", AUDIT.compare_artifact(saved[0], other, [], "x")[0][0])
 
     def test_unreadable_plates_are_blocked(self):
         for number, (colour, stripes) in enumerate((((35, 32, 30), None), ((250, 250, 250), (20, 20, 20)))):
@@ -10116,81 +11172,6 @@ class PictureTests(Base):
             code, out, _ = self.raster("--plate", plate, "--render-svg", self.base / f"d{number}.svg", "--draft")
             self.assertEqual(code, 0, out)                                      # a draft only warns
             self.assertIn("WARN", out)
-
-    def test_hidden_moved_shrunk_and_stacked_text_is_blocked(self):
-        group, plain = '<g id="end"', '<g id="end" fill="#1F1F1F"'
-        clip = '<defs><clipPath id="c"><rect x="60" y="590" width="{}" height="200" /></clipPath></defs><g id="end" clip-path="url(#c)"'
-        cases = {
-            "看不到": [(group, group + ' display="none"'), (group, group + ' opacity="0"'), (group, clip.format(1)), (group, clip.format(260)),
-                    (plain, group + ' fill="#FDFDFD"'), (group, '<svg width="300" height="900">' + group)],
-            "對比不到": [(plain, group + ' fill="rgba(31,31,31,0.15)"'), (plain, group + ' fill="#1F1F1F26"'), (plain, group + ' fill="oklch(0.88 0 0)"'),
-                     ("</svg>", '<rect y="590" width="1200" height="150" fill="#FFFFFF" fill-opacity="0.8" /></svg>'),
-                     (group, '<defs><mask id="m"><rect width="1200" height="900" fill="#333333" /></mask></defs>' + group + ' mask="url(#m)"'),
-                     (group, group + ' filter="blur(14px)"')],
-            "超出畫布": [(group, group + ' transform="translate(900 0)"')],
-            "縮放後不到": [(group, group + ' transform="scale(0.2)"')],
-            "顛倒": [(group, group + ' transform="translate(900 0) scale(-1 1)"')],
-            "壓扁": [(">甲班交得最齊<", ' textLength="60" lengthAdjust="spacingAndGlyphs">甲班交得最齊<'), (">甲班交得最齊<", ' letter-spacing="-45">甲班交得最齊<')],
-            "疊在一起": [(group, group + ' transform="translate(0 -500)"')],
-        }
-        for words, edits in cases.items():
-            for old, new in edits:
-                with self.subTest(new[:80]):
-                    svg = self.own(lambda text: text.replace(old, new, 1).replace("</g><g id=\"source_note\"", "</g></svg><g id=\"source_note\"")
-                                   if new.startswith("<svg") else text.replace(old, new, 1))
-                    self.assertIn(new, svg.read_text(encoding="utf-8"))
-                    code, out, _ = self.raster("--overlay", svg)
-                    self.assertEqual(code, 1, out)
-                    self.assertIn(words, out)
-
-    def test_lines_stacked_inside_one_text_element_are_blocked(self):
-        lines = '<tspan x="60" y="650">甲班交得</tspan><tspan x="60" dy="20">最齊</tspan>'
-        svg = self.own(lambda text: text.replace(">甲班交得最齊<", f">{lines}<"))
-        code, out, _ = self.raster("--overlay", svg)
-        self.assertEqual(code, 1)
-        self.assertIn("疊在一起", out)
-
-    def test_trailing_spaces_and_line_breaks_in_the_spec_are_fine(self):
-        self.spec["sections"][1].update(text="甲班交得最齊\n", items=[" 乙班要追 ", "兩行\n文字"], zone=zone(60, 580, 1000, 210))
-        self.spec["sources"][0]["title"] = "World Health Organization Global Health Observatory Annual Statistics Report 2025 Edition"
-        self.spec["source_note"]["zone"] = zone(60, 795, 1000, 100)
-        svg = self.base / "final.svg"
-        code, out, png = self.raster("--render-svg", svg)
-        self.assertEqual(code, 0, out)
-        self.assertEqual(self.cli("--overlay", svg, "--artifact", png)[0], 0)
-
-    def test_letters_split_into_tspans_do_not_hide_a_missing_text(self):
-        split = "".join(f"<tspan>{letter}</tspan>" for letter in "甲班交得最齊")
-        self.assertEqual(self.raster("--overlay", self.own(lambda text: text.replace(">甲班交得最齊<", f">{split}<")))[0], 0)
-        hidden = split.replace("<tspan>", '<tspan visibility="hidden">')
-        self.assertEqual(self.raster("--overlay", self.own(lambda text: text.replace(">甲班交得最齊<", f">{hidden}<")))[0], 1)
-
-    def test_normal_designs_pass(self):
-        label = re.compile(r'(<text x="60" y="[\d.]+" font-size="\d+" font-weight="700")>甲班交得最齊</text>')
-
-        def on(extra="", before="", fill=""):
-            return lambda text: label.sub(lambda m: before + m[1] + fill + extra + ">甲班交得最齊</text>", text)
-        designs = {
-            "white on a dark card": on(before='<rect x="40" y="590" width="1000" height="160" fill="#7A3B10" />', fill=' fill="#FFFFFF"'),
-            "drop shadow": lambda text: label.sub(lambda m: m[0].replace('x="60"', 'x="63" fill="#BBBBBB"') + m[0], text),
-            "outlined on stripes": on(before='<path d="M0 600H1200V620H0zM0 640H1200V660H0zM0 680H1200V700H0z" fill="#222222" />',
-                                      fill=' fill="#FFFFFF" stroke="#000000" stroke-width="8"'),
-            "faint number behind": on(before='<text x="50" y="740" font-size="180" opacity="0.12">1</text>'),
-            "one number in colour": lambda text: text.replace(">甲班: 92 %<", '>甲班: <tspan fill="#B00020">92</tspan> %<'),
-            "vertical": lambda text: label.sub('<text x="1100" y="80" font-size="60" writing-mode="vertical-rl">甲班交得最齊</text>', text),
-            "old vertical": lambda text: label.sub('<text x="1100" y="80" font-size="60" writing-mode="tb">甲班交得最齊</text>', text),
-            "title word as a pale backdrop": on(before='<text x="500" y="860" font-size="300" fill="#F3F3F3">甲班</text>'),
-            "hollow letters": on(fill=' fill="none" stroke="#1F1F1F" stroke-width="3"'),
-            "gradient": lambda text: on(before='<defs><linearGradient id="g"><stop stop-color="#8E420B" /><stop offset="1" stop-color="#2B2420" />'
-                                               '</linearGradient></defs>', fill=' fill="url(#g)"')(text),
-        }
-        for name, change in designs.items():
-            with self.subTest(name):
-                svg = self.own(change)
-                self.assertNotEqual(svg.read_text(encoding="utf-8"), self.own(name="same.svg").read_text(encoding="utf-8"))
-                (self.base / "same.svg").unlink()
-                code, out, _ = self.raster("--overlay", svg)
-                self.assertEqual(code, 0, out)
 
 
 class CommandTests(Base):

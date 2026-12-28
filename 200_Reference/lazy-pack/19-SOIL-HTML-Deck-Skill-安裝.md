@@ -215,6 +215,12 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
    python3 scripts/validate_interactive_spec.py --spec spec.yaml
    ```
 
+   Also fill `deck.audience`, `purpose`, `duration_min` and `takeaway`, the
+   `concept` block (each sub-concept, misconception and fact with the pages
+   that handle it) and `key: true` on one to three pages. WARN lines about
+   phase balance, long runs without a question or hands-on interaction, or a
+   takeaway missing from the closing page must be fixed or explained.
+
 4. Golden trio: make three sample pages first (the cover, an ordinary content
    page, the most typical interactive page) and review them yourself; keep
    going without waiting unless a teaching goal or major choice is still open.
@@ -373,9 +379,20 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml
 # 開頭是「【填入】」的值都是範例，要整句換掉；--final 看到這個記號（或 learning_task、core_point、speaker_only 和範本原句一字不差）會報錯。
 deck:
   title: "【填入】互動簡報主題"
+  audience: "【填入】受眾"
+  purpose: "【填入】用途：教學、研習、提案、操作說明、交接或研究摘要"
+  duration_min: "【填入】上課或報告幾分鐘（只寫數字）"
+  takeaway: "【填入】要帶走的一句話"
   slide_count: 3
   portability: single_file  # 只收 single_file 或 online（online 才能用 CDN 與相對路徑資源）
 schema_version: soil_interactive_deck_v1
+# 先想好的東西各在第幾頁處理（欄位和 soil-general-deck 相同）；--final 會核對頁碼，還沒有頁面處理的會提醒。
+concept:
+  sub_concepts:
+    - {text: "【填入】子概念", pages: [2]}
+  misconceptions:                 # 一般簡報寫受眾的盲點或疑慮
+    - {wrong: "【填入】常見誤解", right: "【填入】正確理解", pages: [2]}
+  facts: []                       # 例：- {text: "一定要出現的定義、數字或案例", pages: [2]}
 canvas:
   target_ratio: "16:9"
   narrow_breakpoint_px: 600       # 這個寬度以下改單欄、允許目前頁垂直捲動
@@ -403,6 +420,7 @@ slides:
     interaction: {type: none}
     accessibility: {touch: true, reduced_motion: true, keyboard: true}
   - page: 2
+    key: true                     # 關鍵頁：整份標一到三頁，版面要看得出比較重要
     soil_phase: attention
     role: data
     learning_task: "【填入】要觀察的輸入與結果關係"
@@ -1239,7 +1257,7 @@ row on a dark background. Crop each icon, then run:
 python3 "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py" --dir images
 ```
 
-The script expects files named `icon_*.png` unless specific files are passed. It writes `<name>_nobg.png` next to each original and leaves the original untouched; pass `--in-place` only when overwriting is really wanted. Files already ending in `_nobg` are skipped.
+The script expects files named `icon_*.png` unless specific files are passed. It writes `<name>_nobg.png` next to each original and leaves the original untouched; pass `--in-place` only when overwriting is really wanted (the previous image is kept as `<name>.before-nobg.png`). An image without any dark background is left as it is. Files already ending in `_nobg` are skipped.
 
 ## Optional Publishing
 
@@ -1347,7 +1365,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
 
 1. 定義每頁的學習任務、核心主張、版型與互動類型；先看 `references/interaction-router.md`。`layout.id` 與 `semantic_structure` 只用 `references/soil-deck-core.md` 的共用清單。
 2. 在規格裡鎖定 `canvas`（目標比例、窄螢幕斷點）與 `design_system`（配色、字型堆疊與替代規則、固定外殼、動畫時間）。沒有指定風格時沿用 starter 的淺色。
-3. 寫 HTML 之前先驗規格。它檢查型別、頁數、階段順序、共用詞彙、語意路由、互動的 goal／trigger／states／fallback、visual.mode、畫布與設計系統、無障礙宣告，並對同一版型連續超過兩頁、標題超過 10 個中文字印 WARN；不會判斷教材對不對。
+3. 寫 HTML 之前先驗規格。它檢查型別、頁數、階段順序、共用詞彙、語意路由、互動的 goal／trigger／states／fallback、visual.mode、畫布與設計系統、無障礙宣告，並對同一版型連續超過兩頁、標題超過 10 個中文字印 WARN；教學節奏也印 WARN：三段比例失衡、連續六頁以上沒有讓受眾停下來想、帶走句沒出現在收尾頁。有問句、提問頁、練習頁，或要動手的互動（quiz、decision_tree、drag_match、slider、filter_cards、sortable_table、toggle_compare、hotspot）才算停下來；reveal、stepper、tabs、chart 是講者在推進，不算。它不會判斷教材對不對。
 
    ```bash
    python3 scripts/validate_interactive_spec.py --spec spec.yaml
@@ -1356,7 +1374,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
 4. 先做封面、一般內容、代表性互動三頁，自審後依使用者既有授權繼續；只有教學目的或重大選擇未決才停。
 5. 圖片照 `image-generator` 生成；每張 AI 圖旁邊寫好 `.ai.json`，每張圖（含非 AI 圖）登記進圖片清單 `assets.yaml`（分工見下）。收費課程不用本機 Qwen 圖與授權不明的圖。生圖不能用而使用者不同意換引擎時，先做沒有 AI 圖的版本（版面用即時文字、SVG 與原生元件完成，不放假圖），在清單裡把缺的圖標 `status: pending` 當待補清單。
 6. 單檔資產用 `python3 scripts/embed_assets.py --template <template.html> --output <new.html> --asset COVER=<image.png>`。範本 token 為 `{{ASSET_COVER}}`；CSS／JS 可用 `--text STYLE=<style.css>` 對應 `{{TEXT_STYLE}}`；字型檔（.woff2、.ttf）也可以用 `--asset` 內嵌。來源位元直接 base64，不轉 JPEG，所以透明度與動畫幀保留。既有輸出會被拒絕，不覆寫作品。
-7. **內容正確性**：逐項核對並寫進規格根層 `content_checks`，做法與欄位和 `soil-general-deck` 相同：每個例題重算、公式與記號核對、幾何圖符合宣稱的性質、圖表標軸／單位／樣本／日期、每個外部事實在根層 `sources` 有出處、不捏造引用與統計。然後加 `--final` 再驗一次規格：上版文字有兩位數以上、小數、百分比、分數或數學符號的頁，以及數據頁、幾何頁、有引用的頁，沒有核對紀錄就報錯；計算、公式、幾何、出處標 unverifiable 也報錯。
+7. **內容正確性**：逐項核對並寫進規格根層 `content_checks`，做法與欄位和 `soil-general-deck` 相同：每個例題重算、公式與記號核對、幾何圖符合宣稱的性質、圖表標軸／單位／樣本／日期、每個外部事實在根層 `sources` 有出處、不捏造引用與統計。然後加 `--final` 再驗一次規格：上版文字有兩位數以上、小數、百分比、分數或數學符號的頁，以及數據頁、幾何頁、有引用的頁，沒有核對紀錄就報錯；計算、公式、幾何、出處標 unverifiable 也報錯。`--final` 同時核對 `concept`（子概念、常見誤解、必要事實各在第幾頁處理）：頁碼不存在報錯，還沒有頁面處理的、`deck` 沒寫受眾用途時間帶走句的、每分鐘超過兩頁的、沒標 `key: true` 的印 WARN。
 
    ```yaml
    content_checks:
@@ -1385,6 +1403,10 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
    - 按 Enter 需要使用者同意（沒帶旗標結束碼 3）。使用者的要求沒有講到鍵盤或 Enter 驗收時，先在對話問一次：要在這份本機簡報的哪些可點元素上按 Enter。使用者答應後，那些呼叫才加 `--user-approved=submit`；本文件不代表使用者同意。Tab、Space、方向鍵不需要旗標，但包裝腳本擋不到 Space：焦點落在送出、確認類按鈕或會對外送出資料的元素（例如連網投票）時，不按 Space，和 Enter 一樣先問。
    - 點擊前包裝腳本會先讀按鈕：標成「送出」「確認」「提交」這類字樣、或表單裡的送出按鈕，沒有旗標同樣結束碼 3。測驗頁的「送出答案」「確認」要點時，和 Enter 放在同一個問題裡一次問清楚，使用者答應後那些點擊才加 `--user-approved=submit`。
    - 排程或沒有人可以回答時，不加旗標：照做 Tab 焦點、方向鍵與其他驗收，Space 只按在不會送出的元素上，交付紀錄寫明「Enter 與送出類按鈕觸發未實跑（需使用者同意）」，不用 `eval` 或 `run-code` 代替按鍵。
+
+## 訊息裡看不到的值
+
+兩支驗證腳本引用規格或網頁的字時，都先經過 `scripts/messages.py`：標著「密碼／帳密／登入碼／password／pass／PWD／PIN」的值、金鑰、證件、電話、信箱、本機路徑、內部網址、網址裡的帳號密碼與 `token=` 這類參數，以及連續 7 位以上的數字都會遮掉；2026/12/28 這種日期、NT$1,234,567 這種千分位、1234567 元與「2024-2026 年」照樣顯示。照訊息裡的頁碼去找原文，回報時同樣不要抄出來。`deck_checks.py`、`messages.py`、`plan_checks.py`、`safe_save.py`、`sensitive.py` 和 `soil-general-deck` 逐位元相同，要改就改那邊再複製過來，測試會比對。
 
 ## 圖片清單與 AI 圖紀錄
 
@@ -1685,7 +1707,13 @@ import argparse
 import base64
 import io
 import sys
-from PIL import Image
+
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import safe_save  # noqa: E402
+if __name__ == "__main__":
+    safe_save.listen("中途停掉，沒有寫出檔案；原本的檔案沒有改動。")
+from PIL import Image  # noqa: E402
 
 
 IMG_DIR = Path.cwd() / "type2_v8_fresh_generated_plates"
@@ -1922,7 +1950,7 @@ goto(1);
 </body>
 </html>"""
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(html, encoding="utf-8")
+    safe_save.save(OUT, lambda draft: draft.write_text(html, encoding="utf-8"), label="before-overwrite")      # 覆寫時旁邊留舊版
     print(OUT)
 
 
@@ -1938,7 +1966,13 @@ if __name__ == "__main__":
         sys.exit(f"Refusing to write inside the skill folder: {OUT}")
     if OUT.exists() and not cli.overwrite:
         sys.exit(f"{OUT} already exists; pass --overwrite or choose another --out")
-    main()
+    try:
+        main()
+    except safe_save.Stopped as stopped:
+        print("中途停掉，沒有寫出檔案；原本的檔案沒有改動。", file=sys.stderr)
+        sys.exit(stopped.exit_code)
+    except OSError as error:                # 唯讀、空間不足、圖檔損壞
+        sys.exit(f"沒有寫出 {OUT.name}，原本的檔案沒有改動：{safe_save.explain(error)}")
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_BUILD_TYPE3_HTML_V3_SOIL_SKILL_PY_CF4E278985
 
 # soil-html-deck/scripts/deck_checks.py
@@ -2245,7 +2279,7 @@ def run_ai_record_check(images: list[Path], commercial: bool, tool: Path | None 
     errors = [f"AI 圖紀錄：{line[4:].strip()}" for line in lines if line.startswith("FAIL ")]
     summary = next((line for line in reversed(lines) if line.startswith(("PASS：", "FAIL："))), "")
     if result.returncode != 0 and not errors:
-        errors.append("AI 圖紀錄檢查失敗：" + (summary or (result.stdout + result.stderr).strip()[-300:]))
+        errors.append("AI 圖紀錄檢查失敗：" + (summary or " / ".join((result.stdout + result.stderr).strip().splitlines()[-5:])))
     return errors, summary
 
 
@@ -2343,12 +2377,19 @@ from pathlib import Path
 import re
 import sys
 
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import messages 之前）
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import safe_save  # noqa: E402
+if __name__ == "__main__":
+    safe_save.listen("STOP：中途停掉，沒有寫出檔案。")
+import messages  # noqa: E402
+
 
 def fill_tokens(template: str, entries: list[str], category: str) -> str:
     for entry in entries:
         name, separator, filename = entry.partition("=")
         if not separator or not re.fullmatch(r"[A-Z][A-Z0-9_]*", name):
-            raise ValueError(f"參數需為大寫 TOKEN=檔案：{entry}")
+            raise ValueError(f"參數需為大寫 TOKEN=檔案：{messages.quote(entry, 60)}")
         marker = "{{" + category + "_" + name + "}}"
         if marker not in template:
             raise ValueError(f"範本沒有 {marker}")
@@ -2372,7 +2413,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.output.exists():
-            raise FileExistsError(f"輸出已存在，請另選檔名：{args.output}")
+            return messages.fail("STOP：輸出已存在，請另選檔名：", path=args.output)
         html = args.template.read_text(encoding="utf-8-sig")
         html = fill_tokens(html, args.asset, "ASSET")
         html = fill_tokens(html, args.text, "TEXT")
@@ -2380,18 +2421,573 @@ def main() -> int:
         if unresolved:
             raise ValueError("仍有未填 token：" + ", ".join(sorted(set(unresolved))))
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("x", encoding="utf-8") as output:
-            output.write(html)
+        safe_save.save(args.output, lambda draft: draft.write_text(html, encoding="utf-8"), new=True)      # 中途停掉不會留下半個檔
+    except safe_save.Stopped as stopped:
+        print("STOP：中途停掉，沒有寫出檔案。", file=sys.stderr)
+        return stopped.exit_code
     except (OSError, ValueError) as error:
-        print(f"STOP：{error}", file=sys.stderr)
-        return 2
-    print(f"已建立 {args.output}；資產位元保留，未壓縮或轉換格式。")
+        return messages.fail("STOP：", error)
+    print(f"已建立 {messages.show_path(args.output)}；資產位元保留，未壓縮或轉換格式。")
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_EMBED_ASSETS_PY_5000B4F1C3
+
+# soil-html-deck/scripts/messages.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/messages.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/messages.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_MESSAGES_PY_F2BB7F801C'
+"""檢查訊息的唯一出口：引用頁面、網頁、備註或規格的字，都在這裡遮掉密碼、金鑰、個資與長數字之後才看得到。
+soil-general-deck 與 soil-html-deck 共用，兩份逐位元相同。
+
+其他腳本用 quote() 引用文字時，拿到的是帶著完整原文的記號，不是可以直接看的字；只有 Redactor.clean() 會把它遮好、
+截短成「…」，只有 report() 與 fail() 會印到畫面。這樣不管哪一條檢查、用什麼寫法引用，都不會漏遮。
+
+遮什麼：
+  1. 整份簡報與規格裡，寫著「密碼／password／PWD／PIN」的那個值，不論長什麼樣；值寫在隔壁儲存格、旁邊的文字框或下一段也算。
+     先收集好，再套到每一條訊息。
+  2. 看得出格式的金鑰、證件、電話、信箱、本機路徑，以及網址裡的帳號密碼與 token=、signature= 這類參數的值。
+  3. 拿掉零寬字元、轉成半形、略過分隔符號（空白、各種破折號與中間點、斜線、換行…）後連續 7 位以上的數字，一律遮，不判斷是不是電話；一般的長數字也因此看不到值，靠訊息裡的頁碼找。
+     寫成日期（2026/12/28、2026-12-28、115/12/28）而且真的有那一天的、千分位的金額與數量（NT$1,234,567）、前後寫著單位的
+     （1234567 元）、寫著「年」的起訖年（2024-2026 年）照樣顯示。
+"""
+from __future__ import annotations
+
+import datetime
+import os
+import re
+import sys
+import unicodedata
+
+import deck_checks
+import sensitive
+
+INVISIBLE = dict.fromkeys([0xAD, 0x34F, 0x61C, 0x180E, 0xFEFF, *range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x2070)])      # 零寬與控制方向的字元：看不到，整個拿掉
+
+
+def _half_width() -> dict[int, int]:
+    """長得像的字換成同一個半形字，一個換一個，位置不變：全形字、各種空白、各國與上下標、圈圈的數字，還有常拿來隔開號碼的
+    破折號與中間點。"""
+    table = {code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)}
+    for code in range(0x80, 0x1FC00):
+        char = chr(code)
+        digit = unicodedata.digit(char, None)
+        kind = unicodedata.category(char)
+        if digit is not None:
+            table[code] = ord(str(digit))
+        elif kind in ("Zs", "Zl", "Zp") or code in (0x115F, 0x1160, 0x3164, 0xFFA0):
+            table[code] = ord(" ")
+        elif kind == "Pd" or char in "−⁃·‧・･•∙⋅ーｰ─━┄┅┈┉╌╍╴╶╸╺⎯＿￣_":       # 長音符號與製表線也常被當成破折號打
+            table[code] = ord("-")
+        elif char in "⁄∕":
+            table[code] = ord("/")
+        elif char in "〜∼˜":
+            table[code] = ord("~")
+        elif char in "…⋯‥":
+            table[code] = ord(".")
+    return table
+
+
+HALF = _half_width()
+GAP = r"[^\S\n]{0,8}"                       # 標籤為了對齊，中間常加空白：密　碼、帳　號
+LABEL = re.compile(rf"(?i)(?:密{GAP}碼|密{GAP}码|通{GAP}行{GAP}碼|登{GAP}入{GAP}碼|帳{GAP}密|口令|password|passwd|passcode|passphrase|(?<![A-Za-z])(?:pwd|pw|pin)(?:\s*碼)?(?![A-Za-z])"
+                   r"|(?<![A-Za-z])pass(?=\s*[:=]\s*[!-~]{4}))(?!子|學)")
+JOINT = re.compile(r"[\s:=→⇒➔➜>\-–—「『(【\[\"'“‘/、,是為为]*")
+STRONG = re.compile(r"[:=→⇒➔➜>「『(【\[\"'“‘是為为]")           # 有這些接著的就是值；只隔空白時要看起來像密碼才算
+ODD = re.compile(r"\d|[^A-Za-z0-9'.\-]|[a-z][A-Z]|[A-Z]{2}")
+SHORTEST = 4                                                     # 比 4 個字短的不當成密碼，免得把一般數字全遮掉
+# 比對的是換成半形之後的字。頓號與逗號加空白是在列數字（24、38、61），不算分隔。
+# 後面幾段看形狀：09 開頭 4-3-3 的手機、0 開頭的市話怎麼隔都算；4-4-4-4 的卡號，用同一個符號或只用空白隔開就算（頓號、逗號、分號除外，那多半在列年份）。
+LONG_NUMBER = re.compile(r"\+?\(?\d(?:(?:[\s\-.()+/~_*|\ufe0f\u20e3]|,(?!\s)){0,4}\d){6,}"
+                         r"|(?<!\d)09\d\d(?:[^\w\s]{1,3}\s{0,3}|一|\s{1,60})\d{3}(?:[^\w\s]{1,3}\s{0,3}|一|\s{1,60})\d{3}(?!\d)"
+                         r"|(?<!\d)0[2-9](?:[^\w\s、,;]{0,3}\d){7,8}(?!\d)"
+                         r"|(?<!\d)0[2-8]\d{0,2}(?:[^\w\s]{1,3}|一)\d{3,4}(?:[^\w\s]{1,3}|一)\d{4}(?!\d)|(?<!\d)\d{4}([^\w\s、,;]{1,3})\d{4}\1\d{4}\1\d{4}(?!\d)"
+                         r"|(?<!\d)\d{4}(?:\s{1,60}\d{4}){3}(?!\d)")
+# 前面寫著電話、卡號、護照、身分證這類字，後面的號碼不管用什麼隔開都算（頓號、逗號加空白、很多空白）；中間只能有「號碼」「是」和標點
+ID_NAME = (rf"(?:電{GAP}話|手{GAP}機|市{GAP}話|傳{GAP}真|專{GAP}線|帳{GAP}[號戶]|證{GAP}號|字{GAP}號|統{GAP}編|護{GAP}照|卡{GAP}號|身{GAP}[分份]{GAP}證|居{GAP}留{GAP}證|信用卡|健保卡"
+           r"|(?<![A-Za-z])(?:tel|phone|mobile|fax|passport|(?:credit )?card (?:no|number))(?![A-Za-z]))")
+NAMED_NUMBER = re.compile(rf"(?i){ID_NAME}\s{{0,60}}(?:(?:號碼|字號|證號|號|是|為|no(?![a-z])|number|[^\w\s])\s{{0,60}}){{0,8}}([A-Za-z]{{0,2}}[^\w\n]{{0,3}}\d(?:[^\w\n]{{0,40}}\d){{6,}})")
+NAMED = re.compile(rf"(?i){ID_NAME}(?:號碼|字號|證號|號)?[\s:]*$")
+DATE = re.compile(r"(?<!\d)(?:(?P<y>(?:19|20)\d\d)(?P<s>[-/.])(?P<m>\d{1,2})(?P=s)(?P<d>\d{1,2})|(?P<ry>1[0-2]\d)(?P<rs>[/.])(?P<rm>\d{1,2})(?P=rs)(?P<rd>\d{1,2}))"
+                  r"(?!\d|(?:[/.]|-(?!(?:\d{3}/)?\d{1,2}/\d{1,2}(?![\d/])))\d{1,3}(?!\d)|[-/.]\d{4}(?![-/.]\d))")
+# 後面還接著一節數字的不是日期；接的是「-12/31」「-109/07/31」時是一段期間
+# 一看就是金額、數量或年份的長數字照樣顯示：千分位逗號（1,234,567）、前後寫著單位（1234567 元、$1234567）、寫著「年」的起訖年（2024-2026 年）
+GROUPED = re.compile(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
+COUNTED = re.compile(r"[1-9]\d{6,11}(?:\.\d+)?")
+YEARS = re.compile(r"(?:(?:19|20)\d\d|1[0-2]\d)(?:\s?[-~/]\s?(?:(?:19|20)\d\d|1[0-2]\d))+")
+# 單位只認不會和人名、校名、電話混在一起的：「27123456 張老師」「預約 27123456」「4110512 元智」都不是數量
+UNIT_BEFORE = re.compile(r"(?:(?:NT|US|HK|(?<![A-Za-z]))[$€¥£]|(?<![A-Za-z])(?:NTD|USD)|新台幣|新臺幣|人民幣)\s?$")
+UNIT_AFTER = re.compile(r"\s?(?:[%‰]|(?:[萬億]?元|[萬億年月頁]|美元|歐元|日圓|公[里尺分克斤噸頃]|平方公[里尺分])(?![\u3400-\u9fff]))")
+NOT_A_QUANTITY = re.compile(rf"{ID_NAME}|聯絡|分機|學號|編號|代碼|序號|(?<![a-z])(?:id|no)(?![a-z])", re.I)
+HIDDEN, HIDDEN_NUMBER = "（已遮）", "（7 位以上的數字，已遮）"
+URL_SECRET = re.compile(r"(?<=://)[^/\s@\"'?#]+(?=@)|(?<==)[^&#\s\"'<>]+")
+URL_FIELD = re.compile(r"(?i)[?&;#][\w.\[\]-]*(?:key(?!word)|token|secret|sig|signature|auth|code|pass|passwd|password|pwd|pin|credential|session|sid)[\w.\[\]-]*$")
+QUOTE = re.compile("\x02(\\d+)\x1f([^\x1f]*)\x1f([^\x03]*)\x03")
+
+
+def page_list(numbers) -> str:
+    """「第 1、3、5 頁」；太多頁時只列前 12 頁。"""
+    numbers = [str(number) for number in dict.fromkeys(numbers)]
+    return "第 " + "、".join(numbers[:12]) + (f" 等 {len(numbers)}" if len(numbers) > 12 else "") + " 頁"
+
+
+def visible(text: str) -> str:
+    """拿掉零寬字元：夾在號碼中間時看起來一樣，卻會讓比對認不出來。"""
+    return text.translate(INVISIBLE)
+
+
+def comparable(text: str) -> str:
+    """找電話、卡號、信箱用的寫法：全形、零寬字元、各種空白與破折號都統一。"""
+    return visible(unicodedata.normalize("NFKC", text)).translate(HALF)
+
+
+def _joined(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """照順序排好，重疊的併成一塊。"""
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def _long_numbers(half: str) -> list[tuple[int, int]]:
+    """連續 7 位以上數字的位置。寫成日期、而且真的有那一天（2026/12/28、115/12/28）的先蓋掉，不算在內。"""
+    def cover(match) -> str:
+        year = int(match.group("y")) if match.group("y") else int(match.group("ry")) + 1911
+        try:
+            datetime.date(year, int(match.group("m") or match.group("rm")), int(match.group("d") or match.group("rd")))
+        except ValueError:
+            return match.group()
+        return "D" * len(match.group())
+    found = [match.span() for match in LONG_NUMBER.finditer(DATE.sub(cover, half)) if not _plainly_a_quantity(half, *match.span())]
+    return _joined(found + [match.span(1) for match in NAMED_NUMBER.finditer(half)])
+
+
+def _plainly_a_quantity(half: str, start: int, end: int) -> bool:
+    """這串長數字一看就是金額、數量或年份。0 開頭、前面有加號或括號、前面寫著電話或證號的不算；分不出來就當成不是，寧可遮。"""
+    before, after = half[max(start - 12, 0):start], half[end:end + 5]
+    if half[start] == "(" and after.startswith(")"):            # (1,234,567) 是會計的負數
+        start, after = start + 1, after[1:]
+    elif re.search(r"(?:^|[^A-Za-z0-9)\-])-$", before):         # 負號；接在數字、英文或另一個橫線後面的是分隔
+        before = before[:-1]
+    text = half[start:end]
+    if before.rstrip().endswith(("+", "(")) or re.search(r"[\d.,/-]$", before) or re.match(r"[,./-]?\d", after) or NOT_A_QUANTITY.search(before):
+        return False
+    if YEARS.fullmatch(text) and re.match(r"\s?(?:學?年|年度)", after):
+        return True
+    money = bool(UNIT_BEFORE.search(before))
+    if not money and re.search(r"(?<![A-Za-z])[A-Za-z]{1,2}\s?$", before):         # 證號前面的一兩個字母；GDP 這種縮寫不是
+        return False
+    return bool(GROUPED.fullmatch(text) or (COUNTED.fullmatch(text) and (money or UNIT_AFTER.match(after))))
+
+
+def _plain(text: object) -> str:
+    """原文裡剛好有記號用的控制字元時換成空白，才不會把引文提早結束。"""
+    return re.sub("[\x02\x03\x1e\x1f]", " ", str(text))
+
+
+def _in_addresses(half: str) -> list[tuple[int, int]]:
+    """網址裡要遮的地方：帳號密碼（//帳號:密碼@），以及名稱像 token、key、signature 的參數值。"""
+    return [match.span() for match in URL_SECRET.finditer(half)
+            if half[match.start() - 1] == "/" or URL_FIELD.search(half[max(match.start() - 60, 0):match.start() - 1])]
+
+
+def quote(text: object, limit: int = 24) -> str:
+    """引用一段字；顯示成「前 limit 個字」。"""
+    return f"\x02{limit}\x1f\x1f{_plain(text)}\x03"
+
+
+deck_checks.quote = quote        # 規格檢查引用的字也走這個出口
+
+
+def quote_near(text: str, marker: str, limit: int = 30) -> str:
+    """引用記號附近的字：長段落裡只有後面一小處沒換掉時，看得出是哪裡。"""
+    return f"\x02{limit}\x1f{marker}\x1f{_plain(text)}\x03"
+
+
+def quote_from(text: str, offset: int, limit: int = 24) -> str:
+    """從第 offset 個字附近開始引用：兩段很長的字只差在後面時，看得到差在哪裡。"""
+    return f"\x02{limit}\x1f\x1e{offset}\x1f{_plain(text)}\x03"
+
+
+def quote_part(text: str, start: int, end: int, limit: int = 24) -> str:
+    """只引用第 start 到 end 個字，但用整段字判斷要不要遮：密碼或電話拆成兩種格式時，單看其中一段認不出來。"""
+    return f"\x02{limit}\x1f\x1e{start},{end}\x1f{_plain(text)}\x03"
+
+
+def _runs(text: str) -> list[str]:
+    """一段字裡的英數串，連同用斜線或逗號隔開的每一節。"""
+    found = [run.strip("\"'()[]{}<>,.;:!?") for run in re.findall(r"[!-~]+", text)]
+    return [part for run in found for part in dict.fromkeys([run, *re.split(r"[/,;|]", run)]) if len(part) >= SHORTEST]
+
+
+def _labelled(text: str) -> tuple[set[str], bool]:
+    """(同一行裡密碼標籤後面的值, 這一行是不是只寫了標籤、值在別處)。"""
+    text, values, waiting = visible(text).translate(HALF), set(), False
+    for match in LABEL.finditer(text):
+        joint = JOINT.match(text, match.end()).group()
+        body = text[match.end() + len(joint):][:80]
+        if not body.strip(" :)]」』】.。"):
+            waiting = True
+            continue
+        strong = bool(STRONG.search(joint))
+        runs = [run for run in _runs(body) if strong or ODD.search(run)]
+        values.update(runs)
+        if strong and not runs:
+            word = re.match(r"[^\s，。；、,;()（）」』】]{4,20}", body)
+            values.update([word.group()] if word else [])
+    return values, waiting
+
+
+def _whole(text: str) -> set[str]:
+    """標籤隔壁那一格：整格都是值。"""
+    text = visible(text).translate(HALF).strip()
+    return {*_runs(text), *([text] if SHORTEST <= len(text) <= 30 and re.search(r"[A-Za-z0-9]", text) else [])}
+
+
+def _whole_number(text: str) -> set[str]:
+    """標籤隔壁那一格是一串號碼（7 位以上，沒有別的字）時，整格都是值。"""
+    text = visible(text).translate(HALF).strip()
+    return {text} if re.fullmatch(r"[A-Za-z]{0,2}(?:[^\w\n]{0,40}\d){7,30}", text) else set()
+
+
+def _beside(item, items: list) -> list:
+    """標籤旁邊可能放值的物件：表格的右邊一格與下面幾格；文字框右邊與下面最近的一個，還有疊放順序的下一個。"""
+    others = [other for other in items if other is not item and other.text.strip()]
+    left, top, width, height = item.box
+    if item.kind == "cell":
+        row = [other for other in others if other.table == item.table and abs(other.box[1] - top) < 0.01 and other.box[0] > left]
+        return sorted(row, key=lambda other: other.box[0])[:1] + [other for other in others if other.table == item.table and abs(other.box[0] - left) < 0.01 and other.box[1] > top]
+    right = [other for other in others if other.box[0] >= left + width / 2 and other.box[1] < top + height and other.box[1] + other.box[3] > top]
+    below = [other for other in others if other.box[1] >= top + height / 2 and other.box[0] < left + width and other.box[0] + other.box[2] > left]
+    following = items[items.index(item) + 1:]
+    return (sorted(right, key=lambda other: other.box[0])[:1] + sorted(below, key=lambda other: other.box[1])[:1]
+            + [other for other in following if other.text.strip()][:1])
+
+
+def _strings(value: object):
+    """規格裡的每一段字，照順序；清單組成的表格另外配好同一欄的上下格。"""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(item, (dict, list)) or item is None or not _labelled(str(key))[1]:
+                yield from _strings(item)
+            else:
+                yield f"{key}：{item}"          # 「密碼: 值」寫成欄位名稱和值
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+    elif value is not None:
+        yield str(value)
+
+
+def _columns(value: object):
+    """規格表格的每一欄（由上到下）。"""
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _columns(item)
+    elif isinstance(value, list):
+        rows = [row for row in value if isinstance(row, list)]
+        if len(rows) > 1:
+            yield from ([str(row[spot]) for row in rows if spot < len(row)] for spot in range(max(map(len, rows))))
+        for item in value:
+            yield from _columns(item)
+
+
+class Shown(str):
+    """已經遮好、可以印出來的訊息；再交給 clean() 時原樣送回，不會把遮完的字又當成密碼的值。"""
+
+
+def _any_of(values: set[str]) -> re.Pattern:
+    """找得到其中任何一個值的樣式，長的優先；值中間的空白可多可少。"""
+    ordered = sorted(values, key=len, reverse=True)
+    return re.compile("|".join(r"\s*".join(map(re.escape, value.split())) for value in ordered) or r"(?!)")
+
+
+class Redactor:
+    """收集整份簡報與規格的敏感值，再把每一條訊息變成可以給人看的樣子。"""
+
+    def __init__(self, pages=(), notes=(), spec: object = None):
+        self.values: set[str] = set()               # 密碼
+        self.numbers: set[str] = set()              # 前面寫著電話、卡號這類字的號碼；引用單獨一行時看不到那個字，所以先記下來
+        self._patterns = None
+        for items in [items for page in pages for items in (page.items, page.backdrop)]:      # backdrop 是母片上的
+            for item in items:
+                self._sequence(item.lines)
+                last = visible(item.text.rstrip().split("\n")[-1]).translate(HALF) if item.lines else ""
+                for named, found, take in ((_labelled(last)[1], self.values, _whole), (NAMED.search(last), self.numbers, _whole_number)):
+                    for other in _beside(item, items) if named else []:
+                        found |= take(other.text)
+                if item.chart:
+                    self._sequence(item.chart.words)
+        for text in notes:
+            self._sequence(str(text).splitlines())
+        self._sequence(list(_strings(spec)))
+        for column in _columns(spec):
+            self._sequence(column)
+            if column and _labelled(column[0])[1]:
+                for text in column[1:]:
+                    self.values |= _whole(text)
+
+    def _sequence(self, lines: list[str]) -> None:
+        """一串前後相接的字：值可能在同一行，也可能在下一行。"""
+        lines = [line for text in lines for line in text.splitlines() if line.strip()]
+        for index, line in enumerate(lines):
+            values, waiting = _labelled(line)
+            self.values |= values | {value for value in sensitive.find_passwords(visible(line).translate(HALF)) if len(value) >= SHORTEST}
+            if waiting and index + 1 < len(lines):
+                self.values |= _whole(lines[index + 1])
+        self.numbers |= {match.group(1) for match in NAMED_NUMBER.finditer(visible("\n".join(lines)).translate(HALF))}
+        self._patterns = None
+
+    def _long(self, half: str) -> list[tuple[int, int]]:
+        """長數字的位置，加上先前記下來的號碼。"""
+        return _joined(_long_numbers(half) + [match.span() for match in self._found()[1].finditer(half)])
+
+    def _found(self) -> tuple[re.Pattern, re.Pattern]:
+        if self._patterns is None:
+            self._patterns = _any_of(self.values), _any_of(self.numbers)
+        return self._patterns
+
+    def spans(self, text: str, long_numbers: bool = True) -> list[tuple[int, int, str]]:
+        """要遮的地方 (起點, 終點, 換成什麼)；重疊的併成一塊。"""
+        half = text.translate(HALF)
+        found = [(match.start(), match.end(), match.group()[:4] + "…" + HIDDEN) for _, rule in sensitive.KEYS + sensitive.MAYBE_KEYS for match in rule.finditer(half)]
+        found += [(match.start(), match.end(), HIDDEN) for match in self._found()[0].finditer(half)]
+        addresses = _in_addresses(half)
+        found += [(start, end, HIDDEN) for start, end in addresses]
+        words = {**{value: HIDDEN for value in [*sensitive.find_passwords(half), *_labelled(half)[0]]},
+                 **{value: f"〔{label}〕" for label, values in sensitive.find_personal(half).items() for value in values}}
+        for value, shown in words.items():
+            start = half.find(value)
+            while start >= 0:
+                if shown != "〔電子郵件〕" or not any(first <= start < last for first, last in addresses):      # //帳號:密碼@網站 不是信箱，網站名稱要留著
+                    found.append((start, start + len(value), shown))
+                start = half.find(value, start + len(value))
+        if long_numbers:
+            found += [(start, end, HIDDEN_NUMBER) for start, end in self._long(half)]
+        merged: list[tuple[int, int, str]] = []
+        for start, end, shown in sorted(found, key=lambda span: (span[0], -span[1], span[2] == HIDDEN_NUMBER)):      # 同一塊時留說得出是什麼的那個
+            if merged and start < merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], end), merged[-1][2])
+            else:
+                merged.append((start, end, shown))
+        return merged
+
+    def _pieces(self, text: str, part: tuple[int, int] | None = None) -> list[str]:
+        """一個字一格，遮掉的地方整塊算一格，截短時才不會露出一半。part 是只要第幾到第幾個字；要不要遮還是看整段。"""
+        spot, last = (len(visible(text[:edge])) for edge in part or (0, len(text)))
+        text, pieces = visible(text), []
+        for start, end, shown in self.spans(text):
+            if end > spot and start < last:
+                pieces += [*text[spot:start], shown]
+                spot = end
+        return pieces + list(text[spot:last])
+
+    def clean(self, message: str) -> str:
+        """把一條訊息變成可以印出來的樣子。"""
+        if isinstance(message, Shown):
+            return message
+        out, spot = [], 0
+        for match in QUOTE.finditer(message):
+            out += [*self._pieces(message[spot:match.start()]), self._quoted(match.group(3), int(match.group(1)), match.group(2))]
+            spot = match.end()
+        return Shown("".join(out + self._pieces(message[spot:])))
+
+    def _quoted(self, text: str, limit: int, near: str) -> str:
+        def tidy(source: str, part: tuple[int, int] | None = None) -> list[str]:
+            pieces = [" " if piece.isspace() else piece for piece in self._pieces(source, part)]
+            return [piece for index, piece in enumerate(pieces) if piece != " " or (index and pieces[index - 1] != " ")]
+        if near.startswith("\x1e") and "," in near:
+            return "「" + "".join(tidy(text, tuple(map(int, near[1:].split(","))))[:limit]).strip() + "」"
+        pieces, start = tidy(text), 0
+        if near.startswith("\x1e"):
+            start = max(len(tidy(text[:int(near[1:])])) - 8, 0)        # 只拿來數格數；印出來的一律從遮好的整段裡取
+        elif near:
+            start = max("".join(piece if len(piece) == 1 else "\0" for piece in pieces).find(near) - 6, 0)
+        return ("…" if start else "") + "「" + "".join(pieces[start:start + limit]).strip() + "」"
+
+    def side_by_side(self, first: str, second: str, limit: int = 24) -> tuple[str, str, bool]:
+        """並排引用兩段不同的字，從開始不一樣的地方附近引起；第三個值是「印出來還是一樣，差在被遮住的地方」。"""
+        first, second = visible(first), visible(second)
+        offset = len(os.path.commonprefix([first, second]))
+        one, two = (quote_from(text, offset, limit) if offset > limit - 8 else quote(text, limit) for text in (first, second))
+        return one, two, self.clean(one) == self.clean(two)
+
+    def without_secrets(self, text: str) -> tuple[str, list[str]]:
+        """拿掉要遮的值與長數字之後的字，以及裡面的長數字；抽出頁面數字之前先過這裡，才不會把電話拆成一段一段。"""
+        text, kept, spot = visible(text), [], 0
+        for start, end, _ in self.spans(text, long_numbers=False):
+            kept += [text[spot:start], " \u2502 "]
+            spot = end
+        kept = "".join(kept) + text[spot:]
+        half, rest, spot = kept.translate(HALF), [], 0
+        places = self._long(half)
+        for start, end in places:
+            rest += [half[spot:start], " \u2502 "]
+            spot = end
+        return "".join(rest) + half[spot:], [half[start:end] for start, end in places]
+
+
+def report(errors: list[str], warnings: list[str], notes: list[str], closing: str) -> int:
+    """唯一把檢查結果印到畫面的地方；回傳結束代碼。"""
+    redactor = Redactor()
+    for kind, lines in (("ERROR", errors), ("WARN", warnings), ("NOTE", notes)):
+        for line in lines:
+            print(f"{kind}：{redactor.clean(line)}")
+    print(closing)
+    return int(bool(errors))
+
+
+def _yaml_reason(error) -> str:
+    """YAML 的錯誤：只取行號與原因。原因裡用引號括起來的多半是檔案內容（!QAZ2wsx 會被當成標籤），只留語法符號。"""
+    problem = getattr(error, "problem", "") or "YAML 格式錯"
+    if not all(re.fullmatch(r"<[a-z ]+>|\\?\W|\\\w", part) for part in re.findall(r"'(.*?)'", problem, re.S)) or '"' in problem:
+        problem = re.sub(r"(['\"]).*\1", "（內容不顯示）", problem, flags=re.S)
+    hint = "；值的開頭是 !、*、&、%、@ 時要加引號" if re.search(r"tag|alias|anchor|cannot start any token|directive", problem) else ""
+    return f"第 {error.problem_mark.line + 1} 行：{problem}{hint}"
+
+
+def show_path(path: object) -> str:
+    """檔案路徑：家目錄、檔名裡的電話這類一樣遮掉。"""
+    return Redactor().clean(str(path))
+
+
+def fail(what: str, error: object = None, path: object = None) -> int:
+    """讀不到檔案或規格：印原因，不印檔案內容。"""
+    reason = _yaml_reason(error) if getattr(error, "problem_mark", None) is not None else str(error or "")
+    print(what + Redactor().clean(reason) + (show_path(path) if path is not None else ""), file=sys.stderr)
+    return 2
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_MESSAGES_PY_F2BB7F801C
+
+# soil-html-deck/scripts/plan_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/plan_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/plan_checks.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_PLAN_CHECKS_PY_DABC427F97'
+"""規格階段就看得出來的教學問題：三段比例、多久讓受眾停下來想一次、帶走句與引擎一的產物有沒有真的上版。
+
+soil-general-deck 的 validate_core.py 與 soil-html-deck 的 validate_interactive_spec.py 共用，兩份逐位元相同。
+teaching_warnings 規劃時就跑；delivery_checks 加了 --final 才跑。只被同資料夾的腳本 import。
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+import deck_checks
+import messages
+
+PHASE_ORDER = ("hook", "attention", "action")
+PHASE_NAMES = {"hook": "引起動機", "attention": "維持注意", "action": "喚起行動"}
+MIN_ATTENTION, MAX_EDGE = 0.5, 0.35     # 三段常見 15–20／60–70／15–20；超出這個寬鬆範圍才提醒
+MAX_PASSIVE_RUN = 5                     # 每 3 到 5 頁要有一次讓受眾停下來想
+PAUSE_ROLES = {"question", "practice"}
+PAUSE_STRUCTURES = {"decision", "practice"}
+# HTML 規格的互動：要受眾作答、預測或操作的才算停下來想；揭示、分頁、逐步播放與看圖表是講者在推進。
+PAUSE_INTERACTIONS = {"quiz", "decision_tree", "drag_match", "slider", "filter_cards", "sortable_table", "toggle_compare", "hotspot"}
+MAX_PAGES_PER_MINUTE = 2
+CONCEPT_LISTS = (("sub_concepts", "子概念", "text"), ("misconceptions", "常見誤解", "wrong"), ("facts", "必要事實", "text"))
+
+
+def _pauses(slide: dict) -> bool:
+    """這頁有沒有要受眾提問、判斷、預測或練習；上版文字裡有問句、HTML 規格有要動手的互動也算。"""
+    role, structure = slide.get("role"), slide.get("semantic_structure")
+    interaction = slide.get("interaction")
+    kind = interaction.get("type") if isinstance(interaction, dict) else None
+    if isinstance(kind, str) and kind in PAUSE_INTERACTIONS:
+        return True
+    return ((isinstance(role, str) and role in PAUSE_ROLES) or (isinstance(structure, str) and structure in PAUSE_STRUCTURES)
+            or bool(re.search(r"[？?]", deck_checks._flatten_text(slide.get("visible_text")))))
+
+
+def _letters(value: object) -> str:
+    text = unicodedata.normalize("NFKC", deck_checks._flatten_text(value)).lower()
+    return "".join(char for char in text if char.isalnum())
+
+
+def _covers(sentence: str, text: str) -> bool:
+    """收尾頁有沒有講到帶走句：相鄰兩字一組，六成以上出現就算（允許小改寫）。"""
+    sentence, text = _letters(sentence), _letters(text)
+    pairs = {sentence[index:index + 2] for index in range(len(sentence) - 1)}
+    return not pairs or sum(pair in text for pair in pairs) >= 0.6 * len(pairs)
+
+
+def _minutes(value: object) -> float | None:
+    """時間換成分鐘：45、"45 分鐘"、"1.5 小時"、"1 小時 30 分"、"2 節課，共 90 分鐘"。只寫節數時不猜一節幾分鐘。"""
+    text = unicodedata.normalize("NFKC", str(value if value is not None else ""))
+    hours = re.search(r"(\d+(?:\.\d+)?)\s*(?:個)?(?:小時|鐘頭|hours?|hrs?|h\b)", text, re.I)
+    minutes = re.search(r"(\d+(?:\.\d+)?)\s*(?:分|min|m\b)", text, re.I)
+    if hours or minutes:
+        return (float(hours.group(1)) * 60 if hours else 0) + (float(minutes.group(1)) if minutes else 0)
+    plain = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*", text)
+    return float(plain.group(1)) if plain else None
+
+
+def teaching_warnings(data: dict, slides: list) -> list[str]:
+    """規劃階段就看得出來的教學節奏問題；單頁樣張或還沒填的範本不看。"""
+    slides = [slide for slide in slides if isinstance(slide, dict)]
+    warnings, total = [], len(slides)
+    phases = [slide.get("soil_phase") for slide in slides]
+    if total >= 5:
+        share = {phase: phases.count(phase) / total for phase in PHASE_ORDER}
+        off = [phase for phase in PHASE_ORDER if (share[phase] < MIN_ATTENTION if phase == "attention" else share[phase] > MAX_EDGE)]
+        if off:
+            shown = "／".join(f"{PHASE_NAMES[phase]} {phases.count(phase)}" for phase in PHASE_ORDER)
+            warnings.append(f"三段頁數是 {shown}，{'、'.join(PHASE_NAMES[phase] for phase in off)}的比例偏離常見的 15–20%／60–70%／15–20%：調整，或在回報說明。")
+    if total >= 4:
+        start, longest = 1, (0, 0)
+        for position, slide in enumerate(slides + [None], 1):
+            if slide is None or _pauses(slide):
+                longest = max(longest, (position - start, start))
+                start = position + 1
+        length, first = longest
+        if length > MAX_PASSIVE_RUN or length == total:
+            warnings.append(f"第 {first}–{first + length - 1} 頁連續 {length} 頁沒有讓受眾停下來想：每 3 到 5 頁放一個提問、判斷、預測或練習。")
+    takeaway = data["deck"].get("takeaway") if isinstance(data.get("deck"), dict) else None
+    if isinstance(takeaway, str) and takeaway.strip() and deck_checks.TEMPLATE_MARKER not in takeaway:
+        closing = [slide.get("visible_text") for slide in slides if slide.get("soil_phase") == "action" or slide.get("role") == "summary"]
+        if closing and not _covers(takeaway, deck_checks._flatten_text(closing)):
+            warnings.append(f"帶走句{messages.quote(takeaway, 20)}沒有出現在總結頁或行動頁的上版文字：放上去，或改成真正要受眾記住的那一句。")
+    return warnings
+
+
+def delivery_checks(data: object, slides: list) -> tuple[list[str], list[str]]:
+    """--final：引擎一的產物對得到頁碼，簡報用途、時間與關鍵頁都寫了。"""
+    data = data if isinstance(data, dict) else {}
+    errors, warnings, total = [], [], len(slides)
+    deck = data.get("deck") if isinstance(data.get("deck"), dict) else {}
+    minutes = _minutes(deck.get("duration_min"))
+    empty = [label for key, label in (("audience", "受眾 audience"), ("purpose", "用途 purpose"), ("duration_min", "時間 duration_min（分鐘數）"), ("takeaway", "帶走句 takeaway"))
+             if not (minutes if key == "duration_min" else str(deck.get(key) or "").strip())]
+    if empty:
+        warnings.append(f"deck 沒寫{'、'.join(empty)}：頁數與深淺要照這些決定，補上再交付。")
+    if minutes and total / minutes > MAX_PAGES_PER_MINUTE:
+        warnings.append(f"{total} 頁要在 {minutes:g} 分鐘講完，每分鐘超過 {MAX_PAGES_PER_MINUTE} 頁：刪頁，或把細節移到講義。")
+    concept = data.get("concept")
+    if not isinstance(concept, dict) or not concept:
+        warnings.append("規格沒有 concept（子概念、常見誤解、必要事實各在第幾頁）：照規格範本的 concept 區塊補上，才能確認引擎一想好的東西都有上版。")
+        concept = {}
+    for key, label, field in CONCEPT_LISTS:
+        entries = concept.get(key)
+        if entries in (None, []):
+            if concept and key != "facts":
+                warnings.append(f"concept.{key} 是空的：沒有{label}要處理就寫明原因，否則補上。")
+            continue
+        for position, entry in enumerate(entries if isinstance(entries, list) else [entries], 1):
+            name = f"concept.{key} 第 {position} 筆"
+            if not isinstance(entry, dict) or not str(entry.get(field) or "").strip():
+                warnings.append(f"{name}要寫成 {{{field}: …, pages: [頁碼]}}。")
+                continue
+            pages = [entry["pages"]] if type(entry.get("pages")) is int else entry.get("pages")      # 只寫一個頁碼也收
+            if not isinstance(pages, list) or not pages:
+                warnings.append(f"{label}{messages.quote(entry[field], 20)}還沒有任何一頁處理。")
+            elif any(type(page) is not int or not 1 <= page <= total for page in pages):
+                errors.append(f"{name}的 pages {pages} 有不存在的頁碼（這份是 1 到 {total}）。")
+    if total >= 5 and not any(isinstance(slide, dict) and slide.get("key") is True for slide in slides):
+        warnings.append("沒有任何一頁標 key: true：標出一到三個關鍵頁，版面上要看得出比其他頁重要。")
+    return errors, warnings
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_PLAN_CHECKS_PY_DABC427F97
 
 # soil-html-deck/scripts/remove_bg.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py")"
@@ -2404,18 +3000,29 @@ remove_bg.py — PIL 亮度閾值去背腳本
 預設：處理當前目錄下所有 images/icon_*.png
 指定 --dir：處理該目錄下所有 icon_*.png
 指定檔案：直接處理指定的 PNG 檔
+--in-place：直接換掉原圖，旁邊留 <檔名>.before-nobg.png；中途停掉時原圖不會壞
+沒有暗色背景可以去的圖不會重寫。結束代碼：0 都處理好；1 有圖處理不了（其他照做）；130、143 或「被訊號結束」是中途停掉
+（看印出來的字：印過「去背完成」的圖都存好了，其他的沒有改動）
 """
 import sys
 import argparse
 from pathlib import Path
-from PIL import Image
+
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import safe_save  # noqa: E402
+if __name__ == "__main__":
+    safe_save.listen("中途停掉；還沒處理完的圖都沒有改動。")
+from PIL import Image  # noqa: E402
 
 DARK_THRESHOLD = 45   # 亮度 < 此值 → 完全透明
 FADE_THRESHOLD = 80   # 亮度介於 DARK~FADE → 漸變透明
 
 
 def remove_bg(path: Path, overwrite: bool = False) -> None:
+    seen = safe_save.signature(path)
     img = Image.open(path).convert("RGBA")
+    before = img.tobytes()
     data = img.load()
     w, h = img.size
 
@@ -2429,15 +3036,24 @@ def remove_bg(path: Path, overwrite: bool = False) -> None:
                 ratio = (lum - DARK_THRESHOLD) / (FADE_THRESHOLD - DARK_THRESHOLD)
                 data[x, y] = (r, g, b, int(255 * ratio))
 
+    if img.tobytes() == before:
+        print(f"  不用去背：{path.name} 沒有暗色背景，檔案沒有動")
+        return
     target = path if overwrite else path.with_name(path.stem + "_nobg" + path.suffix)
     if target.exists() and target != path:
         print(f"  略過：{target.name} 已存在（加 --in-place 才會覆寫原圖）")
         return
-    img.save(target)
-    print(f"  去背完成：{target.name}")
+
+    def confirm(draft: Path) -> None:
+        with Image.open(draft) as written:
+            if written.size != img.size:
+                raise ValueError("寫出來的圖尺寸不對")
+
+    spare = safe_save.save(target, img.save, confirm, label="before-nobg", new=not overwrite, seen=seen if overwrite else None)
+    print(f"  去背完成：{target.name}" + (f"（原圖留在 {spare.name}）" if spare else ""))
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description="PNG 圖示去背（亮度閾值）")
     parser.add_argument("files", nargs="*", help="指定要處理的 PNG 檔案")
     parser.add_argument("--dir", default=None, help="批次處理該目錄下的 icon_*.png")
@@ -2453,29 +3069,469 @@ def main():
         targets = sorted(Path(args.dir).glob("icon_*.png"))
     else:
         targets = sorted(Path("images").glob("icon_*.png"))
-    # Skip results of an earlier run so a rerun does not produce icon_x_nobg_nobg.png.
-    skipped = [t for t in targets if t.stem.endswith("_nobg")]
-    targets = [t for t in targets if not t.stem.endswith("_nobg")]
+    # Skip results and kept originals of an earlier run so a rerun does not produce icon_x_nobg_nobg.png.
+    done = [t for t in targets if t.stem.endswith("_nobg") or ".before-nobg" in t.name]
+    skipped = [t for t in done if t.stem.endswith("_nobg")]
+    targets = [t for t in targets if t not in done]
     for t in skipped:
         print(f"略過 {t.name}：檔名結尾是 _nobg，已是去背結果")
 
     if not targets:
         print("找不到符合條件的 PNG 檔案。")
-        sys.exit(0)
+        return 0
 
     print(f"共 {len(targets)} 個檔案待處理…")
+    failed = 0
     for p in targets:
-        if p.exists():
-            remove_bg(p, overwrite=args.in_place)
-        else:
+        safe_save.allow()                   # 上一張存好之後才收到的停止訊號，在這裡停
+        if not p.exists():
             print(f"  跳過（找不到）：{p}")
+            continue
+        if p.suffix.lower() != ".png":
+            print(f"  跳過（只處理 PNG，其他格式存不了透明背景）：{p.name}")
+            continue
+        try:
+            remove_bg(p, overwrite=args.in_place)
+        except Exception as error:          # 唯讀、空間不足、圖檔損壞：說清楚，繼續下一張
+            failed += 1
+            print(f"  沒有處理：{p.name}，原圖沒有改動（{safe_save.explain(error)}）", file=sys.stderr)
 
-    print("全部完成。")
+    print(f"完成，有 {failed} 張沒有處理。" if failed else "全部完成。")
+    return int(bool(failed))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        sys.exit(main())
+    except safe_save.Stopped as stopped:
+        print("中途停掉；還沒處理完的圖都沒有改動。", file=sys.stderr)
+        sys.exit(stopped.exit_code)
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_REMOVE_BG_PY_26817CCD45
+
+# soil-html-deck/scripts/safe_save.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/safe_save.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/safe_save.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_SAFE_SAVE_PY_4414D46882'
+"""把檔案寫回去而不會弄壞原檔：先寫到同一個資料夾的暫存檔，確認沒問題才換名。
+
+中途按 Ctrl-C、被系統結束、空間不足或寫出來的檔打不開，原檔都原封不動，暫存檔會清掉。會覆寫既有檔案時，另外在旁邊留一份
+備份（<檔名>.before-repair.pptx，已經有就加 -2、-3，不蓋掉）。存檔途中別的程式改了原檔，就停下來不換。
+soil-general-deck 與 soil-html-deck 共用，兩份逐位元相同；只被同資料夾的腳本 import。
+
+停止訊號（Ctrl-C、SIGTERM、SIGHUP）怎麼處理：save() 執行時只先記下來，寫內容、檢查、複製這三種可以隨時丟掉重來的步驟才會當場
+停；建檔、佔檔名、換名、清理不會被打斷。換名之後就算存好了，save() 照常回傳，不會再丟 Stopped，所以收到 Stopped 一定代表原檔
+沒有改動。save() 之後訊號仍然只記下來：腳本要接著做下一個檔時先呼叫 allow()，程式要做別的事時呼叫 restore()。
+存好之後到程式結束前收到的訊號，結束代碼不一定是 0：Python 收尾時會把訊號還給系統，這時收到就是被訊號結束，但檔案已經存好、
+結果也印出來了。所以存了沒有要看印出來的那一行，不要只看結束代碼。
+"""
+from __future__ import annotations
+
+import contextlib
+import errno
+import os
+from pathlib import Path
+import shutil
+import signal
+import sys
+import tempfile
+import threading
+
+STOPPING = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
+
+
+class Stopped(KeyboardInterrupt):
+    """收到停止訊號，而且還沒換名：原檔沒有改動。結束代碼照慣例是 128 加訊號編號。"""
+
+    def __init__(self, number: int):
+        super().__init__(f"收到訊號 {number}")
+        self.exit_code = 128 + number
+
+
+# ── 停止訊號 ──────────────────────────────────────
+
+_before: dict[int, object] = {}      # 原本的處理方式
+_received: list[int] = []            # 收到過的訊號
+_answered = 0                        # 其中前幾個已經處理過（丟過 Stopped）
+_interruptible = True                # 現在收到訊號，能不能當場停
+_farewell: str | None = None         # 腳本還沒開始存檔時收到訊號，印這句就結束
+
+
+def _receive(number: int, _frame) -> None:
+    global _answered, _interruptible
+    _received.append(number)
+    if not _interruptible:
+        return
+    if _farewell is not None and not _saving:
+        with contextlib.suppress(Exception):
+            sys.stdout.flush()
+        os.write(2, (_farewell + "\n").encode("utf-8", "replace"))
+        os._exit(128 + number)       # 這時還沒寫任何東西，直接結束最乾淨；丟例外會夾在 import 裡變成一長串錯誤
+    _interruptible, _answered = False, len(_received)
+    raise Stopped(number)
+
+
+_saving = False
+
+
+def listen(farewell: str | None = None) -> None:
+    """接管停止訊號。腳本一開始就呼叫，給一句話：還沒開始存檔時收到訊號，印出來就結束。
+    原本就忽略的訊號（nohup）照樣忽略；不是主執行緒時不動。"""
+    global _farewell
+    _farewell = farewell if farewell is not None else _farewell
+    if threading.current_thread() is not threading.main_thread():
+        return
+    for number in STOPPING:
+        current = signal.getsignal(number)
+        if current is not _receive and current is not signal.SIG_IGN and current is not None:
+            _before[number] = current
+            signal.signal(number, _receive)
+
+
+def allow() -> None:
+    """接著做下一個檔之前呼叫：上一個檔存好以後才收到的訊號，現在停。"""
+    global _answered, _interruptible
+    _interruptible = True
+    if len(_received) > _answered:
+        _receive(_received.pop(), None)
+
+
+def restore() -> None:
+    """把停止訊號還給原本的處理方式。"""
+    global _farewell, _interruptible, _answered
+    _farewell = None
+    while _before:
+        number, handler = _before.popitem()
+        signal.signal(number, handler)
+    _interruptible, _answered = True, len(_received)
+
+
+def _attempt(heard: int, action) -> None:
+    """做一件可以隨時丟掉重來的事：這段期間收到訊號就當場停。"""
+    global _interruptible
+    _stop_if_asked(heard)
+    _interruptible = True
+    try:
+        action()
+    finally:
+        _interruptible = False
+    _stop_if_asked(heard)
+
+
+def _stop_if_asked(heard: int) -> None:
+    """這次 save() 開始之後收到過訊號，就在這裡停。"""
+    global _answered
+    if len(_received) > heard:
+        _answered = len(_received)
+        raise Stopped(_received[-1])
+
+
+# ── 檔案 ────────────────────────────────────────
+
+def signature(path: Path) -> tuple[int, int]:
+    """看得出檔案有沒有被改過：修改時間與大小。讀檔之前先記下來，交給 save() 比對。"""
+    found = os.stat(path)
+    return found.st_mtime_ns, found.st_size
+
+
+def _blank(target: Path) -> Path:
+    """同一個資料夾裡的空暫存檔。"""
+    handle, name = tempfile.mkstemp(prefix=".saving-", suffix=target.suffix, dir=target.parent)
+    os.close(handle)
+    return Path(name)
+
+
+def _flush(path: Path) -> None:
+    with path.open("rb+") as written:
+        os.fsync(written.fileno())
+
+
+def _reserve(target: Path, label: str) -> Path:
+    """佔住一個還沒有人用的備份檔名。"""
+    for number in range(1, 1000):
+        spare = target.with_name(f"{target.stem}.{label}{'' if number == 1 else f'-{number}'}{target.suffix}")
+        try:
+            os.close(os.open(spare, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            return spare
+        except FileExistsError:
+            continue
+    raise FileExistsError(errno.EEXIST, "備份太多了，先整理", str(target))
+
+
+def _extended_attributes():
+    """(列出, 讀, 寫) 延伸屬性的函式；這個系統沒有就回 None。macOS 的 Python 沒有內建，直接呼叫系統函式。"""
+    if hasattr(os, "listxattr"):
+        return os.listxattr, os.getxattr, os.setxattr
+    if sys.platform != "darwin":
+        return None
+    import ctypes
+    system = ctypes.CDLL(None, use_errno=True)
+    text, size, number = ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int
+    system.listxattr.argtypes, system.listxattr.restype = [text, ctypes.c_void_p, size, number], ctypes.c_ssize_t
+    system.getxattr.argtypes, system.getxattr.restype = [text, text, ctypes.c_void_p, size, ctypes.c_uint32, number], ctypes.c_ssize_t
+    system.setxattr.argtypes = [text, text, ctypes.c_void_p, size, ctypes.c_uint32, number]
+
+    def read(ask) -> bytes:
+        length = ask(None, 0)
+        buffer = ctypes.create_string_buffer(max(length, 1))
+        length = ask(buffer, length) if length > 0 else length
+        if length < 0:
+            raise OSError(ctypes.get_errno(), "讀不到延伸屬性")
+        return buffer.raw[:length]
+
+    def names(path) -> list[str]:
+        return [name.decode("utf-8", "surrogateescape") for name in read(lambda buffer, length: system.listxattr(os.fsencode(path), buffer, length, 0)).split(b"\0") if name]
+
+    def get(path, name) -> bytes:
+        return read(lambda buffer, length: system.getxattr(os.fsencode(path), os.fsencode(name), buffer, length, 0, 0))
+
+    def put(path, name, value) -> None:
+        if system.setxattr(os.fsencode(path), os.fsencode(name), value, len(value), 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "寫不進延伸屬性")
+    return names, get, put
+
+
+def _look_like(source: Path, copy: Path) -> None:
+    """權限與延伸屬性（Finder 的標籤、註解）照原檔；雲端硬碟自己記的編號不抄，那是原本那個檔的。"""
+    shutil.copymode(source, copy)
+    tools = _extended_attributes()
+    if tools is None:
+        return
+    names, get, put = tools
+    with contextlib.suppress(OSError):
+        for name in names(source):
+            if not name.startswith("com.google."):
+                with contextlib.suppress(OSError):         # 系統自己管的屬性寫不進去，不影響內容
+                    put(copy, name, get(source, name))
+
+
+def _umask() -> int:
+    current = os.umask(0)
+    os.umask(current)
+    return current
+
+
+def _swap_in(draft: Path, target: Path, new: bool) -> None:
+    """換名。new 時用硬連結佔名字，別人剛好建了同名的檔也不會蓋掉；不支援硬連結的磁碟退回先看再換。"""
+    if new:
+        try:
+            os.link(draft, target)
+            return
+        except FileExistsError:
+            raise FileExistsError(errno.EEXIST, "已經有這個檔，請另選檔名", str(target)) from None
+        except OSError:
+            if os.path.lexists(target):
+                raise FileExistsError(errno.EEXIST, "已經有這個檔，請另選檔名", str(target)) from None
+    try:
+        os.replace(draft, target)
+    except OSError:
+        if draft.exists():          # 暫存檔不見了就是已經換過去：網路磁碟可能換好了才回報失敗
+            raise
+
+
+def save(path: Path, write, confirm=None, label: str = "before-repair", new: bool = False, seen: tuple[int, int] | None = None) -> Path | None:
+    """write(暫存檔) 負責寫內容，confirm(暫存檔) 檢查，不對就丟例外。回傳備份檔；原本沒有這個檔時回 None。
+    new 是「一定要是新檔」：已經存在就不寫。seen 是讀檔之前的 signature()：現在不一樣就代表別人改過，不換。
+    丟出任何例外（包含 Stopped）都代表原檔沒有改動，也沒有留下暫存檔與備份。"""
+    global _interruptible, _saving
+    heard = len(_received)
+    _interruptible, _saving = False, True               # 從這裡開始，訊號只記下來
+    draft = copy = spare = None
+    done = False
+    try:
+        listen()
+        target = Path(path).resolve()                   # 捷徑指到的那個檔才是要換掉的
+        existed = target.exists()
+        if existed and new:
+            raise FileExistsError(errno.EEXIST, "已經有這個檔，請另選檔名", str(target))
+        if existed and not os.access(target, os.W_OK):
+            raise PermissionError(errno.EACCES, "檔案是唯讀的", str(target))
+        seen = seen if seen is not None or not existed else signature(target)
+        draft = _blank(target)
+        _attempt(heard, lambda: write(draft))
+        if confirm is not None:
+            _attempt(heard, lambda: confirm(draft))
+        _attempt(heard, lambda: _flush(draft))
+        if existed:
+            _look_like(target, draft)
+            copy = _blank(target)
+            _attempt(heard, lambda: shutil.copyfile(target, copy))
+            _look_like(target, copy)
+            _attempt(heard, lambda: _flush(copy))
+            spare = _reserve(target, label)
+            os.replace(copy, spare)
+        else:
+            os.chmod(draft, 0o666 & ~_umask())
+        if existed and (not target.exists() or signature(target) != seen):
+            raise OSError(errno.EBUSY, "存檔途中這個檔被別的程式改過，留著那個新版", str(target))
+        _stop_if_asked(heard)
+        _swap_in(draft, target, new)
+        done = True
+        return spare
+    finally:
+        for leftover in (draft, copy, None if done else spare):
+            if leftover is not None:
+                with contextlib.suppress(OSError):
+                    leftover.unlink(missing_ok=True)
+        _saving = False
+
+
+def explain(error: BaseException) -> str:
+    """存不了的原因，一句話。"""
+    if getattr(error, "errno", None) in (errno.ENOSPC, errno.EDQUOT):
+        return "磁碟空間不足，先清出空間（要放得下三份這個檔）"
+    return str(getattr(error, "strerror", None) or str(error) or type(error).__name__)
+
+
+# ── 簡報 ────────────────────────────────────────
+
+def readable_parts(path: Path) -> tuple[int, int]:
+    """讀得到的（頁數, 圖表數）。本來就遺失或損壞的不算，修之前與修之後要一樣多。"""
+    from pptx import Presentation
+    chart = "{http://schemas.openxmlformats.org/drawingml/2006/chart}chart"
+    link = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+    presentation = Presentation(str(path))
+    slides = charts = 0
+    for entry in presentation.slides._sldIdLst:
+        with contextlib.suppress(KeyError, ValueError, AttributeError):
+            slide = presentation.part.related_slide(entry.rId)
+            slides += 1
+            for frame in slide._element.iter(chart):
+                with contextlib.suppress(KeyError, ValueError, AttributeError):
+                    charts += bool(slide.part.related_part(frame.get(link)).blob)
+    return slides, charts
+
+
+def save_deck(presentation, path: Path, output: Path | None = None, seen: tuple[int, int] | None = None) -> Path | None:
+    """存回原檔（旁邊留備份），或存成 output 這個新檔。寫完重新打開，讀得到的頁數與圖表數和原檔一樣才算數。"""
+    before = readable_parts(path)
+
+    def confirm(draft: Path) -> None:
+        if readable_parts(draft) != before:
+            raise ValueError("寫出來的檔頁數或圖表數和原檔不同")
+
+    return save(output or path, lambda draft: presentation.save(str(draft)), confirm, new=output is not None, seen=None if output else seen)
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_SAFE_SAVE_PY_4414D46882
+
+# soil-html-deck/scripts/sensitive.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/sensitive.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/sensitive.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_SENSITIVE_PY_7061433D7E'
+"""一段字裡有沒有金鑰、密碼或個資：只看文字，不管它來自簡報、網頁還是規格。
+
+金鑰格式清單和 ../project-init-sync/scripts/commit_secret_scan.py（提交前掃描）一致，soil-general-deck 的測試會拿那邊的格式
+比對。示範寫法（your、example、一長串 x）不算。這支是 soil-general-deck 與 soil-html-deck 共用的，兩份逐位元相同；
+只被同資料夾的腳本 import。
+"""
+from __future__ import annotations
+
+import re
+
+# 前後不能接英數字的條件都寫明 A-Za-z0-9，不用 \w：\w 也包含中文，「電話0912…」「路徑/Users/…」就會漏掉。
+START = r"(?<![A-Za-z0-9])"
+KEYS = tuple((label, re.compile(pattern)) for label, pattern in (
+    ("私鑰", r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[A-Za-z0-9+/=\s:,-]{40,}"),
+    ("私鑰", r"PuTTY-User-Key-File-\d+:"),
+    ("Anthropic 金鑰", START + r"sk-ant-[\w-]{20,}"),
+    ("OpenAI 金鑰", r"(?<![A-Za-z0-9-])sk-(?!ant-)(?:proj-|svcacct-|admin-)?[\w-]{32,}"),
+    ("GitHub 權杖", START + r"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{40,})"),
+    ("GitLab 權杖", START + r"glpat-[\w-]{20,}"),
+    ("Google API 金鑰", START + r"AIza[\w-]{35}|(?<![A-Za-z0-9_.-])AQ\.(?=[A-Za-z_-]*\d)[\w-]{30,}"),
+    ("Google OAuth 密鑰", START + r"(?:GOCSPX-[\w-]{20,}|ya29\.[\w-]{20,})"),
+    ("AWS 金鑰", r"(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Z0-9])"),
+    ("Slack 權杖", START + r"xox[abposr]-[A-Za-z0-9-]{10,}"),
+    ("聊天室 webhook", r"https://(?:hooks\.slack\.com/services/T\w+/B\w+/\w{16,}|(?:canary\.|ptb\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]{30,})"),
+    ("Telegram 機器人權杖", r"(?<!\d)\d{8,10}:AA[\w-]{33}(?![A-Za-z0-9_-])"),
+    ("Hugging Face 權杖", START + r"hf_[A-Za-z0-9]{30,}"),
+    ("npm 權杖", START + r"npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])"),
+    ("SendGrid 金鑰", START + r"SG\.[\w-]{16,}\.[\w-]{16,}"),
+    ("Shopify 權杖", START + r"shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}(?![A-Za-z0-9])"),
+    ("DigitalOcean 權杖", START + r"do[opr]_v1_[a-f0-9]{64}(?![A-Za-z0-9])"),
+    ("xAI 金鑰", START + r"xai-[A-Za-z0-9]{40,}"),
+    ("Groq 金鑰", START + r"gsk_[A-Za-z0-9]{40,}"),
+    ("Stripe 金鑰", START + r"[sr]k_live_[A-Za-z0-9]{20,}"),
+    ("Notion 權杖", START + r"(?:ntn_|secret_)[A-Za-z0-9]{40,}"),
+))
+MAYBE_KEYS = tuple((label, re.compile(pattern)) for label, pattern in (
+    ("Stripe 測試金鑰", START + r"[sr]k_test_[A-Za-z0-9]{20,}"),
+    ("登入權杖（JSON Web Token）", r"(?<![A-Za-z0-9_-])eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{20,}"),
+))
+SECRET_NAME = r"(?:(?:api[_-]?key|token|secret|password|passwd|passcode|(?<![A-Za-z])pwd|(?<![A-Za-z])pw)|密碼|密钥|金鑰|權杖|通行碼)"
+# 有「：＝是」連著的值；只隔空白時，值要更像亂碼（大小寫與數字都有）才算。
+ASSIGNED = re.compile(r"(?i)" + SECRET_NAME + r"[\"'\]]*\s*(?:[=:：「『（(【→]|是|為|is\b)\s*[\"']?([!-~]{8,})")
+SPACED = re.compile(r"(?i)(?:" + SECRET_NAME + r"|bearer)\s+[\"']?([A-Za-z0-9_.~+/=$!@#%&*-]{10,})")
+IN_URL = re.compile(r"(?i)(?<![a-z0-9])[a-z][a-z0-9+.-]{0,20}://[^/\s:@\"']{0,200}:([^@\s/\"']{6,200})@")
+SAMPLE_KEY = re.compile(r"(?i)your|example|sample|placeholder|dummy|x{4,}|\.\.\.")
+SAMPLE = re.compile(r"(?i)your|example|sample|placeholder|dummy|changeme|xxx|\.\.\.|environ|getenv|process\.env|<|\{\{|\$\{|\$\(|^\$[A-Z_]+|password|123456|abcdef")
+
+EMAIL = re.compile(r"(?<![A-Za-z0-9_.+-])(?!git@)[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])")
+MOBILE = re.compile(r"(?<![A-Za-z0-9_.-])(?:09|\+886[- ]?\(?0?\)?9)\d{2}[-. /]?\d{3}[-. /]?\d{3}(?![\d-])")
+LANDLINE = re.compile(r"(?<![A-Za-z0-9_.-])(?:\(0[2-8]\d{0,2}\)|0[2-8]\d{0,2}[- ]|\+886[- ]?[2-8]\d{0,2}[- ])\s?\d{3,4}[- ]?\d{4}(?![\d-])")
+CARD = re.compile(r"(?<![A-Za-z0-9_.-])\d{4}([- ]?)\d{4}\1\d{4}\1\d{4}(?![\d-])")
+TAIWAN_ID = re.compile(r"(?<![A-Za-z\d])[A-Za-z][1289]\d{8}(?!\d)")
+PIN = re.compile(r"(?i)(?:password|passwd|passcode|\bpin|密碼|通行碼)[\"']?\s*(?:[=:：]|是|為)\s*[\"']?(\d{6,12})(?!\d)")
+HOME = re.compile(r"(?<![A-Za-z0-9_.])(?:/Users|/home)/([^/\s]+)/|(?<![A-Za-z])[A-Za-z]:\\Users\\([^\\\s]+)\\")
+# 只有公司或學校網路裡才連得到的位址。10.x 也常是章節編號，前面有 // 或後面有連接埠才算；localhost 是教學常用的，不算。
+INTERNAL = re.compile(r"(?i)(?<![A-Za-z0-9_.@-])(?:"
+                      r"(?:(?:https?|ftp|smb|ssh)://(?:[a-z0-9-]+\.)*|(?:[a-z0-9-]+\.){2,})(?:lan|local|internal|intranet|intra|corp|localdomain|home\.arpa)(?![a-z0-9-]|\.[a-z0-9])"
+                      r"|https?://(?:intranet|intra)\.[a-z0-9.-]+"
+                      r"|(?:https?://)?(?:192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2}(?![\d.])"
+                      r"|https?://10(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}(?=:\d))(?::\d+)?")
+SAMPLE_USER = re.compile(r"(?i)^(?:你的|您的|使用者|帳號|名稱|user(?:name)?$|your|me$|xxx|<|\{|\$)|帳號|名稱")
+CODE_LABEL = re.compile(r"(?:訂單|單號|編號|料號|序號|條碼|圖號|貨號|代碼|型號)[^\d\w]{0,3}$")
+ID_LETTERS = "ABCDEFGHJKLMNPQRSTUVXYWZIO"   # 依序對應 10–35
+
+
+def _is_filler(value: str) -> bool:
+    """xxxx…、0000… 這種填滿的示範寫法。"""
+    return bool(re.search(r"(.)\1{5,}", value)) or len(set(value)) < 8
+
+
+def _is_real_key(label: str, value: str) -> bool:
+    if label == "私鑰":
+        return not SAMPLE_KEY.search(value[:120])
+    if SAMPLE_KEY.search(value) or _is_filler(value):
+        return False
+    if value.startswith("sk-"):         # sk- 後面也可能是網址或檔名的英文字：真的金鑰大小寫與數字都有
+        return all(re.search(pattern, value[3:]) for pattern in (r"[A-Z]", r"[a-z]", r"\d"))
+    return bool(re.search(r"\d", value))
+
+
+def find_keys(text: str, rules=KEYS) -> list[tuple[str, str]]:
+    """文字裡每一把真的金鑰（種類, 原文）；前面有示範寫法不影響後面的。"""
+    return [(label, match.group()) for label, pattern in rules for match in pattern.finditer(text) if _is_real_key(label, match.group())]
+
+
+def _is_password(value: str, scrambled: bool) -> bool:
+    if SAMPLE.search(value) or len(set(value)) < 6 or re.fullmatch(r"\d+[A-Za-z]+[,.;]?|[A-Za-z]+\d{1,2}[,.;]?", value):
+        return False
+    needed = (r"[A-Z]", r"[a-z]", r"\d") if scrambled else (r"[A-Za-z]", r"\d")
+    return all(re.search(pattern, value) for pattern in needed)
+
+
+def find_passwords(text: str) -> list[str]:
+    found = [match.group(1) for match in ASSIGNED.finditer(text) if _is_password(match.group(1), False)]
+    found += [match.group(1) for match in SPACED.finditer(text) if _is_password(match.group(1), True)]
+    found += [match.group(1) for match in PIN.finditer(text) if len(set(match.group(1))) > 2 and match.group(1) not in "1234567890"]
+    return found + [match.group(1) for match in IN_URL.finditer(text) if not SAMPLE.search(match.group(1))]
+
+
+def _valid_taiwan_id(value: str) -> bool:
+    number = ID_LETTERS.index(value[0].upper()) + 10
+    digits = [number // 10, number % 10, *map(int, value[1:])]
+    return sum(digit * weight for digit, weight in zip(digits, (1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1))) % 10 == 0
+
+
+def _personal_numbers(text: str, pattern, check=None) -> list[str]:
+    """前面寫著訂單、料號這類字的不是個資。"""
+    return [match.group() for match in pattern.finditer(text)
+            if (check is None or check(match.group())) and not CODE_LABEL.search(text[max(match.start() - 8, 0):match.start()])]
+
+
+def find_personal(text: str) -> dict[str, list[str]]:
+    found = {"身分證字號": _personal_numbers(text, TAIWAN_ID, _valid_taiwan_id), "手機號碼": _personal_numbers(text, MOBILE),
+             "電話號碼": _personal_numbers(text, LANDLINE), "信用卡號": _personal_numbers(text, CARD),
+             "電子郵件": EMAIL.findall(text), "內部網址": [match.group() for match in INTERNAL.finditer(text)],
+             "本機資料夾路徑": [match.group() for match in HOME.finditer(text) if not SAMPLE_USER.search(match.group(1) or match.group(2))]}
+    return {label: values for label, values in found.items() if values}
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_SENSITIVE_PY_7061433D7E
 
 # soil-html-deck/scripts/validate_interactive_spec.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py")"
@@ -2485,7 +3541,12 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py"
   python3 scripts/validate_interactive_spec.py --spec <spec.yaml>           # 寫 HTML 之前
   python3 scripts/validate_interactive_spec.py --spec <spec.yaml> --final   # 交付前：加查 content_checks
 
-同一版型連續超過兩頁、同一角色或版型超過一半、標題超過 10 個中文字只印 WARN（和一般簡報共用 deck_checks）。
+結束代碼：0 沒有錯誤（可能有 WARN）；1 有錯誤；2 規格檔讀不到或 YAML 格式錯。
+只印 WARN、交付回報要說明處理方式的（和 soil-general-deck 共用 deck_checks.py 與 plan_checks.py）：同一版型連續超過兩頁、
+同一角色或版型超過一半、標題超過 10 個中文字、三段比例失衡、連續太多頁沒有讓受眾停下來想（要作答或操作的互動算停下來）、
+帶走句沒有出現在收尾頁。
+--final 另核對引擎一的產物（concept）各在第幾頁處理（頁碼不存在是 ERROR）、用途與時間有沒有寫、有沒有標關鍵頁。
+訊息裡引用的規格文字一律先過 messages.py，密碼、金鑰、個資與 7 位以上的數字會遮掉。
 """
 from __future__ import annotations
 
@@ -2501,6 +3562,8 @@ except ImportError:
 sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
+import messages  # noqa: E402
+import plan_checks  # noqa: E402
 
 ROUTES = {
     "focus": {"none", "reveal"},
@@ -2556,7 +3619,7 @@ def validate(data: object) -> list[str]:
     if not isinstance(deck, dict) or type(deck.get("slide_count")) is not int or deck.get("slide_count") != len(slides):
         errors.append("deck.slide_count 必須與 slides 相符。")
     if isinstance(deck, dict) and deck.get("portability", "single_file") not in PORTABILITY:
-        errors.append(f"deck.portability 只能是 {'、'.join(PORTABILITY)}（目前是 {deck.get('portability')!r}）；打錯會讓單檔檢查失效。")
+        errors.append(f"deck.portability 只能是 {'、'.join(PORTABILITY)}（目前是{messages.quote(deck.get('portability'), 40)}）；打錯會讓單檔檢查失效。")
     sources = data.get("sources", {})
     if not isinstance(sources, dict):
         errors.append("sources 必須是以來源 ID 為 key 的 mapping。")
@@ -2583,7 +3646,7 @@ def validate(data: object) -> list[str]:
         if not isinstance(layout, dict) or not isinstance(layout.get("id"), str) or not layout["id"].strip():
             errors.append(f"{label}缺少 layout.id。")
         elif layout["id"] not in deck_checks.LAYOUT_IDS:
-            errors.append(f"{label}的 layout.id {layout['id']!r} 不在共用版型清單：{'、'.join(deck_checks.LAYOUT_IDS)}；細分做法寫在 layout.variant。")
+            errors.append(f"{label}的 layout.id{messages.quote(layout['id'], 40)}不在共用版型清單：{'、'.join(deck_checks.LAYOUT_IDS)}；細分做法寫在 layout.variant。")
         if not isinstance(slide.get("visible_text"), dict):
             errors.append(f"{label}的 visible_text 必須是 mapping。")
         if "speaker_only" not in slide:
@@ -2595,11 +3658,11 @@ def validate(data: object) -> list[str]:
             for reference in references:
                 source = sources.get(reference)
                 if not isinstance(source, dict) or not isinstance(source.get("location"), str) or not source["location"].strip():
-                    errors.append(f"{label}的來源 {reference!r} 缺少 sources 中的 location。")
+                    errors.append(f"{label}的來源{messages.quote(reference, 40)}缺少 sources 中的 location。")
         visual = slide.get("visual", slide.get("visual_intent"))
-        if not isinstance(visual, dict) or visual.get("mode") not in VISUAL_MODES:
+        if not isinstance(visual, dict) or not isinstance(visual.get("mode"), str) or visual["mode"] not in VISUAL_MODES:
             errors.append(f"{label}的 visual 必須是 mapping，mode 只能是 native、asset、plate、baked。")
-        elif visual["mode"] == "baked" and slide.get("role") not in HERO_ROLES:
+        elif visual["mode"] == "baked" and str(slide.get("role")) not in HERO_ROLES:
             errors.append(f"{label}的內容頁不能把必要文字燒進圖片。")
         interaction = slide.get("interaction", {"type": "none"})
         if not isinstance(interaction, dict):
@@ -2610,15 +3673,15 @@ def validate(data: object) -> list[str]:
         if not isinstance(semantic, str) or not semantic.strip():
             errors.append(f"{label}缺少 semantic_structure。")
         elif semantic not in ROUTES:
-            errors.append(f"{label}的 semantic_structure {semantic!r} 不在共用清單：{'、'.join(ROUTES)}。")
+            errors.append(f"{label}的 semantic_structure{messages.quote(semantic, 40)}不在共用清單：{'、'.join(ROUTES)}。")
         elif not isinstance(kind, str) or kind not in ROUTES[semantic]:
-            errors.append(f"{label}的 {semantic!r} 不適用互動 {kind!r}。")
+            errors.append(f"{label}的{messages.quote(semantic, 40)}不適用互動{messages.quote(kind, 40)}。")
         if kind != "none":
             interactions += 1
             for field in ("goal", "initial_state", "fallback"):
                 if not isinstance(interaction.get(field), str) or not interaction[field].strip():
                     errors.append(f"{label}互動缺少 {field}。")
-            if interaction.get("trigger") not in TRIGGERS:
+            if not isinstance(interaction.get("trigger"), str) or interaction["trigger"] not in TRIGGERS:
                 errors.append(f"{label}互動的 trigger 必須是 {'、'.join(sorted(TRIGGERS))} 之一。")
             states = interaction.get("states") or interaction.get("controls")
             if not isinstance(states, list) or not states:
@@ -2654,27 +3717,20 @@ def main() -> int:
     try:
         data = deck_checks.load_yaml(args.spec)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-        print(f"規格讀取失敗：{error}", file=sys.stderr)
-        return 2
+        return messages.fail("規格讀取失敗：", error)
     errors = validate(data)
     warnings: list[str] = []
     if isinstance(data, dict) and isinstance(data.get("slides"), list):
-        warnings += deck_checks.rhythm_warnings(data["slides"]) + deck_checks.title_warnings(data["slides"])
+        warnings += deck_checks.rhythm_warnings(data["slides"]) + deck_checks.title_warnings(data["slides"]) + plan_checks.teaching_warnings(data, data["slides"])
     if args.final and not errors:
         content_errors, content_warnings = deck_checks.check_content(data)
-        errors += content_errors
-        warnings += content_warnings
-    for error in errors:
-        print(f"ERROR：{error}")
-    for warning in warnings:
-        print(f"WARN：{warning}")
-    if errors:
-        print("SPEC INVALID")
-    elif args.final:
-        print("SPEC VALID（含內容核對紀錄）；互動仍需瀏覽器驗收。")
-    else:
-        print("SPEC VALID；互動仍需瀏覽器驗收，交付前再跑 --final。")
-    return int(bool(errors))
+        plan_errors, plan_warnings = plan_checks.delivery_checks(data, data["slides"])
+        errors += content_errors + plan_errors
+        warnings += content_warnings + plan_warnings
+    closing = ("SPEC INVALID" if errors else "SPEC VALID（含內容核對紀錄）；互動仍需瀏覽器驗收。" if args.final
+               else "SPEC VALID；互動仍需瀏覽器驗收，交付前再跑 --final。")
+    redactor = messages.Redactor(spec=data)
+    return messages.report([redactor.clean(error) for error in errors], [redactor.clean(warning) for warning in warnings], [], closing)
 
 
 if __name__ == "__main__":
@@ -2716,10 +3772,13 @@ Reveal.js 的 .reveal .slides > section 也算投影片；沒有 data-slide 時�
 （標題、選單、標籤這類短字要整組都還在才算），不看 script／style。
 --assets 比對每張內嵌圖都在圖片清單；AI 圖呼叫 ../image-generator/scripts/ai_image_record.py check。
 用 JavaScript addEventListener 綁定的點擊靜態看不到，仍要在瀏覽器用鍵盤實測。
+訊息裡引用的網頁與規格文字一律先過 messages.py：密碼、金鑰、個資、網址裡的權杖與 7 位以上的數字會遮掉，照訊息的頁碼去找。
+結束代碼：0 沒有錯誤（可能有 WARN）；1 有錯誤；2 HTML、規格或圖片清單讀不到。
 """
 from __future__ import annotations
 
 import argparse
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -2733,6 +3792,7 @@ except ImportError:
 sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
+import messages  # noqa: E402
 from validate_interactive_spec import validate  # noqa: E402
 
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
@@ -2797,9 +3857,16 @@ HTML_SINKS = (  # 第二欄：True 時接著看是不是只是清空
 CLEARING = re.compile(r"\s*(?:''|\"\"|``)\s*(?:[;,)}\r\n]|$)")
 
 
+# script 裡寫死的密碼：password = "…"、"pwd": '…'。只收這種寫法，不把整段程式碼當成文字找。
+SCRIPT_SECRET = re.compile(r"(?i)(?:password|passwd|passcode|passphrase|pwd|密碼|通行碼)[\w]*[\"'\]]*\s*[:=]\s*([\"'`])(.{4,80}?)\1")
+INLINE_TAGS = {"a", "abbr", "b", "bdi", "br", "code", "em", "font", "i", "kbd", "label", "mark", "s", "samp", "small", "span", "strong", "sub", "sup", "tspan", "u", "var", "wbr"}
+READABLE_ATTRIBUTES = ("value", "alt", "title", "aria-label", "placeholder", "content")
+
+
 class DocumentParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
+        self.texts = []         # 照順序的每一小段字（不含 script、style），給 secret_sources() 找密碼標籤與它的值
         self.nodes = []
         self.stack = []
         self.slides = []
@@ -2808,6 +3875,7 @@ class DocumentParser(HTMLParser):
         attributes = {name: value or "" for name, value in attributes}
         parent = self.stack[-1] if self.stack else None
         owner = parent["owner"] if parent else None
+        self.texts += [attributes[name] for name in READABLE_ATTRIBUTES if attributes.get(name) and not attributes[name].startswith("data:")]
         node = {"tag": tag, "attrs": attributes, "text": "", "owner": owner, "parent": parent, "children": []}
         if parent:
             parent["children"].append(node)
@@ -2817,6 +3885,7 @@ class DocumentParser(HTMLParser):
         if tag == "section" and owner is None and ("slide" in classes or reveal_slide):
             node["owner"] = node
             self.slides.append(node)
+            node["page"] = len(self.slides)
         self.nodes.append(node)
         if tag not in VOID_TAGS:
             self.stack.append(node)
@@ -2835,6 +3904,54 @@ class DocumentParser(HTMLParser):
     def handle_data(self, text):
         for node in self.stack:
             node["text"] += text
+        if not self.stack or self.stack[-1]["tag"] not in {"script", "style"}:
+            self.texts.append(text)
+
+    def handle_comment(self, text):
+        self.texts += dict.fromkeys((text, unescape(text)))        # 註解裡的 &amp; 解析器不會還原，和內文比對時兩種都要認得
+
+
+def script_secrets(code: str) -> list[str]:
+    """程式碼裡寫死的密碼，寫成「標籤、下一行是值」交給 messages；\\uXXXX 先還原成字。"""
+    code = re.sub(r"\\u([0-9a-fA-F]{4})", lambda match: chr(int(match.group(1), 16)), code)
+    return [f"密碼：\n{match.group(2)}" for match in SCRIPT_SECRET.finditer(code)]
+
+
+def secret_sources(document: DocumentParser, depth: int = 0) -> tuple[list[str], list[list[list[str]]]]:
+    """給 messages.Redactor 找敏感值的字：(一段一段的文字, 每張表格的儲存格)。涵蓋文字、屬性、註解、srcdoc 與 script 寫死的密碼。"""
+    blocks, tables = ["\n".join(document.texts)], []
+    for node in document.nodes:
+        tag, attributes = node["tag"], node["attrs"]
+        if tag == "script":
+            blocks += script_secrets(node["text"])
+        elif tag != "style" and node["children"] and all(child["tag"] in INLINE_TAGS for child in _descendants(node)):
+            blocks.append(" ".join(node["text"].split()))       # 「密<b>碼</b>：…」拆在幾個標籤裡的；只接同一段，不把整頁接成一行
+        if tag == "table":
+            tables.append([[" ".join(cell["text"].split()) for cell in row["children"] if cell["tag"] in {"td", "th"}]
+                           for row in _descendants(node) if row["tag"] == "tr"])
+        for name, value in attributes.items():
+            if name == "srcdoc" and depth < SRCDOC_DEPTH:
+                inner = DocumentParser()
+                inner.feed(value)
+                more_blocks, more_tables = secret_sources(inner, depth + 1)
+                blocks, tables = blocks + more_blocks, tables + more_tables
+            elif value and not value.startswith("data:"):
+                secret = (name == "value" and attributes.get("type", "").lower() == "password") or bool(messages.LABEL.search(name))
+                blocks.append(f"密碼：\n{value}" if secret else value)
+                blocks += script_secrets(value)
+    return blocks, tables
+
+
+def redactor_for(html: str, spec: object) -> messages.Redactor:
+    document = DocumentParser()
+    document.feed(html)
+    blocks, tables = secret_sources(document)
+    return messages.Redactor(notes=blocks, spec=[spec, *tables])
+
+
+def on_page(node: dict) -> str:
+    """「第 3 頁的」；不在任何一頁裡的元素不寫。"""
+    return f"第 {node['owner']['page']} 頁的" if node["owner"] else ""
 
 
 def natively_focusable(node: dict) -> bool:
@@ -3058,13 +4175,13 @@ def resource_like(value: str) -> bool:
 
 def describe(node: dict) -> str:
     attributes = node["attrs"]
-    label = f"<{node['tag']}"
+    label = f"{on_page(node)} <{node['tag']}".strip()
     if attributes.get("id"):
-        label += f" id={attributes['id']!r}"
+        label += f" id={messages.quote(attributes['id'], 40)}"
     if attributes.get("class"):
-        label += f" class={attributes['class']!r}"
-    text = " ".join(node["text"].split())[:30]
-    return label + ">" + (f"「{text}」" if text else "")
+        label += f" class={messages.quote(attributes['class'], 40)}"
+    text = " ".join(node["text"].split())
+    return label + ">" + (messages.quote(text, 30) if text else "")
 
 
 def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
@@ -3131,7 +4248,7 @@ def pointer_style_warnings(document: DocumentParser, css_text: str) -> list[str]
                     continue
                 if node["tag"] in {"label", "html", "body"} or reachable(node):
                     continue
-                warnings.append(f"CSS「{selector.strip()}」讓 {describe(node)} 看起來能點，但它無法用鍵盤聚焦。")
+                warnings.append(f"CSS{messages.quote(selector.strip(), 60)}讓 {describe(node)} 看起來能點，但它無法用鍵盤聚焦。")
                 break
     return warnings
 
@@ -3281,18 +4398,18 @@ def resource_errors(document: DocumentParser, strict_offline: bool, single_file:
     """不是 data: 或 # 開頭的資源；<iframe srcdoc> 的內容當另一份 HTML 再掃（最多 SRCDOC_DEPTH 層，再深就報錯請人手動檢查）。"""
     errors = []
 
-    def report(resource: str, kind: str = "") -> None:
+    def report(resource: str, where: str) -> None:
         if resource.startswith(("data:", "#")) or resource.lower() == "about:blank":
             return
         remote = re.match(r"(?:https?:|//|file:)", resource, re.I)
         if strict_offline:
-            errors.append(f"{where}嚴格離線檔案包含{kind}{'外部' if remote else '未嵌入'}資源：{resource[:100]}")
+            errors.append(f"{where}嚴格離線檔案包含{'外部' if remote else '未嵌入'}資源：{messages.quote(resource, 100)}")
         elif single_file:
-            errors.append(f"{where}單檔包含{kind}未嵌入資源：{resource[:100]}")
+            errors.append(f"{where}單檔包含未嵌入資源：{messages.quote(resource, 100)}")
 
     for node in document.nodes:
         for resource in node_resources(node, strict_offline):
-            report(resource)
+            report(resource, where + (f"第 {node['owner']['page']} 頁：" if node["owner"] else ""))
         if node["tag"] == "iframe" and node["attrs"].get("srcdoc", "").strip():
             if depth + 1 > SRCDOC_DEPTH:
                 if strict_offline or single_file:
@@ -3306,13 +4423,19 @@ def resource_errors(document: DocumentParser, strict_offline: bool, single_file:
     if strict_offline or single_file:
         for address in css_addresses(css_text):
             if not address.startswith(("data:", "#")):
-                errors.append(f"{where}CSS 包含未嵌入資源：{address[:100]}")
+                errors.append(f"{where}CSS 包含未嵌入資源：{messages.quote(address, 100)}")
         if re.search(r"@import\s+['\"]", css_text, re.I):
             errors.append(f"{where}CSS @import 尚未內嵌。")
     return errors
 
 
 def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], list[str]]:
+    """(錯誤, 提醒)，引用的字已經遮好。"""
+    redactor = redactor_for(html, spec)
+    return tuple([list(dict.fromkeys(map(redactor.clean, lines))) for lines in _inspect(html, spec, strict_offline)])
+
+
+def _inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], list[str]]:
     document = DocumentParser()
     document.feed(html)
     mark_managed_items(document)
@@ -3375,7 +4498,7 @@ def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], lis
     errors += keyboard_errors
     warnings += pointer_style_warnings(document, css_text)
     warnings += script_sink_warnings(document)
-    return list(dict.fromkeys(errors)), list(dict.fromkeys(warnings))
+    return errors, warnings
 
 
 def main() -> int:
@@ -3391,8 +4514,10 @@ def main() -> int:
     try:
         spec = deck_checks.load_yaml(args.spec)
         errors = validate(spec)
+        redactor = messages.Redactor(spec=spec)
         if not errors:
             html = args.html.read_text(encoding="utf-8-sig")
+            redactor = redactor_for(html, spec)
             errors, warnings = inspect(html, spec, args.strict_offline)
             if args.final:
                 errors += template_leftovers(html)
@@ -3403,16 +4528,9 @@ def main() -> int:
                 errors += manifest_errors
                 warnings += manifest_warnings
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-        print(f"讀取失敗：{error}", file=sys.stderr)
-        return 2
-    for error in errors:
-        print(f"ERROR：{error}")
-    for warning in warnings:
-        print(f"WARN：{warning}")
-    for note in notes:
-        print(f"NOTE：{note}")
-    print("STATIC INVALID" if errors else "STATIC VALID；尚未證明瀏覽器行為、焦點、觸控或實際離線可用。")
-    return int(bool(errors))
+        return messages.fail("讀取失敗：", error)
+    closing = "STATIC INVALID" if errors else "STATIC VALID；尚未證明瀏覽器行為、焦點、觸控或實際離線可用。"
+    return messages.report(*([redactor.clean(line) for line in lines] for lines in (errors, warnings, notes)), closing)
 
 
 if __name__ == "__main__":
@@ -3514,7 +4632,9 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("SPEC INVALID", final.stdout)
 
 
-class WarningTests(unittest.TestCase):
+class SpecCase(unittest.TestCase):
+    """用命令列跑規格檢查。"""
+
     def run_cli(self, spec, *extra):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "spec.yaml"
@@ -3522,6 +4642,8 @@ class WarningTests(unittest.TestCase):
             return subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_interactive_spec.py"), "--spec", str(path), *extra],
                                   capture_output=True, text=True)
 
+
+class WarningTests(SpecCase):
     def test_layout_run_and_long_title_warn_but_pass(self):
         spec = template()
         middle = spec["slides"][1]
@@ -3549,6 +4671,120 @@ class WarningTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("第 3 頁的 speaker_only", result.stdout)
         self.assertIn("deck.title", result.stdout)
+
+
+class TeachingPlanTests(SpecCase):
+    """教學節奏與 concept 頁碼：和 soil-general-deck 共用 plan_checks.py，這裡確認 HTML 規格真的接上。"""
+
+    def deck(self, kinds=("none",) * 8, phases=None):
+        spec = filled(template())
+        first, middle, last = spec["slides"]
+        middle["interaction"] = {"type": "none"}
+        middle.pop("key")
+        middle.update(role="concept", semantic_structure="focus", layout={"id": "case_scene_analysis"})
+        first.update(role="cover", visible_text={"title": "本課主題"})
+        last.update(role="summary", visible_text={"title": "收尾"})
+        spec["slides"] = [copy.deepcopy(slide) for slide in [first] + [middle] * 6 + [last]]
+        for number, (slide, kind) in enumerate(zip(spec["slides"], kinds), 1):
+            slide["page"] = number
+            slide["interaction"] = {"type": kind, "goal": "看出差別", "trigger": "click", "initial_state": "未選", "states": ["選了"], "fallback": "靜態說明"}
+        for slide, phase in zip(spec["slides"], phases or []):
+            slide["soil_phase"] = phase
+        spec["deck"].update(slide_count=8, audience="國一學生", purpose="教學", duration_min=40, takeaway="先看單位再計算")
+        spec["slides"][-1]["visible_text"]["note"] = "先看單位再計算"
+        spec["slides"][3]["key"] = True
+        spec["concept"] = {"sub_concepts": [{"text": "單位", "pages": [2]}], "misconceptions": [{"wrong": "可以直接相加", "pages": [3]}], "facts": []}
+        spec["interaction_policy"] = {"minimum": 0}
+        spec["content_checks"] = RECORD
+        return spec
+
+    def test_long_passive_run_warns_and_active_interactions_break_it(self):
+        self.assertIn("第 1–8 頁連續 8 頁沒有讓受眾停下來想", self.run_cli(self.deck()).stdout)
+        spec = self.deck()
+        spec["slides"][3].update(semantic_structure="practice", interaction={**spec["slides"][3]["interaction"], "type": "quiz"})
+        self.assertNotIn("停下來想", self.run_cli(spec).stdout)
+        spec["slides"][3].update(semantic_structure="focus", interaction={**spec["slides"][3]["interaction"], "type": "reveal"})
+        self.assertIn("停下來想", self.run_cli(spec).stdout)            # 逐步揭示是講者在推進，不算
+
+    def test_unbalanced_phases_and_missing_takeaway_warn(self):
+        spec = self.deck(phases=["hook"] * 5 + ["attention"] * 2 + ["action"])
+        self.assertIn("三段頁數是 引起動機 5／維持注意 2／喚起行動 1", self.run_cli(spec).stdout)
+        spec["slides"][-1]["visible_text"] = {"title": "謝謝"}
+        self.assertIn("帶走句「先看單位再計算」沒有出現在", self.run_cli(spec).stdout)
+
+    def test_final_checks_concept_pages_and_delivery_facts(self):
+        good = self.run_cli(self.deck(), "--final")
+        self.assertEqual(good.returncode, 0, good.stdout)
+        for needle in ("concept.", "規格沒有", "deck 沒寫", "key: true"):
+            self.assertNotIn(needle, good.stdout)
+        spec = self.deck()
+        spec["concept"]["sub_concepts"][0]["pages"] = [12]
+        bad = self.run_cli(spec, "--final")
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("ERROR：concept.sub_concepts 第 1 筆的 pages [12] 有不存在的頁碼", bad.stdout)
+        spec = self.deck()
+        del spec["concept"], spec["deck"]["purpose"], spec["slides"][3]["key"]
+        spec["deck"]["duration_min"] = 3
+        thin = self.run_cli(spec, "--final")
+        self.assertEqual(thin.returncode, 0, thin.stdout)
+        for needle in ("規格沒有 concept", "deck 沒寫用途 purpose", "8 頁要在 3 分鐘講完", "沒有任何一頁標 key: true"):
+            self.assertIn(needle, thin.stdout)
+
+    def test_odd_types_do_not_crash(self):
+        for value in (None, 3, "字", ["a"], {"pages": 1}):
+            spec = self.deck()
+            spec["concept"], spec["deck"]["takeaway"], spec["deck"]["duration_min"] = value, value, value
+            spec["slides"][2]["interaction"] = value
+            result = self.run_cli(spec, "--final")
+            self.assertNotIn("Traceback", result.stderr, value)
+
+
+class OneDoorTests(SpecCase):
+    """訊息的唯一出口（messages.py）：引用規格文字的每一條都遮過。"""
+
+    def test_quoted_spec_text_is_redacted_everywhere(self):
+        secret, phone = "Kx88" + "12mQz4", "0923-456-" + "781"
+        for text, hidden in (("密碼：" + secret, secret), ("聯絡 " + phone, "0923"), ("卡號 4716 2389 " + "0154 7763", "4716"), ("/Users/" + "wangdaming/a.docx", "wangdaming")):
+            for change in (lambda s: s["slides"][0]["layout"].update(id=text), lambda s: s["slides"][0].update(source_refs=[text]),
+                           lambda s: s["slides"][0].update(semantic_structure=text), lambda s: s["slides"][0].update(interaction={"type": text}),
+                           lambda s: s["deck"].update(portability=text), lambda s: s["deck"].update(takeaway=text + "這句沒有放進收尾頁"),
+                           lambda s: s["slides"][0]["visible_text"].update(title="這是一個明顯超過長度上限的標題" + text),
+                           lambda s: s["slides"][0]["visible_text"].update(title="【填入】" + text)):
+                spec = template()
+                change(spec)
+                for extra in ([], ["--final"]):
+                    shown = self.run_cli(spec, *extra)
+                    self.assertNotIn(hidden, shown.stdout + shown.stderr)
+
+    def test_password_kept_under_its_own_key_is_known(self):
+        spec = template()
+        spec["slides"][0]["visible_text"]["密碼"] = "blue-" + "tiger"
+        spec["slides"][0]["layout"]["id"] = "blue-" + "tiger"
+        self.assertNotIn("tiger", self.run_cli(spec).stdout)
+
+    def test_broken_yaml_does_not_print_the_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "spec.yaml"
+            path.write_text("deck:\n  password: \"Kx88" + "12mQz4\n", encoding="utf-8")
+            for command in (["validate_interactive_spec.py"], ["verify_html.py", "--html", path]):
+                done = subprocess.run([sys.executable, str(SKILL / "scripts" / command[0]), *map(str, command[1:]), "--spec", str(path)],
+                                      stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                self.assertEqual(done.returncode, 2)
+                self.assertNotIn("Kx88", done.stdout + done.stderr)
+
+    def test_only_messages_prints(self):
+        # 檢查結果只能從 messages.py 印；其餘三支只印產出的檔案路徑或進度，不引用內容
+        allowed = {"messages.py": {"report", "fail"}, "embed_assets.py": {"main"}, "remove_bg.py": {"main", "remove_bg", None}, "build_type3_html_v3_soil_skill.py": {"main", None}}
+        for path in sorted((SKILL / "scripts").glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            owners = {id(node): function.name for function in ast.walk(tree) if isinstance(function, ast.FunctionDef) for node in ast.walk(function)}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and (ast.unparse(node.func) == "print" or ast.unparse(node.func).endswith(("stdout.write", "stderr.write"))):
+                    self.assertIn(owners.get(id(node)), allowed.get(path.name, set()), f"{path.name}:{node.lineno}")
+                if isinstance(node, ast.FormattedValue) and path.name in {"verify_html.py", "validate_interactive_spec.py", "plan_checks.py"}:
+                    self.assertNotEqual(node.conversion, ord("r"), f"{path.name}:{node.lineno} 用 messages.quote，不用 !r")
+                    cut = isinstance(node.value, ast.Subscript) and isinstance(node.value.slice, ast.Slice)
+                    self.assertFalse(cut, f"{path.name}:{node.lineno} 自己截短會切到一半，遮不到")
 
 
 class OtherTemplateTests(unittest.TestCase):
@@ -3666,6 +4902,20 @@ class RuleTests(unittest.TestCase):
         self.assertTrue(has(spec_check.validate(spec), "燒進圖片"))
 
 
+class OddValueTests(unittest.TestCase):
+    def test_lists_and_mappings_in_word_fields_are_errors_not_crashes(self):
+        for value in (["native"], {"a": 1}, 3, None):
+            spec = template()
+            spec["slides"][0]["visual"]["mode"] = value
+            self.assertTrue(has(spec_check.validate(spec), "第 1 頁的 visual"), value)
+            spec = template()
+            spec["slides"][1]["interaction"]["trigger"] = value
+            self.assertTrue(has(spec_check.validate(spec), "第 2 頁互動的 trigger"), value)
+            spec = template()
+            spec["slides"][0]["visual"]["mode"], spec["slides"][0]["role"] = "baked", value
+            self.assertTrue(has(spec_check.validate(spec), "燒進圖片"), value)
+
+
 class SharedVocabularyTests(unittest.TestCase):
     def test_routes_cover_exactly_the_shared_structures(self):
         self.assertEqual(set(spec_check.ROUTES), set(deck_checks.SEMANTIC_STRUCTURES))
@@ -3681,12 +4931,13 @@ class SharedVocabularyTests(unittest.TestCase):
                        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets))
         self.assertEqual(set(deck_checks.LAYOUT_IDS), set(allowed))
 
-    def test_copy_matches_general_deck(self):
-        master = SKILLS / "soil-general-deck" / "scripts" / "deck_checks.py"
+    def test_copies_match_general_deck(self):
+        master = SKILLS / "soil-general-deck" / "scripts"
         if not master.exists():
             self.skipTest("soil-general-deck 未安裝")
-        self.assertEqual((SKILL / "scripts" / "deck_checks.py").read_bytes(), master.read_bytes(),
-                         "deck_checks.py 要和 soil-general-deck 的主版本逐位元相同")
+        for name in ("deck_checks.py", "messages.py", "plan_checks.py", "safe_save.py", "sensitive.py"):
+            self.assertEqual((SKILL / "scripts" / name).read_bytes(), (master / name).read_bytes(),
+                             f"{name} 要和 soil-general-deck 的主版本逐位元相同")
 
     def test_reference_lists_every_value(self):
         text = (SKILL / "references" / "soil-deck-core.md").read_text(encoding="utf-8")
@@ -3702,12 +4953,15 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VALIDATE_INTERACTIVE_SPEC_PY_29E5964535
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_verify_html.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_verify_html.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VERIFY_HTML_PY_E3E746DA99'
 import base64
+import contextlib
+import io
 import struct
 import subprocess
 import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zlib
 from pathlib import Path
 sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
@@ -3717,6 +4971,7 @@ import yaml
 
 SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
+import safe_save  # noqa: E402
 import verify_html  # noqa: E402
 
 TEMPLATE = SKILL / "assets" / "interactive-spec-template.yaml"
@@ -4546,6 +5801,176 @@ class AssetRecordTests(unittest.TestCase):
             duplicated = run({"commercial_use": True, "images": [{"file": "cover.png", "pages": [1], "source": "ai", "prompt": "封面插畫"}]})
             self.assertEqual(duplicated.returncode, 1)
             self.assertIn("不重複填", duplicated.stdout)
+
+
+class RedactionTests(unittest.TestCase):
+    """引用網頁文字的訊息都經過 messages.py。值放在網頁的哪裡、標籤寫在哪裡都一樣。"""
+    SECRET = "Kx88" + "12mQz4"
+
+    def shown(self, markup: str, css: str = "") -> str:
+        errors, warnings = verify_html.inspect(with_extra(markup, css), spec(), strict_offline=True)
+        self.assertTrue(errors, markup)
+        return "\n".join(errors + warnings)
+
+    def test_password_is_hidden_wherever_the_label_is(self):
+        point = f'<div onclick="go()" id="{self.SECRET}">再提 {self.SECRET}</div>'
+        for label in (f"<p>密碼：{self.SECRET}</p>", f"<p>密碼</p><p>{self.SECRET}</p>", f"<p>密<b>碼</b>：<i>{self.SECRET}</i></p>",
+                      f"<table><tr><th>帳號</th><th>密碼</th></tr><tr><td>amy</td><td>{self.SECRET}</td></tr></table>",
+                      f'<label for="pw">通行碼</label><input id="pw" value="{self.SECRET}">', f'<input type="password" aria-label="登入" value="{self.SECRET}">',
+                      f'<script>const password = "{self.SECRET}";</script>', f'<p data-password="{self.SECRET}">登入</p>', f"<!-- PWD: {self.SECRET} -->",
+                      f'<iframe title="說明" srcdoc="&lt;p&gt;密碼：{self.SECRET}&lt;/p&gt;"></iframe>'):
+            text = self.shown(label + point)
+            self.assertNotIn(self.SECRET, text, label)
+            self.assertIn("再提 （已遮）", text)
+
+    def test_escaped_password_in_a_comment(self):
+        value = "Tr0ub4dor" + "&amp;3xy"
+        text = self.shown(f'<!-- 密碼：{value} --><div onclick="go()">再提 {value}</div>')
+        self.assertIn("再提 （已遮）", text)
+        self.assertNotIn("Tr0ub", text)
+
+    def test_addresses_lose_their_secrets_but_stay_recognisable(self):
+        text = self.shown('<img alt="圖" src="https://amy:' + 'tiger22@files.example.org/a/hero.png?w=300&signature=9f8e7d6c&page=2">',
+                          css=".q{background:url('/Users/" + "wangdaming/bg.png')}")
+        for hidden in ("tiger22", "9f8e7d6c", "wangdaming"):
+            self.assertNotIn(hidden, text)
+        for kept in ("files.example.org/a/hero.png?w=300", "page=2", "bg.png", "第 1 頁："):
+            self.assertIn(kept, text)
+
+    def test_ordinary_text_is_not_hidden(self):
+        # 同一頁寫了密碼，也不能把別段的金額、日期當成密碼
+        text = self.shown(f'<p>密碼：{self.SECRET} 請勿外流</p><div onclick="go()" id="card-1">2026/12/28 起 1280 元，共 37 份</div>')
+        self.assertIn("第 1 頁的 <div id=「card-1」>「2026/12/28 起 1280 元，共 37 份」", text)
+
+    def test_long_text_is_hidden_before_it_is_cut(self):
+        text = self.shown('<div onclick="go()">' + "說明" * 13 + "0923-456-" + "781</div>")
+        self.assertNotIn("0923", text)
+
+    def test_cleaned_message_is_not_cleaned_twice(self):
+        # inspect() 已經遮好；main() 再收一次時，不能把「密碼：（已遮）」後面的說明也遮掉
+        redactor = verify_html.redactor_for(f"<p>密碼：{self.SECRET}</p>", {})
+        once = redactor.clean(verify_html.messages.quote("密碼：" + self.SECRET) + " 用 onclick 接點擊，改用 <button>。")
+        self.assertEqual(once, "「密碼：（已遮）」 用 onclick 接點擊，改用 <button>。")
+        self.assertEqual(verify_html.messages.Redactor().clean(once), once)
+
+    def test_embedder_hides_a_wrong_argument(self):
+        with tempfile.TemporaryDirectory() as folder:
+            template = Path(folder) / "t.html"
+            template.write_text("{{TEXT_A}}", encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SKILL / "scripts" / "embed_assets.py"), "--template", str(template), "--output", str(Path(folder) / "o.html"),
+                                   "--text", "密碼：" + self.SECRET], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 2)
+            self.assertIn("TOKEN=檔案", done.stderr)
+            self.assertNotIn(self.SECRET, done.stderr)
+
+
+class SavingTests(unittest.TestCase):
+    """會寫回使用者檔案的腳本：中途停掉不可以留下半個檔，覆寫時旁邊留原檔。"""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(safe_save.restore)
+        self.folder = Path(folder.name).resolve()
+
+    def run_tool(self, tool, *arguments):
+        done = subprocess.run([sys.executable, str(SKILL / "scripts" / tool), *map(str, arguments)], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertNotIn("Traceback", done.stderr)
+        return done.returncode, done.stdout + done.stderr
+
+    def names(self):
+        return sorted(item.name for item in self.folder.iterdir())
+
+    def picture(self, name, color=(10, 10, 10)):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("需要 Pillow")
+        path = self.folder / name
+        Image.new("RGB", (20, 20), color).save(path)
+        return path
+
+    def test_embedder_never_replaces_a_file_made_meanwhile(self):
+        # 開始時沒有這個檔，寫的途中別人建了：不可以蓋掉
+        import embed_assets
+        template, output = self.folder / "t.html", self.folder / "o.html"
+        template.write_text("<p>x</p>", encoding="utf-8")
+        flush = embed_assets.safe_save._flush
+
+        def someone_else(draft):
+            flush(draft)
+            output.write_text("別人的", encoding="utf-8")
+        with unittest.mock.patch.object(sys, "argv", ["x", "--template", str(template), "--output", str(output)]), \
+                unittest.mock.patch.object(embed_assets.safe_save, "_flush", side_effect=someone_else), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(embed_assets.main(), 2)
+        self.assertEqual(output.read_text(encoding="utf-8"), "別人的")
+        self.assertEqual(self.names(), ["o.html", "t.html"])
+
+    def test_example_builder_keeps_the_old_file(self):
+        for number in range(1, 13):
+            self.picture(f"page_{number:02d}_fresh_plate.png")
+        output = self.folder / "deck.html"
+        output.write_text("舊的", encoding="utf-8")
+        tool, arguments = "build_type3_html_v3_soil_skill.py", ["--images", self.folder, "--out", output]
+        self.assertEqual(self.run_tool(tool, *arguments)[0], 1)                       # 沒加 --overwrite 不蓋掉
+        self.assertEqual(output.read_text(encoding="utf-8"), "舊的")
+        self.assertEqual(self.run_tool(tool, *arguments, "--overwrite")[0], 0)
+        self.assertEqual((self.folder / "deck.before-overwrite.html").read_text(encoding="utf-8"), "舊的")
+        self.assertTrue(output.read_text(encoding="utf-8").rstrip().endswith("</html>"))
+        output.chmod(0o444)
+        code, text = self.run_tool(tool, *arguments, "--overwrite")
+        self.assertEqual(code, 1)
+        self.assertIn("唯讀", text)
+        self.assertFalse([name for name in self.names() if name.startswith(".saving-") or "overwrite-2" in name])
+
+    def test_background_remover_says_what_it_did_not_touch(self):
+        bright, locked, dark = self.picture("icon_a.png", (255, 255, 255)), self.picture("icon_b.png"), self.picture("icon_d.png")
+        (self.folder / "icon_c.png").write_bytes(b"\x89PNG broken")
+        before = bright.read_bytes(), locked.read_bytes()
+        locked.chmod(0o444)
+        code, text = self.run_tool("remove_bg.py", "--in-place", "--dir", self.folder)
+        self.assertEqual(code, 1)
+        for words in ("icon_a.png 沒有暗色背景", "沒有處理：icon_b.png", "唯讀", "沒有處理：icon_c.png", "去背完成：icon_d.png"):
+            self.assertIn(words, text)
+        self.assertEqual((bright.read_bytes(), locked.read_bytes()), before)
+        self.assertEqual(self.names(), ["icon_a.png", "icon_b.png", "icon_c.png", "icon_d.before-nobg.png", "icon_d.png"])
+        self.assertTrue(dark.exists())
+
+    def test_embedder_leaves_nothing_behind_when_stopped(self):
+        import embed_assets
+        template, output = self.folder / "t.html", self.folder / "o.html"
+        template.write_text("<p>{{TEXT_A}}</p>", encoding="utf-8")
+        note = self.folder / "a.txt"
+        note.write_text("內容", encoding="utf-8")
+        arguments = ["embed_assets.py", "--template", str(template), "--output", str(output), "--text", f"A={note}"]
+        quiet = open(os.devnull, "w", encoding="utf-8")
+        self.addCleanup(quiet.close)
+        for stream in ("stdout", "stderr"):
+            patch = unittest.mock.patch.object(sys, stream, quiet)
+            patch.start()
+            self.addCleanup(patch.stop)
+        with unittest.mock.patch.object(sys, "argv", arguments), unittest.mock.patch.object(embed_assets.safe_save, "_flush", side_effect=embed_assets.safe_save.Stopped(2)):
+            self.assertEqual(embed_assets.main(), 130)
+        self.assertEqual(sorted(item.name for item in self.folder.iterdir()), ["a.txt", "t.html"])
+        with unittest.mock.patch.object(sys, "argv", arguments):
+            self.assertEqual(embed_assets.main(), 0)
+            self.assertEqual(embed_assets.main(), 2)            # 已經有這個檔，不蓋掉
+        self.assertEqual(output.read_text(encoding="utf-8"), "<p>內容</p>")
+
+    def test_background_remover_keeps_the_original(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("需要 Pillow")
+        picture = self.folder / "icon_a.png"
+        Image.new("RGB", (20, 20), (10, 10, 10)).save(picture)
+        before = picture.read_bytes()
+        command = [sys.executable, str(SKILL / "scripts" / "remove_bg.py"), "--in-place", "--dir", str(self.folder)]
+        for _ in range(2):                                      # 第二次不可以把留下來的原圖也拿去處理，已經去好的也不重寫
+            subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
+        self.assertEqual((self.folder / "icon_a.before-nobg.png").read_bytes(), before)
+        self.assertEqual(sorted(item.name for item in self.folder.iterdir()), ["icon_a.before-nobg.png", "icon_a.png"])
+        self.assertEqual(Image.open(picture).getpixel((1, 1))[3], 0)
 
 
 if __name__ == "__main__":

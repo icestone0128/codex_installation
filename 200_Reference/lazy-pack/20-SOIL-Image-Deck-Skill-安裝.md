@@ -162,8 +162,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_SOIL_IM
   三個 Agent 都用本機 `pack_pptx.py` 打包並用 `render_check.py` 轉圖複查。
 - `scripts/pack_pptx.py`、`scripts/validate_spec.py` 已有本機改動，檔頭逐項列出；`scripts/verify_images.py` 只剩入口，檢查在
   `scripts/image_deck_checks.py`。上游更新時逐段合併，不直接覆蓋。
-- `scripts/render_check.py`、`scripts/make_deck.py`、`scripts/image_deck_checks.py`、`scripts/spec_yaml.py`、
-  `references/gates-and-redo.md` 與 `tests/` 是本機新增。
+- `scripts/render_check.py`、`scripts/make_deck.py`、`scripts/image_deck_checks.py`、`scripts/picture_words.py`、`scripts/scratch.py`、
+  `scripts/spec_yaml.py`、`references/gates-and-redo.md` 與 `tests/` 是本機新增。
 - `references/prompting.md`、`references/subagent-batching.md` 以繁體中文重寫；`prompting.md` 的英文字體段是上游原文。
 - `assets/soil-spec-template.yaml`：同版型連續上限改成 2（與 `references/layout-recipes.md` 一致），字型候選加上 macOS 內建的圓體-繁。
 - 其餘 `references/`、`agents/openai.yaml` 維持上游內容。
@@ -201,11 +201,12 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_SOIL_IM
 
 ## 2026-12-28
 
-- 和 `yaml-image-deck` 共用 `make_deck.py`、`image_deck_checks.py`、`spec_yaml.py`、`tests/test_image_deck_checks.py`、
+- 和 `yaml-image-deck` 共用 `make_deck.py`、`image_deck_checks.py`、`picture_words.py`（用 macOS 內建的文字辨識讀圖上的字，只提醒）、`scratch.py`（暫存資料夾）、`spec_yaml.py`、`tests/test_image_deck_checks.py`、
   `references/gates-and-redo.md`、`references/subagent-batching.md`，兩邊的測試都會逐位元比對；改一邊就複製到另一邊。
 - `verify_images.py` 只剩入口，檢查在共用檔：圖檔損毀不當掉、兩頁同圖、樣張誤存成某一頁、寬度、圖資料夾要和 spec 一致；
   紀錄的提示詞和 spec 不同時提醒，`baked` 一頁的字全都對不上、`plate` 每一頁的畫面都對不上時擋。`validate_spec.py` 在生圖前擋畫布比例、講稿寫成清單、檔名只差大小寫。
-- `pack_pptx.py`：整份寫完才換掉舊檔；寫不進去或存檔失敗時印一行說明。
+- `pack_pptx.py`：整份寫完、舊檔在 `_prev/` 留好一份之後，才用新檔一步蓋過去，任何時候中斷原位都有完整的簡報；寫不進去或存檔失敗時印一行說明；上次被強制結束留下的暫存，超過一天、沒有程序在用、裡面有它自己的 `owner.json` 才清掉。
+- `render_check.py`：被要求停止時先結束 LibreOffice、清掉暫存。
 - `make_deck.py`：依序跑每一關，哪一關沒過就停。
 
 ## 刻意不跟
@@ -367,7 +368,7 @@ python-tools-python "$S/make_deck.py" --spec spec.yaml                   # 6. �
 4. 逐張看原圖；只重生沒過的頁，舊版移到 `slides/rejected/`。檢查項目見 `references/validation.md`。
 5. `--until images` 要通過：每頁的圖都在而且讀得開、沒有 spec 沒列的圖、比例是 16:9、寬度至少 640 px、提示詞畫的是這份 spec、
    除了樣張本身每一頁都附了樣張，AI 圖紀錄都有效；`baked` 沒有兩頁文字不同卻用同一張圖（字相同的議程頁可以重複，只會提醒）。
-   `WARN` 逐條處理，特別是「the recorded prompt…」：spec 改過字、版型或畫面，圖還是舊的。
+   `WARN` 逐條處理，特別是「the recorded prompt…」（spec 改過字、版型或畫面，圖還是舊的）與「the words in the picture…」（圖可能放錯頁，macOS 才會讀圖上的字）。
    各引擎張數照抄進回報。
 6. 不帶 `--until` 再跑一次：打包（見下一節）並轉圖複查，要印「通過：跑到 render」（結果另存在 `slides/render/render_check.txt`；
    上一次的總覽與紀錄移到 `slides/render/_prev/`）。再打開 `slides/render/montage.png` 逐頁看；看出風格不一致的頁，只重生那幾頁，再跑同一行指令。
@@ -384,8 +385,8 @@ python-tools-python "$S/make_deck.py" --spec spec.yaml                   # 6. �
   打包前先查（`--check-only`，`make_deck.py` 在生圖前就會跑）：字型與缺字、底圖、顏色、數值欄位、文字框有沒有超出投影片、估算字數放不放得下。字數是估算，轉圖複查為準；轉圖目視確認沒溢出後才可以加 `--allow-overflow`。
 - `--mode` 要和 spec 的 `deck.output_mode` 一樣，不一樣就停（plate 的 spec 用 baked 打包會做出沒字的簡報）；baked 打包時
   只要有一頁寫了 `overlay_blocks` 也停。`--output` 要是 `.pptx`，已存在時要是一般檔案，不是就停、什麼都不搬。
-- 打包時的裁切與轉檔暫存放在輸出檔旁邊、用完就清，圖片資料夾不會多東西；同名 PPTX 已存在時，舊檔先移到同資料夾的
-  `_prev/`（檔名加時間戳），會印出位置。整份寫完才換上去，磁碟滿或中途停止時舊檔留在原位。
+- 打包時的裁切與轉檔暫存放在輸出檔旁邊、用完就清，圖片資料夾不會多東西；同名 PPTX 已存在時，舊檔會留一份在同資料夾的
+  `_prev/`（檔名加時間戳），會印出位置。整份寫完才一步換上去，磁碟滿或中途停止時原位仍是完整的簡報。
 - 轉圖複查用 `render_check.py`：先列出 PPTX 用到的字型、沒裝就停（LibreOffice 無頭模式只讀它自己的字型資料夾，
   見全域〈文件轉圖字型〉），再用 LibreOffice 轉 PDF、轉成每頁 PNG，核對頁數、空白頁與 PDF 內嵌的字型，拼出 `montage.png`。
   LibreOffice 用自己的設定檔（`$AGENT_DATA_HOME/render-check/lo-profile`，字型資料夾連到平常那個），不碰平常的設定檔，
@@ -595,7 +596,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/references/gates-and-redo.md" <<'AGE
 | :-- | :-- | :-- | :-- |
 | 規格 | `validate_spec.py` | YAML 讀不出來（訊息寫第幾行；先看那行，再往上找沒關的引號或括號）；少一個引號吃掉下一行、顏色沒加引號變註解、同一欄位寫兩次、雙引號裡的 `\theta`；沒寫 `output_mode`；`baked` 頁帶 `overlay_blocks`、`plate` 頁沒有；畫布不是 16:9；講稿寫成清單；檔名重複、各頁的圖放在不同資料夾；同版型連續太多頁 | YAML 讀到的可能和寫的不同（`3.10`、沒加引號的 Yes／No、`#` 後面）；沒有 safe area；plate 的框漏了 `visible_text` 的字 |
 | 可編輯字（plate） | `pack_pptx.py --check-only` | 沒有粗圓字型、字型缺字、顏色名稱打錯、框超出投影片、估算放不下 | 用到內建配色、spec 指定的字型沒裝而改用別套 |
-| 圖與樣張 | `verify_images.py` | 缺圖、圖檔損毀、多出 spec 沒列的圖、不是 16:9、寬度不到 640 px、圖資料夾不是 spec 寫的那個、紀錄附的參考圖就是這張圖本身（把樣張誤存成某一頁）、沒附目前的樣張、紀錄過期。只限 `baked`：兩頁用同一張圖而文字不同（字相同的議程頁可以重複）、提示詞裡沒有這一頁現在的任何一句字。只限 `plate`：每一頁的提示詞都不是在畫 spec 現在的 `visual` | 紀錄的提示詞和 spec 有一部分字、版型或畫面不同，或沒要求粗圓字；`plate` 兩頁共用一張底圖；寬度 640～1280 px；兩頁幾乎一樣；各頁來自不同引擎；檔名只差大小寫 |
+| 圖與樣張 | `verify_images.py` | 缺圖、圖檔損毀、多出 spec 沒列的圖、不是 16:9、寬度不到 640 px、圖資料夾不是 spec 寫的那個、紀錄附的參考圖就是這張圖本身（把樣張誤存成某一頁）、沒附目前的樣張、紀錄過期。只限 `baked`：兩頁用同一張圖而文字不同（字相同的議程頁可以重複）、提示詞裡沒有這一頁現在的任何一句字。只限 `plate`：每一頁的提示詞都不是在畫 spec 現在的 `visual` | 紀錄的提示詞和 spec 有一部分字、版型或畫面不同，或沒要求粗圓字；`plate` 兩頁共用一張底圖；寬度 640～1280 px；兩頁幾乎一樣；各頁來自不同引擎；檔名只差大小寫；macOS 上另讀圖裡的字（見〈讀圖上的字〉） |
 | AI 圖紀錄 | `ai_image_record.py check` | 沒有紀錄、紀錄和圖對不上、沒有提示詞；加 `--commercial` 時另擋不能商用的圖 | 子資料夾裡還有圖沒查 |
 | 打包 | `pack_pptx.py` | 模式和 spec 不同、缺圖、寫不進去（舊的 PPTX 留在原位） | — |
 | 轉圖複查 | `render_check.py` | 字型沒裝或被換掉、頁數不符、空白頁；結束代碼 3 是字型核對不到，補工具後重跑 | PDF 多出沒指定的字型（多半是缺字） |
@@ -604,6 +605,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/references/gates-and-redo.md" <<'AGE
 欄位空白也是。程式看不出畫面上的字對不對、版型像不像，要照 `references/validation.md` 用眼睛看。
 
 「pages that need work」是要先看的頁。兩頁同一張圖時兩頁都會列出來：先打開圖，看上面的字屬於哪一頁，只重畫另一頁。
+好幾頁有同樣的提醒時合併成一行，頁碼列在前面。
 
 提示詞的訊息怎麼處理：
 
@@ -613,12 +615,29 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/references/gates-and-redo.md" <<'AGE
 - 「does not have layout／the picture brief」：spec 改過版型或畫面。和圖比對，不符就重畫。
 - 「neither layout.id nor visual」：提示詞沒照 `references/prompting.md` 寫進這兩項，程式看不出後來有沒有改過，自己比對一次。
 
-`plate` 的圖上沒有字可比，只有「每一頁的提示詞都清楚在畫別的東西」才擋；比的是畫面描述，寫 `layout.id` 與版位的那一句不算：
+`plate` 的底圖沒有字，認不出是哪一頁的，只有「每一頁的提示詞都清楚在畫別的東西」才擋；比的是畫面描述，寫 `layout.id` 與版位的那一句不算：
 
 - 只提醒，不擋：`visual` 很短；提示詞的畫面和 `visual` 用不同語言，或兩種語言都寫了不少；只有幾頁拿錯；整份只有一頁。
   一份 `plate` 每頁都出現提醒時，先確認圖資料夾裡是不是這份簡報的圖。
 - 圖是對的卻被擋：每一頁的提示詞都用別的說法重寫了畫面，沒有放 `visual` 原句；或版位另起一行寫得很長，而畫面換了語言。
   把 `spec.yaml` 的 `visual` 改成提示詞裡的那一句，再跑一次。
+
+## 讀圖上的字
+
+`verify_images.py` 在 macOS 上用系統內建的文字辨識讀每張圖（在本機、不上傳、不用安裝；一頁約 0.1 秒，這台電腦第一次用要 10～20 秒），只提醒、不擋：
+
+| 訊息 | 意思 | 怎麼做 |
+| :-- | :-- | :-- |
+| 「those of page N」 | 圖上的字是第 N 頁的，多半是兩張放反了，連紀錄也跟著重寫過 | 打開兩張圖看，把檔案換回來，兩頁的紀錄都重寫 |
+| 「none of this page's words can be read」 | 讀到別的字，或整張讀不到字 | 看圖；不是這一頁的就重畫 |
+| 「not found in the picture」 | 規格有的整句（三個字以上）沒讀到 | 看圖；真的沒有就重畫 |
+| 「the picture also says」 | 圖上有規格沒有的字，例如刪掉的標籤還在 | 看圖；真的有就重畫 |
+| 「the plate seems to have words」 | `plate` 底圖畫了字 | 看圖；真的有就重畫 |
+| 「were not read」 | 這次沒有讀（不是 macOS、系統沒回應、磁碟滿或沒有可寫的暫存位置）；其他檢查的結果照樣列出 | 自己逐頁和規格比對 |
+
+它分得出整句，分不出錯字：每十個標題約有一個會讀錯或漏掉一個字，所以差一兩個字時不會說。
+整頁只有一兩個字時常常讀不到，也不說。逐字核對仍要用眼睛看。
+不想讀時加 `--no-ocr`。
 
 ## 只重做一頁
 
@@ -987,7 +1006,8 @@ skill folder's LICENSE. What it stops on (INVALID) and what it only points out (
   (<picture>.ai.json) is missing, stale or does not list the current sample. Baked only: one picture on two pages with
   different words; a page whose recorded prompt has none of its words. Plate only: no page was drawn for its brief.
 - WARN: 640 to 1280 px wide; the recorded prompt and the page differ in some words, in layout or picture brief, or it
-  never asks for rounded lettering; pages that look alike; pages from different engines; a name that differs in case only.
+  never asks for rounded lettering; pages that look alike; pages from different engines; a name that differs in case only;
+  what picture_words.py reads in the pictures (macOS): another page's words, a line missing or too many, words in a plate.
 """
 import argparse
 import difflib
@@ -999,6 +1019,7 @@ from pathlib import Path
 import re
 import unicodedata
 
+import picture_words
 from spec_yaml import read_spec
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}   # what pack_pptx.py looks for
@@ -1482,6 +1503,49 @@ def dropped_words(prompt, wanted, other):
     return list(dict.fromkeys(found))
 
 
+# the words prompt_remarks() names, for the kind of remark below that would say them again
+NAMED = {"missing": re.compile(r"does not have these words of the spec: (.*); the spec changed after the page", re.S),
+         "extra": re.compile(r"still draws words the spec does not have: (.*)\. Read the picture; redraw", re.S)}
+
+
+def picture_remarks(slides, files, records, baked, said):
+    """What the words read in the pictures say against the spec. said: the remarks already made, so that nothing is said twice."""
+    pages = {name: (slide.get("page"), files[name], lines_of(words(slide.get("visible_text"))) if baked else [],
+                    str(records[name][0].get("prompt") or "")) for name, slide in slides.items()}
+    found, remarks = picture_words.remarks(pages), []
+    for kind, name, text in found:
+        about = [line for line in said if f", {name}, " in f", {line.split(': ')[0]}, "]   # one line may name several pages
+        named = [match[1] for match in map(NAMED[kind].search, about) if match] if kind in NAMED else []
+        if kind == "missing":
+            before = {picture_words.letters(line) for line in lines_of(part for each in named for part in each.split(" / "))}
+        else:   # labels side by side may be read as one line
+            before = "".join(map(picture_words.letters, named))
+        known = lambda line: picture_words.letters(line) in before
+        if kind == "page":
+            remarks.append(f"{name}: the words in the picture are those of page {pages[text][0]} ({text}), not of this page; look whether the pictures were mixed up")
+        elif kind == "none":
+            if not any("has none of the words" in line or "no recorded prompt of this deck" in line for line in about):
+                remarks.append(f"{name}: none of this page's words can be read in the picture" + (f", it says: {text}" if text else "")
+                               + ". Compare it with the spec; draw it again if they are not there")
+        elif not baked:
+            remarks.append(f"{name}: the plate seems to have words in it: {text}. A plate has none, they come from overlay_blocks; draw it again if they are there")
+        elif not all(map(known, text.split(" / "))):
+            text = " / ".join(line for line in text.split(" / ") if not known(line))
+            remarks.append(f"{name}: not found in the picture: {text}. Read it; draw it again if the words are not there" if kind == "missing" else
+                           f"{name}: the picture also says: {text}, which the spec does not have. Read it; draw it again if it says so")
+    return remarks
+
+
+def merged(remarks, names):
+    """One line for the pages that get the same remark."""
+    lines = {}
+    for remark in remarks:
+        name, _, text = remark.partition(": ")
+        page = name in names and bool(text)
+        lines.setdefault(text if page else remark, []).append(name if page else None)
+    return [text if pages[0] is None else f"{', '.join(pages)}: {text}" for text, pages in lines.items()]
+
+
 # ---- the command
 
 def verify(argv=None):
@@ -1492,6 +1556,8 @@ def verify(argv=None):
     parser.add_argument("--allow-missing-style-ref", action="store_true",
                         help="pages drawn without the golden sample become warnings (only for an engine that cannot take a "
                              "reference image, after the user agreed; say so in the delivery report)")
+    parser.add_argument("--no-ocr", action="store_true",
+                        help="do not read the words in the pictures (macOS does it on this computer; it only gives warnings)")
     args = parser.parse_args(argv)
     spec_path = Path(args.spec)
     spec, problem = read_spec(spec_path)
@@ -1578,7 +1644,13 @@ def verify(argv=None):
             errors.append(text)
             unfinished.append(name)
     warnings += prompt_warnings
-    for warning in warnings:
+    if looks and not args.no_ocr:
+        try:
+            warnings += picture_remarks(slides, {name: folder / on_disk[name] for name in slides}, records, baked, errors + warnings)
+        except Exception as error:   # a help, not a gate: whatever goes wrong in it, what was found so far is said
+            why = str(error) if isinstance(error, picture_words.CannotRead) else f"{type(error).__name__}: {error}"
+            warnings.append(f"the words in the pictures were not read ({why}); compare every picture with the spec by eye")
+    for warning in merged(warnings, expected_names):
         print(f"WARN {warning}")
 
     if errors:
@@ -1636,7 +1708,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/make_deck.py" <<'AGENT_LAZYP
 圖資料夾照 spec 每頁的 output（從 spec 所在的資料夾算起），PPTX 與轉圖結果放在它的上一層：slides/images 得到 slides/deck.pptx 與
 slides/render；資料夾叫別的名字時用它當檔名，slides/images_ch2 得到 slides/images_ch2.pptx 與 slides/images_ch2_render。
 每次都從第一關重跑，所以重畫一頁之後用同一行指令就好，不會拿舊的檢查結果打包。
-結束代碼：0 全部通過；1 有一關沒過；2 缺少技能或套件；3 轉圖時字型核對不到（render_check.py 的 UNVERIFIED，不算通過）；130 中途按 Ctrl-C。
+結束代碼：0 全部通過；1 有一關沒過；2 缺少技能或套件；3 轉圖時字型核對不到（render_check.py 的 UNVERIFIED，不算通過）；130 中途按 Ctrl-C；
+143 被要求停止（kill）。
 本機新增（2026-12-28），上游沒有這支。yaml-image-deck 與 soil-image-deck 各帶同一個檔，改一邊就複製到另一邊（測試會比對）。
 """
 import argparse
@@ -1676,7 +1749,9 @@ class Gate:
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUTF8": "1"})
         try:
             said = done.communicate()[0]
-        except KeyboardInterrupt:   # 它也收到同一個 Ctrl-C：等它把自己的暫存清掉
+        except BaseException as stop:   # Ctrl-C 它也收到了；要求停止時可能只有這支收到，轉給它。等它把自己的暫存清掉
+            if not isinstance(stop, KeyboardInterrupt):
+                done.terminate()
             try:
                 done.communicate(timeout=10)
             except subprocess.TimeoutExpired:
@@ -1745,6 +1820,7 @@ def main(argv=None):
     parser.add_argument("--commercial", action="store_true", help="收費課程或營利用途：擋下不能商用的圖")
     parser.add_argument("--allow-missing-style-ref", action="store_true",
                         help="使用者同意改用不能帶參考圖的引擎時才加；回報要寫明")
+    parser.add_argument("--no-ocr", action="store_true", help="不讀圖上的字（只有 macOS 會讀，在本機、不上傳；只影響提醒）")
     parser.add_argument("--allow-overflow", action="store_true",
                         help="plate：估算放不下的字只提醒；轉圖看過、確認沒溢出才加")
     args = parser.parse_args(argv)
@@ -1788,7 +1864,7 @@ def main(argv=None):
             gate.remind(swapped.removeprefix("[font]").strip())
     engines = ""
     if last >= 1:
-        style = ["--allow-missing-style-ref"] if args.allow_missing_style_ref else []
+        style = [flag for flag, on in (("--allow-missing-style-ref", args.allow_missing_style_ref), ("--no-ocr", args.no_ocr)) if on]
         pictures = gate.run("圖與樣張", HERE / "verify_images.py", "--spec", args.spec, "--images-dir", images, *style)
         records = gate.run("AI 圖紀錄", RECORD, "check", images, *(["--commercial"] if args.commercial else []))
         if pictures or records:
@@ -1820,6 +1896,9 @@ def main(argv=None):
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
+    sys.path.insert(0, str(HERE))
+    import scratch
+    scratch.stop_cleanly()
     try:
         sys.exit(main())
     except KeyboardInterrupt:
@@ -1883,8 +1962,10 @@ Copyright (c) 2026 三師爸 Sense Bar；授權全文見技能資料夾的 LICEN
 28. 讀字型檔時只收 Windows 平台（platformID 3）的家族名，和 fontconfig 一致；沒有才用 Mac 平台的。名稱表缺 nameID 6 時，
     照 fontconfig 的寫法用家族名（去掉空白）加「-」加樣式名。fvar 壞掉時只略過具名樣式，這套字本身照收。
 本機改動（2026-12-28）：
-29. 整份先寫進暫存資料夾，寫完才把舊檔移到 _prev/、把新檔換到定位；磁碟滿、Ctrl-C 等中斷時舊檔留在原位，不會留下打不開的 PPTX。
+29. 整份先寫進暫存資料夾，寫完先把舊檔複製一份到 _prev/，再用新檔一步蓋過去；任何時候中斷，原位都有完整的簡報（舊的或新的）。
     輸出資料夾寫不進去、存檔失敗都印一行說明，不是程式錯誤訊息。
+30. 被強制結束（kill -9、當機）的那次會留下 .pack_pptx_* 暫存；下次打包到同一個資料夾時，清掉超過一天、沒有程序在用、
+    有它自己的 owner.json，而且裡面都是這支程式自己產生的檔的暫存。沒有 owner.json 的資料夾不動，可能是使用者的。
 """
 from __future__ import annotations
 
@@ -1898,7 +1979,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -1911,6 +1991,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scratch  # noqa: E402
 from spec_yaml import read_spec  # noqa: E402
 
 SLIDE_W_IN = 13.333
@@ -1935,25 +2016,28 @@ def crop_to_ratio(src_path: str, target_w_in: float, target_h_in: float, cache_d
     新檔寫進 cache_dir（打包用的暫存資料夾），原圖與圖片資料夾都不動。
     """
     target_ratio = target_w_in / target_h_in
-    with Image.open(src_path) as source:
-        w, h = source.size
-        current_ratio = w / h
-        if abs(current_ratio - target_ratio) < 0.01:
-            if source.format in PPTX_IMAGE_FORMATS:
-                return src_path
-            img = source.copy()
-        elif current_ratio > target_ratio:
-            new_w = int(h * target_ratio)
-            left = (w - new_w) // 2
-            img = source.crop((left, 0, left + new_w, h))
-        else:
-            new_h = int(w / target_ratio)
-            top = (h - new_h) // 2
-            img = source.crop((0, top, w, top + new_h))
-    if img.mode not in ("1", "L", "LA", "P", "RGB", "RGBA", "I;16"):  # CMYK, YCbCr… cannot be written as PNG
-        img = img.convert("RGBA" if "A" in img.mode else "RGB")
-    out = Path(cache_dir) / f"{Path(src_path).stem}__{target_w_in:.2f}x{target_h_in:.2f}.png"
-    img.save(out)
+    try:
+        with Image.open(src_path) as source:
+            w, h = source.size
+            current_ratio = w / h
+            if abs(current_ratio - target_ratio) < 0.01:
+                if source.format in PPTX_IMAGE_FORMATS:
+                    return src_path
+                img = source.copy()
+            elif current_ratio > target_ratio:
+                new_w = int(h * target_ratio)
+                left = (w - new_w) // 2
+                img = source.crop((left, 0, left + new_w, h))
+            else:
+                new_h = int(w / target_ratio)
+                top = (h - new_h) // 2
+                img = source.crop((0, top, w, top + new_h))
+        if img.mode not in ("1", "L", "LA", "P", "RGB", "RGBA", "I;16"):  # CMYK, YCbCr… cannot be written as PNG
+            img = img.convert("RGBA" if "A" in img.mode else "RGB")
+        out = Path(cache_dir) / f"{Path(src_path).stem}__{target_w_in:.2f}x{target_h_in:.2f}.png"
+        img.save(out)
+    except OSError as error:   # the disk is full, or the picture is broken
+        raise SystemExit(f"{Path(src_path).name} 裁切或轉檔失敗：{error}；沒有打包") from error
     return str(out)
 
 
@@ -2775,13 +2859,14 @@ def check_output(output: Path) -> None:
 def remove_temp(work: Path) -> None:
     """Delete this script's own scratch folder; a failure (for example on a cloud drive) is only a warning."""
     try:
-        shutil.rmtree(work)
+        scratch.remove(work)
     except OSError as error:
-        print(f"  [warn] 打包暫存 {work} 沒清掉（{error}）；簡報已經存好，這個資料夾可以自己移到垃圾桶")
+        print(f"  [warn] 打包暫存 {work} 沒清掉（{error}）；這個資料夾可以自己移到垃圾桶")
 
 
-def keep_previous(output: Path) -> Path | None:
-    """Move an existing output into _prev/ next to it (time-stamped name) before a new one is written."""
+def keep_previous(output: Path, work: Path) -> Path | None:
+    """Copy an existing output into _prev/ next to it (time-stamped name) before a new one takes its place. The copy is made in
+    the scratch folder and renamed, so that _prev/ never holds half a deck, and the output itself is never away."""
     check_output(output)
     if not output.exists():
         return None
@@ -2793,8 +2878,11 @@ def keep_previous(output: Path) -> Path | None:
     while target.exists():
         target = folder / f"{output.stem}-{stamp}-{count}{output.suffix}"
         count += 1
-    shutil.move(str(output), str(target))
-    print(f"  [prev] 原本的 {output.name} 移到 {target}")
+    copy = work / "previous.pptx"
+    shutil.copyfile(output, copy)   # not copy2: a deck locked in Finder would give a copy that nothing can move or delete
+    made = output.stat()
+    os.utime(copy, ns=(made.st_atime_ns, made.st_mtime_ns))
+    os.replace(copy, target)
     return target
 
 
@@ -2811,30 +2899,38 @@ def register_notes_master(prs) -> None:
             f'<p:notesMasterId r:id="{relation}"/></p:notesMasterIdLst>'))
 
 
+WORK_PREFIX = ".pack_pptx_"
+WORK_FILES = re.compile(r"(?:finished|previous)\.pptx|.+__\d+\.\d{2}x\d+\.\d{2}\.png")
+
+
 def make_work(output: Path) -> Path:
     """The scratch folder next to the output (same disk, so the finished file can simply be renamed into place)."""
     try:
         output.parent.mkdir(parents=True, exist_ok=True)
-        return Path(tempfile.mkdtemp(dir=output.parent, prefix=".pack_pptx_"))
+        for name in scratch.clear(WORK_PREFIX, WORK_FILES, output.parent):
+            print(f"  [清理] 上次中途停掉留下的暫存 {name}")
+        return scratch.make(WORK_PREFIX, output.parent)
     except OSError as error:
         raise SystemExit(f"寫不進 {output.parent}：{error}；沒有打包") from error
 
 
 def save_presentation(prs, output: Path, work: Path) -> None:
-    """Write the whole file in the scratch folder first; only then move the old deck to _prev/ and put the new one in
-    place. A full disk or Ctrl-C half way leaves the old deck where it was, never a broken one."""
+    """Write the whole file in the scratch folder, keep a copy of the old deck in _prev/, then let the new one take its
+    place in one step. Stopped at any moment, output is a whole deck: the old one or the new one."""
     register_notes_master(prs)
     finished = work / "finished.pptx"
     try:
         prs.save(finished)
         check_output(output)
-        previous = keep_previous(output)
+        previous = keep_previous(output, work)
         try:
             os.replace(finished, output)
-        except BaseException:
+        except OSError:
             if previous:
-                os.replace(previous, output)
+                previous.unlink(missing_ok=True)   # the same deck is still in its place
             raise
+        if previous:
+            print(f"  [prev] 原本的 {output.name} 移到 {previous}")
     except OSError as error:
         raise SystemExit(f"存檔失敗：{error}；" + (f"原本的 {output.name} 沒有動" if output.exists() else "沒有產生簡報")) from error
 
@@ -3075,8 +3171,203 @@ def main(argv: list[str] | None = None):
 
 
 if __name__ == "__main__":
+    scratch.stop_cleanly()   # 被要求停止時才會走到清暫存那一步
     main()
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_PACK_PPTX_PY_51D5CCA4D8
+
+# soil-image-deck/scripts/picture_words.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/picture_words.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/picture_words.py" <<'AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_PICTURE_WORDS_PY_845ED003C1'
+"""Reads the words in the finished slide pictures and says where they do not fit the page. Reminders only.
+
+yaml-image-deck and soil-image-deck carry this same file; change one, copy it to the other (a test in each compares them).
+
+The reading is macOS's own text recognition (Vision, through osascript): on this computer, free, nothing to install, about
+0.1 seconds a page (the first time on a computer 10 to 20 seconds). Measured 2026-12-28 on 240 drawn pages in six Chinese
+typefaces: every page was recognised as itself, but about one title in ten had one character misread or left out. So this
+can tell whose page a picture is, and that a whole line is missing or too many; it cannot check spelling. Read the words.
+"""
+import difflib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import unicodedata
+
+import scratch
+
+WIDTHS = (1344, 1920, 960)   # the first for every page; the others when something looks wrong (one size may misread a page, the next not)
+BATCH = 30
+WORK, COPIES = "picture_words_", re.compile(r"\d+_\d+\.jpg")   # the scratch folder and the small copies in it
+SCRIPT = """
+ObjC.import("Foundation"); ObjC.import("Vision");
+function run(paths) {
+  return JSON.stringify(paths.map(function (path) {
+    var ask = $.VNRecognizeTextRequest.alloc.init;
+    ask.recognitionLevel = 0;
+    ask.recognitionLanguages = $(["zh-Hant", "en-US"]);
+    ask.usesLanguageCorrection = false;
+    var handler = $.VNImageRequestHandler.alloc.initWithURLOptions($.NSURL.fileURLWithPath(path), $({}));
+    if (!handler.performRequestsError($([ask]), null)) return null;
+    return (ObjC.unwrap(ask.results) || []).map(function (hit) { return ObjC.unwrap(ObjC.unwrap(hit.topCandidates(1))[0].string); });
+  }));
+}
+"""
+SAME = str.maketrans("内爲麽説様歩", "內為麼說樣步")   # one character, two forms; Vision may answer with the other
+
+
+class CannotRead(Exception):
+    pass
+
+
+def letters(text):
+    return "".join(ch for ch in unicodedata.normalize("NFKC", str(text)).translate(SAME).casefold() if unicodedata.category(ch)[0] in "LN")
+
+
+def is_text(line):
+    """Two Chinese characters or three Latin letters in a row of reading; less is a dot, a face or a leaf."""
+    found = letters(line)
+    return sum(ch > "\u2fff" for ch in found) >= 2 or sum("a" <= ch <= "z" for ch in found) >= 3
+
+
+def read(paths):
+    """The lines of words Vision sees in each picture file."""
+    if sys.platform != "darwin" or not shutil.which("osascript"):
+        raise CannotRead("only macOS has the text recognition this uses")
+    lines = []
+    for start in range(0, len(paths), BATCH):
+        try:
+            done = subprocess.run(["osascript", "-l", "JavaScript", "-e", SCRIPT, *map(str, paths[start:start + BATCH])],
+                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=180)
+            answer = json.loads(done.stdout.decode("utf-8"))
+        except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+            raise CannotRead(f"macOS text recognition gave no answer ({type(error).__name__})") from error
+        if not isinstance(answer, list) or len(answer) != len(paths[start:start + BATCH]) or None in answer:
+            raise CannotRead("macOS text recognition could not open a picture")
+        lines += answer
+    return lines
+
+
+def look(files, widths):
+    """{name: [the lines read at each width]} for {name: picture file}."""
+    from PIL import Image
+    folder = None
+    try:
+        scratch.clear(WORK, COPIES)
+        folder = scratch.make(WORK)
+        copies = []
+        for index, path in enumerate(files.values()):
+            with Image.open(path) as image:
+                whole = image.convert("RGB")
+            for width in widths:
+                copies.append(folder / f"{index}_{width}.jpg")
+                whole.resize((width, max(1, round(whole.height * width / whole.width)))).save(copies[-1], quality=92)
+        seen = read(copies)
+    except OSError as error:   # nowhere to write, or the disk is full
+        raise CannotRead(f"no small copies could be made: {error}") from error
+    finally:
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+    return {name: seen[index * len(widths):(index + 1) * len(widths)] for index, name in enumerate(files)}
+
+
+def _shared(one, other):
+    return sum(run.size for run in difflib.SequenceMatcher(None, one, other, autojunk=False).get_matching_blocks())
+
+
+def _found(line, seen):
+    """How much of one line of the page's words is in the lines read: 1 is all of it, 0 when less than half is."""
+    line = letters(line)
+    if line in "".join(map(letters, seen)):
+        return 1.0
+    part = max((_shared(line, letters(other)) for other in seen), default=0) / len(line)
+    return part if part >= 0.5 else 0.0
+
+
+def _score(words, seen):
+    lengths = [len(letters(line)) for line in words]
+    return sum(_found(line, seen) * length for line, length in zip(words, lengths)) / sum(lengths)
+
+
+def _extra(words, seen, prompt):
+    """Lines read that are not the page's words, or have more than them: labels side by side may be read as one line. What is
+    half like one of them may be that one misread (肯架 for 骨架), unless the prompt asked for it (之後 beside 之前)."""
+    extra, prompt, known = [], letters(prompt), "".join(map(letters, words))
+    for line in filter(is_text, seen):
+        left = letters(line)
+        for word in sorted(map(letters, words), key=len, reverse=True):
+            left = left.replace(word, "\0")
+        close = max((_shared(part, letters(word)) / len(part) for part in left.split("\0") if part for word in words), default=0)
+        parts = list(filter(is_text, left.split("\0")))
+        if parts and (close < 0.5 or any(part in prompt and part not in known for part in parts)):
+            extra.append(line.strip())
+    return extra
+
+
+def remarks(pages, look=look):
+    """[(kind, page name, text)] for pages {name: (number, picture file, lines of its words, prompt)}; raises CannotRead.
+    A page without words (every plate) should have none in its picture.
+    kind: "page" (the words are another page's), "none", "missing" or "extra"."""
+    if not pages:
+        return []
+    words = {name: [line for line in page[2] if letters(line)] for name, page in pages.items()}
+    looks = look({name: page[1] for name, page in pages.items()}, WIDTHS[:1])
+
+    def best(name, lines):
+        return max(looks[name], key=lambda seen: _score(lines, seen))
+
+    def unseen(name):
+        return [line for line in words[name] if len(letters(line)) > 2 and not any(_found(line, seen) for seen in looks[name])]
+
+    doubtful = {name: pages[name][1] for name in pages if words[name] and (_score(words[name], looks[name][0]) < 0.8 or unseen(name))}
+    if doubtful:
+        for name, seen in look(doubtful, WIDTHS[1:]).items():
+            looks[name] = looks[name] + seen
+
+    own = {name: _score(words[name], best(name, words[name])) if words[name] else None for name in pages}
+    size = {name: sum(len(letters(line)) for line in words[name]) for name in pages}
+    fits = {}   # (page, other page): how well the other page's words fit this page's picture
+    for name in pages:
+        for other in pages:
+            if other == name or not words[other] or words[other] == words[name]:
+                continue
+            seen = best(name, words[other])
+            total = sum(len(letters(line)) for line in seen)
+            explained = sum(_found(line, seen) * len(letters(line)) for line in words[other]) / total if total else 0
+            fits[name, other] = _score(words[other], seen) if explained >= 0.5 else 0
+    nearest = {name: max((other for other in pages if fits.get((name, other))), key=lambda other: (fits[name, other], size[other]), default=None) for name in pages}
+
+    def like_another(name):
+        """第1課 and 第2課 nearly fit each other's pictures. Then the other page's words must be there to the last character,
+        and either two characters or more tell the pages apart, or the pictures have gone round among such pages."""
+        def exact(page):
+            return own[page] is not None and own[page] < 1 and nearest[page] and fits[page, nearest[page]] == 1
+        if not exact(name):
+            return False
+        if (1 - own[name]) * size[name] > 1.5:
+            return True
+        page, seen = nearest[name], set()
+        while page != name and page not in seen and exact(page):
+            seen.add(page)
+            page = nearest[page]
+        return page == name
+
+    found = []
+    for name in pages:
+        seen = best(name, words[name]) if words[name] else looks[name][0]
+        text = [line for line in seen if is_text(line)]
+        other = nearest[name]
+        if other and (fits[name, other] >= 0.7 and (own[name] or 0) < 0.5 or like_another(name)):
+            found.append(("page", name, other))
+        elif words[name] and own[name] < 0.3 and (size[name] > 2 or size[name] == 2 and text):   # one or two characters are often not read
+            found.append(("none", name, " / ".join(text)))
+        else:
+            missing, extra = unseen(name), _extra(words[name], seen, pages[name][3])
+            found += [("missing", name, " / ".join(missing))] if missing else []
+            found += [("extra", name, " / ".join(extra))] if extra else []
+    return found
+AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_PICTURE_WORDS_PY_845ED003C1
 
 # soil-image-deck/scripts/render_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/render_check.py")"
@@ -3115,6 +3406,7 @@ Written for soil-image-deck and yaml-image-deck (2026-11-28); not from upstream.
 7. (2026-12-21 second review) --allow-missing-fonts still converts, but a missing or swapped font makes the
    verdict UNVERIFIED (exit 3), never PASS. The report path is printed first and the verdict is the last line,
    on screen and in render_check.txt.
+8. (2026-12-28) Told to stop (kill, a closed terminal), it ends LibreOffice and clears its temporary folder first.
 Nothing is uploaded. Exit 0 PASS, 1 FAIL, 3 UNVERIFIED.
 """
 from __future__ import annotations
@@ -3132,6 +3424,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scratch  # noqa: E402
 from pack_pptx import file_faces, find_font, font_faces, installed_font_families  # noqa: E402
 from spec_yaml import read_spec  # noqa: E402
 
@@ -3524,8 +3817,118 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character still gets the line number
         sys.stdout.reconfigure(errors="backslashreplace")
+    scratch.stop_cleanly()   # else LibreOffice runs on, and its temporary folder stays, when this is told to stop
     sys.exit(main())
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_RENDER_CHECK_PY_AB5E4B3FDA
+
+# soil-image-deck/scripts/scratch.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/scratch.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/scratch.py" <<'AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_SCRATCH_PY_4AB354FCC2'
+"""Scratch folders that clean up after themselves, also when the run before was killed.
+
+yaml-image-deck and soil-image-deck carry this same file; change one, copy it to the other (a test in each compares them).
+A folder is only ever deleted when it is certainly one of these: our prefix, our note in it (or nothing at all), otherwise
+only files we name ourselves, untouched for a day, and the process that made it gone.
+"""
+import atexit
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+OWNER = "owner.json"   # whose folder it is: {"pid", "host"}
+OLD = 24 * 3600        # seconds; no run takes this long
+
+
+def make(prefix, folder=None):
+    """A new scratch folder in folder (the system's temporary place when None). OSError when it cannot be made."""
+    work = Path(tempfile.mkdtemp(dir=folder, prefix=prefix))
+    atexit.register(shutil.rmtree, work, ignore_errors=True)   # a stop may come just before the caller's own clearing begins
+    try:
+        (work / OWNER).write_text(json.dumps({"pid": os.getpid(), "host": platform.node()}), encoding="utf-8")
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return work
+
+
+def remove(work):
+    """Delete a scratch folder, its note last: what could not be deleted is then still known as ours the next time."""
+    for path in sorted(work.iterdir(), key=lambda path: path.name == OWNER):
+        path.unlink(missing_ok=True)
+    work.rmdir()
+
+
+def clear(prefix, names, folder=None):
+    """Delete the folders killed runs left in folder; names is a compiled pattern for the files that are ours. Returns what
+    was deleted. What cannot be deleted is left for the next time."""
+    gone = []
+    try:
+        candidates = list(Path(folder or tempfile.gettempdir()).glob(f"{prefix}*"))
+    except OSError:
+        return gone
+    for work in candidates:
+        try:
+            if work.is_symlink() or not work.is_dir():
+                continue
+            files = list(work.iterdir())
+            if files and not (work / OWNER).is_file():   # someone's own folder that happens to have such a name
+                continue
+            if not all(path.is_file() and not path.is_symlink() and (path.name in (OWNER, ".DS_Store") or names.fullmatch(path.name)) for path in files):
+                continue
+            newest = max(path.lstat().st_mtime for path in [work, *files])
+            if time.time() - newest < OLD or in_use(work):
+                continue
+            remove(work)
+            gone.append(work.name)
+        except OSError:
+            continue
+    return gone
+
+
+def in_use(work):
+    """Whether the process that made the folder still runs on this computer. Another computer's (a shared drive) is judged by
+    its age alone; so is a folder whose note cannot be read."""
+    try:
+        owner = json.loads((work / OWNER).read_text(encoding="utf-8"))
+        if owner["host"] != platform.node():
+            return False
+        pid = int(owner["pid"])
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        return False
+    if pid <= 0:   # 0 and below mean groups of processes
+        return False
+    if os.name == "nt":   # os.kill would end the process there
+        listed = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout
+        return str(pid) in listed.split()
+    try:
+        os.kill(pid, 0)
+    except (ProcessLookupError, OverflowError):
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def stop_cleanly():
+    """Make a request to stop (kill, a closed terminal) an ordinary exit, so that the scratch folders are cleared. Once: a
+    second request must not interrupt the clearing."""
+    def stop(number, _frame):
+        for name in ("SIGTERM", "SIGHUP"):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), signal.SIG_IGN)
+        sys.exit(128 + number)
+    for name in ("SIGTERM", "SIGHUP"):
+        # a run started with nohup has SIGHUP ignored already; leave it so
+        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) is not signal.SIG_IGN:
+            signal.signal(getattr(signal, name), stop)
+AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_SCRATCH_PY_4AB354FCC2
 
 # soil-image-deck/scripts/spec_yaml.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/spec_yaml.py")"
@@ -4055,19 +4458,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import PIL  # noqa: F401  image_deck_checks.py loads it when it opens the first picture
     from image_deck_checks import look_at, verify as main  # noqa: F401
+    import scratch
 except ImportError as error:
     raise SystemExit(f"PyYAML and Pillow are required: run this with python-tools-python, or pip install PyYAML Pillow ({error})")
 
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character still gets the line number
         sys.stdout.reconfigure(errors="backslashreplace")
+    scratch.stop_cleanly()
     sys.exit(main())
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_VERIFY_IMAGES_PY_D0F52176BC
 
 # soil-image-deck/tests/test_image_deck_checks.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-image-deck/tests/test_image_deck_checks.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-image-deck/tests/test_image_deck_checks.py" <<'AGENT_LAZYPACK_SOIL_IMAGE_DECK_TESTS_TEST_IMAGE_DECK_CHECKS_PY_99150ED043'
-"""Tests of what yaml-image-deck and soil-image-deck share: image_deck_checks.py, make_deck.py and spec_yaml.py.
+"""Tests of what yaml-image-deck and soil-image-deck share: image_deck_checks.py, picture_words.py, scratch.py,
+make_deck.py and spec_yaml.py.
 
 Both skills carry this same file, so each of them is tested with its own spec template and validate_spec.py:
 
@@ -4093,7 +4499,7 @@ from pathlib import Path
 from unittest import mock
 
 import yaml
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 SKILL = Path(__file__).resolve().parents[1]
 SCRIPTS = SKILL / "scripts"
@@ -4112,6 +4518,8 @@ def load(path, name):
 
 
 CHECKS = load(SCRIPTS / "image_deck_checks.py", "shared_image_deck_checks")
+WORDS = CHECKS.picture_words
+CHINESE_FONT = Path("/System/Library/Fonts/STHeiti Medium.ttc")
 VALIDATE = load(SCRIPTS / "validate_spec.py", "shared_validate_spec")
 RECORD = load(RECORD_PATH, "shared_ai_image_record") if RECORD_PATH.is_file() else None
 PACK_PATH = next((path for path in (SCRIPTS / "pack_pptx.py", SKILL.parent / "soil-image-deck" / "scripts" / "pack_pptx.py") if path.is_file()), None)
@@ -4166,7 +4574,8 @@ class DeckCase(unittest.TestCase):
         return path
 
     def verify(self, *extra, spec=None):
-        return quiet(CHECKS.verify, ["--spec", str(self.save(spec=spec)), "--images-dir", str(self.images), *extra])
+        # the drawn test pictures have no words in them; PictureWordsTests are about reading them
+        return quiet(CHECKS.verify, ["--spec", str(self.save(spec=spec)), "--images-dir", str(self.images), "--no-ocr", *extra])
 
     def validate(self, change):
         spec = copy.deepcopy(self.spec)
@@ -4187,13 +4596,96 @@ class DeckCase(unittest.TestCase):
 class SharedFilesTests(unittest.TestCase):
     @unittest.skipUnless(NEIGHBOUR.is_dir(), "the other image deck skill is not installed next to this one")
     def test_both_skills_carry_the_same_files(self):
-        for name in ("scripts/image_deck_checks.py", "scripts/make_deck.py", "scripts/spec_yaml.py", "tests/test_image_deck_checks.py", "references/gates-and-redo.md", "references/subagent-batching.md"):
+        for name in ("scripts/image_deck_checks.py", "scripts/picture_words.py", "scripts/scratch.py", "scripts/make_deck.py", "scripts/spec_yaml.py", "tests/test_image_deck_checks.py", "references/gates-and-redo.md", "references/subagent-batching.md"):
             self.assertEqual((SKILL / name).read_bytes(), (NEIGHBOUR / name).read_bytes(), f"{name}: copy the newer one to the other skill")
 
     def test_the_skill_calls_make_deck(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         for words in ("make_deck.py\" --spec spec.yaml --until spec", "--until images", "make_deck.py\" --spec spec.yaml  "):
             self.assertIn(words, text)
+
+
+class ScratchTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.scratch = WORDS.scratch
+
+    def left(self, name, files=("0_1344.jpg",), owner=None, hours=25):
+        folder = self.root / f"picture_words_{name}"
+        folder.mkdir()
+        for file in files:
+            (folder / file).write_bytes(b"x")
+        if owner is not None:
+            (folder / "owner.json").write_text(owner if isinstance(owner, str) else json.dumps(owner), encoding="utf-8")
+        return self.age(folder, hours)
+
+    def age(self, folder, hours=25):
+        for path in (*folder.iterdir(), folder):
+            os.utime(path, (time.time() - hours * 3600,) * 2, **({"follow_symlinks": False} if path.is_symlink() else {}))
+        return folder
+
+    def test_only_old_folders_of_our_own_are_cleared(self):
+        here = self.scratch.platform.node()
+        gone = [self.left("a", owner={"pid": 10 ** 9, "host": here}), self.left("b", ()), self.left("c", owner={"pid": os.getpid(), "host": "another"}), self.left("d", owner="[" * 200000), self.left("e", owner={"pid": 10 ** 30, "host": here}),
+                self.left("f", owner={"pid": 0, "host": here}), self.left("g", owner={"pid": -1, "host": here}), self.left("h", owner="[1]"), self.left("i", owner={"pid": None, "host": here}), self.left("j", owner='{"pid": 1e999, "host": "%s"}' % here)]
+        kept = [self.left("young", owner="{", hours=23), self.left("mine", owner={"pid": os.getpid(), "host": here}), self.left("photo", ("0_1344.jpg", "holiday.jpg"), "{"),
+                self.left("copy", ("0_1344.jpg.bak",), "{"), self.left("unit1", ("1_1.jpg", "1_2.jpg"))]   # the last has names like ours, but not our note
+        if os.name != "nt":
+            (self.root / "elsewhere").mkdir()
+            (self.root / "elsewhere/0_1344.jpg").write_bytes(b"x")
+            (self.root / "elsewhere/owner.json").write_text("{", encoding="utf-8")
+            kept += [self.left("link", (), "{"), self.root / "picture_words_whole"]
+            (kept[-2] / "1_960.jpg").symlink_to(self.age(self.root / "elsewhere") / "0_1344.jpg")
+            self.age(kept[-2])
+            kept[-1].symlink_to(self.root / "elsewhere")
+        self.assertEqual(sorted(self.scratch.clear(WORDS.WORK, WORDS.COPIES, self.root)), sorted(path.name for path in gone))
+        self.assertEqual([path.name for path in kept if not path.exists() or not list(path.iterdir())], [])
+        self.assertEqual(self.scratch.clear(WORDS.WORK, WORDS.COPIES, self.root / "nowhere"), [])
+        with mock.patch.object(self.scratch.tempfile, "gettempdir", side_effect=FileNotFoundError(2, "No usable temporary directory")):
+            self.assertEqual(self.scratch.clear(WORDS.WORK, WORDS.COPIES), [])
+
+    def test_what_could_not_be_deleted_is_still_known_as_ours(self):
+        folder, real = self.left("a", ("0_1344.jpg", "1_1344.jpg", "2_1344.jpg"), "{"), Path.unlink
+        with mock.patch.object(Path, "unlink", autospec=True, side_effect=lambda path, **options: real(path, **options) if path.name != "1_1344.jpg" else (_ for _ in ()).throw(PermissionError("locked"))):
+            self.assertEqual(self.scratch.clear(WORDS.WORK, WORDS.COPIES, self.root), [])
+        self.assertTrue((folder / "owner.json").is_file())
+        self.age(folder)
+        self.assertEqual(self.scratch.clear(WORDS.WORK, WORDS.COPIES, self.root), [folder.name])
+
+    def test_windows_answers_in_its_own_encoding(self):
+        folder = self.left("a", owner={"pid": 4321, "host": self.scratch.platform.node()})
+        for answer, used in (("資訊: 沒有執行中的工作符合指定的準則。\r\n", False), ("\r\npython.exe      4321 主控台     1    30,000 K\r\n", True)):
+            tasklist = [sys.executable, "-c", f"import sys; sys.stdout.buffer.write({answer.encode('cp950')!r})"]
+            real = subprocess.run
+            with mock.patch.object(self.scratch.subprocess, "run", side_effect=lambda command, **options: real(tasklist, **{**options, "encoding": "utf-8"})), \
+                    mock.patch.object(self.scratch, "os", mock.Mock(wraps=os)) as system:
+                system.name = "nt"
+                self.assertEqual(self.scratch.in_use(folder), used)
+
+    def test_reading_clears_its_own_folder_and_older_ones(self):
+        self.left("old", owner="{")
+        picture = self.root / "page.png"
+        Image.new("RGB", (64, 36)).save(picture)
+        for answer in ([["字"]], WORDS.CannotRead("no")):
+            with mock.patch.object(self.scratch.tempfile, "tempdir", str(self.root)), mock.patch.object(WORDS, "read", side_effect=[answer]):
+                if isinstance(answer, Exception):
+                    self.assertRaises(WORDS.CannotRead, WORDS.look, {"page.png": picture}, (32,))
+                else:
+                    self.assertEqual(WORDS.look({"page.png": picture}, (32,)), {"page.png": [["字"]]})
+            self.assertEqual(list(self.root.iterdir()), [picture])
+
+    def test_a_folder_whose_note_cannot_be_written_is_taken_back(self):
+        with mock.patch.object(Path, "write_text", side_effect=OSError(28, "No space left")), self.assertRaises(OSError):
+            self.scratch.make("picture_words_", self.root)
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.assertTrue(self.scratch.in_use(self.scratch.make("picture_words_", self.root)))
+
+    def test_a_stop_before_the_caller_clears_leaves_nothing(self):
+        code = f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); import scratch; scratch.make('picture_words_', {str(self.root)!r}); raise SystemExit(143)"
+        self.assertEqual(subprocess.run([sys.executable, "-c", code], stdin=subprocess.DEVNULL).returncode, 143)
+        self.assertEqual(list(self.root.iterdir()), [])
 
 
 class SpecTests(DeckCase):
@@ -4651,6 +5143,17 @@ class PromptTests(DeckCase):
         self.record(3, prompt=head.replace("圓周率", "圓的筆記"))
         self.assertIn("never asks for rounded lettering", self.warnings()[0])
 
+    def test_pages_with_the_same_remark_share_a_line(self):
+        for number in (2, 1, 3):
+            self.record(number, prompt=self.prompt(number).split("Typography")[0].replace("Layout ", ""))
+        for page in self.pages:
+            page["visual"] = "另一個畫面"
+        warned = self.warnings()
+        self.assertEqual(len(warned), 2, warned)                  # not two for each page
+        self.assertTrue(all(line.startswith("WARN page_01.png, page_02.png, page_03.png: the recorded prompt ") for line in warned))
+        self.pages[0]["visual"] = "第一頁自己的畫面"
+        self.assertEqual(len(self.warnings()), 2)
+
     def test_pages_from_different_engines(self):
         self.record(3, engine="gemini-cli")
         self.assertEqual(self.warnings(), ["WARN pages come from different engines, compare their style side by side: codex-cli page_01.png, page_02.png; gemini-cli page_03.png"])
@@ -4659,6 +5162,186 @@ class PromptTests(DeckCase):
         self.record(3, refs=[])
         self.assertIn("the golden sample page_02.png was not attached", self.errors()[0])
         self.assertIn("allowed by --allow-missing-style-ref", self.warnings("--allow-missing-style-ref")[0])
+
+
+class PictureWordsTests(DeckCase):
+    """What the words read in the pictures say. The reader is replaced: what it returns for a picture is set by the test."""
+
+    def read(self, **pages):
+        """remarks() for page name -> (its words, what is read in its picture[, what is read at the other sizes])."""
+        self.looks = []
+
+        def look(files, widths):
+            self.looks.append((list(files), widths))
+            first = widths == WORDS.WIDTHS[:1]
+            return {name: [pages[name][1 if first or len(pages[name]) < 3 else 2]] * len(widths) for name in files}
+        return WORDS.remarks({name: (number, name, list(page[0]), page[3] if len(page) > 3 else "") for number, (name, page) in enumerate(pages.items(), 1)}, look)
+
+    def test_pages_in_their_place_are_quiet(self):
+        self.assertEqual(self.read(a=(["光為什麼轉彎？"], ["光爲什麽轉彎"]), b=(["三層一起工作", "骨架", "內容"], ["三層起工作", "骨架内容", "●"]), c=(["地球的水", "人"], ["地球水"]), d=([], ["//", "？", "5"])), [])
+        self.assertEqual([names for names, _ in self.looks], [["a", "b", "c", "d"], ["c"]])   # one look was enough for most
+
+    def test_a_page_misread_once_gets_another_look(self):
+        self.assertEqual(self.read(a=(["先規劃再生圖", "之前"], ["彩子", "塩仪"], ["先規劃再生圖"]), b=(["四步完成一頁"], ["四步完成一頁"])), [])
+        self.assertEqual(self.looks[1], (["a"], WORDS.WIDTHS[1:]))
+        long = ["春天的校園裡有三種常見的花", "櫻花在三月中旬以前就會開滿整條路", "杜鵑花"]
+        self.assertEqual(self.read(a=(long, long[:2], long)), [])  # most of it was read, a short line only at the other size
+
+    def test_pictures_that_were_mixed_up(self):
+        one, two, three = ["光為什麼轉彎", "空氣", "水"], ["三層一起工作"], ["先規劃再生圖"]
+        self.assertEqual(self.read(a=(one, two, two), b=(two, one, one), c=(three, three)), [("page", "a", "b"), ("page", "b", "a")])
+        self.assertEqual(self.read(a=(one, one), b=(two, one, one)), [("page", "b", "a")])
+        self.assertEqual(self.read(a=(["第1課 光的折射"], ["第2課光的折射"]), b=(["第2課 光的折射"], ["第1課光的折射"])), [("page", "a", "b"), ("page", "b", "a")])
+        self.assertEqual(self.read(a=(["第1課 光的折射"], ["第l課光的折射"]), b=(["第2課 光的折射"], ["第2課光的折射"])), [])
+        self.assertEqual(self.read(a=(["第1課 光的折射"], ["第2課光的折射"]), b=(["第2課 光的折射"], ["第2課光的折射"])), [])   # 1 misread as 2
+        self.assertEqual(self.read(a=(["議程"], ["議程"]), b=(["議程"], ["議程"])), [])
+        lessons = [[f"第{number}課 開始"] for number in "一二三四"]
+        right = {name: (words, words) for name, words in zip("abcd", lessons)}
+        self.assertEqual(self.read(**right), [])
+        moved = {**right, "a": (lessons[0], lessons[1]), "b": (lessons[1], lessons[2]), "c": (lessons[2], lessons[0])}
+        self.assertEqual(self.read(**moved), [("page", "a", "b"), ("page", "b", "c"), ("page", "c", "a")])   # three gone round
+        self.assertEqual(self.read(**{**right, "a": (lessons[0], lessons[1])}), [])   # one character, nothing else: perhaps misread
+        names, verbs = ["練習一：找主詞"], ["練習二：找動詞"]                   # two characters apart: not a misreading
+        self.assertEqual(self.read(a=(names, names), b=(verbs, names)), [("page", "b", "a")])
+        self.assertEqual(self.read(a=(["光"], ["光"]), b=(["光合作用"], ["光合作用"]), c=(["光合作用的公式"], ["光合作用的公式"])), [])
+        self.assertEqual(self.read(a=(["雲從哪裡來"], ["光合作用的公式"]), b=(["光合作用"], ["光合作用"]), c=(["光合作用的公式"], ["光合作用的公式"])), [("page", "a", "c")])
+        self.assertEqual(self.read(a=(["水"], ["水"]), b=(["光為什麼轉彎"], ["水從哪裡來到海邊"], ["水從哪裡來到海邊"]))[0][0], "none")   # 水 alone explains too little
+
+    def test_words_missing_and_words_too_many(self):
+        look = ["三層一起工作", "骨架"]
+        self.assertEqual(self.read(a=(["三層一起工作", "骨架", "一個很長的說明"], look, look)), [("missing", "a", "一個很長的說明")])
+        self.assertEqual(self.read(a=(["三層一起工作", "骨架", "版型"], look)), [])   # two characters are misread too often to say
+        self.assertEqual(self.read(a=(["三層一起工作"], ["三層一起工作", "舊的標籤", "x"])), [("extra", "a", "舊的標籤")])
+        side = ["先規劃再生圖", "之前之後"]                          # two labels read as one line; 之後 was taken out
+        self.assertEqual(self.read(a=(["先規劃再生圖", "之前"], side)), [])
+        self.assertEqual(self.read(a=(["先規劃再生圖", "之前"], side, side, "標題 先規劃再生圖 標籤 之前／之後")), [("extra", "a", "之前之後")])
+        self.assertEqual(self.read(a=(["三層一起工作", "骨架"], ["三層一起工作", "肯架"], [], "標籤 骨架")), [])
+        self.assertEqual(self.read(a=(["一致但不重複"], ["致但不重複"], [], "標題 一致但不重複")), [])
+        self.assertEqual(self.read(a=(["完全不同的標題"], ["三層一起工作"], ["三層一起工作"])), [("none", "a", "三層一起工作")])
+        self.assertEqual(self.read(a=(["完全不同的標題"], [], [])), [("none", "a", "")])
+        self.assertEqual(self.read(a=(["光"], [], []), b=(["A"], ["4"], []), c=(["結語"], [], [])), [])   # too short to miss
+        self.assertEqual(self.read(a=(["結語"], ["春天的校園"], ["春天的校園"])), [("none", "a", "春天的校園")])
+        self.assertEqual(self.read(a=([], ["多出來的字"])), [("extra", "a", "多出來的字")])
+
+    def test_a_plate_with_words(self):
+        self.assertEqual(self.read(a=([], ["光為什麼轉彎", "●"]), b=([], ["？", "一", "6"]), c=([], ["OK"]), d=([], ["Logo"])), [("extra", "a", "光為什麼轉彎"), ("extra", "d", "Logo")])
+        self.assertEqual(len(self.looks), 1)
+
+    def test_the_remarks_of_the_check(self):
+        def said(answer, *errors):
+            with mock.patch.object(WORDS, "remarks", side_effect=answer if isinstance(answer, Exception) else None, return_value=answer), \
+                    mock.patch.object(WORDS.scratch, "make", side_effect=AssertionError("not needed here")):
+                code, out = quiet(CHECKS.verify, ["--spec", str(self.save()), "--images-dir", str(self.images)])
+            self.assertEqual(code, 0, out)                        # they never stop a deck
+            return [line for line in out.splitlines() if line.startswith("WARN")]
+        self.assertEqual(said([]), [])
+        self.assertIn("were not read (only macOS", said(WORDS.CannotRead("only macOS has it"))[0])
+        self.assertIn("page_01.png: the words in the picture are those of page 3 (page_03.png), not of this page", said([("page", "page_01.png", "page_03.png")])[0])
+        self.assertIn("page_01.png: none of this page's words can be read in the picture, it says: 甲乙.", said([("none", "page_01.png", "甲乙")])[0])
+        self.assertIn("page_01.png: not found in the picture: 甲乙丙.", said([("missing", "page_01.png", "甲乙丙")])[0])
+        self.assertIn("page_01.png: the picture also says: 甲乙,", said([("extra", "page_01.png", "甲乙")])[0])
+        words = self.pages[2]["visible_text"]
+        self.pages[2]["visible_text"] = {"title": words["title"], "more": "新加的一句"}
+        self.assertEqual(len(said([("missing", "page_03.png", "新加的一句")])), 1)   # the prompt said so already
+        self.assertEqual(len(said([("missing", "page_03.png", "新加的一句 / 別的句子")])), 2)
+
+    def test_a_page_the_prompt_already_stopped_is_not_told_again(self):
+        self.pages[0]["visible_text"] = {"title": "完全換掉的字"}
+        for found, lines in (([("none", "page_01.png", "舊的字")], 0), ([("page", "page_01.png", "page_03.png")], 1)):
+            with mock.patch.object(WORDS, "remarks", return_value=found):
+                code, out = quiet(CHECKS.verify, ["--spec", str(self.save()), "--images-dir", str(self.images)])
+            self.assertEqual((code, out.count("WARN page_01.png: ")), (1, lines), out)
+
+    def test_a_failing_reader_never_hides_what_was_found(self):
+        self.path(3).unlink()
+        for problem, words in ((mock.patch.object(WORDS.scratch.tempfile, "mkdtemp", side_effect=FileNotFoundError(2, "No usable temporary directory")), "no small copies could be made"),
+                               (mock.patch.object(Image.Image, "save", side_effect=OSError(28, "No space left on device")), "No space left on device"),
+                               (mock.patch.object(WORDS, "_score", side_effect=ZeroDivisionError("oops")), "ZeroDivisionError: oops"),
+                               (mock.patch.object(WORDS, "read", side_effect=MemoryError()), "MemoryError")):
+            with problem, mock.patch.object(WORDS, "read", return_value=[["字"]] * 9) if "Zero" in words else contextlib.nullcontext():
+                code, out = quiet(CHECKS.verify, ["--spec", str(self.save()), "--images-dir", str(self.images)])
+            self.assertEqual(code, 1)
+            self.assertIn("- missing page_03.png", out)
+            self.assertIn(words, next(line for line in out.splitlines() if "were not read" in line))
+
+    def test_a_remark_about_page_11_is_not_about_page_1(self):
+        slides = {name: {"page": number, "visible_text": {"title": title}} for name, number, title in (("1.png", 1, "春天的校園"), ("11.png", 11, "夏天的海邊"))}
+        for said, count in ((["11.png: the recorded prompt has none of the words this page has now"], 1), (["11.png, 1.png: the recorded prompt has none of the words this page has now"], 0), ([], 1)):
+            with mock.patch.object(WORDS, "remarks", return_value=[("none", "1.png", "別的字")]):
+                self.assertEqual(len(CHECKS.picture_remarks(slides, {name: name for name in slides}, {name: ({}, None) for name in slides}, True, said)), count, said)
+        with mock.patch.object(WORDS, "remarks", return_value=[("extra", "1.png", "舊標籤")]):
+            self.assertEqual(len(CHECKS.picture_remarks(slides, {name: name for name in slides}, {name: ({}, None) for name in slides}, True, ["11.png: still draws 舊標籤"])), 1)
+
+    def test_what_is_said_twice_is_judged_by_the_words_named(self):
+        slides = {"1.png": {"page": 1, "visible_text": {"title": "春天的校園", "labels": ["Slide", "水蒸氣"]}}}
+
+        def said(kind, text, *before):
+            with mock.patch.object(WORDS, "remarks", return_value=[(kind, "1.png", text)]):
+                return CHECKS.picture_remarks(slides, {"1.png": "1.png"}, {"1.png": ({}, None)}, True, [f"1.png: {remark}" for remark in before])
+        narrow = "only 1120 px wide, it will look blurred on a full slide (1920x1080 is the usual size)"
+        lacks = "the recorded prompt does not have these words of the spec: %s; the spec changed after the page was drawn, or the prompt left them out. Read the picture; redraw it if the words differ"
+        draws = "the recorded prompt still draws words the spec does not have: %s. Read the picture; redraw it if the words differ"
+        self.assertIn("not found in the picture: Slide / 水蒸氣.", said("missing", "Slide / 水蒸氣", narrow)[0])
+        self.assertIn("not found in the picture: 水蒸氣.", said("missing", "Slide / 水蒸氣", narrow, lacks % "春天的校園 / Slide")[0])
+        self.assertEqual(said("missing", "Slide / 水蒸氣", lacks % "Slide\n水蒸氣"), [])
+        self.assertIn("not found in the picture: 水蒸氣.", said("missing", "水蒸氣", lacks % "水蒸氣的旅行")[0])
+        self.assertIn("not found in the picture: Slide.", said("missing", "Slide", draws % "Slide")[0])
+        self.assertIn("also says: words,", said("extra", "words", draws % "舊標籤", narrow)[0])
+        self.assertEqual(said("extra", "舊標籤 新標籤", draws % "舊標籤 / 新標籤"), [])
+
+    def test_the_words_named_are_read_back_from_the_real_remarks(self):
+        picture = {"sha": "x"}
+        prompt = "Draw a slide. Title: 「春天的校園」. Label: 「舊的標籤」. Bold rounded letters."
+        slides = {"1.png": {"page": 1, "visible_text": {"title": "春天的校園", "labels": ["新的標籤", "水蒸氣"]}}}
+        _, remarks = CHECKS.prompt_remarks({"1.png": picture}, slides, {"1.png": ({"prompt": prompt, "sha256": "x"}, None)}, {}, True)
+        self.assertEqual({kind: [match[1] for match in map(form.search, remarks) if match] for kind, form in CHECKS.NAMED.items()}, {"missing": ["新的標籤 / 水蒸氣"], "extra": ["舊的標籤"]})
+
+    @unittest.skipUnless(sys.platform == "darwin", "reads with macOS")
+    def test_a_reading_that_is_stopped_leaves_nothing(self):
+        place = self.root / "tmp"
+        place.mkdir()
+        for number, code in ((signal.SIGTERM, 143), (signal.SIGHUP, 129)):
+            run = subprocess.Popen([sys.executable, str(SCRIPTS / "verify_images.py"), "--spec", str(self.save()), "--images-dir", str(self.images)], env={**os.environ, "TMPDIR": str(place)},
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL))
+            end = time.time() + 60
+            while not list(place.glob("picture_words_*/*.jpg")) and run.poll() is None and time.time() < end:
+                time.sleep(0.005)
+            run.send_signal(number)
+            self.assertEqual(run.wait(60), code)
+            self.assertEqual(list(place.iterdir()), [])
+
+    def test_without_the_reader_of_this_computer(self):
+        with mock.patch.object(WORDS.sys, "platform", "win32"), self.assertRaises(WORDS.CannotRead):
+            WORDS.read(["x.png"])
+        for answer in (mock.Mock(stdout=b""), mock.Mock(stdout=b"[null]"), mock.Mock(stdout=b"[]"), subprocess.TimeoutExpired("osascript", 1), OSError("no")):
+            with mock.patch.object(WORDS.sys, "platform", "darwin"), mock.patch.object(WORDS.shutil, "which", return_value="/usr/bin/osascript"), \
+                    mock.patch.object(WORDS.subprocess, "run", side_effect=[answer]), self.assertRaises(WORDS.CannotRead):
+                WORDS.read(["x.png"])
+
+    @unittest.skipUnless(sys.platform == "darwin" and CHINESE_FONT.is_file(), "reads with macOS")
+    def test_real_reading(self):
+        def draw(number, lines):
+            image = Image.new("RGB", (1280, 720), (245, 241, 232))
+            pen = ImageDraw.Draw(image)
+            for at, line in enumerate(lines):
+                pen.text((90, 80 + at * 130), line, font=ImageFont.truetype(str(CHINESE_FONT), 80), fill=(23, 48, 66))
+            image.save(self.path(number))
+            self.record(number)
+
+        def warned():
+            code, out = quiet(CHECKS.verify, ["--spec", str(self.save()), "--images-dir", str(self.images)])
+            self.assertEqual(code, 0, out)
+            return [line for line in out.splitlines() if line.startswith("WARN")]
+        texts = {number: CHECKS.words(self.pages[number - 1]["visible_text"]) for number in (1, 2, 3)}
+        for number in (2, 1, 3):
+            draw(number, texts[number])
+        self.assertEqual(warned(), [])
+        draw(1, texts[3])                                         # exchanged, and both recorded again as if they were right
+        draw(3, texts[1])
+        self.assertEqual([line.split(", not of")[0] for line in warned()], [f"WARN page_0{one}.png: the words in the picture are those of page {two} (page_0{two}.png)" for one, two in ((1, 3), (3, 1))])
+        draw(1, [*texts[1], "舊版說明"])                          # taken out of the spec, still in the picture; the prompt is silent about it
+        draw(3, texts[3])
+        self.assertIn("page_01.png: the picture also says: 舊版說明", warned()[0])
 
 
 @unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck next to this skill, and python-pptx (python-tools-python)")
@@ -4670,7 +5353,7 @@ class MakeDeckTests(DeckCase):
         self.deck = self.root / "slides" / "deck.pptx"
 
     def make(self, *extra, spec=None, script=SCRIPTS / "make_deck.py", env=None):
-        done = subprocess.run([sys.executable, str(script), "--spec", str(spec or self.save()), *extra], stdin=subprocess.DEVNULL, cwd=self.root,
+        done = subprocess.run([sys.executable, str(script), "--spec", str(spec or self.save()), "--no-ocr", *extra], stdin=subprocess.DEVNULL, cwd=self.root,
                               capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1", **(env or {})})
         self.assertNotIn("Traceback", done.stdout + done.stderr)
         return done.returncode, done.stdout + done.stderr
@@ -4842,29 +5525,62 @@ class MakeDeckTests(DeckCase):
         self.assertIn("是檔案", out)
         self.assertFalse(self.deck.exists())
 
-    @unittest.skipIf(os.name == "nt", "signals and permissions of macOS and Linux")
+    @unittest.skipIf(os.name == "nt", "signals of macOS and Linux")
     def test_an_interrupted_run_leaves_the_old_deck(self):
+        for number, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143), (signal.SIGHUP, 129)):   # Ctrl-C; a request to stop; a closed terminal
+            with self.subTest(number):
+                self.interrupt(number, code)
+        self.interrupt(signal.SIGTERM, 143, os.kill)              # only make_deck.py is told; it passes it on
+
+    def interrupt(self, number, code, tell=os.killpg):
+        (self.root / "writing").unlink(missing_ok=True)
+        shutil.rmtree(self.root / "slow", ignore_errors=True)
         self.assertEqual(self.make("--until", "pack")[0], 0)
+        shutil.rmtree(self.root / "slides" / "_prev", ignore_errors=True)
         before = self.deck.read_bytes()
         stub = self.root / "slow"
         stub.mkdir()
         (stub / "sitecustomize.py").write_text(   # every write of the new file waits, so that the signal falls into it
             "import sys\nif sys.argv[0].endswith('pack_pptx.py') or 'pack_pptx' in ' '.join(sys.argv):\n    import time, zipfile\n    old = zipfile.ZipFile.writestr\n"
             "    def slow(self, *a, **k):\n        old(self, *a, **k)\n        open(r'%s', 'w').close()\n        time.sleep(5)\n    zipfile.ZipFile.writestr = slow\n" % (self.root / "writing"), encoding="utf-8")
-        run = subprocess.Popen([sys.executable, str(SCRIPTS / "make_deck.py"), "--spec", str(self.save()), "--until", "pack"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        run = subprocess.Popen([sys.executable, str(SCRIPTS / "make_deck.py"), "--spec", str(self.save()), "--until", "pack", "--no-ocr"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": str(stub)}, start_new_session=True,
                                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))   # a test started in the background ignores it
         end = time.time() + 60
         while not (self.root / "writing").exists() and run.poll() is None and time.time() < end:
             time.sleep(0.05)
         self.assertTrue((self.root / "writing").exists())
-        os.killpg(run.pid, signal.SIGINT)
+        tell(run.pid, number)
         out = run.communicate(timeout=60)[0].decode("utf-8")
-        self.assertEqual(run.returncode, 130, out)
-        self.assertIn("這次沒有跑完", out)
+        self.assertEqual(run.returncode, code, out)
+        self.assertEqual("這次沒有跑完" in out, code == 130)
         self.assertEqual(self.deck.read_bytes(), before)
         self.assertFalse((self.root / "slides" / "_prev").exists())
         self.assertEqual(list((self.root / "slides").glob(".pack_pptx_*")), [])
+
+    # 2026-12-28: only make_deck.py was told, LibreOffice ran on and its temporary folder stayed
+    def test_a_stop_while_rendering_ends_the_converter_too(self):
+        self.assertEqual(self.make("--until", "pack")[0], 0)
+        tools, temporary, note = self.root / "tools", self.root / "tmp", self.root / "converter"
+        tools.mkdir()
+        temporary.mkdir()
+        (tools / "soffice").write_text(f"#!/bin/sh\necho $$ > '{note}.new'\nmv '{note}.new' '{note}'\nexec sleep 60\n", encoding="utf-8")
+        (tools / "soffice").chmod(0o755)
+        for number, code, tell in ((signal.SIGTERM, 143, os.kill), (signal.SIGHUP, 129, os.kill), (signal.SIGTERM, 143, os.killpg), (signal.SIGINT, 130, os.killpg)):
+            with self.subTest(number=number, tell=tell):
+                note.unlink(missing_ok=True)
+                run = subprocess.Popen([sys.executable, str(SCRIPTS / "make_deck.py"), "--spec", str(self.save()), "--no-ocr"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                                       env={**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "TMPDIR": str(temporary), "AGENT_DATA_HOME": str(self.root / "data")},
+                                       preexec_fn=lambda: [signal.signal(each, signal.SIG_DFL) for each in (signal.SIGINT, signal.SIGHUP)])
+                end = time.time() + 60
+                while not note.exists() and run.poll() is None and time.time() < end:
+                    time.sleep(0.02)
+                converter = int(note.read_text())
+                tell(run.pid, number)
+                out = run.communicate(timeout=60)[0].decode("utf-8")
+                self.assertEqual(run.returncode, code, out)
+                self.assertEqual(list(temporary.iterdir()), [])
+                self.assertRaises(ProcessLookupError, os.kill, converter, 0)
 
     @unittest.skipUnless(os.environ.get("RUN_RENDER_TEST"), "set RUN_RENDER_TEST=1 to convert with LibreOffice")
     def test_the_whole_way(self):
@@ -4895,10 +5611,12 @@ import importlib.util
 import io
 import json
 import os
+import platform
 import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -5374,7 +6092,7 @@ class VerifyImagesTests(DeckCase):
 
     def run_verify(self, *extra, spec=None):
         path = self.write_spec(spec)
-        return quiet(VERIFY.main, ["--spec", str(path), "--images-dir", str(self.images), *extra])
+        return quiet(VERIFY.main, ["--spec", str(path), "--images-dir", str(self.images), "--no-ocr", *extra])
 
     def test_clean_folder_passes(self):
         code, out = self.run_verify()
@@ -5884,15 +6602,123 @@ class PackTests(DeckCase):
             self.assertIn("沒有產生簡報", exit_message(self, PACK.pack_baked, self.images, out, self.spec))
         self.assertFalse(out.exists())
 
+    # 2026-12-28: a run ended with kill -9 cannot clean up after itself
+    def test_scratch_folders_of_killed_runs_are_cleared_a_day_later(self):
+        out = self.root / "deck.pptx"
+        old = time.time() - PACK.scratch.OLD - 60
+
+        def left(name, files=("finished.pptx", "page_01__13.33x7.50.png"), owner=None, age=old):
+            folder = self.root / f".pack_pptx_{name}"
+            folder.mkdir()
+            for file in files:
+                (folder / file).write_bytes(b"half")
+            if owner:
+                (folder / "owner.json").write_text(owner if isinstance(owner, str) else json.dumps(owner), encoding="utf-8")
+            for path in (*folder.iterdir(), folder):
+                os.utime(path, (age, age))
+            return folder
+
+        here = platform.node()
+        gone = subprocess.Popen([sys.executable, "-c", ""])
+        gone.wait()
+        clear = [left("empty", ()), left("b", owner={"pid": gone.pid, "host": here}), left("c", owner={"pid": os.getpid(), "host": "another-mac"}), left("d", owner="{"), left("e", ("previous.pptx",), "{")]
+        keep = [left("young", owner="{", age=old + 3600), left("busy", owner={"pid": os.getpid(), "host": here}), left("mine", ("notes.txt",), "{"), left("no note")]
+        inner = left("nested", ())
+        (inner / "folder").mkdir()
+        os.utime(inner, (old, old))
+        (self.root / ".pack_pptx_file").write_text("not a folder")
+        _, text = quiet(PACK.pack_baked, self.images, out, self.spec)
+        self.assertEqual([path.name for path in clear if path.exists()], [])
+        self.assertEqual([path.name for path in (*keep, inner, self.root / ".pack_pptx_file") if not path.exists()], [])
+        self.assertEqual(text.count("上次中途停掉留下的暫存"), len(clear))
+        self.assertEqual(len(self.slides_of(out)), 3)
+        self.assertEqual(len(list(self.root.glob(".pack_pptx_*"))), len(keep) + 2)   # and none of its own
+
     def test_an_output_folder_that_cannot_be_written(self):
-        with mock.patch.object(PACK.tempfile, "mkdtemp", side_effect=PermissionError("read-only")):
-            self.assertIn("寫不進", exit_message(self, PACK.pack_baked, self.images, self.root / "deck.pptx", self.spec))
+        for target, name in ((PACK.scratch.tempfile, "mkdtemp"), (Path, "write_text")):   # not even the folder; its note does not fit
+            with mock.patch.object(target, name, side_effect=PermissionError("read-only")):
+                self.assertIn("寫不進", exit_message(self, PACK.pack_baked, self.images, self.root / "deck.pptx", self.spec))
+            self.assertEqual(list(self.root.glob(".pack_pptx_*")), [])
+
+    def test_a_crop_that_cannot_be_written_is_one_line(self):
+        out = self.root / "deck.pptx"
+        out.write_bytes(b"old deck")
+        Image.new("RGB", (1600, 1000), "white").save(self.images / "page_02.png")
+        for pack in (lambda: PACK.pack_baked(self.images, out, self.spec), lambda: PACK.pack_plate(self.images, out, self.plate_spec(), families=FAMILIES, coverage=no_table)):
+            with mock.patch.object(PACK.Image.Image, "save", side_effect=OSError(28, "No space left on device")):
+                self.assertIn("page_02.png 裁切或轉檔失敗：[Errno 28] No space left on device；沒有打包", exit_message(self, pack))
+            self.assertEqual(out.read_bytes(), b"old deck")
+            self.assertEqual(list(self.root.glob(".pack_pptx_*")), [])
+
+    @unittest.skipUnless(hasattr(os, "chflags"), "macOS locks files this way")
+    def test_a_locked_old_deck_leaves_nothing_behind(self):
+        out = self.root / "deck.pptx"
+        out.write_bytes(b"old deck")
+        os.utime(out, (1_700_000_000,) * 2)
+        os.chflags(out, 2)   # UF_IMMUTABLE: Finder's Locked
+        self.addCleanup(lambda: out.exists() and os.chflags(out, 0))
+        for _ in range(2):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertRaisesRegex(SystemExit, "原本的 deck.pptx 沒有動", PACK.pack_baked, self.images, out, self.spec)
+            self.assertNotIn("沒清掉", said.getvalue())
+            self.assertEqual([*(self.root / "_prev").glob("*"), *self.root.glob(".pack_pptx_*")], [])
+        self.assertEqual(out.read_bytes(), b"old deck")
+        os.chflags(out, 0)
+        quiet(PACK.pack_baked, self.images, out, self.spec)
+        self.assertEqual([(kept.read_bytes(), kept.stat().st_mtime) for kept in (self.root / "_prev").glob("*")], [(b"old deck", 1_700_000_000)])
+
+    def test_a_half_copied_old_deck_is_never_kept(self):
+        out = self.root / "deck.pptx"
+        out.write_bytes(b"old deck")
+
+        def half(_source, target):
+            Path(target).write_bytes(b"old")
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(PACK.shutil, "copyfile", side_effect=half):
+            self.assertIn("原本的 deck.pptx 沒有動", exit_message(self, PACK.pack_baked, self.images, out, self.spec))
+        self.assertEqual(out.read_bytes(), b"old deck")
+        self.assertEqual([*(self.root / "_prev").glob("*"), *self.root.glob(".pack_pptx_*")], [])
+
+    # 2026-12-28: the old deck was moved away before the new one came, and a stop between the two left no deck at all
+    def test_stopped_at_any_step_of_the_change_there_is_a_whole_deck(self):
+        class Stop(BaseException):
+            pass
+        out, functions = self.root / "deck.pptx", {"save_presentation", "keep_previous", "check_output"}
+        steps, stopped = 0, True
+        while stopped:
+            steps, seen, stopped = steps + 1, 0, False
+            out.write_bytes(b"old deck")
+
+            def trace(frame, event, _arg):
+                nonlocal seen
+                if frame.f_code.co_name not in functions or not frame.f_code.co_filename.endswith("pack_pptx.py"):
+                    return None
+                if event in ("line", "return"):
+                    seen += 1
+                    if seen == steps:
+                        sys.settrace(None)
+                        raise Stop
+                return trace
+            sys.settrace(trace)
+            try:
+                quiet(PACK.pack_baked, self.images, out, self.spec)
+            except Stop:
+                stopped = True
+            finally:
+                sys.settrace(None)
+            self.assertTrue(out.read_bytes() == b"old deck" or len(self.slides_of(out)) == 3, steps)
+            for kept in (self.root / "_prev").glob("*"):
+                self.assertEqual(kept.read_bytes(), b"old deck")
+                kept.unlink()
+            self.assertEqual(list(self.root.glob(".pack_pptx_*")), [])
+        self.assertGreater(steps, 25)
 
     # suggestion: save first, then clean; a cleanup failure only warns
     def test_temp_cleanup_failure_only_warns(self):
-        with mock.patch.object(PACK.shutil, "rmtree", side_effect=OSError("drive busy")):
+        with mock.patch.object(PACK.scratch, "remove", side_effect=OSError("drive busy")):
             _, text = quiet(PACK.pack_baked, self.images, self.root / "deck.pptx", self.spec)
         self.assertIn("沒清掉（drive busy）", text)
+        self.assertNotIn("存好", text)
         self.assertEqual(len(self.slides_of(self.root / "deck.pptx")), 3)
         for leftover in self.root.glob(".pack_pptx_*"):  # the test's own leftover from the simulated failure
             for item in leftover.iterdir():
