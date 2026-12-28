@@ -282,7 +282,6 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 ## 其他選做
 
-- **AI 短片重念一句時，付費的原始聲音會先被刪掉**（12-29 驗收者發現，原本就這樣）：`local-ai-short-film/scripts/film_voice_reply.py` 呼叫 `voice-reply` 前自己先 `raw.unlink()`，所以 `voice-reply` 0.8.2 的保護照顧不到。下次動這支時改成移到 `_prev/`。
 - **12-28 mathruffian 交給別的專案的**：已完成（12-28 下午）。`straight-a_student` 重切 422 張題目圖（含 25 題看不到全部選項的），經過見 `100_Todo/archive/上游深度核對/20261228-mathruffian/題庫裁圖修正.md`；`work_note_organization` 的字型檢查補了圖表與 SmartArt（本機提交 `e20c311`）。
 - **12-21 mathruffian 交給別的專案的**：已完成（12-21 上午）。`work_note_organization` 的 `font_check.py`／`render_pptx_pages.sh`／`rerender_build.py` 補了「只設西文字型」的東亞字型檢查，細節在 `knowledge/文件轉圖字型.md`。
 

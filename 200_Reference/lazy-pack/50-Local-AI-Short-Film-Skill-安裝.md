@@ -1247,8 +1247,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.29.0"
-  last-updated: "2026-12-27"
+  version: "0.29.1"
+  last-updated: "2026-12-29"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -2084,7 +2084,7 @@ python3 "$V" check <片資料夾>
    - 只在本機的 profile（voice-reply 0.7.0 以上的定義：有 `gender`、`local_clone_consent: true`、沒有 `voice_id`）同樣不走雲端克隆：取 `engines.json` 打開的 Ming、BreezyVoice、VoxCPM2 第一個，都沒打開就停下回報；Ming、BreezyVoice 只算 `engines.json` 標了 `"local": true` 的。voice-reply 0.7.0 沒有 `--engine voxcpm2`，所以這種 profile 加 `--local-clone` 也照同一個順序（有本機 Ming 就用 Ming），兩層選的引擎一致。profile 的 `gender` 會先去掉空白、轉小寫，女／女性／女聲、男／男性／男聲照 voice-reply 的對照表轉成 female／male，再交給 voice-reply（"Male" 也能用）；不是 female／male 就停下。
    - 兩條都不通就停下回報，不換成別人的聲音。兩個角色用同一個人的克隆也會停下，使用者接受才加 `--allow-same-voice`。
    - 私人 voice ID 不寫進片資料夾：manifest 與 `voice_picks.json` 只記 profile 名稱。
-5. **輸出**：`out/voice/vr/line<i>.wav`（48 kHz、單聲道、16 bit，頭尾靜音照上游挑音的做法只留 80／150 毫秒，峰值 −3 dBFS）、`out/voice_picks.json`、`out/voice/vr/manifest.json`（引擎、聲音、每句的雜湊）。`voice_picks.json` 寫的是片資料夾內的相對路徑，所以 `make_film.py` 一定要在片資料夾裡執行（上游 README 與 `colab film` 本來就這樣做）。已經念好、內容沒變的句子會跳過，`--force` 全部重念。
+5. **輸出**：`out/voice/vr/line<i>.wav`（48 kHz、單聲道、16 bit，頭尾靜音照上游挑音的做法只留 80／150 毫秒，峰值 −3 dBFS）、`out/voice_picks.json`、`out/voice/vr/manifest.json`（引擎、聲音、每句的雜湊）。`voice_picks.json` 寫的是片資料夾內的相對路徑，所以 `make_film.py` 一定要在片資料夾裡執行（上游 README 與 `colab film` 本來就這樣做）。已經念好、內容沒變的句子會跳過，`--force` 全部重念。重念時舊聲音不會先刪：付費引擎念的原始聲音由 `voice-reply`（要 0.8.2 以上，舊版會直接蓋掉）移到 `out/voice/vr/raw/_prev/<時間>/`；`line<i>.wav` 如果是使用者自己換上的錄音，或它的原始聲音已經不在，就移到 `out/voice/vr/_prev/<時間>/`。免費引擎念的直接換掉。移到哪裡會印在畫面上，要轉告使用者；念失敗時舊檔留在原位。每念完一句就記一次進度，失敗、按 Ctrl+C 或被強制結束後重跑（不加 `--force`）都從下一句接著念；`--force` 念到一半停下，重跑時沒重念到的句子也會重念。`_prev` 會跟著片資料夾上傳到 Colab，裡面有不想上傳的錄音就先移走。
 6. **念錯字**：在那一鏡的 `line` 加 `"vr_text"`（只給 voice-reply 念的寫法，例如換成同音字），重跑 `make`。怎麼找出念錯、換字順序與讀音表，見 `voice-reply`〈Misread Words (pronunciation swap)〉。上游的 `"tts"` 欄位是 BreezyVoice 的注音寫法，這裡不用。
 7. **`check`**：不連網、不用顯卡。確認每句音檔的格式與頭尾靜音、`voice_picks.json` 沒被換掉；照 `make_film.py` 的算法排出每鏡 H3 秒數、成片時間軸與字幕起訖，抓超過 12 秒的鏡頭、台詞重疊、台詞被鏡尾切掉；片尾名單還寫 BreezyVoice／Breeze TTS 2 時，會給出要改成的文字（例如 `["Edge-TTS（曉臻、雲哲）", "配音"]`）。有克隆角色時另外核對：一般角色只用一個引擎、每個克隆角色只用一個克隆引擎；片尾名單要有那個角色的克隆聲音卡（例如 `["主持人：<name> 本人聲音 AI 克隆（Breeze Blue）", "配音"]`），沒寫就擋下，因為真人聲音的 AI 克隆一定要標示。`make` 停在中途時 `check` 直接停下。印出 `RESULT … ok=yes` 才往下。改了 `film.json` 或重念後要重跑。
 8. **之後的 stage 一律明列、不含 `voices`**。本機 runtime：在片資料夾裡 `make_film.py h3`，再 `amb edl music ending cut review`；不給 stage 會連 `voices` 一起跑，把台詞換回 BreezyVoice（`check` 會抓到）。Colab：`voice-reply` 在本機合成，再 `colab film pipeline/<片名> h3 --yes`；`colab film` 會擋沒給 stage 或含 `voices` 的呼叫，`h3`、`amb`、`edl`、`music`、`cut`、`review` 也要有通過且之後沒改過的 `check` 才放行。
@@ -3096,6 +3096,50 @@ def ask_hint(stderr: str) -> str:
     return "走到 ElevenLabs，要先問使用者，再用 VOICE_REPLY_ELEVENLABS=api-default 或 skip 重跑（browser 每一句都會再停下，只適合單句）"
 
 
+def file_state(path: Path) -> tuple | None:
+    try:
+        s = path.stat()
+    except OSError:
+        return None
+    return s.st_ino, s.st_mtime_ns, s.st_size
+
+
+def speak(cmd: list[str], raw: Path, env: dict | None = None) -> tuple[subprocess.CompletedProcess, bool]:
+    """Run voice-reply; the second value says whether it wrote a new take to `raw`. An earlier take is not deleted
+    first: it may have cost credit, and a run that fails would leave neither. voice-reply (0.8.2 or later) puts a paid
+    one in raw/_prev/<time>/ when the new take is ready, and simply replaces one a free engine made."""
+    before = file_state(raw)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=env)
+    for line in r.stderr.splitlines():
+        if line.startswith("note=earlier-take-kept="):
+            print(f"  這句先前的聲音留在 {line.split('=', 2)[2]}", flush=True)
+    return r, file_state(raw) not in (None, before)
+
+
+def set_aside(path: Path) -> Path:
+    """Move a file to _prev/<time>/ beside it (<name>.before-<time> when _prev cannot be a folder, like voice-reply)
+    and return where it went."""
+    stamp, shelf = time.strftime("%Y%m%d-%H%M%S"), path.parent / "_prev"
+    for n in range(1, 1000):
+        when = stamp if n == 1 else f"{stamp}-{n}"
+        kept = shelf / when / path.name
+        try:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            kept = path.with_name(f"{path.stem}.before-{when}{path.suffix}")
+        if not os.path.lexists(kept):
+            os.replace(path, kept)
+            return kept
+    raise SystemExit(f"STOP：{path} 沒有可用的名字可以留下舊檔")
+
+
+def write_json(path: Path, data: dict) -> None:
+    """Whole or not at all: a manifest cut off half way would lose track of every line already paid for."""
+    new = path.with_name(f".new-{path.name}")
+    new.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(new, path)
+
+
 def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, raw: Path) -> tuple[str, str, str, list[str]]:
     """(mode, engine family, voice voice-reply reports, fallback notes)."""
     cmd = vr + ["--voice-gender", gender, "--engine", engine, "--use", "narration", "--out", str(raw), "--file", str(text_file)]
@@ -3103,15 +3147,14 @@ def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, 
         for k in ("voice", "pitch", "rate"):
             if opts.get(k):
                 cmd += [f"--{k}", opts[k]]
-    raw.unlink(missing_ok=True)
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    r, fresh = speak(cmd, raw)
     notes = [l.strip() for l in r.stderr.splitlines() if l.strip().startswith(("fallback=", "warn=", "skip="))]
     m = [l for l in r.stdout.splitlines() if "mode=" in l]
     if r.returncode == 3:
         # Exit 3 like voice-reply, so a caller can tell "ask the user" from a real failure.
         print(f"STOP：{ask_hint(r.stderr)}：{r.stderr.strip()[-800:]}", file=sys.stderr)
         raise SystemExit(3)
-    if r.returncode != 0 or not m or not raw.is_file():
+    if r.returncode != 0 or not m or not fresh:
         raise SystemExit(f"STOP：voice-reply 失敗（exit {r.returncode}）：{(r.stdout + r.stderr).strip()[-800:]}")
     mode = re.search(r"mode=(\S+)", m[-1]).group(1)
     v = re.search(r"voice=(.+?)(?: output=| first_sound=|$)", m[-1])
@@ -3177,11 +3220,10 @@ def synth_clone(vr: list[str], c: dict, text_file: Path, raw: Path) -> tuple[str
     else:
         env["BREEZE_API_KEY"] = ""
         env["VOICE_REPLY_BREEZE_KEY_FILE"] = str(off)   # no Breeze key -> voice-reply's own fallback, the local clone
-    raw.unlink(missing_ok=True)
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=env)
+    r, fresh = speak(cmd, raw, env)
     notes = [l.strip() for l in r.stderr.splitlines() if l.strip().startswith(("fallback=", "warn=", "skip="))]
     m = [l for l in r.stdout.splitlines() if "mode=" in l]
-    if r.returncode != 0 or not m or not raw.is_file():
+    if r.returncode != 0 or not m or not fresh:
         err = [l.strip() for l in r.stderr.splitlines() if l.strip()]
         why = [l.split("reason=", 1)[1] for l in err if l.startswith("fallback=voxcpm2-local-clone") and "reason=" in l]
         if c["engine"] == "breeze" and why:      # the Breeze reason, not the switched-off local clone after it
@@ -3325,11 +3367,15 @@ def cmd_make(args: argparse.Namespace) -> int:
             return None
         return labels
 
+    # Hash of every line<i>.wav this script wrote. Kept apart from "lines", which forgets a line that --force has yet
+    # to speak again or that left the film: without this it would pass for the user's own recording.
+    written = {**{k: e.get("sha256") for k, e in (old or {}).get("lines", {}).items()}, **(old or {}).get("written", {})}
+
     def keep_progress(done: dict) -> None:
-        """A stop keeps the lines already spoken (Breeze credits are claimed by hand), so a re-run continues here."""
+        """Noted after every line, so a stop of any kind keeps the lines already spoken (Breeze credits are claimed by
+        hand) and a re-run continues here."""
         if done:
-            man_path.write_text(json.dumps(dict(route="voice-reply", complete=False, film=args.film, lines=done),
-                                           ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            write_json(man_path, dict(route="voice-reply", complete=False, film=args.film, lines=done, written=written))
             (vd / "check.json").unlink(missing_ok=True)
 
     engine = start
@@ -3364,6 +3410,10 @@ def cmd_make(args: argparse.Namespace) -> int:
                     used.setdefault(who, prev.get("used_voice", ""))
                     print(f"skip line{i} {sid}（已存在）", flush=True)
                     continue
+                # Free to replace: this script wrote it and the take it was cut from is still there (voice-reply keeps
+                # that one). Anything else, such as the user's own recording, is set aside instead.
+                mine = (dst.is_file() and written.get(str(i)) == sha256(dst)
+                        and any((raw_dir / f"line{i}{x}").is_file() for x in (".mp3", ".wav")))
                 tf = raw_dir / f"line{i}.txt"
                 tf.write_text(text + "\n", encoding="utf-8")
                 if c:
@@ -3410,9 +3460,15 @@ def cmd_make(args: argparse.Namespace) -> int:
                     if used.setdefault(who, voice) != voice:
                         raise SystemExit(f"STOP：{who} 前面的台詞是 {used[who]}，{sid} 一直變成 {voice}（{'；'.join(notes)}）；"
                                          "同一個角色不換聲音，停下回報")
-                trim = finish_line(raw, dst)
+                new = dst.with_name(f".new-{dst.name}")
+                trim = finish_line(raw, new)
+                if dst.is_file() and not mine:
+                    print(f"  原本的 {dst.name} 留在 {set_aside(dst)}", flush=True)
+                os.replace(new, dst)
                 entries[str(i)] = dict(shot=sid, **key, text=ln["text"], mode=mode, used_voice=voice, file=(VR_DIR / dst.name).as_posix(),
                                        dur=trim[1], trim=trim, sha256=sha256(dst), notes=notes)
+                written[str(i)] = entries[str(i)]["sha256"]
+                keep_progress({**cache, **entries})
                 print(f"line{i} {sid} {who}「{text}」→ {mode} {trim[1]:.2f}s", flush=True)
             if not restart:
                 break
@@ -3436,8 +3492,8 @@ def cmd_make(args: argparse.Namespace) -> int:
     manifest = dict(route="voice-reply", complete=True, engine=engine,
                     clones={w: dict(profile=c["profile"], engine=c["engine"]) for w, c in clones.items()},
                     made_at=dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-                    film=args.film, voice_reply=" ".join(vr), chars=char_info, lines=entries)
-    man_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+                    film=args.film, voice_reply=" ".join(vr), chars=char_info, lines=entries, written=written)
+    write_json(man_path, manifest)
     picks = {k: dict(shot=e["shot"], who=e["who"], text=e["text"], file=e["file"], heard=None, tw_score=None,
                      needs_review=False, engine=f"voice-reply:{e['engine']}-clone" if e.get("profile") else f"voice-reply:{engine}",
                      voice=e.get("used_voice") or e.get("voice", ""))
@@ -7808,6 +7864,221 @@ class EdgeTtsConsent(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_EDGE_TTS_CONSENT_PY_AA3FDE98AD
+
+# local-ai-short-film/tests/test_keep_paid_takes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_keep_paid_takes.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_keep_paid_takes.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_KEEP_PAID_TAKES_PY_A2DB10F849'
+"""Speaking a line again never costs the user a take that was paid for, or a recording of their own."""
+import contextlib
+import io
+import json
+import os
+import shlex
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+SKILL = Path(__file__).resolve().parents[1]
+VOICE_REPLY = SKILL.parent / "voice-reply" / "scripts"
+sys.path.insert(0, str(SKILL / "scripts"))
+import film_voice_reply as fvr  # noqa: E402
+
+# Stands in for voice-reply: makes a tone, then puts it at --out with voice-reply's own publish().
+FAKE = '''
+import array, json, math, os, sys, wave
+from pathlib import Path
+sys.path.insert(0, %r)
+import voice_reply as vr
+plan_path = Path(os.environ["FAKE_PLAN"])
+plan = json.loads(plan_path.read_text())
+plan["calls"] += 1
+plan_path.write_text(json.dumps(plan))
+a = sys.argv
+out, text = Path(a[a.index("--out") + 1]), Path(a[a.index("--file") + 1]).read_text().strip()
+if text in plan["fail"]:
+    sys.exit("network down")
+if text in plan["silent_ok"]:
+    print("mode=%%s-file voice=V profile=p" %% plan["engine"]); sys.exit(0)
+temp = vr.engine_temp(".voice-reply-", out.suffix, out.parent)
+hz = 200 + 40 * plan["calls"]
+with wave.open(str(temp), "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+    w.writeframes(array.array("h", (int(9000 * math.sin(i * hz * 6.283 / 16000)) for i in range(12000))).tobytes())
+vr.publish(temp, out, plan["engine"])
+print("mode=%%s-file voice=V profile=p output=%%s" %% (plan["engine"], out))
+'''
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and (VOICE_REPLY / "voice_reply.py").is_file(), "needs ffmpeg and voice-reply")
+class KeepPaidTakes(unittest.TestCase):
+    def setUp(self):
+        box = tempfile.TemporaryDirectory()
+        self.addCleanup(box.cleanup)
+        self.dir = Path(box.name).resolve()
+        self.film, self.plan = self.dir / "film", self.dir / "plan.json"
+        self.film.mkdir()
+        (self.dir / "fake.py").write_text(FAKE % str(VOICE_REPLY), encoding="utf-8")
+        self.set_plan("fish")
+        self.write_film("one", "two")
+        env = patch.dict(os.environ, {"FAKE_PLAN": str(self.plan), "AGENT_DATA_HOME": str(self.dir / "data"),
+                                      "VOICE_REPLY_CMD": shlex.join([sys.executable, str(self.dir / "fake.py")])})
+        env.start()
+        self.addCleanup(env.stop)
+        wait = patch.object(fvr, "RETRY_WAIT", (0,))
+        wait.start()
+        self.addCleanup(wait.stop)
+        self.vr, self.raw = self.film / fvr.VR_DIR, self.film / fvr.VR_DIR / "raw"
+
+    def set_plan(self, engine, fail=(), silent_ok=()):
+        calls = json.loads(self.plan.read_text())["calls"] if self.plan.is_file() else 0
+        self.plan.write_text(json.dumps(dict(engine=engine, fail=list(fail), silent_ok=list(silent_ok), calls=calls)))
+
+    def calls(self):
+        return json.loads(self.plan.read_text())["calls"]
+
+    def write_film(self, *texts):
+        shots = [dict(id=f"s{i:02d}", dur=4, line=dict(who="a", text=t, at=0.5)) for i, t in enumerate(texts)]
+        (self.film / "film.json").write_text(json.dumps(dict(voice_mode="fixed", chars={"a": {}}, shots=shots)))
+
+    def make(self, engine="fish", *more):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = fvr.main(["make", str(self.film), "--gender", "a=female", "--engine", engine, *more])
+        self.assertEqual(code, 0, out.getvalue())
+        return out.getvalue()
+
+    def kept(self, folder, name):
+        return [p.read_bytes() for p in sorted(folder.glob(f"_prev/*/{name}"))]
+
+    def test_a_changed_line_keeps_the_paid_take(self):
+        self.make()
+        paid, other = (self.raw / "line1.mp3").read_bytes(), (self.raw / "line0.mp3").read_bytes()
+        self.write_film("one", "two again")
+        said = self.make()
+        self.assertEqual(self.kept(self.raw, "line1.mp3"), [paid])
+        self.assertIn("_prev", said)
+        self.assertEqual((self.raw / "line0.mp3").read_bytes(), other)      # an unchanged line is not spoken again
+        self.assertEqual(self.calls(), 3)
+        self.assertEqual(self.kept(self.vr, "line1.wav"), [])               # cut from the take that was kept
+
+    def test_force_and_an_engine_change_keep_every_paid_take(self):
+        self.make()
+        first = [(self.raw / f"line{i}.mp3").read_bytes() for i in (0, 1)]
+        self.make("fish", "--force")
+        second = [(self.raw / f"line{i}.mp3").read_bytes() for i in (0, 1)]
+        self.set_plan("edge")
+        self.make("edge")
+        for i in (0, 1):
+            self.assertCountEqual(self.kept(self.raw, f"line{i}.mp3"), [first[i], second[i]])
+
+    def test_a_failed_run_leaves_the_paid_take_where_it_was(self):
+        self.make()
+        paid, cut = (self.raw / "line1.mp3").read_bytes(), (self.vr / "line1.wav").read_bytes()
+        self.write_film("one", "two again")
+        for plan in (dict(fail=["two again"]), dict(silent_ok=["two again"])):    # stopped; said ok but wrote nothing
+            self.set_plan("fish", **plan)
+            with self.assertRaises(SystemExit):
+                self.make()
+            self.assertEqual((self.raw / "line1.mp3").read_bytes(), paid)
+            self.assertEqual((self.vr / "line1.wav").read_bytes(), cut)
+
+    def test_free_takes_do_not_pile_up(self):
+        self.set_plan("edge")
+        self.make("edge")
+        self.make("edge", "--force")
+        self.assertFalse((self.raw / "_prev").exists() or (self.vr / "_prev").exists())
+
+    def test_the_users_own_recording_is_set_aside(self):
+        self.set_plan("edge")
+        self.make("edge")
+        (self.vr / "line0.wav").write_bytes(b"my own voice")
+        self.make("edge")
+        self.assertEqual(self.kept(self.vr, "line0.wav"), [b"my own voice"])
+        self.assertEqual(fvr.wav_info(self.vr / "line0.wav")["sr"], fvr.SR)
+
+    def test_a_finished_line_whose_take_is_gone_is_set_aside(self):
+        self.make()
+        cut = (self.vr / "line0.wav").read_bytes()
+        (self.raw / "line0.mp3").unlink()
+        self.make("fish", "--force")
+        self.assertEqual(self.kept(self.vr, "line0.wav"), [cut])
+        self.assertEqual(self.kept(self.vr, "line1.wav"), [])
+
+    def test_ctrl_c_keeps_the_lines_already_paid_for(self):
+        real = fvr.synth
+
+        def stop_at_two(vr, engine, gender, opts, text_file, raw):
+            if text_file.read_text().strip() == "two":
+                raise KeyboardInterrupt
+            return real(vr, engine, gender, opts, text_file, raw)
+
+        with patch.object(fvr, "synth", stop_at_two), self.assertRaises(KeyboardInterrupt):
+            self.make()
+        self.assertEqual(self.calls(), 1)
+        self.assertIn("skip line0", self.make())
+        self.assertEqual(self.calls(), 2)
+
+    def test_a_stopped_force_run_does_not_take_free_lines_for_recordings(self):
+        self.write_film("one", "two", "three")
+        self.set_plan("edge")
+        self.make("edge")
+        for _ in range(2):
+            self.set_plan("edge", fail=["two"])
+            with self.assertRaises(SystemExit):
+                self.make("edge", "--force")
+            self.set_plan("edge")
+            self.assertIn("skip line0", self.make("edge"))
+        self.write_film("one", "two")                        # a line leaves the film and comes back
+        self.make("edge")
+        self.write_film("one", "two", "three")
+        self.make("edge")
+        self.assertFalse((self.vr / "_prev").exists() or (self.raw / "_prev").exists())
+
+    def test_a_killed_run_has_noted_every_finished_line(self):
+        real = fvr.synth
+        seen = []
+
+        def look(vr, engine, gender, opts, text_file, raw):
+            man = self.vr / "manifest.json"
+            seen.append(sorted(json.loads(man.read_text())["lines"]) if man.is_file() else [])
+            return real(vr, engine, gender, opts, text_file, raw)
+
+        with patch.object(fvr, "synth", look):
+            self.make()
+        self.assertEqual(seen, [[], ["0"]])
+        self.assertIs(json.loads((self.vr / "manifest.json").read_text())["complete"], True)
+
+    def test_a_recording_is_kept_even_when_prev_cannot_be_a_folder(self):
+        self.set_plan("edge")
+        self.make("edge")
+        (self.vr / "_prev").write_text("in the way")
+        (self.vr / "line0.wav").write_bytes(b"my own voice")
+        self.make("edge")
+        self.assertEqual([f.read_bytes() for f in self.vr.glob("line0.before-*.wav")], [b"my own voice"])
+
+    def test_a_clone_keeps_its_paid_take_and_a_failure_deletes_nothing(self):
+        self.raw.mkdir(parents=True)
+        raw, text = self.raw / "line0.wav", self.raw / "line0.txt"
+        c = dict(profile="p", engine="fish", gender="female", local_only=False)
+        vr = fvr.voice_reply_cmd()
+        text.write_text("one")
+        self.assertEqual(fvr.synth_clone(vr, c, text, raw)[1], "fish")
+        paid = raw.read_bytes()
+        self.set_plan("fish", fail=["one"])
+        self.assertIsInstance(fvr.synth_clone(vr, c, text, raw), str)
+        self.assertEqual(raw.read_bytes(), paid)
+        self.set_plan("fish")
+        with contextlib.redirect_stdout(io.StringIO()):
+            fvr.synth_clone(vr, c, text, raw)
+        self.assertEqual(self.kept(self.raw, "line0.wav"), [paid])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_KEEP_PAID_TAKES_PY_A2DB10F849
 
 # local-ai-short-film/tests/test_runtime_preflight.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_runtime_preflight.py")"
