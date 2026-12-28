@@ -25,7 +25,7 @@
 
 ## Next action
 
-- **12-28 週一 mathruffian 要 Arry 本人的**：clasp 內建的登入用戶端 **2027-03-01 停用**，之前要換成自己的 OAuth 用戶端（每台有用 clasp 的電腦各登入一次；步驟在 `clasp-setup/references/own-oauth-client.md`）。說一聲「換 clasp 登入」就由 Agent 帶著做，建立用戶端與登入要你自己按。
+- **clasp 登入**：Mac mini 12-29 已換成 Arry 自己的 OAuth 用戶端（Personal、Desktop app），內建用戶端 2027-03-01 停用不影響這台。MacBook Air 如果也用 clasp，要在那台登入一次：同一個 Google 專案再建一個 Desktop app 用戶端、下載 JSON，其餘由 Agent 帶（`clasp-setup/references/own-oauth-client.md`）。登入或用戶端半年沒用會失效，要重新登入。
 - **12-29 Arry 決定**：會考藍圖照官方難易比例（`mock-exam-builder` 0.15.0，113～115 年；學測同日已照做）。
 - **12-29 Arry 決定**：個人風格與品牌設定照最近三支影片的重測修正（`arry-personal-style.yaml` v5.2：短片字幕改白底框逐字變深、大數字襯線粗體、語速每秒 5～6 字；長片語速每秒 5～6 字、只交中文字幕檔；Type 01–03 沒重測、不動）。樣片在 `100_Todo/archive/影片風格重測/20261229/samples/personal-*.mp4`（不進 git），還沒用真的旁白與素材做過一整支。
 - **12-28 mathruffian 已自動決定**（要改請說，下一輪不重問；各報告〈已自動決定〉有完整清單）：
@@ -162,4 +162,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-29 06:00，Claude Code（Opus 5.6），device=Mac mini；12-28 mathruffian 留下的限制全部補完：改過的 16 個技能與臺語工具測試 4,749 項、0 失敗（略過 17），另有 `work_note_organization` 字型檢查 91 項；每一組改完都由沒參與修改的 Agent 驗收過，必修都已修好。四位影片創作者最近三部影片重測後的 Type 04、05 風格也由獨立 Agent 驗收。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致；本機臺語工具已更新成這版。同日 06:50 `mock-exam-builder` 0.15.0（會考藍圖照官方比例）924 項全過，也由獨立 Agent 驗收。沒驗：clasp 真的登入與部署、Muse／Flow 真的生片、Type 04、05 用真人去背、手持實拍與克隆聲音的樣片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放。
+- 2026-12-29 06:00，Claude Code（Opus 5.6），device=Mac mini；12-28 mathruffian 留下的限制全部補完：改過的 16 個技能與臺語工具測試 4,749 項、0 失敗（略過 17），另有 `work_note_organization` 字型檢查 91 項；每一組改完都由沒參與修改的 Agent 驗收過，必修都已修好。四位影片創作者最近三部影片重測後的 Type 04、05 風格也由獨立 Agent 驗收。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致；本機臺語工具已更新成這版。同日 06:50 `mock-exam-builder` 0.15.0（會考藍圖照官方比例）924 項全過，也由獨立 Agent 驗收。clasp 換成自己的用戶端後，真的登入、列出部署、線上內容比對都通過（只讀）。沒驗：clasp 真的推送與部署、Muse／Flow 真的生片、Type 04、05 用真人去背、手持實拍與克隆聲音的樣片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放。
