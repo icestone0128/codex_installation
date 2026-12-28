@@ -18,6 +18,8 @@
 - 卷型基準（2026-12-04 新增，`scripts/official_baseline.py`）：任何題庫（會考、學測、段考、國小）算出每個題位的目標通過率、區塊結構、題型與難度比例，寫成 `分析/baseline.json` 給出卷技能；另有代碼對單元、下一批該做哪些題型卡。
 - 語料量測與原題指紋（2026-12-04 新增，`scripts/corpus.py`、`scripts/fingerprint.py`）：把一批模擬卷或段考卷當語料量卷面（字數、題組、圖表、閱讀負荷、卷型），比較自己出的卷子是不是太薄；題庫做成只存雜湊的指紋，給出卷技能檢查撞題。
 
+- 匯出練習題（2026-12-28 新增，`bank.py export`）：照弱點代碼與難度從題庫挑題，做成 [[66-Mock-Exam-Builder-Skill-安裝]] 的適性練習頁能直接讀的卷子；練過的題可以跳過，題目圖切掉選項的會提醒。
+
 只產出題庫、分析報告與題型卡，交給其他技能使用：整份模擬卷交給 [[66-Mock-Exam-Builder-Skill-安裝]]，單題與小考交給 [[62-Math-Practice-Kit-Skill-安裝]]，批改交給 [[64-Homework-Grader-Skill-安裝]]，讀書規劃交給 [[63-AI-Study-Commander-Skill-安裝]]。
 
 ## 必要相依
@@ -150,11 +152,11 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/SKILL.md" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SKILL_MD_0E95F5A366'
 ---
 name: question-bank-builder
-description: "觸發：建題庫、整理考古題、分析出題規律、做題型卡、量考卷卷面、原題指紋；國小到高中，會考學測段考各科。"
+description: "觸發：建題庫、整理考古題、分析出題規律、做題型卡、從題庫挑題練習、量考卷卷面、原題指紋；國小到高中，會考學測段考各科。"
 metadata:
   short-description: "各科蒐集歷屆考題（會考、學測、段考）、整理成固定格式題庫、分析出題規律與卷型基準、量測考卷卷面、做原題指紋與題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.14.0"
-  last-updated: "2026-12-07"
+  version: "0.15.0"
+  last-updated: "2026-12-28"
 ---
 
 # 題庫建置（question-bank-builder）
@@ -179,6 +181,7 @@ metadata:
 - 「這疊補習班模擬卷（或學校段考卷）平均多長、幾個題組、圖表多不多、讀得完嗎」「我出的卷子和真卷比起來太薄嗎」→ `scripts/corpus.py`。
 - 「這份卷子有沒有抄到歷屆題」「題庫要做指紋給出卷檢查用」→ `scripts/fingerprint.py`。
 - 「內附課綱和國教院原檔對得起來嗎」「下載了新版領綱，要更新代碼表」→ `scripts/curriculum_import.py`；「把 Agent 標好的代碼、題型卡整批併進標記檔」「哪些題信心偏低要抽查」→ `scripts/labels.py`；「題型卡的試產題交給另一個 Agent 盲解並比對」→ `scripts/card_samples.py`（下面〈課綱原檔核對、整批標記與試產題盲解〉）。
+- 「從題庫挑弱點的題目給孩子練」「練過的不要再出」→ `bank.py export` 匯出練習卷，交給 `mock-exam-builder` 的適性練習或自習頁。
 - 出題、出卷、做觀念頁前要先定範圍（「八上自然 1-1～2-3」「社會七上」「數學 B3、B4」「只考 Ba-IV」「這幾張題型卡」），或要檢查題目有沒有超出範圍 → `scripts/scope.py`（下面〈出題範圍〉）。
 
 ## 什麼時候不用
@@ -204,6 +207,7 @@ metadata:
 | 交出 | 數學單題與小考（`math-practice-kit`） | `data/questions_*.json`、`題型卡/cards.json`（骨架、誘答規則、難度、`target_pass_rate`） |
 | 交出 | 批改（`homework-grader` 模式 D） | `data/rubrics.json`、題型卡的 `rubric` 與 `common_errors`；單選題的常見錯誤選項用 `bank.py traps` |
 | 交出 | 各科出題、練習與觀念頁（`math-practice-kit`、`math-concept-page`） | `bank.py query` 找例題與陷阱、`bank.py traps` 找誘答熱點、`bank.py lookup` 查代碼敘述；數學另有它們自己的查題工具 |
+| 交出 | 適性練習與自習頁（`mock-exam-builder` 的 `practice_page.py`） | `bank.py export` 的練習卷資料夾（`paper.json`＋題目圖）；`learning-diagnosis` 的 `DIAGNOSIS.json` 決定拿哪些代碼，練習紀錄決定跳過哪些題 |
 | 交出 | 學習紀錄診斷（`learning-diagnosis`） | 題目的代碼、`perf`、`subtopic`、難度、通過率（診斷時對回每題考什麼；代碼太粗時看細項，官方沒有學習內容的題目看學習表現） |
 | 交出 | 讀書規劃（`ai-study-commander`） | `命題分析報告.md` 第七節：各等第目標要先練的骨架與代碼 |
 | 交出 | 數學觀念頁與查題（`math-concept-page` 的 `content_repo.py`） | 數學題庫沿用既有欄位，所以照樣讀得到 |
@@ -251,6 +255,7 @@ metadata:
 | `new <題庫> --subject --exam [--grades] [--strands] [--fill-missing]` | 建空題庫骨架；資料夾已有檔案就停，`--fill-missing` 只補缺的設定檔（匯入程式先產生題目時用），既有檔案不動 |
 | `curriculum --subject <科目> [--stage 高中] --out <檔>` | 用內附官方課綱（國文、英語、數學、社會、自然，`assets/curriculum/`；國中用第四學習階段，`--stage 高中` 用第五學習階段的學習內容）建 `curriculum.json`；保留已填的冊別章節，覆寫前自動備份 |
 | `query <題庫> [--code] [--subtopic] [--book] [--difficulty] [--pass-band easy\|mid\|hard] [--rate-kind 答對率\|得分率\|通過率] [--type] [--year] [--keyword] [--scope <範圍>] [--json]` | 各科查題：例題、陷阱、難度、通過率；`--code` 也比對學習表現代碼；`--scope` 只回範圍內的題目；`--pass-band` 依全國通過率分層（easy ≥0.70、mid 0.45～0.70、hard <0.45，和 `math-concept-page` 的 `content_repo.py --pass-band` 相同）：沒有通過率的題目略過並說明，符合其他條件的題目全都沒有通過率時結束碼 3；同一題庫比例（0～1）和百分比混用時照多數換算並印警告；結果裡有得分率（學測多選）時另外提醒，`--rate-kind 答對率` 只看答對率；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
+| `export <題庫> --out <資料夾> [query 的篩選] [--focus-file DIAGNOSIS.json] [--exclude-records <練習紀錄>] [--limit 40] [--include-open]` | 匯出成練習卷：`paper.json`（就是 `mock-exam-builder` 的格式，`meta.private: true`）＋`fig/` 題目圖。照代碼 × 難度輪流挑，讓每個代碼都有易中難可以升降；`--focus-file` 只拿學習診斷要補的代碼（有細項就照細項），`--exclude-records` 跳過已經練過的題，指另一份練習卷就能出不重複的第二份。預設只收單選、多選、填充、是非；非選與寫作加 `--include-open`（要有詳解或評分標準）。收不了的題列出原因與題數，不默默少題。欄位對照見 `references/bank-schema.md`〈匯出成練習卷〉 |
 | `traps <題庫> [--code] [--years] [--min-low 35] [--min-all 25] [--json]` | 誘答熱點：從官方選項分析（`options_pct`）找出吸走最多待加強或全體考生的錯誤選項，只輸出題號、代碼與比例；出題的誘答設計、批改的常見錯誤、觀念頁先講哪個誤解都從這裡拿 |
 | `lookup --subject <科目> --code <代碼>` | 查課綱代碼的官方敘述，不需要題庫（國中、高中都查） |
 | `check <題庫>` | 必填欄位、id 重複、依題型檢查答案格式（單選、多選、選填格、段考填充、混合題、是非）、配分與 `rate_kind`、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選與混合題有沒有規準、`subtopic` 格式；官方學習內容為「無」的題目（`content_none`）有學習表現就只提醒；國小題庫沒有課綱對照時缺代碼只提醒；連題型卡一起查（多選卡要誘答、混合題卡要 `rubric.levels`）。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
@@ -10102,6 +10107,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 - 評分規準、等級門檻
 - 題目 id 與檔名
 - 官方基準（分析/baseline.json）
+- 匯出成練習卷（bank.py export）
 
 ## 資料夾結構
 
@@ -10271,6 +10277,26 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 | `warnings`、`notes` | 單元對不到、國小沒有內附課綱等提醒；通過率是考後量到的數字，新題的目標只是設計目標 |
 
 卷型引用時的建議：題位目標用 `slots[].target`（沒有就用 `blocks[].pass`），題型比例用 `type_share`，題組用 `groups`；`readiness.status` 不是 `ready` 時在卷上註明「基準資料不足」。
+
+## 匯出成練習卷（bank.py export）
+
+`python3 scripts/bank.py export <題庫> --out <資料夾> …` 產生 `paper.json`＋`fig/`，格式就是 `mock-exam-builder/references/paper-schema.md`，題庫本身不動。
+
+| 題庫欄位 | 練習卷欄位 |
+| :-- | :-- |
+| `num` | `orig_num`：原卷題號；`num` 重新從 1 編。手上有紙本、用空白答題卡作答時，`learning-diagnosis` 靠 `orig_num` 把每一格對回代碼 |
+| `id` | `source: "bank:<id>"`（練習紀錄的 `ref` 也是它，`--exclude-records` 靠它認已經練過的題） |
+| `img` | 複製到 `fig/`，寫進 `figure`；選項印在圖裡時加 `options_in_figure: true`、`options_n`。會考固定 4；學測照題型（數學、自然、多選 5，其他 4），題目文字有證據才往上加（「(A) 到 (F)」、文意選填的材料），數學不看文字；大考的 `options_n` 有些是從文字數出來的，不採信。其他考卷用題目寫的 → 文字記號 → 4。改過選項數、疑似裁掉選項、文字版沒有選項的題都列 WARN；疑似裁掉的在圖說註明，而且排最後才挑 |
+| `text` | 沒有圖才當題幹，並拆出選項；拆不乾淨的題不收。有圖時國文、英語、社會另附 `alt_text`（手機上比圖好讀，標明是自動擷取）；數學、自然的公式擷取後會亂，不附 |
+| `answer` | 單選字母、多選字母清單、填充清單（0 照收，缺一格就不收）、是非 O／X（認不得的寫法不收，不猜）；學測數學的 (1)～(5) 換成 A～E，`meta.form` 寫 `gsat-數學A`／`gsat-數學B`，頁面照樣印數字 |
+| `codes`、`perf`、`subtopic`、`content_none`、`difficulty`、`topic`、`stimulus` | 照抄（`stimulus` → `stimulus_type`） |
+| `solution`、`trap`、`topic`、`pass_rate` | 合成詳解；沒有詳解時寫明，並附這題考什麼與全國答對率 |
+| `rubrics.json` 的 `guide_text` | 非選的 `rubric`（`--include-open` 才收） |
+| 題組 | 材料圖或文字放 `groups`；同一組有不同題型時拆成兩份材料，題號才連得起來 |
+
+- 同範圍再出一份、題目不重複：同一條指令加 `--exclude-records <第一份>/paper.json`；照代碼 × 難度輪流挑，兩份的分布會接近，但不代表難度相等（通過率是全國的，不是這個孩子的）。
+- `meta.private` 一定是 `true`：不公開、不進 Git，資料夾不可以放在題庫裡面。
+- `options_in_figure` 只有練習頁認得；要印成紙本用 `paper.py render`（題目圖裡已經有選項）。它不是出好的模擬卷，不用過 `paper.py check` 的全卷關卡。
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_REFERENCES_BANK_SCHEMA_MD_0DFAFE9237
 
 # question-bank-builder/references/card-schema.md
@@ -11060,6 +11086,9 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" <<'AGENT_LAZY
         [--scope <SCOPE.json 或範圍規格>] [--json]                  查題（給出題、觀念頁、診斷用）；--scope 只回範圍內的題目（scope.py）；
                                                                   --pass-band 依通過率分層（easy ≥0.70、mid 0.45～0.70、hard <0.45），
                                                                   都沒有通過率時結束碼 3
+  export <題庫資料夾> --out <資料夾> [query 的篩選] [--focus-file DIAGNOSIS.json] [--limit 40] [--title] [--include-open]
+        [--exclude-records <練習紀錄或資料夾>] [--force]            匯出成練習卷 paper.json（含題目圖），給 mock-exam-builder 的
+                                                                  practice_page.py 做適性練習或自習頁；含官方原題，只能自己用
   traps <題庫資料夾> [--code A,B] [--years 111-115] [--min-low 35] [--min-all 25] [--json]
                                                                   誘答熱點：官方選項分析裡吸走最多人的錯誤選項（出題、批改、觀念頁用）
   lookup --subject 自然 --code Ba-IV-1,po-IV-1                    查課綱代碼的官方敘述（不需要題庫，國中高中都查）
@@ -11776,6 +11805,23 @@ def cmd_curriculum(a) -> int:
     return 0
 
 
+def basic_match(q: dict, a, want: set[str]) -> bool:
+    """query 與 export 共用的篩選：代碼（學習內容或學習表現）、細項、冊別、難度、題型、年份、關鍵字。"""
+    if want and not want & {norm_code(c) for c in (q.get("codes") or []) + (q.get("perf") or [])}:
+        return False
+    if a.subtopic and a.subtopic not in str(q.get("subtopic") or ""):
+        return False
+    if a.book and q.get("book") != a.book:
+        return False
+    if a.difficulty and q.get("difficulty") != a.difficulty:
+        return False
+    if a.type and q.get("type") != a.type:
+        return False
+    if a.year and str(q.get("year")) != str(a.year):
+        return False
+    return not (a.keyword and a.keyword not in json.dumps(q, ensure_ascii=False))
+
+
 def cmd_query(a) -> int:
     """各科查題：依代碼、冊別、難度、題型、年份、關鍵字找題，給出題、觀念頁、診斷用。"""
     rep = Report()
@@ -11807,19 +11853,7 @@ def cmd_query(a) -> int:
     no_rate = rated = 0
     out = []
     for q in items:
-        if want and not want & {norm_code(c) for c in (q.get("codes") or []) + (q.get("perf") or [])}:
-            continue
-        if a.subtopic and a.subtopic not in str(q.get("subtopic") or ""):
-            continue
-        if a.book and q.get("book") != a.book:
-            continue
-        if a.difficulty and q.get("difficulty") != a.difficulty:
-            continue
-        if a.type and q.get("type") != a.type:
-            continue
-        if a.year and str(q.get("year")) != str(a.year):
-            continue
-        if a.keyword and a.keyword not in json.dumps(q, ensure_ascii=False):
+        if not basic_match(q, a, want):
             continue
         if want_kind and (q.get("rate_kind") or "答對率") != want_kind:
             continue
@@ -11858,6 +11892,75 @@ def cmd_query(a) -> int:
             print(f"{q['id']}\t{','.join(q.get('codes') or [])}\t{q.get('difficulty', '')}\t{q.get('topic', '')}"
                   + (f"\t陷阱：{q['trap']}" if q.get("trap") else ""))
         print(f"QUERY matched={len(out)}")
+    return 0
+
+
+def cmd_export(a) -> int:
+    """題庫 → 練習卷（practice_export.py）：代碼 × 難度輪流挑題，交給適性練習。"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import practice_export as px
+    rep = Report()
+    bank = Path(a.bank)
+    items, groups = load_questions(bank, rep), load_groups(bank, rep)
+    meta = load_json(bank / "BANK.json", None) if (bank / "BANK.json").exists() else {}
+    meta = dict(meta or {})
+    meta.setdefault("subject", "數學" if (data_dir(bank) / "curriculum_108.json").exists() else "")
+    meta["stage"] = bank_stage(meta)
+    try:
+        if not items:
+            raise px.ExportError(f"{bank} 沒有題目" + (f"（{rep.errors[0]}）" if rep.errors else ""))
+        if not meta["subject"]:
+            raise px.ExportError("BANK.json 沒有寫 subject")
+        if a.limit < 1 or a.limit > 500:
+            raise px.ExportError("--limit 要在 1～500")
+        if not a.include_mock:
+            items = [q for q in items if is_official(q)]
+        codes = [norm_code(c) for c in (a.code or "").split(",") if c.strip()]
+        subs: dict[str, list[str]] = {}
+        unread: list[str] = []
+        if a.focus_file:
+            asked, (codes, subs) = codes, px.focus_codes(a.focus_file, px.subject_of(meta["subject"]), norm_code)
+            if asked:                                  # 兩個都給：只拿診斷要補、又在 --code 裡的，順序照診斷
+                want, codes = codes, [c for c in codes if c in asked]
+                if not codes:
+                    raise px.ExportError(f"--code（{'、'.join(asked)}）和診斷要補的代碼（{'、'.join(want)}）沒有交集；只要其中一個就只給那個參數")
+        if a.scope:
+            import scope as scope_mod
+            try:
+                items = scope_mod.load_scope(a.scope, bank=bank).filter_questions(items)
+            except scope_mod.ScopeError as e:
+                raise px.ExportError(str(e)) from e
+        items = [q for q in items if basic_match(q, a, set(codes))]
+        if subs:   # 診斷有細項時，那個代碼只拿同細項的題；題庫沒有這個細項就整個代碼都拿
+            def fits(q):
+                mine = [c for c in map(norm_code, q.get("codes") or []) if c in subs]
+                return not mine or any(q.get("subtopic") in subs[c] for c in mine)
+            have = {c for q in items for c in map(norm_code, q.get("codes") or []) if c in subs and q.get("subtopic") in subs[c]}
+            items = [q for q in items if fits(q) or not {norm_code(c) for c in q.get("codes") or []} & have]
+        rub = data_dir(bank) / "rubrics.json"
+        res = px.export(items, groups, bank, meta, Path(a.out), codes=codes, limit=a.limit, norm=norm_code, title=a.title,
+                        include_open=a.include_open, skip=px.done_refs(a.exclude_records or [], unread), force=a.force,
+                        rubrics=load_json(rub) if a.include_open and rub.exists() else {})
+    except px.ExportError as e:
+        print(f"ERROR {e}")
+        return 1
+    for w in rep.errors + rep.warnings:
+        print(f"WARN  {w}")
+    for c, n in res["per_code"].items():
+        print(f"CODE {c}\t" + "　".join(f"{lv} {n[lv]}" for lv in ("易", "中", "難", "沒寫難度") if n[lv]))
+        if len([lv for lv in ("易", "中", "難") if n[lv]]) < 2:
+            print(f"WARN  {c} 只有一種難度：適性練習沒辦法升降，只能換題")
+    for c in [c for c in codes if c not in res["per_code"]]:
+        print(f"WARN  題庫裡沒有 {c} 可以用的題目")
+    if unread:
+        print(f"WARN  讀不懂 {len(unread)} 個紀錄檔（{'、'.join(unread[:8])}），裡面練過的題可能又被挑到")
+    for why, ids in res["notes"].items():
+        print(f"WARN  {why}：{len(ids)} 題（{'、'.join(ids[:12])}{'…' if len(ids) > 12 else ''}），請對題目圖看一眼")
+    for why, n in res["skipped"].most_common():
+        print(f"NOTE 沒收 {n} 題：{why}")
+    print("NOTE 含官方原題（meta.private: true）：只能自己練習，不公開、不進 Git")
+    print(f"OK {res['path']}（{res['files']} 張圖）")
+    print(f"EXPORT items={res['items']} available={res['available']}")
     return 0
 
 
@@ -12329,6 +12432,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--scope", help="SCOPE.json 或範圍規格（scope.py）：只回範圍內的題目")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_query)
+    p = sub.add_parser("export", help="匯出成練習卷 paper.json（給 mock-exam-builder 的適性練習、自習頁）")
+    p.add_argument("bank")
+    p.add_argument("--out", required=True, help="輸出資料夾（放 paper.json 與 fig/）；不可放在題庫裡、不進 Git")
+    p.add_argument("--code", help="學習內容或學習表現代碼，逗號分隔（依優先順序）；和 --focus-file 一起給時取交集")
+    p.add_argument("--focus-file", help="learning-diagnosis 的 DIAGNOSIS.json：只拿要補的代碼")
+    for opt in ("--subtopic", "--book", "--difficulty", "--type", "--year", "--keyword"):
+        p.add_argument(opt)
+    p.add_argument("--scope", help="SCOPE.json 或範圍規格（scope.py）：只拿範圍內的題目")
+    p.add_argument("--limit", type=int, default=40)
+    p.add_argument("--title")
+    p.add_argument("--include-mock", action="store_true")
+    p.add_argument("--include-open", action="store_true", help="也收非選與寫作（要有詳解或評分標準，練習時自己核對）")
+    p.add_argument("--exclude-records", action="append", help="練習紀錄 JSON、另一份練習卷的 paper.json，或放這些檔的資料夾：用過的題不再拿，可重複")
+    p.add_argument("--force", action="store_true", help="蓋掉輸出資料夾裡的 paper.json")
+    p.set_defaults(func=cmd_export)
     p = sub.add_parser("traps", help="誘答熱點：官方選項分析裡吸走最多人的錯誤選項")
     p.add_argument("bank")
     p.add_argument("--code", help="學習內容或學習表現代碼，逗號分隔")
@@ -19143,6 +19261,373 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_OFFICIAL_BASELINE_PY_5791803579
 
+# question-bank-builder/scripts/practice_export.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/practice_export.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/practice_export.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_PRACTICE_EXPORT_PY_B470AD9E84'
+#!/usr/bin/env python3
+"""題庫 → 練習卷（paper.json）。由 `bank.py export` 呼叫；只用標準函式庫。
+
+產出 <資料夾>/paper.json 與 <資料夾>/fig/，格式就是 mock-exam-builder 的 paper.json（不是另一套題目格式）：
+  - 交給 mock-exam-builder/scripts/practice_page.py adaptive（適性練習）或 paper（照順序自習）
+  - 題目、題組材料有圖就用圖（題庫的文字多半是 PDF 擷取，公式會亂）；選項印在圖裡時寫 options_in_figure 與 options_n
+  - 卷裡是官方原題：meta.private 一定是 true，每題 source 是 bank:<題目 id>，只能自己練習，不公開、不進 Git
+欄位對照見 references/bank-schema.md〈匯出成練習卷〉。
+"""
+from __future__ import annotations
+
+import collections
+import json
+import re
+from pathlib import Path
+
+LETTERS = "ABCDEFGHIJ"
+AUTO_TYPES = ("choice", "multi", "fill", "truefalse")
+OPEN_TYPES = ("mixed", "essay", "writing")
+SECTION = {"choice": "選擇題", "multi": "多選題", "fill": "填充題", "truefalse": "是非題", "essay": "非選擇題"}
+SUBJECT = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "國文", "國綜": "國文"}
+GARBLED = ("數學", "自然")          # 這些科的文字版公式會亂，不附
+LEVELS = ("易", "中", "難")
+TRUE_WORDS = {"○", "◯", "〇", "O", "Ｏ", "T", "TRUE", "V", "✓", "✔", "√", "對", "是", "正確"}
+FALSE_WORDS = {"×", "✕", "╳", "✗", "✘", "X", "Ｘ", "F", "FALSE", "錯", "否", "錯誤", "不正確"}
+CUT = "題目圖可能裁掉了最後的選項"
+NO_MARKS = "文字版沒有選項（多半是圖形選項，少數是選項沒切進圖裡）"
+RECORD_FORMAT = "mock-exam-builder/practice-record"
+
+
+class ExportError(Exception):
+    """輸入有問題：印 ERROR、結束碼 1，不寫檔。"""
+
+
+def subject_of(name: str) -> str:
+    return SUBJECT.get(str(name), str(name))
+
+
+def markers(text) -> list[str]:
+    """文字裡的選項記號 (A)(B)…或 (1)(2)…，從第一個開始連續的那一段。"""
+    got = re.findall(r"[（(]\s*([A-J1-9])\s*[)）]", str(text or ""))
+    for seq in (LETTERS, "123456789"):
+        n = 0
+        while n < len(seq) and seq[n] in got:
+            n += 1
+        if n >= 2:
+            return list(seq[:n])
+    return []
+
+
+def split_options(text: str) -> tuple[str, list[str]] | None:
+    """只有文字的題目：把「題幹 (A)… (B)…」拆開；拆不乾淨回傳 None，不硬拆。"""
+    marks = markers(text)
+    if len(marks) < 3:
+        return None
+    parts = re.split(r"[（(]\s*([A-J1-9])\s*[)）]", str(text))
+    labels, bodies = parts[1::2], [re.sub(r"\s+", " ", p).strip() for p in parts[2::2]]
+    if labels != marks or not parts[0].strip() or any(not b for b in bodies) or len(set(bodies)) != len(bodies):
+        return None
+    return parts[0].strip(), bodies
+
+
+def true_false(ans) -> str | None:
+    """是非題答案 → O／X；認不得回傳 None，不猜。"""
+    a = str("" if ans is None else ans).strip().upper()
+    return "O" if a in TRUE_WORDS else "X" if a in FALSE_WORDS else None
+
+
+def to_letters(ans, digits: bool) -> str:
+    s = "".join(ans) if isinstance(ans, list) else str(ans or "")
+    s = re.sub(r"[\s,、]", "", s).upper()
+    return "".join(LETTERS[int(c) - 1] if digits and c.isdigit() and 0 < int(c) <= 10 else c for c in s)
+
+
+def official_count(exam: str, subject: str, kind: str) -> int:
+    """會考、學測每種題型印幾個選項是固定的；其他考卷回傳 0（每份不同）。subject 是題庫自己的科目名稱。"""
+    if exam == "會考":
+        return 4
+    if exam == "學測":
+        return 5 if kind == "multi" or subject == "自然" or subject.startswith("數學") else 4
+    return 0
+
+
+def letter_run(text) -> int:
+    """文字裡看得到幾個連續的選項：「From (A) to (J)」、「(A)到(F)」、(A)(B)(C)…，或行首的 A. B. C.…（至少三個）。"""
+    t = str(text or "")
+    ends = [LETTERS.index(m) + 1 for m in re.findall(r"[（(]A[)）]\s*(?:to|到|至|～|~|–|-)\s*[（(]([B-J])[)）]", t)]
+    runs = []
+    for got, least in ((set(re.findall(r"[（(]\s*([A-J])\s*[)）]", t)), 1), (set(re.findall(r"^\s*([A-J])[.．]\s", t, re.M)), 3)):
+        n = 0
+        while n < len(LETTERS) and LETTERS[n] in got:
+            n += 1
+        runs.append(n if n >= least else 0)
+    return max(ends + runs)
+
+
+def option_count(q: dict, group: dict | None, letters: str, exam: str = "", subject: str = "") -> tuple[int, str]:
+    """選項印在圖裡時有幾個 → (個數, 要人看一眼的話)。
+    會考固定 4；學測用題型的固定值，文字有證據時才往上加（文意選填 10、多選到 (F)）；(1)(2)… 會和 f(1)、f(2) 混在一起，
+    所以數學不看文字。題庫的 options_n 有些是從文字數出來的，大考不採信；其他考卷才用它，再來是文字記號，最後預設 4。"""
+    kind = str(q.get("type"))
+    base = official_count(exam, subject, kind)
+    own, digits = letter_run(q.get("text")), exam == "學測" and subject.startswith("數學")
+    note = ""
+    if base:
+        n = base
+        if exam == "學測" and not digits:
+            seen = own or letter_run((group or {}).get("stimulus_text"))
+            if seen > base:
+                n, note = seen, f"選項數照題目文字的記號改成 {seen} 個（這種題型通常 {base} 個）"
+    else:
+        n = q.get("options_n") if isinstance(q.get("options_n"), int) else 0
+        n = n or len(markers(q.get("text"))) or len(markers((group or {}).get("stimulus_text")))
+        n = n if n >= 3 else 4
+    need = max((LETTERS.find(c) for c in letters), default=0) + 1
+    if need > n:
+        n, note = (10 if need > 6 else need), f"答案有 {LETTERS[need - 1]}，選項數改成 {10 if need > 6 else need} 個"
+    return n, note
+
+
+def cut_options(q: dict, group: dict | None, n: int, exam: str, digits: bool) -> tuple[str, bool]:
+    """大考題目圖有時裁掉最後的選項（文字版也跟著少）→ (看不到的那幾個, 文字版完全沒有選項)。
+    完全沒有的多半是圖形選項，圖上看得到；少數是選項整個在下一頁，兩種程式分不出來，只列題號請人看。"""
+    if exam not in ("會考", "學測"):
+        return "", False
+    if digits:
+        seen = set(re.findall(r"[（(]\s*([1-9])\s*[)）]", str(q.get("text") or "")))
+        own = next((k for k in range(n) if str(k + 1) not in seen), n)
+    else:
+        own = letter_run(q.get("text"))
+    if own == 0:
+        return "", letter_run((group or {}).get("stimulus_text")) == 0
+    return (LETTERS[own:n] if 2 <= own < n else ""), False
+
+
+def done_refs(paths: list[str], unread: list[str] | None = None) -> set[str]:
+    """已經用過的題目 id：練習紀錄（practice_page.py 下載的），或另一份練習卷的 paper.json（出同範圍的第二份時用）。"""
+    refs: set[str] = set()
+    for p in map(Path, paths):
+        if not p.exists():
+            raise ExportError(f"找不到練習紀錄或練習卷 {p}")
+        for f in sorted(p.rglob("*.json")) if p.is_dir() else [p]:
+            try:
+                d = json.loads(f.read_text(encoding="utf-8-sig"))     # 另存過的檔可能有 BOM
+            except (OSError, ValueError):
+                if unread is not None:
+                    unread.append(f.name)
+                continue
+            if not isinstance(d, dict):
+                continue
+            if d.get("format") == RECORD_FORMAT:
+                got = [i.get("ref") for i in d.get("items") or [] if isinstance(i, dict)]
+            else:
+                got = [q.get("source") for s in d.get("sections") or [] if isinstance(s, dict) for q in s.get("questions") or [] if isinstance(q, dict)]
+            refs |= {str(r)[5:] for r in got if str(r or "").startswith("bank:")}
+    return refs
+
+
+def focus_codes(path: str, subject: str, norm) -> tuple[list[str], dict[str, list[str]]]:
+    """DIAGNOSIS.json → (要補的代碼，依優先順序；每個代碼的細項)。"""
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        np_ = ((d.get("subjects") or {}).get(subject) or {}).get("next_paper") or {}
+        if not np_ and (d.get("next_paper") or {}).get("subject") == subject:
+            np_ = d["next_paper"]
+        codes = [norm(c) for c in (np_.get("focus_codes") or []) + (np_.get("focus_perf") or [])]
+        subs = {norm(k): list(v) for k, v in (np_.get("subtopics") or {}).items()}
+    except (OSError, ValueError, AttributeError) as exc:
+        raise ExportError(f"讀不到診斷檔 {path}：{exc}") from exc
+    if not codes:
+        raise ExportError(f"診斷檔裡沒有{subject}要補的代碼（next_paper.focus_codes 是空的）")
+    return codes, subs
+
+
+def pick(items: list[dict], codes: list[str], limit: int, norm, late: set[str] = frozenset()) -> list[dict]:
+    """每個代碼、每一級難度輪流拿，新年份先；超過 limit 就停，讓每個代碼都有不同難度可以升降。late 的題（圖可能不完整）排最後。"""
+    buckets: dict[str, dict[str, list[dict]]] = collections.OrderedDict((c, {}) for c in codes)
+    for q in sorted(items, key=lambda q: (str(q.get("id")) in late, -(q.get("year") or 0), str(q.get("id")))):
+        mine = [norm(c) for c in (q.get("codes") or []) + (q.get("perf") or [])]
+        home = next((c for c in codes if c in mine), None) or (norm((q.get("codes") or q.get("perf") or ["未標代碼"])[0]))
+        buckets.setdefault(home, {}).setdefault(q.get("difficulty") if q.get("difficulty") in LEVELS else "中", []).append(q)
+    out: list[dict] = []
+    while len(out) < limit and any(any(b.values()) for b in buckets.values()):
+        for b in buckets.values():
+            for lv in LEVELS:
+                if b.get(lv) and len(out) < limit:
+                    out.append(b[lv].pop(0))
+    return out
+
+
+def convert(q: dict, group: dict | None, bank: Path, subject: str, digits: bool, rubrics: dict, files: dict[str, Path],
+            exam: str = "", bank_subject: str = "", notes: dict[str, list[str]] | None = None) -> dict | str:
+    """一題 → paper.json 的題目；收不了就回傳原因（字串）。notes 收要人看一眼的題目。"""
+    notes = notes if notes is not None else {}
+    kind = q.get("type")
+    qid = str(q.get("id"))
+    out = {"num": 0, "stem": "", "codes": q.get("codes") or [], "difficulty": q.get("difficulty"), "source": f"bank:{qid}"}
+    for k in ("perf", "subtopic", "content_none", "topic", "strand", "context"):
+        if q.get(k):
+            out[k] = q[k]
+    if q.get("num") is not None:
+        out["orig_num"] = q["num"]      # 原卷題號：手上有紙本、用答題卡作答時靠它對回代碼
+    if q.get("stimulus"):
+        out["stimulus_type"] = q["stimulus"]
+    img = bank / str(q.get("img") or "")
+    has_img = bool(q.get("img")) and img.is_file()
+    if has_img:
+        name = "fig/" + re.sub(r"[^\w.\-]", "_", f"{qid}{img.suffix.lower()}")
+        files[name] = img
+        out["figure"] = {"path": name, "alt": f"題目圖（{qid}），選項也在圖裡"}
+        if q.get("text") and subject not in GARBLED:
+            out["alt_text"] = q["text"]
+    elif not q.get("text") and not q.get("stem"):
+        return "沒有題目圖也沒有文字"
+    else:
+        out["stem"] = str(q.get("stem") or q["text"]).strip()
+    if kind in ("choice", "multi"):
+        letters = to_letters(q.get("answer"), digits)
+        if not letters or any(c not in LETTERS for c in letters) or (kind == "choice" and len(letters) != 1):
+            return f"答案「{q.get('answer')}」看不懂"
+        if q.get("options"):
+            opts = q["options"]
+            out["options"] = [opts[k] for k in sorted(opts)] if isinstance(opts, dict) else list(opts)
+        elif has_img:
+            n, why = option_count(q, group, letters, exam, bank_subject)
+            out.update(options_in_figure=True, options_n=n)
+            if why:
+                notes.setdefault(why, []).append(qid)
+            cut, none = cut_options(q, group, n, exam, digits)
+            if none:
+                notes.setdefault(NO_MARKS, []).append(qid)
+            if cut:
+                out["figure"]["caption"] = f"圖裡可能看不到選項 {'、'.join(f'({c})' for c in cut)}（題庫切圖時裁掉了）：看不到就對原卷 {qid}"
+                notes.setdefault(CUT, []).append(qid)
+        else:
+            cut = split_options(out["stem"])
+            if not cut:
+                return "沒有題目圖，文字也拆不出選項"
+            out["stem"], out["options"] = cut
+        n = len(out.get("options") or []) or out["options_n"]
+        if any(LETTERS.index(c) >= n for c in letters):
+            return f"答案「{q.get('answer')}」超出 {n} 個選項"
+        out["answer"] = letters if kind == "choice" else sorted(letters)
+    elif kind == "fill":
+        a = q.get("answer")
+        cells = list(a.values()) if isinstance(a, dict) else a if isinstance(a, list) else [a]
+        cells = ["" if v is None or isinstance(v, (bool, list, dict)) else str(v).strip() for v in cells]
+        if not any(cells):
+            return "填充題沒有答案"
+        if not all(cells):
+            return "填充題有一格沒有答案"          # 少一格會讓後面每一格都對錯
+        out["answer"] = cells
+        out["blanks"] = len(out["answer"])
+    elif kind == "truefalse":
+        tf = true_false(q.get("answer"))
+        if tf is None:
+            return f"是非題答案「{q.get('answer')}」看不懂"
+        out["answer"] = tf
+    else:
+        guide = (rubrics.get(str(q.get("rubric") or qid)) or rubrics.get(qid) or {}) if isinstance(rubrics, dict) else {}
+        text = str(guide.get("guide_text") or "").strip() if isinstance(guide, dict) else ""
+        if not text and not q.get("solution"):
+            return "非選題沒有詳解也沒有評分標準，沒辦法自己核對"
+        if text:
+            out["rubric"] = [re.sub(r"[ \t]{2,}", " ", text)[:4000]]
+        if q.get("answer") not in (None, "", "見規準") and isinstance(q.get("answer"), str):
+            out["answer"] = q["answer"]
+    sol = [str(q["solution"])] if q.get("solution") else []
+    if q.get("trap"):
+        sol.append(f"常見陷阱：{q['trap']}")
+    if not q.get("solution") and q.get("topic"):
+        sol.append(f"（題庫沒有這題的詳解）這題考的是：{q['topic']}")
+    rate = q.get("pass_rate")
+    if isinstance(rate, (int, float)) and 0 <= rate <= 1:
+        sol.append(f"全國{q.get('rate_kind') or '答對率'} {rate:.0%}。")
+    if sol:
+        out["solution"] = "\n".join(sol)
+    return out
+
+
+def export(items: list[dict], groups: dict[str, dict], bank: Path, meta: dict, out: Path, *, codes: list[str], limit: int, norm,
+           title: str | None = None, include_open: bool = False, skip: set[str] | None = None, force: bool = False, rubrics: dict | None = None) -> dict:
+    """篩好的題目 → 練習卷資料夾。回傳 {"path","items","skipped","per_code"}。"""
+    bank, out = Path(bank), Path(out)
+    target = out / "paper.json"
+    if target.exists() and not force:
+        raise ExportError(f"{target} 已經存在；換一個資料夾，或加 --force")
+    if out.resolve() == bank.resolve() or bank.resolve() in out.resolve().parents:
+        raise ExportError("輸出資料夾不可以放在題庫裡面")
+    subject = subject_of(meta.get("subject") or "")
+    digits = str(meta.get("exam")) == "學測" and str(meta.get("subject") or "").startswith("數學")
+    skipped: collections.Counter = collections.Counter()
+    ready, files = [], {}
+    kinds = AUTO_TYPES + (OPEN_TYPES if include_open else ())
+    notes: dict[str, list[str]] = {}
+    exam, bank_subject = str(meta.get("exam") or ""), str(meta.get("subject") or "")
+    for q in items:
+        if skip and str(q.get("id")) in skip:
+            skipped["已經練過或用過"] += 1
+        elif q.get("type") not in kinds:
+            skipped["聽力題沒有音檔" if q.get("type") == "listening" else "非選題（要收加 --include-open）"] += 1
+        else:
+            g = groups.get(q.get("group"))
+            mine: dict[str, Path] = {}
+            row = convert(q, g, bank, subject, digits, rubrics or {}, mine, exam, bank_subject, notes)
+            if isinstance(row, str):
+                skipped[row] += 1
+            elif q.get("group") and not g:
+                skipped["題組材料不在題庫裡"] += 1
+            else:
+                ready.append((q, row, g, mine))
+    by_id = {str(q["id"]): (q, row, g, mine) for q, row, g, mine in ready}
+    chosen = [by_id[str(q["id"])] for q in pick([r[0] for r in ready], codes, limit, norm, set(notes.get(CUT, [])))]
+    if not chosen:
+        why = "、".join(f"{k} {n} 題" for k, n in skipped.most_common()) or "條件篩不到題目"
+        raise ExportError(f"沒有可以匯出的題目（{why}）")
+    order = {t: i for i, t in enumerate(("choice", "multi", "truefalse", "fill", "essay"))}
+    kind = lambda q: q["type"] if q["type"] in AUTO_TYPES else "essay"  # noqa: E731
+    chosen.sort(key=lambda r: (order[kind(r[0])], -(r[0].get("year") or 0), str(r[0].get("group") or ""), str(r[0]["id"])))
+    sections: dict[str, dict] = collections.OrderedDict()
+    used: dict[str, dict] = collections.OrderedDict()
+    for n, (q, row, g, mine) in enumerate(chosen, 1):
+        row["num"] = n
+        k = kind(q)
+        if k == "essay" and q["type"] == "writing":
+            row["item_type"] = "writing"
+        sec = sections.setdefault(k, {"title": SECTION[k], "type": k, "questions": []})
+        files.update(mine)
+        if g:
+            gid = f"{g['id']}-{k}"          # 同一組拆到不同題型時各有一份材料，題號才連得起來
+            if gid not in used:
+                used[gid] = {"id": gid, "nums": [], "source": f"bank:{g['id']}"}
+                gimg = bank / str(g.get("stimulus_img") or "")
+                if g.get("stimulus_img") and gimg.is_file():
+                    name = "fig/" + re.sub(r"[^\w.\-]", "_", f"g-{g['id']}{gimg.suffix.lower()}")
+                    files[name] = gimg
+                    used[gid]["stimulus_img"] = name
+                    if g.get("stimulus_text") and subject not in GARBLED:
+                        used[gid]["alt_text"] = g["stimulus_text"]
+                else:
+                    used[gid]["stimulus_text"] = g.get("stimulus_text") or ""
+                if g.get("stimulus"):
+                    used[gid]["stimulus_type"] = g["stimulus"]
+            used[gid]["nums"].append(n)
+            row["group"] = gid
+        sec["questions"].append(row)
+    form = f"gsat-{meta['subject']}" if digits else f"bank:{bank.name}"
+    paper = {"meta": {"subject": subject, "exam": "練習", "stage": meta.get("stage") or "國中",
+                      "title": title or f"{exam}{subject}練習（{len(chosen)} 題）", "books": [], "form": form, "private": True,
+                      "bank_name": bank.name, "note": "題庫匯出的官方或學校原題：只供自己練習，不公開、不進 Git"},
+             "groups": list(used.values()), "sections": list(sections.values())}
+    (out / "fig").mkdir(parents=True, exist_ok=True)
+    for name, src in files.items():
+        (out / name).write_bytes(src.read_bytes())
+    target.write_text(json.dumps(paper, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    per: dict[str, collections.Counter] = collections.OrderedDict()
+    for q, row, _, _ in chosen:
+        mine = [norm(c) for c in (row.get("codes") or row.get("perf") or ["未標代碼"])]
+        home = next((c for c in codes if c in mine), mine[0])
+        per.setdefault(home, collections.Counter())[row.get("difficulty") or "沒寫難度"] += 1
+    took = {str(r[0]["id"]) for r in chosen}
+    return {"path": target, "items": len(chosen), "notes": {k: [i for i in v if i in took] for k, v in notes.items() if took & set(v)}, "skipped": skipped, "per_code": per, "files": len(files), "available": len(ready)}
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_PRACTICE_EXPORT_PY_B470AD9E84
+
 # question-bank-builder/scripts/scope.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/scope.py")"
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/scope.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_SCOPE_PY_276A175475'
@@ -23991,6 +24476,247 @@ class GsatBankTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_OFFICIAL_BASELINE_PY_880B2673FF
+
+# question-bank-builder/scripts/tests/test_practice_export.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_practice_export.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_practice_export.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_PRACTICE_EXPORT_PY_B92B873B4A'
+"""bank.py export 的測試：題庫 → 練習卷（paper.json）。用自編的假題庫。
+
+執行：python3 -m unittest discover -s scripts/tests -p 'test_practice_export.py'（在技能資料夾）
+"""
+import contextlib
+import hashlib
+import io
+import json
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HERE))
+import bank  # noqa: E402
+import practice_export as px  # noqa: E402
+
+PAGE = HERE.parents[1] / "mock-exam-builder" / "scripts"
+
+
+def png(w=40, h=20):
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))  # noqa: E731
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress((b"\0" + b"\xff" * w) * h)) + chunk(b"IEND", b""))
+
+
+def run(*argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = bank.main([str(a) for a in argv])
+    return code, buf.getvalue()
+
+
+def q(qid, code, diff, typ="choice", ans="B", **extra):
+    y, n = qid.split("-")
+    return {"id": qid, "year": int(y), "num": int(n), "type": typ, "answer": ans, "codes": [code], "book": "B1", "difficulty": diff,
+            "text": f"題目 {qid} 的敘述？\n(A) 甲{qid}\n(B) 乙{qid}\n(C) 丙{qid}\n(D) 丁{qid}", **extra}
+
+
+class ExportTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.bank = self.make("cap-science", {"subject": "自然", "exam": "會考", "stage": "國中"})
+        img = self.bank / "01_題目圖片" / "115"
+        img.mkdir(parents=True)
+        (img / "115_Q01.png").write_bytes(png())
+        (img / "115_G1.png").write_bytes(png(60))
+        self.write(self.bank, "questions_115.json", [
+            q("115-01", "Ba-IV-1", "易", img="01_題目圖片/115/115_Q01.png", topic="能量", pass_rate=0.82),
+            q("115-02", "Ba-IV-1", "中"), q("115-03", "Ba-IV-1", "難", group="115-G1"), q("115-04", "Bb-IV-2", "中", group="115-G1"),
+            q("115-05", "Bb-IV-2", "難", typ="essay", ans="見規準", rubric="r5"), q("115-06", "Bb-IV-2", "中", typ="listening"),
+            {**q("115-07", "Bb-IV-2", "易"), "text": "只有題幹，選項在圖裡"}])
+        self.write(self.bank, "questions_114.json", [q("114-01", "Ba-IV-1", "易", subtopic="形式"), q("114-02", "Cc-IV-3", "中"),
+                                                    {**q("114-03", "Ba-IV-1", "中"), "source": "某模擬卷"}])
+        self.write(self.bank, "groups_115.json", [{"id": "115-G1", "nums": [3, 4], "stimulus": "表格", "stimulus_img": "01_題目圖片/115/115_G1.png",
+                                                  "stimulus_text": "材料"}])
+        self.write(self.bank, "rubrics.json", {"r5": {"scale": "0-3", "guide_text": "3 分：完整說明"}})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def make(self, name, meta):
+        b = self.root / name
+        (b / "data").mkdir(parents=True)
+        (b / "BANK.json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
+        return b
+
+    def write(self, b, name, data):
+        (b / "data" / name).write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+
+    def out(self, *argv, name="out", ok=True, src=None):
+        code, text = run("export", src or self.bank, "--out", self.root / name, *argv)
+        self.assertEqual(code, 0 if ok else 1, text)
+        return (json.loads((self.root / name / "paper.json").read_text("utf-8")) if ok else None), text
+
+    def ids(self, paper):
+        return [x["source"][5:] for s in paper["sections"] for x in s["questions"]]
+
+    def test_paper_shape_and_private(self):
+        before = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.bank.rglob("*") if p.is_file()}
+        paper, text = self.out()
+        self.assertTrue(paper["meta"]["private"])
+        self.assertEqual(sorted(self.ids(paper)), ["114-01", "114-02", "115-01", "115-02", "115-03", "115-04"])
+        rows = {x["source"][5:]: x for s in paper["sections"] for x in s["questions"]}
+        self.assertEqual((rows["115-01"]["options_in_figure"], rows["115-01"]["options_n"]), (True, 4))
+        self.assertTrue((self.root / "out" / rows["115-01"]["figure"]["path"]).is_file())
+        self.assertEqual(rows["115-02"]["options"], ["甲115-02", "乙115-02", "丙115-02", "丁115-02"])
+        self.assertEqual(rows["115-02"]["stem"], "題目 115-02 的敘述？")
+        self.assertIn("82%", rows["115-01"]["solution"])
+        self.assertEqual([x["num"] for s in paper["sections"] for x in s["questions"]], list(range(1, 7)))
+        g = paper["groups"][0]
+        self.assertEqual(sorted(g["nums"]), sorted(rows[i]["num"] for i in ("115-03", "115-04")))
+        self.assertTrue((self.root / "out" / g["stimulus_img"]).is_file())
+        for why in ("聽力題", "非選題", "拆不出選項"):
+            self.assertIn(why, text)
+        self.assertEqual(before, {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.bank.rglob("*") if p.is_file()})
+
+    def test_filters_limit_and_mock(self):
+        self.assertEqual(self.ids(self.out("--code", "Cc-IV-3")[0]), ["114-02"])
+        paper, _ = self.out("--code", "Ba-IV-1", "--limit", "3", name="b")
+        self.assertEqual({x["difficulty"] for s in paper["sections"] for x in s["questions"]}, {"易", "中", "難"})   # 先湊齊難度
+        self.assertIn("114-03", self.ids(self.out("--include-mock", name="c")[0]))
+        paper, _ = self.out("--include-open", name="d")
+        essay = next(x for s in paper["sections"] if s["type"] == "essay" for x in s["questions"])
+        self.assertEqual(essay["rubric"], ["3 分：完整說明"])
+        self.assertIn("沒有可以匯出", self.out("--code", "Zz-IV-9", name="e", ok=False)[1])
+        self.assertFalse((self.root / "e").exists())
+
+    def test_focus_file_and_subtopic(self):
+        f = self.root / "DIAGNOSIS.json"
+        f.write_text(json.dumps({"subjects": {"自然": {"next_paper": {"focus_codes": ["Ba-IV-1", "Dd-IV-1"], "subtopics": {"Ba-IV-1": ["形式"]}}}}},
+                                ensure_ascii=False), "utf-8")
+        paper, text = self.out("--focus-file", f)
+        self.assertEqual(self.ids(paper), ["114-01"])
+        self.assertIn("題庫裡沒有 Dd-IV-1", text)
+        f.write_text(json.dumps({"subjects": {"自然": {"next_paper": {"focus_codes": ["Ba-IV-1"], "subtopics": {"Ba-IV-1": ["沒這個細項"]}}}}},
+                                ensure_ascii=False), "utf-8")
+        self.assertEqual(len(self.ids(self.out("--focus-file", f, name="b")[0])), 4)
+        f.write_text("{}", "utf-8")
+        self.assertIn("沒有自然要補的代碼", self.out("--focus-file", f, name="c", ok=False)[1])
+        f.write_text(json.dumps({"subjects": {"自然": {"next_paper": {"focus_codes": ["Ba-IV-1", "Cc-IV-3"]}}}}, ensure_ascii=False), "utf-8-sig")
+        self.assertEqual(self.ids(self.out("--focus-file", f, "--code", "Bb-IV-2,Cc-IV-3", name="d")[0]), ["114-02"])     # 兩個都給就取交集
+        self.assertIn("沒有交集", self.out("--focus-file", f, "--code", "Bb-IV-2", name="e", ok=False)[1])
+
+    def test_already_practised_items_are_skipped(self):
+        rec = self.root / "rec"
+        rec.mkdir()
+        (rec / "a.json").write_text(json.dumps({"format": px.RECORD_FORMAT, "items": [{"ref": "bank:115-02"}, {"ref": None}]}), "utf-8")
+        (rec / "b.json").write_text("{壞掉", "utf-8")
+        paper, text = self.out("--exclude-records", rec)
+        self.assertNotIn("115-02", self.ids(paper))
+        self.assertIn("已經練過", text)
+        self.assertRegex(text, r"WARN  讀不懂 1 個紀錄檔（b\.json）")
+        (rec / "b.json").write_text(json.dumps({"format": px.RECORD_FORMAT, "items": [{"ref": "bank:114-02"}, {"ref": "q:" + "0" * 24}]}), "utf-8-sig")   # 另存過、有 BOM
+        paper, text = self.out("--exclude-records", rec, name="bom")
+        self.assertFalse({"115-02", "114-02"} & set(self.ids(paper)))
+        self.assertNotIn("讀不懂", text)
+        first, _ = self.out("--limit", "3", name="form-a")
+        second, _ = self.out("--limit", "3", "--exclude-records", self.root / "form-a" / "paper.json", name="form-b")   # 不重複的第二份
+        self.assertEqual((len(self.ids(second)), set(self.ids(first)) & set(self.ids(second))), (3, set()))
+        self.assertIn("找不到練習紀錄或練習卷", self.out("--exclude-records", self.root / "none", name="b", ok=False)[1])
+
+    def test_no_overwrite_and_not_inside_the_bank(self):
+        self.out()
+        self.assertIn("已經存在", self.out(ok=False)[1])
+        self.out("--force")
+        code, text = run("export", self.bank, "--out", self.bank / "x")
+        self.assertEqual((code, "不可以放在題庫裡面" in text, (self.bank / "x").exists()), (1, True, False))
+
+    def test_gsat_math_digits_and_fill(self):
+        b = self.make("gsat-數學A", {"subject": "數學A", "exam": "學測", "stage": "高中"})
+        self.write(b, "questions_115.json", [
+            {"id": "115-01", "year": 115, "num": 1, "type": "choice", "answer": "3", "codes": ["N-10-1"], "difficulty": "中",
+             "text": "求值\n(1) 1\n(2) 2\n(3) 3\n(4) 4\n(5) 5"},
+            {"id": "115-07", "year": 115, "num": 7, "type": "multi", "answer": "15", "codes": ["N-10-1"], "difficulty": "難", "options_n": 5,
+             "text": "選出正確的\n(1) a\n(2) b\n(3) c\n(4) d\n(5) e"},
+            {"id": "115-13", "year": 115, "num": 13, "type": "fill", "answer": {"13-1": "5", "13-2": "-"}, "codes": ["N-10-1"], "difficulty": "易", "text": "填"}])
+        paper, _ = self.out(src=b)
+        rows = [x for s in paper["sections"] for x in s["questions"]]
+        self.assertEqual([x["answer"] for x in rows], ["C", ["A", "E"], ["5", "-"]])
+        self.assertEqual((paper["meta"]["subject"], paper["meta"]["form"]), ("數學", "gsat-數學A"))
+
+    def test_option_helpers(self):
+        self.assertIsNone(px.split_options("題幹 (A) 甲 (C) 丙"))
+        self.assertIsNone(px.split_options("題幹 (A) 甲 (B) 甲 (C) 丙"))
+        self.assertEqual(px.split_options("題幹（A）甲（B）乙（C）丙"), ("題幹", ["甲", "乙", "丙"]))
+
+    def test_option_count_is_fixed_for_official_exams(self):
+        """2026-12-28 對過真題庫原圖的 21 題：文字版少讀、多讀記號時，選項數不能跟著錯。"""
+        run_ = lambda *c: " ".join(f"({x})x" for x in c)  # noqa: E731
+        n = lambda text, exam, subject, kind="choice", ans="A", group="", **k: px.option_count({"text": text, "type": kind, **k}, {"stimulus_text": group}, ans, exam, subject)[0]  # noqa: E731
+        self.assertEqual(n(run_(*"ABC"), "會考", "社會"), 4)                              # (D) 被裁掉
+        self.assertEqual(n(run_(*"ABCDEFGH"), "會考", "自然"), 4)                          # 圖上的 (E)～(H) 不是選項
+        self.assertEqual(n(run_(*"861234567"), "學測", "數學A"), 5)                        # f(8)、f(6) 不是選項
+        self.assertEqual(n(run_(*"ABCDEF"), "學測", "自然", "multi", "AE"), 6)             # 真的有 (F)
+        self.assertEqual(n(run_(*"ABCGCDE"), "學測", "自然", "multi", "AB", options_n=6), 5)   # 鳥糞嘌呤（G）不是選項
+        self.assertEqual(n("From (A) to (J), which ONES show", "學測", "英文", "multi", "CDGI", options_n=2), 10)
+        self.assertEqual(n("請從下列(A)到(F)中", "學測", "英文", "multi", "CD"), 6)
+        self.assertEqual(n("(1) lamp (2) sunglasses", "學測", "英文", "multi", "ADE", "\n".join(f"{c}. Shop {c}" for c in "ABCDEF"), options_n=3), 6)
+        self.assertEqual(n("", "學測", "英文", "choice", "H", run_(*"ABCDEFGHIJ")), 10)     # 文意選填：選項在材料裡
+        self.assertEqual(n("", "學測", "英文", "choice", "E", run_(*"ABCDE")), 5)          # 篇章結構
+        self.assertEqual(n("", "學測", "國文", "multi", "AE"), 5)
+        self.assertEqual(n(run_(*"ABC"), "段考", "數學"), 3)                              # 段考、國小三選一是正常的
+        self.assertEqual(n("(1) 說明 (A) a (B) b (C) c (D) d", "段考", "數學"), 4)
+        count, note = px.option_count({"text": "", "type": "choice"}, None, "H", "段考", "英語")
+        self.assertEqual((count, "答案有 H" in note), (10, True))
+
+    def test_cut_off_picture_is_flagged_and_used_last(self):
+        self.write(self.bank, "questions_113.json", [
+            {**q("115-01", "Ee-IV-1", "易"), "id": f"113-{n:02d}", "year": 113, "num": n, "img": "01_題目圖片/115/115_Q01.png",
+             "text": "題目 (A) 甲 (B) 乙 (C) 丙" + (" (D) 丁" if n > 1 else "")} for n in (1, 2)])
+        paper, text = self.out("--code", "Ee-IV-1", "--limit", "1")
+        self.assertEqual(self.ids(paper), ["113-02"])
+        paper, text = self.out("--code", "Ee-IV-1", name="b")
+        self.assertIn("題目圖可能裁掉了最後的選項：1 題（113-01）", text)
+        row = next(x for x in paper["sections"][0]["questions"] if x["source"].endswith("113-01"))
+        self.assertEqual((row["options_n"], "(D)" in row["figure"]["caption"]), (4, True))
+
+    def test_missing_markers_are_told_apart(self):
+        cut = lambda text, exam="會考", n=4, digits=False, group=None: px.cut_options({"text": text}, group, n, exam, digits)  # noqa: E731
+        self.assertEqual(cut("(A) 甲 (B) 乙"), ("CD", False))
+        self.assertEqual(cut("(A) 甲 (B) 乙 (C) 丙 (D) 丁"), ("", False))
+        self.assertEqual(cut("下列圖形何者正確？"), ("", True))
+        self.assertEqual(cut("", "學測", 10, group={"stimulus_text": " ".join(f"({c})" for c in "ABCDEFGHIJ")}), ("", False))
+        self.assertEqual(cut("f(8) (1) a (2) b (3) c", "學測", 5, True), ("DE", False))
+        self.assertEqual(cut("(A) 甲 (B) 乙 (C) 丙", "段考"), ("", False))
+
+    def test_answers_are_never_guessed(self):
+        for good, ans in (("O", ("○", "◯", "Ｏ", "T", "對", "是", "正確", "✓", True)), ("X", ("×", "X", "Ｘ", "F", "錯", "否", "不正確", False))):
+            self.assertEqual({px.true_false(a) for a in ans}, {good})
+        self.assertEqual({px.true_false(a) for a in (None, "", "N", "都可以", ["○"])}, {None})
+        row = lambda ans, typ: px.convert({**q("115-01", "Ba-IV-1", "易"), "type": typ, "answer": ans, "text": "題"}, None, self.bank, "自然", False, {}, {})  # noqa: E731
+        self.assertEqual(row([3, 0, 5], "fill")["answer"], ["3", "0", "5"])
+        self.assertEqual(row(0, "fill")["answer"], ["0"])
+        self.assertIn("有一格沒有答案", row(["甲", ""], "fill"))
+        self.assertIn("沒有答案", row(None, "fill"))
+        self.assertIn("看不懂", row(None, "truefalse"))
+
+    @unittest.skipUnless((PAGE / "practice_page.py").exists(), "沒有 mock-exam-builder")
+    def test_export_feeds_the_practice_page(self):
+        self.out()
+        sys.path.insert(0, str(PAGE))
+        import practice_page as pp
+        r = pp.make("adaptive", self.root / "out" / "paper.json", self.root / "page", style=None)
+        text = r["path"].read_text("utf-8")
+        self.assertEqual(r["items"], 6)
+        self.assertIn("含官方原題", text)
+        self.assertEqual(pp.check_page(text, r["path"].name), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_PRACTICE_EXPORT_PY_B92B873B4A
 
 # question-bank-builder/scripts/tests/test_scope.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_scope.py")"

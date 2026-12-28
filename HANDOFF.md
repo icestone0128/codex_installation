@@ -4,7 +4,7 @@
 
 快照（2026-12-27 晚上更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
-- **上游核對**：12-21 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`、12-27 vendor／extra 都做完並推送，沒有未收完的項目。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
+- **上游核對**：12-28 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`、12-27 vendor／extra 都做完並推送；12-28 留一項下輪接著做（clasp，見 Next action）。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
 - **影片**：`code-animation-video` 0.12.1（合成音效 49 種，`sfx_synth.py list`）、`video-processing-automation` 1.3.7、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。`muse-video` 0.2.0（LazyPack Item 69）與 `google-flow-video` 0.3.1 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
 - **換模型**：`cross-device-sync/scripts/switch-agent-model.py`（12-23 新增），三個 Agent 通用，見 Next action。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 69 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 103 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
@@ -13,6 +13,7 @@
 - **收工流程**：`shutdown-sync` 有第 10a 步清理與第 10b 步接手其他 Agent 已完成的工作（12-13 起）。
 - **安全防線**：Claude 與 Codex 的第二層危險指令 hook 都管清空檔案、`git clean` 與改寫歷史，兩台都已信任（`GUARDRAILS_RESULT=ok`）；AntiGravity 用共用 hook `arry-guardrails`；deid 讀檔 hook 三個 Agent 都已註冊（含 Claude、AntiGravity 的 MCP）；機密掃描 `commit_secret_scan.py` 是共用 commit hook。
 - **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本；12-20 Air 10:11 跑 `git status` 留下的舊 index 晚兩個多小時才同步到 Mac mini，蓋掉 10:22 的修正，12:47 再用 `git read-tree HEAD` 重建）。
+- **出卷與練習（12-28）**：`mock-exam-builder` 0.12.0 有逐題診斷、多人盲解、A／B 卷比較、教師複核頁，還有離線自習頁、答題卡與適性練習；練習紀錄接 `learning-diagnosis` 0.4.0，會影響下一份補強卷。題本修掉多種印錯（矩陣印成行列式、`3/4²`、配合題左欄、是非題括號），舊卷重排會看到的變化在該技能 `references/upgrade-notes.md`。
 - **技能現況重點**：deid 0.8.10（12-27：0.8.9 起圖片與掃描 PDF 的外文姓名、長截圖、寬截圖、寫法特別的號碼都會塗；0.8.10 起名單與表格〔Word、PowerPoint、圖片、掃描 PDF、文字〕看「姓名」欄的位置，卡號後面接到期日也抓得到，成績表不再當成卡號。用更早的版本處理過名單、圖片，或一次丟好幾個檔的，要再看一遍）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.9；media-asset-kit 0.37.1 有三個素材庫（音效庫 3,553 個，含 uisfx 的 936 個介面音效），清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`；同一台電腦可以平行收素材，兩台不要同時收；video-tool-evaluation 0.4.5 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
 - **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2。12-27 晚上起旁白與克隆都把 Fish Audio 接在 Breeze Blue 前（voice-reply 0.8.1，預設免費模型 `s3-pro-free`；Arry 的 Fish 私人克隆已建，23:20 試聽確認採用；要關掉這一站在 `engines.json` 把 `fish` 設成 `{"enabled": false}`）；Air 12-27 也選好旁白聲音（女詩涵 Shihan、男承翰 Chenghan），兩句都實際合成過。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起會被微軟端隨機斷線，voice-reply 0.7.9 改成換寫法重試後大多會成功（12-27）。唱詞歌走 Kie.ai 的 Suno API（Mac mini 有金鑰，每次 12 點；12-27 Arry 儲值後餘 1,068 點、不會過期，先留著，要做歌或影片時先報點數、同意才送），路由在 `media-asset-kit` 的 `references/song-vocals.md`〈選哪一條〉。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
 - **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕）；12-27 深夜重裝 doc-to-md 1.10.6 與 deid 0.8.10，音效庫 3,553 個同步完（`sfxlib verify` 0 個問題）。
@@ -24,6 +25,16 @@
 
 ## Next action
 
+- **12-28 週一 mathruffian 要 Arry 本人的**：clasp 內建的登入用戶端 **2027-03-01 停用**，之前要換成自己的 OAuth 用戶端（每台有用 clasp 的電腦各登入一次；步驟在 `clasp-setup/references/own-oauth-client.md`）。說一聲「換 clasp 登入」就由 Agent 帶著做，建立用戶端與登入要你自己按。
+- **12-28 mathruffian 下輪接著做**：clasp 部署前確認「線上內容就是本機這份」。這輪用本機紀錄比對，三次複驗都有漏洞，已退回；下輪改成用 `clone-script` 抓線上內容逐檔比。程式與說明在 `100_Todo/archive/上游深度核對/20261228-mathruffian/clasp-推送紀錄機制-下輪接著做/`。
+- **12-28 mathruffian 已自動決定**（要改請說，下一輪不重問；各報告〈已自動決定〉有完整清單）：
+  - 出卷：新檢查預設只提醒；補強卷依弱點出題，分科比例只提醒（另一個選項：照官方比例，排不進去的弱點略過）；兩位以上盲解是選用（另一個選項：會考、學測必做）。
+  - 自習頁：填充寫法完全相同才自動算對，其他自己核對（另一個選項：程式判等值）；同一天同一題只算第一次；超過 3 小時沒碰就不算用時；不做班級分析與本機教師服務（另一個選項：照上游做）。
+  - 簡報檢查：訊息裡 7 位以上的數字與密碼一律遮掉，正常的長數字也看不到值（另一個選項：只遮認得出的電話與卡號）；數字和規格不同只提醒（另一個選項：擋，會誤擋圖片裡的算式）。
+  - 圖像簡報：整頁換字卻沒重畫才擋，部分不同只提醒；寬度不到 640 像素擋、1280 以下提醒。
+  - 資訊圖：成品和來源 SVG 對不上就擋，別的工具匯出時加 `--other-exporter`（另一個選項：一律只提醒）；整台電腦同時最多開 2 個 Chrome。
+  - Flow／Muse：交片前一定要過 `film_check.py` 並由你簽核；停格、忽亮忽暗只提醒（另一個選項：擋）。
+  - 臺語教材（LazyPack 35）：整句用意傳、不用單詞接音；停用會送公開服務的自動生圖；拿掉亂數的發音評分；上游內建課綱條文不採用。
 - **12-27 週日已自動決定**（要改請說，下一輪不重問）：
   - voice-reply：Edge 出聲前斷線時，同一句多加一個空白再送（存檔最多四次；直接播放時串流和改寫整檔各四次），字、聲音、引擎順序都不變（另一個選項：男聲改用別的聲音，或原樣重送）。
   - 疊層檢查：不透明的卡片或圖片蓋住臉（CLI 要到 20% 才報）連續兩格就擋，和字壓臉同一個標準（另一個選項：只提醒）。
@@ -148,4 +159,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-28 00:32，Claude Code（Opus 5.6），device=Arrys-MacBook-Air；補齊 MacBook Air：Git 索引換回和 HEAD 一致的那份（Drive 把新的存成 `index (1)`），`git fsck` 沒有列出錯誤；Fish 男女聲各合成一句、額度沒動；doc-to-md 程式檔和主版本相同、實際辨識一頁正確；deid 15 支測試全過、範例殘留 0；音效庫 3,553 個 0 個問題。沒驗：Fish 旁白音質（沒有人聽）、這台的 Fish 克隆；deid 的真實掃描檔與照片、手寫；Windows、PowerPoint 實機。
+- 2026-12-28 08:17，Claude Code（Opus 5.6，排程），device=Mac mini；mathruffian 群組：8 個單位深度核對，改過的技能與工具測試約 2,270 項、0 失敗，每組都經獨立審查與全新驗收；LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致。沒驗：clasp 真的登入與部署、Muse／Flow 真的生片、實體手機平板、PowerPoint、Windows。

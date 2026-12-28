@@ -21,6 +21,13 @@
 - 版面（`layout.py`）：會考、學測正式卷樣式（封面、注意事項、頁碼全部自己畫，不帶官方頁面）、段考版型（國小大字、班級座號姓名、配分）、練習卷；輸出 HTML、PDF，排完自動做版面檢查（`layout_check.py`）並在 PDF 加出處標記；題目文字與圖片路徑都經安全輸出（`safe_render.py`）。
 - 圖與照片（`figure.py`、`photo.py`）：從資料畫統計圖、表格、臺灣縣市與世界地圖、幾何圖、數線、坐標平面；照片只從 Wikimedia Commons 找有授權的，下載前一定先問。
 
+2026-12-28（0.12.0）：
+
+- 逐題診斷（`item_diagnostics.py`）：答案和詳解互相矛盾、選項數值相等、配分加總不對、作答時間超過限時，存題與檢查時自動提醒。
+- 盲測包只放作答需要的欄位；盲測後改過的題目要重做。
+- 跨卷比較與多人盲解（`editorial.py`）、教師用離線複核頁（`review_report.py`）。
+- 自習頁、空白答題卡與適性練習（`practice_page.py`）：單一離線網頁，可計時、交卷後看詳解、只重練錯題；作答紀錄交給 [[67-Learning-Diagnosis-Skill-安裝]]，會影響下一份補強卷。網頁內含答案，只給練習的人用，不可以當題本發。
+
 題庫、卷型基準與題型卡來自 [[65-Question-Bank-Builder-Skill-安裝]]，樣卷盲改與考完批改交給 [[64-Homework-Grader-Skill-安裝]]。
 
 ## 必要相依
@@ -44,6 +51,7 @@ cd "{{SYNC_ROOT}}/skills/mock-exam-builder" && python3 -m unittest discover -s s
 python3 "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/paper.py" forms
 python3 "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/paper.py" plan --form cap-數學 --target C-B --out /tmp/mock-demo/blueprint.json
 python3 "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/workflow.py" init /tmp/mock-demo/國小段考 --form school-國小 --subject 數學
+python3 "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/practice_page.py" sheet --out /tmp/mock-demo/答題卡
 ```
 
 - 用自然語言觸發：「出一份仿會考的數學模擬卷，第 1～4 冊，目標從 C 練到 B」，或明確呼叫 `$mock-exam-builder`。
@@ -55,6 +63,7 @@ python3 "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/workflow.py" init /tmp/m
 - 學測模擬卷：「出一份學測數學A 模擬卷，分幾次寫完」。
 - 國小段考：「出一份國小三年級數學期中考」。
 - 指定範圍（0.4.0）：「出一份八上數學段考卷，範圍 B3」——`paper.py plan --scope <SCOPE.json>` 只從範圍內取代碼與題型卡，`check` 在段考卷型把範圍外的題判錯誤（會考、學測卷型只提醒）；範圍檔由 Item 65 的 `scope.py` 產生。
+- 自己練：「把這份卷子做成可以自己練的網頁」「手上有紙本，給我一張答題卡」「從題庫一題一題練弱點」。
 - 考完換算：「這份卷子答對 18 題、非選 4 分，換算參考等級」（只有會考）。
 
 ## 著作權與資料
@@ -152,6 +161,21 @@ Third-party data bundled for 會考 papers
 - exam_packs/會考/curriculum/*.json: codes and learning-content statements extracted from
   十二年國民基本教育課程綱要 (教育部發布；國家教育研究院 https://www.naer.edu.tw/), each file
   records its source document, download date and SHA-256.
+
+本技能採用的內容（mock-exam-builder）
+----------------------------------------
+流程、格式與程式是自己寫的。`assets/forms.json` 的會考卷型、題組位置、各題位通過率，學測卷型（`gsat-*`）的題數、題型、配分、時間與計分方式，以及 `assets/official-item-fingerprints.json`、`assets/official-gsat-fingerprints.json`（111～115 年學測國綜選文指紋；都只有雜湊、沒有試題文字）與 `assets/official-discrimination.json`（會考各題位 113～115 官方鑑別度範圍），取自 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005；衍生自 `niansia/taiwan-exam`）整理的心測中心與大考中心公開資料；學測卷型的 `gsat_position_p`（111～115 年同題號通過率中位數與四分位距，只當參考、不進關卡）與 `assets/gsat-distributions.json`（學測單元、題型、題組、圖表分布門檻）取自上游 `niansia/taiwan-exam`（MIT，© 2026 niansia）的 `difficulty-profile.json` 與卷面量測；學測卷型的 `p_by_position` 仍留空。`school-*` 段考卷型是本技能自訂的預設。品質關卡（`paper.py check`、`gates.py`、`assets/stage-gates.json`）、可接續的出卷流程（`workflow.py`）、版面輸出與檢查（`layout.py`、`layout_check.py`、`safe_render.py`）、圖與照片（`figure.py`、`photo.py`）的做法參考該專案的驗證、出卷流程、排版、版面檢查、出處標記、畫圖與照片程式及文件，程式與文字為重寫，逐項對照寫在各 reference 的上游對照表。`assets/maps/` 的三個地圖檔由該專案整理，原始資料為內政部國土測繪中心「直轄市、縣(市)界線」（政府資料開放授權條款第 1 版，須標示出處）與 Natural Earth 國界（公有領域），見各檔的 `.source.json`。授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`。`assets/gsat-social-required-codes.json`（學測社會高一、高二部定必修學習內容碼 206 個）與 `assets/forms.json` 學測數學A／B 的 `unit_families`（111～115 年官方卷逐題分類的單元家族與每卷範圍）原樣收錄自上游 `niansia/taiwan-exam`（MIT，© 2026 niansia；授權檔同 `LICENSE-taiwan-cap-exam`），「學測卷面」關卡的其他門檻也取自它對 111～115 年官方卷的量測，程式為重寫。照藍圖自動配難度、非選規準與紙本 QR 的想法也參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字。
+
+0.12.0 起另外參考 niansia/taiwan-exam（MIT，© 2026 niansia）的 choice_diagnostics.py、solution_diagnostics.py、gsat_review.py、
+commission.py、hosted_status.py、gsat_page_load.py：逐題診斷（scripts/item_diagnostics.py）、命題構想（assets/forms.json 的
+commission、workflow.py brief）、續作狀態（workflow.py status）與正文佔格率（layout_check.py occupancy）的程式與文字都是重寫。
+同一版也參考同一個專案（MIT，© 2026 niansia）的這些檔，同樣重寫，對應如下：
+- scripts/editorial_studio.py → scripts/editorial.py（跨卷摘要與比較、構想排序、多人盲解）
+- scripts/gsat_review.py、scripts/gsat_review_html.py → scripts/review_report.py（教師用複核頁）
+- scripts/hosted_practice.py、templates/practice.html、scripts/learning_studio.py → scripts/practice_page.py、
+  assets/practice-page.html（離線自習頁、答題卡、適性練習），以及 question-bank-builder/scripts/practice_export.py（匯出練習題）
+assets/gsat-distributions.json 的 page_occupancy.mock 取自該專案 core/gsat-mock-layout.json 的彙總數字；page_occupancy.official 是
+本技能自己量 111～115 年學測官方題本得到的數字，沒有收錄題本內容。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_NOTICE_TAIWAN_CAP_EXAM_1718649DF2
 
 # mock-exam-builder/SKILL.md
@@ -159,11 +183,11 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/SKILL.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SKILL_MD_0E95F5A366'
 ---
 name: mock-exam-builder
-description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
+description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷、離線自習頁、答題卡、適性練習；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.11.0"
-  last-updated: "2026-12-07"
+  version: "0.12.0"
+  last-updated: "2026-12-28"
 ---
 
 # 模擬卷（mock-exam-builder）
@@ -181,7 +205,9 @@ metadata:
 - 「出一份學測數學A 模擬卷」「學測社會模擬考」→ `gsat-*` 卷型（115 年架構：題數、題型、配分、時間、計分方式）。
 - 「國小三年級數學期中考」「國中國文段考卷，選擇 20 題、閱讀題組 6 題」→ `school-國小／國中／高中`，`--blocks` 調區塊；照學校考古題的卷型 → `--form bank`。
 - 「孩子會考大概 C，出一份練到 B 的卷子」「考完幫我換算等級」「依這次診斷的弱點出一份補強卷」。
-- 「這份卷分幾次寫完」「接著上次的卷子出」→ `scripts/workflow.py`，換對話只讀卷資料夾的 `NEXT.md`。
+- 「這份卷分幾次寫完」「接著上次的卷子出」→ `scripts/workflow.py`；換對話先跑 `workflow.py status <夾>`（重新看檔案，說出已寫幾題、下一步、哪些證據過期），再讀 `NEXT.md`。
+- 「先幫我想這一題可以怎麼考」「出兩三題國中自然的電路」→ 非數學的單題或小題組：`workflow.py brief --subject 自然 --stage 國中 --topic 電路 --count 3` 看難度軸、焦點與素材，照〈寫一題的順序〉寫成小卷（`meta.exam` 寫「練習」），再跑 `paper.py check --partial`。數學單題照舊交給 `math-practice-kit`，構想可以借用 `brief`。
+- 「做成可以自己練的網頁」「手上有紙本，給我答題卡」「一題一題練弱點」→ `scripts/practice_page.py`（`references/practice-pages.md`）。
 - 「這份卷第 3、7 題有問題，幫我改」→ **修正模式**：沒問題的題目保留不動，只把有問題的題目改好用 `save-batch --replace` 換掉（改過的題目審查紀錄自動回到待審），再重跑第 5～7 步的整卷檢查、盲測與排版；回報寫明是修正版、改了哪幾題，不當成新出的一份卷。
 - 「這題要配長條圖／臺灣縣市分級圖／三角形」→ 題目寫 `visual`，`figure.py` 畫；「社會題要一張真實照片」→ `photo.py search`，經同意才下載。
 
@@ -227,24 +253,30 @@ metadata:
    - **不限範圍，用正式考試形式**：國中用 `cap-<科目>` 全六冊會考卷型，高中用 `gsat-<科目>` 學測卷型；接著問難度或等第目標。
 
    只有這次的要求已經明說是哪一種（點名了冊別或單元，或說了「全冊會考」「學測模擬」），才不再問，並在第一則回覆寫出照哪一種做。提問用 Agent 原生的選項介面（Claude 的提問工具、Codex 與 AntiGravity 的選項介面）；沒有就列兩個編號選項等回覆。其他輸入照〈需要的輸入〉補問；`python3 scripts/paper.py forms` 看卷型（`cap-*` 會考、`gsat-*` 學測、`school-*` 段考通用、`bank` 照學校題庫）。
-2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。全六冊的會考數學、國文、英語，`init`（和 `paper.py plan`）會照官方 113～115 年各單元題數替題位排好 `unit`；社會、自然的 `strand`（分科）也照官方比例短段穿插排好；可以互換題位，完成卷要在範圍內（`gates.py` 的單元涵蓋關卡會擋）。不給 `--seed` 時每份卷抽籤不同，種子記在 `meta.seed`。
-3. **寫題**：照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`（存之前自動跑這一批的格式檢查、`paper.py check --partial` 與 `gates.py` 單題關卡，有 ERROR 整批不存）；不用 workflow 的小卷，每寫 3～5 題跑 `paper.py check <paper.json> --partial`。會考、學測每題都要寫 `estimated_p`，缺了全卷檢查是 ERROR。
+2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>] [--focus-file DIAGNOSIS.json]`，之後每一步看 `NEXT.md`。依診斷出補強卷時加 `--focus-file`（會考、段考、學測卷型都可以），弱點代碼放進約六成題位。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。全六冊的會考數學、國文、英語，`init`（和 `paper.py plan`）會照官方 113～115 年各單元題數替題位排好 `unit`；社會、自然的 `strand`（分科）也照官方比例短段穿插排好；可以互換題位，完成卷要在範圍內（`gates.py` 的單元涵蓋關卡會擋）。不給 `--seed` 時每份卷抽籤不同，種子記在 `meta.seed`。
+3. **寫題**：先看命題構想 `workflow.py brief <卷資料夾>`（整卷），每一題自己的在骨架 `_slot.brief`（難度軸、焦點、還沒用過的素材、數學至少幾個判斷）；只給命題的人看；同一題位想了三個構想，用 `editorial.py shortlist <構想.json> --target 中` 排先後。照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`（存之前自動跑這一批的格式檢查、`paper.py check --partial` 與 `gates.py` 單題關卡，有 ERROR 整批不存）；不用 workflow 的小卷，每寫 3～5 題跑 `paper.py check <paper.json> --partial`。會考、學測每題都要寫 `estimated_p`，缺了全卷檢查是 ERROR。
 4. **非選與寫作**：寫規準與樣卷（會考非選 3／2／1 分、寫作 6／4／2 級分；學測與段考照自己的配分），交給 `homework-grader` 模式 D 盲改，結果寫進 `sample_check`。
-5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）；任何一個檢查程式跑到一半出錯或找不到，都算全卷必改，不當作通過。另外有兩關跨卷檢查：**跨卷素材提醒**——每次檢查時直接讀比對範圍內其他卷的 paper.json，和這份卷比題組文章、題幹（含選項與小題）、`scenario` 標籤、圖表資料、圖檔與材料出處，只比同科、同學習階段；預設比卷資料夾上一層（出卷工作資料夾）底下所有其他卷，往下掃到底（略過 `node_modules`、`.git`、`blind/`、隱藏資料夾，排除自己）；封存資料夾或其他班的卷用 `--against <資料夾>`（可重複）或 `meta.materials_against` 加入。重複時兩份卷都出 WARN「【跨卷素材，請人工確認】本卷 題組 G1 的文章和〈卷名〉（路徑）題組 G2 有 87% 的片段相同…」，**只提醒、不擋**，由人確認要不要換素材；寫了像樣的 `reuse_reason` 就不報。**學測原題**關卡把學測卷和學測歷屆題的指紋比對，指紋要先用 `question-bank-builder` 的 `ceec_import.py build` 與 `fingerprint.py build --passages` 建好、放到 `<學測資料根>/指紋/`（或設 `GSAT_FINGERPRINTS`）；國文卷另有內附的 111～115 年國綜選文指紋（`assets/official-gsat-fingerprints.json`），抄到官方選文一定比得到；沒有指紋時一定出 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」，回報要照實寫沒比到，不能說通過。只有 `--bank` 的學測題庫指紋時，比對由 `paper.py check` 做，單獨跑 `gates.py check` 只出一條說明。手上有真卷語料或題庫時，再跑 `question-bank-builder` 的 `corpus.py calibrate <paper.json> --against <語料或題庫>`：總字數低於最薄真卷 85% 是 ERROR，卷子太薄要補真材料，不放大字或加空白。
-6. **產生卷子**：`python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf [--layout official|school|plain]`：題本、答案卷、內部審查版（HTML、PDF、`layout-manifest.json`），有 `visual` 的題目自動畫圖，排完自動跑 `layout_check.py`，沒有 ERROR 的 PDF 加出處標記，結果寫進輸出資料夾的 `layout-check.json`（綁 `paper.json` 的雜湊）；`workflow.py advance` 只認這一版（雜湊不含 `meta.paper_uid`；`meta.paper_uid` 是 0.8.0 開發中的版本曾自動寫入的欄位，不是題目內容，排版雜湊不算它，留著或刪掉都可以）、有跑檢查、沒有 ERROR、有 PDF 的最新紀錄，加 `--no-check`、`--legacy` 或沒加 `--pdf` 排的不算排好。數學紙本另可用 `math-practice-kit` 的 `make_exam_docx.py --check` 出 Word。**每一頁都轉圖用眼睛看**（`layout_check.py inspect <PDF> --rasters <資料夾>`）。
-7. **盲測**：`workflow.py blind-packet` 產生不含答案的盲測包，交給另一個 Agent 作答，答案不同的題目檢查有沒有歧義，修好再跑第 5 步。會考、學測一定要盲測；段考可以 `advance --skip 盲測 --reason`。
-8. **交付**：說清楚檔案在哪、題數與難度、預估平均通過率、哪些題改編或用了原題（`private`）、盲測與樣卷盲改結果、卷末圖片出處、考完怎麼用 `paper.py score` 換算參考等級。要放網站或交給別人的 PDF，先跑 `layout_check.py provenance verify <PDF> --paper paper.json`。
+5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過；有 workflow 時用 `workflow.py auto-review`（必改／建議改／可接受）。任何一個檢查程式跑到一半出錯或找不到，都算全卷必改，不當作通過。它一次跑完四件事：
+   - 單題與全卷規則、`gates.py` 的分學習階段關卡（`references/quality-gates.md`、`references/originality-and-sourcing.md`）。
+   - **逐題診斷**（`item_diagnostics.py`，只提醒）：答案、選項、詳解、配分對不上的地方，和全卷預估時間。每一條都照「要查」那句重算，不要為了消掉提醒去改分鐘數或洗答案順序；沒被提醒的題目不代表沒問題。
+   - **跨卷素材提醒**（只提醒）：和同一個出卷工作資料夾的其他卷比；封存或其他班的卷用 `--against <資料夾>` 或 `meta.materials_against` 加入。每條「【跨卷素材，請人工確認】」都要決定換素材，或寫 `reuse_reason`。
+   - **學測原題**：學測卷和歷屆題指紋比。指紋先用 `question-bank-builder` 的 `ceec_import.py build`、`fingerprint.py build --passages` 建好放 `<學測資料根>/指紋/`（或設 `GSAT_FINGERPRINTS`）；國綜選文指紋已內附。出現「沒有學測題庫指紋…不算通過」時，回報照實寫沒比到。
+
+   出 A／B 卷，或要避開以前出過的解法時，再跑 `editorial.py compare A/paper.json B/paper.json`、`editorial.py history <paper.json> --history <舊卷或摘要>`：看兩卷的題數、時間、難度、主題差多少，解題機制有沒有重複。手上有真卷語料或題庫時，再跑 `question-bank-builder` 的 `corpus.py calibrate <paper.json> --against <語料或題庫>`：總字數低於最薄真卷 85% 是 ERROR，補真材料，不放大字或加空白。
+6. **產生卷子**：`python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf [--layout official|school|plain]`：題本、答案卷、內部審查版（HTML、PDF、`layout-manifest.json`）；有 `visual` 的題目自動畫圖，排完自動跑 `layout_check.py`，沒有 ERROR 的 PDF 加出處標記，結果寫進 `layout-check.json`。`workflow.py advance` 只認綁同一版 `paper.json`、有跑檢查、沒有 ERROR、有 PDF 的最新紀錄，所以加 `--no-check`、`--legacy` 或沒加 `--pdf` 排的不算排好。學測整份卷另會提醒正文太擠或太空（佔格率），翻到點名的那一頁看，不為了數字塞題或拉開間距。數學紙本另可用 `math-practice-kit` 的 `make_exam_docx.py --check` 出 Word。**每一頁都轉圖用眼睛看**（`layout_check.py inspect <PDF> --rasters <資料夾>`）。
+7. **盲測**：`workflow.py blind-packet` 產生不含答案的盲測包，交給另一個 Agent 作答，答案不同的題目檢查有沒有歧義，修好再跑第 5 步。盲測後改過題幹、選項、圖或答案的題目等於沒盲測過，用 `blind-packet --changed` 只重做那幾題。印出「盲測包拿掉了欄位…」時先確認題面沒有少東西。要兩位以上各自解、找第二個答案時，用 `editorial.py blind`、`reconcile`（不用多數決）。會考、學測一定要盲測；段考可以 `advance --skip 盲測 --reason`。
+8. **交付**：先產生教師複核頁 `python-tools-python scripts/review_report.py <paper.json> --out <卷資料夾>/複核.html`，把點名的題目、時間、翻頁與佔格率看過一遍（給老師看，不發給學生）。再說清楚檔案在哪、題數與難度、預估平均通過率、哪些題改編或用了原題（`private`）、盲測與樣卷盲改結果、卷末圖片出處、考完怎麼用 `paper.py score` 換算參考等級。要放網站或交給別人的 PDF，先跑 `layout_check.py provenance verify <PDF> --paper paper.json`。
 
 ## 工具
 
-所有程式都在 `scripts/`。`plan`、`check`、`score`、`workflow.py`、`gates.py`、`materials.py`、`safe_render.py` 與 `figure.py` 的畫圖只用標準函式庫；排版成 PDF、QR Code、PDF 檢查、照片整理要 `python-tools-python`（Playwright、PyMuPDF、Pillow）或本機 Chrome。測試：在技能資料夾執行 `python-tools-python -m unittest discover -s scripts/tests`（系統 `python3` 沒有 PyMuPDF 時，PDF 測試會跳過）。課綱檢查讀 `../question-bank-builder/assets/curriculum/`，題庫指紋讀 `../question-bank-builder/scripts/fingerprint.py`；沒裝 `question-bank-builder` 時請先裝。
+所有程式都在 `scripts/`。`plan`、`check`、`score`、`workflow.py`、`gates.py`、`item_diagnostics.py`、`materials.py`、`safe_render.py` 與 `figure.py` 的畫圖只用標準函式庫；排版成 PDF、QR Code、PDF 檢查、照片整理要 `python-tools-python`（Playwright、PyMuPDF、Pillow）或本機 Chrome。測試：在技能資料夾執行 `python-tools-python -m unittest discover -s scripts/tests`（系統 `python3` 沒有 PyMuPDF 時，PDF 測試會跳過）。課綱檢查讀 `../question-bank-builder/assets/curriculum/`，題庫指紋讀 `../question-bank-builder/scripts/fingerprint.py`；沒裝 `question-bank-builder` 時請先裝。
 
 ### 卷子主程式（`paper.py`）
 
 | 指令 | 做什麼 |
 | :-- | :-- |
 | `forms` | 列出內附卷型與學習階段、考試別（`assets/forms.json`：會考各科 115 年題數、題組位置、各題位 113～115 平均通過率；學測七科 115 年題數、題型、配分、計分、官方大標題，數學A／B 的單元家族；段考通用區塊） |
-| `plan` | 會考卷型：題位目標通過率＋依題庫出題率建議代碼與題型卡；縮小版 `--choices N [--essays M]`；補強卷 `--focus-file DIAGNOSIS.json` 或 `--focus-codes`。學測、段考卷型交給 `workflow.py` 排題位（`--subject`、`--stage`、`--blocks`、`--total`、`--baseline`） |
+| `plan` | 會考卷型：題位目標通過率＋依題庫出題率建議代碼與題型卡；縮小版 `--choices N [--essays M]`；補強卷 `--focus-file DIAGNOSIS.json` 或 `--focus-codes`（各卷型都可以）。學測、段考卷型交給 `workflow.py` 排題位（`--subject`、`--stage`、`--blocks`、`--total`、`--baseline`） |
 | `check [--partial] [--stage] [--fingerprints <檔>] [--against <資料夾>] [--skip-gates]` | 品質關卡：單題（洩答、極端字、數值排序、課綱範圍、撞題指紋〔官方會考＋題庫指紋〕、誘答說明；多選、五選一、選填、是非、配合用 workflow 的題型檢查）、全卷（答案分布、正解最長、否定問法、情境比例、各科規則、和藍圖比難度），再加 `gates.py` 的分學習階段關卡；`meta.bank`、`meta.blueprint` 照 paper.json 所在資料夾解析 |
 | `score` | 考完換算參考等級（只有會考）：加權分數或答對題數兩種門檻；題數不到官方一半就不換算 |
 | `render [--pdf] [--layout] [--engine] [--template local] [--no-check] [--measure] [--no-provenance] [--legacy]` | 用 `layout.py` 排版、`layout_check.py` 檢查、PDF 加出處標記；`--legacy` 用舊的簡易網頁 |
@@ -256,28 +288,47 @@ metadata:
 | 指令 | 做什麼 |
 | :-- | :-- |
 | `init <夾> --form <卷型>` | 解析卷型（含 `--blocks`、`--subject`、`--baseline`）、排題位、寫 `blueprint.json`、`workflow-state.json`、`NEXT.md` |
-| `status`／`advance` | 進度；依序檢查各步完成條件，停在第一個沒完成的步驟（只有段考可以 `--skip 盲測 --reason`） |
+| `status [--json]` | 接著做之前先跑：重新看檔案，列出已寫幾題、還沒存的批次、下一步與過期的證據；`--json` 不寫任何檔 |
+| `brief [夾] [--slot] [--subject --stage --topic --count --level --axis 推理=4 --avoid --history]` | 命題構想：八個難度軸、可以考的焦點、沒用過的素材；整卷、單題、小題組都能用 |
+| `advance` | 依序檢查各步完成條件，停在第一個沒完成的步驟（只有段考可以 `--skip 盲測 --reason`） |
 | `skeleton --slot S2-7`／`expand --count 4` | 題目骨架：題位、題型、配分、代碼建議、目標通過率、題型卡、寫法提示 |
-| `lint`／`save-batch [--replace]` | 存檔前的單題檢查（各題型的選項數與答案格式）；併進 `paper.json`，有錯整批不存 |
+| `lint`／`save-batch [--replace]` | 存檔前的單題檢查；併進 `paper.json`，有錯整批不存；重存一模一樣的一批不算錯。存好後把這一批放回整份卷一起診斷，並提醒快滿的主題 |
 | `units`／`topics` | 單元、情境分配與集中度檢查 |
 | `review`／`auto-review` | 審查手冊（`review-book.json`、`REVIEW.md`）；lint＋`paper.py check`＋`gates.py` 自動審查並分級 |
-| `blind-packet [--compare 作答.csv]` | 不含答案的盲測包與作答紀錄表；比對結果寫 `blind/result.json` |
+| `blind-packet [--compare 作答.csv] [--changed] [--force]` | 不含答案與出題紀錄的盲測包（只把 `blind/` 交出去）；比對結果寫 `blind-result.json`；`--changed` 只重做改過的題目；作答紀錄表已經有作答、還沒比對時不會重發（`--force` 會先備份） |
 | `readiness`／`clock`／`evidence` | 排版前就緒檢查；估計作答時間；檢查與審查的證據紀錄 |
 
-### 跨卷素材提醒（`materials.py`）
+### 逐題診斷與跨卷素材（`item_diagnostics.py`、`materials.py`）
 
-`python3 scripts/materials.py check <paper.json> [--against <資料夾> …]`；`paper.py check`、`gates.py check` 也接受 `--against`，workflow 的 `save-batch` 與 `auto-review` 會自動跑（讀 `meta.materials_against`）。
+- `python3 scripts/item_diagnostics.py <paper.json> [--json] [--all]`：第 5 步與每次存批次都會自動跑，單獨跑可以看到哪些題目沒比、為什麼。檢查項目與不會誤報的情況見 `references/quality-gates.md`〈逐題診斷〉。
+- `python3 scripts/materials.py check <paper.json> [--against <資料夾> …]`：只讀、只提醒；預設比卷資料夾上一層底下的其他卷，只比同科同學習階段。門檻、`reuse_reason` 的寫法與讀不到的卷怎麼處理見 `references/quality-gates.md`〈跨卷素材提醒〉。
 
-- **只提醒**：關卡等級固定 WARN，`stage-gates.json` 把 `materials.level` 設成 error 也只出 WARN，不會擋 `save-batch`、`auto-review` 或 `paper.py check`。不判斷哪一份先出、也不判斷是不是同一份，兩份卷都會提醒；整份複製的卷也一樣只提醒。
-- **比對範圍**：預設比卷資料夾上一層（出卷工作資料夾）底下所有其他卷，往下掃到底（略過 `node_modules`、`.git`、`blind/`、隱藏資料夾，排除自己）；封存資料夾或其他班的卷用 `--against <資料夾>`（可重複）或 `meta.materials_against` 加入。先篩同科同階段，超過 200 份時只比修改時間最新的 200 份，並提醒。情境標籤要同一個 `unit` 才算重複。
-- **只讀**：不建清單、不寫 uid、不改 paper.json、不寫任何狀態檔或快取。讀不到或結構不對的卷（壞檔、權限、欄位型別不對）略過那份並提醒，其他照比；卷放在子資料夾、一份都沒比到時，提示可以加 `--against <上上一層>`；找不到其他卷時不出訊息；比對程式出錯時提醒「跨卷比對沒有跑完」。
-- **`reuse_reason`**：題目或題組寫了至少 8 個不重複的字（或 4 個中文字）的理由，就不報；純數字、同一個字重複、「一二三四」「abcdefgh」這類連號不算，照樣提醒。
+### 跨卷比較、多人盲解與教師複核頁（`editorial.py`、`review_report.py`）
 
-比對規則與門檻見 `references/quality-gates.md`〈跨卷素材提醒〉。
+| 指令 | 做什麼 |
+| :-- | :-- |
+| `editorial.py profile`／`history`／`compare` | 留比對用摘要（不可公開）；和舊卷比素材與解題策略；A／B 卷並排 |
+| `editorial.py shortlist <構想.json> --target 中` | 同一題位的幾個構想排順序 |
+| `editorial.py blind`／`reconcile`／`sheet` | 兩位以上盲解：白名單包、列出歧見與反例、改題後過期；不用多數決 |
+| `python-tools-python scripts/review_report.py <paper.json …> --out <新檔.html>` | 教師用離線複核頁：時間、翻頁、選項與詳解提醒、佔格率 |
+
+都只提醒，不取代第 5～7 步；做法見 `references/review-and-comparison.md`。
+
+### 自習頁、答題卡、適性練習（`practice_page.py`）
+
+| 指令 | 做什麼 |
+| :-- | :-- |
+| `paper <paper.json> --out <夾>` | 離線自習頁：照題序、計時、標記，交卷後看詳解，只重練錯的 |
+| `adaptive <paper.json> --out <夾> [--diagnosis DIAGNOSIS.json]` | 一次一題，難度跟著作答走；題目用 `question-bank-builder` 的 `bank.py export` 匯出 |
+| `sheet --out <夾> [--size --labels --multi --manual]` | 空白答題卡，貼答案核對 |
+| `check <頁面.html>` | 外部連結、安全政策、標示 |
+
+- 自習頁與適性練習含答案，檔名有標；發給應試者的只能是 `paper.py render` 的題本。做頁面前先走完第 5～7 步。
+- 下載的「練習紀錄-*.json」交給 `learning-diagnosis`，會影響下一份補強卷。
 
 ### 分學習階段的品質關卡（`gates.py`）
 
-`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、誘答設計（會考、學測的 `distractors` 分欄，只提醒）、跨卷素材提醒、學測原題指紋、學測卷面（和 111～115 年官方卷比結構、科別區塊、單元分布、難度配分，只提醒；延伸檢查在 `gsat_fields.py`（國綜、自然、社會、國寫的欄位與內容）、`gsat_fields_b.py`（數學、英文、跨科）、`gsat_dist.py`（分布，門檻在 `assets/gsat-distributions.json`）；見 `references/quality-gates.md`〈學測卷面〉）。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
+`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡清單與門檻理由見 `references/quality-gates.md`、`references/originality-and-sourcing.md`；門檻在 `assets/stage-gates.json`，卷型可用 `forms.json` 的 `gates` 覆寫，學測分布在 `assets/gsat-distributions.json`。「學測卷面」（`gsat_fields.py`、`gsat_fields_b.py`、`gsat_dist.py`）只提醒。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
 
 ### 版面、檢查與安全輸出（`layout.py`、`layout_check.py`、`safe_render.py`）
 
@@ -289,6 +340,7 @@ metadata:
 | `layout_check.py inspect <PDF> [--manifest] [--rasters 夾]` | 頁數、字型內嵌、缺字、空白頁、留白、超出版心、題目跨頁、圖離題目太遠；`--rasters` 存每頁 PNG |
 | `layout_check.py contract <PDF或HTML> --manifest <清單>` | 各科版面規則（題組同頁或對頁、克漏字整組、作答區與寫作格、國小字級）；正式卷是 ERROR，段考與練習多半只提醒 |
 | `layout_check.py html`／`density`／`template-verify` | HTML 不准有 script 與外部資源；和本機量的官方卷比密度；本機版型對齊 |
+| `layout_check.py occupancy <PDF …> --pages 2-13 [--form] [--save-reference]` | 正文佔格率；`render` 對學測整份卷會自動比，國中會考與段考可以自己量幾份當參考 |
 | `layout_check.py provenance stamp\|verify <PDF> [--paper paper.json]` | PDF 中繼資料寫入產生工具、paper.json 雜湊、日期（清掉作者欄，不寫個資）；核對有沒有被改過 |
 
 題目文字、圖片路徑、SVG、網址、檔名放進輸出前一律經 `safe_render.py`（跳脫、路徑不出卷資料夾、SVG 只留靜態圖形、網址只准 http／https）。細節見 `references/layout-and-rendering.md`、`references/layout-checks.md`。
@@ -320,7 +372,7 @@ metadata:
 
 - `check` 全卷 `errors=0`（含分學習階段關卡），WARN 逐條看過並在回報說明。
 - 每個非選題的樣卷都經 `homework-grader` 盲改改回原級分。
-- 盲測與答案卷一致（或不一致的題目已修）。
+- 盲測與答案卷一致（或不一致的題目已修），而且盲測後沒有再改過題面或答案。
 - 題本不含答案、詳解、難度、代碼；答案卷與審查版有。
 - `layout_check` 沒有 ERROR，每一頁轉圖看過；PDF 有出處標記且 `provenance verify` 通過。
 - 用了地圖或照片的卷子，卷末有圖片出處。
@@ -335,6 +387,8 @@ metadata:
 - **沒有比對歷屆題就交卷**：`check` 會比官方會考指紋、題庫指紋（中文、英文 5 字片段、選文）與題庫原文；指紋只抓字面相同，換句話說、換數字、換情境抓不到，數學式也要人審（`references/quality-gates.md`〈要人審的〉）。
 - **只換數字**：paper.py 比的是一字不差的 20 字；gates.py 把數字遮掉再比同一份卷與題庫，「1200 公尺改 1500 公尺」也會被擋。
 - **沒寫原創紀錄就交會考／學測卷**：沒有紀錄的換皮題看起來都像原創。會考、學測每題要寫 `originality`（候選至少 3 個、`changed` 不能只有情境與數字、`skin_swap` 寫「pass：具體理由」），缺了是 ERROR；段考提醒、國小段考不要求。
+- **調了選項順序，詳解和誘答說明沒跟著改**：答案欄對了，詳解最後還寫舊的代號，學生訂正時會被教錯。逐題診斷會抓，但只看得到寫了代號的；調過順序的題目一律整題重看。
+- **把提醒洗掉**：為了讓 WARN 消失去改分鐘數、調換本來就對的答案、把代碼順序對調，都等於把問題藏起來。先重算，確定沒問題就留著，回報寫一句。
 - **把國小卷當國中卷檢查**：門檻依 `meta.stage` 走，沒寫 stage 一律當國中。國小代碼不在內附課綱（只有國中、高中），`check` 只提醒一次。
 - **小考用了 cap 卷型卻被會考規則擋**：`meta.exam` 寫「小考」「段考」「練習」用段考門檻；要照會考規則寫「會考模擬」。
 - **學測照會考的習慣出**：學測社會單題依科成段（會考穿插）、數學與自然是五個選項、多選有部分給分、混合題有非選；先讀 `subject-guides.md` 當科的學測段落。「學測卷面」關卡會提醒自然 1～36 沒有四段單科、多選沒印「（應選 n 項）」、數A／B 代碼混用、國寫第一大題沒分兩小題這類卷面問題，但它只提醒，WARN 要逐條看。
@@ -354,84 +408,32 @@ metadata:
 
 ## 從舊版升級
 
-### 0.7.0
+0.7.0～0.11.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
 
-0.7.0 改了下面幾種行為，0.7.0 以前出的卷或寫好的指令照舊跑會有不同結果。程式遇到這些情況時，訊息會寫怎麼處理並指回這一段。
+### 0.12.0
 
-| 變更 | 舊版的樣子 | 現在怎麼做 |
-| :-- | :-- | :-- |
-| 不給 `--seed` 時隨機抽籤 | 預設種子是 1，同樣的指令每次排出一樣的藍圖 | `init`、`plan` 會印出這次抽到的種子（也記在藍圖）；要重現同一份藍圖就照抄 `--seed <數字>` |
-| 會考、學測缺 `estimated_p` 判 ERROR | 只有提醒，難度曲線比對會整個略過 | 每題補 `estimated_p`（0～1 的小數），可以先抄藍圖同題位的 `target_pass_rate` 再調；題目本身不用重寫 |
-| 排版檢查或關卡檢查本身出錯算必改 | `layout_check.py`、`gates.py` 找不到或跑到一半出錯，只給 WARN，看起來像通過 | 照訊息修好題目格式或重裝技能後重跑；不能略過，也不要加 `--no-check` 繞過 |
-| `workflow.py advance` 只認綁同一版 `paper.json` 的 `layout-check.json` | 有題本檔就算排好 | 改版前（0.7.0 以前）排好的卷子沒有 `layout-check.json`，或紀錄缺 `schema`、`pdfs` 欄位，`advance` 會說「這是舊版產生的，請重新排版」；`paper.json` 排版後改過也要重排。都用 `python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf` 重排 |
-
-### 0.8.0
-
-0.8.0 新增「學測原題」關卡，舊的學測卷重跑檢查時可能多出下面的訊息：
+新檢查都只提醒；會多擋下來的只有答案欄本來就壞掉的題目：單選空白或寫了兩個字母、多選少了一個字母。
 
 | 變更 | 舊卷會遇到什麼 | 怎麼做 |
 | :-- | :-- | :-- |
-| 學測原題 | 學測卷多一條 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」；有指紋時，和歷屆題太像是 ERROR；指紋檔壞掉、`fingerprint.py` 載入失敗算必改 | 照第 5 步建好學測指紋再比，或回報寫明沒比到 |
-
-### 0.9.0
-
-0.9.0 新增「跨卷素材提醒」：每次檢查時讀同一個出卷工作資料夾（加上 `--against`／`meta.materials_against` 指定的資料夾）裡其他卷的 paper.json 比素材。**只提醒、不會擋舊卷**，也不建清單、不寫 uid、不改任何檔案。
-
-| 舊卷會遇到什麼 | 怎麼做 |
-| :-- | :-- |
-| 和同一層別份卷重複用到文章、圖表、情境或出處時，多出 WARN「【跨卷素材，請人工確認】…」；結束碼與能不能存檔都不變 | 人工確認：換素材，或在題目／題組寫 `reuse_reason` 說明；封存的卷不在同一層時用 `--against` 加進來一起比 |
-
-### 0.9.1
-
-內附 111～115 年學測國綜的選文指紋（`assets/official-gsat-fingerprints.json`，只有雜湊）。學測國文卷就算沒有自己建學測題庫指紋，抄到官方選文也會被「學測原題」擋下（ERROR）；原本只有 WARN「沒有學測題庫指紋」的國文卷，升級後可能變成 ERROR，照訊息換掉抄來的選文。
-
-易中難的通過率切點和 question-bank-builder 統一成：易 0.70 以上、中 0.45～0.70、難未滿 0.45（`assets/forms.json` 的 `pass_rate_bands`，原本中、難的切點是 0.40）。會跟著變的：
-
-| 地方 | 變化 | 舊卷要不要處理 |
-| :-- | :-- | :-- |
-| `paper.py plan`、`workflow.py init`（含 `--baseline`）排出的新藍圖 | 目標通過率 0.40～0.44 的題位改標「難」（以前是「中」），新藍圖的難題可能多 1～2 題；`--target C-B` 的通過率下限從 0.40 改成 0.45 | 已經存好的 `blueprint.json` 不會變，`check` 照舊和它比；要照新切點就重跑 `init`／`plan` |
-| `gates.py` 難度關卡：會考完整卷沒有藍圖時，用官方題位通過率推算的易中難題數 | 同上，推算出的難題變多 | 可能多出或少掉「易中難題數」的 WARN（只是提醒） |
-| `gates.py` 難度標示和 `estimated_p` 的一致性（`stage-gates.json` 的 `label_p`，切點前後放寬 0.05） | 「中」要 0.40～0.75（原本 0.35～0.75）、「難」0.50 以下（原本 0.45）；高中「中」0.40～0.70、「難」0.50 以下 | 標「中」但 `estimated_p` 在 0.35～0.39 的題目會多一條 WARN，改標「難」或調整預估；標「難」而預估 0.45～0.49 的不再提醒 |
-
-### 0.11.0
-
-把 `niansia/taiwan-exam` 深度核對剩下的 B 級缺口全部補上（2026-12-07）。原則和 0.10.1 一樣：**新檢查都只提醒**，既有卷子的結束碼與 ERROR 不變（用 0.10.0 版和本版各跑 9 份自製學測卷與 2 份既有卷，結束碼、ERROR 行逐行相同）。
-
-| 變更 | 舊卷會遇到什麼 | 怎麼做 |
-| :-- | :-- | :-- |
-| 上游「必填審查紀錄」改成**選填欄位** | 學測完整卷多一則合併摘要「選填審查欄位有缺…（列題號）」，不會一題一則；題目字數太少的骨架卷不出內容類提醒 | 想消掉就補欄位（`references/paper-schema.md` 的學測欄位列：`decisions` 物件、`bottlenecks`、`shortcut_search`、`core_anchor`、`material.verified_on`、`evidence_span`、`vocabulary_challenge`、`targets`（社會 H／G／C／S）、`neutrality`、`scope_status`、`context_class`、`meta.reference_year`、`meta.source_sampling` 等），或回報寫明沒填 |
-| `gsat_fields.py`、`gsat_fields_b.py`、`gsat_dist.py` 的內容與分布提醒 | 國綜字形句長、語文知識題數、文言比例、出處數、核心古文配分；自然四科配分差、選項格式、(a)(b) 小題；社會主科代碼、三科合一題組、三科配分、圖表與照片；國寫兩大題份量與寫法；數學判斷數、手算時間、範圍外概念、數B 主軸與特色機制；英文各篇字數、詞彙級數、選項庫、作文提示格式；答案位置與多選選項分布；單元與題型分布等。數學與英文的延伸提醒掛在原本的【數學設計】【英語】【英文詞彙】【時事與來源】【答案鍵】下，前面寫「學測：」 | 逐條看；都是 WARN |
-| 學測範圍解析 | 學測卷（`gsat-*`）開始比出題範圍：用 `meta.books` 裡的高中範圍字串或卷型的 `scope`（10 年級、11 年級 A／B 類數學、自然與社會部定必修、必修國文、英文）。範圍外代碼只提醒；解析不了也只提醒 | 範圍外的提醒照題目改，或改 `meta.books` |
-| 學測正式卷排版（`layout.py`） | 國寫：「一、」「二、」獨占一行、材料楷書、要求段明體、每大題一頁、國寫自己的封面注意事項；國綜題組材料楷書；數學運算子半形、短算式不斷行、選填格黏前字；英文混合題簡答印作答線。`render` 的版面檢查多出「學測卷面：」系列提醒 | 重跑 `render`；新欄位 `option_layout`、`number_display`（英文第 47 題印「47-48」）、`suppress_question_display`、`answer_line`、`page_break_before`／`page_break_reason` 都是選填 |
-| `forms.json` | 學測卷型多 `gsat_position_p`（參考用）；國綜 `rules_note` 改寫成只有 115 年架構 | 不用處理 |
-| 改寫舊卷 | — | 拿舊卷改寫時，舊的原創紀錄與發布說明作廢重寫；拿掉灌水段落後篇幅不夠就回報沒做完，不再補字 |
-
-### 0.10.1
-
-補上 `niansia/taiwan-exam` 深度核對（2026-12-07）找到的學測卷面缺口。新檢查都只提醒，既有卷子的結束碼不變；有兩處是資料更正與排版修正：
-
-| 變更 | 舊卷會遇到什麼 | 怎麼做 |
-| :-- | :-- | :-- |
-| 新關卡「學測卷面」（`gates.py`） | 學測卷多出【學測卷面】WARN（各科內容見 `references/quality-gates.md`〈學測卷面〉） | 逐條看；照其他年度官方架構出的卷，混合題位置不同的提醒可以忽略，回報寫明照哪一年 |
-| `forms.json` 更正成 115 年架構：國綜 32～34 非選（6／6／8）、35～36 單選；英文 49 是六選項多選；數B 19、20 各 6 分；自然 1～36 預設多選 12 題（3／2／4／3）；英文題本用官方十個標題；數學A／B 加官方單元家族與難度門檻（`gates.difficulty`：平均 0.33～0.55，官方水準的數學卷不再被說太難） | 已經存好的 `blueprint.json`、`workflow-state.json` 不會變；用舊藍圖出的國綜卷會多一條「混合題和卷型不同」的提醒 | 要照 115 年架構就重跑 `init` |
-| `layout.py` 讀 `item_type`、印大標題 | 以前選擇區塊裡的多選與混合題的選擇小題被當成單選或非選排（說明框寫「單選題」、封面漏印多選計分、答案一覽漏掉、選擇小題多畫作答區），「第壹部分、…（占N分）」這類大標題沒印 | 重跑 `paper.py render` |
-| 答案鍵：選項庫題數少也看 | 篇章結構 4 題照 A-B-C-D 這種作答以前不會被抓到，現在多一條提醒 | 調換空格或選項順序 |
-| 學測社會骨架 | 新骨架的非選不再預設（1）小題標籤 | 舊卷不受影響 |
-| 克漏字題組 `inline_blanks: true`（`layout.py`） | 設了才生效：題本不印題幹、只印題號與選項；學測英文卷沒設時多一條提醒 | 綜合測驗、文意選填、篇章結構的題組加 `inline_blanks: true`，文章裡寫 `__11__` 這類空格編號 |
-
-### 0.10.0
-
-補上上游核對剩下的 7 條（都只提醒，既有的卷與範本不會因此被擋）：
-
-| 新增 | 舊卷會遇到什麼 | 怎麼做 |
-| :-- | :-- | :-- |
-| 會考題位帶官方鑑別度 `official_d`（`assets/official-discrimination.json`） | 新的 `init`／`plan` 藍圖與骨架才有；舊藍圖沒有 | 不用處理；要用就重跑 `init` |
-| 審查簿難度段 `difficulty_fields`（`estimated_d`、`shortest_route`、`decisive_steps`、`shortcut_search`） | 會考、學測卷與難題跑 `review` 時多出 WARN「…還沒填」 | 在 review-book.json 填，或寫在題目／`difficulty_design`；只提醒 |
-| 情境輪替：`init` 排 `topic_hint`，`auto-review` 看 `topic` 集中度 | 已寫題目同一類情境超過四成或連續超過 3 題，多一條「建議改」 | 換幾題的情境 |
-| 誘答分欄 `distractors`（「誘答設計」關卡） | 會考、學測卷多一條 WARN 列出還沒分欄的題號；預估選答率低於 0.05 也提醒 | 逐個錯誤選項寫 misconception、peer_concept、expected_pick_rate、ruled_out_by |
-| 詳解點名 | 會考、學測的數學卷也開始提醒「詳解沒有說明選項 (A)…」（以前只看非數學科）；五選一看到 (E)；完全沒用選項代號的詳解改成一條「程式無法核對」的提醒（取代舊的「沒有逐一說明 (A)～(D)」） | 詳解逐一寫每個選項為什麼對或錯，用 (A)、選項A、甲／乙這類代號 |
-| 會考社會七、八、九年級各至少兩成 | 會考社會完整卷可能多出年級比例或「推不出年級」的 WARN | 題目寫 `grade` 或 `book`，或調整幾題的主題年級 |
-| 存檔時的 running mean | `save-batch`、`status` 多印一行預估通過率平均與目標差距；差超過 ±0.08 是 WARN | 接下來的題目往目標調 |
+| 四選一的 `answer` 要剛好一個 A～D | 空白、`AB` 這類以前會安靜通過，現在是 ERROR「answer 要是 A～D」 | 補上答案 |
+| 逐題診斷 | 多出「…；要查：…」的 WARN：兩個選項數值相同、選項殘留「正解」、詳解選的和答案欄不同、詳解只重寫答案、不同題詳解整段一樣、誘答說明寫到正解、印出的配分和配分欄不同、最後算出的數值對不上 | 照「要查」重算再改；確定沒問題就留著 |
+| 作答時間 | 有寫預估分鐘的卷，缺幾題或缺共讀時間會提醒；剩不到 3 分鐘（或限時的 3%）也提醒。完全沒估的卷不提醒 | 補齊，或拿題本實際寫一次 |
+| 盲測包改用白名單 | `blind/packet.json` 不再有 `originality`、`evidence_span`、圖的替代文字這些會洩題的欄位；自己加的欄位被拿掉時印 WARN；圖複製到 `blind/圖/` | 看到 WARN 就確認題面沒有少東西 |
+| 多選答案寫成「A、」「(A」 | 以前默默存成 `["A"]`，現在 `lint`／`save-batch` 是 ERROR | 補上漏掉的字母或把符號拿掉 |
+| 圖 | `figure.py` 畫的 SVG 以前被頁面檢查當成外部資源，有 `visual` 的卷子 `render` 一定是 ERROR；題組的 `visual`、四個圖形選項 `visual_options` 以前不會畫、題本少一張圖也顯示沒有錯；現在會畫，畫不出來或版面少了題組材料圖是 ERROR | 重跑 `render`；規格錯就照訊息修 |
+| 金額與數學式 | 一段文字有兩個 `$` 時金額符號以前會不見（$5、NT$180）；巢狀分數、聯立式以前印成 `frac(…)` 原始記號；集合 `{x\|x>0}` 的大括號以前會不見 | 重跑 `render` |
+| 段考、學測補強卷 | `plan` 以前不吃 `--focus-file`；現在 `plan` 與 `workflow.py init` 都可以 | 不用處理 |
+| 欄位型別錯（題組寫成清單、小題寫成數字…） | 以前檢查中途當掉，現在寫出是第幾題哪一欄 | 照訊息修好再重跑 |
+| 盲測結果搬家 | 有答案的 `result.json` 以前放在要交出去的 `blind/` 裡，現在是卷資料夾的 `blind-result.json`（舊檔重發時自動搬）；非選沒作答算還沒盲測 | 只交 `blind/`；`resolution` 寫在新檔 |
+| 換圖也算改過 | 同檔名換掉圖檔、改大題說明或共用選項，審查、盲測、排版都會退回 | 照 `status` 補做 |
+| 下一步只有一個說法 | `NEXT.md`、`status`、`advance` 用同一個判斷；完成之後又改題會退回 | 自己改過審查手冊或盲測結果後跑一次 `status` |
+| 檢查程式不見了 | 找不到 `gates.py` 或 `item_diagnostics.py` 時 `check` 是 ERROR（以前只提醒） | 重裝技能 |
+| `--replace` | 題組整組換掉，不再留下舊的圖與共讀時間；兩個 Agent 同時存批次會排隊 | 看到「已經拿掉」的提醒時確認 |
+| 盲測會過期 | 盲測後改了題幹、選項、圖或答案：會考、學測的 `advance` 會退回盲測；段考與舊格式的盲測包只提醒 | `blind-packet --changed` 只重做那幾題 |
+| 排版 | 數學的 `3/4^2` 印成 3/(4²)、`x^2/3` 印成 (x²)/3（以前次方掛錯位置）；向量、根號、分數後面的平方不會掉到下一行；（應選 n 項）與（N 分）不斷行；印出來不到 130 dpi 的圖會提醒；學測整份卷多一則佔格率提醒；正式卷列出要翻頁對照的題組 | 重跑 `render`；數學卷看一次分數 |
+| 學測數B | 條件機率（D-11B-2）改算「機率」，不再算「數據分析」 | 提醒缺「數據分析」時，補一題 D-10-2 |
+| `workflow.py save-batch` | 重存一模一樣的一批，以前報「重複題號」，現在直接略過 | 不用處理 |
 
 ## 隱私與著作權
 
@@ -450,7 +452,7 @@ metadata:
 
 ## 來源與授權
 
-流程、格式與程式是自己寫的。`assets/forms.json` 的會考卷型、題組位置、各題位通過率，學測卷型（`gsat-*`）的題數、題型、配分、時間與計分方式，以及 `assets/official-item-fingerprints.json`、`assets/official-gsat-fingerprints.json`（111～115 年學測國綜選文指紋；都只有雜湊、沒有試題文字）與 `assets/official-discrimination.json`（會考各題位 113～115 官方鑑別度範圍），取自 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005；衍生自 `niansia/taiwan-exam`）整理的心測中心與大考中心公開資料；學測卷型的 `gsat_position_p`（111～115 年同題號通過率中位數與四分位距，只當參考、不進關卡）與 `assets/gsat-distributions.json`（學測單元、題型、題組、圖表分布門檻）取自上游 `niansia/taiwan-exam`（MIT，© 2026 niansia）的 `difficulty-profile.json` 與卷面量測；學測卷型的 `p_by_position` 仍留空。`school-*` 段考卷型是本技能自訂的預設。品質關卡（`paper.py check`、`gates.py`、`assets/stage-gates.json`）、可接續的出卷流程（`workflow.py`）、版面輸出與檢查（`layout.py`、`layout_check.py`、`safe_render.py`）、圖與照片（`figure.py`、`photo.py`）的做法參考該專案的驗證、出卷流程、排版、版面檢查、出處標記、畫圖與照片程式及文件，程式與文字為重寫，逐項對照寫在各 reference 的上游對照表。`assets/maps/` 的三個地圖檔由該專案整理，原始資料為內政部國土測繪中心「直轄市、縣(市)界線」（政府資料開放授權條款第 1 版，須標示出處）與 Natural Earth 國界（公有領域），見各檔的 `.source.json`。授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`。`assets/gsat-social-required-codes.json`（學測社會高一、高二部定必修學習內容碼 206 個）與 `assets/forms.json` 學測數學A／B 的 `unit_families`（111～115 年官方卷逐題分類的單元家族與每卷範圍）原樣收錄自上游 `niansia/taiwan-exam`（MIT，© 2026 niansia；授權檔同 `LICENSE-taiwan-cap-exam`），「學測卷面」關卡的其他門檻也取自它對 111～115 年官方卷的量測，程式為重寫。照藍圖自動配難度、非選規準與紙本 QR 的想法也參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字。
+流程、格式與程式是自己寫的；卷型、通過率、鑑別度、指紋、學測分布與地圖等資料，取自 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005）與它的上游 `niansia/taiwan-exam`（MIT，© 2026 niansia）整理的公開資料，地圖原始資料為內政部國土測繪中心（政府資料開放授權條款第 1 版，須標出處）與 Natural Earth（公有領域）。哪個檔取了什麼、哪些是重寫，逐項寫在 `NOTICE-taiwan-cap-exam`〈本技能採用的內容〉；授權全文在 `LICENSE-taiwan-cap-exam`。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SKILL_MD_0E95F5A366
 
 # mock-exam-builder/agents/openai.yaml
@@ -977,6 +979,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    "exam": "會考",
    "options_per_choice": 4,
    "unit_ranges": {
+    "code_units_note": "學習內容代碼屬於哪個單元（本技能照課綱內容歸類，補強卷用）；S-9-11 證明跨單元，不列",
+    "code_units": {"數與運算": ["N-7-1", "N-7-2", "N-7-3", "N-7-4", "N-7-5", "N-7-6", "N-7-7", "N-7-8", "N-7-9", "N-9-1"], "二次方根": ["N-8-1", "N-8-2"], "數列": ["N-8-3", "N-8-4", "N-8-5", "N-8-6"], "方程式與不等式": ["A-7-1", "A-7-2", "A-7-3", "A-7-4", "A-7-5", "A-7-7", "A-7-8"], "多項式與一元二次方程式": ["A-8-1", "A-8-2", "A-8-3", "A-8-4", "A-8-5", "A-8-6", "A-8-7"], "坐標與函數": ["G-7-1", "G-8-1", "A-7-6", "F-8-1", "F-8-2", "F-9-1", "F-9-2"], "平面幾何": ["S-7-1", "S-7-3", "S-7-4", "S-7-5", "S-8-1", "S-8-2", "S-8-3", "S-8-4", "S-8-5", "S-8-6", "S-8-7", "S-8-8", "S-8-9", "S-8-10", "S-8-11", "S-8-12"], "相似形與三角形三心": ["S-9-1", "S-9-2", "S-9-3", "S-9-4", "S-9-8", "S-9-9", "S-9-10"], "圓": ["S-9-5", "S-9-6", "S-9-7"], "立體與空間": ["S-7-2", "S-9-12", "S-9-13"], "統計": ["D-7-1", "D-7-2", "D-8-1", "D-9-1"], "機率": ["D-9-2", "D-9-3"]},
     "source": "官方 113～115 年會考選擇題逐題分類的每卷題數（三年不同時上下各放寬 1 題）。數字取自 alenhu2005/taiwan-cap-exam（MIT）scripts/cap_units.py 的量測；自然的生物、理化、地球科學比例在 rules.strand_share",
     "counts": {
      "數與運算": [
@@ -2742,11 +2746,11 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      ],
      "機率": [
       "D-10-4",
-      "D-11B-1"
+      "D-11B-1",
+      "D-11B-2"
      ],
      "數據分析": [
-      "D-10-2",
-      "D-11B-2"
+      "D-10-2"
      ],
      "矩陣": [
       "A-11B-1"
@@ -4107,6 +4111,17 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
       6
      ]
     },
+    "multi": {
+     "label": "多選題",
+     "count": [
+      2,
+      5
+     ],
+     "points_each": [
+      2,
+      5
+     ]
+    },
     "fill": {
      "label": "填充題",
      "count": [
@@ -4307,6 +4322,17 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      ],
      "points_each": [
       1,
+      6
+     ]
+    },
+    "multi": {
+     "label": "多選題",
+     "count": [
+      2,
+      10
+     ],
+     "points_each": [
+      2,
       6
      ]
     },
@@ -4935,7 +4961,559 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    "評鑑"
   ]
  },
- "form_fields_note": "每個卷型至少有 stage（國小／國中／高中）、exam（會考／學測／段考）、subject、summary、time_minutes、layout；layout 每段 from～to 是題號，type 是 choice（單選）、multi（多選）、fill（填充／選填）、truefalse（是非）、match（配合）、mixed（混合題組，小題的 item_type 寫在 parts 或依 mix 分配）、essay（非選）、writing（寫作）。gates 是這個卷型覆寫的品質門檻，格式和 assets/stage-gates.json 相同（依關卡分組，例如 {\"difficulty\": {\"mean_p\": [0.45, 0.65]}}）；可省略，省略就用學習階段與考試的預設。gsat_position_p（只有學測卷型）：p_median 與 p_iqr 依題號排列（index 0 是第 1 題，只含主編號，不含另起編號的中譯英與作文），null 表示對不上 115 年架構；years_with_data 是 5 年中有數字的年數；它只是參考，不會讓卷型被當成有題位通過率。"
+ "form_fields_note": "每個卷型至少有 stage（國小／國中／高中）、exam（會考／學測／段考）、subject、summary、time_minutes、layout；layout 每段 from～to 是題號，type 是 choice（單選）、multi（多選）、fill（填充／選填）、truefalse（是非）、match（配合）、mixed（混合題組，小題的 item_type 寫在 parts 或依 mix 分配）、essay（非選）、writing（寫作）。gates 是這個卷型覆寫的品質門檻，格式和 assets/stage-gates.json 相同（依關卡分組，例如 {\"difficulty\": {\"mean_p\": [0.45, 0.65]}}）；可省略，省略就用學習階段與考試的預設。gsat_position_p（只有學測卷型）：p_median 與 p_iqr 依題號排列（index 0 是第 1 題，只含主編號，不含另起編號的中譯英與作文），null 表示對不上 115 年架構；years_with_data 是 5 年中有數字的年數；它只是參考，不會讓卷型被當成有題位通過率。",
+ "commission": {
+  "說明": "命題前的構想簡報（workflow.py brief、expand 骨架的 _slot.brief 會讀）：難度軸、各科聚焦、素材類別。只給方向，不是題目；想法參考 niansia/taiwan-exam（MIT，© 2026 niansia）的 commission.json，內容依國小、國中、高中重寫。",
+  "axes": {
+   "閱讀": [
+    "答案就在同一句",
+    "兩處資訊要放在一起看",
+    "要讀出沒有明說的條件",
+    "材料互相牴觸或有侷限，得判斷能信到哪裡"
+   ],
+   "推理": [
+    "一個判斷就到答案",
+    "兩個條件要一起用",
+    "得排除另一種說得通的講法",
+    "要分情況討論，或自己找反例"
+   ],
+   "轉譯": [
+    "題目給什麼形式就用什麼形式",
+    "文字和圖表、算式互換一次",
+    "兩種以上資料合起來才看得懂",
+    "自己建立關係，再檢查它合不合理"
+   ],
+   "運算": [
+    "不用算或心算就好",
+    "紙筆一兩步",
+    "好幾步，中間的量要留著用",
+    "含未知量、範圍或端點，要比大小"
+   ],
+   "知識": [
+    "單一概念",
+    "同一單元的兩個概念",
+    "跨單元，自己決定用哪一個",
+    "把學過的概念搬到沒教過的情境"
+   ],
+   "干擾": [
+    "一種常見的錯",
+    "兩種看得出差別的錯",
+    "有一個選項只對一半",
+    "要找到關鍵反證才排除得掉"
+   ],
+   "遷移": [
+    "課堂上看過的樣子",
+    "換一種呈現方式",
+    "陌生，但條件都寫在題目裡",
+    "比較兩種做法各自適用到哪裡"
+   ],
+   "表達": [
+    "指出答案",
+    "一句話說出理由",
+    "引用材料當證據",
+    "回應相反意見，或說出限制"
+   ]
+  },
+  "levels": {
+   "易": 1,
+   "中": 2,
+   "難": 3
+  },
+  "very_hard_p": 0.3,
+  "level_name": [
+   "易",
+   "中",
+   "難",
+   "很難"
+  ],
+  "stage_cap": {
+   "國小": {
+    "*": 3,
+    "閱讀": 2,
+    "運算": 2,
+    "表達": 2
+   },
+   "國中": {
+    "*": 4,
+    "運算": 3
+   },
+   "高中": {
+    "*": 4
+   }
+  },
+  "subjects": {
+   "國文": {
+    "axes": [
+     "閱讀",
+     "推理",
+     "干擾"
+    ],
+    "check": "有作者的文章先和原文對過；兩篇比較的題目，少讀一篇就要答不出來；自己寫的情境不假裝成引用",
+    "focus": {
+     "國小": [
+      "從前後句猜出詞語的意思",
+      "人物為什麼這樣做",
+      "事情發生的先後",
+      "兩個句子語氣差在哪"
+     ],
+     "國中": [
+      "兩則材料對同一件事的看法差在哪",
+      "從細節推出作者沒說出口的態度",
+      "同一個字在不同句子裡的意思",
+      "圖表和文字說明哪裡對不上"
+     ],
+     "高中": [
+      "語氣在哪一句轉了方向",
+      "兩篇文章各自站在什麼前提上",
+      "說故事的人漏講了什麼",
+      "字義要放回當時才讀得通的地方"
+     ]
+    }
+   },
+   "英語": {
+    "axes": [
+     "閱讀",
+     "干擾",
+     "遷移"
+    ],
+    "check": "每個選項都放回原句念一次，文法、搭配、語意都要過；難度不靠冷僻字",
+    "focus": {
+     "國小": [
+      "看圖選出說得通的句子",
+      "從對話猜下一句",
+      "靠前後文確定字的意思",
+      "告示要人做什麼"
+     ],
+     "國中": [
+      "轉折詞之後意思往哪裡走",
+      "代名詞指的是誰",
+      "公告和訊息裡的時間、條件對不對得上",
+      "說話的人真正想要什麼"
+     ],
+     "高中": [
+      "代名詞與連接詞把哪兩句接起來",
+      "正式公告和私人信件講同一件事時差在哪",
+      "換句話說之後限制條件有沒有變",
+      "作者安排這一段的用意"
+     ]
+    }
+   },
+   "數學": {
+    "axes": [
+     "推理",
+     "轉譯",
+     "知識"
+    ],
+    "check": "先找最短的解法，再查定義域、單位、取整與端點；沒教過的公式寫在題目裡",
+    "focus": {
+     "國小": [
+      "換成同一個單位再比較",
+      "圖上的量和算式對起來",
+      "先估再算，看答案合不合理",
+      "同一件事用兩種算法檢查"
+     ],
+     "國中": [
+      "兩個人說法不同，判斷誰對",
+      "把文字條件寫成式子",
+      "從圖形找出沒畫出來的相等關係",
+      "換成比值或百分率後結論變了沒有"
+     ],
+     "高中": [
+      "利用對稱或不變的量少討論幾種情形",
+      "舉反例檢查條件夠不夠",
+      "圖形和代數兩條路互相驗證",
+      "先說清楚樣本空間再談機率"
+     ]
+    }
+   },
+   "數學B": {
+    "axes": [
+     "轉譯",
+     "推理",
+     "遷移"
+    ],
+    "check": "寫明母體、單位、取整與端點，數字要有說得出的意義；不用數A 才教的工具",
+    "focus": {
+     "高中": [
+      "比較的基準換了，結論還成不成立",
+      "方案在哪個範圍內可行",
+      "用簡化的模型估計，並說明差多少",
+      "從比率推回總量"
+     ]
+    }
+   },
+   "社會": {
+    "axes": [
+     "閱讀",
+     "推理",
+     "轉譯"
+    ],
+    "check": "寫清楚比較的年代、範圍與單位；要用的法規與時事放進材料，不考記不記得新聞",
+    "focus": {
+     "國小": [
+      "地圖上的方向與遠近",
+      "老照片和現在哪裡不同",
+      "規則改變後誰會受影響",
+      "用表格比較兩個地方"
+     ],
+     "國中": [
+      "資料是誰、在什麼時候留下的",
+      "換成比率後排名變了沒有",
+      "制度改變後人們會怎麼做",
+      "兩種說法各要什麼證據支持"
+     ],
+     "高中": [
+      "史料寫給誰看、立場在哪",
+      "空間尺度不同，結論能不能套用",
+      "規則下的誘因與沒算進去的成本",
+      "同一個現象的兩種解釋怎麼區分"
+     ]
+    }
+   },
+   "自然": {
+    "axes": [
+     "推理",
+     "轉譯",
+     "遷移"
+    ],
+    "check": "單位、對照組與誤差要交代；看得到的結果和推論的原因分開寫",
+    "focus": {
+     "國小": [
+      "只改一個條件才知道是誰的影響",
+      "把觀察記成表再說出規律",
+      "結果和原本猜的哪裡不同",
+      "用學過的現象解釋生活中的事"
+     ],
+     "國中": [
+      "哪個是操縱變因、哪個要固定",
+      "圖上轉折的地方發生了什麼",
+      "數據和說法不合時先懷疑哪裡",
+      "用粒子或能量解釋看得到的現象"
+     ],
+     "高中": [
+      "做哪個觀測才分得出兩個假說",
+      "誤差會不會改變結論",
+      "不合模型的數據代表什麼",
+      "不同尺度之間靠哪個守恆量連起來"
+     ]
+    }
+   },
+   "寫作": {
+    "axes": [
+     "閱讀",
+     "表達",
+     "推理"
+    ],
+    "check": "正反立場都要寫得出高分；先自己寫一份範文，再定規準與字數",
+    "focus": {
+     "國小": [
+      "把一個動作拆成小步驟寫",
+      "用五官寫一個地方",
+      "一件小事讓想法改變",
+      "看圖補上前因後果"
+     ],
+     "國中": [
+      "從一個物件寫出記得的人",
+      "意見不合之後怎麼和好",
+      "看到一個數字後想到身邊的誰",
+      "習慣是怎麼養成或改掉的"
+     ],
+     "高中": [
+      "同一個制度對不同的人公平嗎",
+      "數字能支持主張到哪裡",
+      "物件的細節帶出一段記憶",
+      "敘事的人什麼時候改變看法"
+     ]
+    }
+   }
+  },
+  "families": [
+   {
+    "name": "校園活動",
+    "forms": [
+     "企劃書與場地表",
+     "報名統計"
+    ],
+    "hinge": "人數、時間或經費的限制",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "家庭與採買",
+    "forms": [
+     "收據",
+     "賣場告示"
+    ],
+    "hinge": "單價、份量或折扣的比較基準",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "通勤與路線",
+    "forms": [
+     "時刻表",
+     "路線圖"
+    ],
+    "hinge": "先後順序與例外班次",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "運動與比賽",
+    "forms": [
+     "計分表",
+     "規則說明"
+    ],
+    "hinge": "勝負條件或分段成績",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "飲食與標示",
+    "forms": [
+     "營養標示",
+     "食譜步驟"
+    ],
+    "hinge": "每份與總量的差別",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "天氣與季節",
+    "forms": [
+     "氣象圖表",
+     "生活觀察紀錄"
+    ],
+    "hinge": "時間與地點的對照",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "生物與棲地",
+    "forms": [
+     "觀察日誌",
+     "調查樣區圖"
+    ],
+    "hinge": "調查範圍能推論到哪裡",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "地方與節慶",
+    "forms": [
+     "活動看板",
+     "長輩的回憶"
+    ],
+    "hinge": "年代與說法的差異",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "地圖與地形",
+    "forms": [
+     "地形圖或剖面圖",
+     "旅行筆記"
+    ],
+    "hinge": "比例尺與方向",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "實驗與量測",
+    "forms": [
+     "實驗紀錄表",
+     "裝置示意圖"
+    ],
+    "hinge": "控制條件與誤差",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "產品與設計",
+    "forms": [
+     "規格表",
+     "使用測試紀錄"
+    ],
+    "hinge": "容量、材料或安全限制",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "表演與音樂",
+    "forms": [
+     "節目表",
+     "排練紀錄"
+    ],
+    "hinge": "時間與人力的取捨",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "書信與日記",
+    "forms": [
+     "一封信",
+     "事後寫的日記"
+    ],
+    "hinge": "寫的時間不同，態度哪裡變了",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "工藝與職人",
+    "forms": [
+     "工序圖",
+     "學習筆記"
+    ],
+    "hinge": "步驟能不能調換",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "展覽與文物",
+    "forms": [
+     "展品說明牌",
+     "保存紀錄"
+    ],
+    "hinge": "從材料或用法推年代",
+    "stages": [
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "太空與星空",
+    "forms": [
+     "觀測時間序列",
+     "任務簡介"
+    ],
+    "hinge": "週期與觀察角度",
+    "stages": [
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "新聞與查證",
+    "forms": [
+     "兩則標題",
+     "更正說明"
+    ],
+    "hinge": "哪些話有證據、哪些沒有",
+    "stages": [
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "公共意見",
+    "forms": [
+     "問卷結果",
+     "會議發言"
+    ],
+    "hinge": "問到誰、漏了誰",
+    "stages": [
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "網路與社群",
+    "forms": [
+     "貼文與留言",
+     "編輯紀錄"
+    ],
+    "hinge": "資料怎麼被挑過",
+    "stages": [
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "健康與醫療",
+    "forms": [
+     "衛教單",
+     "追蹤數據"
+    ],
+    "hinge": "有沒有對照、追蹤多久",
+    "stages": [
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "能源與環境",
+    "forms": [
+     "用量曲線",
+     "現場紀錄"
+    ],
+    "hinge": "總量與變化率的差別",
+    "stages": [
+     "國中",
+     "高中"
+    ]
+   },
+   {
+    "name": "純學科",
+    "forms": [
+     "定義與例子",
+     "兩個待判斷的敘述"
+    ],
+    "hinge": "條件夠不夠、反例在哪裡",
+    "stages": [
+     "國小",
+     "國中",
+     "高中"
+    ]
+   }
+  ],
+  "steps": [
+   "先想三個解法或材料機制不同的構想，寫進 originality.candidates；只換主角或數字的不算不同",
+   "把關鍵材料遮住再做一次：還答得出來，就換材料，或改成純學科題",
+   "不看答案找最短解、另一個說得通的解讀和一個反例；改過題目就整題重做一次"
+  ]
+ }
 }
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_FORMS_JSON_2EBCD1F4F6
 
@@ -5010,6 +5588,13 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/gsat-distributions.json" <<
  },
  "english": {
   "visual": {"materials_min": 3, "sections_min": 2, "kinds_min": 2, "photos_min": 1}
+ },
+ "page_occupancy": {
+  "metric": "cells-18x25/1",
+  "ranges": {"國文綜合": [75.1, 84.7], "國寫": [46.0, 70.3], "英文": [65.1, 89.6], "數學A": [45.3, 58.0], "數學B": [45.2, 67.4], "社會": [69.8, 83.8], "自然": [61.8, 83.3]},
+  "official": {"國文綜合": [78.2, 84.7], "國寫": [53.8, 65.1], "英文": [65.1, 71.8], "數學A": [45.3, 49.1], "數學B": [49.5, 51.9], "社會": [69.8, 77.3], "自然": [61.8, 74.4]},
+  "mock": {"國文綜合": [75.1, 83.6], "國寫": [46.0, 70.3], "英文": [74.2, 89.6], "數學A": [46.2, 58.0], "數學B": [45.2, 67.4], "社會": [70.4, 83.8], "自然": [69.6, 83.3]},
+  "note": "正文佔格率：每份卷先取正文各頁的中位數，再取各年的最小～最大（排除封面、空白背面、公式頁、詳解）。official 是 111～115 年學測官方題本（本技能在本機量的，只有數字）；mock 是 112～115 學年度各一份全國第四次模擬考，取自 niansia/taiwan-exam（MIT，© 2026 niansia）core/gsat-mock-layout.json。ranges 取兩者的聯集，因為只用模考範圍時，官方英文卷與自然卷會被說成太空。只當排版複核的提醒，不是目標，也和題目難度無關；量法見 references/layout-checks.md〈occupancy〉。自己量過同卷型的考卷時改用本機的參考值"
  },
  "difficulty": {
   "levels": ["易", "中", "難"],
@@ -5411,6 +5996,1033 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/originality-record.json" <<
   }
 }
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_ORIGINALITY_RECORD_JSON_8DFDE0E232
+
+# mock-exam-builder/assets/practice-page.html
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/practice-page.html")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/practice-page.html" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_PRACTICE_PAGE_HTML_D13A1D94AA'
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta content="@@CSP@@" http-equiv="Content-Security-Policy">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>@@TITLE@@@@MARK@@</title>
+<style>
+:root{@@VARS@@;color-scheme:light}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;scroll-padding:16px 0 96px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.75 var(--font);overflow-wrap:anywhere}
+h1,h2,h3,p,ul,ol,figure,fieldset{margin:0;padding:0}
+*,*::before,*::after{box-sizing:border-box}
+fieldset{border:0;min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.wrap{width:min(1120px,100% - 32px);margin:auto}
+header{padding:28px 0 20px}
+h1{font-size:clamp(24px,3.4vw,34px);font-weight:900;line-height:1.35}
+h2{font-size:20px;font-weight:700;line-height:1.5}
+h3{font-size:18px;font-weight:700}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tag{display:inline-flex;align-items:center;padding:2px 12px;border-radius:999px;background:var(--brand-mist);color:var(--brand-deep);font-size:13px;font-weight:700}
+.kick{color:var(--brand-deep);font-weight:800;font-size:14px;letter-spacing:.06em}
+#intro{margin-top:10px;color:var(--sub);font-size:15px;max-width:46em}
+.card{min-width:0;margin-bottom:16px;padding:20px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.layout{display:grid;gap:20px;align-items:start;grid-template-columns:minmax(0,1fr) 300px}
+button{font:inherit;font-size:16px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:48px;min-width:48px;padding:8px 16px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--brand)}
+button:disabled{opacity:.5;cursor:default}
+button.go{background:linear-gradient(135deg,var(--btn-a),var(--btn-b));color:#fff;font-weight:800;border:0}
+button.txt{background:none;border-color:transparent;color:var(--brand-deep)}
+button[aria-pressed=true]{background:var(--brand-mist);border-color:var(--brand);color:var(--brand-deep)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+h3:focus,#result:focus{outline:none}
+input[type=text],input[type=number],textarea,select{font:inherit;font-size:17px;color:inherit;background:var(--card);border:1px solid var(--brand);border-radius:12px;min-height:48px;padding:8px 12px;width:100%;min-width:0}
+textarea{display:block;resize:vertical;line-height:1.7}
+select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:linear-gradient(45deg,transparent 50%,var(--brand-deep) 50%),linear-gradient(-45deg,transparent 50%,var(--brand-deep) 50%);background-position:calc(100% - 21px) 54%,calc(100% - 15px) 54%;background-size:6px 6px;background-repeat:no-repeat}
+input:disabled,textarea:disabled,select:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background-color:var(--paper);border-color:var(--line)}
+#notice{background:var(--mark-mist);border:1px solid var(--mark);border-radius:12px;padding:12px 16px;margin-bottom:16px;white-space:pre-line}
+#filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.sec{margin:26px 0 12px}
+.sec:first-child{margin-top:0}
+.sec p{color:var(--sub);font-size:15px}
+.stim p+p{margin-top:10px}
+.stim{border-left:4px solid var(--mark)}
+.qh{margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.qh .flag{margin-left:auto}
+.stem{white-space:normal}
+.sub{margin-top:10px}
+.fig{margin:14px 0}
+.pic{overflow:auto;border-radius:12px;background:#fff}
+.pic img{display:block;max-width:100%;height:auto;margin:auto}
+.pic.big img{max-width:none;width:220%}
+figcaption{font-size:14px;color:var(--sub);margin-top:4px}
+.tbl{overflow:auto;margin:12px 0}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:6px 12px;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:keep-all}
+td.long,th.long{min-width:13em;word-break:normal}
+details.alt{margin:8px 0;font-size:15px;color:var(--sub)}
+summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--brand-deep)}
+.opts{display:grid;gap:8px;margin-top:14px}
+.opt{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;position:relative}
+.opt:hover{border-color:var(--brand)}
+.opt input{position:absolute;opacity:0;width:100%;height:100%;left:0;top:0;margin:0;cursor:inherit}
+.opt b{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--sub);display:grid;place-items:center;font-size:16px;line-height:1}
+.multi .opt b{border-radius:8px}
+.opt .ot{min-width:0;flex:1}
+.opt .om{flex:none;font-size:14px;font-weight:700}
+.opt .om:empty{display:none}
+.opt:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:2px}
+@supports not selector(:has(*)){.opt:focus-within{outline:3px solid var(--brand);outline-offset:2px}}
+.opt.on{background:var(--brand-mist);border-color:var(--brand);color:var(--brand-deep)}
+.opt.on b{background:var(--brand);border-color:var(--brand);color:#fff}
+.opt.good{background:var(--ok-mist);border-color:var(--ok);color:var(--ok-deep)}
+.opt.good.on b{background:var(--ok);border-color:var(--ok)}
+.opt.bad{background:var(--bad-mist);border-color:var(--bad);color:var(--bad-deep)}
+.opt.bad b{background:var(--bad);border-color:var(--bad);color:#fff}
+.done .opt{cursor:default}
+.opt.thin{border-color:transparent;padding-left:0;margin-top:4px}
+.opt.thin b{display:none}
+.opt.thin::before{content:"";flex:none;width:24px;height:24px;border:1px solid var(--sub);border-radius:6px;display:grid;place-items:center;font-weight:900;line-height:1}
+.opt.thin.on{background:none}
+.opt.thin.on::before{content:"✓";background:var(--brand);border-color:var(--brand);color:#fff}
+.bare{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+.bare .opt{justify-content:center;padding:8px}
+.bare .ot{display:none}
+.bare .opt.good,.bare .opt.bad{flex-direction:column;gap:2px}
+.bare .om{font-size:13px;white-space:nowrap}
+.next{margin-top:14px}
+.next:empty{display:none}
+.cell{display:block;margin-top:12px;font-size:15px}
+.cell>span{display:block;margin-bottom:4px;color:var(--sub);font-weight:700}
+.bank{list-style:none;margin-top:12px;display:grid;gap:4px}
+.after{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.after:empty{margin:0}
+.verdict{flex:1 0 100%;font-weight:700}
+.verdict.correct{color:var(--ok-deep)}.verdict.incorrect,.verdict.blank{color:var(--bad-deep)}
+.after label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;color:var(--sub)}
+.after select{width:auto}
+.sol{margin-top:12px;padding:14px 16px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
+.sol>*+*{margin-top:10px}
+.sol ul{padding-left:1.3em}
+#panel{position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#clock{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-right:auto}
+#more{display:none}
+#count{margin-top:8px;font-size:15px}
+progress{display:block;appearance:none;width:100%;height:8px;margin:10px 0 14px;border:0;border-radius:999px;background:var(--line);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--brand);border-radius:999px}
+progress::-moz-progress-bar{background:var(--brand)}
+#map{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;margin-bottom:14px}
+#map p{grid-column:1/-1;font-size:13px;color:var(--sub);margin-top:4px}
+#map button{padding:2px;font-size:15px;position:relative;line-height:1.2}
+#map .f{background:var(--brand-mist);color:var(--brand-deep)}
+#map .correct{background:var(--ok-mist);border-color:var(--ok);color:var(--ok-deep)}
+#map .incorrect,#map .blank{background:var(--bad-mist);border-color:var(--bad);color:var(--bad-deep)}
+#map .m::after{content:"★";position:absolute;top:0;right:3px;font-size:12px;color:var(--mark-deep)}
+#acts{display:grid;gap:8px}
+#saved{font-size:13px;color:var(--sub);margin-top:12px}
+#result h2{font-weight:900;font-size:24px}
+#result .num{font-size:22px;font-weight:800;color:var(--brand-deep);margin:6px 0}
+#result .hint{color:var(--sub);font-size:15px;margin-top:8px}
+#result .num span{white-space:nowrap;margin-right:1em}
+#result table{width:100%;margin-top:12px;font-size:15px}
+#result th,#result td:nth-child(2){white-space:nowrap}
+#result td{word-break:normal}
+#result td:first-child{min-width:8em}
+#result .bar{margin-top:16px}
+.sheet .q{display:grid;grid-template-columns:44px minmax(0,1fr) 48px;gap:4px 8px;align-items:start;padding:10px 12px;margin-bottom:8px}
+.sheet .q h3{line-height:48px;font-size:17px;text-align:center;overflow-wrap:normal}
+.sheet .opts{display:flex;flex-wrap:wrap;gap:4px;margin:0}
+.sheet .opts .opt{width:48px;min-height:48px;padding:0;justify-content:center;border-radius:50%;border:0}
+.sheet .multi .opts .opt{border-radius:10px}
+.sheet .opts .opt b{width:42px;height:42px;font-size:17px}
+.sheet .opts .opt.good:not(.on) b{border:2px solid var(--ok)}
+.sheet .opt .ot,.sheet .opts .om{display:none}
+.sheet .flag{padding:0;margin:0}
+.sheet .after,.sheet .kind{grid-column:2/-1}
+.sheet .after{margin:0}
+.sheet .cell{margin:0}
+.sheet .kind{font-size:13px;color:var(--sub)}
+dialog{border:0;border-radius:18px;padding:24px;width:min(520px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink);background:var(--card);box-shadow:0 18px 50px rgba(0,0,0,.2)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin-bottom:8px}
+dialog .cell{margin-top:14px}
+dialog .err{color:var(--bad-deep);font-weight:700;margin-top:10px}
+dialog .bar{margin-top:20px;justify-content:flex-end}
+footer{padding:8px 0 40px;font-size:14px;color:var(--sub)}
+.v{font-style:italic;font-family:"Times New Roman",Times,serif}
+.frac{display:inline-block;text-align:center;vertical-align:middle;margin:0 .12em;line-height:1.25;font-size:.94em}
+.fn{display:block;border-bottom:1.5px solid currentColor;padding:0 .2em}
+.fd{display:block;padding:0 .2em}
+.rad{white-space:nowrap}
+.rc{border-top:1.5px solid currentColor;padding:0 .1em}
+.ri{font-size:.6em;margin-right:-.35em}
+.seg{text-decoration:overline}
+.vec,.arc{position:relative;display:inline-block;padding-top:.3em}
+.vec::before,.arc::before{position:absolute;left:0;right:0;top:-.5em;text-align:center;font-size:.8em;font-style:normal}
+.vec::before{content:"→"}.arc::before{content:"⌢"}
+.abs{padding:0 .06em}
+sup,sub{font-size:.7em;line-height:0}
+.nw{white-space:nowrap}
+.stem .blank,.stim .blank,.sub .blank,.ot .blank{white-space:nowrap}
+.gapno{display:inline-block;min-width:2.6em;text-align:center;border-bottom:1.5px solid currentColor;margin:0 .2em}
+.mat{line-height:1.3;display:inline-table;vertical-align:middle;margin:0 .2em;padding:0 .35em;border:0 solid currentColor}
+.mr{display:table-row}.mc{display:table-cell;padding:.1em .35em}
+.mat.cases{margin-left:0;padding-left:.1em}
+.lb{display:inline-block;vertical-align:middle;line-height:1;margin-left:.1em}
+.r2{transform:scaleY(2.6)}.r3{transform:scaleY(3.9)}.r4{transform:scaleY(5.2)}.r5{transform:scaleY(6.5)}.r6{transform:scaleY(7.8)}
+.mat.paren{border-width:0 1.5px;border-radius:.8em}
+.mat.brack,.mat.bars{border-width:0 1.5px}
+.mat{border-collapse:separate;border-spacing:0}
+.mat.brack{position:relative;border-width:0}
+.mat.brack::before,.mat.brack::after{content:"";position:absolute;top:0;bottom:0;width:.32em;border:1.5px solid currentColor}
+.mat.brack::before{left:0;border-right:0}.mat.brack::after{right:0;border-left:0}
+.mexp{display:inline-flex;align-items:flex-start;vertical-align:middle;white-space:nowrap}
+.mexp>sup{line-height:1;vertical-align:baseline}.mexp>sub{align-self:flex-end;line-height:1;vertical-align:baseline}
+.rad.tall{display:inline-flex;align-items:stretch;vertical-align:middle}
+.rad.tall>.rs{position:relative;width:.62em;visibility:hidden}
+.rad.tall>.rs::before{content:"";position:absolute;visibility:visible;inset:0;border-left:.62em solid currentColor;clip-path:polygon(0 calc(100% - .72em),30% calc(100% - .86em),52% calc(100% - .3em),90% 0,100% 0,100% .09em,95% .09em,58% 100%,46% 100%,22% calc(100% - .72em),4% calc(100% - .64em))}
+.rad.tall>.rc{display:block;padding:.16em .12em 0 .08em}
+.rad.tall>.ri{align-self:center;margin:0 -.5em 0 0;line-height:1;position:relative;top:-.2em}
+@media(max-width:860px){
+  .wrap{width:calc(100% - 24px)}
+  header{padding:18px 0 14px}
+  .layout{display:block}
+  .card{padding:16px}
+  footer{padding-bottom:120px}
+  #panel{position:fixed;top:auto;left:0;right:0;bottom:0;margin:0;border-radius:18px 18px 0 0;padding:10px 12px;max-height:82dvh;z-index:5;box-shadow:0 -6px 24px rgba(0,0,0,.12)}
+  #more{display:block}
+  #clock{font-size:20px}
+  #count{margin-top:4px;font-size:14px}
+  #panel:not(.open) .fold{display:none}
+  .sheet .q{grid-template-columns:28px minmax(0,1fr) 48px;gap:3px;padding:8px}
+  .sheet .opts{gap:2px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{#panel,#filters,.after,.flag,dialog,#notice{display:none!important}.layout{display:block}.card{break-inside:avoid}}
+</style>
+</head>
+<body class="@@MODE@@">
+<header class="wrap"><p class="kick" id="kick"></p><h1 id="title">@@TITLE@@</h1><p class="tags" id="tags">@@TAGS@@</p><p id="intro"></p></header>
+<main class="wrap layout">
+<div>
+<p id="notice" role="status" hidden></p>
+<section id="result" class="card" tabindex="-1" aria-label="結果" hidden></section>
+<nav id="filters" aria-label="篩選題目"></nav>
+<div id="list">@@BODY@@</div>
+<p id="empty" class="card" hidden></p>
+</div>
+<aside id="panel" class="card" aria-label="進度與題號">
+<div class="bar"><span id="clock" role="timer" aria-label="已用時間">00:00</span><button type="button" id="timer">開始計時</button><button type="button" id="more" aria-expanded="false" aria-controls="fold">題號、交卷</button></div>
+<p id="count"></p>
+<div id="fold" class="fold"><progress id="prog" max="1" value="0" aria-label="完成比例"></progress><nav id="map" aria-label="題號"></nav><div id="acts"></div><p id="saved"></p></div>
+</aside>
+</main>
+<footer class="wrap" id="foot">@@FOOT@@</footer>
+<dialog id="dlg" aria-labelledby="dlgt"><form method="dialog" id="dlgf" novalidate><h2 id="dlgt"></h2><div id="dlgb"></div><p class="err" id="dlge" role="alert"></p><div class="bar" id="dlga"></div></form></dialog>
+<noscript><p class="wrap card">作答、計時與核對需要瀏覽器開啟 JavaScript；上面的題目仍然可以直接看。這個檔的原始碼裡有答案。</p></noscript>
+<script type="application/json" id="data">@@DATA@@</script>
+<script id="logic">
+"use strict";
+/* 規則：對答案、選下一題、整理紀錄、檢查存檔。沒有碰畫面，可以單獨測。 */
+const ABC="ABCDEFGHIJ", LV={"易":1,"中":2,"難":3}, CAUSES=["觀念不清","方法選錯","計算失誤","條件漏看","題意誤解"];
+const FORMAT="mock-exam-builder/practice-record";
+const need=(ok,msg)=>{if(!ok)throw new Error(msg||"格式不對")};
+const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+const levelOf=it=>LV[it.difficulty]||2;
+const clampLv=n=>Math.min(3,Math.max(1,n));
+function newId(){return [...crypto.getRandomValues(new Uint8Array(12))].map(b=>(b+256).toString(16).slice(1)).join("")}
+function isoLocal(ms){
+  const d=new Date(ms), p=n=>String(n).padStart(2,"0"), o=-d.getTimezoneOffset();
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())
+    +(o<0?"-":"+")+p(Math.floor(Math.abs(o)/60))+":"+p(Math.abs(o)%60);
+}
+function clockText(ms){
+  const t=Math.floor(ms/1000), p=n=>String(n).padStart(2,"0"), h=Math.floor(t/3600);
+  return (h?p(h)+":":"")+p(Math.floor(t/60)%60)+":"+p(t%60);
+}
+/* 填充比對前只統一「一定不會改變意思」的寫法：全形半形、各種負號、頭尾空白、= / : , ( ) 旁邊的空白。
+   不做 NFKC、不刪中間的空白：10⁸ 會變 108，1 1/2 會變 11/2。其他寫法不同的一律交給學生自己核對。 */
+function same(s){
+  return String(s??"").replace(/[\uff01-\uff5e]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(/[\u3000\u00a0\u200b]/g," ")
+    .replace(/[−–—‐‑]/g,"-").replace(/[✕╳]/g,"×").trim().replace(/\s+/g," ").replace(/ ?([=/:,()]) ?/g,"$1");
+}
+function filled(it,a){
+  if(a==null)return false;
+  if(it.kind==="pick")return a.length>0;
+  if(it.kind==="open")return !!(a.t.trim()||a.p);
+  return a.some(x=>x.trim());
+}
+/* 對一題：v＝correct／incorrect／blank／unrated（還沒自己核對）；b＝key 對答案、exact 填充寫法完全相同、self 自評。
+   多選要完全相同才算對；沒有部分給分。 */
+function judge(it,a,self,key=it.key){
+  const has=filled(it,a);
+  if(it.kind==="pick"&&key)
+    return {v:!has?"blank":a.length===key.length&&key.every(k=>a.includes(k))?"correct":"incorrect",b:"key"};
+  if(it.kind==="match")return {v:!has?"blank":key.every((k,i)=>a[i]===k)?"correct":"incorrect",b:"key"};
+  if(it.kind==="fill"){
+    if(!has)return {v:"blank",b:"self"};
+    if(it.exact.every((x,i)=>x!==null&&same(x)===same(a[i])))return {v:"correct",b:"exact"};
+  }
+  if(typeof self==="boolean")return {v:self?"correct":"incorrect",b:"self"};
+  return {v:has?"unrated":"blank",b:"self"};
+}
+/* 「7-12、15」→ 題號集合 */
+function ranges(text,size){
+  const out=new Set();
+  for(const p of String(text||"").normalize("NFKC").split(/[\s,、]+/).filter(Boolean)){
+    const m=/^(\d+)(?:[-~](\d+))?$/.exec(p);
+    need(m&&+m[1]>=1&&+(m[2]||m[1])>=+m[1]&&+(m[2]||m[1])<=size,"題號「"+p+"」看不懂或超過題數，寫法例如 7-12、15");
+    for(let n=+m[1];n<=+(m[2]||m[1]);n++)out.add(n);
+  }
+  return out;
+}
+function sheetItems(cfg){
+  const shown=Array.from(cfg.labels), labels=cfg.labels==="○×"?["O","X"]:shown.map((_,i)=>ABC[i]);
+  const multi=ranges(cfg.multi,cfg.size), manual=ranges(cfg.manual,cfg.size);
+  return Array.from({length:cfg.size},(_,i)=>{
+    const open=manual.has(i+1), many=!open&&multi.has(i+1);
+    return {id:String(i+1),label:"第 "+(i+1)+" 題",short:String(i+1),kind:open?"open":"pick",type:open?"essay":many?"multi":"choice",
+      multi:many,labels:open?[]:labels,shown:open?[]:shown,key:null,exact:null,cells:0,section:0,group:null,codes:[],perf:[],
+      subtopic:null,content_none:false,difficulty:null,units:[],ref:null,ctx:"",mis:{}};
+  });
+}
+/* 答案有兩個以上的字母就是多選：重練時要能選好幾個 */
+const withKey=(items,key)=>key?items.map((it,i)=>key[i]&&key[i].length>1?{...it,multi:true,type:"multi"}:it):items;
+/* 貼上的答案 → 每題的選項清單；null 表示那一題自己核對。整欄空白回傳 null。
+   收：A B AC -（空白或逗號分開）、ABCD（每題一個字連寫）、ABCDA BCDAB（五題一組）、1.A 2.AC 3.-（有題號）。 */
+function parseKey(text,items){
+  const t=String(text).normalize("NFKC").toUpperCase().replace(/[−–—]/g,"-").replace(/[、,;]/g," ").replace(/(\d+)\s*[.):]\s*/g," $1:").trim();
+  if(!t)return null;
+  const n=items.length;
+  let parts=t.split(/\s+/);
+  if(parts.every(p=>/^\d+:.+$/.test(p))){
+    const byNo=new Map();
+    for(const p of parts){
+      const k=p.indexOf(":"), no=+p.slice(0,k);
+      need(no>=1&&no<=n,"沒有第 "+no+" 題（這張卡有 "+n+" 題）");
+      need(!byNo.has(no),"第 "+no+" 題寫了兩次");
+      byNo.set(no,p.slice(k+1));
+    }
+    const miss=items.findIndex((_,i)=>!byNo.has(i+1));
+    need(miss<0,"第 "+(miss+1)+" 題沒有答案；要自己核對的寫 "+(miss+1)+".-");
+    parts=items.map((_,i)=>byNo.get(i+1));
+  }else if(parts.length!==n){
+    const all=parts.join("");
+    if(all.length===n&&parts.every((p,i)=>p.length===5||(i===parts.length-1&&p.length<5)||parts.length===1))parts=Array.from(all);
+  }
+  need(parts.length===n,"要 "+n+" 個答案，現在有 "+parts.length+" 個。每題用空格隔開，多選連著寫（AC），自己核對的寫 -");
+  return parts.map((p,i)=>{
+    if(p==="-")return null;
+    need(items[i].kind==="pick",items[i].label+"設成自己核對，請寫 -");
+    const out=[];
+    for(const ch of p){
+      let k=items[i].shown.indexOf(ch==="X"&&items[i].shown.includes("×")?"×":ch==="O"&&items[i].shown.includes("○")?"○":ch);
+      if(k<0)k=items[i].labels.indexOf(ch);
+      need(k>=0&&!out.includes(items[i].labels[k]),items[i].label+"的答案「"+p+"」不在選項裡，或重複了");
+      out.push(items[i].labels[k]);
+    }
+    return out.sort();
+  });
+}
+/* ── 適性：挑下一題 ──
+   答錯先練同能力、低一級的新題；答對往上一級；一個能力最上面那級連對兩題（或沒有更難的新題而且連對兩題）就換下一個能力。
+   沒有剛好那一級就用最接近的，兩邊一樣近時答錯取簡單的、答對取難的；再來才換情境；沒有新題回傳 null。
+   看過答案卻沒自己核對的題（unrated）算用過，但不拿來判斷會不會。 */
+function unitStates(items,log){
+  const m=new Map();
+  log.forEach((r,at)=>{
+    if(r.v==="unrated")return;
+    for(const u of items[r.i].units){
+      const s=m.get(u)||{n:0,ok:0,run:0,top:0};
+      const good=r.v==="correct";
+      m.set(u,{n:s.n+1,ok:s.ok+good,run:good?s.run+1:0,good,at,
+        top:good?Math.max(s.top,levelOf(items[r.i])):0,level:levelOf(items[r.i])});   // top：最近一次答錯之後答對過的最高一級
+    }
+  });
+  return m;
+}
+function pickNext(items,log,start=2,focus=[]){
+  const used=new Set(log.map(r=>r.i)), open=items.map((_,i)=>i).filter(i=>!used.has(i));
+  if(!open.length)return null;
+  const st=unitStates(items,log), rated=log.filter(r=>r.v!=="unrated"), end=rated[rated.length-1], last=end?items[end.i]:null, first=new Map(focus.map(f=>[f.unit,f.level]));
+  const inUnit=u=>open.filter(i=>items[i].units.includes(u));
+  const want=u=>{const s=st.get(u);return s?clampLv(s.good?s.top+1:s.level-1):first.get(u)||start};
+  const passed=u=>{const s=st.get(u);return !!s&&s.run>=2&&!inUnit(u).some(i=>levelOf(items[i])>s.top)};
+  const order=[];
+  if(last)order.push(...last.units.filter(u=>!passed(u)));
+  order.push(...[...st].filter(([,s])=>!s.good).sort((a,b)=>b[1].at-a[1].at).map(([u])=>u));
+  order.push(...focus.map(f=>f.unit).filter(u=>!passed(u)));
+  for(const it of items)order.push(...it.units.filter(u=>!st.has(u)));
+  order.push(...[...st.keys()].filter(u=>!passed(u)),...st.keys());   // 都沒有別的可練了，才回到已經過關的能力
+  const best=(pool,lv,way)=>pool.reduce((b,i)=>{
+    const gap=levelOf(items[i])-lv, sc=4*Math.abs(gap)+(way*gap<0?2:0)+(last&&last.ctx&&items[i].ctx===last.ctx?1:0);
+    return b===null||sc<b.sc?{i,sc}:b;
+  },null).i;
+  const way=good=>good?1:-1;
+  for(const u of order){const pool=inUnit(u), s=st.get(u);if(pool.length)return best(pool,want(u),s?way(s.good):0)}
+  return end?best(open,clampLv(levelOf(last)+way(end.v==="correct")),way(end.v==="correct")):best(open,start,0);
+}
+/* ── 進度 ── */
+const newRound=(ids,now)=>({ids,ans:{},flag:{},self:{},cause:{},elapsed:0,paused:false,started:now,submitted:null});
+function fresh(D,now=Date.now()){
+  const s={v:1,attempt:newId()};
+  if(D.mode==="adaptive")return {...s,started:now,ended:null,start:D.start,log:[],cur:null,a:null,flag:false,shown:false,ms:0};
+  if(D.mode==="sheet")s.cfg={...D.cfg};
+  const n=D.mode==="sheet"?s.cfg.size:D.items.length;
+  return {...s,key:null,view:0,rounds:[newRound(Array.from({length:n},(_,i)=>i),now)]};
+}
+function cleanAnswer(it,a){
+  if(it.kind==="pick"){
+    need(Array.isArray(a)&&a.every(x=>it.labels.includes(x))&&new Set(a).size===a.length&&(it.multi||a.length<=1));
+    return [...a];
+  }
+  if(it.kind==="open"){need(isObj(a)&&typeof a.t==="string"&&a.t.length<=20000);return {t:a.t,p:a.p===true}}
+  need(Array.isArray(a)&&a.length===it.cells&&a.every(x=>typeof x==="string"&&x.length<=200));
+  if(it.kind==="match")need(a.every(x=>x===""||it.labels.includes(x)));
+  return [...a];
+}
+const okTime=x=>Number.isFinite(x)&&x>=0;
+/* 存檔可能壞掉、被改過或是別份卷的：逐欄檢查後重組，任何一處不對就丟錯，由畫面重新開始。 */
+function cleanState(raw,D){
+  need(isObj(raw)&&raw.v===1&&/^[a-f0-9]{24}$/.test(raw.attempt));
+  const out={v:1,attempt:raw.attempt};
+  let items=D.items;
+  if(D.mode==="sheet"){
+    const c=raw.cfg;
+    need(isObj(c)&&typeof c.title==="string"&&c.title.length<=60&&Number.isInteger(c.size)&&c.size>=1&&c.size<=200
+      &&typeof c.labels==="string"&&Array.from(c.labels).length>=2&&Array.from(c.labels).length<=10&&typeof c.subject==="string");
+    out.cfg={title:c.title,size:c.size,labels:c.labels,subject:c.subject,multi:String(c.multi||""),manual:String(c.manual||""),minutes:okTime(c.minutes)?c.minutes:null};
+    items=sheetItems(out.cfg);
+  }
+  const idx=i=>Number.isInteger(i)&&i>=0&&i<items.length;
+  if(D.mode==="adaptive"){
+    need(okTime(raw.started)&&(raw.ended===null||okTime(raw.ended))&&[1,2,3].includes(raw.start)&&Array.isArray(raw.log)&&raw.log.length<=items.length);
+    const seen=new Set();
+    out.log=raw.log.map(r=>{
+      need(isObj(r)&&idx(r.i)&&!seen.has(r.i)&&["correct","incorrect","unrated"].includes(r.v)&&["key","exact","self"].includes(r.b)&&(r.s===null||okTime(r.s)));
+      need(r.cause===null||CAUSES.includes(r.cause));
+      seen.add(r.i);
+      return {i:r.i,v:r.v,b:r.b,s:r.s,cause:r.cause,flag:r.flag===true,pick:typeof r.pick==="string"?r.pick:null};
+    });
+    need(raw.cur===null||idx(raw.cur));
+    out.shown=raw.shown===true;
+    need(raw.cur===null||!seen.has(raw.cur)||(out.shown&&out.log[out.log.length-1].i===raw.cur));
+    return {...out,started:raw.started,ended:raw.ended,start:raw.start,cur:raw.cur,a:raw.cur===null||raw.a===null?null:cleanAnswer(items[raw.cur],raw.a),
+      flag:raw.flag===true,ms:okTime(raw.ms)?raw.ms:0};
+  }
+  out.key=null;
+  if(raw.key!==null&&raw.key!==undefined){
+    need(D.mode==="sheet"&&Array.isArray(raw.key)&&raw.key.length===items.length);
+    out.key=raw.key.map((k,i)=>{need(k===null||(Array.isArray(k)&&k.length&&k.every(x=>items[i].labels.includes(x))));return k});
+    items=withKey(items,out.key);
+  }
+  need(Array.isArray(raw.rounds)&&raw.rounds.length>=1&&raw.rounds.length<=200&&Number.isInteger(raw.view)&&raw.view>=0&&raw.view<raw.rounds.length);
+  out.view=raw.view;
+  out.rounds=raw.rounds.map((r,n)=>{
+    need(isObj(r)&&Array.isArray(r.ids)&&r.ids.length&&r.ids.every(idx)&&new Set(r.ids).size===r.ids.length&&(n>0||r.ids.length===items.length));
+    need(okTime(r.elapsed)&&okTime(r.started)&&(r.submitted===null||okTime(r.submitted)));
+    const o={...newRound([...r.ids],r.started),elapsed:r.elapsed,paused:r.paused===true,submitted:r.submitted};
+    for(const i of r.ids){
+      const has=m=>isObj(m)&&i in m;
+      if(has(r.ans))o.ans[i]=cleanAnswer(items[i],r.ans[i]);
+      if(has(r.flag)&&r.flag[i]===true)o.flag[i]=true;
+      if(has(r.self)){need(typeof r.self[i]==="boolean");o.self[i]=r.self[i]}
+      if(has(r.cause)&&CAUSES.includes(r.cause[i]))o.cause[i]=r.cause[i];
+    }
+    return o;
+  });
+  need(raw.rounds.length===1||out.rounds[0].submitted!==null);
+  return out;
+}
+const keyOf=(S,items,i)=>S.key?S.key[i]:items[i].key;
+const resultOf=(S,items,r,i)=>judge(items[i],r.ans[i],r.self[i],keyOf(S,items,i));
+/* 重練：答錯、沒答、標記的題 */
+const toRedo=(S,items,r)=>r.ids.filter(i=>["incorrect","blank"].includes(resultOf(S,items,r,i).v)||r.flag[i]);
+/* ── 紀錄：只放判斷弱點要用的欄位；沒有姓名、題目、作答內容與正解 ── */
+function recordOf(D,items,S,now){
+  const row=(it,x)=>({id:it.id,type:it.type,codes:it.codes,perf:it.perf,subtopic:it.subtopic,content_none:it.content_none,
+    difficulty:it.difficulty,ref:it.ref,verdict:x.v,basis:x.b,flagged:!!x.flag,seconds:x.s??null,
+    error_category:x.v==="incorrect"&&x.cause||null,misconception:x.v==="incorrect"&&x.pick&&it.mis[x.pick]||null,retry:x.retry||null});
+  const one=(it,a)=>it.kind==="pick"&&!it.multi&&a&&a.length===1?a[0]:null;
+  const head={format:FORMAT,version:1,attempt:S.attempt,mode:D.mode,paper:{id:D.id,title:S.cfg?S.cfg.title:D.title},subject:(S.cfg?S.cfg.subject:D.subject)||null};
+  if(D.mode==="adaptive"){
+    return {...head,started_at:isoLocal(S.started),submitted_at:isoLocal(S.ended||now),exported_at:isoLocal(now),elapsed_seconds:S.log.reduce((t,r)=>t+(r.s||0),0),
+      time_limit_minutes:null,items:S.log.map(r=>row(items[r.i],{...r,pick:r.pick}))};
+  }
+  const r0=S.rounds[0], later=S.rounds.slice(1).filter(r=>r.submitted!==null);
+  return {...head,started_at:isoLocal(r0.started),submitted_at:isoLocal(r0.submitted||now),exported_at:isoLocal(now),
+    elapsed_seconds:Math.round(r0.elapsed/1000),time_limit_minutes:(S.cfg?S.cfg.minutes:D.limit)||null,
+    items:r0.ids.map(i=>{
+      const redo=later.filter(r=>r.ids.includes(i)).pop();
+      return row(items[i],{...resultOf(S,items,r0,i),flag:r0.flag[i],cause:r0.cause[i],pick:one(items[i],r0.ans[i]),
+        retry:redo?resultOf(S,items,redo,i).v:null});
+    })};
+}
+/* 依能力（代碼＋細項）整理：對幾題、共幾題、還有幾題沒核對 */
+function byUnit(items,rows){
+  const m=new Map();
+  for(const {i,v} of rows)for(const u of items[i].units){
+    const s=m.get(u)||{unit:u,ok:0,n:0,wait:0};
+    if(v==="unrated")s.wait++;else{s.n++;s.ok+=v==="correct"}
+    m.set(u,s);
+  }
+  return [...m.values()].sort((a,b)=>(a.n?a.ok/a.n:2)-(b.n?b.ok/b.n:2)||b.n-a.n);
+}
+</script>
+<script id="ui">
+"use strict";
+(()=>{
+const $=k=>document.getElementById(k);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const btn=(text,fn,cls,k)=>{const b=el("button",cls,text);b.type="button";b.onclick=fn;if(k)b.dataset.k=k;return b};
+const D=JSON.parse($("data").textContent), MODE=D.mode, KEY="practice-page:v1:"+MODE+":"+D.id, LAST="practice-page:last:"+MODE+":"+D.family;
+const AWAY=3*3600e3, ITEM_MAX=3600e3;   // 這麼久沒有碰頁面就當成離開，那段不算用時；一題超過一小時的秒數不可信，不記
+let items=D.items, S, filter="all", since=null, storage=true, dirty=false, seenMs=null;
+const VERDICT={correct:"✓ 答對",incorrect:"✗ 答錯",blank:"✗ 沒有作答",unrated:"還沒核對"};
+
+/* 提醒 */
+const notes=new Map();
+function say(k,text){
+  if(text)notes.set(k,text);else notes.delete(k);
+  const all=[...notes.values()].join("\n");
+  if($("notice").textContent!==all)$("notice").textContent=all;
+  $("notice").hidden=!notes.size;
+}
+/* 存檔：被擋、滿了、壞掉、換了題目都要說清楚，不能假裝有存 */
+function load(){
+  let raw=null;
+  try{raw=localStorage.getItem(KEY)}catch{storage=false}
+  let got=null;
+  if(raw!==null){
+    try{got=cleanState(JSON.parse(raw),D)}
+    catch{
+      say("broken","上次的進度讀不出來，已經重新開始。");
+      try{localStorage.setItem(KEY+":broken",raw)}catch{}
+    }
+  }else if(storage){
+    try{const last=localStorage.getItem(LAST);if(last&&last!==D.id)say("changed","這個瀏覽器做過同名、題號也一樣的卷子，但題目內容不同（改過了，或是另一份），所以從頭開始，舊的作答沒有接過來。")}catch{}
+  }
+  try{localStorage.setItem(LAST,D.id)}catch{storage=false}
+  return got||fresh(D);
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));storage=true;dirty=false}catch{storage=false;dirty=true}
+  stored();
+}
+function stored(){
+  say("store",storage?"":"這個瀏覽器現在不能存進度：關掉分頁，作答就不見了。做完請先下載紀錄再關。");
+  $("saved").textContent=storage?"進度存在這個瀏覽器，重開同一個檔可以接著做。共用的電腦用完請按「重新開始」清掉。":"";
+}
+addEventListener("beforeunload",e=>{if(!storage&&dirty)e.preventDefault()});
+addEventListener("storage",e=>{   // 同一個檔開了兩個分頁：跟著最新的走，不互相蓋掉
+  if(e.key!==KEY)return;
+  since=null;
+  try{S=e.newValue?cleanState(JSON.parse(e.newValue),D):fresh(D)}catch{return}
+  say("tabs","這份題目在另一個分頁也開著，已經換成那邊的進度。請只留一個分頁。");
+  setup();
+});
+
+/* 視窗 */
+function ask({title,body,ok,cancel="取消",run}){
+  $("dlgt").textContent=title;$("dlge").textContent="";
+  $("dlgb").replaceChildren(...[].concat(body||[]).map(x=>typeof x==="string"?el("p","",x):x));
+  const go=el("button","go",ok);go.type="submit";
+  $("dlga").replaceChildren(...(cancel?[btn(cancel,()=>$("dlg").close())]:[]),go);
+  $("dlgf").onsubmit=e=>{
+    e.preventDefault();
+    let then=null;
+    try{if(run)then=run()}catch(err){$("dlge").textContent=err.message;return}
+    $("dlg").close();
+    if(typeof then==="function")then();   // 關掉視窗後焦點會回到原本的按鈕，要換地方得等關掉再換
+  };
+  if(!$("dlg").open)$("dlg").showModal();
+}
+function field(label,input,hint){
+  const l=el("label","cell");
+  l.append(el("span","",label),input);
+  if(hint)l.append(el("span","",hint));
+  return l;
+}
+const textInput=(v,max)=>{const i=el("input");i.type="text";i.value=v;i.maxLength=max;return i};
+
+/* 碼錶 */
+const R=()=>S.rounds[S.view];
+const spent=()=>R().elapsed+(since===null?0:Math.max(0,Date.now()-since));
+let touched=Date.now();
+function away(){
+  if(MODE==="adaptive"||since===null||Date.now()-touched<=AWAY)return;
+  R().elapsed+=Math.max(0,touched-since);since=null;
+  say("away","中間超過 "+AWAY/3600e3+" 小時沒有動，那段時間沒有算進用時。繼續作答就會接著計時。");
+}
+for(const e of ["pointerdown","keydown","input","scroll"])addEventListener(e,()=>{away();touched=Date.now()},{capture:true,passive:true});
+function clock(on){
+  if(MODE==="adaptive")return;
+  away();
+  R().elapsed=spent();since=on&&R().submitted===null?Date.now():null;tick();
+}
+function tick(){
+  if(MODE==="adaptive")return;
+  away();
+  const ms=spent(), lim=(S.cfg?S.cfg.minutes:D.limit)||0, r=R();
+  $("clock").textContent=clockText(ms);
+  $("timer").textContent=since!==null?"暫停":r.elapsed?"繼續計時":"開始計時";
+  $("timer").hidden=r.submitted!==null;
+  if(S.view===0)say("time",lim&&r.submitted===null&&ms>lim*60000?"已經超過考試時間 "+lim+" 分鐘。可以交卷，也可以繼續做完。":"");
+}
+setInterval(()=>{if(since!==null)tick()},500);
+$("timer").onclick=()=>{const run=since===null;R().paused=!run;clock(run);save()};
+const itemSec=()=>S.ms>ITEM_MAX?null:Math.round(S.ms/1000);
+const itemMs=()=>S.ms+(seenMs===null?0:Math.max(0,Date.now()-seenMs));
+function itemClock(on){
+  if(MODE!=="adaptive")return;
+  S.ms=itemMs();seenMs=!on||S.cur===null||S.shown||document.hidden?null:Date.now();
+}
+document.addEventListener("visibilitychange",()=>{
+  if(MODE==="adaptive")itemClock(!document.hidden);
+  if(document.hidden&&(since!==null||MODE==="adaptive")){if(MODE!=="adaptive")clock(true);save()}
+});
+addEventListener("pagehide",()=>{if(MODE==="adaptive"){itemClock(false);if(S.cur!==null)save()}else if(since!==null){clock(false);save()}});
+addEventListener("pageshow",e=>{if(e.persisted)paint()});
+
+/* 卡片：題目與詳解是頁面上原本就有的，這裡只管狀態 */
+function dressCards(){
+  if(MODE==="adaptive")document.querySelectorAll(".stim .kick").forEach(k=>{k.textContent="這一題的材料"});
+  document.querySelectorAll("#list .q").forEach(card=>{
+    const i=+card.dataset.i;
+    card.classList.toggle("multi",items[i].multi);
+    if(!card.querySelector(".flag")){
+      const f=btn("標記",()=>flag(i),"flag");
+      f.setAttribute("aria-label","標記"+items[i].label);
+      card.querySelector(MODE==="sheet"?".slot":".qh").append(f);
+      if(MODE==="adaptive")card.append(el("div","next"));
+    }
+  });
+  document.querySelectorAll(".pic").forEach(p=>{
+    if(p.closest(".opt")||p.nextElementSibling?.classList.contains("zoom"))return;
+    const set=big=>{p.classList.toggle("big",big);b.textContent=big?"縮回整張":"放大圖";b.setAttribute("aria-pressed",String(big));p.tabIndex=big?0:-1};
+    const b=btn("",()=>set(!p.classList.contains("big")),"txt zoom");
+    set(innerWidth<600&&Number(p.querySelector("img").getAttribute("width"))>=900);   // 整題的截圖在手機上太小，先放大
+    p.after(b);
+  });
+}
+function buildSheet(){
+  $("list").replaceChildren(...items.map((it,i)=>{
+    const c=el("article","q card");c.id="q"+i;c.dataset.i=i;
+    const h=el("h3","",it.short);h.id="h"+i;h.tabIndex=-1;h.setAttribute("aria-label",it.label);
+    c.setAttribute("aria-labelledby",h.id);
+    const mid=el("div");
+    if(it.kind==="pick"){
+      const f=el("fieldset","opts");f.append(el("legend","sr",it.label+"的選項"));
+      it.labels.forEach((lab,k)=>{
+        const l=el("label","opt"), inp=el("input");
+        inp.type=it.multi?"checkbox":"radio";inp.name="o"+i;inp.value=lab;
+        l.dataset.o=lab;l.append(inp,el("b","",it.shown[k]),el("span","ot"),el("span","om"));f.append(l);
+      });
+      mid.append(f);
+    }else{
+      const t=el("textarea");t.rows=2;t.maxLength=20000;t.dataset.t="";t.setAttribute("aria-label",it.label+"的作答");
+      const l=el("label","opt thin"), inp=el("input"), s=el("span","ot","我寫在紙上了");
+      s.className="";inp.type="checkbox";inp.dataset.p="";l.append(inp,s);mid.append(t,l);
+    }
+    const slot=el("div","slot");
+    c.append(h,mid,slot);
+    if(it.multi||it.kind==="open")c.append(el("p","kind",it.multi?"多選":"自己核對"));
+    c.append(el("div","after"));
+    return c;
+  }));
+}
+const cur=i=>MODE==="adaptive"?(i===S.cur?S.a:null):R().ans[i];
+const locked=()=>MODE==="adaptive"?S.shown:R().submitted!==null;
+function readCard(card,i){
+  const it=items[i];
+  if(it.kind==="pick")return [...card.querySelectorAll(".opts input:checked")].map(x=>x.value);
+  if(it.kind==="open")return {t:card.querySelector("textarea").value,p:card.querySelector("[data-p]").checked};
+  return [...card.querySelectorAll(it.kind==="match"?"select[data-m]":"input[data-c]")].map(x=>x.value);
+}
+function onAnswer(e){
+  const card=e.target.closest(".q");
+  if(!card||locked()||e.target.closest(".after"))return;
+  const i=+card.dataset.i, a=readCard(card,i);
+  if(MODE==="adaptive"){S.a=a;save();paintCard(i);return}
+  if(filled(items[i],a))R().ans[i]=a;else delete R().ans[i];
+  if(since===null&&!R().paused)clock(true);   // 作答就開始計時，重開頁面後也會接著走；自己按過暫停就不自動開
+  save();paintCard(i);panel();
+}
+/* 文字欄只聽 input：change 在按下別的按鈕那一刻才來，會把那顆按鈕重畫掉，害第一下點空 */
+$("list").addEventListener("change",e=>{if(!e.target.matches("textarea,input[type=text]"))onAnswer(e)});
+$("list").addEventListener("input",e=>{if(e.target.matches("textarea,input[type=text]"))onAnswer(e)});
+$("list").addEventListener("submit",e=>e.preventDefault());
+$("list").addEventListener("click",e=>{   // 再點一次選好的選項就取消（換選項時，這時候新的選擇還沒記進來）
+  const t=e.target, card=t.closest(".q");
+  if(!t.matches(".opts input[type=radio]")||!card||locked()||!cur(+card.dataset.i)?.includes(t.value))return;
+  t.checked=false;clearCard(+card.dataset.i);
+});
+function clearCard(i){
+  if(MODE==="adaptive")S.a=null;else delete R().ans[i];
+  save();paintCard(i);panel();
+  $("q"+i).querySelector("input,textarea,select")?.focus();
+}
+function flag(i){
+  if(MODE==="adaptive"){
+    if(S.shown&&S.log.length&&S.log[S.log.length-1].i===i)S.log[S.log.length-1].flag=!S.log[S.log.length-1].flag;
+    S.flag=!S.flag;
+  }else if(R().flag[i])delete R().flag[i];else R().flag[i]=true;
+  save();
+  if(MODE!=="adaptive"&&filter!=="all"&&!shown(i))paint();else{paintCard(i);panel()}
+}
+function paintCard(i){
+  const card=$("q"+i), it=items[i], a=cur(i), done=locked(), key=S.key?S.key[i]:it.key, r=MODE==="adaptive"?null:R();
+  const log=MODE==="adaptive"&&done&&S.log.length&&S.log[S.log.length-1].i===i?S.log[S.log.length-1]:null;
+  const x=MODE==="adaptive"?(log?{v:log.v,b:log.b}:judge(it,a)):judge(it,a,r.self[i],key);
+  const marked=MODE==="adaptive"?(log?log.flag:S.flag):!!r.flag[i];
+  card.classList.toggle("done",done);
+  const f=card.querySelector(".flag");
+  f.setAttribute("aria-pressed",String(marked));f.textContent=MODE==="sheet"?(marked?"★":"☆"):marked?"★ 已標記":"標記";
+  card.querySelectorAll(".opts input").forEach(inp=>{
+    const on=!!a&&a.includes(inp.value), opt=inp.closest(".opt"), good=done&&!!key&&key.includes(inp.value), bad=done&&!!key&&on&&!good;
+    inp.checked=on;inp.disabled=done;
+    opt.classList.toggle("on",on);opt.classList.toggle("good",good);opt.classList.toggle("bad",bad);
+    opt.querySelector(".om").textContent=good?"✓ 正解":bad?"✗ 你選的":"";
+  });
+  const put=(node,v)=>{if(node.value!==v)node.value=v;node.disabled=done};
+  card.querySelectorAll("textarea").forEach(t=>put(t,a?a.t:""));
+  card.querySelectorAll("[data-p]").forEach(p=>{p.checked=!!a&&a.p;p.disabled=done;p.closest(".opt").classList.toggle("on",p.checked)});
+  card.querySelectorAll("input[data-c]").forEach((c,k)=>put(c,a?a[k]:""));
+  card.querySelectorAll("select[data-m]").forEach((c,k)=>put(c,a?a[k]:""));
+  const after=card.querySelector(".after"), focus=after.contains(document.activeElement)?document.activeElement.dataset.k:null;
+  after.replaceChildren();
+  const sol=$("s"+i);
+  if(!done){
+    if(MODE==="adaptive")after.append(checkButton(it,a));
+    if(filled(it,a)&&!(MODE==="sheet"&&it.kind==="pick"))after.append(btn("清除這題",()=>clearCard(i),"txt","clear"));
+    if(sol)sol.hidden=true;
+  }else{
+    const self=x.b==="self", v=el("p","verdict "+x.v);
+    const mine=it.kind==="pick"&&a&&a.length?"　你的作答 "+a.map(k=>it.shown[it.labels.indexOf(k)]).join("、"):"";
+    v.textContent=(self&&x.v!=="unrated"&&x.v!=="blank"?(x.v==="correct"?"✓ 自己核對：對":"✗ 自己核對：還沒對"):VERDICT[x.v])
+      +(MODE==="sheet"&&key?"　正解 "+key.map(k=>it.shown[it.labels.indexOf(k)]).join("、"):"")+mine;
+    after.append(v);
+    if(self&&!(it.kind!=="open"&&x.v==="blank")){   // 填充沒寫、答題卡沒選就是沒作答；非選可能寫在紙上忘了勾
+      const paper=filled(it,a)?"":"寫在紙上，";
+      for(const [val,text] of [[true,paper+"我對了"],[false,paper+"還沒全對"]]){
+        const b=btn(text,()=>rate(i,val),"","self"+val);
+        b.setAttribute("aria-pressed",String((MODE==="adaptive"?log&&log.v===(val?"correct":"incorrect"):r.self[i]===val)||false));
+        after.append(b);
+      }
+    }
+    if(x.v==="incorrect"&&(MODE!=="adaptive"||log)){
+      const s=el("select"), l=el("label","","卡在哪裡？（可以不選）");s.dataset.k="cause";
+      s.append(new Option("不確定",""),...CAUSES.map(c=>new Option(c,c)));
+      s.value=(log?log.cause:r.cause[i])||"";
+      s.onchange=()=>{if(log)log.cause=s.value||null;else if(s.value)r.cause[i]=s.value;else delete r.cause[i];save()};
+      l.append(s);after.append(l);
+    }
+    if(sol&&MODE!=="adaptive"){
+      const b=btn(sol.hidden?"看詳解":"收起詳解",()=>{sol.hidden=!sol.hidden;b.textContent=sol.hidden?"看詳解":"收起詳解";b.setAttribute("aria-expanded",String(!sol.hidden))},"","sol");
+      b.setAttribute("aria-expanded",String(!sol.hidden));b.setAttribute("aria-controls",sol.id);after.append(b);
+    }
+    if(sol&&MODE==="adaptive")sol.hidden=false;
+  }
+  if(MODE==="adaptive"){   // 下一題放在詳解後面，先看完再往下
+    $("h"+i).textContent="第 "+(S.log.length+(log?0:1))+" 題";
+    card.querySelector(".next").replaceChildren(...(log?[btn(pickNext(items,S.log,S.start,D.focus)===null?"看這一輪結果":"下一題",advance,"go","next")]:[]));
+  }
+  if(focus)after.querySelector('[data-k="'+focus+'"]')?.focus();
+}
+function rate(i,val){
+  if(MODE==="adaptive"){
+    const last=S.log[S.log.length-1];
+    if(last&&last.i===i){last.v=val?"correct":"incorrect";if(val)last.cause=null}
+    else S.log.push({i,v:val?"correct":"incorrect",b:"self",s:itemSec(),cause:null,flag:S.flag,pick:null});
+  }else R().self[i]=val;
+  save();paintCard(i);panel();
+  if(MODE!=="adaptive")result();
+  $("q"+i).querySelector('[data-k="'+(MODE==="adaptive"?"next":"self"+val)+'"]')?.focus();
+}
+
+/* 看得到哪些題 */
+function pending(i){
+  const r=R();
+  return r.submitted===null?!filled(items[i],r.ans[i]):toRedo(S,items,{...r,ids:[i]}).length>0||resultOf(S,items,r,i).v==="unrated";
+}
+const shown=i=>MODE==="adaptive"?i===S.cur&&S.ended===null:R().ids.includes(i)&&(filter==="all"||(filter==="todo"?pending(i):!!R().flag[i]));
+function visibility(){
+  const on=items.map((_,i)=>shown(i));
+  items.forEach((_,i)=>{$("q"+i).hidden=!on[i]});
+  document.querySelectorAll(".stim").forEach(g=>{g.hidden=!items.some((it,i)=>on[i]&&it.group===g.dataset.group)});
+  document.querySelectorAll(".sec").forEach(s=>{s.hidden=MODE==="adaptive"||!items.some((it,i)=>on[i]&&it.section===+s.dataset.sec)});
+  const none=!on.some(Boolean)&&!(MODE==="adaptive"&&S.ended!==null);
+  $("empty").hidden=!none;
+  $("empty").textContent=filter==="flag"?"沒有標記的題目。":locked()?"沒有要重練的題目。":"每一題都作答了。";
+}
+function filters(){
+  if(MODE==="adaptive"){$("filters").hidden=true;return}
+  const r=R(), done=r.submitted!==null;
+  const list=[["all","全部",r.ids.length],["todo",done?"要重練或核對":"還沒作答",r.ids.filter(pending).length],["flag","標記",r.ids.filter(i=>r.flag[i]).length]];
+  const had=document.activeElement?.dataset?.k;
+  $("filters").replaceChildren(...list.map(([k,t,n])=>{
+    const b=btn(t+" "+n,()=>{filter=k;paint()},"","f-"+k);b.setAttribute("aria-pressed",String(filter===k));return b}));
+  if(had?.startsWith("f-"))$("filters").querySelector('[data-k="'+had+'"]')?.focus();
+}
+function jump(i){
+  if(!shown(i)){filter="all";paint()}
+  fold(false);
+  $("q"+i).scrollIntoView({block:"start"});$("h"+i).focus({preventScroll:true});
+}
+function fold(open){$("panel").classList.toggle("open",open);$("more").setAttribute("aria-expanded",String(open));$("more").textContent=open?"收起":MODE==="adaptive"?"選單":locked()?"題號、重練":"題號、交卷"}
+$("more").onclick=()=>fold(!$("panel").classList.contains("open"));
+
+function panel(){
+  if(MODE==="adaptive")return adaptivePanel();
+  const r=R(), done=r.submitted!==null, n=r.ids.length, got=r.ids.filter(i=>filled(items[i],r.ans[i])).length, marks=r.ids.filter(i=>r.flag[i]).length;
+  const res=new Map(r.ids.map(i=>[i,resultOf(S,items,r,i)]));
+  const right=r.ids.filter(i=>res.get(i).v==="correct").length;
+  $("count").textContent=(S.view?"重練第 "+S.view+" 次　":"")+(done?"答對 "+right+"／"+n+" 題":"已作答 "+got+"／"+n+" 題")+(marks?"　標記 "+marks+" 題":"");
+  $("prog").max=n;$("prog").value=done?right:got;
+  const map=[];let sec=null;
+  const many=new Set(r.ids.map(i=>items[i].section)).size>1;
+  for(const i of r.ids){
+    if(many&&items[i].section!==sec){sec=items[i].section;map.push(el("p","",D.sections[sec]||""))}
+    const v=res.get(i).v, on=filled(items[i],r.ans[i]);
+    const b=btn(items[i].short,()=>jump(i),(done?v:on?"f":"")+(r.flag[i]?" m":""));
+    if(done&&v!=="unrated")b.append(v==="correct"?"✓":"✗");
+    b.setAttribute("aria-label",items[i].label+"，"+(done?VERDICT[v].replace(/^[✓✗] /,""):on?"已作答":"還沒作答")+(r.flag[i]?"，已標記":""));
+    map.push(b);
+  }
+  $("map").replaceChildren(...map);
+  const acts=[];
+  if(!done)acts.push(btn(S.view?"交出這次重練":"交卷",submit,"go"));
+  else{
+    const redo=toRedo(S,items,r).length, open=S.view===0?S.rounds.findIndex(x=>x.submitted===null):-1;
+    if(open>0)acts.push(btn("繼續上次的重練",()=>go(open),"go"));
+    else if(redo)acts.push(btn("重練 "+redo+" 題",redoRound,"go"));
+    acts.push(btn("下載作答紀錄",download));
+    if(MODE==="sheet"&&S.view===0)acts.push(btn(S.key?"修改答案":"貼上答案核對",enterKey));
+  }
+  if(S.view)acts.push(btn("回到原卷結果",()=>go(0)));
+  else{
+    if(MODE==="sheet"&&!done)acts.push(btn("設定題數與選項",configure));
+    acts.push(btn("重新開始",restart,"txt"));
+  }
+  $("acts").replaceChildren(...acts);
+  fold($("panel").classList.contains("open"));filters();
+}
+
+/* 交卷、重練 */
+function submit(){
+  const r=R(), left=r.ids.filter(i=>!filled(items[i],r.ans[i]));
+  const say_=left.length?"還有 "+left.length+" 題沒作答（"+left.slice(0,8).map(i=>items[i].label).join("、")+(left.length>8?"…":"")+"）。":"每一題都作答了。";
+  ask({title:S.view?"交出這次重練":"交卷",body:[say_,"交卷後這一輪的作答不能再改。"],ok:"交卷",cancel:"回去作答",run(){
+    clock(false);R().submitted=Date.now();filter="all";fold(false);save();paint();
+    return MODE==="sheet"&&S.view===0&&!S.key?enterKey:toResult;
+  }});
+}
+function toResult(){$("result").focus({preventScroll:true});scrollTo(0,0)}
+function go(view){clock(false);S.view=view;filter="all";fold(false);hideSolutions();save();paint();scrollTo(0,0)}
+const hideSolutions=()=>document.querySelectorAll(".sol").forEach(s=>{s.hidden=true});
+function redoRound(){
+  const ids=toRedo(S,items,R());
+  ask({title:"重練 "+ids.length+" 題",body:["只列出答錯、沒作答和標記的題目，原卷結果會留著。","剛看過詳解就重練，比較像複習；隔天再練一次更準。"],ok:"開始重練",run(){
+    need(S.rounds.length<200,"重練太多次了，請下載紀錄後重新開始");
+    S.rounds.push(newRound(ids,Date.now()));go(S.rounds.length-1);
+    return ()=>$("h"+ids[0]).focus({preventScroll:true});
+  }});
+}
+function restart(){
+  ask({title:"重新開始",body:["會清掉這份題目在這個瀏覽器裡的作答、標記與時間，不能復原。",...(MODE==="adaptive"?S.log.length:S.rounds[0].submitted)?["要留下這次結果，請先按「下載作答紀錄」。"]:[]],ok:"清掉並重新開始",run(){
+    since=null;seenMs=null;const cfg=S.cfg;
+    try{localStorage.removeItem(KEY+":broken")}catch{}   // 讀不出來的舊進度也一起清掉
+    S=fresh(D);
+    if(cfg){S.cfg=cfg;S.rounds=[newRound(Array.from({length:cfg.size},(_,i)=>i),Date.now())]}
+    filter="all";notes.clear();hideSolutions();fold(false);setup();save();scrollTo(0,0);
+  }});
+}
+function unitTable(rows){
+  const list=byUnit(items,rows);
+  if(!list.length)return null;
+  const t=el("table"), h=t.createTHead().insertRow(), b=t.createTBody();
+  for(const x of ["單元","答對",""])h.append(el("th","",x));
+  for(const s of list){
+    const r=b.insertRow(), base=s.unit.split("｜")[0];
+    r.append(el("td","",(D.names[base]?D.names[base]+"（"+s.unit+"）":s.unit)),el("td","",s.ok+"／"+s.n),
+      el("td","",s.wait?"還有 "+s.wait+" 題沒核對":s.n<2?"只有 1 題，還看不準":s.ok/s.n<=.5?"先補這個":s.ok===s.n?"都對":"再練幾題"));
+  }
+  const w=el("div","tbl");w.append(t);
+  return w;
+}
+function result(){
+  const box=$("result");
+  if(MODE==="adaptive"){
+    box.hidden=S.ended===null;if(box.hidden)return;
+    const ok=S.log.filter(r=>r.v==="correct").length, wait=S.log.filter(r=>r.v==="unrated").length;
+    box.replaceChildren(el("h2","","這一輪的結果"),el("p","num","練了 "+S.log.length+" 題，答對 "+ok+" 題"+(wait?"，沒核對 "+wait+" 題":"")),
+      el("p","hint","題目會跟著作答變難或變簡單，所以答對率不能和考卷比，也不換算級分。下載紀錄交給學習診斷，下一份補強卷會照它出。"));
+    const t=unitTable(S.log.map(r=>({i:r.i,v:r.v})));if(t)box.append(t);
+    const bar=el("div","bar");bar.append(btn("下載作答紀錄",download,"go"),...(S.log.length<items.length?[btn("繼續練",()=>{S.ended=null;advance()})]:[]),btn("重新開始",restart));
+    box.append(bar);return;
+  }
+  const r=R();
+  box.hidden=r.submitted===null;if(box.hidden)return;
+  const rows=r.ids.map(i=>({i,...resultOf(S,items,r,i)})), auto=rows.filter(x=>x.b!=="self"), self=rows.filter(x=>x.b==="self"&&["correct","incorrect"].includes(x.v));
+  const ok=l=>l.filter(x=>x.v==="correct").length, wait=rows.filter(x=>x.v==="unrated").length;
+  box.replaceChildren(el("h2","",S.view?"重練結果（第 "+S.view+" 次）":"交卷結果"));
+  const line=[];
+  if(auto.length)line.push("對答案 "+ok(auto)+"／"+auto.length+" 題");
+  if(self.length)line.push("自己核對 "+ok(self)+"／"+self.length+" 題");
+  const blank=rows.filter(x=>x.v==="blank").length;
+  if(blank)line.push("沒作答 "+blank+" 題");
+  if(wait)line.push("還沒核對 "+wait+" 題");
+  const num=el("p","num");num.append(...line.flatMap(x=>[el("span","",x)," "]));
+  box.append(num,el("p","hint","用時 "+clockText(r.elapsed)+"。多選要全部選對才算對，沒有部分給分，也不換算級分。"));
+  if(wait)box.append(el("p","hint","還有 "+wait+" 題要自己核對："+(MODE!=="sheet"?"逐題看詳解，再":S.key?"逐題對照手上的解答，再":"貼上答案，或逐題")+"按「我對了」或「還沒全對」。沒核對的不會算進診斷。"));
+  const secs=[...new Set(rows.map(x=>items[x.i].section))];
+  if(secs.length>1){
+    const p=el("p","hint",secs.map(s=>{const l=rows.filter(x=>items[x.i].section===s);return (D.sections[s]||"").replace(/（.*$/,"")+" "+ok(l)+"／"+l.length}).join("　"));
+    box.append(p);
+  }
+  const t=unitTable(rows);if(t)box.append(t);
+  const bar=el("div","bar"), redo=toRedo(S,items,r).length;
+  bar.append(btn("下載作答紀錄",download,"go"));
+  if(MODE==="sheet"&&S.view===0)bar.append(btn(S.key?"修改答案":"貼上答案核對",enterKey));
+  if(redo&&!(S.view===0&&S.rounds.some(x=>x.submitted===null)))bar.append(btn("重練 "+redo+" 題",redoRound));
+  if(S.view)bar.append(btn("回到原卷結果",()=>go(0)));
+  box.append(bar);
+}
+
+/* 下載 */
+function download(){
+  const now=Date.now(), rec=recordOf(D,items,S,now), text=JSON.stringify(rec,null,1), name="練習紀錄-"+rec.submitted_at.slice(0,10)+"-"+rec.attempt.slice(0,6)+".json";
+  const wait=rec.items.filter(x=>x.verdict==="unrated").length;
+  const area=el("textarea");area.rows=5;area.readOnly=true;area.value=text;area.setAttribute("aria-label","紀錄內容");
+  const more=el("details");more.append(el("summary","","下載不了？複製這段文字存成 .json"),area,btn("複製",async()=>{
+    try{await navigator.clipboard.writeText(text)}catch{area.select();document.execCommand("copy")}
+    $("dlge").textContent="已複製。";
+  }));
+  ask({title:"下載作答紀錄",body:["紀錄裡只有：卷名、題號、單元代碼、難度、對錯、標記、用時，和你選的「卡在哪裡」。沒有姓名、題目、作答內容，也沒有正解。",
+    ...(wait?["還有 "+wait+" 題沒有自己核對，那幾題不會算進診斷。"]:[]),"檔名 "+name,more],ok:"下載",cancel:"關閉",run(){
+    const a=el("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }});
+}
+
+/* 答題卡 */
+function enterKey(){
+  const t=el("textarea");t.rows=5;t.placeholder="A B AC -";
+  t.value=S.key?S.key.map((k,i)=>k?k.map(x=>items[i].shown[items[i].labels.indexOf(x)]).join(""):"-").join(" "):"";
+  ask({title:"貼上答案",body:[field("參考答案",t,"每題用空格隔開，多選連著寫（AC），自己核對的寫 -。全部單選可以連寫（ABCD）。也可以帶題號（1.A 2.AC 3.-）。"),
+    "留白就先不核對，之後再補。"],ok:"核對",run(){
+    S.key=parseKey(t.value,items);setup();save();return toResult;
+  }});
+}
+function configure(){
+  const c=S.cfg, name=textInput(c.title,60), size=el("input"), lab=el("select"), sub=el("select"), multi=textInput(c.multi,200), man=textInput(c.manual,200), min=el("input");
+  size.type=min.type="number";size.min=1;size.max=200;size.value=c.size;min.min=1;min.max=600;min.value=c.minutes||"";
+  for(const x of ["ABC","ABCD","ABCDE","ABCDEF","ABCDEFGHIJ","1234","12345","○×"])lab.append(new Option(x,x));
+  lab.value=c.labels;
+  for(const x of ["","數學","國文","英語","自然","社會","寫作"])sub.append(new Option(x||"不指定",x));
+  sub.value=c.subject;
+  ask({title:"設定題數與選項",body:[field("名稱（會寫進紀錄，請不要寫姓名）",name),field("科目（學習診斷要用）",sub),field("題數（1～200）",size),field("選項",lab),
+    field("多選題號（沒有就留白）",multi,"例如 7-12、15"),field("自己核對的題號（非選，沒有就留白）",man,"例如 26-27"),field("考試時間（分鐘，可留白）",min),
+    "改題數或選項會清掉目前的作答；只改其他項目會保留。"],ok:"套用",run(){
+    const n=Number(size.value), title=name.value.trim(), m=Number(min.value);
+    need(min.value===""||(m>0&&m<=600),"考試時間要是 1～600 分鐘");need(title,"請寫名稱");need(Number.isInteger(n)&&n>=1&&n<=200,"題數要 1～200");
+    const next={title,size:n,labels:lab.value,subject:sub.value,multi:multi.value.trim(),manual:man.value.trim(),minutes:m>0?m:null};
+    const made=sheetItems(next);
+    const both=[...ranges(next.multi,n)].filter(x=>ranges(next.manual,n).has(x));
+    need(!both.length,"第 "+both.join("、")+" 題同時寫在多選和自己核對");
+    const keep=n===c.size&&next.labels===c.labels;
+    S.cfg=next;
+    if(!keep){since=null;S.rounds=[newRound(made.map((_,i)=>i),Date.now())];S.attempt=newId();S.key=null;S.view=0}
+    setup();save();
+  }});
+}
+
+/* 適性練習 */
+function checkButton(it,a){
+  const manual=it.kind==="open", b=btn(manual?"看參考答案，自己核對":"核對答案",()=>{
+    itemClock(false);S.shown=true;
+    const x=judge(it,S.a), one=it.kind==="pick"&&!it.multi&&S.a?S.a[0]:null;
+    if(x.b!=="self")S.log.push({i:S.cur,v:x.v,b:x.b,s:itemSec(),cause:null,flag:S.flag,pick:one});
+    save();paintCard(S.cur);panel();
+    $("q"+S.cur).querySelector('[data-k="next"],[data-k="selftrue"]')?.focus({preventScroll:true});
+    $("q"+S.cur).querySelector(".after").scrollIntoView({block:"center"});
+  },"go","check");
+  b.disabled=!filled(it,a);
+  return b;
+}
+function advance(){
+  itemClock(false);
+  S.cur=pickNext(items,S.log,S.start,D.focus);S.a=null;S.shown=false;S.flag=false;S.ms=0;
+  if(S.cur===null)S.ended=Date.now();
+  itemClock(true);save();paint();scrollTo(0,0);
+  if(S.cur!==null)$("h"+S.cur).focus({preventScroll:true});else toResult();
+}
+function adaptivePanel(){
+  $("timer").hidden=true;$("map").hidden=true;
+  const ok=S.log.filter(r=>r.v==="correct").length;
+  $("clock").setAttribute("role","status");$("clock").setAttribute("aria-label","已練題數");
+  $("clock").textContent=S.log.length+"／"+items.length+" 題";
+  $("count").textContent="答對 "+ok+" 題";
+  $("prog").max=items.length;$("prog").value=S.log.length;
+  const acts=[];
+  if(S.ended===null){
+    if(!S.log.length&&!S.shown){
+      const s=el("select");["易","中","難"].forEach((t,k)=>s.append(new Option(t,k+1)));s.value=S.start;
+      s.onchange=()=>{S.start=+s.value;S.cur=null;advance()};
+      acts.push(field("從哪一級開始",s));
+    }else acts.push(btn("結束這一輪",()=>{
+      itemClock(false);S.ended=Date.now();
+      // 看過答案、還沒自己核對就結束：記成沒核對，之後繼續練不再出這一題
+      if(S.shown&&!S.log.some(r=>r.i===S.cur))S.log.push({i:S.cur,v:"unrated",b:"self",s:itemSec(),cause:null,flag:S.flag,pick:null});
+      if(!S.shown){S.cur=null;S.a=null}
+      fold(false);save();paint();toResult()}));
+  }
+  if(S.log.length)acts.push(btn("下載作答紀錄",download));
+  acts.push(btn("重新開始",restart,"txt"));
+  $("acts").replaceChildren(...acts);fold($("panel").classList.contains("open"));
+}
+
+function paint(){
+  const list=MODE==="adaptive"?(S.cur===null?[]:[S.cur]):R().ids;
+  visibility();
+  for(const i of list)paintCard(i);
+  panel();result();tick();
+  $("filters").hidden=MODE==="adaptive";
+}
+function heading(){
+  const sheet=MODE==="sheet", title=sheet?S.cfg.title:D.title, sub=sheet?S.cfg.subject:D.subject, lim=sheet?S.cfg.minutes:D.limit;
+  $("title").textContent=title;document.title=title+(sheet?"（答題卡）":"（含答案，個人練習用）");
+  $("kick").textContent=sheet?"空白答題卡":MODE==="adaptive"?"適性練習":"離線自習";
+  const tags=[...(sheet?[]:["含答案，個人練習用"]),sub,(sheet?S.cfg.size:D.items.length)+" 題",...(lim&&MODE!=="adaptive"?["考試時間 "+lim+" 分鐘"]:[])].filter(Boolean);
+  $("tags").replaceChildren(...tags.map(t=>el("span","tag",t)));
+  $("intro").textContent=sheet?"搭配手上的紙本或 PDF 題本作答，交卷後貼上答案核對。再點一次選好的選項可以取消。這張卡沒有題目，也沒有答案。"
+    :MODE==="adaptive"?"一次一題，做完就核對：答錯先練同一個單元、簡單一點的新題，答對就往上一級。這個檔有答案，不要發給要考試的人。"
+    :"照考卷順序作答，交卷後才看得到詳解。這個檔有答案，不要發給要考試的人。";
+}
+function setup(){
+  if(MODE==="sheet"){
+    items=withKey(sheetItems(S.cfg),S.key);
+    for(const r of S.rounds)for(const i of Object.keys(r.ans)){   // 題型或答案改過，舊的作答形式不合就清掉那一題
+      try{r.ans[i]=cleanAnswer(items[i],r.ans[i])}catch{delete r.ans[i]}
+    }
+    buildSheet();
+  }
+  heading();dressCards();
+  if(MODE==="adaptive"){
+    if(S.cur===null&&S.ended===null){S.cur=pickNext(items,S.log,S.start,D.focus);S.a=null;S.shown=false;S.ms=0;if(S.cur===null)S.ended=Date.now()}
+    itemClock(true);
+  }
+  paint();stored();
+}
+S=load();
+setup();
+})();
+</script>
+</body>
+</html>
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_PRACTICE_PAGE_HTML_D13A1D94AA
 
 # mock-exam-builder/assets/stage-gates.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json")"
@@ -5948,7 +7560,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 - 封面：兩行標題、考科名稱、灰底簽名提醒條、作答注意事項框（考試時間、作答方式、單選／多選／選填計分方式依卷內題型列出）。
 - 內頁頁首：外側印「第 N 頁／共 M 頁」，另一側印年度、考試名稱與考科；中間灰底提醒簽名。頁碼「- N -」印在外側下角。內頁從封面後算第 1 頁，奇數內頁是左頁。
 - 各大題標「（占 X 分）」，題目前有說明框（`sec.directions`，沒寫就依題型自動產生一句）。
-- 數學 A／B 選項用 (1)～(5)，選填題用 `{{answer}}` 標位置，印成「題號-格號」的格子；最後一頁是參考公式（數學 A 多和角公式）。
+- 數學 A／B 選項用 (1)～(5)，答案卷與審查版的答案跟著印成 (3)、(1)(4)（`paper.json` 的 `answer` 照樣寫字母），選填題用 `{{answer}}` 標位置，印成「題號-格號」的格子；最後一頁是參考公式（數學 A 多和角公式）。
 - 題組跨頁時，從左頁開始，讓選文與題目在攤開的對頁。
 - 國綜：題組材料用楷書，段首縮兩字（框線與內距照舊）。
 - 國寫：封面注意事項寫國寫自己的重點（共二大題、用中文作答與例外、第一大題寫答題卷正面、第二大題寫背面、黑色墨水筆約 0.5～0.7 mm、不可用鉛筆、可用修正帶、答題卷只有一張）；12 pt、行距約 20 pt。每一大題從新的一頁開始，「一、」「二、」獨占一行、沒有題號欄；題文依空行分段，「請……」「問題（…）」或含「回答下列問題」「為題」的段落是要求段（明體、齊左），其餘是材料段（楷書、整段內縮兩字）；小題標籤自動補全形冒號，印成「問題（一）：」，續行縮排六字。題本是封面＋每大題一頁，不補空白頁湊偶數。
@@ -5957,18 +7569,19 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 
 ### 段考（`school-*`）
 
-- 國小：字級 14 pt、行距 1.9、內文用楷體；國中 12 pt；高中 11.5 pt。
+- 國小：字級 14 pt、行距 1.9、內文用楷體；國中 12 pt；高中 11.5 pt。國小卷的圖縮到預設寬度後，字會小於 10.5 pt 時自動放寬（最多到原寸、最多占滿一欄），圖形選項兩兩並排字會太小時改成一個一列，整題不超過一頁；寫了 `width_pt` 就照寫的排。
+- 是非題題號前留（　　）；配合題左欄（`left`）每項前留（　　），右欄是選項。兩種都不留作答區。
 - 紙張預設 A4，可用 `--page-size B4`（或 `meta.page_size`）。
-- 大題標題自動加「一、二、三」與配分（`points_each` 或每題 `points`），卷頭算滿分。
-- 每頁底部「第 N 頁，共 M 頁」，還有下一頁時印「請翻頁繼續作答」；第 2 頁起左上角印卷名，方便收卷時對頁。
+- 大題標題自動加「一、二、三」與配分（`points_each` 或每題 `points`），卷頭算滿分。標題自己寫了「每題 4 分」「占 76 分」這種數字加「分」才不補；「第一部分」「分數的加減」照樣補。
+- 每頁底部「第 N 頁，共 M 頁」，還有下一頁時印「請翻頁繼續作答」；第 2 頁起左上角印卷名（離紙邊 24 pt），方便收卷時對頁。
 
 ## 排版流程
 
 1. 把卷子切成區塊：卷頭、大題標題、說明框、題組引導語、題組材料（一段一塊，可跨頁）、每一題（題幹＋圖＋選項＋作答區）。
-2. 量每塊的實際高度：有 Playwright 就在瀏覽器裡量（最準）；用 PyMuPDF 畫 PDF 時用它自己的排版引擎量；都沒有就用字寬估計（多留 8%）。
+2. 量每塊的實際高度：有 Playwright 就在瀏覽器裡量；只有本機 Chrome 時用命令列（`--dump-dom`）量，兩種量出來一樣；用 PyMuPDF 畫 PDF 時用它自己的排版引擎量；都沒有就用字寬估計（多留 8%，矩陣、聯立式照列數算），並提醒要逐頁看。
 3. 分頁：題目不拆開；大題標題不留在頁底；題組能放一頁就整組換頁，放不下才從材料段落之間切開。
 4. 密度：最後一頁填不到 20% 時，依序把題距縮成 0.8、0.65 倍重排，頁數變少才採用；不為了填滿而放大題距或圖片。中間頁下方留白超過 32%（英文 42%、段考與練習卷 45%）會出 WARN；換大題、會考數學非選的計算頁不算。
-5. 組頁：加封面、空白頁（湊偶數頁）、參考公式頁與頁首頁尾，輸出 HTML、PDF 與 manifest。用瀏覽器時會再量一次成品，有內容超出版心或區塊重疊就報 ERROR。
+5. 組頁：加封面、空白頁（湊偶數頁）、參考公式頁與頁首頁尾，輸出 HTML、PDF 與 manifest。用瀏覽器（Playwright 或 Chrome 命令列）時會再量一次成品，有內容超出版心、區塊重疊、圖顯示不出來就報 ERROR。
 
 ## paper.json 會用到的版面欄位
 
@@ -5983,9 +7596,9 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 | `qr_url` | `meta` | 題本封面或卷頭的 QR Code（只接受 http／https） |
 | `directions` | `sections[]` | 大題說明框的文字 |
 | `points_each`、`points` | `sections[]`、題目 | 配分（段考印在大題標題，學測印「占 X 分」） |
-| `type` | `sections[]` 或題目 | `choice`、`multi`、`fill`、`essay`（`mixed` 同 essay）、`writing` |
+| `type` | `sections[]` 或題目 | `choice`、`multi`、`fill`、`truefalse`、`match`、`essay`（`mixed` 同 essay）、`writing` |
 | `answer_area` | 題目 | 段考／練習卷的作答區：`{"kind": "space"｜"lines"｜"grid"｜"none", "rows": 6, "height_pt": 120, "cols": 20, "cell_pt": 21}`；沒寫時計算題給方框（數學、自然）或橫線（其他），寫作給稿紙（英文給橫線） |
-| `figure` | 題目 | `{"path": "fig/q3.svg", "position": "below"｜"right", "width_pt": 160}`，路徑相對 paper.json 所在資料夾 |
+| `figure` | 題目 | `{"path": "fig/q3.svg", "position": "below"｜"right", "width_pt": 160, "caption": "圖（一）", "credit": "…", "license": "…"}`，路徑相對 paper.json 所在資料夾。`caption` 印在圖下方（圖裡已經畫了同一句就不重印）；`credit`、`license` 印在答案卷最後的「圖片出處」與審查版，題本不印（`originality-and-sourcing.md`〈出處標示〉）。題組的 `stimulus_img` 也可以寫成這種物件 |
 | `visual` | 題目 | 有 `visual` 沒有 `figure` 時，先呼叫 `figure.py` 畫成 `<輸出資料夾>/figures/q<題號>.svg` |
 | `fill_format`、`slots` | 題目 | 學測選填格數：`{"num": 2, "den": 1}`（分子 2 格、分母 1 格）或 `"slots": 3` |
 | `prompt` | 寫作題 | 寫作題的引導與題目 |
@@ -5995,22 +7608,31 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 | `answer_line` | 題目 | 學測題本在題目下印一條作答線（`true`）或不印（`false`）；沒寫時只有英文混合題的簡答題自動印 |
 | `page_break_before`、`page_break_reason` | 題目、題組 | 手動從新的一頁開始；要寫 `page_break_reason`（為什麼要換頁），沒寫會提醒 |
 
-題幹裡的 `___`（三個以上底線）、`＿＿`、`{{blank}}` 會印成填充線。
+題幹裡的 `___`（三個以上底線）、`＿＿`、`{{blank}}` 會印成填充線。題組材料裡的編號空格 `__11__`（克漏字、文意選填、篇章結構）印成一段底線、題號在線上面。
+
+題目欄位寫錯排不出來時，ERROR 會寫是第幾題，其他題照樣排完；題目的 `group` 在 `groups` 裡找不到也是 ERROR（材料沒有印出來）。
 
 ## 數學式與圖
 
-- 支援 `\frac{a}{b}`、`\sqrt{x}`、`\sqrt[3]{x}`、`x^2`、`x^{n-1}`、`a_1`、`\overline{AB}`（線段）、`\vec{v}`、`|x|`、`\times \div \pm \le \ge \ne \approx \pi \angle \triangle` 等，也接受 `math-practice-kit` 的 `{frac(a,b)}`、`{sqrt(x)}`、`{bar(AB)}`、`{angle ABC}`、`{tri ABC}`。
-- 數學科另外把 `3/4` 這類簡單斜線分數改成直式，單一字母與點名（AB、ABC）用斜體；自然科只轉上下標（例如 `H_2O`）；其他科不動 `^`、`_`，除非題目裡明寫了上面的指令。
-- 圖片：PNG、JPEG、GIF、SVG、WebP，單檔 15 MB 以內。路徑一律經 `safe_asset_path` 檢查，跳出 paper.json 資料夾（`..`、絕對路徑、網址、符號連結）就略過並出 WARN；SVG 先經 `sanitize_svg` 去掉 script、事件屬性與外部連結；圖片都內嵌在 HTML 裡，不連外。
+- 支援 `\frac{a}{b}`、`\sqrt{x}`、`\sqrt[3]{x}`、`x^2`、`x^{n-1}`、`a_1`、`\overline{AB}`（線段）、`\vec{v}`、`|x|`、`\times \div \pm \le \ge \ne \approx \pi \angle \triangle` 等，也接受 `math-practice-kit` 的 `{frac(a,b)}`、`{sqrt(x)}`、`{bar(AB)}`、`{angle ABC}`、`{tri ABC}`、`{cases(x+y=7; x-y=1)}`、`{arc(BC)}`（可以一層包一層，例如 `{frac(-b+sqrt(5),2a)}`），以及 `\begin{cases}`、`pmatrix`、`bmatrix`、`vmatrix`、`\overset{\frown}{BC}`、`\sum`、`\in` 這類符號。`\left\{\begin{array}…\end{array}\right.` 當成聯立式，`\left[\begin{array}…\right]` 當成矩陣。離線自習頁用同一份程式，兩邊印出來一樣。
+- **分段函數**：`{cases(x+1, x>=0; -x, x<0)}`，分號分列、逗號後面是條件，排成兩欄。
+- **指數、下標有兩個字以上**要包起來：`x^(n+1)`、`10^(-3)`、`a_(n+1)` 或 `x^{n+1}`；括號不會印。`e^-x` 的負號和後面那個字母一起升上去（數學科；化學式的 `Cl^-` 不受影響）。
+- **集合的大括號會印出來**，裡面的記號照樣轉：`{1,frac(1,2)}`、`{x|x>=3}`、`{x \mid x>0}`、`{x:x>0}`、`{(x,y):x+y<1}`、`A={3}`、`A={1/2}`、`解集合為 {5}`、`{{1},{2}}`、空集合 `{}`；`{x^2}`、`{3:4}`、`{a:b=3:4}`、`{abs(x-3)}` 這類是數學記號，大括號不印。`A={a}`、`A={frac(1,2)}` 分不出是集合還是記號，不印；要印就寫 `\{a\}`（外面用 `$…$` 包起來）。
+- **金額的 `$`**：`$5`、`NT$180`、`NT$/US$`、`\$5` 照印；`$x^2$` 這種成對、內側沒有空白、後面不接數字的才當數學式，`$$x^2$$` 也算。同一句混用（`成本$500，售價$x$元`）分得開。
+- 次方只屬於它緊跟的數或字母：`3/4^2` 是 3/(4²)、`x^2/3` 是 (x²)/3；要整個分數的次方就加括號 `(3/4)^2`。
+- 數學科另外把 `3/4` 這類簡單斜線分數改成直式；單位（`5 m/s`、`3 g/L`）與看得出是日期的（`12/25（五）`、`日期 12/25`）維持斜線。單一字母與點名（AB、ABC）用斜體；自然科只轉上下標（例如 `H_2O`）；其他科不動 `^`、`_`，除非題目裡明寫了上面的指令。
+- 圖片：PNG、JPEG、GIF、SVG、WebP，單檔 15 MB 以內。路徑一律經 `safe_asset_path` 檢查，跳出 paper.json 資料夾（`..`、絕對路徑、網址、符號連結）就略過並出 WARN；SVG 先經 `sanitize_svg` 去掉 script、事件屬性與外部連結，拿掉了什麼會出 WARN（要看頁圖確認字和圖都還在）；圖片都內嵌在 HTML 裡，不連外。
+- 圖檔壞掉（下載一半、空檔、不是圖片、SVG 格式錯誤或裡面沒有圖形）、選項圖缺檔都是 ERROR，寫明第幾題；副檔名寫錯但圖是好的照常用。
 - 圖在題幹下方置中（最寬 62%），或 `position: right` 放題幹右側（最寬 42%）；`options_are_images` 且選項是圖檔路徑時，選項排成兩欄或四欄。
 - 選項依最長選項的寬度自動排成四欄、兩欄或一欄（五個選項：數學一欄或五欄，其他另可三欄）；要固定排法就寫 `option_layout`。短數值五選項（例如 1、2、3、4、5）放得下就排一列，不因為題幹長就拆成兩列。
+- 題目的 `visual`、四個圖形選項 `visual_options`、題組的 `visual` 都會先畫好再排；畫不出來是 ERROR，不會少一張圖還顯示正常。有 `visual_options` 就一定畫，`options` 寫「甲乙丙丁」、空字串或沒寫都一樣；只有標了 `options_are_images`、而且每個選項本身已經是圖檔時才用現成的檔。國小卷的統計圖選項沒寫 `width`、`height` 時，改用小一點的畫布畫，縮進選項格之後字還看得清楚。PDF 路線用 PyMuPDF 時聯立式只能印成一行，數學卷用 `--engine chrome`。
 - 改了題目數值或難度，圖要重畫：圖上的標示要和新的條件一致，不可留下第二組互相矛盾的數字。
 
 ## 答案卷與內部審查版
 
 `--answers` 另外輸出：
 
-- **答案卷**：答案一覽表（每 10 題一列）＋每題的答案、詳解、小題答案、評分規準、樣卷。
+- **答案卷**：答案一覽表（每 10 題一列；含是非 ○×、配合依左欄順序的代號；各大題題號都從 1 開始時分大題列）＋每題的答案、詳解、小題答案、評分規準、樣卷，最後是圖片出處。選項是圖的題目，答案卷也印出那幾張圖。寫作題的每份樣卷各自成塊，可以接到下一頁；其他題的詳解長到快一頁時也會分段接下去。
 - **內部審查版**：題目照題本排，每題下面加灰框：答案、難度、目標通過率、預估通過率、學習內容與表現代碼、題型卡、出處、情境／歷程、誘答說明、詳解、規準。頁首寫「內部審查版」，不可發給學生。
 
 兩份的 manifest 檔名是 `layout-manifest.答案卷.json`、`layout-manifest.審查版.json`，每頁 `kind` 都是 `answer`。題本絕不印答案、詳解、難度或代碼。
@@ -6025,8 +7647,10 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
  "booklet": "題本", "engine": "chrome-pw", "measure": "dom", "body_box": [65.2, 53.0, 533.4, 776.0],
  "pages": [{"n": 2, "kind": "body", "role": "body", "fill_ratio": 0.93,
             "items": [{"num": 3, "bbox": [65.2, 210.4, 533.4, 240.1], "group": null, "part": "題幹", "section": 0}],
-            "figures": [{"num": 3, "bbox": [220.7, 251.4, 400.7, 371.4], "file": "fig/q3.svg"}]}]}
+            "figures": [{"num": 3, "sec": 0, "part": null, "bbox": [220.7, 251.4, 400.7, 371.4], "file": "fig/q3.svg"}]}]}
 ```
+
+- `figures[]` 的 `part` 是 `選項` 時代表圖形選項，`sec` 是第幾大題（從 0 起）；檢查選項圖有沒有少就看這兩欄。
 
 - `kind`：`cover`、`body`、`answer`、`blank`；`role` 再細分 `cover`、`body`、`working`（會考數學非選的計算頁）、`formula`、`blank`。
 - `part`：`題幹`、`選項`、`作答區`，題組材料與引導語是 `選文`（`num` 為 null、`group` 是題組代號）。
@@ -6057,9 +7681,9 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 | 方式 | 需要 | 優點 | 限制 |
 | :-- | :-- | :-- | :-- |
 | Playwright（`chrome-pw`） | `playwright` 套件＋它內附的 Chromium 或本機 Chrome | 在同一個瀏覽器量高度、驗證成品、印 PDF；直式分數、根號上線、線段、向量都正確；manifest 是實際位置 | 要 python-tools-python；頁面只載入自己產生的靜態 HTML，所有網路要求一律擋掉 |
-| Chrome 命令列（`chrome-cli`） | 本機 Chrome／Chromium／Edge | 不用裝 Python 套件 | 高度用估計值（較保守、頁數可能多一點）；manifest 是估計位置 |
+| Chrome 命令列（`chrome-cli`） | 本機 Chrome／Chromium／Edge | 不用裝 Python 套件；高度實量、成品再驗一次，頁數和 manifest 位置與 Playwright 一致 | 每份要多開兩次 Chrome，比較慢；量不到時（Chrome 太舊）退回估計值並提醒。PDF 沒印出來是 ERROR，資料夾裡上一次的同名 PDF 會一併拿掉，不會被當成這次的 |
 | PyMuPDF（`pymupdf`） | `pymupdf` | 不用瀏覽器；高度用 PyMuPDF 自己量，和 PDF 一致 | 不支援行內方塊：分數改成「¹⁄₂」或「(a)/(b)」、根號不畫上線、線段與向量沒有上方符號（會出 WARN）；粗體要字型本身有粗體檔；數學卷建議用瀏覽器路線 |
-| 只輸出 HTML（`html`） | 無 | 用瀏覽器開啟後「列印 → 儲存為 PDF」（勾選背景圖形） | 沒有 Playwright 時分頁用估計值 |
+| 只輸出 HTML（`html`） | 無 | 用瀏覽器開啟後「列印 → 儲存為 PDF」（勾選背景圖形） | 沒有 Playwright 也沒有 Chrome 時分頁用估計值 |
 
 - 每頁都是固定大小的頁面，內容超出版心會被截掉，所以用瀏覽器量測時有超出就報 ERROR，不會默默截斷。
 - PyMuPDF 路線會清空作者欄、產生工具寫 `mock-exam-builder layout.py`；瀏覽器路線由 Chromium 寫入。出處標記與逐頁檢查交給 `layout_check.py`（`provenance stamp`、`inspect`）。
@@ -6073,6 +7697,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 2. `python-tools-python scripts/layout.py template extract <試題本.pdf> --form cap-數學`：取封面、一頁奇數內頁、一頁偶數內頁（數學另取參考公式頁），把版心整塊遮白並移除底下的文字與圖，也把頁碼與總頁數清掉、記下位置。存到 `$AGENT_DATA_HOME/exam-data/templates/<卷型>/`（沒設 `AGENT_DATA_HOME` 時是 `~/.local/share/agent-tools/exam-data/`），附 `template.json`（來源檔名、SHA-256、頁面大小、版心、頁碼位置）。版心不對時用 `--body x0,y0,x1,y1` 指定；已有版型要加 `--force` 才覆蓋。
 3. `layout.py render <paper.json> --out <資料夾> --template local`：另外輸出 `<卷名>_題本_本機版型.pdf`，內頁用擷取的空白頁當底，把自己排好的版心內容縮放放進去，再寫上新的頁碼。
 4. 封面預設仍用自己的封面（`--cover own`），避免印出官方卷名而像正式試題；`--cover template` 只給自己練習用。
+5. `layout_check.py template-verify <卷名>_題本_本機版型.pdf --form cap-數學 --manifest <清單>` 核對有沒有對齊（擷取出來的版型直接能用）。
 
 界線：擷取出來的版型與套版後的 PDF 只供本機個人練習，不放進技能、Git、LazyPack 或公開網站；放網站的卷子一律用 `official` 自己畫的版面。`layout.py template list` 列出本機已有的版型。
 
@@ -6103,6 +7728,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 - 學測卷面印出（contract 第 9 項）
 - html：固定頁面 HTML
 - density：和參考密度比較
+- occupancy：正文佔格率
 - provenance：出處標記
 - template-verify：本機版型對齊
 - 版面清單（layout-manifest.json）
@@ -6120,6 +7746,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 6. 要交出或放網站的 PDF 最後跑 `provenance stamp`，交付前 `provenance verify`。
 7. 加 `--rasters <資料夾>` 存每頁 PNG，逐頁用眼睛看。
 
+`paper.py render` 會自動跑第 2～4 步並寫 `layout-check.json`；它也記下每個圖檔的內容（`assets`），換了圖（檔名沒變也一樣）就要重排。
+
 每個指令都回傳 `{"errors", "warnings", "measures"}`，印法和 `paper.py` 一樣（`ERROR …`、`WARN  …`、最後一行 `<標題> errors=N warnings=M`），有 ERROR 結束碼 1；加 `--json` 改印 JSON。PDF 相關檢查要 PyMuPDF（用 `python-tools-python` 執行）；沒有 PyMuPDF 時 `inspect` 只讀版面清單，並提醒沒有量 PDF。
 
 ## 學習階段與卷型
@@ -6130,13 +7758,14 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 
 | 門檻 | 國小 | 國中 | 高中 | 用途 |
 | :-- | :-- | :-- | :-- | :-- |
-| 正文最小字級 | 12 pt（ERROR） | 9 pt（WARN） | 8.5 pt（WARN） | 國小學生讀小字吃力，所以國小擋下來 |
+| 正文最小字級 | 12 pt（ERROR） | 9 pt（WARN） | 8.5 pt（WARN） | 國小學生讀小字吃力，所以國小擋下來；頁首頁尾、審查版的灰框不算 |
+| 圖上文字最小字級 | 10.5 pt（ERROR） | 8.5 pt（WARN） | 8 pt（WARN） | 和 `figures-and-photos.md` 的門檻一樣；沒有版面清單時分不出圖，一律用正文門檻 |
 | 本頁至少排到 | 30% | 45% | 50% | 低於就提醒「下方大片空白」；正式版型各加 10% |
 | 圖與題目最遠 | 160 pt | 200 pt | 200 pt | 同頁但隔太遠要提醒 |
 | 稿紙一格估計 | 20 pt | 16 pt | 14 pt | 估作答格寫得下幾個字 |
 | 非選作答區至少 | 90 pt | 120 pt | 120 pt | 作答區太矮寫不下算式 |
 
-卷型可以在 `assets/forms.json` 該卷型加 `layout_rules`（同上表的鍵名：`min_body_pt`、`low_fill`、`figure_gap_pt`、`cell_pt`、`min_answer_pt`、`small_type_error`）覆寫，不改程式。
+卷型可以在 `assets/forms.json` 該卷型加 `layout_rules`（同上表的鍵名：`min_body_pt`、`min_figure_pt`、`low_fill`、`figure_gap_pt`、`cell_pt`、`min_answer_pt`、`small_type_error`）覆寫，不改程式。
 
 ## inspect：PDF 機械檢查
 
@@ -6146,16 +7775,17 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 | 頁面旋轉 | 有頁面被旋轉 | ERROR |
 | 字型內嵌 | 沒內嵌的字型換電腦會換字跑版；標準 14 字型（Helvetica 等）只提醒 | ERROR／WARN |
 | 缺字 | 文字裡有替代字元 �（字型沒有那個字） | ERROR |
-| 原始標記漏印 | 印出 `{frac(`、`{sqrt(`、`^{`、`&lt;`、`<span` 這類沒轉換的寫法 | WARN |
-| 文字超出紙張 | 文字框跑到紙外（不裁切地讀 PDF 文字） | ERROR |
+| 原始標記漏印 | 印出 `{frac(`、`{sqrt(`、`abs(`、`^{`、`$x$`、`&lt;`、`<span` 這類沒轉換的寫法；數學卷另外看 `$ x $`、`>=`、`<=`、`!=` | WARN |
+| 文字超出紙張 | 文字框跑到紙外（不裁切地讀 PDF 文字；楷體這類被轉成 Type3 的字，字框位置不準，改用基線推算） | ERROR |
 | 離紙邊太近 | 文字離紙邊不到 20 pt（約 7 mm），很多印表機印不到 | ERROR |
 | 超出版心 | 清單或 `--body-box` 有給版心時，左右超出版心 | WARN |
 | 頁首頁尾區長文字 | 版心外出現 40 字以上的長段（正文跑出版心） | WARN |
-| 正文字太小 | 版心裡小於門檻的字（數字、標點、上下標不算） | 國小 ERROR，其他 WARN |
+| 字太小 | 版心裡小於門檻的字（數字、標點、一兩個字的上下標不算；緊接著的字先接成一段再數，楷體在 PDF 裡常是一字一段）；正文與圖上文字分開報，審查版不看 | 國小 ERROR，其他 WARN |
 | 空白頁 | 沒字、沒圖、沒墨水，而清單沒有標 `blank` | WARN |
+| 點陣圖解析度 | 實際像素除以印出寬度不到 130 dpi（不看檔案自己寫的 dpi；寬不到 40 pt 的小圖示與 SVG 不算，SVG 的網紋也不算；SVG 裡夾的點陣圖照算），一頁合併成一則 | WARN |
 | 下方留白 | 用點陣量最後一列墨水的位置（白色底框不算內容）；最後一頁、換大題前一頁、封面與答案頁不算 | WARN |
-| 清單一致 | 清單頁數和 PDF 不同（清單過期）是 ERROR；尺寸或填滿比例差很多是 WARN | ERROR／WARN |
-| 題目跨頁 | 同一題出現在兩頁：選擇題嚴格模式 ERROR、其他 WARN；只有作答區接到下一頁時提醒要翻頁寫 | 依模式 |
+| 清單一致 | 清單頁數和 PDF 不同（清單過期）是 ERROR；尺寸或填滿比例差很多是 WARN（空白頁不比） | ERROR／WARN |
+| 題目跨頁 | 同一題出現在兩頁：選擇題嚴格模式 ERROR、其他 WARN；只有作答區接到下一頁時提醒要翻頁寫；答案卷的詳解與樣卷可以接頁，不看 | 依模式 |
 | 圖離題目太遠 | 圖和題目不同頁（嚴格模式 ERROR），或同頁但相隔超過門檻（WARN） | 依模式 |
 
 沒有版面清單時，跨頁與圖的位置無法判斷，`measures` 會寫明。`--rasters` 另存每頁 1.5 倍 PNG；工具只是把風險頁排出來，**沒有標記不代表看過**。
@@ -6166,24 +7796,30 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 
 | 規則 | 適用 | 嚴格模式 | 段考／練習 |
 | :-- | :-- | :-- | :-- |
+| 要檢查的檔案存在（只有清單不算檢查過） | 全部 | ERROR | ERROR |
 | 每題都排進版面 | 全部 | ERROR | ERROR |
+| 原文有 �（從 PDF 或網頁複製時掉的字；字型剛好有這個符號時 PDF 看不出來，所以看 `paper.json`） | 全部 | ERROR | ERROR |
+| 配合題的左欄（`left`）每一項都印出來（含數學記號的項目不比） | 配合題 | ERROR | ERROR |
 | 選擇題不拆頁 | 全部 | ERROR | WARN |
 | 題組選文和題目在同一頁或攤開的左右兩頁 | 國文、英語閱讀 | ERROR | WARN |
 | 克漏字（綜合測驗、文意選填）整組同一頁 | 英語 | ERROR | WARN |
+| 題組的材料和小題要翻頁才對得到（合併成一則，列出題組與頁碼） | 數學、社會、自然的正式卷 | WARN | — |
 | 選文印在題目前面 | 清單有標選文位置時 | WARN | WARN |
 | 題目有 `figure`／`visual`，版面就要有那張圖 | 全部 | ERROR | ERROR |
+| 題組有 `stimulus_img` 或 `visual`，版面就要有那張材料圖 | 全部 | ERROR | ERROR |
+| 選項是圖（`visual_options`，或 `options_are_images`）時，每個選項都要有圖；四張合成一張放在題目或題組的圖裡時不數 | 全部 | ERROR | ERROR |
 | 圖和題目（或題組）同頁 | 全部 | ERROR | WARN |
 | 圖表題（`stimulus_type` 是統計圖、地圖、照片…）要有圖 | 社會、自然 | WARN | WARN |
-| 選項最多兩兩並排；兩兩並排只限四個選項、每個 16 字以內 | 學測國文 | ERROR | — |
+| 選項最多兩兩並排；兩兩並排只限四個選項、每個 16 字以內（字寬和 `layout.py` 同一個算法，半形空白約四分之一字） | 學測國文 | ERROR | — |
 | 閱讀題組的選項逐項直排 | 學測英語 | WARN | — |
 | 選項很長卻四個排成一列 | 全部 | WARN | WARN |
 | 非選題要有作答區、高度夠 | 數學與各科非選 | 缺：會考、段考、數學 ERROR；矮：WARN | 同左 |
-| 寫作要有作答格或稿紙頁（`answer` 頁），格數估計寫得下題目要求的字數 | 寫作 | 缺：ERROR；不夠：WARN | 同左（練習卷缺只提醒） |
+| 寫作要有作答格或稿紙頁（`answer` 頁），格數估計寫得下題目要求的字數 | 寫作 | 缺：不看（正式卷寫在另外發的答案卷，題本依設計不印稿紙）；不夠：WARN | 缺：段考 ERROR、練習卷 WARN；不夠：WARN |
 | 正式卷題本印了作答格 | 會考、學測寫作 | WARN（正式卷寫在答案卷） | — |
 | 國寫材料用楷書 | 學測寫作 | WARN | — |
 | 圖號照印出順序 1、2、3…；兩張以上的圖不寫沒編號的「如圖」 | 自然（圖號順序社會也看） | WARN | WARN |
 | 會考社會題本不放作答區 | 會考社會 | WARN | — |
-| 正文字級（PDF 量字、HTML 讀 CSS） | 國小 | PDF：ERROR；HTML：WARN | 同左 |
+| 正文字級（PDF 量字、HTML 讀這份卷真的用到的 CSS） | 國小 | PDF：ERROR；HTML：WARN | 同左 |
 
 「攤開的左右兩頁」以第 1 頁為右頁計算：2–3、4–5… 是對頁，3–4 要翻頁。段考常單面印，所以段考只提醒。非選題號另起（選擇 1～25、非選 1～2）時，清單題目有 `sec`（第幾大題，從 0 起）就直接用；沒有就依印出順序對回 `paper.json`。英文 47-48 合印（第 47 題 `number_display`、第 48 題 `suppress_question_display`）時，第 48 題不算「沒排進版面」；只寫 `suppress_question_display`、沒有題目的 `number_display` 含 48 時照樣 ERROR。
 
@@ -6214,8 +7850,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 
 ## html：固定頁面 HTML
 
-- 用 `safe_render.scan_html` 掃：`script`、`iframe`、`object`、表單元件、事件屬性（`on…`）、外部 `src`／`href`、`<link>`、`meta refresh`、`style` 裡的外部 `url()` 或 `@import`，每項都是 ERROR。圖片只准 `data:image/png|jpeg|gif|webp` 內嵌；超連結只准 `https`／`http` 或頁內 `#`。
-- 沒有 `@page`（紙張與邊界）提醒；寫死比 A4 寬的寬度提醒；排版程式用 `data-overflow="1"` 標記的元素是 ERROR。
+- 用 `safe_render.scan_html` 掃：`script`、`iframe`、`object`、表單元件、事件屬性（`on…`）、外部 `src`／`href`、`<link>`、`meta refresh`、`style` 裡的外部 `url()` 或 `@import`，每項都是 ERROR。圖片只准內嵌：`data:image/png|jpeg|gif|webp`，或 `sanitize_svg` 清理過的 `data:image/svg+xml`（再清一次一字不差才算）；超連結只准 `https`／`http` 或頁內 `#`。
+- 沒有 `@page`（紙張與邊界）提醒；寫死比紙張（`@page` 的寬度，沒寫就用 A4）還寬的寬度提醒；排版程式用 `data-overflow="1"` 標記的元素是 ERROR。
 - `--measure`：靜態掃描全過才開瀏覽器。用 Playwright 開檔，**關掉頁面 JavaScript、離線、只准讀這一個檔**，量每個 `.sheet`／`.page`／`[data-page]` 頁框裡超出框外的元素與捲動量；找不到頁框就只量整頁有沒有比 A4 寬。`break-inside: avoid` 不保證放得下，一題比剩下的空間高時還是會超出，所以要實量。
 
 ## density：和參考密度比較
@@ -6223,6 +7859,28 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 - 參考值由使用者在本機從自己下載的官方 PDF 量：`density <官方.pdf> --save-reference $AGENT_DATA_HOME/exam-data/density/<卷型>.json --form <卷型>`。檔案**只存每頁字數與填滿比例**和原檔雜湊，不存任何文字；技能不帶官方 PDF。
 - 比較：封面不算，逐頁對同頁碼。某頁「填滿比例低於參考減 0.12（上限依科目 0.78～0.82）」**而且**「字數不到參考的 80%」才算失敗——圖多字少的頁靠位置過關，字密的頁靠字數過關，空框與拉大間距兩項都過不了。全卷字數不到參考的 80% 也算失敗。每頁平均字數不到參考的 70% 提醒（靠強制換頁湊頁數）。頁數不同只提醒。
 - 會考、學測卷型是 ERROR；段考、練習卷只提醒。字數下限是防灌水，不是寫作目標。
+
+## occupancy：正文佔格率
+
+問的是「這一頁看起來是不是太擠或太空」。每頁中央 84%×84% 切成 18 欄、25 列共 450 格，每格取樣 20×20 點，灰階比 175 深的點有 4 個以上就算有內容；算有內容的格子占幾成。字、圖、表、格線都算，只看有沒有東西。一份卷取正文各頁的中位數。
+
+- **什麼時候比**：`render`（與 `inspect --manifest`）每份卷都量，記在 `measures.occupied_pct`；只有學測正式版面的整份卷會和參考範圍比，超出範圍才出一條 WARN，並點名先看哪一頁。段考、會考沒有內附範圍。
+- **不會叫的情況**：偏空時最後一頁不算；下方空白不到 15% 的頁也不算——直式演算與幾何圖佔格少，但那一頁其實排滿了。
+- **參考範圍**（`assets/gsat-distributions.json` 的 `page_occupancy`）：111～115 年官方題本和 112～115 學年度全國模擬考的聯集。只用模考時，官方英文卷（65～72%）會被說成太空，所以兩種都算進去。
+
+| 科目 | 國綜 | 國寫 | 英文 | 數A | 數B | 社會 | 自然 |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| 範圍 % | 75～85 | 46～70 | 65～90 | 45～58 | 45～67 | 70～84 | 62～83 |
+
+- **它不是目標**：不要為了追數字塞題、放大圖、拉開間距或改字級；它和題目難度、閱讀量都沒有關係。掃描濃淡、浮水印、大張地圖都會改變數字。
+- **自己量參考卷**（國中會考、學校段考都可以）：
+
+```bash
+python-tools-python scripts/layout_check.py occupancy 113.pdf 114.pdf 115.pdf --pages 2-14 --pages 2-14 --pages 2-15 \
+  --form cap-社會 --save-reference "$AGENT_DATA_HOME/exam-data/occupancy/cap-社會.json"
+```
+
+  先看過頁圖再寫 `--pages`：封面、背面空白、公式頁、詳解都不能算進去，題目很少但真的有題目的頁要留。程式不從頁數猜，沒給就停下來；空白頁、橫式、攤開的雙頁、淡到量不到的掃描也會停。每份卷的正文頁不同就各給一次。至少量三份不同年度、同一科、同一種考試；不同科目或共同範圍的卷不要混。檔案只存數字與原檔雜湊，之後同卷型就優先用它。
 
 ## provenance：出處標記
 
@@ -6235,7 +7893,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 ## template-verify：本機版型對齊
 
 - 本機版型放 `$AGENT_DATA_HOME/exam-data/templates/<卷型>/`（`layout.py template extract` 在使用者本機、從他自己下載的官方 PDF 擷取；技能不帶任何官方頁面），或用 `--template` 指定。
-- 讀 `template.json`：`body`（題目區，排版程式寫字的地方）必填；`dynamic`（頁碼、總頁數這類每頁會變的框）、`cover_masks`、`pages`（`cover`／`odd`／`even`／`inner`／`last` 對到哪個 PDF，可寫 `檔名.pdf#頁`）、`page_count`（[最少, 最多]）選填。沒有 `pages` 就依檔名找 `cover.pdf`、`odd.pdf`、`even.pdf`、`inner.pdf`、`last.pdf`。版型檔路徑一律經 `safe_asset_path`，不准跳出版型資料夾。
+- `layout.py template extract` 擷取的版型直接能用（讀它寫的 `body_box`、`components`、`number_boxes`）：內頁奇偶從封面後面算第 1 頁；自己的封面（`--cover own`）與空白頁不比；給 `--manifest` 時每頁的角色照清單。沒有任何一頁套用版型是 ERROR（多半是拿到沒套版型的那份 PDF）。
+- 自己做的版型讀 `template.json`：`body`（題目區，排版程式寫字的地方）必填；`dynamic`（頁碼、總頁數這類每頁會變的框）、`cover_masks`、`pages`（`cover`／`odd`／`even`／`inner`／`last` 對到哪個 PDF，可寫 `檔名.pdf#頁`）、`page_count`（[最少, 最多]）選填。沒有 `pages` 就依檔名找 `cover.pdf`、`odd.pdf`、`even.pdf`、`inner.pdf`、`last.pdf`。版型檔路徑一律經 `safe_asset_path`，不准跳出版型資料夾。
 - 規則：每頁尺寸和版型一樣；把題目區與動態欄位塗白後，其餘像素和版型比，不同的像素超過 0.05% 就是「版型區被改動」；版型區出現版型沒有的文字就是「文字跑出題目區」。有清單時頁數要一致。
 - 只核對版型區與尺寸，不代表題目品質。
 
@@ -6251,6 +7910,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 | `sec` | `items[]` | 第幾大題（從 0 起），非選題號另起時免得對錯題 |
 | `num: null` ＋ `group` | `items[]` | 題組選文的位置，用來檢查選文在題目前 |
 | `figures[].num` 寫題組代號 | `figures[]` | 題組共用的圖 |
+| `figures[].part`（`選項`）、`figures[].sec` | `figures[]` | 分得出圖形選項與題目自己的圖，檢查選項圖有沒有少；沒有這兩欄就只數張數 |
 
 ## 安全輸出：威脅與對策
 
@@ -6260,7 +7920,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 | :-- | :-- | :-- |
 | 題幹裡的 HTML | 題幹寫 `<script>`、`<img onerror=…>`，直接塞進 HTML 會執行 | `escape_text` 先跳脫 `& < > " '`，順便去掉控制字元；不把題目文字當 HTML |
 | 圖片路徑跳出資料夾 | `figure.path` 寫 `../../etc/passwd`、絕對路徑、`C:\…`、`file://`，或資料夾裡的符號連結指到外面 | `safe_asset_path` 只回傳卷資料夾底下的實際路徑（解析符號連結後再比），否則回 `None`；可要求檔案存在、限定副檔名 |
-| SVG 夾帶程式 | `<svg onload=…>`、`<script>`、`<foreignObject>` 包 HTML、`<animate>` 把連結改成 `javascript:`、外部 `<use>`、`<image>`、CSS `url(http…)` | `sanitize_svg` 用白名單只留靜態圖形元素；拿掉事件屬性、非頁內連結、外部或動態樣式；`<a>` 拆殼保留裡面的字；帶 ENTITY 或 DOCTYPE 內部宣告、格式壞掉、根元素不是 svg 直接拒絕（改重畫，不硬救） |
+| SVG 夾帶程式 | `<svg onload=…>`、`<script>`、`<foreignObject>` 包 HTML、`<animate>` 把連結改成 `javascript:`、外部 `<use>`、`<image>`、CSS `url(http…)` | `sanitize_svg` 用白名單只留靜態圖形元素；拿掉事件屬性、非頁內連結、外部或動態樣式（`<style>` 中間夾元素的寫法也看得出來）；`<a>` 拆殼保留裡面的字，拿掉其他元素時旁邊的字也留著；排版時拿掉了什麼會寫在 WARN；帶 ENTITY 或 DOCTYPE 內部宣告、格式壞掉、根元素不是 svg 直接拒絕（改重畫，不硬救） |
 | 外部連結 | QR Code 或出處網址寫 `javascript:`、`data:`、`file:`、帶帳密的網址，或用大小寫、tab 混淆 | `allowed_url` 只放行有主機名的 `https`／`http`，不准控制字元、空白、帳密 |
 | 內嵌圖片造假 | 宣告 PNG、內容其實是別的格式 | `is_safe_data_image` 解 base64 後比對檔頭 |
 | 樣式載入外部資源 | `style="background:url(…)"`、`@import`、`expression()`、跳脫字元繞過 | `safe_css` 只准 `url(#id)`（箭頭、剪裁這類頁內參照） |
@@ -6289,6 +7949,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 | `validate_fixed_page_html.py` | `html` | 完整改寫：靜態掃描＋選用的瀏覽器實量（關 JavaScript、離線） |
 | `validate_reference_page_density.py`、`validate_rendered_paper.py` | `density` | 完整改寫：參考值只存數字，由使用者本機量 |
 | `pdf_provenance.py` | `provenance` | 簡化：標記寫在 PDF 本身、清作者欄；不做 Ed25519 簽章（要另管金鑰，自己印來練習用不到） |
+| niansia/taiwan-exam 的 `gsat_page_load.py`、`gsat_review.py` | `occupancy` | 完整改寫：同樣的取樣格子（數字才能比），參考範圍加上自己量的官方題本；不做它的題本自動找頁（要人看過頁圖再指定） |
 | `verify_fixed_template_pdf.py` | `template-verify` | 簡化：比尺寸、遮罩後的版型像素與跑出題目區的文字；不比內容串流雜湊與頁碼字形 |
 
 學測卷面印出（contract 第 9 項）的頁數、字數區間與題末格式，整理自 niansia/taiwan-exam（MIT）的學測各科卷型說明與 `validate_*_layout_contract.py`；只取規則與量測數字，程式與說明文字為重寫，上游「擋卷」的項目在這裡一律只提醒。
@@ -6646,13 +8307,15 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/paper-schema.md" <<'AGE
 | `estimated_p` | 建議：自己估的通過率 0～1；和藍圖的 `target_p` 比對平均與前中後三段 |
 | `data_sources` | 印了真實統計數字（數字加單位，又寫了「根據、統計、調查」或年份）就必填：`[{"url": "https://…", "retrieved_at": "2026-12-04"}]`；社會科只要印統計就要 |
 | `data_hypothetical` | 題目裡的數字是假設的（例如公民經濟題的薪水、價格），寫 `true`；或在句子裡寫「某…」「假設…」 |
-| `options_are_images` | 四個選項都是圖時寫 `true`（社會、自然正式卷每卷都有幾題） |
+| `options_are_images` | 四個選項都是圖時寫 `true`（社會、自然正式卷每卷都有幾題），`options` 寫每個選項的圖檔路徑；還沒有圖就改寫 `visual_options`（每個選項一個圖形規格），`render` 會畫；四個選項排成一張圖時放 `figure` |
 | `hidden_concept` | 社會轉譯型題幹：學生要自己推出的概念名稱，這個詞不能出現在題幹、材料、選項 |
-| `distractors` | 選填（會考、學測建議寫）：誘答分欄，鍵是錯誤選項字母，值是 `{"misconception": 錯誤想法, "peer_concept": 借用的相鄰概念, "expected_pick_rate": 0.15, "ruled_out_by": 確定錯的依據}`；每個錯誤選項都有 `misconception` 時可以不寫 `distractor_notes` |
+| `distractors` | 選填（會考、學測建議寫）：誘答分欄，鍵是錯誤選項字母，值是 `{"misconception": 錯誤想法, "peer_concept": 借用的相鄰概念, "expected_pick_rate": 0.15, "ruled_out_by": 確定錯的依據, "code": 誤解代碼, "unit": 學習內容代碼}`；`code`、`unit` 選填：`code` 用英文蛇形命名、和 `homework-grader` 同一套（例如 `sign_not_flipped`，清單見 `../homework-grader/references/misconceptions.md`），`unit` 寫這個誤解屬於哪個學習內容（例如 `A-7-3`），有寫的話自習頁的練習紀錄才帶得出誤解，`learning-diagnosis` 才彙整得到；每個錯誤選項都有 `misconception` 時可以不寫 `distractor_notes` |
 | `official_d` | 骨架自動帶入：官方同題位 113～115 年鑑別度範圍 `[最小, 最大]`（只有會考卷型），審查估計鑑別度時參考 |
 | `estimated_d`、`shortest_route`、`decisive_steps`、`shortcut_search` | 選填：預估鑑別度、最短解法、決定對錯的關鍵步驟、找過的捷徑；可以寫在題目或 `difficulty_design`，`review` 會帶進審查簿的難度段 |
 | `grade`、`book` | 選填（社會）：這題是幾年級（七年級／八年級／九年級）或哪一冊（B1～B6）的內容；代碼推不出年級時用來算會考社會的年級比例 |
 | `bridge` | 混合考點題：說明兩個概念怎麼一起用到（`codes` 有兩個不同主題的代碼時） |
+| `material_family` | 選填（也可以寫在題組）：用了哪一類素材，例如 `飲食與標示`、`純學科`；`workflow.py brief` 用它把用過的排到後面，不印給學生 |
+| `expected_minutes` | 選填：這一題預估幾分鐘（也可以寫在 `difficulty_design.expected_minutes`，或逐小題寫在 `parts`）；全部寫齊才算得出整卷剩多少時間 |
 | `subtopic` | 選填：代碼底下的細項（例如英語 Ad-IV-1 的「現在完成式」）；藍圖題位有 `subtopic_hint` 時照寫，學習診斷會依「代碼＋細項」分開判斷 |
 | `content_none` | 只考探究能力、官方命題依據沒有學習內容時寫 `true`：`codes` 留空、`perf` 至少一個（藍圖題位有 `perf_hint` 時用它）；`check` 只提醒 |
 
@@ -6691,10 +8354,11 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/paper-schema.md" <<'AGE
 | 位置 | 欄位 | 說明見 |
 | :-- | :-- | :-- |
 | meta | `total_score`（學測、段考總分）、`editorial_lock`（出題日）、`originality`（`firewall`、`motif_check`）、`blind_test`、`allowed_words`、`shared_reading_minutes`、`school`、`year`、`brand`、`page_size` | `originality-and-sourcing.md`、`layout-and-rendering.md` |
-| sections | `type` 加 `multi`（多選）、`fill`（填充、選填）、`truefalse`（是非）、`match`（配合）、`mixed`（混合題）；`key`（S1…）、`heading`、`points_each`、`options`（每題選項數，例如英文文意選填 10）、`shared_options`、`directions` | `workflow-automation.md` |
+| sections | `type` 加 `multi`（多選）、`fill`（填充、選填）、`truefalse`（是非）、`match`（配合）、`mixed`（混合題）；`key`（S1…）、`heading`（沒有自己題目的大標題，一段文字或清單）、`points_each`、`options`（每題選項數，例如英文文意選填 10）、`shared_options`（整個大題共用的選項庫，題本在題目前面印一次；題目自己的 `options` 留空）、`directions` | `workflow-automation.md` |
 | 題目 | `item_type`（混合題小題或選擇區塊裡的多選）、`slot`、`points`、依題型的 `answer`（單選字母、多選字母清單、填充字串清單、是非 O／X、配合字母清單；學測數學也用字母，排版印成 (1)～(5)）、`blanks`、`answer_format`、`answer_count`、`left`（配合題）、`minutes`、`answer_area` | `workflow-automation.md`、`layout-and-rendering.md` |
 | 題目 | `originality`（範本 `assets/originality-record.json`）、`difficulty_design`、`material`、`current_context`、`reasoning_ops`、`stimulus_removal`、`text_style`（文言／白話）、`glossary`、`targets`（學測國綜 A1～A6、B1～B5） | `originality-and-sourcing.md` |
-| 題目、題組 | `visual`（圖形規格：`chart`、`table`、`map`、`geometry`、`numberline`、`coordinate`、`photo`；`render` 會用 `figure.py` 畫好填進 `figure` 或題組的 `stimulus_img`）、`visual_options`（四個選項都是圖時的四個規格）；`figure` 可帶 `caption`、`alt`、`generated`、`position`、`width_pt`、`credit`、`license`、`source_url` | `figures-and-photos.md` |
+| 題組 | `reading_minutes`：這份材料共讀幾分鐘（整卷合計寫 `meta.shared_reading_minutes` 就好，兩邊都寫時用 meta 的） | `quality-gates.md`〈逐題診斷〉 |
+| 題目、題組 | `visual`（圖形規格：`chart`、`table`、`map`、`geometry`、`numberline`、`coordinate`、`photo`；`render` 會用 `figure.py` 畫好，題目的放進 `figure`、題組的放進 `stimulus_img`；畫不出來是 ERROR）、`visual_options`（四個選項都是圖時的四個規格，數目要和 `options` 一樣，`render` 會各畫一張）；`figure` 可帶 `caption`、`alt`、`generated`、`position`、`width_pt`、`credit`、`license`、`source_url` | `figures-and-photos.md` |
 | 題組 | `inline_blanks: true`（克漏字、文意選填、篇章結構：空格編號寫在 `stimulus_text` 裡，例如 `__11__`；題本只印題號與選項，題目的題幹〔例如「文章第 11 格」〕只出現在審查版） | `quality-gates.md`〈學測卷面〉 |
 | 題目 | `reasoning_span`（學測英文：`local`、`cross_sentence`、`cross_paragraph`、`text_visual`） | `quality-gates.md`〈學測卷面〉 |
 | 題目 | 學測數學：`scope_status`（`direct`／`defined-bridge`）、`context_class`（`pure-math`／`neutral-application`／`dated-source`）、`topic_family`、`mechanism`（數A 三次函數）、`sphere_task`（數B 球面題：`kind`、`conversion_only`） | `quality-gates.md`〈學測卷面：分布與範圍〉 |
@@ -6705,6 +8369,135 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/paper-schema.md" <<'AGE
 
 `figure.generated: true` 表示由 `visual` 畫出來的：改圖請改 `visual` 再重畫，不要直接改 SVG。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_PAPER_SCHEMA_MD_36BB9AEF35
+
+# mock-exam-builder/references/practice-pages.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/practice-pages.md")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/practice-pages.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_PRACTICE_PAGES_MD_1F97AFB365'
+# 自習頁、答題卡、適性練習（scripts/practice_page.py）
+
+把 `paper.json` 做成單一 HTML，雙擊就能用：不連網、不用伺服器、不用帳號。題目格式就是 `paper-schema.md` 那一份，沒有第二套。
+
+## 目錄
+
+- 三種頁面
+- 交出去之前
+- 作答與核對規則
+- 適性練習怎麼挑題
+- 作答紀錄（practice-record 第 1 版）
+- 進度存在哪裡
+- 數學式
+- 不做的事
+
+## 三種頁面
+
+| 指令 | 用在 | 輸出檔名 |
+| :-- | :-- | :-- |
+| `paper <paper.json> --out <資料夾>` | 一份出好的卷子拿來自己練：照原題序、可計時、標記；交卷後逐題看詳解，只重練答錯／沒答／標記的題 | `<卷名>_自習（含答案，個人練習用）.html` |
+| `adaptive <paper.json> --out <資料夾> [--diagnosis DIAGNOSIS.json] [--start 易\|中\|難]` | 一次一題，難度跟著作答走；題目多半從 `question-bank-builder` 的 `bank.py export` 來 | `<卷名>_適性練習（含答案，個人練習用）.html` |
+| `sheet --out <資料夾> [--title --size --labels --subject --multi 7-12 --manual 26-27 --minutes]` | 手上已有紙本或 PDF 題本，只缺答題卡與核對；1～200 題，頁面上也能改設定 | `<名稱>_空白答題卡.html` |
+| `check <頁面.html>` | 頁面有沒有外部連結、安全政策、標示與題數對不對（產生時已自動跑過，不過就不寫檔） | — |
+
+都可以加 `--style <風格檔>`（預設讀 `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`，沒有就用內建中性色；`none` 強制內建）與 `--force`。頁面內容只跟卷子走：同一份卷子重產一次，檔案一字不差；同名但內容不同時不會默默蓋掉。
+
+從弱點到下一份卷的一圈：
+
+```bash
+python3 ../question-bank-builder/scripts/bank.py export <題庫> --focus-file DIAGNOSIS.json --exclude-records <紀錄資料夾> --out <練習資料夾>
+python3 scripts/practice_page.py adaptive <練習資料夾>/paper.json --diagnosis DIAGNOSIS.json --out <練習資料夾>
+# 學生做完，下載「練習紀錄-<日期>-<輪次>.json」放進紀錄資料夾
+python3 ../learning-diagnosis/scripts/diagnose.py run <紀錄資料夾> --out-dir <診斷資料夾>
+python3 scripts/paper.py plan --form cap-數學 --focus-file <診斷資料夾>/DIAGNOSIS.json …
+```
+
+## 交出去之前
+
+- **自習頁與適性練習都有答案**：詳解與正解就在檔案裡，交卷前只是先藏起來，擋不住想看的人。發給應試者的是 `paper.py render` 的題本 PDF；檔名帶「含答案，個人練習用」的檔不給應試者，也不放公開網站。
+- 含官方原題（`meta.private` 或 `source` 是 `bank:`）的頁面底部會註明只能自己練習，不公開、不進 Git。
+- 卷子先走完 `SKILL.md` 第 5～7 步再做自習頁；資料夾有 `workflow-state.json` 而自檢、審查、盲測還沒完成時會提醒。題目改過要重新產生。
+- 有錯就不產生檔案：答案對不到選項、選項重複、圖讀不到或畫不出來、題組材料不見、填充沒答案、要自己核對卻沒有任何參考答案。沒有詳解、沒有代碼只提醒。
+
+## 作答與核對規則
+
+| 題型 | 作答 | 核對 |
+| :-- | :-- | :-- |
+| 單選、是非 | 點選項；再點一次取消 | 對答案 |
+| 多選 | 可選多個 | 要完全相同才算對，沒有部分給分 |
+| 配合 | 每題選一個代號 | 每一格都對才算對 |
+| 填充 | 一格一個輸入框 | 寫法和答案完全相同才自動算對，只不計較全形半形、負號寫法、頭尾空白；寫法不同不判錯，看詳解後自己按「我對了」或「還沒全對」。`1 1/2` 與 `11/2`、`10⁸` 與 `108` 不會混為一談；答案含根號、次方大括號、`{frac(a+b,2)}` 這類寫法時一律自己核對。沒寫就是沒作答，不能自己按成對 |
+| 非選、寫作 | 打字，或勾「我寫在紙上了」 | 看參考答案與評分標準後自己核對，只分全對與還沒全對 |
+
+- 只算答對幾題，不給部分分、不換算級分或等第（要換算用 `paper.py score`，而且要正式作答的成績）。
+- 作答就會開始計時，關掉重開後再作答也會接著走；自己按過暫停就不自動開。超過 3 小時沒碰頁面當成離開，那段不算用時（畫面會說明）；適性練習一題超過 1 小時不記秒數。超過 `meta.time_minutes` 只提醒，不強制交卷。
+- 重練是另外一輪，不會改掉原卷結果；紀錄只在原題旁邊記「重練結果」。
+- 答錯的題可以選「卡在哪裡」（觀念不清、方法選錯、計算失誤、條件漏看、題意誤解，和 `homework-grader` 同一套）；不確定就不選，不要猜。
+- 答題卡貼答案的寫法：`A B AC -`（空白或逗號隔開，`-` 是自己核對）、`ABCD`（每題一個字連寫）、`ABCDA BCDAB`（五題一組）、`1.A 2.AC 3.-`（帶題號，順序不拘）。題數不合或字母不在選項裡會指出是第幾題。沒寫 `--size` 是 25 題，`--multi`、`--manual` 的題號更大就開到那一題；同一題不能又是多選又是自己核對。交卷後可以再改答案，作答不變。
+
+## 適性練習怎麼挑題
+
+「能力」是題目的學習內容代碼加細項（`subtopic`），沒有就用學習表現；難度是易、中、難（沒寫當中）。
+
+1. 上一題答錯：同一個能力、低一級的新題。答對：同一個能力往上一級。
+2. 同一個能力連對兩題、而且沒有比答對過的最高一級更難的新題，就算過關：換下一個能力。
+3. 已經過關的能力，要等其他能力都沒有新題了才會再出。換能力的順序：最近一次答錯、還沒補起來的 → `--diagnosis` 的弱點與待觀察 → 還沒練過的（照題目順序）→ 其餘。
+4. 還沒練過的能力從 `--start` 開始（預設中）；診斷是弱點的從易開始。
+5. 沒有剛好那一級就用最接近的；兩邊一樣近時，答錯取簡單的、答對取難的。再一樣才換情境（`topic`、`context`、材料類型不同）。
+6. 同一題不出第二次，看過答案卻沒自己核對就結束的那題也算出過（紀錄裡是 `unrated`）；沒有新題就停。
+7. 診斷寫了細項、題目沒有那個細項時，退回整個代碼，和 `bank.py export --focus-file` 一致。
+
+每個能力最好有易、中、難各兩題以上，不然升降不起來（`bank.py export` 會列出每個代碼各幾題）。難度是題庫依通過率分的或作者估的，不是孩子的程度。
+
+## 作答紀錄（practice-record 第 1 版）
+
+`練習紀錄-<日期>-<輪次前 6 碼>.json`，給 `learning-diagnosis` 讀：
+
+```json
+{"format": "mock-exam-builder/practice-record", "version": 1,
+ "attempt": "24 位隨機輪次代碼", "mode": "paper|adaptive|sheet",
+ "paper": {"id": "題目內容的雜湊", "title": "卷名"}, "subject": "數學",
+ "started_at": "…+08:00", "submitted_at": "…", "exported_at": "…", "elapsed_seconds": 1830, "time_limit_minutes": 45,
+ "items": [{"id": "7", "type": "choice", "codes": ["N-7-9"], "perf": ["n-IV-4"], "subtopic": null, "content_none": false,
+            "difficulty": "中", "ref": "bank:115-07", "verdict": "correct|incorrect|blank|unrated", "basis": "key|exact|self",
+            "flagged": false, "seconds": null, "error_category": "計算失誤", "misconception": {"code": "sign_not_flipped", "unit": "A-7-3"},
+            "retry": "correct"}]}
+```
+
+- 只有上面這些欄位：**沒有姓名、題目、作答內容，也沒有正解**。卷名會寫進去，所以卷名與答題卡名稱不要寫孩子的名字。
+- `misconception` 只在單選答錯、而且卷子的 `distractors.<選項>` 寫了誤解代碼 `code`（英文蛇形命名，和 `homework-grader` 同一套）時才有，另可帶 `unit`。誘答說明（`distractor_notes`、`misconception` 文字）是自由文字，常常帶出題目或正解，只留在頁面的詳解裡，一律不進紀錄。
+- `ref` 說這一題是誰：題庫的題是 `bank:<題目 id>`，其他是 `q:` 加題目內容的雜湊（不含答案，看不出題目）。同一天先考再練、或自習頁和答題卡各做一次，診斷靠它認出是同一題，只算一次。
+- `unrated` 是還沒自己核對的題，診斷不算；`basis: self` 是自己核對的。`seconds` 只有適性練習有（一次一題才量得準）。`retry` 是最後一次重練的結果。
+- 改欄位的意思時 `version` 加 1，並同步改 `learning-diagnosis/references/input-formats.md`。
+
+## 進度存在哪裡
+
+- 存在瀏覽器的 localStorage，鍵是「模式＋題目雜湊」：同一個檔重開可以接著做。學生看得到、會影響作答或核對的（題幹、選項、配合題兩欄、表格、圖、材料、大題說明、答案、非選的參考答案）有一樣不同就是新的一份，舊作答不會接錯，畫面會說明；只改詳解、評分標準、誘答說明不影響進度。
+- 空白答題卡認「設定＋存放位置」：設定一樣、放不同資料夾的兩張卡各有各的進度。
+- 瀏覽器不能存（無痕、被擋、滿了）時，畫面一直掛著提醒，關頁前再問一次，仍可作答與下載紀錄。存檔壞掉時重新開始並說明，壞掉的內容另存一份。
+- 同一個檔開兩個分頁：另一個分頁會換成最新進度並提醒，不互相蓋掉。
+- 換裝置、換瀏覽器、清除網站資料都會讓進度不見，先下載紀錄。共用電腦用完按「重新開始」，連讀不出來的舊存檔也會一起清掉。
+- iPhone、iPad 要用 Safari 或 Chrome 打開；「檔案」App 的預覽不執行程式，只看得到題目。
+
+## 數學式
+
+不用 MathJax（離線要另外帶 2 MB，而且安全政策不放行外部程式）：產生頁面時就用 `layout.py` 的解析器轉成 HTML，和題本同一份程式，印出來一樣。
+
+| 排得出來 | 寫法 |
+| :-- | :-- |
+| 分數、根號、上下標、線段、向量、常用符號 | `layout-and-rendering.md`〈數學式與圖〉列的寫法 |
+| 巢狀分數與根號、聯立式、絕對值、弧、`<=`、`*` | `math-practice-kit` 的大括號記號，例如 `{frac(-b+sqrt(b^2-4a*c),2a)}`、`{cases(x+y=7; x-y=1)}` |
+| 聯立式、矩陣 | `\begin{cases}`、`pmatrix`、`bmatrix`、`vmatrix` |
+| ∑、∫、∈、∪、∩ 等 | `\sum`、`\int`、`\in`、`\cup`、`\cap`（上下限排在右邊，不在正上下方） |
+
+其他 TeX 指令排不出來：頁面印出原始文字（看得懂但不好看），產生時 WARN 會指出是第幾題的哪個指令；改寫成上表的寫法，或把式子做成圖。金額的 `$30` 不會被當成數學。
+
+## 不做的事
+
+- 不收全班、不做班級分析、鑑別度或教師端收件服務：`learning-diagnosis` 一次只看一個學生。
+- 不批改作文、不判斷非選給幾分：交給 `homework-grader`。
+- 不自動出新題：題目用完就停，要新題回第 3 步出題或從題庫再匯出。
+- 不把鑑別、難度回寫題庫：一個人的作答不能拿來校準題目。
+
+測試：`python-tools-python -m unittest discover -s scripts/tests -p 'test_practice_page.py'`；加 `PRACTICE_BROWSER=webkit` 用 Safari 的引擎再跑一次。
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_PRACTICE_PAGES_MD_1F97AFB365
 
 # mock-exam-builder/references/quality-gates.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md")"
@@ -6726,6 +8519,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 - 跨卷素材提醒
 - 學測原題指紋
 - 學測卷面
+- 逐題診斷
 - 沒有程式檢查、要人審的
 
 ## 單題
@@ -6960,6 +8754,29 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 
 標題與占分、各科題末格式（國綜第貳部分、國寫、數學與英文混合題）、頁數與字數警示帶、楷書與明體字型角色、數學向量與上下標寫法、選填格位數、英文 47-48 合印與綜合測驗字數，在 `render` 之後的版面檢查（`layout_check.py contract` 第 9 項）提醒，**全部只是 WARN**，同類問題一份卷合併成一則；`paper.py check` 不報這些。規則表與怎麼修見 `references/layout-checks.md`〈學測卷面印出〉；國寫「一、」獨占一行、材料楷書、數學算式不斷行、英文作答線這些排法由 `layout.py` 自動做，見 `references/layout-and-rendering.md`〈學測〉。
 
+## 逐題診斷（scripts/item_diagnostics.py）
+
+只看「存下來的題目自己對不對得上」，不判斷題目好不好，也不驗算。`paper.py check`（含 `--partial`）、`save-batch`、`auto-review` 都會自動跑，一律 WARN；存批次時拿合併後的整份卷比，所以照搬前幾批的詳解也抓得到，但只回報和這一批有關的。訊息不寫答案、選項與詳解內容；即使這樣，也不要交給盲測的人看。
+
+| 代碼 | 抓什麼 | 不算的情況 |
+| :-- | :-- | :-- |
+| `equivalent_options` | 兩個選項寫法不同、數值一樣（0.5 和 1/2、50%；2³ 和 8；√12 和 2√3；1 公尺和 100 公分），並說明是不是牽涉正解 | 題目在考寫法、單位、近似值（最簡、有效數字、四捨五入、科學記號、換算…）、或問哪一個和其他不相等而誘答彼此相同 → 跳過並寫原因；含變數、看不懂的單位、面積與體積單位不換算；不四捨五入（0.33 和 1/3 不同） |
+| `marker_leftover` | 選項帶著 ✓ 或「正解」、題目或材料還留著（待補）這種註記 | 好幾個選項都有勾號（題目自己的符號） |
+| `private_use_character` | 題目、選項或材料有從 PDF 複製來的符號字元（私用區），換一台電腦會印成方框或空白 | — |
+| `solution_key_conflict` | 詳解的結論和答案欄不同。讀三個地方：最後一句、開頭第一句與「故／所以」那幾句、逐項寫的「(A) 錯誤…(B) 正確…」（全形、「B」也認得） | 「若選(B)」「不可選(B)」、引號裡的話；問哪個錯誤時「(B) 正確」不算選 (B)；三處都讀不出結論的列進跳過清單 |
+| `solution_only_restates_key` | 詳解只寫「選(A)」或照抄選項、參考答案 | 有任何一句理由 |
+| `copied_reasoning` | 不同題的詳解整段一樣，尤其是只換了最後的選項 | 同一題組 |
+| `cites_missing_option`、`distractor_note_on_key` | 詳解提到沒印的選項代號；誘答說明寫到正解那一個。通常是調換選項後沒有一起改 | 四個選項都寫說明的寫法 |
+| `final_answer_conflict` | 詳解最後算出的數值對到別的選項，或和填充、小題的答案不同；是非題開頭或結尾說的對錯和答案相反 | 有約、≈、四捨五入；說明錯誤選項那一段的算式；答案問百分之幾而詳解寫小數；一次解出好幾個未知數；答案有好幾格或不是單一數值；詳解裡出現過答案的數值；驗算那幾句；否定問法 |
+| `points_mismatch` | 題目印的配分、規準分數（級分式看最高、累加式看總和）、小題加總、詳解寫的滿分，和配分欄不同 | 會考數學非選（規準是 0～3 級分，不是配分） |
+| `absolute_distractors`、`reused_distractor` | 三個誘答都有「一定」「所有」而正解沒有；同一句誘答（12 字以上）用在 3 題以上 | 選項本身就是 always、never 這種字；同一題組共用選項庫；同一題組只算一次 |
+| `longest_key`、`shortest_key`、`position_concentration`、`fixed_inclusion` | 8 題以上才看：三分之二的正解是唯一最長／最短、擠在同一位置；多選某個位置每次都選或從不選。`check` 已有更細的規則，所以只印最短與固定入選 | 選項是數字、時間這類有固定順序的 |
+
+- **時間**（`timing`）：各題預估分鐘加總，共讀時間只算一次（`meta.shared_reading_minutes`；或各題組的 `reading_minutes`；已經算進各題就寫 0）。缺一題就不給總數，只說缺哪幾題，不當成 0 分鐘。剩餘不到 3 分鐘或限時的 3%（取小的）提醒用題本實際寫一次。不要改分鐘數讓提醒消失。
+- **總分**（`paper.py check`）：`meta.total_score`、大題標題印的「每題 5 分，共 100 分」和實際題數、配分不符時提醒；配分沒寫齊、或寫「每格」的不比。
+- **沒被提醒不等於沒問題**：`python3 scripts/item_diagnostics.py <paper.json> --all` 會列出每一筆跳過的題目和原因，那些都要人看。
+- **收到提醒之後**：先照題目重算，再決定要改詳解、選項順序還是答案欄；改完整題重解一次。答案本來就對的，不要為了讓分布好看去調換。
+
 ## 沒有程式檢查、要人審的
 
 這些靠 `references/workflow.md` 的盲寫與審查步驟，程式擋不住：
@@ -6971,6 +8788,173 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 - **預估不是實測**：通過率、鑑別度都是預估，報告與答案卷都要寫「預估」。
 - **改寫舊卷**：拿舊卷改時，舊的原創紀錄（`originality`、`meta.originality`）與發布說明一律作廢重寫；拿掉灌水的段落後篇幅不夠，就在回報寫明沒做完，不要再補空話湊字數。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_QUALITY_GATES_MD_CF9E92F3BE
+
+# mock-exam-builder/references/review-and-comparison.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/review-and-comparison.md")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/review-and-comparison.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_REVIEW_AND_COMPARISON_MD_65B763BA12'
+# 跨卷比較、構想排序、多人盲解與教師複核頁（scripts/editorial.py、scripts/review_report.py）
+
+兩支程式都只讀 `paper.json`，只列出「要回頭看哪一題、為什麼」。它們不改題、不改配分，也不發「通過」；沒有列到的題目不代表沒問題，仍要照原流程驗算、審查、盲測。輸出都是給老師看的，存成新檔名，已經有同名檔就停下。
+
+## 目錄
+
+- 什麼時候用哪一個
+- 留下每份卷的摘要
+- 兩份平行卷（A／B 卷）
+- 同一個題位的幾個構想
+- 兩位以上的盲解
+- 教師用複核頁
+- 三個 Agent 的做法
+
+## 什麼時候用哪一個
+
+| 想知道的事 | 用什麼 |
+| :-- | :-- |
+| 這份卷的文章、圖、情境和其他卷重複嗎（原卷都在） | 不用另外跑：`paper.py check` 會自動跑 `materials.py`（見 `quality-gates.md`〈跨卷素材提醒〉） |
+| 解題機制或步驟和以前的卷重複嗎；以前的卷只剩摘要 | `editorial.py history` |
+| A、B 兩卷的題數、時間、難度、主題是不是差不多 | `editorial.py compare` |
+| 同一題有三個構想，先做哪一個 | `editorial.py shortlist` |
+| 一位解題者看答案對不對得上（會考、學測必做，`advance` 會擋）；改題後只重做改過的題目 | `workflow.py blind-packet`、`--changed`（見 `workflow-automation.md`〈盲測〉） |
+| 兩位以上各自解，看彼此有沒有歧見、有沒有反例 | `editorial.py blind`、`reconcile` |
+| 把上面和逐題診斷、時間、翻頁、版面疏密整理成一頁給老師 | `review_report.py` |
+
+不做的事：比較班級或好幾位學生、彙整作答紀錄（學生的弱點用 `learning-diagnosis`，批改用 `homework-grader`）；要人選方案或驗收的一般報告（用 `report-page`）；審核含個資的檔案（用 `data-review-bridge`）。
+
+## 留下每份卷的摘要
+
+```bash
+python3 scripts/editorial.py profile A/paper.json --label 八上社會A --out 摘要/八上社會A.profile.json
+python3 scripts/editorial.py history B/paper.json --history 摘要/ ../封存/2025 --out B-跨卷.json
+```
+
+- `--history` 可以給原卷、摘要檔或資料夾（資料夾裡的 `paper.json` 與 `*.profile.json` 都讀；正在比的這一份和它自己的摘要會略過）。兩邊都是原卷時用 `materials.py` 的門檻；有一邊是摘要時只能估，短文、節錄一小段的情況可能比不到，所以原卷還在就用原卷。
+- 摘要留下：題號、題型、學習內容代碼、難度、配分、分鐘、通過率、題型卡代號，以及素材與步驟的雜湊。題文、選項、答案、詳解、卷名、情境名稱、出處名稱都不存；代碼、題號、題組名稱不是一般寫法時（例如寫了人名）也換成雜湊。
+- **摘要不是匿名化資料，不要公開或上傳**：雜湊藏不住短詞，別人拿「夜市」「王小明」這種詞算一次就能對出來。`--label` 只寫卷的代號，不寫學生姓名。
+- 同一份卷裡面也會比。同一個題組的題目共用材料是正常的，不互相報。
+
+命中的理由怎麼看：
+
+| 理由 | 代表什麼 | 怎麼處理 |
+| :-- | :-- | :-- |
+| 文章、長題幹大段相同；圖表、圖檔、出處、情境標籤相同 | 學生可能讀過、看過 | 換素材；要保留就寫 `reuse_reason` |
+| 題文與選項相同、題幹很像 | 同一題，或只換了數字 | 重寫；數字不算在「很像」裡，所以換數字也會命中 |
+| 解題機制相同 | 兩題的 `mechanism` 寫得一樣 | 兩份卷練的是不是同一招；平行卷同題位可以接受 |
+| 解題步驟很像 | `difficulty_design` 的判斷步驟（沒寫就看詳解）大半一樣 | 換了人名地名也算同一題，改成要做不同的判斷 |
+
+換一種說法寫的同一個機制，程式看不出來，要人比。
+
+## 兩份平行卷（A／B 卷）
+
+```bash
+python3 scripts/editorial.py compare A/paper.json B/paper.json --out AB-比較.json
+```
+
+- 先看題數、題組數、總配分、作答時間、預估分鐘（含共讀，差一成以上提醒）、平均通過率（差 0.08 以上提醒）。
+- 再看分布：主題（代碼去掉最後一碼）、題型、難度、認知歷程、情境、分科，以及「主題與難度的搭配」。差距 0 是一樣、1 是完全沒有交集，超過 0.2 提醒。最後一項會抓到「兩卷都是一易一難，但 A 的難題在函數、B 的難題在統計」。
+- 欄位沒寫的題目列在 `missing`，總數寫「未寫齊」，不當成 0；分布只比有寫的部分，提醒會標出來。
+- 只差幾個代碼看 `codes_left_only`、`codes_right_only`。
+- 兩份卷各自跑完整個出卷流程；比較結果不能取代任何一份的檢查、審查與盲測。
+- 這些接近只代表「照命題者的估計差不多」。沒有學生實際考過，不能說兩卷等值，也不能互換分數。
+
+## 同一個題位的幾個構想
+
+會考、學測每題要先想三個機制不同的構想（`originality.candidates`）。要排先後時，把它們寫成一個檔：
+
+```json
+[{"id": "票價", "subject": "數學", "stem": "由折扣後票價推回原價", "codes": ["N-7-9"], "difficulty": "中",
+  "scenario": "展覽票價", "mechanism": "比較基準換算",
+  "evidence": "沒有折扣前後的人數，就推不出原價", "alternative": "把折扣當成加在原價上，會得到另一個整數"}]
+```
+
+```bash
+python3 scripts/editorial.py shortlist 構想.json --target 中 --history 摘要/
+```
+
+- `evidence` 寫哪一項材料拿掉就做不出來，`alternative` 寫要檢驗的另解或反例；空白、「有」「OK」這種字算沒寫。
+- 排序：和舊卷題文相同的放最後，再依重複訊號數、缺漏數、離目標難度幾級。同分並列，難度沒寫的不會被當成剛好。構想彼此太像會寫出是哪一個。
+- 名次只看這三件事。選之前自己解一次、查一次資料。
+
+## 兩位以上的盲解
+
+```bash
+python3 scripts/editorial.py blind paper.json --out 盲解/packet.json --template 盲解/作答-空白.json
+python3 scripts/editorial.py reconcile paper.json 盲解/r1.json 盲解/r2.json --out 盲解/彙整-1.json
+```
+
+**發出去的東西**：`packet.json`、空白作答紀錄，加上同一版的無答案題本 PDF。包裡的欄位是一個一個列出來才放的：題幹、選項文字、小題、配對項、題組材料、大題說明、配分。答案、詳解、規準、難度、代碼、誘答說明、審查備註，以及以後新增的任何欄位都不會出現（和 `workflow.py blind-packet` 共用同一份白名單；拿掉了不認得的欄位會印 WARN，看一下是不是學生作答要用的）。有圖的題目只給代號並標 `booklet: true`，因為替代文字和檔名常常直接寫出答案，圖要看題本。複核頁、`paper.json`、別人的作答都不能給還沒作答的人。
+
+**作答紀錄**：每位一份，`reviewer` 寫代號不寫姓名，`fingerprint` 照抄。
+
+```json
+{"reviewer": "r1", "fingerprint": "照抄", "items": [
+  {"id": "S1-3", "answer": "B", "reasoning": "自己的推論", "issue": "x 可以是 0 時 (D) 也對", "checked_booklet": true}]}
+```
+
+單選寫 `B`、多選寫 `AC`、填充多格寫成清單、非選寫完整作答。沒有反例時 `issue` 留空。
+
+**彙整會列出的情況**（結束碼 1 代表還有題目待處理）：
+
+| 情況 | 怎麼才會消失 |
+| :-- | :-- |
+| 有效作答不到兩份、有人漏填、沒寫理由、有圖卻沒人人確認看過題本、答案欄讀不出來 | 補資料，寫理由不能結案 |
+| 題目在作答之後改過或換了圖（過期） | 重新發包、重新作答；寫理由不能結案 |
+| 解題者之間答案不同、和答案欄不同、作答讀不出來、有人提反例、理由幾乎一樣（只有一行算式的不算）、理由和詳解幾乎一樣、非選題要照規準比 | 回到題目重解，在彙整檔該題的 `resolution` 寫處理理由，下次加 `--previous 彙整-1.json` |
+
+- **不用多數決**：三個人選 B、一個人選 D，仍是待處理；`resolution` 寫「多數選 B」也不算理由（題目本身在講選舉、投票時，寫到那幾個字沒關係）。少數那一位常常就是看到第二個答案的人。
+- **改題之後**：重跑 `blind` 發新包給人重做。沒改的題目不用重做：`reconcile` 加 `--packet <舊的 packet.json>`，舊作答會逐題比，沒變的沿用、變了的判過期。「承上題」的前一題改了，這一題也算過期。只改答案欄、詳解或配分時，重跑 `reconcile` 就好。
+- `resolution` 只在題目、答案欄、每個人的作答都沒變時才帶得過來。
+- 會考、學測的 `advance` 仍要 `workflow.py` 那一份盲測紀錄。同一位解題者不用做兩次（卷資料夾要先跑過 `blind-packet`）：`editorial.py sheet 盲解/r1.json --out <卷資料夾>/盲解-r1.csv` 轉成作答紀錄表，再跑 `workflow.py blind-packet <卷資料夾> --compare <卷資料夾>/盲解-r1.csv`。用新檔名，`sheet` 不會覆蓋 `blind/` 裡那份空白表。
+- 程式不知道解題者是誰，也不能證明他們真的各自作答。只有一位時就寫「只有一位」，不要自己補第二份。
+
+## 教師用複核頁
+
+```bash
+python-tools-python scripts/review_report.py 卷A/paper.json 卷B/paper.json --out 複核/社會段考.html [--json 複核/社會段考.json] [--solver …]
+```
+
+輸出一個離線 HTML：不連網路、沒有程式碼、可以列印，手機也能看。內容有：
+
+| 段落 | 來源 |
+| :-- | :-- |
+| 這一科先做的一件事 | 見下表 |
+| 要回頭看的題目（附題幹、選項、答案欄） | `item_diagnostics.py` 的選項、詳解、配分提醒；同一份卷裡的重複；`--solver` 給的盲解彙整裡還沒處理的題目 |
+| 作答時間 | 每題寫的分鐘加總，共讀只算一次；有缺就不給總數 |
+| 題組與翻頁 | 排版清單裡的頁碼：同一頁、左右對頁、要翻頁 |
+| 每頁佔格率 | `layout_check.py occupancy` 的量法；學測整份卷才有參考範圍 |
+| 沒檢查到的 | 程式看不出來的題目與原因；這些不算通過 |
+
+- 頁碼與佔格率只用「同一版 `paper.json`」排出來的結果：沒給 `--render <排版資料夾>` 時自動找卷資料夾裡最新、雜湊相同的那一份；題目改過就不採用，並寫明要重新排版。量 PDF 要用 `python-tools-python`。
+- 好幾份卷依序給，`--render`、`--solver` 也依同樣順序各給一次。
+- 顏色與字型執行時讀 `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`，讀不到用中性色；`--style none` 強制用中性色。
+- 題文一律跳脫，文字裡的網址印成〔網址〕。頁面有題目、答案和解題者寫的反例，只給老師；`--json` 那一份只有題號與提醒。
+
+收到提醒之後：
+
+- **兩個選項數值相同**：先重算，確定真的相等，再把其中一個換成來自具體算錯的值。題目本來就在考寫法時，題幹寫明要哪一種形式。
+- **超時或只剩幾分鐘**：先確認共讀沒有算兩次，再拿題本計時寫一遍；要改就刪重複的作業。不要改分鐘數讓提醒消失。
+- **題組要翻頁**：攤開題本，看圖例、單位、資料和小題能不能同時看到。能把單位或短圖例放到小題旁就放，不然移題；不要為了塞進同一頁拿掉演算空間。
+- **佔格率偏低或偏高**：翻到點名的那一頁用眼睛看，沒有問題就不用改。直式計算和幾何圖佔的格子本來就少。
+
+| 科目 | 先做的一件事 |
+| :-- | :-- |
+| 國文 | 比較題遮掉其中一篇再作答，還答得出來就要改；限字短答連作答格一起試寫 |
+| 寫作 | 用同一份材料寫兩個相反立場的大綱，看規準會不會只讓一種拿高分 |
+| 英語 | 把答案放回整句念，找第二個字數、詞性、語意都通的寫法；克漏字先遮選項讀前後句 |
+| 數學 | 端點、零、負數各代一次，確認等號寫清楚；後一小題不能只靠前一小題的數字才做得下去 |
+| 社會 | 每個選項寫出它看哪一年、哪個範圍、和誰比；一份材料撐得起兩個選項就改 |
+| 自然 | 先寫圖上看得到的差別再寫解釋；規準不要把一起變化當成因果 |
+
+## 三個 Agent 的做法
+
+- Shared steps：指令三個 Agent 相同，在 mock-exam-builder 技能資料夾執行；交接只靠檔案。
+- Codex adapter：盲解用 `claude -p`、`agy -p` 或子代理各跑一位，每一位只給 `packet.json`、空白作答紀錄與題本 PDF。
+- Claude adapter：開兩個互相看不到的子代理，或 `codex exec`、`agy -p`。
+- AntiGravity adapter：用 `claude -p`、`codex exec` 各跑一位。
+- Fallback：只有一位解題者時照樣彙整，會停在「有效作答不到兩份」；交付時照實寫。
+- Verification：`reconcile` 印 `open=0`；複核頁印 `REVIEW_REPORT papers=N findings=M`，打開看過每一條。
+
+想法參考 niansia/taiwan-exam（MIT，© 2026 niansia）的 `editorial_studio.py`、`gsat_review.py`、`gsat_review_html.py` 與對應說明；欄位、門檻、程式與文字為重寫。
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_REVIEW_AND_COMPARISON_MD_65B763BA12
 
 # mock-exam-builder/references/subject-guides.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md")"
@@ -6991,6 +8975,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 
 ## 共通原則
 
+- **先定要考的判斷，再找情境**：各科在國小、國中、高中可以考什麼、難度落在哪個軸、還沒用過的素材，用 `workflow.py brief` 看（資料在 `assets/forms.json` 的 `commission`，說明見 `workflow-automation.md`〈命題構想〉）；下面各科的段落講卷型、習慣與陷阱。
 - **誘答要像真的錯**：每個錯誤選項對應一種學生真的會有的誤解，寫得出它確定錯的依據；離題、荒謬、用絕對字眼（一律、只有、必定）的選項一眼就被刪掉，等於送分。
 - **難度來自推理，不來自冷僻**：變難靠推理鏈、證據比較、跨概念整合、誘答力；不靠罕見知識、繁瑣計算、超長選項或文字陷阱。
 - **材料要用得到**：拿掉材料還答得出來，材料就是裝飾；圖表只給證據，不畫出結論。
@@ -7120,6 +9105,99 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 做法參考 alenhu2005/taiwan-cap-exam（MIT，© 2026 niansia、alenhu2005）的 references/cap-chinese.md、cap-english.md、cap-math.md、cap-science.md、cap-social.md、cap-writing.md、current-cap-form.md、current-gsat-chinese-natural-form.md、current-gsat-english-form.md、current-gsat-math-form.md、current-gsat-social-form.md、current-gsat-writing-form.md；文字為重寫。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_SUBJECT_GUIDES_MD_CDAFFC2DCB
 
+# mock-exam-builder/references/upgrade-notes.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/upgrade-notes.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C'
+# 從舊版升級：0.7.0～0.11.0
+
+舊卷或舊指令在新版跑出不同結果時看這裡；最新一版的變更寫在 `SKILL.md`〈從舊版升級〉。
+
+## 目錄
+
+- 0.7.0（會擋下舊卷的變更最多）
+- 0.8.0、0.9.0、0.9.1
+- 0.10.0、0.10.1、0.11.0（只提醒）
+
+## 0.7.0
+
+0.7.0 改了下面幾種行為，0.7.0 以前出的卷或寫好的指令照舊跑會有不同結果。程式遇到這些情況時，訊息會寫怎麼處理並指回這一段。
+
+| 變更 | 舊版的樣子 | 現在怎麼做 |
+| :-- | :-- | :-- |
+| 不給 `--seed` 時隨機抽籤 | 預設種子是 1，同樣的指令每次排出一樣的藍圖 | `init`、`plan` 會印出這次抽到的種子（也記在藍圖）；要重現同一份藍圖就照抄 `--seed <數字>` |
+| 會考、學測缺 `estimated_p` 判 ERROR | 只有提醒，難度曲線比對會整個略過 | 每題補 `estimated_p`（0～1 的小數），可以先抄藍圖同題位的 `target_pass_rate` 再調；題目本身不用重寫 |
+| 排版檢查或關卡檢查本身出錯算必改 | `layout_check.py`、`gates.py` 找不到或跑到一半出錯，只給 WARN，看起來像通過 | 照訊息修好題目格式或重裝技能後重跑；不能略過，也不要加 `--no-check` 繞過 |
+| `workflow.py advance` 只認綁同一版 `paper.json` 的 `layout-check.json` | 有題本檔就算排好 | 改版前（0.7.0 以前）排好的卷子沒有 `layout-check.json`，或紀錄缺 `schema`、`pdfs` 欄位，`advance` 會說「這是舊版產生的，請重新排版」；`paper.json` 排版後改過也要重排。都用 `python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf` 重排 |
+
+## 0.8.0
+
+0.8.0 新增「學測原題」關卡，舊的學測卷重跑檢查時可能多出下面的訊息：
+
+| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 學測原題 | 學測卷多一條 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」；有指紋時，和歷屆題太像是 ERROR；指紋檔壞掉、`fingerprint.py` 載入失敗算必改 | 照第 5 步建好學測指紋再比，或回報寫明沒比到 |
+
+## 0.9.0
+
+0.9.0 新增「跨卷素材提醒」：每次檢查時讀同一個出卷工作資料夾（加上 `--against`／`meta.materials_against` 指定的資料夾）裡其他卷的 paper.json 比素材。**只提醒、不會擋舊卷**，也不建清單、不寫 uid、不改任何檔案。
+
+| 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- |
+| 和同一層別份卷重複用到文章、圖表、情境或出處時，多出 WARN「【跨卷素材，請人工確認】…」；結束碼與能不能存檔都不變 | 人工確認：換素材，或在題目／題組寫 `reuse_reason` 說明；封存的卷不在同一層時用 `--against` 加進來一起比 |
+
+## 0.9.1
+
+內附 111～115 年學測國綜的選文指紋（`assets/official-gsat-fingerprints.json`，只有雜湊）。學測國文卷就算沒有自己建學測題庫指紋，抄到官方選文也會被「學測原題」擋下（ERROR）；原本只有 WARN「沒有學測題庫指紋」的國文卷，升級後可能變成 ERROR，照訊息換掉抄來的選文。
+
+易中難的通過率切點和 question-bank-builder 統一成：易 0.70 以上、中 0.45～0.70、難未滿 0.45（`assets/forms.json` 的 `pass_rate_bands`，原本中、難的切點是 0.40）。會跟著變的：
+
+| 地方 | 變化 | 舊卷要不要處理 |
+| :-- | :-- | :-- |
+| `paper.py plan`、`workflow.py init`（含 `--baseline`）排出的新藍圖 | 目標通過率 0.40～0.44 的題位改標「難」（以前是「中」），新藍圖的難題可能多 1～2 題；`--target C-B` 的通過率下限從 0.40 改成 0.45 | 已經存好的 `blueprint.json` 不會變，`check` 照舊和它比；要照新切點就重跑 `init`／`plan` |
+| `gates.py` 難度關卡：會考完整卷沒有藍圖時，用官方題位通過率推算的易中難題數 | 同上，推算出的難題變多 | 可能多出或少掉「易中難題數」的 WARN（只是提醒） |
+| `gates.py` 難度標示和 `estimated_p` 的一致性（`stage-gates.json` 的 `label_p`，切點前後放寬 0.05） | 「中」要 0.40～0.75（原本 0.35～0.75）、「難」0.50 以下（原本 0.45）；高中「中」0.40～0.70、「難」0.50 以下 | 標「中」但 `estimated_p` 在 0.35～0.39 的題目會多一條 WARN，改標「難」或調整預估；標「難」而預估 0.45～0.49 的不再提醒 |
+
+## 0.11.0
+
+把 `niansia/taiwan-exam` 深度核對剩下的 B 級缺口全部補上（2026-12-07）。原則和 0.10.1 一樣：**新檢查都只提醒**，既有卷子的結束碼與 ERROR 不變（用 0.10.0 版和本版各跑 9 份自製學測卷與 2 份既有卷，結束碼、ERROR 行逐行相同）。
+
+| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 上游「必填審查紀錄」改成**選填欄位** | 學測完整卷多一則合併摘要「選填審查欄位有缺…（列題號）」，不會一題一則；題目字數太少的骨架卷不出內容類提醒 | 想消掉就補欄位（`references/paper-schema.md` 的學測欄位列：`decisions` 物件、`bottlenecks`、`shortcut_search`、`core_anchor`、`material.verified_on`、`evidence_span`、`vocabulary_challenge`、`targets`（社會 H／G／C／S）、`neutrality`、`scope_status`、`context_class`、`meta.reference_year`、`meta.source_sampling` 等），或回報寫明沒填 |
+| `gsat_fields.py`、`gsat_fields_b.py`、`gsat_dist.py` 的內容與分布提醒 | 國綜字形句長、語文知識題數、文言比例、出處數、核心古文配分；自然四科配分差、選項格式、(a)(b) 小題；社會主科代碼、三科合一題組、三科配分、圖表與照片；國寫兩大題份量與寫法；數學判斷數、手算時間、範圍外概念、數B 主軸與特色機制；英文各篇字數、詞彙級數、選項庫、作文提示格式；答案位置與多選選項分布；單元與題型分布等。數學與英文的延伸提醒掛在原本的【數學設計】【英語】【英文詞彙】【時事與來源】【答案鍵】下，前面寫「學測：」 | 逐條看；都是 WARN |
+| 學測範圍解析 | 學測卷（`gsat-*`）開始比出題範圍：用 `meta.books` 裡的高中範圍字串或卷型的 `scope`（10 年級、11 年級 A／B 類數學、自然與社會部定必修、必修國文、英文）。範圍外代碼只提醒；解析不了也只提醒 | 範圍外的提醒照題目改，或改 `meta.books` |
+| 學測正式卷排版（`layout.py`） | 國寫：「一、」「二、」獨占一行、材料楷書、要求段明體、每大題一頁、國寫自己的封面注意事項；國綜題組材料楷書；數學運算子半形、短算式不斷行、選填格黏前字；英文混合題簡答印作答線。`render` 的版面檢查多出「學測卷面：」系列提醒 | 重跑 `render`；新欄位 `option_layout`、`number_display`（英文第 47 題印「47-48」）、`suppress_question_display`、`answer_line`、`page_break_before`／`page_break_reason` 都是選填 |
+| `forms.json` | 學測卷型多 `gsat_position_p`（參考用）；國綜 `rules_note` 改寫成只有 115 年架構 | 不用處理 |
+| 改寫舊卷 | — | 拿舊卷改寫時，舊的原創紀錄與發布說明作廢重寫；拿掉灌水段落後篇幅不夠就回報沒做完，不再補字 |
+
+## 0.10.1
+
+補上 `niansia/taiwan-exam` 深度核對（2026-12-07）找到的學測卷面缺口。新檢查都只提醒，既有卷子的結束碼不變；有兩處是資料更正與排版修正：
+
+| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 新關卡「學測卷面」（`gates.py`） | 學測卷多出【學測卷面】WARN（各科內容見 `references/quality-gates.md`〈學測卷面〉） | 逐條看；照其他年度官方架構出的卷，混合題位置不同的提醒可以忽略，回報寫明照哪一年 |
+| `forms.json` 更正成 115 年架構：國綜 32～34 非選（6／6／8）、35～36 單選；英文 49 是六選項多選；數B 19、20 各 6 分；自然 1～36 預設多選 12 題（3／2／4／3）；英文題本用官方十個標題；數學A／B 加官方單元家族與難度門檻（`gates.difficulty`：平均 0.33～0.55，官方水準的數學卷不再被說太難） | 已經存好的 `blueprint.json`、`workflow-state.json` 不會變；用舊藍圖出的國綜卷會多一條「混合題和卷型不同」的提醒 | 要照 115 年架構就重跑 `init` |
+| `layout.py` 讀 `item_type`、印大標題 | 以前選擇區塊裡的多選與混合題的選擇小題被當成單選或非選排（說明框寫「單選題」、封面漏印多選計分、答案一覽漏掉、選擇小題多畫作答區），「第壹部分、…（占N分）」這類大標題沒印 | 重跑 `paper.py render` |
+| 答案鍵：選項庫題數少也看 | 篇章結構 4 題照 A-B-C-D 這種作答以前不會被抓到，現在多一條提醒 | 調換空格或選項順序 |
+| 學測社會骨架 | 新骨架的非選不再預設（1）小題標籤 | 舊卷不受影響 |
+| 克漏字題組 `inline_blanks: true`（`layout.py`） | 設了才生效：題本不印題幹、只印題號與選項；學測英文卷沒設時多一條提醒 | 綜合測驗、文意選填、篇章結構的題組加 `inline_blanks: true`，文章裡寫 `__11__` 這類空格編號 |
+
+## 0.10.0
+
+補上上游核對剩下的 7 條（都只提醒，既有的卷與範本不會因此被擋）：
+
+| 新增 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 會考題位帶官方鑑別度 `official_d`（`assets/official-discrimination.json`） | 新的 `init`／`plan` 藍圖與骨架才有；舊藍圖沒有 | 不用處理；要用就重跑 `init` |
+| 審查簿難度段 `difficulty_fields`（`estimated_d`、`shortest_route`、`decisive_steps`、`shortcut_search`） | 會考、學測卷與難題跑 `review` 時多出 WARN「…還沒填」 | 在 review-book.json 填，或寫在題目／`difficulty_design`；只提醒 |
+| 情境輪替：`init` 排 `topic_hint`，`auto-review` 看 `topic` 集中度 | 已寫題目同一類情境超過四成或連續超過 3 題，多一條「建議改」 | 換幾題的情境 |
+| 誘答分欄 `distractors`（「誘答設計」關卡） | 會考、學測卷多一條 WARN 列出還沒分欄的題號；預估選答率低於 0.05 也提醒 | 逐個錯誤選項寫 misconception、peer_concept、expected_pick_rate、ruled_out_by |
+| 詳解點名 | 會考、學測的數學卷也開始提醒「詳解沒有說明選項 (A)…」（以前只看非數學科）；五選一看到 (E)；完全沒用選項代號的詳解改成一條「程式無法核對」的提醒（取代舊的「沒有逐一說明 (A)～(D)」） | 詳解逐一寫每個選項為什麼對或錯，用 (A)、選項A、甲／乙這類代號 |
+| 會考社會七、八、九年級各至少兩成 | 會考社會完整卷可能多出年級比例或「推不出年級」的 WARN | 題目寫 `grade` 或 `book`，或調整幾題的主題年級 |
+| 存檔時的 running mean | `save-batch`、`status` 多印一行預估通過率平均與目標差距；差超過 ±0.08 是 WARN | 接下來的題目往目標調 |
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_UPGRADE_NOTES_MD_AD8BCDE39C
+
 # mock-exam-builder/references/workflow-automation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/references/workflow-automation.md")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/workflow-automation.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_WORKFLOW_AUTOMATION_MD_3E8684801F'
@@ -7131,6 +9209,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/workflow-automation.md"
 
 - 卷資料夾裡有什麼
 - 開卷：卷型與題位
+- 命題構想（brief）
 - 八個步驟與完成條件
 - 子指令一覽
 - 骨架、批次與存檔
@@ -7168,14 +9247,33 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 ```
 
 - **卷型**在 `assets/forms.json`：`cap-*`（會考，有各題位官方通過率，題位與難度交給 `paper.py plan` 算）、`gsat-*`（學測，115 年架構，沒有題位通過率）、`school-國小／國中／高中`（段考通用，區塊可改）、`bank`（照學校題庫最近一次的卷型）。`python3 scripts/paper.py forms` 列出全部。
-- **`--blocks`**（只有 `school-*`）：`題型:題數x每題配分`，逗號分隔。題型可寫中文：是非、選擇、多選、填充、配合、閱讀（閱讀題組）、計算或問答（非選）、寫作。沒給 `--total` 時總分＝各區塊合計。題數或配分超出常見範圍只提醒。數學另有專用的預設區塊（題數較少，因為每題要算比較久）。
+- **`--blocks`**（只有 `school-*`）：`題型:題數x每題配分`，逗號分隔。題型可寫中文：是非、選擇、多選（每題五個選項）、填充、配合、閱讀（閱讀題組）、計算或問答（非選）、寫作，國小、國中、高中都能用。沒給 `--total` 時總分＝各區塊合計。題數或配分超出常見範圍只提醒。數學另有專用的預設區塊（題數較少，因為每題要算比較久）。
 - **題位編號**是 `S<區塊>-<題號>`，例如 `S2-7` 是第 2 個區塊的第 7 題。學測整卷連號；段考同一種題型接續編號（閱讀題組接在選擇題後面），不同題型各自從 1 起；會考照官方（選擇 1～25、非選另起 1～2）。
 - **混合題組**的小題各有 `item_type`：卷型逐題寫明的照寫（數學 18～20、國綜 32～36、英文 47～50），沒寫的（社會、自然第貳部分）依題組數平均分組，每組最後放非選，其餘照比例交錯放單選與多選；實際每組題數自己調整。
 - **自然 1～36** 是四段各 9 題，每段預設 4 題多選（111～115 年多選 12～19 題）。
 - **難度**：有題位通過率的會考卷型，用官方同題位平均＋難度位移；其他卷型每個區塊前易後難，比例用卷型的 `difficulty_mix` 或學習階段預設（國小 4:4.5:1.5、國中 3:5:2、高中 2.5:5:2.5），`--level 中／高／極難` 把一成到三成從易移到難。這只是起點，不是官方數字。
 - **範圍**：學測沒給 `--books` 時填官方考試範圍（例如數學A 的 10 年級必修與 11 年級 A 類），會考填 B1～B6，段考要自己給，不然自檢會擋。
+- **補強卷**：`--focus-file <DIAGNOSIS.json>`（`learning-diagnosis` 產生）或 `--focus-codes`，把弱點代碼照建議的題數比例放進約六成題位（`--focus-share` 可調），從容易的題位放起；會考數學的 `unit` 跟著代碼走，國文、英語查不出單元就留空自己填，單元題數不再和官方分布比；社會、自然的 `strand` 也跟著代碼走（自然的跨科代碼查不出來就留空），其他題位維持官方比例，分科比例與換科次數只提醒；細項寫進 `subtopic`，只考探究能力的寫 `perf` 與 `content_none`。會考卷型只放選擇題位，段考、學測卷型連是非、填充、計算的題位也放。弱點代碼不在 `--scope` 範圍內時藍圖的 notes 會說。
 - 有 `--bank` 時，每個題位依題庫近三年的出題率建議代碼（`codes_hint`）與題型卡（`card_hint`）。
 - **題庫基準**：`--baseline <baseline.json 或題庫資料夾>`（`question-bank-builder` 的 `official_baseline.py build` 產生；`--bank` 的題庫裡有 `分析/baseline.json` 也會自動讀）。題位目標通過率改用基準裡同題號的中位數（`slots[].target.p_center`）加難度位移，易中難跟著重算，藍圖一起改寫；對不到的題位不編數字。基準的 `readiness` 不是 `ready` 時，卷上與交付要註明「基準資料不足」。會考卷型已有官方題位通過率，不用它。
+
+## 命題構想（brief）
+
+動筆前先決定「這一題要學生做到什麼程度的事」，再找情境。`brief` 只給方向，不產生題目：
+
+```bash
+python3 scripts/workflow.py brief <卷資料夾>                 # 整卷：焦點、用得最少的素材、題組與時間要先排好的事
+python3 scripts/workflow.py brief <卷資料夾> --slot S2-7     # 一個題位（expand 的骨架 _slot.brief 就是這份的摘要）
+python3 scripts/workflow.py brief --subject 社會 --stage 國小 --topic 地圖 --count 3 --level 中 --axis 推理=3 --axis 閱讀=1
+python3 scripts/workflow.py brief --subject 自然 --stage 國中 --history <出過的卷或資料夾> --avoid 飲食與標示
+```
+
+- **八個難度軸**（閱讀、推理、轉譯、運算、知識、干擾、遷移、表達）各 1～4 級。難度往上時只拉高那一科的主軸，**閱讀與運算不跟著拉高**：題目變難靠推理，不靠長文與繁算。國小、國中有各自的上限；使用者講明「計算要短、判斷要難」就用 `--axis` 指定，指定的照做。
+- **焦點**依國小、國中、高中各寫一套；學測數B 有自己的一套。
+- **素材類別**先排這份卷和同一個出卷工作資料夾裡其他同科同階段的卷沒用過的；別處的卷用 `--history` 加進來。用了哪一類（或自己想的）寫在題目或題組的 `material_family`，下次才排得出來；留白的存檔時會拿掉。
+- 數學骨架的 `guide` 會先寫這一題至少要幾個環環相扣的判斷（學測數B 連標「易」的也要三個），先寫 `difficulty_design.decisions` 再寫題目。
+- 照三步走：先想三個機制不同的構想寫進 `originality.candidates`（要排先後用 `editorial.py shortlist`）；遮住關鍵材料重做一次；不看答案找最短解、另一個說得通的解讀與反例。
+- 給命題的人看的東西不進題本，也不交給盲測的人。
 
 ## 八個步驟與完成條件
 
@@ -7188,7 +9286,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 | 撰寫 | 每個題位都存進 `paper.json` | — | 填批次檔後 `save-batch` |
 | 自檢 | lint、`paper.py check`、`gates.py` 都沒有必改 | 跑 `auto-review` | 照必改清單修題，`save-batch --replace` |
 | 審查 | `review-book.json` 每題每項都是 pass 或不適用，而且是目前版本；會考、學測的樣卷都有 `sample_check` | 同步審查手冊 | 逐題審查，填 status 與 notes |
-| 盲測 | `blind/result.json` 存在，不一致或「看不懂」的題目都寫了 `resolution` | — | `blind-packet` → 另一個 Agent 作答 → `--compare` |
+| 盲測 | `blind-result.json` 存在，不一致、非選沒作答或「看不懂」的題目都寫了 `resolution` | — | `blind-packet` → 另一個 Agent 作答 → `--compare` |
 | 排版 | `readiness` 沒有錯誤，而且有這一版 `paper.json` 的排版紀錄 `layout-check.json`（`paper.py render` 寫的，內容雜湊相同（不看縮排，也不算 `meta.paper_uid`；`meta.paper_uid` 是 0.8.0 開發中的版本曾自動寫入的欄位，不是題目內容，排版雜湊不算它，留著或刪掉都可以）、有跑版面檢查、沒有 ERROR、有 PDF；同一版有好幾份時看最新那份）；只有題本檔、只有 HTML、`--no-check` 或 `--legacy` 排的都不算，`layout_check.py` 找不到也算 ERROR | 跑 `readiness`；沒有可用紀錄時說明是哪一種：0.7.0 以前排的（有題本或 PDF、沒有紀錄）、舊格式紀錄（缺 `schema`、`pdfs` 或 `paper_sha256`）、`paper.json` 排版後改過 | 修好後用 `paper.py render` 重排 |
 | 完成 | 以上全過 | — | 照 SKILL.md 第 8 步交付 |
 
@@ -7199,7 +9297,8 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 | 指令 | 做什麼 |
 | :-- | :-- |
 | `init <夾> --form <卷型> [--subject] [--stage] [--level] [--target] [--books] [--bank] [--baseline] [--blocks] [--time] [--total] [--title]` | 建立卷資料夾、題位、藍圖、NEXT.md |
-| `status <夾>` | 進度摘要，改寫 NEXT.md |
+| `status <夾> [--json]` | 重新看檔案：已寫幾題、還沒存的批次、下一步、過期的證據；改寫 NEXT.md（`--json` 不寫任何檔） |
+| `brief [夾] [--slot] …` | 命題構想，見上面〈命題構想〉 |
 | `advance <夾> [--skip 盲測 --reason …]` | 依序判斷步驟，停在第一個沒完成的地方 |
 | `skeleton <夾> --slot S1-3` | 一個題位的骨架 |
 | `expand <夾> [--count 4] [--start S2-1] [--again]` | 下一批骨架；題組整組一起發 |
@@ -7208,7 +9307,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 | `units <夾> [--list 單元:權重,…]`、`topics <夾> [--list …]` | 分配單元、情境，並檢查已寫題目的集中度 |
 | `review <夾>` | 審查手冊 |
 | `auto-review <夾>` | 自動審查並分級 |
-| `blind-packet <夾> [--compare 作答.csv]` | 盲測包；`--compare` 比對 |
+| `blind-packet <夾> [--compare 作答.csv] [--changed]` | 盲測包；`--compare` 比對；`--changed` 只重做改過的題目 |
 | `readiness <夾>` | 排版前就緒檢查 |
 | `evidence <夾> [--add 摘要 --result pass\|fail\|info]` | 列出或新增證據 |
 | `clock <夾>` | 估計作答時間 |
@@ -7231,6 +9330,10 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 - `_slot` 是題位資訊（題型、題組、配分、難度、目標通過率、建議代碼、題型卡、寫法提示），存檔時拿掉；`_` 開頭的欄位都不會進 `paper.json`。
 - 一批 2～4 題最順：一次寫太多，錯誤會累積到最後才看到。題組要整組同一批，材料寫在 `groups`（`stimulus_text` 或 `stimulus_img`）。
 - `save-batch` 拒絕：缺題位、同一批重複、`paper.json` 已有該題（要換加 `--replace`）、任何 lint 錯誤，以及這一批的 `paper.py check --partial` 與 `gates.py` 單題關卡的 ERROR（卷頭欄位缺漏、題組題數與連號留到自檢對整份卷再擋，批次只提醒，所以 `--replace` 只換題組的一題不會被擋；只為會考設計的檢查在其他卷型降成提醒）。被擋時什麼都不寫，NEXT.md 會列出前幾個錯誤。
+- 重存一模一樣的一批（上次存到一半中斷、或重複下指令）會直接略過並說明，不報重複題號，審查紀錄也不動。內容不同而題位已經有了，才要加 `--replace`。
+- `--replace` 把題目與題組**整組**換成批次檔的內容：原本有、批次檔沒有的欄位（舊的圖、共讀時間）會拿掉並提醒。批次檔裡的題組沒有材料（只補同一題組的後幾題）時，不會動到已經存好的材料。
+- 同一份卷一次只有一個程序能改檔（鎖檔 `.workflow.lock`，留著沒關係）：兩個 Agent 同時存不同批次會排隊，不會互相蓋掉；等超過兩分鐘會停下來說明。
+- 存好之後會拿合併後的整份卷跑逐題診斷（`quality-gates.md`〈逐題診斷〉），只回報和這一批有關的。學測自然的同一個主題（科＋主題字母）寫到第 5 題、數學的單元家族寫到上限時，會提醒還剩幾題可以出；要換的是考的內容，不是把代碼順序對調。
 - 存檔時工具會補 `num`、`group`、`points`、`item_type`，多選答案排序去重，題組的 `nums` 依實際存了哪些題重算。
 - 存成功後印出已存題目的 `estimated_p` 平均，以及有目標通過率的題位平均和目標的差距（`NOTE 已存 8 題的預估通過率平均 0.62；…差 +0.03`）；差距超過 ±0.08 改成 WARN 並說偏易或偏難，不擋存檔。`status` 也會印同一行。
 
@@ -7239,7 +9342,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 | 題型 | 必填 | `answer` 寫法 | 另外檢查 |
 | :-- | :-- | :-- | :-- |
 | 單選 `choice` | `options`（卷型規定的數目：會考 4、學測數學與自然 5、英文文意選填 10） | 一個字母 | 選項不重複、不自己加 (A)；`distractor_notes` 每個誘答一句（共用選項庫的題目至少一句） |
-| 多選 `multi` | `options` | 字母清單 `["A","C"]` | 字母有效、不重複；學測自然正確選項 2～3 個，`answer_count` 要相符 |
+| 多選 `multi` | `options` | 字母清單 `["A","C"]` | 字母有效、不重複；寫成文字時「A、」「A,,B」「(A」這種少一個字母或括號沒成對的會擋下來，不會默默存成剩下的；學測自然正確選項 2～3 個，`answer_count` 要相符 |
 | 填充 `fill` | — | 每格一個字串 `["3/8"]` | `blanks` 和格數相符；`answer_format`：integer、decimal、fraction（要最簡分數）、word（一個英文單詞）、text |
 | 是非 `truefalse` | — | `O` 或 `X`（○、×、對、錯也可） | — |
 | 配合 `match` | `left`、`options` | 依 `left` 順序的字母清單 | 選項不能比題目少 |
@@ -7279,12 +9382,18 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 
 ## 盲測
 
-盲測包的題目會清掉題目、小題（`parts`、子題）與選項物件層級的答案、詳解、難度、審查欄位（`answer`、`solution`、`explanation`、`answer_key`、`estimated_p`、`difficulty_fields`…）與底線開頭的欄位；圖表與表格（`figure`、`visual`、`table`、`chart`…）裡的 `unit`、`context`、`notes`、`source` 是作答要用的資料，原樣保留。
+盲測包用白名單：只放學生在題本上看得到的欄位（題幹、選項、小題與字數限制、選填題的格數、配對項、題組的共讀材料與共用選項庫、大題說明、配分、圖與圖表資料）。答案、詳解、難度、代碼、`originality`、`evidence_span` 這類出題紀錄，以及以後新增的任何欄位，都不會自己跑進去；圖只留圖說，替代文字、出處網址、照片原題名都拿掉，因為裡面常直接寫出結論。圖表資料裡的 `unit`、`context`、`notes`、`source` 是作答要用的，保留。`editorial.py blind` 的多人盲解包用同一份白名單。
+
+- **只把 `blind/` 這個資料夾交給作答的人**。比對結果（有答案）在外面的 `blind-result.json`，題目雜湊在 `blind-sent.json`；0.11.0 以前放在 `blind/result.json` 的結果，下次重發盲測包時會自動搬出來。
+- 題目用到的圖會放進 `blind/圖/`，檔名只有流水號（`圖01.png`），SVG 裡給輔助工具讀的說明也清掉；看得到圖的題目不另外附圖表資料，和學生看到的一樣。
+- 印出 `WARN 盲測包拿掉了欄位「…」`：這個欄位不在白名單，也不是已知的出題備註（例如自己加的 `passage`）。學生要看到的內容改寫進 `stem`、題組的 `stimulus_text` 或 `figure`，再重發一次；只是備註就不用理。
+- 只寫了 `visual` 還沒有圖檔的題目、題組與圖形選項，會直接畫進 `blind/圖/`。印出「的 visual 畫不成圖」時規格有錯，先用 `figure.py render` 看哪裡錯，不然作答的人看的是資料，不是圖。
 
 1. `blind-packet <夾>`：產生 `blind/packet.json` 與 `blind/題本.md`（拿掉答案、詳解、難度、代碼、誘答說明、規準、樣卷、來源與預估通過率），以及作答紀錄表 `blind/answer-sheet.csv`（題位、題號、題型、作答、信心、看不懂或條件不足的地方、用時）。
-2. 把題本交給另一個 Agent 從頭作答，不給答案卷。多選寫成 `AC`，填充多格用 `|` 分開。
-3. `blind-packet <夾> --compare blind/answer-sheet.csv`：可自動比對的題型（單選、多選、填充、是非、配合、混合題的這些小題）逐題比對；非選與寫作標「人工比對」。結果寫進 `blind/result.json`。
-4. 不一致或寫了「看不懂」的題目，在 `resolution` 寫處理結果：修了什麼，或為什麼是作答者錯。修題後該題標 `changed_since_packet`，要再確認一次。
+2. 把題本交給另一個 Agent 從頭作答，不給答案卷。多選寫成 `AC`，填充多格用 `|` 分開。發包之後 `NEXT.md` 與 `status` 都會提示「填完後比對」；作答紀錄表有作答、還沒比對時不能重發，真的要重發加 `--force`，舊表會備份到 `blind-sheets/`。
+3. `blind-packet <夾> --compare blind/answer-sheet.csv`（相對路徑先找卷資料夾裡的，也可以給完整路徑）：可自動比對的題型（單選、多選、填充、是非、配合、混合題的這些小題）逐題比對；非選與寫作標「人工比對」。結果寫進卷資料夾的 `blind-result.json`。非選沒有作答算「還沒盲測」，要補作答或寫 `resolution`；寫作沒作答只提醒。
+4. 不一致或寫了「看不懂」的題目，在 `resolution` 寫處理結果：修了什麼，或為什麼是作答者錯。
+5. **盲測會過期**：之後改了學生看得到的內容（題幹、選項、小題、材料、圖、大題說明、共用選項；同檔名換了圖也算）或答案，那幾題就等於沒盲測過。會考、學測的 `advance` 會退回盲測，段考的 `readiness` 提醒。`blind-packet <夾> --changed` 只產生改過的題目，比對後其他題沿用上次結果。只改詳解、預估通過率、審查欄位不算過期。0.11.0 以前的盲測包分不出改的是哪一種，只提醒；查不到當時是哪一版題目的，當作過期。
 
 ## 排版前就緒檢查
 
@@ -7307,7 +9416,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 
 ## NEXT.md 與換對話接續
 
-每個指令執行完都改寫 `NEXT.md`：
+每個指令執行完都改寫 `NEXT.md`。它的「下一步」、`status` 和 `advance` 停下來的地方是同一個判斷（都重新看檔案），三個說法一定一樣；流程標記也跟著檔案前進或退回，完成之後又改題就不會再寫「完成」。審查手冊、盲測結果這類自己動手改的檔，改完跑一次 `status` 讓 `NEXT.md` 更新：
 
 ```markdown
 # 三年級數學段考｜school-國小（國小・段考・數學）
@@ -7331,9 +9440,20 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 …
 ```
 
+`status` 不相信舊狀態，每次都從檔案判斷，並在 NEXT.md 加一段〈過期或還沒做的證據〉：
+
+| 證據 | 什麼時候算過期 | 怎麼補 |
+| :-- | :-- | :-- |
+| 自動審查 `auto-review.json` | 跑完之後 `paper.json` 內容改過，或換過圖檔 | `advance` 會自動重跑 |
+| 審查手冊 `review-book.json` | 那一題、它的題組材料、圖檔內容、大題說明或共用選項審完之後改過 | `review` 把那幾題改回待審 |
+| 盲測 `blind-result.json` | 那一題的題面或答案改過 | `blind-packet --changed` |
+| 就緒檢查、排好的題本 | `paper.json` 改過，或同檔名換了圖 | `readiness`、重跑 `render` |
+
+中斷時的處理：題目存進去了、狀態檔卻沒更新，`status` 認得出來，不會叫你重寫；批次檔填了一半會寫「已填 3／4 題、還沒存」；JSON 壞掉會說是哪一類檔案，先修好或從備份救回來，不要 `init --force` 重來。
+
 分批接續的做法：
 
-- 每存 2～3 批就開新對話，新對話只讀 `NEXT.md`、`workflow-state.json` 與本文件，照「下一步」做；已經存進 `paper.json` 的題目不用重讀參考文件。
+- 每存 2～3 批就開新對話，新對話先跑 `status`，再讀 `NEXT.md` 與本文件，照「下一步」做；已經存進 `paper.json` 的題目不用重讀參考文件。
 - 狀態檔只讓工具寫。要重來就 `init --force`（`paper.json` 不會被刪）；要換題就改批次檔再 `save-batch --replace`。
 - 改過題目後跑一次 `advance`：它會發現自檢、審查、盲測哪些失效並退回，只要補該補的題。
 - 人工完成、工具看不到的檢查（例如 `homework-grader` 盲改樣卷、真人試作的時間），用 `evidence --add` 記下來，交付時一起回報。
@@ -7379,10 +9499,12 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/workflow.md" <<'AGENT_L
 
 ## 寫一題的順序（盲寫）
 
-1. 看題位：題型、難度、目標通過率、建議代碼與題型卡。寫題時**不看官方原題的題幹、選項、數字與圖**，只看題型卡的骨架與藍圖。
+1. 看題位：題型、難度、目標通過率、建議代碼與題型卡，再看命題構想（骨架的 `_slot.brief`；單題或小題組用 `workflow.py brief --subject … --stage …`，說明見 `workflow-automation.md`〈命題構想〉），先決定要考哪一種判斷。寫題時**不看官方原題的題幹、選項、數字與圖**，只看題型卡的骨架與藍圖。
 2. 先想 2～3 個機制不同的候選（只寫一句話：學生要做什麼判斷），挑一個。
 3. 先定數學物件或要判斷的概念與證據，獨立解出答案，再寫情境；情境是給 15 歲學生看得懂的校園、家庭、社區、消費、新聞。
 4. 每個誘答對應一種真實的錯誤想法，寫進 `distractor_notes`，並寫得出它確定錯的依據。
+   - **多選題只剩零或一個錯誤選項時**（例如五選四），誘答說明不夠用：另外寫兩個「學生會漏選哪一個正確選項、為什麼會以為它錯」，漏選也是一種誤解。正確選項本身不能拿來充當誘答。
+   - 選項順序調過之後，答案欄、詳解、誘答說明三處一起改；逐題診斷會抓沒跟著改的。
 5. 自己估 `estimated_p`，寫 `context`、`process`；社會、自然寫 `strand`。
 6. 換皮自問：只換數字或故事，能不能還原成某一題歷屆題？背過那題的人是不是不用新推理就能答？是就重寫。
 7. 每寫 3～5 題跑一次 `paper.py check <卷> --partial`。
@@ -7447,6 +9569,941 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/workflow.md" <<'AGENT_L
 - Fallback：沒有另一個 Agent 時，自己隔一段時間、不看答案重做一次，回報寫「未經獨立盲測」；沒有 `python-tools-python` 時 `render` 仍會輸出 HTML，只是沒有 QR 與 PDF。
 - Verification：三條路徑都要產出 `check` 沒有 ERROR 的 `paper.json`，同一份卷 `score` 結果相同。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_WORKFLOW_MD_9C23DC525C
+
+# mock-exam-builder/scripts/editorial.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/editorial.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/editorial.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_EDITORIAL_PY_90FF362356'
+#!/usr/bin/env python3
+# 想法參考 niansia/taiwan-exam（MIT，© 2026 niansia）的 editorial_studio.py；欄位、比對方式與程式為重寫
+"""跨卷摘要與比較、候選構想排序、兩人以上盲解（mock-exam-builder）。只用標準函式庫；全部是給老師看的提醒。
+
+  profile   <paper.json> [--label A] [--out 摘要.json]      留一份比對用摘要：沒有題文、答案、詳解、卷名
+  history   <paper.json> --history <卷、摘要或資料夾> …      和以前的卷比素材與解題策略，也看同一份卷裡的重複
+  compare   <A> <B>                                         兩份平行卷並排：題數、配分、時間、分布、重疊（卷或摘要都可以）
+  shortlist <構想.json> [--target 中] [--history …]          同一個題位的幾個構想排順序
+  blind     <paper.json> --out <packet.json> [--template <作答紀錄.json>]   給解題者的包：只放白名單欄位
+  reconcile <paper.json> <作答紀錄.json> … [--packet 舊包.json] [--previous 上次結果.json]   彙整多位解題者
+  sheet     <作答紀錄.json> --out <answer-sheet.csv>         轉成 workflow.py blind-packet --compare 讀的表
+
+每個指令都可加 --out；輸出檔已存在就停下，不覆蓋。輸入一律是 paper.json（格式見 references/paper-schema.md）。
+結束碼：0 沒有待處理；1 reconcile 還有題目待處理；2 輸入有問題。做法與限制見 references/review-and-comparison.md。
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import hashlib
+import json
+import math
+import re
+import sys
+import unicodedata
+from fractions import Fraction
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+import item_diagnostics as diag  # noqa: E402  題號寫法、預估分鐘、數值比較
+import materials  # noqa: E402  素材抽取與比對
+import workflow  # noqa: E402  盲測包的欄位白名單、是非題寫法對照（兩支程式共用一份）
+
+PROFILE = "mock-exam-builder/editorial-profile/1"
+PACKET = "mock-exam-builder/solver-packet/1"
+FINDINGS = "mock-exam-builder/solver-findings/1"
+LETTERS = "ABCDEFGHIJ"
+LEVELS = ("易", "中", "難")
+SKETCH = 64                       # 摘要裡每段文字最多留幾個片段雜湊
+DRIFT, TIME_GAP, P_GAP = 0.2, 0.1, 0.08
+ENUM = {"context": {"生活情境", "社會議題", "科學探究", "跨領域", "學科知識", "文本閱讀"},
+        "process": {"擷取訊息", "統整解釋", "推論", "應用", "評鑑"},
+        "strand": {"歷史", "地理", "公民", "生物", "理化", "物理", "化學", "地球科學", "地科"}}
+SUBJECTS = {"國文", "英語", "數學", "社會", "自然"}
+CODE = re.compile(r"[歷地公社生理化科]?[A-Za-z]{1,3}-[0-9A-Za-z]{1,4}(?:-[0-9A-Za-z]{1,3})?")
+REASON = {"passage_overlap": "文章大段相同", "stem_overlap": "長題幹大段相同", "similar_stem": "題幹很像",
+          "same_item": "題文與選項相同", "same_scenario": "情境標籤相同", "same_visual": "圖表資料相同",
+          "same_image": "同一個圖檔", "same_source": "同一個出處", "same_topic_family": "題材家族相同",
+          "same_mechanism": "解題機制相同", "similar_route": "解題步驟很像"}
+STRATEGY = {"same_mechanism", "similar_route"}
+
+
+# ───────────── 小工具 ─────────────
+
+def digest(obj) -> str:
+    raw = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def norm(v) -> str:
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", diag.text_of(v)).casefold())
+
+
+def tag(v) -> str | None:
+    s = norm(v)
+    return digest(s)[:16] if s else None
+
+
+def number(v, top: float = 1000) -> float | None:
+    ok = isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 < v <= top
+    return float(v) if ok else None
+
+
+def level_of(v) -> int | None:
+    if v in LEVELS:
+        return LEVELS.index(v) + 1
+    return v if type(v) is int and 1 <= v <= 3 else None
+
+
+def dict_of(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
+def rows_of(paper: dict) -> list[dict]:
+    """[{id, where, sec, si, q, kind, group}]；id 用題位（slot），題位不齊或重複就用題號寫法。"""
+    if not isinstance(paper, dict) or not isinstance(paper.get("sections"), list):
+        raise ValueError("不是 paper.json 的格式（沒有 sections）")
+    labels = diag.labels(paper)
+    if not labels:
+        raise ValueError("卷子裡沒有題目")
+    for _, q, w in labels:
+        for key, ok, want in (("group", (str, int), "題組代號"), ("parts", (list,), "小題清單")):
+            if q.get(key) is not None and not isinstance(q[key], ok):
+                raise ValueError(f"第 {w} 題的 {key} 要是{want}，現在是 {type(q[key]).__name__}；先跑 paper.py check 修好再試")
+    index = {id(s): i for i, s in enumerate(paper["sections"], 1)}
+    slots = [str(q.get("slot") or "").strip() for _, q, _ in labels]
+    ids = slots if all(slots) and len(set(slots)) == len(slots) else [w for _, _, w in labels]
+    if len(set(ids)) != len(ids):
+        raise ValueError("題號重複，分不出是哪一題：先跑 paper.py check")
+    return [{"id": i, "where": w, "sec": s, "si": index.get(id(s), 0), "q": q, "kind": diag.kind_of(s, q),
+             "group": str(q["group"]) if q.get("group") else None} for i, (s, q, w) in zip(ids, labels)]
+
+
+def groups_of(paper: dict) -> dict[str, dict]:
+    return {str(g.get("id")): g for g in materials.as_list(paper.get("groups")) if isinstance(g, dict)}
+
+
+def points_of(sec: dict, q: dict) -> float | None:
+    got = number(q.get("points"))
+    if got is None:
+        sub = [number(p.get("points")) for p in materials.as_list(q.get("parts")) if isinstance(p, dict)]
+        got = sum(sub) if sub and None not in sub else number(sec.get("points_each"))
+    return got
+
+
+# ───────────── 摘要 ─────────────
+
+def sketch(text: str, least: int = 8) -> list[int]:
+    """片段雜湊只留最小的 SKETCH 個：夠估相似度，拼不回原文。太短的文字不留。"""
+    han, eng = materials.grams(text)
+    got = sorted(set(han) | set(eng))
+    return got[:SKETCH] if len(got) >= least else []
+
+
+def alike(a: list, b: list, share: float, least: int = 8) -> bool:
+    """在兩邊共同的取樣範圍裡估相似度（兩份都只留了最小的幾個雜湊，不能直接相除）。"""
+    if not a or not b:
+        return False
+    both = set(a) & set(b)
+    pool = sorted(set(a) | set(b))[:SKETCH]
+    hit = sum(x in both for x in pool)
+    return hit >= least and hit >= share * len(pool)
+
+
+def code_of(c) -> str:
+    c = str(c).replace("Ⅳ", "IV").replace("Ⅴ", "V").strip()
+    return c if CODE.fullmatch(c) else "#" + (tag(c) or "")[:8]
+
+
+def theme_of(code: str) -> str:
+    return code.rsplit("-", 1)[0] if code.count("-") >= 2 else code
+
+
+def route_text(q: dict) -> str:
+    """設計紀錄裡的判斷步驟；沒寫就用詳解，抓得到「只換數字、步驟照抄」。"""
+    dd = dict_of(q.get("difficulty_design"))
+    steps = [d.get("text") if isinstance(d, dict) else d for d in materials.as_list(dd.get("decisions"))]
+    steps += [q.get("shortest_route") or dd.get("shortest_route") or dd.get("short_route"),
+              q.get("decisive_steps") or dd.get("decisive_steps")]
+    text = "\n".join(t for t in (diag.text_of(x) for x in steps) if t)
+    if text:
+        return text
+    return "\n".join([diag.text_of(q.get("solution"))] +
+                     [diag.text_of(p.get("solution")) for p in materials.as_list(q.get("parts")) if isinstance(p, dict)])
+
+
+def raw_materials(obj: dict, base, *, group: bool) -> list[dict]:
+    """這一題（或這個題組）的素材，抽法和 materials.py 相同，另加統計與時事的來源網址。"""
+    shell = {"groups": [obj]} if group else {"sections": [{"questions": [obj]}]}
+    out = materials.extract(shell, base)
+    urls = [d.get("url") for d in materials.as_list(obj.get("data_sources")) if isinstance(d, dict)]
+    urls.append(dict_of(obj.get("current_context")).get("source"))
+    seen = {m.get("key") for m in out if m["kind"] == "出處"}
+    for u in urls:
+        k = materials.source_key(None, u, materials.GENERIC_SOURCES) if isinstance(u, str) else None
+        if k and k not in seen:
+            seen.add(k)
+            out.append({"kind": "出處", "key": k})
+    ack = materials.reuse_ok(str(obj.get("reuse_reason") or ""))
+    return [dict(m, ack=ack) for m in out]
+
+
+def slim(m: dict) -> dict:
+    """素材 → 摘要裡的樣子：只剩種類與雜湊（文章開頭、情境名稱、出處名稱都拿掉）。"""
+    row = {"kind": m["kind"], "ack": bool(m.get("ack"))}
+    if m["kind"] in ("文章", "長題幹"):
+        row["sketch"] = sorted(set(m.get("han") or []) | set(m.get("words") or []))[:SKETCH]
+    else:
+        row["tag"] = m.get("hash") or digest(m.get("key"))[:16]
+        if m.get("unit"):
+            row["unit"] = tag(m["unit"])
+    return row
+
+
+def profile(paper: dict, base=None, label: str | None = None) -> dict:
+    """比對用摘要。不含題文、選項、答案、詳解、卷名、出處名稱；但雜湊猜得回短詞，不是匿名化資料。"""
+    return build(paper, base, label)[0]
+
+
+def build(paper: dict, base=None, label: str | None = None, keep_ids: bool = False) -> tuple[dict, dict]:
+    """（摘要, 原始素材）。原始素材只在記憶體裡用，兩份都是原卷時比得比較準。
+    題號不是一般寫法（例如把大題名稱或人名寫進題位）時換成代碼；keep_ids 只給不存檔的構想排序用。"""
+    rows, groups, meta = rows_of(paper), groups_of(paper), materials.meta_of(paper)
+    if not keep_ids:
+        rows = [dict(r, id=safe_num(r["id"]), where=safe_num(r["where"])) for r in rows]
+    items, raw = [], {}
+    for r in rows:
+        q, sec = r["q"], r["sec"]
+        stim = diag.text_of(dict_of(groups.get(r["group"])).get("stimulus_text")) if r["group"] else ""
+        opts = [diag.text_of(o) for o in diag.options_of(q)]
+        stem = diag.text_of(q.get("stem") or q.get("prompt"))
+        body = "\n".join([stem] + opts + [diag.text_of(p.get("text")) for p in materials.as_list(q.get("parts"))
+                                         if isinstance(p, dict)])
+        raw[r["id"]] = raw_materials(q, base, group=False)
+        card = str(q.get("card") or "")
+        codes = sorted({code_of(c) for c in materials.as_list(q.get("codes")) if str(c).strip()})
+        p = q.get("estimated_p")
+        items.append({
+            "id": r["id"], "where": r["where"], "kind": r["kind"], "group": safe_id(r["group"]), "codes": codes,
+            "no_code": bool(q.get("content_none")), "level": level_of(q.get("difficulty")), "points": points_of(sec, q),
+            "minutes": diag.item_minutes(q), "p": round(float(p), 3) if number(p, 1) else None,
+            **{k: (q[k] if str(q[k]) in ENUM[k] else "其他") if q.get(k) else None for k in ENUM},
+            "card": (card if re.fullmatch(r"[A-Z0-9_\-]{2,20}", card) else "#" + tag(card)[:8]) if tag(card) else None,
+            "mechanism": tag(q.get("mechanism") or dict_of(q.get("originality")).get("mechanism")),
+            "family": tag(q.get("topic_family")), "route": sketch(route_text(q)), "stem": sketch(body),
+            "same": digest([norm(stem), sorted(map(norm, opts)), norm(stim), norm(body)])[:24]
+            if len(norm(stem)) >= 8 or opts else None,
+            "materials": [slim(m) for m in raw[r["id"]]]})
+    used = {r["group"] for r in rows if r["group"]}
+    glist = []
+    for gid, g in groups.items():
+        if gid in used:
+            raw["題組 " + safe_id(gid)] = raw_materials(g, base, group=True)
+            glist.append({"id": safe_id(gid), "size": sum(r["group"] == gid for r in rows),
+                          "materials": [slim(m) for m in raw["題組 " + safe_id(gid)]]})
+    t = diag.timing(paper)
+    subject = materials.subject_family(meta.get("subject"))
+    form = str(meta.get("form") or "")
+    out = {"schema": PROFILE, "label": label or digest([i["same"] for i in items])[:8],
+           "subject": subject if subject in SUBJECTS else "其他", "stage": materials.stage_of(meta),
+           "form": "bank" if form.startswith("bank") else form if re.fullmatch(r"(?:cap|gsat|school)-\w{1,8}", form) else None,
+           "limit_minutes": t["limit_minutes"], "shared_minutes": t["shared_minutes"], "groups": glist, "items": items}
+    return out, raw
+
+
+def safe_num(s: str) -> str:
+    kinds = "|".join(diag.KIND_NAME.values())
+    return s if re.fullmatch(rf"(?:{kinds})?[0-9A-Za-z_\-:.]{{1,16}}", s) else "#" + digest(s)[:8]
+
+
+def safe_id(s) -> str | None:
+    if s is None:
+        return None
+    return str(s) if re.fullmatch(r"[A-Za-z0-9_\-]{1,12}", str(s)) else "#" + (tag(s) or digest(s))[:8]
+
+
+NEED = {"id", "where", "kind", "group", "codes", "level", "points", "minutes", "p", "mechanism", "family", "route", "stem",
+        "same", "materials", "card", "no_code", *ENUM}
+
+
+def as_form(obj, base=None, label: str | None = None) -> tuple[dict, dict | None]:
+    """paper.json 或摘要都轉成（摘要, 原始素材或 None）。"""
+    if isinstance(obj, dict) and obj.get("schema") == PROFILE:
+        items = obj.get("items")
+        if not isinstance(items, list) or not items or not all(isinstance(i, dict) and NEED <= set(i) for i in items):
+            raise ValueError("摘要檔缺欄位，請用原卷重做一份")
+        if not {"label", "subject", "limit_minutes", "shared_minutes", "groups"} <= set(obj):
+            raise ValueError("摘要檔缺欄位，請用原卷重做一份")
+        return (dict(obj, label=label) if label else obj), None
+    return build(obj, base, label)
+
+
+# ───────────── 重疊 ─────────────
+
+KIND_CODE = {"情境": "same_scenario", "圖表": "same_visual", "圖片": "same_image", "出處": "same_source"}
+
+
+def material_code(m: dict, o: dict, raw: bool) -> str | None:
+    texts = ("文章", "長題幹")
+    if m["kind"] in texts and o["kind"] in texts:
+        hit = materials.match(m, o, materials.DEFAULTS) if raw else alike(m["sketch"], o["sketch"], 0.4, 12)
+        return ("passage_overlap" if "文章" in (m["kind"], o["kind"]) else "stem_overlap") if hit else None
+    if m["kind"] != o["kind"]:
+        return None
+    if raw:
+        hit = materials.match(m, o, materials.DEFAULTS)
+    else:
+        hit = m["tag"] == o["tag"] and not (m.get("unit") and o.get("unit") and m["unit"] != o["unit"])
+    return KIND_CODE[m["kind"]] if hit else None
+
+
+def owners(form: tuple[dict, dict | None], raw: bool) -> list[tuple[str, str | None, list]]:
+    """[(名稱, 所屬題組, 素材)]：題組材料只算一次，不會因為底下有五題就報五次。"""
+    prof, mats = form
+    out = [("題組 " + g["id"], g["id"], g["materials"]) for g in prof["groups"]]
+    out += [(i["id"], i["group"], i["materials"]) for i in prof["items"]]
+    return [(n, g, mats.get(n, []) if raw else m) for n, g, m in out]
+
+
+def matches(a: tuple, b: tuple, within: bool = False) -> list[dict]:
+    """a、b 之間（within 時是同一份卷內部）疑似重複的配對；同一題組內的題目不互比。"""
+    raw = a[1] is not None and b[1] is not None
+    found: dict[tuple, dict] = {}
+
+    def add(x: str, y: str, code: str, ack: bool = False) -> None:
+        row = found.setdefault((x, y), {"a": x, "b": y, "reasons": [], "ack": True})
+        if code not in row["reasons"]:
+            row["reasons"].append(code)
+        row["ack"] = row["ack"] and ack
+
+    left, right = owners(a, raw), owners(b, raw)
+    for i, (x, gx, mx) in enumerate(left):
+        for y, gy, my in right[:i] if within else right:
+            if within and gx and gx == gy:
+                continue
+            for m in mx:
+                for o in my:
+                    code = material_code(m, o, raw)
+                    if code:
+                        add(x, y, code, bool(m.get("ack") or o.get("ack")))
+    ia, ib = a[0]["items"], b[0]["items"]
+    same_subject = a[0]["subject"] == b[0]["subject"]
+    for i, p in enumerate(ia):
+        for q in ib[:i] if within else ib:
+            x, y = p["id"], q["id"]
+            if within and p["group"] and p["group"] == q["group"]:
+                continue
+            if p["same"] and p["same"] == q["same"]:
+                add(x, y, "same_item")
+            elif "stem_overlap" not in found.get((x, y), {}).get("reasons", []) and alike(p["stem"], q["stem"], 0.6):
+                add(x, y, "similar_stem")
+            if not same_subject:
+                continue
+            if p["mechanism"] and p["mechanism"] == q["mechanism"]:
+                add(x, y, "same_mechanism")
+            if p["family"] and p["family"] == q["family"]:
+                add(x, y, "same_topic_family")
+            if alike(p["route"], q["route"], 0.5):
+                add(x, y, "similar_route")
+    return list(found.values())
+
+
+# ───────────── 兩卷比較 ─────────────
+
+FIELDS = (("codes", "學習內容代碼"), ("level", "難度"), ("points", "配分"), ("minutes", "預估分鐘"), ("p", "預估通過率"),
+          ("process", "認知歷程"), ("context", "情境類別"), ("strategy", "解題機制或步驟"))
+
+
+def lacks(i: dict, key: str) -> bool:
+    if key == "codes":
+        return not i["codes"] and not i["no_code"]
+    if key == "strategy":
+        return not (i["mechanism"] or i["route"] or i["card"])
+    return i[key] is None
+
+
+def totals(p: dict) -> dict:
+    items = p["items"]
+    pts, mins = [i["points"] for i in items], [i["minutes"] for i in items] + [p["shared_minutes"]]
+    ps = [i["p"] for i in items]
+    return {"label": p["label"], "subject": p["subject"], "form": p.get("form"), "count": len(items),
+            "groups": len(p["groups"]), "points": round(math.fsum(pts), 2) if None not in pts else None,
+            "minutes": round(math.fsum(mins), 2) if None not in mins else None, "limit_minutes": p["limit_minutes"],
+            "mean_p": round(math.fsum(ps) / len(ps), 3) if None not in ps else None,
+            "levels": {n: sum(i["level"] == k for i in items) for k, n in enumerate(LEVELS, 1)},
+            "level_points": {n: round(math.fsum(i["points"] for i in items if i["level"] == k), 2) for k, n in enumerate(LEVELS, 1)}
+            if None not in pts else None,
+            "missing": {k: got for k, _ in FIELDS if (got := [i["id"] for i in items if lacks(i, k)])}
+            | ({"shared_minutes": ["全卷"]} if p["shared_minutes"] is None else {})}
+
+
+def spread(items: list[dict], key: str) -> collections.Counter:
+    c: collections.Counter = collections.Counter()
+    for i in items:
+        if key in ("codes", "themes", "theme_level"):
+            vals = i["codes"] if key == "codes" else sorted({theme_of(x) for x in i["codes"]})
+            if key == "theme_level":
+                vals = [f"{v}｜{LEVELS[i['level'] - 1]}" for v in vals] if i["level"] else []
+            for v in vals:
+                c[v] += 1 / len(vals)
+        elif i[key] is not None:
+            c[LEVELS[i[key] - 1] if key == "level" else i[key]] += 1
+    return c
+
+
+def distance(a: collections.Counter, b: collections.Counter) -> float | None:
+    """0 完全相同、1 完全沒有交集；任何一邊沒資料就是 None，不當成相同。"""
+    if not a or not b:
+        return None
+    na, nb = math.fsum(a.values()), math.fsum(b.values())
+    return round(0.5 * math.fsum(abs(a[k] / na - b[k] / nb) for k in set(a) | set(b)), 3)
+
+
+AXES = (("themes", "主題"), ("kind", "題型"), ("level", "難度"), ("process", "認知歷程"), ("context", "情境類別"),
+        ("strand", "分科"), ("theme_level", "主題與難度的搭配"))
+
+
+def compare(left, right, bases=(None, None), labels=("A", "B")) -> dict:
+    """兩份卷並排。只比填了的欄位；像不代表等值，學生實際考過才知道。"""
+    a, b = as_form(left, bases[0], labels[0]), as_form(right, bases[1], labels[1])
+    l, r = totals(a[0]), totals(b[0])
+    flags: list[tuple[str, str]] = []
+    for k, name in (("subject", "科目"), ("form", "卷型"), ("count", "題數"), ("groups", "題組數"), ("points", "總配分"),
+                    ("limit_minutes", "作答時間")):
+        if l[k] is None or r[k] is None:
+            if k != "form":
+                flags.append((f"missing_{k}", f"{name}沒有寫齊，不能比"))
+        elif l[k] != r[k]:
+            flags.append((f"{k}_mismatch", f"{name}不同：{l[k]}／{r[k]}"))
+    spent = (l["minutes"], r["minutes"])
+    if None in spent:
+        flags.append(("missing_minutes", "預估分鐘沒有寫齊（含共讀時間），總時間不能比"))
+    elif max(spent) - min(spent) > TIME_GAP * max(spent):
+        flags.append(("time_gap", f"預估時間差超過一成：{spent[0]:g}／{spent[1]:g} 分鐘"))
+    if l["mean_p"] is not None and r["mean_p"] is not None and abs(l["mean_p"] - r["mean_p"]) > P_GAP:
+        flags.append(("p_gap", f"預估平均通過率差太多：{l['mean_p']}／{r['mean_p']}"))
+    for k, name in FIELDS:
+        if k not in ("points", "minutes") and (l["missing"].get(k) or r["missing"].get(k)):
+            flags.append((f"incomplete_{k}", f"{name}有題目沒寫，只比有寫的部分"))
+    gaps = {}
+    for k, name in AXES:
+        x, y = spread(a[0]["items"], k), spread(b[0]["items"], k)
+        d = distance(x, y)
+        gaps[k] = {"distance": d, "left": {n: round(v, 2) for n, v in sorted(x.items())},
+                   "right": {n: round(v, 2) for n, v in sorted(y.items())}}
+        if bool(x) != bool(y) and f"incomplete_{k}" not in {c for c, _ in flags} and k in ("strand", "kind"):
+            flags.append((f"missing_{k}", f"{labels[1] if x else labels[0]} 卷整份沒有寫{name}，這一項沒有比"))
+        if d is not None and d > DRIFT:
+            flags.append((f"{k}_drift", f"{name}的分布差 {d:.0%}"))
+    ca, cb = spread(a[0]["items"], "codes"), spread(b[0]["items"], "codes")
+    hits = matches(a, b)
+    live = [h for h in hits if not h["ack"]]
+    mat = [h for h in live if set(h["reasons"]) - STRATEGY]
+    strat = [h for h in live if set(h["reasons"]) & STRATEGY]
+    if mat:
+        flags.append(("material_reuse", f"{len(mat)} 組題目的素材或題文疑似重複"))
+    if strat:
+        flags.append(("strategy_reuse", f"{len(strat)} 組題目的解題策略疑似重複"))
+    cards = {i["card"] for i in a[0]["items"]} & {i["card"] for i in b[0]["items"]} - {None}
+    return {"status": "advisory", "basis": "原卷" if a[1] is not None and b[1] is not None else "摘要", "left": l, "right": r,
+            "distribution": gaps, "codes_left_only": sorted(set(ca) - set(cb)), "codes_right_only": sorted(set(cb) - set(ca)),
+            "shared_cards": sorted(cards), "matches": hits, "flags": [{"code": c, "message": m} for c, m in flags],
+            "note": "題數、配分、時間、預估難度接近，不等於兩份卷實測等值；沒列出來的重複也不代表沒有。"}
+
+
+def against_history(paper, history: list, base=None, bases=(), label: str = "本卷") -> dict:
+    """和以前的卷（原卷或摘要）比，也看這一份卷裡面；素材與策略都比。"""
+    cur = as_form(paper, base, label)
+    out = [dict(h, against=None) for h in matches(cur, cur, within=True)]
+    bases = list(bases) + [None] * (len(history) - len(bases))
+    for n, (old, ob) in enumerate(zip(history, bases), 1):
+        form = as_form(old, ob)
+        out += [dict(h, against=n, label=form[0]["label"]) for h in matches(cur, form)]
+    return {"status": "advisory", "summary": totals(cur[0]), "history_count": len(history), "matches": out,
+            "note": "列出來的是要人回頭看的地方；沒列到不是原創證明。"}
+
+
+# ───────────── 候選構想 ─────────────
+
+IDEA_NEED = (("stem", "題意"), ("evidence", "哪項材料不可少"), ("alternative", "要檢驗的另解或反例"))
+
+
+def shortlist(ideas: list, history: list = (), target=None, bases=()) -> dict:
+    """同一個題位的構想排序：照抄排最後，再看重複訊號數、缺漏數、難度差；同分的並列，不替老師選。"""
+    if not isinstance(ideas, list) or not ideas or not all(isinstance(x, dict) for x in ideas):
+        raise ValueError("構想檔要是 JSON 陣列，或 {\"ideas\": [...]}，至少一個")
+    names = [str(x.get("id") or "").strip() for x in ideas]
+    if not all(names) or len(set(names)) != len(names):
+        raise ValueError("每個構想要有不同的 id")
+    goal = None if target is None else level_of(target)
+    if target is not None and goal is None:
+        raise ValueError("目標難度要是易、中、難或 1～3")
+    subjects = {str(x.get("subject")) for x in ideas if x.get("subject")}
+    if len(subjects) > 1:
+        raise ValueError("同一個題位的構想要同一科")
+    subject = next(iter(subjects), None)
+    bases = list(bases) + [None] * (len(history) - len(bases))
+    olds = [as_form(h, b) for h, b in zip(history, bases)]
+    if subject is None and olds:
+        subject = olds[0][0]["subject"]
+    cur = build({"meta": {"subject": subject}, "sections": [{"type": "choice", "questions": [
+        dict(x, slot=n, num=i, group=None) for i, (x, n) in enumerate(zip(ideas, names), 1)]}]}, keep_ids=True)
+    hits = [dict(h, against=n) for n, old in enumerate(olds, 1) for h in matches(cur, old)]
+    twins = matches(cur, cur, within=True)
+    rows = []
+    for x, item in zip(ideas, cur[0]["items"]):
+        me = item["id"]
+        old = sorted({c for h in hits if h["a"] == me and not h["ack"] for c in h["reasons"]})
+        like = sorted({h["b"] if h["a"] == me else h["a"] for h in twins if me in (h["a"], h["b"])})
+        lack = [name for k, name in IDEA_NEED if not (norm(x.get(k) or (x.get("prompt") if k == "stem" else None))
+                if k == "stem" else materials.reuse_ok(diag.text_of(x.get(k))))]
+        lack += [name for name, bad in (("能力代碼", lacks(item, "codes")), ("難度", item["level"] is None),
+                                        ("解題機制或步驟", not item["mechanism"] and not item["route"])) if bad]
+        gap = None if goal is None or item["level"] is None else abs(item["level"] - goal)
+        rows.append({"id": me, "history": old, "like": like, "missing": lack, "level_gap": gap,
+                     "_key": ("same_item" in old, len(old), len(lack), 0 if goal is None else 9 if gap is None else gap)})
+    rows.sort(key=lambda r: r["_key"])
+    for i, r in enumerate(rows):
+        r["rank"] = rows[i - 1]["rank"] if i and rows[i - 1]["_key"] == r["_key"] else i + 1
+    for r in rows:
+        del r["_key"]
+    return {"status": "advisory", "ranking": rows, "matches": hits,
+            "note": "排名只看重複、缺漏與難度差，不代表題目正確或已經選定；選之前自己解一次、查一次資料。"}
+
+
+# ───────────── 盲解包（白名單） ─────────────
+
+ART_KEYS = workflow.BLIND_ART + ("stimulus_img",)
+ART_DROP = workflow.NOT_FACE  # 這裡只算代碼，替代文字與圖源資料不看
+
+
+def shown(v) -> str:
+    """學生會看到的文字；物件只取 text／rich，其他鍵（對錯、理由）一律不看。"""
+    return diag.text_of(v)
+
+
+def art_mark(obj: dict, base) -> str | None:
+    """圖表只給代碼：換了圖，代碼就變；圖說、替代文字、檔名都不放進包。visual 畫的圖只看規格，不看畫出來的檔。"""
+    got = {k: obj[k] for k in ART_KEYS if obj.get(k)}
+    if not got and not obj.get("options_are_images"):
+        return None
+
+    def strip(x):
+        if isinstance(x, dict):
+            return {k: strip(v) for k, v in x.items() if k not in ART_DROP}
+        return [strip(v) for v in x] if isinstance(x, list) else x
+    if got.get("visual") or got.get("visual_options"):
+        got.pop("figure", None)
+        got.pop("stimulus_img", None)
+    files = [materials.file_hash(base, rel) for rel in (dict_of(got.get("figure")).get("path"), got.get("stimulus_img")) if rel]
+    files += [materials.file_hash(base, v["file"]) for v in [got.get("visual")] + materials.as_list(got.get("visual_options"))
+              if isinstance(v, dict) and isinstance(v.get("file"), str)]  # visual 是照片時，換掉照片也要重看
+    return digest([strip(got), files])[:16]
+
+
+def view_parts(parts) -> list[dict]:
+    out = []
+    for p in materials.as_list(parts):
+        if isinstance(p, dict):
+            row = {"label": shown(p.get("label")), "text": shown(p.get("text"))}
+            if type(p.get("max_chars")) is int:
+                row["max_chars"] = p["max_chars"]
+            deeper = next((p[k] for k in ("parts", "sub", "subquestions") if materials.as_list(p.get(k))), None)
+            if deeper:
+                row["parts"] = view_parts(deeper)
+            out.append(row)
+    return out
+
+
+def blind(paper: dict, base=None) -> dict:
+    """給解題者的包。先過 workflow.blind_item 的白名單，再換成這裡的寫法（圖只給代號），所以以後新增的出題備註欄位不會自己跑進來。"""
+    rows, groups, meta = rows_of(paper), groups_of(paper), materials.meta_of(paper)
+    secs = [{"n": i, "title": shown(s.get("title")), "directions": shown(s.get("directions")),
+             "shared_options": [shown(o) for o in materials.as_list(s.get("shared_options"))]}
+            for i, s in enumerate(paper["sections"], 1) if isinstance(s, dict)]
+    by_n = {s["n"]: s for s in secs}
+    gview, items, prev = {}, [], {}
+    for gid in dict.fromkeys(r["group"] for r in rows if r["group"]):
+        g = workflow.blind_group(dict_of(groups.get(gid)))
+        art = art_mark(dict_of(groups.get(gid)), base)  # 代碼要看完整的圖表規格，不是過了白名單剩下的那些
+        gview[gid] = {"id": gid, "text": shown(g.get("stimulus_text")), "booklet": bool(art), "artwork": art}
+        if materials.as_list(g.get("options")):  # 文意選填、篇章結構的共用選項庫也可以放在題組
+            gview[gid]["options"] = [shown(o) for o in g["options"]]
+    for r in rows:
+        q = workflow.blind_item(r["q"])
+        opts = diag.options_of(q)
+        art = art_mark(r["q"], base)
+        seen = {"id": r["id"], "num": q.get("num") if type(q.get("num")) in (int, str) else None, "type": r["kind"],
+                "section": r["si"], "group": r["group"], "stem": shown(q.get("stem") or q.get("prompt")),
+                "options": [{"label": LETTERS[i] if i < len(LETTERS) else str(i + 1), "text": shown(o)} for i, o in enumerate(opts)],
+                "left": [shown(x) for x in materials.as_list(q.get("left"))], "parts": view_parts(q.get("parts"))}
+        if type(q.get("blanks")) is int:
+            seen["blanks"] = q["blanks"]
+        if q.get("fill_format") or type(q.get("slots")) is int:  # 選填題印幾格、分子分母各幾位
+            seen["cells"] = q.get("fill_format") or q["slots"]
+        seen["booklet"] = bool(art or dict_of(gview.get(r["group"])).get("booklet"))
+        seen["artwork"] = art
+        sec = by_n.get(r["si"], {})
+        ref = prev.get(r["si"]) if re.search(r"承(?:上|前)題|承第|上一題|前一題", seen["stem"]) else None
+        seen["hash"] = digest([seen, gview.get(r["group"]), sec.get("directions"), sec.get("shared_options"), ref])[:24]
+        prev[r["si"]] = seen["hash"]
+        items.append(dict(seen, points=points_of(r["sec"], r["q"])))
+    return {"schema": PACKET, "subject": shown(meta.get("subject")), "stage": shown(meta.get("stage")),
+            "time_minutes": number(meta.get("time_minutes")), "sections": secs, "groups": list(gview.values()), "items": items,
+            "note": "只看這個包和同一版的無答案題本作答。booklet 是 true 的題目一定要看題本上的圖表。各自作答，不看別人的結果。",
+            "fingerprint": fingerprint({i["id"]: i["hash"] for i in items})}
+
+
+def fingerprint(hashes: dict) -> str:
+    return digest(["solver-packet", sorted(hashes.items())])[:32]
+
+
+def template(packet: dict) -> dict:
+    return {"reviewer": "", "fingerprint": packet["fingerprint"],
+            "how": "reviewer 寫代號（不寫姓名）。answer：單選寫 B、多選寫 AC、填充多格寫成清單、非選寫完整作答；reasoning 寫自己的理由；"
+                   "issue 寫反例、第二個答案或條件不足的地方，沒有就留空；看過題本上的圖才把 checked_booklet 改成 true。",
+            "items": [{"id": i["id"], "answer": "", "reasoning": "", "issue": "", **({"checked_booklet": False} if i["booklet"] else {})}
+                      for i in packet["items"]]}
+
+
+# ───────────── 彙整 ─────────────
+
+FLAG = {"stale_review": "題目在作答之後改過（或換了圖），舊的作答過期，要重新盲解", "reviews_pending": "有效作答不到兩份",
+        "missing_answer": "有人漏填", "booklet_pending": "有圖表，但沒有人人都確認看過題本",
+        "missing_reasoning": "有人沒寫理由", "same_reasoning": "兩位的理由幾乎一樣，可能不是各自作答",
+        "like_author_solution": "理由和卷子的詳解幾乎一樣，可能看過詳解", "counterexample_or_issue": "有人提出反例或疑問",
+        "manual_rubric": "非選題：照規準人工比對", "author_key_unresolved": "答案欄讀不出來",
+        "review_key_unresolved": "有人的作答讀不出來", "reviewers_disagree": "解題者之間答案不同",
+        "author_disagreement": "和答案欄不同"}
+# 這些要補資料或重新作答才會消失，寫理由也不能結案
+HARD = {"stale_review", "reviews_pending", "missing_answer", "booklet_pending", "missing_reasoning", "author_key_unresolved"}
+VOTE = re.compile(r"(?:大)?多數(?:人|的人|解題者|都|認為|同意|決|選|意見)?|少數服從|投票|表決|(?:\d|[一二兩三四五六])\s*票|大家都(?:選|寫)")
+
+
+def by_vote(note: str, q: dict) -> bool:
+    """處理理由是不是「多數人選 B」。題目本身就在講選舉、投票時，那幾個字是題目內容，不算；講解題者人數的照算。"""
+    about = "".join(diag.text_of(q.get(k)) for k in ("stem", "prompt", "options", "solution", "distractor_notes"))
+    about += "".join(diag.text_of(p.get("text")) for p in materials.as_list(q.get("parts")) if isinstance(p, dict))
+    # 「多數學生會選 C，但重算後只有 B 成立」是在說明誘答，不是用人數決定答案
+    note = re.sub(r"(?:大)?多數(?:的)?(?:(?:學生|同學|考生|應考者|人)(?:都)?(?:會|容易|可能|常)|會|容易|可能|常)[^，,。；;]*", "", note)
+    civic = re.search(r"投票|選舉|公投|表決|多數決|候選人|得票", about)
+    if re.search(r"多數(?:人|的人|解題者)?(?:都)?(?:選|寫|答)|解題者[^。]{0,8}(?:多數|投票|表決)|\d\s*(?:比|:|：)\s*\d\s*(?:選|通過|決定)|大家都(?:選|寫)", note):
+        return True
+    return bool(VOTE.search(note)) and not civic
+
+
+HAN_RUN = re.compile("[\u3400-\u9fff]{4}|[A-Za-z]+(?:\\s+[A-Za-z]+){3}")  # 有寫成句子的理由
+
+
+def blank_answer(v) -> bool:
+    if isinstance(v, (list, tuple)):
+        return not v or any(blank_answer(x) for x in v)
+    return not isinstance(v, bool) and not diag.text_of(v).strip()  # 是非題可以直接寫 true／false
+
+
+def fill_key(v) -> tuple:
+    got = diag.value_of(v)
+    if got is not None:
+        return ("數", got[0], str(got[1]))
+    return ("字", re.sub(r"\s+", "", unicodedata.normalize("NFKC", diag.text_of(v))).replace("−", "-").casefold())
+
+
+def answer_key(kind: str, v, q: dict):
+    """答案 → 可以直接比的值；讀不懂回 None，不猜。"""
+    if blank_answer(v):
+        return None
+    n = len(diag.options_of(q))
+    if kind in ("choice", "multi", "match"):
+        raw = v if isinstance(v, list) else re.sub(r"[\s,，、()（）|;；]", "", unicodedata.normalize("NFKC", diag.text_of(v)))
+        if kind == "match" and isinstance(raw, str) and re.search(r"[A-Za-z]", raw):
+            raw = re.sub(r"[\d.:\-→]", "", raw)  # 「1-B 2-C」：題號不是答案
+        got = [unicodedata.normalize("NFKC", str(x)).strip().strip("()").upper() for x in raw]
+        got = [LETTERS[int(x) - 1] if re.fullmatch(r"[1-9]", x) else x for x in got]
+        if any(len(x) != 1 or x not in LETTERS[:n or len(LETTERS)] for x in got):
+            return None
+        if kind == "match":
+            return tuple(got) if len(got) == len(materials.as_list(q.get("left"))) else None
+        if len(set(got)) != len(got) or kind == "choice" and len(got) != 1:
+            return None
+        return tuple(sorted(got))
+    if kind == "truefalse":
+        return workflow.tf_value(v)
+    if kind == "fill":
+        want = materials.as_list(q.get("answer"))
+        vals = v if isinstance(v, list) else re.split(r"[;；|｜]", diag.text_of(v)) if len(want) > 1 else [v]
+        return tuple(fill_key(x) for x in vals) if not want or len(vals) == len(want) else None
+    return None
+
+
+def near_copy(a: str, b: str, least: int = 12) -> bool:
+    if not norm(a) or not norm(b):
+        return False
+    if min(len(norm(x)) for x in (a, b)) < least and not (HAN_RUN.search(a) and HAN_RUN.search(b)):
+        return False  # 「25×4=100」這種一行算式，誰來寫都一樣
+    return norm(a) == norm(b) or alike(sketch(a), sketch(b), 0.8, least)
+
+
+def reconcile(paper: dict, reviews: list, *, base=None, packets: list = (), previous: dict | None = None) -> dict:
+    """列出要回頭看的題目，不發「通過」、不用多數決。題目改過的作答判過期，沒改的題目照算。"""
+    rows, cur = rows_of(paper), blind(paper, base)
+    now = {i["id"]: i for i in cur["items"]}
+    known = {cur["fingerprint"]: {k: i["hash"] for k, i in now.items()}}
+    for p in packets or []:
+        if not isinstance(p, dict) or p.get("schema") != PACKET or not isinstance(p.get("items"), list):
+            raise ValueError("--packet 要給 editorial.py blind 產生的包")
+        hashes = {str(i.get("id")): i.get("hash") for i in p["items"]}
+        if fingerprint(hashes) != p.get("fingerprint"):
+            raise ValueError("盲解包被改過（指紋對不上），請用原本那一份")
+        known[p["fingerprint"]] = hashes
+    got: dict[str, list] = {r["id"]: [] for r in rows}
+    stale: dict[str, list] = {r["id"]: [] for r in rows}
+    who, dead = [], []
+    for rv in reviews:
+        name = str(dict_of(rv).get("reviewer") or "").strip()
+        if not norm(name) or norm(name) in {norm(w) for w in who}:
+            raise ValueError("每份作答紀錄要有不同的 reviewer 代號")
+        if not isinstance(rv.get("items"), list) or not all(isinstance(x, dict) for x in rv["items"]):
+            raise ValueError(f"{name} 的作答紀錄沒有 items")
+        who.append(name)
+        seen = known.get(rv.get("fingerprint"))
+        if seen is None:
+            dead.append(name)
+        ids = [str(x.get("id")) for x in rv["items"]]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"{name} 的作答紀錄有重複的題目")
+        strange = [i for i in ids if i not in got and i not in (seen or {})]
+        if strange and seen is not None:
+            raise ValueError(f"{name} 的作答紀錄有卷子裡沒有的題目：{'、'.join(strange[:5])}")
+        for x in rv["items"]:
+            i = str(x.get("id"))
+            if i in got:
+                fresh = seen is not None and seen.get(i) == now[i]["hash"]
+                (got if fresh else stale)[i].append((name, x))
+    old = {i.get("id"): i for i in dict_of(previous).get("items") or [] if isinstance(i, dict)}
+    out = []
+    for r in rows:
+        i, q, kind, view = r["id"], r["q"], r["kind"], now[r["id"]]
+        votes = [(n, x, x.get("answer", x.get("key"))) for n, x in got[i]]
+        done = [(n, x, v) for n, x, v in votes if not blank_answer(v)]
+        flags = set()
+        if stale[i]:
+            flags.add("stale_review")
+        if len(done) < 2:
+            flags.add("reviews_pending")
+        if len(done) + len(stale[i]) < len(who):
+            flags.add("missing_answer")
+        if view["booklet"] and not all(x.get("checked_booklet") is True for _, x, _ in done):
+            flags.add("booklet_pending")
+        issues = {n: diag.text_of(x.get("issue")).strip() for n, x in got[i] if diag.text_of(x.get("issue")).strip()}
+        if issues:
+            flags.add("counterexample_or_issue")
+        why = [diag.text_of(x.get("reasoning")) for _, x, _ in done]
+        if any(not norm(w) for w in why):
+            flags.add("missing_reasoning")
+        if any(near_copy(a, b) for k, a in enumerate(why) for b in why[:k]):
+            flags.add("same_reasoning")
+        sol = "\n".join([diag.text_of(q.get("solution"))] + [diag.text_of(p.get("solution")) for p in materials.as_list(q.get("parts"))
+                                                            if isinstance(p, dict)])
+        if any(len(norm(w)) >= 20 and near_copy(w, sol, 15) for w in why):
+            flags.add("like_author_solution")
+        if kind in ("essay", "writing", "mixed"):
+            flags.add("manual_rubric")
+        else:
+            want = answer_key(kind, q.get("answer"), q)
+            keys = [answer_key(kind, v, q) for _, _, v in done]
+            if want is None:
+                flags.add("author_key_unresolved")
+            if None in keys:
+                flags.add("review_key_unresolved")
+            said = set(keys) - {None}
+            if len(said) > 1:
+                flags.add("reviewers_disagree")
+            if want is not None and said - {want}:
+                flags.add("author_disagreement")
+        answers = {n: v for n, _, v in votes}
+        state = digest([view["hash"], q.get("answer"), sorted(answers.items(), key=str), sorted(issues.items()), sorted(flags)])[:16]
+        prev = old.get(i) or {}
+        note = str(prev.get("resolution") or "").strip() if prev.get("state") == state else ""
+        usable = materials.reuse_ok(note) and not by_vote(note, q)
+        still = bool(flags & HARD) or bool(flags) and not usable
+        out.append({"id": i, "where": r["where"], "reviews": len(done), "flags": [f for f in FLAG if f in flags],
+                    "key": None if kind in ("essay", "writing", "mixed") else q.get("answer"), "answers": answers, "issues": issues,
+                    "resolution": note, "open": still, "state": state})
+    return {"schema": FINDINGS, "status": "advisory", "fingerprint": cur["fingerprint"], "reviewers": who, "stale_reviewers": dead,
+            "open": sum(x["open"] for x in out), "items": out,
+            "how": "回到題目重解，再在 resolution 寫為什麼這樣處理（改了什麼，或反例為什麼不成立），下次用 --previous 帶進來。"
+                   "「多數人選 B」不是理由；題目改過就重新發盲解包；只改答案欄時重跑這個指令就好。",
+            "note": "給老師看的：有答案。不要拿給還沒作答的人。這裡不驗證解題者是誰、是不是真的各自作答。"}
+
+
+def to_sheet(review: dict) -> list[list[str]]:
+    """一份作答紀錄 → workflow.py blind-packet --compare 的表，同一位解題者不用做兩次。"""
+    rows = [["題位", "題號", "題型", "作答", "信心(1-3)", "看不懂或條件不足的地方", "用時(分)"]]
+    for x in review.get("items") or []:
+        v = x.get("answer", x.get("key"))
+        v = ("O" if v else "X") if isinstance(v, bool) else v
+        rows.append([str(x.get("id")), "", "", "|".join(diag.text_of(i) for i in v) if isinstance(v, list) else diag.text_of(v),
+                     "", diag.text_of(x.get("issue")), ""])
+    return rows
+
+
+# ───────────── CLI ─────────────
+
+def read(p) -> dict:
+    return json.loads(Path(p).read_text(encoding="utf-8-sig"))
+
+
+def same_paper(me: dict, other: dict) -> bool:
+    """歷史清單裡的摘要是不是正在比的這一份卷自己的。內容相同、放在別處的另一份原卷照樣要比，那是整份重複。"""
+    a, b = (x if x.get("schema") == PROFILE else None for x in (me, other))
+    if (a is None) == (b is None):
+        return False
+    paper_, prof = (other, a) if a is not None else (me, b)
+    try:
+        return profile(paper_).get("items") == prof.get("items")
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return False
+
+
+def gather(specs, me: Path | None = None) -> tuple[list, list, list]:
+    """--history 的卷、摘要或資料夾（資料夾裡的 paper.json 與 *.profile.json 都讀）；正在比的這一份自己會略過。"""
+    objs, bases, own = [], [], []
+    cur = read(me) if me else None
+    for s in specs or []:
+        p = Path(s)
+        files = sorted(materials.iter_papers(p)) + sorted(p.rglob("*.profile.json")) if p.is_dir() else [p]
+        if p.is_dir() and not files:
+            raise ValueError(f"{p} 裡沒有 paper.json 或 *.profile.json")
+        for f in files:
+            obj = read(f)
+            if cur is not None and (f.resolve() == Path(me).resolve() or isinstance(obj, dict) and same_paper(cur, obj)):
+                own.append(str(f))
+                continue
+            objs.append(obj)
+            bases.append(f.resolve().parent)
+    return objs, bases, own
+
+
+def save(path, text: str) -> None:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with p.open("x", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+    except FileExistsError:
+        raise ValueError(f"{p} 已經存在，換一個檔名（不覆蓋舊紀錄）") from None
+
+
+def explain(e: Exception) -> str:
+    """錯誤訊息；欄位型別不對（例如 parts 寫成數字）時指回 paper.py check，不丟一串程式名詞。"""
+    if isinstance(e, (OSError, ValueError)):
+        return str(e)
+    return f"有欄位的格式不對（{type(e).__name__}：{e}）；先跑 paper.py check 修好再試"
+
+
+def reasons(h: dict) -> str:
+    return "、".join(REASON[c] for c in h["reasons"]) + ("（已寫重用理由）" if h["ack"] else "")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="跨卷摘要與比較、構想排序、多人盲解（只提醒）")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("profile", "history", "compare", "shortlist", "blind", "reconcile", "sheet"):
+        p = sub.add_parser(name)
+        p.add_argument("input")
+        if name == "compare":
+            p.add_argument("right")
+        if name == "reconcile":
+            p.add_argument("reviews", nargs="+")
+            p.add_argument("--packet", action="append", default=[], help="發出去的舊盲解包，沒改過的題目可以沿用作答")
+            p.add_argument("--previous", help="上一次的彙整結果（帶入 resolution）")
+        if name in ("history", "shortlist"):
+            p.add_argument("--history", action="append", nargs="+", default=[], required=name == "history")
+        if name == "profile":
+            p.add_argument("--label", help="卷的代號（不要寫姓名）；沒給就用內容雜湊")
+        if name == "shortlist":
+            p.add_argument("--target", help="目標難度：易、中、難")
+        if name == "blind":
+            p.add_argument("--template", help="另存一份空白的作答紀錄")
+        p.add_argument("--out", required=name in ("blind", "sheet"))
+    a = ap.parse_args(argv)
+    try:
+        data = read(a.input)
+        base = Path(a.input).resolve().parent
+        hist, hbases, own = gather([x for part in getattr(a, "history", []) for x in part], Path(a.input) if a.cmd == "history" else None)
+        lines, code = [f"NOTE  略過這一份自己：{x}" for x in own], 0
+        if a.cmd == "sheet":
+            import io
+            buf = io.StringIO()
+            csv.writer(buf).writerows(to_sheet(data))
+            save(a.out, "\ufeff" + buf.getvalue())
+            print(f"OK {a.out}")
+            return 0
+        if a.cmd == "profile":
+            res = profile(data, base, a.label)
+        elif a.cmd == "history":
+            res = against_history(data, hist, base, hbases)
+            for h in res["matches"]:
+                src = "同一份卷" if h["against"] is None else f"第 {h['against']} 份（{h['label']}）"
+                lines.append(f"WARN  {h['a']} 和{src}的 {h['b']}：{reasons(h)}")
+            lines.append(f"EDITORIAL_HISTORY compared={res['history_count']} matches={len(res['matches'])}")
+        elif a.cmd == "compare":
+            res = compare(data, read(a.right), (base, Path(a.right).resolve().parent))
+            for side in ("left", "right"):
+                t = res[side]
+                lines.append(f"{t['label']} 卷：{t['count']} 題、{t['groups']} 組題組、配分 {t['points'] or '未寫齊'}、預估 {t['minutes'] or '未寫齊'}"
+                             f"／限時 {t['limit_minutes'] or '未寫'} 分鐘、易中難 {'／'.join(str(v) for v in t['levels'].values())}")
+                lines += [f"NOTE  {t['label']} 卷缺「{dict(FIELDS).get(k, '共讀時間')}」：{'、'.join(v[:10])}{'…' if len(v) > 10 else ''}"
+                          for k, v in t["missing"].items()]
+            lines += [f"WARN  {f['message']}（{f['code']}）" for f in res["flags"]]
+            lines += [f"WARN  A 卷 {h['a']} 和 B 卷 {h['b']}：{reasons(h)}" for h in res["matches"]]
+            lines.append(f"EDITORIAL_COMPARE basis={res['basis']} flags={len(res['flags'])} matches={len(res['matches'])}")
+        elif a.cmd == "shortlist":
+            res = shortlist(data.get("ideas") if isinstance(data, dict) else data, hist, a.target, hbases)
+            for r in res["ranking"]:
+                bits = [f"和舊卷：{'、'.join(REASON[c] for c in r['history'])}"] if r["history"] else []
+                bits += [f"和 {'、'.join(r['like'])} 太像"] if r["like"] else []
+                bits += [f"缺 {'、'.join(r['missing'])}"] if r["missing"] else []
+                bits += [f"難度差 {r['level_gap']} 級"] if r["level_gap"] else []
+                lines.append(f"{r['rank']}. {r['id']}" + (f"：{'；'.join(bits)}" if bits else ""))
+            lines.append(f"EDITORIAL_SHORTLIST ideas={len(res['ranking'])}")
+        elif a.cmd == "blind":
+            res = blind(data, base)
+            if a.template and Path(a.template).exists():
+                raise ValueError(f"{a.template} 已經存在，換一個檔名（不覆蓋舊紀錄）")
+            lines += [f"WARN  {m}" for m in workflow.blind_dropped(  # 解題者可能需要、卻不在白名單的欄位
+                [(diag.where_text(r["where"]), r["q"]) for r in rows_of(data)], groups_of(data).values())]
+            lines.append(f"EDITORIAL_BLIND items={len(res['items'])} booklet={sum(i['booklet'] for i in res['items'])} "
+                         f"fingerprint={res['fingerprint']}")
+        else:
+            res = reconcile(data, [read(p) for p in a.reviews], base=base, packets=[read(p) for p in a.packet],
+                            previous=read(a.previous) if a.previous else None)
+            for n in res["stale_reviewers"]:
+                lines.append(f"WARN  {n} 的作答對不上現在的題目：整份當過期；有當時的盲解包就用 --packet 帶進來，沒改的題目可以沿用")
+            for x in res["items"]:
+                if x["open"]:
+                    lines.append(f"WARN  {x['id']}（{diag.where_text(x['where'])}）：{'；'.join(FLAG[f] for f in x['flags'])}")
+            lines.append(f"EDITORIAL_RECONCILE reviewers={len(res['reviewers'])} open={res['open']}/{len(res['items'])}")
+            code = 1 if res["open"] else 0
+        text = json.dumps(res, ensure_ascii=False, indent=1) + "\n"
+        if a.out:
+            save(a.out, text)
+            lines.insert(0, f"OK {a.out}")
+        elif not lines:
+            lines = [text.rstrip()]
+        if a.cmd == "blind" and a.template:
+            save(a.template, json.dumps(template(res), ensure_ascii=False, indent=1) + "\n")
+            lines.insert(1, f"OK {a.template}")
+        print("\n".join(lines))
+        return code
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        print(f"ERROR {explain(e)}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_EDITORIAL_PY_90FF362356
 
 # mock-exam-builder/scripts/figure.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/figure.py")"
@@ -10433,7 +13490,7 @@ CJK_RE = re.compile(r"[㐀-䶿一-鿿\U00020000-\U0002ffff]")
 
 
 def load_json(p: Path):
-    return json.loads(Path(p).read_text(encoding="utf-8"))
+    return json.loads(Path(p).read_text(encoding="utf-8-sig"))
 
 
 def text_of(v) -> str:
@@ -11681,6 +14738,7 @@ def social_grades(c: Ctx, least: float, m: dict) -> None:
             c.soft("social", f"{g}的內容只有 {got.get(g, 0)}／{known} 題（{share:.0%}），會考社會七、八、九年級各至少 {least:.0%}；調整幾題的主題年級")
 
 
+OMISSION_RE = re.compile(r"漏選|漏掉|不敢選|沒選|誤以為(?:它|這個|這一項)?(?:是)?錯|當成錯|誤刪")
 DISTRACTOR_FIELDS = ("misconception", "peer_concept", "expected_pick_rate", "ruled_out_by")
 
 
@@ -11693,13 +14751,17 @@ def gate_item_design(c: Ctx) -> None:
         return
     least = float(cfg.get("min_pick_rate", 0.05))
     missing, low, percent, odd, ambiguous = [], [], [], [], []
+    omit = []
     for q in c.choice:
         opts = options_of(q)
         if len(opts) < 3:
             continue
         ans = q.get("answer")
-        key = set(re.findall(r"[A-E]", "".join(ans) if isinstance(ans, list) else str(ans or "").upper()))
+        key = set(re.findall(r"[A-E]", "".join(map(str, ans)) if isinstance(ans, list) else str(ans or "").upper()))
         wrong = [L for L in "ABCDE"[:len(opts)] if L not in key]
+        if len(key) >= 2 and len(wrong) < 2 and not OMISSION_RE.search(
+                text_of(q.get("distractor_notes") or []) + json.dumps(q.get("distractors") or {}, ensure_ascii=False)):
+            omit.append(q.get("num"))
         dis = q.get("distractors") if isinstance(q.get("distractors"), dict) else {}
         lack = [L for L in wrong if not isinstance(dis.get(L), dict)
                 or any(dis[L].get(f) in (None, "") for f in DISTRACTOR_FIELDS)]
@@ -11730,6 +14792,9 @@ def gate_item_design(c: Ctx) -> None:
     if missing:
         c.soft("item_design", f"第 {fmt_nums(missing, 15)} 題的誘答還沒分欄寫（distractors 每個錯誤選項要有 "
                               "misconception、peer_concept、expected_pick_rate、ruled_out_by）；只提醒")
+    if omit:
+        c.soft("item_design", f"多選第 {fmt_nums(omit)} 題的錯誤選項不到兩個：誘答說明要另外寫學生會漏選哪一個正確選項、"
+                              "為什麼會以為它錯（寫「漏選」），不然看不出這一題分得出什麼")
     if odd:
         c.soft("item_design", f"expected_pick_rate 的值不合理（要是 0～1 的比例）：{'、'.join(odd[:10])}")
     if ambiguous:
@@ -11883,6 +14948,25 @@ VISUAL_KINDS = {"chart", "map", "geometry", "numberline", "coordinate", "table",
 PRODUCTION_CAPTION_RE = re.compile(r"第\s*[\d一二三四五六七八九十]+\s*題\s*(?:附圖|示意圖|圖)\s*[:：]|\b(?:Q|Question)\s*\d+\s*(?:figure|diagram)\s*:", re.I)
 
 
+OPTION_PICTURE = re.compile(r"\.(?:png|jpe?g|gif|svg|webp)$", re.I)
+
+
+def option_pictures_missing(q: dict) -> str | None:
+    """選項是圖的題目，圖從哪裡來：visual_options（每個選項一個規格）、options 直接寫圖檔路徑，或四個選項排成一張放在 figure。"""
+    specs, opts = q.get("visual_options"), q.get("options")
+    opts = list(opts.values()) if isinstance(opts, dict) else opts if isinstance(opts, list) else []
+    if specs:
+        if isinstance(specs, list) and (not opts or len(specs) == len(opts)):
+            return None
+        return f"visual_options 要和選項一樣多（現在 {len(specs) if isinstance(specs, list) else '不是清單'}／{len(opts)}）"
+    if not q.get("options_are_images") or q.get("figure") or q.get("visual"):
+        return None
+    paths = [o.get("path") if isinstance(o, dict) else o for o in opts]
+    if paths and all(isinstance(x, str) and OPTION_PICTURE.search(x) for x in paths):
+        return None
+    return "四個選項都是圖，但找不到圖：寫 visual_options（每個選項一個圖形規格），或把 options 寫成每個選項的圖檔路徑"
+
+
 def gate_visual(c: Ctx) -> None:
     cfg = c.cfg("visual")
     figs: set[str] = set()
@@ -11900,8 +14984,9 @@ def gate_visual(c: Ctx) -> None:
                 c.hard("visual", f"{name}：visual.kind 只能是 {'、'.join(sorted(VISUAL_KINDS))}")
             if not fig:
                 c.soft("visual", f"{name}：有 visual 規格但還沒畫圖（排版前會先用 figure.render 產生）")
-        if obj.get("options_are_images") and not (obj.get("option_figures") and len(obj["option_figures"]) == len(options_of(obj))):
-            c.soft("visual", f"{name}：四個選項都是圖，option_figures 要列出每個選項的圖檔")
+        lack = option_pictures_missing(obj)
+        if lack:
+            c.soft("visual", f"{name}：{lack}")
         rel = figure_path(fig)
         if not rel:
             continue
@@ -11965,9 +15050,12 @@ def gate_writing(c: Ctx) -> None:
             if re.search(r"材料[一二三四甲乙丙丁][：:]", prompt):
                 c.hard("writing", f"{w}：國寫材料不用「材料一：」當標題，多篇材料用甲、乙標示")
             paras = [p.strip() for p in re.split(r"\n\s*\n", prompt) if p.strip()]
-            if any(re.fullmatch(r"[（(][^）)]*(?:改寫|節錄|摘錄|取材|引)自[^）)]*[）)]", p) for p in paras):
-                c.hard("writing", f"{w}：出處註記不要自己一段，接在那段材料最後一句後面")
-            notes = len(re.findall(r"(?:改寫|節錄|摘錄|取材)自", prompt))
+            alone = [p for p in paras if re.fullmatch(r"[（(][^）)]*(?:改寫|節錄|摘錄|取材|摘|譯|引)自[^）)]*[）)]", p)]
+            if alone:  # 「摘自、譯自」是後來才認得的寫法，只提醒
+                strict = any(re.search(r"(?:改寫|節錄|摘錄|取材|引)自", p) for p in alone)
+                (c.hard if strict else c.soft)("writing", f"{w}：出處註記不要自己一段，接在那段材料最後一句後面")
+            # 摘自、譯自也是正式的出處寫法；「（…改寫自〈篇名〉）」一對括號算一處
+            notes = len(re.findall(r"(?:改寫|節錄|摘錄|取材|摘|譯)自", prompt))
             if srcs and notes < len(srcs):
                 c.hard("writing", f"{w}：用了 {len(srcs)} 個來源，題面只註記 {notes} 處（每個來源都要有「改寫自…」）")
     if cfg.get("gsat_rules") and c.full and len(tasks) != 2:
@@ -11977,7 +15065,7 @@ def gate_writing(c: Ctx) -> None:
 
 # ───────────── 17. 出處標示 ─────────────
 
-ATTRIB_RE = re.compile(r"節錄自|改寫自|選自|出自|摘自|取材自|——|─|作者|〈[^〉]+〉|《[^》]+》|\bby\b|adapted from", re.I)
+ATTRIB_RE = re.compile(r"節錄自|改寫自|選自|出自|摘自|摘錄自|譯自|取材自|——|─|作者|〈[^〉]+〉|《[^》]+》|\bby\b|adapted from", re.I)
 
 
 def gate_attribution(c: Ctx) -> None:
@@ -12027,6 +15115,9 @@ def gate_units(c: Ctx) -> None:
         c.measures["skipped"]["units"] = "只有會考卷型有官方單元範圍"
         return
     books = books_of(c.meta.get("books"))
+    if c.meta.get("focus_codes"):
+        c.measures["skipped"]["units"] = "補強卷集中在弱點代碼，不比官方每個單元的題數"
+        return
     if any(c.meta.get(k) for k in ("scope", "scope_label", "scope_file")) or (books and books != FULL_BOOKS):
         c.measures["skipped"]["units"] = "限定冊別或範圍的卷子不比官方全六冊的單元題數"
         return
@@ -13466,7 +16557,8 @@ def repeated_contexts(texts: list[tuple[str, str]], cfg: dict) -> list[tuple[lis
     owners: dict[str, set] = collections.defaultdict(set)
     for who, text in texts:
         clean = pat.sub(" ", re.sub(r"\s+", "", text))
-        grams = {seg[k:k + 4] for seg in re.findall(r"[一-鿿]{4,}", clean) for k in range(len(seg) - 3)}
+        # 照出現順序去重：用集合的話每次執行印出的片段都不一樣，同一份卷前後兩次的結果沒辦法比
+        grams = dict.fromkeys(seg[k:k + 4] for seg in re.findall(r"[一-鿿]{4,}", clean) for k in range(len(seg) - 3))
         for gram in grams:
             owners[gram].add(who)
     hits: dict[tuple, str] = {}
@@ -15255,6 +18347,894 @@ def writing_paper(c, out: dict) -> None:
         say(c, "context", "國寫兩大題都沒有綁查證過的趨勢來源（current_context，freshness: trend）；至少一大題用近兩年的趨勢材料")
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GSAT_FIELDS_B_PY_06005262CF
 
+# mock-exam-builder/scripts/item_diagnostics.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/item_diagnostics.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/item_diagnostics.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_ITEM_DIAGNOSTICS_PY_A9804FAED1'
+#!/usr/bin/env python3
+"""逐題診斷（mock-exam-builder）：只看「存下來的題目」有沒有互相對不上的地方，全部是提醒，不評分、不改題。
+
+  python3 scripts/item_diagnostics.py <paper.json> [--json] [--all]
+
+給程式用：
+  diagnose(paper) -> {"findings": [{"code", "where", "message", "check", ...}], "skipped": [{"where", "reason"}]}
+  timing(paper)   -> 各題預估分鐘加總（共讀時間只算一次）、限時、餘裕、缺資料的題號
+  labels(paper)   -> [(大題, 題目, 題號字串)]，和 findings 的 where 同一套寫法
+
+規則：
+- 訊息不寫出答案、選項文字或詳解內容，這份報告被轉貼時才不會洩題（盲測的人不能看這份報告）。
+- 資料不夠、或題目本來就在考寫法（最簡分數、有效數字、單位換算…）就跳過，並在 skipped 寫明原因；
+  沒有提醒不代表題目沒問題，正解仍要自己重算。
+- 只用標準函式庫、不讀寫檔案（命令列除外）、不印東西。
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import math
+import re
+import sys
+import unicodedata
+from fractions import Fraction
+from pathlib import Path
+
+LETTERS = "ABCDEFGHIJ"
+KIND_NAME = {"choice": "選擇", "multi": "多選", "fill": "填充", "truefalse": "是非", "match": "配合",
+             "mixed": "混合", "essay": "非選", "writing": "寫作"}
+
+# ───────────── 題號與文字 ─────────────
+
+
+def text_of(v) -> str:
+    """字串、字串清單、{"rich": …}／{"text": …} 都轉成一段文字；其他回空字串。"""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return f"{v:g}" if isinstance(v, float) else str(v)
+    if isinstance(v, list):
+        return "\n".join(x for x in (text_of(i) for i in v) if x)
+    if isinstance(v, dict):
+        return text_of(v.get("rich") or v.get("text") or "")
+    return ""
+
+
+def tidy(v) -> str:
+    """去掉粗體、斜體這類不影響意思的標記並壓縮空白；上下標、大小寫、數學符號都保留。"""
+    s = re.sub(r"</?(?:b|i|u|em|strong)>", "", text_of(v))
+    s = re.sub(r"<br\s*/?>", "\n", s)
+    return re.sub(r"[ \t　]+", " ", unicodedata.normalize("NFC", s)).strip()
+
+
+def listed(v) -> list:
+    """欄位該是清單卻寫成別的東西時當作沒寫；格式錯由 check 擋，這裡不能因此整份停掉。"""
+    return v if isinstance(v, list) else []
+
+
+def group_of(q: dict) -> str | None:
+    g = q.get("group")
+    return str(g) if isinstance(g, (str, int)) and not isinstance(g, bool) and str(g).strip() else None
+
+
+def parts_of(q: dict) -> list[dict]:
+    return [p for p in listed(q.get("parts")) if isinstance(p, dict)]
+
+
+def kind_of(sec: dict, q: dict) -> str:
+    return str(q.get("item_type") or sec.get("type") or "choice")
+
+
+def labels(paper: dict) -> list[tuple[dict, dict, str]]:
+    """全卷題目與題號字串。會考、段考的非選另起 1 號，題號重複時前面加題型（「非選1」）；再重複就加大題代號。"""
+    rows = [(s, q) for s in listed(paper.get("sections")) if isinstance(s, dict)
+            for q in listed(s.get("questions")) if isinstance(q, dict)]
+    nums = collections.Counter(str(q.get("num")) for _, q in rows)
+    typed = collections.Counter((KIND_NAME.get(kind_of(s, q), ""), str(q.get("num"))) for s, q in rows)
+    out = []
+    for i, (s, q) in enumerate(rows, 1):
+        num = str(q.get("num")) if q.get("num") not in (None, "") else ""
+        if not num:
+            name = f"第{i}筆（沒有題號）"
+        elif nums[num] == 1:
+            name = num
+        else:
+            kind = KIND_NAME.get(kind_of(s, q), "")
+            name = f"{kind}{num}" if typed[(kind, num)] == 1 else f"{q.get('slot') or s.get('key') or s.get('title') or i}:{num}"
+        out.append((s, q, name))
+    return out
+
+
+def where_text(f: dict | str) -> str:
+    """「選擇1」→「選擇第 1 題」、「30-2」→「第 30 題（2）」，和 paper.py 的寫法一致，審查時對得回題位。"""
+    names = [f] if isinstance(f, str) else (f.get("items") or [f["where"]])
+    m = [re.fullmatch(r"(" + "|".join(KIND_NAME.values()) + r")?(\d+)(?:-(.+))?", n) for n in names]
+    if len(names) == 1 and m[0]:
+        return f"{m[0].group(1) or ''}第 {m[0].group(2)} 題" + (f"（{m[0].group(3)}）" if m[0].group(3) else "")
+    if all(m):
+        runs: list[tuple[str, list[str]]] = []
+        for x in m:  # 題型不同就分開寫：「選擇第 1、2 題、第 5 題」
+            if not runs or runs[-1][0] != (x.group(1) or ""):
+                runs.append((x.group(1) or "", []))
+            runs[-1][1].append(x.group(2) + (f"（{x.group(3)}）" if x.group(3) else ""))
+        return "、".join(f"{kind}第 {'、'.join(v)} 題" for kind, v in runs)
+    return names[0] if len(names) == 1 else f"第 {'、'.join(names)} 題"
+
+
+def part_name(p: dict, i: int) -> str:
+    m = re.search(r"\d+|[甲乙丙丁戊①-⑩]", str(p.get("label") or ""))
+    return m.group(0) if m else str(i)
+
+
+def options_of(q: dict) -> list:
+    o = q.get("options")
+    if isinstance(o, dict):
+        return [o[k] for k in sorted(o)]
+    return list(o) if isinstance(o, list) else []
+
+
+def key_letters(q: dict, k: int) -> frozenset | None:
+    """答案欄 → 選項字母集合；看不懂、超出範圍、重複都回 None（交給 check 擋）。"""
+    ans = q.get("answer")
+    if isinstance(ans, (str, list)) and re.fullmatch(r"[\s,，、()（）1-9]+", "".join(map(str, ans))):  # 學測數學有人直接寫 1～5
+        ans = [LETTERS[int(x) - 1] for x in re.findall(r"[1-9]", "".join(map(str, ans)))]
+    if isinstance(ans, str):
+        if re.search(r"[^A-Ja-j\s,，、()（）]|^\s*[,，、]|[,，、]\s*(?:[,，、]|$)", ans):
+            return None
+        got = [x.upper() for x in re.findall(r"[A-Ja-j]", ans)]
+    elif isinstance(ans, list):
+        got = [str(x).strip().strip("()（）").upper() for x in ans]
+    else:
+        return None
+    if not got or len(set(got)) != len(got) or any(x not in LETTERS[:k] for x in got):
+        return None
+    return frozenset(got)
+
+
+# ───────────── 數值：只認單純的數，不替公式求值 ─────────────
+
+SUPS = {ord(a): b for a, b in zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")}
+UNITS = {  # 名稱 → (量, 換成基準單位的倍數)；沒列的中文單位只比同名
+    "公里": ("長度", 1000), "km": ("長度", 1000), "公尺": ("長度", 1), "m": ("長度", 1), "米": ("長度", 1),
+    "公分": ("長度", Fraction(1, 100)), "cm": ("長度", Fraction(1, 100)), "毫米": ("長度", Fraction(1, 1000)),
+    "mm": ("長度", Fraction(1, 1000)), "公斤": ("質量", 1000), "kg": ("質量", 1000), "公克": ("質量", 1), "克": ("質量", 1),
+    "g": ("質量", 1), "公噸": ("質量", 1000000), "毫克": ("質量", Fraction(1, 1000)), "mg": ("質量", Fraction(1, 1000)),
+    "公升": ("容量", 1000), "L": ("容量", 1000), "毫升": ("容量", 1), "mL": ("容量", 1), "ml": ("容量", 1),
+    "小時": ("時間", 3600), "分鐘": ("時間", 60), "秒": ("時間", 1), "秒鐘": ("時間", 1),
+    "°C": ("°C", 1), "℃": ("°C", 1), "°": ("角度", 1), "度": ("度", 1), "N": ("N", 1), "J": ("J", 1), "W": ("W", 1), "V": ("V", 1),
+    "元": ("元", 1), "萬元": ("元", 10000), "億元": ("元", 100000000),
+}
+NUM = r"(?:\d{1,3}(?:,\d{3})+|\d{1,24})(?:\.\d{1,24})?|\.\d{1,24}"
+CORE = (rf"(?P<sign>[+-]?)(?:(?P<whole>\d{{1,12}})(?:又|(?=\()))?"
+        rf"(?:\((?P<a>-?(?:{NUM}))\)/\((?P<b>-?(?:{NUM}))\)|(?P<p>{NUM})/(?P<q>{NUM})|"
+        rf"(?P<base>{NUM})\^(?P<exp>-?\d{{1,2}})|(?P<k>{NUM})?√\(?(?P<r>{NUM})\)?|(?P<n>{NUM}))")
+VALUE = re.compile(CORE + r"(?P<unit>%|°C|℃|°|[A-Za-z]{1,2}|[一-鿿]{1,4})?$")
+ANY_VALUE = re.compile(CORE.replace("?P<", "?P<x_"))
+
+
+def math_text(v) -> str:
+    """把常見的分數、根號、上標寫法換成同一種，方便比較；不動其他字。"""
+    s = tidy(v).replace("$", "")
+    s = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+", lambda m: "^" + m.group(0).translate(SUPS), s)
+    s = re.sub(r"<sup>\s*(-?\d+)\s*</sup>|\^\{\s*([-−]?\d+)\s*\}", lambda m: "^" + (m.group(1) or m.group(2)), s)
+    s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}|\{frac\(([^(),{}]*),([^(),{}]*)\)\}",
+               lambda m: f"({m.group(1) or m.group(3)})/({m.group(2) or m.group(4)})", s)
+    s = re.sub(r"\\sqrt\{([^{}]*)\}|\{sqrt\(([^(){}]*)\)\}", lambda m: f"√({m.group(1) or m.group(2)})", s)
+    s = s.translate({0x2212: "-", 0xFF0D: "-", 0xFF0B: "+", 0xFF1D: "=", 0xFF05: "%", 0xFF0F: "/", 0xFF0C: "，"})
+    return s.translate({0xFF10 + i: str(i) for i in range(10)})
+
+
+def _frac(s: str) -> Fraction:
+    return Fraction(s.replace(",", ""))
+
+
+def _core_value(g: dict) -> Fraction | None:
+    """回傳「帶正負號的平方」，讓 2 和 √4、2√3 和 √12 可以精確比較；算不出來回 None。"""
+    try:
+        if g["r"] is not None:
+            if g["whole"]:
+                return None
+            v2 = _frac(g["k"] or "1") ** 2 * _frac(g["r"])
+        else:
+            if g["a"] is not None:
+                v = _frac(g["a"]) / _frac(g["b"])
+            elif g["p"] is not None:
+                v = _frac(g["p"]) / _frac(g["q"])
+            elif g["base"] is not None:
+                v = _frac(g["base"]) ** int(g["exp"])
+            else:
+                v = _frac(g["n"])
+            if g["whole"]:
+                if g["a"] is None and g["p"] is None or v < 0:
+                    return None
+                v += int(g["whole"])
+            v2 = v * v if v >= 0 else -(v * v)
+        return -v2 if g["sign"] == "-" else v2
+    except (ZeroDivisionError, ValueError, OverflowError):
+        return None
+
+
+def value_of(v) -> tuple[str, Fraction] | None:
+    """「12 公分」「−1/2」「50%」「2√3」→（量, 帶號平方）；有變數、算式或看不懂的單位就回 None。"""
+    s = re.sub(r"\s+", "", math_text(v)).rstrip("。.")
+    s = re.sub(r"^[A-Za-z]=", "", s)
+    sci = re.fullmatch(rf"([+-]?)({NUM})[×xX*]10\^(-?\d{{1,2}})([^\d].*)?", s)
+    if sci:  # 5×10^3 公尺：先換成一般的數，單位照原來的算
+        plain_num = _frac(sci.group(2)) * Fraction(10) ** int(sci.group(3))
+        rest = value_of(f"1{sci.group(4) or ''}")
+        return None if rest is None else (rest[0], (-1 if sci.group(1) == "-" else 1) * plain_num ** 2 * rest[1])
+    m = VALUE.match(s)
+    if not m:
+        return None
+    base = _core_value(m.groupdict())
+    if base is None:
+        return None
+    unit = m.group("unit") or ""
+    if unit == "%":
+        return "", base / 10000
+    if unit in UNITS:
+        dim, k = UNITS[unit]
+        return dim, base * Fraction(k) ** 2
+    if unit and unit.isascii():
+        return None  # 3x、2a 這類是代數式，不是帶單位的數
+    return unit, base
+
+
+def numbers_in(s: str) -> set[Fraction]:
+    out = set()
+    for m in ANY_VALUE.finditer(re.sub(r"\s+", "", math_text(s))):
+        got = _core_value({k[2:]: v for k, v in m.groupdict().items()})
+        if got is not None:
+            out |= {got, abs(got)}
+    return out
+
+
+# ───────────── 選項 ─────────────
+
+MARK_START = re.compile(r"^(?:[✓✔✅☑★]\ufe0f?|(?:正解|正確答案|答案|標準答案|answer)\s*[:：])\s*(?=\S)", re.I)
+MARK_END = re.compile(r"(?<=\S)\s*(?:[✓✔✅☑★]\ufe0f?|[（(【\[]\s*(?:正解|正確答案|答案|標準答案|correct(?: answer)?|ans(?:wer)?)\s*[）)】\]])$", re.I)
+EDITOR_NOTE = re.compile(r"\b(?:TODO|FIXME|TBD)\b|[【〔\[（(]\s*(?:待補|待填|待查|待確認|編者註|出題者註|命題註)[^】〕\]）)]{0,40}[】〕\]）)]")
+SYMBOL_FONT = re.compile("[\ue000-\uf8ff]")  # 私用區：Symbol、MathType 字型的符號被當成文字複製出來
+FORMAT_ASKED = re.compile(r"有效(?:數字|位數)|精確度|精密度|最簡|約分|擴分|等值分數|小數位|位小數|四捨五入|無條件|概數|近似|估算|"
+                          r"表示法|科學記號|記號|寫成|化成|化為|換算|單位|百分率|百分比|算式|列式|significant|round(?:ed)?\b|simplest", re.I)
+ABSOLUTE = re.compile(r"一律|唯一|必然|必定|一定|只能|只有|所有|永遠|完全|絕不|絕對|毫無|從不|"
+                      r"\b(?:never|always|must|only|every(?:one|thing)?|all|none|entirely|impossible)\b", re.I)
+UNEQUAL_ASKED = re.compile(r"(?:不相等|不等於|不相同|不同|不一樣|不等值|異於)|\bnot (?:equal|equivalent|the same)\b|\bdifferent\b", re.I)
+FIXED_ORDER = {"ascending", "descending", "fixed"}  # 選項順序不能調的題目：不從位置與長短推論
+ORDINAL = re.compile(r"[甲乙丙丁戊己庚辛壬癸]+|[A-Za-z]|[①-⑳]|第?[一二三四五六七八九十百]+[年月日週次個題段章]?|[+-]?\d+(?:[./]\d+)?\s*\S{0,4}")
+
+
+def option_values(texts: list[str]) -> list[tuple[str, Fraction] | None]:
+    """選項的值；同一組選項同時有 30° 和 30度 時當成同一種單位。"""
+    vals = [value_of(t) for t in texts]
+    if any(v and v[0] == "角度" for v in vals):
+        vals = [("角度", v[1]) if v and v[0] == "度" else v for v in vals]
+    names = [(re.match(r"\s*([A-Za-z])\s*[=＝]", t) or [None, ""])[1] for t in texts]
+    if len(set(names)) > 1:  # x=5 和 y=5 是兩條不同的線
+        vals = [(f"{n}={v[0]}", v[1]) if v else v for n, v in zip(names, vals)]
+    return vals
+
+
+def unit_key(sec: dict, q: dict, where: str) -> tuple:
+    """共用同一份材料的題目算同一個單位，避免把共同材料當成抄寫。"""
+    return ("題組", group_of(q)) if group_of(q) else ("單題", where)
+
+
+def check_options(rows: list[dict], out: "Findings") -> None:
+    banks = collections.Counter((group_of(r["q"]), tuple(r["texts"])) for r in rows if group_of(r["q"]))
+    reused: dict[str, dict] = collections.defaultdict(dict)
+    pops: dict[tuple, list] = collections.defaultdict(list)
+    for r in rows:
+        q, texts, where, key = r["q"], r["texts"], r["where"], r["key"]
+        if group_of(q) and banks[(group_of(q), tuple(texts))] > 1:
+            out.skip(where, "同一題組共用同一份選項，不比長短與重複")
+            continue
+        marked = [i for i, t in enumerate(texts) if MARK_START.search(t) or MARK_END.search(t)]
+        if len(marked) == 1:
+            out.add("marker_leftover", where, "有一個選項帶著勾號或「正解」這類註記，會直接印給學生看",
+                    "把註記從選項文字拿掉，再看一次題本校樣")
+        elif marked:
+            out.skip(where, "多個選項都有勾號，看起來是題目本身的符號，不當成殘留註記")
+        flat = [re.sub(r"\s+", "", math_text(t)) for t in texts]
+        values = option_values(texts)
+        if len(set(flat)) < len(flat):
+            out.add("duplicate_options", where, "有兩個選項的文字一樣", "看是不是漏植了條件、符號或上下標")
+        else:
+            by_val: dict[tuple, list[int]] = collections.defaultdict(list)
+            for i, v in enumerate(values):
+                if v is not None:
+                    by_val[v].append(i)
+            same = [ix for ix in by_val.values() if len(ix) > 1]
+            if same and FORMAT_ASKED.search(tidy(q.get("stem")) + r["stimulus"]):
+                out.skip(where, "有選項數值相同，但題目在考寫法、單位或近似值，不當成重複")
+            elif same and len(same) == 1 and UNEQUAL_ASKED.search(tidy(q.get("stem"))) and not any(LETTERS[i] in key for i in same[0]):
+                out.skip(where, "題目在問哪一個和其他不相等，誘答的數值本來就相同")
+            elif same:
+                hit = any(LETTERS[i] in key for ix in same for i in ix)
+                out.add("equivalent_options", where,
+                        "有兩個選項寫法不同、數值卻相同" + ("，其中一個是正解，等於有兩個答案" if hit else "，誘答少了一個"),
+                        "重算每個選項的值；如果題目在考寫法，題幹要寫明要哪一種形式")
+        plain = [re.sub(r"\s", "", re.sub(r"<[^>]+>", "", t)) for t in texts]
+        k = len(texts)
+        fixed = bool(q.get("fixed_order")) or str(q.get("option_order")) in FIXED_ORDER
+        if not 3 <= k <= 6 or fixed or all(v is not None or ORDINAL.fullmatch(p) for v, p in zip(values, plain)):
+            continue
+        wrong = [i for i in range(k) if LETTERS[i] not in key]
+        if (len(wrong) >= 3 and all(ABSOLUTE.search(texts[i]) for i in wrong)
+                and not any(ABSOLUTE.fullmatch(plain[i]) for i in wrong)  # 選項本身就是 always、never：考的是這個字，不是語氣
+                and not any(ABSOLUTE.search(texts[i]) for i in range(k) if i not in wrong)):
+            out.add("absolute_distractors", where, "每個誘答都用了絕對的字眼，只有正解沒有，學生看語氣就能猜",
+                    "逐個誘答改成具體的錯誤想法，不靠「一定」「所有」這種字")
+        for i in wrong:
+            if len(plain[i]) >= 12:
+                reused[plain[i]].setdefault(unit_key(r["sec"], q, where), where)
+        pops[(r["kind"], k)].append((where, key, [len(p) for p in plain]))
+    often = [list(users.values()) for users in reused.values() if len(users) >= 3]
+    if often:  # 一份卷合併成一則，不逐句列
+        order = {r["where"]: i for i, r in enumerate(rows)}
+        out.add("reused_distractor", sorted({w for ws in often for w in ws}, key=order.get),
+                "不同題目反覆用同一句誘答" + (f"（共 {len(often)} 句，每句都出現在 3 題以上）" if len(often) > 1 else ""),
+                "換成各題自己的誤讀或算錯，誘答才看得出學生錯在哪")
+    for (kind, k), items in pops.items():
+        n = len(items)
+        if n < 8:
+            continue
+        ids = [w for w, _, _ in items]
+        got = collections.Counter(x for _, key, _ in items for x in key)
+        if kind == "multi":
+            if any(got[x] in (0, n) for x in LETTERS[:k]):
+                out.add("fixed_inclusion", ids, f"{n} 題多選裡，有一個選項位置每次都選或從來不選",
+                        "能調順序的題目重排選項，重排後詳解與誘答說明一起改")
+            continue
+        if 3 * max(got.values()) >= 2 * n:
+            out.add("position_concentration", ids, f"{n} 題裡有 {max(got.values())} 題的正解在同一個位置",
+                    "先確認答案沒抄錯，再調換幾題的選項順序；不要照順序輪流排")
+        for code, name in (("longest_key", "最長"), ("shortest_key", "最短")):
+            pick = max if code == "longest_key" else min
+            hit = [w for w, key, size in items
+                   if size.count(pick(size)) == 1 and LETTERS[size.index(pick(size))] in key]
+            if 3 * len(hit) >= 2 * n:
+                out.add(code, hit, f"{n} 題裡有 {len(hit)} 題的正解是唯一{name}的選項，學生看長短就能猜",
+                        "比較各選項的條件與具體程度，把內容寫齊，不要為了一樣長硬加字")
+
+
+# ───────────── 詳解 ─────────────
+
+# 一律先過 plain_letters（全形字母、引號換成半形括號，長度不變），所以這裡只寫半形
+KEY = r"(?P<key>(?:\(\s*[A-Ja-j1-9]\s*\)|[A-J](?![A-Za-z]))(?:[\s,，、和與及]*(?:\(\s*[A-Ja-j1-9]\s*\)|[A-J](?![A-Za-z])))*)"
+SO = r"(?:因此|所以|故|因而|由此可知|綜上(?:所述)?|可知|可見)"
+PICK = (r"(?:應選|選擇|選|(?:正確|標準|最佳)?(?:的)?答案(?:應)?(?:為|是|選)?|正解(?:為|是)?|(?:正確|最適當)(?:的)?選項(?:為|是)|"
+        r"the\s+(?:correct\s+|best\s+)?answer\s+is|answer\s*(?=:))")
+CLAIM = re.compile(rf"(?:^|[。；;！!，,.\n])\s*{SO}?\s*[,，]?\s*(?:本題)?{PICK}\s*[:：]?\s*(?:選項)?\s*{KEY}\s*(?:選項|項|這一項)?\s*(?P<end>$|(?=[。；;！!，,.\n]))", re.I)
+JUDGED = re.compile(rf"(?:{SO}|^|[。；;！!，,\n])\s*(?:選項)?\s*{KEY}\s*(?:選項|項)?\s*(?:為|是|才是|最)?\s*(?:正確|正解|答案|適當|對)(?:的)?(?:答案|選項)?\s*(?P<end>$|(?=[。；;！!，,\n]))")
+TRUE_WORD, FALSE_WORD = r"(?:正確|對|無誤|成立|符合|○|✓|✔)", r"(?:不正確|錯誤|錯|不對|有誤|不成立|不符合|不符|╳|✗|✘)"
+VERDICT_HEAD = re.compile(rf"^\s*[:：,，]?\s*(?:(?P<no>{FALSE_WORD})|(?P<yes>{TRUE_WORD}))(?:的)?\s*(?=$|[。；;：:，,、！!\s(（])")
+VERDICT_TAIL = re.compile(rf"[，,；;。]\s*(?:{SO}|這個?(?:敘述|說法)|此(?:敘述|說法))?\s*(?:是|為)?\s*(?:(?P<no>{FALSE_WORD})|(?P<yes>{TRUE_WORD}))(?:的)?$")
+SEGMENT = re.compile(r"(?:^|(?<=[。；;，,、\s]))\(\s*([A-J1-9])\s*\)|(?:^|(?<=\n))\s*([A-J])\s*[.:、]")
+ASKS_TRUE = re.compile(r"(?:何者|哪(?:些|一|個|幾)|下列|以下)[^。？?\n]{0,24}(?:正確|成立|符合|適當|為真|是對的)")
+SAYS_TF = re.compile(rf"(?:{SO}|^|[。；;！!，,\n])\s*(?:本題|題目|原(?:句|敘述)|(?:這|此)(?:句(?:話)?|題|個?(?:敘述|說法))|敘述)\s*(?:是|為)?\s*(?P<v>不正確|正確|對|錯誤|錯)(?:的)?$")
+SO_TF = re.compile(rf"{SO}\s*(?:本題|題目|敘述|答案)?\s*(?:是|為)?\s*(?P<v>不正確|正確|對|錯誤|錯)(?:的)?$")
+HEAD_TF = re.compile(r"^\s*(?:答案?\s*(?:為|是|[:：])?\s*)?\(?\s*(?P<v>不正確|正確|對|錯誤|錯|[OX○×╳]|TRUE|FALSE)\s*\)?\s*(?=$|[。；;，,：:！!\s])", re.I)
+CITED = re.compile(r"選(?:項)?\s*\(\s*([A-J1-9])\s*\)")
+NOTE_LABEL = re.compile(r"^[（(]?\s*([A-J])\s*(?:[）)]|[.:、])")
+NEGATIVE = re.compile(r"(?:下列|以下|何者|哪)[^。？?\n]{0,24}(?:不|錯|有誤|非(?!零|負|常))|最不|除了|\bnot\b|\bexcept\b|\bfalse\b", re.I)
+ROUNDING = re.compile(r"(?<!公)約(?![分數定束會去掉簡])(?!成(?!長))(?![為到]最簡)|≈|≒|四捨五入|近似|無條件|概數|估[計算]")
+RECHECK = re.compile(r"驗算|檢查|代回|檢驗|驗證|核對")
+CONCLUDED = re.compile(rf"^(?:{SO}|答)[^=＝\d]*(?P<v>\d[\d.,/]*\s*[^\d\s=＝]{{0,3}})$")
+PERCENT_ASKED = re.compile(r"百分之|百分比|百分率|%|％|percent", re.I)
+EXPLICIT = re.compile(r"(?:答案?|解答)\s*(?:為|是|[:：])\s*(?P<v>[^。；;\n]+)$")
+FULL_MARK = re.compile(r"(?:^|[。；;，,：:\n（(])\s*(?:本小題|本題|整題)?(?:配分|滿分)\s*(?:為|是|[:：])?\s*(\d+(?:\.\d+)?)\s*分(?!鐘)")
+RUBRIC_LINE = re.compile(r"^\s*(?:[（(]\s*(\d+)\s*[）)]\s*)?(\d+(?:\.\d+)?)\s*分(?!鐘)")
+PRINTED_MARK = re.compile(r"[（(]\s*(?:配分|占|佔)?\s*(\d+(?:\.\d+)?)\s*分\s*[）)]\s*$")
+
+
+def plain_letters(s: str) -> str:
+    """全形英數與標點換成半形、圈起來的字母換成字母、包住選項代號的引號換成括號。每個字換一個字，位置和原文一樣。"""
+    out = "".join(chr(ord(c) - 0xFEE0) if "！" <= c <= "～" and c not in "，；：！？" else
+                  LETTERS[ord(c) - 0x24B6] if 0x24B6 <= ord(c) <= 0x24BF else c for c in s)
+    return re.sub(r"[「『【〔\[\"“]([\s、,，A-J]*[A-J])[」』】〕\]\"”]", lambda m: "(" + m.group(1) + ")", out)
+
+
+def key_set(text: str) -> frozenset:
+    return frozenset(LETTERS[int(x) - 1] if x.isdigit() else x.upper() for x in re.findall(r"[A-Ja-j1-9]", text))
+
+
+def split_claim(text: str) -> tuple[frozenset, str] | None:
+    """詳解最後一句明講選哪個 →（字母集合, 前面的推理）；「若選(B)」「不可選(B)」「(B)錯」這類不算。"""
+    s = text.strip().rstrip("。.!！ ")
+    t = plain_letters(s)
+    for m in CLAIM.finditer(t):
+        if m.end() == len(t):
+            return key_set(m.group("key")), s[:m.start()].strip()
+    return None
+
+
+def segments(text: str, k: int) -> dict[str, str]:
+    """逐項說明的寫法「(A) …；(B) …」→ {字母: 那一項的說明}。選項代號要在句首；同一個代號出現兩次就接起來。"""
+    t = plain_letters(text)
+    cuts = [(m.start(), m.end(), m.group(1) or m.group(2)) for m in SEGMENT.finditer(t)]
+    if {c[2] for c in cuts} & set("123456789") and len({c[2] for c in cuts}) < k:
+        cuts = [c for c in cuts if not c[2].isdigit()]  # (1)(2) 是步驟，不是五個選項
+    out: dict[str, str] = {}
+    for (_, end, name), nxt in zip(cuts, cuts[1:] + [(len(t), 0, "")]):
+        name = LETTERS[int(name) - 1] if name.isdigit() else name
+        if name in LETTERS[:k]:
+            out[name] = (out.get(name, "") + "。" + text[end:nxt[0]].strip()).strip("。")
+    return out
+
+
+def verdicts(parts: dict[str, str]) -> tuple[set[str], set[str]]:
+    """逐項說明裡寫了「正確」「錯誤」的 →（說對的, 說錯的）。開頭和結尾寫法相反的當作讀不懂。"""
+    yes, no = set(), set()
+    for name, s in parts.items():
+        s = plain_letters(s).rstrip("。.!！；;，, ")
+        got = {bool(m.group("yes")) for m in (VERDICT_HEAD.search(s), VERDICT_TAIL.search(s)) if m}
+        if len(got) == 1:
+            (yes if got.pop() else no).add(name)
+    return yes, no
+
+
+def ends_a_sentence(s: str, m: re.Match) -> bool:
+    """「…＝12，選 (B)。(A) 是…」：結論收在句尾、後面才說明別的選項。講假設或別人想法的句子（若、誤、以為、會…）不算。"""
+    if s[m.end():m.end() + 1] not in ("。", "\n", "；", ";", "！", "!"):
+        return False
+    head = re.split(r"[。；;！!\n]", s[:m.start()])[-1]
+    return not re.search(r"若|如果|假如|倘|誤|以為|認為|可能|容易|才會|就會|的人|同學|學生|說", head) and not SEGMENT.match(head.strip())
+
+
+def claims(text: str, question: str) -> tuple[frozenset | None, list[frozenset]]:
+    """詳解講了選哪個：（最後一句的結論, 其他地方的結論）。其他地方只收開頭第一句，和「故」「所以」帶出來的那幾句。"""
+    s = plain_letters(text.strip().rstrip("。.!！ "))
+    last, rest = None, []
+    rules = [CLAIM] if NEGATIVE.search(question) else [CLAIM, JUDGED]  # 問哪個錯時，「(B)正確」不是在說答案是 (B)
+    for rule in rules:
+        for m in rule.finditer(s):
+            got = key_set(m.group("key"))
+            if m.end() == len(s):
+                last = last or got
+            elif not s[:m.start()].strip() or re.match(rf"[。；;！!，,.\n]?\s*{SO}", m.group(0)) or ends_a_sentence(s, m):
+                rest.append(got)
+    return last, rest
+
+
+def reads_against_key(sol: str, question: str, key: frozenset, k: int) -> bool | None:
+    """詳解的結論和答案欄相反 → True；一致 → False；讀不出結論 → None。"""
+    last, rest = claims(sol, question)
+    valid = [c for c in ([last] if last else rest) if c <= set(LETTERS[:k])]
+    if last and last in valid and last != key:
+        return True
+    if not last and valid and key not in valid:
+        return True
+    yes, no = verdicts(segments(sol, k))
+    seen = yes | no
+    if seen and (len(seen) == k or not valid and len(seen) >= 2):
+        want = set(key) & seen
+        flipped = no == want and not (ASKS_TRUE.search(question) and not NEGATIVE.search(question))
+        if yes == want or flipped:
+            return False
+        return True
+    return False if valid else None
+
+
+def pieces(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"[。；;\n]", text) if p.strip()]
+
+
+def only_repeats_choice(step: str, key: frozenset, texts: list[str]) -> bool:
+    got = split_claim(step)
+    if got and got[0] == key and not got[1]:
+        return True
+    s = re.sub(r"^(?:因此|所以|故|答案?|正解|正確答案)\s*(?:為|是|[:：])?\s*", "", step.rstrip("。.!！ ")).strip()
+    bare = re.fullmatch(r"[（(]?\s*([A-J](?:[\s,，、（）()]*[A-J])*)\s*[）)]?", s)
+    if bare and frozenset(re.findall(r"[A-J]", bare.group(1))) == key:
+        return True
+    if len(key) != 1:
+        return False
+    chosen = re.sub(r"\s+", "", texts[LETTERS.index(next(iter(key)))]).rstrip("。.!！")
+    s = re.sub(r"^[（(]?\s*[A-J]\s*[）)]\s*[:：]?\s*", "", s)
+    return bool(chosen) and re.sub(r"\s+", "", s) == chosen
+
+
+def own_steps(text: str, key: frozenset, k: int) -> str:
+    """去掉「(A) 誤把…」這種說明錯誤選項的段落：那裡面的算式是在示範算錯，不能拿來當詳解的結論。"""
+    parts = segments(text, k)
+    if not parts:
+        return text
+    head = SEGMENT.search(plain_letters(text))
+    return "\n".join([text[:head.start()] if head else ""] + [v for n, v in parts.items() if n in key]).strip()
+
+
+def last_value(text: str) -> tuple[tuple[str, Fraction], bool] | None:
+    """詳解最後寫出的數值 →（值, 是不是「答：…」這樣明講的）。驗算那幾句不算。"""
+    steps = [p for p in pieces(text) if not RECHECK.search(p)]
+    if not steps:
+        return None
+    s = re.sub(r"[（(][^（）()]*[）)]\s*$", "", steps[-1].rstrip("。.!！ ")).strip()
+    m = EXPLICIT.search(s)
+    if m:
+        v = value_of(m.group("v"))
+        return (v, True) if v is not None else None
+    s = math_text(s)
+    if "=" not in s:
+        m = CONCLUDED.match(s)  # 「所以共有 18 人」：帶「所以」「故」、句子裡只有一個數
+        v = value_of(m.group("v")) if m else None
+        return (v, False) if v is not None else None
+    v = value_of(s.rsplit("=", 1)[1])
+    return (v, False) if v is not None else None
+
+
+def same_value(a: tuple[str, Fraction], b: tuple[str, Fraction]) -> bool | None:
+    """True 相同、False 不同、None 不能比（單位不同種）。一邊沒寫單位就只比數字。"""
+    if a[0] == b[0]:
+        return a[1] == b[1]
+    if a[0] and b[0]:
+        return None
+    return True if a[1] == b[1] else None if (a[0] in {u[0] for u in UNITS.values()} - {"元"} or
+                                              b[0] in {u[0] for u in UNITS.values()} - {"元"}) else False
+
+
+def check_final_value(where: str, question: str, answer, solution: str, out: "Findings") -> None:
+    ans = answer[0] if isinstance(answer, list) and len(answer) == 1 else answer
+    if isinstance(ans, (list, dict)) or not text_of(ans).strip():
+        out.skip(where, "答案有好幾格或沒有寫，不比最後的數值")
+        return
+    want = value_of(ans)
+    if want is None:
+        out.skip(where, "答案不是單一數值，不比最後的數值")
+        return
+    if ROUNDING.search(question + solution + text_of(ans)):
+        out.skip(where, "題目或詳解用到近似值，不比最後的數值")
+        return
+    got = last_value(solution)
+    if got is None:
+        out.skip(where, "詳解最後沒有寫出單一數值，不比答案欄")
+        return
+    value, explicit = got
+    if same_value(value, want) is not False:
+        return
+    if PERCENT_ASKED.search(question + text_of(ans)) and any(value[1] * k == want[1] for k in (10000, Fraction(1, 10000))):
+        return  # 0.25 和「百分之 25」是同一個答案
+    if not explicit and len(set(re.findall(r"(?<![A-Za-z])([A-Za-z])\s*[=＝]", tidy(solution)))) >= 2:
+        out.skip(where, "詳解算出好幾個未知數，答案是哪一個要人看")
+        return
+    if not explicit and want[1] in numbers_in(solution):
+        out.skip(where, "詳解裡有出現答案的數值，但最後一個算式是別的量，請人看")
+        return
+    out.add("final_answer_conflict", where, "詳解最後得到的數值和答案欄不同", "照題目重算一次，再決定要改詳解還是答案欄")
+
+
+def check_solution(r: dict, out: "Findings", bodies: dict) -> None:
+    q, where, kind = r["q"], r["where"], r["kind"]
+    question = tidy(q.get("stem") or q.get("prompt"))
+    sol = tidy(q.get("solution"))
+    if kind in ("choice", "multi"):
+        if not sol:
+            out.skip(where, "沒有詳解")
+            return
+        texts, key = r.get("texts"), r.get("key")
+        if not texts or key is None:
+            out.skip(where, "選項或答案欄讀不出來，詳解沒有比")
+            return
+        claim = split_claim(sol)
+        against = reads_against_key(sol, question, key, len(texts))
+        if against:
+            out.add("solution_key_conflict", where, "詳解選的（或逐項寫的對錯）和答案欄不同",
+                    "重解一次並對照印出來的選項順序；調換過選項的題目最容易發生")
+            return
+        if all(only_repeats_choice(s, key, texts) for s in pieces(sol)):
+            out.add("solution_only_restates_key", where, "詳解只重寫答案或選項，沒有理由",
+                    "補上支持這個答案的依據或算式，並說明最容易選錯的是哪一個")
+            return
+        if against is None:
+            out.skip(where, "讀不出詳解最後選哪一個，沒有和答案欄比")
+        cited = {LETTERS[int(x) - 1] if x.isdigit() else x for x in CITED.findall(unicodedata.normalize("NFKC", sol))}
+        ghost = sorted(x for x in cited if x not in LETTERS[:len(texts)])
+        if ghost:
+            out.add("cites_missing_option", where, "詳解提到題本沒有印的選項代號", "多半是調整選項之後詳解沒跟著改；逐一對照印出來的代號")
+        if kind == "choice":
+            notes = q.get("distractor_notes") if isinstance(q.get("distractor_notes"), list) else []
+            told = {m.group(1) for m in (NOTE_LABEL.match(unicodedata.normalize("NFKC", tidy(n))) for n in notes)
+                    if m and not re.match(r"\s*[:：]?\s*(?:正解|正確|答案|這是正)", m.string[m.end():])}
+            told = set() if len(told) == len(texts) else told  # 四個選項都寫說明的寫法，本來就含正解
+            dis = q.get("distractors") if isinstance(q.get("distractors"), dict) else {}
+            if key & (told | {str(k).strip().upper() for k, v in dis.items() if v}):
+                out.add("distractor_note_on_key", where, "誘答說明寫到了正解那個選項",
+                        "多半是調換過選項順序；把誘答說明、詳解和答案欄一起重新對一次")
+        body = claim[1] if claim else sol
+        bodies[re.sub(r"\s+", "", body)].append((unit_key(r["sec"], q, where), where, key))
+        if kind == "choice":
+            values = option_values(texts)
+            if None in values:
+                return
+            if NEGATIVE.search(question) or ROUNDING.search(question + sol):
+                out.skip(where, "否定問法或用到近似值，不拿最後的數值比選項")
+                return
+            got = last_value(own_steps(body, key, len(texts)))
+            i = LETTERS.index(next(iter(key)))
+            if got and same_value(got[0], values[i]) is False and any(
+                    same_value(got[0], v) for j, v in enumerate(values) if j != i) and values[i][1] not in numbers_in(body):
+                out.add("final_answer_conflict", where, "詳解最後算出的數值對到別的選項，不是答案欄那一個",
+                        "重算一次，再決定要改詳解、選項順序還是答案欄")
+        return
+    if kind == "truefalse":
+        if not sol:
+            out.skip(where, "沒有詳解")
+            return
+        flat = plain_letters(sol.rstrip("。.!！ "))
+        said = SAYS_TF.search(flat) or SO_TF.search(flat) or HEAD_TF.search(flat)
+        truth = {"O": True, "○": True, "對": True, "是": True, "T": True, "TRUE": True,
+                 "X": False, "×": False, "錯": False, "否": False, "F": False, "FALSE": False}.get(text_of(q.get("answer")).strip().upper())
+        if said and truth is not None and (said.group("v").upper() in ("正確", "對", "O", "○", "TRUE")) != truth:
+            out.add("final_answer_conflict", where, "詳解最後的對錯和答案欄相反", "重讀題目那句話，再決定改哪一邊")
+        elif not said:
+            out.skip(where, "讀不出詳解說這句是對還是錯，沒有和答案欄比")
+        bodies[re.sub(r"\s+", "", sol)].append((unit_key(r["sec"], q, where), where, truth))
+        return
+    if kind in ("match", "writing"):
+        out.skip(where, f"{KIND_NAME[kind]}題不比詳解和答案欄")
+        return
+    parts = parts_of(q)
+    targets = [(f"{where}-{part_name(p, i)}", question + tidy(p.get("text")), p.get("answer"), tidy(p.get("solution")))
+               for i, p in enumerate(parts, 1)] or [(where, question, q.get("answer"), sol)]
+    for name, ask, ans, s in targets:
+        if not s:
+            out.skip(name, "詳解寫在整題，沒有逐小題" if parts and sol else "沒有詳解")
+            continue
+        flat = re.sub(r"\s+", "", s).rstrip("。.!！")
+        flat = re.sub(r"^(?:答案?|解答|參考答案)(?:為|是|[:：])?", "", flat)
+        if text_of(ans).strip() and flat == re.sub(r"\s+", "", tidy(ans)).rstrip("。.!！"):
+            out.add("solution_only_restates_key", name, "詳解只重寫參考答案，沒有步驟", "補上從題目條件推到答案的步驟")
+            continue
+        bodies[re.sub(r"\s+", "", s)].append((unit_key(r["sec"], q, where), name, text_of(ans)))
+        check_final_value(name, ask, ans, s, out)
+
+
+def check_points(r: dict, exam_grade_band: bool, out: "Findings") -> None:
+    q, where, sec = r["q"], r["where"], r["sec"]
+    parts = parts_of(q)
+
+    def number(v):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+    pts = number(q.get("points")) or (number(sec.get("points_each")) if r["kind"] != "writing" else None)
+    part_pts = [number(p.get("points")) for p in parts]
+    if parts and None not in part_pts and pts and abs(sum(part_pts) - pts) > 1e-6:
+        out.add("points_mismatch", where, f"小題配分加起來 {sum(part_pts):g} 分，這一題是 {pts:g} 分", "對照卷頭與大題標題的配分，改小題或整題")
+    for i, (p, pp) in enumerate(zip(parts, part_pts), 1):
+        m = PRINTED_MARK.search(tidy(p.get("text")))
+        if m and pp and abs(float(m.group(1)) - pp) > 1e-6:
+            out.add("points_mismatch", f"{where}-{part_name(p, i)}", f"題目印 {m.group(1)} 分，配分欄是 {pp:g} 分", "印出來的配分和計分用的配分要一樣")
+    if exam_grade_band:  # 會考數學非選是級分制，規準的分數不等於配分
+        return
+    m = PRINTED_MARK.search(tidy(q.get("stem")))
+    if m and pts and abs(float(m.group(1)) - pts) > 1e-6:
+        out.add("points_mismatch", where, f"題目印 {m.group(1)} 分，配分欄是 {pts:g} 分", "印出來的配分和計分用的配分要一樣")
+    lines = [RUBRIC_LINE.match(x) for x in (tidy(v) for v in listed(q.get("rubric")) if isinstance(v, str))]
+    named = {int(m.group(1)): float(m.group(2)) for m in lines if m and m.group(1)}
+    whole = [float(m.group(2)) for m in lines if m and not m.group(1)]
+    for i, (p, pp) in enumerate(zip(parts, part_pts), 1):
+        no = part_name(p, i)
+        if pp and no.isdigit() and int(no) in named and abs(named[int(no)] - pp) > 1e-6:
+            out.add("points_mismatch", f"{where}-{no}", f"規準寫這一小題 {named[int(no)]:g} 分，配分欄是 {pp:g} 分", "規準的滿分要等於配分")
+        sub = [RUBRIC_LINE.match(tidy(x)) for x in listed(p.get("rubric")) if isinstance(x, str)]
+        tops = [float(m.group(2)) for m in sub if m]
+        if pp and tops and abs(max(tops) - pp) > 1e-6 and abs(sum(tops) - pp) > 1e-6:
+            out.add("points_mismatch", f"{where}-{no}", f"規準最高 {max(tops):g} 分，配分欄是 {pp:g} 分", "規準的滿分要等於配分")
+    each = part_pts[0] if parts and None not in part_pts and len(set(part_pts)) == 1 else None
+    fits = [abs(x - y) <= 1e-6 for x in (max(whole, default=0), sum(whole)) for y in (pts, each) if y]  # 級分式看最高分，累加式（列式 2 分＋答案 1 分）看總和
+    if pts and not named and len(whole) >= 2 and max(whole) > 0 and not any(fits):
+        out.add("points_mismatch", where, f"規準最高 {max(whole):g} 分，這一題是 {pts:g} 分", "規準的滿分要等於配分")
+    texts = [(where, tidy(q.get("solution")), pts)]
+    texts += [(f"{where}-{part_name(p, i)}", tidy(p.get("solution")), pp) for i, (p, pp) in enumerate(zip(parts, part_pts), 1)]
+    for name, s, want in texts:
+        bad = [m.group(1) for m in FULL_MARK.finditer(s) if want and abs(float(m.group(1)) - want) > 1e-6]
+        if bad and not (parts and name == where):
+            out.add("points_mismatch", name, f"詳解寫滿分 {bad[0]} 分，配分欄是 {want:g} 分", "確認寫的是整題還是小題的滿分")
+
+
+# ───────────── 對外函式 ─────────────
+
+class Findings:
+    def __init__(self) -> None:
+        self.findings: list[dict] = []
+        self.skipped: list[dict] = []
+
+    def add(self, code: str, where, message: str, check: str) -> None:
+        names = [where] if isinstance(where, str) else list(where)
+        row = {"code": code, "where": "、".join(names), "message": message, "check": check}
+        if len(names) > 1:
+            row["items"] = names
+        if row not in self.findings:
+            self.findings.append(row)
+
+    def skip(self, where: str, reason: str) -> None:
+        row = {"where": where, "reason": reason}
+        if row not in self.skipped:
+            self.skipped.append(row)
+
+
+def diagnose(paper: dict) -> dict:
+    """見檔頭。輸入不會被修改；不是卷子格式就回空的 findings 和一筆 skipped。"""
+    out = Findings()
+    if not isinstance(paper, dict) or not isinstance(paper.get("sections"), list):
+        out.skip("全卷", "不是 paper.json 的格式（沒有 sections）")
+        return {"findings": [], "skipped": out.skipped}
+    meta = paper.get("meta") if isinstance(paper.get("meta"), dict) else {}
+    groups = {str(g.get("id")): g for g in listed(paper.get("groups")) if isinstance(g, dict)}
+    band = str(meta.get("exam", "")).startswith("會考") and meta.get("subject") == "數學"
+    choice_rows, all_rows = [], []
+    for sec, q, where in labels(paper):
+        kind = kind_of(sec, q)
+        g = groups.get(group_of(q)) or {}
+        r = {"sec": sec, "q": q, "where": where, "kind": kind, "stimulus": tidy(g.get("stimulus_text"))}
+        all_rows.append(r)
+        if q.get("parts") is not None and not isinstance(q["parts"], list):
+            out.skip(where, f"parts 要是小題清單（現在是 {type(q['parts']).__name__}），小題都沒有比；先跑 paper.py check")
+        if q.get("group") is not None and group_of(q) is None and q["group"] != "":
+            out.skip(where, f"group 要是題組代號（現在是 {type(q['group']).__name__}），當作單題看；先跑 paper.py check")
+        printed = "\n".join([tidy(q.get("stem") or q.get("prompt"))] + [tidy(p.get("text")) for p in parts_of(q)])
+        if EDITOR_NOTE.search(printed):
+            out.add("marker_leftover", where, "題目文字裡還有待補或編者註記，會印給學生看", "補完內容或刪掉註記")
+        if SYMBOL_FONT.search(printed + "\n".join(text_of(o) for o in options_of(q))):
+            out.add("private_use_character", where, "題目裡有從 PDF 複製來的特殊字元，沒有那個字型的電腦會印成方框或空白",
+                    "對照原題，把括號、根號、大於小於這類符號重打一次")
+        if kind not in ("choice", "multi"):
+            continue
+        opts = options_of(q)
+        if not opts:
+            out.skip(where, "選項放在題組或大題共用，不逐題比選項")
+            continue
+        if q.get("options_are_images") or q.get("visual_options"):
+            out.skip(where, "選項是圖，不比文字")
+            continue
+        texts = [tidy(o) for o in opts]
+        if len(texts) < 2 or len(texts) > len(LETTERS) or any(not re.sub(r"<[^>]+>", "", t).strip() for t in texts):
+            out.skip(where, "有空白的選項或選項數不對，由 check 擋")
+            continue
+        r["texts"] = texts
+        r["key"] = key_letters(q, len(texts))
+        if r["key"] is None:
+            out.skip(where, "答案欄讀不出選項字母，由 check 擋")
+            continue
+        choice_rows.append(r)
+    for gid, g in groups.items():
+        if SYMBOL_FONT.search(text_of(g.get("stimulus_text"))):
+            nums = [r["where"] for r in all_rows if group_of(r["q"]) == gid]
+            out.add("private_use_character", nums or [f"題組 {gid}"], "題組材料裡有從 PDF 複製來的特殊字元，沒有那個字型的電腦會印成方框或空白",
+                    "對照原題，把符號重打一次")
+        if EDITOR_NOTE.search(tidy(g.get("stimulus_text"))):
+            nums = [r["where"] for r in all_rows if group_of(r["q"]) == gid]
+            out.add("marker_leftover", nums or [f"題組 {gid}"], "題組材料裡還有待補或編者註記，會印給學生看", "補完內容或刪掉註記")
+    check_options(choice_rows, out)
+    bodies: dict[str, list] = collections.defaultdict(list)
+    for r in all_rows:
+        check_solution(r, out, bodies)
+        check_points(r, band and r["kind"] == "essay", out)
+    for body, users in bodies.items():
+        if len({u for u, _, _ in users}) < 2:
+            continue
+        swapped = len({str(sorted(k)) if isinstance(k, frozenset) else str(k) for _, _, k in users}) > 1
+        if len(body) >= (4 if swapped else 15):
+            out.add("copied_reasoning", [w for _, w, _ in users], "不同題目的詳解整段一樣" + ("，只有答案不同" if swapped else ""),
+                    "逐題回到自己的題目寫依據；至少有一題的詳解是抄來的")
+    return {"findings": out.findings, "skipped": out.skipped}
+
+
+def _minutes(v) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 < v <= 1440 else None
+
+
+def item_minutes(q: dict) -> float | None:
+    """一題的預估分鐘：difficulty_design.expected_minutes → expected_minutes → minutes → 每個小題都有寫時的加總。"""
+    dd = q.get("difficulty_design") if isinstance(q.get("difficulty_design"), dict) else {}
+    for v in (dd.get("expected_minutes"), q.get("expected_minutes"), q.get("minutes")):
+        got = _minutes(v)
+        if got is not None:
+            return got
+    sub = [_minutes(p.get("expected_minutes", p.get("minutes"))) for p in parts_of(q)]
+    return sum(sub) if sub and None not in sub else None
+
+
+def timing(paper: dict) -> dict:
+    """作答時間總表。缺資料不當成零：有任何一題或共讀時間沒寫，total_minutes 與 reserve_minutes 就是 None，
+    known_minutes 只是目前寫了的加總。共讀時間寫 meta.shared_reading_minutes（全卷一次），
+    或寫在各題組的 reading_minutes（每組算一次）；兩邊都寫時用 meta 的。"""
+    paper = paper if isinstance(paper, dict) else {}
+    meta = paper.get("meta") if isinstance(paper.get("meta"), dict) else {}
+    rows = labels(paper) if isinstance(paper.get("sections"), list) else []
+    missing, sections, known, per_group = [], collections.OrderedDict(), 0.0, collections.defaultdict(list)
+    for sec, q, where in rows:
+        m = item_minutes(q)
+        s = sections.setdefault(id(sec), {"title": str(sec.get("title") or KIND_NAME.get(sec.get("type"), "")), "items": 0, "minutes": 0.0})
+        s["items"] += 1
+        if group_of(q):
+            per_group[group_of(q)].append((where, m))
+        if m is None:
+            missing.append(where)
+            s["minutes"] = None
+        else:
+            known += m
+            if s["minutes"] is not None:
+                s["minutes"] = round(s["minutes"] + m, 2)
+    shared_missing: list[str] = []
+    raw = meta.get("shared_reading_minutes")
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw) and 0 <= raw <= 1440:
+        shared = float(raw)
+    else:
+        shared = 0.0
+        for g in listed(paper.get("groups")):
+            if not isinstance(g, dict) or not per_group.get(str(g.get("id"))):
+                continue
+            v = g.get("reading_minutes")
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 <= v <= 1440:
+                shared += v
+            else:
+                shared_missing.append(str(g.get("id")))
+    limit = _minutes(meta.get("time_minutes"))
+    done = bool(rows) and not missing and not shared_missing
+    total = round(known + shared, 2) if done else None
+    groups = [{"id": str(gid), "items": [w for w, _ in v],
+               "minutes": round(sum(m for _, m in v), 2) if all(m is not None for _, m in v) else None}
+              for gid, v in per_group.items()]
+    return {"limit_minutes": limit, "total_minutes": total, "known_minutes": round(known + shared, 2),
+            "shared_minutes": round(shared, 2) if not shared_missing else None,
+            "reserve_minutes": round(limit - total, 2) if total is not None and limit else None,
+            "missing": missing, "shared_missing": shared_missing, "sections": list(sections.values()), "groups": groups}
+
+
+def timing_notes(t: dict) -> list[tuple[str, str]]:
+    """（代碼, 一句話）清單；完全沒寫分鐘的卷子回空清單，不吵人。"""
+    n = sum(s["items"] for s in t["sections"])
+    if not n or len(t["missing"]) == n:
+        return []
+    if t["missing"] or t["shared_missing"]:
+        lack = ([f"第 {'、'.join(t['missing'][:8])}{'…' if len(t['missing']) > 8 else ''} 題的預估分鐘"] if t["missing"] else []) + (
+            [f"題組 {'、'.join(t['shared_missing'][:6])} 的共讀時間（寫 meta.shared_reading_minutes；已算進各題就寫 0）"] if t["shared_missing"] else [])
+        return [("time_incomplete", f"計時資料不完整，缺 {'；'.join(lack)}；目前寫了的合計 {t['known_minutes']:g} 分鐘，不是整卷時間")]
+    if t["limit_minutes"] is None:
+        return [("time_incomplete", f"預估合計 {t['total_minutes']:g} 分鐘，但沒有寫作答時間")]
+    r = t["reserve_minutes"]
+    if r < 0:
+        return [("over_budget", f"預估 {t['total_minutes']:g} 分鐘，比作答時間多 {-r:g} 分鐘；先確認共讀時間沒有重算，再刪重複的作業")]
+    if r < min(3, 0.03 * t["limit_minutes"]):
+        return [("little_reserve", f"預估 {t['total_minutes']:g} 分鐘，只剩 {r:g} 分鐘可以檢查和謄寫；用排好的題本實際寫一次再決定")]
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="逐題診斷：答案、選項、詳解、配分對不上的地方（只提醒）")
+    ap.add_argument("paper", help="paper.json")
+    ap.add_argument("--json", action="store_true", help="印 JSON")
+    ap.add_argument("--all", action="store_true", help="列出每一筆跳過的題目（預設只列原因與題數）")
+    a = ap.parse_args(argv)
+    try:
+        paper = json.loads(Path(a.paper).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        print(f"ERROR 讀不到 {a.paper}：{e}", file=sys.stderr)
+        return 2
+    if not isinstance(paper, dict) or not isinstance(paper.get("sections"), list):
+        print(f"ERROR {a.paper} 不是 paper.json 的格式（沒有 sections）", file=sys.stderr)
+        return 2
+    res, t = diagnose(paper), timing(paper)
+    if a.json:
+        print(json.dumps({**res, "timing": t}, ensure_ascii=False, indent=1))
+        return 0
+    for f in res["findings"]:
+        print(f"WARN  {where_text(f)}：{f['message']}（{f['code']}）；要查：{f['check']}")
+    for code, m in timing_notes(t):
+        print(f"WARN  {m}（{code}）")
+    if a.all:
+        for s in res["skipped"]:
+            print(f"SKIP  {where_text(s['where'])}：{s['reason']}")
+    else:
+        for reason, k in collections.Counter(s["reason"] for s in res["skipped"]).most_common():
+            print(f"SKIP  {k} 筆：{reason}")
+    print(f"ITEM_DIAGNOSTICS findings={len(res['findings'])} skipped={len(res['skipped'])} "
+          f"minutes={t['total_minutes'] if t['total_minutes'] is not None else '不完整'}/{t['limit_minutes'] or '未寫'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_ITEM_DIAGNOSTICS_PY_A9804FAED1
+
 # mock-exam-builder/scripts/layout.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/layout.py")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/layout.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_LAYOUT_PY_59C8B5A5CC'
@@ -15276,7 +19256,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/layout.py" <<'AGENT_LAZYPA
   fonts [--json]            列出偵測到的字型與替代
   engines                   列出可用的 PDF 方式
 
-排版流程：先把題目做成「區塊」，用瀏覽器（Playwright）或 PyMuPDF 量出每塊實際高度，再分頁；
+排版流程：先把題目做成「區塊」，用瀏覽器（Playwright，或 Chrome 命令列）或 PyMuPDF 量出每塊實際高度，再分頁；
 沒有任何引擎時用字寬估計。說明見 references/layout-and-rendering.md。
 """
 from __future__ import annotations
@@ -15290,10 +19270,12 @@ import datetime as _dt
 import hashlib
 import html as _html
 import importlib.util
+import itertools
 import json
 import math
 import os
 import re
+import secrets
 import shutil
 import struct
 import subprocess
@@ -15573,7 +19555,7 @@ UNITS = {"cm", "mm", "km", "kg", "mg", "g", "ml", "mL", "L", "m", "s", "h", "min
 PROSE = {"is", "in", "on", "or", "and", "the", "of", "to", "if", "at", "by", "an", "as", "be", "we", "it", "no", "not", "for",
          "are", "can", "cos", "sin", "tan", "log", "max", "min", "mod", "gcd", "lcm"}
 ACRONYMS = {"QR", "LED", "AI", "GPS", "USB", "MRT", "DNA", "ATM", "TV", "OK", "ID", "APP", "PM", "CEO", "NBA", "LINE", "PVC",
-            "UV", "CO", "NT", "SDGs", "IC", "CD", "HP"}
+            "UV", "CO", "NT", "US", "HK", "SDGs", "IC", "CD", "HP"}
 SYMBOLS = {"times": "×", "div": "÷", "pm": "±", "mp": "∓", "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "ne": "≠",
            "neq": "≠", "approx": "≈", "pi": "π", "theta": "θ", "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ",
            "lambda": "λ", "mu": "μ", "sigma": "σ", "omega": "ω", "Delta": "Δ", "cdot": "·", "circ": "°", "degree": "°",
@@ -15582,12 +19564,29 @@ SYMBOLS = {"times": "×", "div": "÷", "pm": "±", "mp": "∓", "le": "≤", "le
            "because": "∵", "quad": "　", "qquad": "　　", "lt": "&lt;", "gt": "&gt;"}
 MARKUP = re.compile(r"\\(?:frac|dfrac|sqrt|overline|vec|times|div|pm|le|ge|ne)\b|\{(?:frac|sqrt|bar)\(|\^\{|_\{|\$")
 BLANK = re.compile(r"_{3,}|＿{2,}|\{\{blank\}\}")
-SLASH_FRAC = re.compile(r"(?<![\w./\\])(\d{1,4}|[A-Za-z])/(\d{1,4}|[A-Za-z])(?![\w./%])")
+GAPNO = re.compile(r"_{2,}[ \t]*(\d{1,3})[ \t]*_{2,}")  # 克漏字、文意選填的編號空格 __11__：印成底線空格，題號在線上面
+# 斜線分數改直式。次方屬於它緊跟的那個數或字母：3/4^2 是 3/(4²)、x^2/3 是 (x²)/3，不可以把次方掛到整個分數上
+_POW = r"(?:\^(?:\{[^{}/]{1,12}\}|[−\-]?\d{1,3}|[A-Za-z]))?"
+SLASH_FRAC = re.compile(rf"(?<![\w./\\^}}])(\d{{1,4}}{_POW}|[A-Za-z]{_POW})/(\d{{1,4}}{_POW}|[A-Za-z]{_POW})(?![\w./%^{{])")
+# 括號裡的配分與「應選 n 項」是一個整體，不可以從中間斷行（「（應選」留在行尾、「3 項）」掉到下一行）
+SCORE_GROUP = re.compile(r"[（(](?:(?:占|配分|單選題|多選題|選填題|填充題|簡答題|非選擇題|應選)\s*[，,]?\s*)?\d+(?:\.\d+)?\s*(?:分|項)[）)]")
 ABS_BARS = re.compile(r"\|([^|<>\n]{1,40})\|")
 CLOZE_KIND = re.compile(r"克漏字|綜合測驗|文意選填|篇章結構|cloze", re.I)
 TAG_SPLIT = re.compile(r"(<[^>]+>|&#?\w+;)")
 FULLWIDTH_OPS = str.maketrans({"＋": "+", "－": "−", "＝": "=", "＜": "<", "＞": ">"})  # 學測數學運算子印半形
 SHORT_FORMULA = re.compile(r"\$([^$\n]{1,40})\$")  # 短的行內算式整段不斷行
+# 斜線不是分數的兩種寫法：單位（5 m/s、3 g/L；m/s 前面沒有數字也算）與日期（12/25（五）、日期 12/25、12/25 上午）
+UNIT_PAIRS = {"m/s", "m/h", "g/L", "L/h", "L/s", "J/s", "J/g", "N/m", "V/A", "V/m", "C/s"}
+DATE_AFTER = re.compile(r"\s*(?:[（(](?:週|星期|禮拜)?[一二三四五六日天][）)]|上午|下午|早上|晚上|中午|當天|當日|那天|那一天)")
+DATE_BEFORE = re.compile(r"(?:日期|時間|\d{4}\s*年?)\s*[：:]?\s*$")
+OPTION_IMAGE = re.compile(r"\.(?:png|jpe?g|gif|svg|webp)$", re.I)
+
+
+def is_image_option(o) -> bool:
+    """這個選項本身是不是一張圖檔（路徑，或 {"path": …}）。"""
+    return isinstance(o, (str, dict)) and bool(OPTION_IMAGE.search(str(o.get("path") or "" if isinstance(o, dict) else o)))
+
+
 OPTION_LAYOUTS = {"row": 0, "row-4": 4, "row-5": 5, "grid-3-2": 3, "grid-2": 2, "2x2": 2, "two": 2, "stack": 1, "column": 1}
 
 
@@ -15603,6 +19602,100 @@ def _kit_to_tex(s: str) -> str:
     return s.replace("\\(", "").replace("\\)", "")
 
 
+# 題目文字裡的數學記號：math-practice-kit 的 {frac(…)}、{cases(…)}（可以巢狀）、TeX 環境，以及金額的 $。
+# 題本、答案卷、離線自習頁（practice_page.py）都用這一份。
+# 占位記號用第 15、16 平面的私用區，不用常見的 U+E000～F8FF：從 PDF 複製來的數學符號常落在那裡，拿掉就等於少了一個符號
+PUA = re.compile("[\U000F0000-\U0010FFFF]")
+DOLLAR, MATH_DOLLAR = "\U00100001", "\U00100002"
+HOLD_BASE = 0xF0000
+HOLD = re.compile("[\U000F0000-\U000FFFFD]")  # 每個占位只用一個字元：用數字編號的話，西文字型與分數的處理會動到它
+KIT_FUNC = re.compile(r"(frac|sqrt|cases|abs|bar|arc)(?:\[([^\[\]]*)\])?\(")
+KIT_WORDS = {"pi": "π", "deg": "°", "times": "×", "div": "÷", "pm": "±", "cdot": "·", "perp": "⊥", "parallel": "∥",
+             "angle": "∠", "tri": "△", "cong": "≅", "sim": "∼", "therefore": "∴", "because": "∵", "theta": "θ",
+             "alpha": "α", "beta": "β", "inf": "∞"}
+KIT_OPS = (("<=", "≤"), (">=", "≥"), ("!=", "≠"), ("+-", "±"), ("*", "×"))
+TEX_EXTRA = {"sum": "∑", "int": "∫", "in": "∈", "notin": "∉", "cup": "∪", "cap": "∩", "subset": "⊂", "subseteq": "⊆",
+             "emptyset": "∅", "varnothing": "∅", "prime": "′", "leftrightarrow": "↔", "Leftrightarrow": "⇔", "bullet": "•",
+             "star": "★", "equiv": "≡", "propto": "∝", "forall": "∀", "exists": "∃", "dots": "…", "phi": "φ", "rho": "ρ",
+             "epsilon": "ε", "Omega": "Ω", "Sigma": "Σ", "Pi": "Π", "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉",
+             "langle": "⟨", "rangle": "⟩", "mid": "|", "vert": "|", "lvert": "|", "rvert": "|", "overset": "", "limits": ""}
+KIT_MARK = re.compile(r"\{(?:frac|sqrt|cases|abs|bar|arc)[(\[]|\\begin\{")
+LEFTOVER = re.compile(r"\\[A-Za-z]{2,}|(?<![A-Za-z])(?:frac|sqrt|cases|abs|bar|arc)(?:\[[^\]]*\])?\(")
+HAN = re.compile("[\u3400-\u9fff]")
+SLOT_MARK = re.compile(r"\{\{(?:blank|answer)\}\}")   # 填充線、選填格的位置，不是大括號
+WRAPPED_ENV = re.compile(r"(?:\\left\s*)?(\\\{|(?<=\\left)\s*[(\[|])\s*\\begin\{(array|matrix|aligned)\}(?:\{[lcr|\s]+\})?(.*?)\\end\{\2\}"
+                         r"(?:\s*\\right\s*(\.|\\\}|[)\]|]))?(?!\s*\\\})", re.S)
+OVER_ARC = re.compile(r"\\overset\s*\{?\s*\\(?:frown|smallfrown)\s*\}?\s*\{?\s*([A-Za-z]{1,4})\s*\}?")
+
+
+def _balanced(s: str, i: int, open_: str, close: str) -> int:
+    """s[i] 是開括號；回傳對應收括號的位置，沒有就 -1。"""
+    depth = 0
+    for j in range(i, len(s)):
+        if s[j] == open_:
+            depth += 1
+        elif s[j] == close:
+            depth -= 1
+            if depth == 0:
+                return j
+    return -1
+
+
+def slash_frac(m: re.Match) -> str:
+    """a/b → 直式分數；單位與日期維持斜線。"""
+    a, b = m.group(1), m.group(2)
+    before, after = m.string[:m.start()], m.string[m.end():]
+    pair = f"{a.partition('^')[0]}/{b.partition('^')[0]}"
+    if pair in UNIT_PAIRS and (pair == "m/s" or re.search(r"\d\s*$", before)):
+        return m.group(0)
+    if a.isdigit() and b.isdigit() and 1 <= int(a) <= 12 and 1 <= int(b) <= 31 and (DATE_AFTER.match(after) or DATE_BEFORE.search(before)):
+        return m.group(0)
+    return f"\\frac{{{a}}}{{{b}}}"
+
+
+def _split_top(s: str, sep: str) -> list[str]:
+    out, depth, cur = [], 0, ""
+    for ch in s:
+        depth += ch in "([{"
+        depth -= ch in ")]}"
+        if ch == sep and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    return out + [cur]
+
+
+CURRENCY = re.compile(r"(?<![A-Za-z])(?:NT|US|HK|AU|CA|SG|NZ)$")   # NT$、US$ 的 $ 一定是金額
+# 「500，售價」「100，」「20（含稅）」「30~」：金額後面接標點，再接中文或就結束；「2、4、6」是數學式裡的數列，不算
+MONEY = re.compile(r"\d[\d,]*(?:\.\d+)?\s*(?:[元圓塊]|[，。、；：（）]\s*(?:[\u3400-\u9fff]|$)|[,;:~～–—(]\s*$)")
+DISPLAY_MATH = re.compile(r"(?<!\$)\$\$(?=[^\s$])([^$\n]{1,300}?)(?<=\S)\$\$(?!\$)")
+
+
+def is_dollar_math(c: str, after: str) -> bool:
+    """兩個 $ 中間的字是不是數學式：內側不是空白、收尾後面不接數字、不是金額，中間有中文字時還要有數學記號。"""
+    if not c or len(c) > 300 or "\n" in c or c != c.strip() or after[:1].isdigit() or MONEY.match(c):
+        return False
+    return not HAN.search(c) or bool(re.search(r"\\[A-Za-z]|[=^_<>＝＜＞]", c))
+
+
+def protect_dollars(s: str) -> str:
+    """金額的 $ 和數學的 $…$ 分開。由左到右一個一個看：這個 $ 配不成數學式就只當成一個金額符號，下一個 $ 重新配對，
+    不可以把「成本$500，售價$」當成一對，不然後面 $x$ 的 $ 會印出來。\\$ 一律是金額，$$…$$ 是數學式。"""
+    s = DISPLAY_MATH.sub(MATH_DOLLAR + r"\1" + MATH_DOLLAR, re.sub(r"(?<!\\)\\\$", DOLLAR, s))
+    out, i = [], 0
+    while (j := s.find("$", i)) >= 0:
+        out.append(s[i:j])
+        k = s.find("$", j + 1)
+        if k > 0 and not CURRENCY.search(s[max(0, j - 4):j]) and not CURRENCY.search(s[max(0, k - 4):k]) and is_dollar_math(s[j + 1:k], s[k + 1:]):
+            out.append(MATH_DOLLAR + s[j + 1:k] + MATH_DOLLAR)
+            i = k + 1
+        else:
+            out.append(DOLLAR)
+            i = j + 1
+    return "".join(out + [s[i:]]).replace(MATH_DOLLAR, "$")
+
+
 def frac_html(a: str, b: str, dialect: str) -> str:
     if dialect == "browser":
         return f'<span class="frac"><span class="fn">{a}</span><span class="fd">{b}</span></span>'
@@ -15612,10 +19705,11 @@ def frac_html(a: str, b: str, dialect: str) -> str:
     return f"({a})/({b})"
 
 
-def sqrt_html(a: str, idx: str, dialect: str) -> str:
+def sqrt_html(a: str, idx: str, dialect: str, tall: bool = False) -> str:
+    """tall：根號裡有分數、矩陣這類比一行高的東西，√ 要跟著拉高，橫線才會在最上面而不是劃過分子。"""
     if dialect == "browser":
         pre = f'<sup class="ri">{idx}</sup>' if idx else ""
-        return f'<span class="rad">{pre}<span class="rs">√</span><span class="rc">{a}</span></span>'
+        return f'<span class="rad{" tall" * tall}">{pre}<span class="rs">√</span><span class="rc">{a}</span></span>'
     pre = f"<sup>{idx}</sup>" if idx else ""
     return f"{pre}√{a}" if ("<" not in a and len(a) <= 2) else f"{pre}√({a})"
 
@@ -15623,8 +19717,25 @@ def sqrt_html(a: str, idx: str, dialect: str) -> str:
 class _Math:
     """很小的數學式解析器：\\frac、\\sqrt、\\overline、\\vec、上下標與常用符號；輸入是已跳脫的文字。"""
 
-    def __init__(self, s: str, dialect: str):
+    def __init__(self, s: str, dialect: str, tall: str = "", mats: str = "", signed: bool = False):
+        # tall、mats：占位字元裡哪些是聯立式或矩陣、哪些是矩陣；signed：e^-x 的負號和字母一起升上去（化學式 Cl^- 不可以）
         self.s, self.i, self.d, self.lossy = s, 0, dialect, False
+        self.tall, self.mats, self.signed = tall, mats, signed
+
+    def sub(self, s: str) -> str:
+        m = _Math(s, self.d, self.tall, self.mats, self.signed)
+        html_ = m.run()
+        self.lossy |= m.lossy
+        return html_
+
+    @staticmethod
+    def touches(out: list[str]) -> bool:
+        """前一個字是字母、數字、收括號或排好的方塊：接 sin、cos 要空一格（\\sin A\\cos B 是 sin A cos B）。"""
+        prev = next((x for x in reversed(out) if x), "")
+        if not prev or prev.startswith("&"):
+            return False
+        c = prev[-1]
+        return c == ">" or c in ")]'′°" or (c.isalnum() and not HAN.match(c))
 
     def run(self, stop: str | None = None) -> str:
         out: list[str] = []
@@ -15637,6 +19748,8 @@ class _Math:
                 m = re.match(r"\\([A-Za-z]+)", s[self.i:])
                 if m:
                     self.i += len(m.group(0))
+                    if m.group(1) in FUNCS and self.touches(out):
+                        out.append(" ")
                     out.append(self.command(m.group(1)))
                     continue
                 nxt = s[self.i + 1:self.i + 2]
@@ -15646,7 +19759,13 @@ class _Math:
             if c in "^_":
                 self.i += 1
                 arg = self.arg(script=True)
-                out.append(f"<sup>{arg}</sup>" if c == "^" else f"<sub>{arg}</sub>")
+                mark = f"<sup>{arg}</sup>" if c == "^" else f"<sub>{arg}</sub>"
+                if self.d == "browser" and out and out[-1] and (out[-1] in self.mats or out[-1].startswith('<span class="rad tall"')):
+                    mark = f'<span class="mexp">{out.pop()}{mark}</span>'  # 矩陣、拉高的根號：次方對齊右上角，不是停在中間
+                elif self.d == "browser" and out and out[-1].startswith("<"):
+                    # 向量、線段、根號、分數是行內方塊，後面可以斷行：和上下標包在一起，平方才不會掉到下一行行首
+                    mark = f'<span class="nw">{out.pop()}{mark}</span>'
+                out.append(mark)
                 continue
             if c == "{":
                 self.i += 1
@@ -15679,7 +19798,13 @@ class _Math:
             if m:
                 self.i += len(m.group(0))
                 return self.command(m.group(1))
-        pat = r"[−\-]?\d+(?:\.\d+)?|[A-Za-z]|&#?\w+;|." if script else r"\d|[A-Za-z]|&#?\w+;|."
+        if script and s[self.i] == "(":  # x^(n+1)、10^(-3)：括號裡整段都是指數，括號不印（math-practice-kit 的寫法）
+            j = _balanced(s, self.i, "(", ")")
+            if j > 0:
+                inner, self.i = self.sub(s[self.i + 1:j]), j + 1
+                return inner
+        minus = r"[−\-][A-Za-z]|" if self.signed else ""
+        pat = rf"[−\-]?\d+(?:\.\d+)?|{minus}[A-Za-z]|&#?\w+;|." if script else r"\d|[A-Za-z]|&#?\w+;|."
         m = re.match(pat, s[self.i:], re.S)
         self.i += len(m.group(0))
         return m.group(0)
@@ -15697,7 +19822,8 @@ class _Math:
                 j = self.s.find("]", self.i)
                 if j > 0:
                     idx, self.i = self.s[self.i + 1:j], j + 1
-            return sqrt_html(self.arg(), idx, self.d)
+            a = self.arg()
+            return sqrt_html(a, idx, self.d, 'class="frac"' in a or 'class="rad tall"' in a or any(ch in a for ch in self.tall))
         if name in ("overline", "bar", "overleftrightarrow"):
             a = self.arg()
             if self.d == "browser":
@@ -15712,6 +19838,9 @@ class _Math:
             return f"<b>{a}</b>"
         if name in ("text", "mathrm", "mathbf", "operatorname", "textrm"):
             return self.arg()
+        if name in ("left", "right") and self.s[self.i:self.i + 1] == ".":
+            self.i += 1  # \\right. 的句點是「這邊沒有括號」，不印
+            return ""
         if name in ("left", "right", "displaystyle", "big", "Big"):
             return ""
         if name in SYMBOLS:
@@ -15734,6 +19863,43 @@ def italicize(t: str) -> str:
     return "".join(x if (not x or x[0] in "&<") else re.sub(r"(?<![A-Za-z])[A-Za-z]{1,4}(?![A-Za-z])", word, x) for x in pieces)
 
 
+# 集合只有一個元素時，要看它前面寫什麼：A={3}、A'={2}、{1,2}∩{2}={2}、A∪{3}
+SET_BEFORE = re.compile(r"(?:(?<![A-Za-z])[A-Z]['′]?\s*=|\\\}\s*=|[∪∩∈∉⊂⊆]|\\(?:cup|cap|in|notin|subset|subseteq))\s*$")
+SET_WORD = re.compile(r"(?:集合|解集)\s*[A-Z]?\s*(?:為|是|＝|=)?\s*$")
+SET_CONST = re.compile(r"[-−]?(?:\d+(?:\.\d+)?(?:/\d+)?|\d*(?:π|\\pi|pi)|\d*√\d+|\d*\\sqrt\{?\d+\}?|\\[dt]?frac\{\d+\}\{\d+\})|\([^(){}]+(?:,[^(){}]+)+\)")
+SET_VAR = re.compile(r"\s*(?:([A-Za-z])|\(\s*[A-Za-z]\w*(?:\s*,\s*[A-Za-z]\w*)+\s*\))\s*((?:∈|\\in(?![A-Za-z]))\s*\S+)?\s*")
+
+
+def is_set(inner: str, before: str, inside: bool = False, after: str = "") -> bool:
+    """{…} 是不是集合（大括號要印出來）；不是的話就是 math-practice-kit 的數學記號，大括號不印。
+    算集合：空的、有逗號或頓號隔開的元素、條件寫法 {x|x>0}（直線、\\mid、或冒號後面有大小關係）、A={3} 這種大寫字母等於一個數、
+    「解集合為 {5}」、集合裡面的集合。A={a}、A={frac(1,2)} 分不出是集合還是記號，照記號處理；要印大括號就寫 \\{a\\}。"""
+    t = inner.strip()
+    if not t:
+        return True
+    if len(_split_top(inner, ",")) > 1:
+        return not t.startswith("cases(")
+    if len(_split_top(inner, "、")) > 1:
+        return True
+    bars = _split_top(re.sub(r"\\mid(?![A-Za-z])|[｜∣]", "|", inner), "|")
+    if len(bars) % 2 == 0 and bars[0].strip():  # 直線成對的是絕對值：{|x-3|}、{|a|+1}
+        return True
+    left, colon, right = t.replace("：", ":").partition(":")
+    var = SET_VAR.fullmatch(left) if colon else None
+    if var:                                     # {3:4}、{x:y}、{a:b=3:4} 是比，不是集合
+        if re.search(r"[<>≤≥≠∈]|\\(?:le|ge|lt|gt|ne|in)(?![A-Za-z])", right):
+            return True
+        if re.search(r"[=＝]", right) and ":" not in right and (not var.group(1) or var.group(2) or re.search(rf"(?<![A-Za-z]){var.group(1)}(?![A-Za-z])", right)):
+            return True
+    if SET_WORD.search(before):
+        return True
+    if re.search(r"解(?:為|是)\s*$", before) and re.fullmatch(r"\d+(?:\.\d+)?", t):
+        return True
+    if re.match(r"[A-Za-z0-9(\\^]", after):     # S={3}ab：乘在一起的係數，不是集合
+        return False
+    return bool(SET_CONST.fullmatch(t) and (SET_BEFORE.search(before) or inside and (not before.strip() or before.rstrip().endswith(","))))
+
+
 class TextCtx:
     """一次排版的文字設定：科目決定要不要轉數學式、斜體變數；dialect 決定數學式的 HTML 寫法。"""
 
@@ -15743,25 +19909,163 @@ class TextCtx:
         self.math_parse = self.math_subject or subject.startswith("自然")
         self.gsat_math = gsat_math and self.math_subject  # 學測數學：全形運算子改半形、短算式不斷行
         self.lossy = False
+        self.held: list[str] = []  # 已經排好的片段（聯立式、弧），先用記號占位，跳脫之後再放回去
+        self.tall = self.mats = ""  # 占位記號裡，哪些比一行高（聯立式、矩陣）、哪些是矩陣
 
     def blank(self) -> str:
         return '<span class="blank">＿＿＿＿＿</span>'
+
+    def hold(self, html: str) -> str:
+        self.held.append(html)
+        return chr(HOLD_BASE + len(self.held) - 1)
+
+    def rows(self, cls: str, rows: list[list[str]]) -> str:
+        if self.dialect != "browser":  # 這條路線排不出多列的括號：寫成一行，並記下來提醒改用 chrome
+            self.lossy = True
+            return self.hold("｛" * (cls == "cases") + "；".join("，".join(self.inner(c.strip().rstrip(",") if len(r) > 1 else c.strip()) for c in r) for r in rows) + "｝" * (cls == "cases"))
+        body = "".join('<span class="mr">' + "".join(f'<span class="mc">{self.inner(c.strip())}</span>' for c in r) + "</span>" for r in rows)
+        brace = f'<span class="lb r{min(max(len(rows), 1), 6)}">{{</span>' if cls == "cases" else ""  # 大括號照列數拉高
+        mark = self.hold(f'{brace}<span class="mat {cls}">{body}</span>')
+        self.tall += mark
+        self.mats += mark * (cls != "cases")
+        return mark
+
+    def case_cells(self, row: str) -> list[str]:
+        """聯立式的一列。最上層有逗號的是「式子, 條件」（分段函數 x+1, x>=0），排成兩欄；大括號不會再印一次。"""
+        head, comma, cond = _split_top(row, ",")[0], *[""] * 2
+        if len(head) < len(row):
+            comma, cond = ",", row[len(head) + 1:]
+        return [self.kit(head.strip()) + comma, self.kit(cond.strip())] if cond.strip() else [self.kit(row.strip())]
+
+    def kit(self, s: str) -> str:
+        """math-practice-kit 大括號記號的內容 → TeX 寫法（可以巢狀）。"""
+        out, i = "", 0
+        while i < len(s):
+            m = KIT_FUNC.match(s, i)
+            if m and not (i and s[i - 1].isalpha()):
+                j = _balanced(s, m.end() - 1, "(", ")")
+                if j > 0:
+                    name, idx, arg = m.group(1), m.group(2), s[m.end():j]
+                    if name == "frac":
+                        ab = _split_top(arg, ",")
+                        out += f"\\frac{{{self.kit(ab[0])}}}{{{self.kit(','.join(ab[1:]))}}}"
+                    elif name == "sqrt":
+                        out += (f"\\sqrt[{idx}]" if idx else "\\sqrt") + f"{{{self.kit(arg)}}}"
+                    elif name == "cases":
+                        out += self.rows("cases", [self.case_cells(r) for r in _split_top(arg, ";")])
+                    elif name == "abs":
+                        out += f"|{self.kit(arg)}|"
+                    elif name == "bar":
+                        out += f"\\overline{{{self.kit(arg)}}}"
+                    else:
+                        out += self.hold(f'<span class="arc">{self.inner(self.kit(arg))}</span>')
+                    i = j + 1
+                    continue
+            if s[i] == '"':
+                j = s.find('"', i + 1)
+                if j > 0:
+                    out, i = out + s[i + 1:j], j + 1
+                    continue
+            if s[i] == "^" and s[i + 1:i + 2] == "(":
+                j = _balanced(s, i + 1, "(", ")")
+                if j > 0:
+                    out, i = out + "^{" + self.kit(s[i + 2:j]) + "}", j + 1
+                    continue
+            op = next(((a, b) for a, b in KIT_OPS if s.startswith(a, i)), None)
+            if op:
+                out, i = out + op[1], i + len(op[0])
+                continue
+            m = re.compile(r"(?<![A-Za-z\\])([a-z]{2,9})(?![A-Za-z])").match(s, i)
+            m = m or re.compile(r"(?<=\d)(deg|pi)(?![A-Za-z])").match(s, i)
+            if m and m.group(1) in KIT_WORDS:
+                out, i = out.rstrip() if m.group(1) == "deg" else out, i + len(m.group(1))
+                out += KIT_WORDS[m.group(1)]
+                if m.group(1) in ("angle", "tri"):
+                    while s[i:i + 1] == " ":
+                        i += 1
+                continue
+            out += s[i]
+            i += 1
+        return out
+
+    def groups(self, s: str, inside: bool = False) -> str:
+        """找出不屬於 TeX 引數的 {…}：含記號的交給 kit()，像集合的保留大括號（裡面的記號照樣轉），其他原樣。"""
+        out, i = "", 0
+        while i < len(s):
+            c = s[i]
+            if c == "\\":
+                m = re.match(r"\\(?:[A-Za-z]+|.)", s[i:], re.S)
+                out, i = out + m.group(0), i + len(m.group(0))
+                if len(m.group(0)) > 2:
+                    while s[i:i + 1] in ("{", "["):   # 指令的引數整段照抄
+                        j = _balanced(s, i, s[i], "}" if s[i] == "{" else "]")
+                        if j < 0:
+                            break
+                        out, i = out + s[i:j + 1], j + 1
+                continue
+            if c in "^_" and s[i + 1:i + 2] == "{":
+                j = _balanced(s, i + 1, "{", "}")
+                if j > 0:
+                    out, i = out + s[i:j + 1], j + 1
+                    continue
+            if c == "{" and not SLOT_MARK.match(s, i):
+                j = _balanced(s, i, "{", "}")
+                if j > 0:
+                    inner = s[i + 1:j]
+                    if is_set(inner, out, inside, s[j + 1:]):
+                        out += "\\{" + self.groups(self.kit(inner), True) + "\\}"
+                    else:
+                        k = self.kit(inner)
+                        out += k if HOLD.fullmatch(k) else "{" + k + "}"
+                    i = j + 1
+                    continue
+            out += c
+            i += 1
+        return out
+
+    def envs(self, s: str) -> str:
+        def table(cls, body):
+            return self.rows(cls, [r.split("&") for r in re.split(r"\\\\", body) if r.strip()])
+
+        def wrapped(m):  # \\left\\{ \\begin{array}…\\end{array} \\right.：括號要跟著列數拉高，換成同樣意思的環境
+            cls = {("{", ""): "cases", ("{", "."): "cases", ("(", ")"): "paren", ("[", "]"): "brack", ("|", "|"): "bars"}.get(
+                (m.group(1)[-1], (m.group(4) or "")[-1:]))
+            return table(cls, m.group(3)) if cls else m.group(0)
+
+        def repl(m):
+            name, body = m.group(1), m.group(2)
+            cls = {"cases": "cases", "pmatrix": "paren", "bmatrix": "brack", "vmatrix": "bars"}.get(name, "plain")
+            return table(cls, body)
+        s = WRAPPED_ENV.sub(wrapped, s)
+        return re.sub(r"\\begin\{(cases|p?matrix|bmatrix|vmatrix|array|aligned|align\*?)\}(?:\{[lcr|]+\})?(.*?)\\end\{\1\}", repl, s, flags=re.S)
 
     def rich(self, s) -> str:
         if s is None:
             return ""
         if isinstance(s, (list, tuple)):
             s = "\n".join(str(x) for x in s)
+        self.held, self.tall, self.mats = [], "", ""
+        return self.inner(PUA.sub("", str(s)))
+
+    def inner(self, s: str) -> str:
+        s = protect_dollars(s)
+        if self.math_parse or MARKUP.search(s) or KIT_MARK.search(s):
+            s = OVER_ARC.sub(r"{arc(\1)}", s)
+            s = re.sub(r"\\([A-Za-z]+)", lambda m: TEX_EXTRA.get(m.group(1), m.group(0)), self.groups(self.envs(s)))
+        out = self.basic(s)
+        return HOLD.sub(lambda m: self.held[ord(m.group(0)) - HOLD_BASE] if ord(m.group(0)) - HOLD_BASE < len(self.held) else "", out).replace(DOLLAR, "$")
+
+    def basic(self, s: str) -> str:
         if self.gsat_math:
-            s = str(s).translate(FULLWIDTH_OPS)
-        t = BLANK.sub("\x02", esc(s)).replace("{{answer}}", "\x03")
+            s = s.translate(FULLWIDTH_OPS)
+        t = BLANK.sub("\x02", GAPNO.sub("\x06\\1\x07", esc(s))).replace("{{answer}}", "\x03")
         if self.gsat_math and self.dialect == "browser":
             t = SHORT_FORMULA.sub(lambda m: "\x04" + m.group(1) + "\x05", t)
         if self.math_parse or MARKUP.search(t):
             t = _kit_to_tex(t)
             if self.math_subject:
-                t = SLASH_FRAC.sub(r"\\frac{\1}{\2}", t)
-            m = _Math(t, self.dialect)
+                t = SLASH_FRAC.sub(slash_frac, t)
+            m = _Math(t, self.dialect, self.tall, self.mats, self.math_subject)
             t = m.run()
             self.lossy |= m.lossy
             if self.math_subject:
@@ -15769,7 +20073,10 @@ class TextCtx:
                 t = italicize(t)
         if self.dialect == "mupdf":
             t = latin_runs(t)
-        t = t.replace("\x04", '<span class="nw">').replace("\x05", "</span>")
+        if self.dialect == "browser":
+            t = SCORE_GROUP.sub(lambda m: f'<span class="nw">{m.group(0)}</span>', t)
+        gap = ('<span class="gapno">', "</span>") if self.dialect == "browser" else ("<u>&nbsp;&nbsp;", "&nbsp;&nbsp;</u>")
+        t = t.replace("\x04", '<span class="nw">').replace("\x05", "</span>").replace("\x06", gap[0]).replace("\x07", gap[1])
         return t.replace("\x02", self.blank()).replace("\x03", "{{answer}}").replace("\n", "<br>")
 
 
@@ -15809,6 +20116,31 @@ def strip_math(s) -> str:
     s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", lambda m: max(m.group(1), m.group(2), key=len), s)
     s = re.sub(r"\\[A-Za-z]+", "", s)
     return re.sub(r"[{}$^_]", "", s)
+
+
+def frac_depths(s: str) -> list[int]:
+    """最外層每個分數有幾層（分子或分母裡還有分數就多一層）。"""
+    out, i = [], 0
+    while m := re.compile(r"\\[dt]?frac\s*(?=\{)|(?<![A-Za-z\\])frac(?=\()").search(s, i):
+        p = m.end()
+        j = _balanced(s, p, s[p], ")" if s[p] == "(" else "}")
+        if j < 0:
+            break
+        if s[p] == "{" and s[j + 1:j + 2] == "{" and (k := _balanced(s, j + 1, "{", "}")) > 0:
+            j = k
+        out.append(1 + max(frac_depths(s[p + 1:j]), default=0))
+        i = j + 1
+    return out
+
+
+def tall_extra(s: str, lh: float) -> list[float]:
+    """每個比一行高的數學式多占的高度（em）：矩陣與聯立式照列數，分數裡面還有分數的照層數。第一層分數由呼叫端另外算。"""
+    out = [max(0, len([r for r in re.split(r"\\\\", m.group(1)) if r.strip()]) - 1) * (lh + 0.1) + 0.2
+           for m in re.finditer(r"\\begin\{[a-z]+\*?\}(.*?)\\end\{", s, re.S)]
+    for m in re.finditer(r"cases\(", s):
+        j = _balanced(s, m.end() - 1, "(", ")")
+        out.append((len(_split_top(s[m.end():j], ";")) - 1) * (lh + 0.1) + 0.2 if j > 0 else 0.0)
+    return out + [(d - 1) * 1.1 for d in frac_depths(s) if d > 1]
 
 
 def est_lines(text: str, width_pt: float, size: float) -> int:
@@ -15864,14 +20196,59 @@ def image_px(data: bytes, suffix: str) -> tuple[float, float] | None:
     return None
 
 
-class Images:
-    """圖檔：一律經 safe_asset_path 檢查、內嵌成 data URI（SVG 先清掉 script 與外部連結）。"""
+MAGIC = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"), (b"GIF87a", ".gif"), (b"GIF89a", ".gif"), (b"RIFF", ".webp"))
+SVG_SHAPE = re.compile(r"<(?:\w+:)?(?:path|rect|circle|ellipse|line|polyline|polygon|text|image|use)\b", re.I)
 
-    def __init__(self, base: Path, warn):
-        self.base, self.warn, self.cache = Path(base), warn, {}
+
+def image_problem(data: bytes) -> tuple[str, str | None]:
+    """點陣圖的（實際格式, 問題）：只看檔頭與檔尾，不解碼。副檔名寫錯沒關係，檔案不完整就回問題。"""
+    kind = next((ext for sig, ext in MAGIC if data.startswith(sig)), "")
+    if not data:
+        return "", "是空的（0 位元組）"
+    if not kind or kind == ".webp" and data[8:12] != b"WEBP":
+        return "", "不是圖片（內容和副檔名不符）"
+    if kind == ".png":
+        i, seen = 8, False
+        while i + 12 <= len(data) and not seen:
+            size = struct.unpack(">I", data[i:i + 4])[0]
+            seen = data[i + 4:i + 8] == b"IEND"
+            i += 12 + size
+        whole = seen and i <= len(data)
+    elif kind == ".jpg":
+        sos = data.find(b"\xff\xda")
+        whole = sos > 0 and data.find(b"\xff\xd9", sos) > 0
+    elif kind == ".gif":
+        whole = data.rstrip(b"\x00")[-1:] == b";"
+    else:
+        whole = struct.unpack("<I", data[4:8])[0] + 8 <= len(data) + 1
+    return kind, None if whole else "不完整（下載或複製到一半），印出來會缺一塊"
+
+
+class Images:
+    """圖檔：一律經 safe_asset_path 檢查、內嵌成 data URI（SVG 先清掉 script 與外部連結，拿掉了什麼會提醒）。
+    fail 收「圖壞了，印出來一定錯」的訊息；沒給就和 warn 一起。"""
+
+    def __init__(self, base: Path, warn, fail=None):
+        self.base, self.warn, self.fail, self.cache = Path(base), warn, fail or warn, {}
+
+    def svg(self, data: bytes, label: str, rel: str) -> bytes | None:
+        removed: list[str] = []
+        try:
+            text = sanitize_svg(data.decode("utf-8-sig"), removed)
+        except (ValueError, TypeError) as exc:   # UnicodeDecodeError 也是 ValueError
+            self.fail(f"{label}的 SVG 讀不進來：{rel}（{exc}）")
+            return None
+        if not SVG_SHAPE.search(text):
+            self.fail(f"{label}的 SVG 裡沒有任何圖形：{rel}")
+            return None
+        lost = list(dict.fromkeys(x for x in removed if "外來命名空間" not in x and "內容保留" not in x))
+        if lost:                                 # 繪圖軟體自己的欄位不影響畫面，不提
+            self.warn(f"{label}的 SVG 拿掉了不能放進題本的東西：{rel}（{'、'.join(lost[:4])}{'…' if len(lost) > 4 else ''}）；看頁圖確認字和圖都還在")
+        return text.encode("utf-8")
 
     def get(self, rel, label: str, base: Path | None = None) -> dict | None:
-        if isinstance(rel, dict):
+        if isinstance(rel, dict):  # _base 只有本程式自己畫的圖才有（render 會先把卷子裡寫的 _base 拿掉）
+            base = base or rel.get("_base")
             rel = rel.get("path")
         if not rel or not isinstance(rel, str):
             return None
@@ -15889,14 +20266,20 @@ class Images:
             self.warn(f"{label}的圖檔太大（超過 15 MB）：{rel}（已略過）")
         else:
             p = Path(p)
-            data = p.read_bytes()
+            data: bytes | None = p.read_bytes()
             suffix = p.suffix.lower()
             if suffix == ".svg":
-                data = sanitize_svg(data.decode("utf-8", "replace")).encode("utf-8")
+                data = self.svg(data, label, rel)
                 mime = "image/svg+xml"
             else:
-                mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
-                        ".webp": "image/webp"}[suffix]
+                suffix, problem = image_problem(data)
+                if problem:
+                    self.fail(f"{label}的圖檔{problem}：{rel}（換一張好的再排）")
+                    data = None
+                mime = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}.get(suffix, "")
+            if data is None:
+                self.cache[key] = None
+                return None
             px = image_px(data, suffix) or (400.0, 300.0)
             info = {"rel": rel, "path": p, "data": data, "mime": mime, "suffix": suffix, "px": px,
                     "uri": f"data:{mime};base64," + base64.b64encode(data).decode(), "name": f"img{len(self.cache)}"}
@@ -15909,6 +20292,14 @@ def mu_name(info: dict) -> str:
     return info["name"] + (".jpg" if info["suffix"] in (".jpg", ".jpeg") else ".png")
 
 
+def number(v) -> float | None:
+    """版面欄位的數字：200、"200"、"200pt" 都收；看不懂回 None。"""
+    if isinstance(v, bool) or v is None:
+        return None
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:pt)?\s*", str(v))
+    return float(m.group(1)) if m else None
+
+
 def fit_image(info: dict, max_w: float, want_w: float | None = None, max_h: float = 360.0) -> tuple[float, float]:
     w_px, h_px = info["px"]
     w = min(want_w or w_px * PX_TO_PT, max_w)
@@ -15916,6 +20307,20 @@ def fit_image(info: dict, max_w: float, want_w: float | None = None, max_h: floa
     if h > max_h:
         w, h = w * max_h / h, max_h
     return round(w, 2), round(h, 2)
+
+
+KID_FIGURE_PT = 10.5  # 國小卷圖上的字印出來至少這麼大（和 figure.py 的門檻一樣；layout_check 會擋）
+
+
+def svg_text_pt(info: dict) -> float | None:
+    """SVG 照原寸印時，最小的字是幾 pt；沒有字、或不是 SVG 就回 None。"""
+    if info["suffix"] != ".svg":
+        return None
+    text = info["data"].decode("utf-8", "replace")
+    vb = re.search(r"viewBox\s*=\s*[\"']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)", text)
+    unit = info["px"][0] / float(vb.group(1)) if vb and float(vb.group(1)) else 1.0
+    sizes = [float(v) for v in re.findall(r"font-size\s*[:=]\s*[\"']?\s*([\d.]+)(?:px)?\s*[\"';]", text)]
+    return min(sizes) * unit * PX_TO_PT if sizes and "<text" in text else None
 
 
 # ───────────── 版型設定 ─────────────
@@ -16027,13 +20432,14 @@ def qtype(sec: dict, q: dict) -> str:
         return "choice"
     if t == "fill":
         return "fill"
-    if t == "writing":
-        return "writing"
+    if t in ("writing", "truefalse", "match"):
+        return t
     return "essay"
 
 
 CN_NUM = "一二三四五六七八九十"
-CN_ASK = re.compile(r"^(?:請|問題\s*[（(])|回答下列問題|為題")  # 國寫題文裡的「要求段」
+# 國寫題文裡的「要求段」。材料本身也會談到「以故鄉為題」或用「請假」開頭，所以只認對考生下指令的寫法
+CN_ASK = re.compile(r"^(?:請(?!假|客|教|求|益|安|帖|柬|願)|問題\s*[（(])|回答下列問題|請以.{1,48}為題")
 
 
 def section_points(sec: dict) -> tuple[float | None, float | None]:
@@ -16047,6 +20453,21 @@ def section_points(sec: dict) -> tuple[float | None, float | None]:
     if isinstance(sec.get("points"), (int, float)):
         return None, float(sec["points"])
     return None, None
+
+
+# 大題標題已經寫了配分才不自動補：「每題 4 分」「占76分」「每題五分」算；「第一部分」「分數的加減」「30 分鐘」不算
+TITLE_POINTS = re.compile(r"[\d０-９]\s*分(?![鐘之])|[每共占計各][^（）()]{0,4}[一二三四五六七八九十百]\s*分(?![鐘之])")
+BLANK_PAREN = '<span class="paren">（　　）</span>'
+TF_SIGN = {"o": "○", "t": "○", "true": "○", "x": "×", "f": "×", "false": "×"}
+
+
+def shown_answer(kind: str, ans, gsat: bool = False) -> str:
+    """答案卷印的答案：是非印 ○×，配合照左欄順序，填充好幾格用頓號隔開（學測選填一格一個字，連著印）。"""
+    if kind == "truefalse":
+        return TF_SIGN.get(str(ans).strip().lower(), str(ans))
+    if not isinstance(ans, list):
+        return str(ans)
+    return ("、" if kind == "fill" and not gsat else "").join(map(str, ans))
 
 
 def _n(v: float) -> str:
@@ -16064,6 +20485,7 @@ class Builder:
         self.blocks: list[Block] = []
         self.groups = {g.get("id"): g for g in paper.get("groups") or [] if g.get("id")}
         self.cur_sec: int | None = None
+        self.overflow: list[tuple[str, float]] = []  # 審查版放不進題目那一塊的灰框
 
     # 共用小工具
     def add(self, b: Block) -> Block:
@@ -16083,7 +20505,7 @@ class Builder:
 
     def img(self, b: Block, info: dict, w: float, h: float, num, cls: str = "fig") -> str:
         j = len(b.figs)
-        b.figs.append({"num": num, "file": info["rel"]})
+        b.figs.append({"num": num, "file": info["rel"], "sec": self.cur_sec, "part": "選項" if cls == "ofig" else None})
         src = info["uri"] if self.d == "browser" else mu_name(info)
         return (f'<img class="{cls}" id="b{b.idx}f{j}" data-fig="{esc(num) if num is not None else ""}" src="{src}" '
                 f'width="{_fmt(w / PX_TO_PT)}" height="{_fmt(h / PX_TO_PT)}" style="width:{_fmt(w)}pt;height:{_fmt(h)}pt" alt="">')
@@ -16093,7 +20515,9 @@ class Builder:
         text = strip_math(s)
         h = est_lines(text, width, size) * size * (lh or self.p["lh"])
         fr = len(re.findall(r"\\[dt]?frac|\{frac\(", str(s or ""))) + (len(SLASH_FRAC.findall(str(s or ""))) if self.t.math_subject else 0)
-        return h + min(fr, est_lines(text, width, size)) * size * 0.65
+        lines = est_lines(text, width, size)
+        tall = sorted(tall_extra(str(s or ""), lh or self.p["lh"]), reverse=True)[:lines]
+        return h + (min(fr, lines) * 0.65 + sum(tall)) * size
 
     # 頁首區塊（段考、練習卷、答案卷）
     def header_block(self) -> None:
@@ -16139,21 +20563,26 @@ class Builder:
             b.est_h = p["head"] * 1.5 + p["size"] * p["lh"] * 2 + 12
         self.units.append(Unit([b]))
 
+    def section_title(self, idx: int) -> str:
+        title = str(self.paper["sections"][idx].get("title") or "")
+        if self.p["kind"] == "school" and title and not re.match(rf"^[{CN_NUM}]+、", title):
+            title = f"{CN_NUM[idx] if idx < len(CN_NUM) else idx + 1}、{title}"
+        return title
+
     def section_head(self, sec: dict, idx: int) -> list[Block]:
         p = self.p
-        title = str(sec.get("title") or "")
-        if p["kind"] == "school" and title and not re.match(rf"^[{CN_NUM}]+、", title):
-            title = f"{CN_NUM[idx] if idx < len(CN_NUM) else idx + 1}、{title}"
+        title = self.section_title(idx)
         each, total = section_points(sec)
         score = ""
-        if p["kind"] in ("school", "plain") and total is not None and "分" not in title:
+        if p["kind"] in ("school", "plain") and total is not None and not TITLE_POINTS.search(title):
             score = f"（每題 {_n(each)} 分，共 {_n(total)} 分）" if each is not None else f"（共 {_n(total)} 分）"
-        elif p["kind"] == "gsat" and total is not None and "分" not in title:
+        elif p["kind"] == "gsat" and total is not None and not TITLE_POINTS.search(title):
             score = f"（占 {_n(total)} 分）"
         out = []
         # 沒有自己題目的大標題（學測「第壹部分、選擇題（占76分）」這類）印在第一個小節標題前
         if p["kind"] in ("gsat", "cap"):
-            for big in sec.get("heading") or []:
+            heads = sec.get("heading") or []
+            for big in [heads] if isinstance(heads, str) else heads:  # 寫成一段文字也可以，不然會一個字印成一行標題
                 if str(big).strip():
                     hb = self.add(Block("heading", "", gap=4.0, keep_next=True))
                     hb.html = f'<div class="blk heading" data-b="{hb.idx}">{esc(str(big))}</div>'
@@ -16172,7 +20601,30 @@ class Builder:
             b.html = f'<div class="blk dirbox" data-b="{b.idx}">{self.t.rich(directions)}</div>'
             b.est_h = self.est_text(directions, p["body_w"] - 14, p["size"], 1.4) + 8
             out.append(b)
+        bank = sec.get("shared_options")
+        if isinstance(bank, list) and bank and self.needs_bank(sec.get("questions")):
+            out.append(self.bank_block(bank, None))
         return out
+
+    @staticmethod
+    def needs_bank(qs) -> bool:
+        """有題目自己沒列選項才印選項庫；每題都把選項寫齊的卷子照原來的印法。"""
+        return any(isinstance(q, dict) and not q.get("options") and q.get("item_type", "choice") in ("choice", "multi", "match") for q in qs or [])
+
+    def bank_block(self, bank: list, group) -> Block:
+        """共用選項庫（文意選填、篇章結構…）：整個大題或題組只印一次，印在題目前面；題目自己不再重複列選項。"""
+        p, labels = self.p, self.labels(len(bank))
+        cols = self.option_cols(labels, bank, [])
+        cells = [f'<td class="oc" style="width:{_fmt(100 / cols)}%">{esc(lab)}&nbsp;{self.t.rich(o)}</td>' for lab, o in zip(labels, bank)]
+        rows = ["<tr>" + "".join(cells[i:i + cols]) + "</tr>" for i in range(0, len(cells), cols)]
+        b = self.add(Block("bank", "", gap=6.0, keep_next=True))
+        inner = f'<table class="opt c{cols}">{"".join(rows)}</table>'
+        if group is not None:
+            inner = self.part(b, "選文", inner, None, group)
+        b.html = f'<div class="blk bank" data-b="{b.idx}">{inner}</div>'
+        width = p["body_w"] / cols - p["size"] * 2.2
+        b.est_h = sum(max(self.est_text(o, width) for o in bank[i:i + cols]) + 2 for i in range(0, len(bank), cols)) + 8
+        return b
 
     def auto_directions(self, sec: dict, each) -> str:
         qs = sec.get("questions") or []
@@ -16198,6 +20650,8 @@ class Builder:
             return f"說明：第 {a}～{z} 題為多選題，每題至少有一個正確選項，各選項分開計分（{pts}）。"
         if kind == "fill":
             return f"說明：第 {a}～{z} 題為選填題，請依格式把答案劃記在答題卷上，每格都要對才給分（{pts}）。"
+        if kind in ("truefalse", "match"):
+            return f"說明：第 {a}～{z} 題為{'是非' if kind == 'truefalse' else '配合'}題（{pts}）。"
         return f"說明：第 {a}～{z} 題請在答題卷指定區域作答，寫出必要的過程（{pts}）。"
 
     # 題組材料
@@ -16219,8 +20673,11 @@ class Builder:
         chunks: list[tuple[str, dict | None]] = [(x, None) for x in paras]
         if info:
             chunks.append(("", info))
+        bank = g.get("options") if isinstance(g.get("options"), list) else []
+        if not self.needs_bank([q for s in self.paper.get("sections") or [] for q in s.get("questions") or [] if q.get("group") == g.get("id")]):
+            bank = []
         if not chunks:
-            return out
+            return out + ([self.bank_block(bank, g.get("id"))] if bank else [])
         cls_lang = " en" if p["english"] else (" zh" if p["zh_material"] else "")
         width = p["body_w"] - 18
         for i, (para, im) in enumerate(chunks):
@@ -16232,17 +20689,58 @@ class Builder:
                 inner = f'<p class="sp{cls_lang}">{self.t.rich(para)}</p>'
                 est += self.est_text(para, width - (p["size"] * 2 if p["english"] or p["zh_material"] else 0))
             if im:
-                w, h = fit_image(im, width * 0.9, None, 380)
-                inner += f'<div class="figc">{self.img(b, im, w, h, None)}</div>'
-                est += h + 6
+                w, h = self.readable(im, fit_image(im, width * 0.9, None, 380), width)
+                cap, cap_h = self.caption(g.get("stimulus_img"), im, g.get("visual"), width)
+                inner += f'<div class="figc">{self.img(b, im, w, h, g.get("id"))}{cap}</div>'
+                est += h + 6 + cap_h
             body = self.part(b, "選文", inner, None, g.get("id"))
             b.html = f'<div class="blk stim {pos.strip()}" data-b="{b.idx}">{body}</div>'
             b.est_h = est + (6 if i == 0 else 0) + (6 if i == len(chunks) - 1 else 0)
             out.append(b)
+        if bank:
+            out.append(self.bank_block(bank, g.get("id")))
         return out
 
+    def caption(self, fig, info: dict, visual, width: float) -> tuple[str, float]:
+        """圖下方的圖說（figure.caption；visual 是照片時用它的 caption）。圖說已經畫在 SVG 裡就不再印一次。"""
+        text = str((fig.get("caption") if isinstance(fig, dict) else "") or (visual.get("caption") if isinstance(visual, dict) else "") or "").strip()
+        squash = lambda t: re.sub(r"\s", "", t)  # noqa: E731
+        if not text or (info["suffix"] == ".svg" and squash(text) in squash(_html.unescape(re.sub(r"<[^>]+>", "", info["data"].decode("utf-8"))))):
+            return "", 0.0
+        return f'<div class="cap">{self.t.rich(text)}</div>', self.est_text(text, width, self.p["size"] - 1, 1.35) + 2
+
+    def fail(self, msg: str) -> None:
+        self.images.fail(msg)
+
+    def readable(self, info: dict, size: tuple[float, float], room_w: float, room_h: float = 420.0) -> tuple[float, float]:
+        """國小卷：圖縮到預設寬度後字會太小時，放寬到看得清楚（最多到原寸、最多占滿一欄）。其他學習階段照原來的大小。"""
+        pt = svg_text_pt(info) if self.p["stage"] == "國小" and not self.p.get("snug") else None
+        natural = info["px"][0] * PX_TO_PT
+        if not pt or pt * size[0] / natural >= KID_FIGURE_PT:
+            return size
+        w = min(natural * min(1.0, KID_FIGURE_PT / pt * 1.01), room_w, room_h * info["px"][0] / max(info["px"][1], 1))
+        return (round(w, 2), round(w * info["px"][1] / info["px"][0], 2)) if w > size[0] else size
+
+    def match_rows(self, left: list, cells: list[str], heights: list[float]) -> tuple[str, float]:
+        """配合題：左欄是題目（前面留括號寫代號），右欄是選項。"""
+        w = self.p["content_w"] / 2 - self.p["size"] * 5.6
+        rows, h = [], 0.0
+        for k in range(max(len(left), len(cells))):
+            a = f'{BLANK_PAREN}({k + 1})&nbsp;{self.t.rich(left[k])}' if k < len(left) else ""
+            rows.append(f'<tr><td class="ml">{a}</td><td class="mo">{cells[k] if k < len(cells) else ""}</td></tr>')
+            h += max(self.est_text(left[k], w) if k < len(left) else 0.0, heights[k] if k < len(heights) else 0.0) + 3
+        return f'<table class="mt">{"".join(rows)}</table>', h
+
     # 一道題
-    def option_cols(self, labels: list[str], opts: list, images: list, q: dict | None = None) -> int:
+    def option_size(self, im: dict, cols: int, n: int, room: float | None = None) -> tuple[float, float]:
+        """一張圖形選項印多大。國小卷會放寬到看得清楚，但所有列加起來不超過 room（這一頁還剩的高度）。"""
+        w = self.p["content_w"] / cols - 30
+        if self.p["stage"] != "國小":
+            return fit_image(im, w, None, 150)
+        each = max((room or 0.75 * self.p["body_h"]) / math.ceil(n / cols) - 6, 40.0)
+        return self.readable(im, fit_image(im, w, None, min(150.0, each)), w, each)
+
+    def option_cols(self, labels: list[str], opts: list, images: list, q: dict | None = None, room: float | None = None) -> int:
         n = len(opts)
         cw = self.p["content_w"]
         lay = str((q or {}).get("option_layout") or "").strip().lower()
@@ -16261,6 +20759,9 @@ class Builder:
                     (text_em(lab + " ") + text_em(strip_math(o))) * self.p["size"] * 1.06 <= cw / 2 - 6
                     for lab, o in zip(labels, opts)) else 1
         if images and all(images):
+            if self.p["stage"] == "國小" and n > 1:  # 字夠大就兩兩並排；不夠大時，看兩欄還是一欄印出來的字比較大
+                text = {c: min((svg_text_pt(im) or 99.0) * self.option_size(im, c, n, room)[0] / (im["px"][0] * PX_TO_PT) for im in images) for c in (2, 1)}
+                return 1 if text[2] < KID_FIGURE_PT and text[1] > text[2] else 2
             widths = [fit_image(im, cw / 2 - 10, None, 150)[0] + 26 for im in images]
         else:
             widths = [(text_em(lab + " ") + text_em(strip_math(o))) * self.p["size"] * 1.06 for lab, o in zip(labels, opts)]
@@ -16281,6 +20782,14 @@ class Builder:
         if self.p["kind"] == "gsat" and self.p["math"]:
             return [f"({i + 1})" for i in range(n)]
         return [f"({chr(65 + i)})" for i in range(n)]
+
+    def answer_text(self, kind: str, ans) -> str:
+        """答案卷、審查版印的答案。題本選項印 (1)～(5) 的卷（學測數學），答案 C 也印成 (3)；資料裡一律寫字母。"""
+        if kind in ("choice", "multi") and self.labels(1) == ["(1)"]:
+            raw = re.sub(r"[\s,，、()（）]", "", "".join(map(str, ans)) if isinstance(ans, list) else str(ans))
+            if re.fullmatch(r"[A-Ja-j]+|[1-9]+", raw):
+                return "".join(f"({c if c.isdigit() else ord(c.upper()) - 64})" for c in raw)
+        return shown_answer(kind, ans, self.p["kind"] == "gsat")
 
     def slots_html(self, q: dict) -> str:
         fmt = q.get("fill_format") or {}
@@ -16306,7 +20815,7 @@ class Builder:
         if akind == "none":
             return None
         if not akind:
-            if kind in ("choice", "multi", "fill"):
+            if kind in ("choice", "multi", "fill", "truefalse", "match"):
                 return None
             if kind == "writing":
                 akind = "lines" if p["english"] else "grid"
@@ -16358,15 +20867,20 @@ class Builder:
             stem += '<div class="aline"></div>'
         # 圖
         fig = q.get("figure")
-        fig_base = Path(fig["_base"]) if isinstance(fig, dict) and fig.get("_base") else None
-        fig_info = self.images.get(fig, f"第 {num} 題", fig_base) if fig else None
+        fig_info = self.images.get(fig, f"第 {num} 題") if fig else None
         fig_html, fig_w, fig_h = "", 0.0, 0.0
         position = (fig or {}).get("position", "below") if isinstance(fig, dict) else "below"
         if fig_info:
-            want = (fig or {}).get("width_pt") if isinstance(fig, dict) else None
+            raw = (fig or {}).get("width_pt") if isinstance(fig, dict) else None
+            want = number(raw)
+            if raw is not None and want is None:
+                self.fail(f"第 {num} 題的 figure.width_pt 要寫數字（pt），現在是 {raw!r}；先用預設寬度排")
             max_w = cw * (0.42 if position == "right" else 0.62)
             fig_w, fig_h = fit_image(fig_info, max_w, want, 300)
-            fig_html = self.img(b, fig_info, fig_w, fig_h, num)
+            if want is None and position != "right":
+                fig_w, fig_h = self.readable(fig_info, (fig_w, fig_h), cw)
+            cap, cap_h = self.caption(fig, fig_info, q.get("visual"), fig_w)
+            fig_html = self.img(b, fig_info, fig_w, fig_h, num) + cap
         sub = ""
         sub_src = []
         for part in q.get("parts") or []:
@@ -16380,7 +20894,7 @@ class Builder:
             text_w = cw - fig_w - 10
             inner = (f'<table class="fr"><tr><td class="frt">{stem}{sub}</td>'
                      f'<td class="frf" style="width:{_fmt(fig_w + 10)}pt">{fig_html}</td></tr></table>')
-            stem_h = max(self.est_text(stem_src, text_w) + sum(self.est_text(s, text_w) for s in sub_src), fig_h)
+            stem_h = max(self.est_text(stem_src, text_w) + sum(self.est_text(s, text_w) for s in sub_src), fig_h + cap_h)
             b.est_figs.append((cw - fig_w + p["num_w"], 0, cw + p["num_w"], fig_h))
         else:
             inner = stem + (f'<div class="figc">{fig_html}</div>' if fig_html else "") + sub
@@ -16388,7 +20902,7 @@ class Builder:
             if fig_html:
                 fx = p["num_w"] + (cw - fig_w) / 2
                 b.est_figs.append((fx, stem_h + 4, fx + fig_w, stem_h + 4 + fig_h))
-                stem_h += fig_h + 8
+                stem_h += fig_h + cap_h + 8
         if aline:
             stem_h += p["L"]
         pieces = [self.part(b, "題幹", inner, num, group)]
@@ -16396,27 +20910,10 @@ class Builder:
         est_y += stem_h
         # 選項
         opts = q.get("options") or []
-        if opts:
-            labels = self.labels(len(opts))
-            imgs = []
-            if q.get("options_are_images"):
-                imgs = [self.images.get(o, f"第 {num} 題選項") if isinstance(o, (str, dict)) and re.search(r"\.(png|jpe?g|gif|svg|webp)$", str(o.get("path") if isinstance(o, dict) else o), re.I) else None for o in opts]
-            cols = self.option_cols(labels, opts, imgs, q)
-            width = 100 / cols
-            cells, row_h = [], []
-            for i, (lab, o) in enumerate(zip(labels, opts)):
-                im = imgs[i] if imgs and i < len(imgs) else None
-                if im:
-                    w, h = fit_image(im, cw / cols - 30, None, 150)
-                    cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)} {self.img(b, im, w, h, num, "ofig")}</td>')
-                    row_h.append(h + 4)
-                else:
-                    cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)}&nbsp;{t.rich(o)}</td>')
-                    row_h.append(self.est_text(o, cw / cols - p["size"] * 2.2))
-            rows = ["<tr>" + "".join(cells[i:i + cols]) + "</tr>" for i in range(0, len(cells), cols)]
-            opt_html = f'<table class="opt c{cols}">{"".join(rows)}</table>'
+        left = q["left"] if kind == "match" and isinstance(q.get("left"), list) else []
+        if opts or left:
+            opt_html, oh = self.option_table(b, q, opts, left, est_y)
             pieces.append(self.part(b, "選項", opt_html, num, group))
-            oh = sum(max(row_h[i:i + cols]) + 2 for i in range(0, len(row_h), cols)) + 3
             b.est_parts.append((p["num_w"], est_y, p["body_w"], est_y + oh))
             est_y += oh
         area = self.area(q, kind)
@@ -16426,8 +20923,11 @@ class Builder:
             est_y += area[1] + 4
         if self.mode == "review":
             meta_html, mh = self.review_meta(q, kind)
-            pieces.append(meta_html)
-            est_y += mh
+            if est_y + mh > 0.85 * p["body_h"]:  # 題目加灰框快要比一頁高：灰框另外成塊，接在題目後面
+                self.overflow = self.meta_blocks(meta_html, num, group)
+            else:
+                pieces.append(meta_html)
+                est_y += mh
         no_style = ""
         if cn_wr:
             head = f"{CN_NUM[num - 1]}、" if isinstance(num, int) and 1 <= num <= len(CN_NUM) else f"{esc(num)}、"
@@ -16435,8 +20935,11 @@ class Builder:
             b.est_h = est_y
             return b
         shown_num = q.get("number_display") if self.mode == "questions" and q.get("number_display") else num
-        if p["paren"] and kind in ("choice", "multi"):
-            no = f'<span class="paren">（　　）</span>{esc(shown_num)}.'
+        if p["paren"] and kind in ("choice", "multi", "truefalse"):
+            no = f'{BLANK_PAREN}{esc(shown_num)}.'
+        elif kind == "truefalse":  # 是非題在哪一種版型都要有地方寫 ○×
+            no = f'{BLANK_PAREN}{esc(shown_num)}.'
+            no_style = f' style="width:{_fmt(p["size"] * 5.7)}pt"'
         else:
             no = f"{esc(shown_num)}."
             if shown_num != num:  # 「47-48.」比一般題號寬，題號欄跟著加寬
@@ -16448,6 +20951,52 @@ class Builder:
                   f'<td class="qb">{"".join(pieces)}</td></tr></table></div>')
         b.est_h = est_y
         return b
+
+    def option_table(self, b: Block, q: dict, opts: list, left: list, used: float = 0.0) -> tuple[str, float]:
+        """選項（配合題連同左欄）的表格與估計高度，題本、審查版、答案卷共用；used 是同一塊前面的題幹已經占掉的高度。"""
+        room = 0.75 * self.p["body_h"] - used  # 留一點給卷頭與大題標題，不要為了一題空掉一頁
+        p, t, num, cw = self.p, self.t, q.get("num"), self.p["content_w"]
+        labels = self.labels(len(opts))
+        imgs = []
+        if q.get("options_are_images"):
+            imgs = [self.images.get(o, f"第 {num} 題選項") if is_image_option(o) else None for o in opts]
+        cols = 2 if left else self.option_cols(labels, opts, imgs, q, room)
+        width = 100 / cols
+        cells, row_h = [], []
+        for i, (lab, o) in enumerate(zip(labels, opts)):
+            im = imgs[i] if imgs and i < len(imgs) else None
+            if im:
+                w, h = self.option_size(im, cols, len(opts), room)
+                cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)} {self.img(b, im, w, h, num, "ofig")}</td>')
+                row_h.append(h + 4)
+            elif q.get("options_are_images") and (isinstance(o, dict) or OPTION_IMAGE.search(str(o or ""))):
+                path = o.get("path") if isinstance(o, dict) else o
+                self.fail(f"第 {num} 題選項 {lab} 的圖沒有排進去：{path}")
+                cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)}&nbsp;（缺圖）</td>')
+                row_h.append(p["L"])
+            else:
+                cells.append(f'<td class="oc" style="width:{_fmt(width)}%">{esc(lab)}&nbsp;{t.rich(o)}</td>')
+                row_h.append(self.est_text(o, cw / cols - p["size"] * 2.2))
+        if left:
+            opt_html, oh = self.match_rows(left, [re.sub(r"^<td[^>]*>|</td>$", "", c) for c in cells], row_h)
+        else:
+            rows = ["<tr>" + "".join(cells[i:i + cols]) + "</tr>" for i in range(0, len(cells), cols)]
+            opt_html = f'<table class="opt c{cols}">{"".join(rows)}</table>'
+            oh = sum(max(row_h[i:i + cols]) + 2 for i in range(0, len(row_h), cols)) + 3
+        return opt_html, oh
+
+    def meta_blocks(self, meta_html: str, num, group) -> list[tuple[str, float]]:
+        """審查版的灰框太長時分成幾份（HTML, 高度），每份不到大半頁。"""
+        width = self.p["content_w"] - 10
+        height = lambda h: self.est_text(re.sub(r"<[^>]+>", "", h), width, 9.0, 1.45) + 2  # noqa: E731
+        out: list[tuple[str, float]] = []
+        for line in re.sub(r'^<div class="meta">|</div>$', "", meta_html).split("<br>"):
+            h = height(line)
+            if out and out[-1][1] + h < 0.6 * self.p["body_h"]:
+                out[-1] = (out[-1][0] + "<br>" + line, out[-1][1] + h)
+            else:
+                out.append((line, h))
+        return [(f'<div class="meta">{h}</div>', y + 10) for h, y in out]
 
     def cn_writing_stem(self, src) -> str:
         """國寫題文：材料段（楷書、整段內縮兩字）和「請……」「問題……」這類要求段（明體、齊左）分開排。"""
@@ -16481,7 +21030,8 @@ class Builder:
                 if isinstance(v, (list, tuple)):
                     v = "\n".join(str(x) for x in v) if rich else "、".join(str(x) for x in v)
                 rows.append(f"<b>{esc(k)}</b>：{self.t.rich(v) if rich else esc(v)}")
-        add("答案", q.get("answer"))
+        numbered = self.labels(1) == ["(1)"]
+        add("答案", self.answer_text(kind, q["answer"]) if numbered and kind in ("choice", "multi") and q.get("answer") not in (None, "", []) else q.get("answer"))
         add("難度", q.get("difficulty"))
         tp = q.get("target_pass_rate")
         if isinstance(tp, (list, tuple)) and len(tp) == 2:
@@ -16494,7 +21044,12 @@ class Builder:
         add("題型卡", q.get("card"))
         add("出處", q.get("source"))
         add("情境／歷程", "／".join(x for x in (q.get("context"), q.get("process")) if x))
-        add("誘答說明", q.get("distractor_notes"), True)
+        fig = q.get("figure")
+        add("圖片出處", "，".join(str(fig[k]) for k in ("credit", "license") if fig.get(k)) if isinstance(fig, dict) else "")
+        notes = q.get("distractor_notes")
+        if numbered and isinstance(notes, list):  # 每句開頭的 (A) 跟著題本改成 (1)
+            notes = [re.sub(r"^\s*[（(]([A-J])[）)]", lambda m: f"({ord(m.group(1)) - 64})", str(x)) for x in notes]
+        add("誘答說明", notes, True)
         sol = q.get("solution")
         if sol:
             add("詳解", sol if isinstance(sol, str) else "\n".join(sol), True)
@@ -16511,59 +21066,144 @@ class Builder:
     # 答案卷
     def answer_units(self) -> None:
         p = self.p
-        keys = [(q.get("num"), q.get("answer")) for s in self.paper.get("sections") or [] for q in s.get("questions") or []
-                if qtype(s, q) in ("choice", "multi", "fill") and q.get("answer") not in (None, "")]
+        keys = [(si, q.get("num"), self.answer_text(qtype(s, q), q["answer"])) for si, s in enumerate(self.paper.get("sections") or [])
+                for q in s.get("questions") or []
+                if qtype(s, q) in ("choice", "multi", "fill", "truefalse", "match") and q.get("answer") not in (None, "", [])]
         if keys:
             per = 10
             rows = []
-            for i in range(0, len(keys), per):
-                chunk = keys[i:i + per]
-                rows.append("<tr><th>題號</th>" + "".join(f"<td>{esc(n)}</td>" for n, _ in chunk) + "</tr>")
-                rows.append("<tr><th>答案</th>" + "".join(f'<td class="ans">{esc(a if not isinstance(a, list) else "".join(map(str, a)))}</td>' for _, a in chunk) + "</tr>")
+            show = lambda a: self.t.rich(a) if re.search(r"[\\{$^_]", a) else esc(a)  # noqa: E731
+            nums = [n for _, n, _ in keys]
+            # 每個大題的題號都從 1 開始時分開列，標出是哪一大題，才不會有兩個第 1 題
+            parts = [[k for k in keys if k[0] == si] for si in sorted({k[0] for k in keys})] if len(set(map(str, nums))) < len(nums) else [keys]
+            for part in parts:
+                if len(parts) > 1:
+                    rows.append(f'<tr><td class="ks" colspan="{per + 1}">{esc(self.section_title(part[0][0]))}</td></tr>')
+                for i in range(0, len(part), per):
+                    chunk = part[i:i + per]
+                    rows.append("<tr><th>題號</th>" + "".join(f"<td>{esc(n)}</td>" for _, n, _ in chunk) + "</tr>")
+                    rows.append("<tr><th>答案</th>" + "".join(f'<td class="ans">{show(a)}</td>' for *_, a in chunk) + "</tr>")
             b = self.add(Block("key", ""))
             b.html = f'<div class="blk" data-b="{b.idx}"><div class="heading">答案一覽</div><table class="key">{"".join(rows)}</table></div>'
             b.est_h = p["head"] * 1.5 + len(rows) * (p["size"] * 1.5 + 4) + 4
             self.units.append(Unit([b]))
+        every = [str(q.get("num")) for s in self.paper.get("sections") or [] for q in s.get("questions") or []]
         for si, s in enumerate(self.paper.get("sections") or []):
             self.cur_sec = si
+            lead: list[Block] = []
+            if len(set(every)) < len(every) and s.get("questions") and self.section_title(si):  # 題號每大題重新編：標出現在是哪一大題
+                b = self.add(Block("heading", "", gap=4.0, keep_next=True))
+                b.html = f'<div class="blk heading" data-b="{b.idx}">{esc(self.section_title(si))}</div>'
+                b.est_h = p["head"] * 1.5
+                lead = [b]
             for q in s.get("questions") or []:
-                kind = qtype(s, q)
-                b = self.add(Block("solution", ""))
-                num = q.get("num")
-                lines, src = [], []
-                ans = q.get("answer")
-                if ans not in (None, ""):
-                    shown = ans if not isinstance(ans, list) else "".join(map(str, ans))
-                    lines.append(f'<span class="ans">答案：{esc(shown) if re.fullmatch(r"[A-J0-9()（）, ]+", str(shown)) else self.t.rich(shown)}</span>')
-                    src.append(f"答案：{ans}")
-                sol = q.get("solution")
-                if sol:
-                    sol = sol if isinstance(sol, str) else "\n".join(sol)
-                    lines.append(f"詳解：{self.t.rich(sol)}")
-                    src.append(f"詳解：{sol}")
-                for part in q.get("parts") or []:
-                    tx = f"{part.get('label', '')} {part.get('answer', '')}　{part.get('solution', '')}"
-                    lines.append(self.t.rich(tx))
-                    src.append(tx)
-                if q.get("rubric"):
-                    lines.append("評分規準：<br>" + "<br>".join(self.t.rich(r) for r in q["rubric"]))
-                    src += ["評分規準"] + list(q["rubric"])
-                if kind == "writing":
-                    for k, v in (q.get("rubric_levels") or {}).items() if isinstance(q.get("rubric_levels"), dict) else []:
-                        lines.append(f"{esc(k)} 級分：{self.t.rich(v)}")
-                        src.append(f"{k} {v}")
-                for lv, smp in (q.get("samples") or {}).items():
-                    lines.append(f'<div class="sample"><b>{esc(lv)} 分樣卷</b><br>{self.t.rich(smp)}</div>')
-                    src.append(f"{lv} 分樣卷\n{smp}")
-                if not lines:
-                    lines.append("（未提供答案）")
-                body = "<br>".join(lines)
-                inner = self.part(b, "題幹", body, num, q.get("group"))
-                b.html = (f'<div class="blk sol" data-b="{b.idx}"><table class="q"><tr><td class="no">{esc(num)}.</td>'
-                          f'<td class="qb">{inner}</td></tr></table></div>')
-                b.est_h = sum(self.est_text(x, p["content_w"]) for x in src) + 4
-                b.est_parts.append((0, 0, p["body_w"], b.est_h))
-                self.units.append(Unit([b]))
+                blocks = self.guard(q, lambda: self.solution_blocks(s, q))  # noqa: B023 - 當場就呼叫
+                self.units.append(Unit(lead + blocks, keep=sum(x.kind == "solution" for x in blocks) <= 1))
+                lead = []
+        self.credits_unit()
+
+    def solution_blocks(self, s: dict, q: dict) -> list[Block]:
+        """一題的答案、詳解、規準與樣卷。一塊不能拆成兩頁：寫作的每份樣卷各成一塊；其他題整份答案快要比一頁高時，逐行、逐份拆開。"""
+        p, kind, num = self.p, qtype(s, q), q.get("num")
+        rows: list[tuple[str, str]] = []   # （HTML, 估高用的文字）
+        ans = q.get("answer")
+        if ans not in (None, ""):
+            shown = self.answer_text(kind, ans)
+            if kind == "match" and isinstance(ans, list) and isinstance(q.get("left"), list):
+                shown = "　".join(f"({k}) {a}" for k, a in enumerate(ans, 1))
+            rows.append((f'<span class="ans">答案：{esc(shown) if re.fullmatch(r"[A-J0-9()（）, ]+", str(shown)) else self.t.rich(shown)}</span>', f"答案：{ans}"))
+        sol = q.get("solution")
+        if sol:
+            sol = sol if isinstance(sol, str) else "\n".join(sol)
+            rows.append((f"詳解：{self.t.rich(sol)}", f"詳解：{sol}"))
+        for part in q.get("parts") or []:
+            tx = f"{part.get('label', '')} {part.get('answer', '')}　{part.get('solution', '')}"
+            rows.append((self.t.rich(tx), tx))
+        if q.get("rubric"):
+            rows.append(("評分規準：<br>" + "<br>".join(self.t.rich(r) for r in q["rubric"]), "\n".join(["評分規準", *map(str, q["rubric"])])))
+        if kind == "writing" and isinstance(q.get("rubric_levels"), dict):
+            rows += [(f"{esc(k)} 級分：{self.t.rich(v)}", f"{k} {v}") for k, v in q["rubric_levels"].items()]
+
+        def height(xs) -> float:
+            return sum(self.est_text(x, p["content_w"]) for _, x in xs)
+
+        def paragraphs(text: str) -> list[str]:
+            """太長的一段文字照換行分成幾份，每份不到大半頁；方程組這類跨行的寫法不拆。"""
+            out: list[str] = []
+            for para in [text] if "\\begin" in text else [x for x in text.split("\n") if x.strip()]:
+                if out and height([("", out[-1] + "\n" + para)]) < 0.6 * p["body_h"]:
+                    out[-1] += "\n" + para
+                else:
+                    out.append(para)
+            return out
+        full = 0.8 * p["body_h"]
+        samples = []
+        for lv, smp in (q.get("samples") or {}).items():
+            head = f"{lv} 分樣卷"
+            for k, tx in enumerate(paragraphs(str(smp)) if height([("", str(smp))]) > full else [smp]):
+                name = head + ("（續）" if k else "")
+                samples.append((f'<div class="sample"><b>{esc(name)}</b><br>{self.t.rich(tx)}</div>', f"{name}\n{tx}"))
+        if not rows and not samples:
+            rows.append(("（未提供答案）", ""))
+        if kind == "writing" and samples:
+            chunks = ([rows] if rows else []) + [[x] for x in samples]
+        elif height(rows + samples) > full:
+            chunks = []
+            for h, x in rows:
+                many = paragraphs(x) if x.startswith("詳解：") and height([(h, x)]) > 0.6 * p["body_h"] else []
+                chunks += [[(self.t.rich(tx), tx)] for tx in many] if len(many) > 1 else [[(h, x)]]
+            chunks += [[x] for x in samples]
+        else:
+            chunks = [rows + samples]
+        blocks = []
+        for k, chunk in enumerate(chunks):
+            b = self.add(Block("solution", "", gap=3.0 if k < len(chunks) - 1 else None))
+            inner = self.part(b, "題幹", "<br>".join(h for h, _ in chunk), num, q.get("group"))
+            b.html = (f'<div class="blk sol" data-b="{b.idx}"><table class="q"><tr><td class="no">{f"{esc(num)}." if k == 0 else ""}</td>'
+                      f'<td class="qb">{inner}</td></tr></table></div>')
+            b.est_h = height(chunk) + 4
+            b.est_parts.append((0, 0, p["body_w"], b.est_h))
+            blocks.append(b)
+        opts = q.get("options") if isinstance(q.get("options"), list) else []
+        if q.get("options_are_images") and any(is_image_option(o) for o in opts):  # 選項是圖：答案卷也印圖，不然只看得到一個代號
+            b = self.add(Block("pictures", ""))
+            html_, h = self.option_table(b, q, opts, [])
+            b.html = (f'<div class="blk sol" data-b="{b.idx}"><table class="q"><tr><td class="no"></td>'
+                      f'<td class="qb">{self.part(b, "選項", html_, num, q.get("group"))}</td></tr></table></div>')
+            b.est_h = h + 4
+            b.est_parts.append((p["num_w"], 0, p["body_w"], b.est_h))
+            blocks[0].gap = 3.0
+            blocks.insert(1, b)
+        return blocks
+
+    def guard(self, q: dict, make) -> list[Block]:
+        """排一題；欄位寫錯排不出來時講清楚是第幾題，其他題照樣排完，不讓整份卷只剩一串程式錯誤。"""
+        n = len(self.blocks)
+        try:
+            return make()
+        except Exception as exc:  # noqa: BLE001
+            msg = f"第 {q.get('num')} 題排不出來"
+            self.fail(f"{msg}：{type(exc).__name__}: {exc}（檢查這一題的欄位格式）")
+            del self.blocks[n:]
+            b = self.add(Block("item", ""))
+            b.html = f'<div class="blk item" data-b="{b.idx}">{self.part(b, "題幹", esc(msg), q.get("num"), q.get("group"))}</div>'
+            b.est_h = self.p["L"]
+            b.est_parts.append((0, 0, self.p["body_w"], b.est_h))
+            return [b]
+
+    def credits_unit(self) -> None:
+        """外來圖片的出處（figure.credit、license）印在答案卷最後；題本不印照片出處（見 originality-and-sourcing.md〈出處標示〉）。"""
+        rows = []
+        for where, fig in [(f"第 {q.get('num')} 題", q.get("figure")) for s in self.paper.get("sections") or [] for q in s.get("questions") or []] + [
+                (f"題組 {g.get('id')}", g.get("stimulus_img")) for g in self.paper.get("groups") or [] if isinstance(g, dict)]:
+            text = "，".join(str(fig[k]).strip() for k in ("credit", "license") if fig.get(k)) if isinstance(fig, dict) else ""
+            if text:
+                rows.append(f"{where}：{text}")
+        if rows:
+            b = self.add(Block("credits", ""))
+            b.html = f'<div class="blk credits" data-b="{b.idx}"><b>圖片出處</b><br>{"<br>".join(map(esc, rows))}</div>'
+            b.est_h = sum(self.est_text(r, self.p["body_w"], self.p["size"] - 2, 1.4) for r in ["圖片出處", *rows]) + 2
+            self.units.append(Unit([b]))
 
     def formula_block(self) -> Block:
         b = self.add(Block("formula", ""))
@@ -16572,6 +21212,19 @@ class Builder:
         b.html = f'<div class="blk formula" data-b="{b.idx}"><div class="heading">參考公式</div><div class="fbox">{body}</div></div>'
         b.est_h = self.p["head"] * 1.6 + len(rows) * self.p["size"] * 2.1 + 20
         return b
+
+    def item(self, sec: dict, q: dict, group: str | None) -> list[Block]:
+        def make() -> list[Block]:
+            self.overflow = []
+            blocks = [self.item_block(sec, q, group)]
+            for html_, h in self.overflow:
+                b = self.add(Block("meta", ""))
+                b.html = f'<div class="blk item" data-b="{b.idx}" style="padding-left:{_fmt(self.p["num_w"])}pt">{html_}</div>'
+                b.est_h = h
+                blocks[-1].gap = 3.0
+                blocks.append(b)
+            return blocks
+        return self.guard(q, make)
 
     def build(self) -> list[Unit]:
         p = self.p
@@ -16593,11 +21246,14 @@ class Builder:
             while i < len(qs):
                 q = qs[i]
                 gid = q.get("group")
+                if gid and gid not in self.groups:
+                    self.fail(f"第 {q.get('num')} 題指到題組 {gid}，但 groups 裡沒有這一組：材料沒有印出來")
                 if gid and gid in self.groups and gid not in shown:
                     shown.add(gid)
-                    members = [x for x in qs[i:] if x.get("group") == gid]
-                    blocks = pending + self.stimulus_units(self.groups[gid]) + [self.item_block(sec, x, gid) for x in members
-                                                                                if not self.hidden(x, qs)]
+                    # 只收連著的小題：中間夾了別的題時，那一題照原來的位置印，不可以跳過
+                    members = list(itertools.takewhile(lambda x: x.get("group") == gid, qs[i:]))
+                    blocks = pending + self.stimulus_units(self.groups[gid]) + [b for x in members if not self.hidden(x, qs)
+                                                                                for b in self.item(sec, x, gid)]
                     pending = []
                     brk = bool(self.mode == "questions" and (self.groups[gid].get("page_break_before") or members[0].get("page_break_before")))
                     self.units.append(Unit(blocks, keep=True, facing=True, break_before=brk))
@@ -16607,13 +21263,13 @@ class Builder:
                 if self.hidden(q, qs):
                     i += 1
                     continue
-                blk = self.item_block(sec, q, gid if gid in self.groups else None)
+                blk = self.item(sec, q, gid if gid in self.groups else None)
                 essay_page = cap_math_essay and kind == "essay"
                 # 國寫每一大題從新的一頁開始（封面、第一大題、第二大題）；page_break_before 是手動換頁
                 wr_page = p["cn_writing"] and kind == "writing" and writings > 0 and self.mode == "questions"
                 writings += kind == "writing"
                 manual = bool(q.get("page_break_before")) and self.mode == "questions"
-                self.units.append(Unit(pending + [blk], keep=True, break_before=essay_page or wr_page or manual,
+                self.units.append(Unit(pending + blk, keep=True, break_before=essay_page or wr_page or manual,
                                        fill_page=essay_page))
                 pending = []
                 i += 1
@@ -16734,9 +21390,9 @@ table.grid{{margin-top:4pt}} table.grid td{{border:0.4pt solid #999;padding:0}}
 .hd-meta{{text-align:center;font-size:{_fmt(size - 1)}pt}} .hdr.plain .hd-meta{{text-align:left}}
 .hd-fields{{margin-top:4pt}}
 .hd-score{{width:76pt;text-align:right}} .hd-qr{{width:62pt;text-align:right}}
-.score-box{{width:68pt;height:56pt;border:1pt solid #000;margin-left:auto}} .score-box .sl{{font-size:9pt;padding:1pt 3pt;border-bottom:0.5pt solid #000;width:30pt}}
+.score-box{{width:68pt;height:56pt;border:1pt solid #000;margin-left:auto}} .score-box .sl{{font-size:{'12pt;width:36pt' if p['stage'] == '國小' else '9pt;width:30pt'};padding:1pt 3pt;border-bottom:0.5pt solid #000}}
 .formula .fbox{{border:0.75pt solid #000;padding:6pt 10pt;margin-top:4pt}} .fm{{line-height:2}}
-.slot{{font-size:8pt;border:0.6pt solid #000;padding:0 2pt;margin:0 1pt}} .sp.zh{{font-family:{fam['kai']};text-indent:2em}} .wno{{font-family:{fam['ming']};font-size:{_fmt(size * 1.08)}pt;margin-bottom:2pt}} .wmat{{font-family:{fam['kai']};padding-left:2em;margin:2pt 0 6pt 0}} .wmat .wp{{margin-bottom:4pt}} .wask{{font-family:{fam['ming']};margin:2pt 0}} .sub.wr{{padding-left:6em;text-indent:-6em;margin-top:3pt}} .aline{{border-bottom:0.6pt solid #000;height:{_fmt(p['L'])}pt;width:62%;margin-top:2pt}} .nw{{white-space:nowrap}}
+.slot{{font-size:8pt;border:0.6pt solid #000;padding:0 2pt;margin:0 1pt}} .sp.zh{{font-family:{fam['kai']};text-indent:2em}} .wno{{font-family:{fam['ming']};font-size:{_fmt(size * 1.08)}pt;margin-bottom:2pt}} .wmat{{font-family:{fam['kai']};padding-left:2em;margin:2pt 0 6pt 0}} .wmat .wp{{margin-bottom:4pt}} .wask{{font-family:{fam['ming']};margin:2pt 0}} .sub.wr{{padding-left:6em;text-indent:-6em;margin-top:3pt}} .aline{{border-bottom:0.6pt solid #000;height:{_fmt(p['L'])}pt;width:62%;margin-top:2pt}} .nw{{white-space:nowrap}} .cap{{text-align:center;text-indent:0;line-height:1.35;font-size:{_fmt(max(size - 1, 9))}pt;margin-top:2pt}} .mt{{width:100%;margin-top:2pt}} .mt td{{vertical-align:{va};padding:0 8pt 3pt 0;width:50%}} .mt .ml{{padding-left:5.6em;text-indent:-5.6em}} .mt .mo{{padding-left:2.1em;text-indent:-2.1em}} .key .ks{{text-align:left;font-weight:bold}} .credits{{line-height:1.4;font-size:{_fmt(max(size - 2, 9))}pt}}
 """
     if dialect == "browser":
         css += f"""
@@ -16750,10 +21406,10 @@ table.grid{{margin-top:4pt}} table.grid td{{border:0.4pt solid #999;padding:0}}
 .frac{{display:inline-block;text-align:center;vertical-align:middle;margin:0 0.12em;line-height:1.15;font-size:0.92em;text-indent:0}}
 .frac *,.rad,.rad *,.vec,.vec *{{text-indent:0}}
 .frac>.fn{{display:block;border-bottom:0.06em solid #000;padding:0 0.15em}} .frac>.fd{{display:block;padding:0 0.15em}}
-.rad{{white-space:nowrap}} .rad>.rc{{border-top:0.06em solid #000;padding:0 0.08em}} .rad>.ri{{font-size:0.6em;margin-right:-0.35em}}
-.seg{{text-decoration:overline}}
+.rad{{white-space:nowrap}} .rad>.rc{{border-top:0.06em solid #000;padding:0 0.08em}} .rad>.ri{{font-size:0.6em;margin-right:-0.35em}} .rad.tall{{display:inline-flex;align-items:stretch;vertical-align:middle}} .rad.tall>.rs{{position:relative;width:0.62em;visibility:hidden}} .rad.tall>.rs::before{{content:"";position:absolute;visibility:visible;left:0;right:0;top:0;bottom:0;border-left:0.62em solid #000;clip-path:polygon(0 calc(100% - 0.72em),30% calc(100% - 0.86em),52% calc(100% - 0.3em),90% 0,100% 0,100% 0.06em,95% 0.06em,58% 100%,46% 100%,22% calc(100% - 0.72em),4% calc(100% - 0.64em))}} .rad.tall>.rc{{display:block;padding:0.16em 0.12em 0 0.08em}} .rad.tall>.ri{{align-self:center;margin:0 -0.5em 0 0;line-height:1;position:relative;top:-0.2em}}
+.seg{{text-decoration:overline}} .mat{{display:inline-table;vertical-align:middle;margin:0 0.15em;padding:0 0.3em;border:0 solid #000;border-collapse:separate;border-spacing:0;text-indent:0}} .mr{{display:table-row}} .mc{{display:table-cell;padding:0.05em 0.3em}} .mat.cases{{margin-left:0;padding-left:0.1em}} .lb{{display:inline-block;vertical-align:middle;line-height:1;text-indent:0;font-style:normal;margin-left:0.1em}} .r2{{transform:scaleY(2.4)}} .r3{{transform:scaleY(4.3)}} .r4{{transform:scaleY(6.2)}} .r5{{transform:scaleY(8.2)}} .r6{{transform:scaleY(10.1)}} .mat.paren{{border-width:0 0.9pt;border-radius:0.8em}} .mat.bars{{border-width:0 0.9pt}} .mat.brack{{position:relative}} .mat.brack::before,.mat.brack::after{{content:"";position:absolute;top:0;bottom:0;width:0.32em;border:0.9pt solid #000}} .mat.brack::before{{left:0;border-right:0}} .mat.brack::after{{right:0;border-left:0}} .mexp{{display:inline-flex;align-items:flex-start;vertical-align:middle;white-space:nowrap}} .mexp>sup{{line-height:1;vertical-align:baseline}} .mexp>sub{{align-self:flex-end;line-height:1;vertical-align:baseline}} .arc{{position:relative;display:inline-block;padding-top:0.25em}} .arc::before{{content:"⌢";position:absolute;left:0;right:0;top:-0.4em;text-align:center;font-size:0.8em;font-style:normal}}
 .vec{{position:relative;display:inline-block;padding-top:0.25em}} .vec::before{{content:"→";position:absolute;left:0;right:0;top:-0.32em;text-align:center;font-size:0.7em;font-style:normal}}
-.abs{{padding:0 0.06em}}
+.abs{{padding:0 0.06em}} .gapno{{display:inline-block;min-width:3.2em;text-align:center;text-indent:0;line-height:1.2;border-bottom:0.6pt solid #000;margin:0 0.15em}}
 sup,sub{{font-size:0.7em;line-height:0}}
 .slots{{white-space:nowrap}}
 @media screen{{html{{background:#e8e8e8}} .sheet{{margin:12px auto;box-shadow:0 1px 4px rgba(0,0,0,.25)}} .measure{{background:#fff;margin:12px}}}}
@@ -16781,7 +21437,8 @@ VERIFY_JS = """() => {
   for (const s of document.querySelectorAll('.sheet')) {
     const r = s.getBoundingClientRect();
     const rel = q => [(q.left - r.left) * px, (q.top - r.top) * px, (q.right - r.left) * px, (q.bottom - r.top) * px];
-    const pg = {n: +s.dataset.n, parts: [], figs: [], over: [], fx_over: 0, overlap: []};
+    const pg = {n: +s.dataset.n, parts: [], figs: [], over: [], fx_over: 0, overlap: [], broken: []};
+    for (const i of s.querySelectorAll('img')) if (!(i.complete && i.naturalWidth > 0)) pg.broken.push(i.dataset.fig || '');
     const body = s.querySelector('.body');
     if (body && (body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1)) pg.over.push('body');
     for (const f of s.querySelectorAll('.fx')) if (f.scrollHeight > f.clientHeight + 2) pg.fx_over += 1;
@@ -16834,6 +21491,38 @@ class Chrome:
         self.page.pdf(path=str(path), prefer_css_page_size=True, print_background=True)
 
 
+class ChromeCLI:
+    """沒有 Playwright 時，用 Chrome 命令列（--dump-dom）量高度、驗證成品；介面和 Chrome 一樣。
+    頁面仍是自己產生的靜態 HTML：CSP 只放行這一段帶隨機碼的量測腳本，題目文字裡的東西照樣不能執行，也不能連網。"""
+
+    def __init__(self, exe: str):
+        self.exe, self.html = exe, ""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return None
+
+    def load(self, html_text: str) -> None:
+        self.html = html_text
+
+    def eval(self, js: str):
+        key = secrets.token_hex(12)
+        run = (f'<script nonce="{key}">addEventListener("load",()=>{{const r=JSON.stringify(({js})());const p=document.createElement("pre");'
+               f'p.id="m{key}";p.textContent=r;document.body.replaceChildren(p)}})</script>')
+        head, _, tail = self.html.replace(CSP, f"{CSP}; script-src 'nonce-{key}'", 1).rpartition("</body>")
+        with TemporaryDirectory(prefix="mock-exam-chrome-") as tmp:
+            page = Path(tmp) / "measure.html"
+            page.write_text(f"{head}{run}</body>{tail}", encoding="utf-8")
+            done = subprocess.run([self.exe, "--headless=new", "--dump-dom", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+                                   f"--user-data-dir={Path(tmp) / 'profile'}", page.as_uri()], capture_output=True, timeout=180, stdin=subprocess.DEVNULL)
+        m = re.search(rf'<pre id="m{key}">(.*?)</pre>', done.stdout.decode("utf-8", "replace"), re.S)
+        if not m:
+            raise RuntimeError((done.stderr.decode("utf-8", "replace").strip() or "Chrome 沒有回傳量測結果")[-200:])
+        return json.loads(_html.unescape(m.group(1)))
+
+
 def doc_html(css: str, title: str, inner: str) -> str:
     return ("<!doctype html>\n" f'<html lang="zh-Hant-TW">\n<head>\n<meta charset="utf-8">\n'
             f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n<title>{esc(title)}</title>\n'
@@ -16850,6 +21539,18 @@ def measure_dom(chrome: Chrome, blocks: list[Block], css: str, prof: dict) -> No
         b.h = float(d.get("h") or b.est_h)
         b.m_parts = [tuple(x) for x in d.get("parts") or []]
         b.m_figs = [tuple(x) for x in d.get("figs") or []]
+
+
+def measured(session, blocks: list[Block], css: str, prof: dict, warnings: list[str]) -> bool:
+    """用瀏覽器實量；命令列量不到時記下原因、回 False（改用估計值）。"""
+    try:
+        measure_dom(session, blocks, css, prof)
+        return True
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        if not isinstance(session, ChromeCLI):
+            raise
+        warnings.append(f"Chrome 命令列量不到高度（{str(exc)[:120]}），改用估計值")
+        return False
 
 
 def mupdf_archive(fonts: dict, images: Images, pymupdf):
@@ -16995,8 +21696,8 @@ def density_warnings(pages: list[dict], prof: dict, label: str, offset: int) -> 
             continue
         void = 1 - pg["fill"]
         limit = prof["last_void_limit"] if last else prof["void_limit"]
-        if (prof["kind"] in ("school", "plain") or prof.get("cn_writing")) and last:
-            continue  # 國寫最後一頁是第二大題，本來就只占半頁左右
+        if (prof["kind"] in ("school", "plain") or prof.get("cn_writing") or prof.get("writing")) and last:
+            continue  # 國寫最後一頁是第二大題、會考寫作只有一題，本來就只占半頁左右
         if void > limit:
             out.append(f"{label}第 {i + 1 + offset} 頁下方留白 {void:.0%}（上限 {limit:.0%}）：下一題放不下，可調整圖片大小或題目順序")
     return out
@@ -17061,7 +21762,7 @@ def subject_title(prof: dict) -> str:
 
 
 def counts(paper: dict) -> dict:
-    c = {"choice": 0, "essay": 0, "writing": 0, "multi": 0, "fill": 0, "groups": bool(paper.get("groups"))}
+    c = {"choice": 0, "essay": 0, "writing": 0, "multi": 0, "fill": 0, "truefalse": 0, "match": 0, "groups": bool(paper.get("groups"))}
     for s in paper.get("sections") or []:
         for q in s.get("questions") or []:
             c[qtype(s, q)] += 1
@@ -17208,7 +21909,8 @@ def page_prims(prof: dict, meta: dict, role: str, inner_n: int, inner_total: int
         if inner_n < inner_total:
             out.append(T((x1 - 160, H - 34, x1, H - 18), "請翻頁繼續作答", "font-size:10pt;text-align:right", ""))
         if inner_n > 1:
-            out.append(T((x0, 18, x1, 34), f"{esc(meta.get('school') or '')} {title}　{esc(meta.get('subject') or '')}".strip(),
+            # 離紙邊 24 pt：低於 20 pt 很多印表機印不到（layout_check 會擋）
+            out.append(T((x0, 24, x1, 38), f"{esc(meta.get('school') or '')} {title}　{esc(meta.get('subject') or '')}".strip(),
                          "font-size:9pt;color:#555", ""))
     else:
         out.append(T((x0, H - 32, x1, H - 18), f"{inner_n} / {inner_total}", "font-size:9.5pt;text-align:center", ""))
@@ -17328,7 +22030,7 @@ def manifest_pages(seq: list[dict], prof: dict, dom: list | None) -> list[dict]:
                 j = fc.get(e["b"], 0)
                 fc[e["b"]] = j + 1
                 fm = b.figs[j] if j < len(b.figs) else {"num": None, "file": ""}
-                figs.append({"num": fm["num"], "bbox": [round(v, 1) for v in e["bbox"]], "file": fm["file"]})
+                figs.append({**fm, "bbox": [round(v, 1) for v in e["bbox"]]})
         else:
             for b, t in s["blocks"]:
                 for meta, r in zip(b.parts, b.m_parts):
@@ -17337,8 +22039,7 @@ def manifest_pages(seq: list[dict], prof: dict, dom: list | None) -> list[dict]:
                                   "group": meta["group"], "part": manifest_part(meta["part"]), "sec": meta.get("section"),
                                   **manifest_label(meta["part"])})
                 for fm, r in zip(b.figs, b.m_figs):
-                    figs.append({"num": fm["num"], "bbox": [round(x0 + r[0], 1), round(y0 + t + r[1], 1), round(x0 + r[2], 1), round(y0 + t + r[3], 1)],
-                                 "file": fm["file"]})
+                    figs.append({**fm, "bbox": [round(x0 + r[0], 1), round(y0 + t + r[1], 1), round(x0 + r[2], 1), round(y0 + t + r[3], 1)]})
         if s["role"] == "working" and s["blocks"]:
             b, t = s["blocks"][-1]
             num = b.parts[0]["num"] if b.parts else None
@@ -17350,15 +22051,19 @@ def manifest_pages(seq: list[dict], prof: dict, dom: list | None) -> list[dict]:
 
 
 def print_chrome_cli(chrome: str, html_path: Path, pdf_path: Path) -> str | None:
+    """先印到暫存資料夾，確定是完整的 PDF 才換過去：資料夾裡有上一次的 PDF 時，不可以把它當成這次印好的。"""
     with TemporaryDirectory(prefix="mock-exam-chrome-") as tmp:
-        cmd = [chrome, "--headless=new", f"--print-to-pdf={pdf_path}", "--no-pdf-header-footer", "--disable-gpu",
-               "--no-first-run", "--no-default-browser-check", f"--user-data-dir={tmp}", html_path.resolve().as_uri()]
+        fresh = Path(tmp) / "out.pdf"
+        cmd = [chrome, "--headless=new", f"--print-to-pdf={fresh}", "--no-pdf-header-footer", "--disable-gpu",
+               "--no-first-run", "--no-default-browser-check", f"--user-data-dir={Path(tmp) / 'profile'}", html_path.resolve().as_uri()]
         try:
-            done = subprocess.run(cmd, capture_output=True, text=True, timeout=180, errors="replace")
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=180, errors="replace", stdin=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError) as exc:
-            return str(exc)
-        if not pdf_path.exists() or pdf_path.stat().st_size < 800 or not pdf_path.read_bytes()[:4] == b"%PDF":
+            return str(exc)[-400:]
+        data = fresh.read_bytes() if fresh.is_file() else b""
+        if len(data) < 800 or not data.startswith(b"%PDF") or b"%%EOF" not in data[-1024:]:
             return (done.stderr or done.stdout or "Chrome 沒有產生 PDF").strip()[-400:]
+        shutil.move(str(fresh), str(pdf_path))
     return None
 
 
@@ -17535,27 +22240,83 @@ def overlay_template(our_pdf: Path, seq: list[dict], prof: dict, form: str, cove
 
 
 # ───────────── 主流程 ─────────────
-def prepare_visuals(paper: dict, out_dir: Path, warn, stage: str | None = None, base: Path | None = None) -> None:
-    """題目有 visual、沒有 figure 時，交給 figure.py 先畫圖（圖放 <輸出資料夾>/figures/）；沒有 figure.py 就提醒。"""
-    todo = [q for s in paper.get("sections") or [] for q in s.get("questions") or [] if q.get("visual") and not q.get("figure")]
+def drop_bases(paper: dict) -> None:
+    """卷子裡自己寫的 _base 一律拿掉：它會讓圖檔路徑改從別的資料夾找，等於繞過「圖只能在卷資料夾裡」的檢查。"""
+    objs = [g for g in paper.get("groups") or [] if isinstance(g, dict)]
+    objs += [q for s in paper.get("sections") or [] for q in s.get("questions") or [] if isinstance(q, dict)]
+    for o in objs:
+        for x in [o.get("figure"), o.get("stimulus_img")] + (o["options"] if isinstance(o.get("options"), list) else []):
+            if isinstance(x, dict):
+                x.pop("_base", None)
+
+
+KID_OPTION_SIZES = ((250, 200), (420, 195))  # 國小圖形選項的畫布（寬, 高）：兩兩並排放得下的，和一個一列放得下的
+
+
+def kid_option_specs(specs: list, stage: str | None, base: Path | None) -> list:
+    """國小卷的統計圖選項：照一般大小畫好再縮小，字會小到看不清楚；沒指定寬高時改用小一點的畫布畫（字的大小不變）。
+    四張都要通過圖面檢查才換，不然照原本的規格畫。"""
+    if stage != "國小" or not all(isinstance(s, dict) and s.get("kind") == "chart" and not s.get("width") and not s.get("height") for s in specs):
+        return specs
+    try:
+        import figure  # type: ignore
+    except ImportError:
+        return specs
+    with TemporaryDirectory(prefix="mock-exam-options-") as tmp:
+        for w, h in KID_OPTION_SIZES:
+            sized = [{**s, "width": w, "height": h} for s in specs]
+            try:
+                reports = [figure.render_checked(s, Path(tmp), f"o{i}", stage=stage, base=base)[1] for i, s in enumerate(sized)]
+            except Exception:  # noqa: BLE001 - 規格有錯的，等一下正式畫的時候會講是第幾題
+                return specs
+            if not any(r["errors"] or r["warnings"] for r in reports):
+                return sized
+    return specs
+
+
+def prepare_visuals(paper: dict, out_dir: Path, warn, stage: str | None = None, base: Path | None = None, fail=None) -> None:
+    """有圖形規格、還沒有圖的地方先畫好（圖放 <輸出資料夾>/figures/）：題目的 visual、四個圖形選項 visual_options、題組的 visual。
+    畫不出來時用 fail 回報（算 ERROR，學生會少一張圖）；沒有給 fail 就用 warn。"""
+    fail = fail or warn
+    todo: list[tuple] = []
+    for s in paper.get("sections") or []:
+        for q in s.get("questions") or []:
+            label = f"第 {q.get('num')} 題"
+            name = f"q{q.get('num')}" + ("" if s.get("type") in (None, "choice", "multi") else f"-{safe_filename(str(s.get('key') or s.get('type')))}")
+            if q.get("visual") and not q.get("figure"):
+                todo.append((q, "figure", q["visual"], name, label))
+            specs = q.get("visual_options")
+            # options_are_images 只是「選項是圖」的標記：選項本身已經是圖檔才不用畫；選項還是「甲乙丙丁」或空的，圖就還沒有
+            drawn = q.get("options_are_images") and q.get("options") and all(is_image_option(o) for o in q["options"])
+            if isinstance(specs, list) and specs and not drawn:
+                if len(specs) != len(q.get("options") or specs):
+                    fail(f"{label}的 visual_options 有 {len(specs)} 個，選項有 {len(q.get('options') or [])} 個，沒有畫")
+                    continue
+                specs = kid_option_specs(specs, stage, base)
+                q["options"] = list(q.get("options") or [None] * len(specs))
+                todo += [(q["options"], i, sp, f"{name}-{'ABCDEFGHIJ'[i]}", f"{label}選項") for i, sp in enumerate(specs[:10])]
+                q["options_are_images"] = True
+    for g in paper.get("groups") or []:
+        if isinstance(g, dict) and g.get("visual") and not g.get("stimulus_img"):
+            todo.append((g, "stimulus_img", g["visual"], f"g-{safe_filename(str(g.get('id')))}", f"題組 {g.get('id')}"))
     if not todo:
         return
     try:
         import figure  # type: ignore
     except ImportError:
-        warn(f"{len(todo)} 題有 visual 但沒有圖檔：figure.py 不在，請先產生圖再排版")
+        fail(f"{len(todo)} 處有圖形規格（visual）但沒有圖檔：figure.py 不在，請先產生圖再排版")
         return
     fig_dir = out_dir / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
-    for q in todo:
+    for holder, key, spec, name, label in todo:
         try:
             try:
-                path = Path(figure.render(q["visual"], fig_dir, f"q{q.get('num')}", stage=stage, base=base))
+                path = Path(figure.render(spec, fig_dir, name, stage=stage, base=base))
             except TypeError:  # 舊版 figure.render 沒有 stage／base
-                path = Path(figure.render(q["visual"], fig_dir, f"q{q.get('num')}"))
-            q["figure"] = {"path": os.path.relpath(path, out_dir), "_base": str(out_dir)}
+                path = Path(figure.render(spec, fig_dir, name))
+            holder[key] = {"path": os.path.relpath(path, out_dir), "_base": str(out_dir)}
         except Exception as exc:  # noqa: BLE001
-            warn(f"第 {q.get('num')} 題畫圖失敗：{exc}")
+            fail(f"{label}畫圖失敗：{exc}")
 
 
 def manual_break_warnings(paper: dict) -> list[str]:
@@ -17596,7 +22357,13 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
     base = Path(base) if base else out_dir
     errors: list[str] = []
     warnings: list[str] = []
+
+    def fail(msg: str) -> None:   # 題本、答案卷、審查版各排一次，同一件事只講一次
+        if msg not in errors:
+            errors.append(msg)
     meta = paper.setdefault("meta", {})
+    for q in (q for s in paper.get("sections") or [] for q in s.get("questions") or [] if isinstance(q.get("parts"), list)):
+        q["parts"] = [{"text": x} if isinstance(x, str) else x for x in q["parts"]]  # 小題只寫一段文字也收
     layout = resolve_layout(paper, layout)
     prof = make_profile(paper, layout, page_size)
     fonts = resolve_fonts()
@@ -17608,8 +22375,8 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
     if kind == "pymupdf":
         meas = "story"  # PDF 由 PyMuPDF 畫，分頁一定要用它自己量的高度
     elif meas == "auto":
-        meas = "dom" if (kind == "chrome-pw" or (kind == "html" and eng["playwright"])) else "estimate"
-    if meas == "dom" and not eng["playwright"]:
+        meas = "dom" if eng["playwright"] or eng["chrome"] else "estimate"
+    if meas == "dom" and not eng["playwright"] and not eng["chrome"]:
         meas = "estimate"
     pm = import_pymupdf() if meas == "story" else None
     if meas == "story" and pm is None:
@@ -17617,9 +22384,11 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
         if kind == "pymupdf":
             kind = "none"
             warnings.append("PyMuPDF 載入失敗：只輸出 HTML")
+    prof["snug"] = kind == "pymupdf"  # PyMuPDF 的表格欄寬不聽話，圖太寬會把整題擠出版心
     warnings += manual_break_warnings(paper)
-    prepare_visuals(paper, out_dir, warnings.append, prof["stage"], base)
-    images = Images(base, warnings.append)
+    drop_bases(paper)
+    prepare_visuals(paper, out_dir, warnings.append, prof["stage"], base, fail)
+    images = Images(base, warnings.append, fail)
     stem = safe_filename(meta.get("title") or "模擬卷")
     names = {"questions": f"{stem}_題本", "answers": f"{stem}_答案卷", "review": f"{stem}_審查版"}
     modes = ["questions"] + (["answers", "review"] if answers else [])
@@ -17628,16 +22397,23 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
     measures: dict = {"layout": layout, "kind": prof["kind"], "stage": prof["stage"], "pages": {}}
     lossy = False
     session = None
-    if kind == "chrome-pw" or meas == "dom":
+    if kind in ("chrome-pw", "chrome-cli") or meas == "dom":
         try:
+            if not eng["playwright"]:
+                raise RuntimeError("沒有 playwright 套件")
             session = Chrome().__enter__()
         except Exception as exc:  # noqa: BLE001
-            warnings.append(f"Playwright 無法啟動瀏覽器（{str(exc)[:120]}）：改用其他方式")
-            session = None
+            if eng["playwright"]:
+                warnings.append(f"Playwright 無法啟動瀏覽器（{str(exc)[:120]}）：改用其他方式")
             if kind == "chrome-pw":
                 kind = "chrome-cli" if eng["chrome"] else ("pymupdf" if eng["pymupdf"] else "none")
-            meas = "story" if kind == "pymupdf" else "estimate"
-            pm = import_pymupdf() if kind == "pymupdf" else None
+            if eng["chrome"] and kind != "pymupdf":  # 命令列一樣量得到：高度實量、成品再驗一次
+                session = ChromeCLI(eng["chrome"])
+            elif meas == "dom" or kind == "pymupdf":
+                meas = "story" if kind == "pymupdf" else "estimate"
+                pm = import_pymupdf() if kind == "pymupdf" else None
+    if meas == "estimate" and measure == "auto":
+        warnings.append("沒有瀏覽器可以實量：題目高度是估計的，開 HTML 逐頁看有沒有重疊或被截掉的題目")
     try:
         for mode in modes:
             bb = Builder(paper, prof, mode, "browser", images, out_dir)
@@ -17659,8 +22435,8 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
                 measure_story(mb.blocks, css_m, arch, prof, pm)
                 for b, m in zip(blocks, mb.blocks):
                     b.h, b.m_parts, b.m_figs = m.h, m.m_parts, m.m_figs
-            elif meas == "dom" and session is not None:
-                measure_dom(session, blocks, css_b + NOTICE_CSS, prof)
+            elif meas == "dom" and session is not None and measured(session, blocks, css_b + NOTICE_CSS, prof, warnings):
+                pass
             else:
                 meas = "estimate"
                 measure_estimate(blocks, prof)
@@ -17681,9 +22457,17 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
             files[mode] = {"html": str(html_path)}
             dom = None
             if session is not None:
-                session.load(html_text)
-                dom = session.eval(VERIFY_JS)
-                for d in dom:
+                try:
+                    session.load(html_text)
+                    dom = session.eval(VERIFY_JS)
+                except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+                    if not isinstance(session, ChromeCLI):
+                        raise
+                    warnings.append(f"{label}排好之後沒有實量到（{str(exc)[:120]}）：逐頁看有沒有重疊或被截掉的題目")
+                for d in dom or []:
+                    if d["broken"]:
+                        who = "、".join(dict.fromkeys(f"第 {x} 題" if x.isdigit() else x for x in d["broken"] if x)) or "卷頭"
+                        fail(f"{label}第 {d['n']} 頁有圖顯示不出來（{who}）：圖檔壞了，換一張再排")
                     if d["over"]:
                         errors.append(f"{label}第 {d['n']} 頁內容超出版心，會被截掉")
                     if d["overlap"]:
@@ -17697,7 +22481,8 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
             elif pdf and kind == "chrome-cli":
                 err = print_chrome_cli(eng["chrome"], html_path, pdf_path)
                 if err:
-                    warnings.append(f"Chrome 列印失敗：{err}")
+                    pdf_path.unlink(missing_ok=True)  # 上一次排的 PDF 和這次的 HTML、清單對不起來，留著會被當成這次的
+                    fail(f"{label}的 PDF 沒有印出來，Chrome 列印失敗：{err}")
                 else:
                     files[mode]["pdf"] = str(pdf_path)
             elif pdf and kind == "pymupdf" and mb is not None:
@@ -17753,9 +22538,14 @@ def cmd_render(a) -> int:
         paper = load_json(src)
     except (OSError, ValueError) as exc:
         return report([f"讀不到 {src}：{exc}"], [], "LAYOUT")
+    if not isinstance(paper, dict):
+        return report([f"{src} 不是一份卷子（最外層要是物件，有 meta 和 sections）"], [], "LAYOUT")
     print(f"FONTS {fonts_summary(resolve_fonts())}")
-    res = render(paper, Path(a.out), a.layout, pdf=not a.no_pdf, answers=a.answers, base=src.parent, engine=a.engine,
-                 measure=a.measure, template=a.template, cover=a.cover, page_size=a.page_size, paper_name=src.name)
+    try:
+        res = render(paper, Path(a.out), a.layout, pdf=not a.no_pdf, answers=a.answers, base=src.parent, engine=a.engine,
+                     measure=a.measure, template=a.template, cover=a.cover, page_size=a.page_size, paper_name=src.name)
+    except OSError as exc:
+        return report([f"檔案讀寫失敗，沒有排完：{exc}"], [], "LAYOUT")
     for mode, fs in res["files"].items():
         for f in fs.values():
             print(f"OK {f}")
@@ -17866,6 +22656,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/layout_check.py" <<'AGENT_
   html     <HTML> [--measure]     固定頁面 HTML：主動內容、外部資源、超出頁面的元素（--measure 用瀏覽器實量）
   density  <PDF> (--reference R | --form F | --save-reference OUT) [--tolerance 0.12]
                                   和參考密度比較（參考值由使用者本機的官方 PDF 量出，只存數字）
+  occupancy <PDF …> [--manifest M] [--pages 2-13] [--form F] [--save-reference OUT]
+                                  正文佔格率：每頁中央切 18×25 格，算有內容的格子比例；只提醒排版太擠或太空
   provenance stamp  <PDF> [--paper P] [--out O]   在 PDF 中繼資料寫入出處標記（清掉作者欄）
   provenance verify <PDF> [--paper P]             核對出處標記與 paper.json
   template-verify <PDF> --form F [--template 資料夾] [--manifest M]
@@ -17887,6 +22679,7 @@ import re
 import statistics
 import sys
 import tempfile
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -17895,9 +22688,16 @@ SKILL_DIR = SCRIPTS.parent
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from safe_render import escape_text, safe_asset_path, safe_css, scan_html  # noqa: E402
+try:  # 標題有沒有寫配分、選項有多寬，要和排版程式用同一把尺，不然會排成兩欄又說兩欄不對
+    from layout import TITLE_POINTS, strip_math, text_em  # noqa: E402
+except ImportError:  # pragma: no cover - 只在單獨拿這支檢查程式用的時候
+    TITLE_POINTS, strip_math, text_em = re.compile(r"\d\s*分(?!鐘)"), str, None
 
 MANIFEST_SCHEMA = "mock-exam-builder/layout-manifest/1"
 REFERENCE_SCHEMA = "mock-exam-builder/density-reference/1"
+OCCUPANCY_SCHEMA = "mock-exam-builder/occupancy-reference/1"
+OCCUPANCY_METRIC = "cells-18x25/1"
+MIN_IMAGE_DPI = 130  # 印出來低於這個解析度，線條和小字就看得出鋸齒
 TEMPLATE_SCHEMA = "mock-exam-builder/template/1"
 PROVENANCE_SCHEMA = "mock-exam-builder/provenance/1"
 XMP_NS = "urn:mock-exam-builder:provenance:1"
@@ -17913,9 +22713,9 @@ BASE14 = ("Helvetica", "Times", "Courier", "Symbol", "ZapfDingbats")
 
 # 學習階段預設門檻（forms.json 的卷型可用 layout_rules 覆寫）
 STAGE_RULES = {
-    "國小": {"min_body_pt": 12.0, "small_type_error": True, "low_fill": 0.30, "figure_gap_pt": 160, "cell_pt": 20.0, "min_answer_pt": 90},
-    "國中": {"min_body_pt": 9.0, "small_type_error": False, "low_fill": 0.45, "figure_gap_pt": 200, "cell_pt": 16.0, "min_answer_pt": 120},
-    "高中": {"min_body_pt": 8.5, "small_type_error": False, "low_fill": 0.50, "figure_gap_pt": 200, "cell_pt": 14.0, "min_answer_pt": 120},
+    "國小": {"min_body_pt": 12.0, "min_figure_pt": 10.5, "small_type_error": True, "low_fill": 0.30, "figure_gap_pt": 160, "cell_pt": 20.0, "min_answer_pt": 90},
+    "國中": {"min_body_pt": 9.0, "min_figure_pt": 8.5, "small_type_error": False, "low_fill": 0.45, "figure_gap_pt": 200, "cell_pt": 16.0, "min_answer_pt": 120},
+    "高中": {"min_body_pt": 8.5, "min_figure_pt": 8.0, "small_type_error": False, "low_fill": 0.50, "figure_gap_pt": 200, "cell_pt": 14.0, "min_answer_pt": 120},
 }
 # 每科和參考卷比密度時，填滿比例最多要求到多少（官方卷本身的下緣也不會到底）
 DENSITY_CAPS = {"國文": 0.80, "寫作": 0.80, "數學": 0.78, "英語": 0.82, "社會": 0.80, "自然": 0.80}
@@ -17926,9 +22726,15 @@ CLOZE_HINT = re.compile(r"克漏字|綜合測驗|文意選填|cloze", re.I)
 CLOZE_BLANK = re.compile(r"_{2,}\s*\d+\s*_{2,}|\(\s*\d{1,2}\s*\)\s*_{2,}|\[\[\d+\]\]")
 OPTION_LABEL = re.compile(r"^[（(]\s*([A-EＡ-Ｅ])\s*[）)]")
 RAW_MARKUP = re.compile(r"\{(?:sqrt|frac|bar|angle|tri|cases)\(|\^\{|\[\[\d|&(?:lt|gt|amp|quot);|</?(?:script|span|div|img)\b", re.I)
+# 大括號被拿掉之後留下的函式寫法（frac(-b+sqrt(5),2a)）與沒轉換的 TeX 指令：學生看到的是程式碼，不是數學式。分大小寫，試算表函式 SQRT( 不算
+RAW_KIT = re.compile(r"\\[A-Za-z]{2,}|(?<![A-Za-z])(?:frac|sqrt|cases|abs|bar|arc)\((?=[^()]*[()])")
+# 沒轉換的 $x$；NT$、US$ 和「$5、$10」是金額，不算。數學卷另外看 $ x $ 與 >=、<=、!=（別科可能真的在講程式或金額）
+RAW_DOLLAR = re.compile(r"(?<!NT)(?<!US)(?<!HK)\$[A-Za-z\\({|√−\-][^$\n\u3400-\u9fff]{0,40}(?<!NT)(?<!US)(?<!HK)\$(?!\d)")
+RAW_MATH = re.compile(r"\$[ ][^$\n\u3400-\u9fff]{1,30}[ ]\$|(?<![<>=!])(?:[<>!]=)(?!=)")
 CHAR_LIMIT = re.compile(r"(\d{2,4})\s*字")
 FIGURE_LABEL = re.compile(r"(圖|表)\s*(\d{1,2})")
-BARE_FIGURE_REF = re.compile(r"(?:如|依|由|見)(?:右|左|下|上)?(?:圖|表)(?!\s*[(（]?\s*[\d一二三四五六七八九])")
+# 「由表皮往內」「例如圖書館」不是在指圖表；「看圖」只在真的叫學生看圖時算
+BARE_FIGURE_REF = re.compile(r"(?:(?<!例)如|依|由|見|看(?=圖))(?:右|左|下|上)?(?:圖(?![書鑑])|表(?![皮面層達現示明演]))(?!\s*[(（]?\s*[\d一二三四五六七八九])")
 KAI_FONT = re.compile(r"kai|楷", re.I)
 
 
@@ -18056,6 +22862,11 @@ def width_units(text: str) -> float:
     return sum(0.5 if ord(ch) < 0x2E80 else 1.0 for ch in str(text))
 
 
+def option_em(o) -> float:
+    """選項排出來有幾個字寬（和 layout.py 決定排幾欄用的同一個算法）。"""
+    return text_em(strip_math(o)) if text_em else width_units(o)
+
+
 def _num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
@@ -18130,7 +22941,8 @@ def paper_questions(paper: dict | None) -> list[dict]:
         t = sec.get("type", "choice")
         for q in sec.get("questions") or []:
             n = q.get("num")
-            label = {"choice": f"第 {n} 題", "essay": f"非選第 {n} 題", "writing": "寫作題"}.get(t, f"第 {n} 題")
+            label = {"choice": f"第 {n} 題", "essay": f"非選第 {n} 題", "writing": "寫作題", "truefalse": f"是非第 {n} 題",
+                     "match": f"配合第 {n} 題"}.get(t, f"第 {n} 題")
             out.append({"key": (si, n), "num": n, "sec": si, "type": t, "q": q, "label": label})
     return out
 
@@ -18170,7 +22982,8 @@ def figures_by_num(manifest: dict) -> dict:
     for pg in manifest.get("pages") or []:
         for fg in pg.get("figures") or []:
             if isinstance(fg, dict) and _bbox_ok(fg.get("bbox")):
-                out.setdefault(fg.get("num"), []).append({"page": pg.get("n"), "bbox": list(fg["bbox"]), "file": fg.get("file")})
+                out.setdefault(fg.get("num"), []).append({"page": pg.get("n"), "bbox": list(fg["bbox"]), "file": fg.get("file"),
+                                                          **{k: fg[k] for k in ("sec", "part") if k in fg}})
     return out
 
 
@@ -18193,7 +23006,7 @@ def inspect_manifest(manifest: dict, ctx: dict, paper: dict | None = None) -> di
                 res["errors"].append(f"第 {pg.get('n')} 頁第 {it.get('num')} 題的框超出紙張")
     split = []
     for key, locs in where.items():
-        if key[0] == "group":
+        if key[0] == "group" or manifest.get("booklet") == "答案卷":  # 答案卷的詳解、樣卷本來就可以接到下一頁
             continue
         pages = sorted({x["page"] for x in locs})
         if len(pages) < 2:
@@ -18243,8 +23056,17 @@ def _section_ends(pg: dict, nxt: dict, where: dict, info: dict) -> bool:
 
 # ---------- PDF ----------
 
+def small_type(page: dict, listed: dict | None, rules: dict, box) -> tuple[list[dict], list[dict]]:
+    """這一頁（正文裡, 圖裡）太小的字。圖上的字另有門檻（figures-and-photos.md 的最小字級）；沒有版面清單時分不出來，全部當正文。"""
+    figs = [f["bbox"] for f in (listed or {}).get("figures") or [] if isinstance(f, dict) and _bbox_ok(f.get("bbox"))]
+    drawn = [s for s in page["spans"] if any(_inside(s["bbox"], f, 3) for f in figs)]
+    return (small_runs([s for s in page["spans"] if s not in drawn], rules["min_body_pt"], box),
+            small_runs(drawn, rules["min_figure_pt"], box))
+
+
 def _spans(page, fitz=None) -> list[dict]:
-    """文字段（含跑到紙張外面的字：PyMuPDF 預設會把頁面外的字裁掉，這裡關掉裁切）。"""
+    """文字段（含跑到紙張外面的字：PyMuPDF 預設會把頁面外的字裁掉，這裡關掉裁切）。
+    Type3 字型（瀏覽器轉過的楷體）的字框上下位置不可靠：「一」這種扁的字會偏到 40 pt 以上，所以改用基線推算；左右照原本的。"""
     out = []
     kw = {}
     if fitz is not None and hasattr(fitz, "TEXTFLAGS_DICT") and hasattr(fitz, "TEXT_MEDIABOX_CLIP"):
@@ -18256,8 +23078,10 @@ def _spans(page, fitz=None) -> list[dict]:
         for ln in b.get("lines", []):
             for s in ln.get("spans", []):
                 if s.get("text", "").strip():
-                    out.append({"text": s["text"], "size": float(s.get("size", 0)), "font": s.get("font", ""),
-                                "bbox": tuple(s["bbox"])})
+                    size, bbox = float(s.get("size", 0)), tuple(s["bbox"])
+                    if str(s.get("font", "")).startswith("Type3") and s.get("origin") and abs(ln.get("dir", (1, 0))[0]) > 0.99:
+                        bbox = (bbox[0], s["origin"][1] - 0.88 * size, bbox[2], s["origin"][1] + 0.12 * size)
+                    out.append({"text": s["text"], "size": size, "font": s.get("font", ""), "bbox": bbox})
     return out
 
 
@@ -18282,6 +23106,75 @@ def used_ratio(page, box, fitz, inset: float = 3.0) -> float:
     return 0.0
 
 
+def page_occupancy(page, fitz) -> float | None:
+    """一頁的佔格率（%）：頁面中央 84%×84% 切成 18 欄×25 列共 450 格，每格取樣 20×20 點，
+    灰階比 175 深的點有 4 個以上就算有內容。只看有沒有東西，不看是字、圖還是表。橫式或攤開的雙頁量不準，回 None。"""
+    w, h = page.rect.width, page.rect.height
+    if w <= 0 or not 1.15 <= h / w <= 1.65:
+        return None
+    clip = fitz.Rect(page.rect.x0 + 0.08 * w, page.rect.y0 + 0.08 * h, page.rect.x0 + 0.92 * w, page.rect.y0 + 0.92 * h)
+    pix = page.get_pixmap(matrix=fitz.Matrix(360 / clip.width, 500 / clip.height), clip=clip, colorspace=fitz.csGRAY,
+                          alpha=False, annots=False)
+    if pix.width < 360 or pix.height < 500:
+        return None
+    dark = pix.samples.translate(bytes(1 if v < 175 else 0 for v in range(256)))
+    filled = 0
+    for row in range(25):
+        lines = [dark[y * pix.stride:y * pix.stride + 360] for y in range(row * 20, row * 20 + 20)]
+        filled += sum(1 for col in range(18) if sum(ln.count(1, col * 20, col * 20 + 20) for ln in lines) >= 4)
+    return round(100 * filled / 450, 1)
+
+
+def body_page_numbers(manifest: dict | None, total: int) -> list[int]:
+    """正文頁的頁碼：有版面清單就排除封面、空白、計算頁、公式頁與答案頁；沒有清單時回空清單，不猜。"""
+    return [p["n"] for p in (manifest or {}).get("pages") or [] if isinstance(p, dict) and isinstance(p.get("n"), int)
+            and 1 <= p["n"] <= total and p.get("kind", "body") == "body" and p.get("role") not in ("working", "formula")]
+
+
+def occupancy_reference(form: str, variant: str) -> dict | None:
+    """參考範圍：本機自己量的（occupancy --save-reference）優先，其次是內附的學測彙總數字；都沒有就回 None。"""
+    local = exam_data_dir() / "occupancy" / f"{form}.json" if form else None
+    if local and local.exists():
+        try:
+            d = load_json(local)
+            if d.get("schema") == OCCUPANCY_SCHEMA and d.get("metric") == OCCUPANCY_METRIC and len(d.get("range") or []) == 2:
+                lo, hi = (float(x) for x in d["range"])
+                pad = max(0.0, 5 - (hi - lo) / 2)  # 幾份參考卷剛好很接近時，範圍至少放寬到 10 個百分點，免得差一點就提醒
+                return {"range": [round(lo - pad, 1), round(hi + pad, 1)], "from": f"本機量的 {len(d.get('papers') or [])} 份參考卷"}
+        except (OSError, ValueError):
+            pass
+    if not form.startswith("gsat-"):
+        return None
+    try:
+        d = load_json(SKILL_DIR / "assets" / "gsat-distributions.json").get("page_occupancy") or {}
+    except (OSError, ValueError):
+        return None
+    r = (d.get("ranges") or {}).get(variant)
+    return {"range": r, "from": "111～115 年官方題本與 112～115 學年度全國模擬考"} if r and d.get("metric") == OCCUPANCY_METRIC else None
+
+
+def occupancy_warning(values: dict[int, float], used: dict[int, float], ref: dict) -> str | None:
+    """只在整份卷的中位數落在參考範圍外、而且找得到具體該看的頁時提醒。
+    偏空時最後一頁不算（本來就會留白），下方空白不到 15% 的頁也不算——直式演算、幾何圖佔格少，但那一頁其實排滿了。"""
+    lo, hi = ref["range"]
+    med = statistics.median(values.values())
+    if lo <= med <= hi:
+        return None
+    if med > hi:
+        n = max(values, key=lambda k: values[k])
+        if values[n] <= hi:
+            return None
+        tip = "回看小字、圖例間距與斷行"
+    else:
+        pool = [k for k in list(values)[:-1] if values[k] < lo and 1 - used.get(k, 0.0) >= 0.15]
+        if not pool:
+            return None
+        n = min(pool, key=lambda k: values[k])
+        tip = "看下方留白有沒有用途：先確認跨頁的材料、圖例與作答區"
+    return (f"正文佔格率中位數 {med:.0f}%，參考範圍 {lo:g}～{hi:g}%（{ref['from']}）：先看第 {n} 頁（{values[n]:.0f}%），{tip}；"
+            "只供排版複核，不要為了追數字塞題、拉開間距或改字級")
+
+
 def _fonts(doc) -> dict:
     seen = {}
     for pno in range(len(doc)):
@@ -18294,6 +23187,35 @@ def _fonts(doc) -> dict:
 
 def default_box(w: float, h: float, margins=FILL_MARGINS) -> list[float]:
     return [margins[0], margins[1], w - margins[2], h - margins[3]]
+
+
+def image_dpi(page) -> list[tuple[int, int]]:
+    """頁面上每張點陣圖印出來的（解析度, 寬度 pt）。看實際像素與印出寬度，不看檔案自己寫的 dpi；向量圖不算，小圖示略過。
+    SVG 的網紋（斜線、點）在 PDF 裡是重複的向量花紋，PyMuPDF 會說成一張剛好 72 dpi、沒有物件編號（xref 0）的圖，不是真的點陣圖。"""
+    out = []
+    for im in page.get_image_info(xrefs=True):
+        w_pt = im["bbox"][2] - im["bbox"][0]
+        dpi = round(im["width"] / w_pt * 72) if w_pt else 0
+        if w_pt >= 40 and not (im.get("xref") == 0 and abs(dpi - 72) <= 1):
+            out.append((dpi, round(w_pt)))
+    return out
+
+
+def small_runs(spans: list[dict], limit: float, box) -> list[dict]:
+    """版心裡小於 limit 的字，同一行緊接著的合成一段再數有幾個字（數字、標點、一兩個字的上下標不算）。
+    瀏覽器把楷體這類字型轉成 Type3 時，PDF 裡一個字就是一段；逐段數永遠不到三個字，小字就漏掉了。"""
+    runs: list[dict] = []
+    for s in spans:
+        if s["size"] >= limit or not _inside(s["bbox"], box, 2):
+            continue
+        r = runs[-1] if runs else None
+        if r and abs(r["bbox"][3] - s["bbox"][3]) <= 2 and -2 <= s["bbox"][0] - r["bbox"][2] <= 0.6 * s["size"]:
+            r["text"] += s["text"]
+            r["size"] = min(r["size"], s["size"])
+            r["bbox"] = (r["bbox"][0], min(r["bbox"][1], s["bbox"][1]), s["bbox"][2], max(r["bbox"][3], s["bbox"][3]))
+        else:
+            runs.append({"text": s["text"], "size": s["size"], "bbox": tuple(s["bbox"])})
+    return [r for r in runs if len(re.sub(r"[\s\d.,，。、()（）+\-−=]", "", r["text"])) > 2]
 
 
 def read_pdf(pdf: Path, fitz, fill_box=None) -> dict:
@@ -18309,8 +23231,8 @@ def read_pdf(pdf: Path, fitz, fill_box=None) -> dict:
             out["pages"].append({
                 "n": i, "size": (round(w, 2), round(h, 2)), "rotation": page.rotation, "text": text,
                 "chars": len(re.sub(r"\s", "", text)), "spans": _spans(page, fitz), "words": page.get_text("words"),
-                "images": len(page.get_images()),
-                "used": used_ratio(page, box, fitz),
+                "images": len(page.get_images()), "image_dpi": image_dpi(page),
+                "used": used_ratio(page, box, fitz), "occupied": page_occupancy(page, fitz),
             })
     return out
 
@@ -18352,6 +23274,8 @@ def inspect_pdf(pdf: Path, manifest: dict | None = None, *, ctx: dict | None = N
     kinds = {p.get("n"): (p.get("role") if p.get("role") in ("working", "formula") else p.get("kind"))
              for p in man_pages if isinstance(p, dict)}
     smallest, small_pages, blank_pages, low_pages = None, [], [], []
+    tiny: dict[int, float] = {}  # 圖裡的小字：頁碼 → 最小字級
+    listed = {p.get("n"): p for p in man_pages if isinstance(p, dict)}
     for p in pages:
         n = p["n"]
         w, h = p["size"]
@@ -18359,9 +23283,15 @@ def inspect_pdf(pdf: Path, manifest: dict | None = None, *, ctx: dict | None = N
         body = body_box or (manifest or {}).get("body_box") or default_box(w, h)
         if p["rotation"]:
             res["errors"].append(f"第 {n} 頁被旋轉 {p['rotation']} 度")
+        blurry = [(dpi, w_pt) for dpi, w_pt in p["image_dpi"] if dpi < MIN_IMAGE_DPI]
+        if blurry:
+            dpi, w_pt = min(blurry)
+            res["warnings"].append(f"第 {n} 頁有{f' {len(blurry)} ' if len(blurry) > 1 else '一'}張圖印出來不到 {MIN_IMAGE_DPI} dpi（最低約 {dpi} dpi、寬 {w_pt} pt），會糊；"
+                                   "換大一點的原圖、縮小印出寬度，或改用 SVG")
         if "�" in p["text"] or "\x00" in p["text"]:
             res["errors"].append(f"第 {n} 頁有缺字（替代字元 �），字型少了這個字")
-        leak = RAW_MARKUP.search(p["text"])
+        leak = (RAW_MARKUP.search(p["text"]) or RAW_KIT.search(p["text"]) or RAW_DOLLAR.search(p["text"])
+                or (RAW_MATH.search(p["text"]) if ctx["subject"] == "數學" else None))
         if leak:
             res["warnings"].append(f"第 {n} 頁印出原始標記「{leak.group(0)}」（數學式或 HTML 沒轉換）")
         out_page = [s for s in p["spans"] if not _inside(s["bbox"], (0, 0, w, h), 1.0)]
@@ -18378,8 +23308,10 @@ def inspect_pdf(pdf: Path, manifest: dict | None = None, *, ctx: dict | None = N
                 and len(re.sub(r"\s", "", s["text"])) > 40]
         if band:
             res["warnings"].append(f"第 {n} 頁頁首／頁尾區有長段文字（正文跑出版心？）：「{band[0]['text'][:12]}」")
-        small = [s for s in p["spans"] if s["size"] < rules["min_body_pt"] and _inside(s["bbox"], body, 2)
-                 and len(re.sub(r"[\s\d.,，。、()（）+\-−=]", "", s["text"])) > 2]
+        # 審查版的灰框是給老師看的小字，學生不會看到
+        small, drawn = small_type(p, listed.get(n), rules, body) if (manifest or {}).get("booklet") != "審查版" else ([], [])
+        if drawn:
+            tiny[n] = min(s["size"] for s in drawn)
         if small:
             small_pages.append(n)
             sz = min(s["size"] for s in small)
@@ -18398,6 +23330,9 @@ def inspect_pdf(pdf: Path, manifest: dict | None = None, *, ctx: dict | None = N
         msg = (f"正文有小於 {rules['min_body_pt']:g} pt 的字（最小 {smallest:g} pt，第 {'、'.join(map(str, small_pages))} 頁）"
                + ("；國小卷字太小學生讀不清" if ctx["stage"] == "國小" else ""))
         flag(res, rules["small_type_error"], msg)
+    if tiny:
+        flag(res, rules["small_type_error"], f"圖裡有小於 {rules['min_figure_pt']:g} pt 的字（最小 {min(tiny.values()):.1f} pt，第 {'、'.join(map(str, tiny))} 頁）："
+                                             "把圖放寬（figure.width_pt）；圖形選項把規格的 width、height 改小（例如 260、170），字就不會被縮小")
     if manifest:
         if len(man_pages) != len(pages):
             res["errors"].append(f"版面清單有 {len(man_pages)} 頁，PDF 有 {len(pages)} 頁（清單過期或 PDF 不是這次產生的）")
@@ -18406,8 +23341,19 @@ def inspect_pdf(pdf: Path, manifest: dict | None = None, *, ctx: dict | None = N
             res["warnings"].append(f"版面清單的 page_size {ps} 和 PDF {list(sizes[0])} 不同")
         for mp, p in zip(man_pages, pages):
             fr = mp.get("fill_ratio") if isinstance(mp, dict) else None
-            if _num(fr) and abs(fr - p["used"]) > 0.2:
+            if _num(fr) and abs(fr - p["used"]) > 0.2 and mp.get("kind") != "blank":  # 空白頁印了「本頁空白」四個字
                 res["warnings"].append(f"第 {p['n']} 頁清單寫填滿 {fr:.0%}，PDF 實量 {p['used']:.0%}")
+        body_n = [n for n in body_page_numbers(manifest, len(pages)) if pages[n - 1]["occupied"] is not None]
+        if body_n:
+            occ = {n: pages[n - 1]["occupied"] for n in body_n}
+            res["measures"]["occupied_pct"] = {"pages": occ, "median": round(statistics.median(occ.values()), 1)}
+            ref = occupancy_reference(ctx.get("form") or "", _variant(ctx, paper or {})) \
+                if ctx["layout"] == "official" and paper is not None and is_full_paper(paper, ctx.get("form") or "") else None
+            if ref:
+                res["measures"]["occupied_pct"]["reference"] = ref["range"]
+                note = occupancy_warning(occ, {n: pages[n - 1]["used"] for n in body_n}, ref)
+                if note:
+                    res["warnings"].append(note)
         man = inspect_manifest(manifest, ctx, paper)
         man["warnings"] = [m for m in man["warnings"] if "下方大片空白" not in m]  # 以 PDF 實量為準
         merge(res, man)
@@ -18462,12 +23408,56 @@ def _option_layout(words, box) -> dict | None:
 
 
 def _html_font_sizes(text: str) -> list[float]:
-    """HTML／CSS 裡寫死的字級（pt）。"""
-    out = []
-    for val, unit in re.findall(r"font-size\s*:\s*([\d.]+)\s*(px|pt)", text, re.I):
-        v = float(val)
-        out.append(v * 0.75 if unit.lower() == "px" else v)
+    """HTML／CSS 裡寫死、而且這份卷真的用到的字級（pt）：沒有元素用到的樣式、頁首頁尾（.fx）不算。"""
+    def sizes(css: str) -> list[float]:
+        return [float(v) * (0.75 if u.lower() == "px" else 1) for v, u in re.findall(r"font-size\s*:\s*([\d.]+)\s*(px|pt)", css, re.I)]
+    styles = re.findall(r"<style\b[^>]*>(.*?)</style>", text, re.S | re.I)
+    body = re.sub(r"<style\b.*?</style>", " ", text, flags=re.S | re.I)
+    body = re.sub(r"""(<\w+\s+class=["']fx\b[^"'>]*["'])\s+style="[^"]*\"""", r"\1", body)
+    used = {c for v in re.findall(r"""\bclass\s*=\s*["']([^"']*)""", body) for c in v.split()}
+    out = [v for tag in re.findall(r"""\bstyle\s*=\s*"([^"]*)\"""", body) for v in sizes(tag)]
+    for selector, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", "\n".join(styles)):
+        if any(set(re.findall(r"\.([A-Za-z][\w-]*)", one)) <= used for one in selector.split(",")):
+            out += sizes(decl)
     return out
+
+
+PRINTED_FIELDS = ("stem", "prompt", "options", "left", "parts", "answer", "solution", "rubric", "rubric_levels", "samples")
+
+
+def lost_chars(paper: dict | None) -> list[str]:
+    """原文帶 �（U+FFFD）的地方：從 PDF 或網頁複製時就掉了字，字型裡剛好有這個符號，PDF 看不出缺字，要回頭看 paper.json。"""
+    def has(v) -> bool:
+        if isinstance(v, dict):
+            return any(has(x) for x in v.values())
+        return any(has(x) for x in v) if isinstance(v, (list, tuple)) else "\ufffd" in v if isinstance(v, str) else False
+    out = [x["label"] for x in paper_questions(paper) if has([x["q"].get(k) for k in PRINTED_FIELDS])]
+    out += [f"題組 {g.get('id')}" for g in (paper or {}).get("groups") or [] if isinstance(g, dict) and has([g.get("stimulus_text"), g.get("options")])]
+    out += [f"第 {i} 大題的標題或說明" for i, s in enumerate((paper or {}).get("sections") or [], 1) if has([s.get("title"), s.get("directions"), s.get("shared_options")])]
+    return out + (["卷名"] if has(((paper or {}).get("meta") or {}).get("title")) else [])
+
+
+def picture_options(q: dict, group: dict) -> int:
+    """這一題的選項該有幾張圖：有 visual_options 照它的數目；選項是圖檔就數圖檔；只標了 options_are_images、選項是文字時，
+    四張圖可能合成一張放在題目或題組的圖裡，那就不算缺；哪裡都沒有圖才照選項數算。"""
+    specs = q.get("visual_options")
+    if isinstance(specs, list) and specs:
+        return len(specs)
+    opts = q.get("options") if isinstance(q.get("options"), list) else []
+    if not q.get("options_are_images") or not opts:
+        return 0
+    files = sum(1 for o in opts if re.search(r"\.(?:png|jpe?g|gif|svg|webp)$", str(o.get("path") if isinstance(o, dict) else o), re.I))
+    return files or (0 if any(o.get(k) for o in (q, group) for k in ("figure", "visual", "stimulus_img")) else len(opts))
+
+
+def _bare_text(s) -> str:
+    """比對有沒有印出來用：全形半形統一、去掉空白。"""
+    return re.sub(r"\s", "", unicodedata.normalize("NFKC", str(s)))
+
+
+def missing_left(q: dict, printed: str) -> list[str]:
+    """配合題左欄有哪幾項沒印出來（printed 是 _bare_text 過的版面文字；含數學記號的項目印出來不一樣，不比）。"""
+    return [str(x) for x in q.get("left") or [] if str(x).strip() and not re.search(r"[\\{}$^_]", str(x)) and _bare_text(x) not in printed]
 
 
 def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: dict | None = None) -> dict:
@@ -18495,6 +23485,9 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
     # PDF 量測（有的話）
     pdf_pages: dict = {}
     is_pdf = Path(target).suffix.lower() == ".pdf"
+    html_text = ""
+    if not Path(target).is_file():
+        res["errors"].append(f"找不到要檢查的檔案 {target}：只看版面清單不算檢查過")
     fitz = _pymupdf() if is_pdf else None
     if is_pdf and fitz is None:
         res["warnings"].append("沒有 PyMuPDF：選項排列、字型、圖號這幾項沒有檢查（改用 python-tools-python）")
@@ -18503,8 +23496,8 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
         pdf_pages = {p["n"]: p for p in data["pages"]}
         res["measures"]["fonts"] = sorted({f["name"] for f in data["fonts"].values()})
     elif not is_pdf and Path(target).exists():
-        text = Path(target).read_text(encoding="utf-8", errors="replace")
-        sizes = _html_font_sizes(text)
+        html_text = Path(target).read_text(encoding="utf-8", errors="replace")
+        sizes = _html_font_sizes(html_text)
         if sizes:
             res["measures"]["css_min_font_pt"] = round(min(sizes), 2)
         if ctx["stage"] == "國小" and sizes and min(sizes) < rules["min_body_pt"]:
@@ -18514,6 +23507,16 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
     for x in qs:
         if x["key"] not in where and not hidden_question(x["q"], paper):
             res["errors"].append(f"{x['label']}沒有排進版面清單")
+    lost = lost_chars(paper)
+    if lost:
+        res["errors"].append(f"原文有 �（從 PDF 或網頁複製時掉的字，{_nums(lost)}）：補回原字再排")
+    printed = _bare_text(html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<style\b.*?</style>", " ", html_text, flags=re.S | re.I)))) if html_text else ""
+    for x in qs:  # 配合題的左欄（題目那一欄）要印出來
+        if x["type"] == "match" or x["q"].get("item_type") == "match":
+            seen_text = printed or _bare_text("".join(pdf_pages[l["page"]]["text"] for l in where.get(x["key"], []) if l["page"] in pdf_pages))
+            gone = missing_left(x["q"], seen_text) if seen_text and x["key"] in where else []
+            if gone:
+                res["errors"].append(f"{x['label']}的左欄沒有印出來：{_nums(gone, 4)}")
 
     # 2. 選擇題不拆頁；題組依科目
     for key, locs in where.items():
@@ -18529,6 +23532,7 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
             gid = l.get("group") or ((info.get(key) or {}).get("q") or {}).get("group")
             if gid:
                 group_pages.setdefault(gid, []).append(l["page"])
+    flips = []
     for gid, pg in group_pages.items():
         g = groups.get(gid, {})
         span = sorted(set(pg))
@@ -18542,11 +23546,17 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
                 flag(res, strict, f"{subject}題組 {gid} 印在{where_txt}：選文和題目要在同一頁或攤開的左右兩頁，不用翻頁對照")
         elif not consecutive(span):
             res["warnings"].append(f"題組 {gid} 散在{where_txt}")
+        elif strict and not same_spread(span):
+            flips.append(f"{gid}（第 {span[0]}～{span[-1]} 頁）")
         stim = where.get(("group", gid))
         if stim:
             first_item = min(pg)
             if min(l["page"] for l in stim) > first_item:
                 res["warnings"].append(f"題組 {gid} 的選文印在題目後面")
+
+    if flips:
+        res["warnings"].append(f"題組 {'、'.join(flips[:8])} 的材料和小題要翻頁對照：把題本攤開看一次，圖例、單位與要查的資料翻頁後還看不看得到；"
+                               "看不到就把短圖例或單位移到小題旁邊，或把要查同一份資料的小題排在一起")
 
     # 3. 圖：題目有 figure／visual，版面就要有圖，而且和題目同頁
     for x in qs:
@@ -18571,6 +23581,20 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
             flag(res, strict,
                  f"{x['label']}的圖在第 {mine[0]['page']} 頁，題目在第 {'、'.join(map(str, sorted(item_pages)))} 頁")
 
+    for x in qs:  # 圖形選項：該有幾張就要排進幾張
+        want = picture_options(x["q"], groups.get(x["q"].get("group")) or {})
+        if not want or x["key"] not in where:
+            continue
+        mine = [f for f in figs.get(x["num"]) or [] if f.get("sec") in (None, x["sec"])]
+        marked = [f for f in mine if f.get("part") == "選項"]
+        have = len(marked) if any("part" in f for f in mine) else len(mine) - bool(x["q"].get("figure") or x["q"].get("visual"))
+        if have < want:
+            res["errors"].append(f"{x['label']}的選項是圖，應該有 {want} 張，版面只排了 {max(have, 0)} 張")
+
+    for gid, g in groups.items():
+        if (g.get("stimulus_img") or g.get("visual")) and not figs.get(gid) and any(gid == x["q"].get("group") for x in qs):
+            res["errors"].append(f"題組 {gid} 有材料圖，但版面清單沒有這張圖；題本少了一張圖")
+
     # 4. 選項排列（要 PDF）
     short_split = []
     for key, locs in where.items():
@@ -18590,7 +23614,7 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
         if kind == "gsat" and subject == "國文":
             if lay["columns"] > 2:
                 flag(res, strict, f"{x['label']}選項排成一列 {lay['columns']} 個；學測國文最多兩兩並排")
-            elif lay["columns"] == 2 and (len(opts) != 4 or longest > 16):
+            elif lay["columns"] == 2 and (len(opts) != 4 or (max(map(option_em, opts), default=0) if text_em else longest) > 16):
                 flag(res, strict, f"{x['label']}選項較長（或不是四個）卻兩兩並排；學測國文要逐項直排")
         elif kind == "gsat" and subject == "英語" and x["q"].get("group") and lay["columns"] > 1 \
                 and not CLOZE_HINT.search(str(groups.get(x["q"]["group"], {}).get("stimulus_type", ""))):
@@ -18623,6 +23647,8 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
         if x["type"] != "writing" and not (subject == "寫作" and x["type"] != "choice"):
             continue
         boxes = [l for l in where.get(x["key"], []) if l["part"] == "作答區"]
+        if not boxes and not answer_pages and ctx["layout"] == "official" and kind in ("cap", "gsat"):
+            continue  # 正式卷寫在另外發的寫作答案卷（答題卷），題本依設計不印稿紙
         if not boxes and not answer_pages:
             flag(res, kind != "practice", f"{x['label']}沒有作答格，也沒有稿紙頁（answer 頁）")
             continue
@@ -18667,8 +23693,9 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
 
     # 8. 國小字級（PDF）
     if ctx["stage"] == "國小" and pdf_pages:
-        small = [(n, s["size"]) for n, pp in pdf_pages.items() for s in pp["spans"]
-                 if s["size"] < rules["min_body_pt"] and len(re.sub(r"[\s\d.,，。、()（）]", "", s["text"])) > 2]
+        box = manifest.get("body_box") if _bbox_ok(manifest.get("body_box")) else None  # 頁首頁尾的小字不是正文
+        listed = {p.get("n"): p for p in pages if isinstance(p, dict)}
+        small = [(n, s["size"]) for n, pp in pdf_pages.items() for s in small_type(pp, listed.get(n), rules, box or default_box(*pp["size"]))[0]]
         if small:
             res["errors"].append(f"國小卷正文有小於 {rules['min_body_pt']:g} pt 的字（最小 {min(s for _, s in small):g} pt，"
                                  f"第 {'、'.join(sorted({str(n) for n, _ in small}))} 頁）")
@@ -18800,13 +23827,14 @@ def printed_headings(paper: dict) -> list[tuple[int, str, bool]]:
     """照 layout.py 的印法列出 (區塊序號, 標題文字, 是否作者自己寫了占分)。"""
     out = []
     for si, sec in enumerate(paper.get("sections") or []):
-        for big in sec.get("heading") or []:
+        heads = sec.get("heading") or []
+        for big in [heads] if isinstance(heads, str) else heads:
             if str(big).strip():
                 out.append((si, str(big).strip(), True))
         title = str(sec.get("title") or "").strip()
         if title:
             total = _sec_total(sec)
-            own = "分" in title
+            own = bool(TITLE_POINTS.search(title))
             if not own and total is not None:
                 title += f"（占{total:g}分）"
             out.append((si, title, own))
@@ -19107,7 +24135,7 @@ def _kai_roles(res: dict, manifest: dict, pdf_pages: dict, variant: str, W) -> N
                 text = "".join(x["text"] for x in ln)
                 if re.search(r"題為題組|為題組", text):
                     continue
-                ask = variant == "國寫" and re.search(r"回答下列問題|^\s*問題\s*[（(]|為題", text)
+                ask = variant == "國寫" and re.search(r"回答下列問題|^\s*問題\s*[（(]|請以.{1,48}為題", text)
                 for x in ln:
                     n = _cjk(x["text"])
                     if ask:
@@ -19212,9 +24240,11 @@ def check_html(path: Path, *, measure: bool = False) -> dict:
     if marked:
         res["errors"].append(f"排版程式標記了 {marked} 個超出頁面的元素（data-overflow）")
     wide = [_to_pt(float(v), u) for v, u in re.findall(r"(?<![-\w])width\s*:\s*([\d.]+)\s*(px|mm|cm|pt|in)", text, re.I)]
-    too_wide = [v for v in wide if v > A4[0] + 1]
+    paper_w = re.search(r"@page[^{}]*\{[^{}]*\bsize\s*:\s*([\d.]+)\s*(px|mm|cm|pt|in)", text, re.I)
+    limit = max(A4[0], _to_pt(float(paper_w.group(1)), paper_w.group(2))) if paper_w else A4[0]  # B4、A3 卷以 @page 寫的紙寬為準
+    too_wide = [v for v in wide if v > limit + 1]
     if too_wide:
-        res["warnings"].append(f"有寫死比 A4 還寬的寬度（最寬 {max(too_wide):.0f} pt）")
+        res["warnings"].append(f"有寫死比{'紙張' if limit > A4[0] else ' A4 '}還寬的寬度（最寬 {max(too_wide):.0f} pt）")
     res["measures"].update({"page_frames": frames, "active_content": len(probs)})
     if measure:
         if probs:
@@ -19296,6 +24326,39 @@ def density(pdf: Path, reference: dict, *, ctx: dict | None = None, tolerance: f
                             "chars_ratio": round(ratio, 3), "avg_chars_ratio": round(avg_ratio, 3), "cap": cap,
                             "tolerance": tolerance, "note": "字數下限是防止灌水，不是寫作目標；仍要逐頁看圖"})
     return res
+
+
+def parse_pages(spec: str, total: int) -> list[int]:
+    """「2-13」「2-6,8」→ 頁碼清單；超出範圍、重複或倒序都算錯，不自動修。"""
+    out: list[int] = []
+    for part in str(spec).replace("，", ",").split(","):
+        m = re.fullmatch(r"\s*(\d+)\s*(?:[-～~]\s*(\d+))?\s*", part)
+        if not m:
+            raise ValueError(f"--pages「{part}」看不懂；寫成 2-13 或 2-6,8")
+        a, b = int(m.group(1)), int(m.group(2) or m.group(1))
+        out += list(range(a, b + 1))
+    if not out or out != sorted(set(out)) or out[0] < 1 or out[-1] > total:
+        raise ValueError(f"--pages 要由小到大、不重複，而且在 1～{total} 頁之內")
+    return out
+
+
+def occupancy(pdf: Path, *, manifest: dict | None = None, pages: str | None = None) -> dict:
+    """量一份 PDF 的正文佔格率。正文頁由版面清單或 --pages 指定，不從頁數猜（封面、背面空白、公式頁、詳解頁都不能算進去）。"""
+    fitz = _pymupdf()
+    if fitz is None:
+        raise RuntimeError("量佔格率要 PyMuPDF（用 python-tools-python 執行）")
+    with fitz.open(pdf) as doc:
+        nums = parse_pages(pages, len(doc)) if pages else body_page_numbers(manifest, len(doc))
+        if not nums:
+            thin = [i for i, p in enumerate(doc, 1) if len(re.sub(r"\s", "", p.get_text())) < 12]
+            raise ValueError(f"{Path(pdf).name} 共 {len(doc)} 頁，要用 --pages 指定正文頁（例如 2-{max(2, len(doc) - 1)}）或給 --manifest；"
+                             "先看過頁圖，封面、空白背面、公式頁與詳解都不要算" + (f"；第 {_nums(thin)} 頁幾乎沒有文字" if thin else ""))
+        vals = {n: page_occupancy(doc[n - 1], fitz) for n in nums}
+    bad = [n for n, v in vals.items() if v is None or v < 1]
+    if bad:
+        raise ValueError(f"{Path(pdf).name} 第 {_nums(bad)} 頁量不到（空白、橫式、攤開的雙頁或掃描太淡）；先排除或換一份")
+    return {"file": Path(pdf).name, "sha256": hashlib.sha256(Path(pdf).read_bytes()).hexdigest(), "pages": vals,
+            "median": round(statistics.median(vals.values()), 1)}
 
 
 # ---------- provenance ----------
@@ -19435,9 +24498,16 @@ def template_dir_for(form: str, override: str | None = None) -> Path:
 
 
 def load_template(tdir: Path) -> dict:
-    """讀本機版型：template.json（版型 PDF 對應、題目區 body、每頁會變的欄位 dynamic）。沒有 json 就依檔名推。"""
+    """讀本機版型：template.json（版型 PDF 對應、題目區 body、每頁會變的欄位 dynamic）。沒有 json 就依檔名推。
+    layout.py template extract 寫的是 body_box、components、number_boxes，這裡換成同一種樣子。"""
     spec_path = tdir / "template.json"
     spec = load_json(spec_path) if spec_path.exists() else {}
+    if spec.get("components") and not spec.get("pages"):
+        # 頁碼位置是照原卷的字框記的；換成兩位數會往左右長，前後各讓一點
+        boxes = {c: [[b[0] - 8, b[1] - 3, b[2] + 8, b[3] + 3] for b in (n.get("bbox") for n in ns) if _bbox_ok(b)]
+                 for c, ns in (spec.get("number_boxes") or {}).items()}
+        return {"body": spec.get("body_box"), "dynamic": [], "cover_masks": None, "pages": {c: f"{c}.pdf" for c in spec["components"]},
+                "page_count": None, "page_size": spec.get("page_size"), "form": spec.get("form"), "extracted": True, "boxes": boxes}
     pages = dict(spec.get("pages") or {})
     if not pages:
         for role in ("cover", "odd", "even", "inner", "last"):
@@ -19455,6 +24525,18 @@ def _role_for(i: int, total: int, pages: dict) -> str | None:
     if "odd" in pages and "even" in pages:
         return "odd" if i % 2 else "even"
     return "inner" if "inner" in pages else None
+
+
+def _extracted_role(i: int, total: int, page, manifest: dict | None, pages: dict) -> str | None:
+    """用 layout.py template extract 的版型時，這一頁套的是哪一張；不套版型的頁（自己的封面、空白頁）回 None。
+    有版面清單就照清單的 role；沒有時第 1 頁當封面、寫「本頁空白」的當空白頁、最後一頁有公式頁就當公式頁。"""
+    listed = ((manifest or {}).get("pages") or [])[i - 1:i]
+    role = listed[0].get("role") if listed else None
+    if role is None:
+        role = "cover" if i == 1 else "blank" if "本頁空白" in page.get_text() else "formula" if i == total and "formula" in pages else "body"
+    if role in ("body", "working"):
+        return "inner-odd" if (i - 1) % 2 else "inner-even"   # 內頁從封面後面算第 1 頁
+    return role if role in pages else None
 
 
 def _masked_gray(page, masks, fitz, scale: float = 1.0):
@@ -19503,7 +24585,7 @@ def template_verify(pdf: Path, form: str, *, template: str | None = None, manife
             opened[name] = fitz.open(path)
         return opened[name][int(idx) - 1 if idx else 0]
 
-    rows = []
+    rows, extracted = [], bool(spec.get("extracted"))
     try:
         with fitz.open(pdf) as doc:
             total = len(doc)
@@ -19513,25 +24595,33 @@ def template_verify(pdf: Path, form: str, *, template: str | None = None, manife
             if isinstance(pc, (list, tuple)) and len(pc) == 2 and not pc[0] <= total <= pc[1]:
                 res["warnings"].append(f"頁數 {total} 不在版型記錄的範圍 {pc[0]}～{pc[1]}")
             for i, page in enumerate(doc, 1):
-                role = _role_for(i, total, spec["pages"])
+                role = _extracted_role(i, total, page, manifest, spec["pages"]) if extracted else _role_for(i, total, spec["pages"])
+                if role is None and extracted:
+                    rows.append({"page": i, "role": "自己的版面", "diff": None, "stray_words": []})
+                    continue
                 if role is None:
                     res["errors"].append(f"第 {i} 頁找不到對應的版型頁")
                     continue
                 base = tpage(role)
+                if extracted and role == "cover" and page.get_text().split() != base.get_text().split():
+                    rows.append({"page": i, "role": "自己的封面", "diff": None, "stray_words": []})  # --cover own（預設）不套官方封面
+                    continue
                 if abs(page.rect.width - base.rect.width) > 0.5 or abs(page.rect.height - base.rect.height) > 0.5 or page.rotation:
                     res["errors"].append(f"第 {i} 頁尺寸 {page.rect.width:.1f}×{page.rect.height:.1f} 和版型 "
                                          f"{base.rect.width:.1f}×{base.rect.height:.1f} 不同（或被旋轉）")
                     continue
                 masks = (spec["cover_masks"] or [spec["body"]]) if role == "cover" else [spec["body"], *spec["dynamic"]]
+                if extracted:  # 封面、公式頁整張照貼，不遮；內頁遮版心與頁碼
+                    masks = [spec["body"], *spec["boxes"].get(role, [])] if role.startswith("inner-") else []
                 d1, a = _masked_gray(page, masks, fitz)
                 d2, b = _masked_gray(base, masks, fitz)
                 if d1 != d2:
                     res["errors"].append(f"第 {i} 頁點陣大小和版型不同")
                     continue
                 diff = sum(1 for x, y in zip(a, b) if abs(x - y) > 40) / max(1, len(a))
-                tw = {wd[4] for wd in base.get_text("words")}
-                stray = [wd[4] for wd in page.get_text("words") if wd[4] not in tw
-                         and not any(_inside(wd[:4], m, 1.5) for m in masks)]
+                tw = {s["text"].strip() for s in _spans(base, fitz)}
+                stray = [s["text"].strip() for s in _spans(page, fitz) if s["text"].strip() not in tw
+                         and not any(_inside(s["bbox"], m, 1.5) for m in masks)]
                 rows.append({"page": i, "role": role, "diff": round(diff, 5), "stray_words": stray[:5]})
                 if diff > threshold:
                     res["errors"].append(f"第 {i} 頁版型區被改動（{diff:.2%} 的像素不同，門檻 {threshold:.2%}）：題目蓋到框線或頁首頁尾？")
@@ -19542,6 +24632,8 @@ def template_verify(pdf: Path, form: str, *, template: str | None = None, manife
     finally:
         for d in opened.values():
             d.close()
+    if extracted and rows and all(r["diff"] is None for r in rows):
+        res["errors"].append("沒有任何一頁套用這份本機版型：要核對的是 render --template local 產生的「…_本機版型.pdf」")
     res["measures"].update({"template": str(tdir), "pages": rows, "threshold": threshold,
                             "scope": "只核對版型區與尺寸，不代表題目品質"})
     return res
@@ -19554,6 +24646,15 @@ def _ctx_from_args(a, manifest=None, paper=None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except (OSError, ValueError, RuntimeError) as exc:  # 檔案不在、不是 PDF、JSON 壞掉：講清楚，不丟一串程式錯誤
+        print(f"ERROR 讀不到或讀不懂：{exc}")
+        print("版面檢查 errors=1 warnings=0")
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="版面檢查（mock-exam-builder）")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -19585,6 +24686,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--save-reference", help="把這份 PDF 量成參考值存到這個路徑")
     p.add_argument("--no-cover", action="store_true", help="第 1 頁不是封面（存參考值時用）")
     p.add_argument("--tolerance", type=float, default=0.12)
+    common(p)
+    p = sub.add_parser("occupancy", help="正文佔格率（只提醒排版太擠或太空）")
+    p.add_argument("pdf", nargs="+", help="一份題本；存參考值時可以給好幾份同科考卷")
+    p.add_argument("--manifest", help="版面清單：正文頁照清單")
+    p.add_argument("--pages", action="append", help="正文頁，例如 2-13；好幾份 PDF 時照順序各給一次，只給一次就全部套用")
+    p.add_argument("--save-reference", help="把這幾份的中位數範圍存成本機參考值（只存數字；預設讀 $AGENT_DATA_HOME/exam-data/occupancy/<卷型>.json）")
     common(p)
     p = sub.add_parser("provenance", help="出處標記")
     p.add_argument("action", choices=("stamp", "verify"))
@@ -19630,6 +24737,44 @@ def main(argv: list[str] | None = None) -> int:
         ref = load_json(ref_path)
         ctx = build_context(form=a.form or ref.get("form"), stage=a.stage)
         return emit(density(Path(a.pdf), ref, ctx=ctx, tolerance=a.tolerance), "密度比較", a.json)
+    if a.cmd == "occupancy":
+        res = new_result()
+        spans = a.pages or [None]
+        rows = []
+        if a.manifest and len(a.pdf) > 1 or len(spans) not in (1, len(a.pdf)):
+            res["errors"].append("好幾份 PDF 時用 --pages 各給一次正文頁（或只給一次全部套用），不能共用一份版面清單")
+        else:
+            man = load_json(a.manifest) if a.manifest else None
+            for i, f in enumerate(a.pdf):
+                try:
+                    rows.append(occupancy(Path(f), manifest=man, pages=spans[i] if len(spans) > 1 else spans[0]))
+                except (ValueError, RuntimeError, OSError) as e:
+                    res["errors"].append(str(e))
+            if len({r["sha256"] for r in rows}) < len(rows):
+                res["errors"].append("同一份 PDF 給了兩次，參考範圍會偏")
+        if rows and not res["errors"]:
+            meds = [r["median"] for r in rows]
+            res["measures"] = {"metric": OCCUPANCY_METRIC, "papers": rows, "range": [min(meds), max(meds)]}
+            if a.save_reference:
+                if len(rows) < 3:
+                    res["warnings"].append(f"只有 {len(rows)} 份參考卷，範圍很窄；至少量 3 份不同年度的再拿來比")
+                out = Path(a.save_reference)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                keep = [{k: r[k] for k in ("sha256", "median")} | {"pages": len(r["pages"])} for r in rows]
+                out.write_text(json.dumps({"schema": OCCUPANCY_SCHEMA, "metric": OCCUPANCY_METRIC, "form": a.form or "",
+                                           "measured_on": date.today().isoformat(), "range": [min(meds), max(meds)], "papers": keep},
+                                          ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+                print(f"OK {out}（{len(rows)} 份，只存數字）")
+            elif len(rows) == 1 and a.form:
+                form = a.form
+                ref = occupancy_reference(form, _variant({"form": form}, {}))
+                if ref:
+                    lo, hi = ref["range"]
+                    word = "在範圍內" if lo <= meds[0] <= hi else "偏擠" if meds[0] > hi else "偏空"
+                    print(f"NOTE 參考範圍 {lo:g}～{hi:g}%（{ref['from']}）：{word}；只供排版複核")
+            for r in rows:
+                print(f"{r['file']}：中位數 {r['median']:g}%；" + "、".join(f"第 {n} 頁 {v:g}%" for n, v in r["pages"].items()))
+        return emit(res, "佔格率", a.json)
     if a.cmd == "provenance":
         paper = load_json(a.paper) if a.paper else None
         if a.action == "stamp":
@@ -20014,7 +25159,7 @@ def scope_dirs(paper: dict, base: Path, against=()) -> tuple[list[Path], list[st
 
 def _read_paper(pj: Path) -> tuple[dict | None, str | None]:
     try:
-        other = json.loads(pj.read_text(encoding="utf-8"))
+        other = json.loads(pj.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, ValueError) as e:
         return None, f"讀不到或不是 JSON（{type(e).__name__}）"
     if not isinstance(other, dict):
@@ -20248,6 +25393,7 @@ class Report:
     def __init__(self) -> None:
         self.errors: list[str] = []
         self.warnings: list[str] = []
+        self.broken = False  # 格式錯到檢查中途停掉
 
     def err(self, m: str) -> None:
         self.errors.append(m)
@@ -20265,7 +25411,20 @@ class Report:
 
 
 def load_json(p: Path):
-    return json.loads(Path(p).read_text(encoding="utf-8"))
+    return json.loads(Path(p).read_text(encoding="utf-8-sig"))  # 有些編輯器存檔會在開頭加 BOM
+
+
+def load_paper(p: Path) -> dict:
+    """讀 paper.json；檔案不在、JSON 壞掉、不是卷子格式時用一句話說清楚。"""
+    try:
+        data = load_json(Path(p))
+    except OSError as e:
+        raise ValueError(f"讀不到 {p}（{type(e).__name__}）；確認路徑") from e
+    except ValueError as e:
+        raise ValueError(f"{p} 不是正確的 JSON：{e}") from e
+    if not isinstance(data, dict):
+        raise ValueError(f"{p} 不是 paper.json 的格式（最外層要是物件，現在是 {type(data).__name__}）")
+    return data
 
 
 def norm_code(c: str) -> str:
@@ -20396,8 +25555,8 @@ def plan_via_workflow(a, level: str) -> int:
     if wf is None:
         print("ERROR 這個卷型要用 scripts/workflow.py 排題位，找不到 workflow.py")
         return 1
-    if a.focus_codes or a.focus_file or a.choices:
-        print("WARN 補強卷（--focus-*）與縮小版（--choices）只用在會考卷型；段考請用 --blocks 調題數")
+    if a.choices:
+        print("WARN 縮小版（--choices）只用在會考卷型；段考請用 --blocks 調題數")
     try:
         prof, notes = wf.resolve_profile(a.form, stage=a.stage, subject=a.subject, blocks=a.blocks,
                                          time=a.time or None, total=a.total, bank=a.bank)
@@ -20416,6 +25575,10 @@ def plan_via_workflow(a, level: str) -> int:
         elif sc:
             n = scope_fallback_hints(slots, sc, a.seed)
             notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放")
+        note = place_focus(slots, a, scope=sc, every=True)
+        if note:
+            notes.append(note)
+            focus_strands(slots, prof["subject"])
         slots = wf.finalize_slots(slots, prof)
     except (wf.WorkflowError, ValueError) as e:
         print(f"ERROR {e}")
@@ -20493,7 +25656,12 @@ def load_focus(a) -> tuple[list[str], dict[str, int]]:
     counts: dict[str, int] = {}
     FOCUS_EXTRA["perf"], FOCUS_EXTRA["subtopics"] = set(), {}
     if a.focus_file:
-        d = load_json(Path(a.focus_file))
+        try:
+            d = load_json(Path(a.focus_file))
+        except (OSError, ValueError) as e:
+            raise ValueError(f"讀不到診斷檔 {a.focus_file}（{type(e).__name__}）；要 learning-diagnosis 產生的 DIAGNOSIS.json") from e
+        if not isinstance(d, dict) or not isinstance(d.get("next_paper"), dict):
+            raise ValueError(f"{a.focus_file} 沒有 next_paper（下一份補強卷的建議）；先用 learning-diagnosis 跑一次診斷")
         np_ = d.get("next_paper") or {}
         codes += [norm_code(c) for c in np_.get("focus_codes") or []]
         counts = {norm_code(k): int(v) for k, v in (np_.get("counts") or {}).items() if isinstance(v, (int, float)) and v > 0}
@@ -20527,6 +25695,97 @@ def focus_sequence(focus: list[str], counts: dict[str, int], k: int) -> list[str
                 seq.append(c)
                 base[i] -= 1
     return seq[:k]
+
+
+def focus_units(slots: list[dict], ur: dict) -> int:
+    """補強題位的單元跟著弱點代碼：排單元時還不知道代碼，照留會變成「代碼考方程式、單元寫圓」。回傳改了幾個題位。"""
+    where = {c: u for u, codes in (ur.get("code_units") or {}).items() for c in codes}
+    n = 0
+    for s in slots:
+        if not s.get("focus"):
+            continue
+        n += 1
+        got = {where.get(c) for c in s.get("codes_hint") or []}
+        if len(got) == 1 and None not in got:
+            s["unit"] = got.pop()
+        else:
+            s.pop("unit", None)
+    return n
+
+
+FOCUS_SHARE_NOTE = "補強卷依弱點出題，比例和官方不同是正常的"
+
+
+def code_strand(code: str, subject: str) -> str | None:
+    """學習內容代碼屬於哪一科：社會看字首；高中自然看字首；國中自然查題庫技能的對照表，表上標不確定或跨科的不猜，回 None。"""
+    c = norm_code(code)
+    if subject == "社會":
+        return {"歷": "歷史", "地": "地理", "公": "公民"}.get(c[:1])
+    if subject != "自然":
+        return None
+    if re.match(r"[PCBE][A-Z][a-z]-V", c):
+        return {"P": "物理", "C": "化學", "B": "生物", "E": "地科"}[c[0]]
+    try:
+        table = load_json(CURRICULUM_DIR.parent / "scope-defaults.json").get("自然") or {}
+    except (OSError, ValueError):
+        return None
+    head = c.split("-")[0]
+    row = (table.get("codes") or {}).get(c)
+    if row is None and head != "Ba" and head[:1] not in "MNI" or row is None and re.fullmatch(r"I[a-d]", head):
+        row = (table.get("prefixes") or {}).get(head)  # 同主題推論；Ba（含光合作用）、M、N、跨科概念 IN 橫跨好幾科，不推
+    got = (row or {}).get("strands") or []
+    if len(got) != 1 or row.get("uncertain") or got[0] == "跨科":
+        return None
+    return "地球科學" if got[0] == "地科" else got[0]  # 會考卷型的科名
+
+
+def focus_strands(slots: list[dict], subject: str) -> int:
+    """補強題位的分科跟著弱點代碼；分科是先照官方比例排的，照留會變成「公民的代碼、寫著歷史」。
+    只改有排分科的補強題位，查不到就不寫；其他題位不動。回傳改了幾個題位。"""
+    n = 0
+    for s in slots:
+        if not s.get("focus") or not s.get("strand"):
+            continue
+        got = {code_strand(c, subject) for c in s.get("codes_hint") or []}
+        want = got.pop() if len(got) == 1 else None
+        n += s["strand"] != want
+        if want:
+            s["strand"] = want
+        else:
+            s.pop("strand")
+    return n
+
+
+def place_focus(slots: list[dict], a, scope=None, every: bool = False) -> str | None:
+    """補強卷：把診斷出來的弱點代碼放進約 focus_share 的題位，回傳要記進藍圖的說明；沒有給弱點就回 None。
+    會考與題庫卷型只用選擇題位（非選另外出）；段考、學測卷型給 every=True，是非、填充、計算的題位也用。"""
+    focus, counts = load_focus(a)
+    if not focus:
+        return None
+    level = {"易": 0, "中": 1, "難": 2}
+    pool = [s for s in slots if (s["type"] != "writing" if every else s["type"] == "choice")]
+    if not pool:
+        return "補強卷：這個卷型沒有可以放弱點代碼的題位"
+    k = max(1, round(len(pool) * a.focus_share))
+    # 補強題位：從通過率高（容易）的題位開始放，易題先確認基本功
+    targets = sorted(pool, key=lambda s: (-(s.get("target_p") or 0), level.get(s.get("difficulty"), 1)))[:k]
+    order = {id(s): i for i, s in enumerate(slots)}
+    sub_i: dict[str, int] = collections.defaultdict(int)
+    for code, s in zip(focus_sequence(focus, counts, k), sorted(targets, key=lambda s: order[id(s)])):
+        s["focus"] = True
+        s.pop("card_hint", None)
+        if code in FOCUS_EXTRA["perf"]:  # 探究能力：官方學習內容可為「無」，題目寫 perf 與 content_none
+            s.pop("codes_hint", None)
+            s["perf_hint"] = [code]
+            continue
+        s["codes_hint"] = [code]
+        subs = FOCUS_EXTRA["subtopics"].get(code)
+        if subs:  # 代碼底下的細項輪流放（例如同一個文法代碼底下的「現在完成式」）
+            s["subtopic_hint"] = subs[sub_i[code] % len(subs)]
+            sub_i[code] += 1
+    note = f"補強卷：{k} 個題位（約 {a.focus_share:.0%}）放弱點代碼 {'、'.join(focus)}，其餘照出題率"
+    outside = scope.out_of_scope([c for c in focus if c not in FOCUS_EXTRA["perf"]]) if scope is not None else []
+    return note + (f"；其中 {'、'.join(outside)} 不在出題範圍（{scope.label}），確認要不要留" if outside else "")
 
 
 def cmd_plan(a) -> int:
@@ -20656,27 +25915,13 @@ def cmd_plan(a) -> int:
         notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放；題型卡要自己找")
     else:
         notes.append("沒有給題庫：題位只有題型、題組、難度與目標通過率，代碼與題型卡要自己依範圍分配")
-    focus, focus_counts = load_focus(a)
-    if focus:
-        choice_slots = [s for s in slots if s["type"] == "choice"]
-        k = max(1, round(len(choice_slots) * a.focus_share))
-        # 補強題位：照難度由易到難輪流放弱點代碼，易題先確認基本功
-        targets = sorted(choice_slots, key=lambda s: -(s.get("target_p") or 0))[:k]
-        seq = focus_sequence(focus, focus_counts, k)
-        sub_i: dict[str, int] = collections.defaultdict(int)
-        for code, s in zip(seq, sorted(targets, key=lambda s: s["num"])):
-            s["focus"] = True
-            s.pop("card_hint", None)
-            if code in FOCUS_EXTRA["perf"]:  # 探究能力：官方學習內容可為「無」，題目寫 perf 與 content_none
-                s.pop("codes_hint", None)
-                s["perf_hint"] = [code]
-                continue
-            s["codes_hint"] = [code]
-            subs = FOCUS_EXTRA["subtopics"].get(code)
-            if subs:  # 代碼底下的細項輪流放（例如同一個文法代碼底下的「現在完成式」）
-                s["subtopic_hint"] = subs[sub_i[code] % len(subs)]
-                sub_i[code] += 1
-        notes.append(f"補強卷：{k} 個題位（約 {a.focus_share:.0%}）放弱點代碼 {'、'.join(focus)}，其餘照出題率")
+    try:
+        note = place_focus(slots, a, scope=sc)
+    except ValueError as e:
+        print(f"ERROR {e}")
+        return 1
+    if note:
+        notes.append(note)
     if a.target:
         notes.append(forms["targets"][a.target]["note"])
     rules = (forms["forms"].get(a.form) or {}).get("rules") or {}
@@ -20686,6 +25931,9 @@ def cmd_plan(a) -> int:
         k = strand_schedule(pool, rules["strands"], rules.get("strand_share") or {}, rng)
         notes.append(f"分科（strand）照正式卷的比例與短段穿插排好：{'、'.join(f'{n}{c}' for n, c in k.items())}；可互換題位，"
                      "不要改成整段同一科")
+        if focus_strands(slots, subject):
+            notes.append("補強題位的分科改照弱點代碼走（查不到的留空，寫題時自己填），其他題位維持官方比例；"
+                         + FOCUS_SHARE_NOTE)
     ur = (forms["forms"].get(a.form) or {}).get("unit_ranges")
     if ur and sc is None and (not books or set(books) == {f"B{i}" for i in range(1, 7)}):
         wf = optional_module("workflow")
@@ -20693,6 +25941,8 @@ def cmd_plan(a) -> int:
         if got:
             notes.append("依官方 113～115 年單元題數排了單元（題位的 unit；可互換題位，完成卷要在範圍內）："
                          + "、".join(f"{u}{k}" for u, k in got.items()))
+            if focus_units(slots, ur):
+                notes.append("補強題位的單元改照弱點代碼走（查不到的留空，寫題時自己填），所以單元題數不再照官方分布，關卡也不比")
     choice = [s for s in slots if s["type"] == "choice"]
     tps = [s["target_p"] for s in choice if "target_p" in s]
     counts = collections.Counter(s.get("difficulty") for s in choice)
@@ -20829,7 +26079,8 @@ def as_number(opt: str):
 
 def options_of(q: dict) -> list[str]:
     opts = q.get("options") or []
-    return [opts.get(k, "") for k in LETTERS] if isinstance(opts, dict) else list(opts)
+    got = [opts.get(k, "") for k in LETTERS] if isinstance(opts, dict) else list(opts)
+    return [str(o) if isinstance(o, (int, float)) and not isinstance(o, bool) else o for o in got]  # 選項直接寫數字也可以
 
 
 def load_fingerprint_index(subject: str, bank: Path | None, extra: list | None = None):
@@ -20848,6 +26099,123 @@ def load_fingerprint_index(subject: str, bank: Path | None, extra: list | None =
 
 def item_kind(sec: dict, q: dict) -> str:
     return q.get("item_type") or sec.get("type") or "choice"
+
+
+def has_picture(g: dict) -> bool:
+    """題組的材料有沒有圖：已經有圖檔，或寫了 visual（render 會畫）。"""
+    return bool(g.get("stimulus_img") or g.get("visual"))
+
+
+def is_letter(ans) -> bool:
+    """四選一的答案是不是剛好一個 A～D。不能寫 `ans in "ABCD"`：空字串與「AB」都是它的子字串，會被當成合法答案。"""
+    return isinstance(ans, str) and len(ans.strip()) == 1 and ans.strip() in LETTERS
+
+
+# 「如圖」要真的在指圖：「例如圖書館」「如圖鑑所列」不算
+FIGURE_WORDS = re.compile(r"(?<!例)如圖(?![書鑑])|[右左下附]圖(?![書鑑])|圖\s*[（(]")
+# 逐題診斷裡，這幾項 check 已經用更嚴的規則擋或提醒，不重複印
+DIAGNOSED_ELSEWHERE = {"duplicate_options", "position_concentration", "longest_key"}
+
+
+def shape_errors(paper: dict) -> list[str]:
+    """檢查中途停掉時找原因：哪一題哪一欄的型別錯了（題組寫成清單、小題寫成數字…）。跑得完的卷不會走到這裡。"""
+    if not isinstance(paper, dict) or not isinstance(paper.get("sections"), list):
+        return ["不是 paper.json 的格式（最外層要有 sections 清單）"]
+    out = []
+    text, num, items = (str,), (int, float), (list,)
+
+    def look(obj: dict, where: str, rules) -> None:
+        for keys, ok, want in rules:
+            for k in keys.split():
+                if obj.get(k) is not None and not isinstance(obj[k], ok):
+                    out.append(f"{where}的 {k} 要是{want}，現在是 {type(obj[k]).__name__}")
+    meta = paper.get("meta")
+    if meta is not None and not isinstance(meta, dict):
+        out.append(f"meta 要是物件，現在是 {type(meta).__name__}")
+    look(meta if isinstance(meta, dict) else {}, "meta ", (("subject stage form exam title blueprint bank", text, "文字"),))
+    groups = paper.get("groups")
+    if groups is not None and not isinstance(groups, list):
+        out.append("groups 要是題組物件的清單")
+    for i, g in enumerate(groups if isinstance(groups, list) else [], 1):
+        if not isinstance(g, dict) or not isinstance(g.get("id"), (str, int)):
+            out.append(f"groups 第 {i} 筆要是物件，而且要有 id（文字）")
+            continue
+        look(g, f"題組 {g['id']} ", (("stimulus_text", text, "文字"), ("nums", items, "題號清單")))
+        if isinstance(g.get("nums"), list) and any(not isinstance(n, int) for n in g["nums"]):
+            out.append(f"題組 {g['id']} 的 nums 每一個要是數字")
+    for i, sec in enumerate(paper["sections"], 1):
+        if not isinstance(sec, dict) or not isinstance(sec.get("questions"), list):
+            out.append(f"第 {i} 大題要是物件，questions 要是清單")
+            continue
+        look(sec, f"第 {i} 大題", (("type title", text, "文字"), ("points_each", num, "數字")))
+        for q in sec["questions"]:
+            if not isinstance(q, dict):
+                out.append(f"第 {i} 大題有一筆題目不是物件")
+                continue
+            look(q, f"第 {q.get('num')} 題（第 {i} 大題）", (
+                ("difficulty_design originality material distractors samples sample_check current_context", (dict,), "物件"),
+                ("blanks", (int, list), "格數"), ("left data_sources", items, "清單"),
+                ("num points minutes estimated_p", num, "數字"), ("group", (str, int), "題組代號（文字）"), ("slot stem process difficulty context item_type topic", text, "文字"),
+                ("solution", (str, list, dict), "文字"), ("parts", items, "小題清單"), ("options", (list, dict, str), "選項清單"),
+                ("codes", (list, dict, str), "代碼清單"), ("rubric", (list, dict, str), "規準清單"), ("distractor_notes", (list, dict, str), "誘答說明清單"),
+                ("figure", (dict,), "物件（{\"path\": 圖檔}）")))
+            if isinstance(q.get("figure"), dict) and not isinstance(q["figure"].get("path") or "", str):
+                out.append(f"第 {q.get('num')} 題（第 {i} 大題）的 figure.path 要是圖檔路徑（文字）")
+            here = f"第 {q.get('num')} 題（第 {i} 大題）的 "
+            for k, sub, ok, want in (("originality", "candidates changed", items, "清單"), ("originality", "chosen level nearest", text, "文字"),
+                                     ("difficulty_design", "decisions", items, "清單"), ("difficulty_design", "expected_minutes", num, "數字"),
+                                     ("visual", "kind type", text, "文字"), ("material", "mode ref url", text, "文字")):
+                look(q[k] if isinstance(q.get(k), dict) else {}, f"{here}{k} 裡", ((sub, ok, want),))
+            for k in ("answer", "blanks", "rubric", "codes", "distractor_notes", "left"):
+                if isinstance(q.get(k), list) and any(not isinstance(x, (str, int, float, dict) if k == "left" else (str, int, float)) or isinstance(x, bool) for x in q[k]):
+                    out.append(f"{here}{k} 每一個要是文字")
+            for p in q["parts"] if isinstance(q.get("parts"), list) else []:
+                look(p if isinstance(p, dict) else {}, f"{here}小題", (("text label", text, "文字"), ("points", num, "數字")))
+            if isinstance(q.get("options"), list) and any(not isinstance(o, (str, int, float)) or isinstance(o, bool) for o in q["options"]):
+                out.append(f"第 {q.get('num')} 題（第 {i} 大題）的 options 每一個要是文字")
+            if isinstance(q.get("parts"), list) and any(not isinstance(p, dict) for p in q["parts"]):
+                out.append(f"第 {q.get('num')} 題（第 {i} 大題）的 parts 每一筆要是物件（label、text、answer…）")
+    return out
+
+
+TIMING_HEAD = "作答時間："
+DIAG_MISSING = "找不到 scripts/item_diagnostics.py：逐題診斷沒有跑，不能當作通過（重裝技能再跑）"
+DIAG_BROKEN = "逐題診斷沒有跑完"
+
+
+def not_checked(note: str) -> bool:
+    """這一則是「檢查沒跑」而不是檢查結果：和 gates.py 找不到一樣算 ERROR。"""
+    return note == DIAG_MISSING or note.startswith(DIAG_BROKEN)
+
+
+def one_timing(notes: list[str], gate_msgs) -> list[str]:
+    """難度關卡真的講了「超過作答時間」時，拿掉逐題診斷同一件事的那一則；關卡沒講（國小卷、--skip-gates）就留著。"""
+    if not any("超過作答時間" in str(m) for m in gate_msgs):
+        return notes
+    return [m for m in notes if not (m.startswith(TIMING_HEAD) and "比作答時間多" in m)]
+
+
+def item_notes(paper: dict, *, partial: bool = False, only: set[str] | None = None) -> list[str]:
+    """逐題診斷（item_diagnostics.py）的提醒：答案、選項、詳解、配分彼此對不上，以及全卷預估時間。只提醒。
+    only 給題號字串集合時，只留和那些題目有關的（存一批時用整份卷比，只回報這一批）。"""
+    mod = optional_module("item_diagnostics")
+    if mod is None:
+        return [DIAG_MISSING]
+    try:
+        res = mod.diagnose(paper)
+        out = []
+        gsat = str((paper.get("meta") or {}).get("exam", "")).startswith("學測")
+        for f in res["findings"]:
+            if f["code"] in DIAGNOSED_ELSEWHERE or (gsat and f["code"] == "fixed_inclusion"):
+                continue
+            if only is not None and not only & set(f.get("items") or [f["where"]]):
+                continue
+            out.append(f"{mod.where_text(f)}：{f['message']}；要查：{f['check']}")
+        if not partial and only is None:
+            out += [f"{TIMING_HEAD}{m}" for _, m in mod.timing_notes(mod.timing(paper))]
+        return out
+    except Exception as e:  # noqa: BLE001 - 只提醒的診斷，出錯不擋卷
+        return [f"{DIAG_BROKEN}（{type(e).__name__}: {e}）；這一項沒有比，不能當作通過"]
 
 
 CN_OPTION = {"甲": "A", "乙": "B", "丙": "C", "丁": "D", "戊": "E", "一": "A", "二": "B", "三": "C", "四": "D", "五": "E"}
@@ -20982,8 +26350,55 @@ def check_scope_codes(paper: dict, rep: Report, sc, origin: str | None) -> None:
                  f"{'…' if len(codes) > 12 else ''}{tail}")
 
 
+def score_notes(paper: dict) -> list[str]:
+    """總分對不對得上：meta.total_score、大題標題印的「每題 5 分，共 100 分」和實際的題數、配分比。配分沒寫齊就不比。"""
+    out, total, known = [], 0.0, True
+
+    def num(v):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else None
+    for sec in paper.get("sections") or []:
+        each = num(sec.get("points_each"))
+        pts = [num(q.get("points")) if num(q.get("points")) is not None else each for q in sec.get("questions") or []]
+        if not pts:
+            continue
+        got = sum(pts) if None not in pts else None
+        total, known = total + (got or 0), known and got is not None
+        title = re.sub(r"<[^>]+>", "", str(sec.get("title") or ""))
+        per = re.search(r"每題\s*(\d+(?:\.\d+)?)\s*分(?!鐘)", title)
+        full = re.search(r"(?:共|占|佔|合計)\s*(\d+(?:\.\d+)?)\s*分(?!鐘)", title)
+        many = re.search(r"共\s*(\d+)\s*題", title)
+        if many and int(many.group(1)) != len(pts):
+            out.append(f"大題「{title}」印共 {many.group(1)} 題，實際是 {len(pts)} 題")
+        if per and None not in pts and len(set(pts)) == 1 and abs(float(per.group(1)) - pts[0]) > 1e-6:
+            out.append(f"大題「{title}」印每題 {per.group(1)} 分，配分欄是 {pts[0]:g} 分")
+        if full and got is not None and abs(float(full.group(1)) - got) > 1e-6:
+            out.append(f"大題「{title}」印共 {full.group(1)} 分，{len(pts)} 題加起來是 {got:g} 分")
+    want = num((paper.get("meta") or {}).get("total_score"))
+    if want and known and total and abs(want - total) > 1e-6:
+        out.append(f"meta.total_score 寫 {want:g} 分，全卷配分加起來是 {total:g} 分")
+    return out
+
+
 def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | None, copy_len: int, partial: bool,
-                extra_fingerprints: list | None = None, scope=None, paper_path: Path | None = None) -> None:
+                extra_fingerprints: list | None = None, scope=None, paper_path: Path | None = None, diagnose: bool = True) -> None:
+    """diagnose=False 只給 workflow 存批次用：那邊會拿合併後的整份卷做逐題診斷，才比得到前幾批，也不會同一題講兩次。"""
+    try:
+        _check_paper(paper, rep, bank, blueprint, copy_len, partial, extra_fingerprints, scope, paper_path)
+    except (TypeError, AttributeError, ValueError, KeyError):
+        bad = shape_errors(paper)
+        if not bad:
+            raise
+        rep.broken = True  # 欄位型別錯到檢查跑不下去：說清楚是哪一題哪一欄，不丟一串程式錯誤
+        for m in bad:
+            rep.err(m)
+        rep.err("格式不對，後面的檢查都沒有跑完；先修好上面幾項再重跑")
+        return
+    for m in item_notes(paper, partial=partial) if diagnose else ():
+        (rep.err if not_checked(m) else rep.warn)(m)
+
+
+def _check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | None, copy_len: int, partial: bool,
+                 extra_fingerprints: list | None = None, scope=None, paper_path: Path | None = None) -> None:
     try:
         sc, origin = paper_scope(paper, blueprint, scope, paper_path, bank)
     except ValueError as e:
@@ -21036,7 +26451,7 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
     for sec, q in qs:
         kind = item_kind(sec, q)
         where = f"{KIND_LABEL.get(kind, kind)}第 {q.get('num')} 題"
-        stim = plain(groups.get(q.get("group"), {}).get("stimulus_text", "")) if q.get("group") else ""
+        stim = plain(groups.get(q.get("group"), {}).get("stimulus_text") or "") if q.get("group") else ""
         stem_raw = q.get("stem", "") or q.get("prompt", "")
         stem = plain(stem_raw)
         opts = options_of(q)
@@ -21070,13 +26485,13 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
             rep.err(f"{where}：沒有 source（self／改編自…／bank:…）")
         if src.startswith("bank:"):
             has_bank_original = True
-        if re.search(r"如圖|右圖|左圖|下圖|附圖|圖\s*[（(]", stem_raw) and not q.get("figure") and not (
-                q.get("group") and groups.get(q["group"], {}).get("stimulus_img")):
+        if FIGURE_WORDS.search(stem_raw) and not q.get("figure") and not (
+                q.get("group") and has_picture(groups.get(q["group"], {}))) and not q.get("visual"):
             rep.err(f"{where}：題幹寫「如圖」但沒有 figure")
         for w in G["fiction_words"]:
             if w in alltext:
                 rep.err(f"{where}：出現「{w}」這類虛構聲明；假設情境用「某國」「某商店」就好")
-        if leadin.search(stem_raw) or (q.get("group") and leadin.search(groups.get(q["group"], {}).get("stimulus_text", ""))):
+        if leadin.search(stem_raw) or (q.get("group") and leadin.search(groups.get(q["group"], {}).get("stimulus_text") or "")):
             rep.err(f"{where}：題組引導語（「回答第 X～Y 題」）不要自己寫，render 會依科目印")
         if R.get("counting") and any(w in stem for w in G["counting_words"]):
             rep.err(f"{where}：{subject}不出數數題")
@@ -21086,8 +26501,8 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         stat = re.compile(r"(\d|[〇零一二兩三四五六七八九十百千萬億]{2,})\s*" + G["stat_units"])
         year = re.compile(r"(西元|民國)\s*\d{2,4}\s*年|\d{4}\s*年")
         hypo = ("某", "假設", "假如")
-        gtext = groups.get(q.get("group"), {}).get("stimulus_text", "") if q.get("group") else ""
-        sentences = re.split(r"[。！？!?\n]", gtext + stem_raw + "".join(opts))
+        gtext = groups.get(q.get("group"), {}).get("stimulus_text") or "" if q.get("group") else ""
+        sentences = re.split(r"[。！？!?\n]", gtext + stem_raw + "".join(str(o) for o in opts))
         real = any(stat.search(s) and (any(w in s for w in G["claim_words"]) or year.search(s))
                    and not any(h in s for h in hypo) for s in sentences)
         table_like = (q.get("stimulus_type") in ("統計圖", "表格")
@@ -21124,7 +26539,15 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
                     rep.err(f"{where}：和題庫 {qid} 有連續 {copy_len} 字相同（「{run}」）；新題要改寫，原題要標 bank:{qid}")
                     break
         k_opts = int(sec.get("options") or k_default)
-        if kind in ("multi", "fill", "truefalse", "match") or (kind == "choice" and k_opts != 4) or (
+        bank_ = sec.get("shared_options")
+        if isinstance(bank_, list) and bank_ and not sec.get("options"):
+            k_opts = len(bank_)
+        for k in ("table", "chart"):
+            if q.get(k) or (q.get("group") and groups.get(q["group"], {}).get(k)):
+                rep.warn(f"{where}：有 {k} 資料，但題本不會印這個欄位；表格與圖表寫成 visual（kind: table 或 chart），render 才會畫出來")
+        if kind == "multi" and not sec.get("options") and k_opts == 4 and 5 <= len(opts) <= 6:
+            k_opts = len(opts)  # 段考多選沒有固定幾個選項（高中多半五個）；卷型或大題有寫 options 時照寫的
+        if kind in ("multi", "fill", "truefalse", "match") or (kind == "choice" and (k_opts != 4 or bank_ and not opts)) or (
                 kind not in ("choice", "essay", "writing")):
             errs, warns = lint_other(q, sec, kind, form, meta, k_opts)
             for m in errs:
@@ -21149,7 +26572,7 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         if len({re.sub(r"\s+", "", str(o)).replace("−", "-") for o in opts}) < 4:
             rep.err(f"{where}：選項有重複")
         ans = str(q.get("answer", "")).strip()
-        if ans not in LETTERS:
+        if not is_letter(ans):
             rep.err(f"{where}：answer 要是 A～D")
             continue
         idx = LETTERS.index(ans)
@@ -21187,7 +26610,7 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         lo, hi = G["group_size"]
         if got and not lo <= len(got) <= hi:
             rep.err(f"題組 {gid}：{len(got)} 題，要 {lo}～{hi} 題")
-        if not g.get("stimulus_text") and not g.get("stimulus_img"):
+        if not g.get("stimulus_text") and not has_picture(g):
             rep.err(f"題組 {gid}：沒有引文")
     if elem_unknown:
         rep.warn(f"國小卷：{len(set(elem_unknown))} 個代碼（{'、'.join(sorted(set(elem_unknown))[:6])}…）不在內附課綱（只有國中、高中），"
@@ -21247,6 +26670,10 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         lo, hi = form["choice_range"]
         if not lo <= len(choice) <= hi:
             rep.warn(f"選擇題 {len(choice)} 題，正式會考是 {lo}～{hi} 題（縮小版的卷子，等級換算會不準）")
+    if not qs:
+        rep.err("這份卷沒有任何題目")
+    for m in score_notes(paper):
+        rep.warn(m)
     n = len(choice)
     if not n:
         return
@@ -21257,7 +26684,7 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         (rep.err if full else rep.warn)(msg + ("" if full else "（不是完整卷，只提醒）"))
     # 四選一的答案分布；五選一、多選的答案規律交給 gates.py（依選項數調整）
     answers = [str(q.get("answer", "")).strip() for q in choice
-               if str(q.get("answer", "")).strip() in LETTERS and len(options_of(q)) == 4] if k_default == 4 else []
+               if is_letter(q.get("answer")) and len(options_of(q)) == 4] if k_default == 4 else []
     dist = collections.Counter(answers)
     if len(answers) >= G["balance_min_items"]:
         for L in LETTERS:
@@ -21276,9 +26703,9 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
     lengths = []
     for q in choice:
         opts = options_of(q)
-        if len(opts) != 4 or str(q.get("answer")) not in LETTERS:
+        if len(opts) != 4 or not is_letter(q.get("answer")):
             continue
-        idx = LETTERS.index(str(q["answer"]))
+        idx = LETTERS.index(str(q["answer"]).strip())
         L = [len(plain(o)) for o in opts]
         lengths += L
         if L[idx] == max(L) and L.count(max(L)) == 1:
@@ -21339,11 +26766,13 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
             # 社會單題缺 strand 上面逐題擋；自然的題組題少一題沒標，比例檢查就會整個略過，所以直接擋
             miss = [q.get("num") for q in choice if not q.get("strand")]
             rep.err(f"第 {miss[:10]} 題沒有 strand（{'、'.join(R['strands'])}）；{subject}每一題（含題組）都要標，才算得出各科比例")
+        weak = bool(meta.get("focus_codes"))
+        spread = (lambda m: rep.warn(f"{m}（{FOCUS_SHARE_NOTE}）")) if weak else rep.err  # 補強卷的分科比例與換科只提醒
         if base and all(base):
             for s, (lo, hi) in R["strand_share"].items():
                 share = base.count(s) / len(base)
                 if not lo <= share <= hi and len(base) >= 20:
-                    rep.err(f"{s}佔 {share:.0%}，要 {lo:.0%}～{hi:.0%}")
+                    spread(f"{s}佔 {share:.0%}，要 {lo:.0%}～{hi:.0%}")
         if subject == "社會" and len(singles) >= 20 and all(singles):
             runs, cur, switches = 1, 1, 0
             for x, y in zip(singles, singles[1:]):
@@ -21351,7 +26780,7 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
                 switches += x != y
                 runs = max(runs, cur)
             if runs > R["max_strand_run"] or switches < R["min_strand_switches"]:
-                rep.err(f"社會單題同科連續最多 {runs} 題、換科 {switches} 次；要連續 ≤ {R['max_strand_run']}、換科 ≥ {R['min_strand_switches']}")
+                spread(f"社會單題同科連續最多 {runs} 題、換科 {switches} 次；要連續 ≤ {R['max_strand_run']}、換科 ≥ {R['min_strand_switches']}")
         if subject == "社會":
             hidden = sum(1 for q in choice if q.get("hidden_concept"))
             if n >= 20 and hidden < R["hidden_concept_min"] * n:
@@ -21426,26 +26855,46 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
 
 def cmd_check(a) -> int:
     src = Path(a.paper)
-    paper = load_json(src)
-    meta = paper.setdefault("meta", {})
+    try:
+        paper = load_paper(src)
+    except ValueError as e:
+        print(f"ERROR {e}")
+        print("PAPER_CHECK errors=1 warnings=0")
+        return 1
+    if not isinstance(paper.get("meta"), dict):
+        paper["meta"] = {}
+    meta = paper["meta"]
     if a.stage:
         meta["stage"] = a.stage
     rep = Report()
+    for k in ("bank", "blueprint"):
+        if meta.get(k) is not None and not isinstance(meta[k], str):
+            rep.err(f"meta 的 {k} 要是路徑（文字），現在是 {type(meta.pop(k)).__name__}；當作沒寫")
     bank = Path(a.bank) if a.bank else resolve_near(meta.get("bank"), src)
     if bank and not bank.exists():
         rep.warn(f"找不到題庫 {bank}，沒有比對題庫原文")
         bank = None
     bpath = Path(a.blueprint) if a.blueprint else resolve_near(meta.get("blueprint"), src)
     bp = load_json(bpath) if bpath and bpath.exists() else None
+    weak = sorted({c for s in (bp or {}).get("slots") or [] if s.get("focus") for c in (s.get("codes_hint") or []) + (s.get("perf_hint") or [])})
+    if weak:
+        meta.setdefault("focus_codes", weak)  # 藍圖是補強卷：關卡不比官方單元題數（只在這次檢查用，不寫回檔案）
     check_paper(paper, rep, bank, bp, a.copy_len, a.partial, a.fingerprints, scope=getattr(a, "scope", None), paper_path=src)
-    if not a.skip_gates:
+    if not a.skip_gates and not rep.broken:
         gates = optional_module("gates")
         if gates is None:
-            rep.warn("找不到 scripts/gates.py，分學習階段的品質關卡沒有跑")
+            rep.err("找不到 scripts/gates.py，分學習階段的品質關卡沒有跑，不能當作通過（重裝技能再跑；只想看共同檢查就加 --skip-gates）")
         else:
-            res = gates.run_gates(paper, gates.build_profile(paper, stage=a.stage),
-                                  bank=bank, base=src.resolve().parent, partial=a.partial,
-                                  against=getattr(a, "against", None) or [])
+            try:
+                res = gates.run_gates(paper, gates.build_profile(paper, stage=a.stage),
+                                      bank=bank, base=src.resolve().parent, partial=a.partial,
+                                      against=getattr(a, "against", None) or [])
+            except (TypeError, AttributeError, ValueError, KeyError):
+                bad = shape_errors(paper)
+                if not bad:
+                    raise
+                res = {"errors": bad + ["格式不對，品質關卡沒有跑完；先修好上面幾項再重跑"], "warnings": []}
+            rep.warnings = one_timing(rep.warnings, res["errors"] + res["warnings"])
             rep.errors += res["errors"]
             rep.warnings += res["warnings"]
     return rep.done("PAPER_CHECK" + ("（批次）" if a.partial else ""))
@@ -21706,12 +27155,53 @@ def paper_sha_variants(src: Path) -> set[str]:
     return out
 
 
+ASSET_NAME = re.compile(r"\.(?:png|jpe?g|gif|webp|svg)$", re.I)
+
+
+def asset_hashes(obj, base: Path) -> dict[str, str]:
+    """卷子（或一題、一個題組）用到的圖檔 → {相對路徑: 內容雜湊}。同檔名換了圖，paper.json 一個字都沒變，要看檔案內容才知道。
+    只收看起來是圖檔的相對路徑；檔案不在的記成空字串。"""
+    import hashlib
+    base, out = Path(base), {}
+
+    def walk(x):
+        if isinstance(x, dict):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+        elif isinstance(x, str) and len(x) < 300 and "\n" not in x and ASSET_NAME.search(x) and "://" not in x and x not in out:
+            p = base / x
+            try:
+                inside = p.resolve().is_relative_to(base.resolve())
+                out[x] = hashlib.sha256(p.read_bytes()).hexdigest() if inside and p.is_file() else ""
+            except OSError:
+                out[x] = ""
+    walk(obj)
+    return out
+
+
+def changed_assets(rec: dict, src: Path) -> list[str]:
+    """排版紀錄之後換過內容的圖檔；舊紀錄沒有記圖檔就回空清單。"""
+    old = rec.get("assets")
+    if not isinstance(old, dict):
+        return []
+    try:
+        cur = asset_hashes(load_json(Path(src)), Path(src).resolve().parent)
+    except (OSError, ValueError):
+        return []
+    return sorted(k for k in set(old) | set(cur) if old.get(k) != cur.get(k))
+
+
 def layout_record_matches(rec: dict, src: Path) -> bool:
     """排版紀錄是不是綁這一版 paper.json。新紀錄比內容雜湊（不含 paper_uid）；0.8.0 早期的紀錄是檔案位元組的雜湊，
     也接受「拿掉 paper_uid 後照工具的寫法重新寫出來」的位元組，所以 paper.json 裡多了 paper_uid 不會被當成內容改過。"""
     want = rec.get("paper_sha256")
     src = Path(src)
     if not want or not src.exists():
+        return False
+    if changed_assets(rec, src):
         return False
     if rec.get("paper_hash") == PAPER_HASH:
         return want == paper_content_sha(src)
@@ -21731,7 +27221,8 @@ def write_layout_record(src: Path, outdir: Path, rep: Report, *, checked: bool, 
     import hashlib
     outdir.mkdir(parents=True, exist_ok=True)
     rec = {"schema": LAYOUT_SCHEMA, "paper": src.name,
-           "paper_sha256": paper_content_sha(src), "paper_hash": PAPER_HASH, "how": how, "checked": checked,
+           "paper_sha256": paper_content_sha(src), "paper_hash": PAPER_HASH,
+           "assets": asset_hashes(load_json(src), src.resolve().parent), "how": how, "checked": checked,
            "pdfs": sorted(Path(x).name for x in pdfs or []),
            "error_count": len(rep.errors), "warning_count": len(rep.warnings), "errors": rep.errors[:30],
            "at": datetime.datetime.now().isoformat(timespec="seconds")}
@@ -22363,6 +27854,1436 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_PHOTO_PY_9AFCE4F21C
 
+# mock-exam-builder/scripts/practice_page.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/practice_page.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/practice_page.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_PRACTICE_PAGE_PY_EF5FC94A09'
+#!/usr/bin/env python3
+# 做法參考 niansia/taiwan-exam（MIT，© 2026 niansia）的 hosted_practice.py、practice.html、learning_studio.py；程式／文字為重寫
+"""離線自習頁、空白答題卡、適性練習（mock-exam-builder）。產生單一 HTML，不連網、不用伺服器。
+
+指令：
+  paper    <paper.json> --out <資料夾>    自習頁：照原題序作答、計時、標記；交卷後逐題看詳解，只重練答錯／沒答／標記的題
+  adaptive <paper.json> --out <資料夾> [--diagnosis DIAGNOSIS.json] [--start 易|中|難]
+                                          適性練習：一次一題，答錯先練同能力低一級的新題，答對往上一級
+  sheet    --out <資料夾> [--title --size 1-200 --labels ABCD --subject 數學 --multi 7-12 --manual 26-27]
+                                          空白答題卡：手上已有紙本或 PDF 題本時用，不含題目與答案
+  check    <頁面.html>                    檢查頁面：沒有外部連結、安全政策在、標示齊全
+
+共用選項：--style <風格檔.yaml|none>（預設讀 {{SYNC_ROOT}}/knowledge/arry-personal-style.yaml）、--title、--force（蓋掉同名但內容不同的檔）
+
+自習頁與適性練習都**含答案**：檔名與頁面會標「含答案，個人練習用」，不可以發給應試者（要發的是 paper.py render 的題本）。
+作答紀錄（format: mock-exam-builder/practice-record）交給 learning-diagnosis 的 diagnose.py；格式與限制見 references/practice-pages.md。
+"""
+from __future__ import annotations
+
+# 標準函式庫；題目文字與圖片用同一個資料夾的 layout.py，畫圖用 figure.py
+import argparse
+import base64
+import contextlib
+import hashlib
+import io
+import json
+import math
+import re
+import sys
+import tempfile
+import unicodedata
+from html import unescape
+from html.parser import HTMLParser
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+SKILL_DIR = SCRIPTS.parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+import layout  # noqa: E402  題目文字轉 HTML、圖片安全檢查與內嵌都沿用版面程式
+
+TEMPLATE = SKILL_DIR / "assets" / "practice-page.html"
+CURRICULUM = SKILL_DIR.parent / "question-bank-builder" / "assets" / "curriculum"
+STYLE = SKILL_DIR.parent.parent / "knowledge" / "arry-personal-style.yaml"
+RECORD_FORMAT = "mock-exam-builder/practice-record"
+ANSWER_TAG = "含答案，個人練習用"
+LETTERS = "ABCDEFGHIJ"
+LEVELS = {"易": 1, "中": 2, "難": 3}
+MAX_ITEMS = 500
+MAX_SHEET = 200
+BIG_PAGE = 25_000_000
+CHOICE = {"choice", "single", "mc", "reading", "listening"}
+MULTI = {"multi", "multiple"}
+SHORT = {"choice": "選擇", "multi": "多選", "fill": "填充", "truefalse": "是非", "match": "配合", "mixed": "混合題",
+         "essay": "非選", "writing": "寫作"}
+TAG_OF = {"choice": "單選", "multi": "多選", "truefalse": "是非", "fill": "填充", "match": "配合", "open": "自己核對"}
+STEPS_NEEDED = ("自檢", "審查", "盲測")
+SUBJECTS = ("國文", "英語", "數學", "社會", "自然", "寫作")
+TRUE_WORDS = {"○", "◯", "〇", "O", "T", "TRUE", "V", "✓", "✔", "√", "對", "是", "正確"}
+FALSE_WORDS = {"×", "✕", "╳", "✗", "✘", "X", "F", "FALSE", "錯", "否", "錯誤", "不正確"}
+MAX_MINUTES = 600
+
+
+class PageError(Exception):
+    """卷子有問題，產生頁面會出錯：列出來、結束碼 1，不寫檔。"""
+
+    def __init__(self, problems: list[str]):
+        super().__init__("\n".join(problems))
+        self.problems = problems
+
+
+# ───────────── 風格：產生時讀風格檔，沒有就用本技能的預設 ─────────────
+# 變數名 → (風格檔 colors 裡的鍵, 沒有風格檔時的預設)
+VARS = {
+    "paper": ("paper", "#F3F5F7"), "card": ("snow", "#FFFFFF"), "line": ("sand", "#D5DBE1"), "ink": ("ink", "#1F2830"),
+    "sub": ("tea", "#52606B"), "brand": ("persimmon", "#1D5C96"), "brand-deep": ("persimmon-deep", "#174A79"),
+    "brand-mist": ("persimmon-mist", "#E4EFF9"), "btn-a": ("persimmon-light", "#2A6FAE"), "btn-b": ("persimmon-roast", "#123A60"),
+    "mark": ("honey", "#EFBF3A"), "mark-deep": ("honey-deep", "#6F5200"), "mark-mist": ("honey-mist", "#FBF2D6"),
+    "ok": ("sprout", "#2F7A46"), "ok-deep": ("sprout-deep", "#25623A"), "ok-mist": ("sprout-mist", "#E5F3E9"),
+    "bad": ("rouge", "#A93A3A"), "bad-deep": ("rouge-deep", "#8C2F2F"), "bad-mist": ("rouge-mist", "#FBE9E9"),
+}
+FONT_FALLBACK = '"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif'
+
+
+def read_style(path: Path | None) -> tuple[dict[str, str], str, str]:
+    """→ (CSS 變數, 內文字型, 來源說明)。只讀風格檔的色碼與內文字型；讀不到的項目逐項用預設。"""
+    colors = {k: d for k, (_, d) in VARS.items()}
+    font, note = "", "本技能預設"
+    if path and Path(path).is_file():
+        text = Path(path).read_text(encoding="utf-8")
+        found = {}
+        for m in re.finditer(r"([A-Za-z][\w-]*)\s*:\s*\{[^{}\n]*?hex:\s*\"?(#[0-9A-Fa-f]{6})\b", text):
+            found.setdefault(m.group(1), m.group(2))
+        for m in re.finditer(r"key:\s*([\w-]+)\s*,[^{}\n]*?hex:\s*\"?(#[0-9A-Fa-f]{6})\b", text):
+            found.setdefault(m.group(1), m.group(2))
+        hit = 0
+        for k, (key, _) in VARS.items():
+            if key in found:
+                colors[k], hit = found[key], hit + 1
+        m = re.search(r"^\s*body:\s*\{\s*family:\s*\"([^\"<>;{}\\]{1,60})\"", text, re.M)
+        font = m.group(1) if m else ""
+        note = f"{Path(path).name}（{hit}/{len(VARS)} 個顏色）" if hit else f"{Path(path).name} 讀不到顏色，改用本技能預設"
+    return colors, (f'"{font}",' if font else "") + FONT_FALLBACK, note
+
+
+# ───────────── 數學與文字 ─────────────
+GAP = re.compile(r"__(\d{1,3})__")
+
+
+class MathText:
+    """題目文字 → 安全的 HTML，全部交給 layout.TextCtx（跳脫、巢狀分數、聯立式、矩陣、金額的 $ 都和題本同一套）；
+    這裡只多做網頁要的事：空格編號的樣式、分數不和正負號拆行、記下排不出來的記號。"""
+
+    def __init__(self, subject: str, variant: str, gsat_math: bool = False):
+        self.ctx = layout.TextCtx(subject, variant, "browser", gsat_math)
+        self.odd: list[str] = []
+
+    def rich(self, s, where: str = "") -> str:
+        out = self.ctx.rich(s)
+        left = layout.LEFTOVER.search(unescape(re.sub(r"<[^>]+>", "", out))) if where else None
+        if left:
+            self.odd.append(f"{where}：{left.group(0)}")
+        out = re.sub(r'([−+\-±(（])(<span class="(?:frac|rad|mat)\b)', "\\1\u2060\\2", out)
+        return GAP.sub(r'<span class="gapno">\1</span>', out)
+
+
+# ───────────── 讀卷子 ─────────────
+def as_list(x) -> list:
+    return x if isinstance(x, list) else [] if x is None else [x]
+
+
+def plain_answer(s) -> str | None:
+    """填充答案能不能拿來和學生打的字直接比對：能就回傳純文字，拿不準回傳 None（交給學生自己核對）。
+    分數記號只有「整個答案就是一個簡單分數」才換成 a/b：1{frac(1,2)} 換了會變 11/2，{frac(a+b,2)} 換了會變 a+b/2。"""
+    t = re.sub(r"^\s*(?:\$(.*)\$|\\\((.*)\\\))\s*$", lambda m: m.group(1) or m.group(2) or "", str(s), flags=re.S).strip()
+    simple = r"([0-9A-Za-zπ.]+)"
+    m = re.fullmatch(rf"([-−]?)\s*(?:\{{frac\({simple},{simple}\)\}}|\\[dt]?frac\{{{simple}\}}\{{{simple}\}})", t)
+    if m:
+        return f"{m.group(1)}{m.group(2) or m.group(4)}/{m.group(3) or m.group(5)}"
+    return None if not t or re.search(r"[{}\\$]", t) else t
+
+
+def letters_of(ans, labels: list[str]) -> list[str] | None:
+    """答案 → 選項字母清單；學測數學印 (1)～(5) 時數字也收。看不懂或超出範圍回傳 None。"""
+    raw = "".join(str(a) for a in ans) if isinstance(ans, (list, tuple)) else str("" if ans is None else ans)
+    raw = re.sub(r"[\s,、，()（）.]", "", unicodedata.normalize("NFKC", raw)).upper()
+    if raw.isdigit():
+        raw = "".join(LETTERS[int(c) - 1] if 0 < int(c) <= len(LETTERS) else "?" for c in raw)
+    got = list(raw)
+    if not got or len(set(got)) != len(got) or any(g not in labels for g in got):
+        return None
+    return sorted(got)
+
+
+def kind_of(sec: dict, q: dict) -> str:
+    """每一題怎麼作答：choice、multi、truefalse、fill、match、open（自己核對）。"""
+    t = str(q.get("item_type") or q.get("type") or sec.get("type") or "").strip()
+    if t in CHOICE:
+        return "choice"
+    if t in MULTI:
+        return "multi"
+    if t in ("fill", "truefalse", "match"):
+        return t
+    if t in ("essay", "writing"):
+        return "open"
+    if q.get("options") or q.get("options_n"):
+        return "multi" if len(letters_of(q.get("answer"), list(LETTERS)) or []) > 1 else "choice"
+    return "open" if q.get("parts") or q.get("rubric") or not q.get("answer") else "fill"
+
+
+def norm_code(c) -> str:
+    return str(c).replace("Ⅳ", "IV").replace("Ⅴ", "V").strip()
+
+
+def code_names(subject: str) -> dict[str, str]:
+    """課綱代碼 → 短名稱（題庫技能的內附課綱；沒有就只印代碼）。"""
+    p = CURRICULUM / f"{'國文' if subject == '寫作' else subject}.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for row in (d.get("content") or []) + (d.get("senior_high") or []) + (d.get("performance") or []):
+        name = re.split(r"[：:。；]", str(row.get("text") or ""))[0].strip()
+        if row.get("code") and name:
+            out.setdefault(norm_code(row["code"]), name[:24])
+    return out
+
+
+def misconceptions(q: dict, kind: str) -> dict[str, dict]:
+    """選錯哪個選項＝哪種誤解（只有單選）。紀錄只帶誤解代碼與單元；誘答說明是自由文字，常常帶出題目或正解，一律不進紀錄。"""
+    out = {}
+    for k, v in (q.get("distractors") or {}).items() if kind == "choice" and isinstance(q.get("distractors"), dict) else []:
+        code = str(v.get("code") or "") if isinstance(v, dict) else ""
+        if re.fullmatch(r"[a-z][a-z0-9_]{1,40}", code):
+            unit = norm_code(v.get("unit") or "")
+            out[str(k).upper()] = {"code": code, **({"unit": unit} if re.fullmatch(r"[A-Za-z\u4e00-\u9fff]{1,4}-[A-Za-z0-9]{1,5}-\d+", unit) else {})}
+    return out
+
+
+def option_texts(x) -> list:
+    """選項寫成清單或 {"A": …} 都收；只寫數字（選項數）回傳空清單。"""
+    return [x[k] for k in sorted(x)] if isinstance(x, dict) else list(x) if isinstance(x, list) else []
+
+
+def question_key(paper: dict, sec: dict, q: dict) -> str | None:
+    """這一題是誰：題庫的題認題庫 id，其他認卷名、題號與題目內容的雜湊（不含答案、詳解與代碼）；沒有內容可認回傳 None。
+    learning-diagnosis/scripts/diagnose.py 有同一個算法，改一邊要改兩邊；兩邊的測試會互相比對。"""
+    src = str(q.get("source") or "")
+    if src.startswith("bank:"):
+        return src
+    meta = paper.get("meta") if isinstance(paper.get("meta"), dict) else {}
+    group = next((g for g in paper.get("groups") or [] if isinstance(g, dict) and g.get("id") == q.get("group")), {}) if q.get("group") else {}
+    pic = lambda o: o.get("visual") or (o["figure"].get("path") if isinstance(o.get("figure"), dict) else o.get("figure"))  # noqa: E731 - 圖說、大小不算
+    parts = [[p.get("text"), p.get("table"), pic(p)] for p in q.get("parts") or [] if isinstance(p, dict)]
+    body = [q.get("stem"), q.get("prompt"), q.get("options"), q.get("left"), q.get("table"), pic(q), parts,
+            group.get("stimulus_text"), group.get("table"), group.get("visual") or group.get("stimulus_img")]
+    if not any(body):
+        return None
+    seed = [meta.get("title"), sec.get("type"), q.get("num"), q.get("slot"), body]
+    return "q:" + hashlib.sha256(json.dumps(seed, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:24]
+
+
+class Reader:
+    """paper.json → 題目清單（給 JavaScript 的資料）＋靜態 HTML（題目、選項、詳解都在這裡先轉好、先跳脫）。"""
+
+    def __init__(self, paper: dict, base: Path, tmp: Path):
+        self.paper, self.base, self.tmp = paper, Path(base), Path(tmp)
+        self.meta = paper.get("meta") or {}
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+        raw = str(self.meta.get("subject") or "").strip().replace("英文", "英語")
+        self.subject = next((x for x in SUBJECTS if x in raw), raw)      # 「數學A」「英文」歸到同一科，紀錄才接得上診斷
+        form = str(self.meta.get("form") or "")
+        self.digits = form.startswith("gsat-數學")
+        self.t = MathText(self.subject, form.split("-", 1)[-1] if form.startswith("gsat") else self.subject, self.digits)
+        self.images = layout.Images(self.base, self.warn)
+        self.items: list[dict] = []
+        self.html: list[str] = []
+        self.seen: list = []          # 算題目指紋用
+        self.bare: list[str] = []     # 沒有詳解的題
+        self.uncoded: list[str] = []  # 沒有單元代碼的題
+
+    def warn(self, m: str) -> None:
+        if m not in self.warnings:
+            self.warnings.append(m)
+
+    # 圖
+    def picture(self, info: dict | None, alt: str, caption: str = "", spec=None) -> str:
+        if not info:
+            return ""
+        self.seen.append(spec if spec is not None else hashlib.sha256(info["data"]).hexdigest())   # 程式畫的圖認規格，不認畫法
+        self.seen.append(caption)
+        cap = f"<figcaption>{layout.esc(caption)}</figcaption>" if caption else ""
+        return (f'<figure class="fig"><div class="pic"><img src="{info["uri"]}" alt="{layout.esc(alt)}" decoding="async" '
+                f'width="{info["px"][0]:g}" height="{info["px"][1]:g}"></div>{cap}</figure>')
+
+    def draw(self, spec, name: str, where: str) -> dict | None:
+        import figure  # 用到圖形規格才載入
+        try:
+            p = Path(figure.render(spec, self.tmp, name, stage=self.meta.get("stage"), base=self.base))
+        except Exception as exc:  # noqa: BLE001 - 任何畫圖錯誤都要擋下來，不能少一張圖還說成功
+            self.errors.append(f"{where}：圖畫不出來（{exc}）")
+            return None
+        return self.images.get(p.name, where, self.tmp)
+
+    def figure_html(self, obj: dict, where: str, name: str) -> str:
+        fig = obj.get("figure")
+        info = None
+        if fig:
+            info = self.images.get(fig, where)
+            if info is None:
+                self.errors.append(f"{where}：有附圖但讀不到（{fig.get('path') if isinstance(fig, dict) else fig}）")
+        elif obj.get("visual"):
+            info = self.draw(obj["visual"], name, where)
+        fig = fig if isinstance(fig, dict) else {}
+        cap = "　".join(str(fig[k]) for k in ("caption", "credit") if fig.get(k))
+        vis = obj.get("visual") if isinstance(obj.get("visual"), dict) else {}
+        alt = fig.get("alt") or vis.get("alt")
+        return self.picture(info, str(alt or f"{where}的圖"), cap, None if fig else obj.get("visual"))
+
+    def table_html(self, table) -> str:
+        if not isinstance(table, list) or not all(isinstance(r, list) for r in table) or not table:
+            return ""
+        self.seen.append(table)
+        rows = []
+        for i, r in enumerate(table):
+            tag = "th" if i == 0 else "td"
+            rows.append("<tr>" + "".join(f'<{tag}{" class=long" if len(str(c)) > 14 else ""}>{self.t.rich(c)}</{tag}>' for c in r) + "</tr>")
+        return f'<div class="tbl"><table>{"".join(rows)}</table></div>'
+
+    def alt_text(self, s) -> str:
+        """題庫只有題目圖時附的文字版（自動擷取，可能有錯字）。"""
+        lines = [re.sub(r"[ \t]{2,}", " ", ln).strip() for ln in str(s or "").splitlines()]
+        body = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+        if not body:
+            return ""
+        return (f'<details class="alt"><summary>看文字版（自動擷取，可能有錯字，以圖為準）</summary>'
+                f'<div>{layout.esc(body).replace(chr(10), "<br>")}</div></details>')
+
+    # 題組
+    def group_html(self, g: dict, nums: str) -> str:
+        where = f"題組 {g.get('id')}"
+        inner = "".join(f"<p>{self.t.rich(p, where)}</p>" for p in re.split(r"\n\s*\n", str(g.get("stimulus_text") or "")) if p.strip())
+        self.seen.append(str(g.get("stimulus_text") or ""))
+        info = None
+        if g.get("stimulus_img"):
+            info = self.images.get(g["stimulus_img"], where)
+            if info is None:
+                self.errors.append(f"{where}：材料圖讀不到（{g['stimulus_img']}）")
+        elif g.get("visual"):
+            info = self.draw(g["visual"], f"g{g.get('id')}", where)
+        inner += self.picture(info, f"{where}的材料圖", spec=None if g.get("stimulus_img") else g.get("visual")) + self.table_html(g.get("table")) + self.alt_text(g.get("alt_text"))
+        if not inner:
+            self.warn(f"{where}沒有材料文字也沒有圖")
+        return (f'<section class="stim card" data-group="{layout.esc(g.get("id"))}"><p class="kick">{layout.esc(nums)}共用的材料</p>'
+                f"{inner}</section>")
+
+    # 選項
+    def option_list(self, sec: dict, q: dict, kind: str, where: str, i: int) -> tuple[list[str], list[str], str]:
+        """→ (代號, 印在頁面的標記, HTML)"""
+        if kind == "truefalse":
+            opts, labels, shown = ["對", "錯"], ["O", "X"], ["○", "×"]
+        else:
+            g = self.groups.get(q.get("group")) or {}
+            # 自己的 → 題組的 → 整個大題共用的（文意選填、篇章結構）；都只寫數字時頁面只印代號
+            opts = next((o for o in map(option_texts, (q.get("options"), g.get("options"), g.get("shared_options"), sec.get("shared_options"), sec.get("options"))) if o), [])
+            n = len(opts) or next((v for v in (q.get("options_n"), sec.get("options"), g.get("options")) if isinstance(v, int) and not isinstance(v, bool)), 0)
+            if not isinstance(n, int) or not 2 <= n <= len(LETTERS):
+                self.errors.append(f"{where}：選擇題要有 2～{len(LETTERS)} 個選項（現在 {n or 0} 個）")
+                return [], [], ""
+            labels = list(LETTERS[:n])
+            shown = [str(k + 1) for k in range(n)] if self.digits else labels
+            opts = opts or [None] * n
+        texts = [json.dumps(o, ensure_ascii=False) if isinstance(o, dict) else str(o) for o in opts if o is not None]
+        if len(set(texts)) != len(texts):
+            self.errors.append(f"{where}：有兩個選項一模一樣")
+        pics: list[dict | None] = [None] * len(opts)
+        if q.get("visual_options"):
+            specs = as_list(q["visual_options"])
+            if len(specs) == len(opts):
+                pics = [self.draw(s, f"q{i}o{k}", f"{where}選項") for k, s in enumerate(specs)]
+        elif q.get("options_are_images"):
+            for k, o in enumerate(opts):
+                path = o.get("path") if isinstance(o, dict) else o
+                if re.search(r"\.(png|jpe?g|gif|svg|webp)$", str(path), re.I):
+                    pics[k] = self.images.get(o, f"{where}選項")
+                    if pics[k] is None:
+                        self.errors.append(f"{where}：選項圖讀不到（{path}）")
+        self.seen.append(texts)
+        typ = "checkbox" if kind == "multi" else "radio"
+        rows = []
+        for k, (o, lab, sh) in enumerate(zip(opts, labels, shown)):
+            body = self.picture(pics[k], f"選項 {sh}", spec=as_list(q["visual_options"])[k] if q.get("visual_options") else None) if pics[k] else (self.t.rich(o, where) if o is not None else "")
+            rows.append(f'<label class="opt" data-o="{lab}"><input type="{typ}" name="o{i}" value="{lab}"><b>{sh}</b>'
+                        f'<span class="ot">{body}</span><span class="om"></span></label>')
+        bare = " bare" if all(o is None for o in opts) else ""
+        return labels, shown, (f'<fieldset class="opts{bare}"><legend class="sr">{layout.esc(where)}的選項</legend>{"".join(rows)}</fieldset>')
+
+    def solution_html(self, q: dict, kind: str, answer: str, where: str) -> str:
+        out = [f'<p class="ans"><b>{"參考答案" if kind == "open" else "正解"}</b>　{answer}</p>'] if answer else []
+        sol = q.get("solution")
+        if sol:
+            out.append(f'<div class="why">{self.t.rich(sol, where + "詳解")}</div>')
+        for part in q.get("parts") or []:
+            lab = layout.esc(part.get("label") or "")
+            bits = [self.t.rich(part[k], where + "詳解") for k in ("answer", "solution", "model_answer") if part.get(k)]
+            if bits:
+                out.append(f'<div class="why"><b>{lab}</b> ' + "<br>".join(bits) + "</div>")
+            out += self.bullets("評分", part.get("rubric"))
+        out += self.bullets("評分標準", q.get("rubric") or q.get("rubric_levels"))
+        notes = [n for n in q.get("distractor_notes") or [] if str(n).strip()]
+        if notes and kind in ("choice", "multi"):
+            out += self.bullets("其他選項錯在哪", notes)
+        return "".join(out)
+
+    def bullets(self, head: str, rows) -> list[str]:
+        if isinstance(rows, dict):
+            rows = [f"{k}：{v if not isinstance(v, (list, tuple)) else '；'.join(map(str, v))}" for k, v in rows.items()]
+        rows = [r for r in as_list(rows) if str(r).strip()]
+        if not rows:
+            return []
+        def line(r) -> str:      # 「(C) 沒有先乘除」的代號不當成數學變數排斜體
+            m = re.match(r"^\s*[（(]\s*([A-Ja-j])\s*[)）]\s*(.*)$", str(r), re.S)
+            if not m:
+                return self.t.rich(r)
+            k = LETTERS.index(m.group(1).upper())
+            return f"<b>{k + 1 if self.digits else LETTERS[k]}</b>　{self.t.rich(m.group(2))}"
+        return [f'<div class="why"><b>{head}</b><ul>' + "".join(f"<li>{line(r)}</li>" for r in rows) + "</ul></div>"]
+
+    # 一題
+    def question(self, sec: dict, si: int, q: dict, ident: str, label: str, short: str) -> None:
+        i = len(self.items)
+        kind = kind_of(sec, q)
+        where = label
+        writing = str(q.get("item_type") or sec.get("type")) == "writing"
+        stem_src = q.get("prompt") if writing and q.get("prompt") else q.get("stem") or ""
+        stem_txt = str(stem_src).replace("{{answer}}", "＿＿＿＿＿")
+        body = f'<div class="stem">{self.t.rich(stem_txt, where)}</div>' if stem_txt.strip() else ""
+        fig = self.figure_html(q, where, f"q{i}")
+        body += fig + self.table_html(q.get("table")) + self.alt_text(q.get("alt_text"))
+        for part in q.get("parts") or []:
+            body += f'<p class="sub">{layout.esc(part.get("label") or "")} {self.t.rich(part.get("text", ""), where)}</p>'
+            if part.get("figure") or part.get("visual"):
+                body += self.figure_html(part, f"{where}{part.get('label') or ''}", f"q{i}p{len(body)}")
+            body += self.table_html(part.get("table"))
+        if not body and not q.get("group"):
+            self.errors.append(f"{where}：沒有題目文字也沒有圖")
+        labels: list[str] = []
+        shown: list[str] = []
+        key = exact = None
+        cells = 0
+        answer = ""
+        if kind in ("choice", "multi", "truefalse"):
+            labels, shown, opts = self.option_list(sec, q, kind, where, i)
+            body += opts
+            if kind == "truefalse":
+                a = unicodedata.normalize("NFKC", "" if q.get("answer") is None else str(q["answer"])).strip().upper()
+                key = ["O"] if a in TRUE_WORDS else ["X"] if a in FALSE_WORDS else None
+            else:
+                key = letters_of(q.get("answer"), labels)
+                if key and kind == "choice" and len(key) != 1:
+                    key = None
+            if labels and not key:
+                self.errors.append(f"{where}：答案「{q.get('answer')}」對不到選項")
+            answer = "、".join(shown[labels.index(k)] for k in key or [])
+        elif kind == "match":
+            left = [str(x) for x in as_list(q.get("left"))]
+            opts = [str(o) for o in as_list(q.get("options"))]
+            self.seen.append([left, opts])
+            labels = list(LETTERS[:len(opts)])
+            got = q.get("answer")
+            got = list(got) if isinstance(got, str) else [str(x).strip().upper() for x in as_list(got)]
+            if not left or not labels or len(got) != len(left) or any(g not in labels for g in got):
+                self.errors.append(f"{where}：配合題的題目、選項與答案數目對不上")
+            key, cells = got, len(left)
+            choose = '<option value="">選一個</option>' + "".join(f'<option value="{x}">{x}</option>' for x in labels)
+            body += '<ol class="bank">' + "".join(f"<li><b>{lab}</b> {self.t.rich(o, where)}</li>" for lab, o in zip(labels, opts)) + "</ol>"
+            body += "".join(f'<label class="cell"><span>{self.t.rich(x, where)}</span><select data-m="{k}">{choose}</select></label>'
+                            for k, x in enumerate(left))
+            answer = "、".join(f"{k + 1}→{g}" for k, g in enumerate(got))
+        elif kind == "fill":
+            vals = ["" if a is None else str(a).strip() for a in as_list(q.get("answer"))]
+            if not any(vals):
+                self.errors.append(f"{where}：填充題沒有答案")
+            elif not all(vals):
+                self.errors.append(f"{where}：填充題有一格沒有答案")
+            cells = max(len(vals), 1)
+            exact = [plain_answer(v) for v in vals]
+            body += "".join(f'<label class="cell"><span>{"第 " + str(k + 1) + " 格" if cells > 1 else "你的答案"}</span>'
+                            f'<input type="text" data-c="{k}" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'
+                            for k in range(cells))
+            minus = (lambda v: re.sub(r"(?<![\w)])-(?=[\d\\({])", "−", v)) if self.t.ctx.math_subject else str
+            answer = "、".join(self.t.rich(minus(v), where) for v in vals)
+        else:
+            body += ('<label class="cell"><span>作答，或記下解題想法</span><textarea data-t rows="4" maxlength="20000"></textarea></label>'
+                     '<label class="opt thin"><input type="checkbox" data-p><span class="ot">我寫在紙上了</span></label>')
+            self.seen.append([q.get("answer"), [part.get("answer") for part in q.get("parts") or []]])   # 自己核對的依據
+            if q.get("answer") and not q.get("parts"):
+                answer = self.t.rich(q["answer"], where)
+        sol = self.solution_html(q, kind, answer, where)
+        if not q.get("solution") and not any(p.get("solution") or p.get("answer") for p in q.get("parts") or []):
+            if kind == "open" and not (q.get("rubric") or q.get("rubric_levels") or answer):
+                self.errors.append(f"{where}：要自己核對，卻沒有參考答案、詳解或評分標準")
+            else:
+                self.bare.append(where)
+        codes = [norm_code(c) for c in q.get("codes") or [] if str(c).strip()]
+        perf = [norm_code(c) for c in q.get("perf") or [] if str(c).strip()]
+        sub = str(q.get("subtopic") or "").strip() or None
+        src = str(q.get("source") or "")
+        if not codes and not perf:
+            self.uncoded.append(where)
+        unit_codes = codes or perf
+        tag = TAG_OF[kind] if not writing else "寫作"
+        ctx = "｜".join(str(q.get(k)) for k in ("topic", "context", "stimulus_type", "stimulus") if q.get(k) and not isinstance(q.get(k), (dict, list)))
+        self.items.append({
+            "id": ident, "label": label, "short": short, "kind": {"choice": "pick", "multi": "pick", "truefalse": "pick"}.get(kind, kind),
+            "type": "writing" if writing else {"open": "essay"}.get(kind, kind), "multi": kind == "multi", "labels": labels, "shown": shown,
+            "key": key, "exact": exact, "cells": cells, "section": si, "group": str(q["group"]) if q.get("group") in self.groups else None,
+            "codes": codes, "perf": perf, "subtopic": sub, "content_none": bool(q.get("content_none")),
+            "difficulty": q.get("difficulty") if q.get("difficulty") in LEVELS else None,
+            "units": [c + (f"｜{sub}" if sub else "") for c in unit_codes], "ref": question_key(self.paper, sec, q),
+            "ctx": ctx[:80], "mis": misconceptions(q, kind)})
+        self.seen.append([ident, kind, stem_txt, labels, key, vals if kind == "fill" else None, [str(p.get("text") or "") for p in q.get("parts") or []]])
+        origin = f'<span class="tag">原題 {layout.esc(src[5:])}</span>' if src.startswith("bank:") else ""
+        self.html.append(
+            f'<article class="q card" id="q{i}" data-i="{i}" aria-labelledby="h{i}"><div class="qh"><h3 id="h{i}" tabindex="-1">{layout.esc(label)}</h3>'
+            f'<span class="tag">{tag}</span>{origin}</div>{body}<div class="after"></div>'
+            f'<div class="sol" id="s{i}" hidden>{sol or "<p>這題沒有詳解。</p>"}</div></article>')
+
+    def read(self) -> None:
+        secs = [s for s in self.paper.get("sections") or [] if isinstance(s, dict)]
+        self.groups = {g.get("id"): g for g in self.paper.get("groups") or [] if isinstance(g, dict) and g.get("id")}
+        allq = [(s, q) for s in secs for q in s.get("questions") or [] if isinstance(q, dict)]
+        if not self.subject:
+            self.errors.append("meta.subject 沒有寫科目")
+        if not allq:
+            self.errors.append("卷子裡沒有題目")
+        if len(allq) > MAX_ITEMS:
+            self.errors.append(f"題目 {len(allq)} 題，超過上限 {MAX_ITEMS} 題；分成幾份")
+        if self.errors:
+            return
+        nums = [str(q.get("num")) for _, q in allq]
+        unique = len(set(nums)) == len(nums) and "None" not in nums
+        labels_used: set[str] = set()
+        ids: set[str] = set()
+        done_groups: set = set()
+        for si, sec in enumerate(secs):
+            qs = [q for q in sec.get("questions") or [] if isinstance(q, dict)]
+            if not qs:
+                continue
+            title = str(sec.get("title") or SHORT.get(str(sec.get("type")), "")).strip()
+            self.seen.append([sec.get("heading"), sec.get("directions")])
+            head = "".join(f"<p>{self.t.rich(h)}</p>" for h in as_list(sec.get("heading")) if str(h).strip())
+            direc = f"<p>{self.t.rich(sec['directions'])}</p>" if sec.get("directions") else ""
+            self.html.append(f'<div class="sec" data-sec="{si}">{head}<h2>{layout.esc(title)}</h2>{direc}</div>')
+            for k, q in enumerate(qs):
+                num = q.get("num") if q.get("num") is not None else k + 1
+                word = SHORT.get(str(q.get("item_type") or sec.get("type")), "題目")
+                label = str(q.get("label") or q.get("number_display") or "").strip().rstrip(".")
+                if not label:
+                    label = f"第 {num} 題" if unique else f"{word} 第 {num} 題"
+                elif re.fullmatch(r"[\d\-–.()（）]+", label):
+                    label = f"第 {label} 題"
+                if label in labels_used:
+                    label = f"第 {si + 1} 大題 第 {num} 題"
+                if label in labels_used:
+                    label += f"（{k + 1}）"
+                labels_used.add(label)
+                ident = str(q.get("slot") or (num if unique else f"{word}{num}"))
+                if ident in ids:
+                    ident = f"{si + 1}-{k + 1}"
+                ids.add(ident)
+                g = self.groups.get(q.get("group"))
+                if g and g["id"] not in done_groups:
+                    done_groups.add(g["id"])
+                    mates = [m for m in qs if m.get("group") == g["id"]]
+                    span = f"第 {mates[0].get('num')}～{mates[-1].get('num')} 題" if len(mates) > 1 else label
+                    self.html.append(self.group_html(g, span))
+                elif q.get("group") and not g:
+                    self.errors.append(f"{label}：題組 {q['group']} 不在 groups 裡，看不到材料")
+                self.question(sec, si, q, ident, label, str(num))
+        self.sections = [str(s.get("title") or SHORT.get(str(s.get("type")), "")) for s in secs]
+        for rows, why in ((self.bare, "沒有詳解，交卷後只看得到答案或評分標準"),
+                          (self.uncoded, "沒有學習內容代碼：可以練，但結果對不到單元，不會影響下一份補強卷")):
+            if rows:
+                self.warn(f"{len(rows)} 題{why}（{'、'.join(rows[:12])}{'…' if len(rows) > 12 else ''}）")
+        for x in self.t.odd[:20]:
+            self.warn(f"{x} 這種數學寫法排不出來，頁面上會看到原始文字；改用 references/practice-pages.md〈數學式〉列的寫法，或把式子做成圖")
+
+    def fingerprint(self) -> str:
+        """學生看得到、會影響作答或核對的東西有一樣不同，就是另一份；只改詳解、評分標準、誘答說明不算。"""
+        return digest([self.subject, self.seen])
+
+    def family(self) -> str:
+        """「同一份卷改過」和「另一份同名的卷」分開：題庫的題認題庫 id，其他認題號。只用來決定要不要提醒舊進度沒接過來。"""
+        refs = [it["ref"] for it in self.items]
+        return digest(sorted(refs) if all(r.startswith("bank:") for r in refs) else [self.meta.get("title"), [it["id"] for it in self.items]])
+
+
+def digest(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:32]
+
+
+# ───────────── 組頁面 ─────────────
+def data_json(obj) -> str:
+    raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    for a, b in (("&", "\\u0026"), ("<", "\\u003c"), (">", "\\u003e"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+        raw = raw.replace(a, b)
+    return raw
+
+
+def csp_for(page: str) -> str:
+    """樣式與程式都用雜湊放行：頁面上多出任何一段程式都不會執行。"""
+    h = lambda s: "'sha256-" + base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() + "'"  # noqa: E731
+    styles = [h(m) for m in re.findall(r"<style>(.*?)</style>", page, re.S)]
+    scripts = [h(m) for m in re.findall(r'<script id="[a-z]+">(.*?)</script>', page, re.S)]
+    return ("default-src 'none'; img-src data:; style-src " + " ".join(styles) + "; script-src " + " ".join(scripts)
+            + "; base-uri 'none'; form-action 'none'")
+
+
+def build_page(mode: str, title: str, data: dict, body: str, footer: str, style: Path | None) -> tuple[str, str]:
+    colors, font, note = read_style(style)
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    css = ";".join(f"--{k}:{v}" for k, v in colors.items()) + f";--font:{font}"
+    marked = mode != "sheet"   # 沒有 JavaScript 或列印時也看得到「含答案」
+    slots = {"VARS": css, "MODE": mode, "TITLE": layout.esc(title), "BODY": body, "FOOT": footer, "DATA": data_json(data),
+             "MARK": f"（{ANSWER_TAG}）" if marked else "（答題卡）", "TAGS": f'<span class="tag">{ANSWER_TAG}</span>' if marked else ""}
+    page = re.sub(r"@@([A-Z]+)@@", lambda m: slots[m.group(1)] if m.group(1) in slots else m.group(0), tpl)
+    return page.replace("@@CSP@@", csp_for(page), 1), note
+
+
+class _Scan(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.bad: list[str] = []
+        self.scripts = 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "script":
+            self.scripts += 1
+            if a.get("src"):
+                self.bad.append(f"有外部程式 {a['src'][:60]}")
+        if tag in ("iframe", "object", "embed", "link", "base", "a", "video", "audio", "source") or (tag == "form" and a.get("method") != "dialog"):
+            self.bad.append(f"不該出現 <{tag}>")
+        for k, v in attrs:
+            if k.startswith("on"):
+                self.bad.append(f"<{tag}> 有事件屬性 {k}")
+            if k in ("src", "href", "srcset", "poster", "action", "data") and v and not v.startswith("data:image/"):
+                self.bad.append(f"<{tag}> 的 {k} 指到外面：{v[:60]}")
+            if k == "style":
+                self.bad.append(f"<{tag}> 有 style 屬性，安全政策會擋掉")
+
+
+def check_page(text: str, name: str) -> list[str]:
+    """產生後與 check 指令共用：外部連結、安全政策、標示、資料讀得回來。"""
+    errs = []
+    s = _Scan()
+    s.feed(text)
+    errs += s.bad[:10]
+    if s.scripts != 3:
+        errs.append(f"script 區塊有 {s.scripts} 個，應該是 3 個（資料、規則、畫面）")
+    m = re.search(r'<meta content="([^"]+)" http-equiv="Content-Security-Policy">', text)
+    if not m or "default-src 'none'" not in m.group(1):
+        errs.append("沒有擋外部連線的安全政策")
+    elif m.group(1) != layout.esc(csp_for(text)) and m.group(1) != csp_for(text):
+        errs.append("安全政策的雜湊和頁面程式對不上（頁面被改過？），請重新產生")
+    if re.search(r"@@(?:CSP|VARS|MODE|TITLE|MARK)@@", text[:3000]):
+        errs.append("有樣板記號沒換掉")
+    if re.search(r"@import|url\(", "".join(re.findall(r"<style>(.*?)</style>", text, re.S))):
+        errs.append("樣式裡有外部資源")
+    m = re.search(r'<script type="application/json" id="data">(.*?)</script>', text, re.S)
+    try:
+        data = json.loads(m.group(1)) if m else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return errs + ["題目資料讀不回來"]
+    if data.get("mode") in ("paper", "adaptive"):
+        shown = re.sub(r"<script.*?</script>", "", text, flags=re.S)
+        if ANSWER_TAG not in shown:
+            errs.append(f"頁面上沒有標「{ANSWER_TAG}」")
+        if ANSWER_TAG not in unicodedata.normalize("NFC", name):
+            errs.append(f"檔名沒有標「{ANSWER_TAG}」：這個檔有答案，不可以當題本發出去")
+        n = len(data.get("items") or [])
+        if len(re.findall(r'<article class="q card" id="q\d+"', text)) != n:
+            errs.append("題目數和資料對不上")
+    elif re.search(r'"key":\s*\[', m.group(1)):
+        errs.append("空白答題卡裡有答案")
+    return errs
+
+
+def target_name(title: str, mode: str) -> str:
+    stem = layout.safe_filename(title)[:60].rstrip()
+    stem = re.sub(r"題本", "", stem).strip(" _-") or "練習"
+    tail = {"paper": f"_自習（{ANSWER_TAG}）", "adaptive": f"_適性練習（{ANSWER_TAG}）", "sheet": "_空白答題卡"}[mode]
+    return stem + tail + ".html"
+
+
+def write_page(out: Path, name: str, page: str, force: bool) -> Path:
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    p = out / name
+    raw = page.encode("utf-8")
+    if p.exists() and p.read_bytes() != raw and not force:
+        raise PageError([f"{p} 已經有內容不同的檔；確定要換掉就加 --force（瀏覽器裡的作答進度跟著題目走，不在這個檔裡）"])
+    part = p.with_name(f".{p.name}.part")      # 先寫完再換名：中途斷掉不會留下半個頁面
+    part.write_bytes(raw)
+    part.replace(p)
+    return p
+
+
+def unfinished(folder: Path) -> str | None:
+    """卷資料夾有 workflow-state.json 而且還沒走完檢查：題目可能還會改。"""
+    p = folder / "workflow-state.json"
+    try:
+        steps = json.loads(p.read_text(encoding="utf-8")).get("steps") or {}
+    except (OSError, ValueError, AttributeError):
+        return None
+    left = [s for s in STEPS_NEEDED if (steps.get(s) or {}).get("status") not in ("done", "skipped")]
+    return "、".join(left) or None
+
+
+def focus_units(diag: dict, subject: str, items: list[dict]) -> list[dict]:
+    """DIAGNOSIS.json 的弱點順序 → 這份題目裡有的能力（弱點從易開始，待觀察從中開始）。診斷沒分細項、題目有分，也是整個代碼。"""
+    sub = (diag.get("subjects") or {}).get(subject) or {}
+    have = {u for it in items for u in it["units"]}
+    out = []
+    for c in sub.get("codes") or []:
+        if c.get("status") not in ("弱點", "待觀察") and not c.get("via_theme"):
+            continue
+        base = norm_code(c.get("code"))
+        want = base + (f"｜{c['subtopic']}" if c.get("subtopic") else "")
+        same = sorted(u for u in have if u.split("｜")[0] == base)
+        for u in [want] if want in have else same:       # 題目沒有這個細項就退回整個代碼，和 bank.py export --focus-file 一樣
+            if u not in [x["unit"] for x in out]:
+                out.append({"unit": u, "level": 1 if c.get("status") == "弱點" else 2})
+    return out
+
+
+def make(mode: str, src: Path, out: Path, *, title: str | None = None, style: Path | None = STYLE, force: bool = False,
+         diagnosis: Path | None = None, start: str | None = None) -> dict:
+    """自習頁與適性練習。回傳 {"path","items","id","warnings","style"}；卷子有錯丟 PageError。"""
+    src = Path(src)
+    try:
+        paper = layout.load_json(src)
+    except (OSError, ValueError) as exc:
+        raise PageError([f"讀不到 {src}：{exc}"]) from exc
+    if not isinstance(paper, dict) or not isinstance(paper.get("sections"), list):
+        raise PageError([f"{src.name} 不是 paper.json（沒有 sections）"])
+    with tempfile.TemporaryDirectory(prefix="practice-") as tmp:
+        rd = Reader(paper, src.resolve().parent, Path(tmp))
+        rd.read()
+        credits = []
+        if (Path(tmp) / "attributions.json").exists():
+            import photo
+            def named(line: str) -> str:      # 圖檔名是 q<第幾題>，印成題號
+                m = re.match(r"^q(\d+)[^：]*：", line)
+                return f"{rd.items[int(m.group(1))]['label']}：{line[m.end():]}" if m and int(m.group(1)) < len(rd.items) else re.sub(r"^g[^：]*：", "題組材料：", line)
+            credits = [named(c) for c in photo.credit_lines(Path(tmp))]
+    if rd.errors:
+        raise PageError(rd.errors)
+    meta = rd.meta
+    name = str(title or meta.get("title") or "練習").strip()
+    left = unfinished(src.resolve().parent)
+    if left:
+        rd.warn(f"這份卷還沒做完：{left}。題目或答案之後可能還會改，改過要重新產生自習頁")
+    private = bool(meta.get("private")) or any(it["ref"].startswith("bank:") for it in rd.items)
+    limit = meta.get("time_minutes")
+    data = {"v": 1, "mode": mode, "id": rd.fingerprint(), "family": rd.family(), "title": name, "subject": rd.subject,
+            "limit": limit if isinstance(limit, (int, float)) and 0 < limit <= MAX_MINUTES else None, "sections": rd.sections, "items": rd.items,
+            "names": {c: n for c, n in code_names(rd.subject).items() if any(c in it["codes"] + it["perf"] for it in rd.items)},
+            "start": LEVELS.get(start or "", 2), "focus": []}
+    if mode == "adaptive":
+        if diagnosis:
+            try:
+                diag = json.loads(Path(diagnosis).read_text(encoding="utf-8-sig"))
+                data["focus"] = focus_units(diag, rd.subject, rd.items)
+            except (OSError, ValueError, AttributeError) as exc:
+                raise PageError([f"讀不到診斷檔 {diagnosis}：{exc}"]) from exc
+            if not data["focus"]:
+                rd.warn("診斷檔裡的弱點在這份題目都找不到：改照題目順序練")
+        lv = {it["difficulty"] for it in rd.items}
+        if len(lv - {None}) < 2:
+            rd.warn("題目只有一種難度（或沒寫難度）：答對答錯都調不了難度，只能換情境")
+    notes = []
+    if private:
+        notes.append("含官方原題，只能自己練習，不可以公開或轉傳。")
+    notes += [f"圖片出處　{c}" for c in credits]
+    foot = "".join(f"<p>{layout.esc(n)}</p>" for n in notes)
+    page, note = build_page(mode, name, data, "".join(rd.html), foot, style)
+    fname = target_name(name, mode)
+    errs = check_page(page, fname)
+    if errs:
+        raise PageError(errs)
+    if len(page) > BIG_PAGE:
+        rd.warn(f"頁面有 {len(page) / 1e6:.0f} MB，手機打開會慢；圖片縮小或分成幾份")
+    path = write_page(out, fname, page, force)
+    return {"path": path, "items": len(rd.items), "id": data["id"], "warnings": rd.warnings, "style": note, "focus": data["focus"], "bytes": len(page.encode("utf-8"))}
+
+
+def spans(spec: str | None) -> list[tuple[str, int, int]]:
+    """「7-12、15」→ [(原文, 7, 12), (原文, 15, 15)]；看不懂的回傳 (原文, 0, 0)。"""
+    out = []
+    for part in [p for p in re.split(r"[\s,、，]+", spec or "") if p]:
+        m = re.fullmatch(r"(\d{1,4})(?:[-~～–—](\d{1,4}))?", part)
+        out.append((part, int(m.group(1)), int(m.group(2) or m.group(1))) if m else (part, 0, 0))
+    return out
+
+
+def make_sheet(out: Path, *, title: str = "我的答題卡", size: int | None = None, labels: str = "ABCD", subject: str = "", multi: str = "",
+               manual: str = "", minutes: float | None = None, style: Path | None = STYLE, force: bool = False) -> dict:
+    """空白答題卡：只有題數與選項，沒有題目也沒有答案。"""
+    errs = []
+    title = re.sub(r"\s+", " ", str(title)).strip()
+    if not title or len(title) > 60:
+        errs.append("名稱要 1～60 個字")
+    marked = {word: spans(spec) for word, spec in (("多選", multi), ("自己核對", manual))}
+    if size is None:                               # 沒寫題數：25 題，題號寫到第幾題就開到第幾題
+        size = max([25] + [b for rows in marked.values() for r in rows if r[1] for b in r[1:]])
+    if not isinstance(size, int) or not 1 <= size <= MAX_SHEET:
+        errs.append(f"題數要 1～{MAX_SHEET}")
+    if labels not in ("ABCD", "ABCDE", "ABCDEF", "ABCDEFGHIJ", "ABC", "1234", "12345", "○×"):
+        errs.append("選項標記要是 ABC、ABCD、ABCDE、ABCDEF、ABCDEFGHIJ、1234、12345、○× 其中一種")
+    picked: dict[str, set[int]] = {}
+    for word, rows in marked.items():
+        for part, a, b in rows:
+            if not 1 <= a <= b <= (size if isinstance(size, int) else 0):
+                errs.append(f"{word}題號「{part}」看不懂或超過題數；寫法例如 7-12、15")
+        picked[word] = {n for _, a, b in rows if a and b - a < MAX_SHEET for n in range(a, b + 1)}
+    both = sorted(picked["多選"] & picked["自己核對"])
+    if both:
+        errs.append(f"第 {'、'.join(map(str, both[:10]))} 題同時寫在多選和自己核對")
+    if minutes is not None and not (isinstance(minutes, (int, float)) and math.isfinite(minutes) and 0 < minutes <= MAX_MINUTES):
+        errs.append(f"考試時間要是 1～{MAX_MINUTES} 分鐘")
+    if errs:
+        raise PageError(errs)
+    cfg = {"title": title, "size": size, "labels": labels, "subject": subject, "minutes": minutes,
+           **{k: "、".join(f"{a}-{b}" if b > a else str(a) for _, a, b in marked[w]) for k, w in (("multi", "多選"), ("manual", "自己核對"))}}
+    fname = target_name(title, "sheet")
+    sid = digest([cfg, str(Path(out).resolve() / fname)])      # 設定一樣、放不同資料夾的是兩張卡，進度不共用
+    data = {"v": 1, "mode": "sheet", "id": sid, "family": sid, "title": title, "subject": subject, "limit": minutes, "sections": [], "items": [], "cfg": cfg, "names": {}}
+    page, note = build_page("sheet", title, data, "", "", style)
+    bad = check_page(page, fname)
+    if bad:
+        raise PageError(bad)
+    return {"path": write_page(out, fname, page, force), "items": size, "id": sid, "warnings": [], "style": note, "bytes": len(page.encode("utf-8"))}
+
+
+# ───────────── CLI ─────────────
+def style_arg(v: str | None) -> Path | None:
+    if v == "none":
+        return None
+    if v and not Path(v).is_file():
+        raise PageError([f"找不到風格檔 {v}"])
+    return Path(v) if v else STYLE
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="離線自習頁、空白答題卡、適性練習")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("paper", "adaptive"):
+        p = sub.add_parser(name)
+        p.add_argument("paper")
+        p.add_argument("--out", required=True)
+        p.add_argument("--title")
+        p.add_argument("--style")
+        p.add_argument("--force", action="store_true")
+        if name == "adaptive":
+            p.add_argument("--diagnosis", help="learning-diagnosis 的 DIAGNOSIS.json：弱點先練")
+            p.add_argument("--start", choices=tuple(LEVELS), help="沒練過的能力從哪一級開始（預設中）")
+    p = sub.add_parser("sheet")
+    p.add_argument("--out", required=True)
+    p.add_argument("--title", default="我的答題卡")
+    p.add_argument("--size", type=int, help="題數 1～200；沒寫是 25 題，多選或自己核對的題號更大就開到那一題")
+    p.add_argument("--labels", default="ABCD")
+    p.add_argument("--subject", default="", choices=("",) + SUBJECTS)
+    p.add_argument("--multi", default="", help="多選題號，例如 7-12、15")
+    p.add_argument("--manual", default="", help="自己核對的題號（非選），例如 26-27")
+    p.add_argument("--minutes", type=float, help="考試時間（分鐘）")
+    p.add_argument("--style")
+    p.add_argument("--force", action="store_true")
+    p = sub.add_parser("check")
+    p.add_argument("page")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "check":
+            f = Path(a.page)
+            try:
+                errs = check_page(f.read_text(encoding="utf-8"), f.name)
+            except UnicodeDecodeError:
+                errs = ["不是 UTF-8 的檔，不是這支程式產生的頁面（或被別的編輯器另存過），請重新產生"]
+            for e in errs:
+                print(f"ERROR {e}")
+            print(f"PRACTICE_CHECK errors={len(errs)}")
+            return 1 if errs else 0
+        if a.cmd == "sheet":
+            r = make_sheet(Path(a.out), title=a.title, size=a.size, labels=a.labels, subject=a.subject, multi=a.multi, manual=a.manual,
+                           minutes=a.minutes, style=style_arg(a.style), force=a.force)
+        else:
+            r = make(a.cmd, Path(a.paper), Path(a.out), title=a.title, style=style_arg(a.style), force=a.force,
+                     diagnosis=Path(a.diagnosis) if getattr(a, "diagnosis", None) else None, start=getattr(a, "start", None))
+    except PageError as exc:
+        for m in exc.problems:
+            print(f"ERROR {m}")
+        print(f"PRACTICE errors={len(exc.problems)}")
+        return 1
+    except OSError as exc:
+        print(f"ERROR {exc}\nPRACTICE errors=1")
+        return 1
+    for w in r["warnings"]:
+        print(f"WARN  {w}")
+    if a.cmd != "sheet":
+        print(f"NOTE 這個檔{ANSWER_TAG}：發給應試者的是 paper.py render 的題本，不是這個檔")
+    if r.get("focus"):
+        print("NOTE 先練：" + "、".join(f["unit"] for f in r["focus"][:8]))
+    print(f"NOTE 風格 {r['style']}")
+    print(f"OK {r['path']}")
+    print(f"PRACTICE mode={a.cmd} items={r['items']} id={r['id'][:12]} kb={r['bytes'] // 1024} errors=0 warnings={len(r['warnings'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    with contextlib.suppress(BrokenPipeError):
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(encoding="utf-8")
+        sys.exit(main())
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_PRACTICE_PAGE_PY_EF5FC94A09
+
+# mock-exam-builder/scripts/review_report.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/review_report.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/review_report.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_REVIEW_REPORT_PY_29EA882904'
+#!/usr/bin/env python3
+# 想法參考 niansia/taiwan-exam（MIT，© 2026 niansia）的 gsat_review.py、gsat_review_html.py；版面、檢查與程式為重寫
+"""教師用命題複核頁（mock-exam-builder）：一份或幾份 paper.json → 一個離線 HTML，列出要回頭看哪幾題、為什麼。
+
+  python3 scripts/review_report.py <paper.json> [<paper.json> …] --out 複核.html [--render <排版資料夾>] … [--solver <彙整.json>] …
+                                   [--json 複核.json] [--style <風格檔>|none]
+
+內容：作答時間、題組與翻頁、選項與詳解提醒（item_diagnostics.py）、同一份卷裡的重複（editorial.py）、每頁佔格率（layout_check.py）、
+多人盲解還沒處理的題目（--solver）、沒檢查到的題目。頁碼與佔格率只用「同一版 paper.json」排出來的結果，改過題目就不採用。
+頁面有題目與答案，只給老師；沒有程式碼、不連網路、可以列印。這是提醒，不是通過證明，也不比較班級或學生。
+結束碼：0 做好；2 輸入有問題。輸出檔已存在就停下。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+import editorial  # noqa: E402
+import item_diagnostics as diag  # noqa: E402
+import layout_check  # noqa: E402
+import materials  # noqa: E402
+import paper as paper_mod  # noqa: E402
+from safe_render import escape_text, scan_html  # noqa: E402
+
+STYLE_FILE = SCRIPTS.parents[2] / "knowledge" / "arry-personal-style.yaml"
+
+# 每一科複核時最先做的一件事
+FOCUS = {
+    "國文": "比較題先把兩邊的看法各寫成一句，再遮掉其中一篇作答；還答得出來，就代表沒有真的用到兩篇。限字短答連同作答格一起試寫。",
+    "寫作": "照同一份材料寫兩個立場相反的大綱，用規準各評一次；規準只讓其中一種拿高分，就要改規準。",
+    "英語": "把答案放回完整句子念一遍，找有沒有另一個字數、詞性、語意都通的寫法；克漏字先遮住選項讀前後句。",
+    "數學": "條件用端點、零、負數各代一次，確認能不能取等號寫清楚；後一小題不能非得靠前一小題的數字才做得下去。",
+    "社會": "替每個選項寫下它要看哪一年、哪個範圍、和誰比；同一份材料撐得起兩個選項，就回頭改題。",
+    "自然": "先只寫圖表上看得到的差別，再寫解釋；規準不要把「一起變化」直接當成因果。單位與對照組逐題看。",
+}
+
+
+# ───────────── 收集 ─────────────
+
+def subject_of(meta: dict) -> str:
+    if str(meta.get("subject")) in ("寫作", "國寫", "寫作測驗") or str(meta.get("form", "")).endswith(("國寫", "寫作")):
+        return "寫作"
+    return materials.subject_family(meta.get("subject"))
+
+
+def find_render(src: Path) -> Path | None:
+    """沒指定 --render 時，找卷資料夾裡綁這一版 paper.json 的最新排版結果。"""
+    if src.name != "paper.json":
+        return None
+    import workflow
+    got, _ = workflow.layout_output(src.parent)
+    return got.parent if got else None
+
+
+def layout_of(src: Path, paper: dict, folder: Path | None) -> tuple[dict | None, str | None]:
+    """（{pages: {題目: [頁]}, groups: {題組: [頁]}, occupancy}, 缺什麼、為什麼）。題目改過之後的舊排版一律不用。"""
+    if folder is None:
+        return None, "還沒有這一版題目的排版結果；先跑 paper.py render --pdf，再重做這一頁"
+    rec, man = folder / paper_mod.LAYOUT_RECORD, folder / "layout-manifest.json"
+    if not rec.is_file() or not man.is_file():
+        return None, f"{folder.name} 裡沒有排版紀錄（{paper_mod.LAYOUT_RECORD} 與 layout-manifest.json）"
+    record, manifest = editorial.read(rec), editorial.read(man)
+    if not isinstance(record, dict) or not paper_mod.layout_record_matches(record, src):
+        return None, "排版之後題目改過，頁碼與佔格率不能用；重新排版再做這一頁"
+    if layout_check.manifest_problems(manifest):
+        return None, "版面清單格式不對，請重新排版"
+    where = layout_check.placements(manifest, layout_check.paper_questions(paper))
+    body = {k: sorted({p["page"] for p in v if p["kind"] == "body"}) for k, v in where.items()}
+    pages = {}
+    for r in editorial.rows_of(paper):
+        pages[r["id"]] = body.get((r["si"] - 1, r["q"].get("num")), [])
+    occ, why = occupancy_of(folder, record, manifest, paper)
+    return {"pages": pages, "groups": {str(k[1]): v for k, v in body.items() if k[0] == "group"}, "occupancy": occ}, why
+
+
+def occupancy_of(folder: Path, record: dict, manifest: dict, paper: dict) -> tuple[dict | None, str | None]:
+    """量題本 PDF 每一頁的佔格率（量法與參考範圍都用 layout_check.py 的）。量不到就回原因，不當成 0。"""
+    names = [n for n in record.get("pdfs") or [] if str(n).endswith("_題本.pdf")]
+    pdf = folder / Path(names[0]).name if names else None
+    if pdf is None or not pdf.is_file():
+        return None, "這次排版沒有題本 PDF，量不到佔格率；用 paper.py render --pdf 重排"
+    fitz = layout_check._pymupdf()
+    if fitz is None:
+        return None, "這個 Python 沒有 PyMuPDF，量不到佔格率；改用 python-tools-python 執行"
+    with fitz.open(pdf) as doc:
+        total, stamped = len(doc), bool(layout_check.read_stamp(doc.get_xml_metadata()))
+    if total != len(manifest["pages"]) or stamped and layout_check.verify_stamp(pdf, paper=paper)["errors"]:
+        return None, "題本 PDF 和排版紀錄對不上（換過檔或改過內容），重新排版再量"
+    try:
+        got = layout_check.occupancy(pdf, manifest=manifest)
+    except (ValueError, RuntimeError) as e:
+        return None, str(e)
+    ctx = layout_check.build_context(manifest, paper=paper)
+    ref = layout_check.occupancy_reference(ctx["form"], layout_check._variant(ctx, paper)) \
+        if ctx["layout"] == "official" and layout_check.is_full_paper(paper, ctx["form"]) else None
+    note = None
+    if ref:
+        box = manifest.get("body_box") or layout_check.default_box(*manifest["page_size"])
+        with fitz.open(pdf) as doc:
+            used = {n: layout_check.used_ratio(doc[n - 1], box, fitz) for n in got["pages"]}
+        note = layout_check.occupancy_warning(got["pages"], used, ref)
+    return {"pages": [{"page": n, "pct": v} for n, v in got["pages"].items()], "median_pct": got["median"], "warning": note,
+            "reference": f"參考範圍 {ref['range'][0]:g}～{ref['range'][1]:g}%（{ref['from']}）" if ref else None}, None
+
+
+def group_rows(rows: list[dict], timing: dict, layout: dict | None) -> list[dict]:
+    """每個題組：題目、作答分鐘（不含共讀）、在哪幾頁、要不要翻頁。"""
+    mins = {g["id"]: g["minutes"] for g in timing["groups"]}
+    out = []
+    for gid in dict.fromkeys(r["group"] for r in rows if r["group"]):
+        mine = [r for r in rows if r["group"] == gid]
+        pages = sorted({p for r in mine for p in (layout or {}).get("pages", {}).get(r["id"], [])}
+                       | set((layout or {}).get("groups", {}).get(gid, [])))
+        out.append({"id": gid, "items": [r["where"] for r in mine], "minutes": mins.get(gid), "pages": pages,
+                    "mixed": len({r["kind"] for r in mine}) > 1,
+                    "turn": None if not pages else "同一頁" if len(pages) == 1 else
+                    "左右對頁，不用翻" if layout_check.same_spread(pages) else "要翻頁"})
+    return out
+
+
+def repeated_stems(rows: list[dict]) -> list[dict]:
+    """同一份材料底下，兩題的長題幹一模一樣（多半是複製骨架忘了改）。"""
+    seen: dict[tuple, list] = {}
+    for r in rows:
+        q = r["q"]
+        text = editorial.norm(q.get("stem") or q.get("prompt"))
+        if r["group"] and len(text) >= 24 and not editorial.art_mark(q, None):
+            seen.setdefault((r["group"], text), []).append(r["where"])
+    return [{"code": "repeated_stem", "items": w, "message": "同一個題組裡，這幾題的長題幹一模一樣",
+             "check": "看是不是複製後忘了改；真的要共用題幹時，確認每題用到不同的證據"} for w in seen.values() if len(w) > 1]
+
+
+def within_repeats(paper: dict, src: Path, name: dict) -> list[dict]:
+    """同一份卷裡互相很像的題目；三題以上彼此都像就合成一筆，不要兩兩各報一次。"""
+    cur = editorial.build(paper, src.resolve().parent)
+    clumps: list[tuple[set, set]] = []
+    for h in editorial.matches(cur, cur, within=True):
+        if h["ack"]:
+            continue
+        ids, why = {h["a"], h["b"]}, set(h["reasons"])
+        for c in [c for c in clumps if c[0] & ids]:
+            clumps.remove(c)
+            ids, why = ids | c[0], why | c[1]
+        clumps.append((ids, why))
+    order = {i: n for n, i in enumerate([*name, *(k for k in cur[1] if k not in name)])}
+    return [{"code": "within_repeat", "items": [name.get(i, i) for i in sorted(ids, key=order.__getitem__)],
+             "message": f"同一份卷裡疑似重複：{'、'.join(v for k, v in editorial.REASON.items() if k in why)}",
+             "check": "確認這幾題考的不是同一件事；要保留就在題目寫 reuse_reason"} for ids, why in clumps]
+
+
+def review(src: Path, folder: Path | None = None, solver: dict | None = None) -> dict:
+    """一份卷的複核資料。JSON 裡只有題號與提醒，沒有題文與答案；題文由 render_page 從 paper.json 直接取。"""
+    paper = editorial.read(src)
+    rows, meta = editorial.rows_of(paper), materials.meta_of(paper)
+    name = {r["id"]: r["where"] for r in rows}
+    timing, found = diag.timing(paper), diag.diagnose(paper)
+    findings = [{"code": f["code"], "items": f.get("items") or [f["where"]], "message": f["message"], "check": f["check"]}
+                for f in found["findings"]]
+    findings += repeated_stems(rows)
+    findings += within_repeats(paper, src, name)
+    if solver is not None:
+        findings += solver_findings(paper, src, solver, name)
+    whole = [{"code": c, "items": [], "message": m, "check": "拿排好的題本計時試寫一次，不要只改分鐘數讓提醒消失"}
+             for c, m in diag.timing_notes(timing)]
+    if timing["total_minutes"] is None and not whole:
+        whole.append({"code": "time_missing", "items": [], "message": "題目都沒寫預估分鐘，沒辦法估整份卷要多久",
+                      "check": "每題寫 minutes，題組寫 meta.shared_reading_minutes；或跑 workflow.py clock 看粗估"})
+    layout, why = layout_of(src, paper, folder)
+    occ = (layout or {}).get("occupancy")
+    if occ and occ["warning"]:
+        whole.append({"code": "layout_density", "items": [], "message": occ["warning"], "check": "翻到那一頁用眼睛看，沒有問題就不用改"})
+    groups = group_rows(rows, timing, layout)
+    for g in groups:
+        if g["turn"] == "要翻頁":
+            findings.append({"code": "page_turn", "items": g["items"], "message": f"題組 {g['id']} 分在第 {'、'.join(map(str, g['pages']))} 頁，作答要翻頁",
+                             "check": "攤開題本看：圖例、單位、資料和小題能不能同時看到；不能就移題或把短圖例放到小題旁"})
+    known = [g for g in groups if g["minutes"]]
+    return {"title": str(meta.get("title") or src.parent.name), "subject": subject_of(meta), "exam": str(meta.get("exam") or ""),
+            "count": len(rows), "timing": timing, "groups": groups,
+            "longest": max(known, key=lambda g: g["minutes"])["id"] if known else None,
+            "occupancy": occ, "layout_missing": why, "findings": whole + findings,
+            "skipped": found["skipped"], "status": "advisory",
+            "note": "只列出要回頭看的地方；沒有提醒不代表題目正確，也不代表原創或難度準確。"}
+
+
+def solver_findings(paper: dict, src: Path, solver: dict, name: dict) -> list[dict]:
+    if solver.get("schema") != editorial.FINDINGS:
+        raise ValueError("--solver 要給 editorial.py reconcile --out 存的彙整檔")
+    if solver.get("fingerprint") != editorial.blind(paper, src.resolve().parent)["fingerprint"]:
+        return [{"code": "solver_stale", "items": [], "message": "盲解彙整是改題之前做的，沒有採用",
+                 "check": "重新跑 editorial.py reconcile（改過的題目要重新盲解）"}]
+    return [{"code": "solver_open", "items": [name.get(x["id"], x["id"])],
+             "message": "盲解：" + "；".join(editorial.FLAG.get(f, f) for f in x["flags"]),
+             "check": "回到題目重解再寫處理理由，不用多數決",
+             "detail": "；".join(f"{who}：{text}" for who, text in (x.get("issues") or {}).items())} for x in solver.get("items") or [] if x.get("open")]
+
+
+# ───────────── 風格 ─────────────
+
+NEUTRAL = {"paper": "#f6f6f4", "snow": "#ffffff", "sand": "#d9d9d6", "ink": "#222222", "tea": "#5c5c5c", "persimmon": "#4a5a6a",
+           "persimmon-deep": "#34424f", "persimmon-mist": "#e9edf1", "honey-mist": "#f3f1e6"}
+
+
+def load_style(spec: str | None = None) -> dict:
+    """讀個人風格檔的顏色、內文字型、淡陰影與墊線；讀不到或格式不對就用中性預設。值先驗過才放進 CSS。"""
+    out = {"colors": dict(NEUTRAL), "font": "", "shadow": "none", "underlay": "", "source": "中性預設"}
+    p = None if spec == "none" else Path(spec).expanduser() if spec else STYLE_FILE
+    if p is None:
+        return out
+    try:
+        text = p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return out
+    got = dict(re.findall(r'^\s+([a-z\-]+):\s*\{[^}\n]*?hex:\s*"(#[0-9A-Fa-f]{6})"', text, re.M))
+    if not {"paper", "ink"} <= set(got):
+        return out
+    out["colors"].update({k: v for k, v in got.items() if k in NEUTRAL})
+    m = re.search(r'^\s+body:\s*\{\s*family:\s*"([\w \-]{1,40})"', text, re.M)
+    out["font"] = m.group(1) if m else ""
+    m = re.search(r'^\s+shadow_sm:\s*"([\w\s(),.\-]{1,120})"', text, re.M)
+    out["shadow"] = m.group(1) if m else "none"
+    m = re.search(r'^underlay_css:\s*"background:\s*(linear-gradient\([\w\s%(),.\-#]{1,120}\));?"', text, re.M)
+    out["underlay"] = m.group(1) if m else ""
+    out["source"] = "個人風格檔"
+    return out
+
+
+CSS = """
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 var(--font);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:0 auto;padding:40px 24px 64px}
+h1,h2,h3,p,ul,dl,dd{margin:0}
+h1{font-size:34px;line-height:1.3;font-weight:900}
+h2{font-size:26px;line-height:1.35;font-weight:900}
+h3{font-size:18px;font-weight:700;margin:32px 0 12px}
+.kicker{color:var(--deep);font-weight:800;letter-spacing:.06em;font-size:14px;margin-bottom:6px}
+.lead{font-size:19px;margin:14px 0 24px;max-width:34em}
+.lead b{font-weight:700;UNDERLAY}
+.muted{color:var(--tea);font-size:14.5px}
+a{color:var(--deep);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--main);outline-offset:3px}
+.card{background:var(--snow);border:1px solid var(--sand);border-radius:14px;box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:right;padding:10px 14px;border-top:1px solid var(--sand);vertical-align:top}
+thead th{border-top:0;color:var(--tea);font-weight:500;font-size:14.5px}
+th:first-child,td:first-child{text-align:left}
+tbody th{font-weight:700}
+table:not(.wide) td{white-space:nowrap}
+.gap{margin-top:14px}
+.over{color:var(--deep);font-weight:800}
+section.paper{margin-top:56px;padding-top:28px;border-top:3px solid var(--main)}
+.focus{margin-top:18px;background:var(--note);border-radius:12px;padding:14px 18px}
+.focus b{display:block;font-size:14.5px}
+.tag{display:inline-block;padding:1px 10px;border-radius:999px;background:var(--mist);color:var(--deep);font-size:13px;font-weight:700;margin:0 6px 4px 0}
+ul.todo{list-style:none;padding:0;display:grid;gap:12px}
+ul.todo>li{padding:16px 18px;display:grid;grid-template-columns:18px 1fr;gap:12px}
+.box{width:16px;height:16px;border:1.5px solid var(--tea);border-radius:4px;margin-top:6px}
+.what{font-weight:700}
+.do{color:var(--ink);font-size:15px}
+.item{margin-top:10px;padding:10px 14px;border:1px solid var(--sand);border-radius:12px;font-size:15px;line-height:1.65;white-space:pre-line}
+.item .opts{display:block;margin-top:4px}
+.item .opts span{display:inline-block;margin-right:1.2em}
+.item .key{display:block;margin-top:4px;color:var(--tea)}
+.track{height:10px;border-radius:999px;background:var(--sand);overflow:hidden}
+.track i{display:block;height:100%;background:var(--main);border-radius:999px}
+.pages{list-style:none;padding:16px 18px;display:grid;gap:14px 18px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.pages b{font-weight:700}
+.pages span{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.skip{padding:4px 18px}
+.skip div{padding:10px 0;border-top:1px solid var(--sand);display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:4px 18px}
+.skip div:first-child{border-top:0}
+.skip dd{color:var(--tea);font-size:14.5px}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--sand)}
+@media(max-width:600px){
+main{padding:24px 16px 48px}
+h1{font-size:27px}h2{font-size:22px}.lead{font-size:17px}
+table.wide thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+table.wide,table.wide tbody,table.wide tr{display:block}
+table.wide tr{padding:12px 16px;border-top:1px solid var(--sand)}
+table.wide tr:first-child{border-top:0}
+table.wide th,table.wide td{display:flex;justify-content:space-between;gap:16px;border:0;padding:3px 0;text-align:right}
+table.wide td::before{content:attr(data-k);color:var(--tea);font-size:14.5px;flex:none}
+th,td{padding:9px 12px}
+ul.todo>li{padding:14px}
+.skip div{grid-template-columns:1fr}
+}
+@page{size:A4;margin:15mm 14mm}
+@media print{
+body{background:#fff;font-size:10.5pt;line-height:1.6}
+main{max-width:none;padding:0}
+.card{box-shadow:none}
+h1{font-size:20pt}h2{font-size:16pt}h3{font-size:12pt;margin:16pt 0 6pt;break-after:avoid}
+.lead{font-size:12pt}
+section.paper{margin-top:24pt}
+section.paper+section.paper{margin-top:0;break-before:page}
+ul.todo>li,.pages li,.skip div,.keep,.focus{break-inside:avoid}
+a{text-decoration:none;color:inherit}
+.focus,.tag{background:none;border:1px solid var(--sand)}
+.track{border:1px solid var(--tea);background:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+"""
+
+
+def css_of(style: dict) -> str:
+    c = style["colors"]
+    names = {"paper": "paper", "snow": "snow", "sand": "sand", "ink": "ink", "tea": "tea", "persimmon": "main",
+             "persimmon-deep": "deep", "persimmon-mist": "mist", "honey-mist": "note"}
+    fonts = ([f'"{style["font"]}"'] if style["font"] else []) + ['"PingFang TC"', '"Microsoft JhengHei"', "sans-serif"]
+    root = ";".join(f"--{v}:{c[k]}" for k, v in names.items())
+    return (f":root{{{root};--shadow:{style['shadow']};--font:{','.join(fonts)}}}"
+            + CSS.replace("UNDERLAY", f"background:{style['underlay']}" if style["underlay"] else "text-decoration:underline"))
+
+
+# ───────────── 頁面 ─────────────
+
+WEB = re.compile(r"(?:(?:https?|ftp)://|www\.)[^\s<>\"'「」（）()，。；、]+", re.I)
+
+
+def esc(v) -> str:
+    """文字一律跳脫；裡面的網址換成〔網址〕，整頁沒有任何外部位址。"""
+    return escape_text(WEB.sub("〔網址〕", str(v if v is not None else "")))
+
+
+def readable(v) -> str:
+    """題文摘錄用的簡單數學寫法（正式的樣子看題本）。"""
+    s = diag.text_of(v).replace("$", "")
+    for _ in range(3):
+        s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", r"\1/\2", s)
+        s = re.sub(r"\\sqrt\{([^{}]*)\}", r"√(\1)", s)
+    return s.replace("\\times", "×").replace("\\div", "÷")
+
+
+def num(v, unit: str = "") -> str:
+    return "—" if v is None else f"{v:g}{unit}"
+
+
+def excerpt(r: dict) -> str:
+    """待複核題目的原文與答案，讓老師不用另外翻卷子。"""
+    q = r["q"]
+    stem = readable(q.get("stem") or q.get("prompt"))
+    out = esc(stem[:220] + ("…" if len(stem) > 220 else ""))
+    parts = [f'{readable(p.get("label"))} {readable(p.get("text"))[:120]}' for p in materials.as_list(q.get("parts"))[:6] if isinstance(p, dict)]
+    out += "".join(f"\n{esc(x)}" for x in parts)
+    opts = [readable(o) for o in diag.options_of(q)]
+    if opts:
+        out += '<span class="opts">' + "".join(f"<span>({diag.LETTERS[i]}) {esc(o[:80])}</span>" for i, o in enumerate(opts[:10])) + "</span>"
+    if q.get("answer") is not None:
+        ans = q["answer"]
+        text = "、".join(readable(a) for a in ans) if isinstance(ans, list) else readable(ans)
+        out += f'<span class="key">答案欄：{esc(text[:80])}</span>'
+    if editorial.art_mark(q, None):
+        out += '<span class="key">這題有圖表，請對照題本。</span>'
+    if r.get("group_art"):
+        out += '<span class="key">這題的題組材料有圖表，請對照題本。</span>'
+    return f'<div class="item">{out}</div>'
+
+
+def finding_html(f: dict, by_where: dict) -> str:
+    names = f["items"]
+    tags = "".join(f'<span class="tag">{esc(diag.where_text(n))}</span>' for n in names[:24]) or '<span class="tag">全卷</span>'
+    if len(names) > 24:
+        tags += f'<span class="muted">等 {len(names)} 題</span>'
+    shown = [by_where[n] for n in names if n in by_where]
+    body = "".join(excerpt(r) for r in shown) if 0 < len(shown) <= 2 and f["code"] != "page_turn" else ""
+    return (f'<li class="card"><span class="box" aria-hidden="true"></span><div>{tags}<p class="what">{esc(f["message"])}</p>'
+            f'<p class="do">要查：{esc(f["check"])}</p>'
+            + (f'<p class="do">解題者寫的：{esc(f["detail"][:300])}</p>' if f.get("detail") else "") + f"{body}</div></li>")
+
+
+def overview(reports: list[dict]) -> str:
+    rows = []
+    for i, r in enumerate(reports, 1):
+        t = r["timing"]
+        left = t["reserve_minutes"]
+        spare = "—" if left is None else f'<span class="over">超時 {-left:g}</span>' if left < 0 else num(left)
+        cells = [("限時（分）", num(t["limit_minutes"])), ("預估（分）", num(t["total_minutes"])), ("剩下（分）", spare),
+                 ("佔格率中位數", num((r["occupancy"] or {}).get("median_pct"), "%")), ("待複核", f'{len(r["findings"])} 處')]
+        rows.append(f'<tr><th scope="row"><a href="#p{i}">{esc(r["title"])}</a></th>'
+                    + "".join(f'<td data-k="{k}">{v}</td>' for k, v in cells) + "</tr>")
+    head = "".join(f'<th scope="col">{k}</th>' for k in ("卷", "限時（分）", "預估（分）", "剩下（分）", "佔格率中位數", "待複核"))
+    return f'<div class="card keep"><table class="wide"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+
+
+def time_html(t: dict) -> str:
+    rows = "".join(f'<tr><th scope="row">{esc(s["title"] or "未命名大題")}</th><td>{s["items"]} 題</td><td>{num(s["minutes"], " 分")}</td></tr>'
+                   for s in t["sections"])
+    if t["groups"]:
+        rows += f'<tr><th scope="row">讀題組材料（整份只算一次）</th><td></td><td>{num(t["shared_minutes"], " 分")}</td></tr>'
+    rows += f'<tr><th scope="row">合計</th><td></td><td>{num(t["total_minutes"], " 分")}</td></tr>'
+    bar = ""
+    if t["total_minutes"] is not None and t["limit_minutes"]:
+        pct = 100 * t["total_minutes"] / t["limit_minutes"]
+        bar = (f'<p class="muted">預估用掉作答時間的 {pct:.0f}%</p><div class="track"><i style="width:{min(100, pct):.0f}%"></i></div>')
+    return f'<h3>作答時間</h3>{bar}<div class="card gap keep"><table><tbody>{rows}</tbody></table></div>'
+
+
+def group_html(r: dict) -> str:
+    if not r["groups"]:
+        return ""
+    rows = []
+    for g in r["groups"]:
+        items = g["items"][0] + (f'～{g["items"][-1]}' if len(g["items"]) > 1 else "")
+        kind = "含不同題型" if g["mixed"] else ""
+        most = "作答最久的一組" if g["id"] == r["longest"] and len(r["groups"]) > 1 else ""
+        where = f'第 {"、".join(map(str, g["pages"]))} 頁，{g["turn"]}' if g["pages"] else "還沒排版"
+        rows.append(f'<tr><th scope="row">{esc(g["id"])}（{esc(items)}）</th><td data-k="作答（不含讀材料）">{num(g["minutes"], " 分")}</td>'
+                    f'<td data-k="位置">{esc(where)}</td><td data-k="備註">{"、".join(x for x in (kind, most) if x) or "—"}</td></tr>')
+    head = "".join(f'<th scope="col">{k}</th>' for k in ("題組", "作答（不含讀材料）", "位置", "備註"))
+    return f'<h3>題組與翻頁</h3><div class="card keep"><table class="wide"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+
+
+def occupancy_html(r: dict) -> str:
+    occ = r["occupancy"]
+    if not occ:
+        return f'<h3>每頁佔格率</h3><p class="muted">{esc(r["layout_missing"])}。</p>'
+    cells = "".join(f'<li><span>第 {p["page"]} 頁<b>{num(p["pct"], "%")}</b></span><div class="track"><i style="width:{max(0, min(100, p["pct"])):.0f}%"></i></div></li>'
+                    for p in occ["pages"])
+    ref = f'<p class="muted">{esc(occ["reference"])}</p>' if occ.get("reference") else ""
+    return (f'<h3>每頁佔格率</h3>{ref}<ul class="card pages">{cells}</ul>'
+            '<p class="muted gap">頁面切成小格，有字或有圖的格子占幾成。只看版面疏密，不代表難度，也不用追求一樣滿；計算題要留空白。</p>')
+
+
+def skipped_html(rows: list[dict]) -> str:
+    if not rows:
+        return ""
+    by: dict[str, list] = {}
+    for s in rows:
+        by.setdefault(s["reason"], []).append(diag.where_text(s["where"]))
+    items = "".join(f'<div><dt>{esc(k)}</dt><dd>{esc("、".join(v[:20]))}{f" 等 {len(v)} 筆" if len(v) > 20 else ""}</dd></div>' for k, v in by.items())
+    return f'<h3>沒檢查到的</h3><p class="muted">下面這些程式看不出來，不算通過，要自己看。</p><dl class="card skip gap">{items}</dl>'
+
+
+def paper_html(i: int, r: dict, paper: dict) -> str:
+    groups = editorial.groups_of(paper)
+    by_where = {x["where"]: dict(x, group_art=bool(x["group"] and editorial.art_mark(editorial.dict_of(groups.get(x["group"])), None)))
+                for x in editorial.rows_of(paper)}
+    todo = "".join(finding_html(f, by_where) for f in r["findings"])
+    focus = f'<div class="focus"><b>{esc(r["subject"])}卷先做這件事</b>{esc(FOCUS[r["subject"]])}</div>' if r["subject"] in FOCUS else ""
+    body = f'<ul class="todo">{todo}</ul>' if todo else '<p>程式沒有列出提醒。題意、解法與規準仍要自己看過。</p>'
+    facts = "・".join(x for x in (r["exam"], r["subject"], f'{r["count"]} 題') if x)
+    return (f'<section class="paper" id="p{i}"><h2>{esc(r["title"])}</h2><p class="muted">{esc(facts)}</p>{focus}'
+            f'<h3>要回頭看的（{len(r["findings"])} 處）</h3>{body}{time_html(r["timing"])}{group_html(r)}{occupancy_html(r)}'
+            f'{skipped_html(r["skipped"])}</section>')
+
+
+def lead(reports: list[dict]) -> str:
+    n = sum(len(r["findings"]) for r in reports)
+    if not n:
+        return "程式沒有列出提醒；題意、解法與規準仍要自己看過。"
+    over = [r for r in reports if (r["timing"]["reserve_minutes"] or 0) < 0]
+    first = f'先處理超時的{"、".join("〈" + r["title"] + "〉" for r in over)}。' if over else ""
+    return f'{f"{len(reports)} 份卷" if len(reports) > 1 else "這份卷"}有 <b>{n} 處</b>要回頭看。{esc(first)}'
+
+
+# 不准載入任何東西、不准送出表單；只留頁內樣式
+POLICY = "; ".join(("form-action 'none'", "base-uri 'none'", "style-src 'unsafe-inline'", "default-src 'none'"))
+
+
+# 只看標籤裡和樣式裡：題目文字都跳脫過，「AB//CD」「https://」寫在文字裡不會連出去
+EXTERNAL = re.compile(r"<[a-z][^<>]*(?:https?:|=\s*[\"']?\s*//)[^<>]*>|<style>[^<]*(?:@import|url\()", re.I)
+
+
+def render_page(reports: list[dict], papers: list[dict], style: dict) -> str:
+    body = "".join(paper_html(i, r, p) for i, (r, p) in enumerate(zip(reports, papers), 1))
+    page = ('<!doctype html>\n<html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>命題複核</title>'
+            f'<meta content="{POLICY}" http-equiv="Content-Security-Policy">'
+            '<meta name="robots" content="noindex"><meta content="width=device-width, initial-scale=1" name="viewport">'
+            f'<style>{css_of(style)}</style></head><body><main>'
+            '<header><p class="kicker">教師用・有題目與答案，不要發給學生或還沒作答的解題者</p><h1>命題複核</h1>'
+            f'<p class="lead">{lead(reports)}</p>{overview(reports)}</header>{body}'
+            '<footer class="muted"><p>時間是命題者自己估的，還沒有學生試寫。這一頁只列提醒，不會改題、改配分，也不是通過證明。</p></footer>'
+            '</main></body></html>\n')
+    bad = scan_html(page) + (["頁面裡有外部位址"] if EXTERNAL.search(page) else [])
+    if bad:
+        raise ValueError("複核頁有不該出現的內容，沒有輸出：" + "；".join(bad[:3]))
+    return page
+
+
+# ───────────── CLI ─────────────
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="教師用命題複核頁（離線 HTML，只提醒）")
+    ap.add_argument("papers", nargs="+", help="paper.json，可以給好幾份")
+    ap.add_argument("--out", required=True, help="新的 HTML 檔")
+    ap.add_argument("--json", help="另存機器可讀的結果（沒有題文與答案）")
+    ap.add_argument("--render", action="append", default=[], help="paper.py render 的輸出資料夾，順序和卷相同；沒給就自動找")
+    ap.add_argument("--solver", action="append", default=[], help="editorial.py reconcile 的彙整檔，順序和卷相同")
+    ap.add_argument("--style", help="風格檔路徑；none＝中性預設")
+    a = ap.parse_args(argv)
+    try:
+        for name, got in (("--render", a.render), ("--solver", a.solver)):
+            if got and len(got) != len(a.papers):
+                raise ValueError(f"{name} 要和卷的份數一樣（{len(a.papers)} 份），或整個不給")
+        outs = [Path(x) for x in (a.out, a.json) if x]
+        if len({p.resolve() for p in outs}) != len(outs):
+            raise ValueError("--out 和 --json 要是不同的檔")
+        for p in outs:
+            if p.exists():
+                raise ValueError(f"{p} 已經存在，換一個檔名（不覆蓋舊報告）")
+        reports, papers = [], []
+        for i, f in enumerate(a.papers):
+            src = Path(f)
+            folder = Path(a.render[i]) if a.render else find_render(src)
+            reports.append(review(src, folder, editorial.read(a.solver[i]) if a.solver else None))
+            papers.append(editorial.read(src))
+        style = load_style(a.style)
+        editorial.save(a.out, render_page(reports, papers, style))
+        print(f"OK {a.out}")
+        if a.json:
+            bare = [{**r, "findings": [{k: v for k, v in f.items() if k != "detail"} for f in r["findings"]]} for r in reports]
+            editorial.save(a.json, json.dumps(bare, ensure_ascii=False, indent=1) + "\n")
+            print(f"OK {a.json}")
+        for r in reports:
+            if r["layout_missing"]:
+                print(f"NOTE  〈{r['title']}〉{r['layout_missing']}")
+        total = sum(len(r["findings"]) for r in reports)
+        print(f"REVIEW_REPORT papers={len(reports)} findings={total} style={style['source']}")
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        print(f"ERROR {editorial.explain(e)}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_REVIEW_REPORT_PY_29EA882904
+
 # mock-exam-builder/scripts/safe_render.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/safe_render.py")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/safe_render.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_SAFE_RENDER_PY_042F0F72BF'
@@ -22377,6 +29298,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/safe_render.py" <<'AGENT_L
   allowed_url(url)              超連結與 QR 網址只放行 https／http
   safe_filename(s)              卷名變檔名：去掉路徑分隔與保留字
   is_safe_data_image(uri)       data:image/... 內嵌圖片的格式與檔頭相符
+  is_clean_svg_image(uri)       內嵌的 SVG 是不是 sanitize_svg 清理過的樣子
   safe_css(value)               style 值沒有外部資源或動態語法
   scan_html(text)               靜態 HTML 有哪些主動內容或外部資源（回傳問題清單）
 
@@ -22526,7 +29448,7 @@ def safe_css(value) -> bool:
     rest = re.sub(r"url\(\s*['\"]?#[A-Za-z_][\w:.\-]*['\"]?\s*\)", "", v, flags=re.I)
     if "\\" in rest or CONTROL_RE.search(rest):
         return False
-    return not re.search(r"@import|expression\s*\(|javascript:|behavior\s*:|url\s*\(|-moz-binding|image-set\s*\(", rest, re.I)
+    return not re.search(r"@import|expression\s*\(|javascript:|behavior\s*:|url\s*\(|\bsrc\s*\(|-moz-binding|image-set\s*\(", rest, re.I)
 
 
 # ---------- SVG ----------
@@ -22563,37 +29485,59 @@ def _clean_attrs(el: ET.Element, removed: list[str]) -> None:
             del el.attrib[key]
 
 
+def _keep_text(parent: ET.Element, i: int, text: str | None) -> None:
+    """拿掉第 i 個子元素時，接在它後面（或它裡面）的字補回前一個元素後面；<text> 裡的字才不會跟著不見。"""
+    if text and i:
+        parent[i - 1].tail = (parent[i - 1].tail or "") + text
+    elif text:
+        parent.text = (parent.text or "") + text
+
+
+def _drop(parent: ET.Element, i: int) -> None:
+    tail = parent[i].tail
+    parent.remove(parent[i])
+    _keep_text(parent, i, tail)
+
+
 def _clean_tree(parent: ET.Element, removed: list[str]) -> None:
     i = 0
     while i < len(parent):
         child = parent[i]
         if not isinstance(child.tag, str):  # 註解或處理指令
-            parent.remove(child)
+            _drop(parent, i)
             continue
         ns, tag = _local(child.tag)
         low = tag.lower()
         if ns not in ("", SVG_NS):
             removed.append(f"{tag}（外來命名空間元素）")
-            parent.remove(child)
+            _drop(parent, i)
             continue
         if low in SVG_UNWRAP:  # 拆殼：子元素往上提一層
             removed.append(f"{tag}（連結外殼，內容保留）")
-            kids = list(child)
+            kids, text, tail = list(child), child.text, child.tail
             parent.remove(child)
+            _keep_text(parent, i, text)
             for k, kid in enumerate(kids):
                 parent.insert(i + k, kid)
+            _keep_text(parent, i + len(kids), tail)
             continue
         if low not in SVG_STATIC:
             removed.append(f"{tag}（非靜態元素）")
-            parent.remove(child)
+            _drop(parent, i)
             continue
-        if low == "style" and not safe_css(child.text or ""):
-            removed.append("style（外部或動態樣式）")
-            parent.remove(child)
-            continue
+        if low == "style":  # 樣式的內容是裡面所有的字接起來；中間夾了別的元素也一樣算
+            css = "".join(child.itertext())
+            if not safe_css(css):
+                removed.append("style（外部或動態樣式）")
+                _drop(parent, i)
+                continue
+            if len(child):
+                removed.append("style 裡的元素")
+                child[:] = []
+                child.text = css
         if low == "image" and not any(_local(k)[1].lower() == "href" and is_safe_data_image(v) for k, v in child.attrib.items()):
             removed.append("image（不是內嵌圖片）")
-            parent.remove(child)
+            _drop(parent, i)
             continue
         _clean_attrs(child, removed)
         _clean_tree(child, removed)
@@ -22626,6 +29570,25 @@ def sanitize_svg(text, removed: list[str] | None = None) -> str:
     if not root.get("xmlns") and ns == "":
         root.set("xmlns", SVG_NS)
     return ET.tostring(root, encoding="unicode")
+
+
+SVG_DATA_RE = re.compile(r"data:image/svg\+xml;base64,([A-Za-z0-9+/=\s]+)", re.I)
+
+
+def is_clean_svg_image(uri) -> bool:
+    """data:image/svg+xml;base64,…，而且內容就是 sanitize_svg 清理過的樣子（再清一次一字不差）。
+    figure.py 畫的圖、卷資料夾裡的 SVG 都是清理後才內嵌；沒清過的（帶 script、外部連結…）再清一次會變，所以不放行。"""
+    if not isinstance(uri, str) or len(uri) > MAX_BYTES * 2:
+        return False
+    m = SVG_DATA_RE.fullmatch(uri.strip())
+    if not m:
+        return False
+    try:
+        text = base64.b64decode(re.sub(r"\s", "", m.group(1)), validate=True).decode("utf-8")
+        removed: list[str] = []
+        return sanitize_svg(text, removed) == text and not removed
+    except (binascii.Error, ValueError):  # UnicodeDecodeError 也是 ValueError
+        return False
 
 
 # ---------- HTML 靜態掃描 ----------
@@ -22665,7 +29628,7 @@ class _Scanner(HTMLParser):
                 if t == "a" and k == "href":
                     if not (vv.startswith("#") or allowed_url(vv)):
                         self._flag(f"<a href='{vv[:40]}'>（不安全連結）")
-                elif not (vv.startswith("#") or (t == "img" and k == "src" and is_safe_data_image(vv))):
+                elif not (vv.startswith("#") or (t == "img" and k == "src" and (is_safe_data_image(vv) or is_clean_svg_image(vv)))):
                     self._flag(f"<{t} {k}='{vv[:40]}'>（外部或非內嵌資源）")
             elif k == "style" and not safe_css(v):
                 self._flag(f"<{t} style>（外部或動態樣式）")
@@ -22785,7 +29748,11 @@ import math
 import os
 import random
 import re
+import shutil
 import sys
+import tempfile
+import time
+import uuid
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -22801,7 +29768,10 @@ BLUEPRINT = "blueprint.json"
 BOOK = "review-book.json"
 BOOK_MD = "REVIEW.md"
 AUTO = "auto-review.json"
-BLIND = "blind"
+BLIND = "blind"                    # 只放給作答者看的東西；答案、比對結果、雜湊都在外面
+BLIND_RESULT = "blind-result.json"  # 盲測比對結果（有答案）
+BLIND_SENT = "blind-sent.json"      # 發出去的那一版題目的雜湊
+LOCK = ".workflow.lock"
 
 STEPS = ("規劃", "骨架", "撰寫", "自檢", "審查", "盲測", "排版", "完成")
 TYPE_LABEL = {"choice": "單選", "multi": "多選", "fill": "填充", "truefalse": "是非", "match": "配合",
@@ -22819,12 +29789,6 @@ TF_TRUE = {"O", "○", "Ｏ", "對", "是", "T", "TRUE", "V", "✓"}
 TF_FALSE = {"X", "×", "✕", "╳", "Ｘ", "錯", "否", "F", "FALSE"}
 EXAM_LABEL = {"會考": "會考模擬", "學測": "學測模擬"}
 PLACEHOLDER = re.compile(r"^\s*(<[^<>]*>|待填|TODO)?\s*$")
-STRIP_FROM_BLIND = {"answer", "solution", "difficulty", "codes", "perf", "target_pass_rate", "estimated_p", "card",
-                    "distractor_notes", "rubric", "samples", "sample_check", "source", "data_sources", "check", "bridge",
-                    "hidden_concept", "unit", "topic", "subtopic", "content_none", "data_hypothetical", "minutes",
-                    "expected_minutes", "answer_format", "answer_count", "process", "context", "strand", "rubric_levels",
-                    "dimensions", "slot", "official_d", "estimated_d", "shortest_route", "decisive_steps",
-                    "shortcut_search", "distractors", "difficulty_design"}
 
 
 class WorkflowError(Exception):
@@ -22867,17 +29831,61 @@ def read_json(p: Path, default=None):
     p = Path(p)
     if not p.exists():
         return default
-    return json.loads(p.read_text(encoding="utf-8"))
+    return json.loads(p.read_text(encoding="utf-8-sig"))
 
 
 def write_json(p: Path, data) -> None:
-    """先寫暫存檔再換名，中途中斷也不會留下半個 JSON。"""
+    """先寫暫存檔再換名，中途中斷也不會留下半個 JSON。暫存檔名每次不同，兩個程序同時寫也不會搶同一個。"""
     p = Path(p)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".tmp")
+    tmp = p.with_name(f"{p.name}.{os.getpid()}-{uuid.uuid4().hex[:8]}.tmp")
     text = json.dumps(data, indent=1, ensure_ascii=False)
-    tmp.write_text(text + "\n", encoding="utf-8")
-    os.replace(tmp, p)
+    try:
+        tmp.write_text(text + "\n", encoding="utf-8")
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _try_lock(fh) -> bool | None:
+    """搶到 True、別人拿著 False、這個系統或磁碟不支援鎖 None。"""
+    try:
+        import fcntl
+    except ImportError:
+        try:
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except ImportError:
+            return None
+        except OSError:
+            return False
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
+    except OSError:
+        return None
+
+
+@contextlib.contextmanager
+def folder_lock(d: Path, wait: float = 120):
+    """同一份卷一次只讓一個程序改檔：兩個 Agent 同時存不同批次時，後存的會把先存的題目蓋掉。
+    程序結束鎖就放開，鎖檔留著沒關係；唯讀資料夾或不支援鎖的磁碟就不鎖。"""
+    try:
+        fh = open(Path(d) / LOCK, "a+", encoding="utf-8")
+    except OSError:
+        yield
+        return
+    with fh:
+        end = time.monotonic() + wait
+        while _try_lock(fh) is False:
+            if time.monotonic() > end:
+                raise WorkflowError(f"另一個程序正在改這份卷（等了 {wait:g} 秒）；等它做完再重跑這個指令")
+            time.sleep(0.1)
+        yield
 
 
 def digest(obj) -> str:
@@ -23393,7 +30401,7 @@ def write_blueprint(d: Path, prof: dict, slots: list[dict], meta: dict, notes: l
     rows = []
     for s in slots:
         row = {"num": s["num"], "type": secs[s["section"]]["type"], "group": s.get("group"), "difficulty": s.get("difficulty")}
-        for k in ("target_p", "codes_hint", "card_hint", "item_type", "points", "strand"):
+        for k in ("target_p", "codes_hint", "card_hint", "item_type", "points", "strand", "focus", "perf_hint", "subtopic_hint"):
             if s.get(k) is not None:
                 row[k] = s[k]
         rows.append(row)
@@ -23417,7 +30425,7 @@ def progress(st: dict, d: Path) -> dict:
     slots = st.get("slots") or []
     w = sum(1 for s in slots if s["id"] in written)
     sk = sum(1 for s in slots if s.get("skeleton") or s["id"] in written)
-    open_batches = [b for b in st.get("batches") or [] if b.get("status") == "open"]
+    open_batches = [b for b in st.get("batches") or [] if b.get("status") == "open" and not set(b.get("slots") or []) <= written]
     return {"slots": len(slots), "written": w, "skeleton": sk, "open_batches": open_batches,
             "missing": [s["id"] for s in slots if s["id"] not in written]}
 
@@ -23427,39 +30435,32 @@ def cli(cmd: str, d: Path, *extra: str) -> str:
     return " ".join(p for p in parts if p)
 
 
-def default_next(st: dict, d: Path) -> tuple[str, str]:
-    step = st.get("current_step") or "規劃"
-    pr = progress(st, d)
-    if step == "規劃":
-        return "確認卷型與題位，需要時分配單元與情境，然後 advance", cli("advance", d)
-    if step == "骨架":
-        return f"產生下一批骨架（還有 {pr['slots'] - pr['skeleton']} 個題位沒有骨架）", cli("expand", d, "--count 4")
-    if step == "撰寫":
-        if pr["open_batches"]:
-            b = pr["open_batches"][0]
-            return f"填好 {b['file']}（{b['slots'][0]}～{b['slots'][-1]}）後存檔，還差 {len(pr['missing'])} 題", \
-                cli("save-batch", d, b["file"])
-        return f"還差 {len(pr['missing'])} 題：先產生下一批骨架", cli("expand", d, "--count 4")
-    if step == "自檢":
-        return "修好自檢列出的必改項目，再 advance", cli("advance", d)
-    if step == "審查":
-        return "逐題填 review-book.json（或對照 REVIEW.md），auto-review 沒有必改後再 advance", cli("review", d)
-    if step == "盲測":
-        return "把 blind/題本.md 交給另一個 Agent 作答，填好作答紀錄表後比對", cli("blind-packet", d)
-    if step == "排版":
-        return "readiness 通過後用 paper.py render（或版面工具）輸出題本與答案卷", cli("readiness", d)
-    return "整份卷完成：照 SKILL.md 第 8 步交付", cli("status", d)
+def mark_steps(st: dict, step: str) -> bool:
+    """照目前真的做到哪一步改寫流程標記：前面的完成（盲測可以是略過），從這一步起未完成。有改到就回 True。"""
+    at = STEPS.index(step)
+    old = json.dumps([st.get("steps"), st.get("current_step")], sort_keys=True)
+    steps = st.setdefault("steps", {})
+    for k, name in enumerate(STEPS):
+        want = "done" if k < at or step == "完成" else "pending"
+        if want == "done" and name == "盲測" and "盲測" in (st.get("skips") or {}) and not st["profile"]["requires"]["blind"]:
+            want = "skipped"
+        if (steps.get(name) or {}).get("status") != want and not (want == "pending" and name not in steps):
+            steps[name] = {"status": want, "at": now()}
+    st["current_step"] = step
+    return old != json.dumps([steps, step], sort_keys=True)
 
 
-def write_next(d: Path, st: dict, *, todo: str | None = None, command: str | None = None,
-               details: list[str] | None = None) -> Path:
+def write_next(d: Path, st: dict, r: dict | None = None, *, save: bool = True) -> Path:
+    """NEXT.md 的「下一步」一律來自 resume()（status 與 advance 也是），不讓每個指令各寫一句，免得三個地方說法不同。
+    st 要先存好；流程標記跟著目前的檔案前進或退回。"""
+    r = r or resume(d)
+    todo, command, details, step, stale = r["todo"], r["command"], r["details"] + r["problems"], r["step"], r["stale"]
+    if mark_steps(st, step) and save:
+        save_state(d, st)
     meta = st.get("meta") or {}
     prof = st.get("profile") or {}
     pr = progress(st, d)
-    step = st.get("current_step") or "規劃"
-    if not todo:
-        todo, command = default_next(st, d)
-    i = STEPS.index(step) + 1 if step in STEPS else 1
+    i = STEPS.index(step) + 1
     lines = [f"# {meta.get('title', '')}｜{prof.get('form_label', '')}（{prof.get('stage', '')}・{prof.get('exam', '')}・{meta.get('subject', '')}）",
              "", f"- 更新：{now()}", f"- 目前步驟：{step}（第 {i}／{len(STEPS)} 步）",
              f"- 題位：已寫 {pr['written']}／{pr['slots']}，有骨架 {pr['skeleton']}／{pr['slots']}，還差 {pr['slots'] - pr['written']} 題"]
@@ -23478,6 +30479,10 @@ def write_next(d: Path, st: dict, *, todo: str | None = None, command: str | Non
         lines.append(f"- 指令：`{command}`（在 mock-exam-builder 技能資料夾執行）")
     for x in details or []:
         lines.append(f"  - {x}")
+    if not pr["written"]:
+        lines.append(f"- 動筆前先看命題構想（難度軸、可以考的焦點、還沒用過的素材）：`{cli('brief', d)}`")
+    if stale:
+        lines += ["", "## 過期或還沒做的證據"] + [f"- {x['what']}：{x['why']}" + (f"；{x['fix']}" if x.get("fix") else "") for x in stale]
     marks = []
     for s in STEPS:
         info = (st.get("steps") or {}).get(s) or {}
@@ -23497,7 +30502,8 @@ def write_next(d: Path, st: dict, *, todo: str | None = None, command: str | Non
 # ───────────── init / status ─────────────
 
 def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=None, title=None, books=None, bank=None,
-         blocks=None, time=None, total=None, seed=1, choices=0, essays=None, force=False, baseline=None, scope=None) -> dict:
+         blocks=None, time=None, total=None, seed=1, choices=0, essays=None, force=False, baseline=None, scope=None,
+         focus_file=None, focus_codes=None, focus_share=0.6) -> dict:
     d = Path(d)
     if (d / STATE).exists() and not force:
         raise WorkflowError(f"{d / STATE} 已經存在；要重來加 --force（paper.json 不會被刪）")
@@ -23532,7 +30538,9 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
                 "--level", level, "--seed", str(seed)]
         scope_arg = str(scope) if isinstance(scope, (str, Path)) else None
         for flag, val in (("--target", target), ("--bank", bank), ("--books", books), ("--time", time),
-                          ("--choices", choices or None), ("--essays", essays), ("--scope", scope_arg)):
+                          ("--choices", choices or None), ("--essays", essays), ("--scope", scope_arg),
+                          ("--focus-file", focus_file), ("--focus-codes", focus_codes),
+                          ("--focus-share", focus_share if focus_file or focus_codes else None)):
             if val not in (None, "", 0):
                 argv += [flag, str(val)]
         buf = io.StringIO()
@@ -23568,6 +30576,14 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
         elif sc is not None:
             n = paper.scope_fallback_hints(slots, sc, seed)
             notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放")
+        try:
+            note = paper.place_focus(slots, argparse.Namespace(focus_file=focus_file, focus_codes=focus_codes, focus_share=focus_share),
+                                     scope=sc, every=True)
+        except ValueError as e:
+            raise WorkflowError(str(e)) from e
+        if note:
+            notes.append(note)
+            paper.focus_strands(slots, prof["subject"])
         slots = finalize_slots(slots, prof)
     # 情境輪替建議：依學習階段的情境清單交錯排進每個題位的 topic_hint（題組整組同一個）；骨架會帶進 topic
     rotate = [s for s in slots if s.get("type") != "writing" and not s.get("topic_hint")]
@@ -23590,6 +30606,8 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
             meta["scope_file"] = str(Path(scope).resolve())
     if own_blueprint:
         write_blueprint(d, prof, slots, meta, notes, scope=brief)
+    if any(s.get("focus") for s in slots):  # 補強卷：關卡不比官方每個單元的題數
+        meta["focus_codes"] = sorted({x for s in slots if s.get("focus") for x in (s.get("codes_hint") or []) + (s.get("perf_hint") or [])})
     st = {"schema": "mock-exam-builder/workflow-state/1", "created_at": now(), "updated_at": now(),
           "form": prof["form_label"], "profile": prof, "meta": meta, "slots": slots, "batches": [],
           "steps": {"規劃": {"status": "done", "at": now()}}, "current_step": "骨架", "skips": {}, "evidence": [],
@@ -23605,7 +30623,8 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
 def cmd_init(a) -> int:
     st = init(Path(a.dir), a.form, subject=a.subject, stage=a.stage, level=a.level, target=a.target, title=a.title,
               books=a.books, bank=a.bank, blocks=a.blocks, time=a.time, total=a.total, seed=a.seed,
-              choices=a.choices, essays=a.essays, force=a.force, baseline=a.baseline, scope=a.scope)
+              choices=a.choices, essays=a.essays, force=a.force, baseline=a.baseline, scope=a.scope,
+              focus_file=a.focus_file, focus_codes=a.focus_codes, focus_share=a.focus_share)
     prof = st["profile"]
     print(f"OK {a.dir}：{prof['form_label']}（{prof['stage']}・{prof['exam']}・{st['meta']['subject']}），"
           f"{len(st['slots'])} 個題位，作答 {prof.get('time_minutes')} 分鐘" +
@@ -23619,14 +30638,230 @@ def cmd_init(a) -> int:
     return 0
 
 
+def filled_count(path: Path) -> tuple[int, int]:
+    """批次檔裡已經動筆的題數／全部題數；檔案壞掉回 (-1, 0)。"""
+    try:
+        items, _ = batch_items(read_json(path) or {})
+    except (ValueError, WorkflowError):
+        return -1, 0
+    return sum(1 for q in items if not is_blank(q.get("stem")) or not is_blank(q.get("prompt"))), len(items)
+
+
+def resume(d: Path) -> dict:
+    """中斷後接著做：只讀檔案，說出做到哪一步、下一步是什麼、哪些證據過期。不寫任何檔、不跑檢查、也不代替任何人判定通過。"""
+    d = Path(d)
+    st = load_state(d)
+    prof = st["profile"]
+    out: dict = {"step": None, "todo": "", "command": None, "details": [], "stale": [], "problems": []}
+    pp = read_json(d / PAPER)
+    if pp is not None and not isinstance(pp, dict):
+        raise WorkflowError(f"{d / PAPER} 不是卷子格式；從 backups 或版本紀錄救回來，不要重寫一份")
+    pr = progress(st, d)
+    out["written"], out["slots"] = pr["written"], pr["slots"]
+    if not pp and any(s.get("status") == "written" for s in st.get("slots") or []):
+        out["problems"].append("狀態檔記著有寫好的題目，但 paper.json 不見了：先找回檔案，再用 save-batch 把 batches/ 裡已存過的批次重存")
+    idx = written_index(pp or {})
+    known = {s["id"] for s in st.get("slots") or []}
+    extra = [k for k in idx if k not in known]
+    if extra:
+        out["problems"].append(f"paper.json 有藍圖沒有的題位：{'、'.join(map(str, extra[:6]))}（換過藍圖？確認要留哪一邊）")
+    loose = sum(1 for sec in (pp or {}).get("sections") or [] for q in sec.get("questions") or [] if not q.get("slot"))
+    if loose:
+        out["problems"].append(f"paper.json 有 {loose} 題沒有 slot，流程看不到它們；補上題位編號")
+    out["batches"] = []
+    for b in pr["open_batches"]:
+        f = d / b["file"]
+        n, total = filled_count(f) if f.exists() else (0, len(b.get("slots") or []))
+        out["batches"].append({"file": b["file"], "slots": b.get("slots") or [], "filled": n, "total": total, "exists": f.exists()})
+        if n < 0:
+            out["problems"].append(f"{b['file']} 讀不懂（JSON 壞掉）；修好格式再存，不要直接重發骨架蓋掉")
+
+    def stop(step: str, todo: str, command: str | None, details=()):
+        out.update(step=step, todo=todo, command=command, details=list(details))
+        return out
+
+    if not st.get("slots"):
+        return stop("規劃", "卷型沒有題位：重跑 init", None)
+    fail = st.get("last_fail") or {}
+    if fail and pr["missing"] and any(Path(b["file"]).name == fail["file"] for b in out["batches"][:1]):
+        b = out["batches"][0]
+        return stop("撰寫", f"{b['file']} 上次有 {fail['count']} 個錯誤沒有存進去；照錯誤修好再 save-batch，全卷還差 {len(pr['missing'])} 題",
+                    cli("save-batch", d, b["file"], "--replace" if fail.get("replace") else ""), fail.get("errors") or [])
+    if fail:
+        out["problems"].append(f"上一次 save-batch {fail['file']} 有 {fail['count']} 個錯誤，沒有存進去，paper.json 還是原來的內容；要換題就修好再存一次")
+    if pr["missing"]:
+        nosk = [s["id"] for s in st["slots"] if not s.get("skeleton") and s["id"] in pr["missing"]]
+        if out["batches"]:
+            b = out["batches"][0]
+            word = (f"已填 {b['filled']}／{b['total']} 題、還沒存" if b["filled"] > 0 else "還沒動筆") if b["exists"] else "檔案不見了，用 expand --again 重發"
+            return stop("撰寫", f"{b['file']}（{b['slots'][0]}～{b['slots'][-1]}）{word}；填完就 save-batch，全卷還差 {len(pr['missing'])} 題",
+                        cli("save-batch", d, b["file"]) if b["exists"] else cli("expand", d, "--again"), pr["missing"][:6])
+        return stop("骨架" if len(nosk) == len(pr["missing"]) and not pr["written"] else "撰寫",
+                    f"還差 {len(pr['missing'])} 題：先產生下一批骨架", cli("expand", d, "--count 4"), pr["missing"][:6])
+    shas, assets = paper.paper_sha_variants(d / PAPER), paper.asset_hashes(pp, d)
+    todo: list[tuple] = []
+    try:
+        ar = read_json(d / AUTO)
+    except ValueError:
+        ar = {}
+    if not ar:
+        out["stale"].append({"what": "自動審查", "why": "還沒跑過" if ar is None else "auto-review.json 讀不懂", "fix": "advance 會自動跑"})
+        todo.append(("自檢", "題目都寫完了：跑自動審查", cli("advance", d)))
+    elif ar.get("paper_sha256") not in shas or ar.get("assets") not in (None, assets):
+        out["stale"].append({"what": "自動審查", "why": "跑完之後 paper.json 改過" if ar.get("paper_sha256") not in shas else "跑完之後換過圖檔",
+                             "fix": "advance 會自動重跑"})
+        todo.append(("自檢", "題目改過，自動審查要重跑", cli("advance", d)))
+    elif (ar.get("summary") or {}).get("必改") or (ar.get("summary") or {}).get("全卷必改"):
+        must = [f"{it['slot']} {m}" for it in ar.get("items") or [] for m in it.get("must_fix") or []] + list(
+            (ar.get("paper_level") or {}).get("必改") or [])
+        todo.append(("自檢", f"自動審查還有 {len(must)} 個必改項目", cli("auto-review", d), must[:6]))
+    groups = {g["id"]: g for g in (pp or {}).get("groups") or [] if g.get("id")}
+    try:
+        book = read_json(d / BOOK)
+    except ValueError:
+        book = {}
+    if not book:
+        out["stale"].append({"what": "審查手冊", "why": "還沒產生" if book is None else "review-book.json 讀不懂", "fix": "review 會產生"})
+        todo.append(("審查", "產生審查手冊並逐題審查", cli("review", d)))
+    else:
+        rows = {r.get("slot"): r for r in book.get("items") or []}
+        secs = section_of(pp or {})
+        old = [sid for sid, q in idx.items() if sid in rows and (
+            rows[sid].get("content_sha256") != item_hash(q, groups)
+            or rows[sid].get("around_sha256") not in (None, around_hash(q, groups, secs.get(sid), d)))]
+        undone = [sid for sid in idx if sid not in rows or sid in old or any(
+            c.get("status") not in ("pass", "not_applicable") for c in (rows[sid].get("checks") or {"_": {}}).values())]
+        if old:
+            out["stale"].append({"what": "審查手冊", "why": f"{len(old)} 題在審完之後改過題目或換過圖（{'、'.join(old[:6])}）", "fix": "review 會把它們改回待審"})
+        if undone:
+            todo.append(("審查", f"還有 {len(undone)} 題沒審完", cli("review", d), undone[:6]))
+    if prof["requires"]["sample_check"]:
+        miss = [sid for sid, q in idx.items() if q.get("samples") and not (q.get("sample_check") or {}).get("result")]
+        if miss:
+            todo.append(("審查", f"{len(miss)} 題的樣卷還沒交給 homework-grader 盲改（寫進 sample_check）", None, miss[:6]))
+    if not ("盲測" in (st.get("skips") or {}) and not prof["requires"]["blind"]):
+        todo += blind_todo(d, prof, idx, groups, out["stale"])
+    ready = st.get("readiness") or {}
+    fresh = bool(ready) and ready.get("paper_sha256") in shas and ready.get("assets") in (None, assets) \
+        and ready.get("basis") in (None, ready_basis(d))
+    if ready and not fresh:
+        out["stale"].append({"what": "排版前就緒檢查", "why": "檢查之後改過題目、圖、審查或盲測紀錄", "fix": "readiness 或 advance 會重跑"})
+    if fresh and not ready.get("ok"):
+        todo.append(("排版", "排版前的就緒檢查沒過", cli("readiness", d), ready.get("errors") or []))
+    elif not fresh:
+        todo.append(("排版", "排版前先跑就緒檢查（advance 會自動跑）", cli("advance", d)))
+    lay = layout_todo(d)
+    if lay:
+        if "在排版之後" in lay[0]:
+            out["stale"].append({"what": "排好的題本", "why": "排版之後換過圖檔" if "換過" in lay[0] else "排版之後 paper.json 改過", "fix": "重跑 render"})
+        todo.append(("排版", *lay))
+    if todo:
+        first = todo[0]
+        out["later"] = [f"{t[0]}：{t[1]}" for t in todo[1:]]
+        return stop(first[0], first[1], first[2], first[3] if len(first) > 3 else ())
+    return stop("完成", "整份卷完成：照 SKILL.md 第 8 步交付（檔案、題數、預估通過率、盲測與樣卷結果）", cli("status", d),
+                [f"輸出：{layout_output(d)[0]}"])
+
+
+def ready_basis(d: Path) -> str:
+    """就緒檢查還看了審查手冊與盲測結果：這兩個檔改過，舊的檢查結果就不算數。"""
+    def h(name):
+        p = Path(d) / name
+        return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+    return digest([h(BOOK), h(BLIND_RESULT)])
+
+
+def sheet_filled(d: Path) -> int:
+    """作答紀錄表裡已經有幾題寫了作答或意見。"""
+    try:
+        with open(Path(d) / BLIND / "answer-sheet.csv", encoding="utf-8-sig", newline="") as fh:
+            return sum(1 for r in csv.DictReader(fh) if any((r.get(k) or "").strip() for k in ("作答", "看不懂或條件不足的地方")))
+    except (OSError, csv.Error, UnicodeDecodeError):
+        return 0
+
+
+def blind_waiting(d: Path, br: dict | None) -> dict | None:
+    """已經發出去、還沒比對的那一份盲測包；沒有就回 None。"""
+    sent = blind_sent(d)
+    if not (sent.get("solve_hashes") or sent.get("item_hashes")) or not (Path(d) / BLIND / "answer-sheet.csv").exists():
+        return None
+    if br:
+        done = br.get("packet_id") == sent["id"] if sent.get("id") else str(br.get("compared_at") or "") >= str(sent.get("made_at") or "")
+        if done:
+            return None
+    return sent
+
+
+def blind_todo(d: Path, prof: dict, idx: dict, groups: dict, stale: list[dict]) -> list[tuple]:
+    """盲測還差什麼。已經發包、還沒比對時一律叫人填完就比對，不叫人重發（重發會換掉作答紀錄表）。"""
+    try:
+        br = blind_result(d)
+    except ValueError:
+        br = {}
+    again, unsure = blind_stale(d, idx, groups, br) if br else (list(idx), [])
+    sent = blind_waiting(d, br)
+    out = []
+    if sent:
+        secs = section_of(read_json(d / PAPER, {}) or {})
+        moved = [sid for sid, h in (sent.get("solve_hashes") or {}).items() if sid in idx and h != solve_hash(idx[sid], groups, d, secs.get(sid))]
+        n, filled = len(sent.get("solve_hashes") or sent.get("item_hashes")), sheet_filled(d)
+        if not moved or filled:
+            late = [f"發包之後又改過 {'、'.join(moved[:6])}：比對完再用 blind-packet --changed 重做那幾題"] if moved else []
+            return [("盲測", f"盲測包已經發出（{n} 題，作答紀錄表填了 {filled} 題）：另一個 Agent 填完後比對",
+                     cli("blind-packet", d, "--compare", f'"{d / BLIND / "answer-sheet.csv"}"'), late)]
+        out.append(("盲測", f"盲測包發出之後改了 {len(moved)} 題，還沒有人作答：重發一次",
+                    cli("blind-packet", d, "--changed" if br else ""), moved[:6]))
+    if not br:
+        hint = "" if prof["requires"]["blind"] else "；段考可以 advance --skip 盲測 --reason <原因> 略過"
+        return out or [("盲測", "做盲測：產生盲測包交給另一個 Agent 作答，再比對" + hint, cli("blind-packet", d))]
+    open_ = [x for x in blind_open(br) if x not in again]
+    if again:
+        stale.append({"what": "盲測", "why": f"{len(again)} 題在盲測之後改了題目或答案（{'、'.join(again[:6])}）", "fix": "blind-packet --changed 只重做這幾題"})
+        if prof["requires"]["blind"] and not out:
+            out.append(("盲測", f"{len(again)} 題在盲測之後改了題目或答案，那幾題等於沒盲測過；只重做這幾題就好", cli("blind-packet", d, "--changed"), again[:6]))
+    elif unsure:
+        stale.append({"what": "盲測", "why": f"{len(unsure)} 題在盲測之後改過（舊版盲測包，分不出改的是題目還是備註）：{'、'.join(unsure[:6])}",
+                      "fix": "改到題目或答案的話，用 blind-packet --changed 重做"})
+    if open_:
+        out.append(("盲測", f"{len(open_)} 題不一致、沒作答或說看不懂，還沒處理：改題，或在 {BLIND_RESULT} 的 resolution 寫處理結果", None, open_[:6]))
+    return out
+
+
+def layout_todo(d: Path) -> tuple | None:
+    """排好的題本還差什麼（要做的事、指令、細節）；可以交了就回 None。"""
+    f, rec = layout_output(d)
+    render = f'python-tools-python scripts/paper.py render "{d / PAPER}" --out "{d / "out"}" --pdf'
+    if not rec:
+        return layout_missing_hint(d), render, []
+    if old_layout_record(rec):
+        return (f"{f.parent.name}/layout-check.json 是舊版產生的格式（沒有 schema 或 pdfs），"
+                f"這是舊版產生的，請重新排版（{paper.UPGRADE_NOTE}）"), render, []
+    if not rec.get("checked"):
+        return f"{f.parent.name}/ 的題本沒有跑版面檢查（render 加了 --no-check 或用 --legacy）；不加這兩個旗標重排", render, []
+    if rec.get("error_count"):
+        return f"版面檢查有 {rec['error_count']} 個 ERROR（{f}）；修好再重排", render, list(rec.get("errors") or [])[:6]
+    if not rec.get("pdfs"):
+        return (f"{f.parent.name}/ 只有 HTML、沒有 PDF：PDF 的版面檢查與出處標記沒跑；加 --pdf 重排"
+                "（這台沒有 Playwright、PyMuPDF 或 Chrome 時先裝好，或用 python-tools-python 執行）"), render, []
+    gone = [x for x in rec["pdfs"] if not (f.parent / Path(str(x)).name).is_file()]
+    if gone:
+        return f"{f.parent.name}/ 裡的 PDF 不見了（{'、'.join(gone[:4])}）：找回來，或重新排版", render, []
+    return None
+
+
 def cmd_status(a) -> int:
     d = Path(a.dir)
     st = load_state(d)
+    r = resume(d)
+    if getattr(a, "json", False):
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        return 0
     pr = progress(st, d)
-    p = write_next(d, st)
-    save_state(d, st)
-    print(f"{st['meta']['title']}｜{st['form']}｜步驟 {st.get('current_step')}｜已寫 {pr['written']}／{pr['slots']}，"
+    p = write_next(d, st, r, save=False)
+    print(f"{st['meta']['title']}｜{st['form']}｜步驟 {r['step']}｜已寫 {pr['written']}／{pr['slots']}，"
           f"骨架 {pr['skeleton']}／{pr['slots']}")
+    for m in r["problems"]:
+        print(f"WARN  {m}")
     line, off = running_mean_line(running_mean(st, read_json(d / PAPER, {}) or {}))
     if line:
         print(f"{'WARN ' if off else 'NOTE '} {line}")
@@ -23648,7 +30883,18 @@ def kind_of(slot: dict, q: dict | None = None) -> str:
     return k
 
 
-def skeleton_item(st: dict, slot: dict) -> dict:
+def slot_brief(st: dict, slot: dict, used: collections.Counter | None = None, **over) -> tuple[dict | None, int | None]:
+    """一個題位的命題構想與最少判斷數；骨架的 _slot.brief 和 brief --slot 都從這裡拿，同一個種子，兩邊才會一樣。over 是命令列另外指定的。"""
+    prof, kind = st["profile"], kind_of(slot)
+    need = decision_floor(prof, kind, slot)
+    axes = {"推理": 2} if (need or 0) >= 3 and slot.get("difficulty") == "易" else {}  # 要三個判斷就不會是「一步到答案」
+    axes.update(over.pop("axes", None) or {})
+    args = {"difficulty": slot.get("difficulty"), "target_p": slot.get("target_p"), "used": used, "axes": axes or None,
+            "seed": f"{st['meta'].get('seed')}/{slot.get('group') or slot['id']}", **{k: v for k, v in over.items() if v is not None}}
+    return make_brief(brief_subject(prof, st["meta"].get("subject"), kind), prof.get("stage") or "國中", **args), need
+
+
+def skeleton_item(st: dict, slot: dict, used: collections.Counter | None = None) -> dict:
     """一個題位的題目骨架：paper.json 的題目格式，值是空白或建議，_slot 是題位資訊（存檔時拿掉）。"""
     prof = st["profile"]
     kind = kind_of(slot)
@@ -23710,8 +30956,13 @@ def skeleton_item(st: dict, slot: dict) -> dict:
         q["unit"] = slot["unit"]
     if slot.get("topic_hint"):
         q["topic"] = slot["topic_hint"]
+    if slot.get("perf_hint"):  # 補強探究能力的題位：官方學習內容可以是「無」
+        q.update(perf=list(slot["perf_hint"]), codes=[], content_none=True)
+    if slot.get("subtopic_hint"):
+        q["subtopic"] = slot["subtopic_hint"]
     if slot.get("official_d"):
         q["official_d"] = slot["official_d"]  # 官方同題位鑑別度範圍（參考，估計 estimated_d 時用）
+    q["material_family"] = ""  # 用到的素材類別（_slot.brief 建議的，或自己寫）；留白存檔時拿掉
     if slot.get("points") is not None:
         q["points"] = slot["points"]
     q["source"] = "self"
@@ -23722,8 +30973,202 @@ def skeleton_item(st: dict, slot: dict) -> dict:
     info["guide"] = guide_for(prof, slot, kind)
     if st.get("scope"):
         info["guide"] += f"；學習內容代碼只用範圍（{st['scope'].get('label')}）內的"
+    b, need = slot_brief(st, slot, used)
+    if b:
+        info["brief"] = {"難度軸": "；".join(f"{k} {v['level']}（{v['task']}）" for k, v in b["axes"].items() if v["main"]),
+                         "可以考的焦點": [m["focus"] for m in b["materials"]],
+                         "素材（擇一或自己想，寫進 material_family）": [f"{m['family']}：{m['form']}，關鍵在{m['hinge']}" for m in b["materials"]],
+                         "先查": b["check"]}
+    if need:
+        info["guide"] += f"；先寫 difficulty_design.decisions，這一題至少 {need} 個環環相扣的判斷"
     q["_slot"] = info
     return q
+
+
+# ───────────── 命題構想（brief） ─────────────
+
+def commission() -> dict:
+    return paper.load_forms().get("commission") or {}
+
+
+def brief_subject(prof: dict, subject: str | None, kind: str | None = None) -> str:
+    """構想資料用的科目名稱：寫作題一律看寫作；學測數學B 有自己的焦點；其他照 meta.subject。"""
+    if kind == "writing" and subject != "英語":
+        return "寫作"
+    if "數學B" in f"{prof.get('key') or ''}{prof.get('subject_label') or ''}":
+        return "數學B"
+    return {"英文": "英語", "國語": "國文", "國綜": "國文", "國寫": "寫作", "數學A": "數學"}.get(str(subject), str(subject))
+
+
+def decision_floor(prof: dict, kind: str, slot: dict) -> int | None:
+    """數學題動筆前就知道至少要幾個判斷，不用等寫完才被提醒。數B 官方連簡單題都要三個；其他照關卡門檻。"""
+    if prof.get("subject") != "數學" or prof.get("stage") == "國小" or kind == "writing":
+        return None
+    g = load_gates()
+    try:
+        cfg = g.resolve_gates(prof["stage"], prof.get("exam") or "段考").get("math") or {} if g else {}
+    except Exception:  # noqa: BLE001 - 只是提示，讀不到門檻就不寫
+        cfg = {}
+    need = (cfg.get("decisions") or {}).get(slot.get("difficulty") or "中")
+    if prof.get("key") == "gsat-數學B":
+        need = max(3, need or 0)
+    return need or None
+
+
+def make_brief(subject: str, stage: str, *, difficulty: str | None = None, target_p: float | None = None, level: int | None = None,
+               axes: dict | None = None, topic: str = "", count: int = 1, used: collections.Counter | None = None,
+               avoid=(), seed=None) -> dict | None:
+    """命題前的構想：每個難度軸到哪一級、可以考什麼、用什麼素材。只給方向，不產生題目。
+    閱讀量和計算量不會跟著難度自動拉高——變難靠推理，不靠長文與繁算；要拉高就自己用 axes 指定。"""
+    c = commission()
+    row = (c.get("subjects") or {}).get(subject)
+    if not row:
+        return None
+    names = c["axes"]
+    bad = [k for k in axes or {} if k not in names]
+    if bad:
+        raise WorkflowError(f"沒有「{'、'.join(bad)}」這個難度軸；可以用 {'、'.join(names)}")
+    if any(not isinstance(v, int) or not 1 <= v <= 4 for v in (axes or {}).values()) or (level is not None and level not in (1, 2, 3, 4)):
+        raise WorkflowError("難度軸與難度級數要是 1～4 的整數")
+    if level is None:
+        level = c["levels"].get(difficulty or "中", 2)
+        if isinstance(target_p, (int, float)) and target_p < c.get("very_hard_p", 0.3):
+            level = 4
+    cap = (c.get("stage_cap") or {}).get(stage) or {"*": 4}
+    got = {}
+    for k, tasks in names.items():
+        want = level if k in row["axes"] else min(level, 2)
+        want = (axes or {}).get(k) or min(want, cap.get(k, cap["*"]))
+        got[k] = {"level": want, "task": tasks[want - 1], "main": k in row["axes"] or k in (axes or {})}
+    focus = list(row["focus"].get(stage) or row["focus"].get("高中") or [])
+    pool = [f for f in c["families"] if stage in f["stages"] and f["name"] not in set(avoid)]
+    if not pool:
+        raise WorkflowError("素材類別全部被排除了；少排除幾類，或自己想素材")
+    rng = random.Random(str(seed) if seed is not None else None)
+    rng.shuffle(focus)
+    rng.shuffle(pool)
+    pool.sort(key=lambda f: (used or {}).get(f["name"], 0))  # 沒用過、用得少的排前面
+    materials = [{"family": f["name"], "form": rng.choice(f["forms"]), "hinge": f["hinge"], "focus": focus[i % len(focus)],
+                  "used": (used or {}).get(f["name"], 0)} for i, f in enumerate(pool[:max(3, min(count, 9))])]
+    return {"subject": subject, "stage": stage, "topic": topic, "count": count, "level": level, "level_name": c["level_name"][level - 1],
+            "axes": got, "materials": materials, "check": row["check"], "steps": c["steps"], "avoid": list(avoid),
+            "note": "素材與焦點只是起點，可以換成自己想的；難度是預估，沒有學生作答資料"}
+
+
+def family_counts(papers) -> collections.Counter:
+    """各素材類別用過幾次；同一題組只算一次。"""
+    out: collections.Counter = collections.Counter()
+    for pp in papers:
+        seen = set()
+        for g in (pp or {}).get("groups") or []:
+            if isinstance(g, dict) and str(g.get("material_family") or "").strip():
+                seen.add((g.get("id"), str(g["material_family"]).strip()))
+        for sec in (pp or {}).get("sections") or []:
+            for q in (sec.get("questions") or []) if isinstance(sec, dict) else []:
+                fam = str(q.get("material_family") or "").strip() if isinstance(q, dict) else ""
+                if fam:
+                    seen.add((q.get("group") or f"{sec.get('key') or sec.get('title')}#{q.get('num')}", fam))
+        out.update(f for _, f in seen)
+    return out
+
+
+def families_used(d: Path, pp: dict | None, meta: dict, against=()) -> collections.Counter:
+    """這份卷和同一個出卷工作資料夾裡其他同科同階段的卷，各素材類別用過幾次。讀不到別份卷就只算自己的。"""
+    papers = [pp or {}]
+    try:
+        import materials
+        papers += [p for _, p in materials.scan({"meta": (pp or {}).get("meta") or meta}, Path(d), against)[0]]
+    except Exception:  # noqa: BLE001 - 只是排序用的參考，讀不到就算了
+        pass
+    return family_counts(papers)
+
+
+def brief_text(b: dict, title: str = "") -> str:
+    lines = [f"# 命題構想：{title or b['subject']}（{b['stage']}・{b['subject']}" + (f"・{b['topic']}" if b["topic"] else "") + f"・{b['level_name']}）",
+             "", "只給命題的人看，不印給學生，也不交給盲測的人。", "", "## 難度軸（1～4 級）"]
+    lines += [f"- {k} {v['level']}：{v['task']}" + ("（主軸）" if v["main"] else "") for k, v in b["axes"].items()]
+    lines += ["", "## 可以考什麼、用什麼素材（擇一，或自己想）"]
+    lines += [f"{i}. {m['family']}｜{m['form']}｜關鍵在{m['hinge']}｜焦點：{m['focus']}" + (f"（用過 {m['used']} 次）" if m["used"] else "")
+              for i, m in enumerate(b["materials"], 1)]
+    lines += ["", "## 動筆前後", f"- 先查：{b['check']}"] + [f"- {x}" for x in b["steps"]]
+    lines += [f"- {x}" for x in b.get("paper") or []] + ["", b["note"]]
+    if b.get("seed") is not None:
+        lines.append(f"（種子 {b['seed']}；要再看到同一組素材與焦點就加 --seed {b['seed']}）")
+    return "\n".join(lines)
+
+
+def cmd_brief(a) -> int:
+    axes = {}
+    for x in a.axis or []:
+        k, _, v = x.partition("=")
+        if not v.strip().isdigit():
+            raise WorkflowError(f"--axis「{x}」要寫成 推理=4")
+        axes[k.strip()] = int(v)
+    avoid = [x.strip() for y in a.avoid or [] for x in re.split(r"[,，、]", y) if x.strip()]
+    d = Path(a.dir) if a.dir else None
+    extra, slot, prof, title = [], None, {}, ""
+    used: collections.Counter = collections.Counter()
+    if d and (d / STATE).exists():
+        st = load_state(d)
+        prof, meta, title = st["profile"], st["meta"], st["meta"].get("title") or ""
+        slot = slot_by_id(st, a.slot) if a.slot else None
+        subject = brief_subject(prof, a.subject or meta.get("subject"), kind_of(slot) if slot else None)
+        stage = a.stage or prof["stage"]
+        used = families_used(d, read_json(d / PAPER), meta, a.history or [])
+        if not slot:
+            n = collections.Counter(s.get("difficulty") or "中" for s in st["slots"])
+            extra.append(f"整卷 {len(st['slots'])} 個題位（易 {n['易']}、中 {n['中']}、難 {n['難']}），作答 {prof.get('time_minutes') or '未定'} 分鐘；"
+                         "上面是「中」的難度軸，每一題自己的在 expand 骨架的 _slot.brief")
+            extra.append("題組先排好：每個小題各要用到材料的哪一段，兩題不要考同一個證據；共讀時間只算一次（meta.shared_reading_minutes）")
+            extra.append("每題估 difficulty_design.expected_minutes，全部估完 check 才算得出有沒有餘裕")
+    else:
+        if d:
+            raise WorkflowError(f"{d} 還沒有 {STATE}；整卷先跑 init，單題或小題組就不要給資料夾，改給 --subject 與 --stage")
+        if not a.subject:
+            raise WorkflowError("單題或小題組要給 --subject 與 --stage（國小、國中、高中）")
+        stage = a.stage or "國中"
+        prof = {"key": "", "subject_label": a.subject}
+        subject = brief_subject(prof, a.subject)
+        rows = []
+        for h in a.history or []:
+            hp = Path(h).expanduser()
+            for f in ([hp] if hp.is_file() else sorted(hp.glob("**/" + PAPER)) if hp.is_dir() else []):
+                try:
+                    rows.append(read_json(f))
+                except ValueError:
+                    print(f"WARN  {f} 讀不懂，沒有算進用過的素材")
+            if not hp.exists():
+                print(f"WARN  找不到 {h}，沒有算進用過的素材")
+        used = family_counts(r for r in rows if isinstance(r, dict))
+    level = {"易": 1, "中": 2, "難": 3, "很難": 4}.get(a.level, int(a.level) if str(a.level or "").isdigit() else None)
+    if a.level and level is None:
+        raise WorkflowError("--level 寫 易、中、難、很難，或 1～4")
+    seed = a.seed
+    if seed is None:  # 整卷沿用這份卷的種子；單題每次抽，用到的種子印在結果裡
+        seed = st["meta"].get("seed") if d else random.SystemRandom().randint(1, 999_999)
+    need = None
+    if slot:
+        b, need = slot_brief(st, slot, used, level=level, axes=axes, topic=a.topic or None, count=a.count, avoid=avoid or None, seed=a.seed)
+    else:
+        b = make_brief(subject, stage, level=level, axes=axes, topic=a.topic or "", count=9 if extra else a.count, used=used, avoid=avoid, seed=seed)
+    if b is None:
+        raise WorkflowError(f"沒有「{subject}」的構想資料；科目用 {'、'.join(commission().get('subjects') or {})}")
+    if need:
+        extra.append(f"這一題至少 {need} 個環環相扣的判斷，先寫在 difficulty_design.decisions")
+    if extra:
+        b["paper"] = extra
+    b["seed"] = a.seed if a.seed is not None else f"{st['meta'].get('seed')}/{slot.get('group') or slot['id']}" if slot else seed
+    text = json.dumps(b, ensure_ascii=False, indent=1) if a.json else brief_text(b, f"{title}{'　' + slot['id'] if slot else ''}")
+    if a.out:
+        out = Path(a.out)
+        if out.exists():
+            raise WorkflowError(f"{out} 已經存在；換個檔名，不覆蓋")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        print(f"OK {out}")
+        return 0
+    print(text)
+    return 0
 
 
 def guide_for(prof: dict, slot: dict, kind: str) -> str:
@@ -23754,7 +31199,7 @@ def cmd_skeleton(a) -> int:
     d = Path(a.dir)
     st = load_state(d)
     slot = slot_by_id(st, a.slot)
-    item = skeleton_item(st, slot)
+    item = skeleton_item(st, slot, families_used(d, read_json(d / PAPER), st["meta"]))
     out = {"questions": [item]}
     if slot.get("group"):
         out["groups"] = [group_skeleton(st, slot["group"])]
@@ -23797,15 +31242,14 @@ def expand(d: Path, count: int = 4, start: str | None = None, again: bool = Fals
     groups = []
     for gid in dict.fromkeys(s["group"] for s in pick if s.get("group")):
         groups.append(group_skeleton(st, gid))
-    batch = {"questions": [skeleton_item(st, s) for s in pick], "groups": groups,
+    used = families_used(d, read_json(d / PAPER), st["meta"])
+    batch = {"questions": [skeleton_item(st, s, used) for s in pick], "groups": groups,
              "_note": "填好每題的空白欄位（_slot 是題位資訊，存檔時會拿掉），再執行 save-batch"}
     write_json(d / rel, batch)
     for s in pick:
         s["skeleton"] = rel
     st.setdefault("batches", []).append({"file": rel, "slots": [s["id"] for s in pick], "status": "open", "created_at": now()})
     add_evidence(st, d, f"expand --count {count}", "info", f"{rel}：{pick[0]['id']}～{pick[-1]['id']}（{len(pick)} 題）")
-    if st.get("current_step") in ("規劃", "骨架"):
-        st["current_step"] = "骨架" if any(not s.get("skeleton") for s in st["slots"]) else "撰寫"
     save_state(d, st)
     write_next(d, st)
     return {"file": rel, "slots": [s["id"] for s in pick]}
@@ -23821,6 +31265,10 @@ def cmd_expand(a) -> int:
 
 def is_blank(v) -> bool:
     return v is None or (isinstance(v, str) and bool(PLACEHOLDER.match(v)))
+
+
+# 「A、」「A,,B」「、A」與沒關上的括號：以前會默默存成剩下的那幾個字母，少的那個答案就不見了
+STRAY_MARK = re.compile(r"^\s*[,，、]|[,，、]\s*(?:[,，、]|$)|[（(][^（()）]*(?:[（(]|$)|(?:^|[)）])[^（()）]*[)）]")
 
 
 def norm_letters(ans) -> list[str] | None:
@@ -23914,6 +31362,8 @@ def lint_item(q: dict, slot: dict, prof: dict) -> tuple[list[str], list[str]]:
             if not isinstance(q.get("answer"), str) or q["answer"].strip().upper() not in valid:
                 E(f"answer 要是 {LETTERS[0]}～{LETTERS[k - 1]} 其中一個字母")
         else:
+            if isinstance(q.get("answer"), str) and STRAY_MARK.search(q["answer"]):
+                E(f"多選題答案「{q['answer']}」的頓號、逗號旁邊少了一個字母，或括號沒有成對；是漏寫一個答案還是多打一個符號，確認後重寫")
             if not letters:
                 E("多選題 answer 要寫字母清單，例如 [\"A\",\"C\"]")
             else:
@@ -24044,9 +31494,12 @@ def lint_batch(st: dict, items: list[dict], groups: list[dict], pp: dict | None 
             by_group[g].append(sid)
             if g not in known_groups:
                 res.err(f"{sid}：題組 {g} 沒有材料；批次要附 groups（id、stimulus_text 或 stimulus_img）")
+    have = {g.get("id"): g for g in (pp or {}).get("groups") or []}
     for g in groups:
-        if is_blank(g.get("stimulus_text")) and not g.get("stimulus_img"):
-            res.err(f"題組 {g.get('id')}：沒有引文（stimulus_text 或 stimulus_img）")
+        if empty_group(g) and g.get("id") in have and not empty_group(have[g["id"]]):
+            continue  # 只重寫題組裡的一題：材料沿用已經存好的
+        if is_blank(g.get("stimulus_text")) and not paper.has_picture(g):
+            res.err(f"題組 {g.get('id')}：沒有引文（stimulus_text、stimulus_img 或 visual）")
     for gid, sids in by_group.items():
         members = [s["id"] for s in st["slots"] if s.get("group") == gid]
         saved = [s for s in members if s in existing]
@@ -24075,7 +31528,29 @@ def new_paper(st: dict) -> dict:
 def item_hash(q: dict, groups: dict) -> str:
     g = groups.get(q.get("group")) if q.get("group") else None
     return digest({"q": {k: v for k, v in q.items() if not k.startswith("_")},
-                   "g": {k: g.get(k) for k in ("stimulus_text", "stimulus_img")} if g else None})
+                   "g": {k: g.get(k) for k in ("stimulus_text", "stimulus_img")} | ({"visual": g["visual"]} if g.get("visual") else {}) if g else None})
+
+
+def section_of(pp: dict) -> dict[str, dict]:
+    return {q.get("slot"): s for s in pp.get("sections") or [] for q in s.get("questions") or [] if q.get("slot")}
+
+
+def around_hash(q: dict, groups: dict, sec: dict | None, d: Path) -> str:
+    """item_hash 沒有算到、但改了就要重審的東西：圖檔內容、大題的共用選項與說明、題組的共用選項與表格。
+    另外記一個，舊的審查手冊沒有這一欄就照舊，不會全部變成要重審。"""
+    g = groups.get(q.get("group")) if q.get("group") else None
+    return digest({"files": sorted(paper.asset_hashes([q, g], d).items()),
+                   "sec": {k: (sec or {}).get(k) for k in ("shared_options", "directions") if (sec or {}).get(k)},
+                   "group": {k: g[k] for k in ("options", "table", "chart") if g.get(k)} if g else {}})
+
+
+def known_items(st: dict, pp: dict) -> dict[str, dict]:
+    """寫好的題目；有藍圖沒有的題位就停下來，不然那幾題會印在題本上、卻沒有人審過或盲測過。"""
+    idx = written_index(pp)
+    extra = [str(x) for x in idx if x not in {s["id"] for s in st["slots"]}]
+    if extra:
+        raise WorkflowError(f"paper.json 有藍圖沒有的題位：{'、'.join(extra[:8])}；確認要留哪一邊（刪掉多出來的題目，或改成藍圖裡的題位）再重跑")
+    return idx
 
 
 def batch_content_check(d: Path, st: dict, items: list[dict], groups: list[dict], pp: dict) -> tuple[list[str], list[str]]:
@@ -24093,15 +31568,15 @@ def batch_content_check(d: Path, st: dict, items: list[dict], groups: list[dict]
             clean["group"] = slot["group"]
             nums[slot["group"]].append(slot["num"])
         secs[slot["section"]]["questions"].append(clean)
-    known = {g["id"]: g for g in pp.get("groups") or []} | {g["id"]: {k: v for k, v in g.items() if not k.startswith("_")}
-                                                           for g in groups}
+    known = {g["id"]: g for g in pp.get("groups") or []}
+    known.update({g["id"]: {k: v for k, v in g.items() if not k.startswith("_")} for g in groups if not (empty_group(g) and g["id"] in known)})
     trial = {"meta": dict(pp.get("meta") or {}), "sections": secs,
              "groups": [dict(known[g], nums=sorted(n)) for g, n in nums.items() if g in known]}
     bank = Path(st["meta"]["bank"]) if st["meta"].get("bank") and Path(st["meta"]["bank"]).exists() else None
     rep = paper.Report()
     errs, warns = [], []
     try:
-        paper.check_paper(trial, rep, bank, None, 20, True, paper_path=d / PAPER)
+        paper.check_paper(trial, rep, bank, None, 20, True, paper_path=d / PAPER, diagnose=False)
     except Exception as e:  # noqa: BLE001
         return [f"paper.py check --partial 執行失敗（{type(e).__name__}: {e}），這批沒有存；修好格式再存"], []
     g = load_gates()
@@ -24158,44 +31633,112 @@ def running_mean_line(rm: dict | None, tol: float = 0.08) -> tuple[str | None, b
     return line, False
 
 
-def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
-    d = Path(d)
-    st = load_state(d)
-    bp = Path(batch_file)
-    bp = bp if bp.is_absolute() else (d / bp if (d / bp).exists() else bp)
-    items, groups = batch_items(read_json(bp))
-    pp = read_json(d / PAPER) or new_paper(st)
-    res = lint_batch(st, items, groups, pp, replace=replace)
-    if not res.errors:
-        e, w = batch_content_check(d, st, items, groups, pp)
-        res.errors += e
-        res.warnings += w
-    if res.errors:
-        add_evidence(st, d, f"save-batch {bp.name}", "fail", f"擋下：{len(res.errors)} 個錯誤，沒有存")
-        save_state(d, st)
-        write_next(d, st, todo=f"{bp.name} 有 {len(res.errors)} 個錯誤沒有存；照 ERROR 修好再 save-batch",
-                   command=cli("save-batch", d, str(bp)), details=res.errors[:5])
-        return res
-    gidx = {g["id"]: g for g in pp.get("groups") or []}
+def clean_item(q: dict, slot: dict) -> dict:
+    """批次檔裡的一題 → 存進 paper.json 的樣子（補題號、題型、題組、配分，答案正規化）。"""
+    clean = {k: v for k, v in q.items() if not k.startswith("_")}
+    clean["num"] = slot["num"]
+    kind = kind_of(slot, q)
+    if slot["type"] == "mixed" or kind != slot["type"]:
+        clean["item_type"] = kind
+    if slot.get("group"):
+        clean["group"] = slot["group"]
+    if slot.get("points") is not None:
+        clean.setdefault("points", slot["points"])
+    if not str(clean.get("material_family") or "").strip():
+        clean.pop("material_family", None)
+    if kind == "choice" and isinstance(clean.get("answer"), str):
+        clean["answer"] = clean["answer"].strip().upper()
+    if kind == "multi":
+        clean["answer"] = sorted(set(norm_letters(clean.get("answer")) or []))
+    return clean
+
+
+def group_fields(g: dict) -> dict:
+    return {k: v for k, v in g.items() if not k.startswith("_") and k != "nums"}
+
+
+def empty_group(g: dict) -> bool:
+    """題組分兩批寫時，後面那批的骨架只有代號、沒有材料：不能拿來蓋掉已經存好的材料。"""
+    return is_blank(g.get("stimulus_text")) and not paper.has_picture(g)
+
+
+def lost_group_fields(groups: list[dict], pp: dict, replace: bool) -> list[str]:
+    """--replace 會整組換掉題組：原本有、這一批沒有的欄位（舊的圖、共讀時間…）會消失，說一聲。"""
+    have = {g.get("id"): g for g in pp.get("groups") or []}
+    out = []
+    for g in groups if replace else []:
+        gone = [k for k, v in group_fields(have.get(g.get("id")) or {}).items() if v not in (None, "", [], {}) and k not in g]
+        if gone and not empty_group(g):
+            out.append(f"題組 {g['id']} 整組換成這一批的內容，原本的 {'、'.join(gone)} 不在批次檔裡，已經拿掉；還要的話補進批次檔再存一次")
+    return out
+
+
+def already_saved(st: dict, items: list[dict], groups: list[dict], pp: dict) -> bool:
+    """這一批和 paper.json 裡的完全一樣（上次存到一半中斷、或重複下指令）：不用重存，也不該報重複題號。"""
+    idx = written_index(pp)
+    have = {g.get("id"): g for g in pp.get("groups") or []}
+    slots = {s["id"]: s for s in st["slots"]}
+    return bool(items or groups) and all(q.get("slot") in idx and q["slot"] in slots and clean_item(q, slots[q["slot"]]) == idx[q["slot"]] for q in items) \
+        and all(g.get("id") in have and (empty_group(g) or group_fields(g) == group_fields(have[g["id"]])) for g in groups)
+
+
+def close_batches(st: dict, name: str) -> None:
+    for b in st.get("batches") or []:
+        if b.get("status") == "open" and Path(b["file"]).name == name:
+            b["status"] = "saved"
+            b["saved_at"] = now()
+
+
+def crowded_themes(st: dict, pp: dict, touched: set[str]) -> list[str]:
+    """寫到一半就看得出哪個主題快滿了：學測自然看「科＋主題字母」，數學看單元家族。只在這一批有用到那個主題時提醒。"""
+    prof = st["profile"]
+    if prof.get("exam") != "學測" or prof.get("subject") not in ("自然", "數學"):
+        return []
+    try:
+        import gates as g
+        import gsat_dist
+        rule = paper.load_forms()["forms"].get(prof.get("key"), {}).get("unit_families") or {}
+        cap_theme = gsat_dist.load_data()["science"]["theme_cap"]
+    except Exception:  # noqa: BLE001 - 提早提醒用，讀不到門檻就等全卷檢查
+        return []
+    where: dict[str, list] = collections.defaultdict(list)
+    limit: dict[str, int] = {}
+    for sid, q in written_index(pp).items():
+        codes = gsat_dist.codes_of(g, q)
+        if prof["subject"] == "自然":
+            first = next((x for x in codes if g.code_stage(x) == "高中" and x[:1] in "PCBE"), None)
+            key, cap = (first[:2], cap_theme) if first else (None, None)
+        else:
+            key = next((k for x in codes for k, v in (rule.get("families") or {}).items() if x in v), None)
+            cap = (rule.get("caps") or {}).get(key, rule.get("any_max"))
+        if key and cap:
+            where[key].append((q.get("num"), sid))
+            limit[key] = cap
+    out = []
+    for key, rows in sorted(where.items()):
+        room = limit[key] - len(rows)
+        near = room <= (1 if prof["subject"] == "自然" else 0)
+        if near and any(sid in touched for _, sid in rows):
+            nums = "、".join(str(n) for n, _ in sorted(rows, key=lambda r: r[0] or 0))
+            out.append(f"「{key}」已經 {len(rows)} 題（第 {nums} 題），官方一份卷最多 {limit[key]} 題，"
+                       + (f"還能再出 {room} 題" if room > 0 else "剛好用滿，接下來換別的主題" if room == 0 else f"多了 {-room} 題")
+                       + "；看的是每題第一個學習內容代碼，要換的是考的內容，不要只調代碼順序")
+    return out
+
+
+def merge_batch(st: dict, items: list[dict], groups: list[dict], pp: dict, replace: bool) -> dict:
+    """把一批題目併進卷子，回傳新的一份；不改傳進來的 pp，也不寫檔。"""
+    pp = json.loads(json.dumps(pp, ensure_ascii=False))
+    gidx = {g["id"]: g for g in pp.get("groups") or [] if g.get("id")}
     for g in groups:
-        clean = {k: v for k, v in g.items() if not k.startswith("_")}
-        if g["id"] not in gidx or replace or not (gidx[g["id"]].get("stimulus_text") or gidx[g["id"]].get("stimulus_img")):
-            gidx[g["id"]] = {**gidx.get(g["id"], {}), **clean}
+        if not g.get("id"):
+            continue
+        old = gidx.get(g["id"])
+        if old is None or empty_group(old) or replace and not empty_group(g):
+            gidx[g["id"]] = {k: v for k, v in g.items() if not k.startswith("_")}  # 整組換，不和舊的混在一起
     for q in items:
         slot = slot_by_id(st, q["slot"])
-        clean = {k: v for k, v in q.items() if not k.startswith("_")}
-        clean["num"] = slot["num"]
-        kind = kind_of(slot, q)
-        if slot["type"] == "mixed" or kind != slot["type"]:
-            clean["item_type"] = kind
-        if slot.get("group"):
-            clean["group"] = slot["group"]
-        if slot.get("points") is not None:
-            clean.setdefault("points", slot["points"])
-        if kind == "choice" and isinstance(clean.get("answer"), str):
-            clean["answer"] = clean["answer"].strip().upper()
-        if kind == "multi":
-            clean["answer"] = sorted(set(norm_letters(clean.get("answer")) or []))
+        clean = clean_item(q, slot)
         sec = pp["sections"][slot["section"]]
         sec["questions"] = [x for x in sec["questions"] if x.get("slot") != slot["id"]] + [clean]
         sec["questions"].sort(key=lambda x: x.get("num") or 0)
@@ -24203,26 +31746,73 @@ def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
     for gid, g in gidx.items():
         g["nums"] = sorted(saved[s["id"]]["num"] for s in st["slots"] if s.get("group") == gid and s["id"] in saved)
     pp["groups"] = sorted(gidx.values(), key=lambda g: (min(g["nums"]) if g.get("nums") else 999, g["id"]))
+    return pp
+
+
+def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
+    d = Path(d)
+    st = load_state(d)
+    bp = Path(batch_file)
+    bp = bp if bp.is_absolute() else (d / bp if (d / bp).exists() else bp)
+    if not bp.is_file():
+        raise WorkflowError(f"找不到批次檔 {bp}；批次檔在卷資料夾的 batches/ 底下，用 expand 產生")
+    items, groups = batch_items(read_json(bp))
+    pp = read_json(d / PAPER) or new_paper(st)
+    if not items:  # 只換題組材料：那一組要已經有題目，不然會存進一份沒有題目的材料
+        used_groups = {q.get("group") for q in written_index(pp).values()} - {None}
+        if not groups:
+            raise WorkflowError(f"{bp.name} 沒有題目也沒有題組，沒有東西可以存")
+        lone = [str(g.get("id")) for g in groups if g.get("id") not in used_groups]
+        if lone:
+            raise WorkflowError(f"題組 {'、'.join(lone)} 還沒有存過題目；材料要和題目放在同一個批次檔")
+        if not replace:
+            raise WorkflowError(f"{bp.name} 只有題組材料；要換掉已經存好的材料就加 --replace")
+    if already_saved(st, items, groups, pp):
+        close_batches(st, bp.name)
+        pr = progress(st, d)
+        add_evidence(st, d, f"save-batch {bp.name}", "info", "內容和 paper.json 相同，沒有重存")
+        save_state(d, st)
+        write_next(d, st)
+        res = Result()
+        res.measures.update({"written": pr["written"], "slots": pr["slots"], "unchanged": True})
+        return res
+    res = lint_batch(st, items, groups, pp, replace=replace)
+    slots = {s["id"] for s in st["slots"]}
+    touched = {q["slot"] for q in items if q.get("slot") in slots}
+    merged = merge_batch(st, [q for q in items if q.get("slot") in slots], groups, pp, replace)
+    if not res.errors:
+        e, w = batch_content_check(d, st, items, groups, pp)
+        res.errors += e
+        res.warnings += w
+    for m in lost_group_fields(groups, pp, replace):
+        res.warn(m)
+    for m in whole_paper_notes(merged, touched):  # 和前面幾批一起看：詳解照搬、同一句誘答用太多次，只看這一批看不出來
+        (res.err if paper.not_checked(m) else res.warn)(m)
+    if res.errors:
+        add_evidence(st, d, f"save-batch {bp.name}", "fail", f"擋下：{len(res.errors)} 個錯誤，沒有存")
+        st["last_fail"] = {"file": bp.name, "count": len(res.errors), "errors": res.errors[:5], "replace": replace}
+        save_state(d, st)
+        write_next(d, st)
+        return res
+    pp = merged
+    saved = written_index(pp)
+    gidx = {g["id"]: g for g in pp["groups"]}
     write_json(d / PAPER, pp)
     for s in st["slots"]:
         if s["id"] in saved:
             s["status"] = "written"
             s["hash"] = item_hash(saved[s["id"]], gidx)
-    for b in st.get("batches") or []:
-        if b.get("status") == "open" and Path(b["file"]).name == bp.name:
-            b["status"] = "saved"
-            b["saved_at"] = now()
+    close_batches(st, bp.name)
     pr = progress(st, d)
-    if st.get("current_step") in ("規劃", "骨架", "撰寫"):
-        st["current_step"] = "撰寫" if pr["missing"] else "自檢"
-        if not pr["missing"]:
-            st.setdefault("steps", {})["骨架"] = {"status": "done", "at": now()}
-            st["steps"]["撰寫"] = {"status": "done", "at": now()}
+    st.pop("last_fail", None)
     add_evidence(st, d, f"save-batch {bp.name}" + (" --replace" if replace else ""), "pass",
-                 f"存了 {len(items)} 題（{items[0]['slot']}～{items[-1]['slot']}），已寫 {pr['written']}／{pr['slots']}")
+                 (f"存了 {len(items)} 題（{items[0]['slot']}～{items[-1]['slot']}）" if items else f"換了題組 {'、'.join(str(g['id']) for g in groups)} 的材料")
+                 + f"，已寫 {pr['written']}／{pr['slots']}")
     save_state(d, st)
     write_next(d, st)
     res.measures.update({"written": pr["written"], "slots": pr["slots"]})
+    for m in crowded_themes(st, pp, touched):
+        res.warn(m)
     rm = running_mean(st, pp)
     line, off = running_mean_line(rm)
     if line:
@@ -24232,6 +31822,17 @@ def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
         else:
             res.measures["running_mean_line"] = line
     return res
+
+
+def whole_paper_notes(pp: dict, touched: set[str]) -> list[str]:
+    """逐題診斷用整份卷再看一次，只留和這一批有關的：詳解照搬前幾批、同一句誘答用太多次，只看這一批看不出來。"""
+    mod = paper.optional_module("item_diagnostics")
+    if mod is None:
+        return [paper.DIAG_MISSING]
+    only = {name for _, q, name in mod.labels(pp) if q.get("slot") in touched}
+    parts = {f"{n}-{mod.part_name(p, i)}" for _, q, n in mod.labels(pp) if n in only
+             for i, p in enumerate(q.get("parts") or [], 1) if isinstance(p, dict)}
+    return paper.item_notes(pp, partial=True, only=only | parts)
 
 
 def cmd_lint(a) -> int:
@@ -24260,6 +31861,8 @@ def cmd_save_batch(a) -> int:
     res = save_batch(Path(a.dir), a.batch, a.replace)
     code = res.done("WORKFLOW_SAVE")
     if not res.errors:
+        if res.measures.get("unchanged"):
+            print("NOTE 這一批和 paper.json 裡的內容相同，沒有重存；審查紀錄不受影響")
         print(f"OK 已寫 {res.measures.get('written')}／{res.measures.get('slots')}；NEXT.md 已更新")
         if res.measures.get("running_mean_line"):
             print(f"NOTE {res.measures['running_mean_line']}")
@@ -24417,7 +32020,7 @@ def cmd_topics(a) -> int:
 def review_checks(prof: dict, kind: str, q: dict, groups: dict) -> dict:
     stage, exam = prof["stage"], prof["exam"]
     has_visual = bool(q.get("figure") or q.get("visual") or q.get("options_are_images")
-                      or (q.get("group") and (groups.get(q["group"]) or {}).get("stimulus_img")))
+                      or (q.get("group") and paper.has_picture(groups.get(q["group"]) or {})))
     has_source = bool(q.get("data_sources")) or (q.get("group") and str((groups.get(q["group"]) or {}).get("source") or "self") != "self") \
         or str(q.get("source") or "self") != "self"
     rows: dict[str, tuple[bool, str]] = {
@@ -24488,18 +32091,20 @@ def sync_book(d: Path, st: dict) -> dict:
     old = {r["slot"]: r for r in book.get("items") or []}
     rows, added, reset = [], [], []
     slots = {s["id"]: s for s in st["slots"]}
-    for sid, q in sorted(written_index(pp).items(), key=lambda kv: (slots[kv[0]]["section"], slots[kv[0]]["num"])):
+    secs = section_of(pp)
+    for sid, q in sorted(known_items(st, pp).items(), key=lambda kv: (slots[kv[0]]["section"], slots[kv[0]]["num"])):
         slot = slots[sid]
         kind = kind_of(slot, q)
-        h = item_hash(q, groups)
+        h, around = item_hash(q, groups), around_hash(q, groups, secs.get(sid), d)
         prev = old.get(sid)
-        if prev and prev.get("content_sha256") == h:
+        if prev and prev.get("content_sha256") == h and prev.get("around_sha256") in (None, around):
+            prev["around_sha256"] = around
             prev["difficulty_fields"] = difficulty_fields(q, prev.get("difficulty_fields"))
             if slot.get("official_d"):
                 prev["official_d"] = slot["official_d"]
             rows.append(prev)
             continue
-        row = {"slot": sid, "num": slot["num"], "type": kind, "content_sha256": h,
+        row = {"slot": sid, "num": slot["num"], "type": kind, "content_sha256": h, "around_sha256": around,
                "estimated_p": q.get("estimated_p"), "difficulty_fields": difficulty_fields(q, (prev or {}).get("difficulty_fields")),
                "checks": review_checks(st["profile"], kind, q, groups)}
         if slot.get("official_d"):
@@ -24665,6 +32270,9 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
                 ask["layout"] = prof["layout"]
             out = g.run_gates(pp, ask, bank=bank, base=d)
             gates_ran = True
+            keep = set(paper.one_timing(rep.warnings, (out.get("errors") or []) + (out.get("warnings") or [])))
+            findings[:] = [f for f in findings if not (f["source"] == "paper.py" and f["level"] == "建議改" and f["message"] in rep.warnings
+                                                       and f["message"] not in keep)]
             for m in out.get("errors") or []:
                 add("gates", "必改", m)
             for m in out.get("warnings") or []:
@@ -24703,7 +32311,7 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
     paper_level = {lv: [f["message"] for f in findings if not f["slots"] and f["level"] == lv] for lv in ("必改", "建議改")}
     summary = {c: sum(1 for i in items if i["class"] == c) for c in ("必改", "建議改", "可接受")}
     summary["全卷必改"] = len(paper_level["必改"])
-    report = {"paper_sha256": paper_sha(d), "at": now(), "gates": "ran" if gates_ran else "not-available",
+    report = {"paper_sha256": paper_sha(d), "assets": paper.asset_hashes(pp, d), "at": now(), "gates": "ran" if gates_ran else "not-available",
               "summary": summary, "items": items, "paper_level": paper_level, "compat_notes": compat}
     write_json(d / AUTO, report)
     ok = summary["必改"] == 0 and summary["全卷必改"] == 0
@@ -24735,73 +32343,280 @@ def cmd_auto_review(a) -> int:
 
 # ───────────── 盲測 ─────────────
 
-BLIND_EXTRA = {"explanation", "answer_key", "answers", "rationale", "difficulty_fields", "review", "notes",
-               "correct", "is_correct", "model_answer", "reference_answer", "scoring", "grading"}
-
-
+# 盲測包用白名單：只放學生在題本上看得到的欄位，以後多了什麼出題備註都不會自己跑進去
+# （原本是列要拿掉的欄位，漏列一個就洩題）。editorial.py 的多人盲解包也用這一份。
+BLIND_KEEP = {"num", "slot", "number_display", "label", "item_type", "group", "points", "stem", "prompt", "text", "rich", "options",
+              "left", "blanks", "slots", "fill_format", "max_chars", "max_lines", "options_are_images"}
 BLIND_NESTED = ("parts", "subquestions", "sub", "items", "questions", "options", "blanks", "statements")
+BLIND_ART = ("figure", "visual", "visual_options", "table", "chart")
+BLIND_FIGURE = {"path", "caption", "source"}  # 圖只留檔案、圖說與資料來源（機構名）：替代文字、出處網址、照片原題名常直接寫出答案
+# 圖表與表格的資料欄位：作答要用的數字、單位、附註、題本會印的資料來源
+BLIND_DATA = {"kind", "type", "title", "caption", "header", "columns", "rows", "align", "unit", "units", "source", "note", "notes", "context",
+              "categories", "series", "name", "values", "labels", "legend", "x", "y", "x_label", "y_label", "x_unit", "y_unit", "xlabel", "ylabel",
+              "axes", "bins", "points", "min", "max", "step"}
+# 換了不影響學生看到的圖，算「題目有沒有改過」時不看
+NOT_FACE = {"alt", "removal_test", "grayscale_checked", "credit", "license", "source_url", "retrieved_at", "generated", "site", "author"}
+BLIND_GROUP = {"id", "nums", "stimulus_type", "stimulus_text", "stimulus_img", "options", "inline_blanks"}
+# 已知的出題備註與排版欄位：拿掉是應該的，不用提醒。不在這裡、也不在白名單的欄位被拿掉時會提醒，免得題面少了東西沒人發現
+BLIND_NOTES = {"answer", "answer_area", "answer_count", "answer_format", "answer_key", "answer_line", "answers",
+              "book", "books", "bottlenecks", "bridge", "card", "case", "check", "codes", "condition_checks",
+              "content_none", "context", "context_class", "core_anchor", "core_classical", "correct",
+              "cross_subject_removal", "current_context", "curriculum_alignment", "data_hypothetical",
+              "data_sources", "decisive_steps", "difficulty", "difficulty_design", "difficulty_fields", "dimensions",
+              "distractor_competition", "distractor_notes", "distractors", "estimated_d", "estimated_p",
+              "evidence_span", "evidence_units", "expected_minutes", "explanation", "fixed_order", "glossary",
+              "grade", "grading", "hidden_concept", "id", "is_correct", "material", "material_family",
+              "material_sources", "mechanism", "minutes", "model_answer", "near_value", "near_value_from",
+              "neutrality", "notes", "official_d", "option_layout", "option_order", "originality",
+              "page_break_before", "page_break_reason", "perf", "process", "rationale", "reading_minutes",
+              "reasoning_ops", "reasoning_span", "reference_answer", "representation_shifts", "reuse_reason",
+              "review", "review_note", "rubric", "rubric_levels", "sample_check", "samples", "scenario",
+              "scope_status", "scoring", "shortcut_search", "shortest_route", "skill", "slot", "solution", "source",
+              "source_candidates", "sphere_task", "stimulus_removal", "strand", "subtopic",
+              "suppress_question_display", "target_pass_rate", "targets", "text_style", "topic", "topic_family",
+              "trial_feedback", "type", "unit", "verified_facts", "vocabulary_challenge"}
+
+
+def blind_art(key: str, x):
+    """圖表欄位的白名單：圖只留檔案與圖說，資料只留 BLIND_DATA（series 這類裡面的物件也一樣）。"""
+    if isinstance(x, list):
+        return [blind_art(key, v) for v in x]
+    if isinstance(x, dict):
+        keep = BLIND_FIGURE if key == "figure" else BLIND_DATA
+        return {k: blind_art(key, v) for k, v in x.items() if k in keep and not (k == "source" and "://" in str(v))}
+    return x
 
 
 def blind_item(q):
-    """盲測用的題目：清掉題目、小題（parts、子題）、選項物件層級的答案、詳解、難度、審查欄位與底線開頭的欄位。
-    圖表與表格（figure、visual、table、chart…）裡的 unit、context、notes、source 是作答要用的資料，原樣保留，不往裡面清。"""
+    """盲測用的題目：只留白名單欄位；小題、子題、選項物件同樣處理。
+    圖表與表格裡的 unit、context、notes、source 是作答要用的資料，留著。"""
     if not isinstance(q, dict):
         return q
     out = {}
     for k, v in q.items():
-        if k in STRIP_FROM_BLIND or k in BLIND_EXTRA or str(k).startswith("_"):
-            continue
-        if k in BLIND_NESTED and isinstance(v, list):
-            v = [blind_item(x) if isinstance(x, dict) else x for x in v]
-        out[k] = v
+        if k in BLIND_ART:
+            out[k] = blind_art(k, v)
+        elif k in BLIND_NESTED and isinstance(v, list):
+            out[k] = [blind_item(x) if isinstance(x, dict) else x for x in v]
+        elif k in BLIND_KEEP:
+            out[k] = v
     return out
 
 
+def blind_group(g: dict) -> dict:
+    """題組給盲測的人看的部分：共讀材料、圖、共用選項庫、空格是不是寫在文章裡。"""
+    out = {k: g.get(k) for k in ("id", "nums", "stimulus_type", "stimulus_text", "stimulus_img")}
+    out.update({k: blind_item({"options": g["options"]})["options"] if k == "options" else g[k] for k in ("options", "inline_blanks") if g.get(k)})
+    out.update({k: blind_art(k, g[k]) for k in BLIND_ART if g.get(k)})
+    return out
+
+
+def blind_dropped(rows, groups=()) -> list[str]:
+    """白名單以外、又不是已知出題備註的欄位（例如自己加的 passage）：盲測的人看不到，要讓出題者知道。
+    rows 是 [(題號字串, 題目)]。"""
+    seen: dict[str, list[str]] = collections.defaultdict(list)
+
+    def look(obj, name, keep):
+        for k, v in obj.items():
+            if k in BLIND_NESTED and isinstance(v, list):
+                for x in v:
+                    if isinstance(x, dict):
+                        look(x, name, BLIND_KEEP)
+            elif k in keep or k in BLIND_ART or k in BLIND_NOTES or str(k).startswith("_") or v in (None, "", [], {}):
+                continue
+            elif name not in seen[k]:
+                seen[k].append(name)
+    for name, q in rows:
+        look(q, name, BLIND_KEEP)
+    for g in groups:
+        look(g, f"題組 {g.get('id')}", BLIND_GROUP)
+    return [f"盲測包拿掉了欄位「{k}」（{'、'.join(v[:8])}{'…' if len(v) > 8 else ''}）：學生作答要看到的內容，改寫進 stem、題組的 stimulus_text 或 figure；"
+            "只是出題備註就不用處理" for k, v in seen.items()]
+
+
 def blind_open(br: dict) -> list[str]:
-    """盲測裡還沒處理的題目：答案不一致，或作答者寫了看不懂、條件不足，卻沒有寫 resolution。"""
+    """盲測裡還沒處理的題目：答案不一致、非選沒有人作答，或作答者寫了看不懂、條件不足，卻沒有寫 resolution。"""
     return [i["slot"] for i in br.get("items") or []
-            if (i.get("match") is False or i.get("note")) and not str(i.get("resolution") or "").strip()]
+            if (i.get("match") is False or i.get("note") or i.get("unanswered") and i.get("type") != "writing")
+            and not str(i.get("resolution") or "").strip()]
 
 
-def blind_packet(d: Path) -> dict:
+def face(obj: dict) -> dict:
+    """學生看到的題目或材料，只用來算「有沒有改過」。圖表規格整份都看（少了哪個欄位都可能改到圖），替代文字與出處不看；
+    已經有 visual 時，畫出來的圖檔只是它的結果，不重複看。"""
+    def strip(x):
+        if isinstance(x, dict):
+            return {k: strip(v) for k, v in x.items() if k not in NOT_FACE}
+        return [strip(v) for v in x] if isinstance(x, list) else x
+    out = {k: v for k, v in blind_item(obj).items() if k not in ("points", "slot", "nums")}
+    out.update({k: strip(obj[k]) for k in BLIND_ART + ("stimulus_img",) if obj.get(k)})
+    for k in ("figure", "stimulus_img") if obj.get("visual") else ():
+        out.pop(k, None)
+    for k in BLIND_NESTED:
+        if isinstance(obj.get(k), list):
+            out[k] = [face(x) if isinstance(x, dict) else x for x in obj[k]]
+    return out
+
+
+def solve_hash(q: dict, groups: dict, base: Path | None = None, sec: dict | None = None) -> str:
+    """盲測有沒有過期只看「學生看到的題目」和「答案」：改預估通過率、詳解、審查欄位不用重做盲測，改題幹、選項、圖或答案就要。
+    圖看檔案內容，不看檔名：同名的圖換掉也算改過，只是改檔名不算。大題的說明與共用選項、題組的共用選項與表格也算題目。"""
+    g = groups.get(q.get("group")) if q.get("group") else None
+    keys = [q.get("answer")] + [p.get("answer") for p in q.get("parts") or [] if isinstance(p, dict)]
+    seen = {"q": face(q), "g": {**face(g), "stimulus_text": g.get("stimulus_text"), "inline_blanks": bool(g.get("inline_blanks"))} if g else None,
+            "sec": {k: sec[k] for k in ("directions", "shared_options") if sec.get(k)} if sec else {}}
+    files = paper.asset_hashes(seen, base) if base else {}
+
+    def by_content(x):
+        if isinstance(x, dict):
+            return {k: by_content(v) for k, v in x.items()}
+        return [by_content(v) for v in x] if isinstance(x, list) else files.get(x) or x if isinstance(x, str) else x
+    return digest({"a": keys, **by_content(seen)})
+
+
+def blind_sent(d: Path) -> dict:
+    """發出去的那一版題目的雜湊；0.11.0 以前寫在 blind/packet.json 裡。"""
+    try:
+        return read_json(Path(d) / BLIND_SENT) or read_json(Path(d) / BLIND / "packet.json") or {}
+    except ValueError:
+        return {}
+
+
+def blind_result(d: Path) -> dict | None:
+    """盲測比對結果。0.11.0 以前放在 blind/result.json（作答者看得到答案），照樣讀；兩份都在時用比較新的。"""
+    d = Path(d)
+    new, old = read_json(d / BLIND_RESULT), read_json(d / BLIND / "result.json")
+    if old and (not new or str(old.get("compared_at") or "") > str(new.get("compared_at") or "")):
+        sent = (read_json(d / BLIND / "packet.json", {}) or {}).get("item_hashes") or {}
+        for r in old.get("items") or []:  # 舊紀錄沒有記題目的雜湊：趁舊的盲測包還在，補進每一題
+            if not r.get("solve_hash") and not r.get("item_hash") and sent.get(r.get("slot")):
+                r["item_hash"] = sent[r["slot"]]
+        return old
+    return new
+
+
+def move_blind_result(d: Path) -> dict | None:
+    """把舊位置的結果搬到 blind/ 外面：重做盲測時，那個資料夾整個要交給作答的人。"""
+    br = blind_result(d)
+    legacy = Path(d) / BLIND / "result.json"
+    if legacy.exists():
+        if br:
+            write_json(Path(d) / BLIND_RESULT, br)
+        legacy.unlink()
+    return br
+
+
+def blind_stale(d: Path, idx: dict, groups: dict, br: dict) -> tuple[list[str], list[str]]:
+    """（確定過期的題位, 舊版盲測包分不出來的題位）。盲測之後才加的題目、查不到當時是哪一版題目的，都算過期。"""
+    rows = {r.get("slot"): r for r in br.get("items") or []}
+    secs = section_of(read_json(Path(d) / PAPER, {}) or {})
+    again, unsure = [], []
+    for sid, q in idx.items():
+        r = rows.get(sid) or {}
+        if r.get("solve_hash"):
+            if r["solve_hash"] != solve_hash(q, groups, Path(d), secs.get(sid)):
+                again.append(sid)
+        elif not r.get("item_hash"):
+            again.append(sid)
+        elif r["item_hash"] != item_hash(q, groups):
+            unsure.append(sid)
+    return again, unsure
+
+
+def keep_sheet(d: Path, br: dict | None, force: bool) -> str | None:
+    """重發盲測包會換掉作答紀錄表：還沒比對就停下來；要重發就先把舊表備份到 blind/ 外面（下一位作答的人不該看到）。"""
+    n = sheet_filled(d)
+    if not n:
+        return None
+    if blind_waiting(d, br) and not force:
+        raise WorkflowError(f"作答紀錄表已經有 {n} 題作答、還沒比對，重發會換掉它。先比對：{cli('blind-packet', d, '--compare', chr(34) + str(d / BLIND / 'answer-sheet.csv') + chr(34))}；"
+                            "真的要重發就加 --force（舊表會先備份）")
+    dest = d / "blind-sheets" / f"answer-sheet-{_dt.datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}.csv"
+    dest.parent.mkdir(exist_ok=True)
+    shutil.copyfile(d / BLIND / "answer-sheet.csv", dest)
+    return str(dest)
+
+
+def blind_packet(d: Path, changed: bool = False, force: bool = False) -> dict:
     d = Path(d)
     st = load_state(d)
     pp = read_json(d / PAPER)
     if not pp:
         raise WorkflowError("還沒有 paper.json；先 save-batch")
     groups = {g["id"]: g for g in pp.get("groups") or []}
-    idx = written_index(pp)
+    idx = known_items(st, pp)
+    secs = section_of(pp)
     slots = {s["id"]: s for s in st["slots"]}
     order = sorted(idx, key=lambda sid: (slots[sid]["section"], slots[sid]["num"]))
+    br = move_blind_result(d)
+    if changed:
+        if not br:
+            raise WorkflowError("還沒有盲測結果，不能只做改過的題目；先跑一次完整的 blind-packet")
+        again, unsure = blind_stale(d, idx, groups, br)
+        order = [sid for sid in order if sid in set(again) | set(unsure)]
+        if not order:
+            raise WorkflowError("盲測之後沒有題目改過，不用重做")
+    saved_sheet = keep_sheet(d, br, force)
     packet = {"title": pp["meta"].get("title"), "subject": pp["meta"].get("subject"), "stage": pp["meta"].get("stage"),
               "time_minutes": pp["meta"].get("time_minutes"),
-              "groups": [{k: g.get(k) for k in ("id", "nums", "stimulus_type", "stimulus_text", "stimulus_img")} for g in groups.values()],
-              "sections": [], "item_hashes": {sid: item_hash(idx[sid], groups) for sid in order},
-              "paper_sha256": paper_sha(d), "made_at": now()}
-    for i, sec in enumerate(pp["sections"]):
-        packet["sections"].append({"title": sec.get("title"), "type": sec.get("type"),
-                                   "questions": [dict(blind_item(q), slot=q.get("slot")) for q in sec.get("questions") or []]})
+              "groups": [blind_group(g) for g in groups.values()
+                         if not changed or any(idx[sid].get("group") == g["id"] for sid in order)],
+              "sections": [], "partial": changed, "made_at": now()}
+    # 雜湊含答案（選擇題只有幾種可能，試幾次就對得出來），所以不放進 blind/
+    sent = {"item_hashes": {sid: item_hash(idx[sid], groups) for sid in order},
+            "solve_hashes": {sid: solve_hash(idx[sid], groups, d, secs.get(sid)) for sid in order},
+            "partial": changed, "paper_sha256": paper_sha(d), "made_at": packet["made_at"], "id": uuid.uuid4().hex}
+    picked = set(order)
+    for sec in pp["sections"]:
+        qs = [dict(blind_item(q), slot=q.get("slot")) for q in sec.get("questions") or [] if not changed or q.get("slot") in picked]
+        if qs or not changed:
+            head = {k: sec[k] for k in ("heading", "directions", "shared_options") if sec.get(k)}
+            packet["sections"].append({"title": sec.get("title"), "type": sec.get("type"), **head, "questions": qs})
     bd = d / BLIND
+    notes = blind_dropped([(f"第 {idx[sid].get('num')} 題（{sid}）", idx[sid]) for sid in order],
+                          [groups[g["id"]] for g in packet["groups"]])
+    notes += blind_figures(d, bd, packet, idx, groups)
     write_json(bd / "packet.json", packet)
+    write_json(d / BLIND_SENT, sent)
     md = [f"# {packet['title']}（盲測用題本）", "", f"作答時間 {packet['time_minutes']} 分鐘。不要看答案卷；每題作答寫進 answer-sheet.csv。", ""]
     shown = set()
+    gview = {g["id"]: g for g in packet["groups"]}
+
+    def bank(opts) -> list[str]:
+        return [f"({LETTERS[j]}) {paper_text(o)}" for j, o in enumerate(opts) if j < len(LETTERS)] if isinstance(opts, list) else []
     for sec in packet["sections"]:
-        md += [f"## {sec['title']}", ""]
+        heads = sec.get("heading") or []
+        md += [f"## {x}" for x in ([heads] if isinstance(heads, str) else heads)] + [f"## {sec['title']}", ""]
+        if sec.get("directions"):
+            md += [str(sec["directions"]), ""]
+        if bank(sec.get("shared_options")):
+            md += ["共用選項：" + "　".join(bank(sec["shared_options"])), ""]
         for q in sec["questions"]:
-            g = q.get("group")
-            if g and g not in shown and g in groups:
-                shown.add(g)
-                md += [f"> 題組 {g}（第 {groups[g]['nums'][0] if groups[g].get('nums') else ''}～"
-                       f"{groups[g]['nums'][-1] if groups[g].get('nums') else ''} 題）", ">",
-                       "> " + str(groups[g].get("stimulus_text") or "（圖）").replace("\n", "\n> "), ""]
+            g = gview.get(q.get("group"))
+            if g and g["id"] not in shown:
+                shown.add(g["id"])
+                md += [f"> 題組 {g['id']}（第 {g['nums'][0] if g.get('nums') else ''}～{g['nums'][-1] if g.get('nums') else ''} 題）", ">"]
+                md += ["> " + x.replace("\n", "\n> ") for x in [str(g.get("stimulus_text") or "")] + art_lines(g) if x.strip()]
+                if bank(g.get("options")):
+                    md.append("> 共用選項：" + "　".join(bank(g["options"])))
+                md.append("")
             kind = q.get("item_type") or sec["type"]
             md.append(f"**{q.get('num')}.**（{TYPE_LABEL.get(kind, kind)}）{q.get('stem') or q.get('prompt') or ''}")
-            for j, o in enumerate(q.get("options") or []):
-                md.append(f"- ({LETTERS[j]}) {o}")
+            md += art_lines(q)
+            md += [f"- {x}" for x in bank(q.get("options") or [])]
             for j, x in enumerate(q.get("left") or []):
-                md.append(f"- {j + 1}. {x}")
-            for p in q.get("parts") or []:
-                md.append(f"- {p.get('label', '')} {p.get('text', '')}")
+                md.append(f"- {j + 1}. {paper_text(x)}")
+
+            def sub(parts, pad=""):
+                for p in parts if isinstance(parts, list) else []:
+                    if isinstance(p, dict):
+                        limit = "".join(f"（{p[k]} {unit}以內）" for k, unit in (("max_chars", "字"), ("max_lines", "行"))
+                                        if p.get(k) and str(p[k]) not in str(p.get("text")))
+                        md.append(f"{pad}- {p.get('label', '')} {paper_text(p)}{limit}")
+                        md.extend(pad + "  " + x for x in art_lines(p))
+                        for key in ("parts", "sub", "subquestions"):
+                            sub(p.get(key), pad + "  ")
+            sub(q.get("parts"))
             md.append("")
     (bd / "題本.md").write_text("\n".join(md), encoding="utf-8")
     with open(bd / "answer-sheet.csv", "w", encoding="utf-8-sig", newline="") as fh:
@@ -24810,11 +32625,195 @@ def blind_packet(d: Path) -> dict:
         for sid in order:
             q = idx[sid]
             w.writerow([sid, q.get("num"), TYPE_LABEL.get(kind_of(slots[sid], q), ""), "", "", "", ""])
-    add_evidence(st, d, "blind-packet", "info", f"盲測包 {len(order)} 題（不含答案、詳解、難度、代碼）")
+    add_evidence(st, d, "blind-packet" + (" --changed" if changed else ""), "info",
+                 (f"只重做改過的 {len(order)} 題" if changed else f"盲測包 {len(order)} 題") + "（不含答案、詳解、難度、代碼）")
     save_state(d, st)
-    write_next(d, st, todo="把 blind/題本.md 交給另一個 Agent（不給答案卷）作答，填 blind/answer-sheet.csv 後比對",
-               command=cli("blind-packet", d, "--compare", f'"{d / BLIND / "answer-sheet.csv"}"'))
-    return {"dir": str(bd), "items": len(order)}
+    write_next(d, st)
+    return {"dir": str(bd), "items": len(order), "warnings": notes, "saved_sheet": saved_sheet}
+
+
+def paper_text(v) -> str:
+    """選項、小題可以是文字或 {"text": …}；其他鍵不印。"""
+    return str(v.get("text") or v.get("rich") or "") if isinstance(v, dict) else str(v)
+
+
+def art_lines(obj: dict) -> list[str]:
+    """盲測題本裡的圖：有檔案就寫檔名（在 blind/圖/），只有 visual 資料就指到 packet.json。"""
+    fig = obj.get("figure")
+    paths = [fig.get("path") if isinstance(fig, dict) else fig, obj.get("stimulus_img")]
+    cap = f"（{fig['caption']}）" if isinstance(fig, dict) and fig.get("caption") else ""
+    out = [f"［圖：{x}{cap}］" for x in paths if x]
+    data = [k for k in ("visual", "visual_options", "table", "chart") if obj.get(k)]
+    if data:
+        out.append(f"［圖表資料：packet.json 這一題的 {'、'.join(data)}］")
+    return out
+
+
+def bare_svg(text: str) -> str:
+    """給盲測的人看的 SVG：畫面不變，拿掉說明用的 aria-*、title、desc 和 data-*（裡面常寫著圖的結論或地名）；
+    id 與 class 換成流水號，引用的地方（url(#…)、href、樣式表）一起換。"""
+    import xml.etree.ElementTree as ET
+    import safe_render
+    root = ET.fromstring(safe_render.sanitize_svg(text))
+    ids: dict[str, str] = {}
+    classes: dict[str, str] = {}
+    for el in list(root.iter()):
+        for child in [c for c in el if str(c.tag).rsplit("}", 1)[-1] in ("title", "desc", "metadata")]:
+            el.remove(child)
+        for k in [k for k in el.attrib if k.startswith(("aria-", "data-"))]:
+            del el.attrib[k]
+        if el.get("id"):
+            ids.setdefault(el.get("id"), f"i{len(ids) + 1}")
+        for c in (el.get("class") or "").split():
+            classes.setdefault(c, f"c{len(classes) + 1}")
+
+    def swap(s: str) -> str:
+        return re.sub(r"#([\w:.\-]+)", lambda m: "#" + ids.get(m.group(1), m.group(1)), s)
+    for el in root.iter():
+        if str(el.tag).rsplit("}", 1)[-1] == "style" and el.text:
+            el.text = re.sub(r"\.([A-Za-z_][\w\-]*)", lambda m: "." + classes.get(m.group(1), m.group(1)), swap(el.text))
+        for k, v in list(el.attrib.items()):
+            el.set(k, ids[v] if k == "id" else " ".join(classes[c] for c in v.split()) if k == "class" else swap(v) if "#" in v else v)
+    return ET.tostring(root, encoding="unicode")
+
+
+def bare_raster(data: bytes) -> bytes:
+    """拿掉 PNG、JPEG 檔案裡內嵌的說明（標題、作者、關鍵字…），影像資料一個位元都不動；JPEG 只留轉正方向。看不懂的格式原樣回傳。"""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        out, i = data[:8], 8
+        while i + 12 <= len(data):
+            end = i + 12 + int.from_bytes(data[i:i + 4], "big")
+            if data[i + 4:i + 8] not in (b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"):
+                out += data[i:end]
+            i = end
+        return out
+    if data.startswith(b"\xff\xd8"):
+        out, i = b"\xff\xd8", 2
+        while i + 4 <= len(data) and data[i] == 0xFF and data[i + 1] != 0xDA:
+            mark, end = data[i + 1], i + 2 + int.from_bytes(data[i + 2:i + 4], "big")
+            seg = data[i:end]
+            if mark == 0xE1 and seg[4:10] == b"Exif\0\0":
+                turn = exif_turn(seg[10:])
+                if turn > 1:
+                    body = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0" + bytes([turn]) + b"\0\0\0\0\0\0"
+                    out += b"\xff\xe1" + (len(body) + 2).to_bytes(2, "big") + body
+            elif mark in (0xE0, 0xEE) or not (0xE0 <= mark <= 0xEF or mark == 0xFE):  # JFIF、Adobe 色彩資訊與影像本身要留
+                out += seg
+            i = end
+        return out + data[i:]
+    return data
+
+
+def exif_turn(tiff: bytes) -> int:
+    """EXIF 的轉正方向（1～8）；讀不到就當 1。"""
+    try:
+        order = {b"II": "little", b"MM": "big"}[tiff[:2]]
+        at = int.from_bytes(tiff[4:8], order)
+        for k in range(int.from_bytes(tiff[at:at + 2], order)):
+            e = tiff[at + 2 + 12 * k:at + 14 + 12 * k]
+            if int.from_bytes(e[:2], order) == 0x0112:
+                got = int.from_bytes(e[8:10], order)
+                return got if 1 <= got <= 8 else 1
+    except (KeyError, IndexError):
+        pass
+    return 1
+
+
+def blind_figures(d: Path, bd: Path, packet: dict, items: dict, groups: dict) -> list[str]:
+    """把題目用到的圖放進 blind/圖/，檔名只有流水號（原檔名常寫著答案或考點），盲測的人不用、也不該翻卷資料夾。
+    只有 visual、還沒有圖檔的在暫存資料夾畫好再複製過去，出處檔（照片原題名）不會跟過去。"""
+    lost, undrawn = [], []
+    stage = packet.get("stage") if packet.get("stage") in ("國小", "國中", "高中") else None
+    pics = bd / "圖"
+    shutil.rmtree(pics, ignore_errors=True)  # 上一次發的圖，這裡產生的
+    count = 0
+
+    def put(src: Path | None) -> str | None:
+        nonlocal count
+        if not src or not src.is_file():
+            return None
+        dest = pics / f"圖{count + 1:02d}{src.suffix.lower()}"
+        pics.mkdir(parents=True, exist_ok=True)
+        try:
+            if dest.suffix == ".svg":
+                dest.write_text(bare_svg(src.read_text(encoding="utf-8-sig")), encoding="utf-8")
+            else:
+                dest.write_bytes(bare_raster(src.read_bytes()))
+        except (OSError, ValueError):
+            return None
+        count += 1
+        return f"圖/{dest.name}"
+
+    def draw(spec) -> str | None:
+        try:
+            import figure
+            with tempfile.TemporaryDirectory() as t:
+                return put(Path(figure.render(spec, Path(t), "x", stage=stage, base=d)))
+        except Exception:  # noqa: BLE001 - 畫不出來就提醒，圖表資料還在 packet.json
+            return None
+
+    def move(rel) -> str | None:
+        return put(safe_inside(d, str(rel))) if rel else None
+
+    def each(obj, raw, label):
+        fig = raw.get("figure")
+        rel = fig.get("path") if isinstance(fig, dict) else fig
+        img = raw.get("stimulus_img")
+        img = img.get("path") if isinstance(img, dict) else img
+        shown = False
+        for key, val in (("figure", rel), ("stimulus_img", img)):
+            if not val:
+                continue
+            new = move(val)
+            shown = shown or bool(new)
+            if not new:
+                lost.append(label)
+            if key == "figure":
+                obj["figure"] = {**{k: v for k, v in (blind_art("figure", fig) if isinstance(fig, dict) else {}).items() if k != "path"},
+                                 **({"path": new} if new else {})}
+            else:
+                obj[key] = new
+        if raw.get("visual"):
+            new = None if rel or img else draw(raw["visual"])
+            if new:
+                obj["figure"] = {"path": new}
+            if new or shown:
+                obj.pop("visual", None)  # 看得到圖就不附資料，和學生看到的一樣
+            elif not (rel or img):
+                undrawn.append(label)
+        opts, specs = diag_options(raw), raw.get("visual_options")
+        got = []
+        if isinstance(specs, list) and specs:
+            got = [draw(sp) for sp in specs[:len(LETTERS)]]
+            if not all(got):
+                undrawn.append(f"{label}選項")
+        elif raw.get("options_are_images") and opts:
+            got = [move(o.get("path") if isinstance(o, dict) else o) for o in opts]
+            if not all(got):
+                lost.append(f"{label}選項")
+        if got:
+            obj["options"] = [f"［圖：{x}］" if x else "［圖不見了］" for x in got]
+            if all(got):
+                obj.pop("visual_options", None)
+        for p, rp in zip(obj.get("parts") or [], raw.get("parts") or []):
+            if isinstance(p, dict) and isinstance(rp, dict):
+                each(p, rp, label)
+    for sec in packet["sections"]:
+        for q in sec["questions"]:
+            each(q, items.get(q.get("slot")) or {}, f"第 {q.get('num')} 題（{q.get('slot')}）")
+    for g in packet["groups"]:
+        each(g, groups.get(g.get("id")) or {}, f"題組 {g.get('id')}")
+    out = []
+    if lost:
+        out.append(f"{'、'.join(dict.fromkeys(lost))} 的圖檔找不到或讀不懂，盲測的人看不到圖；補好圖再重發")
+    if undrawn:
+        out.append(f"{'、'.join(dict.fromkeys(undrawn))} 的 visual 畫不成圖（規格不完整？），盲測的人只能看資料；先用 figure.py render 看是哪裡錯，修好再發")
+    return out
+
+
+def diag_options(q: dict) -> list:
+    o = q.get("options")
+    return [o[k] for k in sorted(o)] if isinstance(o, dict) else list(o) if isinstance(o, list) else []
 
 
 def normalize_answer(kind: str, v) -> str:
@@ -24832,41 +32831,65 @@ def normalize_answer(kind: str, v) -> str:
     return str(v or "").strip().upper().strip("()（）")
 
 
+def same_answer(kind: str, blind: str, q: dict) -> bool:
+    """作答和答案欄是不是同一個答案。和多人盲解的 editorial.py reconcile 用同一個判讀，轉表比對時結論才會一樣。"""
+    import editorial
+    want = editorial.answer_key(kind, q.get("answer"), q)
+    return want is not None and editorial.answer_key(kind, blind, q) == want
+
+
 def blind_compare(d: Path, sheet: str) -> dict:
     d = Path(d)
     st = load_state(d)
     pp = read_json(d / PAPER)
-    idx = written_index(pp)
+    if not pp:
+        raise WorkflowError("還沒有 paper.json；先 save-batch")
+    idx = known_items(st, pp)
     slots = {s["id"]: s for s in st["slots"]}
-    packet = read_json(d / BLIND / "packet.json", {}) or {}
+    before = move_blind_result(d) or {}
+    packet = blind_sent(d)
+    if not (packet.get("item_hashes") or packet.get("solve_hashes")):
+        raise WorkflowError("還沒有盲測包（或看不出發出去的是哪一版題目）；先跑 blind-packet 重發一次")
+    sheet = Path(sheet)
+    sheet = sheet if sheet.is_absolute() or not (d / sheet).is_file() else d / sheet  # 和 save-batch 一樣，先找卷資料夾裡的
+    if not sheet.is_file():
+        raise WorkflowError(f"找不到作答紀錄表 {sheet}（卷資料夾 {d} 裡也沒有）")
     groups = {g["id"]: g for g in pp.get("groups") or []}
     rows = {}
     with open(sheet, encoding="utf-8-sig", newline="") as fh:
         for r in csv.DictReader(fh):
             if r.get("題位"):
                 rows[r["題位"].strip()] = r
-    old = {r["slot"]: r for r in (read_json(d / BLIND / "result.json", {}) or {}).get("items") or []}
+    old = {r["slot"]: r for r in before.get("items") or []}
     items = []
+    asked = set(packet.get("solve_hashes") or {}) if packet.get("partial") else None
     for sid, q in sorted(idx.items(), key=lambda kv: (slots[kv[0]]["section"], slots[kv[0]]["num"])):
+        if asked is not None and sid not in asked and sid in old:
+            items.append(old[sid])  # 只重做改過的題目時，其他題沿用上次的盲測結果
+            continue
         kind = kind_of(slots[sid], q)
         r = rows.get(sid, {})
         blind = (r.get("作答") or "").strip()
         rec = {"slot": sid, "num": q.get("num"), "type": kind, "blind": blind, "note": (r.get("看不懂或條件不足的地方") or "").strip(),
                "changed_since_packet": packet.get("item_hashes", {}).get(sid) not in (None, item_hash(q, groups))}
+        for key in ("solve_hash", "item_hash"):
+            if (packet.get(key + "es") or {}).get(sid):
+                rec[key] = packet[key + "es"][sid]  # 綁作答當時的題目，之後改題就知道要重做
+        if not blind:
+            rec["unanswered"] = True
         if kind in ("essay", "writing"):
             rec.update({"match": None, "key": "（人工比對）"})
         else:
-            key = normalize_answer(kind, q.get("answer"))
-            rec.update({"key": key, "match": bool(blind) and normalize_answer(kind, blind) == key})
+            rec.update({"key": normalize_answer(kind, q.get("answer")), "match": bool(blind) and same_answer(kind, blind, q)})
         rec["resolution"] = (old.get(sid) or {}).get("resolution", "") if (old.get(sid) or {}).get("blind") == blind else ""
         items.append(rec)
     auto = [i for i in items if i["match"] is not None]
     mism = [i for i in auto if not i["match"]]
-    result = {"paper_sha256": paper_sha(d), "compared_at": now(), "sheet": str(sheet),
+    result = {"paper_sha256": paper_sha(d), "compared_at": now(), "sheet": str(sheet), "packet_id": packet.get("id"),
               "agreement": round((len(auto) - len(mism)) / len(auto), 3) if auto else None,
               "mismatches": len(mism), "items": items,
               "how": "每個不一致或寫了「看不懂」的題目，在 resolution 寫處理結果（修了什麼，或為什麼是作答者算錯）"}
-    write_json(d / BLIND / "result.json", result)
+    write_json(d / BLIND_RESULT, result)
     add_evidence(st, d, "blind-packet --compare", "pass" if not mism else "fail",
                  f"自動比對 {len(auto)} 題，一致 {len(auto) - len(mism)} 題，不一致 {len(mism)} 題")
     save_state(d, st)
@@ -24881,10 +32904,19 @@ def cmd_blind(a) -> int:
         for i in r["items"]:
             if i["match"] is False:
                 print(f"WARN  {i['slot']}（第 {i['num']} 題）：答案 {i['key']}，盲測 {i['blind'] or '（空白）'}" + (f"；{i['note']}" if i["note"] else ""))
-        print(f"BLIND 一致率 {r['agreement']}，不一致 {r['mismatches']} 題；在 blind/result.json 的 resolution 寫處理結果")
+            elif i.get("unanswered"):
+                print(f"WARN  {i['slot']}（第 {i['num']} 題，{TYPE_LABEL.get(i['type'], i['type'])}）：沒有作答" + (
+                    "；至少看一次題意清不清楚" if i["type"] == "writing" else "，算還沒盲測；補作答再比對，或在 resolution 寫為什麼不用"))
+        blank = sum(bool(i.get("unanswered")) for i in r["items"])
+        print(f"BLIND 一致率 {'（沒有可以自動比對的題目）' if r['agreement'] is None else r['agreement']}，不一致 {r['mismatches']} 題，"
+              f"沒作答 {blank} 題；在 {BLIND_RESULT} 的 resolution 寫處理結果（這個檔有答案，不給作答的人）")
         return 0
-    r = blind_packet(d)
-    print(f"OK {r['dir']}：packet.json、題本.md、answer-sheet.csv（{r['items']} 題，不含答案）")
+    r = blind_packet(d, changed=getattr(a, "changed", False), force=getattr(a, "force", False))
+    if r["saved_sheet"]:
+        print(f"NOTE 舊的作答紀錄表備份在 {r['saved_sheet']}（有人的作答，不要給下一位）")
+    for m in r["warnings"]:
+        print(f"WARN  {m}")
+    print(f"OK {r['dir']}：packet.json、題本.md、answer-sheet.csv（{r['items']} 題，不含答案）；只給作答的人這個資料夾")
     return 0
 
 
@@ -24961,7 +32993,7 @@ def clock(d: Path) -> Result:
             cjk, en = text_load(g.get("stimulus_text"))
         else:
             cjk, en = (DEFAULT_STIM[stage], 0) if subject != "英語" else (0, DEFAULT_STIM[stage] // 2)  # 英語材料用單詞數
-        m = cjk / READ_CJK[stage] + en / READ_EN[stage] + (0.5 if g and g.get("stimulus_img") else 0)
+        m = cjk / READ_CJK[stage] + en / READ_EN[stage] + (0.5 if g and paper.has_picture(g) else 0)
         total += m
         by_sec["題組材料"] += m
     limit = float(prof.get("time_minutes") or 0)
@@ -25088,13 +33120,19 @@ def readiness(d: Path, *, record: bool = True, ar: dict | None = None) -> Result
         if stale["pending"]:
             res.err(f"審查手冊還有 {len(stale['pending'])} 題沒審完：{'、'.join(stale['pending'][:8])}")
     if prof["requires"]["blind"] or "盲測" not in st.get("skips", {}):
-        br = read_json(d / BLIND / "result.json")
+        br = blind_result(d)
         if not br:
             (res.err if prof["requires"]["blind"] else res.warn)("還沒做盲測（blind-packet）")
         else:
             open_ = blind_open(br)
             if open_:
-                res.err(f"盲測不一致或看不懂的題目還沒處理：{'、'.join(open_)}（在 blind/result.json 寫 resolution）")
+                res.err(f"盲測不一致、沒作答或看不懂的題目還沒處理：{'、'.join(open_)}（在 blind-result.json 寫 resolution）")
+            again, unsure = blind_stale(d, idx, {g["id"]: g for g in pp.get("groups") or [] if g.get("id")}, br)
+            if again:
+                res.warn(f"{len(again)} 題在盲測之後改了題目或答案：{'、'.join(again[:8])}；blind-packet --changed 只重做這幾題")
+            elif unsure:
+                res.warn(f"{len(unsure)} 題在盲測之後改過（舊版盲測包，分不出改的是題目還是備註）：{'、'.join(unsure[:8])}；"
+                         "改到題目或答案的話用 blind-packet --changed 重做")
     if pp["meta"].get("private") and pp["meta"].get("qr_url"):
         res.warn("卷裡有歷屆原題（private），卷頭卻有作答網址 QR：原題不能放網站")
     c = clock(d) if record else None
@@ -25108,7 +33146,8 @@ def readiness(d: Path, *, record: bool = True, ar: dict | None = None) -> Result
     res.measures["paper_sha256"] = paper_sha(d)
     if record:
         st = load_state(d)
-        st["readiness"] = {"paper_sha256": paper_sha(d), "ok": not res.errors, "at": now()}
+        st["readiness"] = {"paper_sha256": paper_sha(d), "assets": paper.asset_hashes(pp, d), "basis": ready_basis(d),
+                           "ok": not res.errors, "errors": res.errors[:6], "at": now()}
         add_evidence(st, d, "readiness", "pass" if not res.errors else "fail",
                      f"errors={len(res.errors)} warnings={len(res.warnings)}")
         save_state(d, st)
@@ -25146,12 +33185,14 @@ def old_layout_record(rec: dict) -> bool:
 
 def layout_missing_hint(d: Path) -> str:
     """找不到這一版 paper.json 的排版紀錄時，說清楚是哪一種情況、怎麼處理。"""
-    old, stale, legacy = [], [], []
+    old, stale, legacy, swapped = [], [], [], set()
     for f in d.glob("**/" + paper.LAYOUT_RECORD):
         if BLIND in f.relative_to(d).parts:
             continue
         rec = read_json(f) or {}
         (old if old_layout_record(rec) else stale if not paper.layout_record_matches(rec, d / PAPER) else []).append(f.parent.name)
+        if rec.get("paper_sha256") == paper_sha(d):
+            swapped |= set(paper.changed_assets(rec, d / PAPER))
     have_record = {f.parent.resolve() for f in d.glob("**/" + paper.LAYOUT_RECORD)}
     for f in list(d.glob("**/layout-manifest.json")) + list(d.glob("**/*.pdf")):
         rel = f.relative_to(d).parts
@@ -25161,6 +33202,8 @@ def layout_missing_hint(d: Path) -> str:
     if old:
         return (f"{'、'.join(sorted(set(old)))}/layout-check.json 是舊版產生的格式（沒有 schema、pdfs 或 paper_sha256），"
                 f"現在不認：這是舊版產生的，請重新排版（paper.py render --pdf；{paper.UPGRADE_NOTE}）")
+    if stale and swapped:
+        return f"圖檔在排版之後換過（{'、'.join(sorted(swapped)[:4])}），排好的題本還是舊圖：請重新排版"
     if stale:
         return (f"paper.json 在排版之後改過（{'、'.join(sorted(set(stale)))}/layout-check.json 綁的是改之前的版本）："
                 "請重新排版，advance 只認綁同一版 paper.json 的紀錄")
@@ -25170,90 +33213,23 @@ def layout_missing_hint(d: Path) -> str:
     return "就緒檢查通過：輸出題本與答案卷（paper.py render 會寫 layout-check.json；paper.json 改過要重排）"
 
 
-def evaluate(d: Path, st: dict, skips: dict) -> tuple[str, str, str | None, list[str]]:
-    """從檔案重新判斷每一步有沒有完成（不信任舊狀態）：回傳第一個沒完成的步驟、要做的事、指令、細節。"""
-    prof = st["profile"]
-    steps = st.setdefault("steps", {})
-
-    def mark(step: str, status: str = "done") -> None:
-        if (steps.get(step) or {}).get("status") != status:
-            steps[step] = {"status": status, "at": now()}
-
-    def unmark(step: str) -> None:
-        if step in steps and steps[step].get("status") != "pending":
-            steps[step] = {"status": "pending", "at": now()}
-
-    def stop(step: str, todo: str, command: str | None, details: list[str] | None = None):
-        for s in STEPS[STEPS.index(step):]:
-            unmark(s)
-        return step, todo, command, details or []
-
-    if not st.get("slots"):
-        return stop("規劃", "卷型沒有題位：重跑 init", None)
-    mark("規劃")
-    pr = progress(st, d)
-    nosk = [s["id"] for s in st["slots"] if not s.get("skeleton") and s["id"] in pr["missing"]]
-    if nosk:
-        return stop("骨架", f"還有 {len(nosk)} 個題位沒有骨架", cli("expand", d, "--count 4"), nosk[:6])
-    mark("骨架")
-    if pr["missing"]:
-        b = next((b for b in pr["open_batches"]), None)
-        cmd = cli("save-batch", d, b["file"]) if b else cli("expand", d, "--count 4")
-        return stop("撰寫", f"還差 {len(pr['missing'])} 題", cmd, pr["missing"][:6])
-    mark("撰寫")
+def evaluate(d: Path) -> dict:
+    """把可以自動重做的證據補齊（自動審查、同步審查手冊、就緒檢查），再用 resume() 判斷停在哪一步。
+    判斷只有 resume() 一份，這裡只負責重跑；前一步沒過就不往下跑。"""
+    r = resume(d)
+    if STEPS.index(r["step"]) < STEPS.index("自檢"):
+        return r
     ar = auto_review(d)
-    must = [f"{it['slot']} {m}" for it in ar["items"] for m in it["must_fix"]] + ar["paper_level"]["必改"]
-    if must:
-        return stop("自檢", f"自動檢查有 {len(must)} 個必改項目", cli("auto-review", d), must[:6])
-    mark("自檢")
-    book = read_json(d / BOOK)
-    if not book:
-        return stop("審查", "產生審查手冊並逐題審查（答案重解、誘答、原創、圖表、難度…）", cli("review", d))
-    synced = sync_book(d, st)
-    if synced["pending"]:
-        return stop("審查", f"審查手冊還有 {len(synced['pending'])} 題沒審完（review-book.json 的 checks 改成 pass 並寫 notes）",
-                    cli("review", d), synced["pending"][:6])
-    if prof["requires"]["sample_check"]:
-        pp = read_json(d / PAPER)
-        miss = [q.get("slot") for q in written_index(pp).values()
-                if (q.get("samples") and not (q.get("sample_check") or {}).get("result"))]
-        if miss:
-            return stop("審查", f"{len(miss)} 題的樣卷還沒交給 homework-grader 盲改（寫進 sample_check）", None, miss)
-    mark("審查")
-    if "盲測" in skips and not prof["requires"]["blind"]:
-        mark("盲測", "skipped")
-    else:
-        br = read_json(d / BLIND / "result.json")
-        if not br:
-            hint = "" if prof["requires"]["blind"] else "；段考可以 advance --skip 盲測 --reason <原因> 略過"
-            return stop("盲測", "做盲測：產生盲測包交給另一個 Agent 作答，再比對" + hint, cli("blind-packet", d))
-        open_ = blind_open(br)
-        if open_:
-            return stop("盲測", f"盲測有 {len(open_)} 題不一致或說看不懂，還沒寫處理結果（blind/result.json 的 resolution）",
-                        None, open_[:6])
-        mark("盲測")
-    rd = readiness(d, ar=ar)
-    if rd.errors:
-        return stop("排版", "排版前的就緒檢查沒過", cli("readiness", d), rd.errors[:6])
-    out, rec = layout_output(d)
-    render_cmd = f'python-tools-python scripts/paper.py render "{d / PAPER}" --out "{d / "out"}" --pdf'
-    if not out:
-        return stop("排版", layout_missing_hint(d), render_cmd)
-    if old_layout_record(rec):
-        return stop("排版", f"{out.parent.name}/layout-check.json 是舊版產生的格式（沒有 schema 或 pdfs），"
-                    f"這是舊版產生的，請重新排版（{paper.UPGRADE_NOTE}）", render_cmd)
-    if not rec.get("checked"):
-        return stop("排版", f"{out.parent.name}/ 的題本沒有跑版面檢查（render 加了 --no-check 或用 --legacy）；不加這兩個旗標重排",
-                    render_cmd)
-    if rec.get("error_count"):
-        return stop("排版", f"版面檢查有 {rec['error_count']} 個 ERROR（{out}）；修好再重排", render_cmd,
-                    list(rec.get("errors") or [])[:6])
-    if not rec.get("pdfs"):
-        return stop("排版", f"{out.parent.name}/ 只有 HTML、沒有 PDF：PDF 的版面檢查與出處標記沒跑；加 --pdf 重排"
-                    "（這台沒有 Playwright、PyMuPDF 或 Chrome 時先裝好，或用 python-tools-python 執行）", render_cmd)
-    mark("排版")
-    mark("完成")
-    return "完成", "整份卷完成：照 SKILL.md 第 8 步交付（檔案、題數、預估通過率、盲測與樣卷結果）", cli("status", d), [f"輸出：{out}"]
+    r = resume(d)
+    if r["step"] == "自檢":
+        return r
+    if read_json(d / BOOK):
+        sync_book(d, load_state(d))
+        r = resume(d)
+    if r["step"] in ("審查", "盲測"):
+        return r
+    readiness(d, ar=ar)
+    return resume(d)
 
 
 def advance(d: Path, skip: str | None = None, reason: str | None = None) -> dict:
@@ -25270,12 +33246,13 @@ def advance(d: Path, skip: str | None = None, reason: str | None = None) -> dict
             raise WorkflowError("略過要寫 --reason（例如「段考練習卷，沒有第二個 Agent」）")
         st.setdefault("skips", {})["盲測"] = reason.strip()
         save_state(d, st)
-    step, todo, command, details = evaluate(d, st, st.get("skips") or {})
-    st = load_state(d) | {"steps": st["steps"]}
-    st["current_step"] = step
+    r = evaluate(d)
+    st = load_state(d)
+    step, todo, command, details = r["step"], r["todo"], r["command"], r["details"] + r["problems"]
     add_evidence(st, d, "advance", "pass" if step == "完成" else "info", f"停在「{step}」：{todo}")
+    mark_steps(st, step)
     save_state(d, st)
-    write_next(d, st, todo=todo, command=command, details=details)
+    write_next(d, st, r)
     return {"step": step, "todo": todo, "command": command, "details": details,
             "done": [s for s in STEPS if (st["steps"].get(s) or {}).get("status") in ("done", "skipped")]}
 
@@ -25334,9 +33311,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seed", type=int, default=None, help="建議代碼與單元的抽籤種子；不給就每份卷隨機（記在 meta.seed，接續同一份卷會沿用）")
     p.add_argument("--choices", type=int, default=0, help="會考縮小版：選擇題題數")
     p.add_argument("--essays", type=int, help="會考縮小版：非選題題數")
+    p.add_argument("--focus-file", help="補強卷：learning-diagnosis 產生的 DIAGNOSIS.json（會考、段考、學測卷型都可以）")
+    p.add_argument("--focus-codes", help="補強卷：弱點學習內容代碼，逗號分隔")
+    p.add_argument("--focus-share", type=float, default=0.6, help="補強題位比例（預設 0.6）")
     p.add_argument("--force", action="store_true")
     p.set_defaults(func=cmd_init)
-    for name, func, hlp in (("status", cmd_status, "進度與 NEXT.md"), ("review", cmd_review, "審查手冊"),
+    p = sub.add_parser("status", help="做到哪、下一步、哪些證據過期（重新看檔案判斷），並更新 NEXT.md")
+    p.add_argument("dir")
+    p.add_argument("--json", action="store_true", help="只印 JSON，不寫任何檔")
+    p.set_defaults(func=cmd_status)
+    p = sub.add_parser("brief", help="命題構想：難度軸、焦點、素材（整卷給資料夾；單題或小題組給 --subject --stage）")
+    p.add_argument("dir", nargs="?", help="卷資料夾；單題或小題組不用給")
+    p.add_argument("--slot", help="只看某個題位")
+    p.add_argument("--subject")
+    p.add_argument("--stage", choices=["國小", "國中", "高中"])
+    p.add_argument("--topic", help="單元或考點")
+    p.add_argument("--count", type=int, default=1, help="要出幾題（影響建議的素材數）")
+    p.add_argument("--level", help="易、中、難、很難，或 1～4")
+    p.add_argument("--axis", action="append", metavar="推理=4", help="指定某個難度軸，可重複")
+    p.add_argument("--avoid", action="append", help="不要用的素材類別，逗號分隔")
+    p.add_argument("--history", action="append", help="已出過的 paper.json 或資料夾：用過的素材排後面，可重複")
+    p.add_argument("--seed")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--out", help="寫成檔案（不覆蓋既有檔）")
+    p.set_defaults(func=cmd_brief)
+    for name, func, hlp in (("review", cmd_review, "審查手冊"),
                             ("auto-review", cmd_auto_review, "自動審查並分級"), ("readiness", cmd_readiness, "排版前就緒檢查"),
                             ("clock", cmd_clock, "估計作答時間")):
         p = sub.add_parser(name, help=hlp)
@@ -25378,6 +33377,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("blind-packet", help="盲測包與作答紀錄表；--compare 比對")
     p.add_argument("dir")
     p.add_argument("--compare", help="填好的 answer-sheet.csv")
+    p.add_argument("--changed", action="store_true", help="只重做盲測之後改過的題目，其他題沿用上次結果")
+    p.add_argument("--force", action="store_true", help="作答紀錄表已經有作答、還沒比對時也重發（舊表先備份）")
     p.set_defaults(func=cmd_blind)
     p = sub.add_parser("evidence", help="證據紀錄")
     p.add_argument("dir")
@@ -25387,13 +33388,35 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--last", type=int, default=20)
     p.set_defaults(func=cmd_evidence)
     a = ap.parse_args(argv)
-    if hasattr(a, "seed") and a.seed is None:
+    if a.cmd == "init" and a.seed is None:
         a.seed = random.SystemRandom().randint(1, 999_999)  # 每份卷不同的抽籤，避免連出幾份都是同樣的代碼與單元
         print(paper.seed_note(a.seed))
+    d = Path(getattr(a, "dir", None) or "")
+    # 只讀的指令不鎖；init 開新資料夾時還沒有東西可以搶
+    lock = bool(getattr(a, "dir", None)) and a.cmd != "brief" and not getattr(a, "json", False) and (d / STATE).exists()
     try:
-        return a.func(a)
+        with folder_lock(d) if lock else contextlib.nullcontext():
+            return a.func(a)
     except WorkflowError as e:
         print(f"ERROR {e}")
+        return 1
+    except OSError as e:
+        print(f"ERROR 檔案讀寫失敗：{e}")
+        return 1
+    except (TypeError, AttributeError, KeyError, ValueError) as e:
+        if isinstance(e, json.JSONDecodeError):
+            print(f"ERROR 有一個 JSON 檔讀不懂（第 {e.lineno} 行：{e.msg}）；先確認是批次檔、paper.json 還是 {STATE} 壞掉，"
+                  "修好或從備份救回來再繼續，不要重跑 init --force")
+            return 1
+        try:
+            bad = paper.shape_errors(paper.load_json(d / PAPER)) if (d / PAPER).is_file() else []
+        except ValueError:
+            bad = []
+        if not bad:
+            raise  # 不是卷子格式的問題，是程式錯誤，照原樣丟出來才查得到
+        for m in bad:
+            print(f"ERROR {m}")
+        print("ERROR paper.json 的格式不對，這個指令沒有跑完；修好上面幾項再重跑")
         return 1
 
 
@@ -25543,6 +33566,561 @@ class TestPositionP(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_ACCEPTANCE_FIXES_PY_8B440E8ACA
+
+# mock-exam-builder/scripts/tests/test_editorial.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_editorial.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_editorial.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_EDITORIAL_PY_A440FCEAFE'
+"""editorial.py 的測試：摘要不含原文、兩卷比較、構想排序、盲解包白名單、多人彙整與過期。
+
+執行：在技能資料夾 python3 -m unittest discover -s scripts/tests -p 'test_editorial.py'
+"""
+import contextlib
+import copy
+import csv
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import editorial as ed  # noqa: E402
+
+PASSAGE = ("清晨的漁港總是最熱鬧，阿嬤推著小車沿著碼頭叫賣剛蒸好的饅頭，漁船一艘艘靠岸，"
+           "船員把漁獲搬上岸邊的磅秤，討價還價的聲音和海鷗的叫聲混在一起，直到太陽升高才慢慢散去。")
+OTHER = ("山上的茶園在雨後顯得格外翠綠，採茶的婦人戴著斗笠在茶樹間穿梭，指尖輕輕摘下一心二葉，"
+         "竹簍漸漸裝滿，遠處的雲霧緩緩飄過山頭，空氣裡都是新茶的香氣，讓人忘了時間。")
+
+
+def item(num, stem, answer="B", **extra):
+    q = {"num": num, "slot": f"S1-{num}", "stem": stem, "options": [f"{num}甲", f"{num}乙", f"{num}丙", f"{num}丁"], "answer": answer,
+         "solution": "", "codes": [f"N-7-{num}"], "difficulty": "中", "points": 5, "minutes": 2, "estimated_p": 0.6,
+         "context": "學科知識", "process": "應用", "source": "self"}
+    q.update(extra)
+    return q
+
+
+def mk(questions, groups=(), kind="choice", **meta):
+    m = {"title": "小明的補強卷", "subject": "數學", "exam": "段考", "stage": "國中", "form": "school-國中", "time_minutes": 45}
+    m.update(meta)
+    return {"meta": m, "groups": list(groups), "sections": [{"title": "一、選擇題", "type": kind, "questions": list(questions)}]}
+
+
+def flat(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False)
+
+
+def codes(res) -> set:
+    return {f["code"] for f in res["flags"]}
+
+
+def answers(packet, name, given, **extra):
+    """一份作答紀錄；given 是 {題目: 答案}，理由每人每題不同。"""
+    return {"reviewer": name, "fingerprint": packet["fingerprint"],
+            "items": [{"id": k, "answer": v, "reasoning": f"{name} 對 {k} 的推論：{hash((name, k)) % 9973}", **extra} for k, v in given.items()]}
+
+
+def flags(res, i) -> set:
+    return set(next(x for x in res["items"] if x["id"] == i)["flags"])
+
+
+class ProfileTests(unittest.TestCase):
+    def paper(self):
+        return mk([item(1, "祕密題幹：市場三月賣出二百四十份餐盒，四月多賣四分之一，賣出幾份？", solution="祕密詳解：先算四分之一再相加，得到三百份。",
+                        scenario="祕密夜市", mechanism="祕密機制", card="MATH-C03", topic_family="祕密家族",
+                        material={"mode": "改寫", "ref": "祕密作者〈祕密篇名〉"}, group="G1",
+                        data_sources=[{"url": "https://example.org/secret/42"}])],
+                  [{"id": "G1", "nums": [1], "stimulus_text": "祕密文章" + PASSAGE}])
+
+    def test_no_text_answer_or_title(self):
+        p = self.paper()
+        before = copy.deepcopy(p)
+        got = ed.profile(p)
+        self.assertEqual(p, before)
+        for word in ("祕密", "小明", "清晨", "example.org", "1乙", '"answer"', '"solution"', "三百份"):
+            self.assertNotIn(word, flat(got))
+        row = got["items"][0]
+        self.assertEqual((row["codes"], row["level"], row["points"], row["card"]), (["N-7-1"], 2, 5.0, "MATH-C03"))
+
+    def test_free_text_in_code_and_group_fields_is_hashed(self):
+        p = self.paper()
+        p["sections"][0]["questions"][0].update(codes=["小明不會的單元"], card="小明專用卡", context="小明的生活", group="小明組",
+                                                    slot="小明第一題")
+        p["groups"][0]["id"] = "小明組"
+        self.assertNotIn("小明", flat(ed.profile(p)))
+
+    def test_label_only_when_given(self):
+        self.assertEqual(ed.profile(self.paper(), label="A")["label"], "A")
+        self.assertRegex(ed.profile(self.paper())["label"], r"^[0-9a-f]{8}$")
+
+    def test_missing_is_listed_not_zero(self):
+        p = mk([item(1, "第一題要算長度"), item(2, "第二題要算面積", minutes=None, points=None, difficulty=None, codes=[], estimated_p=None)])
+        t = ed.totals(ed.profile(p))
+        self.assertIsNone(t["points"])
+        self.assertIsNone(t["minutes"])
+        self.assertIsNone(t["mean_p"])
+        for k in ("points", "minutes", "level", "codes", "p"):
+            self.assertEqual(t["missing"][k], ["S1-2"], k)
+
+    def test_shared_reading_counts_once_and_missing_is_reported(self):
+        g = [{"id": "G1", "nums": [1, 2], "stimulus_text": PASSAGE}]
+        qs = [item(1, "甲問題是什麼", group="G1"), item(2, "乙問題是什麼", group="G1")]
+        self.assertEqual(ed.totals(ed.profile(mk(qs, g, shared_reading_minutes=3)))["minutes"], 7)
+        t = ed.totals(ed.profile(mk(qs, g)))
+        self.assertIsNone(t["minutes"])
+        self.assertIn("shared_minutes", t["missing"])
+
+    def test_bad_input(self):
+        for bad in ({}, {"sections": []}, {"sections": [{"questions": []}]}, [], None):
+            with self.assertRaises(ValueError):
+                ed.profile(bad)
+        got = ed.profile(self.paper())
+        del got["items"][0]["route"]
+        with self.assertRaises(ValueError):
+            ed.as_form(got)
+
+    def test_odd_field_types_do_not_crash_the_summary(self):
+        p = self.paper()
+        p["sections"][0]["questions"][0].update(context=["生活情境"], process={"a": 1}, options=5, codes="N-7-1", parts=["x"],
+                                                originality="x", difficulty_design=[], data_sources="x", current_context=3)
+        row = ed.profile(p)["items"][0]
+        self.assertEqual((row["context"], row["codes"]), ("其他", []))
+
+    def test_ids_fall_back_when_slots_repeat(self):
+        p = mk([item(1, "甲", slot=None), item(2, "乙", slot=None)])
+        p["sections"].append({"title": "二、非選擇題", "type": "essay", "questions": [{"num": 1, "stem": "寫出理由"}]})
+        ids = [r["id"] for r in ed.rows_of(p)]
+        self.assertEqual(len(set(ids)), 3)
+
+
+class CompareTests(unittest.TestCase):
+    def pair(self):
+        a = mk([item(1, "小船順流而下的速率是多少"), item(2, "長方形的面積怎麼用長寬表示")])
+        b = mk([item(1, "火車過山洞需要多少時間才夠"), item(2, "三角形的高要怎麼找出來")])
+        return a, b
+
+    def test_clean_pair_has_no_flags(self):
+        a, b = self.pair()
+        for p, tail in ((a, "甲"), (b, "乙")):
+            for q in p["sections"][0]["questions"]:
+                q["mechanism"] = f"機制{q['num']}{tail}"
+        res = ed.compare(a, b)
+        self.assertEqual((res["flags"], res["matches"]), ([], []))
+        self.assertIn("不等於", res["note"])
+
+    def test_totals_and_time(self):
+        a, b = self.pair()
+        b["sections"][0]["questions"].append(item(3, "再多一題看看題數有沒有差", minutes=9, points=7))
+        b["meta"]["time_minutes"] = 60
+        got = codes(ed.compare(a, b))
+        self.assertLessEqual({"count_mismatch", "points_mismatch", "limit_minutes_mismatch", "time_gap"}, got)
+
+    def test_missing_fields_flagged(self):
+        a, b = self.pair()
+        q = b["sections"][0]["questions"][0]
+        for k in ("minutes", "points", "codes", "difficulty"):
+            q.pop(k)
+        res = ed.compare(a, b)
+        self.assertLessEqual({"missing_minutes", "missing_points", "incomplete_codes", "incomplete_level"}, codes(res))
+        self.assertNotIn("time_gap", codes(res))
+        self.assertIsNone(res["right"]["points"])
+
+    def test_swapped_difficulty_is_visible_even_when_totals_match(self):
+        a, b = self.pair()
+        for p, levels in ((a, ("易", "難")), (b, ("難", "易"))):
+            for q, lv, c in zip(p["sections"][0]["questions"], levels, ("N-7-1", "S-8-1")):
+                q.update(difficulty=lv, codes=[c])
+        res = ed.compare(a, b)
+        self.assertEqual(res["distribution"]["level"]["distance"], 0)
+        self.assertEqual(res["distribution"]["theme_level"]["distance"], 1)
+        self.assertIn("theme_level_drift", codes(res))
+
+    def test_distance_none_when_a_side_has_no_data(self):
+        a, b = self.pair()
+        for q in b["sections"][0]["questions"]:
+            q.pop("process")
+        self.assertIsNone(ed.compare(a, b)["distribution"]["process"]["distance"])
+
+    def test_material_and_strategy_overlap_from_paper_and_from_profile(self):
+        a = mk([item(1, "依文章回答第一個問題", group="G1", mechanism="兩段變化比較"), item(2, "依文章回答另一個問題", group="G1")],
+               [{"id": "G1", "nums": [1, 2], "stimulus_text": PASSAGE}])
+        b = mk([item(1, "換了問法但是同一篇文章", group="G9", mechanism="兩段變化比較"), item(2, "這一題問的是別的內容", group="G9")],
+               [{"id": "G9", "nums": [1, 2], "stimulus_text": PASSAGE + "最後多寫了一句話當結尾。"}])
+        for left in (a, json.loads(flat(ed.profile(a)))):
+            res = ed.compare(left, b)
+            hits = {(h["a"], h["b"]): h["reasons"] for h in res["matches"]}
+            self.assertEqual(hits[("題組 G1", "題組 G9")], ["passage_overlap"], res["basis"])
+            self.assertEqual(hits[("S1-1", "S1-1")], ["same_mechanism"])
+            self.assertEqual(len(hits), 2, "共用一篇文章只算一次，不逐題報")
+            self.assertLessEqual({"material_reuse", "strategy_reuse"}, codes(res))
+            self.assertNotIn("清晨", flat(res))
+        b["groups"][0]["stimulus_text"] = OTHER
+        self.assertEqual([h["reasons"] for h in ed.compare(a, b)["matches"]], [["same_mechanism"]])
+
+    def test_same_steps_with_new_numbers_is_strategy_overlap(self):
+        steps = "先把總量看成一整份，再求出多出來的部分占原來的幾分之幾，最後把兩個部分相加就是答案"
+        a, b = mk([item(1, "餐盒賣幾份", solution=steps + " 300")]), mk([item(1, "雜誌賣幾本", solution=steps + " 600")])
+        self.assertEqual(ed.compare(a, b)["matches"][0]["reasons"], ["similar_route"])
+
+    def test_reuse_reason_is_acknowledged(self):
+        a = mk([item(1, "甲卷的題目", scenario="夜市攤位定價")])
+        b = mk([item(1, "乙卷的題目", scenario="夜市攤位定價", reuse_reason="兩班輪流用，學生不會兩份都寫到")])
+        res = ed.compare(a, b)
+        self.assertTrue(res["matches"][0]["ack"])
+        self.assertNotIn("material_reuse", codes(res))
+
+    def test_data_source_url_counts_but_portal_home_does_not(self):
+        def one(url):
+            return mk([item(1, f"題目{url[-3:]}不同", data_sources=[{"url": url}])])
+        a, b = one("https://stat.example.org/a/42"), one("https://stat.example.org/a/42")
+        b["sections"][0]["questions"][0].update(stem="完全不同的另一個問題", options=["天", "地", "玄", "黃"])
+        self.assertEqual(ed.compare(a, b)["matches"][0]["reasons"], ["same_source"])
+        for q in (a["sections"][0]["questions"][0], b["sections"][0]["questions"][0]):
+            q["data_sources"] = [{"url": "https://stat.example.org/"}]
+        self.assertEqual(ed.compare(a, b)["matches"], [])
+
+    def test_within_paper_skips_same_group(self):
+        qs = [item(1, "甲", group="G1", mechanism="比較"), item(2, "乙", group="G1", mechanism="比較"), item(3, "丙", mechanism="比較")]
+        res = ed.against_history(mk(qs, [{"id": "G1", "nums": [1, 2], "stimulus_text": PASSAGE}]), [])
+        self.assertEqual({(h["a"], h["b"]) for h in res["matches"]}, {("S1-3", "S1-1"), ("S1-3", "S1-2")})
+
+
+class OneSideMissing(unittest.TestCase):
+    def test_strand_written_on_one_side_only(self):
+        a, b = (mk([item(1, "第一題的題幹", "B"), item(2, "第二題的題幹", "C")]) for _ in range(2))
+        for q in a["sections"][0]["questions"]:
+            q["strand"] = "地理"
+        codes = [f["code"] for f in ed.compare(a, b)["flags"]]
+        self.assertIn("missing_strand", codes)
+        self.assertNotIn("missing_strand", [f["code"] for f in ed.compare(a, a)["flags"]])
+        self.assertNotIn("missing_strand", [f["code"] for f in ed.compare(b, b)["flags"]])
+
+    def test_one_idea_is_enough_to_check_against_history(self):
+        got = ed.shortlist([{"id": "甲案", "subject": "數學", "stem": "由折扣後票價推回原價", "codes": ["N-7-9"], "difficulty": "中"}], target="中")
+        self.assertEqual([r["id"] for r in got["ranking"]], ["甲案"])
+        with self.assertRaises(ValueError):
+            ed.shortlist([])
+
+
+class ShortlistTests(unittest.TestCase):
+    def idea(self, i, **k):
+        d = {"id": i, "stem": f"構想{i}：比較兩批受訪者的比例", "codes": ["D-7-1"], "difficulty": "中", "mechanism": f"機制{i}",
+             "evidence": "少了分組人數就推不出整體比例", "alternative": "只看百分比會以為兩組一樣多"}
+        d.update(k)
+        return d
+
+    def test_order_and_ties(self):
+        old = mk([item(1, "舊卷的題目", mechanism="機制甲")])
+        res = ed.shortlist([self.idea("甲"), self.idea("乙", evidence="有"), self.idea("丙"), self.idea("丁"), self.idea("戊", difficulty="難")],
+                           [ed.profile(old)], "中")
+        got = {r["id"]: r for r in res["ranking"]}
+        self.assertEqual((got["丙"]["rank"], got["丁"]["rank"]), (1, 1))
+        self.assertEqual((got["戊"]["rank"], got["戊"]["level_gap"]), (3, 1))
+        self.assertEqual(got["乙"]["missing"], ["哪項材料不可少"])
+        self.assertEqual(got["甲"]["history"], ["same_mechanism"])
+        self.assertEqual(res["ranking"][-1]["id"], "甲")
+
+    def test_unknown_level_is_not_a_perfect_match(self):
+        a, b = self.idea("甲"), self.idea("乙", difficulty=None, codes=["D-7-1"])
+        b["evidence"], a["evidence"] = a["evidence"], ""
+        res = ed.shortlist([b, a], target="中")
+        self.assertEqual([r["id"] for r in res["ranking"]], ["甲", "乙"])
+
+    def test_similar_ideas_are_named(self):
+        res = ed.shortlist([self.idea("甲", mechanism="同一個機制"), self.idea("乙", mechanism="同一個機制")])
+        self.assertEqual({r["id"]: r["like"] for r in res["ranking"]}, {"甲": ["乙"], "乙": ["甲"]})
+
+    def test_bad_input(self):
+        for ideas, target in (([], None), ([self.idea("甲"), self.idea("甲")], None),
+                              ([self.idea("甲"), self.idea("乙")], "很難"), ([self.idea("甲"), self.idea("乙")], True),
+                              ([self.idea("甲", subject="國文"), self.idea("乙", subject="數學")], None)):
+            with self.assertRaises(ValueError):
+                ed.shortlist(ideas, target=target)
+
+
+SECRET = "不可外流"
+
+
+def secret_everywhere():
+    """每一層都塞滿不該給解題者看的欄位（包含以後才會有的新欄位）。"""
+    junk = {k: SECRET for k in (
+        "answer", "solution", "explanation", "difficulty", "codes", "perf", "estimated_p", "target_pass_rate", "card", "distractor_notes",
+        "distractors", "rubric", "samples", "sample_check", "rubric_levels", "source", "data_sources", "check", "hidden_concept",
+        "originality", "difficulty_design", "evidence_span", "distractor_competition", "curriculum_alignment", "material",
+        "current_context", "reasoning_ops", "review_note", "note", "notes", "scenario", "mechanism", "topic_family", "unit", "topic",
+        "shortest_route", "decisive_steps", "shortcut_search", "model_answer", "answer_count", "answer_format", "targets", "skill",
+        "bridge", "stimulus_removal", "context", "process", "minutes", "reuse_reason", "以後新增的欄位", "_draft")}
+    q = {**junk, "num": 1, "slot": "S1-1", "stem": "看得到的題幹", "group": "G1", "item_type": "choice",
+         "options": [{"text": "看得到的選項", "correct": SECRET, "why": SECRET}, "第二個選項"],
+         "parts": [{**junk, "label": "(1)", "text": "看得到的小題", "max_chars": 30, "parts": [{**junk, "label": "(a)", "text": "看得到的子題"}]}],
+         "left": ["看得到的配對項"], "blanks": 1,
+         "figure": {"path": f"{SECRET}.png", "alt": SECRET, "caption": SECRET, "removal_test": SECRET},
+         "visual": {"type": "chart", "data": [1, 2], "alt": SECRET, "note": SECRET}}
+    g = {**junk, "id": "G1", "nums": [1], "stimulus_text": "看得到的材料", "stimulus_img": f"{SECRET}.png"}
+    return {"meta": {**junk, "title": SECRET, "subject": "數學", "stage": "國中", "time_minutes": 45}, "groups": [g],
+            "sections": [{**junk, "title": "一、選擇題", "type": "choice", "directions": "看得到的說明", "questions": [q]}], "answers": SECRET}
+
+
+class BlindTests(unittest.TestCase):
+    def test_whitelist_no_secret_anywhere(self):
+        packet = ed.blind(secret_everywhere())
+        for out in (packet, ed.template(packet)):
+            self.assertNotIn(SECRET, flat(out))
+        for word in ("題幹", "選項", "小題", "子題", "配對項", "材料", "說明"):
+            self.assertIn("看得到的" + word, flat(packet))
+        allowed = {"id", "num", "type", "section", "group", "stem", "options", "left", "parts", "blanks", "booklet", "artwork", "hash", "points"}
+        self.assertLessEqual(set(packet["items"][0]), allowed)
+        self.assertTrue(packet["items"][0]["booklet"])
+        self.assertEqual(packet["items"][0]["parts"][0]["max_chars"], 30)
+
+    def test_author_only_edits_do_not_change_the_packet(self):
+        p = secret_everywhere()
+        first = ed.blind(p)["fingerprint"]
+        q = p["sections"][0]["questions"][0]
+        q.update(answer="A", solution="改了詳解", difficulty="難", points=9, 新欄位="x")
+        q["visual"]["alt"] = "換了替代文字"
+        self.assertEqual(ed.blind(p)["fingerprint"], first)
+
+    def test_visible_edits_change_only_that_item(self):
+        base = mk([item(1, "第一題"), item(2, "承上題，再算一次"), item(3, "第三題")])
+        old = {i["id"]: i["hash"] for i in ed.blind(base)["items"]}
+
+        def changed(edit):
+            p = copy.deepcopy(base)
+            edit(p)
+            return {i["id"] for i in ed.blind(p)["items"] if i["hash"] != old[i["id"]]}
+        qs = lambda p: p["sections"][0]["questions"]  # noqa: E731
+        self.assertEqual(changed(lambda p: qs(p)[2].update(stem="第三題改了")), {"S1-3"})
+        self.assertEqual(changed(lambda p: qs(p)[2].update(options=["3乙", "3甲", "3丙", "3丁"])), {"S1-3"})
+        self.assertEqual(changed(lambda p: qs(p)[0].update(stem="第一題改了")), {"S1-1", "S1-2"}, "承上題要跟著過期")
+        self.assertEqual(changed(lambda p: p["sections"][0].update(directions="每題選兩個")), {"S1-1", "S1-2", "S1-3"})
+
+    def test_replaced_picture_changes_the_mark(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            (d / "a.png").write_bytes(b"one")
+            p = mk([item(1, "看圖回答", figure={"path": "a.png"}), item(2, "看圖表", visual={"type": "chart", "data": [1]},
+                                                                      figure={"path": "g.svg", "generated": True})])
+            first = ed.blind(p, d)["items"]
+            (d / "a.png").write_bytes(b"two")
+            (d / "g.svg").write_text("畫好了")
+            second = ed.blind(p, d)["items"]
+            self.assertNotEqual(first[0]["hash"], second[0]["hash"])
+            self.assertEqual(first[1]["hash"], second[1]["hash"], "visual 畫出來的檔案不影響")
+
+
+class ReconcileTests(unittest.TestCase):
+    def setUp(self):
+        self.paper = mk([item(1, "第一題的題幹", "B"), item(2, "第二題的題幹", "C"), item(3, "第三題的題幹", "A")])
+        self.packet = ed.blind(self.paper)
+        self.right = {"S1-1": "B", "S1-2": "C", "S1-3": "A"}
+
+    def go(self, *reviews, **k):
+        return ed.reconcile(self.paper, list(reviews), **k)
+
+    def test_agreement_closes(self):
+        res = self.go(answers(self.packet, "甲", self.right), answers(self.packet, "乙", {"S1-1": "（b）", "S1-2": ["C"], "S1-3": 1}))
+        self.assertEqual((res["open"], [x["flags"] for x in res["items"]]), (0, [[], [], []]))
+        self.assertEqual(res["status"], "advisory")
+
+    def test_civics_words_are_not_votes(self):
+        self.paper = mk([item(1, "年滿幾歲可以在地方首長選舉中投票？", "B")])
+        self.packet = ed.blind(self.paper)
+        rs = [answers(self.packet, n, {"S1-1": "B"}) for n in "甲乙"]
+        rs[0]["items"][0]["issue"] = "若是公投，十八歲也可以"
+        first = self.go(*rs)
+        for note, still in (("題幹已寫明是地方首長選舉，不是公民投票，十八歲的規定不適用", False), ("兩位解題者投票後決定維持原案", True), ("多數人選 B，所以維持", True),
+                            ("多數學生會選 C，但重算後只有 B 符合年齡的規定", False), ("多數解題者選 B，維持原案", True)):
+            prev = copy.deepcopy(first)
+            prev["items"][0]["resolution"] = note
+            self.assertEqual(bool(self.go(*rs, previous=prev)["open"]), still, note)
+
+    def test_the_same_arithmetic_is_not_copying(self):
+        rs = [answers(self.packet, n, self.right) for n in "甲乙"]
+        for r in rs:
+            r["items"][0]["reasoning"] = "25×4=100"
+        self.assertEqual(self.go(*rs)["items"][0]["flags"], [])
+        for r in rs:
+            r["items"][0]["reasoning"] = "把每排人數乘上排數就是全部的人"
+        self.assertEqual(self.go(*rs)["items"][0]["flags"], ["same_reasoning"])
+
+    def test_majority_never_settles(self):
+        three = [answers(self.packet, n, self.right) for n in "甲乙丙"] + [answers(self.packet, "丁", {**self.right, "S1-2": "D"})]
+        res = self.go(*three)
+        self.assertEqual(flags(res, "S1-2"), {"reviewers_disagree", "author_disagreement"})
+        self.assertEqual(res["open"], 1)
+        for note, still in (("四個人有三個選 C，多數決就是 C", True), ("三票比一票，維持原案即可", True), ("好", True),
+                            ("丁把「不足」看成「超過」，重解後條件只容許 C", False)):
+            prev = json.loads(flat(res))
+            prev["items"][1]["resolution"] = note
+            self.assertEqual(self.go(*three, previous=prev)["open"], int(still), note)
+
+    def test_one_objection_stays_open_even_if_all_agree(self):
+        b = answers(self.packet, "乙", self.right)
+        b["items"][0]["issue"] = "如果 x 可以是零，(D) 也對"
+        res = self.go(answers(self.packet, "甲", self.right), b)
+        self.assertEqual(flags(res, "S1-1"), {"counterexample_or_issue"})
+        self.assertEqual(res["items"][0]["issues"], {"乙": "如果 x 可以是零，(D) 也對"})
+
+    def test_missing_single_and_copied_reasons(self):
+        a, b = answers(self.packet, "甲", self.right), answers(self.packet, "乙", {"S1-1": "B", "S1-2": ""})
+        b["items"][0]["reasoning"] = a["items"][0]["reasoning"] + "。"
+        res = self.go(a, b)
+        self.assertEqual(flags(res, "S1-1"), {"same_reasoning"})
+        self.assertEqual(flags(res, "S1-2"), {"reviews_pending", "missing_answer"})
+        self.assertEqual(flags(res, "S1-3"), {"reviews_pending", "missing_answer"})
+        self.assertEqual(self.go(a)["open"], 3, "只有一位作答不能結案")
+        b["items"][0]["reasoning"] = ""
+        self.assertIn("missing_reasoning", flags(self.go(a, b), "S1-1"))
+
+    def test_nearly_identical_reasoning_and_solution_copy(self):
+        long = "先看題目給的兩個條件，把第一個條件換成等式，再代入第二個條件，最後檢查邊界值能不能取等號"
+        self.paper["sections"][0]["questions"][0]["solution"] = long
+        a, b = answers(self.packet, "甲", self.right), answers(self.packet, "乙", self.right)
+        a["items"][0]["reasoning"], b["items"][0]["reasoning"] = long + "，所以選 B", "我覺得：" + long
+        self.assertEqual(flags(self.go(a, b), "S1-1"), {"same_reasoning", "like_author_solution"})
+
+    def test_edited_item_expires_and_others_survive(self):
+        old_packet = json.loads(flat(self.packet))
+        two = [answers(self.packet, "甲", self.right), answers(self.packet, "乙", self.right)]
+        self.paper["sections"][0]["questions"][1]["stem"] += "（已修正）"
+        res = self.go(*two)
+        self.assertEqual((res["open"], res["stale_reviewers"]), (3, ["甲", "乙"]))
+        self.assertIn("stale_review", flags(res, "S1-1"))
+        res = self.go(*two, packets=[old_packet])
+        self.assertEqual([x["open"] for x in res["items"]], [False, True, False])
+        self.assertEqual(flags(res, "S1-2"), {"stale_review", "reviews_pending"})
+        self.assertEqual(next(x for x in res["items"] if x["id"] == "S1-2")["answers"], {}, "過期的答案不能拿來比")
+        prev = json.loads(flat(res))
+        prev["items"][1]["resolution"] = "已經重新檢查過題目，不需要再盲解一次"
+        self.assertTrue(self.go(*two, packets=[old_packet], previous=prev)["items"][1]["open"], "過期不能用文字結案")
+
+    def test_answer_key_edit_only_needs_a_rerun(self):
+        two = [answers(self.packet, "甲", self.right), answers(self.packet, "乙", self.right)]
+        self.paper["sections"][0]["questions"][0]["answer"] = "D"
+        self.assertEqual(flags(self.go(*two), "S1-1"), {"author_disagreement"})
+
+    def test_resolution_drops_when_anything_changes(self):
+        two = [answers(self.packet, "甲", self.right), answers(self.packet, "乙", {**self.right, "S1-1": "D"})]
+        prev = self.go(*two)
+        prev["items"][0]["resolution"] = "乙漏看括號，重算後只有 B 符合條件"
+        self.assertFalse(self.go(*two, previous=prev)["items"][0]["open"])
+        two[1]["items"][0]["answer"] = "C"
+        self.assertTrue(self.go(*two, previous=prev)["items"][0]["open"])
+
+    def test_booklet_essay_and_unreadable_answers(self):
+        self.paper["sections"][0]["questions"][0]["visual"] = {"type": "chart", "data": [3]}
+        self.paper["sections"][0]["questions"][2]["answer"] = "Z"
+        self.paper["sections"].append({"title": "二、非選", "type": "essay", "questions": [{"num": 1, "slot": "S2-1", "stem": "說明理由"}]})
+        packet = ed.blind(self.paper)
+        given = {**self.right, "S1-2": "B 或 C", "S2-1": "因為兩邊相等"}
+        a, b = answers(packet, "甲", given), answers(packet, "乙", given)
+        a["items"][0]["checked_booklet"] = True
+        res = self.go(a, b)
+        self.assertEqual(flags(res, "S1-1"), {"booklet_pending"})
+        self.assertEqual(flags(res, "S1-2"), {"review_key_unresolved"})
+        self.assertEqual(flags(res, "S1-3"), {"author_key_unresolved"})
+        self.assertEqual(flags(res, "S2-1"), {"manual_rubric"})
+        b["items"][0]["checked_booklet"] = True
+        self.assertEqual(flags(self.go(a, b), "S1-1"), set())
+
+    def test_answer_formats(self):
+        q = {"options": list("甲乙丙丁戊")}
+        self.assertEqual(ed.answer_key("multi", "C、A", q), ed.answer_key("multi", ["a", "3"], q))
+        self.assertIsNone(ed.answer_key("choice", "AB", q))
+        self.assertIsNone(ed.answer_key("choice", "F", q))
+        self.assertIsNone(ed.answer_key("multi", "AA", q))
+        self.assertEqual(ed.answer_key("truefalse", "○", {}), ed.answer_key("truefalse", "對", {}))
+        two = {"answer": ["1/2", "x"]}
+        self.assertEqual(ed.answer_key("fill", ["1/2", "x"], two), ed.answer_key("fill", "0.5|Ｘ", two))
+        self.assertIsNone(ed.answer_key("fill", "0.5", two))
+        self.assertNotEqual(ed.answer_key("fill", "-2", {"answer": ["2"]}), ed.answer_key("fill", ["2"], {"answer": ["2"]}))
+        self.assertEqual(ed.answer_key("match", "BA", {"options": ["x", "y"], "left": ["1", "2"]}), ("B", "A"))
+
+    def test_bad_reviews(self):
+        a = answers(self.packet, "甲", self.right)
+        for bad in ([a, dict(a, reviewer=" 甲 ")], [dict(a, reviewer="")], [dict(a, items=a["items"] + a["items"][:1])],
+                    [dict(a, items=[{"id": "沒有這題", "answer": "A"}])], [dict(a, items="x")]):
+            with self.assertRaises(ValueError):
+                self.go(*bad)
+        forged = json.loads(flat(self.packet))
+        forged["items"][0]["hash"] = "0" * 24
+        with self.assertRaises(ValueError):
+            self.go(a, packets=[forged])
+
+
+class CliTests(unittest.TestCase):
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = ed.main([str(x) for x in argv])
+        return code, out.getvalue() + err.getvalue()
+
+    def test_round_trip_and_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            src = d / "卷" / "paper.json"
+            src.parent.mkdir()
+            src.write_text(flat(mk([item(1, "第一題的題幹", "B")])), "utf-8")
+            before = src.read_bytes()
+            code, out = self.run_cli("profile", src, "--label", "A", "--out", d / "A.profile.json")
+            self.assertEqual(code, 0, out)
+            code, out = self.run_cli("profile", src, "--out", d / "A.profile.json")
+            self.assertEqual(code, 2)
+            self.assertIn("不覆蓋", out)
+            old = d / "舊卷" / "paper.json"
+            old.parent.mkdir()
+            old.write_text(flat(mk([item(1, "第一題的題幹", "B"), item(2, "另一題", "A")])), "utf-8")
+            code, out = self.run_cli("history", src, "--history", d, "--out", d / "h.json")
+            self.assertEqual((code, json.loads((d / "h.json").read_text("utf-8"))["history_count"]), (0, 1), out)
+            self.assertIn("題文與選項相同", out)
+            self.assertEqual(out.count("略過這一份自己"), 2, out)                                # 自己和自己的摘要都不比
+            code, out = self.run_cli("history", src, "--history", src)
+            self.assertIn("compared=0 matches=0", out)
+            code, out = self.run_cli("compare", src, d / "A.profile.json")
+            self.assertEqual(code, 0, out)
+            self.assertIn("basis=摘要", out)
+            code, out = self.run_cli("blind", src, "--out", d / "packet.json", "--template", d / "r1.json")
+            self.assertEqual(code, 0, out)
+            files = []
+            for n in ("r1", "r2"):
+                r = json.loads((d / "r1.json").read_text("utf-8"))
+                r["reviewer"] = n
+                r["items"][0].update(answer="B", reasoning=f"{n} 自己算出來的理由")
+                files.append(d / f"{n}-done.json")
+                files[-1].write_text(flat(r), "utf-8")
+            code, out = self.run_cli("reconcile", src, *files[:1])
+            self.assertEqual(code, 1, out)
+            code, out = self.run_cli("reconcile", src, *files, "--out", d / "found.json")
+            self.assertEqual(code, 0, out)
+            self.assertIn("open=0/1", out)
+            code, out = self.run_cli("sheet", files[0], "--out", d / "answer-sheet.csv")
+            self.assertEqual(code, 0, out)
+            with open(d / "answer-sheet.csv", encoding="utf-8-sig", newline="") as fh:
+                row = next(csv.DictReader(fh))
+            self.assertEqual((row["題位"], row["作答"]), ("S1-1", "B"))
+            self.assertEqual(src.read_bytes(), before)
+
+    def test_bad_files_exit_2(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "x.json"
+            p.write_text("[1", "utf-8")
+            self.assertEqual(self.run_cli("profile", p)[0], 2)
+            p.write_text("[]", "utf-8")
+            self.assertEqual(self.run_cli("profile", p)[0], 2)
+            self.assertEqual(self.run_cli("profile", Path(t) / "none.json")[0], 2)
+            self.assertEqual(self.run_cli("history", p, "--history", t)[0], 2)
+            p.write_text(flat(mk([item(1, "題幹", group=["G1"])])), "utf-8")
+            code, out = self.run_cli("profile", p)
+            self.assertEqual(code, 2)
+            self.assertIn("paper.py check", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_EDITORIAL_PY_A440FCEAFE
 
 # mock-exam-builder/scripts/tests/test_figure.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_figure.py")"
@@ -26466,6 +35044,36 @@ class GateCases(GatesBase):
         self.assertFalse(self.hits(res, "寫作素材"))
         self.assertFalse(self.hits(res, "原創"), "寫作題的原創由寫作素材關卡管，不要求原創紀錄")
 
+    def test_writing_source_note_variants(self):
+        def errs(note, sources=1):
+            w = {"num": 1, "source": "self", "prompt": f"材料一段文字，寫市場的聲音與氣味。{note}\n\n請回答下列問題：",
+                 "material_sources": [{"ref": f"作者{i}〈篇名〉"} for i in range(sources)]}
+            res = self.run_gates(paper({"subject": "國文", "exam": "學測模擬", "stage": "高中", "form": "gsat-國寫", "time_minutes": 90}, writing=[w]))
+            return [e for e in self.hits(res, "寫作素材", "errors") if "題面只註記" in e]
+        for note in ("（改寫自作者〈作品〉）", "（節錄自作者〈作品〉）", "（摘自作者〈作品〉）", "（摘錄自作者〈作品〉）", "（譯自作者〈作品〉）", "（取材自作者〈作品〉）"):
+            self.assertEqual(errs(note), [], note)
+        self.assertTrue(errs(""))
+        self.assertTrue(errs("（摘自作者〈作品〉）", sources=2))
+
+    def test_source_note_in_its_own_paragraph(self):
+        def said(note):
+            w = {"num": 1, "source": "self", "prompt": f"材料一段文字，寫市場的聲音與氣味。\n\n{note}\n\n請回答下列問題：", "material_sources": [{"ref": "作者〈篇名〉"}]}
+            res = self.run_gates(paper({"subject": "國文", "exam": "學測模擬", "stage": "高中", "form": "gsat-國寫", "time_minutes": 90}, writing=[w]))
+            return [any("不要自己一段" in m for m in self.hits(res, "寫作素材", k)) for k in ("errors", "warnings")]
+        for note in ("（摘自作者〈作品〉）", "（譯自作者〈作品〉）"):
+            self.assertEqual(said(note), [False, True], note)                                   # 以前不擋的寫法只提醒
+        self.assertEqual(said("（節錄自作者〈作品〉）"), [True, False])
+
+    def test_option_pictures_name_a_documented_field(self):
+        spec = {"kind": "table", "rows": [["1"]]}
+        words = ["甲", "乙", "丙", "丁"]
+        for q, ok in (({"options": words, "options_are_images": True}, False), ({"options": words, "options_are_images": True, "visual_options": [spec] * 4}, True),
+                      ({"options": words, "visual_options": [spec] * 3}, False), ({"visual_options": [spec] * 4}, True),
+                      ({"options": [f"fig/{x}.png" for x in "abcd"], "options_are_images": True}, True), ({"options": words}, True),
+                      ({"options": words, "options_are_images": True, "figure": {"path": "fig/四格.svg"}}, True)):
+            self.assertEqual(gates.option_pictures_missing(q) is None, ok, q)
+        self.assertIn("visual_options", gates.option_pictures_missing({"options": words, "options_are_images": True}))
+
     # 17 出處
     def test_attribution_photo_without_credit(self):
         png(self.dir / "p.png", 900)
@@ -26692,6 +35300,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_dist.py" <
 執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_dist*.py'
 """
 import copy
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -26971,6 +35581,14 @@ class TestMath(unittest.TestCase):
         w = warns(same_errors(self, pp))
         self.assertIn("標 defined-bridge", w)
         self.assertIn("第 5 題 scope_status 只能寫", w)
+
+    def test_repeated_context_message_is_the_same_every_run(self):
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import gsat_dist as g; "
+                "print(g.repeated_contexts([(str(n), '小鎮觀測站記錄每日降雨強度變化') for n in range(1, 5)], g.load_data()['math']))")
+        got = {subprocess.run([sys.executable, "-c", code, str(SCRIPTS)], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                              env={**os.environ, "PYTHONHASHSEED": str(s)}).stdout for s in (1, 2, 3)}
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("小鎮觀測", got.pop())
 
     def test_context_repeat_and_bands(self):
         pp = mathp()
@@ -28274,6 +36892,16 @@ class TestMath(unittest.TestCase):
     def test_good_b_paper(self):
         self.assertEqual(form_warns(errors_without_gate(self, math_paper())), [])
 
+    def test_conditional_probability_counts_as_probability(self):
+        fam = json.loads((SCRIPTS.parent / "assets" / "forms.json").read_text(encoding="utf-8"))["forms"]["gsat-數學B"]["unit_families"]["families"]
+        self.assertIn("D-11B-2", fam["機率"])          # 課綱：條件機率、貝氏定理、獨立事件
+        self.assertEqual(fam["數據分析"], ["D-10-2"])
+        codes = [c if c != "S-11B-2" else "D-11B-2" for c in FAMB]
+        w = " ".join(form_warns(errors_without_gate(self, math_paper(codes=codes))))
+        self.assertNotIn("數據分析", w)
+        codes = [c if c != "D-10-2" else "D-11B-2" for c in FAMB]     # 沒有真正的數據分析題，條件機率不能頂替
+        self.assertIn("缺 數據分析", " ".join(form_warns(errors_without_gate(self, math_paper(codes=codes)))))
+
     def test_a_code_in_b_paper_and_easy_paper(self):
         codes = list(FAMB)
         codes[0] = "G-11A-2"
@@ -28386,6 +37014,10 @@ class TestLayoutAndData(unittest.TestCase):
             html = Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8")
         self.assertIn("第壹部分、選擇題（占72分）", html)
         self.assertIn("含單選題及多選題", html)
+        pp["sections"][0]["heading"] = "第壹部分、選擇題（占72分）"          # 寫成一段文字也印成一行，不是一個字一行
+        with tempfile.TemporaryDirectory() as t:
+            res = layout.render(pp, Path(t) / "out", "official", base=Path(t), pdf=False)
+            self.assertIn("第壹部分、選擇題（占72分）", Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8"))
         self.assertIn("本部分共有 6 題組", html)
 
     def test_forms_115_corrections(self):
@@ -28492,6 +37124,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_layout.py"
 執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_layout.py'
 """
 import copy
+import re
 import sys
 import tempfile
 import unittest
@@ -28575,6 +37208,223 @@ class LayoutWritingTest(unittest.TestCase):
         html = "".join(bl.html for bl in b.blocks)
         self.assertNotIn("wno", html)
         self.assertFalse(prof["cn_writing"])
+
+
+class InlineTextTest(unittest.TestCase):
+    def rich(self, s, subject="數學"):
+        return layout.TextCtx(subject, subject, "browser").rich(s)
+
+    def test_power_stays_with_its_own_number_in_slash_fractions(self):
+        plain = lambda h: re.sub(r"<i class=\"v\">(\w)</i>", r"\1", h)  # noqa: E731
+        self.assertIn('<span class="fn">3</span><span class="fd">4<sup>2</sup></span>', self.rich("3/4^2"))      # 3/16，不是 (3/4)²
+        self.assertIn('<span class="fn">1</span><span class="fd">r<sup>12</sup></span>', plain(self.rich("1/r^{12}")))
+        self.assertIn('<span class="fn">x<sup>2</sup></span><span class="fd">3</span>', plain(self.rich("x^2/3")))  # x²/3，不是 x 的 2/3 次方
+        self.assertIn("</span></span>)<sup>6</sup>", self.rich("(1/r)^6"))                                          # 有括號的次方照舊
+        self.assertIn('2<sup><span class="frac">', self.rich("2^{1/3}"))
+        self.assertIn('<span class="fn">1</span><span class="fd">2</span>', self.rich("1/2"))
+
+    def test_money_is_not_eaten(self):
+        for s, sub in (("It costs $5 today and $10 tomorrow.", "英語"), ("(A) $290.  (B) $230.  (C) $220.", "英語"), ("NT$180 × 2 = NT$360", "社會"),
+                       ("甲賣 $30、乙賣 $45", "社會"), ("從 US$10 漲到 US$25", "數學")):
+            self.assertEqual(re.sub(r"<[^>]+>", "", self.rich(s, sub)), s, s)
+        for s in ("$x^2$ 與 $y$", "$12x＝9x＋45$", "$(x＋2)：(2x＋1)$", "$\\text{面積}=5$", "$2、4、6$"):
+            self.assertNotIn("$", self.rich(s), s)                                              # 這些是數學式的 $
+        self.assertIn("$5", self.rich("票價 $5 和 $x+1$ 元"))
+
+    def test_nested_kit_marks_and_environments(self):
+        h = self.rich("{frac(-b+sqrt(5),2a)}")
+        self.assertEqual((h.count('class="frac"'), h.count('class="rad"')), (1, 1))
+        self.assertNotIn("frac(", re.sub(r"<[^>]+>", "", h))
+        for s in ("{cases(x+y=7; x-y=1)}", "\\begin{cases}x=1\\\\y=2\\end{cases}"):
+            self.assertEqual(self.rich(s).count('class="mr"'), 2, s)
+            self.assertIn('class="lb r2">{</span><span class="mat cases">', self.rich(s))       # 是大括號，不是會被看成絕對值的直線
+        self.assertIn("{1,2,3}", re.sub(r"<[^>]+>", "", self.rich("S={1,2,3}")))
+        self.assertIn('class="arc"', self.rich("\\overset{\\frown}{BC}"))
+        self.assertIn("&lt;script&gt;", self.rich("{cases(<script>;x)}"))                        # 放回去的片段一樣要跳脫
+        mu = layout.TextCtx("數學", "數學", "mupdf")
+        self.assertEqual(re.sub(r"<[^>]+>", "", mu.rich("{cases(x+y=7; x-y=1)}")), "｛x+y=7；x-y=1｝")
+        self.assertTrue(mu.lossy)
+
+    def test_set_braces_are_printed_and_kit_braces_are_not(self):
+        import html
+        def plain(s, sub="數學"):
+            return html.unescape(re.sub(r"<[^>]+>", "", self.rich(s, sub)))
+        for s in ("{x|x>0}", "A={x | x>0}", "{(x,y)|x+y=1}", "{x｜x 是正整數}", "{x:x>0}", "{x|x=2k, k 是整數}", "{1,2,3}", "{1、2、3}", "A={3}", "B={}", "A∪{3}"):
+            self.assertEqual(plain(s), s, s)
+        self.assertEqual(plain("{x \\mid x \\ge 0}"), "{x | x ≥ 0}")
+        self.assertEqual(plain("$\\{x \\mid x>0\\}$"), "{x | x>0}")
+        self.assertEqual(plain("{x|0<x<{frac(1,2)}}"), "{x|0<x<12}")                             # 裡面的分數照樣排
+        self.assertIn('class="frac"', self.rich("{x|0<x<{frac(1,2)}}"))
+        for s, want in (("{3:4}", "3:4"), ("{x:y}", "x:y"), ("{abs(x-3)}", "|x-3|"), ("{|x-3|}", "|x-3|"), ("{x^2}", "x2"), ("{a_n}", "an"), ("∠A = {x}°", "∠A = x°"), ("BC={3*4}", "BC=3×4")):
+            self.assertEqual(plain(s), want, s)
+
+    def plain(self, s, sub="數學"):
+        import html
+        return html.unescape(re.sub(r"<[^>]+>", "", self.rich(s, sub)))
+
+    def test_money_next_to_formulas(self):
+        for s, want in (("成本$500，售價$x$元", "成本$500，售價x元"), ("票價 $100，$x$ 張共 $2x$ 元", "票價 $100，x 張共 2x 元"), ("每枝$10，買$n$枝付$100", "每枝$10，買n枝付$100"),
+                        ("匯率（NT$/US$）", "匯率（NT$/US$）"), ("1 US$ = 30 NT$，買 $x$ 元", "1 US$ = 30 NT$，買 x 元"), ("一件$20，若$x=3$", "一件$20，若x=3"),
+                        ("共$500（含稅），$y$元", "共$500（含稅），y元"), ("$$x$$", "x"), ("\\$5 與 $a$", "$5 與 a"), ("$2、4、6$", "2、4、6"), ("$500$", "500"), ("$x$，$5", "x，$5")):
+            for sub in ("數學", "社會"):
+                self.assertEqual(self.plain(s, sub), want, (s, sub))
+        self.assertEqual(self.plain("A $20 bill and US$ notes", "英語"), "A $20 bill and US$ notes")
+        self.assertNotIn("<i", self.rich("匯率（NT$/US$）"))                                          # 幣別不是點名，不用斜體
+
+    def test_piecewise_and_sets_convert_their_marks(self):
+        h = self.rich("{cases(x+1, x>=0; -x, x<0)}")
+        self.assertIn('class="lb r2">{</span><span class="mat cases">', h)
+        self.assertEqual(h.count('class="mc"'), 4)                                                  # 式子一欄、條件一欄
+        self.assertEqual(self.plain("{cases(x+1, x>=0; -x, x<0)}"), "{x+1,x≥0-x,x<0")               # 只有最前面那個大括號
+        self.assertEqual(self.rich("{cases(x+y=7; x-y=1)}").count('class="mc"'), 2)
+        self.assertEqual(self.plain("{cases(x+y=7; x-y=1)}", "社會"), "{x+y=7x-y=1")
+        for s, want in (("{x|x>=3}", "{x|x≥3}"), ("{x|x<=3,x!=0}", "{x|x≤3,x≠0}"), ("{x|abs(x)<3}", "{x||x|<3}"), ("{1,frac(1,2)}", "{1,12}"), ("{frac(1,2),frac(1,3)}", "{12,13}"),
+                        ("{sqrt(2),3}", "{√2,3}")):
+            self.assertEqual(self.plain(s), want, s)
+        self.assertEqual(self.rich("{1,frac(1,2)}").count('class="frac"'), 1)
+        for s in ("A={1/2}", "A'={2}", "A={-3}", "A={(1,2)}", "解集合為 {5}", "解為 {0}", "{1,2}∩{2}={2}", "{{1},{2}}", "{(x,y):x+y<1}", "{x∈R:x>0}", "{x:x^2=4}"):
+            self.assertEqual(self.plain(s).count("{"), s.count("{"), s)
+        for s in ("{a:b=3:4}", "{x:y=2:3}", "{3:4}", "S={3}ab", "A={frac(1,2)}", "A={a}", "x={3}", "解為 {-3}", "解：{5}", "{(1,2)}"):   # 比、係數、分不出來的記號照舊不印
+            self.assertNotIn("{", self.plain(s), s)
+
+    def test_whole_exponent_goes_up(self):
+        i = lambda s: re.sub(r"</?i[^>]*>", "", self.rich(s))  # noqa: E731
+        for s, want in (("x^(n+1)", "x<sup>n+1</sup>"), ("10^(-3)", "10<sup>-3</sup>"), ("e^-x", "e<sup>-x</sup>"), ("2^-n+1", "2<sup>-n</sup>+1"), ("a_(n+1)", "a<sub>n+1</sub>"),
+                        ("x^-1", "x<sup>-1</sup>"), ("x^2n", "x<sup>2</sup>n"), ("x^2(y+1)", "x<sup>2</sup>(y+1)")):
+            self.assertEqual(i(s), want, s)
+        self.assertEqual(self.rich("NaCl→Na^+Cl^-A", "自然"), "NaCl→Na<sup>+</sup>Cl<sup>-</sup>A")   # 化學式的負號不帶走後面的字母
+
+    def test_left_brace_array_is_a_brace_that_stretches(self):
+        for s in ("\\left\\{\\begin{array}{l}x+y=7\\\\x-y=1\\end{array}\\right.", "\\left\\{ \\begin{matrix}x+y=7\\\\x-y=1\\end{matrix} \\right."):
+            self.assertIn('class="lb r2">{</span><span class="mat cases">', self.rich(s))
+            self.assertEqual(self.plain(s), "{x+y=7x-y=1")
+        self.assertIn('class="mat brack"', self.rich("\\left[\\begin{array}{cc|c}1&2&3\\\\4&5&6\\end{array}\\right]"))
+        self.assertIn('class="mat paren"', self.rich("\\left(\\begin{matrix}1\\\\2\\end{matrix}\\right)"))
+        self.assertEqual(self.plain("\\left(x+1\\right)."), "(x+1).")                                # 句點不是 \\right.
+        self.assertIn("}", self.plain("\\left\\{\\begin{array}{l}1\\\\2\\end{array}\\right\\}"))            # 兩邊都有的不當成聯立式
+
+    def test_tall_root_and_matrix_power(self):
+        for s in ("\\sqrt{\\frac{1}{2}}", "{sqrt(frac(1,2))}", "\\sqrt{\\begin{pmatrix}1\\\\2\\end{pmatrix}}", "\\sqrt{1+\\sqrt{\\frac{1}{2}}}"):
+            self.assertIn('<span class="rad tall">', self.rich(s), s)
+        for s in ("\\sqrt{x^2+1}", "\\sqrt{2+\\sqrt{3}}", "\\sqrt[3]{8}"):
+            self.assertNotIn("tall", self.rich(s), s)                                                # 一行高的根號照舊
+        self.assertRegex(self.rich("\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}^{-1}"), r'^<span class="mexp"><span class="mat brack">.*</span><sup>-1</sup></span>$')
+        self.assertIn('<span class="mexp"><span class="rad tall">', self.rich("\\sqrt{\\frac{1}{2}}^2"))
+
+    def test_functions_units_and_dates(self):
+        for s, want in (("\\sin A\\cos B", "sin A cos B"), ("2\\sin x\\cos x", "2 sin x cos x"), ("x\\ln x", "x ln x"), ("求\\sin A", "求sin A"), ("-\\sin x", "-sin x"), ("(\\sin x)", "(sin x)"),
+                        ("速率 5 m/s", "速率 5 m/s"), ("9.8 m/s^2", "9.8 m/s2"), ("3 g/L", "3 g/L"), ("日期 12/25（五）", "日期 12/25（五）"), ("12/25 上午", "12/25 上午")):
+            self.assertEqual(self.plain(s), want, s)
+            self.assertNotIn("frac", self.rich(s), s)
+        for s in ("12/25", "a/b", "x/2", "m/n", "又 3/4 公升", "g/L"):                                      # 沒有日期、單位的線索就是分數
+            self.assertIn('class="frac"', self.rich(s), s)
+
+    def test_numbered_blank_is_a_ruled_blank(self):
+        for sub in ("英語", "數學", "自然"):
+            for s in ("It __11__ well.", "It ___11___ well.", "It __ 11 __ well."):
+                self.assertEqual(self.rich(s, sub).count('<span class="gapno">11</span>'), 1, (s, sub))
+                self.assertNotIn("_", self.plain(s, sub))
+        self.assertIn('class="blank"', self.rich("答：___", "英語"))
+        self.assertIn("<u>", layout.TextCtx("英語", "英語", "mupdf").rich("It __11__ well."))
+
+    def test_script_stays_on_the_line_of_a_box(self):
+        for s in ("\\vec{PA}^2", "\\sqrt{3}^2", "\\overline{AB}^2", "{bar(AB)}^2", "3/4^2 + \\frac{1}{2}^n"):
+            h = self.rich(s)
+            self.assertRegex(h, r'<span class="nw"><span class="(?:vec|rad|seg|frac)">.*?</span><sup>', s)
+        self.assertEqual(re.sub(r"<[^>]+>", "", self.rich("\\vec{PA}^2")), "PA2")                 # 只多一層外框，字不變
+        self.assertNotIn('class="nw"', self.rich("x^2 + a_1"))                                      # 一般字母本來就不會分家
+        self.assertNotIn('class="nw"', layout.TextCtx("數學", "數學", "mupdf").rich("\\vec{PA}^2"))
+
+    @NEED_PDF
+    def test_squared_vector_never_starts_a_line(self):
+        qs = [{"num": n, "stem": "甲" * (33 + n) + "\\vec{PA}^2 的值", "options": ["1", "2", "3", "4", "5"], "answer": "A"} for n in range(1, 21)]
+        p = {"meta": {"form": "gsat-數學A", "subject": "數學", "exam": "學測", "stage": "高中", "title": "平方", "time_minutes": 100},
+             "sections": [{"title": "單選題", "type": "choice", "points_each": 5, "questions": qs}]}
+        with tempfile.TemporaryDirectory() as t:
+            res = layout.render(p, Path(t), "official", base=Path(t), answers=False)
+            pdf = res["files"]["questions"].get("pdf")
+            if not pdf or not Path(pdf).exists() or res["engine"] == "pymupdf":
+                self.skipTest("這台沒有瀏覽器可以排 PDF")
+            pairs = apart = 0
+            with pymupdf.open(pdf) as doc:
+                for page in doc:
+                    spans = [s for b in page.get_text("dict")["blocks"] for ln in b.get("lines", []) for s in ln["spans"] if s["text"].strip()]
+                    squares = [s for s in spans if s["text"].strip() == "2" and s["size"] < 9.5]
+                    for a in (s for s in spans if s["text"].strip().endswith("PA")):
+                        pairs += 1
+                        apart += not any(abs(q["bbox"][0] - a["bbox"][2]) < 4 and abs(q["origin"][1] - a["origin"][1]) < 9 for q in squares)
+            self.assertEqual(pairs, 20)
+            self.assertEqual(apart, 0)
+
+    def test_scores_and_selection_counts_do_not_break(self):
+        for s in ("（應選 3 項）", "（占4分）", "（非選擇題，6分）", "（2.5分）", "(3分)"):
+            self.assertIn(f'<span class="nw">{s}</span>', self.rich(s, "自然"), s)
+        for s in ("（3 公尺）", "（分成兩組）", "（第 3 項的說明）"):
+            self.assertNotIn("nw", self.rich(s, "自然"), s)
+
+    def test_material_that_talks_about_titles_is_still_material(self):
+        for s, ask in (("他以故鄉為題寫了一首詩。", False), ("請假那天，我在家裡讀完這本書。", False), ("請以「轉角」為題，寫一篇文章。", True),
+                       ("請分項回答下列問題：", True), ("問題（一）說明作者的看法。", True), ("請寫下你的經驗。", True)):
+            self.assertEqual(bool(layout.CN_ASK.search(s)), ask, s)
+
+
+class DrawnPictureTest(unittest.TestCase):
+    TABLE = {"kind": "table", "header": ["月份", "雨量"], "rows": [["一月", "30"], ["二月", "45"]]}
+
+    def paper(self, **group):
+        return {"meta": {"form": "school-國中", "subject": "自然", "exam": "段考", "stage": "國中", "title": "圖", "time_minutes": 45},
+                "groups": [{"id": "G1", "nums": [1, 2], "stimulus_text": "某地的雨量紀錄。", **group}],
+                "sections": [{"title": "選擇題", "type": "choice", "points_each": 5, "questions": [
+                    {"num": n, "stem": f"第 {n} 題看表回答", "options": ["甲", "乙", "丙", "丁"], "answer": "A", "group": "G1"} for n in (1, 2)]}]}
+
+    def render(self, p, d):
+        return layout.render(p, Path(d) / "out", "school", base=Path(d), pdf=False)
+
+    def figures(self, res):
+        import json
+        man = json.loads(Path(res["manifest"]).read_text(encoding="utf-8"))
+        return [f for pg in man["pages"] for f in pg["figures"]], man
+
+    def test_group_visual_is_drawn_and_missing_picture_is_an_error(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = self.paper(visual=self.TABLE)
+            res = self.render(p, t)
+            self.assertEqual(res["errors"], [])
+            figs, man = self.figures(res)
+            self.assertEqual([f["num"] for f in figs], ["G1"])
+            self.assertNotIn("stimulus_img", p["groups"][0])                                      # 不改到傳進來的卷子
+            ctx = lc.build_context(man, p)
+            html = res["files"]["questions"]["html"]
+            self.assertFalse(any("少了一張圖" in e for e in lc.contract(Path(html), man, ctx=ctx, paper=p)["errors"]))
+            self.assertEqual(lc.check_html(Path(html))["errors"], [])                             # 畫好的 SVG 不可以被當成外部資源
+            for pg in man["pages"]:
+                pg["figures"] = []
+            self.assertTrue(any("題組 G1 有材料圖" in e for e in lc.contract(Path(html), man, ctx=ctx, paper=p)["errors"]))
+            res = self.render(self.paper(visual={"kind": "沒有這種圖"}), t)
+            self.assertTrue(any("題組 G1畫圖失敗" in e or "題組 G1" in e and "畫圖失敗" in e for e in res["errors"]), res["errors"])
+
+    def test_four_picture_options_are_drawn(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = self.paper()
+            p["sections"][0]["questions"][0]["visual_options"] = [dict(self.TABLE, rows=[["一月", str(k)]]) for k in range(4)]
+            res = self.render(p, t)
+            self.assertEqual(res["errors"], [])
+            self.assertEqual([f["num"] for f in self.figures(res)[0]], [1, 1, 1, 1])
+            p["sections"][0]["questions"][0]["visual_options"].pop()
+            self.assertTrue(any("visual_options 有 3 個" in e for e in self.render(p, t)["errors"]))
+
+    def test_paper_cannot_point_pictures_outside_its_folder(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "別人的").mkdir()
+            (Path(t) / "別人的" / "私人.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><text>私人內容</text></svg>', encoding="utf-8")
+            d = Path(t) / "卷"
+            d.mkdir()
+            bad = {"path": "私人.svg", "_base": str(Path(t) / "別人的")}
+            p = self.paper(stimulus_img=dict(bad))
+            p["sections"][0]["questions"][0].update(figure=dict(bad), options=[dict(bad)] * 4, options_are_images=True)
+            res = self.render(p, d)
+            self.assertEqual(self.figures(res)[0], [])
+            self.assertTrue(any("路徑不安全或找不到" in w for w in res["warnings"]))
 
 
 class LayoutChineseMathEnglishTest(unittest.TestCase):
@@ -29372,6 +38222,426 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_UPGRADE_PY_D7F479D3C3
 
+# mock-exam-builder/scripts/tests/test_item_diagnostics.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_item_diagnostics.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_item_diagnostics.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_ITEM_DIAGNOSTICS_PY_957082DB01'
+"""item_diagnostics：該提醒的要提醒，正常題目、考寫法的題目與資料不足的題目不可以誤報。"""
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+import item_diagnostics as D  # noqa: E402
+
+
+def choice(num, options, answer="A", solution="依材料第二段的數據逐項比對後判斷。", **kw):
+    return {"num": num, "stem": kw.pop("stem", f"第 {num} 題的題幹"), "options": list(options), "answer": answer,
+            "solution": solution, **kw}
+
+
+def book(*items, kind="choice", meta=None, groups=None, **sec):
+    return {"meta": {"subject": "社會", "exam": "段考", **(meta or {})}, "groups": groups or [],
+            "sections": [{"title": "一", "type": kind, "questions": list(items), **sec}]}
+
+
+def found(p):
+    before = copy.deepcopy(p)
+    r = D.diagnose(p)
+    assert p == before, "diagnose 不可以改到輸入"
+    return [(f["code"], f["where"]) for f in r["findings"]]
+
+
+def reasons(p):
+    return [s["reason"] for s in D.diagnose(p)["skipped"]]
+
+
+WORDS = ["甲地的雨量", "乙地的氣溫", "丙地的風向", "丁地的日照"]
+
+
+class Options(unittest.TestCase):
+    def test_same_value_written_differently(self):
+        for opts in (["0.5", "50%", "0.7", "0.9"], ["\\frac{1}{2}", "{frac(2,4)}", "3", "4"], ["1/2", "３/６", "3", "4"],
+                     ["2^6", "4³", "10", "12"], ["2√3", "\\sqrt{12}", "3", "5"], ["−3", "-3.0", "1", "2"],
+                     ["1 公尺", "100 公分", "3 公尺", "5 公尺"], ["1,200 元", "1200元", "3 元", "5 元"], ["1\\frac{1}{2}", "1.5", "2", "3"]):
+            self.assertEqual(found(book(choice(1, opts))), [("equivalent_options", "1")], opts)
+
+    def test_message_tells_whether_the_key_is_involved(self):
+        m = D.diagnose(book(choice(1, ["0.5", "1/2", "3", "4"], "A")))["findings"][0]["message"]
+        self.assertIn("有兩個答案", m)
+        m = D.diagnose(book(choice(1, ["0.5", "1/2", "3", "4"], "C")))["findings"][0]["message"]
+        self.assertIn("誘答少了一個", m)
+
+    def test_distinct_values_are_not_rounded_or_flattened(self):
+        for opts in (["1/0", "−1/2", "1/2", "50.01%"], ["x²", "x2", "x<sup>3</sup>", "x<sub>2</sub>"],
+                     ["a part", "a Part", "A part", "A Part"], ["0.3333333333", "1/3", "0.33", ".333"],
+                     ["12 公分", "12 平方公分", "12 立方公分", "12"], ["3x", "3", "3y", "3xy"], ["2x + 3", "3 + 2x", "2x", "3"],
+                     ["2π", "2", "4π", "4"], ["(2, 3)", "(3, 2)", "2", "3"], ["−2³", "(−2)³", "2³", "9"]):
+            self.assertEqual(found(book(choice(1, opts))), [], opts)
+
+    def test_format_questions_are_skipped_with_a_reason(self):
+        for stem in ("下列何者是最簡分數？", "取四捨五入到小數第一位", "哪一個是正確的科學記號表示法？", "換算成公尺是多少？"):
+            p = book(choice(1, ["2/4", "1/2", "3/4", "0.7"], "B", stem=stem))
+            self.assertEqual(found(p), [], stem)
+            self.assertTrue(any("考寫法" in r for r in reasons(p)))
+
+    def test_leftover_marks(self):
+        self.assertEqual(found(book(choice(1, ["甲地 ✓", *WORDS[1:]]))), [("marker_leftover", "1")])
+        self.assertEqual(found(book(choice(1, [WORDS[0], "乙地（正解）", *WORDS[2:]]))), [("marker_leftover", "1")])
+        self.assertEqual(found(book(choice(1, ["答案：甲地", *WORDS[1:]]))), [("marker_leftover", "1")])
+        table = book(choice(1, ["甲✓ 乙✓", "甲✓", "乙✓", "都沒有"]))   # 勾號是題目的符號
+        self.assertEqual(found(table), [])
+        self.assertTrue(any("勾號" in r for r in reasons(table)))
+        self.assertEqual(found(book(choice(1, WORDS, stem="看圖回答（待補：圖的來源）"))), [("marker_leftover", "1")])
+        self.assertEqual(found(book(choice(1, WORDS, stem="圖中「待查」兩字是誰寫的？"))), [])
+
+    def test_symbols_copied_from_a_pdf(self):
+        self.assertEqual(found(book(choice(1, WORDS, stem="\uf028x\uf02b1\uf029 的值"))), [("private_use_character", "1")])
+        self.assertEqual(found(book(choice(1, ["\uf0d6 2", *WORDS[1:]]))), [("private_use_character", "1")])
+        p = book(choice(1, WORDS, group="G1"), choice(2, WORDS[::-1], group="G1", solution="另一段理由"), groups=[{"id": "G1", "stimulus_text": "\uf028"}])
+        self.assertEqual(found(p), [("private_use_character", "1、2")])
+
+    def test_shared_bank_is_not_compared(self):
+        bank = ["Rain delayed the ferry again.", "Nobody had read the notice.", "She kept the ticket.", "They walked home."]
+        p = book(*[choice(n, bank, "ABCD"[n % 4], group="G1", solution=f"第 {n} 格前後句的轉折說明") for n in range(1, 11)],
+                 groups=[{"id": "G1", "stimulus_text": "文章"}])
+        self.assertEqual(found(p), [])
+        self.assertEqual(len([r for r in reasons(p) if "共用同一份選項" in r]), 10)
+        p = book({"num": 1, "stem": "文章第 1 格", "answer": "C", "group": "G1", "solution": "承接上句"})
+        self.assertEqual(found(p), [])
+
+    def test_absolute_words_only_when_every_distractor_has_them(self):
+        row = choice(1, ["通常如此", "必然如此", "一律如此", "完全無關"])
+        self.assertEqual(found(book(row)), [("absolute_distractors", "1")])
+        self.assertEqual(found(book(dict(row, answer="C"))), [])
+        self.assertEqual(found(book(choice(1, ["通常如此", "必然如此", "一律如此", "偶爾如此"]))), [])
+
+    def test_reused_distractor_counts_groups_once(self):
+        same = "從事件結束的先後順序直接推測政策的優劣"
+        rows = [choice(n, [same, f"原因{n}", f"變化{n}", f"方向{n}"], "B", group="G1" if n < 4 else None,
+                       solution=f"第 {n} 題依各自的數據判斷") for n in range(1, 6)]
+        p = book(*rows, groups=[{"id": "G1", "stimulus_text": "材料"}])
+        self.assertEqual(found(p), [("reused_distractor", "1、4、5")])
+        self.assertEqual(D.diagnose(p)["findings"][0]["items"], ["1", "4", "5"])
+        p["sections"][0]["questions"][4]["answer"] = "A"
+        self.assertEqual(found(p), [])
+
+    def test_length_and_position_need_enough_items(self):
+        rows = []
+        for n in range(12):
+            t = [f"來源{x}" for x in "甲乙丙丁"]
+            if n < 8:
+                t[n % 4] = "這是一段比較長的說明"
+            rows.append(choice(n + 1, t, "ABCD"[n % 4], solution=f"第 {n} 題的依據不同"))
+        self.assertEqual([c for c, _ in found(book(*rows))], ["longest_key"])
+        self.assertEqual(found(book(*rows[:7])), [])
+        fixed = [choice(n + 1, ["1", "2", "3", "50000"], "D", solution=f"第 {n} 題的依據不同") for n in range(10)]
+        self.assertEqual(found(book(*fixed)), [])          # 數值選項要依大小排，位置不能自由調
+        multi = [choice(n + 1, ["紅色", "綠色", "白色", "黑色"], ["A", "B"] if n % 2 else ["A", "C"], solution=f"第 {n} 題的依據") for n in range(8)]
+        self.assertEqual([c for c, _ in found(book(*multi, kind="multi"))], ["fixed_inclusion"])
+
+    def test_bad_input_is_left_to_the_gate(self):
+        q = choice(1, WORDS)
+        for bad in (dict(q, answer="Q"), dict(q, answer=None), dict(q, answer="A、"), dict(q, answer="、A"), dict(q, answer=["A", "A"]), dict(q, options=["甲", "", "丙", "丁"]), dict(q, options=[])):
+            p = book(bad)
+            self.assertEqual(found(p), [])
+            self.assertTrue(D.diagnose(p)["skipped"])
+        self.assertEqual(D.diagnose({})["findings"], [])
+        self.assertEqual(D.diagnose({"sections": [{"questions": [None, "x"]}, "壞的"], "groups": None})["findings"], [])
+        self.assertTrue(D.diagnose([])["skipped"])
+
+
+class Malformed(unittest.TestCase):
+    def test_wrong_types_never_stop_the_whole_report(self):
+        junk = [None, "", 0, 2.5, True, float("nan"), "AB", ["A"], [None], [{"a": 1}], {}, {"rich": "x"}, {"A": {"misconception": "m"}}]
+        fields = ["num", "stem", "options", "answer", "solution", "parts", "rubric", "points", "group", "item_type",
+                  "distractor_notes", "distractors", "expected_minutes", "difficulty_design"]
+        good = choice(2, WORDS, "A", "代入可驗，故選(B)。")
+        for f in fields:
+            for v in junk:
+                p = book(dict(choice(1, WORDS), **{f: v}), copy.deepcopy(good), groups=[{"id": "G1", "stimulus_text": "文"}])
+                codes = [c for c, _ in found(p)]
+                self.assertIn("solution_key_conflict", codes, (f, v))       # 一題格式壞掉，其他題照樣要比
+                D.timing_notes(D.timing(p))
+        p = book(dict(choice(1, WORDS), parts=5), dict(choice(2, WORDS[::-1]), group=["G1"]))
+        got = [(s["where"], s["reason"]) for s in D.diagnose(p)["skipped"]]
+        self.assertTrue(any(w == "1" and "parts 要是小題清單（現在是 int）" in r for w, r in got))          # 不當掉，也不安靜略過
+        self.assertTrue(any(w == "2" and "group 要是題組代號（現在是 list）" in r for w, r in got))
+        for v in junk:
+            D.diagnose({"meta": v, "groups": v, "sections": v})
+            D.timing({"meta": v, "groups": v, "sections": v})
+            D.diagnose({"sections": [{"questions": v}, v]})
+
+
+class ReadsTheConclusion(unittest.TestCase):
+    """詳解和答案欄矛盾：結論可能寫在開頭、結尾，或逐項寫對錯。"""
+    CN = ["甲項", "乙項", "丙項", "丁項"]
+
+    def codes(self, sol, ans="C", kind="choice", stem="哪一項正確？", options=None):
+        q = {"num": 1, "stem": stem, "options": options or self.CN, "answer": ans, "solution": sol, "item_type": kind}
+        r = D.diagnose({"meta": {}, "sections": [{"type": kind, "questions": [q]}]})
+        return [f["code"] for f in r["findings"]], [s["reason"] for s in r["skipped"]]
+
+    def test_every_way_to_say_b_when_the_key_is_c(self):
+        for s in ("(A) 錯誤，年代不對。(B) 正確，符合資料。(C) 錯誤，地點不對。(D) 錯誤，人物不對。", "(A) 錯，年代不對\n(B) 對，符合資料\n(C) 錯，地點不對\n(D) 錯，人物不對",
+                  "(A) 年代不合，錯誤。(B) 符合資料，正確。(C) 地點不合，錯誤。(D) 人物不合，錯誤。", "選(B)。因為表中第二欄的數字最大。", "答案：(B)\n第二欄的數字最大。",
+                  "第二欄最大，故(B)正確。", "第二欄最大，因此答案為 B 選項。", "第二欄最大，正確答案是(B)。", "第二欄最大，正確選項為(B)。", "It is plural. The answer is (B).",
+                  "第二欄最大，故選(B)項。", "第二欄最大，故選（Ｂ）。", "第二欄最大，故選「B」。", "第二欄最大，故選Ⓑ。", "第二欄最大，故選(B)，其他三欄都比較小。"):
+            self.assertEqual(self.codes(s)[0], ["solution_key_conflict"], s)
+            self.assertEqual(self.codes(s, "B")[0], [], s)
+        for s in ("2×6=12，選 (B)。(A) 是只算一次。", "第二欄最大，選(B)。\n(A) 太小；(D) 看錯列。"):
+            self.assertEqual(self.codes(s)[0], ["solution_key_conflict"], s)
+        for s in ("若把負號忽略，選(B)。第三欄最大。", "只看第一列的人，會選(B)。第三欄最大。"):
+            self.assertEqual(self.codes(s)[0], [], s)
+        self.assertEqual(self.codes("(A) 正確。(B) 正確。(C) 錯誤。(D) 錯誤。(E) 錯誤。", ["A", "C"], "multi", options=[*self.CN, "戊項"])[0], ["solution_key_conflict"])
+
+    def test_questions_asking_for_the_wrong_one(self):
+        s = "(A) 正確，有紀錄。(B) 正確，有紀錄。(C) 錯誤，年代不對。(D) 正確，有紀錄。"
+        self.assertEqual(self.codes(s, "C", stem="下列敘述何者錯誤？")[0], [])
+        self.assertEqual(self.codes(s, "A", stem="下列敘述何者錯誤？")[0], ["solution_key_conflict"])
+        self.assertEqual(self.codes("第三項年代不對，故(B)正確。", "C", stem="下列敘述何者錯誤？")[0], [])
+
+    def test_quotes_and_distractor_talk_are_not_conclusions(self):
+        for s in ("若選(B)，表示看錯欄位。第三欄最大。", "選 B 的人多半看錯欄位。", "同學說「選(B)」。", "(B) 對流層較低，不合題意。", "(1) 對兩邊平方。(2) 化簡得解。", "小明認為，答案是(B)，但他看錯了。"):
+            codes, skipped = self.codes(s)
+            self.assertNotIn("solution_key_conflict", codes, s)
+            self.assertTrue(any("讀不出詳解最後選哪一個" in x for x in skipped), s)           # 讀不出來要說，不能安靜當作沒問題
+
+    def test_true_or_false_and_plain_sentences(self):
+        for s in ("0 不是正數，所以這句是錯的。", "錯誤。0 不是正數。", "(X) 0 不是正數。", "0 不是正數，因此不正確。"):
+            self.assertEqual(self.codes(s, "O", "truefalse")[0], ["final_answer_conflict"], s)
+            self.assertEqual(self.codes(s, "X", "truefalse")[0], [], s)
+        for s in ("太陽繞地球轉的說法是錯的。", "他把時間算錯，所以題目說他錯"):
+            self.assertEqual(self.codes(s, "O", "truefalse")[0], [], s)
+        self.assertEqual(self.codes("所以共有 18 人。", "15", "fill")[0], ["final_answer_conflict"])
+        self.assertEqual(self.codes("所以共有 15 人。", "15", "fill")[0], [])
+
+    def test_reducing_a_fraction_is_not_rounding(self):
+        for s in ("約成最簡分數得 6/8=3/4", "約分後 6/8=3/4", "可以約掉 2，6/8=3/4", "約為最簡分數，6/8=3/4"):
+            self.assertEqual(self.codes(s, "2/3", "fill", "寫成分數。")[0], ["final_answer_conflict"], s)
+        for s in ("約為 6/8=3/4", "大約成長 6/8=3/4", "取約 6/8=3/4"):
+            self.assertEqual(self.codes(s, "2/3", "fill", "寫成分數。")[0], [], s)
+
+    def test_values_that_only_look_different(self):
+        self.assertEqual(self.codes("(125-100)/100=0.25", "25", "fill", "增加百分之幾？")[0], [])
+        self.assertEqual(self.codes("a=3，b=7", "10", "fill", "a+b？")[0], [])
+        self.assertEqual(self.codes("半數。(A) 誤用 40%。30×0.4=12", "B", options=["12", "15", "18", "20"], stem="多少人？")[0], [])
+
+    def test_equal_distractors_when_asked_which_is_not_equal(self):
+        self.assertEqual(self.codes("3/5=0.6，選(D)。", "D", options=["2/4", "3/6", "4/8", "3/5"], stem="下列哪一個分數和 1/2 不相等？")[0], [])
+        self.assertEqual(self.codes("3/6=0.5，選(D)。", "D", options=["2/4", "1/3", "4/9", "3/6"], stem="下列哪一個分數和 1/2 不相等？")[0], ["equivalent_options"])
+        self.assertEqual(self.codes("略算可得。選(C)", options=["5×10^3", "5000", "50", "500"], stem="多少？")[0], ["equivalent_options"])
+        self.assertEqual(self.codes("頂點在 x=2。選(A)", "A", options=["x＝2", "x＝-2", "x＝5", "y＝5"], stem="對稱軸是？")[0], [])
+
+    def test_frequency_adverbs_are_words_not_tone(self):
+        for o in (["always", "never", "only", "sometimes"], ["must", "never", "always", "might"]):
+            self.assertNotIn("absolute_distractors", self.codes("依句意，選(D)。", "D", options=o, stem="He ___ walks.")[0])
+
+
+class Solutions(unittest.TestCase):
+    def test_only_repeats_the_key(self):
+        for s in ("(A)", "選(A)。", "答案為（A）。", WORDS[0], f"（A）{WORDS[0]}。", "故選 A。", "正確答案是 (A)"):
+            self.assertEqual(found(book(choice(1, WORDS, solution=s))), [("solution_only_restates_key", "1")], s)
+        self.assertEqual(found(book(choice(1, WORDS, solution="圖中橫軸由左至右遞減。\n故選(A)。"))), [])
+        self.assertEqual(found(book(choice(1, WORDS, solution=""))), [])
+
+    def test_claim_conflicts_with_key(self):
+        for s in ("代入可驗，故選（B）。", "因此選(B)。", "依序判斷。答案：D。", "比較兩圖，所以正解為 (C)"):
+            self.assertEqual(found(book(choice(1, WORDS, solution=s))), [("solution_key_conflict", "1")], s)
+        m = book(choice(1, WORDS, ["A", "C"], "逐項代入，故選（C）(A)。"), kind="multi")
+        self.assertEqual(found(m), [])
+        m["sections"][0]["questions"][0]["solution"] = "逐項代入，故選(A)(B)。"
+        self.assertEqual(found(m), [("solution_key_conflict", "1")])
+        five = choice(1, [*WORDS, "戊地的濕度"], ["A", "C"], "逐項代入，選(1)、(3)。")   # 學測數學的詳解用 (1)～(5)
+        self.assertEqual(found(book(five, kind="multi")), [])
+
+    def test_talking_about_a_distractor_is_not_a_claim(self):
+        for s in ("少乘了一次高，不可選(B)。", "若選(C)，表示忘了換單位。", "答案為(B)的人多半看錯橫軸。", "（B）錯，第三列的數字更大。",
+                  "同學說「選(B)」。", "依表格故選(A)，不選(B)。", "血型分成 A、B", "他的答案是維生素 B。"):
+            self.assertEqual(found(book(choice(1, WORDS, solution=s))), [], s)
+
+    def test_whole_reasoning_copied_with_a_new_letter(self):
+        a = choice(1, WORDS, "A", "不應外洩的解釋，故選(A)。")
+        b = choice(2, WORDS[::-1], "D", "不應外洩的解釋，故選(D)。")
+        c = choice(3, ["一", "二", "三", "四"], "B", "不應外洩的解釋，末句條件已改變，故選(B)。")
+        self.assertEqual(found(book(a, b, c)), [("copied_reasoning", "1、2")])
+        g = [dict(a, group="G1"), dict(b, group="G1")]
+        self.assertEqual(found(book(*g, groups=[{"id": "G1", "stimulus_text": "同一篇"}])), [])
+
+    def test_solution_and_notes_left_behind_after_reordering(self):
+        self.assertEqual(found(book(choice(1, WORDS, solution="選項（E）的單位才對，其餘不合，所以要比較雨量。"))), [("cites_missing_option", "1")])
+        self.assertEqual(found(book(choice(1, WORDS, solution="選項（D）的單位不合，所以要比較雨量。"))), [])
+        q = choice(1, WORDS, "B", distractor_notes=["(A) 看錯橫軸", "(B) 沒換單位", "(D) 只看最後一段"])
+        self.assertEqual(found(book(q)), [("distractor_note_on_key", "1")])
+        self.assertEqual(found(book(dict(q, answer="C"))), [])
+        self.assertEqual(found(book(dict(q, distractor_notes=["(A) 錯", "(B) 正解，因為雨量最多", "(C) 錯"]))), [])
+        self.assertEqual(found(book(dict(q, distractor_notes=[f"({x}) 說明" for x in "ABCD"]))), [])       # 四個都寫說明的寫法
+        q = choice(1, WORDS, "B", distractors={"B": {"misconception": "沒換單位"}, "C": {"misconception": "看錯"}})
+        self.assertEqual(found(book(q)), [("distractor_note_on_key", "1")])
+
+    def test_digit_keys(self):
+        p = book(choice(1, [*WORDS, "戊地"], ["1", "3"], "逐項代入，選(1)(3)。"), kind="multi")
+        self.assertEqual(found(p), [])
+        self.assertEqual(D.diagnose(p)["skipped"], [])
+        self.assertEqual(found(book(choice(1, WORDS, "2", "依圖判斷，故選(3)。"))), [("solution_key_conflict", "1")])
+
+    def test_numeric_final_value_against_options(self):
+        nums = ["10", "12", "15", "20"]
+        self.assertEqual(found(book(choice(1, nums, "C", "兩段相加，3 × 4 = 12，故選(C)。"))), [("final_answer_conflict", "1")])
+        for s, stem in (("3 × 5 = 15，故選(C)。", "多少？"), ("先算 3 × 4 = 12", "下列何者不可能是總數？"), ("約為 3.1 × 4 = 12", "多少？"),
+                        ("x = 15。驗算：15 − 3 = 12", "多少？"), ("邊長 15，所以周長差是 27 − 15 = 12", "邊長多少？"), ("算出來是 = 99", "多少？")):
+            self.assertEqual(found(book(choice(1, nums, "C", s, stem=stem))), [], s)
+
+    def test_fill_and_parts(self):
+        def fill(ans, sol, **kw):
+            return book({"num": 1, "stem": kw.pop("stem", "求值。"), "answer": ans, "solution": sol, **kw}, kind="fill")
+        self.assertEqual(found(fill(["12"], "3 × 5 = 15")), [("final_answer_conflict", "1")])
+        self.assertEqual(found(fill(["12 公分"], "答：15 公分")), [("final_answer_conflict", "1")])
+        for ans, sol in ((["-5/2"], "原式 = −\\frac{1}{2} − 2 = −\\frac{5}{2}。"), (["0.5"], "= 1/2"), (["12"], "3 × 4 = 12 個（1、2、3）"),
+                         (["100 公分"], "全長 = 1 公尺"), (["12"], "x = 12。代回：12 + 3 = 15"), (["12", "15"], "3 × 5 = 15"),
+                         (["3.14"], "圓周率約 = 3.1416"), (["二次函數"], "3 × 5 = 15"), (["4"], "每包 4 元，全部 4 × 3 = 12")):
+            self.assertEqual(found(fill(ans, sol)), [], (ans, sol))
+        essay = book({"num": 30, "stem": "情境", "parts": [
+            {"label": "(1)", "text": "列式", "answer": "3x = 12", "solution": "三倍等於 12"},
+            {"label": "(2)", "text": "求 x", "answer": "x = 4", "solution": "3x = 12，x = 5"},
+            {"label": "(3)", "text": "說明", "answer": "因為邊長相等", "solution": "因為邊長相等。"}]}, kind="essay")
+        self.assertEqual(found(essay), [("final_answer_conflict", "30-2"), ("solution_only_restates_key", "30-3")])
+
+    def test_true_false(self):
+        q = {"num": 1, "stem": "地球是平的。", "answer": "X", "solution": "從船影可知是球體，所以這句話是錯的。"}
+        self.assertEqual(found(book(q, kind="truefalse")), [])
+        self.assertEqual(found(book(dict(q, answer="O"), kind="truefalse")), [("final_answer_conflict", "1")])
+
+
+class Points(unittest.TestCase):
+    def essay(self, **kw):
+        return {"num": 1, "stem": "情境", "points": 15, "rubric": ["(1) 5 分：正確", "(2) 10 分：完整"], "solution": "",
+                "parts": [{"label": "(1)", "text": "列式（5 分）", "answer": "a", "solution": "", "points": 5},
+                          {"label": "(2)", "text": "求解（10 分）", "answer": "b", "solution": "", "points": 10}], **kw}
+
+    def test_consistent_paper_is_quiet(self):
+        self.assertEqual(found(book(self.essay(), kind="essay")), [])
+
+    def test_each_mismatch(self):
+        self.assertEqual(found(book(self.essay(points=20), kind="essay")), [("points_mismatch", "1")])
+        q = self.essay(rubric=["(1) 6 分：正確", "(2) 10 分：完整"])
+        self.assertEqual(found(book(q, kind="essay")), [("points_mismatch", "1-1")])
+        q = self.essay()
+        q["parts"][1]["text"] = "求解（8 分）"
+        self.assertEqual(found(book(q, kind="essay")), [("points_mismatch", "1-2")])
+        q = {"num": 1, "stem": "說明", "points": 4, "answer": "a", "solution": "本題滿分為 5 分。", "rubric": ["4 分：完整", "2 分：部分"]}
+        self.assertEqual(found(book(q, kind="essay")), [("points_mismatch", "1")])
+        q.update(solution="每個錯誤扣 0.5 分，兩點得 4 分，僅一點得 2 分。", rubric=["6 分：完整", "0 分：空白"])
+        self.assertEqual(found(book(q, kind="essay")), [("points_mismatch", "1")])
+
+    def test_grade_band_rubric_is_not_points(self):
+        q = {"num": 1, "stem": "說明", "points": 7.5, "answer": "a", "rubric": ["3 分：完整", "2 分：部分", "1 分", "0 分"], "solution": ""}
+        self.assertEqual(found(book(q, kind="essay", meta={"subject": "數學", "exam": "會考模擬"})), [])
+
+
+class Labels(unittest.TestCase):
+    def test_restarted_numbering_gets_a_type_prefix(self):
+        p = {"meta": {}, "sections": [{"type": "choice", "questions": [choice(1, WORDS), choice(2, WORDS)]},
+                                      {"type": "essay", "questions": [{"num": 1, "stem": "a"}]}]}
+        self.assertEqual([w for _, _, w in D.labels(p)], ["選擇1", "2", "非選1"])
+
+    def test_messages_do_not_contain_the_paper(self):
+        p = book(choice(1, ["私有文字甲", "私有文字乙", "私有文字丙", "私有文字丁"], "A", "祕密推理，故選(B)。"),
+                 choice(2, ["0.123", "123/1000", "7", "9"], "A", "7"))
+        out = json.dumps(D.diagnose(p), ensure_ascii=False)
+        for x in ("私有文字", "祕密推理", "0.123", "(B)"):
+            self.assertNotIn(x, out)
+
+
+class WhereText(unittest.TestCase):
+    def test_reads_like_the_other_checks(self):
+        self.assertEqual(D.where_text("12"), "第 12 題")
+        self.assertEqual(D.where_text("選擇1"), "選擇第 1 題")
+        self.assertEqual(D.where_text("30-2"), "第 30 題（2）")
+        self.assertEqual(D.where_text({"where": "1、4", "items": ["1", "4"]}), "第 1、4 題")
+        self.assertEqual(D.where_text({"where": "選擇1、3", "items": ["選擇1", "3"]}), "選擇第 1 題、第 3 題")
+
+
+class Timing(unittest.TestCase):
+    def paper(self, minutes, meta=None, groups=None, **q):
+        return book(*[choice(i, WORDS, expected_minutes=m, **q) for i, m in enumerate(minutes, 1)],
+                    meta={"time_minutes": 40, **(meta or {})}, groups=groups)
+
+    def test_shared_reading_counted_once(self):
+        t = D.timing(self.paper([10, 10, 10], {"shared_reading_minutes": 5}, [{"id": "G1", "stimulus_text": "文"}], group="G1"))
+        self.assertEqual((t["total_minutes"], t["reserve_minutes"], t["shared_minutes"], t["missing"]), (35, 5, 5, []))
+        t = D.timing(self.paper([10, 10, 10], None, [{"id": "G1", "reading_minutes": 4}], group="G1"))
+        self.assertEqual(t["total_minutes"], 34)
+        t = D.timing(self.paper([10, 10, 10], {"shared_reading_minutes": 5}, [{"id": "G1", "reading_minutes": 4}], group="G1"))
+        self.assertEqual(t["total_minutes"], 35)
+
+    def test_missing_is_not_zero(self):
+        t = D.timing(self.paper([10, None, 10]))
+        self.assertEqual((t["total_minutes"], t["reserve_minutes"], t["known_minutes"], t["missing"]), (None, None, 20, ["2"]))
+        self.assertEqual(D.timing_notes(t)[0][0], "time_incomplete")
+        t = D.timing(self.paper([10, 10], None, [{"id": "G1", "stimulus_text": "文"}], group="G1"))
+        self.assertEqual((t["total_minutes"], t["shared_missing"]), (None, ["G1"]))
+        for bad in (0, -1, True, float("nan"), "3"):
+            self.assertEqual(D.timing(self.paper([bad]))["missing"], ["1"], bad)
+
+    def test_notes(self):
+        def note(*a, **k):
+            return [c for c, _ in D.timing_notes(D.timing(self.paper(*a, **k)))]
+        self.assertEqual(note([20, 25]), ["over_budget"])
+        self.assertEqual(note([20, 19]), ["little_reserve"])
+        self.assertEqual(note([20, 10]), [])
+        self.assertEqual(note([None, None]), [])     # 完全沒估時的舊卷不吵
+        self.assertEqual(note([20], {"time_minutes": None}), ["time_incomplete"])
+
+    def test_sources_of_minutes(self):
+        self.assertEqual(D.item_minutes({"difficulty_design": {"expected_minutes": 3}, "minutes": 9}), 3)
+        self.assertEqual(D.item_minutes({"minutes": 9}), 9)
+        self.assertEqual(D.item_minutes({"parts": [{"minutes": 2}, {"expected_minutes": 3}]}), 5)
+        self.assertIsNone(D.item_minutes({"parts": [{"minutes": 2}, {}]}))
+        self.assertEqual(D.timing(None)["total_minutes"], None)
+
+
+class Cli(unittest.TestCase):
+    def run_cli(self, *a):
+        return subprocess.run([sys.executable, str(SCRIPTS / "item_diagnostics.py"), *a], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+    def test_text_json_and_bad_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "paper.json"
+            p.write_text(json.dumps(book(choice(1, WORDS, solution="故選(B)。")), ensure_ascii=False), encoding="utf-8")
+            before = p.read_bytes()
+            r = self.run_cli(str(p))
+            self.assertEqual(r.returncode, 0)
+            self.assertIn("solution_key_conflict", r.stdout)
+            self.assertEqual(json.loads(self.run_cli(str(p), "--json").stdout)["findings"][0]["where"], "1")
+            self.assertEqual(p.read_bytes(), before)
+            p.write_text("{壞的", encoding="utf-8")
+            self.assertEqual(self.run_cli(str(p)).returncode, 2)
+            p.write_text("[]", encoding="utf-8")
+            self.assertEqual(self.run_cli(str(p)).returncode, 2)
+
+
+class AdditiveRubrics(unittest.TestCase):
+    def codes(self, rubric, points=6, parts=(3, 3)):
+        q = {"num": 1, "stem": "求面積。", "points": points, "rubric": rubric,
+             "parts": [{"label": f"({i})", "text": "多少？", "answer": "5", "solution": "√25=5，邊長是五", "points": p} for i, p in enumerate(parts, 1)]}
+        return [f["code"] for f in D.diagnose({"meta": {}, "sections": [{"type": "essay", "questions": [q]}]})["findings"]]
+
+    def test_steps_that_add_up_are_fine(self):
+        self.assertNotIn("points_mismatch", self.codes(["2 分：列式", "1 分：答案"]))                    # 每小題 3 分＝2＋1
+        self.assertNotIn("points_mismatch", self.codes(["4 分：列式", "2 分：答案"], parts=()))
+        self.assertNotIn("points_mismatch", self.codes(["6 分：完整", "3 分：列式", "0 分：空白"]))        # 級分式看最高
+        self.assertIn("points_mismatch", self.codes(["5 分：完整", "2 分：列式"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_ITEM_DIAGNOSTICS_PY_957082DB01
+
 # mock-exam-builder/scripts/tests/test_layout.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_layout.py")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_layout.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_LAYOUT_PY_0E87742A30'
@@ -29387,9 +38657,11 @@ import io
 import json
 import os
 import re
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from unittest import mock
 
@@ -29670,6 +38942,296 @@ class TestPdf(LayoutTestCase):
             res = self.render(cap_math_paper(), pdf=True, template="local")
             tpl = Path(res["files"]["questions"]["pdf_template"])
             self.assertEqual(layout.pdf_page_count(tpl), len(self.manifest(res)["pages"]))
+
+
+def tiny_png(w=60, h=40):
+    chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))  # noqa: E731
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress((b"\x00" + b"\x80" * w) * h)) + chunk(b"IEND", b""))
+
+
+def school(sections, groups=None, **meta):
+    return {"meta": {"subject": "社會", "exam": "段考", "stage": "國中", "title": "卷", "form": "school-國中", **meta},
+            "groups": groups or [], "sections": sections}
+
+
+class TestQuestionKinds(LayoutTestCase):
+    def html(self, res, mode="questions"):
+        return Path(res["files"][mode]["html"]).read_text(encoding="utf-8")
+
+    def text(self, res, mode="questions"):
+        return re.sub(r"<[^>]+>", "", self.html(res, mode).split("</style>")[1])
+
+    MIXED = [{"title": "是非題", "type": "truefalse", "points_each": 2, "questions": [{"num": 1, "stem": "地球是圓的。", "answer": "O"}, {"num": 2, "stem": "月亮會發光。", "answer": "X"}]},
+             {"title": "配合題", "type": "match", "points_each": 4, "questions": [{"num": 1, "stem": "把城市和國家配對。", "left": ["東京", "巴黎"], "options": ["日本", "法國", "埃及"], "answer": ["A", "B"]}]},
+             {"title": "填充題", "type": "fill", "points_each": 4, "questions": [{"num": 1, "stem": "___ 和 ___", "answer": ["山", "海"]}]}]
+
+    def test_true_false_and_matching(self):
+        for form, exam in (("school-國中", "段考"), ("", "練習")):
+            res = self.render(school(self.MIXED, form=form, exam=exam), out=f"tf{form}", answers=True)
+            self.assertEqual(res["errors"], [])
+            q, t = self.html(res), self.text(res)
+            self.assertEqual(q.count("（　　）"), 4, form)                                            # 是非兩題＋左欄兩項，都有地方寫
+            self.assertNotIn("ar-lines", q.split("</style>")[1])                                        # 不是非選題，不留作答區
+            for x in ("(1)&nbsp;東京", "(2)&nbsp;巴黎", "(A)&nbsp;日本", "(C)&nbsp;埃及"):
+                self.assertIn(x, t)
+            a = self.text(res, "answers")
+            for x in ("題號12", "答案○×", "答案AB", "答案山、海", "答案：(1) A　(2) B"):
+                self.assertIn(x, a)
+            self.assertEqual(self.html(res, "answers").count('class="ks"'), 3)                         # 三個大題都從第 1 題開始：分開列
+            self.assertIn("東京", self.text(res, "review"))
+
+    def test_answers_use_the_labels_printed_on_the_booklet(self):
+        five = ["1", "2", "3", "4", "5"]
+        p = {"meta": {"form": "gsat-數學A", "subject": "數學", "exam": "學測", "stage": "高中", "title": "卷"},
+             "sections": [{"title": "單選", "type": "choice", "questions": [choice(1, "x", five, "C", distractor_notes=["(A) 忘了變號", "(E) 多算一次", "（B）和 (A) 相反"])]},
+                          {"title": "多選", "type": "multi", "questions": [choice(2, "x", five, ["A", "D"]), choice(3, "x", five, "BE")]},
+                          {"title": "選填", "type": "fill", "questions": [{"num": 4, "stem": "{{answer}}", "answer": ["1", "2"], "fill_format": {"num": 2}}]}]}
+        res = self.render(p, answers=True)
+        a, r = self.text(res, "answers"), self.text(res, "review")
+        self.assertIn("答案(3)(1)(4)(2)(5)12", a)
+        for x in ("答案：(3)", "答案：(1)(4)"):
+            self.assertIn(x, a)
+            self.assertIn(x, r)
+        self.assertIn("誘答說明：(1) 忘了變號(5) 多算一次(2)和 (A) 相反", r)                                  # 只改開頭的代號，句子裡的不動
+        p["meta"].update(form="gsat-自然", subject="自然")
+        self.assertIn("答案CADBE", self.text(self.render(p, out="自然", answers=True), "answers"))                # 其他科題本印 (A)～(E)，答案照舊
+
+    def test_answer_table_stays_one_run_when_numbers_do_not_restart(self):
+        p = school([{"title": "選擇", "type": "choice", "questions": [choice(1, "x", "甲乙丙丁", "A")]}, {"title": "選擇二", "type": "choice", "questions": [choice(2, "x", "甲乙丙丁", "C")]}])
+        self.assertNotIn('class="ks"', self.html(self.render(p, answers=True), "answers"))
+
+    def test_title_points(self):
+        q = [choice(1, "x", "甲乙丙丁", "A")]
+        for title, auto in (("第一部分：選擇題", True), ("分數的加減", True), ("計算（限時 30 分鐘）", True), ("選擇題（每題 5 分）", False), ("選擇題（每題五分）", False), ("選擇題（占76分）", False)):
+            t = self.text(self.render(school([{"title": title, "type": "choice", "points_each": 5, "questions": q}])))
+            self.assertEqual("（每題 5 分，共 5 分）" in t, auto, title)
+
+    def test_writing_samples_are_separate_blocks(self):
+        long = "春天的清晨，薄霧還沒有散去，小鎮的街道上只有幾個早起的人。" * 22
+        p = school([{"title": "寫作", "type": "writing", "questions": [{"num": 1, "prompt": "寫一篇文章", "rubric_levels": {str(k): "結構完整。" * 12 for k in range(6, 0, -1)},
+                                                                        "samples": {"6": long, "4": long[:400], "2": long[:200]}}]},
+                    {"title": "非選", "type": "essay", "questions": [{"num": 2, "stem": "說明", "answer": "略", "solution": "\n".join([long[:300]] * 9)}]}], subject="寫作")
+        res = self.render(p, answers=True)
+        self.assertEqual(res["errors"], [])                                                               # 原本整題一塊，比一頁高，會被截斷
+        pages = self.manifest(res, "answers")["pages"]
+        self.assertGreater(len(pages), 1)
+        self.assertEqual(self.html(res, "answers").count('class="sample"'), 3)
+        self.assertEqual(sum(it["num"] == 1 for pg in pages for it in pg["items"]), 4)                    # 規準一塊、樣卷三塊
+
+    def test_a_question_between_group_members_is_not_lost(self):
+        p = school([{"title": "選擇", "type": "choice", "questions": [choice(1, "題組甲", "甲乙丙丁", "A", group="G1"), choice(2, "中間那題", "甲乙丙丁", "A"), choice(3, "題組乙", "甲乙丙丁", "A", group="G1")]}],
+                   [{"id": "G1", "nums": [1, 3], "stimulus_text": "材料。"}])
+        t = self.text(self.render(p))
+        self.assertEqual([t.count(x) for x in ("題組甲", "中間那題", "題組乙")], [1, 1, 1])
+
+    def test_missing_group_is_an_error(self):
+        res = self.render(school([{"title": "選擇", "type": "choice", "questions": [choice(7, "根據上文？", "甲乙丙丁", "A", group="G9")]}]), answers=True)
+        self.assertEqual([e for e in res["errors"] if "第 7 題指到題組 G9" in e], res["errors"])
+        self.assertEqual(len(res["errors"]), 1)                                                             # 題本與審查版各排一次，只講一次
+
+    def test_one_broken_question_does_not_stop_the_paper(self):
+        p = school([{"title": "問答", "type": "essay", "questions": [{"num": 1, "stem": "壞", "parts": [3]}, {"num": 2, "stem": "這題是好的", "parts": ["只寫一段文字的小題"]}]}])
+        res = self.render(p, answers=True)
+        self.assertEqual(len([e for e in res["errors"] if e.startswith("第 1 題排不出來")]), 1)
+        self.assertIn("這題是好的", self.text(res))
+        self.assertIn("只寫一段文字的小題", self.text(res))
+
+    def test_page_header_keeps_off_the_paper_edge(self):
+        prof = layout.make_profile(primary_paper(), "school")
+        prims = layout.page_prims(prof, {"title": "卷"}, "body", 2, 3, False, "questions", {}, 3, None)
+        top = min(p[1][1] for p in prims if p[0] == "text")
+        self.assertGreaterEqual(top, 22)
+        self.assertLess(max(p[1][3] for p in prims if p[0] == "text" and p[1][1] == top), prof["body"][1])   # 也不碰到版心
+
+
+class TestPictures(LayoutTestCase):
+    def one(self, figure=None, **q):
+        item = choice(5, "如圖，何者正確？", "甲乙丙丁", "A", **q)
+        if figure is not None:
+            item["figure"] = figure
+        return school([{"title": "選擇", "type": "choice", "questions": [item]}])
+
+    def test_broken_pictures_are_errors_with_the_question_number(self):
+        png = tiny_png()
+        jpg = b"\xff\xd8\xff\xc0\x00\x11\x08\x00\x28\x00\x3c\x03" + b"\x00" * 9 + b"\xff\xda\x00\x08" + b"\x11" * 40
+        for name, data, word in (("half.png", png[:60], "不完整"), ("zero.png", b"", "空的"), ("fake.png", b"<html>no</html>", "不是圖片"), ("half.jpg", jpg, "不完整"),
+                                 ("bad.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><g></svg>', "SVG 讀不進來"), ("empty.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>', "沒有任何圖形")):
+            (self.dir / "fig" / name).write_bytes(data)
+            res = self.render(self.one({"path": f"fig/{name}"}), out=name, answers=True)
+            self.assertEqual(len([e for e in res["errors"] if "第 5 題" in e and word in e]), 1, (name, res["errors"]))
+        (self.dir / "fig" / "ok.png").write_bytes(png)
+        (self.dir / "fig" / "ok.jpg").write_bytes(jpg + b"\xff\xd9")
+        (self.dir / "fig" / "其實是png.jpg").write_bytes(png)                                                # 副檔名寫錯，圖是好的
+        for name in ("ok.png", "其實是png.jpg"):
+            res = self.render(self.one({"path": f"fig/{name}"}), out=name)
+            self.assertEqual(res["errors"], [], name)
+            self.assertIn("data:image/png;base64,", Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8"))
+        self.assertEqual(layout.image_problem((self.dir / "fig" / "ok.jpg").read_bytes()), (".jpg", None))
+
+    def test_width_and_missing_option_picture(self):
+        for w, ok in (("200", True), ("200pt", True), (200, True), ("很寬", False)):
+            res = self.render(self.one({"path": "fig/tri.svg", "width_pt": w}), out=f"w{w}")
+            self.assertEqual(not res["errors"], ok, w)
+            self.assertTrue(ok or "第 5 題的 figure.width_pt" in res["errors"][0])
+        p = self.one(options_are_images=True)
+        p["sections"][0]["questions"][0]["options"] = ["fig/tri.svg", "fig/none.png", "fig/tri.svg", {"path": "fig/也沒有.svg"}]
+        res = self.render(p)
+        self.assertEqual(len([e for e in res["errors"] if "第 5 題選項" in e]), 2, res["errors"])
+        body = Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8")
+        self.assertNotIn("none.png", body)
+        self.assertEqual(body.count("（缺圖）"), 2)
+
+    def test_picture_options_are_drawn_whatever_the_options_say(self):
+        """有 visual_options 就要看得到四張圖：options 寫甲乙丙丁、空字串、null 或沒寫，有沒有 options_are_images 都一樣。"""
+        specs = [{"kind": "table", "header": ["月份"], "rows": [[str(k)]]} for k in range(4)]
+        for name, extra in (("文字", {"options": list("甲乙丙丁")}), ("空字串", {"options": [""] * 4}), ("null", {"options": [None] * 4}), ("沒寫", {})):
+            for flag in (True, False):
+                q = {"num": 2, "stem": "哪一張正確？", "answer": "A", "visual_options": specs, **extra, **({"options_are_images": True} if flag else {})}
+                p = school([{"title": "選擇", "type": "choice", "questions": [q]}])
+                res = self.render(p, out=f"{name}{flag}", answers=True)
+                self.assertEqual(res["errors"], [], (name, flag))
+                for mode in ("questions", "review", "answers"):
+                    figs = [f for pg in self.manifest(res, mode)["pages"] for f in pg["figures"]]
+                    self.assertEqual([(f["num"], f["sec"], f["part"]) for f in figs], [(2, 0, "選項")] * 4, (name, flag, mode))
+                    self.assertEqual(Path(res["files"][mode]["html"]).read_text(encoding="utf-8").count("<img"), 4)
+        q = {"num": 2, "stem": "哪一張正確？", "answer": "A", "visual_options": specs, "options": ["fig/tri.svg"] * 4, "options_are_images": True}
+        res = self.render(school([{"title": "選擇", "type": "choice", "questions": [q]}]), out="已有圖檔")
+        self.assertEqual({f["file"] for pg in self.manifest(res)["pages"] for f in pg["figures"]}, {"fig/tri.svg"})   # 選項本身已經是圖檔：照用，不重畫
+        self.assertFalse((self.dir / "已有圖檔" / "figures").exists())
+
+    def test_primary_picture_options_are_readable_and_fit_the_page(self):
+        def chart(k, **kw):
+            return {"kind": "chart", "type": "bar", "categories": ["一", "二", "三"], "series": [{"name": "人數", "values": [12 + k, 18, 9]}], "unit": "人", **kw}
+        for name, specs, limit in (("沒寫大小", [chart(k) for k in range(4)], 10.5), ("自己寫大小", [chart(k, width=640, height=420) for k in range(4)], 0)):
+            q = {"num": 1, "stem": "哪一張正確？", "answer": "A", "options": list("甲乙丙丁"), "visual_options": specs}
+            res = self.render(school([{"title": "選擇", "type": "choice", "questions": [q]}], stage="國小", form="school-國小"), out=name, answers=True)
+            self.assertEqual(res["errors"], [], name)                                                          # 放寬也不可以讓整題高過一頁
+            self.assertEqual(res["measures"]["pages"]["questions"], 1, name)
+            for f in self.manifest(res)["pages"][0]["figures"]:
+                svg = (self.dir / name / f["file"]).read_text(encoding="utf-8")
+                info = {"suffix": ".svg", "data": svg.encode(), "px": layout.image_px(svg.encode(), ".svg")}
+                self.assertGreaterEqual(layout.svg_text_pt(info) * (f["bbox"][2] - f["bbox"][0]) / (info["px"][0] * 0.75), limit, name)
+
+    def test_removed_svg_parts_are_reported(self):
+        res = self.render(self.one({"path": "fig/tri.svg"}))
+        self.assertTrue(any("第 5 題的 SVG 拿掉了" in w and "script" in w for w in res["warnings"]), res["warnings"])
+        (self.dir / "fig" / "ink.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="http://x.example/i" i:v="1" width="9" height="9"><i:x/><rect width="9" height="9"/></svg>', encoding="utf-8")
+        self.assertEqual(self.render(self.one({"path": "fig/ink.svg"}), out="ink")["warnings"], [])         # 繪圖軟體自己的欄位不影響畫面
+
+    def test_caption_is_printed_once_and_credit_goes_to_the_answers(self):
+        fig = {"path": "fig/tri.svg", "caption": "圖（一）三角形", "credit": "攝影者某某", "license": "CC BY 4.0"}
+        p = self.one(fig, group="G1")
+        p["groups"] = [{"id": "G1", "nums": [5], "stimulus_text": "材料", "stimulus_img": {"path": "fig/tri.svg", "caption": "圖（二）材料圖"}}]
+        res = self.render(p, answers=True)
+        q, a, r = (Path(res["files"][m]["html"]).read_text(encoding="utf-8") for m in ("questions", "answers", "review"))
+        for x in ("圖（一）三角形", "圖（二）材料圖"):
+            self.assertEqual(q.count(f'<div class="cap">{x}</div>'), 1)
+        self.assertNotIn("攝影者某某", q)                                                                     # 題本不印照片出處
+        self.assertIn("第 5 題：攝影者某某，CC BY 4.0", a)
+        self.assertIn("攝影者某某", r)
+        (self.dir / "fig" / "內含.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="90" height="40"><text x="5" y="20">表一 <tspan>成分</tspan></text></svg>', encoding="utf-8")
+        res = self.render(self.one({"path": "fig/內含.svg", "caption": "表一　成分"}), out="cap")
+        self.assertNotIn('class="cap"', Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8"))  # 圖裡已經有，不印兩次
+
+    def test_primary_school_figures_stay_readable(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="540" height="300" viewBox="0 0 540 300"><rect width="500" height="280"/><text x="9" y="30" font-size="15">東里西里</text></svg>'
+        (self.dir / "fig" / "chart.svg").write_text(svg, encoding="utf-8")
+        width = {}
+        for stage in ("國小", "國中"):
+            p = self.one({"path": "fig/chart.svg"})
+            p["meta"].update(stage=stage, form=f"school-{stage}")
+            b = self.manifest(self.render(p, out=stage))["pages"][0]["figures"][0]["bbox"]
+            width[stage] = b[2] - b[0]
+        self.assertGreaterEqual(15 * 0.75 * width["國小"] / 405, 10.5)
+        self.assertLess(15 * 0.75 * width["國中"] / 405, 10.5)                                               # 其他學習階段照原來的大小
+
+
+class TestBrowserRoutes(LayoutTestCase):
+    FORMULAS = ("\\sqrt{\\frac{1}{2}}", "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}^{-1}", "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}", "\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}",
+                "\\begin{cases}x>0\\\\y>0\\\\x+y<6\\\\x<4\\end{cases}")
+
+    def math_paper(self):
+        return school([{"title": "填充", "type": "fill", "questions": [{"num": i, "stem": s, "answer": "1"} for i, s in enumerate(self.FORMULAS, 1)]}], subject="數學")
+
+    def test_shapes_on_the_page(self):
+        """看畫出來的樣子：根號的橫線在分子上面、三種矩陣括號不一樣、四列的大括號包得到第一列與最後一列、次方在右上角。"""
+        if not layout.engines()["playwright"]:
+            self.skipTest("沒有 Playwright")
+        html = Path(self.render(self.math_paper())["files"]["questions"]["html"]).read_text(encoding="utf-8")
+        with layout.Chrome() as c:
+            c.load(html)
+            g = c.eval("""() => { const r = (s, k) => { const b = document.querySelectorAll(s)[k || 0].getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+              const cs = (s, e) => { const x = getComputedStyle(document.querySelector(s), e); return [x.borderLeftWidth, x.borderTopWidth, x.borderTopLeftRadius, x.borderCollapse]; };
+              const rows = [...document.querySelectorAll('.mat.cases .mr')].map(e => e.getBoundingClientRect());
+              return {rc: r('.rad.tall>.rc'), fn: r('.rad.tall .fn'), rs: r('.rad.tall>.rs'), brack: cs('.mat.brack', '::before'), paren: cs('.mat.paren'), bars: cs('.mat.bars'),
+                      lb: r('.lb'), first: rows[0].top + rows[0].height / 2, last: rows[3].top + rows[3].height / 2, sup: r('.mexp>sup'), m: r('.mat.brack')}; }""")
+        self.assertLessEqual(g["rc"][1], g["fn"][1])
+        self.assertAlmostEqual(g["rs"][1], g["rc"][1], delta=1)                                                 # √ 和橫線一樣高
+        self.assertAlmostEqual(g["rs"][3], g["rc"][3], delta=1)
+        self.assertGreater(float(g["brack"][1][:-2]), 0)                                                         # 方括號有上下兩個角
+        self.assertNotEqual(g["paren"][2], "0px")
+        self.assertEqual(g["paren"][3], "separate")                                                              # collapse 時圓角不會畫，圓括號會變直線
+        self.assertEqual((g["bars"][1], g["bars"][2]), ("0px", "0px"))
+        self.assertLess(g["lb"][1], g["first"] + 4)
+        self.assertGreater(g["lb"][3], g["last"] - 4)
+        self.assertLess((g["sup"][1] + g["sup"][3]) / 2, g["m"][1] + (g["m"][3] - g["m"][1]) * 0.3)
+
+    def test_picture_the_browser_cannot_show(self):
+        if not layout.engines()["playwright"]:
+            self.skipTest("沒有 Playwright")
+        png = bytearray(tiny_png())
+        png[24] = 77                                                                                           # 檔頭、檔尾都在，但色彩深度是亂的：只有真的顯示才知道
+        (self.dir / "fig" / "x.png").write_bytes(png)
+        res = self.render(school([{"title": "選擇", "type": "choice", "questions": [choice(3, "看圖", "甲乙丙丁", "A", figure={"path": "fig/x.png"})]}]))
+        self.assertTrue(any("有圖顯示不出來（第 3 題）" in e for e in res["errors"]), res["errors"])
+
+    def fake(self, body):
+        exe = self.dir / "chrome"
+        exe.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+        exe.chmod(0o755)
+        return mock.patch.object(layout, "engines", return_value={"playwright": False, "chrome": str(exe), "pymupdf": False})
+
+    @unittest.skipIf(os.name == "nt", "用 shell 假裝 Chrome")
+    def test_failed_print_never_hands_over_the_old_pdf(self):
+        (self.dir / "out").mkdir()
+        old = self.dir / "out" / "卷_題本.pdf"
+        for body in ("exit 1", 'for a in "$@"; do case "$a" in --print-to-pdf=*) printf "%%PDF-1.4 half" > "${a#--print-to-pdf=}";; esac; done'):
+            old.write_bytes(b"%PDF-1.4 last time" + b" " * 900 + b"%%EOF")
+            with self.fake(body):
+                res = self.render(self.math_paper(), pdf=True)
+            self.assertEqual(res["engine"], "chrome-cli")
+            self.assertNotIn("pdf", res["files"]["questions"])
+            self.assertFalse(old.exists())
+            self.assertTrue(any("PDF 沒有印出來" in e for e in res["errors"]), res["errors"])
+            self.assertEqual(res["measure"], "estimate")                                                         # 量不到就退回估計，並說出來
+            self.assertTrue(any("量不到高度" in w for w in res["warnings"]))
+
+    def test_command_line_chrome_measures_for_real(self):
+        exe = layout.find_chrome()
+        if not exe or not layout.engines()["playwright"]:
+            self.skipTest("這台沒有 Chrome 或 Playwright")
+        want = self.manifest(self.render(self.math_paper()))
+        with mock.patch.object(layout, "engines", return_value={"playwright": False, "chrome": exe, "pymupdf": True}):
+            res = self.render(self.math_paper(), out="cli", pdf=True)
+        self.assertEqual((res["engine"], res["measure"], res["errors"], res["warnings"]), ("chrome-cli", "dom", [], []))
+        got = self.manifest(res)
+        self.assertEqual(got["measure"], "dom")
+        for a, b in zip([i["bbox"] for p in want["pages"] for i in p["items"]], [i["bbox"] for p in got["pages"] for i in p["items"]]):
+            for x, y in zip(a, b):
+                self.assertAlmostEqual(x, y, delta=3)
+        self.assertTrue(Path(res["files"]["questions"]["pdf"]).read_bytes().startswith(b"%PDF"))
+        self.assertNotIn("<script", Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8"))       # 量測腳本只在暫存檔裡
+
+    def test_estimate_counts_rows_and_nested_fractions(self):
+        paper = self.math_paper()
+        b = layout.Builder(paper, layout.make_profile(paper, "school"), "questions", "browser", layout.Images(Path("."), lambda m: None), Path("."))
+        one = b.est_text("x+y=1", 400)
+        self.assertGreater(b.est_text(self.FORMULAS[4], 400), one * 3.5)
+        self.assertGreater(b.est_text("{cases(x=1; y=2; z=3)}", 400), one * 2.5)
+        flat, nested = b.est_text("\\frac{1}{2}", 400), b.est_text("\\frac{1}{1+\\frac{1}{x}}", 400)
+        self.assertGreater(nested, flat + 10)
+        self.assertEqual(layout.frac_depths("{frac(1+frac(1,x),2)}+\\frac{1}{2}"), [2, 1])
 
 
 class TestUnits(unittest.TestCase):
@@ -29982,6 +39544,50 @@ class ElementarySchoolExam(Base):
         self.assertEqual(res["measures"]["stage"], "國小")
 
 
+    @NEED_PDF
+    def test_small_type_split_into_single_glyphs_is_still_found(self):
+        """楷體轉成 Type3 時，PDF 裡一個字一段：要接起來數。頁首頁尾、審查版不算。"""
+        glyphs = [(60 + 8 * i, 300, ch, 8) for i, ch in enumerate("這一段字只有八點大")]
+        pdf = make_pdf(self.dir / "碎.pdf", [{"fill": True, "size": 14, "texts": glyphs}, {"fill": True, "size": 14}])
+        for res in (lc.inspect_pdf(pdf, self.m, paper=self.paper), lc.contract(pdf, self.m, paper=self.paper)):
+            self.assertTrue(any("小於 12 pt" in e for e in res["errors"]), res)
+        head = [(60 + 9 * i, 34, ch, 9) for i, ch in enumerate("五年級第一次評量數學")]
+        pdf = make_pdf(self.dir / "頁首.pdf", [{"fill": True, "size": 14, "texts": head}, {"fill": True, "size": 14}])
+        for res in (lc.inspect_pdf(pdf, self.m, paper=self.paper), lc.contract(pdf, self.m, paper=self.paper)):
+            self.assertFalse(any("小於 12 pt" in e for e in res["errors"]), res)
+        review = dict(self.m, booklet="審查版")
+        res = lc.inspect_pdf(self.dir / "碎.pdf", review, paper=self.paper)
+        self.assertFalse(any("小於 12 pt" in e for e in res["errors"]), res)
+
+    @NEED_PDF
+    def test_small_type_inside_a_figure_uses_the_figure_limit(self):
+        def at(size):
+            pdf = make_pdf(self.dir / "圖.pdf", [{"fill": True, "size": 14, "texts": [(370, 250, "東里西里南里", size)]}, {"fill": True, "size": 14}])
+            return [e for e in lc.inspect_pdf(pdf, self.m, paper=self.paper)["errors"] if "字" in e and "pt" in e]
+        self.assertEqual(at(11), [])                                                                  # 圖上的字門檻是 10.5 pt，不是正文的 12 pt
+        self.assertTrue(any("圖裡有小於 10.5 pt" in e for e in at(8)))
+
+    def test_type3_boxes_are_rebuilt_from_the_baseline(self):
+        """楷體轉成 Type3 時「一」的字框會往上偏 40 pt 以上，第 2 頁起第一行有「一」就被說成離紙邊太近。"""
+        def page(font, y0, base, direction=(1, 0)):
+            pg = mock.Mock()
+            pg.get_text.return_value = {"blocks": [{"lines": [{"dir": direction, "spans": [
+                {"text": "一", "size": 14.0, "font": font, "bbox": (69.1, y0, 83.1, y0 + 14), "origin": (69.1, base)}]}]}]}
+            return lc._spans(pg)[0]["bbox"]
+        self.assertAlmostEqual(page("Type3 (80 0 R)", 17.9, 60.8)[1], 60.8 - 0.88 * 14)
+        self.assertLess(page("Type3 (80 0 R)", 17.9, 24)[1], lc.PRINTABLE_MARGIN - 1)                      # 基線真的貼著紙邊的照樣抓得到
+        self.assertEqual(page("PMingLiU", 48.0, 60.8)[1], 48.0)                                             # 一般字型照原本的字框
+        self.assertEqual(page("Type3 (80 0 R)", 17.9, 60.8, (0, 1))[1], 17.9)                               # 直排的不推算
+
+    def test_html_font_sizes_only_count_what_is_used(self):
+        css = "<style>body{font-size:14pt} .slot{font-size:8pt} .meta b,.sl{font-size:9pt}</style>"
+        fx = '<div class="fx " style="left:1pt;font-size:9pt;color:#555">卷名</div>'
+        self.assertEqual(lc._html_font_sizes(css + fx + '<p class="q">題</p>'), [14.0])
+        self.assertEqual(sorted(lc._html_font_sizes(css + '<p class="slot" style="font-size:16px">題</p>')), [8.0, 12.0, 14.0])
+        res = lc.contract(self.html(css + fx), self.m, paper=self.paper)
+        self.assertFalse(any("字級" in w for w in res["warnings"]), res)
+
+
 # ---------- 情境二：會考國文題組跨頁 ----------
 
 class CapChineseGroupSplit(Base):
@@ -30055,8 +39661,12 @@ class GsatWriting(Base):
         self.assertIn("題本通常不印作答格", text)
 
     def test_needs_grid_or_answer_pages(self):
+        # 正式卷寫在另外發的答題卷，題本依設計不印稿紙：不擋也不提醒；段考沒有地方寫就擋
         m = manifest([{"kind": "cover"}, {"items": [item(1, 80, 200)]}], form="gsat-寫作", stage="高中")
-        self.assertTrue(any("沒有作答格" in e for e in lc.contract(self.html(), m, paper=self.paper)["errors"]))
+        res = lc.contract(self.html(), m, paper=self.paper)
+        self.assertFalse(any("作答格" in e for e in res["errors"] + res["warnings"]), res)
+        ms = manifest([{"items": [item(1, 80, 200)]}], form="school-高中", stage="高中", layout="school")
+        self.assertTrue(any("沒有作答格" in e for e in lc.contract(self.html(), ms, paper=self.paper)["errors"]))
         m2 = manifest([{"kind": "cover"}, {"items": [item(1, 80, 200)]}, {"kind": "answer"}, {"kind": "answer"}],
                       form="gsat-寫作", stage="高中")
         res = lc.contract(self.html(), m2, paper=self.paper)
@@ -30108,6 +39718,70 @@ class SubjectRules(Base):
         pdf = make_pdf(self.dir / "n.pdf", [{"texts": [(60, 100, "如圖2所示，再看圖1。", 12)]}])
         res = lc.contract(pdf, m, paper=p)
         self.assertTrue(any("圖號沒有照印出順序" in w for w in res["warnings"]), res)
+
+
+    def test_picture_options_must_all_be_there(self):
+        def errors(q, figs, groups=None):
+            q = {"num": 1, "stem": "哪一張？", "answer": "A", **q}
+            p = paper("社會", "school-國中", exam="段考", sections=[{"type": "choice", "questions": [q]}, {"type": "essay", "questions": [{"num": 1, "stem": "x"}]}], groups=groups)
+            m = manifest([{"items": [item(1, 80, 300, sec=0), item(1, 320, 400, sec=1), item(1, 400, 600, part="作答區", sec=1)],
+                           "figures": [{"num": 1, "bbox": [60, 80, 200, 200], "file": "a.svg", **f} for f in figs]}], layout="school", form="school-國中")
+            return [e for e in lc.contract(self.html(), m, paper=p)["errors"] if "選項是圖" in e]
+        opt, own = {"sec": 0, "part": "選項"}, {"sec": 0, "part": None}
+        specs, text = {"visual_options": [{}] * 4}, {"options": list("甲乙丙丁"), "options_are_images": True}
+        self.assertIn("應該有 4 張，版面只排了 0 張", errors({**specs, **text}, [])[0])
+        self.assertIn("只排了 3 張", errors({**specs, "figure": {"path": "f.svg"}}, [own, opt, opt, opt])[0])     # 題目自己的圖不算
+        self.assertTrue(errors(specs, [{"sec": 1, "part": "選項"}] * 4))                                        # 別的大題同題號的圖不算
+        self.assertTrue(errors({"options": ["a.png", "b.png"], "options_are_images": True}, [opt]))
+        self.assertTrue(errors(text, []))                                                                        # 標了是圖，哪裡都沒有圖
+        for q, figs in (({**specs, **text}, [opt] * 4), (specs, [{}] * 4), ({**text, "figure": {"path": "四格合一.svg"}}, [own]), ({"options": list("甲乙丙丁")}, [])):
+            self.assertEqual(errors(q, figs), [], (q, figs))                                                      # 舊清單沒有 part、sec 也讀得懂
+
+    def test_missing_target_is_an_error(self):
+        p = paper("自然", "cap-自然", sections=[{"type": "choice", "questions": [choice(1)]}])
+        m = manifest([{"items": [item(1, 80, 200)]}], form="cap-自然")
+        for name in ("沒有這個檔.pdf", "沒有這個檔.html"):
+            self.assertTrue(any("找不到要檢查的檔案" in e for e in lc.contract(self.dir / name, m, paper=p)["errors"]), name)
+        for args in (("inspect", self.dir / "無.pdf"), ("html", self.dir / "無.html"), ("contract", self.dir / "無.pdf", "--manifest", self.dir / "無.json")):
+            code, out = run_cli(*args)
+            self.assertEqual(code, 1)
+            self.assertIn("ERROR", out)                                                             # 講清楚，不是一串程式錯誤
+
+    def test_lost_characters_in_the_source(self):
+        p = paper("自然", "cap-自然", sections=[{"type": "choice", "questions": [choice(1), choice(2, opts=("甲", "乙\ufffd", "丙", "丁"))]}],
+                  groups=[{"id": "G1", "nums": [1, 2], "stimulus_text": "台灣的\ufffd產業"}])
+        m = manifest([{"items": [item(1, 80, 200), item(2, 210, 300)]}], form="cap-自然")
+        errs = "\n".join(lc.contract(self.html(), m, paper=p)["errors"])
+        self.assertIn("第 2 題、題組 G1", errs)
+        p["sections"][0]["questions"][1]["options"][1] = "乙"
+        p["groups"][0]["stimulus_text"] = "台灣的產業"
+        p["sections"][0]["questions"][0]["note"] = "\ufffd"                                            # 沒有印出來的欄位不算
+        self.assertFalse(any("�" in e for e in lc.contract(self.html(), m, paper=p)["errors"]))
+
+    def test_matching_left_column_must_be_printed(self):
+        q = {"num": 1, "stem": "配對", "left": ["東京", "x^2 的值"], "options": ["日本", "法國"], "answer": ["A", "B"]}
+        p = paper("社會", "school-國中", exam="段考", sections=[{"type": "match", "questions": [q]}])
+        m = manifest([{"items": [item(1, 80, 200)]}], layout="school", form="school-國中")
+        self.assertTrue(any("左欄沒有印出來：東京" in e for e in lc.contract(self.html("<p>配對 (A) 日本</p>"), m, paper=p)["errors"]))
+        self.assertEqual(lc.contract(self.html("<p>配對 東 京 (A) 日本</p>"), m, paper=p)["errors"], [])
+
+    def test_answer_booklet_may_continue_on_the_next_page(self):
+        p = paper("寫作", "cap-寫作", sections=[{"type": "writing", "questions": [{"num": 1, "prompt": "寫一篇文章"}]}])
+        m = manifest([{"kind": "answer", "items": [item(1, 80, 700)]}, {"kind": "answer", "items": [item(1, 60, 300)]}], form="cap-寫作", booklet="答案卷")
+        res = lc.inspect_manifest(m, lc.build_context(m, p), p)
+        self.assertFalse(any("被拆到" in x for x in res["errors"] + res["warnings"]), res)
+        m["booklet"] = "題本"
+        self.assertTrue(any("被拆到" in x for x in lc.inspect_manifest(m, lc.build_context(m, p), p)["errors"]))
+
+    @NEED_PDF
+    def test_two_columns_use_the_same_width_as_the_layout(self):
+        opts = ("作者 主張 以 誠 待 人並重視實踐也", "作者 反對 以 誠 待 人並重視實踐也", "文中 主張 以 誠 待 人並重視實踐也", "全文 主張 以 誠 待 人並重視實踐也")
+        p = paper("國文", "gsat-國文", "高中", "學測模擬", sections=[{"type": "choice", "questions": [choice(1, opts)]}])
+        m = manifest([{"items": [item(1, 80, 120), item(1, 120, 180, part="選項")]}], form="gsat-國文", stage="高中")
+        pdf = make_pdf(self.dir / "two.pdf", [{"texts": [(60 + 240 * (i % 2), 140 + 20 * (i // 2), f"({L}) 詞語", 11) for i, L in enumerate("ABCD")]}])
+        self.assertEqual(lc.contract(pdf, m, paper=p)["errors"], [])                                 # 半形空白照實際寬度算，不是半個字
+        p["sections"][0]["questions"][0]["options"] = ["這個選項有十七個全形字所以不能兩兩並排喔"] * 4
+        self.assertTrue(any("逐項直排" in e for e in lc.contract(pdf, m, paper=p)["errors"]))
 
 
 # ---------- PDF 機械檢查 ----------
@@ -30309,10 +39983,200 @@ class TemplateVerify(Base):
         self.assertEqual(code, 1)
         self.assertIn("找不到本機版型資料夾", out)
 
+    def test_template_extracted_by_layout(self):
+        """layout.py template extract 寫出來的版型（body_box、components、number_boxes）要接得上。"""
+        import layout
+        src = self.draw(self.dir / "官方.pdf", [[(200, 300, "封面", 30)], [(60, 120, "甲題", 12)], [(60, 120, "乙題", 12)], [(60, 120, "丙題", 12)]])
+        with mock.patch.dict("os.environ", {"AGENT_DATA_HOME": str(self.dir / "data")}):
+            self.assertEqual(layout.extract_template(src, "cap-自然", body=tuple(self.BODY))["errors"], [])
+            tdir = layout.template_dir("cap-自然")
+
+            def paste(name, extra=None):   # 和 overlay_template 一樣：封面用自己的，內頁貼版型再寫題目與頁碼
+                doc = pymupdf.open()
+                doc.new_page(width=W, height=H).insert_text((200, 300), "MY COVER", fontsize=20)
+                for i in range(1, 4):
+                    with pymupdf.open(tdir / f"inner-{'odd' if i % 2 else 'even'}.pdf") as t:
+                        doc.insert_pdf(t)
+                    doc[-1].insert_text((60, 200), f"Question {i}", fontsize=12)
+                    doc[-1].insert_text((289, 815), str(i + 9), fontsize=10)
+                    if extra and i == 2:
+                        doc[-1].insert_text(extra, "STRAY", fontsize=9)
+                doc.save(self.dir / name)
+                return lc.template_verify(self.dir / name, "cap-自然")
+            res = paste("好.pdf")
+            self.assertEqual(res["errors"], [], res)
+            self.assertEqual([r["role"] for r in res["measures"]["pages"]], ["自己的封面", "inner-odd", "inner-even", "inner-odd"])
+            self.assertTrue(any("跑出題目區" in e for e in paste("壞.pdf", (60, 66))["errors"]))
+            self.assertTrue(lc.template_verify(self.draw(self.dir / "別的.pdf", [[]] * 3, header="完全不同的頁首"), "cap-自然")["errors"])
+
+    def test_bare_figure_reference_words(self):
+        for s, hit in (("由表皮往內依序是", False), ("由表層往下", False), ("例如圖書館", False), ("翻看圖鑑", False), ("如圖 3 所示", False),
+                       ("由表可知", True), ("看圖判斷", True), ("結果如表所示", True), ("如下圖所示", True)):
+            self.assertEqual(bool(lc.BARE_FIGURE_REF.search(s)), hit, s)
+
     def test_template_path_cannot_escape(self):
         (self.tdir / "template.json").write_text(json.dumps({"body": self.BODY, "pages": {"inner": "../../x.pdf"}}), encoding="utf-8")
         pdf = self.draw(self.dir / "ok.pdf", [[]])
         self.assertTrue(any("不在版型資料夾裡" in e for e in lc.template_verify(pdf, "cap-數學", template=str(self.tdir))["errors"]))
+
+
+
+class RawMarkupTest(unittest.TestCase):
+    def test_leftover_formula_code(self):
+        for s in ("frac(-b+sqrt(5),2a)", "x = cases(1; 2)", "\\oiint x", "sqrt(16)"):
+            self.assertTrue(lc.RAW_KIT.search(s), s)
+        for s in ("SQRT(16)", "分數 1/2", "f(x)", "C:\\1", "infrac(3)"):
+            self.assertFalse(lc.RAW_KIT.search(s), s)
+
+    def test_leftover_dollars_and_operators(self):
+        for s in ("售價$x$元", "$x+1$", "$\\alpha$", "abs(x)", "bar(AB)"):
+            self.assertTrue(lc.RAW_DOLLAR.search(s) or lc.RAW_KIT.search(s), s)
+        for s in ("成本 $500，售價 $600", "NT$/US$", "$5、$10", "A $20 bill and US$ notes", "收入$，支出$", "$30~$50"):
+            self.assertFalse(lc.RAW_DOLLAR.search(s), s)
+        for s in ("x>=3", "x != 0", "$ x+1 $"):
+            self.assertTrue(lc.RAW_MATH.search(s), s)
+        for s in ("x≥3", "a<b>c", "x=3", "⇒"):
+            self.assertFalse(lc.RAW_MATH.search(s), s)
+
+
+class ImageDpiTest(unittest.TestCase):
+    @NEED_PDF
+    def test_real_pixels_over_printed_width(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+
+            def pdf(name, px, w_pt, dpi=72, n=1):
+                pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, px, px // 2), False)
+                pix.clear_with(120)
+                pix.set_dpi(dpi, dpi)
+                doc = pymupdf.open()
+                page = doc.new_page(width=W, height=H)
+                page.insert_font(fontname="cjk", fontbuffer=cjk_font().buffer)
+                page.insert_text((60, 90), "看圖回答下列問題，並寫出理由。", fontname="cjk", fontsize=12)
+                for k in range(n):
+                    page.insert_image(pymupdf.Rect(60, 120 + 150 * k, 60 + w_pt, 120 + 150 * k + w_pt / 2), stream=pix.tobytes("png"))
+                page.draw_rect(pymupdf.Rect(60, 600, 400, 700), color=(0, 0, 0))
+                doc.save(d / name)
+                return [w for w in lc.inspect_pdf(d / name)["warnings"] if "dpi" in w]
+            self.assertEqual(pdf("sharp.pdf", 900, 200), [])
+            self.assertEqual(pdf("sharp2.pdf", 900, 200, dpi=2400), [])                  # 不看檔案自己寫的 dpi
+            blur = pdf("blur.pdf", 200, 200)
+            self.assertEqual(len(blur), 1)
+            self.assertIn("約 72 dpi", blur[0])
+            self.assertEqual(len(pdf("blur3.pdf", 200, 200, n=3)), 1)                    # 一頁只講一次
+            self.assertEqual(pdf("icon.pdf", 20, 30), [])                                # 小圖示不算
+
+    def test_vector_hatching_is_not_a_blurry_picture(self):
+        page = mock.Mock()
+        page.get_image_info.return_value = [{"xref": 0, "width": 274, "height": 187, "bbox": (195, 168, 469, 355)},    # SVG 網紋
+                                            {"xref": 24, "width": 90, "height": 60, "bbox": (195, 168, 469, 350)}]     # 真的點陣圖
+        self.assertEqual(lc.image_dpi(page), [(24, 274)])
+
+
+# ---------- 佔格率（0.12.0） ----------
+
+class OccupancyTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @NEED_PDF
+    def test_cells_are_counted_not_ink(self):
+        doc = pymupdf.open()
+        x0, y0, cw, ch = 0.08 * W, 0.08 * H, 0.84 * W / 18, 0.84 * H / 25
+        doc.new_page(width=W, height=H)
+        half = doc.new_page(width=W, height=H)
+        half.draw_rect(pymupdf.Rect(x0, y0, x0 + 9 * cw, y0 + 25 * ch), fill=(0, 0, 0), color=None)
+        dots = doc.new_page(width=W, height=H)      # 每格一個小點：墨很少，但每格都有東西
+        for r in range(25):
+            for c in range(18):
+                dots.draw_rect(pymupdf.Rect(x0 + (c + .4) * cw, y0 + (r + .4) * ch, x0 + (c + .6) * cw, y0 + (r + .6) * ch), fill=(0, 0, 0), color=None)
+        light = doc.new_page(width=W, height=H)
+        light.draw_rect(light.rect, fill=(.85, .85, .85), color=None)        # 淺色底紋不算內容
+        doc.new_page(width=H, height=W)
+        got = [lc.page_occupancy(p, pymupdf) for p in doc]
+        self.assertEqual(got[0], 0.0)
+        self.assertAlmostEqual(got[1], 50.0, delta=0.5)
+        self.assertEqual(got[2:], [100.0, 0.0, None])
+        doc.close()
+
+    def test_page_numbers_and_body_pages(self):
+        self.assertEqual(lc.parse_pages("2-4,6", 8), [2, 3, 4, 6])
+        for bad in ("", "0-3", "3-2", "2-9", "2,2", "abc", "5,3"):
+            with self.assertRaises(ValueError):
+                lc.parse_pages(bad, 8)
+        m = manifest([{"kind": "cover"}, {}, {}, {}, {"kind": "blank"}])
+        m["pages"][3]["role"] = "formula"
+        self.assertEqual(lc.body_page_numbers(m, 5), [2, 3])
+        self.assertEqual(lc.body_page_numbers(None, 5), [])
+
+    def test_warning_needs_a_page_worth_looking_at(self):
+        ref = {"range": [60, 80], "from": "測試"}
+        full = {1: 0.95, 2: 0.95, 3: 0.95}
+        self.assertIsNone(lc.occupancy_warning({1: 60, 2: 70, 3: 80}, full, ref))
+        self.assertIn("第 2 頁", lc.occupancy_warning({1: 85, 2: 95, 3: 70}, full, ref))
+        self.assertIsNone(lc.occupancy_warning({1: 40, 2: 45, 3: 30}, full, ref))          # 每頁都排到底：直式演算、幾何圖
+        self.assertIsNone(lc.occupancy_warning({1: 70, 2: 50, 3: 20}, {1: .95, 2: .95, 3: .3}, ref))   # 只有最後一頁空
+        msg = lc.occupancy_warning({1: 40, 2: 45, 3: 30}, {1: .95, 2: .6, 3: .3}, ref)
+        self.assertIn("第 2 頁", msg)
+        self.assertIn("不要為了追數字", msg)
+
+    def test_official_papers_sit_inside_the_shipped_range(self):
+        d = json.loads((lc.SKILL_DIR / "assets" / "gsat-distributions.json").read_text(encoding="utf-8"))["page_occupancy"]
+        self.assertEqual(d["metric"], lc.OCCUPANCY_METRIC)
+        for k, (lo, hi) in d["ranges"].items():
+            self.assertLessEqual(lo, d["official"][k][0], k)
+            self.assertGreaterEqual(hi, d["official"][k][1], k)
+
+    @NEED_PDF
+    def test_command_and_local_reference(self):
+        texts = [{"texts": [(60, y, "這是一行正文，用來把頁面排滿。" * 2, 12) for y in range(80, 780, 22 + 6 * i)]} for i in range(3)]
+        pdfs = [make_pdf(self.dir / f"{i}.pdf", [{}, texts[i], texts[(i + 1) % 3]]) for i in range(3)]
+        out = self.dir / "occupancy" / "cap-社會.json"
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            code = lc.main(["occupancy", *map(str, pdfs), "--pages", "2-3", "--form", "cap-社會", "--save-reference", str(out)])
+        self.assertEqual(code, 0, buf.getvalue())
+        saved = out.read_text(encoding="utf-8")
+        self.assertNotIn("正文", saved)                                                       # 只存數字
+        with mock.patch.object(lc, "exam_data_dir", lambda: self.dir):
+            ref = lc.occupancy_reference("cap-社會", "社會")
+            self.assertGreaterEqual(ref["range"][1] - ref["range"][0], 9.9)
+            self.assertIn("本機量的 3 份", ref["from"])
+            self.assertIsNone(lc.occupancy_reference("cap-自然", "自然"))
+        for argv in ([str(pdfs[0])], [str(pdfs[0]), "--pages", "1-3"], [str(pdfs[0]), str(pdfs[0]), "--pages", "2-3"],
+                     [str(pdfs[0]), str(pdfs[1]), str(pdfs[2]), "--pages", "2-3", "--pages", "2"]):
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                self.assertEqual(lc.main(["occupancy", *argv]), 1, buf.getvalue())              # 沒指定、含空白頁、重複、對不上
+
+    @NEED_PDF
+    def test_inspect_measures_every_paper_but_only_compares_full_gsat(self):
+        pdf = make_pdf(self.dir / "a.pdf", [{}, {"texts": [(60, 90, "很空的一頁", 12)]}, {"texts": [(60, 90, "很空的一頁", 12)]}])
+        m = manifest([{"kind": "cover"}, {}, {}], form="gsat-自然", stage="高中")
+        paper = {"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測"}, "sections": []}
+        res = lc.inspect_pdf(pdf, m, ctx=lc.build_context(m, paper), paper=paper)
+        self.assertEqual(list(res["measures"]["occupied_pct"]["pages"]), [2, 3])
+        self.assertFalse(any("佔格率" in w for w in res["warnings"]))                           # 不是完整卷不比
+        with mock.patch.object(lc, "is_full_paper", lambda *a: True):
+            res = lc.inspect_pdf(pdf, m, ctx=lc.build_context(m, paper), paper=paper)
+        self.assertTrue(any("佔格率" in w for w in res["warnings"]))
+        self.assertFalse(any("佔格率" in e for e in res["errors"]))
+
+    def test_groups_that_need_a_page_turn_are_listed_once(self):
+        def item(n, g):
+            return {"num": n, "bbox": [50, 100, 500, 200], "group": g, "part": "題幹"}
+        paper = {"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測", "stage": "高中"},
+                 "groups": [{"id": "G1", "nums": [1, 2], "stimulus_text": "甲"}, {"id": "G2", "nums": [3, 4], "stimulus_text": "乙"}],
+                 "sections": [{"type": "choice", "questions": [{"num": n, "stem": "題", "options": ["1", "2"], "group": "G1" if n < 3 else "G2"} for n in range(1, 5)]}]}
+        m = manifest([{"kind": "cover"}, {"items": [item(1, "G1")]}, {"items": [item(2, "G1"), item(3, "G2")]}, {"items": [item(4, "G2")]}],
+                     form="gsat-自然", stage="高中")
+        res = lc.contract(self.dir / "x.html", m, ctx=lc.build_context(m, paper), paper=paper)
+        got = [w for w in res["warnings"] if "翻頁對照" in w]
+        self.assertEqual(len(got), 1)
+        self.assertIn("G2（第 3～4 頁）", got[0])                                               # 2～3 頁是攤開的左右頁，不用翻
+        self.assertNotIn("G1", got[0])
 
 
 if __name__ == "__main__":
@@ -30670,11 +40534,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
 import paper  # noqa: E402
 
+REAL_MODULE = paper.optional_module
 if not paper.CURRICULUM_DIR.exists():  # 開發時技能不在 skills 資料夾裡，改讀已安裝的 question-bank-builder
     for root in (Path.home() / ".claude" / "skills", Path.home() / ".codex" / "skills"):
         if (root / "question-bank-builder" / "assets" / "curriculum").exists():
@@ -30872,6 +40738,184 @@ class PaperTest(unittest.TestCase):
         self.assertEqual(len(slots), 15)  # 25 題 × 0.6
         self.assertEqual({s["codes_hint"][0] for s in slots}, {"A-7-3", "S-8-8", "N-7-9"})
         self.assertIn("補強卷", out)
+
+    def test_school_plan_follows_the_diagnosis(self):
+        diag = self.dir / "DIAGNOSIS.json"
+        diag.write_text(json.dumps({"next_paper": {"focus_codes": ["n-III-1", "s-III-2"], "counts": {"n-III-1": 6, "s-III-2": 3},
+                                                   "focus_perf": ["n-III-9"], "subtopics": {"n-III-1": ["約分", "通分"]}}}), "utf-8")
+        bp = self.dir / "school.json"
+        code, out = run("plan", "--form", "school-國小", "--subject", "數學", "--blocks", "是非:5x2,選擇:5x4,填充:5x4,計算:3x10", "--books", "B9",
+                        "--focus-file", diag, "--seed", "1", "--out", bp)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("只用在會考卷型", out)
+        self.assertIn("補強卷：11 個題位", out)
+        slots = [s for s in json.loads(bp.read_text("utf-8"))["slots"] if s.get("focus")]
+        self.assertEqual(len(slots), 11)
+        self.assertGreater(len({s["type"] for s in slots}), 1)                       # 是非、填充的題位也用得到
+        got = [c for s in slots for c in s.get("codes_hint") or []]
+        self.assertGreater(got.count("n-III-1"), got.count("s-III-2"))
+        self.assertEqual({s["subtopic_hint"] for s in slots if s.get("subtopic_hint")}, {"約分", "通分"})
+        for bad in ("沒有這個檔.json", bp):
+            for form in (["--form", "school-國小", "--subject", "數學"], ["--form", "cap-數學"]):
+                code, out = run("plan", *form, "--focus-file", bad, "--out", self.dir / "x.json")
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR", out)
+
+    def test_files_that_cannot_be_read_get_one_sentence(self):
+        for name, text in (("清單.json", "[]"), ("壞.json", "{"), ("沒有.json", None)):
+            f = self.dir / name
+            if text is not None:
+                f.write_text(text, "utf-8")
+            code, out = run("check", f)
+            self.assertEqual(code, 1)
+            self.assertIn("PAPER_CHECK errors=1", out)
+        f = self.dir / "bom.json"
+        f.write_text("\ufeff" + json.dumps(good_paper(), ensure_ascii=False), "utf-8")
+        self.assertIn("PAPER_CHECK", run("check", f, "--skip-gates")[1])
+
+    def test_numbers_as_options_and_empty_stimulus(self):
+        p = good_paper()
+        p["sections"][0]["questions"][0]["options"] = [12, 15, 18, 20]
+        p["groups"][0].update(stimulus_text=None, visual={"kind": "table", "rows": [["1", "2"]]})
+        _, out = self.check(p)
+        self.assertNotIn("格式不對", out)
+        self.assertNotIn("沒有引文", out)
+
+    def test_five_options_in_a_school_multi(self):
+        q = {"num": 1, "stem": "哪些正確？", "options": ["1", "2", "3", "4", "5"], "answer": ["A", "E"], "solution": "(A)(B)(C)(D)(E) 逐一代入。",
+             "codes": ["N-10-2"], "difficulty": "中", "source": "self", "context": "學科知識", "distractor_notes": ["a", "b", "c"]}
+        p = {"meta": dict(good_paper()["meta"], stage="高中", form="school-高中"), "groups": [], "sections": [{"title": "多選", "type": "multi", "points_each": 5, "questions": [q]}]}
+        _, out = self.check(p, "--skip-gates")
+        self.assertNotIn("要剛好 4 個選項", out)
+        self.assertNotIn("只能用 A～D", out)
+        p["sections"][0]["options"] = 4                                                       # 大題自己寫四個時照寫的
+        self.assertIn("要剛好 4 個選項", self.check(p, "--skip-gates")[1])
+
+    def test_time_warning_survives_when_the_gate_is_silent(self):
+        p = good_paper()
+        p["meta"]["time_minutes"] = 5
+        for s in p["sections"]:
+            for q in s["questions"]:
+                q["expected_minutes"] = 4
+        p["meta"]["shared_reading_minutes"] = 0
+        self.assertIn("比作答時間多", self.check(p, "--skip-gates")[1])
+        said = "【難度】每題預估時間加起來 24 分鐘，超過作答時間 5 分鐘"
+        note = "作答時間：預估 24 分鐘，比作答時間多 19 分鐘；…"
+        self.assertEqual(paper.one_timing([note, "別的"], [said]), ["別的"])                    # 同一件事只講一次
+        self.assertEqual(paper.one_timing([note], ["別的"]), [note])
+
+    def test_empty_paper_and_scores_that_do_not_add_up(self):
+        p = good_paper()
+        self.assertEqual(paper.score_notes(p), [])
+        sec = {"title": "一、選擇題（每題 5 分，共 100 分）", "type": "choice", "points_each": 3, "questions": [{"num": n} for n in range(1, 5)]}
+        got = paper.score_notes({"meta": {"total_score": 100}, "sections": [sec]})
+        self.assertEqual(len(got), 3)
+        self.assertEqual(paper.score_notes({"meta": {"total_score": 20}, "sections": [dict(sec, title="一、選擇題（每題 5 分，共 20 分）", points_each=5)]}), [])
+        for title, n in (("一、選擇題（共 40 分鐘）", 0), ("一、選擇題（共 4 題）", 0), ("一、選擇題（共 10 題）", 1)):
+            self.assertEqual(len(paper.score_notes({"meta": {}, "sections": [dict(sec, title=title)]})), n, title)
+        self.assertEqual(paper.score_notes({"meta": {"total_score": 30}, "sections": [dict(sec, title="填充（每格 3 分，共 30 分）", points_each=None)]}), [])
+        p["sections"] = [dict(sec, title="一", questions=[])]
+        code, out = self.check(p, "--skip-gates")
+        self.assertEqual(code, 1)
+        self.assertIn("沒有任何題目", out)
+
+    def test_option_bank_is_printed_once(self):
+        q = lambda n, **k: {"num": n, "stem": f"The ___ is number {n}.", "options": [], "answer": "B", **k}  # noqa: E731
+        p = {"meta": {"subject": "英語", "exam": "段考", "stage": "高中", "title": "共用庫", "form": "school-高中", "time_minutes": 45},
+             "groups": [{"id": "G1", "nums": [3], "stimulus_text": "First __3__ then.", "inline_blanks": True, "options": ["Bank one.", "Bank two."]}],
+             "sections": [{"title": "文意選填", "type": "choice", "shared_options": ["glacier", "harbor", "island"], "questions": [q(1), q(2)]},
+                          {"title": "篇章結構", "type": "choice", "questions": [q(3, group="G1")]}]}
+        import layout
+        def text(p):
+            res = layout.render(p, self.dir / "庫", "school", base=self.dir, pdf=False)
+            return Path(res["files"]["questions"]["html"]).read_text("utf-8")
+        h = text(p)
+        self.assertEqual([h.count(w) for w in ("glacier", "island", "Bank two.")], [1, 1, 1])
+        for x in p["sections"][0]["questions"]:
+            x["options"] = ["glacier", "harbor", "island"]
+        self.assertEqual(text(p).count("glacier"), 2)                                          # 每題都列了選項就不再多印一次
+
+    def test_missing_or_broken_checker_is_an_error(self):
+        keep = paper.optional_module
+        self.addCleanup(setattr, paper, "optional_module", keep)
+        for gone, argv in (("item_diagnostics", ["--skip-gates"]), ("gates", [])):
+            paper.optional_module = lambda name, *a, gone=gone: None if name == gone else keep(name, *a)
+            code, out = self.check(good_paper(), *argv)
+            self.assertEqual(code, 1, gone)
+            self.assertRegex(out, rf"ERROR 找不到 scripts/{gone}\.py")
+
+        class Broken:
+            @staticmethod
+            def diagnose(p):
+                raise RuntimeError("壞了")
+        paper.optional_module = lambda name, *a: Broken if name == "item_diagnostics" else keep(name, *a)
+        self.assertIn("ERROR 逐題診斷沒有跑完", self.check(good_paper(), "--skip-gates")[1])
+
+    def test_table_field_is_not_printed(self):
+        p = good_paper()
+        p["sections"][0]["questions"][0]["table"] = {"rows": [["1"]]}
+        self.assertIn("題本不會印這個欄位", self.check(p, "--skip-gates")[1])
+
+    def test_group_picture_from_visual_counts_as_material(self):
+        p = good_paper()
+        p["groups"][0] = {"id": "G1", "nums": [4, 5], "visual": {"type": "table"}}
+        p["sections"][0]["questions"][3]["stem"] = "如圖，選哪一種方案比較省錢？"
+        _, out = self.check(p, "--skip-gates")
+        self.assertNotIn("沒有引文", out)
+        self.assertNotIn("但沒有 figure", out)
+
+    def plan_slots(self, form, *extra):
+        bp = self.dir / "bp.json"
+        code, out = run("plan", "--form", form, "--seed", "4", "--out", bp, *extra)
+        self.assertEqual(code, 0, out)
+        return json.loads(bp.read_text("utf-8"))["slots"], out
+
+    def test_strand_follows_the_weak_code(self):
+        for code, want in (("公Bd-IV-1", "公民"), ("歷Ba-IV-1", "歷史"), ("地Aa-IV-1", "地理")):
+            self.assertEqual(paper.code_strand(code, "社會"), want)
+        for code, want in (("Kc-IV-7", "理化"), ("Da-IV-1", "生物"), ("Ia-IV-1", "地球科學"), ("Db-IV-6", "生物"), ("PKa-Vc-1", "物理"), ("EFb-Vc-1", "地科"),
+                           ("Ba-IV-2", None), ("Mc-IV-1", None), ("INc-IV-1", None), ("Ab-IV-2", None), ("Zz-IV-9", None)):
+            self.assertEqual(paper.code_strand(code, "自然"), want, code)                       # 跨科、不確定的不猜
+        for form, codes in (("cap-社會", {"公Bd-IV-1": "公民", "歷Ba-IV-1": "歷史"}), ("cap-自然", {"Kc-IV-7": "理化", "Da-IV-1": "生物", "Ia-IV-1": "地球科學", "Ba-IV-2": None})):
+            plain, out = self.plan_slots(form)
+            self.assertNotIn("弱點", out)
+            slots, out = self.plan_slots(form, "--focus-codes", ",".join(codes))
+            self.assertIn("比例和官方不同是正常的", out)
+            seen = set()
+            for s, p in zip(slots, plain):
+                if not s.get("focus"):
+                    self.assertEqual(s.get("strand"), p.get("strand"))                          # 沒補強的題位照官方比例，和一般卷一樣
+                elif p.get("strand"):
+                    self.assertEqual(s.get("strand"), codes[s["codes_hint"][0]], s)
+                    seen.add(s["codes_hint"][0])
+            self.assertEqual(seen, set(codes))
+
+    def test_strand_share_only_warns_for_a_focus_paper(self):
+        names = ["公民"] * 20 + ["歷史", "地理"]
+        qs = [{"num": i, "stem": f"第{i}題", "options": ["1", "2", "3", "4"], "answer": "ABCD"[i % 4], "strand": s, "codes": ["公Bd-IV-1"], "difficulty": "中"} for i, s in enumerate(names, 1)]
+        p = {"meta": {"subject": "社會", "exam": "會考模擬", "stage": "國中", "title": "社", "books": ["B1"], "form": "cap-社會", "time_minutes": 70},
+             "groups": [], "sections": [{"title": "選擇題", "type": "choice", "questions": qs}]}
+        for focus, head in ((None, "ERROR"), (["公Bd-IV-1"], "WARN ")):
+            p["meta"]["focus_codes"] = focus
+            lines = [x for x in self.check(p, "--skip-gates")[1].splitlines() if "公民佔" in x or "同科連續" in x]
+            self.assertEqual(len(lines), 2, lines)
+            for x in lines:
+                self.assertTrue(x.startswith(head), x)
+                self.assertEqual("補強卷依弱點出題，比例和官方不同是正常的" in x, bool(focus))
+
+    def test_unit_follows_the_weak_code(self):
+        ur = paper.load_forms()["forms"]["cap-數學"]["unit_ranges"]
+        self.assertEqual(set(ur["code_units"]), set(ur["counts"]))
+        codes = [c for v in ur["code_units"].values() for c in v]
+        self.assertEqual(len(codes), len(set(codes)))
+        self.assertLessEqual(set(codes), paper.load_curriculum_for("數學")[0])
+        slots = [{"focus": True, "codes_hint": ["D-9-3"], "unit": "圓"}, {"focus": True, "codes_hint": ["S-9-11"], "unit": "圓"},
+                 {"focus": True, "perf_hint": ["n-IV-2"], "unit": "圓"}, {"codes_hint": ["D-9-3"], "unit": "圓"}]
+        self.assertEqual(paper.focus_units(slots, ur), 3)
+        self.assertEqual([s.get("unit") for s in slots], ["機率", None, None, "圓"])            # 查不到就不寫；沒補強的題位不動
+        bp = self.dir / "英.json"
+        self.assertEqual(run("plan", "--form", "cap-英語", "--focus-codes", "Ad-IV-1", "--seed", "1", "--out", bp)[0], 0)
+        self.assertFalse(any(s.get("unit") for s in json.loads(bp.read_text("utf-8"))["slots"] if s.get("focus")))
 
     def test_plan_focus_follows_diagnosis_counts(self):
         diag = self.dir / "DIAGNOSIS.json"
@@ -31147,6 +41191,61 @@ class PaperTest(unittest.TestCase):
         code, out = self.check(p, "--skip-gates")
         self.assertIn("第 [22] 題沒有 strand", out)
 
+    def test_answer_must_be_exactly_one_letter(self):
+        for bad in ("", " ", "AB", "BCD", "ABCD", None, "E", ["A"]):     # 前五個以前會被當成合法答案（子字串判斷）
+            p = good_paper()
+            p["sections"][0]["questions"][0]["answer"] = bad
+            code, out = self.check(p, "--skip-gates")
+            self.assertIn("選擇第 1 題：answer 要是 A～D", out, repr(bad))
+            self.assertEqual(code, 1)
+
+    def test_wrong_field_types_name_the_item_instead_of_a_traceback(self):
+        for field, value, word in (("group", ["G1"], "group 要是題組代號"), ("parts", 5, "parts 要是小題清單"), ("stem", {"rich": "x"}, "stem 要是文字"),
+                                   ("options", [{"text": "甲"}] * 4, "options 每一個要是文字"), ("parts", ["(1) 求值"], "parts 每一筆要是物件")):
+            p = good_paper()
+            p["sections"][0]["questions"][0][field] = value
+            code, out = self.check(p)
+            self.assertEqual(code, 1, field)
+            self.assertIn(word, out)
+            self.assertIn("第 1 題（第 1 大題）", out)
+            self.assertIn("後面的檢查都沒有跑完", out)
+        self.assertEqual(paper.shape_errors(good_paper()), [])
+        for field, value, word in (("difficulty_design", "寫成文字", "difficulty_design 要是物件"), ("originality", {"changed": True}, "originality 裡的 changed 要是清單"),
+                                   ("answer", [[1]], "answer 每一個要是文字"), ("visual", {"kind": ["x"]}, "visual 裡的 kind 要是文字"),
+                                   ("parts", [{"text": ["x"]}], "小題的 text 要是文字"), ("blanks", [None], "blanks 每一個要是文字")):
+            p = good_paper()
+            p["sections"][0]["questions"][0][field] = value
+            self.assertTrue(any(word in m for m in paper.shape_errors(p)), (field, paper.shape_errors(p)))
+
+    def test_figure_words(self):
+        for stem, need in (("例如圖書館的借書規則，何者正確？", False), ("如圖鑑所列的特徵，何者正確？", False),
+                           ("如圖，何者正確？", True), ("右圖中何者正確？", True), ("圖（一）中何者正確？", True)):
+            p = good_paper()
+            p["sections"][0]["questions"][1]["stem"] = stem
+            _, out = self.check(p, "--skip-gates")
+            self.assertEqual("但沒有 figure" in out, need, stem)
+
+    def test_item_diagnostics_run_inside_check(self):
+        p = good_paper()
+        q = p["sections"][0]["questions"][1]
+        q["solution"] = "2x = 10，兩邊除以 2，故選(C)。"
+        code, out = self.check(p, "--skip-gates")
+        self.assertIn("WARN  第 2 題：詳解選的（或逐項寫的對錯）和答案欄不同", out)
+        self.assertNotIn("ERROR 第 2 題：詳解", out)
+        code, out = self.check(p, "--skip-gates", "--partial")
+        self.assertIn("詳解選的（或逐項寫的對錯）和答案欄不同", out)
+        with mock.patch.object(paper, "optional_module", lambda name, extra=None: None if name == "item_diagnostics" else REAL_MODULE(name, extra)):
+            _, out = self.check(p, "--skip-gates")
+        self.assertIn("逐題診斷沒有跑", out)                               # 少了程式要說，不能安靜通過
+
+    def test_timing_notes_only_when_someone_estimated(self):
+        p = good_paper()
+        _, out = self.check(p, "--skip-gates")
+        self.assertNotIn("作答時間：", out)
+        p["sections"][0]["questions"][0]["expected_minutes"] = 2
+        _, out = self.check(p, "--skip-gates")
+        self.assertIn("WARN  作答時間：計時資料不完整", out)
+
     def test_cap_and_gsat_need_estimated_p(self):
         p = good_paper()
         p["meta"]["exam"] = "會考模擬"
@@ -31369,6 +41468,1006 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_PHOTO_PY_1CD11ECE3F
 
+# mock-exam-builder/scripts/tests/test_practice_page.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_practice_page.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_practice_page.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_PRACTICE_PAGE_PY_3EFB7AFA70'
+"""practice_page.py 的測試：頁面內容、跳脫、數學、離線、規則（Node）、真的用瀏覽器作答、紀錄交給學習診斷。
+
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_practice_page.py'
+沒有 Node 或 Playwright 時，那幾組測試會自動跳過，其餘只用標準函式庫。題目都是自編的假題。
+環境變數 PRACTICE_BROWSER=webkit 改用 WebKit（iPhone、iPad 的 Safari 用的引擎）跑瀏覽器那一組。
+"""
+import contextlib
+import copy
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import practice_page as pp  # noqa: E402
+
+SKILLS = SCRIPTS.parent.parent
+DIAGNOSE = SKILLS / "learning-diagnosis" / "scripts" / "diagnose.py"
+BANK = SKILLS / "question-bank-builder" / "scripts" / "bank.py"
+TAG = "含答案，個人練習用"
+EVIL = '</script><script>window.HACK=1</script><img src=x onerror="window.HACK=2">'
+SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120"><rect width="240" height="120" fill="#fff"/>'
+       '<text x="20" y="60">圖甲</text><script>window.HACK=3</script></svg>')
+NODE = shutil.which("node")
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+
+def choice(num, stem, ans="A", code="N-7-9", diff="中", **extra):
+    return {"num": num, "stem": stem, "options": ["甲項", "乙項", "丙項", "丁項"], "answer": ans, "codes": [code], "perf": ["n-IV-4"],
+            "difficulty": diff, "solution": f"第 {num} 題的詳解文字", "source": "self", "context": f"情境{num}", **extra}
+
+
+def sample():
+    """選擇（含圖、題組、會出事的文字）、多選、填充、是非、配合、非選，題號各大題重來。"""
+    return {
+        "meta": {"subject": "數學", "exam": "練習", "stage": "國中", "title": "自習測試卷", "books": ["B2"], "form": "school-國中", "time_minutes": 40},
+        "groups": [{"id": "G1", "nums": [3, 4], "stimulus_text": "下表是某店的共用材料。\n\n第二段。", "stimulus_type": "表格"}],
+        "sections": [
+            {"title": "一、選擇題（每題 5 分）", "type": "choice", "questions": [
+                choice(1, "計算 {frac(-b+sqrt(b^2-4*a*c),2a)}，$x^2$ 元 " + EVIL, "B", "A-7-3", "易",
+                       distractor_notes=["(A) 把負號漏掉", "(C) 沒有先乘除", "(D) 看錯題目"]),
+                choice(2, "看圖回答。", "C", "A-7-3", "中", figure={"path": "fig/q2.svg", "caption": "圖(一)"}),
+                choice(3, "承材料，第一小題。", "A", group="G1"), choice(4, "承材料，第二小題。", "D", diff="難", group="G1")]},
+            {"title": "二、多選題", "type": "multi", "questions": [
+                {**choice(1, "哪些正確？", ["A", "C"]), "options": ["一", "二", "三", "四", "五"]}]},
+            {"title": "三、填充題", "type": "fill", "questions": [
+                {"num": 1, "stem": "比值是 ＿＿＿＿。", "answer": ["3/8"], "codes": ["N-7-9"], "difficulty": "中", "solution": "約分", "source": "self"}]},
+            {"title": "四、是非題", "type": "truefalse", "questions": [
+                {"num": 1, "stem": "0 是正數。", "answer": "X", "codes": ["N-7-5"], "difficulty": "易", "solution": "0 不正不負", "source": "self"}]},
+            {"title": "五、配合題", "type": "match", "questions": [
+                {"num": 1, "stem": "配對。", "left": ["甲", "乙"], "options": ["一", "二", "三"], "answer": ["B", "A"], "codes": ["N-7-5"],
+                 "difficulty": "中", "solution": "看定義", "source": "self"}]},
+            {"title": "六、非選題", "type": "essay", "questions": [
+                {"num": 1, "stem": "寫出理由。", "codes": ["N-7-9"], "difficulty": "難", "source": "self",
+                 "parts": [{"label": "(1)", "text": "列式", "answer": "3:8", "solution": "照題意"}], "rubric": ["3 分：完整", "0 分：空白"]}]},
+        ]}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        (self.dir / "fig").mkdir()
+        (self.dir / "fig" / "q2.svg").write_text(SVG, "utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def put(self, paper, name="paper.json"):
+        p = self.dir / name
+        p.write_text(json.dumps(paper, ensure_ascii=False), "utf-8")
+        return p
+
+    def page(self, paper=None, mode="paper", out="out", **kw):
+        r = pp.make(mode, self.put(paper or sample()), self.dir / out, **kw)
+        return r, r["path"].read_text("utf-8")
+
+    def data(self, text):
+        return json.loads(text.split('id="data">', 1)[1].split("</script>", 1)[0])
+
+
+def run(*argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = pp.main([str(a) for a in argv])
+    return code, buf.getvalue()
+
+
+class PageTest(Base):
+    def test_marked_offline_and_in_original_order(self):
+        r, text = self.page()
+        self.assertIn(TAG, r["path"].name)
+        self.assertNotIn("題本", r["path"].name)
+        self.assertIn(TAG, re.sub(r"<script.*?</script>", "", text, flags=re.S))
+        self.assertEqual(pp.check_page(text, r["path"].name), [])
+        d = self.data(text)
+        self.assertEqual([i["id"] for i in d["items"]], ["選擇1", "選擇2", "選擇3", "選擇4", "多選1", "填充1", "是非1", "配合1", "非選1"])
+        self.assertEqual(d["items"][4]["key"], ["A", "C"])
+        self.assertIn("default-src 'none'", text)
+        self.assertIsNone(re.search(r'(?:src|href)="(?!data:image/)', re.sub(r"<script.*?</script>", "", text, flags=re.S)))
+        self.assertIn("data:image/svg+xml;base64,", text)
+
+    def test_text_is_escaped_everywhere(self):
+        paper = sample()
+        q = paper["sections"][0]["questions"][0]
+        q["options"][0], q["solution"] = EVIL, EVIL
+        paper["groups"][0]["stimulus_text"] = EVIL
+        paper["meta"]["title"] = "卷名" + EVIL
+        paper["sections"][0]["title"] = EVIL
+        r, text = self.page(paper)
+        self.assertEqual(text.count("</script>"), 3)
+        self.assertEqual(text.count("<script"), 3)
+        self.assertNotIn("<img src=x", text)
+        self.assertEqual(self.data(text)["title"], "卷名" + EVIL)
+
+    def test_check_catches_tampering(self):
+        r, text = self.page()
+        name = r["path"].name
+        for bad, word in ((text.replace("</main>", '<img src="https://example.com/a.png"></main>'), "指到外面"),
+                          (text.replace("</main>", "<script>1</script></main>"), "script 區塊"),
+                          (text.replace("const ABC", "const  ABC"), "雜湊"), (text.replace(TAG, ""), "沒有標")):
+            self.assertTrue(any(word in e for e in pp.check_page(bad, name)), word)
+        self.assertTrue(any("檔名" in e for e in pp.check_page(text, "期末考題本.html")))
+
+    def test_math_and_money(self):
+        m = pp.MathText("數學", "數學")
+        self.assertEqual(m.rich("{frac(sqrt(2),2)}").count('class="frac"'), 1)
+        self.assertIn('class="rad"', m.rich("{frac(sqrt(2),2)}"))
+        self.assertEqual(m.rich("{cases(x+y=7; x-y=1)}").count('class="mr"'), 2)
+        self.assertEqual(m.rich("\\begin{cases}x=1\\\\y=2\\end{cases}").count('class="mr"'), 2)
+        self.assertEqual(m.rich("\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}").count('class="mc"'), 4)
+        self.assertIn("{1,2,3}", m.rich("S={1,2,3}"))
+        self.assertIn("×", m.rich("{3*4}"))
+        self.assertIn("∑", m.rich("\\sum_{i=1}^{n}"))
+        self.assertEqual(pp.MathText("英語", "英語").rich("It costs $5 today and $10 tomorrow."), "It costs $5 today and $10 tomorrow.")
+        self.assertEqual(pp.MathText("社會", "社會").rich("甲賣 $30、乙賣 $45"), "甲賣 $30、乙賣 $45")
+        self.assertIn("<sup>2</sup>", pp.MathText("社會", "社會").rich("面積 $x^2$"))
+        self.assertEqual(m.rich("甲\U000F0000乙"), "甲乙")          # 占位用的字元不能從題目混進來
+        self.assertIn("\uf028", m.rich("\uf028x"))                 # 從 PDF 複製來的符號不能安靜消失
+
+    def test_unknown_math_is_reported_not_hidden(self):
+        paper = sample()
+        paper["sections"][0]["questions"][1]["stem"] = "\\oiint x"
+        r, text = self.page(paper)
+        self.assertTrue(any("oiint" in w and "排不出來" in w for w in r["warnings"]))
+        self.assertIn("oiint", text)
+
+    def test_broken_papers_stop_before_writing(self):
+        def broken(change):
+            paper = sample()
+            change(paper)
+            with self.assertRaises(pp.PageError) as cm:
+                self.page(paper, out="bad")
+            self.assertFalse((self.dir / "bad").exists())
+            return " ".join(cm.exception.problems)
+        q = lambda p, s=0, k=0: p["sections"][s]["questions"][k]  # noqa: E731
+        self.assertIn("對不到選項", broken(lambda p: q(p).update(answer="E")))
+        self.assertIn("對不到選項", broken(lambda p: q(p).update(answer="AB")))
+        self.assertIn("對不到選項", broken(lambda p: q(p, 1).update(answer=[])))
+        self.assertIn("一模一樣", broken(lambda p: q(p).update(options=["1", "1", "2", "3"])))
+        self.assertIn("讀不到", broken(lambda p: q(p, 0, 1).update(figure={"path": "fig/none.png"})))
+        self.assertIn("讀不到", broken(lambda p: q(p, 0, 1).update(figure={"path": "../../etc/hosts"})))
+        self.assertIn("沒有答案", broken(lambda p: q(p, 2).update(answer=[])))
+        self.assertIn("數目對不上", broken(lambda p: q(p, 4).update(answer=["B"])))
+        self.assertIn("看不到材料", broken(lambda p: p.update(groups=[])))
+        self.assertIn("自己核對", broken(lambda p: q(p, 5).update(parts=[], rubric=[])))
+        self.assertIn("科目", broken(lambda p: p["meta"].pop("subject")))
+        self.assertIn("沒有題目", broken(lambda p: p.update(sections=[])))
+
+    def test_same_input_same_file_and_no_silent_overwrite(self):
+        r1, _ = self.page()
+        r2, _ = self.page()
+        self.assertEqual(r1["id"], r2["id"])
+        r1["path"].write_text("自己改過的檔", "utf-8")
+        with self.assertRaises(pp.PageError):
+            self.page()
+        self.assertEqual(r1["path"].read_text("utf-8"), "自己改過的檔")
+        self.page(force=True)
+        self.assertEqual([p.name for p in r1["path"].parent.iterdir()], [r1["path"].name])   # 沒有留下寫到一半的檔
+
+    def test_fingerprint_follows_questions_not_solutions(self):
+        base = self.page()[0]["id"]
+        def changed(f):
+            paper = sample()
+            f(paper)
+            return self.page(paper, force=True)[0]["id"] != base
+        q = lambda p, sec, i=0: p["sections"][sec]["questions"][i]  # noqa: E731
+        for name, f in {"題幹": lambda p: q(p, 0).update(stem="換了題目"), "答案": lambda p: q(p, 0).update(answer="C"), "選項": lambda p: q(p, 0)["options"].reverse(),
+                        "配合左欄": lambda p: q(p, 4).update(left=["乙", "甲"]), "配合選項": lambda p: q(p, 4)["options"].reverse(), "填充答案": lambda p: q(p, 2).update(answer=["{sqrt(2)}"]),
+                        "題組文字": lambda p: p["groups"][0].update(stimulus_text="改"), "題組表格": lambda p: p["groups"][0].update(table=[["年"], ["2"]]),
+                        "題目表格": lambda p: q(p, 0).update(table=[["a"], ["1"]]), "小題文字": lambda p: q(p, 5)["parts"][0].update(text="改"),
+                        "小題表格": lambda p: q(p, 5)["parts"][0].update(table=[["a"], ["9"]]), "非選參考答案": lambda p: q(p, 5)["parts"][0].update(answer="8:3"),
+                        "大題說明": lambda p: p["sections"][0].update(directions="選錯的"),
+                        "圖說": lambda p: q(p, 0, 1)["figure"].update(caption="圖(二)"), "圖片出處": lambda p: q(p, 0, 1)["figure"].update(credit="改了出處")}.items():
+            self.assertTrue(changed(f), name)
+        for name, f in {"詳解": lambda p: q(p, 0).update(solution="改寫詳解"), "評分標準": lambda p: q(p, 5).update(rubric=["改寫"]),
+                        "誘答說明": lambda p: q(p, 0).update(distractor_notes=["(A) 改寫"])}.items():
+            self.assertFalse(changed(f), name)
+        (self.dir / "fig" / "q2.svg").write_text(SVG.replace("圖甲", "圖乙"), "utf-8")
+        self.assertNotEqual(self.page(force=True)[0]["id"], base)
+
+    def test_continuous_numbers_keep_plain_ids_and_gsat_digits(self):
+        paper = {"meta": {"subject": "數學", "title": "學測", "form": "gsat-數學A"}, "sections": [
+            {"title": "單選", "type": "choice", "questions": [dict(choice(1, "一"), options=["1", "2", "3", "4", "5"], answer="E")]},
+            {"title": "混合", "type": "mixed", "questions": [dict(choice(2, "二"), item_type="multi", answer=["A", "B"]),
+                                                          {"num": 3, "item_type": "essay", "stem": "證明", "solution": "略", "codes": ["N-10-1"]}]}]}
+        d = self.data(self.page(paper)[1])
+        self.assertEqual([i["id"] for i in d["items"]], ["1", "2", "3"])
+        self.assertEqual(d["items"][0]["shown"], ["1", "2", "3", "4", "5"])
+        self.assertEqual((d["items"][0]["key"], d["items"][1]["multi"], d["items"][2]["kind"]), (["E"], True, "open"))
+
+    def test_shared_option_bank_and_inline_gaps(self):
+        """文意選填：選項印在文章裡，題目沒有 options；題組 id 是數字也要顯示得出材料。"""
+        paper = {"meta": {"subject": "英文", "title": "文意選填", "form": "gsat-英文"},
+                 "groups": [{"id": 7, "nums": [21, 22], "stimulus_text": "I paid $5 for __21__ and $10 for __22__.\n\n(A) a (B) b", "inline_blanks": True}],
+                 "sections": [{"title": "文意選填", "type": "choice", "options": 10, "shared_options": True, "questions": [
+                     {"num": n, "stem": "", "answer": a, "codes": ["Ac-V-3"], "group": 7, "solution": "x"} for n, a in ((21, "J"), (22, "B"))]}]}
+        r, text = self.page(paper)
+        d = self.data(text)
+        self.assertEqual((d["subject"], len(d["items"][0]["labels"]), d["items"][0]["key"], d["items"][0]["group"]), ("英語", 10, ["J"], "7"))
+        self.assertIn('data-group="7"', text)
+        self.assertIn('I paid $5 for <span class="gapno">21</span> and $10', text)
+        self.assertIn('class="opts bare"', text)
+
+    def test_records_only_carry_misconception_codes(self):
+        """誘答說明是自由文字，常常帶出題目或正解（「要算到 15 才對」）：只有誤解代碼與單元能進紀錄。"""
+        paper = sample()
+        q = paper["sections"][0]["questions"][2]
+        q["distractors"] = {"B": {"misconception": "x 是 3 不是負的", "code": "sign_not_flipped", "unit": "A-7-3"}, "C": {"misconception": "要算到 15 才對"},
+                            "D": {"code": "寫中文", "unit": "A-7-3"}, "A": "亂寫"}
+        text = self.page(paper)[1]
+        d = self.data(text)
+        self.assertEqual(d["items"][2]["mis"], {"B": {"code": "sign_not_flipped", "unit": "A-7-3"}})
+        self.assertEqual(d["items"][0]["mis"], {})
+        self.assertNotIn("算到 15", json.dumps(d, ensure_ascii=False))
+
+    def test_fill_answers_that_could_be_misread_are_left_to_the_student(self):
+        ok = {"3/8": "3/8", "{frac(3,8)}": "3/8", "-\\frac{3}{8}": "-3/8", "$-3$": "-3", "\\(5\\)": "5", "1 1/2": "1 1/2", "2³": "2³", "2^3": "2^3"}
+        self.assertEqual({k: pp.plain_answer(k) for k in ok}, ok)
+        for bad in ("1{frac(1,2)}", "{frac(a+b,2)}", "\\frac{a+b}{2}", "{frac(1,2)}π", "\\sqrt{3}", "{sqrt(3)}", "x^{2}", "$x$ 和 $y$", ""):
+            self.assertIsNone(pp.plain_answer(bad), bad)
+
+    def test_shared_options_written_as_a_list(self):
+        words = ["apple", "bridge", "cloud", "dream", "engine"]
+        q = lambda n, a, **k: {"num": n, "stem": f"q{n}", "answer": a, "codes": ["Ac-IV-3"], "solution": "x", **k}  # noqa: E731
+        for sec, groups in (({"options": 5, "shared_options": words}, []), ({"options": words}, []), ({"options": 5}, [{"id": "G", "stimulus_text": "文章", "options": words}]),
+                            ({}, [{"id": "G", "stimulus_text": "文章", "options": dict(zip("ABCDE", words))}])):
+            paper = {"meta": {"subject": "英語", "title": "t"}, "groups": groups,
+                     "sections": [{"title": "s", "type": "choice", "questions": [q(n, a, **({"group": "G"} if groups else {})) for n, a in ((1, "C"), (2, "E"))], **sec}]}
+            text = self.page(paper, force=True)[1]
+            self.assertEqual((text.count(">bridge<"), self.data(text)["items"][1]["key"]), (2, ["E"]), sec)
+
+    def test_answers_in_unusual_spellings(self):
+        tf = lambda a: self.data(self.page({"meta": {"subject": "數學", "title": "t"}, "sections": [{"type": "truefalse", "questions": [  # noqa: E731
+            {"num": 1, "stem": "s", "answer": a, "solution": "x"}]}]}, force=True)[1])["items"][0]["key"]
+        self.assertEqual([tf(a) for a in ("◯", "Ｏ", "正確", True, "Ｘ", "錯誤", False)], [["O"]] * 4 + [["X"]] * 3)
+        for a in (None, "N"):
+            with self.assertRaises(pp.PageError):
+                tf(a)
+        mixed = {"meta": {"subject": "數學", "title": "t"}, "sections": [{"type": "mixed", "questions": [
+            {"num": 1, "stem": "s", "options": ["1", "2", "3"], "answer": "AC", "solution": "x"}, {"num": 2, "stem": "s", "answer": ["甲", None], "item_type": "fill"}]}]}
+        with self.assertRaises(pp.PageError) as cm:
+            self.page(mixed)
+        self.assertEqual(cm.exception.problems, ["第 2 題：填充題有一格沒有答案"])
+
+    def test_style_file_read_at_build_time(self):
+        style = self.dir / "s.yaml"
+        style.write_text('colors:\n  paper: { name: x, hex: "#123456", role: "y" }\nfonts:\n  body: { family: "Some Font", w: 1 }\n', "utf-8")
+        text = self.page(style=style)[1]
+        self.assertIn("--paper:#123456", text)
+        self.assertIn('--font:"Some Font",', text)
+        self.assertIn("--brand:" + pp.VARS["brand"][1], text)
+        plain = self.page(style=None, force=True)[1]
+        self.assertIn("--paper:" + pp.VARS["paper"][1], plain)
+
+    def test_personal_colours_are_not_copied_into_the_skill(self):
+        if not pp.STYLE.is_file():
+            self.skipTest("沒有個人風格檔")
+        own = set(re.findall(r"#[0-9A-Fa-f]{6}", pp.STYLE.read_text("utf-8").upper())) - {"#FFFFFF"}
+        used = set(re.findall(r"#[0-9A-Fa-f]{6}", (pp.TEMPLATE.read_text("utf-8") + Path(pp.__file__).read_text("utf-8")).upper()))
+        self.assertEqual(own & used, set())
+
+    def test_contrast_of_text_colours(self):
+        def lum(h):
+            v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+            return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+        ratio = lambda a, b: (max(lum(a), lum(b)) + 0.05) / (min(lum(a), lum(b)) + 0.05)  # noqa: E731
+        for style in (None, pp.STYLE):
+            c = pp.read_style(style)[0]
+            for fg, bg in (("ink", "paper"), ("ink", "card"), ("sub", "paper"), ("sub", "card"), ("brand-deep", "brand-mist"), ("brand-deep", "card"),
+                           ("ok-deep", "ok-mist"), ("bad-deep", "bad-mist"), ("ink", "mark-mist"), ("ok-deep", "card"), ("bad-deep", "card")):
+                self.assertGreaterEqual(ratio(c[fg], c[bg]), 4.5, f"{fg} on {bg} ({style})")
+
+    def test_unfinished_workflow_is_mentioned(self):
+        (self.dir / "workflow-state.json").write_text(json.dumps({"steps": {"自檢": {"status": "done"}, "審查": {"status": "open"}}}), "utf-8")
+        self.assertTrue(any("審查、盲測" in w for w in self.page()[0]["warnings"]))
+
+    def test_cli(self):
+        p = self.put(sample())
+        code, out = run("paper", p, "--out", self.dir / "cli", "--style", "none")
+        self.assertEqual(code, 0, out)
+        page = re.search(r"OK (.+\.html)", out)[1]
+        self.assertEqual(run("check", page)[0], 0)
+        self.assertEqual(run("paper", self.dir / "none.json", "--out", self.dir / "cli")[0], 1)
+        code, out = run("sheet", "--out", self.dir / "cli", "--size", "201")
+        self.assertEqual((code, "1～200" in out), (1, True))
+        self.assertEqual(run("sheet", "--out", self.dir / "cli", "--size", "10", "--multi", "9-12")[0], 1)
+        code, out = run("sheet", "--out", self.dir / "cli", "--size", "10", "--multi", "8-9", "--manual", "10")
+        self.assertEqual(code, 0, out)
+        text = Path(re.search(r"OK (.+\.html)", out)[1]).read_text("utf-8")
+        self.assertNotIn(TAG, re.sub(r"<script.*?</script>", "", text, flags=re.S))
+
+    def test_sheet_settings_are_checked(self):
+        bad = lambda word, **k: self.assertIn(word, " ".join(self.assertRaisesProblems(**k)))  # noqa: E731
+        for m in (float("nan"), float("inf"), -5, 0, 601):
+            bad("考試時間", minutes=m)
+        bad("同時寫在", size=10, multi="3-6", manual="5")
+        bad("看不懂", size=10, multi="6-3")
+        r = pp.make_sheet(self.dir / "s", multi="7–9", manual="26-27")          # 沒寫題數：開到第 27 題；破折號也收
+        cfg = self.data(r["path"].read_text("utf-8"))["cfg"]
+        self.assertEqual((cfg["size"], cfg["multi"], cfg["manual"]), (27, "7-9", "26-27"))
+        self.assertEqual(pp.make_sheet(self.dir / "s", multi="7–9", manual="26-27")["id"], r["id"])
+        self.assertNotEqual(pp.make_sheet(self.dir / "s2", multi="7–9", manual="26-27")["id"], r["id"])
+        self.assertEqual(run("sheet", "--out", self.dir / "s3", "--manual", "26-27")[0], 0)
+        self.assertEqual(run("sheet", "--out", self.dir / "s3", "--minutes", "nan")[0], 1)
+
+    def assertRaisesProblems(self, **k):
+        with self.assertRaises(pp.PageError) as cm:
+            pp.make_sheet(self.dir / "bad", **k)
+        return cm.exception.problems
+
+    def test_check_of_a_file_in_another_encoding(self):
+        f = self.dir / "x.html"
+        f.write_bytes("<p>練習</p>".encode("big5"))
+        code, out = run("check", f)
+        self.assertEqual((code, "不是 UTF-8" in out), (1, True))
+
+    def test_focus_falls_back_to_the_whole_code(self):
+        diag = lambda sub: {"subjects": {"英語": {"codes": [{"code": "Ad-IV-1", "subtopic": sub, "status": "弱點"}]}}}  # noqa: E731
+        items = [{"units": ["Ad-IV-1"]}, {"units": ["Ad-IV-1｜比較級"]}, {"units": ["Ad-IV-10"]}]
+        self.assertEqual([f["unit"] for f in pp.focus_units(diag("比較級"), "英語", items)], ["Ad-IV-1｜比較級"])
+        self.assertEqual([f["unit"] for f in pp.focus_units(diag("現在完成式"), "英語", items)], ["Ad-IV-1", "Ad-IV-1｜比較級"])
+        self.assertEqual([f["unit"] for f in pp.focus_units(diag(None), "英語", items)], ["Ad-IV-1"])
+
+    def test_diagnosis_orders_the_adaptive_deck(self):
+        diag = {"subjects": {"數學": {"codes": [{"code": "N-7-5", "status": "弱點"}, {"code": "Z-9-9", "status": "弱點"},
+                                              {"code": "A-7-3", "status": "待觀察"}, {"code": "N-7-9", "status": "已掌握"}]}}}
+        f = self.dir / "DIAGNOSIS.json"
+        f.write_text(json.dumps(diag, ensure_ascii=False), "utf-8")
+        r, text = self.page(mode="adaptive", diagnosis=f)
+        self.assertEqual(self.data(text)["focus"], [{"unit": "N-7-5", "level": 1}, {"unit": "A-7-3", "level": 2}])
+
+
+@unittest.skipUnless(NODE, "需要 Node 才能單獨測頁面裡的規則")
+class LogicTest(Base):
+    def node(self, body, extra=None):
+        src = re.search(r'<script id="logic">(.*?)</script>', pp.TEMPLATE.read_text("utf-8"), re.S)[1]
+        code = src + "\nconst assert=require('node:assert/strict');\nconst X=" + json.dumps(extra or {}, ensure_ascii=False) + ";\n" + body
+        r = subprocess.run([NODE, "-"], input=code, text=True, encoding="utf-8", capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+
+    def test_answer_key_formats(self):
+        self.node(r"""
+const it=sheetItems({size:4,labels:"ABCD",multi:"3",manual:""});
+const L=s=>parseKey(s,it);
+assert.deepEqual(L("ａ　b AC -"),[["A"],["B"],["A","C"],null]);
+assert.deepEqual(L("AbCD"),[["A"],["B"],["C"],["D"]]);
+assert.deepEqual(L("A, B、CA\n-"),[["A"],["B"],["A","C"],null]);
+assert.deepEqual(L("1.A 2.B 3.AC 4.-"),[["A"],["B"],["A","C"],null]);
+assert.deepEqual(L("4) D 3) C 2) B 1) A"),[["A"],["B"],["C"],["D"]]);
+assert.equal(L("  \n"),null);
+for(const bad of ["A B C","A B C D A","A A C AE","A B C AA","1.A 2.B 3.C","1.A 1.B 3.C 4.D","A B C Z"])assert.throws(()=>L(bad),/./,bad);
+assert.throws(()=>L("1.A 2.B 3.C"),/第 4 題沒有答案/);
+const ten=sheetItems({size:10,labels:"ABCD",multi:"",manual:""});
+assert.equal(parseKey("ABCDA BCDAB",ten).length,10);
+assert.throws(()=>parseKey("AB CD ABCDAB",ten));
+const num=sheetItems({size:3,labels:"12345",multi:"2",manual:""});
+assert.deepEqual(parseKey("3 135 -",num),[["C"],["A","C","E"],null]);
+const tf=sheetItems({size:4,labels:"○×",multi:"",manual:""});
+assert.deepEqual(parseKey("○ × O X",tf),[["O"],["X"],["O"],["X"]]);
+const man=sheetItems({size:3,labels:"ABCD",multi:"",manual:"3"});
+assert.throws(()=>parseKey("A B C",man),/自己核對/);
+assert.equal(sheetItems({size:200,labels:"ABCD",multi:"",manual:""}).length,200);
+assert.throws(()=>ranges("3-1",5));assert.throws(()=>ranges("0",5));assert.throws(()=>ranges("x",5));
+""")
+
+    def test_judging(self):
+        self.node(r"""
+const pick={kind:"pick",key:["A","C"],labels:["A","B","C"],multi:true};
+assert.equal(judge(pick,["C","A"]).v,"correct");
+assert.equal(judge(pick,["A"]).v,"incorrect");           // 少選一個不給部分分
+assert.equal(judge(pick,["A","B","C"]).v,"incorrect");
+assert.equal(judge(pick,[]).v,"blank");
+assert.equal(judge(pick,undefined).v,"blank");
+const nokey={...pick,key:null};
+assert.equal(judge(nokey,["A"]).v,"unrated");
+assert.deepEqual(judge(nokey,["A"],true),{v:"correct",b:"self"});
+const fill={kind:"fill",exact:["3/8","-2"],key:null};
+assert.deepEqual(judge(fill,["３/８"," −2"]),{v:"correct",b:"exact"});
+assert.equal(judge(fill,["0.375","-2"]).v,"unrated");    // 寫法不同不判錯，給學生自己核對
+assert.deepEqual(judge(fill,["0.375","-2"],true),{v:"correct",b:"self"});
+assert.equal(judge(fill,["",""]).v,"blank");
+assert.equal(judge(fill,["",""],true).v,"blank");         // 沒寫就是沒作答，不能自己核對成對的
+const one=(x,y)=>judge({kind:"fill",exact:[x],key:null},[y]).v;
+for(const [x,y] of [["1 1/2","11/2"],["11/2","1 1/2"],["2³","23"],["10⁸","108"],["x²","x2"],["½","1/2"],["3 4","34"],["in to","into"],["1,2","12"],["A","a"],[null,"3"],[null,""]])
+  assert.notEqual(one(x,y),"correct",x+" / "+y);           // 拿不準的一律不自動算對
+for(const [x,y] of [["1 1/2"," 1  1/2 "],["3/8","3 / 8"],["x=3","ｘ ＝ ３"],["-3","−3"],["2³","2³"],["(1,2)","( 1 , 2 )"]])assert.equal(one(x,y),"correct",x+" / "+y);
+const match={kind:"match",key:["B","A"],labels:["A","B"]};
+assert.equal(judge(match,["B","A"]).v,"correct");assert.equal(judge(match,["B",""]).v,"incorrect");assert.equal(judge(match,["",""]).v,"blank");
+const open={kind:"open",key:null};
+assert.equal(judge(open,{t:"",p:false}).v,"blank");assert.equal(judge(open,{t:"",p:true}).v,"unrated");
+assert.equal(judge(open,{t:"",p:false},false).v,"incorrect");
+assert.equal(clockText(3605000),"01:00:05");assert.equal(clockText(65000),"01:05");
+""")
+
+    def test_next_item(self):
+        self.node(r"""
+const lv=["易","中","難"], q=(u,d,ctx="")=>({units:[].concat(u),difficulty:lv[d-1],ctx});
+const log=(...r)=>r.map(([i,v])=>({i,v:v?"correct":"incorrect"}));
+let deck=[q("A",1),q("A",2),q("A",3),q("B",1),q("B",2),q("B",3)];
+assert.equal(pickNext(deck,[]),1);                                  // 從中開始
+assert.equal(pickNext(deck,log([1,false])),0);                      // 答錯：同能力低一級
+assert.equal(pickNext(deck,log([1,true])),2);                       // 答對：往上一級
+assert.equal(pickNext(deck,log([1,true],[2,true])),4);              // 最上面也對了、連對兩題：換下一個能力
+assert.equal(pickNext(deck,log([1,false],[0,false])),2);            // 沒有更低的新題：同能力用最接近的
+assert.equal(pickNext(deck,log([1,false],[0,true],[2,true])),4);
+assert.equal(pickNext(deck,[],1),0);
+assert.equal(pickNext(deck,[],2,[{unit:"B",level:1}]),3);           // 診斷的弱點先練，從易開始
+assert.equal(pickNext(deck,log([4,false],[3,true],[5,false]),2),1); // B 沒有新題了，換 A
+assert.equal(pickNext(deck,log(...deck.map((_,i)=>[i,true]))),null);// 全部練完就停
+deck=[q("A",2,"市場"),q("A",1,"市場"),q("A",1,"實驗")];
+assert.equal(pickNext(deck,log([0,false])),2);                      // 一樣接近時先換情境
+deck=[q("A",3),q("A",1,"x"),q("B",2)];
+assert.equal(pickNext(deck,log([0,false])),1);                      // 缺中就用最接近的
+deck=[q("A",3),q("A",3),q("A",1),q("A",1)];
+assert.equal(pickNext(deck,log([0,false]),3),2);                    // 沒有中：答錯取簡單的，不再給一樣難的
+deck=[q("A",1),q("A",1),q("A",3),q("A",3)];
+assert.equal(pickNext(deck,log([0,true]),1),2);                     // 沒有中：答對取難的
+deck=[q("A",2,"x"),q("A",1,"x"),q("A",3,"y")];
+assert.equal(pickNext(deck,log([0,false])),1);                      // 方向比換情境重要
+deck=[q("A",2),q("A",2),q("A",1)];
+assert.equal(pickNext(deck,[{i:0,v:"unrated"}]),1);                 // 沒核對的算用過，但不算答錯
+deck=[q("A",2),q(["A","B"],1),q("B",1)];
+assert.equal(pickNext(deck,log([0,false])),1);                      // 一題有兩個能力，有交集就算
+deck=[q("A",2),q("A",3),q("B",2),q("B",3),q("A",1),q("C",2)];
+assert.equal(pickNext(deck,log([0,true],[1,true],[2,true],[5,true])),3);   // A 過關了、B 還沒往上：先 B，不回 A 出簡單的
+deck=[q("A",2),q("A",3),q("A",1),q("A",1),q("B",2)];
+assert.equal(pickNext(deck,log([0,true],[1,true],[4,true])),2);     // 都過關、沒有別的可練才回頭
+deck=[q("A",2),q("A",3),q("A",1),q("A",2),q("B",2)];
+assert.equal(pickNext(deck,log([0,true],[1,true],[2,true])),4);     // 難的答對過，最後一題做的是簡單的也算過關
+// 走完一輪：不重複、每題都出過、能力答錯的先補
+deck=[];for(const u of ["A","B","C"])for(let k=0;k<6;k++)deck.push(q(u,k%3+1,"c"+k));
+const L=[];let seen=new Set(),n;
+while((n=pickNext(deck,L))!==null){assert.ok(!seen.has(n));seen.add(n);L.push({i:n,v:n%2?"correct":"incorrect"})}
+assert.equal(seen.size,18);
+""")
+
+    def test_saved_progress_is_checked(self):
+        d = self.data(self.page()[1])
+        a = self.data(self.page(mode="adaptive", out="a")[1])
+        self.node(r"""
+const D=X.d, s=fresh(D,1000);
+s.rounds[0].ans[0]=["B"];s.rounds[0].ans[4]=["A","C"];s.rounds[0].ans[8]={t:"想法",p:true};s.rounds[0].flag[2]=true;
+const j=()=>JSON.parse(JSON.stringify(s));
+assert.deepEqual(cleanState(j(),D),s);
+const bad=f=>{const c=j();f(c);assert.throws(()=>cleanState(c,D),undefined,f.toString())};
+bad(c=>{c.v=2});bad(c=>{c.attempt="x"});bad(c=>{c.rounds=[]});bad(c=>{c.view=3});bad(c=>{c.rounds[0].ids=[0,1]});bad(c=>{c.rounds[0].ids[0]=99});
+bad(c=>{c.rounds[0].ans[0]=["Z"]});bad(c=>{c.rounds[0].ans[0]=["A","B"]});bad(c=>{c.rounds[0].ans[8]="x"});bad(c=>{c.rounds[0].elapsed=-1});
+bad(c=>{c.rounds[0].self[8]="yes"});bad(c=>{c.rounds.push(newRound([1],1))});
+for(const x of [null,1,"x",[],{}])assert.throws(()=>cleanState(x,D));
+assert.throws(()=>cleanState(j(),X.a));          // 自習頁的進度不會被適性練習讀走
+const t=fresh(X.a,1000);t.log=[{i:0,v:"correct",b:"key",s:3,cause:null,flag:false,pick:"B"}];t.cur=1;
+assert.deepEqual(cleanState(JSON.parse(JSON.stringify(t)),X.a).log,t.log);
+const dup=JSON.parse(JSON.stringify(t));dup.log.push(dup.log[0]);assert.throws(()=>cleanState(dup,X.a));
+""", {"d": d, "a": a})
+
+    def test_record_has_no_question_answer_or_name(self):
+        d = self.data(self.page()[1])
+        self.node(r"""
+const D=X.d, s=fresh(D,Date.UTC(2026,11,28,1,0,0)), r=s.rounds[0];
+r.ans[0]=["A"];r.ans[1]=["C"];r.ans[4]=["A"];r.ans[5]=["3/8"];r.ans[8]={t:"王小明的作答",p:false};r.self[8]=false;r.cause[0]="計算失誤";r.flag[1]=true;D.items[0].mis={A:{code:"sign_not_flipped",unit:"A-7-3"}};
+r.submitted=Date.UTC(2026,11,28,2,0,0);r.elapsed=61000;
+s.rounds.push({...newRound([0,2],1),ans:{0:["B"]},submitted:2});
+const rec=recordOf(D,D.items,s,r.submitted), text=JSON.stringify(rec);
+assert.equal(rec.format,"mock-exam-builder/practice-record");
+assert.deepEqual(rec.items.map(i=>i.verdict),["incorrect","correct","blank","blank","incorrect","correct","blank","blank","incorrect"]);
+assert.deepEqual(rec.items.slice(0,3).map(i=>i.retry),["correct",null,"blank"]);
+assert.deepEqual(rec.items[0].misconception,{code:"sign_not_flipped",unit:"A-7-3"});
+assert.equal(rec.items[0].error_category,"計算失誤");assert.equal(rec.items[1].flagged,true);assert.equal(rec.elapsed_seconds,61);
+for(const w of ["王小明","甲項","詳解","看圖","承材料","正解","3/8","負號"])assert.ok(!text.includes(w),w);
+const keys=new Set();JSON.parse(text,(k,v)=>{keys.add(k);return v});
+for(const k of ["answer","key","stem","options","name","player","response"])assert.ok(!keys.has(k),k);
+assert.match(rec.submitted_at,/^2026-12-28T\d\d:00:00[+-]\d\d:\d\d$/);
+""", {"d": d})
+
+
+@unittest.skipUnless(sync_playwright, "需要 Playwright（python-tools-python）")
+class BrowserTest(Base):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = getattr(cls.pw, os.environ.get("PRACTICE_BROWSER", "chromium")).launch()
+        except Exception as exc:  # noqa: BLE001
+            cls.pw.stop()
+            raise unittest.SkipTest(f"Chromium 開不起來：{exc}") from exc
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def open(self, path, w=1280, h=900, init=None, ctx=None):
+        self.ctx = ctx or self.browser.new_context(viewport={"width": w, "height": h}, accept_downloads=True)
+        if ctx is None:
+            self.net, self.logs = [], []
+            self.addCleanup(self.ctx.close)
+            self.ctx.on("request", lambda r: self.net.append(r.url))
+        page = self.ctx.new_page()
+        page.set_default_timeout(8000)
+        page.on("pageerror", lambda e: self.logs.append(str(e)))
+        page.on("console", lambda m: self.logs.append(m.text) if m.type in ("error", "warning") else None)
+        if init:
+            page.add_init_script(init)
+        page.goto(Path(path).resolve().as_uri())
+        return page
+
+    def clean(self, page):
+        self.assertEqual(self.logs, [])
+        self.assertEqual([u for u in self.net if not u.startswith(("file:", "data:", "blob:"))], [])
+        self.assertIsNone(page.evaluate("window.HACK ?? null"))
+
+    def pick(self, page, i, *labels):
+        for lab in labels:
+            page.locator(f'#q{i} .opt[data-o="{lab}"]').click()
+
+    def button(self, page, name, scope="#panel"):
+        return page.locator(scope).get_by_role("button", name=name, exact=True)
+
+    def small(self, page):
+        """看得到的按鈕、選項、輸入框，哪些小於 48px；以及有沒有橫向捲動。"""
+        return page.evaluate("""() => {
+          const bad=[...document.querySelectorAll('button,.opt,select,textarea,input[type=text],input[type=number],summary')].filter(e=>{
+            const r=e.getBoundingClientRect(), s=getComputedStyle(e);
+            return r.width&&s.visibility!=='hidden'&&(r.height<47.5||r.width<47.5)}).map(e=>(e.textContent||e.tagName).slice(0,20)+' '+e.className);
+          return {bad, over:document.documentElement.scrollWidth-document.documentElement.clientWidth}}""")
+
+    def submit(self, page, ok="交卷"):
+        self.button(page, "交卷").click()
+        page.locator("#dlg").get_by_role("button", name=ok, exact=True).click()
+
+    def download(self, page, scope="#result"):
+        self.button(page, "下載作答紀錄", scope).click()
+        with page.expect_download() as d:
+            page.locator("#dlga").get_by_role("button", name="下載", exact=True).click()
+        dest = self.dir / "records" / d.value.suggested_filename
+        dest.parent.mkdir(exist_ok=True)
+        d.value.save_as(dest)
+        return dest, json.loads(dest.read_text("utf-8"))
+
+    def test_full_round_retry_and_record(self):
+        r, _ = self.page()
+        page = self.open(r["path"])
+        self.assertIn(TAG, page.title())
+        self.assertFalse(page.locator("#s0").is_visible())
+        self.assertTrue(page.locator("#q1 img").evaluate("i => i.complete && i.naturalWidth > 0"))
+        self.assertTrue(page.locator('.stim[data-group="G1"]').is_visible())
+        self.pick(page, 0, "A")                      # 錯
+        self.pick(page, 1, "C", "C", "C")            # 選、取消、再選 → 對
+        self.pick(page, 2, "A")                      # 對
+        self.pick(page, 4, "A")                      # 多選少選一個 → 錯
+        page.fill("#q5 input", "３/8")               # 填充寫法相同
+        self.pick(page, 6, "X")
+        page.select_option("#q7 select >> nth=0", "B")
+        page.select_option("#q7 select >> nth=1", "A")
+        page.fill("#q8 textarea", "王小明想的")
+        page.locator("#q1 .flag").click()
+        self.assertEqual(page.locator("#count").inner_text(), "已作答 8／9 題　標記 1 題")
+        self.button(page, "交卷").click()
+        self.assertIn("選擇 第 4 題", page.locator("#dlgb").inner_text())
+        page.locator("#dlg").get_by_role("button", name="交卷", exact=True).click()
+        self.assertTrue(page.locator("#q0 input").first.is_disabled())
+        self.assertIn("✗ 答錯", page.locator("#q0 .verdict").inner_text())
+        self.assertIn("✓ 正解", page.locator('#q0 .opt[data-o="B"]').inner_text())
+        self.assertIn("✗ 答錯", page.locator("#q4 .verdict").inner_text())
+        self.assertIn("沒有作答", page.locator("#q3 .verdict").inner_text())
+        self.assertIn("還沒核對", page.locator("#q8 .verdict").inner_text())
+        page.locator("#q0").get_by_role("button", name="看詳解").click()
+        self.assertIn("第 1 題的詳解文字", page.locator("#s0").inner_text())
+        page.select_option("#q0 .after select", "計算失誤")
+        page.locator("#q8").get_by_role("button", name="還沒全對").click()
+        self.assertIn("對答案 5／8 題", page.locator("#result .num").inner_text())
+        self.assertNotIn("級分 ", page.locator("#result .num").inner_text())
+        # 重練：答錯（1、多選、非選）、沒答（4）、標記（2）
+        self.button(page, "重練 5 題").click()
+        page.locator("#dlg").get_by_role("button", name="開始重練").click()
+        self.assertEqual(page.locator("#list .q:visible").evaluate_all("l => l.map(e => e.id)"), ["q0", "q1", "q3", "q4", "q8"])
+        self.assertFalse(page.locator("#s0").is_visible())
+        self.pick(page, 0, "B")
+        self.pick(page, 3, "A")
+        self.button(page, "交出這次重練").click()
+        page.locator("#dlg").get_by_role("button", name="交卷", exact=True).click()
+        self.button(page, "回到原卷結果").click()
+        self.assertIn("✗ 答錯", page.locator("#q0 .verdict").inner_text())
+        path, rec = self.download(page)
+        by = {i["id"]: i for i in rec["items"]}
+        self.assertEqual((by["選擇1"]["verdict"], by["選擇1"]["retry"], by["選擇1"]["error_category"]), ("incorrect", "correct", "計算失誤"))
+        self.assertEqual(by["選擇4"]["retry"], "incorrect")
+        self.assertEqual((by["非選1"]["verdict"], by["非選1"]["basis"]), ("incorrect", "self"))
+        self.assertNotIn("王小明", path.read_text("utf-8"))
+        self.clean(page)
+
+    def test_reopen_continues_and_changed_paper_does_not(self):
+        r, _ = self.page()
+        page = self.open(r["path"])
+        self.pick(page, 0, "D")
+        self.pick(page, 4, "B", "C")
+        page.fill("#q8 textarea", "寫到一半")
+        page.evaluate("localStorage.length")
+        page.close()
+        page = self.open(r["path"], ctx=self.ctx)
+        self.assertTrue(page.locator('#q0 input[value="D"]').is_checked())
+        self.assertEqual(page.locator("#q4 input:checked").count(), 2)
+        self.assertEqual(page.input_value("#q8 textarea"), "寫到一半")
+        self.assertEqual(self.button(page, "繼續計時").count(), 1)
+        page.close()
+        paper = sample()
+        paper["sections"][0]["questions"][0]["stem"] = "題目改過了"
+        self.page(paper, force=True)
+        page = self.open(r["path"], ctx=self.ctx)
+        self.assertEqual(page.locator("#list input:checked").count(), 0)
+        self.assertIn("題目內容不同", page.locator("#notice").inner_text())
+        self.clean(page)
+
+    def test_clock_resumes_after_reopening_but_respects_pause(self):
+        r, _ = self.page()
+        page = self.open(r["path"])
+        self.pick(page, 0, "A")
+        page.reload()
+        self.assertEqual(self.button(page, "繼續計時").count(), 1)
+        self.pick(page, 1, "A")                                      # 重開後一作答就接著走
+        self.assertEqual(self.button(page, "暫停").count(), 1)
+        self.button(page, "暫停").click()
+        self.pick(page, 2, "A")
+        self.assertEqual(self.button(page, "繼續計時").count(), 1)   # 自己按的暫停不被作答取消
+        page.reload()
+        self.pick(page, 3, "A")
+        self.assertEqual(self.button(page, "繼續計時").count(), 1)
+
+    def test_time_away_is_not_counted(self):
+        r, _ = self.page()
+        page = self.open(r["path"], init="const N=Date.now;window.LATER=0;Date.now=()=>N()+window.LATER")
+        self.pick(page, 0, "A")
+        page.evaluate("window.LATER=9*3600e3")                       # 頁面開著過了一夜
+        self.pick(page, 1, "C")
+        self.assertIn("沒有算進用時", page.locator("#notice").inner_text())
+        self.submit(page)
+        self.assertLess(self.download(page)[1]["elapsed_seconds"], 60)
+        ad, _ = self.page(mode="adaptive", out="a")
+        page = self.open(ad["path"], init="const N=Date.now;window.LATER=0;Date.now=()=>N()+window.LATER")
+        i = page.locator("#list .q:visible").get_attribute("data-i")
+        page.evaluate("window.LATER=25*3600e3")
+        self.pick(page, int(i), "A")
+        page.get_by_role("button", name="核對答案").click()
+        rec = self.download(page, "#panel")[1]
+        self.assertEqual((rec["items"][0]["seconds"], rec["elapsed_seconds"]), (None, 0))
+
+    def test_restart_clears_everything_and_cards_do_not_share_progress(self):
+        a, b = pp.make_sheet(self.dir / "a", size=5), pp.make_sheet(self.dir / "b", size=5)
+        key = "practice-page:v1:sheet:" + a["id"]
+        page = self.open(a["path"], init=f"if(!sessionStorage.x){{sessionStorage.x=1;localStorage.setItem({json.dumps(key)},'{{壞掉的舊作答')}}")
+        self.assertIsNotNone(page.evaluate(f"localStorage.getItem({json.dumps(key + ':broken')})"))
+        self.pick(page, 0, "A")
+        self.button(page, "重新開始").click()
+        page.locator("#dlga").get_by_role("button", name="清掉並重新開始").click()
+        self.assertEqual(page.evaluate("Object.keys(localStorage).filter(k => (localStorage.getItem(k)||'').includes('壞掉')).length"), 0)
+        self.pick(page, 1, "A")
+        page = self.open(b["path"], ctx=self.ctx)
+        self.assertEqual(page.locator("#count").inner_text(), "已作答 0／5 題")
+
+    def test_two_decks_with_the_same_name_are_not_called_edited(self):
+        def deck(first):
+            return {"meta": {"subject": "數學", "title": "會考數學練習（2 題）", "private": True}, "sections": [{"title": "選擇題", "type": "choice", "questions": [
+                choice(n, f"題{first + n}", source=f"bank:115-{first + n:02d}") for n in (1, 2)]}]}
+        page = self.open(self.page(deck(0), out="a")[0]["path"])
+        self.pick(page, 0, "A")
+        page = self.open(self.page(deck(5), out="b")[0]["path"], ctx=self.ctx)
+        self.assertFalse(page.locator("#notice").is_visible())
+        edited = deck(0)
+        edited["sections"][0]["questions"][0]["stem"] = "改過"
+        page = self.open(self.page(edited, out="c")[0]["path"], ctx=self.ctx)
+        self.assertIn("題目內容不同", page.locator("#notice").inner_text())
+
+    def test_blank_fill_cannot_be_marked_right(self):
+        r, _ = self.page()
+        page = self.open(r["path"])
+        self.submit(page)
+        self.assertEqual(page.locator("#q5 [data-k^=self]").count(), 0)
+        page.locator("#q8").get_by_role("button", name="寫在紙上，我對了").click()      # 非選可能寫在紙上忘了勾
+        rec = self.download(page)[1]
+        self.assertEqual([i["verdict"] for i in rec["items"]][5::3], ["blank", "correct"])
+
+    def test_tables_do_not_split_numbers_on_a_phone(self):
+        paper = sample()
+        wide = [["年度", "國小", "國中", "高中", "大學", "合計"]] + [[str(y), "12345", "23456", "34567", "45678", "116046"] for y in (113, 114)]
+        paper["groups"][0]["table"] = wide
+        paper["sections"][0]["questions"][0]["table"] = [["項目", "說明"], ["1234567", "這是一段很長很長的說明文字，要能換行，不能把整張表撐成一長條，看的人才不用一直左右捲。" * 2]]
+        page = self.open(self.page(paper)[0]["path"], 375, 812)
+        got = page.evaluate("""() => {
+          const lines = c => { const r = document.createRange(); r.selectNodeContents(c); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size };
+          const long = document.querySelector('#q0 td.long');
+          return {nums: Math.max(...[...document.querySelectorAll('td')].filter(c => /^[0-9]+$/.test(c.textContent)).map(lines)), long: lines(long), longW: long.getBoundingClientRect().width,
+            inner: [...document.querySelectorAll('.tbl')].some(t => t.scrollWidth > t.clientWidth), page: document.documentElement.scrollWidth}}""")
+        self.assertEqual((got["nums"], got["inner"], got["page"]), (1, True, 375))
+        self.assertGreater(got["long"], 2)
+        self.assertLess(got["longW"], 375)
+
+    def test_brace_grows_with_the_rows(self):
+        """聯立式的大括號要跟著列數拉高；少了樣式就只剩一個字高，兩三條式子看不出是一組。"""
+        paper = sample()
+        rows = ["x+y=1", "x-y=2", "y+z=3", "z=4"]
+        for i, n in enumerate((2, 3, 4)):
+            paper["sections"][0]["questions"][i]["stem"] = "解 {cases(" + "; ".join(rows[:n]) + ")}"
+        page = self.open(self.page(paper)[0]["path"])
+        got = page.evaluate("""() => [0, 1, 2].map(i => ['.lb', '.mat.cases'].map(s => document.querySelector('#q' + i + ' .stem ' + s).getBoundingClientRect().height))""")
+        for n, (brace, box) in zip((2, 3, 4), got):
+            self.assertTrue(0.75 < brace / box < 1.4, f"{n} 列：括號 {brace:.0f}px、式子 {box:.0f}px")
+        self.assertTrue(got[0][0] < got[1][0] < got[2][0], got)
+
+    def test_broken_and_blocked_storage(self):
+        r, text = self.page()
+        key = "practice-page:v1:paper:" + self.data(text)["id"]
+        for raw in ("{壞掉", "null", '{"v":1}', "[]"):
+            page = self.open(r["path"], init=f"if(!sessionStorage.x){{sessionStorage.x=1;localStorage.setItem({json.dumps(key)},{json.dumps(raw)})}}")
+            self.assertIn("讀不出來", page.locator("#notice").inner_text(), raw)
+            self.pick(page, 0, "A")
+            page.reload()
+            self.assertTrue(page.locator('#q0 input[value="A"]').is_checked())
+            self.clean(page)
+        page = self.open(r["path"], init="Object.defineProperty(window,'localStorage',{get(){throw new DOMException('no','SecurityError')}})")
+        self.assertIn("不能存進度", page.locator("#notice").inner_text())
+        self.pick(page, 0, "A")
+        self.submit(page)
+        self.assertEqual(self.download(page)[1]["items"][0]["verdict"], "incorrect")
+        page = self.open(r["path"], init="Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')}")
+        self.pick(page, 0, "A")
+        self.assertIn("不能存進度", page.locator("#notice").inner_text())
+
+    def test_two_tabs_do_not_overwrite_each_other(self):
+        r, _ = self.page()
+        a = self.open(r["path"])
+        b = self.open(r["path"], ctx=self.ctx)
+        self.pick(a, 0, "A")
+        b.locator("#q0 input[value=A]:checked").wait_for(state="attached")
+        self.pick(b, 1, "B")
+        a.locator("#q1 input[value=B]:checked").wait_for(state="attached")
+        self.assertTrue(a.locator('#q0 input[value="A"]').is_checked())
+        self.assertIn("另一個分頁", a.locator("#notice").inner_text())
+
+    def test_phone_width_and_targets(self):
+        r, _ = self.page()
+        ad, _ = self.page(mode="adaptive", out="a")
+        sh = pp.make_sheet(self.dir / "s", size=30, labels="ABCDE", multi="5-6", manual="30")
+        for path in (r["path"], ad["path"], sh["path"]):
+            for w, h in ((375, 812), (320, 640), (1280, 860)):
+                page = self.open(path, w, h)
+                got = self.small(page)
+                self.assertEqual((got["over"], got["bad"]), (0, []), f"{path.name} {w}")
+                if w < 860:
+                    page.locator("#more").click()
+                    got = self.small(page)
+                    self.assertEqual((got["over"], got["bad"]), (0, []), f"{path.name} {w} 展開")
+                self.clean(page)
+                page.close()
+        page = self.open(r["path"], 375, 812)
+        self.pick(page, 0, "A")
+        page.locator("#more").click()
+        self.submit(page)
+        page.locator("#q0").get_by_role("button", name="看詳解").click()
+        got = self.small(page)
+        self.assertEqual((got["over"], got["bad"]), (0, []))
+
+    def test_keyboard_only(self):
+        r, _ = self.page()
+        page = self.open(r["path"])
+        page.locator("#q0 input").first.focus()
+        page.keyboard.press("Space")
+        page.keyboard.press("ArrowDown")
+        self.assertTrue(page.locator('#q0 input[value="B"]').is_checked())
+        page.locator("#q4 input").first.focus()
+        page.keyboard.press("Space")
+        page.keyboard.press("Alt+Tab" if os.environ.get("PRACTICE_BROWSER") == "webkit" else "Tab")   # Safari 預設用 Option＋Tab 走到按鈕與選項
+        page.keyboard.press("Space")
+        self.assertEqual(page.locator("#q4 input:checked").count(), 2)
+        self.button(page, "交卷").focus()
+        page.keyboard.press("Enter")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.locator("#dlg").evaluate("d => d.open"))
+        self.button(page, "交卷").focus()
+        page.keyboard.press("Enter")
+        page.locator("#dlg").get_by_role("button", name="交卷", exact=True).focus()
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate("document.activeElement.id"), "result")
+        self.clean(page)
+
+    def test_blank_sheet(self):
+        sh = pp.make_sheet(self.dir, title="段考答題卡", size=6, subject="數學", multi="4", manual="6", minutes=0.01)
+        page = self.open(sh["path"])
+        self.pick(page, 0, "A")
+        self.pick(page, 1, "B")
+        self.pick(page, 3, "A", "C")
+        page.fill("#q5 textarea", "寫在這裡")
+        page.locator("#notice", has_text="超過考試時間").wait_for()
+        self.submit(page)
+        page.locator("#dlg textarea").fill("A C B AC")
+        page.locator("#dlga").get_by_role("button", name="核對").click()
+        self.assertIn("要 6 個答案", page.locator("#dlge").inner_text())
+        page.locator("#dlg textarea").fill("A C B AC D -")
+        page.locator("#dlga").get_by_role("button", name="核對").click()
+        self.assertIn("對答案 2／5 題", page.locator("#result .num").inner_text())
+        hint = page.locator("#result").inner_text()
+        self.assertIn("逐題對照手上的解答", hint)               # 答案貼過了，卡上也沒有詳解可看
+        self.assertNotIn("看詳解", hint)
+        page.locator("#q5").get_by_role("button", name="我對了").click()
+        path, rec = self.download(page)
+        self.assertEqual([i["verdict"] for i in rec["items"]], ["correct", "incorrect", "blank", "correct", "blank", "correct"])
+        self.assertEqual((rec["mode"], rec["subject"], rec["items"][5]["basis"]), ("sheet", "數學", "self"))
+        # 改答案：原來的作答留著，重新核對；重開還在
+        self.button(page, "修改答案").click()
+        page.locator("#dlg textarea").fill("ABCDAB")
+        page.locator("#dlga").get_by_role("button", name="核對").click()
+        self.assertIn("自己核對", page.locator("#dlge").inner_text())
+        page.locator("#dlg textarea").fill("A B B AC D -")
+        page.locator("#dlga").get_by_role("button", name="核對").click()
+        self.assertIn("對答案 3／5 題", page.locator("#result .num").inner_text())
+        page.reload()
+        self.assertIn("對答案 3／5 題", page.locator("#result .num").inner_text())
+        self.clean(page)
+
+    def test_sheet_settings(self):
+        sh = pp.make_sheet(self.dir, size=5)
+        page = self.open(sh["path"])
+        self.pick(page, 0, "B")
+        self.pick(page, 0, "B")                       # 再點一次就取消
+        self.assertEqual((page.locator("#list input:checked").count(), page.locator("#count").inner_text()), (0, "已作答 0／5 題"))
+        self.pick(page, 0, "B")
+        self.pick(page, 0, "A")
+        self.assertTrue(page.locator('#q0 input[value="A"]').is_checked())
+        self.button(page, "設定題數與選項").click()
+        f = page.locator("#dlgb input, #dlgb select")
+        f.nth(2).fill("201")
+        page.locator("#dlga").get_by_role("button", name="套用").click()
+        self.assertIn("1～200", page.locator("#dlge").inner_text())
+        f.nth(2).fill("5")
+        f.nth(4).fill("2-3")
+        page.locator("#dlga").get_by_role("button", name="套用").click()
+        self.assertTrue(page.locator('#q0 input[value="A"]').is_checked())      # 只改題型：作答留著
+        self.pick(page, 1, "A", "B")
+        self.assertEqual(page.locator("#q1 input:checked").count(), 2)
+        self.button(page, "設定題數與選項").click()
+        page.locator("#dlgb input").nth(1).fill("200")
+        page.locator("#dlga").get_by_role("button", name="套用").click()
+        self.assertEqual((page.locator(".q").count(), page.locator("#list input:checked").count()), (200, 0))
+        self.clean(page)
+
+    def test_adaptive_round(self):
+        paper = sample()
+        paper["sections"] = [{"title": "選擇", "type": "choice", "questions": [
+            choice(n + 1, f"題目{n + 1}", "A", code, diff) for n, (code, diff) in enumerate(
+                [("A-7-3", "易"), ("A-7-3", "中"), ("A-7-3", "難"), ("N-7-9", "易"), ("N-7-9", "中"), ("N-7-9", "難")])]},
+            {"title": "非選", "type": "essay", "questions": [{"num": 1, "stem": "說明理由", "codes": ["N-7-9"], "difficulty": "難", "solution": "參考", "source": "self"}]}]
+        paper["groups"] = []
+        r, _ = self.page(paper, mode="adaptive")
+        page = self.open(r["path"], 375, 812)
+        order = []
+
+        def answer(label):
+            i = int(page.locator("#list .q:visible").get_attribute("data-i"))
+            order.append(i)
+            self.assertFalse(page.locator(f"#s{i}").is_visible())
+            self.pick(page, i, label)
+            page.get_by_role("button", name="核對答案").click()
+            self.assertTrue(page.locator(f"#s{i}").is_visible())
+            return i
+        answer("B")
+        self.assertEqual(page.evaluate("document.activeElement.textContent"), "下一題")
+        page.get_by_role("button", name="下一題").click()
+        answer("A")
+        page.reload()                                    # 核對完還沒按下一題就關掉：重開停在同一題
+        self.assertIn("✓ 答對", page.locator("#list .q:visible .verdict").inner_text())
+        page.get_by_role("button", name="下一題").click()
+        answer("A")
+        page.get_by_role("button", name="下一題").click()
+        self.assertEqual(order, [1, 0, 2])               # 中錯 → 易對 → 難
+        while page.locator("#list .q:visible").count():
+            i = int(page.locator("#list .q:visible").get_attribute("data-i"))
+            if i == 6:
+                page.fill("#q6 textarea", "因為")
+                page.get_by_role("button", name="看參考答案，自己核對").click()
+                self.assertEqual(page.locator("#q6 .next button").count(), 0)   # 沒自己核對前不能往下
+                page.get_by_role("button", name="我對了").click()
+                order.append(6)
+            else:
+                answer("A")
+            page.locator("#list .q:visible .next button").click()
+        self.assertEqual(sorted(order), list(range(7)))
+        self.assertIn("練了 7 題，答對 6 題", page.locator("#result").inner_text())
+        _, rec = self.download(page)
+        self.assertEqual((rec["mode"], len(rec["items"]), rec["items"][0]["verdict"], rec["items"][0]["difficulty"]), ("adaptive", 7, "incorrect", "中"))
+        self.assertTrue(all(isinstance(i["seconds"], int) for i in rec["items"]))
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 375)
+        self.clean(page)
+
+    def test_answer_seen_but_not_rated_is_not_asked_again(self):
+        q = lambda n: {"num": n, "stem": f"說明{n}", "codes": ["N-7-9"], "difficulty": "中", "solution": "參考", "source": "self"}  # noqa: E731
+        paper = {"meta": {"subject": "數學", "title": "t"}, "sections": [{"title": "非選", "type": "essay", "questions": [q(1), q(2)]}]}
+        page = self.open(self.page(paper, mode="adaptive")[0]["path"])
+        seen = page.locator("#list .q:visible").get_attribute("id")
+        page.locator(f"#{seen} textarea").fill("想")
+        page.get_by_role("button", name="看參考答案，自己核對").click()
+        self.button(page, "結束這一輪").click()
+        self.assertIn("沒核對 1 題", page.locator("#result").inner_text())
+        self.assertEqual([i["verdict"] for i in self.download(page)[1]["items"]], ["unrated"])
+        page.reload()
+        page.locator("#result").get_by_role("button", name="繼續練").click()
+        self.assertNotEqual(page.locator("#list .q:visible").get_attribute("id"), seen)
+        self.clean(page)
+
+    @unittest.skipUnless(DIAGNOSE.exists(), "沒有 learning-diagnosis")
+    def test_page_and_diagnosis_name_a_question_the_same_way(self):
+        paper = sample()
+        paper["sections"][0]["questions"][0]["source"] = "bank:115-07"
+        r, text = self.page(paper)
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(DIAGNOSE.parent)}
+        code = ("import json,sys,diagnose as d;p=json.load(open(sys.argv[1],encoding='utf-8'));"
+                "print(json.dumps([d.question_key(p,s,q) for s in p['sections'] for q in s['questions']]))")
+        got = subprocess.run([sys.executable, "-c", code, str(self.dir / "paper.json")], capture_output=True, text=True, env=env)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        want = [i["ref"] for i in self.data(text)["items"]]
+        self.assertEqual(json.loads(got.stdout), want)
+        self.assertEqual((want[0], len(set(want))), ("bank:115-07", len(want)))
+        for ref in want[1:]:
+            self.assertRegex(ref, r"^q:[0-9a-f]{24}$")
+
+    @unittest.skipUnless(DIAGNOSE.exists(), "沒有 learning-diagnosis")
+    def test_record_changes_the_next_paper(self):
+        """paper.json → 自習頁 → 瀏覽器作答 → 下載 → diagnose.py run → next_paper → check → paper.py plan。"""
+        paper = {"meta": {"subject": "數學", "exam": "段考", "stage": "國中", "title": "端到端卷", "form": "school-國中", "books": ["B2"]}, "groups": [],
+                 "sections": [{"title": "選擇題", "type": "choice", "questions": [
+                     choice(n + 1, f"題目{n + 1}", "A", code, "易") for n, code in enumerate(["A-7-3"] * 4 + ["N-7-9"] * 4 + ["D-7-1"] * 2)]}]}
+        r, _ = self.page(paper)
+        page = self.open(r["path"])
+        for i in range(10):
+            self.pick(page, i, "B" if i < 4 else "A")     # A-7-3 全錯，其他全對
+        self.submit(page)
+        self.download(page)
+        out = self.dir / "diag"
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        call = lambda *a: subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env)  # noqa: E731
+        got = call(DIAGNOSE, "run", self.dir / "records", "--out-dir", out)
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        d = json.loads((out / "DIAGNOSIS.json").read_text("utf-8"))
+        self.assertEqual(d["next_paper"]["focus_codes"], ["A-7-3"])
+        self.assertEqual(d["subjects"]["數學"]["overall"]["graded"], 10)
+        (self.dir / "GRADING.json").write_text(json.dumps({"format": "homework-grader/grading", "version": 1, "subject": "數學",
+            "graded_at": datetime.now().astimezone().isoformat(), "items": [{"id": str(n), "verdict": "incorrect"} for n in range(1, 11)]}), "utf-8")
+        both = call(DIAGNOSE, "run", self.dir / "records", self.dir / "GRADING.json", "--out-dir", self.dir / "both")      # 同一天也考了這份：只算考試
+        self.assertEqual(both.returncode, 0, both.stdout + both.stderr)
+        o = json.loads((self.dir / "both" / "DIAGNOSIS.json").read_text("utf-8"))["subjects"]["數學"]["overall"]
+        self.assertEqual((o["graded"], o["correct"]), (10, 0))
+        self.assertEqual(next(c for c in d["subjects"]["數學"]["codes"] if c["code"] == "A-7-3")["status"], "弱點")
+        chk = call(DIAGNOSE, "check", out / "DIAGNOSIS.json")
+        self.assertIn("errors=0", chk.stdout)
+        for form in (["cap-數學", "--choices", "10"], ["school-國中", "--subject", "數學", "--blocks", "選擇:10x5"]):      # 會考與段考都要接得上
+            plan = call(SCRIPTS / "paper.py", "plan", "--form", *form, "--books", "B1,B2", "--focus-file", out / "DIAGNOSIS.json",
+                        "--seed", "1", "--out", self.dir / "blueprint.json")
+            self.assertEqual(plan.returncode, 0, plan.stdout + plan.stderr)
+            slots = json.loads((self.dir / "blueprint.json").read_text("utf-8"))["slots"]
+            self.assertGreaterEqual(sum(s.get("focus") is True and s.get("codes_hint") == ["A-7-3"] for s in slots), 5, form)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_PRACTICE_PAGE_PY_3EFB7AFA70
+
 # mock-exam-builder/scripts/tests/test_review_items.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_review_items.py")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_review_items.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_REVIEW_ITEMS_PY_81EC4D283C'
@@ -31542,6 +42641,17 @@ class TopicRotationTest(Base):
 
 
 class DistractorAndSolutionTest(Base):
+    def test_multi_with_one_wrong_option_needs_an_omission_note(self):
+        def warns(answer, notes):
+            q = choice(8, answer, distractor_notes=notes)
+            q["options"] = ["甲", "乙", "丙", "丁", "戊"]
+            p = mk({"exam": "學測模擬", "stage": "高中", "form": "gsat-數學A"}, [q])
+            p["sections"][0]["type"] = "multi"
+            return [w for w in gates.run_gates(p, gates.build_profile(p))["warnings"] if "錯誤選項不到兩個" in w]
+        self.assertTrue(warns(["A", "B", "C", "D"], ["(E) 少乘一次"]))
+        self.assertFalse(warns(["A", "B", "C", "D"], ["(E) 少乘一次", "漏選 (C)：以為 x 不能是負數"]))
+        self.assertFalse(warns(["A", "B", "C"], ["(D) 少乘一次", "(E) 正負號"]))
+
     """#35 誘答分欄、#36 詳解點名：只提醒。"""
 
     def cap(self, qs):
@@ -31713,6 +42823,8 @@ class ReviewFixesZTest(Base):
         self.assertEqual(b["visual"]["context"], "某市")
         self.assertEqual(b["visual"]["notes"], "資料來源：自編")
         self.assertEqual(b["figure"]["source"], "某機關")
+        q["figure"].update(source="https://commons.wikimedia.org/wiki/File:Sea_cave.jpg", credit="File:海蝕洞.jpg", alt="海蝕洞")
+        self.assertEqual(workflow.blind_item(q)["figure"], {"path": "f.png", "caption": "圖一"})      # 網址與照片原題名會洩題
         self.assertEqual(b["parts"][0]["table"]["unit"], "元")
         self.assertNotIn("answer", b["parts"][0])
         self.assertNotIn("correct", b["options"][0])
@@ -31782,6 +42894,377 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_REVIEW_ITEMS_PY_81EC4D283C
 
+# mock-exam-builder/scripts/tests/test_review_report.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_review_report.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_review_report.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_REVIEW_REPORT_PY_6DE54BBC64'
+"""review_report.py 的測試：跳脫與離線、時間與題組、排版版本綁定、佔格率、盲解彙整、風格檔、不覆蓋。
+
+執行：在技能資料夾 python-tools-python -m unittest discover -s scripts/tests -p 'test_review_report.py'
+（沒有 PyMuPDF 或 Playwright 時，量 PDF 與瀏覽器寬度的測試會跳過）
+"""
+import contextlib
+import copy
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import editorial as ed  # noqa: E402
+import layout_check  # noqa: E402
+import paper as paper_mod  # noqa: E402
+import review_report as rr  # noqa: E402
+
+PASSAGE = "某城鎮的河岸原本是工廠區，三十年前工廠外移，留下大片空地與舊倉庫，居民對土地的用途有兩種看法。"
+EVIL = '<img src=x onerror="alert(1)"> & <script>alert(2)</script>'
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+
+def item(num, stem, **extra):
+    q = {"num": num, "slot": f"S1-{num}", "stem": stem, "options": [f"{num}甲", f"{num}乙", f"{num}丙", f"{num}丁"], "answer": "B",
+         "solution": f"第 {num} 題先找條件再判斷，故選(B)。", "codes": ["公Ba-IV-1"], "difficulty": "中", "points": 5, "minutes": 2}
+    q.update(extra)
+    return q
+
+
+def mk(questions, groups=(), **meta):
+    m = {"title": "示範卷", "subject": "社會", "exam": "段考", "stage": "國中", "form": "school-國中", "time_minutes": 30}
+    m.update(meta)
+    return {"meta": m, "groups": list(groups), "sections": [{"title": "一、選擇題", "type": "choice", "questions": list(questions)}]}
+
+
+def grouped(**meta):
+    qs = [item(1, "第一個問題"), item(2, "依材料回答", group="G1"), item(3, "再依材料回答", group="G1")]
+    return mk(qs, [{"id": "G1", "nums": [2, 3], "stimulus_text": PASSAGE}], **{"shared_reading_minutes": 3, **meta})
+
+
+def manifest(pages):
+    """pages：每頁有哪些題號；0 代表題組材料。"""
+    return {"schema": layout_check.MANIFEST_SCHEMA, "paper": "paper.json", "layout": "school", "form": "school-國中", "stage": "國中",
+            "page_size": [595, 842], "body_box": [40, 40, 555, 800], "pages": [
+                {"n": i, "kind": "body", "role": "body", "fill_ratio": 0.5, "figures": [], "items": [
+                    {"num": n or None, "bbox": [50, 50 + 20 * k, 500, 60 + 20 * k], "group": None if n == 1 else "G1",
+                     "part": "題幹" if n else None, "sec": 0 if n else None} for k, n in enumerate(nums)]}
+                for i, nums in enumerate(pages, 1)]}
+
+
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.tags, self.attrs, self.text = [], [], ""
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append(tag)
+        self.attrs += attrs
+
+    def handle_data(self, data):
+        self.text += data
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.root = Path(self._t.name)
+
+    def tearDown(self):
+        self._t.cleanup()
+
+    def write(self, name, paper) -> Path:
+        d = self.root / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "paper.json").write_text(json.dumps(paper, ensure_ascii=False), "utf-8")
+        return d / "paper.json"
+
+    def render_folder(self, src: Path, pages, pdfs=()) -> Path:
+        out = src.parent / "out"
+        out.mkdir(exist_ok=True)
+        (out / "layout-manifest.json").write_text(json.dumps(manifest(pages), ensure_ascii=False), "utf-8")
+        rep = paper_mod.Report()
+        paper_mod.write_layout_record(src, out, rep, checked=True, how="layout.py", pdfs=list(pdfs))
+        return out
+
+    def html(self, src, folder=None, style="none", **k):
+        rep = rr.review(src, folder, **k)
+        return rep, rr.render_page([rep], [ed.read(src)], rr.load_style(style))
+
+    def codes(self, rep):
+        return {f["code"] for f in rep["findings"]}
+
+
+class SafetyTests(Base):
+    def test_everything_escaped_and_offline(self):
+        q = item(1, f"題幹 {EVIL} 請看 https://evil.example/a?b=1 與 www.evil.example/c", answer="C",
+                 options=[EVIL, "2 // 3 平行", "https://evil.example/x", "丁"])
+        p = mk([q, item(2, "依材料回答", group=EVIL)], [{"id": EVIL, "nums": [2], "stimulus_text": EVIL}], title=EVIL, exam=EVIL, subject=EVIL)
+        p["sections"][0]["title"] = EVIL
+        rep, html = self.html(self.write("壞", p))
+        page = Page(html)
+        self.assertEqual({t for t in page.tags if t in ("img", "script", "iframe", "link", "object", "form", "input", "a")}, {"a"})
+        self.assertFalse([k for k, _ in page.attrs if k.startswith("on")])
+        self.assertTrue(all(v.startswith("#") for k, v in page.attrs if k in ("href", "src")))
+        self.assertNotRegex(html, r"https?:|www\.|evil\.example")
+        self.assertIn("〔網址〕", page.text)
+        self.assertIn("2 // 3 平行", page.text)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn("default-src 'none'", html)
+        self.assertIn("@media print", html)
+        self.assertNotIn(EVIL, html)
+
+    def test_double_slash_in_the_text_is_not_an_address(self):
+        for s in ("梯形ABCD中AB//CD且兩底相距3.5公分", "直線L//M且相距2.4公分", "A//B.C", "網址以 https:// 開頭代表什麼？"):
+            _, html = self.html(self.write("平行", mk([item(1, s, answer="C")])))
+            self.assertIn("命題複核", html, s)
+        for bad in ('<img src="//a.example/x.png">', "<a href='https://a.example'>x</a>", "<style>@import 'x'</style>", "<style>p{background:url(x)}</style>"):
+            self.assertTrue(rr.EXTERNAL.search(bad), bad)
+        self.assertFalse(rr.EXTERNAL.search("<p>AB//CD.E https: www</p>"))
+
+    def test_json_has_no_question_text_or_answer(self):
+        src = self.write("卷", mk([item(1, "不能外流的題幹", answer="C", solution="不能外流的詳解，故選(B)。")]))
+        rep, html = self.html(src)
+        self.assertNotIn("不能外流", json.dumps(rep, ensure_ascii=False))
+        self.assertIn("不能外流的題幹", html)
+        self.assertNotIn("不能外流的詳解", html)
+
+    def test_paper_not_modified(self):
+        p = grouped()
+        src = self.write("卷", p)
+        before = src.read_bytes()
+        self.html(src)
+        self.assertEqual(src.read_bytes(), before)
+
+    def test_unsafe_output_is_refused(self):
+        rep = rr.review(self.write("卷", grouped()))
+        style = rr.load_style("none")
+        style["font"] = 'x";}</style><script>1</script>'
+        with self.assertRaises(ValueError):
+            rr.render_page([rep], [grouped()], style)
+
+
+class ContentTests(Base):
+    def test_time_shared_once_over_and_missing(self):
+        rep, html = self.html(self.write("a", grouped()))
+        self.assertEqual((rep["timing"]["total_minutes"], rep["timing"]["reserve_minutes"]), (9, 21))
+        self.assertIn("預估用掉作答時間的 30%", html)
+        rep, html = self.html(self.write("b", grouped(time_minutes=8)))
+        self.assertIn("over_budget", self.codes(rep))
+        self.assertIn("超時 1", html)
+        p = grouped()
+        del p["sections"][0]["questions"][0]["minutes"]
+        rep, html = self.html(self.write("c", p))
+        self.assertIsNone(rep["timing"]["total_minutes"])
+        self.assertIn("time_incomplete", self.codes(rep))
+        self.assertNotIn("None", html)
+        for q in p["sections"][0]["questions"]:
+            q.pop("minutes", None)
+        self.assertIn("time_missing", self.codes(rr.review(self.write("d", p))))
+
+    def test_item_diagnostics_are_included(self):
+        rep = rr.review(self.write("a", mk([item(1, "哪一個正確", answer="C")])))
+        f = next(f for f in rep["findings"] if f["code"] == "solution_key_conflict")
+        self.assertEqual(f["items"], ["1"])
+        p = mk([item(1, "", options=[], answer=None)])
+        self.assertTrue(rr.review(self.write("b", p))["skipped"])
+
+    def test_repeated_long_stem_in_one_group(self):
+        p = grouped()
+        stem = "根據材料，兩座果園產量不同的原因，下列敘述何者最為合理？請依據材料判斷。"
+        for q in p["sections"][0]["questions"][1:]:
+            q["stem"] = stem
+        self.assertEqual(next(f["items"] for f in rr.review(self.write("a", p))["findings"] if f["code"] == "repeated_stem"), ["2", "3"])
+        p["sections"][0]["questions"][2]["visual"] = {"type": "chart", "data": [1]}
+        self.assertNotIn("repeated_stem", self.codes(rr.review(self.write("b", p))))
+
+    def test_three_alike_become_one_finding(self):
+        qs = [item(i, f"情境{i}", mechanism="同一個機制", solution="") for i in (1, 2, 3)]
+        got = [f for f in rr.review(self.write("a", mk(qs)))["findings"] if f["code"] == "within_repeat"]
+        self.assertEqual([f["items"] for f in got], [["1", "2", "3"]])
+
+    def test_no_findings_does_not_claim_pass(self):
+        rep, html = self.html(self.write("a", mk([item(1, "只有一題的卷子")])))
+        self.assertEqual(rep["findings"], [])
+        self.assertIn("仍要自己看過", html)
+        self.assertNotIn("通過驗證", html)
+
+    def test_several_papers(self):
+        srcs = [self.write(n, grouped(title=f"{n}卷")) for n in "甲乙"]
+        reps = [rr.review(s) for s in srcs]
+        html = rr.render_page(reps, [ed.read(s) for s in srcs], rr.load_style("none"))
+        for i in (1, 2):
+            self.assertEqual((html.count(f'id="p{i}"'), html.count(f'href="#p{i}"')), (1, 1))
+
+    def test_solver_findings(self):
+        p = mk([item(1, "第一題"), item(2, "第二題")])
+        src = self.write("a", p)
+        packet = ed.blind(p, src.parent)
+        reviews = [{"reviewer": n, "fingerprint": packet["fingerprint"], "items": [
+            {"id": "S1-1", "answer": a, "reasoning": f"{n} 的理由"}, {"id": "S1-2", "answer": "B", "reasoning": f"{n} 的另一個理由"}]}
+            for n, a in (("甲", "B"), ("乙", "D"))]
+        found = ed.reconcile(p, reviews, base=src.parent)
+        got = [f for f in rr.review(src, None, found)["findings"] if f["code"].startswith("solver")]
+        self.assertEqual([(f["code"], f["items"]) for f in got], [("solver_open", ["1"])])
+        reviews[1]["items"][1]["issue"] = "解題者寫的反例 <b>"
+        fp, out, js = self.root / "f.json", self.root / "s.html", self.root / "s.json"
+        fp.write_text(json.dumps(ed.reconcile(p, reviews, base=src.parent), ensure_ascii=False), "utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(rr.main([str(x) for x in (src, "--solver", fp, "--out", out, "--json", js, "--style", "none")]), 0)
+        self.assertIn("乙：解題者寫的反例 &lt;b&gt;", out.read_text("utf-8"))
+        self.assertNotIn("解題者寫的反例", js.read_text("utf-8"))
+        p["sections"][0]["questions"][1]["stem"] = "第二題改過了"
+        src = self.write("a", p)
+        self.assertIn("solver_stale", self.codes(rr.review(src, None, found)))
+        with self.assertRaises(ValueError):
+            rr.review(src, None, {"schema": "別的檔"})
+
+
+class LayoutTests(Base):
+    def test_groups_and_page_turns(self):
+        src = self.write("a", grouped())
+        for pages, turn in (([[1], [0, 2, 3]], "同一頁"), ([[1], [0, 2], [3]], "左右對頁，不用翻"), ([[1, 0, 2], [3]], "要翻頁")):
+            rep = rr.review(src, self.render_folder(src, pages))
+            self.assertEqual(rep["groups"][0]["turn"], turn, pages)
+            self.assertEqual("page_turn" in self.codes(rep), turn == "要翻頁")
+        self.assertEqual((rep["groups"][0]["minutes"], rep["longest"]), (4, "G1"))
+
+    def test_old_layout_is_not_used_after_an_edit(self):
+        p = grouped()
+        src = self.write("a", p)
+        out = self.render_folder(src, [[1, 0, 2], [3]])
+        self.assertEqual(rr.find_render(src).resolve(), out.resolve())
+        p["sections"][0]["questions"][0]["stem"] = "改過的題目"
+        src = self.write("a", p)
+        self.assertIsNone(rr.find_render(src))
+        rep = rr.review(src, out)
+        self.assertEqual(rep["groups"][0]["pages"], [])
+        self.assertIsNone(rep["occupancy"])
+        self.assertIn("題目改過", rep["layout_missing"])
+
+    def test_missing_or_broken_layout_folder(self):
+        src = self.write("a", grouped())
+        self.assertIn("沒有排版紀錄", rr.review(src, self.root)["layout_missing"])
+        out = self.render_folder(src, [[1, 0, 2, 3]])
+        self.assertIn("沒有題本 PDF", rr.review(src, out)["layout_missing"])
+        (out / "layout-manifest.json").write_text("{}", "utf-8")
+        self.assertIn("格式不對", rr.review(src, out)["layout_missing"])
+
+    @unittest.skipIf(layout_check._pymupdf() is None, "沒有 PyMuPDF")
+    def test_occupancy_from_the_booklet(self):
+        fitz = layout_check._pymupdf()
+        src = self.write("a", grouped())
+        out = src.parent / "out"
+        out.mkdir()
+        pdf = out / "示範卷_題本.pdf"
+        with fitz.open() as doc:
+            for share in (0.5, 0.9):
+                page = doc.new_page(width=595, height=842)
+                page.draw_rect(fitz.Rect(0, 0, 595, 842 * share), fill=(0, 0, 0))
+            doc.save(pdf)
+        self.render_folder(src, [[1], [0, 2, 3]], [pdf])
+        rep, html = self.html(src, out)
+        first, second = (p["pct"] for p in rep["occupancy"]["pages"])
+        self.assertTrue(40 < first < 60 < second, (first, second))
+        self.assertIsNone(rep["occupancy"]["reference"], "段考卷沒有參考範圍，不拿學測的比")
+        self.assertIn(f"{first:g}%", html)
+        with mock.patch.object(layout_check, "is_full_paper", return_value=True), \
+                mock.patch.object(layout_check, "occupancy_reference", return_value={"range": [10, 30], "from": "測試用"}):
+            self.assertIsNone(rr.review(src, out)["occupancy"]["reference"], "段考版型不比")
+            man = json.loads((out / "layout-manifest.json").read_text("utf-8"))
+            (out / "layout-manifest.json").write_text(json.dumps(dict(man, layout="official")), "utf-8")
+            rep = rr.review(src, out)
+        self.assertIn("10～30%（測試用）", rep["occupancy"]["reference"])
+        self.assertIn("第 2 頁", next(f["message"] for f in rep["findings"] if f["code"] == "layout_density"))
+        with fitz.open() as doc:
+            doc.new_page(width=595, height=842)
+            doc.save(pdf)
+        self.assertIn("對不上", rr.review(src, out)["layout_missing"])
+
+
+class StyleTests(Base):
+    def test_reads_values_at_run_time(self):
+        f = self.root / "style.yaml"
+        f.write_text('colors:\n  base:\n    paper: { name: 紙, hex: "#ABCDE1" }\n    ink: { name: 墨, hex: "#010203" }\nfonts:\n'
+                     '  body:     { family: "Test Sans", weights: [400] }\n', "utf-8")
+        s = rr.load_style(str(f))
+        self.assertEqual((s["colors"]["paper"], s["font"], s["source"]), ("#ABCDE1", "Test Sans", "個人風格檔"))
+        self.assertEqual(s["colors"]["sand"], rr.NEUTRAL["sand"])
+        self.assertIn("#ABCDE1", rr.css_of(s))
+
+    def test_falls_back_to_neutral(self):
+        for text in (None, "", 'colors:\n  paper: { hex: "red;}" }\n  ink: { hex: "#12" }\n'):
+            f = self.root / "x.yaml"
+            if text is not None:
+                f.write_text(text, "utf-8")
+            self.assertEqual(rr.load_style(str(f))["colors"], rr.NEUTRAL)
+        self.assertEqual(rr.load_style("none")["source"], "中性預設")
+
+    def test_no_personal_colours_in_the_script(self):
+        style = rr.STYLE_FILE
+        if not style.is_file():
+            self.skipTest("這台沒有個人風格檔")
+        used = set(re.findall(r"#[0-9A-Fa-f]{6}", (SCRIPTS / "review_report.py").read_text("utf-8")))
+        mine = set(re.findall(r"#[0-9A-Fa-f]{6}", style.read_text("utf-8"))) - {"#FFFFFF"}
+        self.assertFalse({c.upper() for c in used} & {c.upper() for c in mine})
+
+
+class CliTests(Base):
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = rr.main([str(x) for x in argv])
+        return code, out.getvalue() + err.getvalue()
+
+    def test_write_once(self):
+        src = self.write("a", grouped())
+        out, js = self.root / "r.html", self.root / "r.json"
+        code, text = self.run_cli(src, "--out", out, "--json", js, "--style", "none")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(json.loads(js.read_text("utf-8"))[0]["status"], "advisory")
+        before = out.read_bytes()
+        code, text = self.run_cli(src, "--out", out)
+        self.assertEqual((code, out.read_bytes()), (2, before))
+        self.assertIn("不覆蓋", text)
+
+    def test_bad_arguments(self):
+        src = self.write("a", grouped())
+        for extra in (["--render", self.root, "--render", self.root], ["--json", self.root / "x.html"]):
+            self.assertEqual(self.run_cli(src, "--out", self.root / "x.html", *extra)[0], 2)
+        self.assertEqual(self.run_cli(self.root / "none.json", "--out", self.root / "y.html")[0], 2)
+        self.assertFalse((self.root / "y.html").exists())
+
+    @unittest.skipIf(sync_playwright is None, "沒有 Playwright")
+    def test_no_sideways_scroll_on_a_phone(self):
+        p = grouped(title="很長的卷名" * 8)
+        p["sections"][0]["questions"][0].update(stem="A" * 180, answer="C")
+        src, out = self.write("a", p), self.root / "r.html"
+        code, text = self.run_cli(src, src, "--out", out, "--style", "none")
+        self.assertEqual(code, 0, text)
+        with sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch()
+            except Exception as e:  # noqa: BLE001 - 沒裝瀏覽器就跳過
+                self.skipTest(f"瀏覽器開不起來：{type(e).__name__}")
+            for width in (375, 320, 1280):
+                page = browser.new_page(viewport={"width": width, "height": 800})
+                page.goto(out.as_uri())
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                page.close()
+            browser.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_REVIEW_REPORT_PY_6DE54BBC64
+
 # mock-exam-builder/scripts/tests/test_safe_render.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_safe_render.py")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_safe_render.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_SAFE_RENDER_PY_9877A05062'
@@ -31790,6 +43273,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_safe_render.py"
 
 執行：python3 -m unittest discover -s scripts/tests -p 'test_safe_render*.py'（在技能資料夾）
 """
+import base64
 import contextlib
 import io
 import os
@@ -31884,6 +43368,20 @@ class SanitizeSvg(unittest.TestCase):
         self.assertIn("圖 1", out)
         self.assertTrue(any("連結外殼" in m for m in removed))
 
+    def test_text_around_removed_elements_stays(self):
+        for inner, want in (('<text>角<a href="https://e.com">ABC</a>尾</text>', "角ABC尾"), ("<text>A<script/>B</text>", "AB"), ("<text>甲<!-- c -->乙</text>", "甲乙"),
+                            ('<text><tspan>1</tspan>中<a><tspan>2</tspan>後</a>末</text>', "1中2後末"), ("<text>甲<animate/>乙<b/>丙</text>", "甲乙丙")):
+            out, removed = self.clean(f"<svg {SVG}>{inner}</svg>")
+            self.assertEqual("".join(ET.fromstring(out).itertext()), want, inner)
+
+    def test_style_with_elements_inside_is_checked_as_one_text(self):
+        out, removed = self.clean(f'<svg {SVG}><style><g/>@import "https://evil.example/a.css";</style><rect width="1"/></svg>')
+        self.assertNotIn("@import", out)
+        self.assertTrue(any("動態樣式" in m for m in removed))
+        out, _ = self.clean(f"<svg {SVG}><style>.a{{fill:none}}<g/>.b{{fill:red}}</style></svg>")
+        self.assertIn(".a{fill:none}.b{fill:red}", out)                       # 沒問題的樣式留著，夾在中間的元素拿掉
+        self.assertTrue(sr.is_clean_svg_image("data:image/svg+xml;base64," + base64.b64encode(out.encode()).decode()))
+
     def test_external_references_removed(self):
         out, _ = self.clean(f'<svg {SVG}><defs><path id="p" d="M0 0L1 1"/></defs><use href="#p"/>'
                             '<use xlink:href="https://evil.example/s.svg#x"/><image href="https://evil.example/a.png"/>'
@@ -31952,7 +43450,7 @@ class FilenameAndCss(unittest.TestCase):
     def test_css(self):
         self.assertTrue(sr.safe_css("fill:url(#arrow); stroke:#000"))
         for bad in ("background:url(https://x/y.png)", "@import 'a.css'", "width:expression(alert(1))",
-                    "background:\\75 rl(x)", "behavior: url(x.htc)"):
+                    "background:\\75 rl(x)", "behavior: url(x.htc)", 'background:src("https://x/y.png")'):
             self.assertFalse(sr.safe_css(bad), bad)
 
 
@@ -31999,6 +43497,32 @@ class Cli(unittest.TestCase):
             code, out = self.run_cli("html", str(page))
             self.assertEqual(code, 1)
             self.assertTrue(out.strip().endswith("errors=1 warnings=0"))
+
+
+class CleanSvgImageTest(unittest.TestCase):
+    """figure.py 畫的圖以 data:image/svg+xml 內嵌；以前掃描一律當成外部資源，有圖的卷子永遠排不過。"""
+
+    def uri(self, svg):
+        import base64
+        return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode()
+
+    def problems(self, svg, tag="img", attr="src"):
+        return sr.scan_html(f'<!DOCTYPE html><html><body><{tag} {attr}="{self.uri(svg)}"></body></html>')
+
+    def test_cleaned_svg_is_allowed_only_as_an_image(self):
+        clean = sr.sanitize_svg(f'<svg {SVG} width="9" height="9"><text x="1" y="8">圖 1</text></svg>')
+        self.assertTrue(sr.is_clean_svg_image(self.uri(clean)))
+        self.assertFalse(self.problems(clean))
+        for tag, attr in (("iframe", "src"), ("embed", "src"), ("object", "data"), ("a", "href")):
+            self.assertTrue(self.problems(clean, tag, attr), tag)
+
+    def test_uncleaned_svg_is_still_blocked(self):
+        for bad in (f'<svg {SVG}><script>alert(1)</script></svg>', f'<svg {SVG} onload="alert(1)"/>',
+                    f'<svg {SVG}><image href="https://evil.example/a.png"/></svg>', f'<svg {SVG}><foreignObject/></svg>', "<svg", "不是 svg"):
+            self.assertFalse(sr.is_clean_svg_image(self.uri(bad)), bad)
+            self.assertTrue(self.problems(bad), bad)
+        for bad in (None, "", "data:image/svg+xml,<svg/>", "data:image/svg+xml;base64,###", "https://x/a.svg"):
+            self.assertFalse(sr.is_clean_svg_image(bad), bad)
 
 
 if __name__ == "__main__":
@@ -32234,6 +43758,7 @@ import collections
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -32576,7 +44101,14 @@ class WorkflowTest(unittest.TestCase):
         code, out = run("save-batch", d, b)
         self.assertEqual(code, 0, out)
         before = (d / "paper.json").read_bytes()
-        code, out = run("save-batch", d, b)                      # 同一批再存一次：重複題號
+        code, out = run("save-batch", d, b)                      # 一模一樣的一批再存一次：不重存、也不當成錯誤
+        self.assertEqual(code, 0, out)
+        self.assertIn("沒有重存", out)
+        self.assertEqual((d / "paper.json").read_bytes(), before)
+        data = json.loads(b.read_text("utf-8"))
+        data["questions"][0]["stem"] += "請寫出理由。"
+        b.write_text(dumps(data), "utf-8")
+        code, out = run("save-batch", d, b)                      # 內容改過卻沒加 --replace：重複題號
         self.assertEqual(code, 1)
         self.assertIn("重複題號", out)
         self.assertEqual((d / "paper.json").read_bytes(), before)
@@ -32662,12 +44194,12 @@ class WorkflowTest(unittest.TestCase):
                     ans = "D" if ans != "D" else "A"
                 w.writerow([r[0], r[1], r[2], ans, "3", "", "1"])
         code, out = run("blind-packet", d, "--compare", sheet)
-        res = json.loads((d / "blind" / "result.json").read_text("utf-8"))
+        res = json.loads((d / "blind-result.json").read_text("utf-8"))
         self.assertEqual(res["mismatches"], 1)
         self.assertEqual(workflow.blind_open(res), ["S1-2"])
         res["items"] = [dict(i, resolution="作答者看錯條件，題目不改") if i["slot"] == "S1-2" else i for i in res["items"]]
-        (d / "blind" / "result.json").write_text(dumps(res), "utf-8")
-        self.assertEqual(workflow.blind_open(json.loads((d / "blind" / "result.json").read_text("utf-8"))), [])
+        (d / "blind-result.json").write_text(dumps(res), "utf-8")
+        self.assertEqual(workflow.blind_open(json.loads((d / "blind-result.json").read_text("utf-8"))), [])
 
     # ── 自動審查接 gates ──
     def test_save_batch_runs_item_content_checks(self):
@@ -32770,6 +44302,864 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(FakeGates.calls[0]["stage"], "國小")
         self.assertNotIn("gates", FakeGates.calls[0])  # 讓 gates.py 自己合併學習階段預設
         self.assertTrue(r["paper_level"]["建議改"])
+
+
+# ───────────── 0.12.0：中斷後續作、盲測過期、命題構想、逐題診斷接進流程 ─────────────
+
+def tree(d: Path) -> dict:
+    return {str(p.relative_to(d)): (p.stat().st_mtime_ns, p.read_bytes()) for p in d.rglob("*") if p.is_file()}
+
+
+class ResumeTest(unittest.TestCase):
+    setUp, tearDown = WorkflowTest.setUp, WorkflowTest.tearDown   # 同一套假 gates
+
+    def small(self, name="續作", blocks="選擇:4x10,填充:2x10", form="school-高中"):
+        d = self.root / name
+        code, out = run("init", d, "--form", form, "--subject", "數學", "--blocks", blocks, "--books", "B1", "--seed", 3)
+        self.assertEqual(code, 0, out)
+        return d
+
+    def save_all(self, d, count=20):
+        run("expand", d, "--count", count)
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        code, out = run("save-batch", d, b)
+        self.assertEqual(code, 0, out)
+        return b
+
+    def blind_ok(self, d, *flags):
+        code, out = run("blind-packet", d, *flags)
+        self.assertEqual(code, 0, out)
+        sheet = d / "blind" / "answer-sheet.csv"
+        with sheet.open(encoding="utf-8-sig") as fh:
+            rows = list(csv.reader(fh))
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        key = {q["slot"]: q["answer"] for s in pp["sections"] for q in s["questions"]}
+        with sheet.open("w", encoding="utf-8-sig", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(rows[0])
+            w.writerows([r[0], r[1], r[2], "|".join(key[r[0]]) if isinstance(key[r[0]], list) else key[r[0]], "3", "", "1"] for r in rows[1:])
+        code, out = run("blind-packet", d, "--compare", sheet)
+        self.assertEqual(code, 0, out)
+        return [r[0] for r in rows[1:]]
+
+    def change(self, d, slot, **kw):
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        q = next(q for s in pp["sections"] for q in s["questions"] if q["slot"] == slot)
+        q.update(kw)
+        (d / "paper.json").write_text(dumps(pp), "utf-8")
+
+    def test_resume_is_read_only_and_follows_the_files(self):
+        d = self.small()
+        before = tree(d)
+        r = workflow.resume(d)
+        self.assertEqual((r["step"], r["written"], r["slots"]), ("骨架", 0, 6))
+        self.assertIn("expand", r["command"])
+        run("expand", d, "--count", 3)
+        r = workflow.resume(d)
+        self.assertIn("還沒動筆", r["todo"])
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        self.assertIn("已填 3／3 題、還沒存", workflow.resume(d)["todo"])
+        run("save-batch", d, b)
+        r = workflow.resume(d)
+        self.assertEqual((r["step"], r["written"]), ("撰寫", 3))
+        before = tree(d)
+        workflow.resume(d)
+        code, out = run("status", d, "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["written"], 3)
+        self.assertEqual(tree(d), before)          # resume 與 status --json 不寫任何檔
+
+    def test_interrupted_between_paper_and_state(self):
+        d = self.small()
+        run("expand", d, "--count", 3)
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        old = (d / "workflow-state.json").read_bytes()
+        run("save-batch", d, b)
+        (d / "workflow-state.json").write_bytes(old)      # 題目存進去了，狀態檔還停在存之前
+        r = workflow.resume(d)
+        self.assertEqual((r["written"], r["batches"]), (3, []))
+        self.assertIn("expand", r["command"])
+        code, out = run("save-batch", d, b)
+        self.assertEqual(code, 0, out)
+        self.assertIn("沒有重存", out)
+
+    def test_stale_evidence_is_named(self):
+        d = self.small()
+        self.save_all(d)
+        run("advance", d)
+        run("review", d)
+        self.assertEqual(self.blind_ok(d), ["S1-1", "S1-2", "S1-3", "S1-4", "S2-1", "S2-2"])
+        self.assertEqual([x["what"] for x in workflow.resume(d)["stale"]], [])
+        self.change(d, "S1-2", stem="題幹整個換掉了，改成問另一件事。")
+        r = workflow.resume(d)
+        what = [x["what"] for x in r["stale"]]
+        for name in ("自動審查", "審查手冊", "盲測"):
+            self.assertIn(name, what)
+        self.assertEqual(r["step"], "自檢")
+        code, out = run("status", d)
+        self.assertIn("過期或還沒做的證據", (d / "NEXT.md").read_text("utf-8"))
+
+    def test_blind_only_expires_for_what_the_student_sees(self):
+        d = self.small()
+        self.save_all(d)
+        self.blind_ok(d)
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+
+        def stale():
+            now_pp = json.loads((d / "paper.json").read_text("utf-8"))
+            br = json.loads((d / "blind-result.json").read_text("utf-8"))
+            return workflow.blind_stale(d, workflow.written_index(now_pp), {}, br)
+        self.change(d, "S1-1", estimated_p=0.4, solution="詳解改寫得更清楚", difficulty="難", reasoning_ops=["a"])
+        self.assertEqual(stale(), ([], []))
+        self.change(d, "S1-3", options=["甲", "乙", "丙", "丁"])
+        self.assertEqual(stale(), (["S1-3"], []))
+        self.change(d, "S1-3", options=pp["sections"][0]["questions"][2]["options"])
+        self.assertEqual(stale(), ([], []))
+        self.change(d, "S2-1", answer=["5/8"])
+        self.assertEqual(stale(), (["S2-1"], []))
+        self.assertEqual(self.blind_ok(d, "--changed"), ["S2-1"])      # 只重做那一題，其他題的結果留著
+        res = json.loads((d / "blind-result.json").read_text("utf-8"))
+        self.assertEqual(len(res["items"]), 6)
+        self.assertEqual(res["mismatches"], 0)
+        self.assertEqual(stale(), ([], []))
+        code, out = run("blind-packet", d, "--changed")
+        self.assertEqual(code, 1)
+        self.assertIn("不用重做", out)
+
+    def clean_review(self, d):
+        """自動審查沒有必改（測試用的假題目過不了真的審查）；和真的一樣寫檔，因為每一步都看檔案。"""
+        rep = {"paper_sha256": workflow.paper_sha(d), "assets": paper.asset_hashes(json.loads((Path(d) / "paper.json").read_text("utf-8")), d),
+               "items": [], "paper_level": {"必改": []}, "summary": {"必改": 0, "建議改": 0, "可接受": 0, "全卷必改": 0}}
+        workflow.write_json(Path(d) / "auto-review.json", rep)
+        return rep
+
+    def three_say_the_same(self, d, step, word="", move=False):
+        """NEXT.md、status、advance 對「現在在哪一步、下一步做什麼、下什麼指令」的說法要一樣；流程標記也要對得上。"""
+        def next_md():
+            text = (d / "NEXT.md").read_text("utf-8")
+            todo = text.split("## 下一步\n- ", 1)[1].split("\n", 1)[0]
+            cmd = re.search(r"- 指令：`(.+)`（在", text)
+            marks = dict(re.findall(r"(\S+?)（(完成|略過|未完成)）", text.split("## 流程\n", 1)[1].split("\n", 1)[0].replace("→", " ")))
+            return re.search(r"目前步驟：(\S+?)（", text).group(1), todo, cmd.group(1) if cmd else None, marks
+
+        def check(where):
+            st = json.loads(run("status", d, "--json")[1])
+            got = next_md()
+            self.assertEqual(got[:3], (st["step"], st["todo"], st["command"]), where)
+            at = workflow.STEPS.index(st["step"])
+            for i, s in enumerate(workflow.STEPS):
+                self.assertEqual(got[3][s] != "未完成", i < at or st["step"] == "完成", (where, s))
+            return st
+        before = check("指令剛跑完的 NEXT.md")
+        run("status", d)
+        self.assertEqual(check("status 之後")["todo"], before["todo"])
+        r = workflow.advance(d)
+        after = check("advance 之後")
+        self.assertEqual((r["step"], r["todo"], r["command"]), (after["step"], after["todo"], after["command"]))
+        if not move:  # advance 會自己補自動審查與就緒檢查；其他情況跑幾次都要停在同一個地方
+            self.assertEqual(before["step"], after["step"])
+        self.assertEqual(after["step"], step, after["todo"])
+        self.assertIn(word, after["todo"])
+        return after
+
+    def test_walk_from_init_to_done(self):
+        import paper as paper_mod
+        d = self.root / "走一遍"
+        keep = workflow.auto_review
+        workflow.auto_review = lambda p, **k: self.clean_review(p)
+        self.addCleanup(setattr, workflow, "auto_review", keep)
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:4x20,填充:2x10", "--books", "B1", "--total", 100, "--seed", 3)
+        self.three_say_the_same(d, "骨架")
+        run("expand", d, "--count", 4)
+        self.three_say_the_same(d, "撰寫", "batch-01.json")
+        b1, b2 = (d / "batches" / f"batch-0{i}.json" for i in (1, 2))
+        fill_batch(b1, 1)
+        data = json.loads(b1.read_text("utf-8"))
+        data["questions"][0]["answer"] = "Z"
+        b1.write_text(dumps(data), "utf-8")
+        self.assertEqual(run("save-batch", d, b1)[0], 1)                         # 有錯沒存：三個地方都要說
+        self.assertTrue(self.three_say_the_same(d, "撰寫", "個錯誤沒有存進去")["details"])
+        fill_batch(b1, 1)
+        run("save-batch", d, b1)
+        self.three_say_the_same(d, "撰寫", "還差 2 題")
+        run("expand", d, "--count", 4)
+        fill_batch(b2, 5)
+        self.assertEqual(run("save-batch", d, b2)[0], 0)
+        self.three_say_the_same(d, "審查", "產生審查手冊", move=True)
+        run("review", d)
+        self.three_say_the_same(d, "審查", "6 題沒審完")
+        book = json.loads((d / "review-book.json").read_text("utf-8"))
+        for r in book["items"]:
+            for c in r["checks"].values():
+                c["status"] = "pass" if c["status"] == "pending" else c["status"]
+        (d / "review-book.json").write_text(dumps(book), "utf-8")
+        run("review", d)
+        self.three_say_the_same(d, "盲測", "產生盲測包")
+        run("blind-packet", d)
+        got = self.three_say_the_same(d, "盲測", "填了 0 題")
+        self.assertIn("--compare", got["command"])                              # 已經發包：不能再叫人重發
+        sheet = d / "blind" / "answer-sheet.csv"
+        rows = list(csv.reader(sheet.open(encoding="utf-8-sig")))
+        for r in rows[1:]:
+            r[3] = "A" if r[2] == "單選" else "1"
+        with sheet.open("w", encoding="utf-8-sig", newline="") as fh:
+            csv.writer(fh).writerows(rows)
+        run("status", d)
+        self.assertIn("--compare", self.three_say_the_same(d, "盲測", "填了 6 題")["command"])
+        code, out = run("blind-packet", d)
+        self.assertEqual(code, 1)                                               # 照舊提示重發會清掉 6 題作答
+        self.assertIn("還沒比對", out)
+        self.assertEqual(list(csv.reader(sheet.open(encoding="utf-8-sig"))), rows)
+        run("blind-packet", d, "--compare", "blind/answer-sheet.csv")           # 相對路徑先找卷資料夾
+        self.three_say_the_same(d, "盲測", "題不一致")                           # 一致率是 0 也不能說完成
+        br = json.loads((d / "blind-result.json").read_text("utf-8"))
+        for i in br["items"]:
+            i["resolution"] = "作答者沒看題目，題目不改"
+        (d / "blind-result.json").write_text(dumps(br), "utf-8")
+        run("status", d)
+        self.three_say_the_same(d, "排版", move=True)
+        self.assertEqual(run("readiness", d)[0], 0)
+        self.assertIn("render", self.three_say_the_same(d, "排版")["command"])   # 還沒有 PDF
+        (d / "out").mkdir()
+        paper_mod.write_layout_record(d / "paper.json", d / "out", paper_mod.Report(), checked=True, how="layout.py", pdfs=[])
+        run("readiness", d)
+        self.three_say_the_same(d, "排版", "沒有 PDF")
+        paper_mod.write_layout_record(d / "paper.json", d / "out", paper_mod.Report(), checked=True, how="layout.py", pdfs=["題本.pdf"])
+        run("status", d)
+        self.three_say_the_same(d, "排版", "PDF 不見了（題本.pdf）")               # 紀錄寫有、檔案不在，不能說完成
+        (d / "out" / "題本.pdf").write_bytes(b"%PDF-1.4")
+        run("status", d)
+        self.three_say_the_same(d, "完成", "整份卷完成")
+        (d / "out" / "題本.pdf").unlink()
+        run("status", d)
+        self.three_say_the_same(d, "排版", "PDF 不見了")
+        (d / "out" / "題本.pdf").write_bytes(b"%PDF-1.4")
+        # 完成之後改題：每個指令寫的 NEXT.md 都要退回去
+        fill_batch(b1, 1)
+        data = json.loads(b1.read_text("utf-8"))
+        data["questions"][1]["stem"] = "換成另一題：下列哪一個數最大？"
+        b1.write_text(dumps(data), "utf-8")
+        self.assertEqual(run("save-batch", d, b1, "--replace")[0], 0)
+        self.assertNotIn("整份卷完成", (d / "NEXT.md").read_text("utf-8").split("## 最近的證據")[0])
+        self.assertIn("完成（未完成）", (d / "NEXT.md").read_text("utf-8"))
+        self.three_say_the_same(d, "審查", "1 題沒審完", move=True)
+
+    def test_reissue_keeps_the_old_sheet_outside(self):
+        d = self.small()
+        self.save_all(d)
+        run("blind-packet", d)
+        sheet = d / "blind" / "answer-sheet.csv"
+        text = sheet.read_text("utf-8-sig").replace("S1-1,1,單選,,", "S1-1,1,單選,B,")
+        sheet.write_text(text, "utf-8-sig")
+        self.assertEqual(workflow.sheet_filled(d), 1)
+        self.assertEqual(run("blind-packet", d)[0], 1)
+        code, out = run("blind-packet", d, "--force")
+        self.assertEqual(code, 0)
+        self.assertEqual(workflow.sheet_filled(d), 0)
+        old = list((d / "blind-sheets").glob("*.csv"))
+        self.assertEqual([p.read_text("utf-8-sig") for p in old], [text])
+
+    def test_sheet_from_many_solvers_reads_the_same(self):
+        import editorial
+        opts = {"options": ["1", "2", "3", "4", "5"]}
+        for kind, q, given in (("multi", {**opts, "answer": ["A", "C"]}, (["A", "C"], ["1", "3"], "AC", "13", "（A）（C）", "A、C")),
+                               ("choice", {**opts, "answer": "B"}, ("B", "2", 2, ["B"], "（Ｂ）")),
+                               ("fill", {"answer": ["3", "1/2"]}, (["3", "1/2"], "3|1/2", "3；0.5")),
+                               ("match", {"left": ["甲", "乙"], "options": ["x", "y", "z"], "answer": ["B", "A"]}, (["B", "A"], "BA", "1-B 2-A")),
+                               ("truefalse", {"answer": "O"}, ("O", "對", True))):
+            for v in given:
+                row = editorial.to_sheet({"items": [{"id": "S1-1", "answer": v}]})[1]
+                self.assertEqual(editorial.answer_key(kind, v, q), editorial.answer_key(kind, q["answer"], q), (kind, v))
+                self.assertTrue(workflow.same_answer(kind, row[3], q), (kind, v, row[3]))        # 轉成表再比，結論一樣
+        for kind, q, v in (("multi", {**opts, "answer": ["A", "C"]}, "A|B"), ("choice", {**opts, "answer": "B"}, "3"), ("fill", {"answer": ["3"]}, "4"), ("choice", {**opts, "answer": ""}, "")):
+            self.assertFalse(workflow.same_answer(kind, v, q), (kind, v))
+
+    def test_writing_limits_are_part_of_the_question(self):
+        q = {"num": 1, "slot": "S1-1", "prompt": "材料", "parts": [{"label": "問題（一）", "text": "說明原因。", "max_chars": 80, "max_lines": 4}]}
+        self.assertEqual(workflow.blind_item(q)["parts"][0]["max_lines"], 4)
+        self.assertEqual(workflow.blind_dropped([("第 1 題", q)]), [])
+
+    def test_focus_paper_records_its_codes(self):
+        d = self.root / "會考補強二"
+        self.assertEqual(run("init", d, "--form", "cap-數學", "--focus-codes", "A-7-3,S-9-6", "--seed", 1)[0], 0)
+        st = workflow.load_state(d)
+        self.assertEqual(st["meta"]["focus_codes"], ["A-7-3", "S-9-6"])
+        self.assertEqual(workflow.new_paper(st)["meta"]["focus_codes"], ["A-7-3", "S-9-6"])
+        self.assertEqual({(s["codes_hint"][0], s["unit"]) for s in st["slots"] if s.get("focus")}, {("A-7-3", "方程式與不等式"), ("S-9-6", "圓")})
+
+    def test_brief_is_one_source(self):
+        d = self.root / "構想"
+        run("init", d, "--form", "gsat-數學A", "--seed", 7)
+        run("expand", d, "--count", 6)
+        for q in json.loads((d / "batches" / "batch-01.json").read_text("utf-8"))["questions"]:
+            code, out = run("brief", d, "--slot", q["slot"], "--json")
+            b, mine = json.loads(out), q["_slot"]["brief"]                       # 整段輸出就是 JSON，前面沒有別的字
+            self.assertEqual([m["focus"] for m in b["materials"]], mine["可以考的焦點"])
+            self.assertEqual([f"{m['family']}：{m['form']}，關鍵在{m['hinge']}" for m in b["materials"]], mine["素材（擇一或自己想，寫進 material_family）"])
+            need = re.search(r"至少 (\d) 個", q["_slot"]["guide"])
+            self.assertEqual(bool(need), any("至少" in x for x in b.get("paper") or []))
+            if need:
+                self.assertIn(f"至少 {need.group(1)} 個", "".join(b["paper"]))
+        one = run("brief", "--subject", "自然", "--stage", "國中")[1]
+        seed = re.search(r"加 --seed (\d+)", one).group(1)
+        self.assertEqual(run("brief", "--subject", "自然", "--stage", "國中", "--seed", seed)[1], one)    # 印出來的種子真的重現得了
+        self.assertEqual(run("brief", d)[1], run("brief", d)[1])
+
+    def test_rewrite_one_item_of_a_group(self):
+        d = self.root / "題組一題"
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "閱讀:3x10", "--books", "B1", "--total", 30)
+        run("expand", d, "--count", 9)
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        self.assertEqual(run("save-batch", d, b)[0], 0)
+        sid = json.loads(b.read_text("utf-8"))["questions"][1]["slot"]
+        run("skeleton", d, "--slot", sid)
+        f = d / "skeletons" / f"{sid}.json"
+        data = json.loads(f.read_text("utf-8"))
+        data["questions"] = [fill_item(data["questions"][0], 9)]
+        f.write_text(dumps(data), "utf-8")
+        code, out = run("save-batch", d, f, "--replace")
+        self.assertEqual(code, 0, out)
+        g = json.loads((d / "paper.json").read_text("utf-8"))["groups"][0]
+        self.assertIn("借閱次數", g["stimulus_text"])
+        only = d / "batches" / "g.json"
+        only.write_text(dumps({"groups": [{"id": g["id"], "stimulus_text": "換成另一段材料：某校四個社團的人數。"}]}), "utf-8")
+        self.assertEqual(run("save-batch", d, only)[0], 1)
+        code, out = run("save-batch", d, only, "--replace")                     # 只換材料：不能寫到一半才當掉
+        self.assertEqual(code, 0, out)
+        self.assertIn("四個社團", json.loads((d / "paper.json").read_text("utf-8"))["groups"][0]["stimulus_text"])
+        for bad, word in (({"questions": [], "groups": []}, "沒有東西可以存"), ({"groups": [{"id": "G9", "stimulus_text": "x"}]}, "還沒有存過題目")):
+            before = (d / "paper.json").read_bytes()
+            only.write_text(dumps(bad), "utf-8")
+            code, out = run("save-batch", d, only, "--replace")
+            self.assertEqual(code, 1)
+            self.assertIn(word, out)
+            self.assertEqual((d / "paper.json").read_bytes(), before)
+
+    def test_pictures_lose_their_captions(self):
+        import struct
+        import zlib
+        chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))  # noqa: E731
+        head, body = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0)), chunk(b"IDAT", zlib.compress(b"\0\0")) + chunk(b"IEND", b"")
+        sig = b"\x89PNG\r\n\x1a\n"
+        self.assertEqual(workflow.bare_raster(sig + head + chunk(b"tEXt", b"Title\0answer is C") + body), sig + head + body)
+        seg = lambda m, b: b"\xff" + bytes([m]) + struct.pack(">H", len(b) + 2) + b  # noqa: E731
+        exif = b"Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0 sea cave"
+        rest = b"\xff\xda\0\x02pixels\xff\xd9"
+        out = workflow.bare_raster(b"\xff\xd8" + seg(0xE0, b"JFIF") + seg(0xE1, exif) + seg(0xFE, b"answer C") + seg(0xDB, b"q") + rest)
+        self.assertNotIn(b"sea cave", out)
+        self.assertNotIn(b"answer C", out)
+        self.assertTrue(out.endswith(seg(0xDB, b"q") + rest))
+        self.assertEqual(workflow.exif_turn(out[out.index(b"Exif") + 6:]), 6)    # 照片轉正方向要留，不然圖會躺著
+        self.assertEqual(workflow.bare_raster(b"png-one"), b"png-one")
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><defs><path id="answer-C" d="M0 0"/></defs><style>.correct{fill:red}</style>'
+               '<g class="correct big" fill="url(#answer-C)"><text x="1" y="2">甲</text></g></svg>')
+        got = workflow.bare_svg(svg)
+        self.assertNotRegex(got, "answer|correct|big")
+        self.assertIn('url(#i1)', got)
+        self.assertIn('id="i1"', got)
+        self.assertIn(".c1{fill:red}", got)
+        self.assertIn('class="c1 c2"', got)
+
+    def test_required_blind_stops_advance_when_items_changed(self):
+        d = self.root / "學測"
+        run("init", d, "--form", "gsat-數學A", "--seed", 5)
+        st = workflow.load_state(d)
+        st["slots"] = st["slots"][:4]
+        workflow.save_state(d, st)
+        self.save_all(d)
+        self.blind_ok(d)
+        self.change(d, "S1-2", options=["1", "2", "3", "4", "5"])
+        keep = workflow.auto_review
+        workflow.auto_review = lambda p, **k: self.clean_review(p)
+        try:
+            run("review", d)
+            book = json.loads((d / "review-book.json").read_text("utf-8"))
+            for r in book["items"]:
+                for c in r["checks"].values():
+                    c["status"] = "pass" if c["status"] == "pending" else c["status"]
+            (d / "review-book.json").write_text(dumps(book), "utf-8")
+            r = workflow.advance(d)
+        finally:
+            workflow.auto_review = keep
+        self.assertEqual(r["step"], "盲測")
+        self.assertIn("--changed", r["command"])
+
+    def make_old(self, d):
+        """改成 0.11.0 以前的樣子：雜湊寫在 blind/packet.json，結果放 blind/result.json，每題沒有記雜湊。"""
+        sent, res = (json.loads((d / n).read_text("utf-8")) for n in ("blind-sent.json", "blind-result.json"))
+        packet = json.loads((d / "blind" / "packet.json").read_text("utf-8"))
+        (d / "blind" / "packet.json").write_text(dumps(dict(packet, item_hashes=sent["item_hashes"])), "utf-8")
+        for i in res["items"]:
+            for k in ("solve_hash", "item_hash", "unanswered"):
+                i.pop(k, None)
+        (d / "blind" / "result.json").write_text(dumps(res), "utf-8")
+        (d / "blind-sent.json").unlink()
+        (d / "blind-result.json").unlink()
+
+    def stale_of(self, d):
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        return workflow.blind_stale(d, workflow.written_index(pp), {g["id"]: g for g in pp["groups"]}, workflow.blind_result(d))
+
+    def test_old_results_stay_checkable_after_a_new_packet(self):
+        d = self.small()
+        self.save_all(d)
+        self.blind_ok(d)
+        self.make_old(d)
+        self.change(d, "S1-1", stem="改過的題幹")
+        self.assertEqual(self.stale_of(d), ([], ["S1-1"]))
+        run("blind-packet", d)                                                  # 只重發、還沒有人作答：不能因此變成沒過期
+        self.assertEqual(self.stale_of(d), ([], ["S1-1"]))
+        self.assertFalse((d / "blind" / "result.json").exists())                # 有答案的結果搬出要交出去的資料夾
+        self.assertEqual(self.blind_ok(d, "--changed"), ["S1-1"])
+        self.assertEqual(self.stale_of(d), ([], []))
+        self.change(d, "S1-2", stem="另一題也改了")
+        self.assertEqual(self.stale_of(d), ([], ["S1-2"]))
+        br = workflow.blind_result(d)
+        for i in br["items"]:
+            i.pop("solve_hash", None), i.pop("item_hash", None)
+        workflow.write_json(d / "blind-result.json", br)
+        self.assertEqual(len(self.stale_of(d)[0]), 6)                           # 查不到是哪一版題目：當作過期
+
+    def test_solver_folder_has_no_answers(self):
+        d = self.small()
+        self.save_all(d)
+        self.blind_ok(d)
+        self.change(d, "S1-1", stem="改過的題幹")
+        run("blind-packet", d, "--changed")
+        self.assertEqual({p.name for p in (d / "blind").iterdir()}, {"packet.json", "題本.md", "answer-sheet.csv"})
+        self.assertNotIn("hash", (d / "blind" / "packet.json").read_text("utf-8"))
+        self.assertIn('"key"', (d / "blind-result.json").read_text("utf-8"))
+
+    def test_shared_options_and_directions_count_as_the_question(self):
+        d = self.small()
+        self.save_all(d)
+        self.blind_ok(d)
+        run("review", d)
+        for key, value in (("shared_options", ["甲物", "乙物"]), ("directions", "選出錯誤的一項")):
+            pp = json.loads((d / "paper.json").read_text("utf-8"))
+            pp["sections"][0][key] = value
+            (d / "paper.json").write_text(dumps(pp), "utf-8")
+            self.assertEqual(self.stale_of(d)[0], ["S1-1", "S1-2", "S1-3", "S1-4"], key)
+            self.assertTrue(any(x["what"] == "審查手冊" and "4 題" in x["why"] for x in workflow.resume(d)["stale"]), key)
+            pp["sections"][0].pop(key)
+            (d / "paper.json").write_text(dumps(pp), "utf-8")
+            self.assertEqual(self.stale_of(d), ([], []))
+
+    def test_swapped_picture_reopens_review_and_layout(self):
+        import paper as paper_mod
+        d = self.small()
+        self.save_all(d)
+        (d / "fig").mkdir()
+        (d / "fig" / "q1.png").write_bytes(b"three bars")
+        self.change(d, "S1-1", figure={"path": "fig/q1.png"})
+        run("review", d)
+        (d / "out").mkdir()
+        paper_mod.write_layout_record(d / "paper.json", d / "out", paper_mod.Report(), checked=True, how="layout.py", pdfs=["a.pdf"])
+        self.assertTrue(workflow.layout_output(d)[0])
+        book = json.loads((d / "review-book.json").read_text("utf-8"))
+        for r in book["items"]:
+            for c in r["checks"].values():
+                c["status"] = "pass"
+        old_book = json.loads(dumps(book))
+        (d / "review-book.json").write_text(dumps(book), "utf-8")
+        self.assertEqual(workflow.sync_book(d, workflow.load_state(d))["pending"], [])
+        (d / "fig" / "q1.png").write_bytes(b"six bars")                        # 檔名一樣、內容換了，paper.json 一個字都沒動
+        self.assertEqual(workflow.layout_output(d), (None, None))
+        self.assertIn("fig/q1.png", workflow.layout_missing_hint(d))
+        what = {x["what"]: x["why"] for x in workflow.resume(d)["stale"]}
+        self.assertIn("換過圖", what["排好的題本"])
+        self.assertIn("審查手冊", what)
+        self.assertEqual(workflow.sync_book(d, workflow.load_state(d))["reset"], ["S1-1"])
+        for r in old_book["items"]:
+            r.pop("around_sha256")
+        (d / "review-book.json").write_text(dumps(old_book), "utf-8")
+        self.assertEqual(workflow.sync_book(d, workflow.load_state(d))["pending"], [])   # 舊的審查手冊沒記圖檔：不全部作廢
+        rec = json.loads((d / "out" / "layout-check.json").read_text("utf-8"))
+        rec.pop("assets")
+        self.assertTrue(paper_mod.layout_record_matches(rec, d / "paper.json"))
+
+    def test_open_question_without_an_answer_is_not_tested(self):
+        d = self.root / "非選"
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "計算:2x10", "--books", "B2", "--total", 20)
+        self.save_all(d)
+        run("blind-packet", d)
+        code, out = run("blind-packet", d, "--compare", d / "blind" / "answer-sheet.csv")
+        self.assertIn("沒作答 2 題", out)
+        br = workflow.blind_result(d)
+        self.assertEqual(workflow.blind_open(br), ["S1-1", "S1-2"])
+        br["items"][0]["resolution"] = "口頭問過，題意清楚"
+        br["items"][1]["type"] = "writing"                                      # 作文不要求盲測的人整篇寫出來
+        self.assertEqual(workflow.blind_open(br), [])
+
+    def test_replace_swaps_the_whole_group(self):
+        d = self.root / "題組"
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "閱讀:3x10", "--books", "B1", "--total", 30)
+        run("expand", d, "--count", 9)
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        data = json.loads(b.read_text("utf-8"))
+        data["groups"][0].update(stimulus_text="甲區三年的雨量如下表。", visual={"kind": "table", "rows": [["年", "雨量"]]}, reading_minutes=2)
+        b.write_text(dumps(data), "utf-8")
+        self.assertEqual(run("save-batch", d, b)[0], 0)
+        for k in ("visual", "reading_minutes"):
+            data["groups"][0].pop(k)
+        b.write_text(dumps(data), "utf-8")                                      # 只少了欄位，也不能當成「內容相同」略過
+        code, out = run("save-batch", d, b, "--replace")
+        self.assertNotIn("沒有重存", out)
+        self.assertIn("原本的 visual、reading_minutes 不在批次檔裡", out)
+        g = json.loads((d / "paper.json").read_text("utf-8"))["groups"][0]
+        self.assertFalse({"visual", "reading_minutes"} & set(g))
+        data["groups"][0]["stimulus_text"] = ""                                 # 只補題目、材料空白的批次不能洗掉材料
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        merged = workflow.merge_batch(workflow.load_state(d), data["questions"], data["groups"], pp, True)
+        self.assertEqual(merged["groups"][0]["stimulus_text"], "甲區三年的雨量如下表。")
+
+    def test_question_outside_the_blueprint_gets_a_sentence(self):
+        d = self.small()
+        self.save_all(d)
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        pp["sections"][0]["questions"].append(dict(pp["sections"][0]["questions"][0], slot="S9-9", num=5, stem="多出來的一題？"))
+        (d / "paper.json").write_text(dumps(pp), "utf-8")
+        for cmd in ("review", "blind-packet"):
+            code, out = run(cmd, d)
+            self.assertEqual(code, 1)
+            self.assertIn("藍圖沒有的題位：S9-9", out)
+
+    def test_two_processes_saving_do_not_lose_items(self):
+        import subprocess
+        d = self.root / "同時"
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:9x10", "--books", "B1", "--total", 90)
+        for k in range(3):
+            run("expand", d, "--count", 3)
+            f = sorted((d / "batches").glob("*.json"))[-1]
+            fill_batch(f, k * 3 + 1)
+            b = json.loads(f.read_text("utf-8"))
+            for q in b["questions"]:                                             # 子行程跑真的關卡：題幹不能只差數字
+                q["stem"] = "甲乙丙丁戊己庚辛壬癸"[q["num"]] * 3 + "代表的數，和" + "天地玄黃宇宙洪荒日月"[q["num"]] * 4 + "代表的數，哪一個比較大？"
+            f.write_text(dumps(b), "utf-8")
+        script = Path(workflow.__file__)
+        ps = [subprocess.Popen([sys.executable, str(script), "save-batch", str(d), str(f)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+              for f in sorted((d / "batches").glob("*.json"))]
+        out = [p.communicate()[0] for p in ps]
+        self.assertEqual([p.returncode for p in ps], [0, 0, 0], out)
+        self.assertEqual(len(workflow.written_index(json.loads((d / "paper.json").read_text("utf-8")))), 9)
+        self.assertEqual(workflow.progress(workflow.load_state(d), d)["written"], 9)
+        self.assertFalse(list(d.glob("*.tmp")))
+        with workflow.folder_lock(d):
+            with self.assertRaises(workflow.WorkflowError):
+                with workflow.folder_lock(d, wait=0.2):
+                    pass
+
+    def test_broken_shape_names_the_item(self):
+        d = self.small()
+        self.save_all(d)
+        good = (d / "paper.json").read_text("utf-8")
+        for change, word in ((lambda p: p["sections"][0]["questions"].append(5), "有一筆題目不是物件"), (lambda p: p["sections"][0].update(questions=5), "questions 要是清單"),
+                             (lambda p: p["groups"].append({}), "要有 id"), (lambda p: p["sections"][0]["questions"][0].update(slot={"a": 1}), "slot 要是文字")):
+            pp = json.loads(good)
+            change(pp)
+            (d / "paper.json").write_text(dumps(pp), "utf-8")
+            for cmd in ("review", "blind-packet"):
+                code, out = run(cmd, d)
+                self.assertEqual(code, 1, (cmd, word))
+                self.assertIn(word, out)
+
+    def test_missing_files_get_a_sentence(self):
+        d = self.root / "空"
+        run("init", d, "--form", "school-國小", "--subject", "自然", "--blocks", "選擇:4x10,多選:2x5", "--books", "第1單元")
+        self.assertTrue(any(s["type"] == "multi" for s in workflow.load_state(d)["slots"]))
+        for argv, word in ((("blind-packet", d, "--compare", d / "x.csv"), "還沒有 paper.json"), (("save-batch", d, "batches/x.json"), "找不到批次檔")):
+            code, out = run(*argv)
+            self.assertEqual(code, 1)
+            self.assertIn(word, out)
+
+    def test_old_blind_packet_only_warns(self):
+        d = self.small()
+        self.save_all(d)
+        self.blind_ok(d)
+        self.make_old(d)
+        self.change(d, "S1-1", options=["1", "2", "3", "4"])
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        br = workflow.blind_result(d)
+        self.assertEqual(workflow.blind_stale(d, workflow.written_index(pp), {}, br), ([], ["S1-1"]))
+        res = workflow.readiness(d, record=False)
+        self.assertTrue(any("舊版盲測包" in m for m in res.warnings))
+        self.assertFalse(any("舊版盲測包" in m for m in res.errors))
+
+    def test_blind_packet_hides_author_records(self):
+        d = self.small()
+        b = d / "batches" / "batch-01.json"
+        run("expand", d, "--count", 20)
+        fill_batch(b, 1)
+        data = json.loads(b.read_text("utf-8"))
+        data["questions"][0].update(originality={"candidates": ["關鍵線索藏這裡"]}, evidence_span="關鍵線索第 3 段",
+                                    material_family="校園活動", reasoning_ops=["關鍵線索"])
+        b.write_text(dumps(data), "utf-8")
+        run("save-batch", d, b)
+        run("blind-packet", d)
+        for f in (d / "blind").iterdir():
+            self.assertNotIn("關鍵線索", f.read_text("utf-8-sig"), f.name)
+
+    def full_face(self):
+        """學測各種題型的題面：共讀材料、混合題小題、選填格、國寫兩小題、克漏字與篇章結構的共用選項庫、圖。"""
+        d = self.root / "題面"
+        (d / "fig").mkdir(parents=True)
+        (d / "fig" / "答案是B的圖.png").write_bytes(b"png-one")
+        slots, secs = [], []
+
+        def add(kind, title, *qs, **head):
+            i = len(secs)
+            for n, q in enumerate(qs, 1):
+                q.update(slot=f"S{i + 1}-{n}", num=n, answer=q.get("answer", "A"), solution="祕密詳解", 出題想法="祕密想法")
+                slots.append({"id": q["slot"], "num": n, "type": kind, "section": i, "group": q.get("group"), "points": None})
+            secs.append({"title": title, "type": kind, "key": f"S{i + 1}", "questions": list(qs), **head})
+        add("mixed", "第貳部分、混合題", {"item_type": "choice", "stem": "混合題第一小題", "options": ["甲項", "乙項", "丙項", "丁項"], "group": "G1"},
+            {"item_type": "essay", "stem": "混合題的非選", "group": "G1", "parts": [
+                {"label": "(1)", "text": "說明第一個理由", "answer": "祕密答案", "max_chars": 35, "sub": [{"label": "(a)", "text": "再細分一題", "answer": "祕密答案"}]}],
+             "figure": {"path": "fig/答案是B的圖.png", "caption": "圖3", "alt": "祕密替代文字"}}, heading="大標題第貳部分", directions="作答說明一段")
+        add("fill", "三、選填題", {"stem": "選填題求 x 的值 {{answer}}", "answer": ["祕密答案"], "fill_format": {"num": 2, "den": 1}})
+        add("writing", "非選擇題", {"prompt": "國寫材料第一段。請分項回答下列問題：", "parts": [
+            {"label": "問題（一）", "text": "文長限80字以內", "max_chars": 80}, {"label": "問題（二）", "text": "文長限400字以內"}]})
+        add("choice", "二、綜合測驗", {"stem": "文章第 11 格", "options": ["went", "gone", "going", "goes"], "group": "G2"})
+        add("choice", "四、篇章結構", {"stem": "文章第 31 格", "group": "G3"}, {"stem": "文章第 32 格", "group": "G3"})
+        add("match", "配合題", {"stem": "把兩邊連起來", "left": ["左一", "左二"], "options": ["右一", "右二", "右三"], "answer": ["A", "B"]})
+        groups = [{"id": "G1", "nums": [1, 2], "stimulus_text": "共讀材料第一段", "stimulus_type": "表格", "visual": {"type": "table", "rows": [["雨量", 30]], "alt": "祕密替代文字"},
+                   "material": {"derivation": "祕密推導"}, "passage": "另外寫的一段選文"},
+                  {"id": "G2", "nums": [1], "stimulus_text": "The bus __11__ early.", "inline_blanks": True},
+                  {"id": "G3", "nums": [1, 2], "stimulus_text": "First __31__ then __32__ end.", "options": ["Sentence one.", "Sentence two.", "Sentence three."]}]
+        workflow.write_json(d / "paper.json", {"meta": {"title": "題面", "subject": "英語", "exam": "學測", "time_minutes": 90}, "groups": groups, "sections": secs})
+        prof, _ = workflow.resolve_profile("gsat-英文")
+        workflow.write_json(d / "workflow-state.json", {"profile": dict(prof, sections=[{"title": s["title"], "type": s["type"], "key": s["key"]} for s in secs]),
+                                                        "meta": {"title": "題面", "subject": "英語"}, "slots": slots, "batches": [], "steps": {}, "form": "gsat-英文"})
+        return d
+
+    FACE = ("共讀材料第一段", "混合題第一小題", "丁項", "混合題的非選", "說明第一個理由", "再細分一題", "選填題求 x 的值", "國寫材料第一段", "文長限80字以內",
+            "文長限400字以內", "The bus __11__ early.", "going", "First __31__ then __32__ end.", "Sentence three.", "文章第 32 格", "左二", "右三", "作答說明一段")
+
+    def test_blind_packet_shows_the_whole_question_and_nothing_else(self):
+        d = self.full_face()
+        code, out = run("blind-packet", d)
+        self.assertEqual(code, 0, out)
+        packet = (d / "blind" / "packet.json").read_text("utf-8")
+        md = (d / "blind" / "題本.md").read_text("utf-8")
+        for word in self.FACE:
+            self.assertIn(word, md, "題本.md")
+            self.assertIn(word, packet, "packet.json")
+        self.assertIn("大標題第貳部分", md)
+        self.assertIn('"den": 1', packet)                             # 選填題分子分母各幾格
+        self.assertIn('"雨量"', packet)                               # 這張表畫不成圖：資料留著
+        for name in (d / "blind").rglob("*"):
+            self.assertNotIn("答案是B", name.name)                    # 圖檔換成中性檔名
+            if name.is_file() and name.suffix != ".png":
+                self.assertNotIn("祕密", name.read_text("utf-8-sig"), name.name)
+                self.assertNotIn("答案是B", name.read_text("utf-8-sig"), name.name)
+        self.assertIn("［圖：圖/圖01.png（圖3）］", md)
+        self.assertEqual((d / "blind" / "圖" / "圖01.png").read_bytes(), b"png-one")
+        self.assertIn("WARN  盲測包拿掉了欄位「passage」（題組 G1）", out)        # 解題者可能需要的：要說
+        self.assertIn("「出題想法」", out)                                     # 沒登記過的備註也說一次
+        self.assertNotIn("「material」", out)                                  # 已知的出題備註不吵
+        self.assertIn("題組 G1 的 visual 畫不成圖", out)                       # 測試用的規格不完整：要說，不能安靜
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        pp["groups"][0]["visual"] = {"kind": "table", "header": ["月份", "雨量"], "rows": [["一月", "30"]]}
+        (d / "paper.json").write_text(dumps(pp), "utf-8")
+        code, out = run("blind-packet", d)
+        self.assertNotIn("畫不成圖", out)
+        self.assertNotIn('"雨量"', (d / "blind" / "packet.json").read_text("utf-8"))      # 看得到圖就不另附資料
+        self.assertTrue((d / "blind" / "圖" / "圖02.svg").exists())
+        self.assertIn("［圖：圖/圖02.svg］", (d / "blind" / "題本.md").read_text("utf-8"))
+
+    def test_both_blind_packets_use_the_same_whitelist(self):
+        import editorial
+        d = self.full_face()
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        packet = json.dumps(editorial.blind(pp, d), ensure_ascii=False)
+        for word in self.FACE:
+            self.assertIn(word, packet)
+        self.assertNotIn("祕密", packet)
+        self.assertNotIn("另外寫的一段選文", packet)
+        code = io.StringIO()
+        with contextlib.redirect_stdout(code):
+            editorial.main(["blind", str(d / "paper.json"), "--out", str(self.root / "p.json")])
+        self.assertIn("盲測包拿掉了欄位「passage」", code.getvalue())
+
+    def test_replaced_picture_expires_the_blind_test(self):
+        d = self.full_face()
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        q = workflow.written_index(pp)["S1-2"]
+        groups = {g["id"]: g for g in pp["groups"]}
+        first = workflow.solve_hash(q, groups, d)
+        q["figure"]["alt"] = "換了替代文字"
+        self.assertEqual(workflow.solve_hash(q, groups, d), first)
+        (d / "fig" / "答案是B的圖.png").write_bytes(b"png-two")
+        self.assertNotEqual(workflow.solve_hash(q, groups, d), first)
+        groups["G1"]["visual"]["rows"] = [["雨量", 31]]
+        self.assertNotEqual(workflow.solve_hash(workflow.written_index(pp)["S1-1"], groups, d),
+                            workflow.solve_hash(workflow.written_index(pp)["S1-1"], {"G1": dict(groups["G1"], visual={"type": "table", "rows": [["雨量", 30]]})}, d))
+
+    def test_multi_answer_with_a_stray_mark_is_blocked(self):
+        prof, _ = workflow.resolve_profile("gsat-數學A")
+        slot = {"id": "S2-7", "num": 7, "type": "multi", "points": 5, "group": None, "options": 5}
+        q = {"stem": "哪些正確？", "options": ["1", "2", "3", "4", "5"], "difficulty": "中", "codes": ["N-10-1"], "source": "self", "solution": "說明",
+             "distractor_notes": ["a", "b", "c"]}
+
+        def errs(ans):
+            return [e for e in workflow.lint_item(dict(q, answer=ans), slot, prof)[0] if "少了一個字母" in e]
+        for bad in ("A、", "、A", "A,,B", "A、、C", "A，", "(A", "A)", "(A)(C", "A、 "):
+            self.assertTrue(errs(bad), bad)
+        for good in ("AC", "A、C", "A, C", "(A)(C)", "（A）、（C）", "A C", "（A、C）", ["A", "C"]):
+            self.assertEqual(errs(good), [], good)
+            self.assertEqual(workflow.norm_letters(good), ["A", "C"], good)
+
+    def test_broken_json_is_an_error_not_a_traceback(self):
+        d = self.small()
+        (d / "paper.json").write_text("{壞的", "utf-8")
+        code, out = run("status", d)
+        self.assertEqual(code, 1)
+        self.assertIn("讀不懂", out)
+        (d / "paper.json").unlink()
+        run("expand", d, "--count", 2)
+        (d / "batches" / "batch-01.json").write_text("[", "utf-8")
+        self.assertTrue(any("JSON 壞掉" in m for m in workflow.resume(d)["problems"]))
+
+    def test_diagnostics_see_the_whole_paper_when_a_batch_is_saved(self):
+        d = self.small(blocks="選擇:4x10")
+        run("expand", d, "--count", 2)
+        run("expand", d, "--count", 2)
+        for i, start in ((1, 1), (2, 3)):
+            b = d / "batches" / f"batch-0{i}.json"
+            fill_batch(b, start)
+            data = json.loads(b.read_text("utf-8"))
+            for j, q in enumerate(data["questions"]):
+                q["solution"] = f"第 {start + j} 題自己的理由，故選({q['answer']})。"
+            if i == 2:
+                data["questions"][0]["solution"] = f"第 1 題自己的理由，故選({data['questions'][0]['answer']})。"
+            b.write_text(dumps(data), "utf-8")
+            code, out = run("save-batch", d, b)
+            self.assertEqual(code, 0, out)
+        self.assertIn("詳解整段一樣", out)          # 和前一批比才看得出來
+        r = workflow.auto_review(d, gates_module=QuietGates)
+        self.assertTrue(any("詳解整段一樣" in m for m in r["paper_level"]["建議改"]))
+        self.assertEqual(r["summary"]["必改"], 0)
+
+    def test_school_paper_takes_the_diagnosis(self):
+        diag = self.root / "DIAGNOSIS.json"
+        diag.write_text(dumps({"next_paper": {"focus_codes": ["N-7-3"], "focus_perf": ["n-IV-2"], "counts": {"N-7-3": 3}, "counts_perf": {"n-IV-2": 1},
+                                              "subtopics": {"N-7-3": ["負號"]}}}), "utf-8")
+        d = self.root / "補強"
+        code, out = run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:4x10,填充:4x15", "--books", "B1",
+                        "--focus-file", diag, "--focus-share", 0.5, "--seed", 1)
+        self.assertEqual(code, 0, out)
+        self.assertIn("補強卷：4 個題位", out)
+        run("expand", d, "--count", 8)
+        qs = json.loads((d / "batches" / "batch-01.json").read_text("utf-8"))["questions"]
+        self.assertEqual(sum(q["codes"] == ["N-7-3"] and q.get("subtopic") == "負號" for q in qs), 3)
+        self.assertEqual([(q["perf"], q["codes"], q["content_none"]) for q in qs if q.get("perf")], [(["n-IV-2"], [], True)])
+        bp = json.loads((d / "blueprint.json").read_text("utf-8"))
+        self.assertEqual(sum(bool(s.get("focus")) for s in bp["slots"]), 4)
+        code, out = run("init", self.root / "x", "--form", "school-國中", "--subject", "數學", "--focus-file", self.root / "沒有.json")
+        self.assertEqual(code, 1)
+        self.assertIn("讀不到診斷檔", out)
+        c = self.root / "會考補強"
+        code, out = run("init", c, "--form", "cap-數學", "--focus-codes", "S-8-8", "--seed", 1)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(any(s.get("focus") for s in workflow.load_state(c)["slots"]))
+
+    def test_crowded_theme_is_named_before_the_paper_is_full(self):
+        prof, _ = workflow.resolve_profile("gsat-自然")
+        slots = [{"id": f"S1-{n}", "num": n} for n in range(1, 8)]
+        def pp(k):
+            return {"sections": [{"questions": [{"slot": f"S1-{n}", "num": n, "codes": ["PAa-Vc-1"]} for n in range(1, k + 1)]}]}
+        st = {"profile": prof, "slots": slots}
+        self.assertEqual(workflow.crowded_themes(st, pp(4), {"S1-4"}), [])
+        self.assertIn("還能再出 1 題", workflow.crowded_themes(st, pp(5), {"S1-5"})[0])
+        self.assertIn("剛好用滿", workflow.crowded_themes(st, pp(6), {"S1-6"})[0])
+        self.assertIn("多了 1 題", workflow.crowded_themes(st, pp(7), {"S1-7"})[0])
+        self.assertEqual(workflow.crowded_themes(st, pp(7), {"S9-9"}), [])     # 這一批沒碰到就不重複說
+
+
+class BriefTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_every_subject_and_stage_has_a_brief(self):
+        for stage in ("國小", "國中", "高中"):
+            for subject in ("國文", "英語", "數學", "社會", "自然", "寫作"):
+                b = workflow.make_brief(subject, stage, difficulty="難", seed=1)
+                self.assertEqual(len(b["axes"]), 8)
+                self.assertGreaterEqual(len(b["materials"]), 3)
+                self.assertTrue(all(m["focus"] and m["form"] for m in b["materials"]))
+        self.assertIsNone(workflow.make_brief("體育", "國中"))
+
+    def test_difficulty_does_not_raise_reading_or_arithmetic(self):
+        b = workflow.make_brief("數學", "高中", difficulty="難")
+        self.assertEqual((b["axes"]["推理"]["level"], b["axes"]["閱讀"]["level"], b["axes"]["運算"]["level"]), (3, 2, 2))
+        self.assertEqual(workflow.make_brief("數學", "高中", difficulty="難", target_p=0.2)["axes"]["推理"]["level"], 4)
+        b = workflow.make_brief("數學", "國小", difficulty="難", target_p=0.2)
+        self.assertEqual((b["axes"]["推理"]["level"], b["axes"]["運算"]["level"]), (3, 2))        # 國小有上限
+        self.assertEqual(workflow.make_brief("數學", "國小", axes={"推理": 4})["axes"]["推理"]["level"], 4)  # 使用者指定照做
+        for bad in ({"推理": 5}, {"速度": 2}, {"推理": "3"}):
+            with self.assertRaises(workflow.WorkflowError):
+                workflow.make_brief("數學", "國中", axes=bad)
+
+    def test_used_families_go_last_and_groups_count_once(self):
+        pp = {"groups": [{"id": "G1"}], "sections": [{"key": "S1", "questions": [
+            {"num": 1, "group": "G1", "material_family": "校園活動"}, {"num": 2, "group": "G1", "material_family": "校園活動"},
+            {"num": 3, "material_family": "家庭與採買"}]}]}
+        used = workflow.family_counts([pp, pp, None])
+        self.assertEqual(dict(used), {"校園活動": 2, "家庭與採買": 2})
+        got = [m["family"] for m in workflow.make_brief("社會", "國小", count=9, used=used, seed=4)["materials"]]
+        self.assertFalse({"校園活動", "家庭與採買"} & set(got))
+        got = workflow.make_brief("社會", "國小", avoid=["純學科"], count=9, seed=4)["materials"]
+        self.assertNotIn("純學科", [m["family"] for m in got])
+
+    def test_cli_for_single_items_and_whole_paper(self):
+        code, out = run("brief", "--subject", "自然", "--stage", "國中", "--topic", "電路", "--count", 3, "--level", "難",
+                        "--axis", "運算=1", "--seed", 7)
+        self.assertEqual(code, 0, out)
+        self.assertIn("運算 1", out)
+        self.assertIn("電路", out)
+        self.assertEqual(out, run("brief", "--subject", "自然", "--stage", "國中", "--topic", "電路", "--count", 3, "--level", "難",
+                                  "--axis", "運算=1", "--seed", 7)[1])
+        for bad in (["brief"], ["brief", "--subject", "體育"], ["brief", "--subject", "數學", "--axis", "推理"],
+                    ["brief", self.root / "沒有"], ["brief", "--subject", "數學", "--level", "超難"]):
+            self.assertEqual(run(*bad)[0], 1, bad)
+        d = self.root / "卷" / "甲"
+        run("init", d, "--form", "gsat-數學B", "--seed", 2)
+        self.assertIn("workflow.py brief", (d / "NEXT.md").read_text("utf-8"))
+        before = tree(d)
+        code, out = run("brief", d)
+        self.assertEqual(code, 0, out)
+        self.assertIn("20 個題位", out)
+        self.assertEqual(run("brief", d, "--slot", "S1-1")[0], 0)
+        self.assertEqual(tree(d), before)
+        f = self.root / "b.md"
+        self.assertEqual(run("brief", "--subject", "國文", "--out", f)[0], 0)
+        self.assertEqual(run("brief", "--subject", "國文", "--out", f)[0], 1)    # 不覆蓋
+
+    def test_skeleton_carries_the_brief_and_blank_family_is_dropped(self):
+        d = self.root / "卷" / "乙"
+        run("init", d, "--form", "gsat-數學B", "--seed", 2)
+        run("expand", d, "--count", 2)
+        data = json.loads((d / "batches" / "batch-01.json").read_text("utf-8"))
+        slot = data["questions"][0]["_slot"]
+        self.assertIn("推理", slot["brief"]["難度軸"])
+        self.assertIn("至少 3 個環環相扣的判斷", slot["guide"])       # 數B 連簡單題也要三個
+        self.assertIn("推理 2", slot["brief"]["難度軸"])              # 這時推理軸不能還寫「一個判斷就到答案」
+        self.assertEqual(data["questions"][0]["material_family"], "")
+        st = workflow.load_state(d)
+        kept = workflow.clean_item(dict(data["questions"][0], material_family=" "), st["slots"][0])
+        self.assertNotIn("material_family", kept)
+        self.assertNotIn("_slot", kept)
+        self.assertEqual(workflow.clean_item(dict(data["questions"][0], material_family="純學科"), st["slots"][0])["material_family"], "純學科")
 
 
 if __name__ == "__main__":

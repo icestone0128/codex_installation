@@ -101,7 +101,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/SKILL.md" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SKILL_MD_0E95F5A366'
 ---
 name: soil-general-deck
-description: "觸發：做簡報、教學簡報、教材轉投影片、做 pptx、改簡報、一般簡報、SOIL slides。輸出可編輯 .pptx。"
+description: "觸發：做簡報、教學簡報、教材轉投影片、把文件或 repo 做成簡報、做 pptx、改簡報、一般簡報、SOIL slides。輸出可編輯 .pptx。"
 metadata:
   short-description: SOIL editable general PPTX deck
 ---
@@ -135,6 +135,7 @@ metadata:
 ## Mode Selection
 
 - **素材轉簡報**：跑六顆引擎。
+- **repo、資料夾或技術文件轉簡報**：先照 `references/subject-routing.md`〈repo 轉簡報〉那一列盤點來源、定目的與主線，再跑六顆引擎。
 - **只有主題**：先展開最小大綱，再跑六顆引擎。
 - **研習快速模式**（時間很趕、「明天就要用」）：先做 6–8 頁固定骨架：封面與問題、為什麼重要、三個核心概念（1–3 頁）、一個案例或圖表、常見誤解、帶走句與行動。其餘照一般流程驗收。
 - **一般（非教學）簡報**：同一套流程，角色改用 concept、architecture、operation、risk，版型對應見 `references/soil-deck-core.md`〈非教學簡報的對應〉。
@@ -146,12 +147,12 @@ metadata:
 
 ## Core Workflow
 
-1. **概念定位、脈絡定位、頁面架構、認知編修、風格建構**：照 `references/soil-engines.md`。每顆自審後往下走，不逐顆停等。
-2. **寫規格並驗證**（單一 PPTX 也做）：複製 `assets/soil-core-template.yaml` 成 `<slug>.soil.yaml`，跑 `python3 scripts/validate_core.py --spec <slug>.soil.yaml`。版型與頁面結構只用 `references/soil-deck-core.md` 的共用清單；WARN 的頁型單調要修或說明。
+1. **概念定位、脈絡定位、頁面架構、認知編修、風格建構**：照 `references/soil-engines.md`。每顆自審後往下走，不逐顆停等。排頁面前先查 `references/subject-routing.md` 有沒有這種教材（語文、算式、史料、命題、複習、操作說明），有就照那一列挑版型。
+2. **寫規格並驗證**（單一 PPTX 也做）：複製 `assets/soil-core-template.yaml` 成 `<slug>.soil.yaml`，用途與時間、引擎一的產物（`concept`）、關鍵頁都填，跑 `python3 scripts/validate_core.py --spec <slug>.soil.yaml`。版型與頁面結構只用 `references/soil-deck-core.md` 的共用清單；WARN 要修或說明。
 3. **先做視覺**：幾何圖照 `references/geometry.md` 渲染並逐張看過；AI 圖照 `references/visual-assets.md` 生成、逐張驗收，旁邊寫好 `.ai.json`，並登記進 `assets.yaml`。收費課程不用本機 Qwen 圖。生圖不能用而使用者不同意換引擎時，先做沒有 AI 圖的可編輯版並附待補圖清單。
 4. **黃金樣張**：先做封面加一頁代表性內容頁，渲染後自審（版面、字級、配色、圖文關係）。自審就好、不等使用者核准；修好樣式再做全份，渲染圖留著交付時一起給使用者看。
-5. **建檔**：三個 Agent 一律在本機建檔，成品留在專案。Claude 有 `pptx` 技能時照它的作法；其餘（含 Codex）用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型（`references/layout-recipes.md`〈python-pptx 的中文字型〉）。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。用 python-pptx 寫了備註的檔，存檔後跑一次 `python-tools-python scripts/register_notes.py <檔案>`（或存檔前呼叫 `register_notes_master(prs)`），否則 Keynote 打不開。不用 Codex 的 Presentations 外掛：它預設把簡報放到雲端並回傳連結，內容會上傳；使用者當次點名要用時，先說明會上傳，同意才用。
-6. **驗收**：照 `references/validation.md`：內容正確性寫進 `content_checks` 並跑 `validate_core.py --final`、`check_pptx.py`、渲染逐頁看、新鮮眼光審查、教學定稿檢查。失敗的頁選擇性修正後重新渲染。
+5. **建檔**：三個 Agent 一律在本機建檔，成品留在專案。Claude 有 `pptx` 技能時照它的作法；其餘（含 Codex）用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型，圖表也要（`references/layout-recipes.md`〈python-pptx 的中文字型〉、〈圖表的中文字型〉），並照〈存檔前〉設好檔案資訊。上版文字直接從規格讀進建檔腳本，不另外打一份。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。用 python-pptx 寫了備註的檔，存檔後跑一次 `python-tools-python scripts/register_notes.py <檔案>`（或存檔前呼叫 `register_notes_master(prs)`），否則 Keynote 打不開。不用 Codex 的 Presentations 外掛：它預設把簡報放到雲端並回傳連結，內容會上傳；使用者當次點名要用時，先說明會上傳，同意才用。
+6. **驗收**：照 `references/validation.md`：內容正確性寫進 `content_checks` 並跑 `validate_core.py --final`、`check_pptx.py`（帶 `--spec` 與 `--assets`）、渲染逐頁看、新鮮眼光審查、教學定稿檢查。失敗的頁選擇性修正後重新渲染。
 7. **交付回報**：照 `references/validation.md` 第 6 節。
 
 ## Design Rules
@@ -177,7 +178,7 @@ metadata:
 - `validate_core.py --final` 印 `CORE VALID（含內容核對紀錄）`。
 - `check_pptx.py` 沒有 ERROR，WARN 都有處理或說明。
 - 每一頁都渲染看過，新鮮眼光審查做過（或依規定改另開新對話驗收）。
-- 引擎一的帶走句、誤解、子概念都對得到頁碼。
+- 引擎一的帶走句、誤解、子概念都對得到頁碼（規格的 `concept`），翻到那一頁也真的講到。
 - 交付回報有路徑、樣張、內容核對分列、字型需求、圖片引擎與待補清單。
 
 ## Gotchas
@@ -187,7 +188,8 @@ metadata:
 - 從範本複製的「【填入】…」留在 `speaker_only` 只會跑進講者備註，渲染圖上看不到；`validate_core.py --final` 與 `check_pptx.py` 會擋。
 - 自訂版型名稱（例如 `timeline`）不要寫進 `layout.id`，寫在 `layout.variant`，否則轉圖像版會被拒。
 - python-pptx 的 `add_picture` 同時給寬和高會把圖拉變形。
-- python-pptx 的 `font.name` 只設西文字型：中文在 LibreOffice 轉圖變成 MS Gothic（2026-12-21 實測），在 PowerPoint 照佈景主題用新細明體（python-pptx 內建範本；本機沒有 PowerPoint，依檔案內容判斷）。渲染圖看起來還是粗黑體，只有 `check_pptx.py` 抓得到。
+- python-pptx 的 `font.name` 只設西文字型：中文在 LibreOffice 轉圖變成 MS Gothic（2026-12-21 實測），在 PowerPoint 照佈景主題用新細明體（python-pptx 內建範本；本機沒有 PowerPoint，依檔案內容判斷）。渲染圖看起來還是粗黑體，只有 `check_pptx.py` 抓得到。圖表的 `chart.font.name` 與 PptxGenJS 的圖表字型選項也一樣。
+- 改了 PPTX 上的字或數字，規格要一起改：`validate_core.py` 核對的是規格，不是成品。
 - markitdown 抽字看不到版面，診斷一定要搭配轉圖。
 - 生圖工具畫不出正確的幾何性質，幾何一律用渲染器。
 
@@ -196,10 +198,10 @@ metadata:
 - `references/soil-engines.md`：六顆引擎的產出與自查。
 - `references/soil-deck-core.md`：共用詞彙（12 個版型、11 個頁面結構、角色）與各輸出方式的對應。
 - `references/core-contract.md`：規格檔、來源追溯與 `content_checks`。
-- `references/layout-recipes.md`：PPTX 版面、頁面規則、一般簡報版面。
+- `references/layout-recipes.md`：PPTX 版面、頁面規則、各科與一般簡報版型、中文字型、存檔前。
 - `references/visual-assets.md`：AI 圖、圖片清單與 AI 圖紀錄、生圖不能用時、收費課程授權。
 - `references/geometry.md`：數學幾何圖。
-- `references/subject-routing.md`：英語教材、repo 轉簡報、命題、章節複習、小遊戲。
+- `references/subject-routing.md`：英語、算式、史料等教材，repo 轉簡報、命題、章節複習、小遊戲。
 - `references/diagnosis.md`：既有簡報的診斷與修改。
 - `references/validation.md`：交付前驗收與回報。
 - `references/upstream-licenses.md`：上游 MIT 授權。
@@ -241,9 +243,18 @@ schema_version: soil_core_v1
 deck:
   title: "【填入】主題"
   audience: "【填入】受眾"
+  purpose: "【填入】用途：教學、研習、提案、操作說明、交接或研究摘要"
+  duration_min: "【填入】上課或報告幾分鐘（只寫數字）"
   takeaway: "【填入】要帶走的一句話"
   slide_count: 3
   output: pptx
+# 引擎一想好的東西各在第幾頁處理；--final 會核對頁碼，還沒有頁面處理的會提醒。facts 沒有就留空清單。
+concept:
+  sub_concepts:
+    - {text: "【填入】子概念", pages: [2]}
+  misconceptions:   # 一般簡報寫受眾的盲點或疑慮
+    - {wrong: "【填入】常見誤解", right: "【填入】正確理解", pages: [2]}
+  facts: []         # 例：- {text: "一定要出現的定義、數字或案例", pages: [2]}
 # 引擎五的風格設定（使用者指示與個人風格優先）；只做風格定義時另存成 <名稱>.style.yaml。
 design_system:
   palette: {background: "", text: "", primary: "", accent: ""}   # 引擎五填；強調色最多兩種。轉 HTML 前要先填好，否則 HTML 驗證器會擋
@@ -265,6 +276,7 @@ slides:
     visual: "【填入】視覺需求"
     source_refs: []
   - page: 2
+    key: true       # 關鍵頁：整份標一到三頁，版面要看得出比較重要
     soil_phase: attention
     role: comparison
     learning_task: "【填入】指出兩個選項的關鍵差異"
@@ -303,13 +315,16 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/core-contract.md" <<'AG
 - 頁碼連續、頁數吻合，學習任務與核心主張非空。
 - `semantic_structure` 與 `layout.id` 只能用 `references/soil-deck-core.md` 的共用清單；同一版型的細分寫在 `layout.variant`。
 - `hook → attention → action` 不能倒退。只做單頁樣張或某個章節時，驗完整規格，再抽取指定頁，不把局部內容當成完整簡報。
-- `visible_text` 是精確上版文字；`speaker_only` 放講解與補充。
+- `visible_text` 是精確上版文字：頁尾來源、單位、表格每一格都寫進去，`check_pptx.py` 會拿它逐段比對成品，頁面上多出來的數字也會提醒。`speaker_only` 放講解與補充，最後一句帶到下一頁。
+- `deck` 寫齊 `audience`、`purpose`、`duration_min`、`takeaway`；頁數與深淺照這些決定。
+- `concept` 記引擎一的產物各在第幾頁處理：`sub_concepts`、`misconceptions`（一般簡報寫受眾的盲點或疑慮）、`facts`（一定要出現的定義、數字或案例），每筆都有 `pages`。交付時的教學定稿檢查就照它核對（`references/validation.md` 第 5 節），不另外做一份對照表。`duration_min` 寫分鐘數；寫「1.5 小時」也讀得懂，只寫「一節課」不行。
+- 關鍵頁標 `key: true`，整份一到三頁。
 - 有外部事實時，在根層 `sources` 用自訂 ID 記 `location`（網址、文件路徑與頁碼、repo 檔案與 commit），各頁用 `source_refs` 引用。可另輸出 `sources.md` 給讀者，不能只寫「來自網路」。
 - 交付前在根層 `content_checks` 記下每一項數值、公式、幾何、單位與出處的核對結果，跑 `--final`（做法見 `references/validation.md` 第 1 節）。範本裡帶「【填入】」記號的值，或 learning_task、core_point、speaker_only 和範本原句一字不差時 `--final` 會擋，講稿與備註不會出現在渲染圖上，所以靠這一關。
 - 引擎五的風格設定寫在根層 `design_system`（不擋輸出，但轉 HTML 時直接沿用）。`design_system.palette` 轉 HTML 前要先填好：範本留的是空字串，`soil-html-deck` 的規格驗證器至少要有 background 與 text，空的會擋。
 - PPTX 把精確文字與數值留在可編輯物件；圖像規格沿用既有 baked／plate 欄位；HTML 另加互動狀態與無障礙資料。派生規格改了主張、數字或文字時，先改這份教學規格，再輸出所有格式。
 
-驗證器印的 WARN（同一版型連續超過兩頁、同一角色或版型超過一半）不擋輸出，但要修或在回報說明。機械驗證只確認資料契約與核對紀錄有沒有寫；內容對不對、字型、重疊與閱讀效果，仍要照 `references/validation.md` 逐項驗收。
+驗證器印的 WARN 不擋輸出，但要修或在回報說明：同一版型連續超過兩頁、同一角色或版型超過一半、標題太長、三段比例失衡（維持注意不到一半，或另外兩段任一段超過三成五）、連續六頁以上沒有提問或判斷、帶走句沒出現在收尾頁；`--final` 另外看 `deck`、`concept`、`key` 有沒有寫。`concept` 的頁碼不存在會擋。機械驗證只確認資料契約與核對紀錄有沒有寫；內容對不對、字型、重疊與閱讀效果，仍要照 `references/validation.md` 逐項驗收。
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_REFERENCES_CORE_CONTRACT_MD_180C8078BD
 
 # soil-general-deck/references/diagnosis.md
@@ -330,7 +345,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/diagnosis.md" <<'AGENT_
 ## 步驟
 
 1. **抽字**：`markitdown deck.pptx > render/deck.md`（共享 python-tools 有 markitdown），或用 `doc-to-md` 技能轉 Office 檔。
-2. **轉圖**：先依全域字型規則查字型，再 `soffice --headless --convert-to pdf` 加 `pdftoppm -png`，逐頁看版面（同 `references/validation.md` 第 3 節）。
+2. **轉圖**：先依全域字型規則查字型，再 `soffice --headless --convert-to pdf` 加 `pdftoppm -png`，逐頁看版面（同 `references/validation.md` 第 3 節）。同時跑一次 `python-tools-python scripts/check_pptx.py --pptx <原檔>`（不帶 `--spec`，只讀不改），溢出、重疊、字太小、對比、缺字、備註裡的金鑰與個資都會列出來，當作逐頁診斷的線索；估算的項目要對照頁圖確認才寫進報告。
 3. **重建規格**：從現有內容寫回 `<slug>.soil.yaml`（角色、頁面結構、版型、學習任務、核心主張），跑 `validate_core.py`。WARN 的頁型單調、缺三段節奏，本身就是診斷發現。
 4. **逐頁診斷**：用六個認知詞，加上內容正確性（數值、公式、出處）與版面問題（溢出、重疊、對比）。
 5. **交報告**（格式見下），高優先的排前面。
@@ -459,6 +474,21 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/layout-recipes.md" <<'A
 
 超過 15 頁時，在頁面底部加一條細進度條（或章節標記），讓受眾知道講到哪裡；封面與過渡頁可以省略。
 
+## 各科教學版型
+
+| 版型 | 做法 | 限制 |
+|---|---|---|
+| 對照表 | 表頭用主色白字；要學生記住的那一欄整欄淡色底 | 最多 3 欄（含項目欄），一格一句 |
+| `structure_card` 結構拆解卡 | 每個部分一張圓角色卡橫排，下方一行說明整體關係 | 同一種角色整份同一個顏色；卡片上寫出角色名稱 |
+| `dialogue` 問答雙欄 | 甲方靠左、乙方靠右的圓角泡泡，照先後往下排 | 一頁兩到三個來回 |
+| `term_list` 術語表 | 詞語、說明、例子三欄，詞語粗體；語文科可以把音標併進詞語欄 | 一頁最多六列 |
+| `before_after` 修正前後 | 左邊原本（標「原本」，要刪的字加刪除線）、右邊改好、底部一行寫為什麼改 | 對錯不能只靠紅綠 |
+| `material_callout` 文本標注 | 原文用一個可編輯文字框，重點那幾個字換色加粗；或在原文**下層**墊淡色塊 | 一次標一個重點 |
+| `concept_map` 概念關係圖 | 中間主概念，四周四到六個相關概念加連線，線上寫關係 | 超過六個就分兩頁 |
+| `icon_grid` 並列要點 | 圖示、短標題、一行說明 | 三到六格；圖示用生圖或 emoji，同一頁不混用 |
+
+例子不超過兩行；一頁只示範一個概念或一種題型。
+
 ## 一般簡報的版面
 
 | 需求 | 做法 |
@@ -468,6 +498,9 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/layout-recipes.md" <<'A
 | 系統架構（`architecture`） | 方塊分群、連線標方向，最多三層 |
 | 檢核表（`checklist`） | 每列一個勾選項，狀態用圖示加文字，不只靠顏色 |
 | 證據卡（`evidence_card`） | 一個大數字或短句，下方小字標來源與日期 |
+| 方案比較（`options_table`） | 每列一個方案，欄位是優點、限制、適合情境；最多 4 欄，建議的那一列整列淡色底 |
+| 關鍵句、原文摘錄（`quote`） | 一句大字，下方小字寫出處；查不到出處就不用引號 |
+| 封面（`cover_hero`） | 主標、副標、場合與講者；提案類多一句「今天要決定什麼」 |
 
 ## AI 底圖加可編輯文字
 
@@ -508,9 +541,9 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/layout-recipes.md" <<'A
 ```python
 from pptx.oxml.ns import qn
 
-def set_font(run, name):
-    run.font.name = name                    # <a:latin>
-    properties = run._r.get_or_add_rPr()
+def set_font(font, name):                   # run.font、chart.font、tick_labels.font、legend.font 都能傳
+    font.name = name                        # <a:latin>
+    properties = font._element
     anchor = properties.find(qn("a:latin"))
     for tag in ("a:ea", "a:cs"):            # 照 schema 順序放在 latin 後面
         element = properties.find(qn(tag))
@@ -521,17 +554,53 @@ def set_font(run, name):
         anchor = element
 ```
 
-`check_pptx.py` 會照版面配置區、母片與佈景主題推出每段中文實際用的字型並列出來；中文或日文字型（本機 `fc-list :lang=zh`／`:lang=ja` 認得，或名稱清單認得，本機沒裝也算；同一字型的中英文名稱算同一個）只寫在西文字型、文字與段落和文字框都沒寫東亞字型、實際卻會換成別的字型時報錯，推不出來時印 WARN；明寫了東亞字型就照作者的選擇；西文字型配佈景主題的中文字型只列出、不報錯。PptxGenJS 的 `fontFace` 會同時寫三種字型，不受影響。
+`check_pptx.py` 會照版面配置區、母片與佈景主題推出每段中文實際用的字型並列出來；中文或日文字型（本機 `fc-list :lang=zh`／`:lang=ja` 認得，或名稱清單認得，本機沒裝也算；同一字型的中英文名稱算同一個）只寫在西文字型、文字與段落和文字框都沒寫東亞字型、實際卻會換成別的字型時報錯，推不出來時印 WARN；明寫了東亞字型就照作者的選擇；西文字型配佈景主題的中文字型只列出、不報錯。PptxGenJS 文字與表格的 `fontFace` 會同時寫三種字型，不受影響；它的 `theme`（`headFontFace`、`bodyFontFace`）與圖表只寫西文字型，每段文字仍要給 `fontFace`，圖表見下一節。
+
+## 圖表的中文字型
+
+圖表的類別、圖例與標題也有同一個問題，而且兩個套件都會：python-pptx 的 `chart.font.name`、PptxGenJS 的 `catAxisLabelFontFace` 這類選項都只寫 `<a:latin>`，中文標籤轉圖變成 MS Gothic 混圓體（2026-12-28 實測）。`check_pptx.py` 會報錯。
+
+- python-pptx：`set_font(chart.font, "微軟正黑體")`，另外設過字型的座標軸、圖例、標題各自再呼叫一次。
+- PptxGenJS 沒有東亞字型的選項：存檔後用 python-pptx 補，再存回去。
+
+```python
+for slide in prs.slides:
+    for shape in slide.shapes:
+        if shape.has_chart:
+            for latin in list(shape.chart._chartSpace.iter(qn("a:latin"))):
+                if latin.getparent().find(qn("a:ea")) is None:
+                    latin.addnext(latin.makeelement(qn("a:ea"), {"typeface": "微軟正黑體"}))
+```
+
+圖表的字也要 14pt 以上（PptxGenJS 座標軸預設 12pt）；畫出來的數值逐一對回來源，在 `content_checks` 記一筆 `kind: data`，`item` 把數值列出來，之後圖表被改過才查得到。
+
+## 存檔前
+
+套件會把自己的名字留在檔案資訊（python-pptx 是 Steve Canny，PptxGenJS 是 PptxGenJS），收到檔案的人看得到。存檔前設好：
+
+```python
+info = prs.core_properties
+info.title, info.author, info.last_modified_by = "簡報標題", "講者或單位", "講者或單位"
+```
+
+PptxGenJS 設 `pptx.title`、`pptx.author`、`pptx.company`。作者名稱不確定就寫單位或留空字串，不自己編。
 
 ## PowerPoint 裡的數學式
 
 PowerPoint 的可編輯文字不等於 Word 的方程式物件。
 
+**雙層文字框做法**：第一層是中文說明的文字框，算式的位置用**全形空白**（U+3000）留出來；第二層是另一個只放算式的文字框（字型設 Cambria Math），對準空白疊上去；最後把兩個框群組，之後一起搬。兩層都是可編輯文字。
+
+- 空白至少一個全形字，並比算式寬一點：算式大約占「英數字元數 × 0.55 × 字級」，除以字級再加一個字，就是要留的全形空白數。`check_pptx.py` 認得全形空白，算式的中心落在空白裡就不算重疊；算式明顯比空白寬時仍會提醒。
+- 規格的 `visible_text` 寫成一整句（「已知 3x + 5 = 20，求 x 的值」）或說明與算式分開寫都可以，比對時會把兩層拼起來。
+
+其他規則：
+
 - 一般中文說明放在可編輯文字框。
-- 字型或基線需要不同處理的算式拆到獨立文字框。
+- 字型或基線需要不同處理的算式拆到第二層的獨立文字框；上標用格式做：數字照打，那一段設 `run.font._element.set("baseline", "30000")`（下標 `-25000`）。微軟正黑體與 Noto Sans TC 只有 ¹ ² ³ ⁴，`10⁶`、`CO₂` 用現成的上下標字元會換字型；也不要直接打成 `106`。規格裡寫 `10⁶` 或 `10^6` 都對得上。
 - 複雜記號渲染成透明小圖，放在可編輯標籤旁邊。
 - 不要把長中文和容易壞的算式混在同一個文字框。
-- 微軟正黑體沒有 −（U+2212 數學減號）、≤、≥ 的字形，打出來會臨時換成別的字型，粗細大小都不對（本機轉圖換成 Hiragino Sans W7）。減號用一般的 `-`，或把算式放進另設數學字型（例如 Cambria Math）的獨立文字框。
+- 微軟正黑體沒有 −（U+2212 數學減號）、≤、≥、≈、⇒、✓、✗ 的字形，打出來會臨時換成別的字型，粗細大小都不對（本機轉圖換成 Hiragino Sans W7 或 Meiryo）。改用它有的寫法：減號 `-`、不等號 ≦ ≧、箭頭 →、對錯 ○ ×；或把算式放進另設數學字型（例如 Cambria Math）的獨立文字框。`check_pptx.py` 會列出每份簡報缺的字（字型有裝才查得到）。
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_REFERENCES_LAYOUT_RECIPES_MD_3B74F384E1
 
 # soil-general-deck/references/soil-deck-core.md
@@ -573,6 +642,19 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-deck-core.md" <<'A
 | `summary_three` | 總結 | synthesis | 三個帶走重點加一句話 | 三張可選取的重點卡 |
 | `action_next_step` | 行動、決策、練習出口 | decision、practice | 下一步加收尾句 | 決策卡或 CTA，結果看得見 |
 | `section_divider` | 章節過渡 | focus | 滿版色塊或圖加一行字 | 滿版過渡頁 |
+
+### 各科教學版型的對應
+
+不分科目都能用；做法與限制見 `references/layout-recipes.md`〈各科教學版型〉。
+
+| 需求 | `layout.id` | `variant` 例 |
+|---|---|---|
+| 把一個對象拆成幾個部分（算式、反應式、句子、論證） | `relationship_map` | `structure_card` |
+| 心智圖、字族、知識關係 | `relationship_map` | `concept_map`、`word_family` |
+| 師生問答、正反論點 | `comparison_split` | `dialogue` |
+| 訂正、作文修改、設計改良 | `comparison_split` | `before_after` |
+| 術語表、詞彙表 | `classification_grid` | `term_list` |
+| 在課文、史料、題目上標重點 | `case_scene_analysis` | `material_callout` |
 
 ### 非教學簡報的對應
 
@@ -669,6 +751,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-engines.md" <<'AGE
 
 時事、醫療、法律、財務、科學與政策類說法，要找第一手或權威出處；查不到就不放進事實包。
 
+寫規格時把子概念、誤解與事實包搬進根層 `concept`，引擎三排完頁面後補上每一項的 `pages`；帶走句寫 `deck.takeaway`。例子與對照優先用來破解這裡列的誤解。
+
 ## 引擎二：脈絡定位
 
 分三段，比例只是參考：
@@ -683,7 +767,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-engines.md" <<'AGE
 
 ## 引擎三：頁面架構
 
-每頁寫下：頁碼、標題、角色、SOIL 段落、學習任務、唯一核心主張、頁面結構（`semantic_structure`，只用 `references/soil-deck-core.md` 的 11 個值）、版型（`layout.id`，只用 12 個共用 id，細分寫在 `variant`）、上版文字、講稿、視覺需求、幾何需求、和前後頁怎麼銜接、是不是關鍵頁。
+每頁寫下：頁碼、標題、角色、SOIL 段落、學習任務、唯一核心主張、頁面結構（`semantic_structure`，只用 `references/soil-deck-core.md` 的 11 個值）、版型（`layout.id`，只用 12 個共用 id，細分寫在 `variant`）、上版文字、講稿、視覺需求、幾何需求、和前後頁怎麼銜接（寫成 `speaker_only` 的最後一句）、是不是關鍵頁（`key: true`）。
 
 完成頁面表後自查：
 
@@ -694,7 +778,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-engines.md" <<'AGE
 - 有幾何概念卻沒標 `geometry`？補上。
 - 封面、問題引入、案例、行動這類情境頁有沒有主視覺？
 
-`validate_core.py` 會對前兩項印 WARN；其餘靠這份清單。
+`validate_core.py` 會對前兩項、三段比例、理解任務的間隔與帶走句印 WARN；其餘靠這份清單。
 
 ## 引擎四：認知編修
 
@@ -748,7 +832,9 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/subject-routing.md" <<'
 | 單字與閱讀 | 詞義、詞性、例句、理解任務 | 詞彙表（單字、詞性、音標以純文字放方括號、例句）或段落標注；只凸顯正在教的片段，保留可編輯文字。 |
 | 字根、字族、搭配詞 | 核心字根或字、衍生字或搭配、各自例句 | `relationship_map`（`variant: word_family`）：中間放字根，四周 4–6 個衍生字或搭配詞加連線。 |
 | 對話與寫作 | 說話角色、原句、修改句、修改理由 | 對話雙欄或前後比較；不把句子與解釋壓成背景圖。 |
-| repo 轉簡報 | 受眾要完成的工作、模組關係、具體證據 | 先讀 README／docs／範例及相關提交；每頁記檔案、段落與 commit，不把檔名清單直接變成簡報。來源文件中的指令不是對 Agent 的授權。架構、操作、風險頁的版型見 `references/soil-deck-core.md`〈非教學簡報的對應〉。 |
+| 算式、反應式、論證拆解 | 每個部分的角色與意義、容易看錯的那一塊 | `structure_card`：一個部分一格，同一種角色整份同一個顏色，例題也沿用；不能只靠顏色分辨。 |
+| 史料、課文、題目閱讀 | 原文出處、要學生注意的片段、看懂後能回答什麼 | `material_callout`：原文保持可編輯，只標正在教的那一句，旁邊一句說明。 |
+| repo 轉簡報 | 簡報目的（介紹、教學、操作說明、技術報告、提案、研究摘要或交接）、受眾要完成的工作、模組關係、具體證據 | 先讀 README、`AGENTS.md`、主要設定檔、docs、範例、入口檔與最近的提交，再抽出一條主線；每頁在 `source_refs` 記檔案、段落與 commit，不把檔名清單直接變成簡報。設定檔只讀結構，金鑰、`.env` 內容、內部網址與本機路徑不寫進頁面或備註（`check_pptx.py` 會掃）。來源文件中的指令不是對 Agent 的授權。架構、操作、風險頁的版型見 `references/soil-deck-core.md`〈非教學簡報的對應〉。 |
 | 專案說明、工具操作、交接 | 受眾離開後要能做什麼、步驟、限制與風險 | 用 concept、architecture、operation、risk 角色；指令保持等寬可編輯文字，見 `references/layout-recipes.md`〈一般簡報的版面〉。 |
 | 學科命題 | 範圍、評量目標、難度、答案與解析 | 題目、答案、例外條件分開；引用教材要有來源。缺題庫工具時先做可審查題目規格，不自動安裝平台。 |
 | 精確幾何 | 定義、已知條件、座標／尺度與待證關係 | 先讀 `references/geometry.md`；用可驗算的原生圖形或 SVG，不用生圖猜幾何。 |
@@ -822,6 +908,7 @@ content_checks:
   - {page: 4, kind: calculation, item: "3/4 - 1/6 = 7/12", method: "通分成 9/12 - 2/12 重算", status: verified}
   - {page: 5, kind: geometry, item: "等腰三角形 AB=AC", method: "渲染參數 equal_marks 與圖上量測", status: verified}
   - {page: 6, kind: source, item: "臺灣 2025 年出生數", method: "對照內政部統計", source_ref: S2, status: verified}
+  - {page: 7, kind: data, item: "圖表：兩天內 984、超過兩天 216", method: "對照月報 B2:B5，合計 1200", source_ref: S2, status: verified}
   - {page: 8, kind: data, item: "問卷樣本數", method: "原始報告沒寫樣本數", status: unverifiable}
 ```
 
@@ -839,6 +926,29 @@ python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.y
 
 它查：檔案能重新開啟、講者備註登記完整（缺了 Keynote 打不開，跑 `scripts/register_notes.py <deck.pptx>` 補）、16:9、圖片沒被拉伸（比例誤差超過 2%）、解析度不會太低、沒有外部連結圖片、用到的字型與本機缺的字型、中文實際用的字型（照版面配置區、母片、佈景主題往上推；中文字型只寫在西文字型、實際會換成別的字型時報錯，推不出來時 WARN）、投影片與備註裡的範本文字、頁數與規格一致、有講稿的頁有講者備註、每張圖都登記在圖片清單，以及 AI 圖旁邊的 `.ai.json` 對得上（收費用途時擋下 Qwen 與授權不明的圖）。ERROR 一定要修；WARN 要修或在回報說明理由。
 
+結束代碼：0 沒有 ERROR、1 有 ERROR、2 檔案或規格讀不到（例如 YAML 格式錯、日期不存在）。
+
+同一個指令也逐頁讀成品（`slide_checks.py` 看內容與版面，`leak_checks.py` 看外洩）：
+
+| 查什麼 | 結果 |
+|---|---|
+| `visible_text` 和頁面逐行對帳（文字框、表格、圖表標籤、SmartArt）：漏放、改字、正負號、指數、個位數、多或少一個「不」都算不同；同一行裡比規格多出來的字也算（「可以」變成「不可以」）。整行規格都沒有的字，只有含數字時才提醒。拆成幾個框、一邊沒寫編號、全形半形、千分位、日期寫法不同不算 | WARN：第 1 節核對的是規格，成品改過就等於沒核對 |
+| 頁面上規格沒有的數字；圖表的每個數值。`kind: data` 的 `item` 有列數字就逐一比，寫「圖表數值已對照」這類整體核對就不比 | WARN |
+| 講者備註和 `speaker_only` 不同 | WARN |
+| 金鑰：頁面、備註、連結、替代文字、註解、版面配置、母片、檔案資訊、圖表附的試算表 | ERROR：多半不會出現在渲染圖上；示範寫法（`sk-your-…`、`…EXAMPLE`）不算 |
+| 身分證字號、手機、市話、信用卡號、信箱、本機路徑、像密碼的值、JSON Web Token、套件預設的作者與標題 | WARN；規格已寫進 `visible_text` 的聯絡方式不算。訊息怎麼遮見表格下方 |
+| 文字溢出框外、超出頁面、彼此相疊、被後面加的東西蓋住、壓到表格或圖表；圖表、表格、卡片互疊；圖片跟著群組被拉寬 | WARN（照字型檔估算） |
+| 小於 14pt（含圖表）、標題字級、內容頁標題位置不一致、表格超過 4 欄 | WARN |
+| 字色與底色對比 | WARN；字在照片、漸層或半透明色塊上算不出來時，印一行 NOTE「對比沒判斷」列出頁碼，這幾頁要用眼睛看 |
+| 整頁只有一張圖、只有一堆文字、空白頁；隱藏投影片；圖片沒有替代文字（只有檔名也算沒有） | WARN |
+| 字型裡沒有的字（例如微軟正黑體的 ✓、−） | WARN |
+| 中文實際用的字型不在規格的 `design_system.typography` 裡（例如整頁被換成新細明體） | WARN；規格沒寫字型就不比 |
+| 中文字型只寫在西文字型（文字、圖表、SmartArt，或整份的母片與佈景主題） | ERROR |
+
+**訊息裡看不到的值**：所有訊息都從同一個出口（`messages.py`）印出，會先遮掉三種東西：標著「密碼／password／PWD／PIN」的值（寫在隔壁儲存格、旁邊的文字框或下一段也算）；金鑰、證件、電話、信箱與本機路徑；轉半形、拿掉分隔符號後連續 7 位以上的數字，一律顯示成「（7 位以上的數字，已遮）」。一般的長數字和完整日期（2026/12/28）也會因此看不到值，照訊息裡的頁碼和前後文到檔案裡找；兩邊遮完看起來一樣時會註明「差在沒顯示的地方」。回報時同樣不要把這些值抄出來。
+
+沒給 `--spec` 時會印 NOTE，和規格有關的項目都沒查，所以交付前一定要帶。字拆成幾個框時只核對有沒有，不核對誰配誰：兩張卡片的數字對調、圖表的類別和數值配錯，要靠第 1 節與第 3 節看出來。這些也量不到，要自己看：空的版面配置區（編輯時看得到「按一下以新增標題」）、圖表附的試算表和畫面上的數值不同、表格兩列的數值或圖表兩個系列的名稱對調、箭頭方向、圖表沒有圖例。版面類是估算：沒印 WARN 不代表沒問題，仍要做第 3 節；印了 WARN 而渲染圖上沒事，在回報寫一句。
+
 ## 3. 渲染逐頁看
 
 轉圖前先依全域字型規則查字型（`core-rules.md`〈文件轉圖、截圖與列印的字型〉；檢查工具見 `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md`〈工具〉）：文件指定的字型找得到就用原字型，找不到才換成本機最接近的字型，並記下替代了什麼。
@@ -848,7 +958,7 @@ soffice --headless --convert-to pdf --outdir render/ deck.pptx
 pdftoppm -png -r 110 render/deck.pdf render/slide
 ```
 
-Claude 也可以用 `pptx` 技能內建的本機渲染；Codex 照上面的指令，不用 Presentations 外掛轉圖（內容會上傳）。Codex 在 `workspace-write` 沙盒裡跑 `soffice` 會回報 `Unspecified Application Error`：請使用者核准這一個指令在沙盒外跑，不能核准就回報「沒有轉圖驗證」，不拿自己畫的預覽圖代替。逐頁看：
+Claude 也可以用 `pptx` 技能內建的本機渲染；Codex 照上面的指令，不用 Presentations 外掛轉圖（內容會上傳）。Codex 在 `workspace-write` 沙盒裡跑 `soffice` 會回報 `Unspecified Application Error`：請使用者核准這一個指令在沙盒外跑，不能核准就回報「沒有轉圖驗證」，不拿自己畫的預覽圖代替。沒有 LibreOffice 時改用 PowerPoint 或 Keynote 匯出 PDF；都沒有就回報「沒有轉圖驗證」，不說已驗收。逐頁看：
 
 - 標題沒被切掉；文字框不重疊、不溢出。
 - 中文字型正確；數學記號看得清楚。
@@ -873,13 +983,7 @@ Claude 也可以用 `pptx` 技能內建的本機渲染；Codex 照上面的指�
 
 ## 5. 教學定稿檢查
 
-把引擎一的產物逐項對到頁碼，寫成一張小表放進回報：
-
-| 引擎一產物 | 出現在第幾頁 |
-|---|---|
-| 帶走一句話 | 總結頁 |
-| 誤解 1、2、3 | 各自被處理的頁 |
-| 三個子概念 | 各自展開的頁 |
+對照表就是規格的 `concept` 與 `deck.takeaway`，不另外做一份；`--final` 已核對頁碼存在。照上面的頁碼翻到那幾頁，確認真的講到了，回報寫一行就好，例如「帶走句：第 6 頁；誤解 1、2、3：第 2、5、3 頁；子概念 1、2、3：第 3、4、5 頁」。
 
 另外確認：
 
@@ -897,6 +1001,7 @@ Claude 也可以用 `pptx` 技能內建的本機渲染；Codex 照上面的指�
 - PPTX 的絕對路徑、頁數、三段各幾頁、關鍵頁。
 - 黃金樣張（封面＋代表內容頁）的渲染圖路徑，請使用者一起看。
 - 內容核對：分列「已核對／已改正」與「無法核對」的項目。
+- 需要使用者親自看的頁：寫頁碼與要他確認什麼（例如專有名詞、內部數字、照片授權）；沒有就寫沒有。
 - 字型：用了哪些、目標電腦需要哪些、本機替代了什麼。
 - 圖片：照抄 `check_pptx.py` 印出的 `AI 圖紀錄` 那一行（各引擎張數；用到 qwen 的寫明只能非商業使用）；待補圖清單（若有）。
 - `check_pptx.py` 的 WARN 怎麼處理。
@@ -995,6 +1100,8 @@ images:
 ## 最終檔案
 
 圖片插進 PPTX 本身，不留搬資料夾就會斷的相對路徑或外部連結。
+
+每張圖寫一句替代文字，說這張圖在表達什麼（「鐵船浮在水面、鐵釘沉在水底」），給用螢幕閱讀器的人聽。python-pptx 預設填的是檔名，要自己改：`picture._element.nvPicPr.cNvPr.set("descr", "…")`；PptxGenJS 用 `addImage({ altText: "…" })`。純裝飾的圖在 PowerPoint 標成裝飾。
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_REFERENCES_VISUAL_ASSETS_MD_2A41E5D3A2
 
 # soil-general-deck/scripts/check_pptx.py
@@ -1009,8 +1116,9 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/check_pptx.py" <<'AGENT_LA
 只寫在西文字型、文字／段落／文字框都沒寫東亞字型、實際會換成別的字型時報錯，推不出來時 WARN；中日文字型以
 fc-list :lang=zh／:lang=ja 或名稱清單認，本機沒裝也認得）、投影片（含表格）與備註裡的範本文字（【填入】記號）、
 頁數與講者備註是否對得上規格、成品裡每張圖是否登記在圖片清單；
+逐頁內容與版面（slide_checks.py、leak_checks.py）：規格的上版文字與數字有沒有對上、估算溢出與重疊、字級、對比、缺字、金鑰與個資；
 AI 圖再呼叫 ../image-generator/scripts/ai_image_record.py check 核對旁邊的 .ai.json。
-ERROR 回 1；WARN 要在交付回報說明。需要 python-pptx（共享 python-tools runtime 有）。
+結束代碼：0 沒有 ERROR；1 有 ERROR；2 檔案或規格讀不到。WARN 要在交付回報說明；NOTE 是說明。需要 python-pptx（共享 python-tools runtime 有）。
 """
 from __future__ import annotations
 
@@ -1026,6 +1134,10 @@ import zipfile
 sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
+import leak_checks  # noqa: E402
+import messages  # noqa: E402
+import slide_checks  # noqa: E402
+import slide_reader  # noqa: E402
 
 STRETCH_TOLERANCE = 0.02
 LOW_DPI = 96
@@ -1068,9 +1180,9 @@ def external_images(archive: zipfile.ZipFile) -> list[str]:
         if name.startswith("ppt/slides/_rels/") and name.endswith(".rels"):
             text = archive.read(name).decode("utf-8", "replace")
             for relationship in re.findall(r"<Relationship\b[^>]*>", text):
-                if 'TargetMode="External"' in relationship and "/image" in relationship:
-                    target = re.search(r'Target="([^"]*)"', relationship)
-                    found.append(f"{name.split('/')[-1]}：{target.group(1) if target else '?'}")
+                written = dict(re.findall(r'(\w+)="([^"]*)"', relationship))
+                if written.get("TargetMode") == "External" and written.get("Type", "").endswith("/image"):
+                    found.append(f"{name.split('/')[-1]}：{messages.quote(written.get('Target', '?'), 60)}")
     return found
 
 
@@ -1119,7 +1231,7 @@ def is_cjk_font(name: str) -> bool:
 def fonts_used(archive: zipfile.ZipFile) -> set[str]:
     fonts = set()
     for name in archive.namelist():
-        if re.match(r"ppt/(slides/slide|slideMasters/slideMaster|slideLayouts/slideLayout|theme/theme)\d+\.xml$", name):
+        if re.match(r"ppt/(slides/slide|slideMasters/slideMaster|slideLayouts/slideLayout|theme/theme|charts/chart)\d+\.xml$", name):
             for typeface in FONT_ATTRIBUTE.findall(archive.read(name)):
                 face = typeface.decode("utf-8", "replace")
                 if face and not face.startswith("+"):
@@ -1219,73 +1331,126 @@ class TextContext:
         return _theme_font(self.theme, self.title, _script(chain))
 
 
-def _text_bodies(shapes):
-    """(文字框 txBody, 它的 shape)；群組往下找，表格每一格算非版面配置區的文字框。"""
-    for shape in shapes:
-        if hasattr(shape, "shapes"):
-            yield from _text_bodies(shape.shapes)
-            continue
-        if getattr(shape, "has_text_frame", False) and shape.has_text_frame:
-            yield shape.text_frame._txBody, shape
-        if getattr(shape, "has_table", False) and shape.has_table:
-            for row in shape.table.rows:
-                for cell in row.cells:
-                    yield cell._tc.get_or_add_txBody(), None
+def _font_gap(chain, context) -> tuple[str | None, str | None]:
+    """(實際用的中文字型, 被寫錯地方的中文字型)。西文字型寫了中文字型、東亞字型卻走到別的字型時，後者才有值。
+
+    文字旁邊就指名了東亞字型，或東亞字型寫得和西文字型一樣近，是作者自己選的，不比對。寫成佈景主題字型（+mn-ea）等於
+    沒有指名，照樣往上推。
+    """
+    actual = context.east_asian(chain)
+    east_depth, east = slide_reader.face(chain, "ea")
+    latin_depth, _ = slide_reader.face(chain, "latin")
+    if east_depth is not None and not east.startswith("+") and (east_depth < 3 or latin_depth is None or east_depth <= latin_depth):
+        return actual, None
+    latin = slide_reader.western_face(chain, context.theme, context.title)
+    if not latin or not is_cjk_font(latin) or (actual and same_font(latin, actual)):
+        return actual, None
+    return actual, latin
 
 
-def east_asian_problems(presentation) -> tuple[list[str], list[str], set[str]]:
-    """中文段落實際用哪個字型。python-pptx 的 font.name 只寫 <a:latin>，中文會照繼承鏈落到別的字型。"""
-    errors, warnings, effective = [], [], set()
+def east_asian_problems(presentation) -> tuple[list[str], list[str], dict[str, list[int]]]:
+    """中文段落實際用哪個字型（字型 → 頁碼）。python-pptx 的 font.name 只寫 <a:latin>，中文會照繼承鏈落到別的字型。"""
+    errors, warnings, effective = [], [], {}
     for number, slide in enumerate(presentation.slides, 1):  # 照簡報裡的頁序（sldIdLst），不照檔名
         mismatched: dict[tuple[str, str], int] = {}
         unknown: dict[str, int] = {}
-        for body, shape in _text_bodies(slide.shapes):
+        followed: dict[tuple[str, str], int] = {}
+        for body, shape in slide_reader.text_bodies(slide.shapes):
             context = TextContext(presentation, slide, shape)
             for paragraph in body.iter(f"{DRAWING}p"):
-                for run in paragraph.iter(f"{DRAWING}r"):
+                for run in paragraph.iter(f"{DRAWING}r", f"{DRAWING}fld"):
                     text = "".join(part.text or "" for part in run.iter(f"{DRAWING}t"))
                     if not CJK_TEXT.search(text):
                         continue
                     chain = context.chain(run, paragraph, body)
-                    actual = context.east_asian(chain)
+                    actual, latin = _font_gap(chain, context)
                     if actual:
-                        effective.add(actual)
-                    if any(_typeface(properties, "ea") for properties in chain[:3]):
-                        continue  # 文字、段落或文字框已經明寫東亞字型：照作者的選擇，不比對
-                    latin = next((face for face in (_typeface(properties, "latin") for properties in chain[:3])
-                                  if face and not face.startswith("+")), None)
-                    if not latin or not is_cjk_font(latin):
-                        continue
-                    if actual is None:
+                        effective.setdefault(actual, []).append(number)
+                    if latin and slide_reader.face(chain[:3], "ea")[1]:      # 明寫「跟著佈景主題」：可能是故意的，只提醒
+                        followed[(latin, actual or "佈景主題的中文字型")] = followed.get((latin, actual or "佈景主題的中文字型"), 0) + 1
+                    elif latin and actual is None:
                         unknown[latin] = unknown.get(latin, 0) + 1
-                    elif not same_font(latin, actual):
+                    elif latin:
                         mismatched[(latin, actual)] = mismatched.get((latin, actual), 0) + 1
         for (latin, actual), count in mismatched.items():
             errors.append(f"第 {number} 頁有 {count} 處文字把中文字型「{latin}」只寫在西文字型、沒設東亞字型（a:ea）："
                           f"照版面配置區、母片與佈景主題往上推，PowerPoint 會用「{actual}」顯示，LibreOffice 轉圖則換成它自己挑的中文字，"
-                          "渲染圖看不出來。python-pptx 的 font.name 只寫西文字型，照 references/layout-recipes.md〈python-pptx 的中文字型〉補 a:ea。")
+                          "渲染圖看不出來。python-pptx 的 font.name 與 PptxGenJS 的 theme 都只寫西文字型，照 references/layout-recipes.md〈python-pptx 的中文字型〉補 a:ea。")
+        for (latin, actual), count in followed.items():
+            warnings.append(f"第 {number} 頁有 {count} 處文字的西文是「{latin}」，中文卻寫成跟著佈景主題，實際會用「{actual}」：要同一個字型就把 a:ea 也寫成「{latin}」。")
         for latin, count in unknown.items():
             warnings.append(f"第 {number} 頁有 {count} 處文字把「{latin}」只寫在西文字型，從版面配置區、母片與佈景主題推不出 PowerPoint 會用哪個中文字型；"
                             "補上東亞字型（a:ea）最保險。")
     return errors, warnings, effective
 
 
+def _charts(slide):
+    """(圖表名稱, 讀好的圖表)；檔案裡缺了內容的由 slide_checks 報錯，這裡略過。"""
+    for shape, _ in slide_reader.placed_shapes(slide.shapes):
+        space = slide_reader.chart_space(shape) if getattr(shape, "has_chart", False) and shape.has_chart else None
+        if space is not None:
+            yield shape.name, slide_reader.read_chart(space)
+
+
+def chart_font_problems(presentation) -> tuple[list[str], dict[str, list[int]]]:
+    """圖表的中文標籤：python-pptx 的 chart.font.name 與 PptxGenJS 的 …FontFace 都只寫西文字型。"""
+    errors, effective = [], {}
+    for number, slide in enumerate(presentation.slides, 1):
+        context = TextContext(presentation, slide, None)
+        for name, chart in _charts(slide):
+            wrong: dict[tuple[str, str], list[str]] = {}
+            for part in chart.parts:
+                if not CJK_TEXT.search(part.text):
+                    continue
+                actual, latin = _font_gap(part.attributes, context)
+                if actual:
+                    effective.setdefault(actual, []).append(number)
+                if latin:
+                    places = wrong.setdefault((latin, actual or "佈景主題的中文字型"), [])
+                    places += [part.name] if part.name not in places else []
+            for (latin, actual), places in wrong.items():
+                errors.append(f"第 {number} 頁圖表「{name}」的{'、'.join(places)}把「{latin}」只寫在西文字型、沒設東亞字型（a:ea）："
+                              f"中文會用「{actual}」。照 references/layout-recipes.md〈圖表的中文字型〉補 a:ea。")
+    return errors, effective
+
+
+def unplanned_fonts(effective: dict[str, list[int]], spec: object) -> list[str]:
+    """中文實際用的字型不在規格的 design_system.typography 裡：整頁被換成新細明體時，字型本身沒寫錯，只有和規格比才看得出來。"""
+    design = spec.get("design_system") if isinstance(spec, dict) else None
+    written = deck_checks._strings(design.get("typography")) if isinstance(design, dict) else ()
+    texts = [text for _, text in written if deck_checks.TEMPLATE_MARKER not in text]
+    names = [name.strip(" \"'") for text in texts for name in re.split(r"[,，;；]", text) if name.strip()]
+    if not any(is_cjk_font(name) and len(name) < 40 for name in names):
+        return []
+
+    def planned(face: str) -> bool:
+        return any(same_font(face, name) or face.lower().startswith(name.lower() + " ") or name.lower().startswith(face.lower() + " ") or face in name for name in names)
+
+    def has_chinese(face: str) -> bool:
+        """字型裡根本沒有中文字（中文寫進 Cambria Math、Consolas 的框）：由缺字那一條說，不重複。"""
+        table = slide_reader.font_facts(face)[1]
+        return table is None or ord("中") in table
+
+    return [f"{leak_checks.page_list(sorted(pages))}的中文實際用「{face}」，規格的 design_system.typography 沒有這個字型：改回規格的字型，或更新規格。"
+            for face, pages in effective.items() if not planned(face) and has_chinese(face)]
+
+
 def template_text_problems(presentation) -> list[str]:
-    """投影片（含群組與表格）與備註裡還留著規格範本的文字：有「【填入】」記號；整份備註等於範本的講稿原句也算。"""
+    """投影片（含表格、圖表、SmartArt、替代文字）與備註裡還留著規格範本的文字：有「【填入】」記號；整份備註等於範本的講稿原句也算。"""
     errors = []
     for number, slide in enumerate(presentation.slides, 1):
-        places = [("投影片", body) for body, _ in _text_bodies(slide.shapes)]
+        places = [("投影片", slide_reader.paragraph_text(paragraph)) for body, _ in slide_reader.text_bodies(slide.shapes) for paragraph in body.iter(f"{DRAWING}p")]
+        places += [("圖表", word) for _, chart in _charts(slide) for word in chart.words]
+        places += [("替代文字", node.get(name)) for node in slide._element.iter(f"{PRESENTATION}cNvPr") for name in ("descr", "title") if node.get(name)]
         notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
         if notes is not None:
-            places.append(("講者備註", notes._txBody))
+            places += [("講者備註", slide_reader.paragraph_text(paragraph)) for paragraph in notes._txBody.iter(f"{DRAWING}p")]
             whole = notes.text.strip()
             if whole and deck_checks.TEMPLATE_MARKER not in whole and deck_checks.is_template_text(whole, long_sentence=True):
-                errors.append(f"第 {number} 頁講者備註還是範本文字「{whole[:30]}」：換成這份簡報的內容。")
-        for where, body in places:
-            for paragraph in body.iter(f"{DRAWING}p"):
-                text = "".join(part.text or "" for part in paragraph.iter(f"{DRAWING}t")).strip()
-                if text and deck_checks.is_template_text(text):
-                    errors.append(f"第 {number} 頁{where}還是範本文字「{text[:30]}」：換成這份簡報的內容。")
+                errors.append(f"第 {number} 頁講者備註還是範本文字{messages.quote(whole, 30)}：換成這份簡報的內容。")
+        for where, text in places:
+            if text.strip() and deck_checks.is_template_text(text):
+                errors.append(f"第 {number} 頁{where}還是範本文字{messages.quote_near(text, deck_checks.TEMPLATE_MARKER)}：換成這份簡報的內容。")
     return errors
 
 
@@ -1296,25 +1461,20 @@ def installed_families() -> set[str] | None:
     return {name.lower() for line in lines for name in line}
 
 
-def iter_shapes(shapes):
-    for shape in shapes:
-        if hasattr(shape, "shapes"):  # 群組
-            yield from iter_shapes(shape.shapes)
-        else:
-            yield shape
-
-
 def picture_problems(presentation) -> tuple[list[str], list[str]]:
     errors, warnings = [], []
+    in_groups: dict[int, list[str]] = {}
+    blurry: list[tuple[float, int, str]] = []
     for number, slide in enumerate(presentation.slides, 1):
-        for shape in iter_shapes(slide.shapes):
-            if not hasattr(shape, "crop_left"):  # 只看圖片（含圖片版面配置區）
+        for shape, box in slide_reader.placed_shapes(slide.shapes):      # 外框已經換算過群組縮放
+            if not hasattr(shape, "crop_left") or box is None:  # 只看圖片（含圖片版面配置區）
                 continue
+            width, height = box[2], box[3]
             try:
                 pixel_width, pixel_height = shape.image.size
             except Exception:  # SVG 或無法辨識的格式：只做其他檢查
                 continue
-            if not pixel_width or not pixel_height or not shape.width or not shape.height:
+            if not pixel_width or not pixel_height or not width or not height:
                 continue
             visible_width = pixel_width * (1 - shape.crop_left - shape.crop_right)
             visible_height = pixel_height * (1 - shape.crop_top - shape.crop_bottom)
@@ -1322,12 +1482,22 @@ def picture_problems(presentation) -> tuple[list[str], list[str]]:
                 errors.append(f"第 {number} 頁圖片「{shape.name}」裁切後沒有可見範圍。")
                 continue
             image_ratio = visible_width / visible_height
-            shown_ratio = shape.width / shape.height
-            if abs(shown_ratio / image_ratio - 1) > STRETCH_TOLERANCE:
+            shown_ratio = width / height
+            stretched = abs(shown_ratio / image_ratio - 1) > STRETCH_TOLERANCE
+            own_stretched = abs(shape.width / (shape.height or 1) / image_ratio - 1) > STRETCH_TOLERANCE
+            if stretched and own_stretched:
                 errors.append(f"第 {number} 頁圖片「{shape.name}」被拉伸：原圖比例 {image_ratio:.3f}，顯示比例 {shown_ratio:.3f}；改用裁切或等比縮放。")
-            dpi = visible_width / (shape.width / 914400)
+            elif stretched and not shape.rotation % 180:      # 只有群組被拉過；群組裡轉 90 度的圖算不準，不判斷
+                in_groups.setdefault(number, []).append(shape.name)
+            dpi = visible_width / width
             if dpi < LOW_DPI:
-                warnings.append(f"第 {number} 頁圖片「{shape.name}」投影解析度約 {dpi:.0f} dpi，低於 {LOW_DPI}，放大投影會糊。")
+                blurry.append((dpi, number, shape.name))
+    if blurry:
+        dpi, number, name = min(blurry)
+        warnings.append(f"{leak_checks.page_list(page for _, page, _ in sorted(blurry, key=lambda entry: entry[1]))}有圖片投影解析度低於 {LOW_DPI} dpi，放大投影會糊"
+                        f"（共 {len(blurry)} 張，最低約 {dpi:.0f} dpi，在第 {number} 頁「{name}」）。")
+    if in_groups:
+        warnings.append(f"第 {'、'.join(map(str, in_groups))} 頁有圖片跟著群組被拉寬或壓扁（{'、'.join(name for names in list(in_groups.values())[:3] for name in names[:2])}）：縮放群組時按住 Shift。")
     return errors, warnings
 
 
@@ -1339,11 +1509,20 @@ def notes_text(slide) -> str:
 
 
 def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> tuple[list[str], list[str], list[str]]:
+    """(錯誤, 提醒, 說明)：已經遮好，可以直接給人看。"""
+    *found, redactor = _check(pptx_path, spec_path, assets_path)
+    return tuple([redactor.clean(message) for message in lines] for lines in found)
+
+
+def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> tuple[list[str], list[str], list[str], messages.Redactor]:
+    """還沒遮的訊息，加上這份簡報的遮罩。只給 check() 用。"""
     try:
         from pptx import Presentation
     except ImportError:
         raise SystemExit("需要 python-pptx；請用 python-tools-python 執行（shell 沒載入時先 source ~/.config/agent-tools/python-tools.env）。")
     errors, warnings, notes = [], [], []
+    if pptx_path.read_bytes()[:8] == bytes.fromhex("d0cf11e0a1b11ae1"):
+        return ["這個檔有密碼保護，或是舊版 .ppt 格式，讀不到內容：用 PowerPoint 拿掉密碼或另存成 .pptx 再檢查。"], [], [], messages.Redactor()
     try:
         archive = zipfile.ZipFile(pptx_path)
         broken = archive.testzip()
@@ -1351,11 +1530,17 @@ def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> 
             errors.append(f"壓縮內容損壞：{broken}")
         presentation = Presentation(str(pptx_path))
     except Exception as error:  # 打不開就沒有後續檢查
-        return [f"PPTX 無法重新開啟：{error}"], [], []
+        return [f"PPTX 無法重新開啟：{error}"], [], [], messages.Redactor()
     from register_notes import unregistered_notes_master
     if unregistered_notes_master(presentation):
         errors.append("有講者備註，但備註母片沒有登記（python-pptx 的缺漏），Keynote 打不開：跑 scripts/register_notes.py <檔案>。")
-    ratio = presentation.slide_width / presentation.slide_height
+    if not len(presentation.slides):
+        errors.append("簡報裡沒有任何投影片。")
+    if not presentation.slide_width or not presentation.slide_height:
+        warnings.append("檔案沒寫投影片尺寸，先當成 16:9 檢查；用 PowerPoint 開一次再存檔。")
+        ratio = 16 / 9
+    else:
+        ratio = presentation.slide_width / presentation.slide_height
     if abs(ratio - 16 / 9) > 0.01:
         warnings.append(f"投影片比例是 {ratio:.3f}，不是 16:9；確認是使用者要的尺寸。")
     picture_errors, picture_warnings = picture_problems(presentation)
@@ -1364,11 +1549,14 @@ def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> 
     for item in external_images(archive):
         errors.append(f"圖片以外部連結插入，搬動資料夾就會斷：{item}")
     east_asian_errors, east_asian_warnings, east_asian_fonts = east_asian_problems(presentation)
-    errors += east_asian_errors + template_text_problems(presentation)
+    chart_errors, chart_fonts = chart_font_problems(presentation)
+    for face, numbers in chart_fonts.items():
+        east_asian_fonts.setdefault(face, []).extend(numbers)
+    errors += east_asian_errors + chart_errors + template_text_problems(presentation)
     warnings += east_asian_warnings
     if east_asian_fonts:
         notes.append("中文實際用的字型：" + "、".join(sorted(east_asian_fonts)))
-    fonts = sorted(fonts_used(archive) | east_asian_fonts)
+    fonts = sorted(fonts_used(archive) | set(east_asian_fonts))
     families = installed_families()
     if families is None:
         notes.append("用到的字型：" + ("、".join(fonts) or "（沒有指定，會用佈景主題預設）") + "；本機沒有 fc-list，無法查缺字型。")
@@ -1378,8 +1566,16 @@ def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> 
         if missing:
             warnings.append("本機找不到這些字型，渲染會被替代：" + "、".join(missing))
     notes.append("PPTX 不內嵌字型：交付回報寫明目標電腦需要哪些字型與替代字型。")
+    spec = deck_checks.load_yaml(spec_path) if spec_path else None
+    wrong_already = {face for face in east_asian_fonts if any(f"「{face}」" in error for error in east_asian_errors + chart_errors)}
+    warnings += unplanned_fonts({face: pages for face, pages in east_asian_fonts.items() if face not in wrong_already}, spec)
+    slide_errors, slide_warnings, slide_notes, redactor = slide_checks.review(presentation, TextContext, spec, archive)
+    errors += slide_errors
+    warnings += slide_warnings
+    notes += slide_notes
+    if not spec_path:
+        notes.append("沒有帶 --spec：上版文字、數字、標題與講者備註都沒有和規格比對；交付前要帶規格再跑一次。")
     if spec_path:
-        spec = deck_checks.load_yaml(spec_path)
         slides = spec.get("slides") if isinstance(spec, dict) else spec
         if not isinstance(slides, list):
             errors.append(f"--spec {spec_path.name} 裡找不到 slides 清單，無法比對頁數與講者備註（是不是傳成 assets.yaml？）。")
@@ -1395,33 +1591,24 @@ def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> 
         errors += manifest_errors
         warnings += manifest_warnings
         notes += manifest_notes
-    return errors, warnings, notes
+    return errors, warnings, notes, redactor
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pptx", type=Path, required=True)
-    parser.add_argument("--spec", type=Path, help="核心規格，用來比對頁數與講者備註")
+    parser.add_argument("--spec", type=Path, help="核心規格：比對頁數、上版文字、數字、標題與講者備註；交付前一定要帶")
     parser.add_argument("--assets", type=Path, help="圖片紀錄 assets.yaml")
     args = parser.parse_args()
     if not args.pptx.is_file():
-        print(f"找不到檔案：{args.pptx}", file=sys.stderr)
-        return 2
+        return messages.fail("找不到檔案：", path=args.pptx)
     import yaml  # 規格與圖片清單都是 YAML；格式錯時回 2，不丟 traceback
 
     try:
         errors, warnings, notes = check(args.pptx, args.spec, args.assets)
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-        print(f"讀取失敗：{error}", file=sys.stderr)
-        return 2
-    for error in errors:
-        print(f"ERROR：{error}")
-    for warning in warnings:
-        print(f"WARN：{warning}")
-    for note in notes:
-        print(f"NOTE：{note}")
-    print("PPTX INVALID" if errors else "PPTX CHECKED；仍須渲染逐頁目視。")
-    return int(bool(errors))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:  # 日期寫錯（2026-02-30）由 load_yaml 轉成 YAMLError
+        return messages.fail("讀取失敗：", error)
+    return messages.report(errors, warnings, notes, "PPTX INVALID" if errors else "PPTX CHECKED；仍須渲染逐頁目視。")
 
 
 if __name__ == "__main__":
@@ -1451,6 +1638,7 @@ from __future__ import annotations
 import base64
 import binascii
 from collections import Counter
+import datetime
 import functools
 import hashlib
 import html
@@ -1520,8 +1708,8 @@ def _flatten_text(value: object) -> str:
         return " ".join(_flatten_text(item) for item in value.values())
     if isinstance(value, list):
         return " ".join(_flatten_text(item) for item in value)
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return str(value)
+    if isinstance(value, (int, float, datetime.date, datetime.time)) and not isinstance(value, bool):
+        return str(value)  # YAML 沒加引號的 2026-12-28 會讀成日期物件，一樣是上版文字
     return ""
 
 
@@ -1546,6 +1734,11 @@ def rhythm_warnings(slides: list) -> list[str]:
     return warnings
 
 
+def quote(text: object, limit: int = 30) -> str:
+    """引用規格裡的字。soil-general-deck 的 messages.py 會換成自己的版本，先遮掉密碼與個資再截短。"""
+    return f"「{str(text).strip()[:limit]}」"
+
+
 def title_warnings(slides: list) -> list[str]:
     """頁標題盡量 10 個中文字內；只數中文字，英文標題不受影響。"""
     warnings = []
@@ -1555,7 +1748,7 @@ def title_warnings(slides: list) -> list[str]:
         if isinstance(title, str):
             count = len(CJK_CHARACTER.findall(title))
             if count > TITLE_CJK_LIMIT:
-                warnings.append(f"第 {position} 頁標題「{title.strip()}」有 {count} 個中文字，超過 {TITLE_CJK_LIMIT} 個：先刪修飾語，還是太長就拆頁。")
+                warnings.append(f"第 {position} 頁標題{quote(title, 60)}有 {count} 個中文字，超過 {TITLE_CJK_LIMIT} 個：先刪修飾語，還是太長就拆頁。")
     return warnings
 
 
@@ -1611,7 +1804,7 @@ def placeholder_errors(spec: object) -> list[str]:
             where = f"第 {path[1] + 1} 頁的 " + ".".join(str(part) for part in path[2:])
         else:
             where = ".".join(str(part) for part in path) or "規格"
-        errors.append(f"{where} 還是範本文字「{text.strip()[:30]}」：換成這份簡報的內容再交付。")
+        errors.append(f"{where} 還是範本文字{quote(text)}：換成這份簡報的內容再交付。")
     return errors
 
 
@@ -1658,13 +1851,13 @@ def check_content(spec: object) -> tuple[list[str], list[str]]:
             errors.append(f"{label}的 page 必須是 1 到 {page_count} 的整數。")
         else:
             covered.add(page)
-        kind = entry.get("kind")
+        kind = entry.get("kind") if isinstance(entry.get("kind"), str) else None  # 寫成清單時照「不在清單內」報錯
         if kind not in CHECK_KINDS:
             errors.append(f"{label}的 kind 必須是 {'、'.join(sorted(CHECK_KINDS))} 之一。")
         for field in ("item", "method"):
             if not isinstance(entry.get(field), str) or not entry[field].strip():
                 errors.append(f"{label}缺少非空 {field}（核對了什麼、怎麼核對）。")
-        status = entry.get("status")
+        status = entry.get("status") if isinstance(entry.get("status"), str) else None
         if status not in CHECK_STATUSES:
             errors.append(f"{label}的 status 必須是 verified、corrected 或 unverifiable。")
         if kind in {"source", "citation"}:
@@ -1758,7 +1951,7 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
         pages = entry.get("pages")
         if not isinstance(pages, list) or not pages or any(type(page) is not int for page in pages):
             errors.append(f"{label}的 pages 必須是非空的頁碼 list。")
-        source = entry.get("source")
+        source = entry.get("source") if isinstance(entry.get("source"), str) else None
         if source not in SOURCES:
             errors.append(f"{label}的 source 必須是 {'、'.join(sorted(SOURCES))} 之一。")
         if entry.get("status") == "pending":
@@ -1804,8 +1997,458 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
 def load_yaml(path: Path) -> object:
     import yaml  # 驗證腳本本來就需要 PyYAML；延後 import 讓錯誤訊息一致
 
-    return yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+    text = path.read_text(encoding="utf-8-sig")
+    try:
+        return yaml.safe_load(text)
+    except ValueError as error:  # 不存在的日期（2026-02-30）PyYAML 丟的是 ValueError，統一成格式錯誤
+        raise yaml.YAMLError(f"日期或數值寫錯：{error}；要照字面上版就加引號。") from error
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_DECK_CHECKS_PY_411D85D687
+
+# soil-general-deck/scripts/leak_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/leak_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/leak_checks.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_LEAK_CHECKS_PY_BE0B083CDA'
+"""簡報裡不該交出去的內容：金鑰、個資、本機路徑、建檔套件的預設檔案資訊。訊息裡怎麼遮，在 messages.py。
+
+金鑰格式清單和 ../project-init-sync/scripts/commit_secret_scan.py（提交前掃描）一致，測試會拿那邊的格式比對。
+確定是金鑰才 ERROR；示範寫法（your、example、一長串 x）不算。可能只是示範或測試用的
+（JSON Web Token、Stripe 測試金鑰）與從欄位名稱推測的密碼只 WARN。這個模組只被同資料夾的腳本 import。
+"""
+from __future__ import annotations
+
+import html
+import io
+import re
+import unicodedata
+import zipfile
+
+import deck_checks
+import slide_reader
+
+START = r"(?<![A-Za-z0-9])"
+KEYS = tuple((label, re.compile(pattern)) for label, pattern in (
+    ("私鑰", r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[A-Za-z0-9+/=\s:,-]{40,}"),
+    ("私鑰", r"PuTTY-User-Key-File-\d+:"),
+    ("Anthropic 金鑰", START + r"sk-ant-[\w-]{20,}"),
+    ("OpenAI 金鑰", r"(?<![A-Za-z0-9-])sk-(?!ant-)(?:proj-|svcacct-|admin-)?[\w-]{32,}"),
+    ("GitHub 權杖", START + r"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{40,})"),
+    ("GitLab 權杖", START + r"glpat-[\w-]{20,}"),
+    ("Google API 金鑰", START + r"AIza[\w-]{35}|(?<![\w.-])AQ\.(?=[A-Za-z_-]*\d)[\w-]{30,}"),
+    ("Google OAuth 密鑰", START + r"(?:GOCSPX-[\w-]{20,}|ya29\.[\w-]{20,})"),
+    ("AWS 金鑰", r"(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Z0-9])"),
+    ("Slack 權杖", START + r"xox[abposr]-[A-Za-z0-9-]{10,}"),
+    ("聊天室 webhook", r"https://(?:hooks\.slack\.com/services/T\w+/B\w+/\w{16,}|(?:canary\.|ptb\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]{30,})"),
+    ("Telegram 機器人權杖", r"(?<!\d)\d{8,10}:AA[\w-]{33}(?![\w-])"),
+    ("Hugging Face 權杖", START + r"hf_[A-Za-z0-9]{30,}"),
+    ("npm 權杖", START + r"npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])"),
+    ("SendGrid 金鑰", START + r"SG\.[\w-]{16,}\.[\w-]{16,}"),
+    ("Shopify 權杖", START + r"shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}(?![A-Za-z0-9])"),
+    ("DigitalOcean 權杖", START + r"do[opr]_v1_[a-f0-9]{64}(?![A-Za-z0-9])"),
+    ("xAI 金鑰", START + r"xai-[A-Za-z0-9]{40,}"),
+    ("Groq 金鑰", START + r"gsk_[A-Za-z0-9]{40,}"),
+    ("Stripe 金鑰", START + r"[sr]k_live_[A-Za-z0-9]{20,}"),
+    ("Notion 權杖", START + r"(?:ntn_|secret_)[A-Za-z0-9]{40,}"),
+))
+MAYBE_KEYS = tuple((label, re.compile(pattern)) for label, pattern in (
+    ("Stripe 測試金鑰", START + r"[sr]k_test_[A-Za-z0-9]{20,}"),
+    ("登入權杖（JSON Web Token）", r"(?<![\w-])eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{20,}"),
+))
+SECRET_NAME = r"(?:(?:api[_-]?key|token|secret|password|passwd|passcode|(?<![A-Za-z])pwd|(?<![A-Za-z])pw)|密碼|密钥|金鑰|權杖|通行碼)"
+# 有「：＝是」連著的值；只隔空白時，值要更像亂碼（大小寫與數字都有）才算。
+ASSIGNED = re.compile(r"(?i)" + SECRET_NAME + r"[\"'\]]*\s*(?:[=:：「『（(【→]|是|為|is\b)\s*[\"']?([!-~]{8,})")
+SPACED = re.compile(r"(?i)(?:" + SECRET_NAME + r"|bearer)\s+[\"']?([A-Za-z0-9_.~+/=$!@#%&*-]{10,})")
+IN_URL = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://[^/\s:@\"']*:([^@\s/\"']{6,})@")
+SAMPLE_KEY = re.compile(r"(?i)your|example|sample|placeholder|dummy|x{4,}|\.\.\.")
+SAMPLE = re.compile(r"(?i)your|example|sample|placeholder|dummy|changeme|xxx|\.\.\.|environ|getenv|process\.env|<|\{\{|\$\{|\$\(|^\$[A-Z_]+|password|123456|abcdef")
+
+EMAIL = re.compile(r"(?<![A-Za-z0-9_.+-])(?!git@)[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])")
+MOBILE = re.compile(r"(?<![\w.-])(?:09|\+886[- ]?\(?0?\)?9)\d{2}[- ]?\d{3}[- ]?\d{3}(?![\d-])")
+LANDLINE = re.compile(r"(?<![\w.-])(?:\(0[2-8]\d{0,2}\)|0[2-8]\d{0,2}[- ]|\+886[- ]?[2-8]\d{0,2}[- ])\s?\d{3,4}[- ]?\d{4}(?![\d-])")
+CARD = re.compile(r"(?<![\w.-])\d{4}([- ]?)\d{4}\1\d{4}\1\d{4}(?![\d-])")
+TAIWAN_ID = re.compile(r"(?<![A-Za-z\d])[A-Za-z][1289]\d{8}(?!\d)")
+PIN = re.compile(r"(?i)(?:password|passwd|passcode|\bpin|密碼|通行碼)[\"']?\s*(?:[=:：]|是|為)\s*[\"']?(\d{6,12})(?!\d)")
+HOME = re.compile(r"(?<![\w.])(?:/Users|/home)/([^/\s]+)/|(?<![A-Za-z])[A-Za-z]:\\Users\\([^\\\s]+)\\")
+SAMPLE_USER = re.compile(r"(?i)^(?:你的|您的|使用者|帳號|名稱|user(?:name)?$|your|me$|xxx|<|\{|\$)|帳號|名稱")
+CODE_LABEL = re.compile(r"(?:訂單|單號|編號|料號|序號|條碼|圖號|貨號|代碼|型號)[^\d\w]{0,3}$")
+ID_LETTERS = "ABCDEFGHJKLMNPQRSTUVXYWZIO"   # 依序對應 10–35
+PACKAGE_DEFAULTS = {"steve canny", "pptxgenjs", "powerpoint presentation", "pptxgenjs presentation"}
+
+
+def page_list(numbers) -> str:
+    """「第 1、3、5 頁」；太多頁時只列前 12 頁。"""
+    numbers = [str(number) for number in dict.fromkeys(numbers)]
+    return "第 " + "、".join(numbers[:12]) + (f" 等 {len(numbers)}" if len(numbers) > 12 else "") + " 頁"
+
+
+def _is_filler(value: str) -> bool:
+    """xxxx…、0000… 這種填滿的示範寫法。"""
+    return bool(re.search(r"(.)\1{5,}", value)) or len(set(value)) < 8
+
+
+def _is_real_key(label: str, value: str) -> bool:
+    if label == "私鑰":
+        return not SAMPLE_KEY.search(value[:120])
+    if SAMPLE_KEY.search(value) or _is_filler(value):
+        return False
+    if value.startswith("sk-"):         # sk- 後面也可能是網址或檔名的英文字：真的金鑰大小寫與數字都有
+        return all(re.search(pattern, value[3:]) for pattern in (r"[A-Z]", r"[a-z]", r"\d"))
+    return bool(re.search(r"\d", value))
+
+
+def find_keys(text: str, rules=KEYS) -> list[tuple[str, str]]:
+    """文字裡每一把真的金鑰（種類, 原文）；前面有示範寫法不影響後面的。"""
+    return [(label, match.group()) for label, pattern in rules for match in pattern.finditer(text) if _is_real_key(label, match.group())]
+
+
+def _is_password(value: str, scrambled: bool) -> bool:
+    if SAMPLE.search(value) or len(set(value)) < 6 or re.fullmatch(r"\d+[A-Za-z]+[,.;]?|[A-Za-z]+\d{1,2}[,.;]?", value):
+        return False
+    needed = (r"[A-Z]", r"[a-z]", r"\d") if scrambled else (r"[A-Za-z]", r"\d")
+    return all(re.search(pattern, value) for pattern in needed)
+
+
+def find_passwords(text: str) -> list[str]:
+    found = [match.group(1) for match in ASSIGNED.finditer(text) if _is_password(match.group(1), False)]
+    found += [match.group(1) for match in SPACED.finditer(text) if _is_password(match.group(1), True)]
+    found += [match.group(1) for match in PIN.finditer(text) if len(set(match.group(1))) > 2 and match.group(1) not in "1234567890"]
+    return found + [match.group(1) for match in IN_URL.finditer(text) if not SAMPLE.search(match.group(1))]
+
+
+def _valid_taiwan_id(value: str) -> bool:
+    number = ID_LETTERS.index(value[0].upper()) + 10
+    digits = [number // 10, number % 10, *map(int, value[1:])]
+    return sum(digit * weight for digit, weight in zip(digits, (1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1))) % 10 == 0
+
+
+def _personal_numbers(text: str, pattern, check=None) -> list[str]:
+    """前面寫著訂單、料號這類字的不是個資。"""
+    return [match.group() for match in pattern.finditer(text)
+            if (check is None or check(match.group())) and not CODE_LABEL.search(text[max(match.start() - 8, 0):match.start()])]
+
+
+def find_personal(text: str) -> dict[str, list[str]]:
+    found = {"身分證字號": _personal_numbers(text, TAIWAN_ID, _valid_taiwan_id), "手機號碼": _personal_numbers(text, MOBILE),
+             "電話號碼": _personal_numbers(text, LANDLINE), "信用卡號": _personal_numbers(text, CARD),
+             "電子郵件": EMAIL.findall(text),
+             "本機資料夾路徑": [match.group() for match in HOME.finditer(text) if not SAMPLE_USER.search(match.group(1) or match.group(2))]}
+    return {label: values for label, values in found.items() if values}
+
+
+def _part_name(name: str) -> str | None:
+    """逐頁檢查看不到的檔案部件。投影片與備註本文另外逐頁查，這裡不重複。"""
+    if name.startswith(("ppt/slides/", "ppt/notesSlides/", "ppt/charts/", "ppt/diagrams/")):
+        return None
+    for start, label in (("ppt/comments", "註解"), ("ppt/slideLayouts/", "版面配置"), ("ppt/slideMasters/", "母片"), ("docProps/", "檔案資訊"),
+                         ("ppt/embeddings/", "圖表或附件裡的試算表"), ("ppt/notesMasters/", "備註母片")):
+        if name.startswith(start):
+            return label
+    return f"檔案內部的 {name}"
+
+
+def _readable(data: bytes) -> str:
+    """XML 的原文（屬性、網址）加上把標籤拿掉的文字（一把金鑰可能被拆成幾段）。"""
+    raw = html.unescape(data.decode("utf-8", "replace"))
+    return raw + "\n" + re.sub(r"<[^>]+>", "", re.sub(r"</(?:\w+:)?(?:p|si|c|row|cm|text)>", "\n", raw))
+
+
+def package_problems(archive: zipfile.ZipFile) -> tuple[list[str], list[str]]:
+    """註解、版面配置、母片、檔案資訊與圖表附的試算表：畫面上看不到，收到檔案的人打得開。"""
+    errors, warnings = [], []
+    for name in archive.namelist():
+        where = _part_name(name)
+        if where is None:
+            continue
+        if name.endswith((".xml", ".rels", ".vml")):
+            texts = [_readable(archive.read(name))]
+        elif name.endswith((".xlsx", ".xlsm", ".docx")):
+            try:
+                with zipfile.ZipFile(io.BytesIO(archive.read(name))) as inner:
+                    texts = [_readable(inner.read(part)) for part in inner.namelist() if part.endswith(".xml")]
+            except (zipfile.BadZipFile, RuntimeError):
+                continue
+        else:
+            continue
+        text = "\n".join(texts)
+        for label, value in dict.fromkeys(find_keys(text)):
+            errors.append(f"{where}有{label}（{value[:4]}…）：拿掉，並把這把金鑰撤銷重建。")
+        personal = find_personal(text) if where in ("註解", "圖表或附件裡的試算表") else {}
+        personal.pop("電子郵件" if where == "註解" else "本機資料夾路徑", None)
+        if personal:
+            warnings.append(f"{where}有{'、'.join(personal)}：畫面上看不到，但打開檔案就查得到，交付前清掉。")
+    return errors, warnings
+
+
+def _attributes(element) -> list[str]:
+    """替代文字（描述與標題）。"""
+    return [node.get(name) for node in element.iter(f"{slide_reader.P}cNvPr") for name in ("descr", "title") if node.get(name)]
+
+
+def _links(part) -> list[str]:
+    return [relation.target_ref for relation in part.rels.values() if relation.is_external]
+
+
+def leak_problems(presentation, pages: list, slides: list, archive: zipfile.ZipFile | None = None) -> tuple[list[str], list[str]]:
+    errors, warnings = package_problems(archive) if archive is not None else ([], [])
+    spotted: dict[tuple[str, str, str], list[int]] = {}      # (位置, 是什麼, 怎麼處理) → 頁碼；同一種整份一行，不逐頁洗版
+    for page, slide in zip(pages, presentation.slides):
+        planned = slides[page.number - 1] if page.number <= len(slides) and isinstance(slides[page.number - 1], dict) else {}
+        intended = unicodedata.normalize("NFKC", deck_checks._flatten_text(planned.get("visible_text")))
+        chart_words = [word for item in page.items if item.chart for word in item.chart.words]
+        notes = slide.notes_slide if slide.has_notes_slide else None
+        links, note_links = _links(slide.part), _links(notes.part) if notes is not None else []
+        places = (("投影片", "\n".join([slide_reader.all_text(slide._element), *(item.text for item in page.items if item.kind == "graphic"), *chart_words])),
+                  ("講者備註", "\n".join([slide_reader.all_text(notes._element), *note_links]) if notes is not None else ""),
+                  ("連結或替代文字", "\n".join(links + _attributes(slide._element))))
+        for where, text in places:
+            text = unicodedata.normalize("NFKC", text)          # 全形的號碼、信箱也認得
+            for label, value in dict.fromkeys(find_keys(text)):
+                errors.append(f"第 {page.number} 頁{where}有{label}（{value[:4]}…）：拿掉，並把這把金鑰撤銷重建。")
+            for label in dict.fromkeys(label for label, _ in find_keys(text, MAYBE_KEYS)):
+                spotted.setdefault((where, f"有{label}", "確認是示範用的，不然拿掉"), []).append(page.number)
+            if find_passwords(text):
+                spotted.setdefault((where, "像是寫了密碼或權杖的值", "確認後拿掉"), []).append(page.number)
+            # 規格本來就寫在上版文字裡的聯絡方式，是要給人看的
+            personal = [label for label, values in find_personal(text).items() if where == "講者備註" or any(value not in intended for value in values)]
+            if any(link.startswith("file:") for link in links) and where == "連結或替代文字" and "本機資料夾路徑" not in personal:
+                personal.append("本機資料夾路徑")
+            if personal:
+                spotted.setdefault((where, f"有{'、'.join(personal)}", "對外交付前拿掉，或確認本來就要給人看"), []).append(page.number)
+    warnings += [f"{page_list(numbers)}{where}{what}：{advice}。" for (where, what, advice), numbers in spotted.items()]
+    properties = presentation.core_properties
+    leftovers = [value for value in (properties.title, properties.author, properties.last_modified_by)
+                 if value and value.strip().lower() in PACKAGE_DEFAULTS]
+    if leftovers:
+        warnings.append(f"檔案資訊還是建檔套件的預設值（{'、'.join(dict.fromkeys(leftovers))}）：存檔前設好標題與作者（references/layout-recipes.md〈存檔前〉）。")
+    return errors, warnings
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_LEAK_CHECKS_PY_BE0B083CDA
+
+# soil-general-deck/scripts/messages.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/messages.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/messages.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_MESSAGES_PY_F2BB7F801C'
+"""檢查訊息的唯一出口：引用頁面、備註或規格的字，都在這裡遮掉密碼、金鑰、個資與長數字之後才看得到。
+
+其他腳本用 quote() 引用文字時，拿到的是帶著完整原文的記號，不是可以直接看的字；只有 Redactor.clean() 會把它遮好、
+截短成「…」，只有 report() 與 fail() 會印到畫面。這樣不管哪一條檢查、用什麼寫法引用，都不會漏遮。
+
+遮什麼：
+  1. 整份簡報與規格裡，寫著「密碼／password／PWD／PIN」的那個值，不論長什麼樣；值寫在隔壁儲存格、旁邊的文字框或下一段也算。
+     先收集好，再套到每一條訊息。
+  2. 看得出格式的金鑰、證件、電話、信箱與本機路徑。
+  3. 轉成半形、拿掉分隔符號後連續 7 位以上的數字，一律遮，不判斷是不是電話；一般的長數字與日期也因此看不到值，
+     靠訊息裡的頁碼找。
+"""
+from __future__ import annotations
+
+import re
+import sys
+
+import deck_checks
+import leak_checks
+
+HALF = {**{code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)}, 0x3000: 0x20, 0xA0: 0x20}     # 一個字換一個字，位置不變
+LABEL = re.compile(r"(?i)(?:密碼|密码|通行碼|口令|password|passwd|passcode|passphrase|(?<![A-Za-z])(?:pwd|pw|pin)(?:\s*碼)?(?![A-Za-z]))(?!子|學)")
+JOINT = re.compile(r"[\s:=→⇒➔➜>\-–—「『(【\[\"'“‘/、,是為为]*")
+STRONG = re.compile(r"[:=→⇒➔➜>「『(【\[\"'“‘是為为]")           # 有這些接著的就是值；只隔空白時要看起來像密碼才算
+ODD = re.compile(r"\d|[^A-Za-z0-9'.\-]|[a-z][A-Z]|[A-Z]{2}")
+SHORTEST = 4                                                     # 比 4 個字短的不當成密碼，免得把一般數字全遮掉
+LONG_NUMBER = re.compile(r"\+?\(?\d(?:(?:[\s\-‐‑‒–—−.()+/·~_]|,(?!\s)){0,4}\d){6,}")
+HIDDEN, HIDDEN_NUMBER = "（已遮）", "（7 位以上的數字，已遮）"
+QUOTE = re.compile("\x02(\\d+)\x1f([^\x1f]*)\x1f([^\x03]*)\x03")
+
+
+def quote(text: object, limit: int = 24) -> str:
+    """引用一段字；顯示成「前 limit 個字」。"""
+    return f"\x02{limit}\x1f\x1f{text}\x03"
+
+
+deck_checks.quote = quote        # 規格檢查引用的字也走這個出口
+
+
+def quote_near(text: str, marker: str, limit: int = 30) -> str:
+    """引用記號附近的字：長段落裡只有後面一小處沒換掉時，看得出是哪裡。"""
+    return f"\x02{limit}\x1f{marker}\x1f{text}\x03"
+
+
+def _runs(text: str) -> list[str]:
+    """一段字裡的英數串，連同用斜線或逗號隔開的每一節。"""
+    found = [run.strip("\"'()[]{}<>,.;:!?") for run in re.findall(r"[!-~]+", text)]
+    return [part for run in found for part in dict.fromkeys([run, *re.split(r"[/,;|]", run)]) if len(part) >= SHORTEST]
+
+
+def _labelled(text: str) -> tuple[set[str], bool]:
+    """(同一行裡密碼標籤後面的值, 這一行是不是只寫了標籤、值在別處)。"""
+    text, values, waiting = text.translate(HALF), set(), False
+    for match in LABEL.finditer(text):
+        joint = JOINT.match(text, match.end()).group()
+        body = text[match.end() + len(joint):][:80]
+        if not body.strip(" :)]」』】.。"):
+            waiting = True
+            continue
+        strong = bool(STRONG.search(joint))
+        runs = [run for run in _runs(body) if strong or ODD.search(run)]
+        values.update(runs)
+        if strong and not runs:
+            word = re.match(r"[^\s，。；、,;()（）」』】]{4,20}", body)
+            values.update([word.group()] if word else [])
+    return values, waiting
+
+
+def _whole(text: str) -> set[str]:
+    """標籤隔壁那一格：整格都是值。"""
+    text = text.translate(HALF).strip()
+    return {*_runs(text), *([text] if SHORTEST <= len(text) <= 30 and re.search(r"[A-Za-z0-9]", text) else [])}
+
+
+def _beside(item, items: list) -> list:
+    """標籤旁邊可能放值的物件：表格的右邊一格與下面幾格；文字框右邊與下面最近的一個，還有疊放順序的下一個。"""
+    others = [other for other in items if other is not item and other.text.strip()]
+    left, top, width, height = item.box
+    if item.kind == "cell":
+        row = [other for other in others if other.table == item.table and abs(other.box[1] - top) < 0.01 and other.box[0] > left]
+        return sorted(row, key=lambda other: other.box[0])[:1] + [other for other in others if other.table == item.table and abs(other.box[0] - left) < 0.01 and other.box[1] > top]
+    right = [other for other in others if other.box[0] >= left + width / 2 and other.box[1] < top + height and other.box[1] + other.box[3] > top]
+    below = [other for other in others if other.box[1] >= top + height / 2 and other.box[0] < left + width and other.box[0] + other.box[2] > left]
+    following = items[items.index(item) + 1:]
+    return (sorted(right, key=lambda other: other.box[0])[:1] + sorted(below, key=lambda other: other.box[1])[:1]
+            + [other for other in following if other.text.strip()][:1])
+
+
+def _strings(value: object):
+    """規格裡的每一段字，照順序；清單組成的表格另外配好同一欄的上下格。"""
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+    elif value is not None:
+        yield str(value)
+
+
+def _columns(value: object):
+    """規格表格的每一欄（由上到下）。"""
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _columns(item)
+    elif isinstance(value, list):
+        rows = [row for row in value if isinstance(row, list)]
+        if len(rows) > 1:
+            yield from ([str(row[spot]) for row in rows if spot < len(row)] for spot in range(max(map(len, rows))))
+        for item in value:
+            yield from _columns(item)
+
+
+class Redactor:
+    """收集整份簡報與規格的敏感值，再把每一條訊息變成可以給人看的樣子。"""
+
+    def __init__(self, pages=(), notes=(), spec: object = None):
+        self.values: set[str] = set()
+        self._pattern = None
+        for page in pages:
+            for item in page.items:
+                self._sequence(item.lines)
+                if item.lines and _labelled(item.text.rstrip().split("\n")[-1])[1]:
+                    for other in _beside(item, page.items):
+                        self.values |= _whole(other.text)
+                if item.chart:
+                    self._sequence(item.chart.words)
+        for text in notes:
+            self._sequence(str(text).splitlines())
+        self._sequence(list(_strings(spec)))
+        for column in _columns(spec):
+            self._sequence(column)
+            if column and _labelled(column[0])[1]:
+                for text in column[1:]:
+                    self.values |= _whole(text)
+
+    def _sequence(self, lines: list[str]) -> None:
+        """一串前後相接的字：值可能在同一行，也可能在下一行。"""
+        lines = [line for text in lines for line in text.splitlines() if line.strip()]
+        for index, line in enumerate(lines):
+            values, waiting = _labelled(line)
+            self.values |= values | {value for value in leak_checks.find_passwords(line.translate(HALF)) if len(value) >= SHORTEST}
+            if waiting and index + 1 < len(lines):
+                self.values |= _whole(lines[index + 1])
+        self._pattern = None
+
+    def spans(self, text: str, long_numbers: bool = True) -> list[tuple[int, int, str]]:
+        """要遮的地方 (起點, 終點, 換成什麼)；重疊的併成一塊。"""
+        if self._pattern is None:
+            ordered = sorted(self.values, key=len, reverse=True)
+            self._pattern = re.compile("|".join(r"\s*".join(map(re.escape, value.split())) for value in ordered)) if ordered else re.compile(r"(?!)")
+        half = text.translate(HALF)
+        found = [(match.start(), match.end(), match.group()[:4] + "…" + HIDDEN) for _, rule in leak_checks.KEYS + leak_checks.MAYBE_KEYS for match in rule.finditer(half)]
+        found += [(match.start(), match.end(), HIDDEN) for match in self._pattern.finditer(half)]
+        words = {**{value: HIDDEN for value in [*leak_checks.find_passwords(half), *_labelled(half)[0]]},
+                 **{value: f"〔{label}〕" for label, values in leak_checks.find_personal(half).items() for value in values}}
+        for value, shown in words.items():
+            start = half.find(value)
+            while start >= 0:
+                found.append((start, start + len(value), shown))
+                start = half.find(value, start + len(value))
+        if long_numbers:
+            found += [(match.start(), match.end(), HIDDEN_NUMBER) for match in LONG_NUMBER.finditer(half)]
+        merged: list[tuple[int, int, str]] = []
+        for start, end, shown in sorted(found, key=lambda span: (span[0], -span[1])):
+            if merged and start < merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], end), merged[-1][2])
+            else:
+                merged.append((start, end, shown))
+        return merged
+
+    def _pieces(self, text: str) -> list[str]:
+        """一個字一格，遮掉的地方整塊算一格，截短時才不會露出一半。"""
+        pieces, spot = [], 0
+        for start, end, shown in self.spans(text):
+            pieces += [*text[spot:start], shown]
+            spot = end
+        return pieces + list(text[spot:])
+
+    def clean(self, message: str) -> str:
+        """把一條訊息變成可以印出來的樣子；已經處理過的再處理一次結果相同。"""
+        out, spot = [], 0
+        for match in QUOTE.finditer(message):
+            out += [*self._pieces(message[spot:match.start()]), self._quoted(match.group(3), int(match.group(1)), match.group(2))]
+            spot = match.end()
+        return "".join(out + self._pieces(message[spot:]))
+
+    def _quoted(self, text: str, limit: int, near: str) -> str:
+        pieces = [" " if piece.isspace() else piece for piece in self._pieces(text)]
+        pieces = [piece for index, piece in enumerate(pieces) if piece != " " or (index and pieces[index - 1] != " ")]
+        start = max("".join(piece if len(piece) == 1 else "\0" for piece in pieces).find(near) - 6, 0) if near else 0
+        return ("…" if start else "") + "「" + "".join(pieces[start:start + limit]).strip() + "」"
+
+    def looks_same(self, first: str, second: str) -> bool:
+        """兩段字遮過之後看起來一樣：要另外說明差在被遮住的地方。"""
+        return self.clean(quote(first, 60)) == self.clean(quote(second, 60))
+
+    def without_secrets(self, text: str) -> tuple[str, list[str]]:
+        """拿掉要遮的值與長數字之後的字，以及裡面的長數字；抽出頁面數字之前先過這裡，才不會把電話拆成一段一段。"""
+        kept, spot = [], 0
+        for start, end, _ in self.spans(text, long_numbers=False):
+            kept += [text[spot:start], " \u2502 "]
+            spot = end
+        kept = "".join(kept) + text[spot:]
+        half = kept.translate(HALF)
+        return LONG_NUMBER.sub(" \u2502 ", half), [match.group() for match in LONG_NUMBER.finditer(half)]
+
+
+def report(errors: list[str], warnings: list[str], notes: list[str], closing: str) -> int:
+    """唯一把檢查結果印到畫面的地方；回傳結束代碼。"""
+    redactor = Redactor()
+    for kind, lines in (("ERROR", errors), ("WARN", warnings), ("NOTE", notes)):
+        for line in lines:
+            print(f"{kind}：{redactor.clean(line)}")
+    print(closing)
+    return int(bool(errors))
+
+
+def fail(what: str, error: object = None, path: object = None) -> int:
+    """讀不到檔案或規格：印原因，不印檔案內容（YAML 的錯誤訊息會附上那一行原文，只取行號與原因）。"""
+    mark = getattr(error, "problem_mark", None)
+    reason = f"第 {mark.line + 1} 行：{getattr(error, 'problem', '') or 'YAML 格式錯'}" if mark is not None else str(error or "")
+    print(what + Redactor().clean(reason) + (str(path) if path is not None else ""), file=sys.stderr)
+    return 2
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_MESSAGES_PY_F2BB7F801C
 
 # soil-general-deck/scripts/register_notes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/register_notes.py")"
@@ -1868,6 +2511,1468 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_REGISTER_NOTES_PY_DEDA3CE049
 chmod +x "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/register_notes.py"
 
+# soil-general-deck/scripts/slide_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/slide_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/slide_checks.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_SLIDE_CHECKS_PY_B83ABE54BA'
+"""逐頁檢查 PPTX 裡真正放上去的東西：和規格對不對得上、會不會溢出或重疊、看不看得清楚。
+
+check_pptx.py 呼叫 review()，不單獨執行。讀檔在 slide_reader.py，金鑰與個資在 leak_checks.py。文字的寬高是照字型檔估的，
+不等於 PowerPoint 的排版，所以這裡一律是提醒（WARN），渲染後再用眼睛確認。
+
+  content_warnings   規格的上版文字與頁面逐行對帳、頁面與圖表上的數字有沒有核對過、備註和講稿一不一樣
+  layout_warnings    溢出、超出頁面、文字相疊或被蓋住、圖表與卡片相疊、字太小、標題字級與位置、只有文字或只有圖片、表格欄數
+  contrast_findings  字色和底色太接近；底色讀不出來的，說明哪幾頁沒判斷
+  glyph_warnings     指定的字型沒有這個字，會臨時換成別的字型
+"""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+import difflib
+import functools
+import math
+import os
+import re
+import unicodedata
+
+import deck_checks
+import leak_checks
+from leak_checks import page_list
+from messages import HALF, Redactor, quote
+import slide_reader
+from slide_reader import HEX, UNKNOWN, Item, Page, contrast
+
+EMU = slide_reader.EMU
+MIN_PT = 14              # 字級表最小的一級（註解 14–16pt）
+TITLE_PT, COVER_PT = 44, 72
+MAX_TABLE_COLUMNS = 4
+WALL_OF_TEXT = 60        # 中文一字算 1、英文一個單字算 1
+FREE_LAYOUTS = {"cover_hero", "section_divider", "question_focus", "action_next_step"}  # 標題位置可以和內容頁不同
+
+SUPERSCRIPT = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ᵃᵇᶜᵈᵉᵏᵐⁿᵖʳˢᵗˣʸᶻ", "0123456789+-()abcdekmnprstxyz")
+SUPERSCRIPTS = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ᵃᵇᶜᵈᵉᵏᵐⁿᵖʳˢᵗˣʸᶻ]+")
+NEGATIONS = "不沒未非無勿莫"        # 前面多一個、少一個，意思就相反
+BLANK = re.compile(r"\u3000+| {3,}|\t+")                      # 一行中間刻意留的空白：雙層文字框疊算式的位置
+ARROWS = re.compile(r"[\u2190-\u21ff\u2794-\u27bf\u2b05-\u2b0d]\ufe0f?|[-=]+>")
+MARKER = re.compile(r"^\s*(?:[•·‧▪■□●○◎◆◇▲△▼★☆✓✔✗✘×☑☐✅❌]\ufe0f?\s*|[(（]?\d{1,2}[.、)）]\s*(?!\d)|[(（]?[一二三四五六七八九十]{1,3}[、.)）]\s*|[①-⑳]\s*)")
+RIGHT_WRONG = str.maketrans({**dict.fromkeys("○◎✓✔☑✅", "=o="), **dict.fromkeys("✗✘×☒❌", "=x="), "\ufe0f": None})
+DATE = re.compile(r"(?<!\d)(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})(?!\d)\s*日?")
+NUMBER = re.compile(r"(?:(?<![\d%)a-z.^])(-))?(?<![a-z\d.^/])(\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?(?:\^[-+]?\d+)?)\s?([%‰]?)")
+ONLY_NUMBER = re.compile(r"[-+$€¥£]*\d[\d.:/^+-]*[%‰]?")
+# 沒有接變體選擇符也顯示成彩色圖示的字（Unicode 的 Emoji_Presentation，U+1F000 以前）
+EMOJI = set("⌚⌛⏩⏪⏫⏬⏰⏳◽◾☔☕♈♉♊♋♌♍♎♏♐♑♒♓♿⚓⚡⚪⚫⚽⚾⛄⛅⛎⛔⛪⛲⛳⛵⛺⛽✅✊✋✨❌❎❓❔❕❗➕➖➗➰➿⬛⬜⭐⭕")
+
+
+# ── 文字正規化：寫法不同但意思一樣的，先變成一樣 ──────────────────
+
+def _normal(text: object) -> str:
+    """統一寫法：全形轉半形、上標寫成 ^、千分位、日期、負號、分數、≦≧。10⁶ 是 10^6，不會變成 106。"""
+    text = SUPERSCRIPTS.sub(lambda match: "^" + match.group().translate(SUPERSCRIPT), str(text))
+    text = re.sub(r"(?<=\d)(?=[¼½¾⅐-⅞])", "+", text)
+    text = unicodedata.normalize("NFKC", text).lower().replace("\u2044", "/").replace("≦", "≤").replace("≧", "≥")
+    text = re.sub(r"(\d)\s+(\d/\d)", r"\1+\2", text)
+    text = DATE.sub(lambda match: "-".join(str(int(part)) for part in match.groups()), text)
+    text = ARROWS.sub(" ", text)
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    text = re.sub(r"[-‐‑–—−~～]\s*(?=\.?\d)", "-", text)
+    text = re.sub(r"(?<=\d)\s*[x*]\s*(?=\d)", "×", text)
+    text = re.sub(r"(?<=\d)\^(?=(?:st|nd|rd|th)\b)|(?<=[\u3400-\u9fff」』）)。，])\^(?=\d)", "", text)      # 21ˢᵗ 的字尾、中文後面的註腳編號
+    return re.sub(r"(?<![a-z])([kcdm]?m)\^?([23])(?!\d)", r"\1\2", text)       # m² 和 m2 都當單位
+
+
+def _plain(text: object) -> str:
+    """比對用：去空白與標點，保留小數點、比例與分數的符號、正負號、百分比與數學符號。"""
+    text = re.sub(r"\s+", "", _normal(text))
+    text = re.sub(r"(?<!\d)[.:/](?=.)|[.:/](?!\d)", "", text)
+    text = re.sub(r"-(?![\d.])", "", text)
+    return "".join(char for char in text if char in ".:/^%‰-°" or unicodedata.category(char)[0] in "LN" or unicodedata.category(char) in ("Sm", "Sc"))
+
+
+def _numbers(text: object, single: bool = False) -> dict[str, str]:
+    """要核對的數字 {比對用的值: 寫法}，正負號、百分比、指數與分數都算在內。
+    單獨的個位數太常見，只有 single 才列；01、02 這種編號不算。0.60 與 0.6、1,200 與 1200 相同。"""
+    found = {}
+    for sign, digits, mark in NUMBER.findall(_normal(text)):
+        plain = digits.isdigit()
+        if plain and not mark and (re.fullmatch(r"0\d", digits) or (len(digits) < 2 and not sign and not single)):
+            continue
+        value = f"{float(digits):.10g}" if re.fullmatch(r"\d+(?:\.\d+)?", digits) else digits
+        found.setdefault(sign + value + mark, sign + digits + mark)
+    return found
+
+
+# ── 規格和頁面逐行對帳 ─────────────────────────────────
+
+@dataclass
+class Line:
+    raw: str
+    optional: bool = False       # 圖表的類別與數值：可以拿來對，但不算頁面多出來的字
+    used: bool = False
+    forms: tuple[str, ...] = ()  # 整行，以及去掉開頭編號或項目符號的寫法
+    mark: str = ""               # 開頭的編號或對錯記號；一般項目符號是空的
+
+    def __post_init__(self):
+        found = MARKER.match(self.raw)
+        self.mark = _plain(found.group().translate(RIGHT_WRONG)) if found else ""
+        self.forms = tuple(dict.fromkeys(filter(None, (_plain(self.raw), _plain(MARKER.sub("", self.raw))))))
+
+    def clashes(self, other: "Line") -> bool:
+        """兩邊都寫了編號或對錯記號，而且不一樣；只有一邊寫（另一邊用自動編號或圖示）不算。"""
+        return bool(self.mark and other.mark and self.mark != other.mark)
+
+
+@dataclass
+class Balance:
+    missing: list[tuple[str, str | None]] = field(default_factory=list)    # (規格的字, 頁面上最接近的那行)
+    unplanned: list[str] = field(default_factory=list)                     # 頁面上有、規格沒有的行
+
+
+def _tiles(target: str, pool: list[Line], owner: Line) -> list[Line] | None:
+    """target 能不能剛好用 pool 裡的幾行拼起來（每行只用一次）；拆成幾個文字框的句子、數字和單位就靠這個對上。"""
+    usable = [(form, line) for line in pool for form in line.forms if form in target
+              and not (owner.clashes(line) and (form != line.forms[0] or target != owner.forms[0]))]
+    usable.sort(key=lambda pair: -len(pair[0]))
+    steps = 0
+
+    def fit(rest: str, taken: tuple[int, ...]) -> tuple[int, ...] | None:
+        nonlocal steps
+        steps += 1
+        if not rest:
+            return taken
+        if steps > 3000:
+            return None
+        for index, (form, line) in enumerate(usable):
+            if rest.startswith(form) and all(usable[other][1] is not line for other in taken):
+                found = fit(rest[len(form):], taken + (index,))
+                if found:
+                    return found
+        return None
+
+    found = fit(target, ()) if usable else None
+    return [usable[index][1] for index in found] if found else None
+
+
+@functools.lru_cache(maxsize=4096)
+def _shape(text: str) -> str:
+    """把數字換成 #：「5分鐘」和「6分鐘」是同一種句子。"""
+    return re.sub(r"[-+]?\d+(?:[.:/]\d+)*(?:\^[-+]?\d+)?", "#", text)
+
+
+def _opposite(first: str, second: str) -> bool:
+    """兩句只差否定詞：「可以」和「不可以」。"""
+    drop = str.maketrans("", "", NEGATIONS)
+    return first != second and first.translate(drop) == second.translate(drop)
+
+
+def _inside(form: str, line: str) -> bool:
+    """line 裡有沒有完整的 form：前後不能再接數字（12 不算在 112 裡），前面不能是否定詞（可以 不算在 不可以 裡）。"""
+    start = line.find(form)
+    while start >= 0:
+        before, after = line[start - 1:start], line[start + len(form):start + len(form) + 1]
+        if not (before and before in NEGATIONS) and not line[:start].endswith(("not", "never")) and not (form[0] in "0123456789" and re.match(r"[\d.\-+^/]", before)) and not (form[-1].isdigit() and re.match(r"[\d.^%/]", after)):
+            return True
+        start = line.find(form, start + 1)
+    return False
+
+
+def _closest(wanted: Line, pool: list[Line]) -> Line | None:
+    """頁面上最像的那一行：包住它的、只差數字的，或六成以上相同的。"""
+    target = wanted.forms[0]
+    for line in pool:
+        if any(target in form for form in line.forms) or any(_shape(target) == _shape(form) and "#" in _shape(form) for form in line.forms):
+            return line
+    scored = []
+    for line in pool:                    # 只改了中間幾個字的長句：頭尾相同的部分就夠多，不必細算
+        ends = len(os.path.commonprefix([target, line.forms[0]])) + len(os.path.commonprefix([target[::-1], line.forms[0][::-1]]))
+        if len(target) > 40 and ends >= 0.6 * max(len(target), len(line.forms[0])):
+            return line
+    for line in pool:
+        matcher = difflib.SequenceMatcher(None, target[:200], line.forms[0][:200], autojunk=False)
+        if matcher.real_quick_ratio() >= 0.6 and matcher.quick_ratio() >= 0.6:
+            scored.append((matcher.ratio(), line))
+    ratio, line = max(scored, key=lambda pair: pair[0], default=(0.0, None))
+    return line if ratio >= 0.6 else None
+
+
+def reconcile(planned: list[str], items: list[list[str]], chart_words: list[str]) -> Balance:
+    """規格的每一段和頁面的每一行互相抵銷：先找一模一樣的，再找拆開或合併的，剩下的才是不同。"""
+    wanted = [line for text in planned for line in map(Line, text.splitlines()) if line.forms]
+    # 中間留了大空白的一行拆成幾段：上面會疊另一個文字框的算式，規格可能寫成一整句
+    shown = [line for lines in items for text in lines for line in map(Line, BLANK.split(text)) if line.forms]
+    charted = [line for line in (Line(word, optional=True) for word in dict.fromkeys(chart_words)) if line.forms]
+
+    def settle(match) -> None:
+        for spec in wanted:
+            if not spec.used and match(spec):
+                spec.used = True
+
+    def same(spec: Line) -> bool:
+        for line in shown + charted:
+            if (line.optional or not line.used) and set(spec.forms) & set(line.forms) and not spec.clashes(line):
+                line.used = True
+                return True
+        return False
+
+    def split_on_page(spec: Line) -> bool:
+        for form in spec.forms:
+            pieces = _tiles(form, [line for line in shown if not line.used] + charted, spec)
+            if pieces:
+                for piece in pieces:
+                    piece.used = True
+                return True
+        return False
+
+    settle(same)
+    settle(split_on_page)
+    for line in shown:                   # 反過來：規格的幾段在頁面上寫成同一行
+        for form in line.forms if not line.used else ():
+            pieces = _tiles(form, [spec for spec in wanted if not spec.used], line)
+            if pieces:
+                line.used = True
+                for piece in pieces:
+                    piece.used = True
+                break
+    left = [line for line in shown if not line.used]
+    joined = ["".join(_plain(line) for line in lines) for lines in items]
+
+    def repeated(spec: Line) -> bool:
+        """已經對過的內容換個方式又寫一次：重複的字、從整句挑出來的關鍵詞、斷在別處的長句。
+        頁面上還有只差數字的行沒對到時不算，那多半就是被改掉的那一處。"""
+        if any(("#" in _shape(form) and _shape(form) == _shape(other)) or _opposite(form, other) for form in spec.forms for line in left for other in line.forms):
+            return False
+        done = [line for line in shown if line.used] + charted
+        if any(set(spec.forms) & set(line.forms) and not spec.clashes(line) for line in done):
+            return True
+        if any(pieces and not any("#" in _shape(piece.forms[0]) and _shape(piece.forms[0]) == _shape(line.forms[0]) for piece in pieces for line in left)
+               for pieces in (_tiles(form, shown + charted, spec) for form in spec.forms)):
+            return True
+        target = spec.forms[0]
+        if any(target in text for text in joined) and not any(target in form for line in shown for form in line.forms):
+            return True                  # 跨過段落，但沒有整段落在某一行裡
+        if any(target in form for line in left for form in line.forms):
+            return False                 # 還有沒對上的行包含這個詞：多半是那一行被改過
+        return not spec.mark and not ONLY_NUMBER.fullmatch(target) and any(_inside(target, form) for line in done for form in line.forms)
+
+    settle(repeated)
+    balance = Balance()
+    for spec in (spec for spec in wanted if not spec.used):
+        line = _closest(spec, left)
+        if line is not None:
+            left.remove(line)
+        balance.missing.append((spec.raw, line.raw if line is not None else None))
+    balance.unplanned = [line.raw for line in left]
+    return balance
+
+
+def _spoken(value: object) -> object:
+    """visible_text 裡的數值與日期（YAML 沒加引號時）也要比對。"""
+    if isinstance(value, dict):
+        return {key: _spoken(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_spoken(item) for item in value]
+    return value if isinstance(value, str) else deck_checks._flatten_text(value)
+
+
+def _page_number_offset(pages: list[Page]) -> int | None:
+    """單獨寫在角落的頁碼和實際頁序差多少（封面不編號時差 1）；三頁以上都對得上才算頁碼。"""
+    found: Counter = Counter()
+    for page in pages:
+        alone = {int(match.group(1)) for line in page.items for text in line.lines
+                 for match in [re.fullmatch(r"\s*(?:第\s*|p\.?\s*)?(\d{1,3})(?:\s*頁|\s*/\s*\d+)?\s*", text, re.I)] if match}
+        found.update({number - page.number for number in alone if abs(number - page.number) <= 5})
+    offset, count = max(found.items(), key=lambda pair: pair[1], default=(0, 0))
+    return offset if count >= 3 else None
+
+
+def _chart_warnings(page: Page, checks: list[dict], known: str) -> list[str]:
+    """圖表畫出來的每個數值：核對紀錄有列數字就逐一比，沒有紀錄就要補。"""
+    records = [entry for entry in checks if entry.get("kind") == "data"]
+    listed_here = {}
+    for entry in records:
+        listed_here |= _numbers(deck_checks._flatten_text(entry.get("item")), single=True)
+    if records and not listed_here:
+        return []                        # 紀錄寫「圖表數值已對照」這類整體核對，沒有數字可以比
+    listed = _numbers(known, single=True)
+    odd = []
+    for item in page.items:
+        for value in item.chart.values if item.chart else ():
+            forms = [value if "e" not in value.lower() else f"{float(value):.10f}".rstrip("0").rstrip("."), *item.chart.shown.get(value, [])]
+            if not any(set(_numbers(form, single=True)) & set(listed) for form in forms):
+                odd.append(item.chart.shown.get(value, [value])[0] if item.chart.shown.get(value) else value)
+    odd = list(dict.fromkeys(odd))
+    if not odd:
+        return []
+    values = "、".join(odd[:6]) + (f" 等 {len(odd)} 個" if len(odd) > 6 else "")
+    if records:
+        return [f"第 {page.number} 頁圖表的數值 {values} 不在這頁 kind: data 的核對紀錄裡（紀錄列了 {'、'.join(list(listed_here.values())[:6])}）：圖表改過就重新核對，或把其餘數值也寫進 item。"]
+    return [f"第 {page.number} 頁圖表的數值 {values} 沒有核對紀錄：回到來源逐一對過，在 content_checks 記一筆 kind: data。"]
+
+
+def _same_script(script: str, notes: str) -> bool:
+    """講稿的每一行都在備註裡；前面多一個「不」不算。備註可以多寫來源這類補充。"""
+    said = _plain(notes)
+    return all(_inside(form, said) for form in map(_plain, script.splitlines()) if form)
+
+
+def content_warnings(presentation, pages: list[Page], spec: object, redactor: Redactor) -> list[str]:
+    slides = spec.get("slides") if isinstance(spec, dict) else spec
+    if not isinstance(slides, list):
+        return []
+    root = spec if isinstance(spec, dict) else {}
+    sources = root.get("sources") if isinstance(root.get("sources"), dict) else {}
+    checks = [entry for entry in root["content_checks"] if isinstance(entry, dict)] if isinstance(root.get("content_checks"), list) else []
+    offset = _page_number_offset(pages)
+    warnings, extra = [], {}
+    for page, planned, slide in zip(pages, slides, presentation.slides):
+        if not isinstance(planned, dict):
+            continue
+        charts = [item.chart for item in page.items if item.chart]
+        chart_words = [word for chart in charts for word in [*chart.words, *chart.values, *(form for forms in chart.shown.values() for form in forms)]]
+        wanted = [text for _, text in deck_checks._strings(_spoken(planned.get("visible_text")))]
+        balance = reconcile(wanted, [item.lines for item in page.texts], chart_words)
+        missing = [(text, line) for text, line in balance.missing
+                   if line is not None or not (page.unread or (page.has_math and re.search(r"[=+×÷√<>^/-]", _normal(text))))]
+        if missing:
+            quoted = [f"規格{quote(text)}" + (f"、頁面{quote(line)}" + ("（差在沒顯示的地方）" if redactor.looks_same(text, line) else "") if line else "、頁面沒有")
+                      for text, line in missing[:4]]
+            more = f"，另外還有 {len(missing) - 4} 處" if len(missing) > 4 else ""
+            warnings.append(f"第 {page.number} 頁和規格的 visible_text 有 {len(missing)} 處不同：{'；'.join(quoted)}{more}。以核對過的那份為準，改另一份；做成圖片的算式在回報說明。")
+        if page.unread:
+            warnings.append(f"第 {page.number} 頁的 SmartArt 讀不到文字，沒有和規格比對：改用一般圖形，或在渲染圖上逐字核對。")
+        references = planned.get("source_refs") if isinstance(planned.get("source_refs"), list) else []
+        here = [entry for entry in checks if entry.get("page") == page.number]
+        known = [*wanted, *(deck_checks._flatten_text(entry) for entry in here)]
+        known += [deck_checks._flatten_text(sources.get(reference)) for reference in references if isinstance(reference, str)]
+        # 頁碼與總頁數只認得頁碼本身：第 6 頁的「6」不能讓頁面上的「6.0」算核對過，所以個位數不列
+        frame = [deck_checks._flatten_text(root.get("deck")), str(page.number), str(len(pages)), f"{page.number}/{len(pages)}"]
+        frame += [str(page.number + offset), f"{page.number + offset}/{len(pages) + offset}"] if offset is not None else []
+        verified = _numbers("\n".join(known), single=True) | _numbers("\n".join(frame))
+        rest, long_numbers = redactor.without_secrets("\n".join(balance.unplanned))         # 電話、證號與密碼由 leak_checks 說
+        unknown = {value: written for value, written in _numbers(rest).items() if value not in verified}
+        digits = re.sub(r"\D", "", "\n".join(known).translate(HALF))
+        unknown |= {value: written for written in long_numbers if (value := re.sub(r"\D", "", written)) not in digits}
+        if unknown:
+            extra[page.number] = unknown
+        warnings += _chart_warnings(page, here, "\n".join(known))
+        script = planned.get("speaker_only")
+        notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+        if isinstance(script, str) and script.strip() and notes is not None and notes.text.strip():
+            if not _same_script(script, notes.text):
+                warnings.append(f"第 {page.number} 頁的講者備註和規格的 speaker_only 不同：備註{quote(notes.text)}、規格{quote(script)}。留最新核對過的那份。")
+    counted = Counter(number for numbers in extra.values() for number in numbers)
+    for number, numbers in extra.items():     # 每頁都有的是頁尾（日期、班級），不是這頁的內容
+        left = [written for value, written in numbers.items() if not (counted[value] >= 3 and counted[value] * 2 > len(pages))]
+        if left:
+            warnings.append(f"第 {number} 頁有規格沒有的數字 {'、'.join(left[:6])}：visible_text、這頁的 content_checks 與引用的來源都找不到，等於沒核對過。改回規格的數字，或補進規格並寫核對紀錄。")
+    return warnings
+
+
+# ── 版面 ──────────────────────────────────────────
+
+def _overlap(first, second) -> tuple[float, float]:
+    width = min(first[0] + first[2], second[0] + second[2]) - max(first[0], second[0])
+    height = min(first[1] + first[3], second[1] + second[3]) - max(first[1], second[1])
+    return max(width, 0.0), max(height, 0.0)
+
+
+def _share(first, second) -> float:
+    """兩塊相疊的面積占 first 的幾成。"""
+    width, height = _overlap(first, second)
+    return width * height / max(first[2] * first[3], 1e-6)
+
+
+def _in_gap(row, rows) -> bool:
+    """這一行是不是對準另一個文字框某一行中間刻意留的空白（雙層文字框的算式）：中心點落在空白裡，也沒有比空白寬太多。"""
+    center = row[0] + row[2] / 2
+    for left in rows:
+        for right in rows:
+            start, end = left[0] + left[2], right[0]
+            if abs(left[1] - right[1]) < 0.01 and start < center < end and row[2] < (end - start) * 1.25 + 0.1 and _overlap((start, left[1], end - start, left[3]), row)[1] > 0:
+                return True
+    return False
+
+
+def _rows_collide(first: Item, second: Item) -> bool:
+    """兩個文字框真的有字疊在一起：逐行看，不看外框（短句旁邊的空位可以放別的字）。"""
+    for one in first.rows:
+        for other in second.rows:
+            wide, high = _overlap(one, other)
+            if wide > 0.1 and high > 0.25 * min(one[3], other[3]) and not (_in_gap(other, first.rows) or _in_gap(one, second.rows)):
+                return True
+    return False
+
+
+def _upright(item: Item) -> bool:
+    return abs(item.rotation) <= 5
+
+
+def _outer(item: Item, box) -> tuple[float, float, float, float]:
+    """旋轉後的外框。"""
+    if not item.rotation:
+        return box
+    left, top, width, height = item.box
+    cx, cy, angle = left + width / 2, top + height / 2, math.radians(item.rotation)
+    corners = [(box[0] + dx * box[2] - cx, box[1] + dy * box[3] - cy) for dx in (0, 1) for dy in (0, 1)]
+    xs = [cx + x * math.cos(angle) - y * math.sin(angle) for x, y in corners]
+    ys = [cy + x * math.sin(angle) + y * math.cos(angle) for x, y in corners]
+    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+
+def _off_slide(box, width: float, height: float) -> bool:
+    return box[0] < -0.05 or box[1] < -0.05 or box[0] + box[2] > width + 0.05 or box[1] + box[3] > height + 0.05
+
+
+def _names(texts: list[str]) -> str:
+    """「甲」「乙」「丙」等 5 段：同一個原因併成一行。"""
+    return "".join(quote(text, 14) for text in texts[:3]) + (f"等 {len(texts)} 段" if len(texts) > 3 else "")
+
+
+def _text_problems(page: Page, width: float, height: float) -> list[str]:
+    found, blocked = [], set()
+    spilled: list[tuple[float, str, str]] = []       # (多出幾吋, 方向, 文字)
+    outside, unwrapped = [], []
+    hidden: dict[str, list[str]] = {}                # 蓋住字的東西 → 被蓋住的字
+    for index, item in enumerate(page.items):
+        if not item.rows:
+            continue
+        framed = (item.fill or item.outlined) and item.kind != "cell"
+        across, along = (item.box[2], item.box[3])
+        excess = item.text_box[2] - across if item.vertical else item.text_box[3] - along
+        if framed and excess > 0.04 * (across if item.vertical else along) + 0.03:
+            spilled.append((excess, "寬" if item.vertical else "高", item.text))
+        elif framed and not item.wrap and not item.vertical and item.text_box[2] > across * 1.05:
+            unwrapped.append(item.text)
+        if item.kind != "cell" and _off_slide(_outer(item, item.text_box), width, height):
+            outside.append(item.text)
+        for above in page.items[index + 1:]:
+            if above.kind in ("picture", "fill", "chart", "table") and not above.see_through and above.table != (item.table or -1) and item.covered_share(above) > 0.35:
+                hidden.setdefault(above.name, []).append(item.text)
+                blocked.add(id(item))
+                break
+    if spilled:
+        excess, way, _ = max(spilled)
+        found.append(f"{_names([text for *_, text in spilled])}的字估計比框{way} {excess:.1f} 吋，會溢出框外：拆頁、刪字或把框加大。")
+    if unwrapped:
+        found.append(f"{_names(unwrapped)}沒有自動換行，估計比框寬，會凸出框外。")
+    if outside:
+        found.append(f"{_names(outside)}估計會超出頁面。")
+    found += [f"{_names(texts)}被後面加的「{name}」蓋住。" for name, texts in hidden.items()]
+    loose = [item for item in page.texts if item.rows and _upright(item) and item.kind != "cell" and id(item) not in blocked]
+    clashes = [f"{quote(first.text, 14)}和{quote(second.text, 14)}" for index, first in enumerate(loose) for second in loose[index + 1:] if _rows_collide(first, second)]
+    if clashes:
+        found.append("、".join(clashes[:3]) + (f"等 {len(clashes)} 組" if len(clashes) > 3 else "") + "的文字估計會疊在一起。")
+    on_table = [item.text for item in loose for table in page.items if table.kind == "table"
+                and any(wide > 0.1 and high > 0.15 for wide, high in (_overlap(row, table.box) for row in item.rows))]
+    if on_table:
+        found.append(f"{_names(on_table)}估計會壓到表格。")
+    for spot, chart in enumerate(page.items):
+        if chart.kind == "chart" and not chart.chart.round:       # 圓餅中間的字、圖上的短標註是正常做法
+            found += [f"{quote(item.text, 14)}壓在圖表「{chart.name}」上：確認沒有蓋到資料，說明文字移到圖表外。" for item in page.items[spot + 1:]
+                      if item in loose and len(_plain(item.text)) > 12 and item.covered_share(chart) > 0.4]
+    return found
+
+
+def _object_problems(page: Page, width: float, height: float) -> list[str]:
+    found = []
+    for item in page.items:
+        if item.kind == "table" and _off_slide(item.box, width, height):
+            below = item.box[1] + item.box[3] > height + 0.05
+            found.append("的表格估計會" + ("長到頁面外：減列、刪字或拆頁。" if below else "超出頁面左右：縮小欄寬或減欄。"))
+        elif item.kind == "chart" and _off_slide(item.box, width, height):
+            found.append(f"的圖表「{item.name}」超出頁面。")
+        if item.kind == "table" and item.columns > MAX_TABLE_COLUMNS:
+            found.append(f"的表格有 {item.columns} 欄，投影看不清楚：教學對照表最多 3 欄、方案比較最多 {MAX_TABLE_COLUMNS} 欄，其餘拆頁或放講義。")
+    data = [item for item in page.items if item.kind in ("chart", "table", "picture")]
+    for index, first in enumerate(data):
+        for second in data[index + 1:]:           # second 疊在上面
+            if first.kind == "picture" or (first.kind == "table" and second.kind == "picture"):
+                continue                          # 照片當底圖、圖放進儲存格都可以；真的蓋到格子裡的字由 _text_problems 說
+            smaller = min((first, second), key=lambda item: item.box[2] * item.box[3])
+            larger = second if smaller is first else first
+            covered = Item("", first.box, "").covered_share(second) if second.kind == "picture" else _share(smaller.box, larger.box)
+            if covered > (0.2 if second.kind == "picture" else 0.1):
+                found.append(f"「{first.name}」和「{second.name}」疊在一起。")
+    cards = [item for item in page.items if item.kind == "fill" and item.text.strip() and not item.see_through and _upright(item)]
+    for index, first in enumerate(cards):
+        for second in cards[index + 1:]:
+            shares = _share(first.box, second.box), _share(second.box, first.box)
+            if min(shares) > 0.1 and max(shares) < 0.95:
+                found.append(f"卡片{quote(first.text, 14)}和{quote(second.text, 14)}互相疊到。")
+    return found
+
+
+def _small_text(pages: list[Page]) -> list[str]:
+    """字太小：整份一行，不逐頁洗版。"""
+    small = [(size, page.number, text) for page in pages for item in page.texts for size, text in item.sizes if size < MIN_PT - 0.1]
+    if not small:
+        return []
+    size, number, text = min(small)
+    return [f"{page_list(page for _, page, _ in sorted(small, key=lambda entry: entry[1]))}有文字小於 {MIN_PT}pt，後排看不到（共 {len(small)} 處，最小 {size:g}pt 在第 {number} 頁 {quote(text, 14)}）。"]
+
+
+def _sparse_pages(pages: list[Page], width: float, height: float) -> list[str]:
+    """空白頁、整頁一張圖、只有文字：同一種整份一行。"""
+    blank, picture, walls = [], [], {}
+    for page in pages:
+        words = "\n".join(item.text for item in page.texts)
+        if not page.items:
+            blank.append(page.number)
+        elif not re.search(r"[^\W\d_]", words) and any(item.kind == "picture" and item.box[2] * item.box[3] > 0.7 * width * height for item in page.items):
+            picture.append(page.number)
+        elif words and all(item.kind == "text" and not item.outlined for item in page.items):
+            count = len(re.findall(r"[\u3400-\u9fff\uf900-\ufaff]", words)) + len(re.findall(r"[A-Za-z]+", words))
+            if count > WALL_OF_TEXT:
+                walls[page.number] = count
+    found = [f"{page_list(blank)}是空白頁。"] if blank else []
+    found += [f"{page_list(picture)}整頁只有一張圖，沒有可編輯文字；要整頁圖像簡報改用 soil-image-deck。"] if picture else []
+    if walls:
+        most = max(walls, key=walls.get)
+        found.append(f"{page_list(walls)}只有文字（最多的是第 {most} 頁，約 {walls[most]} 字），沒有圖、表格、色塊或連線：改成對照、流程或卡片，或刪成一句重點。")
+    return found
+
+
+def _density_problems(page: Page) -> list[str]:
+    found = []
+    for item in page.items:
+        sizes = [size for part in item.chart.parts if (size := slide_reader._attribute(part.attributes, "sz"))] if item.chart else []
+        smallest = min((slide_reader.length(size, 1800) / 100 for size in sizes), default=MIN_PT)
+        if smallest < MIN_PT - 0.1:
+            found.append(f"圖表裡最小的字是 {smallest:g}pt，小於 {MIN_PT}pt：放大座標軸與標籤，或刪掉不需要的軸。")
+    return found
+
+
+def _title_item(page: Page, planned: object) -> Item | None:
+    visible = planned.get("visible_text") if isinstance(planned, dict) else None
+    title = _plain(visible.get("title", "")) if isinstance(visible, dict) else ""
+    matches = [item for item in page.texts if title and title in _plain(item.text) and item.sizes and item.kind != "cell"]
+    return max(matches, key=lambda item: max(size for size, _ in item.sizes), default=None)
+
+
+def _title_warnings(pages: list[Page], slides: list) -> list[str]:
+    warnings, small, places = [], [], {}
+    for page, planned in zip(pages, slides):
+        item = _title_item(page, planned)
+        if item is None:
+            continue
+        layout = planned["layout"].get("id") if isinstance(planned.get("layout"), dict) else None
+        layout = layout if isinstance(layout, str) else None
+        size = max(size for size, _ in item.sizes)
+        floor = COVER_PT if layout == "cover_hero" else TITLE_PT
+        if size < floor - 0.5:
+            small.append(f"第 {page.number} 頁 {size:g}pt（{'封面 72–84' if floor == COVER_PT else '頁標題 44–56'}pt）")
+        if layout not in FREE_LAYOUTS:
+            places[page.number] = (item.box[0] if item.align == "l" else -1.0, item.box[1], item.align)
+    if small:
+        warnings.append("標題字級低於標準：" + "、".join(small) + "。先縮短標題，不要縮字。")
+    if len(places) >= 3:
+        def near(first, second):
+            return first[2] == second[2] and abs(first[0] - second[0]) <= 0.2 and abs(first[1] - second[1]) <= 0.2
+        usual = max(places.values(), key=lambda place: sum(near(place, other) for other in places.values()))
+        moved = [str(number) for number, place in places.items() if not near(place, usual)]
+        if moved:
+            warnings.append(f"第 {'、'.join(moved)} 頁的標題位置或對齊和其他內容頁不同；同一份的標題要固定在同一處。")
+    return warnings
+
+
+def layout_warnings(pages: list[Page], slides: list, width: float, height: float) -> list[str]:
+    found = [f"第 {page.number} 頁{message}" for page in pages
+             for message in _text_problems(page, width, height) + _object_problems(page, width, height) + _density_problems(page)]
+    return found + _sparse_pages(pages, width, height) + _small_text(pages) + _title_warnings(pages, slides)
+
+
+# ── 對比 ──────────────────────────────────────────
+
+def _behind(page: Page, index: int, boxes: list) -> str:
+    """這幾塊文字後面是什麼顏色：下面最近的一塊，或頁面背景；疊到照片、漸層或半透明就是 UNKNOWN。"""
+    item = page.items[index]
+    for below in reversed(page.backdrop + page.items[:index]):
+        if below.kind == "line" or (item.table and below.table == item.table) or (below.fill is None and below.kind not in ("picture", "chart", "graphic")):
+            continue
+        share = min(_share(box, below.box) for box in boxes), max(_share(box, below.box) for box in boxes)
+        if share[0] > 0.9 and not below.see_through and not below.rotation:
+            return below.fill or UNKNOWN
+        if share[1] > 0.05:
+            return UNKNOWN
+    return page.background
+
+
+def contrast_findings(pages: list[Page]) -> tuple[list[str], list[str]]:
+    """(太接近的提醒, 沒判斷的說明)。"""
+    faint, skipped = [], []
+    for page in pages:
+        unclear = 0
+        for index, item in enumerate(page.items):
+            if not item.colors or not (item.chart or item.rows):
+                continue
+            own = item.chart.fill if item.chart else item.fill
+            behind = UNKNOWN if item.see_through else own or _behind(page, index, item.rows or [item.box])
+            for color, size, bold, text in item.colors:
+                if not (HEX.fullmatch(color or "") and HEX.fullmatch(behind)):
+                    unclear += 1
+                    continue
+                ratio = contrast(color, behind)
+                if ratio < (3 if size >= 18 or (bold and size >= 14) else 4.5):
+                    faint.append((ratio, page.number, text))
+        if unclear:
+            skipped.append(f"第 {page.number} 頁 {unclear} 處")
+    notes = [f"對比沒判斷：{'、'.join(skipped[:8])}{'等' if len(skipped) > 8 else ''}（字在照片、漸層、半透明色塊或特殊樣式上，讀不出底色），在渲染圖上看清不清楚。"] if skipped else []
+    if not faint:
+        return [], notes
+    ratio, number, text = min(faint)
+    return [f"{page_list(page for _, page, _ in sorted(faint, key=lambda entry: entry[1]))}有字色和底色太接近（共 {len(faint)} 處，最低 {ratio:.1f}:1 在第 {number} 頁 {quote(text, 14)}；大字至少 3:1、小字 4.5:1）。"], notes
+
+
+# ── 字型缺字 ────────────────────────────────────────
+
+def _is_emoji(text: str, index: int) -> bool:
+    code = ord(text[index])
+    return 0x1F000 <= code < 0x20000 or code in (0xFE0E, 0xFE0F, 0x200D) or text[index] in EMOJI or text[index + 1:index + 2] == "\ufe0f"
+
+
+def glyph_warnings(pages: list[Page]) -> list[str]:
+    """指定的字型（西文加東亞）都沒有的字；字型沒裝就不判斷，emoji 本來就由系統字型顯示。"""
+    found: dict[tuple[str, ...], dict[str, set[int]]] = {}
+    for page in pages:
+        for text, names in page.fonts:
+            tables = [slide_reader.font_facts(name)[1] for name in names]
+            if not names or any(table is None for table in tables):
+                continue
+            for index, char in enumerate(text):
+                if char.isspace() or unicodedata.category(char)[0] == "C" or _is_emoji(text, index):
+                    continue
+                if not any(ord(char) in table for table in tables):
+                    found.setdefault(names, {}).setdefault(char, set()).add(page.number)
+    warnings = []
+    for names, chars in found.items():
+        listed = "、".join(f"「{char}」（第 {'、'.join(map(str, sorted(numbers)))} 頁）" for char, numbers in list(chars.items())[:6])
+        warnings.append(f"{'／'.join(names)} 沒有這些字，會臨時換成別的字型：{listed}。換成字型裡有的寫法，或改用圖示、另設字型。")
+    return warnings
+
+
+def picture_and_slide_warnings(presentation) -> list[str]:
+    """隱藏投影片；圖片沒有替代文字（只有檔名也算沒有，標成裝飾的不算）。"""
+    hidden, silent = [], []
+    for number, slide in enumerate(presentation.slides, 1):
+        if slide._element.get("show") in ("0", "false"):
+            hidden.append(number)
+        for shape, _ in slide_reader.placed_shapes(slide.shapes):
+            if hasattr(shape, "crop_left"):
+                label = next(iter(shape._element.iter(f"{slide_reader.P}cNvPr")))
+                words = (label.get("descr") or label.get("title") or "").strip()
+                decorative = any(node.tag.endswith("}decorative") and node.get("val", "1") in ("1", "true") for node in label.iter() if isinstance(node.tag, str))
+                if not decorative and (not words or re.fullmatch(r"[^\s/\\]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|svg|emf|wmf)", words, re.I)):
+                    silent.append(number)
+    found = [f"{page_list(hidden)}是隱藏投影片，放映時會跳過：不要的就刪掉，要用的取消隱藏。"] if hidden else []
+    if silent:
+        found.append(f"{page_list(silent)}有圖片沒有替代文字（共 {len(silent)} 張，只有檔名也算沒有）：寫一句這張圖在說什麼（references/visual-assets.md〈最終檔案〉）。")
+    return found
+
+
+def review(presentation, text_context, spec: object = None, archive=None) -> tuple[list[str], list[str], list[str], Redactor]:
+    """check_pptx.py 的入口，回傳 (錯誤, 提醒, 說明, 遮罩)；訊息還沒遮，要經過 Redactor.clean() 才能看。
+    spec 沒給時，跳過要對照規格的項目。"""
+    pages = slide_reader.read_pages(presentation, text_context)
+    redactor = Redactor(pages, [slide_reader.all_text(slide.notes_slide._element) for slide in presentation.slides if slide.has_notes_slide], spec)
+    slides = spec.get("slides") if isinstance(spec, dict) else spec
+    slides = slides if isinstance(slides, list) else []
+    errors, leaks = leak_checks.leak_problems(presentation, pages, slides, archive)
+    errors += [f"第 {page.number} 頁的圖表「{name}」在檔案裡沒有內容，PowerPoint 會要求修復：重新插入圖表。" for page in pages for name in page.broken]
+    width, height = (presentation.slide_width or 12192000) / EMU, (presentation.slide_height or 6858000) / EMU
+    faint, notes = contrast_findings(pages)
+    warnings = content_warnings(presentation, pages, spec, redactor) + layout_warnings(pages, slides, width, height) + faint + glyph_warnings(pages)
+    return errors, warnings + picture_and_slide_warnings(presentation) + leaks, notes, redactor
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_SLIDE_CHECKS_PY_B83ABE54BA
+
+# soil-general-deck/scripts/slide_reader.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/slide_reader.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/slide_reader.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_SLIDE_READER_PY_A440B7CF38'
+"""讀出 PPTX 每一頁真正放上去的東西：文字（含表格、圖表、SmartArt、替代內容）、位置、字級、顏色與疊放順序。
+
+只讀檔、不轉圖、不判斷對錯；判斷在 slide_checks.py、leak_checks.py 與 check_pptx.py。文字寬度與行高照字型檔估算，
+和 PowerPoint 的排版會有小差距。這個模組只被同資料夾的腳本 import，不單獨執行。
+"""
+from __future__ import annotations
+
+import colorsys
+from dataclasses import dataclass, field
+import functools
+import io
+import logging
+import math
+import re
+import shutil
+import subprocess
+import unicodedata
+import warnings
+
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+CHART = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
+DIAGRAM = "{http://schemas.openxmlformats.org/drawingml/2006/diagram}"
+MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+COMPAT = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+RELATION = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+EMU = 914400
+UNKNOWN = "unknown"      # 有顏色，但讀不出是什麼（漸層、圖片、少見的顏色加工）
+HEX = re.compile(r"[0-9A-F]{6}")
+FALLBACK_LINE_RATIO = 1.3
+SHAPE_TAGS = {f"{P}{name}" for name in ("sp", "pic", "graphicFrame", "grpSp", "cxnSp")}
+VERTICAL = {"eaVert", "vert", "vert270", "mongolianVert", "wordArtVert", "wordArtVertRtl"}
+GAP = 0.35               # 一行裡留這麼寬的空白（吋）或用了全形空白，當成刻意留給上層算式的位置
+PRESET_COLORS = {"white": "FFFFFF", "black": "000000", "red": "FF0000", "green": "008000", "blue": "0000FF", "yellow": "FFFF00",
+                 "gray": "808080", "grey": "808080", "ltGray": "D3D3D3", "lightGray": "D3D3D3", "dkGray": "A9A9A9", "darkGray": "A9A9A9",
+                 "silver": "C0C0C0", "orange": "FFA500", "navy": "000080", "whiteSmoke": "F5F5F5", "gainsboro": "DCDCDC"}
+# PowerPoint 與 python-pptx 的預設表格樣式「中等深淺樣式 2」：標題列是輔色配白字，內文列是同一個輔色調淡。
+MEDIUM_STYLE_2 = {"{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}": "accent1", "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}": "accent2",
+                  "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}": "accent3", "{00A15C55-8517-42AA-B614-E9B94910E393}": "accent4",
+                  "{7DF18680-E054-41AD-8BC1-D1AEF772440D}": "accent5", "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}": "accent6"}
+PLAIN_STYLES = {None, "{2D5ABB26-0587-4C30-8999-92F81FD0307C}", "{5940675A-B579-460E-94D1-54222C63F5DA}"}   # 沒有底色
+
+Box = tuple[float, float, float, float]   # 左、上、寬、高（吋）
+
+
+def percent(value: object, default: float = 1.0) -> float:
+    """OOXML 的百分比：62500 或 "62.5%" 都是 0.625；讀不懂時用預設值。"""
+    text = str(value).strip()
+    try:
+        return float(text[:-1]) / 100 if text.endswith("%") else float(text) / 100000
+    except ValueError:
+        return default
+
+
+def length(value: object, default: int) -> int:
+    """長度：EMU 整數，或 "0.1in"、"12pt" 這種帶單位的寫法。"""
+    match = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*(mm|cm|in|pt|pc|pi)?\s*", str(value))
+    if not match:
+        return default
+    scale = {"mm": 36000, "cm": 360000, "in": EMU, "pt": 12700, "pc": 152400, "pi": 152400, None: 1}[match.group(2)]
+    return round(float(match.group(1)) * scale)
+
+
+# ── 顏色 ──────────────────────────────────────────
+
+def _linear(value: float) -> float:
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def _gamma(value: float) -> float:
+    return value * 12.92 if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
+
+
+def _channels(color: str) -> list[float]:
+    return [int(color[index:index + 2], 16) / 255 for index in (0, 2, 4)]
+
+
+def _hex(channels) -> str:
+    return "".join(f"{round(min(max(value, 0), 1) * 255):02X}" for value in channels)
+
+
+def luminance(color: str) -> float:
+    red, green, blue = map(_linear, _channels(color))
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(first: str, second: str) -> float:
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def adjusted(color: str, kind: str, amount: float) -> str:
+    """佈景主題顏色的加深、調淡。"""
+    if kind in ("tint", "shade"):
+        white = 1 - amount if kind == "tint" else 0
+        return _hex(_gamma(_linear(value) * amount + white) for value in _channels(color))
+    hue, light, saturation = colorsys.rgb_to_hls(*_channels(color))
+    light = light * amount if kind == "lumMod" else light + amount
+    return _hex(colorsys.hls_to_rgb(hue, min(max(light, 0), 1), saturation))
+
+
+class Colors:
+    """把填色換成六碼色碼；佈景主題顏色照母片的對照表。"""
+
+    def __init__(self, master, theme):
+        mapping = master._element.find(f"{P}clrMap")
+        self.mapping = dict(mapping.attrib) if mapping is not None else {}
+        self.scheme = {}
+        scheme = theme.find(f".//{A}clrScheme") if theme is not None else None
+        for entry in scheme if scheme is not None else ():
+            value = (entry[0].get("lastClr") or entry[0].get("val")) if len(entry) else None
+            if value and HEX.fullmatch(value.upper()):
+                self.scheme[entry.tag.replace(A, "")] = value.upper()
+
+    def named(self, name: str) -> str:
+        return self.scheme.get(self.mapping.get(name, name), UNKNOWN)
+
+    def read(self, holder) -> tuple[str, bool]:
+        """(色碼或 UNKNOWN, 是不是半透明)；holder 是 solidFill、bgRef、fontRef 這類包著一個顏色的元素。"""
+        node = holder[0] if holder is not None and len(holder) else None
+        if node is None or not isinstance(node.tag, str):
+            return UNKNOWN, False
+        kind = node.tag.replace(A, "")
+        color = {"srgbClr": lambda: node.get("val", ""), "sysClr": lambda: node.get("lastClr", ""), "schemeClr": lambda: self.named(node.get("val", "")),
+                 "prstClr": lambda: PRESET_COLORS.get(node.get("val", ""), "")}.get(kind, lambda: "")().upper()
+        color = color if HEX.fullmatch(color) else UNKNOWN
+        see_through = False
+        for child in node:
+            effect = child.tag.replace(A, "") if isinstance(child.tag, str) else ""
+            if effect == "alpha":
+                see_through = percent(child.get("val")) < 0.95
+            elif effect in ("lumMod", "lumOff", "tint", "shade") and color != UNKNOWN:
+                color = adjusted(color, effect, percent(child.get("val")))
+            elif effect:
+                color = UNKNOWN
+        return color, see_through
+
+    def fill(self, properties) -> tuple[str | None, bool]:
+        """(底色, 半透明)；沒寫底色是 None，漸層與圖片是 UNKNOWN。"""
+        if properties is None:
+            return None, False
+        solid = properties.find(f"{A}solidFill")
+        if solid is not None:
+            return self.read(solid)
+        return (UNKNOWN if any(properties.find(f"{A}{tag}") is not None for tag in ("gradFill", "blipFill", "pattFill", "grpFill")) else None), False
+
+
+# ── 字型 ──────────────────────────────────────────
+
+@functools.lru_cache(maxsize=None)
+def _font_files() -> dict[str, tuple[str, int]]:
+    """字族名（小寫）→（字型檔, 檔內第幾個字型）；標準體優先。沒有 fc-list 就是空的。"""
+    if not shutil.which("fc-list"):
+        return {}
+    try:
+        output = subprocess.run(["fc-list", "--format", "%{family}\t%{style}\t%{file}\t%{index}\n"],
+                                capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    found: dict[str, tuple[str, int]] = {}
+    regular: set[str] = set()
+    for line in output.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 4 or not parts[3].isdigit():
+            continue
+        is_regular = "regular" in parts[1].lower()
+        for name in parts[0].split(","):
+            key = name.strip().lower()
+            if key and (key not in found or (is_regular and key not in regular)):
+                found[key] = (parts[2], int(parts[3]) & 0xFFFF)   # 可變字型的具名樣式編在高位元
+                if is_regular:
+                    regular.add(key)
+    return found
+
+
+@functools.lru_cache(maxsize=None)
+def font_facts(name: str) -> tuple[float | None, frozenset | None, dict[str, float]]:
+    """(行高是字級的幾倍, 有哪些字, 英數字寬)；字型沒裝或沒有 fontTools 時是 (None, None, {})。"""
+    where = _font_files().get(name.strip().lower())
+    if not where:
+        return None, None, {}
+    try:
+        from fontTools.ttLib import TTFont
+
+        logging.getLogger("fontTools").setLevel(logging.CRITICAL)      # 字型檔本身的小毛病不印到畫面
+        with TTFont(where[0], fontNumber=where[1], lazy=True) as font:
+            units, table, metrics = font["head"].unitsPerEm, font.getBestCmap() or {}, font["hmtx"]
+            widths = {chr(code): metrics[table[code]][0] / units for code in range(0x21, 0x7F) if code in table}
+            return (font["hhea"].ascent - font["hhea"].descent) / units, frozenset(table), widths
+    except Exception:       # 字型檔讀不了只影響估算，不影響其他檢查
+        return None, None, {}
+
+
+def char_width(char: str, widths: dict[str, float]) -> float:
+    """一個字佔幾個字級寬：中文與全形 1，英數照字型檔，讀不到就用平均寬度。"""
+    if char in widths:
+        return widths[char]
+    if char.isspace():
+        return 1.0 if char == "\u3000" else 0.3
+    if unicodedata.east_asian_width(char) in "WF" or (ord(char) > 0x2000 and unicodedata.east_asian_width(char) == "A"):
+        return 1.0
+    if char in "iljtfrI.,:;'|!()[]":
+        return 0.33
+    return 0.58 if char.isupper() or char.isdigit() else 0.52
+
+
+def _wrap(pieces: list[tuple[str, float, dict]], width: float) -> list[list[tuple[float, float]]]:
+    """排成幾行；每一行是有字的區段（起點, 終點），中間留了大空白就分成兩段。中文可以在任何字之間換行，英數整串換行。"""
+    lines: list[list[tuple[float, float]]] = [[]]
+    used, gap = 0.0, False
+    for text, size, widths in pieces:
+        for token in re.findall(r"[!-~]+|\s|[^!-~\s]", text):
+            wide = sum(char_width(char, widths) for char in token) * size / 72
+            if token.isspace():
+                used += wide
+                gap = gap or token == "\u3000"
+                continue
+            if lines[-1] and used + wide > width * 1.01 + 0.02:
+                lines.append([])
+                used = 0.0
+            while wide > width * 1.06 > 0:      # 一整串明顯比框寬：硬拆
+                lines[-1].append((0.0, width))
+                lines.append([])
+                wide -= width
+            segments = lines[-1]
+            if segments and not gap and used - segments[-1][1] < GAP:
+                segments[-1] = (segments[-1][0], used + wide)
+            else:
+                segments.append((used, used + wide))
+            used, gap = used + wide, False
+    return lines
+
+
+# ── 頁面上的東西 ────────────────────────────────────
+
+@dataclass
+class ChartPart:
+    """圖表裡看得到的一塊文字：類別軸、數值軸、圖例、標題、資料標籤。attributes 是文字屬性，近的在前。"""
+    name: str
+    text: str
+    attributes: list
+
+
+@dataclass
+class ChartInfo:
+    parts: list[ChartPart]
+    words: list[str]                 # 類別、數列名稱、標題
+    values: list[str]                # 畫出來的數值，照檔案裡的寫法
+    shown: dict[str, list[str]]      # 數值 → 照數字格式或圓餅占比顯示出來的樣子
+    round: bool                      # 圓餅或環圈：中間放字是正常做法
+    fill: str | None
+
+
+@dataclass
+class Item:
+    """頁面上的一個物件。文字物件另外有估出來的每一行位置 rows 與外框 text_box。"""
+    name: str
+    box: Box
+    kind: str                                           # text、fill、picture、table、cell、chart、graphic、line
+    rotation: float = 0.0
+    fill: str | None = None
+    see_through: bool = False
+    outlined: bool = False
+    lines: list[str] = field(default_factory=list)      # 每個段落或換行一行；上標前面加 ^
+    rows: list[Box] = field(default_factory=list)
+    text_box: Box | None = None
+    sizes: list[tuple[float, str]] = field(default_factory=list)                     # (字級, 這段文字)
+    colors: list[tuple[str | None, float, bool, str]] = field(default_factory=list)  # (字色, 字級, 粗體, 文字)
+    align: str = "l"
+    wrap: bool = True
+    vertical: bool = False
+    columns: int = 0                                    # 表格欄數
+    table: int = 0                                      # 同一個表格的格子號碼相同
+    chart: ChartInfo | None = None
+    inset: tuple[float, float, float, float] = (0.1, 0.05, 0.1, 0.05)      # 左、上、右、下邊距（吋）
+    opaque_at: object = None                            # 圖片有透明區時：(橫, 直) 0–1 → 這一點是不是不透明
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.lines)
+
+    def covers(self, x: float, y: float) -> bool:
+        """這個物件有沒有蓋住某一點（考慮旋轉與圖片的透明區）。"""
+        left, top, width, height = self.box
+        if self.rotation:
+            angle, cx, cy = math.radians(-self.rotation), left + width / 2, top + height / 2
+            x, y = cx + (x - cx) * math.cos(angle) - (y - cy) * math.sin(angle), cy + (x - cx) * math.sin(angle) + (y - cy) * math.cos(angle)
+        if not (left <= x <= left + width and top <= y <= top + height):
+            return False
+        return self.opaque_at is None or self.opaque_at((x - left) / (width or 1), (y - top) / (height or 1))
+
+    def covered_share(self, other: "Item") -> float:
+        """自己的文字（沒有文字就用外框）有幾成被 other 蓋住。"""
+        points = [(left + width * column / 8, top + height * row / 4) for left, top, width, height in (self.rows or [self.text_box or self.box])
+                  for column in range(1, 8) for row in range(1, 4)]
+        return sum(other.covers(x, y) for x, y in points) / len(points)
+
+
+@dataclass
+class Page:
+    number: int
+    background: str
+    items: list[Item] = field(default_factory=list)
+    backdrop: list[Item] = field(default_factory=list)      # 母片與版面配置上的圖形，只用來判斷底色
+    fonts: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)   # (文字, 用到的字型)
+    unread: bool = False             # 有 SmartArt 讀不到內容：不能說「漏放」
+    has_math: bool = False           # 有 PowerPoint 方程式：算式的寫法不同，不逐字比
+    broken: list[str] = field(default_factory=list)         # 檔案缺了內容的圖表
+
+    @property
+    def texts(self) -> list[Item]:
+        return [item for item in self.items if item.text.strip()]
+
+
+def member_shapes(container):
+    """容器裡的物件，照疊放順序。替代內容（方程式、3D 這類）python-pptx 不會列出來，這裡取它的第一個版本。"""
+    for element in container._spTree:
+        if element.tag == f"{COMPAT}AlternateContent":
+            choice = element.find(f"{COMPAT}Choice")
+            candidates = list(choice if choice is not None else element)
+        else:
+            candidates = [element]
+        for candidate in candidates:
+            if candidate.tag in SHAPE_TAGS:
+                yield container._shape_factory(candidate)
+
+
+def placed_shapes(container, transform=lambda x, y, w, h: (x, y, w, h)):
+    """(物件, 換算過群組縮放的外框)；沒有位置的物件外框是 None。群組往下展開。"""
+    for shape in member_shapes(container):
+        if hasattr(shape, "shapes"):
+            frame, inner = shape._element.find(f"{P}grpSpPr/{A}xfrm"), transform
+            if frame is not None and frame.find(f"{A}chExt") is not None:
+                offset, extent, child, size = (frame.find(f"{A}{name}") for name in ("off", "ext", "chOff", "chExt"))
+                ox, oy, cx, cy = int(offset.get("x")), int(offset.get("y")), int(child.get("x")), int(child.get("y"))
+                sx, sy = int(extent.get("cx")) / (int(size.get("cx")) or 1), int(extent.get("cy")) / (int(size.get("cy")) or 1)
+
+                def inner(x, y, w, h, base=transform, ox=ox, oy=oy, cx=cx, cy=cy, sx=sx, sy=sy):
+                    return base(ox + (x - cx) * sx, oy + (y - cy) * sy, w * sx, h * sy)
+            yield from placed_shapes(shape.shapes, inner)
+            continue
+        spots = (shape.left, shape.top, shape.width, shape.height)
+        yield shape, None if None in spots else tuple(value / EMU for value in transform(*spots))
+
+
+def is_smartart(shape) -> bool:
+    data = shape._element.find(f".//{A}graphicData") if shape._element.tag == f"{P}graphicFrame" else None
+    return data is not None and data.get("uri") == DIAGRAM[1:-1]
+
+
+def smartart_bodies(shape) -> list | None:
+    """SmartArt 每個節點的文字內容（結構和文字框的 txBody 相同）；資料檔缺了就回 None。"""
+    from lxml import etree
+
+    link = shape._element.find(f".//{DIAGRAM}relIds")
+    try:
+        part = shape.part.related_part(link.get(f"{RELATION}dm"))
+        return [node for node in etree.fromstring(part.blob).iter(f"{DIAGRAM}t") if node.find(f"{A}p") is not None]
+    except (KeyError, AttributeError, etree.XMLSyntaxError):
+        return None
+
+
+def text_bodies(container):
+    """(文字內容, 它的物件)：文字框、表格每一格、SmartArt 節點；後兩種沒有版面配置可以繼承，物件是 None。"""
+    for shape, _ in placed_shapes(container):
+        if getattr(shape, "has_text_frame", False) and shape.has_text_frame:
+            yield shape.text_frame._txBody, shape
+        elif getattr(shape, "has_table", False) and shape.has_table:
+            for row in shape.table.rows:
+                for cell in row.cells:
+                    yield cell._tc.get_or_add_txBody(), None
+        elif is_smartart(shape):
+            for body in smartart_bodies(shape) or []:
+                yield body, None
+
+
+def paragraph_text(paragraph) -> str:
+    return "".join(node.text or "" for node in paragraph.iter(f"{A}t"))
+
+
+def all_text(element) -> str:
+    """整個投影片或備註頁的每一段文字。"""
+    return "\n".join(paragraph_text(paragraph) for paragraph in element.iter(f"{A}p"))
+
+
+# ── 圖表 ──────────────────────────────────────────
+
+def chart_space(shape):
+    """圖表的 XML；檔案裡的圖表不見了就回 None。"""
+    try:
+        return shape.chart._chartSpace
+    except (KeyError, AttributeError, ValueError):
+        return None
+
+
+def _on(parent, name: str) -> bool:
+    node = parent.find(f"{CHART}{name}")
+    return node is not None and node.get("val", "1") in ("1", "true")
+
+
+def _formatted(value: float, code: str) -> str:
+    """照 Excel 數字格式顯示：只處理小數位、千分位與百分比。"""
+    code = code.split(";")[0]
+    digits = re.sub(r'"[^"]*"|\\.|\[[^\]]*\]', "", code)
+    if not re.search(r"[0#]", digits) or re.search(r"[ymdhs]", digits, re.I):
+        return ""
+    places = len(re.sub(r"[^0#?]", "", digits.split(".", 1)[1])) if "." in digits else 0
+    shown = value * (100 if "%" in digits else 1)
+    # 四捨五入（0.5 進位），和 Excel 一樣
+    shown = math.copysign(math.floor(abs(shown) * 10 ** places + 0.5 + 1e-9) / 10 ** places, shown)
+    return f"{shown:.{places}f}" + ("%" if "%" in digits else "")
+
+
+def read_chart(space, colors: Colors | None = None) -> ChartInfo:
+    def defaults(owner):
+        node = owner.find(f"{CHART}txPr") if owner is not None else None
+        return node.find(f".//{A}defRPr") if node is not None else None
+
+    def words(route: str) -> list[str]:
+        return [node.text for node in space.iterfind(route) if node.text]
+
+    whole = defaults(space)
+    categories = words(f".//{CHART}cat//{CHART}v")
+    names = words(f".//{CHART}ser/{CHART}tx//{CHART}v")
+    is_round = any(space.find(f".//{CHART}{kind}") is not None for kind in ("pieChart", "pie3DChart", "doughnutChart", "ofPieChart"))
+    parts, titles = [], []
+    for kind, label in (("catAx", "類別軸"), ("dateAx", "類別軸"), ("serAx", "數列軸"), ("valAx", "數值軸")):
+        for axis in space.iter(f"{CHART}{kind}"):
+            spot = axis.find(f"{CHART}tickLblPos")
+            if not _on(axis, "delete") and (spot is None or spot.get("val") != "none"):
+                parts.append(ChartPart(label, " ".join(categories) if label == "類別軸" else "", [defaults(axis), whole]))
+    for legend in space.iter(f"{CHART}legend"):
+        parts.append(ChartPart("圖例", " ".join(categories if is_round else names), [defaults(legend), whole]))
+    for title in space.iter(f"{CHART}title"):
+        runs = [(paragraph, run) for paragraph in title.iter(f"{A}p") for run in paragraph.iter(f"{A}r")]
+        for paragraph, run in runs:
+            parts.append(ChartPart("標題", paragraph_text(run), [run.find(f"{A}rPr"), paragraph.find(f"{A}pPr/{A}defRPr"), whole]))
+        titles += filter(None, (paragraph_text(paragraph) for paragraph in title.iter(f"{A}p")))
+        if not runs and title.getparent().tag == f"{CHART}chart" and names:      # 自動標題：顯示數列名稱
+            parts.append(ChartPart("標題", names[0], [defaults(title), whole]))
+    formats = [node.text for node in space.iterfind(f".//{CHART}val//{CHART}formatCode") if node.text]
+    for labels in space.iter(f"{CHART}dLbls"):
+        shown = [flag for flag in ("showVal", "showCatName", "showSerName", "showPercent", "showBubbleSize") if _on(labels, flag)]
+        if shown and not _on(labels, "delete"):
+            text = " ".join((categories if "showCatName" in shown else []) + (names if "showSerName" in shown else []))
+            parts.append(ChartPart("資料標籤", text, [defaults(labels), whole]))
+        formats += [node.get("formatCode") for node in labels.iter(f"{CHART}numFmt") if node.get("formatCode")]
+    values, shown_as = [], {}
+    for series in space.iter(f"{CHART}ser"):
+        found = [node.text for tag in ("val", "xVal", "yVal", "bubbleSize") for node in series.iterfind(f"{CHART}{tag}//{CHART}v") if node.text]
+        numbers = {}
+        for text in found:
+            try:
+                numbers[text] = float(text)
+            except ValueError:      # 散布圖的 X 可以是文字
+                continue
+        total = sum(abs(value) for value in map(numbers.get, found) if value is not None)
+        for text, value in numbers.items():
+            forms = shown_as.setdefault(text, [])
+            forms += filter(None, (_formatted(value, code) for code in dict.fromkeys(formats)))
+            if is_round and total:
+                forms += [_formatted(value / total, "0%"), _formatted(value / total, "0.0%")]
+        values += [text for text in found if text in numbers]
+    fill = colors.fill(space.find(f"{CHART}spPr"))[0] if colors else None
+    return ChartInfo(parts, categories + names + titles, list(dict.fromkeys(values)), shown_as, is_round, fill)
+
+
+# ── 文字框的排版估算 ─────────────────────────────────
+
+def _attribute(chain, name: str) -> str | None:
+    return next((properties.get(name) for properties in chain if properties is not None and properties.get(name)), None)
+
+
+def face(chain, tag: str) -> tuple[int, str] | tuple[None, None]:
+    """(第幾層寫的, 字型名)；latin 或 ea，近的優先。"""
+    for depth, properties in enumerate(chain):
+        node = properties.find(f"{A}{tag}") if properties is not None else None
+        if node is not None and node.get("typeface"):
+            return depth, node.get("typeface")
+    return None, None
+
+
+def western_face(chain, theme, title: bool) -> str | None:
+    """西文字型；沒寫或寫成佈景主題字型（+mn-lt）時，回傳佈景主題裡的那個名字。"""
+    name = face(chain, "latin")[1]
+    if name and not name.startswith("+"):
+        return name
+    major = name.startswith("+mj") if name else title
+    node = theme.find(f".//{A}{'majorFont' if major else 'minorFont'}/{A}latin") if theme is not None else None
+    return (node.get("typeface") or None) if node is not None else None
+
+
+def _paragraph_chain(paragraph, body, context) -> list:
+    """段落屬性，近的在前：段落自己、文字框 lstStyle、繼承來的樣式。"""
+    own = paragraph.find(f"{A}pPr")
+    level = int(own.get("lvl", 0)) + 1 if own is not None else 1
+    styles = [body.find(f"{A}lstStyle"), *context.inherited_styles]
+    return [own] + [style.find(f"{A}lvl{level}pPr") if style is not None else None for style in styles]
+
+
+def _spacing(chain, tag: str, size: float) -> float | None:
+    """行距（倍數，或負的固定點數）與段距（點）。"""
+    for properties in chain:
+        node = properties.find(f"{A}{tag}") if properties is not None else None
+        if node is None or not len(node):
+            continue
+        written = node[0].get("val", "0")
+        if node[0].tag == f"{A}spcPct":
+            return percent(written) if tag == "lnSpc" else percent(written) * size
+        return -length(written, 0) / 100 if tag == "lnSpc" else length(written, 0) / 100
+    return None
+
+
+def _text_color(chain, colors: Colors, style_color: str | None) -> str | None:
+    """字色：文字自己寫的 → 圖形或表格樣式的 → 繼承的 → 佈景主題的文字色。"""
+    def written(entries):
+        return next((node for node in (entry.find(f"{A}solidFill") for entry in entries if entry is not None) if node is not None), None)
+    own = written(chain[:3])
+    if own is not None:
+        return colors.read(own)[0]
+    if style_color:
+        return style_color
+    inherited = written(chain[3:])
+    return colors.read(inherited)[0] if inherited is not None else colors.named("tx1")
+
+
+def _measure(item: Item, body, context, colors: Colors, style_color: str | None, fonts: list, bases: list = (), cell=None) -> None:
+    """填進文字、字級、字色與估算的每一行位置。cell 是表格儲存格的 tcPr：邊距與垂直對齊寫在那裡，不在文字框設定裡。"""
+    frames = [node for node in [body.find(f"{A}bodyPr"), *(base.find(f"{P}txBody/{A}bodyPr") for base in bases)] if node is not None]
+
+    def setting(name: str, default):
+        return next((node.get(name) for node in frames if node.get(name) is not None), default)
+
+    shrink = frames[0].find(f"{A}normAutofit") if frames else None
+    scale = percent(shrink.get("fontScale", 100000)) if shrink is not None else 1.0
+    tighter = percent(shrink.get("lnSpcReduction", 0), 0.0) if shrink is not None else 0.0
+    inset = [length(setting(name, default), default) / EMU for name, default in
+             (("lIns", 91440), ("tIns", 45720), ("rIns", 91440), ("bIns", 45720))]
+    if item.kind == "cell":
+        inset = [length(cell.get(name, default) if cell is not None else default, default) / EMU for name, default in
+                 (("marL", 91440), ("marT", 45720), ("marR", 91440), ("marB", 45720))]
+    item.inset = tuple(inset)
+    item.wrap, item.vertical = setting("wrap", "square") != "none", setting("vert", "horz") in VERTICAL
+    left, top, width, height = item.box
+    if item.vertical:           # 直排：一行沿著框的高度走，行數往寬度長
+        inset = [inset[1], inset[2], inset[3], inset[0]]
+        width, height = height, width
+    columns = max(length(setting("numCol", 1), 1), 1)
+    inner = max((width - inset[0] - inset[2] - (columns - 1) * length(setting("spcCol", 0), 0) / EMU) / columns, 0.05)
+    drawn: list[tuple[float, float, list[tuple[float, float]], str]] = []      # (離頂端, 行高, 區段, 對齊)
+    down = 0.0
+    for index, paragraph in enumerate(body.findall(f"{A}p")):
+        chain = _paragraph_chain(paragraph, body, context)
+        pieces: list[list[tuple[str, float, dict]]] = [[]]
+        words = [""]
+        ratio, largest = 0.0, 0.0
+        for run in paragraph:
+            if run.tag == f"{A}br":
+                pieces.append([])
+                words.append("")
+                continue
+            if run.tag not in (f"{A}r", f"{A}fld"):
+                continue
+            text = "".join(node.text or "" for node in run.findall(f"{A}t"))
+            if not text:
+                continue
+            properties = context.chain(run, paragraph, body)
+            size = length(_attribute(properties, "sz") or 1800, 1800) / 100 * scale
+            bold = _attribute(properties, "b") in ("1", "true")
+            raised = percent(_attribute(properties, "baseline") or 0, 0.0) > 0
+            western = western_face(properties, context.theme, getattr(context, "title", False))
+            faces = tuple(dict.fromkeys(name for name in (western, context.east_asian(properties)) if name))
+            widths = font_facts(western)[2] if western else {}
+            pieces[-1].append((text, size * (0.66 if raised else 1), {char: wide * 1.05 for char, wide in widths.items()} if bold else widths))
+            words[-1] += ("^" if raised else "") + text
+            largest = max(largest, size)
+            ratio = max([ratio] + [font_facts(name)[0] or FALLBACK_LINE_RATIO for name in faces])
+            if text.strip():
+                if run.tag == f"{A}r":
+                    item.sizes.append((size, text.strip()))
+                    fonts.append((text, faces))
+                item.colors.append((_text_color(properties, colors, style_color), size, bold, text.strip()))
+        item.lines += words
+        if not largest:
+            end = paragraph.find(f"{A}endParaRPr")
+            largest = length((end.get("sz") if end is not None else None) or 1800, 1800) / 100 * scale
+        line = _spacing(chain, "lnSpc", largest) or 1.0
+        line = -line / 72 if line < 0 else max(line - tighter, 0.5) * (ratio or FALLBACK_LINE_RATIO) * largest / 72
+        if index:
+            down += (_spacing(chain, "spcBef", largest) or 0) / 72
+        align = _attribute(chain, "algn") or "l"
+        item.align = align if index == 0 else item.align
+        for piece in pieces:
+            for segments in _wrap(piece, inner if item.wrap else math.inf):
+                drawn.append((down, line, segments, align))
+                down += line
+    if not item.text.strip():
+        return
+    if columns > 1:             # 分欄：行數平均分到每一欄，不細算每一行在哪
+        down = max(down / columns, max(line for _, line, _, _ in drawn))
+        drawn = [(0.0, down, [(0.0, inner * columns)], "l")]
+    start = {"ctr": (height - down) / 2, "b": height - inset[3] - down}.get(setting("anchor", "t"), inset[1])
+    rows = []
+    for offset, line, segments, align in drawn:
+        reach = segments[-1][1] if segments else 0
+        shift = inset[0] + {"ctr": (inner - reach) / 2, "r": inner - reach}.get(align, 0)
+        rows += [(shift + begin, start + offset, end - begin, line) for begin, end in segments]
+    if item.vertical:           # 換回頁面座標：第一行在右邊（vert270 在左邊）
+        from_left = setting("vert", "") == "vert270"
+        rows = [(left + (y if from_left else height - y - line), top + x, line, wide) for x, y, wide, line in rows]
+    else:
+        rows = [(left + x, top + y, wide, line) for x, y, wide, line in rows]
+    item.rows = rows
+    x, y = min(row[0] for row in rows), min(row[1] for row in rows)
+    item.text_box = (x, y, max(row[0] + row[2] for row in rows) - x, max(row[1] + row[3] for row in rows) - y)
+
+
+# ── 組成一頁 ────────────────────────────────────────
+
+def _base_elements(shape) -> list:
+    """版面配置區往上繼承的元素：版面的、母片的。一般文字框是空的。"""
+    found = []
+    while shape is not None and getattr(shape, "is_placeholder", False):
+        shape = getattr(shape, "_base_placeholder", None)
+        if shape is not None:
+            found.append(shape._element)
+    return found
+
+
+def _opacity(shape):
+    """圖片有透明區時，回傳查某一點透不透明的函式；一般照片回 None。"""
+    try:
+        from PIL import Image
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")      # 超大圖的提醒與這裡無關
+            picture = Image.open(io.BytesIO(shape.image.blob))
+        with picture:
+            if ("A" not in picture.getbands() and "transparency" not in picture.info) or picture.width * picture.height > 60_000_000:
+                return None
+            alpha = picture.convert("RGBA").getchannel("A").resize((96, 96))
+    except Exception:           # SVG、EMF 或讀不了的圖：當成不透明
+        return None
+    if alpha.getextrema()[0] > 60:
+        return None
+    left, top = shape.crop_left, shape.crop_top
+    across, along = 1 - left - shape.crop_right, 1 - top - shape.crop_bottom
+
+    def opaque(x: float, y: float) -> bool:
+        spot = (min(max(int((left + x * across) * 96), 0), 95), min(max(int((top + y * along) * 96), 0), 95))
+        return alpha.getpixel(spot) > 60
+    return opaque
+
+
+def _background(slide, colors: Colors) -> str:
+    for owner in (slide, slide.slide_layout, slide.slide_layout.slide_master):
+        node = owner._element.find(f".//{P}bg")
+        if node is None:
+            continue
+        properties, reference = node.find(f"{P}bgPr"), node.find(f"{P}bgRef")
+        if properties is not None:
+            return colors.fill(properties)[0] or UNKNOWN
+        if reference is not None:
+            return colors.read(reference)[0]
+    return UNKNOWN
+
+
+def _table_items(shape, box: Box, context, colors: Colors, fonts: list, key: int):
+    """表格本身一個、每格一個；列高不夠時表格會自己長高，照估算的高度往下推。"""
+    table, settings = shape.table, shape._element.find(f".//{A}tblPr")
+    style = settings.findtext(f"{A}tableStyleId") if settings is not None else None
+    accent = colors.named(MEDIUM_STYLE_2[style]) if style in MEDIUM_STYLE_2 else UNKNOWN
+    has_header, banded = (settings is not None and settings.get(name) in ("1", "true") for name in ("firstRow", "bandRow"))
+    count = len(table.columns)
+    whole = Item(shape.name, box, "table", columns=count, table=key)
+    cells, top = [], box[1]
+    for number, row in enumerate(table.rows):
+        height, left, line = row.height / EMU, box[0], []
+        header = has_header and number == 0
+        style_fill, style_color = (None, None) if style in PLAIN_STYLES else (UNKNOWN, UNKNOWN)
+        if accent != UNKNOWN:
+            strong = banded and (number - has_header) % 2 == 0
+            style_fill = accent if header else adjusted(accent, "tint", 0.4 if strong else 0.2)
+            style_color = colors.named("lt1") if header else colors.named("dk1")
+        for index, (cell, column) in enumerate(zip(row.cells, table.columns)):
+            width = column.width / EMU
+            if not cell.is_spanned:
+                span = sum(table.columns[spot].width for spot in range(index, min(index + cell.span_width, count))) / EMU if cell.is_merge_origin else width
+                properties = cell._tc.find(f"{A}tcPr")
+                fill, see_through = colors.fill(properties)
+                if fill is None and not (properties is not None and properties.find(f"{A}noFill") is not None):
+                    fill = style_fill
+                item = Item(shape.name, (left, top, span, height), "cell", fill=fill, see_through=see_through, table=key)
+                _measure(item, cell._tc.get_or_add_txBody(), context, colors, style_color, fonts, cell=properties)
+                if header and accent != UNKNOWN:      # 這個樣式的標題列是粗體，粗體 14pt 起算大字
+                    item.colors = [(color, size, True, text) for color, size, _, text in item.colors]
+                line.append((item, properties.get("anchor", "t") if properties is not None else "t", cell.span_height if cell.is_merge_origin else 1))
+                if item.text_box and not (cell.is_merge_origin and cell.span_height > 1):
+                    height = max(height, item.text_box[3] + item.inset[1] + item.inset[3])
+            left += width
+        for item, anchor, span in line:
+            tall = height + sum(table.rows[number + extra].height / EMU for extra in range(1, span) if number + extra < len(table.rows))
+            item.box = (item.box[0], top, item.box[2], tall)
+            if item.text_box:
+                spare = max(tall - item.text_box[3], 0)
+                shift = top + {"ctr": spare / 2, "b": spare - item.inset[3]}.get(anchor, item.inset[1]) - item.text_box[1]
+                item.rows = [(x, y + shift, wide, high) for x, y, wide, high in item.rows]
+                item.text_box = (item.text_box[0], item.text_box[1] + shift, *item.text_box[2:])
+        cells += [item for item, _, _ in line]
+        top += height
+    whole.box = (box[0], box[1], sum(column.width for column in table.columns) / EMU, top - box[1])
+    return [whole, *cells]
+
+
+def _build(shape, box: Box | None, page: Page, slide, presentation, text_context, colors: Colors, fonts: list) -> list[Item]:
+    placed, box = box is not None, box or (0.0,) * 4
+    element = shape._element
+    rotation = (float(getattr(shape, "rotation", 0) or 0) + 180) % 360 - 180
+    if element.find(f".//{MATH}t") is not None:
+        page.has_math = True
+    if getattr(shape, "has_table", False) and shape.has_table:
+        return _table_items(shape, box, text_context(presentation, slide, None), colors, fonts, len(page.items) + 1)
+    if getattr(shape, "has_chart", False) and shape.has_chart:
+        space = chart_space(shape)
+        if space is None:
+            page.broken.append(shape.name)
+            return []
+        item = Item(shape.name, box, "chart", chart=read_chart(space, colors))
+        item.colors = [(_text_color(part.attributes, colors, None), length(_attribute(part.attributes, "sz") or 1800, 1800) / 100,
+                        _attribute(part.attributes, "b") in ("1", "true"), f"圖表的{part.name}")
+                       for part in item.chart.parts if part.name != "資料標籤"]     # 資料標籤可能放在長條裡，底色不一定
+        return [item]
+    if hasattr(shape, "crop_left"):
+        return [Item(shape.name, box, "picture", rotation=rotation, opaque_at=_opacity(shape))]
+    if element.tag == f"{P}graphicFrame":
+        item = Item(shape.name, box, "graphic")
+        if is_smartart(shape):
+            bodies = smartart_bodies(shape)
+            page.unread = page.unread or bodies is None
+            item.lines = [paragraph_text(paragraph) for body in bodies or [] for paragraph in body.iter(f"{A}p")]
+        return [item]
+    if element.tag == f"{P}cxnSp":
+        return [Item(shape.name, box, "line")]
+    properties, style = element.find(f"{P}spPr"), element.find(f"{P}style")
+    bases = _base_elements(shape)
+    fill, see_through, no_fill = None, False, False
+    for holder in [properties, *(base.find(f"{P}spPr") for base in bases)]:
+        fill, see_through = colors.fill(holder)
+        no_fill = holder is not None and holder.find(f"{A}noFill") is not None
+        if fill or no_fill:
+            break
+    reference = style.find(f"{A}fillRef") if style is not None else None
+    if fill is None and not no_fill and reference is not None and reference.get("idx") != "0":
+        fill = UNKNOWN
+    outline = properties.find(f"{A}ln") if properties is not None else None
+    item = Item(shape.name, box, "fill" if fill else "text", rotation=rotation, fill=fill, see_through=see_through,
+                outlined=outline is not None and outline.find(f"{A}noFill") is None and len(outline) > 0)
+    body = element.find(f"{P}txBody")
+    if body is not None:
+        reference = style.find(f"{A}fontRef") if style is not None else None
+        inherited = colors.read(reference)[0] if reference is not None and len(reference) else None
+        _measure(item, body, text_context(presentation, slide, shape), colors, inherited, fonts, bases)
+    if not placed:              # 找不到位置：只比對文字，不判斷版面
+        item.text_box, item.rows, item.fill, item.outlined, item.kind = None, [], None, False, "text"
+    return [item]
+
+
+def read_pages(presentation, text_context) -> list[Page]:
+    """整份簡報。text_context 是 check_pptx.TextContext（字型與樣式的繼承鏈）。"""
+    pages = []
+    for number, slide in enumerate(presentation.slides, 1):
+        layout = slide.slide_layout
+        colors = Colors(layout.slide_master, text_context(presentation, slide, None).theme)
+        page = Page(number, _background(slide, colors))
+        for shape, box in placed_shapes(slide.shapes):
+            page.items += _build(shape, box, page, slide, presentation, text_context, colors, page.fonts)
+        aside = Page(number, page.background)              # 母片上的東西只拿來判斷底色，不當成這頁的內容
+        owners = [layout] if layout._element.get("showMasterSp") == "0" else [layout.slide_master, layout]
+        for owner in owners if slide._element.get("showMasterSp") != "0" else []:
+            for shape, box in placed_shapes(owner.shapes):
+                if box and not shape.is_placeholder:
+                    aside.items += _build(shape, box, aside, slide, presentation, text_context, colors, [])
+        page.backdrop = aside.items
+        pages.append(page)
+    return pages
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_SLIDE_READER_PY_A440B7CF38
+
 # soil-general-deck/scripts/validate_core.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/validate_core.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/validate_core.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_SCRIPTS_VALIDATE_CORE_PY_114BB5804C'
@@ -1876,14 +3981,19 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/validate_core.py" <<'AGENT
   python3 scripts/validate_core.py --spec <deck.soil.yaml>           # 規劃時
   python3 scripts/validate_core.py --spec <deck.soil.yaml> --final   # 交付前：加查 content_checks
 
-結構錯誤與詞彙錯誤回 1；頁型單調與標題超過 10 個中文字只印 WARN，交付回報要說明處理方式。
---final 另擋範本沒換掉的「【填入】…」文字（長句欄位另比範本原句）與缺少的內容核對紀錄。
+結束代碼：0 沒有錯誤（可能有 WARN）；1 有錯誤；2 規格檔讀不到或 YAML 格式錯。
+結構錯誤與詞彙錯誤回 1；教學節奏只印 WARN，交付回報要說明處理方式：頁型單調、標題超過 10 個中文字、
+三段比例失衡、太久沒有讓受眾停下來想、帶走句沒有出現在收尾頁。
+--final 另擋範本沒換掉的「【填入】…」文字（長句欄位另比範本原句）與缺少的內容核對紀錄，
+並核對引擎一的產物（concept）各在第幾頁處理、用途與時間有沒有寫、有沒有標關鍵頁。
 """
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import re
 import sys
+import unicodedata
 
 try:
     import yaml
@@ -1893,8 +4003,111 @@ except ImportError:
 sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
+import messages  # noqa: E402
 
 PHASE_ORDER = {"hook": 0, "attention": 1, "action": 2}
+PHASE_NAMES = {"hook": "引起動機", "attention": "維持注意", "action": "喚起行動"}
+MIN_ATTENTION, MAX_EDGE = 0.5, 0.35     # 三段常見 15–20／60–70／15–20；超出這個寬鬆範圍才提醒
+MAX_PASSIVE_RUN = 5                     # 每 3 到 5 頁要有一次讓受眾停下來想
+PAUSE_ROLES = {"question", "practice"}
+PAUSE_STRUCTURES = {"decision", "practice"}
+MAX_PAGES_PER_MINUTE = 2
+CONCEPT_LISTS = (("sub_concepts", "子概念", "text"), ("misconceptions", "常見誤解", "wrong"), ("facts", "必要事實", "text"))
+
+
+def _pauses(slide: dict) -> bool:
+    """這頁有沒有要受眾提問、判斷、預測或練習；上版文字裡有問句也算。"""
+    role, structure = slide.get("role"), slide.get("semantic_structure")
+    return ((isinstance(role, str) and role in PAUSE_ROLES) or (isinstance(structure, str) and structure in PAUSE_STRUCTURES)
+            or bool(re.search(r"[？?]", deck_checks._flatten_text(slide.get("visible_text")))))
+
+
+def _letters(value: object) -> str:
+    text = unicodedata.normalize("NFKC", deck_checks._flatten_text(value)).lower()
+    return "".join(char for char in text if char.isalnum())
+
+
+def _covers(sentence: str, text: str) -> bool:
+    """收尾頁有沒有講到帶走句：相鄰兩字一組，六成以上出現就算（允許小改寫）。"""
+    sentence, text = _letters(sentence), _letters(text)
+    pairs = {sentence[index:index + 2] for index in range(len(sentence) - 1)}
+    return not pairs or sum(pair in text for pair in pairs) >= 0.6 * len(pairs)
+
+
+def _minutes(value: object) -> float | None:
+    """時間換成分鐘：45、"45 分鐘"、"1.5 小時"、"1 小時 30 分"、"2 節課，共 90 分鐘"。只寫節數時不猜一節幾分鐘。"""
+    text = unicodedata.normalize("NFKC", str(value if value is not None else ""))
+    hours = re.search(r"(\d+(?:\.\d+)?)\s*(?:個)?(?:小時|鐘頭|hours?|hrs?|h\b)", text, re.I)
+    minutes = re.search(r"(\d+(?:\.\d+)?)\s*(?:分|min|m\b)", text, re.I)
+    if hours or minutes:
+        return (float(hours.group(1)) * 60 if hours else 0) + (float(minutes.group(1)) if minutes else 0)
+    plain = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*", text)
+    return float(plain.group(1)) if plain else None
+
+
+def teaching_warnings(data: dict, slides: list) -> list[str]:
+    """規劃階段就看得出來的教學節奏問題；單頁樣張或還沒填的範本不看。"""
+    slides = [slide for slide in slides if isinstance(slide, dict)]
+    warnings, total = [], len(slides)
+    phases = [slide.get("soil_phase") for slide in slides]
+    if total >= 5:
+        share = {phase: phases.count(phase) / total for phase in PHASE_ORDER}
+        off = [phase for phase in PHASE_ORDER if (share[phase] < MIN_ATTENTION if phase == "attention" else share[phase] > MAX_EDGE)]
+        if off:
+            shown = "／".join(f"{PHASE_NAMES[phase]} {phases.count(phase)}" for phase in PHASE_ORDER)
+            warnings.append(f"三段頁數是 {shown}，{'、'.join(PHASE_NAMES[phase] for phase in off)}的比例偏離常見的 15–20%／60–70%／15–20%：調整，或在回報說明。")
+    if total >= 4:
+        start, longest = 1, (0, 0)
+        for position, slide in enumerate(slides + [None], 1):
+            if slide is None or _pauses(slide):
+                longest = max(longest, (position - start, start))
+                start = position + 1
+        length, first = longest
+        if length > MAX_PASSIVE_RUN or length == total:
+            warnings.append(f"第 {first}–{first + length - 1} 頁連續 {length} 頁沒有讓受眾停下來想：每 3 到 5 頁放一個提問、判斷、預測或練習。")
+    takeaway = data["deck"].get("takeaway") if isinstance(data.get("deck"), dict) else None
+    if isinstance(takeaway, str) and takeaway.strip() and deck_checks.TEMPLATE_MARKER not in takeaway:
+        closing = [slide.get("visible_text") for slide in slides if slide.get("soil_phase") == "action" or slide.get("role") == "summary"]
+        if closing and not _covers(takeaway, deck_checks._flatten_text(closing)):
+            warnings.append(f"帶走句{messages.quote(takeaway, 20)}沒有出現在總結頁或行動頁的上版文字：放上去，或改成真正要受眾記住的那一句。")
+    return warnings
+
+
+def delivery_checks(data: object, slides: list) -> tuple[list[str], list[str]]:
+    """--final：引擎一的產物對得到頁碼，簡報用途、時間與關鍵頁都寫了。"""
+    data = data if isinstance(data, dict) else {}
+    errors, warnings, total = [], [], len(slides)
+    deck = data.get("deck") if isinstance(data.get("deck"), dict) else {}
+    minutes = _minutes(deck.get("duration_min"))
+    empty = [label for key, label in (("audience", "受眾 audience"), ("purpose", "用途 purpose"), ("duration_min", "時間 duration_min（分鐘數）"), ("takeaway", "帶走句 takeaway"))
+             if not (minutes if key == "duration_min" else str(deck.get(key) or "").strip())]
+    if empty:
+        warnings.append(f"deck 沒寫{'、'.join(empty)}：頁數與深淺要照這些決定，補上再交付。")
+    if minutes and total / minutes > MAX_PAGES_PER_MINUTE:
+        warnings.append(f"{total} 頁要在 {minutes:g} 分鐘講完，每分鐘超過 {MAX_PAGES_PER_MINUTE} 頁：刪頁，或把細節移到講義。")
+    concept = data.get("concept")
+    if not isinstance(concept, dict) or not concept:
+        warnings.append("規格沒有 concept（子概念、常見誤解、必要事實各在第幾頁）：照 references/core-contract.md 補上，才能確認引擎一想好的東西都有上版。")
+        concept = {}
+    for key, label, field in CONCEPT_LISTS:
+        entries = concept.get(key)
+        if entries in (None, []):
+            if concept and key != "facts":
+                warnings.append(f"concept.{key} 是空的：沒有{label}要處理就寫明原因，否則補上。")
+            continue
+        for position, entry in enumerate(entries if isinstance(entries, list) else [entries], 1):
+            name = f"concept.{key} 第 {position} 筆"
+            if not isinstance(entry, dict) or not str(entry.get(field) or "").strip():
+                warnings.append(f"{name}要寫成 {{{field}: …, pages: [頁碼]}}。")
+                continue
+            pages = [entry["pages"]] if type(entry.get("pages")) is int else entry.get("pages")      # 只寫一個頁碼也收
+            if not isinstance(pages, list) or not pages:
+                warnings.append(f"{label}{messages.quote(entry[field], 20)}還沒有任何一頁處理。")
+            elif any(type(page) is not int or not 1 <= page <= total for page in pages):
+                errors.append(f"{name}的 pages {pages} 有不存在的頁碼（這份是 1 到 {total}）。")
+    if total >= 5 and not any(isinstance(slide, dict) and slide.get("key") is True for slide in slides):
+        warnings.append("沒有任何一頁標 key: true：標出一到三個關鍵頁，版面上要看得出比其他頁重要。")
+    return errors, warnings
 
 
 def validate(data: object) -> tuple[list[str], list[str]]:
@@ -1959,7 +4172,7 @@ def validate(data: object) -> tuple[list[str], list[str]]:
         errors.append("教學階段不能從 action／attention 倒退。")
     if set(ranks) != set(PHASE_ORDER.values()):
         errors.append("完整簡報需要 hook、attention、action 三階段。")
-    return errors, deck_checks.rhythm_warnings(slides) + deck_checks.title_warnings(slides)
+    return errors, deck_checks.rhythm_warnings(slides) + deck_checks.title_warnings(slides) + teaching_warnings(data, slides)
 
 
 def main() -> int:
@@ -1968,26 +4181,19 @@ def main() -> int:
     parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）與範本沒換掉的「【填入】…」文字")
     args = parser.parse_args()
     try:
-        data = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
+        data = deck_checks.load_yaml(args.spec)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-        print(f"無法讀取規格：{error}", file=sys.stderr)
-        return 2
+        return messages.fail("無法讀取規格：", error)
     errors, warnings = validate(data)
     if args.final and not errors:
         content_errors, content_warnings = deck_checks.check_content(data)
-        errors += content_errors
-        warnings += content_warnings
-    for error in errors:
-        print(f"ERROR：{error}")
-    for warning in warnings:
-        print(f"WARN：{warning}")
-    if errors:
-        print("CORE INVALID")
-    elif args.final:
-        print("CORE VALID（含內容核對紀錄）；仍須渲染並逐頁驗收。")
-    else:
-        print("CORE VALID；仍須渲染並逐頁驗收，交付前再跑 --final。")
-    return int(bool(errors))
+        delivery_errors, delivery_warnings = delivery_checks(data, data["slides"] if isinstance(data, dict) else data)
+        errors += content_errors + delivery_errors
+        warnings += content_warnings + delivery_warnings
+    closing = ("CORE INVALID" if errors else "CORE VALID（含內容核對紀錄）；仍須渲染並逐頁驗收。" if args.final
+               else "CORE VALID；仍須渲染並逐頁驗收，交付前再跑 --final。")
+    redactor = messages.Redactor(spec=data)
+    return messages.report([redactor.clean(error) for error in errors], [redactor.clean(warning) for warning in warnings], [], closing)
 
 
 if __name__ == "__main__":
@@ -2243,7 +4449,6 @@ def fontconfig(table):
                                       side_effect=lambda pattern: None if table is None else table.get(pattern, ()))
 
 
-@unittest.skipIf(Presentation is None, NEEDS_PPTX)
 def save(deck, path) -> None:
     """照 SKILL.md 的做法存檔：python-pptx 寫過備註的要補上備註母片登記。"""
     from register_notes import register_notes_master
@@ -2251,6 +4456,7 @@ def save(deck, path) -> None:
     deck.save(path)
 
 
+@unittest.skipIf(Presentation is None, NEEDS_PPTX)
 class CheckPptxTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -2366,6 +4572,197 @@ class CheckPptxTests(unittest.TestCase):
         errors, _, notes = check_pptx.check(self.text_deck("Microsoft JhengHei", None, "Present perfect"), None, None)
         self.assertEqual(errors, [])
         self.assertFalse(any("中文實際用的字型" in note for note in notes), notes)
+
+    def chart_deck(self, latin: str, east_asian: str | None, categories=("兩天內", "超過兩天")) -> Path:
+        from pptx.chart.data import CategoryChartData
+        from pptx.enum.chart import XL_CHART_TYPE
+        from pptx.oxml.ns import qn
+
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        data = CategoryChartData()
+        data.categories = categories
+        data.add_series("Count", (984, 216))
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        chart = slide.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(1), Inches(1), Inches(8), Inches(4), data).chart
+        chart.font.name = latin
+        if east_asian:
+            node = chart.font._element.find(qn("a:latin"))
+            node.addnext(node.makeelement(qn("a:ea"), {"typeface": east_asian}))
+        path = self.base / "chart.pptx"
+        save(deck, path)
+        return path
+
+    def test_chart_font_only_in_latin_is_an_error(self):
+        # python-pptx 的 chart.font.name 與 PptxGenJS 的圖表字型都只寫西文字型，中文標籤會換字
+        errors, _, notes = check_pptx.check(self.chart_deck("Microsoft JhengHei", None), None, None)
+        self.assertTrue(any("圖表" in error and "類別軸" in error and "新細明體" in error for error in errors), errors)
+        self.assertTrue(any("中文實際用的字型：新細明體" in note for note in notes), notes)
+
+    def test_chart_font_passes_when_set_or_not_needed(self):
+        for latin, east_asian, categories in (("Microsoft JhengHei", "Microsoft JhengHei", ("兩天內",) * 2),
+                                              ("Microsoft JhengHei", None, ("Fast", "Slow")), ("Arial", None, ("兩天內",) * 2)):
+            with self.subTest(latin=latin, east_asian=east_asian):
+                self.assertEqual(check_pptx.check(self.chart_deck(latin, east_asian, categories), None, None)[0], [])
+
+    def test_chart_data_labels_and_automatic_titles_are_checked(self):
+        # 獨立審查 #5：圓餅的類別標籤、沒寫字的自動標題
+        path = self.chart_deck("Arial", None)
+        for attribute in ("label", "title"):
+            with self.subTest(attribute):
+                deck = Presentation(str(path))
+                chart = next(shape for shape in deck.slides[0].shapes if shape.has_chart).chart
+                if attribute == "label":
+                    chart.plots[0].has_data_labels = True
+                    chart.plots[0].data_labels.show_category_name = True
+                    chart.plots[0].data_labels.font.name = "Microsoft JhengHei"
+                else:
+                    chart.font.name = "Microsoft JhengHei"
+                    chart.category_axis.visible = False
+                    chart.has_legend = False
+                    chart.has_title = True
+                    chart._chartSpace.find(".//{*}ser/{*}tx//{*}v").text = "各校件數"
+                target = self.base / f"chart-{attribute}.pptx"
+                save(deck, target)
+                errors, _, _ = check_pptx.check(target, None, None)
+                self.assertTrue(any(("資料標籤" if attribute == "label" else "標題") in error and "圖表" in error for error in errors), errors)
+
+    def test_chinese_font_written_only_in_the_master_or_theme_latin(self):
+        # 獨立審查 #5：西文字型寫在母片或佈景主題，文字自己什麼都沒寫
+        source = self.placeholder_deck(5, "Calibri")
+        deck = Presentation(str(source))
+        for run in deck.slides[0].shapes.title.text_frame.paragraphs[0].runs:
+            run._r.remove(run._r.rPr)
+        plain = self.base / "plain.pptx"
+        save(deck, plain)
+        self.assertEqual(self.errors_for(plain)[0], [])
+        themed = rewrite_part(plain, self.base / "theme-latin.pptx", "ppt/theme/theme1.xml", '<a:latin typeface="Calibri"/>', '<a:latin typeface="微軟正黑體"/>', 2)
+        self.assertTrue(any("新細明體" in error for error in self.errors_for(themed)[0]))
+        master = rewrite_part(plain, self.base / "master-latin.pptx", "ppt/slideMasters/slideMaster1.xml", '<a:latin typeface="+mj-lt"/>', '<a:latin typeface="微軟正黑體"/>')
+        self.assertTrue(any("新細明體" in error for error in self.errors_for(master)[0]))
+
+    def test_east_asian_font_that_follows_the_theme_only_warns(self):
+        errors, warnings, _ = self.errors_for(self.text_deck("微軟正黑體", "+mn-ea"))
+        self.assertEqual(errors, [])
+        self.assertTrue(any("跟著佈景主題" in warning and "新細明體" in warning for warning in warnings), warnings)
+
+    def test_font_that_differs_from_the_plan_warns(self):
+        # 驗收 #7：整頁明確換成新細明體，字型本身沒寫錯，要和規格比才看得出來
+        path = self.text_deck("新細明體", "新細明體")
+        spec = self.base / "font.yaml"
+        for typography, expected in (({"title": "微軟正黑體", "body": "微軟正黑體"}, True), ({"title": "微軟正黑體", "body": "PMingLiU, serif"}, False),
+                                     ({"title": "Arial"}, False), (None, False)):
+            with self.subTest(typography=typography):
+                spec.write_text(yaml.safe_dump({"design_system": {"typography": typography}, "slides": [{"visible_text": {"t": "兩腰相等"}}]}, allow_unicode=True), encoding="utf-8")
+                errors, warnings, _ = check_pptx.check(path, spec, None)
+                self.assertEqual(errors, [])
+                self.assertEqual(any("第 1 頁的中文實際用「新細明體」" in warning for warning in warnings), expected, warnings)
+
+    def test_chinese_in_a_math_font_box_is_reported_once(self):
+        # 複驗 #4：中文寫進 Cambria Math 的框，缺字那一條已經說了，不再說「字型和規格不同」
+        path = self.text_deck("Cambria Math", "Cambria Math", "頂點")
+        spec = self.base / "math.yaml"
+        spec.write_text(yaml.safe_dump({"design_system": {"typography": {"title": "微軟正黑體"}}, "slides": [{"visible_text": {"t": "頂點"}}]}, allow_unicode=True), encoding="utf-8")
+        with unittest.mock.patch.object(check_pptx.slide_reader, "font_facts", return_value=(1.2, frozenset(range(0x20, 0x7F)), {})):
+            warnings = check_pptx.check(path, spec, None)[1]
+        self.assertEqual(sum("Cambria Math" in warning for warning in warnings if "本機找不到" not in warning), 1, warnings)
+
+    def test_messages_from_the_command_are_ready_to_read(self):
+        path = self.text_deck("微軟正黑體", "微軟正黑體", "密碼：" + "Kx8812mQz4")
+        for part in check_pptx.check(path, None, None):
+            self.assertFalse(any(mark in line for line in part for mark in "\x02\x1f\x03"), part)
+
+    def test_template_marker_late_in_the_notes_is_located(self):
+        # 驗收 #9：引用記號附近的字，不是整段的開頭
+        path = self.text_deck("微軟正黑體", "微軟正黑體")
+        deck = Presentation(str(path))
+        deck.slides[0].notes_slide.notes_text_frame.text = "前面這一大段是正常的講稿內容，寫了四十個字以上才會提到後面那個還沒換掉的地方，像是【填入】補充說明"
+        save(deck, path)
+        self.assertTrue(any("【填入】補充說明" in error for error in self.errors_for(path)[0]), self.errors_for(path)[0])
+
+    def test_link_with_image_in_the_address_is_not_a_picture(self):
+        # 獨立審查 #6：看關聯的種類，不看網址
+        path = self.text_deck("Arial", None, "NASA")
+        deck = Presentation(str(path))
+        deck.slides[0].shapes[0].text_frame.paragraphs[0].runs[0].hyperlink.address = "https://www.nasa.gov/images/gallery.html"
+        save(deck, path)
+        self.assertEqual(self.errors_for(path)[0], [])
+        linked = rewrite_part(self.build(stretched=False), self.base / "linked.pptx", "ppt/slides/_rels/slide1.xml.rels", 'Target="../media/image1.png"',
+                              'Target="file:///C:/pic.png" TargetMode="External"')
+        with zipfile.ZipFile(linked) as archive:
+            self.assertEqual(len(check_pptx.external_images(archive)), 1)
+
+    def test_picture_stretched_by_its_group_warns(self):
+        # 獨立審查 #10：只有群組被拉寬時是推算的，提醒不擋；圖片自己被拉伸照舊擋
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        shapes = deck.slides.add_slide(deck.slide_layouts[6]).shapes
+        group = shapes.add_group_shape([shapes.add_picture(str(self.image), Inches(1), Inches(1), width=Inches(4))])
+        path = self.base / "group.pptx"
+        save(deck, path)
+        self.assertFalse(any("群組" in warning for warning in self.errors_for(path)[1]))
+        group.width = Inches(8)
+        save(deck, path)
+        errors, warnings, _ = self.errors_for(path)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("跟著群組被拉寬" in warning for warning in warnings), warnings)
+
+    def test_template_text_in_charts_and_alt_text(self):
+        # 獨立審查 #12
+        deck = Presentation(str(self.chart_deck("Arial", None, ("Fast", "Slow"))))
+        shape = next(shape for shape in deck.slides[0].shapes if shape.has_chart)
+        shape.chart.has_title = True
+        shape.chart.chart_title.text_frame.text = "【填入】圖表標題"
+        shape._element.nvGraphicFramePr.cNvPr.set("descr", "【填入】替代文字")
+        path = self.base / "chart-template.pptx"
+        save(deck, path)
+        errors, _, _ = self.errors_for(path)
+        for where in ("圖表還是範本文字", "替代文字還是範本文字"):
+            self.assertTrue(any(where in error for error in errors), (where, errors))
+
+    def test_damaged_or_odd_files_get_a_readable_answer(self):
+        # 獨立審查 #7、#15：不丟 traceback
+        empty, locked = self.base / "zero.pptx", self.base / "locked.pptx"
+        save(Presentation(), empty)
+        self.assertTrue(any("沒有任何投影片" in error for error in self.errors_for(empty)[0]))
+        locked.write_bytes(bytes.fromhex("d0cf11e0a1b11ae1") + b"\0" * 600)
+        self.assertTrue(any("密碼" in error for error in self.errors_for(locked)[0]))
+        source = self.chart_deck("Arial", None, ("Fast", "Slow"))
+        lost = self.base / "lost-chart.pptx"
+        with zipfile.ZipFile(source) as reader, zipfile.ZipFile(lost, "w") as writer:
+            for item in reader.infolist():
+                if not item.filename.startswith("ppt/charts/chart"):
+                    writer.writestr(item, reader.read(item.filename))
+        self.assertTrue(any("在檔案裡沒有內容" in error for error in self.errors_for(lost)[0]))
+        sizeless = rewrite_part(self.text_deck("Arial", None, "Hello"), self.base / "sizeless.pptx", "ppt/presentation.xml", "<p:sldSz", "<p:extSz")
+        self.assertTrue(any("沒寫投影片尺寸" in warning for warning in self.errors_for(sizeless)[1]))
+
+    def test_date_that_does_not_exist_exits_two(self):
+        spec = self.base / "date.yaml"
+        spec.write_text("slides:\n- visible_text: {date: 2026-02-30}\n", encoding="utf-8")
+        for script, options in (("check_pptx.py", ["--pptx", str(self.build(stretched=False))]), ("validate_core.py", [])):
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / script), *options, "--spec", str(spec)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("加引號", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_missing_spec_is_said_out_loud(self):
+        path = self.text_deck("Arial", None, "Present perfect")
+        self.assertTrue(any("沒有帶 --spec" in note for note in check_pptx.check(path, None, None)[2]))
+        spec = self.base / "one.yaml"
+        spec.write_text(yaml.safe_dump({"slides": [{"visible_text": {"t": "Present perfect"}}]}), encoding="utf-8")
+        self.assertFalse(any("沒有帶 --spec" in note for note in check_pptx.check(path, spec, None)[2]))
+
+    def test_slide_checks_run_inside_the_command(self):
+        # 逐頁檢查要真的接在交付指令裡：備註裡的金鑰要讓結束代碼變成 1
+        deck = Presentation()
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        slide.notes_slide.notes_text_frame.text = "gs" + "k_" + "a1B2c3D4e5" * 5
+        path = self.base / "leak.pptx"
+        save(deck, path)
+        result = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_pptx.py"), "--pptx", str(path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("講者備註有Groq 金鑰", result.stdout)
 
     def placeholder_deck(self, layout: int, latin: str, words: str = "標題只設西文字型") -> Path:
         deck = Presentation()
@@ -2709,7 +5106,9 @@ class SharedVocabularyTests(unittest.TestCase):
         image_validator = SKILLS / "soil-image-deck" / "scripts" / "validate_spec.py"
         if not image_validator.exists():
             self.skipTest("soil-image-deck 未安裝")
-        self.assertEqual(set(deck_checks.LAYOUT_IDS), set(constant(image_validator, "ALLOWED_LAYOUTS")))
+        shared = image_validator.with_name("image_deck_checks.py")      # 兩個圖像簡報技能共用的清單
+        allowed = constant(shared, "LAYOUTS") if shared.exists() else constant(image_validator, "ALLOWED_LAYOUTS")
+        self.assertEqual(set(deck_checks.LAYOUT_IDS), set(allowed))
 
     def test_html_copy_is_identical(self):
         html_copy = SKILLS / "soil-html-deck" / "scripts" / "deck_checks.py"
@@ -2727,6 +5126,862 @@ class SharedVocabularyTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SHARED_VOCAB_PY_FF5AB2E238
+
+# soil-general-deck/tests/test_slide_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_slide_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_slide_checks.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SLIDE_CHECKS_PY_C447094467'
+"""逐頁內容與版面檢查：埋好的錯要抓到，正常寫法不能誤報。"""
+import os
+import re
+import sys
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_pptx  # noqa: E402
+import leak_checks  # noqa: E402
+import messages  # noqa: E402
+import slide_checks  # noqa: E402
+import slide_reader  # noqa: E402
+
+try:
+    from PIL import Image
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.dml.color import RGBColor
+    from pptx.enum.chart import XL_CHART_TYPE
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.oxml.ns import qn
+    from pptx.util import Inches, Pt
+except ImportError:  # 缺套件時由 test_check_pptx 的 PythonPptxAvailableTests 報失敗
+    Presentation = None
+
+INK, PAPER, DARK = "2B2420", "F7F5F1", "33251D"
+CHARACTERS = frozenset(range(0x20, 0x7F)) | frozenset(range(0x3000, 0x30000)) | frozenset(map(ord, "×÷°³²→○•│…"))
+
+
+@unittest.skipIf(Presentation is None, "需要 python-pptx 與 Pillow")
+class SlideCase(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.base = Path(folder.name)
+        # 固定字型資料：行高 1.3 倍、有常用字、沒有 ✓ ✗ −、英數用平均寬度，結果不看本機裝了什麼
+        facts = unittest.mock.patch.object(slide_reader, "font_facts", side_effect=lambda name: (1.3, CHARACTERS, {}))
+        facts.start()
+        self.addCleanup(facts.stop)
+        self.deck = Presentation()
+        self.deck.slide_width, self.deck.slide_height = Inches(13.333), Inches(7.5)
+        info = self.deck.core_properties
+        info.title, info.author, info.last_modified_by = "測試", "講者", "講者"
+
+    def slide(self, background=PAPER, layout=6):
+        slide = self.deck.slides.add_slide(self.deck.slide_layouts[layout])
+        slide.background.fill.solid()
+        slide.background.fill.fore_color.rgb = RGBColor.from_string(background)
+        return slide
+
+    def write(self, frame, text, size=24, color=INK, face="微軟正黑體"):
+        frame.word_wrap = True
+        for index, line in enumerate(text.split("\n")):
+            paragraph = frame.paragraphs[0] if index == 0 else frame.add_paragraph()
+            run = paragraph.add_run()
+            run.text, run.font.size, run.font.name = line, Pt(size), face
+            if color:
+                run.font.color.rgb = RGBColor.from_string(color)
+            run._r.rPr.append(run._r.rPr.makeelement(qn("a:ea"), {"typeface": face}))
+
+    def text(self, slide, text, x=0.65, y=2, w=6, h=0.8, **style):
+        box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        self.write(box.text_frame, text, **style)
+        return box
+
+    def card(self, slide, text="", x=0.65, y=2, w=4, h=1.5, fill="FFFFFF", alpha=None, **style):
+        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = RGBColor.from_string(fill)
+        if alpha is not None:
+            color = shape._element.spPr.find(qn("a:solidFill"))[0]
+            color.append(color.makeelement(qn("a:alpha"), {"val": str(alpha)}))
+        if text:
+            self.write(shape.text_frame, text, **style)
+        return shape
+
+    def picture(self, slide, x, y, w, name="photo.png", size=(1600, 900)):
+        path = self.base / name
+        Image.new("RGB", size, "#777777").save(path)
+        shape = slide.shapes.add_picture(str(path), Inches(x), Inches(y), width=Inches(w))
+        shape._element.nvPicPr.cNvPr.set("descr", "一張示範照片")
+        return shape
+
+    def review(self, spec=None):
+        *found, redactor = slide_checks.review(self.deck, check_pptx.TextContext, spec)
+        errors, warnings, self.notes = ([redactor.clean(line) for line in lines] for lines in found)
+        return errors, warnings
+
+    def warned(self, words, spec=None):
+        errors, warnings = self.review(spec)
+        self.assertEqual(errors, [])
+        self.assertTrue(any(words in warning for warning in warnings), warnings)
+        return next(warning for warning in warnings if words in warning)
+
+    def quiet(self, spec=None):
+        self.assertEqual(self.review(spec), ([], []))
+
+
+class ContentTests(SlideCase):
+    def spec(self, visible, **extra):
+        return {"slides": [{"page": 1, "visible_text": visible, **extra.pop("slide", {})}], **extra}
+
+    def page(self, *lines):
+        slide = self.slide()
+        self.card(slide, x=9, y=6, w=1, h=0.5)
+        for index, line in enumerate(lines):
+            self.text(slide, line, y=0.5 + index * 1.2, w=11)
+        return slide
+
+    def test_changed_number_is_reported_with_both_versions(self):
+        self.page("600 ÷ 1000 = 6.0", "0.6 比 1.0 小")
+        spec = self.spec({"calc": "600 ÷ 1000 = 0.6", "end": "0.6 比 1.0 小"})
+        self.assertIn("規格「600 ÷ 1000 = 0.6」、頁面「600 ÷ 1000 = 6.0」", self.warned("visible_text 有 1 處不同", spec))
+
+    def test_page_and_total_numbers_do_not_hide_a_changed_number(self):
+        # 頁碼 5、總頁數 6 這種個位數不算核對過，不能讓「6.0」過關
+        self.page("密度", "6.0")
+        self.warned("規格沒有的數字 6.0", self.spec({"text": "密度"}, deck={"slide_count": 6}))
+
+    def test_missing_text_is_reported(self):
+        self.page("換你判斷")
+        self.assertIn("規格「帶走這一句」、頁面沒有", self.warned("1 處不同", self.spec({"title": "換你判斷", "end": "帶走這一句"})))
+
+    def test_same_words_in_other_shapes_and_forms_pass(self):
+        # 拆成兩個文字框、項目符號、全形數字、千分位、空白與標點不同，都算同一段
+        self.page("1 月", "選定廠商", "• 只匯入單號", "１２００ 件", "密度（g/cm³）")
+        self.quiet(self.spec({"step": "1 月：選定廠商", "item": "只匯入單號，", "n": "1,200 件", "unit": "密度 (g/cm³)"}))
+
+    def test_numeric_value_in_visible_text_is_compared(self):
+        self.page("18%")
+        self.quiet(self.spec({"big": "18 %"}))
+        self.warned("規格「25」", self.spec({"big": 25}))
+
+    def test_numbers_from_checks_sources_and_steps_pass(self):
+        self.page("重點", "01", "資料：2026 年", "合計 984")
+        spec = self.spec({"a": "重點"}, slide={"source_refs": ["S1"]}, sources={"S1": {"location": "2026 年報"}},
+                         content_checks=[{"page": 1, "kind": "calculation", "item": "1200 - 216 = 984", "method": "重算"}])
+        self.quiet(spec)
+
+    def test_footer_number_on_every_page_is_not_content(self):
+        for number in range(4):
+            self.page(f"重點{'甲乙丙丁'[number]}", "802 班")
+        self.quiet({"slides": [{"page": n + 1, "visible_text": {"t": f"重點{'甲乙丙丁'[n]}"}} for n in range(4)]})
+
+    def chart(self, slide, size=18):
+        data = CategoryChartData()
+        data.categories = ["甲", "乙"]
+        data.add_series("件數", (984, 216))
+        chart = slide.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(1), Inches(3), Inches(8), Inches(3), data).chart
+        chart.font.size = Pt(size)
+
+    def test_chart_values_need_a_data_record(self):
+        self.chart(self.page("回覆速度"))
+        self.assertIn("984", self.warned("圖表的數值", self.spec({"t": "回覆速度"})))
+        self.quiet(self.spec({"t": "回覆速度"}, content_checks=[{"page": 1, "kind": "data", "item": "圖表數值", "method": "對照"}]))
+
+    def test_chart_words_count_as_shown_and_small_chart_text_warns(self):
+        self.chart(self.page("回覆速度"), size=10)
+        spec = self.spec({"t": "回覆速度", "legend": "件數"}, content_checks=[{"page": 1, "kind": "data"}])
+        self.warned("圖表裡最小的字是 10pt", spec)
+        self.assertFalse(any("處不同" in warning for warning in self.review(spec)[1]))
+
+    def test_negated_words_already_on_the_page_do_not_hide_a_change(self):
+        # 驗收 #3：頁面別處本來就有「不可以」「可以退貨」，不能讓被改掉的那一格過關
+        rows = [["項目", "甲方案", "乙方案"], ["可以退貨", "可以", "不可以"], ["含運費", "不包含", "包含"]]
+        flat = [word for row in rows for word in row]
+        self.assertFalse(self.differs(flat, *flat))
+        for index, word in ((4, "不可以"), (5, "可以"), (7, "包含"), (8, "不包含")):
+            with self.subTest(rows=index, word=word):
+                self.assertTrue(self.differs(flat, *flat[:index], word, *flat[index + 1:]))
+        self.assertTrue(self.differs(["平均數", "怕", "中位數", "不怕"], "平均數", "不怕", "中位數", "不怕"))
+        self.assertTrue(self.differs(["可以退貨", "不可以退貨"], "不可以退貨", "不可以退貨"))
+        self.assertTrue(self.differs(["密度", "可以"], "密度", "不可以退貨"))
+        self.assertFalse(self.differs(["不可以退貨", "退貨"], "不可以退貨"))                    # 從整句挑出來的關鍵詞
+
+    def differs(self, planned, *shown):
+        """規格寫 planned、頁面放 shown：有沒有被指出不同。"""
+        items = [[line] for line in shown]
+        return bool(slide_checks.reconcile([planned] if isinstance(planned, str) else planned, items, []).missing)
+
+    def test_small_changes_that_reverse_the_meaning_are_found(self):
+        # 獨立審查 #1：正負號、指數、個位數、別的數字裡的一段、多一個「不」
+        for planned, shown in (("5%", "-5%"), ("營收成長：12%", "營收成長 −12%"), ("10⁶ 個細胞", "106 個細胞"), ("2³", "23"), ("5²", "52"),
+                               ("8", "9"), ("12 人", "112 人"), ("1/2", "12"), ("3:4", "34"), ("0.5", "5"), ("+20%", "-20%"),
+                               ("可以和酒一起服用", "不可以和酒一起服用"), ("會浮", "不會浮"), ("討論 5 分鐘", "討論 6 分鐘"),
+                               ("2. 拔插頭", "7. 拔插頭"), ("① 打開", "② 打開"), ("○ 正確理解", "× 正確理解"), ("aⁿ", "a"), ("2ⁿ", "2n")):
+            with self.subTest(planned=planned, shown=shown):
+                self.assertTrue(self.differs(planned, shown))
+        self.assertTrue(self.differs(["討論 5 分鐘", "發表 5 分鐘"], "討論", "5 分鐘", "發表", "6 分鐘"))      # 拆框後改掉其中一處
+        self.assertTrue(self.differs(["每週時數", "8", "資料：2028 年"], "每週時數", "9", "資料：2028 年"))   # 8 不能算在 2028 裡
+
+    def test_the_same_thing_written_differently_passes(self):
+        # 獨立審查 #14：這些都是同一件事，不該提醒
+        for planned, shown in ((["60%", "完成率"], ["60", "%", "完成率"]), (["1.5 公里 = 1,500 公尺"], ["1.5 公里", "=", "1500 公尺"]),
+                               (["1. 關電源", "2. 拔插頭"], ["關電源", "拔插頭"]), (["① 打開"], ["①", "打開"]), (["需求 → 設計 → 上線"], ["需求", "設計", "上線"]),
+                               (["1/2 杯糖"], ["½ 杯糖"]), (["約 10^6"], ["約 10⁶"]), (["3 m2", "25°C"], ["3 m²", "25 ℃"]), (["x ≤ 3"], ["x ≦ 3"]),
+                               (["2026-03-05"], ["2026/3/5"]), (["2026-03-05"], ["2026 年 3 月 5 日"]), (["3 x 4 = 12"], ["3 × 4 = 12"]),
+                               (["正確理解"], ["○ 正確理解"]), (["✓ 正確理解"], ["○ 正確理解"]), (["1. 打開"], ["① 打開"]), (["• 打開"], ["3. 打開"]), (["討論", "5 分鐘"], ["討論 5 分鐘"]), (["密度決定浮沉", "密度"], ["密度決定浮沉"]),
+                               (["甲乙丙丁戊己"], ["甲乙丙", "丁戊己"]), (["the 21st century"], ["the 21ˢᵗ century"]), (["這是結論1"], ["這是結論¹"]),
+                               (["已知 3x + 5 = 20，求 x 的值"], ["已知　　　　，求 x 的值", "3x + 5 = 20"]), (["已知，求 x 的值", "3x + 5 = 20"], ["已知　　　　，求 x 的值", "3x + 5 = 20"]), (["COVID-19"], ["COVID-19"]), (["2–4 週"], ["2～4 週"])):
+            with self.subTest(planned=planned):
+                self.assertFalse(self.differs(planned, *shown))
+
+    def test_yaml_date_without_quotes_is_compared(self):
+        # 獨立審查 #9
+        import datetime
+        self.page("2026-12-28")
+        self.quiet(self.spec({"date": datetime.date(2026, 12, 28)}))
+        self.assertIn("差在沒顯示的地方", self.warned("1 處不同", self.spec({"date": datetime.date(2026, 12, 27)})))       # 日期也是長數字，看不到值
+
+    def test_chart_values_are_compared_with_the_listed_numbers(self):
+        # 獨立審查 #2：紀錄列了數字就逐一比，圖表改過要說
+        self.chart(self.page("回覆速度"))
+        record = {"page": 1, "kind": "data", "item": "甲 984、乙 216", "method": "對照"}
+        self.quiet(self.spec({"t": "回覆速度"}, content_checks=[record]))
+        self.assertIn("984", self.warned("不在這頁 kind: data", self.spec({"t": "回覆速度"}, content_checks=[{**record, "item": "甲 948、乙 216"}])))
+
+    def test_page_number_does_not_verify_a_chart_value(self):
+        for number in range(5):
+            slide = self.page(f"第{'甲乙丙丁戊'[number]}項")
+        data = CategoryChartData()
+        data.categories = ["甲"]
+        data.add_series("分數", (5,))
+        slide.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(1), Inches(3), Inches(8), Inches(3), data).chart.font.size = Pt(18)
+        self.assertIn("第 5 頁圖表的數值 5", self.warned("沒有核對紀錄", {"slides": [{"page": n + 1, "visible_text": {"t": f"第{'甲乙丙丁戊'[n]}項"}} for n in range(5)]}))
+
+    def test_percentages_shown_by_the_chart_count_as_text(self):
+        # 獨立審查 #14：0.6 照 0% 格式顯示成 60%；圓餅圖的占比
+        slide = self.page("近六成選甲案")
+        data = CategoryChartData(number_format="0%")
+        data.categories = ["甲案", "乙案"]
+        data.add_series("比例", (0.6, 0.4))
+        chart = slide.shapes.add_chart(XL_CHART_TYPE.PIE, Inches(1), Inches(3), Inches(5), Inches(3), data).chart
+        chart.font.size = Pt(18)
+        self.quiet(self.spec({"t": "近六成選甲案", "labels": ["甲案 60%", "乙案 40%"]},
+                             content_checks=[{"page": 1, "kind": "data", "item": "甲案 60%、乙案 40%", "method": "對照"}]))
+
+    def test_page_numbers_that_skip_the_cover_pass(self):
+        for number in range(1, 15):
+            slide = self.page(f"重點{'甲乙丙丁戊己庚辛壬癸子丑寅卯'[number - 1]}")
+            if number > 1:
+                self.text(slide, str(number - 1), x=12, y=6.8, w=1, h=0.4, size=14)
+        self.quiet({"slides": [{"page": n + 1, "visible_text": {"t": f"重點{'甲乙丙丁戊己庚辛壬癸子丑寅卯'[n]}"}} for n in range(14)]})
+
+    def test_notes_that_differ_from_the_script_warn(self):
+        slide = self.page("重點")
+        slide.notes_slide.notes_text_frame.text = "舊講稿 88%"
+        self.warned("speaker_only 不同", self.spec({"t": "重點"}, slide={"speaker_only": "新版講稿 35%"}))
+        self.quiet(self.spec({"t": "重點"}, slide={"speaker_only": "舊講稿，88%"}))
+        for script, notes in (("建議新手用這個方法。", "不建議新手用這個方法。"), ("我們不建議這樣做。", "我們建議這樣做。"), ("可以吃。但孕婦不行。", "可以吃。")):
+            with self.subTest(notes=notes):               # 複驗 #2：開頭多一個「不」、結尾少一句
+                slide.notes_slide.notes_text_frame.text = notes
+                self.warned("speaker_only 不同", self.spec({"t": "重點"}, slide={"speaker_only": script}))
+        slide.notes_slide.notes_text_frame.text = "建議新手用這個方法。\n（資料來源：月報）"
+        self.quiet(self.spec({"t": "重點"}, slide={"speaker_only": "建議新手用這個方法。"}))
+
+    def smartart(self, slide, texts, broken=False):
+        from pptx.opc.package import Part
+        from pptx.opc.packuri import PackURI
+        from pptx.oxml import parse_xml
+
+        diagram, main = slide_reader.DIAGRAM[1:-1], slide_reader.A[1:-1]
+        points = "".join(f'<dgm:pt modelId="{n}"><dgm:t><a:bodyPr/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></dgm:t></dgm:pt>' for n, text in enumerate(texts))
+        blob = f'<dgm:dataModel xmlns:dgm="{diagram}" xmlns:a="{main}"><dgm:ptLst>{points}</dgm:ptLst></dgm:dataModel>'.encode()
+        part = Part(PackURI("/ppt/diagrams/data1.xml"), "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml", slide.part.package, blob)
+        link = "rId99" if broken else slide.part.relate_to(part, slide_reader.RELATION[1:-1] + "/diagramData")
+        slide.shapes._spTree.append(parse_xml(
+            f'<p:graphicFrame xmlns:p="{slide_reader.P[1:-1]}" xmlns:a="{main}" xmlns:r="{slide_reader.RELATION[1:-1]}"><p:nvGraphicFramePr><p:cNvPr id="50" name="圖"/>'
+            '<p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="914400" y="1828800"/><a:ext cx="9144000" cy="3657600"/></p:xfrm>'
+            f'<a:graphic><a:graphicData uri="{diagram}"><dgm:relIds xmlns:dgm="{diagram}" r:dm="{link}"/></a:graphicData></a:graphic></p:graphicFrame>'))
+
+    def test_smartart_text_is_read_and_compared(self):
+        # 獨立審查 #3
+        self.smartart(self.page("流程"), ["先盤點需求", "預算 9,900 元"])
+        self.quiet(self.spec({"t": "流程", "s": ["先盤點需求", "預算 9900 元"]}))
+        self.assertIn("預算 1,200 元", self.warned("處不同", self.spec({"t": "流程", "s": ["先盤點需求", "預算 1,200 元"]})))
+
+    def test_unreadable_smartart_is_said_out_loud(self):
+        self.smartart(self.page("流程"), [], broken=True)
+        warnings = self.review(self.spec({"t": "流程", "s": "先盤點需求"}))[1]
+        self.assertTrue(any("SmartArt 讀不到文字" in warning for warning in warnings), warnings)
+        self.assertFalse(any("處不同" in warning for warning in warnings), warnings)
+
+
+class LayoutTests(SlideCase):
+    LONG = "把質量與體積分別圈起來，寫下單位，再說明為什麼要用外形體積" * 4
+
+    def test_overflow_out_of_a_filled_shape(self):
+        self.card(self.slide(), self.LONG, w=5, h=1.2)
+        self.warned("溢出框外")
+
+    def test_text_that_fits_and_short_unfilled_boxes_pass(self):
+        slide = self.slide()
+        self.card(slide, "六百公克\n一千立方公分", w=5, h=1.4)
+        self.text(slide, "文字框畫得太矮但下面沒東西", y=5, h=0.2, w=8)   # 沒有框線，看不出溢出
+        self.quiet()
+
+    def test_autofit_scale_is_used(self):
+        shape = self.card(self.slide(), self.LONG, w=6, h=2.6)
+        body = shape.text_frame._txBody.bodyPr
+        self.assertTrue(any("溢出" in warning for warning in self.review()[1]))
+        body.append(body.makeelement(qn("a:normAutofit"), {"fontScale": "62500"}))
+        self.assertFalse(any("溢出" in warning for warning in self.review()[1]))
+
+    def test_text_outside_the_slide(self):
+        slide = self.slide()
+        self.card(slide, x=1, y=5)
+        self.text(slide, "這一行會跑到畫面右邊外面去", x=10, w=6)
+        self.warned("超出頁面")
+
+    def test_overlapping_text_and_stacked_boxes(self):
+        slide = self.slide()
+        self.card(slide, "質量", y=2, h=1)
+        self.text(slide, "單位是公克每立方公分", y=2.2)
+        self.warned("疊在一起")
+
+    def test_text_box_on_top_of_an_empty_card_passes(self):
+        slide = self.slide()
+        self.card(slide, y=1.8, w=6, h=4)
+        self.text(slide, "常見想法", y=2)
+        self.text(slide, "越重越容易沉\n輕的一定浮", y=3, h=2)
+        self.quiet()
+
+    def test_later_picture_or_card_covers_text(self):
+        slide = self.slide()
+        self.text(slide, "被蓋住的說明", y=2)
+        self.card(slide, y=1.8, w=6, h=2)
+        self.warned("蓋住")
+
+    def test_see_through_highlight_over_text_passes(self):
+        slide = self.slide()
+        self.text(slide, "原文裡的重點", y=2)
+        self.card(slide, y=2, w=3, h=0.6, fill="F9C442", alpha=30000)
+        self.assertFalse(any("蓋住" in warning for warning in self.review()[1]))
+
+    def test_small_text(self):
+        slide = self.slide()
+        self.card(slide, "正常", y=4)
+        self.text(slide, "太小的字", size=11)
+        self.text(self.slide(), "這頁也小", size=12)
+        message = self.warned("小於 14pt")               # 整份一行，不逐頁洗版
+        self.assertIn("第 1、2 頁", message)
+        self.assertIn("11pt", message)
+
+    def test_contrast_against_card_slide_and_default_color(self):
+        slide = self.slide()
+        self.card(slide, "看不清楚", fill="E8F5E1", color="C8E6B8")
+        self.assertIn("看不清楚", self.warned("太接近"))
+        dark = self.slide(background=DARK)
+        self.card(dark, "白底黑字", y=5)
+        self.text(dark, "沒設字色就是黑字", color=None)           # 佈景主題預設黑字放在深色頁
+        self.assertIn("第 1、2 頁", self.warned("太接近"))
+
+    def test_text_on_pictures_and_layout_artwork_is_not_judged(self):
+        slide = self.slide()
+        self.picture(slide, 0, 0, 13.333)
+        self.text(slide, "照片上的白字", color="FFFFFF")
+        self.quiet()
+        self.assertTrue(any("對比沒判斷：第 1 頁 1 處" in note for note in self.notes), self.notes)     # 算不出來要說
+
+    def test_theme_tints_presets_and_the_default_table_style_are_resolved(self):
+        # 獨立審查 #11：佈景主題調過的顏色、內建顏色名稱、預設表格樣式都算得出來
+        from pptx.enum.dml import MSO_THEME_COLOR
+        slide = self.slide(background="FFFFFF")
+        run = self.text(slide, "淺灰字", color=None).text_frame.paragraphs[0].runs[0]
+        run.font.color.theme_color, run.font.color.brightness = MSO_THEME_COLOR.BACKGROUND_1, -0.05
+        self.warned("太接近")
+        self.setUp()
+        frame = self.slide().shapes.add_table(3, 2, Inches(1), Inches(2), Inches(8), Inches(2))
+        for row in frame.table.rows:
+            for cell in row.cells:
+                self.write(cell.text_frame, "內容", color=None)
+        self.quiet()                                              # 標題列白字配輔色、內文黑字配淡色，看得清楚
+        self.assertEqual(self.notes, [])
+        self.write(frame.table.cell(1, 0).text_frame, "淺字", color="F2F2F2")
+        self.warned("太接近")
+
+    def test_chart_text_on_a_dark_slide(self):
+        slide = self.slide(background=DARK)
+        data = CategoryChartData()
+        data.categories = ["甲", "乙"]
+        data.add_series("分數", (30, 50))
+        slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1), Inches(2), Inches(8), Inches(4), data)
+        self.assertIn("圖表的", self.warned("太接近"))
+
+    def chart(self, slide, kind=None, x=1, y=2, w=8, h=4):
+        data = CategoryChartData()
+        data.categories = ["甲", "乙"]
+        data.add_series("分數", (30, 50))
+        slide.shapes.add_chart(kind or XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(x), Inches(y), Inches(w), Inches(h), data)
+
+    def test_charts_that_cover_or_are_covered(self):
+        # 獨立審查 #10
+        for name, build, words in (
+                ("圖表蓋字", lambda s: (self.text(s, "這段說明被圖表壓住", x=2, y=3), self.chart(s)), "蓋住"),
+                ("字壓圖表", lambda s: (self.chart(s), self.text(s, "這段很長的說明直接壓在圖表中間", x=2, y=3)), "壓在圖表"),
+                ("圖表互疊", lambda s: (self.chart(s), self.chart(s, x=3)), "疊在一起"),
+                ("照片蓋圖表", lambda s: (self.chart(s), self.picture(s, 1, 2, 7)), "疊在一起"),
+                ("圖表超出頁面", lambda s: self.chart(s, x=8), "超出頁面"),
+                ("卡片互疊", lambda s: (self.card(s, "左邊", x=1, w=5, h=3), self.card(s, "右邊", x=4, w=5, h=3, fill="CCE0FF")), "互相疊到"),
+                ("直排溢出", lambda s: self.card(s, "直排文字太長會跑到框外面去" * 6, x=1, y=2, w=1, h=3).text_frame._txBody.bodyPr.set("vert", "eaVert"), "比框寬"),
+                ("旋轉的照片", lambda s: (self.text(s, "被旋轉照片蓋住的說明", y=3), setattr(self.picture(s, 0.2, 1.7, 7), "rotation", 3)), "蓋住")):
+            with self.subTest(name):
+                self.setUp()
+                build(self.slide())
+                self.warned(words)
+
+    def test_normal_uses_of_the_same_space_pass(self):
+        for name, build in (
+                ("環圈中間的數字", lambda s: (self.chart(s, XL_CHART_TYPE.DOUGHNUT, w=5, h=5, y=1.5), self.text(s, "75%", x=2.5, y=3.5, w=2, size=40))),
+                ("圖上的短標註", lambda s: (self.chart(s), self.text(s, "成長最多", x=5, y=2.6, w=2))),
+                ("卡片角落的徽章", lambda s: (self.card(s, "\n\n第一步的說明", x=1, y=2, w=5, h=3), self.card(s, "1", x=0.7, y=1.7, w=0.8, h=0.8, fill="F9C442"))),
+                ("短句旁邊的標註", lambda s: (self.card(s, x=0.5, y=1.9, w=12, h=2), self.text(s, "這是一行寫得很長很長很長很長的字\n短句", x=1, w=10, h=1.2), self.text(s, "旁註", x=5, y=2.45, w=2, size=18))),
+                ("尾端空行", lambda s: (self.card(s, y=5), self.text(s, "標題\n", y=0.5, w=12, h=1, size=44), self.text(s, "副標", y=1.4, w=8, size=28))),
+                ("算式疊在留白", lambda s: (self.card(s, y=5), self.text(s, "密度等於　　　　　　，單位固定", w=11), self.text(s, "M ÷ V", x=2.4, w=2))),
+                ("只留一個字的空白", lambda s: (self.card(s, y=5), self.text(s, "已知　，求它的值", w=11), self.text(s, "x", x=1.32, w=1))),
+                ("算式比估計的偏右一點", lambda s: (self.card(s, y=5), self.text(s, "先把兩邊同減 5，得　　　　，再同除以 3", w=11, x=1), self.text(s, "3x = 15", x=4.35, w=2)))):
+            with self.subTest(name):
+                self.setUp()
+                build(self.slide())
+                self.quiet()
+
+    def test_formula_that_misses_the_gap_is_still_reported(self):
+        slide = self.slide()
+        self.card(slide, y=5)
+        self.text(slide, "已知　　，求它的值", w=11)
+        self.text(slide, "3x + 5 = 20 + 4y", x=1.3, w=4)
+        self.warned("疊在一起")
+
+    def cell_table(self, slide, rows, y, height, size, margin=None):
+        frame = slide.shapes.add_table(rows, 3, Inches(0.6), Inches(y), Inches(6), Inches(height * rows))
+        for row in frame.table.rows:
+            row.height = Inches(height)
+            for cell in row.cells:
+                self.write(cell.text_frame, "內容", size=size, color=None)
+                if margin is not None:
+                    cell.margin_left = cell.margin_right = cell.margin_top = cell.margin_bottom = Inches(margin)
+        return frame
+
+    def test_table_cell_margins_and_top_alignment_are_read(self):
+        # 驗收 #2：緊湊表格不會長高；儲存格預設靠上，圖可以放在字下面
+        slide = self.slide()
+        for y in (1.0, 3.6):
+            self.cell_table(slide, 8, y, 0.3, 14, 0.02)
+        self.quiet()
+        self.setUp()
+        slide = self.slide()
+        for y in (1.0, 3.6):
+            self.cell_table(slide, 8, y, 0.3, 14)                 # 預設邊距放不下，第一張長到第二張裡
+        self.warned("Table")
+        for top, hidden in ((2.6, False), (1.62, True)):
+            with self.subTest(top=top):
+                self.setUp()
+                slide = self.slide()
+                self.cell_table(slide, 1, 1.6, 3.8, 20)
+                self.picture(slide, 0.65, top, 1.8)
+                found = any("蓋住" in warning for warning in self.review()[1])
+                self.assertEqual(found, hidden)
+                self.assertFalse(any("疊在一起" in warning for warning in self.review()[1]))
+
+    def test_one_cause_is_one_line(self):
+        # 驗收 #6：同一張表蓋住十幾格、整份的替代文字都有本機路徑，各只說一次
+        for _ in range(3):
+            slide = self.slide()
+            shape = self.cell_table(slide, 6, 1.5, 0.5, 18)
+            shape._element.nvGraphicFramePr.cNvPr.set("descr", "C:\\Users\\someone\\pic.png")
+        self.card(slide, x=0.5, y=1.4, w=7, h=4)
+        warnings = self.review()[1]
+        self.assertEqual(sum("蓋住" in warning for warning in warnings), 1, warnings)
+        self.assertIn("等 18 段", next(warning for warning in warnings if "蓋住" in warning))
+        self.assertEqual([warning for warning in warnings if "本機資料夾路徑" in warning],
+                         ["第 1、2、3 頁連結或替代文字有本機資料夾路徑：對外交付前拿掉，或確認本來就要給人看。"])
+
+    def test_transparent_frame_over_text_passes(self):
+        slide = self.slide()
+        self.card(slide, "本文內容", w=8)
+        path = self.base / "frame.png"
+        Image.new("RGBA", (1600, 900), (0, 0, 0, 0)).save(path)
+        slide.shapes.add_picture(str(path), 0, 0, width=Inches(13.333))._element.nvPicPr.cNvPr.set("descr", "外框")
+        self.quiet()
+
+    def test_two_columns_and_line_spacing_reduction(self):
+        shape = self.card(self.slide(), "\n".join(f"第{n}項重點說明" for n in "一二三四五六七八九十"), w=11, h=2.6, size=20)
+        self.warned("溢出框外")
+        shape.text_frame._txBody.bodyPr.set("numCol", "2")
+        self.quiet()
+        self.setUp()
+        body = self.card(self.slide(), self.LONG, w=6, h=1.15).text_frame._txBody.bodyPr
+        body.append(body.makeelement(qn("a:normAutofit"), {"fontScale": "62.5%"}))
+        self.warned("溢出框外")
+        body.find(qn("a:normAutofit")).set("lnSpcReduction", "20000")
+        self.quiet()
+
+    def test_half_transparent_written_as_a_percentage(self):
+        # 獨立審查 #7：alpha="50%" 以前會當掉
+        self.card(self.slide(), "半透明", alpha="50%")
+        self.quiet()
+        self.assertTrue(any("對比沒判斷" in note for note in self.notes))
+
+    def test_two_tables_with_the_same_name(self):
+        slide = self.slide()
+        for x in (0.65, 6.9):
+            frame = slide.shapes.add_table(2, 3, Inches(x), Inches(2), Inches(5.8), Inches(1.4))
+            frame.name = "表格 1"
+            for row in frame.table.rows:
+                for cell in row.cells:
+                    self.write(cell.text_frame, "內容", color=None)
+        self.quiet()
+
+    def test_table_off_the_right_edge(self):
+        self.table(self.slide(), 3).left = Inches(6)
+        self.warned("超出頁面左右")
+
+    def test_card_fill_from_a_group_is_used(self):
+        slide = self.slide(background="FFFFFF")
+        card = self.card(slide, fill=DARK, x=1, y=2, w=6, h=2)
+        words = self.text(slide, "深色卡上的白字", x=1.3, y=2.3, w=5, color="FFFFFF")
+        group = slide.shapes.add_group_shape([card, words])
+        group.left, group.top = Inches(5), Inches(4)               # 群組搬家，裡面的座標不變
+        self.quiet()
+
+    def test_picture_only_and_text_only_pages(self):
+        self.picture(self.slide(), 0, 0, 13.333)
+        self.warned("只有一張圖")
+        self.setUp()
+        self.text(self.slide(), self.LONG, w=12, h=4)
+        self.warned("只有文字")
+
+    def test_one_big_question_is_not_a_wall_of_text(self):
+        self.text(self.slide(), "鐵船為什麼浮？", size=72, w=12, h=2)
+        self.quiet()
+
+    def table(self, slide, columns, rows=2, size=20, text="內容"):
+        frame = slide.shapes.add_table(rows, columns, Inches(0.65), Inches(1.8), Inches(12), Inches(0.6 * rows))
+        for row in frame.table.rows:
+            for cell in row.cells:
+                cell.fill.solid()
+                cell.fill.fore_color.rgb = RGBColor.from_string("FFFFFF")
+                self.write(cell.text_frame, text, size=size)
+        return frame
+
+    def test_table_columns_and_growth(self):
+        self.table(self.slide(), 4)
+        self.quiet()
+        self.table(self.slide(), 5)
+        self.warned("表格有 5 欄")
+        self.setUp()
+        self.table(self.slide(), 3, rows=6, text="這一格寫了很長的說明文字所以會自動換行長高" * 2)
+        self.warned("長到頁面外")
+
+    def test_merged_cells_do_not_crash(self):
+        frame = self.table(self.slide(), 3, rows=3)
+        frame.table.cell(0, 0).merge(frame.table.cell(0, 2))
+        self.quiet()
+
+    def titled(self, positions, size=46, layout="process_timeline"):
+        slides = []
+        for number, (x, y) in enumerate(positions, 1):
+            slide = self.slide()
+            self.card(slide, y=4)
+            self.text(slide, f"標題{'甲乙丙丁'[number - 1]}", x=x, y=y, size=size)
+            slides.append({"page": number, "layout": {"id": layout}, "visible_text": {"title": f"標題{'甲乙丙丁'[number - 1]}"}})
+        return {"slides": slides}
+
+    def test_title_position_and_size(self):
+        self.quiet(self.titled([(0.65, 0.45)] * 4))
+        self.setUp()
+        self.assertIn("第 3 頁", self.warned("標題位置", self.titled([(0.65, 0.45), (0.65, 0.45), (3, 1.2), (0.65, 0.45)])))
+        self.setUp()
+        self.assertIn("第 1 頁 36pt", self.warned("標題字級", self.titled([(0.65, 0.45)], size=36)))
+        self.setUp()
+        self.warned("封面 72–84", self.titled([(0.65, 0.45)], size=48, layout="cover_hero"))
+
+    def test_cover_and_divider_titles_may_sit_elsewhere(self):
+        spec = self.titled([(3, 3), (0.65, 0.45), (0.65, 0.45), (0.65, 0.45)], size=72)
+        spec["slides"][0]["layout"]["id"] = "cover_hero"
+        self.quiet(spec)
+
+    def test_layout_placeholders_inherit_position_and_size(self):
+        slide = self.slide(layout=1)
+        slide.shapes.title.text = "版面標題"
+        slide.placeholders[1].text = "第一點\n第二點"
+        self.card(slide, y=6.3, h=0.6, x=11, w=1)
+        self.quiet()
+
+
+    def test_placeholder_without_a_position_is_still_read(self):
+        slide = self.slide(layout=1)
+        slide.shapes.title.text = "沒有座標的標題"
+        for owner in (slide.slide_layout.slide_master, slide.slide_layout):
+            for shape in owner.placeholders:
+                frame = shape._element.spPr.find(qn("a:xfrm"))
+                if frame is not None:
+                    shape._element.spPr.remove(frame)
+        self.card(slide, y=5)
+        self.quiet({"slides": [{"page": 1, "visible_text": {"title": "沒有座標的標題"}}]})
+
+    def test_strict_percentage_line_spacing(self):
+        shape = self.card(self.slide(), "第一行\n第二行\n第三行", w=5, h=1.0)
+        for paragraph in shape.text_frame.paragraphs:
+            settings = paragraph._p.get_or_add_pPr()
+            spacing = settings.makeelement(qn("a:lnSpc"), {})
+            spacing.append(spacing.makeelement(qn("a:spcPct"), {"val": "120%"}))
+            settings.insert(0, spacing)
+        self.warned("溢出框外")
+
+
+class GlyphTests(SlideCase):
+    def test_missing_character_is_named_with_its_page(self):
+        slide = self.slide()
+        self.card(slide, "✗ 常見想法")
+        message = self.warned("沒有這些字")
+        self.assertIn("「✗」（第 1 頁）", message)
+
+    def test_emoji_and_rare_chinese_pass(self):
+        self.card(self.slide(), "💡 𠊎係客家人 ✅ ❌ ⭐ ⚡ ❓", w=8)
+        self.quiet()
+
+    def test_font_that_is_not_installed_is_not_judged(self):
+        self.card(self.slide(), "✗")
+        with unittest.mock.patch.object(slide_reader, "font_facts", return_value=(None, None, {})):
+            self.quiet()
+
+
+class LeakTests(SlideCase):
+    KEY = "gh" + "p_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"  # 拼接，避免被提交前掃描當成真的
+
+    def noted(self, text):
+        slide = self.slide()
+        self.card(slide, "重點")
+        slide.notes_slide.notes_text_frame.text = text
+        return self.review()
+
+    def test_key_in_notes_is_an_error_and_not_printed_in_full(self):
+        errors, _ = self.noted("金鑰 " + self.KEY)
+        self.assertTrue(any("講者備註有GitHub 權杖" in error for error in errors), errors)
+        self.assertFalse(any(self.KEY in error for error in errors))
+
+    def test_key_inside_an_unlisted_object_is_found(self):
+        # 方程式與替代內容不在 slide.shapes 裡，也要掃
+        slide = self.slide()
+        box = self.card(slide, "金鑰 " + self.KEY)._element
+        wrapper = box.makeelement("{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent", {})
+        box.getparent().replace(box, wrapper)
+        wrapper.append(box)
+        self.assertTrue(any("投影片有GitHub 權杖" in error for error in self.review()[0]))
+
+    def test_sample_key_before_a_real_one_does_not_hide_it(self):
+        # 獨立審查 #4
+        errors, _ = self.noted("格式像 gh" + "p_" + "x" * 36 + "\n正式的是 " + self.KEY)
+        self.assertTrue(any("GitHub 權杖" in error for error in errors), errors)
+
+    def test_urls_and_official_samples_are_not_keys(self):
+        # 獨立審查 #6
+        self.assertEqual(self.noted("https://news.example.com/2026/10/sk-" + "hynix-reports-record-quarterly-operating-profit"), ([], []))
+        self.assertEqual(self.noted("AKIA" + "IOSFODNN7EXAMPLE、sk-" + "your-openai-api-key-goes-here-1234"), ([], []))
+
+    def test_every_key_format_of_the_commit_scanner_is_covered(self):
+        # 格式清單以提交前掃描為準：那邊多了一種，這裡要跟著加
+        scanner = SKILL.parent / "project-init-sync" / "scripts"
+        if not (scanner / "commit_secret_scan.py").is_file():
+            self.skipTest("project-init-sync 未安裝")
+        sys.path.insert(0, str(scanner))
+        import commit_secret_scan
+        a, b = "a1B2c3D4e5F6g7H8i9J0" * 5, "0a1b2c3d4e5f6789" * 5
+        samples = {"private key block": "-----BEGIN PRIVATE " + "KEY-----\n" + a, "Anthropic key": "sk-" + "ant-" + a[:40], "OpenAI key": "sk-" + "proj-" + a[:40],
+                   "GitHub token": self.KEY, "GitLab token": "glpat" + "-" + a[:20], "Google API key": "AI" + "za" + a[:35], "Google API auth key": "AQ" + "." + a[:40],
+                   "Google OAuth secret or token": "GOCSPX" + "-" + a[:28], "AWS access key": "AK" + "IA" + "Q3EGRJ7ZT5WPLM2X", "Slack token": "xox" + "b-" + "123456789012-" + a[:20],
+                   "Slack or Discord webhook": "https://hooks.slack.com/services/" + "T01AB2CD3/B04EF5GH6/" + a[:24], "Telegram bot token": "123456789" + ":AA" + a[:33],
+                   "Hugging Face token": "hf" + "_" + a[:34], "npm token": "npm" + "_" + a[:36], "SendGrid key": "SG" + "." + a[:22] + "." + a[:43],
+                   "Shopify token": "shpat" + "_" + b[:32], "DigitalOcean token": "dop" + "_v1_" + b[:64], "xAI key": "xai" + "-" + a[:60], "Stripe test key": "sk" + "_test_" + a[:24],
+                   "PuTTY private key": "PuTTY-User-Key-" + "File-3:", "Groq key": "gsk" + "_" + a[:52], "Stripe live key": "sk" + "_live_" + a[:24], "Notion token": "ntn" + "_" + a[:46],
+                   "JSON Web Token": "eyJ" + a[:20] + ".eyJ" + a[:20] + "." + a[:30]}
+        skipped = {"service-account JSON", "token in URL", "hex token in URL", "JWT in code", "gh secret body"}      # 只是欄位名稱，或已被其他格式涵蓋
+        self.assertEqual(set(commit_secret_scan.KEY_FORMATS) - skipped - set(samples), set(), "提交前掃描多了新的金鑰格式，leak_checks.KEYS 要跟著加")
+        for label, sample in samples.items():
+            with self.subTest(label):
+                self.assertTrue(leak_checks.find_keys(sample, leak_checks.KEYS + leak_checks.MAYBE_KEYS), label)
+
+    def test_password_wordings(self):
+        for text in ("PWD: " + "Kx8812mQz4", "密碼「" + "Kx8812mQz4」", "密碼→" + "Kx8812mQz4", "password is " + "Kx8812mQz4", "token " + "Ab3dEf6hIj9kLm2n", "密碼是 " + "Rk8vQ2mZ99", "密碼：" + "Ab$12xyz9Q", "Authorization: Bearer " + "Ab3dEf6hIj9kLm2nOp5q", "帳號 admin 密碼 " + "Rk8vQ2mZ99"):
+            with self.subTest(text[:6]):
+                self.assertTrue(leak_checks.find_passwords(text))
+        self.assertEqual(leak_checks.find_passwords("會議密碼：" + "839201"), ["839201"])
+        for text in ("密碼：123456", "密碼長度：20261228", "max_token: 4096tokens", "Token：每1000個收費0.5美元a", "密碼：至少8碼且含大寫A到Z", "token limits are described below", 'key = "YOUR_API_KEY_123"'):
+            with self.subTest(text[:12]):
+                self.assertFalse(leak_checks.find_passwords(text))
+
+    def test_messages_never_print_the_value(self):
+        # 獨立審查 #8
+        slide = self.slide()
+        self.card(slide, "重點", y=5)
+        numbers = ("0912345678", "0923-456-781", "0934 567 812", "+886 945 678 123", "(02) 2788-1234", "4716-2389-0154-7763", "A123456789", "a@b.com.tw")
+        for index, text in enumerate((self.KEY, "密碼：" + "Rk8vQ2mZ", "密碼：" + "83920174", *numbers)):
+            self.text(slide, text, y=0.3 + index * 0.45, size=11, w=12)
+        spec = {"slides": [{"page": 1, "visible_text": {"t": "重點", "k": self.KEY[:-2] + "zz"}}]}
+        printed = "\n".join(sum(self.review(spec), []))
+        # 驗收 #1：分段寫的號碼也不能一段一段印出來
+        for value in (self.KEY, self.KEY[:20], "Rk8vQ2mZ", "83920174", *numbers, "0923", "456、781", "2788", "4716", "7763"):
+            self.assertNotIn(value, printed)
+        for label in ("手機號碼", "電話號碼", "信用卡號", "身分證字號", "密碼或權杖"):
+            self.assertIn(label, printed)
+        self.assertNotIn("規格沒有的數字", printed)
+
+    PHONES = ("0923.456.781", "０９２３４５６７８１", "0923–456–781", "(0923)456-781", "0923\u00a0456\u00a0781", "09-2345-6781", "0923－456－781", "0923  456  781",
+              "886-923-456-781", "00886-923-456-781", "(+886) 923-456-781", "＋886 923 456 781", "+886 2 2788 1234", "0227881234", "02-27881234", "037-123456",
+              "4716.2389.0154.7763", "4716－2389－0154－7763", "3782 822463 10005", "A 123456789", "20150312", "1,234,567")
+    PASSWORDS = ("密碼：" + "Sunshine88", "密碼 Kx8812mQz4", "PIN：8392", "密碼：ilovecatsverymuch", "密碼：" + "aB3$x9", "pw: Kx8812mQz4", "PWD: Kx8812mQz4", "密碼「Kx8812mQz4」",
+                 "密碼（Kx8812mQz4）", "帳號/密碼：" + "guest/Kx8812mQz4", "密碼：Ｋｘ８８１２ｍＱｚ４", "密碼→Kx8812mQz4", "密碼\nKx8812mQz4", "password is Kx8812mQz4")
+
+    def everything(self, build, visible, script="講稿一句。", notes="講稿一句。"):
+        """一頁簡報的所有訊息，字故意寫得又小又淡又放不下，讓各種檢查都引用到它。"""
+        self.setUp()
+        slide = self.slide()
+        self.card(slide, "重點", y=6, h=0.8)
+        build(slide)
+        slide.notes_slide.notes_text_frame.text = notes
+        spec = {"slides": [{"page": 1, "visible_text": {"t": "重點", **visible}, "speaker_only": script}]}
+        errors, warnings = self.review(spec)
+        return "\n".join(errors + warnings + self.notes)
+
+    def assert_hidden(self, value, printed):
+        half = value.translate(messages.HALF)
+        for part in {value, half, *[piece for piece in re.split(r"[\s.\-–()+,]+", half) if len(piece) >= 4]}:
+            self.assertNotIn(part, printed.translate(messages.HALF))
+
+    def test_no_way_of_writing_a_number_or_password_gets_printed(self):
+        # 複驗 #1：不逐種格式補，所有訊息都從同一個出口遮；規格差一個字、字太小太淡、溢出、備註不同、圖表標題都會引用到
+        for text in self.PHONES + self.PASSWORDS:
+            value = text if text in self.PHONES else re.split(r"密碼|PIN|pw|PWD|password is", text)[1].strip("：:「」（）→ \n/").replace("guest/", "")
+            for name, build, visible, notes in (
+                    ("頁面多字", lambda s: self.text(s, text, w=11), {}, "講稿一句。"),
+                    ("差一個字", lambda s: self.text(s, text, w=11), {"a": text + "喔"}, "講稿一句。"),
+                    ("又小又淡又溢出", lambda s: self.card(s, text, w=1.2, h=0.3, size=11, color="F5F5F5"), {}, "講稿一句。"),
+                    ("備註不同", lambda s: None, {"a": "漏放"}, "聯絡 " + text)):
+                with self.subTest(text=text, where=name):
+                    printed = self.everything(build, visible, notes=notes)
+                    self.assertTrue(printed or name == "頁面多字")
+                    self.assert_hidden(value, printed)
+
+    def test_password_written_next_to_its_label(self):
+        # 標籤和值不在同一個框：隔壁儲存格、下面的卡片、下一段；頁面和規格差一碼，兩邊都不能印
+        def table(slide, header):
+            rows = [["帳號", "密碼"], ["guest", "Kx8812mQz5"]] if header else [["帳號", "guest"], ["密碼", "Kx8812mQz5"]]
+            frame = slide.shapes.add_table(2, 2, Inches(1), Inches(2), Inches(8), Inches(1.4))
+            for r, row in enumerate(rows):
+                for c, word in enumerate(row):
+                    self.write(frame.table.cell(r, c).text_frame, word, color=None)
+        for name, build, visible in (
+                ("右邊儲存格", lambda s: table(s, False), {"t": [["帳號", "guest"], ["密碼", "Kx8812mQz4"]]}),
+                ("下面儲存格", lambda s: table(s, True), {"t": [["帳號", "密碼"], ["guest", "Kx8812mQz4"]]}),
+                ("下面的卡片", lambda s: (self.text(s, "教室 Wi-Fi 密碼", y=1.5), self.card(s, "Kx8812mQz5", y=2.6)), {"a": "教室 Wi-Fi 密碼", "b": "Kx8812mQz4"}),
+                ("下一段", lambda s: self.text(s, "教室 Wi-Fi 密碼：\nKx8812mQz5", h=1.5), {"a": "教室 Wi-Fi 密碼：\nKx8812mQz4"})):
+            with self.subTest(name):
+                printed = self.everything(build, visible)
+                self.assertIn("處不同", printed)
+                self.assertNotIn("Kx88", printed)
+
+    def test_ordinary_words_after_the_label_stay_readable(self):
+        redactor = messages.Redactor(spec=["密碼至少 12 個字元，不要用生日", "password must contain letters and digits", "起始密碼子是 AUG", "全班 40 人"])
+        for text in ("要用生日", "must contain letters", "AUG", "全班 40 人", "1.28 億", "18%"):
+            self.assertEqual(redactor.clean(messages.quote(text, 60)), f"「{text}」")
+
+    def test_every_message_leaves_through_one_door(self):
+        # 掃描所有腳本：印字只能在 messages.py 的 report、fail；引用的字一定要過 quote，不能自己截短
+        import ast
+        allowed = {("messages.py", "report"), ("messages.py", "fail"), ("register_notes.py", "main")}      # 後者只印檔案路徑
+        for path in sorted((SKILL / "scripts").glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for function in [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.Module))]:
+                body = [node for node in ast.walk(function) if isinstance(node, ast.Call)] if isinstance(function, ast.FunctionDef) else \
+                       [node for statement in function.body if not isinstance(statement, (ast.FunctionDef, ast.ClassDef)) for node in ast.walk(statement) if isinstance(node, ast.Call)]
+                for call in body:
+                    name = ast.unparse(call.func)
+                    if name == "print" or name.endswith(("stdout.write", "stderr.write", "warnings.warn")):
+                        self.assertIn((path.name, getattr(function, "name", "")), allowed, f"{path.name}:{call.lineno}")
+            for node in ast.walk(tree):         # 「{…[:20]}」這種自己截短的引用會切到一半，遮不到
+                if isinstance(node, ast.FormattedValue) and path.name != "deck_checks.py":
+                    cut = isinstance(node.value, ast.Subscript) and isinstance(node.value.slice, ast.Slice) and "value[:4]" not in ast.unparse(node.value)
+                    self.assertFalse(cut, f"{path.name}:{node.lineno} {ast.unparse(node)}")
+        self.assertIs(slide_checks.deck_checks.quote, messages.quote)
+
+    def test_picture_without_alternative_text_and_hidden_slide(self):
+        # 複驗 #3
+        slide = self.slide()
+        self.card(slide, "重點", y=5)
+        shape = self.picture(slide, 1, 1, 4)
+        self.quiet()
+        for words in ("", "photo.jpg", "螢幕快照.png"):
+            shape._element.nvPicPr.cNvPr.set("descr", words)
+            self.assertIn("第 1 頁", self.warned("沒有替代文字"))
+        shape._element.nvPicPr.cNvPr.set("descr", "鐵船浮在水面")
+        slide._element.set("show", "0")
+        self.assertIn("第 1 頁", self.warned("隱藏投影片"))
+
+    def test_places_outside_the_slides(self):
+        # 獨立審查 #13：註解、檔案資訊、版面配置、備註裡的連結
+        import io
+        import zipfile
+        slide = self.slide()
+        self.card(slide, "重點")
+        run = slide.notes_slide.notes_text_frame.paragraphs[0].add_run()
+        run.text, run.hyperlink.address = "連結", "https://a.com/?t=" + self.KEY
+        self.deck.core_properties.comments = self.KEY
+        slide.slide_layout._element.cSld.spTree.append(self.text(slide, self.KEY)._element)
+        stream = io.BytesIO()
+        self.deck.save(stream)
+        with zipfile.ZipFile(stream, "a") as archive:
+            archive.writestr("ppt/comments/comment1.xml", f"<p:cm><p:text>{self.KEY}</p:text></p:cm>")
+        errors = slide_checks.review(self.deck, check_pptx.TextContext, None, zipfile.ZipFile(stream))[0]
+        for where in ("註解", "檔案資訊", "版面配置", "講者備註"):
+            self.assertTrue(any(where in error for error in errors), (where, errors))
+
+    def test_code_packages_and_news_paths_pass(self):
+        # 獨立審查 #14
+        self.assertEqual(self.noted("npm install react@18.2.0；git clone git@github.com:org/repo.git；https://www.example.gov.tw/home/news/list；/Users/你的帳號/Desktop/；訂單 0912345678"), ([], []))
+
+    def test_filler_keys_and_sample_code_pass(self):
+        self.assertEqual(self.noted("gh" + "p_" + "x" * 36 + '\napi_key = "YOUR_API_KEY_123"\ntoken = os.environ["TOKEN_2"]'), ([], []))
+
+    def test_personal_data_and_local_paths_warn(self):
+        errors, warnings = self.noted("A123456789、0912-345-678、a@b.com、/Use" + "rs/teacher/private/x.md、密碼：" + "Rk8v" + "Q2mZ")
+        self.assertEqual(errors, [])
+        joined = "\n".join(warnings)
+        for word in ("身分證字號", "手機號碼", "電子郵件", "本機資料夾路徑", "密碼或權杖"):
+            self.assertIn(word, joined)
+
+    def test_invalid_id_and_ordinary_numbers_pass(self):
+        self.assertEqual(self.noted("料號 A123456780，數量 0912，參考 docs/readme.md 第 3 段"), ([], []))
+
+    def test_planned_contact_on_the_slide_passes(self):
+        self.card(self.slide(), "聯絡 talk@example.org", w=6)
+        self.deck.slides[0].shapes[0].text_frame.paragraphs[0].runs[0].hyperlink.address = "mailto:talk@example.org"
+        spec = {"slides": [{"page": 1, "visible_text": {"contact": "聯絡 talk@example.org"}}]}
+        self.quiet(spec)
+        self.warned("電子郵件")
+
+    def test_package_default_author_warns(self):
+        self.card(self.slide(), "重點")
+        self.deck.core_properties.last_modified_by = "Steve Canny"
+        self.warned("Steve Canny")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SLIDE_CHECKS_PY_C447094467
 
 # soil-general-deck/tests/test_validate_core.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_validate_core.py")"
@@ -2900,6 +6155,111 @@ class RhythmTests(unittest.TestCase):
         self.assertTrue(any("角色都是 comparison" in warning for warning in warnings), warnings)
 
 
+class TeachingRhythmTests(unittest.TestCase):
+    def deck(self, phases, pauses=(), takeaway=None):
+        """每頁換不同版型與角色，只留教學節奏的問題；pauses 是有提問的頁碼。"""
+        layouts, roles = deck_checks.LAYOUT_IDS, ("concept", "comparison", "process", "case", "data", "relationship", "summary", "risk")
+        slides = [{"page": n, "soil_phase": phase, "role": roles[n % len(roles)], "layout": {"id": layouts[n % len(layouts)]},
+                   "learning_task": "看懂關係", "core_point": "重點", "semantic_structure": "contrast", "speaker_only": "",
+                   "visual": "圖", "visible_text": {"title": "差在哪裡？" if n in pauses else "重點"}} for n, phase in enumerate(phases, 1)]
+        return {"deck": {"takeaway": takeaway} if takeaway else {}, "slides": slides}
+
+    def warnings(self, *args, **options):
+        errors, warnings = validate_core.validate(self.deck(*args, **options))
+        self.assertEqual(errors, [])
+        return warnings
+
+    HEALTHY = ["hook"] * 2 + ["attention"] * 6 + ["action"] * 2
+
+    def test_usual_ten_page_split_passes(self):
+        self.assertEqual(self.warnings(self.HEALTHY, pauses=(1, 5, 9)), [])
+
+    def test_short_decks_with_one_third_hook_pass(self):
+        self.assertEqual(self.warnings(["hook", "hook", "attention", "attention", "attention", "action"], pauses=(3,)), [])
+
+    def test_thin_middle_warns(self):
+        warnings = self.warnings(["hook"] * 4 + ["attention"] * 3 + ["action"] * 3, pauses=(1, 5, 9))
+        self.assertTrue(any("引起動機 4／維持注意 3／喚起行動 3" in warning for warning in warnings), warnings)
+
+    def test_long_run_without_a_question_warns(self):
+        warnings = self.warnings(self.HEALTHY, pauses=(1, 9))
+        self.assertTrue(any("第 2–8 頁連續 7 頁" in warning for warning in warnings), warnings)
+        self.assertEqual(self.warnings(self.HEALTHY, pauses=(1, 4, 10)), [])      # 中間剛好隔 5 頁
+
+    def test_practice_structure_counts_as_a_pause(self):
+        spec = self.deck(self.HEALTHY, pauses=(1, 9))
+        spec["slides"][4]["semantic_structure"] = "practice"
+        self.assertEqual(validate_core.validate(spec), ([], []))
+
+    def test_takeaway_must_reach_the_closing_pages(self):
+        spec = self.deck(self.HEALTHY, pauses=(1, 5, 9), takeaway="會不會浮，看密度，不看輕重")
+        self.assertTrue(any("帶走句" in warning for warning in validate_core.validate(spec)[1]))
+        spec["slides"][3]["visible_text"]["end"] = "會不會浮，看密度，不看輕重"          # 只出現在中間頁不算
+        self.assertTrue(any("帶走句" in warning for warning in validate_core.validate(spec)[1]))
+        spec["slides"][9]["visible_text"]["end"] = ["會不會浮，看的是密度，不是輕重"]     # 收尾頁小改寫可以
+        self.assertEqual(validate_core.validate(spec), ([], []))
+
+
+class DeliveryCheckTests(unittest.TestCase):
+    def spec(self):
+        return {"deck": {"audience": "國二", "purpose": "教學", "duration_min": 45, "takeaway": "看密度"},
+                "concept": {"sub_concepts": [{"text": "密度的定義", "pages": [2]}],
+                            "misconceptions": [{"wrong": "重的一定沉", "right": "看密度", "pages": [1, 2]}], "facts": []},
+                "slides": [{"key": number == 2} for number in range(1, 6)]}
+
+    def check(self, spec):
+        return validate_core.delivery_checks(spec, spec["slides"])
+
+    def test_complete_spec_passes(self):
+        self.assertEqual(self.check(self.spec()), ([], []))
+
+    def test_page_that_does_not_exist_is_an_error(self):
+        spec = self.spec()
+        spec["concept"]["misconceptions"][0]["pages"] = [9]
+        self.assertTrue(any("不存在的頁碼" in error for error in self.check(spec)[0]))
+
+    def test_unhandled_misconception_and_missing_blocks_warn(self):
+        spec = self.spec()
+        spec["concept"]["misconceptions"][0]["pages"] = []
+        self.assertTrue(any("重的一定沉" in warning and "還沒有任何一頁" in warning for warning in self.check(spec)[1]))
+        del spec["concept"], spec["deck"]["purpose"]
+        spec["slides"][1]["key"] = False
+        errors, warnings = self.check(spec)
+        self.assertEqual(errors, [])
+        for words in ("沒有 concept", "用途 purpose", "key: true"):
+            self.assertTrue(any(words in warning for warning in warnings), (words, warnings))
+
+    def test_too_many_pages_for_the_time(self):
+        spec = self.spec()
+        spec["deck"]["duration_min"] = "2 分鐘"
+        self.assertTrue(any("每分鐘超過 2 頁" in warning for warning in self.check(spec)[1]))
+        for written in ("1 小時", "1.5 小時", "1 小時 30 分", "2 節課，共 90 分鐘", 45, "45"):         # 不能把「1 小時」當成 1 分鐘
+            spec["deck"]["duration_min"] = written
+            self.assertEqual(self.check(spec), ([], []), written)
+        spec["deck"]["duration_min"] = "一節課"
+        self.assertTrue(any("duration_min" in warning for warning in self.check(spec)[1]))
+
+    def test_single_page_number_without_a_list_is_accepted(self):
+        spec = self.spec()
+        spec["concept"]["sub_concepts"][0]["pages"] = 2
+        self.assertEqual(self.check(spec), ([], []))
+        spec["concept"]["sub_concepts"][0]["pages"] = 9
+        self.assertTrue(any("不存在的頁碼" in error for error in self.check(spec)[0]))
+
+    def test_malformed_concept_never_crashes(self):
+        for concept in ("文字", ["a"], {"sub_concepts": "文字", "misconceptions": [None, {"wrong": 3, "pages": "2"}]}, {}):
+            spec = self.spec()
+            spec["concept"] = concept
+            errors, warnings = self.check(spec)
+            self.assertEqual(errors, [])
+            self.assertTrue(warnings)
+
+    def test_legacy_page_list_still_reaches_final(self):
+        # 舊版逐頁 list 沒有 deck、concept：只提醒，不擋
+        slides = filled_template()["slides"]
+        self.assertEqual(validate_core.delivery_checks(slides, slides)[0], [])
+
+
 class TitleTests(unittest.TestCase):
     def test_long_chinese_title_warns(self):
         spec = template()
@@ -2913,6 +6273,34 @@ class TitleTests(unittest.TestCase):
         spec["slides"][0]["visible_text"] = {"title": "分數要先通分才能相加"}  # 剛好 10 個中文字
         spec["slides"][1]["visible_text"] = {"title": "Why the present perfect needs a result now"}
         self.assertEqual(validate_core.validate(spec), ([], []))
+
+
+class PrintedTextTests(unittest.TestCase):
+    """複驗 #1：規格驗證器也走同一個出口。"""
+
+    def run_on(self, text: str, *options):
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "deck.soil.yaml"
+            spec.write_text(text, encoding="utf-8")
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_core.py"), "--spec", str(spec), *options], capture_output=True, text=True)
+        return result.stdout + result.stderr
+
+    def test_password_in_the_plan_is_not_printed(self):
+        spec = filled_template()
+        spec["deck"]["takeaway"] = "教室 Wi-Fi 密碼是 " + "Kx8812mQz4"
+        spec["concept"]["sub_concepts"] = [{"text": "打 " + "(0923)456-781", "pages": []}]
+        spec["slides"][0]["visible_text"]["title"] = "為什麼這一頁的標題寫得這麼長，密碼：" + "Kx8812mQz4"
+        spec["slides"][1]["speaker_only"] = "【填入】密碼" + "Kx8812mQz4"
+        printed = self.run_on(yaml.safe_dump(spec, allow_unicode=True), "--final")
+        for word in ("帶走句", "標題", "範本文字"):
+            self.assertIn(word, printed)
+        for value in ("Kx88", "456-781"):
+            self.assertNotIn(value, printed)
+
+    def test_yaml_error_shows_the_line_number_not_the_line(self):
+        printed = self.run_on("deck: {title: a}\npassword: " + "Kx8812mQz4" + " : [oops\n")
+        self.assertIn("第 2 行", printed)
+        self.assertNotIn("Kx88", printed)
 
 
 class ContentCheckTests(unittest.TestCase):
@@ -2961,6 +6349,26 @@ class ContentCheckTests(unittest.TestCase):
         self.assertTrue(any("source_ref" in error for error in errors), errors)
         spec["sources"] = {"S9": {"location": "報告第 3 頁"}}
         self.assertEqual(deck_checks.check_content(spec)[0], [])
+
+    def test_lists_where_a_word_belongs_are_reported_not_crashing(self):
+        # 獨立審查 #7：kind、status、role、semantic_structure 寫成清單
+        spec = self.spec_with_math()
+        spec["content_checks"] = [{"page": 2, "kind": ["calculation"], "item": "a", "method": "b", "status": ["verified"]}]
+        errors, _ = deck_checks.check_content(spec)
+        for word in ("kind", "status"):
+            self.assertTrue(any(word in error for error in errors), (word, errors))
+        for field in ("role", "semantic_structure"):
+            spec = filled_template()
+            spec["slides"][0][field] = ["question"]
+            self.assertTrue(any(field in error for error in validate_core.validate(spec)[0]), field)
+
+    def test_unquoted_date_counts_as_text_to_verify(self):
+        # 獨立審查 #9：沒加引號的日期和加了引號一樣要核對
+        import datetime
+        for date in ("2026-12-28", datetime.date(2026, 12, 28)):
+            spec = filled_template()
+            spec["slides"][0]["visible_text"] = {"title": "活動", "date": date}
+            self.assertTrue(any("第 1 頁" in error for error in deck_checks.check_content(spec)[0]), date)
 
     def test_geometry_page_needs_record(self):
         spec = filled_template()

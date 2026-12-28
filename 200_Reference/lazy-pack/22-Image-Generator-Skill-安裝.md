@@ -435,7 +435,8 @@ python3 "$K" image --prompt "Studio photo of ..., plain light grey background. N
 
 - 先確認 `validate_infographic_approvals.py` 已 `PASS`（交接包會附確認紀錄）。
 - 底圖像素要等於畫布：Claude 用 `codex_image.py --size <畫布寬>x<畫布高> --record --approval infographic:briefs/infographic-approval-log.md`；原生工具不能指定像素時存檔後量尺寸，不符就重生。
-- 提示詞要逐字帶上 `visual-prompt-kit/references/placements/infographic.md` 的「plate 禁項段」，並寫 AI 圖紀錄；
+- 提示詞用 `visual-prompt-kit/scripts/validate_infographic.py <規格> --write-prompt <提示詞檔>` 產生；自己改寫時仍要逐字帶上
+  `visual-prompt-kit/references/placements/infographic.md` 的「plate 禁項段」，並寫 AI 圖紀錄；
   疊字前 `validate_infographic.py --plate` 會核對紀錄裡的提示詞有沒有帶到禁項段。
 - 長圖分區生成時，每一區各自一張、各自一份紀錄，尺寸用該區的像素。
 
@@ -1691,8 +1692,12 @@ def approval_gate(kind: str, log: Path, inputs: dict[str, Path] | None = None, l
         print(f"STOP：找不到確認紀錄 {log}，沒有呼叫任何引擎。")
         return False
     log = log.resolve()
-    ok = run_validator(VALIDATOR_DIR / APPROVAL_VALIDATORS[kind], [str(log), "--during-generation"])
     task = task_folder(log)
+    args = [str(log), "--during-generation"]
+    if kind == "infographic":   # its log records a fingerprint of the confirmed content; compare it with this spec
+        spec = (inputs or {}).get("spec") or task / APPROVAL_INPUTS["spec"][0]
+        args += ["--spec", str(spec.resolve())] if spec.is_file() else []
+    ok = run_validator(VALIDATOR_DIR / APPROVAL_VALIDATORS[kind], args)
     for key in TYPE_INPUTS[kind]:
         default, where, script = APPROVAL_INPUTS[key]
         path = (inputs or {}).get(key) or task / default
@@ -4324,6 +4329,32 @@ class ApprovalGateTests(unittest.TestCase):
                 (self.task / "visual-dna.yaml").write_text("style: [broken", encoding="utf-8")
                 self.assertEqual(self.run_main(["--approval", f"{kind}:{ok}"])[0], CODEX.BLOCKED)
                 self.assertEqual(self.calls, ["codex", "codex"])
+
+    @unittest.skipUnless(VPK.is_dir(), "visual-prompt-kit is not installed next to image-generator")
+    def test_infographic_changed_after_confirmation_blocks_wherever_the_spec_is(self):
+        try:
+            import yaml  # noqa: F401
+        except ImportError:
+            self.skipTest("PyYAML not installed")
+        self.write_real_inputs("infographic")
+        spec = self.task / "infographic.yaml"
+        checked = subprocess.run([sys.executable, str(CODEX.VALIDATOR_DIR / "validate_infographic.py"), str(spec)],
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+        code = re.search(r'"content_fingerprint": "(\w+)"', checked).group(1)
+        log = self.write_log("infographic")
+        log.write_text(log.read_text(encoding="utf-8").replace("- 內容指紋：", f"- 內容指紋：{code}"), encoding="utf-8")
+        self.assertIn(code, log.read_text(encoding="utf-8"))
+        elsewhere = self.dir / "spec v2.yaml"
+        (self.dir / "visual-dna.yaml").write_text((self.task / "visual-dna.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+        elsewhere.write_text(spec.read_text(encoding="utf-8"), encoding="utf-8")
+        spec.unlink()
+        approval = ["--approval", f"infographic:{log}", "--approval-input", f"spec={elsewhere}"]
+        code, text, _ = self.run_main(approval)
+        self.assertEqual(code, 0, text)
+        elsewhere.write_text(elsewhere.read_text(encoding="utf-8").replace("value: 3", "value: 8"), encoding="utf-8")
+        self.assertEqual(self.run_main(approval)[0], CODEX.BLOCKED)
+        self.assertEqual(self.calls, ["codex"])
+
 
 if __name__ == "__main__":
     unittest.main()

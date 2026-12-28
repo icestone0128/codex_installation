@@ -1964,6 +1964,7 @@ from __future__ import annotations
 import base64
 import binascii
 from collections import Counter
+import datetime
 import functools
 import hashlib
 import html
@@ -2033,8 +2034,8 @@ def _flatten_text(value: object) -> str:
         return " ".join(_flatten_text(item) for item in value.values())
     if isinstance(value, list):
         return " ".join(_flatten_text(item) for item in value)
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return str(value)
+    if isinstance(value, (int, float, datetime.date, datetime.time)) and not isinstance(value, bool):
+        return str(value)  # YAML 沒加引號的 2026-12-28 會讀成日期物件，一樣是上版文字
     return ""
 
 
@@ -2059,6 +2060,11 @@ def rhythm_warnings(slides: list) -> list[str]:
     return warnings
 
 
+def quote(text: object, limit: int = 30) -> str:
+    """引用規格裡的字。soil-general-deck 的 messages.py 會換成自己的版本，先遮掉密碼與個資再截短。"""
+    return f"「{str(text).strip()[:limit]}」"
+
+
 def title_warnings(slides: list) -> list[str]:
     """頁標題盡量 10 個中文字內；只數中文字，英文標題不受影響。"""
     warnings = []
@@ -2068,7 +2074,7 @@ def title_warnings(slides: list) -> list[str]:
         if isinstance(title, str):
             count = len(CJK_CHARACTER.findall(title))
             if count > TITLE_CJK_LIMIT:
-                warnings.append(f"第 {position} 頁標題「{title.strip()}」有 {count} 個中文字，超過 {TITLE_CJK_LIMIT} 個：先刪修飾語，還是太長就拆頁。")
+                warnings.append(f"第 {position} 頁標題{quote(title, 60)}有 {count} 個中文字，超過 {TITLE_CJK_LIMIT} 個：先刪修飾語，還是太長就拆頁。")
     return warnings
 
 
@@ -2124,7 +2130,7 @@ def placeholder_errors(spec: object) -> list[str]:
             where = f"第 {path[1] + 1} 頁的 " + ".".join(str(part) for part in path[2:])
         else:
             where = ".".join(str(part) for part in path) or "規格"
-        errors.append(f"{where} 還是範本文字「{text.strip()[:30]}」：換成這份簡報的內容再交付。")
+        errors.append(f"{where} 還是範本文字{quote(text)}：換成這份簡報的內容再交付。")
     return errors
 
 
@@ -2171,13 +2177,13 @@ def check_content(spec: object) -> tuple[list[str], list[str]]:
             errors.append(f"{label}的 page 必須是 1 到 {page_count} 的整數。")
         else:
             covered.add(page)
-        kind = entry.get("kind")
+        kind = entry.get("kind") if isinstance(entry.get("kind"), str) else None  # 寫成清單時照「不在清單內」報錯
         if kind not in CHECK_KINDS:
             errors.append(f"{label}的 kind 必須是 {'、'.join(sorted(CHECK_KINDS))} 之一。")
         for field in ("item", "method"):
             if not isinstance(entry.get(field), str) or not entry[field].strip():
                 errors.append(f"{label}缺少非空 {field}（核對了什麼、怎麼核對）。")
-        status = entry.get("status")
+        status = entry.get("status") if isinstance(entry.get("status"), str) else None
         if status not in CHECK_STATUSES:
             errors.append(f"{label}的 status 必須是 verified、corrected 或 unverifiable。")
         if kind in {"source", "citation"}:
@@ -2271,7 +2277,7 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
         pages = entry.get("pages")
         if not isinstance(pages, list) or not pages or any(type(page) is not int for page in pages):
             errors.append(f"{label}的 pages 必須是非空的頁碼 list。")
-        source = entry.get("source")
+        source = entry.get("source") if isinstance(entry.get("source"), str) else None
         if source not in SOURCES:
             errors.append(f"{label}的 source 必須是 {'、'.join(sorted(SOURCES))} 之一。")
         if entry.get("status") == "pending":
@@ -2317,7 +2323,11 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
 def load_yaml(path: Path) -> object:
     import yaml  # 驗證腳本本來就需要 PyYAML；延後 import 讓錯誤訊息一致
 
-    return yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+    text = path.read_text(encoding="utf-8-sig")
+    try:
+        return yaml.safe_load(text)
+    except ValueError as error:  # 不存在的日期（2026-02-30）PyYAML 丟的是 ValueError，統一成格式錯誤
+        raise yaml.YAMLError(f"日期或數值寫錯：{error}；要照字面上版就加引號。") from error
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_DECK_CHECKS_PY_411D85D687
 
 # soil-html-deck/scripts/embed_assets.py
@@ -2642,7 +2652,7 @@ def main() -> int:
     parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）與範本沒換掉的「【填入】…」文字")
     args = parser.parse_args()
     try:
-        data = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
+        data = deck_checks.load_yaml(args.spec)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         print(f"規格讀取失敗：{error}", file=sys.stderr)
         return 2
@@ -3379,7 +3389,7 @@ def main() -> int:
     warnings: list[str] = []
     notes: list[str] = []
     try:
-        spec = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
+        spec = deck_checks.load_yaml(args.spec)
         errors = validate(spec)
         if not errors:
             html = args.html.read_text(encoding="utf-8-sig")
@@ -3454,6 +3464,21 @@ def filled(value):
 
 def has(errors, *needles):
     return any(all(needle in error for needle in needles) for error in errors)
+
+
+class ImpossibleDateTests(unittest.TestCase):
+    def test_both_scripts_report_it_instead_of_crashing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "spec.yaml"
+            spec.write_text("deck:\n  date: 2026-02-30\n", encoding="utf-8")
+            page = Path(folder) / "deck.html"
+            page.write_text("<html></html>", encoding="utf-8")
+            for command in (["validate_interactive_spec.py", "--spec", spec], ["verify_html.py", "--html", page, "--spec", spec]):
+                done = subprocess.run([sys.executable, str(SKILL / "scripts" / command[0]), *map(str, command[1:])],
+                                      stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn("加引號", done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
 
 
 class TemplateTests(unittest.TestCase):
@@ -3649,9 +3674,11 @@ class SharedVocabularyTests(unittest.TestCase):
         image_validator = SKILLS / "soil-image-deck" / "scripts" / "validate_spec.py"
         if not image_validator.exists():
             self.skipTest("soil-image-deck 未安裝")
-        tree = ast.parse(image_validator.read_text(encoding="utf-8"))
+        shared = image_validator.with_name("image_deck_checks.py")      # 兩個圖像簡報技能共用的清單；舊版寫在 validate_spec.py
+        source, name = (shared, "LAYOUTS") if shared.exists() else (image_validator, "ALLOWED_LAYOUTS")
+        tree = ast.parse(source.read_text(encoding="utf-8"))
         allowed = next(ast.literal_eval(node.value) for node in tree.body
-                       if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "ALLOWED_LAYOUTS" for t in node.targets))
+                       if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets))
         self.assertEqual(set(deck_checks.LAYOUT_IDS), set(allowed))
 
     def test_copy_matches_general_deck(self):

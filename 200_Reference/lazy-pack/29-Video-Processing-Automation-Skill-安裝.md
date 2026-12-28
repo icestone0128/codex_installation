@@ -184,8 +184,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.6"
-  last-updated: "2026-12-27"
+  version: "0.4.7"
+  last-updated: "2026-12-28"
 ---
 
 # Video Tool Evaluation
@@ -204,7 +204,8 @@ Run the full workflow when any of these is true:
 - the workflow will make multiple tool/provider decisions;
 - `video-creation-automation`, `video-processing-automation`,
   `video-spec-builder`, `hyperframes` (including its website workflow),
-  `remotion-to-hyperframes`, or `code-animation-video` reaches its planning gate.
+  `remotion-to-hyperframes`, `code-animation-video`, `local-ai-short-film`,
+  `google-flow-video`, or `muse-video` reaches its planning gate.
 
 For an exact one-command operation such as “lint this HyperFrames project”,
 “burn this SRT with FFmpeg”, or “render this approved composition”, do not
@@ -388,6 +389,12 @@ upload, or material output boundary not already approved by the user/project.
 - `code-animation-video`: validate in its step 0, before composition HTML is
   written; update the affected rows when a route changes during the
   autonomous run (for example an STT fallback or a declared silent cut).
+- `google-flow-video` and `muse-video`: validate in step 1, before the shot
+  list is approved. The site's own optional row (`paid-google-flow`,
+  `paid-muse-video`) is checked again by `flow_stage.py gate` before the first
+  request that spends credits or weekly usage; a film that mixes both sites
+  needs both rows and both gate runs. The measured checks of the clips and the
+  finished film (`film_check.py`) belong to `verify-ffprobe`.
 - `hyperframes-cli` and the local media steps in `hyperframes/references/media-local.md`
   (formerly `hyperframes-media`): consume the approved evaluation for direct
   operations; invoke this skill if they must choose a route/provider.
@@ -642,7 +649,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `verify-hyperframes` | HyperFrames `lint` while writing and `check --json` as the gate (lint, runtime, layout, motion, contrast and craft warnings such as `line_unread`, `dead_stretch`, `film_silent`, `blank_span`), `snapshot --review` sheets with `REVIEW.md`, `keyframes --json` for motion, first/last-frame and playback review; `validate`, `inspect` and `layout` are deprecated aliases of `check`. `snapshot` keeps frames local unless `--describe` is passed (older releases also uploaded whenever `GEMINI_API_KEY` was set), so never pass `--describe` for private or unpublished material without approval; `code-animation-video`'s `preview_frames.py` also drops the keys, or pull single frames from the render with `ffmpeg -ss <s> -i <mp4> -frames:v 1`. An output folder with no `descriptions.md` confirms nothing was sent. |
-| `verify-ffprobe` | Final resolution, duration, aspect ratio, frame rate, codec, video stream, and audio stream verification. |
+| `verify-ffprobe` | Final resolution, duration, aspect ratio, frame rate, codec, video stream, and audio stream verification. A finished film is also measured with `code-animation-video`'s `check_render.py` (lost frames, stray black or white frames, a soundtrack nobody can hear, picture and sound ending apart); Flow and Muse films run it through `google-flow-video`'s `film_check.py`. |
 | `verify-remotion-ssim` | Remotion-to-HyperFrames pixel-format alignment, SSIM diff, tier threshold, and frame-strip diagnosis. |
 | `handoff-video-processing` | Subtitle cleanup, titles, cover, metadata/SEO, highlight clips, and upload-package handoff. |
 

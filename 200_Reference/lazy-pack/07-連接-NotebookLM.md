@@ -2217,7 +2217,7 @@ Use this skill to analyze, plan and revise presentations, and to control Noteboo
 
 交棒時一併定下會改變成品的設定：
 
-- `soil-image-deck`、`yaml-image-deck`：`deck.output_mode` 一定要寫（前者沒寫會被擋），選 `baked`（短字畫進圖裡）或 `plate`（無字底圖加可編輯文字）。字多、要逐字正確或之後會改的選 `plate`。
+- `soil-image-deck`、`yaml-image-deck`：`deck.output_mode` 一定要寫（沒寫會被擋），選 `baked`（短字畫進圖裡）或 `plate`（無字底圖加可編輯文字）。字多、要逐字正確或之後會改的選 `plate`。
 - `soil-html-deck`：`deck.portability` 只收 `single_file`（預設，全部內嵌、離線可開）或 `online`（允許 CDN 與相對路徑）。
 - 本技能的 NotebookLM YAML（`global_design`、`slides` 用 p1、p2）不是它們的規格檔，直接丟給四個驗證器都會被擋。大綱與風格照內容搬進對方的範本，範本裡的「【填入】」要全部換掉。
 

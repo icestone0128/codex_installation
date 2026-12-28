@@ -48,6 +48,8 @@ python3 -m pip install -r "{{SYNC_ROOT}}/skills/yaml-image-deck/requirements.txt
 
 依賴包含 `PyYAML` 與 `Pillow`，供 `validate_spec.py` 與 `verify_images.py` 使用。
 
+從規格檢查、逐張核對到打包，都用一行 `scripts/make_deck.py --spec <規格>` 依序跑，哪一關沒過就停在那裡。它會呼叫 Item 20 `soil-image-deck`（打包與轉圖複查）和 Item 22 `image-generator`（AI 圖紀錄），三個要一起裝；缺哪一個會在第一關就說。
+
 5. 安裝後對 Codex、Claude、AntiGravity 分別重載 skill 清單。
 
 ## 驗證
@@ -162,16 +164,30 @@ cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_YAML_IM
 
 - `SKILL.md` 與 `references/schema.md` 以繁體中文重寫：生圖改走 `image-generator`、黃金樣張要當參考圖送進引擎、
   中途換引擎先問、收費課程不用只能非商業使用的引擎、每張 AI 圖寫紀錄；三個 Agent 都用 `soil-image-deck` 的本機
-  `pack_pptx.py` 打包、`render_check.py` 轉圖複查（需要一起安裝 `soil-image-deck`）。
-- `scripts/validate_spec.py`、`scripts/verify_images.py` 已有本機改動，檔頭逐項列出；上游更新時逐段合併，不直接覆蓋。
-- `tests/` 是本機新增；`assets/spec-template.yaml` 的字型候選加上 macOS 內建的圓體-繁。
-- 其餘 `references/`、`agents/openai.yaml` 維持上游內容。
+  `pack_pptx.py` 打包、`render_check.py` 轉圖複查（需要一起安裝 `soil-image-deck` 與 `image-generator`）。
+- `scripts/validate_spec.py` 已有本機改動，檔頭逐項列出；`scripts/verify_images.py` 只剩入口，檢查在 `scripts/image_deck_checks.py`。
+  上游更新時逐段合併，不直接覆蓋。
+- `scripts/make_deck.py`、`scripts/image_deck_checks.py`、`scripts/spec_yaml.py`、`references/gates-and-redo.md`、`tests/` 是本機新增；`assets/spec-template.yaml` 的字型候選加上 macOS 內建的圓體-繁。
+- `references/validation.md`、`references/subagent-batching.md`、`references/prompting.md` 以繁體中文重寫並補上本機流程；
+  `prompting.md` 的英文字體段是上游原文。
+- `references/layout-library.md`、`agents/openai.yaml` 維持上游內容。
 
 ## 2026-12-21
 
 - `scripts/verify_images.py` 加上黃金樣張核對：除了樣張本身，每一頁的 AI 紀錄要是這張圖現在的版本（檔名與雜湊對得上），
-  而且 `references` 有目前樣張的雜湊；和 `soil-image-deck/scripts/verify_images.py` 的同名函式逐字相同，改一邊就改另一邊。
+  而且 `references` 有目前樣張的雜湊。2026-12-28 起這段在共用的 `scripts/image_deck_checks.py`。
 - 本技能沒有版本號或 CHANGELOG，改動記在這裡。
+
+## 2026-12-28
+
+- 新增 `scripts/make_deck.py`：依序跑規格、圖與樣張、AI 圖紀錄、打包、轉圖複查，哪一關沒過就停；plate 的可編輯字在畫圖前先查；
+  圖資料夾與成品檔名照 spec 的 `output`，同專案的兩份簡報不會拿到對方的圖、也不會換掉對方的 PPTX。
+- 新增 `scripts/image_deck_checks.py`：和 `soil-image-deck` 共用的檢查（圖、樣張、紀錄、畫布、講稿、配色）。`verify_images.py` 只剩入口，
+  上游那兩項檢查（每頁的圖都在、16:9）在共用檔裡。圖本身被換成別份的，靠紀錄的提示詞判斷：`baked` 一頁的字全都對不上、
+  `plate` 每一頁的畫面都對不上時擋，其餘提醒。
+- `soil-image-deck` 帶同樣的 `make_deck.py`、`image_deck_checks.py`、`spec_yaml.py`、`tests/test_image_deck_checks.py`、
+  `references/gates-and-redo.md`、`references/subagent-batching.md`，兩邊的測試都會逐位元比對；改一邊就複製到另一邊。
+- `scripts/validate_spec.py`：版型和語意關係對不上、項目太多、欄位空白、baked 字太多時提醒；其餘新檢查在共用檔。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_NOTICE_MD_53337BF7EA
 
 # yaml-image-deck/SKILL.md
@@ -196,7 +212,7 @@ description: "觸發：YAML 圖像簡報、NotebookLM／Gemini Notebook 風格�
 - 用：YAML 圖像簡報、Gemini Notebook（原 NotebookLM）風格的圖片式簡報、全圖 PPTX、固定視覺語法加受控版型、黃金樣張鎖風格、任何主題的批次圖片頁。
 - 不用：要 SOIL 教學節奏與六引擎 → `soil-image-deck`；以可編輯文字與物件為主 → `soil-general-deck`；
   互動網頁 → `soil-html-deck`；單張資訊圖 → `visual-prompt-kit` 的 infographic 版位。
-- 打包與轉圖複查用 `soil-image-deck` 的腳本，兩個技能要一起安裝。
+- 打包與轉圖複查用 `soil-image-deck` 的腳本，AI 圖紀錄用 `image-generator` 的，三個技能要一起安裝。
 
 ## 設定軸
 
@@ -233,32 +249,36 @@ description: "觸發：YAML 圖像簡報、NotebookLM／Gemini Notebook 風格�
 
 ```bash
 S="{{SYNC_ROOT}}/skills/yaml-image-deck/scripts"
-P="{{SYNC_ROOT}}/skills/soil-image-deck/scripts"     # 打包與轉圖
-G="{{SYNC_ROOT}}/skills/image-generator/scripts"
-python-tools-python "$S/validate_spec.py" --spec spec.yaml
-python-tools-python "$S/verify_images.py" --spec spec.yaml --images-dir slides/images
-python3 "$G/ai_image_record.py" check slides/images            # 收費課程加 --commercial
-python-tools-python "$P/pack_pptx.py" --mode baked --spec spec.yaml --images-dir slides/images --output slides/deck.pptx
-python-tools-python "$P/render_check.py" --pptx slides/deck.pptx --out-dir slides/render --spec spec.yaml
+python-tools-python "$S/make_deck.py" --spec spec.yaml --until spec      # 生圖前
+python-tools-python "$S/make_deck.py" --spec spec.yaml --until images    # 生圖途中或中斷後：列出還要補的頁
+python-tools-python "$S/make_deck.py" --spec spec.yaml                   # 打包並轉圖複查；收費課程加 --commercial
 ```
 
+`make_deck.py` 依序跑規格、圖與樣張、AI 圖紀錄、打包、轉圖複查，每次都從頭跑，哪一關沒過就停在那裡、不往下做。各關是哪支程式、
+看到訊息怎麼處理、單獨執行的寫法見 `references/gates-and-redo.md`。圖資料夾照每頁的 `output`（預設 `slides/images`），成品是 `slides/deck.pptx`；
+同一個專案的第二份簡報，`output` 寫另一個資料夾，例如 `slides_ch2/images/page_01.png`，`style_reference` 一起改，成品就是 `slides_ch2/deck.pptx`，不會換掉第一份。
 `python-tools-python` 是三個 Agent 共用、裝好 PyYAML、Pillow、python-pptx 的 Python；沒有它時用裝了這些套件的 `python3`。
-Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\scripts"`，再用 `py -3 "$S\validate_spec.py" --spec spec.yaml`。
+Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\scripts"`，再用 `py -3 "$S\make_deck.py" --spec spec.yaml`。
 
 1. 定下溝通任務、受眾、核心結論與頁數。
 2. 從 `assets/spec-template.yaml` 建立或整理 `spec.yaml`。
 3. 每頁指定語意關係與固定的 `layout.id`（先讀 `references/layout-library.md`）。
-4. 跑 `validate_spec.py`，要 `VALID` 才生圖（沒寫 `output_mode`，或 `baked` 的頁帶著 `overlay_blocks`，都不會過；YAML 語法寫壞時，訊息會寫停在第幾行；少一個引號而吃掉下一行、顏色沒加引號變成註解、同一頁同一個欄位寫兩次、雙引號裡的 `\theta` 這類公式，也會擋）。印出 `WARN` 時仍是 `VALID`，但那一行 YAML 讀到的可能和寫的不同（`#` 後面被丟掉、`3.10` 變 3.1、`NO` 變 False…）：逐條看過，不是故意的就加引號，再重跑。這一步與第 9 步都是必跑的檢查，不是選用。
-5. 每頁提示詞照這個順序組：畫布與 safe area、版型、畫面內容、逐字文字、共用風格、字體、參考圖、排除條件（`references/prompting.md`）。
-6. 先生一張有代表性的內容頁，驗收後當黃金樣張，路徑寫進 `design_system.style_reference`。
-7. 其餘頁一頁一次生圖，每次都把樣張當參考圖送進引擎（見〈黃金樣張〉）。使用者明確要求平行時讀 `references/subagent-batching.md`，
-   每個 worker 拿同一份 YAML 與樣張。
-8. 檢查逐字文字、版型、主體數量、safe area、粗圓字與風格一致性，只重生沒過的頁（退件條件見 `references/validation.md`）。
-9. 跑 `verify_images.py`，要 `VALID`：每頁的圖都在、資料夾裡沒有 spec 沒列的圖、比例是 16:9；`style_lock: golden_sample` 時，
-   除了樣張本身每一頁的 AI 紀錄都要是這張圖現在的版本，而且附了目前的樣張（比對雜湊；只有使用者同意改用不能帶參考圖的
-   引擎時才加 `--allow-missing-style-ref`，回報寫明）。再跑 `ai_image_record.py check`。
-10. 打包與轉圖複查（見〈打包〉）。
-11. 回報 PPTX、模式、圖資料夾、spec、AI 紀錄摘要（各引擎張數）與每頁最終提示詞的位置，全部寫絕對路徑。
+4. 跑 `--until spec`，通過才生圖。plate 這時就會查可編輯字的字型、顏色與放不放得下。`WARN` 仍算通過，但代表 YAML 讀到的可能和寫的不同
+   （`3.10` 變 3.1、`#` 後面被丟掉…），或頁面不像原本的規劃（字太多、版型和語意關係對不上…）：逐條看過，不是故意的就改好再跑。
+5. 每頁提示詞照這個順序組：畫布與 safe area、版型、畫面內容、逐字文字、共用風格、字體、參考圖、排除條件（`references/prompting.md`），
+   存成 `prompts/page_NN.txt` 再送出。
+6. 先生一張有代表性的內容頁，照 `references/validation.md` 的退件條件驗收後當黃金樣張，路徑寫進 `design_system.style_reference`。
+   使用者說要先看樣張時，停下給他看，同意再往下。
+7. 其餘頁一頁一次生圖，每次都把樣張當參考圖送進引擎（見〈黃金樣張〉）。使用者明確要求平行時讀 `references/subagent-batching.md`。
+8. 逐張看原圖：逐字文字、版型、主體數量、safe area、粗圓字與風格，只重生沒過的頁。
+9. 跑 `--until images`，要通過：每頁的圖都在而且讀得開、沒有 spec 沒列的圖、比例 16:9、圖資料夾就是 spec 寫的那個、提示詞畫的是這份 spec；`baked` 沒有兩頁文字不同卻用同一張圖（字相同的議程頁可以重複，只會提醒）；`style_lock: golden_sample` 時，
+   除了樣張本身，每一頁的 AI 紀錄都要是這張圖現在的版本，而且附了目前的樣張（比對雜湊；只有使用者同意改用不能帶參考圖的引擎時才加
+   `--allow-missing-style-ref`，回報寫明）。`WARN` 逐條處理，特別是「the recorded prompt…」：spec 改過字、版型或畫面，圖還是舊的。
+10. 不帶 `--until` 再跑一次：打包、轉圖，最後打開 `montage.png` 逐頁看（見〈打包〉）。看完要重畫某一頁時，重畫後跑同一行指令。
+11. 回報 PPTX、模式、圖資料夾、spec、AI 紀錄摘要（各引擎張數）、`montage.png` 與每頁最終提示詞的位置（`prompts/` 與各圖的 `.ai.json`），
+    全部寫絕對路徑；還留著的 `WARN` 一起寫。
+
+中斷後續作、只重做一頁、樣張重畫後哪些頁要跟著重畫，照 `references/gates-and-redo.md`。
 
 ## 黃金樣張
 
@@ -270,15 +290,15 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 
 - 照 `image-generator`〈Core Rule〉每次換引擎都先問；要講的內容見 `series-consistency.md` 第 3 節。
 - 使用者不同意就停下，回報已完成與待補的頁碼與檔名。這份簡報每頁都是圖，沒有「無圖可編輯版」可交，也不自己換引擎。
-- 收費課程的簡報不用本機 Qwen 的圖；交付前跑 `ai_image_record.py check slides/images --commercial`。
+- 收費課程的簡報不用本機 Qwen 的圖；`make_deck.py` 加 `--commercial` 跑，會擋下不能商用的圖。
 
 ## 打包
 
 - 三個 Agent 都用 `soil-image-deck` 的本機 `pack_pptx.py`，不用 Codex 的 Presentations 外掛（預設放到雲端並回傳連結，圖會上傳）。
-- baked 一律給 `--spec`：只打包 spec 列出的頁，缺圖就停，資料夾裡多出來的圖列為「略過」。
-- plate：每頁在 `overlay_blocks` 寫可編輯文字，欄位見 `soil-image-deck/references/plate-overlay.md`；先跑
-  `pack_pptx.py --mode plate --spec spec.yaml --images-dir slides/images --check-only`，通過再打包。
-- 打包後跑 `render_check.py`：先查 PPTX 用到的字型都有裝，再轉成每頁 PNG 與 `montage.png`，核對頁數與空白頁；打開總覽逐頁看，
+- 只打包 spec 列出的頁，缺圖就停；同名的舊 PPTX 移到 `slides/_prev/`。`make_deck.py` 停下時，資料夾裡的舊 PPTX 不是這次的內容，不能交付。
+- plate：每頁在 `overlay_blocks` 寫可編輯文字，欄位見 `soil-image-deck/references/plate-overlay.md`；只有 `overlay_blocks` 會出現在簡報上，
+  `visible_text` 改了字，框裡也要跟著改。估算放不下、但轉圖看過確認沒溢出時，才加 `--allow-overflow`。
+- 轉圖複查（`render_check.py`）：先查 PPTX 用到的字型都有裝，再轉成每頁 PNG 與 `montage.png`，核對頁數與空白頁；打開總覽逐頁看，
   plate 另外看文字有沒有溢出框。
 
 ## 兩種輸出
@@ -295,18 +315,18 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 - Claude adapter：`codex_image.py --ref <樣張> --size 1920x1080 --record`；用 Bash 跑腳本，用 Read 看原圖與 `montage.png`。
 - AntiGravity adapter：原生生圖並附上樣張（未實測，第一次先試一頁），生完補寫紀錄；本機打包與轉圖。
 - Fallback：引擎不能用時先問使用者；不同意就停下回報已完成與待補頁。
-- 驗證：`validate_spec.py`、`verify_images.py` 都 `VALID`，紀錄檢查 `PASS`，`pack_pptx.py` 印 `[OK]`，`render_check.py` 為 `PASS`，看過總覽。
+- 驗證：`make_deck.py` 印「通過：跑到 render」、結束代碼 0，`WARN` 都處理過，看過總覽。
 
 ## 常見錯誤
 
-- 重生的圖另存成 `page_02_v2.png`：`verify_images.py` 會報 `extra`。新圖改用 spec 的檔名，舊版移到 `rejected/`。
+- 重生的圖另存成 `page_02_v2.png`：會報 `extra`。新圖改用 spec 的檔名並用 `ai_image_record.py write` 重寫紀錄（紀錄裡記的是舊檔名），舊版移到 `rejected/`。
 - 生圖時沒附樣張，只寫「照樣張風格」：引擎看不到樣張，風格漂移。
 - Claude 路線沒加 `--size`：Codex 多半回 1672×941，接近但不是精確的 16:9；有時回 3:2，不能用。
 - 用沒有 python-pptx 的 `python3` 打包：改用 `python-tools-python`。
 
 ## 停止條件
 
-- `validate_spec.py` 沒過不生圖；`verify_images.py` 或紀錄檢查沒過不打包；`render_check.py` 沒過不交付。
+- 規格沒過不生圖；圖、樣張或紀錄沒過不打包；轉圖複查沒過不交付（結束代碼 3 是字型核對不到，也不算過）。
 - 使用者不同意換引擎：停下回報。
 - plate 找不到任何粗圓字型：停下回報。
 
@@ -316,7 +336,8 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 - `references/layout-library.md`：分配版型前。
 - `references/prompting.md`：生圖前。
 - `references/subagent-batching.md`：使用者要求平行生成時。
-- `references/validation.md`：打包與交付前。
+- `references/validation.md`：驗收樣張與每一頁、交付前。
+- `references/gates-and-redo.md`：檢查沒過、中斷後續作、只重做一頁時。
 - `LICENSE`、`NOTICE.md`：上游 MIT 授權與本機改動說明。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SKILL_MD_0E95F5A366
 
@@ -416,6 +437,94 @@ validation:
     - "版型或風格漂移"
 AGENT_LAZYPACK_YAML_IMAGE_DECK_ASSETS_SPEC_TEMPLATE_YAML_88748454DC
 
+# yaml-image-deck/references/gates-and-redo.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/references/gates-and-redo.md")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/gates-and-redo.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_GATES_AND_REDO_MD_C92BDDC663'
+# 各關擋什麼、只重做一頁、中斷後續作
+
+`yaml-image-deck` 與 `soil-image-deck` 各帶同一份，改一邊就複製到另一邊（測試會比對）。
+
+## 各關擋什麼
+
+`make_deck.py` 依序執行；圖資料夾照 spec 每頁的 `output`（從 spec 所在的資料夾算起），PPTX 與轉圖結果放在它的上一層。
+同一個專案有第二份簡報時，`output` 寫另一個資料夾，`design_system.style_reference` 也改成那個資料夾裡的樣張，圖和成品都不會和第一份混在一起：
+
+| `output` | `style_reference` | PPTX | 轉圖結果 |
+| :-- | :-- | :-- | :-- |
+| `slides/images/page_01.png` | `slides/images/page_02.png` | `slides/deck.pptx` | `slides/render/` |
+| `slides_ch2/images/page_01.png` | `slides_ch2/images/page_02.png` | `slides_ch2/deck.pptx` | `slides_ch2/render/` |
+| `slides/images_ch2/page_01.png` | `slides/images_ch2/page_02.png` | `slides/images_ch2.pptx` | `slides/images_ch2_render/` |
+
+兩份要用同一張樣張時，`style_reference` 才留著第一份的路徑，而且第二份的每一頁（包括它自己的第 2 頁）都附那張圖。
+
+| 關卡 | 程式 | 沒過就停（`INVALID`、`FAIL`） | 只提醒（`WARN`、`[warn]`） |
+| :-- | :-- | :-- | :-- |
+| 規格 | `validate_spec.py` | YAML 讀不出來（訊息寫第幾行；先看那行，再往上找沒關的引號或括號）；少一個引號吃掉下一行、顏色沒加引號變註解、同一欄位寫兩次、雙引號裡的 `\theta`；沒寫 `output_mode`；`baked` 頁帶 `overlay_blocks`、`plate` 頁沒有；畫布不是 16:9；講稿寫成清單；檔名重複、各頁的圖放在不同資料夾；同版型連續太多頁 | YAML 讀到的可能和寫的不同（`3.10`、沒加引號的 Yes／No、`#` 後面）；沒有 safe area；plate 的框漏了 `visible_text` 的字 |
+| 可編輯字（plate） | `pack_pptx.py --check-only` | 沒有粗圓字型、字型缺字、顏色名稱打錯、框超出投影片、估算放不下 | 用到內建配色、spec 指定的字型沒裝而改用別套 |
+| 圖與樣張 | `verify_images.py` | 缺圖、圖檔損毀、多出 spec 沒列的圖、不是 16:9、寬度不到 640 px、圖資料夾不是 spec 寫的那個、紀錄附的參考圖就是這張圖本身（把樣張誤存成某一頁）、沒附目前的樣張、紀錄過期。只限 `baked`：兩頁用同一張圖而文字不同（字相同的議程頁可以重複）、提示詞裡沒有這一頁現在的任何一句字。只限 `plate`：每一頁的提示詞都不是在畫 spec 現在的 `visual` | 紀錄的提示詞和 spec 有一部分字、版型或畫面不同，或沒要求粗圓字；`plate` 兩頁共用一張底圖；寬度 640～1280 px；兩頁幾乎一樣；各頁來自不同引擎；檔名只差大小寫 |
+| AI 圖紀錄 | `ai_image_record.py check` | 沒有紀錄、紀錄和圖對不上、沒有提示詞；加 `--commercial` 時另擋不能商用的圖 | 子資料夾裡還有圖沒查 |
+| 打包 | `pack_pptx.py` | 模式和 spec 不同、缺圖、寫不進去（舊的 PPTX 留在原位） | — |
+| 轉圖複查 | `render_check.py` | 字型沒裝或被換掉、頁數不符、空白頁；結束代碼 3 是字型核對不到，補工具後重跑 | PDF 多出沒指定的字型（多半是缺字） |
+
+結束代碼：0 通過、1 有一關沒過、2 缺技能或套件、3 字型核對不到。`baked` 每頁超過 20 個字，`soil-image-deck` 擋、`yaml-image-deck` 提醒；
+欄位空白也是。程式看不出畫面上的字對不對、版型像不像，要照 `references/validation.md` 用眼睛看。
+
+「pages that need work」是要先看的頁。兩頁同一張圖時兩頁都會列出來：先打開圖，看上面的字屬於哪一頁，只重畫另一頁。
+
+提示詞的訊息怎麼處理：
+
+- 「has none of the words this page has now」「no recorded prompt of this deck…」：這是別頁或別份簡報的圖，或畫好後整頁（整份）都改寫過。
+  把對的圖放回來，或照現在的 spec 重畫。圖其實是對的時，讓兩邊一致：spec 改回畫圖時的字或 `visual`；紀錄只寫了摘要的，照實際送出的完整提示詞重寫紀錄。
+- 「does not have these words」「still draws words」：spec 改過字、圖還是舊的，或提示詞漏寫。看圖上的字，和 spec 不同就重畫。
+- 「does not have layout／the picture brief」：spec 改過版型或畫面。和圖比對，不符就重畫。
+- 「neither layout.id nor visual」：提示詞沒照 `references/prompting.md` 寫進這兩項，程式看不出後來有沒有改過，自己比對一次。
+
+`plate` 的圖上沒有字可比，只有「每一頁的提示詞都清楚在畫別的東西」才擋；比的是畫面描述，寫 `layout.id` 與版位的那一句不算：
+
+- 只提醒，不擋：`visual` 很短；提示詞的畫面和 `visual` 用不同語言，或兩種語言都寫了不少；只有幾頁拿錯；整份只有一頁。
+  一份 `plate` 每頁都出現提醒時，先確認圖資料夾裡是不是這份簡報的圖。
+- 圖是對的卻被擋：每一頁的提示詞都用別的說法重寫了畫面，沒有放 `visual` 原句；或版位另起一行寫得很長，而畫面換了語言。
+  把 `spec.yaml` 的 `visual` 改成提示詞裡的那一句，再跑一次。
+
+## 只重做一頁
+
+1. 把舊圖和它的 `.ai.json` 一起移到 `slides/rejected/`，檔名加時間，免得第二次退件蓋掉第一次的。
+2. 改 `prompts/page_NN.txt`；要改字、版型或畫面就先改 `spec.yaml`，再照新的內容改提示詞。
+3. 用同一個檔名重畫，照樣附樣張、寫紀錄。Codex 與 AntiGravity 的原生工具畫完要補寫紀錄，否則會報 stale。
+4. 再跑同一行 `make_deck.py`。其他頁不用動。
+
+## 樣張重畫了，哪些頁要跟著重畫
+
+樣張內容一變，用舊樣張畫的頁都會報「older version of the golden sample」。看改的是什麼：
+
+- **風格改了**（配色、材質、字感）：其他頁全部用新樣張重畫。
+- **只是樣張那一頁的字要改，風格沒變**：不必重畫整份。先把目前的樣張複製成 `slides/style/golden_sample.png`，
+  `style_reference` 改指這個檔，再附著它重畫那一頁。其他頁的紀錄記的就是這張圖，仍然算數。已經蓋掉的話，從 `slides/rejected/` 找回舊樣張來放。
+
+不要為了讓檢查通過去改紀錄裡的雜湊：紀錄要寫實際附上的那張圖。
+
+## 中斷後續作
+
+跑 `make_deck.py --spec spec.yaml --until images`，「pages that need work」就是還沒畫、畫壞或紀錄對不上的頁，只補那些。
+換過引擎時會列出哪幾頁是哪個引擎畫的，把兩邊並排比對風格。
+
+## 單獨執行
+
+```bash
+S="{{SYNC_ROOT}}/skills/<這個技能>/scripts"
+P="{{SYNC_ROOT}}/skills/soil-image-deck/scripts"
+G="{{SYNC_ROOT}}/skills/image-generator/scripts"
+python-tools-python "$S/validate_spec.py" --spec spec.yaml
+python-tools-python "$P/pack_pptx.py" --mode plate --spec spec.yaml --images-dir slides/images --check-only
+python-tools-python "$S/verify_images.py" --spec spec.yaml --images-dir slides/images
+python3 "$G/ai_image_record.py" check slides/images
+python-tools-python "$P/pack_pptx.py" --mode baked --spec spec.yaml --images-dir slides/images --output slides/deck.pptx
+python-tools-python "$P/render_check.py" --pptx slides/deck.pptx --out-dir slides/render --spec spec.yaml
+```
+
+打包一律給 `--spec`，`--mode` 和 spec 的 `output_mode` 相同，`--images-dir` 就是 spec 的 `output` 那個資料夾。
+AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_GATES_AND_REDO_MD_C92BDDC663
+
 # yaml-image-deck/references/layout-library.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/references/layout-library.md")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/layout-library.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_LAYOUT_LIBRARY_MD_E28FD81A25'
@@ -448,19 +557,19 @@ AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_LAYOUT_LIBRARY_MD_E28FD81A25
 # yaml-image-deck/references/prompting.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/references/prompting.md")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/prompting.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_PROMPTING_MD_F5263C9E0F'
-# Prompt Compilation
+# 每頁提示詞的組法
 
-Compile every slide prompt in this order:
+每一頁都照同一個順序組，缺一段就容易和別頁不一致：
 
-1. Full 16:9 slide image and safe area.
-2. Layout zones and reading order.
-3. Visual subject, action, and relationship.
-4. Exact visible text.
-5. Shared style tokens and golden-sample reference.
-6. Rounded typography policy.
-7. Negative constraints.
+1. 畫布：整張 16:9 的投影片，四邊各留多少（`canvas.safe_area_pct`）。
+2. 版型：先寫出 `layout.id`（例如 `Layout cover_hero: title on the left…`），再寫各區塊的位置（用百分比）與閱讀順序。
+3. 畫面：先原樣放 spec 的 `visual` 那一句，再補主體、動作，以及要讓人看出來的關係。
+4. 逐字文字：`visible_text` 的每一句原樣放進引號（plate 改寫「畫面上不要有任何文字」，並留出安靜的文字區）。
+5. 共用風格：`design_system` 的視覺方向與配色，加上樣張。
+6. 字體：下面那一段。
+7. 排除條件：`negative_prompt`，加上本頁特別要避開的東西。
 
-Use this typography block for baked slides:
+baked 的每一頁都附這段字體說明，一字不改：
 
 ```text
 Typography: bold rounded Traditional Chinese display lettering, thick even strokes,
@@ -470,9 +579,15 @@ sharp wedges, thin strokes, or high-contrast calligraphic forms.
 Render the quoted text verbatim and add no other characters.
 ```
 
-For `plate`, generate no text and reserve a calm text zone. Apply a verified installed rounded Chinese font during packaging.
+其他要點：
 
-Always state that the output is the slide itself, not a monitor, projector, laptop, or mockup.
+- 每頁都寫明成品就是投影片本身，不是螢幕、投影幕、筆電或樣機照片。
+- 附樣張時照 `image-generator/references/series-consistency.md` 的寫法，說清楚樣張只管風格，不照抄它的版面、物件與文字。
+- plate 的底圖另外排除假圖表、假公式與要讀數字的圖；數字與標籤寫在 `overlay_blocks`，打包時用本機裝好的粗圓字疊上去。
+- 只修一個字或一小塊的提示詞，也把整頁的字與 `visual` 原句寫進去，否則檢查會當成別頁的圖擋下。
+- 引號只用來框要畫出來的字；其他要強調的詞不加引號，免得被畫進圖裡。
+- 提示詞存成 `prompts/page_NN.txt` 再送出，重畫與回報都用得到。AI 圖紀錄記的是同一份，`verify_images.py` 會拿它和現在的 spec 比對，
+  字、版型或畫面不同就提醒：這是發現「spec 改了、圖沒重畫」的唯一依據，所以上面第 2、3、4 項要照寫。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_PROMPTING_MD_F5263C9E0F
 
 # yaml-image-deck/references/schema.md
@@ -512,55 +627,929 @@ validation: {}
   output: "slides/images/page_01.png"
 ```
 
-- 頁碼從 1 連續；`output` 的檔名不可重複，打包與檢查都靠它對應頁面。
+- 頁碼從 1 連續；`output` 的檔名不可重複（只差大小寫也算重複），打包與檢查都靠它對應頁面。
+  資料夾從 spec 所在的地方算起，整份要放同一個；專案裡有第二份簡報時換一個，例如 `slides_ch2/images/page_01.png`（成品是 `slides_ch2/deck.pptx`），`style_reference` 也要一起改。
+- `role`、`core_point`、`semantic_structure`、`visual` 空白會提醒，畫那一頁之前要補上。`visible_text` 可以是一句話、`{title, labels: […]}` 或左右兩欄，
+  寫的就是要出現在畫面上的字；整頁只有圖時留空，會提醒一次。
+- `canvas.target_ratio` 只收 16:9（寫 `1920x1080` 也可以）；`canvas.safe_area_pct` 寫四邊各留百分之幾，每頁提示詞都要用到。
+- `semantic_structure` 與 `layout.id` 的配對照 `references/layout-library.md`；這份簡報另有規定時寫進 `layout_router`（例如 `sequence: "relationship_map"`），檢查會一起認。
 - 生圖提示詞裡的位置一律用百分比版位。PowerPoint 英吋座標只出現在 plate 模式每頁的 `overlay_blocks`，
   欄位定義見 `soil-image-deck/references/plate-overlay.md`；`output_mode` 一定要寫：`plate` 時每頁都要有非空的 `overlay_blocks`，`baked` 的頁不能有（打包會停）。
-- 選用：`speaker_only`（講稿，打包時寫進備忘稿）、`rhythm_policy.max_same_layout_in_row`（同版型連續上限，預設 2）。
+- 選用：`speaker_only`（講稿，打包時寫進備忘稿；要是一段文字，多行用 `|` 開頭，不能寫成清單）、`rhythm_policy.max_same_layout_in_row`（同版型連續上限，預設 2）。
 - 鍵名與列舉值用英文；內容可以用受眾的語言。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_SCHEMA_MD_A0DB303F38
 
 # yaml-image-deck/references/subagent-batching.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/references/subagent-batching.md")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/subagent-batching.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_SUBAGENT_BATCHING_MD_3439466C63'
-# Subagent Batching
+# 平行生圖
 
-Use only when the user explicitly requests parallel generation and subagents are available.
+使用者明確要求平行、環境也有子代理時才用。平行只縮短等待：額度照樣一張算一張，風格也不會因此比較一致。
 
-1. Generate and approve one representative golden sample sequentially.
-2. Save it in the project and write its path to `design_system.style_reference`.
-3. Split non-overlapping page ranges across workers.
-4. Give every worker the same `spec.yaml`, golden sample, prompt contract, output directory, and typography policy.
-5. Require one image call per slide, local persistence, visual inspection, and a separate prompt log.
-6. Do not let workers modify the same files.
-7. The primary agent must inspect the final montage and regenerate drifted pages.
+## 主 Agent 先做
 
-Parallel workers reduce waiting time; they do not increase image quota or guarantee style consistency.
+1. 規格通過 `make_deck.py --until spec`，之後凍結：分工期間誰都不改 `spec.yaml`。
+2. 自己先畫好樣張並驗收，路徑寫進 `design_system.style_reference`。樣張沒定案不分工，否則改一次就要全部重畫。
+3. 把其餘頁碼切成不重疊的幾段，每個子代理一段。
+
+## 每個子代理拿到的東西
+
+- 同一份 `spec.yaml`、同一張樣張、`references/prompting.md` 的順序與字體段，以及自己負責的頁碼。
+- 只寫自己那幾頁的 `slides/images/page_NN.png`、它的 `.ai.json` 與 `prompts/page_NN.txt`；不碰別人的頁、樣張和規格。
+- 一次畫一頁，每一頁都附樣張並寫紀錄（Claude 是 `codex_image.py --ref <樣張> --shape landscape --size 1920x1080 --record`）。沒附樣張或沒寫紀錄的頁，
+  之後過不了 `verify_images.py`，要重畫。
+- 畫完自己看原圖，照 `references/validation.md` 的退件條件重畫。
+- 引擎額度用完或被擋時停下回報，不自己換引擎；一段換了、別段沒換，整份風格就分成兩半。
+
+## 收齊之後
+
+主 Agent 跑 `make_deck.py --until images`。它會抓出漏畫的頁、沒附樣張的頁，以及兩頁存成同一張圖（好幾張同時畫時發生過），
+也會列出各頁是不是同一個引擎畫的。再把所有頁和樣張並排看一次，風格跑掉的只重畫那幾頁。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_SUBAGENT_BATCHING_MD_3439466C63
 
 # yaml-image-deck/references/validation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/references/validation.md")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/validation.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_VALIDATION_MD_13ED9B90BE'
-# Validation
+# 看圖驗收
 
-Reject or regenerate a page when any of these occur:
+程式檢查什麼、沒過怎麼辦、怎麼只重做一頁，見 `gates-and-redo.md`。這裡是程式看不出來、要用眼睛看的。
 
-- Exact text is wrong, missing, duplicated, or supplemented.
-- Typography is angular, narrow, mechanical, or inconsistent with the rounded policy.
-- Layout differs materially from `layout.id`.
-- Critical content crosses the safe area.
-- Subject count or step count is wrong.
-- Palette, material, lighting, or recurring motif drifts from the golden sample.
-- The image depicts a screen or slide mockup instead of the slide itself.
+## 退件條件
 
-Before delivery:
+有一項就重畫那一頁：
 
-1. Validate YAML.
-2. Verify file count, names, dimensions, and ratio.
-3. Inspect every source image and a contact sheet.
-4. Package the PPTX.
-5. Render the exported PPTX again.
-6. Inspect the rendered montage and run overflow checks.
+- 指定的字有錯、少字、重複，或多出沒指定的字。逐字唸過，不用「看起來對」帶過。
+- 字形尖角、窄長或像機械字，和粗圓的規定不合。
+- 構圖和 `layout.id` 明顯不同；主體或步驟的數量不對。
+- 重要內容跑到 safe area 外面。
+- 配色、材質、光線或重複出現的圖案和樣張不一致。和樣張並排看，不憑印象。
+- 畫成螢幕、投影幕或簡報的樣機，而不是投影片本身。
+- plate 底圖出現文字，或有假圖表、假公式、要讀數字的圖。
+
+中文字畫錯時針對那個字重畫一次；還是錯，就縮短文字或把這份改成 plate，不要一直重畫同一張。
+
+## 交付前
+
+1. 每一張原圖都看過，不只看總覽的縮圖。
+2. `make_deck.py` 跑到 render、結束代碼 0。
+3. 打開 `slides/render/montage.png` 逐頁看：風格、裁切、頁序，plate 另看文字有沒有壓到圖或溢出框。
+4. 還留著的 `WARN` 逐條寫進回報，說明為什麼可以留。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_VALIDATION_MD_13ED9B90BE
+
+# yaml-image-deck/scripts/image_deck_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/image_deck_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/image_deck_checks.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_IMAGE_DECK_CHECKS_PY_02B61F4C58'
+"""What yaml-image-deck and soil-image-deck check the same way: the pictures against spec.yaml, and the fields both read.
+
+Both skills carry this same file, like spec_yaml.py; change one, copy it to the other (a test in each compares them).
+
+verify() grew out of the verify_images.py of mathruffian-dot/yaml-image-deck (commit 8fd0e1e) and
+mathruffian-dot/soil-image-deck (commit b139032), MIT License, Copyright (c) 2026 三師爸 Sense Bar; full text in the
+skill folder's LICENSE. What it stops on (INVALID) and what it only points out (WARN):
+- INVALID: a missing, damaged or extra picture; not 16:9; narrower than 640 px; a folder that is not the one the spec
+  names; a reference picture saved as the page drawn with it; with style_lock golden_sample, a page whose AI record
+  (<picture>.ai.json) is missing, stale or does not list the current sample. Baked only: one picture on two pages with
+  different words; a page whose recorded prompt has none of its words. Plate only: no page was drawn for its brief.
+- WARN: 640 to 1280 px wide; the recorded prompt and the page differ in some words, in layout or picture brief, or it
+  never asks for rounded lettering; pages that look alike; pages from different engines; a name that differs in case only.
+"""
+import argparse
+import difflib
+import functools
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import unicodedata
+
+from spec_yaml import read_spec
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}   # what pack_pptx.py looks for
+BAKED_TEXT_LIMIT = 20
+LAYOUTS = {
+    "cover_hero", "question_focus", "misconception_dual", "comparison_split", "process_timeline", "classification_grid",
+    "case_scene_analysis", "relationship_map", "data_focus", "summary_three", "action_next_step", "section_divider",
+}
+SAFE_AREA_SIDES = ("left", "right", "top", "bottom")
+RATIO = 16 / 9
+TOO_NARROW, MIN_WIDTH = 640, 1280   # a 13.33 inch slide at 48 and 96 dpi; the engines draw wider pictures than that
+NEAR_COPY = 0.2   # mean difference (0-255) of two 64x36 grey copies: a re-saved or resized picture stays below 0.04, another title is about 2
+QUOTED = re.compile(r"「([^「」]*)」|『([^『』]*)』|“([^“”\n]*)”|\"([^\"\n]*)\"")
+FORBIDDEN = re.compile(r"(?:不要|不得|不可|不能|不出現|避免|禁止|排除|\b(?:no|not|never|avoid|without|exclude)\b)[^,:，：;；。]{0,12}$", re.I)
+FIELD = re.compile(r"(?:逐字|可見|畫面)?文字|[主副]?標題?|標籤|內文|說明|項目|(?:exact |visible )?(?:text|words)|(?:sub)?title|heading|labels?|body|items?|caption", re.I)
+ROUNDED = re.compile(
+    r"粗圓|圓體|圓潤|粉圓|圓[^。\n]{0,12}[字體筆]|[字體筆][^。\n]{0,16}圓"
+    r"|\bround(?:ed)?\b[^.]{0,60}\b(?:letter|typ|font|text|stroke|glyph|terminal|chinese|charact)"
+    r"|\b(?:letter|typ|font|text|stroke|glyph|terminal|charact)\w*[^.]{0,60}\bround", re.I)
+
+
+# ---- texts
+
+def words(value):
+    """Every text and number in a field, however it is nested. True and False are not text (spec_yaml.py points them out)."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [text for item in value for text in words(item)]
+    return [] if value is None or isinstance(value, bool) or not str(value).strip() else [str(value)]
+
+
+def flat(text):
+    """One width, without invisible format characters."""
+    return "".join(ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf")
+
+
+def plain(text):
+    """For comparing texts: flat, without white space. Case counts: AI and ai are different words in a picture."""
+    return "".join(flat(text).split())
+
+
+def same_words(one, other):
+    """Whether two pages show the same words, in whatever order the fields are written."""
+    return sorted(plain(text).casefold() for text in words(one)) == sorted(plain(text).casefold() for text in words(other))
+
+
+def same_name(one, other):
+    """File names compared the way macOS and Windows do (as image-generator's ai_image_record.py)."""
+    return isinstance(one, str) and unicodedata.normalize("NFC", one).casefold() == unicodedata.normalize("NFC", other).casefold()
+
+
+def drawn_length(visible_text):
+    """Characters an image engine has to draw: a Chinese one counts 1, a Latin letter or digit half, spaces and punctuation 0."""
+    return sum(1.0 if unicodedata.east_asian_width(ch) in ("W", "F") else 0.5 for text in words(visible_text) for ch in text
+               if not ch.isspace() and not unicodedata.category(ch).startswith("P"))
+
+
+def bare(text):
+    """Only what a reader would call the words: no punctuation, no case; a text of signs alone stays as it is."""
+    letters = "".join(ch for ch in plain(text).casefold() if unicodedata.category(ch)[0] in "LNS")
+    return letters or plain(text)
+
+
+@functools.lru_cache(maxsize=None)
+def pattern(line):
+    """Finds one line of words, however the white space falls. A label A is not the a of "bold and rounded"."""
+    letters = plain(line)
+    ends = [r"(?<![A-Za-z0-9])", r"(?![A-Za-z0-9])"]
+    before, after = (end if ch.isascii() and ch.isalnum() else "" for end, ch in zip(ends, (letters[0], letters[-1])))
+    return re.compile(before + r"\s*".join(map(re.escape, letters)) + after)
+
+
+def lines_of(texts):
+    return [line for text in texts for line in text.splitlines() if plain(line)]
+
+
+# ---- parts of a spec that both validate_spec.py read
+
+def palette_errors(palette):
+    """A colour may be described in words (暖米白, "#F5F1E8 暖米白"); a code must be a complete one."""
+    errors = []
+    for name, value in (palette.items() if isinstance(palette, dict) else ()):
+        code = re.match(r"\s*#([0-9A-Za-z]*)", value) if isinstance(value, str) else None
+        if value is None or value == "":
+            errors.append(f"design_system.palette.{name} is empty: write the colour in quotes, such as \"#173042\" (an unquoted # starts a comment)")
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            errors.append(f"design_system.palette.{name} is the number {value}: write the colour in quotes, such as \"#173042\"")
+        elif code and not re.fullmatch(r"[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8}", code[1]):
+            errors.append(f"design_system.palette.{name} is {value!r}, not a complete colour code such as \"#173042\"")
+    return errors
+
+
+def canvas_remarks(canvas):
+    """(errors, warnings) about the canvas every prompt starts from; a bare text such as "16:9" is taken as the ratio."""
+    errors, warnings = [], []
+    ratio, area = (canvas.get("target_ratio"), canvas.get("safe_area_pct")) if isinstance(canvas, dict) else (canvas, None)
+    if isinstance(ratio, str):   # every pair in it: "2x 1920x1080", "16:9 (1920x1080)"
+        pairs = re.findall(r"(?<![\d.])(?=(\d+(?:\.\d+)?)\s*[:：xX×*/]\s*(\d+(?:\.\d+)?))", ratio)
+        values = [float(width) / float(height) for width, height in pairs if float(height)]
+    else:
+        values = [float(ratio)] if isinstance(ratio, (int, float)) and not isinstance(ratio, bool) else []
+    if values and all(abs(value - RATIO) > 0.01 for value in values):
+        errors.append(f"canvas.target_ratio is {ratio!r}: this skill makes 16:9 slides only (verify_images.py refuses other shapes "
+                      "after they are drawn); for single cards in another shape use visual-prompt-kit")
+
+    def percent(side):
+        written = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%\s*", side) if isinstance(side, str) else None
+        side = float(written[1]) if written else side
+        return isinstance(side, (int, float)) and not isinstance(side, bool) and 0 <= side <= 40
+    if not all(map(percent, [area.get(side) for side in SAFE_AREA_SIDES] if isinstance(area, dict) else [area])):   # one number: all sides
+        warnings.append("canvas.safe_area_pct should give left, right, top and bottom in percent (0 to 40): every prompt states "
+                        "the safe area, and cutting the picture to 1920x1080 takes a strip off the edges")
+    return errors, warnings
+
+
+def notes_remarks(slide):
+    """(errors, warnings) about speaker_only: pack_pptx.py writes it as notes only when it is one text."""
+    notes = slide.get("speaker_only")
+    if isinstance(notes, (list, dict)) and words(notes):
+        return [f"speaker_only must be one text (several lines: start it with |), not {type(notes).__name__}; the packer would leave these notes out"], []
+    if notes is not None and not isinstance(notes, (str, list, dict)):
+        return [], [f"speaker_only is read as {notes!r}, not as text, and the packer leaves it out; put it in quotes"]
+    return [], []
+
+
+def plate_remarks(slide):
+    """Words of a plate page that no overlay block carries."""
+    blocks = slide.get("overlay_blocks")
+    if not isinstance(blocks, list) or not blocks:
+        return []
+    carried = plain("".join(str(block.get("text") or "") for block in blocks if isinstance(block, dict)))
+    absent = [text for text in words(slide.get("visible_text")) if any(plain(line) not in carried for line in text.splitlines())]
+    return [f"no overlay block carries these words of visible_text: {' / '.join(absent)}; only overlay_blocks reach the slide"] if absent else []
+
+
+# ---- files
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def pictures_folder(spec, spec_path, given=None):
+    """(the folder with the pages' pictures, why it cannot be used). The spec's own output says which folder it is, so that
+    another deck's page_01.png is never taken for this one's."""
+    named = _output_folders(spec)
+    if len(named) > 1:
+        return None, f"the pages put their pictures in different folders ({', '.join(named)}); one deck keeps them in one folder, correct output"
+    base = Path(spec_path).parent
+    if not named:   # only file names
+        return given or base / "slides" / "images", None
+    wanted = Path(named[0]).expanduser()
+    if given is None:
+        return base / wanted, None
+    given, tail = Path(given), wanted.parts
+    if any(_same_place(given, start / wanted) for start in (base, Path.cwd())):
+        return given, None
+    real = given.resolve()
+    if not wanted.is_absolute() and real.parts[-len(tail):] == tail and real.parents[len(tail) - 1] in Path(spec_path).resolve().parents:
+        return given, None   # the spec lies deeper in the same project
+    return None, (f"the spec puts its pictures in {wanted}, not in {given}, which may hold another deck; "
+                  "give the folder the spec names, or correct output in the spec")
+
+
+def _output_folders(spec):
+    """The folders the pages' output names, without the pages that give only a file name."""
+    slides = spec.get("slides") if isinstance(spec.get("slides"), list) else []
+    return sorted({str(Path(slide["output"].strip()).parent) for slide in slides
+                   if isinstance(slide, dict) and isinstance(slide.get("output"), str) and slide["output"].strip()} - {"."})
+
+
+def _same_place(one, other):
+    try:
+        return os.path.samefile(one, other)
+    except OSError:
+        return one.resolve() == other.resolve()
+
+
+def find_reference(value, spec, spec_path, folder):
+    """The golden sample file: next to the spec or in the working folder; in the images folder only when the spec gives no
+    folder for it, or the same one as for its pages (another deck has a page_02.png too)."""
+    given = Path(str(value)).expanduser()
+    candidates = [given] if given.is_absolute() else [spec_path.parent / given, Path.cwd() / given]
+    if str(given.parent) in [".", *_output_folders(spec)]:
+        candidates.append(folder / given.name)
+    return next((candidate for candidate in candidates if candidate.is_file()), None)
+
+
+def look_at(path):
+    """What the checks need from one picture, or why it cannot be read. Decodes all of it: a file cut short still has a
+    good header."""
+    from PIL import Image
+    if not path.is_file():
+        return None, "is not a file"
+    try:
+        digest = sha256(path)
+        with Image.open(path) as image:
+            size, pixels = image.size, image.convert("RGB")
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+        why = "not a picture" if type(error).__name__ == "UnidentifiedImageError" else str(error) or type(error).__name__
+        return None, f"cannot be read ({why})"
+    return {"size": size, "sha": digest, "pixels": hashlib.sha256(pixels.tobytes()).hexdigest(),
+            "small": pixels.convert("L").resize((64, 36))}, None
+
+
+def read_record(path):
+    """(the AI image record, None) or ({}, why not)."""
+    if not path.is_file():
+        return {}, "missing"
+    try:
+        record = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, RecursionError):
+        return {}, "invalid"
+    return (record, None) if isinstance(record, dict) else ({}, "invalid")
+
+
+def references(record):
+    """(sha256 values, file names) of the reference pictures a record lists."""
+    listed = record.get("references")
+    listed = [ref for ref in listed if isinstance(ref, dict)] if isinstance(listed, list) else []
+    return ({ref["sha256"] for ref in listed if isinstance(ref.get("sha256"), str)}, {Path(str(ref.get("file", ""))).name for ref in listed})
+
+
+# ---- the pages against each other, their records and the golden sample
+
+def picture_twins(looks, slides, records, sample, baked):
+    """Pages that show one picture: errors as (page files to look at, text about the first), warnings as (page file, text),
+    and the pages holding the sample's picture. sample: {name, page, sha, pixels} or None."""
+    errors, warnings = [], []
+
+    def alike(name, other):
+        return same_words(slides[name].get("visible_text"), slides[other].get("visible_text"))
+
+    def is_sample(name):
+        return sample and (looks[name]["sha"] == sample["sha"] or looks[name]["pixels"] == sample["pixels"])
+
+    def drawn_with_itself(name):
+        """The record says this very picture was attached as a reference: the reference was saved, not the result."""
+        return looks[name]["sha"] in references(records[name][0])[0]
+
+    # The page the sample was taken from may hold its picture: the sample file itself, or the first page not drawn with it.
+    copies = [name for name in looks if is_sample(name)]
+    owner = sample["page"] if sample and sample["page"] in looks else next(
+        (name for name in copies if sample["sha"] not in references(records[name][0])[0]), None)
+    look_first = "look which of the two it belongs to and redraw the other"
+    for name in copies:
+        if name == owner:
+            continue
+        if owner and alike(name, owner):
+            warnings.append((name, f"the same picture as the golden sample {sample['name']}; fine only when both pages are meant to look alike"))
+        elif sample["sha"] in references(records[name][0])[0]:
+            errors.append(([name], f"the golden sample {sample['name']} itself was saved as this page; draw the page "
+                                   "(a plate page that is meant to share it: record it without --ref)"))
+        elif not baked:
+            warnings.append((name, f"the same picture as the golden sample {sample['name']}; fine only when both pages are meant to look alike"))
+        else:
+            errors.append(([name, owner], f"the same picture as the golden sample {sample['name']} (a duplicate page); {look_first}"))
+    seen = []
+    for name in looks:
+        if name in copies and name != owner:
+            continue
+        exact = [other for other in seen if looks[name]["pixels"] == looks[other]["pixels"]]
+        differ = next((other for other in exact if not alike(name, other)), None)
+        near = None if exact else next((other for other in seen if _difference(looks[name], looks[other]) < NEAR_COPY), None)
+        if name != owner and drawn_with_itself(name):
+            errors.append(([name], "one of its own reference pictures was saved as this page; draw the page"))
+        elif baked and differ:
+            errors.append(([name, differ], f"the same picture as {differ}, but the spec gives the two pages different words; {look_first}"))
+        elif exact:
+            warnings.append((name, f"the same picture as {exact[0]}; fine only when both pages are meant to look alike"))
+        elif near:
+            warnings.append((name, f"almost the same picture as {near}; compare the two pages"))
+        seen.append(name)
+    return errors, warnings, copies
+
+
+def _difference(one, other):
+    from PIL import ImageChops, ImageStat
+    return ImageStat.Stat(ImageChops.difference(one["small"], other["small"])).mean[0]
+
+
+def sample_problems(looks, records, sample, copies):
+    """Pages (file, text) whose AI record does not show the current golden sample among its reference pictures."""
+    problems = []
+    for name, look in looks.items():
+        if name in copies:
+            continue
+        record, problem = records[name]
+        if problem == "missing":
+            problems.append((name, f"no AI image record ({name}.ai.json), so nothing shows the golden sample was attached"))
+            continue
+        if problem:
+            problems.append((name, f"{name}.ai.json is not a valid record"))
+            continue
+        renamed, stale = not same_name(record.get("image"), name), record.get("sha256") != look["sha"]
+        if renamed:
+            problems.append((name, f"the record names {record.get('image')!r}, not {name!r}; after renaming a picture, "
+                                   "rewrite its record (image-generator ai_image_record.py write)"))
+        if stale:
+            problems.append((name, "the record is stale (its sha256 belongs to another picture); "
+                                   "the picture was redrawn or replaced without rewriting its record"))
+        shas, files = references(record)
+        if renamed or stale or sample["sha"] in shas:
+            continue
+        problems.append((name, f"drawn with an older version of the golden sample {sample['name']}; redraw it with the current sample"
+                         if Path(sample["name"]).name in files else f"the golden sample {sample['name']} was not attached as a reference image"))
+    return problems
+
+
+def prompt_remarks(looks, slides, records, spec, baked):
+    """How the recorded prompts differ from the spec as it is now: errors as (page files, text), warnings as text.
+    Broken or stale records are the other checks' work."""
+    errors, remarks, engines, silent, lost, briefs = [], [], {}, [], {}, {}
+    design = words(spec.get("design_system"))
+    for name, slide in slides.items():
+        record, problem = records.get(name, ({}, "missing"))
+        prompt, engine = record.get("prompt"), record.get("engine")
+        if problem or name not in looks or record.get("sha256") != looks[name]["sha"]:
+            continue
+        if isinstance(engine, str):
+            engines.setdefault(engine, []).append(name)
+        if not isinstance(prompt, str) or not prompt.strip():
+            continue
+        wanted, brief = words(slide.get("visible_text")), words(slide.get("visual")) or words(slide.get("visual_intent"))
+        sent = flat(prompt)
+        layout = slide.get("layout").get("id") if isinstance(slide.get("layout"), dict) else None
+        if baked:
+            quoted = "\n".join(_quoted(prompt, wanted))
+            # a label A is looked for in the quotes: "A calm desk" has one of its own
+            absent = [text for text in wanted if any(
+                not pattern(line).search(quoted if quoted and re.fullmatch("[A-Za-z0-9]", plain(line)) else sent) for line in lines_of([text]))]
+            dropped = dropped_words(prompt, wanted, brief + design)
+            if wanted:
+                lost[name] = words_lost(prompt, wanted, brief + design)
+            if lost.get(name) == "all":
+                errors.append(([name], f"the recorded prompt has none of the words this page has now ({' / '.join(wanted)})"
+                               + (f", it draws {' / '.join(dropped)}" if dropped else "") + "; this is another page's or deck's picture, or all its "
+                               "words changed after it was drawn. Draw the page again (references/gates-and-redo.md)"))
+                continue
+            if absent:
+                remarks.append(f"{name}: the recorded prompt does not have these words of the spec: {' / '.join(absent)}; the spec "
+                               "changed after the page was drawn, or the prompt left them out. Read the picture; redraw it if the words differ")
+            if dropped:
+                remarks.append(f"{name}: the recorded prompt still draws words the spec does not have: {' / '.join(dropped)}. "
+                               "Read the picture; redraw it if the words differ")
+            if wanted and not ROUNDED.search(without_quotes(prompt, wanted)):
+                remarks.append(f"{name}: the recorded prompt never asks for rounded lettering (references/prompting.md)")
+        has_layout = isinstance(layout, str) and layout.replace("_", "").casefold() in re.sub(r"[_-]", "", plain(prompt)).casefold()
+        has_brief = bool(brief) and all(pattern(line).search(sent) for line in lines_of(brief))
+        if brief:
+            briefs[name] = (None if has_brief else " ".join(brief), without_quotes(prompt, wanted))
+        if has_layout != has_brief and layout and brief:
+            missing = f"layout {layout}" if not has_layout else "the picture brief (visual) as it is written now"
+            remarks.append(f"{name}: the recorded prompt does not have {missing}; the page was drawn from an earlier version of the spec, "
+                           "or the prompt left it out. Compare the picture with the spec")
+        elif layout and brief and not has_layout:
+            silent.append(name)
+    if len(lost) > 1 and all(lost.values()):   # each page may only look like a small change; all of them together are another deck
+        others = [name for name in lost if lost[name] != "all"]
+        if others:
+            errors.append((others, "no recorded prompt of this deck has the words its page has now; these look like another deck's pictures, "
+                                   "or every page was rewritten after it was drawn. Draw them again (references/gates-and-redo.md)"))
+    if not baked and other_pictures(briefs):
+        errors.append((list(briefs), "no recorded prompt of this deck asks for the picture its page asks for now (visual); these look like another "
+                                     "deck's pictures, or every visual was rewritten after they were drawn (references/gates-and-redo.md)"))
+    elif silent:
+        remarks.append(f"{', '.join(silent)}: the recorded prompt has neither layout.id nor visual of the spec, so a page that was not redrawn "
+                       "after one of them changed cannot be told; compare these pages with the spec (references/prompting.md)")
+    if len(engines) > 1:
+        remarks.append("pages come from different engines, compare their style side by side: "
+                       + "; ".join(f"{engine} {', '.join(names)}" for engine, names in sorted(engines.items())))
+    return errors, remarks
+
+
+def _quoted(prompt, known):
+    """What the prompt has in quotes, without field names such as "title":. known only helps to find where a quote ends."""
+    text = flat(prompt)
+    covered = _cover(text, known)
+    return [text[quote.start(quote.lastindex):quote.end(quote.lastindex)] for quote in QUOTED.finditer(covered)
+            if not re.match(r"\s*:", covered[quote.end():])]
+
+
+def words_lost(prompt, wanted, other):
+    """"" when a line of the page's words is in the prompt, "changed" when only something like one is (設計先有語法 for
+    設計先有語法嗎), "all" when there is nothing like them. Punctuation, line breaks and case do not matter here."""
+    text = flat(prompt)
+    joined, lines = bare(prompt), lines_of(wanted)
+    in_pieces = bare("".join(_quoted(prompt, wanted)))   # first line 「春天」, second line 「來了」
+    if any(pattern(line).search(text) or len(bare(line)) > 1 and (bare(line) in joined or bare(line) in in_pieces) for line in lines):
+        return ""
+    covered = _cover(text, other)
+    drawn = [quote[quote.lastindex] for quote in QUOTED.finditer(covered) if not re.match(r"\s*:", covered[quote.end():])]
+    drawn = [part for part in drawn or re.split(r"[\n。；;、,，:：/|]", covered) if not FIELD.fullmatch(part.strip())]
+    return "changed" if any(_alike(bare(line), bare(part)) for line in lines for part in drawn) else "all"
+
+
+def _alike(one, other):
+    """Whether two short texts share at least half of their characters in runs of two or more."""
+    if min(len(one), len(other)) < 3 or max(len(one), len(other)) > 200:
+        return False
+    runs = difflib.SequenceMatcher(None, one, other, autojunk=False).get_matching_blocks()
+    return 2 * sum(run.size for run in runs if run.size > 1) >= 0.5 * (len(one) + len(other))
+
+
+def _content(text):
+    """The words of a description that can be compared: Latin words of four letters and more, pairs of Chinese characters."""
+    text = flat(text).casefold()
+    pairs = {run[at:at + 2] for run in re.findall(r"[\u3040-\u9fff]+", text) for at in range(len(run) - 1)}
+    return set(re.findall(r"[a-z]{4,}", text)), pairs
+
+
+def other_pictures(briefs):
+    """Whether not one page of a deck was drawn for its brief. briefs: page -> (the brief, None when the prompt has it word
+    for word; the prompt without quoted words). Only said when it can be told on every page: the prompts describe their
+    pictures in the language of the brief and share too few of its words. What most prompts say alike is no description.
+    A prompt that names its layout.id follows references/prompting.md, so it should have the brief as it is written (with
+    40% of its words it may be a shorter version); of any other prompt only a description in other words can be asked."""
+    if len({brief for brief, _ in briefs.values()}) < 2 or any(brief is None for brief, _ in briefs.values()):
+        return False
+    # the layout and where its parts go say nothing about the picture, and may be in another language than the brief
+    layouts = re.compile("(?:" + "|".join(name.replace("_", "[_ -]?") for name in LAYOUTS) + r")[^\n。]*?(?=\n|。|\.\s|$)", re.I)
+    prompts = {name: _content(layouts.sub(" ", prompt)) for name, (_, prompt) in briefs.items()}
+
+    def special(name, script):
+        others = [prompts[other][script] for other in prompts if briefs[other][0] != briefs[name][0]]
+        return sum(sum(word in other for other in others) * 2 < len(others) for word in prompts[name][script])
+
+    for name, (brief, prompt) in briefs.items():
+        own = _content(brief)
+        script = 0 if len(own[0]) * 2 >= len(own[1]) else 1
+        follows = any(layout in prompt for layout in LAYOUTS)
+        said, else_said = special(name, script), special(name, 1 - script) * (0.5, 2)[script]   # a word is worth two pairs
+        # a description in two languages may be a translation of the brief; a prompt that follows the rules has the brief itself
+        described = said >= (4, 7)[script] and said >= 1.5 * else_said if follows else said >= max(3, 2 * else_said)
+        shared = len(own[script] & prompts[name][script]) / max(1, len(own[script]))
+        if not own[script] or not described or shared >= (0.4 if follows else 1 / 3):
+            return False
+    return True
+
+
+def _cover(text, known):
+    """text with every known line of words blanked out (NUL)."""
+    for line in sorted({plain(line) for line in lines_of(known)}, key=len, reverse=True):
+        text = pattern(line).sub(lambda found: "\0" * len(found[0]), text)
+    return text
+
+
+def without_quotes(prompt, wanted):
+    """The prompt without what is in quotes: 圓周率 in a title does not ask for round letters. The words are blanked out only
+    to find where the quotes end (a title may hold some itself)."""
+    text = flat(prompt)
+    for quote in QUOTED.finditer(_cover(text, wanted)):
+        text = text[:quote.start()] + " " * len(quote[0]) + text[quote.end():]
+    return text
+
+
+def dropped_words(prompt, wanted, other):
+    """Quoted words of the prompt that the page no longer has. Only what is in quotes is drawn (references/prompting.md)."""
+    text, found = flat(prompt), []
+    covered, banned_to = _cover(text, wanted + other), None
+    for quote in QUOTED.finditer(covered):
+        group = quote.lastindex
+        inside, start = quote[group], quote.start()
+        listed_on = banned_to is not None and re.fullmatch(r"(?:[\s、,，/|和與或及]|and|or)*", covered[banned_to:start])
+        if listed_on or FORBIDDEN.search(covered[max(0, start - 30):start]):   # 不要「浮水印」、「螢幕」
+            banned_to = quote.end()
+            continue
+        if not any(unicodedata.category(ch)[0] in "LNS" or ch in "?!" for ch in inside if ch != "\0"):
+            continue
+        original = text[quote.start(group):quote.end(group)]
+        line = covered[covered.rfind("\n", 0, start) + 1:(covered.find("\n", start) + 1 or len(covered) + 1) - 1]
+        drawn_here = any("\0" in other[other.lastindex] for other in QUOTED.finditer(line))
+        if group > 2 and (re.match(r"\s*:", covered[quote.end():])   # the key of {"title": "..."}
+                          or not drawn_here and not re.search(r"[\u3040-\u9fff\uac00-\ud7af]", original)):   # "glossy" in a remark
+            continue
+        found.append(original.strip())
+    return list(dict.fromkeys(found))
+
+
+# ---- the command
+
+def verify(argv=None):
+    parser = argparse.ArgumentParser(description="Check the generated slide images against spec.yaml before packaging.")
+    parser.add_argument("--spec", required=True)
+    parser.add_argument("--images-dir", required=True)
+    parser.add_argument("--ratio-tolerance", type=float, default=0.01)
+    parser.add_argument("--allow-missing-style-ref", action="store_true",
+                        help="pages drawn without the golden sample become warnings (only for an engine that cannot take a "
+                             "reference image, after the user agreed; say so in the delivery report)")
+    args = parser.parse_args(argv)
+    spec_path = Path(args.spec)
+    spec, problem = read_spec(spec_path)
+    if not problem and not isinstance(spec, dict):
+        problem = f"{spec_path} is not a YAML mapping (run validate_spec.py first)"
+    if not problem and (not isinstance(spec.get("slides"), list) or not spec["slides"]):
+        problem = "slides must be a non-empty list (run validate_spec.py first)"
+    folder = None
+    if not problem:
+        folder, problem = pictures_folder(spec, spec_path, Path(args.images_dir))
+    if not problem and not folder.is_dir():
+        problem = f"images folder not found: {folder}"
+    if problem:
+        print(f"INVALID\n- {problem}")
+        return 1
+
+    deck = spec.get("deck") if isinstance(spec.get("deck"), dict) else {}
+    baked = deck.get("output_mode") != "plate"
+    errors, warnings, unfinished = [], [], []   # unfinished: the pages to draw, redraw or record again
+    listing = sorted(path.name for path in folder.iterdir())
+    expected_names, on_disk, looks, slides = [], {}, {}, {}
+
+    def fault(name, text):
+        errors.append(f"{name}: {text}")
+        unfinished.append(name)
+
+    for index, slide in enumerate(spec["slides"], 1):
+        if not isinstance(slide, dict) or not isinstance(slide.get("output"), str) or not slide["output"].strip():
+            errors.append(f"slides[{index}]: output must be a file path written as text (run validate_spec.py first)")
+            continue
+        expected = Path(slide["output"].strip()).name
+        expected_names.append(expected)
+        actual = expected if expected in listing else next((name for name in listing if same_name(name, expected)), None)
+        if actual is None:
+            errors.append(f"missing {expected}")
+            unfinished.append(expected)
+            continue
+        on_disk[expected] = actual
+        if actual != expected:
+            remark = f"on the disk it is called {actual} (another case or character form); rename the picture and its record to {expected}"
+            if (folder / expected).exists():   # macOS and Windows find it all the same
+                warnings.append(f"{expected}: {remark}")
+            else:
+                fault(expected, remark)
+        look, why = look_at(folder / actual)
+        if why:
+            fault(expected, f"{why}; draw this page again")
+            continue
+        looks[expected], slides[expected] = look, slide
+        width, height = look["size"]
+        print(f"{expected}: {width}x{height} ratio={width / height:.4f}")
+        if abs(width / height - RATIO) > args.ratio_tolerance:
+            fault(expected, f"ratio {width / height:.4f} is not 16:9")
+        if width < TOO_NARROW:
+            fault(expected, f"only {width} px wide, too small for a slide; draw it again at 1920x1080")
+        elif width < MIN_WIDTH:
+            warnings.append(f"{expected}: only {width} px wide, it will look blurred on a full slide (1920x1080 is the usual size)")
+    if any(same_name(name, other) for index, name in enumerate(expected_names) for other in expected_names[:index]):
+        errors.append("spec lists the same output file name more than once")
+    errors += [f"extra {name}: not in the spec; move rejected versions to a rejected/ folder" for name in listing
+               if Path(name).suffix.lower() in IMAGE_SUFFIXES and not name.startswith("._") and name not in on_disk.values()
+               and (folder / name).is_file()]
+
+    records = {name: read_record(folder / next((other for other in listing if same_name(other, f"{name}.ai.json")), f"{name}.ai.json"))
+               for name in looks}
+    locked = deck.get("style_lock", "golden_sample") == "golden_sample"
+    sample, style_problems = (golden_sample(spec, spec_path, folder, on_disk) if locked else (None, []))
+    twin_errors, twin_warnings, copies = picture_twins(looks, slides, records, sample, baked)
+    prompt_errors, prompt_warnings = prompt_remarks(looks, slides, records, spec, baked)
+    for names, text in twin_errors:
+        errors.append(f"{names[0]}: {text}")
+        unfinished += names
+    for names, text in prompt_errors:
+        errors.append(f"{', '.join(names)}: {text}")
+        unfinished += names
+    warnings += [f"{name}: {text}" for name, text in twin_warnings]
+    if sample:
+        style_problems += sample_problems(looks, records, sample, copies)
+    for name, text in style_problems:
+        text = f"{name}: {text}" if name else text
+        if args.allow_missing_style_ref:
+            warnings.append(f"{text} (allowed by --allow-missing-style-ref; report it)")
+        else:
+            errors.append(text)
+            unfinished.append(name)
+    warnings += prompt_warnings
+    for warning in warnings:
+        print(f"WARN {warning}")
+
+    if errors:
+        print("INVALID")
+        for error in errors:
+            print(f"- {error}")
+        if any("older version of the golden sample" in error for error in errors):
+            print("Only the words on the sample page changed, not the look? Keep the earlier sample as its own file and point "
+                  "style_reference to it; then only that page is redrawn (references/gates-and-redo.md).")
+        if sample and sample["page"] is None and any("golden sample" in error for error in errors) and any(
+                same_name(name, Path(sample["name"]).name) for name in expected_names):
+            print(f"style_reference is {sample['name']}, not this deck's own {Path(sample['name']).name}. When output was changed for a second "
+                  "deck, change style_reference too.")
+        todo = [name for name in dict.fromkeys(expected_names) if name in unfinished]
+        if todo:
+            print(f"pages that need work: {', '.join(todo)} ({len(todo)} of {len(expected_names)}"
+                  + ("; leave the others as they are)" if len(todo) < len(expected_names) else ")"))
+        return 1
+    print(f"VALID: exactly the {len(expected_names)} planned images exist and match the target ratio"
+          + ("; every page other than the golden sample was drawn with it" if locked and not style_problems else ""))
+    return 0
+
+
+def golden_sample(spec, spec_path, folder, on_disk):
+    """({name (as the spec writes it when it is not one of the pages), page (when it is one), sha, pixels}, []) or (None, [(None, why)])."""
+    design = spec.get("design_system") if isinstance(spec.get("design_system"), dict) else {}
+    value = str(design.get("style_reference") or "").strip()
+    if not value:
+        return None, [(None, "style_lock golden_sample needs design_system.style_reference (the approved sample's path)")]
+    path = find_reference(value, spec, spec_path, folder)
+    if path is None:
+        return None, [(None, f"golden sample not found: {value} (looked next to the spec and in the working folder)")]
+    look, why = look_at(path)
+    if why:
+        return None, [(None, f"golden sample {value} {why}")]
+    page = next((name for name, actual in on_disk.items() if _same_place(folder / actual, path)), None)
+    return {"name": page or value, "page": page, "sha": look["sha"], "pixels": look["pixels"]}, []
+AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_IMAGE_DECK_CHECKS_PY_02B61F4C58
+
+# yaml-image-deck/scripts/make_deck.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/make_deck.py")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/make_deck.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_MAKE_DECK_PY_65371E5246'
+#!/usr/bin/env python3
+"""依序跑完一份圖像簡報的每一關，哪一關沒過就停在那裡，後面的不跑。
+
+  spec     validate_spec.py；plate 另外先查可編輯字的字型、顏色、位置與放不放得下（這時還不需要任何圖）
+  images   verify_images.py 與 image-generator 的 ai_image_record.py check；兩個都跑完，一次列出所有要補的頁
+  pack     soil-image-deck 的 pack_pptx.py，模式照 spec 的 deck.output_mode
+  render   soil-image-deck 的 render_check.py
+
+  python-tools-python make_deck.py --spec spec.yaml --until spec     # 生圖前
+  python-tools-python make_deck.py --spec spec.yaml --until images   # 生圖途中：還剩哪幾頁
+  python-tools-python make_deck.py --spec spec.yaml                  # 打包並轉圖複查
+
+圖資料夾照 spec 每頁的 output（從 spec 所在的資料夾算起），PPTX 與轉圖結果放在它的上一層：slides/images 得到 slides/deck.pptx 與
+slides/render；資料夾叫別的名字時用它當檔名，slides/images_ch2 得到 slides/images_ch2.pptx 與 slides/images_ch2_render。
+每次都從第一關重跑，所以重畫一頁之後用同一行指令就好，不會拿舊的檢查結果打包。
+結束代碼：0 全部通過；1 有一關沒過；2 缺少技能或套件；3 轉圖時字型核對不到（render_check.py 的 UNVERIFIED，不算通過）；130 中途按 Ctrl-C。
+本機新增（2026-12-28），上游沒有這支。yaml-image-deck 與 soil-image-deck 各帶同一個檔，改一邊就複製到另一邊（測試會比對）。
+"""
+import argparse
+import datetime
+import importlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+STAGES = ("spec", "images", "pack", "render")
+
+
+def tool(skill, name):
+    """這個技能自己有就用自己的，沒有就用旁邊那個技能的。"""
+    return HERE / name if (HERE / name).is_file() else HERE.parents[1] / skill / "scripts" / name
+
+
+RECORD = tool("image-generator", "ai_image_record.py")
+PACK = tool("soil-image-deck", "pack_pptx.py")
+RENDER = tool("soil-image-deck", "render_check.py")
+NEEDS = {"spec": (("yaml", "PyYAML"),), "images": (("PIL", "Pillow"), RECORD), "pack": (("pptx", "python-pptx"), PACK), "render": (RENDER,)}
+
+
+class Gate:
+    """跑檢查程式、照樣印出它說的話，並記下有哪些提醒（同一條印兩次只算一條）。"""
+
+    def __init__(self):
+        self.warnings = set()
+        self.lines = []
+
+    def run(self, title, script, *arguments):
+        print(f"\n=== {title}（{script.name}）", flush=True)
+        done = subprocess.Popen([sys.executable, str(script), *map(str, arguments)], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUTF8": "1"})
+        try:
+            said = done.communicate()[0]
+        except KeyboardInterrupt:   # 它也收到同一個 Ctrl-C：等它把自己的暫存清掉
+            try:
+                done.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                done.kill()
+            raise
+        self.lines = said.decode("utf-8", "replace").splitlines()
+        print("\n".join(self.lines), flush=True)
+        self.warnings |= {line.strip() for line in self.lines if line.lstrip().startswith(("WARN", "[warn]", "NOTE"))}
+        return done.returncode
+
+    def remind(self, text):
+        print(f"[warn] {text}", flush=True)
+        self.warnings.add(text)
+
+    def value(self, key):
+        """render_check.py 印的 key=路徑。"""
+        return next((line.split("=", 1)[1] for line in self.lines if line.startswith(f"{key}=")), "")
+
+
+def missing(stage):
+    """這一關缺的技能與套件。"""
+    lacking = []
+    for need in NEEDS[stage]:
+        if isinstance(need, Path):
+            if not need.is_file():
+                lacking.append(f"{need.parents[1].name} 技能的 {need.name}")
+            continue
+        try:
+            importlib.import_module(need[0])
+        except ImportError:
+            lacking.append(f"Python 套件 {need[1]}")
+    return lacking
+
+
+HOW = "缺技能就一起安裝，缺套件就改用 python-tools-python 執行"
+
+
+def cannot_run(lacking):
+    print(f"\n缺少：{'、'.join(lacking)}。{HOW}。這不是規格或圖的問題。")
+    return 2
+
+
+def plate_text_check(gate, spec_path, spec, extra):
+    """打包程式的 plate 檢查，圖用空檔代替：字型與版面的錯，在畫任何一張圖之前就看得到。"""
+    with tempfile.TemporaryDirectory(prefix="make_deck_") as work:
+        for slide in spec["slides"]:
+            (Path(work) / Path(slide["output"].strip()).name).touch()
+        return gate.run("可編輯字", PACK, "--mode", "plate", "--spec", spec_path, "--images-dir", work, "--check-only", *extra)
+
+
+def stopped(stage, output=None):
+    print(f"\n停在「{stage}」：照上面的訊息修好，再跑同一行指令；後面的關卡都還沒跑。")
+    if output and output.is_file():
+        when = datetime.datetime.fromtimestamp(output.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+        print(f"{output} 是之前打包的（{when}），不是這次的內容，不要拿去交付。")
+    return 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--spec", type=Path, required=True)
+    parser.add_argument("--images-dir", type=Path, help="預設：spec 每頁 output 寫的資料夾；和 spec 寫的不同就停")
+    parser.add_argument("--output", type=Path, help="預設：圖資料夾上一層的 deck.pptx；資料夾不叫 images 時是 <資料夾名>.pptx（叫 deck 時是 deck_images.pptx）")
+    parser.add_argument("--render-dir", type=Path, help="預設：PPTX 旁邊的 render；PPTX 不叫 deck 時是 <檔名>_render")
+    parser.add_argument("--until", choices=STAGES, default="render", help="跑到這一關就停（預設跑完）")
+    parser.add_argument("--commercial", action="store_true", help="收費課程或營利用途：擋下不能商用的圖")
+    parser.add_argument("--allow-missing-style-ref", action="store_true",
+                        help="使用者同意改用不能帶參考圖的引擎時才加；回報要寫明")
+    parser.add_argument("--allow-overflow", action="store_true",
+                        help="plate：估算放不下的字只提醒；轉圖看過、確認沒溢出才加")
+    args = parser.parse_args(argv)
+    if args.render_dir and args.render_dir.exists() and not args.render_dir.is_dir():
+        parser.error(f"--render-dir {args.render_dir} 是檔案，要給資料夾")
+    last = STAGES.index(args.until)
+    overflow = ["--allow-overflow"] if args.allow_overflow else []
+
+    gate = Gate()
+    lacking = [need for stage in STAGES[:last + 1] for need in missing(stage)]
+    if lacking:
+        return cannot_run(lacking)
+    later = [need for stage in STAGES[last + 1:] for need in missing(stage)]
+    if later:
+        gate.remind(f"後面的關卡還缺：{'、'.join(later)}。{HOW}；先補上，免得圖都畫完才發現打包不了")
+
+    if gate.run("規格", HERE / "validate_spec.py", "--spec", args.spec):
+        return stopped("規格", args.output)
+    sys.path.insert(0, str(HERE))
+    from image_deck_checks import pictures_folder
+    from spec_yaml import read_spec
+    spec = read_spec(args.spec)[0]
+    mode = spec["deck"]["output_mode"]
+    images, problem = pictures_folder(spec, args.spec, args.images_dir)
+    if problem:
+        print(f"- {problem}")
+        return stopped("圖資料夾", args.output)
+    # slides/images -> slides/deck.pptx；slides/images_ch2 -> slides/images_ch2.pptx，兩份簡報才不會共用一個檔名
+    name = {"images": "deck", "deck": "deck_images"}.get(images.name.casefold(), images.name)
+    output = args.output or images.parent / f"{name}.pptx"
+    render = args.render_dir or output.parent / ("render" if output.stem == "deck" else f"{output.stem}_render")
+
+    if mode == "plate":
+        lacking = missing("pack")
+        if lacking:
+            return cannot_run(lacking)
+        if plate_text_check(gate, args.spec, spec, overflow):
+            return stopped("可編輯字", output)
+        swapped = next((line for line in gate.lines if line.startswith("[font]") and "都沒有" in line), None)
+        if swapped:   # 打包程式照樣通過，但字形和 spec 指定的不同
+            gate.remind(swapped.removeprefix("[font]").strip())
+    engines = ""
+    if last >= 1:
+        style = ["--allow-missing-style-ref"] if args.allow_missing_style_ref else []
+        pictures = gate.run("圖與樣張", HERE / "verify_images.py", "--spec", args.spec, "--images-dir", images, *style)
+        records = gate.run("AI 圖紀錄", RECORD, "check", images, *(["--commercial"] if args.commercial else []))
+        if pictures or records:
+            return stopped("圖與樣張" if pictures else "AI 圖紀錄", output)
+        engines = gate.lines[-1]
+    if last >= 2 and gate.run("打包", PACK, "--mode", mode, "--spec", args.spec, "--images-dir", images, "--output", output, *overflow):
+        return stopped("打包", output)
+    code, montage, report = 0, "", ""
+    if last >= 3:
+        code = gate.run("轉圖複查", RENDER, "--pptx", output, "--out-dir", render, "--spec", args.spec)
+        montage, report = gate.value("montage"), gate.value("report")
+
+    print(f"\n=== {'通過' if not code else '沒有通過'}：跑到 {args.until}；提醒 {len(gate.warnings)} 條"
+          + ("，逐條看過，不是故意的就修好再跑一次" if gate.warnings else ""))
+    facts = [("mode", mode), ("spec", args.spec.resolve())]
+    facts += [("images", images.resolve()), ("records", engines)] if last >= 1 else []
+    facts += [("pptx", output.resolve())] if last >= 2 else []
+    facts += [("montage", montage), ("report", report)] if last >= 3 else []
+    for key, value in facts:
+        print(f"{key}={value}")
+    if last >= 3:
+        print("PPTX 已打包，但轉圖複查沒過，還不能交付。" if code else "還沒完成：打開 montage 逐頁看過，才算可以交付。")
+    elif last == 2:
+        print("還沒轉圖複查，不能交付：不帶 --until 再跑一次。"
+              + (f"{render / 'montage.png'} 是之前那份的總覽，不是這份的。" if (render / "montage.png").is_file() else ""))
+    return code if code in (0, 3) else 1
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\n中途停止：這次沒有跑完，再跑同一行指令就會從頭檢查。")
+        sys.exit(130)
+AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_MAKE_DECK_PY_65371E5246
 
 # yaml-image-deck/scripts/spec_yaml.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/spec_yaml.py")"
@@ -608,8 +1597,8 @@ MAYBE_STRAY = re.compile(r"\"$|[\u3400-\u9fff.!?…]'$")
 LATEX = re.compile(
     r"(?<!\\)(?:\\\\)*\\([abef][A-Za-z]+|(?:v(?:ec|ar[a-z]+|ar[A-Z][a-z]+|ert|dots|ee|Dash|dash)|Lambda|Leftarrow|Leftrightarrow|Longrightarrow|Longleftrightarrow|Pi|Phi|Psi|Pr"
     r"|rho|right[a-z]*|rvert|rVert|rangle|rceil|rfloor|rm|theta|times|text[a-z]*|tau|triangle[a-z]*|therefore|tfrac|tilde|tanh"
-    r"|nabla|notin|newline|nonumber|nleq|ngeq|nmid|nparallel|nexists|tbinom|tiny)(?![A-Za-z]))")
-MAYBE_LATEX = re.compile(r"(?<!\\)(?:\\\\)*\\(neq?|nu|not|neg|tan|to|top)(?![A-Za-z])|(?<![A-Za-z])[C-Fc-f]:\\[a-z]")   # \ne-mail is a new line and e-mail
+    r"|nabla|notin|newline|nonumber|nleq|ngeq|tbinom|tiny)(?![A-Za-z]))")
+MAYBE_LATEX = re.compile(r"(?<!\\)(?:\\\\)*\\(?:(neq?|nu|not|neg|tan|to|top)(?![A-Za-z])|(nmid|nparallel|nexists)(?![A-Za-z-]))|(?<![A-Za-z])[C-Fc-f]:\\[a-z]")   # \ne-mail, \nmid-term: a new line and a word
 ANOTHER_COLOUR = re.compile(r"\s*#[0-9A-Fa-f]{3,8}\s*,\s*[^,，:：#]{1,30}:\s*[\"']?#")
 # Only here is 3.10 or NO worth a word; x: 0.50 and bold: yes are what they look like.
 TEXT_KEY = re.compile(r"text|title|point|label|name|caption|note|head|content|message|foot|quote|bullet|version|[\u3400-\u9fff]", re.I)
@@ -699,8 +1688,9 @@ def lost_text(text):
     return walk(yaml.compose(text, Loader=_Loader), None)
 
 
-def _doubt(node, text, alone, wording):
-    """Why this value may not be what was meant, or None. wording: it is a text on the slide, not a size or a switch."""
+def _doubt(node, text, alone, wording, drawn=False):
+    """Why this value may not be what was meant, or None. wording: it is a text on the slide, not a size or a switch;
+    drawn: it lies in visible_text, where nothing is a switch."""
     behind = text[node.end_mark.index:]
     if node.style:
         odd = MAYBE_LATEX.search(text[node.start_mark.index:node.end_mark.index]) if node.style == '"' else None
@@ -713,6 +1703,8 @@ def _doubt(node, text, alone, wording):
     kind, raw = node.tag.rsplit(":", 1)[-1], node.value
     if kind == "str" and re.match(r"[ \t]#[^\s#!]", behind):
         return "everything after the unquoted # is dropped; put the whole text in quotes if it belongs to it"
+    if drawn and kind == "bool":
+        return f"{raw} is read as {raw.lower() in ('yes', 'on', 'y', 'true')}, not as a word for the slide; put it in quotes"
     if wording and kind == "bool" and raw.lower() not in ("true", "false"):
         return f"{raw} is read as {raw.lower() in ('yes', 'on', 'y')}; put it in quotes if it is meant as text"
     if wording and kind in ("int", "float") and not raw.lstrip("+-").startswith("."):
@@ -735,23 +1727,24 @@ def doubtful_values(path):
     text = Path(path).read_text(encoding="utf-8")
     found, seen = [], set()
 
-    def walk(node, alone=False, wording=False):
+    def walk(node, alone=False, wording=False, drawn=False):
         if node is None or id(node) in seen:
             return
         seen.add(id(node))
         if isinstance(node, yaml.ScalarNode):
-            why = _doubt(node, text, alone, wording)
+            why = _doubt(node, text, alone, wording or drawn, drawn)
             if why:
                 found.append(f"{why}: {_place(node.start_mark, text)}")
         elif isinstance(node, yaml.SequenceNode):
             wording = wording or any(part.tag.endswith(":str") for part in node.value)
             for part in node.value:
-                walk(part, node.flow_style and len(node.value) == 1, wording)
+                walk(part, node.flow_style and len(node.value) == 1, wording, drawn)
         else:
             for key, value in node.value:
                 if isinstance(key, yaml.ScalarNode) and not key.style and key.tag.endswith(":bool"):
                     found.append(f"the key {key.value} is read as true or false, not as text; put it in quotes: {_place(key.start_mark, text)}")
-                walk(value, wording=isinstance(key, yaml.ScalarNode) and bool(TEXT_KEY.search(key.value)))
+                named = key.value if isinstance(key, yaml.ScalarNode) else ""
+                walk(value, wording=bool(TEXT_KEY.search(named)), drawn=drawn or named == "visible_text")
 
     walk(yaml.compose(text, Loader=_Loader))
     return found
@@ -818,27 +1811,39 @@ Local changes (2026-12-26, the same rules and words as soil-image-deck's validat
 - a spec that cannot be read (broken YAML, not UTF-8, missing) is INVALID with the line to fix, not a traceback; so is
   text YAML drops without a word (a colour with no closing quote hides the next key, see spec_yaml.lost_text);
 - a palette colour that is a number or an incomplete #code is an error.
+Local changes (2026-12-28):
+- refused before any image is made: a canvas that is not 16:9 (verify_images.py takes nothing else), speaker notes
+  written as a list or mapping (the packer leaves them out), output names that differ only in case (one file on macOS
+  and Windows);
+- warnings (still VALID): an empty role, core_point, semantic_structure or visual (it may be a note such as #待補), no
+  usable safe area, no words or too many words to draw on a baked page, words of a plate page that no overlay block
+  carries, a layout that references/layout-library.md does not give for the relationship, more items than the layout holds.
+The checks soil-image-deck makes too are in image_deck_checks.py; both skills carry the same file.
 """
 import argparse
 from pathlib import Path
 import re
 import sys
+import unicodedata
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
+    from image_deck_checks import (BAKED_TEXT_LIMIT, IMAGE_SUFFIXES, LAYOUTS as ALLOWED_LAYOUTS, canvas_remarks, drawn_length, notes_remarks,
+                                   palette_errors, pictures_folder, plate_remarks, words)
     from spec_yaml import read_spec, doubtful_values
 except ImportError as error:
     raise SystemExit(f"PyYAML is required: run this with python-tools-python, or pip install PyYAML ({error})")
 
 
-ALLOWED_LAYOUTS = {
-    "cover_hero", "question_focus", "misconception_dual", "comparison_split",
-    "process_timeline", "classification_grid", "case_scene_analysis",
-    "relationship_map", "data_focus", "summary_three", "action_next_step",
-    "section_divider",
-}
 SCHEMA_VERSION = "yaml_image_deck_v1"
-IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}   # what verify_images.py and pack_pptx.py look for
+# references/layout-library.md: which layouts show which relationship, and how many items they hold (a test compares them)
+LAYOUTS_FOR = {
+    "focus": {"cover_hero", "question_focus"}, "contrast": {"misconception_dual", "comparison_split"},
+    "sequence": {"process_timeline"}, "classification": {"classification_grid"}, "scenario": {"case_scene_analysis"},
+    "hierarchy": {"relationship_map"}, "causal": {"relationship_map"}, "metric": {"data_focus"},
+    "synthesis": {"summary_three"}, "action": {"action_next_step"}, "section": {"section_divider"},
+}
+MOST_ITEMS = {"process_timeline": 5, "classification_grid": 6, "summary_three": 3}
 DECK_ENUMS = {
     "output_mode": {"baked", "plate"},
     "planning_mode": {"quick", "yaml_spec"},
@@ -861,18 +1866,44 @@ def require(mapping, key, where, errors):
         errors.append(f"{where}: missing {key}")
 
 
-def palette_errors(palette):
-    """A colour may be described in words (暖米白, "#F5F1E8 暖米白"); a code must be a complete one."""
-    errors = []
-    for name, value in (palette.items() if isinstance(palette, dict) else ()):
-        code = re.match(r"\s*#([0-9A-Za-z]*)", value) if isinstance(value, str) else None
-        if value is None or value == "":
-            errors.append(f"design_system.palette.{name} is empty: write the colour in quotes, such as \"#173042\" (an unquoted # starts a comment)")
-        elif isinstance(value, (int, float)) and not isinstance(value, bool):
-            errors.append(f"design_system.palette.{name} is the number {value}: write the colour in quotes, such as \"#173042\"")
-        elif code and not re.fullmatch(r"[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8}", code[1]):
-            errors.append(f"design_system.palette.{name} is {value!r}, not a complete colour code such as \"#173042\"")
-    return errors
+def longest_list(value):
+    inside = list(value.values()) if isinstance(value, dict) else value if isinstance(value, list) else []
+    return max([len(value) if isinstance(value, list) else 0, *map(longest_list, inside)])
+
+
+def has_switch(value):
+    """Whether a True or False (an unquoted Yes or No) lies somewhere in the field."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    return any(map(has_switch, value)) if isinstance(value, list) else isinstance(value, bool)
+
+
+def slide_remarks(slide, mode, router):
+    """What looks unlike the plan on one page; it may be meant, so these are warnings."""
+    remarks = [f"{key} is empty; fill it in before this page is drawn" for key in ("role", "core_point", "semantic_structure", "visual")
+               if key in slide and not isinstance(slide[key], bool) and not words(slide[key])]
+    texts = words(slide.get("visible_text"))
+    if mode == "baked" and "visible_text" in slide:
+        if not texts and not has_switch(slide["visible_text"]):   # title: NO is pointed out as such
+            remarks.append("visible_text is empty, so the page will have no words; fine for a picture-only page")
+        elif drawn_length(texts) > BAKED_TEXT_LIMIT:   # soil-image-deck stops here; this skill also makes pages with more words
+            remarks.append(f"{drawn_length(texts):g} characters to draw into the picture (more than {BAKED_TEXT_LIMIT}): image engines get "
+                           "long Chinese wrong; shorten it, move the rest to speaker_only, or use plate")
+    if mode == "plate":
+        remarks += plate_remarks(slide)
+    layout = slide.get("layout")
+    layout_id = layout.get("id") if isinstance(layout, dict) else None
+    relation = slide.get("semantic_structure")
+    if not isinstance(layout_id, str) or layout_id not in ALLOWED_LAYOUTS or not isinstance(relation, str):
+        return remarks
+    fitting = LAYOUTS_FOR.get(relation, set()) | set(words(router.get(relation)))
+    if fitting and layout_id not in fitting:
+        remarks.append(f"layout {layout_id} does not show the relationship {relation} (layout_router and layout-library.md give "
+                       f"{', '.join(sorted(fitting))})")
+    if longest_list(slide.get("visible_text")) > MOST_ITEMS.get(layout_id, 99):
+        remarks.append(f"layout {layout_id} holds at most {MOST_ITEMS[layout_id]} items, visible_text lists "
+                       f"{longest_list(slide['visible_text'])}; split the page")
+    return remarks
 
 
 def main(argv=None):
@@ -892,6 +1923,9 @@ def main(argv=None):
     design = section(data, "design_system", errors)
     typography = section(design, "typography", errors, "design_system")
     rhythm = section(data, "rhythm_policy", errors)
+    router = data.get("layout_router") if isinstance(data, dict) and isinstance(data.get("layout_router"), dict) else {}
+    canvas_errors, warnings = canvas_remarks(data["canvas"]) if isinstance(data, dict) and "canvas" in data else ([], [])
+    errors += canvas_errors
     errors += palette_errors(design.get("palette"))
     if isinstance(data, dict) and "schema_version" in data and data["schema_version"] != SCHEMA_VERSION:
         errors.append(f"schema_version must be {SCHEMA_VERSION}, not {data['schema_version']!r}")
@@ -913,6 +1947,9 @@ def main(argv=None):
             continue
         for key in ("page", "role", "core_point", "semantic_structure", "layout", "visible_text", "visual", "output"):
             require(slide, key, where, errors)
+        notes_errors, notes_warnings = notes_remarks(slide)
+        errors += [f"{where}: {remark}" for remark in notes_errors]
+        warnings += [f"{where}: {remark}" for remark in notes_warnings + slide_remarks(slide, deck.get("output_mode"), router)]
         pages.append(slide.get("page"))
         layout = slide.get("layout")
         layout_id = layout.get("id") if isinstance(layout, dict) else None
@@ -953,9 +1990,11 @@ def main(argv=None):
     if deck.get("style_lock", "golden_sample") == "golden_sample" and not str(design.get("style_reference") or "").strip():
         errors.append("style_lock golden_sample needs design_system.style_reference (the approved sample's path)")
 
-    names = [Path(str(slide.get("output"))).name for slide in slides if isinstance(slide, dict) and slide.get("output")]
+    names = [unicodedata.normalize("NFC", Path(str(slide.get("output"))).name).casefold() for slide in slides if isinstance(slide, dict) and slide.get("output")]
     if len(names) != len(set(names)):
-        errors.append("slides: output file names must be unique")
+        errors.append("slides: output file names must be unique (upper and lower case count as the same)")
+    folder_problem = pictures_folder(data, path)[1] if isinstance(data, dict) else None
+    errors += [folder_problem] if folder_problem else []
 
     limit = rhythm.get("max_same_layout_in_row", 2)
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
@@ -981,7 +2020,7 @@ def main(argv=None):
             if isinstance(slide, dict) and (not isinstance(slide.get("overlay_blocks"), list) or not slide["overlay_blocks"]):
                 errors.append(f"page {slide.get('page')}: plate mode needs a non-empty overlay_blocks list")
 
-    for remark in doubtful_values(path):
+    for remark in warnings + doubtful_values(path):
         print(f"WARN {remark}")
     if errors:
         print("INVALID")
@@ -1002,185 +2041,22 @@ AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VALIDATE_SPEC_PY_95CCEC28C1
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/verify_images.py")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/verify_images.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VERIFY_IMAGES_PY_D0F52176BC'
 #!/usr/bin/env python3
-"""Check the generated slide images against spec.yaml before packaging.
+"""Check the generated slide images against spec.yaml before packaging: exit 0 VALID, 1 INVALID.
 
 Source: mathruffian-dot/yaml-image-deck scripts/verify_images.py (commit 8fd0e1e, MIT License,
 Copyright (c) 2026 三師爸 Sense Bar; full text in the skill folder's LICENSE).
-Local changes (2026-11-28; no longer byte-identical, merge upstream updates by hand):
-- also reports image files in the folder that the spec does not list (for example page_02_bad.png
-  left over from a regeneration) and fails, so the folder holds exactly the planned pages;
-- reports every missing page at once; duplicate output names fail.
-Local changes (2026-12-21, same check as soil-image-deck/scripts/verify_images.py; keep the two in step):
-- style_lock golden_sample: every page other than the sample itself must have an AI image record
-  (<image>.ai.json, image-generator's ai-image-record-v1) that belongs to the image as it is now (name and
-  sha256 match, otherwise it is stale) and lists the current sample among its references (by sha256).
-  A wrong name and a wrong sha256 are reported separately (a renamed picture needs a new record).
-  Only one page may be the golden sample picture itself; further pages with it are duplicates.
-- a spec that is not a mapping, or a page whose output is not a text path, is INVALID instead of a crash.
-  --allow-missing-style-ref turns these into warnings for an engine that cannot take a reference image.
-- (2026-12-26) so is a spec that cannot be read; the message names the line to fix (spec_yaml.py).
+The checks live in image_deck_checks.py, which soil-image-deck carries too; its head lists what stops a deck and what is
+only pointed out. The upstream checks (every page exists, 16:9) are still among them; merge upstream updates there by hand.
 """
-import argparse
-import hashlib
-import json
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from spec_yaml import read_spec
-    from PIL import Image
+    import PIL  # noqa: F401  image_deck_checks.py loads it when it opens the first picture
+    from image_deck_checks import look_at, verify as main  # noqa: F401
 except ImportError as error:
     raise SystemExit(f"PyYAML and Pillow are required: run this with python-tools-python, or pip install PyYAML Pillow ({error})")
-
-IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
-
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def find_reference(value, spec_path, folder):
-    """The golden sample file: as written, then relative to the spec, the working folder, the images folder."""
-    given = Path(str(value)).expanduser()
-    candidates = [given] if given.is_absolute() else [spec_path.parent / given, Path.cwd() / given, folder / given.name]
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    return None
-
-
-def style_reference_problems(spec, spec_path, folder, names):
-    """Pages whose AI record does not show the current golden sample among its reference images."""
-    deck = spec.get("deck") if isinstance(spec.get("deck"), dict) else {}
-    if deck.get("style_lock", "golden_sample") != "golden_sample":
-        return []
-    design = spec.get("design_system") if isinstance(spec.get("design_system"), dict) else {}
-    value = str(design.get("style_reference") or "").strip()
-    if not value:
-        return ["style_lock golden_sample needs design_system.style_reference (the approved sample's path)"]
-    sample = find_reference(value, spec_path, folder)
-    if sample is None:
-        return [f"golden sample not found: {value} (checked next to the spec, the working folder and the images folder)"]
-    sample_sha = sha256(sample)
-    problems = []
-    # The sample may sit in the deck (one of the pages) or elsewhere; either way only one page may be that picture.
-    sample_pages = 1 if any((folder / name).resolve() == sample.resolve() for name in names) else 0
-    for name in names:
-        image = folder / name
-        if not image.is_file():
-            continue
-        image_sha = sha256(image)
-        if image.resolve() == sample.resolve():
-            continue
-        if image_sha == sample_sha:
-            if sample_pages == 0:
-                sample_pages = 1  # the first page holding the sample picture is the sample
-            else:
-                problems.append(f"{name}: the same picture as the golden sample {sample.name} (a duplicate page)")
-            continue
-        record = folder / f"{name}.ai.json"
-        if not record.is_file():
-            problems.append(f"{name}: no AI image record ({record.name}), so nothing shows the golden sample was attached")
-            continue
-        try:
-            data = json.loads(record.read_text(encoding="utf-8"))
-            refs = data.get("references") or []
-        except (ValueError, AttributeError):
-            problems.append(f"{name}: {record.name} is not a valid record")
-            continue
-        if data.get("image") != name:
-            problems.append(f"{name}: the record names {data.get('image')!r}, not {name!r}; after renaming a picture, "
-                            "rewrite its record (image-generator ai_image_record.py write)")
-        if data.get("sha256") != image_sha:
-            problems.append(f"{name}: the record is stale (its sha256 belongs to another picture); "
-                            "the picture was redrawn or replaced without rewriting its record")
-        if data.get("image") != name or data.get("sha256") != image_sha:
-            continue
-        if not isinstance(refs, list):
-            refs = []
-        shas = {ref.get("sha256") for ref in refs if isinstance(ref, dict)}
-        files = {Path(str(ref.get("file", ""))).name for ref in refs if isinstance(ref, dict)}
-        if sample_sha in shas:
-            continue
-        if sample.name in files:
-            problems.append(f"{name}: drawn with an older version of the golden sample {sample.name}; redraw it with the current sample")
-        else:
-            problems.append(f"{name}: the golden sample {sample.name} was not attached as a reference image")
-    return problems
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--spec", required=True)
-    parser.add_argument("--images-dir", required=True)
-    parser.add_argument("--ratio-tolerance", type=float, default=0.01)
-    parser.add_argument("--allow-missing-style-ref", action="store_true",
-                        help="golden-sample problems become warnings (only for an engine that cannot take a "
-                             "reference image, after the user agreed; say so in the delivery report)")
-    args = parser.parse_args(argv)
-
-    spec_path = Path(args.spec)
-    spec, problem = read_spec(spec_path)
-    if problem:
-        print(f"INVALID\n- {problem}")
-        return 1
-    if not isinstance(spec, dict):
-        print(f"INVALID\n- {spec_path} is not a YAML mapping (run validate_spec.py first)")
-        return 1
-    folder = Path(args.images_dir)
-    target_ratio = 16 / 9
-    errors = []
-    if not folder.is_dir():
-        print(f"INVALID\n- images folder not found: {folder}")
-        return 1
-
-    expected_names = []
-    for index, slide in enumerate(spec.get("slides") or [], 1):
-        if not isinstance(slide, dict) or not isinstance(slide.get("output"), str) or not slide["output"].strip():
-            errors.append(f"slides[{index}]: output must be a file path written as text (run validate_spec.py first)")
-            continue
-        expected = Path(slide["output"]).name
-        expected_names.append(expected)
-        path = folder / expected
-        if not path.exists():
-            errors.append(f"missing {expected}")
-            continue
-        with Image.open(path) as image:
-            ratio = image.width / image.height
-            if abs(ratio - target_ratio) > args.ratio_tolerance:
-                errors.append(f"{expected}: ratio {ratio:.4f} is not 16:9")
-            print(f"{expected}: {image.width}x{image.height} ratio={ratio:.4f}")
-
-    if len(expected_names) != len(set(expected_names)):
-        errors.append("spec lists the same output file name more than once")
-    extra = sorted(p.name for p in folder.iterdir()
-                   if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and p.name not in expected_names)
-    for name in extra:
-        errors.append(f"extra {name}: not in the spec; move rejected versions to a rejected/ folder")
-
-    style_problems = style_reference_problems(spec, spec_path, folder, expected_names)
-    if args.allow_missing_style_ref:
-        for problem in style_problems:
-            print(f"WARN {problem} (allowed by --allow-missing-style-ref; report it)")
-    else:
-        errors += style_problems
-
-    if errors:
-        print("INVALID")
-        for error in errors:
-            print(f"- {error}")
-        return 1
-    print(f"VALID: exactly the {len(expected_names)} planned images exist and match the target ratio"
-          + ("" if style_problems or (spec.get("deck") if isinstance(spec.get("deck"), dict) else {}).get(
-              "style_lock", "golden_sample") != "golden_sample"
-             else "; every page other than the golden sample was drawn with it"))
-    return 0
-
 
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character still gets the line number
@@ -1188,10 +2064,825 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VERIFY_IMAGES_PY_D0F52176BC
 
+# yaml-image-deck/tests/test_image_deck_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_image_deck_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_image_deck_checks.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_IMAGE_DECK_CHECKS_PY_99150ED043'
+"""Tests of what yaml-image-deck and soil-image-deck share: image_deck_checks.py, make_deck.py and spec_yaml.py.
+
+Both skills carry this same file, so each of them is tested with its own spec template and validate_spec.py:
+
+    python-tools-python -m unittest discover -s tests
+    RUN_RENDER_TEST=1 python-tools-python -m unittest discover -s tests   # also converts with LibreOffice
+"""
+import contextlib
+import copy
+import importlib
+import importlib.util
+import io
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import yaml
+from PIL import Image, ImageDraw
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+NEIGHBOUR = SKILL.parent / {"yaml-image-deck": "soil-image-deck", "soil-image-deck": "yaml-image-deck"}.get(SKILL.name, "-")
+RECORD_PATH = SKILL.parent / "image-generator" / "scripts" / "ai_image_record.py"
+TEMPLATE = next((SKILL / "assets").glob("*spec-template.yaml"))
+SAMPLE = "page_02.png"   # both templates take the second page as the golden sample
+
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.object(sys, "path", [str(path.parent), *sys.path]):
+        spec.loader.exec_module(module)
+    return module
+
+
+CHECKS = load(SCRIPTS / "image_deck_checks.py", "shared_image_deck_checks")
+VALIDATE = load(SCRIPTS / "validate_spec.py", "shared_validate_spec")
+RECORD = load(RECORD_PATH, "shared_ai_image_record") if RECORD_PATH.is_file() else None
+PACK_PATH = next((path for path in (SCRIPTS / "pack_pptx.py", SKILL.parent / "soil-image-deck" / "scripts" / "pack_pptx.py") if path.is_file()), None)
+HAS_PPTX = importlib.util.find_spec("pptx") is not None
+
+
+def quiet(function, *args):
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        code = function(*args)
+    return code, out.getvalue()
+
+
+def picture(path, seed, size=(1280, 720)):
+    image = Image.new("RGB", size, (250, 245, 232))
+    draw = ImageDraw.Draw(image)
+    for part in range(4):
+        left = (seed * 97 + part * 211) % (size[0] - 60)
+        draw.rectangle((left, 40 + part * size[1] // 6, left + 60 + seed * 13 % 200, 90 + part * size[1] // 6), fill=(seed * 53 % 255, part * 60, 140))
+    image.save(path)
+
+
+@unittest.skipUnless(RECORD, "needs image-generator next to this skill")
+class DeckCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.images = self.root / "slides" / "images"
+        self.images.mkdir(parents=True)
+        self.spec = yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
+        self.pages = self.spec["slides"]
+        for number in (2, 1, 3):
+            picture(self.images / f"page_{number:02d}.png", number)
+            self.record(number)
+
+    def prompt(self, number):
+        page = self.pages[number - 1]
+        words = "".join(f"「{word}」" for word in CHECKS.words(page["visible_text"]))
+        return (f"A full 16:9 slide. Layout {page['layout']['id']}: title on the left.\n{page.get('visual')}\n"
+                f"Text: {words}\nTypography: bold rounded Traditional Chinese display lettering.")
+
+    def record(self, number, prompt=None, refs=None, engine="codex-cli", note=""):
+        refs = ([] if number == 2 else [self.images / SAMPLE]) if refs is None else refs
+        RECORD.write_record(self.images / f"page_{number:02d}.png", engine=engine, prompt=prompt or self.prompt(number), refs=refs, note=note)
+
+    def path(self, number):
+        return self.images / f"page_{number:02d}.png"
+
+    def save(self, name="spec.yaml", spec=None):
+        path = self.root / name
+        path.write_text(yaml.safe_dump(spec or self.spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        return path
+
+    def verify(self, *extra, spec=None):
+        return quiet(CHECKS.verify, ["--spec", str(self.save(spec=spec)), "--images-dir", str(self.images), *extra])
+
+    def validate(self, change):
+        spec = copy.deepcopy(self.spec)
+        change(spec)
+        return quiet(VALIDATE.main, ["--spec", str(self.save(spec=spec))])
+
+    def warnings(self, *extra):
+        code, out = self.verify(*extra)
+        self.assertEqual(code, 0, out)
+        return [line for line in out.splitlines() if line.startswith("WARN")]
+
+    def errors(self, *extra):
+        code, out = self.verify(*extra)
+        self.assertEqual(code, 1, out)
+        return [line for line in out.splitlines() if line.startswith("- ")]
+
+
+class SharedFilesTests(unittest.TestCase):
+    @unittest.skipUnless(NEIGHBOUR.is_dir(), "the other image deck skill is not installed next to this one")
+    def test_both_skills_carry_the_same_files(self):
+        for name in ("scripts/image_deck_checks.py", "scripts/make_deck.py", "scripts/spec_yaml.py", "tests/test_image_deck_checks.py", "references/gates-and-redo.md", "references/subagent-batching.md"):
+            self.assertEqual((SKILL / name).read_bytes(), (NEIGHBOUR / name).read_bytes(), f"{name}: copy the newer one to the other skill")
+
+    def test_the_skill_calls_make_deck(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for words in ("make_deck.py\" --spec spec.yaml --until spec", "--until images", "make_deck.py\" --spec spec.yaml  "):
+            self.assertIn(words, text)
+
+
+class SpecTests(DeckCase):
+    def test_the_template_is_quiet(self):
+        code, out = self.validate(lambda spec: None)
+        self.assertEqual((code, "WARN" in out), (0, False), out)
+
+    def test_only_a_16_9_canvas_goes_to_the_image_engine(self):
+        for ratio in ("9:16", "4:3", "1:1", "2x 1080x1920", "9:16 (1080x1920)", "1080x1920", "4：3", "3/2", 1.5):
+            for canvas in ({"target_ratio": ratio, "safe_area_pct": 6}, ratio):
+                code, out = self.validate(lambda spec: spec.update(canvas=canvas))
+                self.assertEqual(code, 1, canvas)
+                self.assertIn("this skill makes 16:9 slides only", out)
+        for ratio in ("16:9", "16：9", "16:9 (1920x1080)", "2x 1920x1080", "4K 16:9", "13.333 x 7.5 in", "1672x941", "16/9", 1.7778, "widescreen", "16:0", None, True):
+            self.assertEqual(self.validate(lambda spec: spec["canvas"].update(target_ratio=ratio))[0], 0, ratio)
+        for canvas in ("16:9", {}, None, ["16:9"]):   # said, not refused
+            code, out = self.validate(lambda spec: spec.update(canvas=canvas))
+            self.assertEqual((code, out.count("WARN canvas.safe_area_pct should give")), (0, 1), canvas)
+
+    def test_safe_area(self):
+        for area, warned in ((8, 0), ("6%", 0), ({"left": "6%", "right": 6.5, "top": 10, "bottom": "10 %"}, 0), ({"left": 6}, 1), ("some", 1), ({"left": 60, "right": 6, "top": 1, "bottom": 1}, 1)):
+            code, out = self.validate(lambda spec: spec["canvas"].update(safe_area_pct=area))
+            self.assertEqual((code, out.count("WARN canvas.safe_area_pct")), (0, warned), area)
+
+    def test_speaker_notes_the_packer_would_leave_out(self):
+        for notes in (["第一點", "第二點"], {"開場": "問好"}):
+            code, out = self.validate(lambda spec: spec["slides"][0].update(speaker_only=notes))
+            self.assertEqual(code, 1, notes)
+            self.assertIn("slides[1]: speaker_only must be one text", out)
+        for notes, warned in (("第一點\n第二點", 0), ("", 0), (None, 0), ([], 0), ({}, 0), ([None], 0), (2026, 1), (False, 1)):
+            code, out = self.validate(lambda spec: spec["slides"][0].update(speaker_only=notes))
+            self.assertEqual((code, out.count("WARN slides[1]: speaker_only is read as")), (0, warned), notes)
+
+    def test_names_and_folders(self):
+        self.assertIn("must be unique", self.validate(lambda spec: spec["slides"][2].update(output="slides/images/PAGE_01.png"))[1])
+        self.assertIn("different folders", self.validate(lambda spec: spec["slides"][2].update(output="slides/other/page_03.png"))[1])
+        self.assertEqual(self.validate(lambda spec: spec["slides"][2].update(output="page_03.png"))[0], 0)
+
+    def test_plate_words_no_block_carries(self):
+        def plate(spec):
+            spec["deck"]["output_mode"] = "plate"
+            for page in spec["slides"]:
+                page["overlay_blocks"] = [{"type": "body", "text": word, "x": 1, "y": 1, "w": 5, "h": 1} for word in CHECKS.words(page["visible_text"])]
+            spec["slides"][2]["visible_text"] = "新的標題\n"
+        code, out = self.validate(plate)
+        self.assertEqual((code, out.count("WARN")), (0, 1), out)
+        self.assertIn("slides[3]: no overlay block carries these words of visible_text: 新的標題", out)
+
+    def test_an_unquoted_yes_in_the_words_is_pointed_out(self):
+        text = self.save().read_text(encoding="utf-8")
+        title = self.pages[0]["visible_text"]["title"]
+        for value, warned in (("{left: Yes, right: No}", 2), ("[true, 甲]", 1), ("{left: 'Yes', right: \"No\"}", 0), ("{n: 3.10}", 1), ("{title: NO}", 1)):
+            path = self.root / "yes.yaml"
+            self.assertEqual(text.count(f"visible_text:\n    title: {title}\n"), 1)
+            path.write_text(text.replace(f"visible_text:\n    title: {title}\n", f"visible_text: {value}\n"), encoding="utf-8")
+            out = quiet(VALIDATE.main, ["--spec", str(path)])[1]
+            self.assertEqual(out.count("put it in quotes"), warned, out)
+
+
+class PictureTests(DeckCase):
+    def test_a_good_deck_is_quiet(self):
+        code, out = self.verify()
+        self.assertEqual((code, "WARN" in out), (0, False), out)
+        self.assertIn("every page other than the golden sample was drawn with it", out)
+
+    def test_damaged_pages_are_lines_not_crashes(self):
+        whole = self.path(3).read_bytes()
+        self.path(1).unlink()
+        for data, why in ((b"not a picture", "not a picture"), (b"", "not a picture"), (whole[:len(whole) // 2], "")):
+            self.path(3).write_bytes(data)
+            code, out = self.verify()
+            self.assertEqual(code, 1)
+            self.assertIn(f"- page_03.png: cannot be read ({why}", out)
+            self.assertIn("- missing page_01.png", out)          # the other pages are still reported
+            self.assertIn("pages that need work: page_01.png, page_03.png (2 of 3; leave the others as they are)", out)
+        self.path(3).unlink()
+        self.path(3).mkdir()
+        self.assertTrue(any("page_03.png: is not a file" in line for line in self.errors()))
+
+    @unittest.skipIf(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0, "needs file permissions")
+    def test_files_that_may_not_be_read(self):
+        for path, words in ((self.path(3), "page_03.png: cannot be read ("), (self.images / "page_03.png.ai.json", "page_03.png.ai.json is not a valid record")):
+            path.chmod(0)
+            self.addCleanup(path.chmod, 0o644)
+            self.assertTrue(any(words in line for line in self.errors()))
+            path.chmod(0o644)
+
+    def test_records_of_every_kind(self):
+        path = self.images / "page_03.png.ai.json"
+        good = path.read_bytes()
+        record = json.loads(good)
+        for data, words in ((b"\xef\xbb\xbf" + good, None), (b"{", "not a valid record"), (b"[]", "not a valid record"), (b"null", "not a valid record"), (b"[" * 200000, "not a valid record"),
+                            ("中文".encode("big5"), "not a valid record"), (json.dumps({**record, "references": [{"file": SAMPLE, "sha256": {}}]}).encode(), "older version"),
+                            (json.dumps({**record, "references": 5}).encode(), "was not attached"), (json.dumps({**record, "references": ["x", None]}).encode(), "was not attached")):
+            path.write_bytes(data)
+            if words:
+                self.assertTrue(any(words in line for line in self.errors()), data[:40])
+            else:
+                self.assertEqual(self.warnings(), [])
+        path.unlink()
+        self.assertIn("- page_03.png: no AI image record", self.errors()[0])
+
+    def test_small_pictures(self):
+        for size, blocked, words in (((192, 108), True, "only 192 px wide, too small"), ((639, 359), True, "only 639 px"), ((640, 360), False, "only 640 px wide, it will look blurred"), ((1279, 719), False, "only 1279 px"), ((1280, 720), False, None)):
+            picture(self.path(3), 3, size)
+            self.record(3)
+            found = self.errors() if blocked else self.warnings()
+            self.assertEqual(sum("px wide" in line for line in found), 1 if words else 0)
+            self.assertTrue(not words or any(words in line for line in found), found)
+
+    def test_companion_files_and_leftovers(self):
+        (self.images / "._page_03.png").write_bytes(b"\0" * 50)   # written by macOS on external disks
+        self.assertEqual(self.warnings(), [])
+        picture(self.images / "page_03_v2.png", 9)
+        self.assertIn("- extra page_03_v2.png: not in the spec", self.errors()[0])
+
+    def test_a_name_in_another_case_is_told_to_be_renamed(self):
+        for new in ("PAGE_01.PNG", "Page_01.png"):
+            for suffix in ("", ".ai.json"):
+                old = next(name for name in os.listdir(self.images) if CHECKS.same_name(name, f"page_01.png{suffix}"))
+                os.rename(self.images / old, self.images / "aside")
+                os.rename(self.images / "aside", self.images / (new + suffix))
+            code, out = self.verify()
+            self.assertEqual(code, 0 if (self.images / "page_01.png").exists() else 1)   # a disk that tells cases apart must be renamed
+            self.assertIn(f"page_01.png: on the disk it is called {new}", out)
+            self.assertNotIn("extra", out)
+            self.assertNotIn("record names", out)
+
+    def test_accents_written_as_two_characters(self):
+        nfc = unicodedata.normalize("NFC", "café.png")
+        nfd = unicodedata.normalize("NFD", nfc)
+        self.pages[0]["output"] = f"slides/images/{nfc}"
+        os.rename(self.path(1), self.images / nfc)
+        (self.images / "page_01.png.ai.json").unlink()
+        RECORD.write_record(self.images / nfc, engine="codex-cli", prompt=self.prompt(1), refs=[self.images / SAMPLE])
+        path = self.images / f"{nfc}.ai.json"
+        path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "image": nfd}), encoding="utf-8")
+        self.assertEqual(self.warnings(), [])
+
+    def test_a_spec_without_pages(self):
+        for slides in ([], 5, None, "page"):
+            code, out = self.verify(spec={**self.spec, "slides": slides})
+            self.assertEqual(code, 1)
+            self.assertIn("slides must be a non-empty list", out)
+
+    def test_the_folder_must_be_the_one_the_spec_names(self):
+        other = copy.deepcopy(self.spec)
+        for page in other["slides"]:
+            page["output"] = page["output"].replace("slides/", "slides_ch2/")
+        code, out = self.verify(spec=other)
+        self.assertEqual(code, 1)
+        self.assertIn("the spec puts its pictures in slides_ch2/images, not in", out)
+        inner = self.root / "plan" / "spec.yaml"                 # the spec may lie deeper in the project
+        inner.parent.mkdir()
+        inner.write_bytes(self.save().read_bytes())
+        self.assertEqual(quiet(CHECKS.verify, ["--spec", str(inner), "--images-dir", str(self.images)])[0], 0)
+        elsewhere = Path(tempfile.mkdtemp(dir=self.root)) / "spec.yaml"
+        away = self.root / "another"
+        shutil.copytree(self.images, away / "slides" / "images")
+        elsewhere.write_bytes(self.save().read_bytes())
+        self.assertEqual(quiet(CHECKS.verify, ["--spec", str(elsewhere), "--images-dir", str(away / "slides" / "images")])[0], 1)
+
+    def test_a_second_deck_that_still_names_the_first_ones_sample(self):
+        shutil.copytree(self.images, self.root / "slides_ch2" / "images")
+        for page in self.pages:
+            page["output"] = page["output"].replace("slides/", "slides_ch2/")
+        self.images = self.root / "slides_ch2" / "images"
+        for number in (2, 1, 3):
+            picture(self.path(number), number + 40)
+            self.record(number)
+        code, out = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_01.png: drawn with an older version of the golden sample slides/images/page_02.png;", out)
+        self.assertIn("style_reference is slides/images/page_02.png, not this deck's own page_02.png.", out)
+        self.spec["design_system"]["style_reference"] = "slides_ch2/images/page_02.png"
+        self.assertEqual(self.warnings(), [])
+        self.record(3, refs=[])
+        self.assertNotIn("style_reference is", self.verify()[1])
+
+    def test_the_sample_is_not_looked_for_by_name_alone(self):
+        self.spec["design_system"]["style_reference"] = "slides_ch1/images/page_02.png"
+        self.assertIn("golden sample not found: slides_ch1/images/page_02.png", self.errors()[0])
+        self.spec["design_system"]["style_reference"] = SAMPLE   # a bare name means the images folder
+        self.assertEqual(self.warnings(), [])
+
+
+class SamePictureTests(DeckCase):
+    def copy(self, source, target, **record):
+        shutil.copyfile(source, self.path(target))
+        self.record(target, **record)
+
+    def test_two_pages_with_different_words(self):
+        self.copy(self.path(1), 3)
+        self.assertEqual(self.errors(), ["- page_03.png: the same picture as page_01.png, but the spec gives the two pages different words; "
+                                         "look which of the two it belongs to and redraw the other"])
+        self.assertIn("pages that need work: page_01.png, page_03.png (2 of 3", self.verify()[1])   # either may be the wrong one
+        with Image.open(self.path(1)) as image:
+            image.save(self.path(3), compress_level=0)            # the same pixels in another file
+        self.record(3)
+        self.assertIn("the same picture as page_01.png", self.errors()[0])
+        with Image.open(self.path(1)) as image:
+            image.resize((1920, 1080)).save(self.path(3))
+        self.record(3)
+        self.assertIn("WARN page_03.png: almost the same picture as page_01.png", self.warnings()[0])
+
+    def test_the_same_words_in_any_order(self):
+        self.pages[0]["visible_text"] = {"title": "今天的議程", "items": ["骨架", "版型"]}
+        self.pages[2]["visible_text"] = {"items": ["版型", "骨架"], "title": "今天的議程"}
+        self.record(1)
+        self.copy(self.path(1), 3)
+        self.assertEqual(self.warnings(), ["WARN page_03.png: the same picture as page_01.png; fine only when both pages are meant to look alike"])
+
+    def test_plate_pages_may_share_a_picture(self):
+        self.spec["deck"]["output_mode"] = "plate"
+        self.copy(self.path(1), 3)
+        self.assertIn("page_03.png: the same picture as page_01.png; fine only", self.warnings()[0])
+        self.copy(self.path(2), 3, refs=[])                       # said to be shared, not drawn
+        self.assertIn("page_03.png: the same picture as the golden sample page_02.png; fine only", self.warnings()[0])
+        self.record(3)                                            # said to be drawn with the very picture it is
+        self.assertIn("- page_03.png: the golden sample page_02.png itself was saved as this page", self.errors()[0])
+        self.assertIn("pages that need work: page_03.png (1 of 3", self.verify()[1])
+        self.copy(self.path(1), 3, refs=[self.path(1), self.path(2)])
+        self.assertIn("- page_03.png: one of its own reference pictures was saved as this page", self.errors()[0])
+
+    def test_an_exact_copy_is_found_behind_a_near_one(self):
+        self.pages.append({**copy.deepcopy(self.pages[2]), "page": 4, "output": "slides/images/page_04.png", "visible_text": {"title": "第四頁"}})
+        with Image.open(self.path(1)) as image:
+            image = image.copy()
+        ImageDraw.Draw(image).point((5, 5), (0, 0, 0))            # page 3: nearly page 1; page 4: page 3 once more
+        image.save(self.path(3))
+        self.record(3)
+        self.copy(self.path(3), 4)
+        self.assertIn("- page_04.png: the same picture as page_03.png, but the spec gives", self.errors()[0])
+        self.copy(self.path(1), 3)                                # three times one picture; the first of them has the words of page 4
+        self.copy(self.path(1), 4)
+        self.pages[3]["visible_text"] = copy.deepcopy(self.pages[0]["visible_text"])
+        self.record(4)
+        self.assertEqual([line.split(",")[0] for line in self.errors()], ["- page_03.png: the same picture as page_01.png", "- page_04.png: the same picture as page_03.png"])
+
+    def test_the_sample_page_shown_twice(self):
+        self.copy(self.path(2), 3, refs=[])
+        self.assertEqual(self.errors(), ["- page_03.png: the same picture as the golden sample page_02.png (a duplicate page); "
+                                         "look which of the two it belongs to and redraw the other"])
+        self.assertIn("pages that need work: page_02.png, page_03.png (2 of 3", self.verify()[1])
+        self.assertEqual(self.errors("--allow-missing-style-ref"), self.errors())   # the flag is about engines, not copies
+        self.pages[2]["visible_text"] = copy.deepcopy(self.pages[1]["visible_text"])
+        self.record(3)
+        self.assertIn("page_03.png: the same picture as the golden sample page_02.png; fine only", self.warnings()[0])
+
+    def test_the_sample_saved_as_a_page(self):
+        kept = self.root / "slides" / "style" / "golden_sample.png"
+        kept.parent.mkdir()
+        self.spec["design_system"]["style_reference"] = "slides/style/golden_sample.png"
+        shutil.copyfile(self.path(2), kept)                       # taken from page 2, whose own record lists no sample
+        for number in (1, 3):
+            self.record(number, refs=[kept])
+        self.assertEqual(self.warnings(), [])
+        self.copy(kept, 1, refs=[kept])
+        wrong = ("- page_01.png: the golden sample slides/style/golden_sample.png itself was saved as this page; draw the page "
+                 "(a plate page that is meant to share it: record it without --ref)")
+        self.assertEqual(self.errors(), [wrong])                  # page 1 is blamed, not page 2
+        picture(self.path(2), 20)
+        self.record(2, refs=[kept])
+        self.assertEqual(self.errors(), [wrong])                  # and still after page 2 was redrawn
+        with Image.open(kept) as image:
+            image.save(self.path(1), compress_level=0)
+        self.record(1, refs=[kept])
+        self.assertEqual(self.errors(), [wrong])
+        self.spec["deck"]["style_lock"] = "none"
+        self.copy(self.path(3), 1, refs=[self.path(3)])
+        self.assertTrue(any("one of its own reference pictures was saved as this page" in line for line in self.errors()))
+
+    def test_only_the_sample_page_is_redrawn_when_the_old_sample_is_kept(self):
+        old = self.path(2).read_bytes()
+        picture(self.path(2), 21)
+        self.record(2)
+        code, out = self.verify()
+        self.assertIn("pages that need work: page_01.png, page_03.png", out)
+        self.assertIn("Keep the earlier sample as its own file", out)
+        kept = self.root / "slides" / "style" / "golden_sample.png"
+        kept.parent.mkdir()
+        kept.write_bytes(old)
+        self.record(2, refs=[kept])
+        self.spec["design_system"]["style_reference"] = "slides/style/golden_sample.png"
+        self.assertEqual(self.warnings(), [])
+
+
+class PromptTests(DeckCase):
+    def change(self, **fields):
+        self.pages[2].update(fields)
+        return self.warnings()
+
+    def test_words_that_changed_after_the_page_was_drawn(self):
+        self.pages[2]["visible_text"] = {"title": "用 ai 寫規格", "labels": ["骨架", "版型"]}
+        self.record(3)
+        self.assertEqual(self.warnings(), [])
+        lacks, draws = "does not have these words of the spec: ", "still draws words the spec does not have: "
+        for text, found in (({"title": "用 AI 寫規格", "labels": ["骨架", "版型"]}, (lacks + "用 AI 寫規格;", draws + "用 ai 寫規格.")),
+                            ({"title": "用 ai 寫規格", "labels": ["骨架"]}, (draws + "版型.",)), ({"title": "寫規格", "labels": ["骨架", "版型"]}, (draws + "用 ai 寫規格.",)),
+                            ({"title": "用 ai 寫規格！", "labels": ["骨架", "版型"]}, (lacks + "用 ai 寫規格！;", draws + "用 ai 寫規格.")), ({}, (draws + "用 ai 寫規格 / 骨架 / 版型.",)),
+                            ({"title": "用 ai 寫好規格"}, (lacks + "用 ai 寫好規格;", draws + "用 ai 寫規格 / 骨架 / 版型.")),
+                            ({"labels": ["版型", "骨架"], "title": "用ai寫規格"}, ())):
+            warned = self.change(visible_text=text)
+            self.assertEqual(len(warned), len(found), warned)
+            for line, words in zip(warned, found):
+                self.assertIn(f"WARN page_03.png: the recorded prompt {words}", line)
+        self.pages[2]["visible_text"] = {"title": "別份簡報", "labels": ["春天"]}
+        code, out = self.verify()
+        self.assertEqual((code, out.count("WARN")), (1, 0), out)
+        self.assertIn("- page_03.png: the recorded prompt has none of the words this page has now (別份簡報 / 春天), it draws 用 ai 寫規格 / 骨架 / 版型;", out)
+        self.assertIn("pages that need work: page_03.png (1 of 3", out)
+        self.spec["deck"]["output_mode"] = "plate"                # the words are not drawn there
+        self.assertEqual(self.change(visible_text="別的字"), [])
+
+    def test_a_page_is_not_stopped_for_the_way_its_words_are_written(self):
+        for words, sent in (("設計先有語法。", "「設計先有語法」"), ("開場。", "「開場」"), ("設計\n先有語法", "標題 \"設計 先有語法\""), ("設計先有語法嗎", "「設計先有語法」"), ("DESIGN FIRST", "Text: \"Design first\""), ("C#：入門", "「C# 入門」"),
+                            ("設計先有語法", "標題：設計先有語法\n標籤：骨架／版型"), ("設計先有語法", '{"title": "設計先有語法"}'), ("第２課", "「第2課」"), ("Three layers", "Title: Three layers."), ("🎉", "「🎉」"), ("甲", "『甲』"), ("2026", "“2026”")):
+            self.pages[2]["visible_text"] = {"title": words}
+            self.record(3, prompt=self.prompt(3).split("Text:")[0] + sent + "\nbold rounded lettering")
+            code, out = self.verify()
+            self.assertEqual(code, 0, (words, sent, out))
+        for words, sent in (("乙", "「甲」"), ("春天", "標題：設計先有語法"), ("Before and after", "\"Hello, world\""), ("🎉", "「🚀」"), ("4096", "「2026」")):
+            self.pages[2]["visible_text"] = {"title": words}
+            self.record(3, prompt=self.prompt(3).split("Text:")[0] + sent + "\nbold rounded lettering")
+            self.assertIn("has none of the words this page has now", self.errors()[0])
+
+    def test_a_title_quoted_in_pieces_is_found(self):
+        head = self.prompt(3).split("Text:")[0]
+        for words, sent in (("春天來了", "第一行「春天」，第二行「來了」"), ("25 分鐘", "one huge number 「25」 and a small 「分鐘」 under it"), ("學會提問", "「學會」 in dark blue, 「提問」 in orange"), ("Ask Better", '"Ask" in blue, "Better" in orange'), ("3 步驟", "a huge 「3」 with 「步驟」 beside it")):
+            self.pages[2]["visible_text"] = {"title": words}
+            self.record(3, prompt=f"{head}{sent}\nbold rounded lettering")
+            self.assertTrue(any("does not have these words of the spec" in line for line in self.warnings()), words)   # still said
+        for number, words, sent in ((2, "三個步驟就開始", "first line 「三個步驟」, second line 「就開始」"), (1, "番茄鐘怎麼用", "first line 「番茄鐘」, second line 「怎麼用」"), (3, "現在就按下開始", "first line 「現在就」, second line 「按下開始」")):
+            self.pages[number - 1]["visible_text"] = {"title": words}
+            self.record(number, prompt=f"{self.prompt(number).split('Text:')[0]}{sent}\nbold rounded lettering")
+        self.assertEqual(self.verify()[0], 0)                     # every page of the deck in two lines
+        self.pages[2]["visible_text"] = {"title": "春天來了"}
+        self.assertIn("page_03.png: the recorded prompt has none of the words", self.errors()[0])
+
+    def test_a_label_of_one_letter_is_looked_for_in_the_quotes(self):
+        self.pages[2]["visible_text"] = {"title": "選哪一個", "labels": ["B", "C"]}
+        self.record(3, prompt=self.prompt(3) + "\nA calm desk, 6 books.")
+        self.assertEqual(self.warnings(), [])
+        for labels in (["B", "C", "A"], ["B", "C", "6"]):
+            self.pages[2]["visible_text"]["labels"] = labels
+            self.assertIn(f"does not have these words of the spec: {labels[-1]};", self.warnings()[0])
+        self.record(3, prompt=self.prompt(3).split("Text:")[0] + "標題：選哪一個\n標籤：B／C／6\nbold rounded lettering")   # no quotes at all
+        self.assertEqual(self.warnings(), [])
+
+    def test_every_page_a_little_different_is_another_deck(self):
+        for number in (2, 1, 3):
+            self.pages[number - 1]["visible_text"] = {"title": f"第{number}課 光的折射"}
+            self.record(number)
+        self.assertEqual(self.warnings(), [])
+        for number in (1, 2, 3):
+            self.pages[number - 1]["visible_text"] = {"title": f"第{number + 3}課 光的折射"}
+        self.assertIn("page_01.png, page_02.png, page_03.png: no recorded prompt of this deck has the words its page has now", self.errors()[0])
+        self.assertIn("(3 of 3)", self.verify()[1])
+        self.pages[1]["visible_text"] = {"title": "第2課 光的折射"}        # one page is right: the others are reminders
+        self.assertEqual(sum("does not have these words" in line for line in self.warnings()), 2)
+
+    def test_a_plate_deck_with_another_decks_pictures(self):
+        self.spec["deck"]["output_mode"] = "plate"
+        mine = ["一杯水裡的吸管看起來折斷了", "光線從空氣斜斜射進水面", "漁夫瞄準比魚更深一點的位置"]
+        beans = ["咖啡豆落進手搖磨豆機", "熱水繞圈注入濾紙", "三只杯子排在木桌上"]
+        plain = ["A straw in a glass of water that looks broken", "Light entering the water surface at an angle", "A fisherman aiming slightly deeper than the fish"]
+
+        def drawn(briefs, head="Layout cover_hero: title on the left.\n"):
+            for number in (2, 1, 3):
+                self.record(number, prompt=f"{head}{briefs[number - 1]}\nNo text anywhere, calm area on the left.")
+
+        def spec(briefs):
+            for page, brief in zip(self.pages, briefs):
+                page["visual"] = brief
+        drawn(beans)
+        spec(mine)
+        self.assertIn("page_01.png, page_02.png, page_03.png: no recorded prompt of this deck asks for the picture its page asks for now", self.errors()[0])
+        self.assertIn("(3 of 3)", self.verify()[1])
+        for briefs in ([mine[0], *beans[1:]], ["手搖磨豆機裡落進幾顆咖啡豆", "濾紙上繞圈注入熱水", "木桌上排著三只杯子"], plain, ["杯子", "窗", "門"]):   # one page is right; reworded; another language; too short
+            spec(briefs)
+            self.assertEqual(self.verify()[0], 0, briefs)
+        for number, layout in ((2, "relationship_map"), (1, "cover_hero"), (3, "summary_three")):   # names the layouts, no picture
+            self.record(number, prompt=f"Layout {layout}: title on the left.\nNo text anywhere.")
+        self.assertEqual(self.verify()[0], 0)
+        zones = ("heading on the left third, large scene filling the right side, generous empty margin above", "five equal panels in one row, heading over them",
+                 "two balanced halves, a thin divider between them, heading across the top")
+        for briefs, said, stopped in ((plain, mine, 0), (mine, beans, 1)):   # long English places: a translation passes, another deck does not
+            spec(briefs)
+            for number in (2, 1, 3):
+                self.record(number, prompt=f"Layout cover_hero: {zones[number - 1]}.\n{said[number - 1]}\n畫面上不要有任何文字")
+            self.assertEqual(self.verify()[0], stopped, briefs)
+        spec([mine[0]] * 3)                                       # one picture asked for three times: nothing to compare it with
+        drawn(beans)
+        self.assertEqual(self.verify()[0], 0)
+        for head in ("", "Layout cover_hero: title on the left.\n"):   # translated, with remarks in the language of the brief
+            drawn([f"{one}, quiet morning, shallow depth, warm paper texture {number}. {two}" for number, (one, two) in enumerate(zip(
+                plain, ("左側大片留白，柔和的光線", "視線由左邊慢慢移到右邊", "近景特寫，粗糙紙張紋理")))], head=head)
+            spec(mine)
+            self.assertEqual(self.verify()[0], 0)
+        drawn(["", "", ""], head="")                              # an old prompt that says nothing about the picture
+        spec(mine)
+        self.assertIn("has neither layout.id nor visual", self.warnings()[0])
+
+    def test_invisible_characters_do_not_count(self):
+        self.record(3, prompt=self.prompt(3).replace("「", "「\u200b"))
+        self.pages[2]["visible_text"] = {"title": self.pages[2]["visible_text"]["title"][:2] + "\u200b" + self.pages[2]["visible_text"]["title"][2:]}
+        self.assertEqual(self.warnings(), [])
+
+    def test_quotes_that_are_not_words_to_draw(self):
+        self.pages[2]["visible_text"] = {"title": 'He said "Hi"', "body": "第一行\n第二行"}
+        base = self.prompt(3).replace("Text:", 'Text: {"title": "He said "Hi""}')
+        for extra in ("不要出現「浮水印」或 Logo。", "排除條件：不要出現「螢幕」、「投影幕」、「mockup」", 'Draw no "logo", "watermark" or "screen".', 'Avoid "glossy" plastic.', 'The mood is "calm".', "Match <image1>, no other words.", "「第一行」 above 「第二行」", "「第一行、第二行」", "照「" + self.pages[2]["visual"] + "」畫"):
+            self.record(3, prompt=f"{base}\n{extra}")
+            self.assertEqual(self.warnings(), [], extra)
+        self.pages[0]["visible_text"] = {"title": "Three layers", "labels": ["Base", "Layout"]}
+        self.record(1, prompt=self.prompt(1).split("Text:")[0] + 'Text: "Three layers", "Base", "Layout", "Text"\nThe mood is "calm".\nbold rounded lettering')
+        warned = [line for line in self.warnings() if "page_01" in line]
+        self.assertEqual(len(warned), 1)
+        self.assertIn("still draws words the spec does not have: Text.", warned[0])
+        self.record(3, prompt=base + "\nText: \"第三行\"")
+        self.assertTrue(any("page_03.png: the recorded prompt still draws words the spec does not have: 第三行" in line for line in self.warnings()))
+
+    def test_layout_or_picture_changed(self):
+        layout, visual = self.pages[2]["layout"], self.pages[2]["visual"]
+        self.assertIn("page_03.png: the recorded prompt does not have layout data_focus;", self.change(layout={"id": "data_focus"})[0])
+        self.assertIn("page_03.png: the recorded prompt does not have the picture brief (visual) as it is written now", self.change(layout=layout, visual="完全不同的畫面")[0])
+        self.spec["deck"]["output_mode"] = "plate"
+        self.assertEqual(len(self.change(layout=layout, visual="完全不同的畫面")), 1)
+        self.record(3, prompt="Layout data focus. 另一句 bold rounded lettering")
+        self.assertEqual(self.change(layout={"id": "data_focus"}, visual={"brief": "另一句"}), [])
+        both = self.change(layout={"id": "section_divider"}, visual="再換一句")   # nothing to tell it by: said once for all such pages
+        self.assertEqual(len(both), 1)
+        self.assertIn("page_03.png: the recorded prompt has neither layout.id nor visual of the spec", both[0])
+        self.assertEqual(self.change(layout={"id": "section_divider"}, visual=""), [])
+        self.pages[2]["visual_intent"] = self.pages[2].pop("visual") or visual   # specs handed over from soil-general-deck
+        self.record(3, prompt=f"section_divider {visual}")
+        self.assertEqual(self.warnings(), [])
+        self.assertIn("does not have the picture brief", self.change(visual_intent="又換一句")[0])
+
+    def test_rounded_lettering_is_asked_for_and_not_only_drawn(self):
+        self.pages[2]["visible_text"] = {"title": "圓周率"}
+        head = f"Layout {self.pages[2]['layout']['id']}. {self.pages[2]['visual']}\n「圓周率」\n"
+        for text, warned in (("", 1), ("warm background, thick text", 1), ("字體要粗圓、飽滿", 0), ("圓體繁中", 0), ("圓角的粗字", 0), ("Bold rounded\nTraditional Chinese lettering", 0), ("letters with round ends", 0), ("students around a table", 1)):
+            self.record(3, prompt=head + text)
+            self.assertEqual(sum("never asks for rounded lettering" in line for line in self.warnings()), warned, text)
+        self.pages[2]["visible_text"] = {"title": "選哪一個", "labels": ["A", "B", "o"]}   # letters of "bold rounded" itself
+        self.record(3)
+        self.assertEqual(self.warnings(), [])
+        self.record(3, prompt=self.prompt(3) + '\nA calm "glossy" look.')
+        self.assertEqual(self.warnings(), [])
+        for label in "Dd":                                        # not found in "Display" or "bold"; o is no longer a label
+            self.pages[2]["visible_text"]["labels"] = ["A", "B", label]
+            self.assertEqual(len(self.warnings()), 2)
+        self.pages[2]["visible_text"] = {"title": "圓的筆記"}      # the words to draw are not a request
+        self.record(3, prompt=head.replace("圓周率", "圓的筆記"))
+        self.assertIn("never asks for rounded lettering", self.warnings()[0])
+
+    def test_pages_from_different_engines(self):
+        self.record(3, engine="gemini-cli")
+        self.assertEqual(self.warnings(), ["WARN pages come from different engines, compare their style side by side: codex-cli page_01.png, page_02.png; gemini-cli page_03.png"])
+
+    def test_the_flag_for_engines_without_reference_pictures(self):
+        self.record(3, refs=[])
+        self.assertIn("the golden sample page_02.png was not attached", self.errors()[0])
+        self.assertIn("allowed by --allow-missing-style-ref", self.warnings("--allow-missing-style-ref")[0])
+
+
+@unittest.skipUnless(PACK_PATH and HAS_PPTX, "needs soil-image-deck next to this skill, and python-pptx (python-tools-python)")
+class MakeDeckTests(DeckCase):
+    """make_deck.py runs every gate in order and stops at the first one that fails."""
+
+    def setUp(self):
+        super().setUp()
+        self.deck = self.root / "slides" / "deck.pptx"
+
+    def make(self, *extra, spec=None, script=SCRIPTS / "make_deck.py", env=None):
+        done = subprocess.run([sys.executable, str(script), "--spec", str(spec or self.save()), *extra], stdin=subprocess.DEVNULL, cwd=self.root,
+                              capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1", **(env or {})})
+        self.assertNotIn("Traceback", done.stdout + done.stderr)
+        return done.returncode, done.stdout + done.stderr
+
+    def plate(self, spec=None):
+        spec = spec or self.spec
+        spec["deck"]["output_mode"] = "plate"
+        for page in spec["slides"]:
+            page["overlay_blocks"] = [{"type": "body", "text": "、".join(CHECKS.words(page["visible_text"])), "x": 0.8, "y": 0.5, "w": 11.5, "h": 1.8}]
+
+    def test_a_good_deck_is_packed(self):
+        code, out = self.make("--until", "pack")
+        self.assertEqual(code, 0, out)
+        from pptx import Presentation
+        self.assertEqual(len(Presentation(str(self.deck)).slides), 3)
+        for words in ("提醒 0 條", "mode=baked", f"pptx={self.deck}", "codex-cli 3 張", "還沒轉圖複查，不能交付"):
+            self.assertIn(words, out)
+        self.assertNotIn("之前那份的總覽", out)
+        (self.root / "slides" / "render").mkdir()
+        (self.root / "slides" / "render" / "montage.png").write_bytes(b"old")
+        self.assertIn("montage.png 是之前那份的總覽", self.make("--until", "pack")[1])
+
+    def test_a_bad_spec_stops_everything(self):
+        del self.spec["deck"]["output_mode"]
+        code, out = self.make()
+        self.assertEqual(code, 1)
+        self.assertIn("deck.output_mode is required", out)
+        self.assertIn("停在「規格」", out)
+        self.assertNotIn("verify_images.py", out)
+
+    def test_pictures_and_records_are_reported_together_and_nothing_is_packed(self):
+        self.assertEqual(self.make("--until", "pack")[0], 0)
+        before = self.deck.read_bytes()
+        self.path(3).unlink()
+        (self.images / "page_01.png.ai.json").unlink()
+        code, out = self.make()
+        self.assertEqual(code, 1)
+        for words in ("missing page_03.png", "FAIL page_01.png：沒有紀錄檔", "停在「圖與樣張」", "是之前打包的"):
+            self.assertIn(words, out)
+        self.assertNotIn("pack_pptx.py", out)
+        self.assertEqual(self.deck.read_bytes(), before)
+
+    def test_a_picture_that_fails_alone_stops_too(self):
+        self.path(3).unlink()
+        code, out = self.make("--until", "images")
+        self.assertEqual(code, 1)
+        self.assertIn("PASS：2 張", out)          # every record left is fine
+        self.assertIn("停在「圖與樣張」", out)
+
+    def test_a_record_that_fails_alone_stops_too(self):
+        for number in (2, 1, 3):
+            self.record(number, engine="other", note="test")
+        self.assertEqual(self.make("--until", "images")[0], 0)
+        code, out = self.make("--until", "images", "--commercial")
+        self.assertEqual(code, 1)
+        self.assertIn("停在「AI 圖紀錄」", out)
+
+    def test_the_second_deck_of_a_project_never_takes_the_first_ones_pictures(self):
+        for plate in (False, True):
+            if plate:
+                self.plate()
+            self.assertEqual(self.make("--until", "pack")[0], 0)
+            before = self.deck.read_bytes()
+            second = copy.deepcopy(self.spec)
+            for page in second["slides"]:
+                page["output"] = page["output"].replace("slides/", "slides_ch2/")
+            for sample in ("slides/images/page_02.png", "slides_ch2/images/page_02.png"):
+                second["design_system"]["style_reference"] = sample
+                path = self.save("spec_ch2.yaml", second)
+                code, out = self.make("--until", "pack", spec=path)
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"images folder not found: {self.root / 'slides_ch2' / 'images'}", out)
+                code, out = self.make("--until", "pack", "--images-dir", "slides/images", spec=path)
+                self.assertEqual(code, 1, out)
+                self.assertIn("停在「圖資料夾」", out)
+            self.assertEqual(self.deck.read_bytes(), before)
+            shutil.copytree(self.images, self.root / "slides_ch2" / "images")   # drawn: its deck goes next to its own pictures
+            code, out = self.make("--until", "pack", spec=path)
+            self.assertEqual(code, 0, out)
+            self.assertTrue((self.root / "slides_ch2" / "deck.pptx").is_file())
+            self.assertEqual(self.deck.read_bytes(), before)
+            shutil.rmtree(self.root / "slides_ch2")
+
+    def test_two_picture_folders_side_by_side_give_two_decks(self):
+        self.assertEqual(self.make("--until", "pack")[0], 0)
+        before = self.deck.read_bytes()
+        os.rename(self.images, self.root / "slides" / "images_ch2")
+        for page in self.pages:
+            page["output"] = page["output"].replace("/images/", "/images_ch2/")
+        self.spec["design_system"]["style_reference"] = "slides/images_ch2/page_02.png"
+        code, out = self.make("--until", "pack")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"pptx={self.root / 'slides' / 'images_ch2.pptx'}", out)
+        self.assertEqual(self.deck.read_bytes(), before)
+        self.assertFalse((self.root / "slides" / "_prev").exists())
+        (self.root / "slides" / "images_ch2_render").mkdir()
+        (self.root / "slides" / "images_ch2_render" / "montage.png").write_bytes(b"old")
+        self.assertIn("images_ch2_render/montage.png 是之前那份的總覽", self.make("--until", "pack")[1])
+        os.rename(self.root / "slides" / "images_ch2", self.root / "slides" / "deck")
+        for page in self.pages:
+            page["output"] = page["output"].replace("/images_ch2/", "/deck/")
+        self.spec["design_system"]["style_reference"] = "slides/deck/page_02.png"
+        code, out = self.make("--until", "pack")
+        self.assertEqual(code, 0, out)
+        self.assertIn("deck_images.pptx", out)
+        self.assertEqual(self.deck.read_bytes(), before)
+
+    def test_plate_text_is_checked_before_any_picture_exists(self):
+        self.plate()
+        for path in self.images.iterdir():
+            path.unlink()
+        block = self.pages[1]["overlay_blocks"][0]
+        block["color"] = "txet"
+        code, out = self.make("--until", "spec")
+        self.assertEqual(code, 1)
+        self.assertIn("txet", out)
+        self.assertIn("停在「可編輯字」", out)
+        self.assertNotIn("找不到底圖", out)
+        del block["color"]
+        code, out = self.make("--until", "spec")
+        self.assertEqual(code, 0, out)
+        self.assertIn("mode=plate", out)
+        block["h"] = 0.1
+        self.assertEqual(self.make("--until", "spec")[0], 1)
+        self.assertEqual(self.make("--until", "spec", "--allow-overflow")[0], 0)
+
+    def test_a_reminder_is_counted_once(self):
+        self.plate()
+        self.pages[0]["overlay_blocks"].append({"type": "muted", "text": "註", "x": 1, "y": 6, "w": 3, "h": 0.6})
+        code, out = self.make("--until", "pack")   # the plate check runs twice and warns about the missing colour twice
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.count("design_system.palette 沒有 muted"), 2)
+        self.assertIn("提醒 1 條", out)
+
+    def test_another_font_than_the_spec_asks_for_is_a_reminder(self):
+        self.plate()
+        self.spec["design_system"]["typography"]["plate_font_preferences"] = ["沒有這套圓體 9.9"]
+        code, out = self.make("--until", "spec")
+        self.assertEqual(code, 0, out)
+        self.assertIn("提醒 1 條", out)
+
+    def test_what_is_missing_is_named_before_anything_is_checked(self):
+        alone = self.root / "alone" / SKILL.name
+        shutil.copytree(SCRIPTS, alone / "scripts", ignore=shutil.ignore_patterns("__pycache__", "pack_pptx.py", "render_check.py"))
+        script = alone / "scripts" / "make_deck.py"
+        code, out = self.make("--until", "spec", script=script)
+        self.assertEqual(code, 0, out)                        # the spec can be checked, but not a word too late
+        for words in ("[warn] 後面的關卡還缺", "image-generator 技能的 ai_image_record.py", "soil-image-deck 技能的 pack_pptx.py", "提醒 1 條"):
+            self.assertIn(words, out)
+        code, out = self.make("--until", "images", script=script)
+        self.assertEqual(code, 2)
+        self.assertIn("缺少：image-generator 技能的 ai_image_record.py。", out)
+        self.assertNotIn("===", out)
+
+    def test_missing_packages_are_not_blamed_on_the_spec(self):
+        for module, name in (("yaml", "PyYAML"), ("PIL", "Pillow"), ("pptx", "python-pptx")):
+            broken = self.root / f"without_{module}"
+            broken.mkdir()
+            (broken / f"{module}.py").write_text(f"raise ImportError('No module named {module}')", encoding="utf-8")
+            code, out = self.make("--until", "pack", env={"PYTHONPATH": str(broken)})
+            self.assertEqual(code, 2, out)
+            self.assertIn(f"Python 套件 {name}", out)
+            self.assertNotIn("停在", out)
+
+    def test_a_render_folder_that_is_a_file(self):
+        (self.root / "r").write_text("x")
+        code, out = self.make("--render-dir", "r")
+        self.assertEqual(code, 2)
+        self.assertIn("是檔案", out)
+        self.assertFalse(self.deck.exists())
+
+    @unittest.skipIf(os.name == "nt", "signals and permissions of macOS and Linux")
+    def test_an_interrupted_run_leaves_the_old_deck(self):
+        self.assertEqual(self.make("--until", "pack")[0], 0)
+        before = self.deck.read_bytes()
+        stub = self.root / "slow"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(   # every write of the new file waits, so that the signal falls into it
+            "import sys\nif sys.argv[0].endswith('pack_pptx.py') or 'pack_pptx' in ' '.join(sys.argv):\n    import time, zipfile\n    old = zipfile.ZipFile.writestr\n"
+            "    def slow(self, *a, **k):\n        old(self, *a, **k)\n        open(r'%s', 'w').close()\n        time.sleep(5)\n    zipfile.ZipFile.writestr = slow\n" % (self.root / "writing"), encoding="utf-8")
+        run = subprocess.Popen([sys.executable, str(SCRIPTS / "make_deck.py"), "--spec", str(self.save()), "--until", "pack"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": str(stub)}, start_new_session=True,
+                               preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))   # a test started in the background ignores it
+        end = time.time() + 60
+        while not (self.root / "writing").exists() and run.poll() is None and time.time() < end:
+            time.sleep(0.05)
+        self.assertTrue((self.root / "writing").exists())
+        os.killpg(run.pid, signal.SIGINT)
+        out = run.communicate(timeout=60)[0].decode("utf-8")
+        self.assertEqual(run.returncode, 130, out)
+        self.assertIn("這次沒有跑完", out)
+        self.assertEqual(self.deck.read_bytes(), before)
+        self.assertFalse((self.root / "slides" / "_prev").exists())
+        self.assertEqual(list((self.root / "slides").glob(".pack_pptx_*")), [])
+
+    @unittest.skipUnless(os.environ.get("RUN_RENDER_TEST"), "set RUN_RENDER_TEST=1 to convert with LibreOffice")
+    def test_the_whole_way(self):
+        code, out = self.make()
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS：3 頁", out)
+        self.assertTrue((self.root / "slides" / "render" / "montage.png").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_IMAGE_DECK_CHECKS_PY_99150ED043
+
 # yaml-image-deck/tests/test_scripts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_scripts.py")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_scripts.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_SCRIPTS_PY_77D9A7B274'
 """Tests for the yaml-image-deck scripts: python3 -m unittest discover -s tests (needs PyYAML and Pillow).
+What it shares with soil-image-deck is tested in test_image_deck_checks.py.
 
 Packing is soil-image-deck's pack_pptx.py; the last test checks that it accepts this skill's spec
 when soil-image-deck sits next to this skill and python-pptx is installed.
@@ -1286,7 +2977,7 @@ class YamlDeckTests(unittest.TestCase):
         self.images.mkdir(parents=True)
         self.spec = yaml.safe_load((SKILL / "assets" / "spec-template.yaml").read_text(encoding="utf-8"))
         for page in (1, 2, 3):
-            image = Image.new("RGB", (192, 108), (30 * page, 90, 140))
+            image = Image.new("RGB", (640, 360), (30 * page, 90, 140))
             image.paste((250, 250, 250), (20, 20, 120, 60))
             image.save(self.images / f"page_{page:02d}.png")
         sample = self.images / "page_02.png"  # the template's style_reference
@@ -1384,11 +3075,11 @@ class YamlDeckTests(unittest.TestCase):
 
         for wanted, texts in (
                 ("blocked", ("p: {a: \"#173042, 主 色: '#176B87'\"}\n", 's: {title: Hello, world}\n', 's: {title:設計}\n', 's: {left:6, right:6}\n', 's: {title :"設計"}\n',
-                             'a: "\\Phi 與 \\ell"\n', 'a: "\\varphi"\n', 'a: "a \\nmid b"\n', 'a: "\\arctan x"\n', 'a: 1\nb: 2\na: 3\n', 's:\n- {title:"設計", b: 1}\n', '底 色: "暖米白\n主 色: 深藍"\n', 'a: "\\theta"\n', 'a: "3 \\times 4"\n',
+                             'a: "\\Phi 與 \\ell"\n', 'a: "\\varphi"\n', 'a: "\\arctan x"\n', 'a: 1\nb: 2\na: 3\n', 's:\n- {title:"設計", b: 1}\n', '底 色: "暖米白\n主 色: 深藍"\n', 'a: "\\theta"\n', 'a: "3 \\times 4"\n',
                              'a: "\\frac{1}{2}"\n', 'a: "\\right)"\n')),
-                ("warned", ('a: 重點 #1 光\n', 'a: ##標題\n', 'a:\n  #1 重點\nb: 1\n', 'title: NO\n', 'title: on\n', 'title: 3.10\n', 'title: 007\n', 'a: [甲, 3.10]\n', 'NO: x\n', 'a: "C:\\new"\n', 'a: "x \\neq y"\n', 'a: 約 5cm"\n', "a: Close with…'\n", 'a: [骨架，版型，內容]\n',
+                ("warned", ('a: "a \\nmid b"\n', 'a: "Lines that are\\nparallel"\n', 'a: 重點 #1 光\n', 'a: ##標題\n', 'a:\n  #1 重點\nb: 1\n', 'title: NO\n', 'title: on\n', 'title: 3.10\n', 'title: 007\n', 'a: [甲, 3.10]\n', 'NO: x\n', 'a: "C:\\new"\n', 'a: "x \\neq y"\n', 'a: 約 5cm"\n', "a: Close with…'\n", 'a: [骨架，版型，內容]\n',
                             'a: Q3 2026"\n', 'a: 27"\n', 'a: 寬 5½"\n', 'a: 尺寸 N"\n', 'a: 鍵盤上的 "\n', "a: 折射'\n", 'a:\n- 甲\n  - 乙\n')),
-                ("fine", ("a: '\\theta'\n", 'a: \\theta\n', 'a: "\\\\theta"\n', 'a: "第一行\\n第二行"\n', 'a: "\\nto be"\n', 'a: true\n', 'a: 3.5\n', 'x: 0.50\nbold: yes\nbox: [0.50, 1.20]\n', 'a: "Steps:\\nopen the box"\n', 'a: "step one\\vline two"\n', 'a: "one\\Ltwo"\n', 'show: on    #預設\n', 'a: "聯絡\\n電話"\n', '1: a\n"1": b\n', 'p: "#F5F1E8, hover: #EEE8DC"\n', 's: {a: , b: 1}\n', 's: {title: "Hello, world"}\n', 'a: 2026-12-26\n', 'a: 重點 # 說明\n',
+                ("fine", ('a: "Week 8\\nmid-term"\n', "a: '\\theta'\n", 'a: \\theta\n', 'a: "\\\\theta"\n', 'a: "第一行\\n第二行"\n', 'a: "\\nto be"\n', 'a: true\n', 'a: 3.5\n', 'x: 0.50\nbold: yes\nbox: [0.50, 1.20]\n', 'a: "Steps:\\nopen the box"\n', 'a: "step one\\vline two"\n', 'a: "one\\Ltwo"\n', 'show: on    #預設\n', 'a: "聯絡\\n電話"\n', '1: a\n"1": b\n', 'p: "#F5F1E8, hover: #EEE8DC"\n', 's: {a: , b: 1}\n', 's: {title: "Hello, world"}\n', 'a: 2026-12-26\n', 'a: 重點 # 說明\n',
                           'a: ["骨架，版型"]\n', "a: students'\n", 'a: "第一行\n  主 色: 深藍"\n', 'a: "3.10"\n', 'a: &x {c: 1}\nb:\n  <<: *x\n  c: 2\n', 'a:\n#待辦\nb: 1\n'))):
             for text in texts:
                 with self.subTest(text=text):
@@ -1520,7 +3211,7 @@ class YamlDeckTests(unittest.TestCase):
         self.assertEqual(self.validate(spec)[0], 1)
 
     def test_verify_reports_leftovers(self):
-        Image.new("RGB", (192, 108)).save(self.images / "page_01_old.png")
+        Image.new("RGB", (640, 360)).save(self.images / "page_01_old.png")
         code, out = quiet(VERIFY.main, ["--spec", str(self.write()), "--images-dir", str(self.images)])
         self.assertEqual(code, 1)
         self.assertIn("extra page_01_old.png", out)
@@ -1549,12 +3240,12 @@ class YamlDeckTests(unittest.TestCase):
         self.assertEqual(self.verify(spec=spec)[0], 0)
 
     def test_verify_reports_stale_record_and_older_sample(self):
-        Image.new("RGB", (192, 108), "blue").save(self.images / "page_03.png")  # redrawn, record not rewritten
+        Image.new("RGB", (640, 360), "blue").save(self.images / "page_03.png")  # redrawn, record not rewritten
         code, out = self.verify()
         self.assertEqual(code, 1)
         self.assertIn("page_03.png: the record is stale", out)
         write_record(self.images / "page_03.png", [self.images / "page_02.png"])
-        Image.new("RGB", (192, 108), "red").save(self.images / "page_02.png")  # sample redrawn afterwards
+        Image.new("RGB", (640, 360), "red").save(self.images / "page_02.png")  # sample redrawn afterwards
         write_record(self.images / "page_02.png")
         code, out = self.verify()
         self.assertEqual(code, 1)
@@ -1565,7 +3256,7 @@ class YamlDeckTests(unittest.TestCase):
         (self.images / "page_03.png").write_bytes((self.images / "page_02.png").read_bytes())
         code, out = self.verify()
         self.assertEqual(code, 1)
-        self.assertIn("page_03.png: the same picture as the golden sample page_02.png (a duplicate page)", out)
+        self.assertIn("page_03.png: the golden sample page_02.png itself was saved as this page", out)
         listed = self.root / "list.yaml"
         listed.write_text("- a\n", encoding="utf-8")
         code, out = quiet(VERIFY.main, ["--spec", str(listed), "--images-dir", str(self.images)])
@@ -1576,19 +3267,6 @@ class YamlDeckTests(unittest.TestCase):
         code, out = self.verify(spec=spec)
         self.assertEqual(code, 1)
         self.assertIn("slides[1]: output must be a file path written as text", out)
-
-    def test_verify_helpers_match_soil_image_deck(self):
-        other = SKILL.parent / "soil-image-deck" / "scripts" / "verify_images.py"
-        if not other.is_file():
-            self.skipTest("soil-image-deck not installed next to this skill")
-        import ast
-
-        def functions(path):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            return {node.name: ast.dump(node) for node in tree.body if isinstance(node, ast.FunctionDef)}
-        mine, theirs = functions(SCRIPTS / "verify_images.py"), functions(other)
-        for name in ("sha256", "find_reference", "style_reference_problems"):
-            self.assertEqual(mine[name], theirs[name], f"{name} differs between the two verify_images.py")
 
     @unittest.skipUnless(PACK, "needs soil-image-deck next to this skill and python-pptx (python-tools-python)")
     def test_soil_packer_accepts_this_schema_in_plate_mode(self):
@@ -1610,10 +3288,68 @@ class YamlDeckTests(unittest.TestCase):
     @unittest.skipUnless(PACK, "needs soil-image-deck next to this skill and python-pptx (python-tools-python)")
     def test_soil_packer_accepts_this_schema(self):
         out = self.root / "deck.pptx"
-        Image.new("RGB", (192, 108)).save(self.images / "page_02_bad.png")
+        Image.new("RGB", (640, 360)).save(self.images / "page_02_bad.png")
         quiet(PACK.pack_baked, self.images, out, self.spec)
         from pptx import Presentation
         self.assertEqual(len(Presentation(str(out)).slides), 3)
+
+    # 2026-12-28
+    def edited(self, change):
+        spec = copy.deepcopy(self.spec)
+        change(spec)
+        return self.validate(spec)
+
+    def test_an_empty_field_is_a_reminder(self):   # it may be a note to oneself such as "visual: #待補"
+        for key in ("role", "core_point", "semantic_structure", "visual"):
+            for value, warned in (("", 1), ("  ", 1), (None, 1), ({}, 1), ([], 1), ({"brief": ""}, 1), ({"brief": "三層玻璃"}, 0), (False, 0)):
+                code, out = self.edited(lambda s: s["slides"][1].update({key: value}))
+                self.assertEqual((code, out.count(f"WARN slides[2]: {key} is empty")), (0, warned), (key, value))
+
+    def test_what_looks_unlike_the_plan_is_a_reminder(self):
+        self.assertNotIn("WARN", self.validate(self.spec)[1])   # the template itself is quiet
+
+        def page(**fields):
+            return lambda s: s["slides"][1].update(fields)
+
+        def plate(s):
+            s["deck"]["output_mode"] = "plate"
+            for slide in s["slides"]:
+                slide["overlay_blocks"] = [{"type": "title", "text": "設計先有\n語法 三層一起工作"}, {"type": "body", "text": "骨架、版型"}]
+
+        for change, wanted in (
+                (lambda s: s["canvas"].pop("safe_area_pct"), ["canvas.safe_area_pct should give"]),
+                (lambda s: s.update(layout_router=[{"focus": "cover_hero"}]), []),
+                (page(visible_text={}), ["slides[2]: visible_text is empty"]),
+                (page(visible_text={"title": False}), ["is read as False, not as a word for the slide"]),
+                (page(visible_text={"title": "一二三四五六七八九十", "body": "一二三四五六七八九十，A！"}), ["slides[2]: 20.5 characters to draw"]),
+                (page(visible_text={"title": "一二三四五六七八九十", "body": "一二三四五六七八九十，！"}), []),
+                (plate, ["slides[2]: no overlay block carries these words of visible_text: 內容;", "slides[3]: no overlay block carries these words of visible_text: 一致但不重複;"]),
+                (lambda s: (plate(s), s["slides"][1].update(visible_text="骨架\n三層一起工作"), s["slides"][2].update(visible_text="語法")), []),
+                (page(semantic_structure="sequence"), ["slides[2]: layout relationship_map does not show the relationship sequence"]),
+                (lambda s: (s["layout_router"].update(sequence="relationship_map"), s["slides"][1].update(semantic_structure="sequence")), []),
+                (page(semantic_structure="自訂關係"), []),
+                (page(semantic_structure="sequence", layout={"id": "process_timeline"}, visible_text={"steps": list("一二三四五六")}), ["slides[2]: layout process_timeline holds at most 5 items, visible_text lists 6"]),
+                (page(semantic_structure="sequence", layout={"id": "process_timeline"}, visible_text={"steps": list("一二三四五")}), [])):
+            code, out = self.edited(change)
+            self.assertEqual(code, 0, out)
+            warned = [line for line in out.splitlines() if line.startswith("WARN")]
+            self.assertEqual(len(warned), len(wanted), out)
+            for line, words in zip(warned, wanted):
+                self.assertIn(words, line)
+
+    def test_the_layout_tables_match_the_reference(self):
+        import re
+        listed = {}
+        for line in (SKILL / "references" / "layout-library.md").read_text(encoding="utf-8").splitlines():
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            if len(cells) == 3 and "`" in cells[1]:
+                listed[cells[0]] = set(re.findall(r"`(\w+)`", cells[1]))
+        self.assertEqual(listed, VALIDATE.LAYOUTS_FOR)
+        self.assertEqual(set().union(*listed.values()), VALIDATE.ALLOWED_LAYOUTS)
+        theirs = SKILL.parent / "soil-image-deck" / "scripts" / "validate_spec.py"
+        if theirs.is_file():
+            soil = load(theirs, "soil_validate_spec")
+            self.assertEqual(soil.BAKED_TEXT_LIMIT, VALIDATE.BAKED_TEXT_LIMIT)
 
 
 if __name__ == "__main__":

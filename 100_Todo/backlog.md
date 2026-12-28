@@ -18,6 +18,8 @@ Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，
 
 12-19 週六 selfcheck 同樣略過的（要真實素材、帳號、登入或 Windows 實機）：audio-to-md 的 Groq 真實上傳、Windows 的 `install.bat` 新分支與視窗「停止」；deid 的 `deid_gui.py` 實機操作與真實資料；waki-brain 官網版本與真實 ZIP（要課程登入）；ai-study-commander 的 Google 行事曆寫入與真實學生照片；diary-interview-assistant 與 future-coach 的真人多輪訪談、Heptabase 日誌與 Notion 查詢；media-asset-kit 的 `music get … --yes` 真的下載一首曲子。
 
+12-28 週一 mathruffian 同樣略過的（要真實環境、登入或付費）：clasp 真的登入、推送與部署；臺語工具配真服務的遊戲頁、官方教材下載與本機臺語模型（約 7 GB）；Muse 接續、多張參考圖、聲音樣本等還沒試過的生片功能；自習頁在實體 iPhone／iPad 與 Firefox；`check_pptx.py` 在 PowerPoint 實機；兩位真人或兩個不同 Agent 的盲解；Codex、AntiGravity 的 App 內操作。
+
 12-20 週日 vendor／extra 同樣略過的（要真實素材）：doc-to-md 用真實掃描檔校準「字太淡或太模糊、偵測器沒框到」的行（RapidOCR 單元 B2）；agent-wrapped 的 ChatGPT 讀取器用真實的 `conversations.json` 匯出檔實跑（目前只有合成資料的測試）。
 
 12-21 週一 mathruffian 同樣略過的（要真實環境）：① PowerPoint 實機：`check_pptx.py` 推算的東亞字型繼承是否和 PowerPoint 一致、soil-motion-deck 的 PowerPoint 匯出縮圖；② Windows：soil-image-deck／soil-motion-deck 的登錄檔字族名稱與 `export_thumbs.ps1`；③ 真的 H3 生成（本機每段要等幾分鐘、雲端要付費），這輪用假 runner 驗流程；④ 人在 PowerPoint／Keynote 實際點播動畫頁、聽旁白。12-21 上午修完其餘項目後，剩下要 Windows 才能做與驗的：⑤ soil-image-deck 以捷徑安裝的字型（登錄檔記在別處的檔）與中文家族名；⑥ soil-motion-deck `export_thumbs.ps1` 的 OneDrive／UNC 路徑（`ProviderPath`）。
@@ -171,7 +173,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 上游的人工關卡與自審接進 `film_mac.py`（Arry 11-28「上游有的動作、審核機制以及踩坑設定內容，你這邊就應該要做到」）：`run` 照上游關卡分段、每關自動跑上游的審片工具（`film_mac_qa.py`，報告在 `out/review/qa/<關卡>.md`），要修的停下（回傳 5），`--through-gates` 只在使用者明說時用；新增 `qa <資料夾> <關卡> [--check-only]`。Mac 補：`finger_sheet` 的 YOLO 路徑修補與 `ultralytics` 併入 `install h3local`、成片 `flashcheck` 的時間軸轉換、`gap_check` 只比重唱過的歌。微積分之戰用 `--check-only` 補跑四關（片子沒動）：閃爍 L04、頓挫 9、來回抖 22、糊邊 12、疑似拼圖 3 張皆誤報。`media-asset-kit` 0.22.0、`rap-battle` 0.5.0、`local-ai-short-film` 0.25.0，測試 14 個。
 - [x] 上游流程與審核機制再清點並全部補齊（Arry 11-28「全部一起補」）：13 個影像 repo 1150 條，缺 54、只寫在文件 40、自己文件錯 11，總表 `100_Todo/archive/上游深度核對/20261128-上游對照清點/總表.md`。補法：片多一個參考音關（`voices`）、對決多一個定妝關（`chars scenes` 與 `frames` 分開，Colab 同步分開）；對決拍前跑 `h3_shot.py --dry-run`；`--ver` 版本留存；`resing_lines.py` 替身、`film_subs.py`、`layout_sheet.py`；`transcribe_preferred` 預設帶 `--audio`、Groq 429／5xx 結束碼 7／8 等 17 項影片處理；SOIL／解說動畫的組裝檢查與音效對時。Arry 拍板：SOIL 與解說動畫原本不跟的項目、Colab 資料中心與多帳號維持不跟；燒字幕短版與結尾字卡不做。全新子代理獨立審查自審程式抓到 22 個錯與 8 個疑點，全部修好、補 32 個測試；修完重跑時又自己抓到兩處假通過（成片閃爍看結束代碼、拍的時候沒存提示詞警告就當成沒有警告），也修好：成片亮度跳 3 以上 211 格，抽看的都是範本的押韻特效；提示詞補查 47 鏡 100 條警告，和上游範例場相同。`media-asset-kit` 0.23.0、`rap-battle` 0.6.0、`local-ai-short-film` 0.26.0、`soil-motion-deck` 0.2.3、`code-animation-video` 0.6.1。
 - [x] 第二輪：簡報、聲音、影像其他技能的上游清點與補齊（Arry 11-28「全部清點」「照建議全部補」）：367 條，缺 69、只寫在文件 16、A 級 18，自我檢查 A 級 9，另修 LazyPack 三份安裝器的預設路徑自指與一次舊批次取代吃掉的斜線。HyperFrames 照上游 `4ea027eb2` 重建成 4 個技能，舊 11 個經 Arry 確認移到垃圾桶，加進 `vendor` 週一追蹤；共用 loader 加兩個 HyperFrames 環境變數。總表 `100_Todo/archive/上游深度核對/20261128-上游對照清點/第二輪/總表.md`。
-- [ ] 臺語完整路線：`voice-reply` 0.5.0 目前只會停下來問；Arry 決定會做臺語教材時，再補 `聲音生成路由.md` 的臺語路線、工具清單與能幹清單登錄、Item 35 的單詞／整句供應者與授權說明。
+- [ ] 臺語完整路線：`voice-reply` 目前只會停下來問；Arry 決定會做臺語教材時，再補 `聲音生成路由.md` 的臺語路線、工具清單與能幹清單登錄。Item 35 的單詞／整句來源、授權說明與教師審核關卡 12-28 已完成，本機工具也已更新；真的要用時需要一位懂臺語的審核教師。
 - [x] chezmoi source 的 loader 改動（`HYPERFRAMES_SKIP_SKILLS`、`HYPERFRAMES_NO_TELEMETRY`）：Arry 11-29 同意，`e8e3d06` 已推送。
 - [x] 上游排程改成每次都做深度核對（Arry 11-29「那些跟上游 repo 比對的排程，可以跟你這一次執行的狀況一樣」）：`upstream-refresh` 0.3.0 新增 `references/deep-audit.md`（八類逐條清點、分類與證據、抽驗、修正、實際跑功能、獨立審查）、`references/functional-smoke.md`、`scripts/audit_ledger.py`（輪替與紀錄，`knowledge/upstream-audit-ledger.json`）、`scripts/skill_hygiene.py`（全技能衛生掃描）；三個排程的提示改成沒有新 commit 也要核對。HyperFrames 改列本機工具：週日 `weekly-update-check` 更新 CLI 與官方工作流副本，同一輪接著用 `upstream-refresh` 的 `vendor` 群組深度核對與整合技能。Arry 11-29 決定所有排程都要 commit（取代 09-23 週日不 commit 的規則）。排程沒涵蓋的項目列在 `100_Todo/archive/上游深度核對/20261128-上游對照清點/排程沒涵蓋的項目.md`。
 - [x] `code-animation-video` 的旁白解說片模式改寫到上游現行流程（Arry 11-29 決定）：0.8.0 照 hyperframes `types/explainer.md`、`film.md`、`overlays.md`、`captions.md`，新增 `explainer_build.py`、`hf_cli.py`（白名單包裝）、`voice_check.py`，`hf_official.py` 退役；本機實際渲染、獨立審查 15 個 bug 全修、123 個測試通過。週日每週更新不再抓官方工作流副本。
@@ -270,6 +272,9 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 ## 其他選做
 
+- **12-28 mathruffian 交給別的專案的**：
+  - `straight-a_student`：真題庫有 25 張題目圖切掉了選項，其中 10 題看不到的正好包含正解，要重切。題號在 `100_Todo/archive/上游深度核對/20261228-mathruffian/niansia__taiwan-exam--practice.md`（搜尋「25 張題目圖」）；匯出練習題時會先列 WARN。
+  - `work_note_organization`：`font_check.py`、`render_pptx_pages.sh` 還不看圖表裡的中文字型，見 `knowledge/文件轉圖字型.md`〈圖表裡的中文也一樣〉。
 - **12-21 mathruffian 交給別的專案的**：已完成（12-21 上午）。`work_note_organization` 的 `font_check.py`／`render_pptx_pages.sh`／`rerender_build.py` 補了「只設西文字型」的東亞字型檢查，細節在 `knowledge/文件轉圖字型.md`。
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
