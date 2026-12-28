@@ -333,8 +333,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.8.1"
-  last-updated: "2026-12-27"
+  version: "0.8.2"
+  last-updated: "2026-12-29"
 ---
 
 # Voice Reply
@@ -715,6 +715,12 @@ voice-reply --voice-gender female --file script.txt
    ffmpeg), never an older file of the same name; with no reported file it prints
    `play=skipped reason=output-not-reported`.
    Batch scripts (`narrate_lines.py`, video skills) keep `--out` alone.
+   A file already at `--out` is not lost (2026-12-29): one that a paid engine made (ElevenLabs, Breeze Blue,
+   Fish, cloud Drama 3, a runner marked `"local": false`), that voice-reply did not make, or that was edited since moves to `_prev/<time>/<name>` beside it when
+   the new take is ready, and stderr says `note=earlier-take-kept=<path>`; pass that on (`<name>.before-<time>` beside it when `_prev`
+   cannot be a folder). A free engine's own
+   untouched take is simply replaced. A custom runner with `"reuses_output": true` writes `--out` itself and is
+   not covered.
 
 ```bash
 voice-reply --voice-gender male --out narration.mp3 --file script.txt
@@ -3350,8 +3356,10 @@ import argparse
 import asyncio
 import base64
 import codecs
+import contextlib
 import errno
 import functools
+import hashlib
 import html
 import importlib.metadata
 import io
@@ -4122,11 +4130,149 @@ def staged_output(out: Path, prefix: str) -> tuple[Path, Path]:
     return engine_temp(prefix, out.suffix, place.parent), place
 
 
-def publish(temp: Path, out: Path) -> None:
+PAID_ENGINES = ("elevenlabs", "breeze", "fish", "drama3", "remote")  # cost credit or quota; remote: a runner marked "local": false
+TAKE_NOTE_DAYS = 180
+
+
+def take_note(place: Path) -> Path:
+    """Where this machine notes which engine made the take at this path (a hashed name, no path or text in it)."""
+    home = os.environ.get("AGENT_DATA_HOME") or os.path.expanduser("~/.local/share/agent-tools")
+    return Path(home) / "voice-reply" / "takes" / hashlib.sha256(os.fsencode(place)).hexdigest()[:40]
+
+
+def file_digest(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def remember_take(place: Path, engine: str) -> None:
+    """Failing to write the note never fails the take: the next run then only keeps one file more."""
+    if place.name.startswith(".voice-reply-"):
+        return
+    note = take_note(place)
+    with contextlib.suppress(OSError):
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text(f"{file_digest(place)} {engine}\n", encoding="utf-8")  # a torn one reads as "not known"
+        if note.name.startswith("00"):  # now and then: notes of takes long gone
+            for old in note.parent.iterdir():
+                if old.stat().st_mtime < time.time() - TAKE_NOTE_DAYS * 86400:
+                    old.unlink()
+
+
+def keep_earlier_take(temp: Path, place: Path, info: os.stat_result) -> Path | None:
+    """Before a take replaces the file at --out: put that file aside as _prev/<time>/<name> beside it, unless
+    it is the same audio, is empty, or is exactly what a free engine wrote there. So a take that cost
+    credit, a recording of the user's own and an edited file are never lost to a second run. A folder, not
+    another name beside it: whoever reads *.wav there must not pick up the old take (another name is only used
+    when _prev cannot be a folder)."""
+    if not info.st_size:
+        return None
+    old = file_digest(place)
+    if old == file_digest(temp):
+        return None
+    try:
+        made, engine = take_note(place).read_text(encoding="utf-8").split()
+    except (OSError, ValueError):
+        made = engine = ""
+    if made == old and engine not in PAID_ENGINES:
+        return None
+    kept = spare_place(place)
+    try:
+        if info.st_nlink > 1:
+            shutil.copy2(place, kept)  # put_take writes through a hard link: the old take needs a copy of its own
+        else:
+            os.rename(place, kept)  # needs no room, so a full disk does not cost the new take
+    except BaseException:
+        drop_kept(kept, place)
+        raise
+    return kept
+
+
+def spare_place(place: Path) -> Path:
+    stamp, shelf = time.strftime("%Y%m%d-%H%M%S"), place.parent / "_prev"
+    for n in range(1, 1000):
+        when = stamp if n == 1 else f"{stamp}-{n}"
+        try:
+            (shelf / when).mkdir(parents=True)
+            return shelf / when / place.name
+        except OSError:
+            if shelf.is_dir() and (shelf / when).exists():
+                continue  # taken a moment ago: the next number
+        beside = place.with_name(f"{place.stem[:60]}.before-{when}{place.suffix}")  # _prev is a file, a dead link, ...
+        if not os.path.lexists(beside):
+            return beside
+    raise OSError(errno.EEXIST, "no free name to keep the earlier take", str(place))
+
+
+@contextlib.contextmanager
+def one_at_a_time(place: Path):
+    """Two runs with the same --out: the second waits until the first has put its take there, or both would
+    set the same old file aside, or one paid take would go unnoticed. No lock (Windows, no room, 20 s): go on."""
+    held = None
+    if place.name.startswith(".voice-reply-"):  # a temp name of this run: nobody else writes it
+        yield
+        return
+    with contextlib.suppress(OSError, ImportError):
+        import fcntl
+        note = take_note(place)
+        note.parent.mkdir(parents=True, exist_ok=True)
+        held = open(note.with_name(f"{note.name}.lock"), "w")
+        for _ in range(400):
+            try:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                time.sleep(0.05)
+    try:
+        yield
+    finally:
+        if held is not None:
+            held.close()
+
+
+def drop_kept(kept: Path | None, place: Path) -> None:
+    """The new take did not get to --out: what was put aside for it goes back (a copy is just removed)."""
+    if kept is None:
+        return
+    with contextlib.suppress(OSError):
+        if place.exists():
+            kept.unlink(missing_ok=True)
+        elif kept.exists():
+            os.rename(kept, place)
+        if kept.parent.parent.name == "_prev":
+            kept.parent.rmdir()
+            kept.parent.parent.rmdir()  # only when nothing else is kept there
+
+
+def publish(temp: Path, out: Path, engine: str = "local") -> None:
+    """Put a finished take at --out (see put_take). An earlier file there that a paid engine made, or that
+    voice-reply did not make, stays as _prev/<time>/<name> (keep_earlier_take); a note on stderr says where."""
+    engine_allowed()
+    place, kept, mode = Path(os.path.realpath(out)), None, None
+    with one_at_a_time(place):
+        with contextlib.suppress(FileNotFoundError):  # gone since: another program's doing, and nothing to keep
+            info = place.stat()
+            if stat.S_ISREG(info.st_mode) and os.access(place, os.W_OK):  # put_take refuses a read-only one
+                kept, mode = keep_earlier_take(temp, place, info), stat.S_IMODE(info.st_mode)
+        try:
+            put_take(temp, out, mode)
+        except BaseException:
+            drop_kept(kept, place)
+            raise
+        remember_take(place, engine)
+    if kept is not None:
+        print(f"note=earlier-take-kept={kept}", file=sys.stderr, flush=True)
+
+
+def put_take(temp: Path, out: Path, mode: int | None = None) -> None:
     """Move a finished take onto --out the way an engine writing --out itself would have left it: a
     symlinked --out stays a link (its target is written), a file it replaces keeps its mode, a hard-linked
     one is written in place so every link sees the new take, and a read-only one is not replaced
-    (PermissionError, the engine's failure). A new file gets the usual mode (mkstemp makes 0600). On
+    (PermissionError, the engine's failure). A new file gets the usual mode (mkstemp makes 0600), or `mode`:
+    that of the file publish() has just put aside. On
     another file system (EXDEV) the take is copied, then the temp file removed."""
     engine_allowed()
     place = Path(os.path.realpath(out))
@@ -4168,7 +4314,7 @@ def publish(temp: Path, out: Path) -> None:
             temp.unlink(missing_ok=True)
             return
         mode = stat.S_IMODE(info.st_mode)
-    else:
+    elif mode is None:
         mode = 0o666 & ~UMASK
     temp.chmod(mode)
     try:
@@ -4209,7 +4355,7 @@ def convert_take(master: Path, final: Path, prefix: str) -> tuple[bool, str]:
                 return False, reason
         if not ready.is_file() or not ready.stat().st_size:
             return False, f"{prefix}-no-output"
-        publish(ready, place)
+        publish(ready, place, prefix)
         return True, str(final)
     finally:
         ready.unlink(missing_ok=True)
@@ -4341,11 +4487,11 @@ def gpu_engine_file(
         if not target.is_file() or target.stat().st_size == 0:
             return False, f"{name}-no-output"  # an older --out is left as it was, never passed off as new
         if final:
-            ok, reason = convert_take(target, final, name)
+            ok, reason = convert_take(target, final, "remote" if entry.get("local") is False else name)
             if not ok:
                 return False, reason
         if place:
-            publish(target, place)
+            publish(target, place, "remote" if entry.get("local") is False else name)
         if not keep_file:
             play_take(target, f"{name}-file")
         shown_out = Path(args.out).expanduser() if place else (final or target)
@@ -5716,7 +5862,7 @@ def deliver_audio(raw_path: Path, target_path: Path | None, suffix: str, prefix:
     if not target_path:
         play_take(raw_path, f"{prefix}-file")
     elif target_path.suffix.lower() == suffix:
-        publish(raw_path, target_path)  # keeps a symlinked --out a link, and the mode of a file it replaces
+        publish(raw_path, target_path, prefix)  # keeps a symlinked --out a link, and the mode of a file it replaces
     else:
         ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
@@ -5727,7 +5873,7 @@ def deliver_audio(raw_path: Path, target_path: Path | None, suffix: str, prefix:
                 [ffmpeg, "-y", "-i", str(raw_path), str(staged)],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
-            publish(staged, place)
+            publish(staged, place, prefix)
         finally:
             staged.unlink(missing_ok=True)
     return True, str(target_path or "<temp>")
@@ -7093,6 +7239,9 @@ def fake_sdk(exc: Exception) -> dict[str, types.ModuleType]:
     return {"elevenlabs": package, "elevenlabs.client": client}
 
 
+TAKES = tempfile.TemporaryDirectory(prefix="voice-reply-takes-")
+
+
 def setUpModule() -> None:
     """Run in the background (`( python3 -m unittest ... ) &`, a scheduler), this process starts with
     SIGINT ignored, and every child it starts would inherit that: the Ctrl+C tests could not reach them.
@@ -7101,6 +7250,7 @@ def setUpModule() -> None:
         signal.signal(signal.SIGINT, signal.default_int_handler)
         SIGINT_WAS_IGNORED.append(True)
     vr.urllib.request.urlopen = no_network
+    os.environ["AGENT_DATA_HOME"] = TAKES.name  # the notes about takes: never the ones of this machine
 
 
 def tearDownModule() -> None:
@@ -8374,6 +8524,23 @@ class LocalRunnerOutputTests(unittest.TestCase):
         args = Namespace(out=str(out), dry_run=False, voice_gender="female")
         return vr.gpu_engine_file(name, "測試", args, str(self.ref), "參考")
 
+    def test_temp_names_leave_no_lock_or_note(self) -> None:
+        takes = vr.take_note(self.dir / "x").parent
+        before = set(takes.iterdir()) if takes.is_dir() else set()
+        fresh, middle = (vr.engine_temp(".voice-reply-", ".wav", self.dir) for _ in range(2))
+        fresh.write_bytes(b"RIFF")
+        vr.publish(fresh, middle, "ming")
+        self.assertEqual(set(takes.iterdir()) if takes.is_dir() else set(), before)
+
+    def test_a_remote_runner_counts_as_paid(self) -> None:
+        """"local": false is somebody else's machine: its takes may cost money, so a second run keeps them."""
+        write = "import sys; open(sys.argv[1], 'wb').write(b'SPOKEN')"
+        for local, suffix in ((False, ".wav"), (True, ".wav")):
+            out = self.dir / f"line-{local}{suffix}"
+            ok, reason = self.run_engine(out, write, local=local)
+            self.assertTrue(ok, reason)
+            self.assertEqual(vr.take_note(Path(os.path.realpath(out))).read_text(encoding="utf-8").split()[1], "ming" if local else "remote")
+
     def test_exit_zero_without_writing_does_not_pass_off_the_old_file(self) -> None:
         out = self.dir / "line.wav"
         out.write_bytes(b"OLD")
@@ -8466,8 +8633,8 @@ class LocalRunnerOutputTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["engines.json", "line.wav", "ref.wav"])
 
     def test_a_runner_that_writes_nothing_lets_the_next_engine_write_out(self) -> None:
-        """Was: an old take that could not be copied aside ended the route (stop=old-copy-failed). Since
-        2026-12-14 nothing is copied: the old file is never touched, and the next engine's take replaces it."""
+        """Was: an old take that could not be copied aside ended the route (stop=old-copy-failed). It is moved,
+        not copied: that needs no room, and the next engine's take gets its place (2026-12-29)."""
         out = self.dir / "line.wav"
         out.write_bytes(b"OLD")
         skip = {"enabled": True, "command": [sys.executable, "-c", "pass", "{out}", "{ref_audio}"]}
@@ -8491,8 +8658,9 @@ class LocalRunnerOutputTests(unittest.TestCase):
             self.assertEqual(code, 0, err.getvalue())
             self.assertIn("reason=ming-no-output", err.getvalue())
             self.assertEqual(out.read_bytes(), b"NEXT")
+            self.assertEqual([p.read_bytes() for p in (self.dir / "_prev").glob("*/line.wav")], [b"OLD"])
+            shutil.rmtree(self.dir / "_prev")
             out.write_bytes(b"OLD")
-            self.assertFalse((self.dir / "_prev").exists())
 
     def test_linked_out_gets_the_format_its_name_asks_for(self) -> None:
         real, link = self.dir / "store.wav", self.dir / "link.mp3"
@@ -11285,6 +11453,154 @@ class EveningFixTests(unittest.TestCase):
         held.write("later\n")  # released: passes straight on
         self.assertTrue(real.getvalue().endswith("later\n"))
 
+
+
+class EarlierTakeTests(unittest.TestCase):
+    """2026-12-29: a second run with the same --out replaced a take that had cost credit."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(os.path.realpath(folder.name))
+        self.out = self.dir / "line.mp3"
+
+    def make(self, data: bytes, engine: str, out: Path | None = None) -> str:
+        fresh = vr.engine_temp(".voice-reply-", ".mp3", self.dir)
+        fresh.write_bytes(data)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            vr.publish(fresh, out or self.out, engine)
+        self.assertFalse(fresh.exists())
+        return err.getvalue()
+
+    def kept(self) -> list[bytes]:
+        return sorted(p.read_bytes() for p in self.dir.glob("_prev/*/*"))
+
+    def test_a_paid_take_is_kept_whatever_replaces_it(self) -> None:
+        for engine in vr.PAID_ENGINES:
+            with self.subTest(engine):
+                self.make(b"paid " + engine.encode(), engine)
+                said = self.make(b"new", "edge")
+                self.assertEqual((self.out.read_bytes(), self.kept()), (b"new", [b"paid " + engine.encode()]))
+                [spare] = self.dir.glob("_prev/*/line.mp3")
+                self.assertEqual(said.strip(), f"note=earlier-take-kept={spare}")
+                shutil.rmtree(self.dir / "_prev")
+                self.out.unlink()
+
+    def test_free_takes_are_simply_replaced(self) -> None:
+        for engine in ("edge", "local", "say", "ming", "voxcpm2", "drama3-local", "macos-neural"):
+            self.assertEqual(self.make(engine.encode(), engine), "")
+        self.make(b"free", "edge")
+        self.assertEqual(self.make(b"paid", "elevenlabs"), "")       # what counts is the file that would go
+        self.assertFalse((self.dir / "_prev").exists())
+
+    def test_a_file_voice_reply_did_not_make_or_that_was_edited_is_kept(self) -> None:
+        self.out.write_bytes(b"my own recording")
+        self.make(b"first", "edge")
+        self.out.write_bytes(b"first, cut shorter by hand")
+        self.make(b"second", "edge")
+        self.assertEqual(self.kept(), [b"first, cut shorter by hand", b"my own recording"])
+
+    def test_nothing_is_kept_when_nothing_would_be_lost(self) -> None:
+        self.out.write_bytes(b"")                                     # a placeholder another script made
+        self.assertEqual(self.make(b"take", "breeze"), "")
+        self.assertEqual(self.make(b"take", "breeze"), "")            # the same audio again
+        self.assertFalse((self.dir / "_prev").exists())
+
+    def test_two_in_one_second_do_not_share_a_folder(self) -> None:
+        with mock.patch.object(vr.time, "strftime", return_value="20261229-070000"):
+            for n in range(4):
+                self.make(b"take %d" % n, "fish")
+        self.assertEqual(self.kept(), [b"take 0", b"take 1", b"take 2"])
+        self.assertEqual(self.out.read_bytes(), b"take 3")
+
+    def test_a_take_that_cannot_be_put_there_leaves_everything_as_it_was(self) -> None:
+        self.make(b"paid", "elevenlabs")
+        self.out.chmod(0o640)
+        fresh = vr.engine_temp(".voice-reply-", ".mp3", self.dir)
+        fresh.write_bytes(b"new")
+        with mock.patch.object(vr, "put_take", side_effect=OSError(28, "No space left")), self.assertRaises(OSError):
+            vr.publish(fresh, self.out, "edge")
+        self.assertEqual((self.out.read_bytes(), stat.S_IMODE(self.out.stat().st_mode)), (b"paid", 0o640))
+        self.assertFalse((self.dir / "_prev").exists())
+        self.make(b"new", "edge")                                     # and the file that takes its place keeps its mode
+        self.assertEqual(stat.S_IMODE(self.out.stat().st_mode), 0o640)
+
+    def test_links_and_read_only_files(self) -> None:
+        store = self.dir / "store"
+        store.mkdir()
+        (store / "real.mp3").write_bytes(b"own")
+        link = self.dir / "link.mp3"
+        link.symlink_to(store / "real.mp3")
+        self.make(b"new", "edge", link)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual((link.read_bytes(), [p.read_bytes() for p in store.glob("_prev/*/real.mp3")]), (b"new", [b"own"]))
+        twin = self.dir / "twin.mp3"                                  # a hard link: every name sees the new take
+        self.out.write_bytes(b"both names")
+        os.link(self.out, twin)
+        self.make(b"newer", "edge")
+        self.assertEqual((self.out.read_bytes(), twin.read_bytes(), self.kept()), (b"newer", b"newer", [b"both names"]))
+        shutil.rmtree(self.dir / "_prev")
+        twin.unlink()
+        self.out.write_bytes(b"locked")
+        self.out.chmod(0o400)
+        fresh = vr.engine_temp(".voice-reply-", ".mp3", self.dir)
+        fresh.write_bytes(b"no")
+        with self.assertRaises(PermissionError):
+            vr.publish(fresh, self.out, "edge")
+        self.assertEqual(self.out.read_bytes(), b"locked")
+        self.assertFalse((self.dir / "_prev").exists())
+
+    def test_a_note_that_cannot_be_written_does_not_cost_the_take(self) -> None:
+        blocked = self.dir / "file"
+        blocked.write_bytes(b"x")
+        with mock.patch.dict(os.environ, {"AGENT_DATA_HOME": str(blocked)}):
+            self.make(b"take", "edge")
+            self.make(b"again", "edge")
+        self.assertEqual((self.out.read_bytes(), self.kept()), (b"again", [b"take"]))      # not known: kept
+
+    def test_a_broken_shelf_never_costs_the_new_take(self) -> None:
+        """Review 2026-12-29: _prev as a dead link looped for ever, _prev as a file lost the new take."""
+        for make in (lambda p: p.symlink_to(self.dir / "nowhere" / "deep"), lambda p: p.write_bytes(b"not a folder")):
+            make(self.dir / "_prev")
+            self.make(b"paid", "elevenlabs")
+            said = self.make(b"new", "edge")
+            [spare] = self.dir.glob("line.before-*.mp3")
+            self.assertEqual((self.out.read_bytes(), spare.read_bytes()), (b"new", b"paid"))
+            self.assertIn(str(spare), said)
+            for gone in (spare, self.out, self.dir / "_prev"):
+                gone.unlink()
+        self.make(b"paid", "fish")                                     # and it goes back when the new one cannot be put there
+        (self.dir / "_prev").write_bytes(b"not a folder")
+        fresh = vr.engine_temp(".voice-reply-", ".mp3", self.dir)
+        fresh.write_bytes(b"new")
+        with mock.patch.object(vr, "put_take", side_effect=OSError(28, "No space left")), self.assertRaises(OSError):
+            vr.publish(fresh, self.out, "edge")
+        self.assertEqual((self.out.read_bytes(), list(self.dir.glob("*.before-*"))), (b"paid", []))
+
+    def test_many_runs_with_the_same_out_lose_nothing(self) -> None:
+        """Four programs, one --out: every paid take is at --out or in _prev, and none of them fails."""
+        code = ("import sys, os; sys.path.insert(0, sys.argv[1]); import voice_reply as vr; from pathlib import Path\n"
+                "for n in range(8):\n"
+                "    fresh = vr.engine_temp('.voice-reply-', '.mp3', Path(sys.argv[2]).parent)\n"
+                "    fresh.write_bytes(f'{sys.argv[3]}-{n}'.encode())\n"
+                "    vr.publish(fresh, Path(sys.argv[2]), 'breeze')\n")
+        runs = [subprocess.Popen([sys.executable, "-B", "-c", code, str(SCRIPTS_DIR), str(self.out), name], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for name in "abcd"]
+        for run in runs:
+            _, err = run.communicate(timeout=60)
+            self.assertEqual(run.returncode, 0, err.decode()[-600:])
+        self.assertEqual(sorted([self.out.read_bytes(), *self.kept()]), sorted(f"{who}-{n}".encode() for who in "abcd" for n in range(8)))
+
+    def test_the_cloud_routes_say_who_made_the_take(self) -> None:
+        """deliver_audio hands its engine on, with and without a conversion."""
+        for name, engine in (("a.mp3", "elevenlabs"), ("b.wav", "breeze")):
+            raw, out = self.dir / f"raw-{name}.mp3", self.dir / name
+            raw.write_bytes(b"cloud")
+            fake = lambda cmd, **_: Path(cmd[-1]).write_bytes(b"converted")      # noqa: E731
+            with mock.patch.object(vr, "engine_run", side_effect=fake), mock.patch.object(vr.shutil, "which", return_value="/ffmpeg"):
+                self.assertTrue(vr.deliver_audio(raw, out, ".mp3", engine)[0])
+            self.assertEqual(vr.take_note(out).read_text(encoding="utf-8").split()[1], engine)
 
 
 class FinalVerifyFixTests(unittest.TestCase):

@@ -1406,7 +1406,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
 
 ## 訊息裡看不到的值
 
-`verify_html.py` 看到網頁裡有金鑰（畫面、屬性、註解、內嵌程式碼；斷成兩行也算）就報錯：拿掉，並把那把金鑰撤銷重建。Firebase 網頁設定裡（和 `authDomain` 同一個物件）的那把 Google API 金鑰與登入權杖只提醒，頁面上的其他金鑰照樣報錯。
+`verify_html.py` 看到網頁裡有金鑰（畫面、每一種屬性〔含 `title` 提示文字、`aria-*`、`data-*`〕、註解、內嵌程式碼；斷成兩行、程式碼拆成幾段字串再相接也算）就報錯：拿掉，並把那把金鑰撤銷重建。Firebase 網頁設定裡（和 `authDomain` 同一個物件）的那把 Google API 金鑰與登入權杖只提醒，頁面上的其他金鑰照樣報錯。
 
 兩支驗證腳本引用規格或網頁的字時，都先經過 `scripts/messages.py`：網頁（文字、屬性、註解、srcdoc、程式與樣式裡的中文）、規格或圖片紀錄只要有一個密碼類字樣（密碼、驗證碼、口令、登入、金鑰、password、token…），每一條訊息都不引用內容，改寫「（不顯示內容）」與原始碼第幾行，開頭印一行 NOTE 說明；使用者自己要看引文時才加 `--show-text`（引文後面會附位置）。沒有字樣時照常引用，只遮長得像密碼的單一字串（英文夾數字或符號，不含型號、料號、版本、網址、單位與程式碼片段）、金鑰、證件、電話、信箱、本機路徑、內部網址、網址裡的帳號密碼與 `token=` 這類參數，以及連續 7 位以上的數字；日期、年份、金額、頁碼、題號與版本號照樣顯示。完整說明與已知限制見 `soil-general-deck` 的 `references/validation.md`〈訊息裡看不到的值〉。照訊息裡的位置去找原文，回報時同樣不要抄出來。`deck_checks.py`、`messages.py`、`plan_checks.py`、`safe_save.py`、`sensitive.py` 和 `soil-general-deck` 逐位元相同，要改就改那邊再複製過來，測試會比對。
 
@@ -3064,6 +3064,7 @@ class Redactor:
         if stacked:
             self.pieces |= {line.strip() for start, end in _stacked(whole) for line in whole[start:end].split("\n")}
         plain = sensitive.unescaped(whole)
+        self.values |= {piece for rules in (sensitive.KEYS, sensitive.MAYBE_KEYS) for *_, pieces in sensitive.joined_keys(whole, rules) for piece in pieces if len(piece) > 5}
         for start, end, _, value in sensitive.key_spans(whole, sensitive.KEYS + sensitive.MAYBE_KEYS):
             self.values |= {piece for piece in (*value.split(), *plain[start:end].split()) if len(piece) > 7 and "-----" not in piece and not sensitive.is_word(piece)}
         self._patterns = None
@@ -3124,8 +3125,9 @@ class Redactor:
         half = sensitive.unescaped(text.translate(HALF))
         found = [(match.start(), match.end(), match.group()[:4] + "…" + HIDDEN) for _, rule in sensitive.KEYS + sensitive.MAYBE_KEYS for match in rule.finditer(half)]
         found += [(start, end, half[start:end].replace(" ", "").replace("\n", "")[:4] + "…" + HIDDEN) for start, end, _ in sensitive.find_split_keys(half)]
-        if self.values:
-            found += [(match.start(), match.end(), HIDDEN) for match in _any_of(frozenset(self.values)).finditer(half)]
+        parts = self.values | {piece for rules in (sensitive.KEYS, sensitive.MAYBE_KEYS) for *_, pieces in sensitive.joined_keys(half, rules) for piece in pieces if len(piece) > 5}
+        if parts:
+            found += [(match.start(), match.end(), HIDDEN) for match in _any_of(frozenset(parts)).finditer(half)]
         addresses = _in_addresses(half)
         found += [(start, end, HIDDEN) for start, end in addresses]
         words = {**{value: HIDDEN for value in sensitive.find_passwords(half)},
@@ -3820,6 +3822,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/sensitive.py" <<'AGENT_LAZYPA
 """
 from __future__ import annotations
 
+import bisect
 import re
 
 # 前後不能接英數字的條件都寫明 A-Za-z0-9，不用 \w：\w 也包含中文，「電話0912…」「路徑/Users/…」就會漏掉。
@@ -3858,7 +3861,7 @@ SPACED = re.compile(r"(?i)(?:" + SECRET_NAME + r"|bearer)\s+[\"']?([A-Za-z0-9_.~
 IN_URL = re.compile(r"(?i)(?<![a-z0-9])[a-z][a-z0-9+.-]{0,20}://[^/\s:@\"']{0,200}:([^@\s/\"']{6,200})@")
 # JSON、YAML、環境變數檔與網址會把換行寫成 \\n 兩個字、把 / + = 寫成別的樣子（服務帳號的 private_key 就是這樣）。找金鑰前先換成空白，長度不變，位置才對得回去
 ESCAPED = re.compile(r"\\+(?:[nrt/]|u00[0-9a-fA-F]{2}|\r?\n)|%(?:0[aAdD]|20|2[bBfF]|3[dD])")
-# 程式裡的私鑰常寫成好幾段字串相接："-----BEGIN…" + "MIIE…"、括號裡一行一段、陣列再 join。只給私鑰用，其他金鑰不這樣寫
+# 程式裡的私鑰常寫成好幾段字串相接："-----BEGIN…" + "MIIE…"、括號裡一行一段、陣列再 join。私鑰本來就分很多行，接縫換成空白就好；其他金鑰見 joined_keys()
 STRING_JOINT = re.compile(r"\\*[\"'`](?:[\s+,.()&_\\`]|vb(?:CrLf|Lf|Cr|NewLine)|Chr\(1[03]\)|\[?(?:System\.)?Environment\]?(?:\.|::)NewLine|\n\s{0,20}\$?\w{1,30}\s{0,3}(?:[+.&]=|=\s{0,3}\$?\w{1,30}\s{0,3}[+.&])){0,60}[bfruBFRU]{0,2}[\"'`]")
 POWERSHELL_BREAK = re.compile(r"`[nr]")              # PowerShell 字串裡的換行寫成 `n
 # 網址路徑裡的 sk-…是頁面或檔案的代號，不是金鑰；?key=sk-… 才是
@@ -3913,6 +3916,78 @@ def find_keys(text: str, rules=KEYS) -> list[tuple[str, str]]:
     return [(label, value) for _, _, label, value in key_spans(text, rules)]
 
 
+# 程式裡把一般金鑰拆成幾段字串再相接：把「引號、運算子、引號」整段拿掉，剩下的就是接起來的字
+QUOTE = "\"'`“”‘’"
+OPERATOR = r"(?:\+\+?|\.\.?|&|\|\||<<)"
+OPENING = rf"[bfruBFRU]{{0,2}}[$@]{{0,2}}\\*[{QUOTE}]"
+JOINT = re.compile(
+    rf"\\*[{QUOTE}](?:[\s()+.&_\\]|\|\||<<|`(?=\s)|(?://|\#)[^\n]{{0,100}}(?=\n)|/\*[^*]{{0,100}}\*/|\)?\s?\.\s?(?:append|concat)\s?\(|;?\s{{0,20}}\n\s{{0,20}}\$?\w{{1,30}}\s{{0,3}}(?:[+.&]=|=\s{{0,3}}\$?\w{{1,30}}\s{{0,3}}[+.&])){{0,60}}{OPENING}"
+    rf"|\$?\{{\s{{0,3}}\\*[{QUOTE}]|\\*[{QUOTE}]\s{{0,3}}\}}")                       # 後兩種是 f"{'…'}{'…'}" 與 `${'…'}`
+ITEMS = rf"(?:\s{{0,40}}{OPENING}[^\n{QUOTE}]{{0,300}}[{QUOTE}]\s{{0,40}}(?:,|(?=[\])]))){{2,40}}"
+LISTED = re.compile(rf"(?:([\"'])\1\s?\.\s?join\(\s{{0,40}}|(?i:concat(?:enate)?!?|paste0)\s?|-join\s?)[\[(]{ITEMS}\s{{0,40}}[\])]|\[{ITEMS}\s{{0,40}}\]\s{{0,20}}\.\s{{0,3}}join\(\s?([\"'])\2\s?\)")               # 用空字串 join 的清單；隔開用的逗號才算接縫；最後一項後面可以有逗號與換行（排版工具常這樣排）
+COMMA = re.compile(rf"[{QUOTE}]\s{{0,40}},\s{{0,40}}{OPENING}")
+NAMED_TEXT = re.compile(rf"(?<![\w.])\$?([A-Za-z_]\w{{0,40}})\s{{0,3}}(?:(?::\s?\w+|[Aa]s\s\w+)\s?)?:?=\s{{0,3}}{OPENING}([\w.+/=:-]{{1,300}})[{QUOTE}]")               # first = "…"
+USED_NAME = re.compile(rf"\{{\s?\$?([A-Za-z_]\w*)\s?\}}|(?<![\w.$])\$?([A-Za-z_]\w*)(?=\s{{0,20}}{OPERATOR}\s{{0,20}}[\w$@{QUOTE}])|(?<=[+.&|<])(\s{{0,20}})\$?([A-Za-z_]\w*)(?![\w(])")
+
+
+def _with_values(text: str) -> str:
+    """字串存進變數才相接的（first + last、f"{first}{last}"）：把變數名稱換成它的字串。只在有字串以金鑰開頭時做。"""
+    if not KEY_LITERAL.search(text):
+        return text
+    values = dict(match.groups() for match in NAMED_TEXT.finditer(text))
+    if not values:
+        return text
+
+    def put(match) -> str:
+        name = match.group(1) or match.group(2) or match.group(4)
+        text = f'{match.group(3) or ""}"{values[name]}"' if name in values else match.group()
+        return f"{{{text}}}" if match.group(1) and name in values else text
+    return USED_NAME.sub(put, text)
+
+
+def joined_keys(text: str, rules=KEYS) -> list[tuple[str, str, list[str]]]:
+    """程式裡拆成幾段字串再相接的金鑰（種類, 接起來的原文, 每一段）。接起來要符合有固定開頭與長度的格式，排列也要像亂數；一般字串相接不算。"""
+    if not re.search(rf"[{QUOTE}]", text):
+        return []
+    text = unescaped(text)
+    found = _joined_in(text, rules)
+    if (filled := _with_values(text)) != text:              # 換過變數的另外找：字串裡剛好有同名的字時也會被換掉
+        found += [key for key in _joined_in(filled, rules) if key[1] not in {value for _, value, _ in found}]
+    return found
+
+
+def _joined_in(text: str, rules) -> list[tuple[str, str, list[str]]]:
+    """拿掉接縫之後找金鑰；只收跨過接縫的，沒被拆開的由 key_spans() 找。"""
+    found = []
+    seams = [match.span() for match in JOINT.finditer(text)]
+    seams += [(match.start() + comma.start(), match.start() + comma.end()) for match in LISTED.finditer(text) for comma in COMMA.finditer(match.group())]
+    kept, cuts, length, spot = [], [], 0, 0
+    for start, end in sorted(seams):
+        if start >= spot:
+            kept.append(text[spot:start])
+            length += start - spot
+            cuts.append(length)
+            spot = end
+    plain, last = "".join(kept) + text[spot:], 0
+    for match in KEY_START.finditer(plain) if cuts else ():
+        index = bisect.bisect_right(cuts, match.start())
+        if match.start() < last or index == len(cuts) or cuts[index] > match.start() + LONGEST_KEY:
+            continue
+        for label, rule in rules:
+            whole = rule.match(plain, match.start())
+            inside = cuts[index:bisect.bisect_left(cuts, whole.end())] if whole else []
+            if not inside or label == "私鑰":
+                continue
+            edges = [whole.start(), *dict.fromkeys(inside), whole.end()]
+            pieces, start = [plain[first:second] for first, second in zip(edges, edges[1:])], "".join(match.group().split())
+            words = sum(map(len, re.findall(r"[a-z]{4,}", whole.group()[len(start):])))
+            if sum(bool(KEY_START.match(piece)) for piece in pieces) < 2 and words <= 0.5 * len(whole.group()) and _joined_key(pieces, start, ease=0.12) == label and not _in_an_address(plain, match):
+                found.append((label, whole.group(), pieces))
+                last = whole.end()
+                break
+    return found
+
+
 def key_spans(text: str, rules=KEYS) -> list[tuple[int, int, str, str]]:
     """每一把真的金鑰（起點, 終點, 種類, 原文）。"""
     plain = unescaped(text)
@@ -3923,14 +3998,20 @@ def key_spans(text: str, rules=KEYS) -> list[tuple[int, int, str, str]]:
     whole = [(*match.span(), label, match.group()) for label, pattern in rules for match in pattern.finditer(joined if label == "私鑰" else plain)
              if _is_real_key(label, match.group()) and not _in_an_address(plain, match)]
     labels = {label for label, _ in rules}
-    return whole + [(start, end, label, "".join(plain[start:end].split())) for start, end, label in find_split_keys(plain)
-                    if label in labels and not any(start < last and first < end for first, last, *_ in whole)]
+    whole += [(start, end, label, "".join(plain[start:end].split())) for start, end, label in find_split_keys(plain)
+              if label in labels and not any(start < last and first < end for first, last, *_ in whole)]
+    for label, value, pieces in joined_keys(text, rules):
+        start = max(plain.find(pieces[0]), 0)
+        if not any(pieces[0] in known or first <= start < last for first, last, _, known in whole):           # 前半段自己就夠長的已經報過
+            whole.append((start, start + len(pieces[0]), label, value))
+    return whole
 
 
 # 金鑰的開頭。貼在投影片上時常常自動換行，或被空白切成幾段；開頭本身被切開也認得
 KEY_STARTS = ("sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "AIza", "AQ.", "GOCSPX-", "ya29.", "AKIA", "ASIA", "xoxa-", "xoxb-", "xoxp-", "xoxo-", "xoxs-", "xoxr-", "hf_", "npm_",
               "https://hooks.slack.com/services/", *(f"https://{host}/api/webhooks/" for host in ("discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com")), "SG.", "shpat_", "shpss_", "shpca_", "shppa_", "dop_v1_", "doo_v1_", "dor_v1_", "xai-", "gsk_", "sk_live_", "rk_live_", "sk_test_", "rk_test_", "ntn_", "secret_", "eyJ")
 KEY_START = re.compile(START + "(?:" + "|".join(r"\s{0,3}".join(map(re.escape, start)) for start in KEY_STARTS) + r")|(?:" + START + r"|(?<=/bot))\d(?:\s{0,3}\d){7,9}\s{0,3}:\s{0,3}A\s{0,3}A(?=[\w-]|\s)")         # 最後一種是 Telegram，網址裡前面緊接著 bot
+KEY_LITERAL = re.compile(rf"[{QUOTE}](?:(?:{'|'.join(map(re.escape, KEY_STARTS))}|\d{{8,10}}:A)[\w.+/=:-]{{0,300}}|{'|'.join(sorted({re.escape(start[:size]) for start in KEY_STARTS for size in range(3, len(start))}))}|\d{{3,10}}:?)[{QUOTE}]")            # 開頭可能只有前三個字
 KEY_PIECES = re.compile(r"[A-Za-z0-9_.+/=:-]+(?:\s{1,8}[A-Za-z0-9_.+/=:-]+)*")
 LONGEST_KEY = 600
 
@@ -3955,28 +4036,30 @@ def is_word(piece: str) -> bool:
     return bool(re.fullmatch(r"[A-Z]?[a-z]{2,}|[A-Z]{3,}|\d+", piece.strip(".,-_=/+")))
 
 
-def _looks_random(body: str) -> bool:
+def _looks_random(body: str, ease: float = 0) -> bool:
     kinds = ["d" if char.isdigit() else "u" if char.isupper() else "l" if char.islower() else "-" for char in body]
-    return sum(first != second for first, second in zip(kinds, kinds[1:])) >= (MIXED if len(body) > 24 else 0.34) * max(len(kinds) - 1, 1)       # 短的起伏大，標準放寬
+    return sum(first != second for first, second in zip(kinds, kinds[1:])) >= ((MIXED if len(body) > 24 else 0.34) - ease) * max(len(kinds) - 1, 1)       # 短的起伏大，標準放寬
 
 
-def _joined_key(pieces: list[str], start: str) -> str | None:
-    """接起來的字符合哪一家的格式；長度、字元與排列都要像，一般文字剛好接成那個長度不算。"""
+def _joined_key(pieces: list[str], start: str, ease: float = 0) -> str | None:
+    """接起來的字符合哪一家的格式；長度、字元與排列都要像，一般文字剛好接成那個長度不算。ease 是放寬多少：有引號接縫的字串不會是一般句子。"""
     joined = "".join(pieces)
     for label, rule in KEYS + MAYBE_KEYS:
         if not (rule.fullmatch(joined) and _is_real_key(label, joined)):
             continue
         if label == "聊天室 webhook":
-            return label if _looks_random(joined.rsplit("/", 1)[1]) else None
+            return label if _looks_random(joined.rsplit("/", 1)[1], ease) else None
         if label == "AWS 金鑰":              # 只有大寫與數字，剛好 20 碼：數字要夾在字母裡面，「AKIA KEYS HAVE 20 …」是分開的；ASIA 本身是英文字，要更像才算
+            if ease and start == "AKIA":
+                return label
             if joined.isalpha():             # 剛好沒有數字：第一段就連著開頭往下寫才算，「AKIA ACCESS KEYS SECRET」不是
                 return label if start == "AKIA" and len(pieces[0]) > 7 else None
             return label if sum(len(re.findall(r"(?<=[A-Z])(?=\d)|(?<=\d)(?=[A-Z])", piece)) for piece in pieces) >= (1 if start == "AKIA" or len(pieces[0]) > 4 else 2) else None
         if start.startswith("xox"):
             match = SLACK.fullmatch(joined)
-            return label if match and _looks_random(match.group(1)) else None
+            return label if match and _looks_random(match.group(1), ease) else None
         # JWT 要三段都對，格式本身就夠嚴格
-        return label if start == "eyJ" or label in HEXADECIMAL or _looks_random(joined[len(start):]) else None
+        return label if start == "eyJ" or label in HEXADECIMAL or _looks_random(joined[len(start):], ease) else None
     return None
 
 
@@ -6496,6 +6579,34 @@ class KeyTests(unittest.TestCase):
                     self.assertTrue(errors[0].startswith("第 2 頁"), errors)
                     self.assertIn(f"有{name}（{verify_html.sensitive.fixed_start(key)}…）", errors[0])
                     self.assertNotIn(key[4:12], errors[0])
+
+    def test_key_in_every_attribute(self):
+        # 滑鼠提示文字（title）、給報讀軟體的 aria-*、data-*、SVG 的提示都查，完整的與拆成兩段的都算
+        for how, value in {"完整": self.GITHUB, "拆成兩段": f"'{self.GITHUB[:18]}' + '{self.GITHUB[18:]}'"}.items():
+            for attribute in ("title", "aria-label", "aria-description", "aria-valuetext", "data-tooltip", "data-title", "data-x-y", "alt", "placeholder", "value", "content", "onclick", "href", "xlink:title"):
+                for tag in ("a", "button", "img", "area", "input"):
+                    with self.subTest(attribute, tag=tag, how=how):
+                        errors, _ = self.found(f'<{tag} {attribute}="{value}">')
+                        self.assertEqual(len(errors), 1, errors)
+                        self.assertIn(f"的 {tag} {attribute} 屬性有GitHub 權杖（ghp_…）", errors[0])
+                        self.assertNotIn(self.GITHUB[18:26], errors[0])
+        self.assertEqual(len(self.found(f"<svg><a><title>{self.GITHUB}</title></a></svg>")[0]), 1)
+        self.assertEqual(self.found('<a title="開啟課程網站（2026/12/29 更新）" data-id="card-12ab99" aria-label="第 1 頁">x</a>'), ([], []))
+
+    def test_key_joined_from_two_strings(self):
+        one, two = self.GITHUB[:18], self.GITHUB[18:]
+        for code in (f'const k = "{one}" + "{two}";', f"const a='{one}', b='{two}'; const k=`${{a}}${{b}}`;", f"const k = ['{one}', '{two}'].join('');", f'let k = "{one}";\nk += "{two}";'):
+            errors, warnings = self.found("", f"<script>{code}</script>")
+            self.assertEqual((len(errors), warnings), (1, []), code)
+            self.assertTrue(errors[0].startswith("網頁的程式碼有GitHub 權杖（ghp_…）"), errors)
+            self.assertNotIn(two[:8], errors[0])
+        shown = self.found(f'<pre><span>key</span> = <span class="s">"{one}"</span> <span>+</span> <span class="s">"{two}"</span></pre>')[0]         # 上色的程式碼
+        self.assertEqual(len(shown), 1)
+        self.assertTrue(shown[0].startswith("第 2 頁有GitHub 權杖"))
+        google = f"'{self.GOOGLE[:20]}' + '{self.GOOGLE[20:]}'"                  # Firebase 設定裡拆開寫的，和完整的一樣只提醒；別的地方照樣報錯
+        self.assertEqual([len(lines) for lines in self.found("", f"<script>initializeApp({{apiKey: {google}, authDomain: 'demo.firebaseapp.com'}});</script>")], [0, 1])
+        self.assertEqual([len(lines) for lines in self.found("", f"<script>const GEMINI = {google};</script>")], [1, 0])
+        self.assertEqual(self.found("", "<script>const u = 'https://example.com/' + 'v1/users?id=' + '12345678901234567890'; const p = 'sk-' + 'learn-Pipeline-StandardScaler-2026-Edition';</script>"), ([], []))
 
     def test_key_in_code_and_nested_pages(self):
         self.assertIn("網頁的程式碼有GitHub 權杖", self.found("", f"<script>const token = '{self.GITHUB}';</script>")[0][0])

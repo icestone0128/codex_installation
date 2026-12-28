@@ -186,7 +186,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷、離線自習頁、答題卡、適性練習；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.15.0"
+  version: "0.15.1"
   last-updated: "2026-12-28"
 ---
 
@@ -410,7 +410,7 @@ metadata:
 
 0.7.0～0.14.0 的變更與舊卷處理方式在 `references/upgrade-notes.md`；程式訊息寫「見 SKILL.md〈從舊版升級〉」時，看這裡沒有就看那一份。
 
-### 0.15.0
+### 0.15.0、0.15.1
 
 沒有新的擋項。學測、段考的藍圖，以及會考補強卷的難度，和 0.14.0 相同。
 
@@ -419,6 +419,7 @@ metadata:
 | 會考難易比例 | 新排的會考藍圖改照 113～115 年官方逐題通過率的比例，難題放在官方常出難題的題號：國文 22／17／3、英語 11／30／2、數學 9／11／5、社會 23／28／3、自然 14／26／10（易／中／難）。以前用同題號平均，數字往中間擠，國文、英語、社會一題「難」都排不出來。全卷平均目標通過率不變 | 要照舊的排法就沿用已存好的 `blueprint.json`；它和照它出的卷都不受影響 |
 | 縮小版（`--choices`） | 難易比例和平均通過率跟完整卷一致，以前會隨抽到的題號偏掉 | 重新 `plan` 才會變 |
 | 題型卡 | 以前找不到同難度標籤的卡就留空（自然 50 題常有二十多題），現在改看官方同代碼、同難度的題歸到哪張卡，藍圖的 `notes` 列出這些題號 | 難度照題位出，不照卡片標籤 |
+| 兩位以上盲解（0.15.1） | `editorial.py reconcile`：簡單題的短理由偶爾寫得一樣，不再懷疑是抄的；單選答成 `BC` 時說「先看是不是真的有第二個正解」，以前只說讀不出來 | 重跑 `reconcile`；寫過的 `resolution` 在那幾題要重寫 |
 | 沒有藍圖的會考完整卷 | 【難度】關卡用官方比例核對；照 0.14.0 以前排法出的卷一樣算過 | 不用處理 |
 
 ## 隱私與著作權
@@ -9395,7 +9396,7 @@ python3 scripts/editorial.py reconcile paper.json 盲解/r1.json 盲解/r2.json 
 | :-- | :-- |
 | 有效作答不到兩份、有人漏填、沒寫理由、有圖卻沒人人確認看過題本、答案欄讀不出來 | 補資料，寫理由不能結案 |
 | 題目在作答之後改過或換了圖（過期） | 重新發包、重新作答；寫理由不能結案 |
-| 解題者之間答案不同、和答案欄不同、作答讀不出來、有人提反例、理由幾乎一樣（只有一行算式的不算）、理由和詳解幾乎一樣、非選題要照規準比 | 回到題目重解，在彙整檔該題的 `resolution` 寫處理理由，下次加 `--previous 彙整-1.json` |
+| 解題者之間答案不同、和答案欄不同、作答讀不出來、有人提反例、單選題有人答了不只一個、理由幾乎一樣（簡單的題目短理由偶爾會撞到：同一位解題者比得出來的題有三成以上和別人一樣、或六十字以上的理由一樣才列；只有一行算式的不比，也不進分母）、理由和詳解幾乎一樣、非選題要照規準比 | 回到題目重解，在彙整檔該題的 `resolution` 寫處理理由，下次加 `--previous 彙整-1.json` |
 
 - **不用多數決**：三個人選 B、一個人選 D，仍是待處理；`resolution` 寫「多數選 B」也不算理由（題目本身在講選舉、投票時，寫到那幾個字沒關係）。少數那一位常常就是看到第二個答案的人。
 - **改題之後**：重跑 `blind` 發新包給人重做。沒改的題目不用重做：`reconcile` 加 `--packet <舊的 packet.json>`，舊作答會逐題比，沒變的沿用、變了的判過期。「承上題」的前一題改了，這一題也算過期。只改答案欄、詳解或配分時，重跑 `reconcile` 就好。
@@ -10727,7 +10728,7 @@ FLAG = {"stale_review": "題目在作答之後改過（或換了圖），舊的�
         "missing_answer": "有人漏填", "booklet_pending": "有圖表，但沒有人人都確認看過題本",
         "missing_reasoning": "有人沒寫理由", "same_reasoning": "兩位的理由幾乎一樣，可能不是各自作答",
         "like_author_solution": "理由和卷子的詳解幾乎一樣，可能看過詳解", "counterexample_or_issue": "有人提出反例或疑問",
-        "manual_rubric": "非選題：照規準人工比對", "author_key_unresolved": "答案欄讀不出來",
+        "manual_rubric": "非選題：照規準人工比對", "more_than_one_answer": "單選題有人答了不只一個，先看是不是真的有第二個正解", "author_key_unresolved": "答案欄讀不出來",
         "review_key_unresolved": "有人的作答讀不出來", "reviewers_disagree": "解題者之間答案不同",
         "author_disagreement": "和答案欄不同"}
 # 這些要補資料或重新作答才會消失，寫理由也不能結案
@@ -10790,12 +10791,53 @@ def answer_key(kind: str, v, q: dict):
     return None
 
 
-def near_copy(a: str, b: str, least: int = 12) -> bool:
+def comparable(a: str, b: str, least: int = 12) -> bool:
     if not norm(a) or not norm(b):
         return False
-    if min(len(norm(x)) for x in (a, b)) < least and not (HAN_RUN.search(a) and HAN_RUN.search(b)):
-        return False  # 「25×4=100」這種一行算式，誰來寫都一樣
+    # 「25×4=100」這種一行算式，誰來寫都一樣
+    return min(len(norm(x)) for x in (a, b)) >= least or bool(HAN_RUN.search(a) and HAN_RUN.search(b))
+
+
+def near_copy(a: str, b: str, least: int = 12) -> bool:
+    if not comparable(a, b, least):
+        return False
     return norm(a) == norm(b) or alike(sketch(a), sketch(b), 0.8, least)
+
+
+def copied(votes: dict) -> set[str]:
+    """哪些題的理由像是抄的。簡單的題目各寫各的也會撞成同一句（2026-12-29 兩位真的盲解，8 題撞了 1 題），所以短理由要
+    同一位解題者三成以上「比得出來」的題都和別人一樣才算（抄一位、分開抄兩位都算；只有一行算式的題不進分母）；
+    六十字以上的理由，一題一樣就算。"""
+    can: dict[str, set] = collections.defaultdict(set)
+    same: dict[str, set] = collections.defaultdict(set)
+    out = set()
+    for i, rows in votes.items():
+        why = [(n, diag.text_of(x.get("reasoning"))) for n, x in rows]
+        for k, (a, first) in enumerate(why):
+            for b, second in why[:k]:
+                if not comparable(first, second):
+                    continue
+                can[a].add(i)
+                can[b].add(i)
+                if near_copy(first, second):
+                    same[a].add(i)
+                    same[b].add(i)
+                    if min(len(norm(first)), len(norm(second))) >= 60:
+                        out.add(i)
+    for who, hits in same.items():
+        if len(hits) >= math.ceil(0.3 * len(can[who])):
+            out |= hits
+    return out
+
+
+SEVERAL = re.compile(r"\s*(?:以及|或者|或|和|與|及|跟|&|/|\bor\b|\band\b)\s*", re.I)
+
+
+def several(v, q: dict) -> bool:
+    """單選答成 BC、「B 或 C」：看得懂，是在說有兩個正解。直接抄選項內容（1/2、12）的不是。"""
+    if norm(diag.text_of(v)) in {norm(diag.text_of(o)) for o in diag.options_of(q)}:
+        return False
+    return len(answer_key("multi", v if isinstance(v, list) else SEVERAL.sub("", unicodedata.normalize("NFKC", diag.text_of(v))), q) or ()) > 1
 
 
 def reconcile(paper: dict, reviews: list, *, base=None, packets: list = (), previous: dict | None = None) -> dict:
@@ -10835,7 +10877,7 @@ def reconcile(paper: dict, reviews: list, *, base=None, packets: list = (), prev
                 fresh = seen is not None and seen.get(i) == now[i]["hash"]
                 (got if fresh else stale)[i].append((name, x))
     old = {i.get("id"): i for i in dict_of(previous).get("items") or [] if isinstance(i, dict)}
-    out = []
+    out, twins = [], copied({i: [(n, x) for n, x in v + stale[i] if not blank_answer(x.get("answer", x.get("key")))] for i, v in got.items()})   # 過期的也進分母
     for r in rows:
         i, q, kind, view = r["id"], r["q"], r["kind"], now[r["id"]]
         votes = [(n, x, x.get("answer", x.get("key"))) for n, x in got[i]]
@@ -10855,7 +10897,7 @@ def reconcile(paper: dict, reviews: list, *, base=None, packets: list = (), prev
         why = [diag.text_of(x.get("reasoning")) for _, x, _ in done]
         if any(not norm(w) for w in why):
             flags.add("missing_reasoning")
-        if any(near_copy(a, b) for k, a in enumerate(why) for b in why[:k]):
+        if i in twins and len(done) > 1:
             flags.add("same_reasoning")
         sol = "\n".join([diag.text_of(q.get("solution"))] + [diag.text_of(p.get("solution")) for p in materials.as_list(q.get("parts"))
                                                             if isinstance(p, dict)])
@@ -10868,7 +10910,11 @@ def reconcile(paper: dict, reviews: list, *, base=None, packets: list = (), prev
             keys = [answer_key(kind, v, q) for _, _, v in done]
             if want is None:
                 flags.add("author_key_unresolved")
-            if None in keys:
+            unread = [v for (_, _, v), k in zip(done, keys) if k is None]
+            double = [v for v in unread if kind == "choice" and several(v, q)]
+            if double:
+                flags.add("more_than_one_answer")
+            if len(unread) > len(double):
                 flags.add("review_key_unresolved")
             said = set(keys) - {None}
             if len(said) > 1:
@@ -37888,6 +37934,82 @@ class ReconcileTests(unittest.TestCase):
         b["items"][0]["reasoning"] = ""
         self.assertIn("missing_reasoning", flags(self.go(a, b), "S1-1"))
 
+    def long_paper(self, n=8):
+        """n 題單選，兩位各自作答：理由都不一樣。"""
+        self.paper["sections"][0]["questions"] = [{**copy.deepcopy(self.paper["sections"][0]["questions"][0]), "num": k, "slot": f"S1-{k}",
+                                                   "stem": f"第 {k} 題的題幹內容各不相同", "answer": "B"} for k in range(1, n + 1)]
+        packet, topics = ed.blind(self.paper), "蘋果 河流 車站 時鐘 風箏 書桌 山坡 雨傘 地圖 船隻".split()
+        a, b = (answers(packet, who, {i["id"]: "B" for i in packet["items"]}) for who in "甲乙")
+        for k in range(n):
+            a["items"][k]["reasoning"] = f"從{topics[k]}的條件直接推出來，排除其他三個"
+            b["items"][k]["reasoning"] = f"反過來假設不成立，{topics[k]}那邊會矛盾"
+        return a, b
+
+    def test_one_short_coincidence_is_not_copying(self):
+        """2026-12-29 兩位真的盲解：很簡單的機率題，各寫各的也只差一個字。"""
+        a, b = self.long_paper()
+        self.assertEqual(self.go(a, b)["open"], 0)
+        a["items"][4]["reasoning"] = "全部有 3＋5＝8 顆球，每顆機會相同，紅球有 3 顆，所以機率是 3/8。"
+        b["items"][4]["reasoning"] = "全部有 3+5＝8 顆球，每顆機會相同，紅球有 3 顆，所以機率是 3/8。"
+        self.assertEqual(self.go(a, b)["open"], 0)
+        for k in (0, 1):                                    # 八題有三題一樣就不是巧合，三題都列
+            b["items"][k]["reasoning"] = a["items"][k]["reasoning"]
+        self.assertEqual([x["id"] for x in self.go(a, b)["items"] if "same_reasoning" in x["flags"]], ["S1-1", "S1-2", "S1-5"])
+
+    def test_one_line_sums_do_not_hide_copying(self):
+        """二十五題有十五題只寫一行算式，比不出來；剩下十題抄了七題，不能被稀釋成不到三成。"""
+        a, b = self.long_paper(10)
+        more = [{**copy.deepcopy(self.paper["sections"][0]["questions"][0]), "num": k, "slot": f"S1-{k}", "stem": f"第 {k} 題算一算"} for k in range(11, 26)]
+        self.paper["sections"][0]["questions"] += more
+        packet = ed.blind(self.paper)
+        for r in (a, b):
+            r["fingerprint"] = packet["fingerprint"]
+            r["items"] += [{"id": f"S1-{k}", "answer": "B", "reasoning": f"{k}×4={k * 4}", "issue": ""} for k in range(11, 26)]
+        self.assertEqual(self.go(a, b)["open"], 0)
+        for k in range(7):
+            b["items"][k]["reasoning"] = a["items"][k]["reasoning"]
+        self.assertEqual(sum("same_reasoning" in x["flags"] for x in self.go(a, b)["items"]), 7)
+
+    def test_copying_from_two_people_adds_up(self):
+        a, b = self.long_paper()
+        c = {**copy.deepcopy(a), "reviewer": "丙"}
+        for k, x in enumerate(c["items"]):
+            x["reasoning"] = [a["items"][k]["reasoning"], a["items"][k]["reasoning"], b["items"][k]["reasoning"], b["items"][k]["reasoning"]][k] if k < 4 else f"另外畫圖看第 {k} 種情形，只有這個選項說得通"
+        self.assertEqual([x["id"] for x in self.go(a, b, c)["items"] if "same_reasoning" in x["flags"]], ["S1-1", "S1-2", "S1-3", "S1-4"])
+
+    def test_expired_answers_still_count_in_the_share(self):
+        a, b = self.long_paper()
+        b["items"][7]["reasoning"] = a["items"][7]["reasoning"]
+        old = json.loads(flat(ed.blind(self.paper)))
+        self.assertEqual(self.go(a, b)["open"], 0)
+        for q in self.paper["sections"][0]["questions"][:6]:
+            q["stem"] += "（已修正）"
+        res = self.go(a, b, packets=[old])
+        self.assertEqual(res["open"], 6)
+        self.assertEqual(flags(res, "S1-8"), set())
+
+    def test_one_long_copy_is_enough(self):
+        a, b = self.long_paper()
+        a["items"][2]["reasoning"] = "先看題目給的兩個條件，把第一個條件換成等式，再代入第二個條件，接著把每一個選項的數值帶回去驗算，最後檢查邊界值能不能取等號，只有這個選項全部符合"
+        b["items"][2]["reasoning"] = a["items"][2]["reasoning"] + "。"
+        self.assertEqual([x["id"] for x in self.go(a, b)["items"] if x["flags"]], ["S1-3"])
+
+    def test_two_letters_for_a_single_choice_point_at_a_second_answer(self):
+        a, b = self.long_paper()
+        for said in ("B 或 C", "B和C", "B/C", "b or c", "Ｂ、Ｃ", ["B", "C"]):
+            a["items"][3]["answer"] = said
+            self.assertEqual(flags(self.go(a, b), "S1-4"), {"more_than_one_answer"}, said)
+        a["items"][3]["answer"], a["items"][3]["issue"] = "BC", "B 和 C 都符合"
+        res = self.go(a, b)
+        self.assertEqual(flags(res, "S1-4"), {"more_than_one_answer", "counterexample_or_issue"})
+        self.paper["sections"][0]["questions"][3]["options"] = ["1/3", "1/2", "12", "3"]
+        self.assertFalse(ed.several("1/2", self.paper["sections"][0]["questions"][3]))      # 寫的是選項的內容，不是選了 A 和 B
+        self.assertFalse(ed.several("12", self.paper["sections"][0]["questions"][3]))
+        self.assertTrue(ed.several("2 或 3", self.paper["sections"][0]["questions"][3]))
+        self.paper["sections"][0]["questions"][3]["options"] = copy.deepcopy(self.paper["sections"][0]["questions"][2]["options"])
+        b["items"][3]["answer"] = "看不懂"                    # 真的讀不出來的照舊說
+        self.assertEqual(flags(self.go(a, b), "S1-4"), {"more_than_one_answer", "counterexample_or_issue", "review_key_unresolved"})
+
     def test_nearly_identical_reasoning_and_solution_copy(self):
         long = "先看題目給的兩個條件，把第一個條件換成等式，再代入第二個條件，最後檢查邊界值能不能取等號"
         self.paper["sections"][0]["questions"][0]["solution"] = long
@@ -37933,7 +38055,7 @@ class ReconcileTests(unittest.TestCase):
         a["items"][0]["checked_booklet"] = True
         res = self.go(a, b)
         self.assertEqual(flags(res, "S1-1"), {"booklet_pending"})
-        self.assertEqual(flags(res, "S1-2"), {"review_key_unresolved"})
+        self.assertEqual(flags(res, "S1-2"), {"more_than_one_answer"})      # 「B 或 C」：看得懂，是在說有兩個正解
         self.assertEqual(flags(res, "S1-3"), {"author_key_unresolved"})
         self.assertEqual(flags(res, "S2-1"), {"manual_rubric"})
         b["items"][0]["checked_booklet"] = True

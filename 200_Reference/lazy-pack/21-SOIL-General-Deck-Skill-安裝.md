@@ -975,14 +975,17 @@ python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.y
 - 兩個英文字要看後面：`PIN` 只有寫成「PIN 碼、PIN code、SIM PIN、輸入 PIN、PIN：」，或同一行後面、下一行接著 4 到 8 位純數字（沒有單位）才算，接腳、`pin 1`、`8-pin`、`pin pitch` 不算；`pass` 要接著像密碼的值（`pass: lantern88`）才算，測試報告的「Pass: 95%」「Pass: 48/50」「Pass/Fail」不算，同一句或上下行有 fail、NG、合格、良率的也不算。教密碼安全、講 token 用量的簡報一樣整份不引用，不要為了哪一份加例外。
 - **沒有字樣的檔案照常引用，但長得像密碼的單一字串會遮**：6 個字以上、英文夾著數字或符號，又不是課綱代碼、型號與料號（只有大寫英文、數字、連字號、點的都算，例如 `STM32F407VGT6`）、版本號、網址、單位、金額、頁碼範圍、化學式、算式或程式碼片段，只遮那一段，顯示「（已遮）」。
 - 加了 `--show-text`：引文後面附位置，像密碼的單一字串也照常顯示；金鑰（斷行後的每一段也是）、證件、電話、卡號，以及「密碼：值」這種看得出是值的照樣遮。
-- 看得出格式的金鑰（斷行、空白切開、把換行寫成 `\n` 兩個字也算）、證件、電話、信箱、本機路徑、內部網址，以及網址裡的帳號密碼與 `token=` 這類參數，只遮掉那幾個字。
+- 看得出格式的金鑰（斷行、空白切開、把換行寫成 `\n` 兩個字、程式碼拆成幾段字串再相接也算）、證件、電話、信箱、本機路徑、內部網址，以及網址裡的帳號密碼與 `token=` 這類參數，只遮掉那幾個字。
 - 轉半形、拿掉零寬字元與分隔符號（空白、破折號、中間點、斜線、換行…）後連續 7 位以上的數字，顯示成「（7 位以上的數字，已遮）」；前面寫著電話、卡號、統編、護照、身分證、帳號這類字時，用什麼隔開都遮；沒寫的時候，數字中間塞了怪符號（0!9!1…），還原後像手機或通過卡號檢查碼才遮。
 - 照樣顯示：真的有那一天的日期、年份（2024-2026）、題號、間隔固定的數列與五個以上的一排數據、版本號、小數、算式、頁碼範圍、千分位的金額（NT$1,234,567）、前後寫著金額、%、年、月、頁這幾種單位的數字；沒有分隔的 20261228 會遮。
+
+金鑰查的地方：畫面上的字、備註、圖表、SmartArt、替代文字、連結網址、連結的滑鼠提示文字（投影片、備註頁、版面、母片）、註解、檔案資訊與內嵌的試算表。程式碼把金鑰拆成幾段的寫法（`"…" + "…"`、`"…" "…"`、`.`、`&`、`f"{a}{b}"`、`+=`、用空字串 `join`、`concat`）接起來符合固定開頭與長度才報錯，一般字串相接不算。
 
 已知限制（標籤的說法就到這裡，不再增加）：
 
 - 有標籤、但不在上面清單的說法不會讓整份不引用，例如「暗語」「通關語」「Key:」「keypad combo」「產品序號」「Recovery phrase」「帳：… 密：…」，或字母之間加了空白的「p a s s w o r d」；值長得像密碼時仍會遮。
 - 整份檔案沒有任何密碼類字樣時，純英文單字（sunflower）、六位以下純數字（「開門按 7391」）、整串大寫英文加數字（`KX92-MMP1`，和型號分不開）的密碼會照常引用。
+- 執行時才算得出來的金鑰（Base64 編碼、倒著寫、逐字元代碼、函式回傳、另一個檔案裡的變數）看不出來；用 `%s`、`.format`、`"$A$B"`、`strcat`、`TEXTJOIN` 這類寫法相接，或清單每一項後面都有 `//` 註解的，也看不出來；沒有固定開頭的金鑰（例如只是一串十六進位）也分不出來。
 - PIN 和數字分開放在不同頁、不同物件或不同儲存格（表頭寫 PIN、下面的格子寫數字），又沒有寫成上面那幾種時看不出來。
 
 看不到的地方照訊息裡的頁碼與位置到檔案裡找。這些值寫在哪裡都要處理（投影片上的密碼本來就不該出現在要交出去的檔案），回報時同樣不要抄出來。
@@ -2654,11 +2657,14 @@ def package_problems(archive: zipfile.ZipFile) -> tuple[list[str], list[str]]:
     errors, warnings = [], []
     for name in archive.namelist():
         with guarded.item(f"檔案內部的 {name}"):
-            where = _part_name(name)
+            where, texts = _part_name(name), []
+            if where is None and name.startswith(("ppt/diagrams/", "ppt/charts/")) and name.endswith(".xml"):               # 圖上的字逐頁查過了，連結的提示文字沒有
+                where, texts = "SmartArt 或圖表裡連結的滑鼠提示文字", [html.unescape(hint) for hint in re.findall(r'\btooltip="([^"]*)"', archive.read(name).decode("utf-8", "replace"))]
             if where is None:
                 continue
-            texts = []
-            if name.endswith((".xml", ".rels", ".vml")):
+            if texts or name.startswith(("ppt/diagrams/", "ppt/charts/")):
+                pass
+            elif name.endswith((".xml", ".rels", ".vml")):
                 texts = [_readable(archive.read(name))]
             elif name.endswith((".xlsx", ".xlsm", ".docx")):
                 try:
@@ -2686,6 +2692,11 @@ def _attributes(element) -> list[str]:
     return [node.get(name) for node in element.iter(f"{slide_reader.P}cNvPr") for name in ("descr", "title") if node.get(name)]
 
 
+def _tooltips(element) -> list[str]:
+    """連結的滑鼠提示文字（文字、圖形、滑過去的連結都有）：畫面上看不到，游標停在連結上才出現。"""
+    return [node.get("tooltip") for node in element.iter("*") if node.get("tooltip")]
+
+
 def _links(part) -> list[str]:
     return [relation.target_ref for relation in part.rels.values() if relation.is_external]
 
@@ -2700,9 +2711,10 @@ def leak_problems(presentation, pages: list, slides: list, archive: zipfile.ZipF
             chart_words = [word for item in page.items if item.chart for word in item.chart.words]
             notes = slide_reader.notes_of(slide)
             links, note_links = _links(slide.part), _links(notes.part) if notes is not None else []
+            hints = "\n".join(_tooltips(slide._element)), "\n".join(_tooltips(notes._element) if notes is not None else [])
             places = (("投影片", "\n".join([slide_reader.all_text(slide._element), *(item.text for item in page.items if item.kind == "graphic"), *chart_words])),
                       ("講者備註", "\n".join([slide_reader.all_text(notes._element), *note_links]) if notes is not None else ""),
-                      ("連結或替代文字", "\n".join(links + _attributes(slide._element))))
+                      ("連結或替代文字", "\n".join(links + _attributes(slide._element))), ("連結的滑鼠提示文字", hints[0]), ("講者備註連結的滑鼠提示文字", hints[1]))
             for where, text in places:
                 text = comparable(text)          # 全形、夾零寬字元、用中間點隔開的號碼也認得
                 for label, value in dict.fromkeys(find_keys(text)):
@@ -3331,6 +3343,7 @@ class Redactor:
         if stacked:
             self.pieces |= {line.strip() for start, end in _stacked(whole) for line in whole[start:end].split("\n")}
         plain = sensitive.unescaped(whole)
+        self.values |= {piece for rules in (sensitive.KEYS, sensitive.MAYBE_KEYS) for *_, pieces in sensitive.joined_keys(whole, rules) for piece in pieces if len(piece) > 5}
         for start, end, _, value in sensitive.key_spans(whole, sensitive.KEYS + sensitive.MAYBE_KEYS):
             self.values |= {piece for piece in (*value.split(), *plain[start:end].split()) if len(piece) > 7 and "-----" not in piece and not sensitive.is_word(piece)}
         self._patterns = None
@@ -3391,8 +3404,9 @@ class Redactor:
         half = sensitive.unescaped(text.translate(HALF))
         found = [(match.start(), match.end(), match.group()[:4] + "…" + HIDDEN) for _, rule in sensitive.KEYS + sensitive.MAYBE_KEYS for match in rule.finditer(half)]
         found += [(start, end, half[start:end].replace(" ", "").replace("\n", "")[:4] + "…" + HIDDEN) for start, end, _ in sensitive.find_split_keys(half)]
-        if self.values:
-            found += [(match.start(), match.end(), HIDDEN) for match in _any_of(frozenset(self.values)).finditer(half)]
+        parts = self.values | {piece for rules in (sensitive.KEYS, sensitive.MAYBE_KEYS) for *_, pieces in sensitive.joined_keys(half, rules) for piece in pieces if len(piece) > 5}
+        if parts:
+            found += [(match.start(), match.end(), HIDDEN) for match in _any_of(frozenset(parts)).finditer(half)]
         addresses = _in_addresses(half)
         found += [(start, end, HIDDEN) for start, end in addresses]
         words = {**{value: HIDDEN for value in sensitive.find_passwords(half)},
@@ -4757,6 +4771,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/sensitive.py" <<'AGENT_LAZ
 """
 from __future__ import annotations
 
+import bisect
 import re
 
 # 前後不能接英數字的條件都寫明 A-Za-z0-9，不用 \w：\w 也包含中文，「電話0912…」「路徑/Users/…」就會漏掉。
@@ -4795,7 +4810,7 @@ SPACED = re.compile(r"(?i)(?:" + SECRET_NAME + r"|bearer)\s+[\"']?([A-Za-z0-9_.~
 IN_URL = re.compile(r"(?i)(?<![a-z0-9])[a-z][a-z0-9+.-]{0,20}://[^/\s:@\"']{0,200}:([^@\s/\"']{6,200})@")
 # JSON、YAML、環境變數檔與網址會把換行寫成 \\n 兩個字、把 / + = 寫成別的樣子（服務帳號的 private_key 就是這樣）。找金鑰前先換成空白，長度不變，位置才對得回去
 ESCAPED = re.compile(r"\\+(?:[nrt/]|u00[0-9a-fA-F]{2}|\r?\n)|%(?:0[aAdD]|20|2[bBfF]|3[dD])")
-# 程式裡的私鑰常寫成好幾段字串相接："-----BEGIN…" + "MIIE…"、括號裡一行一段、陣列再 join。只給私鑰用，其他金鑰不這樣寫
+# 程式裡的私鑰常寫成好幾段字串相接："-----BEGIN…" + "MIIE…"、括號裡一行一段、陣列再 join。私鑰本來就分很多行，接縫換成空白就好；其他金鑰見 joined_keys()
 STRING_JOINT = re.compile(r"\\*[\"'`](?:[\s+,.()&_\\`]|vb(?:CrLf|Lf|Cr|NewLine)|Chr\(1[03]\)|\[?(?:System\.)?Environment\]?(?:\.|::)NewLine|\n\s{0,20}\$?\w{1,30}\s{0,3}(?:[+.&]=|=\s{0,3}\$?\w{1,30}\s{0,3}[+.&])){0,60}[bfruBFRU]{0,2}[\"'`]")
 POWERSHELL_BREAK = re.compile(r"`[nr]")              # PowerShell 字串裡的換行寫成 `n
 # 網址路徑裡的 sk-…是頁面或檔案的代號，不是金鑰；?key=sk-… 才是
@@ -4850,6 +4865,78 @@ def find_keys(text: str, rules=KEYS) -> list[tuple[str, str]]:
     return [(label, value) for _, _, label, value in key_spans(text, rules)]
 
 
+# 程式裡把一般金鑰拆成幾段字串再相接：把「引號、運算子、引號」整段拿掉，剩下的就是接起來的字
+QUOTE = "\"'`“”‘’"
+OPERATOR = r"(?:\+\+?|\.\.?|&|\|\||<<)"
+OPENING = rf"[bfruBFRU]{{0,2}}[$@]{{0,2}}\\*[{QUOTE}]"
+JOINT = re.compile(
+    rf"\\*[{QUOTE}](?:[\s()+.&_\\]|\|\||<<|`(?=\s)|(?://|\#)[^\n]{{0,100}}(?=\n)|/\*[^*]{{0,100}}\*/|\)?\s?\.\s?(?:append|concat)\s?\(|;?\s{{0,20}}\n\s{{0,20}}\$?\w{{1,30}}\s{{0,3}}(?:[+.&]=|=\s{{0,3}}\$?\w{{1,30}}\s{{0,3}}[+.&])){{0,60}}{OPENING}"
+    rf"|\$?\{{\s{{0,3}}\\*[{QUOTE}]|\\*[{QUOTE}]\s{{0,3}}\}}")                       # 後兩種是 f"{'…'}{'…'}" 與 `${'…'}`
+ITEMS = rf"(?:\s{{0,40}}{OPENING}[^\n{QUOTE}]{{0,300}}[{QUOTE}]\s{{0,40}}(?:,|(?=[\])]))){{2,40}}"
+LISTED = re.compile(rf"(?:([\"'])\1\s?\.\s?join\(\s{{0,40}}|(?i:concat(?:enate)?!?|paste0)\s?|-join\s?)[\[(]{ITEMS}\s{{0,40}}[\])]|\[{ITEMS}\s{{0,40}}\]\s{{0,20}}\.\s{{0,3}}join\(\s?([\"'])\2\s?\)")               # 用空字串 join 的清單；隔開用的逗號才算接縫；最後一項後面可以有逗號與換行（排版工具常這樣排）
+COMMA = re.compile(rf"[{QUOTE}]\s{{0,40}},\s{{0,40}}{OPENING}")
+NAMED_TEXT = re.compile(rf"(?<![\w.])\$?([A-Za-z_]\w{{0,40}})\s{{0,3}}(?:(?::\s?\w+|[Aa]s\s\w+)\s?)?:?=\s{{0,3}}{OPENING}([\w.+/=:-]{{1,300}})[{QUOTE}]")               # first = "…"
+USED_NAME = re.compile(rf"\{{\s?\$?([A-Za-z_]\w*)\s?\}}|(?<![\w.$])\$?([A-Za-z_]\w*)(?=\s{{0,20}}{OPERATOR}\s{{0,20}}[\w$@{QUOTE}])|(?<=[+.&|<])(\s{{0,20}})\$?([A-Za-z_]\w*)(?![\w(])")
+
+
+def _with_values(text: str) -> str:
+    """字串存進變數才相接的（first + last、f"{first}{last}"）：把變數名稱換成它的字串。只在有字串以金鑰開頭時做。"""
+    if not KEY_LITERAL.search(text):
+        return text
+    values = dict(match.groups() for match in NAMED_TEXT.finditer(text))
+    if not values:
+        return text
+
+    def put(match) -> str:
+        name = match.group(1) or match.group(2) or match.group(4)
+        text = f'{match.group(3) or ""}"{values[name]}"' if name in values else match.group()
+        return f"{{{text}}}" if match.group(1) and name in values else text
+    return USED_NAME.sub(put, text)
+
+
+def joined_keys(text: str, rules=KEYS) -> list[tuple[str, str, list[str]]]:
+    """程式裡拆成幾段字串再相接的金鑰（種類, 接起來的原文, 每一段）。接起來要符合有固定開頭與長度的格式，排列也要像亂數；一般字串相接不算。"""
+    if not re.search(rf"[{QUOTE}]", text):
+        return []
+    text = unescaped(text)
+    found = _joined_in(text, rules)
+    if (filled := _with_values(text)) != text:              # 換過變數的另外找：字串裡剛好有同名的字時也會被換掉
+        found += [key for key in _joined_in(filled, rules) if key[1] not in {value for _, value, _ in found}]
+    return found
+
+
+def _joined_in(text: str, rules) -> list[tuple[str, str, list[str]]]:
+    """拿掉接縫之後找金鑰；只收跨過接縫的，沒被拆開的由 key_spans() 找。"""
+    found = []
+    seams = [match.span() for match in JOINT.finditer(text)]
+    seams += [(match.start() + comma.start(), match.start() + comma.end()) for match in LISTED.finditer(text) for comma in COMMA.finditer(match.group())]
+    kept, cuts, length, spot = [], [], 0, 0
+    for start, end in sorted(seams):
+        if start >= spot:
+            kept.append(text[spot:start])
+            length += start - spot
+            cuts.append(length)
+            spot = end
+    plain, last = "".join(kept) + text[spot:], 0
+    for match in KEY_START.finditer(plain) if cuts else ():
+        index = bisect.bisect_right(cuts, match.start())
+        if match.start() < last or index == len(cuts) or cuts[index] > match.start() + LONGEST_KEY:
+            continue
+        for label, rule in rules:
+            whole = rule.match(plain, match.start())
+            inside = cuts[index:bisect.bisect_left(cuts, whole.end())] if whole else []
+            if not inside or label == "私鑰":
+                continue
+            edges = [whole.start(), *dict.fromkeys(inside), whole.end()]
+            pieces, start = [plain[first:second] for first, second in zip(edges, edges[1:])], "".join(match.group().split())
+            words = sum(map(len, re.findall(r"[a-z]{4,}", whole.group()[len(start):])))
+            if sum(bool(KEY_START.match(piece)) for piece in pieces) < 2 and words <= 0.5 * len(whole.group()) and _joined_key(pieces, start, ease=0.12) == label and not _in_an_address(plain, match):
+                found.append((label, whole.group(), pieces))
+                last = whole.end()
+                break
+    return found
+
+
 def key_spans(text: str, rules=KEYS) -> list[tuple[int, int, str, str]]:
     """每一把真的金鑰（起點, 終點, 種類, 原文）。"""
     plain = unescaped(text)
@@ -4860,14 +4947,20 @@ def key_spans(text: str, rules=KEYS) -> list[tuple[int, int, str, str]]:
     whole = [(*match.span(), label, match.group()) for label, pattern in rules for match in pattern.finditer(joined if label == "私鑰" else plain)
              if _is_real_key(label, match.group()) and not _in_an_address(plain, match)]
     labels = {label for label, _ in rules}
-    return whole + [(start, end, label, "".join(plain[start:end].split())) for start, end, label in find_split_keys(plain)
-                    if label in labels and not any(start < last and first < end for first, last, *_ in whole)]
+    whole += [(start, end, label, "".join(plain[start:end].split())) for start, end, label in find_split_keys(plain)
+              if label in labels and not any(start < last and first < end for first, last, *_ in whole)]
+    for label, value, pieces in joined_keys(text, rules):
+        start = max(plain.find(pieces[0]), 0)
+        if not any(pieces[0] in known or first <= start < last for first, last, _, known in whole):           # 前半段自己就夠長的已經報過
+            whole.append((start, start + len(pieces[0]), label, value))
+    return whole
 
 
 # 金鑰的開頭。貼在投影片上時常常自動換行，或被空白切成幾段；開頭本身被切開也認得
 KEY_STARTS = ("sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "AIza", "AQ.", "GOCSPX-", "ya29.", "AKIA", "ASIA", "xoxa-", "xoxb-", "xoxp-", "xoxo-", "xoxs-", "xoxr-", "hf_", "npm_",
               "https://hooks.slack.com/services/", *(f"https://{host}/api/webhooks/" for host in ("discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com")), "SG.", "shpat_", "shpss_", "shpca_", "shppa_", "dop_v1_", "doo_v1_", "dor_v1_", "xai-", "gsk_", "sk_live_", "rk_live_", "sk_test_", "rk_test_", "ntn_", "secret_", "eyJ")
 KEY_START = re.compile(START + "(?:" + "|".join(r"\s{0,3}".join(map(re.escape, start)) for start in KEY_STARTS) + r")|(?:" + START + r"|(?<=/bot))\d(?:\s{0,3}\d){7,9}\s{0,3}:\s{0,3}A\s{0,3}A(?=[\w-]|\s)")         # 最後一種是 Telegram，網址裡前面緊接著 bot
+KEY_LITERAL = re.compile(rf"[{QUOTE}](?:(?:{'|'.join(map(re.escape, KEY_STARTS))}|\d{{8,10}}:A)[\w.+/=:-]{{0,300}}|{'|'.join(sorted({re.escape(start[:size]) for start in KEY_STARTS for size in range(3, len(start))}))}|\d{{3,10}}:?)[{QUOTE}]")            # 開頭可能只有前三個字
 KEY_PIECES = re.compile(r"[A-Za-z0-9_.+/=:-]+(?:\s{1,8}[A-Za-z0-9_.+/=:-]+)*")
 LONGEST_KEY = 600
 
@@ -4892,28 +4985,30 @@ def is_word(piece: str) -> bool:
     return bool(re.fullmatch(r"[A-Z]?[a-z]{2,}|[A-Z]{3,}|\d+", piece.strip(".,-_=/+")))
 
 
-def _looks_random(body: str) -> bool:
+def _looks_random(body: str, ease: float = 0) -> bool:
     kinds = ["d" if char.isdigit() else "u" if char.isupper() else "l" if char.islower() else "-" for char in body]
-    return sum(first != second for first, second in zip(kinds, kinds[1:])) >= (MIXED if len(body) > 24 else 0.34) * max(len(kinds) - 1, 1)       # 短的起伏大，標準放寬
+    return sum(first != second for first, second in zip(kinds, kinds[1:])) >= ((MIXED if len(body) > 24 else 0.34) - ease) * max(len(kinds) - 1, 1)       # 短的起伏大，標準放寬
 
 
-def _joined_key(pieces: list[str], start: str) -> str | None:
-    """接起來的字符合哪一家的格式；長度、字元與排列都要像，一般文字剛好接成那個長度不算。"""
+def _joined_key(pieces: list[str], start: str, ease: float = 0) -> str | None:
+    """接起來的字符合哪一家的格式；長度、字元與排列都要像，一般文字剛好接成那個長度不算。ease 是放寬多少：有引號接縫的字串不會是一般句子。"""
     joined = "".join(pieces)
     for label, rule in KEYS + MAYBE_KEYS:
         if not (rule.fullmatch(joined) and _is_real_key(label, joined)):
             continue
         if label == "聊天室 webhook":
-            return label if _looks_random(joined.rsplit("/", 1)[1]) else None
+            return label if _looks_random(joined.rsplit("/", 1)[1], ease) else None
         if label == "AWS 金鑰":              # 只有大寫與數字，剛好 20 碼：數字要夾在字母裡面，「AKIA KEYS HAVE 20 …」是分開的；ASIA 本身是英文字，要更像才算
+            if ease and start == "AKIA":
+                return label
             if joined.isalpha():             # 剛好沒有數字：第一段就連著開頭往下寫才算，「AKIA ACCESS KEYS SECRET」不是
                 return label if start == "AKIA" and len(pieces[0]) > 7 else None
             return label if sum(len(re.findall(r"(?<=[A-Z])(?=\d)|(?<=\d)(?=[A-Z])", piece)) for piece in pieces) >= (1 if start == "AKIA" or len(pieces[0]) > 4 else 2) else None
         if start.startswith("xox"):
             match = SLACK.fullmatch(joined)
-            return label if match and _looks_random(match.group(1)) else None
+            return label if match and _looks_random(match.group(1), ease) else None
         # JWT 要三段都對，格式本身就夠嚴格
-        return label if start == "eyJ" or label in HEXADECIMAL or _looks_random(joined[len(start):]) else None
+        return label if start == "eyJ" or label in HEXADECIMAL or _looks_random(joined[len(start):], ease) else None
     return None
 
 
@@ -5712,7 +5807,9 @@ def elsewhere(presentation, archive) -> list[tuple[str, str]]:
     found = []
     for number, slide in enumerate(presentation.slides, 1):
         with guarded.item(f"第 {number} 頁的替代文字"):
-            found += [(text, f"第 {number} 頁的替代文字或連結") for text in leak_checks._attributes(slide._element) + leak_checks._links(slide.part)]
+            found += [(text, f"第 {number} 頁的替代文字或連結") for text in leak_checks._attributes(slide._element) + leak_checks._links(slide.part) + leak_checks._tooltips(slide._element)]
+            if (notes := slide_reader.notes_of(slide)) is not None:
+                found += [(text, f"第 {number} 頁講者備註連結的提示文字") for text in leak_checks._tooltips(notes._element)]
     for name in archive.namelist() if archive is not None else ():
         if name.startswith(("ppt/comments", "docProps/", "ppt/diagrams/data")) and name.endswith(".xml"):
             found.append((re.sub(r"<[^>]*>", "\n", archive.read(name).decode("utf-8", "replace")), "註解" if "comment" in name else "檔案資訊" if name.startswith("docProps/") else "SmartArt"))
@@ -10182,16 +10279,20 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_split_keys.py" <<'AGENT
 
 正反例是先寫好才改程式的。假金鑰都拆開寫，提交前的掃描才不會誤認成真的。
 """
+import io
 from pathlib import Path
 import random
 import string
 import sys
 import tempfile
+import time
 import unittest
+import zipfile
 
 SKILL = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(SKILL / "tests")]
+import messages  # noqa: E402
 import sensitive  # noqa: E402
 from test_masking import AMAZON, ANTHROPIC, FACE, FINE_GRAINED, GITHUB, GOOGLE, GROQ, OLD_OPENAI, OPENAI, SLACK, TOKEN, cut  # noqa: E402
 
@@ -10232,6 +10333,27 @@ ORDINARY = (
     "https://www.example.org/blog/" + OLD_OPENAI, "/sk-" + "learn-tutorial-2026-Edition-With-Python3-And-Pandas2", "https://cdn.example.org/a/" + cut(OLD_OPENAI, "\n", 20), 'print("-----BEGIN PRIVATE KEY" + "-----", "請換成自己的")',
     "sk-learn GridSearchCV RandomForest100 XGBoost2 LightGBM", "sk-learn\nPipeline\nStandardScaler\nTruncatedSVD100\nKMeans8", "sk-SK Slovak sk-CZ 2024 Edition HelloWorld Version10", "hf_hub_download HuggingFace2024 AutoModelForCausalLM Llama3Tokenizer8B", "npm_config_registry NodeJS22 PackageManager10 WorkspaceRoot",
     "secret_santa 2026 ChristmasParty ExchangeGift500 TaipeiOffice", "sk_test_mode EnabledByDefault2024 StripeCheckoutSession Webhook2", "ASIA PACIFIC 2026 REPORT TAIPEI", "SG.\nSingapore 2026 HeadOffice MarinaBay10",
+)
+
+# 程式裡把金鑰拆成兩段再相接的寫法：(前半, 後半) → 程式碼；期望先寫好才改程式
+JOINS = {
+    "加號": lambda a, b: f'const k = "{a}" + "{b}";', "加號沒空白": lambda a, b: f"k='{a}'+'{b}'", "加號換行": lambda a, b: f'k = "{a}" +\n    "{b}"', "換行再加號": lambda a, b: f"k = '{a}'\n  + '{b}'",
+    "相鄰": lambda a, b: f"k = '{a}' '{b}'", "括號裡相鄰換行": lambda a, b: f'k = ("{a}"\n     "{b}")', "PHP 點": lambda a, b: f'$k = "{a}" . "{b}";', "VB": lambda a, b: f'k = "{a}" & "{b}"', "VB 續行": lambda a, b: f'k = "{a}" & _\n    "{b}"',
+    "PowerShell 續行": lambda a, b: f'$k = "{a}" + `\n  "{b}"', "f 字串字面值": lambda a, b: "k = f\"{'" + a + "'}{'" + b + "'}\"", "f 字串變數": lambda a, b: f'a = "{a}"\nb = "{b}"\nk = f"{{a}}{{b}}"', "樣板字串變數": lambda a, b: f"const a='{a}', b='{b}'; const k=`${{a}}${{b}}`;",
+    "變數相加": lambda a, b: f'first = "{a}"\nlast = "{b}"\nkey = first + last', "PHP 變數": lambda a, b: f'$a = "{a}";\n$b = "{b}";\n$k = $a . $b;', "累加": lambda a, b: f'k = "{a}"\nk += "{b}"', "累加分號": lambda a, b: f'let k = "{a}";\nk += "{b}";',
+    "空字串 join": lambda a, b: f'k = "".join(["{a}", "{b}"])', "JS join": lambda a, b: f"k = ['{a}', '{b}'].join('')", "JS join 分行有尾逗號": lambda a, b: f"k = [\n  '{a}',\n  '{b}',\n].join('')", "空字串 join 分行有尾逗號": lambda a, b: f'k = "".join(\n    [\n        "{a}",\n        "{b}",\n    ]\n)', "concat 分行有尾逗號": lambda a, b: f"k = concat(\n  '{a}',\n  '{b}',\n)", "concat": lambda a, b: f'k = "{a}".concat("{b}")', "CONCAT": lambda a, b: f'=CONCATENATE("{a}","{b}")', "append": lambda a, b: f'sb.append("{a}").append("{b}")',
+    "彎引號": lambda a, b: f"k = “{a}” + “{b}”", "JSON 裡的程式": lambda a, b: f'{{"code": "k = \\"{a}\\" + \\"{b}\\""}}', "中間有註解": lambda a, b: f'k = "{a}" + // 前半\n    "{b}"', "bash 相鄰": lambda a, b: f"K='{a}'\"{b}\"", "字面值加變數": lambda a, b: f'rest = "{b}"\nk = "{a}" + rest', "前面有字": lambda a, b: f'h = "Bearer {a}" + "{b}"',
+}
+NOT_JOINED = (
+    # 程式教學
+    'print("Hello, " + "World!")', "name = 'Arry' + ' ' + 'Wu'", 'url = "https://example.com/" + "api/v1/users?id=" + "12345678901234567890"', "'sk-learn' + 'GridSearchCV_RandomForest100_XGBoost2_Pipeline'", 'prefix = "sk-"\nmodel = "learn-Pipeline-StandardScaler-2026-Edition"\nprint(prefix + model)',
+    '"hf_" + "hub_download_AutoModelForCausalLM2024"', 'f"{first}{last}"', "const id = `${a}${b}`", '["sk-", "ghp_", "AIza", "AKIA", "xoxb-", "hf_", "npm_", "dop_v1_"].join("|")', '"sk-" "ghp_" "AIza" "AKIA" "xoxb-" "hf_" "npm_" "dop_v1_" "SG."', "KEY = 'AIza' + 'Sy你的金鑰'",
+    'key = "AIza" + "x" * 35', 'key = "AIza" + os.environ["REST"]', '"sk-" + "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"', '"AKIA" + "IOSFODNN7EXAMPLE"', '"ghp_" + "your_token_here_36_characters_long_1234"', '"ASIA" + "PACIFIC"', 'region = "ASIA" + "-" + "TAIPEI2026"',
+    'hash = "3f2a9c" + "1b7e44d0a5c8e6f1b2a3c4d5e6f708192a3b4c5d"', 'uuid = "550e8400-e29b" + "-41d4-a716-446655440000"', '"secret_" + "santa2026ChristmasPartyExchangeGift500TaipeiOffice"', 'SELECT "a" || "b"', "echo 'v1.2.3' '-rc.1'", '"2026" + "12" + "29"', '"0912" + "345"', '= "A" & "B" & "C"',
+    'colors = ["#FF8800", "#0088FF"]', 'data = {"a": "sk-", "b": "Abc123Def456Ghi789Jkl012Mno345Pqr678Stu901"}', 'log("sk-", "Abc123Def456Ghi789Jkl012Mno345Pqr678Stu901")', 'prefix = "hf_"\ncommit = "9b1c7e2f4a6d8b0c3e5f7a9b1c3d5e7f90a2b4c6"\nupload(prefix, commit)',
+    # 網址、版本、數字、型號、一般文字
+    '"https://hooks.slack.com/services/" + "你的網址"', "“第一段”“第二段”", "他說：'好' '可以'", "STM32F407VGT6", "GPT-5.2 與 gpt-4o-mini", "Node.js v22.4.1", "ISBN 978-957-13-1234-5", "1,234,567 元", "Pass: 95%，Fail: 5%", "C6H12O6 + 6O2", "NT$38,000–42,000",
+    "https://youtu.be/dQw4w9WgXcQ", "2026/12/29 09:30–10:20", "3.14159265358979", "課綱 A-IV-1、N-10-12", "eyJ 開頭的是 JWT", '"eyJ" + "hbGci…"', "sk-learn 的 Pipeline", 'import "a"\nimport "b"',
 )
 
 
@@ -10282,7 +10404,130 @@ class SplitKeyTests(unittest.TestCase):
                 self.assertEqual(sensitive.find_keys(text), [], text)
 
 
+class JoinedKeyTests(unittest.TestCase):
+    """程式碼把金鑰拆成兩段引號字串：接起來才看得出是金鑰，拆開就漏掉的話等於沒查。"""
+    KEYS = {**KEYS, "Telegram 機器人權杖": TELEGRAM, "聊天室 webhook": SLACK_HOOK}
+
+    def test_every_way_of_joining_two_strings(self):
+        for how, code in JOINS.items():
+            for label, key in self.KEYS.items():
+                for spot in (3, len(key) // 3, len(key) // 2):          # 3 是連開頭都拆開
+                    text = code(key[:spot], key[spot:])
+                    with self.subTest(how=how, label=label, spot=spot):
+                        self.assertEqual([found for found, _ in sensitive.find_keys(text)], [label])
+                        for printed in (messages.Redactor().clean(messages.quote(text, 900)), *(messages.Redactor(notes=[text], show_text=True).clean(messages.quote(line, 900)) for line in text.split("\n"))):
+                            self.assertFalse([spot for spot in range(5, len(key) - 7) if key[spot:spot + 8] in printed], printed)
+
+    def test_ordinary_strings_are_not_joined_into_a_key(self):
+        for text in NOT_JOINED:
+            with self.subTest(text):
+                self.assertEqual(sensitive.find_keys(text) + sensitive.find_keys(text, sensitive.MAYBE_KEYS), [])
+
+    def test_web_token_in_two_strings_is_a_reminder(self):
+        text = f'token = "{TOKEN[:30]}" + "{TOKEN[30:]}"'
+        self.assertEqual((sensitive.find_keys(text), len(sensitive.find_keys(text, sensitive.MAYBE_KEYS))), ([], 1))
+
+    def test_random_keys_and_random_code(self):
+        # 隨機產生、隨機拆開；以及拿這個技能自己的程式碼當一般內容，開頭後面接任何一段都不可以變成金鑰
+        chance, base62 = random.Random(20261229), string.ascii_letters + string.digits
+        missed = 0
+        for start, length in (("AI" + "za", 35), ("gh" + "p_", 36), ("sk" + "-", 48), ("h" + "f_", 34), ("gs" + "k_", 52)):
+            for _ in range(400):
+                key = start + "".join(chance.choice(base62) for _ in range(length))
+                spot = chance.randrange(4, len(key) - 3)
+                missed += not sensitive.find_keys(f'k = "{key[:spot]}" + "{key[spot:]}"')
+        self.assertLess(missed, 4)                      # 2000 把；門檻照一般句子的標準會漏十把左右
+        words = [word for path in sorted((SKILL / "scripts").glob("*.py")) for word in path.read_text(encoding="utf-8").split() if word.isascii() and not set(word) & set("\"'`")]
+        for start in ("sk-", "gh" + "p_", "AI" + "za", "AK" + "IA", "hf_", "gsk_", "npm_", "secret_"):
+            for _ in range(300):
+                text = '"' + start + '" + "' + '" + "'.join(chance.choices(words, k=6)) + '"'
+                self.assertEqual(sensitive.find_keys(text), [], text)
+
+    def test_long_code_stays_fast(self):
+        started = time.monotonic()
+        for text in ('"a" + ' * 20000, '"' * 30000, "'x' " * 20000, '"' + "(" * 20000, "`" * 20000, '["a",' * 10000, 'k = "sk-a"\n' * 5000, '"a"\n k += ' * 8000, '"\\' * 15000):
+            sensitive.joined_keys(text)
+        self.assertLess(time.monotonic() - started, 6)
+
+
 class DeckTests(unittest.TestCase):
+    def test_tooltip_of_every_kind_of_link(self):
+        # 連結的滑鼠提示文字：畫面上看不到，投影片、備註、母片、版面、SmartArt 裡都要查；完整的與拆成兩段的都算
+        try:
+            from pptx import Presentation
+            from pptx.oxml.ns import qn
+            from pptx.util import Inches
+        except ImportError:
+            self.skipTest("需要 python-pptx")
+        import check_pptx
+        import leak_checks
+        box = Inches(1), Inches(1), Inches(8), Inches(1)
+
+        def on_text(slide, hint, tag="a:hlinkClick"):
+            run = slide.shapes.add_textbox(*box).text_frame.paragraphs[0].add_run()
+            run.text = "看說明"
+            run.hyperlink.address = "https://example.com/"
+            link = run._r.rPr.find(qn("a:hlinkClick"))
+            link.tag = qn(tag)
+            link.set("tooltip", hint)
+
+        def on_shape(slide, hint, tag="a:hlinkClick"):
+            shape = slide.shapes.add_textbox(*box)
+            shape.click_action.hyperlink.address = "https://example.com/"
+            link = shape._element.nvSpPr.cNvPr.find(qn("a:hlinkClick"))
+            link.tag = qn(tag)
+            link.set("tooltip", hint)
+
+        def on_part(part, slide, hint):
+            on_shape(slide, hint)
+            moved = slide.shapes[-1]._element
+            part.shapes._spTree.append(moved)
+            moved.nvSpPr.cNvPr.find(qn("a:hlinkClick")).set(qn("r:id"), "")
+
+        def on_notes(slide, hint):
+            slide.notes_slide.notes_text_frame.text = "講稿"
+            on_shape(slide, hint)
+            slide.notes_slide.shapes._spTree.append(slide.shapes[-1]._element)
+        places = {"文字連結": (on_text, "第 1 頁連結的滑鼠提示文字"), "滑過文字": (lambda slide, hint: on_text(slide, hint, "a:hlinkMouseOver"), "第 1 頁連結的滑鼠提示文字"), "圖形連結": (on_shape, "第 1 頁連結的滑鼠提示文字"),
+                  "滑過圖形": (lambda slide, hint: on_shape(slide, hint, "a:hlinkHover"), "第 1 頁連結的滑鼠提示文字"), "備註頁": (on_notes, "第 1 頁講者備註連結的滑鼠提示文字"),
+                  "版面配置": (lambda slide, hint: on_part(slide.slide_layout, slide, hint), "版面配置"), "母片": (lambda slide, hint: on_part(slide.slide_layout.slide_master, slide, hint), "母片")}
+        for name, (put, where) in places.items():
+            for how, hint in {"完整": GITHUB, "斷行": cut(GITHUB, "\n", 20), "拆成兩段": f'"{GITHUB[:18]}" + "{GITHUB[18:]}"', "一般說明": "開啟課程網站（2026/12/29 更新）"}.items():
+                deck = Presentation()
+                put(deck.slides.add_slide(deck.slide_layouts[6]), hint)
+                folder = tempfile.TemporaryDirectory()
+                self.addCleanup(folder.cleanup)
+                target = Path(folder.name) / "deck.pptx"
+                deck.save(str(target))
+                with self.subTest(name, how=how):
+                    errors, warnings, _ = check_pptx.check(target, None, None)
+                    found = [error for error in errors if "GitHub 權杖" in error]
+                    self.assertEqual(len(found), 0 if how == "一般說明" else 1, errors)
+                    self.assertFalse(found and not found[0].startswith(where), found)
+                    self.assertNotIn(GITHUB[20:30], "".join(errors + warnings))
+        # SmartArt 與圖表：python-pptx 不會做，直接看部件
+        for part in ("ppt/diagrams/data1.xml", "ppt/diagrams/drawing1.xml", "ppt/charts/chart1.xml"):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, "w") as archive:
+                archive.writestr(part, f'<x xmlns:a="a"><a:hlinkClick tooltip="{GITHUB}"/><a:t>{GOOGLE}</a:t></x>')
+            errors, _ = leak_checks.package_problems(zipfile.ZipFile(stream))
+            self.assertEqual(len(errors), 1, errors)                     # 圖上的字由逐頁檢查說，這裡只看提示文字
+            self.assertTrue(errors[0].startswith("SmartArt 或圖表裡連結的滑鼠提示文字有GitHub 權杖"), errors)
+
+    def test_password_word_in_a_tooltip_stops_quoting(self):
+        try:
+            from pptx import Presentation
+            from pptx.oxml.ns import qn
+            from pptx.util import Inches
+        except ImportError:
+            self.skipTest("需要 python-pptx")
+        import slide_checks
+        deck = Presentation()
+        shape = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(Inches(1), Inches(1), Inches(3), Inches(1))
+        shape.click_action.hyperlink.address = "https://example.com/"
+        shape._element.nvSpPr.cNvPr.find(qn("a:hlinkClick")).set("tooltip", "教室密碼 butter" + "cup")
+        self.assertIn("教室密碼 butter" + "cup", [text for text, _ in slide_checks.elsewhere(deck, None)])
+
     def test_every_place_on_a_slide(self):
         try:
             from pptx import Presentation
