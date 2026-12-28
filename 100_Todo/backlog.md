@@ -283,6 +283,8 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 ## 其他選做
 
 - **簡報金鑰檢查可以再補的**（12-29 驗收者建議，補之前的版本也沒查）：連結的滑鼠提示文字（tooltip）裡的金鑰；程式碼把一般金鑰拆成兩段引號字串的寫法。`soil-general-deck`、`soil-html-deck` 下次更新時一起做。
+- **`voice-reply --out` 會直接覆蓋同名的付費語音**（12-29 決定先不改，影音技能那邊已會留舊檔）：要改就比照 `keep_edits.py`，付費引擎的舊檔先改名留著。
+- **考卷真的盲解一次**：由兩位沒看過答案的 Agent 各解一份自編小卷，其中一題故意有兩個正解，看會不會點名。12-28 備好的材料在測試暫存裡，12-29 清理時一起進了垃圾桶，要做時重出一份就好。
 - **12-28 mathruffian 交給別的專案的**：已完成（12-28 下午）。`straight-a_student` 重切 422 張題目圖（含 25 題看不到全部選項的），經過見 `100_Todo/archive/上游深度核對/20261228-mathruffian/題庫裁圖修正.md`；`work_note_organization` 的字型檢查補了圖表與 SmartArt（本機提交 `e20c311`）。
 - **12-21 mathruffian 交給別的專案的**：已完成（12-21 上午）。`work_note_organization` 的 `font_check.py`／`render_pptx_pages.sh`／`rerender_build.py` 補了「只設西文字型」的東亞字型檢查，細節在 `knowledge/文件轉圖字型.md`。
 

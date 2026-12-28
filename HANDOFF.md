@@ -162,4 +162,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-29 06:00，Claude Code（Opus 5.6），device=Mac mini；12-28 mathruffian 留下的限制全部補完：改過的 16 個技能與臺語工具測試 4,749 項、0 失敗（略過 17），另有 `work_note_organization` 字型檢查 91 項；每一組改完都由沒參與修改的 Agent 驗收過，必修都已修好。四位影片創作者最近三部影片重測後的 Type 04、05 風格也由獨立 Agent 驗收。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致；本機臺語工具已更新成這版。同日 06:50 `mock-exam-builder` 0.15.0（會考藍圖照官方比例）924 項全過，也由獨立 Agent 驗收。clasp 換成自己的用戶端後，真的登入、列出部署、線上內容比對都通過（只讀）。沒驗：clasp 真的推送與部署、Muse／Flow 真的生片、Type 04、05 用真人去背、手持實拍與克隆聲音的樣片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放。
+- 2026-12-29 06:00，Claude Code（Opus 5.6），device=Mac mini；12-28 mathruffian 留下的限制全部補完：改過的 16 個技能與臺語工具測試 4,749 項、0 失敗（略過 17），另有 `work_note_organization` 字型檢查 91 項；每一組改完都由沒參與修改的 Agent 驗收過，必修都已修好。四位影片創作者最近三部影片重測後的 Type 04、05 風格也由獨立 Agent 驗收。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致；本機臺語工具已更新成這版。同日 06:50 `mock-exam-builder` 0.15.0（會考藍圖照官方比例）924 項全過，也由獨立 Agent 驗收。clasp 換成自己的用戶端後，真的登入、列出部署、線上內容比對都通過（只讀）。沒驗：clasp 真的推送與部署、考卷由兩位 Agent 真的盲解（只用模擬作答跑過）、孩子真的作答後的練習紀錄、真的印表機、個人風格的真人出鏡版與深底字幕版樣片、Muse／Flow 真的生片、Type 04、05 用真人去背、手持實拍與克隆聲音的樣片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放。
