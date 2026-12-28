@@ -49,6 +49,7 @@
   - Kie.ai 只實跑過整首生成；局部重唱（`kie_suno.py replace`）與 Seedance 影片還沒送過，第一次用先報點數。
   - Suno 官方 MCP（`https://api.suno.com/mcp`）查到了、還沒接；Arry 要接時由他登入，先測能不能下載。
 - **MacBook Air 剩下的**（旁白聲音、doc-to-md、deid、音效庫 12-28 凌晨都補好了）：
+  - 裝好但還沒驗的（12-28 00:32 那台的紀錄）：Fish 旁白音質還沒有人聽過；這台沒試過 Fish 克隆；deid 沒用真實掃描檔、照片與手寫試過；Windows 與 PowerPoint 沒有實機。
   - 週日 08:00 的 `weekly-update-check-air` 會先用掉每週復盤提醒（12-27 08:03 的紀錄和它的開跑時間相符），所以當天在這台開工不會再問。Arry 12-28 決定維持 08:00，不再問；提醒紀錄每台各一份，Mac mini 開工照常會問。
   - 12-27 那輪的 `codex_symlink` 本機快照跑超過 300 秒被停，那一份（`20261227-083951`）是否完整沒確認；下週再逾時就在 `weekly-update-check.conf` 調高 `CHECK_TIMEOUT`。
   - 要在這台做歌時，Arry 另存 Kie 金鑰（`kie_suno.py save-key`）。
