@@ -20,6 +20,8 @@ Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，
 
 12-28 週一 mathruffian 同樣略過的（要真實環境、登入或付費）：clasp 真的推送與部署（登入、列出部署、線上比對 12-29 已驗）；臺語工具配真服務的遊戲頁、官方教材下載與本機臺語模型（約 7 GB）；Muse 接續、多張參考圖、聲音樣本等還沒試過的生片功能；自習頁在實體 iPhone／iPad；`check_pptx.py` 在 PowerPoint 實機；兩位真人的盲解；Codex、AntiGravity 的 App 內操作。
 
+12-29 補完時同樣沒驗的：孩子真的作答後的練習紀錄、真的印表機、Muse／Flow 用新的交片關卡真的生片、Type 04／05 用真人去背與手持實拍（實拍時頭頂留到約 y 500）、克隆聲音與真的素材做過的一整支片。
+
 12-20 週日 vendor／extra 同樣略過的（要真實素材）：doc-to-md 用真實掃描檔校準「字太淡或太模糊、偵測器沒框到」的行（RapidOCR 單元 B2）；agent-wrapped 的 ChatGPT 讀取器用真實的 `conversations.json` 匯出檔實跑（目前只有合成資料的測試）。
 
 12-21 週一 mathruffian 同樣略過的（要真實環境）：① PowerPoint 實機：`check_pptx.py` 推算的東亞字型繼承是否和 PowerPoint 一致、soil-motion-deck 的 PowerPoint 匯出縮圖；② Windows：soil-image-deck／soil-motion-deck 的登錄檔字族名稱與 `export_thumbs.ps1`；③ 真的 H3 生成（本機每段要等幾分鐘、雲端要付費），這輪用假 runner 驗流程；④ 人在 PowerPoint／Keynote 實際點播動畫頁、聽旁白。12-21 上午修完其餘項目後，剩下要 Windows 才能做與驗的：⑤ soil-image-deck 以捷徑安裝的字型（登錄檔記在別處的檔）與中文家族名；⑥ soil-motion-deck `export_thumbs.ps1` 的 OneDrive／UNC 路徑（`ProviderPath`）。

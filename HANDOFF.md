@@ -2,10 +2,10 @@
 
 ## Current state
 
-快照（2026-12-29 清晨更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
+快照（2026-12-29 早上收工更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
 - **上游核對**：12-28 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`、12-27 vendor／extra 都做完並推送；12-28 留下的限制 12-29 凌晨全部補完並由沒參與的 Agent 驗收；程式判斷不了、要人看的列在 `100_Todo/backlog.md`〈12-28 mathruffian 程式判斷不了、要人看的〉。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
-- **影片**：`code-animation-video` 0.12.9（合成音效 49 種，`sfx_synth.py list`）、`video-processing-automation` 1.4.0、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。影音六個技能重跑時，手改過的檔先改名成 `<檔名>.before-<時間>` 留著（12-29）；`video-creation-automation` 的短片 A／B／C、長片 A1／A2／B／C 風格 12-29 重新量測更新。`muse-video` 0.3.5（LazyPack Item 69）與 `google-flow-video` 0.5.5 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
+- **影片**：`code-animation-video` 0.12.9（合成音效 49 種，`sfx_synth.py list`）、`video-processing-automation` 1.4.0、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。影音六個技能重跑時，手改過的檔先改名成 `<檔名>.before-<時間>` 留著（12-29）；`video-creation-automation` 的短片 A／B／C、長片 A1／A2／B／C 風格 12-29 重新量測更新。`local-ai-short-film` 0.29.1 重念台詞會保留付費的原始聲音。`muse-video` 0.3.5（LazyPack Item 69）與 `google-flow-video` 0.5.5 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
 - **換模型**：`cross-device-sync/scripts/switch-agent-model.py`（12-23 新增），三個 Agent 通用，見 Next action。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 69 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 103 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
 - **Claude 模型**：12-23 起 Opus 5.5 全部換成 Opus 5.6，思考強度不變（互動 high、`claude -p` 與排程 xhigh；Arry 指示）。已改 core-rules〈跨環境與腳本執行一致性規範〉第 4 點、Mac mini 的 `~/.claude/settings.json`、5 個排程、`math-practice-kit` 0.7.6，以及 7 個專案 repo 的程式、測試與說明；MacBook Air 也已由 Arry 改好（12-23 23:39 Arry 回報）。CLI 2.1.352 用 5.6 時 stderr 會多一行 `unrecognized_model`，不影響結果。
@@ -162,4 +162,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-29 06:00，Claude Code（Opus 5.6），device=Mac mini；12-28 mathruffian 留下的限制全部補完：改過的 16 個技能與臺語工具測試 4,749 項、0 失敗（略過 17），另有 `work_note_organization` 字型檢查 91 項；每一組改完都由沒參與修改的 Agent 驗收過，必修都已修好。四位影片創作者最近三部影片重測後的 Type 04、05 風格也由獨立 Agent 驗收。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致；本機臺語工具已更新成這版。同日 06:50 `mock-exam-builder` 0.15.0（會考藍圖照官方比例）924 項全過，也由獨立 Agent 驗收。07:10 補完四件：`voice-reply` 0.8.2 不再蓋掉付費語音、簡報金鑰檢查補提示文字與拆段寫法、考卷由兩位 Agent 真的盲解一輪（`mock-exam-builder` 0.15.1 修掉一個誤報）、個人風格補真人出鏡與深底字幕兩支樣片。07:30 `local-ai-short-film` 0.29.1：重念台詞不再先刪付費的原始聲音，中斷時記住念好的句子（268 項全過）。clasp 換成自己的用戶端後，真的登入、列出部署、線上內容比對都通過（只讀）。沒驗：付費引擎真的重念一句、clasp 真的推送與部署、孩子真的作答後的練習紀錄、真的印表機、Muse／Flow 真的生片、Type 04、05 用真人去背、手持實拍與克隆聲音的樣片、實體手機平板、PowerPoint、Windows、Keynote 逐頁播放。
+- 2026-12-29 08:45，Claude Code（Opus 5.6），device=Mac-mini；12-28 mathruffian 留下的限制、影片風格與個人風格更新、會考藍圖、clasp 登入、付費語音保護（`voice-reply` 0.8.2、`local-ai-short-film` 0.29.1）全部做完，每一組都由沒參與修改的 Agent 驗收、測試 0 失敗（各技能項數在 `upstream-refresh/references/functional-smoke.md`）。LazyPack 64 份內嵌 `0 to change`、版本寫死 0，懶人包與 Arry 助手鏡像一致，遠端和本機同一個提交。沒驗的（要付費、登入、實機或真人）列在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉12-28、12-29 兩段與〈其他選做〉第一條。
