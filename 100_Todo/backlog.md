@@ -18,7 +18,7 @@ Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，
 
 12-19 週六 selfcheck 同樣略過的（要真實素材、帳號、登入或 Windows 實機）：audio-to-md 的 Groq 真實上傳、Windows 的 `install.bat` 新分支與視窗「停止」；deid 的 `deid_gui.py` 實機操作與真實資料；waki-brain 官網版本與真實 ZIP（要課程登入）；ai-study-commander 的 Google 行事曆寫入與真實學生照片；diary-interview-assistant 與 future-coach 的真人多輪訪談、Heptabase 日誌與 Notion 查詢；media-asset-kit 的 `music get … --yes` 真的下載一首曲子。
 
-12-28 週一 mathruffian 同樣略過的（要真實環境、登入或付費）：clasp 真的登入、推送與部署；臺語工具配真服務的遊戲頁、官方教材下載與本機臺語模型（約 7 GB）；Muse 接續、多張參考圖、聲音樣本等還沒試過的生片功能；自習頁在實體 iPhone／iPad；`check_pptx.py` 在 PowerPoint 實機；兩位真人的盲解；Codex、AntiGravity 的 App 內操作。
+12-28 週一 mathruffian 同樣略過的（要真實環境、登入或付費）：clasp 真的推送與部署（登入、列出部署、線上比對 12-29 已驗）；臺語工具配真服務的遊戲頁、官方教材下載與本機臺語模型（約 7 GB）；Muse 接續、多張參考圖、聲音樣本等還沒試過的生片功能；自習頁在實體 iPhone／iPad；`check_pptx.py` 在 PowerPoint 實機；兩位真人的盲解；Codex、AntiGravity 的 App 內操作。
 
 12-20 週日 vendor／extra 同樣略過的（要真實素材）：doc-to-md 用真實掃描檔校準「字太淡或太模糊、偵測器沒框到」的行（RapidOCR 單元 B2）；agent-wrapped 的 ChatGPT 讀取器用真實的 `conversations.json` 匯出檔實跑（目前只有合成資料的測試）。
 
@@ -282,6 +282,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 ## 其他選做
 
+- **AI 短片重念保留付費聲音**（`local-ai-short-film` 0.29.1，12-29 修好並驗收）還沒試過的：真的付費引擎、真的上傳 Colab、Windows、兩個 `make` 同時跑。已知小限制：剛好在換上新檔、還沒記進度的瞬間中斷，會多留一份剪好的檔並重念那一句；換電腦後免費聲音每句多留一份；用相對路徑捷徑當 `line<i>.wav` 時，移進 `_prev` 後捷徑失效，原錄音沒動。
 - **12-28 mathruffian 交給別的專案的**：已完成（12-28 下午）。`straight-a_student` 重切 422 張題目圖（含 25 題看不到全部選項的），經過見 `100_Todo/archive/上游深度核對/20261228-mathruffian/題庫裁圖修正.md`；`work_note_organization` 的字型檢查補了圖表與 SmartArt（本機提交 `e20c311`）。
 - **12-21 mathruffian 交給別的專案的**：已完成（12-21 上午）。`work_note_organization` 的 `font_check.py`／`render_pptx_pages.sh`／`rerender_build.py` 補了「只設西文字型」的東亞字型檢查，細節在 `knowledge/文件轉圖字型.md`。
 
