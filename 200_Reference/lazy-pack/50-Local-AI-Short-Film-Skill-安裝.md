@@ -283,10 +283,120 @@ RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- video-tool-evaluation ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "video-tool-evaluation：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "video-tool-evaluation：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-tool-evaluation"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/example-processing-evaluation.md
+references/tool-catalog.md
+scripts/validate_tool_evaluation.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "video-tool-evaluation：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/video-tool-evaluation.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "video-tool-evaluation：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/video-tool-evaluation"
 # video-tool-evaluation/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md")"
@@ -1235,9 +1345,148 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "video-tool-evaluation：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-tool-evaluation installed for Codex, Claude, and AntiGravity"
 
 # ---- local-ai-short-film ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "local-ai-short-film：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "local-ai-short-film：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/local-ai-short-film"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/colab-cloud.md
+references/hardware-tiers.md
+references/licenses-and-limits.md
+references/production-flow.md
+references/runtime-install.md
+scripts/codex_frames.py
+scripts/film_voice_reply.py
+scripts/groq_pick.py
+scripts/local_film_setup.py
+scripts/table_read.py
+tests/test_codex_frames_ask.py
+tests/test_codex_frames_layout.py
+tests/test_edge_tts_consent.py
+tests/test_keep_paid_takes.py
+tests/test_runtime_preflight.py
+tests/test_timing_and_guard.py
+tests/test_voice_reply_stop_hint.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "local-ai-short-film：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/local-ai-short-film.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "local-ai-short-film：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/local-ai-short-film.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "local-ai-short-film：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "local-ai-short-film：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "local-ai-short-film：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/local-ai-short-film"
 # local-ai-short-film/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md")"
@@ -1247,8 +1496,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.29.1"
-  last-updated: "2026-12-29"
+  version: "0.30.1"
+  last-updated: "2026-12-30"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -1323,7 +1572,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程與各個關卡（人工關卡 1–3，以及選題、劇本、生成前試映、參考音）、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（本機 runtime 或 64GB Apple Silicon Mac，LoRA 下載前先問）；只有一兩個字念錯看〈選用：只換念錯的字〉；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程與各個關卡（人工關卡 1–3，以及選題、劇本、生成前試映、參考音）、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；和其他影片技能共用的規矩（訪談題組、講稿自查、靜音看得懂、樣片先拍最沒把握的一鏡、修改回合與重拍前先報花費、修改紀錄）在同檔〈和其他影片技能共用的規矩〉，人工關卡 3 使用者要改時照它收意見與回報；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（本機 runtime 或 64GB Apple Silicon Mac，LoRA 下載前先問）；只有一兩個字念錯看〈選用：只換念錯的字〉；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
 
 不可省略的接法：
 
@@ -1723,7 +1972,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 1. **規劃關卡**：跑 `video-tool-evaluation`，在片的資料夾建 `TOOL_EVALUATION.md`，評估 `gen-local-ai-film`、`gen-colab-ai-film` 與 catalog 其他每一列，通過驗證腳本才往下。用 Colab 時，片子資料夾建在上游副本的 `pipeline/<片名>/`（`film` 只接受副本內的路徑），`TOOL_EVALUATION.md` 與交付物放在使用者的專案。
 2. **專案入口檔**：把上游 `agent/CLAUDE.md範本.md` 改寫成片專案根目錄的 `AGENTS.md`（三 Agent 共用規則主版本），另放只含一行 `@AGENTS.md` 的 `CLAUDE.md`。範本裡寫死的 `C:\AI\tools` 路徑在 Windows runtime 保留（runtime 的實際位置）；Apple Silicon Mac 不保留，改寫成 `film_mac.py`、`h3_upstream.py`、`codex_frames.py`。範本要把最新決策寫在入口檔最上面，這裡不照做：決策與狀態寫進專案 `HANDOFF.md` 與 Obsidian 駕駛艙（全域規則）。範本的「我去睡了＝全部做完」只涵蓋已經同意過花費的本機階段；花錢、上傳、發布仍然每次都要使用者明確同意。
 3. **劇本**：讀實際安裝副本的 `agent/skills/shanshiba-drama/SKILL.md`、references 與 `docs/`，寫劇本與鏡表。這一步不需要顯卡。副本的 `agent/skills/` 共五份子技能：`shanshiba-drama`（編劇）、`rap-battle`（饒舌對決）、`blender-previs`（預演）、`codex-review`（見〈外部審核（codex-review）〉）、`upload-pack`（見〈上架包〉）。Apple Silicon Mac 的子技能與 `docs/` 從 `$MEDIA_KIT_HOME/h3/upstream` 讀（`media_kit.py install h3local` 裝的那份，和 `film_mac.py` 實際執行的程式同一版，commit 看 `film_mac.py check`）；`local_film_setup.py install` 裝的那份給 Colab／Windows 路線，可能比較舊。`shanshiba-drama` 預設 9:16 不適用，這套範本固定 16:9（見〈格式與標示〉）；本 skill 的關卡不取消子技能自己的階段關卡。先用 `status` 記下實際 commit；子技能的版本說明、模板與程式若矛盾，核對該副本再規劃，不拿已審查的新 head 當成本機已更新。劇本交給人看之前，先確認三件事（2026-10-31 起上游子技能另有 `references/audience-entry.md` 詳述，舊副本沒有這份就照這裡自檢）：人物、場景、故事各自寫得出「觀眾熟悉的地方」和「哪裡怪怪的」，再補一句目標觀眾在現實中真的碰過的情境；開頭 3 秒讓人看懂衝突、心裡冒出一個問題，但翻盤的答案和關鍵詞留到後面；只看分鏡草圖的前兩格、不看字幕不聽聲音，也說得出是誰、在哪裡、哪裡不對勁，說不出來就改第一鏡（下一步試映的 4×4 草圖就拿來做這個測試；沒有草圖時，到首幀總覽再用前兩張首幀測）。
-4. **✅ 劇本關卡**。劇本連同一段純故事文字一起交給使用者，請他找第一次讀的人看（見下方〈審片與發布前的補充〉）。
+4. **✅ 劇本關卡**。交之前照〈和其他影片技能共用的規矩〉做講稿自查。劇本連同一段純故事文字一起交給使用者，請他找第一次讀的人看（見下方〈審片與發布前的補充〉）。
 5. **✅ 生成前試映**（上游 docs/02 第 1.5 步、範本 README 用法第 2 步）：做首幀與 H3 之前，先讓人把故事「看」一遍。鏡表寫成 `preview/shots.json`（格式見 `shanshiba-drama` 子技能的 `references/table-read.md`）。草圖請 Codex CLI 畫 4×4 鉛筆分鏡（每 16 鏡一張，只看順序與構圖）。上游的 `make_storyboard.py` 要雲端 OpenAI Image 2.5 與 `OPENAI_API_KEY`，使用者明確同意才走它，金鑰只放 `~/.codex/secrets`。再用上游 `assemble_read.py` 把草圖和字幕排成靜音讀本，它會列出估計總長、最長的三鏡與每鏡建議的 H3 長度：Mac 用 `film_mac.py tool --py h3 <片資料夾> assemble_read.py preview/shots.json`（字型由 film_mac 提供），本機 runtime 用 H3 的 Python 跑副本的 `tools/assemble_read.py`。超長就刪台詞或併鏡，不靠加速；使用者看完說「通過」才填 `film.json`、進首幀。這一步不合成聲音；首幀核准後、走 `voice-reply` 時的本機讀本是另一件事，見〈選用：voice-reply 路線的讀本試映〉。
 6. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。Apple Silicon Mac 的全景、舞蹈鏡在那一鏡加 `"upscale": "wide"`（上游沒有這個欄位，見下方〈放大〉）。
 7. **角色、場景、首幀**（路線 Codex → Gemini → Qwen，往下換之前先問使用者，見下方〈首幀生圖：Codex → Gemini → Qwen〉）→ **✅ 人工關卡 1：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。給人看之前先跑 `split_frame_check.py`（見〈自審與拍攝的實測補充〉的工具表），疑似拼成兩格的首幀先重生。過了這關才重畫某張首幀時，清點用到它的下游：片尾特寫（`ending` 讀 `out/first/`，刪掉 `out/ending/` 重跑）、封面與備選、空景靜圖，以及 `youtube/metadata.md` 的封面說明（上游 upload-pack）。
@@ -1953,6 +2202,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 
 - 人工關卡 3 請使用者從頭看三、四遍，每一遍只盯一件事：發音、畫面、劇情、節奏（有沒有停太久、觀眾還沒看懂就跳走）。改了任何一鏡就從頭再看。明確的錯一定修，要磨到多細由使用者決定。
 - 審片照上游 `docs/04`：抽出來的格子放到 100% 原尺寸看，不看縮圖；回報問題寫成片時間碼；沒被點名的地方不要動。
+- 使用者看完要改時，收意見與回報照 `video-creation-automation/references/gotchas.md`〈修改回合〉：請他講成片時間碼、畫面哪裡、一句為什麼，一版的意見一次列完；新版逐條回報改了什麼、在第幾秒，沒改的寫原因，`out/review/REVISIONS.md` 加一列；只重拍改到的鏡，調 `tail` 就能解決的不重拍。重拍前先回一句：重拍哪幾鏡、各用 4 步或 14 步、在哪裡跑。Colab 與 RunPod 照 `SKILL.md` 既有的花費關卡（腳本先印預估，同意後才加 `--yes`），不另立一套；本機報預估時間。
 - 人看出來、下次 AI 能先查的錯，修好後記進這支片的 `out/review/`；有個人助手記憶層的話，照它的規則也記一筆。同一類錯第二次出現時，提議寫進本 skill。
 
 **公開前逐項查授權**
@@ -2182,6 +2432,25 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 
 B 路線不能用 `make_film.py` 整支自動跑；一鏡一鏡做好後交給剪接流程。**也不要在這種電腦上直接執行上游 `make_film.py`**：它偵測到顯卡跑不動時會自己把 H3 送到 Colab，繞過花費關卡。64GB Apple Silicon Mac 經 `media-asset-kit` 的 `film_mac.py` 跑不在此限（H3 換成本機元件）。`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 標 `unavailable`，選 `gen-minimax-h3-cloud`，`gen-colab-ai-film` 寫明不用的理由。
 
+## 和其他影片技能共用的規矩
+
+主版本都在別的技能，這裡只寫這套短劇流程在哪一步用、哪裡不一樣；兩邊不同時以主版本為準。`VCA` 是 `video-creation-automation/references/`。
+
+| 規矩 | 主版本 | 這套流程怎麼用 |
+| :-- | :-- | :-- |
+| 訪談題組 | `VCA/quick-intake.md` | 給誰看、放哪裡、會不會商用照它問，說過的不再問；硬體、Colab 花費、授權地區與台詞路線是本技能自己的題目 |
+| 片外素材：網址、logo、參考圖 | `VCA/quick-intake.md`〈手邊的素材與網址〉；`code-animation-video/references/source-materials.md`〈logo〉〈參考圖與參考影片〉 | 參考圖只學感覺；logo 與要清楚的字不交給 H3 畫（見〈這套流程的核心經驗〉畫面上的中文）；真人照片與錄音要本人同意才當參考（`SKILL.md`〈停止條件〉） |
+| 講稿自查 | `VCA/type-defaults.md`〈講稿自查〉 | 劇本關卡之前做。旁白與講知識的內容七條都對；虛構劇情的台詞對第 1、6 條，其餘照上游子技能的審稿清單與〈開一支新片〉第 3 步的三件事 |
+| 事實與來源並列審閱 | `VCA/research-evidence.md` | 片裡有真實的數字、研究或新聞才做，證據表和劇本一起交；純虛構的片寫「不適用」 |
+| 分鏡寫成看得見的動作 | 上游編劇子技能的鏡表；通則在 `VCA/type-defaults.md` Type 04〈段落〉 | 每一鏡寫誰做了什麼、做完停在哪；寫了特定手部動作的鏡，成片要照〈審片與發布前的補充〉每秒六格對一次 |
+| 靜音看得懂、圖像當主角 | `VCA/type-defaults.md`〈靜音看得懂〉 | 生成前試映的靜音讀本就是在問這一題：看完讀本，沒有台詞的鏡各寫一句「畫面在發生什麼」，寫不出來就改鏡表。對著鏡頭講話的鏡不適用 |
+| 樣片先做、挑最沒把握的一段 | `VCA/type-defaults.md`〈樣片挑哪一段〉 | 能單拍一鏡的電腦（Mac 的 `h3_upstream.py h3_shot`、本機 runtime 的上游 `h3_shot.py`）先單拍最沒把握的那一鏡（人最多、動作最難、台詞最長），看過抽格再跑整段 `h3`，並把這一鏡得到的要求寫成全片規則。Colab 每次開機都有固定花費，不為樣片多開一次：改成在首幀總覽關卡先講好哪幾鏡最沒把握，`h3` 段拉回來先看那幾鏡 |
+| 角色先定與表情卡 | 角色先定：〈開一支新片〉第 7、8 步（定妝照與參考音定案後整支片不換）。表情表：〈角色、空間與聲音的補充〉「角色與首幀」（這一條的主版本在這裡，給人對照用，不交給生圖或 H3） | 照本檔 |
+| 不能被蓋住的主體 | `VCA/type-defaults.md`〈關卡二：素材對應表〉的「不能被蓋住的東西」欄；`VCA/gotchas.md`〈疊層檢查〉 | 範本只在下方燒台詞字幕：首幀構圖把要看清楚的東西排在字幕帶以上。交給 `video-processing-automation` 後製加字卡時照主版本記欄位、過檢查 |
+| 修改回合 | `VCA/gotchas.md`〈修改回合〉 | 人工關卡 3（見〈成片分遍看〉「使用者看完要改時」那一條）：回饋請使用者給成片時間碼、畫面哪裡、一句為什麼，一版的意見一次列完，新版逐條回報，沒被點名的不動 |
+| 能剪就不重算 | `VCA/gotchas.md`〈只重做改到的地方〉 | 本檔〈鏡頭與空間〉的例外就是這一條：台詞念完之後才出的問題，調那一鏡的 `tail` 重跑 `edl`、`cut`、`review`，不重拍 |
+| 做得好要記下來、修改紀錄 | `VCA/gotchas.md`〈做得好的做法要記下來〉〈修改紀錄 `REVISIONS.md`〉 | `out/review/REVISIONS.md`（表頭照主版本），每給使用者看一版加一列；他說好的做法寫成判斷句記在同一個檔的「確認過的做法」一節，和〈成片分遍看〉記錯誤的那一條放在一起 |
+
 ## 交付前檢查
 
 - `TOOL_EVALUATION.md` 通過驗證，且實際用到的那一列（本機 runtime 是 `gen-local-ai-film`，Colab 是 `gen-colab-ai-film`）寫明實際用了哪幾段。
@@ -2398,7 +2667,8 @@ def run_codex(task: str, work: Path, refs: list[Path], effort: str, log: Path) -
     codex = shutil.which("codex")   # on Windows this finds codex.cmd
     if not codex:
         raise FileNotFoundError("codex")
-    cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={effort}"]
+    # --effort is the dedicated flag; `-c model_reasoning_effort=...` is marked deprecated in `codex exec --help`.
+    cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "--effort", effort]
     # the task goes in on stdin: an open, empty stdin makes codex wait, and codex.cmd mangles long arguments.
     # "-" goes before the images: -i takes every value after it, so a trailing "-" is read as one more image.
     cmd.append("-")
@@ -7612,6 +7882,24 @@ class AskBeforeTheNextEngine(unittest.TestCase):
         self.assertIn("依序用 codex 生成", text)
 
 
+class CodexCommand(unittest.TestCase):
+    def test_effort_uses_its_own_flag_and_no_model_is_set(self):
+        # `codex exec --help` marks -c as deprecated; image calls keep the agent's default model
+        seen = []
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            with mock.patch.object(codex_frames.shutil, "which", lambda name: "codex"), \
+                    mock.patch.object(codex_frames.subprocess, "run", lambda cmd, **kw: seen.append((list(cmd), kw))):
+                codex_frames.run_codex("draw", work, [], "medium", work / "x.log")
+        cmd, kw = seen[0]
+        self.assertEqual(cmd[cmd.index("--effort") + 1], "medium")
+        self.assertNotIn("-c", cmd)
+        self.assertNotIn("-m", cmd)
+        self.assertFalse([part for part in cmd if "model_reasoning_effort" in part], cmd)
+        self.assertEqual(cmd[-1], "-")           # the task still goes in on stdin
+        self.assertEqual(kw["cwd"], work)
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_CODEX_FRAMES_ASK_PY_95B96C0D3A
@@ -11748,7 +12036,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_VOICE_REPLY_STOP_HINT_PY_8F66E52608
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "local-ai-short-film：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "local-ai-short-film：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "local-ai-short-film：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "local-ai-short-film：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md" && echo "local-ai-short-film installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

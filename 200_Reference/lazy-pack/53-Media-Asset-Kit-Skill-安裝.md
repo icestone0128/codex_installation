@@ -224,10 +224,120 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- video-tool-evaluation ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "video-tool-evaluation：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "video-tool-evaluation：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-tool-evaluation"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/example-processing-evaluation.md
+references/tool-catalog.md
+scripts/validate_tool_evaluation.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "video-tool-evaluation：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/video-tool-evaluation.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "video-tool-evaluation：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/video-tool-evaluation"
 # video-tool-evaluation/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md")"
@@ -1176,9 +1286,220 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "video-tool-evaluation：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-tool-evaluation installed for Codex, Claude, and AntiGravity"
 
 # ---- media-asset-kit ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "media-asset-kit：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "media-asset-kit：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/media-asset-kit"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/components.md
+references/dialogue-bed.md
+references/film-mac.md
+references/h3-local.md
+references/minimax-h3.md
+references/music-feedback.md
+references/paid-cloud-video.md
+references/pronunciation-rules.md
+references/song-vocals.md
+scripts/bgm_library.py
+scripts/breeze_tts.py
+scripts/breezyvoice_tts.py
+scripts/broll_library.py
+scripts/castcheck.py
+scripts/comfy_mac_compat.py
+scripts/cut_sheet.py
+scripts/drama3_tts.py
+scripts/film_mac.py
+scripts/film_mac_qa.py
+scripts/film_mac_qa_tools.py
+scripts/film_mac_site/sitecustomize.py
+scripts/film_mac_tools/_film_mac_common.py
+scripts/film_mac_tools/ace_song.py
+scripts/film_mac_tools/breeze_batch.py
+scripts/film_mac_tools/gen_image.py
+scripts/film_mac_tools/gen_music3.py
+scripts/film_mac_tools/h3_shot.py
+scripts/film_mac_tools/make_ming.py
+scripts/film_mac_tools/resing_lines.py
+scripts/film_mac_tools/upscale_vsr.py
+scripts/film_mac_tools/yue_song.py
+scripts/film_subs.py
+scripts/h3_gguf_patch.py
+scripts/h3_local.py
+scripts/h3_upstream.py
+scripts/keep_edits.py
+scripts/kie_suno.py
+scripts/kie_video.py
+scripts/layout_sheet.py
+scripts/library_common.py
+scripts/media_kit.py
+scripts/ming_tts.py
+scripts/minimax_h3.py
+scripts/music3_song.py
+scripts/music_library.py
+scripts/placing.py
+scripts/pron_rules.json
+scripts/pron_rules.py
+scripts/ref_music_profile.py
+scripts/sfx_library.py
+scripts/shared_files.py
+scripts/tool_eval_gate.py
+scripts/vc_swap_mac.py
+scripts/vocal_bed.py
+scripts/vt_upscale.swift
+tests/test_acceptance_fixes_20261226.py
+tests/test_asset_libraries.py
+tests/test_auto_review_20261207.py
+tests/test_blur_retake.py
+tests/test_cut_sheet_castcheck.py
+tests/test_film_mac_asr.py
+tests/test_film_mac_extras.py
+tests/test_film_mac_gates.py
+tests/test_film_mac_qa.py
+tests/test_film_mac_review_fixes.py
+tests/test_followup_20261219.py
+tests/test_followup_review_20261219.py
+tests/test_install_planned.py
+tests/test_keep_takes.py
+tests/test_kie_video.py
+tests/test_minimax_paid_clips.py
+tests/test_minimax_submit_unknown.py
+tests/test_music_library.py
+tests/test_pron_rules.py
+tests/test_ref_music_profile.py
+tests/test_review2_fixes_20261219.py
+tests/test_review3_fixes_20261219.py
+tests/test_review_fixes_20261219.py
+tests/test_review_fixes_20261226.py
+tests/test_selfcheck_20261219.py
+tests/test_selfcheck_20261226.py
+tests/test_selfcheck_followups.py
+tests/test_sfx_library.py
+tests/test_small_fixes.py
+tests/test_stale_outputs.py
+tests/test_upstream_20261202.py
+tests/test_write_sites.py
+tests/write_sites.json
+tests/write_sites.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "media-asset-kit：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/media-asset-kit.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "media-asset-kit：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/media-asset-kit.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "media-asset-kit：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "media-asset-kit：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "media-asset-kit：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/media-asset-kit"
 # media-asset-kit/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
@@ -1188,8 +1509,8 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.37.5"
-  last-updated: "2026-12-29"
+  version: "0.38.1"
+  last-updated: "2026-12-30"
 ---
 
 # 影音素材工具箱
@@ -1368,6 +1689,8 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - **素材取用順序**（所有會用到配樂、音效、B-roll 的技能都照這一條；2026-12-19 定）：① 技能或腳本本來就有固定的搜尋來源（例如 `pexels_media.py`、`music search`、技能自帶的音效集、配樂預設用生成），照原本的做法搜或做，不改；搜到的和常用庫比對（音效 `sfx <關鍵字>`、配樂 `bgmlib list <關鍵字>`、B-roll `brolllib list <關鍵字>`），挑比較合適的用 ② 沒有固定來源的，先從常用庫挑；完整清單在 `{{SYNC_ROOT}}/knowledge/<sfx|bgm|broll>-library/CATALOG.md`，用搜尋找類別或關鍵字，不整份讀 ③ 庫裡也沒有合適的，才到來源網站找：音效 `sfxlib search`（介面與轉場音效也可用 `code-animation-video/scripts/sfx_synth.py` 合成）、配樂 `bgmlib build`（Openverse）或 `music search`、B-roll 在 `wishlist.json` 加一列 → `brolllib build` → 看縮圖；配樂還是沒有，才照使用者的配樂選路清單用 AI 生成 ④ 影片用到庫以外的音效、配樂或 B-roll（技能自己的來源抓的、網站下載的、使用者提供的），交付前一次列出來（名稱、來源、授權），問使用者要不要收進對應的庫，同意的才收，下次就直接找得到；AI 生成或合成的不在匯入授權表裡，不收：`sfxlib add <Freesound 編號> --category …`、`bgmlib add <Openverse 編號> --category …`、`brolllib add <Pexels 編號> --category … --orientation …`；使用者自己下載的（YouTube Audio Library、Pixabay、Mixkit、Coverr、Uppbeat、Zapsplat…）用 `<庫> import <檔> --category … --source-url <頁面> --licence <代碼>` 收。庫裡的檔照常複製到影片專案的素材資料夾再用，不直接改庫裡的檔。
 - CC0 錄音庫只放 CC0；常用音效庫抓的只收 CC0（`sfxlib add`／`build`／`top` 經 Freesound API 確認授權才收），自己下載匯入的照匯入授權表，`license` 欄與 `CATALOG.md` 的「授權」欄標出來；CC0 錄音庫要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進它的 `manifest.json`。
 - **來源網站的條款**（2026-12-19 讀過）：Freesound API 免費只限非商業用途，§4(f) 禁止用程式系統性抓取內容或建立類似的資料庫，§1(b) 只允許必要的暫存副本；Pexels 服務條款 §8 禁止未經許可大量、系統性複製內容。素材本身的授權（CC0、CC BY、Pexels License）都允許拿來做片、包括營利，風險在抓的手法（金鑰可能被停用）。`sfxlib top`、`bgmlib top` 和一次幾十類的 `brolllib build` 都算大量抓：跑之前先把這段講給使用者聽、取得同意；平常補庫照需要少量加。遇到 429 或金鑰被停就停下回報，不換金鑰、不繞過。
+- **圖庫素材進片的兩條底線**（不論哪個來源，2026-12-30 起）：① 圖庫照片或影片裡看得出是誰的人，不放在講負面事情的段落（生病、負債、犯錯、被騙、反面示範），也不放成像在替產品或說法背書；這種段落改用看不到臉的畫面、物件、圖解或動畫。② 搜尋結果裡標示贊助、付費、要升級方案或帶浮水印預覽的項目一律跳過，不下載、不當候選，也不因為它比較好看就建議使用者去買。各來源網站目前有哪幾類限制，見 `{{SYNC_ROOT}}/knowledge/影片素材庫.md`〈來源網站的限制類型〉；用在公開作品前打開官方頁再核對一次。
+- **配樂的候選與回饋**：替一支片挑配樂時一次給三首差很多的、各附 10–15 秒試聽與一個推薦；使用者用感覺回饋（太吵、想睡、太歡樂…）時照 [references/music-feedback.md](references/music-feedback.md) 換成配樂庫的搜尋字、生成的描述或混音參數，同一個方向改兩次還不對就改給兩首差很多的讓他選。開場要問的題目（放哪裡、會不會商用）不在本技能另寫，照 `video-creation-automation/references/quick-intake.md`；本技能自己的題目只有〈需要的輸入〉列的那些。
 - 兩個庫下載一律先給使用者看計畫：`build` 或 `add` 只列出曲名或影片、大小、授權、來源主機與計畫碼（`planpage` 做成可以直接從來源試聽、預覽的頁面），使用者同意後才 `apply <計畫碼>`；`apply` 不重新搜尋，計畫檔被改過、檔案大小或轉址主機和計畫不同就停（9），重新列計畫再問。B-roll 是照 Pexels 的搜尋相關度挑的（Pexels 不給下載數），常混進跑題或同一組重複的片段：列完計畫先看每段縮圖，跑題、太暗、重複的用 `brolllib reject <id> --reason …` 記進淘汰清單再重列，看過才給使用者確認。
 - **匯入授權表**（`library_common.IMPORT_LICENCES`，2026-12-19 定）：CC0、PDM、CC BY、Pexels、Pixabay、Mixkit、Coverr、Uppbeat、YouTube Audio Library、Zapsplat；Mixkit、Coverr、Uppbeat、YouTube Audio Library、Zapsplat 要不要署名依各素材頁面，匯入時要給 `--credit yes|no`，要署名的存署名句；付費訂閱（Epidemic Sound、Artlist、Musicbed）不收，因為訂閱授權通常只保障訂閱期間發布的作品，這類曲子照舊在影片專案裡當使用者提供的素材用。匯入一律要附素材頁面網址。
 - 配樂庫抓的授權規則和 `music` 相同（只收 CC0、PDM、CC BY；判斷不出或互相矛盾的一律不收）；用到 CC BY 的曲子時，`bgmlib credits <id>` 印出的署名句放進片尾或說明欄。B-roll 是 Pexels License：可商用、不必署名（建議在說明欄寫出處，`brolllib credits`）；不可原封不動販售或上架其他圖庫，畫面中可辨識的人物或品牌不可用來暗示代言或做負面描繪。Pexels 的 API 也不能拿來複製它的服務：只抓自己做片會用的少量影片。
@@ -1390,7 +1713,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。短劇的模糊檢查必過：`film_mac.py run` 的 h3 自審發現 4 步鏡 p10 < 1.00，會自動改 14 步重拍（2026-12-02 Arry 規定，見 [references/film-mac.md](references/film-mac.md)〈模糊檢查必過〉）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
 - 輸出檔已經存在時不拿舊檔交差：`edit`、`image`、`voice-design --out` 做成功才把舊檔移到旁邊的 `_prev/` 換上新的，失敗就不動舊檔並以非 0 結束（mflux 本身不覆蓋，會另存 `_1`）。`tts --out` 只收 `.wav`；`tts --text` 遇到同名舊檔，只有紀錄證明就是這個檔、台詞與參考聲音內容都相同才沿用，否則做成功後舊檔移到 `_prev/`。`--jobs` 批次續跑：只有檔案仍是紀錄的那一份、而台詞或參考聲音內容改了才重做；沒有紀錄、舊格式紀錄、事後被換過的檔一律保留（內容不符時印「注意」，要重做先把檔移走）。`voice-design --film` 照上游沿用既有的角色參考音，要重做先刪檔。
-- 重跑不會弄丟人改過的成品：歌、配樂、分離檔、放大後的片、本機 H3 的片段、`ming`／`drama3` 的聲音、報告與並排圖，和上次做的一模一樣就直接換、不堆檔；改過、別人放的、捷徑、唯讀或沒有紀錄的，先移到旁邊的 `_prev/<時間>/`（文字檔是 `<檔名>.before-<時間>`），印一行 `note:` 與檔案大小（要告訴使用者）。新檔做完才換上，失敗或中斷不動舊檔（被強制結束留下的 `.new-*/` 下次自動清掉，只清自己標記的）。三個素材庫的 `sync` 也一樣：本機剪過、調過音量的檔先移到那一類的 `_prev/<時間>/`，再放回清單上的原檔。自己要複製、搬移檔案時不用 `cp`、`mv`，用 `scripts/keep_edits.py copy <檔> <新位置>`、`move`，規則相同。`upscale` 的 `--out` 和輸入是同一個檔會停。
+- 重跑不會弄丟人改過的成品：歌、配樂、分離檔、放大後的片、本機 H3 的片段、`ming`／`drama3` 的聲音、報告與並排圖，和上次做的一模一樣就直接換、不堆檔；改過、別人放的、捷徑、唯讀或沒有紀錄的，先移到旁邊的 `_prev/<時間>/`（文字檔是 `<檔名>.before-<時間>`），印一行 `note:` 與檔案大小（要告訴使用者）。新檔做完才換上，失敗或中斷不動舊檔（被強制結束留下的 `.new-*/` 下次自動清掉，只清自己標記的）。三個素材庫的 `sync` 也一樣：本機剪過、調過音量的檔先移到那一類的 `_prev/<時間>/`，再放回清單上的原檔。自己要複製、搬移檔案時不用 `cp`、`mv`，用 `scripts/keep_edits.py copy <檔> <新位置>`、`move`，規則相同；片段、配樂、字幕放進專案底下的 `out/`、`assets/`、`scenes/` 都照常（帶不帶 `--book` 都一樣）。它只拒絕一件事：把影片或字幕放進成品位置（任何一層叫 `01_Final_Output`，或直接放在 `100_Todo/projects/<片名>/` 這一層）會以 2 停下，因為成片要先過量測與字幕關卡，改用 `video-processing-automation/scripts/outputs.py copy` 或 `code-animation-video/scripts/deliver.py`（這個技能沒有這兩支）。`upscale` 的 `--out` 和輸入是同一個檔會停。
 - **花錢做的一律留**（2026-12-29 起）：`kie_video.py`、`minimax_h3.py` 的片段與 `kie_suno.py` 的歌，重做時不管有沒有改過，舊的都改名成旁邊的 `<檔名>.before-<時間>`，印 `note:` 與大小；取回同一個檔不會多留。不要的由使用者自己刪。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
@@ -2234,6 +2557,67 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 - 公開內容要標示為 AI 生成；商業產品要明顯標出「MiniMax H3」。
 - 會上傳提示詞與所有輸入素材到 MiniMax；機密內容不要用。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MINIMAX_H3_MD_1C16007C15
+
+# media-asset-kit/references/music-feedback.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedback.md")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedback.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MUSIC_FEEDBACK_MD_ECF4F7AA11'
+# 配樂候選與回饋
+
+替一支片挑配樂、或使用者聽完說「不太對」時讀這一份。它只管**怎麼給候選、怎麼把白話的感覺換成具體的修改**；去哪裡找曲子、能不能下載、授權怎麼記，仍照 `SKILL.md`〈判斷與規則〉的「素材取用順序」與「免費授權配樂」。做法整理自外部教材與本技能既有的工具，全部用自己的話重寫；下面的對照是起點，不是量測過的保證，改完一定要有人聽。
+
+開場要問的題目（給誰看、放哪裡、會不會商用）不在這裡，在 `video-creation-automation/references/quick-intake.md`；「會不會商用」的答案決定能不能考慮只限非商業的曲子與模型，挑之前先讀它。
+
+## 候選怎麼給
+
+- **一次給三首，而且要差很多。** 快慢、明暗、配器至少有兩樣不同（例如：慢的鋼琴、中速的木吉他、快的合成器節奏）。三首只差一點點，使用者選不出來，也學不到他要什麼。
+- **每首剪 10–15 秒試聽**，取最有代表性的一段（有起伏的曲子取進高潮前後），不要從頭的幾秒靜音開始。有旁白或人聲時，把同一段旁白墊在上面一起聽：配樂單獨好聽，不代表壓在人聲下面還合適。
+- **附一個推薦與一句理由**（「推薦 B：節奏和你的語速接近，不搶話」），其餘兩首各用幾個字說明它是哪一種感覺。使用者說「你決定」就用推薦的那首，並寫進交付說明。
+- **也可以用他自己的音樂。** 候選裡固定加一句「你有自己想用、也有權使用的曲子可以直接給我」。網路上抓的歌、流行歌不放進片子；他給的曲子請他確認一次授權，要投廣告時特別提醒。
+- **候選從哪裡來**照素材取用順序，不因為要湊三首就跳過：先 `media_kit.py bgmlib list <類別或關鍵字>` 從常用配樂庫挑（庫裡的檔已經在本機，可以直接剪試聽）；庫裡不夠再 `music search` 或 `bgmlib build` 找，還沒下載的用 `planpage` 做成可以直接從來源試聽的頁面，使用者同意那個檔才下載；都沒有才照配樂選路清單用生成的（Music 3 的 `score` 一次本來就做三版，但那三版是同一個描述，要差很多得換描述）。
+- 每首候選標出來源與授權（庫裡的、Openverse 的、生成的、合成的）；CC BY 的曲子選上之後署名句要進片尾或說明欄。
+- 三首都不要時，不再給第四、第五首同類的：照下一節先問兩句。
+
+## 說不出要什麼時先問兩句
+
+使用者只說「不對」「換一首」而講不出方向時，問這兩句就好，一次問完：
+
+1. 「這一段你腦中是什麼畫面，或想到哪一首歌、哪一支片的音樂？」
+2. 「你喜歡它哪一點：節奏、樂器，還是氣氛？」
+
+- 他講出一首歌或給了一段參考音樂：用 `ref_music_profile.py` 在本機聽那一段，拿它印出的速度候選、明暗、音符密度與 `STYLE` 關鍵字去找或做一首**新的**，不用那首歌本身。速度請他聽過再定（腳本估的速度常是感覺的一半或兩倍）。
+- 他講的是畫面或氣氛：自己換算成具體的配器與快慢，回報換了什麼（「拿掉木琴和撥弦，改成柔音鋼琴加低音」），不反問他要哪種樂器。
+
+## 回饋對照表
+
+先分清楚是**音量與位置的問題**（調混音就好，不必換曲）還是**曲子本身的問題**（要換曲或重做）。只換配樂或調大小聲時畫面不必重算：拿只有人聲的那支重跑 `video-processing-automation/scripts/mix_audio.py`。
+
+| 使用者說 | 先確認 | 調混音就好時 | 要換曲時：配樂庫怎麼找 | 生成時描述怎麼改（`score --style`） | 合成時（`code-animation-video/scripts/synth_score.py`） |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 太吵 | 是蓋到人聲，還是曲子本身太滿 | `--below-voice` 加大 3–6 dB；講話時才嫌吵就不要加 `--no-duck` | 找沒有鼓、音比較疏的（ambient、calm、minimal） | 加 sparse、no drums、soft dynamics | `--mood calm`，`--bpm` 降 10–20 |
+| 單調 | 是一小段一直循環，還是整首沒有變化 | 片長超過曲長時，在段落交界換下一段，不在講話中間硬接 | 換成有段落的完整曲（一到五分鐘那一類），不用短循環 | 把走向寫出來：從單一樂器開始、中段加入第二層、結尾收回 | 換 `--seed` 或 `--mood`；用 `--hits` 在段落點加重音 |
+| 沒高潮 | 片子的揭曉點在第幾秒 | 把曲子往前或往後挪，讓它最滿的地方落在揭曉點（`code-animation-video/scripts/audio_probe.py` 量強拍與能量拉高的位置） | 找有鋪陳再推上去的（build、uplifting、cinematic） | 寫明第幾秒左右推到最滿 | `--hits`、`--whoosh` 放在揭曉點 |
+| 想睡 | 是太慢，還是太軟 | — | 找比較快、比較亮的（upbeat、energetic、bright） | 提高 `--bpm`，加 rhythmic、bright | `--mood bright` 或 `playful`，`--bpm` 加 15–20 |
+| 太趕 | 和旁白語速比，是不是快太多 | — | 找慢一點的（laid back、gentle） | 降低 `--bpm`，加 relaxed | `--mood calm` 或 `warm`，`--bpm` 降 15–20 |
+| 太悲 | 是小調，還是太慢太空 | — | 找溫暖、有希望感的（warm、hopeful） | `--key` 換成大調，加 warm、hopeful | `--mode major`，`--mood warm` |
+| 太歡樂、太可愛 | 內容是不是比較嚴肅 | — | 找中性的墊底（underscore、neutral、documentary） | 拿掉木琴、撥弦、口哨這類音色，改鋼琴加低音 | `--mood calm` 或 `warm`，不用 `playful` |
+| 像電梯音樂 | 是不是太平、沒有一樣樂器站出來 | — | 找有一樣主奏樂器、聽得出是人彈的（piano solo、acoustic guitar） | 指定一樣主奏樂器與演奏的質感 | 合成的本來就偏這個味道，改用庫裡的曲或生成的 |
+| 像電玩 | 是不是合成音色太亮、太方 | — | 找真樂器錄的（acoustic、organic） | 加 acoustic、organic instruments，拿掉 synth、chiptune 類的字 | 同上，改用庫裡的曲或生成的 |
+| 旋律很煩 | 是旋律一直重複，還是和人聲搶 | 和人聲搶時先 `--below-voice` 加大 | 找沒有明顯主旋律的墊底（pad、ambient、underscore） | 加 no lead melody、background underscore | `--mood calm`；仍搶話就換庫裡的墊底 |
+
+- 配樂庫的搜尋字用英文比較找得到；類別怎麼分在 `{{SYNC_ROOT}}/knowledge/bgm-library/CATALOG.md` 開頭與 `keywords.json`。
+- 表裡的 dB 與 BPM 是起手的幅度；改完用同一段 10–15 秒讓使用者比新舊兩版。
+- 「太大聲」「太小聲」直接調 `--below-voice`，不必換曲；交片響度的規則不變（整體約 −14 LUFS）。
+
+## 回饋的規矩
+
+- **一次只動一樣**：換曲，或調音量，不要兩樣一起改，否則聽不出是哪一樣起作用。
+- **只改他提到的那一段**；順便發現別段也有同樣的問題，先說，不自己改。
+- **舊版留著**：新版另存，讓他可以說「還是上一版好」。
+- **同一個方向改了兩次還不對，就停**：不做第三次微調，改成做兩首差很多的讓他選，並回到「先問兩句」。
+- **使用者的喜好和授權或品質規則衝突時**（想用的歌沒有授權、要的音量會蓋掉人聲）：講清楚為什麼不行，給一個最接近的合法做法；人聲被蓋住的版本不交。
+- 他說好的那一首與原因（「這種慢鋼琴適合講故事的片」）記進這支片的 `DESIGN.md`「確認過的做法」，同系列下一支先讀它（`video-creation-automation/references/gotchas.md`〈修改回合〉）。
+- 用到庫外的曲子，交付前照素材取用順序第 ④ 點列出來問要不要收進配樂庫。
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MUSIC_FEEDBACK_MD_ECF4F7AA11
 
 # media-asset-kit/references/paid-cloud-video.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/paid-cloud-video.md")"
@@ -8985,6 +9369,13 @@ The other scripts in this folder import it. For what an agent copies or writes i
   keep_edits.py move <file> <new place or folder> [--book <folder>]     in place of mv
   keep_edits.py keep <file> ...                                         just before writing over a file oneself
 
+A film or a subtitle file does not go into a delivery folder this way (copy / move stop with exit 2): that road is
+deliver.py (code-animation-video) or outputs.py (video-processing-automation), which ask the checks first. A delivery
+folder is what delivery_place() says: any folder named 01_Final_Output, and 100_Todo/projects/<name>/ itself (the file
+lands right in it). The folders below a project (out/, assets/, scenes/, renders/ ...) are working places: clips,
+B-roll and takes go there with this command, with or without --book. Until 2026-12-30 this command put a film that
+had failed its check into 01_Final_Output without a word.
+
 The SHA-256 of what they make goes into
 .generated.json. On the next run a file that is still exactly what was made is simply replaced. One that differs, that
 has no record (made by hand, or older than this check), that is a link or that was made read-only is moved first and stays
@@ -9022,6 +9413,108 @@ KEPT_NAME = re.compile(r"\.(?:before|prev)-\d{8}-\d{6}")
 LONGEST = 240            # bytes in a file name; most disks stop at 255
 OWNER = ".scratch.json"  # in every scratch() folder: whose it is
 DAY = 86400.0
+# What counts as a film and as subtitles, for every script that guards a delivery folder (one list, shared by the skills
+# that carry this file). An extension not listed here is no proof of anything: deliver.py and outputs.py also probe.
+FILM_SUFFIXES = frozenset({".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts",
+                           ".flv", ".wmv", ".mxf", ".3gp", ".ogv", ".gif"})
+SUBTITLE_SUFFIXES = frozenset({".srt", ".vtt", ".ass"})
+FINAL_FOLDER = "01_Final_Output"
+NEAR_FOLDERS = 64        # folders beside a file's own that nearby() still looks into
+OVERRIDE_NOTE = "未過關卡放行紀錄.md"
+REASON_LETTERS, REASON_KINDS = 4, 3
+
+
+def kind_of(source, target=None) -> str | None:
+    """"film", "subtitle" or None, by the extension (any letter case) of the source or of the name it is to get: a film
+    renamed to .bin on its way in is still told by the name it arrives under. A film wins over subtitles."""
+    endings = {Path(p).suffix.lower() for p in (source, target) if p is not None}
+    return "film" if endings & FILM_SUFFIXES else "subtitle" if endings & SUBTITLE_SUFFIXES else None
+
+
+def real_parts(path) -> list[str]:
+    """The folders and the name of a path as the disk resolves it (links followed, `..` taken out; what does not exist yet
+    is kept as written), each in one letter case: APFS and NTFS open 01_final_output for 01_Final_Output."""
+    path = Path(path).expanduser()
+    try:
+        path = path.resolve()
+    except (OSError, RuntimeError):
+        path = Path(os.path.abspath(path))
+    return [part.casefold() for part in path.parts]
+
+
+def under(path, *names: str) -> bool:
+    """True when the folders `names` (in this order, next to each other, any letter case) are somewhere in the resolved
+    path: under(p, "01_Final_Output"), under(p, "100_Todo", "projects")."""
+    parts, wanted = real_parts(path), [name.casefold() for name in names]
+    return bool(wanted) and any(parts[i:i + len(wanted)] == wanted for i in range(len(parts) - len(wanted) + 1))
+
+
+def delivery_place(path) -> bool:
+    """Is this file's place one finished work is handed over from? Any folder named 01_Final_Output on the way; or the
+    file lies right in 100_Todo/projects/<name>/. A folder below a project (out/, assets/, scenes/, renders/, drafts/)
+    is a working place: until 2026-12-30 (second round) every one of them but seven names counted, and no clip or
+    B-roll could be put into a project with this command."""
+    if under(path, FINAL_FOLDER):
+        return True
+    parts = real_parts(path)
+    return any(parts[i:i + 2] == ["100_todo", "projects"] and len(parts) == i + 4 for i in range(len(parts) - 1))
+
+
+def nearby(path) -> list[Path]:
+    """The folders in which a record of this file's contents may lie after the file was copied or renamed: its own, the
+    one above, and the folders right beside its own (at most NEAR_FOLDERS, by name; hidden ones left out)."""
+    try:
+        own = Path(path).expanduser().resolve().parent
+    except (OSError, RuntimeError):
+        own = Path(os.path.abspath(Path(path).parent))
+    found = [own]
+    if own.parent != own:
+        found.append(own.parent)
+        with contextlib.suppress(OSError):
+            beside = sorted(p for p in own.parent.iterdir() if p != own and not p.name.startswith(".") and p.is_dir())
+            found += beside[:NEAR_FOLDERS]
+    return found
+
+
+def records_near(path, ending: str) -> list[tuple[dict, Path]]:
+    """Every JSON object in a file named *<ending> in the folders nearby(path), with where it is. What cannot be read is
+    left out: a record that is damaged says nothing."""
+    found = []
+    for folder in nearby(path):
+        try:
+            names = sorted(p for p in folder.iterdir() if p.name.endswith(ending) and not p.name.startswith(".keep_edits."))
+        except OSError:
+            continue
+        for place in names:
+            try:
+                told = json.loads(place.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(told, dict):
+                found.append((told, place))
+    return found
+
+
+def reason_problem(text) -> str | None:
+    """Why this is no reason to let something through, or None. A reason has at least 4 letters (any script; digits,
+    punctuation and spaces do not count) of at least 3 different kinds: `1234`, `k`, `....` and `aaaa` are none."""
+    letters = [c for c in " ".join(str(text or "").split()) if c.isalpha()]
+    if len(letters) < REASON_LETTERS or len(set(letters)) < REASON_KINDS:
+        return (f"a reason needs at least {REASON_LETTERS} letters or characters (digits and punctuation do not count), "
+                f"at least {REASON_KINDS} of them different: say what was looked at and why it may pass")
+    return None
+
+
+def note_override(folder, name: str, what: str, reason: str) -> Path:
+    """One more line in the folder's 未過關卡放行紀錄.md: which file, which check it did not pass, why it was let in all the
+    same. Lines are only ever added. The same heading and line as video-processing-automation's subtitle_gate.py writes."""
+    log = Path(folder) / OVERRIDE_NOTE
+    head = "" if log.is_file() else ("# 未過關卡放行紀錄\n\n這個資料夾裡下面這些檔，放進來或做出來的時候有一關沒過、被明確放行。"
+                                    "交付前逐條確認理由還成立。\n\n")
+    line = f"- {time.strftime('%Y-%m-%d %H:%M')} `{name}`：{what}。理由：{' '.join(str(reason).split()) or '（沒有寫）'}\n"
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(head + line)
+    return log
 
 
 def digest(path: Path) -> str:
@@ -9356,6 +9849,17 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if a.book and not a.book.is_dir():
                 raise FileNotFoundError(2, "--book is not a folder", str(a.book))
+            place = a.path / a.source.name if a.path.is_dir() else a.path
+            kind = kind_of(a.source, place)
+            if kind and delivery_place(place):
+                road = next((n for n in ("deliver.py", "outputs.py") if (Path(__file__).resolve().parent / n).is_file()),
+                            "deliver.py (code-animation-video) or outputs.py (video-processing-automation)")
+                print(f"STOP: {a.source.name} is a {kind} file and {place.parent} is a delivery folder (01_Final_Output, or "
+                      f"a project's own folder in 100_Todo/projects/): it goes in through {road}, which asks the check first "
+                      "(a film: check_render.py --status; subtitles: the subtitle gate). A clip, a take or B-roll goes into "
+                      "a folder below the project (out/, assets/, scenes/) with this same command. Nothing was copied.",
+                      file=sys.stderr)
+                return 2
             print(copy(a.source, a.path, a.book, move=a.cmd == "move"))
     except (OSError, shutil.SameFileError) as error:
         print(f"STOP: {error}", file=sys.stderr)
@@ -36202,7 +36706,30 @@ if __name__ == "__main__":
     print(json.dumps({Path(s).name: scan(Path(s)) for s in sys.argv[1:]}, ensure_ascii=False, indent=1))
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_WRITE_SITES_PY_226CEDFD75
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "media-asset-kit：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "media-asset-kit：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "media-asset-kit：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "media-asset-kit：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

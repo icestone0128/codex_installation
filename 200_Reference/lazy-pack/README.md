@@ -4,7 +4,9 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
-2026-12-29 更新：把昨天那批再請沒參與的人驗一次，找到的問題都修好，請已經安裝的人更新。① **重跑時不再弄丟你手改過的檔**：[[29-Video-Processing-Automation-Skill-安裝]]（1.4.0）、[[51-Code-Animation-Video-Skill-安裝]]（0.12.9）、[[53-Media-Asset-Kit-Skill-安裝]]（0.37.5）、[[30-Video-Creation-Automation-Skill-安裝]]、[[68-Google-Flow-Video-Skill-安裝]]（0.5.5）、[[69-Muse-Video-Skill-安裝]]（0.3.5）；改過的先改名成 `<檔名>.before-<時間>` 再寫新的，付費生成的一律留舊檔。`google-flow-video` 0.4.0～0.5.2 清暫存時會刪掉系統暫存資料夾裡名稱剛好以 `film_check_` 這類開頭的舊資料夾，請盡快更新。② [[41-Clasp-Apps-Script-Skill-安裝]]（0.5.0）：比對指定版本不同時，舊的提示會讓人蓋掉同事的線上修改，已改正。③ [[30-Video-Creation-Automation-Skill-安裝]]：直式短片（Type 04）與橫式講者長片（Type 05）的風格重新量測後更新。④ [[66-Mock-Exam-Builder-Skill-安裝]]（0.15.1）、[[65-Question-Bank-Builder-Skill-安裝]]（0.16.0）：學測新藍圖的難易比例照官方五年資料、會考照官方三年資料（以前國文、英語、社會排不出「難」題），每題配好題型卡；沒有瀏覽器的電腦也排得出斜體與上下標；自習頁的用時跟著每次作答存，瀏覽器當掉也不會歸零；看圖寫作題有圖。⑤ [[21-SOIL-General-Deck-Skill-安裝]]、[[19-SOIL-HTML-Deck-Skill-安裝]]：金鑰斷成兩行、寫在 JSON 或 HTML、連結的提示文字裡，或在程式碼裡拆成兩段都會擋；簡報裡有密碼時，檢查訊息不引用內容。[[20-SOIL-Image-Deck-Skill-安裝]]、[[38-YAML-Image-Deck-Skill-安裝]]：損毀或沒下載完的圖不會再被放進簡報。⑥ [[43-Visual-Prompt-Kit-Skill-安裝]]：資訊圖的檢查改成兩種量法都說有問題才擋，只有一種說有問題就提醒，少擋掉正常設計。⑦ [[37-Voice-Reply-Skill-安裝]]（0.8.2）：`--out` 已經有付費引擎做的或你自己錄的檔時，先移到 `_prev/` 再放新的；[[50-Local-AI-Short-Film-Skill-安裝]]（0.29.1）重念台詞時也不再先刪掉付費的原始聲音，要搭配這一版的 `voice-reply`。⑧ [[35-Taigi-Teaching-Agent-安裝]]：案例裡寫了不會印出來的欄位會報錯。
+2027-01-01 更新：① 新增兩個 Item。[[70-Motion-Craft-Skill-安裝]]（`motion-craft`）：動態做法目錄，四百多條轉場、字卡、節奏、圖解與網頁動態的做法與原則，給做影片、簡報、網頁的技能在設計階段查；整理自公開的開源專案並用自己的話重寫，來源與授權在技能內，沒標「已實跑」的條目用之前要先過檢查。[[71-Reply-Drafter-Skill-安裝]]（`reply-drafter`）：讀懂來信、先分類給你確認再擬稿，只存草稿不寄出；本機 Google Workspace MCP 是選用的外部依賴，沒有也能走貼上來信的檔案路線。② 既有項目多了功能，請已經安裝的人更新：[[24-Diary-Interview-Assistant-Skill-安裝]] 多了每日日記流程（收當天足跡、寫成日記、只追加到當天的筆記）；[[18-Document-to-Markdown-Skill-安裝]] 多了長文件校對模式與新版複查；[[47-Agent-Weekly-Review-Skill-安裝]] 多了月復盤、年度復盤與選配的行事曆時數審計。③ [[16-Codex-全域-Skills-跨裝置同步]]：Claude 與 Codex 的第二層 hook 現在補擋三類（清空檔案的重導向、`git clean` 與改寫歷史、遞迴刪除到根目錄／家目錄／雲端硬碟根）；Codex 的 hook 改過後要在 `/hooks` 重新信任才會跑。④ 手寫說明和技能本文對不上的地方一併改正：Items 02、03（補「裝完開新終端機、App 整個退出再開」與求助範本）、09、10、11、12、25、44。⑤ **影片交付變嚴，舊專案第一次會被擋**：[[51-Code-Animation-Video-Skill-安裝]]、[[29-Video-Processing-Automation-Skill-安裝]]、[[30-Video-Creation-Automation-Skill-安裝]]、[[53-Media-Asset-Kit-Skill-安裝]] 要同一批一起更新。成片要先量測通過才放得進成品資料夾，字幕要過閘門才能燒與交付，直接算圖到成品資料夾會停下；略過關卡做出來的片會帶標記，放行要寫理由並留在成品資料夾的紀錄裡。被擋時訊息會說缺哪一步（剪輯技能的訊息附完整指令；動畫技能的交付腳本只說要先跑成片量測，指令在該 Item 的驗證步驟）。⑥ **安裝區塊會在這幾種情況直接停下、不寫任何檔**：安裝根目錄沒填、寫成相對路徑或還留著大括號；波浪號開頭的路徑沒有先展開；技能資料夾裡有指到資料夾外的符號連結（會列出是哪幾個，原檔不動）。整段安裝指令包在子殼裡，貼進 zsh 出錯時不會把終端機關掉。⑦ [[12-外部工具整合工作流]]、[[28-Netlify-Deploy-Skill-安裝]]：部署後的探測遇到首頁轉到別的主機就停下並標「未驗證」，不對那台主機發請求；部署前的資料夾檢查多認一批備份檔、資料庫側檔與工作筆記。序號不重排：新項目接在最後，舊序號不回收。
+
+2026-12-29 更新：把昨天那批再請沒參與的人驗一次，找到的問題都修好，請已經安裝的人更新。① **重跑時不再弄丟你手改過的檔**：[[29-Video-Processing-Automation-Skill-安裝]]（1.4.0）、[[51-Code-Animation-Video-Skill-安裝]]（0.12.9）、[[53-Media-Asset-Kit-Skill-安裝]]（0.37.5）、[[30-Video-Creation-Automation-Skill-安裝]]、[[68-Google-Flow-Video-Skill-安裝]]（0.5.5）、[[69-Muse-Video-Skill-安裝]]（0.3.5）；改過的先改名成 `<檔名>.before-<時間>` 再寫新的，付費生成的一律留舊檔。`google-flow-video` 0.4.0～0.5.2 清暫存時會刪掉系統暫存資料夾裡名稱剛好以 `film_check_` 這類開頭的舊資料夾，請盡快更新。② [[41-Clasp-Apps-Script-Skill-安裝]]（0.5.0）：比對指定版本不同時，舊的提示會讓人蓋掉同事的線上修改，已改正。③ [[30-Video-Creation-Automation-Skill-安裝]]：直式短片（Type 04）與橫式講者長片（Type 05）的風格重新量測後更新。④ [[66-Mock-Exam-Builder-Skill-安裝]]（0.15.1）、[[65-Question-Bank-Builder-Skill-安裝]]（0.16.0）：學測新藍圖的難易比例照官方五年資料、會考照官方三年資料（以前國文、英語、社會排不出「難」題），每題配好題型卡；沒有瀏覽器的電腦也排得出斜體與上下標；自習頁的用時跟著每次作答存，瀏覽器當掉也不會歸零；看圖寫作題有圖。⑤ [[21-SOIL-General-Deck-Skill-安裝]]、[[19-SOIL-HTML-Deck-Skill-安裝]]：金鑰斷成兩行、寫在 JSON 或 HTML、連結的提示文字裡，或在程式碼裡拆成兩段都會擋；簡報裡有密碼時，檢查訊息不引用內容。[[20-SOIL-Image-Deck-Skill-安裝]]、[[38-YAML-Image-Deck-Skill-安裝]]：損毀或沒下載完的圖不會再被放進簡報。⑥ [[43-Visual-Prompt-Kit-Skill-安裝]]：資訊圖的檢查改成兩種量法都說有問題才擋，只有一種說有問題就提醒，少擋掉正常設計。⑦ [[37-Voice-Reply-Skill-安裝]]（0.8.2）：`--out` 已經有付費引擎做的或你自己錄的檔時，先移到 `_prev/` 再放新的；[[50-Local-AI-Short-Film-Skill-安裝]]（0.29.1）重念台詞時也不再先刪掉付費的原始聲音，要搭配這一版的 `voice-reply`。⑧ [[35-Taigi-Teaching-Agent-安裝]]：案例裡寫了不會印出來的欄位會報錯。⑨ **重跑安裝腳本前會自動備份**：所有內嵌技能的安裝區塊重新產生過。技能資料夾已經存在時，先整份複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>` 才覆寫，裝完印出備份位置、和舊版內容不同的檔、舊版有而新版沒有的檔（只列出，不刪除）；第一次安裝不受影響。以前重跑會直接覆寫、沒有任何訊息，自己改過技能檔的人請用這一版的安裝區塊更新。⑩ [[51-Code-Animation-Video-Skill-安裝]]：安裝與驗證步驟改成現行做法（HyperFrames CLI 經 `hf_cli.py`、開專案用 `explainer_build.py new`），不再叫人跑已退役的 `hf_official.py`；[[26-HyperFrames-Skill-安裝]] 改列必裝。[[30-Video-Creation-Automation-Skill-安裝]] 與 Item 51 補上「更新時要同一批一起更新的 Item」，安裝後的驗證改成先做不生成內容的路由測試。
 
 2026-12-28 更新：每週上游核對，下面幾項請已經安裝的人更新。① [[41-Clasp-Apps-Script-Skill-安裝]]（`clasp-setup` 0.4.0）：clasp 內建的登入用戶端 **2027-03-01 停用**，之前要換成自己的 OAuth 用戶端（步驟在技能的 `references/own-oauth-client.md`）；部署前多一步 `clasp_online_compare.py`，把線上內容抓下來逐檔比，不一樣就停。② [[35-Taigi-Teaching-Agent-安裝]]：舊版會把沒有聲音的檔當成功、沒審核也能發，辭典音檔的舊主機也已失效；重新跑安裝器後，要過四個教師審核關卡才能放行，也不再把內容送到公開的生圖服務。③ [[66-Mock-Exam-Builder-Skill-安裝]]（0.13.0）、[[65-Question-Bank-Builder-Skill-安裝]]（0.15.1）、[[67-Learning-Diagnosis-Skill-安裝]]（0.4.1）：題本修掉多種印錯（矩陣印成行列式、`3/4²`、配合題左欄消失、變數和單位的斜體正體），會查答案和詳解是否矛盾，還能把卷子做成離線自習頁、答題卡與適性練習；用舊版切過會考或學測題目圖的，請重新匯入，最後一行選項可能被切掉。④ [[21-SOIL-General-Deck-Skill-安裝]]、[[19-SOIL-HTML-Deck-Skill-安裝]]、[[20-SOIL-Image-Deck-Skill-安裝]]、[[38-YAML-Image-Deck-Skill-安裝]]、[[43-Visual-Prompt-Kit-Skill-安裝]]、[[22-Image-Generator-Skill-安裝]]：交付前逐頁和規格比對，會指出漏字、疊字、圖表中文換了字型、兩頁用到同一張圖，也不會把頁面上的電話或密碼印在訊息裡；PptxGenJS 做的圖表在 Keynote 會整張不見，用新的 `repair_charts.py` 修。⑤ [[68-Google-Flow-Video-Skill-安裝]]、[[69-Muse-Video-Skill-安裝]]、[[51-Code-Animation-Video-Skill-安裝]]：交片前逐格量過，再由你看片簽核；配樂版用 `film --deliver <檔>` 量真正要交的那個檔。
 
@@ -364,6 +366,23 @@
 52. [[52-AI-Level-Check-Skill-安裝]]
 53. [[53-Media-Asset-Kit-Skill-安裝]]
 54. [[54-Data-Review-Bridge-Skill-安裝]]
+55. [[55-Report-Page-Skill-安裝]]
+56. [[56-Personal-Wiki-Skill-安裝]]
+57. [[57-Stoic-Review-Skill-安裝]]
+58. [[58-Weekly-Update-Check-Skill-安裝]]
+59. [[59-SOIL-Motion-Deck-Skill-安裝]]
+60. [[60-Rap-Battle-Skill-安裝]]
+61. [[61-Math-Concept-Page-Skill-安裝]]
+62. [[62-Math-Practice-Kit-Skill-安裝]]
+63. [[63-AI-Study-Commander-Skill-安裝]]
+64. [[64-Homework-Grader-Skill-安裝]]
+65. [[65-Question-Bank-Builder-Skill-安裝]]
+66. [[66-Mock-Exam-Builder-Skill-安裝]]
+67. [[67-Learning-Diagnosis-Skill-安裝]]
+68. [[68-Google-Flow-Video-Skill-安裝]]
+69. [[69-Muse-Video-Skill-安裝]]
+70. [[70-Motion-Craft-Skill-安裝]]
+71. [[71-Reply-Drafter-Skill-安裝]]
 
 ## 全域 Skills 安裝總表
 
@@ -458,7 +477,7 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 
 公開可散布的有序號懶人包文件應自含需要安裝的 `SKILL.md`、`references/`、`scripts/`、`templates/`、`assets/`、`agents/` 或 package 檔內容。一般情況下，`node_modules/` 這類可重建相依套件不內嵌，改由安裝者在自己的電腦重建；但 `social-cards/node_modules/` 是本使用者指定保留的可攜式執行依賴特例。Item 39 因私人身份、記憶與購課授權，採「公開 installer／verifier＋私人 `{{SYNC_ROOT}}`」模式，不把私人 package 內嵌到公開文件。
 
-建議安裝順序：
+建議安裝順序（這張表是「要裝時的先後」，不是要你從第一列一路裝到最後一列：前幾列的基礎項目先裝，其餘等真的要用到那件事再裝，裝了卻沒用過的技能只會讓 Agent 更難選對）：
 
 | 順序 | Skill | 對應懶人包 | 狀態 |
 | --- | --- | --- | --- |
@@ -531,6 +550,8 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 66 | `learning-diagnosis` | [[67-Learning-Diagnosis-Skill-安裝]] | 建議搭配 Items 64、66；學習紀錄診斷：彙整批改結果、卷子、練習遊戲與錯題總表，依學習內容代碼（英語國文分細項、社會自然合併主題、探究題看學習表現）找弱點、持續的誤解與走勢，產出補強卷代碼、建議交給哪個技能與複習日；只用 Python 標準函式庫；不需要 API key（先行建置，待真實紀錄校準） |
 | 67 | `google-flow-video` | [[68-Google-Flow-Video-Skill-安裝]] | 可直接安裝 skill（同時內嵌 `video-tool-evaluation`）；`flow_setup.py install` 註冊三個 Agent 的 chrome-devtools MCP 並 clone 上游參考副本，`flow_setup.py chrome` 開 Flow 專用 Chrome 視窗，使用者在裡面自己登入 Google；外部依賴：Google AI Pro 或 Ultra（影片扣 Flow 點數）、Chrome 144 以上、Node.js 20 以上、ffmpeg；台詞交付前驗證選用 Item 37，上游審查工具選用 Item 34 的 numpy；說明文字為 CC BY-NC 4.0 衍生，非商業 |
 | 68 | `muse-video` | [[69-Muse-Video-Skill-安裝]] | 可直接安裝 skill（同時內嵌共用的 `google-flow-video` 與 `video-tool-evaluation`，已裝 Item 68 的會更新到同一版）；`flow_setup.py install --skip-upstream` 註冊三個 Agent 的 chrome-devtools MCP，`flow_setup.py chrome --url https://muse.ai/` 開製片專用 Chrome 視窗，使用者在裡面自己登入 Muse；外部依賴：Muse 帳號（年滿 18 歲，用每週用量）、Chrome 144 以上、Node.js 20 以上、ffmpeg；固定中文旁白選用 Item 37，長鏡上字幕選用 Item 29，成片量測選用 Item 51；部分說明文字為 CC BY-NC 4.0 衍生，非商業 |
+| 69 | `motion-craft` | [[70-Motion-Craft-Skill-安裝]] | 可直接安裝（完整內嵌，含約 1 MB 的純文字目錄資料）；只用 Python 3.9 以上的標準庫，唯讀、不連網、不需要 API key。動態做法目錄：`motion_pick.py` 依情境查轉場、字卡、節奏、圖解與網頁動態，`motion_review.py` 自查，`validate_catalog.py` 檢查目錄。做法整理自公開的開源專案並用自己的話重寫，來源與授權在技能內的 `references/`；沒標「已實跑」的條目用之前要先過 lint 並抽格看。只提供目錄，不產出成品；實作由 Items 51／30／29／59／19／15／55／61 等對應媒介的技能負責（選用） |
+| 70 | `reply-drafter` | [[71-Reply-Drafter-Skill-安裝]] | 可直接安裝（完整內嵌）；只用 Python 3.9 以上的標準庫。讀懂來信、分類清單先給使用者確認、擬回信，只存草稿不寄出；`check_reply_draft.py` 本機檢查待填、稱呼與多出來的事實。外部依賴（選用）：Item 02 的本機 Google Workspace MCP（讀信與建立草稿；本 Item 不安裝它），沒有時走貼上來信、草稿寫成檔案的路線；語氣規則選用 Items 42、44。經信箱連線讀信與建立草稿尚未在真實信箱實跑 |
 
 ## 共用前置條件
 
@@ -549,6 +570,8 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 
 - 不把 `.env`、API key、token、密碼、Admin 憑證、個資或敏感資料寫入 repo 或 Obsidian 筆記。
 - 需要 API key 的 MCP 只能記錄遮蔽範例，例如 `fc-***`。
+- 「內建 Skill 完整安裝內容」的安裝腳本從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 是一整段，要一起複製貼上。腳本交給 bash 執行（macOS 與一般 Linux 內建），所以貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉你的終端機。
+- 重跑任何 Item 的「內建 Skill 完整安裝內容」都會覆寫該技能的檔案。安裝腳本在覆寫前會把已存在的技能資料夾備份到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不備份；內容和上一份備份相同時沿用那一份，所以連續跑幾個含同一技能的 Item 不會各備一份），裝完列出和舊版內容不同的檔與舊版有而新版沒有的檔（不會刪除）；它不會合併你的修改。備份做不完時（例如技能裡有讀不了的檔）不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。個人設定（品牌、風格、詞彙、提示語）建議放在技能資料夾以外，例如專案資料夾或 `{{SYNC_ROOT}}/knowledge/`，更新時才不用搬回去；確定用不到的備份自己移到垃圾桶。
 - Google Workspace OAuth client secret 與 OAuth token 只放在 `{{CODEX_HOME}}/secrets`；公開 LazyPack 只包含 installer 與 placeholder，不包含任何人的 OAuth client 或帳號授權。
 - Cloudflare OAuth 由 Wrangler（加密憑證檔＋OS keychain 裡的金鑰）與各 Agent 客戶端自行管理；不複製、不讀取、不同步憑證檔或 keychain 內容。
 - Supabase CLI PAT 由 CLI 的 OS 原生憑證儲存管理；不複製到 `{{SECRETS_DIR}}`、repo、MCP 設定、LazyPack 或任何 Agent 設定檔。

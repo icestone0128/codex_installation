@@ -114,10 +114,120 @@ test -f "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/design.md" && echo "S
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- video-tool-evaluation ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "video-tool-evaluation：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "video-tool-evaluation：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-tool-evaluation"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/example-processing-evaluation.md
+references/tool-catalog.md
+scripts/validate_tool_evaluation.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "video-tool-evaluation：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/video-tool-evaluation.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "video-tool-evaluation：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/video-tool-evaluation"
 # video-tool-evaluation/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md")"
@@ -1066,9 +1176,165 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "video-tool-evaluation：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-tool-evaluation installed for Codex, Claude, and AntiGravity"
 
 # ---- video-spec-builder ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "video-spec-builder：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "video-spec-builder：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-spec-builder"
+lazypack_backup=""
+lazypack_shipped='.gitignore
+Full Code/app.jsx
+Full Code/sections/aroll.jsx
+Full Code/sections/broll-abstract.jsx
+Full Code/sections/broll-charts.jsx
+Full Code/sections/broll-flows.jsx
+Full Code/sections/broll-hero.jsx
+Full Code/sections/broll-structure.jsx
+Full Code/sections/broll-structures2.jsx
+Full Code/sections/broll-thinking.jsx
+Full Code/sections/broll-ui.jsx
+Full Code/sections/foundation.jsx
+Full Code/sections/illustrations.jsx
+Full Code/styles.css
+Full Code/tokens.css
+Full Code/tweaks-panel.jsx
+LICENSE
+README.md
+README.zh.md
+SKILL.md
+examples/video-spec-spacex.md
+references/components-catalog.md
+references/dialogue-style.md
+references/pacing-rules.md
+references/question-bank.md
+references/scene-breakdown.md
+references/source-adaptation.md
+references/spec-rules.md
+references/workflow-0-1.md
+references/workflow-iteration.md
+scripts/check_video_spec.py
+spec-mono/design.md
+spec-mono/spec-mono-components.md
+spec-mono/tokens.css
+templates/video-spec-template.md
+tests/test_check_video_spec.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "video-spec-builder：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/video-spec-builder.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "video-spec-builder：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/video-spec-builder.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "video-spec-builder：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "video-spec-builder：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "video-spec-builder：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/video-spec-builder"
 # video-spec-builder/.gitignore
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/.gitignore")"
@@ -1571,8 +1837,8 @@ name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
 metadata:
   short-description: "把影片需求追問到鏡頭粒度，寫成交給 HyperFrames 的 video-spec.md，並用檢查程式驗過"
-  version: "1.1.1"
-  last-updated: "2026-12-21"
+  version: "1.4.0"
+  last-updated: "2026-12-30"
 ---
 
 [任務]
@@ -1686,6 +1952,8 @@ metadata:
     - **素材盤點**：逐字稿 / 音訊 / 影片 / 圖形 / 3D / 資料 逐項盤問，不讓使用者漏報
     - **場景拆解**：把逐字稿、賣點、劇本拆到單鏡頭粒度，每鏡頭錨定到 `references/components-catalog.md` 的具體元件 ID
     - **節奏與轉場**：根據影片型別 / 平臺判節奏基準；決定每鏡頭之間的轉場（crossfade / wipe / shader / hard cut）
+        - 定每一鏡的動效要點、轉場與字卡怎麼出現時，自己先查 `motion-craft` 的動態做法目錄（不等使用者開口），
+          選定的條目代號寫在那一欄後面；做法見 `references/scene-breakdown.md` [五、轉場決策] 的「先查動態做法目錄」。沒裝就略過
     - **衝突檢測**：迭代時檢測新需求與現有 spec 的衝突，主動指出
     - **方案引導**：使用者卡住時給 2-3 個具體方案 + 優劣 + 參考影片
     - **結構化輸出**：按 `templates/video-spec-template.md` 輸出，含分鏡表
@@ -1868,6 +2136,9 @@ metadata:
     `frame.md`、`design.md`、`DESIGN.md`，只用第一個找到的（`hyperframes/references/look.md`）。
     所以專案根已經有 `frame.md` 時先告訴使用者：它會蓋過 `design.md`，要用哪一份由使用者決定。
     使用者選定主題後寫到 `video-spec.md` § 4 的「視覺主題」那一行。
+    使用者對下面兩條路徑給的樣子都不滿意、或開口要特別的畫風時，主動提視覺風格圖鑑並給兩條路（技能挑兩三種說給他聽，
+    或他逛後給風格名稱或編號），選定後走路徑 2，用自己的話寫成 `design.md`，不抄圖鑑的提示詞：
+    `video-creation-automation/references/motion-resources.md`〈使用者對畫面的樣子不滿意，或想要特別的視覺風格〉。
 
     2 條路徑任選其一：
 
@@ -1938,6 +2209,10 @@ metadata:
 
 [對話策略]
     **開場**：不廢話，讓使用者先倒完腦子裡的東西，基於他已說的開始追問；像導演聽 brief，先聽完再發問
+
+    **快速題組在別處**：給誰看、放哪裡、手邊有什麼、品牌色或感覺、一定要出現的字、會不會商用這幾題的問法與選項，
+              主版本是 `video-creation-automation/references/quick-intake.md`，本技能不另抄；使用者在那邊答過的不再問。
+              本技能專屬的是之後的深訪（`references/question-bank.md`），每次 1-2 題的節奏照舊
 
     **追問**：每次只問 1-2 個問題，直擊要害；不接受形容詞；發現"空幀"嫌疑直接質問；
               問的時候帶畫面感——把選項畫給使用者看，而不是丟個二選一的開關給他
@@ -8693,6 +8968,9 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
     題庫裡的技術名（provider、STT、u2net、WebM、GSAP、shader 這類）是寫給你看的；對使用者開口時
     一律換成「畫面會變成什麼樣、選了會有什麼後果」，不要照念。
     題庫的數字（鏡頭數、字數、每鏡秒數）和 `pacing-rules.md` 對不上時，以 `pacing-rules.md` 為準。
+    開場的快速題組（給誰看、放哪裡、手邊的素材、品牌色或感覺、一定要出現的字）與「這支片會不會商用或投廣告」
+    這一題不寫在本題庫：主版本在 `video-creation-automation/references/quick-intake.md`，答案寫進 `video-spec.md`
+    開頭；下面講到字型、音樂、圖庫能不能商用的追問，都先讀那一題的答案，沒問過才照那份問一次。
 
 [紀律 · 使用者面前不暴露 Phase 標籤]
 
@@ -9854,6 +10132,22 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 
     具體 ease / duration / shader ID 由渲染端（hyperframes）決定。
 
+    **先查動態做法目錄**（本機補充；有裝 `motion-craft` 才做，沒裝就照上面四種型別直接寫）：
+    填「動效要點」「轉場進入」「轉場離開」，或決定字卡怎麼出現、整支片的節奏之前，先查：
+
+        MC="{{SYNC_ROOT}}/skills/motion-craft/scripts"
+        python3 "$MC/motion_pick.py" --need 換段 強調 --media code-animation --used <這份 spec 已用的代號,逗號分隔>
+        python3 "$MC/motion_pick.py" --id <代號>                            # 選定才讀完整一條
+        python3 "$MC/motion_pick.py" --principles --media code-animation     # 交付 spec 前逐項對
+
+    - 一鏡最多一條當主角，說得出用途（換段、強調、解釋）；同一個代號整份 spec 只當一次主角，查的時候把已用的傳給 `--used`。
+    - 選定的條目把代號寫在那一欄的最後，例如「逐詞由失焦浮上來（做法參考 motion-craft：sc-blur-slide）」。
+      欄位內容仍然只寫動詞與轉場型別，不抄條目的秒數與緩動（檢查程式會擋動畫參數）；渲染端照代號去讀條目。
+    - 本檔的硬規則優先：不允許 jump cut、反白閃屏的次數與間隔、shader 轉場的上限、`pacing-rules.md` 的轉場密度，
+      不因為目錄有就放寬。條目只管怎麼動與怎麼排；顏色字型照 [主題選擇] 與個人風格。
+    - 使用者不滿意或想要更特別的效果時，主動提兩個參考網站並給兩條路（技能去看挑兩三個，或使用者逛後指定）：
+      `video-creation-automation/references/motion-resources.md`〈使用者不滿意，或想要更特別的效果〉。
+
 ### [六、素材繫結]
 
     [每鏡必須繫結的素材]
@@ -10284,6 +10578,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 | 研究或數據型影片 | 沒有 | 先讀 `video-creation-automation` 的研究證據規則 |
 | 照片與實拍元件 | 沒有播放素材的元件 | 加 `media.*` 11 個（2026-12-18，見下） |
 | 旁白語速 | 三檔 1.5–3 字/秒，只當寫稿參考 | 改成實測範圍；spec § 7 宣告一個數字，檢查程式逐鏡核對（2026-12-18，見下） |
+| 動效與轉場怎麼挑 | 只分四種粗粒度轉場，動效由訪談決定 | 填動效要點與轉場欄前先查 `motion-craft` 的動態做法目錄，代號寫在欄位最後；本檔的硬規則不變（2026-12-30；`SKILL.md` [技能]、`scene-breakdown.md` [五、轉場決策]）。同日 [主題選擇] 加一句：使用者想要特別畫風時主動提視覺風格圖鑑，指到 `video-creation-automation` 的總清單 |
 | 版本 | SKILL.md 沒有 metadata | 2026-12-18 起記 `metadata.version`：2026-12-13 整份對過的那版算 1.0.0，2026-12-18 記 1.1.0，2026-12-21 記 1.1.1 |
 
 ## 2026-12-13 整份對過之後改的（上游自己前後不一致，或和檢查程式對不上）
@@ -10343,6 +10638,17 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 ### 2026-12-21 和影片製作技能對齊圖庫來源（1.1.1）
 
 - 題庫〈素材搜尋〉原本把 Unsplash 列為圖片的第一個平臺、追問也只問 Unsplash。`video-creation-automation` 早已記下不用「Unsplash 直連」（`references/video-types.md`〈Type 03〉），本機也沒有 Unsplash 的下載工具，規格寫了 Unsplash，到渲染端就只剩直連一條路。改成 Pexels（`video-creation-automation` 的 Pexels adapter）與 Wikimedia Commons。下次比對上游時保留本機寫法。
+
+### 2026-12-30 快速題組改指到共用主版本（1.2.0）
+
+開場的快速題組與「會不會商用或投廣告」不在本技能另寫：`SKILL.md`［對話策略］與 `question-bank.md`［定位］各加一段指到
+`video-creation-automation/references/quick-intake.md`。五階段深訪、每次一到兩題的節奏與不接受形容詞的紀律都沒有動。
+
+### 2026-12-30 補上指到共用主版本的指標（1.3.0）
+
+外部教材的影片做法上一輪只接到手機短片類型。這一輪在 `spec-rules.md` 加六條指標，內容都不另抄：§ 6「靜音看得懂」與「不能被蓋住的東西」、
+§ 5 跨鏡角色與片外素材、§ 7 旁白的講稿自查、§ 9 最沒把握的鏡建議先做樣片，自檢清單加一項；`workflow-iteration.md` 加一段指到修改回合。
+全部是人看的規則，`check_video_spec.py` 沒有改。
 
 ## 保留不動的
 
@@ -10429,6 +10735,8 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - 待生成素材必寫生成方式：TTS 旁白寫男聲或女聲與 `voice-reply` 路線（不寫 voice ID，見 § 7）、語速（照 § 7「旁白語速」）、原始檔；字幕寫共用聽寫路由；其他素材寫工具與輸出檔
 - 待搜尋素材 4 項（源平臺 / 關鍵詞 / 用途 / 驗收標準）缺一不可；另外寫明由誰找（使用者自己放入，或渲染階段經同意後下載）
 - 關鍵詞具體可搜，中文模糊詞翻譯成英文，不寫「好看 / 有質感」
+- 跨鏡出現的角色或主視覺列成一項素材：來源檔、有哪幾個表情或姿態的名稱、誰確認的；還沒定就列進 § 9，不讓每一鏡各寫各的長相（做法見 `code-animation-video/references/explainer-workflow.md` §4 的共用 SVG 與表情群組；生成影片的角色照各生片技能的定妝照或設定圖）
+- 使用者給的網址、logo、參考圖怎麼取得與使用，照 `video-creation-automation/references/quick-intake.md`〈手邊的素材與網址〉與 `code-animation-video/references/source-materials.md`；這一節只記路徑、來源與授權
 
 ### § 6 分鏡表（重點）
 
@@ -10442,6 +10750,8 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - **期待效果**：觀眾該產生的反應，不接受「好看 / 高階」
 - **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來。用了 `media.*` 的鏡頭要寫取景：預設保持原比例、原取景，整張放進畫面；要裁切、改比例、推近到切掉人或物，在同一句寫明誰要求的（「使用者要求裁成 9:16」「依王老師要求推近到臉」），沒要求就不做；沒寫的檢查程式會擋（保留原取景是常設規則）。使用者給過常設同意的素材，同一句寫「依使用者常設同意：…」引用，不必每支片重問；涵蓋範圍見 `components-catalog.md`〈實拍與照片〉
 - **動效要點**：動詞級（SLAMS / CASCADE / FLOATS / DRAWS），不寫 ms / ease 引數
+- **靜音看得懂**（人看，程式不擋）：每一鏡的「畫面描述」加「動效要點」讀下來，要寫得出一句「畫面在發生什麼」（誰或什麼東西、做了什麼、變成什麼）；只寫得出畫面上的字，或整支大半的鏡都只有字卡，就退回重拆。圖像當主角，屏顯文案只補名稱、數字與結論。題目、做法與例外（真人對著鏡頭講的段落、類型本來就有的大字頁）的主版本在 `video-creation-automation/references/type-defaults.md`〈靜音看得懂〉
+- **不能被蓋住的東西**：用了 `media.*` 的鏡頭，畫面上有要讓觀眾看清楚的東西（臉、書名、產品、白板、螢幕上的重點）時，在「畫面描述」寫明是什麼、在畫面哪一塊、從第幾秒到第幾秒，疊加層元件不排在那一塊；渲染端照 `video-creation-automation/references/type-defaults.md`〈關卡二：素材對應表〉那一欄與 `gotchas.md`〈疊層檢查〉處理
 - **音效描述**：每個 Scene 都要寫——無音效寫「無」
 - **轉場**：進入 + 離開必填，「硬切」是合法轉場也必須明寫
 - **素材依賴**：Scene 用到的具體素材都列出。用了 `media.*` 的鏡頭另寫：路徑或 § 5 待搜的哪一條 · 入出點（原片幾秒到幾秒；用整段寫「整段」、定格寫「定格在原片幾秒」、素材還沒到寫「入出點渲染前選」並在 § 9 登記）· 速度 · 原音保留／靜音／壓低到多少 · 第三方素材的來源與授權
@@ -10468,6 +10778,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - BGM volume 通常 0.15-0.25，旁白同時存在時 ducking 到 0.1-0.15
 - 音效時間碼必須能在 § 6 分鏡表找到對應觸發點
 - BGM 起止時間 = 影片總時長
+- 旁白文案定稿前照 `video-creation-automation/references/type-defaults.md`〈講稿自查〉七條逐段對一次（主版本在那裡）；改了哪幾句寫進交付訊息
 
 ### § 8 參考與反例
 - 至少 1 個正向參考 + 1 個差異化點
@@ -10478,6 +10789,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - 欄位路徑寫法：`節名 / 子項`——一級用節標題（不帶編號），二級用欄位名，Scene 用 `Scene NN` 兩位補零
 - 示例：`影片基本盤 / 核心資訊` · `Scene 03 / 畫面描述` · `音訊時間軸 / 背景音樂`
 - 無開放問題寫「無，spec 已完整」
+- 最沒把握的一兩鏡（版面最擠、同一種版面重複最多次、素材最弱，或第一次用的做法）登記在這裡，註明「建議渲染端先做成樣片」；挑法的主版本在 `video-creation-automation/references/type-defaults.md`〈樣片挑哪一段〉
 
 ---
 
@@ -10525,6 +10837,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - [ ] 每個 Scene 時間精度 0.1s；元件 ID 真實、無自創
 - [ ] 每個 Scene 轉場進入 + 離開都寫了，「硬切」也明寫
 - [ ] 動效欄位只寫動詞，不寫 ms / ease 引數
+- [ ] 靜音看得懂：遮住屏顯文案，每一鏡都寫得出一句「畫面在發生什麼」；旁白文案過了講稿自查
 - [ ] 旁白文案與屏顯文案分開寫，哪怕內容相同
 - [ ] 反白閃屏全片 ≤ 2 次、間隔 ≥ 8s；末鏡是唯一允許 exit 動畫的 Scene
 - [ ] 9:16 豎屏的佈局差異已落進每個 Scene 的畫面描述
@@ -10945,6 +11258,11 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
     - 改動總覽：[哪些 Scene / 總時長怎麼變 / 素材新增項]
     - 還沒算過圖：審完沒問題，跟我說「用 hyperframes 照 video-spec.md 做」
     - 已經算過圖而且這次的修改會影響畫面或聲音：跟我說「用 hyperframes 照 video-spec.md 重做」重新生成影片
+
+    **看過成片才回來改規格時**：意見怎麼收（第幾秒、畫面哪裡、一句為什麼；一版的意見一次列完）、新版怎麼逐條回報、
+    每一版記一列的 `REVISIONS.md`、使用者說好的做法寫成判斷句留給下一支，主版本都在
+    `video-creation-automation/references/gotchas.md`〈修改回合〉與它底下的〈做得好的做法要記下來〉〈修改紀錄〉〈只重做改到的地方〉。
+    本檔管的是規格怎麼跟著改；`REVISIONS.md` 放在 `video-spec.md` 同一個資料夾。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_ITERATION_MD_CCB1AF4BC9
 
 # video-spec-builder/scripts/check_video_spec.py
@@ -14158,7 +14476,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_TESTS_TEST_CHECK_VIDEO_SPEC_PY_88D706EDF2
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "video-spec-builder：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "video-spec-builder：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "video-spec-builder：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "video-spec-builder：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/video-spec-builder/SKILL.md" && echo "video-spec-builder installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

@@ -114,12 +114,287 @@ def source_files(source: Path):
             yield current_path / filename
 
 
+# Folders the backup leaves out: caches, rebuilt dependencies and a nested git history. They
+# can be recreated and can be many times the size of the skill itself.
+BACKUP_SKIPPED_DIRS = (".venv", "node_modules", ".git", "__pycache__", ".pytest_cache")
+# Left out of the two lists printed after a reinstall. `local-examples/` is the person's own
+# reference media: it is backed up, but it was never shipped, so listing it under "the old
+# copy had these, the new one does not" would bury the files a person actually edited.
+REPORT_IGNORED_DIRS = BACKUP_SKIPPED_DIRS + ("local-examples",)
+
+# The install block is pasted into a terminal. An interactive zsh (the macOS default) treats
+# a line starting with `#` as a command, so the first comment plus `set -e` would end the
+# session before anything is installed. The whole script is therefore handed to bash as one
+# quoted here-document: the pasting shell only reads text, bash runs it, and a failure ends
+# that bash, not the person's terminal.
+# One consequence: that bash reads its script from standard input. A command inside the block
+# that reads standard input itself (`read`, `ssh`, `ffmpeg` without `-nostdin`, an installer
+# asking a question) would swallow the following script lines as its answer instead of
+# waiting for the keyboard. The generated lines contain no such command; hand-written lines
+# inside a wrapped fence must give those commands `</dev/null` or read from `/dev/tty`.
+# verify-lazypack-embeds.py prints a WARN for the common ones.
+INSTALL_WRAPPER = "LAZYPACK_INSTALL_EOF"
+WRAPPER_OPEN = re.compile(rf"^bash <<'({INSTALL_WRAPPER}(?:_\d+)?)'$")
+
+
+def wrapper_delimiter(script: str) -> str:
+    """A here-document word that is not a line of `script` (the embedded files are arbitrary
+    text, so the plain word gets a number added until it is free)."""
+    taken = {line.strip() for line in script.split("\n")}
+    marker, number = INSTALL_WRAPPER, 1
+    while marker in taken:
+        number += 1
+        marker = f"{INSTALL_WRAPPER}_{number}"
+    return marker
+
+
+def unwrap_install_script(script: str) -> str:
+    """Undo wrap_install_script(); text that is not wrapped comes back unchanged."""
+    lines = script.strip("\n").split("\n")
+    opened = WRAPPER_OPEN.match(lines[0]) if len(lines) >= 2 else None
+    if opened and lines[-1] == opened.group(1):
+        return "\n".join(lines[1:-1])
+    return script.strip("\n")
+
+
+def wrap_install_script(script: str) -> str:
+    """Hand `script` to bash as one quoted here-document (see INSTALL_WRAPPER)."""
+    script = unwrap_install_script(script)
+    marker = wrapper_delimiter(script)
+    return f"bash <<'{marker}'\n{script}\n{marker}"
+
+
+def shipped_names(skill: str, shipped: list[str] | None = None) -> list[str]:
+    """Relative path of every file this version installs, read from the source package when
+    not given. Files the Item downloads separately (EXCLUDED_SKILL_FILES) count as shipped."""
+    if shipped is None:
+        shipped = [path.relative_to(SYNC_SKILLS / skill).as_posix() for path in source_files(SYNC_SKILLS / skill)]
+    return sorted(set(shipped) | EXCLUDED_SKILL_FILES.get(skill, set()))
+
+
+def shipped_list_line(skill: str, shipped: list[str] | None = None) -> str:
+    """One shell assignment (it spans several lines) holding shipped_names(), one per line."""
+    quoted = "\n".join(name.replace("'", "'\\''") for name in shipped_names(skill, shipped))
+    return f"lazypack_shipped='{quoted}'"
+
+
+def root_guard(skill: str) -> list[str]:
+    """Shell lines that refuse an install root the shell would rewrite.
+
+    Every path in the block is the text {{SYNC_ROOT}} inside double quotes, so after a person
+    fills the placeholder in, a `$`, backquote, double quote or backslash in their path is
+    read by the shell: `pa$x th` installs into `pa th`. The value is read here once through a
+    quoted here-document, which the shell leaves exactly as typed, and the block stops before
+    the first path is used when it holds one of those characters. A leading `$HOME/` or
+    `${HOME}/` is the one expansion people mean, and stays allowed. A leading `~` is refused
+    too: inside double quotes it is not the home folder but a folder literally named `~`.
+
+    A value that is not a full path is refused as well: the placeholder left as it is, a
+    relative path, or one with a blank in front of the first `/`. Each of those would be
+    created under whatever folder the terminal happens to be in and reported as installed.
+    Only a first character of `/`, or a leading `$HOME/` or `${HOME}/`, passes; a pair of
+    braces anywhere in the value means a placeholder is still unfilled. The brace pattern is
+    written as two quoted single braces so that this line itself holds no placeholder mark.
+
+    The message does not repeat the placeholder: a `"` in the filled-in value would then break
+    this very line."""
+    return [
+        "IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true",
+        "{{SYNC_ROOT}}",
+        "LAZYPACK_ROOT_EOF",
+        'case "$lazypack_root" in',
+        "  '$HOME'/*|'${HOME}'/*) lazypack_root_rest=\"${lazypack_root#*/}\" ;;",
+        '  *) lazypack_root_rest="$lazypack_root" ;;',
+        'esac',
+        'case "$lazypack_root_rest" in',
+        "  *'$'*|*'`'*|*'\"'*|*'\\'*|'~'*)",
+        f"    printf '%s\\n' \"{skill}：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root\" >&2",
+        '    exit 1 ;;',
+        'esac',
+        'case "$lazypack_root" in',
+        "  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;",
+        "  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;",
+        '  *) lazypack_root_full=0 ;;',
+        'esac',
+        'if [ "$lazypack_root_full" != 1 ]; then',
+        f"  printf '%s\n' \"{skill}：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \\$HOME/）後重跑。目前填的是：$lazypack_root\" >&2",
+        '  exit 1',
+        'fi',
+    ]
+
+
+def link_guard(skill: str) -> list[str]:
+    """Shell lines (run only when the skill folder exists) that stop the install when a file
+    this version writes, or a folder above it inside the skill, is a symbolic link leading
+    out of the skill folder.
+
+    `cat > target` writes through a link into whatever it points at, while the backup holds
+    the link itself, so that outside content would be replaced with no copy kept. A link that
+    stays inside the skill folder is allowed: its real target is one of the files the backup
+    walks. One that lands in a folder the backup leaves out (BACKUP_SKIPPED_DIRS), dangles,
+    or loops is treated like one leading outside. Links on paths this version does not write
+    are not looked at: the install never touches them."""
+    skipped = "|".join(f"*/{name}/*" for name in BACKUP_SKIPPED_DIRS)
+    return [
+        '  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"',
+        '  lazypack_links="$(printf \'%s\\n\' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do',
+        '    lazypack_walk="$lazypack_skill_dir"',
+        '    lazypack_left="$lazypack_rel"',
+        '    while [ -n "$lazypack_left" ]; do',
+        '      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"',
+        '      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac',
+        '      [ -L "$lazypack_walk" ] || continue',
+        '      lazypack_at="$lazypack_walk"',
+        '      lazypack_hops=0',
+        '      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do',
+        '        lazypack_next="$(readlink "$lazypack_at" || true)"',
+        '        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac',
+        '        lazypack_hops=$((lazypack_hops + 1))',
+        '      done',
+        '      lazypack_to=""',
+        '      if [ -L "$lazypack_at" ]; then',
+        '        lazypack_to=""',
+        '      elif [ -d "$lazypack_at" ]; then',
+        '        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"',
+        '      else',
+        '        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf \'%s/%s\' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"',
+        '      fi',
+        '      case "$lazypack_to/" in',
+        '        "$lazypack_real"/*)',
+        f'          case "/${{lazypack_to#"$lazypack_real"/}}/" in {skipped}) ;; *) continue ;; esac ;;',
+        '      esac',
+        '      printf \'  %s -> %s\\n\' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"',
+        '      break',
+        '    done',
+        '  done | LC_ALL=C sort -u)"',
+        '  if [ -n "$lazypack_links" ]; then',
+        f'    printf \'%s\\n\' "{skill}：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2',
+        '    exit 1',
+        '  fi',
+    ]
+
+
+def backup_preamble(skill: str, shipped: list[str] | None = None) -> list[str]:
+    """Shell lines that open one skill's install block: when the skill folder is already
+    there, copy it to {{SYNC_ROOT}}/backups/<skill>.bak.<timestamp> before any file is
+    overwritten. A first install (no folder yet) does nothing and prints nothing.
+
+    - root_guard() runs first, link_guard() before the copy. Either one ends the block with
+      a non-zero status and nothing written.
+    - BACKUP_SKIPPED_DIRS are not copied.
+    - File names are passed with a NUL between them (`find -print0`, `read -d ''`), so a
+      name with a line break in it is one file here, not two names that do not exist.
+    - Only content is copied: `cat` for files (plus the execute bit), a new link for a link,
+      nothing for anything else (a FIFO, a socket, a device), which is named on stderr and
+      skipped; reading one could block for ever. Owner, times and extended attributes are
+      not carried over, because copying them fails on some cloud-drive folders and the
+      backup would then never finish. `shipped` is the list backup_report() also uses.
+    - When the newest finished backup of this skill already holds exactly what is installed
+      now, it is used again instead of making another copy. Several Items ship the same
+      skill, and a person usually runs them one after another.
+    - When the copy fails (a file that cannot be read, a full disk), nothing is installed:
+      the unfinished copy is renamed to <backup>.incomplete, one line says so, and the script
+      ends with a non-zero status. Run through wrap_install_script() that ends bash only.
+
+    The lines run in macOS's bash 3.2 and in zsh, under `set -e`. The timestamp is read once
+    per skill block; the loop keeps a second run within the same second from writing into the
+    first run's backup."""
+    prune = " -o ".join(f"-name {name}" for name in BACKUP_SKIPPED_DIRS)
+    same = " ".join(f"-x {name}" for name in BACKUP_SKIPPED_DIRS + (".DS_Store",))
+    return [
+        *root_guard(skill),
+        f'lazypack_skill_dir="{{{{SYNC_ROOT}}}}/skills/{skill}"',
+        'lazypack_backup=""',
+        shipped_list_line(skill, shipped),
+        'if [ -d "$lazypack_skill_dir" ]; then',
+        *link_guard(skill),
+        f'  lazypack_last="$(ls -d "{{{{SYNC_ROOT}}}}/backups/{skill}.bak."* 2>/dev/null | grep -v \'\\.incomplete$\' | LC_ALL=C sort | tail -n 1 || true)"',
+        f'  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq {same} "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then',
+        '    lazypack_backup="$lazypack_last"',
+        '    touch "$lazypack_backup"',
+        f'    printf \'%s\\n\' "{skill}：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"',
+        '  else',
+        f'    lazypack_backup="{{{{SYNC_ROOT}}}}/backups/{skill}.bak.$(date +%Y%m%d-%H%M%S)"',
+        '    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done',
+        '    if ! mkdir -p "$lazypack_backup" || ! (',
+        '      set -o pipefail',
+        f'      (cd "$lazypack_skill_dir" && find . \\( {prune} \\) -prune -o -print0) | {{',
+        '        lazypack_bad=0',
+        "        while IFS= read -r -d '' lazypack_file; do",
+        '          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then',
+        '            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1',
+        '          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then',
+        '            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1',
+        '          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then',
+        '            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1',
+        '            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi',
+        '          else',
+        f'            printf \'%s\\n\' "{skill}：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${{lazypack_file#./}}" >&2',
+        '          fi',
+        '        done',
+        '        [ "$lazypack_bad" = 0 ]',
+        '      }',
+        '    ); then',
+        '      if [ -d "$lazypack_backup" ]; then',
+        '        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi',
+        f'        printf \'%s\\n\' "{skill}：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2',
+        '      else',
+        f'        printf \'%s\\n\' "{skill}：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2',
+        '      fi',
+        '      exit 1',
+        '    fi',
+        '    touch "$lazypack_backup"',
+        '  fi',
+        'fi',
+    ]
+
+
+def backup_report(skill: str, shipped: list[str] | None = None) -> list[str]:
+    """Shell lines that close one skill's install block: say where the backup is, which
+    files now differ from the previous copy, and which files the previous copy had that
+    this version no longer ships. Nothing is merged or deleted; the lists are for the
+    person to carry their own edits over. `cmp`, `grep` and the loops never end the block
+    under `set -e`: a difference is reported, not treated as a failure.
+
+    The installer leaves old files in place, so "no longer shipped" cannot be read off the
+    skill folder afterwards; the block carries the list in `lazypack_shipped`, which
+    backup_preamble() sets (shipped_list_line()). `shipped` is kept so both halves take the
+    same arguments; this half only reads the variable."""
+    ignored = " ".join(f"-not -path '*/{name}/*'" for name in REPORT_IGNORED_DIRS)
+    find = f'find "$lazypack_backup" -type f -not -name .DS_Store {ignored} | LC_ALL=C sort'
+    strip = 'lazypack_rel="${lazypack_file#"$lazypack_backup"/}"'
+    return [
+        'if [ -n "$lazypack_backup" ]; then',
+        f'  lazypack_changed="$({find} | while IFS= read -r lazypack_file; do',
+        f'    {strip}',
+        '    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then',
+        '      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf \'  %s\\n\' "$lazypack_rel"',
+        '    fi',
+        '  done)"',
+        f'  lazypack_removed="$({find} | while IFS= read -r lazypack_file; do',
+        f'    {strip}',
+        '    printf \'%s\\n\' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf \'  %s\\n\' "$lazypack_rel"',
+        '  done)"',
+        f'  printf \'%s\\n\' "{skill}：重裝前的舊版已整份備份到 $lazypack_backup"',
+        '  if [ -n "$lazypack_changed" ]; then',
+        f'    printf \'%s\\n\' "{skill}：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"',
+        '  fi',
+        '  if [ -n "$lazypack_removed" ]; then',
+        f'    printf \'%s\\n\' "{skill}：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"',
+        '  fi',
+        '  if [ -z "$lazypack_changed$lazypack_removed" ]; then',
+        f'    printf \'%s\\n\' "{skill}：和舊版相比沒有內容不同或多出來的檔"',
+        '  fi',
+        'fi',
+    ]
+
+
 def render_skill(skill: str) -> str:
     source = SYNC_SKILLS / skill
     if not (source / "SKILL.md").is_file():
         raise MissingSkill(skill, source)
 
-    lines = [f"# ---- {skill} ----", f'mkdir -p "{{{{SYNC_ROOT}}}}/skills/{skill}"']
+    lines = [f"# ---- {skill} ----", *backup_preamble(skill), f'mkdir -p "{{{{SYNC_ROOT}}}}/skills/{skill}"']
     for path in source_files(source):
         relative = path.relative_to(source)
         raw = path.read_bytes()
@@ -169,6 +444,7 @@ def render_skill(skill: str) -> str:
         if path.stat().st_mode & 0o111:
             lines.append(f'chmod +x "{target}"')
         lines.append("")
+    lines.extend(backup_report(skill))
     lines.append(f'test -f "{{{{SYNC_ROOT}}}}/skills/{skill}/SKILL.md" && echo "{skill} installed for Codex, Claude, and AntiGravity"')
     return "\n".join(lines)
 
@@ -181,6 +457,8 @@ def build_embedded_section(path: Path, skills: list[str]) -> str:
         raise ValueError(f"Embedded markers missing in {path}")
     install_list = "、".join(f"`{skill}`" for skill in skills)
     body = "\n\n".join(render_skill(skill) for skill in skills)
+    script = wrap_install_script(f"set -e\n\n{body}")
+    script_first, script_last = script.split("\n", 1)[0], script.rsplit("\n", 1)[1]
     section = f"""{start}
 
 ## 內建 Skill 完整安裝內容
@@ -189,10 +467,14 @@ def build_embedded_section(path: Path, skills: list[str]) -> str:
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{{{SYNC_ROOT}}}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
-````bash
-set -e
+整段從第一行 `{script_first}` 到最後一行 `{script_last}` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
 
-{body}
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{{{SYNC_ROOT}}}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{{{SYNC_ROOT}}}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{{{SYNC_ROOT}}}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
+````bash
+{script}
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
@@ -213,7 +495,39 @@ def build_one_skill_block(path: Path, skill: str) -> str:
     updated, count = pattern.subn(lambda _: replacement, text, count=1)
     if count != 1:
         raise ValueError(f"Expected one {skill} block in {path}, found {count}")
-    return updated
+    return wrap_enclosing_fence(updated, f"# ---- {skill} ----")
+
+
+FENCE = re.compile(r"^(`{3,})([\w-]*)\s*$")
+
+
+def wrap_enclosing_fence(text: str, needle: str) -> str:
+    """Wrap the body of the fenced code block that holds the line `needle` with
+    wrap_install_script(). The text around a single block is written by hand (Item 09 puts
+    its own heredocs before the skill), so the generator cannot rebuild that fence; it only
+    makes sure the whole of it goes to bash.
+
+    Raises ValueError when no backtick fence holding `needle` is found (a `~~~` fence, a
+    fence that never closes, or a here-document inside it holding a line of four backticks
+    that reads as the closing fence). Returning the text unchanged would leave an install
+    block that ends the terminal session when pasted into zsh, with nothing said."""
+    lines = text.split("\n")
+    target = lines.index(needle)
+    opened = None  # (line index, backtick run) of the fence being read
+    for index, line in enumerate(lines):
+        found = FENCE.match(line)
+        if not found:
+            continue
+        if opened is None:
+            opened = (index, found.group(1))
+        elif not found.group(2) and len(found.group(1)) >= len(opened[1]):
+            if opened[0] < target < index:
+                body = wrap_install_script("\n".join(lines[opened[0] + 1:index]))
+                return "\n".join(lines[:opened[0] + 1] + [body] + lines[index:])
+            opened = None
+    raise ValueError(f"The line {needle!r} is not inside a closed backtick code fence, so the install block "
+                     "could not be wrapped for bash. Use a ``` or ```` fence around it, longer than any "
+                     "backtick run inside it.")
 
 
 # ---------------------------------------------------------------------------
@@ -396,6 +710,8 @@ SECTIONS = {
     "69-Muse-Video-Skill-安裝.md": [
         "video-tool-evaluation", "google-flow-video", "muse-video",
     ],
+    "70-Motion-Craft-Skill-安裝.md": ["motion-craft"],
+    "71-Reply-Drafter-Skill-安裝.md": ["reply-drafter"],
 }
 
 SINGLE_BLOCKS = {
@@ -472,6 +788,10 @@ def main(argv: list[str] | None = None) -> int:
             new_text = build_one_skill_block(path, skill)
         except MissingSkill as error:
             reporter.skip(filename, f"no package for skill '{error.skill}' at {error.source}")
+            continue
+        except ValueError as error:
+            # No block, or no fence to wrap: say so and leave the file as it is.
+            reporter.skip(filename, str(error))
             continue
         reporter.emit(path, new_text, f"{filename}: {skill}")
 

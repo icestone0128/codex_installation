@@ -163,10 +163,126 @@ python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" \
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- engineering-methods ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "engineering-methods：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "engineering-methods：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/engineering-methods"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/PHASE-BOUNDARIES.md
+references/agent-execution.md
+references/integration-map.md
+references/update-workflow.md
+references/upstream-license.md
+references/upstream-manifest.json
+scripts/check_upstream.py
+scripts/verify_suite.py
+tests/test_suite_scripts.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "engineering-methods：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/engineering-methods.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "engineering-methods：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/engineering-methods.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "engineering-methods：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "engineering-methods：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "engineering-methods：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/engineering-methods"
 # engineering-methods/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/SKILL.md")"
@@ -2861,9 +2977,131 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_ENGINEERING_METHODS_TESTS_TEST_SUITE_SCRIPTS_PY_CDB81D385F
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "engineering-methods：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "engineering-methods：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "engineering-methods：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "engineering-methods：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/engineering-methods/SKILL.md" && echo "engineering-methods installed for Codex, Claude, and AntiGravity"
 
 # ---- code-review ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "code-review：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "code-review：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/code-review"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "code-review：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/code-review.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "code-review：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/code-review.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "code-review：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "code-review：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "code-review：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/code-review"
 # code-review/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-review/SKILL.md")"
@@ -3054,9 +3292,133 @@ interface:
   default_prompt: "Use $code-review to review this branch against main."
 AGENT_LAZYPACK_CODE_REVIEW_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "code-review：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "code-review：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "code-review：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "code-review：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/code-review/SKILL.md" && echo "code-review installed for Codex, Claude, and AntiGravity"
 
 # ---- codebase-design ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "codebase-design：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "codebase-design：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/codebase-design"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/DEEPENING.md
+references/DESIGN-IT-TWICE.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "codebase-design：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/codebase-design.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "codebase-design：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/codebase-design.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "codebase-design：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "codebase-design：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "codebase-design：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/codebase-design"
 # codebase-design/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codebase-design/SKILL.md")"
@@ -3302,9 +3664,132 @@ Present designs sequentially so the user can absorb each one, then compare them 
 After comparing, give your own recommendation: which design you think is strongest and why. If elements from different designs would combine well, propose a hybrid. Be opinionated: the user wants a strong read, not a menu.
 AGENT_LAZYPACK_CODEBASE_DESIGN_REFERENCES_DESIGN_IT_TWICE_MD_D8F1AE5EB4
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "codebase-design：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "codebase-design：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "codebase-design：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "codebase-design：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/codebase-design/SKILL.md" && echo "codebase-design installed for Codex, Claude, and AntiGravity"
 
 # ---- diagnosing-bugs ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "diagnosing-bugs：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "diagnosing-bugs：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/diagnosing-bugs"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+scripts/hitl-loop.template.sh'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "diagnosing-bugs：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/diagnosing-bugs.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "diagnosing-bugs：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/diagnosing-bugs.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "diagnosing-bugs：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "diagnosing-bugs：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "diagnosing-bugs：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/diagnosing-bugs"
 # diagnosing-bugs/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/diagnosing-bugs/SKILL.md")"
@@ -3537,9 +4022,133 @@ printf 'ERROR_MSG=%s\n' "$ERROR_MSG"
 AGENT_LAZYPACK_DIAGNOSING_BUGS_SCRIPTS_HITL_LOOP_TEMPLATE_SH_8E92D2DEBE
 chmod +x "{{SYNC_ROOT}}/skills/diagnosing-bugs/scripts/hitl-loop.template.sh"
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "diagnosing-bugs：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "diagnosing-bugs：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "diagnosing-bugs：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "diagnosing-bugs：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/diagnosing-bugs/SKILL.md" && echo "diagnosing-bugs installed for Codex, Claude, and AntiGravity"
 
 # ---- domain-modeling ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "domain-modeling：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "domain-modeling：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/domain-modeling"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/ADR-FORMAT.md
+references/GLOSSARY-FORMAT.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "domain-modeling：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/domain-modeling.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "domain-modeling：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/domain-modeling.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "domain-modeling：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "domain-modeling：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "domain-modeling：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/domain-modeling"
 # domain-modeling/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/domain-modeling/SKILL.md")"
@@ -3790,9 +4399,131 @@ The skill infers which structure applies:
 When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
 AGENT_LAZYPACK_DOMAIN_MODELING_REFERENCES_GLOSSARY_FORMAT_MD_27EB43689D
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "domain-modeling：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "domain-modeling：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "domain-modeling：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "domain-modeling：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/domain-modeling/SKILL.md" && echo "domain-modeling installed for Codex, Claude, and AntiGravity"
 
 # ---- grill-with-docs ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "grill-with-docs：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "grill-with-docs：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/grill-with-docs"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "grill-with-docs：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/grill-with-docs.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "grill-with-docs：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/grill-with-docs.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "grill-with-docs：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "grill-with-docs：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "grill-with-docs：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/grill-with-docs"
 # grill-with-docs/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/grill-with-docs/SKILL.md")"
@@ -3847,9 +4578,131 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_GRILL_WITH_DOCS_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "grill-with-docs：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "grill-with-docs：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "grill-with-docs：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "grill-with-docs：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/grill-with-docs/SKILL.md" && echo "grill-with-docs installed for Codex, Claude, and AntiGravity"
 
 # ---- implement ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "implement：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "implement：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/implement"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "implement：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/implement.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "implement：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/implement.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "implement：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "implement：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "implement：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/implement"
 # implement/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/implement/SKILL.md")"
@@ -3930,9 +4783,133 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_IMPLEMENT_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "implement：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "implement：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "implement：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "implement：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/implement/SKILL.md" && echo "implement installed for Codex, Claude, and AntiGravity"
 
 # ---- implement-spec ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "implement-spec：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "implement-spec：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/implement-spec"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+scripts/check_skips.py
+tests/test_check_skips.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "implement-spec：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/implement-spec.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "implement-spec：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/implement-spec.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "implement-spec：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "implement-spec：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "implement-spec：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/implement-spec"
 # implement-spec/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/implement-spec/SKILL.md")"
@@ -5084,9 +6061,132 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_IMPLEMENT_SPEC_TESTS_TEST_CHECK_SKIPS_PY_5D33741063
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "implement-spec：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "implement-spec：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "implement-spec：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "implement-spec：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/implement-spec/SKILL.md" && echo "implement-spec installed for Codex, Claude, and AntiGravity"
 
 # ---- improve-codebase-architecture ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "improve-codebase-architecture：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "improve-codebase-architecture：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/improve-codebase-architecture"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/HTML-REPORT.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "improve-codebase-architecture：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/improve-codebase-architecture.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "improve-codebase-architecture：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/improve-codebase-architecture.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "improve-codebase-architecture：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "improve-codebase-architecture：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "improve-codebase-architecture：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/improve-codebase-architecture"
 # improve-codebase-architecture/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/improve-codebase-architecture/SKILL.md")"
@@ -5345,9 +6445,132 @@ Plain English, concise, but the architectural nouns and verbs come straight from
 No hedging, no throat-clearing, no "it's worth noting that…". If a sentence could be a bullet, make it a bullet. If a bullet could be cut, cut it. If a term isn't in the `$codebase-design` skill's glossary, reach for one that is before inventing a new one.
 AGENT_LAZYPACK_IMPROVE_CODEBASE_ARCHITECTURE_REFERENCES_HTML_REPORT_MD_EB1DF6E1AE
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "improve-codebase-architecture：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "improve-codebase-architecture：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "improve-codebase-architecture：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "improve-codebase-architecture：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/improve-codebase-architecture/SKILL.md" && echo "improve-codebase-architecture installed for Codex, Claude, and AntiGravity"
 
 # ---- pr ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "pr：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "pr：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/pr"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/CREDITS.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "pr：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/pr.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "pr：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/pr.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "pr：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "pr：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "pr：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/pr"
 # pr/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pr/SKILL.md")"
@@ -5662,9 +6885,133 @@ cat > "{{SYNC_ROOT}}/skills/pr/references/CREDITS.md" <<'AGENT_LAZYPACK_PR_REFER
 The diagram-first approach in `## Summary` is inspired by [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/humanlayer) skill: lead with an ASCII or Mermaid visual of what changed before prose. The "Smaller text shapes" list (pseudocode, call tree, component tree, file tree, diffs of those, whole blocks) follows the same skill's menu of visuals as carried by the upstream `pr` skill; here it is rewritten in our own words with our own examples.
 AGENT_LAZYPACK_PR_REFERENCES_CREDITS_MD_B52028C031
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "pr：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "pr：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "pr：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "pr：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/pr/SKILL.md" && echo "pr installed for Codex, Claude, and AntiGravity"
 
 # ---- prototype ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "prototype：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "prototype：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/prototype"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/LOGIC.md
+references/UI.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "prototype：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/prototype.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "prototype：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/prototype.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "prototype：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "prototype：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "prototype：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/prototype"
 # prototype/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/prototype/SKILL.md")"
@@ -5915,9 +7262,138 @@ The full set of variants is the primary source, so it lands on the throwaway bra
 - **Promoting the prototype directly to production.** The variant code was written under prototype constraints (no tests, minimal error handling). Rewrite it properly when you fold it in.
 AGENT_LAZYPACK_PROTOTYPE_REFERENCES_UI_MD_0B1C6BB487
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "prototype：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "prototype：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "prototype：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "prototype：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/prototype/SKILL.md" && echo "prototype installed for Codex, Claude, and AntiGravity"
 
 # ---- research ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "research：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "research：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/research"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+assets/agents/claude/research-worker.md
+assets/agents/codex/research-worker.toml
+references/academic-evidence.md
+scripts/check_citations.py
+scripts/install_agent_types.py
+tests/test_check_citations.py
+tests/test_install_agent_types.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "research：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/research.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "research：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/research.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "research：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "research：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "research：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/research"
 # research/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/SKILL.md")"
@@ -6000,6 +7476,11 @@ Its job:
 - AntiGravity adapter: no per-agent tool list exists, so use native delegation
   with the no-delegation rule in the brief, or the serial fallback.
 - Fallback: research serially in the current Agent.
+- Working directory: the sources cloned or downloaded for the researcher are data. Never start
+  `claude -p`, `codex exec` or `agy -p` with such a copy as the working directory; start in the
+  user's project or an empty scratch folder and pass the copy's path. The rule and the per-agent
+  facts are in `cross-device-sync/references/agent-execution-compatibility.md`, section "Where the
+  call starts: never inside someone else's copy".
 - Verification: every material factual claim links to the source that owns it.
   Before handing over, open two or three of the cited links yourself; if any
   lands on a summary of the thing instead of the thing, the run is not done.
@@ -7839,9 +9320,131 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_RESEARCH_TESTS_TEST_INSTALL_AGENT_TYPES_PY_10DEA2B9C5
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "research：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "research：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "research：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "research：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/research/SKILL.md" && echo "research installed for Codex, Claude, and AntiGravity"
 
 # ---- retro ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "retro：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "retro：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/retro"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "retro：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/retro.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "retro：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/retro.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "retro：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "retro：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "retro：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/retro"
 # retro/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/retro/SKILL.md")"
@@ -7996,9 +9599,133 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_RETRO_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "retro：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "retro：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "retro：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "retro：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/retro/SKILL.md" && echo "retro installed for Codex, Claude, and AntiGravity"
 
 # ---- tdd ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "tdd：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "tdd：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/tdd"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/mocking.md
+references/tests.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "tdd：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/tdd.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "tdd：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/tdd.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "tdd：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "tdd：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "tdd：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/tdd"
 # tdd/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/tdd/SKILL.md")"
@@ -8204,9 +9931,131 @@ test("calculateTotal sums line items", () => {
 ```
 AGENT_LAZYPACK_TDD_REFERENCES_TESTS_MD_581356AEEE
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "tdd：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "tdd：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "tdd：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "tdd：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/tdd/SKILL.md" && echo "tdd installed for Codex, Claude, and AntiGravity"
 
 # ---- to-spec ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "to-spec：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "to-spec：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/to-spec"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "to-spec：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/to-spec.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "to-spec：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/to-spec.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "to-spec：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "to-spec：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "to-spec：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/to-spec"
 # to-spec/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/to-spec/SKILL.md")"
@@ -8335,9 +10184,131 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_TO_SPEC_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "to-spec：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "to-spec：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "to-spec：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "to-spec：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/to-spec/SKILL.md" && echo "to-spec installed for Codex, Claude, and AntiGravity"
 
 # ---- to-tickets ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "to-tickets：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "to-tickets：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/to-tickets"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "to-tickets：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/to-tickets.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "to-tickets：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/to-tickets.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "to-tickets：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "to-tickets：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "to-tickets：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/to-tickets"
 # to-tickets/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/to-tickets/SKILL.md")"
@@ -8481,9 +10452,133 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_TO_TICKETS_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "to-tickets：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "to-tickets：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "to-tickets：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "to-tickets：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/to-tickets/SKILL.md" && echo "to-tickets installed for Codex, Claude, and AntiGravity"
 
 # ---- triage ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "triage：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "triage：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/triage"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/AGENT-BRIEF.md
+references/OUT-OF-SCOPE.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "triage：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/triage.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "triage：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/triage.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "triage：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "triage：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "triage：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/triage"
 # triage/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/triage/SKILL.md")"
@@ -8960,9 +11055,131 @@ If the maintainer changes their mind about a previously rejected concept:
 - The new issue that triggered the reconsideration proceeds through normal triage
 AGENT_LAZYPACK_TRIAGE_REFERENCES_OUT_OF_SCOPE_MD_0DB7714855
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "triage：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "triage：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "triage：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "triage：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/triage/SKILL.md" && echo "triage installed for Codex, Claude, and AntiGravity"
 
 # ---- wayfinder ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "wayfinder：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "wayfinder：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/wayfinder"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "wayfinder：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/wayfinder.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "wayfinder：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/wayfinder.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "wayfinder：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "wayfinder：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "wayfinder：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/wayfinder"
 # wayfinder/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wayfinder/SKILL.md")"
@@ -9143,9 +11360,133 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_WAYFINDER_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "wayfinder：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "wayfinder：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "wayfinder：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "wayfinder：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/wayfinder/SKILL.md" && echo "wayfinder installed for Codex, Claude, and AntiGravity"
 
 # ---- wizard ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "wizard：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "wizard：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/wizard"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+scripts/template.sh
+tests/test_template.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "wizard：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/wizard.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "wizard：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/wizard.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "wizard：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "wizard：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "wizard：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/wizard"
 # wizard/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wizard/SKILL.md")"
@@ -10856,9 +13197,136 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_WIZARD_TESTS_TEST_TEMPLATE_PY_140D5CA36C
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "wizard：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "wizard：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "wizard：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "wizard：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/wizard/SKILL.md" && echo "wizard installed for Codex, Claude, and AntiGravity"
 
 # ---- setup-engineering-methods ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "setup-engineering-methods：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "setup-engineering-methods：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/setup-engineering-methods"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/domain.md
+references/issue-tracker-github.md
+references/issue-tracker-gitlab.md
+references/issue-tracker-local.md
+references/triage-labels.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "setup-engineering-methods：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/setup-engineering-methods.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "setup-engineering-methods：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/setup-engineering-methods.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "setup-engineering-methods：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "setup-engineering-methods：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "setup-engineering-methods：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/setup-engineering-methods"
 # setup-engineering-methods/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/setup-engineering-methods/SKILL.md")"
@@ -11337,9 +13805,131 @@ When a skill mentions a role (e.g. "apply the `ready-for-agent` triage label"), 
 Edit the middle column to match whatever vocabulary you actually use.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_TRIAGE_LABELS_MD_32A059FFB3
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "setup-engineering-methods：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "setup-engineering-methods：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "setup-engineering-methods：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "setup-engineering-methods：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/setup-engineering-methods/SKILL.md" && echo "setup-engineering-methods installed for Codex, Claude, and AntiGravity"
 
 # ---- grill-me ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "grill-me：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "grill-me：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/grill-me"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "grill-me：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/grill-me.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "grill-me：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/grill-me.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "grill-me：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "grill-me：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "grill-me：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/grill-me"
 # grill-me/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/grill-me/SKILL.md")"
@@ -11373,9 +13963,131 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_GRILL_ME_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "grill-me：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "grill-me：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "grill-me：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "grill-me：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/grill-me/SKILL.md" && echo "grill-me installed for Codex, Claude, and AntiGravity"
 
 # ---- grilling ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "grilling：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "grilling：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/grilling"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "grilling：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/grilling.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "grilling：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/grilling.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "grilling：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "grilling：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "grilling：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/grilling"
 # grilling/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/grilling/SKILL.md")"
@@ -11424,9 +14136,133 @@ interface:
   default_prompt: "Use $grilling to interview the user across the decision frontier until shared understanding is reached."
 AGENT_LAZYPACK_GRILLING_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "grilling：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "grilling：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "grilling：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "grilling：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/grilling/SKILL.md" && echo "grilling installed for Codex, Claude, and AntiGravity"
 
 # ---- handoff ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "handoff：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "handoff：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/handoff"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+scripts/scan_secrets.sh
+tests/test_secret_scan.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "handoff：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/handoff.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "handoff：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/handoff.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "handoff：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "handoff：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "handoff：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/handoff"
 # handoff/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/handoff/SKILL.md")"
@@ -11849,9 +14685,138 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_HANDOFF_TESTS_TEST_SECRET_SCAN_PY_3659AA413C
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "handoff：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "handoff：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "handoff：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "handoff：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/handoff/SKILL.md" && echo "handoff installed for Codex, Claude, and AntiGravity"
 
 # ---- teach ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "teach：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "teach：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/teach"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+assets/quiz.css
+assets/quiz.js
+references/GLOSSARY-FORMAT.md
+references/LEARNING-RECORD-FORMAT.md
+references/MISSION-FORMAT.md
+references/RESOURCES-FORMAT.md
+scripts/test_quiz.js'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "teach：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/teach.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "teach：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/teach.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "teach：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "teach：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "teach：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/teach"
 # teach/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/teach/SKILL.md")"
@@ -12713,9 +15678,131 @@ console.log(failed ? `RESULT: ${failed} failed` : "RESULT: all passed");
 process.exit(failed ? 1 : 0);
 AGENT_LAZYPACK_TEACH_SCRIPTS_TEST_QUIZ_JS_53CFF26291
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "teach：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "teach：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "teach：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "teach：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/teach/SKILL.md" && echo "teach installed for Codex, Claude, and AntiGravity"
 
 # ---- to-questionnaire ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "to-questionnaire：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "to-questionnaire：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/to-questionnaire"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "to-questionnaire：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/to-questionnaire.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "to-questionnaire：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/to-questionnaire.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "to-questionnaire：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "to-questionnaire：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "to-questionnaire：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/to-questionnaire"
 # to-questionnaire/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/to-questionnaire/SKILL.md")"
@@ -12816,9 +15903,131 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_TO_QUESTIONNAIRE_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "to-questionnaire：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "to-questionnaire：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "to-questionnaire：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "to-questionnaire：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/to-questionnaire/SKILL.md" && echo "to-questionnaire installed for Codex, Claude, and AntiGravity"
 
 # ---- wait-what ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "wait-what：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "wait-what：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/wait-what"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "wait-what：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/wait-what.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "wait-what：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/wait-what.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "wait-what：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "wait-what：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "wait-what：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/wait-what"
 # wait-what/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wait-what/SKILL.md")"
@@ -12853,9 +16062,132 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_WAIT_WHAT_AGENTS_OPENAI_YAML_DEB9755D27
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "wait-what：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "wait-what：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "wait-what：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "wait-what：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/wait-what/SKILL.md" && echo "wait-what installed for Codex, Claude, and AntiGravity"
 
 # ---- writing-for-agents ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "writing-for-agents：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "writing-for-agents：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/writing-for-agents"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/SKILL-MECHANICS.md'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "writing-for-agents：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/writing-for-agents.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "writing-for-agents：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/writing-for-agents.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "writing-for-agents：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "writing-for-agents：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "writing-for-agents：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/writing-for-agents"
 # writing-for-agents/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/writing-for-agents/SKILL.md")"
@@ -12990,7 +16322,30 @@ The invocation cut of splitting (the sequence cut lives in `SKILL.md`): split of
 When user-invoked skills multiply past what you can remember, that piled-up cognitive load is cured by a **router skill**: one user-invoked skill that names the others and when to reach for each, so the human has one skill to remember instead of many. It can only hint, never fire them autonomously when they are user-invoked.
 AGENT_LAZYPACK_WRITING_FOR_AGENTS_REFERENCES_SKILL_MECHANICS_MD_86717672DB
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "writing-for-agents：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "writing-for-agents：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "writing-for-agents：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "writing-for-agents：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/writing-for-agents/SKILL.md" && echo "writing-for-agents installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

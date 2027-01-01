@@ -132,6 +132,16 @@ test -f "{{SYNC_ROOT}}/skills/doc-to-md/references/full-usage.md" && echo "full 
 - 「把這個資料夾裡的文件全部轉成 Markdown」
 - 「轉成繁體中文 Markdown 並加章節摘要」
 - 「圖文合併成一個 Markdown，並附 manifest」
+- 「幫我校對這份書稿，出一份勘誤清單」
+- 「對方交了新版，看有沒有照勘誤改」
+
+後兩句走**校對模式**（和轉檔是兩件事）：不動原檔；分三趟看（字詞、讀者、版面）；每一條勘誤都有位置、原文、改法與理由，分成「一定要改／建議改／作者自己決定」，你逐條確認過才交給對方。對方交回新版時，用下面這支逐條標「有改／沒改／改錯／找不到原文」，它不改任何輸入檔：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/doc-to-md/scripts/proofread_recheck.py" <勘誤清單.md> --old <舊版.md> --new <新版.md>
+```
+
+完整做法在內嵌的 `references/proofread-rounds.md`。把文字改得自然是 Item 42 `speak-human-tw` 的事，逐字稿校對是 Item 33 `audio-to-md`，這裡不做。
 
 ## 預設工作流程
 
@@ -262,20 +272,154 @@ doc-to-md "scan.pdf" -o "<out>" --ocr off
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- doc-to-md ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "doc-to-md：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "doc-to-md：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/doc-to-md"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+references/combined-routing-guide.md
+references/full-usage.md
+references/installer-readme.md
+references/ocr-workflow.md
+references/proofread-rounds.md
+references/usage-guide.md
+references/vlm-design-notes.md
+references/vlm-usage-guide.md
+scripts/combined_kb.py
+scripts/doc_md_gui.bat
+scripts/doc_md_gui.command
+scripts/doc_md_gui.py
+scripts/doc_md_router.py
+scripts/doc_to_md.py
+scripts/install.bat
+scripts/install.sh
+scripts/ocr_review.py
+scripts/ocr_to_md.py
+scripts/package_kb.py
+scripts/proofread_recheck.py
+scripts/requirements-dnd.txt
+scripts/requirements-ocr.txt
+scripts/requirements.txt
+scripts/tests/test_doc_to_md.py
+scripts/tests/test_ocr_workflow.py
+scripts/tests/test_proofread_recheck.py
+scripts/validate_kb.py
+scripts/vlm_prep.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "doc-to-md：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/doc-to-md.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "doc-to-md：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/doc-to-md.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "doc-to-md：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "doc-to-md：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "doc-to-md：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/doc-to-md"
 # doc-to-md/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKILL_MD_0E95F5A366'
 ---
 name: doc-to-md
-description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
+description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或資料夾轉成 Markdown，或校對長文件、書稿、出勘誤清單、複查新版時使用；含本機 OCR。"
 metadata:
-  version: "1.10.6"
-  last-updated: "2026-12-27"
+  version: "1.11.1"
+  last-updated: "2026-12-30"
 ---
 
 # doc-to-md Skill
@@ -307,6 +451,8 @@ does not read itself.
   body changed after conversion (`doc_to_md.py` stamps `body_sha256`).
 - `package_kb.py` packages a final visual knowledge base Markdown file together
   with its sibling `assets/` folder after strict validation.
+- `proofread_recheck.py` belongs to the proofreading mode below, not to
+  conversion: it checks an errata list against a returned version.
 - In standard four-box projects, place generated Markdown and assets under
   `100_Todo/projects/doc-to-md/<document-slug>/` unless the user chooses an
   Obsidian or project-specific destination; do not create a project-root
@@ -332,6 +478,26 @@ after `vlm_prep.py` renders pages or images into `assets/`.
 > scripts are bundled inside the skill folder at `scripts/`. If bundled scripts
 > exist and fixed installed programs are unavailable, run from the bundled path
 > with an available Python that already has the required dependencies.
+
+---
+
+## Proofreading Mode — Long Documents, Errata Lists, Rechecking a New Version
+
+When the user asks to proofread a long document or manuscript (「幫我校對這份長文件／
+書稿／講義」「出勘誤清單」), or to check whether a returned version took the
+corrections (「對方交了新版，看有沒有照改」), read
+[`references/proofread-rounds.md`](references/proofread-rounds.md) and follow it
+instead of Steps 2–4. Convert the file with Step 1 first so there is text with
+page markers to quote from. The fixed rules: never edit the source file; three
+separate passes (wording, reader, layout); every erratum carries position,
+original, correction and reason; the list is split into 一定要改／建議改／作者自己決定
+and goes to the other party only after the user confirmed it line by line. When
+a new version comes back, run
+`python3 scripts/proofread_recheck.py <勘誤清單.md> --old <舊版.md> --new <新版.md>`;
+it marks each erratum 有改／沒改／改錯／找不到原文 (plus 判斷不了 when no `--old` is given) and changes no input file.
+Rewriting prose to sound natural is `speak-human-tw`; transcript proofreading is
+`audio-to-md`; checking OCR output against page images stays in
+`references/ocr-workflow.md`.
 
 ---
 
@@ -1518,6 +1684,138 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 
 新增腳本不要求 Agent 專屬模型；三個 Agent 開新對話會讀到更新後的 skill。已載入舊版技能的對話需重新載入或開新對話。
 AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_OCR_WORKFLOW_MD_ABAEE428A8
+
+# doc-to-md/references/proofread-rounds.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/references/proofread-rounds.md")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/references/proofread-rounds.md" <<'AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_PROOFREAD_ROUNDS_MD_CE69B3F97B'
+# 長文件校對：三輪分角度、勘誤清單、對新版複查
+
+使用者說「幫我校對這份長文件／書稿／講義」「出一份勘誤」「對方交了新版，看有沒有照改」時讀這份。長文件指一次看不完、要交給別人修改的稿子：書稿、講義、手冊、對外報告、排版後的 PDF。
+
+不走這裡的：
+
+- 把一段文字改得自然、去掉機器腔：`speak-human-tw`（那是改寫，這裡不改寫）。
+- 錄音逐字稿的校稿：`audio-to-md` 的 Phase 2。
+- 掃描檔辨識結果對照頁圖校正：`references/ocr-workflow.md`。
+- 一兩頁的短文：直接在對話裡看，不必開三輪。
+
+整件事有四條不變的規矩：
+
+1. **不改原檔。** 產出是另一份勘誤清單；稿子由作者或排版的人改。
+2. **每條勘誤都指得到位置、看得到原文、有改法、有原因。** 少一樣對方就得回頭問。
+3. **分三類交出去**：一定要改／建議改／作者自己決定。不把語氣偏好和錯字混在同一堆。
+4. **使用者逐條確認後才給對方。** 清單是替使用者出的，寄出屬於對外發送（`core-rules.md`〈不可逆操作邊界〉C 級）。
+
+## 0. 先交檢查計畫
+
+動手前用幾行告訴使用者，等他點頭：
+
+- 這份稿子是什麼、給誰看、對方要的是哪一種回饋（只抓錯，還是也要內容建議）。
+- 三輪各看什麼（見下表）、哪一輪分給誰。
+- 現場限制：印刷是不是單色、版面能不能動、頁數能不能增減、哪些寫法是作者刻意的（口語、自創詞、特定譯名）。這些 Agent 不會自己知道，沒問就會出一堆作者不會採納的條目。
+- 清單會存在哪裡。
+
+## 1. 準備可以比對的文字
+
+- PDF、Word 先用本技能轉成 Markdown。要頁碼就用 `--output-mode combined` 或本機 OCR 路線，輸出裡每頁前面有 `<!-- source-page: N -->` 或 `<!-- doc-md-page: N -->` 標記；純文字路線（EPUB、TXT、沒有圖的 PDF）不帶頁碼，位置改寫「章節＋那一段開頭幾個字」。
+- 印刷頁碼和 PDF 頁碼常常不一樣（前面有封面、目錄）。兩種都寫，例如「PDF 15／印 3」；只知道一種就標明是哪一種。
+- 版面那一輪要看頁面長相，不是看轉出來的文字：用 `vlm-to-md --mode pages` 把頁面轉成圖再看。
+- 稿子裡有個資、客戶資料或未公開的數字時先走 `deid`。它預設不留對照表，校出來的修改要自己對回原稿再寫進清單，不拿去識別化的版本當成品；要自動換回真名時改走 `deid` 的〈可還原流程〉。
+- 轉出來的 Markdown 留著，檔名帶版次（`書名_v1.md`）。對方回新版時要拿它當「舊版」。
+
+## 2. 三輪各看一個角度
+
+一個 Agent 一口氣看完會漏：同一份稿子每次看到的問題不一樣，而且三種問題要用三種讀法。每一輪只管自己的角度，看到別輪的問題不處理。
+
+| 輪 | 讀法 | 抓什麼 | 不抓什麼 |
+| :-- | :-- | :-- | :-- |
+| 文字 | 逐句讀，不管意思通不通 | 錯別字、漏字、多字、標點、全形半形混用、數字與單位寫法、同一個詞前後寫法不一 | 語氣、結構 |
+| 讀者 | 當成第一次讀這本的人，一章一章讀 | 前後說法矛盾、跳步驟、重複講、名詞沒解釋就用、圖表編號與內文對不上、內文提到卻找不到的章節 | 錯字 |
+| 版面 | 看頁面圖，不讀內容 | 標題掉在頁尾、段落或表格被切壞、圖和它的說明分在兩頁、頁眉頁碼錯、字被圖蓋住、目錄頁碼和實際不合 | 用字 |
+
+- 最好三輪交給三個不同的 Agent 或三個新對話，彼此不看對方的結果；做法照 `core-rules.md`〈三 Agent 相容性契約〉的命令列互調，模型照〈跨環境與腳本執行一致性規範〉。只有一個 Agent 時也分三次跑，每次只給那一輪的說明。
+- 稿子很長時照章節切，每輪每章一份，不把整本塞進一次回覆。
+- 「同一個詞寫法不一」用搜尋數，不用印象：每種寫法各出現幾次寫進原因欄（例如「冷萃 17 次、冰滴 2 次」），建議統一成多數或作者指定的那個。
+
+## 3. 每條勘誤寫什麼
+
+三輪都輸出同一種 Markdown 表，欄名固定，`scripts/proofread_recheck.py` 就是讀這張表：
+
+```markdown
+| 編號 | 位置 | 類型 | 原文 | 改法 | 原因 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 1 | PDF 15／印 3 | 多字 | 烘豆的的確需要 | 烘豆的確需要 | 多一個「的」 |
+| 2 | PDF 15／印 3 | 漏字 | 研究顯，淺焙 | 研究顯示，淺焙 | 漏「示」 |
+| 3 | PDF 16／印 4 | 語氣 | 共進 12 公斤。 | （刪除） | 進貨量對讀者沒有用 |
+| 4 | PDF 16／印 4 | 版面 |  | 圖 2 移到本段後面 | 圖和說明隔了一頁 |
+```
+
+- **位置**：頁碼或章節，寫到對方翻得到。
+- **類型**：漏字、多字、錯別字、標點、用詞不一致、邏輯、重複、缺漏、圖表標籤、版面……照實寫，不必硬湊分類。
+- **原文**：從稿子照抄，連標點一起，不憑記憶重打。抄到「全文只對得到這一處」的長度，通常要帶前後幾個字；只抄「的的」這種兩三個字，複查時會對到別處。
+- **改法**：整段寫出改完的樣子，不寫「把第二個的刪掉」這種指令。整句刪掉寫 `（刪除）`。
+- **原因**：一句話。對方不同意時看這一欄就能判斷。
+- 純版面的條目沒有原文可抄時，原文欄留空；複查程式會標「略過」，由人看頁面確認。
+- 儲存格裡要寫直線時寫成 `\|`，要換行寫 `<br>`。
+
+也可以用 JSON（給程式產生清單時用）：一個陣列，每筆有 `original`、`suggestion`，可加 `id`、`where`、`category`、`kind`、`reason`；整句刪除寫 `"delete": true`。欄名也接受上表的中文。
+
+## 4. 合併、分三類、排優先
+
+三輪的表合成一份：
+
+1. **去重**：同一處被兩輪抓到的留一條，原因併在一起。三輪重疊通常不多，重疊很多代表各輪沒有守住自己的角度。
+2. **分三類**，各一張表，上面用標題寫類別（複查程式會把標題當成類別）：
+   - `## 一定要改`：確定的錯。錯字、漏字、數字或事實前後不符、圖表編號錯、連結或頁碼指錯。
+   - `## 建議改`：改了比較好，不改也不算錯。用詞統一、重複的段落、拗口的句子。
+   - `## 作者自己決定`：牽涉語氣、風格、內容取捨，或可能是作者刻意的寫法。
+   拿不準放哪一類時往後放，不往前放。
+3. **排優先**：每一類裡面，影響讀者理解或會印出去改不回來的排前面（事實與數字 → 會誤導的錯字 → 圖表與版面 → 其餘）；同等級的照頁碼排，對方才能順著改。
+4. **使用者複核**：把清單給使用者逐條看。他會刪掉一些（常見是作者刻意的寫法），刪掉的不必爭。確認完重新編號，存成 `<書名>_勘誤_v1.md`，和轉出來的 `書名_v1.md` 放一起。
+5. 使用者同意後才整理成給對方的版本。別人交來請你回饋的檔案也照同一套做。
+
+## 5. 對方交回新版：逐條複查
+
+新版一樣先轉成 Markdown（`書名_v2.md`），然後：
+
+```bash
+python3 scripts/proofread_recheck.py "<書名>_勘誤_v1.md" \
+  --old "<書名>_v1.md" --new "<書名>_v2.md" --out "<書名>_複查_v2.md"
+```
+
+每條會標成：
+
+| 結果 | 意思 | 接下來 |
+| :-- | :-- | :-- |
+| 有改 | 那個位置已經是清單建議的寫法 | 不用再提 |
+| 沒改 | 那個位置還是原文 | 「一定要改」的再提一次；其餘先問使用者要不要再提 |
+| 改錯 | 原文不見了，但換上的不是建議的寫法；或那一處的前後文整段變了 | 看「新版現在的寫法」欄。作者可能有更好的改法，也可能改出新的錯，由人判斷 |
+| 找不到原文 | 清單抄的原文在舊版對不到 | 多半是清單抄錯或抄的是別的版本，回頭核對那一條 |
+| 判斷不了 | 只在沒給舊版時出現：原文不見了，但改法不到 4 個字（別處出現也對得到），或新版另有一處很像原文、只差一兩個字 | 補上 `--old` 重跑；沒有舊版就人看那一處 |
+| 略過 | 沒有原文（版面條目）、原文和改法相同，或那一列的欄數比表頭多（儲存格裡的 `\|` 沒跳脫，說明欄會寫第幾行） | 人看頁面確認；欄數不對的在那個直線前補上反斜線再跑 |
+
+- 最後一行是給程式讀的：`RESULT fixed=… unchanged=… wrong=… not_found=… unsure=… skipped=… total=…`。加 `--strict` 時，只要有沒改、改錯、找不到原文、判斷不了的條目，或有欄數不對而沒比的列，就以 1 結束；`--json` 改輸出 JSON。
+- 比對會把全形半形當成相同、忽略所有空白與換行，也不把頁碼標記、HTML 註解、圖片行算進內文，所以跨行、跨頁的句子對得到。原文和改法只差在全形半形或空白的條目（例如半形逗號改全形）會自動改用嚴格比對，說明欄會寫。
+- 同一段原文在舊版出現好幾處時，每一處都查，說明欄列出各有幾處有改、沒改；全部都改了才算「有改」。
+- 沒給 `--old` 也能跑，但只能看新版裡還有沒有原文：分不出「改錯」和「找不到原文」，短的改法也無從確認是不是改在那一處（標「判斷不了」）。不到 4 個字的改法一律判斷不了，所以沒給 `--old` 又加 `--strict` 時，清單裡只要有這種條目就以 1 結束。所以第 1 步的舊版 Markdown 要留著。
+- 有給 `--old` 時，「沒改」只在新版那個位置和舊版一字不差時才標。疊字的修正（「目的的的方法」改成「目的的方法」）改好後前一個字和改法相同，仍然判成有改。
+- 它只讀 `.md` 與 `.txt`，不改任何輸入檔；`--out` 指到輸入檔會被拒絕。
+
+複查完：
+
+- 沒改與改錯的條目整理成下一輪清單（`_勘誤_v2.md`），編號沿用，讓對方對得上。
+- 新版可能改出新的錯。改動多的章節重跑那一章的文字輪，不必整本重來。
+- 版面條目和「略過」的條目，用新版的頁面圖逐條看。
+- 回報使用者時照抄 `RESULT` 那一行，並列出沒改與改錯的編號。
+
+## 容易出錯的地方
+
+- 原文是自己重打的，不是從稿子複製的：多一個空白沒關係，錯一個字就變成「找不到原文」。
+- 拿新版轉出來的文字當舊版：全部都會變成「沒改」或「找不到原文」。檔名帶版次就不會拿錯。
+- 兩次轉檔走了不同路線（一次文字層、一次 OCR）：OCR 的誤認會讓沒動過的句子看起來像被改過。兩版用同一條路線轉。
+- 程式說「有改」只代表那幾個字換了，不代表改完的句子通順；「一定要改」裡牽涉事實與數字的，人再看一眼。
+- 把「作者自己決定」的條目當成錯來催：對方採不採納都算結案，複查結果只當紀錄。
+AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_PROOFREAD_ROUNDS_MD_CE69B3F97B
 
 # doc-to-md/references/usage-guide.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/references/usage-guide.md")"
@@ -6536,6 +6834,588 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_PACKAGE_KB_PY_3F28BCD803
 chmod +x "{{SYNC_ROOT}}/skills/doc-to-md/scripts/package_kb.py"
 
+# doc-to-md/scripts/proofread_recheck.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/proofread_recheck.py")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/proofread_recheck.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_PROOFREAD_RECHECK_PY_9F79E2E69F'
+#!/usr/bin/env python3
+"""對方交回新版時，拿上一輪的勘誤清單逐條複查。
+
+每一條標成五種結果之一：
+  有改        新版在那個位置已經是清單建議的寫法
+  沒改        新版在那個位置還是原文
+  改錯        原文不見了，但換上的不是清單建議的寫法（或整段前後文都變了）
+  找不到原文  清單抄的原文在舊版（沒給舊版時是新版）裡對不到
+  判斷不了    只在沒給舊版時出現：原文不見了，但沒有足夠的依據說那一處換上的就是改法
+沒有原文可比的條目（例如純版面意見）、欄數和表頭對不上的列標「略過」，留給人看。
+
+比對前兩邊都先做同樣的整理：全形半形視為相同（Unicode NFKC）、所有空白與換行拿掉、
+HTML 註解與 doc-to-md 的頁碼標記不算內文。原文和改法只差在全形半形或空白時，那一條
+自動改用嚴格比對（只拿掉換行）。
+
+只讀純文字與 Markdown；PDF、Word 先用 doc-to-md 轉成 Markdown 再比。這支程式不改任何輸入檔。
+
+結束代碼：0 跑完（不論幾條沒改）；1 加了 --strict 而且有沒改、改錯、找不到原文、判斷不了
+的條目，或有欄數對不上而沒比的列；2 參數、檔案或清單格式有問題。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+FIXED, UNCHANGED, WRONG, NOT_FOUND, SKIPPED = "有改", "沒改", "改錯", "找不到原文", "略過"
+UNSURE = "判斷不了"
+RESULT_KEYS = ((FIXED, "fixed"), (UNCHANGED, "unchanged"), (WRONG, "wrong"),
+               (NOT_FOUND, "not_found"), (UNSURE, "unsure"), (SKIPPED, "skipped"))
+OPEN_STATUSES = (UNCHANGED, WRONG, NOT_FOUND, UNSURE)
+
+COLUMN_ALIASES = {
+    "id": ("編號", "#", "no", "no.", "id"),
+    "where": ("位置", "頁碼", "頁", "位置或頁碼", "頁碼或位置", "where", "page"),
+    "category": ("類別", "分類", "等級", "category"),
+    "kind": ("類型", "kind", "type"),
+    "original": ("原文", "original"),
+    "suggestion": ("改法", "建議改法", "改後", "建議", "suggestion"),
+    "reason": ("原因", "為什麼", "理由", "reason"),
+}
+DELETE_MARKS = ("（刪除）", "(刪除)")
+TEXT_SUFFIXES = (".md", ".markdown", ".txt")
+PAGE_MARK = re.compile(r"<!--\s*(?:doc-md-page|source-page)\s*:\s*(\d+)\s*-->")
+COMMENT = re.compile(r"<!--.*?-->", re.S)
+PAGE_HEADING = re.compile(r"^#{1,6}[ \t]*來源第[ \t]*\d+[ \t]*頁[ \t]*$", re.M)
+IMAGE_LINE = re.compile(r"^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*$", re.M)
+CONTEXTS = (12, 6, 3)
+SHORT_ORIGINAL = 4
+
+
+class ListError(Exception):
+    """勘誤清單讀不懂。"""
+
+
+# ---------------------------------------------------------------- 文件整理
+
+
+class Doc:
+    """一份文件整理後的樣子：比對用的字串，加上每個字回到原檔的位置與頁碼。"""
+
+    def __init__(self, raw: str, strict: bool = False):
+        self.raw = raw
+        chars, back, pages = [], [], []
+        skip = [False] * len(raw)
+        page_at = {}
+        for found in COMMENT.finditer(raw):
+            mark = PAGE_MARK.fullmatch(found.group(0))
+            if mark:
+                page_at[found.start()] = int(mark.group(1))
+            for i in range(found.start(), found.end()):
+                skip[i] = True
+        for pattern in (PAGE_HEADING, IMAGE_LINE):
+            for found in pattern.finditer(raw):
+                for i in range(found.start(), found.end()):
+                    skip[i] = True
+        page = None
+        for i, ch in enumerate(raw):
+            if i in page_at:
+                page = page_at[i]
+            if skip[i]:
+                continue
+            for out in _fold(ch, strict):
+                chars.append(out)
+                back.append(i)
+                pages.append(page)
+        self.text = "".join(chars)
+        self.back = back
+        self.pages = pages
+        self.skip = skip
+
+    def excerpt(self, start: int, end: int, pad: int = 14) -> str:
+        """比對字串的 [start, end) 在原檔裡長什麼樣，前後各帶幾個字。"""
+        if not self.back or (end <= start and pad == 0):
+            return ""
+        lo = self.back[max(0, min(start, len(self.back) - 1) - pad)]
+        hi_index = min(len(self.back) - 1, max(end - 1, start) + pad)
+        hi = self.back[hi_index] + 1
+        shown = "".join(self.raw[i] for i in range(lo, hi) if not self.skip[i])
+        return re.sub(r"\s+", " ", shown).strip()
+
+    def page(self, index: int):
+        if not self.pages:
+            return None
+        return self.pages[max(0, min(index, len(self.pages) - 1))]
+
+
+def _fold(ch: str, strict: bool) -> str:
+    if strict:
+        return "" if ch in "\r\n" else ch
+    return "".join(c for c in unicodedata.normalize("NFKC", ch) if not c.isspace())
+
+
+def fold(text: str, strict: bool = False) -> str:
+    return "".join(_fold(ch, strict) for ch in text)
+
+
+def find_all(haystack: str, needle: str) -> list:
+    spots, at = [], 0
+    if not needle:
+        return spots
+    while True:
+        at = haystack.find(needle, at)
+        if at < 0:
+            return spots
+        spots.append(at)
+        at += len(needle)
+
+
+def count_outside(haystack: str, needle: str, mask: str) -> list:
+    """needle 出現的位置，但不算落在 mask 出現範圍裡的那些。"""
+    spots = find_all(haystack, needle)
+    if not mask or needle not in mask:
+        return spots
+    covered = [(m, m + len(mask)) for m in find_all(haystack, mask)]
+    return [s for s in spots if not any(a <= s and s + len(needle) <= b for a, b in covered)]
+
+
+# ---------------------------------------------------------------- 讀清單
+
+
+def _split_row(line: str) -> list:
+    body = line.strip()
+    if body.startswith("|"):
+        body = body[1:]
+    if body.endswith("|") and not body.endswith("\\|"):
+        body = body[:-1]
+    cells = re.split(r"(?<!\\)\|", body)
+    return [c.strip() for c in cells]
+
+
+def _clean_cell(cell: str) -> str:
+    cell = re.sub(r"<br\s*/?>", "\n", cell, flags=re.I).replace("\\|", "|").strip()
+    if len(cell) >= 2 and cell.startswith("`") and cell.endswith("`") and "`" not in cell[1:-1]:
+        cell = cell[1:-1]
+    return cell
+
+
+def _column_map(header: list) -> dict:
+    mapping = {}
+    for index, name in enumerate(header):
+        key = name.strip().strip("*").strip().lower()
+        for field, aliases in COLUMN_ALIASES.items():
+            if key in aliases and field not in mapping:
+                mapping[field] = index
+    return mapping
+
+
+def _is_divider(cells: list) -> bool:
+    return bool(cells) and all(re.fullmatch(r":?-+:?", c.replace(" ", "")) for c in cells)
+
+
+def parse_markdown_list(text: str) -> list:
+    items, heading, mapping, width = [], "", None, 0
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            heading = stripped.lstrip("#").strip()
+            mapping = None
+        elif stripped.startswith("|"):
+            cells = _split_row(line)
+            if mapping is None:
+                candidate = _column_map(cells)
+                next_cells = _split_row(lines[index + 1]) if index + 1 < len(lines) else []
+                if "original" in candidate and "suggestion" in candidate and _is_divider(next_cells):
+                    mapping, width = candidate, len(cells)
+                    index += 2
+                    continue
+            elif not _is_divider(cells):
+                def cell(field):
+                    at = mapping.get(field)
+                    return _clean_cell(cells[at]) if at is not None and at < len(cells) else ""
+                items.append({
+                    "id": cell("id"), "where": cell("where"),
+                    "category": cell("category") or heading, "kind": cell("kind"),
+                    "original": cell("original"), "suggestion": cell("suggestion"),
+                    "reason": cell("reason"),
+                    # 欄數比表頭多：某一格裡有沒跳脫的 |，後面的欄全部位移，比了也是比到別的字。
+                    "malformed": ("第 %d 行有 %d 欄，表頭只有 %d 欄；儲存格裡的 | 要寫成 \\|"
+                                  % (index + 1, len(cells), width)) if len(cells) > width else "",
+                })
+        else:
+            mapping = None  # 空行或一般文字都代表這張表結束
+        index += 1
+    return items
+
+
+def parse_json_list(text: str) -> list:
+    try:
+        data = json.loads(text)
+    except ValueError as error:
+        raise ListError("JSON 讀不懂：%s" % error)
+    if isinstance(data, dict):
+        data = data.get("items")
+    if not isinstance(data, list):
+        raise ListError("JSON 要是一個陣列，或是有 items 陣列的物件")
+    items = []
+    for number, entry in enumerate(data, 1):
+        if not isinstance(entry, dict):
+            raise ListError("第 %d 筆不是物件" % number)
+        item = {}
+        for field, aliases in COLUMN_ALIASES.items():
+            value = ""
+            for key in (field,) + aliases:
+                if key in entry and entry[key] is not None:
+                    value = str(entry[key])
+                    break
+            item[field] = value.strip()
+        if entry.get("delete") is True:
+            item["suggestion"] = DELETE_MARKS[0]
+        items.append(item)
+    return items
+
+
+def load_items(path: Path) -> list:
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise ListError("清單不是 UTF-8：%s" % path)
+    items = parse_json_list(text) if path.suffix.lower() == ".json" else parse_markdown_list(text)
+    if not items:
+        raise ListError("清單裡沒有找到勘誤（Markdown 要有「原文」與「改法」兩欄的表格）")
+    for number, item in enumerate(items, 1):
+        if not item["id"]:
+            item["id"] = str(number)
+        item["delete"] = item["suggestion"] in DELETE_MARKS
+        if item["delete"]:
+            item["suggestion"] = ""
+    return items
+
+
+# ---------------------------------------------------------------- 逐條比對
+
+
+def _locate(new: Doc, used: set, left: str, right: str, room: int):
+    """在新版找「左邊前後文…右邊前後文」，回傳中間那段的 (開始, 結束)。"""
+    starts = find_all(new.text, left) if left else [0]
+    for start in starts:
+        inner = start + len(left)
+        if inner in used:
+            continue
+        if right:
+            end = new.text.find(right, inner, inner + room + len(right))
+            if end < 0:
+                continue
+        else:
+            end = len(new.text)
+            if end - inner > room:
+                continue
+        return inner, end
+    return None
+
+
+def _one_sided(new: Doc, used: set, left: str, right: str, original: str, suggestion: str):
+    """只有一邊前後文還在時，看它旁邊接的是原文還是改法。
+
+    長的先比：改法是原文的開頭或結尾時（「的的」改「的」、「在在」改「在」），沒改的原文
+    旁邊同樣對得到改法，先比短的就會把沒改看成有改。
+    """
+    for candidate in sorted((suggestion, original), key=len, reverse=True):
+        if left:
+            for start in find_all(new.text, left):
+                inner = start + len(left)
+                if candidate and inner not in used and new.text.startswith(candidate, inner):
+                    return inner, inner + len(candidate)
+        if right and candidate:
+            for start in find_all(new.text, candidate + right):
+                if start not in used:
+                    return start, start + len(candidate)
+    return None
+
+
+def check_with_old(item: dict, old: Doc, new: Doc, original: str, suggestion: str) -> dict:
+    spots = find_all(old.text, original)
+    if not spots:
+        note = "清單抄的原文在舊版對不到，請核對原文有沒有抄錯"
+        if suggestion and suggestion in old.text:
+            note += "；舊版裡已經有改法的寫法"
+        return {"status": NOT_FOUND, "now": "", "note": note}
+    room = max(len(original), len(suggestion)) * 3 + 20
+    used, outcomes = set(), []
+    for spot in spots:
+        end = spot + len(original)
+        hit, both_sides = None, None
+        for width in CONTEXTS:
+            left, right = old.text[max(0, spot - width):spot], old.text[end:end + width]
+            hit = _locate(new, used, left, right, room)
+            if hit:
+                both_sides = right
+                break
+        if not hit:
+            for width in CONTEXTS[:2]:
+                left, right = old.text[max(0, spot - width):spot], old.text[end:end + width]
+                hit = _one_sided(new, used, left, right, original, suggestion)
+                if hit:
+                    break
+        if not hit:
+            outcomes.append((WRONG, "", None, "這一處的前後文在新版也變了（可能整段改寫或刪掉），請人工看"))
+            continue
+        used.add(hit[0])
+        middle = new.text[hit[0]:hit[1]]
+        now, page = new.excerpt(hit[0], hit[1]), new.page(hit[0])
+        if middle == suggestion and both_sides is not None and _same_as_old(new, hit[0], original, both_sides):
+            # 兩邊前後文都在，而且同一個起點接的就是「原文＋舊版後文」：這一處和舊版一字不差，沒動。
+            outcomes.append((UNCHANGED, new.excerpt(hit[0], hit[0] + len(original)), page, ""))
+        elif middle == suggestion:
+            outcomes.append((FIXED, now, page, ""))
+        elif middle == original:
+            outcomes.append((UNCHANGED, now, page, ""))
+        else:
+            outcomes.append((WRONG, now, page, "現在寫成「%s」" % (new.excerpt(hit[0], hit[1], 0) or "（空）")))
+    return _merge(outcomes)
+
+
+def _same_as_old(new: Doc, inner: int, original: str, right: str) -> bool:
+    """新版從 inner 起是不是「原文＋舊版後文」，也就是這一處和舊版完全一樣。
+
+    只看這一個條件，不再用「往外多看幾個字像不像原文」推測：疊字的修正（「的的的」改成「的的」）
+    改好之後往外看仍然像原文，但它接的後文已經對不上舊版。只有一邊前後文還在的情況由 _one_sided
+    處理，那裡先比「原文＋前後文」，對不到才比改法。
+    """
+    if not right:
+        return new.text[inner:] == original
+    return new.text.startswith(original + right, inner)
+
+
+def _merge(outcomes: list) -> dict:
+    kinds = [o[0] for o in outcomes]
+    if all(k == FIXED for k in kinds):
+        status = FIXED
+    elif WRONG in kinds:
+        status = WRONG
+    else:
+        status = UNCHANGED
+    first = next(o for o in outcomes if o[0] == status)
+    notes = [first[3]] if first[3] else []
+    if len(outcomes) > 1:
+        tally = "、".join("%s %d" % (name, kinds.count(name))
+                         for name in (FIXED, UNCHANGED, WRONG) if kinds.count(name))
+        notes.append("舊版有 %d 處相同的原文：%s（只想指其中一處時，原文抄長一點）" % (len(outcomes), tally))
+    return {"status": status, "now": first[1], "page": first[2], "note": "；".join(notes)}
+
+
+def check_without_old(item: dict, new: Doc, original: str, suggestion: str) -> dict:
+    left_over = count_outside(new.text, original, suggestion)
+    done = count_outside(new.text, suggestion, original) if suggestion else []
+    if left_over:
+        note = "沒給舊版，只能看新版裡還有沒有原文"
+        if done:
+            note += "；新版同時也有改法的寫法（%d 處），可能只改了一部分" % len(done)
+        spot = left_over[0]
+        return {"status": UNCHANGED, "now": new.excerpt(spot, spot + len(original)),
+                "page": new.page(spot), "note": note}
+    close = near_miss(new.text, original, suggestion)
+    if done:
+        spot = done[0]
+        shown = {"now": new.excerpt(spot, spot + len(suggestion)), "page": new.page(spot)}
+        if close is not None:
+            shown.update(status=UNSURE, now=new.excerpt(close, close + len(original)), page=new.page(close),
+                         note="沒給舊版；新版有改法的寫法，但另有一處很像原文、只差一兩個字（見「新版現在的寫法」），"
+                              "可能是原文被改成別的字，加 --old 舊版再查")
+        elif len(suggestion) < SHORT_ORIGINAL:
+            shown.update(status=UNSURE,
+                         note="沒給舊版；改法只有 %d 個字，在別處出現也對得到，分不出這一處有沒有改。"
+                              "加 --old 舊版，或把原文和改法連前後文抄長一點" % len(suggestion))
+        else:
+            shown.update(status=FIXED, note="沒給舊版，只確認新版有改法的寫法、沒有原文")
+        return shown
+    if item["delete"] and close is not None:
+        return {"status": UNSURE, "now": new.excerpt(close, close + len(original)), "page": new.page(close),
+                "note": "原文已不在新版，但有一處很像原文、只差一兩個字；沒給舊版，分不出是刪掉後剩下的還是改寫"}
+    if item["delete"]:
+        return {"status": FIXED, "now": "", "note": "原文已不在新版；沒給舊版，分不出是照建議刪掉還是改寫了"}
+    return {"status": NOT_FOUND, "now": "",
+            "note": "原文和改法在新版都對不到；加上 --old 舊版才分得出是改錯還是原文抄錯"}
+
+
+def near_miss(text: str, original: str, suggestion: str):
+    """新版裡長度和原文一樣、只差一兩個字的地方（第一處的位置）；沒有就回 None。
+
+    3 到 5 個字的原文容許差 1 個字，6 個字以上容許差 2 個字；更短的原文到處都對得到，不查。
+    落在改法出現範圍裡的不算（那是改好的地方本身）。
+    """
+    size = len(original)
+    if size < 3:
+        return None
+    allowed = 1 if size < 6 else 2
+    covered = [(m, m + len(suggestion)) for m in find_all(text, suggestion)] if suggestion else []
+    # 差 allowed 個字以內，切成 allowed+1 段後至少有一段完全相同：先用那一段找候選位置。
+    step = size // (allowed + 1)
+    seen = set()
+    for part in range(allowed + 1):
+        lo = part * step
+        hi = size if part == allowed else lo + step
+        at = text.find(original[lo:hi])
+        while at >= 0:
+            start = at - lo
+            if start >= 0 and start + size <= len(text) and start not in seen:
+                seen.add(start)
+                window = text[start:start + size]
+                differ = sum(1 for a, b in zip(window, original) if a != b)
+                if 0 < differ <= allowed and not any(a < start + size and start < b for a, b in covered):
+                    return start
+            at = text.find(original[lo:hi], at + 1)
+    return None
+
+
+def check_item(item: dict, docs: dict) -> dict:
+    result = dict(item)
+    result.update({"now": "", "page": None, "note": ""})
+    if item.get("malformed"):
+        result.update(status=SKIPPED, note="沒比：%s" % item["malformed"])
+        return result
+    if not fold(item["original"]):
+        result.update(status=SKIPPED, note="沒有原文可比，請人工看")
+        return result
+    strict = fold(item["original"]) == fold(item["suggestion"]) and not item["delete"]
+    original, suggestion = fold(item["original"], strict), fold(item["suggestion"], strict)
+    if original == suggestion:
+        result.update(status=SKIPPED, note="原文和改法相同（或只差在換行）")
+        return result
+    new = docs["new_strict"] if strict else docs["new"]
+    old = docs.get("old_strict") if strict else docs.get("old")
+    verdict = check_with_old(item, old, new, original, suggestion) if old else \
+        check_without_old(item, new, original, suggestion)
+    notes = [verdict.get("note", "")]
+    if strict:
+        notes.append("原文和改法只差在全形半形或空白，這一條用嚴格比對")
+    if len(fold(item["original"])) < SHORT_ORIGINAL:
+        notes.append("原文不到 %d 個字，容易對到別處" % SHORT_ORIGINAL)
+    result.update(status=verdict["status"], now=verdict.get("now", ""), page=verdict.get("page"),
+                  note="；".join(n for n in notes if n))
+    return result
+
+
+def recheck(items: list, new_raw: str, old_raw=None) -> list:
+    docs = {"new": Doc(new_raw), "new_strict": Doc(new_raw, strict=True)}
+    if old_raw is not None:
+        docs["old"], docs["old_strict"] = Doc(old_raw), Doc(old_raw, strict=True)
+    return [check_item(item, docs) for item in items]
+
+
+# ---------------------------------------------------------------- 輸出
+
+
+def _cell(text) -> str:
+    return str(text or "").replace("\\", "\\\\").replace("|", "\\|").replace("\n", "<br>")
+
+
+def summary_line(results: list) -> str:
+    counts = " ".join("%s=%d" % (key, sum(1 for r in results if r["status"] == name))
+                      for name, key in RESULT_KEYS)
+    return "RESULT %s total=%d" % (counts, len(results))
+
+
+def render_markdown(results: list, sources: dict) -> str:
+    lines = ["# 勘誤複查", ""]
+    for label in ("清單", "舊版", "新版"):
+        lines.append("- %s：%s" % (label, sources.get(label) or "（沒給）"))
+    lines += ["", "| 編號 | 位置 | 類別 | 結果 | 原文 | 改法 | 新版現在的寫法 | 說明 |",
+              "| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |"]
+    for r in results:
+        now = r["now"]
+        if now and r.get("page") is not None:
+            now = "（新版第 %s 頁）%s" % (r["page"], now)
+        lines.append("| " + " | ".join(_cell(v) for v in (
+            r["id"], r["where"], r["category"], r["status"], r["original"],
+            DELETE_MARKS[0] if r["delete"] else r["suggestion"], now, r["note"])) + " |")
+    human = "、".join("%s %d" % (name, sum(1 for r in results if r["status"] == name))
+                     for name, _ in RESULT_KEYS)
+    lines += ["", "共 %d 條：%s。" % (len(results), human), "", summary_line(results)]
+    return "\n".join(lines) + "\n"
+
+
+def render_json(results: list, sources: dict) -> str:
+    keep = ("id", "where", "category", "kind", "original", "suggestion", "delete", "reason",
+            "status", "now", "page", "note", "malformed")
+    payload = {"sources": sources, "items": [{k: r.get(k) for k in keep} for r in results],
+               "counts": {key: sum(1 for r in results if r["status"] == name) for name, key in RESULT_KEYS}}
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+# ---------------------------------------------------------------- 命令列
+
+
+def read_document(path: Path, label: str) -> str:
+    if not path.is_file():
+        raise ListError("%s找不到：%s" % (label, path))
+    if path.suffix.lower() not in TEXT_SUFFIXES:
+        raise ListError("%s要是 .md 或 .txt（%s）；PDF、Word 先用 doc-to-md 轉成 Markdown" % (label, path.name))
+    try:
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise ListError("%s不是 UTF-8：%s" % (label, path))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="拿上一輪的勘誤清單對新版文件，逐條標：有改／沒改／改錯／找不到原文（沒給舊版時另有「判斷不了」）。",
+        epilog="清單格式見 references/proofread-rounds.md。結束代碼：0 跑完；1 加了 --strict 且有條目沒照改或沒比到；2 輸入有問題。")
+    parser.add_argument("errata", help="勘誤清單：Markdown 表格（要有「原文」「改法」兩欄）或 .json")
+    parser.add_argument("--new", required=True, help="對方交回的新版（.md 或 .txt）")
+    parser.add_argument("--old", help="出勘誤時看的那一版（.md 或 .txt）；有給才分得出「改錯」和「找不到原文」")
+    parser.add_argument("--out", help="把複查結果寫到這個檔（不能是任何一個輸入檔）；沒給就印在畫面上")
+    parser.add_argument("--json", action="store_true", help="輸出 JSON，不輸出 Markdown 表")
+    parser.add_argument("--strict", action="store_true",
+                        help="有沒改、改錯、找不到原文、判斷不了的條目，或有欄數對不上而沒比的列時以 1 結束")
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    errata, new_path = Path(args.errata), Path(args.new)
+    old_path = Path(args.old) if args.old else None
+    try:
+        if not errata.is_file():
+            raise ListError("勘誤清單找不到：%s" % errata)
+        items = load_items(errata)
+        new_raw = read_document(new_path, "新版")
+        old_raw = read_document(old_path, "舊版") if old_path else None
+        if args.out:
+            inputs = [p.resolve() for p in (errata, new_path, old_path) if p]
+            if Path(args.out).resolve() in inputs:
+                raise ListError("--out 不能和輸入檔同一個：%s" % args.out)
+    except ListError as error:
+        print("ERROR %s" % error, file=sys.stderr)
+        return 2
+    results = recheck(items, new_raw, old_raw)
+    sources = {"清單": errata.name, "舊版": old_path.name if old_path else "", "新版": new_path.name}
+    report = render_json(results, sources) if args.json else render_markdown(results, sources)
+    if args.out:
+        Path(args.out).write_text(report, encoding="utf-8")
+        print("已寫入 %s" % args.out)
+        print(summary_line(results))
+    else:
+        sys.stdout.write(report)
+    if not old_path:
+        print("NOTE 沒給 --old：分不出「改錯」和「找不到原文」，同一句出現多處時也只看整份；"
+              "改法太短或另有很像原文的地方時標「判斷不了」。"
+              "不到 %d 個字的改法一律判斷不了，所以沒給 --old 又加 --strict 時，清單裡只要有這種條目就以 1 結束。"
+              % SHORT_ORIGINAL, file=sys.stderr)
+    for r in results:
+        if r.get("malformed"):
+            print("WARN 編號 %s 沒比：%s" % (r["id"], r["malformed"]), file=sys.stderr)
+    open_items = [r for r in results if r["status"] in OPEN_STATUSES or r.get("malformed")]
+    return 1 if args.strict and open_items else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_PROOFREAD_RECHECK_PY_9F79E2E69F
+
 # doc-to-md/scripts/requirements-dnd.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements-dnd.txt")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements-dnd.txt" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_REQUIREMENTS_DND_TXT_2B14A4A45F'
@@ -10261,7 +11141,436 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_OCR_WORKFLOW_PY_29A37EBDD1
 
+# doc-to-md/scripts/tests/test_proofread_recheck.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_proofread_recheck.py")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_proofread_recheck.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_PROOFREAD_RECHECK_PY_5C1217A7B8'
+#!/usr/bin/env python3
+"""Tests for proofread_recheck.py: errata list against a returned version."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess  # the CLI contract (exit codes, files written) is checked as a separate process
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "proofread_recheck.py"
+SPEC = importlib.util.spec_from_file_location("proofread_recheck", SCRIPT)
+pr = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(pr)
+
+
+def item(original, suggestion, **extra):
+    base = {"id": "1", "where": "", "category": "", "kind": "", "reason": "",
+            "original": original, "suggestion": "" if suggestion is None else suggestion,
+            "delete": suggestion is None}
+    base.update(extra)
+    return base
+
+
+def status(original, suggestion, new, old=None):
+    return pr.recheck([item(original, suggestion)], new, old)[0]
+
+
+class WithOldVersion(unittest.TestCase):
+    OLD = "春天的花開得很早。今年雨水的的確偏少，農民很擔心收成。秋天再看。"
+
+    def test_fixed(self):
+        new = self.OLD.replace("的的確", "的確")
+        self.assertEqual(status("雨水的的確偏少", "雨水的確偏少", new, self.OLD)["status"], pr.FIXED)
+
+    def test_unchanged(self):
+        result = status("雨水的的確偏少", "雨水的確偏少", self.OLD, self.OLD)
+        self.assertEqual(result["status"], pr.UNCHANGED)
+        self.assertIn("的的確", result["now"])
+
+    def test_changed_to_something_else(self):
+        new = self.OLD.replace("的的確偏少", "真的不多")
+        result = status("雨水的的確偏少", "雨水的確偏少", new, self.OLD)
+        self.assertEqual(result["status"], pr.WRONG)
+        self.assertIn("雨水真的不多", result["note"])
+
+    def test_original_not_in_old(self):
+        result = status("雨水的地確偏少", "雨水的確偏少", self.OLD, self.OLD)
+        self.assertEqual(result["status"], pr.NOT_FOUND)
+
+    def test_original_not_in_old_but_suggestion_is(self):
+        old = self.OLD.replace("的的確", "的確")
+        result = status("雨水的的確偏少", "雨水的確偏少", old, old)
+        self.assertEqual(result["status"], pr.NOT_FOUND)
+        self.assertIn("已經有改法", result["note"])
+
+    def test_missing_character_where_original_is_inside_suggestion(self):
+        old = "研究顯，淺焙比較酸。"
+        self.assertEqual(status("研究顯", "研究顯示", "研究顯示，淺焙比較酸。", old)["status"], pr.FIXED)
+        self.assertEqual(status("研究顯", "研究顯示", old, old)["status"], pr.UNCHANGED)
+
+    def test_deletion(self):
+        old = "本店週三進貨，共進十二公斤。歡迎來店。"
+        self.assertEqual(status("共進十二公斤。", None, "本店週三進貨，歡迎來店。", old)["status"], pr.FIXED)
+        self.assertEqual(status("共進十二公斤。", None, old, old)["status"], pr.UNCHANGED)
+        self.assertEqual(status("共進十二公斤。", None, "本店週三進貨，約十公斤。歡迎來店。", old)["status"],
+                         pr.WRONG)
+
+    def test_surrounding_text_rewritten(self):
+        old = "甲乙丙丁戊己庚辛壬癸，這裡有個錯自，子丑寅卯辰巳午未申酉。"
+        new = "整段都重新寫過了，和原本完全不同。"
+        result = status("有個錯自", "有個錯字", new, old)
+        self.assertEqual(result["status"], pr.WRONG)
+        self.assertIn("人工看", result["note"])
+
+    def test_neighbouring_fix_does_not_hide_this_one(self):
+        old = "他門都說這個辦發很好用。"
+        new = "他們都說這個辦法很好用。"
+        self.assertEqual(status("他門", "他們", new, old)["status"], pr.FIXED)
+        self.assertEqual(status("辦發", "辦法", new, old)["status"], pr.FIXED)
+
+    def test_same_sentence_twice_all_fixed(self):
+        old = "冰滴咖啡要八小時。冰滴咖啡的粉水比是一比十。"
+        new = old.replace("冰滴", "冷萃")
+        result = status("冰滴咖啡", "冷萃咖啡", new, old)
+        self.assertEqual(result["status"], pr.FIXED)
+        self.assertIn("2 處", result["note"])
+
+    def test_same_sentence_twice_partly_fixed(self):
+        old = "冰滴咖啡要八小時。冰滴咖啡的粉水比是一比十。"
+        new = "冰滴咖啡要八小時。冷萃咖啡的粉水比是一比十。"
+        result = status("冰滴咖啡", "冷萃咖啡", new, old)
+        self.assertEqual(result["status"], pr.UNCHANGED)
+        self.assertIn("有改 1", result["note"])
+        self.assertIn("沒改 1", result["note"])
+
+    def test_same_sentence_twice_one_changed_differently(self):
+        old = "冰滴咖啡要八小時。冰滴咖啡的粉水比是一比十。"
+        new = "冷萃咖啡要八小時。冰釀咖啡的粉水比是一比十。"
+        self.assertEqual(status("冰滴咖啡", "冷萃咖啡", new, old)["status"], pr.WRONG)
+
+
+class Tolerance(unittest.TestCase):
+    def test_full_and_half_width_and_spaces(self):
+        old = "手沖時水溫建議 92 度，注水分三斷。"
+        new = "手沖時水溫建議９２度,注水\n分三段。"
+        self.assertEqual(status("注水分三斷", "注水分三段", new, old)["status"], pr.FIXED)
+        self.assertEqual(status("水溫建議92度，注水分三斷", "水溫建議92度，注水分三段", new, old)["status"],
+                         pr.FIXED)
+
+    def test_width_only_erratum_uses_strict_matching(self):
+        old = "水溫建議 92 度,注水分三段。"
+        fixed = status("92 度,", "92 度，", "水溫建議 92 度，注水分三段。", old)
+        self.assertEqual(fixed["status"], pr.FIXED)
+        self.assertIn("嚴格比對", fixed["note"])
+        self.assertEqual(status("92 度,", "92 度，", old, old)["status"], pr.UNCHANGED)
+
+    def test_across_page_marker(self):
+        old = ("磨豆機請每月清潔一次，\n<!-- doc-md-page: 3 -->\n## 來源第 3 頁\n\n"
+               "![來源第 3 頁](assets/p3.jpg)\n否則殘粉會讓風味變濁。")
+        new = old.replace("每月", "每週")
+        result = status("每月清潔一次，否則殘粉", "每週清潔一次，否則殘粉", new, old)
+        self.assertEqual(result["status"], pr.FIXED)
+        self.assertNotIn("來源第", result["now"])
+        self.assertEqual(status("每月清潔一次，否則殘粉", "每週清潔一次，否則殘粉", old, old)["status"],
+                         pr.UNCHANGED)
+
+    def test_page_number_reported(self):
+        old = "<!-- doc-md-page: 1 -->\n第一頁的內容很短。\n<!-- source-page: 2 -->\n第二頁有個錯自在這裡。"
+        result = status("有個錯自", "有個錯字", old, old)
+        self.assertEqual(result["page"], 2)
+
+    def test_identical_original_and_suggestion_is_skipped(self):
+        self.assertEqual(status("一樣的字", "一樣的字", "這裡有一樣的字。", "這裡有一樣的字。")["status"],
+                         pr.SKIPPED)
+
+    def test_empty_original_is_skipped(self):
+        self.assertEqual(status("", "圖二移到後面", "任何內容", "任何內容")["status"], pr.SKIPPED)
+
+    def test_short_original_warns(self):
+        result = status("在", "再", "我再說一次。", "我在說一次。")
+        self.assertEqual(result["status"], pr.FIXED)
+        self.assertIn("容易對到別處", result["note"])
+
+
+class WithoutOldVersion(unittest.TestCase):
+    def test_unchanged_when_original_still_there(self):
+        result = status("雨水的的確偏少", "雨水的確偏少", "今年雨水的的確偏少。")
+        self.assertEqual(result["status"], pr.UNCHANGED)
+
+    def test_fixed_when_only_suggestion_is_there(self):
+        result = status("雨水的的確偏少", "雨水的確偏少", "今年雨水的確偏少。")
+        self.assertEqual(result["status"], pr.FIXED)
+        self.assertIn("沒給舊版", result["note"])
+
+    def test_original_inside_suggestion_is_not_counted_as_left_over(self):
+        self.assertEqual(status("研究顯", "研究顯示", "研究顯示，淺焙比較酸。")["status"], pr.FIXED)
+        self.assertEqual(status("研究顯", "研究顯示", "研究顯，淺焙比較酸。研究顯示別的。")["status"],
+                         pr.UNCHANGED)
+
+    def test_neither_found(self):
+        result = status("雨水的的確偏少", "雨水的確偏少", "今年雨水真的不多。")
+        self.assertEqual(result["status"], pr.NOT_FOUND)
+        self.assertIn("--old", result["note"])
+
+    def test_deletion_without_old(self):
+        self.assertEqual(status("共進十二公斤。", None, "本店週三進貨，共進十二公斤。")["status"], pr.UNCHANGED)
+        gone = status("共進十二公斤。", None, "本店週三進貨。")
+        self.assertEqual(gone["status"], pr.FIXED)
+        self.assertIn("分不出", gone["note"])
+
+
+class ReviewFindings(unittest.TestCase):
+    """2026-12-30 獨立審查重現的誤判：每一條在修之前都會失敗。"""
+
+    def both(self, rows, new, old=None):
+        items = [item(o, s, id=str(n)) for n, (o, s) in enumerate(rows, 1)]
+        return [r["status"] for r in pr.recheck(items, new, old)]
+
+    def test_suggestion_is_tail_of_original_and_left_neighbour_was_fixed(self):
+        old = "今天天氣很好，他門在在公園裡散步，然後回家。"
+        new = old.replace("他門", "他們")
+        self.assertEqual(self.both([("他門", "他們"), ("在在", "在")], new, old), [pr.FIXED, pr.UNCHANGED])
+
+    def test_suggestion_is_head_of_original_and_right_neighbour_was_fixed(self):
+        old = "今天天氣很好，他們在美麗的的公圓裡散步，然後回家。"
+        new = old.replace("公圓", "公園")
+        self.assertEqual(self.both([("的的", "的"), ("公圓", "公園")], new, old), [pr.UNCHANGED, pr.FIXED])
+
+    def test_one_sided_still_reports_a_real_fix(self):
+        old = "今天天氣很好，他門在在公園裡散步，然後回家。"
+        new = "今天天氣很好，他們在公園裡散步，然後回家。"
+        self.assertEqual(self.both([("他門", "他們"), ("在在", "在")], new, old), [pr.FIXED, pr.FIXED])
+        old = "今天天氣很好，他們在美麗的的公圓裡散步，然後回家。"
+        new = "今天天氣很好，他們在美麗的公園裡散步，然後回家。"
+        self.assertEqual(self.both([("的的", "的"), ("公圓", "公園")], new, old), [pr.FIXED, pr.FIXED])
+
+    def test_doubled_character_fix_next_to_the_same_character_is_fixed(self):
+        """複驗 B-N3：改好之後前一個字剛好和改法相同，不能因此看成沒改。"""
+        old = "達到目的的的方法很多。"
+        self.assertEqual(self.both([("的的", "的")], "達到目的的方法很多。", old), [pr.FIXED])
+        self.assertEqual(self.both([("的的", "的")], old, old), [pr.UNCHANGED])
+        old = "他門現在在在家。"
+        self.assertEqual(self.both([("他門", "他們"), ("在在", "在")], "他們現在在家。", old), [pr.FIXED, pr.FIXED])
+        self.assertEqual(self.both([("他門", "他們"), ("在在", "在")], "他們現在在在家。", old), [pr.FIXED, pr.UNCHANGED])
+        self.assertEqual(self.both([("在在", "在")], "他門現在在家。", old), [pr.FIXED])
+        old = "他笑哈哈哈哈地走了。"
+        self.assertEqual(self.both([("哈哈哈哈", "哈哈")], "他笑哈哈地走了。", old), [pr.FIXED])
+        self.assertEqual(self.both([("哈哈哈哈", "哈哈")], old, old), [pr.UNCHANGED])
+        self.assertEqual(self.both([("研究顯", "研究顯示")], "研究顯示", "研究顯"), [pr.FIXED])
+        self.assertEqual(self.both([("研究顯示", "研究顯")], "研究顯示", "研究顯示"), [pr.UNCHANGED])
+
+    def test_without_old_original_turned_into_another_typo(self):
+        result = status("權力義務", "權利", "本約之權益義務如下。甲方的權利不得轉讓。")
+        self.assertEqual(result["status"], pr.UNSURE)
+        self.assertIn("權益義務", result["now"])
+
+    def test_without_old_short_suggestion_cannot_be_confirmed(self):
+        result = status("他門", "他們", "他悶去公園。後來他們回家。")
+        self.assertEqual(result["status"], pr.UNSURE)
+        self.assertIn("--old", result["note"])
+
+    def test_without_old_near_miss_blocks_a_long_suggestion_too(self):
+        result = status("權力義務關係", "權利義務關係", "本約之權益義務關係如下。另見權利義務關係一節。")
+        self.assertEqual(result["status"], pr.UNSURE)
+        self.assertEqual(status("權力義務關係", "權利義務關係", "本約之權利義務關係如下。")["status"], pr.FIXED)
+
+    def test_without_old_deletion_with_look_alike_left(self):
+        self.assertEqual(status("共進十二公斤。", None, "本店週三進貨，共進十三公斤。")["status"], pr.UNSURE)
+
+    def test_near_miss_ignores_the_fixed_spot_itself(self):
+        self.assertIsNone(pr.near_miss("今年雨水的確偏少。", "的的確", "的確"))
+        self.assertIsNone(pr.near_miss("權利義務", "權力義務", "權利義務"))
+        self.assertEqual(pr.near_miss("甲權益義務", "權力義務", "權利"), 1)
+        self.assertIsNone(pr.near_miss("他悶", "他門", "他們"))
+
+    def test_single_dash_divider_is_a_table(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "e.md"
+            path.write_text("| 原文 | 改法 |\n| - | :-: |\n| 關系 | 關係 |\n", encoding="utf-8")
+            self.assertEqual([i["original"] for i in pr.load_items(path)], ["關系"])
+
+    def test_unescaped_bar_row_is_not_compared_and_fails_strict(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "e.md").write_text("| 編號 | 原文 | 改法 |\n| --- | --- | --- |\n| 1 | a|b | a或b |\n"
+                                       "| 2 | 關系 | 關係 |\n", encoding="utf-8")
+            (root / "n.md").write_text("這裡寫 a|b 沒改，關係很好的朋友", encoding="utf-8")
+            (root / "o.md").write_text("這裡寫 a|b 沒改，關系很好的朋友", encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SCRIPT), "e.md", "--new", "n.md", "--old", "o.md",
+                                   "--strict"], cwd=folder, check=False, capture_output=True, encoding="utf-8")
+            self.assertEqual(done.returncode, 1, done.stdout)
+            self.assertIn("| 1 |  |  | 略過 |", done.stdout)
+            self.assertIn("有 4 欄", done.stderr)
+            self.assertIn("fixed=1", done.stdout)
+
+    def test_strict_fails_on_unsure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "e.md").write_text("| 原文 | 改法 |\n| --- | --- |\n| 權力義務 | 權利 |\n", encoding="utf-8")
+            (root / "n.md").write_text("本約之權益義務如下。甲方的權利不得轉讓。", encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SCRIPT), "e.md", "--new", "n.md", "--strict"],
+                                  cwd=folder, check=False, capture_output=True, encoding="utf-8")
+            self.assertEqual(done.returncode, 1)
+            self.assertIn("unsure=1", done.stdout)
+
+
+class ListParsing(unittest.TestCase):
+    TABLE = (
+        "# 勘誤清單\n\n## 一定要改\n\n"
+        "| 編號 | 位置 | 類型 | 原文 | 改法 | 原因 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n"
+        "| A1 | PDF 3／印 1 | 錯別字 | `關系` | 關係 | 用字 |\n"
+        "| A2 | 第二章 | 多字 | 甲\\|乙 | （刪除） | 直線要跳脫 |\n\n"
+        "說明文字，不是表格。\n\n## 建議改\n\n"
+        "| 原文 | 建議改法 | 為什麼 |\n| --- | --- | --- |\n"
+        "| 第一行<br>第二行 | 合成一行 | 斷行 |\n\n"
+        "| 無關的表 | 欄位 |\n| --- | --- |\n| x | y |\n"
+    )
+
+    def load(self, text, name="errata.md"):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / name
+            path.write_text(text, encoding="utf-8")
+            return pr.load_items(path)
+
+    def test_markdown_tables(self):
+        items = self.load(self.TABLE)
+        self.assertEqual([i["id"] for i in items], ["A1", "A2", "3"])
+        self.assertEqual(items[0]["original"], "關系")
+        self.assertEqual(items[0]["category"], "一定要改")
+        self.assertEqual(items[1]["original"], "甲|乙")
+        self.assertTrue(items[1]["delete"])
+        self.assertEqual(items[1]["suggestion"], "")
+        self.assertEqual(items[2]["original"], "第一行\n第二行")
+        self.assertEqual(items[2]["category"], "建議改")
+        self.assertEqual(items[2]["reason"], "斷行")
+
+    def test_category_column_wins_over_heading(self):
+        text = ("## 第一輪\n\n| 類別 | 原文 | 改法 |\n| --- | --- | --- |\n"
+                "| 作者自己決定 | 甲 | 乙 |\n")
+        self.assertEqual(self.load(text)[0]["category"], "作者自己決定")
+
+    def test_json_list(self):
+        data = [{"id": "J1", "where": "p.3", "original": "關系", "suggestion": "關係"},
+                {"原文": "多的一句。", "delete": True, "類別": "建議改"}]
+        items = self.load(json.dumps(data, ensure_ascii=False), "errata.json")
+        self.assertEqual(items[0]["id"], "J1")
+        self.assertEqual(items[1]["id"], "2")
+        self.assertTrue(items[1]["delete"])
+        self.assertEqual(items[1]["category"], "建議改")
+
+    def test_json_object_with_items(self):
+        items = self.load(json.dumps({"items": [{"original": "a", "suggestion": "b"}]}), "e.json")
+        self.assertEqual(len(items), 1)
+
+    def test_no_table_is_an_error(self):
+        with self.assertRaises(pr.ListError):
+            self.load("# 只有標題\n\n沒有表格。\n")
+
+    def test_bad_json_is_an_error(self):
+        with self.assertRaises(pr.ListError):
+            self.load("{不是 json", "errata.json")
+
+
+class CommandLine(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        (self.root / "old.md").write_text("今年雨水的的確偏少。歡迎指證。門市在三樓。", encoding="utf-8")
+        (self.root / "new.md").write_text("今年雨水的確偏少。歡迎指教。門市在三樓。", encoding="utf-8")
+        (self.root / "errata.md").write_text(
+            "| 編號 | 位置 | 原文 | 改法 | 原因 |\n| --- | --- | --- | --- | --- |\n"
+            "| 1 | p.1 | 雨水的的確偏少 | 雨水的確偏少 | 多字 |\n"
+            "| 2 | p.1 | 歡迎指證 | 歡迎指正 | 錯字 |\n"
+            "| 3 | p.1 | 門市在三樓 | 門市在二樓 | 事實 |\n"
+            "| 4 | p.1 | 沒有這句話 | 也沒有 | 測試 |\n", encoding="utf-8")
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=str(self.root), check=False,
+                              capture_output=True, encoding="utf-8")
+
+    def test_report_and_exit_codes(self):
+        done = self.run_cli("errata.md", "--old", "old.md", "--new", "new.md")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("RESULT fixed=1 unchanged=1 wrong=1 not_found=1 unsure=0 skipped=0 total=4", done.stdout)
+        self.assertIn("| 2 | p.1 |  | 改錯 |", done.stdout)
+        strict = self.run_cli("errata.md", "--old", "old.md", "--new", "new.md", "--strict")
+        self.assertEqual(strict.returncode, 1)
+
+    def test_strict_passes_when_everything_fixed(self):
+        (self.root / "new.md").write_text("今年雨水的確偏少。歡迎指正。門市在二樓。", encoding="utf-8")
+        (self.root / "errata.md").write_text(
+            "\n".join((self.root / "errata.md").read_text(encoding="utf-8").splitlines()[:5]) + "\n",
+            encoding="utf-8")
+        done = self.run_cli("errata.md", "--old", "old.md", "--new", "new.md", "--strict")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("fixed=3", done.stdout)
+
+    def test_out_file_and_inputs_untouched(self):
+        before = {n: (self.root / n).read_bytes() for n in ("old.md", "new.md", "errata.md")}
+        done = self.run_cli("errata.md", "--old", "old.md", "--new", "new.md", "--out", "recheck.md")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("RESULT", (self.root / "recheck.md").read_text(encoding="utf-8"))
+        for name, content in before.items():
+            self.assertEqual((self.root / name).read_bytes(), content)
+
+    def test_out_must_not_be_an_input(self):
+        done = self.run_cli("errata.md", "--old", "old.md", "--new", "new.md", "--out", "new.md")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("今年雨水的確偏少", (self.root / "new.md").read_text(encoding="utf-8"))
+
+    def test_json_output(self):
+        done = self.run_cli("errata.md", "--old", "old.md", "--new", "new.md", "--json")
+        payload = json.loads(done.stdout)
+        self.assertEqual(payload["counts"], {"fixed": 1, "unchanged": 1, "wrong": 1, "not_found": 1,
+                                             "unsure": 0, "skipped": 0})
+        self.assertEqual(payload["items"][1]["status"], pr.WRONG)
+
+    def test_without_old_prints_a_note(self):
+        done = self.run_cli("errata.md", "--new", "new.md")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("沒給 --old", done.stderr)
+        self.assertIn("--strict", done.stderr)
+
+    def test_input_errors_exit_2(self):
+        self.assertEqual(self.run_cli("missing.md", "--new", "new.md").returncode, 2)
+        self.assertEqual(self.run_cli("errata.md", "--new", "missing.md").returncode, 2)
+        (self.root / "book.pdf").write_bytes(b"%PDF-1.4")
+        wrong_type = self.run_cli("errata.md", "--new", "book.pdf")
+        self.assertEqual(wrong_type.returncode, 2)
+        self.assertIn("doc-to-md", wrong_type.stderr)
+        (self.root / "empty.md").write_text("沒有表格\n", encoding="utf-8")
+        self.assertEqual(self.run_cli("empty.md", "--new", "new.md").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_PROOFREAD_RECHECK_PY_5C1217A7B8
+
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "doc-to-md：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "doc-to-md：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "doc-to-md：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "doc-to-md：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" && echo "doc-to-md installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

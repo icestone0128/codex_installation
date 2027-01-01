@@ -101,10 +101,141 @@ python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.p
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- ai-level-check ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "ai-level-check：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "ai-level-check：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/ai-level-check"
+lazypack_backup=""
+lazypack_shipped='LICENSE
+SKILL.md
+agents/openai.yaml
+assets/personas/ac-adopt-chat.png
+assets/personas/ae-adopt-execute.png
+assets/personas/four-axes.png
+assets/personas/vc-verify-chat.png
+assets/personas/ve-verify-execute.png
+evals/report-checklist.md
+evals/test_collect_2026_12_formats.py
+evals/test_collect_injected_user_turns.py
+evals/test_collect_monitor_noise.py
+evals/test_collect_utf8.py
+evals/test_local_changes.py
+prompts/chat-paste.md
+references/agent-adapters.md
+references/automation-gears.md
+references/evidence-rules.md
+references/levels.md
+references/log-sources.md
+references/personas.md
+references/privacy.md
+references/report-design.md
+scripts/check_report.py
+scripts/collect.py
+templates/report-skeleton.html'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "ai-level-check：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/ai-level-check.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "ai-level-check：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/ai-level-check.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "ai-level-check：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "ai-level-check：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "ai-level-check：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/ai-level-check"
 # ai-level-check/LICENSE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/LICENSE")"
@@ -140,10 +271,10 @@ name: ai-level-check
 description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
-  version: "0.4.6+arry.6"
+  version: "0.4.6+arry.7"
   upstream: "https://github.com/Raymondhou0917/ai-level-check"
   author: "Raymond Hou"
-  last-updated: "2026-12-26"
+  last-updated: "2026-12-30"
   tags: [assessment, ai-level, evidence-based, zh-tw, report]
   user-invocable: true
 ---
@@ -21027,6 +21158,8 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/agent-adapters.md" <<'AGEN
 | `evals/test_collect_2026_12_formats.py` | 上游 `002f7bb` 新增的測試，原樣收進來（本機版 `collect.py` 要能通過） | 2026-12-13 |
 | `references/log-sources.md`、`privacy.md` | 加〈本機實測補充〉；證據包存放位置改寫；2026-12-13 加 Claude 子代理擺法與 Antigravity〈2026-12 本機實測〉；同日把沿用上游的段落全部用自己的話重寫（對上游全 repo 比對，40 字以上相同 0 段） | 2026-12-06、2026-12-13 |
 | `references/automation-gears.md` | 時間排程的工具訊號加 Antigravity 的 `schedule` | 2026-12-13 |
+| `references/automation-gears.md` | 第 ④ 類的示意圖改成不綁平台的說法；判準表下加一段：表內一個部署平台已宣布 2026-12-31 停止服務，偵測樣式留著認舊紀錄、不當現行建議（`scripts/collect.py` 沒有動）。上游之後若自己改了這兩處，以上游的新平台名稱為準、保留這段說明 | 2026-12-30 |
+| `references/log-sources.md` | 〈本機沒有紀錄可讀時〉的匯出檔做法加兩個提醒：下載連結有期限、匯出檔不要當成含記憶（依兩家官方說明） | 2026-12-30 |
 | `references/levels.md`、`automation-gears.md`、`report-design.md`、`templates/report-skeleton.html`、`prompts/chat-paste.md`、`evals/report-checklist.md` | 課程、品牌連結改中性描述或拿掉；誤判回報連結改指上游 issue 範本 | 2026-10-10 |
 
 ### 更新上游版本的做法
@@ -21113,7 +21246,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/automation-gears.md" <<'AG
 │     └── ③ 生命週期鉤子　SessionStart / pre-commit / pre-push
 │
 ├─►「推上 GitHub 之後，雲端自動測試、打包、更新正式站」
-│     └── ④ 持續整合部署　GitHub Actions / Zeabur / Vercel
+│     └── ④ 持續整合部署　GitHub Actions／雲端部署平台
 │
 └─►「常駐的機器人當掉要自動拉起來，死了要通知我」
       └── ⑤ 守護與心跳　pm2 / KeepAlive / healthcheck
@@ -21212,6 +21345,8 @@ LV5       齒輪仍在這一級，但還要看分工、例外、維護、回寫
 | ③ 生命週期鉤子 | `.claude/settings*.json`、`.git/hooks/`、`/hooks/*.sh`、`pre-commit` | `git config core.hooksPath`、`pre-commit install`、`husky install` | — |
 | ④ 持續整合部署 | `.github/workflows/*.yml`、`Dockerfile`、`zeabur.json` | `gh workflow run`、`vercel --prod`、`docker build/push` | `mcp__zeabur__deploy*`、`create-service` |
 | ⑤ 守護與心跳 | 路徑含 `watchdog`、`heartbeat`、`healthcheck`、`keepalive` | `pm2 start/restart`、`supervisorctl start`、`systemctl restart` | `Monitor`、`firecrawl_monitor_create` |
+
+第 ④ 列的 `zeabur.json`、`mcp__zeabur__deploy*` 屬於一個已宣布 2026-12-31 停止服務的部署平台（官方公告，2026-12-30 讀）。偵測樣式留著，是為了認得停運前的舊紀錄；它不是現行的部署建議，報告裡舉例或建議下一步時不要點名它，改寫「推上去之後由雲端自動測試與部署」這種不綁平台的說法。之後換了別的部署平台，照同一列的格式補它的設定檔名與指令。
 
 **刻意不收的訊號**：`grep`／`rg`／`cat`／`find` 這類查詢指令、
 heredoc 內文、只是路過提到關鍵字的檔名。寧可漏報，不要誤報。
@@ -21946,7 +22081,15 @@ parent_references 有列                                        → subagent
 有兩個做法：
 
 1. **讀匯出檔**：Claude 網頁版與 ChatGPT 都能把對話匯出。
-   請使用者匯出後告訴你檔案在哪，就讀那一份 JSON。
+   請使用者匯出後告訴你檔案在哪，就讀那一份 JSON。申請匯出由使用者自己做，先提醒兩件事
+   （依兩家官方說明，2026-12-30 讀；介面與期限會改，以當下的官方說明為準）：
+   - **下載連結有期限**：兩家都寫連結在 24 小時後失效（Claude 的說明另寫連結可能只能用一次；
+     ChatGPT 的說明寫匯出檔最久可能要等幾天才寄到）。收到信就先下載，過期只能重新申請。
+     Claude 的匯出要從網頁版或桌面版的設定開始，手機 App 不能申請。
+   - **匯出檔是對話紀錄，不要當成它也帶著那個服務「記住的事」**：兩家的說明都只列對話與帳號資料，
+     沒有寫記憶在不在裡面。要用到它記住的偏好時，請使用者另外到該服務的記憶設定裡複製，
+     或請它自己逐條列出來；怎麼把那份清單用在助手設定，見 `arry-assistant/references/first-run-interview.md`
+     〈使用者帶來別家 AI 的偏好或記憶清單〉。Claude 的匯出也不含當初上傳的原始檔。
 2. **用貼上的內容**：請使用者貼上近期的對話，
    或者就分析眼前這個平台看得到的歷史。
 
@@ -25256,7 +25399,30 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/templates/report-skeleton.html" <<'AG
 </html>
 AGENT_LAZYPACK_AI_LEVEL_CHECK_TEMPLATES_REPORT_SKELETON_HTML_40921E7756
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "ai-level-check：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "ai-level-check：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "ai-level-check：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "ai-level-check：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/ai-level-check/SKILL.md" && echo "ai-level-check installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

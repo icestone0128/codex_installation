@@ -172,10 +172,120 @@ test -d "{{SYNC_ROOT}}/skills/video-processing-automation/scripts" && echo "scri
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- video-tool-evaluation ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "video-tool-evaluation：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "video-tool-evaluation：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-tool-evaluation"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/example-processing-evaluation.md
+references/tool-catalog.md
+scripts/validate_tool_evaluation.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "video-tool-evaluation：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/video-tool-evaluation.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "video-tool-evaluation：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/video-tool-evaluation"
 # video-tool-evaluation/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md")"
@@ -1124,9 +1234,214 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "video-tool-evaluation：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-tool-evaluation installed for Codex, Claude, and AntiGravity"
 
 # ---- video-processing-automation ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "video-processing-automation：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "video-processing-automation：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-processing-automation"
+lazypack_backup=""
+lazypack_shipped='LICENSE
+NOTICE.md
+SKILL.md
+references/audio-subtitle.md
+references/common-commands.md
+references/cover-style.md
+references/edit-plan.md
+references/metadata-template.md
+references/optional-tools.md
+references/setup.md
+references/short-video.md
+references/smart-cut.md
+references/source-adaptation.md
+references/stt-route-guide.md
+references/vocabulary.example.md
+scripts/apply_vocab.py
+scripts/burn_subtitles.py
+scripts/burn_subtitles_ffmpeg.py
+scripts/clip_cut.py
+scripts/convert_json_traditional.py
+scripts/convert_srt_traditional.py
+scripts/edit_plan.py
+scripts/font_check.py
+scripts/font_widths.py
+scripts/install_optional_video_tools.sh
+scripts/install_whisperx.sh
+scripts/keep_edits.py
+scripts/make_vertical.py
+scripts/mix_audio.py
+scripts/outputs.py
+scripts/plan_review.py
+scripts/probe_media.py
+scripts/resegment.py
+scripts/review_subtitle_terms.py
+scripts/semantic_subtitles.py
+scripts/shift_srt.py
+scripts/smart_cut.py
+scripts/srt_to_txt.py
+scripts/subtitle_gate.py
+scripts/subtitle_layout.py
+scripts/subtitle_lint.py
+scripts/subtitle_spot.py
+scripts/transcribe_groq.py
+scripts/transcribe_local.py
+scripts/transcribe_macwhisper.py
+scripts/transcribe_preferred.py
+scripts/transcribe_sensevoice.py
+scripts/transcribe_whisper_cli.py
+scripts/transcribe_whisperx.py
+scripts/validate_srt.py
+scripts/whisperx_client.py
+scripts/whisperx_worker.py
+tests/test_acceptance_1223.py
+tests/test_clip_frames.py
+tests/test_delivery_gates.py
+tests/test_edge_gates.py
+tests/test_edit_plan_review.py
+tests/test_font_widths.py
+tests/test_gate_review4.py
+tests/test_gate_review_1230.py
+tests/test_layout_probe.py
+tests/test_macwhisper_speakers.py
+tests/test_media_regressions.py
+tests/test_mix_audio.py
+tests/test_outputs.py
+tests/test_prior_terms.py
+tests/test_processing_gates.py
+tests/test_resegment_no_speech.py
+tests/test_review2_fixes.py
+tests/test_review3_fixes.py
+tests/test_review_fixes.py
+tests/test_review_page_browser.py
+tests/test_review_round3.py
+tests/test_review_round4.py
+tests/test_review_round5.py
+tests/test_review_round6.py
+tests/test_sentence_ends.py
+tests/test_soft_join.py
+tests/test_subtitle_checks.py
+tests/test_subtitle_spot.py
+tests/test_subtitle_text.py
+tests/test_time_inputs.py
+tests/test_write_sites.py
+tests/write_sites.json
+tests/write_sites.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "video-processing-automation：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/video-processing-automation.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "video-processing-automation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/video-processing-automation.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "video-processing-automation：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "video-processing-automation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "video-processing-automation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/video-processing-automation"
 # video-processing-automation/LICENSE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/LICENSE")"
@@ -1197,8 +1512,8 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.4.0"
-  last-updated: "2026-12-29"
+  version: "1.9.4"
+  last-updated: "2026-12-30"
 ---
 
 # Video Processing Automation
@@ -1340,6 +1655,12 @@ draft and final folders and document the route before writing files.
    - **先看過素材再提問**：用 `code-animation-video/scripts/sheet.py --video "<input>" --from 0
      --to <片長> --every <片長÷12> --out "100_Todo/drafts/<video-id>/sheets"` 抽總覽圖打開看，第一則訊息用一兩句寫具體看到什麼
      （幾個人、在哪裡、直橫、有沒有燒過字幕），看得出來的就不問；
+   - 提問的規矩（說過的不再問、每題都能交給 Agent 決定、缺的合成一則訊息）與要發在哪、主要為了什麼、會不會商用這幾題，照
+     `video-creation-automation/references/quick-intake.md`；本技能自己的題目是下面這幾條；
+   - 第一輪提問加一題：片裡會講到哪些人名、品牌、產品與專有名詞，各怎麼寫（聽寫最常錯在這裡；同一題在 `video-creation-automation/references/type-defaults.md`〈Type 04〉的第一輪提問）。答案存成
+     `100_Todo/drafts/<video-id>/terms.txt`，第 4 步給 `--prompt-file`，第 5 步的確認表也拿它對；使用者說沒有或交給 Agent 就不建這個檔；
+   - 第一輪提問加一題：成片之後要不要自己在剪輯軟體再修。要的話先交 10–15 秒試接，做法與交得出的東西照
+     `video-creation-automation/references/gotchas.md`〈成片後要自己在剪輯軟體接手〉；
    - 沒有音軌（「音軌：沒有」）就不進第 3 步：去靜音靠聲音判斷，
      `smart_cut.py` 也會以結束代碼 4 停下。說明原因，問使用者要改手動剪接，
      還是換一支有聲音的檔；
@@ -1357,7 +1678,7 @@ draft and final folders and document the route before writing files.
      `--force-cfr` 一律先轉）;
    - default threshold is `0.04`; raise toward `0.06` for noisy footage；頭尾要另外留白時加
      `--head-pad`／`--tail-pad`；
-   - 先加 `--trial` 剪一段 45 秒樣本（預設取全片約三分之一處），請使用者試聽
+   - 先加 `--trial` 剪一段 45 秒樣本（預設取全片約三分之一處；停頓最碎或雜音最多的地方不在那裡時用 `--trial-start` 指過去：樣本挑最沒把握的一段，`video-creation-automation/references/type-defaults.md`〈樣片挑哪一段〉），請使用者試聽
      確認 `--threshold`／`--margin` 後才剪全片；使用者明說「直接跑完」才略過；
    - 剪完有黑畫面會拒絕交付（結束代碼 3）：先加 `--force-cfr` 重跑，仍有黑段再查原片，確認原片
      本來就有黑畫面時才加 `--allow-black`；
@@ -1394,7 +1715,11 @@ draft and final folders and document the route before writing files.
      own order; whisper.cpp is only the fast preview above, not a step in it);
    - do not download a local model without confirming the roughly 1.5 GB first
      download (WhisperX also fetches a 1.2 GB Chinese alignment model once);
-   - 有較多人名、產品名時，把名詞清單寫成短文字檔，給路由器
+   - 同一個頻道或同一個專案做過前一版時，轉錄前先撈前一版定稿字幕與專案詞彙表裡的人名與專有名詞當名詞清單
+     （`references/audio-subtitle.md`〈專有名詞確認〉第 0 步）；
+   - **有講稿**（使用者照稿念、手上有稿）：講稿當清字時的對照，名詞照稿上的寫法；整支都照稿念、要的是「稿上每一行各在第幾秒」時不靠聽寫斷句，
+     改用 `code-animation-video/scripts/lyrics_timeline.py`（講稿對時間；用法在該技能的 `references/music-video-mode.md`，本技能只引用、不改它）；
+   - 有較多人名、產品名時，把名詞清單（第 2 步的 `terms.txt`）給路由器
      `--prompt-file`；長檔案壓縮後仍超過 Groq 上限會改走本機 WhisperX
      （再不行 faster-whisper）；
    - report the actual engine used and every fallback reason（`fallback=` 那幾行照抄；
@@ -1440,6 +1765,8 @@ draft and final folders and document the route before writing files.
      接續前跑 `review_subtitle_terms.py --check term-review.md`：`no_changes` 用 `outputs.py copy` 把
      `cleaned.srt` 放成 `clean.srt`；`has_changes` 照填的列用 `apply_vocab.py --replace` 產生 `clean.srt`；
      其他結果以代碼 3 結束，停下來問。非互動執行時看到勾了就直接繼續；
+   - 確認表加 `--from-srt <前一版定稿字幕>` 列出前一版的專名與這支片寫法不同的段落；拿不準是不是真的有講的句子列給使用者，
+     不自己刪也不自己留；使用者確認過的寫法寫回專案詞彙表。三件事的做法都在 `references/audio-subtitle.md`〈專有名詞確認〉；
    - when the narration was voiced by TTS with pronunciation swaps (recorded in
      `{{SYNC_ROOT}}/knowledge/讀音換字表.md`), fix the transcript as `voice-reply`
      〈Misread Words〉 step 5 says;
@@ -1448,12 +1775,19 @@ draft and final folders and document the route before writing files.
    - validate with `scripts/validate_srt.py`：基準是 vocab 那份，比對要交付的 clean 那份，
      `--video` 給剪好的成片。它也逐段比對文字，整串錯位或大量改寫會擋下；仍要抽查畫面對字幕；
    - 排版檢查 `scripts/subtitle_lint.py <clean.srt> --vocab <詞彙表>` 要回 0（指名的風格不放標點
-     或一段一行時加 `--punct none`、`--single-line`），WARN 逐條看過；
+     或一段一行時加 `--punct none`、`--single-line`；要燒進 9:16 的字幕固定加 `--single-line`），WARN 逐條看過；
+   - **字幕關卡（必過）**：上面三件事（確認表、驗證、排版）最後用 `scripts/subtitle_gate.py <clean.srt> --raw <vocab.srt> --video <成片> --vocab <詞彙表>`
+     一次跑完，結束碼 0 才會在字幕旁留通過紀錄；燒字幕與放進交付資料夾的腳本都認這份紀錄，沒有就停（結束代碼 6／3）。
+     字幕之後每改一次字都要重跑。舊專案第一次會被擋，照它印的那一行補跑。帶了 `--raw` 才算比對過原稿（交付要這一層）；
+     不帶只查結構，可以燒、不能直接交付。帶原稿沒過時修字幕，不可以改成不帶原稿重跑（會被拒絕，細則見〈Common Commands〉）；
+   - **抽點對聲音（交付前固定做）**：關卡過了之後跑 `scripts/subtitle_spot.py <clean.srt> --video <成片>`：平均抽至少 5 段字幕（含頭尾），
+     截出那幾秒的聲音和字幕排成對照表，逐點聽過再 `--confirm "<結果>"` 記下來。只提醒不擋；沒做時關卡與交付腳本會各印一行。
+     做法與怎麼判讀見 `references/audio-subtitle.md` 第 6 步最後一段；
    - 使用者要英文字幕才做：照 `references/audio-subtitle.md`〈英文字幕（選用）〉；
    - convert clean SRT to TXT with `scripts/srt_to_txt.py`（印 `[CHECK]` 段落過長時回去補標點）.
 6. Title selection:
    - generate 10 long-form title candidates in Traditional Chinese unless the
-     user requests another language;
+     user requests another language（每個候選標出角度，三種角度都要有，見 `references/metadata-template.md`〈Title Candidates〉）;
    - write them to `100_Todo/drafts/<video-id>/titles.md` when `100_Todo/`
      exists;
    - stop and ask the user to pick one（非互動執行時寫完檔就停，說明要在
@@ -1467,27 +1801,33 @@ draft and final folders and document the route before writing files.
      之後要出片的步驟都從 `leveled.mp4` 開始：封裝、混配樂（第 11 步）、燒字幕、切精華短片
      （第 12 步；從沒配樂的這支切，配樂才不會在接點斷掉）。配樂和燒字幕都要時先混配樂，
      再拿 `mixed.mp4` 燒字幕。`cut.mp4` 只留給轉錄與對字幕；
-   - put the finished video (`mixed.mp4` when BGM was mixed in, otherwise
-     `leveled.mp4`), clean SRT, and TXT into `100_Todo/projects/<video-id>/`
-     when `100_Todo/` exists, with `outputs.py copy … --book <草稿資料夾>`（指令見〈Common Commands〉：交付資料夾裡
-     使用者改過的會留著，紀錄檔不進交付資料夾）. 有燒字幕時成品就是燒錄指令的輸出，已經在那裡，不再複製影片，
-     否則會用沒字幕的檔蓋掉它。
+   - **先量、過了才放**：成片（有配樂是 `mixed.mp4`，否則 `leveled.mp4`；有燒字幕就是燒好的那支，燒錄的 `--out` 先寫在草稿資料夾）
+     留在草稿資料夾跑第 8 步的成片量測，結束碼 0 之後才用 `outputs.py copy … --book <草稿資料夾>` 把影片、clean SRT、TXT 放進
+     `100_Todo/projects/<video-id>/`（指令見〈Common Commands〉：交付資料夾裡使用者改過的會留著，紀錄檔不進交付資料夾）。
+     `outputs.py` 放影片前會問 `check_render.py --status`、放字幕前會看字幕關卡的紀錄，沒過就不放（結束代碼 3）；量完又改過的檔要重量。
+     影片改了副檔名照樣算影片；`--no-gate` 燒出來的片、放寬過期望的量測都不放。確定要放行才加 `--allow-unchecked "<理由>"`
+     （要寫得出原因的句子），理由會留在交付資料夾的「未過關卡放行紀錄.md」，回報也要寫。既有專案已經在交付資料夾裡的檔不受影響。
+     全部放完跑 `outputs.py audit <交付資料夾> --book <草稿資料夾>`，結束碼 0 才算交付：不是經過 `outputs.py` 進來的影片或字幕會被列出來；
 8. 交付自檢（逐項實際確認，不憑印象打勾；有一項不過就照實回報，不說「做完了」）：
-   影片、SRT、TXT 進交付資料夾後先勾長片清單第 2 到 5 項；封面與 metadata（第 9、10
+   成片量測過了、影片、SRT、TXT 進交付資料夾後先勾長片清單第 2 到 5 項；封面與 metadata（第 9、10
    步）做完再勾其餘項目與 metadata 清單；做了精華短片（第 12 步）就再跑短片清單。
    全部勾完才回報交付，回報時附上實際量到的數字。
-   回報時給成片（有做精華短片就連短片）的完整絕對路徑，並替使用者打開它（各系統的寫法見
+   回報時給成片（有做精華短片就連短片）與字幕檔、文字稿的完整絕對路徑，並替使用者打開成片（各系統的寫法見
    `video-creation-automation/references/type-defaults.md`〈Type 04〉〈每一版交片時〉）；非互動執行、沒有桌面或指令失敗時只給路徑並說明沒有打開。
    回報也要寫一句：Agent 沒有聽過成片，請使用者聽開頭、結尾與每個接點。
-   成片量測（長片、短片都要，指令見〈Common Commands〉）：`code-animation-video/scripts/check_render.py
-   <成片> --source <剪好未燒字幕的檔> --loudness`，直式版再加 `--portrait`；結束碼 0 才交，WARN 逐條寫理由。
+   交片後使用者要改：照 `video-creation-automation/references/gotchas.md`〈修改回合〉，新版逐句對帳（改了什麼、在第幾秒，沒改的寫原因），
+   每交一版在 `100_Todo/drafts/<video-id>/REVISIONS.md` 加一列；使用者說好的做法（字幕斷句、封面、配樂大小聲）照同一節「做得好的做法要記下來」寫成判斷句，記在 `REVISIONS.md` 後面的「確認過的做法」，同系列的下一支先讀；只換配樂或只去頭去尾時照同一節「只重做改到的地方」，不整支重做。
+   成片量測（長片、短片都要，放進交付資料夾之前對草稿資料夾裡的那支量；指令見〈Common Commands〉）：`code-animation-video/scripts/check_render.py
+   <成片> --source <剪好未燒字幕的檔> --loudness --expect-duration <應有的秒數> --duration-fail`（長度差超過 0.5 秒就不過），直式版再加 `--portrait`；照清單剪的片再帶接點
+   `--transitions "$(edit_plan.py cuts <清單> --video <剪之前的檔> --result <成片>)"`，接點前後才會被抽格與量到。結束碼 0 才交，WARN 逐條寫理由。
+   **每支片各用一個 `--out-dir`**（長片 `render-check/`、直式版 `render-check-vertical/`、短片 `short-tmp/render-check/`）：量進同一個資料夾時，每支片另有自己的一份報告 `render_check.<成片檔名>.json`，兩支都還交得出去，但抽格圖、總覽圖與波形圖只剩後量的那一支，先量的就沒有圖可以看了。
    響度偏離只算 WARN，所以另外看它印的 `lufs=`：不在 −15～−13 就先調響度（第 7 或第 11 步）再量一次。
    - 長片（`100_Todo/projects/<video-id>/`）：
      - [ ] 影片、SRT、TXT、`cover.png`（或 `cover-prompt.md`）、`metadata.md` 都在，每個都打開過；
      - [ ] 影片、SRT、TXT 的主檔名就是使用者選的標題（已照第 7 步換掉不能用的字元）；
      - [ ] 用 ffprobe 量的影片時長和最後一次剪接回報的長度一致；
-     - [ ] 成片量測結束碼 0、`lufs` 在 −15～−13，它產生的 `contact_sheet.jpg` 打開看過；
-     - [ ] 交付的 SRT 就是最後一次 `validate_srt.py --video <成片>` 通過的那份 `clean.srt`，`term-review.md` 已經由使用者確認（填了修正或勾了全部無誤）；
+     - [ ] 成片量測結束碼 0、`lufs` 在 −15～−13，它產生的 `contact_sheet.jpg` 打開看過；交付資料夾裡沒有「未過關卡放行紀錄.md」，有的話每一行都在回報裡說明；`outputs.py audit` 結束碼 0；
+     - [ ] 交付的 SRT 就是最後一次 `subtitle_gate.py`（含 `validate_srt.py --video <成片>`）通過的那份 `clean.srt`，`term-review.md` 已經由使用者確認（填了修正或勾了全部無誤）；`subtitle_spot.py --status <那份 SRT>` 回 0（抽至少 5 點對過聲音），沒做就在回報寫明；
      - [ ] 封面實際打開看過：寬高量過、字逐字校過；有人物時和基準照一致，沒有照片就寫明是虛構人物；
      - [ ] 資料夾裡只剩定稿的 `cover.png`，沒有落選或暫存圖；
      - [ ] 回報寫了實際轉錄引擎，以及 Groq 改走本機時的原因。
@@ -1495,7 +1835,7 @@ draft and final folders and document the route before writing files.
      - [ ] 短片、SRT、TXT、封面（或封面提示）、`metadata.md` 都在，每個都打開過；
      - [ ] 總長不超過 120 秒（以 60 秒為目標），開場鉤子在 5 秒內講完；
      - [ ] 每個切點都落在字幕段落邊界，第二段之後的開頭沒有上一句的殘字；
-     - [ ] 成片量測結束碼 0、`lufs` 在 −15～−13，它產生的 `contact_sheet.jpg` 打開看過；
+     - [ ] 成片量測結束碼 0（帶了 `edit_plan.py cuts` 算出的接點與總長）、`lufs` 在 −15～−13，它產生的 `contact_sheet.jpg` 打開看過；
      - [ ] 有做 9:16 版就抽一張有字幕的畫面看過：1080×1920、畫面沒被裁、字幕沒有方框字、
            模糊背景裡沒有放大的字幕殘影，燒字幕前 `subtitle_layout.py vertical-check` 通過
            （字幕在平台安全區內）；
@@ -1515,6 +1855,7 @@ draft and final folders and document the route before writing files.
      provide a strong `cover-prompt.md`.
 10. Metadata:
    - read `references/metadata-template.md`;
+   - 直播或長片不重剪、只要可剪的時間點加說明與貼文草稿時，照同檔〈只要再製包〉：只做轉錄、候選與 metadata，標「草稿」後停下等批准；
    - create YouTube description, chapters, social posts, SEO keywords, copyable
      tag field, and upload checklist.
 11. Optional enhancement:
@@ -1525,15 +1866,28 @@ draft and final folders and document the route before writing files.
      subtitle route; keep the OpenCV/Pillow burner as a fallback. 字型經
      fontconfig 依名稱找，燒完打開 `<srt 主檔名>.burn-check.png` 檢查有沒有方框字；
      有缺字就改交外掛 SRT（ffmpeg 缺字時仍回傳成功，不能只看結束代碼）；
+   - 兩支燒錄腳本燒之前先看字幕關卡的通過紀錄，也先確認每一段都讀得懂：沒有紀錄、字幕過關後又改過、有讀不懂的段，都以結束代碼 6 停下；
+     一段都讀不懂的字幕一律不燒。只想看燒出來的樣子才加 `--no-gate`（輸出的片會被標成略過關卡，並記在輸出旁的「未過關卡放行紀錄.md」），那一支不交付，`outputs.py` 也會擋；
+     標記跟著內容走：寫在成片量測紀錄、片子自己的 `comment` 標籤（`gate-skipped gate=subtitle …`）兩處，這支片複製、改名、`-c copy` 重新封裝、`-c:v copy` 調響度、用 ffmpeg 重編之後再量，都還是 `FLAGGED`。
+     字幕過關後正式燒的片會寫 `gate-passed gate=subtitle srt=<字幕雜湊>`：先燒過預覽、字幕沒改又正式燒成另一個檔名時（兩支影像相同），量測靠它加上片附近那份字幕的通過紀錄認出正式的那一支，不會被預覽的標記拖成 `FLAGGED`；所以成片與字幕留在同一個草稿資料夾裡量。
+     **擋不住的（已知限制）**：重編影像又清掉標籤（`-map_metadata -1`、剪輯軟體、平台轉檔）、接在片頭後面、剪過、字幕片不是 ffmpeg 的第一個輸入（`-i logo.png -i 字幕片.mp4` 疊圖、`-i 旁白.wav -i 字幕片.mp4` 換聲音：標籤跟第一個輸入走）、量測前就搬到別的資料夾樹；所以 `--no-gate` 的片不拿去接片頭、調響度當成品，字幕過關後從沒燒字幕的那支重燒；
    - 兩支燒錄腳本燒之前會檢查字幕有沒有超出畫面，有就以結束代碼 5 停下並列出
      段號：先在那幾段的文字中間換行或拆短再燒，不加 `--allow-overflow` 硬燒。換字型時 `subtitle_layout.py`
      要給同一個 `--font-name`（見 `references/audio-subtitle.md`〈Subtitle Burning〉）；
    - prepare local title cards, gender-gated narration through `voice-reply`,
-     or Pexels stock media when requested;
+     or Pexels stock media when requested；加進來的字卡與圖卡照 `video-creation-automation/references/type-defaults.md`〈靜音看得懂〉（真人講話的段落不適用，穿插的圖卡要過：圖像當主角、字只補充）;
+   - 排剪點、決定要不要加轉場、做圖卡或字卡的進出場之前，先照 `references/optional-tools.md`
+     〈剪點、轉場、圖卡與字卡怎麼動〉查 `motion-craft` 的目錄（`--media live-footage`）；本技能的剪接腳本只做硬切，
+     查到的條目要對得上做得到的做法才用，沒裝就略過；
+   - 要在畫面上疊字卡或燒字幕（精華短片也算）之前先問：哪幾秒畫面上有不能被蓋住的東西（書名、產品、白板、螢幕上的重點），
+     在 `shorts-candidates.md` 的表加一欄「不能被蓋住的東西與起訖秒數」記下來（寫「名稱 @起-訖」，沒有就寫「無」）。字卡做成透明底疊層時，用
+     `video-creation-automation/scripts/frame_check.py --subjects <那份紀錄> --keep-clear …` 過關（同技能 `references/gotchas.md`〈疊層檢查〉）；
+     用 ffmpeg 直接燒的字幕它量不了，燒完照那幾秒抽格看，被蓋到就把那幾段字幕移位或改交外掛 SRT；
    - the narration runs `voice-reply --use narration --voice-gender female|male`
      (engine order: `knowledge/聲音生成路由.md`).
 12. Optional short highlight:
    - read `references/short-video.md`;
+   - 排片段順序與剪點節奏時，同樣先查目錄（第 11 步那一條），代號記在 `edit-plan.json` 的 `remark`；
    - produce 3 highlight candidates and pause for selection;
    - 選定後把要留的片段寫成 `short-tmp/edit-plan.json`（欄位與指令見
      `references/edit-plan.md`）：`edit_plan.py check` 通過才往下（超過 `limit_seconds`
@@ -1543,6 +1897,10 @@ draft and final folders and document the route before writing files.
      `plan_review.py apply`，留言由 Agent 讀完處理；
    - run `scripts/clip_cut.py --plan <清單>`（使用者直接給時間碼時才用 `--segments`；
      時間不是數字、負數、`nan`、`inf` 或結束早於開始，會在呼叫 ffmpeg 前以代碼 2 停下）;
+   - 清單裡不認得的欄位名稱（`wieght`、`lokced` 這種打錯的）`check`、`fit`、`clip_cut.py --plan` 都會擋下並提示最像的名稱；自訂欄位用底線開頭；
+   - 剪完看接點：`edit_plan.py cuts <清單> --video <剪之前的檔> --result short-tmp/short.mp4` 印出成片上每個接點的秒數，交給
+     `media-asset-kit/scripts/cut_sheet.py short-tmp/short.mp4 --cuts "<那串秒數>" --out short-tmp/cuts`（每個接點前後各抽幾格並排，前後畫面太像的標「可能跳接」；
+     有裝才跑、只引用）。標出來的逐一看：是刻意的跳剪就留，不是就改切點或換一段；換不了又不要跳剪感時用 `clip_cut.py --soft-join` 重剪（預設關，長度與字幕時間不變，見 `references/short-video.md`〈定格淡接〉）；
    - keep the source aspect ratio unless the user explicitly requests another
      output format；明確要 9:16 時，順序是 `subtitle_layout.py vertical-check`
      通過 → 燒字幕 → `scripts/make_vertical.py <燒好的> --background <燒字幕前的>`
@@ -1591,7 +1949,7 @@ draft and final folders and document the route before writing files.
 - Read `references/smart-cut.md` before silence removal.
 - Read `references/audio-subtitle.md` before transcription or SRT cleanup.
 - Read `references/optional-tools.md` before BGM mixing, local Whisper, title
-  cards, cloud TTS, or stock-media acquisition.
+  cards, cloud TTS, or stock-media acquisition；排剪點、轉場、圖卡與字卡的動態時讀它最後一節。
 - Read `references/short-video.md` before creating short highlight versions.
 - Read `references/edit-plan.md` before writing an edit plan, fitting it to a
   target length, or producing the review page.
@@ -1599,89 +1957,12 @@ draft and final folders and document the route before writing files.
 - Read `references/metadata-template.md` before writing metadata.
 - Copy `references/vocabulary.example.md` into the project when it has no
   vocabulary file yet.
+- Read `references/common-commands.md` before running a step's commands（字幕關卡、成片量測帶接點、先量後放的指令都在那裡）.
 
 ## Common Commands
 
-```bash
-# 先試剪 45 秒樣本，使用者確認參數後再拿掉 --trial 剪全片
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
-  "raw/<video-id>/input.mp4" \
-  --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --trial
-
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
-  "raw/<video-id>/input.mp4" \
-  --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
-
-ffmpeg -y -i "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
-  -vn -ac 1 -ar 16000 "100_Todo/drafts/<video-id>/.<video-id>.new.wav" \
-  && python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" move \
-  "100_Todo/drafts/<video-id>/.<video-id>.new.wav" "100_Todo/drafts/<video-id>/<video-id>.wav"   # 降噪過、剪過的那份會先留著
-
-python-tools-python \
-  "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" \
-  "100_Todo/drafts/<video-id>/<video-id>.wav" \
-  --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt" \
-  --raw-json "100_Todo/drafts/<video-id>/_subtitles/<video-id>.groq.json" \
-  --allow-cloud --language auto --traditional
-
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
-  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt" \
-  --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
-  --vocab "200_Reference/vocabulary.md"
-
-# 清字結果寫成 <video-id>.cleaned.srt（不覆寫 vocab.srt），再列專有名詞確認表
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
-  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" --auto \
-  --words-json "100_Todo/drafts/<video-id>/_subtitles/<video-id>.groq.json" \
-  --out "100_Todo/drafts/<video-id>/term-review.md"
-
-# 使用者填完後判讀；no_changes 就跑 outputs.py copy，has_changes 改跑 apply_vocab.py，兩個只跑一個
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
-  --check "100_Todo/drafts/<video-id>/term-review.md"
-
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy \
-  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
-
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
-  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" \
-  --replace "12:原文=>確認後文字" \
-  --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
-
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py" \
-  --raw "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
-  --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
-  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
-
-# 驗證與排版檢查都過了：定稿字幕放成 <video-id>.srt（之後切短片、燒字幕都讀它），再轉文字稿
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy \
-  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" "100_Todo/drafts/<video-id>/<video-id>.srt"
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py" \
-  "100_Todo/drafts/<video-id>/<video-id>.srt" --out "100_Todo/drafts/<video-id>/<video-id>.txt"
-
-# 第 7 步：調響度；之後出片的步驟都用 leveled.mp4
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" \
-  "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --normalize-only --target-lufs -14 \
-  --out "100_Todo/drafts/<video-id>/<video-id>.leveled.mp4"
-
-# 第 11 步：有配樂才做，交付 mixed.mp4
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" \
-  "100_Todo/drafts/<video-id>/<video-id>.leveled.mp4" \
-  "100_Todo/drafts/<video-id>/assets/background-music.mp3" \
-  --below-voice 22 --target-lufs -14 \
-  --out "100_Todo/drafts/<video-id>/<video-id>.mixed.mp4"
-
-# 第 7 步：放進交付資料夾。影片給 mixed.mp4（有配樂）或 leveled.mp4；有燒字幕時影片已經在那裡，跳過第一行
-D="100_Todo/drafts/<video-id>"; P="100_Todo/projects/<video-id>"
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.leveled.mp4" "$P/<chosen-title>.mp4" --book "$D"
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.srt" "$P/<chosen-title>.srt" --book "$D"
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.txt" "$P/<chosen-title>.txt" --book "$D"
-
-# 交付前量成片；直式版加 --portrait，刻意的閃屏用 --flash-ok <秒,…>
-python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/check_render.py" \
-  "100_Todo/projects/<video-id>/<chosen-title>.mp4" \
-  --source "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --loudness \
-  --out-dir "100_Todo/drafts/<video-id>/render-check"
-```
+各步驟的完整指令（試剪、轉錄、詞彙表、確認表、驗證、字幕關卡、調響度、混配樂、成片量測、放進交付資料夾）在
+`references/common-commands.md`，跑指令前讀那一份。
 
 ## Agent Execution Notes
 
@@ -1752,6 +2033,9 @@ Only subtitle text may be edited.
 
 ## 清字規則
 
+規則打架時的先後：使用者這次說的 → 指名的風格檔（`video-creation-automation/references/short-video-styles.md` 或長片風格檔）→
+這一節。風格檔沒寫到的項目才照這一節；不放標點、一段一行這類風格規定，用 `subtitle_lint.py` 的 `--punct none`、`--single-line` 檢查。
+
 逐段處理，每段只改第三行之後的文字：
 
 - **段數、段號、時間碼一律不動**：不合併、不拆段，也不把一句話搬到上一段
@@ -1764,6 +2048,10 @@ Only subtitle text may be edited.
   不留空白段。
 - 不增減語意：不補講者沒說的內容，不刪有資訊的句子。改錯字不改寫：`validate_srt.py` 會逐段比對，
   整串錯位或一成以上的段被改到認不出來就擋下。
+- **用詞被換掉的地方列進確認表，不自己決定**：句尾突然斷掉、讀起來怪，或某個詞比講者平常的說法「標準」（口語被換成書面的同義詞），
+  多半是聽寫吃字或換字；列進專有名詞確認表請人聽那幾秒。
+- **括號用全形**：中文旁邊的半形 `()` 改成全形（），裡面的說明留著（`subtitle_lint.py` 會提醒）。
+- **長片分批清**：一次清幾百段容易漏段或錯位，每清完一批（約 5–8 分鐘的量）就跑一次 `validate_srt.py`，不過就只回頭看那一批。
 - **講的是 AI、軟體、工具、檔案時用「它」**，聽寫寫成「他」「她」的改掉；指人才用他、她。
 - **數字寫法照選定的風格檔**。沒有風格檔時：年份、時刻、金額、百分比、版本、型號與兩位數以上的
   數量用阿拉伯數字（下午 4 點、30 天、GPT-5.5），十以內的數量、序數與慣用語用國字
@@ -1784,11 +2072,24 @@ Only subtitle text may be edited.
 
 詞彙表替換完、清字之後，交付或燒字幕之前，一定要跑這一關：
 
+0. **新片先撈前一版**（同一個頻道或同一個專案做過片時；第一支片跳過）。同一個人的片，人名、產品名與慣用寫法會一再出現，
+   先把已經確認過的拿來用，不要每支都從頭聽錯一次：
+   - 轉錄之前：打開前一版的定稿字幕（交付資料夾的 `.srt`）與專案詞彙表（`200_Reference/vocabulary.md`），把裡面的人名、
+     頭銜、品牌、產品名抄成名詞提示檔，給 `transcribe_preferred.py --prompt-file`。英文與書名可以先讓腳本撈
+     （下一點），中文人名與組織名機器認不出，要自己讀舊字幕補。
+   - 做確認表時加 `--from-srt <前一版定稿字幕>`（可以給好幾份）：報表頂端多一段「前一版字幕的專名候選」，列出每個詞在舊字幕
+     幾段、這支片幾段；這支片寫法不同的段落（大小寫、多了空格或連字號，例如舊片 `GitHub`、這支 `Git Hub`）列進表格，
+     命中詞標「前片寫法」。它只收寫法像專名的英文詞（有數字、字中間有大寫，或大寫開頭而且不在英文句子的句首）與書名號、引號裡的短詞；
+     `The`、`And`、`This` 這類功能詞和只在英文句首大寫過的一般字不收，三個英數字以內的詞不比寫法，拆開後有落單字母的（`a pi 值`）不算 `API` 的另一種寫法；
+     整個詞被聽成別的字（`Claude` 聽成 `Cloud`）它抓不到，那種靠詞彙表與逐段讀。
+   - 候選只是「上次這樣寫」，不代表這支片一定照舊：換了產品名、改了譯名時以使用者這次說的為準，並照第 4 步更新詞彙表。
 1. 逐段讀過字幕，把出現的**人名、產品名、數字（金額、日期、版本、數量）、
    組織名**全部列出來，不只列詞彙表裡已經有的詞。可以先用
    `review_subtitle_terms.py --auto` 抓英文字詞與數字，再由 Agent 補上人名、
    組織名與中文產品名。**讀不通的整句也列**：在「命中詞」那格寫「讀不通，可能是：＜推測＞」，
-   不自己挑一個填進字幕。
+   不自己挑一個填進字幕。**拿不準是不是真的有講的句子也列**：前後文接不上、畫面上沒有人在講話卻冒出來、
+   或和講者的口吻差很多的整句，在「命中詞」那格寫「不確定有沒有講，請聽 ＜時間碼＞」，由使用者聽過決定留或刪；
+   Agent 不自己刪掉，也不當成有講而留著不提。
 2. 寫成 `100_Todo/drafts/<video-id>/term-review.md`，每列包含段號、時間碼、
    原文、待確認的詞、留空的「確認後文字」欄。
 3. 交給使用者確認，**等使用者回覆修正後**才用 `apply_vocab.py --replace`
@@ -1796,7 +2097,15 @@ Only subtitle text may be edited.
    `term-review.md` 就停，說明請使用者填哪一欄。重跑確認表時，只要舊表和新的不同，
    舊的會先改名成 `term-review.previous-<日期-時間>.md` 留在旁邊；填過的修正、補的列與備註不會自動帶進新表，
    要照舊檔補回去。
-4. 反覆出錯的詞寫回專案 `200_Reference/vocabulary.md`，下次自動修正。
+4. **確認過的答案寫回詞彙表**，下一支片才不必再問一次。`review_subtitle_terms.py --check` 印出的每一列
+   「原文 → 確認後文字」逐條分三種：
+   - 聽錯的專名或反覆出錯的詞（之後還會出現）：加一條 `聽錯的字=>正確的字` 到專案 `200_Reference/vocabulary.md`；
+     大小寫與拆字的錯法各寫一條，長的、特定的放前面（規則見下面〈Vocabulary〉）。
+   - 使用者表態的寫法偏好（「都寫台灣不寫臺灣」「AI 代理一律寫 Agent」）：記進詞彙表的「用字偏好」或「英文譯名」那一節
+     （範例見 `vocabulary.example.md`）。會誤傷別的詞的偏好只寫成註解當提醒，不寫成自動替換。
+   - 只有這一段才成立的修正（口誤、這次才提到的數字）：不寫回。
+   寫回之前把要加的幾條列給使用者看一眼（詞彙表會自動套用到之後每一支片）；專案還沒有詞彙表時先複製範例再加。
+   新加的規則用這支片的 `raw.srt` 再跑一次 `apply_vocab.py`，看 `[CHECK]` 有沒有改到不該改的字。
 
 `--auto` 另外標三種要人判斷的段落，都只列出、不刪字：「雜訊」（沒人講話時聽寫常編的整句、同一個詞
 一直重複、提示詞漏進來、突然冒出的日韓俄文）與「把握低」（要給 `--words-json <逐字 JSON>`；三個正式引擎都有
@@ -2137,6 +2446,44 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_lint.
    在詞彙表補一條還原規則）。孤字、中英之間沒有空格、中文字之間夾空格、半形標點、超過
    `--max-units` 只提醒。風格規定不放標點時加 `--punct none`，一段一行時加 `--single-line`，這兩項才會擋。
    書名號被斷在兩段時段數已經固定：兩段的書名號都拿掉，或回 `semantic_subtitles.py` 重切。
+   另外只提醒的三項（2026-12-30）：相鄰兩段一段英文結尾、一段英文開頭（英文詞組可能被拆開；只校對別人交來的字幕時沒有別的步驟會列）、
+   中文旁邊的半形括號、顯示時間太短（三個字以上不到 0.8 秒，或每秒超過 7 個字；別人交來的字幕與刪段之後的字幕沒有經過補顯示時間那一步）。
+   直式燒錄這類有長度上限的字幕，`--max-units <字數>` 再加 `--fail-over` 才會把超長變成擋下。
+
+   **字幕關卡**：確認表、驗證、排版三件事最後用一支跑完，全過才在字幕旁留通過紀錄（`<字幕檔名>.gate.json`，含字幕檔的雜湊）：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
+  --raw "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
+  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --vocab "200_Reference/vocabulary.md"
+```
+
+   - 確認表不必指名：它在字幕的資料夾與上兩層找 `term-review.md`，找得到就用 `review_subtitle_terms.py --check` 判讀，沒填就不過；
+     找不到才略過這一關（紀錄裡寫明沒查）。`--punct`、`--single-line`、`--max-units`、`--fail-over`、`--intro`、`--no-text-check` 原樣帶給後面兩支。
+   - 任何一關沒過都回 1 並列出是哪一關，其餘的照樣跑完。通過後字幕每改一次字都要重跑：雜湊對不上，紀錄就不算數。
+   - 兩支燒錄腳本與 `outputs.py copy … --book` 都看這份紀錄，沒有就停。同樣內容的字幕複製到上一層（`<video-id>.srt`）不必重跑。
+   - 沒有改字前那一份的字幕（舊專案、切好的 `short.srt`、別人交來的定稿）不給 `--raw`，只查結構、時間與排版（紀錄的 level 是 structure：可以燒，
+     放進交付資料夾要另外用 `--allow-unchecked "<理由>"` 寫明）；英文字幕給 `--pair <中文定稿>`。層級、拒絕降級與 `--status` 的用法見 `common-commands.md`。
+   - 舊專案第一次燒或交付會被擋，照訊息印的那一行補跑一次。
+
+   **抽點對聲音（交付前固定做，只提醒不擋）**：關卡比的是字幕和改字前的原稿，聽寫給的時間本身偏了它看不出來，所以每一份要交付的中文字幕
+   都拿成片的聲音抽至少 5 點來對，不等出現延遲警告才抽（2027-01-01，做法整理自外部教材）：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_spot.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
+```
+
+   - 依字幕開始時間平均挑 5 點（`--points` 可加，不能少於 5；一定含第一段與最後一段），每點截出「字幕前 1.5 秒到後 0.4 秒」的聲音
+     `spot-check/spot-NN.wav`，和字幕文字排成 `spot-check/spot-check.md`。
+   - 表上「程式量到的」是參考：`這幾秒沒有聲音`、`字幕比聲音早／晚 N 秒`（差超過 0.4 秒才標）先聽；`連著講，量不到起點` 只能用聽的。
+     Groq 的開始時間本來就早約四分之一秒，不到 0.4 秒不用動。
+   - 每一點都聽過：字是那幾秒講的、出現得不會讓人愣一下。有一點對不上就往前後多聽幾段找出從哪裡開始偏，用 `shift_srt.py` 或重新對時修好，
+     重跑關卡再重抽。聽完記結果：`subtitle_spot.py <clean.srt> --confirm "<幾點對得上、哪一點怎麼處理>" --by <誰聽的>`，
+     寫進字幕旁的 `<字幕檔名>.spot.json`（和 `.gate.json` 放一起；字幕一改就不算數）。
+   - 沒抽或沒記結果時，`subtitle_gate.py` 通過的那一行後面與 `outputs.py copy` 放字幕進交付資料夾時各印一行 `[提醒]`；
+     `subtitle_spot.py --status <srt>` 回 0 才是聽過。Agent 自己聽不了聲音時，把對照表和片段交給使用者聽，回報裡寫明是誰聽的。
 
 7. Convert to TXT:
 
@@ -2149,13 +2496,19 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py"
 純文字只在 `。！？` 這類句末標點換段；有一段超過 500 字時印 `[CHECK]`，多半是清字
 時沒補標點，回去補完再轉。
 
+使用者要在剪輯軟體用「文本對齊」自己上字幕時，另外出一份**純文字分行**：`srt_to_txt.py <clean.srt> --out <video-id>.lines.txt --lines`
+（一段字幕一行、沒有時間碼；`--no-punct` 再把句子標點換成空格）。貼分段的文字稿進去會整段變成一張字幕。手上有口播稿時用
+`subtitle_lint.py --plain <video-id>.lines.txt --script <口播稿>` 逐字比：只重新斷行、沒改字才回 0，不同時印出從第幾個字開始不同。
+
 Copy the clean SRT to `100_Todo/drafts/<video-id>/<video-id>.srt`.
 
 ## 直播與對談
 
 直播重播常有抖內、贊助、喊觀眾名字的段落；兩個人以上的對談常有整段只有附和（「對對對」「嗯嗯」「是喔」）、
-複誦對方剛講完的話，或講到一半被打斷的碎片。這些字幕交付前可以整段刪；**用來回答問題的「對」「好」、
-有情緒或笑點的附和要留**。清字時不能刪段（清空的段保留原文），刪段會改變段數與段號，所以順序固定：
+複誦對方剛講完的話、講到一半被打斷的碎片，或只有句尾補語的段（「看看」「一下」「這樣」單獨成一段）。**兩人以上的片預設把這幾類
+逐段列出來（段號、時間碼、內容、屬於哪一類），請使用者確認要刪哪些，確認後才刪；不自己直接刪，也不等使用者開口才列**
+（非互動執行時寫進 `term-review.md` 後面的「建議刪除的段」就停）。**用來回答問題的「對」「好」、
+有情緒或笑點的附和要留**，拿不準的不列入建議。清字時不能刪段（清空的段保留原文），刪段會改變段數與段號，所以順序固定：
 
 1. 照一般流程做完 `vocab.srt` → `cleaned.srt` → `clean.srt`，先跑一次
    `validate_srt.py --raw vocab.srt --clean clean.srt`，**通過了才往下**。
@@ -2358,6 +2711,11 @@ python-tools-python \
 The 2026-07-28 smoke test found a timestamp gap in MacWhisper's SRT, so always
 run `validate_srt.py` and compare segment timing before promoting it to final.
 
+**這條路線和 whisper.cpp 都沒有斷句保護，要多一步檢查。** Groq、WhisperX、faster-whisper 三條路線聽寫完都會經過 `resegment.py`
+（英文詞組不拆、括號不拆、兩個字以內的殘尾併回上一段、靜音留白）；MacWhisper 與 whisper.cpp 直接用引擎自己的分段，這些都沒有。
+走到這兩條時，定稿前多做一步：跑 `subtitle_lint.py <字幕>`，把「相鄰兩段都是英文相接」「孤字」「括號只有一半」「顯示時間太短」列出來的段逐一看；
+要當正式字幕而問題多時，改用三條正式路線之一重轉，不手動挪時間碼。
+
 Speaker names: without `--no-speakers` the `mw` CLI follows the app's own
 speaker-detection setting, and with it on every subtitle line starts with a
 speaker name. The script reads `mw transcribe --help` first and passes
@@ -2392,8 +2750,15 @@ plus the measured M2 smoke comparison, read `stt-route-guide.md`.
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles_ffmpeg.py" \
   "100_Todo/drafts/<video-id>/<video-id>.leveled.mp4" \
   "100_Todo/drafts/<video-id>/<video-id>.srt" \
-  --out "100_Todo/projects/<video-id>/<chosen-title>.mp4"
+  --out "100_Todo/drafts/<video-id>/<video-id>.subtitled.mp4"
 ```
+
+輸出先寫在草稿資料夾：量過成片（`SKILL.md` 第 8 步）才用 `outputs.py copy … --book` 放進交付資料夾。
+
+兩支腳本燒之前都先看字幕關卡的通過紀錄（上面第 6 步的 `subtitle_gate.py`）：沒有紀錄、沒通過，或通過後字幕又改過，以結束代碼 6 停下並印出
+要跑的那一行。字幕裡有讀不懂的段（時間碼打壞、文字中間多了空行）也以 6 停下並列出：以前那幾句會被默默略過，成片上就少了字。一段都讀不懂的
+字幕（空檔、WebVTT）一律不燒。只想看燒出來的樣子時加 `--no-gate`：照燒，但會印「這次沒有經過字幕關卡」，並在輸出旁的「未過關卡放行紀錄.md」記一行；
+那一支不交付，過關之後重燒。
 
 兩支燒錄腳本都沒有「單段幾行」的上限，也不會主動截字，但字幕太大時畫面外的部分
 就是看不到，而且 ffmpeg 照樣回傳成功（2026-12-12 實測）：
@@ -2483,7 +2848,7 @@ python-tools-python -c "import cv2, PIL; print(cv2.__version__)"
 python-tools-python "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles.py" \
   "100_Todo/drafts/<video-id>/<video-id>.leveled.mp4" \
   "100_Todo/drafts/<video-id>/<video-id>.srt" \
-  "100_Todo/projects/<video-id>/<chosen-title>.mp4"
+  "100_Todo/drafts/<video-id>/<video-id>.subtitled.mp4"
 ```
 
 ### 字型與方框字檢查
@@ -2502,9 +2867,134 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/bu
 - 燒錄結果先寫本機暫存檔，檢查通過才複製到輸出位置。
 
 ### 設計細節與自訂
-- **樣式**：在影片底部 12% 高度處，以 75% 不透明度的深灰色背景圓角卡片包覆暖白色文字，以確保不論背景明暗皆具備極高的可讀性。
+兩條路線燒出來的樣子不一樣，選路線時要知道：
+
+- **libass 路線（`burn_subtitles_ffmpeg.py`，優先）**：白字加深色外框（外框 2、沒有陰影），**沒有底框卡片**，底部置中。可調的只有
+  `--font-name`、`--font-size`（預設 20，libass 依畫面高度縮放）、`--margin-v`（預設 42）；這支做不出底框，也不能換字色。
+- **OpenCV 路線（`burn_subtitles.py`，後備）**：暖白字放在 75% 不透明的深灰圓角卡片上，位置在畫面底部約 12% 高度處；沒有樣式參數。
+- 要底框卡片或指定顏色（個人風格檔的字幕就是底框）而 libass 路線做不出來時：改走 `video-creation-automation` 的疊層或 HyperFrames 字幕，
+  或交乾淨版加外掛 SRT；不要為了底框改用 OpenCV 路線（它不折行、遇到可變幀率會停）。
 - **音軌保留**：腳本會自動將原影片的音軌以 `copy` 模式無損打包回最終輸出檔，畫質與音軌均保持一致。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_AUDIO_SUBTITLE_MD_CBD5910BE8
+
+# video-processing-automation/references/common-commands.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references/common-commands.md")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/common-commands.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_COMMON_COMMANDS_MD_B5BE9513BD'
+# Common Commands
+
+`SKILL.md` 各步驟寫「指令見〈Common Commands〉」時讀這一份（2026-12-30 從 `SKILL.md` 搬來；同日加上字幕關卡、成片量測帶接點與指定長度，順序改成先量後放）。
+
+```bash
+# 先試剪 45 秒樣本，使用者確認參數後再拿掉 --trial 剪全片
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
+  "raw/<video-id>/input.mp4" \
+  --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --trial
+
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
+  "raw/<video-id>/input.mp4" \
+  --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
+
+ffmpeg -y -i "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
+  -vn -ac 1 -ar 16000 "100_Todo/drafts/<video-id>/.<video-id>.new.wav" \
+  && python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" move \
+  "100_Todo/drafts/<video-id>/.<video-id>.new.wav" "100_Todo/drafts/<video-id>/<video-id>.wav"   # 降噪過、剪過的那份會先留著
+
+python-tools-python \
+  "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" \
+  "100_Todo/drafts/<video-id>/<video-id>.wav" \
+  --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt" \
+  --raw-json "100_Todo/drafts/<video-id>/_subtitles/<video-id>.groq.json" \
+  --allow-cloud --language auto --traditional
+
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt" \
+  --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
+  --vocab "200_Reference/vocabulary.md"
+
+# 清字結果寫成 <video-id>.cleaned.srt（不覆寫 vocab.srt），再列專有名詞確認表
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" --auto \
+  --words-json "100_Todo/drafts/<video-id>/_subtitles/<video-id>.groq.json" \
+  --out "100_Todo/drafts/<video-id>/term-review.md"
+
+# 使用者填完後判讀；no_changes 就跑 outputs.py copy，has_changes 改跑 apply_vocab.py，兩個只跑一個
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
+  --check "100_Todo/drafts/<video-id>/term-review.md"
+
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
+
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" \
+  --replace "12:原文=>確認後文字" \
+  --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
+
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py" \
+  --raw "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
+  --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
+  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
+
+# 字幕關卡：確認表、驗證、排版一次跑完，結束碼 0 才留通過紀錄（燒字幕與放進交付資料夾都看它；字幕每改一次字都要重跑）。
+# 紀錄記著比對到哪一層：帶 --raw 是 raw（交付要這一層）；--raw 加 --no-text-check 是 timing；不帶 --raw 是 structure（可以燒、不能直接交付）。
+# --raw 不能指到字幕自己或內容一樣的檔（結束碼 2）。同一份字幕帶過原稿之後，不論那次過或沒過，改成不帶原稿重跑會被拒絕（結束碼 1）：
+# 修字幕再帶原稿跑。確定不該再比原稿（刻意整段改寫、原稿遺失）才加 --downgrade-reason "<理由>"，理由留在紀錄裡。
+# 查狀態：subtitle_gate.py --status <字幕> [--require raw|pair|timing|structure] [--json]（預設要 raw；結束碼 0 才算有）
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
+  --raw "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
+  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --vocab "200_Reference/vocabulary.md"
+
+# 關卡過了：定稿字幕放成 <video-id>.srt（之後切短片、燒字幕都讀它），再轉文字稿
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" "100_Todo/drafts/<video-id>/<video-id>.srt"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py" \
+  "100_Todo/drafts/<video-id>/<video-id>.srt" --out "100_Todo/drafts/<video-id>/<video-id>.txt"
+
+# 第 7 步：調響度；之後出片的步驟都用 leveled.mp4
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" \
+  "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --normalize-only --target-lufs -14 \
+  --out "100_Todo/drafts/<video-id>/<video-id>.leveled.mp4"
+
+# 第 11 步：有配樂才做，交付 mixed.mp4
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" \
+  "100_Todo/drafts/<video-id>/<video-id>.leveled.mp4" \
+  "100_Todo/drafts/<video-id>/assets/background-music.mp3" \
+  --below-voice 22 --target-lufs -14 \
+  --out "100_Todo/drafts/<video-id>/<video-id>.mixed.mp4"
+
+# 第 8 步：先量成片（還在草稿資料夾的那一支：mixed.mp4、leveled.mp4，或燒好字幕的 subtitled.mp4）。
+# 直式版加 --portrait，刻意的閃屏用 --flash-ok <秒,…> 並加 --why "<理由>"。--expect-duration 給應有的長度（長片是最後一次剪接的長度），
+# 加 --duration-fail 才會在差超過 0.5 秒時不過（這兩個旗標與 --status 是 code-animation-video 2026-12-30 起才有的）。
+# 每支片各用一個 --out-dir：長片 render-check、直式版 render-check-vertical、短片 short-tmp/render-check。量進同一個資料夾時，
+# 每支片另有自己的一份報告 render_check.<成片檔名>.json，紀錄都還核對得上（2026-12-30 以前先量的那支交不出去），但抽格圖只剩後量的那一支。
+D="100_Todo/drafts/<video-id>"; P="100_Todo/projects/<video-id>"; F="$D/<video-id>.leveled.mp4"
+python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/check_render.py" "$F" \
+  --source "$D/<video-id>.cut.mp4" --loudness \
+  --expect-duration "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$D/<video-id>.cut.mp4")" --duration-fail \
+  --out-dir "$D/render-check"
+
+# 照剪輯清單剪的片（精華短片）：接點與總長由清單算，帶給成片量測
+E="{{SYNC_ROOT}}/skills/video-processing-automation/scripts/edit_plan.py"; S="$D/short-tmp"
+python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/check_render.py" "$S/short.mp4" \
+  --source "$S/short.mp4" --loudness \
+  --transitions "$(python3 "$E" cuts "$S/edit-plan.reviewed.json" --video "$D/<video-id>.leveled.mp4" --result "$S/short.mp4")" \
+  --expect-duration "$(python3 "$E" cuts "$S/edit-plan.reviewed.json" --video "$D/<video-id>.leveled.mp4" --total)" --duration-fail \
+  --out-dir "$S/render-check"
+
+# 第 7 步：量測結束碼 0 之後才放進交付資料夾。outputs.py 放影片前會問 check_render.py --status、放字幕前會看字幕關卡的紀錄，
+# 沒過就以代碼 3 停下、不放；量完又改過的檔要重量。確定要放行才加 --allow-unchecked "<理由>"（記進交付資料夾的「未過關卡放行紀錄.md」）。
+# 算不算影片或字幕看兩邊的副檔名與內容（改名成 .bin、.part 一樣要過關）；字幕要比對過原稿的紀錄（level raw 或 pair），
+# 只查過結構的、.vtt／.ass、--no-gate 燒出來的片、用 --loosen 放寬過期望的量測，都要寫理由才放。
+# 理由至少 4 個字（文字或字母，數字與標點不算）、至少 3 種不同的字。
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$F" "$P/<chosen-title>.mp4" --book "$D"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.srt" "$P/<chosen-title>.srt" --book "$D"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" copy "$D/<video-id>.txt" "$P/<chosen-title>.txt" --book "$D"
+
+# 全部放完掃一次交付資料夾：每一個像影片或字幕的檔都要有來歷（經過上面的關卡放進來、比的是內容雜湊，在裡面改名沒關係）。
+# 直接 cp 進來的、放進來之後才改回影片副檔名的、放進來之後內容被換過的會被列出來，結束碼 1；結束碼 0 才算交付。
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" audit "$P" --book "$D"
+```
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_COMMON_COMMANDS_MD_B5BE9513BD
 
 # video-processing-automation/references/cover-style.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references/cover-style.md")"
@@ -2636,6 +3126,12 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/edit-plan.md"
 | `remark` | 否 | 給使用者看的提醒 |
 
 程式會自己寫入的欄位：`dropped_by`（`fit` 或 `review`）、`review_comment`。
+
+**不認得的欄位名稱一律不合格**（2026-12-30）。上面兩張表與程式自己寫的欄位以外的名稱，`check`、`fit`、`args`、`cuts`、
+`clip_cut.py --plan`、`plan_review.py` 都以 1 停下，列出是哪一段的哪個名稱與最像的正確名稱（`wieght` → 是不是 `weight`？）。
+以前打錯的欄位會被當成沒寫：`lokced` 的片段照樣被 `fit` 拿掉，`limit_second` 讓硬上限消失，`kepe: false` 的備用片段被剪進成片，都沒有訊息。
+真的要放自己的欄位時名稱用底線開頭（`_note`、`_shot`），程式不讀也不擋。回饋檔（`edit-feedback.json`）同樣：`coment` 這類打錯的名稱會被擋下，
+不會讓那則留言默默不見。
 
 ### 時間怎麼寫
 
@@ -2773,6 +3269,23 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/clip_cut.py" \
 規則、結束沒有晚於開始、不到 0.1 秒、段落重疊，都在呼叫 ffmpeg 之前以代碼 2 停下，不建立
 輸出資料夾。
 
+## 成片上的接點
+
+剪完之後，成片量測要知道接點在第幾秒，接點前後才會被抽格、被量到：
+
+```bash
+E="{{SYNC_ROOT}}/skills/video-processing-automation/scripts/edit_plan.py"
+P="100_Todo/drafts/<video-id>/short-tmp/edit-plan.reviewed.json"; V="100_Todo/drafts/<video-id>/<video-id>.leveled.mp4"
+python3 "$E" cuts "$P" --video "$V" --result "100_Todo/drafts/<video-id>/short-tmp/short.mp4"   # 印 3.203,7.841,…
+python3 "$E" cuts "$P" --video "$V" --total                                                      # 印成片應有的總長
+```
+
+- 算法和 `clip_cut.py` 同一套（每段取整數格再累加），`--video` 給剪的時候的 `--input-mp4`。
+- `--result` 給剪出來的片（或由它調響度、燒字幕、轉直式做成的成片）：實際長度和算出來的差超過 0.2 秒就回 1、不印接點，
+  代表這支片不是照這份清單剪的。成片前面另外接了片頭時加 `--offset <片頭秒數>`。
+- 只有一段時印空白行（沒有接點），照樣可以帶給 `--transitions`。
+- 接法見 `common-commands.md` 最後一段；同一串秒數也可以給 `media-asset-kit/scripts/cut_sheet.py <成片> --cuts`，它會把前後畫面太像的接點標成「可能跳接」。
+
 ## 結束代碼
 
 各腳本的 0 都是成功，2 都是「輸入檔或參數有問題」（找不到檔、不是 UTF-8、不是影片、
@@ -2788,6 +3301,11 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/clip_cut.py" \
 | `make_vertical.py` | 輸出的尺寸或片長不對、複製成品後大小不符 | — | — | — |
 | `burn_subtitles_ffmpeg.py` | 複製成品後大小不符 | 找不到繁中字型 | libass 回報缺字 | 有字幕超出畫面 |
 | `burn_subtitles.py` | 找不到輸入檔、字型或缺字、ffmpeg 合併失敗等一般錯誤 | — | — | 有字幕的文字超出畫面 |
+| `outputs.py` | — | 放進交付資料夾前成片量測或字幕關卡沒過，沒有放 | — | — |
+| `subtitle_gate.py` | 有一關沒過（`--status`：沒有有效的通過紀錄） | — | — | — |
+
+兩支燒錄腳本另有代碼 6：字幕沒有字幕關卡的通過紀錄、過關後又改過，或有讀不懂的段（`--no-gate` 只給看樣子用）。
+`edit_plan.py cuts --result` 的長度對不上是 1。
 
 `clip_cut.py`、`make_vertical.py` 與 `burn_subtitles_ffmpeg.py` 在 ffmpeg 本身失敗時，回傳的是 ffmpeg 的代碼。
 `clip_cut.py` 的 2 只用在 `--plan` 的清單檔讀不到、`--segments` 讀不懂、參數寫錯，以及 `--out-dir`
@@ -2801,6 +3319,32 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/metadata-temp
 # Metadata Template
 
 Use this structure for `metadata.md`.
+
+## 哪個平台用哪個檔
+
+交付資料夾裡的檔各有去處；寫 `metadata.md` 與回報交付時照這張表講，使用者不必自己猜。沒做的那一列就不列。
+
+| 要發到 | 影片用哪個檔 | 字幕 | 文字取 `metadata.md` 的哪一段 |
+| :-- | :-- | :-- | :-- |
+| YouTube 長片 | `<chosen-title>.mp4` | 另外上傳 `<chosen-title>.srt`；影片已經燒了字幕就不必再傳，免得疊成兩份 | YouTube Description、Chapters、SEO Tags；縮圖用 `cover.png` |
+| YouTube Shorts | `short/<short-title>.mp4`：有做 9:16 就用 9:16 那支，沒做就是原比例那支 | 9:16 版已經燒了字幕；原比例版另傳 `short/<short-title>.srt` | 短片那一份 `metadata.md`（標題 40 字內、標籤結尾 `Shorts,短影片`、不放章節） |
+| Reels、TikTok 等直式平台 | 同上的 9:16 那支；使用者沒要求直式版時先問，不自己裁 | 用燒了字幕的那支；平台能不能另外傳字幕檔各家不同，上傳前自己看 | 短片那一份的說明與 Social Posts |
+| Facebook、Instagram、Threads 的貼文 | 不另外出檔；要附影片時用上面對應比例的那支 | 同上 | Social Posts（連結放留言或由使用者自己補） |
+| 部落格、電子報、逐字稿 | 不用影片檔 | `<chosen-title>.txt` | YouTube Description 的三個重點可以當摘要 |
+
+- 還沒混配樂、沒燒字幕的那幾支（`cut.mp4`、`leveled.mp4`）留在草稿資料夾，不上傳；之後要改配樂或重燒字幕從它們做。
+- 發布與上傳每次都要使用者確認（下面〈寫作規則〉最後一條）。
+
+## 只要再製包（直播或長片照原樣放，不重剪）
+
+使用者要的只是「這場直播接下來可以怎麼用」：幾個能剪成短片的時間點、節目說明、幾則貼文草稿，原片不動。
+這時不走完整的剪接流程，只做下面幾步（整理自外部教材的做法；用的都是本技能既有的步驟）：
+
+1. 對原片轉錄，時間軸就是原片的時間軸（`short-video.md`〈只要短片、不交長片時〉）；專有名詞照 `SKILL.md` 第 5 步的確認表走過，清好的字幕才拿來寫。
+2. `shorts-candidates.md`：照 `short-video.md`〈Candidate Discovery〉列三個候選的時間碼與每段文字，加上可替換的片段。先不剪。
+3. `metadata.md`：照下面的範本寫說明、對原片的章節時間碼與貼文草稿（使用者指定幾則就寫幾則，沒指定寫兩則），標題候選照〈Title Candidates〉。
+4. 兩個檔的第一行都寫「草稿，尚未確認」。回報列出候選的時間點、檔案在哪，以及哪幾句拿不準是不是真的有講。
+5. 停在這裡等使用者批准。批准之後才做他點名的那幾件：剪他選的候選（`short-video.md`〈Cutting〉），或把定稿文字交給他自己貼。他批准的是他看到的那一版，之後又改了字就再給他看一次；發布與上傳一律由他自己按（〈寫作規則〉最後一條）。
 
 ## 寫作規則
 
@@ -2921,6 +3465,18 @@ Generate candidates in several styles:
 - result-first
 - mistake-avoidance
 - comparison
+
+三種角度一定都要有（長片 10 個候選裡每種至少一個，短片 3 個候選各取一種），每個候選後面用括號標出它是哪一種：
+
+| 角度 | 標題在做什麼 | 自己問 |
+| :-- | :-- | :-- |
+| 先講結果 | 把看完會得到的東西、或片中做到的成果直接寫出來 | 這個結果片子裡真的有做到、講到嗎？ |
+| 講觀眾的痛點 | 從觀眾卡住的那件事講起，讓他覺得「這就是在說我」 | 這個痛點是片子真的在解的那一個嗎？ |
+| 勾起好奇 | 留一個想知道答案的缺口（反常識的說法、沒說完的對比） | 答案在片子裡找得到嗎？找不到就是騙點擊 |
+
+- 三種都要對得上片子真正的結論：寫完每個候選，回逐字稿找到支撐它的那一句；找不到就改或刪。
+- 上面七種寫法是句型，這三種是角度，兩者搭著用（例如「先講結果」可以寫成 result-first，也可以寫成 concrete promise）。
+- 使用者選定之後，說明第一段的口氣跟著那個角度走（〈寫作規則〉「前兩行 Hook」）。
 
 For long-form videos, provide 10 candidates and pause. For short videos, provide
 3 tighter candidates and pause. 非互動執行時把候選寫進 `titles.md`（短片寫
@@ -3052,6 +3608,31 @@ voice-reply --voice-gender male --file narration.txt --out narration.mp3
 ```
 
 Add `--use narration` for video narration (engine order: `knowledge/聲音生成路由.md`).
+
+## 剪點、轉場、圖卡與字卡怎麼動（先查動態做法目錄）
+
+排精華短片的剪點與順序、決定段與段之間要不要加轉場、要加圖卡或字卡時，自己先查 `motion-craft` 的目錄，不必等使用者開口：
+
+```bash
+MC="{{SYNC_ROOT}}/skills/motion-craft/scripts"
+python3 "$MC/motion_pick.py" --need 換段 --media live-footage --used <這支片已用的代號,逗號分隔>
+python3 "$MC/motion_pick.py" --id <代號>                          # 選定才讀完整一條
+python3 "$MC/motion_pick.py" --principles --media live-footage     # 交付前逐項對
+```
+
+查到的條目要對得上本技能實際做得到的三種做法才用，對不上的不用：
+
+| 條目在講什麼 | 本技能怎麼做 | 預設 |
+| :-- | :-- | :-- |
+| 剪點、順序、節奏（先放結論、對拍、跳剪、停留多久） | 寫進 `edit-plan.json`（`play_order`、每段起訖），由 `clip_cut.py` 剪 | 直接用 |
+| 兩段之間的畫面轉場（疊化、滑入、擦除這類） | `smart_cut.py`、`clip_cut.py` 預設**只做硬切**，接點只有約 0.03 秒的聲音淡入淡出；唯一內建的是 `clip_cut.py --soft-join`（跳時間的接點定格幾格淡掉，見 `short-video.md`〈定格淡接〉），其他畫面轉場沒有腳本。要做得照條目「實拍剪輯」欄寫的 ffmpeg 濾鏡另外接（先各段轉成同規格，見 `video-creation-automation/references/gotchas.md`〈多支片段接成一支〉） | **不加**。使用者要求才做，先做一個接點給他看 |
+| 圖卡、字卡、標註的進出場 | 條目寫「先算成透明底影片再疊」的：用 HyperFrames 做透明底疊層再疊上去；`make_title_card.py` 只出靜態圖卡 | 使用者要圖卡或字卡時才做 |
+
+- 一段最多一條當主角，說得出用途（換段、強調、解釋）；同一個代號全片只當一次主角。選定的代號記在 `edit-plan.json` 那一段的 `remark`，或 `shorts-candidates.md` 的備註欄。
+- 以本技能的規則為準：預設保留來源畫面比例、不自動加直式裁切、精華短片不加結尾字卡；疊上去的東西不蓋住講者的臉與「不能被蓋住的東西」（`frame_check.py --subjects … --keep-clear …`），也不進字幕帶；字卡上的字只用講者講過的話。條目只管怎麼動與怎麼排，顏色字型照〈個人風格優先序〉。
+- 沒標「已實跑」的條目：先用一小段試，抽格看過才套到整支。
+- 使用者不滿意，或想要更特別的效果：照 `video-creation-automation/references/motion-resources.md`〈使用者不滿意，或想要更特別的效果〉主動提兩個參考網站，由技能去看挑兩三個，或使用者逛後指定。
+- 沒裝 `motion-craft`（上面的腳本不存在）時略過這一節，照原本的做法：硬切、需要時才加靜態圖卡。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_OPTIONAL_TOOLS_MD_8D7A91A409
 
 # video-processing-automation/references/setup.md
@@ -3282,6 +3863,14 @@ Create 3 candidates:
 整支先以 60 秒為目標，上限 120 秒。每個切點都對齊字幕段落的起訖，
 `shorts-candidates.md` 寫出三版的時間碼、每段文字與預估總長。
 
+三個候選之後，`shorts-candidates.md` 另列一段「沒用到、可以替換的片段」三到五條：時間碼、一句內容，
+以及適合換進鉤子、主體還是收尾。使用者想換掉候選裡的某一段時從這裡挑，不必回頭讀整份字幕；
+素材挑不出這麼多就有幾條列幾條，不湊數。
+
+挑進候選的句子照 `video-creation-automation/references/type-defaults.md`〈講稿自查〉第 3、4、6 條看一次
+（數字與絕對的話、佐證的出處、關於真人的事）：有疑慮的句子在候選旁邊標出來，由使用者決定留不留；
+字幕與說明不替講者改寫成別的意思。
+
 Write `100_Todo/drafts/<video-id>/shorts-candidates.md` and pause for the user to choose
 A/B/C, ask for new candidates, or provide direct timecodes. 非互動執行時寫完
 檔案就停，說明請使用者在檔案裡標記 A／B／C 或填入自訂時間碼。
@@ -3310,7 +3899,25 @@ Default max duration is 120 seconds. YouTube Shorts 自 2024-10 起可到 3 分�
 - 每段的起訖會對齊到來源的整格（最多挪半格），畫面、聲音、字幕用同一個長度累加，段數多也不會越差越遠；
   可變幀率的來源輸出成固定幀率，沒有聲音軌的來源照樣剪。剪完量到的長度和算出來的差超過 0.1 秒就不
   交付、回傳 1。
+- 定格淡接（`--soft-join [N]`，預設關）：見下面〈定格淡接〉。
 - 要同時切出好幾個候選給人挑時，每個候選用不同的 `--out-dir`：輸出檔名固定是 `short.mp4`，同一個資料夾會互相覆蓋（手改過的 `short.srt`、`short.txt`、`short.mp4` 會先改名成 `short.before-<時間>` 留著，沒改過的直接換掉）。
+
+### 定格淡接
+
+同一支錄影裡跳過一段時間再接，鏡位沒變，人會在接點「彈」一下。預設照跳剪處理（真人出鏡的短片本來就用跳剪，
+不用遮）。下面三種情況才加 `--soft-join`：
+
+- 使用者說接點看起來像卡住或當機、不要跳剪感；
+- 講課、訪談、致詞這類不想讓人注意到剪過的片；
+- `cut_sheet.py` 標了「可能跳接」，而那個接點不是刻意的、也沒有別的切點可換。
+
+它做的事：來源時間不連續的接點，把前一段最後一格停住，疊在後一段開頭、N 格內淡到看不見（不給 N 是 5 格，
+最多 15）。兩段本來就連著的接點、後一段不到 2N 格的接點照硬切。只有畫面多一層：每段的格數、聲音、總長、
+接點秒數都和硬切相同，所以 `short.srt` 不用位移、`edit_plan.py cuts` 算出的秒數照用。做了幾個接點會印出來，
+也記在 `short.cuts.json` 的 `soft_join`。
+
+不用在：接點前後換了景或換了鏡位（沒有跳接可遮，反而多一層殘影）、後一段開頭就有快動作或轉頭（殘影會拖在
+臉上，先看那一格）。加了之後用 `cut_sheet.py` 再看一次接點。
 
 ## 9:16 直式版（使用者明確要求才做）
 
@@ -3348,6 +3955,12 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_layou
 - 英文大寫與 W、M 這類寬字估得比小寫寬；沒有空白的一長串半形字（網址之類）不會折行，
   太長會直接判成超出。
 
+要燒進 9:16 的字幕先過字幕關卡，固定帶 `--single-line`（直式畫面上一段兩行會疊成兩排，預設一段一行）：
+`subtitle_gate.py "100_Todo/drafts/<video-id>/short-tmp/short.srt" --video "100_Todo/drafts/<video-id>/short-tmp/short.mp4" --single-line`
+（`short.srt` 是切出來的，沒有改字前的那份，不給 `--raw`：這樣是結構層級，**只能燒、不能直接交付**（`outputs.py copy` 會以 3 擋下）。要把短片的字幕檔放進交付資料夾時，對清過字的那份跑
+`subtitle_gate.py short.clean.srt --raw short.vocab.srt …`；切出來之後一個字都沒改、沒有另一份可比，就在 `outputs.py copy` 加 `--allow-unchecked "<理由>"` 寫明）。被擋的段先把字刪短；上面 `vertical-check` 判斷一定要在段內換行才放得下、又不能刪字時，
+那是刻意的例外：拿掉 `--single-line` 重跑，並在回報寫明哪幾段是兩行。
+
 檢查通過後燒字幕，產生中間檔 `short_subtitled.mp4`（只給下一步轉直式用，不交付）。
 `--font-size`、`--margin-v` 有調整的話，和上面檢查時給的值要一樣：
 
@@ -3378,6 +3991,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.
 或其實就是輸入、背景影片（只差大小寫、硬連結都認得出來）時也一樣。
 
 交付時把選好的那支放進 `100_Todo/projects/<video-id>/short/`，不用 `cp`：使用者改過的同名檔會先留著，紀錄檔也不進交付資料夾。
+**先量、過了才放**：下面〈Checks〉的成片量測對 `short-tmp/` 裡要交的那一支跑過、結束碼 0，`short.srt` 過了字幕關卡，`outputs.py` 才會放行（否則以代碼 3 停下）。
 
 ```bash
 T="100_Todo/drafts/<video-id>/short-tmp"; P="100_Todo/projects/<video-id>/short"
@@ -3410,8 +4024,9 @@ Short metadata differs from long-form metadata:
 - Keep 3-6 segments; too many fragments feel incoherent.
 - 長片字幕事後又改字（使用者確認了存疑詞、或發現錯字）時，切自那幾段的短片字幕與純文字也要
   一起改，改完各自重跑 `validate_srt.py`；回報時列出改了哪幾支。
-- 成片量測：`code-animation-video/scripts/check_render.py <短片> --source "100_Todo/drafts/<video-id>/short-tmp/short.mp4"
-  --loudness --out-dir "100_Todo/drafts/<video-id>/short-tmp/render-check"`，直式版再加 `--portrait`（不給 `--out-dir`
+- 成片量測（放進交付資料夾之前，對 `short-tmp/` 裡要交的那一支）：`code-animation-video/scripts/check_render.py <短片> --source "100_Todo/drafts/<video-id>/short-tmp/short.mp4"
+  --loudness --transitions "$(edit_plan.py cuts <清單> --video <剪之前的檔> --result <短片>)" --expect-duration "$(edit_plan.py cuts <清單> --video <剪之前的檔> --total)" --duration-fail
+  --out-dir "100_Todo/drafts/<video-id>/short-tmp/render-check"`（接點與總長的算法見 `edit-plan.md`〈成片上的接點〉），直式版再加 `--portrait`（不給 `--out-dir`
   會把檢查圖放進影片旁邊的資料夾）；結束碼 0 才交，WARN 逐條寫理由，並打開它產生的 `contact_sheet.jpg` 看過。響度偏離只印 WARN：`lufs=` 不在
   −15～−13 就先跑 `mix_audio.py <短片> --normalize-only --target-lufs -14 --out "100_Todo/drafts/<video-id>/short-tmp/short.leveled.mp4"`，
   交付調好的那支。
@@ -3682,6 +4297,37 @@ TikTok 在 y 840 以下較窄的右緣，改成上下兩段；`make_vertical.py`
 2026-12-29（1.3.8，本技能自己的問題，不是上游）：重跑會蓋掉手改過的字幕、文字稿、清單與影片，輸出是捷徑時還會寫穿。文字輸出改走 `outputs.py`，影片走 `probe_media.replace_file`，判斷用 `keep_edits.py`（和 `code-animation-video` 的那一支逐位元相同，測試會比對）；所有寫檔的地方登記在 `tests/write_sites.json`，新增沒登記測試就失敗。
 同日（1.4.0）：文件裡還有 `cp` 把定稿字幕蓋到 `<video-id>.srt` 這類寫法，手改過的會直接不見；加 `outputs.py copy`／`move`／`keep`，文件全部改用它。燒字幕的紀錄改放字幕檔的資料夾；新檔寫好才移走舊檔；被強制結束的半成品下次自動清掉。
 
+2026-12-30（1.6.0，外部教材的字幕詞庫與提問做法，只取做法、文字與程式自己寫）：專有名詞關卡加第 0 步「新片先撈前一版」與
+`review_subtitle_terms.py --from-srt`（列出前一版的英文專名與引號詞、這支片寫法不同的段落；只列不改）；確認過的答案分三種寫回詞彙表；
+拿不準是不是真的有講的句子列給使用者；`vocabulary.example.md` 加用字偏好與英文譯名兩節（都是註解，不會自動套用）；
+`metadata-template.md` 加「哪個平台用哪個檔」與標題的三種角度。提問的規矩改指到 `video-creation-automation/references/quick-intake.md`。
+`SKILL.md` 的〈Common Commands〉原樣搬到 `references/common-commands.md`（內容沒改），`SKILL.md` 從 545 行降到 475 行。
+
+2026-12-30（1.7.0，外部教材兩場直播的教材頁，只取做法、文字自己寫）：`short-video.md` 的候選說明附「可以替換的片段」，
+挑進候選的句子照共用的講稿自查第 3、4、6 條看一次；`metadata-template.md` 加〈只要再製包〉（直播照原樣放時只出可剪的時間點、
+說明與貼文草稿，標草稿後等批准）；`SKILL.md` 補四個指到 `video-creation-automation` 主版本的指標（樣本挑哪一段、靜音看得懂、
+做得好的做法、再製包）。沒有改程式。
+
+2026-12-30（1.9.0，外部教材整份重查找到的缺口，加本技能自己的問題）：成片量測沒過、字幕沒驗過都擋不住交付，改成有程式擋：
+新增 `subtitle_gate.py`（確認表、驗證、排版全過才留通過紀錄），兩支燒錄腳本與 `outputs.py copy … --book` 都認這份紀錄；`outputs.py` 放影片前
+另外問 `code-animation-video/scripts/check_render.py --status`，文件順序改成先量後放。燒錄腳本遇到讀不懂的字幕段不再默默略過。
+剪輯清單、回饋檔不認得的欄位名稱一律擋下（以前打錯會被當成沒寫）；確認表的表頭欄名被改掉時停下。`edit_plan.py cuts` 印出成片上的接點與總長，
+帶給成片量測。`subtitle_lint.py` 加超長擋線、相鄰英文、半形括號、顯示時間太短與純文字分行對口播稿；`srt_to_txt.py --lines`。
+`mix_audio.py` 的預設目標響度從 −16 改成既定的 −14（沒有任何程式不帶目標就呼叫它；刻意用 −16 的對白鏡頭走別的腳本）。
+文件：第 2 步加人名與專有名詞一題、第 4 步加有講稿的分支、對談的附和與複誦預設列出來等確認、清字規則的先後、MacWhisper 與 whisper.cpp
+沒有斷句保護、兩條燒錄路線各自燒出什麼樣子。刻意沒跟的：外掛字幕不放標點（文字稿與章節靠句末標點）、換聽寫引擎順序、底框與換色的燒錄參數
+（另列待辦）、觸發測試題檔（屬於技能建立流程）。
+
+2026-12-30（1.9.1，獨立審查找到的關卡缺口；沒有新功能）：字幕關卡的紀錄記下比對層級與原稿雜湊，`--raw` 指到自己以 2 停下，
+帶過原稿之後不帶原稿重跑會被拒絕（要降就寫 `--downgrade-reason`），沒過的每一次留在紀錄的 history；`--status` 加 `--require`、`--json`。
+`outputs.py`：影片與字幕看兩邊的副檔名再看內容（改名成 `.bin`、`.part` 照樣過關，清單與比法在共用的 `keep_edits.py`），交付資料夾解析成
+真實路徑、不分大小寫地比，字幕要比對過原稿的紀錄；`--no-gate` 燒出來的片在片上留標記、交付時擋下並把每一筆抄進放行紀錄；
+量測替身的環境變數要另一個測試開關才生效；放行理由要是寫得出原因的字；新增 `outputs.py audit` 掃交付資料夾裡沒有來歷的影片與字幕。
+`edit_plan.py cuts` 和 `clip_cut.py` 用同一個片長檢查，`clip_cut.py` 剪完留下實際的段落紀錄、`--result` 拿它核對順序。
+`subtitle_lint.py`：純文字分行的數字行不再被當成段號、`--plain` 不再默默略過其他選項、`--punct none` 補三種標點與隔著空格的半形標點、
+英文字幕不報相鄰英文、詞彙表一條都讀不出來時停下。確認表記下產生時的列數，刪列或只剩勾選那一行都不算確認。
+`mix_audio.py` 配樂量不到響度時印出來。`review_subtitle_terms.py --from-srt` 不收這支片自己的字幕。
+
 ## Codex Adaptation
 
 - The global skill name is `video-processing-automation`.
@@ -3928,6 +4574,19 @@ Power Point=>PowerPoint
 # 同音或近音誤字
 翻例=>範例
 原始黑體=>思源黑體
+
+# 用字偏好（這個頻道固定的寫法；使用者在確認表表態過的記在這裡，下一支片不必再問）
+# 下面三行是範例，開頭有 # 所以不會套用。確定不會誤傷別的詞，才把 # 拿掉變成自動替換；
+# 會誤傷的（單一個字、太短的詞）就留著 # 當提醒，清字時由人照著改。
+# 臺灣=>台灣
+# 裏面=>裡面
+# 部份=>部分
+
+# 英文譯名（英文詞在這個頻道要寫成原文還是中文、中文用哪一個譯名；兩個方向擇一，不要兩條互相改來改去）
+# 一樣先當提醒，確認整份字幕都該換才拿掉 #。英文規則沒有詞界，短的英文字不要寫成自動替換。
+# 提示工程=>Prompt Engineering
+# 代理人=>Agent
+# 大語言模型=>大型語言模型
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_VOCABULARY_EXAMPLE_MD_405F45C5F8
 
 # video-processing-automation/scripts/apply_vocab.py
@@ -4308,9 +4967,13 @@ Pillow 沒有後備字型，所以燒錄前先逐字確認字型畫得出來；�
 這條路線照固定幀率一格一格寫回去，可變幀率的影片會讓畫面和聲音越差越遠，所以燒之前先量
 畫格時間，會差超過 0.1 秒就停下，請先轉成固定幀率（libass 路線沒有這個限制）。
 
+燒之前和 libass 路線一樣先看字幕關卡（subtitle_gate.py）的通過紀錄，也先確認每一段字幕都讀得懂（這條路線以前遇到
+少於三行或時間碼格式不合的段會直接略過、不印訊息）：不過就以結束代碼 6 停下。--no-gate 只給看樣子用：輸出的片會被標成略過關卡
+（交付時會被擋下），並記在輸出旁的「未過關卡放行紀錄.md」。
+
 用法：
   python-tools-python burn_subtitles.py <input_video> <input_srt> <output_video>
-      [--check-frame 檢查.png] [--allow-overflow]
+      [--check-frame 檢查.png] [--allow-overflow] [--no-gate]
   （要 opencv-python-headless 與 Pillow：Item 34 的共用 python-tools 已裝）
 """
 import argparse
@@ -4328,7 +4991,9 @@ import clip_cut
 import edit_plan
 import font_check
 import probe_media
+import subtitle_gate
 import subtitle_layout
+from burn_subtitles_ffmpeg import EXIT_GATE, gate_tag_options, mark_no_gate, subtitle_ready
 
 MAX_DRIFT_SECONDS = 0.1   # 畫面和聲音差到這麼多就看得出嘴型對不上
 
@@ -4401,6 +5066,8 @@ def main():
     parser.add_argument("--check-frame", type=Path, help="檢查用畫面，預設 <srt 主檔名>.burn-check.png")
     parser.add_argument("--allow-overflow", action="store_true",
                         help="有字幕的文字超出畫面時仍然燒（超出的字會被切掉；確定要這樣才用）")
+    parser.add_argument("--no-gate", action="store_true",
+                        help="字幕沒有通過字幕關卡（subtitle_gate.py）也照燒：只給看樣子用，會記在輸出旁的放行紀錄")
     args = parser.parse_args()
     in_video, in_srt, out_video = args.input_video, args.input_srt, args.output_video
 
@@ -4410,10 +5077,18 @@ def main():
         sys.exit(f"SRT not found: {in_srt}")
     if edit_plan.same_file(out_video, in_video) or edit_plan.same_file(out_video, in_srt):
         sys.exit("[ERR] 輸出不能覆寫輸入的影片或字幕")
+    if not subtitle_ready(in_srt, args.no_gate):
+        sys.exit(EXIT_GATE)
 
     # 解析字幕
     subs = parse_srt(in_srt)
     print(f"[INFO] 載入 {len(subs)} 段字幕。")
+    readable = subtitle_gate.read_blocks(in_srt)[0]
+    if len(subs) != readable:      # 這條路線只認「逗號加三位毫秒」的時間碼，其餘寫法的段會被略過
+        print(f"[{'WARN' if args.no_gate else 'STOP'}] 字幕有 {readable} 段，這條路線只讀得懂 {len(subs)} 段"
+              "（時間碼要寫成 00:00:01,000 --> 00:00:02,000）：讀不懂的不會出現在成片上", file=sys.stderr)
+        if not args.no_gate:
+            sys.exit(EXIT_GATE)
 
     font_path, font_index = get_system_font()
     if not font_path:
@@ -4536,6 +5211,7 @@ def main():
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium",
         "-c:a", "copy",
         "-movflags", "+faststart",
+        *gate_tag_options(in_srt, args.no_gate, "burn_subtitles.py", in_video),
         str(tmp_final)
     ]
 
@@ -4555,6 +5231,8 @@ def main():
             probe_media.replace_file(tmp_final, out_video, book=Path(args.input_srt).resolve().parent)  # 交付資料夾裡不留紀錄檔
         except (OSError, ValueError) as exc:
             sys.exit(f"[ERR] 放不到 {out_video}：{exc}")
+        if args.no_gate and not subtitle_gate.state(in_srt)[0]:
+            mark_no_gate(out_video, in_srt, "burn_subtitles.py --no-gate")
         print(f"[OK] 字幕影片製作完成：{out_video}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -4580,6 +5258,12 @@ ffmpeg 缺字時仍會回傳成功，所以燒完會：
 燒之前先估每段字幕的位置（subtitle_layout.py）：libass 沒有行數上限，太長的行會自動折行、
 一路往上疊；疊到高過畫面時最上面幾行就看不到了，而且 ffmpeg 不會報錯。估出會超出畫面
 就以結束代碼 5 停下；行數超過 --max-lines 只警告。
+
+燒之前先看字幕關卡（subtitle_gate.py）的通過紀錄：沒有、沒通過或通過後字幕又改過，以結束代碼 6 停下並印出要跑的
+那一行。只想看燒出來的樣子時加 --no-gate：照燒，但會印明沒有經過關卡，在輸出的片上留標記（寫進它的成片量測紀錄；
+那支腳本不在時寫在片旁的 <片名>.gate-skipped.json），並在輸出旁的「未過關卡放行紀錄.md」記一行。有標記的片交付時會被擋下。
+字幕檔裡一段都讀不懂（空檔、WebVTT）一律以 6 停下；有幾段讀不懂（libass 會直接略過那幾句）也以 6 停下並列出，
+加了 --no-gate 才列出後照燒。
 """
 
 from __future__ import annotations
@@ -4594,13 +5278,60 @@ import tempfile
 import edit_plan
 import font_check
 import font_widths
+import outputs
 import probe_media
+import subtitle_gate
 import subtitle_layout
 
 MISSING_GLYPH_MARKERS = ("failed to find any fallback",)
 EXIT_FONT = 3
 EXIT_GLYPHS = 4
 EXIT_OVERFLOW = subtitle_layout.EXIT_OVERFLOW
+EXIT_GATE = 6
+
+
+def subtitle_ready(srt: Path, no_gate: bool) -> bool:
+    """字幕讀得懂、而且過了字幕關卡才回 True；不行時已經印出原因。兩支燒錄腳本共用。"""
+    try:
+        good, bad = subtitle_gate.read_blocks(srt)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"[STOP] 讀不到字幕 {srt}，要是 UTF-8 文字檔（{type(exc).__name__}）；沒有燒", file=sys.stderr)
+        return False
+    if not good:
+        print(f"[STOP] 字幕 {srt} 裡沒有任何一段讀得懂的 SRT 字幕（空檔，或 WebVTT 要先轉成 SRT）：燒出來會是一支沒有字幕的片，"
+              "沒有燒", file=sys.stderr)
+        return False
+    if bad:
+        print(f"[{'WARN' if no_gate else 'STOP'}] 字幕有 {len(bad)} 段讀不懂，燒的時候會被略過、成片上少這幾句：", file=sys.stderr)
+        for line in bad[:15]:
+            print(f"  - {line}", file=sys.stderr)
+        if not no_gate:
+            print("  修好這幾段再燒（多半是文字中間多了空行，或時間碼打壞了）。", file=sys.stderr)
+            return False
+    return subtitle_gate.require(srt, no_gate)
+
+
+def gate_tag_options(srt: Path, no_gate: bool, by: str, video: Path | None = None) -> list[str]:
+    """給 ffmpeg 的容器標籤選項，寫進片子自己的 comment 標籤，之後用 ffmpeg 由這支片做出來的檔（重新封裝、調響度、重編）都帶著。
+
+    --no-gate 而字幕真的沒過關：寫「略過關卡」，check_render.py 量測時讀到會把標記補回去。
+    字幕過了關：寫「已過字幕關卡」與字幕的 SHA-256；先用 --no-gate 燒過預覽、字幕沒改又正式燒一次時，兩支的影像相同，
+    量測靠這一行（加上對得上的通過紀錄）分得出正式的那一支。輸入的片自己帶著「略過關卡」時不寫，讓原來的標籤留著。"""
+    if not subtitle_gate.state(srt)[0]:
+        return ["-metadata", f"comment={outputs.skip_tag('subtitle', by)}"] if no_gate else []
+    if video is not None and outputs.carries_skip_tag(video):
+        return []
+    return ["-metadata", f"comment={outputs.pass_tag('subtitle', srt)}"]
+
+
+def mark_no_gate(film: Path, srt: Path, by: str) -> None:
+    """--no-gate 燒出來的片：在片上留標記（交付時 outputs.py 與 deliver.py 會擋），草稿資料夾的放行紀錄也記一行。"""
+    what = f"燒進去的字幕 {srt.name} 沒有經過字幕關卡"
+    where, name = outputs.mark_skipped(film, "subtitle", by, what)
+    beside = "標記在這支片的成片量測紀錄裡" if where == "check" else f"成片量測紀錄寫不進標記，標記改放在片旁的 {name}"
+    log = subtitle_gate.note_override(film.parent, film.name, f"{what}（--no-gate；{beside}）", "只看燒出來的樣子")
+    print(f"[WARN] 這支是沒有經過字幕關卡燒的：{beside}，也記在 {log}。交付時會被擋下；字幕過關後要重燒才能交付。",
+          file=sys.stderr)
 
 
 def layout_gate(ffmpeg: str, video: Path, srt: Path, font_size: int, margin_v: int,
@@ -4708,6 +5439,8 @@ def main() -> int:
                         help="估出字幕會超出畫面時仍然燒（確定是誤判才用）")
     parser.add_argument("--check-frame", type=Path,
                         help="檢查用畫面輸出位置，預設 <srt 主檔名>.burn-check.png")
+    parser.add_argument("--no-gate", action="store_true",
+                        help="字幕沒有通過字幕關卡（subtitle_gate.py）也照燒：只給看樣子用，會記在輸出旁的放行紀錄")
     args = parser.parse_args()
 
     ffmpeg = ffmpeg_command()
@@ -4727,6 +5460,9 @@ def main() -> int:
         if edit_plan.same_file(args.out, path):
             print(f"[ERR] 輸出不能覆寫輸入檔 {path}", file=sys.stderr)
             return 2
+
+    if not subtitle_ready(args.srt, args.no_gate):
+        return EXIT_GATE
 
     font_name, font_note = resolve_font(args.font_name)
     if font_name is None:
@@ -4776,6 +5512,7 @@ def main() -> int:
             "copy",
             "-movflags",
             "+faststart",
+            *gate_tag_options(args.srt, args.no_gate, "burn_subtitles_ffmpeg.py", args.video),
             str(temp_output),
         ]
         returncode, glyph_errors = run_and_scan(command)
@@ -4800,6 +5537,8 @@ def main() -> int:
         except (OSError, ValueError) as exc:
             print(f"[ERR] 放不到 {args.out}：{exc}", file=sys.stderr)
             return 1
+    if args.no_gate and not subtitle_gate.state(args.srt)[0]:
+        mark_no_gate(args.out, args.srt, "burn_subtitles_ffmpeg.py --no-gate")
     print(f"Wrote FFmpeg/libass subtitle burn without cropping: {args.out}")
     return 0
 
@@ -4844,6 +5583,9 @@ clip_cut.py — 從長片切多段 + 組片 + 重編 SRT
   --keep-order    照 --segments 寫的順序接（先放結論的倒敘開頭）；預設依時間排序。
                   搭 --plan 時沒有作用（順序看清單的 play_order），會印一行警告
   --audio-fade S  每段頭尾的音訊淡入淡出秒數，避免接點爆音（預設 0.03，0＝不淡）
+  --soft-join [N] 定格淡接（預設關）：來源時間不連續的接點，把前一段最後一格疊在後一段開頭、N 格內淡掉
+                  （不給 N 就是 5 格）。只動畫面：聲音、總長、字幕時間都和硬切一模一樣。
+                  後一段不到 2N 格的接點照硬切。什麼時候用見 references/short-video.md〈定格淡接〉
 
 輸出：
   short.mp4 — ffmpeg trim+concat（重新編碼確保乾淨切點）；先寫本機暫存檔，
@@ -4857,6 +5599,7 @@ from __future__ import annotations
 
 import argparse
 from fractions import Fraction
+import json
 import math
 import re
 import shutil
@@ -4866,16 +5609,23 @@ import tempfile
 from pathlib import Path
 
 import edit_plan
+import keep_edits
 import outputs
 import probe_media
 from resegment import ms_tc
 from srt_to_txt import paragraphs as join_paragraphs
 
 SHORTEST_SEGMENT = edit_plan.SHORTEST_CLIP
+END_SLACK = 0.5             # 段尾可以超出片長多少秒（量片長的誤差）；超過就不剪
+CUTS_SUFFIX = ".cuts.json"
+CUTS_FORMAT = "clip-cuts/1"
 DEFAULT_RATE = Fraction(30)
 HIGHEST_NOMINAL_RATE = 61      # 可變幀率的檔案，名義幀率高過這個多半是時間刻度而不是真的幀率
 LENGTH_TOLERANCE = 0.1         # 成品的畫面或聲音和算出來的長度最多差幾秒
 SLIVER_SECONDS = 0.1           # 切點只帶到一段字幕的邊緣、不到這麼久，就不顯示那段（會一閃而過）
+SOFT_JOIN_FRAMES = 5           # --soft-join 不給數字時淡幾格（30 格的片約六分之一秒）
+SOFT_JOIN_MOST = 15            # 再長就是看得出來的疊化，不是遮跳接
+JUMP_FRAMES = 1.5              # 後一段的開頭和前一段的結尾在來源上差超過這麼多格，才算時間不連續
 
 
 def time_to_seconds(t: str) -> float:
@@ -4953,6 +5703,39 @@ def segments_from_plan(plan_path: Path):
     return [edit_plan.span(clip) for clip in edit_plan.kept_clips(plan)]
 
 
+def within_source(segments, full_dur: float):
+    """每一段都要落在片長裡：段尾超出片長半秒以上、或開頭已經在片尾，丟 ValueError；其餘把段尾截到片長。
+    剪片與 edit_plan.py cuts 算接點都用這一個，兩邊才不會一個擋、一個照印。"""
+    for a, b in segments:
+        if b > full_dur + END_SLACK:
+            raise ValueError(f"段 {a:.2f}-{b:.2f} 超出影片總長 {full_dur:.2f}")
+        if a > full_dur - SHORTEST_SEGMENT:
+            raise ValueError(f"段 {a:.2f}-{b:.2f} 的開頭已經在影片結尾（{full_dur:.2f}）")
+    return [(a, min(b, full_dur)) for a, b in segments]
+
+
+def cuts_record(film: Path) -> Path:
+    """剪出來的片旁邊那份「實際照什麼順序剪了哪幾段」的紀錄。"""
+    return Path(film).with_suffix(CUTS_SUFFIX)
+
+
+def write_cuts_record(film: Path, source: Path, segments, rate: Fraction, soft: int = 0) -> Path:
+    """剪完後記下這支片實際的段落（照播放順序）與接點；edit_plan.py cuts --result 用它核對清單的順序。"""
+    counted, points = 0, []
+    for a, b in segments:
+        counted += frame_span(a, b, rate)[1]
+        points.append(round(frame_seconds(counted, rate), 6))
+    note = {"format": CUTS_FORMAT, "film": Path(film).name, "sha256": keep_edits.digest(film), "source": Path(source).name,
+            "rate": str(rate), "segments": [[round(a, 6), round(b, 6)] for a, b in segments],
+            "points": points[:-1], "total": points[-1]}
+    softened = soft_joins(segments, rate, soft)
+    if softened:   # 只有真的做了定格淡接才多這一欄；points 裡第 i-1 個就是第 i 段開頭的接點
+        note["soft_join"] = {"frames": soft, "points": [points[i - 1] for i in softened]}
+    place = cuts_record(film)
+    keep_edits.write_text(place, json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    return place
+
+
 def check_deps():
     if shutil.which('ffmpeg') is None:
         print("[ERR] 找不到 ffmpeg。", file=sys.stderr)
@@ -5012,18 +5795,52 @@ def planned_seconds(segments, rate: Fraction) -> float:
     return frame_seconds(sum(frame_span(a, b, rate)[1] for a, b in segments), rate)
 
 
-def build_filter(segments, fade: float = 0.03, rate: Fraction = DEFAULT_RATE, with_audio: bool = True) -> str:
+def soft_joins(segments, rate: Fraction, frames: int) -> list[int]:
+    """哪幾段的開頭要定格淡接（段的序號，第二段是 1）。frames 是 0 就一個都不做。
+    只挑來源時間不連續的接點：兩段本來就連著（差不到一格半）的，畫面不會跳，照硬切。
+    後一段不到 2 倍 frames 格的也照硬切，免得整段都罩在前一段的殘影裡。"""
+    if frames <= 0:
+        return []
+    return [i for i in range(1, len(segments))
+            if abs(segments[i][0] - segments[i - 1][1]) * rate > JUMP_FRAMES
+            and frame_span(*segments[i], rate)[1] >= 2 * frames]
+
+
+def hold_format_for(path: Path) -> str:
+    """定格那一層要帶透明度，位元深度跟來源走：10 bit 的來源用 10 bit，成品才不會被降成 8 bit。"""
+    ask = ["ffprobe", "-loglevel", "error", "-of", "csv=p=0", "-show_entries", "stream=pix_fmt", "-select_streams", "V:0"]
+    try:
+        found = subprocess.run([*ask, str(path)], text=True, capture_output=True).stdout.strip()
+    except OSError:
+        found = ""
+    return "yuva420p10le" if re.search(r"p1[0-6](le|be)?$", found) else "yuva420p"
+
+
+def build_filter(segments, fade: float = 0.03, rate: Fraction = DEFAULT_RATE, with_audio: bool = True,
+                 soft: int = 0, hold_format: str = "yuva420p") -> str:
     """concat 的 filter_complex：第 i 段是第 i 個輸入（cut_video 用 -ss／-t 各開一次來源），所以段落順序怎麼排
     都不必把前面的畫面整段解碼暫存在記憶體。
 
     每段畫面剛好 n 格、聲音剛好 n／幀率 秒；來源在段尾少一點時，畫面停在最後一格、聲音補靜音。
-    每段音訊頭尾淡入淡出 fade 秒（段長不到 4 倍 fade 的不淡），接點才不會爆音。"""
+    每段音訊頭尾淡入淡出 fade 秒（段長不到 4 倍 fade 的不淡），接點才不會爆音。
+    soft 大於 0 時，soft_joins() 挑出的接點多一層：前一段最後一格停住 soft 格、透明度一路降到 0，疊在後一段
+    開頭。每段的格數與聲音都沒變，所以總長、接點秒數、字幕時間和硬切相同。"""
     parts = []
+    covered = set(soft_joins(segments, rate, soft))
     for i, (a, b) in enumerate(segments):
         frames = frame_span(a, b, rate)[1]
         length = frame_seconds(frames, rate)
-        parts.append(f"[{i}:v]fps={rate}:start_time=0,tpad=stop=-1:stop_mode=clone,trim=end_frame={frames},"
-                     f"setpts=PTS-STARTPTS[v{i}]")
+        chain = f"[{i}:v]fps={rate}:start_time=0,tpad=stop=-1:stop_mode=clone,trim=end_frame={frames},setpts=PTS-STARTPTS"
+        if i in covered:
+            mode = "yuv420p10" if "p10" in hold_format else "yuv420"
+            chain += f"[b{i}]; [b{i}][h{i}]overlay=eof_action=pass:format={mode}"
+        if i + 1 in covered:   # 這一段的最後一格要借給下一段
+            chain += (f",split[v{i}][t{i}]; [t{i}]trim=start_frame={frames - 1},setpts=PTS-STARTPTS,"
+                      f"tpad=stop={soft - 1}:stop_mode=clone,format={hold_format},"
+                      f"fade=t=out:s=0:n={soft}:alpha=1[h{i + 1}]")
+        else:
+            chain += f"[v{i}]"
+        parts.append(chain)
         if not with_audio:
             continue
         audio = f"[{i}:a]aresample=async=1:first_pts=0,apad,atrim=end={length:.6f},asetpts=PTS-STARTPTS"
@@ -5035,7 +5852,7 @@ def build_filter(segments, fade: float = 0.03, rate: Fraction = DEFAULT_RATE, wi
     return '; '.join(parts)
 
 
-def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03):
+def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03, soft: int = 0):
     """以 filter_complex 取整數格再 concat，重新編碼成固定幀率。"""
     inputs = []
     for a, b in segments:
@@ -5053,7 +5870,8 @@ def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03):
     cmd = [
         'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
         *inputs,
-        '-filter_complex', build_filter(segments, fade, rate, with_audio),
+        '-filter_complex', build_filter(segments, fade, rate, with_audio, soft,
+                                        hold_format_for(input_mp4) if soft else "yuva420p"),
         '-map', '[v]', '-fps_mode', 'cfr', '-r', str(rate),
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
         *sound,
@@ -5174,6 +5992,13 @@ def srt_to_txt(srt_path: Path, txt_path: Path):
     print(f"[OK] {txt_path}（{len(paragraphs)} 段、{sum(len(p) for p in paragraphs)} 字）")
 
 
+def soft_frames_argument(text: str) -> int:
+    """--soft-join 的格數：1 到 SOFT_JOIN_MOST 的整數。"""
+    if not re.fullmatch(r"\d{1,3}", text.strip()) or not 1 <= int(text) <= SOFT_JOIN_MOST:
+        raise argparse.ArgumentTypeError(f"要是 1 到 {SOFT_JOIN_MOST} 的整數格數（收到 {text[:20]!r}）")
+    return int(text)
+
+
 def main():
     ap = argparse.ArgumentParser(description='從長片切多段 + 組片 + SRT 重編')
     ap.add_argument('--input-mp4', type=Path, required=True)
@@ -5190,6 +6015,9 @@ def main():
                     help='照 --segments 寫的順序接（倒敘開頭用）；預設依時間排序')
     ap.add_argument('--audio-fade', type=edit_plan.seconds_argument, default=0.03,
                     help='每段頭尾音訊淡入淡出秒數（預設 0.03；0＝不淡）')
+    ap.add_argument('--soft-join', type=soft_frames_argument, nargs='?', const=SOFT_JOIN_FRAMES, default=0, metavar='N',
+                    help=f'定格淡接：來源時間不連續的接點，前一段最後一格疊在後一段開頭 N 格內淡掉'
+                         f'（不給 N＝{SOFT_JOIN_FRAMES}，最多 {SOFT_JOIN_MOST}）；預設不做。聲音、總長、字幕時間不變')
     args = ap.parse_args()
 
     check_deps()
@@ -5223,14 +6051,11 @@ def main():
     except (OSError, ValueError, subprocess.SubprocessError):
         print(f"[ERR] 讀不到 {args.input_mp4} 的長度：檔案壞掉，或不是影片", file=sys.stderr)
         sys.exit(1)
-    for a, b in segments:
-        if b > full_dur + 0.5:
-            print(f"[ERR] 段 {a:.2f}-{b:.2f} 超出影片總長 {full_dur:.2f}", file=sys.stderr)
-            sys.exit(1)
-        if a > full_dur - SHORTEST_SEGMENT:
-            print(f"[ERR] 段 {a:.2f}-{b:.2f} 的開頭已經在影片結尾（{full_dur:.2f}）", file=sys.stderr)
-            sys.exit(1)
-    segments = [(a, min(b, full_dur)) for a, b in segments]
+    try:
+        segments = within_source(segments, full_dur)
+    except ValueError as exc:
+        print(f"[ERR] {exc}", file=sys.stderr)
+        sys.exit(1)
 
     out_mp4 = args.out_dir / 'short.mp4'
     out_srt = args.out_dir / 'short.srt'
@@ -5245,10 +6070,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="clip-cut-") as temp_directory:
         temp_mp4 = Path(temp_directory) / "short.mp4"
         try:
-            cut_video(args.input_mp4, segments, temp_mp4, fade=max(0.0, args.audio_fade))
+            softly = {"soft": args.soft_join} if args.soft_join else {}   # 沒開就和以前的呼叫一模一樣
+            cut_video(args.input_mp4, segments, temp_mp4, fade=max(0.0, args.audio_fade), **softly)
             check_length(temp_mp4, segments, args.input_mp4)
             deliver(temp_mp4, out_mp4)
             rate = source_facts(args.input_mp4)[0]
+            record = write_cuts_record(out_mp4, args.input_mp4, segments, rate, **softly)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             print(f"[ERR] 短片未交付：{exc}", file=sys.stderr)
             sys.exit(1)
@@ -5257,9 +6084,14 @@ def main():
 
     new_dur = get_duration(out_mp4)
     print(f"\n[DONE] 短片時長 {new_dur:.2f}s（{len(segments)} 段）")
+    if args.soft_join:
+        softened = soft_joins(segments, rate, args.soft_join)
+        print(f"[INFO] 定格淡接 {len(softened)}／{len(segments) - 1} 個接點（各 {args.soft_join} 格；"
+              "其餘是來源本來就連著或後一段太短，照硬切）。聲音、總長、字幕時間和硬切相同")
     print(f"  - {out_mp4}")
     print(f"  - {out_srt}")
     print(f"  - {out_txt}")
+    print(f"  - {record}（實際剪的段落與接點；edit_plan.py cuts --result 會拿它核對清單）")
 
 
 if __name__ == '__main__':
@@ -5416,6 +6248,14 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/edit_plan.py" <<
   fit    清單.json --out 新清單.json        留下的片段總長超過目標時，從分數低的開始拿掉
          [--target 秒數]
   args   清單.json                          印出 clip_cut.py 用的 --segments 字串
+  cuts   清單.json --video 剪之前的那支.mp4   印出成片上每個接點的秒數（逗號分隔），給成片量測的 --transitions
+         [--result 剪出來的片.mp4] [--offset 片頭秒數] [--total]
+                                            --total 改印成片應有的總長；--result 的實際長度和算出來的差超過 0.2 秒就回 1；
+                                            --result 是 clip_cut.py 直接剪出來的那個檔時，另外核對段落與順序（它旁邊的 .cuts.json），
+                                            順序不同也回 1。有一段落在片長外（clip_cut.py 會擋的那種）同樣回 1、不印
+
+不認得的欄位名稱一律算不合格（多半是打錯字：wieght、lokced 會被當成沒寫、用預設值）；真的要放自己的欄位，
+名稱用底線開頭（_note）。
 
 欄位說明見 references/edit-plan.md。時間一律對剪好的那支影片（<video-id>.cut.mp4）。
 結束代碼：0 通過；1 清單內容不合格（含總長超過 limit_seconds）；2 檔案讀不到、不是 UTF-8
@@ -5427,6 +6267,7 @@ from __future__ import annotations
 from pathlib import Path
 import argparse
 import copy
+import difflib
 import hashlib
 import json
 import math
@@ -5451,6 +6292,12 @@ CLOCK_HEAD = re.compile(r"[0-9]{1,6}")
 CLOCK_TAIL = re.compile(r"[0-9]{1,9}(?:\.[0-9]{0,6})?|\.[0-9]{1,6}")
 PLAIN_NUMBER = re.compile(r"[+-]?(?:[0-9]{1,12}(?:\.[0-9]{0,9})?|\.[0-9]{1,9})")
 BIDI_MARKS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+# 清單認得的欄位。打錯的名稱以前會被當成沒寫、默默用預設值（鎖定的片段被拿掉、硬上限消失）。
+PLAN_FIELDS = ("format", "clips", "play_order", "video_seconds", "target_seconds", "limit_seconds",
+               "title", "overall_advice", "review_comment")
+CLIP_FIELDS = ("key", "start", "end", "weight", "keep", "locked", "text", "remark", "dropped_by", "review_comment")
+OWN_FIELD_PREFIX = "_"      # 自訂欄位用底線開頭才放行
+RESULT_TOLERANCE = 0.2      # cuts --result：成片長度和清單算出來的差超過這麼多，接點就不準
 
 
 class PlanError(ValueError):
@@ -5583,11 +6430,24 @@ def digest(plan: dict) -> str:
     return hashlib.sha256(packed.encode("utf-8")).hexdigest()[:16]
 
 
+def unknown_fields(given, known: tuple[str, ...], where: str) -> list[str]:
+    """不在 known 裡、也不是底線開頭的欄位名稱，各回一句說明（附最像的正確名稱）。"""
+    problems = []
+    for name in given:
+        text = str(name)
+        if text in known or text.startswith(OWN_FIELD_PREFIX):
+            continue
+        close = difflib.get_close_matches(text.lower(), known, n=1, cutoff=0.6)
+        hint = f"是不是 {close[0]}？" if close else f"認得的欄位：{'、'.join(known)}"
+        problems.append(f"{where}有不認得的欄位 {text[:40]!r}（{hint}）；自訂欄位的名稱要用底線開頭，例如 _note")
+    return problems
+
+
 def find_problems(plan, video_seconds: float | None = None) -> list[str]:
     """回傳所有問題；空清單代表合格。video_seconds 給了就以它為片長，否則用清單裡的。"""
     if not isinstance(plan, dict):
         return ["最外層必須是物件"]
-    problems: list[str] = []
+    problems: list[str] = unknown_fields(plan, PLAN_FIELDS, "最外層")
     if plan.get("format") != FORMAT:
         problems.append(f"format 必須是 {FORMAT!r}")
     order = plan.get("play_order", "timeline")
@@ -5630,6 +6490,7 @@ def find_problems(plan, video_seconds: float | None = None) -> list[str]:
         else:
             seen.add(key)
             label = f"片段 {key}"
+        problems += unknown_fields(clip, CLIP_FIELDS, label)
         if has_half_character(clip):
             problems.append(f"{label}裡有壞掉的字（半個 emoji 之類），存不成 UTF-8，請重打那一段")
         if "keep" in clip and not isinstance(clip["keep"], bool):
@@ -5857,8 +6718,84 @@ def command_args(args) -> int:
     return 0
 
 
+def cut_points(plan: dict, video: Path) -> tuple[list[float], float]:
+    """回傳（成片時間軸上每個接點的秒數, 成片總長）。和 clip_cut.py 同一套算法：每段取整數格再累加，
+    超出片長的段尾截到片長。video 是剪之前的那支（clip_cut.py --input-mp4）。"""
+    import clip_cut      # 用到才載入：clip_cut 也會載入這個模組
+
+    require_valid(plan)
+    rate = clip_cut.source_facts(video)[0]
+    edges = []
+    counted = 0
+    for start, end in played_segments(plan, video):
+        counted += clip_cut.frame_span(start, end, rate)[1]
+        edges.append(clip_cut.frame_seconds(counted, rate))
+    return edges[:-1], edges[-1]
+
+
+def played_segments(plan: dict, video: Path) -> list[tuple[float, float]]:
+    """照播放順序、實際會剪的 [(起, 訖), ...]。和 clip_cut.py 用同一個片長檢查：有一段落在片長外就丟 PlanError，
+    不會印出一組剪不出來的接點。"""
+    import clip_cut
+
+    try:
+        return clip_cut.within_source([span(clip) for clip in kept_clips(plan)], probe_seconds(video))
+    except ValueError as exc:
+        raise PlanError([f"{exc}：這份清單照 {Path(video).name} 剪不出來（clip_cut.py 也會擋），沒有印接點"]) from None
+
+
+def order_problem(plan: dict, video: Path, result: Path) -> str | None:
+    """成片旁有剪片時留下的段落紀錄、而且就是這支片時，核對清單的段落與順序；對不上回一句說明。
+
+    回 None 是對得上；回空字串是沒有可用的紀錄（這支不是 clip_cut.py 直接剪出來的那個檔，或是舊版剪的）。"""
+    import clip_cut
+
+    place = clip_cut.cuts_record(result)
+    try:
+        note = json.loads(place.read_text(encoding="utf-8"))
+        if note.get("format") != clip_cut.CUTS_FORMAT or note.get("sha256") != keep_edits.digest(result):
+            return ""
+        made = [(float(a), float(b)) for a, b in note["segments"]]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return ""
+    wanted = played_segments(plan, video)
+    same = len(made) == len(wanted) and all(abs(a - c) < 0.002 and abs(b - d) < 0.002 for (a, b), (c, d) in zip(made, wanted))
+    if same:
+        return None
+    def listing(segments):
+        return "、".join(f"{a:.3f}-{b:.3f}" for a, b in segments)
+    return (f"{result.name} 實際是照「{listing(made)}」這個順序剪的（紀錄 {place.name}），這份清單是「{listing(wanted)}」：總長就算一樣，"
+            "接點也不在同一個地方")
+
+
+def command_cuts(args) -> int:
+    plan = load(args.plan)
+    points, total = cut_points(plan, args.video)
+    total += args.offset
+    points = [point + args.offset for point in points]
+    if args.result is not None:
+        actual = probe_seconds(args.result)
+        if abs(actual - total) > RESULT_TOLERANCE:
+            print(f"[STOP] {args.result.name} 實際是 {actual:.3f} 秒，照清單算出來應該是 {total:.3f} 秒：這支片不是照這份清單"
+                  "剪的（清單改過、前面接了片頭卻沒給 --offset，或剪完又剪過）。接點不準，沒有印出；"
+                  "用剪這支片時的那份清單再跑一次", file=sys.stderr)
+            return EXIT_INVALID
+        wrong = order_problem(plan, args.video, args.result)
+        if wrong:
+            print(f"[STOP] {wrong}。接點不準，沒有印出；用剪這支片時的那份清單再跑一次", file=sys.stderr)
+            return EXIT_INVALID
+        if wrong == "":
+            print(f"[INFO] {args.result.name} 旁邊沒有剪片時留下的段落紀錄（clip_cut.py 寫的 .cuts.json，要是同一個檔）："
+                  "只核對了總長，段落順序沒辦法核對。--result 指到 clip_cut.py 直接剪出來的那個檔才核對得到順序",
+                  file=sys.stderr)
+    print(f"[INFO] {len(points) + 1} 段、{len(points)} 個接點，成片應為 {total:.3f} 秒"
+          + ("" if points else "（只有一段，沒有接點）"), file=sys.stderr)
+    print(f"{total:.3f}" if args.total else ",".join(f"{point:.3f}" for point in points))
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="剪輯清單：檢查、依目標長度排段")
+    parser = argparse.ArgumentParser(description="剪輯清單：檢查、依目標長度排段、列出成片上的接點")
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="檢查清單")
     check.add_argument("plan", type=Path)
@@ -5872,6 +6809,13 @@ def main() -> int:
     show = commands.add_parser("args", help="印出 clip_cut.py 的 --segments 參數")
     show.add_argument("plan", type=Path)
     show.set_defaults(run=command_args)
+    cuts = commands.add_parser("cuts", help="印出成片上每個接點的秒數（給 check_render.py --transitions）")
+    cuts.add_argument("plan", type=Path)
+    cuts.add_argument("--video", type=Path, required=True, help="剪之前的那支影片（clip_cut.py 的 --input-mp4）：幀率與片長從它量")
+    cuts.add_argument("--result", type=Path, help="照清單剪出來的片（或由它做成的成片）：核對長度，對不上就回 1、不印接點")
+    cuts.add_argument("--offset", type=seconds_argument, default=0.0, help="成片前面另外接的片頭長度（秒），接點與總長都往後加")
+    cuts.add_argument("--total", action="store_true", help="改印成片應有的總長（秒），給 check_render.py --expect-duration")
+    cuts.set_defaults(run=command_cuts)
     args = parser.parse_args()
     if not args.plan.is_file():
         print(f"[ERR] 找不到清單：{args.plan}", file=sys.stderr)
@@ -6132,7 +7076,8 @@ LINE_PX = FONT_SIZE * CANVAS_HEIGHT / subtitle_layout.SCRIPT_HEIGHT
 FULLWIDTH_PROBES = "字的，。！「Ａあ"
 HALFWIDTH_PROBES = "".join(char for char in string.printable if char.isprintable())
 SHORT_RUN, LONG_RUN, HALF_RUN = 8, 24, 16
-BBOX_LINE = re.compile(r"n:\d+ pts:\S+ pts_time:(\S+)(?: x1:(\d+) x2:(\d+))?")
+# pts_time 只收數字：ffmpeg 的進度列（frame=…）偶爾會緊接在同一行後面，寫成 \S+ 會把「88frame=」整串吃進來
+BBOX_LINE = re.compile(r"n:\d+ pts:\S+ pts_time:(\d+(?:\.\d+)?)(?: x1:(\d+) x2:(\d+))?")
 WIDEST_MEASURABLE = (CANVAS_WIDTH - 4 * subtitle_layout.OUTLINE * CANVAS_HEIGHT / subtitle_layout.SCRIPT_HEIGHT) \
     / (24 * LINE_PX)
 
@@ -6214,7 +7159,7 @@ def measure(font_name: str, ffmpeg: str = "ffmpeg") -> dict:
                                for number, line in enumerate(lines)), encoding="utf-8")
         style = (f"FontName={font_name},FontSize={FONT_SIZE},PrimaryColour=&H00FFFFFF,"
                  "OutlineColour=&H00FFFFFF,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,WrapStyle=2")
-        command = [ffmpeg, "-hide_banner", "-nostdin", "-f", "lavfi", "-i",
+        command = [ffmpeg, "-hide_banner", "-nostdin", "-nostats", "-f", "lavfi", "-i",
                    f"color=c=black:s={CANVAS_WIDTH}x{CANVAS_HEIGHT}:r=1:d={len(lines)}",
                    "-vf", f"subtitles={srt}:force_style='{style}',bbox=min_val=60", "-f", "null", "-"]
         try:
@@ -7054,6 +7999,13 @@ The other scripts in this folder import it. For what an agent copies or writes i
   keep_edits.py move <file> <new place or folder> [--book <folder>]     in place of mv
   keep_edits.py keep <file> ...                                         just before writing over a file oneself
 
+A film or a subtitle file does not go into a delivery folder this way (copy / move stop with exit 2): that road is
+deliver.py (code-animation-video) or outputs.py (video-processing-automation), which ask the checks first. A delivery
+folder is what delivery_place() says: any folder named 01_Final_Output, and 100_Todo/projects/<name>/ itself (the file
+lands right in it). The folders below a project (out/, assets/, scenes/, renders/ ...) are working places: clips,
+B-roll and takes go there with this command, with or without --book. Until 2026-12-30 this command put a film that
+had failed its check into 01_Final_Output without a word.
+
 The SHA-256 of what they make goes into
 .generated.json. On the next run a file that is still exactly what was made is simply replaced. One that differs, that
 has no record (made by hand, or older than this check), that is a link or that was made read-only is moved first and stays
@@ -7091,6 +8043,108 @@ KEPT_NAME = re.compile(r"\.(?:before|prev)-\d{8}-\d{6}")
 LONGEST = 240            # bytes in a file name; most disks stop at 255
 OWNER = ".scratch.json"  # in every scratch() folder: whose it is
 DAY = 86400.0
+# What counts as a film and as subtitles, for every script that guards a delivery folder (one list, shared by the skills
+# that carry this file). An extension not listed here is no proof of anything: deliver.py and outputs.py also probe.
+FILM_SUFFIXES = frozenset({".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts",
+                           ".flv", ".wmv", ".mxf", ".3gp", ".ogv", ".gif"})
+SUBTITLE_SUFFIXES = frozenset({".srt", ".vtt", ".ass"})
+FINAL_FOLDER = "01_Final_Output"
+NEAR_FOLDERS = 64        # folders beside a file's own that nearby() still looks into
+OVERRIDE_NOTE = "未過關卡放行紀錄.md"
+REASON_LETTERS, REASON_KINDS = 4, 3
+
+
+def kind_of(source, target=None) -> str | None:
+    """"film", "subtitle" or None, by the extension (any letter case) of the source or of the name it is to get: a film
+    renamed to .bin on its way in is still told by the name it arrives under. A film wins over subtitles."""
+    endings = {Path(p).suffix.lower() for p in (source, target) if p is not None}
+    return "film" if endings & FILM_SUFFIXES else "subtitle" if endings & SUBTITLE_SUFFIXES else None
+
+
+def real_parts(path) -> list[str]:
+    """The folders and the name of a path as the disk resolves it (links followed, `..` taken out; what does not exist yet
+    is kept as written), each in one letter case: APFS and NTFS open 01_final_output for 01_Final_Output."""
+    path = Path(path).expanduser()
+    try:
+        path = path.resolve()
+    except (OSError, RuntimeError):
+        path = Path(os.path.abspath(path))
+    return [part.casefold() for part in path.parts]
+
+
+def under(path, *names: str) -> bool:
+    """True when the folders `names` (in this order, next to each other, any letter case) are somewhere in the resolved
+    path: under(p, "01_Final_Output"), under(p, "100_Todo", "projects")."""
+    parts, wanted = real_parts(path), [name.casefold() for name in names]
+    return bool(wanted) and any(parts[i:i + len(wanted)] == wanted for i in range(len(parts) - len(wanted) + 1))
+
+
+def delivery_place(path) -> bool:
+    """Is this file's place one finished work is handed over from? Any folder named 01_Final_Output on the way; or the
+    file lies right in 100_Todo/projects/<name>/. A folder below a project (out/, assets/, scenes/, renders/, drafts/)
+    is a working place: until 2026-12-30 (second round) every one of them but seven names counted, and no clip or
+    B-roll could be put into a project with this command."""
+    if under(path, FINAL_FOLDER):
+        return True
+    parts = real_parts(path)
+    return any(parts[i:i + 2] == ["100_todo", "projects"] and len(parts) == i + 4 for i in range(len(parts) - 1))
+
+
+def nearby(path) -> list[Path]:
+    """The folders in which a record of this file's contents may lie after the file was copied or renamed: its own, the
+    one above, and the folders right beside its own (at most NEAR_FOLDERS, by name; hidden ones left out)."""
+    try:
+        own = Path(path).expanduser().resolve().parent
+    except (OSError, RuntimeError):
+        own = Path(os.path.abspath(Path(path).parent))
+    found = [own]
+    if own.parent != own:
+        found.append(own.parent)
+        with contextlib.suppress(OSError):
+            beside = sorted(p for p in own.parent.iterdir() if p != own and not p.name.startswith(".") and p.is_dir())
+            found += beside[:NEAR_FOLDERS]
+    return found
+
+
+def records_near(path, ending: str) -> list[tuple[dict, Path]]:
+    """Every JSON object in a file named *<ending> in the folders nearby(path), with where it is. What cannot be read is
+    left out: a record that is damaged says nothing."""
+    found = []
+    for folder in nearby(path):
+        try:
+            names = sorted(p for p in folder.iterdir() if p.name.endswith(ending) and not p.name.startswith(".keep_edits."))
+        except OSError:
+            continue
+        for place in names:
+            try:
+                told = json.loads(place.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(told, dict):
+                found.append((told, place))
+    return found
+
+
+def reason_problem(text) -> str | None:
+    """Why this is no reason to let something through, or None. A reason has at least 4 letters (any script; digits,
+    punctuation and spaces do not count) of at least 3 different kinds: `1234`, `k`, `....` and `aaaa` are none."""
+    letters = [c for c in " ".join(str(text or "").split()) if c.isalpha()]
+    if len(letters) < REASON_LETTERS or len(set(letters)) < REASON_KINDS:
+        return (f"a reason needs at least {REASON_LETTERS} letters or characters (digits and punctuation do not count), "
+                f"at least {REASON_KINDS} of them different: say what was looked at and why it may pass")
+    return None
+
+
+def note_override(folder, name: str, what: str, reason: str) -> Path:
+    """One more line in the folder's 未過關卡放行紀錄.md: which file, which check it did not pass, why it was let in all the
+    same. Lines are only ever added. The same heading and line as video-processing-automation's subtitle_gate.py writes."""
+    log = Path(folder) / OVERRIDE_NOTE
+    head = "" if log.is_file() else ("# 未過關卡放行紀錄\n\n這個資料夾裡下面這些檔，放進來或做出來的時候有一關沒過、被明確放行。"
+                                    "交付前逐條確認理由還成立。\n\n")
+    line = f"- {time.strftime('%Y-%m-%d %H:%M')} `{name}`：{what}。理由：{' '.join(str(reason).split()) or '（沒有寫）'}\n"
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(head + line)
+    return log
 
 
 def digest(path: Path) -> str:
@@ -7425,6 +8479,17 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if a.book and not a.book.is_dir():
                 raise FileNotFoundError(2, "--book is not a folder", str(a.book))
+            place = a.path / a.source.name if a.path.is_dir() else a.path
+            kind = kind_of(a.source, place)
+            if kind and delivery_place(place):
+                road = next((n for n in ("deliver.py", "outputs.py") if (Path(__file__).resolve().parent / n).is_file()),
+                            "deliver.py (code-animation-video) or outputs.py (video-processing-automation)")
+                print(f"STOP: {a.source.name} is a {kind} file and {place.parent} is a delivery folder (01_Final_Output, or "
+                      f"a project's own folder in 100_Todo/projects/): it goes in through {road}, which asks the check first "
+                      "(a film: check_render.py --status; subtitles: the subtitle gate). A clip, a take or B-roll goes into "
+                      "a folder below the project (out/, assets/, scenes/) with this same command. Nothing was copied.",
+                      file=sys.stderr)
+                return 2
             print(copy(a.source, a.path, a.book, move=a.cmd == "move"))
     except (OSError, shutil.SameFileError) as error:
         print(f"STOP: {error}", file=sys.stderr)
@@ -7646,7 +8711,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" <<
 用法：
   python3 mix_audio.py 影片.mp4 配樂.mp3 --out 成品.mp4 --below-voice 22 --target-lufs -14
   python3 mix_audio.py 影片.mp4 --normalize-only --out 成品.mp4 --target-lufs -14
-  python3 mix_audio.py 沒有聲音的影片.mp4 配樂.mp3 --music-only --out 成品.mp4
+  python3 mix_audio.py 沒有聲音的影片.mp4 配樂.mp3 --music-only --out 成品.mp4 --target-lufs -14
 
 長度以畫面為準：人聲比畫面短就補靜音，片尾畫面不會被剪掉。人聲比畫面長而且真的有聲音時，
 聲音留到講完並印 [WARN]（剪掉會少講一句），畫面不夠長要回頭補。
@@ -7678,6 +8743,7 @@ import edit_plan
 import probe_media
 
 DEFAULT_MUSIC_VOLUME = 0.16
+DEFAULT_TARGET_LUFS = -14.0   # 交片響度的既定值；2026-12-30 以前預設是 -16，沒寫目標的呼叫會比規則小聲 2 dB
 PEAK_CEILING = -2.0        # AAC 編碼會把真峰值推高約 0.2 dB；設 -1.5 時成品量到 -1.3，過不了交付檢查
 RETRY_LU = 0.5             # 和目標差超過這麼多就補一次
 FAIL_LU = 1.0              # 補完還差這麼多就不交付
@@ -7766,6 +8832,8 @@ def voice_chain(seconds: float) -> str:
 def music_chain(seconds: float, gain_db: float, fade_out: float) -> str:
     chain = f"[1:a:0]aresample={RATE},atrim=end={seconds:.6f},asetpts=PTS-STARTPTS,volume={gain_db:.3f}dB"
     fade = min(fade_out, seconds / 2)
+    if fade < fade_out:
+        print(f"[INFO] --fade-out {fade_out:g} 秒超過片長的一半，改成 {fade:g} 秒（片長 {seconds:.2f} 秒）")
     if fade > 0:
         chain += f",afade=t=out:st={seconds - fade:.6f}:d={fade:.6f}"
     return chain
@@ -7834,6 +8902,8 @@ def choose_gain(args, voice: float | None, seconds: float) -> float:
     level = speaking_level(args.video, args.music, seconds, not args.no_duck, voice)
     if not level > -70:
         if args.below_voice is None:       # 指定了係數就照做，只是報不出實際低幾 dB
+            print("[WARN] 量不到配樂的響度（配樂檔幾乎是靜音，或人聲太短）：照音量係數混了，成品裡可能聽不到配樂。"
+                  "試聽確認；配樂檔本身沒聲音就換一首", file=sys.stderr)
             return 20 * math.log10(args.music_volume)
         raise MixError("量不到配樂的響度（配樂幾乎是靜音，或人聲太短）：換一首，或改用 --music-volume", 2)
     gain = voice - args.below_voice - level if args.below_voice is not None else 20 * math.log10(args.music_volume)
@@ -7902,8 +8972,8 @@ def parse_arguments() -> argparse.Namespace:
     cli.add_argument("--no-duck", action="store_true", help="配樂固定音量，不在有人講話時壓低")
     cli.add_argument("--fade-out", type=edit_plan.seconds_argument, default=1.0, metavar="SECONDS",
                      help="配樂在結尾淡出幾秒（預設 1；0＝不淡）")
-    cli.add_argument("--target-lufs", type=edit_plan.finite_argument, default=-16.0,
-                     help="整支片的目標響度，負數（YouTube 約 -14；預設 -16）")
+    cli.add_argument("--target-lufs", type=edit_plan.finite_argument, default=DEFAULT_TARGET_LUFS,
+                     help=f"整支片的目標響度，負數（預設 {DEFAULT_TARGET_LUFS:g}，交片的既定值）")
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--normalize-only", action="store_true", help="不加配樂，只把原片的響度調到目標")
     mode.add_argument("--music-only", action="store_true", help="這支片沒有人聲，只鋪配樂（原本的聲音軌不用）")
@@ -7984,26 +9054,83 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" <<'A
 """輸出怎麼寫：字幕、逐字稿、文字稿、清單都經過這裡，重跑才不會蓋掉有人改過的檔。自己複製、搬移、改寫檔案時用這三個指令，
 不要直接 cp、mv 或蓋掉（<新位置> 可以是資料夾）：
 
-  outputs.py copy <檔> <新位置> [--book <草稿資料夾>]     複製；同名的舊檔照下面的規則留
-  outputs.py move <檔> <新位置> [--book <草稿資料夾>]     搬移
+  outputs.py copy <檔> <新位置> [--book <草稿資料夾>] [--allow-unchecked "<理由>"]     複製；同名的舊檔照下面的規則留
+  outputs.py move <檔> <新位置> [--book <草稿資料夾>] [--allow-unchecked "<理由>"]     搬移
   outputs.py keep <檔> …                                  Agent 自己要改寫這些檔之前先跑：有人改過或來路不明的先留一份
+  outputs.py audit <交付資料夾> [--book <草稿資料夾>] [--json]     交付前掃一次：裡面有沒有沒經過關卡就出現的影片或字幕
 
-放進交付資料夾時加 --book，紀錄（.generated.json）就留在草稿資料夾。規則：
+放進交付資料夾時加 --book，紀錄（.generated.json、.delivery-gates.json）就留在草稿資料夾。規則：
 
 - 還是上次自己寫的原樣：直接換新，不多出檔案。
 - 改過、不是這些腳本寫的、設成唯讀或只是捷徑：先改名成 <檔名>.before-<時間> 留著，並印一行 note。
 - 輸出就是輸入（同一個檔）：原檔一定先留一份，不管是不是自己寫的；沒改過就再跑同一步，不再多留。
 
+放進交付資料夾之前另外過兩道關，沒過就不放、以結束代碼 3 停下。
+
+什麼算交付資料夾：給了 --book；或新位置解析成真實路徑（跟著捷徑走）後，不分大小寫地看，在 100_Todo/projects/ 底下，
+或任何一層叫 01_Final_Output。
+
+什麼算影片或字幕：來源與新位置任一個的副檔名在清單裡（keep_edits.FILM_SUFFIXES、SUBTITLE_SUFFIXES）；副檔名不在
+清單裡的再看內容：ffprobe 找得到真的視訊軌（封面圖、單張圖片不算）就是影片，開頭是 SRT／WebVTT／ASS 的結構就是字幕
+（.txt、.md 不看內容：帶時間碼的逐字稿是正常的交付物）。所以把成片改名成 .bin、.part 再放進來一樣要過關。
+
+- 影片：這支片要有通過的成片量測。用 code-animation-video/scripts/check_render.py --status <檔> --json 問（結束碼 0
+  才算過）；沒量過、量完又改過、量了沒過都不放，訊息會寫要先跑什麼。那支腳本沒裝或還不認得 --status 時查不了，同樣不放。
+  這支片是略過關卡做出來的（燒字幕時加了 --no-gate：成片量測紀錄的 flags，或附近任何一份為這份內容寫的
+  .gate-skipped.json）也不放。標記跟著內容走、不跟著檔名：複製、改名之後照樣認得（看片自己的資料夾、上一層、同層的資料夾）。
+  略過標記先前已經被接受過的片（check_render.py --accept-flags）照放，但不算一般通過：接受理由會抄進放行紀錄，登記為放行。
+- 字幕（.srt）：要有字幕關卡（subtitle_gate.py）的通過紀錄、之後沒改過，而且比對過改字前的原稿（level 是 raw 或 pair）。
+  只查過結構的（沒給 --raw）可以燒、不能直接交付。.vtt、.ass 字幕關卡查不了，一律要寫理由放行。
+- 文字稿、封面、metadata 不受影響；草稿資料夾裡互相複製也不受影響。交付資料夾裡原本就有的檔不會被動到。
+- 確定要放行時加 --allow-unchecked "<理由>"：照放，並在交付資料夾的「未過關卡放行紀錄.md」加一行（哪個檔、哪一關、
+  理由；略過關卡的片另外把每一筆略過各抄一行）。理由至少 4 個字（文字或字母，數字與標點不算）、不能只重複一兩個字。
+- 每一支放進去的影片與字幕都記在 .delivery-gates.json（有 --book 時在草稿資料夾，否則在交付資料夾）：雜湊、是通過還是放行。
+- 理由下限只擋得住空白、數字與湊字（1234、k、aaaa）；隨手敲的四個字母（asdf）擋不住，理由寫得有沒有意義要靠看放行紀錄的人。
+
+audit：列出交付資料夾裡每一個像影片或字幕的檔。有登記（比內容雜湊，不比檔名，所以在裡面改名沒關係）、或旁邊有
+有效通過紀錄的算有來歷；其餘（直接 cp 進來的、放進來之後才改回影片副檔名的、放進來之後又被換掉的）逐一列出。
+點開頭的資料夾也會看；檔名以 .check.json、.gate.json、.gate-skipped.json 結尾的，要真的是一份 JSON 紀錄才略過
+（影片改成這種檔名一樣列出來）。
+結束代碼 0 全部有來歷；1 有來路不明的；2 參數有問題。
+code-animation-video 的 deliver.py 放進來的影片與字幕它自己會登記在同一份 .delivery-gates.json（by 是 deliver.py），這裡一樣認得。
+
+OUTPUTS_CHECK_RENDER 只給測試用：要同時設 OUTPUTS_TEST_MODE=1 才會把成片量測換成它指的腳本，而且每次都印警告、
+放進交付資料夾時在放行紀錄記一行。只設前者會被忽略（照用正式的 check_render.py）並印警告。
+
 判斷靠同一個資料夾裡的 .generated.json（keep_edits.py），刪掉它只會多留一份。影片走 probe_media.replace_file，規則相同。
 keep_edits.py 和 code-animation-video 的那一支逐位元相同（tests/test_outputs.py 會比對），要改就改那邊再複製過來。
+
+結束代碼：0 完成；2 檔案或參數有問題；3 沒過交付前的關卡，沒有放。
 """
 from __future__ import annotations
 
+import argparse
+from datetime import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import edit_plan
 import keep_edits
+
+SKILLS = Path(__file__).resolve().parents[2]
+CHECK_RENDER = SKILLS / "code-animation-video" / "scripts" / "check_render.py"
+EXIT_GATE = 3
+GATED_SUBTITLES = {".srt"}   # 字幕關卡查得了的格式；清單裡其他字幕格式一律要寫理由放行
+TEXT_DOCUMENTS = {".txt", ".md"}
+DELIVERY_PARENTS = (("100_todo", "projects"), ("01_final_output",))
+MANIFEST = ".delivery-gates.json"
+MANIFEST_FORMAT = "delivery-gates/1"
+SKIP_MARK = ".gate-skipped.json"          # check_render.py 不在或還不認得 --flag 時，略過關卡的片旁邊留的標記
+SKIP_FORMAT = "gate-skipped/1"
+STILL_FORMATS = ("image2", "_pipe", "ico", "apng", "tty", "lrc")     # ffprobe 的 format_name：單張圖片與文字
+SRT_HEAD = re.compile(r"\A\s*\d+[ \t]*\r?\n[ \t]*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}[ \t]*-->")
+OTHER_SUBTITLE_HEAD = re.compile(r"\A\s*(?:WEBVTT\b|\[Script Info\])")
+TEST_SWITCH, TEST_SCRIPT = "OUTPUTS_TEST_MODE", "OUTPUTS_CHECK_RENDER"
 
 
 def save_text(path: Path, text: str, *sources: Path | None) -> None:
@@ -8018,11 +9145,448 @@ def save_text(path: Path, text: str, *sources: Path | None) -> None:
         keep_edits.note(path.parent, {key: keep_edits.digest(path)})
 
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+def reason_problem(text: str) -> str | None:
+    """放行或降級的理由夠不夠格；夠回 None，不夠回一句說明。字只算文字與字母，數字、標點、空白不算。"""
+    if keep_edits.reason_problem(text):       # 規則的主版本在 keep_edits.py，三個技能共用
+        return (f"要寫理由：至少 {keep_edits.REASON_LETTERS} 個字（文字或字母；數字、標點不算），而且至少有 "
+                f"{keep_edits.REASON_KINDS} 種不同的字。這一行會留在紀錄裡，寫給之後看的人。")
+    return None
+
+
+def content_kind(path: Path) -> str | None:
+    """看內容：副檔名被改掉的影片或字幕。ffprobe 不在時只認得出字幕。"""
+    path = Path(path)
+    if path.suffix.casefold() not in TEXT_DOCUMENTS:
+        try:
+            with open(path, "rb") as handle:
+                head = handle.read(4096).decode("utf-8-sig", errors="ignore")
+        except OSError:
+            head = ""
+        if SRT_HEAD.search(head) or OTHER_SUBTITLE_HEAD.search(head):
+            return "subtitle"
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    try:
+        done = subprocess.run([ffprobe, "-v", "error", "-show_entries",
+                               "format=format_name:stream=codec_type:stream_disposition=attached_pic", "-of", "json", str(path)],
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        found = json.loads(done.stdout or "{}")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if not isinstance(found, dict):
+        return None
+    container = str((found.get("format") or {}).get("format_name") or "")
+    if not container or any(mark in container for mark in STILL_FORMATS):
+        return None
+    for stream in found.get("streams") or []:
+        if stream.get("codec_type") == "video" and not (stream.get("disposition") or {}).get("attached_pic"):
+            return "film"
+    return None
+
+
+def kind_of(source: Path, target: Path | None = None) -> str | None:
+    """這個檔放進交付資料夾時算影片、字幕，還是都不是：先看兩邊的副檔名，再看來源的內容。"""
+    return keep_edits.kind_of(source, target) or content_kind(source)
+
+
+def is_delivery(target: Path, book: Path | None) -> bool:
+    """是不是在放進交付資料夾：給了 --book，或新位置（真實路徑、不分大小寫）在 100_Todo/projects/ 底下或某一層是 01_Final_Output。"""
+    if book is not None:
+        return True
+    return any(keep_edits.under(target, *names) for names in DELIVERY_PARENTS)
+
+
+def check_script() -> tuple[Path, bool]:
+    """（要用哪一支成片量測, 是不是測試替身）。替身要兩個環境變數都設才生效。"""
+    wanted = os.environ.get(TEST_SCRIPT)
+    if wanted and os.environ.get(TEST_SWITCH) == "1":
+        return Path(wanted), True
+    if wanted:
+        print(f"[WARN] 環境變數 {TEST_SCRIPT} 被忽略：它只給測試用（要同時設 {TEST_SWITCH}=1）。這次照用正式的 {CHECK_RENDER}。",
+              file=sys.stderr)
+    return CHECK_RENDER, False
+
+
+def render_report(video: Path) -> dict:
+    """問成片量測的結果：{"result": pass／fail／unknown, "said", "flags", "downgraded", "stand_in"}。
+
+    看 check_render.py --status <片> --json 的結束碼：0 是有紀錄、成片沒改過、結果通過；1 是沒量過、改過、沒通過或被標成
+    略過關卡。JSON 只拿來補說明（flags、downgraded）；對方還不認得 --json 時退回只帶 --status。其他結束碼與找不到腳本
+    都算查不了。這裡不直接讀 <片名>.check.json。"""
+    script, stand_in = check_script()
+    out = {"result": "unknown", "said": "", "flags": [], "accepted": [], "downgraded": [], "waivers": [], "why": "",
+           "stand_in": stand_in, "script": script}
+    if not script.is_file():
+        out["said"] = f"找不到成片量測腳本 {script}（code-animation-video 沒裝）"
+        return out
+    done = None
+    for extra in (["--json", "--strict"], []):       # 舊版不認得 --json／--strict（argparse 回 2）時退回只帶 --status
+        try:
+            done = subprocess.run([sys.executable, str(script), "--status", str(video), *extra], capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL, timeout=900)
+        except (OSError, subprocess.SubprocessError) as exc:
+            out["said"] = f"跑不了 {script}（{type(exc).__name__}）"
+            return out
+        if done.returncode in (0, 1) or "unrecognized arguments" not in (done.stdout + done.stderr):
+            break
+    said = (done.stdout + done.stderr).strip()
+    last = said.splitlines()[-1] if said else ""
+    try:
+        told = json.loads(done.stdout)
+    except ValueError:
+        told = None
+    if isinstance(told, dict):
+        # 交付時已經接受過的略過（accepted 有值）不再擋，但要記進放行紀錄；其餘每一筆都要擋
+        every = [flag for flag in told.get("flags") or [] if isinstance(flag, dict)]
+        out["flags"] = [flag for flag in every if not flag.get("accepted")]
+        out["accepted"] = [flag for flag in every if isinstance(flag.get("accepted"), dict)]
+        lowered = told.get("downgraded") or []
+        out["downgraded"] = [describe_lowering(item) for item in (lowered if isinstance(lowered, list) else [lowered])]
+        waivers = [str(item) for item in told.get("waivers") or []] if isinstance(told.get("waivers"), list) else []
+        out["waivers"], out["why"] = waivers, str(told.get("why") or "")
+        last = str(told.get("line") or f"status={told.get('status')}")
+    if done.returncode == 0:
+        out.update(result="pass", said=last)
+    elif done.returncode == 1:
+        out.update(result="fail", said=last)
+    elif "unrecognized arguments" in said or "--status" in said:
+        out["said"] = f"{script.name} 還不認得 --status（要 code-animation-video 的新版）"
+    else:
+        out["said"] = f"{script.name} --status 以代碼 {done.returncode} 結束：{last[:200]}"
+    return out
+
+
+def describe_lowering(item) -> str:
+    """成片量測紀錄裡「這次比上次寬鬆」的一項，寫成一句。"""
+    if not isinstance(item, dict):
+        return str(item)
+    said = f"{item.get('item')}：{item.get('from')} → {item.get('to')}"
+    return said + (f"（理由：{item['reason']}）" if item.get("reason") else "")
+
+
+def render_status(video: Path) -> tuple[str, str]:
+    """（pass／fail／unknown, 那支腳本說了什麼或查不了的原因）。"""
+    told = render_report(video)
+    return told["result"], told["said"]
+
+
+def flag_key(flag: dict) -> tuple:
+    return tuple(str(flag.get(key) or "") for key in ("gate", "by", "reason", "at"))
+
+
+def skip_marks(film: Path) -> list[dict]:
+    """附近（片自己的資料夾、上一層、同層的資料夾）任何一份 .gate-skipped.json 記的略過；雜湊等於這支片才算。
+
+    不看檔名：片複製或改名之後，標記檔還叫原來的名字，內容卻還是同一支。"""
+    try:
+        digest = keep_edits.digest(film)
+    except OSError:
+        return []
+    found, seen = [], set()
+    for told, _ in keep_edits.records_near(film, SKIP_MARK):
+        if told.get("format") != SKIP_FORMAT or told.get("sha256") != digest:
+            continue
+        for flag in told.get("flags") or []:
+            if isinstance(flag, dict) and flag_key(flag) not in seen:
+                seen.add(flag_key(flag))
+                found.append(flag)
+    return found
+
+
+def skip_tag(gate: str, by: str) -> str:
+    """略過關卡燒出來的片，寫進容器 comment 標籤的那一行。ffmpeg 之後由這支片做出來的檔（重新封裝、重編、調響度）
+    預設都會帶著它；check_render.py 量測時讀到就把標記補回去。清掉標籤（-map_metadata -1）或接在別支片後面就沒了。"""
+    return f"gate-skipped gate={gate} by={by.split()[0]} at={datetime.now().strftime('%Y-%m-%dT%H:%M:%S')}"
+
+
+def pass_tag(gate: str, subtitles: Path) -> str:
+    """過了關卡燒出來的片，寫進容器 comment 標籤的那一行：哪一關、燒進去的那份字幕的 SHA-256。
+
+    check_render.py 量測時讀到、而且在片附近找得到同一份字幕、字幕關卡對它仍回通過，才不沿用「影像相同的另一支片」
+    （先用 --no-gate 燒的預覽）帶來的字幕標記。光有這一行不算數：誰都打得出來，要對得上真的通過紀錄。"""
+    return f"gate-passed gate={gate} srt={keep_edits.digest(subtitles)}"      # 不寫時間：同樣的輸入重燒要得到逐位元相同的檔
+
+
+def carries_skip_tag(video: Path) -> bool:
+    """這支片自己的標籤是不是寫著略過關卡（拿略過關卡燒的片再加工時，那個標籤要留著）。查不了當作沒有。"""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return False
+    try:
+        done = subprocess.run([ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", str(video)],
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        tags = (json.loads(done.stdout or "{}").get("format") or {}).get("tags") or {}
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+        return False
+    return any("gate-skipped gate=" in str(value) for value in tags.values())
+
+
+def mark_skipped(film: Path, gate: str, by: str, reason: str) -> tuple[str, str]:
+    """把一支略過關卡做出來的片標起來。回傳（標在哪：check／sidecar, 檔或說明）。
+
+    先請 check_render.py --flag 寫進那支片的量測紀錄；它不在或還不認得 --flag 就在片旁寫 <片名>.gate-skipped.json。"""
+    film = Path(film)
+    script, _ = check_script()
+    if script.is_file():
+        try:
+            done = subprocess.run([sys.executable, str(script), "--flag", str(film), "--gate", gate, "--by", by, "--reason", reason],
+                                  capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=900)
+            if done.returncode == 0:
+                return "check", f"{film.name}.check.json"
+        except (OSError, subprocess.SubprocessError):
+            pass
+    place = film.with_name(film.name + SKIP_MARK)
+    own = keep_edits.records_near(film, SKIP_MARK)
+    flags = next((list(told.get("flags") or []) for told, where in own
+                  if where == place.resolve() and told.get("sha256") == keep_edits.digest(film)), [])
+    flags.append({"gate": gate, "by": by, "reason": reason, "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+    note = {"format": SKIP_FORMAT, "file": film.name, "sha256": keep_edits.digest(film), "flags": flags}
+    keep_edits.write_text(place, json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    return "sidecar", place.name
+
+
+def flag_line(flag: dict) -> str:
+    return (f"{flag.get('gate') or '某一關'}（{flag.get('by') or '沒寫是誰'}；{' '.join(str(flag.get('reason') or '').split()) or '沒寫原因'}"
+            f"；{flag.get('at') or '沒寫時間'}）")
+
+
+def film_problem(source: Path) -> tuple | None:
+    """（放行紀錄用的一句, 給人看的說明, 另外要記的幾句[, 先前接受過的略過：(一句, 當時的理由)]）；沒事回 None。"""
+    told = render_report(source)
+    result, said, script = told["result"], told["said"], told["script"]
+    known = {flag_key(flag) for flag in told["flags"] + told["accepted"]}
+    flags = told["flags"] + [flag for flag in skip_marks(source) if flag_key(flag) not in known]
+    extra = [f"成片量測用的是測試替身 {script}（{TEST_SWITCH}=1）"] if told["stand_in"] else []
+    # 先前被接受過的略過：照放，但每一筆連同當時的理由抄進放行紀錄，登記為放行（不是一般通過）
+    earlier = [(f"略過關卡做出來的片：{flag_line(flag)}；先前已由 {flag['accepted'].get('by') or '沒寫是誰'} 接受"
+                f"（{flag['accepted'].get('at') or '沒寫時間'}）", " ".join(str(flag["accepted"].get("reason") or "").split()))
+               for flag in told["accepted"]]
+    if told["stand_in"]:
+        print(f"[WARN] 測試模式：成片量測被 {TEST_SCRIPT} 換成 {script}，不是正式的 check_render.py。", file=sys.stderr)
+    how = (f"  先量這一支（結束碼 0 才算過；量完之後這個檔再有任何修改，含調響度與重新編碼，都要重量）：\n"
+           f"    python3 \"{script}\" \"{source}\" --source \"<剪好未燒字幕的檔>\" --loudness --out-dir \"<草稿資料夾>/render-check\"\n"
+           f"  完整指令（接點、指定長度、直式版）見 references/common-commands.md。")
+    if flags:
+        listed = "\n".join(f"  - {flag_line(flag)}" for flag in flags)
+        return (f"這支片是略過關卡做出來的（{'；'.join(flag_line(flag) for flag in flags)}）",
+                f"[STOP] 這支片是略過關卡做出來的，不放進交付資料夾：{source}\n{listed}\n"
+                f"  過了那一關再重做一支（字幕過關後重燒），重新量測後才交付。", extra)
+    if result == "pass":
+        print(f"[INFO] 成片量測：通過（{said}）" if said else "[INFO] 成片量測：通過")
+        if told["waivers"] and not told["why"]:
+            print(f"[WARN] 這支片量測時用了放行旗標（{'、'.join(told['waivers'])}）卻沒有寫理由：重量時加 --why \"<理由>\"，"
+                  "交付說明裡也要寫明。", file=sys.stderr)
+        if earlier:
+            print(f"[WARN] 這支片有 {len(earlier)} 筆略過關卡的標記先前已被接受：照放，但登記為放行，理由抄進放行紀錄。", file=sys.stderr)
+        return ("", "", extra, earlier) if extra or earlier else None
+    if told["downgraded"] and result == "fail":
+        lowered = "；".join(told["downgraded"])
+        return (f"成片量測放寬過期望（{lowered}）",
+                f"[STOP] 這支片的成片量測放寬過期望（--loosen），不直接放進交付資料夾：{source}\n  {lowered}\n"
+                f"  照原本較嚴的期望重量一次；確定放寬是對的才用 --allow-unchecked 寫明。", extra)
+    if result == "fail":
+        return (f"成片量測沒有通過的紀錄（{said or '沒量過、量完又改過，或量了沒過'}）",
+                f"[STOP] 成片量測沒過，不放進交付資料夾：{source}\n  {said or '沒量過、量完又改過，或量了沒過'}\n{how}", extra)
+    return (f"成片量測查不了（{said}）",
+            f"[STOP] 查不了這支片有沒有通過成片量測，不放進交付資料夾：{source}\n  {said}\n{how}\n"
+            f"  量過、而且結束碼是 0，只是查不了紀錄時，才用 --allow-unchecked 放行。", extra)
+
+
+def subtitle_problem(source: Path, named: Path | None = None) -> tuple[str, str, list[str]] | None:
+    import subtitle_gate      # 用到才載入：subtitle_gate 也會載入這個模組
+
+    suffixes = {Path(path).suffix.casefold() for path in (source, named) if path is not None}
+    other = sorted(suffixes & (keep_edits.SUBTITLE_SUFFIXES - GATED_SUBTITLES))
+    if other:
+        return (f"字幕關卡查不了 {'、'.join(other)}（只查得了 SRT）",
+                f"[STOP] 字幕關卡只查得了 SRT，{'、'.join(other)} 查不了，不放進交付資料夾：{source}\n"
+                f"  從過了關的 SRT 轉出來的，用 --allow-unchecked 寫明是從哪一份轉的。", [])
+    now = subtitle_gate.status(source, "raw")
+    if now["meets"]:
+        print(f"[INFO] 字幕關卡：{now['said']}")
+        if now.get("raw_swap_reason"):       # 上次對原稿沒過、這次換了一份原稿才過：照放，但不算一般通過
+            return ("", "", [], [(f"字幕關卡：上次拿 {now.get('raw_swapped_from') or '另一份原稿'} 比沒過，換了一份原稿之後通過",
+                                  now["raw_swap_reason"])])
+        return None
+    more = ""
+    if now["passed"]:
+        more = ("\n  這份只查過結構、沒有比對原稿：帶 --raw \"<改字前的那份.srt>\" 再跑一次字幕關卡。"
+                "真的沒有原稿（舊專案、別人交來的字幕、切好的短片字幕）才用 --allow-unchecked 寫明。")
+    return (f"字幕關卡：{now['said']}",
+            f"[STOP] 字幕關卡：{now['said']}，不放進交付資料夾：{source}\n{subtitle_gate.how_to_pass(source)}{more}", [])
+
+
+def gate_problem(source: Path, target: Path | None = None) -> tuple[str, str, list[str]] | None:
+    """這個檔放進交付資料夾前有沒有哪一關沒過。
+
+    回傳（放行紀錄用的一句, 給人看的完整說明, 另外要記進放行紀錄的幾句[, 先前放行過的：(一句, 當時的理由)]）；沒問題回
+    None。第一項是空字串代表關卡過了、但有事要記（測試替身、先前接受過的略過、換過原稿）。"""
+    kind = kind_of(source, target)
+    if kind == "film":
+        return film_problem(source)
+    if kind == "subtitle":
+        return subtitle_problem(source, target)
+    return None
+
+
+def manifest_place(folder: Path, book: Path | None) -> Path:
+    return Path(book if book is not None else folder) / MANIFEST
+
+
+def read_manifest(place: Path) -> dict:
+    try:
+        told = json.loads(Path(place).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    files = told.get("files") if isinstance(told, dict) and told.get("format") == MANIFEST_FORMAT else None
+    return files if isinstance(files, dict) else {}
+
+
+def register(target: Path, book: Path | None, kind: str, gate: str) -> None:
+    """記下這支放進交付資料夾的影片或字幕：內容雜湊、種類、是通過還是放行。登記檔寫不進去只提醒，不擋交付。"""
+    place = manifest_place(target.parent, book)
+    files = read_manifest(place)
+    files[keep_edits.digest(target)] = {"name": target.name, "kind": kind, "gate": gate, "to": str(target.parent),
+                                         "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "by": "outputs.py"}
+    text = json.dumps({"format": MANIFEST_FORMAT, "files": files}, ensure_ascii=False, indent=2) + "\n"
+    try:
+        keep_edits.write_text(place, text)
+    except OSError as exc:
+        print(f"[WARN] 交付登記寫不進 {place}（{exc}）；outputs.py audit 會把這個檔當成來路不明。", file=sys.stderr)
+
+
+def is_json_record(path: Path) -> bool:
+    """真的是一份 JSON 紀錄（一個物件），不是改了檔名的影片或字幕。"""
+    try:
+        if path.stat().st_size > 8 * 1024 * 1024:
+            return False
+        return isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+    except (OSError, ValueError):
+        return False
+
+
+def audit(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="outputs.py audit", description="掃交付資料夾：有沒有沒經過關卡就出現的影片或字幕")
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--book", type=Path, help="草稿資料夾（放進來時給 --book 的那一個；登記檔在那裡）")
+    parser.add_argument("--json", action="store_true", help="把結果印成一個 JSON 物件")
+    args = parser.parse_args(argv)
+    if not args.folder.is_dir() or (args.book is not None and not args.book.is_dir()):
+        print(f"STOP: 找不到資料夾 {args.folder if not args.folder.is_dir() else args.book}", file=sys.stderr)
+        return 2
+    import subtitle_gate
+
+    known = {**read_manifest(args.folder / MANIFEST), **(read_manifest(args.book / MANIFEST) if args.book else {})}
+    accounted, unaccounted = [], []
+    for path in sorted(args.folder.rglob("*")):
+        inside = path.relative_to(args.folder)
+        # 點開頭的資料夾照樣看（以前整個跳過，片藏在 .cache/ 裡就掃不到）；只略過這些腳本自己的紀錄檔與暫存
+        if not path.is_file() or path.name in (subtitle_gate.OVERRIDE_LOG, MANIFEST, keep_edits.RECORD, keep_edits.OWNER, ".DS_Store"):
+            continue
+        if path.name.endswith((subtitle_gate.RECORD_SUFFIX, SKIP_MARK, ".check.json")) and is_json_record(path):
+            continue
+        kind = kind_of(path)
+        if kind is None:
+            continue
+        entry = known.get(keep_edits.digest(path))
+        marks = skip_marks(path) if kind == "film" else []
+        if isinstance(entry, dict) and not (marks and entry.get("gate") != "allowed"):
+            accounted.append({"file": str(inside), "kind": kind, "gate": entry.get("gate")})
+            continue
+        if kind == "film":
+            told = render_report(path)
+            if told["result"] == "pass" and not marks and not told["flags"]:
+                accounted.append({"file": str(inside), "kind": kind, "gate": "pass"})
+                continue
+            why = ("是略過關卡做出來的" if marks or told["flags"] else
+                   f"沒有交付登記，旁邊也沒有有效的成片量測紀錄（{told['said'] or '查不了'}）")
+        elif path.suffix.casefold() in GATED_SUBTITLES and subtitle_gate.status(path, "raw")["meets"]:
+            accounted.append({"file": str(inside), "kind": kind, "gate": "pass"})
+            continue
+        else:
+            why = "沒有交付登記，旁邊也沒有層級夠的字幕關卡通過紀錄"
+        unaccounted.append({"file": str(inside), "kind": kind, "why": why})
+    if args.json:
+        print(json.dumps({"ok": not unaccounted, "accounted": accounted, "unaccounted": unaccounted}, ensure_ascii=False))
+    else:
+        for item in accounted:
+            print(f"[OK] {item['file']}（{item['kind']}；{'放行，理由在放行紀錄' if item['gate'] == 'allowed' else '過了關卡'}）")
+        for item in unaccounted:
+            print(f"[FAIL] {item['file']}（{item['kind']}）：{item['why']}")
+        if unaccounted:
+            print(f"[FAIL] {len(unaccounted)} 個影片或字幕來路不明：不是用 outputs.py copy/move 放進來的，或放進來之後內容被換過。\n"
+                  "  從草稿資料夾用 outputs.py copy <檔> <交付資料夾> --book <草稿資料夾> 重放一次（會過關卡）；"
+                  "確定要留就在那一行加 --allow-unchecked \"<理由>\"。")
+        else:
+            print(f"[OK] 交付資料夾 {args.folder}：{len(accounted)} 個影片或字幕都有來歷")
+    return 1 if unaccounted else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
-        sys.exit(0 if len(sys.argv) > 1 else 2)
-    sys.exit(keep_edits.main())
+        return 0 if argv else 2
+    if argv[0] == "audit":
+        return audit(argv[1:])
+    if argv[0] not in ("copy", "move"):
+        return keep_edits.main(argv)
+    parser = argparse.ArgumentParser(prog=f"outputs.py {argv[0]}", description="複製或搬移；放進交付資料夾前先過成片量測與字幕關卡")
+    parser.add_argument("source", type=Path)
+    parser.add_argument("path", type=Path)
+    parser.add_argument("--book", type=Path, help="紀錄檔留在哪個資料夾（放進交付資料夾時給草稿資料夾）")
+    parser.add_argument("--allow-unchecked", metavar="理由",
+                        help="成片量測或字幕關卡沒過也照放；理由會記進交付資料夾的「未過關卡放行紀錄.md」")
+    args = parser.parse_args(argv[1:])
+    reason = " ".join((args.allow_unchecked or "").split())
+    if args.allow_unchecked is not None and reason_problem(reason):
+        print(f"STOP: --allow-unchecked {reason_problem(reason)}", file=sys.stderr)
+        return 2
+    target = args.path / args.source.name if args.path.is_dir() else args.path
+    problem, kind = None, None
+    if args.source.is_file() and is_delivery(target, args.book):
+        kind = kind_of(args.source, target)
+        problem = gate_problem(args.source, target)
+        if problem and problem[0] and args.allow_unchecked is None:
+            print(problem[1] + "\n  確定要照放：加 --allow-unchecked \"<理由>\"（會記在交付資料夾的「未過關卡放行紀錄.md」）。",
+                  file=sys.stderr)
+            return EXIT_GATE
+    # 直接呼叫 keep_edits.copy：它的命令列現在會拒絕把影片與字幕放進交付資料夾（要人走這支腳本），關卡在上面已經過了
+    try:
+        if args.book and not args.book.is_dir():
+            raise FileNotFoundError(2, "--book is not a folder", str(args.book))
+        print(keep_edits.copy(args.source, args.path, args.book, move=argv[0] == "move"))
+    except (OSError, shutil.SameFileError) as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        return 2
+    code = 0
+    if kind == "subtitle" and args.source.suffix.casefold() == ".srt" and not args.source.stem.casefold().endswith((".en", "_en", "-en")):
+        import subtitle_spot      # 只提醒：沒抽點對聲音也照放
+
+        line = subtitle_spot.told(target if target.is_file() else args.source)
+        print(line, file=sys.stdout if line.startswith("[INFO]") else sys.stderr)
+    earlier = list(problem[3]) if problem and len(problem) > 3 else []
+    if kind:
+        register(target, args.book, kind, "allowed" if problem and (problem[0] or earlier) else "pass")
+    if problem:
+        import subtitle_gate
+
+        log = None
+        if problem[0]:
+            log = subtitle_gate.note_override(target.parent, target.name, f"{problem[0]}，仍放進交付資料夾", reason)
+            print(f"[WARN] 沒過關卡、照 --allow-unchecked 放行：{problem[0]}。已記在 {log}", file=sys.stderr)
+        for line in problem[2]:
+            log = subtitle_gate.note_override(target.parent, target.name, line, reason or "測試模式")
+        for line, why in earlier:
+            log = subtitle_gate.note_override(target.parent, target.name, line, why)
+        if log and not problem[0]:
+            print(f"[WARN] 已記在 {log}" + ("（先前放行過的，登記為放行）" if earlier else ""), file=sys.stderr)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_OUTPUTS_PY_B70A91486B
 
 # video-processing-automation/scripts/plan_review.py
@@ -8062,6 +9626,9 @@ import edit_plan
 import keep_edits
 
 FEEDBACK_FORMAT = "edit-feedback/1"
+# 回饋檔認得的欄位；打錯的名稱（coment）以前會讓那則留言默默不見
+FEEDBACK_FIELDS = ("format", "plan_digest", "exported_at", "general_comment", "decisions")
+DECISION_FIELDS = ("key", "verdict", "comment")
 VERDICTS_FOR_KEPT = ("keep", "drop")
 VERDICTS_FOR_SPARE = ("leave", "restore")
 COMMENT_LIMIT = 2000
@@ -8330,7 +9897,7 @@ def check_feedback(plan: dict, feedback) -> list[str]:
     """回傳回饋檔的所有問題；空清單代表可以套用。"""
     if not isinstance(feedback, dict):
         return ["回饋檔最外層必須是物件"]
-    problems: list[str] = []
+    problems: list[str] = edit_plan.unknown_fields(feedback, FEEDBACK_FIELDS, "回饋檔最外層")
     if feedback.get("format") != FEEDBACK_FORMAT:
         problems.append(f"format 必須是 {FEEDBACK_FORMAT!r}")
     if feedback.get("plan_digest") != edit_plan.digest(plan):
@@ -8348,6 +9915,7 @@ def check_feedback(plan: dict, feedback) -> list[str]:
         if not isinstance(decision, dict):
             problems.append(f"第 {position} 筆決定不是物件")
             continue
+        problems += edit_plan.unknown_fields(decision, DECISION_FIELDS, f"第 {position} 筆決定")
         key = decision.get("key")
         if not isinstance(key, str) or key not in by_key:
             problems.append(f"第 {position} 筆決定的 key 不在清單裡：{key!r}")
@@ -9428,15 +10996,26 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_
   「上路 15 號」這種講日期的句子不算。要不要把那一段剪掉由使用者決定。
 人名、組織名與中文產品名機器抓不準，仍要由 Agent 逐段讀過補進表格，再交給使用者確認。
 
+加 --from-srt <舊字幕>（可以給好幾次）會先讀同一個頻道或同一個專案前一版的定稿字幕，撈出機器認得出的專名：
+寫法像專名的英文詞（GitHub、GPT-4、iPhone、API；有數字、字中間有大寫，或大寫開頭而且不是站在英文句子的句首），
+以及書名號、引號括起來的短詞。The、And、This 這類功能詞，和只在英文句首大寫過的一般字（Hello everyone 的 Hello）不收。報表頂端多一段
+「前一版字幕的專名候選」（每個詞在舊字幕幾段、這支片幾段）；這支片裡同一個詞寫法不一樣的段落
+（大小寫不同、中間多了空格或連字號，例如舊片寫 GitHub、這支寫成 Git Hub）列進表格，標「前片寫法」；
+拆開後有落單字母的（舊片寫 API、這支有「a pi 值」）不算同一個詞。
+只列出、不改字、不擋；全小寫的英文詞不收，中文人名與組織名仍要人讀舊字幕補。舊字幕只讀不寫。
+
 報表頂端有一格「全部無誤（no_changes）」：使用者看完覺得每一列都不用改時，把 [ ] 改成
 [x] 就好，不必逐列填。--out 已經有一份內容不同的表時（多半是有人填過、補過列或寫了備註），先把
 舊的改名留在同一個資料夾（檔名加上 .previous-日期-時間）才寫新的。用 --check <報表> 讀回使用者填好的結果：no_changes 或 has_changes
-結束代碼 0（可以接續），沒填、勾了又填修正、或本次未審查結束代碼 3（要停下來問）。
+結束代碼 0（可以接續），沒填、勾了又填修正、本次未審查、表頭的欄名被改掉（讀不出哪一欄是答案）、列數比產生時少（有人刪了列）、
+或只有勾選那一行而沒有表格，結束代碼 3（要停下來問）。勾選只認「- [x]」或「- [X]」，寫成別的樣子會印出認得哪些寫法。
+--check 只讀這份表，不會回頭比對字幕：表是哪一份字幕產生的、之後字幕有沒有再改，要靠字幕關卡的雜湊紀錄。
 """
 from __future__ import annotations
 
 import argparse
 from datetime import datetime
+import difflib
 import json
 import os
 from pathlib import Path
@@ -9453,6 +11032,8 @@ NUMBER_TOKEN = re.compile(r"\d[\d,.:/%]*|[零〇一二兩三四五六七八九�
 NO_CHANGES_LABEL = "全部無誤（no_changes）"
 NO_CHANGES_LINE = re.compile(r"^\s*[-*+] \[([ xX])\] " + re.escape(NO_CHANGES_LABEL), re.MULTILINE)
 NOT_RUN_STATUS = "未載入詞表，本次未審查，不能判為沒有疑慮。"
+LOOSE_TICK = re.compile(r"^[ \t]*[-*+]?[ \t]*[\[［][ \t]*(\S)[ \t]*[\]］][ \t]*" + re.escape(NO_CHANGES_LABEL), re.MULTILINE)
+ROW_COUNT = re.compile(r"（rows=(\d+)）")     # 產生報表時寫下的列數；讀回時列數變少就是有人刪了列
 EXIT_STOP = 3
 TIMECODE = re.compile(r"(\d+):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{3})")
 SPARSE_SECONDS = 4.0   # 從上一段結束到這段結束這麼久，卻只有兩個字以內，就列出來看
@@ -9491,6 +11072,18 @@ PROMPT_MIN_CJK, PROMPT_MIN_CHARS = 8, 20   # 提示詞至少漏出這麼長才�
 LOW_CONFIDENCE, HIGH_COMPRESSION = -1.0, 2.4
 CHINESE_DIGITS = "零〇一二三四五六七八九"
 ASCII_DIGITS = str.maketrans(CHINESE_DIGITS, "00123456789")
+PRIOR_QUOTED = re.compile(r"[《〈「『]([^《》〈〉「」『』|\n]{2,12})[》〉」』]")   # 書名號、引號裡的短詞
+PRIOR_LIST_MAX = 60        # 報表頂端最多列這麼多個候選，其餘只報數量
+# 常見的英文功能詞與招呼語：大寫開頭多半只是句首，不當專名（兩個字母的全大寫例外，IT、US 這類縮寫照收）
+PRIOR_PLAIN_WORDS = frozenset("""
+a an the and or but so if then than that this these those there here it its is are was were be been am do does did
+has have had not no yes ok okay of to in on at by for from with as into about over after before up down out off
+i we you he she they me my our your his her their us them who what when where why how which all any some each
+can could will would should may might must just also very more most now today well hello hi hey thanks thank please
+let lets one two first next last new
+""".split())
+PRIOR_SENTENCE_END = "。．.!?！？:：；;…"
+PRIOR_VARIANT_MIN = 3      # 英數字不到三個的詞（AI、UI）不比寫法，太容易撞到別的字
 PERSONAL_IN_CUE = (
     ("證號", re.compile(r"(?<![A-Za-z])[A-Za-z][12]\d{8}(?!\d)")),
     ("卡號", re.compile(r"(?<!\d)\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?!\d)")),
@@ -9695,9 +11288,90 @@ def doubtful_segments(word_data: dict, bounds: list[tuple[float, float] | None])
     return found
 
 
+def latin_names(body: str) -> tuple[set[str], set[str]]:
+    """一段字幕裡的英文詞：回傳（寫法像專名的, 其中確定是專名的）。
+
+    確定是專名：有數字、第二個字母以後還有大寫（GitHub、iPhone、API），或只有開頭大寫但不在英文句子的句首（「用 Codex 寫」）。
+    只有開頭大寫、又站在英文句子開頭的（「Python is great」）先不算，別的地方確定過才一起算；
+    功能詞（The、And、This）不論大小寫都不收，只留兩個字母的全大寫縮寫（IT、US）。"""
+    shaped, sure = set(), set()
+    for match in LATIN_TOKEN.finditer(body):
+        token = match.group(0).rstrip(".'-")
+        if len(token) < 2 or not any(ch.isupper() or ch.isdigit() for ch in token):
+            continue
+        if token.casefold() in PRIOR_PLAIN_WORDS and not (len(token) == 2 and token.isupper()):
+            continue
+        shaped.add(token)
+        if any(ch.isdigit() for ch in token) or any(ch.isupper() for ch in token[1:]):
+            sure.add(token)
+            continue
+        before = body[:match.start()].rstrip(" \t\"'“‘「『（(")
+        opens = not before or before[-1] in PRIOR_SENTENCE_END
+        english_next = re.match(r"[\s,]*[a-z]", body[match.start() + len(match.group(0)):]) is not None
+        if not (opens and english_next):
+            sure.add(token)
+    return shaped, sure
+
+
+def prior_terms(contents: list[str]) -> list[tuple[str, int]]:
+    """前一版定稿字幕裡機器認得出的專名，回傳 [(詞, 出現在幾段)]，出現多的排前面。
+    收兩種：寫法像專名的英文詞（見 latin_names；只在英文句首大寫過的一般字與功能詞不收），以及書名號、引號括起來的 2 到 12 個字。"""
+    counts: dict[str, int] = {}
+    certain: set[str] = set()
+    for content in contents:
+        for lines in cue_blocks(content):
+            body = " ".join(lines[2:])
+            found, sure = latin_names(body)
+            quoted = {quoted.strip() for quoted in PRIOR_QUOTED.findall(body) if spoken_text(quoted)}
+            certain |= sure | quoted
+            for term in found | quoted:
+                counts[term] = counts.get(term, 0) + 1
+    return sorted(((term, count) for term, count in counts.items() if term in certain),
+                  key=lambda item: (-item[1], item[0].casefold(), item[0]))
+
+
+def letter_by_letter(hit: str) -> bool:
+    """樣式找到的字裡有落單的字母（「a pi」「A P I」）：那是中文句子裡夾的單一字母或別的詞，不當成同一個詞的另一種寫法。"""
+    return any(len(piece) == 1 and piece.isalpha() for piece in re.split(r"[ \-]", hit))
+
+
+def prior_spellings(prior: list[tuple[str, int]]) -> list[tuple[str, set[str], re.Pattern]]:
+    """同一個英文詞的各種寫法歸成一組：[(舊字幕最常用的寫法, 舊字幕出現過的寫法, 找其他寫法用的樣式)]。
+    樣式不分大小寫，字和字之間可以多一個空格或連字號，前後不能再接英數字。"""
+    groups: dict[str, list[tuple[str, int]]] = {}
+    for term, count in prior:
+        letters = [ch for ch in term if ch.isalnum()]
+        if term.isascii() and len(letters) >= PRIOR_VARIANT_MIN:
+            groups.setdefault("".join(letters).casefold(), []).append((term, count))
+    found = []
+    for spellings in groups.values():
+        usual = max(spellings, key=lambda item: item[1])[0]
+        letters = [ch for ch in usual if ch.isalnum()]
+        pattern = re.compile(r"(?<![A-Za-z0-9])" + r"[ \-]?".join(re.escape(ch) for ch in letters) + r"(?![A-Za-z0-9])",
+                             re.IGNORECASE)
+        found.append((usual, {term for term, _ in spellings}, pattern))
+    return found
+
+
+def prior_counts(content: str, prior: list[tuple[str, int]]) -> list[tuple[str, int, int]]:
+    """每個候選在這支片出現幾段：[(詞, 舊字幕幾段, 這支片幾段)]。英文詞要整個詞相同（分大小寫），引號詞看有沒有那串字。"""
+    bodies = [" ".join(lines[2:]) for lines in cue_blocks(content)]
+    counted = []
+    for term, before in prior:
+        if term.isascii():
+            exact = re.compile(r"(?<![A-Za-z0-9])" + re.escape(term) + r"(?![A-Za-z0-9])")
+            now = sum(bool(exact.search(body)) for body in bodies)
+        else:
+            now = sum(term in body for body in bodies)
+        counted.append((term, before, now))
+    return counted
+
+
 def review_rows(content: str, terms: list[str], auto: bool = False, prompts: list[str] | None = None,
-                word_data: dict | None = None) -> list[tuple[str, str, str, list[str]]]:
+                word_data: dict | None = None, prior: list[tuple[str, int]] | None = None,
+                ) -> list[tuple[str, str, str, list[str]]]:
     rows = []
+    spellings = prior_spellings(prior or [])
     recent: list[tuple[str, str]] = []
     previous_end = None
     blocks = cue_blocks(content)
@@ -9729,6 +11403,10 @@ def review_rows(content: str, terms: list[str], auto: bool = False, prompts: lis
                     matches.append(f"稀疏:{slot:.1f} 秒只有 {len(spoken)} 字")
             recent = (recent + [(lines[0].strip(), spoken)])[-REPEAT_WINDOW:]
             matches += extra.get(index, [])
+        for usual, known, pattern in spellings:
+            other = [hit for hit in dict.fromkeys(pattern.findall(body)) if hit not in known and not letter_by_letter(hit)]
+            if other:
+                matches.append(f"前片寫法:{usual}（這段寫成 {'、'.join(other)}）")
         if bounds is not None:
             previous_end = bounds[1]
         if matches:
@@ -9758,10 +11436,13 @@ def table_rows(report: str) -> list[list[str]]:
     """讀回報表的資料列，每列五格、最後一格是「確認後文字」。答案在哪一欄看表頭，所以多了備註欄、換了順序也讀得到；
     表頭之後有三個以上直線的列都算，段號寫成「12-13」或「第 12 段」的補列也不會漏。"""
     rows, width, answer = [], 0, COLUMNS - 1
-    for line in map(str.strip, report.splitlines()):
+    headers = {index for index, _ in header_rows(report)}
+    for index, line in enumerate(map(str.strip, report.splitlines())):
         raw = split_cells(line)
         if set(line) <= set("|-: ") or len(raw) < COLUMNS - 1:
             continue
+        if index in headers and not any(cell.strip().strip("*_ ") == ANSWER for cell in raw):
+            continue      # 表頭那一列不是要改的列；欄名打錯由 header_problem 擋
         cells = [cell.strip().replace("\\|", "|") for cell in raw]
         named = [index for index, cell in enumerate(cells) if cell.strip("*_ ") == ANSWER]
         if named:
@@ -9776,14 +11457,69 @@ def table_rows(report: str) -> list[list[str]]:
     return rows
 
 
+def header_rows(report: str) -> list[tuple[int, list[str]]]:
+    """表格的表頭列：（第幾行, 各欄的名稱）。下一行是 | --- | 那種分隔線的列才算。"""
+    lines = [line.strip() for line in report.splitlines()]
+    found = []
+    for index, line in enumerate(lines[:-1]):
+        below = lines[index + 1]
+        if line.startswith("|") and "-" in below and set(below) <= set("|-: ") and not set(line) <= set("|-: "):
+            found.append((index, [cell.strip().strip("*_ ") for cell in split_cells(line)]))
+    return found
+
+
+def header_problem(report: str) -> str | None:
+    """確認表有表頭、卻沒有一欄叫「確認後文字」時回一句說明（附最像的欄名）。欄名打錯時，以前表頭那一列會被當成
+    要改的列，下一步就收到一筆假的替換。完全沒有表頭的舊表照舊讀。"""
+    for _, names in header_rows(report):
+        if len(names) < COLUMNS - 1 or ANSWER in names:
+            continue
+        close = difflib.get_close_matches(ANSWER, names, n=1, cutoff=0.4)
+        return (f"表頭（{'｜'.join(names)}）沒有「{ANSWER}」這一欄"
+                + (f"，最像的是「{close[0]}」" if close else "") + f"：把欄名改回「{ANSWER}」再跑一次")
+    return None
+
+
+def rows_problem(report: str) -> str | None:
+    """報表寫著產生時有幾列（rows=N），現在讀到的列比較少時回一句說明。舊報表沒有這個數字，不查。"""
+    declared = ROW_COUNT.search(report)
+    if not declared:
+        return None
+    wanted, have = int(declared.group(1)), len(table_rows(report))
+    if have < wanted:
+        return (f"這份確認表產生時有 {wanted} 列，現在只剩 {have} 列：不用改的列留白就好，不能刪。"
+                "把刪掉的列補回來（或重新產生一份）再確認")
+    return None
+
+
+def tick_hint(report: str) -> str | None:
+    """全部無誤那一格寫了東西、但不是認得的寫法時回一句說明。只認「- [x]」或「- [X]」。"""
+    if NO_CHANGES_LINE.search(report):
+        return None
+    loose = LOOSE_TICK.search(report)
+    if not loose:
+        return None
+    shown = loose.group(0).strip()[:24]
+    return (f"「{NO_CHANGES_LABEL}」那一行寫成「{shown}…」，認不得：只認「- [x] {NO_CHANGES_LABEL}」"
+            "（半形的 x 或 X，前面是「- 」加一個空格；全形Ｘ、v、✓ 都不算勾選）")
+
+
 def review_decision(report: str) -> tuple[str, list[list[str]]]:
     """判讀使用者填好的報表，回傳 (狀態, 有填修正的列)。
 
     狀態：no_changes（只勾全部無誤）、has_changes（有填確認後文字、沒勾全部無誤）、
-    conflict（勾了又填修正）、unfilled（都沒填）、not-run（沒審查也沒有任何列）。
+    conflict（勾了又填修正）、unfilled（都沒填）、not-run（沒審查也沒有任何列）、
+    bad-header（表頭的欄名被改掉，讀不出哪一欄是答案）、
+    rows-missing（列數比產生時少：有人刪了列）、no-table（勾了全部無誤，但整份沒有表格：不是完整的確認表）。
     """
     rows = table_rows(report)
     changed = [row for row in rows if len(row) >= 5 and row[4]]
+    if header_problem(report):
+        return "bad-header", []
+    if rows_problem(report):
+        return "rows-missing", changed
+    if NO_CHANGES_LINE.search(report) and not rows and not header_rows(report) and NOT_RUN_STATUS not in report:
+        return "no-table", changed
     match = NO_CHANGES_LINE.search(report)
     checked = bool(match and match.group(1) in "xX")
     if NOT_RUN_STATUS in report and not rows:
@@ -9836,19 +11572,34 @@ def main() -> int:
     parser.add_argument("--words-json", type=Path, metavar="JSON",
                         help="聽寫的逐字 JSON（transcribe_preferred.py --raw-json 那份）；自動候選多標出聽寫沒把握的地方")
     parser.add_argument("--prompt-file", type=Path, help="聽寫時用的名詞提示檔；自動候選多找漏進字幕的提示詞")
+    parser.add_argument("--from-srt", type=Path, action="append", default=[], metavar="舊字幕",
+                        help="同一個頻道或專案前一版的定稿字幕（可以給好幾次，只讀不寫）；撈出裡面有大寫或數字的英文詞與"
+                             "書名號、引號裡的短詞當候選，這支片寫法不同的段落列進表格")
     parser.add_argument("--check", type=Path, metavar="REPORT",
                         help="讀回使用者填好的確認表，印出 review_decision=…（不產生新報表）")
     args = parser.parse_args()
     if args.check:
-        status, changed = review_decision(args.check.read_text(encoding="utf-8-sig"))
+        filled = args.check.read_text(encoding="utf-8-sig")
+        status, changed = review_decision(filled)
         print(f"review_decision={status} changed_rows={len(changed)}")
+        if status == "bad-header":
+            print(f"[STOP] {header_problem(filled)}", file=sys.stderr)
+        elif status == "rows-missing":
+            print(f"[STOP] {rows_problem(filled)}", file=sys.stderr)
+        elif status == "no-table":
+            print("[STOP] 這個檔只有勾選那一行、沒有表格，不是完整的確認表：用產生時的那一份（或重新產生）再確認", file=sys.stderr)
+        elif status == "unfilled" and tick_hint(filled):
+            print(f"[STOP] {tick_hint(filled)}", file=sys.stderr)
         for row in changed:
             print(f"  段 {row[0]}：{row[2]} → {row[4]}")
         return 0 if status in {"no_changes", "has_changes"} else EXIT_STOP
     if args.src is None or args.out is None:
         parser.error("產生確認表時要給字幕檔與 --out")
-    if any(edit_plan.same_file(args.out, source) for source in (args.src, args.vocab, args.words_json, args.prompt_file) if source):
-        parser.error("報表不能覆寫字幕、詞表、逐字 JSON 或提示檔")
+    if any(edit_plan.same_file(args.out, source)
+           for source in (args.src, args.vocab, args.words_json, args.prompt_file, *args.from_srt) if source):
+        parser.error("報表不能覆寫字幕、詞表、逐字 JSON、提示檔或前一版字幕")
+    if any(edit_plan.same_file(args.src, old) for old in args.from_srt):
+        parser.error("--from-srt 要給前一版（別支片或上一次定稿）的字幕；給這支片自己的字幕，每個詞都和自己一樣，等於沒比")
     if (args.words_json or args.prompt_file) and not args.auto:
         parser.error("--words-json、--prompt-file 要搭 --auto 才有作用")
     terms = read_terms(args.vocab, args.term)
@@ -9862,8 +11613,17 @@ def main() -> int:
     if word_data is not None and not any("avg_logprob" in s for s in word_data.get("segments") or []):
         print("[INFO] 這份逐字 JSON 沒有把握分數（Groq、WhisperX、faster-whisper 現在都會寫，2026-12-23 之前的 faster-whisper"
               " 或別的工具產生的沒有），--words-json 這次沒有作用")
-    rows = review_rows(args.src.read_text(encoding="utf-8-sig"), terms, args.auto, prompts, word_data)
-    if terms or args.auto:
+    try:
+        earlier = [old.read_text(encoding="utf-8-sig") for old in args.from_srt]
+    except (OSError, ValueError) as exc:
+        parser.error(f"讀不到前一版字幕：{exc}")
+    for old, text in zip(args.from_srt, earlier):
+        if not cue_blocks(text):
+            print(f"[INFO] {old} 裡找不到字幕段（要給 SRT），這一份沒有撈到候選")
+    prior = prior_terms(earlier)
+    source_text = args.src.read_text(encoding="utf-8-sig")
+    rows = review_rows(source_text, terms, args.auto, prompts, word_data, prior)
+    if terms or args.auto or args.from_srt:
         status = "待人工確認；命中不代表錯誤。"
         if args.auto:
             status += ("自動候選只涵蓋英文、數字、重複段、稀疏段、雜訊與個資，人名、組織名、中文產品名仍要逐段補列。"
@@ -9873,8 +11633,19 @@ def main() -> int:
         status = NOT_RUN_STATUS
     output = ["# 字幕術語確認表", "", status, "",
               f"- [ ] {NO_CHANGES_LABEL}：每一列都不用改時，把 [ ] 改成 [x] 就好，下面的表格不必再填。",
-              "  有任何一列要改，就不要勾這格，只在那一列的「確認後文字」填正確寫法。", "",
-              "| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"]
+              "  有任何一列要改，就不要勾這格，只在那一列的「確認後文字」填正確寫法。",
+              f"- 這份表產生時有 {len(rows)} 列（rows={len(rows)}）。不用改的列留白就好，不要刪列：列數變少時 --check 會停下。", ""]
+    if args.from_srt:
+        counted = prior_counts(source_text, prior)
+        output += [f"## 前一版字幕的專名候選（{len(args.from_srt)} 份舊字幕，{len(counted)} 個）", "",
+                   "機器只認得寫法像專名的英文詞（有數字、字中間有大寫，或不在英文句首的大寫開頭）與書名號、引號裡的短詞；"
+                   "功能詞與只在句首大寫過的一般字不收，中文人名、組織名要另外讀舊字幕補。"
+                   "這支片沿用同一個寫法的不用填；寫法不同的段落已列在下面的表格（命中詞標「前片寫法」）。", ""]
+        output += [f"- {term}：舊字幕 {before} 段，這支片 {now} 段" for term, before, now in counted[:PRIOR_LIST_MAX]]
+        if len(counted) > PRIOR_LIST_MAX:
+            output.append(f"- …另有 {len(counted) - PRIOR_LIST_MAX} 個排在後面的沒有列出")
+        output.append("")
+    output += ["| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"]
     for number, timecode, body, matches in rows:
         cells = [number, timecode, body, "、".join(matches), ""]
         output.append("| " + " | ".join(markdown_cell(cell) for cell in cells) + " |")
@@ -9893,8 +11664,9 @@ def main() -> int:
         return 2
     if any(kept):
         print(f"[INFO] 上一份確認表和這次的不同，留在 {kept[0]}；填過的修正、補的列與備註不會自動帶進新表")
-    print(f"review={'pending' if terms or args.auto else 'not-run'} terms={len(terms)} "
-          f"auto={'on' if args.auto else 'off'} matched_segments={len(rows)}")
+    print(f"review={'pending' if terms or args.auto or args.from_srt else 'not-run'} terms={len(terms)} "
+          f"auto={'on' if args.auto else 'off'} matched_segments={len(rows)}"
+          + (f" prior_files={len(args.from_srt)} prior_terms={len(prior)}" if args.from_srt else ""))
     return 0
 
 
@@ -10758,6 +12530,11 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py" <
 
 用法：
   python3 srt_to_txt.py <in.srt> --out <out.txt>
+  python3 srt_to_txt.py <in.srt> --out <out.lines.txt> --lines [--no-punct]
+
+--lines：純文字分行，一段字幕一行、沒有段號與時間碼（一段有兩行的接成一行）。給在剪輯軟體用「文本對齊」上字幕的人：
+貼分段的文字稿進去會整段變成一張字幕。--no-punct 再把句子標點（，。；：…—）換成一個半形空格、行尾的直接拿掉，
+頓號、？！與成對的括號引號留著。出來的檔用 subtitle_lint.py --plain <這份> --script <口播稿> 確認只重新斷行、沒改字。
 """
 import argparse
 import re
@@ -10821,6 +12598,28 @@ def srt_lines(path: Path) -> list[str]:
     return [line.strip() for block in blocks for line in block.strip().splitlines()[2:] if line.strip()]
 
 
+SENTENCE_MARKS = "，。；：…—"
+# 中文旁邊的半形句子標點；中間隔著空格的也算（「v1.5, 好嗎」的逗號）。數字、網址、檔名裡的不動
+HALF_MARK_BY_CHINESE = re.compile(r"(?<=[\u3400-\u9fff]) *[,;:.](?![A-Za-z0-9])|[,;:] *(?=[\u3400-\u9fff])")
+
+
+def cue_lines(path: Path, no_punct: bool = False) -> list[str]:
+    """一段字幕一行（段內的多行照 glue 的規則接起來）；no_punct 時句子標點換成一個空格。"""
+    blocks = re.split(r"\r?\n\s*\n", path.read_text(encoding="utf-8-sig").strip())
+    result = []
+    for block in blocks:
+        joined = ""
+        for line in (piece.strip() for piece in block.strip().splitlines()[2:]):
+            if line:
+                joined += glue(joined, line) + line
+        if no_punct:
+            joined = HALF_MARK_BY_CHINESE.sub(" ", "".join(" " if ch in SENTENCE_MARKS else ch for ch in joined))
+            joined = re.sub(r" {2,}", " ", joined).strip()
+        if joined:
+            result.append(joined)
+    return result
+
+
 def paragraphs(lines, ends) -> list[str]:
     """把一行行字接成段落，遇到句尾標點就換段。看到下一行才決定：「report.」換行「md」是檔名，不是句尾。
     clip_cut.py 的短片文字稿也用這一個，兩邊才會接得一樣。"""
@@ -10837,7 +12636,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("src", type=Path)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--lines", action="store_true", help="純文字分行：一段字幕一行、沒有時間碼（給剪輯軟體的文本對齊）")
+    ap.add_argument("--no-punct", action="store_true", help="和 --lines 一起用：句子標點換成空格，頓號、？！與成對符號留著")
     args = ap.parse_args()
+    if args.no_punct and not args.lines:
+        ap.error("--no-punct 要和 --lines 一起給")
+    if args.lines:
+        rows = cue_lines(args.src, args.no_punct)
+        outputs.save_text(args.out, "\n".join(rows) + "\n", args.src)
+        print(f"[OK] 輸出 {args.out}")
+        print(f"     {len(rows)} 行（一段字幕一行），{sum(1 for row in rows for c in row if not c.isspace())} 字")
+        return 0
 
     text = "\n\n".join(paragraphs(srt_lines(args.src), STRONG_PUNCT))
     outputs.save_text(args.out, text + "\n", args.src)
@@ -10857,6 +12666,495 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SRT_TO_TXT_PY_D1B61E765F
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py"
+
+# video-processing-automation/scripts/subtitle_gate.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SUBTITLE_GATE_PY_1636BDB289'
+#!/usr/bin/env python3
+"""字幕關卡：確認表、對原稿驗證、排版檢查一次跑完，全過才在字幕檔旁留一份通過紀錄。
+
+燒字幕（burn_subtitles_ffmpeg.py、burn_subtitles.py）與放進交付資料夾（outputs.py copy … --book）之前都會看這份
+紀錄：沒有、沒通過，或通過之後字幕又改過（雜湊對不上），就停下。
+
+用法：
+  python3 subtitle_gate.py 定稿.srt --raw 改字前的那份.srt [--video 成片.mp4] [--intro 片頭秒數] [--no-text-check]
+                           [--vocab 200_Reference/vocabulary.md] [--review term-review.md]
+                           [--punct full|none] [--single-line] [--max-units N] [--fail-over]
+                           [--downgrade-reason "<理由>"]
+  python3 subtitle_gate.py 英文.srt --pair 中文定稿.srt [--single-line] [--max-units N]
+  python3 subtitle_gate.py --status 字幕.srt [--require raw|pair|timing|structure] [--json]
+                                                     只看有沒有層級夠的有效通過紀錄（0 有；1 沒有）
+
+依序跑三關，任何一關沒過都照樣把後面的跑完，最後列出是哪幾關：
+  1. 確認表：review_subtitle_terms.py --check。沒給 --review 時在字幕檔的資料夾與上兩層找 term-review.md，
+     找得到就查，找不到就略過這一關（紀錄裡寫明沒查）。
+  2. 驗證：validate_srt.py --raw … --clean …。沒給 --raw 時只查這份自己的結構與時間（不比對原稿，紀錄裡寫明）；
+     給了 --pair 時拿中文定稿當基準、不比文字。
+  3. 排版：subtitle_lint.py（--vocab、--punct、--single-line、--max-units、--fail-over、--pair 原樣帶過去）。
+
+比對到哪一層（紀錄的 level；--status 會印，--require 指定至少要哪一層，預設最嚴的 raw）：
+  raw        給了 --raw，段數、時間碼、文字都比過改字前的原稿          交付要這一層（或 pair）
+  pair       給了 --pair，英文字幕對過中文定稿                          和 raw 同級
+  timing     給了 --raw 又加 --no-text-check：只比段數與時間碼
+  structure  沒給 --raw：只查這份自己的結構與排版                       燒字幕看樣子夠用，交付不夠
+
+擋住三種繞法：
+  - --raw（或 --pair）指到字幕自己、內容和字幕一模一樣，或去掉所有空白之後和字幕相同（在字幕尾端加一個空白、
+    換行改成 CRLF 再存成另一個檔）：等於沒比，以 2 停下。真的一字未改就不給 --raw，交付時用 outputs.py 的
+    --allow-unchecked 寫明。
+  - 同一份字幕上次拿某一份原稿比、沒過，這次換了另一份原稿：拒絕（結束代碼 1），原紀錄不動。確定上次給錯原稿才加
+    --downgrade-reason "<理由>"；紀錄會寫明換過原稿與理由，--status 會印，交付時登記為放行並抄進放行紀錄。
+  - 同一份字幕（內容相同）已經用較高的層級跑過，不論那次過或沒過，這次卻用較低的層級：拒絕（結束代碼 1），
+    原紀錄不動，只多記一筆「被拒絕」。確定要降（例如刻意整段改寫、原稿遺失）才加 --downgrade-reason "<理由>"，
+    理由會留在紀錄裡，--status 也會印出來。
+
+通過紀錄寫在 <字幕檔名>.gate.json（和字幕同一個資料夾），內容有字幕檔與原稿的 SHA-256、比對層級，以及這個檔之前
+每一次跑關卡的摘要（history，沒過的也留；只留最近 20 筆）。這份內容用過的最高層級另外記在 strictest，不會被
+擠掉：拒絕降級與換原稿的判斷看它，不靠 history 還留不留著。同樣內容的字幕複製到上一層
+（_subtitles/<id>.clean.srt → <id>.srt）不必重跑：找紀錄時會看字幕自己的資料夾與它底下的 _subtitles/。
+紀錄檔被改名、移走或整個資料夾換掉之後，這些判斷就沒有依據了（已知限制：紀錄不在就等於第一次跑）。
+
+三關都過之後另外印一行「字幕抽點對聲音」的狀態（subtitle_spot.py：交付前抽至少 5 段字幕、截出那幾秒的聲音來聽）。
+那一步只提醒，不影響這裡的結束代碼，也不寫進通過紀錄；它自己的紀錄是字幕旁的 <字幕檔名>.spot.json。
+
+結束代碼：0 三關都過（或 --status 有層級夠的有效紀錄）；1 有一關沒過、被拒絕降級（或 --status 沒有）；2 參數或檔案有問題。
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I 不會自動加腳本自己的資料夾
+import edit_plan  # noqa: E402
+import keep_edits  # noqa: E402
+import outputs  # noqa: E402
+
+SCRIPTS = Path(__file__).resolve().parent
+FORMAT = "subtitle-gate/2"
+READABLE_FORMATS = ("subtitle-gate/1", FORMAT)     # /1 的舊紀錄照舊讀：raw_compared 為真當 raw，否則 structure
+RECORD_SUFFIX = ".gate.json"
+REVIEW_NAME = "term-review.md"
+REVIEW_LEVELS = 3            # 字幕的資料夾與上兩層
+OVERRIDE_LOG = keep_edits.OVERRIDE_NOTE     # 未過關卡放行紀錄.md
+TIMECODE = re.compile(r"\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}")
+MARKUP = re.compile(r"<[^<>]*>|\{\\[^{}]*\}")       # <i>、</font>、{\an8} 這類標籤：不是觀眾看得到的字
+RANK = {"structure": 1, "timing": 2, "pair": 3, "raw": 3}
+LEVEL_SAYS = {"raw": "比對過改字前的原稿", "pair": "對過中文定稿", "timing": "只比了原稿的段數與時間碼、沒有比文字",
+              "structure": "只查了結構與排版，沒有比對改字前的原稿"}
+HISTORY_KEPT = 20
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def read_blocks(srt: Path) -> tuple[int, list[str]]:
+    """回傳（讀得懂的字幕段數, 讀不懂的段各一句說明）。一段要有段號、時間碼、至少一行看得到的字，段號不能重複。
+
+    燒錄用：libass 與 OpenCV 兩條路線遇到讀不懂的段都是直接略過，成片上就少那幾句，而且不報錯。"""
+    text = Path(srt).read_text(encoding="utf-8-sig")
+    good, bad = 0, []
+    seen: dict[str, int] = {}
+    for position, block in enumerate(re.split(r"\r?\n\s*\n", text.strip()), 1):
+        lines = [line for line in block.strip().splitlines()]
+        if not lines:
+            continue
+        shown = edit_plan.for_terminal(lines[0].strip()[:30])
+        if len(lines) < 2 or not TIMECODE.search(lines[1]):
+            where = "時間碼不在第二行或格式不對" if len(lines) >= 2 else "只有一行（多半是字幕文字中間多了空行）"
+            bad.append(f"第 {position} 塊「{shown}」：{where}")
+        elif not lines[0].strip().isdigit():
+            bad.append(f"第 {position} 塊「{shown}」：第一行不是段號")
+        elif not "".join(lines[2:]).strip():
+            bad.append(f"第 {position} 塊（段 {shown}）：沒有字")
+        elif not MARKUP.sub("", "".join(lines[2:])).strip():
+            bad.append(f"第 {position} 塊（段 {shown}）：只有標籤（像 <i></i>）、沒有看得到的字")
+        elif str(int(lines[0].strip())) in seen:
+            bad.append(f"第 {position} 塊（段 {shown}）：段號和第 {seen[str(int(lines[0].strip()))]} 塊重複")
+        else:
+            good += 1
+        if len(lines) >= 2 and lines[0].strip().isdigit():
+            seen.setdefault(str(int(lines[0].strip())), position)
+    return good, bad
+
+
+def record_path(srt: Path) -> Path:
+    return Path(srt).with_name(Path(srt).name + RECORD_SUFFIX)
+
+
+def read_note(place: Path):
+    """一份紀錄檔的內容；讀不到或不是 JSON 回 None。"""
+    try:
+        text = place.read_text(encoding="utf-8")
+        return json.loads(text)
+    except (ValueError, OSError):
+        return None
+
+
+def level_of(note: dict) -> str:
+    """這筆紀錄比對到哪一層。舊格式沒有 level：比過文字的當 raw，其餘當 structure。"""
+    level = note.get("level")
+    if level in RANK:
+        return level
+    return "raw" if note.get("raw_compared") else "structure"
+
+
+def neighbours(srt: Path) -> list[tuple[dict, Path]]:
+    """字幕自己的資料夾與它底下 _subtitles/ 裡每一份認得出格式的紀錄。"""
+    srt = Path(srt)
+    found = []
+    for folder in (srt.resolve().parent, srt.resolve().parent / "_subtitles"):
+        if not folder.is_dir():
+            continue
+        for candidate in sorted(folder.glob("*" + RECORD_SUFFIX)):
+            note = read_note(candidate)
+            if isinstance(note, dict) and note.get("format") in READABLE_FORMATS:
+                found.append((note, candidate))
+    return found
+
+
+def find_record(srt: Path) -> tuple[dict | None, Path | None]:
+    """和這份字幕內容相同（雜湊一樣）的最新一筆紀錄，以及它在哪。只認得出格式的才算。"""
+    digest = sha256(srt)
+    found = [(str(note.get("checked_at", "")), note, place) for note, place in neighbours(srt) if note.get("sha256") == digest]
+    if not found:
+        return None, None
+    _, note, place = max(found, key=lambda item: item[0])
+    return note, place
+
+
+def earlier_runs(srt: Path) -> list[dict]:
+    """這份內容（同雜湊）以前每一次跑關卡的摘要：各紀錄本身、各紀錄記下的最高層級（strictest，不會被擠掉），
+    加上各紀錄 history 裡同雜湊、真的跑過的那幾筆。"""
+    digest = sha256(srt)
+    runs = []
+    for note, place in neighbours(srt):
+        if note.get("sha256") == digest:
+            runs.append({**summary(note), "record": place.name})
+        top = note.get("strictest")
+        if isinstance(top, dict) and top.get("sha256") == digest and top.get("level") in RANK:
+            runs.append({**top, "event": "run", "record": place.name})
+        for item in note.get("history") or []:
+            if isinstance(item, dict) and item.get("sha256") == digest and item.get("event", "run") == "run":
+                runs.append({**item, "record": place.name})
+    return runs
+
+
+def summary(note: dict) -> dict:
+    """一筆紀錄壓成 history 的一行。"""
+    return {"at": note.get("checked_at"), "sha256": note.get("sha256"), "level": level_of(note),
+            "passed": note.get("passed") is True, "raw": note.get("raw"), "raw_sha256": note.get("raw_sha256"), "event": "run"}
+
+
+def status(srt: Path, require: str = "structure") -> dict:
+    """這份字幕現在的關卡狀態。passed 是紀錄本身有沒有過；meets 是「有過、而且層級不低於 require」。"""
+    out = {"passed": False, "level": None, "required": require, "meets": False, "raw_sha256": None, "checked_at": None,
+           "record": None, "downgrade_reason": None, "raw_swapped_from": None, "raw_swap_reason": None, "said": ""}
+    try:
+        note, place = find_record(srt)
+    except OSError as exc:
+        out["said"] = f"讀不到字幕檔（{exc}）"
+        return out
+    if note is None:
+        out["said"] = ("跑過字幕關卡，但字幕在那之後改過（雜湊對不上）" if record_path(srt).is_file()
+                       else "沒有字幕關卡的通過紀錄")
+        return out
+    level = level_of(note)
+    out.update(level=level, raw_sha256=note.get("raw_sha256"), checked_at=note.get("checked_at"), record=str(place),
+               downgrade_reason=note.get("downgrade_reason"), raw_swapped_from=note.get("raw_swapped_from"),
+               raw_swap_reason=note.get("raw_swap_reason"))
+    if note.get("passed") is not True:
+        failed = "、".join(note.get("failed") or []) or "有一關"
+        out["said"] = f"上次跑關卡沒過（{failed}；紀錄 {place.name}）"
+        return out
+    out["passed"] = True
+    lowered = ""
+    if note.get("downgrade_reason"):
+        lowered = f"；從 {note.get('downgraded_from') or '較高的層級'} 降下來的，理由：{note['downgrade_reason']}"
+    if note.get("raw_swap_reason"):
+        lowered += f"；上次拿 {note.get('raw_swapped_from') or '另一份原稿'} 比沒過、這次換了原稿，理由：{note['raw_swap_reason']}"
+    if RANK[level] < RANK[require]:
+        out["said"] = (f"有通過紀錄，但{LEVEL_SAYS[level]}（level={level}），這裡要的是「{LEVEL_SAYS[require]}」"
+                       f"（{require}）{lowered}；紀錄 {place.name}")
+        return out
+    out["meets"] = True
+    out["said"] = f"通過（{note.get('checked_at', '')}；{LEVEL_SAYS[level]}{lowered}，紀錄 {place}）"
+    return out
+
+
+def state(srt: Path, require: str = "structure") -> tuple[bool, str]:
+    """（有沒有層級夠的有效通過紀錄, 一句說明）。燒字幕用預設的 structure；交付用 raw。"""
+    now = status(srt, require)
+    return now["meets"], now["said"]
+
+
+def how_to_pass(srt: Path) -> str:
+    gate = SCRIPTS / "subtitle_gate.py"
+    return (f"  先跑這一行，三關都過就會留下紀錄：\n"
+            f"    python3 \"{gate}\" \"{srt}\" --raw \"<改字前的那份.srt>\" --video \"<字幕要配的那支片>\" --vocab \"<專案詞彙表>\"\n"
+            f"  沒有改字前的那份（舊專案、別人交來的字幕、切好的短片字幕）就不給 --raw，只查結構與排版：這樣可以燒，"
+            f"但放進交付資料夾時要另外用 --allow-unchecked 寫明為什麼沒有原稿。沒有詞彙表就不給 --vocab。\n"
+            f"  舊專案的字幕第一次都會停在這裡，補跑一次就好；字幕之後每改一次字都要重跑。")
+
+
+def require(srt: Path, no_gate: bool = False, what: str = "燒字幕") -> bool:
+    """燒錄前呼叫。回傳能不能往下；不能時已經把原因與要跑的那一行印到 stderr。"""
+    passed, said = state(srt)
+    if passed:
+        print(f"[INFO] 字幕關卡：{said}")
+        return True
+    if no_gate:
+        print(f"[WARN] 這次沒有經過字幕關卡（--no-gate）：{said}。只拿來看樣子，不要交付這支。", file=sys.stderr)
+        return True
+    print(f"[STOP] 字幕關卡：{said}，不{what}：{srt}\n{how_to_pass(srt)}\n"
+          f"  只是要看燒出來的樣子才加 --no-gate（輸出的片會被標成略過關卡，交付時會被擋下）。", file=sys.stderr)
+    return False
+
+
+def note_override(folder: Path, name: str, what: str, reason: str) -> Path:
+    """在 folder 的放行紀錄加一行：哪個檔、哪一關沒過、為什麼還是放行。只往後加，不改前面的。"""
+    return keep_edits.note_override(folder, name, what, reason)      # 檔頭與行格式只寫在 keep_edits.py 一處，三個技能共用
+
+
+def find_review(srt: Path) -> Path | None:
+    folder = Path(srt).resolve().parent
+    for _ in range(REVIEW_LEVELS):
+        candidate = folder / REVIEW_NAME
+        if candidate.is_file():
+            return candidate
+        if folder.parent == folder:
+            break
+        folder = folder.parent
+    return None
+
+
+def run_step(name: str, command: list[str]) -> tuple[bool, str]:
+    done = subprocess.run([sys.executable, *command], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    said = (done.stdout + done.stderr).strip()
+    print(f"----- {name}：{'通過' if done.returncode == 0 else f'沒過（結束代碼 {done.returncode}）'}")
+    for line in said.splitlines():
+        print(f"  {line}")
+    return done.returncode == 0, said
+
+
+def same_but_spacing(one: Path, other: Path) -> bool:
+    """兩個檔去掉所有空白（空格、換行、BOM）之後是不是同樣的字。讀不了就當不是。"""
+    try:
+        a, b = (Path(p).read_text(encoding="utf-8-sig") for p in (one, other))
+    except (OSError, UnicodeDecodeError):
+        return False
+    return "".join(a.replace("\ufeff", "").split()) == "".join(b.replace("\ufeff", "").split())
+
+
+def strictest_of(before: list[dict], this: dict) -> dict:
+    """這份內容用過的最高層級那一次（同級取最近的）：寫進紀錄的 strictest，history 被擠掉也還在。"""
+    keys = ("at", "sha256", "level", "passed", "raw", "raw_sha256")
+    runs = [{k: run.get(k) for k in keys} for run in before if run.get("level") in RANK] + [this]
+    return max(runs, key=lambda run: (RANK[run["level"]], str(run.get("at"))))
+
+
+def history_of(place: Path) -> list[dict]:
+    """這個紀錄檔到目前為止的 history，加上它現在這一筆的摘要。"""
+    old = read_note(place)
+    if not isinstance(old, dict) or old.get("format") not in READABLE_FORMATS:
+        return []
+    kept = [item for item in old.get("history") or [] if isinstance(item, dict)]
+    return (kept + [summary(old)])[-HISTORY_KEPT:]
+
+
+def refuse_downgrade(srt: Path, level: str, higher: dict) -> None:
+    """拒絕降級：印出上次用什麼層級、哪份原稿；自己的紀錄檔還在的話只在 history 加一筆，其餘不動。"""
+    was = "通過" if higher.get("passed") else "沒過"
+    base = f"，原稿 {higher['raw']}" if higher.get("raw") else ""
+    print(f"[STOP] 這份字幕（內容相同）在 {higher.get('at')} 用較高的層級跑過（{higher.get('level')}：{LEVEL_SAYS[higher['level']]}"
+          f"{base}；那次{was}，紀錄 {higher.get('record')}），這次只有 {level}（{LEVEL_SAYS[level]}）：不接受降級，紀錄沒有改。\n"
+          f"  照上次的方式帶原稿重跑，沒過就修字幕。\n"
+          f"  確定這份不該再比原稿（刻意整段改寫、原稿遺失）：加 --downgrade-reason \"<理由>\"，理由會留在紀錄裡。", file=sys.stderr)
+    place = record_path(srt)
+    old = read_note(place)
+    if isinstance(old, dict) and old.get("format") in READABLE_FORMATS:
+        entry = {"at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "sha256": sha256(srt), "level": level, "passed": False,
+                 "raw": None, "raw_sha256": None, "event": "refused"}
+        old["history"] = ([item for item in old.get("history") or [] if isinstance(item, dict)] + [entry])[-HISTORY_KEPT:]
+        try:
+            outputs.save_text(place, json.dumps(old, ensure_ascii=False, indent=2) + "\n")
+        except OSError as exc:
+            print(f"[WARN] 被拒絕的這一次寫不進 {place}：{exc}", file=sys.stderr)
+
+
+def show_status(args) -> int:
+    if not args.status.is_file():
+        print(f"[ERR] 找不到 {args.status}", file=sys.stderr)
+        if args.json:       # 帶 --json 時結束代碼 2 也印一個 JSON 物件，呼叫端不必分兩種輸出讀
+            print(json.dumps({"passed": False, "level": None, "required": args.require or "raw", "meets": False,
+                              "raw_sha256": None, "checked_at": None, "record": None, "downgrade_reason": None,
+                              "raw_swapped_from": None, "raw_swap_reason": None, "error": "not found",
+                              "said": f"找不到 {args.status}"}, ensure_ascii=False))
+        return 2
+    now = status(args.status, args.require or "raw")
+    if args.json:
+        print(json.dumps(now, ensure_ascii=False))
+    else:
+        print(f"subtitle_gate={'pass' if now['meets'] else 'none'} level={now['level'] or '-'} {now['said']}")
+    return 0 if now["meets"] else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="字幕關卡：確認表、對原稿驗證、排版檢查，全過才留通過紀錄")
+    parser.add_argument("srt", type=Path, nargs="?")
+    parser.add_argument("--status", type=Path, metavar="SRT", help="只看這份字幕有沒有層級夠的有效通過紀錄")
+    parser.add_argument("--require", choices=sorted(RANK, key=lambda name: (-RANK[name], name)),
+                        help="和 --status 一起給：至少要比對到哪一層才算有（預設 raw；raw 與 pair 同級）")
+    parser.add_argument("--json", action="store_true", help="和 --status 一起給：把狀態印成一個 JSON 物件")
+    parser.add_argument("--raw", type=Path, help="改字前的那份（段數與時間碼的基準）；沒給就只查結構與時間")
+    parser.add_argument("--video", type=Path, help="字幕要配的那支片：檢查最後一段沒有超出片長")
+    parser.add_argument("--intro", type=edit_plan.seconds_argument, metavar="SECONDS", help="成片前面接的片頭長度")
+    parser.add_argument("--no-text-check", action="store_true", help="驗證時不比對文字（確定是刻意整段改寫才加）")
+    parser.add_argument("--vocab", type=Path, help="專案詞彙表")
+    parser.add_argument("--review", type=Path, help=f"專有名詞確認表；沒給就在字幕的資料夾與上兩層找 {REVIEW_NAME}")
+    parser.add_argument("--punct", choices=("full", "none"))
+    parser.add_argument("--single-line", action="store_true")
+    parser.add_argument("--max-units", type=edit_plan.finite_argument, metavar="N")
+    parser.add_argument("--fail-over", action="store_true", help="超過 --max-units 就擋下（預設只提醒）")
+    parser.add_argument("--pair", type=Path, metavar="CHINESE_SRT", help="這份是英文字幕，拿中文定稿核對")
+    parser.add_argument("--downgrade-reason", metavar="理由",
+                        help="這份字幕以前用較高的層級跑過、這次確定要用較低的層級：寫明原因（會留在紀錄裡）")
+    args = parser.parse_args(argv)
+
+    if args.status is not None:
+        return show_status(args)
+    if args.require or args.json:
+        parser.error("--require 與 --json 只和 --status 一起用")
+    if args.srt is None:
+        parser.error("要給字幕檔（或 --status <字幕檔>）")
+    for path in filter(None, (args.srt, args.raw, args.video, args.vocab, args.review, args.pair)):
+        if not path.is_file():
+            print(f"[ERR] 找不到 {path}", file=sys.stderr)
+            return 2
+    lowering = None
+    if args.downgrade_reason is not None:
+        lowering = " ".join(args.downgrade_reason.split())
+        weak = outputs.reason_problem(lowering)
+        if weak:
+            print(f"[ERR] --downgrade-reason {weak}", file=sys.stderr)
+            return 2
+    try:
+        good, bad = read_blocks(args.srt)
+        digest = sha256(args.srt)
+        base = args.raw or args.pair
+        base_digest = sha256(base) if base else None
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"[ERR] 讀不到字幕，要是 UTF-8 文字檔：{exc}", file=sys.stderr)
+        return 2
+    if base is not None and (edit_plan.same_file(base, args.srt) or base_digest == digest or same_but_spacing(base, args.srt)):
+        flag = "--raw" if args.raw else "--pair"
+        print(f"[ERR] {flag} 指到的 {base} 和字幕 {args.srt} 是同一個檔，或內容一模一樣（只差空白與換行也算）：拿自己比自己等於沒比，"
+              f"沒有跑、沒有寫紀錄。\n"
+              f"  {flag} 要給另一份（改字前的那份；英文字幕給中文定稿）。真的一字未改、沒有別的版本，就不給 {flag}（只查結構與排版），"
+              f"交付時用 outputs.py 的 --allow-unchecked 寫明。", file=sys.stderr)
+        return 2
+    level = "pair" if args.pair else ("structure" if args.raw is None else ("timing" if args.no_text_check else "raw"))
+    before = earlier_runs(args.srt)
+    higher = max((run for run in before if RANK.get(run.get("level"), 0) > RANK[level]),
+                 key=lambda run: (RANK[run["level"]], str(run.get("at"))), default=None)
+    if higher is not None and lowering is None:
+        refuse_downgrade(args.srt, level, higher)
+        return 1
+    other_raw = sorted({str(run.get("raw")) for run in before
+                        if base_digest and run.get("raw_sha256") and run["raw_sha256"] != base_digest})
+    # 上一次帶原稿跑（同一份字幕）沒過，這次換了另一份原稿：不是修字幕，是換標準
+    compared = [run for run in before if run.get("raw_sha256") and RANK.get(run.get("level"), 0) >= RANK[level]]
+    last = max(compared, key=lambda run: str(run.get("at")), default=None)
+    swapped = last if (base_digest and last is not None and not last.get("passed") and last["raw_sha256"] != base_digest) else None
+    if swapped is not None and lowering is None:
+        print(f"[STOP] 這份字幕（內容相同）在 {swapped.get('at')} 拿 {swapped.get('raw')} 比過、沒過（紀錄 {swapped.get('record')}），"
+              f"這次換成 {base.name}：字幕沒改、只換原稿，不接受，紀錄沒有改。\n"
+              f"  照上次的原稿重跑，沒過就修字幕。\n"
+              f"  確定上次給錯原稿：加 --downgrade-reason \"<理由>\"，換過原稿與理由會留在紀錄裡，交付時抄進放行紀錄。", file=sys.stderr)
+        return 1
+    if other_raw:
+        print(f"[WARN] 這份字幕以前是拿另一份原稿比的（{'、'.join(other_raw)}），這次換成 {base.name}：確認這份才是改字前的那份。"
+              "兩次的原稿雜湊都留在紀錄裡。", file=sys.stderr)
+
+    failed: list[str] = []
+    steps: list[dict] = []
+    if not good or bad:
+        print("----- 讀檔：沒過")
+        for line in bad[:15] or ["字幕檔裡沒有任何一段讀得懂的字幕"]:
+            print(f"  {line}")
+        failed.append("讀檔")
+    review = args.review or (None if args.pair else find_review(args.srt))
+    if review is not None:
+        ok, _ = run_step(f"確認表（{review}）", [str(SCRIPTS / "review_subtitle_terms.py"), "--check", str(review)])
+        steps.append({"name": "確認表", "file": str(review), "passed": ok})
+        if not ok:
+            failed.append("確認表")
+    else:
+        print(f"----- 確認表：略過（{'英文字幕不查' if args.pair else f'沒有給 --review，附近也找不到 {REVIEW_NAME}'}）")
+        steps.append({"name": "確認表", "file": None, "passed": None})
+
+    command = [str(SCRIPTS / "validate_srt.py"), "--raw", str(base or args.srt), "--clean", str(args.srt)]
+    if args.video:
+        command += ["--video", str(args.video)]
+    if args.intro is not None:
+        command += ["--intro", f"{args.intro:g}"]
+    if args.no_text_check or args.pair or args.raw is None:
+        command.append("--no-text-check")
+    ok, _ = run_step("驗證" + ("" if base else "（沒有 --raw：只查這份自己的結構與時間，沒有比對原稿）"), command)
+    steps.append({"name": "驗證", "raw": str(base) if base else None, "passed": ok})
+    if not ok:
+        failed.append("驗證")
+
+    command = [str(SCRIPTS / "subtitle_lint.py"), str(args.srt)]
+    for flag, value in (("--vocab", args.vocab), ("--punct", args.punct), ("--pair", args.pair)):
+        if value is not None:
+            command += [flag, str(value)]
+    if args.max_units is not None:
+        command += ["--max-units", f"{args.max_units:g}"]
+    command += [flag for flag, on in (("--single-line", args.single_line), ("--fail-over", args.fail_over)) if on]
+    ok, _ = run_step("排版", command)
+    steps.append({"name": "排版", "options": command[2:], "passed": ok})
+    if not ok:
+        failed.append("排版")
+
+    place = record_path(args.srt)
+    note = {"format": FORMAT, "file": args.srt.name, "sha256": digest, "cues": good,
+            "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "passed": not failed, "failed": failed,
+            "level": level, "raw_compared": level == "raw",
+            "raw": base.name if base else None, "raw_sha256": base_digest,
+            "downgraded_from": higher["level"] if higher else None,
+            "downgrade_reason": lowering if higher else None,
+            "raw_swapped_from": swapped.get("raw") if swapped else None,
+            "raw_swap_reason": lowering if swapped else None,
+            "strictest": strictest_of(before, {"at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "sha256": digest, "level": level,
+                                               "passed": not failed, "raw": base.name if base else None, "raw_sha256": base_digest}),
+            "steps": steps, "history": history_of(place)}
+    try:
+        outputs.save_text(place, json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    except OSError as exc:
+        print(f"[ERR] 紀錄寫不進 {place}：{exc}", file=sys.stderr)
+        return 2
+    if failed:
+        print(f"[FAIL] 字幕關卡沒過：{'、'.join(failed)}。修好再跑一次；這份字幕現在不能燒、不能放進交付資料夾。"
+              f"這次沒過也記在 {place.name} 裡了。")
+        return 1
+    more = "" if RANK[level] >= RANK["raw"] else f"這次{LEVEL_SAYS[level]}（level={level}）：可以燒，放進交付資料夾還要帶原稿再跑一次。"
+    print(f"[OK] 字幕關卡通過（{good} 段，level={level}），紀錄：{place}。字幕之後每改一次字都要重跑。{more}")
+    if not args.pair:       # 英文字幕的時間和中文定稿相同，聽中文那一份就好
+        import subtitle_spot      # 用到才載入
+        print(subtitle_spot.told(args.srt))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SUBTITLE_GATE_PY_1636BDB289
 
 # video-processing-automation/scripts/subtitle_layout.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_layout.py")"
@@ -11351,21 +13649,30 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_lint.py
 
 用法：
   python3 subtitle_lint.py 定稿.srt [--vocab 200_Reference/vocabulary.md] [--punct full|none]
-                           [--single-line] [--max-units 15]
+                           [--single-line] [--max-units 15] [--fail-over]
   python3 subtitle_lint.py 英文.srt --pair 中文定稿.srt [--single-line] [--max-units 21]
+  python3 subtitle_lint.py --plain 分行文字.txt --script 口播稿.md     純文字分行對口播稿（見最後一段）
 
 擋下（結束代碼 1）：
 - 時間碼格式不對、結束沒有晚於開始（零秒字幕不會顯示）、空的字幕段、不在任何一段裡的字；
 - 括號或書名號只有一半：書名號與圓括號要在同一段裡成對；引號可以跨到後面三段內才關；
 - 給了 --vocab：再套一次詞彙表還會改到字，代表還留著聽錯的寫法（還原規則也照算）；
 - 給了 --single-line 而有一段超過一行；給了 --punct none 而還留著句子標點（、和 ？！ 可以留）；
+- 給了 --vocab 而詞彙表一條規則都讀不出來（格式錯）：以 2 停下；
+- 給了 --max-units 又加 --fail-over 而有一段超過長度（沒加 --fail-over 只提醒）；
 - 給了 --pair：段數或時間碼和中文不同、英文裡還有中文字。
 只提醒（[WARN]，不影響結束代碼）：孤字、超過 --max-units 的長度、中文與英數之間沒有空格、
-兩個中文字中間夾空格、中文旁邊用了半形標點、引號跨段；給了 --pair 時，還有段號和中文不同、英文裡有全形標點。
+兩個中文字中間夾空格、中文旁邊用了半形標點或半形括號、引號跨段、相鄰兩段一段英文結尾一段英文開頭（英文詞組可能被拆開）、
+顯示時間太短（三個字以上不到 0.8 秒，或每秒超過 7 個字；門檻和 semantic_subtitles.py 補顯示時間用的一樣）；
+給了 --pair 時，還有段號和中文不同、英文裡有全形標點。
 
 --punct 預設 full（補全形標點的那套規則）；指名的風格不放標點時才給 none。它是中文的標點規則，和 --pair 一起給
 會以 2 停下。--single-line、--max-units 兩種字幕都適用（英文 42 個字母約等於 21）。
 長度算法和 resegment.py 相同：中文一字算 1，英數字算 0.5，標點不算。
+
+純文字分行（--plain 加 --script，不給字幕檔）：給在剪輯軟體用「文本對齊」上字幕的人。分行檔是 srt_to_txt.py --lines
+出的那種一段一行、沒有時間碼的文字；拿它和口播稿逐字比（不算標點、空白與 Markdown 記號）。有一個字不同就擋下，印出
+從第幾個字開始不同與兩邊的前後文；分行檔裡有時間碼那種行、或後面緊接時間碼的段號行也擋（整行只有數字的字幕，像「2026」，不算段號）。只重新斷行、沒改字才會過。
 
 結束代碼：0 沒有要擋的問題；1 有；2 參數或檔案有問題。
 """
@@ -11377,6 +13684,7 @@ import io
 from pathlib import Path
 import re
 import sys
+import unicodedata
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I 不會自動加腳本自己的資料夾
 import apply_vocab  # noqa: E402
@@ -11387,16 +13695,27 @@ from validate_srt import TIMECODE_RE, parse_srt, stray_text, tc_to_ms  # noqa: E
 PAIRS_IN_ONE_CUE = {"〈": "〉", "《": "》", "（": "）", "(": ")", "【": "】", "[": "]"}
 QUOTES = {"「": "」", "『": "』"}
 QUOTE_REACH = 3            # 引號最多跨到後面第幾段
-SENTENCE_MARKS = "，。；：,;…—"
+SENTENCE_MARKS = "，。；：,;…—⋯．─"       # ⋯ 是刪節號的另一個碼位，． 是全形句點，── 是另一種破折號
 CHINESE = r"\u3400-\u4dbf\u4e00-\u9fff"
 MISSING_SPACE = re.compile(rf"[{CHINESE}][A-Za-z0-9]|[A-Za-z0-9][{CHINESE}]")
 INNER_SPACE = re.compile(rf"[{CHINESE}] +[{CHINESE}]")
 HALF_WIDTH_MARK = re.compile(rf"[{CHINESE}][,;:?!]|[,;:?!][{CHINESE}]|[{CHINESE}]\.(?![A-Za-z0-9])")
-HALF_WIDTH_STOP = re.compile(rf"[{CHINESE}](?::|\.(?![A-Za-z0-9]))|:[{CHINESE}]")   # 網址、檔名、時間裡的 : 和 . 不算
+HALF_WIDTH_STOP = re.compile(rf"[{CHINESE}] *(?::|\.(?![A-Za-z0-9]))|: *[{CHINESE}]")   # 網址、檔名、時間裡的 : 和 . 不算；中間隔著空格照算
 HAS_CHINESE = re.compile(rf"[{CHINESE}]")
 FULL_WIDTH_MARK = re.compile(r"[\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]")   # 全形標點與全形空格
+HALF_WIDTH_BRACKET = re.compile(rf"[{CHINESE}][()]|[()][{CHINESE}]")
+ENGLISH_END = re.compile(r"[A-Za-z]$")
+ENGLISH_START = re.compile(r"^[A-Za-z]")
+READ_RATE = 7.0            # 每秒最多讀幾個字（和 semantic_subtitles.py 的 READ_RATE 一樣）
+MIN_DISPLAY = 0.8          # 三個字以上的字幕至少顯示幾秒（同上的 MIN_DISPLAY）
+MIN_DISPLAY_UNITS = 3
+ANY_TIMECODE = re.compile(r"\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->")
 LIST_NUMBER = re.compile(r"^\s*(?:\d{1,2}|[A-Za-z]|[一二三四五六七八九十]{1,2})[)）]")   # 「1) 第一點」是編號，不是只有一半的括號
 SHOWN = 15                 # 每一種問題最多列幾段
+
+
+class VocabularyUnreadable(ValueError):
+    """給了詞彙表，但裡面一條規則都讀不出來。"""
 
 
 class Findings:
@@ -11474,8 +13793,17 @@ def check_brackets(cues, findings: Findings) -> None:
 
 
 def check_vocabulary(cues, vocab: Path, findings: Findings) -> None:
-    with contextlib.redirect_stdout(io.StringIO()):
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
         rules = apply_vocab.load_project_replacements(vocab, vocab)
+    unread = [line for line in said.getvalue().splitlines() if line.startswith("[WARN]")]
+    if not rules and unread:
+        # 一條都沒讀到、又有看不懂的行：格式錯了（例如寫成 Markdown 表格），這一關等於沒查
+        raise VocabularyUnreadable(f"詞彙表 {vocab} 讀不到任何一條規則：{unread[0][len('[WARN] '):]}")
+    for line in unread:
+        print(line)
+    if not rules:
+        print(f"[WARN] 詞彙表 {vocab.name} 裡沒有任何規則（只有註解或空行）：這次等於沒有查錯寫法")
     rules = [(old, new) for old, new in rules if not re.fullmatch(r"\d+:.+", old)]   # 只給某一段用的規則不算
     bodies = [text for _, _, text in cues]
     for (number, _, before), after in zip(cues, apply_vocab.apply_across_blocks(bodies, rules)):
@@ -11494,7 +13822,29 @@ def check_length(cues, args, findings: Findings) -> None:
             findings.fail("超過一行", f"段 {number}")
         units = char_w(bare_text(text))
         if args.max_units is not None and units > args.max_units:
-            findings.warn(f"超過 {args.max_units:g} 字", f"段 {number}（{units:g}）")
+            (findings.fail if args.fail_over else findings.warn)(f"超過 {args.max_units:g} 字", f"段 {number}（{units:g}）")
+
+
+def check_display_time(cues, findings: Findings) -> None:
+    """顯示時間夠不夠讀。別人交來的字幕、刪段之後的字幕都沒有經過補顯示時間那一步。"""
+    for number, timecode, text in cues:
+        match = TIMECODE_RE.match(timecode)
+        if not match:
+            continue
+        seconds = (tc_to_ms(match[2]) - tc_to_ms(match[1])) / 1000
+        units = char_w(bare_text(text))
+        if seconds <= 0 or units < MIN_DISPLAY_UNITS:
+            continue
+        if seconds < MIN_DISPLAY - 1e-6 or units / seconds > READ_RATE + 1e-6:
+            findings.warn("顯示時間太短，可能來不及讀", f"段 {number}（{units:g} 字、{seconds:.2f} 秒）")
+
+
+def check_split_english(cues, findings: Findings) -> None:
+    """相鄰兩段一段英文結尾、一段英文開頭：英文詞組可能被拆在兩段。"""
+    for (number, _, text), (after, _, following) in zip(cues, cues[1:]):
+        if ENGLISH_END.search(text.strip()) and ENGLISH_START.search(following.strip()):
+            findings.warn("相鄰兩段都是英文相接，詞組可能被拆開",
+                          f"段 {number}→{after}「{text.strip()[-12:]}｜{following.strip()[:12]}」")
 
 
 def check_chinese_style(cues, args, findings: Findings) -> None:
@@ -11509,6 +13859,9 @@ def check_chinese_style(cues, args, findings: Findings) -> None:
         elif HALF_WIDTH_MARK.search(text):
             match = HALF_WIDTH_MARK.search(text)
             findings.warn("中文旁邊是半形標點", f"段 {number}{snippet(text, *match.span())}")
+        bracket = HALF_WIDTH_BRACKET.search(without_list_numbers(text))
+        if bracket:
+            findings.warn("中文旁邊是半形括號（改成全形（））", f"段 {number}{snippet(without_list_numbers(text), *bracket.span())}")
         if char_w(bare) <= 1 and bare not in FILLER_WORDS:
             findings.warn("孤字", f"段 {number}「{text.strip()}」")
         for kind, pattern in (("中文和英數之間沒有空格", MISSING_SPACE), ("中文字中間夾了空格", INNER_SPACE)):
@@ -11533,9 +13886,56 @@ def check_pair(cues, chinese, findings: Findings) -> None:
             findings.fail("英文字幕裡還有中文", f"段 {number}{snippet(text, *match.span())}")
 
 
+def spoken_units(text: str) -> list[str]:
+    """比對用的字：只留文字與數字（標點、空白、Markdown 記號都不算），全形半形與大小寫當成一樣。"""
+    return [ch for ch in unicodedata.normalize("NFKC", text).casefold() if unicodedata.category(ch)[0] in "LN"]
+
+
+def check_plain(plain: Path, script: Path) -> int:
+    """純文字分行對口播稿：逐字比，印出第幾個字開始不同。"""
+    try:
+        lines = plain.read_text(encoding="utf-8-sig").splitlines()
+        wanted = spoken_units(script.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"[ERR] 讀不到分行檔或口播稿，要是 UTF-8 文字檔：{exc}", file=sys.stderr)
+        return 2
+    kept = [line.strip() for line in lines if line.strip()]
+    problems = []
+    dropped = set()
+    for position, line in enumerate(kept, 1):
+        # 整行只有數字不一定是段號（「2026」可以是一句字幕）：後面緊接時間碼才是 SRT 的段號
+        index = line.isdigit() and position < len(kept) and bool(ANY_TIMECODE.search(kept[position]))
+        if ANY_TIMECODE.search(line) or index:
+            dropped.add(position)
+            problems.append(f"第 {position} 行「{line[:30]}」是時間碼或段號，分行檔只能有字")
+    got = spoken_units("\n".join(line for position, line in enumerate(kept, 1) if position not in dropped))
+    if not got:
+        problems.append("分行檔裡沒有字")
+    elif not wanted:
+        problems.append("口播稿裡沒有字")
+    elif got != wanted:
+        at = next((index for index, (a, b) in enumerate(zip(got, wanted)) if a != b), min(len(got), len(wanted)))
+        def around(units):
+            return "".join(units[max(0, at - 8):at]) + "【" + "".join(units[at:at + 1]) + "】" + "".join(units[at + 1:at + 9])
+        tail = ""
+        if at == len(got):
+            tail = f"；分行檔在這裡就結束了，口播稿還有 {len(wanted) - at} 個字（漏了後面的句子）"
+        elif at == len(wanted):
+            tail = f"；口播稿在這裡就結束了，分行檔多了 {len(got) - at} 個字"
+        problems.append(f"從第 {at + 1} 個字開始和口播稿不同：分行檔「{around(got)}」、口播稿「{around(wanted)}」{tail}")
+    for problem in problems:
+        print(f"[FAIL] {problem}")
+    print(f"[{'FAIL' if problems else 'OK'}] 分行檔 {len(kept)} 行、{len(got)} 個字；口播稿 {len(wanted)} 個字"
+          + ("" if problems else "，逐字相同（只有斷行、標點與空白不同）"))
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="交付前檢查字幕排版；加 --pair 時檢查英文字幕和中文有沒有對齊")
-    parser.add_argument("srt", type=Path)
+    parser.add_argument("srt", type=Path, nargs="?")
+    parser.add_argument("--plain", type=Path, metavar="LINES_TXT", help="純文字分行檔（srt_to_txt.py --lines 那種），和 --script 一起給")
+    parser.add_argument("--script", type=Path, metavar="SCRIPT", help="口播稿；和 --plain 逐字比，印出第幾個字開始不同")
+    parser.add_argument("--fail-over", action="store_true", help="超過 --max-units 就擋下（預設只提醒）；直式燒錄的字幕用")
     parser.add_argument("--punct", choices=("full", "none"), default=None,
                         help="full：有補全形標點（預設）；none：風格規定不放標點，留著就擋")
     parser.add_argument("--single-line", action="store_true", help="一段只能一行，超過就擋")
@@ -11545,6 +13945,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pair", type=Path, metavar="CHINESE_SRT",
                         help="這份是英文字幕，拿中文定稿核對段數、時間碼與有沒有漏翻")
     args = parser.parse_args(argv)
+    if args.plain or args.script:
+        ignored = [flag for flag, given in (("字幕檔", args.srt), ("--pair", args.pair), ("--vocab", args.vocab),
+                                             ("--punct", args.punct), ("--max-units", args.max_units is not None),
+                                             ("--single-line", args.single_line), ("--fail-over", args.fail_over)) if given]
+        if not (args.plain and args.script) or ignored:
+            more = f"（這次多給了 {'、'.join(ignored)}：純文字分行沒有段落與時間，這些查不了，不會默默略過）" if ignored else ""
+            print("[ERR] 純文字分行檢查只收 --plain <分行檔> --script <口播稿>，兩個都要給，不和字幕檔或其他選項一起用" + more,
+                  file=sys.stderr)
+            return 2
+        for path in (args.plain, args.script):
+            if not path.is_file():
+                print(f"[ERR] 找不到 {path}", file=sys.stderr)
+                return 2
+        return check_plain(args.plain, args.script)
+    if args.srt is None:
+        parser.error("要給字幕檔（或 --plain 加 --script）")
+    if args.fail_over and args.max_units is None:
+        print("[ERR] --fail-over 要和 --max-units <字數> 一起給", file=sys.stderr)
+        return 2
     if args.pair and args.punct:
         print("[ERR] --punct 是中文字幕的標點規則，檢查英文字幕（--pair）時用不到：拿掉它，中文那份另外跑一次", file=sys.stderr)
         return 2
@@ -11561,6 +13980,10 @@ def main(argv: list[str] | None = None) -> int:
             findings.fail("不在任何一段裡的字（文字中間多了空行）", f"「{text}」")
         if args.vocab:
             check_vocabulary(cues, args.vocab, findings)
+    except VocabularyUnreadable as exc:
+        print(f"[ERR] {exc}\n  格式是一行一條「聽錯=>正確」或用 Tab 分隔（範例見 references/vocabulary.example.md）；修好再跑。",
+              file=sys.stderr)
+        return 2
     except (OSError, UnicodeDecodeError) as exc:
         print(f"[ERR] 讀不到字幕或詞彙表，要是 UTF-8 文字檔：{exc}", file=sys.stderr)
         return 2
@@ -11569,7 +13992,9 @@ def main(argv: list[str] | None = None) -> int:
     check_structure(cues, findings)
     check_brackets(cues, findings)
     check_length(cues, args, findings)
+    check_display_time(cues, findings)
     if chinese is None:
+        check_split_english(cues, findings)      # 英文字幕每一段都是英文接英文，這一項只對中文字幕有意義
         check_chinese_style(cues, args, findings)
     else:
         check_pair(cues, chinese, findings)
@@ -11583,6 +14008,298 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SUBTITLE_LINT_PY_07597230F6
+
+# video-processing-automation/scripts/subtitle_spot.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_spot.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_spot.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SUBTITLE_SPOT_PY_15E51044CF'
+#!/usr/bin/env python3
+"""字幕抽點對聲音：交付前固定抽至少 5 段字幕，截出那幾秒的聲音，和字幕文字排成一張表給人或 Agent 聽著核對。
+
+字幕關卡（subtitle_gate.py）比的是字幕和改字前的原稿，聽寫給的時間本身偏了它看不出來；這一步直接拿成片的聲音來對。
+只提醒、不擋：沒做或沒記結果，subtitle_gate.py 通過時與 outputs.py 把字幕放進交付資料夾時各印一行提醒。
+
+用法：
+  python3 subtitle_spot.py 定稿.srt --video 成片.mp4 [--points 5] [--out <資料夾>] [--lead 1.5] [--tail 0.4]
+  python3 subtitle_spot.py 定稿.srt --confirm "<聽完的結果，例如：5 點都對得上>" [--by <誰聽的>]
+  python3 subtitle_spot.py --status 定稿.srt
+
+第一種：依字幕開始時間平均挑點（一定含第一段與最後一段；字幕不到 --points 段就全部），每一點截出
+「字幕開始前 --lead 秒到結束後 --tail 秒」的聲音存成 spot-NN.wav（預設放在字幕旁的 spot-check/），寫出對照表
+spot-check.md 與紀錄 <字幕檔名>.spot.json。每一點另外量兩件事當參考（不是判定）：
+  - 字幕那幾秒有沒有聲音：幾乎無聲就標「這幾秒沒有聲音」；
+  - 離字幕開始最近的「安靜變成有聲」在哪裡：字幕比它早或晚超過 0.4 秒就標出來；前後一直有人在講、找不到起點時
+    寫「連著講，量不到起點」，那一點只能用聽的。
+第二種：聽完之後把結果記進同一份紀錄。字幕之後改過（雜湊不同）紀錄就不算數，要重抽。
+第三種：0 這份字幕有聽過的紀錄；1 沒有（沒抽、抽了沒記結果、或字幕改過）。
+
+結束代碼：0 做完；1（只有 --status）沒有紀錄；2 參數或檔案有問題（讀不到字幕、片沒有聲音軌、--points 小於 5）。
+"""
+from __future__ import annotations
+
+import argparse
+from array import array
+import contextlib
+from datetime import datetime
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SCRIPT = Path(__file__).resolve()
+sys.path.insert(0, str(SCRIPT.parent))
+import clip_cut  # noqa: E402
+import edit_plan  # noqa: E402
+import keep_edits  # noqa: E402
+import outputs  # noqa: E402
+import probe_media  # noqa: E402
+
+FORMAT = "subtitle-spot/1"
+RECORD_SUFFIX = ".spot.json"
+FEWEST = 5                 # 至少抽幾點
+RATE = 16000               # 分析與試聽片段的取樣率
+STEP = 0.02                # 每 20 毫秒量一次音量
+QUIET_DB = -50.0           # 比這個小聲就當作沒有聲音
+BELOW_PEAK = 30.0          # 這一段最大聲往下這麼多 dB 以內才算有人在講
+QUIET_BEFORE = 0.2         # 前面安靜這麼久之後才出聲，才算一個起點
+OFF = 0.4                  # 字幕和最近的起點差超過這麼多秒就標出來
+
+
+def record_path(srt: Path) -> Path:
+    return Path(srt).with_name(Path(srt).name + RECORD_SUFFIX)
+
+
+def load(place: Path):
+    """一份紀錄檔的內容；讀不到或不是 JSON 回 None。"""
+    text = ""
+    with contextlib.suppress(OSError):
+        text = Path(place).read_text(encoding="utf-8")
+    try:
+        return json.loads(text) if text else None
+    except ValueError:
+        return None
+
+
+def read_record(srt: Path) -> dict | None:
+    """和這份字幕內容相同的抽點紀錄；字幕自己的資料夾與它底下的 _subtitles/ 都找。沒有回 None。"""
+    srt = Path(srt)
+    try:
+        digest = keep_edits.digest(srt)
+    except OSError:
+        return None
+    places = [record_path(srt)]
+    for folder in (srt.resolve().parent, srt.resolve().parent / "_subtitles"):
+        places += sorted(folder.glob("*" + RECORD_SUFFIX)) if folder.is_dir() else []
+    for place in places:
+        note = load(place)
+        if isinstance(note, dict) and note.get("format") == FORMAT and note.get("sha256") == digest:
+            return note
+    return None
+
+
+def told(srt: Path) -> str:
+    """給 subtitle_gate.py 與 outputs.py 印的一行：聽過了、抽了還沒記、或還沒抽。"""
+    note = read_record(srt)
+    checked = (note or {}).get("checked")
+    if note and isinstance(checked, dict):
+        return (f"[INFO] 字幕抽點對聲音：{len(note.get('points') or [])} 點，{checked.get('at', '')} "
+                f"{checked.get('by') or ''}聽過：{checked.get('note', '')}")
+    if note:
+        return (f"[提醒] 字幕抽了 {len(note.get('points') or [])} 點但還沒記下聽的結果：聽完跑 "
+                f"python3 \"{SCRIPT}\" \"{srt}\" --confirm \"<結果>\"（不擋交付）")
+    return (f"[提醒] 這份字幕還沒抽點對聲音（字幕改過也要重抽）：交付前跑 python3 \"{SCRIPT}\" \"{srt}\" --video \"<成片>\"，"
+            f"至少 {FEWEST} 點、每點聽過再 --confirm（不擋交付）")
+
+
+def pick(cues: list, points: int) -> list[int]:
+    """挑哪幾段：開始時間平均分布，頭尾各一段；回傳 cues 的位置。"""
+    if len(cues) <= points:
+        return list(range(len(cues)))
+    first, last = cues[0][1], cues[-1][1]
+    chosen: list[int] = []
+    for n in range(points):
+        wanted = first + (last - first) * n / (points - 1)
+        free = [k for k in range(len(cues)) if k not in chosen]
+        chosen.append(min(free, key=lambda k: abs(cues[k][1] - wanted)))
+    return sorted(chosen)
+
+
+def loudness(samples) -> list[float]:
+    """每 STEP 秒的音量（dBFS）。"""
+    size = int(RATE * STEP)
+    out = []
+    for at in range(0, len(samples) - size + 1, size):
+        power = sum(v * v for v in samples[at:at + size]) / size
+        out.append(10 * math.log10(power / (32768.0 ** 2)) if power > 0 else -120.0)
+    return out
+
+
+def measure(samples, lead: float, length: float) -> dict:
+    """一個片段：字幕在第 lead 秒出現、長 length 秒。回傳 {"level_db", "offset", "said"}。
+    offset：離字幕開始最近的起點減掉字幕開始（正的是字幕先出現、聲音後到）；找不到起點是 None。"""
+    levels = loudness(samples)
+    if not levels:
+        return {"level_db": None, "offset": None, "said": "截不到聲音"}
+    first, last = int(lead / STEP), min(len(levels), int((lead + length) / STEP) + 1)
+    inside = levels[first:last] or [-120.0]
+    heard = sorted(inside)[len(inside) * 3 // 4]          # 字幕那幾秒裡比較大聲的那四分之一
+    level = round(heard, 1)
+    if heard <= QUIET_DB:
+        return {"level_db": level, "offset": None, "said": "這幾秒沒有聲音"}
+    line = max(QUIET_DB, max(levels) - BELOW_PEAK)
+    before = int(QUIET_BEFORE / STEP)
+    starts = [k for k in range(before, len(levels))
+              if levels[k] > line and all(v <= line for v in levels[k - before:k])]
+    if not starts:
+        return {"level_db": level, "offset": None, "said": "連著講，量不到起點"}
+    nearest = min(starts, key=lambda k: abs(k * STEP - lead))
+    offset = round(nearest * STEP - lead, 2)
+    if offset > OFF:
+        said = f"字幕比聲音早 {offset:.2f} 秒"
+    elif offset < -OFF:
+        said = f"字幕比聲音晚 {-offset:.2f} 秒"
+    else:
+        said = f"起點差 {offset:+.2f} 秒"
+    return {"level_db": level, "offset": offset, "said": said}
+
+
+def cut_sound(video: Path, start: float, seconds: float, target: Path) -> array | None:
+    """截一段聲音存成單聲道 WAV，並回傳它的取樣；截不到回 None。"""
+    done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{seconds:.3f}", "-i", str(video),
+                           "-vn", "-map", "0:a:0", "-ac", "1", "-ar", str(RATE), "-c:a", "pcm_s16le", str(target)],
+                          capture_output=True, check=False)
+    if done.returncode != 0 or not target.is_file() or target.stat().st_size <= 44:
+        return None
+    samples = array("h")
+    samples.frombytes(target.read_bytes()[44:][: (target.stat().st_size - 44) // 2 * 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    return samples
+
+
+def table(srt: Path, video: Path, digest: str, rows: list[dict], lead: float) -> str:
+    lines = [f"# 字幕抽點對聲音：{srt.name}", "",
+             f"對的片：{video.name}　字幕雜湊：{digest[:12]}　抽 {len(rows)} 點（開始時間平均分布，含頭尾）", "",
+             f"每一點打開聲音檔聽（字幕在片段第 {lead:g} 秒出現）：字幕上的字是不是這幾秒講的、出現得有沒有太早或太晚。"
+             "「程式量到的」只是參考，以耳朵為準。", "",
+             "| # | 字幕時間 | 字幕文字 | 聲音檔 | 程式量到的 | 聽的結果 |", "| --: | :-- | :-- | :-- | :-- | :-- |"]
+    for n, row in enumerate(rows, 1):
+        words = " ／ ".join(row["text"]).replace("|", "｜")
+        lines.append(f"| {n} | {clip_cut.seconds_to_srt_time(row['start'])} → {clip_cut.seconds_to_srt_time(row['end'])} "
+                     f"| {words} | {row['clip']} | {row['said']} |  |")
+    lines += ["", f"聽完記結果：`python3 subtitle_spot.py \"{srt.name}\" --confirm \"<幾點對得上、哪一點怎麼處理>\"`", ""]
+    return "\n".join(lines)
+
+
+def make(args) -> int:
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        print("[ERR] 找不到 ffmpeg 或 ffprobe", file=sys.stderr)
+        return 2
+    try:
+        cues = [cue for cue in clip_cut.parse_srt(args.srt) if any(line.strip() for line in cue[3])]
+        digest = keep_edits.digest(args.srt)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"[ERR] 讀不到字幕，要是 UTF-8 的 SRT：{exc}", file=sys.stderr)
+        return 2
+    if not cues:
+        print(f"[ERR] {args.srt} 裡沒有任何一段有字的字幕", file=sys.stderr)
+        return 2
+    try:
+        has_sound = probe_media.track_seconds(args.video, "a:0")
+    except (subprocess.SubprocessError, ValueError, OSError):
+        has_sound = None
+    if not has_sound:
+        print(f"[ERR] {args.video} 沒有聲音軌（或讀不了），沒有東西可以對", file=sys.stderr)
+        return 2
+    out = args.out or args.srt.resolve().parent / "spot-check"
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    with tempfile.TemporaryDirectory(prefix="subtitle-spot-") as desk:
+        for n, k in enumerate(pick(cues, args.points), 1):
+            _, start, end, text = cues[k]
+            begin = max(0.0, start - args.lead)
+            name = f"spot-{n:02d}.wav"
+            samples = cut_sound(args.video, begin, (start - begin) + (end - start) + args.tail, Path(desk) / name)
+            if samples is None:
+                found = {"level_db": None, "offset": None, "said": "截不到聲音（字幕時間超出片長？）"}
+            else:
+                found = measure(samples, start - begin, end - start)
+                probe_media.replace_file(Path(desk) / name, out / name)
+            rows.append({"cue": k + 1, "start": round(start, 3), "end": round(end, 3), "text": [line.strip() for line in text],
+                         "clip": name if samples is not None else "", **found})
+    sheet = out / "spot-check.md"
+    outputs.save_text(sheet, table(args.srt, args.video, digest, rows, args.lead))
+    note = {"format": FORMAT, "file": args.srt.name, "sha256": digest, "video": args.video.name,
+            "made_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "lead": args.lead, "tail": args.tail,
+            "sheet": str(sheet), "points": rows, "checked": None}
+    outputs.save_text(record_path(args.srt), json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    for n, row in enumerate(rows, 1):
+        print(f"  {n}. {clip_cut.seconds_to_srt_time(row['start'])}  {' ／ '.join(row['text'])[:40]}　{row['said']}")
+    flagged = [row for row in rows if row["offset"] is None or abs(row["offset"]) > OFF]
+    few = "" if len(rows) >= FEWEST else f"（字幕只有 {len(cues)} 段，全部都列了）"
+    print(f"[OK] 抽了 {len(rows)} 點{few}，對照表：{sheet}；其中 {len(flagged)} 點程式量不出來或差得多，先聽那幾點。")
+    print(f"     每一點都聽過之後：python3 \"{SCRIPT}\" \"{args.srt}\" --confirm \"<結果>\"")
+    return 0
+
+
+def confirm(args) -> int:
+    said = " ".join(args.confirm.split())
+    weak = outputs.reason_problem(said)
+    if weak:
+        print(f"[ERR] --confirm {weak}", file=sys.stderr)
+        return 2
+    place = record_path(args.srt)
+    note = load(place)
+    try:
+        same = isinstance(note, dict) and note.get("format") == FORMAT and note.get("sha256") == keep_edits.digest(args.srt)
+    except OSError:
+        same = False
+    if not same:
+        print(f"[ERR] {place.name} 不在，或字幕在抽點之後改過：先重抽（--video <成片>）再記結果", file=sys.stderr)
+        return 2
+    note["checked"] = {"at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "by": " ".join((args.by or "").split()), "note": said}
+    outputs.save_text(place, json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    print(f"[OK] 記下了：{len(note.get('points') or [])} 點，{said}（{place}）")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=SCRIPT.name, description="字幕抽點對聲音：截出那幾秒的聲音和字幕排成對照表")
+    parser.add_argument("srt", type=Path, nargs="?")
+    parser.add_argument("--status", type=Path, metavar="SRT", help="只看這份字幕有沒有聽過的紀錄")
+    parser.add_argument("--video", type=Path, help="字幕要配的那支片（或它的聲音檔）")
+    parser.add_argument("--points", type=int, default=FEWEST, help=f"抽幾點（預設也是最少 {FEWEST}）")
+    parser.add_argument("--out", type=Path, help="聲音片段與對照表放哪（預設字幕旁的 spot-check/）")
+    parser.add_argument("--lead", type=edit_plan.seconds_argument, default=1.5, help="字幕開始前多截幾秒（預設 1.5）")
+    parser.add_argument("--tail", type=edit_plan.seconds_argument, default=0.4, help="字幕結束後多截幾秒（預設 0.4）")
+    parser.add_argument("--confirm", metavar="結果", help="聽完之後把結果記進紀錄")
+    parser.add_argument("--by", help="誰聽的（人名或 Agent 名）")
+    args = parser.parse_args(argv)
+    if args.status is not None:
+        if not args.status.is_file():
+            print(f"[ERR] 找不到 {args.status}", file=sys.stderr)
+            return 2
+        line = told(args.status)
+        print(line)
+        return 0 if line.startswith("[INFO]") else 1
+    if args.srt is None or not args.srt.is_file():
+        parser.error("要給字幕檔（或 --status <字幕檔>）")
+    if args.confirm is not None:
+        return confirm(args)
+    if args.video is None or not args.video.is_file():
+        parser.error("要給 --video <成片>（或 --confirm \"<結果>\"）")
+    if args.points < FEWEST:
+        parser.error(f"--points 至少 {FEWEST}")
+    if not 0.3 <= args.lead <= 5 or args.tail > 5:
+        parser.error("--lead 要在 0.3 到 5 秒之間，--tail 最多 5 秒")
+    return make(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SUBTITLE_SPOT_PY_15E51044CF
 
 # video-processing-automation/scripts/transcribe_groq.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.py")"
@@ -15263,6 +17980,517 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_CLIP_FRAMES_PY_6B78E9E305
 
+# video-processing-automation/tests/test_delivery_gates.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_delivery_gates.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_delivery_gates.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_DELIVERY_GATES_PY_0BAB23D51E'
+"""交付前的關卡（2026-12-30）：剪輯清單與回饋檔不認得的欄位、確認表的表頭、字幕關卡、燒錄前與放進交付資料夾前的檢查、
+成片上的接點、字幕排版的補強、純文字分行、混音的預設響度。成片量測用假的 check_render.py 替身，不依賴另一個技能。"""
+from __future__ import annotations
+
+from pathlib import Path
+from unittest import mock
+import contextlib, io, json, os, shutil, subprocess, sys, tempfile, unittest
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import burn_subtitles_ffmpeg  # noqa: E402
+import edit_plan  # noqa: E402
+import mix_audio  # noqa: E402
+import outputs  # noqa: E402
+import plan_review  # noqa: E402
+import review_subtitle_terms  # noqa: E402
+import srt_to_txt  # noqa: E402
+import subtitle_gate  # noqa: E402
+import subtitle_lint  # noqa: E402
+
+PIPED = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)   # 子程序印的字收成文字
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+GOOD = ("1\n00:00:00,000 --> 00:00:01,500\n今天天氣很好，\n\n2\n00:00:01,500 --> 00:00:03,000\n我們出去走走。\n\n"
+        "3\n00:00:03,000 --> 00:00:04,500\n順便買一杯咖啡，\n\n4\n00:00:04,500 --> 00:00:06,000\n再慢慢走回家。\n")
+RAW = GOOD.replace("，", "").replace("。", "")
+# 清字時漏了一段，後面整串往前錯一格
+SHIFTED = ("1\n00:00:00,000 --> 00:00:01,500\n我們出去走走。\n\n2\n00:00:01,500 --> 00:00:03,000\n順便買一杯咖啡，\n\n"
+           "3\n00:00:03,000 --> 00:00:04,500\n再慢慢走回家。\n\n4\n00:00:04,500 --> 00:00:06,000\n今天就到這裡。\n")
+REVIEW = ("# 字幕術語確認表\n\n待人工確認；命中不代表錯誤。\n\n- [{}] 全部無誤（no_changes）：每一列都不用改時，把 [ ] 改成 [x] 就好。\n\n"
+          "| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |\n| --- | --- | --- | --- | --- |\n"
+          "| 3 | 00:00:03,000 --> 00:00:04,500 | 順便買一杯咖啡， | 咖啡 |  |\n")
+# 假的成片量測：旁邊有 <檔名>.check.ok 就回 0，否則回 1；OLD 是還不認得 --status 的舊版
+FAKE_CHECK = ("import sys\nfrom pathlib import Path\nassert sys.argv[1] == '--status', sys.argv\nfilm = Path(sys.argv[2])\n"
+              "ok = film.with_name(film.name + '.check.ok').is_file()\nprint('status=' + ('pass' if ok else 'no passing record'))\n"
+              "sys.exit(0 if ok else 1)\n")
+OLD_CHECK = "import argparse\np = argparse.ArgumentParser()\np.add_argument('video')\np.parse_args()\n"
+
+
+def call(module, *argv):
+    """在同一個程序裡跑一支腳本的 main，回傳（結束代碼, 印出來的字）。"""
+    said = io.StringIO()
+    with mock.patch.object(sys, "argv", [module.__name__, *map(str, argv)]), \
+            contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        try:
+            code = module.main()
+        except SystemExit as stop:
+            code = stop.code
+    return (0 if code is None else code), said.getvalue()
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        handle = tempfile.TemporaryDirectory(prefix="vpa_gates_")
+        self.addCleanup(handle.cleanup)
+        self.d = Path(handle.name).resolve()
+
+    def put(self, name, text):
+        path = self.d / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def tool(self, name, *args, env=None):
+        done = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=self.d, stdin=subprocess.DEVNULL,
+                              **PIPED, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **(env or {})})
+        return done.returncode, done.stdout + done.stderr
+
+
+def plan(**changes):
+    base = {"format": "edit-plan/1", "title": "t", "overall_advice": "先看開頭。", "video_seconds": 100, "target_seconds": 20,
+            "limit_seconds": 60, "play_order": "timeline",
+            "clips": [{"key": "a", "start": 0, "end": 10, "weight": 5, "locked": True, "keep": True, "text": "a", "remark": "r"},
+                      {"key": "b", "start": 10, "end": 20, "weight": 4, "text": "b"},
+                      {"key": "c", "start": 20, "end": 30, "weight": 1, "text": "c"}]}
+    base.update(changes)
+    return base
+
+
+class UnknownPlanFields(Folder):
+    # 報告的那張表：16 個欄位各打錯成什麼
+    OUTER = {"format": "fromat", "clips": "clip", "play_order": "playorder", "video_seconds": "video_second",
+             "target_seconds": "target_second", "limit_seconds": "limit_second", "overall_advice": "overal_advice", "title": "titel"}
+    INNER = {"key": "kye", "start": "strat", "end": "edn", "weight": "wieght", "locked": "lokced", "keep": "kepe",
+             "text": "txt", "remark": "remrak"}
+
+    def test_every_mistyped_field_is_refused_and_the_right_name_is_offered(self):
+        self.assertEqual(edit_plan.find_problems(plan()), [])
+        cases = []
+        for right, wrong in self.OUTER.items():
+            broken = plan()
+            broken[wrong] = broken.pop(right)
+            cases.append((right, wrong, "最外層", broken))
+        for right, wrong in self.INNER.items():
+            broken = plan()
+            broken["clips"][0][wrong] = broken["clips"][0].pop(right)
+            cases.append((right, wrong, "片段", broken))
+        self.assertEqual(len(cases), 16)
+        for right, wrong, where, broken in cases:
+            with self.subTest(field=right):
+                path = self.put("plan.json", json.dumps(broken, ensure_ascii=False))
+                code, said = call(edit_plan, "check", path)
+                self.assertEqual(code, edit_plan.EXIT_INVALID, said)
+                self.assertIn(f"不認得的欄位 {wrong!r}", said)
+                self.assertIn(f"是不是 {right}？", said)
+                self.assertIn(where, said)
+
+    def test_fit_args_and_the_cutter_refuse_the_reported_plan(self):
+        """報告重現的那一份：第二段寫成 wieght、lokced，以前 check 回 0、fit 把它當成沒鎖定的 3 分拿掉。"""
+        broken = plan()
+        broken["clips"][1] = {"key": "b", "start": 10, "end": 20, "wieght": 9, "lokced": True, "text": "b"}
+        path = self.put("plan.json", json.dumps(broken))
+        code, said = call(edit_plan, "fit", path, "--out", self.d / "fit.json")
+        self.assertEqual(code, edit_plan.EXIT_INVALID, said)
+        self.assertIn("片段 b", said)
+        self.assertFalse((self.d / "fit.json").exists())
+        self.assertEqual(call(edit_plan, "args", path)[0], edit_plan.EXIT_INVALID)
+        import clip_cut
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as stop:
+            clip_cut.segments_from_plan(path)
+        self.assertEqual(stop.exception.code, 1)
+        self.assertIn("lokced", err.getvalue())
+        hidden = plan(limit_second=15)                    # 硬上限打錯：以前上限整個消失、照剪
+        hidden["clips"][2]["kepe"] = False
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+            clip_cut.segments_from_plan(self.put("hidden.json", json.dumps(hidden)))
+        self.assertEqual(stop.exception.code, 1)
+
+    def test_own_fields_need_an_underscore_and_program_fields_stay_valid(self):
+        mine = plan(_note="自己的備註")
+        mine["clips"][0]["_shot"] = "近景"
+        mine["clips"][1].update(keep=False, dropped_by="fit", review_comment="太長")
+        mine["review_comment"] = "整體可以"
+        self.assertEqual(edit_plan.find_problems(mine), [])
+        self.assertIn("底線開頭", edit_plan.find_problems(plan(note="x"))[0])
+        fitted, removed, reached = edit_plan.fit_to_target(plan())
+        self.assertEqual((edit_plan.find_problems(fitted), reached, [clip["key"] for clip in removed]), ([], True, ["c"]))
+
+    def test_feedback_with_a_mistyped_comment_is_refused(self):
+        base = plan()
+        good = {"format": plan_review.FEEDBACK_FORMAT, "plan_digest": edit_plan.digest(base), "exported_at": "2026-12-30T00:00:00Z",
+                "general_comment": "ok", "decisions": [{"key": "a", "verdict": "keep", "comment": "留"}]}
+        self.assertEqual(plan_review.check_feedback(base, good), [])
+        typo = json.loads(json.dumps(good))
+        typo["decisions"][0]["coment"] = typo["decisions"][0].pop("comment")
+        typo["general_coment"] = typo.pop("general_comment")
+        found = plan_review.check_feedback(base, typo)
+        self.assertEqual(len(found), 2, found)
+        self.assertIn("是不是 comment？", "".join(found))
+        self.assertIn("是不是 general_comment？", "".join(found))
+        code, said = call(plan_review, "apply", self.put("plan.json", json.dumps(base)), self.put("fb.json", json.dumps(typo)),
+                          "--out", self.d / "out.json")
+        self.assertEqual(code, 1, said)
+        self.assertFalse((self.d / "out.json").exists())
+
+
+class ReviewTableHeader(Folder):
+    def test_a_renamed_answer_column_stops_instead_of_counting_the_header_as_a_row(self):
+        filled = REVIEW.format(" ").replace("咖啡 |  |", "咖啡 | 順便買杯拿鐵， |")
+        self.assertEqual(review_subtitle_terms.review_decision(filled)[0], "has_changes")
+        renamed = filled.replace("確認後文字 |", "確認後的文字 |")
+        status, changed = review_subtitle_terms.review_decision(renamed)
+        self.assertEqual((status, changed), ("bad-header", []))
+        code, said = self.tool("review_subtitle_terms.py", "--check", self.put("term-review.md", renamed))
+        self.assertEqual(code, 3, said)
+        self.assertIn("最像的是「確認後的文字」", said)
+        self.assertNotIn("段 段號", said)
+        headless = "\n".join(line for line in filled.splitlines() if "段號" not in line and "---" not in line)
+        self.assertEqual(review_subtitle_terms.review_decision(headless)[0], "has_changes", "沒有表頭的舊表照舊讀")
+        self.assertEqual(review_subtitle_terms.review_decision(REVIEW.format("x"))[0], "no_changes")
+
+
+class SubtitleGate(Folder):
+    def gate(self, *args):
+        return self.tool("subtitle_gate.py", *args)
+
+    def test_gate_writes_a_record_only_when_all_three_pass(self):
+        clean, raw = self.put("_subtitles/a.clean.srt", GOOD), self.put("_subtitles/a.vocab.srt", RAW)
+        self.assertEqual(subtitle_gate.state(clean), (False, "沒有字幕關卡的通過紀錄"))
+        code, said = self.gate(clean, "--raw", raw)
+        self.assertEqual(code, 0, said)
+        self.assertIn("確認表：略過", said)
+        note = subtitle_gate.read_note(clean.parent / "a.clean.srt.gate.json")
+        self.assertEqual((note["passed"], note["sha256"], note["cues"]), (True, subtitle_gate.sha256(clean), 4))
+        self.assertTrue(subtitle_gate.state(clean)[0])
+        self.assertEqual(self.gate("--status", clean)[0], 0)
+        copied = self.put("a.srt", GOOD)                      # 同樣內容放到上一層：不必重跑
+        self.assertTrue(subtitle_gate.state(copied)[0])
+        clean.write_text(GOOD.replace("咖啡", "奶茶"), encoding="utf-8")   # 過關之後又改字
+        passed, why = subtitle_gate.state(clean)
+        self.assertEqual((passed, "改過" in why), (False, True))
+        self.assertEqual(self.gate("--status", clean)[0], 1)
+
+    def test_each_gate_stops_it_and_says_which(self):
+        raw = self.put("raw.srt", RAW)
+        code, said = self.gate(self.put("shifted.srt", SHIFTED), "--raw", raw)      # 錯位
+        self.assertEqual(code, 1, said)
+        self.assertIn("字幕關卡沒過：驗證", said)
+        self.assertFalse(subtitle_gate.state(self.d / "shifted.srt")[0])
+        code, said = self.gate(self.put("empty.srt", ""), "--raw", raw)            # 空的
+        self.assertEqual(code, 1, said)
+        self.assertIn("讀檔", said)
+        half = self.put("half.srt", GOOD.replace("今天天氣很好，", "《今天天氣很好，"))    # 排版：書名號只有一半
+        code, said = self.gate(half, "--raw", raw)
+        self.assertEqual(code, 1, said)
+        self.assertIn("字幕關卡沒過：排版", said)
+        self.assertEqual(self.gate(self.d / "nowhere.srt")[0], 2)
+
+    def test_an_unfilled_review_table_stops_it_and_a_ticked_one_passes(self):
+        clean, raw = self.put("d/_subtitles/a.clean.srt", GOOD), self.put("d/_subtitles/a.vocab.srt", RAW)
+        table = self.put("d/term-review.md", REVIEW.format(" "))           # 在上一層，自己找得到
+        code, said = self.gate(clean, "--raw", raw)
+        self.assertEqual(code, 1, said)
+        self.assertIn("字幕關卡沒過：確認表", said)
+        self.assertIn("review_decision=unfilled", said)
+        table.write_text(REVIEW.format("x"), encoding="utf-8")
+        code, said = self.gate(clean, "--raw", raw)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(json.loads((clean.parent / "a.clean.srt.gate.json").read_text(encoding="utf-8"))["steps"][0]["passed"])
+
+    def test_blocks_that_cannot_be_read_are_named(self):
+        broken = GOOD.replace("00:00:01,500 --> 00:00:03,000", "00:00:01.5 > 00:00:03") + "\n落單的一行\n"
+        good, bad = subtitle_gate.read_blocks(self.put("b.srt", broken))
+        self.assertEqual((good, len(bad)), (3, 2))
+        self.assertIn("第 2 塊", bad[0])
+        self.assertEqual(subtitle_gate.read_blocks(self.put("vtt.srt", "WEBVTT\n\n00:00.000 --> 00:01.000\n字\n"))[0], 0)
+
+
+class BurnersLookAtTheGate(Folder):
+    def ready(self, srt, no_gate=False):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            return burn_subtitles_ffmpeg.subtitle_ready(srt, no_gate), said.getvalue()
+
+    def test_no_record_stops_and_tells_the_line_to_run(self):
+        srt = self.put("old/a.srt", GOOD)                     # 舊專案：從來沒跑過關卡
+        ok, said = self.ready(srt)
+        self.assertFalse(ok)
+        self.assertIn("subtitle_gate.py", said)
+        self.assertIn(f'"{srt}"', said)
+        self.assertIn("舊專案", said)
+        ok, said = self.ready(srt, no_gate=True)
+        self.assertTrue(ok)
+        self.assertIn("這次沒有經過字幕關卡", said)
+        self.assertEqual(self.tool("subtitle_gate.py", srt)[0], 0)
+        self.assertEqual(self.ready(srt)[0], True)
+
+    def test_an_empty_or_half_readable_subtitle_is_not_burned(self):
+        ok, said = self.ready(self.put("empty.srt", "\n"), no_gate=True)      # 一段都沒有：--no-gate 也不燒
+        self.assertFalse(ok)
+        self.assertIn("沒有任何一段讀得懂", said)
+        broken = self.put("b.srt", GOOD.replace("00:00:01,500 --> 00:00:03,000", "00:00:01.5 > 00:00:03"))
+        ok, said = self.ready(broken)
+        self.assertFalse(ok)
+        self.assertIn("第 2 塊", said)
+        ok, said = self.ready(broken, no_gate=True)                        # 列出後繼續
+        self.assertTrue(ok)
+        self.assertIn("第 2 塊", said)
+
+    def test_the_ffmpeg_burner_returns_the_gate_code_before_any_ffmpeg(self):
+        video, srt = self.put("v.mp4", "x"), self.put("s.srt", GOOD)
+        patches = (mock.patch.object(burn_subtitles_ffmpeg, "ffmpeg_command", return_value="ffmpeg"),
+                   mock.patch.object(burn_subtitles_ffmpeg, "supports_subtitles", return_value=True),
+                   mock.patch.object(burn_subtitles_ffmpeg, "resolve_font", return_value=("Test", "Test")),
+                   mock.patch.object(burn_subtitles_ffmpeg, "layout_gate", return_value=True))
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            burn = stack.enter_context(mock.patch.object(burn_subtitles_ffmpeg, "run_and_scan", return_value=(7, [])))
+            code, said = call(burn_subtitles_ffmpeg, video, srt, "--out", self.d / "o.mp4")
+            self.assertEqual(code, burn_subtitles_ffmpeg.EXIT_GATE, said)
+            burn.assert_not_called()
+            code, said = call(burn_subtitles_ffmpeg, video, srt, "--out", self.d / "o.mp4", "--no-gate")
+            self.assertEqual(code, 7, said)                   # 7 是假 ffmpeg 回的代碼：關卡放行了
+            burn.assert_called_once()
+
+    @unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+    def test_override_is_written_down(self):
+        """--no-gate 真的燒一次：輸出旁多一行放行紀錄；過關之後重燒不再記。"""
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=12:d=6",
+                        str(self.d / "v.mp4")], check=True)
+        self.put("s.srt", GOOD)
+        code, said = self.tool("burn_subtitles_ffmpeg.py", "v.mp4", "s.srt", "--out", "look/burned.mp4", "--preset", "ultrafast")
+        self.assertEqual(code, burn_subtitles_ffmpeg.EXIT_GATE, said)
+        self.assertFalse((self.d / "look").exists())
+        code, said = self.tool("burn_subtitles_ffmpeg.py", "v.mp4", "s.srt", "--out", "look/burned.mp4", "--preset", "ultrafast", "--no-gate")
+        self.assertEqual(code, 0, said)
+        log = (self.d / "look" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8")
+        self.assertIn("`burned.mp4`", log)
+        self.assertIn("沒有經過字幕關卡", log)
+        self.assertEqual(self.tool("subtitle_gate.py", "s.srt")[0], 0)
+        code, said = self.tool("burn_subtitles_ffmpeg.py", "v.mp4", "s.srt", "--out", "look/burned.mp4", "--preset", "ultrafast", "--no-gate")
+        self.assertEqual(code, 0, said)
+        self.assertEqual((self.d / "look" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8"), log, "過了關就不再記")
+
+
+class DeliveryNeedsThePassingMeasurement(Folder):
+    def setUp(self):
+        super().setUp()
+        self.fake = self.put("tools/check_render.py", FAKE_CHECK)
+        self.film = self.put("draft/a.leveled.mp4", "film")
+        (self.d / "final").mkdir()
+        self.env = {"OUTPUTS_CHECK_RENDER": str(self.fake), "OUTPUTS_TEST_MODE": "1"}   # 替身要兩個都設才生效
+
+    def delivered(self):
+        """交付資料夾裡的檔；用替身量測時多出來的那份放行紀錄不算。"""
+        return sorted(p.name for p in (self.d / "final").iterdir() if p.name != subtitle_gate.OVERRIDE_LOG)
+
+    def copy(self, source, target, *more, env=None):
+        return self.tool("outputs.py", "copy", source, target, "--book", "draft", *more, env=self.env if env is None else env)
+
+    def test_a_film_that_was_not_measured_is_not_put_into_the_delivery_folder(self):
+        code, said = self.copy("draft/a.leveled.mp4", "final/片名.mp4")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("成片量測沒過", said)
+        self.assertIn("check_render.py", said)
+        self.assertEqual(list((self.d / "final").iterdir()), [])
+        self.put("draft/a.leveled.mp4.check.ok", "")
+        code, said = self.copy("draft/a.leveled.mp4", "final/片名.mp4")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.delivered(), ["片名.mp4"])
+
+    def test_cannot_ask_is_a_stop_too_and_says_why(self):
+        old = self.put("tools/old_check_render.py", OLD_CHECK)        # 還不認得 --status 的舊版
+        code, said = self.copy("draft/a.leveled.mp4", "final/片名.mp4", env={**self.env, "OUTPUTS_CHECK_RENDER": str(old)})
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("還不認得 --status", said)
+        code, said = self.copy("draft/a.leveled.mp4", "final/片名.mp4", env={**self.env, "OUTPUTS_CHECK_RENDER": str(self.d / "gone.py")})
+        self.assertEqual(code, outputs.EXIT_GATE, said)               # 那個技能沒裝
+        self.assertIn("沒裝", said)
+        self.assertEqual(list((self.d / "final").iterdir()), [])
+
+    def test_an_override_needs_a_reason_and_leaves_it_in_the_delivery_folder(self):
+        code, said = self.copy("draft/a.leveled.mp4", "final/片名.mp4", "--allow-unchecked", " ")
+        self.assertEqual(code, 2, said)
+        code, said = self.copy("draft/a.leveled.mp4", "final/片名.mp4", "--allow-unchecked", "量過了，紀錄在另一台電腦")
+        self.assertEqual(code, 0, said)
+        log = (self.d / "final" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8")
+        self.assertIn("`片名.mp4`", log)
+        self.assertIn("量過了，紀錄在另一台電腦", log)
+        self.assertTrue((self.d / "final" / "片名.mp4").is_file())
+
+    def test_subtitles_need_the_gate_and_other_files_do_not(self):
+        self.put("draft/a.srt", GOOD)
+        self.put("draft/a.txt", "文字稿")
+        code, said = self.copy("draft/a.srt", "final/片名.srt")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("subtitle_gate.py", said)
+        self.assertEqual(self.copy("draft/a.txt", "final/片名.txt")[0], 0)
+        self.assertEqual(self.tool("subtitle_gate.py", "draft/a.srt", "--raw", self.put("draft/a.raw.srt", RAW))[0], 0)
+        self.assertEqual(self.copy("draft/a.srt", "final/片名.srt")[0], 0)
+        self.assertEqual(self.delivered(), ["片名.srt", "片名.txt"])
+
+    def test_copies_inside_the_draft_folder_and_files_already_delivered_are_left_alone(self):
+        already = self.put("final/以前交的.mp4", "old film")
+        code, said = self.tool("outputs.py", "copy", "draft/a.leveled.mp4", "draft/a.cut.mp4", env=self.env)   # 草稿之間：不查
+        self.assertEqual(code, 0, said)
+        self.put("draft/a.srt", GOOD)
+        self.assertEqual(self.tool("outputs.py", "copy", "draft/a.srt", "draft/b.srt", env=self.env)[0], 0)
+        self.copy("draft/a.leveled.mp4", "final/片名.mp4")
+        self.assertEqual(already.read_text(encoding="utf-8"), "old film")
+        projects = self.d / "100_Todo" / "projects" / "x"                # 沒給 --book，但位置就是交付資料夾
+        projects.mkdir(parents=True)
+        code, said = self.tool("outputs.py", "copy", "draft/a.leveled.mp4", projects / "片名.mp4", env=self.env)
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+
+    def test_only_the_exit_code_of_the_status_call_is_used(self):
+        with mock.patch.dict(os.environ, self.env):
+            self.assertEqual(outputs.render_status(self.film)[0], "fail")
+            self.put("draft/a.leveled.mp4.check.ok", "")
+            self.assertEqual(outputs.render_status(self.film)[0], "pass")
+        with mock.patch.dict(os.environ, {**self.env, "OUTPUTS_CHECK_RENDER": str(self.put("tools/boom.py", "import sys; sys.exit(9)"))}):
+            self.assertEqual(outputs.render_status(self.film)[0], "unknown")
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+class CutPointsOnTheFinishedFilm(Folder):
+    def test_cuts_match_what_the_cutter_really_made(self):
+        source = self.d / "src.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=30000/1001:d=12",
+                        "-f", "lavfi", "-i", "sine=f=440:d=12", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(source)],
+                       check=True)
+        listed = {"format": "edit-plan/1", "play_order": "listed",
+                  "clips": [{"key": "end", "start": 8.02, "end": 10.31}, {"key": "a", "start": 1.0, "end": 3.47},
+                            {"key": "spare", "start": 4.0, "end": 5.0, "keep": False}, {"key": "b", "start": 5.5, "end": 7.13}]}
+        path = self.put("plan.json", json.dumps(listed))
+        self.put("in.srt", "1\n00:00:01,000 --> 00:00:02,000\n字\n")
+        code, said = self.tool("clip_cut.py", "--input-mp4", source, "--input-srt", "in.srt", "--plan", path, "--out-dir", "short")
+        self.assertEqual(code, 0, said)
+        import clip_cut
+        rate = clip_cut.source_facts(source)[0]
+        frames = [clip_cut.frame_span(a, b, rate)[1] for a, b in ((8.02, 10.31), (1.0, 3.47), (5.5, 7.13))]
+        done = subprocess.run([sys.executable, str(SCRIPTS / "edit_plan.py"), "cuts", str(path), "--video", str(source),
+                               "--result", str(self.d / "short" / "short.mp4")], **PIPED)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        points = [float(value) for value in done.stdout.strip().split(",")]
+        self.assertEqual(len(points), 2)
+        self.assertAlmostEqual(points[0], float(frames[0] / rate), places=3)
+        self.assertAlmostEqual(points[1], float((frames[0] + frames[1]) / rate), places=3)
+        total = subprocess.run([sys.executable, str(SCRIPTS / "edit_plan.py"), "cuts", str(path), "--video", str(source), "--total"],
+                               **PIPED)
+        import probe_media
+        self.assertAlmostEqual(float(total.stdout), probe_media.track_seconds(self.d / "short" / "short.mp4", "V:0"), delta=0.05)
+        shifted = subprocess.run([sys.executable, str(SCRIPTS / "edit_plan.py"), "cuts", str(path), "--video", str(source), "--offset", "2"],
+                                 **PIPED)
+        self.assertAlmostEqual(float(shifted.stdout.split(",")[0]), points[0] + 2, places=3)
+        listed["clips"][2]["keep"] = True                 # 清單改過：成片不是照它剪的
+        other = self.put("other.json", json.dumps(listed))
+        wrong = subprocess.run([sys.executable, str(SCRIPTS / "edit_plan.py"), "cuts", str(other), "--video", str(source),
+                                "--result", str(self.d / "short" / "short.mp4")], **PIPED)
+        self.assertEqual((wrong.returncode, wrong.stdout), (1, ""), wrong.stderr)
+        self.assertIn("不是照這份清單", wrong.stderr)
+        one = self.put("one.json", json.dumps({"format": "edit-plan/1", "clips": [{"key": "a", "start": 1, "end": 3}]}))
+        single = subprocess.run([sys.executable, str(SCRIPTS / "edit_plan.py"), "cuts", str(one), "--video", str(source)],
+                                **PIPED)
+        self.assertEqual((single.returncode, single.stdout.strip()), (0, ""), single.stderr)
+
+
+class LintAdditions(Folder):
+    def lint(self, text, *args):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = subtitle_lint.main([str(self.put("x.srt", text)), *map(str, args)])
+        return code, said.getvalue()
+
+    def cue(self, *rows):
+        return "".join(f"{i}\n{span}\n{text}\n\n" for i, (span, text) in enumerate(rows, 1))
+
+    def test_over_length_only_stops_with_fail_over(self):
+        long = self.cue(("00:00:00,000 --> 00:00:04,000", "這一段字幕一共有十三個字喔"))
+        code, said = self.lint(long, "--max-units", 11)
+        self.assertEqual(code, 0, said)
+        self.assertIn("[WARN] 超過 11 字", said)
+        code, said = self.lint(long, "--max-units", 11, "--fail-over")
+        self.assertEqual(code, 1, said)
+        self.assertIn("[FAIL] 超過 11 字", said)
+        self.assertEqual(self.lint(long, "--max-units", 13, "--fail-over")[0], 0)
+        self.assertEqual(self.lint(long, "--fail-over")[0], 2)
+
+    def test_split_english_half_width_brackets_and_short_display_are_warned(self):
+        text = self.cue(("00:00:00,000 --> 00:00:02,000", "我們今天用 Claude"), ("00:00:02,000 --> 00:00:04,000", "Code 來寫程式"),
+                        ("00:00:04,000 --> 00:00:06,000", "第二版(修正後)比較好"), ("00:00:06,000 --> 00:00:06,500", "這一段只出現半秒"),
+                        ("00:00:07,000 --> 00:00:08,000", "一秒鐘要讀完這十二個字太快了"), ("00:00:08,000 --> 00:00:08,400", "好的"))
+        code, said = self.lint(text)
+        self.assertEqual(code, 0, said)
+        self.assertIn("相鄰兩段都是英文相接，詞組可能被拆開：1 處：段 1→2", said)
+        self.assertIn("中文旁邊是半形括號", said)
+        self.assertIn("顯示時間太短，可能來不及讀：2 處：段 4", said)
+        self.assertNotIn("段 6（", said)                    # 兩個字的短回答不算
+        calm = self.cue(("00:00:00,000 --> 00:00:02,000", "我們今天用 Claude Code"), ("00:00:02,000 --> 00:00:04,000", "來寫程式（修正後）"),
+                        ("00:00:04,000 --> 00:00:06,000", "1) 第一點"))
+        self.assertNotIn("WARN", self.lint(calm)[1])
+
+    def test_plain_lines_against_the_script(self):
+        script = self.put("script.md", "# 口播稿\n\n今天天氣很好，我們出去走走。\n順便買一杯咖啡，再慢慢走回家。\n")
+        self.put("in.srt", GOOD)
+        code, said = self.tool("srt_to_txt.py", "in.srt", "--out", "lines.txt", "--lines", "--no-punct")
+        self.assertEqual(code, 0, said)
+        lines = (self.d / "lines.txt").read_text(encoding="utf-8")
+        self.assertEqual(lines, "今天天氣很好\n我們出去走走\n順便買一杯咖啡\n再慢慢走回家\n")
+        check = lambda text: self.tool("subtitle_lint.py", "--plain", self.put("p.txt", text), "--script", script)
+        code, said = check("# 口播稿\n" + lines)
+        self.assertEqual(code, 0, said)                                         # 對得上
+        code, said = check("# 口播稿\n" + lines.replace("咖啡", "奶茶"))                    # 改一個字
+        self.assertEqual(code, 1, said)
+        self.assertIn("從第 21 個字開始和口播稿不同", said)
+        self.assertIn("【奶】", said)
+        code, said = check("# 口播稿\n" + lines.replace("再慢慢走回家\n", ""))               # 漏一句
+        self.assertEqual(code, 1, said)
+        self.assertIn("漏了後面的句子", said)
+        code, said = check("# 口播稿\n1\n00:00:00,000 --> 00:00:01,500\n" + lines)       # 行內有時間碼
+        self.assertEqual(code, 1, said)
+        self.assertIn("時間碼或段號", said)
+        self.assertEqual(self.tool("subtitle_lint.py", "--plain", "p.txt")[0], 2)
+
+    def test_lines_mode_keeps_one_cue_per_line(self):
+        two = self.put("t.srt", "1\n00:00:00,000 --> 00:00:02,000\n我們用 Claude\nCode 寫程式，再測試。\n\n2\n00:00:02,000 --> 00:00:04,000\n好、可以？\n")
+        self.assertEqual(srt_to_txt.cue_lines(two), ["我們用 Claude Code 寫程式，再測試。", "好、可以？"])
+        self.assertEqual(srt_to_txt.cue_lines(two, no_punct=True), ["我們用 Claude Code 寫程式 再測試", "好、可以？"])
+        self.assertEqual(self.tool("srt_to_txt.py", "t.srt", "--out", "o.txt", "--no-punct")[0], 2)
+
+
+class MeasuredWidthsSurviveAProgressLine(unittest.TestCase):
+    def test_a_progress_line_glued_to_the_time_is_not_read_as_part_of_it(self):
+        """2026-12-30 跑測試時撞到一次：全黑那一格的行尾緊接著 ffmpeg 的進度列，時間被讀成「88frame=」而整支燒錄腳本當掉。"""
+        import font_widths
+        log = ("[Parsed_bbox_1 @ 0x1] n:87 pts:87 pts_time:87 x1:10 x2:49\n"
+               "[Parsed_bbox_1 @ 0x1] n:88 pts:88 pts_time:88frame=   89 fps=0.0 q=-0.0 size=N/A\n"
+               "[Parsed_bbox_1 @ 0x1] n:89 pts:89 pts_time:89.0 x1:0 x2:9\n")
+        self.assertEqual(font_widths.read_widths(log), {87: 40, 88: None, 89: 10})
+
+
+class MixDefault(unittest.TestCase):
+    def test_target_loudness_defaults_to_the_delivery_value(self):
+        with mock.patch.object(sys, "argv", ["mix_audio.py", "v.mp4", "--normalize-only", "--out", "o.mp4"]):
+            self.assertEqual(mix_audio.parse_arguments().target_lufs, -14.0)
+        with mock.patch.object(sys, "argv", ["mix_audio.py", "v.mp4", "--normalize-only", "--out", "o.mp4", "--target-lufs", "-16"]):
+            self.assertEqual(mix_audio.parse_arguments().target_lufs, -16.0)
+        self.assertIn("--music-only --out 成品.mp4 --target-lufs -14", mix_audio.__doc__)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_DELIVERY_GATES_PY_0BAB23D51E
+
 # video-processing-automation/tests/test_edge_gates.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_edge_gates.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_edge_gates.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_EDGE_GATES_PY_6DBB30BEBA'
@@ -15432,6 +18660,7 @@ class VariableRateIsNotBurnedFrameByFrame(TemporaryFolder):
         size = "testsrc=s=320x180:r=30:d={}"
         uneven = self.film("uneven.mp4", "-f", "lavfi", "-i", size.format(6), tail=self.VARIABLE)
         out = self.folder / "burned.mp4"
+        subprocess.run([sys.executable, str(SCRIPT_DIR / "subtitle_gate.py"), str(srt)], check=True, capture_output=True)   # 燒之前要有字幕關卡的通過紀錄
         code, said = run(burn_subtitles, uneven, srt, out)
         self.assertEqual(code, 1, said)
         self.assertIn("可變幀率", said)
@@ -16519,7 +19748,8 @@ class FontNamesAreChecked(unittest.TestCase):
             subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
                             "color=c=gray:size=320x180:rate=12:duration=1", str(video)], check=True)
             srt.write_text("1\n00:00:00,000 --> 00:00:01,000\n字幕\n", encoding="utf-8")
-            with mock.patch.object(burn_subtitles_ffmpeg, "run_and_scan") as burn:
+            with mock.patch.object(burn_subtitles_ffmpeg, "run_and_scan") as burn, \
+                    mock.patch.object(burn_subtitles_ffmpeg, "subtitle_ready", return_value=True):
                 code, _, err = run_cli(burn_subtitles_ffmpeg, [video, srt, "--out", output, "--font-name", name])
             self.assertEqual(code, burn_subtitles_ffmpeg.EXIT_FONT, err)
             burn.assert_not_called()
@@ -16704,6 +19934,918 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FONT_WIDTHS_PY_096BE01C25
 
+# video-processing-automation/tests/test_gate_review4.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_gate_review4.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_gate_review4.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_GATE_REVIEW4_PY_AF1E8FEE5D'
+"""第二輪複驗（2026-12-30，review-4a）找到的缺口，每一項修之前都會失敗（標「對照」的是不該被誤擋的情況）：
+N1 略過關卡的標記檔跟著內容走；N2 只差空白的假原稿、沒過之後換原稿、history 擠掉之後的降級；N3 接受過標記的片交付時
+留放行紀錄；audit 不看點開頭資料夾與 .check.json 結尾的檔名；--status --json 找不到檔時也印 JSON；燒錄寫容器標籤。
+成片量測用 test_gate_review_1230 的假 check_render.py 替身；最後一組用真的那一支（另一個技能在旁邊才跑）。"""
+from __future__ import annotations
+
+from pathlib import Path
+from unittest import mock
+import json, os, shutil, subprocess, sys, unittest
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import burn_subtitles_ffmpeg  # noqa: E402
+import keep_edits  # noqa: E402
+import outputs  # noqa: E402
+import subtitle_gate  # noqa: E402
+from test_gate_review_1230 import GOOD, HAVE_FFMPEG, RAW, REWRITTEN, Delivery, Folder  # noqa: E402
+
+REAL_CHECK = outputs.CHECK_RENDER
+FLAG = {"gate": "subtitle", "by": "burn_subtitles_ffmpeg.py --no-gate", "reason": "燒進去的字幕 over.srt 沒有經過字幕關卡", "at": "2026-12-30 09:00:00"}
+
+
+class FakeOriginals(Folder):
+    """N2：原稿是字幕尾端加一個空白的複本，就拿到 level=raw。"""
+
+    def gate(self, *args):
+        return self.tool("subtitle_gate.py", *args)
+
+    def test_an_original_that_differs_only_in_spacing_is_the_subtitle_itself(self):
+        clean, raw = self.put("clean.srt", REWRITTEN), self.put("raw.srt", RAW)
+        self.assertEqual(self.gate(clean, "--raw", raw)[0], 1)
+        for name, text in (("fake.srt", REWRITTEN + " "), ("crlf.srt", REWRITTEN.replace("\n", "\r\n")), ("bom.srt", "\ufeff" + REWRITTEN + "\n\n"),
+                           ("spaced.srt", REWRITTEN.replace("\n", " \n"))):
+            fake = self.d / name
+            fake.write_bytes(text.encode("utf-8"))
+            code, said = self.gate(clean, "--raw", fake)
+            self.assertEqual(code, 2, name + said)
+            self.assertIn("只差空白與換行也算", said)
+        note = subtitle_gate.read_note(subtitle_gate.record_path(clean))
+        self.assertEqual((note["passed"], note["raw"]), (False, "raw.srt"), "紀錄沒有被假原稿改寫")
+        self.assertEqual(self.gate("--status", clean)[0], 1)
+
+    def test_another_original_after_a_failure_needs_a_reason(self):
+        clean, raw = self.put("clean.srt", REWRITTEN), self.put("raw.srt", RAW)
+        self.assertEqual(self.gate(clean, "--raw", raw)[0], 1)
+        other = self.put("other.srt", REWRITTEN.replace("，", "").replace("。", ""))      # 照字幕做出來的「原稿」
+        code, said = self.gate(clean, "--raw", other)
+        self.assertEqual(code, 1, said)
+        self.assertIn("只換原稿，不接受", said)
+        self.assertEqual(subtitle_gate.read_note(subtitle_gate.record_path(clean))["raw"], "raw.srt")
+        self.assertEqual(self.gate(clean, "--raw", other, "--downgrade-reason", "1234")[0], 2)
+        code, said = self.gate(clean, "--raw", other, "--downgrade-reason", "上次給成另一集的原稿")
+        self.assertEqual(code, 0, said)
+        note = subtitle_gate.read_note(subtitle_gate.record_path(clean))
+        self.assertEqual((note["level"], note["raw_swapped_from"], note["raw_swap_reason"]), ("raw", "raw.srt", "上次給成另一集的原稿"))
+        code, said = self.gate("--status", clean, "--json")
+        told = json.loads(said)
+        self.assertEqual((code, told["meets"], told["raw_swap_reason"]), (0, True, "上次給成另一集的原稿"))
+        self.assertIn("換了原稿，理由：上次給成另一集的原稿", told["said"])
+
+    def test_the_same_original_again_and_a_first_run_need_no_reason(self):               # 對照
+        clean, raw = self.put("clean.srt", GOOD), self.put("raw.srt", RAW)
+        self.assertEqual(self.gate(clean, "--raw", raw)[0], 0)
+        self.assertEqual(self.gate(clean, "--raw", raw)[0], 0)
+        other = self.put("other.srt", RAW + "\n")                                         # 上次有過：換原稿只提醒
+        code, said = self.gate(clean, "--raw", other)
+        self.assertEqual(code, 0, said)
+        self.assertIn("以前是拿另一份原稿比的", said)
+        fixed = self.put("fixed.srt", REWRITTEN)                                          # 字幕改過（另一份內容）：不受上一份的紀錄影響
+        self.assertEqual(self.gate(fixed, "--raw", raw)[0], 1)
+        fixed.write_text(GOOD.replace("咖啡", "奶茶"), encoding="utf-8")
+        self.assertEqual(self.gate(fixed, "--raw", self.put("raw2.srt", RAW.replace("咖啡", "奶茶")))[0], 0)
+
+    def test_the_refusal_does_not_wear_off_with_the_history(self):
+        clean, raw = self.put("clean.srt", REWRITTEN), self.put("raw.srt", RAW)
+        self.assertEqual(self.gate(clean, "--raw", raw)[0], 1)
+        for _ in range(subtitle_gate.HISTORY_KEPT + 2):                                    # 每次都寫理由降級，把那一次擠出 history
+            self.assertEqual(self.gate(clean, "--downgrade-reason", "這一句是使用者要求整句改寫")[0], 0)
+        note = subtitle_gate.read_note(subtitle_gate.record_path(clean))
+        self.assertFalse([item for item in note["history"] if item.get("level") == "raw"], "原稿那一次已經不在 history 裡")
+        self.assertEqual((note["strictest"]["level"], note["strictest"]["raw"]), ("raw", "raw.srt"))
+        code, said = self.gate(clean)                                                      # 以前：第 22 次起不帶理由也過
+        self.assertEqual(code, 1, said)
+        self.assertIn("不接受降級", said)
+
+    def test_status_json_is_json_when_the_file_is_missing(self):
+        code, said = self.tool("subtitle_gate.py", "--status", "nowhere.srt", "--json")
+        self.assertEqual(code, 2, said)
+        told = json.loads(next(line for line in said.splitlines() if line.startswith("{")))
+        self.assertEqual((told["passed"], told["meets"], told["error"]), (False, False, "not found"))
+
+
+class MarksFollowTheContents(Delivery):
+    """N1：片旁的 .gate-skipped.json 只認同名的那一支，複製改名就甩掉。"""
+
+    def marked(self, name="draft/b.mp4"):
+        film = self.put(name, "film")
+        with mock.patch.dict(os.environ, {**self.env, "OUTPUTS_CHECK_RENDER": str(self.d / "gone.py")}):
+            self.assertEqual(outputs.mark_skipped(film, "subtitle", "burn_subtitles.py --no-gate", "沒有經過字幕關卡")[0], "sidecar")
+        return film
+
+    def test_a_copy_under_another_name_keeps_the_mark(self):
+        film = self.marked()
+        for name in ("draft/b3.mp4", "draft2/final.mp4"):                                  # 同資料夾改名、同層另一個資料夾
+            copy = self.d / name
+            copy.parent.mkdir(exist_ok=True)
+            shutil.copyfile(film, copy)
+            self.measured(copy)
+            self.assertEqual(len(outputs.skip_marks(copy)), 1, name)
+            code, said = self.copy(name, "final/", "--book", "draft")
+            self.assertEqual(code, outputs.EXIT_GATE, name + said)
+            self.assertIn("略過關卡做出來的", said)
+        self.assertEqual(self.delivered(), [])
+
+    def test_another_film_beside_a_marked_one_is_not_marked(self):                         # 對照
+        self.marked()
+        other = self.put("draft/other.mp4", "another film")
+        self.measured(other)
+        self.assertEqual(outputs.skip_marks(other), [])
+        self.assertEqual(self.copy("draft/other.mp4", "final/", "--book", "draft")[0], 0)
+
+    def test_a_second_mark_on_the_same_film_is_added_to_the_first(self):
+        film = self.marked()
+        with mock.patch.dict(os.environ, {**self.env, "OUTPUTS_CHECK_RENDER": str(self.d / "gone.py")}):
+            outputs.mark_skipped(film, "subtitle", "burn_subtitles.py --no-gate", "又燒了一次")
+        self.assertEqual([flag["reason"] for flag in outputs.skip_marks(film)], ["沒有經過字幕關卡", "又燒了一次"])
+
+
+class AcceptedFlags(Delivery):
+    """N3：直接下 --accept-flags 之後當成一般通過，交付資料夾沒有任何痕跡。"""
+
+    def test_an_accepted_flag_is_copied_into_the_log_with_its_reason(self):
+        film = self.put("draft/y.mp4", "film")
+        self.measured(film, flags=[{**FLAG, "accepted": {"by": "unknown", "reason": "先放一下再說", "at": "2026-12-30 09:05:00"}}])
+        code, said = self.copy("draft/y.mp4", "final/", "--book", "draft")
+        self.assertEqual(code, 0, said)
+        self.assertIn("登記為放行", said)
+        log = (self.d / "final" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8")
+        self.assertRegex(log, r"`y\.mp4`：略過關卡做出來的片：subtitle（[^\n]*先前已由 unknown 接受（2026-12-30 09:05:00）。理由：先放一下再說\n")
+        entry = outputs.read_manifest(self.d / "draft" / outputs.MANIFEST)[keep_edits.digest(self.d / "final" / "y.mp4")]
+        self.assertEqual(entry["gate"], "allowed")
+        code, said = self.tool("outputs.py", "audit", "final", "--book", "draft", env=self.env)
+        self.assertEqual(code, 0, said)
+        self.assertIn("放行，理由在放行紀錄", said)
+
+    def test_a_film_without_flags_is_a_plain_pass(self):                                    # 對照
+        film = self.put("draft/ok.mp4", "film")
+        self.measured(film)
+        self.assertEqual(self.copy("draft/ok.mp4", "final/", "--book", "draft")[0], 0)
+        entry = outputs.read_manifest(self.d / "draft" / outputs.MANIFEST)[keep_edits.digest(self.d / "final" / "ok.mp4")]
+        log = (self.d / "final" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8")       # 只有測試替身那一行
+        self.assertEqual((entry["gate"], "先前已由" in log, log.count("`ok.mp4`")), ("pass", False, 1))
+
+    def test_a_subtitle_that_passed_after_its_original_was_swapped_is_entered_as_allowed(self):
+        clean, raw = self.put("draft/clean.srt", REWRITTEN), self.put("draft/raw.srt", RAW)
+        self.tool("subtitle_gate.py", clean, "--raw", raw)
+        other = self.put("draft/other.srt", REWRITTEN.replace("，", "").replace("。", ""))
+        self.assertEqual(self.tool("subtitle_gate.py", clean, "--raw", other, "--downgrade-reason", "上次給成另一集的原稿")[0], 0)
+        code, said = self.copy("draft/clean.srt", "final/", "--book", "draft")
+        self.assertEqual(code, 0, said)
+        log = (self.d / "final" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8")
+        self.assertIn("上次拿 raw.srt 比沒過，換了一份原稿之後通過。理由：上次給成另一集的原稿", log)
+        entry = outputs.read_manifest(self.d / "draft" / outputs.MANIFEST)[keep_edits.digest(self.d / "final" / "clean.srt")]
+        self.assertEqual(entry["gate"], "allowed")
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+class AuditHoles(Delivery):
+    """低項：audit 不看點開頭的資料夾，也不看檔名以 .check.json 結尾的檔。"""
+
+    def test_a_film_in_a_dot_folder_or_named_like_a_record_is_listed(self):
+        film = self.film("draft/a.mp4")
+        self.measured(film)
+        self.assertEqual(self.copy("draft/a.mp4", "final/片名.mp4", "--book", "draft")[0], 0)
+        other = self.film("draft/other.mp4", picture="color=blue:s=160x90:r=10")
+        (self.d / "final" / ".cache").mkdir()
+        shutil.copyfile(other, self.d / "final" / ".cache" / "偷放.mp4")
+        shutil.copyfile(other, self.d / "final" / "偷放.check.json")
+        self.put("final/sub.srt.gate.json", GOOD.replace("咖啡", "奶茶"))                   # 字幕改成紀錄檔的檔名
+        self.put("final/片名.mp4.check.json", json.dumps({"result": "PASS"}))               # 真的紀錄檔：不列
+        code, said = self.tool("outputs.py", "audit", "final", "--book", "draft", "--json", env=self.env)
+        told = json.loads(said)
+        self.assertEqual(code, 1, said)
+        self.assertEqual(sorted(item["file"] for item in told["unaccounted"]),
+                         sorted([str(Path(".cache") / "偷放.mp4"), "sub.srt.gate.json", "偷放.check.json"]))
+        self.assertEqual([item["file"] for item in told["accounted"]], ["片名.mp4"])
+
+
+class BurnTag(Folder):
+    """N1：略過關卡燒出來的片，容器標籤裡要有標記；過了關的不寫。"""
+
+    def test_the_tag_is_written_only_for_a_burn_past_the_gate(self):
+        srt = self.put("s.srt", GOOD)
+        self.assertEqual(burn_subtitles_ffmpeg.gate_tag_options(srt, False, "burn_subtitles_ffmpeg.py"), [])
+        flag, value = burn_subtitles_ffmpeg.gate_tag_options(srt, True, "burn_subtitles_ffmpeg.py")
+        self.assertEqual(flag, "-metadata")
+        self.assertRegex(value, r"^comment=gate-skipped gate=subtitle by=burn_subtitles_ffmpeg\.py at=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
+        self.assertEqual(self.tool("subtitle_gate.py", srt)[0], 0)
+        for no_gate in (True, False):                                                       # 第五輪（M1）：過了關的寫「已過」與字幕雜湊
+            flag, value = burn_subtitles_ffmpeg.gate_tag_options(srt, no_gate, "burn_subtitles_ffmpeg.py")
+            self.assertRegex(value, r"^comment=gate-passed gate=subtitle srt=" + keep_edits.digest(srt) + "$")   # 沒有時間：重燒要得到同一個檔
+
+    @unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+    def test_a_film_that_carries_the_skipped_tag_keeps_it(self):
+        srt = self.put("s.srt", GOOD)
+        self.assertEqual(self.tool("subtitle_gate.py", srt)[0], 0)
+        clean = self.film("clean.mp4")
+        marked = self.d / "marked.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(clean), "-c", "copy", "-metadata",
+                        "comment=" + outputs.skip_tag("subtitle", "burn_subtitles_ffmpeg.py --no-gate"), str(marked)], check=True)
+        self.assertEqual((outputs.carries_skip_tag(clean), outputs.carries_skip_tag(marked)), (False, True))
+        self.assertEqual(burn_subtitles_ffmpeg.gate_tag_options(srt, False, "burn_subtitles_ffmpeg.py", marked), [], "原來的略過標籤要留著")
+        self.assertTrue(burn_subtitles_ffmpeg.gate_tag_options(srt, False, "burn_subtitles_ffmpeg.py", clean))
+
+
+@unittest.skipUnless(HAVE_FFMPEG and REAL_CHECK.is_file(), "需要本機 FFmpeg 與旁邊的 code-animation-video")
+class WithTheRealCheck(Folder):
+    """N1 的完整路線：真的燒、真的量、真的交付（不用替身）。"""
+
+    def check(self, *args):
+        done = subprocess.run([sys.executable, str(REAL_CHECK), *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              universal_newlines=True, stdin=subprocess.DEVNULL)
+        return done.returncode, done.stdout
+
+    def source(self, name="cut.mp4"):
+        path = self.d / name
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=6", "-f", "lavfi",
+                        "-i", "sine=f=330:r=48000:d=6", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                        str(path)], check=True)
+        return path
+
+    def test_a_burn_past_the_gate_stays_flagged_through_copy_remux_and_encode(self):
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        cut = self.source()
+        self.put("over.srt", GOOD)
+        for folder in ("burn", "a", "c", "far/away", "final"):
+            (self.d / folder).mkdir(parents=True)
+        code, said = self.tool("burn_subtitles_ffmpeg.py", cut, "over.srt", "--out", "burn/burned.mp4", "--preset", "ultrafast", "--no-gate")
+        self.assertEqual(code, 0, said)
+        burned = self.d / "burn" / "burned.mp4"
+        tags = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=comment", "-of", "default=nw=1:nk=1", str(burned)],
+                              stdout=subprocess.PIPE, universal_newlines=True).stdout
+        self.assertIn("gate-skipped gate=subtitle by=burn_subtitles_ffmpeg.py", tags)
+        shutil.copyfile(burned, self.d / "a" / "final.mp4")                                 # 報告的重現：複製成正式片名
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(burned), "-c", "copy", "-map_metadata", "-1",
+                        str(self.d / "c" / "remux.mp4")], check=True)                       # 重新封裝，標籤也清掉：靠影像封包雜湊
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(burned), "-vf", "scale=320:180", "-c:v", "libx264",
+                        "-preset", "ultrafast", "-c:a", "copy", str(self.d / "far" / "away" / "re.mp4")], check=True)   # 重編、附近沒有紀錄：靠標籤
+        for name in ("a/final.mp4", "c/remux.mp4", "far/away/re.mp4"):
+            film = self.d / name
+            code, said = self.check(film, "--source", cut, "--out-dir", str(film) + "_checks")
+            self.assertIn("FLAGGED: this film was made past a gate", said, name)
+            code, said = self.check("--status", film, "--strict")
+            self.assertEqual((code, "status=FLAGGED" in said), (1, True), name + said)
+            code, said = self.tool("outputs.py", "copy", name, "final/", "--book", "burn")
+            self.assertEqual(code, outputs.EXIT_GATE, name + said)
+            self.assertIn("略過關卡做出來的", said)
+        self.assertEqual([p.name for p in (self.d / "final").iterdir()], [])
+
+    def test_a_preview_past_the_gate_does_not_flag_the_film_burned_after_the_gate_passed(self):
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        cut = self.source("work/src.mp4") if (self.d / "work").mkdir() is None else None
+        srt = self.put("work/ok.srt", GOOD)
+        (self.d / "final").mkdir()
+        burn = lambda out, *more: self.tool("burn_subtitles_ffmpeg.py", cut, srt, "--out", out, "--preset", "ultrafast", *more)
+        self.assertEqual(burn("work/preview.mp4", "--no-gate")[0], 0)                      # 第五輪 M1：先看樣子
+        self.assertEqual(self.tool("subtitle_gate.py", srt)[0], 0)                          # 字幕沒改，後來過關
+        self.assertEqual(burn("work/final.mp4")[0], 0)                                      # 正式燒成另一個檔名
+        preview, final = self.d / "work" / "preview.mp4", self.d / "work" / "final.mp4"
+        code, said = self.check(final, "--source", cut, "--out-dir", str(final) + "_checks")
+        self.assertEqual((code, "FLAGGED" in said, "not taken over from a film with the same picture" in said), (0, False, True), said)
+        self.assertEqual(self.check("--status", final, "--strict")[0], 0)
+        self.assertEqual(self.tool("outputs.py", "copy", final, "final/片名.mp4", "--book", "work")[0], 0)
+        self.assertFalse((self.d / "final" / subtitle_gate.OVERRIDE_LOG).exists())
+        code, said = self.check(preview, "--source", cut, "--out-dir", str(preview) + "_checks")   # 預覽那一支照樣是略過關卡的
+        self.assertIn("FLAGGED: this film was made past a gate", said)
+        forged = self.d / "work" / "forged.mp4"                                             # 對照：沒過關的片手動寫上「已過」的標籤
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(preview), "-c", "copy", "-metadata",
+                        "comment=gate-passed gate=subtitle srt=" + "ab" * 32, str(forged)], check=True)
+        code, said = self.check(forged, "--source", cut, "--out-dir", str(forged) + "_checks")
+        self.assertIn("FLAGGED: this film was made past a gate", said)
+        self.assertEqual(self.tool("outputs.py", "copy", forged, "final/", "--book", "work")[0], outputs.EXIT_GATE)
+
+    def test_a_burn_through_the_gate_is_delivered_and_audited(self):                        # 對照：正常流程
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        cut = self.source()
+        clean, raw = self.put("draft/clean.srt", GOOD), self.put("draft/raw.srt", RAW)
+        (self.d / "final").mkdir()
+        self.assertEqual(self.tool("subtitle_gate.py", clean, "--raw", raw)[0], 0)
+        code, said = self.tool("burn_subtitles_ffmpeg.py", cut, clean, "--out", "draft/burned.mp4", "--preset", "ultrafast")
+        self.assertEqual(code, 0, said)
+        burned = self.d / "draft" / "burned.mp4"
+        code, said = self.check(burned, "--source", cut, "--out-dir", self.d / "draft" / "render-check")
+        self.assertEqual((code, "FLAGGED" in said), (0, False), said)
+        self.assertEqual(self.tool("outputs.py", "copy", burned, "final/片名.mp4", "--book", "draft")[0], 0)
+        self.assertEqual(self.tool("outputs.py", "copy", clean, "final/片名.srt", "--book", "draft")[0], 0)
+        code, said = self.tool("outputs.py", "audit", "final", "--book", "draft")
+        self.assertEqual(code, 0, said)
+        self.assertFalse((self.d / "final" / subtitle_gate.OVERRIDE_LOG).exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_GATE_REVIEW4_PY_AF1E8FEE5D
+
+# video-processing-automation/tests/test_gate_review_1230.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_gate_review_1230.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_gate_review_1230.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_GATE_REVIEW_1230_PY_729188A56E'
+"""獨立審查（2026-12-30）找到的關卡缺口，每一項修之前都會失敗：字幕關卡的降級與自己比自己、交付腳本認副檔名與資料夾的
+方式、略過關卡燒出來的片、量測替身的環境變數、純文字分行的數字行、接點的順序與片長、標點與詞彙表、確認表刪列。
+成片量測用假的 check_render.py 替身（認得 --status --json --strict 與 --flag），不依賴另一個技能。"""
+from __future__ import annotations
+
+from pathlib import Path
+from unittest import mock
+import contextlib, io, json, os, shutil, subprocess, sys, tempfile, unittest
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import burn_subtitles_ffmpeg  # noqa: E402
+import clip_cut  # noqa: E402
+import edit_plan  # noqa: E402
+import keep_edits  # noqa: E402
+import mix_audio  # noqa: E402
+import outputs  # noqa: E402
+import review_subtitle_terms  # noqa: E402
+import srt_to_txt  # noqa: E402
+import subtitle_gate  # noqa: E402
+import subtitle_lint  # noqa: E402
+
+PIPED = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+GOOD = ("1\n00:00:00,000 --> 00:00:01,500\n今天天氣很好，\n\n2\n00:00:01,500 --> 00:00:03,000\n我們出去走走。\n\n"
+        "3\n00:00:03,000 --> 00:00:04,500\n順便買一杯咖啡，\n\n4\n00:00:04,500 --> 00:00:06,000\n再慢慢走回家。\n")
+RAW = GOOD.replace("，", "").replace("。", "")
+REWRITTEN = GOOD.split("\n\n4\n")[0].replace("我們出去走走。", "完全不相干的一句話。") + "\n"      # 改字時少了一段、又把一句整個換掉
+# 假的成片量測：狀態放在 <片名>.fake.json（{"status": "PASS", "flags": [...]}）；沒有那個檔就是沒量過
+FAKE_CHECK = r'''
+import json, sys
+from pathlib import Path
+args = sys.argv[1:]
+film = Path(args[1])
+book = film.with_name(film.name + ".fake.json")
+told = json.loads(book.read_text(encoding="utf-8")) if book.is_file() else {"status": "NONE", "flags": []}
+if args[0] == "--flag":
+    told.setdefault("flags", []).append({"gate": args[args.index("--gate") + 1], "by": args[args.index("--by") + 1],
+                                         "reason": args[args.index("--reason") + 1], "at": "2026-12-30 09:00:00"})
+    told.setdefault("status", "UNCHECKED")
+    book.write_text(json.dumps(told, ensure_ascii=False), encoding="utf-8")
+    sys.exit(0)
+assert args[0] == "--status", args
+open_flags = [flag for flag in told.get("flags", []) if not flag.get("accepted")]
+status = "FLAGGED" if told["status"] == "PASS" and open_flags else told["status"]
+if "--strict" in args and status == "PASS" and told.get("downgraded"):
+    status = "DOWNGRADED"
+line = "status=%s video=%s" % (status, film.name)
+print(json.dumps({"status": status, "flags": told.get("flags", []), "downgraded": told.get("downgraded", []),
+                  "waivers": told.get("waivers", []), "why": told.get("why", ""), "line": line}) if "--json" in args else line)
+sys.exit(0 if status == "PASS" else 1)
+'''
+
+
+def call(module, *argv):
+    said = io.StringIO()
+    with mock.patch.object(sys, "argv", [module.__name__, *map(str, argv)]), \
+            contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        try:
+            code = module.main()
+        except SystemExit as stop:
+            code = stop.code
+    return (0 if code is None else code), said.getvalue()
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        handle = tempfile.TemporaryDirectory(prefix="vpa_review_")
+        self.addCleanup(handle.cleanup)
+        self.d = Path(handle.name).resolve()
+
+    def put(self, name, text):
+        path = self.d / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def tool(self, name, *args, env=None, cwd=None):
+        done = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=cwd or self.d, stdin=subprocess.DEVNULL,
+                              **PIPED, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **(env or {})})
+        return done.returncode, done.stdout + done.stderr
+
+    def film(self, name, seconds=2, picture="testsrc2=s=160x90:r=10"):
+        path = self.d / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"{picture}:d={seconds}",
+                        "-f", "mp4", str(path)], check=True)
+        return path
+
+
+class GateLevels(Folder):
+    """H1：帶原稿沒過，改成不帶原稿重跑就過；--raw 指到自己就拿到「比對過原稿」。"""
+
+    def gate(self, *args):
+        return self.tool("subtitle_gate.py", *args)
+
+    def test_rerunning_without_the_original_is_refused_and_leaves_a_trace(self):
+        clean, raw = self.put("clean.srt", REWRITTEN), self.put("raw.srt", RAW)
+        code, said = self.gate(clean, "--raw", raw)
+        self.assertEqual(code, 1, said)
+        failed = subtitle_gate.read_note(subtitle_gate.record_path(clean))
+        self.assertEqual((failed["passed"], failed["level"], failed["raw_sha256"]), (False, "raw", subtitle_gate.sha256(raw)))
+        code, said = self.gate(clean)                              # 審查者的繞法：不帶原稿再跑一次
+        self.assertEqual(code, 1, said)
+        self.assertIn("不接受降級", said)
+        self.assertIn("raw.srt", said)
+        after = subtitle_gate.read_note(subtitle_gate.record_path(clean))
+        self.assertEqual((after["passed"], after["level"]), (False, "raw"), "原紀錄不能被寬鬆的那一次蓋掉")
+        self.assertEqual(after["history"][-1]["event"], "refused")
+        self.assertEqual(self.gate("--status", clean, "--require", "structure")[0], 1)
+        code, said = self.gate(clean, "--raw", raw, "--no-text-check")   # 換成只比時間碼：一樣是降級
+        self.assertEqual(code, 1, said)
+        twin = self.put("twin.srt", REWRITTEN)                      # 同內容換個檔名也一樣
+        self.assertEqual(self.gate(twin)[0], 1)
+        self.assertFalse(subtitle_gate.record_path(twin).exists())
+
+    def test_a_downgrade_needs_a_reason_and_keeps_it(self):
+        clean, raw = self.put("clean.srt", REWRITTEN), self.put("raw.srt", RAW)
+        self.gate(clean, "--raw", raw)
+        self.assertEqual(self.gate(clean, "--downgrade-reason", "1234")[0], 2)
+        code, said = self.gate(clean, "--downgrade-reason", "這一句是使用者要求整句改寫")
+        self.assertEqual(code, 0, said)
+        note = subtitle_gate.read_note(subtitle_gate.record_path(clean))
+        self.assertEqual((note["level"], note["downgraded_from"], note["downgrade_reason"]),
+                         ("structure", "raw", "這一句是使用者要求整句改寫"))
+        self.assertEqual([(item["level"], item["passed"]) for item in note["history"] if item["event"] == "run"], [("raw", False)],
+                         "沒過的那一次還在")
+        code, said = self.gate("--status", clean, "--require", "structure")
+        self.assertEqual(code, 0, said)
+        self.assertIn("這一句是使用者要求整句改寫", said)
+        self.assertEqual(self.gate("--status", clean)[0], 1, "預設要比對過原稿")
+
+    def test_the_original_cannot_be_the_subtitle_itself(self):
+        own = self.put("self.srt", GOOD)
+        code, said = self.gate(own, "--raw", own)
+        self.assertEqual(code, 2, said)
+        self.assertIn("拿自己比自己", said)
+        self.assertFalse(subtitle_gate.record_path(own).exists())
+        code, said = self.gate(own, "--raw", self.put("copy.srt", GOOD))    # 內容一模一樣的另一個檔
+        self.assertEqual(code, 2, said)
+        code, said = self.gate(own, "--pair", own)
+        self.assertEqual(code, 2, said)
+
+    def test_status_tells_the_level(self):
+        clean, raw = self.put("a.srt", GOOD), self.put("a.raw.srt", RAW)
+        self.assertEqual(self.gate(clean)[0], 0)
+        self.assertEqual(subtitle_gate.state(clean), (True, subtitle_gate.state(clean)[1]))      # 燒字幕：結構就夠
+        self.assertFalse(subtitle_gate.state(clean, "raw")[0])
+        code, said = self.gate("--status", clean)
+        self.assertEqual((code, said.startswith("subtitle_gate=none level=structure")), (1, True), said)
+        code, said = self.gate("--status", clean, "--require", "structure", "--json")
+        told = json.loads(said)
+        self.assertEqual((code, told["passed"], told["level"], told["meets"], told["raw_sha256"]), (0, True, "structure", True, None))
+        self.assertEqual(self.gate(clean, "--raw", raw)[0], 0)           # 升級不用理由
+        code, said = self.gate("--status", clean, "--json")
+        told = json.loads(said)
+        self.assertEqual((code, told["level"], told["required"], told["raw_sha256"]), (0, "raw", "raw", subtitle_gate.sha256(raw)))
+        self.assertEqual(Path(told["record"]).name, "a.srt.gate.json")
+        self.assertEqual(self.gate("--status", self.d / "nowhere.srt", "--json")[0], 2)
+        missing = json.loads(self.gate("--status", self.put("b.srt", GOOD + "\n"), "--json")[1])
+        self.assertEqual((missing["passed"], missing["level"], missing["record"]), (False, None, None))
+
+    def test_an_older_record_is_still_read(self):
+        clean = self.put("old.srt", GOOD)
+        for compared, level in ((True, "raw"), (False, "structure")):
+            self.put("old.srt.gate.json", json.dumps({"format": "subtitle-gate/1", "file": "old.srt", "sha256": subtitle_gate.sha256(clean),
+                                                      "checked_at": "2026-12-29 10:00:00", "passed": True, "failed": [],
+                                                      "raw_compared": compared, "steps": []}))
+            self.assertEqual(subtitle_gate.status(clean, "structure")["level"], level)
+            self.assertEqual(subtitle_gate.state(clean, "raw")[0], compared)
+
+    def test_tag_only_cues_and_repeated_numbers_stop_the_gate(self):
+        """L10：只有 <i></i> 的段、段號重複，以前都過。"""
+        tags = self.put("tags.srt", "1\n00:00:00,500 --> 00:00:03,000\n<i></i>\n")
+        self.assertEqual(subtitle_gate.read_blocks(tags)[0], 0)
+        code, said = self.gate(tags)
+        self.assertEqual(code, 1, said)
+        self.assertIn("只有標籤", said)
+        twice = self.put("dup.srt", GOOD.replace("\n\n2\n", "\n\n1\n"))
+        good, bad = subtitle_gate.read_blocks(twice)
+        self.assertEqual((good, len(bad)), (3, 1))
+        self.assertIn("段號和第 1 塊重複", bad[0])
+        self.assertEqual(self.gate(twice)[0], 1)
+        styled = self.put("styled.srt", GOOD.replace("今天天氣很好，", "<i>今天天氣很好，</i>"))     # 有字的標籤照常過
+        self.assertEqual(subtitle_gate.read_blocks(styled), (4, []))
+
+
+class Delivery(Folder):
+    def setUp(self):
+        super().setUp()
+        self.fake = self.put("tools/check_render.py", FAKE_CHECK)
+        self.env = {"OUTPUTS_CHECK_RENDER": str(self.fake), "OUTPUTS_TEST_MODE": "1"}
+        (self.d / "draft").mkdir()
+        (self.d / "final").mkdir()
+
+    def measured(self, film, status="PASS", **more):
+        Path(str(film) + ".fake.json").write_text(json.dumps({"status": status, "flags": [], **more}), encoding="utf-8")
+
+    def copy(self, source, target, *more, env=None):
+        return self.tool("outputs.py", "copy", source, target, *more, env=self.env if env is None else env)
+
+    def delivered(self, folder="final"):
+        return sorted(p.name for p in (self.d / folder).rglob("*")
+                      if p.is_file() and p.name not in (subtitle_gate.OVERRIDE_LOG, ".generated.json", outputs.MANIFEST))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+class RenamedFilms(Delivery):
+    """H2、M1：關卡只看來源的副檔名，改名成 .bin、.part 或用清單外的影片格式就繞過。"""
+
+    def test_a_renamed_film_still_meets_the_gate(self):
+        film = self.film("draft/bad.mp4")
+        for name in ("bad.bin", "bad.mp4.part", "bad"):
+            shutil.copyfile(film, self.d / "draft" / name)
+            code, said = self.copy(f"draft/{name}", "final/final.mp4", "--book", "draft")       # 新名字是影片
+            self.assertEqual(code, outputs.EXIT_GATE, said)
+            code, said = self.copy(f"draft/{name}", f"final/{name}", "--book", "draft")          # 兩邊都不像影片：看內容
+            self.assertEqual(code, outputs.EXIT_GATE, said)
+            self.assertIn("成片量測沒過", said)
+        self.assertEqual(self.delivered(), [])
+        self.measured(self.d / "draft" / "bad.bin")
+        self.assertEqual(self.copy("draft/bad.bin", "final/final.mp4", "--book", "draft")[0], 0)
+        self.assertEqual(self.delivered(), ["final.mp4"])
+
+    def test_every_film_extension_is_a_film_and_other_files_are_not(self):
+        film = self.film("draft/x.mp4")
+        for ending in ("avi", "mpg", "ts", "flv", "wmv", "gif", "mxf", "m2ts", "3gp", "ogv", "MOV"):
+            shutil.copyfile(film, self.d / "draft" / f"x.{ending}")
+            code, said = self.copy(f"draft/x.{ending}", "final/", "--book", "draft")
+            self.assertEqual(code, outputs.EXIT_GATE, f"{ending}: {said}")
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=red:s=160x90", "-frames:v", "1",
+                        str(self.d / "draft" / "cover.png")], check=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=1",
+                        str(self.d / "draft" / "bgm.mp3")], check=True)
+        self.put("draft/titles.md", "# 標題\n")
+        self.put("draft/words.txt", "1\n00:00:00,000 --> 00:00:01,000\n帶時間碼的逐字稿\n")
+        self.put("draft/meta.json", "{}\n")
+        for name in ("cover.png", "bgm.mp3", "titles.md", "words.txt", "meta.json"):
+            self.assertIsNone(outputs.kind_of(self.d / "draft" / name), name)
+            code, said = self.copy(f"draft/{name}", "final/", "--book", "draft")
+            self.assertEqual(code, 0, said)
+        self.assertEqual(self.delivered(), ["bgm.mp3", "cover.png", "meta.json", "titles.md", "words.txt"])
+
+    def test_audit_finds_what_came_in_another_way(self):
+        film = self.film("draft/a.mp4")
+        self.measured(film)
+        self.assertEqual(self.copy("draft/a.mp4", "final/片名.mp4", "--book", "draft")[0], 0)
+        self.put("draft/a.srt", GOOD)
+        self.tool("subtitle_gate.py", "draft/a.srt", "--raw", self.put("draft/a.raw.srt", RAW))
+        self.assertEqual(self.copy("draft/a.srt", "final/片名.srt", "--book", "draft")[0], 0)
+        code, said = self.tool("outputs.py", "audit", "final", "--book", "draft", env=self.env)
+        self.assertEqual(code, 0, said)
+        (self.d / "final" / "片名.mp4").rename(self.d / "final" / "改名.mp4")          # 在裡面改名：內容沒變，沒關係
+        self.assertEqual(self.tool("outputs.py", "audit", "final", "--book", "draft", env=self.env)[0], 0)
+        other = self.film("draft/other.mp4", picture="color=blue:s=160x90:r=10")
+        shutil.copyfile(other, self.d / "final" / "偷放.bin")                        # 兩步走：先用別的名字直接複製進來
+        self.put("final/sub/偷放.srt", GOOD.replace("咖啡", "奶茶"))
+        code, said = self.tool("outputs.py", "audit", "final", "--book", "draft", "--json", env=self.env)
+        told = json.loads(said)
+        self.assertEqual((code, told["ok"]), (1, False), said)
+        self.assertEqual(sorted(item["file"] for item in told["unaccounted"]), [str(Path("sub") / "偷放.srt"), "偷放.bin"])
+        (self.d / "final" / "偷放.bin").rename(self.d / "final" / "偷放.mp4")          # 再改回影片的副檔名
+        code, said = self.tool("outputs.py", "audit", "final", "--book", "draft", env=self.env)
+        self.assertEqual(code, 1, said)
+        self.assertIn("偷放.mp4", said)
+        self.assertEqual(self.tool("outputs.py", "audit", "nowhere", env=self.env)[0], 2)
+
+
+class DeliveryFolders(Delivery):
+    """H3：交付資料夾的判斷可以用大小寫、符號連結繞過。"""
+
+    def test_letter_case_and_links_do_not_hide_the_delivery_folder(self):
+        bad = self.put("renders/bad.mp4", "film")
+        real = self.d / "100_Todo" / "projects" / "p1"
+        real.mkdir(parents=True)
+        os.symlink(real, self.d / "out_link")
+        (self.d / "show" / "01_Final_Output").mkdir(parents=True)
+        for target in ("100_todo/Projects/p1/case.mp4", "out_link/link.mp4", "100_Todo/drafts/../projects/p1/dd.mp4",
+                       "show/01_final_output/a.mp4", "show/01_Final_Output/sub/a.mp4"):
+            (self.d / target).parent.mkdir(parents=True, exist_ok=True)
+            code, said = self.copy(bad, target)
+            self.assertEqual(code, outputs.EXIT_GATE, f"{target}: {said}")
+        self.assertEqual(self.delivered("100_Todo"), [])
+        self.assertTrue(outputs.is_delivery(self.d / "out_link" / "x.mp4", None))
+        self.assertFalse(outputs.is_delivery(self.d / "100_Todo" / "drafts" / "x.mp4", None))
+        self.assertEqual(self.copy(bad, "100_Todo/drafts/b.mp4")[0], 0)        # 草稿之間照舊不查
+
+
+class SkippedGates(Delivery):
+    """H4：--no-gate 燒出來的片可以正常量測、正常交付，交付資料夾裡沒有任何痕跡。"""
+
+    def test_a_flagged_film_is_stopped_and_every_flag_is_copied_into_the_log(self):
+        film = self.put("draft/burned.mp4", "film")
+        with mock.patch.dict(os.environ, self.env):
+            where, name = outputs.mark_skipped(film, "subtitle", "burn_subtitles_ffmpeg.py --no-gate", "燒進去的字幕 over.srt 沒有經過字幕關卡")
+        self.assertEqual((where, name), ("check", "burned.mp4.check.json"))
+        told = json.loads(Path(str(film) + ".fake.json").read_text(encoding="utf-8"))
+        told["status"] = "PASS"                                    # 之後量測通過：標記還在
+        Path(str(film) + ".fake.json").write_text(json.dumps(told), encoding="utf-8")
+        code, said = self.copy("draft/burned.mp4", "final/", "--book", "draft")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("略過關卡做出來的", said)
+        self.assertIn("burn_subtitles_ffmpeg.py --no-gate", said)
+        self.assertEqual(self.delivered(), [])
+        code, said = self.copy("draft/burned.mp4", "final/", "--book", "draft", "--allow-unchecked", "只給剪輯師看字幕位置")
+        self.assertEqual(code, 0, said)
+        log = (self.d / "final" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8")
+        self.assertIn("`burned.mp4`", log)
+        self.assertIn("over.srt 沒有經過字幕關卡", log)
+        self.assertIn("理由：只給剪輯師看字幕位置", log)
+        entry = outputs.read_manifest(self.d / "draft" / outputs.MANIFEST)[keep_edits.digest(self.d / "final" / "burned.mp4")]
+        self.assertEqual((entry["kind"], entry["gate"]), ("film", "allowed"))
+
+    def test_without_the_other_skill_the_mark_sits_beside_the_film(self):
+        film = self.put("draft/burned.mp4", "film")
+        with mock.patch.dict(os.environ, {**self.env, "OUTPUTS_CHECK_RENDER": str(self.d / "gone.py")}):
+            where, name = outputs.mark_skipped(film, "subtitle", "burn_subtitles.py --no-gate", "沒有經過字幕關卡")
+        self.assertEqual((where, name), ("sidecar", "burned.mp4.gate-skipped.json"))
+        mark = json.loads((self.d / "draft" / name).read_text(encoding="utf-8"))
+        self.assertEqual((mark["format"], mark["sha256"], mark["flags"][0]["gate"]), ("gate-skipped/1", keep_edits.digest(film), "subtitle"))
+        self.measured(film)                                        # 就算之後量測通過，片旁的標記照樣擋
+        code, said = self.copy("draft/burned.mp4", "final/", "--book", "draft")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("略過關卡做出來的", said)
+        film.write_text("another film", encoding="utf-8")          # 重做的片：舊標記不適用
+        self.assertEqual(outputs.skip_marks(film), [])
+
+    def test_an_accepted_flag_no_longer_stops(self):
+        film = self.put("draft/ok.mp4", "film")
+        self.measured(film, flags=[{"gate": "pages", "by": "x", "reason": "y", "at": "z", "accepted": {"by": "deliver.py", "reason": "r", "at": "t"}}])
+        self.assertEqual(self.copy("draft/ok.mp4", "final/", "--book", "draft")[0], 0)
+
+    def test_a_loosened_measurement_is_not_delivered_silently(self):
+        film = self.put("draft/short.mp4", "film")
+        self.measured(film, downgraded=[{"item": "duration", "from": "5 s, fail", "to": "not checked", "reason": "片長改了", "at": "t"}])
+        code, said = self.copy("draft/short.mp4", "final/", "--book", "draft")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("放寬過期望", said)
+        self.assertIn("duration", said)
+
+    @unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+    def test_burning_past_the_gate_marks_the_film(self):
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        self.film("v.mp4", seconds=6, picture="testsrc2=s=320x180:r=12")
+        self.put("s.srt", GOOD)
+        code, said = self.tool("burn_subtitles_ffmpeg.py", "v.mp4", "s.srt", "--out", "draft/burned.mp4", "--preset", "ultrafast",
+                               "--no-gate", env=self.env)
+        self.assertEqual(code, 0, said)
+        flags = json.loads((self.d / "draft" / "burned.mp4.fake.json").read_text(encoding="utf-8"))["flags"]
+        self.assertEqual((flags[0]["gate"], flags[0]["by"]), ("subtitle", "burn_subtitles_ffmpeg.py --no-gate"))
+        self.assertIn("交付時會被擋下", said)
+        code, said = self.copy("draft/burned.mp4", "final/", "--book", "draft")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+
+
+class StandIn(Delivery):
+    """M9：一個環境變數就能把成片量測換成永遠通過的腳本。"""
+
+    def test_the_stand_in_needs_the_test_switch_and_is_written_down(self):
+        self.put("draft/bad.mp4", "film")
+        yes = self.put("tools/ok.py", "import sys\nsys.exit(0)\n")
+        code, said = self.copy("draft/bad.mp4", "final/", "--book", "draft", env={"OUTPUTS_CHECK_RENDER": str(yes), "OUTPUTS_TEST_MODE": ""})
+        self.assertEqual(code, outputs.EXIT_GATE, said)            # 只設一個：忽略，照用正式的那一支（這裡量不到紀錄）
+        self.assertIn("OUTPUTS_CHECK_RENDER 被忽略", said)
+        self.assertEqual(self.delivered(), [])
+        code, said = self.copy("draft/bad.mp4", "final/", "--book", "draft", env={"OUTPUTS_CHECK_RENDER": str(yes), "OUTPUTS_TEST_MODE": "1"})
+        self.assertEqual(code, 0, said)
+        self.assertIn("測試模式", said)
+        log = (self.d / "final" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8")
+        self.assertIn("測試替身", log)
+        self.assertIn("ok.py", log)
+
+
+class SubtitlesAndReasons(Delivery):
+    def test_a_structure_only_subtitle_needs_the_original_or_a_reason(self):
+        srt = self.put("draft/a.srt", GOOD)
+        self.assertEqual(self.tool("subtitle_gate.py", srt)[0], 0)
+        code, said = self.copy("draft/a.srt", "final/片名.srt", "--book", "draft")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("沒有比對改字前的原稿", said)
+        code, said = self.copy("draft/a.srt", "final/片名.srt", "--book", "draft", "--allow-unchecked", "別人交來的字幕沒有原稿")
+        self.assertEqual(code, 0, said)
+        self.assertIn("別人交來的字幕沒有原稿", (self.d / "final" / subtitle_gate.OVERRIDE_LOG).read_text(encoding="utf-8"))
+
+    def test_a_renamed_subtitle_and_other_subtitle_formats_meet_the_gate(self):
+        self.put("draft/a.bin", GOOD)                              # SRT 改了副檔名
+        code, said = self.copy("draft/a.bin", "final/a.bin", "--book", "draft")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.put("draft/a.vtt", "WEBVTT\n\n00:00.000 --> 00:01.000\n字\n")
+        code, said = self.copy("draft/a.vtt", "final/", "--book", "draft")
+        self.assertEqual(code, outputs.EXIT_GATE, said)
+        self.assertIn("只查得了 SRT", said)
+
+    def test_reasons_need_real_words(self):
+        """L8：--allow-unchecked "1234" 以前照收。"""
+        self.put("draft/bad.mp4", "film")
+        for weak in ("1234", "k", "....", "aaaa", "哈哈哈哈", "   "):
+            code, said = self.copy("draft/bad.mp4", "final/", "--book", "draft", "--allow-unchecked", weak)
+            self.assertEqual(code, 2, f"{weak!r}: {said}")
+            self.assertIsNotNone(outputs.reason_problem(weak))
+        self.assertIsNone(outputs.reason_problem("客戶指定版本"))
+        self.assertEqual(self.delivered(), [])
+
+
+class PlainLines(Folder):
+    def test_a_line_of_digits_is_text_unless_a_timecode_follows(self):
+        """M8：整行只有「2026」的字幕被當成段號擋下，沒有放行方式。"""
+        script = self.put("script.md", "今天是 2026 年，天氣很好。\n")
+        lines = self.put("L.txt", "今天是\n2026\n年，天氣很好。\n")
+        code, said = call(subtitle_lint, "--plain", lines, "--script", script)
+        self.assertEqual(code, 0, said)
+        pasted = self.put("srt.txt", "1\n00:00:00,000 --> 00:00:01,000\n今天是 2026 年，天氣很好。\n")      # 真的 SRT：照擋
+        code, said = call(subtitle_lint, "--plain", pasted, "--script", script)
+        self.assertEqual(code, 1, said)
+        self.assertEqual(said.count("是時間碼或段號"), 2)
+
+    def test_plain_refuses_options_it_cannot_apply(self):
+        """L13：--plain 默默忽略 --max-units 等選項。"""
+        script, lines = self.put("script.md", "一二三四五。\n"), self.put("L.txt", "一二三四五\n")
+        for extra in (("--max-units", "3"), ("--single-line",), ("--punct", "none"), ("--max-units", "3", "--fail-over")):
+            code, said = call(subtitle_lint, "--plain", lines, "--script", script, *extra)
+            self.assertEqual(code, 2, said)
+            self.assertIn(extra[0], said)
+        self.assertEqual(call(subtitle_lint, "--plain", lines, "--script", script)[0], 0)
+
+    def test_no_punct_takes_a_half_width_comma_before_a_space(self):
+        """L17：「v1.5, 好嗎？」的半形逗號以前留著。"""
+        srt = self.put("a.srt", "1\n00:00:00,000 --> 00:00:01,000\n用 Codex v1.5, 好嗎？\n\n2\n00:00:01,000 --> 00:00:02,000\n版本 1,000 個，網址 a.com:80\n")
+        self.assertEqual(srt_to_txt.cue_lines(srt, no_punct=True), ["用 Codex v1.5 好嗎？", "版本 1,000 個 網址 a.com:80"])
+
+
+class LintGaps(Folder):
+    def lint(self, text, *args):
+        return call(subtitle_lint, self.put("a.srt", text), *args)
+
+    def test_punct_none_knows_the_other_marks(self):
+        """L11：⋯、．、── 與隔著空格的半形句點、冒號以前都漏掉。"""
+        cue = "1\n00:00:01,000 --> 00:00:03,000\n{}\n"
+        for text in ("這個嘛⋯⋯我想想", "好的．就這樣", "就這樣──結束", "好 . 然後", "然後 : 結束"):
+            code, said = self.lint(cue.format(text), "--punct", "none")
+            self.assertEqual(code, 1, f"{text}: {said}")
+            self.assertIn("還留著標點", said)
+        for text in ("版本 1.5 上線", "看 a.com 的 10:30 場", "好、可以嗎？"):
+            self.assertEqual(self.lint(cue.format(text), "--punct", "none")[0], 0, text)
+
+    def test_pair_mode_does_not_warn_about_split_english(self):
+        """L12：英文字幕每一對相鄰段都被報「英文相接」。"""
+        english = "1\n00:00:01,000 --> 00:00:03,000\nThe weather is nice\n\n2\n00:00:03,000 --> 00:00:06,000\nLet us go out\n"
+        chinese = self.put("zh.srt", "1\n00:00:01,000 --> 00:00:03,000\n今天天氣很好\n\n2\n00:00:03,000 --> 00:00:06,000\n我們出去走走吧\n")
+        code, said = self.lint(english, "--pair", chinese)
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("詞組可能被拆開", said)
+        mixed = "1\n00:00:01,000 --> 00:00:03,000\n我們用 Claude\n\n2\n00:00:03,000 --> 00:00:06,000\nCode 來寫程式\n"
+        self.assertIn("詞組可能被拆開", self.lint(mixed)[1])          # 中文字幕照舊提醒
+
+    def test_an_unreadable_vocabulary_stops(self):
+        """L14：詞彙表寫成 Markdown 表格時載到 0 條規則，檢查照樣通過。"""
+        cue = "1\n00:00:01,000 --> 00:00:03,000\n今天天器很好\n"
+        table = self.put("vocab.md", "# 詞彙\n\n| 錯 | 對 |\n| --- | --- |\n| 天器 | 天氣 |\n")
+        code, said = self.lint(cue, "--vocab", table)
+        self.assertEqual(code, 2, said)
+        self.assertIn("讀不到任何一條規則", said)
+        code, said = self.lint(cue, "--vocab", self.put("ok.md", "# 詞彙\n天器=>天氣\n"))
+        self.assertEqual(code, 1, said)
+        code, said = self.lint(cue, "--vocab", self.put("empty.md", "# 還沒有規則\n"))
+        self.assertEqual(code, 0, said)
+        self.assertIn("沒有任何規則", said)
+        code, said = self.lint(cue, "--vocab", self.put("half.md", "天器=>天氣\n這一行看不懂\n"))   # 讀到一部分：照查，並說哪一行看不懂
+        self.assertEqual(code, 1, said)
+        self.assertIn("第 2 行看不懂", said)
+
+
+class ReviewTable(Folder):
+    HEAD = ("# 字幕術語確認表\n\n待人工確認；命中不代表錯誤。\n\n- [{}] 全部無誤（no_changes）：每一列都不用改時，把 [ ] 改成 [x] 就好。\n"
+            "- 這份表產生時有 2 列（rows=2）。\n\n| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |\n| --- | --- | --- | --- | --- |\n")
+    ROWS = ("| 1 | 00:00:01,000 --> 00:00:02,000 | 今天用 Git Hub | 英文:Git |  |\n"
+            "| 2 | 00:00:03,000 --> 00:00:04,000 | 我買了 iPhone | 英文:iPhone |  |\n")
+
+    def decide(self, text):
+        return review_subtitle_terms.review_decision(text)[0]
+
+    def test_deleted_rows_and_a_bare_tick_are_not_a_confirmation(self):
+        """L15：--check 只看勾選那一行，列被刪掉、整張表不見都算確認過。"""
+        self.assertEqual(self.decide(self.HEAD.format("x") + self.ROWS), "no_changes")
+        self.assertEqual(self.decide(self.HEAD.format("x") + self.ROWS.splitlines(True)[0]), "rows-missing")
+        self.assertEqual(self.decide(self.HEAD.format("x")), "rows-missing")
+        self.assertEqual(self.decide("- [x] 全部無誤（no_changes）\n"), "no-table")
+        old = self.HEAD.format("x").replace("- 這份表產生時有 2 列（rows=2）。\n", "")       # 舊報表沒有列數：照舊讀
+        self.assertEqual(self.decide(old + self.ROWS.splitlines(True)[0]), "no_changes")
+        code, said = self.tool("review_subtitle_terms.py", "--check", self.put("cut.md", self.HEAD.format("x")))
+        self.assertEqual(code, review_subtitle_terms.EXIT_STOP, said)
+        self.assertIn("現在只剩 0 列", said)
+
+    def test_a_new_table_carries_its_row_count(self):
+        srt = self.put("a.srt", "1\n00:00:01,000 --> 00:00:02,000\n今天用 Git Hub 寫程式\n\n2\n00:00:03,000 --> 00:00:04,000\n我買了 3 個 iPhone\n")
+        code, said = self.tool("review_subtitle_terms.py", srt, "--auto", "--out", "term-review.md")
+        self.assertEqual(code, 0, said)
+        table = (self.d / "term-review.md").read_text(encoding="utf-8")
+        self.assertIn("（rows=2）", table)
+        self.assertIsNone(review_subtitle_terms.rows_problem(table))
+        self.assertIn("只剩 1 列", review_subtitle_terms.rows_problem(table.rsplit("\n", 2)[0] + "\n"))
+
+    def test_an_odd_tick_says_which_ones_are_known(self):
+        for tick in ("- [Ｘ] ", "- [v] ", "-[x] ", "- [✓] "):
+            text = (self.HEAD.format("x") + self.ROWS).replace("- [x] ", tick, 1)
+            self.assertEqual(self.decide(text), "unfilled", tick)
+            self.assertIn("只認「- [x]", review_subtitle_terms.tick_hint(text) or "", tick)
+        self.assertIsNone(review_subtitle_terms.tick_hint(self.HEAD.format(" ") + self.ROWS))      # 沒勾：不多話
+
+    def test_the_film_itself_is_not_its_own_earlier_version(self):
+        srt = self.put("a.srt", "1\n00:00:01,000 --> 00:00:02,000\n今天用 GitHub 寫程式\n")
+        code, said = self.tool("review_subtitle_terms.py", srt, "--from-srt", srt, "--out", "r.md")
+        self.assertEqual(code, 2, said)
+        self.assertIn("等於沒比", said)
+
+
+class Cuts(Folder):
+    PLAN = {"format": "edit-plan/1", "clips": [{"key": "a", "start": 1.0, "end": 4.0}, {"key": "c", "start": 12.5, "end": 18.0},
+                                               {"key": "d", "start": 25.0, "end": 29.0}]}
+
+    def plan(self, name, **changes):
+        return self.put(name, json.dumps({**self.PLAN, **changes}))
+
+    def test_a_mistyped_note_is_not_taken_for_text(self):
+        """L17：note 的提示是「是不是 text？」。"""
+        problems = edit_plan.unknown_fields(["note", "wieght"], edit_plan.CLIP_FIELDS, "片段 a")
+        self.assertNotIn("是不是 text", problems[0])
+        self.assertIn("_note", problems[0])
+        self.assertIn("是不是 weight", problems[1])
+
+    def test_segments_outside_the_film_are_refused_the_same_way_by_both(self):
+        """M11：cuts 沒有 clip_cut.py 的片長檢查，剪不出來的清單照樣印接點。"""
+        self.assertEqual(clip_cut.within_source([(1.0, 4.0), (25.0, 30.3)], 30.0), [(1.0, 4.0), (25.0, 30.0)])
+        for bad in ([(2.0, 5.5), (40.0, 45.0)], [(25.0, 31.0)], [(29.95, 30.2)]):
+            with self.assertRaises(ValueError):
+                clip_cut.within_source(bad, 30.0)
+
+    @unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+    def test_cuts_follow_the_order_really_cut_and_the_length_of_the_film(self):
+        """M10：--result 只比總長，順序不同的清單也過，印出錯的接點。"""
+        self.film("src.mp4", seconds=30, picture="testsrc2=s=160x90:r=10")
+        self.put("src.srt", "1\n00:00:01,000 --> 00:00:03,000\n一二三四\n")
+        timeline, listed = self.plan("timeline.json"), self.plan("listed.json", play_order="listed", clips=[self.PLAN["clips"][i] for i in (1, 0, 2)])
+        code, said = self.tool("clip_cut.py", "--input-mp4", "src.mp4", "--input-srt", "src.srt", "--plan", timeline, "--out-dir", "out")
+        self.assertEqual(code, 0, said)
+        record = json.loads((self.d / "out" / "short.cuts.json").read_text(encoding="utf-8"))
+        self.assertEqual((record["segments"], record["points"], record["sha256"]),
+                         ([[1.0, 4.0], [12.5, 18.0], [25.0, 29.0]], [3.0, 8.5], keep_edits.digest(self.d / "out" / "short.mp4")))
+        code, said = self.tool("edit_plan.py", "cuts", timeline, "--video", "src.mp4", "--result", "out/short.mp4")
+        self.assertEqual((code, "3.000,8.500" in said.splitlines()), (0, True), said)
+        code, said = self.tool("edit_plan.py", "cuts", listed, "--video", "src.mp4", "--result", "out/short.mp4")
+        self.assertEqual(code, 1, said)                            # 總長一樣、順序不同
+        self.assertIn("接點也不在同一個地方", said)
+        self.assertNotIn("5.500,8.500", said)
+        shutil.copyfile(self.d / "out" / "short.mp4", self.d / "copy.mp4")     # 沒有紀錄的檔：只核對總長，並說明
+        code, said = self.tool("edit_plan.py", "cuts", listed, "--video", "src.mp4", "--result", "copy.mp4")
+        self.assertEqual(code, 0, said)
+        self.assertIn("段落順序沒辦法核對", said)
+        beyond = self.plan("beyond.json", clips=[{"key": "a", "start": 2, "end": 5.5}, {"key": "z", "start": 40, "end": 45}])
+        code, said = self.tool("edit_plan.py", "cuts", beyond, "--video", "src.mp4")
+        self.assertEqual(code, 1, said)
+        self.assertIn("超出影片總長", said)
+        code, cut_said = self.tool("clip_cut.py", "--input-mp4", "src.mp4", "--input-srt", "src.srt", "--plan", beyond, "--out-dir", "out2")
+        self.assertEqual(code, 1, cut_said)
+        self.assertIn("超出影片總長", cut_said)
+
+
+class MixWarnings(unittest.TestCase):
+    def test_music_that_cannot_be_heard_is_said(self):
+        """自己另審：配樂檔是靜音時照音量係數混，一個字都不印。"""
+        args = mock.Mock(below_voice=None, music_volume=0.16, no_duck=False)
+        said = io.StringIO()
+        with mock.patch.object(mix_audio, "speaking_level", return_value=-91.0), contextlib.redirect_stderr(said):
+            mix_audio.choose_gain(args, -20.0, 8.0)
+        self.assertIn("量不到配樂的響度", said.getvalue())
+
+    def test_a_fade_longer_than_half_the_film_is_said(self):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            chain = mix_audio.music_chain(8.0, 0.0, 30.0)
+        self.assertIn("d=4.000000", chain)
+        self.assertIn("改成 4 秒", said.getvalue())
+        with contextlib.redirect_stdout(said):
+            self.assertIn("d=1.000000", mix_audio.music_chain(8.0, 0.0, 1.0))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_GATE_REVIEW_1230_PY_729188A56E
+
 # video-processing-automation/tests/test_layout_probe.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_layout_probe.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_layout_probe.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_LAYOUT_PROBE_PY_1C22CBDFA5'
@@ -16860,6 +21002,7 @@ class BurnOverflowGate(unittest.TestCase):
                     mock.patch.object(burn_subtitles_ffmpeg, "ffmpeg_command", return_value="ffmpeg"), \
                     mock.patch.object(burn_subtitles_ffmpeg, "supports_subtitles", return_value=True), \
                     mock.patch.object(burn_subtitles_ffmpeg, "resolve_font", return_value=("Test", "Test")), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "subtitle_ready", return_value=True), \
                     mock.patch.object(burn_subtitles_ffmpeg, "layout_gate", return_value=False), \
                     mock.patch.object(burn_subtitles_ffmpeg, "run_and_scan") as burn, \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -16958,6 +21101,7 @@ class OpenCvRouteJudgesTextOnly(unittest.TestCase):
             def burn(srt, *flags):
                 argv = ["burn_subtitles", str(video), str(srt), str(folder / "out.mp4"), *flags]
                 with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                        mock.patch.object(burn_subtitles, "subtitle_ready", return_value=True), \
                         contextlib.redirect_stderr(io.StringIO()) as err:
                     try:
                         burn_subtitles.main()
@@ -17159,6 +21303,7 @@ class BurnerOverflowSwitch(unittest.TestCase):
                     mock.patch.object(burn_subtitles_ffmpeg, "ffmpeg_command", return_value="ffmpeg"), \
                     mock.patch.object(burn_subtitles_ffmpeg, "supports_subtitles", return_value=True), \
                     mock.patch.object(burn_subtitles_ffmpeg, "resolve_font", return_value=("Test", "Test")), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "subtitle_ready", return_value=True), \
                     mock.patch.object(burn_subtitles_ffmpeg, "layout_gate", return_value=False), \
                     mock.patch.object(burn_subtitles_ffmpeg, "run_and_scan", return_value=(7, [])) as burn, \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
@@ -18445,7 +22590,7 @@ class MixedFilm(unittest.TestCase):
         self.assertAlmostEqual(self.length("a:0"), 9.0, delta=0.05)
         body, end = mean_volume(self.out, "-ss", "7.5", "-t", "0.2"), mean_volume(self.out, "-ss", "8.9", "-t", "0.1")
         self.assertLess(end, body - 12)                                   # 結尾淡出，不是硬切
-        self.assertRegex(said, r"響度 -1[56]\.\d LUFS、真峰值")
+        self.assertRegex(said, r"響度 -1[34]\.\d LUFS、真峰值")     # 沒給 --target-lufs：預設 -14（2026-12-30 以前是 -16）
 
     def test_fade_out_zero_keeps_the_music_level(self):
         code, said = self.mix("short_voice", "--below-voice", 15, "--fade-out", 0)
@@ -18781,11 +22926,14 @@ class SameFileTests(Case):
         final.mkdir()
         (draft / "clean.srt").write_text(SRT, encoding="utf-8")
         copy = lambda: self.tool("outputs.py", "copy", "draft/clean.srt", "final/片名.srt", "--book", "draft")
+        (draft / "raw.srt").write_text(SRT.replace("。", ""), encoding="utf-8")
+        self.tool("subtitle_gate.py", "draft/clean.srt", "--raw", "draft/raw.srt")   # 放進交付資料夾前要有比對過原稿的通過紀錄
         for _ in range(2):
             self.assertNotIn("kept as", copy())
         self.assertEqual([p.name for p in final.iterdir()], ["片名.srt"], "交付資料夾裡不留紀錄檔")
         (final / "片名.srt").write_text("使用者改過", encoding="utf-8")
         (draft / "clean.srt").write_text(SRT + "\n", encoding="utf-8")
+        self.tool("subtitle_gate.py", "draft/clean.srt", "--raw", "draft/raw.srt")   # 字幕改過，要重跑
         self.assertIn("kept as", copy())
         self.assertEqual(len(self.holding("使用者改過".encode("utf-8"))), 1)
         (draft / "titles.md").write_text("選 3", encoding="utf-8")
@@ -18878,6 +23026,7 @@ class VideoTests(Case):
         if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
             self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
         burn = lambda: self.tool("burn_subtitles_ffmpeg.py", "v.mp4", "in.srt", "--out", "out/burned.mp4", "--preset", "ultrafast")
+        self.tool("subtitle_gate.py", "in.srt")                 # 燒之前要有字幕關卡的通過紀錄
         self.rerun(burn, self.d / "out" / "burned.mp4")
         self.assertEqual([p.name for p in (self.d / "out").iterdir() if p.name.startswith(".")], [], "交付資料夾裡不留紀錄檔")
         self.rerun(burn, self.d / "in.burn-check.png")
@@ -18896,6 +23045,188 @@ class SharedFileTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_OUTPUTS_PY_EFCABB0964
+
+# video-processing-automation/tests/test_prior_terms.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_prior_terms.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_prior_terms.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PRIOR_TERMS_PY_40016C7538'
+"""review_subtitle_terms.py --from-srt：新片先撈同一個頻道或專案前一版字幕裡的專名，寫法不同的段落列出來。
+全部用暫存資料夾裡的假字幕，不碰聽寫模型。"""
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import review_subtitle_terms as rst  # noqa: E402
+
+
+def srt(*bodies: str) -> str:
+    return "\n".join(f"{n}\n00:00:{n:02d},000 --> 00:00:{n + 1:02d},000\n{body}\n" for n, body in enumerate(bodies, 1))
+
+
+OLD = srt("今天用 GitHub 開一個 repo", "GitHub 上面有 GPT-4 的範例", "我讀了《原子習慣》這本書", "打開 notebook 記一下", "說話者 A：好")
+NEW = srt("先到 Git Hub 找範例", "GitHub 的頁面長這樣", "再用 gpt4 跑一次", "這跟《原子習慣》講的一樣", "沒有專名的一段")
+
+
+def run(argv: list) -> tuple[int, str]:
+    said = io.StringIO()
+    with mock.patch.object(sys, "argv", ["review_subtitle_terms.py", *map(str, argv)]), \
+            contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        try:
+            code = rst.main()
+        except SystemExit as stop:
+            code = stop.code if isinstance(stop.code, int) else 1
+    return code, said.getvalue()
+
+
+class PriorTermsTest(unittest.TestCase):
+    def test_names_in_the_older_subtitles_become_candidates(self):
+        found = dict(rst.prior_terms([OLD]))
+        self.assertEqual(found["GitHub"], 2)
+        self.assertEqual(found["GPT-4"], 1)
+        self.assertEqual(found["原子習慣"], 1)
+        self.assertNotIn("notebook", found, "全小寫的英文詞多半是普通單字")
+        self.assertNotIn("repo", found)
+        self.assertNotIn("A", found, "單一字母不收")
+        self.assertEqual(rst.prior_terms([OLD])[0][0], "GitHub", "出現多的排前面")
+
+    def test_a_different_spelling_in_the_new_film_is_listed(self):
+        rows = rst.review_rows(NEW, [], prior=rst.prior_terms([OLD]))
+        by_cue = {number: matches for number, _, _, matches in rows}
+        self.assertEqual(by_cue["1"], ["前片寫法:GitHub（這段寫成 Git Hub）"])
+        self.assertEqual(by_cue["3"], ["前片寫法:GPT-4（這段寫成 gpt4）"])
+        self.assertNotIn("2", by_cue, "寫法相同的段落不列")
+        self.assertNotIn("4", by_cue)
+        self.assertNotIn("5", by_cue)
+
+    def test_short_words_and_longer_words_are_left_alone(self):
+        prior = rst.prior_terms([srt("AI 很好用", "用 Codex 寫")])
+        rows = rst.review_rows(srt("Ai 很好用", "he said ai", "Codexes 不是同一個詞", "用 CODEX 寫"), [], prior=prior)
+        self.assertEqual([(number, matches) for number, _, _, matches in rows],
+                         [("4", ["前片寫法:Codex（這段寫成 CODEX）"])])
+
+    def test_two_spellings_in_the_older_subtitles_are_both_accepted(self):
+        prior = rst.prior_terms([srt("Github 一次", "GitHub 兩次", "GitHub 三次")])
+        rows = rst.review_rows(srt("用 Github", "用 GitHub", "用 github"), [], prior=prior)
+        self.assertEqual([(number, matches) for number, _, _, matches in rows],
+                         [("3", ["前片寫法:GitHub（這段寫成 github）"])])
+
+    def test_ordinary_capitalised_words_are_not_names(self):
+        old = srt("The API is ready", "And then we open Notion", "This is it", "Hello everyone", "用 Codex 寫",
+                  "Python is great", "我們用 Python 寫", "THE END", "找 IT 部門")
+        found = dict(rst.prior_terms([old]))
+        for word in ("The", "And", "This", "Hello", "THE"):  # 全大寫的 END 分不出是不是縮寫，照收
+            self.assertNotIn(word, found, "功能詞與句首大寫的一般字不是專名")
+        self.assertEqual(found["API"], 1, "全大寫縮寫算")
+        self.assertEqual(found["Notion"], 1, "句中大寫的算")
+        self.assertEqual(found["Codex"], 1)
+        self.assertEqual(found["Python"], 2, "句中出現過大寫，句首那一段也一起算")
+        self.assertEqual(found["IT"], 1)
+        self.assertNotIn("Python", dict(rst.prior_terms([srt("Python is great", "Then we go")])), "只在句首出現過大寫的不算")
+        self.assertIn("Github", dict(rst.prior_terms([srt("Github 一次")])), "中文句子開頭的英文詞不是句首大寫")
+
+    def test_function_words_and_single_letters_do_not_show_up_as_other_spellings(self):
+        old = srt("The API is ready", "And then we open Notion", "This is it")
+        rows = rst.review_rows(srt("use the api here", "a pi 值大約是三", "and this is the plan", "打開 notion", "圓周率 A P I 三個字母"),
+                               [], prior=rst.prior_terms([old]))
+        self.assertEqual([(number, matches) for number, _, _, matches in rows],
+                         [("1", ["前片寫法:API（這段寫成 api）"]), ("4", ["前片寫法:Notion（這段寫成 notion）"])])
+
+    def test_without_older_subtitles_nothing_changes(self):
+        self.assertEqual(rst.review_rows(NEW, []), [])
+        self.assertEqual(rst.prior_spellings([]), [])
+
+
+class FromSrtCommandTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="prior-terms-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.old, self.new, self.out = self.dir / "old.srt", self.dir / "new.srt", self.dir / "term-review.md"
+        self.old.write_text(OLD, encoding="utf-8")
+        self.new.write_text(NEW, encoding="utf-8")
+
+    def test_report_lists_the_candidates_and_the_differing_cues(self):
+        code, said = run([self.new, "--from-srt", self.old, "--out", self.out])
+        self.assertEqual(code, 0, said)
+        self.assertIn("review=pending", said)
+        self.assertIn("prior_files=1 prior_terms=3", said)
+        report = self.out.read_text(encoding="utf-8")
+        self.assertIn("## 前一版字幕的專名候選（1 份舊字幕，3 個）", report)
+        self.assertIn("- GitHub：舊字幕 2 段，這支片 1 段", report)
+        self.assertIn("- 原子習慣：舊字幕 1 段，這支片 1 段", report)
+        self.assertIn("- GPT-4：舊字幕 1 段，這支片 0 段", report)
+        self.assertIn("前片寫法:GitHub（這段寫成 Git Hub）", report)
+        self.assertNotIn(rst.NOT_RUN_STATUS, report)
+        self.assertEqual(self.old.read_text(encoding="utf-8"), OLD, "舊字幕只讀不寫")
+
+    def test_the_filled_report_still_reads_back(self):
+        run([self.new, "--from-srt", self.old, "--out", self.out])
+        self.assertEqual(run(["--check", self.out])[0], rst.EXIT_STOP, "還沒填")
+        report = self.out.read_text(encoding="utf-8")
+        self.out.write_text(report.replace(f"- [ ] {rst.NO_CHANGES_LABEL}", f"- [x] {rst.NO_CHANGES_LABEL}"), encoding="utf-8")
+        code, said = run(["--check", self.out])
+        self.assertEqual((code, "review_decision=no_changes" in said), (0, True), said)
+        filled = report.replace("前片寫法:GitHub（這段寫成 Git Hub） |  |", "前片寫法:GitHub（這段寫成 Git Hub） | 先到 GitHub 找範例 |")
+        self.assertNotEqual(filled, report)
+        self.out.write_text(filled, encoding="utf-8")
+        code, said = run(["--check", self.out])
+        self.assertEqual(code, 0, said)
+        self.assertIn("review_decision=has_changes changed_rows=1", said)
+        self.assertIn("段 1：", said)
+
+    def test_several_older_files_add_up_and_combine_with_auto(self):
+        second = self.dir / "older.srt"
+        second.write_text(srt("GitHub 再一次", "還有 NotebookLM"), encoding="utf-8")
+        code, said = run([self.new, "--auto", "--from-srt", self.old, "--from-srt", second, "--out", self.out])
+        self.assertEqual(code, 0, said)
+        report = self.out.read_text(encoding="utf-8")
+        self.assertIn("（2 份舊字幕，4 個）", report)
+        self.assertIn("- GitHub：舊字幕 3 段，這支片 1 段", report)
+        self.assertIn("英文:Git、英文:Hub、前片寫法:GitHub（這段寫成 Git Hub）", report)
+
+    def test_a_file_that_is_not_subtitles_only_gets_a_note(self):
+        notes = self.dir / "notes.txt"
+        notes.write_text("這不是字幕 GitHub\n", encoding="utf-8")
+        code, said = run([self.new, "--from-srt", notes, "--out", self.out])
+        self.assertEqual(code, 0, said)
+        self.assertIn("找不到字幕段", said)
+        self.assertIn("（1 份舊字幕，0 個）", self.out.read_text(encoding="utf-8"))
+
+    def test_a_missing_older_file_stops_before_writing(self):
+        code, said = run([self.new, "--from-srt", self.dir / "nope.srt", "--out", self.out])
+        self.assertEqual(code, 2, said)
+        self.assertIn("讀不到前一版字幕", said)
+        self.assertFalse(self.out.exists())
+
+    def test_the_report_may_not_replace_the_older_subtitles(self):
+        code, said = run([self.new, "--from-srt", self.old, "--out", self.old])
+        self.assertEqual(code, 2, said)
+        self.assertEqual(self.old.read_text(encoding="utf-8"), OLD)
+
+    def test_long_lists_are_cut_in_the_report_only(self):
+        many = self.dir / "many.srt"
+        many.write_text(srt(*[f"產品 Tool{n}x 上線" for n in range(1, 71)]), encoding="utf-8")
+        code, said = run([self.new, "--from-srt", many, "--out", self.out])
+        self.assertEqual(code, 0, said)
+        self.assertIn("prior_terms=70", said)
+        report = self.out.read_text(encoding="utf-8")
+        self.assertEqual(report.count("：舊字幕 "), rst.PRIOR_LIST_MAX)
+        self.assertIn("另有 10 個排在後面的沒有列出", report)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PRIOR_TERMS_PY_40016C7538
 
 # video-processing-automation/tests/test_processing_gates.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_processing_gates.py")"
@@ -22282,7 +26613,7 @@ class TextThatCannotBeWritten(unittest.TestCase):
         clip = self.plan()["clips"][0]
         cases = {"overall_advice": self.plan(overall_advice=f"好{self.HALF}"),
                  "title": self.plan(title=self.HALF),
-                 "note": self.plan(note={"deep": [self.HALF]}),
+                 "_note": self.plan(_note={"deep": [self.HALF]}),      # 自訂欄位要底線開頭（2026-12-30）
                  "片段 a": self.plan(clips=[{**clip, "text": self.HALF}])}
         for label, plan in cases.items():
             found = edit_plan.find_problems(plan)
@@ -22612,6 +26943,129 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SENTENCE_ENDS_PY_4A9402D234
 
+# video-processing-automation/tests/test_soft_join.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_soft_join.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_soft_join.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SOFT_JOIN_PY_80FF18283A'
+"""定格淡接（clip_cut.py --soft-join）：只蓋來源時間不連續的接點，只動畫面；聲音、總長、字幕時間和硬切一樣。"""
+
+import contextlib
+from fractions import Fraction
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import clip_cut
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+RATE = Fraction(30)
+
+
+class WhichJoins(unittest.TestCase):
+    def test_off_by_default(self):
+        self.assertEqual(clip_cut.soft_joins([(0, 2), (5, 7)], RATE, 0), [])
+        self.assertNotIn("overlay", clip_cut.build_filter([(0, 2), (5, 7)], 0.03, RATE, True))
+
+    def test_only_joins_where_source_time_is_skipped(self):
+        segments = [(0, 2), (2, 4), (4.02, 6), (9, 11), (1, 1.2)]
+        #           連著      差不到一格半   跳了 3 秒   倒回去但後段只有 6 格
+        self.assertEqual(clip_cut.soft_joins(segments, RATE, 5), [3])
+        self.assertEqual(clip_cut.soft_joins(segments, RATE, 3), [3, 4])   # 3 格時 6 格的段夠長了
+
+    def test_filter_borrows_the_last_frame_of_the_previous_segment(self):
+        graph = clip_cut.build_filter([(0, 2), (5, 7), (7, 8)], 0.03, RATE, True, soft=5)
+        self.assertIn("trim=start_frame=59", graph)                 # 前一段 60 格的最後一格
+        self.assertIn("tpad=stop=4:stop_mode=clone", graph)         # 停成 5 格
+        self.assertIn("fade=t=out:s=0:n=5:alpha=1[h1]", graph)
+        self.assertIn("[b1][h1]overlay=eof_action=pass", graph)
+        self.assertNotIn("[h2]", graph)                             # 第三段和第二段連著，不蓋
+        self.assertIn("atrim=end=2.000000", graph)                  # 聲音那一串沒有變
+
+    def test_frame_count_argument(self):
+        self.assertEqual(clip_cut.soft_frames_argument("8"), 8)
+        for bad in ("0", "16", "-1", "2.5", "abc"):
+            with self.assertRaises(Exception):
+                clip_cut.soft_frames_argument(bad)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+class SoftJoinFilm(unittest.TestCase):
+    """前 4 秒全紅、後 4 秒全藍的片，各剪 2 秒接起來：接點那一格硬切是藍的，淡接是紅的、幾格內變藍。"""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.source = self.folder / "source.mp4"
+        make = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y"]
+        for picture in ("color=red:s=160x90:r=30:d=4", "color=blue:s=160x90:r=30:d=4", "sine=f=330:d=8"):
+            make += ["-f", "lavfi", "-i", picture]
+        make += ["-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-map", "2:a",
+                 "-pix_fmt", "yuv420p", "-c:v", "libx264", "-ac", "2", "-c:a", "aac", str(self.source)]   # 雙聲道：單聲道的 aac 在有些 ffmpeg 版本會卡住
+        subprocess.run(make, check=True)
+        self.srt = self.folder / "source.srt"
+        self.srt.write_text("1\n00:00:01,200 --> 00:00:02,800\n紅的那句\n\n2\n00:00:05,300 --> 00:00:06,900\n藍的那句\n",
+                            encoding="utf-8")
+        self.segments = [(1.0, 3.0), (5.0, 7.0)]
+
+    def cut(self, name, soft):
+        out = self.folder / name
+        clip_cut.cut_video(self.source, self.segments, out, soft=soft)
+        clip_cut.check_length(out, self.segments, self.source)
+        return out
+
+    def colour(self, film, frame):
+        one = ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(film), "-vf", f"select=eq(n\\,{frame}),scale=1:1",
+               "-pix_fmt", "rgb24", "-frames:v", "1", "-f", "rawvideo", "pipe:1"]
+        shot = subprocess.run(one, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return tuple(shot.stdout[:3])
+
+    def sound(self, film):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(film), "-vn", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+        return hashlib.sha256(raw).hexdigest(), len(raw)
+
+    def test_picture_fades_but_sound_length_and_subtitles_do_not_move(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            hard, soft = self.cut("hard.mp4", 0), self.cut("soft.mp4", 5)
+            for name in ("hard", "soft"):
+                clip_cut.cut_srt(self.srt, self.segments, self.folder / f"{name}.srt", RATE)
+        red, blue = self.colour(hard, 59), self.colour(hard, 60)
+        self.assertGreater(red[0], 180)
+        self.assertGreater(blue[2], 180)
+        first, middle, after = self.colour(soft, 60), self.colour(soft, 62), self.colour(soft, 66)
+        self.assertGreater(first[0], 180, first)                    # 接點第一格還是前一段的最後一格
+        self.assertTrue(40 < middle[0] < first[0] and middle[2] > 40, middle)   # 中間是兩格混在一起
+        self.assertLess(after[0], 40, after)                        # 淡完就是後一段自己
+        self.assertGreater(after[2], 180, after)
+        self.assertEqual(self.colour(soft, 59), red)
+        self.assertEqual(self.sound(hard), self.sound(soft))        # 聲音逐個取樣相同，沒有錯位
+        self.assertEqual((self.folder / "hard.srt").read_text(encoding="utf-8"),
+                         (self.folder / "soft.srt").read_text(encoding="utf-8"))
+
+    def test_record_says_which_points_were_softened(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            film = self.cut("short.mp4", 5)
+        plain = json.loads(clip_cut.write_cuts_record(film, self.source, self.segments, RATE).read_text(encoding="utf-8"))
+        self.assertNotIn("soft_join", plain)
+        note = json.loads(clip_cut.write_cuts_record(film, self.source, self.segments, RATE, soft=5).read_text(encoding="utf-8"))
+        self.assertEqual(note["soft_join"], {"frames": 5, "points": [2.0]})
+        self.assertEqual(note["points"], plain["points"])
+        self.assertEqual(note["total"], plain["total"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SOFT_JOIN_PY_80FF18283A
+
 # video-processing-automation/tests/test_subtitle_checks.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_checks.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_checks.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_CHECKS_PY_9E7A3EE3E3'
@@ -22867,6 +27321,185 @@ class InstallScriptArguments(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_CHECKS_PY_9E7A3EE3E3
+
+# video-processing-automation/tests/test_subtitle_spot.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_spot.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_spot.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_SPOT_PY_BC1B8B1598'
+"""字幕抽點對聲音（subtitle_spot.py）：平均抽至少 5 點、截聲音、排對照表、記聽的結果；沒做只提醒。"""
+
+from array import array
+import contextlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+import wave
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import subtitle_gate
+import subtitle_spot as spot
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+TALK = [(2, 4), (8, 10), (14, 16), (20, 22), (26, 28)]       # 有聲音的區間（秒）
+
+
+def tone(talk, seconds, rate=spot.RATE):
+    return array("h", (int(12000 * math.sin(2 * math.pi * 300 * i / rate)) if any(a <= i / rate < b for a, b in talk) else 0
+                       for i in range(int(rate * seconds))))
+
+
+def clock(seconds):
+    ms = round(seconds * 1000)
+    return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+
+
+def write_srt(path, rows):
+    path.write_text("\n\n".join(f"{n}\n{clock(a)} --> {clock(b)}\n{text}" for n, (a, b, text) in enumerate(rows, 1)) + "\n", encoding="utf-8")
+    return path
+
+
+def read(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def run(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = spot.main([str(a) for a in argv])
+        except SystemExit as stop:
+            code = stop.code
+    return code, out.getvalue(), err.getvalue()
+
+
+class PickAndMeasure(unittest.TestCase):
+    def test_points_are_spread_and_keep_both_ends(self):
+        cues = [(n, float(n * 3), n * 3 + 2.0, ["字"]) for n in range(40)]
+        chosen = spot.pick(cues, 5)
+        self.assertEqual(len(chosen), 5)
+        self.assertEqual((chosen[0], chosen[-1]), (0, 39))
+        gaps = [b - a for a, b in zip(chosen, chosen[1:])]
+        self.assertLessEqual(max(gaps) - min(gaps), 2)
+        self.assertEqual(spot.pick(cues[:3], 5), [0, 1, 2])           # 不到 5 段就全部
+        self.assertEqual(len(set(spot.pick(cues, 12))), 12)
+
+    def test_sound_that_starts_with_the_cue(self):
+        found = spot.measure(tone([(1.5, 3.5)], 4), 1.5, 2.0)
+        self.assertAlmostEqual(found["offset"], 0.0, delta=0.05)
+        self.assertIn("起點差", found["said"])
+
+    def test_cue_early_late_silent_and_continuous(self):
+        self.assertIn("字幕比聲音早 0.8", spot.measure(tone([(2.3, 4.5)], 5), 1.5, 2.0)["said"])
+        self.assertIn("字幕比聲音晚 0.9", spot.measure(tone([(0.6, 3.0)], 4), 1.5, 2.0)["said"])
+        silent = spot.measure(tone([(0.2, 0.6)], 4), 1.5, 2.0)
+        self.assertEqual((silent["said"], silent["offset"]), ("這幾秒沒有聲音", None))
+        self.assertEqual(spot.measure(tone([(0, 4)], 4), 1.5, 2.0)["said"], "連著講，量不到起點")
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+class WholeRun(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.sound = self.folder / "talk.wav"
+        with wave.open(str(self.sound), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(spot.RATE)
+            samples = tone(TALK, 30)
+            if sys.byteorder == "big":
+                samples.byteswap()
+            handle.writeframes(samples.tobytes())
+        self.srt = write_srt(self.folder / "clean.srt", [(a, b, f"第{n}句話") for n, (a, b) in enumerate(TALK, 1)])
+
+    def test_sheet_clips_record_then_confirm(self):
+        self.assertEqual(run("--status", self.srt)[0], 1)
+        self.assertIn("還沒抽點對聲音", spot.told(self.srt))
+        code, out, err = run(self.srt, "--video", self.sound)
+        self.assertEqual(code, 0, err)
+        clips = sorted(p.name for p in (self.folder / "spot-check").glob("spot-*.wav"))
+        self.assertEqual(clips, [f"spot-0{n}.wav" for n in range(1, 6)])
+        with wave.open(str(self.folder / "spot-check" / "spot-02.wav")) as clip:
+            self.assertAlmostEqual(clip.getnframes() / clip.getframerate(), 1.5 + 2.0 + 0.4, delta=0.05)
+        sheet = read(self.folder / "spot-check" / "spot-check.md")
+        self.assertEqual(sheet.count("| spot-0"), 5)
+        self.assertIn("第3句話", sheet)
+        note = json.loads(read(self.folder / "clean.srt.spot.json"))
+        self.assertEqual([p["cue"] for p in note["points"]], [1, 2, 3, 4, 5])
+        self.assertTrue(all(abs(p["offset"]) < 0.05 for p in note["points"]))
+        self.assertIn("還沒記下聽的結果", spot.told(self.srt))
+        self.assertEqual(run("--status", self.srt)[0], 1)
+        self.assertEqual(run(self.srt, "--confirm", "好")[0], 2)                # 太短的結果不收
+        self.assertEqual(run(self.srt, "--confirm", "五點都對得上聲音", "--by", "測試")[0], 0)
+        code, out, _ = run("--status", self.srt)
+        self.assertEqual(code, 0)
+        self.assertIn("五點都對得上聲音", out)
+
+    def test_changed_subtitles_need_a_new_check(self):
+        run(self.srt, "--video", self.sound)
+        run(self.srt, "--confirm", "五點都對得上聲音")
+        self.srt.write_text(read(self.srt).replace("第1句話", "第一句話"), encoding="utf-8")
+        self.assertEqual(run("--status", self.srt)[0], 1)
+        self.assertEqual(run(self.srt, "--confirm", "五點都對得上聲音")[0], 2)
+
+    def test_a_copy_of_the_same_subtitles_counts(self):
+        run(self.srt, "--video", self.sound)
+        run(self.srt, "--confirm", "五點都對得上聲音")
+        (self.folder / "_subtitles").mkdir()
+        moved = self.folder / "_subtitles" / "clean.srt"
+        shutil.move(str(self.srt), str(moved))
+        shutil.move(str(self.folder / "clean.srt.spot.json"), str(self.folder / "_subtitles" / "clean.srt.spot.json"))
+        shutil.copy(str(moved), str(self.folder / "final.srt"))
+        self.assertTrue(spot.told(self.folder / "final.srt").startswith("[INFO]"))
+
+    def test_misaligned_points_are_pointed_out(self):
+        bad = write_srt(self.folder / "bad.srt", [(2, 4, "第一句話"), (8.9, 10.9, "晚了"), (11.5, 13, "沒有人講話"),
+                                                  (19.2, 21.2, "早了"), (26, 28, "最後一句")])
+        code, out, _ = run(bad, "--video", self.sound, "--out", self.folder / "bad-out")
+        self.assertEqual(code, 0)
+        said = [p["said"] for p in json.loads(read(self.folder / "bad.srt.spot.json"))["points"]]
+        self.assertIn("字幕比聲音晚 0.9", said[1])
+        self.assertEqual(said[2], "這幾秒沒有聲音")
+        self.assertIn("字幕比聲音早 0.8", said[3])
+        self.assertIn("其中 3 點", out)
+
+    def test_wrong_input_stops_with_two(self):
+        self.assertEqual(run(self.srt, "--video", self.sound, "--points", "3")[0], 2)
+        silent = self.folder / "empty.srt"
+        silent.write_text("", encoding="utf-8")
+        self.assertEqual(run(silent, "--video", self.sound)[0], 2)
+        self.assertEqual(run(self.srt, "--video", self.srt)[0], 2)               # 不是有聲音軌的檔
+
+    def test_gate_and_delivery_only_remind(self):
+        import outputs
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = subtitle_gate.main([str(self.srt)])
+        self.assertEqual(code, 0, out.getvalue())                                  # 沒抽點，關卡照過
+        self.assertIn("[提醒] 這份字幕還沒抽點對聲音", out.getvalue())
+        self.assertNotIn("spot", read(self.folder / "clean.srt.gate.json"))
+        final = self.folder / "01_Final_Output"
+        final.mkdir()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = outputs.main(["copy", str(self.srt), str(final), "--book", str(self.folder),
+                                 "--allow-unchecked", "測試用的字幕沒有改字前的原稿"])
+        self.assertEqual(code, 0, err.getvalue())                                  # 提醒不擋交付
+        self.assertTrue((final / "clean.srt").is_file())
+        self.assertIn("還沒抽點對聲音", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_SPOT_PY_BC1B8B1598
 
 # video-processing-automation/tests/test_subtitle_text.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_text.py")"
@@ -23768,8 +28401,6 @@ AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_WRITE_SITES_PY_C6021560D6
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_WRITE_SITES_JSON_887CB1B871'
 {
- "SKILL.md": {
-  "document | ffmpeg -y": [1, "旁邊的隱藏暫名檔 .<video-id>.new.wav", "下一行用 outputs.py move 換上，降噪過、剪過的那份會先留", "test_copy_move_and_keep"]},
  "apply_vocab.py": {
   "process_srt | outputs.save_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留", "test_vocabulary"]},
  "burn_subtitles.py": {
@@ -23789,6 +28420,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
   "cut_srt | outputs.save_text": [1, "short.srt（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_highlight"],
   "cut_video | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
   "deliver | probe_media.replace_file": [1, "short.mp4", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_highlight"],
+  "write_cuts_record | keep_edits.write_text": [1, "short.mp4 旁的段落紀錄 short.cuts.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_cuts_follow_the_order_really_cut_and_the_length_of_the_film"],
   "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
   "srt_to_txt | outputs.save_text": [1, "short.txt（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_highlight"]},
@@ -23815,6 +28447,9 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
   "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
   "run_ffmpeg | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "outputs.py": {
+  "main | keep_edits.copy": [1, "copy／move 的新位置", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；影片與字幕先過關卡", "test_copy_move_and_keep"],
+  "mark_skipped | keep_edits.write_text": [1, "略過關卡的片旁的標記 <片名>.gate-skipped.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_without_the_other_skill_the_mark_sits_beside_the_film"],
+  "register | keep_edits.write_text": [1, "交付登記 .delivery-gates.json（有 --book 時在草稿資料夾）", "讀舊的、加這一筆再寫回；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_audit_finds_what_came_in_another_way"],
   "save_text | keep_edits.write_text": [1, "文字輸出", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_vocabulary"]},
  "plan_review.py": {
   "command_apply | Path.save": [1, "剪輯清單", "由 edit_plan.save 處理；不能和輸入同一個檔", "test_edit_plan"],
@@ -23824,6 +28459,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
   "replace_file | keep_edits.scratch": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_copy_that_breaks_off_leaves_the_old_cut"],
   "replace_file | shutil.copyfile": [1, "暫名檔", "核對大小後才換上", "test_copy_that_breaks_off_leaves_the_old_cut"]},
  "references/audio-subtitle.md": {
+  "document | ffmpeg -y": [1, "旁邊的隱藏暫名檔 .<video-id>.new.wav", "下一行用 outputs.py move 換上，降噪過、剪過的那份會先留", "test_copy_move_and_keep"]},
+ "references/common-commands.md": {
   "document | ffmpeg -y": [1, "旁邊的隱藏暫名檔 .<video-id>.new.wav", "下一行用 outputs.py move 換上，降噪過、剪過的那份會先留", "test_copy_move_and_keep"]},
  "references/setup.md": {
   "document | redirect": [1, "使用者自己存的金鑰檔", "本人貼上新的金鑰；金鑰不留備份", ""]},
@@ -23851,7 +28488,17 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
   "resolve_temp_root | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "speech_edges | command with an output": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "srt_to_txt.py": {
-  "main | outputs.save_text": [1, "--out 的文字稿（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留", "test_text"]},
+  "main | outputs.save_text": [2, "--out 的文字稿或分行檔（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留", "test_text"]},
+ "subtitle_gate.py": {
+  "main | outputs.save_text": [1, "字幕旁的關卡紀錄 <字幕檔名>.gate.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_gate_writes_a_record_only_when_all_three_pass"],
+  "refuse_downgrade | outputs.save_text": [1, "字幕旁的關卡紀錄 <字幕檔名>.gate.json", "只在 history 加一筆「被拒絕」，其餘欄位照舊寫回", "test_rerunning_without_the_original_is_refused_and_leaves_a_trace"]},
+ "subtitle_spot.py": {
+  "confirm | outputs.save_text": [1, "字幕旁的抽點紀錄 <字幕檔名>.spot.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_sheet_clips_record_then_confirm"],
+  "cut_sound | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "make | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "make | outputs.save_text": [2, "對照表 spot-check.md（會填聽的結果）與抽點紀錄 <字幕檔名>.spot.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_sheet_clips_record_then_confirm"],
+  "make | probe_media.replace_file": [1, "試聽片段 spot-NN.wav", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_sheet_clips_record_then_confirm"],
+  "make | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "transcribe_groq.py": {
   "compress_audio | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
   "main | Path.unlink": [2, "這次執行自己建的本機暫存", "用完就刪", ""],
@@ -24129,7 +28776,30 @@ if __name__ == "__main__":
     print(json.dumps({Path(s).name: scan(Path(s)) for s in sys.argv[1:]}, ensure_ascii=False, indent=1))
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_WRITE_SITES_PY_226CEDFD75
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "video-processing-automation：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "video-processing-automation：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "video-processing-automation：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "video-processing-automation：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/video-processing-automation/SKILL.md" && echo "video-processing-automation installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

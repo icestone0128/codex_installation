@@ -70,10 +70,182 @@ python-tools-python "$SK/scripts/check_in_browser.py" /tmp/mcp-check --out /tmp/
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- math-concept-page ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "math-concept-page：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "math-concept-page：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/math-concept-page"
+lazypack_backup=""
+lazypack_shipped='LICENSE
+LICENSE-math-classroom-kit
+NOTICE.md
+SKILL.md
+agents/openai.yaml
+assets/deck/engine.js
+assets/deck/index.template.html
+assets/deck/lens.js
+assets/deck/plot.js
+assets/deck/style.css
+assets/deck/svg.js
+assets/deck/templates.js
+examples/ch-example.js
+references/content-sources.md
+references/deploy.md
+references/elementary.md
+references/geometry.md
+references/interaction-patterns.md
+references/lesson-flow.md
+references/one-problem.md
+references/other-subjects.md
+references/page-spec.md
+references/toolkit.md
+scripts/bump_version.py
+scripts/card_deck.py
+scripts/check_in_browser.py
+scripts/classroom_kit.py
+scripts/content_repo.py
+scripts/geometry_renderer.py
+scripts/insert_to_docx.py
+scripts/insert_to_pptx.py
+scripts/new_deck.py
+scripts/svg_to_image.py
+scripts/verify_deck.js
+tests/fixtures/braces-plot.js
+tests/fixtures/chains-fail.js
+tests/fixtures/chains-pass.js
+tests/fixtures/class-flex.js
+tests/fixtures/ctrl-only.js
+tests/fixtures/features-fail.js
+tests/fixtures/features-pass.js
+tests/fixtures/flow-fail.js
+tests/fixtures/geometry-fail.js
+tests/fixtures/geometry-pass.js
+tests/fixtures/glyphs.js
+tests/fixtures/hang.js
+tests/fixtures/interactive-count.js
+tests/fixtures/intro-outro.js
+tests/fixtures/layout-clip.js
+tests/fixtures/leak-dup.js
+tests/fixtures/nonmath-fail.js
+tests/fixtures/nonmath-pass.js
+tests/fixtures/tools-note.js
+tests/plot_parse_test.js
+tests/run_verify_tests.js
+tests/subject_cases.json
+tests/svg_angle_test.js
+tests/test_card_deck.py
+tests/test_card_deck_scope.py
+tests/test_check_in_browser.py
+tests/test_classroom_kit.py
+tests/test_content_repo.py
+tests/test_geometry_renderer.py
+tests/test_new_deck_bump.py
+tests/test_strength_rule.py
+tests/test_subject_rule.py
+tests/test_sync_unreachable.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "math-concept-page：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/math-concept-page.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "math-concept-page：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/math-concept-page.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "math-concept-page：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "math-concept-page：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "math-concept-page：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/math-concept-page"
 # math-concept-page/LICENSE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/LICENSE")"
@@ -181,8 +353,8 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.6.5"
-  last-updated: "2026-12-21"
+  version: "0.6.7"
+  last-updated: "2026-12-30"
 ---
 
 # 觀念教學頁（math-concept-page）
@@ -238,10 +410,10 @@ Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入�
 1. **釘死範圍**（其他科照 `references/other-subjects.md` 查課綱與素材，下面的 `content_repo.py`、`classroom_kit.py` 只給數學）：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶；要放「先複習」頁時用 `prereq --code …` 看先備鏈，標「推測」的先對課本目錄。
 2. **先找既有內容**：`content_repo.py slides --book <冊> --keyword <單元>` 看使用者的複習簡報有沒有現成的頁；有就以它為起點改寫、補互動，不要從零重寫。再用 `concepts`、`notes` 找這個單元的常見錯誤，用 `questions` 找例題與類題；題目不夠時照 `content-sources.md`〈題型或題目不足時〉的順序找。單元在第二來源涵蓋的那幾節時，也用 `classroom_kit.py lesson <小節>` 看逐節上課的排頁、操作活動與教師備註當參考。
 3. **開骨架**：`python3 scripts/new_deck.py --out <資料夾> --title … --chapters "章名::4-1 平行,4-2 平行四邊形"`（要離線再加 `--mathjax-local`）。題庫有題型卡時改用 `python3 scripts/card_deck.py --bank <題庫> --cards <卡號> --out <資料夾> --stats`，骨架與每張卡的 3～4 頁一次產生，再照第 4 步加深（`references/other-subjects.md`〈從題型卡產生觀念頁〉）。使用者指定範圍時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，改給 `--scope <檔> [--top N]`：沒給 `--cards` 就用範圍內的題型卡（規格見 `../question-bank-builder/references/scope.md`）。
-4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；數學科不放開頭的暖身提問頁、結尾的自評頁與打字的出場券，第 10 階段改成有標準答案的「課末檢核」（非數學科保留出場券簡答、不放自評，章節加 `subject`）；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
+4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；數學科不放開頭的暖身提問頁、結尾的自評頁與打字的出場券，第 10 階段改成有標準答案的「課末檢核」（非數學科保留出場券簡答、不放自評，章節加 `subject`）；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。 互動的回饋與元素怎麼進場，有裝 `motion-craft` 時自己先查動態做法目錄再決定：`python3 "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" --need <情境詞> --media web --used <這份教學頁已用的代號>`，代號記在那一頁的規格註解；條目只管怎麼動，和本技能的頁面規格、`interaction-patterns.md` 衝突時以本技能為準，沒裝就略過。
 5. **驗算內容**：每個範例、每個圖上的數字都要自己算過；可計算的用 Python 或第二種方法再驗一次。圖上的讀數（角度、交點）一律從實際畫出來的線的座標算，`SV.lens` 有「保持平行」這類破壞條件開關時，給鏡頭寫 `check`（`references/toolkit.md`）。
 6. **檢查**：`node scripts/verify_deck.js <資料夾>` 必須全綠；再跑 `check_in_browser.py` 截圖，並**親自打開截圖看**每一頁（字有沒有擠、圖有沒有被裁、讀數是否正確）。
-7. **交付**：交付或部署前，改過內容就跑 `python3 scripts/bump_version.py <資料夾>` 再跑一次 `verify_deck.js`（章節檔比 `index.html` 新時它會提醒）。說清楚資料夾在哪、怎麼打開（`references/deploy.md`）、有幾頁、哪些頁有互動。要上網分享屬於對外發布，先問使用者。
+7. **交付**：交付或部署前，改過內容就跑 `python3 scripts/bump_version.py <資料夾>` 再跑一次 `verify_deck.js`（章節檔比 `index.html` 新時它會提醒）。說清楚資料夾在哪、怎麼打開（`references/deploy.md`）、有幾頁、哪些頁有互動。要上網分享屬於對外發布，先問使用者；部署前後照 `references/deploy.md`〈部署前後的檢查〉。
 
 C 模式直接照 `references/geometry.md`：寫規格 → 產生 → 打開 PNG 確認 → 交付或插入文件。
 
@@ -5458,6 +5630,15 @@ python3 -m http.server 8890 --directory <教學頁資料夾>     # 再開 http:/
 
 - 這個環境的標準路線是 `netlify-deploy` skill（它負責登入、建站、部署與驗收）。教學頁是純靜態資料夾，直接把資料夾交給它。
 - 其他靜態主機（Cloudflare Pages、GitHub Pages）也可以，但要使用者指定，並確認帳號與權限。GitHub Pages 用私人 repo 要付費方案，免費帳號只能從公開 repo 發布，等於教材原始檔也公開。
+
+### 部署前後的檢查
+
+規則的主版本在 `{{SYNC_ROOT}}/knowledge/security-review-checklist.md`，這裡只寫教學頁要看哪幾項：
+
+- **部署前**（9.1、9.2）：資料夾裡只有要公開的檔，沒有題庫原始檔、備課筆記、備份或 `.git`；頁面與資料檔裡沒有學生姓名、座號對照、成績或作答紀錄這類個人資料（要舉例就用虛構的）。走 `netlify-deploy` 時，它的資料夾檢查會擋機密檔與後端程式，其餘用讀的。
+- **使用者同意的是他看過的那一版**：同意之後又改了內容，把改的地方再給他看一次才部署（`verification-checklist.md` Phase 7〈批准的版本就是發布的版本〉）。
+- **部署後**（9.3）：開無痕視窗、不登入，打開公開網址看一次。可以先跑 `python3 {{SYNC_ROOT}}/skills/tool-integration-workflow/scripts/post_deploy_probe.py <網址> --own-site`（只發 GET、不登入；結束碼 1 代表有不該公開的東西露出來，先處理；只能對自己的站用）。
+- **線上是不是這一版**：用下面最後一條的 `?v=` 指令確認，看到新的版本字串才回報已上線。
 
 部署時的坑：
 - Netlify 的 `--prod` 在部分帳號會回 403；改用「先部署草稿、再把那次部署設為正式版」的兩段式。
@@ -18942,7 +19123,30 @@ window.DECK = window.DECK || [];
 })();
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_TOOLS_NOTE_JS_0AF8CB4377
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "math-concept-page：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "math-concept-page：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "math-concept-page：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "math-concept-page：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/math-concept-page/SKILL.md" && echo "math-concept-page installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

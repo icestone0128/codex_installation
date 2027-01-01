@@ -89,10 +89,121 @@ npm 12 起 `npm view --json` 一律輸出陣列，`version` 要從第一個元�
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- netlify-deploy ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "netlify-deploy：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "netlify-deploy：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/netlify-deploy"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+references/clasp-netlify-pattern.md
+references/source-adaptation.md
+references/source-original-readme.md
+scripts/check_deploy_folder.py
+tests/test_check_deploy_folder.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "netlify-deploy：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/netlify-deploy.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "netlify-deploy：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/netlify-deploy.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "netlify-deploy：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "netlify-deploy：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "netlify-deploy：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/netlify-deploy"
 # netlify-deploy/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/netlify-deploy/SKILL.md")"
@@ -102,8 +213,8 @@ name: netlify-deploy
 description: "Use to install Netlify MCP or CLI, or deploy static and frontend projects to Netlify."
 metadata:
   short-description: Netlify deploy workflow
-  version: "0.3.0"
-  last-updated: "2026-12-01"
+  version: "0.3.5"
+  last-updated: "2026-12-30"
 ---
 
 # Netlify Deploy
@@ -342,6 +453,13 @@ production deploys only after the user has confirmed `--prod`. For secrets, pref
 ## Use Workflow
 
 1. Check the project deployment target and output folder.
+   Start the output folder from empty. When the project has a build step and
+   the output folder (`dist/`, `build/`, `public/`) is already there, move the
+   old one out first (to the trash, or to a folder outside the repo) and build
+   again: files left by an earlier build are still in the folder and would be
+   published with the new ones. A hand-written folder with no build step has
+   nothing to rebuild, so read the `--list` output of the folder check in
+   step 2 and account for every file that is not recognised.
 2. Confirm there is no secret in frontend code, `.env`, build output, or config examples.
    Then run the read-only folder check for the route you will use:
    `python3 {{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py <folder> --route mcp`
@@ -352,12 +470,26 @@ production deploys only after the user has confirmed `--prod`. For secrets, pref
    file that will not be published (missing, skipped by the upload rules, or
    spelled with different letter case: macOS ignores case, Netlify does not),
    a path outside the folder, `file://`, or a local disk path. It also flags
+   a file the project keeps for itself (`AGENTS.md`, `CLAUDE.md`,
+   `HANDOFF.md`, anything under `000_Agent/` or `100_Todo/`, and on the MCP
+   route the `.claude/`, `.codex/` and `.agents/` folders),
    a folder that looks like a source tree (a `.git` at the top, or a
    `package.json` with a `build` or `build:*` script) and a `package.json`
    it cannot read or parse: deploy the build output instead, never `--dir=.`
    from the repository root.
    Do not deploy until it prints `RESULT ok`, or the user has accepted each
    remaining line.
+   The script covers secret files, backend code and broken links. What it
+   cannot see is in `{{SYNC_ROOT}}/knowledge/security-review-checklist.md`
+   9.1 (an admin or debug page left in the folder, an API that trusts the
+   front end) and 9.2 (a page or data file that shows other people's names,
+   messages or records); read those two before every deploy. Screenshots,
+   screen recordings and sample files in the folder count too: look at each
+   one for other people's names, accounts or internal addresses, as the last
+   item of 9.2 describes. Deploy the
+   version the user approved: if a file changed after they looked, show the
+   change and ask again (`verification-checklist.md` Phase 7
+   〈批准的版本就是發布的版本〉).
 3. Check whether Netlify CLI login is healthy when auth state is unknown or MCP auth is unstable: `netlify status --json` (in an Agent shell; `netlify status` in a terminal), and log in as described in Agent shells are non-interactive.
 4. If Netlify MCP tools are available in the session, use the smallest safe action
    (tool names in Netlify MCP Tools):
@@ -371,11 +503,82 @@ production deploys only after the user has confirmed `--prod`. For secrets, pref
 6. Use CLI fallback only when MCP tools are unavailable, when the user explicitly asks for terminal deployment, or when troubleshooting requires a direct CLI check. From an Agent shell always pass `--site <site-id>` (or link first with `netlify link --id`), never a bare `netlify deploy`, which silently creates a new site.
 7. For static projects, deploy the built output folder such as `dist/`, `build/`, `public/`, or a confirmed frontend folder.
 8. Wait until the deploy reports `ready` (`get-deploy`, or the CLI output). Then verify the live home page, intended assets and browser console before reporting the URL and production or draft/preview context. For a client-side history-routing SPA, also open a deep route directly and reload it. Add an appropriate rewrite only when that app needs one; preserve API/functions and real 404 routes. Do not impose a catch-all on ordinary multi-page sites. Redeploying after adding a rewrite is another production deploy: ask for the same `--prod` confirmation again. Read the console with the agent's browser tool: Claude uses its built-in browser pane or Claude in Chrome, Codex and AntiGravity use their own browser or the shared `playwright` skill; with none available, ask the user to open the browser's developer tools and report errors.
+   Then look at it as a stranger would, following
+   `{{SYNC_ROOT}}/knowledge/security-review-checklist.md` 9.3: a private
+   window, not signed in to anything, no debug page, admin screen or internal
+   detail in an error message, and no data from an API without a login. The
+   scripted half is
+   `python3 {{SYNC_ROOT}}/skills/tool-integration-workflow/scripts/post_deploy_probe.py <url> --own-site`
+   (GET only, signed out; exit 1 means something is public that should not
+   be, so fix and redeploy before reporting; only for the user's own site).
+   Give it the address visitors end up on: when the one you pass redirects
+   to another host (a `netlify.app` name that forwards to the custom
+   domain, `www` to the bare domain), it stops with exit 2 and prints that
+   address, and nothing has been checked until you run it again with it.
+   Two more looks while signed out:
+   - An address that should not exist. Open one made-up path under the site
+     (the probe does this and prints a `WARN` when it answers 200). An
+     ordinary multi-page site must show its "not found" page there; a 200
+     with the home page means a catch-all rewrite is in place that the site
+     does not need. Also open one address that used to exist and was removed
+     in this deploy, to confirm the old file is gone. Netlify serves a
+     `404.html` at the top of the folder for paths it cannot find (redirect
+     options page, read 2026-12-30); the status code was not checked here.
+   - Whether search engines are told to stay away, only for a page that is
+     meant to be found (a sales or sign-up page): `curl -sI <production URL>`
+     shows no `X-Robots-Tag: noindex`, and the page source has no `noindex`
+     meta tag left over from a draft. Netlify adds that header to Deploy
+     Previews by itself (Deploy Previews page, read 2026-12-30); CLI draft
+     deploys and deploy permalinks are not mentioned there, so do not assume
+     either way.
+     The reverse does not hold: `noindex`, an address nobody was given, or a
+     long random path does not protect a page. A page for the user alone or a
+     few people needs a real gate before it goes on a public host, checked in
+     a private window. On Netlify's credit-based Free and Personal plans
+     password protection is not available and the documented way is to make
+     the project private (password protection page, read 2026-12-30; not
+     tried on this account). When no gate is available, keep the page off the
+     public host: an offline file, or an Apps Script Web App limited to the
+     user's own account. The rule itself is in
+     `{{SYNC_ROOT}}/knowledge/security-review-checklist.md` 9.1.
+   Last, find the one thing this deploy changed on the live URL; if a cache
+   still serves the old page, report "deployed, new content not visible yet"
+   instead of done.
 9. Optional, for classroom handouts: when the user wants a QR code for the
    verified URL, make it locally with the shared Python tools (`qrcode` is in
    LazyPack Item 34), for example
    `python-tools-python -c "import qrcode,sys; qrcode.make(sys.argv[1]).save(sys.argv[2])" <url> <out.png>`,
    and save the PNG in the project, not in the deployed folder.
+
+## Rolling Back
+
+For when the live site worked before a deploy and is broken after it. Putting
+the earlier deploy back changes production: offer it as the first option
+(`tool-integration-workflow` checklist "When A Deploy Fails"), name the deploy
+that would go live again, and do it only after the user says yes.
+
+- How (manage-deploys page, read 2026-12-30; not done on this account): in the
+  Netlify UI open the project's Deploys list, open an earlier successful
+  deploy, and press Publish deploy. It takes effect at once and does not
+  build again, and it costs no credits (Plan credits above).
+- From the terminal: `netlify-cli` has no rollback command of its own
+  (`netlify --help`, read 2026-12-30). `netlify api --list` does list
+  `restoreSiteDeploy`, `rollbackSiteDeploy`, `lockDeploy` and `unlockDeploy`,
+  called as `netlify api <method> --data '{...}'`; their parameters were not
+  read and none was run here, so use the UI unless the user asks for the
+  terminal, and then read the method's page first. To see what can be put
+  back: the MCP's deploy reader, or `netlify api listSiteDeploys --data
+  '{"site_id":"<id>"}'` (read-only).
+- A site connected to Git with auto publishing on: the next push publishes
+  over the restored deploy. Before pushing anything, either fix the cause
+  first, or lock the site to the restored deploy ("Lock to stop auto
+  publishing" in the Deploys list) and unlock after the fix.
+- What can still be put back: deploys are deleted after 30 days (90 on paid
+  plans); the published deploy and the most recent successful production
+  deploy are kept. An older version may be gone, and then the way back is a
+  new deploy from the earlier commit.
+- Afterwards, repeat step 8 of Use Workflow on the live URL and report which
+  deploy is live now.
 
 ## Compatibility and Availability Check
 
@@ -438,10 +641,17 @@ The detailed separation, HTTP, and verification checklist remains in
 - Fallback: `netlify status`, `netlify link`, and preview/production deploy CLI
   commands provide the shared route after explicit production confirmation.
 - Verification: require account/team readback, site identity, deploy context,
-  public URL, HTTP response, and intended asset check for every adapter.
+  public URL, HTTP response, intended asset check, the signed-out look and
+  the "is this the new version" check from step 8 for every adapter.
 
 ## Troubleshooting
 
+- A deploy ends in `error`, or the live site breaks after a production deploy:
+  follow `{{SYNC_ROOT}}/skills/tool-integration-workflow/references/integration-route-checklist.md`
+  "When A Deploy Fails" (put the last good deploy back first, read the deploy
+  log, smallest fix). How to put an earlier deploy back on Netlify, what a
+  later push does to it and how long old deploys are kept: Rolling Back above.
+  It changes production, so ask first.
 - If npm cache errors mention root-owned files, first check whether the current
   Codex session has reloaded `~/.npm` as a writable root. If not, restart/open a
   new Codex conversation after the config edit. Use
@@ -490,7 +700,13 @@ The detailed separation, HTTP, and verification checklist remains in
 - `references/clasp-netlify-pattern.md`: external Netlify frontend boundary for
   a backend prepared by `clasp-setup`.
 - `scripts/check_deploy_folder.py`: read-only pre-deploy check (exit 0 ok,
-  1 problems, 2 usage error); tests in `tests/`.
+  1 problems, 2 usage error); tests in `tests/`. Besides environment and key
+  files it names service-account and admin-SDK key files, SSH private keys,
+  database dumps and the side files SQLite keeps next to a database, a site
+  password file, saved copies of any of these (`.bak`, `.old`, `~`, a date),
+  anything inside a nested `.git/` or a folder named `<name>.git`,
+  the project's rule, handoff and memory files and backup copies of them,
+  and a stylesheet `url()` that points at this computer's disk.
 AGENT_LAZYPACK_NETLIFY_DEPLOY_SKILL_MD_0E95F5A366
 
 # netlify-deploy/references/clasp-netlify-pattern.md
@@ -764,9 +980,12 @@ cat > "{{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py" <<'AG
 It answers three questions before any upload:
   1. Is there an index.html at the top of the folder?
   2. Which files would actually be uploaded (CLI and MCP routes skip
-     different things), and do any of them look like secrets or backend code?
+     different things), and do any of them look like secrets, backend code or
+     the project's own working files (agent rule files, handoff notes,
+     000_Agent/ or 100_Todo/ content)?
   3. Do the HTML pages point at local files that will not exist on the site
-     (missing files, paths outside the folder, file:// or local disk paths)?
+     (missing files, paths outside the folder, file:// or local disk paths),
+     and does any stylesheet load a url() from this computer's disk?
 
 Exit codes: 0 = no problems, 1 = problems found, 2 = usage error.
 Nothing is uploaded, written, or contacted over the network.
@@ -804,10 +1023,25 @@ RISKY_PATTERNS = [
     ("*.pem", "private key or certificate"),
     ("*.key", "private key"),
     ("*.p12", "key store"),
+    ("*.pfx", "key store"),
+    ("*.jks", "key store"),
+    ("*.keystore", "key store"),
+    ("*.ppk", "SSH key"),
     ("id_rsa*", "SSH key"),
+    ("id_ed25519*", "SSH key"),
+    ("id_ecdsa*", "SSH key"),
+    ("id_dsa*", "SSH key"),
     ("credentials*.json", "credential file"),
     ("client_secret*.json", "OAuth client secret"),
-    ("service-account*.json", "service account key"),
+    ("*service*account*.json", "service account key"),
+    ("*adminsdk*.json", "service account key"),
+    (".git-credentials", "saved Git login"),
+    (".htpasswd", "site password file"),
+    ("*.sql", "database dump"),
+    ("*.sql.gz", "database dump"),
+    ("*.sql.zip", "database dump"),
+    ("*.dump", "database dump"),
+    ("*.sqlite3", "database file"),
     ("token*.json", "token file"),
     ("secrets*.json", "secrets file"),
     (".npmrc", "npm config (may hold a registry token)"),
@@ -815,6 +1049,39 @@ RISKY_PATTERNS = [
     ("*.sqlite", "database file"),
     ("*.db", "database file"),
 ]
+# The public half of an SSH key pair is meant to be handed out.
+PUBLIC_KEY_SUFFIX = ".pub"
+# A saved copy of a risky file is the same file: credentials.json.bak,
+# .htpasswd.old, server.key~, dump.sql.orig. The ending is taken off (more
+# than once: x.json.bak.old) and the rest is looked up again.
+COPY_SUFFIX_RE = re.compile(r"(?:~|\.(?:bak|backup|old|orig|save|sav|swp|tmp|copy|\d{6,14}))$")
+# Files SQLite keeps next to a database; they hold rows not yet written into it.
+SQLITE_SIDE_RE = re.compile(r"\.(?:db|sqlite3?)-(?:wal|shm|journal)$")
+
+# Files and folders an agent project keeps for itself. They say how the project
+# is run, what is unfinished and where things live, and never belong on a site.
+AGENT_WORK_FILES = {
+    "agents.md": "agent rule file",
+    "agents.override.md": "agent rule file",
+    "claude.md": "agent rule file",
+    "claude.local.md": "agent rule file",
+    "gemini.md": "agent rule file",
+    "handoff.md": "project handoff notes",
+    "memory.md": "agent memory file",
+}
+# A copy of one of those files is the same material under another name:
+# HANDOFF.md.bak, AGENTS.md~, MEMORY.bak.md, "CLAUDE (1).md".
+WORK_COPY_RE = re.compile(r"^(?P<stem>[^.]+(?:\.(?:override|local))?)"
+                          r"(?: \(\d+\)|[ ._-](?:bak|backup|old|orig|copy|conflict)[^.]*|[ ._-]\d{4}[\d._-]*)\.md$")
+# What may follow a working-folder name in a renamed copy of it: 100_Todo.bak, 000_Agent-old.
+DIR_COPY_NEXT = ".~ -_("
+AGENT_WORK_DIRS = {
+    "000_agent": "agent working folder",
+    "100_todo": "drafts and task folder",
+    ".claude": "agent settings folder",
+    ".codex": "agent settings folder",
+    ".agents": "agent settings folder",
+}
 
 LOCAL_PATH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|/Users/|/home/|\\\\)")
 
@@ -846,10 +1113,72 @@ def risky_reason(name: str) -> str | None:
     # fnmatch.fnmatch follows the OS case rule; compare lower-cased names
     # with fnmatchcase so Credentials.JSON and SERVER.KEY match everywhere.
     lowered = name.lower()
+    if lowered.startswith("id_") and lowered.endswith(PUBLIC_KEY_SUFFIX):
+        return None
     for pattern, reason in RISKY_PATTERNS:
         if fnmatch.fnmatchcase(lowered, pattern):
             return reason
+    if SQLITE_SIDE_RE.search(lowered):
+        return "database side file"
+    stripped = COPY_SUFFIX_RE.sub("", lowered)
+    if stripped and stripped != lowered:
+        reason = risky_reason(stripped)
+        if reason:
+            return reason if reason.startswith("copy of a ") else "copy of a " + reason
     return None
+
+
+def agent_work_reason(rel: PurePosixPath) -> str | None:
+    """Why a file is project working material (rule file, handoff notes, a working folder), or None."""
+    for part in rel.parts[:-1]:
+        lowered = part.lower()
+        if lowered == ".git":
+            return "inside a .git/ folder, Git history and remote addresses"
+        if lowered.endswith(".git"):
+            # project.git/ is how a bare repository or a copied Git folder is named
+            return f"inside {part}/, a Git folder under another name"
+        for key, reason in AGENT_WORK_DIRS.items():
+            if lowered == key:
+                return f"inside {part}/, {reason}"
+            if lowered.startswith(key) and lowered[len(key)] in DIR_COPY_NEXT:
+                return f"inside {part}/, copy of a {reason}"
+    name = rel.name.lower()
+    if name == ".git":
+        return "a .git file, which names where this folder's Git history is kept"
+    if name in AGENT_WORK_FILES:
+        return AGENT_WORK_FILES[name]
+    for key, reason in AGENT_WORK_FILES.items():
+        # HANDOFF.md.bak, AGENTS.md~, MEMORY.md.20261230
+        if name.startswith(key) and name[len(key)] in ".~-_ ":
+            return f"copy of an {reason}" if reason.startswith("agent") else f"copy of {reason}"
+    copy = WORK_COPY_RE.match(name)
+    if copy and copy.group("stem") + ".md" in AGENT_WORK_FILES:
+        reason = AGENT_WORK_FILES[copy.group("stem") + ".md"]
+        return f"copy of an {reason}" if reason.startswith("agent") else f"copy of {reason}"
+    return None
+
+
+CSS_URL_RE = re.compile(r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^)\s]+))\s*\)", re.I)
+
+
+def check_css_urls(folder: Path, rel: str) -> list[str]:
+    """url(...) values that only exist on this computer: a disk path or a file:// address.
+
+    Only these two certain mistakes are reported; whether a relative url()
+    resolves is not checked here.
+    """
+    try:
+        text = (folder / rel).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    problems: list[str] = []
+    for groups in CSS_URL_RE.findall(text):
+        value = next((group for group in groups if group), "").strip()
+        if LOCAL_PATH_RE.match(value):
+            problems.append(f"{rel}: url() points at a local disk path {value!r}")
+        elif value.lower().startswith("file:"):
+            problems.append(f"{rel}: url() is a file:// link {value!r}")
+    return problems
 
 
 class _RefCollector(HTMLParser):
@@ -971,7 +1300,7 @@ def run(folder: Path, route: str, project_root: Path | None) -> dict:
         if not would_upload(rel, route, folder_is_root):
             continue
         uploads.append(rel.as_posix())
-        reason = risky_reason(rel.name)
+        reason = risky_reason(rel.name) or agent_work_reason(rel)
         if reason:
             risky.append(f"{rel.as_posix()} ({reason})")
     problems: list[str] = []
@@ -984,6 +1313,9 @@ def run(folder: Path, route: str, project_root: Path | None) -> dict:
     for rel in uploads:
         if rel.lower().endswith((".html", ".htm")):
             problems.extend(check_refs(folder, rel, upload_set, on_disk))
+            problems.extend(check_css_urls(folder, rel))
+        elif rel.lower().endswith(".css"):
+            problems.extend(check_css_urls(folder, rel))
     if not uploads:
         problems.append("no files would be uploaded")
     return {"folder": str(folder), "route": route, "upload_count": len(uploads),
@@ -1199,6 +1531,133 @@ class CheckDeployFolderTests(unittest.TestCase):
         self.assertNotIn(".npmrc", cli)  # dotfile: the CLI does not upload it
         self.assertIn("SERVER.KEY", cli)
 
+    def test_project_working_files_are_problems(self):
+        write(self.root, "index.html")
+        write(self.root, "AGENTS.md", "rules")
+        write(self.root, "docs/Handoff.md", "state")
+        write(self.root, "CLAUDE.md", "@AGENTS.md")
+        write(self.root, "100_Todo/drafts/a.md")
+        write(self.root, "site/000_Agent/skills/x/SKILL.md")
+        write(self.root, "notes/handoff-guide.md")      # a similar name is not the file
+        write(self.root, "agents/index.html")           # a folder called agents is fine
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 1, out)
+        for line in ("would upload AGENTS.md (agent rule file)",
+                     "would upload CLAUDE.md (agent rule file)",
+                     "would upload docs/Handoff.md (project handoff notes)",
+                     "would upload 100_Todo/drafts/a.md (inside 100_Todo/, drafts and task folder)",
+                     "would upload site/000_Agent/skills/x/SKILL.md (inside 000_Agent/, agent working folder)"):
+            self.assertIn(line, out)
+        self.assertNotIn("handoff-guide.md", out)
+        self.assertNotIn("agents/index.html", out)
+        self.assertIn("RESULT problems=5", out)
+
+    def test_more_secret_file_names(self):
+        write(self.root, "index.html")
+        risky = ["serviceAccountKey.json", "proj-firebase-adminsdk-ab12.json", "service_account.json",
+                 "id_ed25519", "id_ecdsa", "deploy.ppk", "cert.pfx", "backup.sql", "dump.SQL.gz",
+                 "site.dump", "data.sqlite3"]
+        fine = ["id_ed25519.pub", "id_rsa.pub", "id_card.png", "account.json", "services.html",
+                "sql-tutorial.html", "admin.html"]
+        for name in risky + fine:
+            write(self.root, name)
+        for route in ("cli", "mcp"):
+            joined = "\n".join(cdf.run(self.root, route, None)["problems"])
+            for name in risky:
+                self.assertIn("would upload %s (" % name, joined, route)
+            for name in fine:
+                self.assertNotIn("would upload %s" % name, joined, route)
+
+    def test_password_file_and_nested_git_folder_on_the_route_that_uploads_them(self):
+        write(self.root, "index.html")
+        write(self.root, ".htpasswd", "user:hash")
+        write(self.root, ".git-credentials", "https://user:pw@host")
+        write(self.root, "sub/.git/config", "[remote \"origin\"]")
+        write(self.root, "sub/.git/objects/ab/cdef")
+        write(self.root, "sub/.gitignore", "node_modules")
+        code, out, _ = run_main(str(self.root))                 # cli skips dot names
+        self.assertEqual(code, 0, out)
+        code, out, _ = run_main(str(self.root), "--route", "mcp")
+        self.assertEqual(code, 1, out)
+        self.assertIn("would upload .htpasswd (site password file)", out)
+        self.assertIn("would upload .git-credentials (saved Git login)", out)
+        self.assertIn("would upload sub/.git/config (inside a .git/ folder, Git history and remote addresses)", out)
+        self.assertIn("would upload sub/.git/objects/ab/cdef (inside a .git/ folder", out)
+        self.assertNotIn(".gitignore", out)
+
+    def test_saved_copies_of_risky_files_and_database_side_files(self):
+        # second re-check, 2026-12-30: a renamed copy is the same material
+        write(self.root, "index.html")
+        flagged = {"firebase-adminsdk.json.bak": "copy of a service account key",
+                   "server.key~": "copy of a private key",
+                   "dump.sql.orig": "copy of a database dump",
+                   "credentials.json.bak.old": "copy of a credential file",
+                   "db.sqlite-wal": "database side file",
+                   "app.db-journal": "database side file",
+                   "x.git/config": "inside x.git/, a Git folder under another name",
+                   "handoff-2026.md": "copy of project handoff notes",
+                   "HANDOFF_2026-12-30.md": "copy of project handoff notes"}
+        fine = ["notes.bak", "photo.old", "keynote.html", "wal.html", "digit/config", "handoff-guide.md", "handoff-2026.html"]
+        for name in list(flagged) + fine:
+            write(self.root, name)
+        joined = "\n".join(cdf.run(self.root, "cli", None)["problems"])
+        for name, reason in flagged.items():
+            self.assertIn("would upload %s (%s)" % (name, reason), joined)
+        for name in fine:
+            self.assertNotIn("would upload %s" % name, joined)
+
+    def test_dot_copies_and_git_file_on_the_route_that_uploads_them(self):
+        write(self.root, "index.html")
+        write(self.root, ".htpasswd.bak", "user:hash")
+        write(self.root, "sub/.env.old", "A=1")
+        write(self.root, "sub/.git", "gitdir: ../.git/modules/sub")
+        joined = "\n".join(cdf.run(self.root, "mcp", None)["problems"])
+        self.assertIn("would upload .htpasswd.bak (copy of a site password file)", joined)
+        self.assertIn("would upload sub/.env.old (environment file)", joined)
+        self.assertIn("would upload sub/.git (a .git file", joined)
+        self.assertEqual(cdf.run(self.root, "cli", None)["problems"], [])   # the cli route skips dot names
+
+    def test_memory_file_and_copies_of_working_files(self):
+        write(self.root, "index.html")
+        flagged = ["MEMORY.md", "HANDOFF.md.bak", "AGENTS.md~", "docs/CLAUDE.md.bak.20261230-010101",
+                   "HANDOFF (1).md", "Memory.bak.md", "agents.override.old.md",
+                   "100_todo.bak/backlog.md", "000_Agent-old/skills/a.md", "100_Todo (1)/b.md"]
+        fine = ["memory.html", "memory-game.md", "handoff-guide.md", "agents.html", "claude.mdx.html",
+                "100_todos/c.md", "memories/d.md", "handoffs.md"]
+        for name in flagged + fine:
+            write(self.root, name)
+        joined = "\n".join(cdf.run(self.root, "cli", None)["problems"])
+        for name in flagged:
+            self.assertIn("would upload %s (" % name, joined)
+        for name in fine:
+            self.assertNotIn("would upload %s" % name, joined)
+        self.assertIn("would upload MEMORY.md (agent memory file)", joined)
+        self.assertIn("would upload HANDOFF.md.bak (copy of project handoff notes)", joined)
+        self.assertIn("would upload 100_todo.bak/backlog.md (inside 100_todo.bak/, copy of a drafts and task folder)", joined)
+
+    def test_stylesheet_url_from_local_disk(self):
+        write(self.root, "index.html", '<link href="css/a.css"><div style="background:url(file:///C:/x.png)"></div>')
+        write(self.root, "css/a.css", "body{background:url(/Users/me/pic.png)}\n"
+                                       ".a{background:url('../img/ok.png')} .b{background:url(\"C:\\pics\\b.png\")}\n"
+                                       ".c{background:url(https://cdn.example.test/c.png)} .d{background:url(data:image/png;base64,AAAA)}")
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 1, out)
+        self.assertIn("css/a.css: url() points at a local disk path '/Users/me/pic.png'", out)
+        self.assertIn("css/a.css: url() points at a local disk path 'C:\\\\pics\\\\b.png'", out)
+        self.assertIn("index.html: url() is a file:// link 'file:///C:/x.png'", out)
+        self.assertIn("RESULT problems=3", out)
+
+    def test_agent_settings_folders_matter_on_the_route_that_uploads_them(self):
+        write(self.root, "index.html")
+        write(self.root, ".claude/settings.local.json", "{}")
+        write(self.root, "sub/.codex/config.toml", "x = 1")
+        code, out, _ = run_main(str(self.root))                 # cli skips dot folders
+        self.assertEqual(code, 0, out)
+        code, out, _ = run_main(str(self.root), "--route", "mcp")
+        self.assertEqual(code, 1, out)
+        self.assertIn("would upload .claude/settings.local.json (inside .claude/, agent settings folder)", out)
+        self.assertIn("would upload sub/.codex/config.toml (inside .codex/, agent settings folder)", out)
+
     def test_srcset_with_tabs_and_newlines(self):
         write(self.root, "index.html", '<img srcset="a.png\t1x,\nb.png\t2x">')
         write(self.root, "a.png")
@@ -1296,7 +1755,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_NETLIFY_DEPLOY_TESTS_TEST_CHECK_DEPLOY_FOLDER_PY_7EDAAFA9B6
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "netlify-deploy：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "netlify-deploy：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "netlify-deploy：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "netlify-deploy：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/netlify-deploy/SKILL.md" && echo "netlify-deploy installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

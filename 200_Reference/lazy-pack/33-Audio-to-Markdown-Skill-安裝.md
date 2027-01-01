@@ -121,10 +121,136 @@ audio-to-md "/path/to/audio-or-video.mp4" --local-only
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- audio-to-md ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "audio-to-md：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "audio-to-md：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/audio-to-md"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+references/execution-notes.md
+references/usage-guide.md
+scripts/audio_md_gui.bat
+scripts/audio_md_gui.command
+scripts/audio_md_gui.py
+scripts/audio_to_md.py
+scripts/audio_to_md_auto.py
+scripts/audio_to_md_groq.py
+scripts/audio_to_md_macwhisper.py
+scripts/audio_to_md_split.py
+scripts/audio_to_md_whisperx.py
+scripts/check_proofread.py
+scripts/install.bat
+scripts/install.sh
+scripts/place_desktop_launcher.ps1
+scripts/requirements-dnd.txt
+scripts/requirements.txt
+scripts/transcribe.bat
+scripts/transcribe.command
+tests/test_audio_to_md.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "audio-to-md：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/audio-to-md.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "audio-to-md：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/audio-to-md.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "audio-to-md：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "audio-to-md：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "audio-to-md：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/audio-to-md"
 # audio-to-md/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md")"
@@ -132,6 +258,9 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_
 ---
 name: audio-to-md
 description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用。"
+metadata:
+  version: "1.0.0"
+  last-updated: "2026-12-30"
 ---
 
 # audio-to-md
@@ -172,6 +301,8 @@ Phase 1 正式轉錄固定照這個順序（2026-12-15 使用者指定，和 `{{
 4. **MacWhisper**：faster-whisper 也失敗時的最後一個本機選項（沒裝就印原因結束）。
 
 **兩人以上的訪談、對談、會議**：加 `--speakers on`，不經過 Groq，WhisperX 同一次做轉錄與說話者分辨，逐字行前加「**說話者 A**：」，說話者時間段存成 `*_whisperx_speakers.json`；WhisperX 失敗就停下回報，不改走沒有說話者的引擎。不確定有幾位時用 `--speakers auto`：先只分辨說話者，兩位以上主要說話者就照 `on` 走（之後失敗一樣停下），只有一位才照一般順序。`auto` 是**預設擋下**：只有「單人」會照一般順序（有雲端上傳同意時會上傳 Groq）。其他結果——探測根本沒跑起來（沒裝 WhisperX 或找不到共用腳本、沒有 Hugging Face token；2026-12-19 起也停下，提示裝 WhisperX 或補 token）、說話者分辨跑了但失敗、一位說話者都沒聽到（人數不明）、已聽到多人後失敗、WhisperX 被系統結束或當掉、不認得的結束代碼——一律印 `engine_failed=whisperx reason=…` 停下，不上傳 Groq；`--local-only` 時也一樣停下。`--speakers` 預設維持 `off`（2026-12-19 決定）：多人的訪談、會議由 Agent 依素材加 `on` 或 `auto`。主要說話者的規則：每位說話者的說話時間 ≥ max(1 秒, min(總說話時間 × 3%, 30 秒)) 就算一位，算出兩位以上就是多人（和 video-processing-automation 的 `transcribe_preferred.py` 同一條規則；12＋8 秒、30＋5 秒的兩人對話都算多人，一小時訪談裡訪問者只講 100 秒也算多人，一小時講課加幾秒雜訊仍是單人）。`--min-speakers` 大於 `--max-speakers`，或 `--speakers auto` 搭配 `--max-speakers 1`（永遠只會聽到一位）時，一開始就以結束碼 2 拒絕。`--dry-run` 會印一行 `speakers_auto_plan=`，把每一種探測結果怎麼走（只有單人照一般順序，其他都停下）寫清楚，最後一行是 `engine_planned=decided-by-probe`。分辨說話者需要 `~/.codex/secrets/huggingface_api_key`。
+
+**有別人聲音的錄音，轉之前先確認在場的人知情同意**：規則在 `{{SYNC_ROOT}}/knowledge/prompt-defense-baseline.md`〈6. 多人空間的同意（群組、頻道、共用信箱、會議錄音）〉，這裡不重寫。使用者沒提過就問一句，答案寫進回報；同一段錄音只問一次。
 
 注意「不能上傳」不算備援情境：router 不會替你判斷素材能不能上傳，這種素材要從一開始就加 `--local-only`。
 
@@ -429,6 +560,21 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
 
 只替換佔位文字；時間戳和時間段標題都不動。**長逐字稿一定分段處理（見上面的規則），不准一次把全文重寫。**
 
+### 多人錄音：把「說話者 A」換成姓名
+
+代號要換成姓名時，靠線索交叉確認，不靠猜（`core-rules.md`〈STT／TTS 全域選用偏好〉：確認得了才換，不確定就保留代號）。可以用的線索有三種，開始前先問使用者手上有哪些：
+
+- **名單**：與會者或來賓名單（貼上或給檔案）。名單只告訴你有誰，不告訴你誰是哪個代號；也拿它來統一姓名的寫法。
+- **逐字稿裡的點名**：自我介紹、主持人叫名字請人發言、別人回話時的稱呼。記下是哪個時間戳。
+- **畫面**：來源是影片時，在某個代號講話的時間點抽一格看名牌、視訊會議的名字標籤或字卡，例如 `ffmpeg -ss <時間> -i <影片> -frames:v 1 <輸出>.jpg`。加了 `--local-only` 的素材不把畫面交給雲端模型看，改請使用者自己認。
+
+判定方式：
+
+- 一個代號至少要有兩種線索指向同一個人，或一次明確的自我介紹，才換成姓名；換的時候在回報列出每個代號的依據（時間戳、哪一格畫面、名單上的寫法）。
+- 線索互相對不上、只有一種線索，或某個代號全程沒被叫過名字：保留代號，回報標「待確認」。名單上有幾個人沒對到，也列出來。
+- 分辨說話者的程式會把同一個人切成兩個代號，或把兩個人併成一個。換姓名前每個代號抽開頭、中段、結尾各幾句，看內容與稱呼像不像同一個人（拿不準就請使用者聽那幾秒）；對不上的單句保留原代號並標註，不整批套用。
+- 換姓名算「在句首標出講者」，不動行內的字，格式維持 `**姓名**：`；`check_proofread.py` 不把講者標示算進字數。原始轉錄留著當對照。
+
 🔸 表示 Phase 1 的模型對這一句比較沒把握，請先檢查（可能有聽錯的字）。但把握低**不是**刪減的理由：🔸 行一樣要逐字保留，只能改同音錯字或查證過的專名（並留紀錄），內容一個字都不能少。
 
 🔸 的上一行有 `<!-- 🔸 理由 -->` 時，這一句可能沒人講、是聽寫編的（罐頭句、一直重複、提示詞外漏、夾雜其他文字、壓縮比高）；重複的也可能真的有人連講。剪出那幾秒換一個引擎重聽寫（加 `--local-only`），或列給使用者聽；確定沒人講也不刪字，句尾加 `（查證：原音沒有這一句）`，沒確認的留著 🔸 並在回報列出。判斷借用 `video-processing-automation/scripts/review_subtitle_terms.py`，沒裝那個技能時會印一行說明、只剩把握低的 🔸。
@@ -480,6 +626,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" "<原稿.m
 | 電腦很慢或記憶體不大 | faster-whisper 加 `--beam-size 1` 加速，`--compute-type int8` 本來就是預設（WhisperX 在 Apple 晶片用 MPS，本來就快很多）。**模型仍然用 turbo** |
 | 四個引擎都沒成功 | 照抄每一行 `fallback=… reason=…` 和最後的 `engine_failed=… reason=…` 回報，照原因補裝（WhisperX：`install_whisperx.sh`；faster-whisper：`install.sh`）；不要自己換小模型或換沒列在順序裡的引擎 |
 | 影片轉不出聲音 | 先確認影片有音軌；faster-whisper 內建 PyAV，可以直接取出音軌，不需要系統的 ffmpeg |
+| 多人對話分不出誰是誰（有代號、沒姓名） | 照 Step 3〈多人錄音：把「說話者 A」換成姓名〉用名單、點名、畫面交叉確認；確認不了就保留代號 |
 | 多人對話分不出誰在說話 | 轉錄時加 `--speakers on`（不確定人數用 `--speakers auto`；選檔視窗勾「這是兩人以上的對話」），WhisperX 會在每行前標「**說話者 A**：」；Phase 2 依內容把代號換成真名。沒加這個旗標、或走的是 Groq／faster-whisper／MacWhisper 時，逐字稿沒有講者，才由當前 Agent 依語氣和內容標 |
 | 產生的 MD 太短，只有十幾分鐘（比實際長度短） | **先檢查音訊檔有沒有下載完整**。這通常不是 Groq 或 Whisper 的限制，而是下載腳本（例如用 `curl`）抓大檔時網路中斷；轉碼工具（例如 `ffmpeg`）照樣能把截斷的檔轉成 MP3 而且不報錯。解法：下載腳本比對 `Content-Length` 標頭，確認檔案大小完全一致，或加上自動重試 |
 
@@ -7465,7 +7612,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_AUDIO_TO_MD_PY_C2CA3267C1
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "audio-to-md：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "audio-to-md：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "audio-to-md：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "audio-to-md：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md" && echo "audio-to-md installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

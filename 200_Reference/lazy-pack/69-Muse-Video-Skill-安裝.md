@@ -106,10 +106,120 @@ Muse 沒有生片用的表單，長度、比例、首幀、數量都要用一段
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- video-tool-evaluation ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "video-tool-evaluation：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "video-tool-evaluation：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-tool-evaluation"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/example-processing-evaluation.md
+references/tool-catalog.md
+scripts/validate_tool_evaluation.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "video-tool-evaluation：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/video-tool-evaluation.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "video-tool-evaluation：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/video-tool-evaluation"
 # video-tool-evaluation/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md")"
@@ -1058,9 +1168,144 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "video-tool-evaluation：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "video-tool-evaluation：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-tool-evaluation installed for Codex, Claude, and AntiGravity"
 
 # ---- google-flow-video ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "google-flow-video：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "google-flow-video：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/google-flow-video"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/flow-ui.md
+references/pitfalls.md
+references/production-flow.md
+scripts/assemble_flow.py
+scripts/film_check.py
+scripts/flow_setup.py
+scripts/flow_stage.py
+tests/test_assemble_flow.py
+tests/test_film_check.py
+tests/test_flow_setup.py
+tests/test_flow_stage.py
+tests/test_write_sites.py
+tests/write_sites.json'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "google-flow-video：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/google-flow-video.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "google-flow-video：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/google-flow-video.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "google-flow-video：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "google-flow-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "google-flow-video：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/google-flow-video"
 # google-flow-video/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/SKILL.md")"
@@ -1070,8 +1315,8 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.5.5"
-  last-updated: "2026-12-29"
+  version: "0.6.0"
+  last-updated: "2026-12-30"
 ---
 
 # Google Flow 雲端拍片
@@ -1126,14 +1371,14 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 
 0. 先把下面 1–10 步列成清單，每做完一步勾一步；跳過的步驟留在清單上並寫原因。
 1. **工具評估**：照 `video-tool-evaluation` 在片資料夾寫 `TOOL_EVALUATION.md` 並通過驗證。要用 Flow 就在選填列 `paid-google-flow` 寫 `selected`（使用者同意方案與點數之後）。
-2. **劇本與分鏡**：照上游副本 `agent/skills/shanshiba-drama/`（Flow 版）寫劇本，產出 `shots.json`（欄位見 [references/production-flow.md](references/production-flow.md)〈shots.json〉）。每鏡標 `video_mode`：講話或畫外旁白用 `ingredients`（素材），控構圖或轉場用 `frames`（影格）。同一鏡又要鎖構圖又要講話時預設拆兩鏡；使用者堅持一鏡，就用素材模式並把運鏡寫進提示詞，先講清楚開頭構圖不保證。上游副本的 `agent/skills/flow-video/` 已改寫進本技能，不必另讀。跑 `python3 "$S/flow_stage.py" plan shots.json`，要 `errors=0`，WARN 逐條處理或說明。**人工關卡：使用者確認劇本。**
+2. **劇本與分鏡**：照上游副本 `agent/skills/shanshiba-drama/`（Flow 版）寫劇本，產出 `shots.json`（欄位見 [references/production-flow.md](references/production-flow.md)〈shots.json〉）。每鏡標 `video_mode`：講話或畫外旁白用 `ingredients`（素材），控構圖或轉場用 `frames`（影格）。同一鏡又要鎖構圖又要講話時預設拆兩鏡；使用者堅持一鏡，就用素材模式並把運鏡寫進提示詞，先講清楚開頭構圖不保證。上游副本的 `agent/skills/flow-video/` 已改寫進本技能，不必另讀。跑 `python3 "$S/flow_stage.py" plan shots.json`，要 `errors=0`，WARN 逐條處理或說明。交劇本前照 production-flow〈和其他影片技能共用的規矩〉做講稿自查，沒有台詞的鏡要寫得出一句「畫面在發生什麼」。**人工關卡：使用者確認劇本。**
 3. **角色與聲音**：在 Flow 的「角色」建角色定妝照（模型預設是 Nano Banana 2.1，改成 `Nano Banana Pro`；不要按「格式」，它會用 AI 改寫提示詞）；第一次上傳照片會跳「這張圖像的使用權」同意框，要使用者授權才按。每個說話角色先問清楚男聲或女聲、年齡，再從「選取語音」的清單（只有名字、性別、特色、音高）挑 2–3 支候選給使用者，使用者能聽就請他按「試聽」，**由使用者選定**後才「新增至角色」。畫外旁白也固定一支聲音。**人工關卡：角色外觀與聲音。**
 4. **首幀與尾幀**：切「圖片」模式，比例跟片子一樣、數量 `x 1`，掛上角色生成各鏡首幀（轉場鏡另生尾幀）；設定面板寫 0 點才直接生成，不是 0 點照影片先問（數量預設 x 2，改成 x 1）。本機圖片先 `flow_stage.py stage <圖片>` 再上傳。逐張檢查手指、分割畫面、亂碼字、服裝與光線是否一致。**人工關卡：首幀總覽。**
 5. **送出前檢查**：`python3 "$S/flow_stage.py" gate --start <片資料夾>` 要通過（結束代碼 6 是工具評估沒過，照它印的列補上）。
-6. **逐鏡生片**：一次一鏡。照 `plan` 印的設定切到「影片 → 素材」或「影片 → 影格」，模型、比例、片長、數量 `x 1` 都核對一次。`@角色`、`@語音`、參考圖用左下「+ 新增素材」點選加入，`fill` 只填提示詞文字；第一次做時 `take_snapshot` 確認素材格裡看得到它們（寫法見 production-flow〈提示詞〉）。**按「開始生成」前，把設定面板寫的「生成內容會使用 X 點」告訴使用者，得到同意才按**（實測影片不一定跳確認框，按下就開始扣）；有確認框時數字一致才按單次「核准」，不按「一律核准」。可以一次報好幾鏡的點數、一次取得同意，但仍一鏡一鏡送。介面操作與等待訊號見 [references/flow-ui.md](references/flow-ui.md)。
+6. **逐鏡生片**：一次一鏡，最沒把握的那一鏡先送，過了使用者那一關才報其餘各鏡（同一節「樣片先做」）。照 `plan` 印的設定切到「影片 → 素材」或「影片 → 影格」，模型、比例、片長、數量 `x 1` 都核對一次。`@角色`、`@語音`、參考圖用左下「+ 新增素材」點選加入，`fill` 只填提示詞文字；第一次做時 `take_snapshot` 確認素材格裡看得到它們（寫法見 production-flow〈提示詞〉）。**按「開始生成」前，把設定面板寫的「生成內容會使用 X 點」告訴使用者，得到同意才按**（實測影片不一定跳確認框，按下就開始扣）；有確認框時數字一致才按單次「核准」，不按「一律核准」。可以一次報好幾鏡的點數、一次取得同意，但仍一鏡一鏡送。介面操作與等待訊號見 [references/flow-ui.md](references/flow-ui.md)。
 7. **下載與歸檔**：照模型與方案選畫質下載，一鏡下載完才做下一鏡；`flow_stage.py latest-download` 找檔，`flow_stage.py collect --file <下載檔> --out work/<shot_id>/flow_raw.mp4 --expect-seconds <秒數> --expect-aspect <比例>`（應該有聲音的鏡，台詞或環境音都算，加 `--expect-audio`）。它會把整支解一遍：檔案壞掉、少一截就不收，重新下載即可；畫面長度或比例不對、加了 `--expect-audio` 卻整條靜音也不收；`[WARN]` 說的停格、卡住、來回抖、糊掉、忽亮忽暗、跳切、插進別的畫面、聲音斷掉、偏色，要看（聽）那幾秒。逐格看旁邊的 `flow_raw.review.jpg`（每半秒一格：手指、臉、衣服、亂碼字）；有台詞的鏡把那一句存成文字檔，對 `work/<shot_id>/flow_raw.mp4` 跑 `voice-reply` 的 `verify_voice_delivery.py --media … --script <那一句> --engine flow --allow-cloud`，念錯或被切掉就在這一鏡重抽，不要等全片組完才發現（後面幾鏡的點數就白花了）。**重抽也要再問一次點數**。
 8. **組裝與自審**：`python3 "$S/assemble_flow.py" shots.json --out-dir cut --work-dir work`（字型、字色照〈個人風格優先序〉傳參數）。看 `review_1fps*.jpg` 每一格（標了秒數與鏡號；Agent 聽不到聲音：聲音交給下面的驗證與第 9 步的使用者）；跑 `python3 "$S/film_check.py" film cut`，**結束碼 0 才往下**：它用 `code-animation-video` 的 `check_render.py` 量缺畫格、閃黑閃白、沒聲音與提早停，再逐鏡量停格、卡住、來回抖、糊掉、忽亮忽暗、跳切、斷音與整支偏色，WARN 逐條處理或說明（這台沒裝那個技能才能加 `--no-render-check "<原因>"`）；有台詞就照 `voice-reply`〈Verify Before Delivery〉做第 3–4 項（`--engine flow --allow-cloud`，Flow 的聲音是合成聲音），`RESULT PASS` 才往下。退件清單見 production-flow〈自審〉。要配樂或另外上字幕，在這一步、使用者看片之前做：配樂另外做（有 `knowledge/music-generation-options.md` 就先讀），混音與上字幕交給 `video-processing-automation`。做出來的是另一個檔，所以再跑 `python3 "$S/film_check.py" film cut --deliver <那個檔>`，結束碼 0 才往下：量的、簽的、`status` 核對的都換成它。配樂版響度看它自己的全片 `lufs`（−15～−13，不在範圍會 WARN），不再看 `dialogue_lufs`。後製另加的旁白（不是 Flow 片裡的聲音）走 `voice-reply --use narration`，先問男聲或女聲。
-9. **人工關卡：使用者看成片。** 照他說的記下來：`film_check.py sign cut --by <使用者> --result pass|reject --note "<他看了什麼、說了什麼>"`，Agent 不代簽。給他看的就是 `film` 印的 `file=` 那個檔（有 `--deliver` 就是它）。要改的鏡回第 6 步重抽，其他鏡不動；**重組之後，配樂版、另外上字幕的版本也要用新的成片重做**，再跑一次 `film cut --deliver`（舊的那個檔會 WARN 哪幾鏡不一樣）。簽核綁成片、字幕檔、分鏡、各鏡原檔與 `--deliver` 的檔，任何一個換過就失效：重組、重量、重看。交付前 `film_check.py status cut` 要以 0 結束，交的就是它印的 `file=`。
+9. **人工關卡：使用者看成片。** 照他說的記下來：`film_check.py sign cut --by <使用者> --result pass|reject --note "<他看了什麼、說了什麼>"`，Agent 不代簽。給他看的就是 `film` 印的 `file=` 那個檔（有 `--deliver` 就是它）。收意見與回報照 `video-creation-automation/references/gotchas.md`〈修改回合〉：請他講第幾秒、畫面哪裡、一句為什麼，一版的意見一次列完；新版逐條回報改了什麼、在第幾秒，沒改的寫原因，並在片資料夾的 `REVISIONS.md` 加一列。要改的鏡回第 6 步重抽，其他鏡不動；重抽前先回一句要重抽哪幾鏡、設定面板寫的點數各多少、合計多少，得到同意才送（第 6 步的點數規則，不另立一套；改 `trim_s` 或後製就能解決的不重抽）；**重組之後，配樂版、另外上字幕的版本也要用新的成片重做**，再跑一次 `film cut --deliver`（舊的那個檔會 WARN 哪幾鏡不一樣）。簽核綁成片、字幕檔、分鏡、各鏡原檔與 `--deliver` 的檔，任何一個換過就失效：重組、重量、重看。交付前 `film_check.py status cut` 要以 0 結束，交的就是它印的 `file=`。
 10. **封面與上架包**：封面在 Flow 圖片模式（`x 1`）出 3 張候選給使用者選。上 YouTube 時照上游副本 `agent/skills/upload-pack/` 做，跑它的 `check_pack.py`（字幕用 `assemble_flow.py` 輸出的 `.srt`）；IG、FB 等其他平台不跑 `check_pack.py`（它只認 YouTube 規格），照平台規定與交付表。片尾或說明欄標示 AI 生成與使用的工具（Google Flow 與模型名），平台有 AI 標籤就勾。
 
 ## Gotchas
@@ -1508,6 +1753,25 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 5. 退件清單，逐格人工看：多手多腳或手指變形；路人突然出現或消失；主角換臉、換衣服或髮型；牆面、衣服、黑板出現亂碼字；台詞被切掉、念錯、口音跑掉或雜音太大；鏡頭自己跳切；字幕錯字或擋到重點；剪接點明暗跳動、動作不連貫。
 
 不合格就回 Flow 重抽那一鏡（點數再問一次），用成片時間碼加鏡號回報；合格的鏡不重拍，也不靠硬剪藏穿幫。
+
+## 和其他影片技能共用的規矩
+
+下面每一條的主版本都在別的技能，這裡只寫 Flow 片在哪一步用、哪裡不一樣；兩邊不同時以主版本為準。`VCA` 是 `video-creation-automation/references/`。
+
+| 規矩 | 主版本 | Flow 片怎麼用 |
+| :-- | :-- | :-- |
+| 訪談題組 | `VCA/quick-intake.md` | 給誰看、放哪裡、會不會商用照它問，說過的不再問；角色性別、Google AI 方案與點數是本技能自己的題目（`SKILL.md`〈需要的輸入〉） |
+| 片外素材：網址、logo、參考圖 | `VCA/quick-intake.md`〈手邊的素材與網址〉；`code-animation-video/references/source-materials.md`〈logo〉〈參考圖與參考影片〉 | 參考圖只學感覺，不照搬人物與標誌；logo 不交給 Flow 畫，成片後製再疊；要上傳的每張圖都有使用權（第 3 步的同意框由使用者按） |
+| 講稿自查 | `VCA/type-defaults.md`〈講稿自查〉 | 劇本關卡之前做。畫外旁白與講知識的內容七條都對；虛構劇情的台詞對第 1、6 條（一個意思只講一次、提到真人真事只講確定的），其餘照上游的審稿清單 |
+| 事實與來源並列審閱 | `VCA/research-evidence.md` | 片裡有真實的數字、研究或新聞才做，證據表和劇本一起交；純虛構的片寫「不適用」 |
+| 分鏡寫成看得見的動作 | 本檔〈寫劇本〉「動作寫看得見的行為」；通則在 `VCA/type-defaults.md` Type 04〈段落〉 | `shots.json` 每一鏡的提示詞寫誰做了什麼、做完停在哪，不寫情緒形容詞 |
+| 靜音看得懂、圖像當主角 | `VCA/type-defaults.md`〈靜音看得懂〉 | 對著鏡頭講話的鏡看的是人，不適用。沒有台詞的鏡與畫外旁白鏡，在首幀總覽關卡遮住字幕各寫一句「畫面在發生什麼」，寫不出來就改那一鏡的分鏡再生 |
+| 樣片先做、挑最沒把握的一段 | `VCA/type-defaults.md`〈樣片挑哪一段〉 | 第 6 步本來就一次一鏡：第一個送的是最沒把握的那一鏡（人最多、動作最難、台詞最長，或這次第一次用的模式）。它過了使用者那一關，才報其餘各鏡的點數；他對這一鏡的要求寫成全片規則，後面每一鏡照做 |
+| 角色先定與表情卡 | 角色先定：`SKILL.md` 第 3 步（定妝照與聲音由使用者定案，之後不換）。表情表：`local-ai-short-film/references/production-flow.md`〈角色、空間與聲音的補充〉 | Flow 的角色只掛定妝照，表情寫在每一鏡的提示詞。想先對表情時可以做一張表情表給人對照，但不上傳、不掛進素材，免得整張表被畫進畫面 |
+| 不能被蓋住的主體 | `VCA/type-defaults.md`〈關卡二：素材對應表〉的「不能被蓋住的東西」欄；`VCA/gotchas.md`〈疊層檢查〉 | `assemble_flow.py` 的字幕固定在下方：分鏡時把要看清楚的東西（黑板、手上的道具）排在字幕帶以上。後製另外加字卡時照主版本記欄位、過檢查 |
+| 修改回合 | `VCA/gotchas.md`〈修改回合〉 | `SKILL.md` 第 9 步：回饋請使用者給「第幾秒、畫面哪裡、一句為什麼」，一版的意見一次列完，第二版起逐句對帳，只重抽改到的鏡 |
+| 能剪就不重算 | `VCA/gotchas.md`〈只重做改到的地方〉 | 只是要短一點、剪點又落在鏡頭的頭尾時，改那一鏡的 `trim_start_s`、`trim_s` 重組，不重抽、不花點數 |
+| 做得好要記下來、修改紀錄 | `VCA/gotchas.md`〈做得好的做法要記下來〉〈修改紀錄 `REVISIONS.md`〉 | 片資料夾放 `REVISIONS.md`（表頭照主版本），每給使用者看一版加一列，沒改的寫原因；他說好的寫法（提示詞、鏡頭處理）寫成判斷句，和退件的做法一樣記在片專案 `AGENTS.md` 最上面 |
 
 ## 片尾、音效與封面
 
@@ -7875,9 +8139,138 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/write_sites.json" <<'AGENT_L
 }
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "google-flow-video：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "google-flow-video：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "google-flow-video：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "google-flow-video：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/google-flow-video/SKILL.md" && echo "google-flow-video installed for Codex, Claude, and AntiGravity"
 
 # ---- muse-video ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "muse-video：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "muse-video：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/muse-video"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/muse-ui.md
+references/pitfalls.md
+references/prompting.md
+scripts/muse_stage.py
+tests/test_muse_stage.py
+tests/test_write_sites.py
+tests/write_sites.json'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "muse-video：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/muse-video.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "muse-video：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/muse-video.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "muse-video：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "muse-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "muse-video：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/muse-video"
 # muse-video/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/muse-video/SKILL.md")"
@@ -7887,8 +8280,8 @@ name: muse-video
 description: "觸發：用 Muse 做片、muse.ai、Muse Video 2 生片、Meta Muse 生首幀與影片後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Muse（muse.ai），用 Muse Image 2 與 Muse Video 2 一鏡一鏡生成，再用 ffmpeg 組成短片"
-  version: "0.3.5"
-  last-updated: "2026-12-28"
+  version: "0.4.0"
+  last-updated: "2026-12-30"
 ---
 
 # Muse 雲端拍片
@@ -7950,12 +8343,27 @@ python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 4. **送出前檢查**：`python3 "$F/flow_stage.py" gate --route paid-muse-video --start .` 要通過（混用 Flow 鏡時，`--route paid-google-flow` 也要過）。開專用視窗、確認已登入、開「新副聊天室」（不在主對話拍片）、看一次剩餘用量並告訴使用者。**這一步起，每一則訊息都照 [references/muse-ui.md](references/muse-ui.md)〈送出一則訊息〉送**：`fill` 填字 → `type_text` 補一個空白 → 重讀畫面找「傳送」→ 已經同意才按。第一則送 `muse_stage.py ask-tools` 印的文字：只問工具規格、不生成，但也會用掉一點用量，所以和下一步一起取得同意。回答和 prompting.md 不同時以回答為準並回報；「外層工具沒有長度與比例欄位、內層有」是已知的，`message` 的寫法兩種都適用。
 5. **角色設定圖**（有 `sheets` 才做）：`muse_stage.py message shots.json --sheet <id>` 印出要送的文字，說明要做哪一張、得到同意才送。做好後下載，`flow_stage.py latest-download --images` 找檔，用 `python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/keep_edits.py" copy <下載的圖> <file>` 放到 `sheets` 寫的 `file`（那裡已有的、使用者自備或修過的圖會先留成 `<檔名>.before-<時間>`；這台沒有那個技能就先自己把舊圖改名再放）。使用者自備照片或圖也可以，直接放到那個位置。**人工關卡：使用者看過設定圖**，後面每一鏡的長相都照它。
 6. **首幀**：`muse_stage.py message shots.json --shot S01 --step image`，文字裡列出的設定圖要一起附上。做好先自己檢查：手指與手臂數量、臉和設定圖像不像、道具數量、有沒有亂碼字或分割畫面、比例對不對，再給使用者看。只差一點就用 `--fix "<只寫一個要改的地方>"` 以這張為底修改，新圖通過後才把分鏡的 `frame_take` 加 1（照指令印的 `[note]`）；整張不對才重做，重做前先把 `frame_take` 加 1，兩張才不會同名。**按「傳送」前先告訴使用者要做哪一鏡、生什麼，得到同意才按**：Muse 沒有確認框也不顯示價格，按下就開始用掉用量。**人工關卡：使用者看過首幀。**
-7. **影片**：首幀通過後，`muse_stage.py message shots.json --shot S01 --step video --frame-ok`。同樣先取得同意再送，**一次一鏡、一次一支**；可以一次說明好幾鏡、一次取得同意，但仍一鏡一鏡送。中文開口的片先只做一鏡給使用者聽，可以才做其他鏡。附檔、送出、等待與下載見 [references/muse-ui.md](references/muse-ui.md)。
+7. **影片**：首幀通過後，`muse_stage.py message shots.json --shot S01 --step video --frame-ok`。同樣先取得同意再送，**一次一鏡、一次一支**；可以一次說明好幾鏡、一次取得同意，但仍一鏡一鏡送。中文開口的片先只做一鏡給使用者聽，可以才做其他鏡；其他片也先做最沒把握的那一鏡（〈和其他影片技能共用的規矩〉「樣片先做」）。附檔、送出、等待與下載見 [references/muse-ui.md](references/muse-ui.md)。
 8. **收檔**：`flow_stage.py latest-download` 找檔，再 `flow_stage.py collect --expect-seconds <秒數> --expect-aspect <比例> --file <下載檔> --out work/<shot_id>/muse_raw.mp4`；應該有聲音的鏡加 `--expect-audio`。它會把整支解一遍：檔案壞掉、少一截、長度或比例不對，或該有聲音卻整條靜音，就不收；`[WARN]` 說的停格、卡住、來回抖、糊掉、忽亮忽暗、跳切、插進別的畫面、聲音斷掉、偏色，要看（聽）那幾秒。Muse 看不到自己生的影片，所以逐格看旁邊的 `muse_raw.review.jpg`（每半秒一格）：手指、臉、衣服、道具、亂碼字；動作快的那幾秒另外抽格看：只糊一點的量不到。片中開口的鏡用 `voice-reply` 的 `verify_voice_delivery.py --media work/<shot_id>/muse_raw.mp4 --script <那一句.txt> --engine muse --allow-cloud` 核對，結果是 `CHECK` 時逐條看是念錯還是同音字（`voice-reply`〈Verify Before Delivery〉）。不合格就在這一鏡重抽：先再問一次，然後在分鏡把 `take` 加 1（檔名變 `s01_v2`），接續它的鏡才會接到新的那一支，收檔時多加 `--replace`（舊檔會改名留著）；會被接續的鏡合格了才送下一鏡。
-9. **組裝與自審**：`python3 "$F/assemble_flow.py" shots.json --work-dir work --out-dir cut`；`plan` 提醒過字幕會超過兩行，就加 `--no-subs`。逐格看 `review_1fps*.jpg`（每格標秒數與鏡號）。接著 `python3 "$F/film_check.py" film cut`，**結束碼 0 才給使用者看**：它跑 `code-animation-video` 的 `check_render.py`（缺畫格、閃黑閃白、整支沒聲音、聲音畫面提早停），再逐鏡量停格、卡住、來回抖、糊掉、忽亮忽暗、跳切、斷音與整支偏色；WARN 逐條處理或說明。這台沒裝那個技能才能加 `--no-render-check "<原因>"`，並請使用者整片盯著看這幾樣。另外上字幕或配樂，在這時候、使用者看片之前用 `video-processing-automation` 做；做出來的是另一個檔，所以再跑 `python3 "$F/film_check.py" film cut --deliver <那個檔>`，量的、簽的、`status` 核對的都換成它。交付檔的幀率、真峰值與尺寸規則見 `google-flow-video` 的 `references/production-flow.md`〈自審〉第 2 項。響度：配樂版看它自己的全片 `lufs`（−15～−13，不在範圍會 WARN），沒有配樂照 `dialogue_lufs` −16 ± 1（整支沒有台詞才看 `lufs`）。**人工關卡：使用者看 `film` 印的 `file=` 那個檔**，照他說的記下來：`film_check.py sign cut --by <使用者> --result pass|reject --note "<他看了什麼、說了什麼>"`。Agent 不代簽。
+9. **組裝與自審**：`python3 "$F/assemble_flow.py" shots.json --work-dir work --out-dir cut`；`plan` 提醒過字幕會超過兩行，就加 `--no-subs`。逐格看 `review_1fps*.jpg`（每格標秒數與鏡號）。接著 `python3 "$F/film_check.py" film cut`，**結束碼 0 才給使用者看**：它跑 `code-animation-video` 的 `check_render.py`（缺畫格、閃黑閃白、整支沒聲音、聲音畫面提早停），再逐鏡量停格、卡住、來回抖、糊掉、忽亮忽暗、跳切、斷音與整支偏色；WARN 逐條處理或說明。這台沒裝那個技能才能加 `--no-render-check "<原因>"`，並請使用者整片盯著看這幾樣。另外上字幕或配樂，在這時候、使用者看片之前用 `video-processing-automation` 做；做出來的是另一個檔，所以再跑 `python3 "$F/film_check.py" film cut --deliver <那個檔>`，量的、簽的、`status` 核對的都換成它。交付檔的幀率、真峰值與尺寸規則見 `google-flow-video` 的 `references/production-flow.md`〈自審〉第 2 項。響度：配樂版看它自己的全片 `lufs`（−15～−13，不在範圍會 WARN），沒有配樂照 `dialogue_lufs` −16 ± 1（整支沒有台詞才看 `lufs`）。**人工關卡：使用者看 `film` 印的 `file=` 那個檔**，照他說的記下來：`film_check.py sign cut --by <使用者> --result pass|reject --note "<他看了什麼、說了什麼>"`。Agent 不代簽。他要改時，收意見與回報照 `video-creation-automation/references/gotchas.md`〈修改回合〉：請他講第幾秒、畫面哪裡、一句為什麼，一版的意見一次列完；新版逐條回報改了什麼、在第幾秒，沒改的寫原因，`REVISIONS.md` 加一列；只重做改到的鏡。重做前先回一句要重做哪幾鏡、各幾秒、合計幾秒，連同目前的剩餘用量，得到同意才送（第 6、7 步的同意規則，不另立一套；Muse 不顯示價格，所以報秒數與剩餘用量）。
 10. **交付**：`film_check.py status cut` 以 0 結束才交（交的就是它印的 `file=`；簽核綁成片、字幕檔、分鏡、原檔與 `--deliver` 的檔，任何一個換過就失效，要重組、重量、重看；重組之後配樂版、字幕版也要用新的成片重做，舊的那個檔會 WARN 哪幾鏡不一樣）。片尾或說明欄標示 AI 生成並寫 Muse，平台有 AI 標籤就勾。`work/` 的原檔留著。再看一次剩餘用量並回報。封面與上架包照 `google-flow-video`〈做片流程〉第 10 步。
 
 劇本：一分鐘內的短片照「第一句先丟問題或結果 → 中段一鏡只講一件事 → 最後一句收回開頭」就夠；要寫有角色與轉折的短劇，再看 `google-flow-video` 的 `references/production-flow.md`〈寫劇本〉（需要 Flow 的參考副本）。
+
+## 和其他影片技能共用的規矩
+
+主版本都在別的技能，這裡只寫 Muse 片在哪一步用；兩邊不同時以主版本為準。`VCA` 是 `video-creation-automation/references/`。
+
+- **訪談題組**：給誰看、放哪裡、會不會商用照 `VCA/quick-intake.md`，說過的不再問；〈需要的輸入〉列的是本技能自己的題目。
+- **片外素材（網址、logo、參考圖）**：照 `VCA/quick-intake.md`〈手邊的素材與網址〉與 `code-animation-video/references/source-materials.md`〈logo〉〈參考圖與參考影片〉。參考圖只學感覺；logo 與要清楚的字不交給 Muse 畫，後製再疊；要上傳的圖和聲音照〈需要的輸入〉先講清楚會送到哪裡。
+- **講稿自查**：第 2 步交分鏡之前，旁白與台詞照 `VCA/type-defaults.md`〈講稿自查〉對一次；虛構劇情的台詞對第 1、6 條，旁白與講知識的內容七條都對。片裡有真實的數字或新聞時，證據表照 `VCA/research-evidence.md`（事實與來源擺在同一列逐條審），純虛構寫「不適用」。
+- **分鏡寫成看得見的動作**：本技能的寫法在 [references/prompting.md](references/prompting.md)〈一鏡怎麼寫〉（只寫這一鏡看得到、聽得到的東西）；通則在 `VCA/type-defaults.md` Type 04〈段落〉。
+- **靜音看得懂、圖像當主角**：`VCA/type-defaults.md`〈靜音看得懂〉。對著鏡頭講話的鏡不適用；沒有台詞的鏡與旁白鏡，在首幀關卡遮住字幕各寫一句「畫面在發生什麼」，寫不出來就改分鏡再生。
+- **樣片先做、挑最沒把握的一段**：`VCA/type-defaults.md`〈樣片挑哪一段〉。第 7 步先只做一鏡，就挑最沒把握的那一鏡（中文開口、人最多、動作最難或秒數最長）；它過了才做其他鏡，他對這一鏡的要求寫成全片規則。
+- **角色先定與表情卡**：角色先定是第 5 步的設定圖（使用者看過之後每一鏡都附，不換）。設定圖只管長相、衣服與道具，表情寫在每一鏡的提示詞；想先對表情時照 `local-ai-short-film/references/production-flow.md`〈角色、空間與聲音的補充〉的表情表做法（只給人對照，不附給 Muse）。
+- **不能被蓋住的主體**：`VCA/type-defaults.md`〈關卡二：素材對應表〉的「不能被蓋住的東西」欄與 `VCA/gotchas.md`〈疊層檢查〉。字幕固定在下方，分鏡時把要看清楚的東西排在字幕帶以上；後製另加字卡時照主版本。
+- **修改回合、做得好要記下來、修改紀錄**：`VCA/gotchas.md`〈修改回合〉與它底下的〈做得好的做法要記下來〉〈修改紀錄 `REVISIONS.md`〉，用在第 9 步（見該步）。`REVISIONS.md` 放片資料夾；使用者說好的寫法寫成判斷句，記在同一個檔的「確認過的做法」一節，下一支片先讀。
+- **能剪就不重算**：`VCA/gotchas.md`〈只重做改到的地方〉。只是要短一點、剪點落在鏡頭頭尾時，改 `trim_start_s`、`trim_s` 重組，不重生、不花用量；接續鏡的接點兩邊不裁（〈shots.json〉`continue_from`）。
 
 ## shots.json
 
@@ -9392,7 +9800,30 @@ cat > "{{SYNC_ROOT}}/skills/muse-video/tests/write_sites.json" <<'AGENT_LAZYPACK
 {}
 AGENT_LAZYPACK_MUSE_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "muse-video：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "muse-video：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "muse-video：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "muse-video：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/muse-video/SKILL.md" && echo "muse-video installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

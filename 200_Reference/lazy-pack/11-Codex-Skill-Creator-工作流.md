@@ -66,12 +66,12 @@ codex-skill-creator
 ```text
 {{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md
 {{SYNC_ROOT}}/skills/codex-skill-creator/agents/openai.yaml
-{{SYNC_ROOT}}/skills/codex-skill-creator/references/built-in-quality-practices.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/references/codex-bootstrap-adapter.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/references/conversation-to-skill.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/references/standalone-claude-package.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py
+{{SYNC_ROOT}}/skills/codex-skill-creator/references/      （各模式的細則，用到才讀）
+{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py   （驗證與選配的 Claude ZIP）
+{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/check_source_overlap.py   （改寫第三方材料後查有沒有照抄）
 ```
+
+`references/` 與 `scripts/tests/` 的完整檔名以文末內嵌安裝內容為準，這裡不逐一列，免得新增檔案後對不上。
 
 用途：
 
@@ -165,13 +165,18 @@ name: skill-name
 description: Use when the user asks for [具體任務], [觸發語], or [工作流程]. Include input source, action, and expected output.
 metadata:
   short-description: Short user-facing phrase
+  version: "0.1.0"
+  last-updated: "YYYY-MM-DD"
 ---
 ```
+
+`version` 與 `last-updated` 要放在 `metadata:` 底下；放在最上層，內建驗證會判失敗。
 
 檢查規則：
 
 - `name` 必須非空、最多 64 字元、只用小寫英文字母／數字／單一連字號，不能包含 `claude`、`anthropic` 或 XML markup，且必須與資料夾名稱一致。
 - `description` 必須非空、最多 1024 字元、不含 XML markup、使用第三人稱，並同時說明 skill 做什麼與何時使用。
+- 1024 是格式上限，實際要寫在 **100 字以內、觸發詞放在前 60 字**：Codex 把所有技能的描述塞進同一份額度，技能一多每則會被截短，尾巴的觸發詞就不見了。用 `python3 "{{SYNC_ROOT}}/skills/startup-sync/scripts/check_skill_budget.py"`（Item 10）量實際長度與 Codex 收到的清單。
 - 動名詞名稱只是建議，不是載入條件。
 - 不放 來源工具專用 欄位。
 - 不寫 API key、token、密碼或個資。
@@ -235,7 +240,7 @@ python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.p
 | A. 自己 | 你自己的做法 | 2～3 份有代表性的真實成品；你給過的修改與回饋；**另外保留 1 份不放進建立階段** | 用那份保留成品 |
 | B. 身邊高手 | 同事、主管、前輩 | 對方同意提供的訪談或工作說明；成功與失敗案例；檢查表或匿名化紀錄 | 邊界或資料不足案例，再請本人 review |
 | C. 團隊 SOP | 正在執行的共同流程 | 口述、舊文件、截圖、執行紀錄、新人常問的問題、上下游文件 | 例外情境，**兩邊都要跑**：讓新人試跑驗證清楚度，讓資深同事檢查例外與判斷 |
-| D. 公開專家 | 多個原始公開來源、案例，以及批評與矛盾資料。見下方〈模仿真人的誠實邊界〉 | 三題各測一件事：**已知題**測方向、**未談過的題**測誠實、**爭議邊界題**測會不會過度自信 |
+| D. 公開專家 | 他公開發表的作品 | 多個原始公開來源、案例，以及批評與矛盾資料。見下方〈模仿真人的誠實邊界〉 | 三題各測一件事：**已知題**測方向、**未談過的題**測誠實、**爭議邊界題**測會不會過度自信 |
 
 #### 路線 A 的首要篩選：熟練度優先於頻率
 
@@ -390,7 +395,7 @@ brief 副本可存 `<project-root>/100_Todo/projects/skill-candidates.md` 或使
 - 使用者在原對話中的最新可重用修正已轉成驗收條件、邊界或步驟順序，而不是遺失在聊天紀錄中。
 - 沒有誤放 來源工具專用 欄位或路徑。
 - `SKILL.md` 寫明**不適用情境**、**停止條件**與**驗收標準**這三段（最常被略過、也最常事後才發現缺）。
-- 新 skill 的 frontmatter 有 `version: 0.1.0` 與 `last-updated`。
+- 新 skill 的 frontmatter 在 `metadata:` 底下有 `version: "0.1.0"` 與 `last-updated`（不是放在最上層）。
 
 **兩題測試（缺一不可）**：
 
@@ -441,14 +446,10 @@ python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.p
 本懶人包已附：
 
 ```text
-{{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/references/codex-bootstrap-adapter.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/references/conversation-to-skill.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/references/standalone-claude-package.md
-{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py
-{{SYNC_ROOT}}/skills/secondbrain-research-digest/SKILL.md
-{{SYNC_ROOT}}/skills/secondbrain-research-digest/references/research-note-template.md
+{{SYNC_ROOT}}/skills/codex-skill-creator/        （完整技能包：SKILL.md、agents/、references/、scripts/；檔名以文末內嵌安裝內容為準）
 ```
+
+範例技能 `secondbrain-research-digest` 的完整內容在 Item 05，不在本文件內嵌。
 
 下載者應使用自己的 `{{CODEX_HOME}}` 與自己的 skill 名稱。
 
@@ -475,7 +476,10 @@ sed -n '1,20p' "{{SYNC_ROOT}}/skills/<skill-name>/SKILL.md"
    - 沒有 來源工具的 skills 路徑、`allowed-tools`、`disable-model-invocation`、`user-invocable` 等 來源工具專用 正式設定。
    - `agents/openai.yaml` 與 `SKILL.md` 一致，且已執行系統內建 `quick_validate.py`（若可用）。
    - 新增 scripts 已實際執行；複雜 skill 已做獨立 forward-test，或記錄無法執行的原因與 fallback。
-4. 分別用 Codex、Claude、AntiGravity 的原生入口重載 skill，並用同一組自然語言任務做最小驗證。
+4. 分別用 Codex、Claude、AntiGravity 的原生入口重載 skill，並用同一組自然語言任務做最小驗證。照內嵌技能工作流程第 11 步，三點缺一不可：
+   - 在**全新對話**測，不是建立它的那個對話（那個對話已經讀過技能全文，叫得出來不算數）。
+   - 新的全域 skill 換到**另一個專案資料夾**開對話測；做不到就在回報寫「未驗證跨專案」。
+   - 同一類工作有好幾個技能時（影片、簡報、審查），先做不產生任何檔案的路由測試：問「這件事你會用哪個技能？動手前會先問我什麼？」並說明先不要開始，答對技能、開場問題對得上該技能的 `SKILL.md`，才測輸出。
 5. 確認可攜式版本完整：全域 skill 同步 `本文件文末內嵌內容：<skill-name>`；專案 skill 保留在 `<project-root>/000_Agent/skills/<skill-name>`。
 6. 同步 Obsidian 全域 Skills 索引、專案駕駛艙或專案 README。
 
@@ -494,7 +498,7 @@ sed -n '1,20p' "{{SYNC_ROOT}}/skills/<skill-name>/SKILL.md"
 
 ## 之後怎麼用
 
-當使用者要求「建立 skill」、「優化 skill」、「把來源 skill 教學轉成三 Agent 共用版」、「把剛剛這段對話變成 skill」、「從對話萃取 Skill」、「跑 Skill Creator 啟動包」時：
+當使用者要求「建立 skill」、「優化 skill」、「把來源 skill 教學轉成三 Agent 共用版」、「把剛剛這段對話變成 skill」、「從對話萃取 Skill」、「把我的工作方法（或團隊 SOP、某位高手的做法）做成 skill」、「跑 Skill Creator 啟動包」時：
 
 1. 先套用本文件的三 Agent 共用契約與 adapter 規則。
 2. 使用 `codex-skill-creator` companion skill。
@@ -516,10 +520,129 @@ sed -n '1,20p' "{{SYNC_ROOT}}/skills/<skill-name>/SKILL.md"
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- codex-skill-creator ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "codex-skill-creator：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "codex-skill-creator：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/codex-skill-creator"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/built-in-quality-practices.md
+references/codex-bootstrap-adapter.md
+references/conversation-to-skill.md
+references/first-skill-consultation.md
+references/gem-source-adapter.md
+references/persona-and-method-skills.md
+references/relaxation-test.md
+references/standalone-claude-package.md
+scripts/check_source_overlap.py
+scripts/package_claude_skill.py
+scripts/tests/test_check_source_overlap.py
+scripts/tests/test_package_claude_skill.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "codex-skill-creator：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/codex-skill-creator.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "codex-skill-creator：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/codex-skill-creator.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "codex-skill-creator：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "codex-skill-creator：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "codex-skill-creator：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/codex-skill-creator"
 # codex-skill-creator/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md")"
@@ -529,7 +652,8 @@ name: codex-skill-creator
 description: "建立、擷取、改寫、驗證或同步三 Agent 共用的自訂 Agent Skills 時使用，全域或專案本地皆可。"
 metadata:
   short-description: Build cross-agent skills
-  last-updated: "2026-12-26"
+  version: "1.2.0"
+  last-updated: "2026-12-30"
 ---
 
 # Cross-Agent Skill Creator (`codex-skill-creator`)
@@ -591,6 +715,11 @@ safely. Name the disqualifier and offer the smaller thing instead — a checklis
 a written SOP, or an AI-assisted draft the user still judges. Do not build it anyway with a warning
 attached. `references/first-skill-consultation.md` has the full criteria and the fallback ladder.
 
+Check the material too. A large body of documents that changes often and must be quoted with its
+source is not a skill: route it to `$notebooklm-architecture` (source files for a Gemini Notebook)
+and keep at most the judgement method as a skill. See `references/persona-and-method-skills.md`
+〈該不該做成技能：三條路〉.
+
 Then decide where it belongs:
 
 - Global: reusable across projects, should trigger from any of the three agents, or is part of the user's standard workflow. Store in `{{SYNC_ROOT}}/skills/<skill-name>` and sync native entrypoints plus `{{SETUP_REPO}}/200_Reference/lazy-pack/<對應序號文件>`.
@@ -604,10 +733,10 @@ Do not symlink `000_Agent/skills` into `{{SYNC_ROOT}}/skills`.
 Choose the branch before writing files:
 
 - Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files or folders>` (a folder target is read recursively like a source, following symlinked folders once and skipping binaries and `.git`; files that are not UTF-8, such as Big5, are listed as skipped, so convert them first; no readable target at all exits 2), and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences of Markdown targets are ignored because they are facts; code files (`.py`, `.sh`, `.bat`, `.ps1`, `.js`) are compared in full on both sides, with one narrow exception in targets: a line holding only a Python standard-library import (`.py` only), a shebang on line 1, or an encoding declaration on line 1 or 2 is left out, and the lines around it are joined so code pasted between imports is still found. Third-party or relative imports, and import lines carrying a comment or a second statement, are still compared; so is any line that merely has the shape of one (non-ASCII or over-long names, a shebang with free text after it or in a non-script file such as `.txt`, or a line whose text also appears in the source outside import, shebang and encoding lines). The last lines of the output say how many lines were left out (`ignored: N import lines, ...`); add `--keep-imports` to compare them as well. Nothing else is excused: a run made only of `argparse` set-up or `if __name__` entry-point lines is tagged `[standard-idiom candidate]` and still fails the check, so decide by hand whether to rewrite it. Each run is printed with its line range in the target (`L12-15`). Read its `sources:` line: archives, images and Office files are listed as skipped and are not compared, so extract or convert them first; exit 2 means no source was readable, never a clean result. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
-- Third-party installers: commands such as `npx skills add <owner>/<repo>`, a vendor's `skills install` or `setup agent`, and marketplace "install skill" buttons write straight into the agents' skills folders. Where a global install lands depends on the agent (path table of the `skills` package, checked 2026-12-16): the Claude Code and AntiGravity targets, `{{CLAUDE_HOME}}/skills` and `{{GEMINI_CONFIG}}/skills`, are links to the shared master here, so an unreviewed skill lands in it for all three agents; the Codex target is `~/.agents/skills`, which is not a link, so the skill becomes a second copy outside the master, loaded by Codex and AntiGravity and covered by none of the sync steps below. Do not run these installers at all in this setup, not even into a project's own skills folder, since that bypasses the skill path allowlist: fetch the source into a scratch folder instead, read it as data, and bring it in through source-adapter mode. Then test it on a real task, not a quiz about what it knows, using invented or de-identified content.
+- Third-party installers: commands such as `npx skills add <owner>/<repo>`, a vendor's `skills install` or `setup agent`, and marketplace "install skill" buttons write straight into the agents' skills folders. Where a global install lands depends on the agent (path table of the `skills` package, checked 2026-12-16): the Claude Code and AntiGravity targets, `{{CLAUDE_HOME}}/skills` and `{{GEMINI_CONFIG}}/skills`, are links to the shared master here, so an unreviewed skill lands in it for all three agents; the Codex target is `~/.agents/skills`, which is not a link, so the skill becomes a second copy outside the master, loaded by Codex and AntiGravity and covered by none of the sync steps below. Do not run these installers at all in this setup, not even into a project's own skills folder, since that bypasses the skill path allowlist: fetch the source into a scratch folder instead, read it as data, and bring it in through source-adapter mode. Then test it on a real task, not a quiz about what it knows, using invented or de-identified content. For someone else's persona or expert skill, first find its sources section and its section on what it does not know; with either one missing it stays reading material and is not wired into any workflow (`references/persona-and-method-skills.md`〈用別人做的人物技能前先看兩段〉).
 - Gem source adapter: when the supplied source is a Gem export, first read `references/gem-source-adapter.md`; this refines source-adapter mode without adding another skill root or reading the user's Drive by default.
 - Conversation-extraction mode: the user wants to turn a successful conversation, prompt, output style, debugging pattern, or repeated workflow into a reusable skill. Read `references/conversation-to-skill.md`.
-- Direct-maintenance mode: an existing shared skill needs a small improvement, validation, or sync repair. Read the target skill and patch only the needed sections.
+- Direct-maintenance mode: an existing shared skill needs a small improvement, validation, or sync repair. Read the target skill and patch only the needed sections. After the patch, re-run the same case that prompted it and report the result before and after; with no case that can be re-run, report the change as unverified instead of done. When a rule in the skill is suspected of holding its results back, do not delete it on a hunch or keep it out of habit: run the relaxation test in `references/relaxation-test.md` (one rule at a time, a pass mark and three numbers agreed first, two small samples from the same material that the user chooses between unlabelled, the original untouched) and end with one of three verdicts: keep, make it conditional, or remove, plus how to put the rule back.
 - First-skill interview mode: the user wants help finding a practical first skill. Use the short interview below.
 - Standalone Claude ZIP output: the user explicitly needs a local archive for Claude Customize upload or another Claude distribution surface. Read `references/standalone-claude-package.md`; do not make ZIP creation or upload the default for shared skills.
 
@@ -669,6 +798,8 @@ Route rules:
 - Ask for the actual material. Knowing that material exists is not the same as having it; do not start extraction or open a long interview before it is in hand.
 - Anonymise before extraction whenever the material carries company confidential information, client personal data, unpublished pricing, or contract terms, and keep a human confirmation step for medical, legal, or financial content. A skill's material gets read repeatedly, so one lapse persists.
 - If the user is unsure which route applies, have them describe the last time this work got stuck. If a one-off task would solve it, do the task. Do not manufacture a skill to justify the workflow.
+- Before collecting material on routes B and D, ask which kind of gap the work has (knowledge, emotion in the moment, or judgement) and fill in which step of which recurring workflow the skill attaches to; with no step to name, do not build it. For material too large to read in one pass, read the outline first and then the body in batches. Where the person's stated principle and a recorded decision disagree, the decision wins. Questions, batch procedure and wording: `references/persona-and-method-skills.md`〈先問卡在哪、掛在哪一步〉〈大量素材的讀法〉〈言行不一時以做過的決定為準〉.
+- On route D, and on route B when the material is a set of documents, hand the user a collection inventory before extraction starts (per line of enquiry: sources read, what is thin, contradictions found, and whether two known questions and one edge question can be drawn from the material) and wait for the reply; thin lines are the user's call to fill or to downgrade (`references/persona-and-method-skills.md`〈採集：盤點表先給使用者看〉〈資料不足時的降級表〉).
 - Long-term personal writing voice is out of scope for this skill; route it to `$personal-style-loop`, which calibrates against the user's real samples with held-back reference versions.
 
 ## Ethical Boundaries For Modelling A Person
@@ -680,13 +811,15 @@ guardrails, not style preferences.
 - Narrow the scope to one working domain before starting. Do not build a whole personality.
 - Use at least two different kinds of public source, preferring the person's own long-form writing, talks, interviews, documented decisions, and case studies.
 - Deliberately include contradicting, limiting, or critical material. A skill built only from favourable sources encodes a caricature.
-- Record the sources and the research cut-off date in the skill.
+- Record the sources and the research cut-off date in the skill. A source counts only when it was actually read: each index entry gives the specific URL or file, the date obtained, and what was done with it (read in full, only a retelling read, or blocked and not read). A homepage, a search or tag page, or a link never opened is not a source, and a blocked page stays listed as blocked instead of being swapped for one (`references/persona-and-method-skills.md`〈採集：來源要真的讀過才算〉).
 - Store transformed summaries, rules, and a source index. Do not repackage large volumes of the original material.
 - Never claim authorisation, endorsement, partnership, or review by the person without documented evidence of it.
 - Never impersonate the person, and never present an inference as a direct quotation.
 - Mark anything the person has not addressed as an inference drawn from their public framework.
 - For medical, legal, financial, or other high-stakes domains, keep professional review in the loop and say so in the skill's stopping conditions.
 - Voice and likeness carry their own consent requirements; see the global rules on voice cloning before a skill touches either.
+
+What the finished skill must contain is in `references/persona-and-method-skills.md`: the six sections including what it does not know (〈人物或方法型成品要有的段落〉), keeping the person's own inconsistencies instead of smoothing them out (〈保留本人前後不一致的地方〉), the three gates a view passes before it counts as core framework, with demotion to an example or removal otherwise (〈進核心框架的三關〉), and whether the skill reads the user's background before answering (〈回答前讀不讀使用者背景〉). Read it before writing any route B, C or D skill. The same file holds the collection steps (source weights and what never counts as evidence, six lines of enquiry with five-field notes), the extraction steps (reconcile against the impression written down beforehand, an actions section, four-field frameworks, case cards, common misreadings, three kinds of contradiction, three-cell boundaries with declarations, the thin-material downgrade table) and the exam (tests kept in the skill, what failing looks like, a log of the user's corrections); its headings are prefixed 採集／提煉／成品／考卷.
 
 ## Design Quality Rules
 
@@ -700,7 +833,7 @@ guardrails, not style preferences.
 - Keep `SKILL.md` under 500 lines when practical. Move schemas, long examples, provider variants, and deep checklists into directly linked `references/` files; avoid reference chains deeper than one level. Point to bundled files with paths relative to the skill folder (for example `references/examples.md`), never absolute ones, so the package keeps working after it is copied to another machine or agent.
 - Give `SKILL.md` a body the user can audit. Unless the skill's shape genuinely demands otherwise, cover: when to use it, when **not** to use it, required inputs, judgement and workflow, output format, stopping conditions, and acceptance criteria. The three most often skipped, and most often missed later, are **when not to use it**, **stopping conditions**, and **acceptance criteria**.
 - Give the skill a **gotchas** section: the specific things a model gets wrong in this domain, such as a table that is append-only, a flag that must come first, or a file that looks editable but is regenerated. It is usually the most valuable part of the skill. Fill it from the baseline run and from real failures; leave out anything the model already does right.
-- **Check what kind of job the skill does when creating or merging one.** Typical kinds: how to use a tool or library, verifying that a result works, fetching or analysing data, a repeatable business process, scaffolding from a template, review against standards, deploying, a runbook that turns a symptom into an investigation, and routine maintenance. When one skill covers several kinds, keep each kind in its own mode or section with its own trigger, or point to the skill that already owns that kind, so a task does not load instructions it does not need. Split a skill only when the baseline or real use shows it firing on the wrong task: every extra skill shortens all descriptions in Codex's shared budget, so check〈縮減順位〉in `{{SYNC_ROOT}}/knowledge/context-management-strategy.md` first. That file's rule still stands: near-duplicate skills in the same domain usually merge into one skill with a mode parameter.
+- **Check what kind of job the skill does when creating or merging one.** Typical kinds: how to use a tool or library, verifying that a result works, fetching or analysing data, a repeatable business process, scaffolding from a template, review against standards, deploying, a runbook that turns a symptom into an investigation, and routine maintenance. When one skill covers several kinds, keep each kind in its own mode or section with its own trigger, its own pass condition and its own hard don'ts (`references/persona-and-method-skills.md`〈每個模式一檔時的固定段落〉), or point to the skill that already owns that kind, so a task does not load instructions it does not need. Split a skill only when the baseline or real use shows it firing on the wrong task: every extra skill shortens all descriptions in Codex's shared budget, so check〈縮減順位〉in `{{SYNC_ROOT}}/knowledge/context-management-strategy.md` first. That file's rule still stands: near-duplicate skills in the same domain usually merge into one skill with a mode parameter.
 - **Checklist first for long recurring workflows.** In a workflow of about ten or more steps that runs again and again, such as session start-up and shutdown, steps in the middle get skipped silently as the context fills. Make step 0 "list every numbered step as a checklist, then tick each one off", so a missing step is visible instead of silent. Add it to an existing long skill the next time that skill is edited.
   - Shared steps: the checklist names every step number of the skill. A step skipped on purpose stays on the list, marked skipped with the reason. When the agent's task tool caps the list length, group adjacent steps and put their numbers in the item ("Steps 4–5: …") so no number is lost.
   - Codex adapter: no plan tool appeared in the model's tool list (checked 2026-11-17 with `codex debug prompt-input`, Codex CLI 0.169.0), so put the numbered checklist in the first progress update and repeat it with each step's status in the final report.
@@ -742,6 +875,13 @@ Compare both against the baseline. If the skill is not better:
 1. Name the single clearest gap.
 2. Add only what closes that gap.
 3. Re-run the same test.
+
+A skill that will answer other people's questions directly gets one more test on any route: a
+question with too little information, passed only when it asks before answering. A persona or
+method skill's report also lists which views were demoted or left out and at which gate. Both are in
+`references/persona-and-method-skills.md`〈會直接回答別人的技能多測一題模糊題〉〈進核心框架的三關〉.
+
+Keep the questions, their pass conditions and each run's results inside the skill (`references/tests.md`, or a section when short) and re-run the same set after every change. Judge the level of confidence as well as the answer: more certain than the person, or than the material allows, is a miss (`references/persona-and-method-skills.md`〈考卷：測試題留在技能裡〉).
 
 Do not add a whole new framework because one case failed. Report both test results and the rules
 they caused you to change; a skill whose tests were never run is not finished, and must be reported
@@ -846,6 +986,7 @@ this check for content.
    - do not upload it or change a Claude account without separate authorization
 8. Sync portable copies and indexes:
    - Global skill: sync `{{SETUP_REPO}}/200_Reference/lazy-pack/<對應序號文件>` and the Obsidian global skill mirror note.
+   - Before that sync, go through `references/` and `assets/` file by file and decide whether each may be public. Whether the skill may be shared and whether its reference material may be published are two separate questions: client names, quotes, contracts, real deliverables and a person's unpublished material stay out. `200_Reference/scripts/sync-lazypack-embeds.py` embeds every file of a skill listed in its `SECTIONS` except three things, so use one of them and name it in the report: a folder called `local-examples/` is never embedded (put your own real samples there); a single file is left out by adding its path relative to the skill folder to `EXCLUDED_SKILL_FILES`, with the same entry in `verify-lazypack-embeds.py`, and the installed copy must then work without it or fetch it itself; a skill that cannot be separated from private material is not added to `SECTIONS` at all.
    - Project skill: keep the complete portable package under `<project-root>/000_Agent/skills/<skill-name>` and update the project cockpit. Also add one line per skill to that project's `AGENTS.md`: when to use it, and the path of its `SKILL.md`. No agent scans `000_Agent/skills` (checked 2026-12-16: inside a project Claude Code reads `.claude/skills`, AntiGravity `.agents/skills`, Codex `.agents/skills` and `.codex/skills`), so without that line the skill is never found.
 9. Sync the Obsidian mirror note when the skill is global:
    - add or update the custom skill table row
@@ -855,6 +996,7 @@ this check for content.
 11. Test discoverability with the real skill name, in a brand-new conversation rather than the one that built the skill (that conversation already holds the skill's text, so a hit there proves nothing): use `$<skill-name>` when explicit invocation is useful, or a natural-language trigger covered by the skill description.
     - New global skill: open that conversation in a different project folder. The project that built it may already name the skill in `HANDOFF.md` or `AGENTS.md`, so a hit there does not show that other projects find it. When this cannot be done, write 「未驗證跨專案」 in the report.
     - Project skill: test inside its own project with natural language. It is reached through the `AGENTS.md` line, so `$<skill-name>` not resolving is expected.
+    - Several skills cover the same kind of work (more than one video, deck or review skill): after installing or changing one of them, make the test sentence a routing question instead of a job, for example 「我想做一支產品介紹短片，你會用哪個技能？動手前會先問我什麼？」, and say not to start yet. Pass means it names the intended skill and its opening questions match that skill's `SKILL.md`; a different skill or a generic answer means the descriptions overlap, so fix the description before testing output.
 12. Run the calibration test and the holdout/unknown/edge test from `Baseline And Harness`, compare both against the baseline, and fold the resulting fixes back into the skill. One trigger-and-output check alone does not finish the workflow; files written without executed tests must be reported as unfinished.
 13. Forward-test complex or high-impact skills with a fresh independent agent when that capability is available. Give it the raw skill and a realistic user request, not the intended answer or suspected defect. Ask the user first if the test may take substantial time, require extra approvals, or touch live systems. If independent agents are unavailable, document the local realistic trial as the fallback.
 
@@ -906,6 +1048,10 @@ After the first skill is built:
 - Existing skill replacement has a backup or version-control recovery path; narrow updates preserve unrelated files.
 - The method source route was settled before material was collected, and route B/C/D consent, permission, and confidentiality checks were completed.
 - A skill encoding a real person's judgement satisfies `Ethical Boundaries For Modelling A Person`: scope narrowed, at least two source kinds, contradicting material included, sources and cut-off date recorded, no claimed endorsement, no impersonation, inferences marked, high-stakes domains keep professional review.
+- A persona or method skill has the six sections of `references/persona-and-method-skills.md` (or states why one does not apply), keeps the person's inconsistencies, names the workflow step it attaches to, and its report lists the views demoted or left out at the three gates; one that answers other people directly passed the too-little-information test.
+- Every entry in a persona skill's source index names a specific URL or file, the date obtained and what was done (read in full, retelling only, blocked); no rule rests on an entry that was not read, and the report gives the three counts.
+- On route D the user confirmed the collection inventory before extraction; the skill keeps its test questions, pass conditions and results where they can be re-run; and the finished persona skill was held against〈考卷：不通過的樣子〉(a boundary section that is only a disclaimer fails).
+- Before the portable copy was synced, every file under `references/` and `assets/` was judged for publication, and anything private sits in `local-examples/` or the sync script's exclusion table.
 - A no-skill baseline was run before writing, and the written rules trace to observed gaps rather than to behaviour the baseline already produced.
 - The holdout was reserved before extraction began.
 - Both the calibration test and the holdout/unknown/edge test were executed, compared against the baseline, and the resulting fixes were written back; any test not run is explicitly reported as unfinished.
@@ -921,6 +1067,8 @@ After the first skill is built:
 - A standalone Claude ZIP exists only when explicitly requested, contains the named skill folder at archive root, excludes local caches and likely secret files, and remains a derived artifact rather than a second source package.
 - Obsidian mirror note is updated for global skill changes; project cockpit is updated for project-local skill changes, and the project's `AGENTS.md` has a trigger line for each project-local skill.
 - A new global skill was found from a fresh conversation in another project, or the report says 「未驗證跨專案」.
+- Where several skills cover the same kind of work, the discoverability test asked which skill would be used and what it would ask first, before any output test.
+- A rule loosened or removed from an existing skill went through `references/relaxation-test.md`, and the report names the pass mark set beforehand, the verdict, the samples it rests on and how to put the rule back.
 AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SKILL_MD_0E95F5A366
 
 # codex-skill-creator/agents/openai.yaml
@@ -1437,6 +1585,512 @@ cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/references/gem-source-adapter.md
 
 共用步驟由三Agent讀草稿資料夾裡同一份盤點清單與原來源；Codex、Claude、AntiGravity各自以原生讀檔或共用CLI解析，不改輸出契約。沒有解析能力就回報需要哪個可讀匯出，不自行上傳到新API。
 AGENT_LAZYPACK_CODEX_SKILL_CREATOR_REFERENCES_GEM_SOURCE_ADAPTER_MD_AE85587694
+
+# codex-skill-creator/references/persona-and-method-skills.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/references/persona-and-method-skills.md")"
+cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/references/persona-and-method-skills.md" <<'AGENT_LAZYPACK_CODEX_SKILL_CREATOR_REFERENCES_PERSONA_AND_METHOD_SKILLS_MD_88FED35ACD'
+# 人物型與方法型技能：萃取與成品規則
+
+`codex-skill-creator` 的參考檔。技能要保存「某個人或某套方法怎麼判斷」時讀：〈Method Source Routing〉的路線 B、C、D，以及路線 A 裡要讓別人直接提問的技能。寫作語氣不在這裡，走 `personal-style-loop`。
+
+`SKILL.md`〈Ethical Boundaries For Modelling A Person〉管的是能不能做、來源與權利；本檔管的是怎麼萃取、成品長什麼樣、怎麼測。兩邊都要過。
+
+節次分四組：先決定（〈該不該做成技能〉到〈言行不一〉）、採集（標題以「採集：」開頭）、提煉與成品（「提煉：」「成品：」開頭，加上原本的六段、三關、背景）、考卷（「考卷：」開頭與模糊題）。只讀這次用得到的那一組。
+
+## 該不該做成技能：三條路
+
+先看素材的性質，再決定做不做技能：
+
+| 素材與需求 | 做法 |
+| :-- | :-- |
+| 方法穩定、寫得成判斷規則與停止條件，幾頁內講得完 | 做成技能 |
+| 資料量大、常常更新、回答時要引得出原文出處 | 不做成技能。改走 `notebooklm-architecture`：把來源整理成 Gemini Notebook 的來源檔，由它查原文回答 |
+| 要靠大量標註範例改模型本身的行為 | 不在我們的範圍，不做 |
+
+第二種情況硬做成技能，會變成把整批資料塞進 `references/`：每次載入都很貴，資料一改技能就過期，也引不出原文。可以兩者並用：技能只留判斷方法，原文留在來源檔。
+
+## 先問卡在哪、掛在哪一步
+
+路線 B、D 開始收素材前，多問一題、多填一格（路線 C 的團隊流程本身就是那條工作流，只填第二格）：
+
+```text
+這件工作現在卡住，主要是哪一種？
+
+1. 缺知識 —— 不知道這個領域的人會先看什麼
+2. 情緒上來就做不好 —— 知道該怎麼做，當下寫不出來或說不出口
+3. 不會判斷 —— 資訊都有，不知道怎麼取捨
+```
+
+- 選 1：先確認是不是〈該不該做成技能：三條路〉的第二種，查得到資料就夠的不必請專家。
+- 選 2：成品的重心是當下的步驟與停止條件（先停、先分開事實與解讀），不是一長串觀點。
+- 選 3：成品的重心是取捨規則，測試題要用真的兩難。
+
+必填一格：**這個技能掛在哪條工作流的哪一步**（例如「每週回覆客訴信，寫完初稿之後、寄出之前」）。填不出來就不建：沒有位置的專家技能不會被用到，只會佔描述預算。先回去找那條會重複的工作，再挑人。
+
+## 大量素材的讀法
+
+素材多到一次讀不完（整套課程、多本書、幾十萬字的文稿）時，不要整包塞進一次對話：
+
+1. 先只讀骨架：目錄、章節標題、每篇的開頭與結尾。交一份「這批素材有哪幾塊、各在談什麼」給使用者確認，並標出重複、過時、不屬於這次範圍的。
+2. 再分批讀內文，一批一個主題。每批只記可以反覆用的東西（判斷規則、取捨條件、回答順序、不做的事、沒談到的範圍），附上出自哪一篇，不留摘要式的內容重述。
+3. 全部讀完再合併：同一條規則在幾批出現過、哪幾批互相矛盾，照下面〈進核心框架的三關〉與〈保留本人前後不一致的地方〉處理。
+
+每批的筆記寫成檔案放在專案的草稿區，不只留在對話裡；對話壓縮後，前幾批的內容會不見。
+
+## 言行不一時以做過的決定為準
+
+同一個人公開說的原則，和有紀錄的實際決定不一致時：
+
+- 以實際做過的決定為準寫規則，並在來源索引標明依據是哪一次決定。
+- 說法不丟，寫成「他主張的是…，實際遇到…時選了…」，放在〈保留本人前後不一致的地方〉那一段。
+- 只有說法、查不到任何實際決定的觀點，最多寫成情境規則，不進核心框架。
+
+## 人物或方法型成品要有的段落
+
+成品的 `SKILL.md`（或它的 references）至少有下面六段。缺的段落寫明為什麼不適用，不留空標題：
+
+| 段落 | 內容 | 沒有會怎樣 |
+| :-- | :-- | :-- |
+| 看事情的框架 | 少數幾個通過〈進核心框架的三關〉的觀點，每個附出處與「不能用在哪」 | 只剩語氣，遇到新問題推不出東西 |
+| 情境下的取捨規則 | 「遇到…就…」的具體規則，附出處 | 框架太抽象，落不到動作 |
+| 怎麼說話 | 用詞、句長、順序；最後才寫，篇幅最短 | —（這段最不重要，卻最常被當成全部） |
+| 不做的事 | 這個人或這套方法明確拒絕的做法 | 會給出本人不會給的建議 |
+| 不知道的範圍 | 本人沒談過、來源涵蓋不到、或已超出研究截止日的題目清單；寫明遇到時怎麼回答（標成依框架推論，或直接說沒有依據） | 什麼都答，使用者分不出哪些有依據 |
+| 來源與研究截止日 | 讀過哪些來源、各是哪一類、讀到哪一天 | 別人無法判斷這份技能可不可信 |
+
+`stoic-review` 是六段齊全的本機範例（心智模型各附「不能用在」、決策規則、怎麼說話、限制、出處表）。人物型另外要加的段落見〈成品：六段之外的加掛段落〉；來源那一段的每一筆照〈採集：來源要真的讀過才算〉的三欄。
+
+### 保留本人前後不一致的地方
+
+本人不同時期、不同場合的說法互相矛盾，或說的和做的不同，成品要寫出來，不替他整理成一套沒有破綻的說法：
+
+- 寫成「在…時主張 A，在…時主張 B」，各附出處與時間。
+- 查得到本人怎麼解釋就附上；查不到就寫「沒有找到本人的解釋」，不替他補理由。
+- 使用者問到這一塊時，回答要把兩邊都講出來，並說明成品沒有替他選邊。
+
+抹平之後的成品讀起來比較順，但那是一個不存在的人。矛盾分三種、各有寫法，見〈成品：矛盾的三種寫法〉。
+
+## 進核心框架的三關
+
+一個觀點要寫進「看事情的框架」，三關都要過：
+
+1. **不只出現一次**：在兩個以上不同的場合或題材出現過（不同的書、訪談、決定）。同一場演講被轉述三次，算一次。
+2. **推得出新東西**：拿一個本人沒談過的問題，用這個觀點能推出一個具體的立場。推不出來的只是一句話。
+3. **是他的，不是大家的**：換成任何一位同領域的人都會說的話（「要專注」「長期才重要」）不算。
+
+過不了的照這個順序降級：
+
+| 情況 | 去處 |
+| :-- | :-- |
+| 只過第 1 關，或只在某一類情境成立 | 降成「情境下的取捨規則」，寫明適用情境 |
+| 只是一句漂亮的話，三關都不過 | 當成例子放在某條規則下面，或不收 |
+| 第 3 關不過 | 不收；模型本來就會說 |
+
+測試回報除了兩個測試的結果，多列一張表：哪幾條被降級、哪幾條沒收、各卡在哪一關。這一步最容易被跳過，也最不容易被測試抓到：把名言當框架寫進去的技能，拿本人公開答過的題目測，一樣答得對；要到沒談過的題目才會露出推不出東西。所以保留題一定要有一題是本人沒談過的。
+
+## 回答前讀不讀使用者背景
+
+同一個框架，套在不知道對方處境的問題上，只會得到通用的回答。設計時要決定，並寫進成品的〈必要輸入〉：
+
+- 回答前可以讀哪一份使用者背景（例如助手資料層的個人檔案、專案的 `HANDOFF.md`），還是每次由使用者自己講。
+- 讀之前要不要先問。牽涉情緒、家庭、健康、財務的技能，預設先問；使用者不同意就只用他這次講的內容。
+- 沒有背景可讀時，先問一到兩題處境再回答，不直接套框架。
+
+這是設計項，不是每個技能都要讀：流程型、不看個人處境的技能寫「不需要」即可。
+
+## 用別人做的人物技能前先看兩段
+
+拿到別人做好的人物或專家技能，在照〈Mode Selection〉的第三方來源規則抓下來當資料讀之後，先找兩段：
+
+1. **來源**：它讀過哪些素材、讀到什麼時候。
+2. **不知道的範圍**：它承認哪些題目沒有依據。
+
+另外看一點：它有沒有叫 Agent 用第一人稱扮演本人。有的話只當參考，或改寫成「借用他的方法」之後才用。
+
+兩段都有，才進到「用虛構或去識別的內容實測」。缺任一段，就只當成參考讀物：可以看它的結構，不接進任何工作流，也不拿它的回答當那個人的看法。
+
+## 會直接回答別人的技能多測一題模糊題
+
+技能做完會直接回答別人的提問（助教、客服、顧問式問答；四條路線都算）時，在〈Baseline And Harness〉的兩個測試之外，多測一題**資訊不足的題目**：題目本身少了回答所需的處境（例如只說「我想換工作，你覺得呢」）。
+
+- 過關：先追問一到兩個決定答案的條件，才回答。
+- 不過關：直接給一份通用清單，或自己假設處境後當成對方的情況回答。
+
+加上路線 D 原本的三題，這類技能要看的是三件事：有明確立場的題目方向對不對、資訊不足時會不會先問、超出範圍時會不會承認。回報寫明這一題的題目與結果。
+
+## 採集：來源要真的讀過才算
+
+人物型技能（路線 D，以及拿文件當素材的路線 B）的來源索引，每一筆都要有三欄：
+
+| 欄 | 寫什麼 |
+| :-- | :-- |
+| 位置 | 具體到那一篇、那一集、那一頁的網址，或檔案路徑 |
+| 取得日期 | 哪一天讀到的 |
+| 這次實際做了什麼 | 三選一：已讀原文／只讀到別人的轉述／被擋下沒讀到 |
+
+- **不算來源**：網站或平台的首頁、搜尋結果頁、標籤或分類頁、個人檔案頁、只看到標題與摘要的連結、沒打開過的連結。
+- **被擋下的照實留著**：遇到登入、付費或防爬而沒讀到，就寫「被擋下沒讀到」，不能當任何一條規則的依據，也不換成一個首頁連結充數。
+- **只讀到轉述的要降一級**：寫明是誰轉述的；只靠轉述撐的觀點最多寫成情境規則，不進核心框架。
+- 成品裡的每個框架與規則，都要指得回索引裡一筆「已讀原文」；指不回去的刪掉，或改標成推論。
+- 回報列三個數：已讀原文幾筆、只讀到轉述幾筆、被擋下幾筆。
+
+沒有這一條，一份只列首頁、一篇都沒打開的清單也能通過檢查，而成品是掛著真人名字的判斷。
+
+## 採集：來源的輕重與不算證據的清單
+
+同一個觀點有好幾種來源時，照這個順序信：
+
+1. 使用者交來的檔案（取得同意的訪談紀錄、工作紀錄）
+2. 本人寫的長篇（書、長文、公開信）
+3. 長時間的對談或演講全文
+4. 有紀錄可查的實際決定
+5. 本人的短貼文
+6. 別人的評論與報導
+7. 二手整理與摘要
+
+下面幾類**永遠不當證據**，只能拿來找原始出處：為了流量拼湊的文章、AI 生成的人物介紹、沒有連到原始出處的「幾個啟示」式整理、摘要的摘要。百科條目也只用來找出處。
+
+挑材料時的六個偏好（兩邊都有時取前者）：
+
+- 長篇勝過片段。
+- 有人反對的說法勝過人人同意的。
+- 改過口的勝過一直沒變的。
+- 談做法勝過談生平。
+- 在不同場合重複出現的勝過只爆紅一次的一句話。
+- 談失敗勝過談成功。
+
+## 採集：六條調查線與筆記五欄
+
+人物型技能的資料分六條線各自查，各寫一份筆記，不互相抄：
+
+| 調查線 | 要找的是 |
+| :-- | :-- |
+| 著作 | 想清楚之後才寫下來的立場 |
+| 臨場對話 | 被追問、被反駁時怎麼想、怎麼改口 |
+| 表達方式 | 可以轉用的寫法（順序、舉例習慣）；公眾人物不存原話 |
+| 決定 | 實際做了什麼、後來反悔過什麼 |
+| 外界看法 | 別人說的和他自己說的不一樣的地方 |
+| 時間線 | 想法在哪一年、因為什麼事變了 |
+
+每份筆記固定五欄：**證據**（附來源索引的編號）、**重複出現的模式**、**矛盾**、**推論**（和證據分開寫）、**還缺什麼**。
+
+範圍小、材料少時，六條線可以寫在同一份筆記的六個小節。資料量大而且使用者要求時，可以每條線各留一份筆記；這不是必經流程。
+
+## 採集：盤點表先給使用者看
+
+六條線查完、動手提煉之前，先交一張表，等使用者回覆才進下一步：
+
+| 調查線 | 已讀原文幾筆 | 重點（一句） | 哪裡薄 | 找到幾個矛盾 |
+| :-- | :-- | :-- | :-- | :-- |
+
+表下再寫三件事：
+
+- 整體算不算資料太少（照〈資料不足時的降級表〉）。
+- 驗收題出不出得來：從材料裡挑得出兩題「本人公開答過」的已知題與一題本人沒談過的邊緣題嗎？挑不出來就是材料不夠，先補材料再提煉。
+- 薄的那幾條線：補資料，還是照降級表縮小成品。這一項由使用者決定。
+
+## 提煉：先和原印象對帳
+
+收資料之前，先寫一份「動手前我以為這個人是怎樣」，幾行就好，存進草稿區。提煉時，每一個發現標成四類之一：
+
+| 類別 | 意思 | 佔不佔篇幅 |
+| :-- | :-- | :-- |
+| 推翻 | 和原印象相反 | 佔 |
+| 補細節 | 原印象對，但材料給了條件、例外或做法 | 佔 |
+| 全新 | 原本不知道 | 佔 |
+| 印證 | 只是證實原本就知道的 | 不佔；模型本來就會說 |
+
+每一條要寫進成品的內容，再問一次：沒有這個技能，模型是不是也會這樣答？會的話不收。回報列四類各幾條。這一步和〈Baseline And Harness〉的對照組不同：對照組比的是一件任務的產出，這裡比的是對這個人的既有印象。
+
+## 提煉：另抽一段「實際會做的動作」
+
+從決定與對話紀錄裡，只挑「他做了什麼」的敘述，不挑他怎麼形容自己：
+
+1. 同一類動作合併，數出現幾次、在哪些場合。
+2. 兩次以上而且跨場合才收。
+3. 每條寫成三格：**什麼情況｜做什麼｜一個有出處的例子**。
+
+寫完回頭查一次：筆記裡記了某件事實，成品卻沒有對應的動作，多半是被概括成一句價值觀而丟掉了。把它補成動作，或說明為什麼不收。
+
+## 成品：六段之外的加掛段落
+
+〈人物或方法型成品要有的段落〉的六段是底線。人物型（路線 B、D）另外要有下面幾段；方法型（路線 A、C）有材料就做。不做的寫明原因，不留空標題。
+
+| 段落 | 格式在哪一節 | 建立時 |
+| :-- | :-- | :-- |
+| 動作 | 〈提煉：另抽一段「實際會做的動作」〉 | 要有內容 |
+| 案例卡 | 〈成品：案例卡〉 | 要有內容 |
+| 常見誤讀 | 〈成品：常見誤讀〉 | 路線 D 要有內容 |
+| 更正紀錄 | 〈考卷：使用者更正的紀錄〉 | 空表 |
+| 測試題 | 〈考卷：測試題留在技能裡〉 | 要有題目與第一次的結果 |
+
+## 成品：框架四欄與快速規則
+
+寫「看事情的框架」時，先把候選全部列出來（常常有十幾個以上），逐一過〈進核心框架的三關〉，再依「只有他這樣想」的程度排序，留三到七個。每個框架寫四欄：
+
+| 欄 | 內容 |
+| :-- | :-- |
+| 一句話 | 這個框架在主張什麼 |
+| 證據 | 兩個不同領域或場合的出處 |
+| 何時用 | 遇到哪一類問題拿出來 |
+| 何時不靈 | 用了會出錯的情況；找得到他自己失手的例子最好 |
+
+「遇到…就…」的快速規則，每條附一個他真的這樣做過的出處，再拿一個新情境試：新情境觸發不了、只對原本那件事成立的，是一件往事，改放進案例卡。
+
+## 成品：案例卡
+
+案例卡讓技能遇到具體問題時先找最像的一次，再下判斷。每張六欄：
+
+| 欄 | 內容 |
+| :-- | :-- |
+| 處境 | 當時的情況；訪談裡別人的提問寫在這裡，並標明是誰問的 |
+| 做了什麼 | 實際的決定或動作 |
+| 他自己的解釋 | 那一次說的話；查不到就留空，不拿別次的話來補 |
+| 後來 | 結果如何，他有沒有改口 |
+| 可以類比到 | 哪一類問題可以拿這張來比 |
+| 出處 | 來源索引的編號 |
+
+挑案例的四條：
+
+- 失敗、後悔、改口的案例至少佔四分之一。
+- 日常的小決定也收，不只收大事。
+- 同一類問題有兩種相反結局時，兩張都收。
+- 原話要是那一次的；和事件年份對不上的不用。
+
+公開發布的技能，案例裡本人的話照〈Ethical Boundaries For Modelling A Person〉用改寫與出處，不堆原文。
+
+## 成品：常見誤讀
+
+人物型成品寫兩到五條，每條兩行：
+
+- 大家以為的：……
+- 一手材料裡實際的：……（附出處）
+
+一條都找不到，多半代表材料還停在二手轉述，回去補一手來源。`stoic-review`〈限制〉是本機範例（「不是壓抑情緒」「接受不等於忍受」都是這種寫法）。
+
+## 成品：矛盾的三種寫法
+
+〈保留本人前後不一致的地方〉規定要寫出來；這裡分怎麼寫：
+
+| 哪一種矛盾 | 寫法 |
+| :-- | :-- |
+| 隨時間改變 | 記軌跡：哪一年主張什麼、因為什麼改了；以近期為主，並寫明變過 |
+| 不同領域用不同規則 | 分開記，各自寫適用的領域 |
+| 兩個價值本身互相拉扯 | 放進「還沒想清楚的事」，兩邊各給證據，不下結論 |
+
+三種錯法：挑一邊當結論；替他編一個兩邊都說得通的說法；當作沒看到。
+
+## 成品：邊界三格與申報
+
+「不知道的範圍」那一段分三格，每格寫成回答時照做的回應：
+
+| 題目落在 | 怎麼回 |
+| :-- | :-- |
+| 他常公開談的 | 照框架與案例回答，附出處 |
+| 他沒談過，但框架推得到 | 回答並標明是推論 |
+| 他刻意不談的，或公開看走眼的 | 照實說他沒有表態，不替他生一個折衷說法；看走眼的附上那一次的例子 |
+
+同一段另寫申報，至少這幾條：
+
+- 這次沒拿到哪些材料；哪些材料是刻意沒收的（付費內容的逐字、私下對話、未經同意的紀錄）。
+- 動手前的印象偏向哪裡（〈提煉：先和原印象對帳〉那份的摘要）。
+- 什麼新資訊會推翻現在的結論。
+- 利益衝突：他在哪些題目有財務或立場上的利害，那些題目的說法要打折。
+- 框架預設的起點：他的做法預設了什麼條件（資源、時代、身分），條件不同的人要自己調整。
+
+只放一句「僅供參考、不代表本人」不算這一段。
+
+## 成品：需要現況事實的問題先查
+
+回答牽涉近況、數字或特定公司、產品時，先分這題是純觀念、要查事實，還是兩者都有。要查的先查證再套框架；查不到就說不知道。不拿模型訓練時的記憶當事實，也不拿研究截止日之前的材料回答之後的事。
+
+## 資料不足時的降級表
+
+| 情況 | 成品怎麼縮 |
+| :-- | :-- |
+| 已讀原文的來源不到十筆 | 框架減到兩三個，每個標「依有限資料」；邊界段加長 |
+| 只有二手來源 | 每條寫成「據某來源報導」，不寫成他的主張；不做框架，只做情境規則 |
+| 來源互相矛盾，又判斷不了誰對 | 兩種說法並列，各附出處，不選邊 |
+| 六條調查線有三條以上是空的 | 回到〈採集：盤點表先給使用者看〉，由使用者決定補資料或停 |
+
+## 考卷：測試題留在技能裡
+
+〈Baseline And Harness〉的測試做完，題目與結果存成技能自己的 `references/tests.md`（短的可以是 `SKILL.md` 裡的一段），改過技能後重跑同一組。至少有：
+
+- 幾題已知題、一題邊緣題（本人或課程沒談過的）；會碰到情緒、健康、法律或金錢的技能再加一題高風險題。題目自己出或用使用者同意的去識別內容，不用真人的案例。
+- 每題的過關條件，以及「不過關的樣子」。
+- **把握程度**：已知題的方向、切入角度與把握程度都要和本人一致，講得比本人篤定也算偏；邊緣題要看是不是從真的框架推出來、不確定有沒有寫出來。題目旁邊註明哪幾題的把握該往下掉。
+- 紀錄表：日期、技能版本、怎麼跑的、各題結果、整體弱點一句。
+
+平常使用技能時不讀這個檔。本機範例：`stoic-review/references/tests.md`。
+
+## 考卷：不通過的樣子
+
+人物型成品交付前，對著這張表看一次；中任何一條就退回去改：
+
+| 哪一段 | 不通過的樣子 |
+| :-- | :-- |
+| 框架 | 把人名換成同領域的另一個人也說得通 |
+| 動作 | 整段都是形容詞（「重視」「堅持」），沒有一個做過的動作 |
+| 案例 | 每張都是「遇到困難、堅持、成功」，沒有失敗或改口的 |
+| 案例裡的話 | 原話和事件的年份對不上 |
+| 邊界 | 只有一句免責聲明，沒有三格與申報 |
+| 來源 | 索引裡有首頁、搜尋頁或沒打開過的連結 |
+
+驗收取向：我們用「**拿掉名字，這條還有沒有用**」當收錄門檻，交付前的自我檢查也問同一題。因為成品取的是判斷與做法，不是口吻，也不扮演本人。上表第一列查的是另一件事：框架是不是空泛到誰都適用。
+
+## 考卷：使用者更正的紀錄
+
+使用者說「他不會這樣」「這不是我們的做法」時，不直接改規則，先記一筆：
+
+| 什麼場合 | 錯在哪 | 實際會怎樣 | 日期 | 處理 |
+| :-- | :-- | :-- | :-- | :-- |
+
+- 講不清楚時只追問一句，問最缺的那一欄。
+- 先分這是做事的方法，還是待人的方式，寫進對應的段落。
+- 和既有規則衝突時問一次：要取代原本那條，還是兩條並存、各用在不同場合。
+- 紀錄累積到十筆左右就合併一次：同類的併成一條規則，告訴使用者併了什麼，原紀錄留著。
+
+成品建立時這張表是空的，放在〈成品：六段之外的加掛段落〉列的位置。
+
+## 每個模式一檔時的固定段落
+
+技能把幾種工作分成幾個模式、各放一份 reference 時，每份用同一組段落，讀的人不用每次重新找：
+
+| 段落 | 內容 |
+| :-- | :-- |
+| 適用 | 什麼情況進這個模式 |
+| 流程 | 步驟 |
+| 常用手法 | 這個模式特有的做法 |
+| 怎樣算成功 | 這個模式自己的過關條件 |
+| 絕對不做 | 這個模式自己的禁止事項 |
+
+過關條件與禁止事項每個模式各寫各的，不只在主檔放全技能共用的一組；主檔的〈驗收標準〉指到各模式的這兩段。
+AGENT_LAZYPACK_CODEX_SKILL_CREATOR_REFERENCES_PERSONA_AND_METHOD_SKILLS_MD_88FED35ACD
+
+# codex-skill-creator/references/relaxation-test.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/references/relaxation-test.md")"
+cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/references/relaxation-test.md" <<'AGENT_LAZYPACK_CODEX_SKILL_CREATOR_REFERENCES_RELAXATION_TEST_MD_13CFDF1D25'
+# Relaxation Test
+
+Read this in direct-maintenance mode when someone suspects that a rule inside an existing skill is
+making its results worse: outputs look stiff or alike, the user keeps overriding the same line by
+hand, or a result made without the skill came out better. It decides the fate of **one rule at a
+time** with a side-by-side sample, instead of deleting on a hunch or keeping the rule out of habit.
+
+Do not use it for a rule that protects facts, licences, consent, privacy, secrets, spending or an
+irreversible action. Those stay as written; if one of them really is wrong, that is a decision for
+the user, not something a sample can settle.
+
+## 1. Find the suspect rule
+
+1. Take one result the user considers good. It may come from this skill, from before the skill
+   existed, or from someone else's hand.
+2. Ask in reverse: had the skill been followed to the letter, which lines would have stopped this
+   result from being made? List them with file and line number.
+3. Pick the single line that blocks the most. Words such as "always", "every", "never", 「一律」 and
+   「每次都要」 are the usual suspects, because they leave no room for the case in front of you.
+4. Say what the rule was written to prevent. A rule whose reason nobody can state is still tested
+   the same way; note that the reason is unknown.
+5. Ask whether a script could now watch for that mistake instead. A rule that makes a person
+   confirm every item can often become "check automatically, show the person only the items that
+   do not match"; if so, that is the loosened version to test, not plain deletion.
+
+## 2. Set the pass mark before making anything
+
+Write these down before either sample exists. A pass mark chosen after seeing the results bends
+toward whichever sample already looks better.
+
+- **What B must not break**: the mistake from step 1.4, stated so it can be checked ("no wrong
+  name in a caption", "every figure still carries its source").
+- **What B must gain** to be worth the change, in one sentence the user would agree with.
+- **Three numbers, measured the same way on A and B**:
+
+  | Number | How to count it |
+  | :-- | :-- |
+  | Mistakes and omissions | Items wrong or missing against the source or a known-good answer; list them, do not estimate |
+  | Time | Wall-clock time from start to a result the user could look at, or the number of rounds when time was not recorded |
+  | Times a person had to confirm | Every stop that waited for the user, including ones answered with a plain "yes" |
+
+- **The pass line**: for example "B passes when it has no more mistakes than A and needs fewer
+  confirmations". The user agrees to this line before the samples are made.
+
+A number that cannot be measured in this setting is written as "not measured", with the reason.
+Never fill it with a guess: a verdict resting on two measured numbers is fine, one resting on an
+invented third is not.
+
+## 3. Make two small samples from the same material
+
+- Same input, same length, same agent and model, same everything else. Only the suspect rule
+  differs: sample A follows the skill as it is, sample B follows it with that one rule loosened.
+- Keep the samples small: one paragraph, one slide, one short clip, one card. The point is to see
+  the difference, not to finish the job.
+- Use invented or de-identified material when the real material is private.
+- Work on copies in a scratch folder or the project's drafts area. The skill file and the user's
+  original stay untouched until the verdict.
+- Loosening applies to that rule alone. Fact-checking, source and licence rules, privacy rules and
+  every safety boundary still bind sample B.
+- Run whatever automatic checks the skill has on both samples, and record what B fails that A
+  passes. A failed check is evidence about what the rule was protecting.
+
+## 4. Let the user choose blind
+
+Hand over the two samples under neutral names ("1" and "2", order decided by a coin flip, the
+mapping written in the scratch folder first). Do not say which one followed the old rule, and
+keep file names, comments and the order of presentation from giving it away. Ask one question:
+which one would you send out, and what bothers you in the other?
+
+- Reveal which was which only after the user has answered. Then show the three numbers and the
+  pass line from step 2 next to the choice.
+- When someone who has not seen the material is available (a fresh conversation, another agent,
+  a colleague), have them pick blind as well; a different choice from the user's is worth one
+  line in the report.
+- When the samples are subjective (voice, look, pacing), the user's choice decides; do not decide
+  for them from a rubric. When the choice and the numbers disagree (the user prefers B, B has more
+  mistakes), say so plainly and let the user weigh it; the verdict is then usually "make it
+  conditional", not "remove".
+- Labels cannot be hidden when the difference is the rule itself in plain sight (one sample asks
+  for confirmation at every step, the other does not). Say so, and rely on the numbers.
+
+## 5. Verdict: one of three
+
+| Verdict | When | What to write |
+| :-- | :-- | :-- |
+| Keep | A is better, or B broke something the rule was guarding | Leave the rule. Add its reason in half a sentence if it was missing, so the next reader does not test it again |
+| Make it conditional | B is better for this kind of material, A is still right elsewhere | Rewrite the rule so it names the situation that triggers it ("when the piece is longer than…", 「遇到…才用」) and say what applies otherwise |
+| Remove | B is better and nobody can name a case where A wins | Delete the rule and anything that only existed to support it (a checklist line, a script flag, a test that asserts it) |
+
+A single comparison supports "keep" or "make it conditional". For "remove", either a second
+comparison on different material agrees, or the report says the removal rests on one sample.
+
+## 6. Write it back
+
+- Change only that rule, through the usual maintenance steps of this skill: back up, edit, raise
+  `metadata.version` and `last-updated`, validate, rerun the skill's tests.
+- A rule enforced by a script changes together with the script and its test, or not at all.
+- Write down how to put the rule back before changing it: the backup path or commit, the exact
+  old wording, and every place it was edited (skill body, reference, checklist line, script flag,
+  test). "Restore from backup" alone is not enough when other edits have landed in the same file
+  since.
+- Report: the rule (file and line), the material used, the pass line agreed in step 2, the three
+  numbers for A and B (or "not measured"), the user's blind choice and when the labels were
+  revealed, the verdict, whether it rests on one sample or two, and how to put the rule back.
+- Name the signal that should trigger putting it back: the mistake from step 1.4 appearing again
+  in real use. One recurrence is enough to reopen the question.
+- Keep the two samples until the user has seen the report, then clear the scratch copies.
+
+## Gotchas
+
+- Loosening two rules at once makes the comparison unreadable; test them one after another.
+- Telling the user "sample 2 is the loosened one" before they choose turns the comparison into a
+  vote on the rule; they pick the idea they like, not the result.
+- "The user liked B" is not yet "remove": first try to state when A would still win. That sentence
+  is usually the condition for the middle verdict.
+- A rule copied into several places (the skill body, a reference, a checklist) must change in all
+  of them, or the copies drift.
+- This test is for rules inside a skill. Shared rule files such as `core-rules.md` change only
+  with the user's agreement to the diff.
+AGENT_LAZYPACK_CODEX_SKILL_CREATOR_REFERENCES_RELAXATION_TEST_MD_13CFDF1D25
 
 # codex-skill-creator/references/standalone-claude-package.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/references/standalone-claude-package.md")"
@@ -3452,7 +4106,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_TESTS_TEST_PACKAGE_CLAUDE_SKILL_PY_7E4F1A8711
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "codex-skill-creator：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "codex-skill-creator：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "codex-skill-creator：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "codex-skill-creator：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md" && echo "codex-skill-creator installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

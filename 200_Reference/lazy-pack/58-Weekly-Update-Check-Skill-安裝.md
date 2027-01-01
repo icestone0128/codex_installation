@@ -69,10 +69,125 @@
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- weekly-update-check ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "weekly-update-check：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "weekly-update-check：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/weekly-update-check"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+assets/weekly-update.example.conf
+assets/weekly-update.launchd.plist.template
+references/rollback.md
+references/scheduling.md
+scripts/repeat_warnings.py
+scripts/tests/test_repeat_warnings.py
+scripts/tests/test_reports.py
+scripts/weekly_update_check.sh'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "weekly-update-check：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/weekly-update-check.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "weekly-update-check：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/weekly-update-check.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "weekly-update-check：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "weekly-update-check：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "weekly-update-check：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/weekly-update-check"
 # weekly-update-check/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/SKILL.md")"
@@ -82,8 +197,8 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.6.3"
-  last-updated: "2026-12-20"
+  version: "0.7.2"
+  last-updated: "2026-12-30"
 ---
 
 # 每週更新檢查（weekly-update-check）
@@ -150,9 +265,11 @@ Agent 讀完報告後要做的事：
 
 1. 列出這次實際升級了什麼，分成 Homebrew、npm、uv／Python、自訂安裝器四區，寫出版本由多少變成多少（Homebrew、npm、uv 工具看報告；uv Python 與自訂安裝器看 `.uv.log`、`.installers.log`）。
 2. 報告〈跨大版本〉一節列的每一項（標「這次沒有升級」的除外；標「無法確認」的先看 `.brew.log`／`.uv.log` 確認裝上了沒），到上游的 CHANGELOG 或 release notes 找不相容變更（最低 Node／Python 需求、指令或參數改名、預設路徑或行為改變、安全修補），判斷會不會影響本機設定或文件。自訂安裝器升級的套件不在這一節，從 `.installers.log` 自己找第一個數字變了的。同一輪 Homebrew 升了 `node` 時，這一節的 npm 大版本跳動多半是 node 內附的舊版 npm 蓋回 `/opt/homebrew/bin/npm`、接著 npm 步驟又升回來：先比對上一份報告〈現在的版本〉的 npm，新版號已經是上次的版號就寫「上週已讀過」，不用重讀。
-3. 失敗與警告逐條說明原因與建議；npm 報告「安裝腳本仍被擋」時，確認套件可信後才建議加進 `NPM_ALLOW_SCRIPTS`。Claude MCP 那行的「其他狀態」：本機設定的伺服器（名稱不以 `claude.ai` 開頭）沒連上算警告；`claude.ai` 連接器沒連上只列出來，有些是使用者刻意不登入的，不要自己去登入。
+3. 失敗與警告逐條說明原因與建議，每條另外寫兩件事：**下次什麼時候再看**（通常是下一輪排程；要先等別的事才看得出結果的，寫等什麼），以及**到什麼情況要立刻通知使用者、不等下一輪**（可能遺失資料、已經影響到正在用的功能、同一項從警告變成失敗，或快照還原檢查失敗）。先跑 `python3 scripts/repeat_warnings.py`（唯讀，比對報告資料夾裡每週最後一份 `--apply` 報告；版本號、日期與時間不同不算新的一條，但整數和 `@` 後面的數字照原樣比，`node@22` 與 `node@24` 是兩條；連續幾週看報告日期，前後兩份相隔超過 10 天或中間有一份讀不到就從那裡重算；最新一份讀不到時結束碼 2）：`NEW` 的照常說明；`REPEAT weeks=N` 的只寫一行「同上週，第 N 週」加這一條的名稱，不重貼原因；`escalate=yes`（預設連續三週）的不能再只寫同上週，改列成這次要處理的事，寫出這三週為什麼沒解決、建議怎麼收掉（修好、調整檢查，或由使用者決定接受並拿掉這個檢查）。npm 報告「安裝腳本仍被擋」時，確認套件可信後才建議加進 `NPM_ALLOW_SCRIPTS`。Claude MCP 那行的「其他狀態」：本機設定的伺服器（名稱不以 `claude.ai` 開頭）沒連上算警告；`claude.ai` 連接器沒連上只列出來，有些是使用者刻意不登入的，不要自己去登入。
 4. 「其他工具的版本（只回報）」區：✅ 已是最新、🆕 有新版（不算警告）、⚠️ 查不到版本（算警告；指令出錯，例如 traceback 或沒定義的變數，也算這一類，不會寫成 🆕）。🆕 照設定檔標籤寫的方式處理；標籤寫「只回報」的工具列給使用者決定，不要自己升級，這類工具通常是刻意釘版，或改版會改變輸出（例如轉錄引擎）。
 5. 需要改文件、skill 或設定時，預設只列待辦、不自動改；排程的提示詞明確授權直接修改的範圍（例如設定檔的 `NPM_ALLOW_SCRIPTS`），照提示詞做完並回報。
+
+回報裡的數字照 `../agent-weekly-review/SKILL.md`〈報告紀律〉的「數字不混算」：失敗與警告的去向分成動手修好的、沒動手自己恢復的（複查時已經正常）、還沒好的，三欄各自數；檢查次數和問題件數不相除。
 
 ## 常見踩坑
 
@@ -170,11 +287,19 @@ Agent 讀完報告後要做的事：
 - 腳本要求 `sudo`、密碼或互動確認：停下來請使用者自己處理，不要想辦法繞過。
 - 同一時間已有另一次執行（腳本回 1，印出佔著的鎖與它 `owner` 檔裡的 PID、主機、開始時間）：不要刪鎖硬跑。每次執行（`--dry-run --quick` 也是）都要拿固定位置的全域鎖 `~/.local/state/weekly-update-check/run.lock` 與報告資料夾裡的 `.lock`；同一台電腦上佔著鎖的那次已經不在時，下一次會自動接手，報告開頭寫「接手了過期的鎖」；鎖裡的 `takeover` 子資料夾（接手到一半留下的）會在下列情況被清掉重試，終端機印 `WARNING: cleared …/takeover`，報告開頭寫「清掉了留下來的 …/takeover」：它的 `owner` 記的那次執行已經不在；或它沒有 `owner` 檔、`owner` 是空的（舊版留下的，或建好資料夾、還沒寫 `owner` 就被強制結束），而且整把鎖的那次執行已經不在、資料夾超過 600 秒沒有變動（`find -mmin +10`；macOS 實測 595 秒不算、601 秒算）、`ps` 列得出全部程序，而且確定這台電腦上沒有其他正在跑的 `weekly_update_check.sh`（自己、呼叫它的上層程序與自己的子 shell 不算）。時間讀不到或在未來、`ps` 列不出來、找其他執行的那一步失敗或沒有明確回答「沒有」、有別的執行在跑，都照舊擋住。要刪 `takeover/owner` 之前會再讀一次，內容和剛才判斷的不同（別的執行剛寫進去）就不動；沒有 `owner` 檔時只移除空資料夾。仍被擋表示那次還在跑、有別的執行在跑，或鎖來自另一台電腦、鎖本身沒有 `owner` 檔（舊版留下的）：先看最新的報告與 `ps` 確認，確定沒有在跑才請使用者自己移除那個資料夾。
 - `python3` 變成系統內建版或缺少模組：只回報，不自動修，請使用者決定。
-- 升級後某個關鍵服務起不來：回報為阻塞問題，不要自行降版。
+- 升級後某個關鍵服務起不來：回報為阻塞問題，不要自行降版；把退回方式與驗證準備好（見〈要退回上一版時〉），由使用者決定。
+
+## 要退回上一版時
+
+所有更新都直接裝，所以動手前就要知道裝壞了怎麼退、退完怎麼驗。逐類的退回指令、哪些退不了、怎麼不被下週再升上去，見 `references/rollback.md`。原則三條：
+
+- 舊版號在那一輪的報告與 log 裡（各區的「現有版本 < 最新版」）；先確認問題是這次升級造成的，上游已有修正或繞過方式時優先用那個。
+- 退不退由使用者決定。Agent 列出要跑的指令、會影響什麼、退完用哪個檢查確認，不自己降版，也不自己釘住或暫停更新。
+- 退完重跑當初失敗的檢查，回報寫清楚從哪一版退到哪一版、有沒有釘住、什麼條件下再升級；釘住或暫停的項目記進專案交接檔。
 
 ## 驗收標準
 
-- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests < /dev/null` 執行報告回歸（`BASH_BIN=/opt/homebrew/bin/bash` 再跑一次測 bash 5）；測試跑的是拿掉三行 `brew shellenv`（Apple 晶片、Intel、Linux 三個位置）的引擎複本，環境從零建立：HOME 是暫存資料夾，PATH 只有放假指令與守門指令（記錄後失敗）的資料夾加上系統資料夾，沒有 Homebrew 的資料夾；每份測試設定的開頭都是全部關閉的安全設定。所以參數或設定檢查改壞了，也碰不到真的 brew／npm／uv，不會更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息、dry-run／apply 的計數及退出碼、只回報版本區與 `pypi_status` 的版本比對（用假的 curl 與 dist-info，不連網），以及反向情況：查詢失敗不能寫成已是最新或 0 個、npm 的錯誤物件不能被當成套件安裝、npm 不降版也不覆蓋 link、uv 只升級自己的 Python、釘住與停用的套件不算已升級、App 開不回來算警告、大版本標示、MCP 其他狀態、設定函式裡的 `exit`／`trap`、設定檔語法錯誤與載入中斷、鎖被佔、`--init-config` 不覆寫，以及後續修正的：全域鎖（不同報告資料夾互擋、`owner` 內容、過期鎖接手、三個同時搶只有一個接手、別台與沒有 `owner` 的鎖不動、`ps` 讀不到程序表時不接手、接手到一半被強制結束留下的 `takeover` 資料夾會被清掉；沒有 `owner` 的 `takeover` 只在超過 600 秒沒動、確定沒有別的執行、`ps` 列得出程序時才清，剛建的、時間在未來的、有別的執行、`ps` 或找其他執行的 awk 失敗時照舊擋住，清之前別人剛寫進去的 `owner` 不刪，上層程序帶引擎檔名不算別的執行；這組測試用獨一無二檔名的引擎複本，不受電腦上其他程序影響）、各步驟的時間上限（連同子程序一起停、沒有 perl 的警告、受限的步驟照舊在前景跑：Ctrl-C 送得到、設定函式裡的 `wait` 不會等看門狗、只對引擎送 TERM 時最多等到該步的上限、很短的步驟不會讓看門狗盯錯程序、上一步晚到的看門狗不會把下一步判成逾時、留在背景的程序佔住輸出時上限照樣有效）、整批升級成功後仍落後、cask 的 `target` 名稱、uv Python 變體、launchd log 資料夾、Linux 的 Homebrew 位置，還有第二輪審查的：整批升級失敗後只標仍落後的、相似名稱不互相誤判、npm 回非 0 的空物件、指名的設定檔不存在與 `--apply` 沒有設定檔、用執行檔名稱找 App、迴圈裡的指令不吃掉清單、TERM／HUP 中斷的結尾。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
+- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests < /dev/null` 執行報告回歸（同一個資料夾的 `test_repeat_warnings.py` 測重複警告的比對：連續週數、中斷後重算、漏跑一週後重算、同一週只算一份、套件名裡的數字不混在一起、報告讀不到時的訊息與結束碼、dry-run 不混入、唯讀）（`BASH_BIN=/opt/homebrew/bin/bash` 再跑一次測 bash 5）；測試跑的是拿掉三行 `brew shellenv`（Apple 晶片、Intel、Linux 三個位置）的引擎複本，環境從零建立：HOME 是暫存資料夾，PATH 只有放假指令與守門指令（記錄後失敗）的資料夾加上系統資料夾，沒有 Homebrew 的資料夾；每份測試設定的開頭都是全部關閉的安全設定。所以參數或設定檢查改壞了，也碰不到真的 brew／npm／uv，不會更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息、dry-run／apply 的計數及退出碼、只回報版本區與 `pypi_status` 的版本比對（用假的 curl 與 dist-info，不連網），以及反向情況：查詢失敗不能寫成已是最新或 0 個、npm 的錯誤物件不能被當成套件安裝、npm 不降版也不覆蓋 link、uv 只升級自己的 Python、釘住與停用的套件不算已升級、App 開不回來算警告、大版本標示、MCP 其他狀態、設定函式裡的 `exit`／`trap`、設定檔語法錯誤與載入中斷、鎖被佔、`--init-config` 不覆寫，以及後續修正的：全域鎖（不同報告資料夾互擋、`owner` 內容、過期鎖接手、三個同時搶只有一個接手、別台與沒有 `owner` 的鎖不動、`ps` 讀不到程序表時不接手、接手到一半被強制結束留下的 `takeover` 資料夾會被清掉；沒有 `owner` 的 `takeover` 只在超過 600 秒沒動、確定沒有別的執行、`ps` 列得出程序時才清，剛建的、時間在未來的、有別的執行、`ps` 或找其他執行的 awk 失敗時照舊擋住，清之前別人剛寫進去的 `owner` 不刪，上層程序帶引擎檔名不算別的執行；這組測試用獨一無二檔名的引擎複本，不受電腦上其他程序影響）、各步驟的時間上限（連同子程序一起停、沒有 perl 的警告、受限的步驟照舊在前景跑：Ctrl-C 送得到、設定函式裡的 `wait` 不會等看門狗、只對引擎送 TERM 時最多等到該步的上限、很短的步驟不會讓看門狗盯錯程序、上一步晚到的看門狗不會把下一步判成逾時、留在背景的程序佔住輸出時上限照樣有效）、整批升級成功後仍落後、cask 的 `target` 名稱、uv Python 變體、launchd log 資料夾、Linux 的 Homebrew 位置，還有第二輪審查的：整批升級失敗後只標仍落後的、相似名稱不互相誤判、npm 回非 0 的空物件、指名的設定檔不存在與 `--apply` 沒有設定檔、用執行檔名稱找 App、迴圈裡的指令不吃掉清單、TERM／HUP 中斷的結尾。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
 - `--print-config` 顯示的設定與使用者的意圖一致。
 - `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update`、全部 `CHECKS` 與 `claude mcp list` 連線檢查（各自要設定檔有開才跑，見步驟 4），驗收時不要把這些副作用當成異常；只想看落後清單時加 `--quick`，三者都略過，也關掉 Homebrew 的自動更新（只能搭配 `--dry-run`；`STATUS_COMMANDS` 與 `VERSION_COMMANDS` 照跑）。
 - `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
@@ -336,6 +461,44 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.launchd.pli
 </plist>
 AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_ASSETS_WEEKLY_UPDATE_LAUNCHD_PLIST_TEMPLATE_FDB38A2EA9
 
+# weekly-update-check/references/rollback.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/references/rollback.md")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/rollback.md" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_ROLLBACK_MD_61F41DC0E4'
+# 要退回上一版時
+
+每週更新直接裝最新版，所以要先知道裝壞了怎麼退、退完怎麼確認。退不退由使用者決定；Agent 只準備好指令與驗證方式，不自己降版（`SKILL.md`〈停止條件〉）。
+
+下面每一類的指令都用本機的 `--help` 核對過寫法（2026-12-29）；標「依文件，未實跑」的沒有真的退過一次。
+
+## 先做的三件事
+
+1. **找到舊版號**：那一輪的報告在各區寫「現有版本 < 最新版」，升級前的版本就是左邊那個；uv Python 與自訂安裝器看報告旁的 `.uv.log`、`.installers.log`。
+2. **確認是這次升級造成的**：對照上一份報告，同一個檢查上週是 ✅、這週同一個工具剛升級，才往退版想；上週就已經警告的，退版多半沒用。
+3. **先看上游有沒有修**：升級說明或 issue 已經有修正版或繞過方式時，優先照那個做，不退版。
+
+## 各類怎麼退
+
+| 類別 | 退回方式 | 退不了或要注意的 |
+| :-- | :-- | :-- |
+| Homebrew formula | 有帶版本的 formula 時（`brew search <名稱>@` 查得到，例如 `<名稱>@<大版本>`）改裝那一個。沒有的話 Homebrew 不提供「裝指定舊版」的一般指令 | `brew upgrade` 結束後預設會清掉舊版（`brew upgrade --help`：沒設 `HOMEBREW_NO_INSTALL_CLEANUP` 就跑 cleanup），所以舊版通常已經不在本機。`brew extract` 能從歷史做出舊版 formula，但它是開發者指令，執行就會把 Homebrew 切到開發者模式（連看 `--help` 也會；實測），之後 `brew update` 改追主線；用完要 `brew developer off` |
+| Homebrew cask（App） | 沒有通用的退版指令。到該 App 官方網站下載舊版安裝檔，由使用者自己裝 | 自動更新的 App 可能自己再升上去 |
+| npm 全域套件 | `npm view <套件> versions` 看有哪些版本，`npm install -g <套件>@<舊版號>` 裝回去 | 引擎每週對落後的套件裝最新版，沒有單一套件的保留清單：退回後下週會再升上來。要留在舊版，上游修好前只能把 `UPDATE_NPM` 設 0（所有 npm 套件都暫停），或每週再退一次 |
+| uv 工具 | `uv tool install '<套件>==<舊版號>' --force`（依文件，未實跑） | 裝的時候帶了版本限制，之後 `uv tool upgrade` 會照那個限制走（`uv help tool upgrade`），所以每週更新不會再把它升上去；要解除就不帶版本再裝一次 |
+| uv 管的 Python | `uv python install <完整版號>` 裝回舊的小版本（依文件，未實跑） | 用到它的 venv 要確認指到哪一個版本；NotebookLM CLI 那類綁鑰匙圈的工具換直譯器後要重新登入檢查 |
+| 自訂安裝器（`EXTRA_INSTALLERS`） | 各安裝器自己的方式：從 `.installers.log` 找舊版號，用同一個套件管理工具指名舊版裝回去 | 安裝器設計成每次抓最新版，下週會再升；要保留得暫時把那一項從設定檔拿掉 |
+
+## 不想被再升上去時
+
+- Homebrew：`brew pin <名稱>`（formula 與 cask 都能釘，`brew pin --help`）。引擎把被釘住的另外列出、不升級也不關 App；修好後 `brew unpin <名稱>`。
+- 其他類別見上表右欄。釘住或暫停都是暫時的：在專案的交接檔記下「釘了什麼、為什麼、什麼條件下解除」，否則會一直留在舊版。
+
+## 退完怎麼驗
+
+1. 那個工具自己的版本指令，確認版號是舊的那個。
+2. 重跑當初失敗的那個檢查；不知道是哪個指令時，跑 `--dry-run`（會跑設定檔的全部檢查，副作用見 `SKILL.md`〈第一次設定〉第 4 步），看那一項回到 ✅。
+3. 回報寫清楚：退了什麼、從哪一版退到哪一版、有沒有釘住或暫停、什麼時候再試一次升級。
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_ROLLBACK_MD_61F41DC0E4
+
 # weekly-update-check/references/scheduling.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md")"
 cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_SCHEDULING_MD_D5270E7B0E'
@@ -386,6 +549,189 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
 - 結束碼是 128 加訊號編號（例如 TERM 143、HUP 129、INT 130、QUIT 131），報告結尾有「這次執行被中斷（收到 …）」那一行時，排程或系統在中途停掉了這一輪：照當時的失敗數回報，說明後面的步驟沒有跑；報告裡「中斷前為了升級關掉的 … 已重新開啟／沒能重新開啟」那幾行也要轉告。
 - 回報內容符合 SKILL.md 的四區格式。
 AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_SCHEDULING_MD_D5270E7B0E
+
+# weekly-update-check/scripts/repeat_warnings.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/repeat_warnings.py")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/repeat_warnings.py" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_REPEAT_WARNINGS_PY_093178F570'
+#!/usr/bin/env python3
+"""Which warnings in the newest weekly report were already there in earlier weeks.
+
+The engine writes every warning again each week, so the same line can be reported to the
+user week after week. This helper compares the newest report with the earlier ones and says,
+for each warning or failure line, whether it is new or how many weekly reports in a row have
+carried it. It reads the report folder and writes nothing.
+
+Reports are grouped by ISO week; a week with several reports counts once, by its last one.
+"In a row" goes by the reports' dates, not by how many reports there are: walking back from
+the newest, the count stops at the first week that lacks the warning, at a report that cannot
+be read, or where two neighbouring weekly reports are more than 10 days apart (a week in which
+nothing ran is not a week the warning was seen).
+
+Two lines are the same warning when they sit under the same heading and their text matches
+after the trailing log pointer is dropped and version numbers, dates and times are replaced by
+"#". Only those are replaced: a dotted number (1.20.0, v2.3-rc1), YYYYmmdd-HHMMSS, YYYY-MM-DD
+and HH:MM[:SS]. A plain whole number stays, and so does a number right after "@", because
+there it names the thing itself: node@22 and node@24, or python@3.12 and python@3.13, are
+different packages and their failures are different warnings.
+
+Output:
+  REPORT <file> earlier_weeks=<n>
+  NEW    <mark> [<heading>] <text>
+  REPEAT weeks=<n> since=<YYYY-MM-DD> escalate=yes|no <mark> [<heading>] <text>
+  SUMMARY new=<n> repeated=<n> escalate=<n>
+weeks counts the newest report too, so weeks=2 means "also last week".
+Exit codes: 0 done (also when nothing repeats), 2 bad arguments or no report to read (none in
+the folder, the folder cannot be listed, or the newest report cannot be opened). An earlier
+report that cannot be opened ends the count there and is named on stderr; the exit code stays 0.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import os
+import re
+import sys
+from pathlib import Path
+
+REPORT_NAME = re.compile(r"^(\d{8})-(\d{6})(?:-\d+)?-(apply|dry-run)\.md$")
+MARKS = ("⚠️", "⛔")
+LOG_POINTER = re.compile(r"（詳見 [^（）]*）\s*$")
+DEFAULT_ESCALATE_WEEKS = 3
+# Weekly runs are 7 days apart; a late or manual run can add a few days. Beyond this a week was missed.
+MAX_GAP_DAYS = 10
+# What changes from week to week without making it another warning.
+VOLATILE = re.compile(
+    r"\d{8}-\d{6}"                              # report and log stamps
+    r"|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?"  # dates, with or without a time
+    r"|(?<![\d:])\d{1,2}:\d{2}(?::\d{2})?(?![\d:])"  # times
+    r"|(?<![\w.@])v?\d+(?:\.\d+)+(?:[-_+][0-9A-Za-z.]+)*"  # dotted versions, not right after @
+)
+
+
+def warning_key(heading: str, mark: str, text: str) -> str:
+    return heading + "|" + mark + "|" + VOLATILE.sub("#", text)
+
+
+def default_report_dir() -> Path:
+    if os.environ.get("WEEKLY_UPDATE_REPORT_DIR"):
+        return Path(os.environ["WEEKLY_UPDATE_REPORT_DIR"])
+    base = os.environ.get("AGENT_DATA_HOME") or str(Path.home() / ".local/share/agent-tools")
+    return Path(base) / "weekly-update-check"
+
+
+def weekly_reports(folder: Path, mode: str) -> list[tuple[dt.datetime, Path]]:
+    """One report per ISO week (the last one of that week), newest first."""
+    per_week: dict[tuple[int, int], tuple[dt.datetime, Path]] = {}
+    for entry in sorted(folder.iterdir()) if folder.is_dir() else []:  # OSError is the caller's to report
+        m = REPORT_NAME.match(entry.name)
+        if not m or not entry.is_file() or (mode != "any" and m.group(3) != mode):
+            continue
+        try:
+            when = dt.datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S")
+        except ValueError:
+            continue
+        week = tuple(when.isocalendar()[:2])
+        if week not in per_week or (when, entry.name) > (per_week[week][0], per_week[week][1].name):
+            per_week[week] = (when, entry)
+    return sorted(per_week.values(), key=lambda item: item[0], reverse=True)
+
+
+def warning_lines(report: Path) -> list[tuple[str, str, str, str]]:
+    """(key, mark, heading, text) for each warning or failure bullet, in file order, without duplicates."""
+    found, seen, heading = [], set(), ""
+    for raw in report.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            continue
+        if not line.startswith("- "):
+            continue
+        body = line[2:].lstrip()
+        mark = next((m for m in MARKS if body.startswith(m)), None)
+        if mark is None:
+            continue
+        text = LOG_POINTER.sub("", body[len(mark):].strip())
+        key = warning_key(heading, mark, text)
+        if key not in seen:
+            seen.add(key)
+            found.append((key, mark, heading, text))
+    return found
+
+
+def compare(reports: list[tuple[dt.datetime, Path]], escalate_weeks: int = DEFAULT_ESCALATE_WEEKS,
+            unreadable: list[Path] | None = None) -> list[dict]:
+    """One row per warning of the newest report. Raises OSError when that report cannot be read;
+    an earlier one that cannot be read is appended to `unreadable` and ends the chain there."""
+    newest = warning_lines(reports[0][1])
+    chain = []  # (date, keys) of the earlier weekly reports that follow one another without a missed week
+    previous = reports[0][0]
+    for when, path in reports[1:]:
+        if (previous.date() - when.date()).days > MAX_GAP_DAYS:
+            break
+        try:
+            keys = {item[0] for item in warning_lines(path)}
+        except OSError:
+            if unreadable is not None:
+                unreadable.append(path)
+            break
+        chain.append((when, keys))
+        previous = when
+    rows = []
+    for key, mark, heading, text in newest:
+        weeks, since = 1, reports[0][0]
+        for when, keys in chain:
+            if key not in keys:
+                break
+            weeks, since = weeks + 1, when
+        rows.append({"mark": mark, "heading": heading, "text": text, "weeks": weeks,
+                     "since": since.date().isoformat(), "escalate": weeks >= escalate_weeks})
+    return rows
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Tell new warnings in the newest weekly report from ones repeated "
+                                             "from earlier weeks (read-only).")
+    ap.add_argument("--report-dir", help="folder with the weekly reports (default: $WEEKLY_UPDATE_REPORT_DIR, else "
+                                         "${AGENT_DATA_HOME:-~/.local/share/agent-tools}/weekly-update-check)")
+    ap.add_argument("--mode", choices=("apply", "dry-run", "any"), default="apply",
+                    help="which reports to compare (default apply: a dry run skips installs, so its warnings differ)")
+    ap.add_argument("--escalate-weeks", type=int, default=DEFAULT_ESCALATE_WEEKS,
+                    help=f"mark a warning escalate=yes from this many weeks in a row (default {DEFAULT_ESCALATE_WEEKS})")
+    args = ap.parse_args(argv)
+    if args.escalate_weeks < 2:
+        ap.error("--escalate-weeks must be 2 or more")
+    folder = Path(args.report_dir).expanduser() if args.report_dir else default_report_dir()
+    try:
+        reports = weekly_reports(folder, args.mode)
+    except OSError as err:
+        print(f"cannot list the report folder {folder}: {err.strerror or err.__class__.__name__}", file=sys.stderr)
+        return 2
+    if not reports:
+        print(f"no {args.mode} report found in {folder}", file=sys.stderr)
+        return 2
+    unreadable: list[Path] = []
+    try:
+        rows = compare(reports, args.escalate_weeks, unreadable)
+    except OSError as err:
+        print(f"cannot read the newest report {reports[0][1]}: {err.strerror or err.__class__.__name__}", file=sys.stderr)
+        return 2
+    for path in unreadable:
+        print(f"note: earlier report could not be read, weeks are counted only back to it: {path}", file=sys.stderr)
+    print(f"REPORT {reports[0][1]} earlier_weeks={len(reports) - 1}")
+    for row in rows:
+        label = f"{row['mark']} [{row['heading']}] {row['text']}"
+        if row["weeks"] == 1:
+            print(f"NEW    {label}")
+        else:
+            print(f"REPEAT weeks={row['weeks']} since={row['since']} escalate={'yes' if row['escalate'] else 'no'} {label}")
+    repeated = [row for row in rows if row["weeks"] > 1]
+    print(f"SUMMARY new={len(rows) - len(repeated)} repeated={len(repeated)} escalate={sum(row['escalate'] for row in rows)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_REPEAT_WARNINGS_PY_093178F570
 
 # weekly-update-check/scripts/weekly_update_check.sh
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh")"
@@ -1726,6 +2072,175 @@ printf '%s\n' "$REPORT"
 [ "$FAILURES" -eq 0 ] || exit 1
 AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_WEEKLY_UPDATE_CHECK_SH_35426F08C8
 chmod +x "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh"
+
+# weekly-update-check/scripts/tests/test_repeat_warnings.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/tests/test_repeat_warnings.py")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/tests/test_repeat_warnings.py" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_TESTS_TEST_REPEAT_WARNINGS_PY_EC4B7B02FF'
+"""Tests for scripts/repeat_warnings.py (new warnings versus ones repeated from earlier weeks)."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "repeat_warnings.py"
+
+EDGE = "- ⚠️ 語音合成檢查（失敗時會落到本機聲音）（詳見 /tmp/reports/{stamp}-apply.md.checks.log）"
+PIN = "- ⚠️ demo-tool 已裝 1.{n}.0，比 latest 1.{n}.1 新，沒有更換"
+FAILED = "- ⛔ 檢查失敗：快照還原"
+
+
+def report(*lines):
+    return "\n".join(["# 每週更新檢查", "", "## npm 全域套件", "", "- ✅ 已是最新", "", "## 驗證", "", *lines, "",
+                      "失敗步驟：0／警告：0", ""])
+
+
+class RepeatWarningsTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, stamp, *lines, mode="apply"):
+        text = report(*[line.format(stamp=stamp, n=int(stamp[6:8])) for line in lines])
+        (self.dir / f"{stamp}-{mode}.md").write_text(text, encoding="utf-8")
+
+    def run_script(self, *extra):
+        return subprocess.run([sys.executable, str(SCRIPT), "--report-dir", str(self.dir), *extra],
+                              capture_output=True, text=True, timeout=60)
+
+    def test_first_report_has_only_new_lines(self):
+        self.write("20261206-040000", EDGE)
+        res = self.run_script()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("earlier_weeks=0", res.stdout)
+        self.assertIn("NEW    ⚠️ [驗證] 語音合成檢查（失敗時會落到本機聲音）", res.stdout)
+        self.assertNotIn("詳見", res.stdout)
+        self.assertIn("SUMMARY new=1 repeated=0 escalate=0", res.stdout)
+
+    def test_repeat_counts_weeks_in_a_row_and_escalates_at_three(self):
+        self.write("20261206-040000", EDGE)
+        self.write("20261213-040000", EDGE, PIN)
+        self.write("20261220-040000", EDGE, PIN, FAILED)
+        res = self.run_script()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("REPEAT weeks=3 since=2026-12-06 escalate=yes ⚠️ [驗證] 語音合成檢查", res.stdout)
+        # the version numbers in the line changed week to week; it is still the same warning
+        self.assertIn("REPEAT weeks=2 since=2026-12-13 escalate=no ⚠️ [驗證] demo-tool 已裝 1.20.0", res.stdout)
+        self.assertIn("NEW    ⛔ [驗證] 檢查失敗：快照還原", res.stdout)
+        self.assertIn("SUMMARY new=1 repeated=2 escalate=1", res.stdout)
+        self.assertIn("escalate=yes ⚠️ [驗證] demo-tool", self.run_script("--escalate-weeks", "2").stdout)
+
+    def test_a_week_without_the_warning_restarts_the_count(self):
+        self.write("20261206-040000", EDGE)
+        self.write("20261213-040000", PIN)
+        self.write("20261220-040000", EDGE)
+        self.assertIn("NEW    ⚠️ [驗證] 語音合成檢查", self.run_script().stdout)
+
+    def test_same_week_counts_once_and_dry_runs_are_left_out(self):
+        self.write("20261213-040000", EDGE)
+        self.write("20261214-090000", EDGE)       # Monday of the next ISO week
+        self.write("20261216-090000", EDGE)       # same week as the 14th: a manual rerun
+        self.write("20261217-090000", PIN, mode="dry-run")
+        res = self.run_script()
+        self.assertIn("20261216-090000-apply.md earlier_weeks=1", res.stdout)
+        self.assertIn("REPEAT weeks=2 since=2026-12-13", res.stdout)
+        any_mode = self.run_script("--mode", "any").stdout
+        self.assertIn("20261217-090000-dry-run.md", any_mode)
+        self.assertIn("NEW    ⚠️ [驗證] demo-tool", any_mode)
+
+    def test_same_text_under_another_heading_is_a_different_warning(self):
+        self.write("20261206-040000", EDGE)
+        (self.dir / "20261213-040000-apply.md").write_text(
+            "# 每週更新檢查\n\n## 自訂安裝器\n\n" + EDGE.format(stamp="x") + "\n", encoding="utf-8")
+        self.assertIn("NEW    ⚠️ [自訂安裝器] 語音合成檢查", self.run_script().stdout)
+
+    def test_no_report_and_bad_arguments(self):
+        res = self.run_script()
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("no apply report found", res.stderr)
+        self.write("20261206-040000", EDGE)
+        self.assertEqual(self.run_script("--escalate-weeks", "1").returncode, 2)
+
+    def test_whole_numbers_and_names_after_at_keep_warnings_apart(self):
+        node = "- ⛔ brew upgrade node@{v} 失敗（結束碼 1）"
+        self.write("20261206-040000", node.format(v=22), "- ⚠️ python@3.12 沒有升級", "- ⚠️ 3 個套件沒有升級")
+        self.write("20261213-040000", node.format(v=24), "- ⚠️ python@3.13 沒有升級", "- ⚠️ 5 個套件沒有升級",
+                   "- ⚠️ demo 1.2.3 於 2026-12-13 04:00:07 檢查逾時（log 20261213-040000）")
+        self.write("20261220-040000", node.format(v=24), "- ⚠️ python@3.13 沒有升級", "- ⚠️ 5 個套件沒有升級",
+                   "- ⚠️ demo v1.3.0-rc1 於 2026-12-20 04:01:12 檢查逾時（log 20261220-040103）")
+        res = self.run_script()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        # node@22 failed two weeks ago; node@24 is another package and has failed for two weeks, not three
+        self.assertIn("REPEAT weeks=2 since=2026-12-13 escalate=no ⛔ [驗證] brew upgrade node@24 失敗", res.stdout)
+        self.assertIn("REPEAT weeks=2 since=2026-12-13 escalate=no ⚠️ [驗證] python@3.13 沒有升級", res.stdout)
+        self.assertIn("REPEAT weeks=2 since=2026-12-13 escalate=no ⚠️ [驗證] 5 個套件沒有升級", res.stdout)
+        # a version, a date, a time and a log stamp changed; still the same warning
+        self.assertIn("REPEAT weeks=2 since=2026-12-13 escalate=no ⚠️ [驗證] demo v1.3.0-rc1 於", res.stdout)
+        self.assertIn("SUMMARY new=0 repeated=4 escalate=0", res.stdout)
+
+    def test_a_missed_week_ends_the_run_of_weeks(self):
+        self.write("20261115-040000", EDGE)
+        self.write("20261122-040000", EDGE)
+        # nothing ran on 11-29
+        self.write("20261206-040000", EDGE)
+        self.write("20261213-040000", EDGE)
+        self.write("20261220-040000", EDGE)
+        res = self.run_script()
+        self.assertIn("earlier_weeks=4", res.stdout)
+        self.assertIn("REPEAT weeks=3 since=2026-12-06 escalate=yes ⚠️ [驗證] 語音合成檢查", res.stdout)
+
+    def test_several_reports_within_days_are_not_several_weeks(self):
+        self.write("20261213-040000", EDGE)
+        for stamp in ("20261214-090000", "20261215-090000", "20261217-090000", "20261219-230000", "20261220-040000"):
+            self.write(stamp, EDGE)  # reruns in the week that ends with the scheduled run on the 20th
+        res = self.run_script()
+        self.assertIn("20261220-040000-apply.md earlier_weeks=1", res.stdout)
+        self.assertIn("REPEAT weeks=2 since=2026-12-13 escalate=no", res.stdout)
+        # a run one day late still follows the week before it
+        self.write("20261228-040000", EDGE)
+        self.assertIn("REPEAT weeks=3 since=2026-12-13 escalate=yes", self.run_script().stdout)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read every file")
+    def test_report_that_cannot_be_read_is_a_message_not_a_traceback(self):
+        self.write("20261206-040000", EDGE)
+        self.write("20261213-040000", EDGE)
+        self.write("20261220-040000", EDGE)
+        newest, middle = self.dir / "20261220-040000-apply.md", self.dir / "20261213-040000-apply.md"
+        newest.chmod(0)
+        res = self.run_script()
+        newest.chmod(0o600)
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("cannot read the newest report", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(res.stdout, "")
+        middle.chmod(0)
+        res = self.run_script()
+        middle.chmod(0o600)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("earlier report could not be read", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("NEW    ⚠️ [驗證] 語音合成檢查", res.stdout)  # cannot say it was there last week
+        self.dir.chmod(0)
+        res = self.run_script()
+        self.dir.chmod(0o700)
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+
+    def test_reads_only(self):
+        self.write("20261206-040000", EDGE)
+        self.write("20261213-040000", EDGE)
+        before = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in self.dir.iterdir()}
+        self.run_script()
+        self.assertEqual(before, {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in self.dir.iterdir()})
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_TESTS_TEST_REPEAT_WARNINGS_PY_EC4B7B02FF
 
 # weekly-update-check/scripts/tests/test_reports.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/tests/test_reports.py")"
@@ -3435,7 +3950,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_TESTS_TEST_REPORTS_PY_1BBD1AA34D
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "weekly-update-check：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "weekly-update-check：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "weekly-update-check：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "weekly-update-check：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/weekly-update-check/SKILL.md" && echo "weekly-update-check installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

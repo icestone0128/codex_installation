@@ -130,10 +130,199 @@ cat "$T/sample_zh_去識別化.txt"
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- deid ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "deid：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "deid：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/deid"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+assets/deid-installer/README.md
+assets/deid-installer/USAGE.md
+assets/deid-installer/app/references/policy-default.yaml
+assets/deid-installer/app/scripts/airlock.py
+assets/deid-installer/app/scripts/deid_gui.py
+assets/deid-installer/app/scripts/deid_launcher.py
+assets/deid-installer/app/scripts/deid_restore.py
+assets/deid-installer/app/scripts/deid_warmup.py
+assets/deid-installer/app/scripts/lib/__init__.py
+assets/deid-installer/app/scripts/lib/batch.py
+assets/deid-installer/app/scripts/lib/cryptobox.py
+assets/deid-installer/app/scripts/lib/deid_core.py
+assets/deid-installer/app/scripts/lib/detect_llm.py
+assets/deid-installer/app/scripts/lib/detect_ner.py
+assets/deid-installer/app/scripts/lib/detect_roster.py
+assets/deid-installer/app/scripts/lib/detect_rules.py
+assets/deid-installer/app/scripts/lib/en_names.py
+assets/deid-installer/app/scripts/lib/engine.py
+assets/deid-installer/app/scripts/lib/errorlog.py
+assets/deid-installer/app/scripts/lib/mapfile.py
+assets/deid-installer/app/scripts/lib/mapstore.py
+assets/deid-installer/app/scripts/lib/messages_zh.py
+assets/deid-installer/app/scripts/lib/office_convert.py
+assets/deid-installer/app/scripts/lib/pipeline.py
+assets/deid-installer/app/scripts/lib/policy.py
+assets/deid-installer/app/scripts/lib/readers/__init__.py
+assets/deid-installer/app/scripts/lib/readers/_encoding.py
+assets/deid-installer/app/scripts/lib/readers/docx_reader.py
+assets/deid-installer/app/scripts/lib/readers/image_reader.py
+assets/deid-installer/app/scripts/lib/readers/name_column.py
+assets/deid-installer/app/scripts/lib/readers/ocr.py
+assets/deid-installer/app/scripts/lib/readers/office_xml.py
+assets/deid-installer/app/scripts/lib/readers/pdf_reader.py
+assets/deid-installer/app/scripts/lib/readers/tabular.py
+assets/deid-installer/app/scripts/lib/readers/text_md.py
+assets/deid-installer/app/scripts/lib/restore.py
+assets/deid-installer/app/scripts/lib/scanners.py
+assets/deid-installer/app/scripts/lib/session.py
+assets/deid-installer/app/scripts/lib/settings.py
+assets/deid-installer/app/scripts/lib/transform.py
+assets/deid-installer/app/scripts/lib/verify.py
+assets/deid-installer/app/scripts/requirements-dnd.txt
+assets/deid-installer/app/scripts/requirements-ner.txt
+assets/deid-installer/app/scripts/requirements-ocr-mac-arm.txt
+assets/deid-installer/app/scripts/requirements-ocr-mac-intel.txt
+assets/deid-installer/app/scripts/requirements-ocr-win.txt
+assets/deid-installer/app/scripts/requirements.txt
+assets/deid-installer/app/scripts/tests/fixtures/make_fixtures.py
+assets/deid-installer/app/scripts/tests/fixtures/make_office_fixtures.py
+assets/deid-installer/app/scripts/tests/fixtures/roster.txt
+assets/deid-installer/app/scripts/tests/fixtures/sample_zh.txt
+assets/deid-installer/app/scripts/tests/test_batch_known_values.py
+assets/deid-installer/app/scripts/tests/test_detect_rules.py
+assets/deid-installer/app/scripts/tests/test_entrypoints.py
+assets/deid-installer/app/scripts/tests/test_name_tables.py
+assets/deid-installer/app/scripts/tests/test_ocr_unread.py
+assets/deid-installer/app/scripts/tests/test_office_formats.py
+assets/deid-installer/app/scripts/tests/test_output_location.py
+assets/deid-installer/app/scripts/tests/test_phase0.py
+assets/deid-installer/app/scripts/tests/test_phase1to4.py
+assets/deid-installer/app/scripts/tests/test_reversible_xlsx.py
+assets/deid-installer/app/scripts/tests/test_selfcheck_1219.py
+assets/deid-installer/app/scripts/tests/test_student.py
+assets/deid-installer/app/scripts/tests/test_table_header_row.py
+assets/deid-installer/app/scripts/tests/test_table_roster.py
+assets/deid-installer/app/scripts/tests/test_variants.py
+assets/deid-installer/assets/deid.bat
+assets/deid-installer/assets/deid.command
+assets/deid-installer/assets/deid_gui.command
+assets/deid-installer/assets/deid_restore.bat
+assets/deid-installer/assets/deid_restore.command
+assets/deid-installer/assets/place_desktop_launcher.ps1
+assets/deid-installer/assets/roster-example.txt
+assets/deid-installer/install.bat
+assets/deid-installer/install.sh
+references/install.md
+scripts/check_residual.py
+scripts/deid_guard_hook.py
+scripts/install_deid.sh
+scripts/tests/test_check_residual.py
+scripts/tests/test_deid_guard_hook.py
+scripts/tests/test_install_deid.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "deid：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/deid.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "deid：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/deid.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "deid：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "deid：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "deid：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/deid"
 # deid/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/SKILL.md")"
@@ -25931,8 +26120,10 @@ T="$(mktemp -d)"
 export AIRLOCK_HOME="$T/home" AIRLOCK_KEY_BACKEND=file DEID_SETTINGS_FILE="$T/settings.json"
 export AIRLOCK_NER_DIR="$HOME/.deid/app/assets/models/ckip-albert-tiny-ner"
 cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
-for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
+n=0; ok=0; for fp in tests/test_*.py; do n=$((n+1)); out="$(~/.deid/venv/bin/python "$fp" | tail -n 1)"; echo "$fp: $out"; [ "$out" = "ALL GREEN" ] && ok=$((ok+1)); done; echo "ALL_GREEN=$ok FILES=$n"; [ "$ok" -eq "$n" ]
 ```
+
+每一行先印檔名再印那一支的最後一行；最後的 `ALL_GREEN=` 要等於 `FILES=`（這時整行的結束碼才是 0）。少一支就回頭找哪個檔名後面不是 `ALL GREEN`。
 
 2026-12-27（0.8.10）：15 支、2125 個 PASS、4 個 `SKIP`，新增 `test_name_tables.py`（Word、PowerPoint、文字表格的「姓名」欄：備註留著、同一人同代號、合併儲存格、空白列、表單與菜單不換、五千列的速度）。0.8.9 新增 `test_ocr_unread.py`（圖片與掃描 PDF：行內漏字、整行沒結果、補滿整行、項目符號、框線與標籤圓角不誤塗、長圖與寬圖分段、單行小圖補邊、大標題旁的小字、舊流程照跑一遍、顛倒與拉開的號碼、斷成兩行、成績表不誤認、複查時不整片塗黑、字太小與多頁圖拒絕、圖片附帶資料清除、行號與筆數、缺 OpenCV 或 pypdfium2 時說「沒裝好」，以及真引擎跑韓文姓名、長截圖、單行小圖與寬圖）。
 
@@ -30005,7 +30196,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_INSTALL_DEID_PY_C625CBA8F3
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "deid：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "deid：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "deid：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "deid：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/deid/SKILL.md" && echo "deid installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

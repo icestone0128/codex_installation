@@ -2,7 +2,7 @@
 
 ## Current state
 
-快照（2026-12-29 早上收工更新；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
+快照（2027-01-01 下午更新外部教材那一輪，其餘是 2026-12-29 早上收工的狀態；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
 - **上游核對**：12-28 mathruffian、12-23 外部教材、12-25 Engineering Methods 到 `688f28b1`、12-27 vendor／extra 都做完並推送；12-28 留下的限制 12-29 凌晨全部補完並由沒參與的 Agent 驗收；程式判斷不了、要人看的列在 `100_Todo/backlog.md`〈12-28 mathruffian 程式判斷不了、要人看的〉。12-26 週六自我檢查 8 個技能做完，同日下午到晚上把留下的問題也修完；付費的 `minimax_h3.py`、`ai_video.py` 只剩真的 MiniMax 任務沒驗（要先有金鑰；第一次先送一鏡）。改這支程式會被外掛 `cc-plugin-privacy` 擋，做成腳本由 Arry 執行，不繞過。`mathruffian-dot/math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。外部教材上游預告 12-24 後再出正式版，下週三多半又有大改。
 - **影片**：`code-animation-video` 0.12.9（合成音效 49 種，`sfx_synth.py list`）、`video-processing-automation` 1.4.0、`video-creation-automation` 交片前都要過 `check_render.py`（提早停、缺畫格、閃白閃黑、沒聲音就擋）。影音六個技能重跑時，手改過的檔先改名成 `<檔名>.before-<時間>` 留著（12-29）；`video-creation-automation` 的短片 A／B／C、長片 A1／A2／B／C 風格 12-29 重新量測更新。`local-ai-short-film` 0.29.1 重念台詞會保留付費的原始聲音。`muse-video` 0.3.5（LazyPack Item 69）與 `google-flow-video` 0.5.5 共用專用視窗；Muse 登入的是 Arry 平常用的帳號，拍片一律開副聊天室。試拍成功的一鏡放在 `100_Todo/archive/影片試拍/`（不進 git）。Meta 的 Muse 官方文件（規格、提示詞指南、條款）每週一自動比對。
@@ -25,6 +25,12 @@
 
 ## Next action
 
+- **2027-01-01 外部教材全查那一輪已提交**（12-30 開始，中途額度用完，01-01 收尾）：範圍擴大到六章、直播教材頁與章內外部頁面；新技能 `motion-craft`（Item 70）、`reply-drafter`（Item 71）；影片四個技能的交付關卡（成片量測通過才能進成品資料夾、字幕閘門、略過關卡的標記跟著內容走）；防護 hook 加「遞迴刪除到保護位置」並修漏洞；五輪獨立審查加一次沒有脈絡的清查。經過在 `knowledge/upstream-sources.md`〈2026-12-30 週三外部教材群組〉，報告在 `100_Todo/archive/上游深度核對/20261229-course/`（不進 git）。
+- **Arry 本人要做的（Agent 不能代做）**：① Codex 套用並信任防護，兩台各一次：終端機跑 `apply-agent-guardrails.py --sync-root <SYNC_ROOT> --apply --only codex` → 馬上到 Codex `/hooks` 信任 → 再跑不帶 `--apply` 的檢查看到 `GUARDRAILS_RESULT=ok`（在那之前開工收工的防護檢查會顯示 1 項待處理）。② Obsidian 每日筆記外掛把新筆記位置設成「每日筆記」。③ 接外接碟開系統備份。④ MacBook Air 跑一次 `snapshot-data-layer.sh --verify`。
+- **2027-01-01 Arry 的 48 項決定，分批執行中**：清單與每題的選擇在 `100_Todo/archive/上游深度核對/20261229-course/00-待Arry決定清單.md` 第十節；進度在 `100_Todo/backlog.md`〈2027-01-01 決定的執行〉。和建議不同的：家目錄下 `find` 按檔名清理放行、公開 repo 明寫保留所有權利、行政文件四種都做、多來源組片程式要做、字幕對比門檻連「擋」的線也拉高（先試跑列出新被擋的給 Arry 看）、短片左側安全邊界改 56、Claude 平常用略過權限檢查模式。
+- **交付變嚴，舊專案第一次會被擋**：成片沒量測、字幕沒過閘門、直接算圖到成品資料夾都會停下，訊息會說缺哪一步；剪輯單、音效設定、分鏡檔不認得的欄位會停下（自訂欄位改成底線開頭）。
+- **還沒實跑**：回信技能對真信箱存草稿、每日日記寫進真筆記庫（都只在假資料上走過，要和 Arry 一起試第一次）；每幕量測只用合成專案測過；hook 逾時後三個 Agent 實際是擋還是放行。
+- **外部教材上游 12-30 又有 2 個 commit**（一個技能改版），留給下週三的例行排程。
 - **clasp 登入**：Mac mini 12-29 已換成 Arry 自己的 OAuth 用戶端（Personal、Desktop app），內建用戶端 2027-03-01 停用不影響這台。MacBook Air 如果也用 clasp，要在那台登入一次：同一個 Google 專案再建一個 Desktop app 用戶端、下載 JSON，其餘由 Agent 帶（`clasp-setup/references/own-oauth-client.md`）。登入或用戶端半年沒用會失效，要重新登入。
 - **12-29 Arry 決定**：會考藍圖照官方難易比例（`mock-exam-builder` 0.15.0，113～115 年；學測同日已照做）。
 - **12-29 Arry 決定**：個人風格與品牌設定照最近三支影片的重測修正（`arry-personal-style.yaml` v5.2：短片字幕改白底框逐字變深、大數字襯線粗體、語速每秒 5～6 字；長片語速每秒 5～6 字、只交中文字幕檔；Type 01–03 沒重測、不動）。樣片四支在 `100_Todo/archive/影片風格重測/20261229/samples/personal-*.mp4`（不進 git），還沒用真的旁白與素材做過一整支。

@@ -237,10 +237,131 @@ YYYY-MM-DD-[主題關鍵字].md
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- brainstorm ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "brainstorm：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "brainstorm：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/brainstorm"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+references/agent-adapters.md
+references/builder-check.md
+references/quick-interview.md
+references/quick-plan.md
+references/rdq-method-positioning.md
+references/rdq-method.md
+references/rdq-question-bank.md
+references/rdq-spec-template.md
+references/source-adaptation.md
+references/visual-companion.md
+scripts/check_rdq_spec.py
+scripts/visual_companion.py
+tests/test_check_rdq_spec.py
+tests/test_visual_companion.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "brainstorm：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/brainstorm.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "brainstorm：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/brainstorm.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "brainstorm：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "brainstorm：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "brainstorm：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/brainstorm"
 # brainstorm/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/SKILL.md")"
@@ -250,7 +371,8 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先確認需求與計劃再實作。"
 metadata:
   short-description: 先確認需求與計劃（Quick 或 RDQ），同意後才實作
-  version: "0.3.8"
+  version: "0.3.10"
+  last-updated: "2026-12-30"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
@@ -340,12 +462,14 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 ### Q3. 回顯假設
 
-列出 3–6 個假設，涵蓋目標、範圍、使用者、產出、限制與本次不做的事。只問：「這些理解有哪裡需要修正？」
+列出 3–6 個假設，涵蓋目標、範圍、使用者、產出、限制、本次不做的事，以及怎樣算做好（使用者看得到的結果，一句話）。只問：「這些理解有哪裡需要修正？」
 
 - 分清楚來源：使用者說過的照他的話寫；你自己補的標成「我的提議」並附一句理由。
 - 涉及「怎麼做出來」的選擇（平台、程式語言、函式庫、媒材、工具）時，一定要列進假設。使用者主動談做法或取捨，就把選項與你的推薦攤開；只談成果的，代表把做法交給你，由你決定並各用一行說出來。已有作品時沿用它現在用的東西。
 - 讀到的發現寫成「這對你要的東西代表什麼」，先講最要緊的幾項，照使用者的叫法稱呼；他自己用了檔名、函式這類字眼才附出處。照他說的做達不到目的，就是你該問的問題；只是有個極限或還能多做，用一行備註帶過，不替他加大範圍。細則見 `references/quick-interview.md`〈發現怎麼寫〉。
 - 回顯內容描述的是使用者會看到的東西（畫面、頁面、表格、版面、流程）時，旁邊附幾行文字草圖，讓他看得到再修正。外觀要由使用者決定、文字草圖不夠時，可以問他要不要開〈視覺輔助〉；這個詢問單獨一則訊息，回顯留到下一則。
+- 要做的是工具、網站或 App 時，假設裡另外要有五件事各一行（誰用、在哪用、資料留不留、要不要登入、有沒有不能公開的東西），並寫明需不需要後端、每個會呼叫模型的功能為什麼需要模型：見 `references/quick-interview.md`〈做工具或網站時先定的五件事〉。
+- 要定的是標題、文案口氣、配色、版面這類他說不出要求、看到才知道的東西時，不用問答逼近，先出三四個差異大的小樣：見 `references/quick-interview.md`〈先出小樣再選〉。
 - 使用者說一半以上的假設都不對，代表主題本身就抓偏了：不逐條修補、也不進 Q4，回到 Q1 重新用一句話確認他要規劃的是什麼。
 
 ### Q4. 關鍵釐清
@@ -413,7 +537,7 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 ### Q7 之後：確認後怎麼接
 
-使用者確認執行後，照 `references/quick-plan.md`〈確認後怎麼接〉選下一站（看長相才能拍板、實作新功能、根因未明、其餘四類），選了就用一行告訴他。只用目前環境已有的技能，缺的不在規劃流程裡自行安裝。
+使用者確認執行後，照 `references/quick-plan.md`〈確認後怎麼接〉選下一站（看長相才能拍板、實作新功能、根因未明、其餘四類），選了就用一行告訴他。執行途中自己補的決定與偏離計劃的地方要留紀錄、計劃有存檔時每步標記，照同檔〈執行途中的紀錄〉。只用目前環境已有的技能，缺的不在規劃流程裡自行安裝。
 
 實作或修復告一段落時，回到計劃的「驗收方式」與「停止條件」逐條核對並回報每一條的結果；全部通過就收手，途中想到的改善只記進「後續想法」。
 
@@ -431,7 +555,7 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 RDQ 是需求探索層，適合中大型、高成本或不可逆任務。選定 RDQ 後必須直接讀取：
 
 - `references/rdq-method.md`
-- `references/rdq-question-bank.md` 的對應領域段落
+- `references/rdq-question-bank.md` 的對應領域段落；任務要整理使用者自己的資料，或要對一批資料逐筆判斷時，照該檔〈加掛段判定〉再讀加掛段
 - `references/rdq-spec-template.md`
 
 只有公開介紹、研究或示範 RDQ 方法時，才讀 `references/rdq-method-positioning.md`。
@@ -477,6 +601,7 @@ RDQ 流程：
 - 沒有重問已知事項。
 - RDQ 規格卡可在一個螢幕掃完。
 - 計劃逐欄對過 `references/quick-plan.md`〈交出前逐欄檢查〉。
+- 做工具、網站或 App 的任務，Q3 的假設有那五件事；每個會呼叫模型的功能有一句為什麼。
 - 使用者沒說過動機時：看得出用途的，有用「我的理解是」說出來讓他糾正；看不出來的，有先開放式問過。
 - 沒有因為「他可能還需要更多」就加大範圍；多出來的只寫一行備註。
 - 走 Q2.5 短路徑時，貼出的是完整改動，使用者同意後才動手。
@@ -566,9 +691,9 @@ AGENT_LAZYPACK_BRAINSTORM_REFERENCES_BUILDER_CHECK_MD_7C4726113C
 # brainstorm/references/quick-interview.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/quick-interview.md")"
 cat > "{{SYNC_ROOT}}/skills/brainstorm/references/quick-interview.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_INTERVIEW_MD_9993F64545'
-# Quick 訪談細則：發現怎麼寫、動機與選項怎麼問
+# Quick 訪談細則：發現怎麼寫、動機與選項怎麼問、小樣、工具類必定的事
 
-`SKILL.md`〈Q3〉〈Q4〉各留了一行摘要；這裡是完整寫法。第一次跑 Quick、或回顯與提問寫得不順時讀。
+`SKILL.md`〈Q3〉〈Q4〉各留了一行摘要；這裡是完整寫法。第一次跑 Quick、或回顯與提問寫得不順時讀；要定的是標題、文案、版面這類看了才知道的東西時讀〈先出小樣再選〉；要做的是工具、網站或 App 時讀〈做工具或網站時先定的五件事〉。
 
 ## 發現怎麼寫（Q3）
 
@@ -584,20 +709,44 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/quick-interview.md" <<'AGENT_L
 ## 回顯或方案是看得到的東西時（Q3、Q5）
 
 要不要用瀏覽器並排給使用者看、什麼時候問，照 `SKILL.md`〈視覺輔助（選用）〉；開之前讀 `visual-companion.md`〈什麼時候開〉。這裡不另外寫一份判準。
+
+## 先出小樣再選
+
+有些決定使用者說不出要求，但一看就知道對不對：標題、一段文案的口氣、配色、版面、圖的畫風、角色長相。這類主觀品味的決定不用問答去逼近，改成先做三到四個小樣讓他挑。產出型技能（網頁、圖卡、生圖提示、圖片）遇到這種決定也照這一節，各技能只留一行指標。
+
+- **什麼時候用**：他給的形容詞沒辦法驗收（「有質感」「活潑一點」），或你問了一題他回「看到才知道」。有明確規格、有既有品牌設定或個人風格檔可循的，不用。
+- **小樣要小**：一個標題、一段開頭、一個區塊、一張縮圖大小的草稿就好，不做完整成品。做一個要花錢或花很久的（生圖、算圖），先用文字描述或低成本的草稿，他點了方向再做真的。
+- **彼此差異要大**：每個小樣走不同方向（正式與口語、極簡與熱鬧、冷色與暖色），不是同一個版本改幾個字。每個各寫一行「這一版押的是什麼」。
+- **怎麼給**：文字類直接貼在對話、編號；看得到的照 `SKILL.md`〈視覺輔助（選用）〉並排，或確認後交給 `report-page`。請他選一個，或說「二的口氣配三的版面」；都不要時問他最不喜歡哪一個、為什麼，再出一輪，最多兩輪。
+- **選完之後**：他選的寫進「已確認的決策」，並把看得出來的理由記成一句可以驗收的話（例如「標題不超過十二個字、不用問句」），之後照這句做，不再回去猜形容詞。
+
+## 做工具或網站時先定的五件事
+
+任務是做一個工具、網站或 App 時，Q3 回顯的假設裡這五件事各要有一行。對話或專案已經回答的照寫、不重問；不知道的由你提一個預設並標「我的提議」，使用者看了再改。這樣不用讀 RDQ 題庫，Quick 也不會漏掉。
+
+1. **誰用**：只有自己、給認識的幾個人，還是公開給任何人。
+2. **在哪用**：電腦、手機，或兩邊都要；最差的那台裝置與網路是什麼。
+3. **資料留不留**：關掉再開之後，哪些東西要還在；只在這台裝置上，還是換裝置也要看得到。
+4. **要不要登入**：不用、一組共用的通行碼，還是每個人自己的帳號。
+5. **有沒有不能公開的東西**：金鑰、別人的資料、沒公開的內容。
+
+- **需不需要後端**：碰到以下任一種，就在假設裡寫明「這需要一段在伺服器上跑的程式」，並說它讓成本與維護多了什麼：有金鑰或機密不能交到使用者的瀏覽器裡；資料要跨裝置或多人共用；不同人看得到的東西不同；沒有人開著頁面時也要執行；要處理大檔或跑很久的工作。五種都沒有，就提議做成不需要伺服器的版本。確定需要時，主機怎麼選照 `tool-integration-workflow/references/integration-route-checklist.md`〈Choosing a host by runtime shape〉，在計劃的步驟裡處理，不在訪談時展開。
+- **每個會呼叫模型的功能寫一句為什麼**：方案裡凡是要呼叫 AI 模型的功能，各寫一句「這裡固定規則做不到的是什麼」（例如輸入是自由文字、要判斷語意、要生成內容）。寫不出來，那個功能就改成一般程式：比較快、每次結果一樣、不花錢。寫得出來的，順便寫誰負擔費用與金鑰放哪。
 AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_INTERVIEW_MD_9993F64545
 
 # brainstorm/references/quick-plan.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/quick-plan.md")"
 cat > "{{SYNC_ROOT}}/skills/brainstorm/references/quick-plan.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_PLAN_MD_6896D6E513'
-# Quick 計劃：各欄寫法、交出前檢查與確認後分流
+# Quick 計劃：各欄寫法、交出前檢查、確認後分流與執行途中的紀錄
 
-`SKILL.md`〈Q6〉列了計劃的欄位與不能省的幾條；這裡是完整寫法。寫 Q6 計劃前讀〈各欄寫法〉，交出前對〈交出前逐欄檢查〉，使用者確認執行後看〈確認後怎麼接〉。
+`SKILL.md`〈Q6〉列了計劃的欄位與不能省的幾條；這裡是完整寫法。寫 Q6 計劃前讀〈各欄寫法〉，交出前對〈交出前逐欄檢查〉，使用者確認執行後看〈確認後怎麼接〉，開始照計劃做之後看〈執行途中的紀錄〉。
 
 ## 各欄寫法
 
-- 「全局限制」緊接在一句話版後面，把每一步都要遵守的條件（不能動的範圍、預算、期限、不可逆動作的界線）集中寫一次；後面的步驟不再逐條重複。
+- 「全局限制」緊接在一句話版後面，把每一步都要遵守的條件（不能動的範圍、預算、期限、不可逆動作的界線）集中寫一次；後面的步驟不再逐條重複。成品會公開、會交給別人用，或會碰到帳號、金鑰與個資時，這一欄另外要有兩行：哪些資料不能出現在成品或公開的地方（沒有就寫「沒有」），以及成品怎麼交到使用者手上（只留在這台電腦、給一個公開網址、上架到某個平台）。這兩行寫不出來就回 Q4 問，不留空。
 - 「開工前要備齊的」列出動手前就得到位的東西：素材、帳號或權限、要用到的檔案、還等使用者決定的事。每一項標明已經有了還是還缺；缺的寫誰去補。沒有就寫「無」，不要省略這一欄。
 - 「具體步驟」每一步都寫三件事：吃進什麼、交出什麼（輸入→產出），以及怎麼算這一步做完（要做的檢查與預期看到的結果）。完成條件寫不出來的步驟就是還沒想清楚，回頭補，不留「之後再補」。
+- 「驗收方式」寫使用者自己做得到、看得到結果的檢查。成品是會被操作的東西（工具、網頁、表單、腳本）時至少三條：照正常流程從頭走一次；故意給一個錯的或空的輸入，看它怎麼反應；有儲存的話，關掉重開（或重新整理）後該留的還在。成品要給別人用時再加一條：請一位沒參與製作的人只看說明走一次，卡在哪裡就記哪裡。找誰由使用者決定；找不到人時改用不帶這段對話的子代理照說明走，並在回報寫明這不是真人試用。哪一條沒做，回報照實寫沒做。
 - 「停止條件」寫明做到哪裡就收手、交回給使用者看；執行途中冒出的改善點子只記在這一欄下方的「後續想法」，本次不做。
 - 計劃本文用白話描述要解決的問題與做完後看得到的結果，不貼程式碼片段，也不在步驟裡用檔案路徑寫死做法；檔案路徑只出現在最後的「交接紀錄」，當作接手者重讀的索引。
 
@@ -615,17 +764,28 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/quick-plan.md" <<'AGENT_LAZYPA
 - Quick 步驟通常為 3–8 步（RDQ 規格卡另看是否一個螢幕掃得完）。
 - 沒有未標示的 TBD、矛盾或無法驗收的描述。
 - 已列出本次不包含與必要風險。
+- 成品會公開、給別人用或碰到帳號與個資時，「全局限制」有寫不能公開的資料與交付方式。
+- 「驗收方式」每一條都是使用者做得到的動作與看得到的結果；會被操作的成品有正常流程、錯誤輸入、（有儲存時）重開後還在這三條；給別人用的有「沒參與的人走一次」。
 
 ## 確認後怎麼接
 
 使用者確認執行後，依計劃的性質選下一站，選了就用一行告訴他：
 
 - 方案之間差在長相（版面、配色、呈現方式），要看到才拍板：先交給 `report-page` 做一頁並排比較，使用者選定後再實作。
-- 要實作新功能：一次只做一個做完就看得到的行為，讓使用者確認後再做下一個；使用者想先寫測試時交給 `tdd`。
+- 要實作新功能：一次只做一個做完就看得到的行為，讓使用者確認後再做下一個；使用者想先寫測試時交給 `tdd`。專案在 git 裡時，每個行為經使用者確認就留一個存檔點：照 `core-rules.md`〈commit 與 push 的現行處理〉的檢查做一次 commit，只加這個行為的檔。下一個行為改壞了，用 `git revert` 退回，或先確認該路徑沒有要留的修改再用 `git restore --source`；不用會整包丟掉未提交修改的指令。不在 git 裡的專案，動手前照 B 級備份留一份。
 - 東西壞了但還不知道原因：不用規劃去猜，交給 `diagnosing-bugs` 先找根因；找到根因而且修法會改到計劃範圍時，再回本 skill 更新計劃。這也適用 Q1 被歸成「解決問題」、但其實根因未明的任務。
 - 其餘（文件、活動、不寫程式而是帶使用者自己操作的計劃）：照計劃的步驟一步一步產出，每一步做完對它的完成檢查。
 - 只用目前環境已有的技能；缺少的技能不在規劃流程裡自行安裝，需要時先問使用者。
 - 實作或修復告一段落時，回到計劃的「驗收方式」與「停止條件」逐條核對並回報每一條的結果。全部通過就收手交回給使用者；途中想到的改善只記進「後續想法」，不順手多做。
+- 收手的回報最後加一句：後續想法先不排，請使用者實際用幾天再回來挑。訪談時想不到的需求用過才會出現，所以不主動把後續想法寫成下一版計劃；他回來點了哪幾項，再照新需求走一次規劃。
+
+## 執行途中的紀錄
+
+計劃確認之後、照著做的這一段，兩件事要留下痕跡，接手的人與之後的自己才知道成品為什麼和計劃不一樣。
+
+- **自己補的決定與偏離計劃的地方逐條記**。計劃沒寫到、你當場替使用者選的，以及做法和計劃不同的地方，各記一行：選了什麼、沒選什麼、為什麼。會改變成品樣子、花費或不可逆的偏離不在此列：那種要先停下來問，不是做完再記。完成回報時把這份清單列出來，放在驗收結果後面；一條都沒有就寫「沒有偏離計劃」。
+- **計劃有存檔時，檔案跟著工作走**。照〈輸出與保存位置〉存了檔、而且工作會跨對話或換 Agent 時：每做完一步就在檔內那一步標「完成」與日期；要改方向，先改計劃檔（舊的寫法劃掉留著，旁邊寫為什麼改）再動手；上一條的紀錄也寫在檔內最後，節名用「執行紀錄」。計劃只貼在對話、沒有存檔時不另外建檔，進度照專案慣例寫進 `HANDOFF.md`，紀錄留在完成回報。
+- 做到一半停下來回報時，照計劃的步驟說哪幾步做完、哪幾步還沒、接下來做哪一步；不把「回報了」當成「做完了」。
 AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_PLAN_MD_6896D6E513
 
 # brainstorm/references/rdq-method-positioning.md
@@ -725,7 +885,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 
 ### 3. 象限Ⅲ：訪談
 
-1. 讀 `rdq-question-bank.md` 的對應領域段落。
+1. 讀 `rdq-question-bank.md` 的對應領域段落；符合該檔〈加掛段判定〉的再讀加掛段。
 2. 依紅黃綠燈篩題，先問最可能導致返工的問題。
 3. 已知資訊不可重問。
 4. 選項必須具體到可以直接寫入規格，涵蓋光譜兩端與「不確定／其他」。
@@ -834,6 +994,9 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 - [影片內容](#影片內容)
 - [程式與網頁專案](#程式與網頁專案)
 - [通用](#通用)
+- [加掛段判定](#加掛段判定)
+- [加掛：只有本人知道的資料口徑](#加掛只有本人知道的資料口徑)
+- [加掛：批次判斷與分類](#加掛批次判斷與分類)
 
 ## 使用規則
 
@@ -855,6 +1018,15 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 | 以上皆非或尚不明確 | `general` | 通用 |
 
 跨領域任務以主要交付物為主，另一段只補充會導致返工的問題。無法判斷時用通用段，優先確認產出形態與成功標準。
+
+## 加掛段判定
+
+加掛段不是領域，規格卡的 `domain` 照上表填；任務符合下列情況時，在領域段之外**再讀**對應的加掛段，同樣只挑會導致返工的題目問。
+
+| 任務裡有這件事 | 再讀 |
+|---|---|
+| 要讀、整理、搬移、統計或同步使用者自己累積的資料（表單回覆、信件、筆記、帳務、影片或文章清單、客戶名單） | 加掛：只有本人知道的資料口徑 |
+| 同一種判斷要對幾十筆以上的資料各做一次（分類、篩選、審核、評分、標記要不要處理） | 加掛：批次判斷與分類 |
 
 ## 什麼任務算 mechanical
 
@@ -998,6 +1170,59 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 - 明確列出本次不做的功能 — 本次範圍較小，但更容易準時完成。
 - 盤點既有檔案、模板、技能或專案後再決定是否重做 — 增加短暫盤點時間，可能大幅減少重工。
 
+## 加掛：只有本人知道的資料口徑
+
+資料怎麼算、哪一筆算哪一筆，檔案裡看不出來，只有天天用它的人知道。這幾題沒問，程式跑得出結果、數字卻是錯的，而且錯得很像對的。答案確認後寫進規格卡的「已確認」，會重複用到的另外寫進專案 `AGENTS.md`，下一個 Agent 才不用重問。（2026-12-30 補）
+
+### 象限Ⅲ訪談題
+
+| 題目 | 具體選項方向 | 不問的風險 |
+|---|---|---|
+| 一筆資料的單位是什麼？ | 一列就是一筆／一天一筆／一個人一筆／一個檔一筆／要幾列合起來才算一筆 | 單位認錯，筆數與統計全部偏掉 |
+| 用哪個欄位認定「這兩筆是同一筆」？ | 編號／日期／網址／名稱加日期／沒有固定欄位、靠人看 | 同一天的兩筆被當成重複刪掉，或同一筆換了網址被算成兩筆 |
+| 哪些看起來是你的，其實不算？反過來呢？ | 共用信箱或帳號寄出的／別人代發的／轉寄與副本／測試與範例資料／掛別人名字但是你做的 | 把別人的算進來，或漏掉自己的；歸屬有疑問的要有第二個來源佐證才算 |
+| 數字的口徑含不含這些？ | 取消與退回的／未完成的／重複報名的／試算與草稿／含稅或未稅 | 和使用者自己手算的對不起來，整份成果不被信任 |
+| 期間怎麼切？ | 照建立日／照發生日／照結案日；週從週一或週日起算；跨日照哪個時區 | 邊界上的資料被算到隔壁那一期 |
+| 欄位裡的空白、「無」、0 各代表什麼？ | 沒填／不適用／真的是零／之後才補 | 空白被當成零或被整筆丟掉 |
+
+### 象限Ⅳ建議
+
+- 全量處理前，先拿 20～30 筆請本人看「歸類與合併對不對」 — 多一輪往返，但口徑錯在這裡就會現形，不必整批重跑。
+- 成果附一張對帳表：來源各類幾筆、成品各類幾筆、沒處理的有哪幾類 — 多一張表，但「0 個錯」不再只代表檢查過的那部分沒錯。
+- 歸屬或單位判斷不了的資料標「待人工」，不猜 — 會留一小堆要人看，但不會把錯的悄悄混進去。
+- 把這次確認的口徑寫成專案裡的一小段固定說明 — 多幾分鐘，之後每次整理都不用再解釋一次。
+
+## 加掛：批次判斷與分類
+
+把一堆資料各判一次（要不要回、屬於哪一類、有沒有問題）時，規格就是一張**判斷卡**。象限Ⅲ的題目就是卡上的欄位：哪一欄答不出來，那一欄就是還沒想清楚的地方。個資與能否公開的審核另有專用流程，用 `data-review-bridge`（題目寫法見它的 `references/criteria-guide.md`），不在這裡重寫。（2026-12-30 補）
+
+### 象限Ⅲ訪談題（判斷卡的欄位）
+
+| 題目 | 具體選項方向 | 不問的風險 |
+|---|---|---|
+| 判完要拿結果做什麼？ | 排優先順序／決定回不回／分給不同的人／只是統計 | 用途不同，容許的錯也不同；規格會整張重寫 |
+| 一筆資料長什麼樣？（請給兩三筆真的） | 一則留言／一封信／一列訂單／一個檔案；多長、有哪些欄位 | 照想像的格式寫，遇到真資料就判不動 |
+| 每一題的命題是什麼？什麼算「是」、什麼算「否」？ | 一題只判一件事，各附一個「是」與一個「否」的實例 | 一題問兩件事，或問成程度（多嚴重、多不滿），結果時準時不準 |
+| 選項之外的怎麼辦？ | 每題都有「其他」與「資訊不足」／硬選一個 | 沒有出口時，判不了的會被塞進最近的那一類 |
+| 結果分成哪幾堆？各自接什麼動作？ | 把握高的自動處理／中間的交給人／把握低的略過；門檻各是多少 | 沒先講好，灰色地帶不是全部自動做，就是全部丟回給人 |
+| 哪些直接用程式算，不拿去問模型？ | 重複的／金額與數量／日期與期限／黑白名單 | 算得出來的拿去問，又慢又會錯 |
+| 哪些動作絕對不能自動做？ | 寄出與回覆／刪除與搬移／付款與退款／改權限 | 判錯一筆就是一次收不回來的動作 |
+
+### 象限Ⅳ建議
+
+- 動手前本人先標 30 筆答案當對照 — 多半小時，但之後每改一次題目都能馬上知道變好還是變壞。
+- 門檻做成檔案最上面的參數，並用同一批真實紀錄列出各門檻「正確略過幾筆、誤略過幾筆」再選 — 多做一張表，但門檻是選你願意承擔哪一種錯，不是猜一個數字。
+- 讀不到、逾時或回傳格式不對的一律歸「請人看」，最多重試一次 — 人工那一堆會變大一點，但失敗不會被當成通過。
+- 幾十筆以上交給腳本跑，Agent 只看彙總表與抽樣 — 要先寫一支小程式，但不會把上下文塞滿，也不會跑到一半開始偷懶。
+- 先跑前 30 筆核對，再跑全部；跑完印出總筆數、各堆筆數與花費 — 慢一步，但錯的題目只浪費 30 筆。
+
+### 寫題目時的提醒
+
+- **題目就是作業程序。** 前幾十筆錯很多時，先回頭改命題與「是／否」的例子，不是先換模型或加規則；改完用同一批對照重跑。
+- **程度題不準，分類題準。** 「這個人多生氣」改成「有沒有要求退款」「有沒有提到期限」這種看得到的事。
+- **比的對象是現在真的在用的做法**（人工看、關鍵字規則），不是理想中的滿分；比現況好、錯的方向能接受，才值得換。
+- **讓它審，不讓它主導。** 拿它挑草稿的毛病、把可疑的挑出來，比讓它直接決定可靠；最後一關留給人或寫死的規則。
+
 ## 補一個新領域
 
 沒有對應段落時，訪談當下照 `rdq-method.md`〈題庫沒有這個領域時〉現場出題。同一個領域反覆出現，再經使用者同意補成新段落：
@@ -1006,6 +1231,8 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 - 題目口語、短（約 25 字內），不夾帶推薦；選項 2–4 個，寫到能直接抄進規格，兩端都要有。
 - 象限Ⅳ收對方可能真的沒想過的：不可逆決定、法規與資安紅線、這類事常見的失敗原因、他不知道有的替代做法；每條標代價，大家都知道的常識不收。
 - 補完到〈領域判定〉表加一列（主要成品、`domain` 小寫英文值、段落名），並同步更新 `rdq-spec-template.md` 的 `domain` 清單與 `scripts/check_rdq_spec.py` 的 `DOMAINS`（測試會比對兩者一致）。
+
+不是新領域、而是好幾個領域都會遇到的同一類問題（像〈加掛：只有本人知道的資料口徑〉），補成加掛段：格式相同，並在〈加掛段判定〉加一列；加掛段沒有自己的 `domain` 值，不必改模板與檢查程式。
 
 段落格式照本檔現有領域段：`## 領域名`，底下 `### 象限Ⅲ訪談題`（題目／具體選項方向／不問的風險三欄表）與 `### 象限Ⅳ建議`（`- 建議 — 代價`）。
 AGENT_LAZYPACK_BRAINSTORM_REFERENCES_RDQ_QUESTION_BANK_MD_1DAA75CC7D
@@ -3938,7 +4165,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_BRAINSTORM_TESTS_TEST_VISUAL_COMPANION_PY_9B4E03AE02
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "brainstorm：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "brainstorm：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "brainstorm：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "brainstorm：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/brainstorm/SKILL.md" && echo "brainstorm installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

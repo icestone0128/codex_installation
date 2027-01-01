@@ -112,10 +112,141 @@ python-tools-python "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_intera
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- soil-html-deck ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "soil-html-deck：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "soil-html-deck：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/soil-html-deck"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+assets/assets-template.yaml
+assets/interactive-spec-template.yaml
+assets/starter/index.html
+examples/AI_Agent簡報_類型3_HTML_v3_SOIL互動範例.html
+references/firebase-interactions.md
+references/html-patterns.md
+references/html-slide-builder-adapter.md
+references/html-slide-builder-license.md
+references/interaction-router.md
+references/interactive-workflow.md
+references/reveal-components.md
+references/soil-deck-core.md
+references/upstream-licenses.md
+scripts/build_type3_html_v3_soil_skill.py
+scripts/deck_checks.py
+scripts/embed_assets.py
+scripts/messages.py
+scripts/plan_checks.py
+scripts/remove_bg.py
+scripts/safe_save.py
+scripts/sensitive.py
+scripts/validate_interactive_spec.py
+scripts/verify_html.py
+tests/test_validate_interactive_spec.py
+tests/test_verify_html.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "soil-html-deck：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/soil-html-deck.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "soil-html-deck：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/soil-html-deck.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "soil-html-deck：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "soil-html-deck：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "soil-html-deck：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/soil-html-deck"
 # soil-html-deck/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/SKILL.md")"
@@ -125,6 +256,8 @@ name: soil-html-deck
 description: "觸發：HTML 簡報、網頁簡報、HTML slides、互動簡報、Reveal.js、線上或直播簡報。輸出單一可攜 .html。"
 metadata:
   short-description: SOIL HTML interactive slide deck
+  version: "1.1.0"
+  last-updated: "2026-12-30"
 ---
 
 # SOIL HTML Deck
@@ -206,6 +339,25 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
    or live classroom interaction, add feature tags from
    `references/html-slide-builder-adapter.md` (`[BG]`, `[ICON]`,
    `[INTERACT:wordcloud]`, `[INTERACT:poll]`, `[VIZ]`).
+   Motion per page (how elements enter, how pages change, hover and click
+   feedback): look it up yourself in the shared motion catalog before deciding,
+   without waiting for the user to ask. Only when `motion-craft` is installed;
+   otherwise skip this and keep the starter's behaviour.
+
+   ```bash
+   MC="{{SYNC_ROOT}}/skills/motion-craft/scripts"
+   python3 "$MC/motion_pick.py" --need 步驟 強調 --media slides --used <ids already used in this deck>
+   python3 "$MC/motion_pick.py" --id <id>        # read one entry in full once chosen
+   ```
+
+   One lead motion per page, each with a reason (換段、強調、解釋); the same id
+   leads only once per deck, and page-change motion stays the same across the
+   deck. Write the chosen id next to that page's visual brief in the plan.
+   Entries only say how things move and are arranged: colours and fonts follow
+   個人風格優先序, and this skill's Design Rules, interaction policy and delivery
+   gates win on any conflict. If the user is unhappy with the motion or wants
+   something more special, offer the two reference sites described in
+   `motion-craft` `SKILL.md`〈目錄裡沒有合適的，或使用者想要更特別的效果〉.
 3. Copy the spec template into the project as `spec.yaml`. Fill `canvas` and
    `design_system` first (without a user style keep the starter's light palette
    and system font stack), then each interaction's goal, trigger, initial
@@ -214,6 +366,12 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
    ```bash
    python3 scripts/validate_interactive_spec.py --spec spec.yaml
    ```
+
+   If the user is unhappy with how the deck looks or asks for a special visual
+   style, offer the visual style atlas and its two routes (you pick two or three
+   and describe them, or the user browses and names one), then write the chosen
+   look into `design_system` in your own words; never copy the atlas prompts:
+   `video-creation-automation/references/motion-resources.md`〈使用者對畫面的樣子不滿意，或想要特別的視覺風格〉.
 
    Also fill `deck.audience`, `purpose`, `duration_min` and `takeaway`, the
    `concept` block (each sub-concept, misconception and fact with the pages
@@ -250,6 +408,10 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
 
 10. Browser acceptance at desktop and narrow sizes, per
     `references/interactive-workflow.md` step 9, before claiming any behavior works.
+    With `motion-craft` installed, also go through the slide principles list
+    before delivery: `python3 "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" --principles --media slides`
+    (nothing keeps moving after it lands, one lead motion per page, a
+    reduced-motion fallback exists).
 
 Revising an existing HTML deck: list the planned changes first and wait for the
 user's confirmation; save the result as a new file, never over the original.
@@ -1122,7 +1284,7 @@ starter 會監聽 `hashchange`，所以 `href="#slide-5"` 就能換頁並保留�
 
 ## 圖表
 
-圖表優先用內嵌 SVG 或 Canvas 自己畫，另附一段文字摘要（值域、單位、來源）。真的要用圖表函式庫時，`single_file` 要把函式庫內嵌，不能只留 CDN 連結；只在那一頁第一次出現時才初始化。
+圖表優先用內嵌 SVG 或 Canvas 自己畫，另附一段文字摘要（值域、單位、來源）。畫法照五條自檢（整理自外部教材）：只讓一筆資料上強調色、其餘同一個灰；只用一條數值軸，不疊第二條軸、不做立體；數值直接標在圖形旁，不靠圖例來回對；多寡用同一個色相的深淺表示；編的或簡化過的資料在圖上標「示意資料」。真的要用圖表函式庫時，`single_file` 要把函式庫內嵌，不能只留 CDN 連結；只在那一頁第一次出現時才初始化。
 
 ## 圖片
 
@@ -1687,6 +1849,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 本機新增、上游沒有的內容（比對上游時不算漂移）
+
+- 2026-12-30：`SKILL.md` Workflow 第 2 步加「定每頁動態前先查共用技能 `motion-craft` 的動態做法目錄（`--media slides`）」，第 10 步加交付前跑簡報的原則清單，第 3 步加一句「使用者想要特別的視覺風格時指到 `video-creation-automation` 的參考總清單」；沒裝 `motion-craft` 時略過。只加文字，沒有改腳本、starter 與驗證關卡。同一次在 frontmatter 補上 `metadata.version`（之前沒有版本欄，原狀算 1.0.0，這次記 1.1.0）。
 AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_UPSTREAM_LICENSES_MD_58C429B6E2
 
 # soil-html-deck/scripts/build_type3_html_v3_soil_skill.py
@@ -6787,7 +6953,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VERIFY_HTML_PY_E3E746DA99
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "soil-html-deck：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "soil-html-deck：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "soil-html-deck：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "soil-html-deck：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/soil-html-deck/SKILL.md" && echo "soil-html-deck installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

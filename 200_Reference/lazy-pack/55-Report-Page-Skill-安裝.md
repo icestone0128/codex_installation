@@ -80,10 +80,124 @@ Agent 查完資料或做完一輪工作後，交回來的常常是一長段照�
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- report-page ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "report-page：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "report-page：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/report-page"
+lazypack_backup=""
+lazypack_shipped='SKILL.md
+agents/openai.yaml
+assets/report-shell.html
+references/visual-patterns.md
+scripts/check_report.py
+scripts/serve_report.py
+tests/test_check_report.py
+tests/test_fix_mode_browser.py
+tests/test_serve_report.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "report-page：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/report-page.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "report-page：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/report-page.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "report-page：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "report-page：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "report-page：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/report-page"
 # report-page/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/SKILL.md")"
@@ -93,8 +207,8 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.4"
-  last-updated: "2026-12-19"
+  version: "0.3.8"
+  last-updated: "2026-12-30"
 ---
 
 # 一頁報告（report-page）
@@ -124,7 +238,7 @@ metadata:
 ## 開工前要拿到的四樣
 
 - **讀者的下一步**：一句話寫得出「看完這頁，你要＿＿」。寫不出來就先問，不要邊做邊猜。
-- **證據**：每個數字怎麼來的、每個說法的來源連結。沒有出處的數字不進頁面，寫「還沒量」比寫一個估的好。
+- **證據**：每個數字怎麼來的、每個說法的來源連結。沒有出處的數字不進頁面，寫「還沒量」比寫一個估的好。價格、開放範圍、版本、規定這類過一陣子會變的外部事實，旁邊寫查證日期；自己數的盤點數字（幾個檔、幾則筆記）寫盤點日與怎麼數的（寫法見 `references/visual-patterns.md`〈二、數字怎麼來〉）。
 - **讀者是誰**：預設是要為這件事的結果負責、沒跟著過程、只有幾分鐘的人。
 - **檔案放哪**：見〈回覆與檔案〉。
 
@@ -166,6 +280,7 @@ metadata:
 | ② 憑什麼 | 方案並排：每個都放真的樣本或數字，每個都寫代價；「維持現況」也是一個方案，同樣寫代價 | 依「讀者該多不放心」由高到低排：**沒達成的與只有讀者驗得了的** → 走過的彎路 → 達成的各自怎麼驗 | 每個發現的來源；互相矛盾的說法並排，不替讀者抹平 |
 | ③ 誰動 | 選了之後第一步是什麼；可直接複製的設定、指令或文字 | 剩下的事各標球在誰；不滿意時怎麼退回、退回會失去什麼 | 要不要行動；出現什麼訊號時該再回來看 |
 
+- **挑選頁的候選是封面、縮圖、標題這類成品時**，不只把候選彼此並排：放進它實際會出現的地方（平台清單、搜尋結果、排行榜）的模擬裡，和同類的既有東西排在一起比。做法與何時用見 `references/visual-patterns.md`〈放進實際出現的地方比〉。
 - **交接頁壞消息先講。** 讀者驗收時最需要知道的是「哪裡不能信」，把它排在成果前面，他才知道後面的成果要看多細。整體的前後數字放 ① 的結論句，不另開一段。
 - **走過的彎路**是交接頁必有的一段：過程中做壞又修好的事。每件回答讀者真正擔心的三件事——哪一批成果受過影響、那一批現在是什麼狀態（附確認方法）、同類問題之後會在哪一步被攔下。一件都沒有就寫「沒有」，不要整段省略。
 - **釐清頁的標記**只用在「要不要行動」那幾項；發現本身用兩個小標「確定的」「還不確定的」各接一份清單，每條後面附來源，不硬套球在誰。
@@ -185,7 +300,7 @@ metadata:
 
 ## 怎麼呈現
 
-先想讀者要做哪一種比較（哪幾項在等我、誰大誰小、前後差多少、樣子差在哪、走到哪一步、誰連到誰），再挑元件；對照表、交接頁的要求對照表、SVG、長頁的導覽、數字怎麼量與版面自我檢查都在 `references/visual-patterns.md`。
+先想讀者要做哪一種比較（哪幾項在等我、誰大誰小、前後差多少、樣子差在哪、走到哪一步、誰連到誰），再挑元件；對照表、交接頁的要求對照表、SVG、長頁的導覽、多人回饋怎麼整理、讓讀者自己試門檻的小實驗、兩個條件的落點圖、截圖模式、數字怎麼量與版面自我檢查都在 `references/visual-patterns.md`。
 
 起手式用 `assets/report-shell.html`：它是一張填好範例的挑選頁，已經有深淺色、球在誰的標記、階段條、數字卡、橫條、並排卡、折疊區、複製區與修字模式。交接頁與釐清頁用同一批元件，段落照上表換；範本沒示範的元件（要求對照表、時間軸、SVG）在 reference 有可以貼的片段。
 
@@ -223,6 +338,7 @@ metadata:
 - **改得到什麼**：一次只改一小段文字的字，標籤、表格列、圖表這些結構都碰不到，按錯鍵頂多改壞那幾個字；貼進來的格式或標記也只會變成純文字。一句話中間夾了粗體或標籤時，前、中、後是三段，各點各改。不能改的有：程式碼區（`pre`、`code`）、按鈕、SVG 圖裡的字、表單欄位、保留原始換行的段落（`white-space: pre*`），以及加了 `data-no-fix` 的區塊；要刪整段、改結構或改這些地方，交給 Agent。
 - **存的是什麼**：當下頁面整理過的一份：不含修字小框與提示、不含深淺色的指定（`<html>` 上的 `data-theme` 一律拿掉，回到跟隨系統），摺疊區維持開檔時的狀態，不換行空白與全形空白原樣保留。第一次存檔後，瀏覽器會把標記寫成它的標準寫法（例如 `data-copy` 變成 `data-copy=""`），內容不變，之後靜態頁每次存檔都一致。兩種情況要先知道：頁面裡若有程式在載入後產生內容，產生出來的東西會被一起存進去；瀏覽器外掛（翻譯、深色、文法檢查）往頁面塞的東西也會。修字時用沒有這類外掛的視窗，存完用 `check_report.py` 再看一次。
 - **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；捷徑（symlink）會寫到它指向的檔，唯讀檔與有其他硬連結的檔不覆蓋，Finder 標籤這類附加屬性不會帶到新檔（`check_report.py --record` 寫檔也一樣）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。影音可以拖曳播放：檔案分小塊邊讀邊送，不會整份讀進記憶體，分段請求只讀要的那一段（一次一段；一次要好幾段時回整份）。每個檔案的回應帶 `ETag`（由檔案大小與修改時間組成），播放器續傳時帶 `If-Range`，檔案沒變才接著送那一段，變了就重送整份；回應不帶 `Last-Modified`，所以用日期當 `If-Range` 一律拿到整份。
+- **用完要停**：這個伺服器是替這一次修字開的，不是常駐服務。啟動時記下它的埠與程序編號（背景啟動時就是啟動指令回報的那個編號），並在回覆告訴使用者「改完跟我說，我會把它關掉」。使用者說改完了、換去做別的事，或這段對話要結束時就停掉：在前景跑的按 Ctrl+C；背景啟動的對那個編號下 `kill <編號>`（背景啟動的程序收不到 Ctrl+C 那種中斷訊號，2026-12-30 本機實測 `kill -INT` 沒有反應、`kill` 有）。編號沒記到時，用 `lsof -nP -iTCP:<埠> -sTCP:LISTEN` 找出佔著那個埠的程序，再用 `ps -p <編號> -o command=` 確認指令列是 `serve_report.py` 加上這次的報告資料夾才結束它；對不上就不動，回報使用者。只結束自己這次啟動的那一個，不用程式名稱一次結束全部。停完再跑一次 `lsof` 確認那個埠沒有人在聽，回報寫「修字伺服器已停（埠幾號）」；沒停成也照實寫。
 - **寫不回去時**：直接雙擊開檔（網址是 `file://`）、伺服器拒絕，或頁面不是從這台電腦的 `127.0.0.1`／`localhost` 開的（這種情況不會送出寫回請求），都會改成下載一份新檔，原檔不變；提示會留在畫面上直到點掉，而且仍算「未存檔」，關頁面前瀏覽器會再問一次。檔案在頁面打開之後跑過 `--record`（磁碟上的紀錄和頁面上的不同）時，伺服器也會拒絕，提示改成請讀者重新整理再改一次；下載的那份只是留底，不要拿它取代原檔。這個技能 0.3.4 以前的範本做出的頁不認得這種拒絕，提示仍會叫讀者用下載的檔取代原檔；這類頁加了紀錄之後遇到寫不回，同樣不要照做（下載的那份沒有紀錄），重新整理再改。
 - **拿掉修字的時機**：判準只有一個——讀者改了字會不會讓頁面變成錯的。數字要和來源一致的頁面、給外部看的頁面都屬於這種。刪掉 `data-fix-toggle` 與 `data-fix-keep` 兩顆按鈕即可，其餘功能照常。
 - **交付前**：開修字模式，頁面上用到的每一種元件各改一個字再存檔，然後對存出來的檔跑一次 `check_report.py`。剛進修字模式時左下角的提示不擋點擊，可以直接點它後面的字。
@@ -231,6 +347,7 @@ metadata:
 
 - **對話裡怎麼回**：照 `core-rules.md`〈交付回報與驗收〉用四種狀態之一開頭。回覆是頁面的入口：給檔案路徑，把 `球在你` 的項目逐條列出（沒有就說沒有），再確認頁面上標 `球在我` 的後續工作。其餘內容讀者去頁面看。
 - **檔名與位置**：`YYYY-MM-DD_主題.html`。專案有 `100_Todo/` 時，和這件任務的其他草稿放一起（`100_Todo/drafts/<任務名>/`），定稿隨任務移到 `100_Todo/projects/<任務名>/`；專案沒有這個結構時先問使用者放哪，不自己新開資料夾。寫完確認檔案真的在那個位置。
+- **分享時要帶什麼**：先看頁面有沒有用到同層的素材資料夾（〈交付底線〉規定影音與大圖放 `assets/<日期>_<主題>/`）。有的話，回覆裡寫明「要傳給別人時，這個 HTML 和旁邊的 `assets/<日期>_<主題>/` 要一起給，資料夾名稱與相對位置不能改，否則圖和影片會是空的」，並列出資料夾路徑與大小。沒有的話寫明「這一頁是單一檔案，只傳這個 HTML 就夠」。寫之前實際確認：在頁面裡搜 `assets/`，並把 HTML 複製到一個空的暫存資料夾打開看有沒有破圖，不憑印象寫。
 - **`_history/` 不是報告的一部分**：它是修字存檔留下的舊版，把報告資料夾交給別人時不要帶上。要移除時照 `core-rules.md` 的刪除規則（移到垃圾桶；整個資料夾要先說明內容並等使用者確認）。
 
 ## 停止條件
@@ -239,7 +356,7 @@ metadata:
 - 寫不出讀者的下一步：先問，不開工。
 - 關鍵數字量不到：頁面上標「還沒量」與缺什麼，不填估計值。
 - 素材有沒遮掉的個資、客戶資料或未公開價格：先用 `deid` 處理。
-- 要公開或寄給外部的人：先取得使用者同意。
+- 要公開或寄給外部的人：先取得使用者同意。同意之後、送出之前，頁面上的截圖、錄影畫面與範例資料逐張看過：有別人的姓名、帳號、信箱、頭像、單號或內部網址，就換成示範資料重截或遮掉，並在回報寫看了幾張。判準照 `knowledge/security-review-checklist.md`〈9.2 公開頁的資料最小化〉。
 
 ## 驗收標準
 
@@ -248,10 +365,11 @@ metadata:
 - 只看不用捲動的那一屏（桌面與 375px 都要），答得出「現在怎樣、要我做什麼」。
 - 通過折疊測試。
 - 每個項目都有球在誰的標記（釐清頁的發現改用確定／還不確定）；`已落地` 的都寫了怎麼驗與範圍。
-- 每個數字有量法；挑選頁每個方案（含維持現況）都有代價；交接頁有「沒達成與只有讀者驗得了的」「走過的彎路」與退回方法。
+- 每個數字有量法（含量的是哪一段），會變的外部事實有查證日期、盤點數字有盤點日；挑選頁每個方案（含維持現況）都有代價；交接頁有「沒達成與只有讀者驗得了的」「走過的彎路」與退回方法。
 - 範本的範例字都換掉了：搜「報告標題」「項目 A」「方案名稱」「YYYY」「＿＿」「0.9s」都是 0 筆。
 - 留著修字功能的頁面：照〈修字模式〉最後一條試過並重跑檢查。
-- 對話回覆照〈回覆與檔案〉的格式。
+- 對話回覆照〈回覆與檔案〉的格式，有寫分享時要不要連素材資料夾一起給。
+- 開過修字伺服器的話，已經停掉並確認埠已釋出，或回報它還開著與原因。
 
 ## 常見失誤
 
@@ -262,6 +380,8 @@ metadata:
 - 數字是讀設定檔或文件推算的，不是量的。
 - 同一件要讀者做的事在 ① 和 ③ 各貼一次一樣的內容。① 寫是什麼事與不做會卡住什麼；選項怎麼比放 ②，選了之後怎麼做放 ③。
 - 修字存檔後沒有重跑 `check_report.py`（存的是瀏覽器當下的頁面）。
+- 替使用者開了修字伺服器，改完沒關，下一次要開時埠被自己上一次佔著。
+- 只把 HTML 傳給別人，沒帶旁邊的素材資料夾，對方看到的是破圖。
 
 ## 三 Agent 執行
 
@@ -845,9 +965,13 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 | 誰大誰小、差幾倍 | 橫條 | `.bars` `.bar`，長度是 `.track` 上的 `style="--share:N%"` | 範本有 | 最長那條當 100%；實際數值寫在右邊，不讓人用目測估 |
 | 兩三個方案的樣子或取捨 | 並排卡 | `.cards` `.card`，樣本放 `.sample`，代價放 `.cost` | 範本有 | 每張卡的欄位一樣多、順序一樣，才比得起來 |
 | 方案很多，或每個方案有很多欄 | 表格 | 外面包 `.scroll` | 範本有 | 一列一個方案；最重要的兩欄放最左 |
+| 候選成品放到它會出現的地方，看起來怎樣 | 並排卡，樣本換成一小塊模擬的使用場景 | `.cards` `.card` `.sample` | 見下方〈放進實際出現的地方比〉 | 每個候選放進同一格、鄰居相同；寫明模擬的依據 |
+| 很多人看過方案之後該選哪個 | 並排卡或表格，多一組回饋欄 | 同上兩列 | 見下方〈有多人回饋時〉 | 票數、理由分類與共同元素分開寫 |
+| 門檻或參數設在哪裡，各要承擔什麼 | 參數切換小實驗 | `.trial` | 貼下面片段 | 資料是真實紀錄，寫死在頁內；只有要讀者自己選門檻時才用 |
 | 現在走到哪一步 | 階段條 | `.stages` `.stage`，箭頭 `.next`，目前那格加 `.now` | 範本有 | 外面包 `.scroll`；最多七格，再多就合併 |
 | 什麼時候發生什麼 | 時間軸 | `.timeline` | 貼下面片段 | 一點一件事，寫日期與結果 |
 | 誰連到誰 | 手寫 SVG | — | 貼下面片段 | 見下方〈畫關係〉 |
+| 幾個對象在兩個條件上各落在哪 | 手寫 SVG 落點圖 | — | 貼下面片段 | 見下方〈兩個條件的落點圖〉；最多六七個點，再多改用表格 |
 | 想知道細節再看 | 折疊區 | 原生 `<details>` | 範本有 | 規則見 `SKILL.md`〈讀多久看到什麼〉 |
 | 拿去直接用 | 複製區 | `.copy`，上方 `.head` 加 `[data-copy]` 按鈕 | 範本有 | `.head` 寫這段要貼到哪裡 |
 
@@ -898,6 +1022,112 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 </ul>
 ```
 
+參數切換小實驗（挑選頁 ②；讀者按不同門檻，看同一批真實紀錄會被怎麼分）。一個點是一筆紀錄，`data-v` 是它的分數，事後確認「其實不該略過」的加 `data-need`；每個門檻一顆按鈕、一句解讀，解讀要寫出這個門檻換來什麼、賠掉什麼：
+
+```html
+<section class="surface trial" data-no-fix>
+  <p>門檻設在哪裡？按一個看結果（12-01 到 12-13 的實際紀錄，共 13 筆）</p>
+  <p class="cuts">
+    <button type="button" data-cut="0.15">0.15</button>
+    <button type="button" data-cut="0.2" aria-pressed="true">0.20</button>
+    <button type="button" data-cut="0.4">0.40</button>
+  </p>
+  <p class="dots" aria-hidden="true">
+    <i data-v="0.04"></i><i data-v="0.08"></i><i data-v="0.11"></i><i data-v="0.17"></i>
+    <i data-v="0.18"></i><i data-v="0.19"></i><i data-v="0.26" data-need></i><i data-v="0.33"></i>
+    <i data-v="0.38" data-need></i><i data-v="0.52" data-need></i><i data-v="0.61" data-need></i>
+    <i data-v="0.74" data-need></i><i data-v="0.9" data-need></i>
+  </p>
+  <p>略過 <b data-n="skip">6</b> 筆，其中不該略過的 <b data-n="miss">0</b> 筆；照常處理 <b data-n="run">7</b> 筆。</p>
+  <p data-read="0.15" hidden>一筆都沒漏，但只省下 3 筆。</p>
+  <p data-read="0.2">一筆都沒漏，省下 6 筆。目前建議這個。</p>
+  <p data-read="0.4" hidden>多省 3 筆，但有 2 筆該處理的被略過。</p>
+</section>
+```
+
+```css
+.trial{margin-bottom:14px;padding:14px 16px}
+.trial .cuts{display:flex;flex-wrap:wrap;gap:8px}
+.trial button{padding:2px 12px;font:inherit;color:var(--text);cursor:pointer;background:none;border:1px solid var(--rule);border-radius:999px}
+.trial button[aria-pressed="true"]{color:var(--accent);border-color:currentColor;font-weight:600}
+.trial .dots{display:flex;flex-wrap:wrap;gap:6px}
+.trial .dots i{width:14px;height:14px;border-radius:50%;background:var(--accent)}
+.trial .dots i.skip{background:none;border:1.5px solid var(--muted)}
+.trial .dots i.miss{background:none;border:2.5px solid var(--stop)}
+```
+
+```html
+<script>
+(function () {
+  var blocks = document.querySelectorAll(".trial");
+  Array.prototype.forEach.call(blocks, function (block) {
+    var buttons = block.querySelectorAll("[data-cut]");
+    var show = function (cut) {
+      var skip = 0, miss = 0, dots = block.querySelectorAll(".dots i");
+      Array.prototype.forEach.call(dots, function (dot) {
+        var skipped = Number(dot.getAttribute("data-v")) < Number(cut);
+        var missed = skipped && dot.hasAttribute("data-need");
+        dot.className = missed ? "skip miss" : skipped ? "skip" : "";
+        skip += skipped ? 1 : 0; miss += missed ? 1 : 0;
+      });
+      block.querySelector('[data-n="skip"]').textContent = skip;
+      block.querySelector('[data-n="miss"]').textContent = miss;
+      block.querySelector('[data-n="run"]').textContent = dots.length - skip;
+      Array.prototype.forEach.call(buttons, function (button) {
+        button.setAttribute("aria-pressed", String(button.getAttribute("data-cut") === cut));
+      });
+      Array.prototype.forEach.call(block.querySelectorAll("[data-read]"), function (line) {
+        line.hidden = line.getAttribute("data-read") !== cut;
+      });
+    };
+    Array.prototype.forEach.call(buttons, function (button) {
+      button.onclick = function () { show(button.getAttribute("data-cut")); };
+      if (button.getAttribute("aria-pressed") === "true") show(button.getAttribute("data-cut"));
+    });
+  });
+}());
+</script>
+```
+
+- 樣式貼進頁面原本的 `<style>`，程式放在 `</body>` 前。它只換 class、數字與哪一句顯示，不增減元素，所以 `check_report.py --record` 之後照樣比得過。
+- 點的顏色只分三種：實心是照常處理、空心是略過、粗紅框是略過了但不該略過。點下面那一行數字是給看不出顏色的人與螢幕閱讀器的，不能省。
+- 預設選中的那顆按鈕就是你的建議；結論句仍然要自己寫在第一屏，不能只留給讀者去按。
+- 資料筆數少（十幾筆）時在說明寫出期間與筆數，並在折疊區列出每一筆的分數與事後判定；沒有真實紀錄就不要做這個元件，改寫「還沒量」。
+- 整塊加了 `data-no-fix`，修字模式不會動到它。
+
+### 有多人回饋時
+
+方案給一群人看過（票選、留言、問卷）之後再請讀者決定時，只列票數會選錯：最高票的那個可能只是最不討厭，而每個人喜歡它的原因不一樣。回饋資料由使用者貼上或匯出，不登入社群逐則去抓；頁面上不出現留言者的姓名與帳號。
+
+每個方案在並排卡或表格裡多這幾格，順序固定：
+
+| 格子 | 寫什麼 |
+| :-- | :-- |
+| 票數 | 幾票、佔幾成，旁邊寫總共幾人回覆。不到十個人回覆時寫明「樣本少，只當參考」 |
+| 喜歡的理由 | 把理由歸成三到五類，各幾則，每類附一句去掉姓名的原話。沒寫理由的另計，不硬歸類 |
+| 不喜歡的理由 | 同樣歸類。只有一兩則但講到看不懂、會誤會的，單獨列出 |
+| 提案人原本的偏好 | 讀者自己原本最想要的那一個照樣標出來，票數很低或零票也寫，不藏 |
+
+表的後面接一段**高票方案的共同元素**：前兩三名都有、後段班沒有的東西（例如都用了實物照片、標題都在上方）。這一段才是下一步的依據：
+
+- 共同元素先做進下一版，不直接拿第一名定稿；第一名獨有而其他高票沒有的特色，標成「還不確定是不是加分」。
+- 低票方案裡被稱讚的單一元素也列出來，問讀者要不要移植。
+- ③「接下來誰動」寫成：照共同元素合一版再給同一群人或讀者看，或讀者直接拍板其中一個；兩條路的代價各寫一句。
+- 理由分類是你歸的，分類表放折疊區讓讀者查得到每一則被歸到哪裡。
+
+### 放進實際出現的地方比
+
+候選是會被放進某個版面裡看的成品（書或影片的封面、縮圖、商品圖、標題、圖示、頭像）時，單獨放大看和實際被看到的樣子差很多：在清單裡它只有指甲大，旁邊還排著別人的。這時並排卡的樣本不放原圖，改放一小塊模擬的使用場景（2027-01-01，做法整理自外部教材）。
+
+- **畫場景的簡化版**：平台的清單、搜尋結果、排行榜或手機桌面，用頁內的 HTML 與 CSS 排出格子，縮圖尺寸與間距照實際顯示的大小。只留排列與尺寸，不放平台的商標，也不貼它的介面截圖。
+- **候選放進其中一格，其餘格子放同類的既有東西**：讀者自己的舊作，或公開的同類作品縮圖；拿不到就用灰塊加標題佔位，並寫明是佔位。別人的圖只當比較的背景，不改作，這一頁也只給讀者自己看。
+- **每個候選一張同樣的模擬**：位置相同、鄰居相同，才比得出差別；候選多時同一張模擬放兩三個位置（最前面、中間、被擠到邊上）。
+- **結論寫看到的差別**，不寫「比較好看」：縮到那個大小還讀得出哪幾個字、和鄰居撞不撞色、第一眼落在誰身上。
+
+什麼時候用：候選三個以上而且彼此相近、讀者說單看都不錯選不出來，或成品最後一定是排在別人的東西旁邊被看到。比的是內容或做法（文字方案、流程取捨）、或成品沒有固定出現的版面時不用，照一般並排卡。
+
+模擬是估的：在樣本下面寫依據（哪個平台的哪一種清單、縮圖尺寸是量到的還是估的），不寫成平台實際的畫面。
+
 ### 畫關係
 
 東西之間的依賴、資料怎麼流、責任怎麼分這類「要看線怎麼連」的內容，直接在頁面裡手寫 `<svg>`，不引入要另外載入程式庫的圖表語法（會讓檔案變得很大，或者變成要連網才看得到）。
@@ -915,17 +1145,93 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 
 線與字用 `currentColor` 或頁面的顏色變數，切深淺色才會跟著變；要讀者看哪裡就只有那裡用強調色。圖下面用一句話講這張圖的結論。
 
+### 兩個條件的落點圖
+
+幾個對象要同時看兩個條件（例如花的時間與答對幾成），讀者想知道的是「誰在哪一角」時，畫一張兩軸的落點圖，同樣手寫 `<svg>`：
+
+```html
+<svg role="img" viewBox="0 0 340 230" style="max-width:440px">
+  <title>三種做法各花多久、答對幾成</title>
+  <path d="M44 16v170h280" fill="none" stroke="currentColor" stroke-width="1"/>
+  <g fill="currentColor" font-size="11">
+    <text x="44" y="10">答對幾成（越上面越好）</text>
+    <text x="324" y="218" text-anchor="end">每篇花幾秒（越右越慢）</text>
+    <text x="38" y="186" text-anchor="end">60%</text><text x="38" y="26" text-anchor="end">100%</text>
+    <text x="44" y="202">0</text><text x="324" y="202" text-anchor="end">60 秒</text>
+  </g>
+  <g fill="currentColor">
+    <circle cx="100" cy="126" r="5"/><circle cx="268" cy="42" r="5"/>
+    <circle cx="156" cy="76" r="6" fill="var(--accent)"/>
+  </g>
+  <g fill="currentColor" font-size="12">
+    <text x="110" y="130">做法甲　12 秒，74%</text>
+    <text x="258" y="46" text-anchor="end">做法乙　48 秒，94%</text>
+    <text x="166" y="80">做法丙　24 秒，86%</text>
+  </g>
+</svg>
+```
+
+- 兩條軸各寫量的是什麼、單位、哪一邊比較好，並標出兩端的數值；軸不從 0 開始時把起點寫出來。
+- 每個點旁邊寫名稱與兩個數值，不讓讀者用目測估；要讀者看的那一點才用強調色。
+- 點的位置照數值換算：橫向 `44 + (值 − 軸起點) ÷ 軸長 × 280`，縱向 `186 − (值 − 軸起點) ÷ 軸長 × 170`。
+- 同一條軸上的數值要來自同一種量法、同一個來源。來源不同的不放進同一張圖，改成分開列並註明出處。
+- 沒有數值的對象不畫點，在圖下面寫「＿＿還沒量」或「待查證」。圖下面同樣用一句話講結論。
+
+### 截圖模式
+
+讀者要把頁面截圖貼到別處時，右上角的按鈕與結論下面的導覽列會入鏡。需要時把下面這段貼在 `</body>` 前、範本原本的 `<script>` 後面：網址後面加 `?shot` 開啟的頁面不顯示這些東西，按 Esc 恢復。
+
+```html
+<script>
+(function () {
+  var HIDDEN = ".tool,.jump,.fix-note,[data-copy]{display:none!important}";
+  function sheet() { return document.querySelector("style[data-shot]"); }
+  function setShot(on) {
+    var now = sheet();
+    if (on && !now) {
+      now = document.createElement("style");
+      now.setAttribute("data-shot", "");
+      now.setAttribute("data-transient", "");
+      now.textContent = HIDDEN;
+      document.head.appendChild(now);
+    } else if (!on && now) {
+      now.remove();
+    }
+  }
+  if (/[?&]shot(?:[=&]|$)/.test(location.search)) setShot(true);
+  var button = document.querySelector("[data-shot-toggle]");
+  if (button) button.onclick = function () { setShot(true); };
+  window.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && sheet() && !document.querySelector(".fix-box")) setShot(false);
+  }, true);
+}());
+</script>
+```
+
+- 隱藏是靠一段臨時加進 `<head>` 的樣式，帶 `data-transient`，修字存檔時會被拿掉；所以在截圖模式下按 ⌘S／Ctrl+S 存檔，存出來的檔仍然有按鈕與導覽列。不要改成在 `<body>` 或 `<html>` 上加 class：那會被一起存進檔案。
+- 想在頁面上放一顆進入的按鈕時，在其他工具按鈕後面加 `<button class="tool shot" type="button" data-shot-toggle aria-label="截圖模式：隱藏按鈕與導覽，按 Esc 恢復" title="截圖模式">▣</button>`，樣式加 `.tool.shot{top:146px}`，窄螢幕那組再加 `.tool.shot{top:auto;bottom:14px;right:146px}`。沒有實體鍵盤的裝置按不了 Esc，要重新整理才恢復，所以手機上用網址參數就好，不放按鈕。
+- 修字小框開著時按 Esc 只取消那次修字，再按一次才離開截圖模式。
+- 內容本身不會變：折疊區、複製區的文字都照原樣，只少了操作用的東西。截圖前先把要入鏡的折疊區打開。
+
 ### 頁面很長時
 
 超過五個段落時，在結論句下面放一列站內連結（範本的 `.jump`），點了跳到那一段；每個段落標題要有 `id`，而且整頁不重複。`check_report.py` 會拿這列連結去對 `id`：連結指到的 `id` 不在頁面上是 FAIL，同一個 `id` 出現兩次是 WARN。改段落標題的 `id` 或刪掉一段時，連結要一起改；刪掉一段之後，確認少的就是要刪的，再跑 `check_report.py --record --accept-fewer`。還沒有網址的來源連結先寫 `href="#"`（不會被檢查），不要編一個 `#名字`。不做固定在旁邊的目錄：它在窄螢幕會壓到內容，而讀者需要的只是「跳到我要看的那段」。
 
 ## 二、數字怎麼來
 
-頁面上的數字只有兩種：量出來的，或標明「還沒量」的。讀者看到一個數字會有三個疑問，頁面要先替他答完，答案放在數字旁邊的折疊區：
+頁面上的數字只有兩種：量出來的，或標明「還沒量」的。讀者看到一個數字會有四個疑問，頁面要先替他答完，答案放在數字旁邊的折疊區：
 
 1. **這是實際跑出來的，還是看設定推的？** 一律量實際生效的結果。設定有預設值、有覆蓋、有環境差異，讀檔案推算出來的常常不是真正在跑的值。
 2. **換一台、換一筆資料還會一樣嗎？** 寫明在什麼環境量的（裝置、瀏覽器或版本、資料量），以及只量了哪些範圍。只量一筆就說只量一筆。
 3. **這個差距會不會只是誤差？** 量幾次、取哪個值（中位數比平均不容易被一次異常帶走）；前後兩個數字用同一種量法。
+4. **這個數字量的是哪一段、沒算進去的是什麼？** 寫數字之前先講它從哪裡量到哪裡。例如「每秒輸出幾個字」只算開始出字之後，不含前面思考與來回呼叫工具的時間；「處理一篇 20 秒」含不含排隊與上傳。量到的那一段和讀者實際等的時間對不上時，兩個都寫（量測值與實際用起來的感受各是多少、差在哪一段），不挑一個；差距會隨情況變的寫成區間，不寫單一數字。
+
+不是自己量的外部事實另外還有一個疑問：**這是哪一天的事？** 價格、方案內容、開放地區、版本、平台規定、別人公布的數字，過幾週就可能不同。
+
+- 這類事實在數字或句子後面直接寫查證日期，例如「免費方案每天 50 次（2026-12-30 查官方說明頁）」，並連到查的那一頁。
+- 頁尾用一句話總交代：哪些數字是這次自己量的、哪些是外部資料、外部資料各在哪一天查；來源連結多的頁，再寫一句連結是哪一天核對能打開的。
+- 沒有查、只是記得的，寫「未查證」，不寫日期。讀者隔一段時間再打開這頁時，靠這些日期判斷要不要重查。
+- 自己數出來、但之後會變的盤點數字（有幾個檔、幾則筆記、幾個技能、幾筆待辦）同樣寫日期：數字旁寫盤點日，折疊區寫怎麼數的（指令或條件）與排除了什麼。例如「技能 96 個（2026-12-30 盤點；只算有 `SKILL.md` 的資料夾，不含備份）」。
 
 常用的量法：
 
@@ -4068,6 +4374,68 @@ class FixModeMixin:
         self.page.click("main h1", position={"x": 14, "y": 14})
         self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
 
+    # ---- screenshot mode (a paste-in piece from references/visual-patterns.md) ----
+    def shot_page(self, with_button=False):
+        text = self.saved()
+        if with_button:
+            button = ('<button class="tool shot" type="button" data-shot-toggle '
+                      'aria-label="截圖模式" style="top:146px">▣</button>\n')
+            text = text.replace("\n<main>", "\n" + button + "<main>", 1)
+        head, close, tail = text.rpartition("</body>")  # the shell's own script also spells </body> in a comment
+        text = head + shot_snippet() + "\n" + close + tail
+        (self.root / "shot.html").write_text(text, encoding="utf-8")
+
+    def test_shot_mode_from_the_address_hides_the_tools_until_escape(self):
+        self.shot_page()
+        self.page.goto(f"{self.base}/shot.html?shot")
+        for selector in ("[data-theme-toggle]", "[data-fix-toggle]", ".jump", "[data-copy]"):
+            self.assertFalse(self.page.locator(selector).first.is_visible(), selector)
+        self.assertTrue(self.page.locator("main h1").is_visible())
+        self.page.keyboard.press("Escape")
+        for selector in ("[data-theme-toggle]", "[data-fix-toggle]", ".jump"):
+            self.assertTrue(self.page.locator(selector).first.is_visible(), selector)
+        self.page.goto(f"{self.base}/shot.html")
+        self.assertTrue(self.page.locator("[data-fix-toggle]").is_visible(), "no parameter, no shot mode")
+
+    def test_saving_in_shot_mode_does_not_write_the_hidden_state_into_the_file(self):
+        self.shot_page(with_button=True)
+        self.page.goto(f"{self.base}/shot.html")
+        self.fix_on()
+        self.retype("main h1", "截圖前改的標題")
+        self.page.click("[data-shot-toggle]")
+        self.assertFalse(self.page.locator("[data-fix-keep]").is_visible())
+        self.assertEqual(self.page.locator("style[data-shot]").count(), 1)
+        with self.page.expect_response(lambda r: r.request.method == "PUT"):
+            self.page.keyboard.press("Control+s")
+        self.page.wait_for_function("!document.body.classList.contains('unsaved')")
+        got = self.saved("shot.html")
+        self.assertIn("<h1>截圖前改的標題</h1>", got)
+        self.assertNotIn("<style data-shot", got)
+        self.assertNotIn("display:none!important", got.split("<script>")[0])
+        self.assertEqual(cr.check(self.root / "shot.html")[0], [])
+        self.page.goto(f"{self.base}/shot.html")
+        self.assertTrue(self.page.locator("[data-fix-toggle]").is_visible())
+        self.assertTrue(self.page.locator(".jump").is_visible())
+
+    def test_escape_in_shot_mode_first_cancels_an_open_fix_box(self):
+        self.shot_page(with_button=True)
+        self.page.goto(f"{self.base}/shot.html")
+        self.fix_on()
+        self.page.click("[data-shot-toggle]")
+        self.open_box("main h1")
+        self.page.keyboard.press("Escape")
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
+        self.assertEqual(self.page.locator("style[data-shot]").count(), 1, "still in shot mode")
+        self.page.keyboard.press("Escape")
+        self.assertEqual(self.page.locator("style[data-shot]").count(), 0)
+
+
+def shot_snippet():
+    """The script under 〈截圖模式〉 in the reference, so the test runs what the page author pastes."""
+    text = (SKILL / "references" / "visual-patterns.md").read_text(encoding="utf-8")
+    part = text.split("### 截圖模式", 1)[1]
+    return re.search(r"```html\n(<script>.*?</script>)\n```", part, re.S).group(1)
+
 
 class ChromiumFixModeTest(FixModeMixin, unittest.TestCase):
     engine = "chromium"
@@ -4806,7 +5174,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_SERVE_REPORT_PY_3DE80E018B
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "report-page：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "report-page：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "report-page：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "report-page：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/report-page/SKILL.md" && echo "report-page installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

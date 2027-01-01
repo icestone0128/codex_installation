@@ -69,10 +69,271 @@ python3 "$SK/scripts/new_game.py" --list
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
+整段從第一行 `bash <<'LAZYPACK_INSTALL_EOF'` 到最後一行 `LAZYPACK_INSTALL_EOF` 要一起複製：腳本交給 bash 執行（macOS 與一般 Linux 內建），所以直接貼進 zsh 或 bash 的終端機都可以；中途失敗只會結束這段腳本，不會關掉終端機。
+
+重跑（更新）時會覆寫技能檔：已經裝過的技能會先複製到 `{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>`（`.venv`、`node_modules`、`.git` 與 Python 快取可以重建，不複製；只複製內容，不保留修改時間與擁有者；目前內容和上一份備份相同時沿用那一份），裝完印出備份位置、和舊版內容不同的檔，以及舊版有而新版沒有的檔（只列出，不刪除）。自己改過技能檔的人照這兩張清單把修改搬回去。備份做不完（例如有讀不了的檔）時不會安裝，原本的技能不動，做到一半的備份留在 `<備份路徑>.incomplete`。
+
+兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
+
 ````bash
+bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
 # ---- math-practice-kit ----
+IFS= read -r lazypack_root <<'LAZYPACK_ROOT_EOF' || true
+{{SYNC_ROOT}}
+LAZYPACK_ROOT_EOF
+case "$lazypack_root" in
+  '$HOME'/*|'${HOME}'/*) lazypack_root_rest="${lazypack_root#*/}" ;;
+  *) lazypack_root_rest="$lazypack_root" ;;
+esac
+case "$lazypack_root_rest" in
+  *'$'*|*'`'*|*'"'*|*'\'*|'~'*)
+    printf '%s\n' "math-practice-kit：安裝根目錄含有錢字號、反引號、雙引號或反斜線，或以波浪號開頭，shell 會把它讀成別的路徑，所以沒有安裝，也沒有寫入任何檔。請把安裝根目錄換成不含這些字元的完整路徑後重跑。目前填的是：$lazypack_root" >&2
+    exit 1 ;;
+esac
+case "$lazypack_root" in
+  *'{''{'*|*'}''}'*) lazypack_root_full=0 ;;
+  /*|'$HOME'/*|'${HOME}'/*) lazypack_root_full=1 ;;
+  *) lazypack_root_full=0 ;;
+esac
+if [ "$lazypack_root_full" != 1 ]; then
+  printf '%s
+' "math-practice-kit：安裝根目錄還沒填，或不是從 / 開頭的完整路徑（開頭多一個空白、相對路徑、留著大括號的佔位字都算），照裝會裝到終端機目前所在的資料夾底下，所以沒有安裝，也沒有寫入任何檔。請填完整路徑（開頭可以是 \$HOME/）後重跑。目前填的是：$lazypack_root" >&2
+  exit 1
+fi
+lazypack_skill_dir="{{SYNC_ROOT}}/skills/math-practice-kit"
+lazypack_backup=""
+lazypack_shipped='LICENSE
+LICENSE-math-classroom-kit
+NOTICE.md
+SKILL.md
+agents/openai.yaml
+assets/exam-sample-check-fail.json
+assets/exam-sample-fig1.png
+assets/exam-sample-geometry.json
+assets/exam-sample-proof-bowtie.png
+assets/exam-sample-proof-iso.png
+assets/exam-sample-proof.json
+assets/exam-sample.json
+assets/games/LICENSE
+assets/games/site/games/chain-match/app.js
+assets/games/site/games/chain-match/content/chinese/idiom.js
+assets/games/site/games/chain-match/content/english/affix.js
+assets/games/site/games/chain-match/content/index.js
+assets/games/site/games/chain-match/content/math/ratio.js
+assets/games/site/games/chain-match/engine.js
+assets/games/site/games/chain-match/index.html
+assets/games/site/games/chain-match/style.css
+assets/games/site/games/cipher-quest/app.js
+assets/games/site/games/cipher-quest/content/index.js
+assets/games/site/games/cipher-quest/engine.js
+assets/games/site/games/cipher-quest/index.html
+assets/games/site/games/cipher-quest/rooms.js
+assets/games/site/games/cipher-quest/style.css
+assets/games/site/games/cipher-quest/words.js
+assets/games/site/games/coord-plane/app.js
+assets/games/site/games/coord-plane/content/index.js
+assets/games/site/games/coord-plane/engine.js
+assets/games/site/games/coord-plane/index.html
+assets/games/site/games/coord-plane/style.css
+assets/games/site/games/cross-factor/LICENSE-math-classroom-kit.txt
+assets/games/site/games/cross-factor/app.js
+assets/games/site/games/cross-factor/content/index.js
+assets/games/site/games/cross-factor/engine.js
+assets/games/site/games/cross-factor/index.html
+assets/games/site/games/cross-factor/levels.js
+assets/games/site/games/cross-factor/style.css
+assets/games/site/games/fluency-drill/app.js
+assets/games/site/games/fluency-drill/content/equation.js
+assets/games/site/games/fluency-drill/content/formula.js
+assets/games/site/games/fluency-drill/content/fraction.js
+assets/games/site/games/fluency-drill/content/index.js
+assets/games/site/games/fluency-drill/content/integer.js
+assets/games/site/games/fluency-drill/content/science-calc.js
+assets/games/site/games/fluency-drill/content/social-calc.js
+assets/games/site/games/fluency-drill/engine.js
+assets/games/site/games/fluency-drill/index.html
+assets/games/site/games/fluency-drill/render-math.js
+assets/games/site/games/fluency-drill/style.css
+assets/games/site/games/radical-make/LICENSE-math-classroom-kit.txt
+assets/games/site/games/radical-make/app.js
+assets/games/site/games/radical-make/content/index.js
+assets/games/site/games/radical-make/engine.js
+assets/games/site/games/radical-make/index.html
+assets/games/site/games/radical-make/levels.js
+assets/games/site/games/radical-make/radical.js
+assets/games/site/games/radical-make/style.css
+assets/games/site/games/sort-bins/app.js
+assets/games/site/games/sort-bins/content/hanzi-type.js
+assets/games/site/games/sort-bins/content/index.js
+assets/games/site/games/sort-bins/content/law-type.js
+assets/games/site/games/sort-bins/content/line-type.js
+assets/games/site/games/sort-bins/content/point-place.js
+assets/games/site/games/sort-bins/content/var-role.js
+assets/games/site/games/sort-bins/content/verb-form.js
+assets/games/site/games/sort-bins/engine.js
+assets/games/site/games/sort-bins/index.html
+assets/games/site/games/sort-bins/style.css
+assets/games/site/games/step-board/app.js
+assets/games/site/games/step-board/content/format.js
+assets/games/site/games/step-board/content/index.js
+assets/games/site/games/step-board/content/linear-equation.js
+assets/games/site/games/step-board/content/poly-division.js
+assets/games/site/games/step-board/content/proportion.js
+assets/games/site/games/step-board/content/word-problem.js
+assets/games/site/games/step-board/engine.js
+assets/games/site/games/step-board/index.html
+assets/games/site/games/step-board/render-math.js
+assets/games/site/games/step-board/style.css
+assets/games/site/my-log.html
+assets/games/site/shared/backend.js
+assets/games/site/shared/base.css
+assets/games/site/shared/identity.js
+assets/games/site/shared/mylog.js
+assets/games/tests/chain-match/_packs.mjs
+assets/games/tests/chain-match/affix.test.mjs
+assets/games/tests/chain-match/engine.test.mjs
+assets/games/tests/chain-match/idiom.test.mjs
+assets/games/tests/chain-match/ratio.test.mjs
+assets/games/tests/cipher-quest/engine.test.mjs
+assets/games/tests/coord-plane/coverage.test.mjs
+assets/games/tests/coord-plane/engine.test.mjs
+assets/games/tests/cross-factor/engine.test.mjs
+assets/games/tests/fluency-drill/engine.test.mjs
+assets/games/tests/mylog/mylog.test.mjs
+assets/games/tests/radical-make/_exact.mjs
+assets/games/tests/radical-make/engine.test.mjs
+assets/games/tests/sort-bins/engine.test.mjs
+assets/games/tests/step-board/_suite.mjs
+assets/games/tests/step-board/engine.test.mjs
+assets/games/tests/step-board/fresh.test.mjs
+assets/games/tests/step-board/linear-equation.test.mjs
+assets/games/tests/step-board/poly-division.test.mjs
+assets/games/tests/step-board/proportion.test.mjs
+assets/games/tests/step-board/word-problem.test.mjs
+assets/minigames/estimate.html
+assets/minigames/fill.html
+assets/minigames/match.html
+assets/minigames/mcq.html
+assets/minigames/memory.html
+assets/minigames/odd.html
+assets/minigames/order.html
+assets/minigames/tf.html
+references/card-items.md
+references/chain-match.md
+references/cipher-quest.md
+references/context-questions.md
+references/coord-plane.md
+references/cross-factor.md
+references/diagnosis-items.md
+references/exam-paper.md
+references/fluency-drill.md
+references/game-design.md
+references/item-sources.md
+references/minigames.md
+references/mistake-log.md
+references/radical-make.md
+references/solo-puzzle.md
+references/sort-bins.md
+references/step-board.md
+scripts/bundle_single.py
+scripts/card_items.py
+scripts/check_game.py
+scripts/check_items.py
+scripts/check_proof.py
+scripts/make_exam_docx.py
+scripts/new_game.py
+scripts/tests/test_card_items.py
+scripts/tests/test_check_field_type.py
+scripts/tests/test_check_game.py
+scripts/tests/test_check_items_essay.py
+scripts/tests/test_check_items_letters.py
+scripts/tests/test_check_items_roots.py
+scripts/tests/test_check_items_simplest.py
+scripts/tests/test_check_proof_cli.py
+scripts/tests/test_check_proof_rules.py
+scripts/tests/test_cross_and_rubric.py
+scripts/tests/test_figure_checks.py
+scripts/tests/test_hint_logging.py
+scripts/tests/test_make_exam_figure.py
+scripts/tests/test_make_exam_review.py
+scripts/tests/test_new_game.py
+scripts/tests/test_scope.py'
+if [ -d "$lazypack_skill_dir" ]; then
+  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
+  lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
+    lazypack_walk="$lazypack_skill_dir"
+    lazypack_left="$lazypack_rel"
+    while [ -n "$lazypack_left" ]; do
+      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
+      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      [ -L "$lazypack_walk" ] || continue
+      lazypack_at="$lazypack_walk"
+      lazypack_hops=0
+      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
+        lazypack_next="$(readlink "$lazypack_at" || true)"
+        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        lazypack_hops=$((lazypack_hops + 1))
+      done
+      lazypack_to=""
+      if [ -L "$lazypack_at" ]; then
+        lazypack_to=""
+      elif [ -d "$lazypack_at" ]; then
+        lazypack_to="$(cd -P "$lazypack_at" 2>/dev/null && pwd -P || true)"
+      else
+        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
+      fi
+      case "$lazypack_to/" in
+        "$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+      esac
+      printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
+      break
+    done
+  done | LC_ALL=C sort -u)"
+  if [ -n "$lazypack_links" ]; then
+    printf '%s\n' "math-practice-kit：下列要安裝的位置是符號連結，而且指到技能資料夾以外（或指到不備份的資料夾、指不到東西）。照裝會直接改到連結指向的內容，備份卻只存得到連結本身，所以沒有安裝，原本的檔都沒動：" "$lazypack_links" "先把連結指向的內容自己留一份，再把這些連結換成一般的檔或資料夾後重跑。" >&2
+    exit 1
+  fi
+  lazypack_last="$(ls -d "{{SYNC_ROOT}}/backups/math-practice-kit.bak."* 2>/dev/null | grep -v '\.incomplete$' | LC_ALL=C sort | tail -n 1 || true)"
+  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
+    lazypack_backup="$lazypack_last"
+    touch "$lazypack_backup"
+    printf '%s\n' "math-practice-kit：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+  else
+    lazypack_backup="{{SYNC_ROOT}}/backups/math-practice-kit.bak.$(date +%Y%m%d-%H%M%S)"
+    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
+    if ! mkdir -p "$lazypack_backup" || ! (
+      set -o pipefail
+      (cd "$lazypack_skill_dir" && find . \( -name .venv -o -name node_modules -o -name .git -o -name __pycache__ -o -name .pytest_cache \) -prune -o -print0) | {
+        lazypack_bad=0
+        while IFS= read -r -d '' lazypack_file; do
+          if [ -L "$lazypack_skill_dir/$lazypack_file" ]; then
+            ln -s "$(readlink "$lazypack_skill_dir/$lazypack_file")" "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -d "$lazypack_skill_dir/$lazypack_file" ]; then
+            mkdir -p "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+          elif [ -f "$lazypack_skill_dir/$lazypack_file" ]; then
+            cat "$lazypack_skill_dir/$lazypack_file" > "$lazypack_backup/$lazypack_file" || lazypack_bad=1
+            if [ -x "$lazypack_skill_dir/$lazypack_file" ]; then chmod +x "$lazypack_backup/$lazypack_file" 2>/dev/null || true; fi
+          else
+            printf '%s\n' "math-practice-kit：略過不是一般檔案的項目（沒有備份，安裝也不會改到它）：${lazypack_file#./}" >&2
+          fi
+        done
+        [ "$lazypack_bad" = 0 ]
+      }
+    ); then
+      if [ -d "$lazypack_backup" ]; then
+        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
+        printf '%s\n' "math-practice-kit：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+      else
+        printf '%s\n' "math-practice-kit：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
+      fi
+      exit 1
+    fi
+    touch "$lazypack_backup"
+  fi
+fi
 mkdir -p "{{SYNC_ROOT}}/skills/math-practice-kit"
 # math-practice-kit/LICENSE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/LICENSE")"
@@ -175,8 +436,8 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.7.7"
-  last-updated: "2026-12-23"
+  version: "0.7.9"
+  last-updated: "2026-12-30"
 ---
 
 # 出題與單人練習遊戲（math-practice-kit）
@@ -20068,7 +20329,7 @@ python-tools-python scripts/make_exam_docx.py <工作資料夾>/spec.json --chec
 `blind` 產生的資料夾只有三個檔：`題本.md`（題幹、選項、題組材料、附圖；不含答案、詳解、卡號、誘答規則、難度、代碼）、`作答.json`（空白作答表）、`packet.json`（每題的雜湊）。作答的 Agent 必須「沒看過答案」：不是寫題的這個對話，也不能讀規格檔。
 
 - **共用步驟**：把盲測資料夾的路徑交給另一個 Agent，提示寫明「只讀寫這個資料夾，不要開其他檔案；每題選一個答案寫進作答.json 的 answers；兩個都對、條件不足、題意不清、看長短或句型就猜得到，寫進 notes」。它寫完後跑 `compare`。
-- **Codex adapter**：`codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -s workspace-write -C <盲測資料夾> "<提示>"`（`-C` 讓它只在盲測資料夾裡工作）。
+- **Codex adapter**：`codex exec -m gpt-6.2-sol --effort high -s workspace-write -C <盲測資料夾> "<提示>"`（`-C` 讓它只在盲測資料夾裡工作）。
 - **Claude adapter**：開一個子代理（Agent／Task 工具），提示裡只給盲測資料夾的路徑，不給規格檔；或在盲測資料夾裡跑 `claude -p --model claude-opus-5-6 --effort xhigh "<提示>"`。
 - **AntiGravity adapter**：在盲測資料夾裡跑 `agy -p "<提示>" --model gemini-4-neon-high`。
 - **Fallback**：三個都不能用時，把 `題本.md` 交給使用者或另一個人作答，答案照 `作答.json` 的格式填；回報寫明盲測是誰做的。
@@ -21792,6 +22053,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 - 雙擊開的打包版：不同瀏覽器在 `file://` 下存紀錄的方式不同（Chromium 多半共用，Safari、Firefox 可能每個檔案各自一份），另開的 `my-log.html` 不一定讀得到遊戲寫的紀錄。給家長看時，建議在遊戲裡直接放一塊「家長看這裡」面板（同一個檔案讀同一份紀錄、顯示各誤解次數與各步首次正確率、提供下載 JSON），另開紀錄頁當備用。
 - `check_game.py` 檢查打包版紀錄頁時會開新的瀏覽器，只證明頁面能開，不證明「遊戲存的紀錄紀錄頁讀得到」；要證明這件事，用同一個瀏覽器先玩一輪再開紀錄頁（伺服器版用 `--then my-log.html`）。
 - 本機資料只在那台裝置、那個瀏覽器、那個網址來源。`localhost:8000` 和 `127.0.0.1:8000` 是不同來源，換連接埠也是；遊戲和 my-log 要用同一個網址開。清除網站資料、無痕視窗都會讓紀錄消失，重要的紀錄要匯出保存。
+- 瀏覽器也可能自己清掉本機紀錄，不是只有人去按清除才會不見。依 WebKit 官方的追蹤防護說明（2026-12-30 讀），Safari 對連續 7 天沒有使用者互動（點、按、鍵盤輸入；捲動不算）的網站，會刪掉它用程式存的資料，localStorage 在內；加到主畫面的網頁 App 不受這個上限。官方說明沒有寫雙擊開的本機檔案與本機網址（`localhost`）適不適用，這裡沒有實測，所以當成「可能會被清」處理，不保證幾天。做法：每玩完一輪就在結算畫面按「下載本次誤解紀錄（JSON）」，或隔一陣子到 `my-log.html`（或遊戲裡的「家長看這裡」面板）下載整份「我的誤解紀錄-<日期>.json」，存到瀏覽器以外的資料夾；交給孩子或家長時講這一句。隔一週以上才會再玩的遊戲，上一輪結束時就先下載。
 - Chrome 的 `file://` 頁面共用一份儲存區；其他瀏覽器的 `file://` 行為不一定相同，請實際開一次確認。
 - chain-match 的作答沒有題號，`item` 是內容包代碼，所以它的「第一次就對」只代表那個內容包的第一條鏈。
 - 記憶翻牌只記配對成功與翻到陷阱組；哪一個不一樣沒有對錯，選了哪張記成 `counted: false`，不進統計，下載的紀錄是 0 個遊戲（2026-12-01 前的舊紀錄會把它算成答對，診斷時略過那個遊戲）。
@@ -33582,7 +33844,30 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_SCOPE_PY_D19B36DA20
 
+if [ -n "$lazypack_backup" ]; then
+  lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    if [ -f "$lazypack_skill_dir/$lazypack_rel" ]; then
+      cmp -s "$lazypack_file" "$lazypack_skill_dir/$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+    fi
+  done)"
+  lazypack_removed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do
+    lazypack_rel="${lazypack_file#"$lazypack_backup"/}"
+    printf '%s\n' "$lazypack_shipped" | grep -qxF -e "$lazypack_rel" || printf '  %s\n' "$lazypack_rel"
+  done)"
+  printf '%s\n' "math-practice-kit：重裝前的舊版已整份備份到 $lazypack_backup"
+  if [ -n "$lazypack_changed" ]; then
+    printf '%s\n' "math-practice-kit：下列檔案和舊版內容不同（已換成新版，舊內容在備份裡）：" "$lazypack_changed"
+  fi
+  if [ -n "$lazypack_removed" ]; then
+    printf '%s\n' "math-practice-kit：下列檔案舊版有、新版沒有（沒有刪除，仍留在技能資料夾）：" "$lazypack_removed"
+  fi
+  if [ -z "$lazypack_changed$lazypack_removed" ]; then
+    printf '%s\n' "math-practice-kit：和舊版相比沒有內容不同或多出來的檔"
+  fi
+fi
 test -f "{{SYNC_ROOT}}/skills/math-practice-kit/SKILL.md" && echo "math-practice-kit installed for Codex, Claude, and AntiGravity"
+LAZYPACK_INSTALL_EOF
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
