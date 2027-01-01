@@ -20,7 +20,7 @@
 ## 開工與收工
 
 - 開工用 `startup-sync`，收工用 `shutdown-sync`；兩者的步驟、chezmoi 閘門與必讀清單寫在各自的 skill，不在本檔重複。
-- 專案狀態只寫在根目錄 `HANDOFF.md`（Current state、Next action、Blockers、Last verified）；多主題待辦與長程序步驟放 `100_Todo/backlog.md`，HANDOFF 每項一行加連結。
+- 專案狀態只寫在根目錄 `HANDOFF.md`（Current state、Next action、Blockers、Last verified）；決定紀錄（各輪「已自動決定」與 Arry 的決定）寫在駕駛艙同資料夾的 `決策紀錄.md`，`HANDOFF.md` 只留一行指標；多主題待辦與長程序步驟放 `100_Todo/backlog.md`，HANDOFF 每項一行加連結。
 - 不自動 pull；commit 與 push 依 `core-rules.md`〈commit 與 push 的現行處理〉。
 
 ## 本 repo 專屬：LazyPack 發布規則
