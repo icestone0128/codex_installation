@@ -1252,6 +1252,7 @@ scripts/assemble_flow.py
 scripts/film_check.py
 scripts/flow_setup.py
 scripts/flow_stage.py
+tests/_sandbox.py
 tests/test_assemble_flow.py
 tests/test_film_check.py
 tests/test_flow_setup.py
@@ -1341,8 +1342,8 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.6.2"
-  last-updated: "2026-12-30"
+  version: "0.6.3"
+  last-updated: "2027-01-02"
 ---
 
 # Google Flow 雲端拍片
@@ -5321,6 +5322,44 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_SCRIPTS_FLOW_STAGE_PY_BEEB1AF197
 
+# google-flow-video/tests/_sandbox.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/tests/_sandbox.py")"
+cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/_sandbox.py" <<'AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_SANDBOX_PY_6B9D3D8509'
+"""Shared by the test files here: keep this skill's data and locks in a throwaway folder while a test module runs.
+
+Without it, every test that does not patch GOOGLE_FLOW_VIDEO_HOME itself takes its locks in the real
+AGENT_DATA_HOME (B4 review: the folder's modification time moved on each test run). A test file uses it with
+`from _sandbox import setUpModule, tearDownModule, sandbox_folder`; a test that patches the variable itself still wins.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import os, shutil, tempfile
+
+_STACK = []
+
+
+def setUpModule():
+    folder = tempfile.mkdtemp(prefix="gfv-tests-")
+    _STACK.append((folder, os.environ.get("GOOGLE_FLOW_VIDEO_HOME")))
+    os.environ["GOOGLE_FLOW_VIDEO_HOME"] = str(Path(folder) / "home")
+
+
+def tearDownModule():
+    if not _STACK:
+        return
+    folder, before = _STACK.pop()
+    if before is None:
+        os.environ.pop("GOOGLE_FLOW_VIDEO_HOME", None)
+    else:
+        os.environ["GOOGLE_FLOW_VIDEO_HOME"] = before
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def sandbox_folder() -> Path:
+    return Path(_STACK[-1][0])
+AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_SANDBOX_PY_6B9D3D8509
+
 # google-flow-video/tests/test_assemble_flow.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/tests/test_assemble_flow.py")"
 cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/test_assemble_flow.py" <<'AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_TEST_ASSEMBLE_FLOW_PY_0CF1C8460B'
@@ -5334,9 +5373,21 @@ import array, contextlib, io, json, os, shutil, subprocess, sys, tempfile, time,
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 import assemble_flow  # noqa: E402
+sys.path.insert(0, str(HERE))
+from _sandbox import setUpModule, tearDownModule, sandbox_folder  # noqa: E402,F401  (data and locks stay out of the real AGENT_DATA_HOME)
 
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 FONT = assemble_flow.find_font(None) if HAVE_FFMPEG else None
+
+
+class TestsStayOutOfTheRealDataFolder(unittest.TestCase):
+    def test_data_and_locks_resolve_inside_the_throwaway_folder(self):
+        sandbox = sandbox_folder().resolve()
+        real = (Path.home() / ".local" / "share" / "agent-tools").resolve()
+        self.assertIn(sandbox, assemble_flow.data_folder().resolve().parents)
+        shared = assemble_flow.lock_folders()[0].resolve()
+        self.assertIn(sandbox, shared.parents)
+        self.assertNotIn(real, [shared, *shared.parents])
 
 
 def clip(path: Path, size: str, audio: str | None, secs: int = 3, picture: str = "testsrc2"):
@@ -6323,6 +6374,8 @@ import io, json, os, random, shutil, subprocess, sys, tempfile, unittest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 import assemble_flow, film_check, flow_stage  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _sandbox import setUpModule, tearDownModule  # noqa: E402,F401  (data and locks stay out of the real AGENT_DATA_HOME)
 
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 SLIDE = "nullsrc=s=320x180:r=24:d={},geq=lum='128+50*sin((X+48*T)/24)':cb=128:cr=128"         # stripes that move at an even pace
@@ -7237,6 +7290,8 @@ import json, os, shutil, sys, tempfile, threading, unittest, urllib.request
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 import flow_setup  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _sandbox import setUpModule, tearDownModule  # noqa: E402,F401  (data and locks stay out of the real AGENT_DATA_HOME)
 
 TOML = """model = "x"
 
@@ -7592,6 +7647,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 import assemble_flow  # noqa: E402
 import flow_stage  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _sandbox import setUpModule, tearDownModule  # noqa: E402,F401  (data and locks stay out of the real AGENT_DATA_HOME)
 
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 

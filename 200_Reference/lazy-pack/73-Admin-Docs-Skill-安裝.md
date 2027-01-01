@@ -258,8 +258,8 @@ name: admin-docs
 description: "觸發：要開報價單、請款單、勞務報酬單（勞報單）或擬外包合約草稿。只問名詞或稅率、不開單時不用。成品是草稿，規則沒查證會擋。"
 metadata:
   short-description: 報價單、請款單、勞務報酬單、外包合約草稿
-  version: "0.3.2"
-  last-updated: "2027-01-01"
+  version: "0.3.3"
+  last-updated: "2027-01-02"
 ---
 
 # 行政文件草稿（admin-docs）
@@ -1251,13 +1251,19 @@ TOPIC_WORDS = {
 }
 # 智財歸屬的方向判斷（只看寫得直白的句子；拿不準的一律降成提醒，不擋）
 _RIGHTS = r"(?:著作|智慧財產|智財|版權|所有權|權利)"
-IP_TO_A = re.compile(r"(?:歸屬|歸|屬)於?甲方|(?:移轉|讓與|轉讓|讓渡)(?:給|予|與|於)?甲方|[為由]甲方(?:所有|享有|擁有)"
-                     rf"|甲方(?:取得|享有|擁有)[^，,。；;]{{0,12}}{_RIGHTS}|甲方為著作(?:財產權)?人")
-IP_TO_B = re.compile(r"(?:歸屬|歸|屬)於?乙方|[為由]乙方(?:所有|享有|擁有)"
-                     rf"|乙方(?:仍)?(?:保留|保有|享有|擁有)[^，,。；;]{{0,12}}{_RIGHTS}|乙方為著作(?:財產權)?人")
+_ALL = r"(?:財產權|權)?(?:全部|全數|都|均|一律|統統|通通)?"
+_IS = r"(?:財產權|權)?(?:還是|仍是|仍然是|都是|是|為)"
+IP_TO_A = re.compile(r"(?:歸屬|歸|屬)(?:於|之)?[:：]?\s*甲方|(?:移轉|讓與|轉讓|讓渡)(?:給|予|與|於)?甲方|[為由]甲方(?:原始)?(?:所有|享有|擁有|取得)"
+                     rf"|甲方(?:取得|享有|擁有)[^，,。；;]{{0,12}}{_RIGHTS}|甲方為[^，,。；;]{{0,12}}著作(?:財產權)?人"
+                     rf"|{_RIGHTS}{_ALL}(?:給|給予)甲方|{_RIGHTS}{_IS}甲方的")
+IP_TO_B = re.compile(r"(?:歸屬|歸|屬)(?:於|之)?[:：]?\s*乙方|[為由]乙方(?:原始)?(?:所有|享有|擁有|取得)"
+                     rf"|乙方(?:仍)?(?:保留|保有|享有|擁有)[^，,。；;]{{0,12}}{_RIGHTS}|乙方為[^，,。；;]{{0,12}}著作(?:財產權)?人"
+                     rf"|{_RIGHTS}{_ALL}(?:給|給予)乙方|{_RIGHTS}{_IS}乙方的")
+# 「即使甲方付清，著作財產權亦不移轉」：沒有條件地說權利不會移轉，等於寫權利留在乙方
+IP_NEVER_MOVES = re.compile(rf"(?:即使|縱使|縱然|就算|不論|無論)[^。；;]{{0,24}}{_RIGHTS}[^，,。；;]{{0,8}}(?:亦|也|仍|均|都)不(?:移轉|讓與|轉讓|讓渡)")
 IP_NEGATION = re.compile(r"(?:不|非|未|無|毋|免)[^，,。；;、]{0,6}$")
 IP_LICENSE_WORDS = ("授權", "使用權")
-IP_CONDITION = re.compile(r"如果|如[甲乙經有未雙]|若|倘|另行|另以|另約|另訂|始(?:移轉|歸|屬|取得|生效)|方(?:得|始)|除非|但|惟|得請求|協議")
+IP_CONDITION = re.compile(r"如果|如[甲乙經有未雙]|若|倘|另行|另以|另約|另訂|(?<!原)始(?:移轉|歸|屬|取得|生效)|方(?:得|始)|除非|但|惟|得請求|協議")
 IP_OWN_STUFF = {  # 句子講的是某一方自己本來就有的東西，不是本案成果
     "甲方": re.compile(r"甲方(?:所|已|原|自行|事先)?(?:提供|交付|既有|原有|自有|自備|持有)"),
     "乙方": re.compile(r"乙方(?:於|在)?(?:本案(?:開始)?前|既有|原有|自有|原本|先前|原已|自行開發|簽約前)"),
@@ -1794,6 +1800,8 @@ def ip_stance(text: str) -> dict:
     """
     found = {"sure": set(), "unsure": set(), "denied": set()}
     for sentence in re.split(r"[。；;！!？?\n]", unicodedata.normalize("NFKC", text)):
+        if IP_NEVER_MOVES.search(sentence) and not any(w in sentence for w in IP_LICENSE_WORDS + IP_PARTIAL_WORDS):
+            found["sure"].add("乙方")
         for part in re.split(r"[，,]", sentence):
             for party, pattern in (("甲方", IP_TO_A), ("乙方", IP_TO_B)):
                 for match in pattern.finditer(part):
@@ -4135,6 +4143,29 @@ class ContractConsistencyTests(Base):
         code, out, _ = self.ip_case(None, "全部著作財產權歸甲方。", ip_custom="著作財產權歸乙方，授權甲方使用。")
         self.assertEqual(code, 1, out)  # 智財條款整條自訂時，也拿它寫的方向來比
         self.assertIn("兩條互相矛盾", out)
+
+    def test_more_wordings_of_a_real_ip_contradiction_block(self):
+        """B4 複驗：這六種說法原本只提醒、結束碼 0。"""
+        cases = [("license", "著作財產權之歸屬：甲方。"), ("license", "甲方為本案成果之著作財產權人。"), ("license", "版權全部給甲方。"),
+                 ("license", "成果完成時，其著作財產權即由甲方原始取得。"),
+                 ("assign_on_payment", "即使甲方付清款項，著作財產權亦不移轉。"), ("assign_on_payment", "版權還是乙方的。")]
+        for option, text in cases:
+            with self.subTest(option=option, text=text):
+                code, out, _ = self.ip_case(option, text)
+                self.assertEqual(code, 1, out)
+                self.assertIn("兩條互相矛盾", out)
+                self.assertFalse(self.out.exists())
+
+    def test_look_alike_ip_sentences_still_do_not_block(self):
+        cases = [("license", "甲方依本約取得使用授權。"), ("license", "乙方不將著作財產權讓與甲方。"), ("license", "成果之著作財產權不歸甲方所有。"),
+                 ("license", "著作權登記所需文件由乙方交給甲方。"), ("license", "著作財產權之歸屬：乙方。"),
+                 ("assign_on_payment", "付清前權利暫不移轉。"), ("assign_on_payment", "乙方既有之工具與範本不在移轉範圍，仍歸乙方。"),
+                 ("assign_on_payment", "即使甲方付清款項，原始設計檔之著作權亦不移轉。"), ("assign_on_payment", "版權是甲方的。")]
+        for option, text in cases:
+            with self.subTest(option=option, text=text):
+                code, out, _ = self.ip_case(option, text)
+                self.assertEqual(code, 0, out)
+                self.assertNotIn("兩條互相矛盾", out)
 
     def test_negations_and_licence_sentences_do_not_block(self):
         """複驗 M2：否定句、授權句、講甲方自己素材的句子，和所選條款並不矛盾。"""

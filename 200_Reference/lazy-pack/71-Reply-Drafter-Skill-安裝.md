@@ -244,8 +244,8 @@ name: reply-drafter
 description: "觸發：回信、擬回信、幫我回這封信、處理來信、客戶來信、婉拒信。先分類給使用者確認再擬稿，只存草稿不寄出。"
 metadata:
   short-description: 讀懂來信、先分類確認、擬回信並只存成草稿
-  version: "0.3.3"
-  last-updated: "2027-01-01"
+  version: "0.3.4"
+  last-updated: "2027-01-02"
 ---
 
 # 回信草稿（reply-drafter）
@@ -1283,6 +1283,14 @@ _ONE_BRACKET_LINE_RE = re.compile(r"[\(\[【〔][^\(\)\[\]【】〔〕\n]{2,120}
 _DRAFT_TALK_RE = re.compile(
     r"草稿|擬稿|使用者|(?:確認|核對|看過|過目|同意|補上)[^。\n]{0,8}(?:後|再|才)[^。\n]{0,3}(?:寄|送出|發出|發送)|寄出前|送出前|還不能寄|先不要寄|先別寄"
     r"|(?<![a-z])(?:draft|before sending|do not send yet)(?![a-z])", re.IGNORECASE)
+# 整行一個括號、用「你」叫人補或挑：「（小明，這裡的金額我不確定，請你補）」。給對方的信用「您」，而且不會放在括號裡叫對方補字。
+_ASIDE_ASK_RE = re.compile(r"請你(?:幫我)?(?:補|填|確認|改|看|決定|挑|選)|你(?:來|再)?(?:補|填|決定)|你可以挑|你看要不要|你自己(?:改|挑|選|決定)")
+# 不在括號裡、但整行是在跟使用者講這封信：「這是草稿，請你確認金額後再寄出」「PS 給小明：這封先不要寄」「※ 以下兩段你可以挑一段用」。
+# 給對方的「合約草稿請您確認」「樣品請先不要寄」「以下兩個時段您可以挑一個」不算。
+_LINE_TO_USER_RE = re.compile(
+    r"(?:草稿|擬稿|初稿)[^\n]{0,30}(?:再寄|才寄|再送出|才送出|再發出)|這封(?:信|回信)?[^\n。]{0,4}(?:先不要寄|先別寄|還不能寄|不要寄出|先不寄)"
+    r"|^(?:p\.?s\.?|附註|補充|備註|提醒) ?(?:給|to) ?[^\s:：,，]{1,12} ?[:：,，]"
+    r"|(?:以下|下面|上面)(?:這)?[一二兩三四幾\d]?個?(?:(?<!時)段|段落|版本|版|種寫法|種說法|種語氣)[^\n。]{0,8}(?:挑|選|擇)一", re.IGNORECASE)
 
 
 def notes_to_user(body: str) -> list:
@@ -1303,8 +1311,12 @@ def notes_to_user(body: str) -> list:
     # 正文每一行都看：整行就是一個括號備註的（不只看第一行與整段）。
     for number, text in rows:
         if "待填" not in text and not any(number == n for n, _ in found) and (
-                NOTE_BRACKET_RE.fullmatch(text) or (_ONE_BRACKET_LINE_RE.fullmatch(text) and _DRAFT_TALK_RE.search(text))):
+                NOTE_BRACKET_RE.fullmatch(text)
+                or (_ONE_BRACKET_LINE_RE.fullmatch(text) and (_DRAFT_TALK_RE.search(text) or _ASIDE_ASK_RE.search(text)))):
             found.append((number, NOTE_LINE_WHY))
+    for number, text in rows:
+        if not any(number == n for n, _ in found) and _LINE_TO_USER_RE.search(text.lstrip("※*＊-• ")):
+            found.append((number, "這一行在跟使用者講這封信怎麼處理"))
     return found
 
 
@@ -3366,6 +3378,23 @@ class NotesAboutTheDraftItself(unittest.TestCase):
         for middle in ("以下是我幫你擬的回信草稿，請確認：", "以下是我替您草擬的回覆：", "我幫你寫好回信了，如下。", "這份草稿請你先過目，沒問題再寄。"):
             r = crd.check(self.body(middle), final=True)
             self.assertTrue(any("--final" in e and "第 3 行" in e for e in r["errors"]), (middle, r))
+
+    def test_four_more_shapes_of_a_note_to_the_user_block_final(self):
+        """B4 複驗：這四種原本 --final 回 0、0 警告。"""
+        for middle in ("（小明，這裡的金額我不確定，請你補）", "這是草稿，請你確認金額後再寄出。", "PS 給小明：這封先不要寄，等我確認。",
+                       "※ 以下兩段你可以挑一段用", "附註給小明：語氣你自己改", "下面兩個版本請擇一"):
+            r = crd.check(self.body(middle))
+            self.assertEqual(r["errors"], [], middle)
+            self.assertTrue(any("第 3 行" in w and "備註" in w for w in r["warnings"]), (middle, r["warnings"]))
+            r = crd.check(self.body(middle), final=True)
+            self.assertTrue(any("--final" in e and "第 3 行" in e for e in r["errors"]), (middle, r))
+
+    def test_lines_to_the_reader_that_look_like_those_four_are_left_alone(self):
+        for middle in ("以下兩個時段您可以挑一個：週二下午或週四上午。", "樣品請先不要寄，我們地址有變。", "合約草稿已寄出，請您確認。",
+                       "（如果時間不行，請您告訴我）", "（報價不含運費）", "PS：發票下週補寄給您。", "這封信的附件請您查收。"):
+            r = crd.check(self.body(middle), final=True)
+            self.assertEqual(r["errors"], [], middle)
+            self.assertFalse(any("備註" in w for w in r["warnings"]), (middle, r["warnings"]))
 
     def test_bracketed_remarks_meant_for_the_reader_are_left_alone(self):
         for middle in ("（備註：以上報價不含運費）", "（說明：週末不出貨）", "（附註：請攜帶證件正本）", "合約草稿已寄到您的信箱，請您確認內容。",

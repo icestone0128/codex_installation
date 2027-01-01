@@ -223,6 +223,7 @@ assets/deid-installer/app/scripts/tests/test_detect_rules.py
 assets/deid-installer/app/scripts/tests/test_entrypoints.py
 assets/deid-installer/app/scripts/tests/test_format_matrix.py
 assets/deid-installer/app/scripts/tests/test_name_tables.py
+assets/deid-installer/app/scripts/tests/test_name_title_cells.py
 assets/deid-installer/app/scripts/tests/test_ocr_unread.py
 assets/deid-installer/app/scripts/tests/test_office_formats.py
 assets/deid-installer/app/scripts/tests/test_output_location.py
@@ -339,8 +340,8 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.9.4"
-  last-updated: 2027-01-01
+  version: "0.9.5"
+  last-updated: 2027-01-02
 ---
 
 # 本機去識別化（deid）
@@ -388,6 +389,8 @@ metadata:
 直式表格與兩列表頭（0.9.1，2027-01-01 晚上；本機 `~/.deid` 要重裝成這一版才生效）：欄名在左、同一列有好幾個人的值時（`生日｜甲的生日｜乙的生日`），欄名右邊到列尾（或下一個欄名）的每一格都換，「姓名」那一列右邊每一格像人名的也換；之前只換右邊第一格，第二個人起的生日原樣留在乾淨版，工具與第 3 步都回 0。Excel、CSV 的直式表與分成兩列的表頭（「生日」在第二列）也照欄名補看一次；Word 表格一格裡有好幾段的每一段都看；圖片與掃描 PDF 也往欄名右邊看。「民國99年11月2日」的「民國」不再被人名補抓當成人名（之前留下 `[人名C]99年11月2日`）。每種格式 × 表格形態 × 每類個資的固定測試見 `references/install.md`〈表格形態矩陣〉。
 
 學號與交替式表單（0.9.2，2027-01-01 深夜；本機 `~/.deid` 要重裝成這一版才生效）：學號只在寫明的地方換成 `[學號①]`：欄名是「學號／學生證號／學籍編號／Student ID」的欄（直式表是右邊）裡長得像編號的格子，以及一句話裡緊接這些詞的編號（`學號：11200456`）；「無」、座號欄、沒寫明是學號的一串數字不動，那種要換仍請寫進名冊。`姓名｜王小明｜興趣｜圍棋` 這種「欄名、值」交替的表單只換「姓名」右邊那一格（之前欄名是少見的詞時，後面的欄名與值整列被當成人名）；同一列真的有好幾個人照舊每格都換，第二個人是少見姓氏、又沒有名冊與別列的數字可對照時可能被當成表單而留下，有固定名單請用名冊。報告：一整句話的欄（紀錄、備註）寫「句子裡認得的人名已改成代號」，不再寫成「大多數格子都被判斷為人名」。
+
+「姓名」欄名旁邊的格子與短 PDF（0.9.5，2027-01-02；本機 `~/.deid` 要換成這一版才生效）：寫明「姓名／名字／Name」的欄名（學生姓名、家長姓名、英文姓名）右邊那一格，以及橫式表頭下面那一欄，長得可能是人名的就換，不要求常見姓氏；「同上」「不詳」、空白、日期、親屬稱謂、單位不動。之前 `家長姓名｜邸○○` 這種少見的姓、空白格後面的姓名、`緊急聯絡人｜名字 電話（一句話）` 原樣留在乾淨版，工具與第 3 步都回 0。照位置認出的三個字以上的名字，同一份文件別的格子與句子裡也換。工具的第二道檢查多看位置：換完以後「姓名」欄名旁邊還留著可能是人名的格子，先補換、補不掉就 `REFUSED=RESIDUAL` 不輸出。一列一個人的交替式表單 Excel、CSV 與 Word 行為一致（之前同一個形狀 Word 放行、Excel 拒絕），直式 Excel 表的欄名欄不再被當成人名換掉。只有幾行字的 PDF 照文字層讀（之前每頁不到 50 字一律當成掃描檔）；頁面是圖、或一個字都抽不到的才走辨識。判斷不了表格方向時（整張表沒有數字、沒有認得的欄名與常見姓氏）兩個方向都只換那一格，可能多換掉一兩個欄名，報告第二段會列。細節與測試見 `references/install.md`。
 
 刻意不遮（設計取捨，工具仍顯示完成）：
 
@@ -3200,6 +3203,15 @@ def _patch_more(raw_heads, raw_rows, heads, rows_out, changes, layout, found_col
     return [cell for cell in more + again if cell not in touched]
 
 
+def _name_cell_gate(heads, rows_out, job: _Job, touched: list) -> list:
+    """第二道檢查的位置那一半（tabular.patch_name_cells，2027-01-02）：「姓名」欄名旁邊還留著可能是人名
+    的格子先補換（記進 touched，報告第二段會列），補不掉的回傳成殘留，呼叫端整份拒絕輸出。"""
+    more, left = tabular.patch_name_cells(heads, rows_out, job.codebook, job.rules, None, None,
+                                          transform.apply, mode=job.mode, keep=job.keep("tabular"))
+    touched += [cell for cell in more if cell not in touched]
+    return left
+
+
 def _guessed_cells(touched, changes) -> list:
     """補換過的格子裡，不是照欄名換的那些（報告第二段只列猜出來的人名）。"""
     headed = {tuple(item["cell"]) for item in changes if item.get("action") == "by-heading"}
@@ -3281,11 +3293,12 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         tabular._rename_columns(heads_pre, heads, layout, (changes, found_cols))
         touched += _patch_more(sheet.headers, sheet.rows, heads, rows_out, changes, layout,
                                found_cols, before, job, touched)
+        named = _name_cell_gate(heads, rows_out, job, touched)
         if touched:
             _flat, _cells = _flatten_table(heads, rows_out)
             remaining = job.leftovers(_flat, "tabular")
-        if remaining:
-            raise _residual_refusal(shown, remaining)
+        if remaining or named:
+            raise _residual_refusal(shown, remaining or named)
         _tally_changes(tally, changes, layout, rows_out)
         all_heads.append(heads)
         all_rows.append(rows_out)
@@ -3385,8 +3398,9 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     tabular._rename_columns(heads_pre, heads, layout, (changes, found_cols))
     touched += _patch_more(raw_heads, body, heads, rows_out, changes, layout, found_cols, before,
                            job, touched)
+    named = _name_cell_gate(heads, rows_out, job, touched)
     _flat, _cells = _flatten_table(heads, rows_out)
-    remaining = job.leftovers(_flat, "tabular") if touched else remaining
+    remaining = (job.leftovers(_flat, "tabular") if touched else remaining) or named
     name_cols = [_column_title("", item["index"], item["column"], item.get("sentences")) for item in found_cols]
     late_cells = [_cell_refs(_guessed_cells(touched, changes))] if _guessed_cells(touched, changes) else []
     known = tabular.known_value_cells(changes)
@@ -5025,6 +5039,10 @@ def _run(text, marks, pol, book, model, tier, ws, detectors, audit_key):
     # 最多補幾輪，再交給閘門。閘門的標準沒有放鬆：補完還有殘留照樣不輸出。
     for _round in range(_SECOND_LOOK_ROUNDS):
         fresh = _late_ner_pass(outcome.text, detectors, keep, book)
+        # 表格「姓名」欄名旁邊還留著的名字（2027-01-02）：換完以後上下文變了才看得出來的，一起補換
+        fresh += [Span(start, end, outcome.text[start:end], "person_name", 0.8, "ner" if firm else NAME_CELL_ONLY)
+                  for start, end, firm in _name_cells_left(text, outcome.text, book, keep)
+                  if not any(hit.start < end and start < hit.end for hit in fresh)]
         if not fresh:
             break
         before = outcome.text
@@ -5033,9 +5051,22 @@ def _run(text, marks, pol, book, model, tier, ws, detectors, audit_key):
         later_review += _collect_review(before, fresh, book)
         later_unlisted += _collect_ner_unlisted(before, fresh, book)
     leftovers = residual_scan(outcome.text, book, tuple(detectors), keep_entities=keep)
+    # 第二道檢查也看位置（2027-01-02）：「姓名」欄名旁邊補了幾輪還留著可能是人名的格子，整份不輸出。
+    # 以前只有重掃偵測器與對照紀錄，少見的姓兩邊都認不出來，乾淨版留著名字而檢查回報 0。
+    leftovers += [{"entity": "person_name", "at": start, "len": end - start, "kind": "name-cell"}
+                  for start, end, _firm in _name_cells_left(text, outcome.text, book, keep)]
     review = _collect_review(text, marks, book) + later_review
     unlisted = _collect_ner_unlisted(text, marks, book) + later_unlisted
     return outcome, leftovers, review, unlisted
+
+
+def _name_cells_left(source: str, clean: str, book, keep_entities) -> list:
+    """換完的文字裡，表格「姓名」欄名旁邊還留著的名字 [(起, 迄, 有沒有把握)]；政策保留人名時不看。"""
+    if "person_name" in keep_entities:
+        return []
+    from .readers.name_column import name_cells_left, retable
+    zones = _surrogate_ranges(clean) + _pseudonym_zones(clean, book.all())
+    return name_cells_left(retable(source, clean), zones)
 
 
 # 換完之後的補看
@@ -9319,9 +9350,14 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     if spill["kept"]:
         # 姓名欄只填了 12、-、n/a 的格子只換那一格、不拿去換別格
         notes = notes + [msgs.REPORT_TABLE_NAME_KEPT_CELLS.format(cells=_listed_cells(spill["kept"]))]
+    # 第二道檢查的位置那一半（2027-01-02）：「姓名」欄名旁邊還留著可能是人名的格子先補換，補不掉就拒絕
+    named_cells, named_left = tables.patch_name_cells(head, cleaned, book, pol, model, tier, _apply_policy,
+                                                      mode=ws.mode, keep=keep)
+    if named_cells:
+        notes = notes + [msgs.REPORT_TABLE_LATE_NAMES.format(cells=_listed_cells(named_cells))]
     csv_bytes = tables.write_csv(head, cleaned)
     checked = csv_bytes.decode()
-    leftovers = checker.residual_scan(checked, book, tuple(dets), keep_entities=keep)
+    leftovers = checker.residual_scan(checked, book, tuple(dets), keep_entities=keep) + named_left
     if seen is not None:
         seen.append((checked, keep))
     if leftovers:
@@ -12559,13 +12595,20 @@ def names_in_tables(text: str, people=None) -> list:
             a < places[id(line)] + len(line.text) and places[id(line)] < b for a, b in people)]
         for line, firm in name_columns(lines, known, sideways=False)[0]:
             found += [(places[id(line)] + start, places[id(line)] + end, firm) for start, end in names_inside(line.text)]
-        found += [place for place in _names_sideways(text, table, people) if place[:2] not in {one[:2] for one in found}]
+        # 兩邊都找到的同一格：有一邊有把握就算有把握（寫明「姓名」的欄名下面，全文都換；2027-01-02）
+        beside = _names_sideways(text, table, people)
+        sure = {place[:2] for place in beside if place[2]}
+        found = [(start, end, firm or (start, end) in sure) for start, end, firm in found]
+        seen = {one[:2] for one in found}
+        found += [place for place in beside if place[:2] not in seen]
     return found
 
 
-def names_in_grid(grid) -> list:
-    """一張表（每列是每一格的字）裡直式「姓名」列右邊的人名 [(列, 欄, 起, 迄)]，起迄相對於那一格。
-    Excel、CSV 用（tabular.patch_from_raw）：第一列被當成表頭，「姓名｜王小明｜陳小華」這一列沒有人看。"""
+def names_in_grid(grid, coded=None) -> list:
+    """一張表（每列是每一格的字）裡「姓名」欄名右邊（直式）或下面的人名 [(列, 欄, 起, 迄)]，起迄相對於那一格。
+    Excel、CSV 用（tabular.patch_from_raw）：第一列被當成表頭，「姓名｜王小明｜陳小華」這一列沒有人看。
+    coded：檢查換完的表時給一個函式（全文 → 代號與假名的 [(起, 迄)]）；代號當成已經認出的人名，碰到
+    代號的不回報（tabular.name_cells_left）。"""
     flat = [[cell.replace("\t", " ").replace("\n", " ") for cell in row] for row in grid]
     text, table, at = "\n".join("\t".join(row) for row in flat), [], 0
     for row in flat:
@@ -12575,10 +12618,106 @@ def names_in_grid(grid) -> list:
             at += len(cell) + 1
         table.append(cells)
     where = {start: (r, c) for r, cells in enumerate(table) for c, (start, _end) in enumerate(cells)}
+    zones = coded(text) if coded else None
     found = []
-    for start, end, _firm in _names_sideways(text, table):
+    for start, end, _firm in _names_sideways(text, table, zones):
+        if zones and any(a < end and start < b for a, b in zones):
+            continue
         r, c = next((where[at] for at in sorted(where, reverse=True) if at <= start), (0, 0))
         found.append((r, c, start - table[r][c][0], end - table[r][c][0]))
+    return found
+
+
+def retable(source: str, clean: str) -> "TableText":
+    """換完的全文配上原文的表格位置：一格對到原文的第幾行到第幾行，換完以後行數不變，照行號對回去。
+    行數變了（照理不會）就不帶表格，只剩定位字元、直線分欄的文字表格。"""
+    out = TableText(clean)
+    tables = getattr(source, "tables", ())
+    if not tables or source.count("\n") != clean.count("\n"):
+        return out
+    import bisect
+    old_starts, new_starts, new_ends = [0], [0], []
+    for at, ch in enumerate(source):
+        if ch == "\n":
+            old_starts.append(at + 1)
+    for at, ch in enumerate(clean):
+        if ch == "\n":
+            new_ends.append(at)
+            new_starts.append(at + 1)
+    new_ends.append(len(clean))
+
+    def moved(cell):
+        start, end = cell
+        if start == end:
+            return (0, 0)
+        first = bisect.bisect_right(old_starts, start) - 1
+        last = bisect.bisect_right(old_starts, max(start, end - 1)) - 1
+        return (new_starts[first], new_ends[last])
+    out.tables = tuple([[moved(cell) for cell in row] for row in table] for table in tables)
+    return out
+
+
+def name_cells_left(clean: str, zones) -> list:
+    """換完的文字裡，「姓名」欄名旁邊還留著、長得可能是人名的 [(起, 迄, 有沒有把握)]（2027-01-02）。
+    zones：代號與假名的位置，當成已經認出的人名；碰到代號的不算。只看寫明欄名的位置（_names_sideways），
+    不看名單欄的猜測（name_columns）：這是第二道檢查，留著就拒絕輸出，不能把猜的也算進來。"""
+    found = []
+    for table in [*getattr(clean, "tables", ()), *text_tables(clean)]:
+        for start, end, firm in _names_sideways(clean, table, zones):
+            if not any(a < end and start < b for a, b in zones) and (start, end) not in {one[:2] for one in found}:
+                found.append((start, end, firm))
+    return found
+
+
+# 「…姓名」欄名旁邊那一格不要求常見姓氏（2027-01-02）：以前右邊第一格要是常見姓氏開頭的三個字、或已經被
+# 名冊、人名補抓認出來才算，「家長姓名｜邸志豪」這種少見的姓原樣留在乾淨版。現在寫明「姓名」「名字」
+# 「name」的欄名（_strict_title）右邊一格、或表頭下面那一欄，長得可能是人名的就算（_maybe_names）；
+# 親屬稱謂、職稱、佔位字（同上、不詳）、日期、單位不算。往下看只限欄名裡有「姓名」兩個字的：「名字｜價格」
+# 下面可能是品名（高山茶、金萱茶），照舊由 name_columns 看有沒有電話、座號這些跡象。
+_NOT_A_NAME = frozenset(
+    "阿嬤 阿公 阿媽 奶奶 爺爺 外婆 外公 祖母 祖父 姑姑 姑媽 阿姨 叔叔 伯伯 伯父 伯母 舅舅 舅媽 嬸嬸 哥哥 姊姊 "
+    "姐姐 弟弟 妹妹 兄 姊 弟 妹 繼父 繼母 養父 養母 岳父 岳母 配偶 先生 太太 丈夫 妻子 子女 兒子 女兒 親戚 朋友 "
+    "鄰居 校長 主任 組長 導師 班導 教練 社工 保母 褓姆 雇主 同事 同學 室友 本人親簽 親簽 簽名 蓋章 如附件 如附 "
+    "詳附件 詳如附件 另附 全部 全體 全班 以上 以下 男 女 男性 女性 是 否 有 無 中文 英文 必填 選填 請填寫 "
+    "請填 自填 代填 保留 公開 隱藏".split())
+_ROLE_END = ("老師", "主任", "校長", "先生", "小姐", "女士", "醫師", "護理師", "教練", "同學", "媽媽", "爸爸",
+             "阿姨", "叔叔", "年級", "年班", "學期", "學年")
+_EN_NAME = re.compile(r"[A-Za-z][A-Za-z'.\-]*(?:,? [A-Za-z][A-Za-z'.\-]*){0,3}")
+_EN_NOT_A_NAME = frozenset("yes no y n m f male female boy girl ok true false other others all same".split())
+_HAS_DATA = re.compile(r"\d|@|\[")      # 這一格是值不是欄名：有數字、信箱，或已經換成代號
+
+
+def _strict_title(value) -> bool:
+    """欄名寫明是姓名（姓名、學生姓名、家長姓名、名字、Full Name），不是只寫「家長」「導師」。"""
+    from .tabular import _NAME_TITLE_WORDS, _name_title, _title_text
+    if not _name_title(value):
+        return False
+    flat = re.sub(r"\d{1,2}$", "", _title_text(value))
+    return any(part.endswith(_NAME_TITLE_WORDS) for part in re.split(r"[/／|｜、]", flat) if part)
+
+
+def _maybe_names(value: str) -> list:
+    """「姓名」欄名旁邊這一格裡可能是人名的 [(起, 迄)]（相對於這一格）；不要求常見姓氏。
+    兩到四個漢字（有間隔號的最多十個）或英文姓名，不是佔位字、狀態詞、欄名、單位、稱謂。"""
+    from .tabular import _field_word, _name_like, _title_text
+    from ..transform import surname_led, table_roster_name
+    found = []
+    flat = value.strip()
+    if flat.isascii():
+        # 英文姓名｜Shu-Tong Di：拼音不在常見英文名的清單裡也算；n/a、Name、Yes 這些不算
+        ok = _EN_NAME.fullmatch(flat) and table_roster_name(flat) and flat.casefold() not in _EN_NOT_A_NAME
+        lead = len(value) - len(value.lstrip())
+        return [(lead, lead + len(flat))] if ok else []
+    for start, end in names_inside(value):
+        piece = value[start:end].strip()
+        flat = _title_text(piece)
+        if (not piece or not _name_like(piece) or _UNIT.fullmatch(piece) or _field_word(piece)
+                or flat in _NOT_A_NAME or flat.endswith(_ROLE_END) or _column_kind(piece)):
+            continue
+        if len(piece) == 4 and len(_CJK.findall(piece)) == 4 and not surname_led(piece):
+            continue      # 四個字、不是常見姓氏或複姓開頭：多半是欄名或標題（出席狀況、活動名稱、家長資料）
+        lead = len(value[start:end]) - len(value[start:end].lstrip())
+        found.append((start + lead, start + lead + len(piece)))
     return found
 
 
@@ -12597,7 +12736,8 @@ def _names_sideways(text: str, table, people=None) -> list:
     人名（不是常見姓氏開頭、沒被名冊或人名補抓認出、沒有數字、沒有間隔號），而且那幾欄在別列也沒有
     數字（直式多人的表，第二個人那一欄會有生日、電話、座號），就是交替的表單，只算欄名右邊那一格。"""
     from .tabular import _field_word, _name_like, _name_title, _sure_name
-    from ..transform import surname_led
+    from ..transform import _PLACEHOLDERS, surname_led
+    from ..detect_rules import fold_width
     found = []
 
     def takes_turns(cells, column, right, others) -> bool:
@@ -12624,32 +12764,130 @@ def _names_sideways(text: str, table, people=None) -> list:
     def known(cells, column) -> bool:
         start, end = cells[column]
         return any(a < end and start < b for a, b in people or ())
+    def row_has_data(cells, skip) -> bool:
+        return any(_HAS_DATA.search(cell_text(cells, at)) for at in range(len(cells)) if at != skip)
+
+    def three(value: str) -> bool:
+        flat = value.strip()
+        return len(flat) == 3 == len(_CJK.findall(flat))
+
+    def heads_a_column(number, column, title, right):
+        """「姓名」這一格是橫式表頭（名字在下面）嗎：True／False；看不出來回 None。right：右邊有字的格子。"""
+        cells = table[number]
+        if row_has_data(cells, column):
+            return False      # 同一列有日期、電話、代號：這一列是資料，欄名的值在右邊
+        if any(is_label(cell_text(cells, at)) for at in range(len(cells)) if at != column):
+            return False      # 同一列後面還有認得的欄名（姓名｜值｜性別｜值）：欄名與值交替的表單
+        if right and fold_width(cell_text(cells, right[0])).strip().casefold() in _PLACEHOLDERS:
+            return False      # 右邊填的是「無」「同上」「不詳」：那是值，不是另一欄的欄名
+        under = [(other, cell_text(other, column)) for other in table[number + 1:]
+                 if column < len(other) and cell_text(other, column).strip()]
+        if not under:
+            return False
+        for other, value in under:
+            # 往下先遇到欄名（直式表單的欄名欄、一列一個人的交替表）還是先遇到確定的人名（名單）
+            if is_label(value) or value.strip() == title.strip():
+                return False
+            if _sure_name(value) or known(other, column):
+                return True
+        if row_has_data(under[0][0], column):
+            return True
+        # 整張表沒有數字、沒有認得的欄名與常見姓氏：下面每一格都是三個字、右邊不是，當成名單；反過來當成表單
+        down, across = [three(value) for _other, value in under], [three(cell_text(cells, at)) for at in right]
+        if all(down) != all(across):
+            return all(down)
+        return None
+
+    def add(cells, column, spans, firm) -> None:
+        found.extend((cells[column][0] + a, cells[column][0] + b, firm) for a, b in spans)
+
+    width = max((len(cells) for cells in table), default=0)
     for number, cells in enumerate(table):
         for column in range(len(cells)):
-            if not _name_title(cell_text(cells, column)):
+            title = cell_text(cells, column)
+            if not _name_title(title):
                 continue
+            strict = _strict_title(title)
             stacked = len(table) == 1 or any(
                 column < len(other) and is_label(cell_text(other, column)) for index, other in enumerate(table) if index != number)
-            words = {cell_text(other, column).strip() for other in table if column < len(other)}
+            words = {cell_text(other, column).strip() for other in table if column < len(other)} - {""}
             rows = [other for index, other in enumerate(table)
                     if index != number and column < len(other) and is_label(cell_text(other, column))]
-            right = []
+            right, ended = [], False
             for beside in range(column + 1, len(cells)):
                 value = cell_text(cells, beside)
                 under = [cell_text(other, beside).strip() for other in rows if beside < len(other)]
-                if is_label(value) or value.strip() in words or any(is_label(one) or one in words for one in under if one):
+                # 空白格不算欄名（2027-01-02：整列空白時 words 裡有空字串，「姓名｜（空）｜林悅彤」到空白格就停了）
+                if value.strip() and (is_label(value) or value.strip() in words) \
+                        or any(is_label(one) or one in words for one in under if one):
+                    ended = beside == column + 1 and bool(value.strip())      # 緊接著就是別的欄名：橫式表頭
                     break
                 if value.strip():
                     right.append(beside)
-            if not stacked or not right or not (_sure_name(cell_text(cells, right[0])) or known(cells, right[0])):
+            def below(sure_of_it: bool) -> None:
+                """橫式表頭：寫明「姓名」的欄名下面那一欄，到下一個欄名為止，長得可能是人名的都算，
+                不要求常見姓氏（2027-01-02）。"""
+                listed = []
+                for other in table[number + 1:]:
+                    value = cell_text(other, column) if column < len(other) else ""
+                    if is_label(value) or value.strip() == title.strip():
+                        break
+                    if value.strip() and width > 1 and not any(
+                            cell_text(other, at).strip() for at in range(len(other)) if at != column):
+                        break      # 整列只有這一格有字：下一段的小標題（家長資料），名單到這裡為止
+                    if _maybe_names(value):
+                        listed.append((other, _maybe_names(value)))
+                # 有人名補抓、卻認不到一半，同一列也沒有電話、座號這些數字：照舊只換那一格，不帶到內文
+                # （「姓名｜備註」下面夾著方塊酥、溫泉蛋，內文的「方塊酥很好吃」不動）
+                if sure_of_it and people is not None and 2 * sum(known(other, column) for other, _s in listed) < len(listed) \
+                        and not any(row_has_data(other, column) for other, _s in listed):
+                    sure_of_it = False
+                for other, spans in listed:
+                    add(other, column, spans, sure_of_it)
+
+            if not right:
+                # 右邊是別的欄名，或這張表只有一欄
+                if strict and "姓名" in title and (ended or width == 1) and not row_has_data(cells, column):
+                    below(True)
                 continue
-            if takes_turns(cells, column, right, [other for index, other in enumerate(table) if index != number]):
+            first = cell_text(cells, right[0])
+            sure = _sure_name(first) or known(cells, right[0])
+            firm = True
+            if not sure:
+                if strict:
+                    # 右邊一格不是常見姓氏（2027-01-02）：先看這一格是不是橫式表頭的欄名（名字在下面）。
+                    # 是：換下面那一欄；不是：換右邊；看不出來（整張表沒有數字、沒有認得的欄名與常見姓氏）：
+                    # 兩邊都只換那一格，不帶到別處
+                    heading = heads_a_column(number, column, title, right)
+                    if heading is not False and "姓名" in title:
+                        below(bool(heading))
+                    if heading or not _maybe_names(first):
+                        continue
+                    firm = heading is False
+                elif _CONTACT.search(first) and _maybe_names(first):
+                    pass      # 「緊急聯絡人｜邸志豪 0934567890」：名字後面接電話
+                elif len(_CJK.findall(first.strip())) == len(first.strip()) == 3 and _maybe_names(first) and (
+                        row_has_data(cells, column) or any(_strict_title(word) for word in words)):
+                    firm = False      # 「家長｜邸志豪｜電話｜0912…」：同一列有電話、或這一欄別的列寫明「姓名」的表單
+                else:
+                    continue
+            if not stacked:
+                right = right[:1]      # 這一欄別的列不是欄名：只看右邊第一格
+            elif takes_turns(cells, column, right, [other for index, other in enumerate(table) if index != number]):
                 right = right[:1]
             # 不能叫 people：那是參數（已經認出的人名位置），蓋掉以後下一個「姓名」列的 known() 會出錯
-            for beside in [one for one in right if _name_like(cell_text(cells, one)) or known(cells, one)]:
+            for beside in right:
                 value = cell_text(cells, beside)
-                found += [(cells[beside][0] + a, cells[beside][0] + b, _sure_name(value)) for a, b in names_inside(value)]
-    return found
+                maybe = _maybe_names(value)
+                if _name_like(value) or known(cells, beside):
+                    # 整格確定是人名、一段話裡常見姓氏開頭的名字（林國棟 0912…（林悅彤、陳柏睿共用））、
+                    # 寫明「姓名」的欄名旁邊可能是人名的：全文都換；其他的只換這一格
+                    for a, b in names_inside(value):
+                        add(cells, beside, [(a, b)], _sure_name(value) or len(value) > 8 and _sure_name(value[a:b])
+                            or firm and strict and (a, b) in maybe)
+                elif maybe and (strict or _CONTACT.search(value)):
+                    add(cells, beside, maybe, firm)
+    return list(dict.fromkeys(found))
 
 
 # ---------------- 表格裡其他個資欄：看欄名（2027-01-01） ----------------
@@ -14854,7 +15092,9 @@ from __future__ import annotations
 # 回傳值用的資料類別
 from dataclasses import dataclass, field
 
-# 全份平均每頁字數低於這個值，就當成沒有文字層的掃描檔。
+# 一頁的字數低於這個值就列進「字偏少、請人工複核」；全份平均低於它時，再看那些頁是不是圖（_picture_page），
+# 是圖才當成沒有文字層的掃描檔。2027-01-02 以前只看平均字數：只有一兩行字的短 PDF（通知單、收據）明明有
+# 文字層，也被說成掃描檔、送去辨識或拒絕。
 MIN_CHARS_PER_PAGE = 50
 # 掃描頁點陣化後最多多少像素
 _MAX_PIXELS = 100_000_000
@@ -14918,9 +15158,40 @@ def read(path: str) -> PdfText:
             thin_pages.append(number)
     char_total = sum(len(t.strip()) for t in texts)
     divisor = max(len(texts), 1)
-    if char_total / divisor < MIN_CHARS_PER_PAGE:
+    if char_total / divisor < MIN_CHARS_PER_PAGE and (char_total == 0 or any(
+            _picture_page(doc.pages[number - 1], texts[number - 1]) for number in thin_pages)):
         raise ScannedPdfError(_SCANNED_HEAD.format(avg=char_total // divisor) + _SCANNED_NEXT)
     return PdfText(_join_pages(texts), len(texts), thin_pages)
+
+
+def _picture_page(page, extracted: str) -> bool:
+    """字偏少的這一頁，內容其實是圖（掃描頁）：頁面放了點陣圖，或一個字都抽不到卻畫了東西（字被轉成
+    外框）。只有幾行字、沒有圖的頁是真的短，照文字層讀。看不出來（結構讀不了）時當成圖，交給辨識。"""
+    try:
+        if _has_image(page.get("/Resources"), 0):
+            return True
+        if extracted.strip():
+            return False
+        contents = page.get_contents()
+        return contents is not None and bool(contents.get_data().strip())
+    except Exception:  # noqa: BLE001 — 壞掉的頁：保守起見當成沒有文字層
+        return True
+
+
+def _has_image(resources, depth: int) -> bool:
+    """這份資源（含它引用的表單物件，最多往下三層）裡有沒有點陣圖。"""
+    if resources is None or depth > 3:
+        return False
+    resources = resources.get_object()
+    objects = resources.get("/XObject")
+    if objects is None:
+        return False
+    for ref in objects.get_object().values():
+        item = ref.get_object()
+        kind = item.get("/Subtype")
+        if kind == "/Image" or kind == "/Form" and _has_image(item.get("/Resources"), depth + 1):
+            return True
+    return False
 
 
 # OCR 路線：pipeline 確認 OCR 可用之後才會呼叫。
@@ -15544,10 +15815,29 @@ def classify_columns(
     result = []
     for col, title in enumerate(headers):
         entity = _entity_from_header(title.strip().lower())
+        if entity is not None and _repeated_label(title, rows, col):
+            entity = None
         if entity is None:
             entity = _entity_from_samples(rows, col, sample_n)
         result.append(ColumnPlan(col, title, entity, ""))
     return result
+
+
+def _repeated_label(title: str, rows, col: int) -> bool:
+    """這一欄每一列都只是把欄名再寫一次（2027-01-02）：一列一個人、「欄名、值、欄名、值」交替的表
+    （姓名｜王小明｜生日｜…，每一列都這樣）。第一列被當成表頭，「姓名」那一欄以前整欄當成人名換掉，
+    「姓名」兩個字進了對照紀錄，最後的檢查在表頭認出它而整份拒絕；同一個形狀的 Word 表格卻照常輸出。
+    這種欄是欄名不是值：不整欄換，值在右邊那一欄，由 name_column 照位置找。"""
+    flat = _title_text(title)
+    cells = [line[col] for line in rows if col < len(line) and str(line[col]).strip()]
+    if not flat or not cells:
+        return False
+    if all(_title_text(cell) == flat for cell in cells):
+        return True
+    # 直式表的欄名欄（姓名／生日／手機／身分證字號，一列一個欄位）：下面每一格都是欄名，沒有一格是值。
+    # 以前「姓名」當表頭、下面的「生日」「手機」整欄當成人名換成代號，還進了對照紀錄；同一本活頁簿別張
+    # 工作表的「生日」欄名就被最後的檢查當成沒換掉的人名，整份拒絕。
+    return _name_title(title) and len(cells) >= 2 and all(_field_word(cell) or _title_cell(cell) for cell in cells)
 
 
 def k_anonymity_check(
@@ -16089,13 +16379,61 @@ def patch_from_raw(raw_heads, raw_rows, heads, rows, summary, scanners, store, k
     # 分成兩列的表頭（「生日」在第二列、「姓名」在第一列）沒有一步看得到，生日欄的日期原樣留下。
     # 只換輸出那一格還原樣留著的字，所以只會多換。
     from .name_column import names_in_grid, values_in_grid
-    for r, c, a, b, kind in [*values_in_grid(raw), *((r, c, a, b, "person_name") for r, c, a, b in names_in_grid(raw))]:
+    placed = names_in_grid(raw)
+    for r, c, a, b, kind in [*values_in_grid(raw), *((r, c, a, b, "person_name") for r, c, a, b in placed)]:
         if fix(heads if r == 0 else rows[r - 1], c, raw[r][c][a:b], kind):
             if (r, c) not in touched:
                 touched.append((r, c))
             if headed is not None and kind != "person_name":
                 headed.append((r, c, kind))
+    # 照位置認出的名字，同一張表別的格子與句子裡也換（2027-01-02：備註欄寫「由邸志豪接送」）。少見的姓不在
+    # 「可以往外推的值」裡（transform.spreadable 要常見姓氏），以前留在句子裡，最後的檢查認出來而整份拒絕。
+    # 只推三個字以上的：兩個字的名字可能剛好是一般的詞，照舊只換那一格。
+    for name in dict.fromkeys(raw[r][c][a:b] for r, c, a, b in placed):
+        if len(name.strip()) < 3:
+            continue
+        for r, line in enumerate([heads, *rows]):
+            for c in range(len(line)):
+                for _again in range(8):
+                    if not fix(line, c, name, "person_name"):
+                        break
+                    if (r, c) not in touched:
+                        touched.append((r, c))
     return touched
+
+
+def patch_name_cells(heads, rows, store, policy, engine, engine_name, transform_apply,
+                     mode: str = "reversible", keep=frozenset()) -> tuple[list, list]:
+    """表格的第二道檢查也看位置（2027-01-02）：換完的表裡，「姓名」欄名右邊或下面還留著、長得可能是
+    人名的格子（name_column.names_in_grid，代號當成已經認出的人名）先補換，最多三輪；補完還留著的回報成
+    殘留，由呼叫端整份拒絕輸出。以前最後只有偵測器重掃與對照紀錄比對，少見的姓兩邊都認不出來。
+    就地改 heads、rows；回傳 (補換過的格子 [(列, 欄)]，第 0 列是表頭, 殘留清單)。"""
+    if "person_name" in keep:
+        return [], []
+    from ..detect_rules import Span
+    from ..verify import _pseudonym_zones, _surrogate_ranges
+    from .name_column import names_in_grid
+    touched: list = []
+
+    def left() -> list:
+        records = store.all()
+        grid = [[str(v) for v in heads], *[[str(v) for v in line] for line in rows]]
+        return names_in_grid(grid, lambda text: _surrogate_ranges(text) + _pseudonym_zones(text, records))
+
+    for _round in range(3):
+        found = left()
+        if not found:
+            return touched, []
+        for r, c in dict.fromkeys((r, c) for r, c, _a, _b in found):
+            line = heads if r == 0 else rows[r - 1]
+            cell = str(line[c])
+            spans = [Span(a, b, cell[a:b], "person_name", 0.8, "ner") for row, col, a, b in found
+                     if (row, col) == (r, c) and b <= len(cell)]
+            line[c] = transform_apply(cell, spans, policy, store, engine, engine_name, path="text", mode=mode).text
+            if (r, c) not in touched:
+                touched.append((r, c))
+    return touched, [{"entity": "person_name", "at": -1, "len": b - a, "kind": "name-cell"}
+                     for _r, _c, a, b in left()]
 
 
 def sweep_known_values(
@@ -19103,6 +19441,310 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_NAME_TABLES_PY_D2A343BAC1
+
+# deid/assets/deid-installer/app/scripts/tests/test_name_title_cells.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_name_title_cells.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_name_title_cells.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_NAME_TITLE_CELLS_PY_D1B4588909'
+"""「…姓名」欄名旁邊那一格的人名不要求常見姓氏，換完以後第二道檢查也看位置；同一個形狀 Word 與 Excel 行為一致；
+只有幾行字的 PDF 照文字層讀（2027-01-02；全部是捏造的假資料）。執行：
+    python3 tests/test_name_title_cells.py
+
+獨立複驗找到的三種漏：一列一個人、「欄名、值」交替的表單裡「家長姓名」右邊少見的姓；合併儲存格那一格
+「名字＋電話＋一句話」；沒有名冊時空白格後面的姓名。乾淨版留著名字而兩道檢查都回 0。"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+from test_table_roster import mod  # noqa: E402  共用輔助函式（也設好隔離用的環境變數）
+from test_name_tables import clean, _launch  # noqa: E402
+
+FAILED: list[str] = []
+# 少見的姓（邸、應、鐵）與常見的姓各幾個；家長不在任何名冊上
+KIDS = ["林悅彤", "陳柏睿", "邸淑彤", "歐陽采潔"]
+PARENTS = ["林國棟", "陳美鳳", "邸志豪", "歐陽明"]
+BIRTHDAYS = ["民國100年3月14日", "民國99年11月2日", "2011/07/09", "100.12.25"]
+PHONES = ["0912-345-678", "0923-456-789", "0934567890", "0955-123-987"]
+
+
+def check(label, ok):
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok:
+        FAILED.append(label)
+
+
+def tabbed(rows) -> str:
+    return "\n".join("\t".join(row) for row in rows)
+
+
+def found(rows, people=None) -> list:
+    lists = mod("lib.readers.name_column")
+    text = tabbed(rows)
+    return [(text[a:b], firm) for a, b, firm in lists.names_in_tables(text, people)]
+
+
+def names(rows, people=None) -> list:
+    return [name for name, _firm in found(rows, people)]
+
+
+def in_a_word_table(rows) -> list:
+    """Word、PowerPoint 的表格（一格一段，位置由 TableText.tables 帶著）裡找到的名字；只有一欄的表也算表。"""
+    lists = mod("lib.readers.name_column")
+    cells = [value for row in rows for value in row]
+    text, at, table = lists.TableText("\n".join(cells)), 0, []
+    for row in rows:
+        table.append([])
+        for value in row:
+            table[-1].append((at, at + len(value)) if value else (0, 0))
+            at += len(value) + 1
+    text.tables = (table,)
+    return [text[a:b] for a, b, _firm in lists.names_in_tables(text, [])]
+
+
+def test_beside_a_name_title():
+    alternating = [["姓名", KIDS[i], "生日", BIRTHDAYS[i], "手機", PHONES[i], "家長姓名", PARENTS[i]] for i in range(4)]
+    got = found(alternating, [])
+    check("beside:alternating-rare-surname", sorted(name for name, _f in got) == sorted(KIDS + PARENTS))
+    check("beside:alternating-whole-document", all(firm for _name, firm in got))
+    # 整列空白時「姓名｜（空）｜林悅彤」以前到空白格就停
+    gaps = [["姓名", "", KIDS[0], "", KIDS[1], KIDS[2]], ["", "", "", "", "", ""],
+            ["生日", "", BIRTHDAYS[0], "", BIRTHDAYS[1], BIRTHDAYS[2]]]
+    check("beside:after-an-empty-cell", names(gaps, None) == KIDS[:3] and names(gaps, []) == KIDS[:3])
+    # 一格是「名字＋電話＋一句話」，另一格是少見的姓接電話；欄名只寫「緊急聯絡人」
+    merged = [["項目", "學生一", "學生二", "學生三"], ["姓名", *KIDS[:3]],
+              ["緊急聯絡人", f"{PARENTS[0]} {PHONES[0]}（{KIDS[0]}、{KIDS[1]}共用）", "", f"{PARENTS[2]} {PHONES[2]}"]]
+    check("beside:name-then-phone-in-one-cell", {PARENTS[0], PARENTS[2]} <= set(names(merged, [])))
+    check("beside:one-row-rare-surname", names([["姓名", "邸淑彤", "綽號", "小彤"]], []) == ["邸淑彤"])
+    check("beside:several-rare-people", names([["姓名", "邸淑彤", "鐵木辛", "應時妤"], ["生日", *BIRTHDAYS[:3]]], [])
+          == ["邸淑彤", "鐵木辛", "應時妤"])
+    check("beside:parent-beside-a-phone", found([["家長", "邸志豪", "電話", PHONES[2]]], []) == [("邸志豪", False)])
+    check("beside:romanised-name", names([["英文姓名", "Shu-Tong Di", "生日", BIRTHDAYS[2]]], []) == ["Shu-Tong Di"])
+    for value in ("N/A", "none", "Yes", "Name", "TBD"):
+        check("beside:english-word-is-no-name:" + value, names([["英文姓名", value, "生日", BIRTHDAYS[2]]], []) == [])
+    # 一人一張、欄名都沒見過：往下先遇到認得的欄名，就是表單，別的欄名不動
+    form = [["姓名", "邸淑彤"], ["綽號", "小彤"], ["社團", "熱舞社"], ["生日", BIRTHDAYS[2]], ["家長姓名", "邸志豪"]]
+    check("beside:one-person-form-with-unknown-labels", found(form, []) == [("邸淑彤", True), ("邸志豪", True)])
+    # 右邊填的是「無」：那是值，下面的「事由」不是名字
+    asked = [["申請人姓名", "邸淑彤", "申請日期", "2027/01/02"], ["代理人姓名", "無", "與申請人關係", "本人"], ["事由", "邸淑彤請假三天", "核章", ""]]
+    check("beside:a-placeholder-is-a-value", names(asked, []) == ["邸淑彤"])
+
+
+def test_what_is_not_a_name():
+    for value in ("", "同上", "不詳", "未填", "2011/3/4", "媽媽", "阿嬤", "請填寫中文全名", "教務處", "班級", "見附件"):
+        check("not-a-name:" + (value or "empty"), names([["姓名", value, "生日", "2011/3/4"], ["家長姓名", value, "電話", PHONES[0]]], []) == [])
+    blank_form = [["姓名", "", "性別", "男"], ["活動名稱", "歲末音樂會", "使用場地", "禮堂"], ["連帶責任", "無", "簡要敘述", "無"]]
+    check("not-a-name:blank-form-stays", names(blank_form, []) == [])
+    # 橫式表頭右邊是沒見過的欄名：下面有常見姓氏，欄名不動、少見的姓照樣換
+    heading = [["學生姓名", "出席狀況", "繳費情形"], ["林悅彤", "全勤", "已繳"], ["邸志豪", "缺席", "未繳"]]
+    check("not-a-name:unknown-headings-stay", sorted(names(heading, [])) == ["林悅彤", "邸志豪"])
+    teas = [["名字", "價格"], ["高山茶", "300"], ["金萱茶", "250"], ["方塊酥", "80"]]
+    check("not-a-name:things-under-名字-stay", names(teas, []) == [])
+    # 全是少見的姓、沒有數字、欄名也沒見過：下面都是三個字、右邊不是，當成名單，欄名不動
+    rare = [["姓名", "分組", "擔任"], ["邸淑彤", "甲組", "召集"], ["鐵木辛", "乙組", "記錄"], ["應時妤", "甲組", "報告"]]
+    check("not-a-name:unknown-headings-beside-rare-names", names(rare, []) == ["邸淑彤", "鐵木辛", "應時妤"])
+    block = [["姓名", "電話"], ["邸淑彤", PHONES[0]], ["家長資料", ""], ["家長姓名", "手機"], ["邸志豪", PHONES[1]]]
+    check("not-a-name:a-section-title-row-ends-the-list", in_a_word_table(block) == ["邸淑彤", "邸志豪"])
+    check("not-a-name:one-column-list-ends-at-a-label", in_a_word_table([["姓名"], ["邸淑彤"], ["同上"], ["備註"], ["高麗菜"]]) == ["邸淑彤"])
+
+
+def test_under_a_name_title():
+    listed = [["座號", "姓名", "電話"], ["1", "邸淑彤", PHONES[0]], ["2", "鐵木辛", PHONES[1]], ["3", "待補", ""]]
+    check("under:rare-surnames", names(listed, []) == ["邸淑彤", "鐵木辛"])
+    # 名單欄的猜測只敢換那一格、寫明「姓名」的欄名下面全文都換：同一格以有把握的為準，內文也換
+    text = tabbed([["學生姓名", "出席狀況", "備考"], ["邸淑彤", "全勤", "無"], ["林悅彤", "缺席", "無"], ["鐵木辛", "遲到", "無"]]) \
+        + "\n\n本週值日生：邸淑彤、鐵木辛。\n"
+    out, _done = clean(text)
+    check("under:names-in-the-sentence-below", not any(name in out for name in ("邸淑彤", "林悅彤", "鐵木辛")) and "出席狀況" in out)
+    check("under:single-column", in_a_word_table([["姓名"], ["邸淑彤"], ["應時妤"]]) == ["邸淑彤", "應時妤"])
+
+
+def test_whole_document_and_gate():
+    core = mod("lib.deid_core")
+    rows = [["姓名", KIDS[i], "生日", BIRTHDAYS[i], "家長姓名", PARENTS[i]] for i in range(4)]
+    text = tabbed(rows) + "\n\n本週由邸志豪接送，邸淑彤請假一天。\n"
+    out, done = clean(text)
+    check("document:names-gone-in-cells-and-sentences", not any(name in out for name in KIDS + PARENTS) and "本週由[人名" in out)
+    check("document:labels-stay", out.count("\t家長姓名\t") == 4 and out.count("\t生日\t") == 4)
+    check("document:gate-passes", done.summary["residual"] == [])
+    # 第二道檢查：把「照位置找名字」與補換都關掉，乾淨版留著名字時檢查要回報、呼叫端就會拒絕輸出
+    lists = mod("lib.readers.name_column")
+    keep = (lists.names_in_tables, core._SECOND_LOOK_ROUNDS)
+    lists.names_in_tables, core._SECOND_LOOK_ROUNDS = (lambda text, people=None: []), 0
+    try:
+        out, done = clean(tabbed(rows))
+    finally:
+        lists.names_in_tables, core._SECOND_LOOK_ROUNDS = keep
+    left = [hit for hit in done.summary["residual"] if hit.get("kind") == "name-cell"]
+    check("gate:left-names-are-residual", "邸志豪" in out and len(left) >= 1 and not done.summary["residual_ok"])
+    check("gate:no-original-text-in-the-hit", all(set(hit) == {"entity", "at", "len", "kind"} for hit in left))
+    # 換完的表不會自己被擋：代號不算名字
+    out, done = clean(tabbed(rows))
+    check("gate:codes-are-not-names", lists.name_cells_left(lists.TableText(out), core._surrogate_ranges(out)) == [])
+
+
+def test_grid():
+    tables, lists = mod("lib.readers.tabular"), mod("lib.readers.name_column")
+    heads = ["姓名", KIDS[0], "生日", BIRTHDAYS[0], "電話", PHONES[0]]
+    body = [["姓名", KIDS[i], "生日", BIRTHDAYS[i], "電話", PHONES[i]] for i in range(1, 4)]
+    plans = tables.classify_columns(heads, body)
+    check("grid:repeated-label-is-no-name-column", plans[0].entity is None and plans[2].entity is None)
+    stacked = tables.classify_columns(["姓名", *KIDS[:3]], [["生日", *BIRTHDAYS[:3]], ["手機", *PHONES[:3]], ["身分證字號", "A123456789", "B223456781", "F131104093"]])
+    check("grid:label-column-is-no-name-column", stacked[0].entity is None)
+    usual = tables.classify_columns(["座號", "姓名"], [["1", KIDS[0]], ["2", KIDS[2]]])
+    check("grid:a-real-name-column-stays", usual[1].entity == "person_name")
+    check("grid:names-right-of-the-label", [(r, c) for r, c, _a, _b in lists.names_in_grid([heads, *body])] == [(r, 1) for r in range(4)])
+    # 換不掉時回報殘留（transform_apply 換成什麼都不做的替身）
+
+    class Same:
+        def __init__(self, text):
+            self.text, self.applied = text, []
+
+    class Book:
+        def all(self):
+            return []
+    grid_heads, grid_rows = list(heads), [list(row) for row in body]
+    touched, left = tables.patch_name_cells(grid_heads, grid_rows, Book(), None, None, None,
+                                            lambda cell, spans, *a, **k: Same(cell))
+    check("grid:gate-reports-what-stays", len(left) == 4 and all(hit["kind"] == "name-cell" for hit in left))
+    # 照位置認出的名字，同一張表別格的句子裡也換（少見的姓不在「可以往外推」的值裡）
+    class Swap:
+        def __init__(self, cell, spans):
+            self.applied = []
+            for sp in sorted(spans, key=lambda one: -one.start):
+                cell = cell[:sp.start] + "[人名X]" + cell[sp.end:]
+            self.text = cell
+    raw_heads, raw_rows = ["姓名", "邸淑彤"], [["家長姓名", "邸志豪"], ["備註", "由邸志豪接送，邸志豪的電話同上"], ["班級", "七年三班"]]
+    out_heads, out_rows = list(raw_heads), [list(row) for row in raw_rows]
+    tables.patch_from_raw(raw_heads, raw_rows, out_heads, out_rows, [], (), Book(), frozenset(), None, None, None,
+                          lambda cell, spans, *a, **k: Swap(cell, spans))
+    check("grid:the-same-name-in-a-sentence-cell", "邸志豪" not in str(out_rows) and "邸淑彤" not in str(out_heads)
+          and out_rows[2] == ["班級", "七年三班"] and out_rows[1][1].count("[人名X]") == 2)
+    coded = [["姓名", "[人名A]", "生日", "[出生日期①]"], ["姓名", "[人名B]", "生日", "[出生日期②]"]]
+    touched, left = tables.patch_name_cells(coded[0], coded[1:], Book(), None, None, None,
+                                            lambda cell, spans, *a, **k: Same(cell))
+    check("grid:codes-pass", (touched, left) == ([], []))
+
+
+def test_word_and_excel_agree():
+    try:
+        import docx
+        import openpyxl
+    except ImportError:
+        print("SKIP office:needs-python-docx-and-openpyxl")
+        return
+    rows = [["姓名", KIDS[i], "生日", BIRTHDAYS[i], "電話", PHONES[i], "家長姓名", PARENTS[i]] for i in range(4)]
+    secrets = KIDS + PARENTS + PHONES
+    with TemporaryDirectory() as folder:
+        document = docx.Document()
+        table = document.add_table(len(rows), len(rows[0]))
+        for r, row in enumerate(rows):
+            for c, value in enumerate(row):
+                table.cell(r, c).text = value
+        document.add_paragraph("備註：邸志豪週三接送。")
+        document.save(os.path.join(folder, "a.docx"))
+        book = openpyxl.Workbook()
+        first = book.active
+        first.title = "直式"
+        for row in (["姓名", *KIDS], ["生日", *BIRTHDAYS], ["手機", *PHONES]):
+            first.append(row)
+        sheet = book.create_sheet("交替")
+        for row in rows:
+            sheet.append(row)
+        book.save(os.path.join(folder, "a.xlsx"))
+        code, path = _launch(folder, "a.docx")
+        done = docx.Document(path) if code == 0 else None
+        words = "" if done is None else "\n".join(
+            [cell.text for t in done.tables for row in t.rows for cell in row.cells] + [p.text for p in done.paragraphs])
+        check("agree:word-written-and-clean", code == 0 and not any(one in words for one in secrets) and words.count("家長姓名") == 4)
+        code, path = _launch(folder, "a.xlsx")
+        cells = [] if code else [[str(v) for v in row] for ws in openpyxl.load_workbook(path).worksheets for row in ws.iter_rows(values_only=True)]
+        check("agree:excel-written-and-clean", code == 0 and not any(one in str(cells) for one in secrets))
+        check("agree:excel-labels-stay", [row[0] for row in cells] == ["姓名", "生日", "手機"] + ["姓名"] * 4
+              and all(row[2] == "生日" and row[6] == "家長姓名" for row in cells[3:]))
+
+
+def _text_pdf(path, pages, image=False):
+    """手寫一份有文字層的 PDF（Helvetica，只放英數字）；image=True 時每一頁另外掛一張點陣圖。"""
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject, NumberObject
+    writer = PdfWriter()
+    for lines in pages:
+        page = writer.add_blank_page(width=595, height=842)
+        if lines is None:
+            continue      # 真的空白頁：沒有內容
+        font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                                 NameObject("/BaseFont"): NameObject("/Helvetica")})
+        resources = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})})
+        if image:
+            picture = DecodedStreamObject()
+            picture.set_data(b"\xff" * 3)
+            picture.update({NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Image"),
+                            NameObject("/Width"): NumberObject(1), NameObject("/Height"): NumberObject(1),
+                            NameObject("/ColorSpace"): NameObject("/DeviceRGB"), NameObject("/BitsPerComponent"): NumberObject(8)})
+            resources[NameObject("/XObject")] = DictionaryObject({NameObject("/Im1"): writer._add_object(picture)})
+        page[NameObject("/Resources")] = resources
+        stream = DecodedStreamObject()
+        stream.set_data(("BT /F1 12 Tf 72 760 Td 16 TL " + " ".join(f"({line}) Tj T*" for line in lines) + " ET").encode("latin-1"))
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    with open(path, "wb") as handle:
+        writer.write(handle)
+
+
+def test_short_pdf():
+    try:
+        import pypdf  # noqa: F401
+    except ImportError:
+        print("SKIP pdf:needs-pypdf")
+        return
+    reader = mod("lib.readers.pdf_reader")
+
+    def kind(path) -> str:
+        try:
+            return "text:" + reader.read(path).text
+        except reader.ScannedPdfError:
+            return "scanned"
+    with TemporaryDirectory() as folder:
+        short = os.path.join(folder, "short.pdf")
+        _text_pdf(short, [["Contact Amy Wang", "0912-345-678"]])      # 一頁 28 個字
+        got = kind(short)
+        check("pdf:short-text-layer-is-read", got.startswith("text:") and "0912-345-678" in got)
+        check("pdf:short-page-is-listed-for-review", reader.read(short).low_confidence_pages == [1])
+        pages = os.path.join(folder, "pages.pdf")
+        _text_pdf(pages, [["Tel 0912-345-678"], None, ["ID A123456789"]])      # 中間一頁真的空白
+        check("pdf:short-pages-with-a-blank-one", kind(pages).startswith("text:"))
+        picture = os.path.join(folder, "picture.pdf")
+        _text_pdf(picture, [["page 1"]], image=True)      # 掃描頁上只有一行頁碼
+        check("pdf:picture-page-with-a-caption-is-scanned", kind(picture) == "scanned")
+        blank = os.path.join(folder, "blank.pdf")
+        _text_pdf(blank, [None])
+        check("pdf:no-text-at-all-is-scanned", kind(blank) == "scanned")
+        outlined = os.path.join(folder, "outlined.pdf")
+        _text_pdf(outlined, [["Tel 0912-345-678"], []])      # 第二頁畫了東西、一個字都抽不到
+        check("pdf:drawn-page-without-text-is-scanned", kind(outlined) == "scanned")
+        long = os.path.join(folder, "long.pdf")
+        _text_pdf(long, [["This page holds more than fifty characters of plain text, enough."] * 3])
+        check("pdf:usual-text-pdf", kind(long).startswith("text:") and reader.read(long).low_confidence_pages == [])
+        # 拖檔入口：短 PDF 照文字層處理、電話換掉
+        code, _path = _launch(folder, "short.pdf")
+        written = os.path.join(folder, "out", "short_去識別化.md")
+        body = open(written, encoding="utf-8").read() if os.path.exists(written) else ""
+        check("pdf:short-pdf-through-the-launcher", code == 0 and "0912-345-678" not in body and "[電話" in body)
+
+
+def main() -> int:
+    for case in (test_beside_a_name_title, test_what_is_not_a_name, test_under_a_name_title, test_whole_document_and_gate,
+                 test_grid, test_word_and_excel_agree, test_short_pdf):
+        case()
+    print("\n" + ("ALL GREEN" if not FAILED else "FAILURES: " + ", ".join(FAILED)))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_NAME_TITLE_CELLS_PY_D1B4588909
 
 # deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_ocr_unread.py")"
@@ -27956,7 +28598,9 @@ n=0; ok=0; for fp in tests/test_*.py; do n=$((n+1)); out="$(~/.deid/venv/bin/pyt
 
 反向測試在技能的 `scripts/tests/test_check_residual_shapes.py`：用同一支的 `--emit-unreplaced <資料夾> [--office]` 寫出「只有某一類沒換、其他都已經是代號」的檔（不經過工具的替換），每個（格式、形態、類別）一份，確認 `check_residual.py` 報得出來：人名（有名冊）、身分證、手機、市話、Email、出生日期是結束碼 1；地址、車牌、信用卡號、學號在認得欄名的形態印 `REVIEW`、結束碼不變（本人決定 2027-01-01 維持只提醒；0.9.2 曾改成結束碼 1，0.9.3 改回），加 `--values` 給原始值時每一類都是結束碼 1；全部換好的對照組是結束碼 0、沒有 `REVIEW`。圖片與掃描 PDF 這支檢查不讀（`SKIPPED`，訊息寫明沒檢查），沒有反向測試。`scripts/tests/test_check_residual_strict.py` 測這四類沒換時只列 `REVIEW`、結束碼 0（同一份名單另有真的命中或給了 `--values` 才是 1），以及 PDF 文字層：用假的讀取程式測留在文字層的值、乾淨的文字層仍是結束碼 3、掃描檔與沒安裝時的訊息。用引擎實際輸出的 82 份乾淨版（表格形態矩陣有名冊、沒有名冊各 41 份）跑過，誤報是 0。
 
-技能的 `scripts/tests/test_format_matrix.py` 會用已安裝的 `~/.deid/venv` 去跑「技能資料夾裡」的這幾支（格式矩陣、表格欄位細項、表格形態矩陣；不是 `~/.deid/app` 那份），所以引擎改了、還沒重裝前也測得到；沒安裝 deid 時它會略過並寫明原因。`scripts/tests/test_check_residual_tables.py` 測二次檢查的表格欄位與 `--values`。
+`tests/test_name_title_cells.py`（0.9.5，2027-01-02）：「…姓名」欄名旁邊的格子。涵蓋一列一個人的交替式表單裡少見的姓、空白格後面的姓名、名字後面接電話的一格、橫式表頭下面少見的姓、英文拼音姓名；不該換的（空白、同上、不詳、日期、親屬稱謂、單位、空白表單、「名字｜價格」下面的品名、沒見過的欄名、下一段的小標題）；照位置認出的名字在內文與同一張表別格的句子裡也換；第二道檢查看位置（把照位置找名字關掉，乾淨版留著名字時摘要的 `residual` 有 `kind=name-cell`，呼叫端拒絕輸出；代號不算名字）；同一個交替形狀 docx 與 xlsx 都輸出而且沒有原值，欄名留著；手寫的短 PDF（一頁 28 個字照文字層讀、掛了點陣圖或一個字都抽不到的頁當成掃描檔）。判斷規則在 `lib/readers/name_column.py` 的 `_names_sideways`（`_strict_title`、`_maybe_names`、`heads_a_column`），檢查在 `name_cells_left`（文字、Word、PowerPoint，由 `deid_core._run` 呼叫）與 `tabular.patch_name_cells`（Excel、CSV，由拖檔入口與 `pipeline._deid_table` 呼叫）。已知限制：欄名只寫「家長」「導師」而右邊是少見的姓時，同一列要有電話或這張表別處寫明「姓名」才換、而且只換那一格；四個字、不是常見姓氏或複姓開頭的名字不靠位置認；別張工作表的句子裡提到少見姓氏的名字時不會自動換，最後的檢查會整份拒絕。
+
+技能的 `scripts/tests/test_format_matrix.py` 會用已安裝的 `~/.deid/venv` 去跑「技能資料夾裡」的這幾支（格式矩陣、表格欄位細項、表格形態矩陣、「姓名」欄名旁邊的格子；不是 `~/.deid/app` 那份），所以引擎改了、還沒重裝前也測得到；沒安裝 deid 時它會略過並寫明原因。`scripts/tests/test_check_residual_tables.py` 測二次檢查的表格欄位與 `--values`。
 
 技能自己的腳本（二次檢查、讀檔防護 hook、安裝腳本）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests < /dev/null`（2026-12-19 後續修正的審查之後：138 個，二次檢查 60、hook 72、安裝腳本 6（12-19 下午審查後）；hook 測試裡有一項會建 2 萬個空檔量 heredoc 速度，整套約 8 秒；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑；`python3` 再跑一次）。測試自己把 `AIRLOCK_HOME` 指到暫存資料夾，不會讀到 `~/.deid/data` 裡的名冊；安裝腳本的測試用假安裝器，不建 venv、不連網、不碰 `~/.deid`。要更保險時在指令前加 `HOME="$(mktemp -d)" AIRLOCK_HOME="$(mktemp -d)"`，連自動找名冊的路徑都不會碰到本機真實資料。
 
@@ -33056,7 +33700,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_format_matrix.py" <<'AGENT_L
 
 同一份虛構名單用 docx 表格、docx 段落、pptx 表格、xlsx、csv、文字、文字表格、圖片、掃描 PDF 各做一份，
 交給這個技能資料夾裡的引擎（assets/deid-installer/app/scripts），在乾淨版全文搜尋每一個放進去的值，
-任何一格還找得到就失敗。矩陣本體在引擎的 tests/test_format_matrix.py 與 tests/test_table_columns.py；表格形態（直式多人、兩列表頭、
+任何一格還找得到就失敗。矩陣本體在引擎的 tests/test_format_matrix.py 與 tests/test_table_columns.py；「…姓名」欄名旁邊的格子與短 PDF 在 tests/test_name_title_cells.py；表格形態（直式多人、兩列表頭、
 合併儲存格、巢狀表格…）另有 tests/test_table_shapes.py；
 這裡用已安裝的 deid 環境（~/.deid/venv，有 python-docx、openpyxl、OCR）去跑它們。
 
@@ -33121,6 +33765,13 @@ class FormatMatrixTest(unittest.TestCase):
 
     def test_table_columns_and_sentence_cells(self):
         self.run_engine_test("test_table_columns.py")
+
+    def test_name_title_cells_and_short_pdf(self):
+        # 2027-01-02：「…姓名」欄名旁邊少見的姓、換完以後第二道檢查也看位置、Word 與 Excel 同一個形狀行為一致、
+        # 只有幾行字的 PDF 照文字層讀
+        lines = self.run_engine_test("test_name_title_cells.py")
+        self.assertFalse([ln for ln in lines if ln.startswith("SKIP")], "\n".join(lines))
+        self.assertGreaterEqual(sum(ln.startswith("PASS") for ln in lines), 55)
 
     def shape_rows(self, expected, *options):
         lines = self.run_engine_test("test_table_shapes.py", *options)

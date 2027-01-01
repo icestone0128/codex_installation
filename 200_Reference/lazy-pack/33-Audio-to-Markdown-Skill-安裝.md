@@ -264,7 +264,7 @@ name: audio-to-md
 description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用；也把短口述整理成待辦、把錄影或直播整理成精華筆記。"
 metadata:
   version: "1.2.2"
-  last-updated: "2027-01-01"
+  last-updated: "2027-01-02"
 ---
 
 # audio-to-md

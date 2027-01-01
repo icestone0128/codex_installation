@@ -455,8 +455,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.9.2"
-  last-updated: "2027-01-01"
+  version: "0.9.3"
+  last-updated: "2027-01-02"
 ---
 
 # Voice Reply
@@ -646,7 +646,7 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   text: on the clone route (see Private profile below) and for Ming and BreezyVoice
   narration without a profile (stderr `local-text=spoken-numbers rewritten=<n>`;
   `--keep-digits` sends the text as written). The cloud engines, Edge and `say` read the
-  text as written, so still write numbers in Chinese characters in the script (step 2 of the workflow). On an NVIDIA machine set `command` to a script that
+  text as written, so still write numbers in Chinese characters in the script (step 2 of the workflow), a help line digit by digit (一一零, 一九九五). On an NVIDIA machine set `command` to a script that
   drives Ming 3.0 on that GPU (for example the upstream `make_ming.py` through
   ComfyUI, or a Colab session), e.g. `["<python>", "<runner>", "--text", "{text}",
   "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]`. BreezyVoice without `command` uses
@@ -699,7 +699,9 @@ Breeze Blue voices come from two places:
 - Clone route text and peak (`--breeze-profile` only; other routes are untouched):
   before any clone engine gets the text, `scripts/spoken_text.py` writes digits and
   symbols the way they are said in Taiwan Mandarin (percent, decimals, years and
-  dates, times, money, fractions, ranges, numbers beside Latin letters; web and
+  dates, times, money, fractions, ranges, numbers beside Latin letters; numbers to
+  dial such as 110, 1995 or (02)2345-6789 digit by digit; 12/25 as a date only beside
+  a date word; web and
   e-mail addresses and `[...]` / `<...>` markup are kept). stderr shows
   `clone-text=spoken-numbers rewritten=<n>`, never the text. `--keep-digits` sends
   the text as written. A clone's take whose true peak is above −1.5 dBTP goes
@@ -3113,6 +3115,15 @@ Only text is changed here; nothing is synthesized. What is rewritten:
   size         1920×1080 -> 一千九百二十乘一千零八十
   by letters   GPT-4 -> GPT四   M4 -> M四   4K -> 四K   RTX 4090 -> RTX 四零九零   B2B -> B to B
   plain        1,200 -> 一千兩百   2個 -> 兩個   第2 -> 第二   0912345678 -> 零九一二三四五六七八
+  phone        撥 110 -> 撥 一一零   撥 1995 -> 撥 一九九五   (02)2345-6789 -> 零二 二三四五 六七八九
+               (after 撥, 撥打, 致電, 電話, 專線, 手機 and the like, or one of the HOTLINES below on its own;
+               a measure word after it keeps the number: 110 元 -> 一百一十元)
+  month/day    12/25 聖誕節 -> 十二月二十五日 聖誕節   1/2 開會 -> 一月二日 開會 (only with a date word
+               next to it; 1/3 的人 and a bare 3/4 stay fractions)
+  big money    $3.5M -> 三百五十萬元   $2K -> 兩千元   NT$1.2 億 -> 新臺幣一點二億元
+  science      1e-5 -> 十的負五次方   3.2e8 -> 三點二乘十的八次方
+  minus        -3 分 -> 負三 分   −0.5 -> 負零點五 (a sign right before the digits, not after a digit or a letter)
+  both percent 10%～20% -> 百分之十到百分之二十
 
 Left as written: web addresses, e-mail addresses, and anything inside [...] or <...> (engine markup
 such as tone tags). Full-width digits and ％ count as their half-width forms.
@@ -3133,6 +3144,20 @@ MEASURES = ("個", "次", "位", "天", "年", "週", "周", "小時", "分鐘",
 NUM = r"\d[\d,]*(?:\.\d+)?"
 CURRENCIES = (("NT$", "新臺幣", "元"), ("NTD", "新臺幣", "元"), ("TWD", "新臺幣", "元"), ("US$", "", "美元"), ("USD", "", "美元"),
               ("$", "", "元"), ("€", "", "歐元"), ("¥", "", "日圓"), ("£", "", "英鎊"))
+# Taiwan emergency and help lines: always said digit by digit (一一零, 一九九五), never 一百一十.
+HOTLINES = ("110", "119", "112", "113", "165", "1995", "1925", "1980", "1922", "1999", "1955", "1966", "1957", "1950", "1988")
+DIAL_WORDS = r"(?:撥打|直撥|改撥|撥|致電|來電|請打|改打|電話|專線|熱線|手機|傳真)"
+CODE_WORDS = r"(?:統一編號|統編|卡號|帳號|編號|代碼|驗證碼|學號|單號|訂單)"
+NOT_A_COUNT_AFTER = ("張老師",)   # 1980 張老師 is the line's name, not 1980 sheets
+UNIT_AFTER = ("歲", "度", "分", "號", "樓", "票", "班", "路", "巷", "弄", "多", "餘", "幾", "來", "通")
+COUNT_BEFORE = "第共約滿逾達近計得了過超"
+DATE_AFTER = re.compile(
+    r"\s*(?:[（(]\s*(?:週|周|星期|禮拜)?[一二三四五六日天]\s*[)）]|(?:週|周|星期|禮拜)[一二三四五六日天]"
+    r"|開會|會議|聖誕|元旦|跨年|春節|除夕|過年|中秋|端午|清明|國慶|情人節|母親節|父親節|教師節|兒童節"
+    r"|上午|下午|早上|晚上|中午|凌晨|當天|那天|以前|之前|以後|之後|前(?![面排段半者])|截止|到期|出發|上課|上班|放假|連假|生日"
+    r"|起|\d{1,2}[:：]\d{2}|[~～–\-到至]\s*\d{1,2}/\d{1,2}(?![\d/]))")
+DATE_BEFORE = re.compile(r"(?:日期|截止日?|期限|預計|預定|訂於|定於|改到|延到|延至|改至|(?:週|周|星期|禮拜)[一二三四五六日天])\s*[:：]?\s*$")
+BIG = {"K": 10 ** 3, "M": 10 ** 6, "B": 10 ** 9}
 TO_WORDS = {"B2B": "B to B", "B2C": "B to C", "C2C": "C to C", "P2P": "P to P", "O2O": "O to O", "D2C": "D to C", "G2B": "G to B"}
 
 
@@ -3218,10 +3243,56 @@ def _time(m: re.Match) -> str:
 
 
 def _money(m: re.Match) -> str:
+    """NT$1,200 -> 新臺幣一千兩百元; $3.5M -> 三百五十萬元 (K, M, B multiply); $1.2 億 -> 一點二億元."""
     for mark, before, after in CURRENCIES:
         if m.group(1).upper() == mark:
-            return before + number(m.group(2)) + after
+            amount, big, unit = m.group(2), m.group(3), m.group(4) or ""
+            if big:
+                whole, _, frac = amount.replace(",", "").partition(".")
+                scaled = int(whole or "0") * BIG[big.upper()] + (int((frac + "0" * 9)[:9]) * BIG[big.upper()]) // 10 ** 9
+                return before + cardinal(scaled) + after
+            return before + number(amount) + unit + after
     return m.group(0)
+
+
+def _followed_by_count(after: str) -> bool:
+    """True when what follows makes the digits an amount (110 元, 119 頁), not a number to dial."""
+    after = after.lstrip(" ")
+    if after.startswith(NOT_A_COUNT_AFTER):
+        return False
+    return after.startswith(MEASURES) or after.startswith(UNIT_AFTER)
+
+
+def _dialled(m: re.Match) -> str:
+    """Digits after a word such as 撥 or 專線: digit by digit, and so is each further number joined by 或 or 、."""
+    if _followed_by_count(m.string[m.end():m.end() + 6]):
+        return m.group(0)
+    return m.group(1) + re.sub(r"\d+", lambda d: digit_by_digit(d.group(0)), m.group(2))
+
+
+def _hotline(m: re.Match) -> str:
+    before = m.string[:m.start()].rstrip(" ")[-1:]
+    if m.string.strip() == m.group(0):   # a bare number with nothing around it carries no hint: leave it a number
+        return m.group(0)
+    if (before and before in COUNT_BEFORE) or _followed_by_count(m.string[m.end():m.end() + 6]):
+        return m.group(0)
+    return digit_by_digit(m.group(0))
+
+
+def _month_day(m: re.Match) -> str:
+    """12/25 with a date word on either side -> 十二月二十五日. Anything else is left for the fraction rule."""
+    month, day = int(m.group(1)), int(m.group(2))
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return m.group(0)
+    if DATE_AFTER.match(m.string, m.end()) or DATE_BEFORE.search(m.string[max(0, m.start() - 8):m.start()]):
+        return f"{cardinal(month, False)}月{cardinal(day, False)}日"
+    return m.group(0)
+
+
+def _science(m: re.Match) -> str:
+    power = ("負" if m.group(2).startswith("-") else "") + cardinal(int(m.group(2).lstrip("+-")), False)
+    lead = "" if m.group(1) == "1" else number(m.group(1), False) + "乘"
+    return f"{lead}十的{power}次方"
 
 
 def _by_letters(digits: str) -> str:
@@ -3250,26 +3321,44 @@ def _rewrite(text: str) -> str:
     # phone-like chains (after dates): digit by digit, a short pause where the hyphen was
     t = re.sub(r"(?<![\d\-A-Za-z])\d+(?:-\d+){2,}(?![\d\-])|(?<![\d\-A-Za-z])0\d+-\d{4,}(?![\d\-])",
                lambda m: digit_by_digit(m.group(0)).replace("-", " "), t)
+    # numbers to dial: (02)2345-6789, a mobile number with spaces, digits after 撥 or 專線, and the help lines
+    t = re.sub(r"[（(](0\d{1,3})[)）]\s*(\d{3,4})[- ]?(\d{3,4})(?![\d\-])",
+               lambda m: " ".join(digit_by_digit(g) for g in m.groups()), t)
+    t = re.sub(r"(?<![\d\-A-Za-z])(09\d{2}) (\d{3}) (\d{3})(?![\d\-])", lambda m: " ".join(digit_by_digit(g) for g in m.groups()), t)
+    t = re.sub(rf"({DIAL_WORDS}\s*[:：]?\s*)(\d{{3,10}}(?:\s*(?:或是|或|、|及|和)\s*\d{{3,10}})*)(?![\d,.\-/:：%‰A-Za-z])", _dialled, t)
+    t = re.sub(rf"({CODE_WORDS}\s*[:：]?\s*)(\d{{5,}})(?![\d,.\-/:：%‰A-Za-z])", lambda m: m.group(1) + digit_by_digit(m.group(2)), t)
+    t = re.sub(r"(?<![\d.,\-−/:：$^A-Za-z])(?:" + "|".join(HOTLINES) + r")(?![\d.,\-/:：%‰°℃~～–×^A-Za-z])", _hotline, t)
+    # month/day with a date word beside it (before time of day, so 12/25 14:30 still sees its clock)
+    t = re.sub(r"(?<![\d/.])(\d{1,2})/(\d{1,2})(?![\d/.])", _month_day, t)
+    # scientific notation
+    t = re.sub(r"(?<![\dA-Za-z.])(\d+(?:\.\d+)?)[eE]([+\-]?\d{1,3})(?![\dA-Za-z.])", _science, t)
+    # a score is a ratio even when it looks like a clock
+    t = re.sub(r"((?:比數|比分)\s*[:：]?\s*)(\d{1,3})[:：](\d{1,3})(?![\d:：])", lambda m: m.group(1) + number(m.group(2), False) + "比" + number(m.group(3), False), t)
     # time of day, then ratios
     t = re.sub(r"(?<![\d.])(?<!\d[:：])(\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?(?![\d:：])", _time, t)
     t = re.sub(r"(?<![\d.])(?<!\d[:：])(\d{1,3})[:：](\d{1,3})(?![\d:：])", lambda m: number(m.group(1), False) + "比" + number(m.group(2), False), t)
     # temperature
-    t = re.sub(rf"(?<![\dA-Za-z])(-)?({NUM})\s*(?:°C|℃)",
+    t = re.sub(rf"(?<![\dA-Za-z])([-−])?({NUM})\s*(?:°C|℃)",
                lambda m: "攝氏" + ("零下" if m.group(1) else "") + number(m.group(2)) + "度", t)
+    # a minus sign right before the digits, at the start or after a space or an opening mark (3-5 and A-3 are not minus)
+    t = re.sub(r"(?:(?<=^)|(?<=[\s（(「『=＝:：，、；]))[-−](?=\d)", lambda m: m.group(0) if re.search(r"\d\s+$", m.string[:m.start()]) else "負", t, flags=re.M)
     # percent and per mille, ranges first
+    t = re.sub(rf"({NUM})\s*%\s*[-–~～到至]\s*({NUM})\s*%", lambda m: "百分之" + number(m.group(1), False) + "到百分之" + number(m.group(2), False), t)
     t = re.sub(rf"({NUM})\s*[-–~～]\s*({NUM})\s*%", lambda m: "百分之" + number(m.group(1), False) + "到" + number(m.group(2), False), t)
     t = re.sub(rf"({NUM})\s*%", lambda m: "百分之" + number(m.group(1), False), t)
     t = re.sub(rf"({NUM})\s*‰", lambda m: "千分之" + number(m.group(1), False), t)
     # money
-    t = re.sub(rf"(NT\$|NTD|TWD|US\$|USD|\$|€|¥|£)\s*({NUM})", _money, t, flags=re.I)
+    t = re.sub(rf"(NT\$|NTD|TWD|US\$|USD|\$|€|¥|£)\s*({NUM})(?:([KkMB])(?![A-Za-z])|\s*(千萬|百萬|[萬億兆]))?", _money, t, flags=re.I)
     # size
     t = re.sub(rf"({NUM})\s*[×xX*]\s*({NUM})(?![A-Za-z])", lambda m: number(m.group(1)) + "乘" + number(m.group(2)), t)
     # fractions
     t = re.sub(r"(?<![\d/.])(\d{1,3})/(\d{1,3})(?![\d/.])",
                lambda m: m.group(0) if int(m.group(1)) >= int(m.group(2)) else cardinal(int(m.group(2)), False) + "分之" + cardinal(int(m.group(1)), False), t)
-    # ranges: ~ and – always, a plain hyphen only before a Chinese character
+    # ranges: ~ and – always, a plain hyphen only before a Chinese character; two years stay years
+    t = re.sub(r"(?<![\d.\-A-Za-z,])((?:19|20)\d{2})\s*[–~～]\s*((?:19|20)\d{2})(?![\d.\-,])",
+               lambda m: m.group(0) if _followed_by_count(m.string[m.end():m.end() + 6]) else digit_by_digit(m.group(1)) + "到" + digit_by_digit(m.group(2)), t)
     t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})\s*[–~～]\s*({NUM})(?![\d.\-])", lambda m: number(m.group(1)) + "到" + number(m.group(2)), t)
-    t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})-({NUM})(?=[㐀-鿿])", lambda m: number(m.group(1)) + "到" + number(m.group(2)), t)
+    t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})-({NUM})(?= ?[㐀-鿿])", lambda m: number(m.group(1)) + "到" + number(m.group(2)), t)
     # numbers stuck to Latin letters (before or after, with an optional hyphen or space before)
     t = re.sub(r"(?<=[A-Za-z])(-| ?)(\d+(?:\.\d+)*)(?![\d,.]*\s*[㐀-鿿%])", lambda m: (" " if m.group(1) == " " else "")
                + (_by_letters(m.group(2)) if m.group(2).count(".") <= 1 else "點".join(cardinal(int(p), False) for p in m.group(2).split("."))), t)
@@ -8050,6 +8139,31 @@ class SpokenNumbers(unittest.TestCase):
                     "105": "一百零五", "200 人": "兩百 人", "2200": "兩千兩百", "10001": "一萬零一", "12000": "一萬兩千", "20000": "兩萬",
                     "100000000": "一億", "110": "一百一十", "0": "零", "0912345678": "零九一二三四五六七八",
                     "電話 02-2345-6789": "電話 零二 二三四五 六七八九"})
+
+    def test_numbers_to_dial_are_said_digit_by_digit(self):
+        """B4 review: 撥 110 came out as 一百一十 and 撥 1995 as 一千九百九十五 (the coach skills' help lines)."""
+        self.check({"撥 110": "撥 一一零", "撥 1995": "撥 一九九五", "撥打 119": "撥打 一一九", "110、119": "一一零、一一九",
+                    "撥 1925 或 113": "撥 一九二五 或 一一三", "1980 張老師": "一九八零 張老師", "安心專線 1925": "安心專線 一九二五",
+                    "(02)2345-6789": "零二 二三四五 六七八九", "手機 0912 345 678": "手機 零九一二 三四五 六七八",
+                    "0912-345-678": "零九一二 三四五 六七八", "統編 12345678": "統編 一二三四五六七八"})
+
+    def test_a_help_line_number_used_as_an_amount_stays_an_amount(self):
+        self.check({"110 元": "一百一十 元", "119 頁": "一百一十九 頁", "第 110 名": "第 一百一十 名", "共 110": "共 一百一十",
+                    "民國 113 年": "民國 一百一十三 年", "電話 100 通": "電話 一百 通", "165 公分": "一百六十五 公分"})
+
+    def test_month_and_day_need_a_date_word(self):
+        self.check({"12/25 聖誕節": "十二月二十五日 聖誕節", "1/2 開會": "一月二日 開會", "週五 1/2": "週五 一月二日",
+                    "12/25 14:30": "十二月二十五日 十四點三十分", "截止日期：1/15": "截止日期：一月十五日", "10/3（六）": "十月三日（六）",
+                    "1/3 的人": "三分之一 的人", "3/4": "四分之三", "1/2": "二分之一", "降到 1/2": "降到 二分之一",
+                    "print(1/2)": "print(二分之一)", "24/7": "二十四/七"})
+
+    def test_big_money_science_minus_and_percent_to_percent(self):
+        self.check({"$3.5M": "三百五十萬元", "$2K": "兩千元", "NT$1.2 億": "新臺幣一點二億元", "$30": "三十元", "US$5": "五美元",
+                    "1e-5": "十的負五次方", "3.2e8": "三點二乘十的八次方",
+                    "-3 分": "負三 分", "−3": "負三", "-0.5": "負零點五", "-5°C": "攝氏零下五度", "−5℃": "攝氏零下五度",
+                    "3 - 5": "三 - 五", "- 3 個": "- 三 個",
+                    "10%～20%": "百分之十到百分之二十", "10% ~ 20%": "百分之十到百分之二十", "10-20%": "百分之十到二十",
+                    "3-5 個": "三到五 個", "2026–2027": "二零二六到二零二七", "比數 21:19": "比數 二十一比十九"})
 
     def test_what_must_not_change(self):
         for text in ("沒有數字的句子。", "百分之五點一", "看 https://a.example.com/v2/3 就好", "寄到 a1b2@example.com",

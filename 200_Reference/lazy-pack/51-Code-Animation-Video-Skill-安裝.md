@@ -1491,6 +1491,7 @@ tests/test_sheet.py
 tests/test_sound_gap_note.py
 tests/test_source_tools.py
 tests/test_starter_text.py
+tests/test_subtitle_face_flag.py
 tests/test_subtitle_face_note.py
 tests/test_treat_images_keys.py
 tests/test_voice_check.py
@@ -1581,7 +1582,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.23.4"
+  version: "0.23.5"
   last-updated: "2027-01-02"
 ---
 
@@ -4669,11 +4670,12 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/checks-inventory.md"
 | 成片是不是現在的頁面算的（兩個以上的時刻和預覽不同，或不同加上成片較舊、關卡紀錄不符） | 每一版成片（`--project`） | `code-animation-video/scripts/check_render.py` | `--project` `--compare-skip` `--accept-flags` | 擋（寫 `preview` 標記：`--status` 回 FLAGGED、交付不放行） | 重新算圖再量；差異是刻意的用 `--accept-flags <成片> --reason "<理由>"` |
 | 起始範本的範例文字還留在片裡（B 模式；6 個字以上的整句，從 `assets/starter/index.html` 現讀） | 每一版成片（`--project`） | `code-animation-video/scripts/check_render.py` | `--project` | 提醒（`WARN starter text still in the film`） | 換成這支片自己的字；片子真的要講這一句就留著 |
 | 響度與真峰值（目標 −14 LUFS ±1 LU、true peak ≤ −1.5 dBFS；上限和 `voice-reply/scripts/verify_voice_delivery.py` 的 `--peak-max` 預設同值，2027-01-01 前這裡是 −1，同一支 −1.3 的片一過一不過；取較嚴的，留給轉檔後的峰值一點餘裕。數字只寫在 `check_render.py` 的 `TRUE_PEAK_MAX`） | 有旁白的成片（`--loudness`） | `code-animation-video/scripts/check_render.py` | `--loudness` `--lufs` `--max-true-peak` | 提醒（`WARN`，算進警告數） | 修音量（`voice_meta.py --gain-db`）；刻意的在 `DELIVERY.md` 寫理由，改上限用 `--max-true-peak`（記進 waivers） |
-| 片中聲音被切掉（數位靜音前後都還有聲音）、8 位元卻標成 HDR | 每一版成片 | `code-animation-video/scripts/check_render.py` | `--gap-ok` `--why` | 擋（`ERROR`） | 聲音：`--gap-ok <秒> --why "<理由>"`；HDR 標籤只能修好 |
+| 片中聲音被切掉（數位靜音前後都還有聲音；有損編碼的聲音連切點旁被編碼抹開的殘響一起看）、8 位元卻標成 HDR | 每一版成片 | `code-animation-video/scripts/check_render.py` | `--gap-ok` `--why` | 擋（`ERROR`） | 聲音：`--gap-ok <秒> --why "<理由>"`；HDR 標籤只能修好 |
 | 換畫面的節奏 | 同上（量測時順便印），或單獨跑 | `code-animation-video/scripts/pace_check.py` | `--threshold` | 只印數字 | — |
 | 文字慢速移動一格一格跳 | 看片時懷疑 | `code-animation-video/scripts/pixel_hops.py` | — | 提醒 | — |
 | 每幕停住時的底色、佔比、最大字 | 看片時 | `code-animation-video/scripts/scene_measure.py` | — | 提醒 | — |
 | 必講與禁出：清單上的字有沒有講到、不能出現的有沒有出現（只查文字檔：旁白、字幕、疊層頁可見文字、上架文字） | 交付前 | `video-creation-automation/scripts/must_say_check.py` | `--also` `--strict` | 提醒；加 `--strict` 才擋 | 補上或拿掉；別的詞剛好含同樣的字，在交付說明寫明是哪個詞。畫面與聲音照舊人工抽看 |
+| 字幕蓋臉：放行燒的（`--allow-face-overlap`），或直式片燒了字幕卻沒查過（讀燒錄時留在成片旁的 `<成片檔名>.subtitle-face.json` 與片子的 comment 標籤，不重量） | 每一版成片（直式片，或片旁有那份紀錄） | `code-animation-video/scripts/check_render.py` | — | 標記 `subtitle-face`：`--status` 回 `FLAGGED`，交付不當一般通過 | 字幕移開或給臉框資料重燒；確定照交：`--accept-flags <成片> --reason "<理由>"` 或交付時 `--allow-unchecked "<理由>"`（登記 `allowed`） |
 | 來源原聲的缺口被配樂蓋住（讀混音時留在成片旁的 `<成片檔名>.sound-gaps.json`，不重量） | 每一版成片（片旁有那份紀錄才列） | `code-animation-video/scripts/check_render.py` | — | 提醒（`WARN sound gaps under the mix` 列秒數）；紀錄對不上這支片印 `UNCHECKED` | 照秒數聽過；來源有問題就回頭修再混一次 |
 | 成片有沒有通過紀錄 | 交付前、別的技能要用這支片時 | `code-animation-video/scripts/check_render.py` | `--status` `--strict` `--json` `--flag` `--accept-flags` | 擋（結束碼 1） | 重量；略過關卡的標記用 `--accept-flags --reason` |
 | 交付：影片要有通過紀錄、字幕要過字幕關卡 | 放進成品資料夾 | `code-animation-video/scripts/deliver.py` | `--allow-unchecked` `--book` `--copy` `--lint-option` | 擋 | `--allow-unchecked "<理由>"`，寫進 `未過關卡放行紀錄.md` |
@@ -6785,7 +6787,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
   - 表上的字級與位置是**從畫面估的**，欄位寫 `words est. ~150px middle centre`；位置（top／middle／bottom 加 left／centre／right）是在**整張畫面**裡的位置，不論 `--caption-band` 設多少，正中央的標題就是 `middle centre`（2027-01-01 前是相對字幕帶以上算的，正中央會印成 `bottom centre`）。字幕帶裡的字不算這一幕的內容，另外接在那一列最後：`in the caption band centre: words est. ~70px`（`--json` 是 `caption_words`）。線稿、一排柱子這種有筆畫的圖會被當成字。估出來比檔裡最大的 `font-size` 大三成以上時，那一列會加一句「probably a drawing, not words」；字級以後面的 `(file: up to …px)` 為準。整幕被縮小（`scale`）時檔裡的字級也不是畫面上的大小，這種情況兩個數字都不可靠，看圖。
   - 內容很小又擠在角落或一邊時，除了 `small` 還會多一條 `off: that small content sits in the top left corner …`。
 - **預期的尺寸與幀率**，由上往下取第一個有的：`--width`／`--height`／`--fps` → `--portrait`（1080×1920）→ `--source <剪接前或燒字幕前的檔>`（照來源，尺寸已算進手機直拍的旋轉與非正方形像素）→ 1920×1080、30 fps。只剪接、燒字幕、混音的片給 `--source` 就好；橫片轉直式給 `--source <來源檔> --portrait`，尺寸查 1080×1920、幀率仍照來源查。來源是可變幀率、或平均被缺格與停久的最後一格拉低時，沒有單一數字可比，只列出數字，並檢查成片自己的幀率穩不穩。來源本來就沒有聲音時，成片沒有音軌只警告。
-- **直式片的字幕有沒有蓋到臉**（`--portrait` 才看）：不重量，讀成片旁的 `<成片檔名>.subtitle-face.json`（`video-processing-automation` 燒字幕時寫的，帶成片與畫面軌的雜湊）。沒蓋到印 `INFO`；短暫碰到或當時放行的長時間蓋臉列一條 `WARN`（附放行理由）；沒有紀錄、燒的時候沒有臉框資料、紀錄對不上這支片（重編過或從別支片旁複製來）一律印 `UNCHECKED`，那是沒查，不是通過：畫面上有人就打開成片看。報告的 `subtitle_face` 欄是同一個結果。
+- **直式片的字幕有沒有蓋到臉**（直式片與片旁有紀錄的片都看，加不加 `--portrait` 一樣；2027-01-02 以前只有 `--portrait` 才看）：不重量，讀成片旁的 `<成片檔名>.subtitle-face.json`（`video-processing-automation` 燒字幕時寫的，帶成片與畫面軌的雜湊）。沒蓋到印 `INFO`；短暫碰到或當時放行的長時間蓋臉列一條 `WARN`（附放行理由）；沒有紀錄、燒的時候沒有臉框資料、紀錄對不上這支片（重編過或從別支片旁複製來）一律印 `UNCHECKED`，那是沒查，不是通過：畫面上有人就打開成片看。報告的 `subtitle_face` 欄是同一個結果。**兩種情況會在紀錄加一筆 `subtitle-face` 標記**（`--status` 回 `FLAGGED`，`deliver.py` 與 `outputs.py` 不當一般通過放）：當時用 `--allow-face-overlap` 放行的長時間蓋臉（標記帶著當時的理由）；直式片燒了字幕卻是 `UNCHECKED`（「燒了字幕」看片旁有沒有那份紀錄，或片子自己的 comment 標籤有沒有燒錄腳本寫的那一行，重編之後標籤還在）。沒燒字幕的直式動畫（字幕是頁面自己畫的）不標。放行：`check_render.py --accept-flags <成片> --reason "<理由>"`，或交付時 `--allow-unchecked "<理由>"`，登記為 `allowed`、理由抄進交付資料夾的放行紀錄。之後同一支檔的紀錄對上而且說沒蓋到，「沒查」的那筆標記會自動收回；蓋臉放行的那筆不會。
 - **配樂底下的原聲缺口**（片旁有 `<成片檔名>.sound-gaps.json` 才看）：`video-processing-automation` 的 `mix_audio.py` 混音時寫的，記來源原聲裡沒有聲音資料、或被切成數位靜音的那幾段。鋪了配樂之後成片那裡不是靜音，上面「聲音被切掉」那一條量不到，所以讀紀錄：有缺口列一條 `WARN`（每段的秒數與種類），照秒數去聽；紀錄對不上這支片或讀不懂印 `UNCHECKED`（不是通過）；沒有缺口印一行 `INFO`。沒有這份紀錄的片什麼都不印，報告也沒有 `source_sound_gaps` 欄。
 - 尺寸看的是**播放出來的樣子**：ffmpeg 只寫 `scale=1080:1920` 會留下像素比例標記，檔案存成 1080×1920、播出來卻還是橫的，這種會 `FAIL`，在 `scale` 後面加 `setsar=1` 重新輸出。有好幾條音軌時，量播放器預設開的那一條。
 - 閃屏檢查看的是整格平均亮度，深色底的片裡元素消失一格、只剩底色時亮度變化太小，抓不到；轉場前後的抽查畫面仍要自己看。
@@ -6845,6 +6847,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 聲音（有聲音時）
 - 片中斷音：封包缺口照上表擋。封包都在、但片中有 0.3–2 秒數位靜音（混音把缺口補成靜音、某個音檔沒接上就是這個樣子）時：全片只有一兩處，各印一條 `sound drops out` 警告，去聽那幾秒；三處以上只印一行 `INFO`（沒有配樂的旁白，句與句之間都是這樣，逐條警告等於每支片都響），聽它指出的最長那一處。片頭片尾 0.5 秒內的靜音不算；2 秒以上仍是原本的 `audio silent` 警告。門檻是 2026-12-30 用合成的「五句旁白、句間停 0.5 秒」與「連續音挖掉 1 秒」各實跑一次定的。
   - 2027-01-01 起分兩種：靜音的前後 20 毫秒都還有 −35 dBFS 以上的聲音（聲音是被「切掉」的，不是漸弱停頓）→ `ERROR sound is cut off …`，結果 FAIL；確定是刻意留白才用 `--gap-ok <秒> --why "<理由>"`。前後是漸弱漸強的停頓仍照上面只警告。實測：混音把 1 秒缺口補成數位靜音的片以前只有一條 WARN、照常交付。
+  - 2027-01-02 起，有損編碼的聲音（AAC、MP3、Opus 等，不是 PCM／FLAC／ALAC）多看一步：編碼會把切點抹成 10–30 毫秒、−45 到 −90 dBFS 的殘響，緊貼靜音的那 20 毫秒有一半是殘響，白噪音、粉紅噪音這類聲音量起來只有 −36 到 −41 dBFS，以前只警告（24 組漏 2 到 5 組）。現在往外最多再看 30 毫秒：那裡的 20 毫秒高於 −35 dBFS、而且和更外面 0.2 秒維持的音量差不到 6 dB（沒有在漸弱，是直接掉下去）也算切掉。淡出、衰減、閘門、不是數位靜音的安靜段落在那裡都比前面小聲或根本沒有一段全零，仍然只警告（`tests/test_subtitle_face_flag.py` 的 `NoiseCutToSilence` 列了不可誤判的幾種）。
 - 接點前後的音量：`--transitions` 的每個時間與 `--scene-cuts` 找到的每個換鏡點，比前後各 50 毫秒；差 12 dB 以上、大聲那邊高於 −40 dBFS、小聲那邊也還聽得到（高於 −60 dBFS，停頓之後才開口不算）時印 `sound steps` 警告，去聽有沒有爆點、被切掉的字或兩段音量不一。`--scene-cuts` 找到的接點只用來抽格、畫線與比音量，不會讓「一閃而過」的判定放寬。
   - 2027-01-01 起也找「晚一點才變」的落差：接點後 30–170 毫秒之間，音量從一個水準換到另一個水準才報（一個音框 21 毫秒，實測音量晚 20 毫秒切換就漏報）。三件事都要成立：接點前 0.1 秒本身是一個水準（前後兩窗差不到 12 dB，兩個音節中間的低谷不算）；變化之前的聲音還停在接點前的水準（差不到 6 dB，慢慢收掉的尾音不算）；變化之後連續 0.5 秒每個 50 毫秒窗都和接點前差 12 dB 以上、方向相同、彼此也在 12 dB 以內（會結束的停頓、一個短促的音、停頓後才開口都不算）。這組條件是同日複驗後收緊的：原本「連續兩窗」就報，連續講話的片隨便放 24 個接點會報 12 個（只看接點當下是 4 個），真的落差被淹掉；現在同一支片是 4 個。代價：晚到的落差如果新的一邊是起伏很大的講話聲，可能不報，接點當下的比較不受影響；片尾前 0.7 秒內的接點不找晚到的落差。
   - **8 位元卻標成 HDR**：像素格式是 8 位元、`color_transfer` 卻是 HLG（`arib-std-b67`）或 PQ（`smpte2084`）時印 `ERROR the picture is 8-bit … but labelled as HDR`，結果 FAIL：認標籤的播放器會顯示成灰暗偏淡。HDR 來源裁切或轉檔時要轉成 SDR（`zscale`／`tonemap` 到 bt709），或像素已是 SDR 時改寫成 bt709 的標籤。
@@ -9971,6 +9974,17 @@ render_check.json of that run), and since 2026-12-30:
                 A flag that came with the contents says so in `seen_in` (the record or tag it was read from)
                 and `same` (file / picture); a "pages" flag carries `project`;
   picture_sha256  SHA-256 over the stored packets of the picture stream (see "The contents" below).
+Subtitles over a face (since 2027-01-02). Read for every portrait film and every film with the burner's record
+(<film>.subtitle-face.json) beside it, with or without --portrait. Two findings set a flag with gate
+"subtitle-face", so --status answers FLAGGED and the film is not delivered as a plain pass: subtitles the burner
+found on a face for a long time and burned anyway (--allow-face-overlap; the reason given then is in the flag),
+and a portrait film with burned subtitles that nobody held against the faces (no face data at the burn, a record
+that is not this film's, or the film encoded again after the burn; "burned" is known from the record beside the
+film or from the comment tag both burners write). A portrait film without burned subtitles (an animation whose
+pages draw the captions) gets no flag. A person lets a flagged film through with --accept-flags or with
+--allow-unchecked at delivery; it is then entered as "allowed" with the reason in the delivery folder. Like every
+flag it follows the contents to a copy under another name, with one exception: a copy whose own burner's record
+is its own and says the subtitles are clear of the faces answers for itself.
 If the record cannot be written before the run starts (a read-only folder, a record somebody made read-only,
 a sync that fails), nothing is measured and this exits 2: until 2026-12-30 the run went on and the earlier
 PASS stayed beside the film. The report is written twice into the report folder: render_check.json (the last
@@ -10294,10 +10308,19 @@ def late_step(pcm, middle: int, was: float) -> float | None:
     return None
 
 
-def edge_levels(video: Path, index: int, start: float, end: float) -> tuple[float, float] | None:
+def edge_levels(video: Path, index: int, start: float, end: float, lossy: bool = False) -> tuple[float, float] | None:
     """(dBFS right before a silence, right after it): EDGE_WINDOW seconds on each side. A pause between two lines fades
-    into the silence and out of it; sound that was cut away stands at full level on both edges."""
-    reach = EDGE_WINDOW + 0.01
+    into the silence and out of it; sound that was cut away stands at full level on both edges.
+
+    `lossy` (AAC, MP3, Opus: anything that is not PCM, FLAC or ALAC): such a codec smears a cut over its own block, so
+    between the sound and the zeros lie 10-30 ms of residue at -45 to -90 dBFS, and the window right at the hole is
+    half residue. Noise-like sound then measured -36 to -41 dBFS there and a cut was only a warning (review of
+    2027-01-01: 2 and 5 of 24 cuts missed). For a lossy stream a side also counts as standing at full level when a
+    window up to EDGE_SMEAR further out is above CUT_OFF_DB and within EDGE_HELD_DB of what the sound held over the
+    EDGE_BEFORE seconds beyond it: it did not fade, it fell off a cliff. A fade, a gate or a decay is lower there than
+    what came before it, and stays a pause. None when there is no hole of zeros at least half of SHORT_QUIET long
+    (a quiet passage is not a hole)."""
+    reach = EDGE_WINDOW + EDGE_SMEAR + EDGE_BEFORE + 0.01
     first = max(0.0, start - reach)
     done = subprocess.run([tool("ffmpeg"), "-v", "error", "-ss", f"{first:.4f}", "-t", f"{end - first + reach:.4f}",
                            "-i", str(video.resolve()), "-map", f"0:{index}", "-ac", "1", "-ar", str(CUT_RATE),
@@ -10319,10 +10342,28 @@ def edge_levels(video: Path, index: int, start: float, end: float) -> tuple[floa
     runs.append((run_start, prev))
     a, b = max(runs, key=lambda r: r[1] - r[0])
     window = round(EDGE_WINDOW * CUT_RATE)
+    if b - a + 1 < SHORT_QUIET / 2 * CUT_RATE:
+        return None
     before, after = pcm[max(0, a - window):a], pcm[b + 1:b + 1 + window]
     if len(before) < window // 2 or len(after) < window // 2:
         return None
-    return round(level_db(before), 1), round(level_db(after), 1)
+    levels = [level_db(before), level_db(after)]
+    if lossy:
+        held = round(EDGE_BEFORE * CUT_RATE)
+        for side in (0, 1):
+            if levels[side] > CUT_OFF_DB:
+                continue
+            for shift in range(window // 2, round(EDGE_SMEAR * CUT_RATE) + 1, window // 2):
+                # the window `shift` further out, and the stretch beyond it that says what level the sound held
+                near = pcm[max(0, a - shift - window):max(0, a - shift)] if side == 0 else pcm[b + 1 + shift:b + 1 + shift + window]
+                far = (pcm[max(0, a - shift - window - held):max(0, a - shift - window)] if side == 0
+                       else pcm[b + 1 + shift + window:b + 1 + shift + window + held])
+                if len(near) < window or len(far) < held // 2:
+                    break
+                if level_db(near) > CUT_OFF_DB and level_db(near) >= level_db(far) - EDGE_HELD_DB:
+                    levels[side] = level_db(near)
+                    break
+    return round(levels[0], 1), round(levels[1], 1)
 
 
 SIDE = ".check.json"    # the record beside the film: <film name>.check.json
@@ -10488,6 +10529,39 @@ def subtitle_face(video: Path, sha: str | None) -> dict:
     if note["result"] == "FAIL":
         said += f", burned with --allow-face-overlap: {note.get('allowed') or 'no reason kept'}"
     return {"result": note["result"], "same": same, "said": said + kept}
+
+
+FACE_GATE = "subtitle-face"         # the flag for subtitles that sit on a face, or that nobody held against the faces
+BURN_TAG = re.compile(r"gate-(?:passed|skipped) gate=subtitle(?![\w.-])")   # both burners write one of the two into the film
+
+
+def burned_in(video: Path, meta: dict) -> str | None:
+    """What shows that subtitles were burned into this film by video-processing-automation's burners, or None: their
+    record beside the film (whoever it belongs to), or the comment tag they write, which ffmpeg carries into every file
+    made from the burned one. A portrait animation with its captions drawn by its own pages has neither."""
+    if video.with_name(video.name + FACE_NOTE).is_file():
+        return f"{video.name}{FACE_NOTE} lies beside it"
+    for key, value in ((meta.get("format") or {}).get("tags") or {}).items():
+        if BURN_TAG.search(str(value)):
+            return f"its own {key} tag says subtitles were burned in"
+    return None
+
+
+def face_flag(face: dict, tall: bool, burned: str | None) -> tuple[str, str] | None:
+    """(kind, reason) of the flag a film gets for its subtitles and the faces in it, or None.
+
+    FAIL: the burner found the subtitles on a face for a long time and was told to burn anyway (--allow-face-overlap).
+    UNCHECKED: a portrait film with burned subtitles that nobody held against the faces: no face data when it was
+    burned (a phone clip, a crop whose record did not travel), a record that is not this film's, or the film encoded
+    again after the burn. Until 2027-01-02 both were a plain PASS with a line of text, and such a film went all the way
+    into the delivery folder as "pass" (review of 2027-01-01). A flag makes --status answer FLAGGED; a person lets it
+    through with a reason (--accept-flags, or --allow-unchecked at delivery), and it is then entered as "allowed"."""
+    if face.get("result") == "FAIL":
+        return "FAIL", "subtitles sit on a face for a long time: " + face["said"]
+    if face.get("result") == "UNCHECKED" and tall and burned:
+        return "UNCHECKED", ("a portrait film with burned subtitles, and whether they sit on a face was never looked at: "
+                             + face["said"] + f" ({burned})")
+    return None
 
 
 def flag_key(flag: dict) -> tuple:
@@ -10752,6 +10826,10 @@ def state(video: Path, strict: bool = False) -> dict:
     out.update({k: record.get(k) for k in ("schema", "result", "checked_at", "errors", "warnings", "why", "report")})
     # the flags follow the contents, not the name: a record of these same bytes beside another name counts as well
     every = with_kin_flags(record.get("flags") or [], [r for r in kin(video, sha) if r[2] == "file"])
+    if any(f.get("gate") == FACE_GATE and f.get("seen_in") for f in every) and subtitle_face(video, sha)["result"] in ("PASS", "WARN"):
+        # a subtitle-face flag that a copy under another name carries says what was known beside that copy; the
+        # burner's record beside this film is this film's and says the subtitles are clear of the faces
+        every = [f for f in every if not (f.get("gate") == FACE_GATE and f.get("seen_in"))]
     out.update(waivers=list(record.get("waivers") or []), flags=every,
                expectations=record.get("expectations") if isinstance(record.get("expectations"), dict) else None, downgraded=lowered)
     out["level"] = level_of(out["expectations"])
@@ -11050,6 +11128,8 @@ CUT_STEP_DB, CUT_HEARD_DB = 12.0, -40.0             # a step this large, with th
 CUT_LATE = (0.03, 0.05, 0.07, 0.09, 0.11, 0.13, 0.15, 0.17)   # seconds after a cut from which a level that changed late is looked for (covers a change up to 150 ms late)
 CUT_LATE_LASTS, CUT_LATE_HELD_DB = 0.5, 6.0          # a level that changed late has to last this long; the sound up to the change stays this near the level before the cut
 EDGE_WINDOW, CUT_OFF_DB = 0.02, -35.0               # sound this loud on both edges of a digital silence was cut away, not paused
+EDGE_SMEAR, EDGE_BEFORE, EDGE_HELD_DB = 0.03, 0.2, 6.0   # a lossy codec's residue around a cut; the stretch that says what the sound held; how near to it "not faded" is
+LOSSLESS_SOUND = ("flac", "alac", "wavpack", "ape", "tta", "mlp", "truehd")   # and every pcm_*: these keep a cut sample-exact
 HDR_TRANSFERS = ("arib-std-b67", "smpte2084")       # HLG and PQ: only true for 10 bits and more
 CUT_SPOTS = 24          # found cuts that get spot frames; the report lists all of them
 CUT_SOUNDS = 240        # found cuts whose sound is compared on both sides (one short decode each)
@@ -12293,7 +12373,8 @@ def main(argv: list[str] | None = None) -> int:
                          "the longest one if no pause is meant there")
         else:
             for s, e in unmeant:
-                edges = edge_levels(args.video, a["index"], s, e)
+                codec = str(a.get("codec_name") or "")
+                edges = edge_levels(args.video, a["index"], s, e, lossy=not (codec.startswith("pcm_") or codec in LOSSLESS_SOUND))
                 if edges and min(edges) > CUT_OFF_DB:
                     # full level right up to the silence and right after it: the sound was cut away (a clip that lost its
                     # packets, a mix that filled a hole), not a pause. A warning until 2027-01-01 (real-footage test V10).
@@ -12478,10 +12559,36 @@ def main(argv: list[str] | None = None) -> int:
         record.update(video_sha256=ke.digest(args.video), size_bytes=args.video.stat().st_size)
         if booked:
             ke.remember(args.video)    # a file a script made stays one: the next render replaces it instead of setting it aside
-    if args.portrait:
+    # Subtitles over a face. Read for every portrait film and for every film with the burner's record beside it: until
+    # 2027-01-02 only with --portrait, so a film measured with --width/--height instead was never asked.
+    tall = bool(report.get("width") and report.get("height") and report["height"] > report["width"])
+    burned = burned_in(args.video, meta)
+    if args.portrait or tall or args.video.with_name(args.video.name + FACE_NOTE).is_file():
         report["subtitle_face"] = subtitle_face(args.video, record.get("video_sha256"))
         if report["subtitle_face"]["result"] in ("WARN", "FAIL"):
             warnings.append("subtitles over a face: " + report["subtitle_face"]["said"])
+        needed = face_flag(report["subtitle_face"], tall or args.portrait, burned)
+        have = [f for f in flags if f.get("gate") == FACE_GATE]
+        if needed and not any(f.get("face") == needed[0] for f in have):
+            flags.append({"gate": FACE_GATE, "by": "check_render.py", "reason": needed[1], "at": now_stamp(), "face": needed[0]})
+        elif not needed and report["subtitle_face"]["result"] in ("PASS", "WARN"):
+            # the burner's record is this film's and says the subtitles are clear of the faces: the "never looked at"
+            # flag an earlier check of this file set while the record was missing is taken back, and so is a
+            # subtitle-face flag that only came along from a record of these same contents under another name (that
+            # copy had no record of its own, or another one; this film's own record is what speaks for it, and
+            # --status leaves such a flag out the same way). Of this file's own flags an accepted one stays (it is
+            # history), and so does one for subtitles that were found on a face.
+            gone = [f for f in have if f.get("seen_in") or (not f.get("accepted") and f.get("by") == "check_render.py"
+                                                            and f.get("face") == "UNCHECKED")]
+            for flag in gone:
+                flags.remove(flag)
+            if gone:
+                notes.append("the subtitle-face flag is taken back: the burner's record beside the film is this film's and "
+                             "says the subtitles are clear of the faces")
+        if any(f.get("gate") == FACE_GATE and not f.get("accepted") for f in flags):
+            warnings.append("this film is flagged subtitle-face: --status answers FLAGGED and it is not delivered as a plain "
+                            "pass. Burn again with the subtitles clear of the faces (or with face data: --faces), or let it "
+                            "through with `check_render.py --accept-flags <film> --reason \"...\"` / --allow-unchecked at delivery")
     gap_note = mixed_gaps(args.video, record.get("video_sha256"))
     if gap_note is not None:          # only a film with the mixer's record beside it gets this entry
         report["source_sound_gaps"] = gap_note
@@ -43476,13 +43583,244 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_STARTER_TEXT_PY_CB0238E425
 
+# code-animation-video/tests/test_subtitle_face_flag.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_subtitle_face_flag.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_subtitle_face_flag.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SUBTITLE_FACE_FLAG_PY_192A0EF3CE'
+"""Subtitles over a face that were let through, or never held against the faces, do not leave as a plain pass
+(review of 2027-01-01, findings "high 6" and "middle 1"). check_render.py sets a flag with gate "subtitle-face":
+--status answers FLAGGED until a person accepts it with a reason. And the sound check: a cut to digital silence in
+AAC sound fails for noise-like sound as it does for a tone ("middle 2"), while pauses that fade stay what they were.
+The films are synthetic (test pattern, tones, noise); the burner's records are written by hand here."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
+import hashlib
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_render  # noqa: E402
+from test_check_render_films import FilmCase, X264, film, make, run_check  # noqa: E402
+
+SCRIPT = SKILL / "scripts" / "check_render.py"
+BURN_TAG = "gate-passed gate=subtitle srt=" + "a" * 64
+
+
+def quick(*args):
+    done = subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+class SubtitleFaceFlag(FilmCase):
+    def setUp(self):
+        super().setUp()
+        self.film = film(self.d / "tall.mp4", 2, size="1080x1920")
+        self.place = self.d / "tall.mp4.subtitle-face.json"
+
+    def note(self, result, video=None, **more):
+        video = video or self.film
+        data = {"format": "subtitle-face/1", "film": video.name, "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                "picture_sha256": check_render.picture_key(video), "result": result, "why": "",
+                "touching_seconds": 0.0, "with_face": 1.8, "share": 0.0, "cues": [], "allowed": None}
+        data.update(more)
+        Path(str(video) + ".subtitle-face.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def told(self, video=None, *args, size=None, portrait=True):
+        video = video or self.film
+        code, out, report = run_check(video, *(["--portrait"] if portrait else []), *args, size=size)
+        state = check_render.state(video, strict=True)
+        return code, out, report, state
+
+    def faces(self, state):
+        return [f for f in state["flags"] if f.get("gate") == "subtitle-face"]
+
+    def test_a_burn_let_through_over_a_face_is_flagged_with_its_reason(self):
+        self.note("FAIL", touching_seconds=1.6, share=0.89, cues=[{}, {}], allowed="講者要求字幕放中間")
+        code, out, report, state = self.told()
+        self.assertEqual((code, report["result"], state["status"], state["exit"]), (0, "PASS", "FLAGGED", 1), out)
+        flags = self.faces(state)
+        self.assertEqual((len(flags), flags[0]["face"], flags[0]["by"]), (1, "FAIL", "check_render.py"), flags)
+        self.assertIn("講者要求字幕放中間", flags[0]["reason"])
+        self.assertIn("FLAGGED: this film was made past a gate (subtitle-face:", out)
+        self.assertEqual(check_render.status(self.film)[0], 1)                       # without --strict as well
+        code, out, report, state = self.told()                                       # a second check does not stack flags
+        self.assertEqual(len(self.faces(state)), 1, state["flags"])
+        self.assertEqual(quick("--accept-flags", self.film, "--reason", "客戶看過樣片後確認")[0], 0)
+        state = check_render.state(self.film, strict=True)
+        self.assertEqual((state["status"], state["exit"]), ("PASS", 0), state["line"])
+        self.assertIn("flags=subtitle-face(accepted)", state["line"])
+        code, out, report, state = self.told()                                       # measured again: the acceptance stays
+        self.assertEqual((state["status"], len(self.faces(state))), ("PASS", 1), state["line"])
+        self.assertNotIn("FLAGGED:", out)
+
+    def test_measured_without_portrait_the_record_is_read_all_the_same(self):
+        self.note("FAIL", touching_seconds=1.6, share=0.89, cues=[{}], allowed="理由寫在這裡")
+        code, out, report, state = self.told(size=(1080, 1920), portrait=False)
+        self.assertEqual((report["subtitle_face"]["result"], state["status"]), ("FAIL", "FLAGGED"), out)
+        self.assertIn("WARN  subtitles over a face:", out)
+
+    def test_a_portrait_burn_nobody_held_against_the_faces_is_flagged(self):
+        self.note("UNCHECKED", why="沒有臉框資料")
+        code, out, report, state = self.told()
+        self.assertEqual((code, state["status"], [f["face"] for f in self.faces(state)]), (0, "FLAGGED", ["UNCHECKED"]), out)
+        self.assertIn("never looked at", self.faces(state)[0]["reason"])
+        self.assertIn("沒有臉框資料", self.faces(state)[0]["reason"])
+
+    def test_a_record_that_is_not_this_films_is_flagged(self):
+        self.note("PASS", sha256="0" * 64, picture_sha256="1" * 64)                  # copied from beside another film
+        code, out, report, state = self.told()
+        self.assertEqual((state["status"], [f["face"] for f in self.faces(state)]), ("FLAGGED", ["UNCHECKED"]), out)
+
+    def test_a_burned_film_encoded_again_is_known_by_its_tag(self):
+        burned = make(self.d / "burned.mp4", "-i", str(self.film), "-c", "copy", "-metadata", f"comment={BURN_TAG}")
+        self.note("PASS", burned)
+        code, out, report, state = self.told(burned)
+        self.assertEqual((state["status"], state["flags"]), ("PASS", []), out)       # the burned film itself is clear
+        (self.d / "out").mkdir()
+        again = make(self.d / "out" / "final.mp4", "-i", str(burned), *X264, "-crf", "30", "-af", "volume=0.9", "-c:a", "aac")
+        code, out, report, state = self.told(again)                                  # loudness pass: no record, the tag came along
+        self.assertEqual((code, state["status"], [f["face"] for f in self.faces(state)]), (0, "FLAGGED", ["UNCHECKED"]), out)
+        self.assertIn("comment tag says subtitles were burned in", self.faces(state)[0]["reason"])
+        code, out, report, state = self.told(again, size=(1080, 1920), portrait=False)
+        self.assertEqual(state["status"], "FLAGGED", out)
+
+    def test_the_flag_goes_when_the_films_own_record_says_clear(self):
+        self.note("UNCHECKED", why="沒有臉框資料")
+        self.assertEqual(self.told()[3]["status"], "FLAGGED")
+        self.note("PASS")                                                            # burned again with face data: the same bytes
+        code, out, report, state = self.told()
+        self.assertEqual((state["status"], state["flags"]), ("PASS", []), out)
+        self.assertIn("the subtitle-face flag is taken back", out)
+        self.note("FAIL", allowed="一個夠長的理由")                                   # a flag for subtitles found on a face stays
+        self.assertEqual(self.told()[3]["status"], "FLAGGED")
+        self.note("PASS")
+        self.assertEqual(self.told()[3]["status"], "FLAGGED")
+
+    def test_a_flag_from_a_copy_elsewhere_yields_to_this_films_own_record(self):
+        """The same bytes in two folders beside each other. The flag follows the contents to a copy that has nothing
+        of its own to show; a copy with the burner's record saying clear answers for itself."""
+        for name in ("a", "b", "c"):
+            (self.d / name).mkdir()
+        first = make(self.d / "a" / "tall.mp4", "-i", str(self.film), "-c", "copy")
+        self.note("FAIL", first, touching_seconds=1.6, share=0.89, cues=[{}], allowed="講者要求字幕放中間")
+        self.assertEqual(self.told(first)[3]["status"], "FLAGGED")
+        bare = self.d / "b" / "renamed.mp4"
+        bare.write_bytes(first.read_bytes())                                         # no record of its own
+        code, out, report, state = self.told(bare)
+        self.assertEqual((state["status"], [f["face"] for f in self.faces(state)]), ("FLAGGED", ["FAIL"]), out)
+        own = self.d / "c" / "tall.mp4"
+        own.write_bytes(first.read_bytes())
+        self.note("PASS", own)
+        code, out, report, state = self.told(own)
+        self.assertEqual((code, state["status"], state["flags"]), (0, "PASS", []), out)
+        self.assertEqual(check_render.state(first, strict=True)["status"], "FLAGGED")    # the first copy is as it was
+
+    def test_films_that_passed_before_still_pass_with_no_flag(self):
+        for result in ("PASS", "WARN"):                                              # clear, and touched for a moment
+            with self.subTest(result):
+                self.note(result, touching_seconds=0.2, share=0.05, cues=[{}])
+                code, out, report, state = self.told()
+                self.assertEqual((code, state["status"], state["exit"], state["flags"]), (0, "PASS", 0, []), out)
+                self.assertNotIn("FLAGGED", out)
+        self.place.rename(self.d / "moved-away.json")
+        with self.subTest("a portrait animation: no burner's record, no burn tag"):
+            code, out, report, state = self.told()
+            self.assertEqual((code, state["status"], state["flags"], report["warnings"]), (0, "PASS", [], []), out)
+            self.assertIn("UNCHECKED subtitles over a face", out)                   # said, as before; nothing is flagged
+        with self.subTest("a landscape film"):
+            wide = film(self.d / "wide.mp4", 2)
+            code, out, report = run_check(wide)
+            state = check_render.state(wide, strict=True)
+            self.assertEqual((code, state["status"], state["flags"], report["warnings"]), (0, "PASS", [], []), out)
+        with self.subTest("a landscape film with burned subtitles"):
+            tagged = make(self.d / "wide.sub.mp4", "-i", str(wide), "-c", "copy", "-metadata", f"comment={BURN_TAG}")
+            code, out, report = run_check(tagged)
+            state = check_render.state(tagged, strict=True)
+            self.assertEqual((code, state["status"], state["flags"]), (0, "PASS", []), out)
+            self.assertNotIn("subtitles over a face", out)
+
+
+def sounding(out, source, volume, codec=("-c:a", "aac", "-b:a", "128k")):
+    return make(out, "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=8", "-f", "lavfi", "-i", source,
+                "-af", f"volume='{volume}':eval=frame", *X264, *codec)
+
+
+def fade(a, b, f):
+    return f"if(lt(t,{a - f}),1,if(lt(t,{a}),({a}-t)/{f},if(lt(t,{b}),0,if(lt(t,{b + f}),(t-{b})/{f},1))))"
+
+
+NOISE = {"white": "anoisesrc=color=white:amplitude=0.3:d=8:seed={seed}", "pink": "anoisesrc=color=pink:amplitude=0.3:d=8:seed={seed}"}
+# Pauses that are not cuts; each must stay out of "sound is cut off" (they were a warning before, and still are)
+PAUSES = {
+    "a 300 ms fade out and in": fade(3, 4, 0.3),
+    "a 100 ms fade out and in": fade(3, 4, 0.1),
+    "a decay (60 dB in about 140 ms), then silence": "if(lt(t,2.6),1,if(lt(t,3),exp(-(t-2.6)/0.02)*gt(exp(-(t-2.6)/0.02),0.0001),if(lt(t,4),0,min(1,(t-4)/0.15))))",
+    "a gate: down to -46 dB for 80 ms, then silence": "if(lt(t,2.92),1,if(lt(t,3),0.005,if(lt(t,4),0,if(lt(t,4.08),0.005,1))))",
+    "a quiet passage at -50 dB that is no digital silence": "if(between(t,3,4),0.003,1)",
+    "syllables with a 0.6 s pause": "if(between(t,3,3.6),0,pow(abs(sin(2*PI*2.5*t)),2))",
+}
+
+
+class NoiseCutToSilence(FilmCase):
+    def said(self, video):
+        code, out, report = run_check(video)
+        return code, out, ("ERROR" if "sound is cut off" in out else "WARN" if "sound drops out" in out else "none")
+
+    def test_aac_noise_cut_to_digital_silence_fails_like_a_tone(self):
+        """Until 2027-01-02 the 20 ms right at the hole were half codec residue for noise (-36 to -41 dBFS measured),
+        and 2 to 5 of 24 such cuts were only a warning."""
+        for colour, source in NOISE.items():
+            for seed, (a, b) in enumerate(((3, 4.2), (5, 6), (2.5, 3.0), (3.3, 3.9)), 1):
+                with self.subTest(colour=colour, hole=(a, b)):
+                    video = sounding(self.d / f"{colour}{seed}.mp4", source.format(seed=seed), f"if(between(t,{a},{b}),0,1)")
+                    code, out, kind = self.said(video)
+                    self.assertEqual((code, kind), (1, "ERROR"), out[-700:])
+        video = sounding(self.d / "tone.mp4", "sine=f=300:d=8,volume=4", "if(between(t,3,4),0,1)")
+        self.assertEqual(self.said(video)[2], "ERROR")
+        code, out, report = run_check(video, "--gap-ok", "3", "--why", "這一秒是刻意留白")
+        self.assertEqual(code, 0, out[-700:])
+
+    def test_the_smeared_edge_is_what_changed(self):
+        """edge_levels() on a cut in AAC noise: the plain 20 ms windows stay under the limit on at least one cut, the
+        lossy reading puts every one above it; on PCM the two readings agree."""
+        low = 0
+        for seed in range(1, 7):
+            video = sounding(self.d / f"n{seed}.mp4", NOISE["white"].format(seed=seed), "if(between(t,3,4.2),0,1)")
+            plain = check_render.edge_levels(video, 1, 3.0, 4.2)
+            lossy = check_render.edge_levels(video, 1, 3.0, 4.2, lossy=True)
+            self.assertGreater(min(lossy), check_render.CUT_OFF_DB, (seed, plain, lossy))
+            low += min(plain) <= check_render.CUT_OFF_DB
+        self.assertGreater(low, 0, "none of six AAC cuts measured low at the hole: the case this fix is for did not occur")
+        pcm = sounding(self.d / "pcm.mov", NOISE["white"].format(seed=1), "if(between(t,3,4.2),0,1)", codec=("-c:a", "pcm_s16le"))
+        self.assertEqual(check_render.edge_levels(pcm, 1, 3.0, 4.2), check_render.edge_levels(pcm, 1, 3.0, 4.2, lossy=True))
+
+    def test_pauses_that_fade_are_not_taken_for_cuts(self):
+        for name, volume in PAUSES.items():
+            for colour in ("white", "pink", "tone"):
+                source = NOISE[colour].format(seed=7) if colour in NOISE else "sine=f=300:d=8,volume=4"
+                with self.subTest(pause=name, sound=colour):
+                    video = sounding(self.d / f"p{abs(hash((name, colour))) % 10 ** 8}.mp4", source, volume)
+                    code, out, kind = self.said(video)
+                    self.assertEqual((code, kind), (0, "WARN"), out[-700:])
+
+    def test_a_quiet_passage_is_not_a_hole(self):
+        video = sounding(self.d / "quiet.mp4", NOISE["white"].format(seed=3), "if(between(t,3,4),0.003,1)")
+        self.assertIsNone(check_render.edge_levels(video, 1, 3.0, 4.0, lossy=True))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SUBTITLE_FACE_FLAG_PY_192A0EF3CE
+
 # code-animation-video/tests/test_subtitle_face_note.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_subtitle_face_note.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_subtitle_face_note.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SUBTITLE_FACE_NOTE_PY_0BAC343CDB'
 """check_render.py --portrait reads the record the subtitle burner leaves beside a film (<film>.subtitle-face.json,
 field test T9-1b) and lists it. No record, a record without face data and a record that is not this film's are
-UNCHECKED, never a pass; subtitles on a face are a warning with the reason they were let through. Without
---portrait nothing about it is read or printed. The films are synthetic; the records are written by hand here."""
+UNCHECKED, never a pass; subtitles on a face are a warning with the reason they were let through. What of this
+sets a flag is in test_subtitle_face_flag.py. The films are synthetic; the records are written by hand here."""
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import hashlib
 import json
@@ -43578,15 +43916,13 @@ class SubtitleFaceNote(FilmCase):
         code, out, report = run_check(again, "--portrait", size=None)
         self.assertEqual(report["subtitle_face"]["result"], "UNCHECKED", out)
 
-    def test_without_portrait_nothing_is_read_or_said(self):
-        self.note("FAIL", touching_seconds=1.6, share=0.89, cues=[{}], allowed="理由")
-        code, out, report = run_check(self.film, size=(1080, 1920))
+    def test_a_landscape_film_without_a_record_is_not_asked(self):
+        """Until 2027-01-02 the record was read with --portrait only (see test_subtitle_face_flag.py for a portrait
+        film measured with --width/--height). A landscape film with no record beside it still hears nothing."""
+        wide = film(self.d / "wide.mp4", 2)
+        code, out, report = run_check(wide)
         self.assertEqual((code, report["warnings"]), (0, []), out)
         self.assertNotIn("subtitle_face", report)
-        self.assertNotIn("subtitles over a face", out)
-        self.place.rename(self.d / "moved-away.json")                           # and with no record at all
-        code, out, report = run_check(self.film, size=(1080, 1920))
-        self.assertEqual((code, report["warnings"]), (0, []), out)
         self.assertNotIn("subtitles over a face", out)
 
 

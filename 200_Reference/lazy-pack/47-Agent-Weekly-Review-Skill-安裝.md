@@ -254,7 +254,7 @@ description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI
 metadata:
   short-description: Weekly agent collaboration review
   version: 0.9.4
-  last-updated: 2027-01-01
+  last-updated: 2027-01-02
 ---
 
 # Agent Weekly Review

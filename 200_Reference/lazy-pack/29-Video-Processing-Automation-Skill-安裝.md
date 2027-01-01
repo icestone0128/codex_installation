@@ -1371,6 +1371,7 @@ tests/test_clip_frames.py
 tests/test_delivery_gates.py
 tests/test_edge_gates.py
 tests/test_edit_plan_review.py
+tests/test_face_flag_b4.py
 tests/test_field_fixes.py
 tests/test_field_test_t7_t9.py
 tests/test_fixall_0101.py
@@ -1553,7 +1554,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.12.2"
+  version: "1.12.3"
   last-updated: "2027-01-02"
 ---
 
@@ -1870,7 +1871,7 @@ draft and final folders and document the route before writing files.
    交片後使用者要改：照 `video-creation-automation/references/gotchas.md`〈修改回合〉，新版逐句對帳（改了什麼、在第幾秒，沒改的寫原因），
    每交一版在 `100_Todo/drafts/<video-id>/REVISIONS.md` 加一列；使用者說好的做法（字幕斷句、封面、配樂大小聲）照同一節「做得好的做法要記下來」寫成判斷句，記在 `REVISIONS.md` 後面的「確認過的做法」，同系列的下一支先讀；只換配樂或只去頭去尾時照同一節「只重做改到的地方」，不整支重做。
    成片量測（長片、短片都要，放進交付資料夾之前對草稿資料夾裡的那支量；指令見〈Common Commands〉）：`code-animation-video/scripts/check_render.py
-   <成片> --source <剪好未燒字幕的檔> --loudness --expect-duration <應有的秒數> --duration-fail`（長度差超過 0.5 秒就不過），直式版再加 `--portrait`，並跑 `subtitle_layout.py face-note <成片>` 把「字幕蓋臉」那一行抄進回報（`[UNCHECKED]` 是沒查，不是通過；見 `references/short-video.md`〈跟著臉裁切〉）；照清單剪的片再帶接點
+   <成片> --source <剪好未燒字幕的檔> --loudness --expect-duration <應有的秒數> --duration-fail`（長度差超過 0.5 秒就不過），直式版再加 `--portrait`，並跑 `subtitle_layout.py face-note <成片>` 把「字幕蓋臉」那一行抄進回報（`[UNCHECKED]` 是沒查，不是通過；直式片沒查、或用 `--allow-face-overlap` 燒的，量測會標成 `subtitle-face`，`--status` 回 `FLAGGED`，交付要寫理由放行；見 `references/short-video.md`〈跟著臉裁切〉）；照清單剪的片再帶接點
    `--transitions "$(edit_plan.py cuts <清單> --video <剪之前的檔> --result <成片>)"`，接點前後才會被抽格與量到。結束碼 0 才交，WARN 逐條寫理由。
    **每支片各用一個 `--out-dir`**（長片 `render-check/`、直式版 `render-check-vertical/`、短片 `short-tmp/render-check/`）：量進同一個資料夾時，每支片另有自己的一份報告 `render_check.<成片檔名>.json`，兩支都還交得出去，但抽格圖、總覽圖與波形圖只剩後量的那一支，先量的就沒有圖可以看了。
    響度偏離只算 WARN，所以另外看它印的 `lufs=`：不在 −15～−13 就先調響度（第 7 或第 11 步）再量一次。
@@ -4232,9 +4233,16 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.
 - **字幕蓋到臉**：`vertical-check` 通過安全區之後接著查，燒錄腳本燒之前再查一次。依據是片旁的 `<片名>.crop-track.json`
   裡每個取樣的臉框（`make_vertical.py` 寫的，近景改用縮小補背景時也會寫；別處來的直式片用 `--faces <json>` 指定）。規則：
   字幕往臉框裡蓋進去超過畫面高的 1% 算碰到；碰到的時間合計 2 秒以上、或佔「畫面上有臉的字幕時間」兩成以上是 **FAIL**
-  （`vertical-check` 結束碼 4、燒錄腳本 8，不寫檔），更短的只印 WARN。沒有臉框紀錄、或紀錄不是這支片的，印 `[UNCHECKED]`：
-  那是沒查，不是通過，回報照寫。FAIL 時訊息會給做法：字幕放到臉上方的 `--margin-v`（放不下會說）、改用縮小補背景、
+  （`vertical-check` 結束碼 4、燒錄腳本 8，不寫檔），更短的只印 WARN。片旁沒有紀錄時，會在附近（同資料夾、上一層、
+  同層資料夾）找畫面軌雜湊相同的那一份：裁好之後混過音、調過響度、換過檔名的片仍然查得到（畫面重編過的對不上）。
+  都沒有、或紀錄不是這支片的，印 `[UNCHECKED]`：那是沒查，不是通過，回報照寫。FAIL 時訊息會給做法：字幕放到臉上方的 `--margin-v`（放不下會說）、改用縮小補背景、
   或不燒字幕交外掛 SRT；確定要照燒才在燒錄腳本加 `--allow-face-overlap "<理由>"`（記進放行紀錄）。
+  兩支燒錄腳本（`burn_subtitles_ffmpeg.py`、`burn_subtitles.py`）都做這個檢查。
+- **沒查或放行的直式片不會當成一般通過交付**（2027-01-02 起）：直式片燒了字幕卻是 `[UNCHECKED]`（手機直拍、
+  沒有臉框資料），或用 `--allow-face-overlap` 燒的，成片量測會在紀錄加一筆 `subtitle-face` 標記：`check_render.py --status`
+  回 `FLAGGED`、`outputs.py copy` 以 3 停下。做法依序：有臉框資料就用 `--faces` 重燒；沒有的話看過成片（或確定畫面上
+  沒有人）再寫理由放行，`outputs.py copy … --allow-unchecked "<理由>"` 或 `check_render.py --accept-flags <成片> --reason "<理由>"`。
+  放行的片登記為 `allowed`（不是 `pass`），理由留在交付資料夾的 `未過關卡放行紀錄.md`，回報要寫明。
   疊層（標題卡、圖卡）遮臉是製作技能 `frame_check.py` 管的，規則不同：眉眼到鼻子被蓋 15% 以上或整張臉 30% 以上、
   而且持續 0.3 秒以上是 FAIL，整張臉 5% 以上的輕碰是 WARN（進出場途中的也只算 WARN）。兩邊的共通點：長時間蓋在臉上擋，短暫輕碰提醒。
 - 臉的偵測用本機 OpenCV 的 YuNet（和 `media-asset-kit` 的 `castcheck.py` 同一個模型檔與位置，程式不下載），要用
@@ -4263,7 +4271,7 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/ma
 有沒有換追蹤對象：比例低或這些區段多，就打開成片看那幾秒，必要時改回預設模式。
 裁出來的片一樣先過成片量測（`--portrait`）才能放進交付資料夾。
 
-**燒好的成片帶著「字幕蓋臉」的結果**：`burn_subtitles_ffmpeg.py` 燒直式片（或片旁有臉框紀錄的片）時，把燒之前那次檢查的結果寫在成片旁的
+**燒好的成片帶著「字幕蓋臉」的結果**：兩支燒錄腳本燒直式片（或片旁有臉框紀錄的片）時，把燒之前那次檢查的結果寫在成片旁的
 `<成片檔名>.subtitle-face.json`（同一套量法，另記成片與畫面軌的雜湊）。交付前讀一次並把那一行抄進回報：
 `subtitle_layout.py face-note <成片>` 印 `[OK]`、`[WARN]`、`[STOP]`（當時用 `--allow-face-overlap` 放行，附理由；結束碼 4）或 `[UNCHECKED]`。
 片旁沒有紀錄、紀錄對不上這支片（重編過，或紀錄是從別支片旁複製來的）、燒的時候沒有臉框資料，都是 `[UNCHECKED]`：沒查，不是通過，
@@ -4613,6 +4621,11 @@ TikTok 在 y 840 以下較窄的右緣，改成上下兩段；`make_vertical.py`
 `mix_audio.py` 配樂量不到響度時印出來。`review_subtitle_terms.py --from-srt` 不收這支片自己的字幕。
 
 2027-01-02（1.12.2）：`mix_audio.py` 把來源原聲的缺口（沒有聲音資料的、被切成數位靜音的）記在成片旁的 `<成片檔名>.sound-gaps.json`，做法和「字幕蓋臉」紀錄相同（成片與畫面軌的雜湊）；鋪了配樂之後成片量不到這種洞，成片量測改讀這份紀錄。上架文字的日期與星期可以用 `date_check.py --text <檔>` 對。
+
+2027-01-02（1.12.3，獨立複驗後的修正）：臉框紀錄沒跟著片子時不再一路通過。燒錄與 `vertical-check` 在片旁找不到
+`crop-track.json` 時，改找附近畫面軌雜湊相同的那一份（`make_vertical.py` 的紀錄多記 `picture_sha256`）；直式片燒了字幕卻沒查、
+或用 `--allow-face-overlap` 燒的，成片量測設 `subtitle-face` 標記，`--status` 回 `FLAGGED`，交付要寫理由、登記 `allowed`；
+`burn_subtitles.py`（OpenCV 路線）補上同一個檢查與 `--faces`、`--allow-face-overlap`。
 
 ## Codex Adaptation
 
@@ -5788,9 +5801,13 @@ Pillow 沒有後備字型，所以燒錄前先逐字確認字型畫得出來；�
 少於三行或時間碼格式不合的段會直接略過、不印訊息）：不過就以結束代碼 6 停下。--no-gate 只給看樣子用：輸出的片會被標成略過關卡
 （交付時會被擋下），並記在輸出旁的「未過關卡放行紀錄.md」。
 
+字幕有沒有蓋到臉：和 libass 路線同一個檢查（burn_subtitles_ffmpeg.py 檔頭；2027-01-02 起，在那之前這條路線不查）。
+有臉框紀錄（片旁、附近同一個畫面的，或 --faces）就照這條路線畫字幕的位置去對，長時間蓋臉以結束代碼 8 停下、不寫檔，
+確定要照燒加 --allow-face-overlap "<理由>"；成片旁留 <成片檔名>.subtitle-face.json，直式片沒有臉框資料記成 UNCHECKED。
+
 用法：
   python-tools-python burn_subtitles.py <input_video> <input_srt> <output_video>
-      [--check-frame 檢查.png] [--allow-overflow] [--no-gate]
+      [--check-frame 檢查.png] [--allow-overflow] [--no-gate] [--faces 臉框紀錄] [--allow-face-overlap "<理由>"]
   （要 opencv-python-headless 與 Pillow：Item 34 的共用 python-tools 已裝。用沒有這些套件的 Python 執行時
    以結束代碼 2 停下，訊息會說要改用哪一個）
 """
@@ -5820,7 +5837,8 @@ import outputs
 import probe_media
 import subtitle_gate
 import subtitle_layout
-from burn_subtitles_ffmpeg import EXIT_GATE, gate_tag_options, mark_no_gate, subtitle_ready
+from burn_subtitles_ffmpeg import (EXIT_FACE, EXIT_GATE, face_check_box, face_reason_given, gate_tag_options, keep_face_result,
+                                   mark_no_gate, subtitle_ready)
 
 MAX_DRIFT_SECONDS = 0.1   # 畫面和聲音差到這麼多就看得出嘴型對不上
 
@@ -5875,6 +5893,22 @@ def clipped_cues(subs, width: int, height: int, measure) -> list[dict]:
                                          max_lines=10 ** 6, measure=measure)[0]
 
 
+LINE_GAP, LINE_STEP, CARD_PAD_X, CARD_PAD_Y = 10, 15, 24, 10     # 這條路線畫字幕的位置；cv_box() 與下面畫字的迴圈用同一組數字
+
+
+def cv_start(lines: int, height: int, font_size: int) -> int:
+    """第一行字的上緣：整段字幕的底離畫面下緣 12% 高。"""
+    return height - int(height * 0.12) - lines * (font_size + LINE_GAP)
+
+
+def cv_box(lines: list[str], width: int, height: int, font_size: int, measure) -> dict:
+    """這條路線把一段字幕畫在哪（含底色卡片），成片的像素：{"left","right","top","bottom"}。查字幕有沒有蓋到臉用。"""
+    wide = max((measure(line) for line in lines), default=0)
+    top = cv_start(len(lines), height, font_size)
+    return {"left": (width - wide) / 2 - CARD_PAD_X, "right": (width + wide) / 2 + CARD_PAD_X, "top": top - CARD_PAD_Y,
+            "bottom": top + (len(lines) - 1) * (font_size + LINE_STEP) + font_size + CARD_PAD_Y}
+
+
 def stop_if_variable_rate(video: Path, fps: float) -> None:
     drift = probe_media.constant_rate_drift(video, fps)
     if drift <= max(MAX_DRIFT_SECONDS, 1.5 / fps):
@@ -5895,8 +5929,15 @@ def main():
                         help="有字幕的文字超出畫面時仍然燒（超出的字會被切掉；確定要這樣才用）")
     parser.add_argument("--no-gate", action="store_true",
                         help="字幕沒有通過字幕關卡（subtitle_gate.py）也照燒：只給看樣子用，會記在輸出旁的放行紀錄")
+    parser.add_argument("--faces", type=Path, help="臉框紀錄（預設找輸入片旁或附近同一個畫面的 <片名>.crop-track.json）：查字幕有沒有蓋到臉")
+    parser.add_argument("--allow-face-overlap", metavar="理由",
+                        help="字幕會長時間蓋在臉上也照燒：寫明原因（記進輸出旁的放行紀錄；成片量測會標成 subtitle-face）")
     args = parser.parse_args()
     in_video, in_srt, out_video = args.input_video, args.input_srt, args.output_video
+    face_reason, weak = face_reason_given(args.allow_face_overlap)
+    if weak:
+        print(f"[ERR] {weak}", file=sys.stderr)
+        sys.exit(2)
 
     if not in_video.exists():
         sys.exit(f"Input video not found: {in_video}")
@@ -5959,6 +6000,16 @@ def main():
               file=sys.stderr)
         sys.exit(subtitle_layout.EXIT_OVERFLOW)
 
+    # 字幕會不會長時間蓋在臉上：和 libass 路線同一個檢查（2027-01-02 起；在那之前這條路線完全不查，也不留紀錄）
+    face_ok, face_found, face_why, face_place = face_check_box(
+        in_video, in_srt, width, height, font_size,
+        lambda: (lambda lines: cv_box(lines, width, height, font_size, font.getlength)), args.faces)
+    covered = not face_ok
+    if covered and face_reason is None:
+        cap.release()
+        print(f"未寫入 {out_video}。字幕長時間蓋在臉上的片不交付；確定要照燒才加 --allow-face-overlap \"<理由>\"。", file=sys.stderr)
+        sys.exit(EXIT_FACE)
+
     # 設定寫入器 (使用 mp4v 編碼，暫時寫入無聲檔案)
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     out_dir = out_video.parent
@@ -5997,8 +6048,7 @@ def main():
             lines = current_text.splitlines()
 
             # 定位距離底部 12% 高度
-            bottom_margin = int(height * 0.12)
-            y_start = height - bottom_margin - (len(lines) * (font_size + 10))
+            y_start = cv_start(len(lines), height, font_size)
 
             for j, line in enumerate(lines):
                 # 測量文字大小
@@ -6007,11 +6057,11 @@ def main():
                 text_h = bbox[3] - bbox[1]
 
                 x = (width - text_w) // 2
-                y = y_start + j * (font_size + 15)
+                y = y_start + j * (font_size + LINE_STEP)
 
                 # 繪製半透明圓角背景底色卡片
-                pad_x = 24
-                pad_y = 10
+                pad_x = CARD_PAD_X
+                pad_y = CARD_PAD_Y
                 draw.rounded_rectangle(
                     [x - pad_x, y - pad_y, x + text_w + pad_x, y + text_h + pad_y],
                     radius=12,
@@ -6064,6 +6114,8 @@ def main():
             sys.exit(f"[ERR] 放不到 {out_video}：{exc}")
         if args.no_gate and not subtitle_gate.state(in_srt)[0]:
             mark_no_gate(out_video, in_srt, "burn_subtitles.py --no-gate")
+        keep_face_result(out_video, in_video, in_srt, "burn_subtitles.py", height > width, face_found, face_why, face_place,
+                         args.faces, covered, face_reason)
         print(f"[OK] 字幕影片製作完成：{out_video}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -6100,8 +6152,11 @@ ffmpeg 缺字時仍會回傳成功，所以燒完會：
 （跟著臉裁好的）改用直式預設（字級 8、下緣抬進平台安全區、左右收到安全區寬，libass 在段內自動折行），用了什麼會印出來。
 
 輸入片旁有臉框紀錄（make_vertical.py --follow-face 寫的 <片名>.crop-track.json，或 --faces 指定）時，燒之前查字幕會不會
-長時間蓋在臉上（規則見 subtitle_layout.py）：會就以 8 停下並列出可行的做法，不寫檔。確定要照燒加
---allow-face-overlap "<理由>"（記進輸出旁的放行紀錄）。沒有臉框紀錄時直式片印一行 [UNCHECKED]：沒查，不是通過。
+長時間蓋在臉上（規則見 subtitle_layout.py）：會就以 8 停下並列出可行的做法，不寫檔。片旁沒有時，會在附近（同資料夾、
+上一層、同層資料夾）找畫面軌雜湊相同的那一份：裁好之後混過音、調過響度、換過檔名的片仍然查得到。確定要照燒加
+--allow-face-overlap "<理由>"（記進輸出旁的放行紀錄）。都找不到時直式片印一行 [UNCHECKED]：沒查，不是通過。
+用 --allow-face-overlap 燒的片，以及沒查的直式片，成片量測（check_render.py）會標成 subtitle-face：--status 回 FLAGGED，
+交付要再寫理由放行（outputs.py --allow-unchecked 或 check_render.py --accept-flags），登記為放行、不是一般通過。
 """
 
 from __future__ import annotations
@@ -6175,28 +6230,73 @@ def mark_no_gate(film: Path, srt: Path, by: str) -> None:
           file=sys.stderr)
 
 
-def face_check(video: Path, srt: Path, width: int, height: int, style: dict, widths,
-               given: Path | None = None) -> tuple[bool, dict | None, str]:
-    """字幕會不會長時間蓋在臉上：(可以燒, 量到的結果或 None, 沒量的原因)。第一項 False 代表會蓋（已印出原因與做法）。
-    沒有臉框紀錄時直式片印 [UNCHECKED]、橫式片不印。widths 是「呼叫了才去量字寬」的函式：沒有臉框紀錄時不必量。"""
-    faces, why = subtitle_layout.load_face_track(video, given)
+def face_check_box(video: Path, srt: Path, width: int, height: int, font_size: int, box_maker,
+                   given: Path | None = None) -> tuple[bool, dict | None, str, Path | None]:
+    """字幕會不會長時間蓋在臉上：(可以燒, 量到的結果或 None, 沒量的原因, 用的是哪一份臉框紀錄)。第一項 False 代表會蓋
+    （已印出原因與做法）。沒有臉框紀錄時直式片印 [UNCHECKED]、橫式片不印。box_maker() 回「幾行字 → 字幕範圍」的函式，
+    有臉框紀錄才會被呼叫（量字寬要花時間）。兩支燒錄腳本共用：libass 路線與 OpenCV 路線的字幕位置不同，各給各的 box_maker。"""
+    faces, why, place = subtitle_layout.face_track(video, given)
     if faces is None:
         if height > width or given is not None:
-            subtitle_layout.face_report(None, why, height, style["font_size"])
-        return True, None, why
+            subtitle_layout.face_report(None, why, height, font_size)
+        return True, None, why, None
+    beside = Path(video).with_name(Path(video).name + subtitle_layout.TRACK_SUFFIX)
+    if given is None and place is not None and place.resolve() != beside.resolve():
+        print(f"[INFO] 片旁沒有這支片的臉框紀錄，改用附近同一個畫面的那一份：{place}")
     try:
         cues = subtitle_layout.read_timed_cues(srt)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
-        return True, None, f"字幕的時間讀不出來（{type(exc).__name__}）"
-    found = subtitle_layout.face_findings(
-        cues, faces, lambda lines, table=widths(): subtitle_layout.libass_box(
-            lines, width, height, style["font_size"], style["margin_v"], table, style["margin_side"]), height)
-    return subtitle_layout.face_report(found, why, height, style["font_size"]), found, why
+        why = f"字幕的時間讀不出來（{type(exc).__name__}）"
+        if height > width or given is not None:
+            subtitle_layout.face_report(None, why, height, font_size)
+        return True, None, why, None
+    found = subtitle_layout.face_findings(cues, faces, box_maker(), height)
+    return subtitle_layout.face_report(found, why, height, font_size), found, why, place
+
+
+def face_check(video: Path, srt: Path, width: int, height: int, style: dict, widths,
+               given: Path | None = None) -> tuple[bool, dict | None, str]:
+    """libass 路線的 face_check_box()：(可以燒, 量到的結果或 None, 沒量的原因)。widths 是「呼叫了才去量字寬」的函式。"""
+    return face_check_box(
+        video, srt, width, height, style["font_size"],
+        lambda: (lambda lines, table=widths(): subtitle_layout.libass_box(
+            lines, width, height, style["font_size"], style["margin_v"], table, style["margin_side"])), given)[:3]
 
 
 def face_gate(video: Path, srt: Path, width: int, height: int, style: dict, widths, given: Path | None = None) -> bool:
     """face_check() 的第一項：False 代表字幕會長時間蓋在臉上。"""
     return face_check(video, srt, width, height, style, widths, given)[0]
+
+
+def face_reason_given(text: str | None) -> tuple[str | None, str | None]:
+    """--allow-face-overlap 的理由：(整理過的理由或 None, 不能用的原因或 None)。"""
+    if text is None:
+        return None, None
+    reason = " ".join(text.split())
+    weak = outputs.reason_problem(reason)
+    return (None, f"--allow-face-overlap {weak}") if weak else (reason, None)
+
+
+def keep_face_result(out: Path, video: Path, srt: Path, by: str, portrait: bool, found: dict | None, why: str,
+                     place: Path | None, given: Path | None, covered: bool, reason: str | None) -> None:
+    """燒完之後：把「字幕蓋臉」那次檢查的結果留在成片旁（直式成片一定寫，沒有臉框資料記成 UNCHECKED）；
+    用 --allow-face-overlap 放行的另外記進草稿資料夾的放行紀錄。成片量測讀這份紀錄：長時間蓋臉而放行的、直式片沒查的，
+    都會在量測紀錄留一筆 subtitle-face 標記，--status 回 FLAGGED，交付要寫理由（2027-01-02 起）。兩支燒錄腳本共用。"""
+    if found is not None or portrait or given is not None:
+        kept = subtitle_layout.write_face_note(out, found, why, srt, by, reason if covered else None,
+                                               place.name if found is not None and place is not None else None)
+        if kept is None:
+            print("[WARN] 「字幕蓋臉」的紀錄寫不到成片旁：成片量測會把這一項當成沒查", file=sys.stderr)
+        else:
+            print(f"[INFO] 「字幕蓋臉」的檢查結果記在 {kept.name}（成片量測與 subtitle_layout.py face-note 讀它）")
+    if covered:
+        log = subtitle_gate.note_override(out.parent, out.name, "燒進去的字幕長時間蓋在臉上（--allow-face-overlap）", reason)
+        print(f"[WARN] 這支片的字幕長時間蓋在臉上，照 --allow-face-overlap 燒了，理由記在 {log}。成片量測會把它標成 subtitle-face："
+              "--status 回 FLAGGED，交付時要再用 --allow-unchecked \"<理由>\" 放行，登記為放行、不是一般通過。", file=sys.stderr)
+    elif found is None and portrait:
+        print("[WARN] 這支直式片的字幕有沒有蓋到臉沒有查：成片量測會把它標成 subtitle-face，--status 回 FLAGGED。"
+              "有臉框資料就用 --faces 指定後重燒；確定畫面上沒有人、或看過沒蓋到，才在交付時用 --allow-unchecked \"<理由>\" 放行"
+              "（或 check_render.py --accept-flags <成片> --reason \"<理由>\"）。", file=sys.stderr)
 
 
 def picture_size(ffmpeg: str, video: Path) -> tuple[int, int] | None:
@@ -6358,13 +6458,10 @@ def main() -> int:
         if value is not None and (value < low or (flag == "--margin-side" and value >= subtitle_layout.SCRIPT_WIDTH // 2)):
             print(f"[ERR] {flag} 不能是 {value}", file=sys.stderr)
             return 2
-    face_reason = None
-    if args.allow_face_overlap is not None:
-        face_reason = " ".join(args.allow_face_overlap.split())
-        weak = outputs.reason_problem(face_reason)
-        if weak:
-            print(f"[ERR] --allow-face-overlap {weak}", file=sys.stderr)
-            return 2
+    face_reason, weak = face_reason_given(args.allow_face_overlap)
+    if weak:
+        print(f"[ERR] {weak}", file=sys.stderr)
+        return 2
     size = picture_size(ffmpeg, args.video)
     style, style_note = subtitle_layout.resolve_style(*(size or (16, 9)), args.font_size, args.margin_v, args.margin_side)
     if style_note:
@@ -6379,9 +6476,11 @@ def main() -> int:
             return EXIT_OVERFLOW
         print("[WARN] 已加 --allow-overflow，照樣燒錄。", file=sys.stderr)
 
-    face_ok, face_found, face_why = (face_check(args.video, args.srt, size[0], size[1], style,
-                                                lambda: font_widths.for_font(font_name, ffmpeg)[0], args.faces)
-                                     if size is not None else (True, None, "量不到這支片的畫面尺寸"))
+    face_ok, face_found, face_why, face_place = (
+        face_check_box(args.video, args.srt, size[0], size[1], style["font_size"],
+                       lambda: (lambda lines, table=font_widths.for_font(font_name, ffmpeg)[0]: subtitle_layout.libass_box(
+                           lines, size[0], size[1], style["font_size"], style["margin_v"], table, style["margin_side"])), args.faces)
+        if size is not None else (True, None, "量不到這支片的畫面尺寸", None))
     covered = not face_ok
     if covered and face_reason is None:
         print(f"未寫入 {args.out}。字幕長時間蓋在臉上的片不交付；確定要照燒才加 --allow-face-overlap \"<理由>\"。", file=sys.stderr)
@@ -6449,18 +6548,8 @@ def main() -> int:
             return 1
     if args.no_gate and not subtitle_gate.state(args.srt)[0]:
         mark_no_gate(args.out, args.srt, "burn_subtitles_ffmpeg.py --no-gate")
-    if face_found is not None or size is None or size[1] > size[0] or args.faces is not None:
-        # 直式成片（或有臉框可查的片）：把剛才那次檢查的結果留在成片旁，成片量測讀它；橫式又沒有臉框的片不寫
-        track = args.faces or args.video.with_name(args.video.name + subtitle_layout.TRACK_SUFFIX)
-        kept = subtitle_layout.write_face_note(args.out, face_found, face_why, args.srt, "burn_subtitles_ffmpeg.py",
-                                               face_reason if covered else None, track.name if face_found is not None else None)
-        if kept is None:
-            print("[WARN] 「字幕蓋臉」的紀錄寫不到成片旁：成片量測會把這一項當成沒查", file=sys.stderr)
-        else:
-            print(f"[INFO] 「字幕蓋臉」的檢查結果記在 {kept.name}（成片量測 --portrait 與 subtitle_layout.py face-note 讀它）")
-    if covered:
-        log = subtitle_gate.note_override(args.out.parent, args.out.name, "燒進去的字幕長時間蓋在臉上（--allow-face-overlap）", face_reason)
-        print(f"[WARN] 這支片的字幕長時間蓋在臉上，照 --allow-face-overlap 燒了，理由記在 {log}。", file=sys.stderr)
+    keep_face_result(args.out, args.video, args.srt, "burn_subtitles_ffmpeg.py", size is None or size[1] > size[0],
+                     face_found, face_why, face_place, args.faces, covered, face_reason)
     print(f"Wrote FFmpeg/libass subtitle burn without cropping: {args.out}")
     return 0
 
@@ -10152,7 +10241,9 @@ def follow_face(args, detector=None, samples=None, cuts=None) -> int | None:
         except (OSError, ValueError) as exc:
             print(f"[ERR] 放不到 {args.out}：{exc}", file=sys.stderr)
             return 1
-    note = {"format": TRACK_FORMAT, "film": args.out.name, "sha256": keep_edits.digest(args.out), "source": args.input.name,
+    note = {"format": TRACK_FORMAT, "film": args.out.name, "sha256": keep_edits.digest(args.out),
+            "picture_sha256": subtitle_layout.picture_digest(args.out),   # 換檔名、混過音的片靠這一欄找回這份紀錄
+            "source": args.input.name,
             "source_size": [width, height], "out_size": [args.width, args.height], "frames": len(times),
             "options": {"pick": args.pick, "sample_fps": args.sample_fps, "deadzone": args.deadzone, "smooth": args.smooth,
                         "max_speed": args.max_speed, "lost_after": args.lost_after}, **stats,
@@ -10301,6 +10392,7 @@ def main(argv: list[str] | None = None, detector=None, samples=None, cuts=None) 
     if fill_track:                                   # 近景改用這個版型時：臉框照樣記下來，燒字幕前查得到字幕有沒有蓋到臉
         place = args.track_out or args.out.with_name(args.out.name + TRACK_SUFFIX)
         note = {"format": TRACK_FORMAT, "film": args.out.name, "sha256": keep_edits.digest(args.out),
+                "picture_sha256": subtitle_layout.picture_digest(args.out),
                 **{key: value for key, value in fill_track.items() if key not in ("height_share", "top", "bottom")},
                 "face_height_share": fill_track["height_share"], "face_top": fill_track["top"], "face_bottom": fill_track["bottom"],
                 "close_face": True}
@@ -10892,6 +10984,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" <<'A
   這支片是略過關卡做出來的（燒字幕時加了 --no-gate：成片量測紀錄的 flags，或附近任何一份為這份內容寫的
   .gate-skipped.json）也不放。標記跟著內容走、不跟著檔名：複製、改名之後照樣認得（看片自己的資料夾、上一層、同層的資料夾）。
   略過標記先前已經被接受過的片（check_render.py --accept-flags）照放，但不算一般通過：接受理由會抄進放行紀錄，登記為放行。
+  字幕蓋臉也是一種標記（subtitle-face，2027-01-02 起）：燒字幕時用 --allow-face-overlap 放行的片，以及直式片燒了字幕卻沒有
+  臉框資料可查的片，成片量測都會標起來；一樣不放，要寫理由放行，登記為放行、理由留在交付資料夾的放行紀錄。
 - 字幕（.srt）：要有字幕關卡（subtitle_gate.py）的通過紀錄、之後沒改過，而且比對過改字前的原稿（level 是 raw 或 pair）。
   只查過結構的（沒給 --raw）可以燒、不能直接交付。.vtt、.ass 字幕關卡查不了，一律要寫理由放行。
 - 文字稿、封面、metadata 不受影響；草稿資料夾裡互相複製也不受影響。交付資料夾裡原本就有的檔不會被動到。
@@ -11095,6 +11189,9 @@ def render_status(video: Path) -> tuple[str, str]:
     return told["result"], told["said"]
 
 
+FACE_GATE = "subtitle-face"      # check_render.py 對「字幕蓋臉」設的標記（和那支腳本的 FACE_GATE 同一個字）
+
+
 def flag_key(flag: dict) -> tuple:
     return tuple(str(flag.get(key) or "") for key in ("gate", "by", "reason", "at"))
 
@@ -11193,9 +11290,14 @@ def film_problem(source: Path) -> tuple | None:
            f"  完整指令（接點、指定長度、直式版）見 references/common-commands.md。")
     if flags:
         listed = "\n".join(f"  - {flag_line(flag)}" for flag in flags)
+        # subtitle-face：字幕長時間蓋在臉上而放行燒的，或直式片燒了字幕卻沒查過有沒有蓋到臉（成片量測設的標記，2027-01-02 起）
+        faces = [flag for flag in flags if flag.get("gate") == FACE_GATE]
+        way = ("  字幕蓋臉這一項：把字幕移到不蓋臉的位置重燒（subtitle_layout.py vertical-check 會給 --margin-v），或給臉框資料"
+               "（--faces）重燒後重新量測；確定畫面上沒有人、或看過確定可以照交，才寫理由放行。" if faces else "")
+        other = "  過了那一關再重做一支（字幕過關後重燒），重新量測後才交付。" if len(faces) < len(flags) else ""
         return (f"這支片是略過關卡做出來的（{'；'.join(flag_line(flag) for flag in flags)}）",
-                f"[STOP] 這支片是略過關卡做出來的，不放進交付資料夾：{source}\n{listed}\n"
-                f"  過了那一關再重做一支（字幕過關後重燒），重新量測後才交付。", extra)
+                f"[STOP] 這支片{'帶著沒過關的標記' if len(faces) == len(flags) else '是略過關卡做出來的'}，不放進交付資料夾：{source}\n{listed}\n"
+                + "\n".join(line for line in (other, way) if line), extra)
     if result == "pass":
         print(f"[INFO] 成片量測：通過（{said}）" if said else "[INFO] 成片量測：通過")
         if told["waivers"] and not told["why"]:
@@ -15520,7 +15622,8 @@ vertical-check 另外查「字幕蓋到臉」（只有片旁有臉框紀錄時�
 <片名>.crop-track.json，或 --faces 指定）：每段字幕顯示的那幾秒，字幕的範圍往臉框裡蓋進去超過畫面高的 1% 就算碰到
 （1920 高是 19 像素；更少當成臉框的抖動）。
 碰到的時間合計 2 秒以上、或佔「畫面上有臉的字幕時間」兩成以上是 FAIL（字幕長時間蓋在臉上）；更短的只提醒（WARN）。
-沒有臉框紀錄、紀錄不是這支片的：印 [UNCHECKED]，那是沒查，不是通過。燒錄腳本燒之前跑同一個檢查。
+片旁沒有時找附近（同資料夾、上一層、同層資料夾）畫面軌雜湊相同的那一份（track_elsewhere()：混過音、換過檔名的片）。
+都沒有、或紀錄不是這支片的：印 [UNCHECKED]，那是沒查，不是通過。兩支燒錄腳本燒之前跑同一個檢查。
 OpenCV 路線判斷「超出畫面」只看文字本身；文字後面那張底色卡片左右多出來的留白被切到不算，
 轉直式的安全區檢查才把卡片算進去。
 結束代碼：0 沒問題；2 檔案或參數問題（找不到檔、尺寸或字級不是正數、格式寫錯）；
@@ -15938,34 +16041,88 @@ def read_timed_cues(srt: Path) -> list[tuple[int, float, float, list[str]]]:
     return [(index, start, end, lines) for index, start, end, lines in clip_cut.parse_srt(srt)]
 
 
-def load_face_track(video: Path, given: Path | None = None) -> tuple[list | None, str]:
-    """這支片的臉框紀錄：(每個取樣的臉框 [{"t","x","y","w","h"}]（片子自己的像素）, "")；
-    讀不到回 (None, 原因)。空清單代表量過、整支片沒有看到臉。預設找片旁的 <片名>.crop-track.json。"""
+def _track_faces(note) -> list | None:
+    faces = note.get("faces") if isinstance(note, dict) else None
+    if not isinstance(faces, list):
+        return None
+    return [face for face in faces if isinstance(face, dict)
+            and all(isinstance(face.get(key), (int, float)) and not isinstance(face.get(key), bool) for key in ("t", "x", "y", "w", "h"))
+            and face["w"] > 0 and face["h"] > 0]
+
+
+def track_elsewhere(video: Path, skip: Path | None = None) -> tuple[Path, dict] | None:
+    """片旁沒有（或對不上）臉框紀錄時，在附近找「同一個畫面」的那一份：(紀錄在哪, 內容)，找不到回 None。
+
+    跟臉裁好的片常常再走一步才燒字幕（混音、調響度、換封裝、改檔名），畫面那條軌原樣帶過、檔名卻變了，紀錄還叫原來的名字
+    （複驗 2027-01-01：這樣的片一路 UNCHECKED 到交付）。找法：片自己的資料夾、上一層、同層的資料夾（keep_edits.nearby）裡
+    每一份 *.crop-track.json，紀錄的整檔雜湊等於這支片（只改了檔名），或畫面軌雜湊等於這支片的（紀錄自己帶 picture_sha256；
+    舊紀錄沒有這一欄時，去算紀錄旁那支原片的畫面軌雜湊，原片還在而且雜湊對得上紀錄才算）。畫面重編過的片對不上，仍是沒查。"""
+    import keep_edits
+
+    video = Path(video)
+    try:
+        whole = keep_edits.digest(video)
+    except OSError:
+        return None
+    picture = None
+    for note, place in keep_edits.records_near(video, TRACK_SUFFIX):
+        if (skip is not None and place == Path(skip).resolve()) or note.get("format") != "crop-track/1" or _track_faces(note) is None:
+            continue
+        if note.get("sha256") and note["sha256"] == whole:
+            return place, note
+        theirs = note.get("picture_sha256")
+        if not theirs and note.get("sha256"):
+            film = place.with_name(place.name[:-len(TRACK_SUFFIX)])
+            try:
+                theirs = picture_digest(film) if film.is_file() and keep_edits.digest(film) == note["sha256"] else None
+            except OSError:
+                theirs = None
+        if not theirs:
+            continue
+        picture = picture or picture_digest(video)
+        if picture and theirs == picture:
+            return place, note
+    return None
+
+
+def face_track(video: Path, given: Path | None = None) -> tuple[list | None, str, Path | None]:
+    """這支片的臉框紀錄：(每個取樣的臉框 [{"t","x","y","w","h"}]（片子自己的像素）, "", 紀錄在哪)；
+    讀不到回 (None, 原因, None)。空清單代表量過、整支片沒有看到臉。預設找片旁的 <片名>.crop-track.json；
+    那裡沒有或不是這支片的，再用 track_elsewhere() 找同一個畫面的紀錄。--faces 指定的只看指定的那一份。"""
     import json
 
     place = Path(given) if given else Path(video).with_name(Path(video).name + TRACK_SUFFIX)
+    why = ""
     if not place.is_file():
-        return None, (f"片旁沒有臉框紀錄 {place.name}（make_vertical.py --follow-face 做出來的片才有；"
-                      "別處來的直式片用 --faces 指定，或看燒完的檢查畫面）")
-    try:
-        note = json.loads(place.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        return None, f"臉框紀錄 {place.name} 讀不懂（{type(exc).__name__}）"
-    faces = note.get("faces") if isinstance(note, dict) else None
-    if not isinstance(faces, list):
-        return None, f"{place.name} 是舊版的紀錄，裡面沒有臉框：重跑一次 make_vertical.py 再檢查"
-    if note.get("sha256"):
-        import keep_edits
+        why = (f"片旁沒有臉框紀錄 {place.name}，附近也沒有同一個畫面的紀錄（make_vertical.py --follow-face 做出來的片才有；"
+               "別處來的直式片用 --faces 指定，或看燒完的檢查畫面）")
+    else:
         try:
-            same = keep_edits.digest(Path(video)) == note["sha256"]
-        except OSError:
-            same = False
-        if not same:
-            return None, f"{place.name} 不是這支片的紀錄（片在那之後改過，或紀錄放錯地方）"
-    good = [face for face in faces if isinstance(face, dict)
-            and all(isinstance(face.get(key), (int, float)) and not isinstance(face.get(key), bool) for key in ("t", "x", "y", "w", "h"))
-            and face["w"] > 0 and face["h"] > 0]
-    return good, ""
+            note = json.loads(place.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            note, why = None, f"臉框紀錄 {place.name} 讀不懂（{type(exc).__name__}）"
+        if not why and _track_faces(note) is None:
+            why = f"{place.name} 是舊版的紀錄，裡面沒有臉框：重跑一次 make_vertical.py 再檢查"
+        if not why and note.get("sha256"):
+            import keep_edits
+            try:
+                same = keep_edits.digest(Path(video)) == note["sha256"]
+            except OSError:
+                same = False
+            if not same and not (note.get("picture_sha256") and note["picture_sha256"] == picture_digest(Path(video))):
+                why = f"{place.name} 不是這支片的紀錄（片在那之後改過，或紀錄放錯地方），附近也沒有同一個畫面的紀錄"
+        if not why:
+            return _track_faces(note), "", place
+    if given is None:
+        other = track_elsewhere(Path(video), place)
+        if other is not None:
+            return _track_faces(other[1]), "", other[0]
+    return None, why, None
+
+
+def load_face_track(video: Path, given: Path | None = None) -> tuple[list | None, str]:
+    """face_track() 的前兩項（保留給只要臉框的呼叫端）。"""
+    return face_track(video, given)[:2]
 
 
 def face_findings(cues, faces: list, box_of, height: float) -> dict:
@@ -22787,6 +22944,395 @@ class ClipCutReadsPlan(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_EDIT_PLAN_REVIEW_PY_E883A53DFE
+
+# video-processing-automation/tests/test_face_flag_b4.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_face_flag_b4.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_face_flag_b4.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FACE_FLAG_B4_PY_7DD9BA9A51'
+"""臉框紀錄沒跟著片子、或字幕蓋臉被放行的直式片，不可以一路當成一般通過交付（複驗 2027-01-01 的高 6、中 1）。
+
+1. 臉框紀錄：片旁沒有時，在附近找畫面軌雜湊相同的那一份（裁好之後混過音、換過檔名的片）。
+2. 直式片燒了字幕卻沒查過（UNCHECKED）、或用 --allow-face-overlap 放行：成片量測設 subtitle-face 標記，
+   --status 回 FLAGGED，outputs.py copy 不放；寫理由放行後登記為 allowed，理由留在交付資料夾。
+3. 原本正常通過的（臉不大、沒有臉、橫式片）仍然 0 標記、一般通過。
+4. OpenCV 路線（burn_subtitles.py）也做同一個檢查。
+
+臉框全部是假座標，畫面是 ffmpeg 畫的純色與測試音，不用真人素材。
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+CHECK = SKILL.parent / "code-animation-video" / "scripts" / "check_render.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+
+import burn_subtitles_ffmpeg  # noqa: E402
+import keep_edits  # noqa: E402
+import make_vertical  # noqa: E402
+import outputs  # noqa: E402
+import subtitle_layout as layout  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+X264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+
+
+def clock(seconds):
+    ms = round(seconds * 1000)
+    return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+
+
+def write_srt(path, rows):
+    path.write_text("\n\n".join(f"{n}\n{clock(a)} --> {clock(b)}\n{text}" for n, (a, b, text) in enumerate(rows, 1)) + "\n", encoding="utf-8")
+    return path
+
+
+def ff(*argv):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, argv)], check=True)
+
+
+def tool(script, *argv):
+    done = subprocess.run([sys.executable, "-B", str(script), *map(str, argv)], capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+def crop(source, out, samples, *extra):
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        try:
+            code = make_vertical.main([str(source), "--follow-face", "--out", str(out), "--preset", "ultrafast", *extra], samples=samples, cuts=[])
+        except SystemExit as exc:
+            code = exc.code
+    return code, said.getvalue()
+
+
+def faces_at(y, h, seconds=2, x=20, w=140, step=0.2):
+    return [{"t": round(k * step, 2), "x": x, "y": y, "w": w, "h": h} for k in range(int(seconds / step))]
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class TrackFoundByPicture(unittest.TestCase):
+    """片旁沒有臉框紀錄時，找附近同一個畫面的那一份。"""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.work = self.dir / "draft"
+        self.work.mkdir()
+        self.film = self.work / "v.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=180x320:r=10:d=2", "-f", "lavfi", "-i", "sine=f=440:d=2", *X264, "-c:a", "aac", self.film)
+        self.track = self.work / "v.mp4.crop-track.json"
+        self.faces = faces_at(30, 250)
+
+    def note(self, place=None, **more):
+        data = {"format": "crop-track/1", "film": self.film.name, "sha256": keep_edits.digest(self.film), "faces": self.faces}
+        data.update(more)
+        (place or self.track).write_text(json.dumps(data), encoding="utf-8")
+
+    def mixed(self, name="v.mixed.mp4", folder=None):
+        out = (folder or self.work) / name
+        ff("-i", self.film, "-c:v", "copy", "-af", "volume=0.8", "-c:a", "aac", out)      # 畫面原樣、聲音重編、檔名不同
+        return out
+
+    def test_a_film_with_the_same_picture_under_another_name_finds_the_record(self):
+        self.note()                                                                   # 舊紀錄：沒有 picture_sha256，靠旁邊的原片
+        mixed = self.mixed()
+        faces, why, place = layout.face_track(mixed)
+        self.assertEqual((len(faces or []), why, place.name if place else None), (len(self.faces), "", self.track.name))
+        self.assertEqual(layout.load_face_track(mixed)[0], faces)                      # 舊的呼叫方式也拿得到
+
+    def test_the_record_carries_its_own_picture_digest_so_the_cropped_film_may_be_gone(self):
+        self.note(picture_sha256=layout.picture_digest(self.film))
+        mixed = self.mixed()
+        self.film.rename(self.work / "v.set-aside.bin")                                # 原片不在了
+        faces, why, place = layout.face_track(mixed)
+        self.assertEqual((len(faces or []), place.name if place else None), (len(self.faces), self.track.name), why)
+
+    def test_an_old_record_whose_film_is_gone_proves_nothing(self):
+        self.note()
+        mixed = self.mixed()
+        self.film.rename(self.work / "v.set-aside.bin")
+        faces, why, place = layout.face_track(mixed)
+        self.assertEqual((faces, place), (None, None))
+        self.assertIn("附近也沒有同一個畫面的紀錄", why)
+
+    def test_a_film_encoded_again_or_another_film_does_not_match(self):
+        self.note(picture_sha256=layout.picture_digest(self.film))
+        again = self.work / "again.mp4"
+        ff("-i", self.film, *X264, "-crf", "30", "-c:a", "copy", again)                # 畫面重編過
+        other = self.work / "other.mp4"
+        ff("-f", "lavfi", "-i", "color=c=gray:s=180x320:r=10:d=2", *X264, other)
+        for film in (again, other):
+            with self.subTest(film.name):
+                self.assertEqual(layout.face_track(film)[0], None)
+
+    def test_a_plain_copy_and_a_copy_in_a_folder_beside_find_it(self):
+        self.note()
+        copy = self.work / "renamed.mp4"
+        shutil.copyfile(self.film, copy)                                                # 同一份位元組，只改了檔名
+        self.assertEqual(len(layout.face_track(copy)[0] or []), len(self.faces))
+        beside = self.dir / "short-tmp"
+        beside.mkdir()
+        self.assertEqual(len(layout.face_track(self.mixed(folder=beside))[0] or []), len(self.faces))
+
+    def test_a_record_named_with_faces_is_the_only_one_read(self):
+        self.note()
+        given = self.work / "given.json"
+        given.write_text("{not json", encoding="utf-8")
+        faces, why, place = layout.face_track(self.mixed(), given)
+        self.assertEqual((faces, place), (None, None))                                 # 指定了壞的那一份：不偷偷改用附近的
+        self.assertIn("讀不懂", why)
+
+    def test_the_stale_record_beside_the_film_does_not_hide_the_right_one(self):
+        self.note(picture_sha256=layout.picture_digest(self.film))
+        mixed = self.mixed()
+        stale = self.work / "v.mixed.mp4.crop-track.json"
+        stale.write_text(json.dumps({"format": "crop-track/1", "sha256": "0" * 64, "faces": faces_at(0, 10)}), encoding="utf-8")
+        faces, why, place = layout.face_track(mixed)
+        self.assertEqual((len(faces or []), place.name if place else None), (len(self.faces), self.track.name), why)
+
+    def test_make_vertical_writes_the_picture_digest_into_its_record(self):
+        wide = self.dir / "wide.mp4"
+        ff("-f", "lavfi", "-i", "color=c=0x202020:s=640x360:r=10:d=2", "-f", "lavfi", "-i", "sine=f=440:d=2", *X264, "-c:a", "aac", wide)
+        out = self.work / "tall.mp4"
+        code, said = crop(wide, out, [(k / 5, [(270.0, 60.0, 90.0, 100.0)]) for k in range(10)], "--width", "180", "--height", "320")
+        self.assertEqual(code, 0, said[-1500:])
+        note = json.loads((self.work / "tall.mp4.crop-track.json").read_text(encoding="utf-8"))
+        self.assertEqual(note.get("picture_sha256"), layout.picture_digest(out))
+        self.assertRegex(note["picture_sha256"], r"^[0-9a-f]{64}$")
+
+
+@unittest.skipUnless(HAVE_FFMPEG and CHECK.is_file(), "需要 ffmpeg／ffprobe 與 code-animation-video")
+class FromCropToDelivery(unittest.TestCase):
+    """裁切 → 燒字幕 → 成片量測 → --status → 放進交付資料夾。"""
+
+    def setUp(self):
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.draft = self.dir / "job" / "draft"
+        self.final = self.dir / "job" / "01_Final_Output"
+        self.draft.mkdir(parents=True)
+        self.final.mkdir()
+        self.wide = self.draft / "wide.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=10:d=4", "-f", "lavfi", "-i", "sine=f=440:d=4", *X264, "-c:a", "aac", self.wide)
+        self.srt = write_srt(self.draft / "short.srt", [(k * 0.4, k * 0.4 + 0.38, f"第{k + 1}段是跟臉裁直式之後常見長度的一句字幕") for k in range(10)])
+        self.close = [(k / 5, [(760.0, 100.0, 400.0, 560.0)]) for k in range(20)]       # 臉高 52%：字幕壓在臉上
+        self.fine = [(k / 5, [(860.0, 200.0, 200.0, 260.0)]) for k in range(20)]        # 臉高 24%
+
+    def vertical(self, samples, *extra, name="v.mp4"):
+        out = self.draft / name
+        code, said = crop(self.wide, out, samples, *extra)
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertEqual(tool(SCRIPTS / "subtitle_gate.py", self.srt, "--video", out)[0], 0)
+        return out
+
+    def burn(self, film, out, *extra):
+        return tool(SCRIPTS / "burn_subtitles_ffmpeg.py", film, self.srt, "--out", out, "--preset", "ultrafast", *extra)
+
+    def measure(self, film, *how):
+        code, said = tool(CHECK, film, *(how or ("--portrait",)), "--fps", 10, "--out-dir", self.draft / f"check-{film.stem}")
+        status = tool(CHECK, "--status", film, "--strict", "--json")
+        return code, said, json.loads(status[1]), status[0]
+
+    def deliver(self, film, *extra):
+        code, said = tool(SCRIPTS / "outputs.py", "copy", film, self.final, "--book", self.draft, *extra)
+        entry = next((e for e in outputs.read_manifest(self.draft / outputs.MANIFEST).values() if e.get("name") == film.name), None)
+        log = self.final / keep_edits.OVERRIDE_NOTE
+        return code, said, entry, log.read_text(encoding="utf-8") if log.is_file() else ""
+
+    def test_a_cropped_film_renamed_by_a_later_step_is_still_checked_and_stopped(self):
+        """高 6 的重現：--close-face-ok 裁完只換了檔名（聲音重編），以前一路 UNCHECKED、PASS、登記 pass。"""
+        film = self.vertical(self.close, "--close-face-ok", "測試：裁完換檔名之後臉框紀錄還找不找得到")
+        mixed = self.draft / "v.mixed.mp4"
+        ff("-i", film, "-c:v", "copy", "-af", "volume=0.8", "-c:a", "aac", mixed)
+        code, said = tool(SCRIPTS / "subtitle_layout.py", "vertical-check", mixed, self.srt)
+        self.assertEqual(code, layout.EXIT_FACE, said)
+        self.assertNotIn("[UNCHECKED]", said)
+        burned = self.draft / "v.mixed.sub.mp4"
+        code, said = self.burn(mixed, burned)
+        self.assertEqual(code, burn_subtitles_ffmpeg.EXIT_FACE, said)
+        self.assertIn("改用附近同一個畫面的那一份", said)
+        self.assertIn("[STOP] 字幕蓋到臉", said)
+        self.assertFalse(burned.exists())
+
+    def test_a_burn_let_through_over_a_face_is_flagged_and_delivered_only_as_allowed(self):
+        """中 1：--allow-face-overlap 燒的片，以前 --status 是 flags=none、交付登記 pass、交付資料夾沒有放行紀錄。"""
+        film = self.vertical(self.close, "--close-face-ok", "測試：放行標記要跟到交付")
+        burned = self.draft / "v.sub.mp4"
+        code, said = self.burn(film, burned, "--allow-face-overlap", "客戶指定字幕要在這個位置")
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertIn("成片量測會把它標成 subtitle-face", said)
+        code, said, status, exit_code = self.measure(burned)
+        self.assertEqual(code, 0, said[-1500:])                                               # 量測本身沒有錯誤
+        self.assertIn("FLAGGED:", said)
+        self.assertEqual((status["status"], exit_code), ("FLAGGED", 1), status["line"])
+        flag = [f for f in status["flags"] if f["gate"] == "subtitle-face"]
+        self.assertEqual(len(flag), 1, status["flags"])
+        self.assertIn("客戶指定字幕要在這個位置", flag[0]["reason"])
+        code, said, entry, log = self.deliver(burned)
+        self.assertEqual((code, entry, sorted(p.name for p in self.final.iterdir())), (outputs.EXIT_GATE, None, []), said)
+        self.assertIn("subtitle-face", said)
+        self.assertIn("字幕蓋臉這一項", said)
+        code, said, entry, log = self.deliver(burned, "--allow-unchecked", "客戶看過樣片，確認字幕位置照這樣交")
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertEqual(entry["gate"], "allowed", entry)
+        self.assertTrue((self.final / burned.name).is_file())
+        self.assertIn("客戶指定字幕要在這個位置", log)                                   # 燒的時候的理由
+        self.assertIn("客戶看過樣片，確認字幕位置照這樣交", log)                         # 交付時的理由
+        self.assertIn("subtitle-face", log)
+        # 量測時不加 --portrait（用 --width/--height），一樣讀得到紀錄、一樣標
+        other = self.dir / "elsewhere" / "v.sub.mp4"
+        other.parent.mkdir()
+        shutil.copyfile(burned, other)
+        shutil.copyfile(str(burned) + ".subtitle-face.json", str(other) + ".subtitle-face.json")
+        code, said = tool(CHECK, other, "--width", 1080, "--height", 1920, "--fps", 10, "--out-dir", other.parent / "check")
+        self.assertIn("subtitles over a face", said)
+        self.assertEqual(tool(CHECK, "--status", other, "--strict")[0], 1)
+        # 燒完再重編（調響度那一類）：紀錄對不上，標籤還在，不可以當成沒燒過字幕的片
+        again = self.dir / "again" / "final.mp4"
+        again.parent.mkdir()
+        ff("-i", burned, *X264, "-crf", "20", "-af", "volume=0.9", "-c:a", "aac", again)
+        code, said = tool(CHECK, again, "--portrait", "--fps", 10, "--out-dir", again.parent / "check")
+        self.assertEqual(code, 0, said[-1500:])
+        code, line = tool(CHECK, "--status", again, "--strict")
+        self.assertEqual(code, 1, line)
+        self.assertIn("status=FLAGGED", line)
+        self.assertIn("never looked at", line)
+
+    def test_a_portrait_film_without_face_data_is_flagged_until_a_person_accepts_it(self):
+        """手機直拍的近景：沒有任何臉框紀錄。以前燒錄、量測、--status、交付全部回 0。"""
+        phone = self.draft / "phone.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=10:d=4", "-f", "lavfi", "-i", "sine=f=440:d=4", *X264, "-c:a", "aac", phone)
+        self.assertEqual(tool(SCRIPTS / "subtitle_gate.py", self.srt, "--video", phone)[0], 0)
+        burned = self.draft / "phone.sub.mp4"
+        code, said = self.burn(phone, burned)
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertIn("[UNCHECKED]", said)
+        self.assertIn("成片量測會把它標成 subtitle-face", said)
+        code, said, status, exit_code = self.measure(burned, "--width", 1080, "--height", 1920)     # 不加 --portrait 也一樣
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertEqual((status["status"], exit_code, [f["gate"] for f in status["flags"]]), ("FLAGGED", 1, ["subtitle-face"]), status["line"])
+        self.assertEqual(tool(CHECK, "--status", burned)[0], 1)                       # 不加 --strict 也不回 0
+        code, said, entry, log = self.deliver(burned)
+        self.assertEqual((code, entry), (outputs.EXIT_GATE, None), said)
+        code, said = tool(CHECK, "--accept-flags", burned, "--reason", "畫面上是產品特寫，沒有人")
+        self.assertEqual(code, 0, said[-1500:])
+        code, line = tool(CHECK, "--status", burned, "--strict")
+        self.assertEqual(code, 0, line)
+        self.assertIn("flags=subtitle-face(accepted)", line)
+        code, said, entry, log = self.deliver(burned)
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertEqual(entry["gate"], "allowed", entry)                              # 不是一般 pass
+        self.assertIn("畫面上是產品特寫，沒有人", log)
+
+    def test_ordinary_films_still_pass_with_no_flag(self):
+        """原本正常通過的：臉不大的直式片、沒有臉的直式片、橫式片。0 標記、--status 回 0、登記 pass。"""
+        nobody = [(k / 5, []) for k in range(20)]
+        for name, samples in (("small", self.fine), ("nobody", nobody)):
+            with self.subTest(name):
+                film = self.vertical(samples, name=f"{name}.mp4")
+                burned = self.draft / f"{name}.sub.mp4"
+                code, said = self.burn(film, burned)
+                self.assertEqual(code, 0, said[-1500:])
+                self.assertNotIn("標成 subtitle-face", said)
+                code, said, status, exit_code = self.measure(burned)
+                self.assertEqual((code, status["status"], exit_code, status["flags"]), (0, "PASS", 0, []), said)
+                self.assertNotIn("FLAGGED", said)
+                code, said, entry, log = self.deliver(burned)
+                self.assertEqual((code, entry["gate"], log), (0, "pass", ""), said)
+        with self.subTest("landscape"):
+            self.assertEqual(tool(SCRIPTS / "subtitle_gate.py", self.srt, "--video", self.wide)[0], 0)
+            burned = self.draft / "wide.sub.mp4"
+            code, said = self.burn(self.wide, burned)
+            self.assertEqual(code, 0, said[-1500:])
+            self.assertNotIn("UNCHECKED", said)
+            self.assertFalse(Path(str(burned) + ".subtitle-face.json").exists())
+            code, said, status, exit_code = self.measure(burned, "--width", 1920, "--height", 1080)
+            self.assertEqual((code, status["status"], exit_code, status["flags"]), (0, "PASS", 0, []), said)
+            self.assertNotIn("subtitles over a face", said)
+            code, said, entry, log = self.deliver(burned)
+            self.assertEqual((code, entry["gate"]), (0, "pass"), said)
+
+
+try:
+    import burn_subtitles  # noqa: E402
+except (ImportError, SystemExit):           # 沒有 OpenCV／Pillow 的 Python
+    burn_subtitles = None
+
+
+class OpenCvRoute(unittest.TestCase):
+    """另一支燒錄 burn_subtitles.py：以前完全不查字幕有沒有蓋到臉，也不留紀錄。"""
+
+    def test_the_script_asks_the_same_check(self):
+        text = (SCRIPTS / "burn_subtitles.py").read_text(encoding="utf-8")            # 沒有 OpenCV 的 Python 也看得到接線
+        for piece in ("face_check_box(", "keep_face_result(", "--allow-face-overlap", "sys.exit(EXIT_FACE)"):
+            self.assertIn(piece, text)
+
+    @unittest.skipUnless(burn_subtitles, "需要 opencv 與 Pillow")
+    def test_the_box_is_where_the_words_are_drawn(self):
+        box = burn_subtitles.cv_box(["一行", "第二行比較長"], 1080, 1920, 72, lambda line: 72 * len(line))
+        top = 1920 - int(1920 * 0.12) - 2 * (72 + 10)
+        self.assertEqual(box["top"], top - 10)
+        self.assertEqual(box["bottom"], top + (72 + 15) + 72 + 10)
+        self.assertEqual((box["left"], box["right"]), ((1080 - 432) / 2 - 24, (1080 + 432) / 2 + 24))
+
+    @unittest.skipUnless(burn_subtitles and HAVE_FFMPEG and CHECK.is_file(), "需要 opencv、Pillow、ffmpeg 與 code-animation-video")
+    def test_subtitles_on_a_face_stop_the_burn_and_a_reason_leaves_a_flag(self):
+        if not burn_subtitles.get_system_font()[0]:
+            self.skipTest("本機沒有繁中字型")
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        film, srt = folder / "tall.mp4", write_srt(folder / "s.srt", [(k * 0.4, k * 0.4 + 0.38, f"第{k + 1}句字幕") for k in range(5)])
+        ff("-f", "lavfi", "-i", "testsrc2=s=360x640:r=10:d=2", "-f", "lavfi", "-i", "sine=f=440:d=2", *X264, "-c:a", "aac", film)
+        self.assertEqual(tool(SCRIPTS / "subtitle_gate.py", srt, "--video", film)[0], 0)
+        track = folder / "tall.mp4.crop-track.json"
+        track.write_text(json.dumps({"format": "crop-track/1", "sha256": keep_edits.digest(film),
+                                     "faces": faces_at(100, 500, x=60, w=240)}), encoding="utf-8")   # 臉框一路到字幕的位置
+        out = folder / "tall.sub.mp4"
+        code, said = tool(SCRIPTS / "burn_subtitles.py", film, srt, out)
+        self.assertEqual(code, burn_subtitles_ffmpeg.EXIT_FACE, said)
+        self.assertIn("[STOP] 字幕蓋到臉", said)
+        self.assertFalse(out.exists())
+        code, said = tool(SCRIPTS / "burn_subtitles.py", film, srt, out, "--allow-face-overlap", "講者要求字幕放這裡")
+        self.assertEqual(code, 0, said[-1500:])
+        note = json.loads(Path(str(out) + ".subtitle-face.json").read_text(encoding="utf-8"))
+        self.assertEqual((note["result"], note["allowed"], note["by"]), ("FAIL", "講者要求字幕放這裡", "burn_subtitles.py"))
+        code, said = tool(CHECK, out, "--width", 360, "--height", 640, "--fps", 10, "--out-dir", folder / "check")
+        self.assertEqual(code, 0, said[-1500:])
+        code, line = tool(CHECK, "--status", out, "--strict")
+        self.assertEqual(code, 1, line)
+        self.assertIn("flags=subtitle-face", line)
+        track.write_text(json.dumps({"format": "crop-track/1", "sha256": keep_edits.digest(film),
+                                     "faces": faces_at(40, 120, x=120, w=100)}), encoding="utf-8")   # 臉在上面：不擋，紀錄 PASS
+        clear = folder / "clear.sub.mp4"
+        code, said = tool(SCRIPTS / "burn_subtitles.py", film, srt, clear)
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertEqual(json.loads(Path(str(clear) + ".subtitle-face.json").read_text(encoding="utf-8"))["result"], "PASS")
+        track.rename(folder / "track.set-aside")                                       # 沒有臉框資料的直式片：UNCHECKED，不是通過
+        bare = folder / "bare.sub.mp4"
+        code, said = tool(SCRIPTS / "burn_subtitles.py", film, srt, bare)
+        self.assertEqual(code, 0, said[-1500:])
+        self.assertIn("[UNCHECKED]", said)
+        self.assertEqual(json.loads(Path(str(bare) + ".subtitle-face.json").read_text(encoding="utf-8"))["result"], "UNCHECKED")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FACE_FLAG_B4_PY_7DD9BA9A51
 
 # video-processing-automation/tests/test_field_fixes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_field_fixes.py")"
