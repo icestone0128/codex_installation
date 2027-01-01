@@ -153,13 +153,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -171,8 +171,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -186,7 +186,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -211,7 +211,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -228,7 +228,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.7"
+  version: "0.5.0"
   last-updated: "2026-12-28"
 ---
 
@@ -402,6 +402,24 @@ upload, or material output boundary not already approved by the user/project.
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
   Sensitive content uses only local Apple voices
   (`voice-reply --engine say --voice-gender female|male`).
+- 素材來源先問（2027-01-01 使用者更正，不設預設）：片子需要配樂、音效或 B-roll 時，規劃階段用選項一次問完三種各用哪一種
+  （素材庫／AI 生成／程式合成〔只有配樂、音效〕／這支片不需要；使用者交代時講明的不重問），在 `TOOL_EVALUATION.md` 最後加一節：
+
+  ```markdown
+  ## 素材來源
+
+  | 種類 | 來源 | 誰在何時決定 |
+  | :-- | :-- | :-- |
+  | 配樂 | 素材庫 | 王小明 2027-01-01 |
+  | 音效 | 程式合成 | 王小明 2027-01-01 |
+  | B-roll | 不需要 | 王小明 2027-01-01 |
+  ```
+
+  評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
+  生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
+  本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Free-licence music the agent fetches goes through `asset-music-library`
@@ -560,7 +578,7 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
 | audio-song-generation | Suno, or media-asset-kit song-vocals (YuE2 / ACE-Step 1.5 XL) | not-needed | The video uses an approved instrumental BGM file and nobody sings on it. | If a sung track is requested later, ask about Suno first, then whether the use is commercial, before choosing YuE2 or ACE-Step. |
 | audio-sfx-synth | code-animation-video sfx_synth.py (sfx_engine) | not-needed | The edit keeps the approved BGM and adds no designed sound effects. | If cuts, pop-ins or stickers later need effects, build a cue sheet from the cut list and render it offline. |
-| audio-score-generation | media-asset-kit MiniMax Music 3 score, synth_score.py fallback | not-needed | The user already supplied an approved instrumental BGM file. | If no licensed music is available later, follow the music-options list before generating a bed. |
+| audio-score-generation | media-asset-kit MiniMax Music 3 score (AI 生成), bgm_synth.py (程式合成) | not-needed | The user already supplied an approved instrumental BGM file. | If that file is withdrawn, ask the person again which source to use for music and update 〈素材來源〉 before generating anything. |
 | audio-hyperframes-measure | HyperFrames audio, normalize-audio and beats | not-needed | Loudness and ducking are measured on the FFmpeg mix with `mix_audio.py` and ffmpeg loudnorm; there is no HyperFrames timeline to write volumes into. | Use `audio --json` with the default local quality if a HyperFrames composition is added; `--quality best` uploads to HeyGen and needs approval. |
 | audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
 | caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
@@ -583,6 +601,14 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
+
+## 素材來源
+
+| 種類 | 來源 | 誰在何時決定 |
+| :-- | :-- | :-- |
+| 配樂 | 使用者提供 | 王小明 2027-01-01（交代時給了配樂檔） |
+| 音效 | 不需要 | 王小明 2027-01-01 |
+| B-roll | 不需要 | 王小明 2027-01-01 |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
 
 # video-tool-evaluation/references/tool-catalog.md
@@ -682,7 +708,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (no Suno plan needed; quote credits, `--yes` only after consent; the licence to publish or sell its songs is unconfirmed and the user carries that risk, so say so in the reason, and pick another source when a platform or client asks for proof of licence), otherwise, with a paid Suno plan (a free plan cannot download, so it counts as no Suno), the agent drives the Suno web Custom mode in the user's signed-in browser and downloads there (no other Suno relay services); without either, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT, and `sfx_extra.py`): offline, seeded sounds — UI and motion (`whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed), retro games, alerts and countdowns, everyday devices, drums, cartoon and film accents, weather beds; `sfx_synth.py list` names all of them — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: this row is chosen only when the person picked "AI 生成" or "程式合成" for music in the 〈素材來源〉 table (asked once while planning; there is no default source and no automatic fallback from the library to generation). AI generation: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue). Program synthesis: `code-animation-video/scripts/bgm_synth.py` (licence-free, exact beat and length; `synth_score.py` is its compatibility entry). This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `bgm_synth.py` recipe (the compatibility presets of the old `synth_score.py` moods, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -1239,13 +1265,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -1257,8 +1283,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -1272,7 +1298,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "google-flow-video：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "google-flow-video：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/google-flow-video.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -1297,7 +1323,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "google-flow-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "google-flow-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "google-flow-video：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -1315,7 +1341,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.6.0"
+  version: "0.6.1"
   last-updated: "2026-12-30"
 ---
 
@@ -1370,7 +1396,7 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 ## 做片流程
 
 0. 先把下面 1–10 步列成清單，每做完一步勾一步；跳過的步驟留在清單上並寫原因。
-1. **工具評估**：照 `video-tool-evaluation` 在片資料夾寫 `TOOL_EVALUATION.md` 並通過驗證。要用 Flow 就在選填列 `paid-google-flow` 寫 `selected`（使用者同意方案與點數之後）。
+1. **工具評估**：照 `video-tool-evaluation` 在片資料夾寫 `TOOL_EVALUATION.md` 並通過驗證。素材來源先問：這支片另外要配樂、音效或 B-roll 時（工作流自己生成的不算），來源不設預設，規劃時一次問完各用素材庫、AI 生成、程式合成（只有配樂、音效）還是不需要，記進 `TOOL_EVALUATION.md` 的〈素材來源〉表後照做；沒有人可以問就寫「待問」並停在規劃（`video-creation-automation/references/quick-intake.md`〈素材來源〉）。要用 Flow 就在選填列 `paid-google-flow` 寫 `selected`（使用者同意方案與點數之後）。
 2. **劇本與分鏡**：照上游副本 `agent/skills/shanshiba-drama/`（Flow 版）寫劇本，產出 `shots.json`（欄位見 [references/production-flow.md](references/production-flow.md)〈shots.json〉）。每鏡標 `video_mode`：講話或畫外旁白用 `ingredients`（素材），控構圖或轉場用 `frames`（影格）。同一鏡又要鎖構圖又要講話時預設拆兩鏡；使用者堅持一鏡，就用素材模式並把運鏡寫進提示詞，先講清楚開頭構圖不保證。上游副本的 `agent/skills/flow-video/` 已改寫進本技能，不必另讀。跑 `python3 "$S/flow_stage.py" plan shots.json`，要 `errors=0`，WARN 逐條處理或說明。交劇本前照 production-flow〈和其他影片技能共用的規矩〉做講稿自查，沒有台詞的鏡要寫得出一句「畫面在發生什麼」。**人工關卡：使用者確認劇本。**
 3. **角色與聲音**：在 Flow 的「角色」建角色定妝照（模型預設是 Nano Banana 2.1，改成 `Nano Banana Pro`；不要按「格式」，它會用 AI 改寫提示詞）；第一次上傳照片會跳「這張圖像的使用權」同意框，要使用者授權才按。每個說話角色先問清楚男聲或女聲、年齡，再從「選取語音」的清單（只有名字、性別、特色、音高）挑 2–3 支候選給使用者，使用者能聽就請他按「試聽」，**由使用者選定**後才「新增至角色」。畫外旁白也固定一支聲音。**人工關卡：角色外觀與聲音。**
 4. **首幀與尾幀**：切「圖片」模式，比例跟片子一樣、數量 `x 1`，掛上角色生成各鏡首幀（轉場鏡另生尾幀）；設定面板寫 0 點才直接生成，不是 0 點照影片先問（數量預設 x 2，改成 x 1）。本機圖片先 `flow_stage.py stage <圖片>` 再上傳。逐張檢查手指、分割畫面、亂碼字、服裝與光線是否一致。**人工關卡：首幀總覽。**
@@ -6418,7 +6444,11 @@ class RegionTests(unittest.TestCase):
         for other, want in (([1, 2, 3, 4], None), ([1, 2, 9, 4], 0.5), ([1, 2, 3], 0.75), ([], None), ([9, 2, 3, 4], 0.0), ([5, 6, 7, 8], None)):      # last: transparency
             told = iter([[1, 2, 3, 4], other])
             answer = lambda *a, **k: mock.Mock(stdout="#x\n" + "".join(f"0, {i}, {i}, 1, 9, {h}\n" for i, h in enumerate(next(told))))
+            # every_frame() asks ffmpeg once and keeps the answer. With the cache cold it would ask the fake subprocess.run below
+            # (the whole module is one object) and fail on its Mock; whether it was warm depended on which tests ran before.
+            assemble_flow.every_frame.cache_clear()
             with mock.patch.object(film_check.subprocess, "run", answer), mock.patch.object(assemble_flow, "stream_seconds", lambda p: (1.0, 0.0)), \
+                    mock.patch.object(assemble_flow, "every_frame", lambda: ["-fps_mode", "passthrough"]), \
                     mock.patch.object(assemble_flow, "probe", lambda p: {"streams": [{"codec_type": "video", "codec_name": "hevc"}]}):
                 self.assertEqual(film_check.second_decoder(clip), want, other)
 
@@ -8204,13 +8234,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -8222,8 +8252,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -8237,7 +8267,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "muse-video：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "muse-video：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/muse-video.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -8262,7 +8292,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "muse-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "muse-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "muse-video：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -8280,7 +8310,7 @@ name: muse-video
 description: "觸發：用 Muse 做片、muse.ai、Muse Video 2 生片、Meta Muse 生首幀與影片後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Muse（muse.ai），用 Muse Image 2 與 Muse Video 2 一鏡一鏡生成，再用 ffmpeg 組成短片"
-  version: "0.4.0"
+  version: "0.4.1"
   last-updated: "2026-12-30"
 ---
 
@@ -8337,7 +8367,7 @@ python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 ## 做片流程
 
 0. 先把下面 1–10 步列成清單，做完一步勾一步；跳過的留在清單上並寫原因。
-1. **工具評估**：照 `video-tool-evaluation` 在片資料夾寫 `TOOL_EVALUATION.md`。使用者同意用 Muse 之後，選填列 `paid-muse-video` 才寫 `selected`。
+1. **工具評估**：照 `video-tool-evaluation` 在片資料夾寫 `TOOL_EVALUATION.md`。素材來源先問：這支片另外要配樂、音效或 B-roll 時（工作流自己生成的不算），來源不設預設，規劃時一次問完各用素材庫、AI 生成、程式合成（只有配樂、音效）還是不需要，記進 `TOOL_EVALUATION.md` 的〈素材來源〉表後照做；沒有人可以問就寫「待問」並停在規劃（`video-creation-automation/references/quick-intake.md`〈素材來源〉）。使用者同意用 Muse 之後，選填列 `paid-muse-video` 才寫 `selected`。
 2. **分鏡**：寫 `shots.json`（欄位見下節），提示詞照 [references/prompting.md](references/prompting.md)。同一個人或同一樣重要道具出現在兩鏡以上，就在 `sheets` 寫一張設定圖，並放進每一個看得到它的鏡的 `references`。在片資料夾跑 `python3 "$M/muse_stage.py" plan shots.json`，要 `errors=0`，WARN 逐條處理或說明。**人工關卡：使用者確認分鏡與總生成秒數。**
 3. **旁白先做**（有 `voiceover` 鏡才做）：走 `voice-reply --use narration`，先問男聲或女聲，存成 `work/<shot_id>/voice.wav`；要晚一點開口就在檔案前面留靜音。再跑 `plan shots.json --work-dir work`，旁白比鏡頭長就先改 `duration_s`，不要等影片生完才發現。
 4. **送出前檢查**：`python3 "$F/flow_stage.py" gate --route paid-muse-video --start .` 要通過（混用 Flow 鏡時，`--route paid-google-flow` 也要過）。開專用視窗、確認已登入、開「新副聊天室」（不在主對話拍片）、看一次剩餘用量並告訴使用者。**這一步起，每一則訊息都照 [references/muse-ui.md](references/muse-ui.md)〈送出一則訊息〉送**：`fill` 填字 → `type_text` 補一個空白 → 重讀畫面找「傳送」→ 已經同意才按。第一則送 `muse_stage.py ask-tools` 印的文字：只問工具規格、不生成，但也會用掉一點用量，所以和下一步一起取得同意。回答和 prompting.md 不同時以回答為準並回報；「外層工具沒有長度與比例欄位、內層有」是已知的，`message` 的寫法兩種都適用。

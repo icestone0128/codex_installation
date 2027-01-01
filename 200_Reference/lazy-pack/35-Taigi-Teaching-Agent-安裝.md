@@ -318,7 +318,7 @@ ollama rm SARC-Taigi-LLM-12b:latest hf.co/Speech-AI-Research-Center/SARC-Taigi-L
 
 ## 內建安裝腳本內容
 
-以下內容與 repo 腳本 `200_Reference/scripts/taigi-teaching-agent/install_taigi_teaching_agent.sh` 相同。
+以下內容與 repo 腳本 `200_Reference/scripts/taigi-teaching-agent/install_taigi_teaching_agent.sh` 相同。這是一個檔案的內容：存成 `install_taigi_teaching_agent.sh` 後用 `bash install_taigi_teaching_agent.sh` 執行，不要整段貼進終端機（裡面的 `set -e` 與 `exit 1` 在互動式終端機會把視窗關掉）。
 
 ````bash
 #!/usr/bin/env bash

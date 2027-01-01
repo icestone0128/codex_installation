@@ -99,7 +99,7 @@ node "$S/hyperframes/scripts/plugin-cli.mjs" --version
 
 兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{SYNC_ROOT}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{SYNC_ROOT}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
 
-````bash
+`````bash
 bash <<'LAZYPACK_INSTALL_EOF'
 set -e
 
@@ -140,13 +140,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -158,8 +158,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -173,7 +173,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -198,7 +198,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -215,7 +215,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.7"
+  version: "0.5.0"
   last-updated: "2026-12-28"
 ---
 
@@ -389,6 +389,24 @@ upload, or material output boundary not already approved by the user/project.
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
   Sensitive content uses only local Apple voices
   (`voice-reply --engine say --voice-gender female|male`).
+- 素材來源先問（2027-01-01 使用者更正，不設預設）：片子需要配樂、音效或 B-roll 時，規劃階段用選項一次問完三種各用哪一種
+  （素材庫／AI 生成／程式合成〔只有配樂、音效〕／這支片不需要；使用者交代時講明的不重問），在 `TOOL_EVALUATION.md` 最後加一節：
+
+  ```markdown
+  ## 素材來源
+
+  | 種類 | 來源 | 誰在何時決定 |
+  | :-- | :-- | :-- |
+  | 配樂 | 素材庫 | 王小明 2027-01-01 |
+  | 音效 | 程式合成 | 王小明 2027-01-01 |
+  | B-roll | 不需要 | 王小明 2027-01-01 |
+  ```
+
+  評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
+  生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
+  本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Free-licence music the agent fetches goes through `asset-music-library`
@@ -547,7 +565,7 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
 | audio-song-generation | Suno, or media-asset-kit song-vocals (YuE2 / ACE-Step 1.5 XL) | not-needed | The video uses an approved instrumental BGM file and nobody sings on it. | If a sung track is requested later, ask about Suno first, then whether the use is commercial, before choosing YuE2 or ACE-Step. |
 | audio-sfx-synth | code-animation-video sfx_synth.py (sfx_engine) | not-needed | The edit keeps the approved BGM and adds no designed sound effects. | If cuts, pop-ins or stickers later need effects, build a cue sheet from the cut list and render it offline. |
-| audio-score-generation | media-asset-kit MiniMax Music 3 score, synth_score.py fallback | not-needed | The user already supplied an approved instrumental BGM file. | If no licensed music is available later, follow the music-options list before generating a bed. |
+| audio-score-generation | media-asset-kit MiniMax Music 3 score (AI 生成), bgm_synth.py (程式合成) | not-needed | The user already supplied an approved instrumental BGM file. | If that file is withdrawn, ask the person again which source to use for music and update 〈素材來源〉 before generating anything. |
 | audio-hyperframes-measure | HyperFrames audio, normalize-audio and beats | not-needed | Loudness and ducking are measured on the FFmpeg mix with `mix_audio.py` and ffmpeg loudnorm; there is no HyperFrames timeline to write volumes into. | Use `audio --json` with the default local quality if a HyperFrames composition is added; `--quality best` uploads to HeyGen and needs approval. |
 | audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
 | caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
@@ -570,6 +588,14 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
+
+## 素材來源
+
+| 種類 | 來源 | 誰在何時決定 |
+| :-- | :-- | :-- |
+| 配樂 | 使用者提供 | 王小明 2027-01-01（交代時給了配樂檔） |
+| 音效 | 不需要 | 王小明 2027-01-01 |
+| B-roll | 不需要 | 王小明 2027-01-01 |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
 
 # video-tool-evaluation/references/tool-catalog.md
@@ -669,7 +695,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (no Suno plan needed; quote credits, `--yes` only after consent; the licence to publish or sell its songs is unconfirmed and the user carries that risk, so say so in the reason, and pick another source when a platform or client asks for proof of licence), otherwise, with a paid Suno plan (a free plan cannot download, so it counts as no Suno), the agent drives the Suno web Custom mode in the user's signed-in browser and downloads there (no other Suno relay services); without either, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT, and `sfx_extra.py`): offline, seeded sounds — UI and motion (`whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed), retro games, alerts and countdowns, everyday devices, drums, cartoon and film accents, weather beds; `sfx_synth.py list` names all of them — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: this row is chosen only when the person picked "AI 生成" or "程式合成" for music in the 〈素材來源〉 table (asked once while planning; there is no default source and no automatic fallback from the library to generation). AI generation: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue). Program synthesis: `code-animation-video/scripts/bgm_synth.py` (licence-free, exact beat and length; `synth_score.py` is its compatibility entry). This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `bgm_synth.py` recipe (the compatibility presets of the old `synth_score.py` moods, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -1367,13 +1393,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -1385,8 +1411,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -1400,7 +1426,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "hyperframes：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "hyperframes：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/hyperframes.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -1425,7 +1451,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "hyperframes：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "hyperframes：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "hyperframes：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -54615,7 +54641,7 @@ Local and free (u2net, Apache-2.0; the first run downloads the model). Full guid
 - Where sounds land and how loud: `npx hyperframes audio <file> --json` (onsets, moments, loudness, silence). Keep the default `--quality local`; `--quality best` uploads to HeyGen and may bill.
 - Fades, gain, ducking lanes, effect chains and buses on placed tracks: [mixing.md](mixing.md).
 - Sound effects: the bundled set in this skill's `assets/sfx/` (`manifest.json`, `CREDITS.md`; Pixabay Content License, so not for a project that asks for CC0 or CC BY only; copy the files you use into the project's `assets/`), then `media-asset-kit` (CC0 Freesound library, `media_kit.py sfx`). Never HeyGen's catalog or Openverse downloads without a `video-tool-evaluation` row.
-- Music: the person's own track first. Otherwise ask, or use a route the evaluation selected (for example `media-asset-kit`'s local Music 3 score on a capable Mac); with none, deliver silent and say how to add one ([sound.md](sound.md)).
+- Music: the person's own track first. Otherwise ask which source to use this time (library, AI generation, program synthesis, or none: there is no default; the answer goes into the 〈素材來源〉 table of `TOOL_EVALUATION.md`) and use that route (for example `media-asset-kit`'s local Music 3 score when the person chose AI generation on a capable Mac); with none chosen or nobody to ask, deliver silent and say how to add one ([sound.md](sound.md)).
 
 ## Audio-reactive data
 
@@ -55566,7 +55592,7 @@ The person's own track first, as given. Else（本機）use a music route the pr
 
 With no music source (none of the above), deliver silent and say so in one line with how to add one. Do not spend the run building an audio chain or writing music in code: nobody can hear whether it is good.
 
-> 本機註記（2026-12-29，music）：上面這句和 `code-animation-video` 的做法不同，在這台以 `code-animation-video` 為準。它的 `SKILL.md`〈工作流程〉「聲音先行」（2026-11-26 使用者決定）把順序定成：使用者自己的曲子 → MiniMax Music 3（`media-asset-kit`）→ 都不能用時才用該技能現成的 `scripts/synth_score.py` 生成原創配樂；所以「沒有音樂來源」在這台是指這三個都走不通。上面那句仍然適用的部分：不在製作途中臨時寫新的合成程式或自己組一條音訊處理鏈。例外：使用者要無聲、片子是靜音播放用的，或使用者說不要程式生成的配樂，就照上面那句交無聲並說明怎麼補。用了 `synth_score.py` 要在交付說明寫明是程式生成、只量過沒聽過，請對方聽一次。
+> 本機註記（2026-12-29，2027-01-01 改，music）：上面這句在這台照全域規則〈影片素材來源先問〉讀：配樂從哪裡來不設預設，規劃時問使用者這一次用哪一種（使用者自己的曲子／素材庫／AI 生成，例如 `media-asset-kit` 的 MiniMax Music 3／程式合成，`code-animation-video` 的 `scripts/bgm_synth.py`，舊名 `synth_score.py`／不要配樂），記進 `TOOL_EVALUATION.md` 的〈素材來源〉表後照做；所以「沒有音樂來源」在這台是指使用者選了不要配樂，或還沒有人可以問（這時停在規劃、不自己選）。上面那句仍然適用的部分：不在製作途中臨時寫新的合成程式或自己組一條音訊處理鏈。用了 `bgm_synth.py` 要在交付說明寫明是程式生成、只量過沒聽過，請對方聽一次。
 
 ## 4. Effects
 
@@ -55588,7 +55614,7 @@ Few and exact: every effect has a cause on screen, and too many read as a templa
 - Rotate two or three takes of a repeated sound; the same whoosh on every cut is the most common tell.
 - Over strong music, a typing-heavy film can drop the clicks and keys. No synthesised tones, chimes or dings.
 
-> 本機註記（2026-12-29，effects）：「No synthesised tones, chimes or dings」和 `code-animation-video/references/motion-design.md`〈10. 聲音〉不同，在這台以那一節為準：點擊、按鍵、彈出、短提示音、和弦鈴聲這類介面聲音先用該技能的 `scripts/sfx_synth.py` 合成（同樣的指令永遠產生同一個檔），真實世界的聲音才用錄音素材。條件照那一節：每個聲音對得到畫面上有起點的動作、有音高的和配樂同一個調、整組用 `cues` 拉到響度目標。上面那句仍然適用的部分：對不到畫面動作的裝飾提示音不加，也不臨時自己寫合成程式。例外：使用者指定只用錄音素材，或 `code-animation-video` 沒有安裝，就只用本節開頭的兩個音效來源。
+> 本機註記（2026-12-29，2027-01-01 改，effects）：「No synthesised tones, chimes or dings」和 `code-animation-video/references/motion-design.md`〈10. 聲音〉不同，在這台以那一節與全域規則〈影片素材來源先問〉為準：音效用素材庫、AI 生成、程式合成還是不需要，規劃時問使用者，不設預設。他選程式合成時，點擊、按鍵、彈出、短提示音、和弦鈴聲這類介面聲音用該技能的 `scripts/sfx_synth.py`（同樣的指令永遠產生同一個檔）；選素材庫時用錄音素材。條件照那一節：每個聲音對得到畫面上有起點的動作、有音高的和配樂同一個調、整組用 `cues` 拉到響度目標。上面那句仍然適用的部分：對不到畫面動作的裝飾提示音不加，也不臨時自己寫合成程式。`code-animation-video` 沒有安裝時沒有程式合成這個選項。
 
 ## 5. Levels
 
@@ -64814,13 +64840,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -64832,8 +64858,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -64847,7 +64873,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "hyperframes-cli：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "hyperframes-cli：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/hyperframes-cli.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -64872,7 +64898,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "hyperframes-cli：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "hyperframes-cli：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "hyperframes-cli：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -65231,6 +65257,7 @@ description: "觸發：跑 HyperFrames CLI（init、capture、lint、check、sna
 - New video plans: for `init` inside a new plan, or any request that still needs tool, provider, asset, speech, motion, caption or renderer choices, invoke `video-tool-evaluation` first and validate `TOOL_EVALUATION.md`. Direct operational commands (`lint`, `check`, `snapshot`, `preview`, `render`, `doctor`, `info`) use the approved project evaluation; return to the evaluation when a request crosses a cloud, cost, download, privacy or framing boundary.
 - After `init`, replace the generated project `AGENTS.md` and `CLAUDE.md` (they point at `/media-use` and `skills update`) with the short local note in `references/init-and-scaffold.md`.
 - Four-box projects: render to `100_Todo/projects/<video-project>/01_Final_Output/<name>.mp4` with `-o`, not the CLI default `renders/`.
+  > 本機註記（2027-01-01）：這一條在這台不照做。成片先算到專案的 `renders/`（`-o renders/<name>.mp4`），用 `code-animation-video/scripts/check_render.py` 量過，再用它的 `deliver.py renders/<name>.mp4 <…>/01_Final_Output/` 搬進成品資料夾；沒量過的片不直接算進 `01_Final_Output/`。`code-animation-video` 的 `hf_cli.py render` 與 `make_pilot.py` 對指到成品資料夾的輸出路徑都會以 2 停下（大小寫、符號連結、`..`、子資料夾都算）；直接下 `npx hyperframes render` 不經過那道檢查，所以更要照這個順序。
 
 ## Commands
 
@@ -66883,13 +66910,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -66901,8 +66928,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -66916,7 +66943,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "hyperframes-registry：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "hyperframes-registry：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/hyperframes-registry.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -66941,7 +66968,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "hyperframes-registry：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "hyperframes-registry：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "hyperframes-registry：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -69070,13 +69097,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -69088,8 +69115,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -69103,7 +69130,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "remotion-to-hyperframes：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "remotion-to-hyperframes：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/remotion-to-hyperframes.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -69128,7 +69155,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "remotion-to-hyperframes：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "remotion-to-hyperframes：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "remotion-to-hyperframes：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -74435,13 +74462,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -74453,8 +74480,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -74468,7 +74495,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "agent-wrapped：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "agent-wrapped：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/agent-wrapped.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -74493,7 +74520,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "agent-wrapped：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "agent-wrapped：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "agent-wrapped：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -74781,6 +74808,15 @@ the local `hyperframes` skill; `scripts/local.test.mjs` checks that they stay so
   and messages whose `origin.kind` is not `human` (task notifications, scheduled triggers,
   messages from other sessions), counted in `diagnostics` as `nonInteractiveRecords` and
   `automaticMessages`; the Codex reader already counted interactive threads only.
+- `scripts/surfaces.py` (ChatGPT reader): `--source` takes the unpacked export folder or one or
+  more conversation files and merges an export split into `conversations-000.json`,
+  `conversations-001.json`, … (upstream read one file and raised on a folder); matching node
+  IDs still count once. A damaged conversation or node is left out and counted
+  (`skippedConversations`, `skippedNodes`) instead of failing the run; a spoken prompt counts
+  by its `audio_transcription` text (`spokenPrompts`); an image- or file-only prompt is not
+  counted and is reported (`promptsWithoutText`); a wrong source ends with a one-line message.
+  `scripts/logs.py` `summary()` adds `repeatedOtherScripts` (short repeats not in English, up
+  to 20 characters); `repeated` is unchanged.
 - `scripts/build.mjs`: `--help` and `-h` print a usage line and exit 0 instead of a stack
   trace; nothing else changed.
 - `scripts/picker.py`: prints a usage line for `--help` and for a wrong argument count
@@ -74814,7 +74850,7 @@ name: agent-wrapped
 description: "觸發：做我的 Wrapped、Claude／Codex／ChatGPT Wrapped、AI 年度回顧影片。只讀本機歷史不上傳，做 60 秒直式片。"
 metadata:
   short-description: "用本機 Claude／Codex／ChatGPT 歷史做 60 秒年度回顧影片"
-  version: "0.2.1"
+  version: "0.3.0"
   last-updated: "2026-12-30"
 ---
 
@@ -74839,7 +74875,7 @@ metadata:
 
 ## 輸入
 
-- **來源**：Claude Code、Codex、ChatGPT 匯出（解壓後的 `conversations.json`），或只用回憶、筆記的原版 HyperFrames 主題（`agent`）。對方點名哪個 App 的 Wrapped，或點名原版 HyperFrames 外觀，就照那一種做，並在片上與回報寫明來源。只說「做我的 Wrapped」沒點名時，先用一句話問要哪一種，不自己預設：「要做 Claude（橘色 3D 片，用 Claude Code 歷史）、Codex（Codex 對話介面，用 Codex 歷史）、ChatGPT（ChatGPT 對話介面，要你的匯出檔），還是原版 HyperFrames（玻璃緞帶，任何來源或只用回憶）？」目前所在的 App 列第一個。無人值守又沒點名時不做真實片，把這句問題留在回報。
+- **來源**：Claude Code、Codex、ChatGPT 匯出（解壓後的資料夾；裡面是 `conversations.json`，或分片的 `conversations-000.json`、`conversations-001.json`…），或只用回憶、筆記的原版 HyperFrames 主題（`agent`）。對方點名哪個 App 的 Wrapped，或點名原版 HyperFrames 外觀，就照那一種做，並在片上與回報寫明來源。只說「做我的 Wrapped」沒點名時，先用一句話問要哪一種，不自己預設：「要做 Claude（橘色 3D 片，用 Claude Code 歷史）、Codex（Codex 對話介面，用 Codex 歷史）、ChatGPT（ChatGPT 對話介面，要你的匯出檔），還是原版 HyperFrames（玻璃緞帶，任何來源或只用回憶）？」目前所在的 App 列第一個。無人值守又沒點名時不做真實片，把這句問題留在回報。
 - **期間**：預設今年 1 月 1 日到今天（含），時區預設 `Asia/Taipei`；對方給的日期、專案、對話範圍或「只要預覽」都照他的。
 - **片上的名字**：對方給的名字，或 `You`。
 
@@ -74852,10 +74888,10 @@ metadata:
    ```sh
    python3 -B "$SKILL/scripts/surfaces.py" claude --zone "$ZONE" --start "$START" --end "$END" > "$PRIVATE/claude.json"
    python3 -B "$SKILL/scripts/surfaces.py" codex --zone "$ZONE" --start "$START" --end "$END" > "$PRIVATE/codex.json"
-   python3 -B "$SKILL/scripts/surfaces.py" chatgpt --source "$EXPORT/conversations.json" --zone "$ZONE" --start "$START" --end "$END" > "$PRIVATE/chatgpt.json"
+   python3 -B "$SKILL/scripts/surfaces.py" chatgpt --source "$EXPORT" --zone "$ZONE" --start "$START" --end "$END" > "$PRIVATE/chatgpt.json"
    ```
 
-   對方明說要把 Codex 裡匯入的舊對話一起算時，改用 `python3 -B "$SKILL/scripts/logs.py" --zone … --start … --end … > "$PRIVATE/stats.json"`（`--native-only` 排除匯入）。想做「某個字講了幾次」的特寫就加 `--term <字>`。對方只給某個專案、某幾段對話、一份匯出或只要回憶時，只用那些，不掃整個歷史：Claude 用 `--source ~/.claude/projects/<專案資料夾>`（資料夾名是專案的完整路徑，英數字以外的字元都換成 `-`）或 `--source <某個對話的 .jsonl>`；Codex 的讀取器不能只挑一個專案，改用 Codex 的對話工具讀那個專案的幾段對話（見〈三 Agent adapter〉）或走回憶模式；ChatGPT 給只含那些對話的匯出檔。讀取器印出 `No eligible prompts for this date range.`（結束代碼 1）表示有讀到對話檔、只是這段期間沒有算得進去的提示，先問要不要放寬期間；印出 `No Claude Code session files`、`looks like the Claude Code folder` 或 `is not a Claude Code session file` 表示 `--source` 指錯了地方（例如指到 `~/.claude` 或 `history.jsonl`）；印出找不到 Codex 歷史或欄位對不上時，改用範圍內的回憶、筆記或看得到的對話；什麼都沒有就請對方給兩三個可以公開的亮點，不自己編。
+   對方明說要把 Codex 裡匯入的舊對話一起算時，改用 `python3 -B "$SKILL/scripts/logs.py" --zone … --start … --end … > "$PRIVATE/stats.json"`（`--native-only` 排除匯入）。想做「某個字講了幾次」的特寫就加 `--term <字>`。對方只給某個專案、某幾段對話、一份匯出或只要回憶時，只用那些，不掃整個歷史：Claude 用 `--source ~/.claude/projects/<專案資料夾>`（資料夾名是專案的完整路徑，英數字以外的字元都換成 `-`）或 `--source <某個對話的 .jsonl>`；Codex 的讀取器不能只挑一個專案，改用 Codex 的對話工具讀那個專案的幾段對話（見〈三 Agent adapter〉）或走回憶模式；ChatGPT 給只含那些對話的匯出檔。ChatGPT 的 `--source` 給解壓後的資料夾就好（也可以給一個或多個 `conversations*.json`）：分片會自動合併，同一則訊息只算一次；壞掉的對話會略過並記在 `diagnostics.skippedConversations`，只有圖片或檔案、沒有字的提問不算提示（`promptsWithoutText`），語音提問照聽寫的字算（`spokenPrompts`），被編輯掉的舊分支也各算一次——數字和介面上看到的有出入時照這幾項向對方說明。印出 `No conversations.json or conversations-000.json in …` 或 `ChatGPT export not found` 表示資料夾指錯或還沒解壓。讀取器印出 `No eligible prompts for this date range.`（結束代碼 1）表示有讀到對話檔、只是這段期間沒有算得進去的提示，先問要不要放寬期間；印出 `No Claude Code session files`、`looks like the Claude Code folder` 或 `is not a Claude Code session file` 表示 `--source` 指錯了地方（例如指到 `~/.claude` 或 `history.jsonl`）；印出找不到 Codex 歷史或欄位對不上時，改用範圍內的回憶、筆記或看得到的對話；什麼都沒有就請對方給兩三個可以公開的亮點，不自己編。
 4. **寫 `story.json`**（放 `$WORK/story.json`）：欄位與長度上限照 [references/story.md](references/story.md)，格式照 [claude.json](references/claude.json)（Claude）或 [demo.json](references/demo.json)（其他主題）；真實片不寫 `demo`，不抄範例內容，缺的數字就讓那段省略，不用猜的補。判斷規則見〈寫故事的判斷〉。片上要顯示的欄位本來就會原樣寫進 HyperFrames 專案（虛構範例實測：除了 `evidence`，只有 Claude 片給了 `termAside` 時沒上片的 `why`，與改寫成月日的 `busiestDate` 不在專案裡；`why` 本來就照上片的標準寫），所以 `evidence` 只寫來源位置與核對方式（哪個 App、哪一天、用哪個指令數的），不貼對話原文、路徑或客戶名稱，放在任務資料夾就不會比專案本身多洩漏什麼。讀完的原始計數 JSON 逐檔 `trash`（例如 `trash "$PRIVATE/claude.json"`）。
 
    **建置前先給本人確認（關卡）。** `story.json` 寫好後，把會上片的內容列成一張清單貼在對話裡，他回「可以」才進第 5 步：
@@ -74910,7 +74946,7 @@ metadata:
 ## 踩坑
 
 - 範例 `references/claude.json`、`references/demo.json` 是虛構的，`demo: true` 會在片上印出 `FICTIONAL DEMO`。
-- **版型與計數器只認英文。** 重複提示只收 39 字以內、英文字母開頭的短句；心情關鍵字只有英文。中文為主的歷史，`repeated` 與 `cues` 常常是空的（用真實的中文歷史實測過），那幾段就省略。片上的介面字也是英文；要放中文字時，主題本身沒有中文字型，照〈個人風格優先序〉第 ② 順位用 `arry-personal-style.yaml` 的內文字型（沒有這個檔就用 Noto Sans TC），照 `hyperframes` 的 `references/format.md`〈Fonts〉把字型檔放進專案 `assets/fonts/` 並加 `@font-face`，渲染後抽格確認字形。
+- **版型與計數器只認英文。** 重複提示只收 39 字以內、英文字母開頭的短句；心情關鍵字只有英文。中文為主的歷史，`repeated` 與 `cues` 常常是空的（用真實的中文歷史實測過），那幾段就省略；非英文的重複短句（20 字以內）另外列在 `repeatedOtherScripts`，要用就照下一句放中文字型。片上的介面字也是英文；要放中文字時，主題本身沒有中文字型，照〈個人風格優先序〉第 ② 順位用 `arry-personal-style.yaml` 的內文字型（沒有這個檔就用 Noto Sans TC），照 `hyperframes` 的 `references/format.md`〈Fonts〉把字型檔放進專案 `assets/fonts/` 並加 `@font-face`，渲染後抽格確認字形。
 - 心情關鍵字也會命中貼上的範例、反話與否定句，一定要回原文看。
 - Codex 讀取器只算互動對話（`threads.source` 是 `vscode` 或 `cli`、不是子代理）；其他來源（例如非互動執行）不算。
 - Claude 讀取器算：主對話檔裡本人送出的訊息（桌面 App、終端機 CLI、IDE）。不算：`entrypoint` 是 `sdk-` 開頭的對話（`claude -p` 與 SDK 程式，提示與 token 都不算）、`origin.kind` 不是 `human` 的訊息（背景工作完成通知、排程觸發、別的對話傳來的訊息）、子代理檔、tool 結果、hook 與本機指令的輸出。排掉的筆數在輸出的 `diagnostics`（`nonInteractiveRecords`、`automaticMessages`，算的是整個來源、不分日期）。實測時桌面 App 與終端機 CLI 的對話都帶 `entrypoint` 欄位，背景通知與排程觸發都帶 `origin.kind`，所以靠欄位就分得開。
@@ -91564,13 +91600,13 @@ Use [claude.json](claude.json) as a schema example. Build with `--surface claude
 - For a word close-up, pass `--term "your word"` to surfaces.py with the original scope and cutoff. Copy the term and matching termCounts value into `term` (up to 20 characters) and `termCount`, then add a short `termAside` (up to 54 characters). This counts prompts mentioning the term. Cite the count and explain the title in evidence.why. Without a term, the film uses why as the visual clue.
 - The foil card uses styleProp, defaulting to the Claude spark. The guide carries the clock and heart. Hourly bars, dates, all labels, rankings and the closing card are derived from the current story. Fewer scenes keep the underlying music and omit the full-length sound-effects track.
 
-The surface reader uses Python 3.9+ with zoneinfo. For Codex it counts only native interactive messages and uses zstd on PATH for compressed usage logs. For Claude Code it reads top-level session JSONL files in ~/.claude/projects. For ChatGPT supply an unpacked conversations.json file. --source can override the Codex home or Claude projects directory. It returns a short private list of cues. Confirm the excerpts directly against the source before including them.
+The surface reader uses Python 3.9+ with zoneinfo. For Codex it counts only native interactive messages and uses zstd on PATH for compressed usage logs. For Claude Code it reads top-level session JSONL files in ~/.claude/projects. For ChatGPT pass --source the unpacked export folder, or one or more of its conversations.json / conversations-000.json files. --source can override the Codex home or Claude projects directory. It returns a short private list of cues. Confirm the excerpts directly against the source before including them.
 
 - To add the opening joke, pass both sunny and spicy objects. Each takes day (up to 22 characters), quote (up to 46, without enclosing quotes) and tag (up to 58). Add evidence.moods with the source of both. The prompts with a praise or issue keyword are counted per local date, one hit in each category per message up to 350 characters, in English. Most mentions wins. Break ties by earliest date or state a tie. The keywords can match pasted examples, irony or negations. Verify the selected words independently. This is playful word counting, never a diagnosis.
 - For token records, set tokens to the positive integer count, tokenDate (up to 23 characters), tokenJoke (75), tokenScope (54) and evidence.tokens. The visual rounds large numbers. When logs are partial, state coverage and use the largest *observed* day. Omit unsupported numbers. Do not infer token totals from word counts, costs or subscription details.
 - Codex tokenLeaders aggregates increases in cumulative total_tokens from dated token_count events across top-level interactive rollouts. This includes cached input in the reported total. Repeated snapshots count once. Review missingRollouts, invalid and differentThreadTotals in diagnostics. An active session can change while the scan runs.
 - Claude Code groups dated usage by assistant message ID, falling back to request ID. The sum covers input, cache writes, cache reads and output across available main sessions. It excludes nested agent files. These counters can include activity without a text prompt that day. They measure tokens processed and include repeated context. Do not interpret them as words the person typed or use the two products' totals to rank them against each other.
-- ChatGPT counts visible user text nodes once by message ID across the supplied conversation branches. It does not estimate daily token usage. For an export with multiple files, combine and deduplicate matching node IDs before aggregating, or explicitly label a subset.
+- ChatGPT counts visible user text nodes once by message ID across the supplied conversation branches. It does not estimate daily token usage. The reader merges an export split into numbered files and counts matching node IDs once; label a subset explicitly when only some files are supplied. Check diagnostics: skippedConversations (damaged, left out), promptsWithoutText (image or file only, not counted), spokenPrompts (counted by their transcription), repeatedConversations. repeatedOtherScripts lists short repeats that are not English; the stock layouts carry no CJK font.
 
 ## Required for all stories
 
@@ -93284,6 +93320,103 @@ test("the ChatGPT reader counts each visible user message once and reads the exp
   assert.equal(fingerprint(exportDir), before);
 });
 
+// Made-up ChatGPT export pieces shared by the split-export tests below.
+const gptAt = Date.UTC(2026, 11, 1, 9) / 1000;
+const gptNode = (id, role, parts, extra = {}) => ({ message: { id, author: { role }, create_time: gptAt, content: { parts: Array.isArray(parts) ? parts : [parts] }, metadata: extra } });
+const gptRead = (...sources) => python([path.join(dir, "surfaces.py"), "chatgpt", ...oneDay, "--source", ...sources]);
+
+test("the ChatGPT reader merges a split export given as a folder or as several files and counts shared messages once", { skip: !py }, () => {
+  const exportDir = path.join(scratch, "chatgpt-split");
+  fs.mkdirSync(exportDir);
+  const first = [
+    { id: "a", mapping: { n1: gptNode("m1", "user", "plan the trip"), n2: gptNode("m2", "assistant", "sure") } },
+    { id: "b", mapping: { n3: gptNode("m3", "user", "plan the trip") } },
+  ];
+  // Conversation b appears again in the second file with one more message.
+  const second = [
+    { id: "b", mapping: { n3: gptNode("m3", "user", "plan the trip"), n4: gptNode("m4", "user", "book the hotel") } },
+    { id: "c", mapping: { n5: gptNode("m5", "user", "pack the bags") } },
+  ];
+  const files = [path.join(exportDir, "conversations-000.json"), path.join(exportDir, "conversations-001.json")];
+  fs.writeFileSync(files[0], JSON.stringify(first));
+  fs.writeFileSync(files[1], JSON.stringify(second));
+  fs.writeFileSync(path.join(exportDir, "export_manifest.json"), JSON.stringify({ export_files: files.map((f) => ({ path: path.basename(f) })) }));
+  fs.writeFileSync(path.join(exportDir, "user.json"), JSON.stringify({ id: "made-up" }));
+  const before = fingerprint(exportDir);
+  for (const sources of [[exportDir], files, [files[1], files[0], files[0]]]) {
+    const run = gptRead(...sources);
+    assert.equal(run.status, 0, run.stderr);
+    const got = JSON.parse(run.stdout);
+    assert.equal(got.prompts, 4, sources.join(" "));
+    assert.equal(got.chats, 3);
+    assert.equal(got.diagnostics.exportFiles, 2);
+    assert.equal(got.diagnostics.conversations, 3);
+    assert.equal(got.diagnostics.repeatedConversations, 1);
+  }
+  // An unpacked archive often sits one folder deeper than the folder the person names.
+  const outer = path.join(scratch, "chatgpt-outer");
+  fs.mkdirSync(outer);
+  fs.cpSync(exportDir, path.join(outer, "export-2026"), { recursive: true });
+  const nested = gptRead(outer);
+  assert.equal(nested.status, 0, nested.stderr);
+  assert.equal(JSON.parse(nested.stdout).prompts, 4);
+  assert.equal(fingerprint(exportDir), before);
+});
+
+test("the ChatGPT reader names a wrong source in one line instead of a stack trace", { skip: !py }, () => {
+  const empty = path.join(scratch, "chatgpt-empty");
+  fs.mkdirSync(empty);
+  fs.writeFileSync(path.join(empty, "user.json"), "{}");
+  const broken = path.join(scratch, "chatgpt-broken.json");
+  fs.writeFileSync(broken, "{not json");
+  const other = path.join(scratch, "chatgpt-other.json");
+  fs.writeFileSync(other, JSON.stringify({ export_files: [] }));
+  for (const [source, message] of [
+    [empty, /No conversations\.json or conversations-000\.json/],
+    [path.join(empty, "conversations.json"), /not found/],
+    [broken, /is not valid JSON/],
+    [other, /does not hold a list of conversations/],
+  ]) {
+    const run = gptRead(source);
+    assert.equal(run.status, 1, source);
+    assert.match(run.stderr, message);
+    assert.doesNotMatch(run.stderr, /Traceback/);
+  }
+  const twoHomes = python([path.join(dir, "surfaces.py"), "claude", ...oneDay, "--source", empty, empty]);
+  assert.equal(twoHomes.status, 2);
+  assert.match(twoHomes.stderr, /one --source/);
+});
+
+test("the ChatGPT reader skips a damaged conversation, counts spoken prompts and reports what it left out", { skip: !py }, () => {
+  const exportDir = path.join(scratch, "chatgpt-odd");
+  fs.mkdirSync(exportDir);
+  const image = { content_type: "image_asset_pointer", asset_pointer: "file-service://file-MADEUP" };
+  const conversations = [
+    { id: "damaged", mapping: [] },
+    "not a conversation",
+    { id: "d", mapping: { n0: "not a node", n1: gptNode("m1", "user", "繼續"), n2: gptNode("m2", "user", "繼續"), n3: gptNode("m3", "user", "ok"), n4: gptNode("m4", "user", "ok") } },
+    { id: "e", mapping: {
+      n5: gptNode("m5", "user", [image]),
+      n6: gptNode("m6", "user", [{ content_type: "audio_transcription", text: "what is the weather", direction: "in" }, { content_type: "audio_asset_pointer", asset_pointer: "sediment://file_MADEUP" }]),
+      n7: gptNode("m7", "assistant", [{ content_type: "audio_transcription", text: "sunny", direction: "out" }]),
+    } },
+  ];
+  fs.writeFileSync(path.join(exportDir, "conversations.json"), JSON.stringify(conversations));
+  const run = gptRead(exportDir);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stderr, /skipped 2 damaged conversation/);
+  const got = JSON.parse(run.stdout);
+  assert.equal(got.prompts, 5);
+  assert.equal(got.chats, 2);
+  assert.equal(got.diagnostics.skippedConversations, 2);
+  assert.equal(got.diagnostics.skippedNodes, 1);
+  assert.equal(got.diagnostics.promptsWithoutText, 1);
+  assert.equal(got.diagnostics.spokenPrompts, 1);
+  // The film's English-only list stays as it was; other scripts go to their own list.
+  assert.deepEqual(got.repeated, [{ text: "ok", count: 2 }]);
+  assert.deepEqual(got.repeatedOtherScripts, [{ text: "繼續", count: 2 }]);
+});
+
 test("build.mjs prints its usage for --help and -h instead of a stack trace", () => {
   for (const flag of ["--help", "-h"]) {
     const run = cp.spawnSync(process.execPath, [path.join(dir, "build.mjs"), flag], { encoding: "utf8", cwd: scratch });
@@ -93407,11 +93540,16 @@ def summary(rows):
     days=C(str(r[1].date()) for r in rows)
     threads=C(r[0] for r in rows)
     short=C(r[2].casefold() for r in rows if re.fullmatch(r"[A-Za-z][A-Za-z ',!?-]{0,38}",r[2]))
+    # 本機：`repeated` keeps the upstream English-only rule the film's layout was made for. Short
+    # repeats in any other script (up to 20 characters) are listed apart, so a history written
+    # mostly in Chinese does not come back empty; putting them on screen needs a CJK font.
+    other=C(r[2].casefold() for r in rows if re.fullmatch(r"[^\W\d_A-Za-z](?:[^\W\d_]|[ ',!?，！？、。～-]){0,19}",r[2]))
     counts=sorted(days.items(),key=lambda v:(-v[1],v[0]))
     return dict(first=min(days),last=max(days),prompts=len(rows),imported=sum(r[3]for r in rows),chats=len(threads),activeDays=len(days),
         busiestDate=counts[0][0],onBusiestDate=counts[0][1],hours=[hours[i] for i in range(24)],
         peakHours=[i for i in range(24) if hours[i]==max(hours.values())],longestChat=max(threads.values()),
-        repeated=[{'text':s,'count':n} for s,n in short.most_common(14) if n>1])
+        repeated=[{'text':s,'count':n} for s,n in short.most_common(14) if n>1],
+        repeatedOtherScripts=[{'text':s,'count':n} for s,n in other.most_common(14) if n>1])
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('--zone',required=True);cli.add_argument('--start',type=dt.date.fromisoformat,required=True)
@@ -94063,14 +94201,61 @@ def codex_tokens(root,report):
         if prev!=account:report['differentThreadTotals']+=1
         report['comparedThreads']+=1
 
-def chatgpt(path):
-    # A local ChatGPT conversations.json file. Each unique user-authored node once.
-    for c in json.loads(path.read_text(encoding='utf-8')):
-        for k,n in c.get('mapping',{}).items():
-            m=n.get('message') or {}
-            if m.get('author',{}).get('role')!='user' or m.get('metadata',{}).get('is_visually_hidden_from_conversation'):continue
-            text=' '.join(t for t in m.get('content',{}).get('parts',[]) if isinstance(t,str))
-            yield c.get('id') or c.get('conversation_id'),instant(m.get('create_time')),text,False,m.get('id') or k
+EXPORT_PART=re.compile(r'conversations(?:[-_]\d+)?\.json',re.I)
+
+def chatgpt_files(sources):
+    # 本機：an unpacked ChatGPT export holds conversations.json, or for larger accounts numbered
+    # parts (conversations-000.json, conversations-001.json, ...) next to an export_manifest.json.
+    # A source is one such file, or a folder holding them directly or one level down.
+    files=[]
+    for source in sources:
+        if source.is_dir():
+            found=sorted(p for p in source.iterdir() if p.is_file() and EXPORT_PART.fullmatch(p.name))
+            if not found:found=sorted(p for d in sorted(source.iterdir()) if d.is_dir() for p in d.iterdir() if p.is_file() and EXPORT_PART.fullmatch(p.name))
+            if not found:raise SystemExit('No conversations.json or conversations-000.json in '+str(source)+'. Pass the unpacked ChatGPT export folder or its conversation files.')
+            files+=found
+        elif source.is_file():files.append(source)
+        else:raise SystemExit('ChatGPT export not found: '+str(source)+'. Pass the unpacked export folder or its conversation files.')
+    seen=set();out=[]
+    for p in files:
+        key=p.resolve()
+        if key not in seen:seen.add(key);out.append(p)
+    return out
+
+def chatgpt(sources,report):
+    # Local ChatGPT conversation files. Each unique user-authored node once: select() drops a
+    # node ID it has already seen, so a conversation repeated across parts is not counted twice.
+    chats=set()
+    for path in chatgpt_files(sources):
+        try:data=json.loads(path.read_text(encoding='utf-8-sig'))
+        except ValueError:raise SystemExit(path.name+' is not valid JSON. Unpack the export again.')
+        if isinstance(data,dict) and isinstance(data.get('mapping'),dict):data=[data]
+        if not isinstance(data,list):raise SystemExit(path.name+' does not hold a list of conversations. Pass conversations.json or the numbered conversations-000.json parts.')
+        report['exportFiles']+=1
+        for c in data:
+            # 本機：one damaged conversation is left out and counted; the rest are still read.
+            if not isinstance(c,dict) or not isinstance(c.get('mapping'),dict):report['skippedConversations']+=1;continue
+            cid=c.get('id') or c.get('conversation_id')
+            if cid in chats:report['repeatedConversations']+=1
+            else:chats.add(cid);report['conversations']+=1
+            for k,n in c['mapping'].items():
+                if not isinstance(n,dict):report['skippedNodes']+=1;continue
+                m=n.get('message') or {}
+                try:
+                    if m.get('author',{}).get('role')!='user' or m.get('metadata',{}).get('is_visually_hidden_from_conversation'):continue
+                    parts=m.get('content',{}).get('parts',[]) or []
+                    # 本機：a spoken prompt keeps its words in an audio_transcription part.
+                    spoken=[t['text'] for t in parts if isinstance(t,dict) and t.get('content_type')=='audio_transcription' and isinstance(t.get('text'),str)]
+                    text=' '.join([t for t in parts if isinstance(t,str)]+spoken)
+                    when=instant(m.get('create_time'))
+                except (AttributeError,TypeError,ValueError):report['skippedNodes']+=1;continue
+                if not text.strip():
+                    if any(isinstance(t,dict) for t in parts):report['promptsWithoutText']+=1  # image or file only: not counted as a prompt
+                    continue
+                if spoken:report['spokenPrompts']+=1
+                yield cid,when,text,False,m.get('id') or k
+    if report['skippedConversations']:
+        print('note: skipped '+str(report['skippedConversations'])+' damaged conversation(s); the rest were counted.',file=sys.stderr)
 
 def moods(rows):
     # These are independent counts of lexical cues, not estimates of sentiment.
@@ -94090,7 +94275,7 @@ def collect(surface,home,zone,start,end,as_of,terms,inspect=None):
     usage=[];report=Counter()
     if surface=='claude':data=claude(home,usage,report)
     elif surface=='codex':data=records(home)
-    elif surface=='chatgpt':data=chatgpt(home)
+    elif surface=='chatgpt':data=chatgpt(home,report)
     else:raise ValueError('Unknown source')
     rows=[r for r in select(data,zone,start,end,True) if not as_of or r[1]<=as_of]
     if inspect:inspect(rows)
@@ -94110,11 +94295,15 @@ if __name__=='__main__':
     ap.add_argument('surface',choices=['claude','codex','chatgpt'])
     ap.add_argument('--zone',required=True);ap.add_argument('--start',type=dt.date.fromisoformat,required=True)
     ap.add_argument('--end',type=dt.date.fromisoformat,required=True);ap.add_argument('--as-of',type=dt.datetime.fromisoformat)
-    ap.add_argument('--source',type=Path);ap.add_argument('--term',action='append',default=[])
+    ap.add_argument('--source',type=Path,nargs='+',help='claude, codex: one folder. chatgpt: the unpacked export folder, or one or more conversations*.json files');ap.add_argument('--term',action='append',default=[])
     a=ap.parse_args()
     if a.as_of and a.as_of.tzinfo is None:ap.error('Give --as-of a UTC offset')
-    root=a.source or dict(claude=Path.home()/'.claude/projects',codex=Path(os.getenv('CODEX_HOME',Path.home()/'.codex'))).get(a.surface)
-    if not root:ap.error('Pass --source /path/to/conversations.json')
+    if a.surface=='chatgpt':
+        if not a.source:ap.error('Pass --source /path/to/unpacked-export (or its conversations*.json files)')
+        root=a.source
+    else:
+        if a.source and len(a.source)>1:ap.error('Pass one --source for '+a.surface)
+        root=a.source[0] if a.source else dict(claude=Path.home()/'.claude/projects',codex=Path(os.getenv('CODEX_HOME',Path.home()/'.codex')))[a.surface]
     print(json.dumps(collect(a.surface,root,ZoneInfo(a.zone),a.start,a.end,a.as_of,a.term),indent=2))
 AGENT_LAZYPACK_AGENT_WRAPPED_SCRIPTS_SURFACES_PY_C183A18C9F
 
@@ -95149,7 +95338,7 @@ if [ -n "$lazypack_backup" ]; then
 fi
 test -f "{{SYNC_ROOT}}/skills/agent-wrapped/SKILL.md" && echo "agent-wrapped installed for Codex, Claude, and AntiGravity"
 LAZYPACK_INSTALL_EOF
-````
+`````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
 

@@ -174,11 +174,13 @@ references/verified-runs.md
 scripts/catalog.py
 scripts/motion_pick.py
 scripts/motion_review.py
+scripts/ref_breakdown.py
 scripts/validate_catalog.py
 tests/fixture_catalog.py
 tests/test_catalog.py
 tests/test_motion_pick.py
-tests/test_motion_review.py'
+tests/test_motion_review.py
+tests/test_ref_breakdown.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -186,13 +188,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -204,8 +206,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -219,7 +221,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "motion-craft：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "motion-craft：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/motion-craft.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -244,7 +246,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "motion-craft：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "motion-craft：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "motion-craft：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -262,13 +264,13 @@ name: motion-craft
 description: "觸發：定分鏡、挑轉場、做字卡、排節奏、畫圖解、做網頁或簡報動態，或嫌動態太普通太亂太慢；查動態做法目錄後用自己的工具重做。"
 metadata:
   short-description: "動態做法目錄：依情境查轉場、字卡、節奏、圖解與原則自查"
-  version: "0.2.2"
-  last-updated: "2026-12-30"
+  version: "0.3.1"
+  last-updated: "2027-01-01"
 ---
 
 # 動態做法目錄（motion-craft）
 
-一份可以查的目錄：四百多條「畫面怎麼動、怎麼排」的做法與原則，整理自六個公開的動態設計參考，全部用自己的話重寫。做影片、簡報、網頁的技能在設計階段自己來查、自己挑，不必等使用者開口。這個技能只提供目錄、查詢與自查三支腳本，不產出成品。
+一份可以查的目錄：四百多條「畫面怎麼動、怎麼排」的做法與原則，整理自六個公開的動態設計參考，全部用自己的話重寫。做影片、簡報、網頁的技能在設計階段自己來查、自己挑，不必等使用者開口。這個技能只提供目錄、查詢、自查與參考片段拆解，不產出成品。
 
 ## 什麼時候用
 
@@ -300,9 +302,10 @@ python3 scripts/motion_pick.py --principles --media slides                   # �
 python3 scripts/motion_pick.py --list-kinds                                  # 14 個類別與條數
 ```
 
-- `--need` 比對名稱、什麼時候用、觀眾看到什麼；多個詞都中的排前面，「什麼時候不要用」命中的排最後並標出。同樣的指令永遠得到同樣的順序。原則類不混進 `--need` 的結果，要看加 `--include-principles` 或 `--kind principle`。
+- `--need` 比對名稱、什麼時候用、觀眾看到什麼；排序看加權分數：少見的詞、整個詞命中、命中在名稱上的比較重，到處都有的單字（跳、亮、停）只算半個詞；常見的另一種說法（柱狀圖／長條、typewriter／打字）和三個字以上的詞命中一半也算一部分。「什麼時候不要用」命中的排最後並標出（那個詞同時也是這一條的主題時不算）。同樣的指令永遠得到同樣的順序。原則類不混進 `--need` 的結果，要看加 `--include-principles` 或 `--kind principle`。
 - `--media` 是 `code-animation`（HTML 加 GSAP 時間軸）、`live-footage`（實拍剪輯）、`slides`、`web`；做法欄也會印那個媒介的。
 - `--used` 傳入這支片已經用過的條目，結果會避開：同一種手法全片只當一次主角。
+- `--used-from <紀錄檔>`（可重複，配 `--used-last N`，預設 3）：同系列的片用。讀紀錄檔裡標題含「用過紀錄」那一節的表，取最後幾列「開場」與「動作」兩種欄裡目錄認得的代號一起避開，讓開場手法與招牌動作不和最近兩三支重複；轉場、配樂欄不讀。紀錄檔是 `code-animation-video` 的品牌筆記，或 `video-creation-automation` 專案 `DESIGN.md` 的「沿用規格」。沒有那張表只印一行說明，不算錯。
 - 其他：`--verified-only`、`--json`、`--group <組>`（配 `--principles`）、`--all`。結束代碼 0 有結果、1 沒結果（會印最接近的類別與建議）、2 參數錯。
 
 ## 查到之後怎麼用
@@ -311,8 +314,22 @@ python3 scripts/motion_pick.py --list-kinds                                  # 1
 2. **同一手法不重複當主角**：把選定的代號記在分鏡或設計文件，下一次查時傳給 `--used`。
 3. **用我們自己的工具重做**：照條目的步驟、秒數與緩動，在該媒介的技能裡實作；可以換的只有內容、座標與腳本裡的字，時間關係不要改掉。各媒介怎麼落地見 [references/how-to-apply.md](references/how-to-apply.md)。
 4. **看提醒**：條目標了「含模糊」「會動到寬高」「用到裁切」「用到描線」的，先過 lint 並抽格確認；標「含回彈」的，預設改成純減速落定；標「含重複動作」的，次數算成有限次。
-5. **沒標「已實跑」的條目，用之前先過 lint 並抽格看**。目前只有二十幾條在本機實跑過（`--verified-only` 可列），其餘的做法是整理時寫下的，沒有算圖驗過。完整一條裡每一欄做法後面會寫「已實跑」或「未驗證」。
+5. **沒標「已實跑」的條目，用之前先過 lint 並抽格看**。目前只有四十幾條在本機實跑過（`--verified-only` 可列），其餘的做法是整理時寫下的，沒有算圖驗過。完整一條裡每一欄做法後面會寫「已實跑」或「未驗證」。
 6. **做完自查**：`python3 scripts/motion_review.py checklist --media <媒介>` 逐項對；HTML 影片專案另跑 `python3 scripts/motion_review.py scan <專案資料夾>`（只警告）。
+
+## 使用者給了一段參考影片（「像這一段」）
+
+使用者指著一段影片說要那樣的轉場或動作時，先量再查，不憑印象套條目。請他給**本機檔**與時間範圍（幾秒就好）：
+
+```bash
+python3 scripts/ref_breakdown.py <片.mp4> --from 12.0 --to 15.0 --out <草稿資料夾>/ref-<名稱> [--fps 10] [--media live-footage]
+```
+
+- 它每秒抽 10 格做成接觸表 `sheet.jpg`，量每格之間的變化，找出每一段動作的起訖，寫 `breakdown.md` 草稿：每段的秒數、長度、節奏（停多久再動），和「最像哪一類」的候選（硬切、白閃、過黑、往一邊擦、快轉場、交叉淡化、慢推）。
+- **候選是照變化量猜的，不是結論**。打開接觸表逐格看，在草稿的「看了接觸表之後」欄寫下實際是什麼，再照草稿最後印的 `motion_pick.py` 指令查目錄，挑到的條目用自己的工具重做；秒數照量到的，不照條目的預設。
+- 只吃本機檔：給網址會以 2 停下，不下載。一次最多 30 秒。輸出資料夾已有同名檔就停下，不蓋。
+- 只學時間與節奏。參考片的畫面、字、標誌、配色不搬；接觸表只給自己看，不放進成品也不交付。
+- 量不到任何動作時結束代碼 1（範圍給錯，或那一段本來就靜止）。
 
 ## 目錄裡沒有合適的，或使用者想要更特別的效果
 
@@ -353,7 +370,8 @@ python3 scripts/motion_pick.py --list-kinds                                  # 1
 | :-- | :-- |
 | `scripts/motion_pick.py` | 查目錄（上面的指令） |
 | `scripts/motion_review.py checklist` | 把原則條目印成自查清單；`--group plan\|timing\|ease\|staging\|sound\|review`、`--all` |
-| `scripts/motion_review.py scan <資料夾>` | 讀 HTML 影片專案的原始碼，數幾種數得準的寫法：無限循環、`from()`、第 0 秒的 `set`、沒掛在時間軸上的補間、2 秒以內的位移或縮放用線性緩動、錯開總長超過 0.5 秒、CSS 動畫與計時器、沒種子的亂數、表情符號。只警告；`--strict` 才以 1 結束。`.html`、`.css`、`.js`、`.mjs`、`.cjs`、`.ts`、`.tsx`、`.jsx` 都掃；引號裡與正規表示式字面值裡的 `/*` 不算註解。讀不了的檔（例如不是 UTF-8）列成「未掃」，第一行會寫「結果不完整」，`--strict` 時也算 1 |
+| `scripts/motion_review.py scan <資料夾>` | 讀 HTML 影片專案的原始碼，數幾種數得準的寫法：無限循環、`from()`、第 0 秒的 `set`、沒掛在時間軸上的補間、2 秒以內的位移或縮放用線性緩動、錯開總長超過 0.5 秒（只數補間所在那一頁的元素，包在 `<template>` 裡的子頁面也數；程式產生的元素仍標「未量」）、CSS 動畫與計時器、沒種子的亂數、表情符號。只警告；`--strict` 才以 1 結束。`.html`、`.css`、`.js`、`.mjs`、`.cjs`、`.ts`、`.tsx`、`.jsx` 都掃；引號裡與正規表示式字面值裡的 `/*` 不算註解。讀不了的檔（例如不是 UTF-8）列成「未掃」，第一行會寫「結果不完整」，`--strict` 時也算 1 |
+| `scripts/ref_breakdown.py` | 把使用者給的本機參考片段密集抽格、量出動作起訖與節奏，寫接觸表與拆解草稿（會在 `--out` 寫檔；其他腳本都是唯讀） |
 | `scripts/validate_catalog.py` | 檢查目錄資料（欄位、代號唯一、類別與媒介、互相指向、表情符號、程式片段行數、來源與授權、對帳表）；資料夾裡多出不認得的 `.json`（類別檔名打錯、同步衝突副本）也算錯 |
 | `scripts/catalog.py` | 目錄的單一載入函式 `load_catalog()`；其他腳本都經過它 |
 
@@ -383,8 +401,8 @@ python3 scripts/motion_pick.py --list-kinds                                  # 1
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只呼叫 `scripts/` 的 Python 腳本（Python 3.9 以上、只用標準庫、唯讀、不連網）；從其他技能叫用時寫 `python3 "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" …`。
-- Codex adapter：在終端機執行；沙盒只需要讀取本技能資料夾，不需要寫入或網路。
+- 共用步驟：三個 Agent 都只呼叫 `scripts/` 的 Python 腳本（Python 3.9 以上、只用標準庫、不連網；除了 `ref_breakdown.py` 要 ffmpeg 並在指定的 `--out` 寫三個檔，其餘唯讀）；從其他技能叫用時寫 `python3 "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" …`。
+- Codex adapter：在終端機執行；沙盒只需要讀取本技能資料夾，不需要網路；`ref_breakdown.py` 另需要寫入 `--out` 指的草稿資料夾。
 - Claude adapter：在終端機執行；查到的精簡結果直接留在對話裡，不另存檔。
 - AntiGravity adapter：在終端機執行，用法相同。
 - Fallback：不能執行腳本時，直接讀 `assets/catalog/<類別>.json`（一行一條），照「什麼時候用」自己挑。
@@ -1052,7 +1070,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/camera.json" <<'AGENT_LA
  "count": 12,
  "entries": [
   {"id":"sc-basic-3d-scene","name":"卡片散在空間逐站飛過","kind":"camera","media":["code-animation","slides","web"],"use_when":["要講三步驟、路線圖或幾個並列概念，想讓每一步都像走進新章節","最後需要一個把全部步驟收在同一畫面的總覽"],"avoid_when":["卡片上字很多、需要長時間閱讀","同一段已經有別的大幅運鏡","步驟超過五個（飛行次數太多會暈）"],"viewer_sees":"幾張大卡以不同位置、角度、大小放在同一個立體空間。鏡頭對正第一張停著讓人讀，再飛到第二張（世界跟著轉約 38 度）、第三張（整張卡原本橫躺 90 度，鏡頭轉過去把它擺正），飛行途中會先退遠一點看到其他卡。最後一次拉到高處，三張卡同時入鏡，旁邊留白放總結句。","timing":{"seconds":[6,9],"ease":"飛行用起步穩、落點很軟的不對稱緩入緩出（原始曲線 0.62,0,0.16,1，GSAP 可用 power3.inOut 近似）；每段飛行 0.93 至 1.07 秒，有旋轉的段不要短於 0.93 秒，因為觀眾要時間看懂世界在轉。每站停至少 1 秒。","beats":"每站的停留對一句旁白；飛行放在句與句之間的換氣處。卡片標題在落定前約 0.27 秒開始由下往上露出，落定時剛好讀得到。"},"how":{"code_animation":"1. 外層容器設 perspective 2600px，內層 world 設 transform-style: preserve-3d。2. 每張卡用 translate3d＋rotateX/Y/Z＋scale 擺好自己的姿態（例：第二站 x1690,y-260,z-650,rotateY -38；第三站 rotateZ 90；總覽站 scale 2.7）。3. 鏡頭＝world 的反向變換：把卡片的正向變換倒著寫、每個量取負（縮放取倒數）：先 scale(1/s)，再依序 rotateZ(-rz)、rotateY(-ry)、rotateX(-rx)，最後 translate3d(-x, -y, -z)。4. 用一個代理物件存目前的 x/y/z/rx/ry/rz/s，時間軸上用 fromTo 逐段補間，onUpdate 把字串寫到 world 的 transform。5. 飛行中段把 s 額外乘上 1＋0.3×sin(π×進度)，讓鏡頭退遠三成再推回。6. 停留時極慢推近 1.5%，離焦的卡片透明度降到 0.22 至 0.85、模糊最多 7px。","live_footage":null,"slides_web":"簡報或網頁可用同一套 CSS 3D：world 的 transform 在換頁時切換，網頁用 transition 約 1 秒（影片渲染不可用 transition，要用時間軸）。reveal.js 類工具沒有這種空間，需自己寫容器。"},"pairs_with":["sc-terminal-3d","sc-overhead-camera-moves"],"pairs_hint":["飛行時一聲短的氣流聲"],"pitfalls":["反向變換的旋轉順序寫錯，單軸看不出來，多軸的站會歪","橫躺那一站的字在鏡頭轉正前是倒的，文案要短；一支片只用一次","perspective 要約為最大 z 深度的三倍，否則邊緣變形","總覽後沒有回程，適合當段落收尾","離焦卡片不要暗到看不見，否則空間感消失"],"caution":["blur","3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"basic-3d-scene（references/shots/camera/basic-3d-scene.md；demos/camera/basic-3d-scene/）"}],"aliases":["basic-3d-scene"],"verified":false},
-  {"id":"sc-crash-zoom-punch","name":"全景一拍急推到特寫","kind":"camera","media":["code-animation","live-footage","slides","web"],"use_when":["要在一個畫面裡點名某一張卡或某個數字，語氣是「看這個」","旁白講到關鍵字，需要一個瞬間的視覺重音"],"avoid_when":["目標區域的素材解析度不夠放大兩倍以上","同一支片已經急推兩次","語氣平緩、只是請觀眾慢慢看（改用慢推）"],"viewer_sees":"先停在全景約 1 秒，畫面極慢地往前靠。鏡頭先往後退 3% 左右蓄力，接著 0.2 秒內衝到目標特寫。落點有兩種：一種衝過頭再縮回 3 至 6%（有彈性）；一種到位就停、畫面抖幾下很快收乾（有重量）。之後停 1.5 秒讓人讀特寫，旁邊可帶出一組大數字。","timing":{"seconds":[2.5,4.5],"ease":"急推 0.2 秒（0.13 至 0.27 秒），用越來越快的緩入（power3.in 或 expo.in），超過 0.33 秒就只是普通推近。彈回款再用 0.17 秒縮回；撞停款用位移 14px、約 0.2 秒內指數衰減的抖動。前面停至少 1 秒，後面停至少 1.5 秒。","beats":"急推到位的那一格對旁白的重音字或音樂重拍；彈回或抖動在重拍後自然收掉。"},"how":{"code_animation":"1. 把整個畫面包在一層 stage，transformOrigin 設在目標中心。2. 0 至 1.07 秒 scale 1→1.02 慢靠；1.07 至 1.33 秒 scale 退到 0.97。3. 1.33 至 1.53 秒 fromTo scale 0.97→2.48（彈回款）或→2.35（撞停款），ease power3.in。4. 彈回款：接 0.17 秒 scale 2.48→2.34，ease power2.out。撞停款：到位後用 6 格的 x/y 位移關鍵格（±14、∓9、±5、∓3、±1、0），不要用亂數。5. 急推那幾格可疊三四層半透明的前後格當拖影，抖動段保持清楚。6. 到位後周邊壓暗，目標卡加輪廓。","live_footage":"ffmpeg：用 zoompan 或 scale＋crop 搭配隨時間變化的運算式，在 6 格內把 zoom 從 1 拉到 2.3 至 2.6，中心對準目標；撞停款在到位後 6 格用 crop 的 x/y 加遞減位移。來源最好是 4K，輸出 1080p 才不會糊。","slides_web":"網頁可用 CSS transform: scale 加 transform-origin，duration 0.2 秒、ease-in；簡報的縮放轉場（Morph／神奇移動）設最短時間可近似，但做不出抖動。"},"pairs_with":["sc-scan-bracket-sweep","sc-impact-feedback"],"pairs_hint":["到位時一聲短促的撞擊聲","急推段一聲 whoosh"],"pitfalls":["目標放大後字糊：目標區要用高解析素材或按放大後尺寸排版","彈回和抖動不要同時用","抖動幅度超過 20px 會像故障，低於人眼可感的幅度又等於沒做","拖影只包急推那幾格，抖動段要清楚"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"crash-zoom-punch（references/shots/camera/crash-zoom-punch.md；demos/camera/crash-zoom-punch/）"}],"aliases":["crash-zoom-punch"],"verified":false},
+  {"id":"sc-crash-zoom-punch","name":"全景一拍急推到特寫","kind":"camera","media":["code-animation","live-footage","slides","web"],"use_when":["要在一個畫面裡點名某一張卡或某個數字，語氣是「看這個」","旁白講到關鍵字，需要一個瞬間的視覺重音"],"avoid_when":["目標區域的素材解析度不夠放大兩倍以上","同一支片已經急推兩次","語氣平緩、只是請觀眾慢慢看（改用慢推）"],"viewer_sees":"先停在全景約 1 秒，畫面極慢地往前靠。鏡頭先往後退 3% 左右蓄力，接著 0.2 秒內衝到目標特寫。落點有兩種：一種衝過頭再縮回 3 至 6%（有彈性）；一種到位就停、畫面抖幾下很快收乾（有重量）。之後停 1.5 秒讓人讀特寫，旁邊可帶出一組大數字。","timing":{"seconds":[2.5,4.5],"ease":"急推 0.2 秒（0.13 至 0.27 秒），用越來越快的緩入（power3.in 或 expo.in），超過 0.33 秒就只是普通推近。彈回款再用 0.17 秒縮回；撞停款用位移 14px、約 0.2 秒內指數衰減的抖動。前面停至少 1 秒，後面停至少 1.5 秒。","beats":"急推到位的那一格對旁白的重音字或音樂重拍；彈回或抖動在重拍後自然收掉。"},"how":{"code_animation":"1. 把整個畫面包在一層 stage，transformOrigin 設在目標中心。2. 0 至 1.07 秒 scale 1→1.02 慢靠；1.07 至 1.33 秒 scale 退到 0.97。3. 1.33 至 1.53 秒 fromTo scale 0.97→2.48（彈回款）或→2.35（撞停款），ease power3.in。4. 彈回款：接 0.17 秒 scale 2.48→2.34，ease power2.out。撞停款：到位後用 6 格的 x/y 位移關鍵格（±14、∓9、±5、∓3、±1、0），不要用亂數。5. 急推那幾格可疊三四層半透明的前後格當拖影，抖動段保持清楚。6. 到位後周邊壓暗，目標卡加輪廓。","live_footage":"ffmpeg：用 zoompan 或 scale＋crop 搭配隨時間變化的運算式，在 6 格內把 zoom 從 1 拉到 2.3 至 2.6，中心對準目標；撞停款在到位後 6 格用 crop 的 x/y 加遞減位移。來源最好是 4K，輸出 1080p 才不會糊。","slides_web":"網頁可用 CSS transform: scale 加 transform-origin，duration 0.2 秒、ease-in；簡報的縮放轉場（Morph／神奇移動）設最短時間可近似，但做不出抖動。"},"pairs_with":["sc-scan-bracket-sweep","sc-impact-feedback"],"pairs_hint":["到位時一聲短促的撞擊聲","急推段一聲 whoosh"],"pitfalls":["目標放大後字糊：目標區要用高解析素材或按放大後尺寸排版","彈回和抖動不要同時用","抖動幅度超過 20px 會像故障，低於人眼可感的幅度又等於沒做","拖影只包急推那幾格，抖動段要清楚"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"crash-zoom-punch（references/shots/camera/crash-zoom-punch.md；demos/camera/crash-zoom-punch/）"}],"aliases":["crash-zoom-punch"],"verified":"2027-01-01","verified_how":["code_animation"],"verify_note":"2027-01-01 實跑的是撞停款。"},
   {"id":"sc-cursor-flyover","name":"游標帶路逐區飛近看","kind":"camera","media":["code-animation","slides","web"],"use_when":["一個頁面有三四個功能區，要一鏡看完又保留它們的相對位置","示範「點這裡會發生什麼」，要讓觀眾跟著游標看"],"avoid_when":["功能區超過五個","頁面素材解析度不夠放大到 1.3 倍","每個功能需要講很久（停留只有不到 1 秒）"],"viewer_sees":"先看到整頁全貌。游標先出發、沿一條微彎的弧線移到第一個功能區，鏡頭晚一點點跟上並推近。游標停一拍後按下，出現一圈擴散的圓環，介面隨即有反應（數字換掉、開關滑過去、圖表長高）。依序走完四區後，鏡頭拉回全貌，四處的變化同時留在畫面上。","timing":{"seconds":[6,9],"ease":"鏡頭三個量（x、y、縮放）用起步乾脆、落點很軟的緩入緩出（原始曲線 0.55,0,0.18,1，GSAP 用 power3.inOut 近似），每段 0.67 秒；游標移動 0.53 秒；每站總長約 1.47 秒，其中停留 0.8 秒，短於 0.5 秒就變成掃過。拉回全貌 0.8 秒。","beats":"四次點擊等距，可對在音樂的拍子或旁白每講一個功能的第一個字。"},"how":{"code_animation":"1. 把頁面按原尺寸畫在一個比畫面大的世界畫布（例 2400×1500），全貌縮放 0.66、特寫 1.3，以要讀的字在畫面上至少 40px 高反推。2. 鏡頭公式：translate(960 − x×s, 540 − y×s) scale(s)，x/y 是要對準的世界座標。3. 游標放在畫面座標（不跟著縮放），先動，鏡頭晚約 0.07 秒起步。4. 站與站之間縮放額外退 8% 再推回。5. 游標到位後約 0.2 秒按下：scale 1→0.84 用 0.1 秒，再用 back.out 彈回。6. 每次點擊放一個 80px 圓環，0.6 秒內 scale 0.3→1.5 並淡出。7. 介面反應在按下後 0.07 秒才開始。","live_footage":"螢幕錄影素材：用 ffmpeg zoompan 分段指定中心與倍率做逐區推近；游標與圓環用疊層 PNG 序列或 drawbox/overlay 加上。錄影本身的游標若已存在，就只做鏡頭與圓環。","slides_web":"網頁：外層 div 用 CSS transform 切換對準點，游標是另一個絕對定位元素。簡報：每區一頁，用縮放轉場，游標用移動路徑動畫。"},"pairs_with":["sc-crash-zoom-punch","sc-type-and-filter"],"pairs_hint":["每次點擊一聲輕的 click 音效"],"pitfalls":["鏡頭還在動就點擊，介面反應會被運動模糊吃掉；游標與鏡頭的時間要成對調整","走訪順序要相鄰（順時針或 Z 字），對角跳會暈","亮底介面的運動模糊不要太重，否則像失焦","換成直式畫面時所有對準點要重標，不可直接沿用"],"caution":["overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"cursor-flyover（references/shots/camera/cursor-flyover.md；demos/camera/cursor-flyover/）"}],"aliases":["cursor-flyover"],"verified":false},
   {"id":"sc-depth-layer-moves","name":"三層不同速度橫移出景深","kind":"camera","media":["code-animation","live-footage","slides","web"],"use_when":["平面截圖要看起來有厚度，例如橫向瀏覽一排卡片或一整頁","需要一個安靜但有質感的過場畫面，最後停在主角上"],"avoid_when":["只有單一張圖、拆不出前中後層","內容需要逐字閱讀的密集文字"],"viewer_sees":"畫面往一側滑動，遠處的整頁背景動得最慢而且微糊偏淡，中間一排卡片清楚、是主要閱讀對象，最前面幾個放大的小標籤很快掠過鏡頭。標題字固定不動。滑到主角卡片正好在畫面中央時停下，主角微微浮起、加上描邊。","timing":{"seconds":[4,5.5],"ease":"橫移用不對稱緩入緩出（原始曲線 0.45,0,0.18,1；GSAP power2.inOut 或 power3.inOut），約 4.3 秒；主角浮起晚於停定約 0.27 秒、用 0.73 秒。","beats":"適合鋪在一整句旁白底下；主角浮起那一拍對旁白提到它的名字。"},"how":{"code_animation":"1. 三層各一個容器，共用一個位移量 D：背景層 x = 0.35D（放大一級、模糊 5px、飽和度 0.7）、中景 0.7D（不模糊）、前景 1.4D（模糊 7px）。標題層不動。2. D 的總量由「中景停下時主角卡在畫面中心」反推：D = −中景所需位移 ÷ 0.7。3. 一條 fromTo 同時驅動三層：\n tl.fromTo(bg,{x:0},{duration:4.3,ease:'power2.inOut',x:0.35*D},0.2)\n   .fromTo(mid,{x:0},{duration:4.3,ease:'power2.inOut',x:0.7*D},0.2)\n   .fromTo(fg,{x:0},{duration:4.3,ease:'power2.inOut',x:1.4*D},0.2)\n   .fromTo(hero,{scale:1},{duration:0.73,ease:'power3.out',scale:1.035},4.1);\n4. 模糊掛在層內的小元素上，不要掛在鋪滿畫面的整層。","live_footage":"實拍或截圖素材：把背景、主體、前景物各自去背成獨立圖層，用 ffmpeg overlay 的 x 運算式給三種速度（比例 0.35：0.7：1.4），背景層加 gblur 與 eq 降飽和。","slides_web":"網頁：scroll 視差同一原理，三層 translateX 乘不同係數。簡報：三組物件用相同時間、不同距離的移動路徑。"},"pairs_with":["sc-element-body-moves","sc-wall-reveal-moves"],"pitfalls":["層與層的速度差至少兩倍才看得出來；層數不要超過四層","沒有終點的等速橫移會像螢幕保護程式，一定要停在主角上","主要閱讀層不可模糊，且要用高解析素材","不要把一張真實頁面撕成碎片分層，整頁當一層、獨立元素另起一層"],"caution":["blur"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"depth-layer-moves（references/shots/camera/depth-layer-moves.md；demos/camera/depth-layer-moves/）"}],"aliases":["depth-layer-moves"],"verified":"2026-12-30","verified_how":["code_animation"],"verify_note":"照步驟做出來和描述一致。check 會對移出畫面的層報 escaped_container、panel_out_of_canvas 警告，屬於預期；前景物最後停的位置要避開主角。"},
   {"id":"sc-graze-face-tour","name":"貼著介面低飛元件落下","kind":"camera","media":["code-animation","slides","web"],"use_when":["要介紹一個介面的幾個區塊，想把介面拍成風景而不是截圖","介面內容要跟著鏡頭經過依序出現"],"avoid_when":["介面元件很少、撐不起連續經過","需要觀眾看清每個細節文字（斜角下字會變形）","整組要同時登場的鏡頭（那種要全體同一格落下，不要錯開）"],"viewer_sees":"鏡頭以很大的斜角貼著介面表面往前滑，側欄、頂列、清單像地形一樣掠過，遠處微糊。文字與元件一開始浮在介面上方 120 至 180px，下面有一塊同形狀的柔影；鏡頭經過時它們加速落回原位，影子同時縮小消失。整段可拆成三小段接力，段與段用短疊化銜接。","timing":{"seconds":[4,5],"ease":"落下用先慢後快、末端輕輕著地的曲線（原始 0.5,0.05,0.6,1；GSAP power2.in 接很短的 power1.out，或直接 power2.in），不要用緩出，否則像氣球飄落。鏡頭本身等速或極緩的緩入緩出。demo 是三段各 1.67 秒、段間疊化 0.23 秒。","beats":"元件依鏡頭前進方向先經過的先落；每個落地可對旁白念到該區塊名稱的時刻。"},"how":{"code_animation":"1. 外層 perspective 約 1050px，介面平面用 rotateX/rotateY 大角度傾斜並放大，沿一條路徑補間 x/y。2. 每個會落下的元件包兩層：本體與影子。本體 fromTo z（translateZ）從 150 到 0；影子是原位的模糊暗色塊，opacity 與 scale 跟著高度收斂到 0。3. 各元件的開始時間依鏡頭路徑排在整段的 20% 至 85% 之間，前一個還沒落完下一個就開始。4. 浮在空中的元件亮度提高約三成，才不會被暗部吃掉。5. 分段接力時相鄰兩段透明度要重疊至少 0.27 秒。\n tl.fromTo(el,{z:150},{duration:0.6,ease:'power2.in',z:0},t)\n   .fromTo(shadow,{opacity:0.35,scale:1.15},{duration:0.6,ease:'power2.in',opacity:0,scale:1},t);","live_footage":null,"slides_web":"網頁可用同樣的 CSS 3D 配合捲動進度；簡報不適用。"},"pairs_with":["sc-steep-tilt-glide","sc-neon-frame-orbit-drop"],"pairs_hint":["每個元件落地一聲很輕的點擊聲"],"pitfalls":["沒有影子時，浮起只會被看成一般位移，空間感不成立","影子落地時一定要歸零，固定不變的影子像貼紙","所有元件同一格落下像開關；一個落完才換下一個又太拖","段間透明度沒重疊會出現一格全黑"],"caution":["blur","3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"graze-face-tour（references/shots/camera/graze-face-tour.md；demos/camera/graze-face-tour/）"}],"aliases":["graze-face-tour"],"verified":false},
@@ -1062,7 +1080,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/camera.json" <<'AGENT_LA
   {"id":"sc-tension-camera-moves","name":"時間凍結繞看或拉遠孤立","kind":"camera","media":["code-animation","slides","web"],"use_when":["核心數字或圖表出現的那一刻，要讓觀眾覺得值得停下來看（凍結繞看）","結尾收束，要表達全片只為這一件事（拉遠孤立）"],"avoid_when":["同一鏡已經有變速或定格標註","結尾已經安排了所有元素一起合照式的收場","畫面只有單一平面加純色底（繞看時看不出鏡頭在動）"],"viewer_sees":"凍結繞看：長條圖長到一半，柱頂噴出的火花和滾動中的數字一起停在半空；鏡頭繞到側面約 52 度看一眼、慢慢漂一下再繞回來，時間恢復，圖表長完。拉遠孤立：從一張發光主卡的特寫開始往後拉，周圍八張卡由近到遠一張張熄掉、背景沉入暗色，最後只剩主卡懸在中央、靜止不動。","timing":{"seconds":[5,5.7],"ease":"凍結繞看：內容用 0.27 秒減速到停、凍結 1.73 秒、0.27 秒恢復；鏡頭繞出 0.87 秒（緩入緩出）、頂點慢漂 0.4 秒、繞回 0.73 秒。拉遠孤立：scale 2.2→0.62 用 3.67 秒 power3.out；第 1 秒起每 0.27 秒熄一張，每張 0.53 秒；結尾真的靜止至少 1.33 秒。","beats":"凍結點對旁白講出關鍵數字前的停頓或音樂抽掉的那一拍；拉遠孤立放在最後一句旁白，靜止段留給尾音。"},"how":{"code_animation":"凍結繞看：1. 內容動畫（柱子、火花、計數）放在一條子時間軸，主時間軸用 tl.to(sub,{timeScale…}) 不可靠，改成主時間軸補間子時間軸的 progress：先正常前進，再用 0.27 秒緩到停，停 1.73 秒，再緩回。2. 鏡頭是另一組補間，不受凍結影響：場景容器 perspective 1800px，rotateY 0→−52、rotateX 抬 6 度、往前 160px。3. 場景裡要有不同深度的東西（火花有 z、地面格線、遠牆）。拉遠孤立：1. 版面按 2.2 倍排好，容器 transformOrigin 鎖在主卡中心。2. 兄弟卡依距離排序後 stagger 熄滅：opacity→0、scale→0.97。3. 背景在 2 至 3.67 秒換成深色，主卡外光同時淡入。\n tl.fromTo(stage,{scale:2.2},{duration:3.67,ease:'power3.out',scale:0.62},0)\n   .to(sibs,{duration:0.53,ease:'power3.out',stagger:0.27,opacity:0,scale:0.97},1);","live_footage":"拉遠孤立可用實拍：ffmpeg zoompan 由特寫退到全景，同時用 vignette 或遮罩疊層把周圍壓黑。凍結繞看在實拍做不到（需要立體場景），寫 null 也可；只做定格可用 tpad 或 freeze。","slides_web":"簡報：拉遠孤立可用縮放轉場加其他物件淡出近似。網頁：兩式都可用 CSS 3D，適合做成捲動段落的收尾。"},"pairs_with":["sc-space-camera-moves","sc-impact-feedback"],"pairs_hint":["凍結時聲音抽掉或一聲低頻下沉","孤立後留白不加音效"],"pitfalls":["凍結期間內容必須完全靜止、鏡頭在動；兩者共用同一個時間就做不出來","硬停硬起沒有變速感，要有減速與恢復","繞超過 70 度面板會變成一張紙","熄滅順序亂掉會像故障，要由近到遠","用 transform 放大做特寫字會糊，要按放大後尺寸排版再縮小"],"caution":["3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"tension-camera-moves（references/shots/camera/tension-camera-moves.md；demos/camera/tension-camera-moves/）"}],"aliases":["tension-camera-moves"],"verified":false},
   {"id":"sc-terminal-3d","name":"終端機視窗逐窗打字","kind":"camera","media":["code-animation","slides","web"],"use_when":["要示範兩三步的指令流程，不想只是一個視窗往下捲","開發者工具的安裝或使用步驟"],"avoid_when":["指令很長或輸出超過五行","步驟超過四個","觀眾不是技術背景、看不懂終端機"],"viewer_sees":"三個終端機視窗放在立體空間的不同位置與角度。鏡頭先停在第一個，指令一個字一個字打出來、游標緊跟在字尾，停一下後輸出一行行很快地印出。鏡頭飛往下一個視窗，途中退遠到三個視窗同時入鏡再推近。最後一個視窗印出完成狀態，只有那一行發亮。","timing":{"seconds":[7,9],"ease":"飛行 1 秒，不對稱緩入緩出（power3.inOut 近似）；途中退遠量照 sin 曲線鼓起再回來。每站停 2 至 3 秒，要容得下打字約 0.67 秒、輸出約 0.67 秒、再讀至少 0.47 秒。打字每字 0.025 至 0.055 秒且不等速，空格多停 0.02 秒；輸出每行 0.2 秒淡入並左移 10px 收回，行距 0.13 秒。","beats":"打字與輸出可對鍵盤聲；旁白在輸出印完後講結果。飛行中不打字。"},"how":{"code_animation":"1. 每個視窗用 translate3d＋rotateY 擺位（x 間距約 1500px、z −220 至 +260、rotateY 正負 14 至 28 度），按實際顯示尺寸排版（例 1180×620、指令 52px、輸出 38px）。2. world 的變換＝translateZ(−退遠量) rotateX(−4) rotateY(視角−視窗角度) translate3d(−x,−y,−z)；每站留 8 至 10 度側視角，不要完全正對。3. 飛行時退遠量加上 1250×sin(π×進度^0.85)。4. 打字：把指令拆成一字一個 span，未打出的字不要用透明佔位（游標會跑到行尾），用時間軸逐字 set display 或改 innerText，間隔用固定的不等距陣列。5. 非焦點視窗模糊最多 3px、亮度降到 0.62。6. 最後留至少 0.8 秒不動。","live_footage":null,"slides_web":"網頁：可做成首頁的指令示範區，用 IntersectionObserver 觸發（影片渲染時仍須用時間軸）。簡報：每個視窗一頁、打字用逐字出現動畫，沒有空間飛行。"},"pairs_with":["sc-basic-3d-scene","sc-document-typewriter-reveal"],"pairs_hint":["鍵盤敲擊聲","完成時一聲提示音"],"pitfalls":["視窗、world、地面格線三處的變換要用同一套算式，改一處另兩處要跟著改，否則地面會滑動","側視角超過 18 度，等寬字被壓扁讀不清","等速打字像機器回放；每字超過 0.08 秒觀眾會不耐煩","輸出要像吐出來的，滑入超過 0.4 秒就像簡報動畫","畫面上的指令與輸出要是真的能跑的指令與腳本裡有的內容"],"caution":["blur","3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"terminal-3d（references/shots/camera/terminal-3d.md；demos/camera/terminal-3d/）"}],"aliases":["terminal-3d"],"verified":false},
   {"id":"lm-slow-push-hold","name":"落定後極慢推近撐住停留","kind":"camera","media":["code-animation","live-footage","slides"],"use_when":["照片、實拍或產品畫面要停幾秒讓人看，又不想完全不動","一整句旁白底下的單一畫面"],"avoid_when":["畫面主角是標題或文字卡（落定的標題要完全靜止）","片尾會被當封面的那一格","場景後半才突然開始推"],"viewer_sees":"所有東西到位之後，整個畫面用兩到四秒極慢地放大 2–4%，幾乎察覺不到，只覺得畫面還活著。","timing":{"seconds":[1.4,4.0],"ease":"等速或極輕的兩端緩（none／power1.inOut），不能看得出加減速","beats":"從所有東西到位那一刻開始，推到換場為止"},"how":{"code_animation":"只給場景最外層容器一條補間：tl.fromTo(stage,{transformOrigin:'50% 50%',scale:1},{duration:停留秒數,ease:'none',transformOrigin:'50% 50%',scale:1.03},落定時間)。照片或影片底圖可以反過來由 1.12 收到 1（2.6–3.4 秒）。元素自己的進場放在內層，慢推放在外層，兩者不搶同一個 transform。同一時間除了這個慢推，最多再一個元素在動。","live_footage":"ffmpeg zoompan。靜態圖：z='min(1+0.03*on/N,1.03)':d=N:s=輸出尺寸:fps=格率，N 是這一段的總格數，圖先放大到輸出尺寸的兩倍再做，避免抖動。影片來源用同一個算式，但 d=1（每個輸入格只出一格）。x 設成 iw/2-(iw/zoom/2)、y 設成 ih/2-(ih/zoom/2) 才是從中心推；幅度不超過 4%。","slides_web":"CSS：外層容器由 scale(1) 過渡到 scale(1.03)，時間等於停留時間、linear；簡報用「放大／縮小」強調動畫，幅度 103%。"},"check":["放大幅度 1→1.02–1.04，時長 1.4–4 秒","ease 用 none 或 power1.inOut，不用有明顯加減速的曲線","一個場景只給一層（最外層容器）做，不要每個元素各自呼吸","照片或影片底圖可反向：1.12→1 慢慢收，時長 2.6–3.4 秒","同一時間除了這個慢推，不超過一個其他元素在動"],"pairs_with":["sc-blur-slide"],"pitfalls":["每個元素各自呼吸會變成一片晃動：只給一層做","幅度超過 4% 就看得出在推，變成另一種鏡頭","既有規則把「標題落定後還在慢慢放大」列為看起來像套版的預設：只用在圖像畫面","文字跟著慢漂、呼吸或慢推時，算出來的片會一格一格跳或邊緣微閃（字只畫在整數像素上）：給那個元素加 will-change: transform，或改成短進場後完全靜止；見 code-animation-video 的 references/pitfalls.md〈文字與字型〉「文字進場之後還在一格一格跳」"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-launchmotion-*（幾乎每個範本的停留段都有一個 scale 1→1.02–1.04 的慢推）"}],"aliases":["lm-kit-slow-push-hold"],"verified":"2026-12-30","verified_how":["code_animation","live_footage"],"verify_note":"程式動畫與 ffmpeg zoompan（靜態圖與影片來源各一次）都實跑過；3% 的推近在首尾兩格比對看得出來。"},
-  {"id":"ambient-parallax","name":"前後景不同速的視差","kind":"camera","media":["code-animation","slides","web"],"use_when":["鏡頭平移、捲動敘事、有景深的插畫場景"],"avoid_when":["文字層","手機直式","容易頭暈的內容"],"viewer_sees":"畫面移動時前景移得快、背景移得慢，出現遠近感。","timing":{"seconds":[0.6,3.0],"ease":"各層同一條兩端緩","beats":"鏡頭移動落在旁白子句上"},"how":{"code_animation":"各層包在各自的外層，同一時間補間 x：前景 D、中景 0.5D、背景 0.2D、最遠 0.1D；層數不超過三。","live_footage":"把背景與前景分層（去背）後各自做不同幅度的 zoompan 或 overlay 位移。","slides_web":"CSS：scroll-timeline 或用 transform 依捲動量乘倍率；捲動驅動的總位移小於 100 px；滑鼠驅動前景 10–20 px、背景反向 5–10 px、0.1–0.2 秒的跟隨延遲。"},"pairs_with":["pr-depth-by-speed","pr-counter-motion"],"pitfalls":["文字跟著視差，變得難讀","超過三層"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"our_rule":"hyperframes/references/motion-principles.md:14（只提到）","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/ambient-continuous.md〈Parallax〉"}],"verified":false}
+  {"id":"ambient-parallax","name":"前後景不同速的視差","kind":"camera","media":["code-animation","slides","web"],"use_when":["鏡頭平移、捲動敘事、有景深的插畫場景"],"avoid_when":["文字層","手機直式","容易頭暈的內容"],"viewer_sees":"畫面移動時前景移得快、背景移得慢，出現遠近感。","timing":{"seconds":[0.6,3.0],"ease":"各層同一條兩端緩","beats":"鏡頭移動落在旁白子句上"},"how":{"code_animation":"各層包在各自的外層，同一時間補間 x：前景 D、中景 0.5D、背景 0.2D、最遠 0.1D；層數不超過三。","live_footage":"把背景與前景分層（去背）後各自做不同幅度的 zoompan 或 overlay 位移。","slides_web":"CSS：scroll-timeline 或用 transform 依捲動量乘倍率；捲動驅動的總位移小於 100 px；滑鼠驅動前景 10–20 px、背景反向 5–10 px、0.1–0.2 秒的跟隨延遲。"},"pairs_with":["pr-depth-by-speed","pr-counter-motion"],"pitfalls":["文字跟著視差，變得難讀","超過三層"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"our_rule":"hyperframes/references/motion-principles.md:14（只提到）","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/ambient-continuous.md〈Parallax〉"}],"verified":"2027-01-01","verified_how":["code_animation"]}
  ]
 }
 AGENT_LAZYPACK_MOTION_CRAFT_ASSETS_CATALOG_CAMERA_JSON_0B66865FE4
@@ -1089,7 +1107,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/data.json" <<'AGENT_LAZY
  "entries": [
   {"id":"sc-before-after-slider-scrub","name":"前後對比拉桿先甩後慢掃","kind":"data","media":["code-animation","live-footage","slides","web"],"use_when":["同一個畫面有處理前與處理後兩版，要一鏡講清差別","修圖、調色、重構、最佳化這類「用了之後」的效果"],"avoid_when":["兩版的版面或機位不同（會被看成兩個頁面）","差別很細微、要放大才看得到","沒有真實的處理前素材"],"viewer_sees":"畫面幾乎全是處理前的樣子，左邊有一支帶圓把手的直桿。直桿先往左縮一下蓄力，接著很快甩到畫面右側約四分之三處、彈回到七成，桿子掃過的地方換成處理後的樣子。停一下後，直桿用大約五分之一的速度慢慢掃回四成的位置，最後完全靜止。","timing":{"seconds":[4,5],"ease":"蓄力 0.13 秒；快甩 0.4 秒用強緩出（power4.out），8%→76%；回彈 0.4 秒到 70%（緩入緩出）；停 0.6 秒；慢掃 1.6 秒到 40%（緩入緩出）；結尾靜止至少 1.33 秒。快慢比約 5 比 1，小於 3 比 1 就感覺不出對比。","beats":"快甩對旁白「變了」的重音；慢掃鋪在說明差別的那一句下。"},"how":{"code_animation":"1. 兩版完全疊齊，處理後在上層，外面包一個 overflow hidden 的遮罩容器。2. 不要補間 clip-path 或 width；改用「遮罩容器往右移、裡面的圖往左移同樣距離」的雙層 x 位移，讓露出的邊界跟直桿同一個 x。3. 直桿與把手跟著同一個數值。\n const p={v:8};const W=1920;\n const draw=()=>{const x=W*p.v/100;gsap.set(bar,{x});gsap.set(mask,{x:x-W});gsap.set(after,{x:W-x});};\n draw();\n tl.to(p,{duration:0.13,ease:'power2.inOut',onUpdate:draw,v:6.5},0.33)\n   .to(p,{duration:0.4,ease:'power4.out',onUpdate:draw,v:76},0.47)\n   .to(p,{duration:0.4,ease:'power2.inOut',onUpdate:draw,v:70},0.87)\n   .to(p,{duration:1.6,ease:'power2.inOut',onUpdate:draw,v:40},1.87);\n4. 把手在快甩時 scaleX 拉到最多 1.18，停下回 1。5. 「處理前／處理後」標示放在內容區空白處。","live_footage":"ffmpeg：兩段同機位素材用 blend 或 overlay 搭配隨時間變化的 crop 寬度（或 xfade 的 wipeleft 自訂進度做不到變速，建議用 crop＋overlay 的運算式）；直桿用 drawbox 跟著同一個 x 運算式。","slides_web":"網頁：常見的比較滑桿元件，進場時自動跑一次再交給使用者拖。簡報：用擦去（Wipe）動畫近似，沒有變速與直桿。"},"pairs_with":["sc-theme-switch-moves"],"pairs_hint":["快甩一聲短 whoosh","回彈一聲輕 tick"],"pitfalls":["直桿和露出邊界差一點點就穿幫，兩者要用同一個數值","處理前不要故意做醜，要用真實的舊狀態","慢掃停在四成而不是掃回原點，畫面上才留得住處理後的結果","標示不要壓到頭像或側欄等內容"],"caution":["layout-size","clip-path"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"before-after-slider-scrub（references/shots/data/before-after-slider-scrub.md；demos/data/before-after-slider-scrub/）"}],"aliases":["before-after-slider-scrub"],"verified":false},
   {"id":"sc-chart-live-moves","name":"圖表自己演出數據的事件","kind":"data","media":["code-animation","slides","web"],"use_when":["要表達系統是即時在跑的，而且中途發生一件事（即時波形）","要表達一個總數是由很多個體組成的（點群重組）","要表達成長大到原本的刻度裝不下（爆表重標）"],"avoid_when":["沒有真實的標題、軸標、單位與數字（用假資料會沒有說服力）","同一段想把三種都用上","數據差距不大，卻想用爆表來誇大"],"viewer_sees":"即時波形：曲線在右端固定位置持續寫入、舊資料往左流走，中途出現一次振幅約 2.2 倍的尖峰，讀數跳大並換成強調色，之後曲線煞停、鏡頭慢慢靠向尖峰。點群重組：320 個小圓點先散著，移動聚成三堆（各有名稱），再排成三根柱子（有軸標），最後拼成一個大數字。爆表重標：折線正常爬升，最新一個值衝破圖表上緣 226px、插進標題區，停半拍，縱軸刻度整組換掉、舊的線被壓成貼近底部，新值落回圖內並標出數字。","timing":{"seconds":[5.5,6.4],"ease":"即時波形：每格左移 8px（每秒 240px），煞停 0.47 秒用三次方緩出。點群：每一幕移動 0.8 秒、每點隨機錯開最多 0.27 秒，用帶一次過衝的彈性（back.out(1.2) 或輕的 elastic）；三幕間隔約 1.27 秒。爆表：畫線 1.4 秒，衝出 0.47 秒（帶一點過頭的緩入緩出），停 0.6 秒，重標 0.47 秒強緩出。三種結尾都要完全靜止至少 1.2 秒。","beats":"尖峰、每一幕聚集、衝破上緣，各對旁白講到那個事實的時刻；尖峰與重標各只發生一次。"},"how":{"code_animation":"即時波形：波形寫成「時間→y」的純函式（不用亂數），用代理物件 onUpdate 重畫 SVG path 或 canvas；尖峰用一個高斯形的突起加在函式上。點群：預先算好每個點在四個隊形的座標（散佈、三堆用向日葵螺旋排、柱狀格子、數字字形取樣），每一幕 fromTo x/y 並用固定種子決定錯開量；移動中的點可沿方向拉長一點。爆表：新值的線段 y 先補間到上緣外 226px，再同時做三件事：舊刻度往上飛出並淡出、新刻度滑入、舊折線 scaleY 壓扁（transformOrigin 在底線）。\n tl.fromTo(dots,{x:i=>A[i].x,y:i=>A[i].y},{duration:0.8,ease:'back.out(1.2)',delay:i=>DELAY[i],x:i=>B[i].x,y:i=>B[i].y},0.8);\n（DELAY 是建構時用帶種子的函式（如 mulberry32）算好的每點延遲陣列，每次渲染結果相同。）","live_footage":"實拍畫面上疊圖表：把圖表做成透明背景的影片（HTML 渲染成帶 alpha 的 mov 或綠幕），用 ffmpeg overlay 疊上。圖表本身無法用濾鏡做。","slides_web":"網頁：三種都適合做成捲到才播放的圖表（影片渲染仍用時間軸）。簡報：爆表重標可用兩頁加轉化（Morph）近似；另外兩種建議嵌影片。"},"pairs_with":["sc-gauge-readout-moves","sc-crash-zoom-punch"],"pairs_hint":["尖峰一聲警示短音","每幕聚集一聲 whoosh","重標一聲刷動聲"],"pitfalls":["讀數、刻度、標籤字級至少 32px，圖表要撐滿畫面而不是縮在小卡片裡","只有事件或主角用強調色，其餘保持中性，否則看不出重點","點太少拼不出數字；最後一幕的點數要剛好等於字形的取樣點數","衝出幅度太小（例如 80px）沒有爆表的感覺","數字與標籤必須是腳本或資料裡真的有的"],"caution":["overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"chart-live-moves（references/shots/data/chart-live-moves.md；demos/data/chart-live-moves/）"}],"aliases":["chart-live-moves"],"verified":false},
-  {"id":"sc-gauge-readout-moves","name":"儀表指針甩滿再落到真值","kind":"data","media":["code-animation","slides","web"],"use_when":["儀表板開場，要有系統啟動、準備就緒的儀式感（指針自檢）","單一指標有很大的跳升，例如上限變三倍（刻度帶滾動）"],"avoid_when":["數值變化很小","畫面裡已有真實儀表元件卻另外畫一組假的","需要同時比較很多指標"],"viewer_sees":"指針自檢：三個並排的圓形儀表先亮起，指針很快甩到滿刻度（270 度），掃過的刻度依序點亮，再彈回到真實數值、略為過頭約 8 度後停住；三個儀表由左到右各晚 0.13 秒；指針停住的同一格，下方數字彈出，全部停好後狀態文字由「自檢中」換成「就緒」。刻度帶滾動：讀數窗和指針固定在畫面中線，一整條直的刻度帶從後面滾過，先慢慢爬到舊上限、頂住，上限線斷開，刻度帶往回縮一點後高速衝過（最快每格約 100px、帶直向模糊），衝過頭再彈回，新上限剛好停在指針上。","timing":{"seconds":[4.7,5],"ease":"指針自檢：甩滿 0.4 秒用三次方緩出，回落用彈性（勁度約 120、阻尼依行程調到剛好過頭 8 度；GSAP 用 back.out 或 elastic.out(1,0.6) 近似），數字彈出 0.3 秒帶過衝。刻度帶：慢爬 1.27 秒、回縮 0.17 秒、衝刺 0.73 秒（原始曲線 0.55,0,0.25,1；power3.inOut 近似）、彈性煞停。停住後至少 1 秒完全鎖死。","beats":"指針落定與數字彈出對旁白念出該數字；刻度帶煞停對「現在是多少」那一句。"},"how":{"code_animation":"指針自檢：1. 儀表用 SVG 畫弧與刻度，指針是一個群組，旋轉中心在圓心（transformOrigin 兩端都寫清楚）。2. fromTo rotation 0→270 用 0.4 秒，接著 to 真值角度用 back.out。3. 刻度點亮用 stagger 對齊指針掃過的時間，0.8 秒內暗回去。4. 三個儀表各延後 0.13 秒。刻度帶：1. 刻度帶是一條很長的直向元素，每單位 5px；只補間它的 y。2. 讀數窗內的數字由同一個代理數值換算，onUpdate 寫入並取整數。3. 衝刺段疊一兩層上下位移的半透明副本當直向拖影。\n tl.fromTo(needle,{rotation:0},{duration:0.4,ease:'power3.out',rotation:270,svgOrigin:'150 150'},0.2)\n   .to(needle,{duration:0.9,ease:'back.out(1.6)',rotation:target},0.6)\n   .fromTo(value,{opacity:0,scale:0.8},{duration:0.3,ease:'back.out(2)',opacity:1,scale:1},1.4);","live_footage":"把儀表渲染成透明背景影片後用 ffmpeg overlay 疊在實拍上；儀表本身無法用濾鏡做。","slides_web":"網頁：儀表板載入時跑一次自檢很合適。簡報：指針可用陀螺（旋轉）動畫兩段近似，刻度帶可用直向移動路徑。"},"pairs_with":["sc-chart-live-moves","sc-slam-entrance-moves"],"pairs_hint":["甩針一聲刷聲、落定一聲嗒","刻度帶衝刺的低頻滾動聲、煞停一聲悶響"],"pitfalls":["指針只甩到真值就沒有自檢的儀式感，一定要先到滿刻度","回落沒有過頭會像電子錶；過頭太多又像彈簧玩具","三個儀表同時動像複製貼上","刻度帶衝得不夠快會被看成等速爬升","停住後還在微動，觀眾會以為還沒結束"],"caution":["overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"gauge-readout-moves（references/shots/data/gauge-readout-moves.md；demos/data/gauge-readout-moves/）"}],"aliases":["gauge-readout-moves"],"verified":false},
+  {"id":"sc-gauge-readout-moves","name":"儀表指針甩滿再落到真值","kind":"data","media":["code-animation","slides","web"],"use_when":["儀表板開場，要有系統啟動、準備就緒的儀式感（指針自檢）","單一指標有很大的跳升，例如上限變三倍（刻度帶滾動）"],"avoid_when":["數值變化很小","畫面裡已有真實儀表元件卻另外畫一組假的","需要同時比較很多指標"],"viewer_sees":"指針自檢：三個並排的圓形儀表先亮起，指針很快甩到滿刻度（270 度），掃過的刻度依序點亮，再彈回到真實數值、略為過頭約 8 度後停住；三個儀表由左到右各晚 0.13 秒；指針停住的同一格，下方數字彈出，全部停好後狀態文字由「自檢中」換成「就緒」。刻度帶滾動：讀數窗和指針固定在畫面中線，一整條直的刻度帶從後面滾過，先慢慢爬到舊上限、頂住，上限線斷開，刻度帶往回縮一點後高速衝過（最快每格約 100px、帶直向模糊），衝過頭再彈回，新上限剛好停在指針上。","timing":{"seconds":[4.7,5],"ease":"指針自檢：甩滿 0.4 秒用三次方緩出，回落用彈性（勁度約 120、阻尼依行程調到剛好過頭 8 度；GSAP 用 back.out 或 elastic.out(1,0.6) 近似），數字彈出 0.3 秒帶過衝。刻度帶：慢爬 1.27 秒、回縮 0.17 秒、衝刺 0.73 秒（原始曲線 0.55,0,0.25,1；power3.inOut 近似）、彈性煞停。停住後至少 1 秒完全鎖死。","beats":"指針落定與數字彈出對旁白念出該數字；刻度帶煞停對「現在是多少」那一句。"},"how":{"code_animation":"指針自檢：1. 儀表用 SVG 畫弧與刻度，指針是一個群組，旋轉中心在圓心（transformOrigin 兩端都寫清楚）。2. fromTo rotation 0→270 用 0.4 秒，接著 to 真值角度用 back.out。3. 刻度點亮用 stagger 對齊指針掃過的時間，0.8 秒內暗回去。4. 三個儀表各延後 0.13 秒。刻度帶：1. 刻度帶是一條很長的直向元素，每單位 5px；只補間它的 y。2. 讀數窗內的數字由同一個代理數值換算，onUpdate 寫入並取整數。3. 衝刺段疊一兩層上下位移的半透明副本當直向拖影。\n tl.fromTo(needle,{rotation:0},{duration:0.4,ease:'power3.out',rotation:270,svgOrigin:'150 150'},0.2)\n   .to(needle,{duration:0.9,ease:'back.out(1.6)',rotation:target},0.6)\n   .fromTo(value,{opacity:0,scale:0.8},{duration:0.3,ease:'back.out(2)',opacity:1,scale:1},1.4);","live_footage":"把儀表渲染成透明背景影片後用 ffmpeg overlay 疊在實拍上；儀表本身無法用濾鏡做。","slides_web":"網頁：儀表板載入時跑一次自檢很合適。簡報：指針可用陀螺（旋轉）動畫兩段近似，刻度帶可用直向移動路徑。"},"pairs_with":["sc-chart-live-moves","sc-slam-entrance-moves"],"pairs_hint":["甩針一聲刷聲、落定一聲嗒","刻度帶衝刺的低頻滾動聲、煞停一聲悶響"],"pitfalls":["指針只甩到真值就沒有自檢的儀式感，一定要先到滿刻度","回落沒有過頭會像電子錶；過頭太多又像彈簧玩具","三個儀表同時動像複製貼上","刻度帶衝得不夠快會被看成等速爬升","停住後還在微動，觀眾會以為還沒結束"],"caution":["overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"gauge-readout-moves（references/shots/data/gauge-readout-moves.md；demos/data/gauge-readout-moves/）"}],"aliases":["gauge-readout-moves"],"verified":"2027-01-01","verified_how":["code_animation"],"verify_note":"2027-01-01 實跑的是指針自檢那一款。"},
   {"id":"sc-scroll-brake-moves","name":"長清單高速捲過急煞在一條","kind":"data","media":["code-animation","live-footage","slides","web"],"use_when":["要表達一直有在更新、而今天這一條最重要（更新紀錄、發布史、長清單）","從一大堆項目裡點出其中一項"],"avoid_when":["清單不到十幾條（捲不出密度感）","同一段已經用了橫向時間軸","目標那一條沒有真實、可發表的內容"],"viewer_sees":"一長串項目先停在頂端，接著高速往上捲、糊成一條條色帶，然後越來越慢、精準停在目標那一條正好在畫面正中。目標那一條微微放大浮起、加上描邊，其他項目變暗。加強版：捲動會衝過頭 30px 再彈回，停住的同一格四個 L 形角標從畫面外飛進來扣住目標，隨後彈出一個標籤。","timing":{"seconds":[4,5],"ease":"基本款：捲動 1.67 秒走約 2400px，很快到最高速、之後長長地減速（原始曲線 0.45,0,0.06,1；GSAP expo.out 前面加一小段緩入，或 power4.out）；停後 0.13 秒開始抬升，抬升 0.47 秒。加強版：加速 1.27 秒（sine.in）、猛減速 0.3 秒（power3.out）衝過頭 30px、0.13 秒回位；角標 0.3 秒 back.out(2.4)，標籤 0.27 秒 back.out(2.6)。","beats":"急煞停住那一格對音樂重拍或旁白講出這一條名稱的第一個字；加強版角標必須和停住同一格。"},"how":{"code_animation":"1. 清單容器只補間 y；列高用三種高度交錯（例 72／94／116px），高速時色帶才有節奏。2. 目標列停在畫面直向正中：終點 y = 540 − 目標列中心。3. 直向拖影：疊兩三層上下位移的半透明副本，位移量跟速度成正比（最多約 30px），停住歸零；不要手排模糊關鍵格。4. 停後目標列 scale 1→1.03、加描邊與陰影，其他列 opacity→0.38（不要到 0）。5. 加強版四個角標從 x±620、y±320 飛入。\n tl.fromTo(list,{y:200},{duration:1.67,ease:'expo.out',y:endY},0.47)\n   .fromTo(target,{scale:1},{duration:0.47,ease:'power3.out',scale:1.03},2.27)\n   .to(others,{duration:0.4,ease:'power3.out',opacity:0.38},2.2)\n   .fromTo(corners,{opacity:0,x:i=>CX[i],y:i=>CY[i]},{duration:0.3,ease:'back.out(2.4)',opacity:1,x:0,y:0},2.14);","live_footage":"螢幕錄影：把實際捲動的錄影用 setpts 加速再減速很難精準；較可靠的是把長截圖當靜態圖，用 ffmpeg crop 的 y 運算式做減速捲動，加 tmix 做拖影，停後用 drawbox 與壓暗疊層標出目標。","slides_web":"網頁：頁面載入時自動捲到最新一則並標亮。簡報：長圖用移動路徑加減速，目標用強調動畫。"},"pairs_with":["sc-timeline-travel","sc-scan-bracket-sweep"],"pairs_hint":["高速段一段由弱到強的鋪墊聲","急煞一聲撞擊；角標扣住再加一聲短的卡聲"],"pitfalls":["等速捲動像跑馬燈","目標停偏了像事故，一定要算準停在正中","高速段的項目可以是色塊，但停下那一條必須是真內容","其他列不要暗到消失，上下文要留著","加強版角標和停住差兩格以上就變成兩個各做各的動作"],"caution":["blur","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"scroll-brake-moves（references/shots/data/scroll-brake-moves.md；demos/data/scroll-brake-moves/）"}],"aliases":["scroll-brake-moves"],"verified":false},
   {"id":"sc-timeline-travel","name":"沿時間軸加速掠過急停今天","kind":"data","media":["code-animation","slides","web"],"use_when":["要回顧版本、里程碑或發展歷程，並把重點放在最後一站","想用速度表達進展很快"],"avoid_when":["里程碑超過五六個（每個都看不清）","每一站都同等重要、都需要細看","同一段已經用了直向清單急煞"],"viewer_sees":"畫面是一條水平的時間軸，先停在第一個刻度。鏡頭慢慢起步、中段衝得很快、最後急停；每經過一個主刻度，對應的卡片在鏡頭到達前一點點從軸線上彈起立好。急停在最後一個刻度後，畫面往它推近到 1.28 倍，然後靜止。","timing":{"seconds":[4,5.3],"ease":"橫移約 3.07 秒：前 15% 時間只走 5.5%、中段到 88% 時間走完 90%、最後 12% 急煞。卡片彈起用明顯過衝的彈性（back.out(2) 或 elastic.out(1,0.5)），在鏡頭到刻度前 0.2 秒開始。急停後推近 0.33 秒 power3.out。結尾靜止至少 1 秒，排時間時先留這 1 秒再往回推。","beats":"每張卡彈起對一個輕的拍點；急停對旁白「現在」或最後一個版本名稱。"},"how":{"code_animation":"1. 世界層是一條很寬的容器（刻度間距約 1400px），只補間它的 x。2. 用三段 to 接出變速：緩起、衝刺（ease none 或很輕的緩入緩出）、急煞（power3.out）。3. 每張卡 transformOrigin 在底邊，fromTo scaleY 0→1；開始時間由「世界層何時走到該刻度」反推再提早 0.2 秒。4. 主刻度之間放一些小點當速度參照。5. 急停後整個畫面 scale 1→1.28，原點在最後一個刻度。\n tl.to(world,{duration:0.46,ease:'power2.in',x:-0.055*L},0.4)\n   .to(world,{duration:2.24,ease:'none',x:-0.9*L},0.86)\n   .to(world,{duration:0.37,ease:'power3.out',x:-L},3.1)\n   .fromTo(card,{scaleY:0},{duration:0.5,ease:'back.out(2)',transformOrigin:'50% 100%',scaleY:1},tArrive-0.2)\n   .fromTo(stage,{scale:1},{duration:0.33,ease:'power3.out',scale:1.28},3.47);","live_footage":"把時間軸渲染成透明背景影片後用 ffmpeg overlay 疊在實拍上；或把一張很寬的時間軸圖用 crop 的 x 運算式橫移。卡片彈起需要預先做好。","slides_web":"網頁：橫向捲動的時間軸，卡片在進入視窗時彈起。簡報：寬圖用移動路徑，卡片用縮放進場。"},"pairs_with":["sc-scroll-brake-moves","sc-crash-zoom-punch"],"pairs_hint":["每張卡彈起一聲輕拍點","急停一聲撞擊"],"pitfalls":["全程等速就像便宜的簡報動畫，中段一定要夠快","卡片到了才彈，觀眾已經錯過","拿掉次刻度的小點就感覺不到速度","只急停不推近，感覺只是停了而不是到了","至少最後兩張卡要讀得到；卡片上放真實的版本重點"],"caution":["overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"timeline-travel（references/shots/data/timeline-travel.md；demos/data/timeline-travel/）"}],"aliases":["timeline-travel"],"verified":false},
   {"id":"sc-glow-flyline-moves","name":"暗場光斑與資料飛線","kind":"data","media":["code-animation","slides","web"],"use_when":["深色段落的背景太死，要有緩慢的呼吸感（A 式）","要講資料從哪張卡流到哪張卡、哪個指標影響哪個指標（B 式）","三個節點依序接力，要背景跟著一起反應（C 式）"],"avoid_when":["全片是淺底（白底上提亮看不見）","全片已經有一段暗場（暗場段最多一段）","飛線三條以上卻沒有背景呼應（會像大螢幕範本，改用 C 式）"],"viewer_sees":"A 式：深色底上三團很大的柔光各自慢慢漂，從中央毛玻璃卡背後游過，卡的邊緣跟著靠近的光變亮，最後漂移慢慢收住停下。B 式：一條發光弧線從一張卡的中心長到另一張卡，前端有亮點帶著漸淡的尾巴，到站時目標卡的邊框亮一下、擴出一圈環。C 式：三個節點依序被飛線點亮，每次到站，節點背後的光斑同一格漲亮並放大一點再退回。","timing":{"seconds":[4.5,5.7],"ease":"光斑漂移用正弦，結尾用緩出把振幅收到 0 再停；飛線生長用 power3.out（0.73 秒）；落點脈衝擴散 power3.out 0.2 秒、消散線性 0.4 秒。","beats":"A 式 5.7 秒：3.8–4.8 秒收斂，最後 0.8 秒完全靜止。B 式 4.7 秒：動作在 2.9 秒前結束。C 式 5.5 秒：動作 3.3 秒前結束、光斑 3.7–4.7 秒收斂。每次到站對旁白講到該節點名稱。"},"how":{"code_animation":"A 式：三個 760–1200px 的徑向漸層圓（預先畫好、用 screen 混合，不即時模糊），各自用不同週期（3.2–5 秒）的 x／y 正弦位移，振幅 280–300px；卡緣光用一張預先做好的外光暈圖層，opacity 跟著最近光斑的距離（240–760px 對應 1–0）由 onUpdate 算。B 式：SVG 路徑用 stroke-dashoffset 的替代做法（分段或遮罩位移）生長，亮點沿路徑走；到站後亮點元素移除。C 式：到站時間寫成一個常數，節點點亮（0.27 秒）與光斑 scale 1→1.12、opacity 提高（0.17 秒升、0.5 秒退）都取同一個常數。","live_footage":null,"slides_web":"簡報：B 式可用「擦去」動畫讓弧線出現，接目標卡的強調動畫；A 式用靜態漸層底代替。網頁同程式動畫。"},"pairs_with":["sc-chart-live-moves"],"pairs_hint":["輕的打點音效（每次到站一聲；A 式不配聲）","進出暗場用遮住剪點的轉場"],"pitfalls":["光斑等速漂到最後直接停，會看到一次急煞；一定要先收斂","三團光斑週期相同會讀成整片在晃","C 式光斑漲亮和節點點亮錯開 0.07 秒以上就讀不出互相呼應","淺底版的白線要加深色襯底，否則消失；淺底不能用提亮，改用壓暗","毛玻璃的背景模糊不在我們可補間的屬性內，只當靜態樣式用，淡入放在玻璃層自己身上","不用的發光層要移除，不是把 opacity 設成 0 留著"],"caution":["blur","clip-path","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"glow-flyline-moves（references/shots/effects/glow-flyline-moves.md；demos/effects/glow-flyline-moves/，三式：GlowOrbAmbient／FlylineArc／OrbFlylineRelay）"}],"aliases":["glow-flyline-moves"],"verified":false},
@@ -1097,7 +1115,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/data.json" <<'AGENT_LAZY
   {"id":"cm-cards-accumulate-counter","name":"卡片一張張疊、數字跟著跳","kind":"data","media":["code-animation","live-footage","slides"],"use_when":["要說明「小東西累積起來很多」：次數乘單位量","總數是由每一筆加出來的，想讓觀眾看見加的過程"],"avoid_when":["總數不是累加來的（例如比例、平均）","超過八筆，版面會擠"],"viewer_sees":"畫面先有虛線空位預告會放幾張。小卡每 0.4 秒落進一格，旁邊的筆數和總量像里程表往上滾一格。最後一張到位後，總量下面畫一條線，底下擦出一句結論，然後靜止。","timing":{"seconds":[6,8],"ease":"卡片 back.out(1.5)、0.6 秒（有重量的落定）；數字滾動 power3.inOut、0.38 秒；結論 power3.out","beats":"卡片落下的節拍對旁白的列舉；旁白沒有逐項唸時維持固定 0.4 秒間隔"},"how":{"code_animation":"虛線空位一開始就在。卡片 i：tl.fromTo(card,{opacity:0,rotation:-2.5,scale:0.9,x:-28,y:34},{duration:0.6,ease:'back.out(1.5)',opacity:1,rotation:0,scale:1,x:0,y:0},0.05+i*0.4)。數字做成每位數一條 0–9 的直條，外層 overflow:hidden，落卡後 0.2 秒 tl.to(strip,{duration:0.38,ease:'power3.inOut',yPercent:目標})，只往前滾。最後 tl.fromTo(底線,{scaleX:0},{duration:0.45,scaleX:1})，結論用外層遮罩＋內層位移擦出 0.6 秒。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"簡報：逐按出現卡片，數字用 CSS counter 或直接換字；網頁可用捲動觸發的 count-up（見 web-count-up-on-visible）。"},"pairs_with":["web-text-count-up","cm-calculation-to-return"],"pitfalls":["數值只能由提供的單位量算出，不編數字","里程表每位數要用等寬數字，不然滾動時會左右抖"],"caution":["clip-path","overshoot"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-cards-card-counter（Accumulating Cards and Counter）"}],"verified":false},
   {"id":"cm-calculation-to-return","name":"先算給你看，再比給你看","kind":"data","media":["code-animation","live-footage","slides"],"use_when":["要說服「花這些，回來那麼多」：先乘出金額再和投入比","計算過程本身就是說服力的來源"],"avoid_when":["只有兩個現成數字要比（直接用長條對比即可）","數字來源不明"],"viewer_sees":"先出現單價，下面補上數量，畫出等號線後答案從零數到結果。整個算式往旁邊讓位，旁邊展開第二張卡：投入一條短槓、回報一條長槓依序長出來，倍數同時從零數上去，最後出現一句結論。","timing":{"seconds":[9,12],"ease":"各項進場 power3.out 0.65 秒；算式讓位 power3.inOut 0.7 秒；數字 power2.out、1.4 秒（先快後慢，落定清楚）","beats":"單價、數量、答案三個節拍分別對旁白說出那個數字的時間（範例是 0.7／1.8／2.7 秒）"},"how":{"code_animation":"算式區擦出 0.38 秒；三行各 tl.fromTo(el,{opacity:0,y:10},{duration:0.65,ease:'power3.out',opacity:1,y:0},t)。數字用代理物件：tl.to(o,{duration:1.4,ease:'power2.out',onUpdate:寫回 textContent,v:結果},3.0)。4.1 秒把算式 x/y 移到側邊；4.8 秒第二張卡擦出 0.5 秒；投入槓 scaleX 0→1（0.9 秒，5.4 秒起）、回報槓（1.4 秒，6.1 秒起）與倍數計數同步；7.9 秒結論。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"簡報分兩頁或兩段動畫：算式頁、對比頁；槓用 transform:scaleX＋transform-origin:left。"},"pairs_with":["cm-cards-accumulate-counter","cm-line-trend-draw"],"pitfalls":["第二張卡一定要在答案落定之後才出現，因果順序不能反","數字格式（千分位、幣別）全程一致"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-comparison-calculation-roi（Calculation to Return）"}],"verified":false},
   {"id":"cm-feature-matrix-rows","name":"兩欄對照表一列列填進來","kind":"data","media":["code-animation","live-footage","slides","web"],"use_when":["比較兩個方案在同幾個面向上的差異","講者是照面向一項一項講的"],"avoid_when":["比較超過兩個方案或超過五個面向","每格需要長句說明"],"viewer_sees":"兩個方案的欄名先固定在上方。每講到一個面向，左邊先伸出面向名稱，接著左格、右格由左往右依序擦出內容。前面的列不再動，表頭一直看得到，最後整張表靜止。","timing":{"seconds":[8,11],"ease":"面向名 power3.out 0.24 秒；格子 power2.out 0.4 秒；兩格相隔 0.35 秒，讓眼睛由左讀到右","beats":"每列的開始對旁白提到那個面向的時間"},"how":{"code_animation":"表頭 0.16 秒擦出 0.4 秒。每列 t：tl.fromTo(dim,{scaleX:0},{duration:0.24,ease:'power3.out',transformOrigin:'left',scaleX:1},t)；兩格用遮罩擦出，各 0.4 秒，位置 t+0.35、t+0.70。列高固定、文字長短不同也要對齊在同一條基線。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"網頁：表格列進入視窗時依序加 class；簡報逐按一列。"},"pairs_with":["cm-paired-before-after-swap"],"pitfalls":["字不可小於設計稿 24 px（1920 寬）；放不下就減少列數，不縮字","不要整張表一次淡入，那就只是貼一張表"],"caution":["clip-path"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-comparison-feature-matrix（Feature Matrix Reveal）"}],"verified":false},
-  {"id":"cm-line-trend-draw","name":"折線畫出來再補趨勢線","kind":"data","media":["code-animation","live-footage","slides","web"],"use_when":["要讓觀眾看見數據隨時間的變化，再指出它的走向","實際數據與推估趨勢要分得清楚"],"avoid_when":["數據點少於四個","沒有真實數據來源"],"viewer_sees":"標題擦出，座標區微微放大到位。實線從左往右等速畫過去，畫到哪個點、那個點就冒出來。實線畫到一半時，一條虛線趨勢線開始跟著畫。兩條都畫完後，下方浮出一行結論。","timing":{"seconds":[8,11],"ease":"線條用 ease none 等速畫（4.4 秒與 3.6 秒），資料才不會被緩動扭曲；點 power2.out 0.22 秒","beats":"實線開始對旁白說「一開始…」，虛線開始對「照這個趨勢…」，結論對總結句"},"how":{"code_animation":"SVG 照實際像素排版，字不縮放。用 clipPath 內的 rect 寬度 0→全寬做揭示：tl.fromTo(rect,{attr:{width:0}},{attr:{width:W},duration:4.4,ease:'none'},1.1)；第 i 個點在 1.1+i/(n-1)*4.4 秒 scale 0.8→1 淡入；趨勢線同法 3.6 秒、2.5 秒起；結論 6.4 秒 y:15→0。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"網頁：stroke-dasharray:1＋pathLength=1，進入視窗後 animation draw 1.1s（見 web-auto-tabs-progress-fill 的圖表做法）。"},"pairs_with":["cm-split-chart-presenter-swap","cm-calculation-to-return"],"pitfalls":["實線與趨勢線要用不同線型（實／虛），不能只靠顏色分","講者小圓窗放右上角時，圖要讓出位置，不能蓋到資料"],"caution":["layout-size","clip-path"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-comparison-line-trend（Line and Trend Draw）"}],"verified":false},
+  {"id":"cm-line-trend-draw","name":"折線畫出來再補趨勢線","kind":"data","media":["code-animation","live-footage","slides","web"],"use_when":["要讓觀眾看見數據隨時間的變化，再指出它的走向","實際數據與推估趨勢要分得清楚"],"avoid_when":["數據點少於四個","沒有真實數據來源"],"viewer_sees":"標題擦出，座標區微微放大到位。實線從左往右等速畫過去，畫到哪個點、那個點就冒出來。實線畫到一半時，一條虛線趨勢線開始跟著畫。兩條都畫完後，下方浮出一行結論。","timing":{"seconds":[8,11],"ease":"線條用 ease none 等速畫（4.4 秒與 3.6 秒），資料才不會被緩動扭曲；點 power2.out 0.22 秒","beats":"實線開始對旁白說「一開始…」，虛線開始對「照這個趨勢…」，結論對總結句"},"how":{"code_animation":"SVG 照實際像素排版，字不縮放。用 clipPath 內的 rect 寬度 0→全寬做揭示：tl.fromTo(rect,{attr:{width:0}},{attr:{width:W},duration:4.4,ease:'none'},1.1)；第 i 個點在 1.1+i/(n-1)*4.4 秒 scale 0.8→1 淡入；趨勢線同法 3.6 秒、2.5 秒起；結論 6.4 秒 y:15→0。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"網頁：stroke-dasharray:1＋pathLength=1，進入視窗後 animation draw 1.1s（見 web-auto-tabs-progress-fill 的圖表做法）。"},"pairs_with":["cm-split-chart-presenter-swap","cm-calculation-to-return"],"pitfalls":["實線與趨勢線要用不同線型（實／虛），不能只靠顏色分","講者小圓窗放右上角時，圖要讓出位置，不能蓋到資料"],"caution":["layout-size","clip-path"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-comparison-line-trend（Line and Trend Draw）"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"cm-split-chart-presenter-swap","name":"講者和圖表左右對調","kind":"data","media":["code-animation","live-footage"],"use_when":["講者一邊說一邊比較圖上的兩條線","同一張圖要分兩段講，中間需要一個重新對焦的動作"],"avoid_when":["直式畫面空間不夠左右對調（改成原地推近，見做法）","圖上只有一條線"],"viewer_sees":"畫面一半是講者、一半是圖表，第一條線先畫出來。兩秒後兩半快速互換位置，像一個剪接點，接著第二條線才畫。講到後段再換回來。直式時不換位置，改成圖表與講者各自推近再拉回。","timing":{"seconds":[6,8],"ease":"對調 power3.inOut 0.62 秒（短到像剪接，不像面板飄移）；線條 ease none 約 1.1–1.2 秒","beats":"第一次對調對旁白轉到第二條線的那句話；線一定在畫面落定後才開始畫"},"how":{"code_animation":"兩半各佔滿半邊、不加外框。第一條線在 0.32 秒開始描：tl.fromTo(firstLine,{strokeDashoffset:100},{strokeDashoffset:0,ease:'none',duration:1.2},0.32)；1.95 秒 tl.to(person,{duration:0.62,ease:'power3.inOut',x:+半寬}) 與 tl.to(chart,{x:-半寬,...}) 同時；2.7 秒畫第二條線；4.5 秒換回。直式：圖 scale 1.2、講者 scale 1.12，同樣 0.62 秒。影片本身不動，動的是外面包的那層。","live_footage":"講者片段用 ffmpeg crop 成半邊，圖表算成另一半的片段，用 overlay 的 x 表達式在 0.62 秒內互換（或直接在 HyperFrames 裡把實拍當 video clip 合成）。直式不自動裁切，照原比例處理。","slides_web":null},"pairs_with":["cm-line-trend-draw","cm-split-phone-callouts"],"pitfalls":["講者的臉要落在自己那一半的中央，換邊後也是","圖表的軸標籤要在字幕帶上方結束"],"caution":["svg-stroke"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-split-chart-swap（Chart Presenter Swap）"}],"verified":false},
   {"id":"cm-metric-ring-to-detail","name":"大數字圓環讓位給介面細節","kind":"data","media":["code-animation","live-footage"],"use_when":["先丟出一個百分比，再帶觀眾看它在介面上哪裡看得到","數字和畫面證據要連起來"],"avoid_when":["沒有對應的介面或截圖可看","數字本身就是全部重點（用大字卡即可）"],"viewer_sees":"介面畫面一邊緩慢移動推近，上面浮著一個大圓環和百分比，圓環畫滿的同時數字數上去，而且在鏡頭停下之前就數完。圓環乾淨地淡掉，鏡頭停在目標區域，幾個細節框依閱讀順序一個個框出來。","timing":{"seconds":[9,11],"ease":"鏡頭 sine.inOut 3.25 秒；圓環與數字 power2.out 1.6 秒；細節框 power3.out 0.45 秒、相隔 0.6 秒","beats":"數字數完對旁白唸出那個數字；細節框對「你看這裡…」"},"how":{"code_animation":"介面圖放在一層 plane 上：tl.fromTo(plane,{scale:s0,x:x0,y:y0},{duration:3.25,ease:'sine.inOut',scale:s1,x:x1,y:y1},0.9)。圓環 stroke-dashoffset 由周長到目標（1.6 秒，1.35 秒起），同時用代理物件數百分比。4.3 秒 overlay 淡出 0.32 秒。細節框 4.9+i*0.6 秒 scale 1.035→1 淡入。","live_footage":"螢幕錄影或截圖用 ffmpeg zoompan 做推近，圓環與細節框算成透明層 overlay。","slides_web":null},"pairs_with":["cm-region-callout","web-text-count-up"],"pitfalls":["數字要比鏡頭早結束，兩個同時停會搶注意力","細節框不要閃爍或脈動，出現後就靜止"],"caution":["svg-stroke"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-spotlight-metric-to-detail（Metric to Interface Detail）"}],"verified":false},
   {"id":"pattern-progress-bar","name":"進度條往前長","kind":"data","media":["code-animation","slides","web"],"use_when":["顯示完成度、步驟進度、影片章節進度"],"avoid_when":["進度無法預估的等待（改用來回條或轉圈）"],"viewer_sees":"一條橫條由左往右變長，到了重要關卡可以換色或掃過一道光。","timing":{"seconds":[0.3,2.0],"ease":"有起訖的一段用兩端緩；跟著時間走的整條用線性","beats":"到達的數值對在旁白說的數字"},"how":{"code_animation":"補間 scaleX（transformOrigin 'left'），不補間 width；旁邊的數字用同一個代理物件在 onUpdate 更新，兩者不會脫節。","live_footage":"ffmpeg drawbox 的寬度用時間運算式，或疊算好的透明進度條。","slides_web":"CSS：transform: scaleX(var(--p)); transition 0.3s ease-in-out。"},"pairs_with":["pattern-indeterminate-bar"],"pitfalls":["數字和條長各用各的時鐘","用 width 補間"],"caution":["layout-size"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"our_rule":"code-animation-video/references/motion-design.md:38（代理物件）；hyperframes/references/gsap.md:73","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Progress Bar〉"}],"verified":false},
@@ -1118,7 +1136,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/diagram.json" <<'AGENT_L
   {"id":"sc-integration-hub-map","name":"翻面後工具同時接上","kind":"diagram","media":["code-animation","web"],"use_when":["旁白在講「一個產品連接所有工具」的整合或生態能力","要表現改版、換代：舊的一頁翻成新的一頁","功能段落的高點，需要一個有爆點又有餘韻的鏡頭"],"avoid_when":["要強調的是逐一洽談、逐步接入的過程（這個手法的重點是「同時」）","同一支片已經有以飛線光效為主角的鏡頭","沒有可用的工具圖示授權（不用 emoji 代替）"],"viewer_sees":"一張舊文件頁停一下後快速翻面 180 度，翻到側面時邊緣亮閃一下，落下時已經是新的中樞頁。接著五個工具圖示同一瞬間彈出，緊接著五條光管同一瞬間長出、同時連到中樞；之後光管裡的亮點持續從圖示流向中樞，中樞頁輕輕呼吸。","timing":{"seconds":[4.5,5.0],"ease":"翻面 1.17 秒用 power3.out：前四成時間轉完八成角度、後段長長地減速落定，中途不停頓（等速太硬、在 90 度停一下也不行）","beats":"0–0.5 秒前搖；0.5–1.7 秒翻面；側面閃光只有 2 格、4 格內歸零；落定後 0.1 秒圖示齊現；再過 0.33 秒光管齊發、0.3 秒長滿；之後流動至少 1.5 秒。兩拍（圖示、光管）可各對一個重拍，間隔不要短於 0.2 秒"},"how":{"code_animation":"雙面卡：正面舊頁、背面新頁（背面預轉 180 度），兩面 backface-visibility:hidden，外層 rotationY 0→180。閃光是一個疊層在翻到約 90 度時 opacity 0→1→0（總長約 0.13 秒）。圖示全部同一個時間點 fromTo scale 0.6→1；光管是 SVG 線，各自 pathLength=1，用 CSS 變數同時畫出（長短不同但同時到達）。流動的亮點用虛線偏移的 CSS 變數做等速補間（約 138px/秒、亮點間距 74px），每條給不同相位，重複次數依鏡頭長度算成有限次。\n```js\ntl.to('.flip',{duration:1.17,ease:'power3.out',rotationY:180},0.5);\ntl.fromTo('.edge-flash',{opacity:0},{duration:0.05,repeat:1,yoyo:true,opacity:1},0.72);\ntl.fromTo('.app',{opacity:0,scale:0.6},{duration:0.3,ease:'back.out(1.8)',opacity:1,scale:1},1.77);\ntl.fromTo('.pipe',{'--off':1},{duration:0.3,ease:'power2.out','--off':0},2.1);\ntl.fromTo('.pipe',{'--flow':0},{duration:0.54,ease:'none',repeat:4,'--flow':-74},2.4);\n```","live_footage":null,"slides_web":"網頁可用同樣的雙面卡與 SVG；簡報可用翻轉轉場加兩次點擊（圖示全部、連線全部）近似，流動效果略去。"},"pairs_with":["sc-bezier-source-converge-merge","sc-glow-flyline-moves"],"pairs_hint":["翻面一聲 whoosh、圖示一聲、連線一聲（兩拍分開）"],"pitfalls":["圖示或光管逐個錯開出現會被讀成一個一個談下來，失去「一次到位」的意思","連上之後線是靜止的就沒有輸送感；各條相位相同則像在閃爍","翻面太慢（超過 2 秒）拖節奏，太快（不到 0.8 秒）看不出有兩面","水平或垂直的 SVG 線套漸層或濾鏡時，外框尺寸為零會整條消失，漸層要改用使用者座標單位並逐條定義","側面閃光拉長成一片光暈會搶戲"],"caution":["3d","overshoot","loop"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"integration-hub-map（references/shots/ui-entrance/integration-hub-map.md；demos/ui-entrance/integration-hub-map/）"}],"aliases":["integration-hub-map"],"verified":false},
   {"id":"cm-cycle-build-close","name":"循環圖最後一筆接回起點","kind":"diagram","media":["code-animation","live-footage","slides"],"use_when":["說明一個會回到起點的流程（觀察、計畫、練習、反思）","重點是「它是循環，不是直線」"],"avoid_when":["流程有分支或沒有回到起點","節點超過五個"],"viewer_sees":"第一個節點先出現。接著每隔一秒：一段弧線從上一個節點畫到下一個位置，節點才冒出來。繞完一圈後，最後一段弧線用稍粗的線接回第一個節點，中央出現一個確認記號，停至少兩秒。","timing":{"seconds":[7,9],"ease":"弧線 power2.out 0.48 秒；節點 power3.out 0.3 秒（scale 0.9→1）","beats":"每個節點出現對旁白唸到那個步驟；收尾那一筆對「然後又回到…」"},"how":{"code_animation":"節點沿橢圓排，弧線起訖點落在節點外緣。第一點 0.16 秒；之後弧線 i 在 0.47+(i-1)*1.02 秒 tl.fromTo(arc,{strokeDashoffset:1},{duration:0.48,ease:'power2.out',strokeDashoffset:0})，節點 i 在 0.9+(i-1)*1.02 秒進場。最後一段弧線加粗；中央記號在收尾後 0.15 秒 scale 0.85→1。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"簡報：SVG 弧線逐按畫出（stroke-dashoffset transition）。"},"pairs_with":["cm-timeline-nodes","cm-decompose-scan"],"pitfalls":["一定是「線先到、點才出現」，順序反了就看不出流向","節點標籤一到四個詞，最多兩行"],"caution":["svg-stroke"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-diagram-cycle-build（Cycle Build and Close）"}],"verified":false},
   {"id":"cm-decompose-scan","name":"大問題拆成幾塊逐一掃過","kind":"diagram","media":["code-animation","live-footage","slides"],"use_when":["把一個大問題拆成幾個面向，再問「先看哪一個」","講者接下來要逐項檢視"],"avoid_when":["拆出來的項目彼此有先後因果（改用時間軸或循環）"],"viewer_sees":"一句大問題先落下。底下很快排出編了號的幾個部分。一個方框從第一個開始，每半秒跳到下一個，像在掃描。掃完最後一個後，旁邊浮出一個提問泡泡，方框停在最後選中的那一塊。","timing":{"seconds":[7,8],"ease":"方框移動 power2.inOut 0.22 秒；各部分進場 power3.out 0.28 秒、相隔 0.09 秒","beats":"方框停在每一塊的時間對旁白提到它的時間；沒有逐項唸時維持 0.46 秒一格"},"how":{"code_animation":"問題 0.16 秒 scale 0.92→1（0.3 秒，expo.out）。部分 i 在 0.55+i*0.09 秒 tl.fromTo(part,{opacity:0,scale:0.94,y:25},{duration:0.28,opacity:1,scale:1,y:0})。掃描框 1.05 秒出現，之後每 0.46 秒 tl.to(ring,{duration:0.22,ease:'power2.inOut',x:i*間距})（直式改 y）。最後 1.55+n*0.46 秒帶出提問泡泡。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"簡報：外框用同一個元素逐按移動（transform transition 0.22s）。"},"pairs_with":["cm-question-bubble-pause","cm-cycle-build-close"],"pitfalls":["只移動一個框，不要每一塊各自閃一下","橫式由左到右、直式由上到下，掃描方向跟閱讀方向一致"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-diagram-decompose-scan（Decompose and Scan）"}],"verified":false},
-  {"id":"cm-timeline-nodes","name":"時間軸上里程碑逐一點亮","kind":"diagram","media":["code-animation","live-footage","slides","web"],"use_when":["交代事情的先後：第幾週做了什麼","三到五個里程碑"],"avoid_when":["事件之間沒有時間順序","每個里程碑需要一大段說明"],"viewer_sees":"一條橫線先畫過整個畫面。接著每 0.7 秒一個里程碑：線上的點放大出現，上方大日期升上來，下方小說明跟著出現。一個完全落定才輪到下一個。直式畫面改成線在左邊、文字在右邊。全部出現後靜止。","timing":{"seconds":[6,8],"ease":"點 power3.out 0.22 秒（scale 0.2→1）；日期 0.3 秒、說明 0.25 秒；線 0.75 秒畫完","beats":"每個里程碑的點對旁白說出那個時間詞"},"how":{"code_animation":"軸線 0.18 秒起 scaleX 0→1（0.75 秒）。里程碑 i（t=0.55+i*0.7）：點 t、日期 t+0.1（y:25→0）、說明 t+0.28（y:15→0），全用 fromTo。橫式欄寬平均分配，日期在線上、說明在線下。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"網頁：捲動到該段時依序加 class，三層用 transition-delay 0／0.1／0.28 秒。"},"pairs_with":["cm-cycle-build-close"],"pitfalls":["日期字要明顯大於說明字（至少兩倍）","講者小窗不能壓在文字區"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-diagram-timeline-nodes（Timeline Node Reveal）"}],"verified":false},
+  {"id":"cm-timeline-nodes","name":"時間軸上里程碑逐一點亮","kind":"diagram","media":["code-animation","live-footage","slides","web"],"use_when":["交代事情的先後：第幾週做了什麼","三到五個里程碑"],"avoid_when":["事件之間沒有時間順序","每個里程碑需要一大段說明"],"viewer_sees":"一條橫線先畫過整個畫面。接著每 0.7 秒一個里程碑：線上的點放大出現，上方大日期升上來，下方小說明跟著出現。一個完全落定才輪到下一個。直式畫面改成線在左邊、文字在右邊。全部出現後靜止。","timing":{"seconds":[6,8],"ease":"點 power3.out 0.22 秒（scale 0.2→1）；日期 0.3 秒、說明 0.25 秒；線 0.75 秒畫完","beats":"每個里程碑的點對旁白說出那個時間詞"},"how":{"code_animation":"軸線 0.18 秒起 scaleX 0→1（0.75 秒）。里程碑 i（t=0.55+i*0.7）：點 t、日期 t+0.1（y:25→0）、說明 t+0.28（y:15→0），全用 fromTo。橫式欄寬平均分配，日期在線上、說明在線下。","live_footage":"在 HyperFrames 把這層算成透明底片段（或整格插入片段），用 ffmpeg overlay 疊到實拍上，enable='between(t,起,迄)' 控制出現時段；整格版本用ffmpeg 的 xfade 濾鏡當 B-roll 接進去，講者聲音不斷。","slides_web":"網頁：捲動到該段時依序加 class，三層用 transition-delay 0／0.1／0.28 秒。"},"pairs_with":["cm-cycle-build-close"],"pitfalls":["日期字要明顯大於說明字（至少兩倍）","講者小窗不能壓在文字區"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-creatormotion-diagram-timeline-nodes（Timeline Node Reveal）"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"iso-object-is-the-explanation","name":"把觀念畫成看得懂的機器","kind":"diagram","media":["code-animation","slides","web"],"use_when":["要解釋一個系統、演算法或元件怎麼運作，而且它的運作可以對應到某個實體機構的動作","觀眾看到機器就懂一半：鎖、抽屜櫃、量表、繪圖機、試驗台這類大家認得的東西"],"avoid_when":["找不到一對一對應的實體：硬湊會誤導","只是要列幾個並列的重點：用清單或卡片","腳本沒有時間讓觀眾看懂一台機器（少於 6 秒的一格）"],"viewer_sees":"畫面上是一個做工細緻的實體物件，不是方塊加箭頭。它的某個零件動起來，那個動作就是觀念本身；旁邊的讀數跟著變。","timing":{"seconds":[6,20],"ease":"機構動作用跟隨或彈簧，見 iso-mechanism-motion","beats":"先讓觀眾認出物件（約 1 秒），旁白講到機制時零件才動"},"how":{"code_animation":"步驟：一、用一句話寫出「什麼在動、這個動作代表什麼」，寫不出來就換物件。二、對應要一對一，例如「每個尺寸不同的資料」對「深度不同的抽屜」、「全部條件吻合才放行」對「每根銷都對齊鎖芯才轉得動」、「一個共用資源輪流服務很多對象」對「一個噴頭輪流走訪很多格」。三、照 iso-parts-list 列零件、照 iso-camera-angle 定視角後才畫。物件要自己發明，不照抄參考圖，只借它的質感。","live_footage":"先在 HTML 格算成透明底的影片或 PNG 序列，再用 ffmpeg overlay 疊到實拍上；實拍本身做不出這種圖。","slides_web":"簡報放成一張可以逐步點亮的圖；網頁可以做成互動（見 iso-interactive-web）。"},"check":["一句話說得出什麼在動、代表什麼","不看字幕也叫得出這是什麼東西","不是抽象板子的堆疊，也不是一整塊平板"],"pairs_with":["iso-truth-model","iso-parts-list","iso-fit-check"],"pitfalls":["太抽象：疊幾片浮空的板子代表「層」，看不出是什麼。要畫層就畫成抽屜、機架上的托盤、導柱上的板、卡片架","太平太空：一大塊平板上畫幾條線，沒有體積和零件","照抄某張參考圖"],"sources":[{"key":"iso-diagram","license":"MIT","ref":"SKILL.md〈The one idea that matters〉、references/craft.md〈1. What crafted means〉〈2. Anti-patterns〉"}],"verified":false},
   {"id":"iso-fit-check","name":"哪些內容適合立體拆解圖","kind":"diagram","media":["code-animation","slides","web"],"use_when":["內容的重點是「由哪些部分組成、誰接誰、順序是什麼」","有層次或堆疊關係：硬體、機器、建築樓層、軟體分層、包裝結構","有東西在零件之間流動：水、電、訊號、資料","尺寸或數量的差異本身是重點（深淺、高低、幾格）"],"avoid_when":["重點是隨時間變化的數值：用圖表","重點是因果或流程的先後而沒有空間關係：用流程圖或步驟卡","零件超過十來個組件又都要講到：拆成兩張圖","直式窄畫面又要放很多標註"],"viewer_sees":"一個物件先完整出現，接著沿著真實的拆裝方向分開成幾個組件，講完再合回去。","timing":{"seconds":[8,25],"ease":"見 iso-explode-spring","beats":"拆開對在旁白開始介紹組成的那一句，組回對在總結句"},"how":{"code_animation":"判斷用四個問題：組件數是否在 3–11 個之間；每個組件旁白是否都會講到；組件之間是否有真實的上下或內外關係；拆開後每個組件單獨看是否還認得出來。四題都是才用拆解；只有第一、三題成立就只畫不拆（靜態立體圖加逐件點亮）。","live_footage":"先在 HTML 格算成透明底的影片或 PNG 序列，再用 ffmpeg overlay 疊到實拍上；實拍本身做不出這種圖。","slides_web":"和程式動畫欄的做法相同；簡報裡拆開與組回各是一個動畫步驟。"},"check":["組件數 3–11","每個組件旁白都會講到","拆開方向是真實的拆裝方向"],"pairs_with":["iso-explode-layout","iso-select-and-dim","iso-object-is-the-explanation"],"pitfalls":["為了好看而拆：拆解只在「零件本身就是解釋」時才成立","拆成一顆顆單一零件而不是組件"],"sources":[{"key":"iso-diagram","license":"MIT","ref":"references/craft.md〈9. Exploded views〉、references/3d.md〈1. When a figure earns 3D〉、SKILL.md〈Workflow〉"}],"verified":false},
   {"id":"iso-truth-model","name":"數字與動作出自同一份模型","kind":"diagram","media":["code-animation","slides","web"],"use_when":["圖上有讀數、刻度、計數，或零件的位置代表某個量"],"avoid_when":["純示意、沒有任何數值的圖（仍要在畫面註明是示意）"],"viewer_sees":"零件移動多少、指針轉多少、讀數顯示多少，三者永遠對得上；狀態的字和旁邊的數字是同一瞬間的。","timing":{"seconds":[0,0],"ease":"無","beats":"讀數變化和零件動作同一格發生"},"how":{"code_animation":"把要講的東西寫成一個小的純函式模組：輸入時間或進度，輸出每個零件的位置、形狀與讀數文字。時間軸上只補間一個代理物件的進度，在 onUpdate 呼叫這個函式去寫 transform、路徑與文字，建構時先呼叫一次讓第 0 格正確。讀數從零件實際所在位置算，不從目標值算；狀態詞和數字取自同一次計算。讀數與標題文字必須是腳本裡有的字與數字。","live_footage":null,"slides_web":"網頁：同一個函式同時給動畫迴圈、讀數與無障礙文字用。"},"check":["畫面上每個數字都能從模型函式算出來","任一格抽出來，讀數和零件位置相符","圖上數量和實際畫的數量一致"],"pairs_with":["iso-readout-and-card","iso-mechanism-motion"],"pitfalls":["讀數寫死成字串，動作另外調，兩者慢慢對不上","畫了 11 條線卻寫 8 條：數量從畫出來的清單長度算","狀態詞來自模型、數字來自落後 0.25 秒的指針，出現還沒到門檻就宣稱已觸發的矛盾"],"sources":[{"key":"iso-diagram","license":"MIT","ref":"SKILL.md〈Workflow〉2、references/walkthrough.md〈1. Truth〉、references/motion.md〈Principles〉Readout、references/craft.md〈8〉Count what you draw"}],"verified":false},
@@ -1164,7 +1182,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/opening.json" <<'AGENT_L
  "kind": "opening",
  "count": 19,
  "entries": [
-  {"id":"sc-brand-ink-open","name":"細線定位後名字逐字壓印","kind":"opening","media":["code-animation","slides","web"],"use_when":["片子一開始要先讓觀眾記住名稱，再進內容","整支片的能量要從低處起步，留空間給後面爬升"],"avoid_when":["開場就需要強烈衝擊的預告型短片","名稱還沒在腳本或旁白出現，硬放字會違反「畫面字只用講過的話」"],"viewer_sees":"畫面中央先畫出一直一橫的細十字線，線淡掉的同時名稱一個字一個字由大壓到定位、由糊變清楚；下方小字像打字一樣出現。整組完整靜止約一秒後，快速往上飄、略縮並淡出。","timing":{"seconds":[2.8,3.5],"ease":"逐字壓印用前快後慢（約 cubic-bezier(0.2,0.7,0.25,1)，接近 power3.out），落定要穩；離開用加速曲線且比進場短，因為觀眾已經讀完。","beats":"名稱第一個字落定對旁白念出名稱的那一拍；靜止的一秒不放任何新動作。"},"how":{"code_animation":"1) SVG 兩條線設 pathLength=1，直線 0–0.3 秒、橫線 0.27–0.6 秒用 strokeDashoffset 1→0 畫出，0.8–1.13 秒淡掉。2) 名稱拆成每字一個 span，transformOrigin 設「center bottom」，第 i 字從 0.33+i×0.1 秒起，0.4 秒內 fromTo scale 1.6→1、opacity 0→1、模糊 6px→0（模糊用 CSS 變數驅動 filter）。3) 小字用逐字 autoAlpha 的 stagger（每字約 0.025 秒，只適合裝飾小字）。4) 全部到位後保持至少 1 秒不動。5) 只有在它是最後一個場景時才做上飄 40px、縮 12%、淡出（約 0.23 秒）；否則把離開交給轉場。","live_footage":"在實拍片頭上疊一段預先算好的透明底動畫（HyperFrames 輸出透明影片後用 ffmpeg overlay），或直接做成獨立片頭再接正片。","slides_web":"簡報：十字線用 SVG stroke-dashoffset，名稱逐字用 animation-delay 的縮放加模糊動畫；網頁進站動畫同理，注意 prefers-reduced-motion 時直接顯示定稿。"},"pairs_with":["sc-letterspace-materialize"],"pairs_hint":["柔和轉場音","低調 whoosh"],"pitfalls":["畫完的十字線一定要淡掉，留著會和名稱搶視線","靜止停留要給「名稱落定的那一刻」，不要誤加在一般內容卡上","少了由糊變清楚這一項，進場會顯得生硬","來源卡片寫 83 格、示範程式實際 104 格（多了停留），時長以停留滿一秒為準"],"caution":["blur","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/opening/brand-ink-open.md；demos/typography/brand-ink-open/"}],"verified":false},
+  {"id":"sc-brand-ink-open","name":"細線定位後名字逐字壓印","kind":"opening","media":["code-animation","slides","web"],"use_when":["片子一開始要先讓觀眾記住名稱，再進內容","整支片的能量要從低處起步，留空間給後面爬升"],"avoid_when":["開場就需要強烈衝擊的預告型短片","名稱還沒在腳本或旁白出現，硬放字會違反「畫面字只用講過的話」"],"viewer_sees":"畫面中央先畫出一直一橫的細十字線，線淡掉的同時名稱一個字一個字由大壓到定位、由糊變清楚；下方小字像打字一樣出現。整組完整靜止約一秒後，快速往上飄、略縮並淡出。","timing":{"seconds":[2.8,3.5],"ease":"逐字壓印用前快後慢（約 cubic-bezier(0.2,0.7,0.25,1)，接近 power3.out），落定要穩；離開用加速曲線且比進場短，因為觀眾已經讀完。","beats":"名稱第一個字落定對旁白念出名稱的那一拍；靜止的一秒不放任何新動作。"},"how":{"code_animation":"1) SVG 兩條線設 pathLength=1，直線 0–0.3 秒、橫線 0.27–0.6 秒用 strokeDashoffset 1→0 畫出，0.8–1.13 秒淡掉。2) 名稱拆成每字一個 span，transformOrigin 設「center bottom」，第 i 字從 0.33+i×0.1 秒起，0.4 秒內 fromTo scale 1.6→1、opacity 0→1、模糊 6px→0（模糊用 CSS 變數驅動 filter）。3) 小字用逐字 autoAlpha 的 stagger（每字約 0.025 秒，只適合裝飾小字）。4) 全部到位後保持至少 1 秒不動。5) 只有在它是最後一個場景時才做上飄 40px、縮 12%、淡出（約 0.23 秒）；否則把離開交給轉場。","live_footage":"在實拍片頭上疊一段預先算好的透明底動畫（HyperFrames 輸出透明影片後用 ffmpeg overlay），或直接做成獨立片頭再接正片。","slides_web":"簡報：十字線用 SVG stroke-dashoffset，名稱逐字用 animation-delay 的縮放加模糊動畫；網頁進站動畫同理，注意 prefers-reduced-motion 時直接顯示定稿。"},"pairs_with":["sc-letterspace-materialize"],"pairs_hint":["柔和轉場音","低調 whoosh"],"pitfalls":["畫完的十字線一定要淡掉，留著會和名稱搶視線","靜止停留要給「名稱落定的那一刻」，不要誤加在一般內容卡上","少了由糊變清楚這一項，進場會顯得生硬","來源卡片寫 83 格、示範程式實際 104 格（多了停留），時長以停留滿一秒為準"],"caution":["blur","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/opening/brand-ink-open.md；demos/typography/brand-ink-open/"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"sc-crane-rise-reveal","name":"從一行特寫拉高看全貌","kind":"opening","media":["code-animation","live-footage","web"],"use_when":["要先讓觀眾看清一筆具體資料，再揭示它只是整面內容的一格","賣點是內容量大、體系完整"],"avoid_when":["同一支片已經用了「從全景俯衝到單點」的開場，兩個方向只留一個","來源畫面解析度不夠，放大三倍會糊"],"viewer_sees":"一開始鏡頭貼著畫面裡的一行資料，只有那一行清楚、其他行壓暗。停一下後鏡頭有力地往上往後拉，一排排內容湧進畫面，每一排進入視野時有一道色光從行首掃到行尾。最後整個畫面鋪滿、靜止，原本那一行的狀態標籤翻成完成。","timing":{"seconds":[4.5,6.0],"ease":"位置與縮放共用同一條不對稱曲線 cubic-bezier(0.2,0,0.25,1)：起步有勁、接近頂點慢慢停。兩者用不同曲線會像兩台攝影機。","beats":"拉高開始對旁白「其實不只這一個」這類轉折句；鋪滿後留至少 1 秒給旁白收句。"},"how":{"code_animation":"1) 整頁放在一個容器，transformOrigin 設左上；用一個代理物件 p 從 0→1（3.4 秒，CustomEase 0.2,0,0.25,1），onUpdate 裡同時算 scale=3→1 與位移=畫面中心−對準點×scale。2) 開頭停 0.8 秒，停留中先微推 1.5% 當預備。3) 非主角的行 opacity 0.38，起拉後約 0.87 秒回到 1。4) 每一行的洗光觸發時間用「可視上緣越過該行」算出來（建構時逐行解出時間），不要用固定間隔；洗光是一條 scaleX 0→1 的色條，約 0.8 秒淡掉。5) 頁首數字可同步從 0 數到終值，和鏡頭同時收。6) 鋪滿後不再推鏡，只留一個小狀態變化讓畫面活著。","live_footage":"實拍螢幕錄影或靜態長圖：ffmpeg zoompan 由 3 倍縮到 1 倍並把中心從該行移到畫面中心（z 與 x、y 用同一個進度式）；洗光做不到，改成只有縮放。","slides_web":"網頁：捲動進場時用 CSS transform 由 scale(3) 回到 1，transform-origin 與位移用同一個自訂屬性驅動；簡報可用「縮放到全貌」的單頁動畫。"},"pairs_with":["sc-orbit-ring-title-open"],"pairs_hint":["資料類條目","低頻鋪底"],"pitfalls":["洗光用固定間隔觸發會和鏡頭脫節，一眼看穿","白底上「提亮」看不出來，要用加深或上色","快拉段可加動態模糊，但接近停止時不要加，文字會變軟","特寫的那一行會被放大盯著看，素材要高解析"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/opening/crane-rise-reveal.md；demos/opening/crane-rise-reveal/"}],"verified":false},
   {"id":"sc-dataviz-landscape-open","name":"暗場線條匯流的地景飛越","kind":"opening","media":["code-animation"],"use_when":["品牌級的抽象開場，要表達「很多來源匯成一件事」","後面接亮場的產品段或名稱落版"],"avoid_when":["說明型、教學型影片（觀眾需要馬上看到內容）","相鄰段落已有另一段暗場發光線條","一支片已經用過一次"],"viewer_sees":"深色畫面裡一條主線由近往遠畫向地平線上的一點，左右陸續有支線長出來、順著方向匯入主線。鏡頭低空緩慢向前飛並略為橫移，近處的線又粗又糊地掠過，中距離的線上立起幾個小標籤。最後遠方匯集點亮起，上方落下一行標題，鏡頭緩緩停住。","timing":{"seconds":[5.0,8.0],"ease":"主線生長用 power3.out（約 1.2 秒）；鏡頭用開場就在飛、尾段減速的曲線（約 cubic-bezier(0.3,0.3,0.55,1)），不要急停。","beats":"屬於氛圍段，配鋪底音，不逐個標籤打點；交棒的那一格才放一次重音。"},"how":{"code_animation":"1) 用 Canvas 或 SVG，把線定義在「地面座標」上，寫一個純函式把世界座標投影到畫面（焦距約 1100、相機高約 220、地平線在畫面高的 0.39），由時間軸代理物件 onUpdate 重畫，建構時先畫一次。2) 支線 8–14 條、主線只有一條，支線每條晚 0.1–0.2 秒開始長，匯入點方向要和主線相切。3) 依深度分三層：近處模糊且加粗、中段清楚、遠處變淡。4) 線段端點用平頭（butt），圓頭在半透明線上會疊出一串珠子。5) 線長完後，沿線放慢速移動的亮點往匯集點流。6) 標籤 5–9 個，交棒前至少 0.5 秒停止新增；標籤文字必須是腳本裡有的詞。7) 結尾停留至少 1 秒。","live_footage":null,"slides_web":"網頁首屏可用 Canvas 做同樣的投影線條當背景，但要降低線數並在減少動態偏好時改成靜態圖；簡報不適用。"},"pairs_with":[],"pairs_hint":["名稱落版類條目","riser 或低頻 pad","暗場轉亮場的遮掩式轉場"],"pitfalls":["超過約 16 條線會像螢幕保護程式","全部同時生長會像載入動畫","標籤立桿的高度要遠低於相機高度，否則全擠在地平線","線條全白全亮會糊成蜘蛛網，亮度要分層","標籤字太小就只是雜訊；來源示範的編號標籤是虛構資料，我們只能放腳本有的字"],"caution":["blur"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/opening/dataviz-landscape-open.md；demos/opening/dataviz-landscape-open/"}],"verified":false},
   {"id":"sc-fracture","name":"碎片由中心一圈圈拼成整面","kind":"opening","media":["code-animation","slides"],"use_when":["要把「從混亂到成形」拍成一個事件，例如主視覺或海報揭示","配樂在開頭與幾秒後各有一個重音可以對"],"avoid_when":["安靜、低能量的開場","畫面中央的字或標誌會被拼縫切到"],"viewer_sees":"25 片瓦片從空間各處帶著旋轉飛回來，中間的先到、四個角最後到，拼成一張完整畫面，每片落位時有一個很小的卡入晃動。畫面靜止約一秒讓人讀字，接著所有碎片背離中心加速旋轉飛出畫面。","timing":{"seconds":[4.5,5.5],"ease":"聚合用落位前長減速的曲線 cubic-bezier(0.42,0,0.3,1)；飛散用加速（power3.in），而且是飛出畫面，不是淡出。","beats":"最後一片落位對第一個重音，起飛對第二個重音；中間靜止是唯一讀字的時間。"},"how":{"code_animation":"1) 5×5 格，每格是同一張圖以 background-position 取自己那一塊；外層 perspective 約 900px。2) 每片的起始位移（x±450、y±300、z−210～490）與三軸旋轉（±180°）用帶種子的隨機函式產生。3) 進場 fromTo 到原位，每片約 0.9 秒，延遲=（離中心的行距+列距）×約 0.12 秒；opacity 很快升到 1（不要慢慢淡入）。4) 落位後加一次 2.5° 以內的 rotationX 小擺。5) 靜止 1 秒，整面可極緩放大 3%。6) 飛散只在最後一個場景做，或把飛散當成往下一場景的轉場：每片沿背離中心的角度飛 620–880px、加轉 ±150°，約 0.5 秒，全部要在片段結束前完全出畫。","live_footage":"實拍定格畫面可以先輸出成圖再用同一套 HTML 做，算好後當片頭接上；純 ffmpeg 做不到。","slides_web":"簡報：封面頁用 CSS 3D transform 加 animation-delay 做同樣的波紋聚合，省略飛散。"},"pairs_with":["sc-logo-shrink-wordmark-lockup"],"pairs_hint":["重擊音"],"pitfalls":["飛散的時間窗要收在片段結束前，否則角落的碎片會卡在畫框邊","隨機一定要帶種子，否則每次算圖不同","標誌不要跨拼縫，會被切出細縫","波紋間隔太大會變成一圈圈點名，太小就看不出波紋","飛散屬於退場動畫，和我們「只有最後場景可以退場」的規則要取捨"],"caution":["3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/opening/fracture.md；demos/opening/fracture/"}],"verified":false},
@@ -1182,7 +1200,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/opening.json" <<'AGENT_L
   {"id":"lm-question-over-montage-counter","name":"一句提問壓在快切蒙太奇上","kind":"opening","media":["code-animation","live-footage"],"use_when":["開場用一個問題加一串可能性勾起興趣（你會拿它做什麼？）","有十幾張能代表不同用途的畫面"],"avoid_when":["畫面素材少於八張","每張都需要解說"],"viewer_sees":"一個圓角畫框從一條橫線撐開。上方的問句一個詞一個詞從固定的下緣後面升起，升上來就不再動。畫框裡開始硬切蒙太奇：每張停不到半秒並極慢推近，角落的計數（03 / 15）和進度格跟著跳，每張有一行打字出現的標籤，多數切點閃兩格的方塊雜訊。最後一張停住，偵測框一個個扣上去並擦出標籤。","timing":{"seconds":[7,8],"ease":"畫框 expo.inOut 0.9 秒；詞 expo.out 0.55 秒；每張圖 ease none 推近到 1.07；偵測框 expo.out 0.35 秒","beats":"每個切點對音樂的拍或半拍；最後一張停住對旁白進來"},"how":{"code_animation":"畫框 clipPath inset(50% 0 50% 0 round 28px)→inset(0)。詞放在 overflow:hidden 的行裡 yPercent:110→0。每張圖在自己的時間用可見性切換（時間 ≥0.05），同時 tl.fromTo(img,{scale:1},{duration:停留時間,ease:'none',scale:1.07})，transformOrigin 用帶種子的亂數決定。計數用 tl.set 改 textContent。雜訊方塊顯示 2–4 格後隱藏。","live_footage":"實拍素材版：ffmpeg concat 硬切各段（每段 0.3–0.5 秒），計數與問句算成透明層 overlay。","slides_web":null},"pairs_with":["lm-moodboards-hardcut-snap"],"pairs_hint":["快切節拍音效"],"pitfalls":["問句和計數的位置全程固定，動的只有畫框裡面","雜訊方塊最多 4 格，久了像壞掉"],"caution":["clip-path"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-launchmotion-grid-what-will-you（Question over Montage）"}],"verified":false},
   {"id":"lm-odometer-name-handoff","name":"名稱像里程表滾成新名字","kind":"opening","media":["code-animation","slides"],"use_when":["改名、改版、系列的下一代：從舊名字交棒到新名字","同一個位置要依序出現兩三個名稱"],"avoid_when":["只有一個名稱","名稱長度差太多（滾動時寬度變化會很大）"],"viewer_sees":"一個標誌和名稱先落定。名稱的每個字母各自在一個小窗裡往上滾，由左到右依序滾成第二個名稱，滾動中帶一點模糊；標誌同時轉一圈。再滾一次變成最終名稱，舊標誌加速轉小消失，新徽章彈出來。一條底線從左掃到右，整組往上讓位，標語逐詞出現，按鈕到位並掃過一道光。","timing":{"seconds":[7,8],"ease":"每個字母 expo.inOut 0.62 秒，由左到右錯開；標誌轉一圈 expo.inOut 1.1 秒；新徽章 back.out(1.8) 1.0 秒","beats":"每次換名對旁白唸出那個名稱"},"how":{"code_animation":"每個字母位置一個 overflow:hidden 的格子，裡面直排這個位置在每個名稱中的字母。換名：tl.to(stack,{duration:0.62,ease:'expo.inOut',y:-格高*k},t+位置*小間隔)，格子寬度同時補間到新字母的寬度（這裡動到 width；字母少可接受，或改用等寬字型避免）。滾動中 blur 0→10→0 可省略。底線 scaleX 0→1（0.8 秒 expo.inOut）。","live_footage":"算成整格插入片段，用ffmpeg 的 xfade 濾鏡接進主片；旁白與音效照既有工具另外上。","slides_web":"簡報標題頁：同樣的直排格子用 CSS transition:transform 0.6s 逐按滾動。"},"pairs_with":["cm-cards-accumulate-counter","sc-blur-slide"],"pitfalls":["中文名稱每個字等寬，做起來比英文簡單，但字數不同時要補空格對齊","只做交棒，不把別家品牌的標誌或名稱放進去滾"],"caution":["blur","layout-size"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-launchmotion-type-opening-identity-handoff（Odometer Name Handoff）"}],"verified":false},
   {"id":"lm-portal-tunnel-verbs","name":"小窗開成隧道飛過三個詞","kind":"opening","media":["code-animation","live-footage"],"use_when":["開場要用三個動詞帶出產品能做的三件事","有三段有前進感的背景素材"],"avoid_when":["找不到合適的背景影片","調性安靜的教學片"],"viewer_sees":"畫面中央一個小圓角窗，裡面是發光的隧道影像。小窗往四邊撐開成滿版，像鏡頭穿了進去。第一個動詞從略大又模糊的狀態減速落定，底下的進度段跟著填滿，然後縮小淡出；一個圓從中心擴開換成第二段隧道，第二個動詞進來；再一次到第三個。之後整個畫面收成中央一個小圓，變成一顆光球升到上方，名稱從中間往兩邊逐字出現，標籤和整合項目從畫面邊緣飛進來。","timing":{"seconds":[9,10],"ease":"小窗撐開 expo.inOut 0.95 秒；動詞 expo.out 0.75 秒（scale 1.6→1）、離場 power3.in 0.35 秒；圓形換景 expo.inOut 0.7 秒；收合 expo.inOut 0.9 秒","beats":"每個動詞對一拍或旁白的一個詞；三段各約 1.5 秒"},"how":{"code_animation":"小窗：clipPath 從 inset（上下各 394px、左右各 700px、圓角 28px）展開到 inset(0)。背景影像全程 scale 1→1.14（ease none）。換景：下一段 clipPath circle(0 at 中心)→circle(1200px)。進度段 scaleX 0→1，時長等於該動詞停留時間（ease none）。收合：clipPath 回到 circle(80px) 後淡出，同位置的光球 scale 1.6→0.42→0.18 並上移。名稱 stagger:{each:0.035,from:'center'}。","live_footage":"背景用實拍或素材庫的 B-roll（先從自己的素材庫挑）；動詞字層算成透明片段 overlay，換景用 xfade 的 circleopen。","slides_web":null},"pairs_with":["lm-galaxy-collapse-rocket","sc-blur-slide"],"pairs_hint":["穿梭音效"],"pitfalls":["三個動詞必須是腳本裡的詞","影片當背景時，移動與縮放做在外層容器，不直接動 video 元素"],"caution":["clip-path"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-launchmotion-ui-warp-tunnel-verbs（Portal Tunnel Verbs）"}],"verified":false},
-  {"id":"pattern-assembled-in","name":"零件各自到位拼起來","kind":"opening","media":["code-animation","slides","web"],"use_when":["標誌、圖示、資料圖表的組成要被看見"],"avoid_when":["零件超過十來個（太亂）"],"viewer_sees":"幾個零件從不同位置依序飛到定位，最後合成一個完整的圖。","timing":{"seconds":[0.3,0.6],"ease":"減速，最後一件可帶一點回彈","beats":"最後一件到位對在重音"},"how":{"code_animation":"每個零件一個 fromTo，起點各自不同，stagger 0.05–0.1 秒，整組 0.3–0.6 秒（影片可到 1.0–1.2 秒）；零件到齊後整體停住至少 1 秒。","live_footage":null,"slides_web":"SVG 各部件各自 transition，延遲遞增；簡報用多個物件依序進場。"},"pairs_with":["pr-stagger-budget","pr-staging-one-focus"],"pairs_hint":["卡進定位的短音"],"pitfalls":["零件來自四面八方又同時到，看不清楚","到齊後沒有停留"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/entrance-exit.md〈4. Assembled Entrance〉"}],"verified":false}
+  {"id":"pattern-assembled-in","name":"零件各自到位拼起來","kind":"opening","media":["code-animation","slides","web"],"use_when":["標誌、圖示、資料圖表的組成要被看見"],"avoid_when":["零件超過十來個（太亂）"],"viewer_sees":"幾個零件從不同位置依序飛到定位，最後合成一個完整的圖。","timing":{"seconds":[0.3,0.6],"ease":"減速，最後一件可帶一點回彈","beats":"最後一件到位對在重音"},"how":{"code_animation":"每個零件一個 fromTo，起點各自不同，stagger 0.05–0.1 秒，整組 0.3–0.6 秒（影片可到 1.0–1.2 秒）；零件到齊後整體停住至少 1 秒。","live_footage":null,"slides_web":"SVG 各部件各自 transition，延遲遞增；簡報用多個物件依序進場。"},"pairs_with":["pr-stagger-budget","pr-staging-one-focus"],"pairs_hint":["卡進定位的短音"],"pitfalls":["零件來自四面八方又同時到，看不清楚","到齊後沒有停留"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/entrance-exit.md〈4. Assembled Entrance〉"}],"verified":"2027-01-01","verified_how":["code_animation"]}
  ]
 }
 AGENT_LAZYPACK_MOTION_CRAFT_ASSETS_CATALOG_OPENING_JSON_78CACC5F30
@@ -1195,8 +1213,8 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/outro.json" <<'AGENT_LAZ
  "count": 11,
  "entries": [
   {"id":"sc-grain-dissolve","name":"整句化成顆粒再凝成短名稱","kind":"outro","media":["code-animation","slides"],"use_when":["結尾要把一句話濃縮成一個詞（例如上線宣告）","需要一個約兩秒、能對上音樂重音的短促收尾"],"avoid_when":["句子和短名稱指的不是同一件事","短名稱很長（超過約 6 個字元要縮字級）","片子需要拉長這段（濾鏡在某些瀏覽器很吃效能）"],"viewer_sees":"一行字先乾淨地停一下，接著整行抖成沸騰的顆粒，周圍浮出一個斜紋選取框。顆粒最亂的時候選取框消失、字換成更大更粗的短名稱，然後顆粒迅速凝固成清楚的字並帶一點光暈，定住。","timing":{"seconds":[1.8,2.5],"ease":"打散用 power3.out（約 0.3 秒）；換字用 power2.inOut 且必須落在最亂的時段；凝固約 0.44 秒；光暈在凝聚時衝高、之後回落但不歸零。","beats":"凝聚衝高的那一刻對音樂重音或旁白念出名稱。"},"how":{"code_animation":"1) 兩行文字共用一個 SVG 濾鏡：feTurbulence（fractalNoise）接 feDisplacementMap 接 feGaussianBlur。2) 用代理物件 onUpdate 設屬性：位移強度 0→52（0.26–0.56 秒）、頻率 0.9→1.3、模糊 0→1.1px。3) 噪聲種子每格換一個（seed=floor(秒×23)），由時間算出，結果可重現。4) 1.2–1.42 秒長句 opacity 1→0、短名稱 0→1。5) 1.36–1.8 秒把位移與模糊拉回 0。6) 選取框隨打散淡入，1.1–1.28 秒淡出（一定早於換字完成）。7) 以原生解析度算圖，顆粒才細。這是最後一個場景時直接停在定格。","live_footage":null,"slides_web":"簡報或網頁：可用同樣的 SVG 濾鏡，以 JS 驅動屬性；純 CSS 做不到換種子。Safari 上效能差，時間不要拉長。"},"pairs_with":["sc-logo-shrink-wordmark-lockup"],"pairs_hint":["重擊音"],"pitfalls":["開頭那一小段乾淨停留不能砍，否則沒有對比","位移強度太高會散到認不出輪廓","種子換得太慢會看出噪聲重複","選取框留到凝固後語意會相反","兩行字都必須是腳本裡有的話"],"caution":["blur","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/grain-dissolve.md；demos/outro/grain-dissolve/"}],"verified":false},
-  {"id":"sc-logo-shrink-wordmark-lockup","name":"滿版圖形收束成標誌加名稱","kind":"outro","media":["code-animation","live-footage","slides","web"],"use_when":["片尾要從動態畫面收成「標誌＋名稱＋一句標語」的標準排列","需要一個沉穩的落定，作為最後一個鏡頭"],"avoid_when":["沒有標誌、只有文字名稱（改用文字落版條目）","片尾還要接其他內容（這個設計沒有循環或回位）"],"viewer_sees":"滿版的大圓環快速縮到畫面中央變成小小的實心圖形，到位時脹一下再回穩，同時換成正式標誌。標誌往左移讓出位置，名稱的字母由左到右一個個滑入，最後標語整行淡入。","timing":{"seconds":[4.0,4.5],"ease":"收束用 power2.inOut（約 1.1 秒，scale 5.4→1），到位加 6% 的一次脹縮；讓位用 power2.inOut；字母用 power3.out；標語整行淡入不逐字。","beats":"脹縮那一下對重音；字母滑入對旁白念名稱；標語晚半秒出現。"},"how":{"code_animation":"1) 圖形 fromTo scale 5.4→1（0.1–1.2 秒），裝飾光層同時淡出、描邊轉成單色。2) 1.15–1.63 秒加一個 scale 1→1.06→1 的小脹縮。3) 1.05–1.4 秒把演出用圖形交叉淡成正式標誌；旋轉只加在內層演出圖形，標誌所在的外層只縮放。4) 1.5–2.07 秒整個標誌 x 往左移（位移=整組寬的一半減半個標誌寬）。5) 名稱逐字 fromTo x 8→0、opacity 0→1，每字 0.44 秒，間隔=約 1.06 秒÷字數。6) 3.17–3.7 秒標語整行 autoAlpha 淡入。7) 之後定住。","live_footage":"實拍片尾：把這段算成透明底影片用 ffmpeg overlay 疊在最後一個鏡頭的定格或暗化畫面上，或作為獨立片尾卡接在後面。","slides_web":"CSS：標誌 transform 縮放加位移，名稱逐字 animation-delay；網頁載入畫面也可用，但要縮短到 2 秒內。"},"pairs_with":["sc-grain-dissolve","sc-ui-to-brand-morph"],"pairs_hint":["落定短音"],"pitfalls":["去掉到位的脹縮會像硬生生凍住，超過 10% 又像果凍","圖形的變色與修補要在到位前完成","左移量和名稱寬度連動，換字型或字級要重量","讓位與第一個字母之間不要留空檔","標誌不要跟著演出圖形一起旋轉"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/logo-shrink-wordmark-lockup.md；demos/outro/logo-shrink-wordmark-lockup/"}],"verified":false},
-  {"id":"sc-neon-triple-marquee","name":"三行大字反向橫滾輪流亮起","kind":"outro","media":["code-animation","slides","web"],"use_when":["片尾要把三個主題詞再複誦一次","只有音樂、沒有旁白的鋪陳段"],"avoid_when":["主題詞不是三個或其中有長句","有旁白正在講新資訊（持續流動的字會分心）","當作全片最高潮的終鏡（它是終鏡前的餘韻）"],"viewer_sees":"一面斜著拍的深色牆上排滿三行空心大字，上下兩行往同一方向、中間一行反方向等速橫滾。開場三行依序像燈管點火一樣閃幾下亮起；之後任何時刻只有一行最亮，另外兩行只剩暗暗的輪廓，亮的那一行每半秒左右換一次。結尾由上到下一行行斷電，剩下暗輪廓。","timing":{"seconds":[4.0,5.0],"ease":"橫滾用等速（ease none）；輪流亮的週期約 1.4 秒、每行約 0.47 秒並和下一行重疊 0.07 秒；點亮前兩格有閃爍。","beats":"換行點亮可對音樂拍點（約 128 BPM 的每拍一次）；沒有旁白。"},"how":{"code_animation":"1) 每行把詞重複排成一條，寬度留足（畫面寬÷單位寬再加 3 份）；用等速 tween 把 x 移動整數個單位寬，視覺上無縫（repeat 用有限次數，依片長算）。2) 上下行每秒約 270px、中行反向每秒約 330px。3) 字用透明填色加描邊；每行三層：常亮的暗輪廓（opacity 0.3）、通電的彩色描邊、細的亮芯。4) 用時間軸為三行排輪流的 opacity 序列，保證永遠一亮兩暗、不出現全暗。5) 亮度同時驅動牆面上的同色柔光層。6) 外層 perspective 約 1700，rotationY −17→−9、scale 1→1.05 緩慢變化。7) 開頭三行各晚 0.17 秒點火；結尾 4.1 秒起每行晚 0.2 秒閃兩下熄滅。","live_footage":null,"slides_web":"網頁：頁尾或區塊分隔可用 CSS 等速橫移的三行字（網頁的無限循環在此可用），輪流亮用錯開的 animation-delay；簡報嵌影片。"},"pairs_with":["sc-outro-group-photo-launch"],"pairs_hint":["音樂段"],"pitfalls":["三行全亮就失去輪唱，會像招牌故障","只調透明度不調光暈，看不出通電","滾太快只見光帶讀不到字","斜拍角度超過約 25° 遠端的字擠成一團","多層光暈在 3D 斜面上算圖較慢；顏色與字型照個人風格，不照來源"],"caution":["3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/neon-triple-marquee.md；demos/outro/neon-triple-marquee/"}],"verified":false},
+  {"id":"sc-logo-shrink-wordmark-lockup","name":"滿版圖形收束成標誌加名稱","kind":"outro","media":["code-animation","live-footage","slides","web"],"use_when":["片尾要從動態畫面收成「標誌＋名稱＋一句標語」的標準排列","需要一個沉穩的落定，作為最後一個鏡頭"],"avoid_when":["沒有標誌、只有文字名稱（改用文字落版條目）","片尾還要接其他內容（這個設計沒有循環或回位）"],"viewer_sees":"滿版的大圓環快速縮到畫面中央變成小小的實心圖形，到位時脹一下再回穩，同時換成正式標誌。標誌往左移讓出位置，名稱的字母由左到右一個個滑入，最後標語整行淡入。","timing":{"seconds":[4.0,4.5],"ease":"收束用 power2.inOut（約 1.1 秒，scale 5.4→1），到位加 6% 的一次脹縮；讓位用 power2.inOut；字母用 power3.out；標語整行淡入不逐字。","beats":"脹縮那一下對重音；字母滑入對旁白念名稱；標語晚半秒出現。"},"how":{"code_animation":"1) 圖形 fromTo scale 5.4→1（0.1–1.2 秒），裝飾光層同時淡出、描邊轉成單色。2) 1.15–1.63 秒加一個 scale 1→1.06→1 的小脹縮。3) 1.05–1.4 秒把演出用圖形交叉淡成正式標誌；旋轉只加在內層演出圖形，標誌所在的外層只縮放。4) 1.5–2.07 秒整個標誌 x 往左移（位移=整組寬的一半減半個標誌寬）。5) 名稱逐字 fromTo x 8→0、opacity 0→1，每字 0.44 秒，間隔=約 1.06 秒÷字數。6) 3.17–3.7 秒標語整行 autoAlpha 淡入。7) 之後定住。","live_footage":"實拍片尾：把這段算成透明底影片用 ffmpeg overlay 疊在最後一個鏡頭的定格或暗化畫面上，或作為獨立片尾卡接在後面。","slides_web":"CSS：標誌 transform 縮放加位移，名稱逐字 animation-delay；網頁載入畫面也可用，但要縮短到 2 秒內。"},"pairs_with":["sc-grain-dissolve","sc-ui-to-brand-morph"],"pairs_hint":["落定短音"],"pitfalls":["去掉到位的脹縮會像硬生生凍住，超過 10% 又像果凍","圖形的變色與修補要在到位前完成","左移量和名稱寬度連動，換字型或字級要重量","讓位與第一個字母之間不要留空檔","標誌不要跟著演出圖形一起旋轉"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/logo-shrink-wordmark-lockup.md；demos/outro/logo-shrink-wordmark-lockup/"}],"verified":"2027-01-01","verified_how":["code_animation"]},
+  {"id":"sc-neon-triple-marquee","name":"三行大字反向橫滾輪流亮起","kind":"outro","media":["code-animation","slides","web"],"use_when":["片尾要把三個主題詞再複誦一次","只有音樂、沒有旁白的鋪陳段"],"avoid_when":["主題詞不是三個或其中有長句","有旁白正在講新資訊（持續流動的字會分心）","當作全片最高潮的終鏡（它是終鏡前的餘韻）"],"viewer_sees":"一面斜著拍的深色牆上排滿三行空心大字，上下兩行往同一方向、中間一行反方向等速橫滾。開場三行依序像燈管點火一樣閃幾下亮起；之後任何時刻只有一行最亮，另外兩行只剩暗暗的輪廓，亮的那一行每半秒左右換一次。結尾由上到下一行行斷電，剩下暗輪廓。","timing":{"seconds":[4.0,5.0],"ease":"橫滾用等速（ease none）；輪流亮的週期約 1.4 秒、每行約 0.47 秒並和下一行重疊 0.07 秒；點亮前兩格有閃爍。","beats":"換行點亮可對音樂拍點（約 128 BPM 的每拍一次）；沒有旁白。"},"how":{"code_animation":"1) 每行把詞重複排成一條，寬度留足（畫面寬÷單位寬再加 3 份）；用等速 tween 把 x 移動整數個單位寬，視覺上無縫（repeat 用有限次數，依片長算）。2) 上下行每秒約 270px、中行反向每秒約 330px。3) 字用透明填色加描邊；每行三層：常亮的暗輪廓（opacity 0.3）、通電的彩色描邊、細的亮芯。4) 用時間軸為三行排輪流的 opacity 序列，保證永遠一亮兩暗、不出現全暗。5) 亮度同時驅動牆面上的同色柔光層。6) 外層 perspective 約 1700，rotationY −17→−9、scale 1→1.05 緩慢變化。7) 開頭三行各晚 0.17 秒點火；結尾 4.1 秒起每行晚 0.2 秒閃兩下熄滅。","live_footage":null,"slides_web":"網頁：頁尾或區塊分隔可用 CSS 等速橫移的三行字（網頁的無限循環在此可用），輪流亮用錯開的 animation-delay；簡報嵌影片。"},"pairs_with":["sc-outro-group-photo-launch"],"pairs_hint":["音樂段"],"pitfalls":["三行全亮就失去輪唱，會像招牌故障","只調透明度不調光暈，看不出通電","滾太快只見光帶讀不到字","斜拍角度超過約 25° 遠端的字擠成一團","多層光暈在 3D 斜面上算圖較慢；顏色與字型照個人風格，不照來源"],"caution":["3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/neon-triple-marquee.md；demos/outro/neon-triple-marquee/"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"sc-outro-group-photo-launch","name":"片中元素飛回圍著名稱合影","kind":"outro","media":["code-animation"],"use_when":["多功能內容的收尾，要讓觀眾記得「這些都屬於同一個東西」","片尾需要全片最高的能量"],"avoid_when":["片子只講一件事（改用減法式收尾）","同一支片已有另一種片尾收法","沉靜、個人口吻的影片"],"viewer_sees":"片中出現過的九個畫面元素從四面八方帶著旋轉飛進來，一個接一個落在畫面四周並壓實。接著它們一起略為變淡退後，名稱在中央逐字壓印登場，下方長出一條細線。整個畫面像攝影機降到定位一樣微微擺正，背景變糊，帶著少量上飄的光點，最後靜止一秒。","timing":{"seconds":[4.5,5.0],"ease":"飛入用真的會過衝的曲線 cubic-bezier(0.34,1.4,0.44,1)（接近 back.out，每個 0.4 秒）；鏡頭落位約 1.3 秒；名稱逐字 0.27 秒。","beats":"元素飛入配上揚音，名稱壓印對全片最重的一個重音，細線長出對一個亮音；之後不再加字幕說明。"},"how":{"code_animation":"1) 選 9 個片中出現過的元素（每個講過的功能至少一個），第一個 0.13 秒起、之後每 0.1 秒一個；fromTo 從偏移 360–500px、旋轉為落定角度的兩倍、scale 1.12 到定位（落定角度在 ±5° 內）。2) 落地後 0.3–0.53 秒把陰影收緊並輕壓 1.5%。3) 1.4–1.67 秒全部元素 opacity 降 12%。4) 名稱逐字（每字晚 0.06 秒）用縮放加由糊變清的壓印；細線 1.93–2.33 秒 scaleX 長出。5) 外層 perspective 約 1400，前 1.33 秒 rotationX 4→0、scale 1.06→1，之後極緩推近 3.5%。6) 氛圍：一道光帶掃過、名稱後方一團柔光、約 20 顆光點上飄，全部參數由索引算出（不用亂數）。7) 背景在 0.8 秒內變糊。8) 名稱落定後停 1 秒。","live_footage":null,"slides_web":null},"pairs_with":["sc-neon-triple-marquee"],"pairs_hint":["上揚音效","重擊音","亮音"],"pitfalls":["每個講過的功能都要有代表元素，缺了觀眾會察覺","名稱登場時配角要讓位，否則壓不住九個元素","落地要有真正的過衝，曲線第二個控制點的 y 要大於 1","先有「四方飛入合影」的結構再加氛圍，不要先堆特效","片尾的標語與名稱下方的字不要是同一句"],"caution":["3d"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/outro-group-photo-launch.md；demos/outro/outro-group-photo-launch/"}],"verified":false},
   {"id":"sc-ui-strip-away-outro","name":"按下後介面散去只留按鈕","kind":"outro","media":["code-animation","web"],"use_when":["收尾的語意是「發布、完成」，想說按一下之後複雜的事都消失","單一動作的產品或流程示範片尾"],"avoid_when":["觸發的動作只是儲存或一般確認（撐不起這個排場）","多功能總覽型的片子（改用合影式收尾）"],"viewer_sees":"游標移到按鈕並按下。接著整個介面從外圍往中心一層層加速散開、變糊並消失，背景轉成深色。只剩那顆按鈕滑到畫面中央並放大、周圍的光暈變強，然後按鈕淡出，名稱在深色畫面上出現並停住。","timing":{"seconds":[4.5,5.0],"ease":"每層離開用加速曲線（power2.in，0.47 秒）；按鈕移動用 power3.inOut（0.6 秒）；名稱用柔和的彈性落定。","beats":"按下對一個點擊音；散去期間音樂漸收；名稱出現後停至少 1 秒。"},"how":{"code_animation":"1) 把介面切成 6 個語意完整的區塊（側欄、屬性面板、內容卡、工具列兩端、畫布底、工具列中段），由外到內。2) 約 1.13 秒按下（按鈕 scale 短暫壓縮）；游標在 0.33 秒內淡出。3) 按下後 0.13 秒起每 0.13 秒走一層：各自朝畫面外位移 50–140px（方向不同）、opacity 到 0、模糊 0→7px。4) 內容卡再各錯開 0.1 秒、左右交替。5) 背景約在按下後 0.67 秒起轉深。6) 按鈕 zIndex 最高，位置移到中央、scale 到 1.5、光暈加大；按下後約 1.73 秒起 0.4 秒淡出。7) 按下後約 2.07 秒名稱 fromTo scale 0.86→1、opacity 0→1。這是最後一個場景，所以可以做退場。","live_footage":null,"slides_web":"網頁：表單送出成功後的畫面可用同樣的順序（周邊區塊依序淡出位移，主按鈕移到中央再換成完成訊息），時間壓到 1.5 秒內並尊重減少動態偏好。"},"pairs_with":["sc-logo-shrink-wordmark-lockup","sc-ui-to-brand-morph"],"pairs_hint":["點擊音"],"pitfalls":["全部同時消失會像斷電；層間隔太長又像慢慢拆房子","中心先空會像故障，按鈕所在的那層要最後走","只淡出不位移只像調透明度","按鈕不移到中央就像漏刪的殘留","不要照像素區域切層，錯開時會露出不合理的殘缺"],"caution":["blur"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/ui-strip-away-outro.md；demos/outro/ui-strip-away-outro/"}],"verified":false},
   {"id":"sc-ui-to-brand-morph","name":"介面元件自己變成標誌","kind":"outro","media":["code-animation","slides","web"],"use_when":["片中反覆出現的一個圖示或輸入框，收尾時想說「你剛剛用的就是它」","標誌可以拆成三四個簡單幾何塊，或和圖示形狀差很大需要一個翻身"],"avoid_when":["標誌很複雜、拆不成少數幾塊","同一支片已用合影式或減法式收尾","變形途中還想疊其他動畫"],"viewer_sees":"做法一：圖示先左右晃幾下蓄力，沿垂直軸越翻越快壓成一條直線，從直線撐開時已經是標誌，接著標誌左移、名稱逐字由大由糊落定。做法二：按下送出後文字飛走，輸入框被標誌的顏色灌滿並收成一根直條，另外幾塊零件依序從畫面外落進預先畫出的虛線位置，拼成標誌，再讓位給名稱。","timing":{"seconds":[4.3,5.6],"ease":"翻扁用加速（power3.in，0.4 秒）；撐開與落位用帶過衝的彈性（back.out 或 elastic 輕度）；矩形變形的五個量必須共用同一條曲線。","beats":"翻扁一聲、撐開落定一聲；零件每塊落位一聲；名稱段保持安靜。"},"how":{"code_animation":"做法一：1) 0.4–1.13 秒 rotation 依序 −12、+14、−18、0（transformOrigin 在底部）。2) 1.13–1.53 秒 scaleX 1→0.04，後面跟兩層較淡較糊的殘影。3) 在最薄的那一格用 set 把圖示換成標誌，再 scaleX 0.04→1（back.out）；標誌的第二個部件晚 0.23 秒進。4) 2.13–2.73 秒標誌左移，名稱逐字 fromTo scale 1.9→1、模糊 14px→0，每字 0.4 秒、錯開約 0.09 秒，基準點在基線。做法二：1) 文字 0.37 秒加速飛出。2) 顏色用 clip-path 圓形從按鈕位置擴開（不用透明度）。3) 用一個代理進度同時算 x、y、寬（以 scaleX 表現）、高、圓角。4) 零件每 0.47 秒一塊，落下前 0.33 秒先淡入虛線框，落定後 0.47 秒淡掉。5) 拼齊後換成單一路徑的標誌以免拼縫。","live_footage":null,"slides_web":"簡報：最後一頁可用做法一（圖示翻轉換成標誌），用 CSS rotateY 或 scaleX 在最薄時切換內容；網頁的送出成功動畫可用做法二的簡化版。"},"pairs_with":["sc-logo-shrink-wordmark-lockup"],"pairs_hint":["短促刷聲","落定短音"],"pitfalls":["替換一定要在最薄的那一格做，早了會看到兩個圖疊在一起","晃動幅度要遞增才像蓄力","顏色用透明度漸變會經過一段發灰","零件同時落下像下雨，沒有預示位置則像隨機掉落","零件超過四塊就像粒子不像拼裝；落定後整段完全不動會像當掉，可極緩推近 2%"],"caution":["blur","clip-path","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/outro/ui-to-brand-morph.md；demos/outro/ui-to-brand-morph/"}],"verified":false},
@@ -1361,13 +1379,13 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/rhythm.json" <<'AGENT_LA
   {"id":"sc-beat-step-list-theme-cycle","name":"清單逐拍跳行整場換色","kind":"rhythm","media":["code-animation","slides","web"],"use_when":["要表現同一個東西有好幾種風貌或好幾個選項，一拍講一個","全片需要一段密度最高、明顯跟著音樂走的段落","腳本裡本來就有一串並列的詞（三到五個）"],"avoid_when":["只想介紹一次換色或一次主題切換","沒有音樂或拍點不明顯","並列的詞少於三個，或清單底下沒有多餘的詞可以墊"],"viewer_sees":"深色畫面中央有一排詞，中間一個膠囊框住目前的詞。靜置一秒後，每 0.6 秒整排詞往上跳一行，膠囊像接住下一個詞並壓扁回彈，同一瞬間膠囊顏色和整個背景色一起換。跳完最後一個詞後停住。","timing":{"seconds":[3.5,5.5],"ease":"每拍只有前 0.2 秒在動，用很陡的緩出（接近 expo.out／power4.out），其餘 0.4 秒完全靜止；要的是跳不是滑。","beats":"一拍 0.6 秒約等於 100 BPM，拍長改成音樂的拍長；三到四拍；開拍前靜置 1 秒，最後一拍後至少停 1 秒。"},"how":{"code_animation":"膠囊固定不動，動的是清單容器：每拍一個 fromTo 把 y 往上移一行，duration 0.2、ease expo.out，位置取自集中的時間表。同一個時間點同時加三件事：背景色 backgroundColor 補間到下一組深色、膠囊色補間、膠囊 scaleY 1.14→0.96→1 與 scaleX 0.97→1.01→1（0.2 秒內）。膠囊內放一份同樣的清單並用 overflow 裁切，字色不同，詞越過膠囊邊緣才變色。非選中的詞依距離降低不透明度（相鄰 0.42，每遠一行再減 0.15）。上下羽化遮罩的顏色要跟背景色一起補間。","live_footage":null,"slides_web":"網頁或簡報可用同樣結構：清單容器的 transform 位移加背景色切換，每一步 0.2 秒、cubic-bezier(0.16,1,0.3,1)，由腳本或逐步點擊觸發；自動播放時每拍 0.6 秒。"},"pairs_with":["pr-timeline-in-beats","pr-full-frame-impact-budget"],"pairs_hint":["鼓點或節拍音效"],"pitfalls":["三件事（跳行、膠囊色、背景色）要吃同一個時間點，任何一個慢半拍就散掉","相鄰兩個背景色亮度要接近（都深），亮度跳變會像閃屏","選中的字色不要用整數拍判斷，否則詞還沒進膠囊就先變色","膠囊寬度跟著選中詞的實際字寬，換字要重量","與我們規則的取捨：來源每拍連字型一起換；我們的顏色與字型由個人風格設定決定，條目只管跳行與同拍換色的時機，色組從個人風格取","畫面上的詞只能是腳本或旁白裡有的詞"],"caution":["clip-path"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/beat-step-list-theme-cycle.md；demos/rhythm/beat-step-list-theme-cycle/BeatStepListThemeCycle.tsx"}],"verified":false},
   {"id":"sc-panel-grid-moves","name":"漫畫斜格三刀劈出三機位","kind":"rhythm","media":["code-animation","live-footage"],"use_when":["同一個主體要同時給三個視角（全身、局部、微距）","需要一段帶漫畫感、跟著三個拍點走的段落","段落最後要落成一張海報式的定格畫面"],"avoid_when":["三格想放三個不同主題（會變成版面拼貼）","主體只有低解析度的點陣圖（放大到 2.4 倍會糊）","全片已經有另一段分格"],"viewer_sees":"先是主體的滿版側拍約 0.7 秒，接著三道斜線由上往下依序劈開畫面，每劈一刀就有一格彈出並閃一下，三格是同一主體的三種遠近。三格並列停約一秒（格內主體仍有小動作），最後一格的斜邊掃過整個畫面，變成一張滿版海報後停住。","timing":{"seconds":[4.5,5.5],"ease":"每一刀 0.1 秒畫完，格子彈入用 power2.out 0.17 秒（1.07→1）；吃屏的掃過 0.47 秒用 power2.inOut，前面先反向回拉兩格當預備。","beats":"三刀各差 0.13 秒，各配一聲；三格定格約 1 秒；海報最後一行字出現後停 1.7 秒。"},"how":{"code_animation":"三格各是一個容器，用 clip-path: polygon 切出 12 度斜邊；斜縫另用 SVG 雙線（外深內淺，總寬約 18px）蓋在交界。時間軸：每 0.13 秒一刀，斜縫用 strokeDashoffset 由上往下畫 0.1 秒，同時該格 fromTo scale 1.07→1、0.17 秒並疊一層白 0.95→0。定格期間讓格內主體自己有小動作（轉動、極慢推近）。收尾把最後一格的 clip-path 補間成滿版，0.47 秒；補間終點要和滿版海報的畫面逐像素一致。","live_footage":"同一段素材用三組 crop 做出三個遠近，疊上預先做好的斜邊遮罩圖（alphamerge 或 overlay），各自用 enable 依序出現，每格出現時加 0.13 秒白閃；吃屏那一下難以純濾鏡完成，建議先在程式動畫端輸出帶透明的斜格外框與掃過層，再用 overlay 疊到實拍上。","slides_web":null},"pairs_with":["pr-hold-after-landing","sc-quad-split-parallel-scenes"],"pairs_hint":["逐格的短促音效"],"pitfalls":["三格必須是同一主體的不同機位","三格全靜止會像截圖拼貼，定格期間格內要有小動作","直線分格會讀成分屏工具，斜邊與紙色夾心線是漫畫感的來源","格內的說明框要活在格子裡，會跟著格子被蓋掉；浮在上面會穿幫","全片最多一段","格內說明框的字只能用腳本或旁白裡的話"],"caution":["clip-path","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/panel-grid-moves.md；demos/rhythm/panel-grid-moves/ComicPanelSplit.tsx"}],"verified":false},
   {"id":"sc-quad-split-parallel-scenes","name":"四宮格同時進行錯開出手","kind":"rhythm","media":["code-animation","live-footage"],"use_when":["要傳達很多事同時在發生、功能很多","音樂副歌或全片密度最高的三秒","有四段各自完整的小片段可以並排"],"avoid_when":["需要觀眾逐一看懂每一格的細節","旁白正在講一件需要專心聽的事","只有兩三件事可放（硬湊四格）"],"viewer_sees":"畫面直接切成二乘二的四格，每格各跑一段小場景（打字、推近、大字落下、點擊流程）。每隔零點一到零點二秒就有一格出現一個明顯動作，但從來不會兩格同時出手。約兩秒後四格都停在各自的結果，合成一張完整畫面再停近一秒。","timing":{"seconds":[2.5,3.5],"ease":"各格內照各自的動作選緩動（彈入用 back.out、推近用 power2.in 緩慢加速、急推用對稱的進出）；重點不在緩動而在各格重動作的時間差。","beats":"任兩個相鄰的重動作相隔 0.1 到 0.2 秒；最重的一下（某格急推）壓在音樂重音；2.07 秒後全部停住，停 0.93 秒。"},"how":{"code_animation":"四個格子用 CSS grid，格間 8px、圓角 20px，相鄰格亮度交錯。先在集中的時間表列出四格每個重動作的秒數，檢查任兩個相差不小於 0.1 秒、不大於 0.27 秒，再照表把各格的 fromTo 加到同一條時間軸。其中一格全程給 1→1.1 的緩慢推近當底噪；最重的一格在約 1.23 到 1.57 秒做 scale 1→1.85。兩個閃爍游標的週期錯開（0.53 秒與 0.47 秒）。2.07 秒後不再有任何補間。","live_footage":"四段素材各自 scale 到半幅後用 xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0 併成四格，用 tpad 或 setpts 的起點偏移讓各段的重點動作彼此錯開 0.1 到 0.2 秒；結尾用 tpad=stop_mode=clone 讓四格一起定格約 1 秒。格線用 pad 或 drawbox 補。","slides_web":null},"pairs_with":["pr-full-frame-impact-budget","pr-mobile-legibility"],"pairs_hint":["節奏重音音效"],"pitfalls":["四格同時打字、同時彈入是最常見的退化；逐格檢查任何一格畫面都不該有兩格同時出重動作","換內容後時間差表要重排，不能沿用舊表","轟炸段兩秒左右是上限，再長後半段會沒東西動","格內字照半幅後的實際大小檢查可讀性","相鄰格亮度差至少一成五，否則格線感消失","與我們規則的取捨：來源整段沒有進出轉場、直接硬切進四格；在我們的多場景片裡，四宮格前後仍要有場景轉場，四格內部才照這個做法","各格出現的字都要來自腳本或旁白"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/quad-split-parallel-scenes.md；demos/rhythm/quad-split-parallel-scenes/QuadSplitParallelScenes.tsx"}],"verified":"2026-12-30","verified_how":["live_footage"]},
-  {"id":"sc-rhythm-interrupt-moves","name":"同一構圖三段跳切放大","kind":"rhythm","media":["code-animation","live-footage","slides"],"use_when":["要強迫觀眾盯住畫面裡某一個數字或某一小塊","連續推近太平順、想要「看這裡、再近一點、就是它」的頓挫","解說時逐步縮小範圍指到重點"],"avoid_when":["同一個鏡頭已經有定格或變速（一個鏡頭只能有一種時間手法）","目標不在三級放大都保得住的位置","沒有任何提示音"],"viewer_sees":"畫面停在全景一秒多，突然毫無過渡地跳成放大 1.6 倍，再停一秒多又跳成 2.6 倍，每次跳的那一瞬間畫面微微暗一下。三次的放大中心都是同一個目標，最後停在最近的一級。","timing":{"seconds":[3.5,5.0],"ease":"完全不補間（放大倍率用瞬間切換），頓挫本身就是效果；只有跳的那一瞬有 0.07 秒的亮度下壓。","beats":"每一級至少停 1.17 秒，最後一級至少 1.5 秒完全靜止；每跳配一聲短促的點擊聲，可落在旁白的重音字上。"},"how":{"code_animation":"把整個場景包一層容器，transformOrigin 設在目標中心。在兩個切點（例如 1.17 秒與 2.33 秒）用 tl.set 把 scale 設成 1.6 與 2.6（不用補間，時間點不要放在 0 秒）。每個切點同時在滿版黑色薄層做 fromTo opacity 0.08→0、0.07 秒當作提示。三級之間的倍率差要大於 1.5 倍。","live_footage":"同一段素材用 crop 取同一個中心、三種大小，各自 scale 回原尺寸後 concat 硬接；每段開頭兩格用 eq=brightness=-0.08:enable='lt(t,0.07)' 壓暗一下。","slides_web":"簡報可以用三張同構圖的投影片（原圖、1.6 倍、2.6 倍裁切，中心相同），換頁不加任何轉場效果。"},"pairs_with":["sc-beat-cut-moves","pr-hold-after-landing"],"pairs_hint":["短促點擊聲"],"pitfalls":["倍率差小於 1.5 倍會像畫面抖了一下","三級的放大中心要完全相同，每級重新構圖就變成三個鏡頭","沒有那一下壓暗或提示音，跳切會被當成掉格","放大後的文字要夠清楚，素材解析度至少是顯示尺寸的兩倍"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/rhythm-interrupt-moves.md；demos/rhythm/rhythm-interrupt-moves/JumpCutPunchIn.tsx"}],"verified":false},
+  {"id":"sc-rhythm-interrupt-moves","name":"同一構圖三段跳切放大","kind":"rhythm","media":["code-animation","live-footage","slides"],"use_when":["要強迫觀眾盯住畫面裡某一個數字或某一小塊","連續推近太平順、想要「看這裡、再近一點、就是它」的頓挫","解說時逐步縮小範圍指到重點"],"avoid_when":["同一個鏡頭已經有定格或變速（一個鏡頭只能有一種時間手法）","目標不在三級放大都保得住的位置","沒有任何提示音"],"viewer_sees":"畫面停在全景一秒多，突然毫無過渡地跳成放大 1.6 倍，再停一秒多又跳成 2.6 倍，每次跳的那一瞬間畫面微微暗一下。三次的放大中心都是同一個目標，最後停在最近的一級。","timing":{"seconds":[3.5,5.0],"ease":"完全不補間（放大倍率用瞬間切換），頓挫本身就是效果；只有跳的那一瞬有 0.07 秒的亮度下壓。","beats":"每一級至少停 1.17 秒，最後一級至少 1.5 秒完全靜止；每跳配一聲短促的點擊聲，可落在旁白的重音字上。"},"how":{"code_animation":"把整個場景包一層容器，transformOrigin 設在目標中心。在兩個切點（例如 1.17 秒與 2.33 秒）用 tl.set 把 scale 設成 1.6 與 2.6（不用補間，時間點不要放在 0 秒）。每個切點同時在滿版黑色薄層做 fromTo opacity 0.08→0、0.07 秒當作提示。三級之間的倍率差要大於 1.5 倍。","live_footage":"同一段素材用 crop 取同一個中心、三種大小，各自 scale 回原尺寸後 concat 硬接；每段開頭兩格用 eq=brightness=-0.08:enable='lt(t,0.07)' 壓暗一下。","slides_web":"簡報可以用三張同構圖的投影片（原圖、1.6 倍、2.6 倍裁切，中心相同），換頁不加任何轉場效果。"},"pairs_with":["sc-beat-cut-moves","pr-hold-after-landing"],"pairs_hint":["短促點擊聲"],"pitfalls":["倍率差小於 1.5 倍會像畫面抖了一下","三級的放大中心要完全相同，每級重新構圖就變成三個鏡頭","沒有那一下壓暗或提示音，跳切會被當成掉格","放大後的文字要夠清楚，素材解析度至少是顯示尺寸的兩倍"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/rhythm-interrupt-moves.md；demos/rhythm/rhythm-interrupt-moves/JumpCutPunchIn.tsx"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"sc-sakuga-timing-shift","name":"先頓挫小步後一口氣衝刺","kind":"rhythm","media":["code-animation","live-footage"],"use_when":["單一元素的重要位移（卡片進場、指標衝線）要有手工感到爆發的反差","想用「動作突然變順」標出高潮的那一刻"],"avoid_when":["同一鏡頭已經有定格或變速","位移距離太短，每一步不到 30px（會像掉格）","嚴肅或資料為主的段落，需要畫面穩定"],"viewer_sees":"一張卡片像手翻書一樣每 0.1 秒才跳一步，每步換一個姿勢，一頓一頓橫越畫面。走到一半畫面閃兩格反白，接著卡片改成完全滑順地高速衝出、折回中央、略微衝過頭再彈回落定，之後停住。","timing":{"seconds":[4.0,5.0],"ease":"頓挫段用 steps(16)（每 0.1 秒一步、位置等距）；衝刺段用 power4.out 加約 40px 的過衝與 0.2 秒回彈。兩段之間不做任何過渡。","beats":"頓挫與衝刺的時間比約三比二（1.6 秒切換）；切換點配一聲打點或落在音樂重音；落定後停 2.3 秒。"},"how":{"code_animation":"頓挫段：fromTo x 由起點到約 1040px 外，duration 1.6、ease 'steps(16)'（每步約 69px）；另用同樣 steps 的補間交替 rotation 正負 5 度、scale 0.97／1.035 與一高一低的小跳。切換點：滿版反相層顯示 0.07 秒。衝刺段：to x 回到中央，duration 約 0.6、ease power4.out，接一個 0.2 秒的回彈，落地時 scaleX 0.92、scaleY 1.07 再回 1。衝刺時的拉長（scaleX 最高約 1.3）與速度線只在高速那幾格出現。畫面角落可用一個小標示在切換點換字。","live_footage":"實拍可以用降格做出頓挫：前段套 fps=10 再接 fps=30（每張畫面重複三格），後段保持原始格率並用 setpts=0.5*PTS 加速，兩段 concat 硬接；切換點加兩格 negate 當反白。","slides_web":null},"pairs_with":["pr-full-frame-impact-budget","pr-hold-after-landing"],"pairs_hint":["打點音效"],"pitfalls":["每步位移不到 30px 會被當成算圖掉格，步幅不夠就縮短時間換大步","頓挫段每一步要換姿勢，只有位移像壞掉","切換要一格完成","切換點要有可見或可聽的標記，否則觀眾只覺得變快了","反白那兩格算一次整個畫面的衝擊","落定後不能有殘留的抖動效果"],"caution":["overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/sakuga-timing-shift.md；demos/rhythm/sakuga-timing-shift/SakugaTimingShift.tsx"}],"verified":false},
   {"id":"sc-speed-ramp-freeze","name":"流動中停格圈出重點再走","kind":"rhythm","media":["code-animation","live-footage"],"use_when":["一長排卡片或一段連續畫面裡，有一個要停下來講的重點","教學解說、評審式的講評","旁白剛好在這裡有一句說明"],"avoid_when":["三十秒內已經停格兩次","同一個鏡頭已經有跳切或變格率","要圈的對象不夠清楚或不在畫面中央附近"],"viewer_sees":"一排卡片等速往旁邊流動約 1.5 秒，忽然整個畫面白閃一下停住，四角出現取景框。停住的那張卡被稍微抬起放大，其他變暗；一支筆畫出不閉合的圈和箭頭，旁邊出現一行批註。停兩秒多之後畫面先慢後快地恢復流動，圈淡掉。","timing":{"seconds":[4.5,6.0],"ease":"停格瞬間完成、不緩入；解凍用先慢後快再收的 S 形（power2.inOut 或 smootherstep）0.73 秒，而且要比原速快，把停掉的時間補回來。","beats":"停格至少 1.5 秒（示範是 2.2 秒），停格落在旁白講到重點的那個字；圈 0.33 秒畫完、箭桿 0.2 秒、箭頭 0.1 秒。"},"how":{"code_animation":"把流動做成一個代理數值 p：0 到 1.5 秒用 ease none 等速前進；1.5 到 3.73 秒不加任何補間（真的停）；3.73 到 4.47 秒用 power2.inOut 走完比等速更長的距離。onUpdate 把 p 換成軌道的 x。停格的那一刻：白色滿版層 0.9→0、0.1 秒；目標卡 scale 到 1.03 至 1.05、其他卡 opacity 降低；SVG 圈用 strokeDashoffset 0.33 秒畫完（畫 1.08 圈、不閉合），箭頭隨後；批註文字 fromTo 進場。解凍時圈在 0.27 秒內淡出。","live_footage":"把素材切三段：前段原速；停格段取最後一格用 tpad=stop_mode=clone:stop_duration=2.2 延長（或 loop 濾鏡），停格期間 overlay 一張帶透明的圈註圖（可由程式動畫端輸出透明影片）；後段用 setpts=0.7*PTS 稍微加速補回時間。停格開頭加 0.1 秒白閃。聲音另外處理，不跟著停。","slides_web":null},"pairs_with":["sc-rhythm-interrupt-moves","pr-hold-after-landing"],"pairs_hint":["筆畫沙沙聲"],"pitfalls":["沒有白閃、取景框這類「按下暫停」的訊號，觀眾分不清是停格還是卡住","停格太短看不完批註","解凍太慢會拖，不補速度則停掉的時間像冷場","音效要對輸出後的時間，不是對原始素材的時間","批註文字只能用旁白或腳本裡的話","一個鏡頭只能有一種時間手法"],"caution":["svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/speed-ramp-freeze.md；demos/rhythm/speed-ramp-freeze/FreezeAnnotateReal.tsx"}],"verified":"2026-12-30","verified_how":["live_footage"]},
   {"id":"sc-trailer-grammar-moves","name":"開場三連快切加黑場一拍","kind":"rhythm","media":["code-animation","live-footage"],"use_when":["預告片式的開場，要在第一秒先給三個最抓眼的畫面","正片標題出現前需要一個吸一口氣的空白"],"avoid_when":["教學或說明片，觀眾需要從頭看懂","手上沒有三個構圖明顯不同的畫面","開場旁白一開始就在講話（黑場那一拍必須無聲）"],"viewer_sees":"片子一開始，三個畫面各閃 0.3 秒硬切而過，每個畫面都在微微推近。接著整個畫面全黑、全靜 0.2 秒，然後標題淡入並輕輕上升，落定後停兩秒半。","timing":{"seconds":[3.5,5.0],"ease":"三個快切不補間；每個畫面內部 1→1.04 用 ease none；標題的不透明度用 power1.out、上升 44px 用 power3.out，0.53 秒。","beats":"三個畫面等長（各 0.3 秒），每切一聲打點；黑場 0.2 秒完全無聲；標題落定後停 2.5 秒左右。"},"how":{"code_animation":"三個畫面各是一個 clip，data-start 為 0、0.3、0.6，各 0.3 秒；每個 clip 內的容器 fromTo scale 1→1.04、ease none。0.9 到 1.1 秒只留純黑背景，不放任何元素。1.1 秒起標題 fromTo opacity 0→1、y 44→0、0.53 秒。之後不再有任何補間。","live_footage":"三段素材各 trim 成 0.3 秒並加 zoompan 或 scale 表達式做 1→1.04 的微推，concat 硬接；接一段 color=black:d=0.2；再接標題段（標題卡 fade in 0.53 秒）。聲音軌在黑場那 0.2 秒靜音。","slides_web":null},"pairs_with":["pr-hold-after-landing","sc-promo-energy-arc"],"pairs_hint":["打點音效"],"pitfalls":["三個畫面如果是靜止圖會像幻燈片，每個都要有微推","黑場裡放任何東西都會毀掉那一拍","三個畫面構圖要明顯不同、長度要一樣","與我們規則的取捨：我們規定多場景之間一定有轉場；這個開場的三連硬切與黑場是刻意例外，只限片頭這一次，並要在設計說明裡寫明理由，其餘場景交接照舊","三連切整組算一次整個畫面的衝擊"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/rhythm/trailer-grammar-moves.md；demos/rhythm/trailer-grammar-moves/TrailerBumper.tsx"}],"verified":false},
   {"id":"sc-promo-energy-arc","name":"整支片的能量高低編排","kind":"rhythm","media":["code-animation","live-footage","slides","web"],"use_when":["三十到六十秒、要介紹好幾個功能或重點的宣傳片或介紹片","分鏡階段還沒決定每一段放多長、哪裡該安靜","片子看起來每段都一樣用力"],"avoid_when":["十五秒以內或只講一件事的短片（段落要合併，但開頭的停留與結尾的高點仍保留）","逐句跟旁白走的教學片（時間由旁白決定）"],"viewer_sees":"片子從安靜的品牌或標題開始並停住一秒；接著只看一個主角慢慢做完一個完整動作；中段每個鏡頭講一個重點，熱鬧的鏡頭和平穩的鏡頭交替，中間穿插幾張只有一句話的字卡讓人喘口氣；最後所有出現過的元素聚在一起，推到全片最熱鬧的一刻後停住。","timing":{"seconds":[30.0,60.0],"ease":"開場與立主角段用慢而穩的緩出；中段依鏡頭而定；收尾可以用最大的幅度。整體是低、中、高低交替、最高四段。","beats":"時間占比：開場 8 到 12%、單一主角 12 到 15%、中段 55 到 65%、收尾 13 到 16%。字卡每張約 1.8 秒，全片二到四張，每一到兩個重點鏡頭後插一張。有音樂時把安靜段對到音樂的低谷。"},"how":{"code_animation":"排時間表時先扣掉開場、主角段、收尾與字卡的秒數，剩下的平均分給中段各鏡頭；每個鏡頭先留停留時間（重要資訊落定後至少 1 秒、成批進場收尾至少 0.5 秒），再排動畫。中段把熱鬧與平穩的鏡頭交錯排，資訊最密的鏡頭（文件、報告類）放在收尾前的倒數第二或第三個。全部排定後再逐個交接處選轉場，轉場的時間從相鄰鏡頭的預算扣。","live_footage":"實拍剪輯同樣先定四段的秒數占比，再選素材；安靜段用較長的鏡頭與較少的疊加，收尾段用最密的剪接。","slides_web":"簡報可對應成：封面停留、一頁只講一個主角、內容頁熱鬧與平穩交替並穿插一句話的過場頁、最後一頁總覽。"},"pairs_with":["pr-hold-after-landing","pr-one-technique-one-lead","pr-finale-peak-group-shot","pr-single-hero-opening"],"pitfalls":["占比來自單一支片的經驗，是預設值不是規定；偏離時在設計說明寫明原因","中段連續都是熱鬧鏡頭會變吵，交替與字卡本身就是節奏","字卡的句子不要和片尾的句子重複","與我們規則的取捨：字卡上的字必須是腳本或旁白裡本來就有的話，不為了喘息另外編句子；沒有合適的句子就改用一個安靜的畫面當喘息"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/sequences/promo-energy-arc.md"}],"verified":false},
   {"id":"sc-impact-feedback","name":"砸到位那一瞬的命中感","kind":"rhythm","media":["code-animation","live-footage"],"use_when":["三個功能點要連續打出來，一下比一下重（B 式連擊）","全片唯一的高潮，要最重的一拳（C 式打擊格）","元素落位了但沒有「砸到」的感覺"],"avoid_when":["產品或課程調性嚴肅（B 式的連擊數字是明顯的遊戲語彙）","同一個鏡頭已經有變速或定格（兩套時間重排會打架）","紙墨風格的片子用 C 式（改用套印錯位那一條）","沒有音效可以同一格落下（無聲的負片格像畫面壞掉）"],"viewer_sees":"B 式：三張卡接連從上方砸下來，每砸一張全畫面（含背景）凍住兩格，卡面跳出一個往上飄的大數字，角落的連擊計數每次跳得更大更歪，三格熱度條逐格亮起。C 式：畫面先微微後拉，接著猛推到主角卡佔滿畫面並撞停，撞停的三格整個畫面變成黑白負片、中心炸出放射線、邊緣有紅青錯位，第四格全部撤掉，接一小段快速收掉的震動。","timing":{"seconds":[0.3,5.9],"ease":"砸落用加速（power2.in，0.33 秒），落地才有砸的感覺；C 式急推用 power3.in 0.2 秒；計數回落與震動用指數衰減。","beats":"B 式：三擊間隔 0.93 秒，每擊凍結 0.07 秒；數字 0.13 秒後開始 0.4 秒淡出。C 式：預備後拉 0.2 秒、急推 0.2 秒、負片 0.1 秒（三格，第四格起就穿幫）、震動約 0.4 秒收完。每一擊對音樂重拍或旁白的重音字，音效同一格。"},"how":{"code_animation":"B 式：凍結不用時間重排，改成在時間軸上每一擊後插入 0.07 秒空檔，所有層（含背景捲動）都在這段沒有 tween；卡 fromTo y 由畫面外到 0，power2.in；數字 scale 1.45→1、y 0→−150、延後淡出；計數器 scale 峰值 1.3／1.45／1.6、rotation −2／−4／−6 度再回落。C 式：舞台 scale 1→0.985→2.25，transformOrigin 設在主角卡中心；負片用一張預先反相去色的畫面副本，在撞停點 opacity 切 1 維持 0.1 秒再切 0；放射線三張不同圖每格換一張；之後舞台 x／y 抖動 6px 遞減到 0。","live_footage":"C 式可做在實拍的重點格：ffmpeg 用 negate 加 hue=s=0 加 eq=contrast=1.45 配 enable='between(t,起,起+0.1)' 做三格負片，放射線用透明圖 overlay；B 式不適合實拍。","slides_web":null},"pairs_with":[],"pairs_hint":["crash-zoom-punch（C 式的急推照那一條）","slam-entrance-moves（分工：那一條管入場，這一條管落位後的反饋）","impact 類音效"],"pitfalls":["B 式凍結只凍主角卡、背景還在動，會像那張卡掉格","三次計數一樣大，讀不出越打越重","數字淡出超過 0.53 秒會擋到下一擊","C 式負片超過三格觀眾就看清楚了","震動幅度太小等於沒有；同一個鏡頭只能有一個震動來源","飄出來的數字必須是腳本裡真的有的數字（例如省下的時間），不能為了效果編數字","快速明暗反相對光敏感觀眾有風險，全片最多一次"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"impact-feedback（references/shots/effects/impact-feedback.md；demos/effects/impact-feedback/，兩式：HitCounter／AnimeImpact）"}],"aliases":["impact-feedback"],"verified":false},
-  {"id":"sc-slam-entrance-moves","name":"重拳砸進畫面的入場","kind":"rhythm","media":["code-animation","slides"],"use_when":["主角卡要帥氣地甩進來亮相（A 式）","一個關鍵數字或比分要有重量地登場（B 式）","頁面上已經有其他卡，要讓觀眾看到這一下連旁邊都震到（C 式）"],"avoid_when":["全片已經砸了兩次","同一個鏡頭已經有別的震動來源","沒有音效可以同一格落下（B、C 式無聲時像畫面抽搐）","C 式的鄰卡自己還在進場"],"viewer_sees":"A 式：卡片帶著很誇張的透視變形貼著鏡頭從側邊甩進來，最後幾格才拍平，過頭一點彈回，周圍放射線一閃即散。B 式：卡先大而模糊地懸在鏡頭前，接著加速砸下去，落地同一格擴出一圈環、濺出碎片、畫面上下一震、白閃一下，卡上的數字再晚一點落定。C 式：主角卡懸在空位上方蓄力後砸進去，衝擊環擴到左右鄰卡時，鄰卡被往外推開並歪一下再彈回。","timing":{"seconds":[4.0,4.7],"ease":"A 式位移用急停緩出，姿態（透視、旋轉、縮放）用較晚收的曲線，兩者不同步；B、C 式砸落用加速（power2.in／power3.in），緩出會變成輕輕放下；落地回彈用彈簧感。擴散用 power3.out、消散用線性，兩者分開。","beats":"A 式：甩入 0.6 秒、過衝回彈約 0.17 秒起、放射線 0.3 秒內散掉。B 式：懸停 0.3 秒、砸落 0.2 秒、環 0.53 秒、震動 0.17 秒、數字晚 0.1 與 0.2 秒。C 式：蓄力 0.53 秒、砸落 0.2 秒、鄰卡晚 0.1 秒被推。全部餘波結束後靜止至少 1.5 秒。落地那一格對音樂重拍，音效同格。"},"how":{"code_animation":"A 式：容器 perspective 由近到遠不能補間，改成固定 perspective 並補間卡的 rotationY 62→0（過衝到 −6 再回）、scale 1.8→1、x −1350→0；x 用 0.6 秒 expo.out，旋轉與縮放用 0.53 秒較晚收的自訂曲線。B 式：卡 fromTo scale 2.6→0.965（power2.in 0.2 秒）再彈回 1；落地點同一位置起四件事：環 scale 由小到大（直徑 120→1500px）、碎片 14 片各飛 280–580px、舞台 y 抖 18px 遞減、白層 opacity 兩格。C 式：鄰卡被推的時間＝落地時間＋距離÷環的擴散速度（約晚 0.1 秒），x 外推 34px、rotation ±3.5 度，阻尼彈回，1.3 秒內歸零。","live_footage":null,"slides_web":"簡報：B 式可用「縮小進入」（由大到小）加一個擴散圓環圖形與短震動的替代；A、C 式做不出來，不建議。"},"pairs_with":[],"pairs_hint":["impact-feedback（落位後的反饋；同鏡頭震動來源只留一個）","impact 或音爆類音效（B、C 式）","拍擊類短音效（A 式）","deck-deal-flyin（力度較輕的入場）"],"pitfalls":["A 式姿態和位移一起收，到位前就已經平了，誇張透視只剩第一格","B 式的環、碎片、震動幅度要大到看得見（環擴到 1500px、震 18px），小了全都沒感覺","擴散和消散用同一條緩出，會剛擴開就淡掉","C 式鄰卡和主角卡同一格動，會像整版在抖","淺底上環要用飽和色並墊一層白；深底用白芯加色光","懸在鏡頭前的模糊用預先模糊副本交叉，不補間 filter","卡上的數字必須是腳本裡的真實數字"],"caution":["3d","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"slam-entrance-moves（references/shots/effects/slam-entrance-moves.md；demos/effects/slam-entrance-moves/，三式：KanadaPerspectiveSnap／ScoreSlam／ImpactBurstKit）"}],"aliases":["slam-entrance-moves"],"verified":false},
+  {"id":"sc-slam-entrance-moves","name":"重拳砸進畫面的入場","kind":"rhythm","media":["code-animation","slides"],"use_when":["主角卡要帥氣地甩進來亮相（A 式）","一個關鍵數字或比分要有重量地登場（B 式）","頁面上已經有其他卡，要讓觀眾看到這一下連旁邊都震到（C 式）"],"avoid_when":["全片已經砸了兩次","同一個鏡頭已經有別的震動來源","沒有音效可以同一格落下（B、C 式無聲時像畫面抽搐）","C 式的鄰卡自己還在進場"],"viewer_sees":"A 式：卡片帶著很誇張的透視變形貼著鏡頭從側邊甩進來，最後幾格才拍平，過頭一點彈回，周圍放射線一閃即散。B 式：卡先大而模糊地懸在鏡頭前，接著加速砸下去，落地同一格擴出一圈環、濺出碎片、畫面上下一震、白閃一下，卡上的數字再晚一點落定。C 式：主角卡懸在空位上方蓄力後砸進去，衝擊環擴到左右鄰卡時，鄰卡被往外推開並歪一下再彈回。","timing":{"seconds":[4.0,4.7],"ease":"A 式位移用急停緩出，姿態（透視、旋轉、縮放）用較晚收的曲線，兩者不同步；B、C 式砸落用加速（power2.in／power3.in），緩出會變成輕輕放下；落地回彈用彈簧感。擴散用 power3.out、消散用線性，兩者分開。","beats":"A 式：甩入 0.6 秒、過衝回彈約 0.17 秒起、放射線 0.3 秒內散掉。B 式：懸停 0.3 秒、砸落 0.2 秒、環 0.53 秒、震動 0.17 秒、數字晚 0.1 與 0.2 秒。C 式：蓄力 0.53 秒、砸落 0.2 秒、鄰卡晚 0.1 秒被推。全部餘波結束後靜止至少 1.5 秒。落地那一格對音樂重拍，音效同格。"},"how":{"code_animation":"A 式：容器 perspective 由近到遠不能補間，改成固定 perspective 並補間卡的 rotationY 62→0（過衝到 −6 再回）、scale 1.8→1、x −1350→0；x 用 0.6 秒 expo.out，旋轉與縮放用 0.53 秒較晚收的自訂曲線。B 式：卡 fromTo scale 2.6→0.965（power2.in 0.2 秒）再彈回 1；落地點同一位置起四件事：環 scale 由小到大（直徑 120→1500px）、碎片 14 片各飛 280–580px、舞台 y 抖 18px 遞減、白層 opacity 兩格。C 式：鄰卡被推的時間＝落地時間＋距離÷環的擴散速度（約晚 0.1 秒），x 外推 34px、rotation ±3.5 度，阻尼彈回，1.3 秒內歸零。","live_footage":null,"slides_web":"簡報：B 式可用「縮小進入」（由大到小）加一個擴散圓環圖形與短震動的替代；A、C 式做不出來，不建議。"},"pairs_with":[],"pairs_hint":["impact-feedback（落位後的反饋；同鏡頭震動來源只留一個）","impact 或音爆類音效（B、C 式）","拍擊類短音效（A 式）","deck-deal-flyin（力度較輕的入場）"],"pitfalls":["A 式姿態和位移一起收，到位前就已經平了，誇張透視只剩第一格","B 式的環、碎片、震動幅度要大到看得見（環擴到 1500px、震 18px），小了全都沒感覺","擴散和消散用同一條緩出，會剛擴開就淡掉","C 式鄰卡和主角卡同一格動，會像整版在抖","淺底上環要用飽和色並墊一層白；深底用白芯加色光","懸在鏡頭前的模糊用預先模糊副本交叉，不補間 filter","卡上的數字必須是腳本裡的真實數字"],"caution":["3d","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"slam-entrance-moves（references/shots/effects/slam-entrance-moves.md；demos/effects/slam-entrance-moves/，三式：KanadaPerspectiveSnap／ScoreSlam／ImpactBurstKit）"}],"aliases":["slam-entrance-moves"],"verified":"2027-01-01","verified_how":["code_animation"],"verify_note":"2027-01-01 實跑的是 B 式。"},
   {"id":"papercut-stop-motion-boil","name":"物件每秒抖五下的定格感","kind":"rhythm","media":["code-animation"],"use_when":["手作、剪紙、黏土風格的畫面想要「真的是一格格拍的」感覺","靜止的插圖太死板"],"avoid_when":["乾淨的介面或資料畫面","很大的形狀（例如滿版的太陽或地面），抖起來會暈"],"viewer_sees":"畫面上每個小物件都在很輕微地抖：每 0.2 秒換一個隨機的微小角度（半度左右），各抖各的，像逐格拍攝時手沒放準。大形狀不抖。","timing":{"seconds":[0.2,0.2],"ease":"沒有緩動：每 0.2 秒直接跳到新角度（每秒 5 次）","beats":"不對旁白；全片持續"},"how":{"code_animation":"每個物件的角度是「物件名稱＋floor(時間×5)」的雜湊值換算成 ±0.55 度，寫成時間→角度的純函式，掛在全片長的 ease none 代理 tween 的 onUpdate 上，建構時先呼叫一次。大形狀標記為不抖。雜湊用帶種子的函式（例如 starter 的 mulberry32），不用 Math.random()。","live_footage":null,"slides_web":null},"pairs_with":["papercut-prop-entrances"],"pitfalls":["幅度不超過 ±0.6 度、頻率不超過每秒 5–6 次","文字不抖","和我們「每隔兩格換一次顆粒種子」的質感規則是同一類手法，兩者擇一即可"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-paper-cutout-story-video（meta.boil、references/engine/papercut.js）"}],"verified":false},
   {"id":"beat-grid-fixed-choreography","name":"先定拍子表再填內容","kind":"rhythm","media":["code-animation","live-footage"],"use_when":["有配樂的短片，想讓每個換段和重點都落在拍上","同一種片型要重複做很多支"],"avoid_when":["旁白主導、沒有配樂或配樂沒有穩定節拍的片","內容長度不固定、不能硬塞進固定段落"],"viewer_sees":"整支片的段落長度用拍數寫定（例如 120 BPM 下每段 8 或 12 拍），每個換段、每個物件落下、最後的定格都剛好在拍點上；片尾在最後一個重拍上所有元素一起到位，音樂收掉時畫面停住。","timing":{"seconds":[20,45],"ease":"各動作照自己的曲線；重點是起點對拍，落定的動作讓「到位」那一格對拍","beats":"配樂要 100–140 BPM、節奏穩定、沒有慢的前奏或中段停頓；段落對小節線，強調對重拍，小動作對半拍"},"how":{"code_animation":"時間表不寫秒，寫拍：const beat=n=>T0+n*60/BPM，所有 tween 的位置用 beat(拍數) 算；要「到位對拍」的動作把位置寫成 beat(n)-時長。換配樂只改 BPM 與 T0。拍點時間先量好寫進時間表；沒有量測工具時用音樂軟體讀 BPM 與第一拍位置。","live_footage":"剪輯時把切點對齊量到的拍點時間；ffmpeg 的 xfade 濾鏡的轉場中點對在拍上。配樂先從自己的素材庫挑。","slides_web":null},"pairs_with":["lm-moodboards-hardcut-snap","lm-question-over-montage-counter"],"pitfalls":["旁白為主的片不要硬對拍，旁白時間優先","來源用付費服務產生配樂；我們只用既有的配樂來源與素材庫"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-plush-crew-launch-video（references/story-mapping.md 的拍數表、scripts/beats.mjs、references/music.md）"}],"verified":false},
   {"id":"deck-narrated-auto-advance","name":"簡報自己一頁頁唸下去","kind":"rhythm","media":["slides","web"],"use_when":["簡報要交給別人自己看，沒有人在場講","每頁有對應的旁白音檔"],"avoid_when":["現場演講用的簡報","頁面內容需要觀眾自己控制節奏細讀"],"viewer_sees":"每一頁有自己的旁白。按播放後這一頁的旁白唸完就自動翻到下一頁接著唸；沒有旁白的頁停兩秒半就往下。可以調 0.75 到 2 倍速、可以關掉自動翻頁、可以展開看這一頁的講稿，空白鍵是播放與暫停。","timing":{"seconds":[2.5,2.5],"ease":"翻頁本身不加花樣；控制列淡入淡出 0.25 秒","beats":"翻頁時機＝該頁音檔的 ended 事件；無聲頁固定停 2.5 秒"},"how":{"code_animation":null,"live_footage":null,"slides_web":"每頁一個音檔與一段講稿，寫在一個資料區塊裡用頁面 id 對應。audio 的 ended 事件觸發下一頁；無聲頁用 2500 ms 計時（翻頁前確認還在同一頁、還在播放狀態）。playbackRate 提供 0.75／1／1.25／1.5／2。空白鍵在簡報框架收到之前先攔下來當播放鍵。講稿文字改過就把該頁標成需要重新配音（用文字雜湊比對）。"},"pairs_with":["web-auto-tabs-progress-fill"],"pitfalls":["旁白音檔一律用既有的 voice-reply 流程產生，先確認男聲或女聲；不用來源預設的付費配音服務","自動播放要使用者按一下才開始（瀏覽器不允許自動出聲）"],"sources":[{"key":"skillry","license":"MIT","ref":"skills/bs-audio-report-deck（scripts/narration-player.js）"}],"verified":false},
@@ -1396,13 +1414,13 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/title-card.json" <<'AGEN
   {"id":"sc-outline-word-fill","name":"空心字一格內點亮","kind":"title-card","media":["code-animation","slides","web"],"use_when":["一個詞就是重點（單一利益點、口號），要打成一記重錘","音樂或旁白有明確的重音點可以對","深色底的強調畫面"],"avoid_when":["詞太長或是一整句","淺色底（空心字幾乎看不見）","同一支片已經用過三詞接力那種同類手法"],"viewer_sees":"一個巨大的空心字很快從鏡頭前縮到定位。一圈虛線圓跟著慢慢收攏到字的周圍並緩緩自轉，左右各有一條虛線從畫面邊緣伸進來，像在瞄準。字的描邊先微微變亮，然後在某一格瞬間變成實心亮字、閃一下光，圓圈同時停住；副標升起後畫面停留。","timing":{"seconds":[2.5,3.0],"ease":"字的收縮用很俐落的減速（約 0.37 秒內做完）；虛線圓用慢的減速（約 1.47 秒，是全段最慢的一條）；點亮不用緩動，直接切換","beats":"0.07 到 0.43 秒字從 3.2 倍縮到 1；0.27 到 1.73 秒圓從 2.8 倍收到 1；0.93 到 1.53 秒左右虛線伸入；1.47 到 1.77 秒描邊預熱變亮；1.8 秒那一格硬切成實心，對在重音上；閃光約 0.27 秒衰完；之後副標升起並至少停 0.7 秒（原作停 1.2 秒）"},"how":{"code_animation":"同一個詞疊兩層：空心層（文字透明加 2px 描邊，字重中等約 500）與實心層（初始透明）。tl.fromTo(兩層外框, {opacity:0, scale:3.2}, {duration:0.37, ease:'power4.out', opacity:1, scale:1}, 0.07)。虛線圓是 SVG circle（stroke-dasharray 約 22 18），fromTo scale 2.8 到 1、1.47 秒、power2.out，另一條 ease none 的 rotation 做自轉，在點亮時間點停止。左右虛線用 scaleX 從邊緣伸入，終點停在圓外約 28px。點亮：在 1.8 秒放零長度的 tl.set 把實心層 opacity 設 1、空心層設 0（用絕對秒數，不用佔比）。閃光是一層模糊複本，從 1 到 0 花 0.27 秒；可加一個外擴約 160px、0.47 秒消失的圓環，只做一次。","live_footage":"算成透明底影片後 overlay 在壓暗的實拍上；純 ffmpeg 做不到描邊轉實心。","slides_web":"CSS：-webkit-text-stroke 的空心字加一層實心字，縮放用 cubic-bezier(0.16,1,0.3,1) 370 毫秒；點亮用 steps(1) 或直接切 class，不用漸變。簡報裡用兩張連續投影片硬切也可以。"},"pairs_with":["sc-blur-slide"],"pairs_hint":["一記短促的重音（金屬、開關或低頻撞擊），落在點亮那一格"],"pitfalls":["點亮只要變成超過約 3 格的漸變，就從重錘降級成美化動畫","點亮時間用佔比寫，片長一拉就變成看得見的漸變；要寫死秒數","空心字用粗字重會像氣球字","字和圓的尺寸是一組：換成兩個詞或四個中文字，要同步調字級、圓半徑與虛線終點","虛線伸進圓內會變十字準星，過頭了","閃光留著不退會像發光字型，質感變廉價","描邊屬性帶瀏覽器前綴，Firefox 預覽看不到空心層；以算圖結果為準","虛線旁的小讀數也是畫面上的字，只能放腳本裡真的有的數字或詞，沒有就不放"],"caution":["blur","layout-size","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"outline-word-fill｜references/shots/typography/outline-word-fill.md；demos/typography/outline-word-fill/"}],"verified":false},
   {"id":"sc-paper-title-card","name":"一句話壓印的過場字卡","kind":"title-card","media":["code-animation","live-footage","slides","web"],"use_when":["兩段內容之間要給觀眾喘一口氣，並預告接下來看什麼","重要功能或段落出場前的引導","全片需要固定樣式的章節路標"],"avoid_when":["這句話講不出具體的功能或好處，只是抽象口號","前後已經是安靜的段落，不需要再降能量","一句裡想標兩個重點詞"],"viewer_sees":"乾淨的紙色畫面上，一句話的詞一個個從略大、略糊的狀態壓到定位，像印上去一樣。其中一個詞是斜體加強調色。一條短短的強調色底線由左往右長出來作收束，接著整張字卡淡出交給下一段。","timing":{"seconds":[1.7,1.8],"ease":"每個詞用快起步、柔收尾的減速（約 0.2,0.75,0.3,1）；底線用平滑的 inOut","beats":"第 i 個詞在 0.13 + i×0.13 秒進場、各 0.3 秒；底線約 0.53 到 1.13 秒長出；最後約 0.27 秒整卡淡出；全片每張字卡長度固定在 1.7 到 1.8 秒，句子長到讀不完就縮句子，不拉長字卡；對在旁白講這句的時間，或放在兩段旁白之間的空檔"},"how":{"code_animation":"每個詞一個 inline-block span，兩行長度接近、不留孤詞。tl.fromTo(詞, {filter:'blur(7px)', opacity:0, scale:1.28}, {duration:0.3, ease:'power3.out', stagger:0.13, filter:'blur(0px)', opacity:1, scale:1}, 0.13)。重點詞加斜體與強調色（顏色取個人風格設定）。底線是一個約 220×6px 的色塊，transformOrigin 左側，fromTo scaleX 0 到 1、0.6 秒、power2.inOut，起點 0.53 秒。若這張不是最後一景，退場交給場景轉場，不自己淡出；clip 的 data-duration 要包含到轉場結束。","live_footage":"用既有的字卡流程產生一段 1.8 秒的字卡片段，和前後片段用 ffmpeg xfade=fade（約 0.27 秒）相接；要逐詞壓印就先用 HyperFrames 算好字卡再接。","slides_web":"CSS：每個詞 scale(1.28)、blur(7px)、opacity 0 到歸位，300 毫秒、cubic-bezier(0.2,0.75,0.3,1)，逐詞延遲 130 毫秒；底線 transform-origin left 的 scaleX。簡報可當章節過場頁，逐詞改成整行一次進場也可以。"},"pairs_with":["sc-marker-underline-title","sc-blur-slide"],"pairs_hint":["每張字卡用同一個短 swoosh，字卡本身不配重音"],"pitfalls":["畫面上的字只能來自腳本：這句話要用腳本裡真的有的句子或旁白原話，不另外寫標語","兩個重點詞等於沒有重點詞","副行若有滾動數字，要在字卡淡出前滾完；數字必須是腳本裡的真數字","起始放大量約 1.28 才有壓印感，太大變成砸下來","字卡底色要和前後畫面同色系，不然像插播廣告","我們的多場景規則是退場交給轉場，只有最後一景可以自己淡出，和來源每張都自己淡出不同"],"caution":["blur"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"paper-title-card｜references/shots/typography/paper-title-card.md；demos/typography/paper-title-card/"}],"verified":false},
   {"id":"sc-pill-chip-slot-cycle-handled","name":"句中膠囊換詞兩側被推開","kind":"title-card","media":["code-animation","slides","web"],"use_when":["腳本裡有一句「我們幫你處理 A、B、C」這種同一句型、只換中間名詞的話","要用一句話收掉一串功能，不想列成條列","淺色底、畫面只留一句話的主視覺"],"avoid_when":["輪換的詞不是腳本或旁白裡真的出現過的詞","詞的長度差超過兩倍（句子會左右甩）","同一支片已經用了另一種句尾換詞的做法"],"viewer_sees":"一句話置中，中間有一顆深色膠囊，膠囊裡的詞往上捲一格換成下一個。膠囊跟著新詞變寬或變窄，左右兩邊的字被順勢推開或收回。膠囊上下各露出一行很淡的前後詞，讓人知道後面還有。","timing":{"seconds":[4.5,5.5],"ease":"每次換詞 0.6 秒、兩頭都慢的 power3.inOut，像滾輪起步和停穩；只有後段慢會像被甩上來，寬度也會跟著突變","beats":"先靜置約 1.2 秒讓人認出句型，之後每 1.1 秒換一次（0.6 秒動、0.5 秒停著給人讀）；有旁白時每次停穩對到旁白唸出該詞的時間"},"how":{"code_animation":"1. 等 document.fonts.ready 後量每個詞的實際寬度，各加左右內距存成陣列。2. 膠囊 overflow:hidden、高度等於一行；裡面是直排的詞列。3. 用一個代理物件 pos 從 0 走到 N-1，每段 0.6 秒 power3.inOut，段與段不重疊；onUpdate 裡把詞列設成 y = -pos×行高，膠囊寬度在相鄰兩詞寬度之間線性內插（用 scaleX 會壓扁字，這裡改設 CSS 變數 --w 給寬度，兩側文字用 flex:none 自然被推）。4. 上下淡詞放在膠囊外，不透明度約 0.13，位移只走膠囊內的一半速度；滾到一半時再淡一點、停穩時最清楚。5. 膠囊內字級比句子小一級。","live_footage":null,"slides_web":"網頁可用同樣結構：外層 inline-flex，膠囊寬度用 JS 量好後設 CSS 變數並以 0.6 秒 cubic-bezier(0.65,0,0.35,1) 過渡，詞列 translateY 同步；簡報軟體做不出寬度連動，改用固定寬度版（見 sc-vertical-word-roll-blur-cycle）。"},"pairs_with":["sc-pill-slot-cycle","sc-vertical-word-roll-blur-cycle"],"pairs_hint":["輕的開關或卡扣音（每次停穩一聲，連發時換兩種樣本）"],"pitfalls":["字型還沒載完就量寬度，膠囊會偏窄或偏寬","兩側文字沒設 flex:none 會被壓扁而不是被推開","上下淡詞不透明度超過 0.25 會變成三行並列的字，換詞中途的跳字也會露出來","來源示範在膠囊裡放 emoji；我們不用 emoji 當圖示，要圖示就用專案自己的單色圖示，或只放字","膠囊內字級不可大於或等於句子，否則像兩個標題在搶"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/pill-chip-slot-cycle-handled.md；demos/typography/pill-chip-slot-cycle-handled/"}],"verified":false},
-  {"id":"sc-pill-slot-cycle","name":"句幹不動句尾標籤輪換","kind":"title-card","media":["code-animation","slides","web"],"use_when":["腳本有一句固定開頭、後面接五到七個動詞短語的功能列舉","想比條列快、又要每一項都讀得到","列舉完要用一句完整的話收尾"],"avoid_when":["輪換的短語不是腳本或旁白原文","內容是純數字或單一標題詞","短語長度差超過兩倍","同一句文案已經用了打字機效果"],"viewer_sees":"句子前半段釘在左邊不動，句尾一顆標籤每 0.7 秒換一次：舊的加速往上飛走並變糊，新的從下方帶著模糊滑上來停住。輪完之後最後一顆飛走，結尾短語從下方帶一點彈跳落定，整行再慢慢移到畫面中央。","timing":{"seconds":[5.5,7.5],"ease":"新標籤進來用 expo.out 類的快進慢停，舊標籤離開用 power3.in 加速逃走，方向感是往上翻頁；只有結尾短語用 back.out(1.4)，全段唯一一次彈跳留給結論","beats":"句幹進場 0.4 秒；每拍 0.7 秒，前 0.27 秒換位、後 0.43 秒靜止給人讀；收尾 0.47 秒落定後完整句至少停 1.5 秒。有音樂時每拍換位對鼓點，有旁白時對該短語的起音"},"how":{"code_animation":"1. 句幹用絕對定位把左緣釘死，不要用 flex 置中（標籤寬度一變整句會重排）。2. 槽位裡放一顆看不見的佔位標籤撐寬度，新舊兩顆絕對定位疊在上面。3. 每拍：新標籤 fromTo y:120→0、opacity 0→1，0.27 秒；舊標籤 to y:-130、opacity 0，0.23 秒 power3.in。要翻頁感可加 rotationX 約 -38°→0（進）與 0→34°（出）。4. 模糊用 filter 會掉效能，改成疊一層縱向拉長的半透明副本或直接省略。5. 收尾：最後一顆 0.23 秒飛走，結尾短語 fromTo y:90→0，0.47 秒 back.out(1.4)；之後整行 x 位移 0.87 秒 power2.inOut 移到置中。","live_footage":"做成透明背景的字卡影片後用 ffmpeg overlay 疊在實拍上；直接用 drawtext 做不出逐顆換位。","slides_web":"網頁：同結構，以 class 切換配合 0.27 秒 transform/opacity 過渡。簡報：每個短語一頁，句幹位置完全相同，換頁用「推入（由下往上）」0.3 秒，只對標籤物件套用。"},"pairs_with":["sc-pill-chip-slot-cycle-handled","sc-typewriter-moves"],"pairs_hint":["鼓點或輕的翻頁音"],"pitfalls":["每拍短於 0.53 秒讀不完，長於 0.93 秒節拍感散掉；八項以上觀眾開始數數","換位時間拉到 0.4 秒以上，新舊兩顆同時在畫面太久會打架","結尾短語的字級字重要和句幹完全一樣，不然會被讀成新標題","列舉期間句幹一動，視線就離開槽位","已經對拍換詞就不要再疊字重脈動","文字跟著慢漂、呼吸或慢推時，算出來的片會一格一格跳或邊緣微閃（字只畫在整數像素上）：給那個元素加 will-change: transform，或改成短進場後完全靜止；見 code-animation-video 的 references/pitfalls.md〈文字與字型〉「文字進場之後還在一格一格跳」"],"caution":["blur","3d","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/pill-slot-cycle.md；demos/typography/pill-slot-cycle/"}],"verified":false},
+  {"id":"sc-pill-slot-cycle","name":"句幹不動句尾標籤輪換","kind":"title-card","media":["code-animation","slides","web"],"use_when":["腳本有一句固定開頭、後面接五到七個動詞短語的功能列舉","想比條列快、又要每一項都讀得到","列舉完要用一句完整的話收尾"],"avoid_when":["輪換的短語不是腳本或旁白原文","內容是純數字或單一標題詞","短語長度差超過兩倍","同一句文案已經用了打字機效果"],"viewer_sees":"句子前半段釘在左邊不動，句尾一顆標籤每 0.7 秒換一次：舊的加速往上飛走並變糊，新的從下方帶著模糊滑上來停住。輪完之後最後一顆飛走，結尾短語從下方帶一點彈跳落定，整行再慢慢移到畫面中央。","timing":{"seconds":[5.5,7.5],"ease":"新標籤進來用 expo.out 類的快進慢停，舊標籤離開用 power3.in 加速逃走，方向感是往上翻頁；只有結尾短語用 back.out(1.4)，全段唯一一次彈跳留給結論","beats":"句幹進場 0.4 秒；每拍 0.7 秒，前 0.27 秒換位、後 0.43 秒靜止給人讀；收尾 0.47 秒落定後完整句至少停 1.5 秒。有音樂時每拍換位對鼓點，有旁白時對該短語的起音"},"how":{"code_animation":"1. 句幹用絕對定位把左緣釘死，不要用 flex 置中（標籤寬度一變整句會重排）。2. 槽位裡放一顆看不見的佔位標籤撐寬度，新舊兩顆絕對定位疊在上面。3. 每拍：新標籤 fromTo y:120→0、opacity 0→1，0.27 秒；舊標籤 to y:-130、opacity 0，0.23 秒 power3.in。要翻頁感可加 rotationX 約 -38°→0（進）與 0→34°（出）。4. 模糊用 filter 會掉效能，改成疊一層縱向拉長的半透明副本或直接省略。5. 收尾：最後一顆 0.23 秒飛走，結尾短語 fromTo y:90→0，0.47 秒 back.out(1.4)；之後整行 x 位移 0.87 秒 power2.inOut 移到置中。","live_footage":"做成透明背景的字卡影片後用 ffmpeg overlay 疊在實拍上；直接用 drawtext 做不出逐顆換位。","slides_web":"網頁：同結構，以 class 切換配合 0.27 秒 transform/opacity 過渡。簡報：每個短語一頁，句幹位置完全相同，換頁用「推入（由下往上）」0.3 秒，只對標籤物件套用。"},"pairs_with":["sc-pill-chip-slot-cycle-handled","sc-typewriter-moves"],"pairs_hint":["鼓點或輕的翻頁音"],"pitfalls":["每拍短於 0.53 秒讀不完，長於 0.93 秒節拍感散掉；八項以上觀眾開始數數","換位時間拉到 0.4 秒以上，新舊兩顆同時在畫面太久會打架","結尾短語的字級字重要和句幹完全一樣，不然會被讀成新標題","列舉期間句幹一動，視線就離開槽位","已經對拍換詞就不要再疊字重脈動","文字跟著慢漂、呼吸或慢推時，算出來的片會一格一格跳或邊緣微閃（字只畫在整數像素上）：給那個元素加 will-change: transform，或改成短進場後完全靜止；見 code-animation-video 的 references/pitfalls.md〈文字與字型〉「文字進場之後還在一格一格跳」"],"caution":["blur","3d","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/pill-slot-cycle.md；demos/typography/pill-slot-cycle/"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"sc-text-column-converge","name":"左右兩詞對峙最後合攏","kind":"title-card","media":["code-animation","slides","web"],"use_when":["結尾要把一串特性收束成產品名或口號（左邊固定一個詞，右邊輪過一串特性，最後停在名字）","發表會式的重點回顧、版本名揭曉","想要安靜、規格表氣質的收尾"],"avoid_when":["段落沒有「最後合成一句」的揭曉點","右側輪換的詞不在腳本裡","想要重擊感的大字（這招是小字）"],"viewer_sees":"左右兩個詞各自貼著等距的邊界站著，右邊的詞硬切輪換，兩邊位置完全不動。換到最後一個詞停一下之後，兩個詞才第一次、也是唯一一次慢慢滑向中央，剛好隔一個空格接成一句。停住後下方一行小字幾乎直接出現。","timing":{"seconds":[5,6],"ease":"輪換是硬切沒有緩動；合攏用 1.2 秒 power3.inOut 連續滑動，短於 0.8 秒像彈回原位、長於 1.7 秒會拖","beats":"每個詞停 0.23 到 0.53 秒且不要等長（先慢、中間快、最後又慢）；最後一詞停穩約 0.33 秒才開始合攏；合攏後 0.6 秒小字用 0.13 秒淡入、不位移"},"how":{"code_animation":"1. 用等寬字型，左詞左緣、右詞右緣各釘在離畫面邊緣相同距離的位置（右詞一律靠右對齊）。2. 輪換：在時間軸上依序用位置參數切換各詞的 autoAlpha（0↔1，duration 0.001，起點放在 0.05 秒之後）；切換那一格可把亮度提高一格。3. 合攏終點用字寬算：兩詞總寬加一個空格後置中，算出左右各要移動的 x。4. tl.to(左詞,{duration:1.2,ease:'power3.inOut',x:dxL},t) 與右詞同時；左詞顏色可在滑動中由次要色提亮到主色。5. 小字 fromTo opacity 0→1，0.13 秒，位置與整行左緣對齊。","live_footage":"先算好時間做成透明字卡影片再 overlay；或用 ffmpeg drawtext 搭配 enable='between(t,a,b)' 逐詞硬切，合攏段用 x 的時間運算式內插（等寬字才算得準）。","slides_web":"簡報：每個詞一頁、無轉場；最後一頁用 Keynote 神奇移動或 PowerPoint 轉化（Morph）1.2 秒把兩詞移到置中。網頁：CSS transform 1.2 秒 cubic-bezier(0.65,0,0.35,1)。"},"pairs_with":["sc-word-relay-filmstrip","sc-type-rhythm-sync"],"pairs_hint":["換詞時很輕的打字機換行音"],"pitfalls":["輪換期間任何一點點往內收都會提前洩漏結局；合攏只能一次","左右邊距差超過 2 像素就看得出沒對齊","非等寬字型算不準接合點，會重疊或漏縫","字級放太大就變成砸字，失去清單氣質","小字若用滑入或長淡入會搶走合攏的戲","換詞的提亮超過一格會像故障"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/text-column-converge.md；demos/typography/text-column-converge/"}],"verified":false},
   {"id":"sc-title-demote-to-label","name":"大標題縮到角落變節標籤","kind":"title-card","media":["code-animation","live-footage","slides","web"],"use_when":["每一段開頭要先宣告主題、再進內容","教學或功能示範片的小節交接，想讓觀眾一直知道現在在講哪一節","講文字、編輯類主題時可用選取反白的變體"],"avoid_when":["標題超過三個詞（縮小後讀不到）","標題飛行路徑上同時有別的東西要進場","反白變體用在和文字編輯無關的主題"],"viewer_sees":"大標題在畫面中央逐字升起並停一拍，接著一口氣縮小並移到左上角，變成這一節的小標籤。標題還在飛的時候，下方的內容就一塊一塊由密到疏長出來。變體：標題出現時先被一塊選取色由左掃過、再由左讓開，然後才縮到角落。","timing":{"seconds":[3.5,4.5],"ease":"縮小與移動共用一條起步果斷、落點很軟的曲線 cubic-bezier(0.6,0,0.18,1)，0.87 秒一次做完；拆成先縮後移會被看成兩個動作","beats":"標題出現後至少停 0.6 秒才縮；縮小開始後 0.4 秒內容就開始長；有旁白時，標題停留對到講者唸出節名，內容每一塊對到對應那句話"},"how":{"code_animation":"1. 標題 transformOrigin 設左中，初始用 xPercent:-50 置中。2. 逐字進場：每字包在 overflow:hidden 的盒裡 fromTo yPercent:110→0，0.53 秒，stagger 0.05。3. 停 0.6 秒以上。4. 一個 tween 同時做 scale:1→0.22、x/y 移到左上角落點、xPercent:-50→0，duration 0.87，ease 用 CustomEase 的 0.6,0,0.18,1。5. 內容區在縮小開始後 0.4 秒起逐塊進場：clip-path inset 由右邊收 70% 展開到 0 加 y:30→0、opacity 0→1，每塊 0.6 到 0.73 秒，stagger 由小到大。6. 多節連用：新標籤落定前，舊標籤上移一行、縮到 0.7 並變灰。反白變體：色塊 scaleX 0→1（origin 左，0.33 秒）停 0.33 秒，再把 origin 換到右、scaleX 1→0（0.27 秒），收乾淨才開始縮。","live_footage":"標題做成透明字卡影片後 overlay 在實拍上；縮到角落後當作整段常駐的角標，位置要避開安全區邊緣與字幕區。","slides_web":"簡報：兩頁同一個標題物件，第一頁置中大字、第二頁左上小字，用神奇移動或轉化約 0.9 秒；內容用依序出現。網頁：捲動進入章節時對標題做同一組 transform 過渡。"},"pairs_with":["sc-type-assembly-moves"],"pairs_hint":["段落轉場","章節角標"],"pitfalls":["沒停夠就縮，觀眾還沒讀完標題","縮到的字太小（1080p 下低於約 40 像素）就讀不到；縮放終點大於 0.45 又會壓到內容","置中用的 xPercent 沒同步歸零，落點會偏半個字寬","內容等標題完全落定才長，中間會冷場","舊標籤不讓位，左上角會疊成一堆","反白色塊沒收乾淨就縮，色塊會跟著飛"],"caution":["clip-path"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/title-demote-to-label.md；demos/typography/title-demote-to-label/"}],"verified":false},
   {"id":"sc-type-assembly-moves","name":"標題從別處聚攏成形三式","kind":"title-card","media":["code-animation","slides","web"],"use_when":["大標題或標語進場，想讓字的來路本身有戲","一般情況用逐字升起；主題名稱第一次亮相用四散聚攏；畫面有成長線或流程線時讓字沿線走進來"],"avoid_when":["同一支片已經有兩種標題進場方式","字在飛的同時鏡頭也在推拉","沿線式用在超過約 80 像素的大字或彎度很大的線上"],"viewer_sees":"逐字升起：每個字從看不見的線下方滑上來，略微衝過頭再落回，底線同時長出。四散聚攏：字從四周帶著模糊、旋轉和放大飄進來，一個個鎖定時顏色加深一下，全部到位後整個詞輕輕呼吸一次。沿線流入：整串字沿一條上升曲線前進，線跟著字頭一起畫出來，到頂後停一下，字再逐個抬升到標題位置擺正。","timing":{"seconds":[4,5.5],"ease":"逐字升起：0.47 秒 power3.out 衝過 10% 再 0.2 秒回落。四散聚攏：每字 1.5 秒 power3.out，位移、旋轉、縮放、透明度共用同一條進度。沿線：行進用緩起長收尾的 cubic-bezier(0.42,0,0.12,1)，抬升 0.6 秒帶約 4% 過衝","beats":"逐字間隔 0.067 秒；聚攏每字錯開 0.1 秒；沿線到頂後停 0.27 秒再逐字抬升（間隔約 0.037 秒）。全部落定後真的靜止至少 1 秒。旁白唸到標題那句時，最後一個字剛好落定"},"how":{"code_animation":"共同：先把標題拆成逐字 span。逐字升起：每字包 overflow:hidden，tl.fromTo(字,{yPercent:115},{duration:0.47,ease:'power3.out',stagger:0.067,yPercent:-10}) 接 to yPercent:0，0.2 秒 power2.out；底線 scaleX 0→1，1 秒。四散聚攏：用帶種子的亂數給每字方向（距離 260 到 360 像素）、旋轉 ±24°，fromTo 到原位，scale 1.22→1、opacity 0.35→1，duration 1.5，stagger 0.1；每字到位時用 0.27 秒把顏色加深再回來；最後整詞 scale 1→1.04→1。沿線流入：SVG path 加 MotionPathPlugin，把整串字當一列車，依實際字寬換算成弧長位移，同一個進度值推全部的字（autoRotate），線用 stroke-dashoffset 跟著字頭長；到頂後逐字 to 到量好的標題座標，y 帶小過衝、旋轉晚 0.07 秒歸零。","live_footage":"做成透明字卡影片後 overlay；直接在 ffmpeg 裡做不出逐字軌跡。","slides_web":"逐字升起可用 CSS：每字 inline-block 加 animation-delay（網頁可用；HyperFrames 內不用 keyframes）。簡報軟體可用「逐字、向上浮入」近似第一式；另外兩式不適用。"},"pairs_with":["sc-type-entrance-moves","sc-title-demote-to-label"],"pairs_hint":["資料折線圖（沿線式）"],"pitfalls":["逐字升起的過衝小於約 10% 在正常速度下看不出來","聚攏式如果位移和透明度走不同曲線，字會到了還糊著；淺底上鎖定時用加深，不要用發光","沿線式不要讓每個字各自起跑，後面的字會追過前面的字，低段擠成一團","線先畫完字才走，會被看成兩段動畫","字沒擺正就一直像掛在線上，讀不成標題","收尾沒有真的靜止，標題等於沒給人讀","文字跟著慢漂、呼吸或慢推時，算出來的片會一格一格跳或邊緣微閃（字只畫在整數像素上）：給那個元素加 will-change: transform，或改成短進場後完全靜止；見 code-animation-video 的 references/pitfalls.md〈文字與字型〉「文字進場之後還在一格一格跳」"],"caution":["svg-stroke","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/type-assembly-moves.md；demos/typography/type-assembly-moves/（SplitTextStagger／LetterformDriftAssembly／TextOnPath 三個變體）"}],"verified":false},
   {"id":"sc-type-entrance-moves","name":"標題字從天上掉下來站好","kind":"title-card","media":["code-animation","web"],"use_when":["輕鬆調性的開場或章節字卡，想要一點物理趣味","標題很短（一個詞），副標在最後一拍才出現"],"avoid_when":["嚴肅或資料型內容","同一時間還有別的高能量進場","同一支片已經有兩種標題進場方式","中文長標題（字數多時掉落時間會拖太久）"],"viewer_sees":"字一個接一個從上方加速掉下來，砸到地面彈兩下（一次比一次矮），各自歪著一點角度站住，越後面的字掉得越密。全部落地後，所有字同時一拍回正並略縮回原大小，副標跟著浮出。","timing":{"seconds":[4.5,5.5],"ease":"下墜是重力（power2.in，0.8 秒），彈跳是拋物線，高度依序為落差的 30% 與 9%；集體回正 0.2 秒 expo.out，角度帶一點過衝","beats":"第一個字 0.13 秒起跳、最後一個字 1.33 秒起跳，間隔越來越短；全部落定後約 3.7 秒處集體回正；回正後靜止至少 0.67 秒。回正那一拍對旁白的重音或音樂重拍"},"how":{"code_animation":"1. 標題拆逐字 span，transformOrigin 設在字的底邊。2. 每字起跳時間 = 0.13 + 1.2×(1-(1-i/(n-1))^1.5) 秒。3. 每字一條子時間軸：fromTo y:-落差→0，0.8 秒 power2.in；接 y:-落差×0.3 再回 0（各約 0.2 秒，上去 power2.out、下來 power2.in）；再一次 9%。4. 落地瞬間 0.2 秒把 rotation 轉到帶種子亂數決定的 ±6° 並保持。5. 集體回正：全部字同一時間點 to rotation:0，0.27 秒 back.out(1.4)；外層 scale 1.06→1，0.2 秒 expo.out。6. 副標在回正後 0.13 秒 fromTo y:20→0、opacity 0→1，0.6 秒。","live_footage":"做成透明字卡影片後 overlay。","slides_web":"網頁可用同一組 GSAP 寫法在進入視窗時播放一次；簡報軟體的「彈跳」進場只能近似，做不到歪斜與集體回正，不建議。"},"pairs_with":["sc-type-assembly-moves"],"pairs_hint":["落地的重擊音（逐字對格，重量感會加倍）"],"pitfalls":["彈三次以上像果凍","全部筆直落地就只是普通位移，歪角是物理感的一半","回正如果錯開，立正的儀式感會散掉","英文有下伸筆畫的字母（g、j、p、q、y）會插進地面，要個別調地面高度","靜止期任何屬性都不能再動"],"caution":["overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/type-entrance-moves.md；demos/typography/type-entrance-moves/"}],"verified":false},
   {"id":"sc-typewriter-moves","name":"打錯刪掉重打的改口字卡","kind":"title-card","media":["code-animation","live-footage","slides","web"],"use_when":["腳本有「不是 A，而是 B」的否定式句子","賣點或口號字卡想要一個小轉折","整支片只需要一次的戲劇性改口"],"avoid_when":["腳本沒有那個被否定的詞（不能自己編一個平庸詞來刪）","同一支片已經改口過一次","沒有鍵盤音效可配、又希望有力道"],"viewer_sees":"游標一個字一個字打出一個普通的說法，停下來閃兩下像在猶豫，接著比打字更快地一路退格刪掉，再用更快、毫不停頓的速度打出真正要說的詞。打完後游標閃兩下消失，畫面完全靜止。","timing":{"seconds":[4.5,5.5],"ease":"完全不用緩動：每個字是整格跳出來的（steps），任何平滑都會像載入動畫","beats":"第一次打字每字 0.067 秒；停頓 0.53 秒（游標閃兩下，半週期 0.13 秒）；退格每字 0.05 秒；重打每字 0.05 秒；結尾靜止至少 1.67 秒。三種速度的差要看得出來。有旁白時，重打完成對到講者說出正確詞的那一刻"},"how":{"code_animation":"1. 等寬字型，或每個字包成固定寬度的 span，左緣對齊，避免逐字重排。2. 用代理物件 {n:0}：tl.to(o,{n:第一句字數,duration:字數×0.067,ease:`steps(${字數})`,onUpdate:更新顯示前 n 個字})。3. 停 0.53 秒，游標用 autoAlpha 在 0 與 1 間硬切兩次。4. 退格：n 回到 0，duration=字數×0.05，steps。5. 換成第二句內容，同樣 steps 打出。6. 打與刪的期間游標常亮，只有停頓和完稿時閃；最後把游標 autoAlpha 設為 0，不留殘影。","live_footage":"ffmpeg drawtext 以 enable='between(t,a,b)' 逐字數切換多段文字可以做到，但指令很長；較穩的做法是做成透明字卡影片後 overlay。","slides_web":"網頁：CSS steps() 配寬度（ch 單位）動畫加游標閃爍。簡報：PowerPoint 的「逐字出現」只能做到第一次打字，刪除重打要拆三頁，不建議。"},"pairs_with":["sc-pill-slot-cycle"],"pairs_hint":["鍵盤敲擊聲（逐字對齊，退格音調較低）"],"pitfalls":["三段速度一樣會像程式出錯，不像改口","游標全程等速閃就看不出猶豫","變寬字型加整串量寬會逐格抖動","游標留一點點不透明度都會破壞結尾的靜止","被刪掉的詞也會被觀眾讀到，必須是腳本裡真的有的說法"],"caution":["layout-size"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/typewriter-moves.md；demos/typography/typewriter-moves/"}],"verified":false},
-  {"id":"sc-vertical-word-roll-blur-cycle","name":"句尾詞像滾輪往上換","kind":"title-card","media":["code-animation","slides","web"],"use_when":["腳本有一句固定開頭、句尾換三到四個對象或受眾的話，最後一個是結論","淺色底、乾淨的一句話賣點"],"avoid_when":["輪換的詞不是腳本或旁白原文","詞長差超過兩倍","同一支片已經用了膠囊換詞","超過五個詞"],"viewer_sees":"一句話的前半不動，句尾是一個露出三行的小視窗，裡面的詞像滾筒一樣往上轉一格。上下兩行是模糊、偏淡的灰字，轉到中間停住的那一刻才變成強調色。換三次之後停約一秒多，整句淡出。","timing":{"seconds":[4.5,5.5],"ease":"每次 0.55 秒，前快後極慢並帶一點點過衝回落（七成 power4.out 加三成 back.out 的混合）；純減速像電子螢幕滑動，少了機械卡住的那一下","beats":"先靜置 0.8 秒；每 1 秒換一次（0.55 秒動、0.45 秒停著讀）；最後一詞停約 1.3 秒後整組 0.4 秒淡出。停穩的時間對到旁白唸出該詞"},"how":{"code_animation":"1. 句幹與滾輪字級字重完全相同；視窗固定寬度（以最長詞量出）、高三行、overflow:hidden，上下用漸層遮罩淡出。2. 代理物件 p 分三段累加，段與段不可重疊；用 CustomEase 做一條接近『0.7×五次方減速＋0.3×回彈』的曲線，每段 0.55 秒。3. onUpdate：詞列 y=(1-p)×行高；每個詞依與中心的距離 d 設不透明度（d<1 時 1-0.65d，更遠最低 0.1）與顏色（只有 d<0.42 才開始往強調色混，停穩才是全色）。4. 模糊：filter 逐格更新成本高，改用上下漸層遮罩加降低不透明度代替，或只在上下兩行各放一份預先模糊好的副本。5. 結尾整組 opacity→0。","live_footage":"做成透明字卡影片後 overlay。","slides_web":"網頁：同結構，translateY 0.55 秒 cubic-bezier(0.2,1.2,0.3,1) 近似。簡報：句尾詞各一頁，只對該詞用「推入（向上）」0.5 秒；做不到相鄰行，但方向感仍在。"},"pairs_with":["sc-pill-chip-slot-cycle-handled","sc-pill-slot-cycle"],"pairs_hint":["輕的機械或開關音（停穩時，連發換兩種樣本）"],"pitfalls":["只露一行就變成淡入淡出，沒有滾筒感","換詞表後沒重量視窗寬度，長詞被裁掉或右邊空一大塊","滾動中途就上色，『這個才是答案』的感覺會散","三段時間重疊會跳格","如果把視窗改成寬度跟詞變，句幹要改成左緣絕對定位，否則會左右甩","最後一詞沒停夠就淡出，等於白列舉"],"caution":["blur","layout-size","clip-path","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/vertical-word-roll-blur-cycle.md；demos/typography/vertical-word-roll-blur-cycle/"}],"verified":false},
+  {"id":"sc-vertical-word-roll-blur-cycle","name":"句尾詞像滾輪往上換","kind":"title-card","media":["code-animation","slides","web"],"use_when":["腳本有一句固定開頭、句尾換三到四個對象或受眾的話，最後一個是結論","淺色底、乾淨的一句話賣點"],"avoid_when":["輪換的詞不是腳本或旁白原文","詞長差超過兩倍","同一支片已經用了膠囊換詞","超過五個詞"],"viewer_sees":"一句話的前半不動，句尾是一個露出三行的小視窗，裡面的詞像滾筒一樣往上轉一格。上下兩行是模糊、偏淡的灰字，轉到中間停住的那一刻才變成強調色。換三次之後停約一秒多，整句淡出。","timing":{"seconds":[4.5,5.5],"ease":"每次 0.55 秒，前快後極慢並帶一點點過衝回落（七成 power4.out 加三成 back.out 的混合）；純減速像電子螢幕滑動，少了機械卡住的那一下","beats":"先靜置 0.8 秒；每 1 秒換一次（0.55 秒動、0.45 秒停著讀）；最後一詞停約 1.3 秒後整組 0.4 秒淡出。停穩的時間對到旁白唸出該詞"},"how":{"code_animation":"1. 句幹與滾輪字級字重完全相同；視窗固定寬度（以最長詞量出）、高三行、overflow:hidden，上下用漸層遮罩淡出。2. 代理物件 p 分三段累加，段與段不可重疊；用 CustomEase 做一條接近『0.7×五次方減速＋0.3×回彈』的曲線，每段 0.55 秒。3. onUpdate：詞列 y=(1-p)×行高；每個詞依與中心的距離 d 設不透明度（d<1 時 1-0.65d，更遠最低 0.1）與顏色（只有 d<0.42 才開始往強調色混，停穩才是全色）。4. 模糊：filter 逐格更新成本高，改用上下漸層遮罩加降低不透明度代替，或只在上下兩行各放一份預先模糊好的副本。5. 結尾整組 opacity→0。","live_footage":"做成透明字卡影片後 overlay。","slides_web":"網頁：同結構，translateY 0.55 秒 cubic-bezier(0.2,1.2,0.3,1) 近似。簡報：句尾詞各一頁，只對該詞用「推入（向上）」0.5 秒；做不到相鄰行，但方向感仍在。"},"pairs_with":["sc-pill-chip-slot-cycle-handled","sc-pill-slot-cycle"],"pairs_hint":["輕的機械或開關音（停穩時，連發換兩種樣本）"],"pitfalls":["只露一行就變成淡入淡出，沒有滾筒感","換詞表後沒重量視窗寬度，長詞被裁掉或右邊空一大塊","滾動中途就上色，『這個才是答案』的感覺會散","三段時間重疊會跳格","如果把視窗改成寬度跟詞變，句幹要改成左緣絕對定位，否則會左右甩","最後一詞沒停夠就淡出，等於白列舉"],"caution":["blur","layout-size","clip-path","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/vertical-word-roll-blur-cycle.md；demos/typography/vertical-word-roll-blur-cycle/"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"sc-word-relay-filmstrip","name":"左側畫面捲一格右側換詞","kind":"title-card","media":["code-animation","live-footage","slides","web"],"use_when":["同一個主體配三到四個動詞，每個動詞都有一張畫面當證據（螢幕截圖、作品頁）","作品集或案例逐一展示","想要安靜、編排嚴謹的雜誌感"],"avoid_when":["沒有真實畫面可放（不拿假頁面湊數）","動詞不是腳本原文","需要高能量的段落"],"viewer_sees":"左半邊是一疊等高的頁面卡，中間那張清楚、上下兩張變暗變小略糊；右半邊是兩行大字，上行名詞不變、下行動詞會換。換詞時，舊動詞先變灰並往上滑出，左邊的卡同時往上捲剛好一張，新動詞再逐字從下方升起；其餘時間左邊完全不動。一條細線從中間那張卡指向大字。","timing":{"seconds":[5,8],"ease":"卡片捲動 0.6 秒、起步快收尾長的不對稱 inOut（約 power3.inOut）；舊詞離開 0.27 秒 power3.in；新詞逐字 0.53 秒 expo.out","beats":"每個詞停 1.5 到 2 秒，不必等長；順序是舊詞變灰（0.33 秒）→ 捲動開始 → 舊詞升出 → 0.23 秒後新詞逐字進（每字錯開 0.04 秒）→ 捲動結束時新詞剛好站穩。換詞點對旁白唸出該動詞"},"how":{"code_animation":"1. 左欄：等高卡片直排，深淺交錯（看得出捲了一格）；外層容器做 y 位移，每次 to y:-=(卡高+間距)，0.6 秒 power3.inOut。2. 每張卡依離焦點的距離設亮度與縮放（最遠壓暗約七成、縮到 0.94），在同一個 tween 的 onUpdate 裡算。3. 右欄：兩行各一個固定高度、overflow:hidden 的行盒，兩行的總高中心對齊焦點卡的垂直中點（像素級）。4. 換詞：舊詞 to color 灰（0.33 秒）→ to yPercent:-110（0.27 秒 power3.in）；等舊詞完全離開後，新詞逐字 fromTo yPercent:110→0，0.53 秒 expo.out，stagger 0.04。5. 引線：scaleX 1→0（0.2 秒）再 0→1（0.53 秒）。","live_footage":"左欄可改放實拍或螢幕錄影的定格畫面：先用 ffmpeg 把各段截成等高的圖，疊成長條後用 overlay 的 y 運算式分段位移；右欄大字做成透明字卡影片疊上去。","slides_web":"簡報：每個動詞一頁，左欄長條圖在各頁位置差一張卡高，用神奇移動或轉化 0.6 秒；動詞用向上推入。網頁：捲動吸附（scroll-snap）加右側 sticky 大字，依目前卡片切換動詞。"},"pairs_with":["sc-text-column-converge","sc-pill-slot-cycle"],"pairs_hint":["螢幕截圖或實拍定格"],"pitfalls":["左欄持續慢慢捲會變成背景裝飾，換詞失去『喀』一下的感覺","新舊動詞同格交叉會疊成一團亂字，一定要先出後進；但空檔超過 0.33 秒又像斷片","大字的垂直中心和卡片中點差超過約 8 像素就看得出歪","卡片不等高或顏色太接近，看不出捲了一格","鄰卡不壓暗會搶戲；糊太多又認不出是頁面","動詞要比名詞亮，因為它才是在換的那個"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/word-relay-filmstrip.md；demos/typography/word-relay-filmstrip/"}],"verified":false},
   {"id":"sc-word-relay-geometry","name":"三個重點詞各配圖形接力","kind":"title-card","media":["code-animation","web"],"use_when":["腳本有三個並列的重點（同詞性、長度相近），第三個是結論","想讓三點連成一個空間，而不是三張字卡硬切","品牌價值或三大好處的中段推進"],"avoid_when":["三個詞長度差很多或句法不同","圖形和詞義對不上（每個圖形都要說得出它在替哪個詞作證）","需要安靜閱讀的段落（這招全程都在動）"],"viewer_sees":"第一個詞先出現描邊、再由左到右填實，背後一個虛線大圓長出來、多轉半圈後煞住慢轉，一道亮弧沿圓快速飛跑。第一個詞縮小淡出時第二個詞接上，三個實線圓依序畫出，然後往中間收攏扣緊，交點亮一下。第三個詞沒有圖形，改成一道亮光由左掃過字面，接著整個詞收成純白並閃一下，腳下一條光帶展開。","timing":{"seconds":[5.5,6.5],"ease":"進場 0.47 秒 expo.out（scale 1.06→1），退場 0.33 秒 power3.in（scale 1→0.86），退場比進場短才乾脆；填實 0.6 秒 power3.inOut；三圓收攏 0.47 秒；掃光 0.8 秒 power2.inOut","beats":"每個詞約 2 秒，前後重疊 0.2 秒當交棒；填實在進場後 0.33 秒開始；三圓各晚 0.2 秒起畫、各畫 0.73 秒；第三詞收白後停 0.73 秒。三次進場對旁白唸出三個詞，第三個詞的收白對最重的那一拍"},"how":{"code_animation":"1. 每個詞兩層疊放：描邊層（-webkit-text-stroke 2px、透明填色）與實心層；兩層用相同的內距，避免遮罩裁到下伸筆畫。2. 進場 fromTo scale 1.06→1、opacity 0→1；實心層 clip-path inset(0 100% 0 0)→inset(0)，0.6 秒，同時描邊層降到 0.2 留一點重影。3. 第一組圖形：SVG 虛線圓 fromTo scale 0.4→1 加 rotation 多轉 160°（0.73 秒 expo.out），之後 ease none 慢轉；亮弧是一段短 stroke，rotation 每秒約 225°，ease none。4. 第二組：三個圓設 pathLength=1，stroke-dashoffset 1→0，stagger 0.2；再把左右兩圓的 x 各往內收約 40 像素，交點小菱形 scale 0→1 用 back.out。5. 第三詞：字用 background-clip:text，背景是 300% 寬、含一條窄亮帶的漸層，tween background-position 由左到右 0.8 秒；再 0.4 秒把顏色交叉成純白，腳下光帶 scaleX 0.2→1。6. 整個畫面可加 1→1.025 的極慢推近，底部放三段進度條把三拍串起來。","live_footage":null,"slides_web":"網頁：同一組做法可在捲動到該區塊時播放。簡報：做不出連續圖形動畫，改成三頁各放一個靜態圖形，換頁用 0.3 秒淡入並保留進度條，效果會打折。"},"pairs_with":["sc-type-assembly-moves","sc-type-rhythm-sync"],"pairs_hint":["三次進場各一個節奏音、第三詞收白一記重音"],"pitfalls":["三個詞都給掃光，就沒有結論感；升級待遇只給最後一個","重疊少於 0.1 秒像硬切，多於 0.4 秒兩個詞打架","圖形比字亮會搶主角，圖形要暗一階","圖形半徑與間距是照詞長排的，換詞要一起重調，不然長詞會頂出圓外","描邊屬性是 WebKit 前綴，算圖用 Chrome 沒問題，其他瀏覽器預覽可能整個詞不見","圓的畫出若在目標瀏覽器不支援 pathLength，會一次全出現，先抽一格確認","掃光層與純白層交叉時間不足，會有一兩格字發灰","三個圓同時畫會像三個不相干的圓，要有先後","文字跟著慢漂、呼吸或慢推時，算出來的片會一格一格跳或邊緣微閃（字只畫在整數像素上）：給那個元素加 will-change: transform，或改成短進場後完全靜止；見 code-animation-video 的 references/pitfalls.md〈文字與字型〉「文字進場之後還在一格一格跳」"],"caution":["clip-path","svg-stroke","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/typography/word-relay-geometry.md；demos/typography/word-relay-geometry/"}],"verified":false},
   {"id":"sc-light-play-moves","name":"用光掃亮標題或主角卡","kind":"title-card","media":["code-animation","slides","web"],"use_when":["深色開場，大標題要像被聚光燈找到一樣出現（A 式）","主角卡已經停在畫面上，要給它一次安靜的強調（B 式）"],"avoid_when":["底色是白或淺色（提亮看不見，直接不用）","全片已經用了兩次光效","同片已經有聚光打卡片的鏡頭（聚光語彙二選一）"],"viewer_sees":"A 式：暗場裡標題幾乎看不見，燈像鎢絲預熱閃兩下後，一圈光從最左邊像鐘擺一樣來回掃過標題，擺幅越來越小停在正中，接著光圈張開把整行照亮定住。B 式：深色主角卡微微轉向光源，同時一道斜的高光帶從卡面掃過一次，被卡的圓角裁住，掃完就沒了。","timing":{"seconds":[5.0,5.7],"ease":"A 式的擺動是正弦乘上衰減包絡，位置和速度要同時歸零；光圈張開用 power3.out。B 式掃光用先快後慢的緩出（power2.out 類），1.07 秒掃完。","beats":"A 式 5.7 秒：0.13–0.33 秒預熱、擺動週期 1.67 秒走 2.25 個週期到 4.03 秒、4.03–4.7 秒張開、靜止約 1 秒。B 式 5 秒：1.93–3 秒掃光，同時卡 rotationY 21→14 度，之後靜止約 1.8 秒。A 式光圈張開對旁白念出標題的最後一個字。"},"how":{"code_animation":"A 式：同一行字疊兩層，暗版固定 opacity 0.07，亮版放在一個帶徑向漸層遮罩的容器；遮罩容器用 x 位移跟著光走（960±600px），亮版在裡面做反向位移保持不動；最後遮罩容器 scale 由 1 放到 3（360→1080px）。擺動用代理物件的 onUpdate 算 x＝中心＋600×sin(θ)×包絡。B 式：卡設 overflow hidden 與圓角，裡面放一條寬為卡寬兩倍、115 度的漸層條（寬柔光 0.14＋窄亮芯 0.5，screen 混合），x 從左外到右外掃一次；掃完把這層移除。","live_footage":null,"slides_web":"簡報：B 式可用一條半透明斜漸層圖形做「飛越」路徑動畫，裁在卡的形狀內；A 式做不到擺動，退成漸層遮罩由左到右擦出標題。"},"pairs_with":[],"pairs_hint":["低調的光掃 whoosh 或無聲（B 式適合無聲）","spotlight-sweep-moves（分工：那一條的光是運鏡，這一條的光是筆觸）"],"pitfalls":["A 式暗版超過 0.15 就沒有被點亮的感覺","A 式用純正弦會在通過中心最快時被急停","B 式四個條件缺一就變廉價：只掃一個主角、只掃一次、被圓角裁住、底色夠深","掃完的光層要移除，不是留著 opacity 0","靜止段不加手持晃動，只留極慢的動"],"caution":["clip-path"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"light-play-moves（references/shots/effects/light-play-moves.md；demos/effects/light-play-moves/，兩式：SpotlightSweepReveal／SheenSweepRetry）"}],"aliases":["light-play-moves"],"verified":false},
@@ -1425,7 +1443,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/transition.json" <<'AGEN
  "count": 20,
  "entries": [
   {"id":"sc-bottom-push-stack-wipe","name":"新章節從底部整屏頂上來","kind":"transition","media":["code-animation","live-footage","slides","web"],"use_when":["一支片有二到四個並列章節，每章講一個重點，想讓換章本身變成固定節拍","每章有自己的底色或版面，要讓觀眾感覺換了一整個場景而不是換一張卡"],"avoid_when":["只換一次場景（一次不成節奏，改用單次擦除類轉場）","超過四章連續用（觀眾開始數顏色、疲乏）","接縫前後能量落差很大，例如要進片尾"],"viewer_sees":"新的一章連同整塊底色從畫面底邊快速往上頂，舊的一章以同樣速度被推出上緣，兩塊像硬碰硬貼在一起。新章很快到位後慢慢停穩，接著標題和章內小動作才開始。之後每一章都用同一個方向再頂一次。","timing":{"seconds":[0.7,0.9],"ease":"很重的 ease-out，曲線 cubic-bezier(0.12, 0.9, 0.2, 1)：不到一半時間就走完九成五的路，最後慢慢停，才有「落定」的重量；等速會像鐵捲門。","beats":"每次推入約 0.87 秒（26 格），兩次推入間隔約 1.5 秒；起推點對旁白換段的第一個字。章內動畫至少等推入開始後 0.4 秒才起跑。"},"how":{"code_animation":"每章一個全螢幕場景層（底色、卡片、裝飾都放在同一層內，用章內絕對座標）。用 CustomEase 建立 0.12,0.9,0.2,1 曲線；在時間軸同一位置對新章 fromTo y: 1080→0、對舊章 to y: 0→-1080，duration 0.87，兩者同曲線同起點。新章上緣加一條約 56px 的深色漸層陰影壓在舊章上：陰影平常透明（建構時 gsap.set 成 0），推入起點才在 0.05 秒內亮起，再收到 0；一開始就不透明的話，推入前它會露在畫面底邊。章內標題的 fromTo 排在推入起點後 0.4 秒。所有章都只從底邊推，不中途換方向。","live_footage":"ffmpeg xfade 的 slideup（transition=slideup:duration=0.85），兩段各自鋪好底色後再接；xfade 只有線性速度，要重 ease-out 時改用 overlay 濾鏡，y 用 expr 寫成緩出函式。","slides_web":"兩個全螢幕 section 疊在同一容器，切換時同時加 transform: translateY，transition 用 cubic-bezier(0.12,0.9,0.2,1) 約 850ms；簡報可用「推入（由下）」類切換並保持全份同方向。"},"pairs_with":["sc-wipe-transitions","sc-shot-transitions"],"pairs_hint":["低沉短促的落定音效"],"pitfalls":["兩層速度只要有一點不同就像滑動穿模，一定要同曲線同時長","章內元素若相對視窗定位會在推入時飄走，要固定在該章座標內","推入的 0.87 秒內兩章同時在畫面上，章內動畫不要在這段時間起跑","相鄰兩章底色太接近時讀不出換章；顏色由個人風格決定，這裡只要求相鄰章有明顯差異","來源自己註明數值是在示範素材上調的，第一次用在真實內容要重看"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/bottom-push-stack-wipe.md；demos/transition/bottom-push-stack-wipe/"}],"verified":"2026-12-30","verified_how":["code_animation"],"verify_note":"原步驟的陰影一開始就不透明，推入前會露在畫面底邊；改成起點才亮起後正常。曲線要另外載入 CustomEase 外掛檔。"},
-  {"id":"sc-card-flip-reveal","name":"卡片翻面亮出結論數字","kind":"transition","media":["code-animation","slides","web"],"use_when":["一排二到四張功能卡，每張背後各有一個對應的成果數字或結論","講「做了什麼 → 所以得到什麼」這種成對因果"],"avoid_when":["正反兩面沒有因果關係（只是換圖）","背面要放一整個畫面的內容（翻過來只有一拍注意力）","超過四張卡"],"viewer_sees":"卡片先微微往反方向仰一下，接著繞直軸快速翻過去，翻到側面最薄時有一道光掃過，轉過頭一點點再彈回正位，背面是一個大數字加一行說明。一排卡片一張接一張翻完，然後畫面停住讓人讀。","timing":{"seconds":[1.0,5.0],"ease":"預備用 ease-out；主翻用 cubic-bezier(0.55,0,0.3,1)（慢起快走）；落定用帶一次小過衝的回彈（來源是 damping 15 的彈簧，我們用 back.out(1.4) 左右）。沒有過衝會像碼表硬停。","beats":"單張約 1 秒（預備 0.13＋翻 0.53＋回彈 0.33），每張晚 0.4 秒起跑；每張落定的那一格對旁白念出該數字的時刻。全部翻完後靜止至少 1.3 秒。"},"how":{"code_animation":"外層設 perspective 1600px，卡片 transform-style: preserve-3d，正反兩面 backface-visibility: hidden，背面預先 rotateY(180deg)。時間軸每張卡三段：to rotationY: -10（0.13s, power2.out）→ to rotationY: 194（0.53s, CustomEase 0.55,0,0.3,1）→ to rotationY: 180（0.33s, back.out）。同時用一個代理物件的 onUpdate 依角度把面壓暗（越側越暗，最多約 0.55）並移動一條窄亮帶，亮帶在 90 度時最亮。卡與卡之間 stagger 0.4。背面數字落定時 fromTo scale 1.08→1，標籤晚 0.13 秒升起。","live_footage":null,"slides_web":"同樣的 3D 結構，切換 class 讓 transform: rotateY(180deg)，transition 約 600ms cubic-bezier(0.55,0,0.3,1)；網頁可用 hover 或捲動觸發，簡報逐張點擊翻。"},"pairs_with":["sc-wipe-transitions"],"pairs_hint":["每張落定一聲輕拍的音效","數字計數類條目"],"pitfalls":["背面數字必須是腳本或旁白裡真的有的數字，不自己編","同時翻會變成整面牆翻過去，失去逐張報成果的節奏","只加掃光不壓暗面，會像貼了一條白線；亮帶峰值要對在 90 度","翻面少於約 0.45 秒看不到側面，多於 0.9 秒像慢慢轉","3D 層裡的字不如平面銳利，卡面字級要夠大；多張截圖卡時注意算圖負擔"],"caution":["3d","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/card-flip-reveal.md；demos/transition/card-flip-reveal/"}],"verified":false},
+  {"id":"sc-card-flip-reveal","name":"卡片翻面亮出結論數字","kind":"transition","media":["code-animation","slides","web"],"use_when":["一排二到四張功能卡，每張背後各有一個對應的成果數字或結論","講「做了什麼 → 所以得到什麼」這種成對因果"],"avoid_when":["正反兩面沒有因果關係（只是換圖）","背面要放一整個畫面的內容（翻過來只有一拍注意力）","超過四張卡"],"viewer_sees":"卡片先微微往反方向仰一下，接著繞直軸快速翻過去，翻到側面最薄時有一道光掃過，轉過頭一點點再彈回正位，背面是一個大數字加一行說明。一排卡片一張接一張翻完，然後畫面停住讓人讀。","timing":{"seconds":[1.0,5.0],"ease":"預備用 ease-out；主翻用 cubic-bezier(0.55,0,0.3,1)（慢起快走）；落定用帶一次小過衝的回彈（來源是 damping 15 的彈簧，我們用 back.out(1.4) 左右）。沒有過衝會像碼表硬停。","beats":"單張約 1 秒（預備 0.13＋翻 0.53＋回彈 0.33），每張晚 0.4 秒起跑；每張落定的那一格對旁白念出該數字的時刻。全部翻完後靜止至少 1.3 秒。"},"how":{"code_animation":"外層設 perspective 1600px，卡片 transform-style: preserve-3d，正反兩面 backface-visibility: hidden，背面預先 rotateY(180deg)。時間軸每張卡三段：to rotationY: -10（0.13s, power2.out）→ to rotationY: 194（0.53s, CustomEase 0.55,0,0.3,1）→ to rotationY: 180（0.33s, back.out）。同時用一個代理物件的 onUpdate 依角度把面壓暗（越側越暗，最多約 0.55）並移動一條窄亮帶，亮帶在 90 度時最亮。卡與卡之間 stagger 0.4。背面數字落定時 fromTo scale 1.08→1，標籤晚 0.13 秒升起。 正反兩面本來就疊在同一個位置：兩面的外層加 data-layout-allow-overlap，否則 check 把它們當成內容互相重疊（content_overlap）擋下。","live_footage":null,"slides_web":"同樣的 3D 結構，切換 class 讓 transform: rotateY(180deg)，transition 約 600ms cubic-bezier(0.55,0,0.3,1)；網頁可用 hover 或捲動觸發，簡報逐張點擊翻。"},"pairs_with":["sc-wipe-transitions"],"pairs_hint":["每張落定一聲輕拍的音效","數字計數類條目"],"pitfalls":["背面數字必須是腳本或旁白裡真的有的數字，不自己編","同時翻會變成整面牆翻過去，失去逐張報成果的節奏","只加掃光不壓暗面，會像貼了一條白線；亮帶峰值要對在 90 度","翻面少於約 0.45 秒看不到側面，多於 0.9 秒像慢慢轉","3D 層裡的字不如平面銳利，卡面字級要夠大；多張截圖卡時注意算圖負擔"],"caution":["3d","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/card-flip-reveal.md；demos/transition/card-flip-reveal/"}],"verified":"2027-01-01","verified_how":["code_animation"],"verify_note":"2027-01-01 實跑：翻面和描述一致。正反兩面疊在同一個位置，check 會報 content_overlap；照補上的寫法標記後通過。"},
   {"id":"sc-card-flock-tumble","name":"多張頁面翻飛後收成一句話","kind":"transition","media":["code-animation"],"use_when":["全片能量最高的一點：把前面展示的多個頁面或能力收束成一句口號","暗色、高能量的宣傳片高潮"],"avoid_when":["教學、解說類需要觀眾讀內容的段落","一支片裡第二次使用","沒有一句腳本裡現成的收束語可放"],"viewer_sees":"三張頁面卡從側面的薄邊一路翻飛，疊成一組階梯站好，站好後仍緩緩轉動不停。接著三張卡快速被吸進畫面中心，中心亮一下，一圈煙霧狀的環向外擴散，大字緊接著砸進畫面中央，上下的小字隨後升起。","timing":{"seconds":[4.0,5.0],"ease":"翻飛用 cubic ease-out 走一條連續曲線（不能分段，分段會看到頓點）；吸入用 quad ease-in，越來越快；大字用很快的 ease-out 從 1.22 縮到 1。","beats":"翻飛約 1.5 秒、慢轉展示約 0.3 秒、吸入 0.33 秒、閃光約 0.2 秒、大字在吸入到點後 0.13 秒進場並用 0.47 秒落定。吸入到點那一格對音樂的重拍或旁白口號的第一個字。"},"how":{"code_animation":"三張卡各準備三個姿態（側立、翻飛中、站定），用一個代理物件 0→1（power3.out，約 1.47s）在 onUpdate 裡以 Catmull-Rom 內插算出 x、y、z、三軸旋轉，寫成時間→姿態的純函式。站定後同一函式持續每秒加約 10 度的 Y 軸旋轉。吸入：to scale→0、x/y→中心，0.33s power2.in，opacity 前六成時間保持 1。到點同格放一個徑向漸層亮核，0.2 秒內衰減。環用單一 SVG 圓加 feTurbulence 位移做出絮狀邊，scale 緩出放大、慢慢淡。大字 fromTo scale 1.22→1、letterSpacing 收緊，0.47s power4.out。全程不加模糊。","live_footage":null,"slides_web":null},"pairs_with":["sc-white-flash-logo-simplify-cut"],"pairs_hint":["重擊類音效","片尾定版類條目"],"pitfalls":["卡片站定後不能完全靜止，高潮段一停就洩氣；但轉太快又像還沒站好","吸入要快（約 0.33 秒），拖到 0.7 秒就鬆掉；透明度太早淡出會看不出是被吸進去","吸入和大字之間不能留黑場空檔","煙霧環只用一圈、不加粒子煙火；乾淨的描邊圓圈會顯得廉價","大字只能用腳本裡的口號；能量極高，一支片最多一次"],"caution":["blur","layout-size","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/card-flock-tumble.md；demos/transition/card-flock-tumble/"}],"verified":false},
   {"id":"sc-circle-match-iris","name":"從一個圓展開成下一頁的圓","kind":"transition","media":["code-animation","slides","web"],"use_when":["前一個畫面有真正的圓形元素（頭像、圓形圖示、圓鈕），下一個畫面的主角是圓環圖或圓形進度","要表達「這個人或這個項目 → 它的數據」這種展開關係"],"avoid_when":["前景的錨點是圓角方塊而不是正圓","兩個圓之間沒有語意關係，只是剛好都是圓","下一頁還想另外做一套進場動畫"],"viewer_sees":"畫面先把其他列壓暗、目標那個圓亮起並跳兩下，讓視線落在它身上。圓縮一下蓄力，然後從它的圓心擴開一個圓形視窗，視窗裡的實心圓同時變成一個圓環，舊畫面往後退並變暗。圓環撐開到定位後開始沿環畫出進度，中央數字跟著數上去，最後停住。","timing":{"seconds":[1.5,5.5],"ease":"圓環展開用 expo.out（一開始就明顯）；視窗往外吃滿畫面用 cubic-bezier(0.62,0,0.32,1) 加速；圓環進度用 cubic-bezier(0.4,0,0.12,1) 慢起長尾，讓數字讀得出在爬。","beats":"引導視線約 1.3 秒、蓄力 0.23 秒、接圓開圈約 1.2 秒、畫進度約 1.9 秒、靜止約 1.5 秒。開圈那一格對旁白轉到新主題的字；數字停在旁白念出數字時。"},"how":{"code_animation":"把圓心座標寫成一組常數，頭像、clip-path、新頁圓環全部引用它。新頁放在上層，clip-path: circle(r at cx cy)。時間軸：先對頭像做兩次 scale 1→1.16 脈衝，再 to scale 0.9（0.23s）。接著用代理物件驅動：圓環半徑 36→300、線寬 72→44（0.93s expo.out），clip-path 半徑＝圓環外緣＋一段 0→2400 的加速外擴（1s）。舊頁以同一圓心 fromTo scale 1.03→1.22 並壓暗（power2.in）。圓環進度用 stroke-dasharray 由代理物件推，數字在同一個 onUpdate 更新。 新頁在展開起點才設成可見（autoAlpha，時間在 0.05 秒之後）；視窗吃滿畫面後把舊頁設成隱藏。舊頁上會被蓋住的字加 data-layout-allow-occlusion，否則 check 把轉場途中的遮蓋當成錯誤。","live_footage":"圓形擴開可用 ffmpeg xfade 的 circleopen，但圓心固定在畫面中央，對不到畫面裡的圓；要對位得先把兩段素材裁切或位移到圓心在中央，否則寫 null。圓環接續的部分實拍做不到。","slides_web":"新頁設 clip-path: circle(0 at X Y)，切換時 transition 到 circle(150% at X Y)，約 900ms；X、Y 用量到的圓心。簡報可用「圖案（圓形）」切換，但圓心對不到元素時效果只剩一般光圈。"},"pairs_with":["sc-shot-transitions","sc-transition-travel"],"pairs_hint":["數字計數類條目"],"pitfalls":["兩個圓的圓心差超過約 10px 一眼就穿幫；座標要量視覺圓心，量完算一格出來對","沒有先引導視線，開圈那一刻觀眾找不到圓心","圓環和視窗各長各的，就讀不出「這個圓變成那個圓」","數字和圓環進度不同步會像兩個動畫；數字用腳本裡的真實數值","同一個接縫不要再疊其他轉場"],"caution":["clip-path","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/circle-match-iris.md；demos/transition/circle-match-iris/"}],"verified":"2026-12-30","verified_how":["code_animation"],"verify_note":"轉場途中舊頁的字被新頁蓋住，check 當成錯誤；照補上的寫法處理後通過。"},
   {"id":"sc-gradient-transition","name":"背景漸層緩慢流動換型","kind":"transition","media":["code-animation","slides","web"],"use_when":["文字為主、沒有主體在動的段落，需要一層很慢的背景變化撐住畫面","章節之間想用背景的變化暗示換了一段，但前景版面不變"],"avoid_when":["前景已經有很多東西在動","需要高能量的換場","前景文字和背景亮部對比不夠又不能加暗色遮罩"],"viewer_sees":"背景先是一條斜向的明暗帶慢慢轉過半圈；接著換成一團光斑，從畫面一角游到另一角並放大；最後變成繞著一個中心旋轉的色環，越轉越慢停下。三段之間用很短的交叉淡化銜接，換型時兩層都還在動。","timing":{"seconds":[2.0,7.0],"ease":"每一段內的參數用 sine 或 power2 的 inOut；最後的旋轉用長尾 ease-out 慢慢停。背景運動不搶戲，速度要低。","beats":"每段約 2.3 到 2.7 秒，相鄰段重疊約 0.4 秒做交叉淡化；換型的時刻對前景換句。"},"how":{"code_animation":"三個全螢幕背景層各放一種漸層，漸層參數寫成 CSS 變數（--angle、--cx、--cy、--r、--from），用時間軸 to 這些變數（屬於允許的 CSS 變數補間）。線性段角度 18→198 度；放射段中心由 (24%,72%) 移到 (68%,38%)、半徑 48%→80%；圓錐段起始角 0→250 度。層與層之間用 opacity 交叉淡化 0.4 秒，淡化期間兩層的參數補間都要還在跑。色彩在 HSL 空間內插，三個色階的明度要拉開。文字那一側疊一層暗色漸層保住對比。","live_footage":"當成實拍底下或字卡後面的背景層：先用程式動畫算出這段背景影片，再用 ffmpeg overlay 疊字卡；不能直接套在實拍畫面上當轉場。","slides_web":"用 @property 註冊角度與百分比的自訂屬性後，可用 CSS transition 或 animation 讓漸層參數平滑變化（網頁可用；算圖用的 HTML 不用 CSS 動畫，改走時間軸）。簡報放一段預先算好的背景影片。"},"pairs_with":["sc-bottom-push-stack-wipe"],"pairs_hint":["標題字卡類條目"],"pitfalls":["放射漸層的半徑寫成 circle 加百分比會整條失效，要用像素或 ellipse 寫法","色相差超過 180 度時內插會繞遠路，起點加 360 走短路徑","色階明度差太小時看不出角度在掃，只剩一塊在變色","交叉淡化拉太長會同時看到兩種結構打架；淡化時任一層靜止都會被看出來","顏色照個人風格設定，條目只規定要有一亮一暗的配對、放射段外圈要暗"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/gradient-transition.md；demos/transition/gradient-transition/"}],"verified":false},
@@ -1434,7 +1452,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/transition.json" <<'AGEN
   {"id":"sc-page-turn-transitions","name":"舊頁從中間裂開新頁迎上","kind":"transition","media":["code-animation","live-footage","slides","web"],"use_when":["新舊交替的大段落之間：改版前後、方案甲換方案乙、版本發布","新舊兩頁版面相同、只有內容更新，要表達「取代」"],"avoid_when":["鏡頭級的小換場（太重）","一支片裡已經用了兩次整頁類轉場","新舊兩頁版面完全不同"],"viewer_sees":"舊頁靜止一會兒，正中央先出現一條細亮線由中點往上下畫開，接著線撐開成一道透光的縫。左右兩半像門一樣加速往兩側滑出畫面，縫裡的新頁略為放大、帶著亮光迎上來並縮回正常大小。新頁落定後數字更新，最後停住。","timing":{"seconds":[0.8,5.0],"ease":"門滑出用 cubic-bezier(0.42,0,0.8,0.25) 的 ease-in：起步看得見、越走越快，讀成「讓位」；用 ease-out 會像被推走。新頁用很快的 ease-out 收回 1。","beats":"舊頁先靜止 1 秒以上；預告線 0.33 秒、撐縫 0.33 秒、門滑出 0.8 秒、新頁落定 1.2 秒（比門晚 0.07 秒起跑），之後再停 1 秒以上。門開始滑的那一格對旁白「新的」那個字。"},"how":{"code_animation":"舊頁複製成左右兩個各半寬、overflow: hidden 的容器，右半內層位移負半寬，拼起來要完全無縫。新頁放在下層。時間軸：中縫亮線 fromTo scaleY 0→1（0.33s）→ 兩半各 to x: ∓16（0.33s, power2.in）→ 兩半 to x: ∓1000（0.8s, CustomEase 0.42,0,0.8,0.25）。新頁 fromTo scale 1.08→1（1.2s, power4.out），上面疊一層亮光 opacity 1→0（約 1 秒）。門的內緣加一條約 10px 的受光邊。新頁上的數字更新排在落定之後。","live_footage":"ffmpeg xfade 的 horzopen（transition=horzopen:duration=0.8）可做出從中間向兩側打開；它是遮罩擦除，舊畫面不會跟著滑走，也沒有加速感。要真的滑走需把舊畫面 crop 成左右兩半各自 overlay 並用 expr 寫加速位移。","slides_web":"兩個半寬的 div 各裝舊頁的一半，切換時 transform: translateX(∓105%)，transition 800ms cubic-bezier(0.42,0,0.8,0.25)；新頁同時 scale(1.08)→1。簡報可用「分割」類切換（由中間向外）。"},"pairs_with":["sc-shot-transitions","sc-bottom-push-stack-wipe"],"pairs_hint":["低頻滑門音效","數字計數類條目"],"pitfalls":["兩半靜止時看得出接縫就穿幫；奇數寬度要注意取整","沒有預告線，觀眾不知道會從哪裡裂開","門滑出前後兩頁都要各靜止至少 1 秒，否則重量感被其他動作淹沒","新舊頁版面不同就讀不出取代關係","整頁類轉場一支片最多兩次，連用像翻投影片"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/page-turn-transitions.md；demos/transition/page-turn-transitions/"}],"verified":false},
   {"id":"sc-print-texture-transitions","name":"像墨水暈開一樣換到新畫面","kind":"transition","media":["code-animation","live-footage"],"use_when":["紙張、手寫、敘事調性的片子裡，需要一個緩慢、有機的換景","想表達新內容是「慢慢顯現」出來的"],"avoid_when":["節奏快、連續換場的段落（動作段要 2 秒左右）","舊畫面是人臉或標誌（暈開中途會碎片式露出，像故障）","同一支片這類質感轉場已經用了兩次"],"viewer_sees":"畫面某一點先落下一個小墨點，接著墨點以不規則、毛邊的圓形往外暈開，暈得時快時慢，邊緣有一圈深色墨邊和淡淡的濕暈。墨圈裡面是清楚的新畫面，慢慢吃掉整個舊畫面，鋪滿後畫面完全靜止。","timing":{"seconds":[2.5,4.5],"ease":"半徑用 quad ease-out（先快後慢），再疊一個小幅度的正弦擾動讓速度不均勻，擾動在最後 0.7 秒衰減到零；等速擴張會像普通的圓形擦除。","beats":"墨點 0.3 秒、暈開約 2.6 秒、之後靜止 1 秒以上。墨點落下對旁白換段前的停頓，暈滿時新段的第一句開始。"},"how":{"code_animation":"新畫面套 SVG mask：一個白色圓，掛 feTurbulence（類型用 fractalNoise、三個 octave、baseFrequency 設 0.02，seed 寫死）加 feDisplacementMap，濾鏡只扭曲遮罩的形狀，內容本身不糊。用代理物件推圓半徑 0→1450（2.6s, power1.out），onUpdate 裡乘上 1+0.08·sin 的擾動，並把位移強度由 60 推到 160。另放兩層比新畫面略大 20 到 42px 的深色圓當墨邊。新畫面在遮罩內 fromTo scale 1.035→1。暈滿後在下一個時間點把遮罩與濾鏡整個移除，直接顯示新畫面。","live_footage":"先用程式動畫把這個毛邊圓算成一段黑白遮罩影片，再用 ffmpeg 的 maskedmerge（或 alphamerge 加 overlay）把兩段實拍合起來；單用 xfade 的 circleopen 只有乾淨圓邊，沒有墨的質感。","slides_web":null},"pairs_with":["sc-transition-hidden-cut"],"pairs_hint":["紙張或毛筆類音效","紙質字卡類條目"],"pitfalls":["雜訊的 seed 一定要固定，否則每次算圖形狀不同","暈滿後不移除濾鏡，邊緣會一直有細微抖動，畫面停不下來","新畫面的縮放要在移除遮罩前剛好回到 1，否則會跳一下","沒有墨邊就只是圓形擦除；墨邊太寬太實又像燒出一個洞","不要和白閃、震動疊在同一個接縫"],"caution":["clip-path","svg-stroke"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/print-texture-transitions.md；demos/transition/print-texture-transitions/"}],"verified":false},
   {"id":"sc-shot-transitions","name":"兩個鏡頭之間的三種接法","kind":"transition","media":["code-animation","live-footage","slides","web"],"use_when":["任何兩個鏡頭相接的地方：排完分鏡後逐個接縫挑一種","白閃：前後能量相近的頁面換頁；甩鏡：快節奏功能連打；穿窗：從總覽點進某一張卡的細節"],"avoid_when":["同一個接縫想疊兩種以上","穿窗：窗裡的新畫面和被點開的元素沒有關係","甩鏡：亮底介面又用多重曝光式的殘影（會偏色、出現一格格的回音）"],"viewer_sees":"白閃：前一鏡往前推，換頁的瞬間蓋過一層很短的白光。甩鏡：畫面停一下後整個橫向甩出去，中段快到糊成一片，下一景滑進來時急煞、再慢慢滑到定位。穿窗：畫面上一張卡先浮起、旁邊變暗，卡片放大成整個畫面的窗，窗裡的新場景同時由小長到滿，卡面很快淡掉，穿過去後畫面停住。","timing":{"seconds":[0.33,2.6],"ease":"白閃：兩側各約 0.17 秒，快起快收。甩鏡：一條連續的速度曲線，前三成時間走完七成路，後段指數衰減長尾（約 1.6 秒內），不要分段各套緩動。穿窗：cubic-bezier(0.7,0,0.3,1) 先慢後快，約 1.3 秒，之後 0.27 秒緩停。","beats":"白閃的峰值對剪點；甩鏡起甩對節拍或旁白換項的字，落定後要留時間讀內容；穿窗的預備（浮起）對旁白提到那張卡，穿完靜止 1 秒以上。轉場佔用的時間從前後鏡頭的長度裡扣，分鏡階段就標好。"},"how":{"code_animation":"白閃：全螢幕白層 fromTo opacity 0→1→0，各 0.17 秒，場景切換排在峰值。甩鏡：兩景並排在一個寬容器，補間容器 x；用 CustomEase 畫一條「極快起步、長尾」的曲線一次走完，甩動段依速度加水平方向的模糊（SVG feGaussianBlur 只設 x 方向，上限約 64px），落定歸零。穿窗：新景放在一個 clip-path 矩形窗裡，窗由卡片的位置與大小補間到全螢幕（1.33s），同一個進度驅動窗內新景 scale 0.42→1；卡面 opacity 在前約三成行程內淡完；窗內只做兩層視差，不加模糊。也可用 HyperShader 的 whip-pan、sdf-iris 類 shader 取代手寫。","live_footage":"白閃：ffmpeg xfade 的 fadewhite，duration 約 0.33。甩鏡：xfade 的 slideleft 或 smoothleft 約 0.4 秒，再對接縫前後各幾格加水平方向模糊（boxblur 只設寬度）；急煞長尾做不到。穿窗：對前一段做 zoompan 朝目標區域推進再接 xfade 的 zoomin，窗內新景同步生長做不到。","slides_web":"白閃：全螢幕白色偽元素 opacity 淡入淡出。甩鏡：兩頁並排，容器 transform: translateX，transition 約 700ms、曲線用急起長尾。穿窗：用 View Transitions API 或把卡片的 clip-path/transform 放大到全螢幕再換內容；簡報用「推入」與「縮放」類切換對應。"},"pairs_with":["sc-transition-hidden-cut","sc-transition-travel","sc-bottom-push-stack-wipe"],"pairs_hint":["揮動聲與短促撞擊音效"],"pitfalls":["一個接縫只用一種；甩鏡或穿窗途中再加白閃會像出錯","白閃只用來蓋硬切，不當裝飾光效","甩鏡的峰值速度不夠就糊不透，會看到換景；長尾太長又吃掉下一鏡的進場","穿窗的窗和窗內畫面必須用同一個進度驅動；穿完要真的停，視差一直飄會搶走閱讀","被放大的那張卡全程是特寫，素材解析度要夠","我們的多場景規則已要求每個接縫都有轉場，這張卡提供的是怎麼挑，不是要不要加"],"caution":["blur","clip-path"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/shot-transitions.md；demos/transition/shot-transitions/"}],"verified":false},
-  {"id":"sc-tear-streak-transitions","name":"橫條錯位抖動中瞬間換頁","kind":"transition","media":["code-animation","live-footage"],"use_when":["系統狀態瞬間跳變：上線、切換版本、出錯後恢復","高潮之前需要一次很兇的換頁，而且內容帶有數位故障的語意"],"avoid_when":["一般的說明段落或溫和調性","前後已經有甩鏡等高能量轉場擠在一起","想把畫面碎成方塊或磚塊（來源多次否決，會讀成畫面被破壞）"],"viewer_sees":"畫面先正常停留，有兩條細橫條輕輕錯位一下當預兆。接著整個畫面被切成十幾條不等高的橫條，各自左右大幅錯位抖動，帶著雙色的重影和幾條掃過的亮線。抖到最兇的那一格畫面內容換成新頁，再抖幾格後所有橫條歸位，回到乾淨的新畫面並停住。","timing":{"seconds":[0.5,0.8],"ease":"抖動幅度的包絡：0.1 秒內用 cubic ease-out 衝到滿幅，維持約 0.23 秒，再用線性 0.2 秒收掉。爆開要快，收掉用線性才乾脆。","beats":"撕裂前後各靜止 1.3 秒以上；預兆在撕裂前約 0.45 秒；換頁藏在滿幅抖動中（收尾前 0.2 秒）。換頁那一格對音樂重拍或旁白講到狀態改變的字。"},"how":{"code_animation":"把頁面複製成 16 條橫條：每條外層裁切、內層整頁用 y 對位，底下再墊一張完整頁防露底。用帶種子的雜湊函式（不用 Math.random）依「條號＋格號」算每條的 x 位移，幅度 ±70px，約兩成不動、三成滿幅。由代理物件的 onUpdate 每格更新，包絡如上。錯位大的條疊兩份單色剪影、各偏 ±12px。滿幅期間用 tl.set 把條內頁面換成新頁，同格把亮度拉到約 1.28、整體放大 1.6%，0.2 秒收回。歸位後把橫條、重影、濾鏡全部移除，只留新頁。","live_footage":"把兩段素材在接縫處各取約 0.3 秒，用 ffmpeg 的 rgbashift 做色版錯位、搭配逐格改變的橫向位移（crop 成多條再 overlay，或用 displace 搭配橫條雜訊圖），接縫用硬切藏在最亂的那幾格；也可先用程式動畫算出橫條位移圖再 displace。","slides_web":null},"pairs_with":["sc-shot-transitions","sc-white-flash-logo-simplify-cut"],"pairs_hint":["短促的數位雜訊音效"],"pitfalls":["錯位幅度太小（十幾像素）看不出撕裂；每條都同幅度又像水波","硬切要藏在滿幅抖動裡，露在靜止格上就失去掩護","結束後濾鏡和橫條要真的移除，只把透明度設為零不算","每條都畫亮邊會變成橫線筆記本，只給錯位大的條","橫條頁要有不透明底；暗角與顆粒只在最上層畫一次，不能跟著橫條錯位","亮底畫面上重影要改用相乘混合才看得見"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/tear-streak-transitions.md；demos/transition/tear-streak-transitions/"}],"verified":false},
+  {"id":"sc-tear-streak-transitions","name":"橫條錯位抖動中瞬間換頁","kind":"transition","media":["code-animation","live-footage"],"use_when":["系統狀態瞬間跳變：上線、切換版本、出錯後恢復","高潮之前需要一次很兇的換頁，而且內容帶有數位故障的語意"],"avoid_when":["一般的說明段落或溫和調性","前後已經有甩鏡等高能量轉場擠在一起","想把畫面碎成方塊或磚塊（來源多次否決，會讀成畫面被破壞）"],"viewer_sees":"畫面先正常停留，有兩條細橫條輕輕錯位一下當預兆。接著整個畫面被切成十幾條不等高的橫條，各自左右大幅錯位抖動，帶著雙色的重影和幾條掃過的亮線。抖到最兇的那一格畫面內容換成新頁，再抖幾格後所有橫條歸位，回到乾淨的新畫面並停住。","timing":{"seconds":[0.5,0.8],"ease":"抖動幅度的包絡：0.1 秒內用 cubic ease-out 衝到滿幅，維持約 0.23 秒，再用線性 0.2 秒收掉。爆開要快，收掉用線性才乾脆。","beats":"撕裂前後各靜止 1.3 秒以上；預兆在撕裂前約 0.45 秒；換頁藏在滿幅抖動中（收尾前 0.2 秒）。換頁那一格對音樂重拍或旁白講到狀態改變的字。"},"how":{"code_animation":"把頁面複製成 16 條橫條：每條外層裁切、內層整頁用 y 對位，底下再墊一張完整頁防露底。用帶種子的雜湊函式（不用 Math.random）依「條號＋格號」算每條的 x 位移，幅度 ±70px，約兩成不動、三成滿幅。由代理物件的 onUpdate 每格更新，包絡如上。錯位大的條疊兩份單色剪影、各偏 ±12px。滿幅期間用 tl.set 把條內頁面換成新頁，同格把亮度拉到約 1.28、整體放大 1.6%，0.2 秒收回。歸位後把橫條、重影、濾鏡全部移除，只留新頁。 切成條的那幾份頁面副本只是轉場用的畫面：副本的外層加 data-layout-ignore（或字加 data-layout-allow-occlusion、條加 data-layout-allow-overflow），否則 check 把副本上被切掉、被蓋住的字當成錯誤。","live_footage":"把兩段素材在接縫處各取約 0.3 秒，用 ffmpeg 的 rgbashift 做色版錯位、搭配逐格改變的橫向位移（crop 成多條再 overlay，或用 displace 搭配橫條雜訊圖），接縫用硬切藏在最亂的那幾格；也可先用程式動畫算出橫條位移圖再 displace。","slides_web":null},"pairs_with":["sc-shot-transitions","sc-white-flash-logo-simplify-cut"],"pairs_hint":["短促的數位雜訊音效"],"pitfalls":["錯位幅度太小（十幾像素）看不出撕裂；每條都同幅度又像水波","硬切要藏在滿幅抖動裡，露在靜止格上就失去掩護","結束後濾鏡和橫條要真的移除，只把透明度設為零不算","每條都畫亮邊會變成橫線筆記本，只給錯位大的條","橫條頁要有不透明底；暗角與顆粒只在最上層畫一次，不能跟著橫條錯位","亮底畫面上重影要改用相乘混合才看得見"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/tear-streak-transitions.md；demos/transition/tear-streak-transitions/"}],"verified":"2027-01-01","verified_how":["code_animation"],"verify_note":"2027-01-01 實跑：撕裂位移和描述一致（重影與亮線那兩層沒有做）。切成條的頁面副本會被 check 報 text_occluded、text_box_overflow；照補上的寫法標記後通過。"},
   {"id":"sc-transition-hidden-cut","name":"把剪點藏進遮擋撞擊或強光","kind":"transition","media":["code-animation","live-footage","slides"],"use_when":["遮擋：想讓換景完全看不出來，像同一個鏡頭一路拍下去","對撞：兩個對比的東西並列開場（新舊做法、兩個方案、前後對照）","漏光：章節之間想要比白閃柔、有方向、偏暖的過渡"],"avoid_when":["對撞：內容沒有兩方對比的關係","漏光：同一支片已經用過一次光效藏切","同一個接縫再疊其他轉場"],"viewer_sees":"遮擋：一塊貼近鏡頭、模糊的深色物體橫掃過畫面，蓋滿全畫面的那一格背景已經換掉，掃出去後是新畫面，整段內容還帶著同一個緩慢橫移。對撞：左右兩半帶斜邊的色塊從畫外加速對衝，撞上的那一格白閃、畫面震一下、中間蓋出一個章。漏光：一片暖色的光沿對角線慢慢爬滿畫面，舊畫面被沖淡，光最強時換成新畫面，光再快一點退掉。","timing":{"seconds":[0.33,2.4],"ease":"遮擋：cubic-bezier(0.3,0,0.7,1)，約 0.47 秒掃過。對撞：cubic ease-in，0.33 秒加速撞上，章用一次可見過衝的回彈。漏光：亮度用 t 平方慢慢爬 0.93 秒、峰值切、再 ease-out 收 1.4 秒；爬升要慢於收斂的起勢，否則像故障閃光。","beats":"三種的硬切都放在被蓋住或最亮的那一到三格。遮擋前給一個動作（例如按下按鈕），切後給結果。對撞的撞擊格對音樂重拍。漏光的峰值對旁白換章的停頓。"},"how":{"code_animation":"遮擋：一個比畫面寬很多的深色漸層塊（實心部分約 2600px、兩側各 340px 漸層軟邊），fromTo x 由右外到左外（0.47s）；算出實心完全蓋住畫面的時間點，在那裡用 tl.set 切換場景顯示。全段另對內容層做 x: 40→-40 的慢移貫穿切點。對撞：兩半用 clip-path polygon 切出約 78 度斜邊，各 fromTo x: ±1240→0（0.33s, power3.in）；撞擊格同時：白層 opacity 0.85→0（0.1s）、整體以遞減幅度抖動約 0.17 秒（位移寫成確定的數列）、圓章 fromTo scale 1.9→1（back.out）。漏光：三個拉長的徑向漸層橢圓用 screen 混合沿對角線移動，代理物件推光強；onUpdate 同步把舊畫面調亮、降對比、降飽和，峰值 tl.set 換場景。","live_footage":"遮擋：把一段算好的帶透明軟邊遮擋條影片 overlay 在兩段實拍上，硬切對在全遮的那一格。漏光：把漏光素材或算好的暖色光層用 blend=all_mode=screen 疊上，峰值處硬切，同時用 eq 把峰值前後的對比降下來；簡化版用 xfade 的 fadewhite。對撞：兩段各 crop 一半、用 overlay 加 expr 加速位移，撞擊格疊白層。","slides_web":"對撞可做成左右兩半 div 以 clip-path 斜切、transition 加速滑入後加一次短促抖動；遮擋與漏光在簡報裡用預先算好的影片疊層較實際。"},"pairs_with":["sc-shot-transitions","sc-print-texture-transitions","sc-page-turn-transitions"],"pairs_hint":["揮動聲","重擊音效"],"pitfalls":["遮擋物必須真的全遮至少一格；改了速度或寬度後要逐格確認切點沒有露邊","遮擋物上的明暗疊層要限制在實心區，否則軟邊上會出現硬邊","對撞的白閃、震動、蓋章要同一格起跑，差一格就散；震幅要大到看得出來","對撞畫面上的「對比」字樣與數字只能用腳本裡有的內容","漏光只疊不沖淡舊畫面會像貼紙；舊標題要跟著淡，否則切點會看到字突然換掉","漏光一支片只用一處，和白閃併用算兩次"],"caution":["clip-path","overshoot"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/transition-hidden-cut.md；demos/transition/transition-hidden-cut/"}],"verified":false},
   {"id":"sc-transition-travel","name":"鑽進大標題的筆畫進入正文","kind":"transition","media":["code-animation"],"use_when":["章節標題接正文：想讓標題字卡同時當轉場","需要比一般章節字卡更高能量的開章"],"avoid_when":["標題裡沒有夠粗、位置接近畫面中線的筆畫可以當洞","同一個接縫還想加白閃或震動","標題字太多、字級不夠大"],"viewer_sees":"畫面是一塊深色蓋板，上面的巨大標題字是鏤空的，從字裡透出後面明亮的顏色。停一下後鏡頭微微後退再往其中一筆畫衝進去，越來越快，筆畫的洞撐滿整個畫面，蓋板帶著拖影淡掉，後面的頁面由模糊變清楚接管畫面，接著頁面上的數字和進度開始動。","timing":{"seconds":[1.7,5.0],"ease":"推進是指數放大（倍率隨進度成指數），進度曲線 cubic-bezier(0.6,0,0.85,0.5) 慢起陡收：慢的那段讓觀眾看到洞裡有東西。推進前有約 0.27 秒、2% 的後退當預備。","beats":"標題停留約 0.9 秒讓人讀、預備 0.27 秒、主推 1.73 秒、接管後頁面動作與靜止約 2 秒。開始衝的那一格對旁白念完標題。"},"how":{"code_animation":"蓋板用 SVG mask（白底黑字、最粗字重）挖出字形，蓋在新頁上。transform-origin 對準要鑽的那一筆畫中心（算一格出來量）。用代理物件 u: 0→1（1.73s, CustomEase 0.6,0,0.85,0.5），onUpdate 設蓋板 scale = 30 的 u 次方。倍率 14 到 26 之間把蓋板 opacity 1→0。新頁同時 scale 1→1.08 並微幅橫移。標題停留期間新頁的文字與卡片先隱藏，只留顏色與光；主推中段再用 opacity 淡入（需要失焦感時把 blur 值除以當下倍率）。接管瞬間新頁亮度抬 12% 再回落。","live_footage":null,"slides_web":"網頁可用同樣的 SVG mask，以捲動進度驅動 scale 做出「捲進標題」的效果；簡報不適用。"},"pairs_with":["sc-shot-transitions","sc-circle-match-iris"],"pairs_hint":["低頻上升音效","紙質字卡類條目"],"pitfalls":["錨點放在字的空腔而不是筆畫上，推到底撐滿的是蓋板不是洞","錨點要從算出來的畫面量，換字型或換字都會跑掉；筆畫離中線太遠時洞會偏一邊，另一側蓋板遲遲不退","洞裡若看得到可讀的字，會和標題互搶；洞裡有深色塊時那幾個字會被看成實心字","新頁最後會放大到 1.08，四周約 4% 會被裁掉，版面與安全區要照放大後留","標題字用腳本裡的章節名，不為了有合適筆畫而改字"],"caution":["blur","layout-size"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/transition-travel.md；demos/transition/transition-travel/"}],"verified":false},
   {"id":"sc-white-flash-logo-simplify-cut","name":"華麗字標一閃變成乾淨定版","kind":"transition","media":["code-animation","live-footage"],"use_when":["品牌或主題段落的收束：前面是華麗的演出，要切到正式、乾淨的定版畫面","情緒要從炫技轉到正式宣告的那一拍"],"avoid_when":["前面沒有鋪陳、直接就閃","沒有音效可以配（無聲白閃像掉格）","下一鏡是暗場又沒有另外安排銜接"],"viewer_sees":"有質感、帶流動光澤的字標靜靜停著，一道斜光掃過一次。字標越來越亮，中心拉出一道橫向光芒，接著白光從字的中心炸開吃掉整個畫面，全白停一瞬。白光退去時，同一個位置、同樣大小已經是扁平單色的字標，下方的短線和小字陸續出現，最後靜止。","timing":{"seconds":[1.4,4.0],"ease":"蓄力越來越快（ease-in）；衝白用二次 ease-in，0.2 秒內從中心撐滿；回落用 quint ease-out，先快後慢，像眼睛適應強光。","beats":"演出 1.1 秒、蓄力 0.4 秒、衝白 0.2 秒、全白 0.13 秒、回落 0.73 秒、鎖定與靜止約 1.5 秒。全白那一格對音樂重拍或重擊音效；小字在回落後才逐一出現。"},"how":{"code_animation":"兩個版本的字標同字級、同中心疊放。時間軸：華麗版先做一次高光掃過（高光用 background-clip: text 裁在字形內）→ 用 CSS 變數把亮度由 1 推到 1.7（0.4s, power2.in），同時一條橫向光條 scaleX 0→1 → 全螢幕徑向白層 fromTo scale 小→蓋滿（0.2s, power2.in）→ 全白期間用 tl.set 換到扁平版與亮底場景 → 白層 opacity 1→0（0.73s, power4.out），扁平字標同時 scale 1.03→1（不另外淡入）。之後短線 scaleX 由中間展開、小字逐詞 fromTo 升起。","live_footage":"接縫用 ffmpeg xfade 的 fadewhite（約 0.5 秒）連接「華麗版」與「定版」兩段，前段結尾用 eq 的 brightness 做 0.4 秒漸亮當蓄力；白光從字心炸開的方向性做不到。","slides_web":null},"pairs_with":["sc-card-flock-tumble"],"pairs_hint":["明亮的重擊或上揚揮動音效","片尾定版類條目"],"pitfalls":["換場要發生在全白那一格；白層太早退會同時看到兩個場景","兩個版本的位置或字級不同，就像換了一個東西而不是同一個字標變乾淨","扁平版若另外做淡入，會和白光回落疊成兩次揭示","砍掉蓄力，白閃沒有預兆會像掉格；整屏均勻淡白像普通的軟切","高光要裁在字形內，蓋在字上的光斑會溢成一片白霧","一定要配音效；字標的顏色與質感照個人風格與品牌規範，條目只管怎麼閃、怎麼接"],"sources":[{"key":"shotcraft","license":"Apache-2.0","ref":"references/shots/transition/white-flash-logo-simplify-cut.md；demos/transition/white-flash-logo-simplify-cut/"}],"verified":false},
@@ -1488,14 +1506,14 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/ui-demo.json" <<'AGENT_L
   {"id":"pattern-transfer-out","name":"飛向目的地的退場","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範加入購物車、存進收藏、移到資料夾"],"avoid_when":["沒有明確目的地"],"viewer_sees":"東西一邊縮小一邊飛向它要去的地方（購物車圖示、資料夾），到了就不見，目的地有一個小反應。","timing":{"seconds":[0.25,0.4],"ease":"兩端緩，路徑帶弧度","beats":"到達時對一個短音"},"how":{"code_animation":"tl.to(el,{duration:0.6,ease:'power2.inOut',scale:0.3,x:dx,y:dy},t)，路徑中點加 10–20 px 弧度（用兩段補間或 motionPath）；到達時目的地做 scale 1→1.1→1 的小回應。","live_footage":null,"slides_web":"FLIP：量起訖位置後用 transform 過渡；簡報用「移動路徑」。"},"pairs_with":["pr-arcs-not-straight-lines","pr-secondary-action"],"pitfalls":["直線飛過去","目的地沒有反應，看不出收到了"],"caution":["svg-stroke"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/entrance-exit.md〈Exit 4. Transfer Exit〉"}],"verified":false},
   {"id":"pattern-notification-in","name":"通知從邊緣滑進來","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範收到通知、訊息、提醒","操作結果的短訊息"],"avoid_when":["需要使用者決定的事（用對話框）"],"viewer_sees":"通知條從右邊滑進來，稍微衝過頭再回來，裡面的圖示晚一點出現。","timing":{"seconds":[0.25,0.4],"ease":"減速；回彈專業 3–5%、俏皮 10–15%","beats":"對提示音"},"how":{"code_animation":"通知外層 fromTo x:60→0、opacity 0→1（0.45 秒）；圖示在 +0.05 秒做 0.2 秒的 scale 進場。","live_footage":"疊一張通知圖，overlay 的 x 用時間運算式滑入。","slides_web":"CSS：translateX(100%) → 0，0.25s；圖示 transition-delay 50ms。"},"pairs_with":["pattern-toast-dismiss","pattern-payment-success"],"pairs_hint":["提示音"],"pitfalls":["通知蓋住正在講的內容","蓋住主要操作","停太短讀不完"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。","併入「通知從角落冒出再收走」（web-taxonomy）：該來源的數值是 0.25–0.4 秒、進 power3.out、出 power3.in"],"element":"版面與頁面","trigger":"進場／退場","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/entrance-exit.md〈Notification Slide-In〉"},{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["layout-toast-stack"],"verified":false},
   {"id":"pattern-toast-dismiss","name":"通知滑走後面的補上","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範關掉一則通知、清單少一項"],"avoid_when":["清單只有一項，沒有後面要補上的東西"],"viewer_sees":"通知往邊緣滑走變淡，下面幾則一起往上補位。","timing":{"seconds":[0.18,0.2],"ease":"離開用加速，補位用兩端緩","beats":"無"},"how":{"code_animation":"tl.to(toast,{duration:0.3,ease:'power3.in',opacity:0,x:60},t)；其餘項目 tl.to(rest,{duration:0.35,ease:'power2.inOut',y:'-=H'},t+0.1)。","live_footage":null,"slides_web":"CSS：離開 0.18s ease-in；其餘用 FLIP 或 translateY 過渡 0.2s。"},"pairs_with":["pattern-notification-in","pattern-list-item-added"],"pitfalls":["補位比離開還早開始，會疊在一起"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/entrance-exit.md〈Toast Dismiss〉"}],"verified":false},
-  {"id":"pattern-dropdown-open","name":"下拉選單展開","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範打開選單、選項清單"],"avoid_when":["選單內容和這一段要講的事無關，只是路過"],"viewer_sees":"選單從上緣往下長出來，裡面的選項很快地一個接一個淡入。","timing":{"seconds":[0.2,0.35],"ease":"減速","beats":"無"},"how":{"code_animation":"容器 fromTo scaleY:0→1（transformOrigin 'top'，0.3 秒）；選項在容器開始後 0.05 秒起，stagger 0.03 秒淡入。","live_footage":null,"slides_web":"CSS：transform-origin: top; scaleY 過渡 0.2s；選項用遞增的 transition-delay（30ms）。"},"pairs_with":["pr-stagger-budget"],"pitfalls":["用 height 做展開（改用 scaleY 或 clip-path）","選項文字跟著被壓扁：文字放在不縮放的內層淡入"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/entrance-exit.md〈Dropdown Open〉"}],"verified":false},
+  {"id":"pattern-dropdown-open","name":"下拉選單展開","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範打開選單、選項清單"],"avoid_when":["選單內容和這一段要講的事無關，只是路過"],"viewer_sees":"選單從上緣往下長出來，裡面的選項很快地一個接一個淡入。","timing":{"seconds":[0.2,0.35],"ease":"減速","beats":"無"},"how":{"code_animation":"容器 fromTo scaleY:0→1（transformOrigin 'top'，0.3 秒）；選項在容器開始後 0.05 秒起，stagger 0.03 秒淡入。","live_footage":null,"slides_web":"CSS：transform-origin: top; scaleY 過渡 0.2s；選項用遞增的 transition-delay（30ms）。"},"pairs_with":["pr-stagger-budget"],"pitfalls":["用 height 做展開（改用 scaleY 或 clip-path）","選項文字跟著被壓扁：文字放在不縮放的內層淡入"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/entrance-exit.md〈Dropdown Open〉"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"pattern-button-press","name":"按鈕按下去的回彈","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範點擊按鈕；網頁按鈕的按壓回饋","所有可按的按鈕；影片裡示範點擊"],"avoid_when":["影片裡沒有游標或手指的按鈕"],"viewer_sees":"按鈕被按的瞬間縮小一點，放開時彈回原大小，影子跟著變小再恢復。","timing":{"seconds":[0.16,0.35],"ease":"按下減速、放開依性格","beats":"按下對點擊音"},"how":{"code_animation":"按下 tl.to(btn,{duration:0.08,ease:'power2.out',scale:0.97},t)；放開 tl.to(btn,{duration:0.15,ease:'power3.out',scale:1})。性格：專業 0.97／總長約 0.16 秒、背景變暗一成；高級 0.98／約 0.23 秒、不回彈、按下時透明度到 0.9；俏皮 0.95 → 1.05 → 1.0／約 0.26 秒。影片示範時把按下加長到 0.12–0.15 秒才看得到。","live_footage":null,"slides_web":"CSS：button:active{transform:scale(.97)}，transition 0.06s 按下、0.1s 放開。"},"pairs_with":["pattern-hover-states","web-button-ripple"],"pairs_hint":["點擊音"],"pitfalls":["縮太多像壞掉","影片裡按下太短看不到","縮超過 5% 像壞掉","只有顏色變化，觸控上感覺不到"],"caution":["overshoot"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。","併入「按鈕按下縮一下再回來」（web-taxonomy）：該來源的數值是 0.1–0.25 秒、按下 power2.out、放開 power3.out"],"element":"按鈕","trigger":"懸停與點擊","our_rule":"hyperframes/references/motion.md:14（點擊後的接法）","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/SKILL.md〈Common Patterns〉Button Press、patterns/state-feedback.md〈Button Press〉"},{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["button-press-feedback"],"verified":false},
   {"id":"pattern-hover-states","name":"滑過時的微小回應","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["網頁的可點元素；影片裡示範游標移到某處"],"avoid_when":["觸控為主的畫面"],"viewer_sees":"游標一到，按鈕或卡片微微放大、影子抬起、連結變色；游標離開時慢一點恢復。","timing":{"seconds":[0.1,0.2],"ease":"減速","beats":"無"},"how":{"code_animation":"示範游標到位後 tl.to(el,{duration:0.2,ease:'power2.out',scale:1.03},t)。放大量：按鈕 1.02–1.05、卡片 1.01–1.02 加影子、圖示 1.1 加旋轉 2–5 度、圖片 1.03（外層裁切）。","live_footage":null,"slides_web":"CSS：進入 transition 0.1s 內、離開 0.15–0.2s（離開慢一點比較細緻）；圖片外層 overflow:hidden、0.15s。"},"pairs_with":["pattern-button-press","pattern-focus-states"],"pitfalls":["進入太慢感覺遲鈍","放大到把旁邊的東西擠開（用 transform 不用寬高）"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Hover States〉"}],"verified":false},
   {"id":"pattern-toggle-switch","name":"開關滑過去變色","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範開啟或關閉一個設定","設定開關、模式切換（深淺色、月付年付）"],"avoid_when":["開關切換後畫面沒有任何對應的變化"],"viewer_sees":"圓鈕從一邊滑到另一邊，移動途中微微壓扁，軌道同時換色。","timing":{"seconds":[0.12,0.18],"ease":"兩端緩；俏皮可在終點彈一下","beats":"到位對一個短音"},"how":{"code_animation":"tl.to(thumb,{duration:0.3,ease:'power2.inOut',x:W},t)，同一時間 tl.to(track,{duration:0.3,backgroundColor:onColor},t)；途中 scaleX 到 1.1 再回 1。顏色取主題的強調色。","live_footage":null,"slides_web":"CSS：thumb transform 過渡 0.15s ease-in-out，track background-color 同步。"},"pairs_with":["pattern-button-press","web-nav-sliding-highlight"],"pitfalls":["圓鈕到了軌道才變色，看起來不同步","圓鈕與軌道變色不同步"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。","併入「開關的圓鈕滑到另一邊」（web-taxonomy）：該來源的數值是 0.15–0.3 秒、power2.inOut"],"element":"表單與控制項","trigger":"切換","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Toggle / Switch〉"},{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["form-toggle-slide"],"verified":"2026-12-30","verified_how":["code_animation"]},
   {"id":"pattern-checkmark-success","name":"打勾畫出來的成功","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["完成、通過、答對、送出成功","核取方塊、待辦完成、步驟完成"],"avoid_when":["錯誤或警告"],"viewer_sees":"圓圈微微彈一下放大到位，裡面的勾一筆畫出來，顏色轉成代表成功的顏色，周圍閃一下微光。","timing":{"seconds":[0.4,0.5],"ease":"容器帶 5–10% 回彈，勾用減速","beats":"勾畫完對在成功音"},"how":{"code_animation":"容器 fromTo scale:0.9→1（0.25 秒、back.out(1.4)）；勾的路徑用 strokeDasharray／strokeDashoffset 從全長到 0（0.2 秒，延遲 0.1 秒）；顏色補間 0.2 秒，從中性色轉過去而不是一開始就是成功色；可加 0.3 秒的光暈。影片總長放到 0.7–0.9 秒。","live_footage":"把算好的透明打勾動畫疊在實拍上。","slides_web":"SVG path 加 stroke-dashoffset 過渡；簡報用「擦去」由左到右顯示勾。"},"pairs_with":["pr-overshoot-budget","pattern-payment-success"],"pairs_hint":["成功音"],"pitfalls":["一開始就是成功色，沒有轉變","用表情符號的勾（不行，用 SVG）","路徑長度寫錯，勾畫不完或提早出現"],"caution":["svg-stroke","overshoot"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。","併入「勾選時把勾畫出來」（web-taxonomy）：該來源的數值是 0.2–0.4 秒、power2.out"],"element":"表單與控制項","trigger":"切換","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/SKILL.md〈Common Patterns〉Success State、patterns/state-feedback.md〈Checkmark Success〉"},{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["form-check-draw"],"verified":false},
   {"id":"pattern-confirmation-badge","name":"徽章彈出來確認","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["小數字、狀態標籤、新增計數出現"],"avoid_when":["全片已經有另一個彈出的徽章當重點"],"viewer_sees":"一個小徽章從無到有彈出來，字接著淡入，底色輕輕脈動一次。","timing":{"seconds":[0.2,0.5],"ease":"back.out","beats":"對彈出音"},"how":{"code_animation":"徽章 fromTo scale:0→1（0.3 秒、back.out(2)）；文字 +0.05 秒淡入 0.15 秒；底層做一次 0.3 秒的正弦脈動。","live_footage":null,"slides_web":"CSS：@keyframes 由 scale(0) 到 1，cubic-bezier(.175,.885,.32,1.275)。"},"pairs_with":["pattern-checkmark-success"],"pitfalls":["脈動一直重複變成干擾：一次就好"],"caution":["overshoot"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"our_rule":"code-animation-video/references/motion-design.md:47（徽章彈出的緩動）","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Confirmation Badge〉"}],"verified":false},
   {"id":"pattern-payment-success","name":"轉圈變成打勾","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範處理中到完成的過程：付款、上傳、送出","送出、儲存、付款這類要等結果的按鈕"],"avoid_when":["結果是即時的"],"viewer_sees":"轉圈圈淡掉、同一個位置的勾畫出來，容器換成成功的顏色，說明文字淡入，可加一點彩紙。","timing":{"seconds":[0.6,1.1],"ease":"交叉淡化用兩端緩，勾用減速","beats":"勾完成對成功音"},"how":{"code_animation":"轉圈與勾交叉淡化 0.2 秒；勾畫 0.2 秒；容器顏色 0.2 秒；文字延遲 0.1 秒淡入 0.2 秒；彩紙 0.3–0.5 秒（帶種子的隨機）。彩紙全片最多一次。","live_footage":null,"slides_web":"CSS／SVG：兩個圖層交叉淡化加 stroke-dashoffset。"},"pairs_with":["pattern-spinner","pattern-checkmark-success"],"pairs_hint":["成功音"],"pitfalls":["轉圈直接跳成勾，沒有交接","寬度補間造成旁邊的東西跳動","等待時間長短不一：轉圈至少顯示 0.4 秒避免閃一下"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。","併入「按鈕變成轉圈再變成勾」（web-taxonomy）：該來源的數值是 0.9–1.8 秒、形狀變化 power2.inOut；勾 power2.out"],"element":"按鈕","trigger":"切換","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Payment Success〉"},{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["button-loading-to-done"],"verified":false},
-  {"id":"pattern-error-shake","name":"錯了就左右搖兩下","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["輸入錯誤、答錯、被拒絕"],"avoid_when":["嚴重警告（搖晃顯得輕佻）","容易頭暈的觀眾：幅度取下限"],"viewer_sees":"欄位或卡片左右快速搖兩三下，一下比一下小，同時染上警示色，最後停回原位。","timing":{"seconds":[0.3,0.4],"ease":"兩端緩，停得乾脆，不回彈","beats":"第一下對在錯誤音"},"how":{"code_animation":"關鍵影格 x: 0 → -12 → 10 → -6 → 0（共 2–3 個來回、幅度遞減，起始 10–15 px），總長 0.35–0.4 秒，ease 'power1.inOut'；顏色用主題的警示色閃一下再回來，不長時間停在警示色。","live_footage":"對整個畫面做很小的位移抖動（crop 位置隨時間的正弦），幅度 6–8 px、0.3 秒。","slides_web":"CSS：@keyframes translateX 遞減，0.35s；簡報用「搖晃」強調一次。"},"pairs_with":["pattern-inline-validation"],"pairs_hint":["答錯音"],"pitfalls":["搖超過三下","搖完沒有回到原位","只變色不搖或只搖不變色"],"caution":["loop"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/SKILL.md〈Common Patterns〉Error Shake、patterns/state-feedback.md〈Error Shake〉"}],"verified":false},
+  {"id":"pattern-error-shake","name":"錯了就左右搖兩下","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["輸入錯誤、答錯、被拒絕"],"avoid_when":["嚴重警告（搖晃顯得輕佻）","容易頭暈的觀眾：幅度取下限"],"viewer_sees":"欄位或卡片左右快速搖兩三下，一下比一下小，同時染上警示色，最後停回原位。","timing":{"seconds":[0.3,0.4],"ease":"兩端緩，停得乾脆，不回彈","beats":"第一下對在錯誤音"},"how":{"code_animation":"關鍵影格 x: 0 → -12 → 10 → -6 → 0（共 2–3 個來回、幅度遞減，起始 10–15 px），總長 0.35–0.4 秒，ease 'power1.inOut'；顏色用主題的警示色閃一下再回來，不長時間停在警示色。","live_footage":"對整個畫面做很小的位移抖動（crop 位置隨時間的正弦），幅度 6–8 px、0.3 秒。","slides_web":"CSS：@keyframes translateX 遞減，0.35s；簡報用「搖晃」強調一次。"},"pairs_with":["pattern-inline-validation"],"pairs_hint":["答錯音"],"pitfalls":["搖超過三下","搖完沒有回到原位","只變色不搖或只搖不變色"],"caution":["loop"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/SKILL.md〈Common Patterns〉Error Shake、patterns/state-feedback.md〈Error Shake〉"}],"verified":"2027-01-01","verified_how":["code_animation"]},
   {"id":"pattern-inline-validation","name":"欄位下方滑出錯誤訊息","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範表單欄位驗證"],"avoid_when":["一次有很多欄位出錯（改用整張表單的回應）"],"viewer_sees":"欄位邊框變成警示色，下方的說明文字滑下來淡入，小圖示放大出現。","timing":{"seconds":[0.15,0.4],"ease":"減速","beats":"無"},"how":{"code_animation":"邊框顏色 0.15 秒；訊息 fromTo y:-6→0、opacity 0→1（0.2 秒）；圖示延遲 0.05 秒做 0.15 秒的 scale 進場；可再加一次 0.2 秒的小搖晃。訊息文字要是腳本裡有的字。","live_footage":null,"slides_web":"CSS：訊息用 grid-template-rows 0fr→1fr 或 translateY 過渡 0.2s。"},"pairs_with":["pattern-error-shake","pattern-form-error"],"pitfalls":["訊息把下面的欄位突然推開：下面的要一起平順移動"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Inline Validation〉"}],"verified":false},
   {"id":"pattern-form-error","name":"送出失敗的一串回應","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範整張表單送出後有錯"],"avoid_when":["只有一個欄位出錯（改用欄位下方的訊息）"],"viewer_sees":"按鈕恢復原狀，錯誤訊息滑進來，有問題的欄位一個接一個亮起警示色，畫面平順地捲到第一個錯誤。","timing":{"seconds":[0.6,0.9],"ease":"減速；捲動用兩端緩","beats":"無"},"how":{"code_animation":"按鈕復原 0.2 秒 → 訊息滑入 0.25 秒 → 欄位警示色各 0.15 秒、stagger 0.03 秒 → 外層容器 y 補間 0.3 秒 power2.inOut 模擬捲動。","live_footage":null,"slides_web":"CSS 過渡加 scrollIntoView({behavior:'smooth'})。"},"pairs_with":["pattern-inline-validation"],"pitfalls":["所有欄位同時亮，分不出第一個在哪"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Form Submission Error〉"}],"verified":false},
   {"id":"pattern-spinner","name":"等速轉圈的載入","kind":"ui-demo","media":["code-animation","slides","web"],"use_when":["示範等待、處理中"],"avoid_when":["等待本身不是重點時：直接跳過，不要讓觀眾陪等"],"viewer_sees":"一個圓弧等速旋轉，可以再加很慢的明暗呼吸。","timing":{"seconds":[1.0,1.5],"ease":"線性（這是少數該用線性的地方）","beats":"無"},"how":{"code_animation":"tl.to(spinner,{duration:1.2*n,ease:'none',rotation:360*n},t)，n 是整數圈數，算到這一格結束為止（不可用無限重複）；呼吸 2–3 秒一輪。影片裡等待畫面不超過 2 秒。","live_footage":null,"slides_web":"CSS：animation: spin 1.2s linear infinite。"},"pairs_with":["pattern-payment-success","pattern-skeleton-shimmer"],"pitfalls":["用減速曲線轉圈，一頓一頓的","影片裡用 repeat:-1"],"notes":["timing 的秒數是互動介面的數值；影片格照 how 裡換算過的秒數。"],"our_rule":"hyperframes/references/gsap.md:57、108（不可無限重複）","sources":[{"key":"motion-principles","license":"MIT","ref":"skills/motion-design/patterns/state-feedback.md〈Loading States〉Spinner、patterns/ambient-continuous.md〈Continuous Rotation〉"}],"verified":false},
@@ -1537,7 +1555,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/assets/catalog/web-motion.json" <<'AGEN
   {"id":"web-text-scramble-decode","name":"亂碼逐漸解成正確的字","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["科技、資安、解碼、揭曉答案的時刻"],"avoid_when":["嚴肅內容的內文","中文長句（亂碼字集難看）"],"viewer_sees":"一串亂跳的字元由左到右一個個定下來，變成正確的詞。","timing":{"seconds":[0.6,1.5],"ease":"線性推進","beats":"最後一個字定下來對在重音"},"how":{"code_animation":"代理物件的進度從 0 到 1；onUpdate 裡前 n 個字顯示正確字、其餘從字集取字（用帶種子的隨機，並以進度決定換字的節奏，約每 0.05 秒換一次）。字集用和目標同寬的字元避免抖動。","live_footage":"和程式動畫欄相同：先算成透明底影片，再疊到實拍上。","slides_web":"JS：requestAnimationFrame 逐格替換 textContent；用等寬字或 font-variant-numeric: tabular-nums。"},"pairs_with":["web-text-typewriter"],"pitfalls":["寬度不一的字造成整行左右抖","沒帶種子，每次算圖不同"],"element":"文字","trigger":"進場","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["text-scramble-decode"],"verified":false},
   {"id":"web-text-count-up","name":"數字從零跳到目標值","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["成果數字、統計、金額、百分比","成果數字、統計帶、關鍵指標","一排二到四個大數字"],"avoid_when":["數字本身不是重點","小數位很多的精確值","數字需要精確閱讀的表格","數字很小（個位數數上去沒有意義）"],"viewer_sees":"數字快速往上跑，接近目標時慢下來，停在正確的值；可同時微微放大再回來。","timing":{"seconds":[0.8,1.6],"ease":"power2.out 或 expo.out","beats":"停下的那一格對在旁白說出數字"},"how":{"code_animation":"tl.to(proxy,{duration:1.2,ease:'power2.out',onUpdate:()=>el.textContent=Math.round(proxy.v).toLocaleString(),v:目標},t)，建構時先寫一次初值。數字用等寬數字。目標值必須是腳本裡的數字。","live_footage":"先算成透明影片再疊。","slides_web":"JS 計數加 font-variant-numeric: tabular-nums；進入視窗時才開始。"},"pairs_with":["web-text-highlight-sweep","web-scroll-reveal","cm-cards-accumulate-counter"],"pairs_hint":["結尾一個短促的落定音"],"pitfalls":["非等寬數字造成整行抖動","跑太久，觀眾等","最後停的值和旁白不一樣","用等寬數字（font-variant-numeric:tabular-nums），否則寬度會抖","終值寫在 HTML 裡當備援，不要只存在 JS 裡"],"notes":["併入「數字捲到才從零數上去」（skillry）：該來源的數值是 1.2–1.6 秒、三次方減速（1-(1-p)^3）：開頭跳得快，接近終點慢下來，眼睛才抓得到最後的值"],"element":"文字","trigger":"進場","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"},{"key":"skillry","license":"MIT","ref":"skills/bs-lime-frame-designer-portfolio、bs-marker-doodle-brand-studio、bs-mint-noir-saas-site、bs-sticker-gifting-app-landing"}],"aliases":["text-count-up","web-count-up-on-visible"],"verified":"2026-12-30","verified_how":["code_animation"]},
   {"id":"web-text-highlight-sweep","name":"螢光筆劃過關鍵詞","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["一句話裡只有一個詞是重點"],"avoid_when":["一句裡想強調三個以上"],"viewer_sees":"一道色塊從左到右刷過關鍵詞的底部或整個字背後，像用螢光筆畫線。","timing":{"seconds":[0.3,0.5],"ease":"power2.out","beats":"刷過的時間對在旁白念到那個詞"},"how":{"code_animation":"關鍵詞後面放一個絕對定位的色塊，tl.fromTo(bar,{scaleX:0},{duration:0.4,ease:'power2.out',transformOrigin:'left center',scaleX:1},t)。顏色用主題的強調色。","live_footage":"和程式動畫欄相同：先算成透明底影片，再疊到實拍上。","slides_web":"CSS：background: linear-gradient(...) no-repeat; background-size: 0% 40% → 100% 40%，transition 0.4s。"},"pairs_with":["web-text-chars-rise","web-text-count-up"],"pitfalls":["色塊蓋住字降低對比","到處都畫，等於沒畫"],"element":"文字","trigger":"切換／強調","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["text-highlight-sweep"],"verified":false},
-  {"id":"web-text-word-rotator","name":"句子裡一個詞輪流換","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["同一句話套用到幾個對象或情境（給老師、給學生、給家長）"],"avoid_when":["輪替的詞長短差很多","要人仔細讀的句子"],"viewer_sees":"句子其他部分不動，其中一個詞往上滑走、下一個從下方補上，換幾個之後停在最後一個。","timing":{"seconds":[0.4,0.6],"ease":"power3.inOut","beats":"每個詞停留至少 1 秒；影片裡換的時機對旁白"},"how":{"code_animation":"詞放在固定高度、overflow:hidden 的容器裡，直向排列；tl.to(list,{duration:0.5,ease:'power3.inOut',yPercent:-100*i},t_i)。容器寬度取最長的詞。每個詞都要是腳本裡有的。","live_footage":"和程式動畫欄相同：先算成透明底影片，再疊到實拍上。","slides_web":"CSS：@keyframes 分段位移；或 JS 定時切換 class。"},"pairs_with":["web-text-highlight-sweep"],"pitfalls":["容器寬度跟著變，整句左右跳","換太快讀不到"],"element":"文字","trigger":"循環待機","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["text-word-rotator"],"verified":false},
+  {"id":"web-text-word-rotator","name":"句子裡一個詞輪流換","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["同一句話套用到幾個對象或情境（給老師、給學生、給家長）"],"avoid_when":["輪替的詞長短差很多","要人仔細讀的句子"],"viewer_sees":"句子其他部分不動，其中一個詞往上滑走、下一個從下方補上，換幾個之後停在最後一個。","timing":{"seconds":[0.4,0.6],"ease":"power3.inOut","beats":"每個詞停留至少 1 秒；影片裡換的時機對旁白"},"how":{"code_animation":"詞放在固定高度、overflow:hidden 的容器裡，直向排列；tl.to(list,{duration:0.5,ease:'power3.inOut',yPercent:-100*i/詞數},t_i)（yPercent 以整個清單的高度為準，四個詞就是每次 -25；寫成 -100*i 第一次換詞後整個詞會消失）。容器寬度取最長的詞。每個詞都要是腳本裡有的。","live_footage":"和程式動畫欄相同：先算成透明底影片，再疊到實拍上。","slides_web":"CSS：@keyframes 分段位移；或 JS 定時切換 class。"},"pairs_with":["web-text-highlight-sweep"],"pitfalls":["容器寬度跟著變，整句左右跳","換太快讀不到"],"element":"文字","trigger":"循環待機","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["text-word-rotator"],"verified":"2027-01-01","verified_how":["code_animation"],"verify_note":"2027-01-01 實跑：原寫法 yPercent:-100*i 是以整個清單的高度為準，第一次換詞整個清單就移出容器，之後都是空的；改成除以詞數後每次剛好移一個詞。"},
   {"id":"web-text-marquee","name":"一行字持續橫向捲動","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["合作夥伴名單、關鍵詞帶、裝飾性的大字背景","合作對象、使用工具、關鍵詞的展示帶","內容多到一排放不下、又不需要逐一細讀"],"avoid_when":["必須讀完的資訊","容易頭暈的觀眾","需要逐一閱讀的重要資訊","項目少於六個（直接排好就好）"],"viewer_sees":"一行重複的字或標誌等速由右往左不間斷地流過。","timing":{"seconds":[10,40],"ease":"線性","beats":"無"},"how":{"code_animation":"內容複製兩份接在一起，tl.to(track,{duration:這一格的長度對應的距離,ease:'none',xPercent:-50},0)；速度每秒約 40–80 px。字的內容要有依據，不自己編名單。","live_footage":"ffmpeg drawtext 的 x 用時間運算式做跑馬燈，或疊算好的透明影片。","slides_web":"CSS：animation: marquee 30s linear infinite；滑過時暫停；減少動態時停住。"},"pairs_with":["ambient-gradient-shift","pr-reduced-motion-fallback"],"pitfalls":["接縫處跳一下：兩份內容寬度要完全相同","速度太快","放別人的標誌要有使用權；沒有就用文字名稱","不要快到讀不到，也不要和頁面上其他持續動的東西同時出現"],"notes":["併入「標誌或關鍵詞橫向慢流」（skillry）：該來源的數值是 32–46 秒、linear；一輪 32–46 秒，慢到可以讀"],"element":"文字","trigger":"循環待機","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"},{"key":"skillry","license":"MIT","ref":"skills/bs-lime-frame-designer-portfolio、bs-tracklane-devtool-landing"}],"aliases":["text-marquee","web-logo-marquee"],"verified":false},
   {"id":"web-button-fill-sweep","name":"滑過時底色掃進來","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["主要行動按鈕、導覽連結"],"avoid_when":["一頁有很多個相鄰按鈕"],"viewer_sees":"游標移上去時，另一個顏色從一側或從底部滑進來填滿按鈕，文字同時反色。","timing":{"seconds":[0.25,0.4],"ease":"power2.out 進、power2.in 出","beats":"無"},"how":{"code_animation":"按鈕 overflow:hidden，內放一層色塊：tl.fromTo(fill,{yPercent:101},{duration:0.35,ease:'power2.out',yPercent:0},t)，同時補間文字顏色。","live_footage":null,"slides_web":"CSS：::before 色塊 transform: translateY(101%) → 0；文字用 mix-blend-mode 或同步改色。"},"pairs_with":["pattern-button-press"],"pitfalls":["文字與底色對比在過渡途中掉到看不清","邊緣露一條線：位移多留 1%"],"element":"按鈕","trigger":"懸停與點擊","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["button-fill-sweep"],"verified":false},
   {"id":"web-button-magnetic","name":"按鈕被游標吸過去","kind":"web-motion","media":["code-animation","slides","web"],"use_when":["作品集、品牌頁的少數主要按鈕"],"avoid_when":["表單與工具型介面","觸控裝置"],"viewer_sees":"游標靠近時按鈕朝游標偏一點，離開後彈回原位。","timing":{"seconds":[0.2,0.6],"ease":"跟隨用 power3.out；彈回可略帶回彈","beats":"無"},"how":{"code_animation":"影片示範：游標路徑經過時，按鈕 x、y 朝游標方向補間距離的 20–30%（上限約 12 px），游標離開後 0.5 秒回原位。","live_footage":null,"slides_web":"JS：pointermove 算出相對中心的偏移乘 0.2–0.3，用 gsap.quickTo 或 CSS 變數加 transition；離開時歸零。"},"pairs_with":["web-cursor-follower"],"pitfalls":["吸太遠，按鈕跑離游標點不到","一頁每個按鈕都有"],"element":"按鈕","trigger":"懸停與點擊","sources":[{"key":"web-taxonomy","license":"網站未標示授權，只參考分類，不含其內容","ref":"通用做法；分類參考該網站的公開目錄"}],"aliases":["button-magnetic"],"verified":false},
@@ -1684,6 +1702,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/references/conflicts-and-choices.md" <<
 | 退場比例 | 退場是進場的 65–75%；或 0.3–0.5 秒對 0.7–1.0 秒 | 退場約是進場的一半（0.35–0.55 秒對 0.7–1.25 秒）；逐格講解片只有最後一格有退場；當封面的片不做退場 | `pr-enter-longer-than-exit` |
 | 停留 | 落定後 1 秒；或 2 秒與「字數 × 0.3 + 1」取長；兩段之間 0.1–0.2 秒 | 照既有的閱讀停留：有旁白的短句至少 1 秒、每多 4 個字加約 0.25 秒、結論句至少 2 秒；沒人唸的字「字數 × 0.3 + 1」秒；片尾定住 1.5 秒以上 | `pr-hold-after-landing`（三個來源合成一條） |
 | 環境層 | 要求主動作、配角、環境三層都要有 | 只要求主動作加配角；環境層選配，落定後停住優先 | `pr-three-motion-layers`、`ambient-*` |
+| 換場接法 | 重疊比例 0–75% 任選，0% 是「有條理」 | 場景之間預設重疊；「前一場先收完、後一場再進」（0%）是可選做法，只在兩場元素會打架或兩場都資訊多時用，一支片不超過三個這種接縫 | `pr-overlap-ratio`；寫法與最小例子在 `code-animation-video` 的 `references/motion-design.md`〈4. 節奏〉 |
 | 落定後的慢推 | 所有東西到位後整個畫面極慢放大 | 只用在照片、實拍、產品畫面；標題與文字卡落定後完全靜止，片尾封面格不推 | `lm-slow-push-hold` |
 | 點擊的光圈與按鈕回彈 | 游標按下時按鈕回彈、擴出漣漪 | 既有規則把這兩樣列為看起來像套版的預設：按鈕不回彈，漣漪只在要指出按在哪裡時用，全片一次 | `lm-cursor-press` |
 | 打字速度 | 示範真人操作每字約 0.1 秒 | 打字機效果照既有的每字元約 0.035 秒；只有刻意示範真人操作時才放慢 | `pr-hold-budget-first` |
@@ -1740,19 +1759,19 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/references/coverage.md" <<'AGENT_LAZYPA
 | 類別 | 條數 | 實跑過 |
 | :-- | --: | --: |
 | 原則與自查（`principle`） | 90 | 0 |
-| 換場與轉場（`transition`） | 20 | 4 |
-| 標題與字卡（`title-card`） | 27 | 1 |
+| 換場與轉場（`transition`） | 20 | 6 |
+| 標題與字卡（`title-card`） | 27 | 3 |
 | 字幕（`caption`） | 2 | 1 |
-| 鏡頭運動（`camera`） | 12 | 2 |
-| 節奏與剪點（`rhythm`） | 18 | 4 |
-| 開場（`opening`） | 19 | 1 |
-| 片尾與收束（`outro`） | 11 | 1 |
-| 數字與圖表（`data`） | 15 | 1 |
-| 介面操作示範（`ui-demo`） | 55 | 3 |
+| 鏡頭運動（`camera`） | 12 | 4 |
+| 節奏與剪點（`rhythm`） | 18 | 6 |
+| 開場（`opening`） | 19 | 3 |
+| 片尾與收束（`outro`） | 11 | 3 |
+| 數字與圖表（`data`） | 15 | 3 |
+| 介面操作示範（`ui-demo`） | 55 | 5 |
 | 穿插畫面與背景（`broll`） | 13 | 1 |
 | 產品與功能場景（`product-scene`） | 29 | 1 |
-| 流程與立體圖解（`diagram`） | 40 | 1 |
-| 網頁與簡報動態（`web-motion`） | 52 | 2 |
+| 流程與立體圖解（`diagram`） | 40 | 2 |
+| 網頁與簡報動態（`web-motion`） | 52 | 3 |
 
 ## 合併成一條的
 
@@ -1962,9 +1981,9 @@ AGENT_LAZYPACK_MOTION_CRAFT_REFERENCES_SOURCES_AND_LICENSES_MD_A01E5F75EB
 # motion-craft/references/verified-runs.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/motion-craft/references/verified-runs.md")"
 cat > "{{SYNC_ROOT}}/skills/motion-craft/references/verified-runs.md" <<'AGENT_LAZYPACK_MOTION_CRAFT_REFERENCES_VERIFIED_RUNS_MD_FC8A185724'
-# 實跑紀錄（2026-12-30）
+# 實跑紀錄（2026-12-30、2027-01-01）
 
-整理條目時，做法欄的程式片段都沒有算圖驗過。這一輪從目錄挑了 23 條實際做一次，結果寫回條目的 `verified`、`verified_how`（跑的是哪一欄做法）與 `verify_note`。其餘 380 條都是 `"verified": false`：用之前先過 lint 並抽格看。
+整理條目時，做法欄的程式片段都沒有算圖驗過。這一輪從目錄挑了 23 條實際做一次，結果寫回條目的 `verified`、`verified_how`（跑的是哪一欄做法）與 `verify_note`。第一輪之後其餘 380 條都是 `"verified": false`（第二輪又驗了 18 條，見下面）：沒驗過的用之前先過 lint 並抽格看。
 
 ## 怎麼跑的
 
@@ -2009,6 +2028,33 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/references/verified-runs.md" <<'AGENT_L
 3. 蓋住舊畫面的轉場與疊卡，`check` 會把被蓋住的字當錯誤：要標記或隱藏。
 4. 介面示範類條目的秒數是介面速度，影片要放慢。
 5. ffmpeg 接不同處理的片段前要統一像素比例。
+
+## 第二輪（2027-01-01）：再實跑 18 條
+
+真實素材實測時另外挑了 10 個類別的 18 條，照條目的程式動畫欄各做一個小專案，用本機已裝的 HyperFrames CLI 經 `code-animation-video` 的 `hf_cli.py` 跑 `lint`、`check` 並算圖抽格看。17 條照原步驟做出來和描述一致，1 條要改條目才對。現在目錄裡實跑過的共 41 條（`motion_pick.py --verified-only` 可列），其餘仍是 `"verified": false`。
+
+| 條目 | 類別 | 跑的做法 | 結果 |
+| :-- | :-- | :-- | :-- |
+| `web-text-word-rotator` | 網頁與簡報動態 | 程式動畫 | **改條目**：原寫法每次移一整個清單的高度，第一次換詞後整個詞消失；改成除以詞數後每次剛好換一個詞 |
+| `sc-card-flip-reveal` | 換場與轉場 | 程式動畫 | 畫面一致；**補提醒**：正反兩面疊在同一處，`check` 報內容重疊，兩面要標成允許重疊 |
+| `sc-tear-streak-transitions` | 換場與轉場 | 程式動畫 | 撕裂位移一致（重影與亮線沒做）；**補提醒**：切成條的頁面副本被 `check` 報遮住與溢出，副本要標成不檢查版面 |
+| `sc-pill-slot-cycle` | 標題與字卡 | 程式動畫 | 一致 |
+| `sc-vertical-word-roll-blur-cycle` | 標題與字卡 | 程式動畫 | 一致 |
+| `sc-slam-entrance-moves` | 節奏與剪點 | 程式動畫 | 一致（跑的是 B 式） |
+| `sc-rhythm-interrupt-moves` | 節奏與剪點 | 程式動畫 | 一致 |
+| `sc-gauge-readout-moves` | 數字與圖表 | 程式動畫 | 一致（跑的是指針自檢那一款） |
+| `cm-line-trend-draw` | 數字與圖表 | 程式動畫 | 一致 |
+| `pattern-error-shake` | 介面操作示範 | 程式動畫 | 一致 |
+| `pattern-dropdown-open` | 介面操作示範 | 程式動畫 | 一致 |
+| `sc-brand-ink-open` | 開場 | 程式動畫 | 一致 |
+| `pattern-assembled-in` | 開場 | 程式動畫 | 一致 |
+| `sc-logo-shrink-wordmark-lockup` | 片尾與收束 | 程式動畫 | 一致 |
+| `sc-neon-triple-marquee` | 片尾與收束 | 程式動畫 | 一致 |
+| `sc-crash-zoom-punch` | 鏡頭運動 | 程式動畫 | 一致（跑的是撞停款） |
+| `ambient-parallax` | 鏡頭運動 | 程式動畫 | 一致 |
+| `cm-timeline-nodes` | 流程與立體圖解 | 程式動畫 | 一致 |
+
+這一輪多學到的兩件事：用百分比位移一整個清單時，百分比是以「整個清單」的大小為準，不是以一格為準（換詞、跑馬燈、數字滾輪都一樣）；正反面、頁面副本這類「本來就疊在一起」的做法，條目要寫出怎麼標記，否則算圖前的檢查會把它當錯誤擋下。
 
 ## 沒有驗的
 
@@ -2237,6 +2283,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" <<'AGENT_LAZYPA
 例：
   motion_pick.py --need 換段 章節 --media code-animation
   motion_pick.py --kind transition --max 8 --used sc-wipe-transitions
+  motion_pick.py --kind opening --used-from DESIGN.md --used-last 3   # 同系列最近三支的開場與招牌動作
   motion_pick.py --id sc-blur-slide
   motion_pick.py --principles --media slides
   motion_pick.py --list-kinds
@@ -2245,6 +2292,7 @@ cat > "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" <<'AGENT_LAZYPA
 """
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -2267,37 +2315,89 @@ def _hits(word, text):
     return word in text.lower()
 
 
-def score_entry(entry, words):
-    """Return (matched word count, score, matched use_when line, avoid_when lines that hit)."""
-    name = entry["name"]
+# 說法不同、意思一樣的詞：查的詞沒有整個命中時，也拿這些去找（算九成）。只放問句裡常見、目錄用另一個說法的。
+SYNONYMS = {   # 只在 _strength() 用；值是目錄裡實際出現的說法
+    "柱狀圖": ["長條", "直條"], "長條圖": ["長條"], "百分比": ["%", "比例", "佔比", "占比"], "換詞": ["換一個詞", "輪流換", "換詞"],
+    "一步一步": ["逐一", "依序", "一個接一個", "一步步"], "推近": ["推進", "拉近"], "截圖": ["螢幕截", "畫面截", "擷圖"],
+    "流程": ["步驟", "節點", "流程"], "砸": ["砸", "重擊", "落下"], "打字機": ["打字"], "typewriter": ["打字"], "title": ["標題"],
+    "logo": ["標誌", "品牌"], "chart": ["圖表", "長條"], "transition": ["轉場", "換場"], "intro": ["開場"], "outro": ["片尾"],
+    "caption": ["字幕"], "subtitle": ["字幕"], "button": ["按鈕"], "cursor": ["游標"], "number": ["數字"], "counter": ["數字"],
+}
+FIELD_WEIGHT = (("name", 5), ("use", 3), ("sees", 2), ("extra", 1))   # 名稱命中最重，其次是適用情境、觀眾看到什麼、其他欄
+RARE_MOST = 2.5         # 稀有詞的權重上限
+SYNONYM = 0.7           # 同義說法命中：七成
+SINGLE_CHAR = 0.5       # 單一個中文字（跳、亮、停）到處都命中：只算半個詞
+PARTIAL = 0.5           # 三個字以上的詞沒有整個命中、但一半以上的相鄰兩字命中：算半個詞
+
+
+def _fields(entry):
+    names = " ".join([entry["name"], entry["id"], " ".join(entry.get("aliases", []))])
+    extra = " ".join([entry.get("element", ""), entry.get("trigger", ""), C.KIND_LABEL.get(entry["kind"], "")])
+    return {"name": names.lower(), "use": " ".join(entry.get("use_when", [])).lower(),
+            "sees": entry.get("viewer_sees", "").lower(), "extra": extra.lower()}
+
+
+def _strength(word, fields):
+    """這個詞在這一條命中多少（0 到 1.3）：看命中的欄位裡最重的那一欄，其他欄也命中每欄多一成。
+    整個詞命中算全額，同義說法算七成，（三個字以上的中文詞）一半以上的相鄰兩字命中算半額再乘命中比例。"""
+    top = FIELD_WEIGHT[0][1]
+
+    def found(text_of):
+        hit = [weight for name, weight in FIELD_WEIGHT if text_of(fields[name])]
+        return (max(hit) / top) * (1 + 0.1 * (len(hit) - 1)) if hit else 0.0
+    best = found(lambda text: word in text)
+    others = SYNONYMS.get(word, ())
+    if others:
+        best = max(best, SYNONYM * found(lambda text: any(other in text for other in others)))
+    if not best and len(word) >= 3 and not word.isascii():
+        pairs = [word[k:k + 2] for k in range(len(word) - 1)]
+        for name, weight in FIELD_WEIGHT[:3]:
+            share = sum(1 for pair in pairs if pair in fields[name]) / len(pairs)
+            if share >= 0.5:
+                best = max(best, PARTIAL * share * weight / top)
+    if best and len(word) == 1 and not word.isascii():
+        best *= SINGLE_CHAR
+    return best
+
+
+def score_entry(entry, words, rarity=None):
+    """Return (matched word count, score, matched use_when line, avoid_when lines that hit).
+
+    score：每個詞的命中程度乘上它有多稀有（rarity：詞 → 權重；沒給就都算 1）再加總。2027-01-01 以前是「命中幾個詞」優先、
+    每個詞等重，所以到處都有的單字（跳、亮、停）和整個詞一樣重，常把不相干的條目排到最前面。"""
+    fields = _fields(entry)
     uses = entry.get("use_when", [])
-    sees = entry.get("viewer_sees", "")
-    extra = " ".join([entry["id"], " ".join(entry.get("aliases", [])), entry.get("element", ""),
-                      entry.get("trigger", ""), C.KIND_LABEL.get(entry["kind"], "")])
-    matched, score, best_use = 0, 0, None
+    matched, score, best_use = 0, 0.0, None
     for word in words:
-        got = 0
-        if _hits(word, name):
-            got += 5
-        use_hit = [u for u in uses if _hits(word, u)]
-        if use_hit:
-            got += 3
-            best_use = best_use or use_hit[0]
-        if _hits(word, sees):
-            got += 2
-        if _hits(word, extra):
-            got += 1
+        got = _strength(word, fields)
         if got:
             matched += 1
-            score += got
-    avoid = [a for a in entry.get("avoid_when", []) if any(_hits(w, a) for w in words)]
-    return matched, score, best_use, avoid
+            score += got * (rarity or {}).get(word, 1.0)
+            if best_use is None:
+                best_use = next((u for u in uses if _hits(word, u) or any(_hits(o, u) for o in SYNONYMS.get(word, ()))), None)
+    # 「避免情境」命中才往後排，但這個詞同時也在名稱或適用情境裡時不算：講數字的條目，避免情境裡本來就會提到數字。
+    # 單一個字也不算（停、亮 到處都有）。2027-01-01 以前只要命中就排最後，最對題的條目常因此掉到一百名外。
+    about = fields["name"] + " " + fields["use"]
+    telling = [w for w in words if len(w) >= 2 and w not in about]
+    avoid = [a for a in entry.get("avoid_when", []) if any(_hits(w, a) for w in telling)]
+    return matched, round(score, 4), best_use, avoid
+
+
+def word_rarity(entries, words):
+    """詞 → 權重：命中的條目越少越重（log(1 + 條目數 / 命中條目數)，最多 RARE_MOST），沒有任何條目命中的詞是 0。
+    有上限是因為很少見的詞只要在某一條的說明裡順口提到，就會壓過名稱整個命中的條目。"""
+    fields = [_fields(entry) for entry in entries]
+    out = {}
+    for word in words:
+        hit = sum(1 for f in fields if _strength(word, f))
+        out[word] = min(RARE_MOST, math.log(1 + len(fields) / hit)) if hit else 0.0
+    return out
 
 
 def select(entries, words=None, kinds=None, media=None, used=None, include_principles=False):
     """Filter and rank. Returns a list of (entry, info) in a stable order."""
     used = set(used or [])
-    rows = []
+    pool = []
     for entry in entries:
         if kinds and entry["kind"] not in kinds:
             continue
@@ -2307,15 +2407,20 @@ def select(entries, words=None, kinds=None, media=None, used=None, include_princ
             continue
         if entry["id"] in used or used.intersection(entry.get("aliases", [])):
             continue
+        pool.append(entry)
+    rarity = word_rarity(pool, words) if words else {}
+    rows = []
+    for entry in pool:
         info = {"matched": 0, "score": 0, "use": None, "avoid": []}
         if words:
-            matched, score, use, avoid = score_entry(entry, words)
+            matched, score, use, avoid = score_entry(entry, words, rarity)
             if not matched:
                 continue
             info = {"matched": matched, "score": score, "use": use, "avoid": avoid}
         rows.append((entry, info))
     if words:
-        rows.sort(key=lambda r: (1 if r[1]["avoid"] else 0, -r[1]["matched"], -r[1]["score"],
+        # 先看加權後的分數（稀有的詞、整個詞命中、命中在名稱上的比較重），同分才看命中幾個詞、有沒有實跑過、代號
+        rows.sort(key=lambda r: (1 if r[1]["avoid"] else 0, -r[1]["score"], -r[1]["matched"],
                                  0 if r[0].get("verified") else 1, r[0]["id"]))
     else:
         rows.sort(key=lambda r: (r[0]["_pos"],))
@@ -2428,6 +2533,46 @@ def principle_lines(entries, media, group, show_all):
     return rows, out
 
 
+USED_HEADING = "用過紀錄"
+USED_COLUMNS = ("開場", "動作")   # 只讀這兩種欄：同系列不重複的是開場手法與招牌（貫穿全片的）動作
+
+
+def used_from_record(path, last, index):
+    """讀紀錄檔〈用過紀錄〉那張表最後 last 列，回傳（目錄認得的代號, 讀了幾列, 說明）。
+
+    表在標題含「用過紀錄」的那一節底下；只看欄名含「開場」或「動作」的欄。代號是儲存格裡任何一個目錄認得的字串
+    （寫法同分鏡：`sc-blur-slide：標題逐詞浮上來`）。沒有那一節、沒有表或沒有資料列都不是錯，回傳空的並說明。
+    """
+    with open(path, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    start = next((i for i, line in enumerate(lines) if line.lstrip().startswith("#") and USED_HEADING in line), None)
+    if start is None:
+        return [], 0, "%s 裡沒有標題含「%s」的一節" % (os.path.basename(path), USED_HEADING)
+    table = []
+    for line in lines[start + 1:]:
+        if line.lstrip().startswith("#") and table:
+            break
+        if line.strip().startswith("|"):
+            table.append([cell.strip() for cell in line.strip().strip("|").split("|")])
+        elif table:
+            break
+    rows = [row for row in table[1:] if not all(re.fullmatch(r":?-{2,}:?", cell or "--") for cell in row)]
+    if not table or not rows:
+        return [], 0, "%s 的〈%s〉還沒有資料列" % (os.path.basename(path), USED_HEADING)
+    wanted = [i for i, name in enumerate(table[0]) if any(word in name for word in USED_COLUMNS)]
+    if not wanted:
+        return [], 0, "%s 的〈%s〉沒有欄名含「開場」或「動作」的欄" % (os.path.basename(path), USED_HEADING)
+    picked = rows[-last:]
+    found = []
+    for row in picked:
+        for i in wanted:
+            for token in re.findall(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+", row[i] if i < len(row) else ""):
+                key = token.lower()
+                if key in index and index[key]["id"] not in found:
+                    found.append(index[key]["id"])
+    return found, len(picked), ""
+
+
 def make_parser():
     p = argparse.ArgumentParser(prog="motion_pick.py", description="查動態做法目錄（唯讀）。預設輸出每條三四行；--id 印完整一條。",
                                 epilog="結束代碼：0 有結果；1 沒有結果；2 參數錯誤。")
@@ -2437,6 +2582,9 @@ def make_parser():
     p.add_argument("--max", type=int, default=5, metavar="N", help="最多幾條（預設 5）")
     p.add_argument("--id", metavar="ID", help="印完整一條（也接受合併前的舊代號）")
     p.add_argument("--used", metavar="ID,ID", help="這支片已經用過的條目，結果會避開")
+    p.add_argument("--used-from", action="append", metavar="紀錄檔", default=[],
+                   help="從紀錄檔〈用過紀錄〉表的最後幾列讀出開場與招牌動作的代號，一起避開（同系列的片：品牌筆記或 DESIGN.md「沿用規格」）；可重複")
+    p.add_argument("--used-last", type=int, default=3, metavar="N", help="配合 --used-from：讀最後幾列（預設 3，最近三支）")
     p.add_argument("--list-kinds", action="store_true", help="列出類別與各有幾條")
     p.add_argument("--principles", action="store_true", help="印原則自查清單（預設只印核心那幾條）")
     p.add_argument("--group", choices=[g for g, _ in C.GROUPS], help="配合 --principles：只印這一組的全部原則")
@@ -2475,6 +2623,18 @@ def main(argv=None):
     used_raw = split_words([args.used]) if args.used else []
     unknown_used = [u for u in used_raw if u not in index]
     used = [index[u]["id"] for u in used_raw if u in index]
+    if args.used_from and args.used_last < 1:
+        print("參數錯誤：--used-last 要是 1 以上", file=sys.stderr)
+        return 2
+    for record in args.used_from:
+        try:
+            earlier, read, why = used_from_record(record, args.used_last, index)
+        except (OSError, UnicodeDecodeError) as exc:
+            print("參數錯誤：讀不到 --used-from 的紀錄檔 %s（%s）" % (record, exc), file=sys.stderr)
+            return 2
+        note = why or "%s：讀了最近 %d 支，開場與招牌動作用過 %s" % (os.path.basename(record), read, "、".join(earlier) or "（沒有目錄認得的代號）")
+        print("（同系列紀錄）" + note, file=sys.stderr)
+        used += [u for u in earlier if u not in used]
 
     if args.list_kinds:
         rows = [{"kind": k, "label": label, "count": sum(1 for e in entries if e["kind"] == k),
@@ -2823,24 +2983,31 @@ def line_of(text, idx):
     return text.count("\n", 0, idx) + 1
 
 
-def count_selector(selector, html_texts):
-    """How many static elements a simple .class or #id selector matches, or None when it cannot be told."""
+def count_selector(selector, html_texts, own=None):
+    """How many static elements a simple .class or #id selector matches, or None when it cannot be told.
+
+    `own`: the page the tween is written in. A page's script selects inside its own page, so only that page is
+    counted; until 2027-01-01 every page was added up, and two pages with three `.item` each read as six. A tween in
+    a separate .js file has no page of its own: the page with the most matches is taken, never the sum.
+    A `<template>` wrapper no longer makes the count unknown (every HyperFrames sub-page is wrapped in one, so the
+    stagger of such a project was never measured); elements made by a script still do."""
     m = re.match(r"^[\"']\s*([.#])([A-Za-z_][\w-]*)\s*[\"']$", selector)
     if not m:
         return None
     mark, name = m.groups()
-    total = 0
-    for html in html_texts:
-        if re.search(r"createElement|innerHTML|insertAdjacentHTML|cloneNode|<template", html):
+    best = 0
+    for html in ([own] if own is not None else html_texts):
+        if re.search(r"createElement|innerHTML|insertAdjacentHTML|cloneNode|importNode|\.content\b", html):
             return None
         if mark == ".":
-            total += len(re.findall(r"class\s*=\s*[\"'][^\"']*(?<![\w-])" + re.escape(name) + r"(?![\w-])[^\"']*[\"']", html))
+            found = len(re.findall(r"class\s*=\s*[\"'][^\"']*(?<![\w-])" + re.escape(name) + r"(?![\w-])[^\"']*[\"']", html))
         else:
-            total += len(re.findall(r"id\s*=\s*[\"']" + re.escape(name) + r"[\"']", html))
-    return total or None
+            found = len(re.findall(r"id\s*=\s*[\"']" + re.escape(name) + r"[\"']", html))
+        best = max(best, found)
+    return best or None
 
 
-def scan_text(rel, raw, html_texts):
+def scan_text(rel, raw, html_texts, own=None):
     text = strip_comments(raw, kind_of(rel))
     found = []
 
@@ -2880,7 +3047,7 @@ def scan_text(rel, raw, html_texts):
                 if am:
                     total = float(am.group(1))
                 elif em:
-                    n = count_selector(args[0], html_texts)
+                    n = count_selector(args[0], html_texts, own)
                     if n:
                         total = float(em.group(1)) * (n - 1)
                     else:
@@ -2915,12 +3082,13 @@ def scan_project(root):
             unread.append({"file": os.path.relpath(path, root), "why": "不是 UTF-8 編碼"})
         except OSError as exc:
             unread.append({"file": os.path.relpath(path, root), "why": exc.strerror or exc.__class__.__name__})
-    html_texts = [strip_comments(t, "html") for p, t in texts.items() if p.lower().endswith((".html", ".htm"))]
+    pages = {p: strip_comments(t, "html") for p, t in texts.items() if p.lower().endswith((".html", ".htm"))}
+    html_texts = list(pages.values())
     warnings, unmeasured = [], []
     for path in files:
         if path not in texts:
             continue
-        found, um = scan_text(os.path.relpath(path, root), texts[path], html_texts)
+        found, um = scan_text(os.path.relpath(path, root), texts[path], html_texts, pages.get(path))
         warnings += found
         unmeasured += um
     counts = {}
@@ -3005,6 +3173,292 @@ def main(argv=None):
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MOTION_CRAFT_SCRIPTS_MOTION_REVIEW_PY_4DC5409C40
+
+# motion-craft/scripts/ref_breakdown.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/motion-craft/scripts/ref_breakdown.py")"
+cat > "{{SYNC_ROOT}}/skills/motion-craft/scripts/ref_breakdown.py" <<'AGENT_LAZYPACK_MOTION_CRAFT_SCRIPTS_REF_BREAKDOWN_PY_A9B0084BE8'
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""參考片段拆解：把使用者給的一小段本機影片密集抽格，量每格之間的變化，寫一份拆解草稿。
+
+使用者說「我要像這一段的轉場」「這個字卡怎麼進來的」時用。只吃本機檔，不下載；網址一律拒絕。
+
+  ref_breakdown.py 片.mp4 --from 12.0 --to 15.0 --out <資料夾>            每秒 10 格
+  ref_breakdown.py 片.mp4 --from 12.0 --to 15.0 --out <資料夾> --fps 15 --media live-footage
+
+在 --out 寫三個檔（已經有同名檔就停下，不蓋）：
+  sheet.jpg        接觸表：每格一小張，由左到右、由上到下；哪一格是第幾秒寫在 breakdown.md
+  breakdown.json   每格的時間、和前一格差多少、平均亮度，以及找到的每一段動作
+  breakdown.md     拆解草稿：每一段動作的起訖、長度、最像哪一類（候選，不是結論）、節奏，和接著要查目錄的指令
+
+程式只量得到「什麼時候在動、動多大、亮度有沒有閃、變化往哪一邊移」，看不懂內容。轉場是哪一種、
+字怎麼進來，要 Agent 打開 sheet.jpg 看過之後，在草稿的「看了接觸表之後」那一欄自己填，再用
+motion_pick.py 找目錄裡對應的做法，用我們自己的工具重做。參考片只學時間與節奏；它的畫面、字、
+標誌、配色不搬，接觸表只給自己看，不放進成品也不交付。
+
+結束代碼：0 寫好了；1 這一段量不到任何動作（仍寫檔）；2 參數、檔案或 ffmpeg 有問題。只用標準庫與 ffmpeg。
+"""
+import argparse
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+W, H = 64, 36                 # 量變化用的小圖
+MAX_SECONDS = 30.0            # 一次最多拆這麼長（再長就分段）
+MAX_FRAMES = 450
+FLASH = 40.0                  # 亮度比前後高（或低）這麼多算閃白（或過黑）
+KINDS = {
+    "hard-cut": ("硬切", "transition", ["硬切", "換段"]),
+    "flash": ("白閃或閃光接點", "transition", ["白閃", "換段"]),
+    "dip": ("過黑（淡到黑再進）", "transition", ["黑場", "換段"]),
+    "wipe": ("往一邊擦過去或推過去", "transition", ["推", "擦", "換段"]),
+    "quick": ("快轉場（甩鏡、推、快速縮放）", "transition", ["甩鏡", "換段"]),
+    "blend": ("交叉淡化，或元素依序進場", "transition", ["淡", "進場"]),
+    "slow": ("慢推、漂移或持續的小動作", "camera", ["慢推", "停留"]),
+}
+
+
+class Stop(Exception):
+    pass
+
+
+def run(cmd, binary=False):
+    return subprocess.run(cmd, capture_output=True, text=not binary)
+
+
+def probe(video):
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe or not shutil.which("ffmpeg"):
+        raise Stop("找不到 ffmpeg／ffprobe")
+    out = run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
+               "-of", "json", video])
+    try:
+        data = json.loads(out.stdout or "{}")
+        stream = data["streams"][0]
+        return int(stream["width"]), int(stream["height"]), float(data["format"]["duration"])
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise Stop("讀不出這個檔的影像（不是影片，或檔案壞了）：%s" % video)
+
+
+def small_frames(video, start, end, fps):
+    """這一段每一格縮成 64x36 灰階：[bytes, ...]。"""
+    done = run(["ffmpeg", "-v", "error", "-ss", "%.3f" % start, "-t", "%.3f" % (end - start), "-i", video, "-map", "0:V:0",
+                "-vf", "fps=%g,scale=%d:%d:flags=area,format=gray" % (fps, W, H), "-f", "rawvideo", "-"], binary=True)
+    if done.returncode:
+        raise Stop("ffmpeg 抽不出這一段：%s" % done.stderr.decode("utf-8", "replace").strip()[-300:])
+    raw, size = done.stdout, W * H
+    return [raw[i:i + size] for i in range(0, len(raw) - size + 1, size)]
+
+
+def frame_stats(frames):
+    """每一格：平均亮度、和前一格的平均差（0–255）、變化落在畫面的哪裡（重心，0–1；沒有變化是 None）。"""
+    rows = []
+    for index, frame in enumerate(frames):
+        luma = sum(frame) / len(frame)
+        if index == 0:
+            rows.append({"luma": round(luma, 2), "diff": 0.0, "cx": None, "cy": None})
+            continue
+        before, total, sx, sy = frames[index - 1], 0, 0.0, 0.0
+        for y in range(H):
+            base = y * W
+            for x in range(W):
+                d = frame[base + x] - before[base + x]
+                if d < 0:
+                    d = -d
+                if d > 12:            # 小於這個多半是壓縮雜訊
+                    total += d
+                    sx += d * x
+                    sy += d * y
+        diff = total / (W * H)
+        rows.append({"luma": round(luma, 2), "diff": round(diff, 3),
+                     "cx": round(sx / total / (W - 1), 3) if total else None, "cy": round(sy / total / (H - 1), 3) if total else None})
+    return rows
+
+
+def find_runs(rows, fps, floor=None):
+    """連續在動的段落：[(first, last)]，格序從 1 起（diff 是和前一格比）。中間只停一格的算同一段。"""
+    diffs = [row["diff"] for row in rows[1:]]
+    if not diffs or max(diffs) < 0.4:
+        return []
+    # 門檻看「不是硬切」的最大變化量：硬切那一格的變化量是一般動作的幾十倍，拿它當基準時畫面內的小動作
+    # （柱子依序長出、標題進場，變化量 1–3）全部低於門檻、一段都列不出來（2027-01-01 實測 V23）。
+    # 硬切：單獨一格，變化量是前後兩格的 4 倍以上。
+    def lone_spike(i):
+        around = [diffs[k] for k in (i - 1, i + 1) if 0 <= k < len(diffs)]
+        return bool(around) and diffs[i] >= 4 * max(max(around), 0.1)
+    steady = [d for i, d in enumerate(diffs) if not lone_spike(i)] or diffs
+    level = floor if floor is not None else max(0.4, 0.12 * max(steady))
+    active = [i + 1 for i, d in enumerate(diffs) if d >= level]
+    runs = []
+    for i in active:
+        if runs and i - runs[-1][1] <= 2:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    return [(a, b) for a, b in runs]
+
+
+def classify(rows, first, last, fps):
+    """這一段最像哪幾類（候選，依可能性排）。"""
+    diffs = [rows[i]["diff"] for i in range(first, last + 1)]
+    seconds = (last - first + 1) / fps
+    peak = max(diffs)
+    before = rows[first - 1]["luma"]
+    after = rows[min(last + 1, len(rows) - 1)]["luma"] if last + 1 < len(rows) else rows[last]["luma"]
+    inside = [rows[i]["luma"] for i in range(first, last + 1)]
+    out = []
+    if max(inside) - max(before, after) >= FLASH:
+        out.append("flash")
+    if min(before, after) - min(inside) >= FLASH:
+        out.append("dip")
+    xs = [rows[i]["cx"] for i in range(first, last + 1) if rows[i]["cx"] is not None]
+    ys = [rows[i]["cy"] for i in range(first, last + 1) if rows[i]["cy"] is not None]
+    travel = None
+    for name, values in (("x", xs), ("y", ys)):
+        if len(values) >= 3:
+            steps = [b - a for a, b in zip(values, values[1:])]
+            moved = values[-1] - values[0]
+            same_way = sum(1 for s in steps if s * moved > 0) / len(steps)
+            if abs(moved) >= 0.3 and same_way >= 0.7:
+                travel = {"x": ("右", "左"), "y": ("下", "上")}[name][0 if moved > 0 else 1]
+                break
+    if travel:
+        out.append("wipe")
+    if last == first and peak >= 8:
+        out.insert(0, "hard-cut")
+    elif seconds <= 0.45 and peak >= 6 and "hard-cut" not in out:
+        out.append("quick")
+    elif seconds >= 1.5 and peak < 6:
+        out.append("slow")
+    if not out or (0.3 <= seconds <= 1.5 and "blend" not in out and "hard-cut" not in out):
+        out.append("blend")
+    return out, travel, round(peak, 2)
+
+
+def breakdown(rows, fps, start):
+    runs = []
+    for first, last in find_runs(rows, fps):
+        kinds, travel, peak = classify(rows, first, last, fps)
+        runs.append({"from_s": round(start + (first - 1) / fps, 2), "to_s": round(start + last / fps, 2),
+                     "seconds": round((last - first + 1) / fps, 2), "first_frame": first, "last_frame": last + 1,
+                     "peak_change": peak, "travel": travel, "candidates": kinds})
+    rests = [round(b["from_s"] - a["to_s"], 2) for a, b in zip(runs, runs[1:])]
+    starts = [run_["from_s"] for run_ in runs]
+    gaps = [round(b - a, 2) for a, b in zip(starts, starts[1:])]
+    return {"runs": runs, "rests_s": rests, "start_to_start_s": gaps}
+
+
+def sheet(video, start, end, fps, count, target):
+    cols = min(10, max(1, int(math.ceil(math.sqrt(count * 1.6)))))
+    rows_ = int(math.ceil(count / float(cols)))
+    done = run(["ffmpeg", "-v", "error", "-n", "-ss", "%.3f" % start, "-t", "%.3f" % (end - start), "-i", video, "-map", "0:V:0",
+                "-vf", "fps=%g,scale=240:-2,tile=%dx%d:padding=4:margin=4:color=0x202020" % (fps, cols, rows_),
+                "-frames:v", "1", "-q:v", "3", target])
+    if done.returncode or not os.path.isfile(target):
+        raise Stop("接觸表做不出來：%s" % done.stderr.strip()[-300:])
+    return cols, rows_
+
+
+def draft(name, start, end, fps, count, grid, found, media):
+    cols, rows_ = grid
+    lines = ["# 參考片段拆解草稿", "",
+             "- 來源：`%s`（本機檔），%.2f–%.2f 秒，每秒 %g 格，共 %d 格" % (name, start, end, fps, count),
+             "- 接觸表 `sheet.jpg`：%d 欄 × %d 列，由左到右、由上到下；第 n 格是 %.2f + (n − 1) ÷ %g 秒" % (cols, rows_, start, fps),
+             "- 這份是草稿：下面的「候選」是照變化量猜的。**先打開 `sheet.jpg` 看**，再填「看了接觸表之後」。",
+             "- 只學時間與節奏。參考片的畫面、字、標誌、配色不搬；接觸表只給自己看，不放進成品、不交付。", ""]
+    runs = found["runs"]
+    if not runs:
+        lines += ["## 動作", "", "這一段量不到畫面變化（幾乎靜止）。確認時間範圍對不對，或把範圍拉大再跑一次。", ""]
+    else:
+        lines += ["## 動作（%d 段）" % len(runs), "",
+                  "| # | 起訖（秒） | 長度 | 接觸表第幾格 | 變化最大 | 候選（猜的） | 看了接觸表之後 |", "| --: | :-- | --: | :-- | --: | :-- | :-- |"]
+        for index, one in enumerate(runs, 1):
+            names = "、".join(KINDS[k][0] + ("（往%s）" % one["travel"] if k == "wipe" and one["travel"] else "") for k in one["candidates"])
+            lines.append("| %d | %.2f–%.2f | %.2f 秒 | %d–%d | %.1f | %s | <轉場或動作是什麼、誰先誰後> |"
+                         % (index, one["from_s"], one["to_s"], one["seconds"], one["first_frame"], one["last_frame"], one["peak_change"], names))
+        lines += ["", "## 節奏", "",
+                  "- 每段動作多長：" + "、".join("%.2f" % one["seconds"] for one in runs) + " 秒",
+                  "- 兩段之間停多久：" + ("、".join("%.2f" % v for v in found["rests_s"]) + " 秒" if found["rests_s"] else "只有一段，沒有間隔"),
+                  "- 一段開始到下一段開始：" + ("、".join("%.2f" % v for v in found["start_to_start_s"]) + " 秒" if found["start_to_start_s"] else "—"), ""]
+    lines += ["## 接著查目錄", "", "看過接觸表、確定每一段是什麼之後，用情境詞查共用目錄，挑到的條目用我們自己的工具重做（秒數照上表，不照條目的預設）：", "", "```bash"]
+    seen = []
+    for one in runs:
+        for key in one["candidates"][:2]:
+            _, kind, words = KINDS[key]
+            cmd = 'python3 "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" --kind %s --need %s --media %s' % (kind, " ".join(words), media)
+            if cmd not in seen:
+                seen.append(cmd)
+    if not seen:
+        seen.append('python3 "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" --kind transition --need 換段 --media %s' % media)
+    lines += seen + ["```", "", "目錄裡沒有合適的：照 `SKILL.md`〈目錄裡沒有合適的〉，自己寫並記成未驗證。", ""]
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="ref_breakdown.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("video", help="使用者給的本機影片檔")
+    ap.add_argument("--from", dest="start", type=float, required=True, help="從第幾秒")
+    ap.add_argument("--to", dest="end", type=float, required=True, help="到第幾秒")
+    ap.add_argument("--fps", type=float, default=10.0, help="每秒抽幾格（預設 10）")
+    ap.add_argument("--out", required=True, help="寫到哪個資料夾（放草稿區；同名檔已經在就停下）")
+    ap.add_argument("--media", default="code-animation", choices=["code-animation", "live-footage", "slides", "web"],
+                    help="之後要用哪一種媒介重做（寫進查目錄的指令）")
+    try:
+        a = ap.parse_args(argv)
+    except SystemExit as exc:
+        return 2 if exc.code not in (0, None) else 0
+    try:
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", a.video):
+            raise Stop("只吃本機檔，不下載：請使用者自己把那一段存成檔案再給路徑")
+        if not os.path.isfile(a.video):
+            raise Stop("找不到影片：%s" % a.video)
+        if not (a.start >= 0 and a.end > a.start and 1 <= a.fps <= 30):
+            raise Stop("--from 要小於 --to，--fps 在 1 到 30 之間")
+        _, _, total = probe(a.video)
+        end = min(a.end, total)
+        if a.start >= total:
+            raise Stop("--from %.2f 已經超過片長 %.2f 秒" % (a.start, total))
+        if end - a.start > MAX_SECONDS or (end - a.start) * a.fps > MAX_FRAMES:
+            raise Stop("一次最多拆 %g 秒、%d 格；把範圍縮小到要學的那個動作前後幾秒" % (MAX_SECONDS, MAX_FRAMES))
+        targets = {k: os.path.join(a.out, k) for k in ("sheet.jpg", "breakdown.json", "breakdown.md")}
+        there = [k for k, v in targets.items() if os.path.exists(v)]
+        if there:
+            raise Stop("輸出資料夾已經有 %s，不蓋；換一個 --out" % "、".join(there))
+        os.makedirs(a.out, exist_ok=True)
+        frames = small_frames(a.video, a.start, end, a.fps)
+        if len(frames) < 3:
+            raise Stop("這一段抽不到三格以上，拉長範圍或調高 --fps")
+        rows = frame_stats(frames)
+        found = breakdown(rows, a.fps, a.start)
+        grid = sheet(a.video, a.start, end, a.fps, len(frames), targets["sheet.jpg"])
+        record = {"format": "ref-breakdown/1", "source": os.path.basename(a.video), "from_s": a.start, "to_s": round(end, 3), "fps": a.fps,
+                  "frames": [dict(row, n=i + 1, t=round(a.start + i / a.fps, 3)) for i, row in enumerate(rows)],
+                  "sheet": {"file": "sheet.jpg", "columns": grid[0], "rows": grid[1]}}
+        record.update(found)
+        with open(targets["breakdown.json"], "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False, indent=1) + "\n")
+        with open(targets["breakdown.md"], "w", encoding="utf-8") as handle:
+            handle.write(draft(os.path.basename(a.video), a.start, end, a.fps, len(frames), grid, found, a.media))
+    except Stop as exc:
+        print("參數錯誤：%s" % exc, file=sys.stderr)
+        return 2
+    print("抽了 %d 格（%.2f–%.2f 秒，每秒 %g 格），找到 %d 段動作" % (len(frames), a.start, end, a.fps, len(found["runs"])))
+    for index, one in enumerate(found["runs"], 1):
+        print("  %d. %.2f–%.2f 秒（%.2f 秒）候選：%s" % (index, one["from_s"], one["to_s"], one["seconds"],
+                                                  "、".join(KINDS[k][0] for k in one["candidates"])))
+    print("接觸表：%s" % targets["sheet.jpg"])
+    print("草稿：%s" % targets["breakdown.md"])
+    print("下一步：打開接觸表逐格看，在草稿填「看了接觸表之後」，再照草稿最後的指令查目錄。候選是猜的，不是結論。")
+    return 0 if found["runs"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MOTION_CRAFT_SCRIPTS_REF_BREAKDOWN_PY_A9B0084BE8
 
 # motion-craft/scripts/validate_catalog.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/motion-craft/scripts/validate_catalog.py")"
@@ -3772,6 +4226,54 @@ class FixtureQueries(unittest.TestCase):
         self.assertEqual(self.ids(out), ["tr-flash"])
         self.assertIn("已避開：tr-push、tr-wipe", out)
 
+    def record(self, name, body):
+        path = os.path.join(self.tmp.name, name)
+        Path(path).write_text(body, encoding="utf-8")
+        return path
+
+    SERIES = """# 某品牌 品牌筆記
+
+## 固定不變的
+- 顏色：#964B23
+
+## 用過紀錄
+| 日期 | 片名 | 開場 | 貫穿的動作 | 轉場 | 配樂 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 2026-10-01 | 第一支 | tt-rise：標題升起 | 無 | tr-flash | 鋼琴 |
+| 2026-11-01 | 第二支 | 提問 | old-wipe：色塊一路掃 | tr-flash | 吉他 |
+| 2026-12-01 | 第三支 | 提問 | tr-push：一路往右推 | tr-flash | 弦樂 |
+| 2026-12-20 | 第四支 | 數字 | 無 | tr-flash | 鼓 |
+
+## 不要做的
+- 無
+"""
+
+    def test_used_from_reads_the_opening_and_signature_moves_of_the_latest_films(self):
+        path = self.record("brand.md", self.SERIES)
+        code, out, err = self.q("--need", "換段落", "--used-from", path)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.ids(out), ["tr-flash"])          # 轉場欄的 tr-flash 不算：只避開開場與招牌動作
+        self.assertIn("已避開：tr-wipe、tr-push", out)          # 舊代號也認得；第一支（第四列以前）不在最近三支裡
+        self.assertIn("讀了最近 3 支", err)
+        code, out, _ = self.q("--need", "換段落", "--used-from", path, "--used-last", "1")
+        self.assertEqual(sorted(self.ids(out)), ["tr-flash", "tr-push", "tr-wipe"])   # 最後一列沒有代號，什麼都不避開
+        code, out, _ = self.q("--need", "換段落", "--used-from", path, "--used", "tr-flash", "--used-last", "2")
+        self.assertEqual(self.ids(out), ["tr-wipe"])
+
+    def test_used_from_a_record_without_the_table_is_a_note_not_an_error(self):
+        for name, body, said in (("none.md", "# 設計\n\n## 沿用規格\n- 配樂：鋼琴\n", "沒有標題含"),
+                                 ("empty.md", "## 用過紀錄\n| 日期 | 開場 |\n| :-- | :-- |\n", "還沒有資料列"),
+                                 ("cols.md", "## 用過紀錄\n| 日期 | 片名 |\n| :-- | :-- |\n| 1 | 甲 |\n", "沒有欄名含")):
+            with self.subTest(name):
+                code, out, err = self.q("--need", "換段落", "--used-from", self.record(name, body))
+                self.assertEqual(code, 0)
+                self.assertEqual(len(self.ids(out)), 3)
+                self.assertIn(said, err)
+
+    def test_used_from_a_missing_file_or_bad_count_is_exit_2(self):
+        self.assertEqual(self.q("--need", "換段落", "--used-from", os.path.join(self.tmp.name, "nope.md"))[0], 2)
+        self.assertEqual(self.q("--need", "換段落", "--used-from", self.record("b.md", self.SERIES), "--used-last", "0")[0], 2)
+
     def test_used_unknown_id_is_reported_not_fatal(self):
         code, out, _ = self.q("--need", "換段落", "--used", "nope")
         self.assertEqual(code, 0)
@@ -3804,11 +4306,15 @@ class FixtureQueries(unittest.TestCase):
         self.assertEqual(self.ids(out), ["pr-hold"])
 
     def test_nothing_found_prints_nearest_and_exits_1(self):
-        code, out, _ = self.q("--need", "數字比較表")
+        code, out, _ = self.q("--need", "表格欄位對齊方式")
         self.assertEqual(code, 1)
         self.assertIn("找不到符合的條目", out)
+        self.assertIn("--kind", out)
+
+    def test_a_longer_word_that_half_matches_is_found_not_refused(self):
+        code, out, _ = self.q("--need", "數字比較表")             # 2027-01-01 以前：整個詞沒命中就回 1
+        self.assertEqual(code, 0)
         self.assertIn("dt-count", out)
-        self.assertIn("--kind data", out)
 
     def test_nothing_found_because_of_filters_says_so(self):
         code, out, _ = self.q("--need", "換段落", "--kind", "data")
@@ -3900,6 +4406,31 @@ class RealCatalogQueries(unittest.TestCase):
             self.assertEqual(code, 0, media)
             code, out, _ = run(["--principles", "--media", media])
             self.assertEqual(code, 0, media)
+
+    def top3(self, words, media=None):
+        rows = P.select(C.load_catalog(None), words.split(), None, media)
+        return [entry["id"] for entry, _ in rows[:3]]
+
+    def test_ranking_on_the_sentences_of_the_real_footage_test(self):
+        """2027-01-01 實測 C13 的句子：單字命中（跳、亮、停）不可以把不相干的條目排到最前面。"""
+        numbers = self.top3("數字 跳 百分比 強調", "code-animation")
+        self.assertEqual(numbers[0], "web-text-count-up")
+        self.assertNotIn("sc-rhythm-interrupt-moves", numbers)                     # 「三段跳切」只中了一個「跳」
+        steps = self.top3("流程 一步一步 亮", "code-animation")
+        self.assertEqual(steps[0], "cm-timeline-nodes")
+        self.assertFalse({"iso-four-tone-shading", "iso-tone-hierarchy"} & set(steps))   # 立體圖明暗只中了一個「亮」
+        self.assertIn("lm-slow-push-hold", self.top3("鏡頭 推近 截圖", "code-animation"))
+        typing = self.top3("typewriter title")
+        self.assertGreaterEqual(sum("typewriter" in i for i in typing), 2, typing)
+        self.assertEqual(self.top3("柱狀圖 長出來 強調", "code-animation")[0], "sc-value-stagger-gradient")
+        self.assertEqual(self.top3("片尾 logo 停", "code-animation")[0], "sc-logo-shrink-wordmark-lockup")
+        self.assertEqual(self.top3("按鈕 點擊 選單", "code-animation")[0], "pattern-button-press")
+        self.assertEqual(self.top3("卡片 翻面 答案", "slides")[:2], ["sc-card-flip-reveal", "web-card-flip"])   # 原本就對的不變
+
+    def test_an_entry_about_the_word_is_not_pushed_last_by_its_own_avoid_line(self):
+        rows = P.select(C.load_catalog(None), ["數字", "跳"], None, "code-animation")
+        ids = [entry["id"] for entry, _ in rows]
+        self.assertLess(ids.index("web-text-count-up"), 3, ids[:5])
 
     def test_common_design_questions_find_entries(self):
         for words in (["換段"], ["標題"], ["數字"], ["流程"], ["按鈕"], ["片尾"], ["開場"], ["比較"]):
@@ -4048,6 +4579,38 @@ class Scan(unittest.TestCase):
         html = CLEAN.replace("const tl =", "document.body.insertAdjacentHTML('beforeend', '<div class=card></div>'); const tl =")
         report = R.scan_project(self.project(html))
         self.assertEqual(report["counts"].get("stagger-total"), None)
+        self.assertEqual(len(report["unmeasured"]), 1)
+
+    def pages(self, **files):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        for name, text in files.items():
+            path = os.path.join(folder, name.replace("__", os.sep) + ".html")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        return folder
+
+    PAGE = ('<template id="f"><div data-composition-id="f">%s</div><script>const tl = gsap.timeline({paused:true});\n'
+            'tl.fromTo(".item",{opacity:0},{opacity:1,duration:0.3,ease:"power2.out",stagger:%s},0.2);</script></template>')
+
+    def test_a_page_wrapped_in_a_template_is_measured(self):
+        """2027-01-01 實測 C13：子頁面都包在 <template> 裡，錯開總長永遠「未量」。"""
+        items = '<p class="item">一</p>' * 6
+        report = R.scan_project(self.pages(compositions__f1=self.PAGE % (items, "0.2")))
+        self.assertEqual(report["unmeasured"], [])
+        self.assertTrue(any("1.00 秒" in w["message"] for w in report["warnings"] if w["rule"] == "stagger-total"), report["warnings"])
+
+    def test_the_same_class_on_two_pages_is_not_added_up(self):
+        items = '<p class="item">一</p>' * 3
+        page = self.PAGE % (items, "0.2")                                    # 每頁 3 個、間隔 0.2 秒：實際 0.4 秒
+        report = R.scan_project(self.pages(compositions__f1=page, compositions__f2=page))
+        self.assertEqual([w for w in report["warnings"] if w["rule"] == "stagger-total"], [])
+        self.assertEqual(report["unmeasured"], [])
+
+    def test_a_page_that_clones_its_template_is_still_not_measured(self):
+        page = (self.PAGE % ('<p class="item">一</p>', "0.2")).replace("const tl", "host.appendChild(tpl.content.cloneNode(true)); const tl")
+        report = R.scan_project(self.pages(compositions__f1=page))
         self.assertEqual(len(report["unmeasured"]), 1)
 
     def test_cli_exit_codes(self):
@@ -4243,6 +4806,151 @@ class Helpers(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOTION_CRAFT_TESTS_TEST_MOTION_REVIEW_PY_8622D16DF0
+
+# motion-craft/tests/test_ref_breakdown.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/motion-craft/tests/test_ref_breakdown.py")"
+cat > "{{SYNC_ROOT}}/skills/motion-craft/tests/test_ref_breakdown.py" <<'AGENT_LAZYPACK_MOTION_CRAFT_TESTS_TEST_REF_BREAKDOWN_PY_5B0A187DE1'
+# -*- coding: utf-8 -*-
+"""ref_breakdown.py：本機參考片段密集抽格，找出動作起訖，寫拆解草稿；只吃本機檔。"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parent
+SCRIPT = TESTS.parent / "scripts" / "ref_breakdown.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(TESTS.parent / "scripts"))
+import ref_breakdown as R  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def flat(value):
+    return bytes([value]) * (R.W * R.H)
+
+
+def half(left, right, split):
+    """左邊 split 欄是 left，其餘是 right。"""
+    return bytes([left] * split + [right] * (R.W - split)) * R.H
+
+
+def call(*args):
+    return subprocess.run([sys.executable, str(SCRIPT)] + list(args), capture_output=True, text=True)
+
+
+class Numbers(unittest.TestCase):
+    def test_a_single_jump_is_a_hard_cut(self):
+        rows = R.frame_stats([flat(30)] * 5 + [flat(200)] * 5)
+        found = R.breakdown(rows, 10, 2.0)
+        self.assertEqual(len(found["runs"]), 1)
+        one = found["runs"][0]
+        self.assertEqual(one["candidates"][0], "hard-cut")
+        self.assertEqual((one["from_s"], one["to_s"], one["seconds"]), (2.4, 2.5, 0.1))
+        self.assertEqual((one["first_frame"], one["last_frame"]), (5, 6))
+
+    def test_a_bright_blip_is_a_flash_and_a_dark_one_a_dip(self):
+        flash = R.breakdown(R.frame_stats([flat(60)] * 4 + [flat(250), flat(250)] + [flat(70)] * 4), 10, 0.0)
+        self.assertIn("flash", flash["runs"][0]["candidates"])
+        dip = R.breakdown(R.frame_stats([flat(160)] * 4 + [flat(5), flat(5)] + [flat(170)] * 4), 10, 0.0)
+        self.assertIn("dip", dip["runs"][0]["candidates"])
+
+    def test_change_that_travels_across_the_picture_is_a_wipe_with_a_direction(self):
+        frames = [flat(20)] * 3 + [half(220, 20, split) for split in range(8, 64, 8)] + [flat(220)] * 3
+        found = R.breakdown(R.frame_stats(frames), 10, 0.0)
+        one = found["runs"][0]
+        self.assertIn("wipe", one["candidates"])
+        self.assertEqual(one["travel"], "右")
+        self.assertAlmostEqual(one["seconds"], 0.8, delta=0.11)
+
+    def test_small_moves_are_listed_even_when_the_clip_also_has_a_hard_cut(self):
+        """2027-01-01 實測 V23：有硬切的片段，畫面內的小動作（變化量 1–3）一段都沒列出來。"""
+        grow = [half(60, 30, split) for split in range(2, 14, 2)]                   # 左邊一條慢慢變寬：每格變化量約 1
+        frames = [flat(30)] * 4 + grow + [grow[-1]] * 6 + [flat(230)] * 6            # 小動作、停、硬切
+        rows = R.frame_stats(frames)
+        diffs = [row["diff"] for row in rows[1:]]
+        self.assertGreater(max(diffs), 20 * sorted(diffs)[len(diffs) // 2 + 4])       # 硬切比小動作大很多
+        found = R.breakdown(rows, 10, 0.0)
+        self.assertEqual(len(found["runs"]), 2, found["runs"])
+        self.assertLess(found["runs"][0]["peak_change"], 5)
+        self.assertEqual(found["runs"][1]["candidates"][0], "hard-cut")
+
+    def test_two_moves_give_the_rest_between_them(self):
+        frames = [flat(30)] * 5 + [flat(200)] * 10 + [flat(30)] * 5
+        found = R.breakdown(R.frame_stats(frames), 10, 0.0)
+        self.assertEqual(len(found["runs"]), 2)
+        self.assertEqual(found["rests_s"], [0.9])
+        self.assertEqual(found["start_to_start_s"], [1.0])
+
+    def test_a_still_stretch_has_no_runs(self):
+        self.assertEqual(R.breakdown(R.frame_stats([flat(90)] * 12), 10, 0.0)["runs"], [])
+
+    def test_the_draft_says_the_candidates_are_guesses_and_points_at_the_catalogue(self):
+        found = R.breakdown(R.frame_stats([flat(30)] * 5 + [flat(200)] * 5), 10, 2.0)
+        text = R.draft("ref.mp4", 2.0, 3.0, 10, 10, (4, 3), found, "live-footage")
+        for part in ("先打開 `sheet.jpg` 看", "候選（猜的）", "硬切", "motion_pick.py\" --kind transition", "--media live-footage",
+                     "不放進成品、不交付", "{{SYNC_ROOT}}"):
+            self.assertIn(part, text)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "缺少 ffmpeg／ffprobe")
+class Files(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.video = os.path.join(cls.tmp.name, "ref.mp4")
+        # 0–2 秒測試圖、2 秒硬切到色條、再 2 秒後硬切到另一張圖
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x203040:s=320x180:r=30:d=2",
+                        "-f", "lavfi", "-i", "smptebars=s=320x180:r=30:d=2", "-f", "lavfi", "-i", "color=c=0xe0e0d0:s=320x180:r=30:d=2",
+                        "-filter_complex", "[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]", "-map", "[v]", "-c:v", "libx264",
+                        "-preset", "ultrafast", "-pix_fmt", "yuv420p", cls.video], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def out(self, name):
+        return os.path.join(self.tmp.name, name)
+
+    def test_it_writes_a_sheet_a_record_and_a_draft(self):
+        done = call(self.video, "--from", "1", "--to", "5", "--out", self.out("a"))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        record = json.loads(Path(self.out("a"), "breakdown.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(record["frames"]), 40)
+        self.assertEqual([round(one["from_s"], 1) for one in record["runs"]], [1.9, 3.9])
+        self.assertTrue(all(one["candidates"][0] == "hard-cut" for one in record["runs"]))
+        self.assertGreater(os.path.getsize(self.out("a/sheet.jpg")), 2000)
+        text = Path(self.out("a"), "breakdown.md").read_text(encoding="utf-8")
+        self.assertIn("## 動作（2 段）", text)
+        self.assertIn("兩段之間停多久：1.90 秒", text)
+        again = call(self.video, "--from", "1", "--to", "5", "--out", self.out("a"))
+        self.assertEqual(again.returncode, 2)                 # 不蓋
+        self.assertIn("不蓋", again.stderr)
+
+    def test_a_still_range_is_exit_1_and_says_so(self):
+        done = call(self.video, "--from", "0.2", "--to", "1.5", "--out", self.out("still"))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("量不到畫面變化", Path(self.out("still"), "breakdown.md").read_text(encoding="utf-8"))
+
+    def test_links_missing_files_and_long_ranges_are_refused(self):
+        link = call("https://example.com/clip.mp4", "--from", "0", "--to", "2", "--out", self.out("x"))
+        self.assertEqual(link.returncode, 2)
+        self.assertIn("只吃本機檔", link.stderr)
+        self.assertFalse(os.path.exists(self.out("x")))
+        self.assertEqual(call(self.out("nope.mp4"), "--from", "0", "--to", "2", "--out", self.out("y")).returncode, 2)
+        self.assertEqual(call(self.video, "--from", "3", "--to", "2", "--out", self.out("z")).returncode, 2)
+        self.assertEqual(call(self.video, "--from", "9", "--to", "12", "--out", self.out("z")).returncode, 2)
+        long_ = call(self.video, "--from", "0", "--to", "6", "--fps", "30", "--out", self.out("z"))
+        self.assertEqual(long_.returncode, 0, long_.stderr)     # 180 格還在上限內
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOTION_CRAFT_TESTS_TEST_REF_BREAKDOWN_PY_5B0A187DE1
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

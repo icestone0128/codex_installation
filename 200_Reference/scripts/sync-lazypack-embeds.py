@@ -233,7 +233,12 @@ def link_guard(skill: str) -> list[str]:
     stays inside the skill folder is allowed: its real target is one of the files the backup
     walks. One that lands in a folder the backup leaves out (BACKUP_SKIPPED_DIRS), dangles,
     or loops is treated like one leading outside. Links on paths this version does not write
-    are not looked at: the install never touches them."""
+    are not looked at: the install never touches them.
+
+    The loop sits inside `$( )`. macOS's own bash (3.2) cannot parse a `case` pattern there
+    unless it opens with a parenthesis: it takes the pattern's `)` for the end of the
+    substitution. Every pattern in these lines is therefore written `(pattern)`; the tests
+    run each block with /bin/bash to keep it that way."""
     skipped = "|".join(f"*/{name}/*" for name in BACKUP_SKIPPED_DIRS)
     return [
         '  lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"',
@@ -242,13 +247,13 @@ def link_guard(skill: str) -> list[str]:
         '    lazypack_left="$lazypack_rel"',
         '    while [ -n "$lazypack_left" ]; do',
         '      lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"',
-        '      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac',
+        '      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac',
         '      [ -L "$lazypack_walk" ] || continue',
         '      lazypack_at="$lazypack_walk"',
         '      lazypack_hops=0',
         '      while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do',
         '        lazypack_next="$(readlink "$lazypack_at" || true)"',
-        '        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac',
+        '        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac',
         '        lazypack_hops=$((lazypack_hops + 1))',
         '      done',
         '      lazypack_to=""',
@@ -260,8 +265,8 @@ def link_guard(skill: str) -> list[str]:
         '        lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf \'%s/%s\' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"',
         '      fi',
         '      case "$lazypack_to/" in',
-        '        "$lazypack_real"/*)',
-        f'          case "/${{lazypack_to#"$lazypack_real"/}}/" in {skipped}) ;; *) continue ;; esac ;;',
+        '        ("$lazypack_real"/*)',
+        f'          case "/${{lazypack_to#"$lazypack_real"/}}/" in ({skipped}) ;; (*) continue ;; esac ;;',
         '      esac',
         '      printf \'  %s -> %s\\n\' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"',
         '      break',
@@ -312,7 +317,7 @@ def backup_preamble(skill: str, shipped: list[str] | None = None) -> list[str]:
         f'  if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq {same} "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then',
         '    lazypack_backup="$lazypack_last"',
         '    touch "$lazypack_backup"',
-        f'    printf \'%s\\n\' "{skill}：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"',
+        f'    printf \'%s\\n\' "{skill}：目前安裝的內容和上一份備份相同，沿用 ${{lazypack_backup}}，不再複製一份"',
         '  else',
         f'    lazypack_backup="{{{{SYNC_ROOT}}}}/backups/{skill}.bak.$(date +%Y%m%d-%H%M%S)"',
         '    while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done',
@@ -337,7 +342,7 @@ def backup_preamble(skill: str, shipped: list[str] | None = None) -> list[str]:
         '    ); then',
         '      if [ -d "$lazypack_backup" ]; then',
         '        if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi',
-        f'        printf \'%s\\n\' "{skill}：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2',
+        f'        printf \'%s\\n\' "{skill}：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${{lazypack_backup}}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2',
         '      else',
         f'        printf \'%s\\n\' "{skill}：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2',
         '      fi',
@@ -459,6 +464,11 @@ def build_embedded_section(path: Path, skills: list[str]) -> str:
     body = "\n\n".join(render_skill(skill) for skill in skills)
     script = wrap_install_script(f"set -e\n\n{body}")
     script_first, script_last = script.split("\n", 1)[0], script.rsplit("\n", 1)[1]
+    # An embedded file may itself hold a line of four or more backquotes (a Markdown sample).
+    # In a rendered page that line would close a four-backquote fence early, and the copy
+    # button would hand over a cut-off script. The fence is one longer than the longest run.
+    longest = max((len(run) for run in re.findall(r"(?m)^[ \t]*(`{4,})", script)), default=3)
+    fence = "`" * (longest + 1)
     section = f"""{start}
 
 ## 內建 Skill 完整安裝內容
@@ -473,9 +483,9 @@ def build_embedded_section(path: Path, skills: list[str]) -> str:
 
 兩種情況會直接停下、不安裝也不改任何檔：① 要安裝的檔或它上層的資料夾在你的技能資料夾裡是符號連結，而且指到技能資料夾以外（照裝會改到連結指向的內容，備份卻存不到）；先把那份內容自己留好，把連結換成一般的檔或資料夾再重跑。② 填進 `{{{{SYNC_ROOT}}}}` 的路徑含有 `$`、反引號、雙引號或反斜線，或以 `~` 開頭（開頭的 `$HOME/` 可以）；改填完整路徑。`{{{{SYNC_ROOT}}}}` 沒填、填成相對路徑或開頭多了空白時也一樣停下（不然會裝到終端機目前所在的資料夾底下）。
 
-````bash
+{fence}bash
 {script}
-````
+{fence}
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
 
@@ -712,6 +722,24 @@ SECTIONS = {
     ],
     "70-Motion-Craft-Skill-安裝.md": ["motion-craft"],
     "71-Reply-Drafter-Skill-安裝.md": ["reply-drafter"],
+    # 72 is not a skill: its checker is an embedded script, see SCRIPT_ITEMS.
+    "73-Admin-Docs-Skill-安裝.md": ["admin-docs"],
+    "74-Watch-Patrol-Skill-安裝.md": ["watch-patrol"],
+}
+
+# Items that carry a script from this repo (not a skill) between EMBEDDED_SCRIPT markers.
+# Script name in the marker -> path under 200_Reference/scripts/.
+SCRIPT_ITEMS = {
+    "34-Python-Tools-全域工具包安裝.md": {
+        "install_python_tools.sh": "python-tools/install_python_tools.sh",
+        "verify_python_tools.py": "python-tools/verify_python_tools.py",
+    },
+    # Item 46 carries a read-only checker for the Wrangler auth state.
+    "46-Cloudflare-D1-OAuth-安裝.md": {"check_wrangler_auth.py": "cloudflare/check_wrangler_auth.py"},
+    # Item 07 carries a read-only checker for the NotebookLM CLI, login files and MCP configs.
+    "07-連接-NotebookLM.md": {"check_notebooklm.py": "notebooklm/check_notebooklm.py"},
+    # Item 72 carries the read-only environment check a newcomer runs before anything else.
+    "72-新手第零步-環境健檢.md": {"env_doctor.py": "env_doctor.py"},
 }
 
 SINGLE_BLOCKS = {
@@ -795,34 +823,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
         reporter.emit(path, new_text, f"{filename}: {skill}")
 
-    python_tools_item = LAZYPACK / "34-Python-Tools-全域工具包安裝.md"
-    python_tool_scripts = {
-        "install_python_tools.sh": REPO
-        / "200_Reference"
-        / "scripts"
-        / "python-tools"
-        / "install_python_tools.sh",
-        "verify_python_tools.py": REPO
-        / "200_Reference"
-        / "scripts"
-        / "python-tools"
-        / "verify_python_tools.py",
-    }
-    emit_embedded_scripts(reporter, python_tools_item, python_tool_scripts)
-
-    # Item 46 carries a read-only checker for the Wrangler auth state.
-    cloudflare_item = LAZYPACK / "46-Cloudflare-D1-OAuth-安裝.md"
-    cloudflare_scripts = {
-        "check_wrangler_auth.py": REPO / "200_Reference" / "scripts" / "cloudflare" / "check_wrangler_auth.py",
-    }
-    emit_embedded_scripts(reporter, cloudflare_item, cloudflare_scripts)
-
-    # Item 07 carries a read-only checker for the NotebookLM CLI, login files and MCP configs.
-    notebooklm_item = LAZYPACK / "07-連接-NotebookLM.md"
-    notebooklm_scripts = {
-        "check_notebooklm.py": REPO / "200_Reference" / "scripts" / "notebooklm" / "check_notebooklm.py",
-    }
-    emit_embedded_scripts(reporter, notebooklm_item, notebooklm_scripts)
+    for filename, scripts in SCRIPT_ITEMS.items():
+        emit_embedded_scripts(
+            reporter,
+            LAZYPACK / filename,
+            {name: REPO / "200_Reference" / "scripts" / relative for name, relative in scripts.items()},
+        )
 
     ag_lazypack = ANTIGRAVITY_LAZYPACK / "01-antigravity-lazypack.md"
     ag_scripts = {

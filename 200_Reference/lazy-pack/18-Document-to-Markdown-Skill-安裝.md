@@ -331,7 +331,12 @@ scripts/proofread_recheck.py
 scripts/requirements-dnd.txt
 scripts/requirements-ocr.txt
 scripts/requirements.txt
+scripts/tests/fixtures/README.md
+scripts/tests/fixtures/recheck-handbook-errata.md
+scripts/tests/fixtures/recheck-handbook-new.md
+scripts/tests/fixtures/recheck-handbook-old.md
 scripts/tests/test_doc_to_md.py
+scripts/tests/test_ocr_vertical.py
 scripts/tests/test_ocr_workflow.py
 scripts/tests/test_proofread_recheck.py
 scripts/validate_kb.py
@@ -343,13 +348,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -361,8 +366,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -376,7 +381,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "doc-to-md：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "doc-to-md：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/doc-to-md.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -401,7 +406,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "doc-to-md：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "doc-to-md：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "doc-to-md：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -418,7 +423,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或資料夾轉成 Markdown，或校對長文件、書稿、出勘誤清單、複查新版時使用；含本機 OCR。"
 metadata:
-  version: "1.11.1"
+  version: "1.11.3"
   last-updated: "2026-12-30"
 ---
 
@@ -466,6 +471,8 @@ does not read itself.
   under `~/.codex/doc-to-md/`; the neutral command bridge avoids per-Agent
   runtime copies. The generic `python-tools-python` bridge is not guaranteed to
   include document-conversion dependencies.
+  When the router runs under a Python without RapidOCR, it switches the OCR
+  step to the fixed venv by itself, or prints the install step.
 - Do not create a temporary virtual environment during document conversion.
 - Use bundled scripts only as fallback when fixed installed programs are not
   available.
@@ -1641,6 +1648,12 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 
 **失敗政策**：頁碼格式錯、0、範圍反向或超出頁數，在建立輸出前就報錯。所有選取頁都抽不到文字（照片、手寫、太淡或全是空白頁）時整份失敗：結束代碼 1，manifest 的 `error` 寫明原因，`ocr_review.py` 不能確認，驗證與打包（含 `--allow-incomplete`）都拒絕；這類檔案改走 `--ocr off` 的看圖流程。沒有文字是因為頁面轉換失敗時，`error` 改寫第一個失敗原因，先排除再重跑。只有某一頁讀不到字（例如文件裡的照片頁）不會讓整份失敗，報告標出「沒有辨識出任何文字」，看圖後在註記區說明該頁是什麼。
 
+**直排頁**：行框多數高大於寬（至少 3 個、占兩字以上行框的一半）時視為直排，行序改成由右到左、同一欄由上到下；上下兩段的版面先上段再下段（只看長欄的高度重疊來分段，單獨一條長框併入最近的段），落在欄區內的短框（簽名、印章旁的字）照位置插入，欄區外的橫排字（圖說、頁碼）接在最後。該頁一律不鎖定，報告的該頁備註與結尾總結句都會點名直排頁（manifest `signals.vertical_text`、`vertical_reordered`、`vertical_bands`）。直排與橫排混排、超過兩段，或直排框只占三到五成（這時不重排）時，備註寫「這一頁是直排，行序可能不對，請對照原圖」（`vertical_unsure`）。2027-01-01 用 1923 年期刊三頁與兩張手寫稿實測，重排後首行回到最右一欄；段內有插圖或欄高參差很大的版面仍可能排錯。
+
+**繁體頁不再簡轉繁**：一頁裡「轉成簡體會變的字」比「轉成繁體會變的字」多，就當作已是繁體、整頁不轉，避免「余致力」被改成「餘致力」這類一字對多字的誤改；頁中夾的簡體字（手寫稿常見）照原樣保留，備註會寫明（`signals.kept_traditional`）。簡體頁照舊轉換。
+
+**換直譯器**：`doc_md_router.py` 在沒有 RapidOCR 的 Python（例如共用的 `python-tools-python`）下執行時，會試 `~/.codex/doc-to-md/venv` 的直譯器，能載入引擎就改用它跑 OCR 並印出一行 `[ROUTE]`；找不到才報錯並寫出安裝步驟。不會自動安裝任何東西。
+
 手寫、直排、表格、公式、印章遮字、低解析影像和複雜多欄內容不能靠這個 OCR 保證正確。表格與閱讀順序要由助手看圖確認；遇到無法辨識的內容，在註記區保留 `<!-- 待確認：原因 -->`，並停止最終交付。
 
 ## 校對步驟
@@ -1795,7 +1808,7 @@ python3 scripts/proofread_recheck.py "<書名>_勘誤_v1.md" \
 | 略過 | 沒有原文（版面條目）、原文和改法相同，或那一列的欄數比表頭多（儲存格裡的 `\|` 沒跳脫，說明欄會寫第幾行） | 人看頁面確認；欄數不對的在那個直線前補上反斜線再跑 |
 
 - 最後一行是給程式讀的：`RESULT fixed=… unchanged=… wrong=… not_found=… unsure=… skipped=… total=…`。加 `--strict` 時，只要有沒改、改錯、找不到原文、判斷不了的條目，或有欄數不對而沒比的列，就以 1 結束；`--json` 改輸出 JSON。
-- 比對會把全形半形當成相同、忽略所有空白與換行，也不把頁碼標記、HTML 註解、圖片行算進內文，所以跨行、跨頁的句子對得到。原文和改法只差在全形半形或空白的條目（例如半形逗號改全形）會自動改用嚴格比對，說明欄會寫。
+- 比對會把全形半形當成相同、忽略所有空白與換行，也不把頁碼標記、HTML 註解、圖片行算進內文；PDF 每一頁重複出現的頁首頁尾（每頁文字的第一行或最後一行、至少兩頁相同的短行，例如章名，以及單獨一行的頁碼）也先濾掉，所以跨行、跨頁的句子對得到。清單要改的剛好就是頁首頁尾時，那一條會改用沒濾掉的全文比。定位時先用長的前後文（兩邊夾，再來是「原文或改法加一邊的長前後文」），最後才用 3 個字的前後文去猜；猜到的位置既不是原文也不是改法、而改法其實已經出現在新版（原文一處都不剩、改法比舊版多）時，判「有改」並指到改法那一處。原文和改法只差在全形半形或空白的條目（例如半形逗號改全形）會自動改用嚴格比對，說明欄會寫。
 - 同一段原文在舊版出現好幾處時，每一處都查，說明欄列出各有幾處有改、沒改；全部都改了才算「有改」。
 - 沒給 `--old` 也能跑，但只能看新版裡還有沒有原文：分不出「改錯」和「找不到原文」，短的改法也無從確認是不是改在那一處（標「判斷不了」）。不到 4 個字的改法一律判斷不了，所以沒給 `--old` 又加 `--strict` 時，清單裡只要有這種條目就以 1 結束。所以第 1 步的舊版 Markdown 要留著。
 - 有給 `--old` 時，「沒改」只在新版那個位置和舊版一字不差時才標。疊字的修正（「目的的的方法」改成「目的的方法」）改好後前一個字和改法相同，仍然判成有改。
@@ -3359,6 +3372,52 @@ def installed_or_script(installed: tuple[Path, ...], script: Path) -> Optional[l
     return None
 
 
+def ocr_python_candidates() -> list[Path]:
+    """Interpreters that may hold the optional OCR packages: the fixed install's venv."""
+    venv = Path.home() / ".codex" / "doc-to-md" / "venv"
+    return [venv / "bin" / "python3", venv / "bin" / "python", venv / "Scripts" / "python.exe"]
+
+
+def ocr_python() -> Optional[str]:
+    """Another interpreter on this computer that can import the OCR engine, or None.
+
+    The generic shared Python has PyMuPDF but not RapidOCR, which install.sh
+    --with-ocr puts only in the converter's own venv; --ocr force then stopped
+    on a bare missing-module error (2027-01-01). Nothing is installed here.
+    """
+    # Compare paths as written: two venvs often link to the same base interpreter.
+    current = os.path.abspath(sys.executable)
+    home = os.path.abspath(sys.prefix)
+    for candidate in ocr_python_candidates():
+        try:
+            if (not candidate.is_file() or os.path.abspath(candidate) == current
+                    or os.path.abspath(candidate.parent.parent) == home):
+                continue
+            probe = subprocess.run(
+                [str(candidate), "-c", "import rapidocr, onnxruntime; rapidocr.RapidOCR; onnxruntime.InferenceSession"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if probe.returncode == 0:
+            return str(candidate)
+    return None
+
+
+def ocr_interpreter(reason: str) -> Optional[str]:
+    """Interpreter for ocr_to_md.py when this one lacks the engine; prints what was done."""
+    found = ocr_python()
+    if found:
+        print(f"[ROUTE] 目前的 Python 沒有 OCR 套件（{reason}），改用 {found}", flush=True)
+    return found
+
+
+def ocr_missing_message(reason: str) -> str:
+    return (f"[ERROR] OCR unavailable: {reason}\n"
+            "  本機 OCR 用的 rapidocr 只裝在轉檔工具自己的環境（~/.codex/doc-to-md/venv），這裡也找不到可用的那一份。\n"
+            "  下一步：先跑 scripts/install.sh --with-ocr（Windows 用 install.bat --with-ocr）裝好，"
+            "再用 doc-to-md 指令，或用 ~/.codex/doc-to-md/venv/bin/python3 執行 scripts/doc_md_router.py。")
+
+
 def import_fitz():
     try:
         import pymupdf as fitz  # type: ignore
@@ -3545,8 +3604,9 @@ def local_ocr_images(args: argparse.Namespace, input_path: Path, out_dir: Path, 
     """
     from ocr_to_md import IMAGE_EXTS, engine_available
     available, reason = engine_available()
-    if not available:
-        print(f"[ERROR] OCR unavailable: {reason}（裝 OCR：install.sh --with-ocr）", file=sys.stderr)
+    python = sys.executable if available else ocr_interpreter(reason)
+    if not python:
+        print(ocr_missing_message(reason), file=sys.stderr)
         return 2
     if input_path.is_dir():
         pictures = sorted(p for p in input_path.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
@@ -3560,7 +3620,7 @@ def local_ocr_images(args: argparse.Namespace, input_path: Path, out_dir: Path, 
         return 2
     codes = []
     for picture in pictures:
-        cmd = [sys.executable, str(scripts / "ocr_to_md.py"), str(picture), "-o", str(out_dir),
+        cmd = [python, str(scripts / "ocr_to_md.py"), str(picture), "-o", str(out_dir),
                "--output-mode", args.output_mode]
         if args.pages:
             cmd += ["--pages", args.pages]
@@ -3726,8 +3786,9 @@ def main() -> int:
         candidates = scan_pages(input_path)
         if candidates or args.ocr in LOCAL_OCR:
             available, reason = engine_available()
-            if available:
-                cmd = [sys.executable, str(scripts / "ocr_to_md.py"), str(input_path),
+            python = sys.executable if available else ocr_interpreter(reason)
+            if python:
+                cmd = [python, str(scripts / "ocr_to_md.py"), str(input_path),
                        "-o", str(out_dir), "--output-mode", args.output_mode]
                 if args.pages:
                     cmd.extend(["--pages", args.pages])
@@ -3742,7 +3803,7 @@ def main() -> int:
                 print(f"[ROUTE] Local OCR selected; scan pages={candidates}", flush=True)
                 return run(cmd)
             if args.ocr in LOCAL_OCR:
-                print(f"[ERROR] OCR unavailable: {reason}", file=sys.stderr)
+                print(ocr_missing_message(reason), file=sys.stderr)
                 return 2
             print(f"[ROUTE] OCR unavailable; using existing VLM fallback: {reason}", flush=True)
 
@@ -6284,6 +6345,162 @@ def column_order(lines: list[dict], width: float) -> tuple[list[dict], bool]:
     return sorted(left, key=reading_key) + sorted(right, key=reading_key), True
 
 
+def _extent(line: dict) -> tuple[float, float, float, float]:
+    xs = [x for x, _ in line["box"]]
+    ys = [y for _, y in line["box"]]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+VERTICAL_ASPECT = 1.5   # a text box this many times taller than wide is a vertical column
+VERTICAL_MIN = 3        # fewer tall boxes than this are a spine title or a side label
+VERTICAL_SHARE = 0.5    # from this share of tall boxes the page is reordered
+VERTICAL_HINT = 0.3     # between the two shares the page is only warned about
+LOOSE_SHARE = 0.25      # horizontal lines outside the columns that make the order doubtful
+
+
+def vertical_order(lines: list[dict], width: float = 0, height: float = 0) -> tuple[list[dict], dict]:
+    """Put a vertically set page in reading order: columns right to left, each top to bottom.
+
+    The engine returns boxes roughly left to right, so a vertical Chinese page
+    came out backwards (a 1925 manuscript began with its date line; measured
+    2027-01-01). A page counts as vertical when at least VERTICAL_MIN boxes of
+    two or more characters are taller than wide and they are at least
+    VERTICAL_SHARE of such boxes. Columns are first split into upper and lower
+    sections (old magazines set two blocks per page): the long columns are
+    grouped by how much their heights overlap, and every other box joins the
+    section it sits in. Horizontal lines outside every section (captions, page
+    numbers) keep the engine's order after the columns.
+
+    Returns the lines and ``{"vertical", "reordered", "unsure", "bands"}``.
+    ``unsure`` means the order cannot be trusted: the page mixes vertical and
+    horizontal text, or has more than two sections. ``lines`` itself is
+    returned when nothing was moved.
+    """
+    info = {"vertical": False, "reordered": False, "unsure": False, "bands": 0}
+    worded = [line for line in lines if len(line["text"].strip()) >= 2]
+
+    def is_tall(line):
+        x0, y0, x1, y1 = _extent(line)
+        return (y1 - y0) >= VERTICAL_ASPECT * max(1.0, x1 - x0)
+
+    tall = [line for line in worded if is_tall(line)]
+    if len(tall) < VERTICAL_MIN or len(tall) < VERTICAL_HINT * len(worded):
+        return lines, info
+    info["vertical"] = True
+    if len(tall) < VERTICAL_SHARE * len(worded):
+        info["unsure"] = True
+        return lines, info
+
+    longest = max(_extent(line)[3] - _extent(line)[1] for line in tall)
+    anchors = sorted((line for line in tall if _extent(line)[3] - _extent(line)[1] >= 0.5 * longest),
+                     key=lambda line: _extent(line)[1])
+    groups: list[list[dict]] = []
+    spans: list[list[float]] = []
+    for line in anchors:
+        _, top, _, end = _extent(line)
+        for group, span in zip(groups, spans):
+            if min(end, span[1]) - max(top, span[0]) >= 0.5 * (end - top):
+                group.append(line)
+                span[0], span[1] = min(span[0], top), max(span[1], end)
+                break
+        else:
+            groups.append([line])
+            spans.append([top, end])
+    # One long box alone is a running title or a signature, not a section of its own.
+    solid = [(g, s) for g, s in zip(groups, spans) if len(g) >= 2] or list(zip(groups, spans))[:1]
+    bands = [list(g) for g, _ in solid]
+    band_spans = [list(s) for _, s in solid]
+    placed = {id(line) for band in bands for line in band}
+
+    def nearest_band(line):
+        _, top, _, end = _extent(line)
+        def closeness(i):
+            a, b = band_spans[i]
+            overlap = min(end, b) - max(top, a)
+            return (overlap, -abs((top + end) / 2 - (a + b) / 2))
+        return max(range(len(bands)), key=closeness)
+
+    for line in tall:
+        if id(line) not in placed:
+            bands[nearest_band(line)].append(line)
+            placed.add(id(line))
+    boxes = []
+    for band in bands:
+        ext = [_extent(line) for line in band]
+        boxes.append((min(e[0] for e in ext), min(e[1] for e in ext), max(e[2] for e in ext), max(e[3] for e in ext)))
+    loose = []
+    for line in lines:
+        if id(line) in placed:
+            continue
+        x0, y0, x1, y1 = _extent(line)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        inside = [i for i, (a, b, c, d) in enumerate(boxes) if a <= cx <= c and b <= cy <= d]
+        if inside:  # a seal, a short signature or a stray mark between the columns
+            bands[inside[0]].append(line)
+        else:
+            loose.append(line)
+
+    def in_columns(band):
+        columns: list[list[dict]] = []
+        for line in sorted(band, key=lambda item: -(_extent(item)[0] + _extent(item)[2]) / 2):
+            x0, _, x1, _ = _extent(line)
+            if columns:
+                a, _, c, _ = _extent(columns[-1][0])
+                if min(x1, c) - max(x0, a) >= 0.5 * min(x1 - x0, c - a):
+                    columns[-1].append(line)
+                    continue
+            columns.append([line])
+        return [line for col in columns for line in sorted(col, key=lambda item: _extent(item)[1])]
+
+    order = sorted(range(len(bands)), key=lambda i: boxes[i][1])
+    ordered = [line for i in order for line in in_columns(bands[i])] + loose
+    stray = sum(len(line["text"].strip()) >= 3 for line in loose)
+    info.update(reordered=True, bands=len(bands),
+                unsure=len(bands) > 2 or stray >= LOOSE_SHARE * max(1, len(worded)))
+    return ordered, info
+
+
+def already_traditional(text: str, s2t, t2s) -> bool:
+    """True when ``text`` reads as Traditional Chinese, so s2t should leave it alone.
+
+    Character-level s2t still rewrites characters that are valid in both
+    scripts but map to another one: 余 (I) became 餘 in "余致力國民革命"
+    (measured 2027-01-01). A page where more characters would change going to
+    Simplified than going to Traditional is Traditional already.
+    """
+    if not text or s2t is None or t2s is None:
+        return False
+    to_trad, to_simp = s2t.convert(text), t2s.convert(text)
+    if len(to_trad) != len(text) or len(to_simp) != len(text):
+        return False  # cannot compare character by character: keep the old behaviour
+    simplified = sum(a != b for a, b in zip(text, to_trad))
+    traditional = sum(a != b for a, b in zip(text, to_simp))
+    return traditional > simplified
+
+
+def to_traditional(text: str, s2t, t2s) -> str:
+    """Simplified text converted to Traditional; Traditional text returned as it is."""
+    if s2t is None or already_traditional(text, s2t, t2s):
+        return text
+    return s2t.convert(text)
+
+
+VERTICAL_WARNING = "這一頁是直排，行序可能不對，請對照原圖"
+
+
+def vertical_summary(records: list[dict]) -> str:
+    """One line for the report and the log naming every vertical page, or ''."""
+    pages = [str(r["page"]) for r in records if r.get("signals", {}).get("vertical_text")]
+    if not pages:
+        return ""
+    unsure = [str(r["page"]) for r in records if r.get("signals", {}).get("vertical_unsure")]
+    line = (f"第 {'、'.join(pages)} 頁是直排：已試著排成由右到左、同一欄由上到下，"
+            "分段與行序仍可能不對，請逐頁對照原圖")
+    if unsure:
+        line += f"；其中第 {'、'.join(unsure)} 頁直排與橫排混在一起或分段不明，行序沒有把握"
+    return line + "。"
+
+
 def interleave(ocr_lines: list[dict], kept: list, page, scale: float) -> list[str]:
     """Slot kept text-layer lines among OCR lines by height; OCR order is untouched."""
     waiting = sorted(((sum(pixel_box(page, rect, scale)[1::2]) / 2, text) for text, rect in kept),
@@ -6319,6 +6536,15 @@ def page_notes(record: dict) -> list[str]:
         notes.append("依要求不採用文字層、整頁重新辨識" + same)
     if signals.get("columns_reordered"):
         notes.append("偵測到兩欄，已排成先左欄再右欄，請對照原圖確認順序")
+    if signals.get("vertical_text"):
+        if signals.get("vertical_reordered"):
+            bands = signals.get("vertical_bands") or 1
+            split = f"（上下 {bands} 段，先上段再下段）" if bands > 1 else ""
+            notes.append(f"偵測到直排，已排成由右到左、同一欄由上到下{split}，請對照原圖確認順序")
+        if signals.get("vertical_unsure") or not signals.get("vertical_reordered"):
+            notes.append(VERTICAL_WARNING + "（直排與橫排混在一起，或分段不明）")
+    if signals.get("kept_traditional"):
+        notes.append("本頁已是繁體，沒有再做簡轉繁（避免「余」變「餘」這類一字多義的誤改）；頁中夾的簡體字照原樣保留")
     if signals.get("rtl_text"):
         notes.append("文字層有由右到左的文字（阿拉伯文、希伯來文等）：抽出來的連寫字母可能前後對調，"
                      "同一行的數字和英文也可能換了位置，要對照頁圖")
@@ -6479,11 +6705,13 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
         run_dir.mkdir(parents=True, exist_ok=False)
         (run_dir / "assets/ocr").mkdir(parents=True)
         (run_dir / "review").mkdir()
-        converter = None
+        converter = back = None
         if convert_chinese:
             from opencc import OpenCC
             # Character conversion only: vocabulary rewriting can alter the author.
             converter = OpenCC("s2t")
+            # Decides whether a page is Traditional already (see already_traditional).
+            back = OpenCC("t2s")
         records = []
         page_blocks = []
         for n in selected:
@@ -6536,9 +6764,22 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                     kept = text_lines(page, visible_only=True) if usable and not ignore_text_layer else []
                     target = blank_out(image, page, [r for _, r in kept], scale) if kept else image
                     raw_lines, second, unread = read_twice(engine, target, two_pass)
-                    raw_lines, reordered = column_order(raw_lines, target.width)
+                    raw_lines, layout = vertical_order(raw_lines, target.width, target.height)
+                    reordered = False
+                    if not layout["vertical"]:
+                        raw_lines, reordered = column_order(raw_lines, target.width)
                     status, flags, signals = suspicious(raw_lines, second, target.width, target.height,
                                                         columns_resolved=reordered, unread=len(unread))
+                    if layout["vertical"]:
+                        # The order of a vertical page is a guess: never lock it.
+                        signals.update(vertical_text=True, vertical_reordered=layout["reordered"],
+                                       vertical_bands=layout["bands"])
+                        if layout["unsure"]:
+                            signals["vertical_unsure"] = True
+                        if layout["unsure"] or not layout["reordered"]:
+                            status = "需看圖"
+                        elif status == "未見疑點":
+                            status = "請檢查"
                     raw = "\n".join(interleave(raw_lines, kept, page, scale))
                     if reordered:
                         signals["columns_reordered"] = True
@@ -6558,7 +6799,9 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                     # Preserve a potentially missed illustration rather than declaring it text-only.
                     if len(page.find_tables().tables) or len(page.get_drawings()) >= 25:
                         status = "需看圖"
-                body = converter.convert(raw) if converter else raw
+                body = to_traditional(raw, converter, back)
+                if converter and body == raw and converter.convert(raw) != raw:
+                    signals["kept_traditional"] = True
                 body = body.rstrip("\n") + ("\n" if body else "")
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
@@ -6631,6 +6874,10 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
         if models is not None:
             report.append(f"OCR 模型 SHA-256：已和 RapidOCR 公布值核對 {len(models)} 個檔案" if models
                           else "OCR 模型 SHA-256：沒有核對到（讀不到 RapidOCR 的模型雜湊表）")
+        upright_pages = vertical_summary(records)
+        if upright_pages:
+            print(f"[OCR] {upright_pages}", flush=True)
+            report.append(upright_pages)
         advice = "" if run_error else review_load_advice(records)
         if advice:
             print(f"[OCR] {advice}", flush=True)
@@ -6902,7 +7149,7 @@ class ListError(Exception):
 class Doc:
     """一份文件整理後的樣子：比對用的字串，加上每個字回到原檔的位置與頁碼。"""
 
-    def __init__(self, raw: str, strict: bool = False):
+    def __init__(self, raw: str, strict: bool = False, drop_running: bool = True):
         self.raw = raw
         chars, back, pages = [], [], []
         skip = [False] * len(raw)
@@ -6917,6 +7164,7 @@ class Doc:
             for found in pattern.finditer(raw):
                 for i in range(found.start(), found.end()):
                     skip[i] = True
+        self.running_lines = _skip_running_lines(raw, skip, sorted(page_at)) if drop_running else 0
         page = None
         for i, ch in enumerate(raw):
             if i in page_at:
@@ -6946,6 +7194,49 @@ class Doc:
         if not self.pages:
             return None
         return self.pages[max(0, min(index, len(self.pages) - 1))]
+
+
+RUNNING_MAX = 24  # a running header or footer is a short line
+PAGE_NUMBER = re.compile(r"[-–—－\s]*(?:第\s*)?\d{1,4}(?:\s*頁)?[-–—－\s]*")
+
+
+def _skip_running_lines(raw: str, skip: list, page_starts: list) -> int:
+    """Mark the running headers and footers as skipped; return how many lines that was.
+
+    A PDF's page header (the chapter name) and footer (the page number) come out as the first or last
+    line of each page's text, so a sentence that runs over a page break gets them in its middle. A
+    short line that is the first line of at least two pages, or the last line of at least two, is
+    taken for one of those, and so is a bare page number in either place. Needs three pages or more.
+    """
+    if len(page_starts) < 3:
+        return 0
+    firsts, lasts = [], []
+    for index, start in enumerate(page_starts):
+        stop = page_starts[index + 1] if index + 1 < len(page_starts) else len(raw)
+        lines, at = [], start
+        for line in raw[start:stop].split("\n"):
+            span = (at, at + len(line))
+            at += len(line) + 1
+            shown = "".join(raw[i] for i in range(span[0], span[1]) if not skip[i]).strip()
+            if shown:
+                lines.append((fold(shown), span))
+        if lines:
+            firsts.append(lines[0])
+            if len(lines) > 1:
+                lasts.append(lines[-1])
+    dropped = 0
+    for group in (firsts, lasts):
+        seen: dict = {}
+        for key, _ in group:
+            seen[key] = seen.get(key, 0) + 1
+        numbers = sum(1 for key, _ in group if PAGE_NUMBER.fullmatch(key))
+        for key, (lo, hi) in group:
+            repeated = seen[key] >= 2 and len(key) <= RUNNING_MAX and not key.endswith(("。", "；", "，", "、", "："))
+            if repeated or (numbers >= 2 and PAGE_NUMBER.fullmatch(key)):
+                for i in range(lo, hi):
+                    skip[i] = True
+                dropped += 1
+    return dropped
 
 
 def _fold(ch: str, strict: bool) -> str:
@@ -7148,18 +7439,31 @@ def check_with_old(item: dict, old: Doc, new: Doc, original: str, suggestion: st
     for spot in spots:
         end = spot + len(original)
         hit, both_sides = None, None
-        for width in CONTEXTS:
-            left, right = old.text[max(0, spot - width):spot], old.text[end:end + width]
-            hit = _locate(new, used, left, right, room)
-            if hit:
-                both_sides = right
-                break
+
+        def two_sided(widths):
+            for width in widths:
+                left, right = old.text[max(0, spot - width):spot], old.text[end:end + width]
+                found = _locate(new, used, left, right, room)
+                if found:
+                    return found, right
+            return None, None
+
+        # 先用長的前後文兩邊夾；夾不到（旁邊也被改了）就看「原文或改法＋一邊的長前後文」在不在；
+        # 最後才用只有 3 個字的前後文去猜。3 個字的前後文在別處也常對得到（「十六、…如下：」），
+        # 先猜它會把已經照改的條目指到無關的一段。
+        hit, both_sides = two_sided(CONTEXTS[:2])
         if not hit:
             for width in CONTEXTS[:2]:
                 left, right = old.text[max(0, spot - width):spot], old.text[end:end + width]
                 hit = _one_sided(new, used, left, right, original, suggestion)
                 if hit:
                     break
+        if not hit:
+            hit, both_sides = two_sided(CONTEXTS[2:])
+            if hit and new.text[hit[0]:hit[1]] not in (original, suggestion):
+                better = _moved_fix(old, new, used, original, suggestion)
+                if better:
+                    hit, both_sides = better, None
         if not hit:
             outcomes.append((WRONG, "", None, "這一處的前後文在新版也變了（可能整段改寫或刪掉），請人工看"))
             continue
@@ -7176,6 +7480,20 @@ def check_with_old(item: dict, old: Doc, new: Doc, original: str, suggestion: st
         else:
             outcomes.append((WRONG, now, page, "現在寫成「%s」" % (new.excerpt(hit[0], hit[1], 0) or "（空）")))
     return _merge(outcomes)
+
+
+def _moved_fix(old: Doc, new: Doc, used: set, original: str, suggestion: str):
+    """短前後文猜到的位置不是原文也不是改法時的最後一查：改法是不是其實已經在新版。
+
+    條件都要成立才算：改法不是空的、至少 4 個字、不包含在原文裡；原文在新版一處都沒有了；
+    改法在新版出現的次數比舊版多。回傳改法在新版第一個還沒用過的位置。
+    """
+    if len(suggestion) < SHORT_ORIGINAL or suggestion in original or find_all(new.text, original):
+        return None
+    spots = [at for at in find_all(new.text, suggestion) if at not in used]
+    if not spots or len(find_all(new.text, suggestion)) <= len(find_all(old.text, suggestion)):
+        return None
+    return spots[0], spots[0] + len(suggestion)
 
 
 def _same_as_old(new: Doc, inner: int, original: str, right: str) -> bool:
@@ -7287,6 +7605,15 @@ def check_item(item: dict, docs: dict) -> dict:
         return result
     new = docs["new_strict"] if strict else docs["new"]
     old = docs.get("old_strict") if strict else docs.get("old")
+    # 頁首頁尾預設不算內文。清單要改的剛好就是頁首頁尾時，濾掉之後會對不到：改用沒濾的那一份。
+    tail = "_strict" if strict else ""
+    whole_new, whole_old = docs.get("new_whole" + tail), docs.get("old_whole" + tail)
+    missing = not find_all(old.text, original) if old else \
+        not find_all(new.text, original) and not (suggestion and find_all(new.text, suggestion))
+    if missing and whole_new is not None:
+        if (whole_old is not None and find_all(whole_old.text, original)) or \
+                (old is None and (find_all(whole_new.text, original) or (suggestion and find_all(whole_new.text, suggestion)))):
+            new, old = whole_new, whole_old if old is not None else None
     verdict = check_with_old(item, old, new, original, suggestion) if old else \
         check_without_old(item, new, original, suggestion)
     notes = [verdict.get("note", "")]
@@ -7303,6 +7630,12 @@ def recheck(items: list, new_raw: str, old_raw=None) -> list:
     docs = {"new": Doc(new_raw), "new_strict": Doc(new_raw, strict=True)}
     if old_raw is not None:
         docs["old"], docs["old_strict"] = Doc(old_raw), Doc(old_raw, strict=True)
+    if docs["new"].running_lines or (old_raw is not None and docs["old"].running_lines):
+        docs["new_whole"] = Doc(new_raw, drop_running=False)
+        docs["new_whole_strict"] = Doc(new_raw, strict=True, drop_running=False)
+        if old_raw is not None:
+            docs["old_whole"] = Doc(old_raw, drop_running=False)
+            docs["old_whole_strict"] = Doc(old_raw, strict=True, drop_running=False)
     return [check_item(item, docs) for item in items]
 
 
@@ -9221,6 +9554,227 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_DOC_TO_MD_PY_C55D405844
 
+# doc-to-md/scripts/tests/test_ocr_vertical.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_ocr_vertical.py")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_ocr_vertical.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_OCR_VERTICAL_PY_522FB72D20'
+#!/usr/bin/env python3
+"""Vertical (right-to-left) pages, text that is already Traditional, and the
+router's search for an interpreter that has the OCR packages.
+
+The order logic is tested with made-up text boxes, so no OCR engine is needed.
+PyMuPDF is replaced by an empty stand-in when it is missing: nothing here opens
+a document.
+"""
+from __future__ import annotations
+
+import io
+import sys
+import types
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+try:
+    import pymupdf  # noqa: F401
+except ImportError:
+    sys.modules["pymupdf"] = types.ModuleType("pymupdf")
+import ocr_to_md  # noqa: E402
+import doc_md_router  # noqa: E402
+
+
+def box(text, x, y, w, h):
+    return {"text": text, "score": 0.99, "box": [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]}
+
+
+def column(text, x, y=100, h=700, w=60):
+    return box(text, x, y, w, h)
+
+
+class VerticalOrder(unittest.TestCase):
+    def test_columns_are_read_from_the_right(self):
+        # The engine hands columns over left to right, as on the 1925 manuscript.
+        lines = [column("第五行文字很長", 100), column("第四行文字很長", 200), column("第三行文字很長", 300),
+                 column("第二行文字很長", 400), column("第一行文字很長", 500)]
+        ordered, info = ocr_to_md.vertical_order(lines, 700, 900)
+        self.assertEqual([x["text"][:3] for x in ordered], ["第一行", "第二行", "第三行", "第四行", "第五行"])
+        self.assertTrue(info["vertical"])
+        self.assertTrue(info["reordered"])
+        self.assertFalse(info["unsure"])
+        self.assertEqual(info["bands"], 1)
+
+    def test_pieces_of_one_column_run_top_to_bottom(self):
+        lines = [column("左欄文字很長", 100), column("右欄下半", 405, y=500, h=300),
+                 column("右欄上半", 400, y=100, h=300), column("中欄文字很長", 250)]
+        ordered, _ = ocr_to_md.vertical_order(lines, 600, 900)
+        self.assertEqual([x["text"] for x in ordered], ["右欄上半", "右欄下半", "中欄文字很長", "左欄文字很長"])
+
+    def test_upper_and_lower_sections_are_kept_apart(self):
+        upper = [column(f"上段第{n}行的文字", x, y=100, h=800) for n, x in ((3, 100), (2, 200), (1, 300))]
+        lower = [column(f"下段第{n}行的文字", x, y=1000, h=800) for n, x in ((3, 100), (2, 200), (1, 300))]
+        mixed = [upper[0], lower[0], upper[1], lower[1], upper[2], lower[2]]
+        ordered, info = ocr_to_md.vertical_order(mixed, 500, 2000)
+        self.assertEqual([x["text"][:4] for x in ordered],
+                         ["上段第1", "上段第2", "上段第3", "下段第1", "下段第2", "下段第3"])
+        self.assertEqual(info["bands"], 2)
+
+    def test_a_short_column_joins_the_section_it_sits_in(self):
+        upper = [column(f"上段第{n}行的文字", x, y=100, h=800) for n, x in ((2, 100), (1, 300))]
+        lower = [column(f"下段第{n}行的文字", x, y=1000, h=800) for n, x in ((2, 100), (1, 300))]
+        short = column("短行", 200, y=1100, h=200)
+        ordered, _ = ocr_to_md.vertical_order(upper + [short] + lower, 500, 2000)
+        self.assertEqual([x["text"][:4] for x in ordered],
+                         ["上段第1", "上段第2", "下段第1", "短行", "下段第2"])
+
+    def test_horizontal_page_is_left_alone(self):
+        lines = [box(f"這是橫排的第 {n} 行文字", 50, 50 + 40 * n, 500, 30) for n in range(10)]
+        ordered, info = ocr_to_md.vertical_order(lines, 600, 900)
+        self.assertIs(ordered, lines)
+        self.assertFalse(info["vertical"])
+
+    def test_few_tall_boxes_do_not_make_a_vertical_page(self):
+        lines = [box(f"這是橫排的第 {n} 行文字", 50, 50 + 40 * n, 400, 30) for n in range(10)]
+        lines += [column("側邊書名", 520, y=50, h=300, w=40)]
+        ordered, info = ocr_to_md.vertical_order(lines, 600, 900)
+        self.assertIs(ordered, lines)
+        self.assertFalse(info["vertical"])
+
+    def test_mixed_page_is_reordered_but_marked_unsure(self):
+        tall = [column("直排第三行文字", 100), column("直排第二行文字", 200), column("直排第一行文字", 300)]
+        flat = [box("橫排的圖說文字一", 400, 820, 300, 30), box("橫排的圖說文字二", 400, 860, 300, 30)]
+        ordered, info = ocr_to_md.vertical_order(tall + flat, 800, 900)
+        self.assertEqual([x["text"] for x in ordered[:3]], ["直排第一行文字", "直排第二行文字", "直排第三行文字"])
+        self.assertEqual([x["text"] for x in ordered[3:]], [x["text"] for x in flat])
+        self.assertTrue(info["unsure"])
+
+    def test_some_vertical_text_among_horizontal_is_only_warned_about(self):
+        flat = [box(f"這是橫排的第 {n} 行文字", 50, 50 + 40 * n, 300, 30) for n in range(5)]
+        tall = [column("直排甲行", 400, h=300), column("直排乙行", 480, h=300), column("直排丙行", 560, h=300)]
+        ordered, info = ocr_to_md.vertical_order(flat + tall, 700, 900)
+        self.assertEqual([x["text"] for x in ordered], [x["text"] for x in flat + tall])
+        self.assertTrue(info["vertical"])
+        self.assertFalse(info["reordered"])
+        self.assertTrue(info["unsure"])
+
+
+class VerticalNotes(unittest.TestCase):
+    def notes(self, **signals):
+        return ocr_to_md.page_notes({"signals": signals, "method": "ocr", "flagged_lines": []})
+
+    def test_reordered_page_says_so(self):
+        text = "／".join(self.notes(vertical_text=True, vertical_reordered=True, vertical_bands=2))
+        self.assertIn("直排", text)
+        self.assertIn("由右到左", text)
+        self.assertIn("上下 2 段", text)
+        self.assertIn("對照原圖", text)
+
+    def test_unsure_page_carries_the_plain_warning(self):
+        text = "／".join(self.notes(vertical_text=True, vertical_unsure=True))
+        self.assertIn("這一頁是直排，行序可能不對，請對照原圖", text)
+
+    def test_horizontal_page_has_no_vertical_note(self):
+        self.assertNotIn("直排", "／".join(self.notes()))
+
+    def test_run_summary_names_the_vertical_pages(self):
+        records = [{"page": 1, "signals": {}}, {"page": 2, "signals": {"vertical_text": True}},
+                   {"page": 5, "signals": {"vertical_text": True, "vertical_unsure": True}}]
+        line = ocr_to_md.vertical_summary(records)
+        self.assertIn("2、5", line)
+        self.assertIn("直排", line)
+        self.assertIn("對照原圖", line)
+        self.assertEqual(ocr_to_md.vertical_summary(records[:1]), "")
+
+
+class FakeChars:
+    """Character tables standing in for OpenCC's s2t and t2s."""
+
+    def __init__(self, table):
+        self.table = table
+
+    def convert(self, text):
+        return "".join(self.table.get(ch, ch) for ch in text)
+
+
+S2T = FakeChars({"余": "餘", "国": "國", "发": "發", "这": "這", "们": "們", "后": "後"})
+T2S = FakeChars({"餘": "余", "國": "国", "發": "发", "這": "这", "們": "们", "後": "后", "盡": "尽", "與": "与"})
+
+
+class AlreadyTraditional(unittest.TestCase):
+    def test_traditional_text_keeps_its_one_to_many_characters(self):
+        text = "余致力國民革命凡四十年，其目的在求中國之自由平等。余因盡瘁國事"
+        self.assertTrue(ocr_to_md.already_traditional(text, S2T, T2S))
+        self.assertEqual(ocr_to_md.to_traditional(text, S2T, T2S), text)
+
+    def test_simplified_text_is_still_converted(self):
+        text = "这是我们的国家，发展之后"
+        self.assertFalse(ocr_to_md.already_traditional(text, S2T, T2S))
+        self.assertEqual(ocr_to_md.to_traditional(text, S2T, T2S), "這是我們的國家，發展之後")
+
+    def test_text_without_telling_characters_is_converted_as_before(self):
+        self.assertFalse(ocr_to_md.already_traditional("一二三 ABC", S2T, T2S))
+        self.assertEqual(ocr_to_md.to_traditional("余下的一二三", S2T, T2S), "餘下的一二三")
+
+    def test_no_converter_means_no_change(self):
+        self.assertEqual(ocr_to_md.to_traditional("这是", None, None), "这是")
+
+
+class RouterFindsOcrPython(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.png = self.root / "shot.png"
+        self.png.write_bytes(b"not a real picture; the router only checks the suffix")
+
+    def route(self, found):
+        err, out = io.StringIO(), io.StringIO()
+        with patch.object(sys, "argv", ["doc-to-md", str(self.png), "--ocr", "force", "--bundled-only"]), \
+                patch.object(ocr_to_md, "engine_available", return_value=(False, "No module named 'rapidocr'")), \
+                patch.object(doc_md_router, "ocr_python", return_value=found), \
+                patch.object(doc_md_router, "run", return_value=0) as run, \
+                redirect_stderr(err), redirect_stdout(out):
+            code = doc_md_router.main()
+        return code, [call.args[0] for call in run.call_args_list], out.getvalue(), err.getvalue()
+
+    def test_uses_the_interpreter_that_has_the_engine(self):
+        other = "/opt/made-up/venv/bin/python3"  # secret-scan: allow (made-up test value)
+        code, calls, out, _ = self.route(other)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], other)
+        self.assertTrue(calls[0][1].endswith("ocr_to_md.py"))
+        self.assertIn("改用", out)
+
+    def test_without_one_the_error_gives_the_next_step(self):
+        code, calls, _, err = self.route(None)
+        self.assertEqual(code, 2)
+        self.assertEqual(calls, [])
+        self.assertIn("rapidocr", err)
+        self.assertIn("--with-ocr", err)
+        self.assertIn("doc-to-md/venv", err)
+
+    def test_probe_skips_the_running_interpreter_and_missing_ones(self):
+        missing = self.root / "nowhere" / "python3"
+        with patch.object(doc_md_router, "ocr_python_candidates", return_value=[Path(sys.executable), missing]):
+            self.assertIsNone(doc_md_router.ocr_python())
+
+    def test_probe_accepts_an_interpreter_whose_check_passes(self):
+        good = self.root / "python3"
+        good.write_text("", encoding="utf-8")
+        done = types.SimpleNamespace(returncode=0)
+        with patch.object(doc_md_router, "ocr_python_candidates", return_value=[good]), \
+                patch.object(doc_md_router.subprocess, "run", return_value=done) as probe:
+            self.assertEqual(doc_md_router.ocr_python(), str(good))
+        self.assertEqual(probe.call_args.args[0][0], str(good))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_OCR_VERTICAL_PY_522FB72D20
+
 # doc-to-md/scripts/tests/test_ocr_workflow.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_ocr_workflow.py")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_ocr_workflow.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_OCR_WORKFLOW_PY_29A37EBDD1'
@@ -9360,6 +9914,7 @@ class OCRContracts(unittest.TestCase):
         for mode, expected in (("auto", 0), ("force", 2)):
             with patch.object(sys, "argv", ["doc-to-md", str(self.pdf), "--ocr", mode, "--bundled-only"]), \
                  patch.object(ocr_to_md, "engine_available", return_value=(False, "simulated unavailable")), \
+                 patch.object(doc_md_router, "ocr_python", return_value=None), \
                  patch.object(doc_md_router, "run", return_value=0) as run:
                 self.assertEqual(doc_md_router.main(), expected)
                 if mode == "auto":
@@ -10532,6 +11087,7 @@ class RouterLocalOcr(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         with patch.object(sys, "argv", ["doc-to-md", str(self.png), "--ocr", "force", "--bundled-only"]), \
                 patch.object(ocr_to_md, "engine_available", return_value=(False, "simulated")), \
+                patch.object(doc_md_router, "ocr_python", return_value=None), \
                 patch.object(doc_md_router, "run", return_value=0) as run:
             self.assertEqual(doc_md_router.main(), 2)
             run.assert_not_called()
@@ -11359,6 +11915,47 @@ class ReviewFindings(unittest.TestCase):
         self.assertEqual(self.both([("研究顯", "研究顯示")], "研究顯示", "研究顯"), [pr.FIXED])
         self.assertEqual(self.both([("研究顯示", "研究顯")], "研究顯示", "研究顯示"), [pr.UNCHANGED])
 
+    def test_real_handbook_pages_all_fifteen_are_judged_right(self):
+        """2027-01-01 實測：兩版公開的公文手冊（節錄）加 15 條勘誤，人工核對過的答案。"""
+        folder = Path(__file__).resolve().parent / "fixtures"
+        items = pr.load_items(folder / "recheck-handbook-errata.md")
+        results = pr.recheck(items, (folder / "recheck-handbook-new.md").read_text(encoding="utf-8"),
+                             (folder / "recheck-handbook-old.md").read_text(encoding="utf-8"))
+        got = {str(r["id"]): r["status"] for r in results}
+        want = {"1": pr.FIXED, "2": pr.FIXED, "3": pr.FIXED, "4": pr.FIXED, "5": pr.FIXED, "6": pr.WRONG,
+                "7": pr.WRONG, "8": pr.UNCHANGED, "9": pr.UNCHANGED, "10": pr.UNCHANGED, "11": pr.WRONG,
+                "12": pr.NOT_FOUND, "13": pr.SKIPPED, "14": pr.UNCHANGED, "15": pr.SKIPPED}
+        self.assertEqual(got, want)
+        first = next(r for r in results if str(r["id"]) == "1")
+        self.assertIn("注意事項如下", first["now"])
+        self.assertNotIn("公文製作一般原則", first["now"])
+
+    def test_running_header_between_two_pages_does_not_break_a_sentence(self):
+        def book(pages):
+            return "".join("<!-- source-page: %d -->\n## 來源第 %d 頁\n\n第三章　收文處理\n%s\n- %d -\n\n" % (n, n, text, n)
+                           for n, text in enumerate(pages, 1))
+        old = book(["第一頁的內容到這裡。應以電話或書面向原發文機關查", "詢。第二頁接著寫。", "第三頁沒有別的事。"])
+        self.assertEqual(self.both([("應以電話或書面向原發文機關查詢。", "應以電話或書面向原發文機關查明。")], old, old), [pr.UNCHANGED])
+        new = old.replace("查\n", "查\n", 1).replace("詢。第二頁", "明。第二頁")
+        self.assertEqual(self.both([("應以電話或書面向原發文機關查詢。", "應以電話或書面向原發文機關查明。")], new, old), [pr.FIXED])
+        # 頁首本身就是勘誤對象時照樣對得到。
+        fixed = old.replace("第三章　收文處理", "第三章　收文")
+        self.assertEqual(self.both([("第三章收文處理", "第三章收文")], fixed, old), [pr.FIXED])
+        self.assertEqual(self.both([("第三章收文處理", "第三章收文")], old, old), [pr.UNCHANGED])
+        # 只有一頁，或每頁第一行都不一樣：什麼都不濾。
+        plain = "<!-- source-page: 1 -->\n甲甲甲。\n<!-- source-page: 2 -->\n乙乙乙。\n<!-- source-page: 3 -->\n丙丙丙。\n"
+        self.assertEqual(pr.Doc(plain).text, "甲甲甲。乙乙乙。丙丙丙。")
+
+    def test_fix_is_found_where_it_belongs_before_a_short_context_guess(self):
+        old = ("十六、公文製作一般原則如下：（一）文字使用應儘量明白曉暢。中間還有很多別的內容，這裡省略不寫。"
+               "即時決定明確批示。三十六、回稿、清稿應注意事預如下：（一）稿件於送會或陳判過程中，如改動較多。")
+        new = old.replace("即時決定明確批示。三十六、", "即時決定並明確批示。卅六、").replace("注意事預", "注意事項")
+        self.assertEqual(self.both([("回稿、清稿應注意事預如下", "回稿、清稿應注意事項如下")], new, old), [pr.FIXED])
+        self.assertEqual(self.both([("回稿、清稿應注意事預如下", "回稿、清稿應注意事項如下")],
+                                   new.replace("注意事項", "注意事預"), old), [pr.UNCHANGED])
+        self.assertEqual(self.both([("回稿、清稿應注意事預如下", "回稿、清稿應注意事項如下")],
+                                   new.replace("注意事項如下", "留意的事情如下"), old), [pr.WRONG])
+
     def test_without_old_original_turned_into_another_typo(self):
         result = status("權力義務", "權利", "本約之權益義務如下。甲方的權利不得轉讓。")
         self.assertEqual(result["status"], pr.UNSURE)
@@ -11546,6 +12143,3327 @@ class CommandLine(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_PROOFREAD_RECHECK_PY_5C1217A7B8
+
+# doc-to-md/scripts/tests/fixtures/README.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/README.md")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/README.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_README_MD_2AB091B5ED'
+# 測試用節錄
+
+`recheck-handbook-old.md`、`recheck-handbook-new.md` 是行政院《文書處理手冊》兩個公開版本（政府公文書）經 `doc-to-md` 轉檔後的節錄，只留勘誤條目前後幾頁；`recheck-handbook-errata.md` 是為了測試寫的 15 條勘誤。`test_proofread_recheck.py` 用它們驗證：新版已照改的條目不被短前後文帶去別處、跨頁句子不被頁首打斷。
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_README_MD_2AB091B5ED
+
+# doc-to-md/scripts/tests/fixtures/recheck-handbook-errata.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/recheck-handbook-errata.md")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/recheck-handbook-errata.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_ERRATA_MD_EAF51F28B5'
+# 文書處理手冊 勘誤 v1（測試用；舊版＝112 年 6 月 8 日版，新版＝112 年 9 月版）
+
+## 一定要改
+
+| 編號 | 位置 | 類型 | 原文 | 改法 | 原因 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 1 | 第三十六點 | 錯別字 | 回稿、清稿應注意事預如下 | 回稿、清稿應注意事項如下 | 「預」應為「項」 |
+| 2 | 第十一點 | 數字寫法 | 依中央行政機關組織基準法第八條第二項規定 | 依中央行政機關組織基準法第8條第2項規定 | 條次改阿拉伯數字 |
+| 3 | 陳核注意事項（一） | 數字寫法 | 應視其性質，依第三十七點規定使用公文夾遞送 | 應視其性質，依第37點規定使用公文夾遞送 | 點次改阿拉伯數字 |
+| 4 | 公文夾尺寸 | 符號 | 以長x寬為56 x 40公分 | 以長×寬為56×40公分 | 乘號不用英文字母 x |
+| 5 | 第五十九點 | 數字寫法 | 法施行細則第十七條第一項規定辦理 | 法施行細則第17條第1項規定辦理 | 條次改阿拉伯數字 |
+| 6 | 人民陳情案件 | 缺漏 | 依據行政程序法第七章 | 依據行政程序法第七章（陳情） | 補章名 |
+| 7 | 第十六點（一） | 數字寫法 | 以達到公文程式條例第八條所規定 | 以達到公文程式條例第 8 條規定 | 條次改阿拉伯數字並刪「所」 |
+
+## 建議改
+
+| 編號 | 位置 | 類型 | 原文 | 改法 | 原因 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 8 | 內文（1） | 重複 | 中文字體及併同於中文中使用之標點符號應以全形為之。 | 中文字體及中文中使用之標點符號應以全形為之。 | 「併同於」多餘 |
+| 9 | 收文（一） | 用詞 | 應以電話或書面向原發文機關查詢。 | 應以電話或書面向原發文機關查明。 | 用詞 |
+| 10 | 第十一點 | 缺漏 | 得就授權範圍訂定分層負責明細表。 | 得就授權範圍訂定分層負責明細表，並公告之。 | 補公告 |
+| 11 | 分項標號 | 全形半形 | 但其中“（）”以半形為之 | 但其中“()”以半形為之 | 說半形卻印全形括號 |
+
+## 作者自己決定
+
+| 編號 | 位置 | 類型 | 原文 | 改法 | 原因 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 12 | 不明 | 語氣 | 文書處理手冊是一本好讀的書 | 文書處理手冊是一本實用的書 | 故意抄一段舊版沒有的原文 |
+| 13 | PDF 10 | 版面 |  | 附件 3 移到本點後面 | 版面條目，沒有原文 |
+| 14 | 多處 | 重複 | （格式如附件3）。 | （刪除） | 多處出現的刪除條目 |
+| 15 | 不明 | 標點 | 簽|稿 | 簽、稿 | 儲存格裡直線沒跳脫 |
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_ERRATA_MD_EAF51F28B5
+
+# doc-to-md/scripts/tests/fixtures/recheck-handbook-new.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/recheck-handbook-new.md")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/recheck-handbook-new.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_NEW_MD_7EEAAFE5D0'
+---
+title: "wenshu-v7"
+author: "Unknown"
+source: "wenshu-v7.pdf"
+format: PDF
+pages: 160
+converted_at: "2027-01-01 19:15"
+output_mode: combined
+layout: page-adjacent
+visual_items: 0
+---
+
+# wenshu-v7
+
+> 圖像以「來源頁文字之後」的頁面相鄰方式排列，並非依 PDF 座標定位。
+
+<!-- source-page: 6 -->
+## 來源第 6 頁
+
+文書處理手冊
+中華民國74 年12 月24 日
+行政院臺74 文字第23076 號函修正附件13
+中華民國78 年9 月27 日
+行政院臺78 秘字第25146 號函修正三十四之( 六)
+中華民國78 年12 月1 日
+行政院臺78 秘字第30177 號函修正二十三之( 二) 之１
+中華民國79 年11 月2 日
+行政院臺79 秘字第31735 號函修正附件13、14
+中華民國82 年8 月6 日
+行政院臺82 秘字第2831 號函修正八十四暨附件2、3、4、7、8、
+10、11、12、15、16、17、18、20、21、22
+中華民國87 年3 月26 日
+行政院臺87 秘字第12598 號函修正文書處理部分
+中華民國89 年8 月16 日
+行政院臺89 秘字第24413 號函修正文書處理部分
+中華民國90 年2 月13 日
+行政院臺90 秘字第008871 號函修正八十一
+中華民國93 年1 月8 日
+行政院院臺秘字第0930080052-C 號函修正文書處理部分
+中華民國93 年6 月29 日
+行政院院臺秘字第0930086517 號函修正文書處理部分
+中華民國93 年12 月1 日
+行政院院臺秘字第0930091795 號函修正文書處理部分
+中華民國99 年1 月22 日
+行政院院臺秘字第0990091522 號函修正
+中華民國104 年4 月28 日
+行政院院臺綜字第1040130453 號函修正
+中華民國108 年11 月25 日
+行政院院臺綜字第1080195360 號函修正文書保密部分
+中華民國112 年6 月8 日
+行政院院臺綜字第1125010368 號函修正
+
+<!-- source-page: 7 -->
+## 來源第 7 頁
+
+文書處理手冊
+壹、總述
+一、本手冊所稱文書，指處理公務或與公務有關，不論其形式或性
+質如何之一切資料。凡機關與機關或機關與人民往來之公文
+書，機關內部通行之文書，以及公文以外之文書而與公務有關
+者，均包括在內。
+二、文書製作應採由左至右之橫行格式。
+三、檢察機關之起訴書、行政機關之訴願決定書、外交機關之對外
+文書、僑務機關與海外僑胞、僑團間往來之文書、軍事機關部
+隊有關作戰及情報所需之特定文書或其他適用特定業務性質之
+文書等，除法律別有規定者外，均得依據需要自行規定其文書
+之格式，並應遵守由左至右之橫行格式原則。
+四、本手冊所稱文書處理，指文書自收文、創簽稿起至存查、簽
+結、發文、歸檔止之全部流程，分為下列步驟：
+( 一) 收文處理：簽收、拆驗、分文、編號、登錄、傳遞。
+( 二) 文件簽辦：擬辦、送會、陳核、核定。
+( 三) 文稿擬判：擬稿、會稿、核稿、判行。
+( 四) 發文處理：繕印、校對、蓋印及簽署、編號、登錄、封發、
+送達。
+( 五) 歸檔處理：依檔案法及其相關規定辦理。
+五、機關公文以電子交換行之者，其交換機制、收發文處理程序及
+應注意事項，電子認證及中文碼傳送原則等，依機關公文電子
+交換作業辦法及「文書及檔案管理電腦化作業規範」辦理。
+六、機關公文以電子文件處理者，其資訊安全管理措施，應依資通
+安全管理法與其子法及「公文電子交換系統資訊安全管理規
+
+<!-- source-page: 8 -->
+## 來源第 8 頁
+
+壹、總述
+範」等安全規範辦理。各機關如有其他特殊需求，得依需要自
+行訂定相關規範。
+七、機關對人民、法人或其他非法人團體之文書以電子交換行之
+者，應依機關公文傳真作業辦法及機關公文電子交換作業辦法
+辦理。
+八、機關公文得採線上簽核，將公文之處理以電子方式在安全之網
+路作業環境下，採用電子認證、權限控管或其他安全管制措施
+並在確保電子文件之可認證性下，進行線上傳遞、簽核工作。
+各機關實施公文線上簽核採電子認證者，應依「文書及檔案管
+理電腦化作業規範」辦理。
+九、各機關之文書處理電子化作業，應與檔案管理結合，並依行政
+院訂定之相關規定辦理；對適合電子交換之公文，應以電子交
+換行之。
+十、文書除稿本外，必要時得視其性質及適用範圍，區分為正本、
+副本、抄本（件）、影印本或譯本。正本及副本，均用規定公
+文紙繕印，蓋用印信或章戳；以電子文件行之者，得不蓋用印
+信或章戳，並應附加電子簽章。抄本（件）及譯本，無須加蓋
+印信或章戳。抄本（件）、影印本及譯本，其文面應分別標示
+「抄本（件）」、「影印本」及「譯本」。
+十一、各機關為實施分層負責，逐級授權，依中央行政機關組織基
+準法第8條第2項規定，得就授權範圍訂定分層負責明細表。
+十二、各層決定之案件，其對外行文所用名義，應分別規定。凡性
+質以用本機關為宜者，雖可授權第2 層或第3 層決定，仍以
+機關名義行文。凡性質以用單位名義為宜者，可由單位主管
+逕行決定，並以該單位名義行文。
+
+<!-- source-page: 9 -->
+## 來源第 9 頁
+
+文書處理手冊
+十三、依分層負責之規定處理文書，如遇特別案件，必須為緊急之
+處理時，次一層主管得依其職掌，先行處理，再補陳核判。
+十四、第2 層、第3 層直接處理之案件，必要時得敘明「來（受）
+文機關」、「案由」及「處理情形」、「發文日期字號」等，
+定期列表陳報首長核閱。下級機關被授權處理之案件，得比
+照辦理。
+貳、公文製作
+十五、公文程式之類別說明如下：
+( 一) 公文分為「令」、「呈」、「咨」、「函」、「公告」、「其
+他公文」6 種：
+１、令：公布法律、發布法規命令、解釋性規定與裁量基準之
+行政規則及人事命令時使用。
+２、呈：對總統有所呈請或報告時使用。
+３、咨：總統與立法院、監察院公文往復時使用。
+４、函：各機關處理公務有下列情形之一時使用：
+(１) 上級機關對所屬下級機關有所指示、交辦、批復時。
+(２) 下級機關對上級機關有所請求或報告時。
+(３) 同級機關或不相隸屬機關間行文時。
+(４) 民眾與機關間之申請與答復時。
+５、公告：各機關就主管業務或依據法令規定，向公眾或特定
+之對象宣布周知時使用。
+６、其他公文：其他因辦理公務需要之文書，例如：
+(１) 書函：
+
+<!-- source-page: 10 -->
+## 來源第 10 頁
+
+貳、公文製作
+甲、於公務未決階段需要磋商、徵詢意見或通報時使
+用。
+乙、舉凡答復內容無涉准駁、解釋之簡單案情，寄送普
+通文件、書刊，或為一般聯繫、查詢等事項行文
+時均可使用，其性質不如函之正式性。
+(２) 開會通知單或會勘通知單：召集會議或辦理會勘時使用
+（格式如附件1）。
+(３) 公務電話紀錄：凡公務上聯繫、洽詢、通知等可以電話
+簡單正確說明之事項，經通話後，發（受）話人如認有
+必要，可將通話紀錄作成2份，以1份送達受（發）話人
+簽收，雙方附卷，以供查考（格式如附件2）。
+(４) 手諭：機關長官對所屬有所指示或交辦時使用。
+(５) 簽：承辦人員就職掌事項，或下級機關首長對上級機關
+首長有所陳述、請示、請求、建議時使用。
+(６) 報告：公務用報告如調查報告、研究報告、評估報告
+等；或機關所屬人員就個人事務有所陳請時使用。
+(７) 箋函：以個人名義於洽商或回復公務時使用（箋函作法
+舉例見附錄5）。
+(８) 便簽：以單位名義於洽商或回復公務時使用。
+(９) 聘書：聘用人員時使用。
+(１０) 證明書：對人、事、物之證明時使用。
+(１１) 證書或執照：對個人或團體依法令規定取得特定資格
+時使用。
+(１２) 契約書：當事人雙方意思表示一致，成立契約關係時
+使用。
+
+<!-- source-page: 11 -->
+## 來源第 11 頁
+
+文書處理手冊
+(１３) 提案：對會議提出報告或討論事項時使用。
+(１４) 紀錄：記錄會議經過、決議或結論時使用。
+(１５) 說帖：詳述機關掌理業務辦理情形，請相關機關或部
+門予以支持時使用。
+(１６) 定型化表單。
+( 二) 前述各類公文屬發文通報周知性質者，以登載機關電子公布
+欄為原則；另公務上不須正式行文之會商、聯繫、洽詢、通
+知、傳閱、表報、資料蒐集等，得以發送電子郵遞方式處理。
+十六、公文製作一般原則如下：
+( 一) 文字使用應儘量明白曉暢，詞意清晰，以達到公文程式條例
+第8 條所規定「簡、淺、明、確」之要求，其作業要求：
+１、正確：文字敘述和重要事項記述，應避免錯誤和遺漏，內
+容主題應避免偏差、歪曲。切忌主觀、偏見。
+２、清晰：文義清楚、肯定。
+３、簡明：用語簡練，詞句曉暢，分段確實，主題鮮明。
+４、迅速：自蒐集資料，整理分析，至提出結論，應在一定時
+間內完成。
+５、整潔：文稿均應保持整潔，字體力求端正。
+６、一致：機關內部各單位撰擬文稿，文字用語、結構格式應
+力求一致。
+７、完整：對於每一文件，應作深入廣泛之研究，從各種角
+度、立場考慮問題，與相關單位協調聯繫。所提意見或辦
+法，應力求周詳具體、適切可行，並備齊各種必需之文
+件，構成完整之幕僚作業，以供上級採擇。
+( 二) 擬稿注意事項如下：
+
+<!-- source-page: 12 -->
+## 來源第 12 頁
+
+貳、公文製作
+１、擬稿須條理分明，其措詞以切實、簡明扼要為準，如屬模
+稜空泛之詞、陳腐套語、與公務無關者等，均應避免。
+２、引敘來文或法令條文，以扼要摘敘足供參證為度，如必須
+提供全文，應以電子文件、抄件或影印附送。
+３、敘述事實或引述人名、地名、物名、日期、數字、法規條
+文及有關解釋等，應詳加核對，避免錯漏。
+４、各種名稱如非習用有素，不宜省文縮寫，如遇譯文且關係
+重要者，請以括弧加註原文，以資對照。
+５、文稿表示意見，應以負責態度，或提出具體意見供受文者
+抉擇，不得僅作層轉手續，或用「可否照准」、「究應如
+何辦理」等空言敷衍。
+６、擬稿以一文一事為原則，來文如係一文數事者，得分為數
+文答復。
+７、引敘原文其直接語氣均應改為間接語氣，如「貴」、
+「鈞」等應改為「○○」、「本」、「該」等。
+８、簽應載明年月日及單位。
+９、擬辦復文或轉行之稿件，應敘入來文機關之發文日期及字
+號，俾便查考。
+１０、文稿中多個機關名稱同時出現時，按照既定機關順序，
+由左至右依序排列。
+１１、文稿分項或分條撰擬時，應分別冠以數字。上下左右空
+隙，力求勻稱，機關全銜、受文者、本文等應採用較大
+字體，以資醒目。
+１２、文稿有2頁以上者應裝訂妥當，並於騎縫處蓋（印）騎
+縫章或職名章，同時於每頁之下緣加註頁碼（置中對
+
+<!-- source-page: 13 -->
+## 來源第 13 頁
+
+文書處理手冊
+齊）。
+( 三) 分段要領如下：
+１、「主旨」：
+(１) 為全文精要，以說明行文目的與期望，應力求具體扼
+要。
+(２) 「主旨」不分項，文字緊接段名冒號之右書寫。
+２、「說明」：
+(１) 當案情必須就事實、來源或理由，作較詳細之敘述，無
+法於「主旨」內容納時，用本段說明。
+(２) 如無項次，文字緊接段名冒號之右書寫；如分項標號條
+列，應另列縮格書寫。
+３、「辦法」：
+(１) 向受文者提出之具體要求無法在「主旨」內簡述時，
+用本段列舉。本段段名，可因公文內容改用「建議」、
+「擬辦」、「公告事項」、「核復事項」等名稱。
+(２) 其分項條列內容過於繁雜、或含有表格型態時，應編列
+為附件。
+４、「主旨」、「說明」、「辦法」3 段，得靈活運用，可用
+1 段完成者，不必湊成2 段、3 段。
+( 四) 製作公文，應遵守以下全形、半形字形標準之規定：
+１、分項標號：應另列縮格以全形書寫為一、二、三、……，
+(一)、(二)、(三)……，１、２、３、……，(１)、(２)、
+(３)；但其中“（）＂以半形為之（格式如附件3）。
+２、內文：
+(１) 中文字體及併同於中文中使用之標點符號應以全形為
+
+<!-- source-page: 14 -->
+## 來源第 14 頁
+
+貳、公文製作
+之。
+(２) 阿拉伯數字、外文字母及併同於外文中使用之標點符號
+應以半形為之。
+十七、公文結構及作法說明如下：
+( 一) 令：
+１、公布法律、發布法規命令、解釋性規定與裁量基準之行政
+規則：
+(１) 令文可不分段，敘述時動詞一律在前，例如：
+甲、訂定「○○○施行細則」。
+乙、修正「○○○辦法」第○條條文。
+丙、廢止「○○○辦法」。
+(２) 多種法律之制定或廢止，同時公布時，可併入同一令文
+處理；法規命令之發布，亦同。
+(３) 公、發布應刊載於政府公報，並得於其他出版品、機關
+電子公布欄公布；必要時，並以公文分行各機關。
+２、人事命令：
+(１) 人事命令：任免、遷調、獎懲。
+(２) 人事命令格式由人事主管機關訂定。
+( 二) 函：
+１、函之結構，採用「主旨」、「說明」、「辦法」3段式。
+２、行政規則以函檢發，多種規則同時檢發，可併入同一函內
+處理；其方式以公文分行或刊（登）載政府公報或機關電
+子公布欄。但應發布之行政規則，依前款第1目所定法規
+命令之發布程序辦理。
+( 三) 公告：
+
+<!-- source-page: 15 -->
+## 來源第 15 頁
+
+文書處理手冊
+１、公告之結構分為「主旨」、「依據」、「公告事項」（或
+說明）3段，段名之上不冠數字。
+２、公告分段要領：
+(１) 「主旨」應扼要敘述，公告之目的及要求，其文字緊接
+段名冒號之右書寫。公告刊載時，得用較大字體簡明標
+示公告之目的，不署機關首長職銜、姓名，刊（登）載
+於政府公報、其他出版品或電子公布欄之公告，免蓋用
+印信、免署機關首長職銜、姓名。
+(２) 「依據」應將公告事件之原由敘明，引據有關法規及條
+文名稱或機關來函，非必要不敘來文日期、字號。有2
+項以上「依據」者，每項應冠數字，並分項條列，另列
+縮格書寫。
+(３) 「公告事項」（或說明）有2項以上者，每項應冠數字
+並分項條列，另列縮格書寫，使層次分明，清晰醒目。
+公告內容僅就「主旨」補充說明事實經過或理由者，改
+用「說明」為段名。公告如另有附件、附表、簡章、簡
+則等文件時，僅註明參閱「某某文件」，公告事項內不
+必重複敘述。
+３、一般工程招標或標購物品等公告，得用定型化格式處理，
+免用3段式。
+４、公告得張貼於機關之公布欄、電子公布欄，或其他足以使
+公眾得知之方式廣為宣布。如需他機關處理者，得另行檢
+送。
+( 四) 其他公文：
+１、書函之結構及文字用語比照「函」之規定。
+
+<!-- source-page: 16 -->
+## 來源第 16 頁
+
+貳、公文製作
+２、定型化表單之格式由各機關自行訂定。
+十八、公文用語規定如下：
+( 一) 期望、目的及准駁用語，得視需要酌用「請」、「希」、「查
+照」、「鑒核」或「核示」、「備查」、「照辦」、「辦
+理見復」、「轉行照辦」、「應予照准」、「未便照准」等。
+( 二) 准駁性、建議性、採擇性、判斷性之公文用語，必須明確肯
+定。
+( 三) 直接稱謂用語：
+１、有隸屬關係之機關：上級對下級稱「貴」；下級對上級稱
+「鈞」；自稱「本」。
+２、對無隸屬關係之機關：上級稱「大」；平行稱「貴」；自
+稱「本」。
+３、對機關首長間：上級對下級稱「貴」；自稱「本」；下級
+對上級稱「鈞長」，自稱「本」。
+４、機關（或首長）對屬員稱「臺端」。
+５、機關對人民稱「先生」、「女士」或通稱「君」、「臺
+端」；對團體稱「貴」，自稱「本」。
+６、行文數機關或單位時，如於文內同時提及，可通稱為「貴
+機關」或「貴單位」。
+( 四) 間接稱謂用語：
+１、對機關、團體稱「全銜」或「簡銜」，如一再提及，必要
+時得稱「該」；對職員稱「職銜」。
+２、對個人一律稱「先生」、「女士」或「君」。
+十九、簽、稿之撰擬說明如下：
+( 一) 簽稿之一般原則：
+
+<!-- source-page: 21 -->
+## 來源第 21 頁
+
+文書處理手冊
+明登載期限，超過期限者，應自電子公布欄專區移除。
+( 十二) 各機關對於全國政府機關電子公布欄所登載之資訊，應視
+內容性質自行下載使用並為必要之處理。收文方對發文方
+告知登載電子公布欄之訊息，應依其訊息擷取相關資料，
+並為妥適處理。
+( 十三) 人民、法人或其他非法人團體於參加政府機關公文電子交
+換作業時，應符合機關公文電子交換作業辦法、「文書
+及檔案管理電腦化作業規範」及相關規定。
+二十一、文書處理流程圖示如下：
+
+<!-- source-page: 22 -->
+## 來源第 22 頁
+
+參、處理程序
+收文
+提陳
+創簽、稿
+來文
+交辦
+(主動辦理)
+會辦
+會辦
+分文
+(
+簽
+)
+(
+以
+稿
+代
+簽
+)
+擬辦
+擬稿
+核稿
+判行
+繕印
+校對
+用印
+發文
+歸檔
+退稿
+陳核
+批示
+(1)
+(1)
+(2)
+(3)
+(4)
+(5)
+(6)
+(7)
+(8)
+(9)
+(2)
+(3)
+(4)
+(5)
+(6)
+(7)
+(8)
+(9)
+(10)
+(11)
+(12)
+(13)
+(
+簽
+稿
+併
+陳
+)
+(
+存
+查
+︑
+簽
+結
+文
+件
+)
+
+<!-- source-page: 23 -->
+## 來源第 23 頁
+
+文書處理手冊
+肆、收文處理
+二十二、簽收應注意事項如下：
+( 一) 外收發人員收到公文或函電，除普通郵遞信件外，應先將送
+件人所持之送文簿或清單逐一查對點收，並就原簿、單，
+註明收到時間蓋戳退還；如無送文簿、單，應填給送件回單。
+機關如未設外收發單位者，應指定專人辦理。
+( 二) 外收發人員收到之文件應登錄於外收文簿，其係急要文件、
+機密文書、電報或附有現金、票據等者，應隨收隨送總收文
+人員，其餘普通文件應依性質定時彙送。文件封套上指定
+收件人姓名者，應另用送文簿登錄，並比照上述文件性質，
+隨時或按時送達。
+( 三) 來人持同文件須面洽者，應先以電話與承辦單位接洽，如有
+必要再引至承辦單位，其所持文件應請承辦單位補辦收文
+手續。
+( 四) 收件應注意封口是否完整，如有破損或拆閱痕跡，應當面會
+同送件人於送文簿、單上，註明退還或拒收。
+( 五) 電子交換收文人員應注意傳遞交換之電子文件、儲存電子
+檔、確認發文單位，及檢查附件與文件有否疏漏或被竄改。
+二十三、拆驗應注意事項如下：
+( 一) 總收文人員收到文件拆封後，除無須登錄者外，如為機密文
+書或書明親啟字樣之文件，應於登錄後，送由機關首長指
+定之機密文書處理人員或收件人收拆；如為普通文件，應
+即點驗來文及附件名稱、數量是否相符，如有錯誤或短缺，
+除將原封套保留註明外，應以電話或書面向原發文機關查
+
+<!-- source-page: 24 -->
+## 來源第 24 頁
+
+肆、收文處理
+詢。
+( 二) 應檢視文內之發文日期與送達日期或封套郵戳日期是否相
+稱，如相隔時日較長時，應在文面註明收到日期。
+( 三) 公文附件如屬現金、有價證券、貴重或大宗物品，應先送出
+納單位或承辦單位點收保管，並於文內附件右側簽章證明。
+( 四) 附件應不與公文分離為原則，由總收文人員裝訂於文後隨文
+附送；附件較多或不便裝訂者，應裝袋附於文後，並書明
+○○號附件字樣。
+( 五) 附件未到而公文先到者，應俟附件到齊後再分辦；公文如為
+急要文件，可先送承辦單位簽辦，其附件如逾正常時間未
+寄到時，應速洽詢。
+( 六) 來文如屬訴願案、訴訟案、人民陳情案或申請案等，且有封
+套者，其封套應釘附於文後，以備查考；郵寄公文之封套
+所貼郵票，不得剪除。
+( 七) 來文如有誤投，應退還原發文機關；其有時間性者得代為轉
+送，並通知原發文機關。
+( 八) 機密文書經機關首長指定之處理人員拆封後，如須送總收文
+人員編號、登錄者，應在原封套加註「本件陳奉親拆」或「本
+件由○○○單位拆封」，以資識別。
+二十四、分文應注意事項如下：
+( 一) 總收文人員收到來文經拆驗後，應彙送分文人員辦理分文。
+如係電子交換、傳真、電報或外文文電，應按程序收文分
+辦。
+( 二) 分文人員應視公文之時間性、重要性，依本機關之組織與職
+掌，認定承辦單位並由各機關規定適當位置加蓋單位戳後，
+
+<!-- source-page: 25 -->
+## 來源第 25 頁
+
+文書處理手冊
+依序迅確分辦；對來文未區分等級而認定內容確係急要者，
+應加蓋戳記，以提高承辦人員之注意。
+( 三) 來文內容涉及2 個單位以上者，應以來文所敘業務較多或首
+項業務之主辦單位為主辦單位，於收辦後再行會辦或協調
+分辦。
+( 四) 來文屬急要文件或案情重大者，應先提陳核閱，然後再照批
+示分送承辦單位，如認有及時分送必要者，應同時影印分
+送。
+( 五) 機關首長或單位主管交下之公文，分文時應於公文上加註
+「○○○交下」戳記。
+二十五、編號、登錄應注意事項如下：
+( 一) 來文完成分文手續後即在來文正面適當位置標示收文日期及
+編號，並將來文機關、文號、附件及案由摘要登錄於總收
+文登記表，分送承辦單位；急要公文應提前編號登錄分送。
+( 二) 總收文登記表之格式，得視機關實際之需要自行製作。
+( 三) 總收文號按年順序編號，年度中間如遇機關首長更動時，其
+編號仍應持續，不另更換。
+( 四) 每日下班2 小時前送達總收文人員之文件，應於當日編號登
+錄分送承辦單位。
+( 五) 機密文書應由機關首長指定之處理人員向總收文人員洽取總
+收文號填入該文件，並在總收文登記表案由欄內註明密不
+錄由，或以代碼或代名表示。
+( 六) 承辦單位因故遺失業經收文編號之公文，經原發文機關補發
+後要求補辦收文手續時，仍應沿用原收文日期及原收文號。
+( 七) 電子交換收文人員於檢視來文無誤後，應收文登錄，並將相
+
+<!-- source-page: 26 -->
+## 來源第 26 頁
+
+肆、收文處理
+關電子檔與收文號連結。
+二十六、傳遞應注意事項如下：
+( 一) 在機關內傳遞屬於絕對機密、極機密文件、急要文件或附有
+大量現金、高額有價證券及貴重物品之公文，應由承辦人
+員親自持送。
+( 二) 內部傳遞文件以下列各種為限：
+１、各機關本於職權所訂定之內部文件。
+２、文書單位收受之外來文件。
+３、各主辦單位間會辦之文件。
+４、經辦結外發之文件。
+５、機關首長交辦之文件。
+( 三) 文件之遞送除急要文件應隨到隨送外，其餘文件以每日上下
+午分批遞送為原則。
+二十七、單位收發應注意事項如下：
+( 一) 各機關內部單位應視業務需要，指定專人擔任單位收發，並
+應與文書主管單位及公文稽催單位保持密切聯繫，單位收
+發以設置1 級為限。
+( 二) 單位收發人員收到文書主管單位送來之文件，經點收並登錄
+後，立即送請主管（或副主管）批示或依其授權分送承辦
+人員。
+( 三) 承辦單位收受之文件，認為非屬本單位承辦者，應敘明理由
+經單位主管（或副主管）核閱後，即時由單位收發退回分
+文人員改分，或逕行移送其他單位承辦並通知分文人員；
+受移單位如有意見，應即簽明理由陳請首長或其指定專人
+協調判定，不得再行移還，以免輾轉延誤。
+
+<!-- source-page: 27 -->
+## 來源第 27 頁
+
+文書處理手冊
+( 四) 未經文書單位收文之文件，應登錄送由文書主管單位補辦收
+文登錄手續。
+( 五) 會辦之文件，受會單位應依限辦理，並依收發文程序辦理。
+( 六) 經發文或核定存查、簽結之文件，應銷號。
+伍、文書核擬
+二十八、擬辦文書應注意事項如下：
+( 一) 對於單位收發送交之文書，或根據工作分配須辦理者，承辦
+人員應即行擬辦，並將辦理情形登錄於公文電腦系統或記
+載於公文登記簿，以備查詢。
+( 二) 機關首長或單位主管對主管業務認有辦理文書之必要者，得
+以手諭或口頭指定承辦人員擬辦。
+( 三) 負責主辦某項業務之人員，對其職責範圍內之事件，認為必
+須以文書表示意見或查詢事項時，得自行擬辦。
+( 四) 承辦人員對於文書之擬辦，應查明全案經過，依據法令作切
+實簡明之簽註。依法令規定必須先經會議決定者，應按規定
+提會處理。法令已有明文規定者，依規定擬稿送核，無法
+令規定而有慣例者依慣例。適用法令時，依法律優於命令、
+後法優於前法、特別法優於普通法、後令優於前令及下級
+機關之命令不得牴觸上級機關之命令等原則處理。
+( 五) 處理案件，須先經查詢、統計、核算、考驗、籌備、設計等
+手續者，應先完成此項手續，如非短時間所能完成時，宜
+先將原由向對方說明。
+( 六) 承辦人員對本案原有文卷或有關資料，應詳予查閱，以為擬
+
+<!-- source-page: 28 -->
+## 來源第 28 頁
+
+伍、文書核擬
+辦處理之依據或參考。此項文卷或資料，必要時應摘要附
+送主管，作為核決之參考。
+( 七) 簽具意見，應力求簡明具體，不得模稜兩可，或晦澀不清，
+尤應避免未擬意見而僅用「陳核」或「請示」等字樣。
+( 八) 重要或特殊案件，承辦人員不能擬具處理意見時，應敘明案
+情簽請核示或當面請示後，再行簽辦。
+( 九) 無須答復或辦理之普通文件，得視必要敘明案情簽請存查。
+( 十) 承辦人員擬辦案件，應依輕重緩急，急要者提前擬辦，其他
+亦應依序辦理，並均於規定時限完成，不得積壓。
+( 十一)  承辦人員對於來文或簽擬意見，如情節較繁或文字較長
+者，宜摘提要點，或於適當處作必要之註記，以利核閱。
+( 十二)  承辦人員對於來文之附件，有抽存待辦之必要者，應於
+來文上書明「附件抽存待辦」字樣，並簽名或蓋章，附
+件除書籍等另有指定單位保管者外，應於辦畢後歸檔。
+二十九、須先協調會商之文書，應注意事項如下：
+( 一) 凡案件與其他機關或單位之業務有關者，應儘量會商。
+( 二) 會商方式，應依問題之繁簡難易及案件之輕重緩急，於下列
+方式斟酌選用之：
+１、以電話、電子傳遞、面洽等方式商詢，必要時並記錄備
+查。
+２、以簽稿送會有關單位。其送會單位較多者，宜採用簽稿會
+核單（格式如附件4），並視案情需要決定採順會或並會
+方式，會銜公文採用會銜公文會辦單（格式如附件5）。
+３、提例會討論。
+４、約集有關單位人員定期舉行會議商討。
+
+<!-- source-page: 29 -->
+## 來源第 29 頁
+
+文書處理手冊
+５、臨時約集有關人員小組會商。
+６、自行持稿送會。
+７、以書函洽商（書函作法舉例見附錄5）。
+( 三) 組織單位較多之機關，應定期舉行會報，涉及2 個單位以上
+需會商之案件，可在會報中提出，經決定作成紀錄後，辦
+稿時註明「已提○年○月○日會報決定」，不再一一送會。
+三十、陳核應注意事項如下：
+( 一) 文件經承辦人員擬辦後，應視其性質，依第37 點規定使用
+公文夾遞送；如與其他單位有關者並應先行會商或送會。
+( 二) 文書之核決，於稿面適當位置簽名或蓋章辦理，其權責區分
+如下：
+１、初核者係承辦人員之直接主管。
+２、覆核者係承辦人員直接主管之上級核稿者。
+３、會核者係與本案有關之主管人員（如無必要則免送
+會）。
+４、決定者係依分層負責規定之最後決定人。
+( 三) 承辦人員對於承辦文件如未簽擬意見，應交還重擬，再行陳
+核。
+( 四) 承辦人員擬有2 種以上意見備供採擇者，主管或首長應明確
+擇定1 種或另批處理方式，不可作模稜兩可之批示。
+三十一、承辦人員於辦稿時，請參考範例（見附錄5），分別填列
+下列各點：
+( 一) 「文別」：按照公文程式條例之類別及有關規定填列。
+( 二) 「速別」：係指希望受文機關辦理之速別。應確實考量案件
+性質，填列「最速件」、「速件」或「普通件」。如為限
+
+<!-- source-page: 30 -->
+## 來源第 30 頁
+
+伍、文書核擬
+期公文，則不必填列。
+( 三) 「密等及解密條件或保密期限」：填「絕對機密」、「極機
+密」、「機密」、「密」，解密條件或保密期限於其後以
+括弧註記。如非機密文書，則不必填列。
+( 四) 「附件」：請註明內容名稱、媒體型式、數量及其他有關字
+樣。
+( 五) 「正本」或「副本」：分別逐一書明全銜，或以明確之總稱
+概括表示；其地址非眾所周知者，請註明。機關內部得以
+加發「抄本（件）」之方式處理。
+( 六) 「承辦單位」：於稿面適當位置註明承辦單位之名稱。
+( 七) 「承辦人員」：由承辦人員於稿面適當位置簽名或蓋章，並
+註明辦稿之年月日及時間。
+( 八) 「公文文號」：於稿面適當位置列明「公文文號」，如數件
+併辦者，應將各件之公文文號一併填入。
+( 九) 「檔號」及「保存年限」：於稿面適當位置列明，並依相關
+檔案法規之規定填列。
+( 十) 下列特殊處理事項，由承辦人員斟酌情形，於稿面適當處予
+以註明：
+１、刊（登）載政府公報、出版品或電子公布欄。
+２、出版品或公告，註明出版品名稱、位置、字體大小、日期
+或揭示地點。
+３、有時間性之文件，指明繕印發出或送達時間。
+４、會銜稿件，書明各會銜機關抽存之份數。
+５、發後補判或先發後會之註明。
+６、指定公文收受人員或拆封之人員。
+
+<!-- source-page: 31 -->
+## 來源第 31 頁
+
+文書處理手冊
+７、為提升公務溝通效率，承辦人員得於稿面適當位置述明聯
+絡方式。
+８、其他。
+( 十一) 承辦人員辦稿時，處理附件之注意事項：
+１、附件請檢點清楚，隨稿附送。
+２、附件有2種以上時，請分別標以附件1、附件2、………。
+３、附件除附卷者外，如係隨文附送，辦稿時，用「檢送」、
+「檢附」等字樣。
+４、如需以原本發出，而原本僅1份時，請註明：「原本隨文
+發出，並影印存卷」。
+５、如需以電子文件、抄本或影印本發出，辦稿時請書「附電
+子檔」、「抄送」或「檢送○○影印本」等字樣，並註明
+「原本存卷，另以電子檔、抄本或影印本發出」。
+６、發文附件宜儘量用電子文件。
+７、附件如不及或不能隨稿附送時，請註明「封發時，附件請
+向承辦人員或某某洽取」字樣。
+８、附件除隨文發出外，如尚有需要時，請註明「附件請另繕
+○○份，送○○○」。
+９、有時間性之公文，其附件不及隨文送出者，請註明「文先
+發，附件另送」，並與發文單位聯繫，洽知發文號碼，備
+於補送附件時註明。
+( 十二) 承辦人員其他注意事項：
+１、緊急事項請先以電話洽辦，隨即補具公文。
+２、各機關如有請示案件，按其性質請業務相關單位研提意
+見。
+
+<!-- source-page: 32 -->
+## 來源第 32 頁
+
+伍、文書核擬
+３、簽稿送請核判如須附送參考資料或檔案且數量較多時，除
+標明附件號數外，並將重要處斜摺，露出上端或加籤條，
+以利查閱。
+４、公文書或附件如係屬發文通報周知或需要收文機關轉發
+者，以登載於電子公布欄為原則，附件以電子文件方式處
+理，避免層層轉送。
+５、登載於電子公布欄之資訊，如對某些特定對象有所影響，
+或需其有所作為者，可另以書函或結合電子目錄服務之電
+子郵遞方式，告知上述訊息，以利其配合辦理。訊息中需
+明確告知登載之位址及內容概要。
+６、承辦人員對適宜對外宣告之公文或其相關附件資料，應依
+各機關網站管理方式辦理。
+７、來文內有極顯明之錯誤字句，應電洽改正，或於抄發時在
+文旁改正，如摘敘入稿，則請逕行改正或避免錯誤之字
+句。
+三十二、核稿應注意事項如下：
+( 一) 核稿人員對案情不甚明瞭時，可隨時洽詢承辦人員，或以電
+話詢問，避免用簽條往返，以節省時間及手續。
+( 二) 核稿時如有修改，應注意勿將原來之字句塗抹，僅加勾勒，
+從旁添註，對於文稿之機密性、時間性、重要性或重要關
+鍵文字，認為不當而更改時必須簽章，以示負責。
+( 三) 上級主管對於下級簽擬或經辦之稿件，認為不當者，應就原
+稿批示或更改，不宜輕易發回重擬。
+三十三、會稿應注意事項如下：
+( 一) 凡先簽後稿之案件已於擬辦時會核者，如稿內所敘與會核時
+
+<!-- source-page: 33 -->
+## 來源第 33 頁
+
+文書處理手冊
+並無出入，應不再送會，以節省時間及手續。
+( 二) 各單位於其他單位送會之簽稿，如有意見應即提出，如未提
+出意見，一經會簽，即認為同意，應共同負責。
+( 三) 會稿單位對於文稿有不同意見時，原則由主辦單位綜合修改
+後，再送決定。
+( 四) 非政策性之緊急文稿，為爭取時效，得先發後會。
+三十四、閱稿應注意事項如下：
+( 一) 簽稿是否相符。
+( 二) 前後案情是否連貫。
+( 三) 有關單位已否會洽。
+( 四) 程式、數字、名稱、標點符號及引用法規條文等是否正確。
+( 五) 文字是否通順。
+( 六) 措詞是否恰當。
+( 七) 有無錯別字。
+( 八) 對於文稿內容如有不同意見，應洽商主管單位或承辦人員改
+定，或加簽陳請長官核示，不宜逕行批改。
+三十五、判行應注意事項如下：
+( 一) 文稿之判行按分層負責之規定辦理。
+( 二) 宜注意每一文稿之內容，各單位間文稿有無矛盾、重複或不
+符等情形。
+( 三) 對陳判之文稿，應明確批示。同意發文，批示「發」；認為
+無繕發必要尚須考慮者，宜作「不發」或「緩發」之批示。
+( 四) 重要文稿之陳判，應由主辦人員或單位主管親自遞送。
+( 五) 決行時，如有疑義，應即召集承辦人員及核稿人員研議，即
+時決定明確批示。
+
+<!-- source-page: 34 -->
+## 來源第 34 頁
+
+伍、文書核擬
+三十六、回稿、清稿應注意事項如下：
+( 一) 稿件於送會或陳判過程中，如改動較多或較為重大，或有其
+他原因者，會核或核決人員宜將稿件退回原承辦人員閱後，
+再行送繕。
+( 二) 文稿增刪修改過多者，應送還原承辦人員清稿。清稿後應將
+原稿附於清稿之後，再陳核判。其已會核會簽者，不必再
+會核會簽。
+三十七、使用公文夾應注意事項如下：
+( 一) 文書之陳核、會簽（核）、陳判等過程中，均應使用公文夾
+（格式如附件6），並以公文夾顏色做為機關內部傳送速度
+之區分。
+( 二) 公文夾用較厚且較堅韌之紙張印製，機密文書應用特製之保
+密封套。
+( 三) 公文夾之正面標明承辦人員之單位。
+( 四) 公文夾區分如下，各機關並得視實際需要自行訂定：
+１、最速件用紅色。
+２、速件用藍色。
+３、普通件用白色。
+４、機密文書用黃色或特製之保密封套。
+( 五) 公文夾之應用，必須與夾內文書之性質相稱，最速件之使用
+比例應予適當之控制。
+( 六) 各機關公文夾之尺寸及封面格式應依下列規定辦理：
+１、尺寸：公文夾未摺疊前之尺寸，以長×寬為56×40公分，
+四邊留3公分由外向內摺邊，摺疊後長×寬為50×34公分
+為原則。
+
+<!-- source-page: 35 -->
+## 來源第 35 頁
+
+文書處理手冊
+２、封面格式：公文夾正中間標明「（機關）公文夾」，中間
+下方標示「承辦單位」，左上角預留透明可插式空間，以
+標示會核單位或視需要加註其他例如「提前核閱」或「即
+刻繕發」等訊息，如標明「速別」者，所標明之「速別」
+須與公文夾顏色規定相符。
+陸、發文處理
+三十八、繕印應注意事項如下：
+( 一) 各機關文書單位之分繕人員收到判行待發之文稿，應注意稿
+件之緩急並詳閱文稿上之批註後登錄交繕。
+( 二) 分繕人員收到待發之文稿如認為所註明發出之期限急迫，預
+計無法依限辦妥者，應向承辦單位洽商改訂，並在稿面註
+明，以明責任。
+( 三) 凡機密性及重要性之文稿，應指定專人負責繕印。
+( 四) 分配繕印之文件，應以當日繕印竣事為原則。
+( 五) 繕印人員對交繕之文稿，如認其不合程式或發現原稿有錯誤
+或可疑之處時，應先請示主管或向承辦人員查詢洽請改正
+後再行繕印。
+( 六) 各機關對外行文，應一律使用統一規格之公文紙（格式如附
+件7），其版面包括字型、字體大小及行距等，得參考「政
+府文書格式參考規範」辦理。
+( 七) 繕印人員對文件內之金額、數字、人名、地名、日期或較重
+要之辭句不得因繕打錯誤而任意添註、塗改及挖補。
+( 八) 繕印文件宜力求避免獨字成行，獨行成頁。遇有畸零字數或
+
+<!-- source-page: 36 -->
+## 來源第 36 頁
+
+陸、發文處理
+單行時，宜儘可能緊湊。
+( 九) 繕印公文遇有未編訂發文字號之文稿，儘量先提取發文字
+號。
+( 十) 繕印人員遇行文單位兼有電子交換及非電子交換之文稿時，
+均應送請校對。
+三十九、校對應注意事項如下：
+( 一) 公文繕印完畢後應由校對人員負責校對，校對人員應注意繕
+印公文之格式、內容、標點符號與原稿是否相符。
+( 二) 機密及重要文件，應指定專人負責校對。
+( 三) 校對人員發現繕印之文件有錯誤時，應退回改正；不影響全
+文意旨者，得於改正後在改正處加蓋校對章；其電子檔須
+一併改正。
+( 四) 校對人員如發現原稿有疑義，或有明顯誤漏之處，或機密文
+書未註記解密條件或保密期限者，應洽承辦人員予以改正；
+文內之有關數字、人名、地名及時間等應特加注意校對。
+( 五) 公文校對完畢，應先檢查受文單位是否相符及附件是否齊全
+後，於原稿註記校對人員章，並於登錄後送監印人員蓋印。
+( 六) 重要公文及重要法案經校對人員校對後，宜送請承辦人員複
+校後再送發。
+( 七) 校對人員遇行文單位兼有電子交換及非電子交換之文稿時，
+應於校對無誤後，將非電子交換公文附於文稿內，循發文
+程序作業。
+四十、蓋印及簽署應注意事項如下：
+( 一) 各機關任何文件，非經機關首長或依分層負責規定授權各層
+主管判發者，不得蓋用印信。
+
+<!-- source-page: 45 -->
+## 來源第 45 頁
+
+文書處理手冊
+( 六) 已抄送副本之機關單位，如其後續來文，內容已在前送副本
+中列明者，不必答復。
+捌、文書保密
+四十八、機密文書區分為國家機密文書及一般公務機密文書。
+各機關處理國家機密文書，依國家機密保護法及其他相關
+法規辦理；法規未規定者，依本手冊辦理。
+各機關處理一般公務機密文書，除依法規外，依本手冊辦
+理。
+四十九、一般公務機密，指本機關持有或保管之資訊，除國家機密
+外，依法律或法律具體明確授權之法規命令有保密義務
+者。
+五十、國家機密文書區分為「絕對機密」、「極機密」、「機密」；
+一般公務機密文書列為「密」等級。
+機密文書與非機密文書或國家機密文書與一般公務機密文書
+合併處理時，以其中機密文書最高之等級為機密等級。
+五十一、各機關就其主管業務核定一般公務機密文書，應依法律或
+法律具體明確授權之法規命令為之。
+五十二、核定一般公務機密文書時，應依所據保密之法律或法規命
+令併予核定其保密期限或解密條件。
+前項所據保密法律或法規命令未明定一般公務機密之保密
+期限或解密條件時，應衡量該法律或法規命令所定保密事
+項涉及之保護法益核定之。
+五十三、委託其他公民營機構或個人研究、設計、發展、試驗、採
+
+<!-- source-page: 46 -->
+## 來源第 46 頁
+
+捌、文書保密
+購、生產、營繕、銷售或保管文件，涉及機密事項，其文
+書處理規定如下：
+( 一) 各機關人員於其職掌或業務範圍內，以契約委託其他公民營
+機構（廠商）或個人產製之機密文書，應要求受託者先行採
+取保密措施，並送交委託單位，由權責長官核定機密等級、
+保密期限或解密條件，並通知受託者。
+( 二) 因委託契約需要，須提供受託者機密文書時，應繕造清冊送
+交受託者專人執據簽收；並得檢查該機密文書之管理及運
+用情形，以保障機密文書不遭轉用或洩漏。
+( 三) 為使受託者瞭解並配合採取保密措施，委託單位應要求簽訂
+「保密契約」或於主契約中規範「保密義務條款」，明定
+業經標示為機密文書者，縱使契約終止或解除，非經解密，
+受託者仍應採取保密措施。
+五十四、各機關應指定專責人員負責辦理機密文書拆封、分文、繕
+校、蓋印、封發等事項。
+五十五、機密文書之簽擬、陳核（判），應由業務主管或其指定之
+人員處理，並減少處理人員層級及程序。
+五十六、各機關處理非機密文書，認於內部行政流程有保密必要，
+得於陳核（判）過程中，比照機密文書採取適當保護措施。
+五十七、一般公務機密文書之知悉、持有、使用或複製，除辦理該
+機密業務者外，以經單位主管以上人員同意者為限。
+前項單位主管以上人員，於有下列情形之一者，得不同意：
+( 一) 有事實足認有洩密之虞。
+( 二) 無知悉、持有、使用或複製前項文書之必要。
+五十八、處理機密文書應注意事項如下：
+
+<!-- source-page: 47 -->
+## 來源第 47 頁
+
+文書處理手冊
+( 一) 收受機密文書時，應先詳細檢查封口有無異狀後，並依內封
+套記載情形完成登錄，受文者為機關或機關首長者，應送
+機關首長或其指定人員啟封；受文者為其他人員者，逕送
+各該人員本人啟封；另啟封人員，應核對其內容及附件。
+( 二) 機密文書之收發處理，以專設文簿或電子檔登記為原則，並
+加註機密等級。如採混合方式，登註資料不得顯示機密之
+名稱或內容。
+( 三) 機密文書用印時，屬國家機密者，由承辦人員持往辦理。監
+印人員僅憑主管簽署用印，不得閱覽其內容。屬一般公務
+機密者，得由繕校人員持往辦理。
+( 四) 「絕對機密」、「極機密」文書之封發，由承辦人員監督辦
+理。「機密」、「密」則由指定之繕校、收發人員辦理。
+( 五) 使用電腦設備處理機密文書時，對於簽入資訊系統所需之帳
+號及密碼應建立安全管理機制。
+五十九、機密文書保密期限或解密條件之標示，應具體明確，以括
+弧標示於機密等級之右；其標示內容如下：
+( 一) 本件至某年某月某日解密。
+( 二) 本件於公布時解密。
+( 三) 其他（其他特別條件或另行檢討後辦理解密）。
+一般公務機密文書機密等級標示位置，比照國家機密保護
+法施行細則第17 條第1 項規定辦理。
+六十、核定之機密文書屬彙編性質者，應於文書首頁說明保密要求
+事項。
+六十一、機密文書之傳遞方式如下：
+( 一) 分文（交辦）、陳核（判）、送會、送繕、退稿、歸檔等流
+
+<!-- source-page: 48 -->
+## 來源第 48 頁
+
+捌、文書保密
+程，除「絕對機密」及「極機密」應由承辦人員親自持送外，
+其餘非由承辦人員傳遞時，應密封交遞。傳送一般公務機
+密文書應交指定專責人員或承辦人員親自簽收。
+( 二) 在機關外傳遞，屬「絕對機密」或「極機密」者，由承辦人
+員或指定人員傳遞，必要時得派武裝人員或便衣人員護送。
+屬「機密」者，由承辦人員或指定人員傳遞，或以外交郵
+袋或雙掛號函件傳遞。屬「密」者，應密封後按一般人工
+傳遞方式辦理。
+( 三) 以電子通信工具傳遞機密文書者，應以加裝政府權責主管機
+關核發或認可之通信、資訊保密裝備或加密技術傳遞。
+六十二、機密文書對外發文時，應封裝於雙封套內，封套之紙質，
+須不能透視且不易破裂。內封套左上角加蓋機密等級，並
+加密封，封口及接縫處須加貼薄棉紙或膠帶並加蓋「密」
+字戳記；外封套不得標示機密等級或其他足以顯示內容之
+註記。
+體積及數量龐大之機密文件，無法以前述方式封裝者，應
+作適當之掩護措施。
+六十三、辦理機密文書之簽擬稿、繕印打字時之廢件，或誤繕誤印
+之廢紙及複寫紙等，應由承辦人員即時銷毀。
+六十四、機密文書如非必要，應減少使用副本或抄本（件）。
+六十五、機密文書保管應注意事項如下：
+( 一) 機密文書應保存於辦公處所；其有攜離必要者，須經機關首
+長或其授權之主管人員核准。
+( 二) 機密文書應存放於保險箱或其他具安全防護功能之金屬箱
+櫃，並裝置密鎖。
+
+<!-- source-page: 49 -->
+## 來源第 49 頁
+
+文書處理手冊
+( 三) 保管機密文書人員調離職務時，應將所保管之機密文書，逐
+項列冊點交機關首長指定之人員或檔案管理單位主管。
+( 四) 各機關對於機密文書之處理，應指定專人會同檔案、資訊、
+通信、政風等業務承辦人員，實施查核。
+( 五) 承辦人員發現承辦或保管之機密文書已洩漏、遺失或判斷可
+能洩漏、遺失時，應即報告所屬主管查明處理。
+六十六、會議使用之一般公務機密文書資料應編號分發，會議結束
+當場收回；與會人員須留用時，應經主席核准及辦理簽收。
+六十七、處理文書機密等級之變更或解密，其權責劃分如下：
+( 一) 機密等級變更或解密，由承辦人員辦理。
+( 二) 國家機密之變更或解密，依國家機密保護法第10 條第1 項
+規定為之。
+( 三) 一般公務機密文書，由原核定機關權責主管核定之。
+( 四) 機密文書原核定機關因組織裁併或職掌調整，致該機密事項
+非其管轄者，相關保護作業由承受其業務之機關辦理；無承
+受業務機關者，由原核定機關之上級機關或主管機關為之。
+( 五) 國家機密保護法施行前核定為「密」等級文書且未標示保密
+期限或解密條件，如具下列情形之一者，得由各受文機關
+檔案管理單位會商業務承辦單位簽陳核定後逕行註銷機密
+等級：
+１、受文機關建議原核定機關辦理機密等級變更或解密，原核
+定機關未予處理，致機密等級無法變更或註銷。
+２、未能確認機密文書原核定機關、業務承受機關或原核定機
+關之上級機關或主管機關。
+六十八、機密文書機密等級之變更及解密程序規定如下：
+
+<!-- source-page: 50 -->
+## 來源第 50 頁
+
+捌、文書保密
+( 一) 原核定機關承辦人員應依據檔案管理單位定期清查機密檔案
+之通知或依其他機關來文建議，將原案卷調出審查。
+( 二) 原核定機關經檢討機密文書需變更機密等級或已無繼續保密
+必要時，應填具「機密文書機密等級變更或註銷處理意見
+表」（格式如附件9）及「機密文書機密等級變更或註銷通
+知單」（作法舉例見附錄5），陳奉核定後，通知前曾受領
+該機密文件之受文機關依規定辦理機密等級變更或註銷程
+序。
+( 三) 原受文機關經主動檢討機密文書需變更機密等級或已無繼續
+保密必要時，應填具「機密文書機密等級變更或註銷建議
+單」（作法舉例見附錄5），陳奉核定後，建議原核定機關
+依規定辦理機密等級變更或註銷程序。
+( 四) 原核定機關經核定或依原核定機關通知機密等級變更或註銷
+者，應將原案卷封面及文件上原有機密等級之標示以雙線
+劃去，並檢附已列明資料經登記人簽章之紀錄單（戳）（格
+式如附件10）。機密文書符合前點第5款情形者，比照辦理。
+( 五) 機密文書已標示保密期限或解密條件者，其保密期限已屆或
+條件成就時，應依標示辦理變更或解密，由檔案管理單位
+會商業務承辦單位依前款規定辦理。
+六十九、一般保密事項規定如下：
+( 一) 各機關員工對於本機關文書，除經允許公開者外，應保守機
+密，不得洩漏。
+( 二) 文書之處理，不得隨意散置或出示他人。
+( 三) 各級人員經辦案件，無論何時，不得以職務上之秘密作私人
+談話資料。
+
+<!-- source-page: 51 -->
+## 來源第 51 頁
+
+文書處理手冊
+( 四) 文書之核判、會簽、會稿時，不得假手本機關以外之人員，
+亦不得交與本案有關之當事人。
+( 五) 文書放置時，應置於公文夾內，以防止被他人窺視。
+( 六) 下班或臨時離開辦公室時，應將公文收藏於辦公桌抽屜或公
+文櫃內並即加鎖。
+( 七) 職務上不應知悉或不應持有之公文資料，不得探悉或持有。
+玖、文書流程管理
+七十、公文處理應重視時效及品質，全面全程實施管制，促使公文
+依限辦結。
+公文處理之權責劃分、時限、管制、計算標準、稽催、檢核、
+教育與宣導、時效統計等相關作業，除法令別有規定者外，
+依「文書流程管理作業規範」辦理。
+七十一、各類公文之處理時限基準如下：
+( 一) 一般公文：
+１、最速件：1日（但緊急公文仍須依個案需要之時限內完
+成）。
+２、速件：3日。
+３、普通件：6日。
+４、限期公文：
+(１) 來文或依其他規定訂有期限之公文，應依其規定期限辦
+理。
+(２) 來文訂有期限者，如受文機關收文時已逾文中所訂期限
+者，該文得以普通件處理時限辦理。
+
+<!-- source-page: 52 -->
+## 來源第 52 頁
+
+玖、文書流程管理
+(３) 變更來文所訂期限者，須聯繫來文機關確認。
+５、涉及政策、法令或需多方會辦、分辦，且需30日以上方可
+辦結之複雜案件，得申請為專案管制案件。
+６、專案管制案件或其他特殊性案件之處理時限，各機關得視
+事實需要自行訂定。
+( 二) 立法委員質詢案件：依據立法院職權行使法及「行政院與所
+屬各機關及直轄市政府辦理答復立法委員質詢案件處理原
+則」規定辦理。
+( 三) 監察案件：依據「監察院糾正及調查案件追蹤管制作業注意
+事項」規定辦理。
+( 四) 人民申請案件：應按其性質，區分類別、項目，分定處理時
+限，予以管制。
+( 五) 人民陳情案件：依據行政程序法第7 章、「行政院及所屬各
+機關處理人民陳情案件要點」之規定辦理。
+( 六) 訴願案件：應依訴願法之規定辦理。
+一般公文來文速別與公文性質不符者，得經由收文單位之
+主管或指定之授權人員核定後，調整來文速別。
+七十二、各類公文處理時限之計算標準如下：
+( 一) 公文處理時限，除限期公文、特殊性案件、專案管制案件、
+監察案件、人民申請案件、訴願案件或其他依法令另有規
+定者外，均不含假日。
+( 二) 一般公文發文使用日數：
+１、一般公文自收文次日或創稿簽陳之日起至發文日止，所需
+日數扣除假日。
+２、限期公文於來文所訂或規定期限內辦結，未超過6日者，
+
+<!-- source-page: 53 -->
+## 來源第 53 頁
+
+文書處理手冊
+扣除假日以實際處理日數計算，超過6日者，以6日計算；
+逾越來文所訂或規定期限辦結，以實際處理日數計算。
+( 三) 專案管制案件、立法委員質詢案件、監察案件、人民申請案
+件、人民陳情案件、訴願案件之計算基準，於規定處理時
+限內辦結者列為「依限辦結」，超過規定處理時限辦結者
+列為「逾限辦結」。
+( 四) 處理時限以時為計算基準者，自收文之時起算；以半日為計
+算基準者，以收文次日起算，但收文當日辦結者，以半日
+計算。
+七十三、公文登錄、催辦及銷號規定如下：
+( 一) 各機關對所收之公文，應按收文號予以登錄管制；其相關登
+錄及催辦格式，由各機關視需要自行規定。
+( 二) 文書單位或單位收發人員應逐日檢查公文處理紀錄，對屆辦
+理期限之案件，並應提醒承辦人員並陳報單位主管；對已
+逾期而未申請展期之案件，或送會逾時者，應予催辦。
+( 三) 經簽擬核定之公文，應於發文或辦結後予以銷號；惟應繼續
+辦理或尚未結案者，仍應繼續管制。
+七十四、各機關對於文書流程管理之各項作業應確實管制。
+公文管制區分為以文管制及以案管制：
+( 一) 一般公文視案情、重要性採取以案管制或以文管制。
+( 二) 限期案件、專案管制案件、立法委員質詢案件、監察案件、
+人民申請案件、人民陳情案件、訴願案件或其他指定案件
+等，原則上須以案管制。
+七十五、各機關對公文處理時效，應定期檢討分析，簽報機關首長
+或其授權人員核閱。
+
+<!-- source-page: 54 -->
+## 來源第 54 頁
+
+拾、文書用具及處理標準
+拾、文書用具及處理標準
+七十六、各機關處理文書，應儘量採用性能及品質優良之用具，以
+增進文書處理效率。
+七十七、各機關印信與公文電子交換所需章戳應依印信條例、印信
+製發啟用管理換發及廢舊印信繳銷辦法及機關公文電子交
+換作業辦法等有關規定辦理外，其餘因處理文書需要章
+戳，得依照下列規定自行刻製，分交各有關單位或人員妥
+善使用之：
+( 一) 條戳：木質或用橡皮刻製，以長方形為原則，用正楷或宋體
+字，由左至右，刻機關（單位）全銜。於書函、開會通知單、
+會勘通知單、移文單、建議單、通知單、催辦單等對外行
+文時用之。
+( 二) 簽字章：木質或用橡皮刻製，依機關首長、副首長及幕僚長
+等之簽名由左至右刻製，對外行文時用之。
+( 三) 鋼印：鋼製、圓形，由左至右，刻鑄機關全銜（並得刻鑄機
+關全銜之英文名稱），其圓周直徑以不超過5 公分為限，
+於職員證、證書、證券等證明文件上用之。
+( 四) 校對章：用篆字、隸書或正楷刻製，由左至右，刻機關全銜
+或簡稱，並加「校對章」字樣，於文書改正時用之。
+( 五) 騎縫章：款式與校對章同，並加騎縫標示字樣，於公文、附
+件或契約等黏連處用之。
+( 六) 附件章：款式與校對章同，並加「附件章」字樣，於公文之
+附件上蓋用之。
+( 七) 收件章：用橡皮刻製、由左至右刻機關全銜，並加「收件章」
+
+<!-- source-page: 56 -->
+## 來源第 56 頁
+
+附　件
+附件1、○○通知單用紙格式
+（機關全銜）○○通知單
+（郵遞區號）
+（地址）
+受文者：
+發文日期：
+發文字號：
+速別：
+密等及解密條件或保密期限：
+附件：
+○○事由：
+○○時間：
+○○地點：
+主持人：
+聯絡人及電話：
+出席者：
+列席者：
+副本：
+備註：
+（蓋條戳）
+說明：
+一、本格式以A4 70~80GSM (g/m2) 以上米色（白色）模造紙或再
+生紙製作。
+二、依據公文程式條例，如以電子交換方式行之，得不蓋用印信
+或簽署。
+三、各機關得依通知單性質，選用「開會」、「會勘」等名稱。
+檔　　號：
+保存年限：
+2.5公分
+2.5公分
+1.5公分
+1公分
+裝
+訂
+線
+2.5公分
+
+<!-- source-page: 57 -->
+## 來源第 57 頁
+
+文書處理手冊
+附件2、電話紀錄用紙格式
+（全銜）公務電話紀錄
+說明：
+一、本格式以A4 70~80GSM (g/m2) 以上米色（白色）模造紙
+或再生紙印製。
+二、裝訂成冊後另將下列文字印刷於封面內頁：
+( 一) 各機關間凡公務上聯繫、洽詢、通知等可以簡單正確說
+明的事項，均可使用本紀錄。
+( 二) 本紀錄發（受）話人認有必要時，複寫2 份，以1 份送
+達受（發）話人。
+( 三) 本紀錄發話、受話雙方均應附卷存檔，以供查考。
+2.5公分
+2.5公分
+2.5公分
+協調事項
+發（受）話人
+通話內容
+發
+話
+人
+單
+位
+職
+稱
+姓
+名
+受
+話
+人
+單
+位
+職
+稱
+姓
+名
+通話時間
+備
+註
+1.5公分
+1公分
+裝
+訂
+線
+
+<!-- source-page: 58 -->
+## 來源第 58 頁
+
+附　件
+附件3、分項標號書寫格式舉例
+一、依據「文書處理手冊」第71點第1
+項有關一般公文處理時限規定：
+(一) 一般公文：
+１、最速件：1日（但緊急公文
+仍須依個案需要之時限內完
+成）。
+２、速件：3日。
+３、普通件：6日。
+４、限期公文：
+(１) 來文或依其他規定訂有期限
+之公文，應依其規定期限辦
+理。
+(２) 來文訂有期限者，如受文機
+關收文時已逾文中所訂期限
+者，該文得以普通件處理時
+限辦理。
+(３) 變更來文所訂期限者，須聯
+繫來文機關確認。
+５、涉及政策、法令或需多方會
+辦、分辦，且需30日以上方可
+辦結之複雜案件，得申請為專
+案管制案件。
+６、專案管制案件或其他特殊性案
+件之處理時限，各機關得視事
+實需要自行訂定。
+分項標號，
+應另列縮
+格以全形
+書寫。
+“()＂以半
+形為之。
+阿拉伯數
+字、外文
+字母以及
+併同於外
+文中使用
+之標點符
+號應以半
+形為之。
+
+<!-- source-page: 59 -->
+## 來源第 59 頁
+
+文書處理手冊
+附件4、簽稿會核單
+（機關全銜）簽稿會核單
+說明：
+一、本格式以A4 70~80GSM(g/m2) 以上米色（白色）模造紙或再生
+紙印製。
+二、中間分隔之多少及寬窄可視需要自行調整。
+三、各單位送請會核文件，除仍依照向例在簽、稿上註明：「會○○
+單位」外，送會單位較多時，請填列本單，置於簽稿之上隨同附
+送。
+四、送會文件經會辦單位會核後，請有關承辦人員及主管人員在本單
+內填列意見並簽名或蓋章。
+五、本單「收會時間」欄由會辦單位填註：「會畢時間」欄由主辦單
+位填註，會辦單位有2個以上時，僅填最後1個單位之會畢時間。
+2.5公分
+2.5公分
+2.5公分
+案情摘要
+主辦單位
+總收文號
+會辦單位
+會核意見及簽章
+會畢時間
+收會時間
+1.5公分
+1公分
+裝
+訂
+線
+
+<!-- source-page: 60 -->
+## 來源第 60 頁
+
+附　件
+附件5、會銜公文會辦單
+（機關全銜）會銜（文別）會辦單
+說明：
+一、規定事項涉及2以上機關權責之法規命令，其報院發布及
+送立法院查照，主辦機關均應與有關機關會銜辦理，列銜
+次序以主辦機關在前，會辦機關在後。
+二、2以上機關會銜發布法規命令，由主辦機關依會銜機關多
+寡，擬妥同式發布令有關函稿所需份數，於判行後，備函
+送受會機關判行，並由最後受會機關按發文所需份數繕
+印、填註發文字號（不填發文日期）用印依會稿順序，逆
+退其他受會機關填註發文字號（不填發文日期）用印，依
+序退由主辦機關用印並填註發文日期、文號封發，並將原
+稿1份分送受會機關存檔。
+三、本格式以A4 70~80GSM(g/m2) 以上米色（白色）模造紙
+或再生紙印製。
+四、各機關得視會銜機關之多寡自行調整印製。
+2.5公分
+2.5公分
+2.5公分
+機關
+類別
+主辦機關
+會辦機關
+會辦機關
+機關名稱
+收
+發
+文
+日
+期
+及
+字
+號
+承
+辦
+會
+辦
+審
+核
+決
+行
+1.5公分
+1公分
+裝
+訂
+線
+主辦單位：
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_NEW_MD_7EEAAFE5D0
+
+# doc-to-md/scripts/tests/fixtures/recheck-handbook-old.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/recheck-handbook-old.md")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/fixtures/recheck-handbook-old.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_OLD_MD_F2B40A001D'
+---
+title: "wenshu-1120608"
+author: "Unknown"
+source: "wenshu-1120608.pdf"
+format: PDF
+pages: 83
+converted_at: "2027-01-01 19:15"
+output_mode: combined
+layout: page-adjacent
+visual_items: 0
+---
+
+# wenshu-1120608
+
+> 圖像以「來源頁文字之後」的頁面相鄰方式排列，並非依 PDF 座標定位。
+
+<!-- source-page: 1 -->
+## 來源第 1 頁
+
+
+修正文書處理手冊
+中華民國74年12月24日
+行政院臺74文字第23076號函修正附件13
+中華民國78年9月27日
+行政院臺78秘字第25146號函修正三十四之(六)
+中華民國78年12月1日
+行政院臺78秘字第30177號函修正二十三之(二)之１
+中華民國79年11月2日
+行政院臺79秘字第31735號函修正附件13、14
+中華民國82年8月6日
+行政院臺82秘字第2831號函修正八十四暨附件2、3、4、7、8、10、11、12、15、16、17、 18、20、21、22
+中華民國87年3月26日
+行政院臺87秘字第12598號函修正文書處理部分
+中華民國89年8月16日
+行政院臺89秘字第24413號函修正文書處理部分
+中華民國90年2月13日
+行政院臺90秘字第008871號函修正八十一
+中華民國93年1月8日
+行政院院臺秘字第0930080052-C號函修正文書處理部分
+中華民國93年6月29日
+行政院院臺秘字第0930086517號函修正文書處理部分
+中華民國93年12月1日
+行政院院臺秘字第0930091795號函修正文書處理部分
+中華民國99年1月22日
+行政院院臺秘字第0990091522號函修正
+中華民國104年4月28日
+行政院院臺綜字第1040130453號函修正
+中華民國108年11月25日
+行政院院臺綜字第1080195360號函修正文書保密部分
+中華民國112年6月8日
+行政院院臺綜字第1125010368號函修正
+
+壹、總述
+一、本手冊所稱文書，指處理公務或與公務有關，不論其形式或性質如
+何之一切資料。凡機關與機關或機關與人民往來之公文書，機關內
+部通行之文書，以及公文以外之文書而與公務有關者，均包括在內。
+二、文書製作應採由左至右之橫行格式。
+三、檢察機關之起訴書、行政機關之訴願決定書、外交機關之對外文書
+、僑務機關與海外僑胞、僑團間往來之文書、軍事機關部隊有關作
+
+<!-- source-page: 2 -->
+## 來源第 2 頁
+
+
+戰及情報所需之特定文書或其他適用特定業務性質之文書等，除法
+律別有規定者外，均得依據需要自行規定其文書之格式，並應遵守
+由左至右之橫行格式原則。
+四、本手冊所稱文書處理，指文書自收文、創簽稿起至存查、簽結、發
+文、歸檔止之全部流程，分為下列步驟：
+（一）收文處理：簽收、拆驗、分文、編號、登錄、傳遞。
+（二）文件簽辦：擬辦、送會、陳核、核定。
+（三）文稿擬判：擬稿、會稿、核稿、判行。
+（四）發文處理：繕印、校對、蓋印及簽署、編號、登錄、封發、送
+達。
+（五）歸檔處理：依檔案法及其相關規定辦理。
+五、機關公文以電子交換行之者，其交換機制、收發文處理程序及應注
+意事項，電子認證及中文碼傳送原則等，依機關公文電子交換作業
+辦法及「文書及檔案管理電腦化作業規範」辦理。
+六、機關公文以電子文件處理者，其資訊安全管理措施，應依資通安全
+管理法與其子法及「公文電子交換系統資訊安全管理規範」等安全
+規範辦理。各機關如有其他特殊需求，得依需要自行訂定相關規範。
+七、機關對人民、法人或其他非法人團體之文書以電子交換行之者，應
+依機關公文傳真作業辦法及機關公文電子交換作業辦法辦理。
+八、機關公文得採線上簽核，將公文之處理以電子方式在安全之網路作
+業環境下，採用電子認證、權限控管或其他安全管制措施並在確保
+電子文件之可認證性下，進行線上傳遞、簽核工作。各機關實施公
+文線上簽核採電子認證者，應依「文書及檔案管理電腦化作業規範
+」辦理。
+九、各機關之文書處理電子化作業，應與檔案管理結合，並依行政院訂
+定之相關規定辦理；對適合電子交換之公文，應以電子交換行之。
+十、文書除稿本外，必要時得視其性質及適用範圍，區分為正本、副本、
+抄本（件）、影印本或譯本。正本及副本，均用規定公文紙繕印，
+
+<!-- source-page: 3 -->
+## 來源第 3 頁
+
+
+蓋用印信或章戳；以電子文件行之者，得不蓋用印信或章戳，並應
+附加電子簽章。抄本（件）及譯本，無須加蓋印信或章戳。抄本（件）、
+影印本及譯本，其文面應分別標示「抄本（件）」、「影印本」及
+「譯本」。
+十一、各機關為實施分層負責，逐級授權，依中央行政機關組織基準法
+第八條第二項規定，得就授權範圍訂定分層負責明細表。
+十二、各層決定之案件，其對外行文所用名義，應分別規定。凡性質以
+用本機關為宜者，雖可授權第2層或第3層決定，仍以機關名義行
+文。凡性質以用單位名義為宜者，可由單位主管逕行決定，並以
+該單位名義行文。
+十三、依分層負責之規定處理文書，如遇特別案件，必須為緊急之處理
+時，次一層主管得依其職掌，先行處理，再補陳核判。
+十四、第2層、第3層直接處理之案件，必要時得敘明「來（受）文機關」、
+「案由」及「處理情形」、「發文日期字號」等，定期列表陳報
+首長核閱。下級機關被授權處理之案件，得比照辦理。
+
+貳、公文製作
+十五、公文程式之類別說明如下：
+（一） 公文分為「令」、「呈」、「咨」、「函」、「公告」、「
+其他公文」6種：
+1、令：公布法律、發布法規命令、解釋性規定與裁量基準之行
+政規則及人事命令時使用。
+2、呈：對總統有所呈請或報告時使用。
+3、咨：總統與立法院、監察院公文往復時使用。
+4、函：各機關處理公務有下列情形之一時使用：
+（1）上級機關對所屬下級機關有所指示、交辦、批復時。
+（2）下級機關對上級機關有所請求或報告時。
+
+<!-- source-page: 4 -->
+## 來源第 4 頁
+
+
+（3）同級機關或不相隸屬機關間行文時。
+（4）民眾與機關間之申請與答復時。
+5、公告：各機關就主管業務或依據法令規定，向公眾或特定之
+對象宣布周知時使用。
+6、其他公文：其他因辦理公務需要之文書，例如：
+（1） 書函：
+甲、於公務未決階段需要磋商、徵詢意見或通報時使用。
+乙、舉凡答復內容無涉准駁、解釋之簡單案情，寄送普通文
+件、書刊，或為一般聯繫、查詢等事項行文時均可使用，
+其性質不如函之正式性。
+（2） 開會通知單或會勘通知單：召集會議或辦理會勘時使用
+（格式如附件1）。
+（3） 公務電話紀錄：凡公務上聯繫、洽詢、通知等可以電話
+簡單正確說明之事項，經通話後，發（受）話人如認有
+必要，可將通話紀錄作成2份，以1份送達受（發）話人
+簽收，雙方附卷，以供查考（格式如附件2）。
+（4） 手諭：機關長官對所屬有所指示或交辦時使用。
+（5） 簽：承辦人員就職掌事項，或下級機關首長對上級機關
+首長有所陳述、請示、請求、建議時使用。
+（6） 報告：公務用報告如調查報告、研究報告、評估報告等；
+或機關所屬人員就個人事務有所陳請時使用。
+（7） 箋函：以個人名義於洽商或回復公務時使用（箋函作法
+舉例見附錄5）。
+（8） 便簽：以單位名義於洽商或回復公務時使用。
+（9） 聘書：聘用人員時使用。
+（10） 證明書：對人、事、物之證明時使用。
+（11） 證書或執照：對個人或團體依法令規定取得特定資格時
+使用。
+
+<!-- source-page: 5 -->
+## 來源第 5 頁
+
+
+（12） 契約書：當事人雙方意思表示一致，成立契約關係時使
+用。
+（13） 提案：對會議提出報告或討論事項時使用。
+（14） 紀錄：記錄會議經過、決議或結論時使用。
+（15） 說帖：詳述機關掌理業務辦理情形，請相關機關或部門
+予以支持時使用。
+（16） 定型化表單。
+（二） 前述各類公文屬發文通報周知性質者，以登載機關電子公布
+欄為原則；另公務上不須正式行文之會商、聯繫、洽詢、通
+知、傳閱、表報、資料蒐集等，得以發送電子郵遞方式處理。
+十六、公文製作一般原則如下：
+（一） 文字使用應儘量明白曉暢，詞意清晰，以達到公文程式條例
+第八條所規定「簡、淺、明、確」之要求，其作業要求：
+1、 正確：文字敘述和重要事項記述，應避免錯誤和遺漏，內容
+主題應避免偏差、歪曲。切忌主觀、偏見。
+2、 清晰：文義清楚、肯定。
+3、 簡明：用語簡練，詞句曉暢，分段確實，主題鮮明。
+4、 迅速：自蒐集資料，整理分析，至提出結論，應在一定時間
+內完成。
+5、 整潔：文稿均應保持整潔，字體力求端正。
+6、 一致：機關內部各單位撰擬文稿，文字用語、結構格式應力
+求一致。
+7、 完整：對於每一文件，應作深入廣泛之研究，從各種角度、
+立場考慮問題，與相關單位協調聯繫。所提意見或辦法，應
+力求周詳具體、適切可行，並備齊各種必需之文件，構成完
+整之幕僚作業，以供上級採擇。
+（二） 擬稿注意事項如下：
+1、 擬稿須條理分明，其措詞以切實、簡明扼要為準，如屬模稜
+
+<!-- source-page: 6 -->
+## 來源第 6 頁
+
+
+空泛之詞、陳腐套語、與公務無關者等，均應避免。
+2、 引敘來文或法令條文，以扼要摘敘足供參證為度，如必須提
+供全文，應以電子文件、抄件或影印附送。
+3、 敘述事實或引述人名、地名、物名、日期、數字、法規條文
+及有關解釋等，應詳加核對，避免錯漏。
+4、 各種名稱如非習用有素，不宜省文縮寫，如遇譯文且關係重
+要者，請以括弧加註原文，以資對照。
+5、 文稿表示意見，應以負責態度，或提出具體意見供受文者抉
+擇，不得僅作層轉手續，或用「可否照准」、「究應如何辦
+理」等空言敷衍。
+6、 擬稿以一文一事為原則，來文如係一文數事者，得分為數文
+答復。
+7、 引敘原文其直接語氣均應改為間接語氣，如「貴」、「鈞」
+等應改為「○○」、「本」、「該」等。
+8、 簽應載明年月日及單位。
+9、 擬辦復文或轉行之稿件，應敘入來文機關之發文日期及字
+號，俾便查考。
+10、 文稿中多個機關名稱同時出現時，按照既定機關順序，由
+左至右依序排列。
+11、 文稿分項或分條撰擬時，應分別冠以數字。上下左右空隙，
+力求勻稱，機關全銜、受文者、本文等應採用較大字體，
+以資醒目。
+12、 文稿有2頁以上者應裝訂妥當，並於騎縫處蓋（印）騎縫章
+或職名章，同時於每頁之下緣加註頁碼（置中對齊）。
+（三） 分段要領如下：
+1、 「主旨」：
+（1） 為全文精要，以說明行文目的與期望，應力求具體扼
+要。
+
+<!-- source-page: 7 -->
+## 來源第 7 頁
+
+
+（2） 「主旨」不分項，文字緊接段名冒號之右書寫。
+2、 「說明」：
+（1） 當案情必須就事實、來源或理由，作較詳細之敘述，無
+法於「主旨」內容納時，用本段說明。
+（2） 如無項次，文字緊接段名冒號之右書寫；如分項標號條
+列，應另列縮格書寫。
+3、 「辦法」：
+（1） 向受文者提出之具體要求無法在「主旨」內簡述時，用
+本段列舉。本段段名，可因公文內容改用「建議」、「
+擬辦」、「公告事項」、「核復事項」等名稱。
+（2） 其分項條列內容過於繁雜、或含有表格型態時，應編列
+為附件。
+4、 「主旨」、「說明」、「辦法」3段，得靈活運用，可用1
+段完成者，不必湊成2段、3段。
+（四） 製作公文，應遵守以下全形、半形字形標準之規定：
+1、 分項標號：應另列縮格以全形書寫為一、二、三、……，(
+一)、(二)、(三)……，1、2、3、……，(1)、(2)、(3)；
+但其中“（）”以半形為之（格式如附件3）。
+2、 內文：
+（1） 中文字體及併同於中文中使用之標點符號應以全形為
+之。
+（2） 阿拉伯數字、外文字母及併同於外文中使用之標點符號
+應以半形為之。
+十七、公文結構及作法說明如下：
+（一） 令：
+1、 公布法律、發布法規命令、解釋性規定與裁量基準之行政規
+則：
+（1） 令文可不分段，敘述時動詞一律在前，例如：
+
+<!-- source-page: 8 -->
+## 來源第 8 頁
+
+
+甲、 訂定「○○○施行細則」。
+乙、 修正「○○○辦法」第○條條文。
+丙、 廢止「○○○辦法」。
+（2） 多種法律之制定或廢止，同時公布時，可併入同一令文
+處理；法規命令之發布，亦同。
+（3） 公、發布應刊載於政府公報，並得於其他出版品、機關
+電子公布欄公布；必要時，並以公文分行各機關。
+2、 人事命令：
+（1） 人事命令：任免、遷調、獎懲。
+（2） 人事命令格式由人事主管機關訂定。
+（二） 函：
+1、 函之結構，採用「主旨」、「說明」、「辦法」3段式。
+2、 行政規則以函檢發，多種規則同時檢發，可併入同一函內處
+理；其方式以公文分行或刊（登）載政府公報或機關電子公
+布欄。但應發布之行政規則，依前款第一目所定法規命令之
+發布程序辦理。
+（三） 公告：
+1、 公告之結構分為「主旨」、「依據」、「公告事項」（或說
+明）3段，段名之上不冠數字。
+2、 公告分段要領：
+（1） 「主旨」應扼要敘述，公告之目的及要求，其文字緊接
+段名冒號之右書寫。公告刊載時，得用較大字體簡明標
+示公告之目的，不署機關首長職銜、姓名，刊（登）載
+於政府公報、其他出版品或電子公布欄之公告，免蓋用
+印信、免署機關首長職銜、姓名。
+（2） 「依據」應將公告事件之原由敘明，引據有關法規及條
+文名稱或機關來函，非必要不敘來文日期、字號。有2項
+以上「依據」者，每項應冠數字，並分項條列，另列縮
+
+<!-- source-page: 9 -->
+## 來源第 9 頁
+
+
+格書寫。
+（3） 「公告事項」（或說明）有2項以上者，每項應冠數字並
+分項條列，另列縮格書寫，使層次分明，清晰醒目。公
+告內容僅就「主旨」補充說明事實經過或理由者，改用
+「說明」為段名。公告如另有附件、附表、簡章、簡則
+等文件時，僅註明參閱「某某文件」，公告事項內不必
+重複敘述。
+3、 一般工程招標或標購物品等公告，得用定型化格式處理，免
+用3段式。
+4、 公告得張貼於機關之公布欄、電子公布欄，或其他足以使公
+眾得知之方式廣為宣布。如需他機關處理者，得另行檢送。
+（四） 其他公文：
+1、 書函之結構及文字用語比照「函」之規定。
+2、 定型化表單之格式由各機關自行訂定。
+十八、公文用語規定如下：
+（一） 期望、目的及准駁用語，得視需要酌用「請」、「希」、「查
+照」、「鑒核」或「核示」、「備查」、「照辦」、「辦理見
+復」、「轉行照辦」、「應予照准」、「未便照准」等。
+（二） 准駁性、建議性、採擇性、判斷性之公文用語，必須明確肯
+定。
+（三） 直接稱謂用語：
+1、 有隸屬關係之機關：上級對下級稱「貴」；下級對上級稱「
+鈞」；自稱「本」。
+2、 對無隸屬關係之機關：上級稱「大」；平行稱「貴」；自稱
+「本」。
+3、 對機關首長間：上級對下級稱「貴」；自稱「本」；下級對
+上級稱「鈞長」，自稱「本」。
+4、 機關（或首長）對屬員稱「臺端」。
+
+<!-- source-page: 13 -->
+## 來源第 13 頁
+
+
+（三） 各機關之文書作業，均應按照同一程序集中於文書單位處理。
+惟機關之組織單位不在同一處所及以電子交換行之者，不在此
+限。
+（四） 各機關應指定適當人員負責辦理收發文及分文工作；收發電
+報、傳真、電子交換及機密文書，並應指定專人處理。
+（五） 文書處理，應隨到隨辦、隨辦隨送，不得積壓。
+（六） 各機關得視實際需要，採用收發文同號。
+（七） 文書須記載年、月、日，配合流程管理，得註明時間；文書中
+記載年份，以國曆為準，惟外文或譯件，得採用西元紀年。
+（八） 文書處理過程中之有關人員，均應於文面適當位置蓋章或簽名
+，並註明月日及時間，以明責任。簽名必須清晰，以能辨明為
+何人所簽。
+（九） 機關內部各單位間文書之傳遞，均應視業務繁簡及辦公室分布
+情形，設置送文簿或以電子方式簽收為憑。
+（十） 組織龐大所屬單位較多而分散辦公之機關，得設立公文交換中
+心，定時集中交換，以加速公文之傳遞。
+（十一） 機關因業務需求，得將公文登載於電子公布欄，並得輔以電
+子郵遞告知，不另行文；登載電子公布欄之公文應註明登載
+期限，超過期限者，應自電子公布欄專區移除。
+（十二） 各機關對於全國政府機關電子公布欄所登載之資訊，應視內
+容性質自行下載使用並為必要之處理。收文方對發文方告知
+登載電子公布欄之訊息，應依其訊息擷取相關資料，並為妥
+適處理。
+（十三） 人民、法人或其他非法人團體於參加政府機關公文電子交
+換作業時，應符合機關公文電子交換作業辦法、「文書及
+檔案管理電腦化作業規範」及相關規定。
+二十一、文書處理流程圖示如下：
+
+<!-- source-page: 14 -->
+## 來源第 14 頁
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+創簽
+稿
+（簽）
+（
+存查、簽結文件）
+
+<!-- source-page: 15 -->
+## 來源第 15 頁
+
+
+肆、收文處理
+二十二、簽收應注意事項如下：
+（一） 外收發人員收到公文或函電，除普通郵遞信件外，應先將
+送件人所持之送文簿或清單逐一查對點收，並就原簿、
+單，註明收到時間蓋戳退還；如無送文簿、單，應填給送
+件回單。機關如未設外收發單位者，應指定專人辦理。
+（二） 外收發人員收到之文件應登錄於外收文簿，其係急要文
+件、機密文書、電報或附有現金、票據等者，應隨收隨送
+總收文人員，其餘普通文件應依性質定時彙送。文件封套
+上指定收件人姓名者，應另用送文簿登錄，並比照上述文
+件性質，隨時或按時送達。
+（三） 來人持同文件須面洽者，應先以電話與承辦單位接洽，如
+有必要再引至承辦單位，其所持文件應請承辦單位補辦收
+文手續。
+（四） 收件應注意封口是否完整，如有破損或拆閱痕跡，應當面
+會同送件人於送文簿、單上，註明退還或拒收。
+（五） 電子交換收文人員應注意傳遞交換之電子文件、儲存電子
+檔、確認發文單位，及檢查附件與文件有否疏漏或被竄改。
+二十三、拆驗應注意事項如下：
+（一） 總收文人員收到文件拆封後，除無須登錄者外，如為機密
+文書或書明親啟字樣之文件，應於登錄後，送由機關首長
+指定之機密文書處理人員或收件人收拆；如為普通文件，
+應即點驗來文及附件名稱、數量是否相符，如有錯誤或短
+缺，除將原封套保留註明外，應以電話或書面向原發文機
+關查詢。
+（二） 應檢視文內之發文日期與送達日期或封套郵戳日期是否
+相稱，如相隔時日較長時，應在文面註明收到日期。
+
+<!-- source-page: 16 -->
+## 來源第 16 頁
+
+
+（三） 公文附件如屬現金、有價證券、貴重或大宗物品，應先送
+出納單位或承辦單位點收保管，並於文內附件右側簽章證
+明。
+（四） 附件應不與公文分離為原則，由總收文人員裝訂於文後隨
+文附送；附件較多或不便裝訂者，應裝袋附於文後，並書
+明○○號附件字樣。
+（五） 附件未到而公文先到者，應俟附件到齊後再分辦；公文如
+為急要文件，可先送承辦單位簽辦，其附件如逾正常時間
+未寄到時，應速洽詢。
+（六） 來文如屬訴願案、訴訟案、人民陳情案或申請案等，且有
+封套者，其封套應釘附於文後，以備查考；郵寄公文之封
+套所貼郵票，不得剪除。
+（七） 來文如有誤投，應退還原發文機關；其有時間性者得代為
+轉送，並通知原發文機關。
+（八） 機密文書經機關首長指定之處理人員拆封後，如須送總收
+文人員編號、登錄者，應在原封套加註「本件陳奉親拆」
+或「本件由○○○單位拆封」，以資識別。
+二十四、分文應注意事項如下：
+（一） 總收文人員收到來文經拆驗後，應彙送分文人員辦理分
+文。如係電子交換、傳真、電報或外文文電，應按程序
+收文分辦。
+（二） 分文人員應視公文之時間性、重要性，依本機關之組織與
+職掌，認定承辦單位並由各機關規定適當位置加蓋單位戳
+後，依序迅確分辦；對來文未區分等級而認定內容確係急
+要者，應加蓋戳記，以提高承辦人員之注意。
+（三） 來文內容涉及2個單位以上者，應以來文所敘業務較多或
+首項業務之主辦單位為主辦單位，於收辦後再行會辦或協
+調分辦。
+
+<!-- source-page: 17 -->
+## 來源第 17 頁
+
+
+（四） 來文屬急要文件或案情重大者，應先提陳核閱，然後再照
+批示分送承辦單位，如認有及時分送必要者，應同時影印
+分送。
+（五） 機關首長或單位主管交下之公文，分文時應於公文上加註
+「○○○交下」戳記。
+二十五、編號、登錄應注意事項如下：
+（一） 來文完成分文手續後即在來文正面適當位置標示收文日
+期及編號，並將來文機關、文號、附件及案由摘要登錄於
+總收文登記表，分送承辦單位；急要公文應提前編號登錄
+分送。
+（二） 總收文登記表之格式，得視機關實際之需要自行製作。
+（三） 總收文號按年順序編號，年度中間如遇機關首長更動時，
+其編號仍應持續，不另更換。
+（四） 每日下班2小時前送達總收文人員之文件，應於當日編號
+登錄分送承辦單位。
+（五） 機密文書應由機關首長指定之處理人員向總收文人員洽
+取總收文號填入該文件，並在總收文登記表案由欄內註明
+密不錄由，或以代碼或代名表示。
+（六） 承辦單位因故遺失業經收文編號之公文，經原發文機關補
+發後要求補辦收文手續時，仍應沿用原收文日期及原收文
+號。
+（七） 電子交換收文人員於檢視來文無誤後，應收文登錄，並將
+相關電子檔與收文號連結。
+二十六、傳遞應注意事項如下：
+（一） 在機關內傳遞屬於絕對機密、極機密文件、急要文件或附
+有大量現金、高額有價證券及貴重物品之公文，應由承辦
+人員親自持送。
+（二） 內部傳遞文件以下列各種為限：
+
+<!-- source-page: 18 -->
+## 來源第 18 頁
+
+
+1、 各機關本於職權所訂定之內部文件。
+2、 文書單位收受之外來文件。
+3、 各主辦單位間會辦之文件。
+4、 經辦結外發之文件。
+5、 機關首長交辦之文件。
+（三） 文件之遞送除急要文件應隨到隨送外，其餘文件以每日上
+下午分批遞送為原則。
+二十七、單位收發應注意事項如下：
+（一） 各機關內部單位應視業務需要，指定專人擔任單位收發，
+並應與文書主管單位及公文稽催單位保持密切聯繫，單位
+收發以設置1級為限。
+（二） 單位收發人員收到文書主管單位送來之文件，經點收並登
+錄後，立即送請主管（或副主管）批示或依其授權分送承
+辦人員。
+（三） 承辦單位收受之文件，認為非屬本單位承辦者，應敘明理
+由經單位主管（或副主管）核閱後，即時由單位收發退回
+分文人員改分，或逕行移送其他單位承辦並通知分文人
+員；受移單位如有意見，應即簽明理由陳請首長或其指定
+專人協調判定，不得再行移還，以免輾轉延誤。
+（四） 未經文書單位收文之文件，應登錄送由文書主管單位補辦
+收文登錄手續。
+（五） 會辦之文件，受會單位應依限辦理，並依收發文程序辦理。
+（六） 經發文或核定存查、簽結之文件，應銷號。
+
+伍、文書核擬
+二十八、擬辦文書應注意事項如下：
+（一） 對於單位收發送交之文書，或根據工作分配須辦理者，承
+
+<!-- source-page: 19 -->
+## 來源第 19 頁
+
+
+辦人員應即行擬辦，並將辦理情形登錄於公文電腦系統或
+記載於公文登記簿，以備查詢。
+（二） 機關首長或單位主管對主管業務認有辦理文書之必要者，
+得以手諭或口頭指定承辦人員擬辦。
+（三） 負責主辦某項業務之人員，對其職責範圍內之事件，認為
+必須以文書表示意見或查詢事項時，得自行擬辦。
+（四） 承辦人員對於文書之擬辦，應查明全案經過，依據法令作
+切實簡明之簽註。依法令規定必須先經會議決定者，應按
+規定提會處理。法令已有明文規定者，依規定擬稿送核，
+無法令規定而有慣例者依慣例。適用法令時，依法律優於
+命令、後法優於前法、特別法優於普通法、後令優於前令
+及下級機關之命令不得牴觸上級機關之命令等原則處理。
+（五） 處理案件，須先經查詢、統計、核算、考驗、籌備、設計
+等手續者，應先完成此項手續，如非短時間所能完成時，
+宜先將原由向對方說明。
+（六） 承辦人員對本案原有文卷或有關資料，應詳予查閱，以為
+擬辦處理之依據或參考。此項文卷或資料，必要時應摘要
+附送主管，作為核決之參考。
+（七） 簽具意見，應力求簡明具體，不得模稜兩可，或晦澀不清
+，尤應避免未擬意見而僅用「陳核」或「請示」等字樣。
+（八） 重要或特殊案件，承辦人員不能擬具處理意見時，應敘明
+案情簽請核示或當面請示後，再行簽辦。
+（九） 無須答復或辦理之普通文件，得視必要敘明案情簽請存查。
+（十） 承辦人員擬辦案件，應依輕重緩急，急要者提前擬辦，其
+他亦應依序辦理，並均於規定時限完成，不得積壓。
+（十一） 承辦人員對於來文或簽擬意見，如情節較繁或文字較長
+者，宜摘提要點，或於適當處作必要之註記，以利核閱。
+（十二） 承辦人員對於來文之附件，有抽存待辦之必要者，應於
+
+<!-- source-page: 20 -->
+## 來源第 20 頁
+
+
+來文上書明「附件抽存待辦」字樣，並簽名或蓋章，附
+件除書籍等另有指定單位保管者外，應於辦畢後歸檔。
+二十九、須先協調會商之文書，應注意事項如下：
+（一） 凡案件與其他機關或單位之業務有關者，應儘量會商。
+（二） 會商方式，應依問題之繁簡難易及案件之輕重緩急，於下
+列方式斟酌選用之：
+1、 以電話、電子傳遞、面洽等方式商詢，必要時並記錄備查。
+2、 以簽稿送會有關單位。其送會單位較多者，宜採用簽稿會
+核單（格式如附件4），並視案情需要決定採順會或並會
+方式，會銜公文採用會銜公文會辦單（格式如附件5）。
+3、 提例會討論。
+4、 約集有關單位人員定期舉行會議商討。
+5、 臨時約集有關人員小組會商。
+6、 自行持稿送會。
+7、 以書函洽商（書函作法舉例見附錄5）。
+（三） 組織單位較多之機關，應定期舉行會報，涉及2個單位以
+上需會商之案件，可在會報中提出，經決定作成紀錄後，
+辦稿時註明「已提○年○月○日會報決定」，不再一一送
+會。
+三十、陳核應注意事項如下：
+（一） 文件經承辦人員擬辦後，應視其性質，依第三十七點規定使
+用公文夾遞送；如與其他單位有關者並應先行會商或送會。
+（二） 文書之核決，於稿面適當位置簽名或蓋章辦理，其權責區分
+如下：
+1、 初核者係承辦人員之直接主管。
+2、 覆核者係承辦人員直接主管之上級核稿者。
+3、 會核者係與本案有關之主管人員（如無必要則免送會）。
+4、 決定者係依分層負責規定之最後決定人。
+
+<!-- source-page: 21 -->
+## 來源第 21 頁
+
+
+（三） 承辦人員對於承辦文件如未簽擬意見，應交還重擬，再行陳
+核。
+（四） 承辦人員擬有2種以上意見備供採擇者，主管或首長應明確
+擇定1種或另批處理方式，不可作模稜兩可之批示。
+三十一、承辦人員於辦稿時，請參考範例（見附錄5），分別填列下列各點：
+（一） 「文別」：按照公文程式條例之類別及有關規定填列。
+（二） 「速別」：係指希望受文機關辦理之速別。應確實考量案
+件性質，填列「最速件」、「速件」或「普通件」。如為
+限期公文，則不必填列。
+（三） 「密等及解密條件或保密期限」：填「絕對機密」、「極
+機密」、「機密」、「密」，解密條件或保密期限於其後
+以括弧註記。如非機密文書，則不必填列。
+（四） 「附件」：請註明內容名稱、媒體型式、數量及其他有關
+字樣。
+（五） 「正本」或「副本」：分別逐一書明全銜，或以明確之總
+稱概括表示；其地址非眾所周知者，請註明。機關內部得
+以加發「抄本（件）」之方式處理。
+（六） 「承辦單位」：於稿面適當位置註明承辦單位之名稱。
+（七） 「承辦人員」：由承辦人員於稿面適當位置簽名或蓋章，
+並註明辦稿之年月日及時間。
+（八） 「公文文號」：於稿面適當位置列明「公文文號」，如數
+件併辦者，應將各件之公文文號一併填入。
+（九） 「檔號」及「保存年限」：於稿面適當位置列明，並依相
+關檔案法規之規定填列。
+（十） 下列特殊處理事項，由承辦人員斟酌情形，於稿面適當處
+予以註明：
+1、 刊（登）載政府公報、出版品或電子公布欄。
+2、 出版品或公告，註明出版品名稱、位置、字體大小、日期
+
+<!-- source-page: 22 -->
+## 來源第 22 頁
+
+
+或揭示地點。
+3、 有時間性之文件，指明繕印發出或送達時間。
+4、 會銜稿件，書明各會銜機關抽存之份數。
+5、 發後補判或先發後會之註明。
+6、 指定公文收受人員或拆封之人員。
+7、 為提升公務溝通效率，承辦人員得於稿面適當位置述明聯
+絡方式。
+8、 其他。
+（十一） 承辦人員辦稿時，處理附件之注意事項：
+1、 附件請檢點清楚，隨稿附送。
+2、 附件有2種以上時，請分別標以附件1、附件2、………。
+3、 附件除附卷者外，如係隨文附送，辦稿時，用「檢送」、
+「檢附」等字樣。
+4、 如需以原本發出，而原本僅1份時，請註明：「原本隨文
+發出，並影印存卷」。
+5、 如需以電子文件、抄本或影印本發出，辦稿時請書「附電
+子檔」、「抄送」或「檢送○○影印本」等字樣，並註明
+「原本存卷，另以電子檔、抄本或影印本發出」。
+6、 發文附件宜儘量用電子文件。
+7、 附件如不及或不能隨稿附送時，請註明「封發時，附件請
+向承辦人員或某某洽取」字樣。
+8、 附件除隨文發出外，如尚有需要時，請註明「附件請另繕
+○○份，送○○○」。
+9、 有時間性之公文，其附件不及隨文送出者，請註明「文先
+發，附件另送」，並與發文單位聯繫，洽知發文號碼，備
+於補送附件時註明。
+（十二） 承辦人員其他注意事項：
+1、 緊急事項請先以電話洽辦，隨即補具公文。
+
+<!-- source-page: 23 -->
+## 來源第 23 頁
+
+
+2、 各機關如有請示案件，按其性質請業務相關單位研提意
+見。
+3、 簽稿送請核判如須附送參考資料或檔案且數量較多時，除
+標明附件號數外，並將重要處斜摺，露出上端或加籤條，
+以利查閱。
+4、 公文書或附件如係屬發文通報周知或需要收文機關轉發
+者，以登載於電子公布欄為原則，附件以電子文件方式處
+理，避免層層轉送。
+5、 登載於電子公布欄之資訊，如對某些特定對象有所影響，
+或需其有所作為者，可另以書函或結合電子目錄服務之電
+子郵遞方式，告知上述訊息，以利其配合辦理。訊息中需
+明確告知登載之位址及內容概要。
+6、 承辦人員對適宜對外宣告之公文或其相關附件資料，應依
+各機關網站管理方式辦理。
+7、 來文內有極顯明之錯誤字句，應電洽改正，或於抄發時在
+文旁改正，如摘敘入稿，則請逕行改正或避免錯誤之字句。
+三十二、核稿應注意事項如下：
+（一） 核稿人員對案情不甚明瞭時，可隨時洽詢承辦人員，或以
+電話詢問，避免用簽條往返，以節省時間及手續。
+（二） 核稿時如有修改，應注意勿將原來之字句塗抹，僅加勾勒
+，從旁添註，對於文稿之機密性、時間性、重要性或重要
+關鍵文字，認為不當而更改時必須簽章，以示負責。
+（三） 上級主管對於下級簽擬或經辦之稿件，認為不當者，應就
+原稿批示或更改，不宜輕易發回重擬。
+三十三、會稿應注意事項如下：
+（一） 凡先簽後稿之案件已於擬辦時會核者，如稿內所敘與會核
+時並無出入，應不再送會，以節省時間及手續。
+（二） 各單位於其他單位送會之簽稿，如有意見應即提出，如未
+
+<!-- source-page: 24 -->
+## 來源第 24 頁
+
+
+提出意見，一經會簽，即認為同意，應共同負責。
+（三） 會稿單位對於文稿有不同意見時，原則由主辦單位綜合修
+改後，再送決定。
+（四） 非政策性之緊急文稿，為爭取時效，得先發後會。
+三十四、閱稿應注意事項如下：
+（一） 簽稿是否相符。
+（二） 前後案情是否連貫。
+（三） 有關單位已否會洽。
+（四） 程式、數字、名稱、標點符號及引用法規條文等是否正確。
+（五） 文字是否通順。
+（六） 措詞是否恰當。
+（七） 有無錯別字。
+（八） 對於文稿內容如有不同意見，應洽商主管單位或承辦人員
+改定，或加簽陳請長官核示，不宜逕行批改。
+三十五、判行應注意事項如下：
+（一） 文稿之判行按分層負責之規定辦理。
+（二） 宜注意每一文稿之內容，各單位間文稿有無矛盾、重複或
+不符等情形。
+（三） 對陳判之文稿，應明確批示。同意發文，批示「發」；認
+為無繕發必要尚須考慮者，宜作「不發」或「緩發」之批
+示。
+（四） 重要文稿之陳判，應由主辦人員或單位主管親自遞送。
+（五） 決行時，如有疑義，應即召集承辦人員及核稿人員研議，
+即時決定明確批示。
+三十六、回稿、清稿應注意事預如下：
+（一） 稿件於送會或陳判過程中，如改動較多或較為重大，或有
+其他原因者，會核或核決人員宜將稿件退回原承辦人員閱
+後，再行送繕。
+
+<!-- source-page: 25 -->
+## 來源第 25 頁
+
+
+（二） 文稿增刪修改過多者，應送還原承辦人員清稿。清稿後應
+將原稿附於清稿之後，再陳核判。其已會核會簽者，不必
+再會核會簽。
+三十七、使用公文夾應注意事項如下：
+（一） 文書之陳核、會簽（核）、陳判等過程中，均應使用公文
+夾（格式如附件6），並以公文夾顏色做為機關內部傳送
+速度之區分。
+（二） 公文夾用較厚且較堅韌之紙張印製，機密文書應用特製之
+保密封套。
+（三） 公文夾之正面標明承辦人員之單位。
+（四） 公文夾區分如下，各機關並得視實際需要自行訂定：
+1、 最速件用紅色。
+2、 速件用藍色。
+3、 普通件用白色。
+4、 機密文書用黃色或特製之保密封套。
+（五） 公文夾之應用，必須與夾內文書之性質相稱，最速件之使
+用比例應予適當之控制。
+（六） 各機關公文夾之尺寸及封面格式應依下列規定辦理：
+1、 尺寸：公文夾未摺疊前之尺寸，以長x寬為56 x 40公分，
+四邊留3公分由外向內摺邊，摺疊後長x寬為50 x 34公分
+為原則。
+2、 封面格式：公文夾正中間標明「（機關）公文夾」，中間
+下方標示「承辦單位」，左上角預留透明可插式空間，以
+標示會核單位或視需要加註其他例如「提前核閱」或「即
+刻繕發」等訊息，如標明「速別」者，所標明之「速別」
+須與公文夾顏色規定相符。
+
+<!-- source-page: 26 -->
+## 來源第 26 頁
+
+
+陸、發文處理
+三十八、繕印應注意事項如下：
+（一） 各機關文書單位之分繕人員收到判行待發之文稿，應注意
+稿件之緩急並詳閱文稿上之批註後登錄交繕。
+（二） 分繕人員收到待發之文稿如認為所註明發出之期限急迫
+，預計無法依限辦妥者，應向承辦單位洽商改訂，並在稿
+面註明，以明責任。
+（三） 凡機密性及重要性之文稿，應指定專人負責繕印。
+（四） 分配繕印之文件，應以當日繕印竣事為原則。
+（五） 繕印人員對交繕之文稿，如認其不合程式或發現原稿有錯
+誤或可疑之處時，應先請示主管或向承辦人員查詢洽請改
+正後再行繕印。
+（六） 各機關對外行文，應一律使用統一規格之公文紙（格式如
+附件7），其版面包括字型、字體大小及行距等，得參考
+「政府文書格式參考規範」辦理。
+（七） 繕印人員對文件內之金額、數字、人名、地名、日期或較
+重要之辭句不得因繕打錯誤而任意添註、塗改及挖補。
+（八） 繕印文件宜力求避免獨字成行，獨行成頁。遇有畸零字數
+或單行時，宜儘可能緊湊。
+（九） 繕印公文遇有未編訂發文字號之文稿，儘量先提取發文字
+號。
+（十） 繕印人員遇行文單位兼有電子交換及非電子交換之文稿
+時，均應送請校對。
+三十九、校對應注意事項如下：
+（一） 公文繕印完畢後應由校對人員負責校對，校對人員應注意
+繕印公文之格式、內容、標點符號與原稿是否相符。
+（二） 機密及重要文件，應指定專人負責校對。
+
+<!-- source-page: 27 -->
+## 來源第 27 頁
+
+
+（三） 校對人員發現繕印之文件有錯誤時，應退回改正；不影響
+全文意旨者，得於改正後在改正處加蓋校對章；其電子檔
+須一併改正。
+（四） 校對人員如發現原稿有疑義，或有明顯誤漏之處，或機密
+文書未註記解密條件或保密期限者，應洽承辦人員予以改
+正；文內之有關數字、人名、地名及時間等應特加注意校
+對。
+（五） 公文校對完畢，應先檢查受文單位是否相符及附件是否齊
+全後，於原稿註記校對人員章，並於登錄後送監印人員蓋
+印。
+（六） 重要公文及重要法案經校對人員校對後，宜送請承辦人員
+複校後再送發。
+（七） 校對人員遇行文單位兼有電子交換及非電子交換之文稿
+時，應於校對無誤後，將非電子交換公文附於文稿內，循
+發文程序作業。
+四十、蓋印及簽署應注意事項如下：
+（一） 各機關任何文件，非經機關首長或依分層負責規定授權各
+層主管判發者，不得蓋用印信。
+（二） 監印人員如發現原稿未經判行或有其他錯誤，應即退送補
+判或更正後再蓋印。
+（三） 監印人員於待發文件檢點無誤後，依下列規定蓋用：
+1、 發布令、公告、派令、任免令、獎懲令、考績通知書、聘
+書、訴願決定書、授權狀、獎狀、褒揚令、證明書、執照、
+證券、匾額及其他依法規定應蓋用印信之文件，均蓋用機
+關印信及首長職銜簽字章。
+2、 呈：用機關首長全銜、姓名，蓋職章。
+3、 函：上行文署機關首長職銜、姓名，蓋職章。平（下）行
+文蓋職銜簽字章。
+
+<!-- source-page: 35 -->
+## 來源第 35 頁
+
+
+各機關處理一般公務機密文書，除依法規外，依本手冊辦
+理。
+四十九、一般公務機密，指本機關持有或保管之資訊，除國家機密外，
+依法律或法律具體明確授權之法規命令有保密義務者。
+五十、國家機密文書區分為「絕對機密」、「極機密」、「機密」；一
+般公務機密文書列為「密」等級。
+機密文書與非機密文書或國家機密文書與一般公務機密文書
+合併處理時，以其中機密文書最高之等級為機密等級。
+五十一、各機關就其主管業務核定一般公務機密文書，應依法律或法律
+具體明確授權之法規命令為之。
+五十二、核定一般公務機密文書時，應依所據保密之法律或法規命令併
+予核定其保密期限或解密條件。
+前項所據保密法律或法規命令未明定一般公務機密之保密
+期限或解密條件時，應衡量該法律或法規命令所定保密事項涉
+及之保護法益核定之。
+五十三、委託其他公民營機構或個人研究、設計、發展、試驗、採購、
+生產、營繕、銷售或保管文件，涉及機密事項，其文書處理規
+定如下：
+（一） 各機關人員於其職掌或業務範圍內，以契約委託其他公民
+營機構（廠商）或個人產製之機密文書，應要求受託者先
+行採取保密措施，並送交委託單位，由權責長官核定機密
+等級、保密期限或解密條件，並通知受託者。
+（二） 因委託契約需要，須提供受託者機密文書時，應繕造清冊
+送交受託者專人執據簽收；並得檢查該機密文書之管理及
+運用情形，以保障機密文書不遭轉用或洩漏。
+（三） 為使受託者瞭解並配合採取保密措施，委託單位應要求簽
+訂「保密契約」或於主契約中規範「保密義務條款」，明
+定業經標示為機密文書者，縱使契約終止或解除，非經解
+
+<!-- source-page: 36 -->
+## 來源第 36 頁
+
+
+密，受託者仍應採取保密措施。
+五十四、各機關應指定專責人員負責辦理機密文書拆封、分文、繕校、
+蓋印、封發等事項。
+五十五、機密文書之簽擬、陳核（判），應由業務主管或其指定之人員
+處理，並減少處理人員層級及程序。
+五十六、各機關處理非機密文書，認於內部行政流程有保密必要，得於
+陳核（判）過程中，比照機密文書採取適當保護措施。
+五十七、一般公務機密文書之知悉、持有、使用或複製，除辦理該機密
+業務者外，以經單位主管以上人員同意者為限。
+前項單位主管以上人員，於有下列情形之一者，得不同意：
+（一） 有事實足認有洩密之虞。
+（二） 無知悉、持有、使用或複製前項文書之必要。
+五十八、處理機密文書應注意事項如下：
+（一） 收受機密文書時，應先詳細檢查封口有無異狀後，並依內
+封套記載情形完成登錄，受文者為機關或機關首長者，應
+送機關首長或其指定人員啟封；受文者為其他人員者，逕
+送各該人員本人啟封；另啟封人員，應核對其內容及附件。
+（二） 機密文書之收發處理，以專設文簿或電子檔登記為原則，
+並加註機密等級。如採混合方式，登註資料不得顯示機密
+之名稱或內容。
+（三） 機密文書用印時，屬國家機密者，由承辦人員持往辦理。
+監印人員僅憑主管簽署用印，不得閱覽其內容。屬一般公
+務機密者，得由繕校人員持往辦理。
+（四） 「絕對機密」、「極機密」文書之封發，由承辦人員監督
+辦理。「機密」、「密」則由指定之繕校、收發人員辦理。
+（五） 使用電腦設備處理機密文書時，對於簽入資訊系統所需之
+帳號及密碼應建立安全管理機制。
+五十九、機密文書保密期限或解密條件之標示，應具體明確，以括弧標
+
+<!-- source-page: 37 -->
+## 來源第 37 頁
+
+
+示於機密等級之右；其標示內容如下：
+（一） 本件至某年某月某日解密。
+（二） 本件於公布時解密。
+（三） 其他（其他特別條件或另行檢討後辦理解密）。
+一般公務機密文書機密等級標示位置，比照國家機密保護
+法施行細則第十七條第一項規定辦理。
+六十、核定之機密文書屬彙編性質者，應於文書首頁說明保密要求事項。
+六十一、機密文書之傳遞方式如下：
+（一） 分文（交辦）、陳核（判）、送會、送繕、退稿、歸檔等
+流程，除「絕對機密」及「極機密」應由承辦人員親自持
+送外，其餘非由承辦人員傳遞時，應密封交遞。傳送一般
+公務機密文書應交指定專責人員或承辦人員親自簽收。
+（二） 在機關外傳遞，屬「絕對機密」或「極機密」者，由承辦
+人員或指定人員傳遞，必要時得派武裝人員或便衣人員護
+送。屬「機密」者，由承辦人員或指定人員傳遞，或以外
+交郵袋或雙掛號函件傳遞。屬「密」者，應密封後按一般
+人工傳遞方式辦理。
+（三） 以電子通信工具傳遞機密文書者，應以加裝政府權責主管
+機關核發或認可之通信、資訊保密裝備或加密技術傳遞。
+六十二、機密文書對外發文時，應封裝於雙封套內，封套之紙質，須不
+能透視且不易破裂。內封套左上角加蓋機密等級，並加密封，
+封口及接縫處須加貼薄棉紙或膠帶並加蓋「密」字戳記；外封
+套不得標示機密等級或其他足以顯示內容之註記。
+體積及數量龐大之機密文件，無法以前述方式封裝者，應
+作適當之掩護措施。
+六十三、辦理機密文書之簽擬稿、繕印打字時之廢件，或誤繕誤印之廢
+紙及複寫紙等，應由承辦人員即時銷毀。
+六十四、機密文書如非必要，應減少使用副本或抄本（件）。
+
+<!-- source-page: 38 -->
+## 來源第 38 頁
+
+
+六十五、機密文書保管應注意事項如下：
+（一） 機密文書應保存於辦公處所；其有攜離必要者，須經機關
+首長或其授權之主管人員核准。
+（二） 機密文書應存放於保險箱或其他具安全防護功能之金屬
+箱櫃，並裝置密鎖。
+（三） 保管機密文書人員調離職務時，應將所保管之機密文書，
+逐項列冊點交機關首長指定之人員或檔案管理單位主管。
+（四） 各機關對於機密文書之處理，應指定專人會同檔案、資
+訊、通信、政風等業務承辦人員，實施查核。
+六十六、會議使用之一般公務機密文書資料應編號分發，會議結束當場
+收回；與會人員須留用時，應經主席核准及辦理簽收。
+六十七、處理文書機密等級之變更或解密，其權責劃分如下：
+（一） 機密等級變更或解密，由承辦人員辦理。
+（二） 國家機密之變更或解密，依國家機密保護法第十條第一項
+規定為之。
+（三） 一般公務機密文書，由原核定機關權責主管核定之。
+（四） 機密文書原核定機關因組織裁併或職掌調整，致該機密事
+項非其管轄者，相關保護作業由承受其業務之機關辦理；
+無承受業務機關者，由原核定機關之上級機關或主管機關
+為之。
+（五） 國家機密保護法施行前核定為「密」等級文書且未標示保
+密期限或解密條件，如具下列情形之一者，得由各受文機
+關檔案管理單位會商業務承辦單位簽陳核定後逕行註銷
+機密等級：
+1、 受文機關建議原核定機關辦理機密等級變更或解密，原核
+定機關未予處理，致機密等級無法變更或註銷。
+2、 未能確認機密文書原核定機關、業務承受機關或原核定機
+關之上級機關或主管機關。
+
+<!-- source-page: 39 -->
+## 來源第 39 頁
+
+
+六十八、機密文書機密等級之變更及解密程序規定如下：
+（一） 原核定機關承辦人員應依據檔案管理單位定期清查機密
+檔案之通知或依其他機關來文建議，將原案卷調出審查。
+（二） 原核定機關經檢討機密文書需變更機密等級或已無繼續
+保密必要時，應填具「機密文書機密等級變更或註銷處理
+意見表」（格式如附件9）及「機密文書機密等級變更或
+註銷通知單」（作法舉例見附錄5），陳奉核定後，通知
+前曾受領該機密文件之受文機關依規定辦理機密等級變
+更或註銷程序。
+（三） 原受文機關經主動檢討機密文書需變更機密等級或已無
+繼續保密必要時，應填具「機密文書機密等級變更或註銷
+建議單」（作法舉例見附錄5），陳奉核定後，建議原核
+定機關依規定辦理機密等級變更或註銷程序。
+（四） 原核定機關經核定或依原核定機關通知機密等級變更或
+註銷者，應將原案卷封面及文件上原有機密等級之標示以
+雙線劃去，並檢附已列明資料經登記人簽章之紀錄單（戳）
+（格式如附件10）。機密文書符合前點第五款情形者，比
+照辦理。
+（五） 機密文書已標示保密期限或解密條件者，其保密期限已屆
+或條件成就時，應依標示辦理變更或解密，由檔案管理單
+位會商業務承辦單位依前款規定辦理。
+六十九、一般保密事項規定如下：
+（一） 各機關員工對於本機關文書，除經允許公開者外，應保守
+機密，不得洩漏。
+（二） 文書之處理，不得隨意散置或出示他人。
+（三） 各級人員經辦案件，無論何時，不得以職務上之秘密作私
+人談話資料。
+（四） 文書之核判、會簽、會稿時，不得假手本機關以外之人員，
+
+<!-- source-page: 40 -->
+## 來源第 40 頁
+
+
+亦不得交與本案有關之當事人。
+（五） 文書放置時，應置於公文夾內，以防止被他人窺視。
+（六） 下班或臨時離開辦公室時，應將公文收藏於辦公桌抽屜或
+公文櫃內並即加鎖。
+（七） 職務上不應知悉或不應持有之公文資料，不得探悉或持
+有。
+
+玖、文書流程管理
+七十、公文處理應重視時效及品質，全面全程實施管制，促使公文依限
+辦結。
+公文處理之權責劃分、時限、管制、計算標準、稽催、檢核、
+教育與宣導、時效統計等相關作業，除法令別有規定者外，依「文
+書流程管理作業規範」辦理。
+七十一、各類公文之處理時限基準如下：
+（一） 一般公文：
+1、 最速件：1日（但緊急公文仍須依個案需要之時限內完成）。
+2、 速件：3日。
+3、 普通件：6日。
+4、 限期公文：
+（1） 來文或依其他規定訂有期限之公文，應依其規定期限
+辦理。
+（2） 來文訂有期限者，如受文機關收文時已逾文中所訂期
+限者，該文得以普通件處理時限辦理。
+（3） 變更來文所訂期限者，須聯繫來文機關確認。
+5、 涉及政策、法令或需多方會辦、分辦，且需30日以上方可
+辦結之複雜案件，得申請為專案管制案件。
+6、 專案管制案件或其他特殊性案件之處理時限，各機關得視
+
+<!-- source-page: 41 -->
+## 來源第 41 頁
+
+
+事實需要自行訂定。
+（二） 立法委員質詢案件：依據立法院職權行使法及「行政院與
+所屬各機關及直轄市政府辦理答復立法委員質詢案件處
+理原則」規定辦理。
+（三） 監察案件：依據「監察院糾正及調查案件追蹤管制作業注
+意事項」規定辦理。
+（四） 人民申請案件：應按其性質，區分類別、項目，分定處理
+時限，予以管制。
+（五） 人民陳情案件：依據行政程序法第七章、「行政院及所屬
+各機關處理人民陳情案件要點」之規定辦理。
+（六） 訴願案件：應依訴願法之規定辦理。
+一般公文來文速別與公文性質不符者，得經由收文單位之
+主管或指定之授權人員核定後，調整來文速別。
+七十二、各類公文處理時限之計算標準如下：
+（一） 公文處理時限，除限期公文、特殊性案件、專案管制案件、
+監察案件、人民申請案件、訴願案件或其他依法令另有規
+定者外，均不含假日。
+（二） 一般公文發文使用日數：
+1、 一般公文自收文次日或創稿簽陳之日起至發文日止，所需
+日數扣除假日。
+2、 限期公文於來文所訂或規定期限內辦結，未超過6日者，
+扣除假日以實際處理日數計算，超過6日者，以6日計算；
+逾越來文所訂或規定期限辦結，以實際處理日數計算。
+（三） 專案管制案件、立法委員質詢案件、監察案件、人民申請
+案件、人民陳情案件、訴願案件之計算基準，於規定處理
+時限內辦結者列為「依限辦結」，超過規定處理時限辦結
+者列為「逾限辦結」。
+（四） 處理時限以時為計算基準者，自收文之時起算；以半日為
+
+<!-- source-page: 42 -->
+## 來源第 42 頁
+
+
+計算基準者，以收文次日起算，但收文當日辦結者，以半
+日計算。
+七十三、公文登錄、催辦及銷號規定如下：
+（一） 各機關對所收之公文，應按收文號予以登錄管制；其相關
+登錄及催辦格式，由各機關視需要自行規定。
+（二） 文書單位或單位收發人員應逐日檢查公文處理紀錄，對屆
+辦理期限之案件，並應提醒承辦人員並陳報單位主管；對
+已逾期而未申請展期之案件，或送會逾時者，應予催辦。
+（三） 經簽擬核定之公文，應於發文或辦結後予以銷號；惟應繼
+續辦理或尚未結案者，仍應繼續管制。
+七十四、各機關對於文書流程管理之各項作業應確實管制。
+公文管制區分為以文管制及以案管制：
+（一） 一般公文視案情、重要性採取以案管制或以文管制。
+（二） 限期案件、專案管制案件、立法委員質詢案件、監察案件
+、人民申請案件、人民陳情案件、訴願案件或其他指定案
+件等，原則上須以案管制。
+七十五、各機關對公文處理時效，應定期檢討分析，簽報機關首長或其
+授權人員核閱。
+
+拾、文書用具及處理標準
+七十六、各機關處理文書，應儘量採用性能及品質優良之用具，以增進
+文書處理效率。
+七十七、各機關印信與公文電子交換所需章戳應依印信條例、印信製發
+啟用管理換發及廢舊印信繳銷辦法及機關公文電子交換作業辦
+法等有關規定辦理外，其餘因處理文書需要章戳，得依照下列
+規定自行刻製，分交各有關單位或人員妥善使用之：
+（一） 條戳：木質或用橡皮刻製，以長方形為原則，用正楷或宋
+體字，由左至右，刻機關（單位）全銜。於書函、開會通
+
+<!-- source-page: 43 -->
+## 來源第 43 頁
+
+
+知單、會勘通知單、移文單、建議單、通知單、催辦單等
+對外行文時用之。
+（二） 簽字章：木質或用橡皮刻製，依機關首長、副首長及幕僚
+長等之簽名由左至右刻製，對外行文時用之。
+（三） 鋼印：鋼製、圓形，由左至右，刻鑄機關全銜（並得刻鑄
+機關全銜之英文名稱），其圓周直徑以不超過5公分為限
+，於職員證、證書、證券等證明文件上用之。
+（四） 校對章：用篆字、隸書或正楷刻製，由左至右，刻機關全
+銜或簡稱，並加「校對章」字樣，於文書改正時用之。
+（五） 騎縫章：款式與校對章同，並加騎縫標示字樣，於公文、
+附件或契約等黏連處用之。
+（六） 附件章：款式與校對章同，並加「附件章」字樣，於公文
+之附件上蓋用之。
+（七） 收件章：用橡皮刻製、由左至右刻機關全銜，並加「收件
+章」字樣，並附日期及時間，於收受文件時用之。
+（八） 職名章：以正楷或隸書，由左至右，刻製職稱、姓名，於
+文書上蓋用之。
+（九） 電子文件章：由左至右，於收發電子文件時蓋用之。
+七十八、機關印信章戳，除印信應由首長指定監印人員負責保管外，
+章戳亦應指定專人負責保管，如有遺失或冒用情事，應由保管
+人員負完全責任。
+七十九、各機關公文用紙之質料、尺度及格式，除下列原則外，並應依
+附件所列規定辦理：
+（一） 質料：70~80GSM(g/m2)以上米色（白色）模造紙或再生紙。
+（二） 尺度：採國家標準總號五號用紙尺度A4。
+（三） 格式：依附件所列。
+八十、各機關所使用之各種表簿格式，得視實際需要參照國家標準及國
+產紙張標準自行規定印製，並應遵守由左至右之橫行格式原則。
+
+<!-- source-page: 44 -->
+## 來源第 44 頁
+
+附 件
+-44-
+
+附件1、○○通知單用紙格式
+
+
+
+
+
+
+
+
+
+
+1.5公分
+←→
+
+
+
+
+
+
+
+
+
+
+
+
+1公分
+←→
+
+
+
+2.5公分
+檔  號：
+
+保存年限：
+（機關全銜）○○通知單
+
+
+（郵遞區號）
+（地址）
+受文者：
+發文日期：
+發文字號：
+速別：
+密等及解密條件或保密期限：
+附件：
+
+○○事由：
+○○時間：
+○○地點：
+主持人：
+聯絡人及電話：
+
+出席者：
+列席者：
+副本：
+備註：
+（蓋條戳）
+
+
+說明：
+一、本格式以A4 70～80 GSM(g/m2)以上米色（白色）模造
+紙或再生紙製作。
+二、依據公文程式條例，如以電子交換方式行之，得不蓋用
+印信或簽署。
+三、各機關得依通知單性質，選用「開會」、「會勘」等名
+稱。
+
+
+
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+裝
+…
+…
+…
+…
+…
+…
+…
+…
+…
+訂
+…
+…
+…
+…
+…
+…
+…
+…
+…
+線
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+
+↑
+↓
+↑
+↓2.5公分
+
+<!-- source-page: 45 -->
+## 來源第 45 頁
+
+附 件
+-45-
+
+附件2、電話紀錄用紙格式
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1.5公分
+←→
+
+
+
+
+
+
+
+
+
+
+
+
+1公分
+←→
+
+
+
+
+2.5公分
+
+（全銜）公務電話紀錄
+
+協
+調
+事
+項
+
+
+
+發（受）話人
+
+通
+話
+內
+容
+
+
+
+發
+話
+人
+單
+位
+職
+稱
+姓
+名
+
+
+
+受
+話
+人
+單
+位
+職
+稱
+姓
+名
+
+2.5公分
+←→
+
+通
+話
+時
+間
+
+
+備
+註
+
+
+
+
+說明：
+一、本格式以A4 70～80 GSM(g/m2)以上米色（白色）模造紙或再生紙印
+製。
+二、裝訂成冊後另將下列文字印刷於封面內頁：
+(一) 各機關間凡公務上聯繫、洽詢、通知等可以簡單正確說明的事項
+，均可使用本紀錄。
+(二) 本紀錄發（受）話人認有必要時，複寫2份，以1份送達受（發）
+話人。
+(三) 本紀錄發話、受話雙方均應附卷存檔，以供查考。
+
+
+
+
+
+2.5公分
+
+↑
+↓
+↑
+↓
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+裝
+…
+…
+…
+…
+…
+…
+…
+…
+…
+訂
+…
+…
+…
+…
+…
+…
+…
+…
+…
+線
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+
+<!-- source-page: 46 -->
+## 來源第 46 頁
+
+附 件
+-46-
+
+附件3、分項標號書寫格式舉例
+
+
+分項標號
+，應另列縮
+格以全形
+書寫。“()
+” 以半形
+為之。
+阿拉伯數
+字、外文字
+母以及併
+同於外文
+中使用之
+標點符號
+應以半形
+為之。
+一、依據「文書處理手冊」第71點第1項
+有關一般公文處理時限規定：
+(一)一般公文：
+１、最速件：1日（但緊急公文仍
+須依個案需要之時限內完成
+）。
+２、速件：3日。
+３、普通件：6日。
+４、限期公文：
+(１)來文或依其他規定訂有期限
+之公文，應依其規定期限辦
+理。
+(２)來文訂有期限者，如受文機
+關收文時已逾文中所訂期限
+者，該文得以普通件處理時
+限辦理。
+(３)變更來文所訂期限者，須聯
+繫來文機關確認。
+５、涉及政策、法令或需多方會
+辦、分辦，且需30日以上方
+可辦結之複雜案件，得申請
+為專案管制案件。
+６、專案管制案件或其他特殊性
+案件之處理時限，各機關得
+視事實需要自行訂定。
+
+<!-- source-page: 47 -->
+## 來源第 47 頁
+
+附 件
+-47-
+
+附件4、簽稿會核單
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1.5公分
+←→
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1公分
+←→
+
+
+
+
+2.5公分
+
+（機關全銜）簽稿會核單
+
+案情摘要
+
+
+主辦單位
+總收文號
+
+會辦單位 會核意見及簽章 收會時間 會畢時間
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+說明：
+一、本格式以A4 70～80 GSM(g/m2)以上米色（白色）模造紙或再生紙印
+製。
+二、中間分隔之多少及寬窄可視需要自行調整。
+三、各單位送請會核文件，除仍依照向例在簽、稿上註明：「會○○單
+位」外，送會單位較多時，請填列本單，置於簽稿之上隨同附送。
+四、送會文件經會辦單位會核後，請有關承辦人員及主管人員在本單內
+填列意見並簽名或蓋章。
+五、本單「收會時間」欄由會辦單位填註：「會畢時間」欄由主辦單位
+填註，會辦單位有2個以上時，僅填最後1個單位之會畢時間。
+
+
+
+2.5公分
+
+↑
+↓
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+裝
+…
+…
+…
+…
+…
+…
+…
+…
+…
+訂
+…
+…
+…
+…
+…
+…
+…
+…
+…
+線
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+
+↑
+↓
+
+<!-- source-page: 48 -->
+## 來源第 48 頁
+
+附 件
+-48-
+
+附件5、會銜公文會辦單
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1.5公分
+←→
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1公分
+←→
+
+
+
+
+2.5公分
+
+（機關全銜）會銜（文別）會辦單
+
+主辦單位：
+
+
+機關
+類 別
+主辦機關 會辦機關 會辦機關
+
+機關名稱
+
+
+
+收
+發
+文
+日
+期
+及
+字
+號
+
+
+
+承
+辦
+
+
+2.5公分
+←→
+會
+辦
+
+
+審
+核
+
+
+
+決
+行
+
+
+說明：
+一、規定事項涉及2以上機關權責之法規命令，其報院發布及送立法院查
+照，主辦機關均應與有關機關會銜辦理，列銜次序以主辦機關在前
+，會辦機關在後。
+二、2以上機關會銜發布法規命令，由主辦機關依會銜機關多寡，擬妥同
+式發布令有關函稿所需份數，於判行後，備函送受會機關判行，並
+由最後受會機關按發文所需份數繕印、填註發文字號（不填發文日
+期）用印依會稿順序，逆退其他受會機關填註發文字號（不填發文
+日期）用印，依序退由主辦機關用印並填註發文日期、文號封發，
+並將原稿1份分送受會機關存檔。
+三、本格式以A4 70～80 GSM(g/m2)以上米色（白色）模造紙或再生紙印
+製。
+四、各機關得視會銜機關之多寡自行調整印製。
+
+
+
+
+2.5公分
+
+
+↑
+↓
+↑
+↓
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+裝
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+訂
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+線
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_OLD_MD_F2B40A001D
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

@@ -108,13 +108,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -126,8 +126,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -141,7 +141,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "personal-wiki：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "personal-wiki：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/personal-wiki.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -166,7 +166,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "personal-wiki：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "personal-wiki：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "personal-wiki：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -184,7 +184,7 @@ name: personal-wiki
 description: "觸發：做個人 Wiki、把素材整理成百科、更新／健檢 Wiki、讓 AI 更認識我。輸出第三人稱條目與本機預覽。"
 metadata:
   short-description: 把個人素材整理成有公開／私人標記的第三人稱 Wiki
-  version: "0.2.3"
+  version: "0.2.4"
   last-updated: "2026-12-30"
 ---
 
@@ -294,7 +294,7 @@ python3 scripts/build_preview.py "<Wiki 根目錄>" --public-only   # preview-pu
 
 單一檔案、離線可開、深淺色都能看，沒有任何第三方品牌。完整預覽頂端會標明含私人條目。公開版把每一種指到私人條目的寫法換成「〔未公開條目〕」，顯示文字與檔名都不留：`[[…]]` 與 `![[…]]`（用檔名、路徑、標題、內文第一個大標或 `aliases` 別名都算）、Markdown 連結與圖片（帶 `"提示文字"`、用角括號、參考式 `[字][代號]` 都算）、`<路徑>`，以及直接寫成文字或程式碼的條目檔路徑；草稿資料夾（`_`、`.` 開頭）裡的檔比照辦理。其他指到 Wiki 資料夾內檔案的相對連結只留顯示文字，`%%註解%%` 與 `<!-- 註解 -->` 不印。寫檔前還會把整頁再搜一次，仍有私人條目的檔名或路徑就以 1 結束、不產生檔案（`STOP`）。同一篇的 `visibility` 寫了兩次時，每一行都是 `public` 才算公開。腳本不會改的只有一種：公開條目的內文自己用一般文字寫出私人條目的標題或別名（「我和某某去爬山」），那是作者寫的句子，照印並在終端機印 `WARN` 指出是哪一篇、哪個詞，交付前逐條看過。此外遇到下列任一情況就拒絕產生：沒有 `_sources.md`；某篇公開條目沒寫 `source_ids`；引用了 `_sources.md` 沒登錄的 ID；引用的來源在「已公開？」欄不是單純的「是」（例如「否（日記）」「部分」或空白都算私人；同一個 ID 登錄了兩列而答案不一樣時當成私人，腳本會印出是哪個 ID）。交付時說清楚哪個檔案不能上傳。
 
-兩個版本共同的處理：條目文字先跳脫（含引號）才變成網頁，條目裡寫的 HTML 會照字面顯示；連結只有 `http`、`https`、`mailto` 與 Wiki 內的相對連結可以點，其他協定（例如 `javascript:`、`data:`）改成純文字；圖片不載入，只留成一個連結。`entries/` 底下任何一段以 `_` 或 `.` 開頭的路徑（草稿資料夾、工具資料夾）不收進預覽，腳本會印出略過幾個檔。不同資料夾有同名檔時，後面那篇的頁內位置會帶上資料夾名，`[[檔名]]` 連到第一篇，要連另一篇就寫 `[[資料夾/檔名]]`。兩版都帶「不被搜尋引擎收錄」的標記，它只對守規矩的爬蟲有用，不算保護：不是給所有人看的版本照 `security-review-checklist.md`〈9.1 部署前自查（每次部署都做）〉加登入或密碼。頁尾分列公開與私人篇數（公開版只寫公開篇數）。測試在 `tests/test_build_preview.py`。
+兩個版本共同的處理：條目文字先跳脫（含引號）才變成網頁，條目裡寫的 HTML 會照字面顯示；連結只有 `http`、`https`、`mailto` 與 Wiki 內的相對連結可以點，往 Wiki 資料夾外面指的相對路徑（`../../../../…`、`/` 開頭）改成純文字，其他協定（例如 `javascript:`、`data:`）改成純文字；圖片不載入，只留成一個連結。`entries/` 底下任何一段以 `_` 或 `.` 開頭的路徑（草稿資料夾、工具資料夾）不收進預覽，腳本會印出略過幾個檔。不同資料夾有同名檔時，後面那篇的頁內位置會帶上資料夾名，`[[檔名]]` 連到第一篇，要連另一篇就寫 `[[資料夾/檔名]]`。兩版都帶「不被搜尋引擎收錄」的標記，它只對守規矩的爬蟲有用，不算保護：不是給所有人看的版本照 `security-review-checklist.md`〈9.1 部署前自查（每次部署都做）〉加登入或密碼。頁尾分列公開與私人篇數（公開版只寫公開篇數）。測試在 `tests/test_build_preview.py`。
 
 公開版要交給別人或放上網之前，條目裡的截圖、照片與附件逐張看過：有別人的姓名、帳號、信箱、頭像、訂單編號或內部網址就換成示範資料重截或遮掉，回報寫看了幾張。主版本是 `{{SYNC_ROOT}}/knowledge/security-review-checklist.md`〈9.2 公開頁的資料最小化〉，整節一起照做；`build_preview.py` 只看來源登錄，不看圖片內容。
 
@@ -677,6 +677,29 @@ def local_target(escaped: str):
     return "/".join(parts).lower(), parts[-1].lower()
 
 
+def leaves_the_wiki(escaped: str) -> bool:
+    """Does a link without a scheme point outside the wiki folder?
+
+    An entry sits at most two folders below the wiki root (entries/<category>/), so a path may climb
+    two levels and no further; a path that starts at the disk root is outside as well.
+    """
+    url = urllib.parse.unquote(html.unescape(escaped).strip()).replace("\\", "/")
+    head = re.split(r"[/?#]", url, maxsplit=1)[0]
+    if not url or url.startswith(("#", "//")) or SCHEME.match(head) or ":" in head:
+        return False
+    if url.startswith("/"):
+        return True
+    depth = 2
+    for part in re.split(r"[?#]", url, maxsplit=1)[0].split("/"):
+        if part == "..":
+            depth -= 1
+            if depth < 0:
+                return True
+        elif part not in ("", "."):
+            depth += 1
+    return False
+
+
 def verdict_for(path: str, known: dict):
     """The most specific tail of a path that names an entry: ("known", anchor), ("hidden", None) or None.
 
@@ -710,7 +733,8 @@ def expand_refs(text: str, refs: dict) -> str:
 def safe_url(escaped: str, schemes: set) -> str:
     """Return an attribute-safe URL, or "" when the link must not be clickable.
 
-    Allowed: the listed schemes and links inside the wiki (#anchor, relative paths).
+    Allowed: the listed schemes and links inside the wiki (#anchor, relative paths). The caller
+    checks separately that a relative path does not climb out of the wiki folder.
     Anything else (javascript:, data:, file:, //host, backslashes, control characters)
     is refused, and the caller prints the label as plain text.
     """
@@ -770,7 +794,7 @@ def inline(text: str, known: dict, notes: dict) -> str:
             if PUBLIC_BUILD:
                 # A path into the wiki folder that is not a public entry: keep the words, drop the path.
                 return ("〔圖：" + (label or "未命名") + "〕") if image else (label or hidden)
-        url = safe_url(address, IMAGE_SCHEMES if image else LINK_SCHEMES)
+        url = "" if leaves_the_wiki(address) else safe_url(address, IMAGE_SCHEMES if image else LINK_SCHEMES)
         if image:
             # Images are never loaded: the preview stays offline and opening it calls no one.
             text = "〔圖：" + (label or "未命名") + "〕"
@@ -1621,6 +1645,23 @@ class NothingPrivateInThePublicBuild(unittest.TestCase):
         self.assertNotIn("標題", out)
         for tag, attrs in tags_of(out):
             self.assertLessEqual(set(attrs), ALLOWED_ATTRS, out)
+
+
+class LinksOutOfTheWiki(unittest.TestCase):
+    """2027-01-01 實測：完整版裡往 Wiki 資料夾外面指的相對連結不該留成可以點的連結。"""
+
+    def test_relative_link_that_climbs_out_of_the_wiki_is_plain_text(self):
+        for address in ("../../../../etc/passwd", "../../../secret.txt", "/etc/passwd", "..%2F..%2F..%2Fetc/passwd",
+                        "a/../../../../etc/passwd", "./../../../x"):
+            out = bp.inline(f"[文字]({address}) 與 ![圖]({address})", {}, {})
+            self.assertEqual([a for t, a in tags_of(out) if t == "a"], [], address)
+            self.assertIn("文字", out)
+            self.assertNotIn("etc/passwd", out.replace("&#x2F;", "/"))
+
+    def test_links_that_stay_inside_the_wiki_are_kept(self):
+        for address in ("附件/表.pdf", "../概念/圖.png", "../../assets/a.pdf", "./b.md", "#段落", "https://example.com/a/../b"):
+            out = bp.inline(f"[文字]({address})", {}, {})
+            self.assertEqual(len([a for t, a in tags_of(out) if t == "a"]), 1, address)
 
 
 if __name__ == "__main__":

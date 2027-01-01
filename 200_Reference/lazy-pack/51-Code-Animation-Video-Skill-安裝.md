@@ -259,13 +259,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -277,8 +277,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -292,7 +292,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -317,7 +317,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -334,7 +334,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.7"
+  version: "0.5.0"
   last-updated: "2026-12-28"
 ---
 
@@ -508,6 +508,24 @@ upload, or material output boundary not already approved by the user/project.
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
   Sensitive content uses only local Apple voices
   (`voice-reply --engine say --voice-gender female|male`).
+- 素材來源先問（2027-01-01 使用者更正，不設預設）：片子需要配樂、音效或 B-roll 時，規劃階段用選項一次問完三種各用哪一種
+  （素材庫／AI 生成／程式合成〔只有配樂、音效〕／這支片不需要；使用者交代時講明的不重問），在 `TOOL_EVALUATION.md` 最後加一節：
+
+  ```markdown
+  ## 素材來源
+
+  | 種類 | 來源 | 誰在何時決定 |
+  | :-- | :-- | :-- |
+  | 配樂 | 素材庫 | 王小明 2027-01-01 |
+  | 音效 | 程式合成 | 王小明 2027-01-01 |
+  | B-roll | 不需要 | 王小明 2027-01-01 |
+  ```
+
+  評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
+  生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
+  本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Free-licence music the agent fetches goes through `asset-music-library`
@@ -666,7 +684,7 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
 | audio-song-generation | Suno, or media-asset-kit song-vocals (YuE2 / ACE-Step 1.5 XL) | not-needed | The video uses an approved instrumental BGM file and nobody sings on it. | If a sung track is requested later, ask about Suno first, then whether the use is commercial, before choosing YuE2 or ACE-Step. |
 | audio-sfx-synth | code-animation-video sfx_synth.py (sfx_engine) | not-needed | The edit keeps the approved BGM and adds no designed sound effects. | If cuts, pop-ins or stickers later need effects, build a cue sheet from the cut list and render it offline. |
-| audio-score-generation | media-asset-kit MiniMax Music 3 score, synth_score.py fallback | not-needed | The user already supplied an approved instrumental BGM file. | If no licensed music is available later, follow the music-options list before generating a bed. |
+| audio-score-generation | media-asset-kit MiniMax Music 3 score (AI 生成), bgm_synth.py (程式合成) | not-needed | The user already supplied an approved instrumental BGM file. | If that file is withdrawn, ask the person again which source to use for music and update 〈素材來源〉 before generating anything. |
 | audio-hyperframes-measure | HyperFrames audio, normalize-audio and beats | not-needed | Loudness and ducking are measured on the FFmpeg mix with `mix_audio.py` and ffmpeg loudnorm; there is no HyperFrames timeline to write volumes into. | Use `audio --json` with the default local quality if a HyperFrames composition is added; `--quality best` uploads to HeyGen and needs approval. |
 | audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
 | caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
@@ -689,6 +707,14 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
+
+## 素材來源
+
+| 種類 | 來源 | 誰在何時決定 |
+| :-- | :-- | :-- |
+| 配樂 | 使用者提供 | 王小明 2027-01-01（交代時給了配樂檔） |
+| 音效 | 不需要 | 王小明 2027-01-01 |
+| B-roll | 不需要 | 王小明 2027-01-01 |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
 
 # video-tool-evaluation/references/tool-catalog.md
@@ -788,7 +814,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (no Suno plan needed; quote credits, `--yes` only after consent; the licence to publish or sell its songs is unconfirmed and the user carries that risk, so say so in the reason, and pick another source when a platform or client asks for proof of licence), otherwise, with a paid Suno plan (a free plan cannot download, so it counts as no Suno), the agent drives the Suno web Custom mode in the user's signed-in browser and downloads there (no other Suno relay services); without either, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT, and `sfx_extra.py`): offline, seeded sounds — UI and motion (`whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed), retro games, alerts and countdowns, everyday devices, drums, cartoon and film accents, weather beds; `sfx_synth.py list` names all of them — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: this row is chosen only when the person picked "AI 生成" or "程式合成" for music in the 〈素材來源〉 table (asked once while planning; there is no default source and no automatic fallback from the library to generation). AI generation: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue). Program synthesis: `code-animation-video/scripts/bgm_synth.py` (licence-free, exact beat and length; `synth_score.py` is its compatibility entry). This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `bgm_synth.py` recipe (the compatibility presets of the old `synth_score.py` moods, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -1342,8 +1368,10 @@ assets/explainer/video_config.example.json
 assets/idea-prompts.json
 assets/starter/index.html
 assets/starter/timeline.js
+references/bgm-synth.md
 references/brand-notes-template.md
 references/brief-template.md
+references/checks-inventory.md
 references/effect-reference-sites.md
 references/explainer-lessons.md
 references/explainer-workflow.md
@@ -1363,6 +1391,7 @@ references/threejs-frames.md
 scripts/ai_video.py
 scripts/apply_shots.py
 scripts/audio_probe.py
+scripts/bgm_synth.py
 scripts/check_render.py
 scripts/codex_images.py
 scripts/date_check.py
@@ -1380,18 +1409,22 @@ scripts/hw_check.py
 scripts/idea_draw.py
 scripts/keep_edits.py
 scripts/key_check.py
+scripts/layout_from_image.py
 scripts/lyrics_timeline.py
 scripts/make_pilot.py
 scripts/math_check.py
 scripts/meta_srt.py
 scripts/motion_hook.py
 scripts/narrate_lines.py
+scripts/narrate_whole.py
+scripts/pace_check.py
 scripts/palette.py
 scripts/patch_captions.py
 scripts/pixel_hops.py
 scripts/place_media.py
 scripts/preview_frames.py
 scripts/review_times.py
+scripts/revisions_check.py
 scripts/scene_measure.py
 scripts/sfx_engine/LICENSE
 scripts/sfx_engine/__init__.py
@@ -1411,13 +1444,16 @@ scripts/treat_images.py
 scripts/unify_frames.py
 scripts/voice_check.py
 scripts/voice_meta.py
+tests/own_tmp.py
 tests/test_acceptance_fixes.py
 tests/test_ai_video.py
 tests/test_apply_shots.py
 tests/test_audio_probe.py
+tests/test_bgm_synth.py
 tests/test_capture.py
 tests/test_check_render.py
 tests/test_check_render_films.py
+tests/test_checks_inventory.py
 tests/test_codex_images.py
 tests/test_date_check.py
 tests/test_delivery_gate.py
@@ -1428,24 +1464,32 @@ tests/test_find_images.py
 tests/test_gate_review3.py
 tests/test_gate_review4.py
 tests/test_hf_cli.py
+tests/test_hf_cli_media.py
 tests/test_hf_gate.py
 tests/test_hw_check.py
 tests/test_keep_edits.py
 tests/test_key_check.py
+tests/test_layout_from_image.py
 tests/test_lyrics_timeline.py
 tests/test_math_check.py
 tests/test_narrate_lines.py
+tests/test_narrate_whole.py
+tests/test_pace_check.py
 tests/test_pixel_hops.py
 tests/test_place_media.py
 tests/test_project_checks.py
+tests/test_realfootage_fixes.py
 tests/test_review2_fixes.py
 tests/test_review_aids.py
+tests/test_review_b3.py
+tests/test_revisions_check.py
 tests/test_scene_measure.py
 tests/test_sfx_extra.py
 tests/test_sfx_synth.py
 tests/test_sfx_timing.py
 tests/test_sheet.py
 tests/test_source_tools.py
+tests/test_treat_images_keys.py
 tests/test_voice_check.py
 tests/test_voice_meta.py
 tests/test_write_sites.py
@@ -1458,13 +1502,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -1476,8 +1520,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -1491,7 +1535,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "code-animation-video：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "code-animation-video：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/code-animation-video.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -1516,7 +1560,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "code-animation-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "code-animation-video：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "code-animation-video：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -1534,8 +1578,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.18.2"
-  last-updated: "2026-12-30"
+  version: "0.23.1"
+  last-updated: "2027-01-01"
 ---
 
 # 程式動畫影片
@@ -1599,7 +1643,7 @@ metadata:
 - **不動全域 skills**：HyperFrames CLI 一律經 `scripts/hf_cli.py`（文件裡寫成 `hf`）：它走共用 launcher（`hyperframes/scripts/plugin-cli.mjs`），不在專案資料夾直接跑 `npx hyperframes`，免得專案的 `package.json`／`.npmrc` 換掉 CLI；帶上 `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`（另外關掉更新檢查、自動安裝新版與背景預檢），只放行本流程用得到的子指令與旗標（允許清單，照上游的 argv 規則判斷），其餘一律拒絕；CLI 會讀的服務金鑰都設成空字串，專案有 `.env` 時停下（上游每個指令都會讀它）。A 模式開專案用 `explainer_build.py new`（`init --skip-skills`，換掉 init 產生的 AGENTS.md／CLAUDE.md）。上游 2026-10-21 已退役 faceless-explainer 工作流，不再抓任何官方副本，舊的 `hf_official.py` 已退役。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
 - **畫面不上傳**：`snapshot` 只經 `hf_cli.py` 跑，它清空所有服務金鑰，`--describe` 只收 `false`（其他值會把每一格送去 Gemini）。看整支片用 `hf snapshot --review`，單格或放大字型用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
 - **專案外的檔案**：HyperFrames 只替「這台電腦 `init` 建的專案」帶入專案資料夾外的圖片、字型與媒體；複製或解壓來的專案算圖會略過它們、只印一行警告、照樣以 0 結束。`hf render` 與 `make_pilot.py` 看到警告裡寫了略過哪些檔、或說引用沒能全部檢查（追蹤到的 HTML、CSS 超過 500 個、有檔案大到讀不完整，或某個引用判斷不了時會這樣說，沒查到的可能缺），就以 3 結束並把成片改名成 `<名>.incomplete.mp4`（沒給 `-o` 時改的是這次寫進 `renders/` 的那支）：把檔案複製進專案的 `assets/` 再算，`--include-outside-files` 只由本人決定要不要下。只說「沒能檢查完收到的檔案紀錄」、後面沒有接略過清單的那句不算（2026-12-20 讀 CLI 原始碼並實測）。
-- **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
+- **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`（或整段模式的 `narrate_whole.py`，同一條路線），它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
 - **轉錄只走共用路線**：A 模式的念錯初篩 `voice_check.py` 呼叫 `video-processing-automation/scripts/transcribe_preferred.py`（Groq 優先，失敗改本機 WhisperX、再來 faster-whisper），機密旁白加 `--local-only`（只走本機）；B 模式的歌詞聽寫照 production-workflow。字幕文字一律用原稿。
 - **會上傳、花錢或佔用機器很久的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；Mac 本機 H3（`--runner h3local`）不上傳、不花錢，但一段要等幾分鐘，先報預估時間再加 `--yes`；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
 - **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」；程式自己畫的主角（共用 SVG 畫的車、機器、人物）代表真實東西時，畫面標「示意圖」。別人的品牌的官方照片、宣傳片與 logo 不用，也不虛構真實人物肖像、校徽或商標；使用者自己的、或委託方提供的 logo 與網站截圖可以用，但 logo 不改色、不變形，而且 `BRIEF.md` 或 `ASSETS.md` 要寫明是誰提供的，沒寫就當別人的（`place_media.py` 會擋沒寫提供者、套了色或比例不對的 logo；2026-12-30 Arry 決定，細則見 [references/source-materials.md](references/source-materials.md)〈logo〉）。使用者指定的字型，先確認授權允許嵌進影片並公開散布（例如 SIL OFL），授權與下載來源寫進 `ASSETS.md`；確認不了就改用源石黑體或 Noto。
@@ -1611,7 +1655,7 @@ metadata:
 
 ### 共同的開頭
 
-0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走 Mac 本機 `h3local`、雲端、Colab 還是 ComfyUI；Apple Silicon 64 GB 已裝 `h3local` 時走本機），`hf doctor` 確認 Node、FFmpeg 與渲染用的 Chrome 都在（要看到 Required checks passed）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
+0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走 Mac 本機 `h3local`、雲端、Colab 還是 ComfyUI；Apple Silicon 64 GB 已裝 `h3local` 時走本機），`hf doctor` 確認 Node、FFmpeg 與渲染用的 Chrome 都在（要看到 Required checks passed）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。**素材來源先問**：配樂、音效、B-roll 的來源不設預設：各用素材庫、AI 生成、程式合成（只有配樂、音效）還是這支片不需要，規劃時一次問完（使用者交代時講明的不重問），記進 `TOOL_EVALUATION.md` 的〈素材來源〉表，之後照表做（全域規則〈影片素材來源先問〉；題目與記法見 `video-creation-automation/references/quick-intake.md`〈素材來源〉）；沒有人可以問時那一列寫「待問」、停在規劃、不自己選。取素材、生成或算圖前跑 `video-creation-automation/scripts/asset_sources_check.py "$V/planning" --before-assets`，三列沒填齊會擋（那個技能沒裝就自己對一次表）。
 1. **研究與查證**：列出讀得到與讀不到的檔案。主題涉及真人、事件、數據時，至少查兩個獨立來源，寫進 `planning/SOURCES.md`。兩個來源的數字對不上時，把差異也寫進 `SOURCES.md`，採多數獨立來源一致的值；只有一個來源的數字不上畫面，非用不可就在畫面註明「單一來源」。需求或畫面有「日期＋星期幾」時，兩者對不上就停下問使用者哪個才對，不自己挑一個（`date_check.py` 在組裝與算圖前各查一次，對不上會擋）。A 模式的每個數字都標成「宣稱」「實測或報導」或「估算」，自己的估算一定拿現實比對；這也是教學片最有價值的部分。介紹產品、店家、活動的片只用使用者給的與他官方頁面上的說法；使用者給公開網址時用 `hf --allow-capture capture` 抓到 `planning/capture-N/`（不送視覺服務、不讀 `.env`；要登入或被擋的頁面請他截圖）；示範用的假資料在畫面上標「示意資料」。細則見 [references/source-materials.md](references/source-materials.md)。研究時順手記下圖片線索：前例、「老前輩」、公有領域的歷史或實驗照片，寫進 `SOURCES.md`，之後做照片證據卡就從這裡找。
 
 ### 模式 A：旁白解說片
@@ -1620,7 +1664,7 @@ metadata:
 
 2. **建專案**：`explainer_build.py new "$V/project"` 開專案，寫 `BRIEF.md`（原文放 Source，三條故事線選一條）。`explainer_build.py preset --name <名稱>` 從共用 `hyperframes` skill 複製一個線稿清楚的 preset（例如 `cobalt-grid`）成 `frame.md` 與字幕皮膚，接上 `assets/explainer/frame-override.zh-TW.md` 覆寫 preset 和本 skill 衝突的規則。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在建字幕之前寫好。
 3. **分鏡與旁白稿**：寫 `STORYBOARD.md`（`Video direction` 照 `spec.md` 寫成數字）與 `SCRIPT.md`（一格一句）；想故事線之前先列十樣摸得到的東西、劃掉第一個想到的，用 `idea_draw.py` 抽三組限制（workflow §4）；每格先寫 `reads`（觀眾要依序看懂什麼），再想畫面。稿子寫完、配音之前照 `video-creation-automation` 的〈講稿自查〉過一次（必做）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
-4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」（上游一律先請人試聽前兩句；Arry 2026-11-28 確認維持）。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（字幕不用聽寫），`voice_check.py` 轉錄一次比對原稿、標出可能漏字或念錯數字名字的句子，再跑 `explainer_build.py sync-durations`。
+4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句（預設）。長段、要語氣連貫的片可改用 `narrate_whole.py`：整段合成一次，再依對齊結果切成同樣的 `NN.wav`，改一句要重做整段；怎麼選見 [references/narration.md](references/narration.md)〈兩種做法〉。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」（上游一律先請人試聽前兩句；Arry 2026-11-28 確認維持）。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（字幕不用聽寫），`voice_check.py` 轉錄一次比對原稿、標出可能漏字或念錯數字名字的句子，再跑 `explainer_build.py sync-durations`。
 5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」（寫看得見的動作，不寫「科技感」這類形容詞；主角有表情時加 `expression`）與每格的 `device`（`types/explainer.md` 的解釋裝置）、`motion`，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。每格的主動作與轉場先查 `motion-craft` 目錄，代號寫在 `motion` 開頭（motion-design.md〈11〉）；再用 `hf catalog --query` 找現成元件。地形、分子、天體、立體圖形這類 2D 講不清楚的內容，直接排成 three.js 格（`note` 寫 `3D`），不用先問；派工前先把 `three.min.js` 放進專案。
 6. **逐格製作**：先做 1–2 格樣片格（版面最沒把握、會重複最多次的那種），自己做「關掉聲音看得懂嗎」的自查，結論寫進 `_dispatch_context.md` 的〈Confirmed on the pilot〉；不為它多停一次，超過 4 格問用量時把樣片截圖一起附上（workflow §7）。`explainer_build.py packets` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它是 worker 唯一的工作契約）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
 7. **組裝**：`explainer_build.py build` 依固定順序跑字幕 → 字幕檔的日期再查一次 → 組裝 index → `theme.py` → 轉場注入與驗證 → `place_media.py`（有媒體層時）→ `sfx_timing.py`（音效離下一個字太近或沒壓低就以 1 結束）；最前面先跑 `date_check.py` 與 `facts_check.py`（畫面上的數字對不到 `SOURCES.md`、`BRIEF.md` 就停；沒有 `SOURCES.md` 只提醒；`--facts-ok` 放行），最後印 `text_share.py` 的警告（只有字、沒有圖形的格）、`motion-craft` 的原始碼自查（`motion:` 開頭，只警告；沒裝就略過）並列出改寫後沒單獨預覽過的格。組完跑 `hf_gate.py`（`hf check --json` 加日期檢查，結果寫進 `project/.hyperframes/hf_check.json`）。改了東西之後一律重跑 `build`（轉場注入重跑結果相同，不會把格延長兩次）；要從哪一步開始，見 workflow 文件 §11。
@@ -1631,16 +1675,16 @@ metadata:
 完整細節在 [references/production-workflow.md](references/production-workflow.md)，歌詞 MV 另讀 [references/music-video-mode.md](references/music-video-mode.md)。
 
 2. **核心訊息與逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息，`planning/SHOTS.md` 每一鏡都寫「觀眾要懂」「正在發生的動作」和「怎麼帶到下一鏡」；動作與轉場先查 `motion-craft` 目錄，代號記在那一欄（motion-design.md〈11〉）。不准有只換靜態圖的鏡頭。
-3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；要對拍時看它估的強拍（每小節第一拍）與 drop（能量突然拉高並維持的那一小節），大轉場放在 drop；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定）；使用者要現成、不是生成的曲子時改用 `media_kit.py music` 從 Openverse 找 CC0／CC BY 曲（`asset-music-library`，下載前先問），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
+3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；要對拍時看它估的強拍（每小節第一拍）與 drop（能量突然拉高並維持的那一小節），大轉場放在 drop；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂照第 0 步〈素材來源〉表記的那一種做，表裡沒記就先問，不自己挑：素材庫（`media_kit.py bgmlib list`；找不到合適的就列出最接近的再問一次）、AI 生成（MiniMax Music 3：Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime；要下載模型、付費或上傳時另外取得同意）、程式合成（`bgm_synth.py`：選風格、音階、和弦進行，可循環，附每拍與和弦變換點的時間，見 [references/bgm-synth.md](references/bgm-synth.md)；舊指令 `synth_score.py` 是它的相容入口），或這支片不需要；各條路的做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
 4. **做動畫**：複製 `assets/starter/` 成 `project/`（`project/` 已經在就不要再複製，會蓋掉做好的頁面），所有動作、鏡頭、Canvas、字幕掛在同一條 seek 驅動的時間軸上。字幕只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。
 5. **試片**：`make_pilot.py` 算 10–15 秒試片（挑最沒把握的那一段，不是開頭時加 `--start`／`--end`；有歌詞時延到第一句之後；算之前先過下面的算圖關卡），跑 `check_render.py`，逐張看抽查畫面。
 
 ### 共同的收尾：審查、全片、交付
 
 9. **審查循環**（[references/review-loop.md](references/review-loop.md)）：先過算圖關卡 `hf_gate.py`（`hf render` 與 `make_pilot.py` 開頭也會查：專案的頁面改過就重跑 `hf check --json` 與日期檢查，有 error、同一元素同一屬性被兩個動作同時控制、日期星期對不上都以 4 結束、不算圖；放行方式見 review-loop.md），A 模式再看 `hf snapshot --review` 的三張審查圖（照共用 `hyperframes` 的 `references/review.md` 分 P0／P1／P2），用 draft 品質算全片，`sheet.py` 在每個子句（A）或每個轉場與副歌（B）截圖拼成 contact sheet，每一張都親眼看（先問「關掉聲音看得懂嗎」），對照檢查表與踩坑紀錄修正，事實另外對一趟（畫面上的數字、名稱、日期對 `SOURCES.md`），修完重算重看，直到一輪都沒有問題；A 模式最後寫 `REVIEW.md`。B 模式超過 60 秒時，試片之外一定要算 draft 全片。畫面有算式、數字推導、幾何圖或函數圖時，同一輪逐鏡填 `checks/math_check.json`，`math_check.py stamp` 後 `verify` 要 `RESULT PASS`（必過，做法見 [references/math-visuals.md](references/math-visuals.md)〈交片前的數學檢查〉）。
-10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把印出來的 Studio 網址整條給使用者（帶 `hf_key`，一小時過期），再用 high 品質渲染到 `renders/<影片名>.mp4`（先不進成品資料夾；`hf render` 的 `-o` 指到 `01_Final_Output/` 會直接停下）。`subset_fonts.py` 發現字型缺字會以 1 結束，先換掉那個字再算。跑 `check_render.py --project <專案>`（成片比專案舊、沒有關卡紀錄、成片某一刻和預覽差很多都會講；抽查畫面仍要親眼確認動畫在動、字形正確）：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間；兩種都加 `--expect-duration <指定長度>`，實拍或剪接出來的片加 `--scene-cuts`（自己找換鏡點，每個接點前後各抽一格、比前後音量）；有音效或配樂時加 `--beats <音效或拍點時間>`（`sfx_synth.py cues` 與 `audio_probe.py` 都會印 `check_render_beats=`），打開 `waveform.png` 確認尖峰落在橘線上。音效從哪裡來、先用哪個，見 [references/motion-design.md](references/motion-design.md)〈10. 聲音〉：點擊、彈出、轉場 whoosh 這類簡單音效先用本機合成的 `sfx_synth.py`。
+10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把印出來的 Studio 網址整條給使用者（帶 `hf_key`，一小時過期），再用 high 品質渲染到 `renders/<影片名>.mp4`（先不進成品資料夾；`hf render` 的 `-o` 指到 `01_Final_Output/` 會直接停下）。`subset_fonts.py` 發現字型缺字會以 1 結束，先換掉那個字再算。跑 `check_render.py --project <專案>`（成片比專案舊、沒有關卡紀錄、成片某一刻和預覽差很多都會講；抽查畫面仍要親眼確認動畫在動、字形正確）：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1.5 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間；兩種都加 `--expect-duration <指定長度>`，實拍或剪接出來的片加 `--scene-cuts`（自己找換鏡點，每個接點前後各抽一格、比前後音量）；有音效或配樂時加 `--beats <音效或拍點時間>`（`sfx_synth.py cues` 與 `audio_probe.py` 都會印 `check_render_beats=`），打開 `waveform.png` 確認尖峰落在橘線上。音效從哪裡來、先用哪個，見 [references/motion-design.md](references/motion-design.md)〈10. 聲音〉：點擊、彈出、轉場 whoosh 這類簡單音效先用本機合成的 `sfx_synth.py`。
 11. **唸錯字**（A）：整支片做完才發現某個字唸錯時，不要整句重錄；用 `fix_voice.py audition`／`apply` 換掉那一句並等比伸縮回原長度，見 [references/narration.md](references/narration.md)。
-12. **交付**：量過才搬。成片與字幕都先產在 `renders/`，用 `deliver.py <檔> 01_Final_Output/` 搬進成品資料夾：影片要 `check_render.py --status <成片> --strict` 回 0（這支檔量過、結果 `PASS`、量完之後沒被改過、沒有用 `--loosen` 放寬、不是略過關卡做出來的）才搬，沒過留在原地、以 1 結束；SRT（A 用 `meta_srt.py` 從 `audio_meta.json` 產生；B 用 `lyrics_timeline.py srt`）先過 `video-processing-automation` 的字幕關卡（結構與排版），回 0 才搬（那個技能沒裝就只讀結構，並印明）。成品資料夾只有這一條路：`keep_edits.py copy`／`move` 不把影片與字幕放進 `01_Final_Output/` 或專案根目錄（專案底下的 `out/`、`assets/`、`scenes/` 是工作資料夾，素材片段照常放）；略過關卡的標記與量測期望跟著內容走，複製、改名、`-c copy` 重新封裝後仍認得，影像重編又清掉標籤、接片頭之後就認不得（已知限制）；真的要放沒過的檔用 `deliver.py --allow-unchecked "<理由>"`，理由會寫進成品資料夾的 `未過關卡放行紀錄.md`。各種狀態與放寬的規則見 [references/review-loop.md](references/review-loop.md)〈通過紀錄與 `--status`〉。`01_Final_Output/` 放 MP4、SRT 與 `DELIVERY.md`；既有專案已在裡面的檔不動。交片回報寫「指定長度／實際長度」。`DELIVERY.md` 分成「已渲染並檢查」與「仍需在其他環境完成」，列出實際用到的引擎與版本（含 TTS 實際引擎與 fallback 原因）、資料來源、哪些數字是宣稱或估算、和需求不一樣的地方、沒做的部分。範本在 [references/production-workflow.md](references/production-workflow.md)〈步驟 7〉。
+12. **交付**：量過才搬。成片與字幕都先產在 `renders/`，用 `deliver.py <檔> 01_Final_Output/` 搬進成品資料夾：影片要 `check_render.py --status <成片> --strict` 回 0（這支檔量過、結果 `PASS`、量完之後沒被改過、沒有用 `--loosen` 放寬、不是略過關卡做出來的）才搬，沒過留在原地、以 1 結束；SRT（A 用 `meta_srt.py` 從 `audio_meta.json` 產生；B 用 `lyrics_timeline.py srt`）先過 `video-processing-automation` 的字幕關卡（結構與排版），回 0 才搬（那個技能沒裝就只讀結構，並印明）。成品資料夾只有這一條路：`keep_edits.py copy`／`move` 不把影片與字幕放進 `01_Final_Output/` 或專案根目錄（專案底下的 `out/`、`assets/`、`scenes/` 是工作資料夾，素材片段照常放）；略過關卡的標記與量測期望跟著內容走，複製、改名、`-c copy` 重新封裝後仍認得，影像重編又清掉標籤、接片頭之後就認不得（已知限制）；真的要放沒過的檔用 `deliver.py --allow-unchecked "<理由>"`，理由會寫進成品資料夾的 `未過關卡放行紀錄.md`。各種狀態與放寬的規則見 [references/review-loop.md](references/review-loop.md)〈通過紀錄與 `--status`〉。`01_Final_Output/` 放 MP4、SRT 與 `DELIVERY.md`；既有專案已在裡面的檔不動。交片回報寫「指定長度／實際長度」。`DELIVERY.md` 分成「已渲染並檢查」與「仍需在其他環境完成」，列出實際用到的引擎與版本（含 TTS 實際引擎與 fallback 原因）、資料來源、哪些數字是宣稱或估算、和需求不一樣的地方、沒做的部分。範本在 [references/production-workflow.md](references/production-workflow.md)〈步驟 7〉。這支片用了素材庫以外的音效、配樂或畫面素材（含 `bgm_synth.py` 寫的配樂）時，交付前一次列出來問使用者要不要收進素材庫，同意的才收（全域規則〈影片素材先用自己的庫〉；程式配樂怎麼收見 [references/bgm-synth.md](references/bgm-synth.md)〈收進素材庫〉）。
 
 ## 停止條件
 
@@ -1656,7 +1700,7 @@ metadata:
 
 - `planning/TOOL_EVALUATION.md` 通過 `video-tool-evaluation` 的 validator。
 - 最後一版的 `project/.hyperframes/hf_check.json` 結果是 `pass`，而且是照目前的頁面做的（`hf_gate.py <專案> --status`）；用 `--allow` 或 `--no-gate` 放行過的，代碼與理由寫進 `DELIVERY.md`（`--no-gate` 算出的片會被標記，`--status` 回 `FLAGGED`）。
-- 全片 `check_render.py` 結果是 `PASS`，而且成品資料夾裡那支檔 `check_render.py --status` 回 0：尺寸、fps、編碼、音軌正確，整支能解碼，畫面和聲音一起結束，片中沒有 0.5 秒以上的聲音缺口，沒有 1 秒以上的黑畫面或一閃而過的黑白格；B 模式的畫面與聲音都不比原音檔短；A 模式響度在目標 ±1 LU 內、true peak ≤ −1 dBFS，或在交付說明寫明理由。「畫面靜止」「近乎空白」「held frames」（固定每幾格停一格）「sudden light」（整個畫面突然變亮或變暗）「moves one pixel at a time」（字或圖形停幾格跳一個像素，見 pitfalls.md〈文字與字型〉）警告都已修掉或寫明理由；刻意兩格一動的動畫，held frames 寫一句說明即可。
+- 全片 `check_render.py` 結果是 `PASS`，而且成品資料夾裡那支檔 `check_render.py --status` 回 0：尺寸、fps、編碼、音軌正確，整支能解碼，畫面和聲音一起結束，片中沒有 0.5 秒以上的聲音缺口，沒有 1 秒以上的黑畫面或一閃而過的黑白格；B 模式的畫面與聲音都不比原音檔短；A 模式響度在目標 ±1 LU 內、true peak ≤ −1.5 dBFS，或在交付說明寫明理由。「畫面靜止」「近乎空白」「held frames」（固定每幾格停一格）「sudden light」（整個畫面突然變亮或變暗）「moves one pixel at a time」（字或圖形停幾格跳一個像素，見 pitfalls.md〈文字與字型〉）警告都已修掉或寫明理由；刻意兩格一動的動畫，held frames 寫一句說明即可。
 - 最後一版的 contact sheet 每一張都親眼看過：A 是每個子句落定的畫面，B 是開頭、中段、每個轉場、每段副歌與結尾。指定文字逐字正確，沒有簡體、缺字或豆腐字。
 - A：每個數字在畫面上標了宣稱或估算；照片的作者與授權、AI 生成的標示都在畫面上；字型只有一種且已瘦身。
 - 有數學（兩種模式都算）：最後一版的 `math_check.py verify` 是 `RESULT PASS`，`DELIVERY.md` 的「已渲染並檢查」抄了它的最後一行。
@@ -1675,9 +1719,11 @@ metadata:
 
 ## 檔案
 
-- 共用：`motion_hook.py`（`build` 與 `make_pilot.py` 會呼叫：請 `motion-craft` 掃一次原始碼，只警告）、`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`hf_gate.py`（算圖前的關卡與它的紀錄檔；`--status` 只讀紀錄）、`date_check.py`（畫面上的日期和星期幾對不對）、`check_render.py`（成品量測與抽查畫面，擋哪些錯見 review-loop.md；`--project` 加查成片是不是目前這一版、關卡紀錄與成片對預覽，並印每幕量測表（`scene_measure.py`：底色、內容佔比與重心、最大的一塊、最大的字；內容太小、擠一角、大卡片空、同一張圖貼到尾只提醒）；剪接或燒字幕的片用 `--source <來源檔>`、直式用 `--portrait`；`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點；`--scene-cuts` 自己找接點、`--expect-duration` 對指定長度；每次量完在成片旁寫 `<成片檔名>.check.json`，`--status <成片>` 只讀那份紀錄）、`deliver.py`（把成片與字幕搬進成品資料夾：影片先問 `--status`、字幕先跑排版檢查，沒過不搬）、`key_check.py`（別的腳本共用：手寫 JSON 裡打錯的欄位名）、`pixel_hops.py`（成片上有沒有東西一個像素一個像素地跳；`check_render.py` 會自己跑，只警告）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成 49 種音效，單一音效或 JSON cue sheet：點擊、彈出、whoosh、漸強與撞擊在 `scripts/sfx_engine/`，復古遊戲、警示、日常物品、鼓、卡通與影片強調、天氣在 `scripts/sfx_extra.py`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）、`facts_check.py`（畫面上的數字對來源紀錄）、`palette.py`（從一張圖抓主要顏色與品牌色候選）、`idea_draw.py`（從 `assets/idea-prompts.json` 抽點子的限制，抽過的不重複）、`keep_edits.py`（別的腳本共用：重跑前先留下手改過的檔，看到 `note: … kept …` 要告訴使用者；新增會寫檔的程式要登記在 `tests/write_sites.json`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間；`--around <秒>` 把使用者說的第幾秒反查到哪一格哪一句）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字，有缺就以 1 結束）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
-- A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`（套色前先印三色的對比，`--check` 只看不改、`--strict` 不夠就停）、`text_share.py`（哪幾格只有字）、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
-- B 模式：`audio_probe.py`（長度、靜音、能量段、拍點，以及強拍與 drop；`--print-beats` 直接產出 `--beats` 用的時間）、`lyrics_timeline.py`（歌詞或講稿對時間，字永遠用原稿）、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
+- 共用：`motion_hook.py`（`build` 與 `make_pilot.py` 會呼叫：請 `motion-craft` 掃一次原始碼，只警告）、`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令；`measure face` 量臉與 `remove-background` 去背可以跑，只收本機檔、去背只寫進這支片自己的資料夾的新檔、要下載元件時先停下說明，`--allow-download` 才抓。兩者處理的是人像：只在本機算，學生或孩子的影像先照製作技能的個資規則）、`hf_gate.py`（算圖前的關卡與它的紀錄檔；`--status` 只讀紀錄）、`date_check.py`（畫面上的日期和星期幾對不對）、`check_render.py`（成品量測與抽查畫面，擋哪些錯見 review-loop.md；`--project` 加查成片是不是目前這一版、關卡紀錄與成片對預覽，並印每幕量測表（`scene_measure.py`：底色、內容佔比與重心、最大的一塊、最大的字；內容太小、擠一角、大卡片空、同一張圖貼到尾只提醒）；剪接或燒字幕的片用 `--source <來源檔>`、直式用 `--portrait`；`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點；`--scene-cuts` 自己找接點、`--expect-duration` 對指定長度；每次量完在成片旁寫 `<成片檔名>.check.json`，`--status <成片>` 只讀那份紀錄）、`deliver.py`（把成片與字幕搬進成品資料夾：影片先問 `--status`、字幕先跑排版檢查，沒過不搬）、`key_check.py`（別的腳本共用：手寫 JSON 裡打錯的欄位名）、`pixel_hops.py`（成片上有沒有東西一個像素一個像素地跳；`check_render.py` 會自己跑，只警告）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成 49 種音效，單一音效或 JSON cue sheet：點擊、彈出、whoosh、漸強與撞擊在 `scripts/sfx_engine/`，復古遊戲、警示、日常物品、鼓、卡通與影片強調、天氣在 `scripts/sfx_extra.py`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）、`facts_check.py`（畫面上的數字對來源紀錄）、`palette.py`（從一張圖抓主要顏色與品牌色候選）、`idea_draw.py`（從 `assets/idea-prompts.json` 抽點子的限制，抽過的不重複）、`keep_edits.py`（別的腳本共用：重跑前先留下手改過的檔，看到 `note: … kept …` 要告訴使用者；新增會寫檔的程式要登記在 `tests/write_sites.json`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間；`--around <秒>` 把使用者說的第幾秒反查到哪一格哪一句）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字，有缺就以 1 結束）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`narrate_whole.py`（整段生成再切句）、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`（套色前先印三色的對比，`--check` 只看不改、`--strict` 不夠就停）、`text_share.py`（哪幾格只有字）、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
+- B 模式：`audio_probe.py`（長度、靜音、能量段、拍點，以及強拍與 drop；`--print-beats` 直接產出 `--beats` 用的時間）、`lyrics_timeline.py`（歌詞或講稿對時間，字永遠用原稿）、`stt_words.py`、`bgm_synth.py`（用程式寫配樂：選風格、音階、和弦進行與長度，附對拍資訊，可循環；何時用見 [references/bgm-synth.md](references/bgm-synth.md)；`synth_score.py` 是呼叫它的相容入口，舊指令照舊可用）、`make_pilot.py`；起始專案 `assets/starter/`。
+- 修改回合與參考素材：`revisions_check.py`（使用者每一則意見在對帳表都有一列嗎，只提醒）、`pace_check.py`（成片換畫面的節奏，只印數字；`check_render.py` 量測時也會印）、`layout_from_image.py`（照參考圖量出色塊與文字區的位置，寫成可改的 HTML 草稿；`--whose` 必填）。
+- 每個檢查在哪個階段、哪支程式、擋或提醒、怎麼放行：[references/checks-inventory.md](references/checks-inventory.md)（測試會核對表裡的程式與旗標都存在）。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、片外素材、品牌筆記範本、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
 - `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。想看一支完整的 B 模式片實際怎麼做時，先讀它的 `INDEX.md`；資料夾不存在就略過。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SKILL_MD_0E95F5A366
@@ -1839,7 +1885,7 @@ The orchestrator looked each frame's main move and each transition up in the sha
 - Your frame's row, if it has one, is also at the start of your packet's `motion` line. Read the whole recipe with `python3 <skills root>/motion-craft/scripts/motion_pick.py --id <recipe id> --media code-animation` (a read-only look-up, allowed besides the commands of rule 1 below) and keep its order, lengths and eases; what you change is the content, the coordinates and the words (words come from your Scene lines only, never from the recipe's example).
 - Do not give another frame's recipe the lead in yours, and do not pick a new one on your own: if the recipe cannot be built under the rules of this file, say so in your report and build the plain move your Scene lines describe.
 - A recipe marked "not verified" (or one with blur, size changes, clipping or stroke drawing) gets extra frames in your own preview: its start, its middle and the settled picture.
-- Where a recipe and this file disagree (things appear on their narration clause, only the last frame has an exit, nothing below the keep-out, the timing rules below), this file wins: leave that part of the recipe out.
+- Where a recipe and this file disagree (things appear on their narration clause, only the last frame has an exit unless this frame's `motion` says "結尾先收" / "exit first", nothing below the keep-out, the timing rules below), this file wins: leave that part of the recipe out.
 - `<none>` in every row, or no `motion-craft` folder beside this skill: ignore this section.
 
 ## 3D frames (three.js) — only when your packet's note says `3D`
@@ -4092,11 +4138,11 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/starter/index.html" <<'A
   - The root data-duration equals the measured audio length (audio_probe.py).
   - Words on screen come from timeline.js (lyrics_timeline.py js) or are typed
     here verbatim from the brief. Never draw words inside generated images.
-  - audio/track.wav is the user's song/narration or the synth_score.py bed.
+  - audio/track.wav is the user's song/narration or a bgm_synth.py bed.
     For a declared silent cut, delete the <audio> element.
     The starter ships without that file on purpose, so `hf check` on an untouched copy reports
     audio_src_not_found (1 lint error, 3 runtime 404s) and the render gate stops: put the track in
-    first (to try the starter alone: synth_score.py --duration 12 --out audio/track.wav).
+    first (to try the starter alone: bgm_synth.py make --seconds 12 --out audio/track.wav).
 -->
 <html lang="zh-Hant">
   <head>
@@ -4319,12 +4365,108 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/starter/timeline.js" <<'
 window.CUE_TIMELINE = { kind: "none", audio_duration_s: null, cues: [] };
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_STARTER_TIMELINE_JS_A64C90CFBC
 
+# code-animation-video/references/bgm-synth.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/bgm-synth.md")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/bgm-synth.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_BGM_SYNTH_MD_CC87BA665A'
+# 用程式寫配樂（`bgm_synth.py`）
+
+`scripts/bgm_synth.py` 照一份小設定（速度、調、音階、和弦進行、長度、風格、種子）離線算出一段配樂的 WAV，旁邊附一份對拍資訊。做法和 `sfx_synth.py` 一樣：純 Python 標準函式庫、48 kHz 立體聲、有種子，同樣的設定與種子得到逐位元相同的檔。不在瀏覽器裡即時發聲（算圖時抓不到穩定的聲音），也不多裝函式庫。
+
+> 2027-01-01 使用者指示新增。旋律與和聲由本 skill 自己的規則產生，沒有第三方素材。
+
+## 什麼時候用
+
+配樂用哪一種來源不設預設：規劃時問使用者（素材庫／AI 生成／程式合成／這支片不需要），記進 `TOOL_EVALUATION.md` 的〈素材來源〉表（全域規則〈影片素材來源先問〉）。**使用者選了「程式合成」才用這一支**；他還沒選時，可以在提問時說明它適合什麼：
+
+- 要精準對拍或精準長度：每一拍、每一小節、和弦變換點的秒數是算出來的，不是估的；長度要幾秒就是幾秒，還可以做成無縫循環。
+
+- 素材庫裡的曲子長度、情緒、速度都對不上，而使用者再問一次之後改選它。
+
+要歌聲、真人演奏的質感、或某種明確的曲風時，它做不到：提問時照實說，讓使用者選素材庫或 AI 生成（[production-workflow.md](production-workflow.md)〈沒有任何音訊〉與 `media-asset-kit`）。原本的 `synth_score.py` 已併進這一支（2027-01-01 使用者同意）：見下面〈相容預設與舊指令〉。
+
+**授權**：輸出是這支程式照設定與種子算出來的，沒有取樣、沒有第三方素材，也不引用任何既有歌曲的旋律，沒有第三方授權問題；`ASSETS.md` 記「原創，由 bgm_synth.py 產生，設定見同名 .json」。
+
+**品質的限制**（要先跟使用者講）：
+
+- 音色是幾種基本的合成音（加法合成加包絡、簡單的殘響與回聲），聽起來像合成器鋪底，不像真的鋼琴、吉他或樂團。
+- 旋律照規則寫（強拍落在和弦內音、弱拍級進、句尾停在根音或五音、不連續大跳），穩但不會有讓人記住的主題，也沒有編曲上的起伏（只有前奏、主體、結尾三段）。
+- 固定四四拍，一小節一個和弦。
+- **程式與 Agent 都聽不到它好不好聽**：量得到的只有長度、響度、峰值、循環接點與拍點。每一段都先請使用者試聽再用。
+
+## 怎麼做
+
+```bash
+python3 "$SKILL/bgm_synth.py" list                                                   # 五種風格、音階、音色層
+python3 "$SKILL/bgm_synth.py" preview --style warm-keys --out "$V/planning/bgm-try.wav"   # 先做 8 秒試聽
+python3 "$SKILL/bgm_synth.py" make --style warm-keys --seconds <片長> --key F --seed 7 --out "$V/project/audio/track.wav"
+python3 "$SKILL/bgm_synth.py" make --style low-pulse --bars 8 --loop --out "$V/project/audio/loop.wav"   # 可無縫循環
+```
+
+| 風格 | 名稱 | 適合 |
+| :-- | :-- | :-- |
+| `calm-bed` | 平靜鋪底 | 字多、要人讀的片；旁白底下最不搶話 |
+| `light-pluck` | 輕快撥弦 | 示範操作、生活感、輕鬆的節奏 |
+| `warm-keys` | 溫暖鋼琴感 | 說故事、回顧、祝福 |
+| `low-pulse` | 低調電子律動 | 科技、數據、要精準對拍的片 |
+| `airy-drone` | 空靈長音 | 開場、懸念、安靜的收尾 |
+
+- 設定可以全寫在命令列，或放進 JSON（`--config`；鍵是旗標去掉 `--`、連字號換底線，另有 `layers`）。不認得的欄位、音階、和弦、風格都以 2 停下，並說最像哪一個。
+- `--scale`：`major`、`minor`、`dorian`、`mixolydian`、`pentatonic`、`minor-pentatonic`。`--progression`：級數（`I-V-vi-IV`、`i-VI-III-VII`、`ii7-V7-Imaj7`；大寫大三、小寫小三）或和弦名（`C-G-Am-F`）。
+- `--seconds <片長>`：湊成整數小節，最後一小節收在主和弦並淡出，檔長剛好是這個秒數。`--bars` 直接給小節數；兩種給法的總長上限都是 900 秒（小節數乘上這個速度的小節長超過就以 2 停下，並說這個速度最多幾小節）。秒數類的參數給 `nan`、`inf`、負數，或試聽的 `--seconds` 不在 0–900 之間，都以 2 停下、只印一行。
+- `--layer 名稱=on|off|音量`：`pad` 和聲墊底、`bass` 低音、`lead` 琶音或旋律、`perc` 輕打擊。旁白很密時先關 `lead`。
+- `--loop`：長度取整數小節、不淡入淡出，餘音折回開頭；印出的 `loop seam ratio` 在 1 以下代表接點不比檔案裡任何一步大。
+- 換一個 `--seed` 就是另一段旋律；同一個種子永遠是同一個檔。全片有音高的聲音（提示音、配樂）用同一個調（[motion-design.md](motion-design.md)〈10. 聲音〉）。
+- 輸出檔（或旁邊的 `.json`）已經在：以 2 停下，不覆寫。要留兩版加 `--keep-both`，另存成 `<名>-2.wav`。
+- 輸出 48 kHz 立體聲 16 bit（`--bits 24` 可選）。響度調到 −20 LUFS（`--target-lufs` 可改）、峰值不超過 −3 dBFS，量到的數字會印出來，也寫進 `.json` 的 `measured`。**和旁白混音、說話時壓低配樂不在這支做**：照既有的混音流程（`video-processing-automation` 的 `mix_audio.py --below-voice …`，或 A 模式 `audio_meta.json` 的 `bgm`）。
+
+## 相容預設與舊指令
+
+原本 `synth_score.py` 的四種情緒是這一支的相容預設，`--style` 直接寫：`warm`（溫暖）、`bright`（明亮）、`calm`（安靜）、`playful`（活潑）。編排照舊（墊底三個音、每小節兩下低音、固定型的撥弦、活潑多一個拍點小聲響；大調 I-V-vi-IV、小調 i-VI-III-VII；沒有殘響與回聲），`--hits`（鈴聲）與 `--whoosh`（轉場掃頻聲）也搬過來了，九種風格都能用。
+
+`synth_score.py` 留著當相容入口：旗標（`--duration --out --bpm --key --mode --mood --hits --whoosh --fade-in --fade-out --seed`）、輸出檔名、旁邊 `.json` 的鍵（`beat_times`、`bar_times` 等）與印出的那一行都不變，它只是把參數轉給這一支。舊專案、舊文件與別的技能裡的舊指令不用改；新的片直接用 `bgm_synth.py`。和合併前不同的地方：
+
+- 輸出是 48 kHz（以前 44.1 kHz）；後面的 ffmpeg 與混音會自己轉。
+- 音量照響度定（−20 LUFS、峰值不超過 −3 dBFS），以前是 RMS −18 dBFS：同一段大約小 4.5 dB。混音本來就照人聲定配樂的相對音量，不受影響；直接拿來當唯一的聲音時自己再正規化。
+- 撥弦不再有 ±4 毫秒的隨機偏移與隨機左右位置（拍點完全對齊），所以同一個種子的取樣和以前不一樣；同樣的指令每次仍是同一個檔。
+- 2027-01-01 用四組舊指令（`playful` 105、`calm` 100、`bright` 120 與 86 BPM，各 20 秒）新舊各做一次比過：音色重心差 3% 以內（例如 620 對 602 Hz），200 Hz 以下的能量占比差 0.06 以內。好不好聽一樣要人聽。
+
+## 收進素材庫
+
+程式寫的配樂不在素材庫裡。照全域規則，**交付前**把這支片用到的素材庫以外的素材（含這一段配樂）一次列出來，問使用者要不要收進素材庫；同意的才收，**不自動入庫**，`make` 只會印一行 `LIBRARY` 提醒。
+
+- 入庫要填的東西已經記在同名 `.json` 的 `library`：建議的名稱、來源（自己用程式產生）、授權（`own`：自有、沒有第三方素材、不必署名）、BPM、調、音階、風格、長度、是否可循環、英文關鍵字，以及 `remake`（存成檔給 `--config` 就能做出同一個檔的完整設定與種子）。列給使用者看時照這幾欄講。
+- 使用者同意之後用配樂素材庫的匯入指令收（授權自動記 `own`，不必附網址）：
+
+  ```bash
+  python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" bgmlib import <配樂.wav> --category <類別> --from-synth-json <同名 .json>
+  ```
+
+  先不加 `--yes` 看它列出的內容（名稱、類別、授權、長度），把那幾行給使用者看過、他確認後才在同一行最後加 `--yes`。類別用庫裡既有的（`bgmlib list` 看）。不同意就不收，檔照舊留在專案的素材資料夾。
+- 比較早產的 `.json` 沒有 `library` 這一節（2027-01-01 合併之前做的）：匯入會說讀不到，照同樣的設定與種子用 `bgm_synth.py make` 重做一次再收。`preview` 做的試聽檔不收。
+- 同一段配樂以後要再用，也可以不入庫：留著 `.json`，照 `library.remake` 重做就是同一個檔。
+
+## 對拍資訊怎麼接
+
+同名 `.json` 裡：`beat_times`（每拍）、`bar_times` 與 `downbeat_times`（每小節第一拍，兩個鍵內容相同）、`chord_changes`（和弦換的時間與和弦名）、`sections`（`intro`／`main`／`ending`，循環時是每一輪的起點）、`beat_s`、`bar_s`。
+
+- 鍵名和 `synth_score.py` 的 `track.json`（`beat_times`、`bar_times`）以及 `audio_probe.py` 報告的 `tempo`（`beat_times`、`downbeat_times`、`drop_s`）一樣，所以照 [production-workflow.md](production-workflow.md)「鏡頭切點對到拍點」那一條直接讀這個檔；它是算出來的，比 `audio_probe.py` 估的準，不必再估一次。
+- 給成片量測：`check_render.py <成片> --audio <配樂> --beats "$(python3 "$SKILL/bgm_synth.py" beats <配樂>.json)"`（預設印強拍；`--which beats|chords|sections` 換別的）。`make` 最後一行的 `check_render_beats=` 也是同一串。
+- 它沒有 drop（`drop_s` 是 null）：沒有編曲上的能量突升，最大的畫面變化放在 `sections` 的 `main` 起點或某個和弦變換點。
+- 轉場音、強調音另外用 `sfx_synth.py` 放在這些時間上。
+
+## 驗過什麼
+
+`tests/test_bgm_synth.py`：舊指令的旗標與 `.json` 的鍵、四種相容預設、入庫欄位與照 `remake` 重做得到同一個檔、同設定同種子逐位元相同、每種風格都產得出來、長度與小節數、峰值留 3 dB、循環接點、設定寫錯以 2 停下、不覆寫既有檔、寫下的拍點附近真的有起音（用 `audio_probe.py` 的起音量測）。2027-01-01 五種風格各產 20 秒，ffmpeg 的 `ebur128` 量到的都是 −20.0 LUFS，和程式自己印的一致。沒有驗、也驗不了的：好不好聽。
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_BGM_SYNTH_MD_CC87BA665A
+
 # code-animation-video/references/brand-notes-template.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/brand-notes-template.md")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/brand-notes-template.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_BRAND_NOTES_TEMPLATE_MD_6F3777B627'
 # 品牌筆記範本（替同一個品牌做第二支片以上時用）
 
 替同一個品牌、同一位委託人做不只一支片時，把「每次都一樣的」和「每次要換的」分開記，下一支片開工先讀它，就不用重問，也不會每支片長得一模一樣。
+
+**同系列的片只有一條規則**（2027-01-01 使用者決定，和 `video-creation-automation` 的「沿用規格」同一句）：品牌元素一致（色彩、字型、字幕樣式、片尾、logo 用法），開場手法與招牌動作和最近兩三支不重複。轉場與配樂可以沿用也可以換，不強制。
 
 - **放哪裡**：做片的那個專案的 `200_Reference/brand-notes/<品牌>.md`，一個品牌一份。沒有 `200_Reference/` 的資料夾，放在影片資料夾的 `planning/brand-notes/`。
 - **不放哪裡**：不寫進個人風格檔（那是 Arry 自己的風格），也不寫進本 skill。這份筆記是那個品牌的，跟著專案走。
@@ -4344,16 +4486,20 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/brand-notes-template
 - 顏色：<背景、主色、強調色的色碼；從哪裡定的（官方手冊／網站按鈕／使用者指定）>
 - 字型：<字型名、檔案在哪、授權允許做影片與商用嗎、誰確認的>
 - logo：<檔案在哪、誰給的、哪一天；深底用哪一版；四周至少留多少>
+- 字幕樣式：<字型與字級、底框或描邊、位置、關鍵詞怎麼標>
+- 片尾：<最後一格的排法（標誌、名稱、一句話、網址各在哪）、停幾秒>
 - 語氣：<稱呼觀眾的方式、不用的字眼>
 - 主角：<跨片沿用的角色或主視覺；共用 SVG 檔在哪（例：`200_Reference/brand-notes/<品牌>-hero.svg`）、有哪幾個表情或姿態的名稱、誰哪一天確認的；沒有固定主角就寫「無」>
 - 一定要出現的：<網址、口號、免責聲明，逐字>
 
 ## 每支片要換的
-- 開場的做法、貫穿全片的那個動作、轉場的種類、配樂的類型：每支片至少換兩樣。
+- 開場手法與招牌動作（貫穿全片的那個動作）：不和「用過紀錄」最後兩三列重複。
+- 轉場的種類、配樂的類型：可以沿用也可以換，換了就記。
 
 ## 用過紀錄
 | 日期 | 片名 | 開場 | 貫穿的動作 | 轉場 | 配樂 | idea_draw 抽到的 |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| <日期> | <片名> | <`motion-craft` 的代號加冒號加一句話；沒用目錄就只寫一句話> | <同左> | <代號或一句話> | <類型> | <組合> |
 
 ## 不要做的（使用者說過的，附日期與原話）
 - <例：2026-12-30「不要再用打字機效果」>
@@ -4365,7 +4511,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/brand-notes-template
 ## 怎麼用
 
 - 開工：「主角」欄有檔就把那個共用 SVG 複製進新專案的 `assets/shared/`，照原樣用、只切換已經有的表情群組，不重畫一個長得不一樣的；要新增表情時加在同一個檔，並回頭補進這一欄。
-- 開工：讀「固定不變的」當成當次指示（排在個人風格檔之前，見 `SKILL.md`〈個人風格優先序〉）；讀「用過紀錄」的最後兩三列，這支片的開場與貫穿動作不和它們重複。
+- 開工：讀「固定不變的」當成當次指示（排在個人風格檔之前，見 `SKILL.md`〈個人風格優先序〉）；讀「用過紀錄」的最後兩三列，這支片的開場與貫穿動作不和它們重複：查 `motion-craft` 目錄時加 `--used-from <這份品牌筆記>`（預設讀最後三列的「開場」與「貫穿的動作」兩欄，把裡面的代號一起避開；沒寫代號的那幾列自己讀過、人工避開）。這份筆記沒建、而片子是 `video-creation-automation` 專案做的時，改讀那個專案 `DESIGN.md`「沿用規格」裡的同名表。
 - 想點子：`idea_draw.py` 抽到的組合記在「用過紀錄」最後一欄；它自己的 `planning/ideas-used.json` 只管同一個影片資料夾，跨片要靠這張表。
 - 交片：這支片第一次畫出主角、而使用者說之後都用它時，把共用 SVG 複製一份到品牌筆記旁邊，填「主角」欄（專案資料夾裡那份只跟著那支片）。
 - 交片：補一列用過紀錄；修改回合裡使用者說「不要」與「這樣好」的各記一條，寫成下次判斷得了的句子，不貼成品。要不要另外記成跨專案的偏好，問過使用者才寫（全域的記憶寫入規則）。
@@ -4429,7 +4575,7 @@ A 模式預設自主、不問（`SKILL.md`〈需要的輸入〉）。使用者�
 | 旁白（A） | 先問男聲或女聲，`narrate_lines.py` 走 voice-reply，`voice_meta.py` 用原稿子句對時間 | `engines.json`、`audio_meta.json` |
 | 配色與字型（A） | `theme.json` 三色＋單一字型，`theme.py` 套用，最後字型瘦身 | 套色後的 contact sheet |
 | 先量音檔、文字不改 | 步驟 3 `audio_probe.py`、`lyrics_timeline.py` | `check` 0 錯誤 |
-| 沒音訊就做配樂 | 步驟 3：MiniMax Music 3 優先（`media_kit.py score`），不能用時 `synth_score.py` | Music 3 記 `<name>_meta.json` 與 AI 生成標示；`synth_score.py` 記 `track.json` |
+| 沒音訊要配樂 | 步驟 3：照〈素材來源〉表記的那一種（素材庫／AI 生成〔MiniMax Music 3，`media_kit.py score`〕／程式合成〔`bgm_synth.py`〕／不需要）；表裡沒記就先問，不自己挑 | Music 3 記 `<name>_meta.json` 與 AI 生成標示；`bgm_synth.py` 記同名 `.json` |
 | 想要有人聲的歌但還沒有 | Agent 寫歌詞與曲風，有 Kie.ai key 用 Kie.ai，或有付費 Suno 方案時在 Suno 網頁做（`music-video-mode.md` 第 0 節）；都沒有時照 `media-asset-kit` 的 `references/song-vocals.md` 改用 YuE2（不營利）或 ACE-Step 1.5 XL（營利） | 交回的 MP3 與歌詞文字檔；開源模型另記實際模型與授權 |
 | 先試片再全片 | 步驟 5 `make_pilot.py` | 試片的 `render_check.json` |
 | 抽查與修正 | 步驟 6 `check_render.py` 加上親眼看畫面 | `PASS` 與看過的畫面清單 |
@@ -4458,6 +4604,84 @@ A 模式預設自主、不問（`SKILL.md`〈需要的輸入〉）。使用者�
 - 每段副歌都要抽查（`check_render.py --times` 加上每段副歌第一句的時間）。
 - 輸出限制放不下完整檔案時，改交預覽、原始專案與本機渲染步驟，並標示未完成。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_BRIEF_TEMPLATE_MD_C9851F78FA
+
+# code-animation-video/references/checks-inventory.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/checks-inventory.md")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/checks-inventory.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_CHECKS_INVENTORY_MD_61F0F084F3'
+# 檢查項目總表（`code-animation-video` 與 `video-creation-automation`）
+
+一張表看完：每個檢查在哪個階段跑、是哪支程式、沒過會擋還是只提醒、要放行怎麼放。細節在各自的 reference，這裡只當索引。
+
+- 「擋」＝結束碼不是 0，下一步不該做；「提醒」＝印 `WARN` 或只印數字，結束碼照舊。
+- 放行一律要寫理由（至少 4 個字、3 種不同的字），而且會留紀錄；沒有列出放行方式的，就是只能修好再跑。
+- 表裡「程式」與「旗標」兩欄由 `tests/test_checks_inventory.py` 核對：程式檔要在、旗標要真的出現在那支程式裡。新增或拿掉檢查時改這張表，測試會擋住寫錯的檔名與旗標。另一個技能沒裝在旁邊時，它那幾列只略過、不算錯。
+- 路徑相對於技能庫（`{{SYNC_ROOT}}/skills/`）。
+
+## 做片之前與製作中
+
+| 檢查 | 階段 | 程式 | 旗標 | 擋或提醒 | 怎麼放行 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 工具評估表填了沒 | 規劃（動素材之前） | `video-creation-automation/scripts/validate_tool_evaluation.py` | — | 擋 | 補齊 `TOOL_EVALUATION.md` |
+| 配樂、音效、B-roll 的來源問過並記下來了沒 | 規劃（只提醒）；取素材、生成或算圖前（擋） | `video-creation-automation/scripts/asset_sources_check.py` | `--before-assets` `--kind` | 提醒；加 `--before-assets` 才擋 | 問使用者後填〈素材來源〉表；沒有人可以問就寫「待問」，那一種先不做 |
+| 素材盤點表填完沒 | 影片片段版寫稿前 | `video-creation-automation/scripts/clip_inventory.py` | `--check` | 擋 | 填完清單 |
+| 這台機器跑得動嗎 | 開工 | `code-animation-video/scripts/hw_check.py` | — | 提醒 | — |
+| 三色對比 | 寫 `theme.json` 之後 | `code-animation-video/scripts/theme.py` | `--check` `--strict` | 提醒；加 `--strict` 才擋 | 換色；不偷調品牌色 |
+| 字型缺字 | 組裝後、算圖前 | `code-animation-video/scripts/subset_fonts.py` | `--check` `--allow-missing` | 擋 | `--allow-missing "<那幾個字>"` |
+| 旁白有沒有漏字、念錯 | 旁白做完 | `code-animation-video/scripts/voice_check.py` | `--local-only` | 擋（結束碼 1＝有句子要聽） | 人耳聽過；真的念錯用 `fix_voice.py` |
+| 整段旁白切句的依據 | 整段模式切句後 | `code-animation-video/scripts/narrate_whole.py` | `--silence-only` `--replace` | 提醒（只靠停頓切時） | 跑 `voice_check.py` 逐句核對 |
+| 畫面上的日期和星期對不對 | `build` 第一步與算圖關卡 | `code-animation-video/scripts/date_check.py` | `--date-ok` | 擋 | `--date-ok "<那個日期>"` |
+| 畫面上的數字有沒有出處 | `build` 第二步 | `code-animation-video/scripts/facts_check.py` | `--ok` | 擋（有 `SOURCES.md` 時）；沒有只提醒 | 寫進 `SOURCES.md`，或 `--ok <數字>`／`build --facts-ok` |
+| 圖片設定檔的欄位與 `mode` 有沒有打錯 | 處理圖片 | `code-animation-video/scripts/treat_images.py` | `--project` | 擋（結束碼 2，一張都不寫） | 只能改對；`_` 開頭的欄位是註記 |
+| 轉場兩格有沒有接好 | `build` | `code-animation-video/scripts/explainer_build.py` | `--facts-ok` `--date-ok` | 擋 | 重跑 `transitions inject` |
+| 媒體放得進去嗎（含 logo） | `build`（有媒體層時） | `code-animation-video/scripts/place_media.py` | — | 擋 | 改 `media.json` |
+| 音效離下一個字太近、沒壓低 | `build` 最後 | `code-animation-video/scripts/sfx_timing.py` | — | 擋 | 改時間或音量 |
+| 只有字、沒有圖形的格 | `build` 結尾 | `code-animation-video/scripts/text_share.py` | `--max-chars` | 提醒 | 保留的理由寫進 `REVIEW.md` |
+| 動態做法的原始碼自查 | `build` 結尾、試片前 | `code-animation-video/scripts/motion_hook.py` | — | 提醒 | 保留的理由寫進 `REVIEW.md` |
+| 算圖前關卡（版面、重疊、對比、字級、日期） | 每次算圖前 | `code-animation-video/scripts/hf_gate.py` | `--allow` `--why` `--status` | 擋（算圖指令不跑） | `--allow <代碼> --why "<理由>"` |
+| 略過算圖關卡 | 算圖 | `code-animation-video/scripts/hf_cli.py` | `--no-gate` `--into-final` `--why` | 做得出來，但成片帶標記、交付會擋 | 量測確認後自動收回，或交付時 `--allow-unchecked` |
+| 試片略過關卡 | 試片 | `code-animation-video/scripts/make_pilot.py` | `--no-gate` | 同上 | 同上 |
+| 程式寫的配樂：響度、峰值、循環接點 | 做配樂時（`make` 每次印出） | `code-animation-video/scripts/bgm_synth.py` | `--target-lufs` `--loop` `--keep-both` | 只印數字；輸出檔已經在時擋（不覆寫） | `--keep-both` 另存新名；好不好聽要人聽 |
+| 數學對不對 | 有算式或圖的片，交片前 | `code-animation-video/scripts/math_check.py` | — | 擋（`verify` 要 `RESULT PASS`） | 逐鏡填完、修正 |
+| 歌詞時間軸 | B 模式有歌時 | `code-animation-video/scripts/lyrics_timeline.py` | — | 擋（`check`） | 修時間或標 `needs-review` 並寫進交付說明 |
+
+## 疊層頁與整頁擷取（`video-creation-automation`）
+
+| 檢查 | 階段 | 程式 | 旗標 | 擋或提醒 | 怎麼放行 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 疊層頁：安全區、重疊、字級、停留、對比、遮臉 | 截圖之前 | `video-creation-automation/scripts/overlay_check.py` | `--zone` `--thresholds` `--min-font` `--ignore` `--keep-clear` `--face-json` | 擋（有 `FAIL`）；它不是關卡，過了還要過下一列 | 刻意的裝飾加 `data-layout-ignore` 或 `--ignore` |
+| HyperFrames `check` 的安全區與壓臉 | `check --json` 之後 | `video-creation-automation/scripts/overlay_check.py` | `--hf-check` `--zone` | 擋 | 同上 |
+| 截好的畫面：安全區、遮臉、被畫面切掉 | 截圖之後（關卡） | `video-creation-automation/scripts/frame_check.py` | `--zone` `--allow` `--keep-clear` `--subjects` | 擋 | `--allow x,y,寬,高[@起-訖]` 逐一列出看過的 |
+| 字型沒載到就截圖 | 截圖 | `video-creation-automation/scripts/record_html.py` | `--allow-missing-fonts` `--why` | 擋 | `--allow-missing-fonts --why "<理由>"`，記進放行紀錄 |
+| 跟著臉裁成直式：偵測到臉的比例、退回置中的區段 | 橫式真人素材裁直式之後（預設不裁） | `video-processing-automation/scripts/make_vertical.py` | `--follow-face` `--pick` `--track-out` | 只印數字與警告；沒有 OpenCV 或模型時擋 | 比例低就回報使用者、改回不裁切；裁完重跑 `frame_check.py`。真人影片上的偵測還沒實跑過 |
+| 量臉與去背：只收本機檔、輸出不出這支片的資料夾、不覆寫、要下載先停 | 量臉（推近、疊層檢查前）、做去背人像時 | `code-animation-video/scripts/hf_cli.py` | `--allow-download` `--dry-run` | 擋（結束碼 2） | 要下載的：告訴使用者大小與來源，同意後加 `--allow-download`；其餘給本機檔與新檔名 |
+| 照片慢推超過上限 | 做照片鏡頭時 | `video-creation-automation/scripts/photo_push.py` | `--to` `--over-cap-ok` | 擋（超過 1.06） | 使用者當次明講才加 `--over-cap-ok` |
+
+`overlay_check.py` 的門檻（2027-01-01 使用者決定）：對比低於 3:1 擋、低於 4.5:1 提醒；字級直式 40 px、其他 34 px 只提醒，約 19 px 以下才擋。`--thresholds strict` 字級也擋、`legacy` 是改之前的數字，都不是預設（`video-creation-automation/references/gotchas.md`〈疊層檢查〉）。`shorts` 安全區左界我們用 56，`--hf-check` 讀的 CLI 內建範圍仍是 48，以我們的為準。`code-animation-video` 自己的對比檢查是 `theme.py`（主色對底 4.5、強調色對底 3.0，只提醒）與 CLI 的 `check`，數字本來就是這一組，沒有改。
+
+## 成片與交付
+
+| 檢查 | 階段 | 程式 | 旗標 | 擋或提醒 | 怎麼放行 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 成片量測（尺寸、幀率、黑畫面、靜止、閃白、聲音、長度、和預覽一不一樣） | 每一版成片 | `code-animation-video/scripts/check_render.py` | `--still-ok` `--flash-ok` `--gap-ok` `--why` `--loosen` `--scene-cuts` | 擋（有 `ERROR`） | 刻意的用 `--still-ok`／`--flash-ok`／`--gap-ok` 加 `--why`；放寬期望用 `--loosen "<理由>"` |
+| 成片是不是現在的頁面算的（兩個以上的時刻和預覽不同，或不同加上成片較舊、關卡紀錄不符） | 每一版成片（`--project`） | `code-animation-video/scripts/check_render.py` | `--project` `--compare-skip` `--accept-flags` | 擋（寫 `preview` 標記：`--status` 回 FLAGGED、交付不放行） | 重新算圖再量；差異是刻意的用 `--accept-flags <成片> --reason "<理由>"` |
+| 響度與真峰值（目標 −14 LUFS ±1 LU、true peak ≤ −1.5 dBFS；上限和 `voice-reply/scripts/verify_voice_delivery.py` 的 `--peak-max` 預設同值，2027-01-01 前這裡是 −1，同一支 −1.3 的片一過一不過；取較嚴的，留給轉檔後的峰值一點餘裕。數字只寫在 `check_render.py` 的 `TRUE_PEAK_MAX`） | 有旁白的成片（`--loudness`） | `code-animation-video/scripts/check_render.py` | `--loudness` `--lufs` `--max-true-peak` | 提醒（`WARN`，算進警告數） | 修音量（`voice_meta.py --gain-db`）；刻意的在 `DELIVERY.md` 寫理由，改上限用 `--max-true-peak`（記進 waivers） |
+| 片中聲音被切掉（數位靜音前後都還有聲音）、8 位元卻標成 HDR | 每一版成片 | `code-animation-video/scripts/check_render.py` | `--gap-ok` `--why` | 擋（`ERROR`） | 聲音：`--gap-ok <秒> --why "<理由>"`；HDR 標籤只能修好 |
+| 換畫面的節奏 | 同上（量測時順便印），或單獨跑 | `code-animation-video/scripts/pace_check.py` | `--threshold` | 只印數字 | — |
+| 文字慢速移動一格一格跳 | 看片時懷疑 | `code-animation-video/scripts/pixel_hops.py` | — | 提醒 | — |
+| 每幕停住時的底色、佔比、最大字 | 看片時 | `code-animation-video/scripts/scene_measure.py` | — | 提醒 | — |
+| 成片有沒有通過紀錄 | 交付前、別的技能要用這支片時 | `code-animation-video/scripts/check_render.py` | `--status` `--strict` `--json` `--flag` `--accept-flags` | 擋（結束碼 1） | 重量；略過關卡的標記用 `--accept-flags --reason` |
+| 交付：影片要有通過紀錄、字幕要過字幕關卡 | 放進成品資料夾 | `code-animation-video/scripts/deliver.py` | `--allow-unchecked` `--book` `--copy` `--lint-option` | 擋 | `--allow-unchecked "<理由>"`，寫進 `未過關卡放行紀錄.md` |
+| 量測通過但帶 3 條以上警告的片 | 放進成品資料夾 | `code-animation-video/scripts/deliver.py` | `--copy` | 提醒（印 `WARN`，請在 `DELIVERY.md` 逐條寫為什麼留著） | 不用放行 |
+| 試片與片段不能算進成品資料夾 | 算試片 | `code-animation-video/scripts/make_pilot.py` | `--out` | 擋（結束碼不是 0，不算圖） | 只能改算到 `renders/`，量過再用 `deliver.py` |
+| 影片與字幕不能用一般複製放進成品資料夾 | 同上 | `code-animation-video/scripts/keep_edits.py` | `--book` | 擋 | 改用 `deliver.py`（或剪輯技能的 `outputs.py`） |
+| 字幕關卡 | 交付字幕 | `video-processing-automation/scripts/subtitle_gate.py` | `--status` `--require` `--downgrade-reason` | 擋 | `--downgrade-reason "<理由>"` |
+| 修改回合：每一則意見都有一列 | 第二版起交片前 | `code-animation-video/scripts/revisions_check.py` | `--feedback` `--detail` `--revisions` `--strict` | 提醒；加 `--strict` 才擋 | 補列，或寫沒改的原因 |
+
+## 這張表沒有的
+
+- 要人看的：每一版的 contact sheet、抽格、靜音看得懂嗎、事實表的名稱與日期、聲音的口音與情緒。程式過了不代表這些過了（[review-loop.md](review-loop.md)）。
+- 別的技能自己的檢查（剪輯技能的字幕排版、錄製前檢查、逐詞起點量測等）在它們自己的文件。
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_CHECKS_INVENTORY_MD_61F0F084F3
 
 # code-animation-video/references/effect-reference-sites.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/effect-reference-sites.md")"
@@ -4775,7 +4999,7 @@ $V/                          四格專案放 100_Todo/projects/<影片名>/
 │   ├── BRIEF.md  STORYBOARD.md  SCRIPT.md  frame.md  theme.json  shots.json  media.json
 │   ├── .hyperframes/        caption-skin.html（preset 的字幕皮膚）、frame-packets/、pre-theme/
 │   ├── assets/fonts/        fetch_fonts.py 放的字型（含 OFL 授權檔）
-│   ├── assets/voice/raw/    narrate_lines.py 產生的逐句 WAV 與 engines.json
+│   ├── assets/voice/raw/    narrate_lines.py 產生的逐句 WAV 與 engines.json（整段模式由 narrate_whole.py 切出同樣的檔，整段原檔在 assets/voice/whole/）
 │   ├── assets/images/       web/（授權照片＋CREDITS.md）、gen/（生成圖）、treated/
 │   ├── assets/videos/gen/   AI 影片：specs/<name>.json、<name>/prompt.txt、clip.mp4
 │   ├── compositions/        frames/NN-*.html、captions.html
@@ -4985,8 +5209,10 @@ python3 "$SKILL/hf_gate.py" "$P"                     # hf check --json（含 lin
 `build` 依固定順序跑完下面七到九步，任一步失敗就停（順序錯會出事，所以不要手動拆開跑，除非只是在查問題）：
 
 0. **`date_check.py`**：掃格檔、`index.html`、`STORYBOARD.md`、`SCRIPT.md`、`BRIEF.md` 裡「日期＋星期幾」的寫法（`12 月 24 日（四）`、`12/24 週四`、`2026-12-24（四）`、`週四 12/24`、`Dec 24 (Thu)`、國字與民國年、不寫「民國」的 `115 年` 都認；字元實體與腳本字串的跳脫先解開），用日曆算一次。年份依序取：日期自己寫的、前面的「去年／今年／明年」、同一句前面寫過的四位數年（`2026 年的 12 月 24 日`）、`--year`；都沒有時今年與明年都試，兩個都對不上才停（對得上時會說是哪一年）。「每年」「農曆」開頭的列出來但不檢查；`圖 2.1（二）`、`比例 3/4（二）`、`24/12（四）` 這類不是日期的數字不讀。格檔與 `index.html` 裡對不上的會停；三個 `.md` 不上畫面，只提醒。旁白要等字幕檔寫出來才上畫面，所以字幕那一步之後會對 `compositions/captions.html` 再查一次（`date_check.py captions`）。不是 UTF-8 的檔讀不了，會回報「沒讀到」並停下，不當成沒有日期。照原文保留的加 `build --date-ok "<印出來的那段字>"`，要指定年份加 `--year <西元年>`；這兩個會記進算圖關卡的紀錄，算圖時同一個日期不再擋一次。
+   2027-01-01 起兩處不同：(1) 沒寫年份的日期**只用今年**對（印出用了哪一年；要對別的年份加 `--year`），只有「今年的這一天已經過了」才連明年一起對。以前兩年都試，差一天的錯星期會因為剛好符合明年而通過。(2) 分數、編號後面接括號選項的寫法（`（一）1/2（二）2/3`、`等於 3/4（三）0.75`、`1/6（六）面骰`、`12-24（四）版`）對不上時**只提醒、不擋**，那一行會寫出為什麼判斷它不像日期；真的是日期就改對，或寫上年份、把星期寫成「週三」。
 
    接著是 **`facts_check.py`**（2026-12-30 起）：把每一格畫面上的數字（有小數點、帶百分號，或 10 以上的）拿去對 `planning/SOURCES.md` 與 `BRIEF.md`。有 `SOURCES.md` 而某個數字兩邊都找不到就停，並指出是哪一格哪個數字；只對得到紀錄裡的日期、頁碼或網址時印 `WARN`（不擋）；沒有 `SOURCES.md` 的專案只印一行提醒、不擋（舊專案照樣組得起來）。放行與不算的情況見 [review-loop.md](review-loop.md)〈循環〉的「事實」那一步；單次放行用 `build --facts-ok <數字>`。
+   腳本寫進畫面的數字（2027-01-01 起）：緊接在 `textContent`、`innerText`、`innerHTML` 後面的字串或數字也會讀（含補間裡的 `innerText: 812`）；不在紀錄裡的印 `WARN … a script writes … on screen`，不擋（它可能只是起始值）。執行時才算出來的數字（計數器、變數組出來的字）讀不到，這時會印一行 `NOTE`，那些數字要看畫面核對。
 
 1. **`captions`**：先確認每句旁白都比它的格短（比格長時旁白會被截斷、字幕跑進下一格，直接停下請你跑 `sync-durations`），再把 `audio_meta.json` 的子句依 `HF/references/captions.md` 的原則分組：換格、停頓 0.15 秒以上、句尾的？！。、或超過 `--max-chars`（預設 18 個字）就換一組；全片第一組至少從 0.1 秒開始，每組最晚在下一組開始時收掉。寫 `caption_groups.json` 與 `compositions/captions.html`：有 `.hyperframes/caption-skin.html` 就填 preset 皮膚的保留位置（分組、長度、畫布、色票），沒有就用腳本內建的同介面皮膚。字幕字型直接從 `theme.json` 宣告（舊流程要另跑 `patch_captions.py` 補中文字型，現在不用），並寫一個空的 `caption-overrides.json`（runtime 有字幕時會讀它）。字幕檔記下它是用哪一版旁白與格長建的；這次沒有旁白而跳過時，舊的 `captions.html` 會改名成 `captions.html.stale`，不會被組裝掛上去。
 2. **`assemble`**：照 `STORYBOARD.md` 的順序與 `- duration:` 寫 `index.html`：每格一個 host（`data-track-kind="graphics"`、寬高）、每句旁白一個 `<audio>`、字幕 host（`data-track-kind="captions"`）、配樂與音效（有的話；音效共用一條軌，重疊時才開下一條，`HF/references/format.md`〈Lanes〉）。`#root` 的底色用 `frame.md` 的 paper 色，之後 `theme.py` 換成背景色。組裝前逐格檢查：檔案存在且不是空的、`data-composition-id` 和 frame_id 一致、有時間屬性的元素都帶 `class="clip"`、同一條軌的 clip 不重疊；根元素缺寬高會自動補上並列出來。總長和 frontmatter 的 `duration:` 差超過 10% 時提醒：刻意的就改預期值。字幕檔和目前的旁白或格長對不上（例如改了旁白卻沒重建字幕）、或旁白比格長時，組裝直接停下；音效的 `file` 空白、檔案不在磁碟上或那一格已不在分鏡裡時，那個音效會被略過並列出來；單獨跑 `assemble` 只是提醒，`build` 會把它當問題（見第 7 步）。
@@ -5053,6 +5279,8 @@ python3 "$SKILL/check_render.py" "$V/renders/<影片名>.mp4" --project "$P" --l
 - `--expect-duration` 給使用者指定的長度：差超過 0.5 秒印警告（`--tolerance` 可調；加 `--duration-fail` 變成擋，它不能單獨給）。
 
 - `subset_fonts.py` 印 `MISSING` 並以 1 結束時，那幾個字會用系統字型畫或變成方框：把字換掉（`N₂` 改成 N 加一個小一號的 2）、表情符號改畫 SVG；確定不上畫面的（只出現在程式字串裡）用 `--allow-missing "<那幾個字>"`。
+- `--allow-missing` 要一起寫理由：`--allow-missing "₂" --why "下標由拉丁字型畫"`。沒寫 `--why` 會印一行 `WARN`（結束碼不變）；理由太短（少於 4 個字）以 2 停下。
+- `fetch_fonts.py --noto`：這台電腦已經裝了 Noto Sans／Serif TC 的可變字型時直接複製、不下載（認得 `NotoSansTC-VF.ttf`、`NotoSansTC[wght].ttf`、`NotoSansTC-VariableFont_wght.ttf` 三種檔名；Serif 同理），輸出會寫從哪裡複製。
 - `check_render.py --project` 會講三件事：成片比專案舊、關卡紀錄不是照目前頁面做的、成片某一刻和預覽差很多（說明見 [review-loop.md](review-loop.md)〈量測〉）。
 
 - 給使用者的網址要整條照抄 `preview` 印出來的（帶 `hf_key`，一小時過期，2026-12-20 起）；少了 `hf_key` 會回 401，過期就用 `hf preview --status --json` 再拿一條。
@@ -5072,7 +5300,7 @@ python3 "$SKILL/check_render.py" "$V/renders/<影片名>.mp4" --project "$P" --l
 
 | 改了什麼 | 從哪裡開始重跑 |
 | :-- | :-- |
-| 旁白文字 | 刪掉該句的 `raw/NN.wav` → `narrate_lines.py` → `voice_meta.py` → `voice_check.py` → `explainer_build.py sync-durations` → `apply_shots.py` → `packets` → 檢查該格的程式時間常數 → `build` → `subset_fonts.py` |
+| 旁白文字 | 刪掉該句的 `raw/NN.wav` → `narrate_lines.py`（旁白是整段模式生的：`narrate_whole.py speak --again` → `split --replace`，整段重做）→ `voice_meta.py` → `voice_check.py` → `explainer_build.py sync-durations` → `apply_shots.py` → `packets` → 檢查該格的程式時間常數 → `build` → `subset_fonts.py` |
 | 某個字唸錯 | `fix_voice.py`（見 [narration.md](narration.md)）→ `build` → `subset_fonts.py` |
 | 某一格的畫面 | 重寫那格 → `unify_frames.py` → `build` |
 | 三色或字型 | 改 `theme.json` → `build` → `hf lint`、`hf check`（換字型後字寬會變，可能溢出或重疊） → `subset_fonts.py` |
@@ -5200,7 +5428,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 
 ## 刻意不用的 HyperFrames 選配
 
-`hyperframes doctor` 列出的選配元件（Kokoro、MusicGen、Whisper）這裡都不用：旁白對時間用原稿加停頓偵測（不用 Whisper），旁白走 `voice-reply`（不用 Kokoro 或 HeyGen TTS），沒有音訊的 B 模式短片配樂 MiniMax Music 3 優先、不能用時用 `synth_score.py`（不用 MusicGen）。
+`hyperframes doctor` 列出的選配元件（Kokoro、MusicGen、Whisper）這裡都不用：旁白對時間用原稿加停頓偵測（不用 Whisper），旁白走 `voice-reply`（不用 Kokoro 或 HeyGen TTS），沒有音訊的 B 模式短片配樂照使用者選的來源（素材庫、AI 生成用 MiniMax Music 3、程式合成用 `bgm_synth.py`；不用 MusicGen）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_HARDWARE_MD_A049D36BD1
 
 # code-animation-video/references/math-visuals.md
@@ -5470,6 +5698,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 
 - 使用者給的截圖先看一遍有沒有別人的姓名、電話、信箱、頭像或帳號：有就遮掉，或請他重截；要登入才看得到的畫面請使用者自己截，不代為登入。
 - 圖要夠大：來源圖（裁切後）比顯示的框小會被放大而變糊，`treat_images.py` 與 `place_media.py` 都會警告；鏡頭會推近的圖，準備到框的 1.5 倍左右。
+- `media.json` 的欄位或 `mode` 打錯，`treat_images.py` 以 2 停下、一張圖都不寫，並印最接近的名稱（`"contrst" (did you mean "contrast"?)`、`"mode": "kep" is not a mode`）；少了 `src` 的條目也會停。以前這些都默默用預設值，輸出和沒寫一樣。`_` 開頭的欄位是註記，不檢查。
 - 邊緣要有交代：卡片的圖給一致的圓角與很淡的邊線或影子（`place_media.py` 的卡片已經有框），滿版的圖就真的出血到畫面外；不要讓一張直角的截圖浮在底色上。
 - 截圖裡要人讀的字太小：不整張縮進去，挑要看的那一塊裁下來放大；還是不夠清楚就用線稿把那一塊重畫，重畫的字與數字要和原圖一模一樣，並在來源字寫「依原畫面重繪」。
 - 幾張圖色調差很多：照片統一用 `duotone`；必須保留原色的幾張，各疊同一個顏色的薄色層（`darken` 用同一個值），看起來才像同一支片。
@@ -5577,7 +5806,19 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
 - **錯開（stagger）**：清單項目之間約 0.2–0.25 s，圓點約 0.06 s；英文以單字為單位約 0.09 s，中文逐字約 0.04–0.05 s、逐詞約 0.09 s（上游新增）。
 - **文字揭示**靠遮罩完成，時長約 0.8 s：外層設 `overflow: hidden`，內層由 `yPercent: 135`、`rotation: 3` 回到 0（若從 100 起跳，旋轉會把一角帶出遮罩，中文字更明顯）。
 - **退場約是進場的一半**（0.35–0.55 s 對 0.7–1.25 s），用 `exit` 曲線。A 模式只有最後一格可以有退場，其他格的退場就是格與格之間的轉場。
-- **場景要重疊**：下一場在上一場完全離開前就開始畫入。硬切出空白，看起來像在「載入中」。
+- **場景要重疊**（預設）：下一場在上一場完全離開前就開始畫入。硬切出空白，看起來像在「載入中」。
+- **可選：前一場先收完、後一場再進**（2027-01-01 使用者決定列為可選，預設仍是重疊）。什麼時候用：兩場的元素會打架（落在同一塊區域、顏色或形狀相近，重疊那一下分不出誰是誰），或兩場都資訊多（表格、長式子、很多標籤），重疊會變成一片雜訊。做法三條：①前一場的東西用 `exit` 曲線 0.35–0.55 s 收掉；②中間只留底色與常駐的髮絲線，空 0.1–0.2 s，不超過 0.3 s（再久就像載入中）；③後一場照平常進場。一支片裡這樣接的接縫不超過三個（`motion-craft` 的 `pr-overlap-ratio`：完全不重疊的連續接法超過三個會像機器人），而且全畫面轉場一樣要在下一段第一句旁白前做完。
+  - A 模式：這個接縫的前一格可以有退場（「只有最後一格可以有退場」的例外，派工時在那一格的 `motion` 寫明「結尾先收」），下一格在 `STORYBOARD.md` 寫 `transition_in: cut`；兩格的底色要一樣，硬切才看不出來。前一格的 `duration` 要含退場與那一小段空檔。
+  - B 模式（單一時間軸）最小例子，`A` 是前一場的容器、`B` 是後一場的，`T` 是前一場該結束的時間：
+
+    ```js
+    tl.to('#A .item', { opacity: 0, y: -24, duration: 0.45, ease: 'exit', stagger: 0.04 }, T - 0.6);   // 先收
+    tl.set('#A', { visibility: 'hidden' }, T);
+    tl.set('#B', { visibility: 'visible' }, T + 0.15);                                                  // 空 0.15 s
+    tl.fromTo('#B .item', { opacity: 0, y: 32 }, { opacity: 1, y: 0, duration: 0.8, ease: 'enter', stagger: 0.2 }, T + 0.15);  // 再進
+    // 預設的重疊接法只差在時間：後一場的 fromTo 放在 T - 0.3，和前一場的退場疊 0.3 s。
+    ```
+  - 2027-01-01 實跑：A 模式兩格、前一格結尾自己收、第二格 `transition_in: cut`，`explainer_build.py transitions inject`／`verify` 通過，前一格沒有被延長去疊下一格（測試 `test_exit_then_enter_seam_builds_as_a_cut`）。B 模式的例子只是把時間軸上的位置錯開，沒有另外算圖驗過：照做之後用 `preview_frames.py` 在 `T - 0.1`、`T + 0.08`、`T + 0.5` 各抽一格，確認中間那一格只剩底色。
 - **打字**每字元約 0.035 s，游標約 2.4 Hz 閃爍，用時間軸上的 `set` 排，不用計時器。
 - **閱讀停留**：每個要讓人讀的狀態落定後都要停住。
   - 有旁白同時唸出來的字（A 模式的標籤、關鍵詞）：短句至少 1 s，中文每多 4 個字加約 0.25 s（上游新增），最後的結論句至少 2 s。
@@ -5679,9 +5920,9 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
 
 音效是點綴，不是逐字配音（本 skill 2026-11-29 依 `whaleyxbt/claude-motion` 的 `sound-design` 以自己的話整理；A 模式的時機另由 `sfx_timing.py` 檢查）。
 
-**音效從哪裡來**（都在本機、免費、不上傳；依序選）：
+**音效從哪裡來**：用哪一種來源先問，不設預設（素材庫／AI 生成／程式合成／這支片不需要；規劃時和配樂、B-roll 一起問，記在 `TOOL_EVALUATION.md` 的〈素材來源〉表）。下面是各種來源在這個技能怎麼做（都在本機、免費、不上傳），不是先後順序：
 
-1. `scripts/sfx_synth.py`：程式當場合成，同樣的指令永遠產生同一個檔。cue sheet 最外層或某一筆出現它不讀的鍵（`target_luf`、`gian`）會以 2 停下並列出最像的名稱；`cues` 也會照 `sfx_timing.py` 的上限印密度與同一拍超過兩個的警告，沒有 `index.html` 的實拍片一樣查得到。介面點擊（`click`）、按鍵（`key`，一串打字用 cue sheet 的 `typing`）、彈出（`pop`）、短提示音（`blip`）、和弦鈴聲（`chime`）、轉場呼嘯（`whoosh`）、漸強（`riser`）與高潮撞擊（`impact`）都先用它。`sfx_synth.py list` 看每個音效的參數；`one <名稱> 參數=值 --out x.wav` 做一個；整支片的音效寫成 JSON cue sheet 用 `cues` 一次合成並把響度拉到 −14 LUFS，它印出的 `check_render_beats=` 直接交給 `check_render.py --beats`。有音高的音效（`blip`、`pop`、`chime`）頻率從片子的調裡挑。
+1. 選「程式合成」時：`scripts/sfx_synth.py`，程式當場合成，同樣的指令永遠產生同一個檔。cue sheet 最外層或某一筆出現它不讀的鍵（`target_luf`、`gian`）會以 2 停下並列出最像的名稱；`cues` 也會照 `sfx_timing.py` 的上限印密度與同一拍超過兩個的警告，沒有 `index.html` 的實拍片一樣查得到。介面點擊（`click`）、按鍵（`key`，一串打字用 cue sheet 的 `typing`）、彈出（`pop`）、短提示音（`blip`）、和弦鈴聲（`chime`）、轉場呼嘯（`whoosh`）、漸強（`riser`）與高潮撞擊（`impact`）都先用它。`sfx_synth.py list` 看每個音效的參數；`one <名稱> 參數=值 --out x.wav` 做一個；整支片的音效寫成 JSON cue sheet 用 `cues` 一次合成並把響度拉到 −14 LUFS，它印出的 `check_render_beats=` 直接交給 `check_render.py --beats`。有音高的音效（`blip`、`pop`、`chime`）頻率從片子的調裡挑。
 
    2026-12-26 起另有 39 種（`scripts/sfx_extra.py`，本 skill 自己寫的），用法相同：
 
@@ -5695,8 +5936,8 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
    | 水與天氣 | `bubble`、`water_drop`、`wind`、`rain`、`thunder`、`fire`（後四種只當墊底的環境音） |
 
    腳步、關門、人聲、動物不合成，聽起來很假，用下面的錄音。成套的介面音效（同一種風格 78 個動作）在常用音效庫的「介面合成套組」，`media_kit.py sfx uisfx` 找得到，一支片挑一種風格用到底。
-2. `media-asset-kit` 的 `media_kit.py sfx`：真實世界錄下來的聲音（關門、腳步、人群、雨聲），合成做不像的才用它。
-3. 配樂鋪底照舊：MiniMax Music 3 優先，不能用時 `synth_score.py`（見 production-workflow.md〈沒有任何音訊〉）。合成引擎也有 `pad`，只適合幾秒的和弦墊底，不當整支片的配樂。
+2. 選「素材庫」時：`media-asset-kit` 的 `media_kit.py sfx`，適合真實世界錄下來的聲音（關門、腳步、人群、雨聲），這類合成做不像。庫裡找不到合適的，列出最接近的再問一次，不自己改去合成或生成。
+3. 配樂鋪底：照〈素材來源〉表記的那一種（素材庫、AI 生成〔MiniMax Music 3〕、程式合成〔`bgm_synth.py`〕或不需要；見 production-workflow.md〈沒有任何音訊〉）。合成引擎也有 `pad`，只適合幾秒的和弦墊底，不當整支片的配樂。
 
 用法規則：
 
@@ -5704,7 +5945,7 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
 - 不是每個動作都要有聲音。持續不停的運動（漂移、顆粒、旋轉）保持無聲；有聲音的是「落定」「彈出」「卡進刻度」「轉場」這類有起點的事件。
 - 密度：任何 2 秒內不超過 7 個音效（每秒 3.5 個；2026-12-30 起逐段算，原本算全片平均，等於不會觸發）、不要連續 2.5 秒以上一個接一個、同一刻最多兩個；一排東西依序出現時隔兩三個響一次。A 模式 `sfx_timing.py` 會把超過的列成 `WARN`（不擋）。
 - 一支片只用一次撞擊聲，配在唯一的高潮轉場上；漸強（riser）也最多一次，結尾剛好收在撞擊那一格，不要提早或拖過去。
-- 有音高的聲音（提示音、和弦、配樂）全片同一個調；一串連續彈出的音可以一個比一個高，在答案出現時回到主音。用 `synth_score.py --key` 定了調，挑音效時就挑同調或無音高的。
+- 有音高的聲音（提示音、和弦、配樂）全片同一個調；一串連續彈出的音可以一個比一個高，在答案出現時回到主音。用 `bgm_synth.py --key` 定了調，挑音效時就挑同調或無音高的。
 - 聲像跟著畫面位置：左邊彈出的東西聲音偏左，一排由左到右出現的項目，聲音也由左掃到右。
 - 層級：高潮那一下最響，一般點綴音明顯小一截，鋪底的配樂再小很多，並在高潮轉場時再往下壓。數字不必照抄，關鍵是三層分得出來，`waveform.png` 上高潮那根尖峰要最高。
 - 片子大多是短促音效夾著空白時，整體響度很難拉到目標而不破音；這時加一層持續的鋪底（配樂或較長的尾音），不要靠硬推音量。
@@ -5722,7 +5963,7 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
   python3 "$MC/motion_pick.py" --id <代號>          # 選定之後才讀完整一條
   ```
 
-  `--need` 用兩三個字的情境詞（換段、強調、步驟、比較、數字、開場、片尾）。每次都把已經選定的代號傳給 `--used`：同一種手法全片只當一次主角。
+  `--need` 用兩三個字的情境詞（換段、強調、步驟、比較、數字、開場、片尾）。每次都把已經選定的代號傳給 `--used`：同一種手法全片只當一次主角。替同一個品牌做第二支片以上時再加 `--used-from <品牌筆記>`：開場手法與招牌動作不和最近兩三支重複（[brand-notes-template.md](brand-notes-template.md)）。
 - **挑幾個**：一格最多一條當主角，整支片挑到的通常是三到六條；說不出用途的不用，查到五條不代表要用五條。
 - **記在哪裡**：A 模式寫在 `shots.json` 那一格的 `motion` 開頭（`"motion": "sc-bottom-push-stack-wipe：新的一段從底部頂上來"`），`apply_shots.py` 會帶進 `STORYBOARD.md`；再把整支片的清單填進派工說明 `_dispatch_context.md` 的〈Motion recipes picked for this film〉，worker 才知道哪一格照哪一條、哪些代號別人用過了。B 模式寫在 `SHOTS.md` 的「正在發生的動作」或「怎麼帶到下一鏡」那一欄，代號放最前面。
 - **沒標「已實跑」的條目**：照做之後先過算圖關卡（`hf_gate.py`），再用 `preview_frames.py` 在動作的開頭、中間、落定各抽一格看，沒問題才算數。條目標了含模糊、會動到寬高、用到裁切或描線的，一樣先過關卡再抽格；標含回彈的，預設改成純減速落定（〈3. 彈性〉）。
@@ -5899,10 +6140,38 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 - **性別一定要先問**，未知就不合成。
 - **開工時一併問會不會營利**：各引擎的商用條件不同（例如 Edge 要看微軟的服務條款），交付說明照 `engines.json` 寫出實際用的引擎與它的商用條件；查不到條款就寫「查不到」，不寫成可以商用。
 - 上游的預設聲音是 edge-tts 的 HsiaoChen 女聲；全域旁白路線的第一順位不是 Edge，不加 `--engine edge` 出來的會是別的聲音。使用者要「和原版一樣的聲音」時才用上表那一列。
-- 每一句都寫成 `assets/voice/raw/NN.wav`（24 kHz 單聲道），實際引擎與 fallback 原因記在 `engines.json`，交付說明要照實寫。
+- 每一句都寫成 `assets/voice/raw/NN.wav`（24 kHz 單聲道），實際引擎與 fallback 原因記在 `engines.json`（用了 `--breeze-profile` 時每一句多一欄 `clone_profile`：profile 的名稱，不含路徑；`narrate_lines.py` 最後也會印一行 `clone profile: …`），交付說明要照實寫。
 - **全片只用一個聲音**：中途 ElevenLabs 額度用完、某一句改成 Edge，旁白就會在格與格之間換人。腳本看到混用會警告，整組刪掉、用固定的 `--engine` 重產。
 - 落到本機聲音時腳本會警告（雲端引擎失敗；`say` 的音質又更差）；先查原因（見下）再決定要不要交付。
 - 批次產生不出聲（`voice-reply --out` 只存檔）；要邊產邊聽加 `--play`，每句寫好後用 `afplay` 播一次。
+
+## 兩種做法：逐句（預設）與整段再切句
+
+2027-01-01 使用者決定兩種都留、依片型選，預設仍是逐句。兩種做出來的都是 `assets/voice/raw/NN.wav` 加 `engines.json`，後面的 `voice_meta.py`、`voice_check.py`、`sync-durations` 完全一樣。
+
+| | 逐句（`narrate_lines.py`） | 整段再切句（`narrate_whole.py`） |
+| :-- | :-- | :-- |
+| 什麼時候選 | 預設；會常改單句的片（還在修稿、有數字或名字可能唸錯、協作模式一句一句確認） | 一段話很長、句與句的語氣要連貫（故事、抒情、一個人一口氣講完），或句子很短、逐句生成聽起來一句一句斷開 |
+| 改一句 | 只重產那一句（刪掉那個 `NN.wav` 重跑） | **要重做整段**（`speak --again` 再 `split --replace`）；`SCRIPT.md` 改過之後 `split` 會以 2 停下。只補一個唸錯的詞用 `fix_voice.py` |
+| 句界的時間 | 每句一個檔，沒有切點問題 | 靠對齊切：逐字對齊時切在兩句之間的停頓中間；只靠停頓時是估計的 |
+| 合成次數 | 每句一次 | 整段一次（同一個引擎、同一口氣，不會中途換人） |
+
+整段模式的三步（聲音路線與上面的表相同，性別一樣要先問；機密文字 `speak` 加 `--engine say`、`split` 加 `--local-only`）。**第一步不加 `--engine` 時可能以 3 停下**（`stop=ref-ask`）：共用旁白路線的第一站要先問使用者用哪一組參考音。這是規則要的行為，不是故障：問使用者之後照訊息設定再跑，或和使用者確認後直接指定引擎（`speak --engine <fish|edge|say|…>`，上表的用途照舊；指定後就從那個引擎開始，不再經過要問的那一站）。沒有人可以問的時候（無人值守）不要自己挑參考音，指定引擎並在交付說明寫明用了哪一個。逐句模式的 `narrate_lines.py` 也一樣。
+
+```bash
+python3 "$SKILL/narrate_whole.py" speak --project "$P" --voice-gender <female|male>     # 整段合成一次 → assets/voice/whole/whole.wav
+python3 "$SKILL/narrate_whole.py" split --project "$P"                                    # 共用聽寫對齊後切句 → assets/voice/raw/NN.wav
+python3 "$SKILL/narrate_whole.py" status --project "$P"                                   # 這個專案用哪一種、切句依據是什麼
+```
+
+- `split` 先叫共用聽寫（和 `voice_check.py` 同一支、同一個順序：Groq → 本機 WhisperX → faster-whisper；`--local-only` 只用本機）拿逐詞時間，把原稿和聽到的字逐字對齊，找出每一句的起訖；聽錯幾個字不影響切點。已經有逐詞時間（共用聽寫的 `--raw-json`、`stt_words.py` 的輸出）就用 `--words <檔>`，不再聽寫一次。
+- 對齊結果不是照單全收（2027-01-01 審查後補）：整段對上原稿的字不到 60%，以 1 停下、不切（旁白念的可能不是這份稿；確定要硬切才加 `--silence-only`）。某一句的句首或句尾聽錯時，那個句界不照對齊結果切，改在「前一句最後一個對上的字」和「後一句第一個對上的字」之間找停頓，印 `WARN` 指出是哪兩句之間，紀錄標 `method=words+silence`；對上的字不到 85% 的句子也會列出來。被點名的句子逐句聽過句頭句尾再用。
+- 切句先全部切到暫存資料夾，全部成功才換進 `raw/`：中途有一句切不出來，`raw/` 原本的檔一個都不會動。
+- 聽寫跑不了，或有一句完全對不上：**退回只靠停頓偵測**，照每句字數比例挑最像句界的停頓。這時沒有比對文字，切點可能落在逗號上；`whole.json` 與輸出都會標 `method=silence`，交付說明要照寫，而且一定要跑 `voice_check.py` 逐句核對。`--silence-only` 是明講不聽寫。停頓不夠切不出句數時以 1 結束，改回逐句。
+- 原本已經有逐句的檔時要加 `--replace`，舊檔改名成 `NN.before-whole-<時間>.wav` 留著。使用者自己錄的一整段旁白也可以切：`split --audio <檔>`。
+- 試聽照舊：`speak` 之後先請使用者聽整段的開頭，再切。
+- **對上率怎麼算（2027-01-01 實測後改）**：原稿和聽寫都先換成同一種寫法再比（和 `voice_check.py` 同一個 `normalise()`：「二十九點五」和「29.5」是同一句）。同一個位置、字數一樣、最多 3 個字的換字（「新月」聽寫成「星月」、「關係」寫成「關系」）算對上，時間照用，並在那一句後面列出「聽寫→原稿」：這裡沒有讀音表可查，所以依據是位置與字數，不是真的比讀音，**是不是同音要聽過才知道**。整段能不能用（60%）仍然只算一字不差的。聽過確認沒念錯、聽寫只是寫成同音字的詞，可以明講：`split --same-sound "成光=橙光,梅月=眉月"`（聽到=原稿，兩邊字數要一樣）；`voice_check.py --same-sound` 是同一個寫法、同一個函式，`voice_check.py` 不會自己把換字當成對上（它是抓念錯的，只認你明講的那幾組）。
+- 2027-01-01 實跑過一次真的合成加本機聽寫（7 句、48 秒、WhisperX）：6 個切點都落在句界停頓的正中間，每句頭尾 50 毫秒都在 −58 dB 以下，沒有切到字；格式和逐句模式相同，後續流程照常。沒有人耳試聽過，第一次用在真的片上時切完仍逐句聽一次句頭句尾。
 
 ## 實測到的問題（2026-10-18 起）
 
@@ -5919,7 +6188,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 
 ## 響度
 
-成片目標約 −14 LUFS、true peak ≤ −1 dBFS，用 `check_render.py --loudness` 量。偏小時 `voice_meta.py --gain-db <差值>` 對每一句加同樣增益再過 limiter，句與句的相對音量不變。實測：第一次 −19.9 LUFS，加 5.9 dB 後 −14.1 LUFS、true peak −1.2 dBFS。
+成片目標約 −14 LUFS、true peak ≤ −1.5 dBFS，用 `check_render.py --loudness` 量。偏小時 `voice_meta.py --gain-db <差值>` 對每一句加同樣增益再過 limiter（取樣峰值停在 −2.5 dBFS），句與句的相對音量不變。實測（2026 年，當時上限 −1、limiter 在 −1.5）：第一次 −19.9 LUFS，加 5.9 dB 後 −14.1 LUFS、true peak −1.2 dBFS；取樣之間的峰值會比取樣點高 0.3–0.4 dB，所以 2027-01-01 上限改成 −1.5 時 limiter 一起降到 −2.5（同日用像人聲的測試訊號量：limiter −1.5 → true peak −1.1，−2.5 → −1.9）。原始音檔本身峰值就貼頂的（部分克隆引擎的輸出）先用負的 `--gain-db` 降下來再量。
 
 ## 整支片做完才發現唸錯字
 
@@ -5962,12 +6231,12 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 ## 渲染
 
 - **試片檔不能留在專案裡**：`pilot.html` 放在 `index.html` 旁邊時，`lint` 會報 `multiple_root_compositions`，渲染時也可能重複播放音訊。`make_pilot.py` 會產生、渲染，然後一定刪掉它。
-- **只算一段**：舊版 `render` 沒有時間範圍參數，所以 `make_pilot.py` 把 root `data-duration` 改短再算試片。上游後來加了 `--start`／`--end`（從片中某秒算到某秒，聲音跟著切）；`make_pilot.py` 還沒改用，改之前要先實際渲染比對（2026-11-28 未驗證）。
+- **只算一段**：舊版 `render` 沒有時間範圍參數，所以 `make_pilot.py` 把 root `data-duration` 改短再算試片。上游後來加了 `--start`／`--end`（從片中某秒算到某秒，聲音跟著切），`make_pilot.py --start <秒> --end <秒>` 已經改用它算片中的一段（不寫 `pilot.html`）；只算開頭的試片仍用改短 `data-duration` 的做法。2027-01-01 實測：`--start 4 --end 8` 和全片同一段的畫面 SSIM 0.9996、聲音逐秒相同。只輸出聲音不支援（CLI 的 `--format` 沒有純聲音的選項）。試片與片段一律算到 `renders/`：`--out` 指到成品資料夾會以 2 停下。
 - **Chrome 啟動逾時**：`render` 回報「Chrome cannot start ... --version (ETIMEDOUT)」，但單獨執行同一個 Chrome 只要 0.5 秒。原因是 8GB 的電腦同時有另一個渲染在跑，負載超過 20、可用記憶體不到 100MB。一次只跑一個渲染，不需要重裝 Chrome。
 - **`Runtime.evaluate timed out` 停在 25%**：曾連續出現兩次，隔幾分鐘後同一個專案又正常算完。先確認沒有別的渲染或重程式在跑，再重試一次；仍失敗時加 `--protocol-timeout 120000`，並跑 `hf doctor`（經共用 launcher）。
 - **字型沒抓到時渲染照樣「成功」**：頁面向 Google Fonts 要的字型抓不到（斷網、字型名打錯）時，render 只在 stderr 印一行 `google_font_link_fallback … fallback_faces=0`、以 0 結束，那個字型的字改用別的字型畫。2026-12-30 起 `hf render` 與 `make_pilot.py` 看到這一行就以 5 結束，並把成片改名成 `<名>.incomplete.mp4`（0.10.80 用一個不存在的字型名實測）。`fallback_faces` 大於 0 是抓到該字型的預設字重，不算。render log 不再印內嵌字型與 GSAP 的訊息（0.9.104 起），不要拿 log 當「有載到」的證據；其他情況靠這三樣：關卡的 lint 把沒有 `@font-face`、也不在 Google Fonts 連結裡的字型名當 error（`font_family_without_font_face`）、`subset_fonts.py` 缺字以 1 結束、`check_render.py --project` 比對成片與預覽，最後仍要放大一格看字形。
-- **GSAP 的 CDN 網址**：依 CLI 原始碼（0.10.80），預設的 jsDelivr GSAP 3 網址在算圖時改用 CLI 自帶的檔，不必連網；斷網算圖未實跑，動畫有沒有動仍看抽查畫面（`check_render.py` 的「畫面靜止」）。
-- **剛複製的 starter 直接跑 `hf check` 會有 1 個 lint 錯與 3 個 runtime 錯**：四條都是同一件事，`audio/track.wav` 還沒放進去（`audio_src_not_found` 與三次 404），CLI 另印一句等不到可算圖的狀態。這是範本刻意留的空位，不是環境或字型的問題：放進歌或旁白（只想試範本就 `synth_score.py --duration 12 --out project/audio/track.wav`），宣告無聲的片則刪掉 `<audio>`。2026-12-30 實測：補上音檔後關卡 `gate=pass`、draft 算圖與 `check_render.py --project` 都過。
+- **GSAP 的 CDN 網址：算圖要連網**（2027-01-01 實測後改寫；舊說法「改用 CLI 自帶的檔，不必連網」對現在的範本不成立）。CLI 只攔「和它自帶的 GSAP 同一版」的 jsDelivr 網址；本技能的範本與 `explainer_build.py` 寫的是帶 integrity 雜湊的固定版本，和 CLI 自帶的不是同一版，所以算圖時無頭瀏覽器會真的連出去抓。實測把 GSAP 網址指到連不上的位址：一般算圖被關卡擋下（`request_failed`、`page_error`，結束碼 4）；`--no-gate` 時 CLI 自己以 `sub_timeline_script_failure` 失敗，沒有成片。也就是說抓不到 GSAP 不會靜靜算出一支不會動的片。兩件事要知道：代理環境變數管不到無頭瀏覽器（用它模擬斷網測不出來）；「版本一致時不必連網」只讀過原始碼、沒有實跑。範本的版本不跟著 CLI 改（換版本要連同 integrity 雜湊一起換，而 CLI 每次都抓最新版，還是會再錯開）；要離線算圖請先和使用者確認做法。
+- **剛複製的 starter 直接跑 `hf check` 會有 1 個 lint 錯與 3 個 runtime 錯**：四條都是同一件事，`audio/track.wav` 還沒放進去（`audio_src_not_found` 與三次 404），CLI 另印一句等不到可算圖的狀態。這是範本刻意留的空位，不是環境或字型的問題：放進歌或旁白（只想試範本就 `bgm_synth.py make --seconds 12 --out project/audio/track.wav`），宣告無聲的片則刪掉 `<audio>`。2026-12-30 實測：補上音檔後關卡 `gate=pass`、draft 算圖與 `check_render.py --project` 都過。
 - **`hyperframes check --at-transitions` 很慢**：193 秒的片要 7 分鐘以上，而且會開 Chrome，不能和渲染同時跑。修改期間用 `lint` 加 `preview_frames.py`；算試片前、算 high 前各跑一次完整的 `check`。
 - **速度參考（低記憶體模式，8GB 以下自動啟用）**：12 秒片約 25–55 秒，30 秒片 standard 約 70 秒，片長變長大約等比例增加。
 - **`render -o <資料夾>` 會先把資料夾整個清空**：`--format png-sequence`、`hls` 輸出到資料夾時，CLI 連裡面的子資料夾都刪（2026-12-28 在 0.10.80 實測）。`hf_cli.py` 遇到有東西的資料夾就停，換一個新資料夾。`snapshot -o` 不加 `--keep` 也會刪掉名字像截圖的檔，`hf_cli.py` 與 `preview_frames.py` 先留到 `_prev/`。
@@ -6016,6 +6285,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
   - 同一次實測**不會跳**的三種寫法（常被懷疑，其實沒事）：落點不是整數（`y: 0.4`）、模糊轉清楚（`filter: blur()` 收到 0）、只淡入。這三行落定後每一格都一模一樣。
   - **修法**（都實測過）：進場的緩動用短的，例如 0.6 秒 `power3.out`，落定後 0 次跳動；不拿好幾秒的 `expo.out`、`power4.out` 去移動文字。真的要慢慢漂（片名、呼吸感、收尾的鏡頭）時，給那個元素 `will-change: transform`，它會被當成一張圖平滑移動：同樣的 4.6 秒長尾從 10 次變成最多 1 次，12 px 慢漂從 11 次變 0 次，放大看字一樣清楚；GSAP 的 `force3D: true` 加 `rotation: 0.01` 效果相同。改成 SVG `<text>` 沒有用，一樣會跳。起始專案的 `.title` 已經加上。
   - **怎麼查**：`check_render.py` 會跑 `pixel_hops.py`（10 分鐘以內的片預設跑，更長的加 `--pixel-hops`；只警告，不影響結束碼）。畫面上某一塊在 3 秒內有 4 次以上「前後都靜止、中間整塊剛好移動一個像素」，而且從第一次到最後一次超過 1 秒，就印 `moves one pixel at a time` 與秒數、位置。量不到的：每一格都在變的情況（字放在慢慢放大的容器裡，每格都重畫）與水平方向四分之一像素的重畫；這兩種在 contact sheet 上也看不出來，要播成片盯著字看。
+  - **量不到的**（2027-01-01 實測）：比一個量測格（約 60 px）大的純色方塊、長條、卡片每幾格跳 1 px 不會被報（邊緣那一格只是變亮或變暗，這正是為了不把「長條長出來」當成跳動而排除的情況）；一次跳 2 px 以上也不報。有字、有線條或細節的東西才量得到。單獨跑 `pixel_hops.py` 沒找到任何地方時會印一行 `NOTE` 提醒這兩點；純色的形狀慢慢移動時自己看。
 - **靜止的字有一秒整段偏一點再回來**：同一次實測，用預設的多個 worker 平行截圖算了 8 次，其中 2 次有一個 worker 負責的那 30 格，文字和前後差一點點（重心水平差約 0.1 px，約 700 個像素、最多差 71 階）；用 `-w 1` 算的每一格完全相同。平常看不太出來。使用者說「某一秒字閃一下」而那一秒頁面上沒有任何動作時，用 `hf render … -w 1` 重算那一版來比。只在這台、這一版量過 8 次，別的機器不一定一樣。
 - **文字停留太短**：基準測試裡，每個名詞只停 1.25 秒，國小學生來不及讀。說明文字的停留時間至少是「字數 × 0.3 秒 + 1 秒」（經驗值），同一時間只讓一個地方有變化。
 
@@ -6125,7 +6395,7 @@ hf doctor
 | `motion-waapi-css`、`motion-three-webgl` 等 | not-needed 或 fallback | 這支片是否需要 3D、Lottie |
 | `asset-user-provided` | selected 或 not-needed | 實際拿到哪些檔案（使用者自己從 YouTube Audio Library 這類沒有公開 API 的音樂庫下載的曲子也記在這裡，附來源頁與授權） |
 | `asset-music-library` | 通常 not-needed；使用者要現成曲子、不要生成時 selected | 用 `media_kit.py music` 從 Openverse 找的是哪一首（id、來源頁、授權與版本）、使用者同意下載那個檔的紀錄、CC BY 署名放在哪裡；使用者自己給歌或配樂用生成時寫 not-needed 與理由 |
-| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai，或付費網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed。只有配樂時也是 not-needed，理由寫配樂用 Music 3（含 AI 生成標示）、`synth_score.py` 或音樂庫曲子（`asset-music-library`）的原因 |
+| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai，或付費網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed。只有配樂時也是 not-needed，理由寫配樂用 Music 3（含 AI 生成標示）、`bgm_synth.py` 或音樂庫曲子（`asset-music-library`）的原因 |
 | `asset-image-generator` | 通常 not-needed | 不用生成圖畫字；只在需要插畫素材時才考慮 |
 | `stt-groq`／`stt-whisperx`／`stt-faster-whisper` | 有歌詞或旁白時 selected | 共用路線（Groq → WhisperX → faster-whisper）是主要結果，`stt_words.py` 的本機整首（faster-whisper 固定解碼）是第二意見；只拿時間，不拿文字；上傳同意狀態 |
 | `voice-*` | 通常 not-needed | 使用者自己的歌或旁白不經 TTS |
@@ -6185,11 +6455,11 @@ python3 "$SKILL/scripts/audio_probe.py" "$V/project/audio/track.mp3" --out "$V/p
 - 段落估計（`energy_blocks`）與速度只是起點，常常一整段都判成同一級。段落邊界以聽寫時間與 `lyrics_timeline.py sections` 為準。
 - 歌詞或旁白稿的時間表與聽寫，見 [music-video-mode.md](music-video-mode.md)；旁白的做法相同，`init` 時加 `--kind narration`。
 
-沒有任何音訊：配樂 **MiniMax Music 3 優先，不能用時才用 `synth_score.py`**（2026-11-26 決定，和 `local-ai-short-film` 的上游一樣用 Music 3 做純器樂）。
+沒有任何音訊而片子要配樂：**來源先問，不設預設**（全域規則〈影片素材來源先問〉，2027-01-01 使用者更正）。規劃時已經和音效、B-roll 一起問過，答案在 `planning/TOOL_EVALUATION.md` 的〈素材來源〉表；表裡沒有配樂那一列就現在問（素材庫／AI 生成／程式合成／這支片不需要），沒有人可以問就停在這裡、寫「待問」。照選的那一種做：素材庫用 `media_kit.py bgmlib list <類別或關鍵字>`（使用者自己收的那幾個庫；找不到合適的，列出最接近的幾首再問一次，不自己改去生成）；AI 生成照下面第 1 點；程式合成照第 2 點；網路上的免費授權曲是使用者另外要求時的第 3 點。選了 AI 生成不等於同意下載模型、付費或上傳，那些照各自的規則另外問。用了素材庫以外的配樂，交付前照全域規則問使用者要不要收進素材庫。
 
-先從片子的內容決定兩件事，寫進生成提示詞（或 `synth_score.py --bpm`、`--mode`）：速度與明暗。字多、要人讀的片用慢的（每分鐘 60–80 拍），說故事 85–100，示範操作 100–120，活動與慶祝 120–150；溫暖、祝福用大調，懸疑、提問的開頭可以用小調，到答案或高潮再轉亮。
+先從片子的內容決定兩件事，寫進生成提示詞（或 `bgm_synth.py --bpm`、`--scale`）：速度與明暗。字多、要人讀的片用慢的（每分鐘 60–80 拍），說故事 85–100，示範操作 100–120，活動與慶祝 120–150；溫暖、祝福用大調，懸疑、提問的開頭可以用小調，到答案或高潮再轉亮。
 
-**1. MiniMax Music 3（優先）**
+**1. AI 生成：MiniMax Music 3（使用者選「AI 生成」時）**
 
 Apple Silicon Mac（統一記憶體 32GB 以上）用 `media-asset-kit` 的 `score`：
 
@@ -6202,27 +6472,29 @@ python3 "$K" score --style "warm gentle classroom underscore. Arrangement: piano
 - `--secs` 等於片長；`--style` 寫曲風、情緒走向與配器（英文較穩），不必寫「不要人聲」，`score` 會自己加。它照上游做 3 版、挑人聲殘留最低的那版（印在 `PICK` 那行，`bed_meta.json` 也有），連挑版約 13 分鐘，用背景執行。
 - 還沒裝時 `media_kit.py install music3` 先列下載量（約 14GB），使用者同意才加 `--yes`。
 - 挑中的那版剪成片長、結尾約 2 秒淡出，存成 `$V/project/audio/track.wav`：`ffmpeg -i <PICK 的檔> -t <片長> -af "afade=t=out:st=<片長−2>:d=2" "$V/project/audio/track.wav"`。比片長短時照 `PICK` 的提示循環接上（交叉淡化約 3 秒），不要放慢。
-- 拍點用 `audio_probe.py track.wav` 的 `beat_times`、強拍 `downbeat_times` 與 `drop_s`（Music 3 沒有 `track.json`）。轉場音、強調音先用 `sfx_synth.py` 合成，真實世界的聲音才用 `media_kit.py sfx` 找（順位見 motion-design.md〈10. 聲音〉），不需要就不加。
+- 拍點用 `audio_probe.py track.wav` 的 `beat_times`、強拍 `downbeat_times` 與 `drop_s`（Music 3 沒有 `track.json`）。轉場音、強調音照〈素材來源〉表音效那一列（程式合成用 `sfx_synth.py`，素材庫用 `media_kit.py sfx`；各自適合什麼見 motion-design.md〈10. 聲音〉），選了不需要就不加。
 - 先給使用者聽過再往下做。`ASSETS.md` 記「MiniMax Music 3 生成（`mlx-community/MiniMax-Music3-mxfp8`），seed 與參數見 `bed_meta.json`」。授權：公開發布要在片中或說明欄清楚標示配樂是 AI 生成，不論營利與否；營利作品另在片尾標示「MiniMax-Music3」。這兩點寫進 `DELIVERY.md`。
 - Windows＋NVIDIA 已照 `local-ai-short-film` 裝好上游 runtime 時，改在 ComfyUI 開著的情況下用上游 `tools/gen_music3.py`（`--caption-file`、`--lyrics-file`、`--seconds`、`--seed`、`--out`）：歌詞檔只放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 seed 61–63 三版，用 `media_kit.py stems` 分出人聲軌比殘留，再給人聽。
 
-**2. `synth_score.py`（Music 3 不能用時）**
+**2. 程式合成：`bgm_synth.py`（使用者選「程式合成」時）**
 
-不是 Apple Silicon Mac 又沒有上游 runtime、記憶體不夠、Music 3 沒裝而使用者不同意下載，或使用者明講不要 AI 生成的配樂時才用（使用者想要真人演奏的現成曲子時，改照下面第 3 點）；`DELIVERY.md` 寫明為什麼沒用 Music 3。
+適合要每一拍與和弦變換點的精準時間、精準長度或無縫循環的片；提問時可以這樣說明。使用者選了 AI 生成、而這台跑不了 Music 3（不是 Apple Silicon Mac 又沒有上游 runtime、記憶體不夠、沒裝而他不同意下載）時，回報跑不了並再問一次要不要改用程式合成，不自己換。選的是哪一種、為什麼寫進 `DELIVERY.md`。完整說明與品質限制見 [bgm-synth.md](bgm-synth.md)。
 
 ```bash
-python3 "$SKILL/scripts/synth_score.py" --duration 32 --mood warm --bpm 84 \
+python3 "$SKILL/scripts/bgm_synth.py" list                       # 風格、音階、相容預設
+python3 "$SKILL/scripts/bgm_synth.py" make --style warm-keys --seconds 32 --bpm 84 \
   --hits 0.4,30.5 --whoosh 6,12.4,19 --out "$V/project/audio/track.wav"
 ```
 
-- `--duration` 等於片長；`--whoosh` 放轉場時間；`--hits` 放想強調的瞬間。
-- `mood` 選 `warm`（溫暖）、`bright`（明亮）、`calm`（安靜）、`playful`（活潑）。
-- 同目錄的 `track.json` 有精確的拍點與小節時間，可以拿來對動作。
-- 在 `ASSETS.md` 記為「原創，由 synth_score.py 產生，參數見 track.json」。
+- `--seconds` 等於片長；`--whoosh` 放轉場時間；`--hits` 放想強調的瞬間。
+- `--style` 選五種風格之一，或原本的四種情緒 `warm`（溫暖）、`bright`（明亮）、`calm`（安靜）、`playful`（活潑）：它們是相容預設，編排和以前一樣。
+- 同目錄的 `track.json` 有精確的拍點、小節、和弦變換點與段落時間，可以拿來對動作。
+- 在 `ASSETS.md` 記為「原創，由 bgm_synth.py 產生，設定見 track.json」。交付前和其他素材庫以外的素材一起列出來，問使用者要不要收進素材庫（[bgm-synth.md](bgm-synth.md)〈收進素材庫〉）。
+- 舊指令 `synth_score.py --duration … --mood …` 仍可用：它現在是呼叫 `bgm_synth.py` 的相容入口，旗標與 `track.json` 的鍵不變；輸出改成 48 kHz。新的片直接用 `bgm_synth.py`。
 
 **3. 現成的免費授權曲（使用者選這條時）**
 
-使用者說要現成曲子、不要生成的配樂，或指定某種真人演奏的曲風時，改走 `asset-music-library`，不取代上面「Music 3 優先、`synth_score.py` 備案」的預設順序：
+使用者說要現成曲子、不要生成的配樂，或指定某種真人演奏的曲風時，改走 `asset-music-library`（網路上的免費授權曲，不是使用者自己的素材庫），〈素材來源〉表的配樂那一列記「素材庫（網路免費授權曲，使用者要求）」：
 
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
@@ -6445,7 +6717,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
    - 放行：長久的做法是把那個數字連同出處寫進 `SOURCES.md`（自己算的、示意的，就寫在一個講明白的小標題下，並寫怎麼算的）；只想這一次放行用 `--ok <數字>` 或 `build --facts-ok <數字>`，用了就寫進 `DELIVERY.md`。
    - 它還會印兩種 `WARN`（不擋）：事實表有沒審完的列、`SCRIPT.md` 有說得很滿的句子。名稱、日期、人名的對錯程式不查，要自己逐條看。
 8. **修正後回到第 0 步**。完整跑一輪都沒有發現問題，才停。
-9. **最終版**：high 品質輸出成片，跑 `check_render.py --project <專案>`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，有數學時再跑一次 `math_check.py verify`，再做聲音檢查。有音軌時 `check_render.py` 會一起畫 `waveform.png`：整條聲音、每秒一條淡格線，`--transitions` 與 `--beats` 的每個時間點各一條橘線。片中有音效或配樂時**必看**（只有旁白時選看）：`--beats` 給「聲音應該落在這裡」的時間（音效的 `data-start`、`synth_score.py` 的 `--hits`／`--whoosh`、`track.json` 或 `audio_probe.json` 的拍點與小節），打開圖確認每個尖峰落在橘線上或線後一點點；尖峰落在兩線之間，多半是手打的秒數或沒重產的舊音檔。順便看配樂在旁白段落有沒有退到旁白下面。
+9. **最終版**：high 品質輸出成片，跑 `check_render.py --project <專案>`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，有數學時再跑一次 `math_check.py verify`，再做聲音檢查。有音軌時 `check_render.py` 會一起畫 `waveform.png`：整條聲音、每秒一條淡格線，`--transitions` 與 `--beats` 的每個時間點各一條橘線。片中有音效或配樂時**必看**（只有旁白時選看）：`--beats` 給「聲音應該落在這裡」的時間（音效的 `data-start`、`bgm_synth.py` 的 `--hits`／`--whoosh`、`track.json` 或 `audio_probe.json` 的拍點與小節），打開圖確認每個尖峰落在橘線上或線後一點點；尖峰落在兩線之間，多半是手打的秒數或沒重產的舊音檔。順便看配樂在旁白段落有沒有退到旁白下面。
 
 ## 量測：`check_render.py`
 
@@ -6459,6 +6731,8 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 
 結束碼 0 是沒有 `FAIL`；1 是有 `FAIL`，或參數、檔案有問題而印出 `STOP`、沒有量完（這時資料夾裡不會留著上一次的 `render_check.json`）。
 
+每次量測另外印三行 `pace` 開頭的節奏數字（換畫面幾次、平均多久換一次、最久多長沒換畫面與在哪一段；`render_check.json` 的 `pace`）。它只是數字，不是 `ERROR` 也不是 `WARN`，不影響結果；單獨量用 `python3 "$SKILL/pace_check.py" <成片> [--threshold 0.2]`。重疊銜接的動畫常量到 0 次硬切，這時節奏改看 `static share`。
+
 用了 `--still-ok`、`--flash-ok`、`--gap-ok` 就一定加 `--why "<理由>"`：量測時不擋，但紀錄裡沒有理由的片 `deliver.py` 不搬（以 1 結束）。`--duration-fail` 要和 `--expect-duration` 一起給。`--loosen` 只在同一支檔要量得比上次寬時才加，加了之後 `--status --strict`（交付用的查法）回 `DOWNGRADED`，要 `deliver.py --allow-unchecked "<理由>"` 才搬。
 
 **通過紀錄與 `--status`**（2026-12-30；`video-processing-automation` 與 `video-creation-automation` 交付前也用同一個介面）：
@@ -6471,7 +6745,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 - `deliver.py <成片> <成品資料夾>` 搬之前先問 `--status --strict`，沒過不搬；搬的時候紀錄跟著成片過去（交付出去的那一份，草稿與報告之後被清掉仍回 0）。
 - **這道關卡防什麼**：忘了量、量完又改、換個寬鬆的參數重量、沒過關卡的片混進成品資料夾。紀錄是誰都能改的 JSON，`--status` 只會拿它和量測報告互相核對一次；兩個檔一起改就防不了，它不是簽章。
 - **標記與期望跟著內容走，不跟著檔名**（2026-12-30 第二輪）。量測時另外讀片自己的資料夾、上一層、同層的其他資料夾裡每一份 `*.check.json` 與 `*.gate-skipped.json`：同一份內容（SHA-256 相同）在別的檔名下有紀錄，它的標記算這支的，那次要求比較嚴的期望也沿用（印一行 `INFO  these same contents were checked under another name …`；兩份紀錄要求不同的長度時，以沒過的那一次為準）；影像封包雜湊（紀錄的 `picture_sha256`）相同的紀錄，標記也算這支的，所以 `ffmpeg -c copy` 重新封裝成 MP4／MOV／MKV、清掉標籤、只重編聲音（調響度時影像 `-c:v copy`）都還認得；另一個技能 `--no-gate` 燒字幕時會在片子的 `comment` 標籤寫 `gate-skipped gate=subtitle …`，用 ffmpeg 由它做出來的檔（含重編影像）都帶著，量測時讀到就把標記補回。`--status` 只比同一份內容的紀錄（不跑 ffmpeg）。反過來，過了字幕關卡才燒的片會寫 `gate-passed gate=subtitle srt=<字幕的 SHA-256>`：量測讀到、而且在片附近（同資料夾、它底下的 `_subtitles/`、上一層、同層資料夾）找得到那一份字幕、`subtitle_gate.py --status` 對它仍回通過，就不沿用「影像相同的另一支片」帶來的字幕標記（先 `--no-gate` 燒預覽、字幕沒改就過關、再正式燒成另一個檔名時，兩支影像相同）。光有這個標籤不算數，對不上通過紀錄照樣 `FLAGGED`；同一份內容或自己紀錄裡的標記也不會因此拿掉。它不是簽章：故意把標籤寫成附近某份過關字幕的雜湊就騙得過。
-- **已知限制（擋不住，不要當成擋得住）**：影像重編而且標籤也沒了（`-map_metadata -1`、剪輯軟體或平台轉檔）；接在片頭後面或剪過（標籤跟第一個輸入走，封包也不同）；字幕片不是 ffmpeg 的第一個輸入（`-i logo.png -i burned.mp4` 疊圖、`-i voice.wav -i burned.mp4` 換聲音：標籤跟第一個輸入走，所以不見，離開原紀錄附近就認不得）；轉成 MPEG-TS 又沒了標籤；量測前就被搬到上面那幾個資料夾以外；紀錄檔被改名或清掉。`hf --no-gate render` 的片沒有容器標籤（檔是 HyperFrames 寫的），只靠內容雜湊與影像封包雜湊。這些情況下那是一支沒量過的新檔，它是從哪支片做出來的，要靠交付的人在 `DELIVERY.md` 寫明。
+- **已知限制（擋不住，不要當成擋得住）**：影像重編而且標籤也沒了（`-map_metadata -1`、剪輯軟體或平台轉檔）；接在片頭後面或剪過（標籤跟第一個輸入走，封包也不同）；字幕片不是 ffmpeg 的第一個輸入（`-i logo.png -i burned.mp4` 疊圖、`-i voice.wav -i burned.mp4` 換聲音：標籤跟第一個輸入走，所以不見，離開原紀錄附近就認不得）；轉成 MPEG-TS 又沒了標籤；量測前就被搬到上面那幾個資料夾以外；紀錄檔被改名或清掉。`hf --no-gate render` 的片沒有容器標籤（檔是 HyperFrames 寫的），只靠內容雜湊與影像封包雜湊。`preview` 標記（成片和頁面對不上，見下面〈成片和現在的頁面對不上會被標記〉）有容器標籤，但一樣擋不住「拿掉標籤再搬離原紀錄」與「第一次對專案量之前就複製走的那一份」；AVI、TS 這類寫不進標籤的檔只有紀錄檔。這些情況下那是一支沒量過的新檔，它是從哪支片做出來的，要靠交付的人在 `DELIVERY.md` 寫明。
 - 理由（`--why`、`--loosen`、`--accept-flags --reason`、`--allow-unchecked`）的下限只擋空白、數字與湊字（`1234`、`k`、`aaaa`）；隨手敲的四個字母（`asdf`）擋不住，理由有沒有意義要靠看紀錄的人。
 
 | 硬性錯誤（`FAIL`，不能交付） | 刻意這樣做時 |
@@ -6489,11 +6763,14 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 | 抽查畫面或 `contact_sheet.jpg` 有一張沒產生（會寫出是哪一秒） | 沒有放行參數 |
 | 整支片從第一格到最後一格都是同一張畫面（動畫沒有跑起來：時間軸沒註冊，或算到的是定格；2026-12-30 起，原本只有兩條警告） | `--still-ok`（這支片本來就是一張靜止畫面時） |
 
-- 要處理的警告：轉場旁邊的閃黑閃白、切到白底或黑底頁面時字晚一兩格才出現（那一瞬間是空頁）、其他亮度突然跳開又跳回同一個畫面的格、較短的黑畫面、2 秒以上完全不動、固定每隔幾格停一格（`held frames`，看起來一頓一頓；多半是來源幀率和成片不同；刻意每兩三格才畫一次的除外）、整個畫面一格內突然變亮或變暗又不是轉場（`sudden light`，看那一秒是不是閃爍）、字幕帶以上「近乎空白」（多半是轉場蓋住段落開頭）、幀率忽快忽慢、2 秒以上靜音、破音、`--loudness` 時響度不在目標 ±1 LU 或 true peak 高於 −1 dBFS。每條要修掉，或在 `DELIVERY.md` 寫理由（例如結尾停格）。
+- 要處理的警告：轉場旁邊的閃黑閃白、切到白底或黑底頁面時字晚一兩格才出現（那一瞬間是空頁）、其他亮度突然跳開又跳回同一個畫面的格、較短的黑畫面、2 秒以上完全不動、固定每隔幾格停一格（`held frames`，看起來一頓一頓；多半是來源幀率和成片不同；刻意每兩三格才畫一次的除外）、整個畫面一格內突然變亮或變暗又不是轉場（`sudden light`，看那一秒是不是閃爍）、字幕帶以上「近乎空白」（多半是轉場蓋住段落開頭）、幀率忽快忽慢、2 秒以上靜音、破音、`--loudness` 時響度不在目標 ±1 LU 或 true peak 高於 −1.5 dBFS。每條要修掉，或在 `DELIVERY.md` 寫理由（例如結尾停格）。
 - **刻意做得很空、很靜的片**（大片留白、長時間不動、幾乎沒有聲音）：會同時中「畫面靜止」「近乎空白」「靜音」好幾條。放寬之前先問使用者一句「這支片的安靜是你要的嗎？」，他說是，才用上表的參數放行並把他的話寫進 `DELIVERY.md`；自主模式而需求裡沒有講到要安靜的，不自己判定成「刻意」，照一般的片修。
 - 兩條彙總警告與一條提示：片尾以外，2 秒以上不動的段落加起來佔片長三成以上（`static share`，看起來像在等）；片尾定格超過 6 秒又佔全片兩成以上（`ending`）。片尾定格不到 1.5 秒只印 `INFO`：要當封面的片尾讓它定住 1.5 秒以上，刻意淡出或停在動作上的不用管。數字都在 `render_check.json`（`static_share`、`end_hold_s`）。
 - 加 `--project <專案>` 多查三件事：成片比專案的頁面舊（警告：這不是目前這一版，雲端硬碟同步會動到修改時間，所以只警告）；`hf_gate.py` 的紀錄不在或不是照目前頁面做的（警告），紀錄是目前頁面的卻還列著要修的項目（`FAIL`）；成片對預覽：全片平均取 14 個時間點（加上 `--times`），用 `snapshot` 在本機截預覽、和成片同一格都縮成小灰階圖切 8×8 格比較，某一格比整張畫面的一般差異多出 `--compare-limit`（預設 10）以上就警告、並把那一格加進抽查圖。整張一起偏亮偏暗不算；抓的是字只畫一半、圖沒畫出來、混合模式沒算到。有影片層而差一格的時間點用 `--compare-skip <秒,...>` 排除，不想截預覽用 `--no-compare`。門檻是 2026-12-30 在這台 Mac 用範本片量的（同一刻 0.4–0.7、錯開幾秒 16 以上），線條很細的片可能要調低。
 - `--project` 同時印出**每幕量測表**（`scene_measure.py`，2027-01-01，做法整理自外部教材）：`index.html` 的每個影片格取一張落定的畫面（最後一個子句結束前；沒有旁白時間就取那一格的八成處），字幕帶以下不算，一幕一行 `scene …`：底色、內容外框佔畫面的寬高與重心（0.50,0.50 是正中）、最大的一塊實心東西佔多少、最大一行字的高度與位置（從畫面估的，括號裡是那一格檔案裡寫的最大 `font-size`）。先看表再開圖：每一幕最大的字都差不多大、最大一塊都只有個位數百分比，就是「像簡報」。四種情況列成 `WARN  layout: …`，都不擋：`small`（內容外框的寬高都不到 45%，或面積不到 16%）、`off`（內容偏一邊、偏上偏下，或重心擠在一角而其他地方幾乎是空的）、`hollow`（佔畫面 15% 以上的大卡片，裡面有東西的地方不到四分之一）、`repeated`（過半的幕、至少三幕，同一個位置是同一張圖）。刻意留白、主角本來就該一直在的，看過圖在 `REVIEW.md` 寫一句理由即可；滿版照片或影片的幕只列數字、不判斷大小。表也寫在 `render_check.json` 的 `project.scenes`。沒有成片時可以先對預覽圖跑：`python3 "$SKILL/scene_measure.py" --images checks/preview/*.png`。
+  - 2027-01-01 實測後補：一個檔的專案（模式 B，場景寫在腳本裡、`index.html` 沒有影片格）改成**每隔約 4 秒取一個時刻**量（最多 8 個，代號 `at-<秒>s`），並印一行 `INFO scenes:` 說明；取到的時刻可能落在轉場中間，照提醒改之前先看畫面，或用 `scene_measure.py <成片> --at <秒,…>` 指定時刻。連片長都讀不到時印 `INFO scenes not measured:` 與原因，不再什麼都不說。
+  - 表上的字級與位置是**從畫面估的**，欄位寫 `words est. ~150px middle centre`；位置（top／middle／bottom 加 left／centre／right）是在**整張畫面**裡的位置，不論 `--caption-band` 設多少，正中央的標題就是 `middle centre`（2027-01-01 前是相對字幕帶以上算的，正中央會印成 `bottom centre`）。字幕帶裡的字不算這一幕的內容，另外接在那一列最後：`in the caption band centre: words est. ~70px`（`--json` 是 `caption_words`）。線稿、一排柱子這種有筆畫的圖會被當成字。估出來比檔裡最大的 `font-size` 大三成以上時，那一列會加一句「probably a drawing, not words」；字級以後面的 `(file: up to …px)` 為準。整幕被縮小（`scale`）時檔裡的字級也不是畫面上的大小，這種情況兩個數字都不可靠，看圖。
+  - 內容很小又擠在角落或一邊時，除了 `small` 還會多一條 `off: that small content sits in the top left corner …`。
 - **預期的尺寸與幀率**，由上往下取第一個有的：`--width`／`--height`／`--fps` → `--portrait`（1080×1920）→ `--source <剪接前或燒字幕前的檔>`（照來源，尺寸已算進手機直拍的旋轉與非正方形像素）→ 1920×1080、30 fps。只剪接、燒字幕、混音的片給 `--source` 就好；橫片轉直式給 `--source <來源檔> --portrait`，尺寸查 1080×1920、幀率仍照來源查。來源是可變幀率、或平均被缺格與停久的最後一格拉低時，沒有單一數字可比，只列出數字，並檢查成片自己的幀率穩不穩。來源本來就沒有聲音時，成片沒有音軌只警告。
 - 尺寸看的是**播放出來的樣子**：ffmpeg 只寫 `scale=1080:1920` 會留下像素比例標記，檔案存成 1080×1920、播出來卻還是橫的，這種會 `FAIL`，在 `scale` 後面加 `setsar=1` 重新輸出。有好幾條音軌時，量播放器預設開的那一條。
 - 閃屏檢查看的是整格平均亮度，深色底的片裡元素消失一格、只剩底色時亮度變化太小，抓不到；轉場前後的抽查畫面仍要自己看。
@@ -6511,6 +6788,8 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 - 連續三格的標題不在同一個位置、同一個大小；畫面上最大的字不是步驟編號。
 - 第 0 格是真正的畫面，不是黑的或空的（它就是縮圖）。
 - 每幕量測表的 `layout` 提醒都看過：內容太小或擠一角的放大或重排，大卡片大半是空的把字放大或把卡片縮到剛好，同一張圖每幕都在同一個位置的讓它換樣子或換遠近。
+- **成片和現在的頁面對不上會被標記（2027-01-01 起）**：`--project` 比對時有兩個以上的時刻和預覽不同，或有一個不同而且成片比專案的檔舊、或關卡紀錄不是現在的頁面，量測結果仍印 `result=PASS`（量測本身沒有錯誤），但會寫一個 `preview` 標記：`--status` 回 `FLAGGED`、`--strict` 結束碼 1、`deliver.py` 不放行。處理：照現在的頁面重新算圖再量（對上之後標記自動收回）；差異是刻意的（交片後才改了頁面、某一幕本來就不和預覽比）就 `check_render.py --accept-flags <成片> --reason "<理由>"`，或量測時用 `--compare-skip <秒,…>` 排除那幾個時刻。以前這些只是警告，成片五根柱子、頁面四根也照樣交付。
+  - 標記同時寫進**成片自己的容器標籤**（`comment` 加一段 `gate-skipped gate=preview …`；`.mp4 .m4v .mov .mkv .webm`）：把片單純複製到別的資料夾、不帶 `--project` 再量，一樣是 `FLAGGED`、`deliver.py` 不放行（以前標記只在旁邊的紀錄檔，複製走再量就是乾淨的 `PASS`）。做法是把每條串流原樣複製到同資料夾的新檔、核對影像封包與長度相同後一步換上原檔名，不重新編碼；**檔案的 SHA-256 會變**（影像雜湊、修改時間與權限不變），紀錄記的是換過之後的檔。之後對著畫面相符的專案再量（沒有比成片新的頁面），標記收回、標籤也一起拿掉；帶著標籤複製走的那一份要對同一個專案量過才收得回。寫不進標籤時（別的容器、唯讀檔、複製出來的檔核對不符）警告會寫明「could NOT be written into the file itself」，這時標記只在紀錄檔。
 - 有圖表的格照 [motion-design.md](motion-design.md)〈6.5 圖表〉五條對過。
 
 文字
@@ -6525,7 +6804,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 節奏
 - 每個要讓人讀的狀態都停得夠久（[motion-design.md](motion-design.md) 第 4 節）；停留中段的格子裡文字還在動，就代表停留太短。
 - A：揭示跟著子句，不是第一秒全部擺上。B：每一鏡都有持續中的動作。
-- 場景之間是重疊銜接，不是切到空白；全畫面轉場在下一段第一句前做完。
+- 場景之間是重疊銜接，不是切到空白（選了「先收再進」的接縫：中間的空檔不超過 0.3 秒、一支片不超過三個，見 motion-design.md 第 4 節）；全畫面轉場在下一段第一句前做完。
 - 退場比進場快。
 
 一致性
@@ -6550,9 +6829,13 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 
 聲音（有聲音時）
 - 片中斷音：封包缺口照上表擋。封包都在、但片中有 0.3–2 秒數位靜音（混音把缺口補成靜音、某個音檔沒接上就是這個樣子）時：全片只有一兩處，各印一條 `sound drops out` 警告，去聽那幾秒；三處以上只印一行 `INFO`（沒有配樂的旁白，句與句之間都是這樣，逐條警告等於每支片都響），聽它指出的最長那一處。片頭片尾 0.5 秒內的靜音不算；2 秒以上仍是原本的 `audio silent` 警告。門檻是 2026-12-30 用合成的「五句旁白、句間停 0.5 秒」與「連續音挖掉 1 秒」各實跑一次定的。
+  - 2027-01-01 起分兩種：靜音的前後 20 毫秒都還有 −35 dBFS 以上的聲音（聲音是被「切掉」的，不是漸弱停頓）→ `ERROR sound is cut off …`，結果 FAIL；確定是刻意留白才用 `--gap-ok <秒> --why "<理由>"`。前後是漸弱漸強的停頓仍照上面只警告。實測：混音把 1 秒缺口補成數位靜音的片以前只有一條 WARN、照常交付。
 - 接點前後的音量：`--transitions` 的每個時間與 `--scene-cuts` 找到的每個換鏡點，比前後各 50 毫秒；差 12 dB 以上、大聲那邊高於 −40 dBFS、小聲那邊也還聽得到（高於 −60 dBFS，停頓之後才開口不算）時印 `sound steps` 警告，去聽有沒有爆點、被切掉的字或兩段音量不一。`--scene-cuts` 找到的接點只用來抽格、畫線與比音量，不會讓「一閃而過」的判定放寬。
+  - 2027-01-01 起也找「晚一點才變」的落差：接點後 30–170 毫秒之間，音量從一個水準換到另一個水準才報（一個音框 21 毫秒，實測音量晚 20 毫秒切換就漏報）。三件事都要成立：接點前 0.1 秒本身是一個水準（前後兩窗差不到 12 dB，兩個音節中間的低谷不算）；變化之前的聲音還停在接點前的水準（差不到 6 dB，慢慢收掉的尾音不算）；變化之後連續 0.5 秒每個 50 毫秒窗都和接點前差 12 dB 以上、方向相同、彼此也在 12 dB 以內（會結束的停頓、一個短促的音、停頓後才開口都不算）。這組條件是同日複驗後收緊的：原本「連續兩窗」就報，連續講話的片隨便放 24 個接點會報 12 個（只看接點當下是 4 個），真的落差被淹掉；現在同一支片是 4 個。代價：晚到的落差如果新的一邊是起伏很大的講話聲，可能不報，接點當下的比較不受影響；片尾前 0.7 秒內的接點不找晚到的落差。
+  - **8 位元卻標成 HDR**：像素格式是 8 位元、`color_transfer` 卻是 HLG（`arib-std-b67`）或 PQ（`smpte2084`）時印 `ERROR the picture is 8-bit … but labelled as HDR`，結果 FAIL：認標籤的播放器會顯示成灰暗偏淡。HDR 來源裁切或轉檔時要轉成 SDR（`zscale`／`tonemap` 到 bt709），或像素已是 SDR 時改寫成 bt709 的標籤。
+  - `--beats` 給了拍點時，量測多印 `beat` 行：每個換畫面的時刻（`--transitions`，沒給就用量到的硬切）離最近的拍點幾毫秒、在前還是在後；只是數字，不影響結果。
 - 取樣峰值到 −1 dB 以上就印警告（以前是 −0.1 dB；真峰值要加 `--loudness` 才量）。
-- 響度：A 模式由 `check_render.py --loudness` 量（目標 −14 LUFS、true peak ≤ −1 dBFS）；B 模式是使用者自己的歌，不改它的響度。
+- 響度：A 模式由 `check_render.py --loudness` 量（目標 −14 LUFS、true peak ≤ −1.5 dBFS；2027-01-01 起從 −1 改成和 `voice-reply` 的 `verify_voice_delivery.py` 同值，理由見 [checks-inventory.md](checks-inventory.md)；要照舊值量就加 `--max-true-peak -1`，會記進紀錄的 waivers）；B 模式是使用者自己的歌，不改它的響度。
 - 聲畫同步：B 模式看每段副歌第一句的字幕是否對拍；A 模式看揭示是否落在唸到那個詞的時候。AAC 會讓聲音固定晚約 20 毫秒，從頭到尾不變，不用修。
 - 中文旁白的口音和情緒請使用者用耳朵聽，不拿分數代替。
 - 音效與配樂的用法（一支片一個撞擊、同一個調、聲像跟著畫面位置）照 [motion-design.md](motion-design.md)〈10. 聲音〉；`waveform.png` 的尖峰要落在 `--beats` 的橘線上。
@@ -6564,7 +6847,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 收意見與回報的寫法各類型共用，主版本在 `video-creation-automation` 的 `references/gotchas.md`〈修改回合〉：回饋請他給「第幾秒、畫面哪裡、一句為什麼」，一版的意見一次列完，一輪只動一層，說「有點太 X」時做原版與新版的中間值並列出哪幾格改、哪幾格不動，第二版起逐句對帳。下面是動畫片自己的做法。
 
 0. **他說的是整支不對、沒特色、想重做**：先不動手，照同一節「先量舊片，再提方向」抽格、數出只有字的格與有動作的格，連同最多三個要他拍板的問題一起回。A 模式的專案還在時，只有字的格直接看 `text_share.py --project <專案>`，沒有東西在動的比例看 `check_render.py` 的 `static_share`。
-1. **先定位**。使用者多半說「第幾秒、畫面哪裡」。A 模式跑 `python3 "$SKILL/review_times.py" --project <專案> --around <秒,...>`：它印出那一秒在哪一格、正在唸哪個子句（或落在哪兩句之間），以及改完要重看的時間（這一句落定、下一句落定、最近的接縫前後）。B 模式對 `SHOTS.md` 的鏡頭時間。先截那一秒的畫面確認看到的是同一件事，再動手。他在意見裡附的圖（參考圖、他自己畫的記號、別支片的截圖）一定先打開看，不只讀文字。
+1. **先定位**。他說太慢、太趕、拖的時候，先看這一版 `check_render.py` 印的 `pace` 三行（或 `pace_check.py <成片>`）：最久沒換畫面的那一段在哪，再對他說的秒數。使用者多半說「第幾秒、畫面哪裡」。A 模式跑 `python3 "$SKILL/review_times.py" --project <專案> --around <秒,...>`：它印出那一秒在哪一格、正在唸哪個子句（或落在哪兩句之間），以及改完要重看的時間（這一句落定、下一句落定、最近的接縫前後）。B 模式對 `SHOTS.md` 的鏡頭時間。先截那一秒的畫面確認看到的是同一件事，再動手。他在意見裡附的圖（參考圖、他自己畫的記號、別支片的截圖）一定先打開看，不只讀文字。
 2. **只改他說的**。筆記照 `t=秒 · 位置 · 問題 → 怎麼改 · 什麼不動`。過程中發現別的問題，先說一聲讓他決定，不順手一起改。
 3. **感覺對到旋鈕**（先試第一個，一次只動一個）：
 
@@ -6613,6 +6896,14 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 
 ## 回報
 
+交片前跑一次條數對帳（只提醒，不擋）：把使用者這一版的意見存成一則一行的文字檔（照他的原話；`//` 開頭的行是註解，`#` 開頭的照算意見），對帳表照舊寫進 `REVISIONS-detail.md`，然後
+
+```bash
+python3 "$SKILL/revisions_check.py" --feedback <意見.txt> --detail <草稿資料夾>/REVISIONS-detail.md --revisions <草稿資料夾>/REVISIONS.md
+```
+
+它列出：沒有對應那一列的意見、有列但改了什麼與沒改的原因都空著的、寫了改什麼卻沒寫在哪一秒的、對不到任何意見的列（自己順手改的要先問），以及 `REVISIONS.md` 那一版的條數加起來對不對。有 `[WARN]` 就補完再交。對應只認明確的：對帳表那一列的意見欄照原話抄，或開頭寫那一則的編號（「3. …」，編號＝清單裡第幾則）。只是文字相近的不算對應，會列成「要人確認」並指出最像哪一列：「字幕太小」和「字幕太大」只差一個字、意思相反，要人看過才算。
+
 第二版起逐條回報：使用者的每一句意見各一列，寫改了什麼、在新版的第幾秒看得到；沒照做的寫原因（各類型共用的寫法在 `video-creation-automation` 的 `references/gotchas.md`〈修改回合〉；每一版收到幾條意見的 `REVISIONS.md`、使用者說「這樣好」時要記成判斷句，也照那一節。A 模式「確認過的做法」記在 `BRIEF.md` 的 Notes，有品牌筆記時同步記一條）。
 
 收尾時交代三件事：查了哪些項目、改了哪些地方、結果在哪一張 sheet 上看得到；有數學時附上 `math_check.py verify` 的最後一行。修正若沒有重新輸出、也沒有親眼確認，就不能說已經修好。Agent 不能看圖時，`DELIVERY.md` 必須寫「抽查畫面未經目視」，並請使用者開 contact sheet。
@@ -6630,7 +6921,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/source-materials.md"
 ## 先後順序
 
 - **顏色、字型、樣式**：使用者這次給的（品牌色、參考圖、從他的網址抓到的顏色）算當次指示，排最前面；沒有才用個人風格檔，再來才是本 skill 的預設。個人風格檔只讀不寫，這支片抓到的顏色不寫回去。
-- **配樂、音效、B-roll**：先用使用者自己的素材庫，規則在全域的「影片素材先用自己的庫」；用到庫外的，交片前一次列出來問要不要收。
+- **配樂、音效、B-roll**：來源不設預設，規劃時問一次（素材庫／AI 生成／程式合成〔配樂、音效〕／不需要），記在 `TOOL_EVALUATION.md` 的〈素材來源〉表，規則在全域的「影片素材來源先問」；用到庫外的，交片前一次列出來問要不要收。
 - **素材網站**：哪些網站可以用、各自的限制（要不要署名、能不能商用、畫面裡的人與品牌、能不能原樣再散布、查詢額度）只有一個主版本：`{{SYNC_ROOT}}/knowledge/影片素材庫.md`。這裡不列網址與條款；那份沒寫到的網站，先讀它現行的官方條款再用，不憑印象。
 - **使用者給的素材先分三堆**：一定要出現的、可以拆開重畫或調換順序的、完全不能碰的（「不能碰」是任何會改到畫素的處理都不加，不是只禁某一種效果）。協作模式併在開場題裡問，自主模式照他給素材時說的話分，沒說的當「可以拆開重畫」，三堆各有哪些檔寫進 `ASSETS.md`。分法與「不能碰」的定義主版本在 `video-creation-automation` 的 `references/type-defaults.md`〈關卡一：切角選單〉與〈界線清單〉。
 - **寫紀錄**：每樣外來素材是誰給的、哪一天、從哪裡來，寫進 `ASSETS.md`；事實寫進 `planning/SOURCES.md`。後面的檢查（logo、畫面數字）都讀這些紀錄，沒寫就當沒有。
@@ -6700,6 +6991,14 @@ hf --allow-capture capture <網址> -o "$V/planning/capture-1"     # hf 的定�
 5. **只學感覺**：比例、節奏、顏色關係可以學；對方的角色、插畫、照片、logo、標語、版面原樣一樣都不搬。
 
 使用者在修改意見裡附的圖也一樣：一定打開看，再動手（[review-loop.md](review-loop.md)〈使用者看完要改〉）。
+
+**要照一張圖的版面做**（「排成像這張」）：`python3 "$SKILL/layout_from_image.py" <參考圖> --whose own|client|other --out <草稿資料夾>/layout-<名稱>`。它量出底色、主要色塊（顏色、位置、大小）與文字區塊的位置，寫成絕對定位的 `layout.html` 與 `layout.json`；只重建色塊、文字框與位置，草稿裡沒有原圖的照片、插畫、標誌或字，文字框標「待填」。`--whose` 一定要給：
+
+- `own`（使用者自己的版面）、`client`（委託方提供、要照做的；加 `--from-whom "<誰、哪一天>"`）：可以照著重建再改，要填字就給 `--texts <一行一段的文字檔>`（照由上到下、由左到右）。本機有 OCR（共用的 `doc-to-md`）時，可以先用它把圖裡的字讀成文字檔再給 `--texts`；讀到的字要人看過。
+- `other`（別人的作品）：照上面第 5 點只學比例，草稿的色塊改成灰階、不收 `--texts`，開頭標明不得原樣交付；做片時版面要重排，顏色、字型、字與圖都用自己的。
+- 量測是縮小後分色算的：相近的顏色會併成一個、漸層與照片會被切成幾塊、很小的字可能漏掉。草稿做完和參考圖並排看一次再用；圖片與標誌另外照本檔〈logo〉與授權的規則取得。
+
+**要學一段影片的動作**（「轉場像這一段」）：請使用者給本機檔與時間範圍，用共用 `motion-craft` 的 `ref_breakdown.py <片> --from <秒> --to <秒> --out <草稿資料夾>/ref-<名稱>` 密集抽格、量出每一段動作的起訖與節奏，看過接觸表再照它的草稿查目錄。只吃本機檔，不下載；一樣只學時間與節奏。
 
 ## 品牌色
 
@@ -8715,6 +9014,846 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_AUDIO_PROBE_PY_1BF9EC7463
 
+# code-animation-video/scripts/bgm_synth.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/bgm_synth.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/bgm_synth.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_BGM_SYNTH_PY_DFFC633FC2'
+#!/usr/bin/env python3
+"""bgm_synth.py：用程式寫一段配樂。離線算出 WAV，同樣的設定與種子得到逐位元相同的檔。
+
+和 sfx_synth.py 同一種做法（純 Python 標準函式庫、48 kHz 立體聲、有種子），不在瀏覽器裡即時發聲：
+算圖時聲音是一個固定的檔，不會每次不一樣。寫出來的音樂是這支程式照規則產生的，沒有第三方素材。
+
+  bgm_synth.py list                                              列出風格預設、音階與音色層
+  bgm_synth.py make --style calm-bed --seconds 32 --out bed.wav  照影片長度做一段（湊整小節、結尾收在主和弦）
+  bgm_synth.py make --config bgm.json --out bed.wav              設定寫在 JSON（欄位同下面的旗標）
+  bgm_synth.py make --style low-pulse --bars 8 --loop --out loop.wav   可無縫循環的一段（整數小節，尾接頭不爆音）
+  bgm_synth.py preview --style warm-keys --out try.wav [--seconds 8]    只做前幾秒快速試聽
+  bgm_synth.py beats bed.json [--which downbeats|beats|chords|sections]  把對拍資訊印成逗號分隔的秒數
+
+設定（JSON 的鍵＝旗標去掉 --、連字號換底線）：style、bpm、key、scale、progression、seconds 或 bars、seed、loop、
+layers、target_lufs、bits、fade_in、fade_out、hits、whoosh。
+  scale        major、minor、dorian、mixolydian、pentatonic（大調五聲）、minor-pentatonic
+  progression  級數 "I-V-vi-IV"（大寫大三和弦、小寫小三和弦，可加 7、maj7、sus2、sus4、dim），或和弦名 "C-G-Am-F"
+  layers       pad（和聲墊底）、bass（低音）、lead（琶音或旋律）、perc（輕打擊）各自開關與音量：
+               命令列 --layer perc=off --layer lead=0.6；JSON {"perc": false, "lead": 0.6}
+  --loop       長度取整數小節、不做淡入淡出，尾巴的餘音折回開頭，接起來不爆音
+輸出：立體聲 48 kHz、16 bit（--bits 24 可選）WAV，旁邊一份同名 .json（每拍、每小節、和弦變換點、段落起點的秒數，
+和 synth_score.py 的 track.json 同樣有 beat_times、bar_times，另有 audio_probe.py 用的名字 downbeat_times）。
+響度調到適合鋪底的 -20 LUFS（--target-lufs 可改），峰值不超過 -3 dBFS，量到的數字會印出來；和旁白混音、
+壓低配樂交給既有的混音流程，這支不做。
+synth_score.py 原本的四種情緒（warm、bright、calm、playful）是這裡的相容預設，--style 直接寫；那支腳本現在只是呼叫這裡的入口。
+做出來的配樂不在素材庫裡：旁邊的 .json 有一節 library 記好入庫要填的欄位，交付前問使用者要不要收，這支不自動入庫。
+輸出檔已經在：以 2 停下，不覆寫；加 --keep-both 另存成 <名>-2.wav（再來 -3…）。
+旋律與琶音照規則寫：強拍落在和弦內音、弱拍用音階級進的經過音、句尾停在根音或五音、不連續大跳；不引用任何既有歌曲。
+你聽不到它好不好聽：做完請使用者試聽。結束碼：0 寫好了；2 設定、參數或檔案有問題。
+"""
+from __future__ import annotations
+
+import argparse
+from array import array
+import json
+import math
+from pathlib import Path
+import random
+import re
+import sys
+import wave
+
+getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import key_check  # noqa: E402
+from sfx_engine import loudness  # noqa: E402  和 sfx_synth.py 同一份響度量測（BS.1770，48 kHz）
+
+SR = 48000
+BEATS_PER_BAR = 4
+TARGET_LUFS, PEAK_CEILING_DB = -20.0, -3.0
+MAX_SECONDS = 900                 # 一段最長 15 分鐘：給秒數或給小節數都一樣
+TAIL_S = 6.0                      # 最後一個音之後留多久給餘音
+NOTES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+KEYS = {n + a: (v + d) % 12 for n, v in NOTES.items() for a, d in (("", 0), ("#", 1), ("b", -1))}
+SCALES = {
+    "major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "dorian": [0, 2, 3, 5, 7, 9, 10],
+    "mixolydian": [0, 2, 4, 5, 7, 9, 10], "pentatonic": [0, 2, 4, 7, 9], "minor-pentatonic": [0, 3, 5, 7, 10],
+}
+PARENT = {"pentatonic": "major", "minor-pentatonic": "minor"}      # 五聲音階的和弦級數照它的七聲母音階算
+QUALITIES = {"": [0, 4, 7], "m": [0, 3, 7], "dim": [0, 3, 6], "sus2": [0, 2, 7], "sus4": [0, 5, 7],
+             "7": [0, 4, 7, 10], "maj7": [0, 4, 7, 11], "m7": [0, 3, 7, 10]}
+ROMAN = {"i": 0, "ii": 1, "iii": 2, "iv": 3, "v": 4, "vi": 5, "vii": 6}
+LAYERS = ("pad", "bass", "lead", "perc")
+CONFIG_KEYS = {"style", "bpm", "key", "scale", "progression", "seconds", "bars", "seed", "loop", "layers", "target_lufs",
+               "bits", "fade_in", "fade_out", "hits", "whoosh"}
+# 風格預設：名稱只描述聽感，不指任何作曲家、歌曲或品牌
+STYLES = {
+    "calm-bed": {"name": "平靜鋪底", "use": "字多、要人讀的片；旁白底下最不搶話", "bpm": 72, "scale": "major", "progression": "I-vi-IV-V",
+                 "pad": ("pad", 1.0), "bass": ("sub", 0.55, "long"), "lead": ("glass", 0.35, "melody", 0.35), "perc": (0.0, "none"),
+                 "reverb": 0.45, "delay": 0.0},
+    "light-pluck": {"name": "輕快撥弦", "use": "示範操作、生活感、輕鬆的節奏", "bpm": 104, "scale": "major", "progression": "I-V-vi-IV",
+                    "pad": ("pad", 0.55), "bass": ("sub", 0.7, "half"), "lead": ("pluck", 0.75, "arp", 0.5), "perc": (0.45, "shaker"),
+                    "reverb": 0.25, "delay": 0.2},
+    "warm-keys": {"name": "溫暖鋼琴感", "use": "說故事、回顧、祝福", "bpm": 84, "scale": "major", "progression": "I-IV-vi-V",
+                  "pad": ("keys", 0.8), "bass": ("sub", 0.5, "long"), "lead": ("keys", 0.7, "melody", 0.6), "perc": (0.0, "none"),
+                  "reverb": 0.35, "delay": 0.0},
+    "low-pulse": {"name": "低調電子律動", "use": "科技、數據、要精準對拍的片", "bpm": 110, "scale": "minor", "progression": "i-VI-III-VII",
+                  "pad": ("pad", 0.6), "bass": ("soft-saw", 0.8, "pulse"), "lead": ("soft-saw", 0.45, "arp", 0.5), "perc": (0.7, "kick-hat"),
+                  "reverb": 0.2, "delay": 0.25},
+    "airy-drone": {"name": "空靈長音", "use": "開場、懸念、安靜的收尾", "bpm": 60, "scale": "dorian", "progression": "i-IV-i-VII",
+                   "pad": ("glass", 1.0), "bass": ("sub", 0.45, "long"), "lead": ("glass", 0.3, "melody", 0.2), "perc": (0.0, "none"),
+                   "reverb": 0.6, "delay": 0.3},
+}
+# 相容預設：synth_score.py 原本的四種情緒（同樣的編排：墊底三個音、每小節兩下低音、固定型的撥弦；沒有殘響與回聲）。
+# 名稱照舊，舊指令與文件不用改；synth_score.py 現在只是呼叫這裡的薄入口。
+LEGACY = {
+    #           墊底   低音   撥弦   撥弦幾拍一下  短音    拍點小聲響
+    "warm":    (0.20, 0.16, 0.11, 1.0,        False,  False, "溫暖（相容）"),
+    "bright":  (0.14, 0.18, 0.15, 0.5,        False,  False, "明亮（相容）"),
+    "calm":    (0.24, 0.10, 0.09, 2.0,        False,  False, "安靜（相容）"),
+    "playful": (0.11, 0.18, 0.16, 0.5,        True,   True,  "活潑（相容）"),
+}
+for _name, (_pad, _bass, _pluck, _step, _short, _ticks, _label) in LEGACY.items():
+    STYLES[_name] = {"name": _label, "use": "synth_score.py 原本的情緒，舊專案與舊指令用", "bpm": 84, "scale": "major",
+                     "progression": "I-V-vi-IV", "progression_minor": "i-VI-III-VII", "legacy": True,
+                     "pad": ("pad", 1.0), "bass": ("sub2", 1.0, "half-short" if _short else "half-long"),
+                     "lead": ("pluck-plain", 1.0, "pattern", _step, _short), "perc": (1.0 if _ticks else 0.0, "ticks" if _ticks else "none"),
+                     "levels": {"pad": _pad / 1.4, "bass": _bass, "lead": _pluck, "perc": 0.05},
+                     "reverb": 0.0, "delay": 0.0}
+# 音色：泛音表 [(倍數, 大小, 每秒衰減)]、起音秒、尾音秒、整體衰減秒（None＝撐住）
+TIMBRES = {
+    "pad": ([(1, 1.0, 0), (2, 0.35, 0), (3, 0.12, 0)], 0.5, 0.9, None),
+    "glass": ([(1, 1.0, 0), (2.0, 0.3, 0.4), (3.01, 0.15, 0.9)], 0.8, 1.8, None),
+    "keys": ([(1, 1.0, 0.6), (2, 0.5, 1.4), (3, 0.28, 2.4), (4, 0.14, 3.4), (5, 0.08, 4.6), (6, 0.04, 6.0)], 0.006, 0.25, 1.6),
+    "pluck": ([(1, 1.0, 0), (2, 0.5, 2.0), (3, 0.22, 4.0), (4, 0.1, 6.0)], 0.004, 0.06, 0.28),
+    "sub": ([(1, 1.0, 0), (2, 0.22, 0)], 0.02, 0.15, None),
+    "soft-saw": ([(n, 1.0 / n, 1.5 * n) for n in range(1, 9)], 0.008, 0.08, 0.5),
+    "pluck-plain": ([(1, 1.0, 0), (2, 0.5, 0), (3, 0.22, 0), (4, 0.1, 0)], 0.004, 0.05, 0.28),       # 相容預設的撥弦
+    "sub2": ([(1, 1.0, 0), (2, 0.25, 0)], 0.02, 0.15, None),                                          # 相容預設的低音
+    "bell": ([(1, 1.0, 0), (2.0, 0.45, 0), (3.01, 0.22, 0), (4.2, 0.1, 0)], 0.003, 0.3, 1.1),       # --hits 的鈴聲
+}
+RHYTHMS = {   # 兩小節一句的節奏型：[(第幾拍開始, 幾拍長)]，拍從 0 算到 8
+    "sparse": [[(0, 3), (4, 2), (6, 2)], [(0, 2), (2, 2), (4, 4)], [(1, 2), (4, 3), (7, 1)]],
+    "medium": [[(0, 1.5), (1.5, 0.5), (2, 2), (4, 1), (5, 1), (6, 2)], [(0, 1), (1, 1), (2, 1.5), (3.5, 0.5), (4, 2), (6, 2)],
+               [(0, 2), (2, 1), (3, 1), (4, 1.5), (5.5, 0.5), (6, 2)]],
+}
+
+
+class Stop(Exception):
+    pass
+
+
+# ---------- 樂理 ----------
+
+def parse_chord(token: str, key: int, scale: str) -> dict:
+    """一個和弦（級數或和弦名）→ {name, root（音級 0–11）, tones（半音）}。認不得就 Stop。"""
+    text = token.strip()
+    match = re.fullmatch(r"([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(°|dim|maj7|7|sus2|sus4)?", text)
+    if match:
+        shift, numeral, extra = match.groups()
+        degrees = SCALES[PARENT.get(scale, scale)]
+        root = (key + degrees[ROMAN[numeral.lower()]] + {"b": -1, "#": 1, "": 0}[shift]) % 12
+        minor = numeral.islower()
+        quality = {None: "m" if minor else "", "°": "dim", "dim": "dim", "7": "m7" if minor else "7", "maj7": "maj7",
+                   "sus2": "sus2", "sus4": "sus4"}[extra]
+    else:
+        match = re.fullmatch(r"([A-G][#b]?)(m7|maj7|m|dim|sus2|sus4|7)?", text)
+        if not match:
+            raise Stop(f"不認得的和弦：{token!r}（級數寫 I、vi、IV7、vii°；和弦名寫 C、Am、F#m7、Bbmaj7）")
+        root, quality = KEYS[match.group(1)], match.group(2) or ""
+    names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+    return {"name": names[root] + quality, "root": root, "tones": QUALITIES[quality], "given": text}
+
+
+def parse_progression(value, key: int, scale: str) -> list[dict]:
+    tokens = value if isinstance(value, list) else [t for t in re.split(r"[\s,|\-–—]+", str(value)) if t]
+    if not tokens:
+        raise Stop("progression 是空的")
+    return [parse_chord(str(t), key, scale) for t in tokens]
+
+
+def in_window(pitch_class: int, low: int) -> int:
+    """這個音級在 [low, low+12) 裡的那個音高。"""
+    return low + (pitch_class - low) % 12
+
+
+def scale_pitches(key: int, scale: str, low: int, high: int) -> list[int]:
+    classes = {(key + step) % 12 for step in SCALES[scale]}
+    return [p for p in range(low, high + 1) if p % 12 in classes]
+
+
+def chord_pitches(chord: dict, low: int, high: int) -> list[int]:
+    classes = {(chord["root"] + t) % 12 for t in chord["tones"]}
+    return [p for p in range(low, high + 1) if p % 12 in classes]
+
+
+def nearest(options: list[int], to: int, limit: int | None = None) -> int:
+    near = [p for p in options if limit is None or abs(p - to) <= limit] or options
+    return min(near, key=lambda p: (abs(p - to), p))
+
+
+def write_melody(chords_by_bar: list[dict], key: int, scale: str, density: float, rng: random.Random, start_bar: int, end_bar: int) -> list[tuple[float, float, int, float]]:
+    """照規則寫旋律：[(第幾拍, 幾拍長, 音高, 力度)]。強拍＝和弦內音；弱拍＝往下一個目標級進；句尾＝根音或五音；不連續大跳。"""
+    low, high = 62, 81
+    steps = scale_pitches(key, scale, low - 2, high + 2)
+    kind = "medium" if density >= 0.5 else "sparse"
+    events, previous, last_move, heading, repeats = [], None, 0, 1, 0
+    for phrase in range(start_bar, end_bar, 2):
+        if previous is not None:                                  # 一句往上、一句往下；靠近音域邊緣就掉頭
+            heading = -1 if previous >= high - 5 else 1 if previous <= low + 4 else -heading
+        pattern = RHYTHMS[kind][rng.randrange(len(RHYTHMS[kind]))]
+        if density < 0.3 and len(pattern) > 2:
+            pattern = pattern[:2]
+        pattern = [(at, length) for at, length in pattern if phrase + at / BEATS_PER_BAR < end_bar]
+        for index, (at, length) in enumerate(pattern):
+            bar = min(end_bar - 1, phrase + int(at // BEATS_PER_BAR))
+            chord = chords_by_bar[bar]
+            tones = chord_pitches(chord, low, high)
+            closing = index == len(pattern) - 1
+            strong = at % 2 == 0
+            if previous is None:
+                pitch = nearest(tones, 69)
+            elif closing:
+                stable = [p for p in tones if p % 12 in {chord["root"], (chord["root"] + 7) % 12}] or tones
+                pitch = nearest(stable, previous, 7)
+            elif strong:
+                reach = 4 if abs(last_move) > 4 else 5                              # 剛跳過就不再大跳
+                ahead = [p for p in tones if 0 < (p - previous) * heading <= reach]   # 照這一句的方向找下一個和弦音
+                other = [p for p in tones if p != previous and abs(p - previous) <= reach]
+                pitch = nearest(ahead or other or tones, previous + heading * 3, None)
+                if abs(pitch - previous) > 7:
+                    pitch = nearest(tones, previous, 7)
+            else:
+                nxt = chords_by_bar[min(end_bar - 1, phrase + int(((at + length) // BEATS_PER_BAR)))]
+                target = nearest(chord_pitches(nxt, low, high), previous + (2 if rng.random() < 0.5 else -2))
+                direction = 1 if target > previous else -1 if target < previous else heading
+                around = [p for p in steps if (p - previous) * direction > 0]
+                pitch = min(around, key=lambda p: abs(p - previous)) if around else previous      # 級進一個音階音
+            pitch = max(low, min(high, pitch))
+            if pitch == previous and repeats >= 1 and not closing and not strong:                  # 同一個音不連三次：改走一個音階音
+                around = [p for p in steps if 0 < (p - previous) * heading <= 2 and low <= p <= high]
+                pitch = around[0] if heading > 0 and around else around[-1] if around else pitch
+            repeats = repeats + 1 if pitch == previous else 0
+            last_move = 0 if previous is None else pitch - previous
+            previous = pitch
+            events.append((phrase * BEATS_PER_BAR + at, length, pitch, 1.0 if strong else 0.8))
+    return events
+
+
+def write_pattern(chords_by_bar: list[dict], rng: random.Random, start_bar: int, end_bar: int, step: float, short: bool,
+                  beat_s: float, key: int) -> list[tuple[float, float, int, float]]:
+    """相容預設的撥弦：固定的和弦音順序（根、三、五、三、五、根、三、五），兩成的音高八度。"""
+    events, order = [], [0, 1, 2, 1, 2, 0, 1, 2]
+    for bar in range(start_bar, end_bar):
+        chord = chords_by_bar[bar]
+        tones = sorted(chord["tones"][:3])
+        low = 72 + key + (chord["root"] - key) % 12                  # 主音上方那一個八度裡的根音
+        for j in range(int(BEATS_PER_BAR / step)):
+            pitch = low + tones[order[j % len(order)] % len(tones)] + (12 if rng.random() < 0.2 else 0)
+            events.append((bar * BEATS_PER_BAR + j * step, (0.25 if short else 0.9) / beat_s, pitch, 1.0))
+    return events
+
+
+def write_arp(chords_by_bar: list[dict], rng: random.Random, start_bar: int, end_bar: int, step: float = 0.5) -> list[tuple[float, float, int, float]]:
+    """琶音：沿和弦內音一上一下地走（預設八分音符）；換和弦時從離上一個音最近的和弦音接下去，不跳遠。"""
+    events, last, same = [], 64, 0
+    for bar in range(start_bar, end_bar):
+        tones = chord_pitches(chords_by_bar[bar], 60, 79)[:5] or [60]
+        cycle = tones + tones[-2:0:-1] if len(tones) > 2 else tones            # 上去再下來的一圈
+        ranked = sorted(range(len(cycle)), key=lambda i: (abs(cycle[i] - last), i))
+        at = ranked[1] if len(ranked) > 1 and (rng.random() < 0.25 or same >= 1 and cycle[ranked[0]] == last) else ranked[0]
+        for index in range(int(BEATS_PER_BAR / step)):
+            pitch = cycle[(at + index) % len(cycle)]
+            same = same + 1 if pitch == last else 0
+            last = pitch
+            events.append((bar * BEATS_PER_BAR + index * step, step, pitch, 1.0 if index % 2 == 0 else 0.7))
+    return events
+
+
+# ---------- 合成 ----------
+
+_notes: dict = {}
+
+
+def tone(midi: float, seconds: float, timbre: str) -> list[float]:
+    """一個音（單聲道）：加法合成，高泛音各自衰減（聽起來像濾波慢慢關上），再乘包絡。"""
+    key = (round(midi, 3), round(seconds, 4), timbre)
+    if key in _notes:
+        return _notes[key]
+    partials, attack, release, tau = TIMBRES[timbre]
+    freq = 440.0 * 2 ** ((midi - 69) / 12)
+    n = int((seconds + release) * SR)
+    out = [0.0] * n
+    for mult, amp, decay in partials:
+        if freq * mult > 0.42 * SR:
+            continue
+        w = 2 * math.pi * freq * mult / SR
+        if decay:
+            k = decay / SR
+            part = [amp * math.exp(-k * i) * math.sin(w * i) for i in range(n)]
+        else:
+            part = [amp * math.sin(w * i) for i in range(n)]
+        out = [a + b for a, b in zip(out, part)]
+    a_n, r_n, hold = max(1, int(attack * SR)), max(1, int(release * SR)), int(seconds * SR)
+    t_k = 1.0 / (tau * SR) if tau else 0.0
+    env = [min(1.0, i / a_n) * (math.exp(-t_k * i) if t_k else 1.0) * (1.0 if i < hold else max(0.0, (n - i) / r_n)) for i in range(n)]
+    out = [a * b for a, b in zip(out, env)]
+    _notes[key] = out
+    return out
+
+
+def drum(kind: str, rng: random.Random) -> list[float]:
+    if kind == "kick":
+        n = int(0.22 * SR)
+        phase, out = 0.0, []
+        for i in range(n):
+            t = i / SR
+            phase += 2 * math.pi * (45 + 75 * math.exp(-t / 0.03)) / SR
+            out.append(math.sin(phase) * math.exp(-t / 0.07) * min(1.0, i / 48))
+        return out
+    n = int((0.05 if kind == "hat" else 0.09) * SR)
+    decay = 0.012 if kind == "hat" else 0.03
+    low, out = 0.0, []
+    for i in range(n):
+        x = rng.uniform(-1, 1)
+        low += 0.35 * (x - low)                      # 一階低通；原訊號減它＝只留高頻
+        out.append((x - low) * math.exp(-i / SR / decay) * min(1.0, i / 24))
+    return out
+
+
+def whoosh(rng: random.Random, seconds: float = 0.9) -> list[float]:
+    """轉場用的掃頻聲：雜訊過一個慢慢打開的低通，音量先起後落。"""
+    n, low, out = int(seconds * SR), 0.0, []
+    for i in range(n):
+        p = i / n
+        low += (0.02 + 0.5 * p * p) * (rng.uniform(-1, 1) - low)
+        out.append(low * math.sin(math.pi * p) ** 2)
+    return out
+
+
+def add(bus: array, note: list[float], at: float, gain: float) -> None:
+    start = int(round(at * SR))
+    stop = min(len(bus), start + len(note))
+    if stop <= start or start < 0:
+        return
+    bus[start:stop] = array("d", [a + gain * b for a, b in zip(bus[start:stop], note)])
+
+
+def comb(x: list[float], delay: int, feedback: float) -> list[float]:
+    """回授梳狀濾波，一次算一個延遲長度的區塊（y[n] = x[n] + g·y[n−D]）。"""
+    y = list(x)
+    for k in range(delay, len(x), delay):
+        y[k:k + delay] = [a + feedback * b for a, b in zip(x[k:k + delay], y[k - delay:k])]
+    return y
+
+
+def allpass(x: list[float], delay: int, g: float) -> list[float]:
+    y = [-g * a for a in x]
+    for k in range(delay, len(x), delay):
+        y[k:k + delay] = [-g * a + b + g * c for a, b, c in zip(x[k:k + delay], x[k - delay:k], y[k - delay:k])]
+    return y
+
+
+def space(send: list[float], shift: int) -> list[float]:
+    """小殘響：三個梳狀濾波並聯再過一個全通；左右聲道的延遲長度差一點，聽起來才寬。"""
+    wet = [0.0] * len(send)
+    for delay, feedback in ((1557 + shift, 0.80), (1617 + shift, 0.79), (1491 + shift, 0.81)):
+        wet = [a + b for a, b in zip(wet, comb(send, delay, feedback))]
+    return allpass([v / 3 for v in wet], 225 + shift // 3, 0.5)
+
+
+def echo(send: list[float], delay: int, feedback: float) -> list[float]:
+    heard = comb(send, delay, feedback)
+    return [0.0] * delay + heard[:len(send) - delay]
+
+
+# ---------- 設定 ----------
+
+def settle(raw: dict) -> dict:
+    """使用者的設定 → 補齊預設、檢查過的設定。有問題丟 Stop。"""
+    wrong = key_check.unknown(raw, CONFIG_KEYS)
+    if wrong:
+        raise Stop("設定裡有不認得的欄位：" + key_check.told(wrong))
+    style = raw.get("style", "calm-bed")
+    if style not in STYLES:
+        raise Stop(f"不認得的風格：{style!r}；有 {'、'.join(STYLES)}（bgm_synth.py list）")
+    base = STYLES[style]
+    scale = raw.get("scale", base["scale"])
+    if scale not in SCALES:
+        raise Stop(f"不認得的音階：{scale!r}；有 {'、'.join(SCALES)}")
+    key_name = str(raw.get("key", "C"))
+    if key_name not in KEYS:
+        raise Stop(f"不認得的調：{key_name!r}（寫 C、F#、Bb 這樣）")
+    try:
+        bpm = float(raw.get("bpm", base["bpm"]))
+        seed = int(raw.get("seed", 7))
+        target = float(raw.get("target_lufs", TARGET_LUFS))
+        bits = int(raw.get("bits", 16))
+        seconds = None if raw.get("seconds") is None else float(raw["seconds"])
+        bars = None if raw.get("bars") is None else int(raw["bars"])
+        fade_in = float(raw.get("fade_in", 0.5))
+        fade_out = float(raw.get("fade_out", 2.5))
+    except (TypeError, ValueError, OverflowError):
+        raise Stop("bpm、seconds、bars、seed、target_lufs、bits、fade_in、fade_out 要是數字")
+    if not all(math.isfinite(v) for v in (bpm, target, fade_in, fade_out)):      # nan 和 inf 過得了大小比較，算到一半才當掉
+        raise Stop("bpm、target_lufs、fade_in、fade_out 要是一般的數字，不能是 nan 或 inf")
+    if not 40 <= bpm <= 200:
+        raise Stop("bpm 要在 40 到 200 之間")
+    if bits not in (16, 24):
+        raise Stop("bits 只有 16 或 24")
+    if not -40 <= target <= -10:
+        raise Stop("target_lufs 要在 -40 到 -10 之間（鋪底用 -20 上下）")
+    if (seconds is None) == (bars is None):
+        raise Stop("seconds（影片長度）和 bars（小節數）給一個，不要兩個都給或都不給")
+    loop = bool(raw.get("loop", False))
+    length_by = "bars" if seconds is None or loop else "seconds"          # 重做時要給哪一個，才會得到同一個檔
+    bar_s = BEATS_PER_BAR * 60.0 / bpm
+    if seconds is not None:
+        if not 0 < seconds <= MAX_SECONDS or math.isnan(seconds):
+            raise Stop(f"seconds 要大於 0、最多 {MAX_SECONDS}")
+        bars = max(1, round(seconds / bar_s)) if loop else max(1, int(seconds / bar_s + 1e-9))
+        if raw.get("_compat"):                           # synth_score.py 的算法：不滿一小節的零頭也算一小節，再短都做
+            bars = max(1, math.ceil(seconds / bar_s - 1e-9))
+        elif not loop and seconds < bar_s:
+            raise Stop(f"{seconds:g} 秒放不下一個小節（這個速度一小節 {bar_s:.2f} 秒）；把 bpm 調快或把長度拉長")
+    if not 1 <= bars <= 400:
+        raise Stop("bars 要在 1 到 400 之間")
+    if seconds is None and bars * bar_s > MAX_SECONDS:      # 用小節數給長度也守同一個上限（400 小節、40 BPM 是 40 分鐘、460 MB）
+        raise Stop(f"{bars} 小節在 {bpm:g} BPM 是 {bars * bar_s:.0f} 秒，超過上限 {MAX_SECONDS} 秒；這個速度最多 {int(MAX_SECONDS / bar_s)} 小節")
+    if loop or seconds is None:
+        seconds = bars * bar_s
+    if fade_in < 0 or fade_out < 0:
+        raise Stop("fade_in、fade_out 不能是負的")
+    layers_raw = raw.get("layers", {})
+    if not isinstance(layers_raw, dict):
+        raise Stop('layers 要寫成 {"pad": true, "perc": false, "lead": 0.6}')
+    odd = key_check.unknown(layers_raw, LAYERS)
+    if odd:
+        raise Stop("不認得的音色層：" + key_check.told(odd) + f"；有 {'、'.join(LAYERS)}")
+    layers = {}
+    for name in LAYERS:
+        value = layers_raw.get(name, True)
+        if isinstance(value, bool):
+            layers[name] = 1.0 if value else 0.0
+        elif isinstance(value, (int, float)) and 0 <= value <= 2:
+            layers[name] = float(value)
+        else:
+            raise Stop(f"layers.{name} 要是 true、false 或 0 到 2 的音量")
+    key = KEYS[key_name]
+    minor = 3 in SCALES[PARENT.get(scale, scale)]
+    chords = parse_progression(raw.get("progression", base.get("progression_minor", base["progression"]) if minor else base["progression"]),
+                               key, scale)
+    accents = {}
+    for name in ("hits", "whoosh"):
+        value = raw.get(name, [])
+        if isinstance(value, str):
+            value = [v for v in value.split(",") if v.strip()]
+        try:
+            accents[name] = [float(v) for v in value]
+        except (TypeError, ValueError):
+            raise Stop(f"{name} 要是秒數的清單（命令列寫 0.5,30）")
+        if any(not math.isfinite(v) or v < 0 for v in accents[name]):
+            raise Stop(f"{name} 的時間要是 0 以上的秒數，不能是負的、nan 或 inf")
+    return {"style": style, "bpm": bpm, "key": key_name, "scale": scale, "progression": [c["given"] for c in chords], "chords": chords,
+            "seconds": seconds, "bars": bars, "length_by": length_by, "seed": seed, "loop": loop, "layers": layers, "target_lufs": target, "bits": bits,
+            "fade_in": 0.0 if loop else fade_in, "fade_out": 0.0 if loop else fade_out, "hits": accents["hits"], "whoosh": accents["whoosh"]}
+
+
+def plan(cfg: dict) -> dict:
+    """排出每一小節的和弦、段落與各層的音符（拍為單位），不碰聲音。"""
+    base, rng = STYLES[cfg["style"]], random.Random(cfg["seed"])
+    bars, chords, key = cfg["bars"], cfg["chords"], KEYS[cfg["key"]]
+    by_bar = [chords[b % len(chords)] for b in range(bars)]
+    ending = None if cfg["loop"] or bars < 2 else bars - 1
+    if ending is not None:                                                  # 結尾收在主和弦
+        tonic_minor = 3 in SCALES[PARENT.get(cfg["scale"], cfg["scale"])]
+        by_bar[ending] = parse_chord("i" if tonic_minor else "I", key, cfg["scale"])
+    legacy = bool(base.get("legacy"))
+    if legacy and not cfg["loop"]:
+        ending = bars - 1                                                   # 舊腳本：最後一小節一定是主和弦，只有一小節也一樣
+        by_bar[ending] = parse_chord("i" if 3 in SCALES[PARENT.get(cfg["scale"], cfg["scale"])] else "I", key, cfg["scale"])
+    intro = 0 if cfg["loop"] or legacy else 2 if bars >= 8 else 1 if bars >= 5 else 0
+    body_end = bars if ending is None else ending
+    sections = ([{"bar": 0, "name": "intro"}] if intro else []) + [{"bar": intro, "name": "main"}]
+    if cfg["loop"]:
+        sections = [{"bar": b, "name": f"cycle-{b // len(chords) + 1}"} for b in range(0, bars, len(chords))]
+    elif ending is not None:
+        sections.append({"bar": ending, "name": "ending"})
+    events = {name: [] for name in LAYERS}
+    for bar, chord in enumerate(by_bar):
+        at = bar * BEATS_PER_BAR
+        long_hold = BEATS_PER_BAR if bar != ending else BEATS_PER_BAR * 1.5
+        if legacy:                                                          # 舊編排：墊底 60 起的三個音、低音在第 1、3 拍
+            beat_s = 60.0 / cfg["bpm"]
+            events["pad"] += [(at, BEATS_PER_BAR + 0.9 / beat_s, 60 + key + (chord["root"] - key) % 12 + t, 1.0)
+                              for t in chord["tones"][:3]]
+            bass_beats = 1.0 if base["bass"][2] == "half-short" else 2.0
+            events["bass"] += [(at + half, bass_beats, 36 + key + (chord["root"] - key) % 12, 1.0) for half in (0, 2)]
+            if base["perc"][1] == "ticks":
+                events["perc"] += [(at + b, 0, "hat", 1.0) for b in (1, 3)]
+            continue
+        for pitch in sorted(in_window((chord["root"] + t) % 12, 55) for t in chord["tones"]):
+            events["pad"].append((at, long_hold, pitch, 1.0))
+        root = in_window(chord["root"], 36)
+        pattern = base["bass"][2] if bar != ending else "long"
+        if pattern == "long":
+            events["bass"].append((at, long_hold, root, 1.0))
+        elif pattern == "half":
+            events["bass"] += [(at, 1.8, root, 1.0), (at + 2, 1.8, root, 0.85)]
+        else:                                                               # pulse：八分音符，後半拍輕一點
+            events["bass"] += [(at + s * 0.5, 0.45, root, 1.0 if s % 2 == 0 else 0.6) for s in range(8)]
+        if intro <= bar < body_end and base["perc"][1] != "none":
+            if base["perc"][1] == "kick-hat":
+                events["perc"] += [(at + b, 0, "kick", 1.0) for b in (0, 2)] + [(at + b + 0.5, 0, "hat", 0.5) for b in range(4)]
+            else:
+                events["perc"] += [(at + s * 0.5, 0, "shaker", 0.7 if s % 2 else 0.4) for s in range(8)]
+    if legacy:
+        events["lead"] = write_pattern(by_bar, rng, 0, bars, base["lead"][3], base["lead"][4], 60.0 / cfg["bpm"], key)
+        return {"by_bar": by_bar, "sections": [{"bar": 0, "name": "main"}], "events": events, "ending": ending, "intro": 0}
+    if base["lead"][2] == "arp":
+        events["lead"] = write_arp(by_bar, rng, intro, body_end, base["lead"][3])
+    else:
+        events["lead"] = write_melody(by_bar, key, cfg["scale"], base["lead"][3], rng, intro, body_end)
+    if ending is not None:                                                  # 最後一個音：主音，和結尾的和弦一起停住
+        tonic = nearest([p for p in range(62, 82) if p % 12 == key], events["lead"][-1][2] if events["lead"] else 69)
+        events["lead"].append((ending * BEATS_PER_BAR, BEATS_PER_BAR, tonic, 0.9))
+    return {"by_bar": by_bar, "sections": sections, "events": events, "ending": ending, "intro": intro}
+
+
+def render(cfg: dict, score: dict) -> tuple[list[float], list[float]]:
+    """把排好的音符算成左右聲道（還沒調響度）。"""
+    base, rng = STYLES[cfg["style"]], random.Random(cfg["seed"] * 7919 + 1)
+    beat = 60.0 / cfg["bpm"]
+    length = int(round(cfg["seconds"] * SR))
+    span = int(round((cfg["bars"] * BEATS_PER_BAR * beat + TAIL_S) * SR)) + 1
+    span = max(span, length)
+    buses = {name: array("d", bytes(8 * span)) for name in (*LAYERS, "fx")}
+    timbre = {"pad": base["pad"][0], "bass": base["bass"][0], "lead": base["lead"][0]}
+    level = base.get("levels") or {"pad": 0.16 * base["pad"][1], "bass": 0.22 * base["bass"][1], "lead": 0.2 * base["lead"][1],
+                                   "perc": 0.22 * base["perc"][0]}
+    drums = {kind: drum(kind, rng) for kind in ("kick", "hat", "shaker")}
+    for name in ("pad", "bass", "lead"):
+        if not cfg["layers"][name]:
+            continue
+        for at, beats, pitch, force in score["events"][name]:
+            add(buses[name], tone(pitch, beats * beat, timbre[name]), at * beat, level[name] * cfg["layers"][name] * force)
+    if cfg["layers"]["perc"]:
+        for at, _, kind, force in score["events"]["perc"]:
+            add(buses["perc"], drums[kind], at * beat, level["perc"] * cfg["layers"]["perc"] * force * (1.6 if kind == "kick" else 1.0))
+    for at in cfg["hits"]:                                                  # 強調的鈴聲：主音高三個八度
+        add(buses["fx"], tone(84 + KEYS[cfg["key"]], 2.6, "bell"), at, 0.10)
+    for at in cfg["whoosh"]:                                                # 轉場的掃頻聲：在那個時間點前 0.6 秒開始
+        add(buses["fx"], whoosh(rng), max(0.0, at - 0.6), 0.18)
+    pan = {"pad": 0.0, "bass": 0.0, "lead": 0.18, "perc": -0.12, "fx": 0.1}
+    sends = {"pad": 0.8, "bass": 0.0, "lead": 1.0, "perc": 0.3, "fx": 0.5}
+    left, right = [0.0] * span, [0.0] * span
+    send = [0.0] * span
+    for name, bus in buses.items():
+        gl = math.cos((pan[name] + 1) * math.pi / 4) * math.sqrt(2)
+        gr = math.sin((pan[name] + 1) * math.pi / 4) * math.sqrt(2)
+        left = [a + gl * b for a, b in zip(left, bus)]
+        right = [a + gr * b for a, b in zip(right, bus)]
+        if sends[name]:
+            send = [a + sends[name] * b for a, b in zip(send, bus)]
+    if base["reverb"]:
+        amount = base["reverb"]
+        left = [a + amount * b for a, b in zip(left, space(send, 0))]
+        right = [a + amount * b for a, b in zip(right, space(send, 23))]
+    if base["delay"]:
+        lead = list(buses["lead"])
+        d = int(round(0.75 * beat * SR))                                    # 附點八分音符的回聲
+        left = [a + base["delay"] * b for a, b in zip(left, echo(lead, d, 0.35))]
+        right = [a + base["delay"] * b for a, b in zip(right, echo(lead, d + int(0.5 * beat * SR), 0.35))]
+    if cfg["loop"]:                                                         # 超過長度的餘音折回開頭：接起來和連續播放一樣
+        for channel in (left, right):
+            for start in range(length, span, length):
+                tail = channel[start:start + length]
+                channel[:len(tail)] = [a + b for a, b in zip(channel[:len(tail)], tail)]
+        return left[:length], right[:length]
+    left, right = left[:length], right[:length]
+    fin, fout = int(cfg["fade_in"] * SR), int(min(cfg["fade_out"], cfg["seconds"] / 2) * SR)
+    if fin or fout:
+        gain = [min(1.0, (i + 1) / fin if fin else 1.0, (length - i) / fout if fout else 1.0) for i in range(length)]
+        gain = [0.5 - 0.5 * math.cos(math.pi * g) if g < 1 else 1.0 for g in gain]           # 餘弦形的淡入淡出
+        left, right = [a * g for a, g in zip(left, gain)], [a * g for a, g in zip(right, gain)]
+    return left, right
+
+
+def master(left: list[float], right: list[float], target: float) -> tuple[list[float], list[float], dict]:
+    """調到目標響度，但峰值不超過上限；回傳量到的數字。"""
+    lufs = loudness.integrated_lufs(left, right, SR)
+    peak = max(max(map(abs, left)), max(map(abs, right))) or 1e-9
+    ceiling = 10 ** (PEAK_CEILING_DB / 20)
+    if lufs == float("-inf"):
+        if peak <= 1e-6:
+            raise Stop("算出來是靜音（每一層都關掉了？）")
+        gain = 0.5 * ceiling / peak                      # 不到 0.4 秒量不出響度：只照峰值定音量
+        return [v * gain for v in left], [v * gain for v in right], {
+            "lufs": None, "target_lufs": target, "peak_dbfs": round(20 * math.log10(peak * gain), 2),
+            "true_peak_dbfs": round(20 * math.log10(peak * gain), 2), "held_by_peak": True}
+    gain = min(10 ** ((target - lufs) / 20), ceiling / peak)
+    left, right = [v * gain for v in left], [v * gain for v in right]
+    true = max(loudness.true_peak(left), loudness.true_peak(right))
+    if true > ceiling:                                                       # 取樣點之間的峰值也壓在上限內
+        fix = ceiling / true
+        left, right, gain, true = [v * fix for v in left], [v * fix for v in right], gain * fix, ceiling
+    measured = lufs + 20 * math.log10(gain)
+    return left, right, {"lufs": round(measured, 2), "target_lufs": target, "peak_dbfs": round(20 * math.log10(peak * gain), 2),
+                         "true_peak_dbfs": round(20 * math.log10(true), 2),
+                         "held_by_peak": measured < target - 0.1}
+
+
+def seam_jump(left: list[float], right: list[float]) -> dict:
+    """循環接點：最後一個取樣接回第一個取樣的落差，和檔案裡相鄰取樣最大的落差比。"""
+    jump = max(abs(left[0] - left[-1]), abs(right[0] - right[-1]))
+    inside = max(max(abs(b - a) for a, b in zip(ch, ch[1:])) for ch in (left, right)) or 1e-12
+    return {"jump": round(jump, 6), "largest_step_inside": round(inside, 6), "ratio": round(jump / inside, 3)}
+
+
+def pcm_bytes(left: list[float], right: list[float], bits: int) -> bytes:
+    top = 2 ** (bits - 1) - 1
+    if bits == 16:
+        data = array("h", bytes(4 * len(left)))
+        data[0::2] = array("h", [int(round(max(-1.0, min(1.0, v)) * top)) for v in left])
+        data[1::2] = array("h", [int(round(max(-1.0, min(1.0, v)) * top)) for v in right])
+        if sys.byteorder == "big":
+            data.byteswap()
+        return data.tobytes()
+    out = bytearray()
+    for a, b in zip(left, right):
+        out += int(round(max(-1.0, min(1.0, a)) * top)).to_bytes(3, "little", signed=True)
+        out += int(round(max(-1.0, min(1.0, b)) * top)).to_bytes(3, "little", signed=True)
+    return bytes(out)
+
+
+def sidecar(cfg: dict, score: dict, name: str, frames: int, measured: dict, seam: dict | None, preview: bool) -> dict:
+    beat = 60.0 / cfg["bpm"]
+    bar = BEATS_PER_BAR * beat
+    seconds = frames / SR
+    bar_times = [round(b * bar, 4) for b in range(cfg["bars"]) if b * bar < seconds]
+    changes, last = [], None
+    for b, chord in enumerate(score["by_bar"]):
+        if chord["name"] != last and b * bar < seconds:
+            changes.append({"t": round(b * bar, 4), "bar": b + 1, "chord": chord["name"]})
+        last = chord["name"]
+    return {"format": "bgm-synth/1", "file": name, "duration_s": round(seconds, 4), "sample_rate": SR, "channels": 2, "bits": cfg["bits"],
+            "style": cfg["style"], "bpm": cfg["bpm"], "key": cfg["key"], "scale": cfg["scale"], "progression": cfg["progression"],
+            "seed": cfg["seed"], "loop": cfg["loop"], "preview": preview, "layers": cfg["layers"], "bars": cfg["bars"],
+            "beats_per_bar": BEATS_PER_BAR, "beat_s": round(beat, 4), "bar_s": round(bar, 4),
+            "beat_times": [round(i * beat, 4) for i in range(int(seconds / beat + 1e-9) + 1) if i * beat < seconds],
+            "bar_times": bar_times, "downbeat_times": bar_times, "drop_s": None,
+            "chord_changes": changes,
+            "sections": [{"t": round(s["bar"] * bar, 4), "bar": s["bar"] + 1, "name": s["name"]} for s in score["sections"] if s["bar"] * bar < seconds],
+            "measured": measured, "loop_seam": seam,
+            "hits": cfg["hits"], "whoosh": cfg["whoosh"],
+            "licence": "original output of bgm_synth.py; written by rules from this configuration and seed, no third-party material",
+            "library": library_fields(cfg, seconds)}
+
+
+def library_fields(cfg: dict, seconds: float) -> dict:
+    """收進配樂素材庫時要填的欄位。這支不入庫：交付前問過使用者、他同意才收（全域規則〈影片素材先用自己的庫〉）。"""
+    style = STYLES[cfg["style"]]
+    return {"asked": False, "title": f"{style['name']} {cfg['key']} {cfg['scale']} {cfg['bpm']:g}BPM seed{cfg['seed']}",
+            "source": "自己用程式產生（code-animation-video 的 bgm_synth.py）", "source_url": None,
+            "licence": "own", "licence_label": "自有（程式照設定與種子產生，沒有第三方素材）", "credit_required": False,
+            "creator": "", "bpm": cfg["bpm"], "key": cfg["key"], "scale": cfg["scale"], "style": cfg["style"], "style_name": style["name"],
+            "duration_s": round(seconds, 3), "loop": cfg["loop"],
+            "keywords": [cfg["style"], "synth", "instrumental", "generated", cfg["scale"], "loop" if cfg["loop"] else "bed"],
+            "remake": {k: cfg[k] for k in ("style", "bpm", "key", "scale", "progression", cfg.get("length_by", "bars"), "seed", "loop", "layers",
+                                           "target_lufs", "bits", "fade_in", "fade_out", "hits", "whoosh")}}
+
+
+def free_name(out: Path, keep_both: bool) -> Path:
+    """輸出檔（或它的 .json）已經在：不蓋。--keep-both 才另外取一個沒人用的名字。"""
+    taken = lambda p: p.exists() or p.with_suffix(".json").exists()  # noqa: E731
+    if not taken(out):
+        return out
+    if not keep_both:
+        raise Stop(f"輸出已經在，不覆寫：{out}（或旁邊的 {out.with_suffix('.json').name}）。換一個檔名，或加 --keep-both 另存成 {out.stem}-2{out.suffix}")
+    number = 2
+    while taken(out.with_name(f"{out.stem}-{number}{out.suffix}")):
+        number += 1
+    return out.with_name(f"{out.stem}-{number}{out.suffix}")
+
+
+def build(raw: dict, preview_seconds: float | None = None) -> tuple[bytes, dict, dict]:
+    """設定 → (PCM 位元組, 對拍資訊, 補齊後的設定)。不寫檔。"""
+    cfg = settle(raw)
+    score = plan(cfg)
+    if preview_seconds is not None:                    # 只算前幾秒：同一份樂譜，音訊截短，不另外收尾
+        bar_s = BEATS_PER_BAR * 60.0 / cfg["bpm"]
+        short = min(cfg["seconds"], preview_seconds)
+        keep = max(1, math.ceil(short / bar_s))
+        cfg = dict(cfg, seconds=short, bars=min(cfg["bars"], keep), loop=False, fade_in=0.2, fade_out=min(1.0, short / 4))
+        limit = cfg["bars"] * BEATS_PER_BAR
+        score = dict(score, by_bar=score["by_bar"][:cfg["bars"]],
+                     events={k: [e for e in v if e[0] < limit] for k, v in score["events"].items()},
+                     sections=[s for s in score["sections"] if s["bar"] < cfg["bars"]])
+    left, right = render(cfg, score)
+    left, right, measured = master(left, right, cfg["target_lufs"])
+    seam = seam_jump(left, right) if cfg["loop"] else None
+    return pcm_bytes(left, right, cfg["bits"]), {"cfg": cfg, "score": score, "measured": measured, "seam": seam, "frames": len(left)}, cfg
+
+
+def read_options(a) -> dict:
+    raw: dict = {}
+    if a.config:
+        try:
+            raw = json.loads(Path(a.config).read_text(encoding="utf-8-sig"))
+        except OSError as error:
+            raise Stop(f"讀不了設定檔 {a.config}：{error.strerror or error}")
+        except ValueError as error:
+            raise Stop(f"設定檔不是合法的 JSON：{error}")
+        if not isinstance(raw, dict):
+            raise Stop("設定檔最外層要是一個 JSON 物件")
+    for name in ("style", "bpm", "key", "scale", "progression", "seed", "target_lufs", "bits", "fade_in", "fade_out", "hits", "whoosh"):
+        value = getattr(a, name, None)
+        if value is not None:
+            raw[name] = value
+    if a.loop:
+        raw["loop"] = True
+    if a.command == "make":
+        if a.seconds is not None or a.bars is not None:
+            raw.pop("seconds", None)
+            raw.pop("bars", None)
+        if a.seconds is not None:
+            raw["seconds"] = a.seconds
+        if a.bars is not None:
+            raw["bars"] = a.bars
+    elif "seconds" not in raw and "bars" not in raw:
+        raw["bars"] = 8                                  # 試聽沒給長度時，樂譜先排 8 小節再截前幾秒
+    if a.layer:
+        layers = dict(raw.get("layers") or {}) if isinstance(raw.get("layers", {}), dict) else raw["layers"]
+        for item in a.layer:
+            name, _, value = item.partition("=")
+            if not _:
+                raise Stop(f"--layer 要寫成 名稱=on|off|音量：{item}")
+            text = value.strip().lower()
+            try:
+                layers[name.strip()] = True if text == "on" else False if text == "off" else float(text)
+            except ValueError:
+                raise Stop(f"--layer {name} 的值要是 on、off 或 0 到 2 的數字：{value}")
+        raw["layers"] = layers
+    return raw
+
+
+def make(a) -> int:
+    raw = read_options(a)
+    out = Path(a.out)
+    if out.suffix.lower() != ".wav":
+        raise Stop("--out 要是 .wav")
+    preview = a.command == "preview"
+    if preview and not (math.isfinite(a.seconds) and 0 < a.seconds <= MAX_SECONDS):
+        # -1 和 0 算到一半當掉；nan 會做出整段卻標成試聽
+        raise Stop(f"試聽的 --seconds 要大於 0、最多 {MAX_SECONDS}（收到 {a.seconds:g}）")
+    target = free_name(out, a.keep_both)
+    data, made, cfg = build(raw, a.seconds if preview else None)
+    info = sidecar(made["cfg"], made["score"], target.name, made["frames"], made["measured"], made["seam"], preview)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(target), "wb") as wav:
+        wav.setnchannels(2)
+        wav.setsampwidth(cfg["bits"] // 8)
+        wav.setframerate(SR)
+        wav.writeframes(data)
+    target.with_suffix(".json").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    m = info["measured"]
+    print(f"bgm={target} style={cfg['style']}（{STYLES[cfg['style']]['name']}） duration_s={info['duration_s']:.3f} bars={info['bars']} "
+          f"bpm={cfg['bpm']:g} key={cfg['key']} {cfg['scale']} seed={cfg['seed']}" + (" preview" if preview else "") + (" loop" if cfg["loop"] else ""))
+    print(f"loudness lufs={m['lufs']} target={m['target_lufs']} peak_dbfs={m['peak_dbfs']} true_peak_dbfs={m['true_peak_dbfs']}"
+          + ("（峰值先碰到上限，所以比目標小聲）" if m["held_by_peak"] else ""))
+    if info["loop_seam"]:
+        s = info["loop_seam"]
+        print(f"loop seam jump={s['jump']} largest_step_inside={s['largest_step_inside']} ratio={s['ratio']}（1 以下＝接點不比檔案裡任何一步大）")
+    print(f"chords={' '.join(c['chord'] for c in info['chord_changes'])}")
+    print(f"sidecar={target.with_suffix('.json')}")
+    print(f"check_render_beats={','.join(f'{t:g}' for t in info['downbeat_times'])}")
+    if not preview:
+        print("LIBRARY  這是素材庫以外的配樂：交付前和其他庫外素材一起列出來，問使用者要不要收進配樂素材庫；同意才收，不自動入庫"
+              "（入庫要填的欄位在 .json 的 library；做法見 references/bgm-synth.md）")
+    print("NOTE  好不好聽程式量不出來：先給使用者試聽再往下做；和旁白混音交給混音流程（配樂要比人聲低）")
+    return 0
+
+
+def beats(a) -> int:
+    try:
+        info = json.loads(Path(a.sidecar).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise Stop(f"讀不了對拍資訊 {a.sidecar}：{error}")
+    not_ours = f"{a.sidecar} 不是 bgm_synth.py 的對拍資訊（要的是 make 寫在 WAV 旁邊的那份 .json）"
+    if not isinstance(info, dict):
+        raise Stop(not_ours)
+    rows = info.get({"downbeats": "downbeat_times", "beats": "beat_times", "chords": "chord_changes", "sections": "sections"}[a.which])
+    try:
+        times = [row["t"] for row in rows] if a.which in ("chords", "sections") else rows
+        line = ",".join(f"{float(t):g}" for t in times) if isinstance(rows, list) else None
+    except (TypeError, ValueError, KeyError):
+        line = None
+    if line is None:
+        raise Stop(not_ours)
+    print(line)
+    return 0
+
+
+def show(_a) -> int:
+    print("風格（--style）：")
+    for key, s in STYLES.items():
+        if s.get("legacy"):
+            continue
+        on = [n for n in LAYERS if (s[n][1] if n != "perc" else s[n][0])]
+        print(f"  {key:12} {s['name']}｜{s['use']}｜預設 {s['bpm']} BPM、{s['scale']}、{s['progression']}｜層：{'、'.join(on)}")
+    print("相容預設（synth_score.py 原本的四種情緒，編排照舊、沒有殘響；舊指令與舊專案用）：")
+    for key, s in STYLES.items():
+        if s.get("legacy"):
+            print(f"  {key:12} {s['name']}｜預設 {s['bpm']} BPM；大調 {s['progression']}、小調 {s['progression_minor']}")
+    print("強調與轉場（--hits 秒,秒　--whoosh 秒,秒）：鈴聲放在那幾秒；掃頻聲在那幾秒前 0.6 秒開始")
+    print("音階（--scale）：" + "、".join(SCALES))
+    print("音色層（--layer 名稱=on|off|音量）：pad 和聲墊底、bass 低音、lead 琶音或旋律、perc 輕打擊")
+    print("和弦進行（--progression）：級數 I-V-vi-IV、i-VI-III-VII、ii7-V7-Imaj7；或和弦名 C-G-Am-F")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    sub.add_parser("list", help="列出風格預設")
+    for name, text in (("make", "產生配樂"), ("preview", "只產生前幾秒試聽")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--config", help="設定 JSON；命令列的旗標會蓋過它")
+        p.add_argument("--style", help="風格預設（list 看有哪些）")
+        p.add_argument("--bpm", type=float)
+        p.add_argument("--key", help="C、F#、Bb…（預設 C）")
+        p.add_argument("--scale", help="、".join(SCALES))
+        p.add_argument("--progression", help='"I-V-vi-IV" 或 "C-G-Am-F"')
+        p.add_argument("--seconds", type=float, default=8.0 if name == "preview" else None,
+                       help="試聽幾秒（預設 8）" if name == "preview" else "影片長度：湊整小節，最後一小節收在主和弦，檔長就是這個秒數")
+        if name == "make":
+            p.add_argument("--bars", type=int, help="直接給小節數（和 --seconds 擇一）")
+        p.add_argument("--seed", type=int)
+        p.add_argument("--loop", action="store_true", help="可無縫循環：整數小節、不淡入淡出、餘音折回開頭")
+        p.add_argument("--layer", action="append", metavar="名稱=on|off|音量", help="pad、bass、lead、perc；可重複")
+        p.add_argument("--target-lufs", dest="target_lufs", type=float)
+        p.add_argument("--bits", type=int, choices=(16, 24))
+        p.add_argument("--fade-in", dest="fade_in", type=float)
+        p.add_argument("--fade-out", dest="fade_out", type=float)
+        p.add_argument("--hits", help="要強調的時間點（秒，逗號分隔）：各放一聲鈴")
+        p.add_argument("--whoosh", help="轉場的時間點（秒，逗號分隔）：各放一聲掃頻")
+        p.add_argument("--out", required=True, help="輸出 .wav；已經在就停下")
+        p.add_argument("--keep-both", action="store_true", help="輸出已經在時另存成 <名>-2.wav，不蓋原檔")
+    b = sub.add_parser("beats", help="把對拍資訊印成逗號分隔的秒數（給 check_render.py --beats）")
+    b.add_argument("sidecar")
+    b.add_argument("--which", default="downbeats", choices=("downbeats", "beats", "chords", "sections"))
+    try:
+        a = ap.parse_args(argv)
+    except SystemExit as exc:
+        return 2 if exc.code not in (0, None) else 0
+    try:
+        return {"list": show, "make": make, "preview": make, "beats": beats}[a.command](a)
+    except Stop as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_BGM_SYNTH_PY_DFFC633FC2
+
 # code-animation-video/scripts/check_render.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/check_render.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/check_render.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_CHECK_RENDER_PY_50C0E10D81'
@@ -8848,6 +9987,15 @@ and away from the old record nothing is left); a move to MPEG-TS with the tags g
 before it is measured; a record renamed or cleared away. A render with --no-gate writes no tag (HyperFrames
 writes that file): its flag follows by SHA-256 and picture only. Such a film is a new, unmeasured file; what
 it was made from is then for the person delivering it to say.
+The "preview" flag (--project: the film is not what the pages draw now) is written into the film's own comment
+tag as well, `gate-skipped gate=preview by=check_render.py at=<time>`, since 2027-01-01: the streams are copied
+as they are into a new file with that tag, which takes the film's name in one step (.mp4 .m4v .mov .mkv .webm;
+the file's SHA-256 changes, its picture_sha256, its times and its rights do not; the record is of the file as it
+is afterwards). A plain copy into any folder, measured there without --project, so reads FLAGGED. A later check
+against a project whose preview the film matches, with no page newer, takes the flag back and the tag out again.
+Where the tag cannot be written (another container, a read-only film, a copy that does not come out the same) the
+warning says so and the flag is in the record only. Not caught, as above: the tags stripped AND the film moved
+away from its record; a copy made before the film was first measured against its project.
 
 A second check of the same file is not a way to a PASS. When the record beside the film is of this very file
 (or a record nearby is of the same bytes under another name), this run is held to what that one asked as well:
@@ -8886,7 +10034,9 @@ delivered by mistake. It is a JSON file anyone can edit: --status checks it agai
 slip (a result typed over), not somebody who edits both. It is no signature.
 
 --loudness (narrated explainers) also measures integrated loudness and true peak
-(EBU R128) against a target, default -14 LUFS +/-1 LU and true peak <= -1 dBFS. Leave it
+(EBU R128) against a target, default -14 LUFS +/-1 LU and true peak <= -1.5 dBFS (TRUE_PEAK_MAX: the
+same ceiling voice-reply's verify_voice_delivery.py holds a film to; until 2027-01-01 it was -1 here, and one
+film at -1.3 passed this check and failed that one). Leave it
 off for a user's own song: its loudness is not ours to change.
 
 With an audio stream it also draws waveform.png: the whole soundtrack on the picture's time
@@ -9070,10 +10220,23 @@ def level_db(samples) -> float:
 
 
 def sound_step(video: Path, index: int, at: float) -> tuple[float, float] | None:
-    """(dBFS just before, just after) a cut: CUT_WINDOW seconds on each side, CUT_SKIP left out around the cut itself."""
-    reach = CUT_WINDOW + CUT_SKIP
+    """(dBFS just before, after) a cut. Right at the cut: CUT_WINDOW seconds on each side, CUT_SKIP left out around it.
+    A level that changes a little late is looked for as well (an audio frame is 21 ms, a `volume` switch landed 25 ms
+    late in the real-footage test V11 and went unseen), and only where it reads as one level giving way to another.
+    In a film of somebody talking, a pause or a word starts within 0.2 s of almost any moment (measured 2027-01-01: a
+    reading with 24 arbitrary cut times, 4 steps right at the cut and 8 more found late when two windows were enough),
+    so all of this has to hold, from one of the CUT_LATE seconds after the cut:
+      - the sound before the cut is a level: the window before the one compared is within CUT_STEP_DB of it (a dip
+        between two syllables is not);
+      - it holds until the change: the window that ends just before is within CUT_LATE_HELD_DB of that level (a word
+        that dies away is not);
+      - the new level lasts, and is a level: every window of the CUT_LATE_LASTS seconds that follow stands CUT_STEP_DB
+        away, on the same side, and they are within CUT_STEP_DB of each other (a pause that ends, one short dip or
+        burst, or a line that starts after a pause, is not).
+    The first of those windows is the level returned."""
+    reach = 2 * CUT_WINDOW + CUT_SKIP
     start = max(0.0, at - reach)
-    done = subprocess.run([tool("ffmpeg"), "-v", "error", "-ss", f"{start:.4f}", "-t", f"{at - start + reach:.4f}",
+    done = subprocess.run([tool("ffmpeg"), "-v", "error", "-ss", f"{start:.4f}", "-t", f"{at - start + CUT_LATE[-1] + CUT_LATE_LASTS + 0.01:.4f}",
                            "-i", str(video.resolve()), "-map", f"0:{index}", "-ac", "1", "-ar", str(CUT_RATE),
                            "-f", "s16le", "-"], capture_output=True, check=False)
     pcm = array.array("h")
@@ -9083,6 +10246,61 @@ def sound_step(video: Path, index: int, at: float) -> tuple[float, float] | None
     middle = round((at - start) * CUT_RATE)
     skip, window = round(CUT_SKIP * CUT_RATE), round(CUT_WINDOW * CUT_RATE)
     before, after = pcm[max(0, middle - skip - window):max(0, middle - skip)], pcm[middle + skip:middle + skip + window]
+    if len(before) < window // 2 or len(after) < window // 2:
+        return None
+    was, now = round(level_db(before), 1), round(level_db(after), 1)
+    if abs(was - now) < CUT_STEP_DB:
+        now = late_step(pcm, middle, was) or now
+    return was, now
+
+
+def late_step(pcm, middle: int, was: float) -> float | None:
+    """The level a cut's sound changes to a little after the cut, when that is a step in level (see sound_step)."""
+    skip, window = round(CUT_SKIP * CUT_RATE), round(CUT_WINDOW * CUT_RATE)
+    earlier = pcm[max(0, middle - skip - 2 * window):max(0, middle - skip - window)]
+    if len(earlier) < window or abs(level_db(earlier) - was) >= CUT_STEP_DB:
+        return None
+    grid = round((CUT_LATE[1] - CUT_LATE[0]) * CUT_RATE)      # the change came after the moment looked at before this one
+    for late in CUT_LATE:
+        first = middle + round(late * CUT_RATE)
+        run = [pcm[first + n * window:first + (n + 1) * window] for n in range(round(CUT_LATE_LASTS / CUT_WINDOW))]
+        if len(run[-1]) < window:
+            return None                                        # the film ends before the new level has lasted
+        if abs(level_db(pcm[max(0, first - grid - window):first - grid]) - was) >= CUT_LATE_HELD_DB:
+            continue
+        levels = [round(level_db(part), 1) for part in run]
+        if (all(abs(was - level) >= CUT_STEP_DB for level in levels) and len({level > was for level in levels}) == 1
+                and max(levels) - min(levels) < CUT_STEP_DB):
+            return levels[0]
+    return None
+
+
+def edge_levels(video: Path, index: int, start: float, end: float) -> tuple[float, float] | None:
+    """(dBFS right before a silence, right after it): EDGE_WINDOW seconds on each side. A pause between two lines fades
+    into the silence and out of it; sound that was cut away stands at full level on both edges."""
+    reach = EDGE_WINDOW + 0.01
+    first = max(0.0, start - reach)
+    done = subprocess.run([tool("ffmpeg"), "-v", "error", "-ss", f"{first:.4f}", "-t", f"{end - first + reach:.4f}",
+                           "-i", str(video.resolve()), "-map", f"0:{index}", "-ac", "1", "-ar", str(CUT_RATE),
+                           "-f", "s16le", "-"], capture_output=True, check=False)
+    pcm = array.array("h")
+    pcm.frombytes(done.stdout[:len(done.stdout) // 2 * 2])
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    quiet = [i for i, s in enumerate(pcm) if -4 < s < 4]      # a lossy codec leaves a count or two where there was nothing
+    if not quiet:
+        return None
+    # the longest run of zero samples is the hole itself; its edges are exact, silencedetect's are not
+    runs, run_start, prev = [], quiet[0], quiet[0]
+    for i in quiet[1:]:
+        if i != prev + 1:
+            runs.append((run_start, prev))
+            run_start = i
+        prev = i
+    runs.append((run_start, prev))
+    a, b = max(runs, key=lambda r: r[1] - r[0])
+    window = round(EDGE_WINDOW * CUT_RATE)
+    before, after = pcm[max(0, a - window):a], pcm[b + 1:b + 1 + window]
     if len(before) < window // 2 or len(after) < window // 2:
         return None
     return round(level_db(before), 1), round(level_db(after), 1)
@@ -9147,6 +10365,7 @@ def now_stamp() -> str:
 SKIP_MARK = ".gate-skipped.json"   # beside a film made past a gate, when the script that made it could not reach --flag
 MARK_TAG = re.compile(r"gate-skipped gate=(?P<gate>[\w.-]+)(?:\s+by=(?P<by>\S+))?(?:\s+at=(?P<at>\S+))?")
 PASS_TAG = re.compile(r"gate-passed gate=(?P<gate>[\w.-]+)\s+srt=(?P<sha>[0-9a-f]{64})")
+TAG_SUFFIXES = (".mp4", ".m4v", ".mov", ".mkv", ".webm")   # containers whose comment tag retag() writes and reads back
 SUBTITLE_GATE = Path(__file__).resolve().parents[2] / "video-processing-automation" / "scripts" / "subtitle_gate.py"
 FIELDS = {"size": ("width", "height", "size_from"), "fps": ("fps", "fps_from"), "duration": ("expect_duration", "tolerance", "duration_fail"),
           "source": ("source", "source_sha256"), "audio": ("audio", "audio_sha256"), "project": ("project",),
@@ -9218,6 +10437,70 @@ def container_marks(meta: dict, have: list[dict]) -> list[dict]:
                               "reason": f"the file's own {key} tag says it was made past this gate (it, or the film it was made from)",
                               "seen_in": "container tag"})
     return found
+
+
+def tag_says(meta: dict, gate: str) -> bool:
+    """The film's own tags carry a gate-skipped mark for this gate."""
+    return any(m.group("gate") == gate for value in ((meta.get("format") or {}).get("tags") or {}).values()
+               for m in MARK_TAG.finditer(str(value)))
+
+
+def retag(video: Path, tags: dict[str, str], gate: str, there: bool) -> str | None:
+    """Write these container tags into the film without touching a stream: every stream is copied as it is into a new
+    file beside the film, the copy is held against the film (the same picture packets, the same streams, the same
+    length, the mark for `gate` there or gone as asked) and only then takes the film's name in one step, with the
+    film's times and rights. Returns why nothing was changed, else None. The bytes of the film change (its SHA-256),
+    its picture_sha256 does not."""
+    video = Path(video)
+    if video.suffix.lower() not in TAG_SUFFIXES:
+        return f"a {video.suffix or 'nameless'} file keeps no comment tag this script writes ({', '.join(TAG_SUFFIXES)} do)"
+    if video.is_symlink() or not os.access(video, os.W_OK) or not os.access(video.parent, os.W_OK):
+        return "the film is a link, or it or its folder cannot be written"
+    fresh = video.with_name(f".{video.stem}.tagging-{os.getpid()}{video.suffix}")
+    try:
+        was, picture, kept = probe(video), picture_key(video), os.stat(video)
+        front = ["-movflags", "+faststart"] if video.suffix.lower() in (".mp4", ".m4v", ".mov") else []
+        done = subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(video.resolve()), "-map", "0", "-c", "copy",
+                               "-map_metadata", "0", *[x for key, value in tags.items() for x in ("-metadata", f"{key}={value}")],
+                               *front, str(fresh.resolve())], capture_output=True, text=True, errors="replace", check=False,
+                              stdin=subprocess.DEVNULL)
+        if done.returncode or not fresh.is_file():
+            return "ffmpeg could not copy the streams into a new file (" + " ".join((done.stderr or "no message").split())[:200] + ")"
+        now = probe(fresh)
+        shape = [[(s.get("codec_type"), s.get("codec_name"), s.get("width"), s.get("height"), s.get("sample_rate"))
+                  for s in told.get("streams") or []] for told in (was, now)]
+        lengths = [number((told.get("format") or {}).get("duration")) for told in (was, now)]
+        if picture is None or picture_key(fresh) != picture or shape[0] != shape[1] \
+                or None in lengths or abs(lengths[0] - lengths[1]) > 0.05:
+            return "the copy with the new tags is not the same film (its picture, streams or length differ), so it was not used"
+        if tag_says(now, gate) != there:
+            return f"this container did not keep the change to its tags ({video.suffix})"
+        shutil.copymode(video, fresh)
+        os.utime(fresh, ns=(kept.st_atime_ns, kept.st_mtime_ns))   # the film is no newer than it was: "older than its pages" still holds
+        os.replace(fresh, video)
+    except (OSError, SystemExit) as exc:
+        return str(exc) or "the film could not be read or replaced"
+    finally:
+        with contextlib.suppress(OSError):
+            fresh.unlink()                                          # our own copy, when it did not take the film's name
+    return None
+
+
+def mark_in_file(video: Path, meta: dict, gate: str, by: str) -> str | None:
+    """Add `gate-skipped gate=<gate> ...` to the film's own comment tag, so the mark goes where a plain copy of the file
+    goes (container_marks() reads it back). Why it could not be written, else None."""
+    tags = (meta.get("format") or {}).get("tags") or {}
+    old = next((str(value) for key, value in tags.items() if key.lower() == "comment"), "")
+    line = f"gate-skipped gate={gate} by={by} at={datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')}"
+    return retag(video, {"comment": (old + " " + line).strip()}, gate, True)
+
+
+def unmark_in_file(video: Path, meta: dict, gate: str) -> str | None:
+    """Take the gate-skipped mark for this gate out of the film's tags again; whatever else a tag says stays."""
+    mark = re.compile(rf"\s*gate-skipped gate={re.escape(gate)}(?![\w.-])(?:\s+by=\S+)?(?:\s+at=\S+)?")
+    tags = {key: mark.sub("", str(value)).strip() for key, value in ((meta.get("format") or {}).get("tags") or {}).items()
+            if mark.search(str(value))}
+    return retag(video, tags, gate, False) if tags else None
 
 
 def passed_subtitles(video: Path, sha: str) -> Path | None:
@@ -9661,9 +10944,14 @@ QUIET_FEW = 2           # up to this many short silences are dropouts to listen 
 CUT_SAME = 0.1          # two cut times this close are one cut
 CUT_WINDOW, CUT_SKIP, CUT_RATE = 0.05, 0.01, 8000   # sound compared on each side of a cut; left out around it; samples per second
 CUT_STEP_DB, CUT_HEARD_DB = 12.0, -40.0             # a step this large, with the louder side above this, is worth a listen
+CUT_LATE = (0.03, 0.05, 0.07, 0.09, 0.11, 0.13, 0.15, 0.17)   # seconds after a cut from which a level that changed late is looked for (covers a change up to 150 ms late)
+CUT_LATE_LASTS, CUT_LATE_HELD_DB = 0.5, 6.0          # a level that changed late has to last this long; the sound up to the change stays this near the level before the cut
+EDGE_WINDOW, CUT_OFF_DB = 0.02, -35.0               # sound this loud on both edges of a digital silence was cut away, not paused
+HDR_TRANSFERS = ("arib-std-b67", "smpte2084")       # HLG and PQ: only true for 10 bits and more
 CUT_SPOTS = 24          # found cuts that get spot frames; the report lists all of them
 CUT_SOUNDS = 240        # found cuts whose sound is compared on both sides (one short decode each)
 CUT_NEAR = 0.1          # spot frames this far before and after a found cut
+TRUE_PEAK_MAX = -1.5    # true-peak ceiling (dBFS) with --loudness; the one place this number is written (see the docstring)
 SAMPLE_PEAK_WARN = -1.0  # sample peak (dB) from which clipping is worth a look; the true peak needs --loudness
 FLASH_MAX = 0.09        # shorter than this is a stray flash; a flash meant to be seen lasts 0.1 s or more
 FLASH_JUMP = 35.0       # mean luma step into and out of a flash
@@ -9685,6 +10973,7 @@ HOP_LINES = 3           # pixel-hop places printed one by one; the report file k
 END_HOLD_MIN = 1.5      # a last picture that holds for less reads as cut off
 END_HOLD_MAX, END_HOLD_SHARE = 6.0, 0.20   # an ending this long that is also this share of the film
 END_LOOK = 12.0         # seconds before the end that are compared with the last frame
+PREVIEW_FLAG = 2        # this many compared moments off the preview: the film is flagged, not only warned about
 END_SAME = 30.0         # largest pixel step (480 px wide, grey) under which a frame is the last picture; coded stills stay under 15
 COMPARE_W, COMPARE_GRID, COMPARE_FRAMES = 240, 8, 14
 HARMLESS = ("mmco: unref short failure", "co located pocs unavailable", "referenced qt chapter track not found",
@@ -10142,17 +11431,22 @@ def scene_table(args, video: Path, v: dict, project: Path, report: dict, warning
     (content small or to one side, a card that is mostly empty, the same picture in most scenes) only warns."""
     try:
         import scene_measure  # the sibling script; here, so a plain film check does not load it
-        scenes = scene_measure.project_scenes(project)
+        scenes, how = scene_measure.scenes_for(project)
         found = scene_measure.film_scenes(video.resolve(), scenes, min(0.89, max(0.0, args.caption_band)),
                                           v["index"], shown_size(v)) if scenes else None
     except (OSError, ValueError, KeyError, SystemExit) as stop:
         notes.append(f"scenes not measured: {stop}")
         return
     if not found:
-        if scenes:
-            notes.append("scenes not measured: no picture could be read at their moments")
+        # said either way: until 2027-01-01 a one-file project got no table and not a word about why
+        notes.append("scenes not measured: " + ("no picture could be read at their moments" if scenes else
+                     "index.html has no frame hosts and its root has no data-duration; scene_measure.py <film> --at <seconds,...> "
+                     "measures the moments you name"))
         return
     report["project"]["scenes"] = found
+    if how == "sampled":
+        found["sampled"] = True
+        notes.append("scenes: " + scene_measure.SAMPLED_NOTE.format(n=len(found["rows"])))
     warnings.extend(f"layout: {line}" for line in found["warnings"])
     notes.append(f"measured {len(found['rows'])} scene(s), one settled picture each (the `scene` lines below; "
                  "review-loop.md says how to read them)")
@@ -10213,6 +11507,17 @@ def project_checks(args, video: Path, v: dict | None, end: float, fps: float, as
         warnings.append(f"{len(off) - FLASH_LINES} more moments differ from the preview; all are in render_check.json")
     notes.append(f"compared {len(rows)} moments with the project's preview, {len(off)} differ")
     return [r["time"] for r in off]
+
+
+def beat_offsets(beats: list[float], changes: list[float]) -> list[dict]:
+    """[{"change", "beat", "off_ms"}]: each change of picture with the nearest beat; off_ms > 0 is after the beat."""
+    if not beats:
+        return []
+    rows = []
+    for change in sorted(changes):
+        beat = min(beats, key=lambda b: abs(b - change))
+        rows.append({"change": round(change, 3), "beat": round(beat, 3), "off_ms": round((change - beat) * 1000)})
+    return rows
 
 
 def parse_times(text: str, option: str) -> list[float]:
@@ -10371,7 +11676,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--loudness", action="store_true",
                         help="measure integrated loudness / true peak (narrated films)")
     parser.add_argument("--lufs", type=float, default=-14.0, help="integrated loudness target")
-    parser.add_argument("--max-true-peak", type=float, default=-1.0, help="true-peak ceiling (dBFS)")
+    parser.add_argument("--max-true-peak", type=float, default=TRUE_PEAK_MAX, help=f"true-peak ceiling (dBFS, default {TRUE_PEAK_MAX:g})")
     parser.add_argument("--pixel-hops", action="store_true",
                         help="look for text that moves one pixel at a time (pixel_hops.py) on a film longer than 10 minutes too")
     parser.add_argument("--no-pixel-hops", action="store_true", help="skip that check")
@@ -10408,6 +11713,18 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--json and --strict go with --status; --gate and --reason with --flag / --accept-flags")
     if args.duration_fail and not args.expect_duration:
         parser.error("--duration-fail needs --expect-duration <seconds>: without a length to compare with it checks nothing")
+    # nan and inf read as numbers and are no moment of a film: `--beats nan` ran the whole check and fell over at the
+    # end, with the record left at RUNNING (2027-01-01). A wrong command line, said before anything is measured or
+    # written. Text that is no number at all still stops where it did (parse_times(), after the earlier PASS is gone).
+    for name in ("transitions", "beats", "times", "flash_ok", "gap_ok"):
+        option, text = "--" + name.replace("_", "-"), getattr(args, name)
+        try:
+            off = [t for t in text.split(",") if t.strip() and not math.isfinite(float(t))]
+        except ValueError:
+            off = []
+        if off:
+            parser.error(f"{option} takes seconds separated by commas, like 1.5,3; {off[0].strip()!r} is no moment of a film. "
+                         "Nothing was measured")
     for name in ("why", "loosen"):
         weak = ke.reason_problem(getattr(args, name)) if getattr(args, name) else None
         if weak:
@@ -10570,6 +11887,15 @@ def main(argv: list[str] | None = None) -> int:
             errors.append(f"codec {v.get('codec_name')} != {args.codec}")
         if v.get("pix_fmt") != "yuv420p":
             warnings.append(f"pix_fmt {v.get('pix_fmt')}; yuv420p plays everywhere")
+        transfer = str(v.get("color_transfer") or "")
+        report["color_transfer"] = transfer or None
+        if transfer in HDR_TRANSFERS and not re.search(r"p1[0246]|p01[0246]|p9", str(v.get("pix_fmt") or "")):
+            # an HDR source cut or cropped to 8 bits that kept its labels: players that honour the label show it grey and
+            # washed out, the others show it as it is. Passed without a word until 2027-01-01 (real-footage test V03).
+            errors.append(f"the picture is 8-bit ({v.get('pix_fmt')}) but labelled as HDR (color_transfer {transfer}"
+                          + (f", primaries {v.get('color_primaries')}" if v.get("color_primaries") else "")
+                          + "): it will look grey or washed out where the label is believed. Convert it to SDR when encoding "
+                          "(zscale / tonemap to bt709), or write the bt709 labels if the pixels already are SDR")
 
     if not a and not args.silent:
         if source and not source["has_audio"]:
@@ -10832,6 +12158,14 @@ def main(argv: list[str] | None = None) -> int:
                          "the longest one if no pause is meant there")
         else:
             for s, e in unmeant:
+                edges = edge_levels(args.video, a["index"], s, e)
+                if edges and min(edges) > CUT_OFF_DB:
+                    # full level right up to the silence and right after it: the sound was cut away (a clip that lost its
+                    # packets, a mix that filled a hole), not a pause. A warning until 2027-01-01 (real-footage test V10).
+                    errors.append(f"sound is cut off {s:.2f}-{e:.2f}s: {e - s:.2f}s of digital silence with sound at {edges[0]:.0f} dBFS "
+                                  f"right before it and {edges[1]:.0f} dBFS right after (a pause fades in and out). Mix or cut again; "
+                                  f"--gap-ok {s:.2f} with --why \"<reason>\" only when the hole is meant")
+                    continue
                 warnings.append(f"sound drops out {s:.2f}-{e:.2f}s ({e - s:.2f}s of digital silence in the middle of the film); "
                                 f"listen there: a pause between two lines is fine (--gap-ok {s:.2f}), a hole in the music or "
                                 "a word cut off is not")
@@ -10954,11 +12288,76 @@ def main(argv: list[str] | None = None) -> int:
                 flag["accepted"] = {"by": "check_render.py --project", "at": now_stamp(),
                                     "reason": "hf_gate.py's record of these pages is pass, no page is newer than the film, "
                                               "and the film was compared with the project's preview"}
+    # The film is not what these pages draw now: several compared moments differ, or one does while the film is older
+    # than a page or the gate's record is of other pages. Until 2027-01-01 that was warnings and a plain PASS, and the
+    # film was delivered (real-footage test C02: five bars in the film, four in the pages). It is a flag now (gate
+    # "preview"): --status answers FLAGGED and deliver.py wants a reason. A later check against the same project with
+    # nothing differing and no newer page takes it back.
+    rows_seen = told_project.get("compared") or []
+    differing = [r for r in rows_seen if r.get("over")]
+    mine = [f for f in flags if f.get("gate") == "preview" and f.get("project") == expected["project"]]
+    # The flag is also written into the film's own comment tag, the way a burn with --no-gate marks its film: until
+    # 2027-01-01 it stood in the record only, and a plain copy of the film into another folder, measured there without
+    # --project, was a PASS that deliver.py moved (real-footage test N3). The tag changes the file's bytes, not a stream.
+    tagged, retagged, booked = tag_says(meta, "preview"), False, False
+    if expected.get("project") and (len(differing) >= PREVIEW_FLAG
+                                    or differing and (told_project.get("newer_files") or gate_now != "pass")):
+        why = [f"{len(differing)} of {len(rows_seen)} compared moments differ from the project's preview"]
+        if told_project.get("newer_files"):
+            why.append(f"the film is older than {len(told_project['newer_files'])} file(s) of the project")
+        if gate_now != "pass":
+            why.append("hf_gate.py has no passing record of the pages as they are")
+        if not mine:
+            flags.append({"gate": "preview", "by": "check_render.py --project", "reason": "; ".join(why), "at": now_stamp(),
+                          "project": expected["project"]})
+            mine = flags[-1:]
+        kept_out = ""
+        if not tagged and any(not f.get("accepted") for f in mine):
+            booked = ke.untouched(args.video)
+            stuck = mark_in_file(args.video, meta, "preview", "check_render.py")
+            retagged = stuck is None
+            kept_out = (" The mark is written into the file's own comment tag as well, so a copy of this file stays flagged "
+                        "wherever it is measured." if retagged else
+                        f" The mark could NOT be written into the file itself ({stuck}): it is in the record beside the film "
+                        "only, and a copy taken away from this folder will not carry it.")
+        warnings.append("this film is not what the project's pages draw now (" + "; ".join(why) + "): it is flagged, --status "
+                        "answers FLAGGED and deliver.py will not move it. Render again from the pages as they are; or, when "
+                        "the difference is meant, say why with `check_render.py --accept-flags <film> --reason \"...\"`." + kept_out)
+    elif expected.get("project") and rows_seen and not differing and not told_project.get("newer_files"):
+        # every compared moment matches and no page is newer: the flags this project set, and the one the file's own tag
+        # brought along (a copy measured away from its record), are taken back, and the tag with them
+        waiting = [f for f in flags if not f.get("accepted") and (f in mine or f.get("gate") == "preview" and f.get("seen_in") == "container tag")]
+        booked = bool(waiting and tagged) and ke.untouched(args.video)
+        stuck = unmark_in_file(args.video, meta, "preview") if waiting and tagged else None
+        if stuck:
+            notes.append(f"the preview flag stays: the film matches the project's preview now, but the mark could not be taken out "
+                         f"of the file's own tags ({stuck}), and the next check would read it again")
+        elif waiting:
+            retagged = tagged
+            for flag in waiting:
+                flags.remove(flag)
+            notes.append("the preview flag is taken back: every compared moment matches the project's preview now and no page "
+                         "is newer than the film" + (" (the mark is out of the file's own tags too)" if tagged else ""))
+    if retagged:
+        # the film has other bytes now (its tags), the same streams: the record and the report are of the file as it is
+        record.update(video_sha256=ke.digest(args.video), size_bytes=args.video.stat().st_size)
+        if booked:
+            ke.remember(args.video)    # a file a script made stays one: the next render replaces it instead of setting it aside
     report["errors"], report["warnings"], report["notes"] = errors, warnings, notes
     record.update({"result": "FAIL" if errors else "PASS", "errors": len(errors), "warnings": len(warnings),
                    "expectations": expected, "level": level_of(expected), "downgraded": lowered, "flags": flags})
     report.update({k: record[k] for k in ("video_sha256", "size_bytes", "result", "waivers", "expectations", "level")})  # the time stays in the record: a rerun on the same film writes the same report
     report["record"] = str(record_path(args.video).resolve())
+    # How often the picture changes: numbers only, printed as `pace` lines. Never an error or a warning, and a failure
+    # to measure it changes nothing (pace_check.py, 2027-01-01).
+    try:
+        import pace_check
+        report["pace"] = pace_check.measure(args.video)
+    except Exception:  # noqa: BLE001  a side measurement must not stop or fail the check
+        report["pace"] = None
+    # --beats: how far each change of picture is from the nearest beat, in words (until 2027-01-01 the beats were only
+    # lines on waveform.png and the comparison was left to the reader). Numbers only, like the pace lines.
+    report["beat_offsets"] = beat_offsets(beats, transitions or (report["pace"] or {}).get("change_times") or [])
     report_text = json.dumps(report, indent=2, ensure_ascii=False)
     (out_dir / "render_check.json").write_text(report_text, encoding="utf-8")
     kept = own_report(out_dir, args.video)   # a second film checked into this folder writes over render_check.json, not over this
@@ -10984,6 +12383,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"INFO  flash at {f['start']:.3f}s is on the --flash-ok list")
     for line in ((report.get("project") or {}).get("scenes") or {}).get("table", []):
         print(f"scene {line}")
+    if report.get("pace"):
+        for line in pace_check.lines(report["pace"]):
+            print(line)
+    for row in report["beat_offsets"]:
+        print(f"beat  change of picture at {row['change']:.3f}s is {abs(row['off_ms']):.0f} ms "
+              f"{'after' if row['off_ms'] > 0 else 'before' if row['off_ms'] < 0 else 'on'} the nearest beat ({row['beat']:.3f}s)")
+    if beats and not report["beat_offsets"]:
+        print("beat  no change of picture to hold against --beats (no --transitions given and no hard cut measured)")
     for f in shots:
         print(f"frame {f['file']} at {f['time_s']}s")
     if report.get("waveform"):
@@ -11212,8 +12619,10 @@ a pair that is no month and day (24/12) is left alone.
 
 The year, in this order: the one written in the date (115 年 without 民國 is read as 民國); 去年 / 今年 /
 明年 before the date; a four-digit year or 民國 year written shortly before it in the same sentence
-(「2026 年的 12 月 24 日」, 「2026 年度尾牙 12 月 24 日」); --year; else this year and next year are both
-tried, and the date is only a problem when neither fits (the line says which year it fits). A day
+(「2026 年的 12 月 24 日」, 「2026 年度尾牙 12 月 24 日」); --year; else this year. Next year is tried as
+well only when that day of this year is already behind us (a film made in December about 1/12): until
+2027-01-01 both years were always tried, and since the same day a year later is one weekday on, the
+commonest mistake (a weekday one off) passed. The line always says which year was used. A day
 that does not exist (2 月 30 日) is a problem in any year. 「每年 …」 and 「農曆 …」 dates are listed and
 not checked: no single calendar day answers them.
 
@@ -11392,6 +12801,30 @@ def context_year(before: str) -> int | None:
     return found
 
 
+ENUM_BEFORE = re.compile(BARE_BRACKET + r"\s*$")
+MATH_WORDS = re.compile(r"等於|機率|機會|分數|分之|何者|比值|約分|通分|化簡|[=＝+＋×÷<>＜＞]|骰|講義|版次|題號|選項")
+UNIT_AFTER = re.compile(r"\s*(?:\d|[面版拍倍頁題個班組項式層級類種格])")
+
+
+def not_a_date_after_all(text: str, m: re.Match, groups: dict) -> str:
+    """Why a number pair with a bare （三） after it, no year and the wrong weekday may be no date at all: "" when nothing
+    says so. School pages are full of these: 「（一）1/2（二）2/3」 are choices, 「等於 3/4（三）0.75」 a fraction and the
+    next choice, 「1/6（六）面骰」 a chance and a six. Until 2027-01-01 each stopped the render (real-footage test C09)."""
+    before = text[max(0, m.start() - CONTEXT_REACH):m.start()]
+    sentence = SENTENCE_END.split(before)[-1]
+    after = text[m.end():m.end() + 6]
+    if ENUM_BEFORE.search(sentence):
+        return "它前面緊接著另一個括號編號"
+    if UNIT_AFTER.match(after):
+        return f"括號後面緊接著「{after.strip()[:2]}」"
+    if "-" in groups.get("sep", ""):
+        return "它用連字號寫、又沒有年份"
+    word = MATH_WORDS.search(sentence)
+    if word:
+        return f"同一句裡有「{word.group(0)}」"
+    return ""
+
+
 def find(text: str, years: list[int] | None = None, today: datetime.date | None = None) -> list[dict]:
     """Every date-with-weekday in `text`: {"text", "month", "day", "written", "ok", "why", "year"}.
 
@@ -11400,6 +12833,7 @@ def find(text: str, years: list[int] | None = None, today: datetime.date | None 
     """
     today = today or datetime.date.today()
     tried = list(years) if years else [today.year, today.year + 1]
+    guessed = not years
     found, taken = [], []
     for kind, pattern in PATTERNS:
         for m in pattern.finditer(text):
@@ -11466,6 +12900,15 @@ def find(text: str, years: list[int] | None = None, today: datetime.date | None 
                 named = bool(candidates)
                 pool = candidates or tried
                 lead = "年份只寫兩位數" if named else "沒寫年份"
+                if not named and guessed:
+                    try:
+                        behind = datetime.date(today.year, month, day) < today
+                    except ValueError:
+                        behind = True          # no such day this year (2/29): the next year may have it
+                    if behind:
+                        lead = f"沒寫年份，{today.year} 年的這一天已經過了，所以 {today.year}、{today.year + 1} 年都對"
+                    else:
+                        pool, lead = [today.year], f"沒寫年份，用今年 {today.year} 年對（要對別的年份加 --year）"
                 real = {y: weekday_of(y, month, day) for y in pool}
                 fits = [y for y, w in real.items() if w == written]
                 if all(w is None for w in real.values()):
@@ -11475,6 +12918,10 @@ def find(text: str, years: list[int] | None = None, today: datetime.date | None 
                 else:
                     told = "、".join(f"{y} 年是星期{NAMES[w]}" for y, w in real.items() if w is not None)
                     row.update(ok=False, why=f"{lead}；{month} 月 {day} 日在 {told}，寫的是星期{NAMES[written]}")
+            if not row["ok"] and kind == "sep" and bare and not has_year and not candidates and not row.get("skipped"):
+                doubt = not_a_date_after_all(text, m, groups)
+                if doubt:
+                    row.update(unsure=True, why=row["why"] + f"。不過{doubt}，比較像分數或編號後面接選項，不是日期：只提醒、不擋")
             found.append(row)
     return found
 
@@ -11511,7 +12958,7 @@ def scan(project: Path, years: list[int] | None = None, ok: tuple[str, ...] | li
             continue
         for row in find(readable(raw, path.suffix.lower() in (".html", ".md"), path.suffix.lower() == ".md"), years, today):
             row["file"] = name
-            row["level"] = level
+            row["level"] = "warn" if row.get("unsure") else level
             row["allowed"] = (not row["ok"]) and row["text"] in let_through
             rows.append(row)
     return rows
@@ -11540,8 +12987,10 @@ def report(rows: list[dict]) -> int:
         print("日期和星期幾至少有一個寫錯：問使用者哪個才對再改；確定照原文保留的，加 --date-ok \"<上面引號裡的字>\"。")
     if any(r.get("unread") for r in bad):
         print("標「沒讀到」的檔沒有檢查：把它另存成 UTF-8 再跑一次；在那之前不算通過。")
-    if soft:
+    if any(not r.get("unsure") for r in soft):
         print("標「提醒」的在企劃或腳本檔裡，不會上畫面，所以不擋；寫進畫面前先改對。")
+    if any(r.get("unsure") for r in soft):
+        print("標「提醒」而且寫著「比較像分數或編號」的：程式拿不準它是不是日期，所以不擋。真的是日期就改對，或在日期寫上年份、星期寫成「週三」。")
     return len(bad)
 
 
@@ -11633,6 +13082,7 @@ extension.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -11653,6 +13103,7 @@ LINT = OTHER_SKILL / "subtitle_lint.py"
 MANIFEST, MANIFEST_FORMAT = ".delivery-gates.json", "delivery-gates/1"   # the same list outputs.py keeps and audits
 SKIP_MARK = ".gate-skipped.json"   # what the other skill's burn scripts leave beside a film when check_render.py --flag is not there
 # layout options of subtitle_lint.py / subtitle_gate.py that --lint-option may pass on; nothing that makes the check not run
+MANY_WARNINGS = 3   # warnings in a film's check from which delivery reminds the person to account for each
 LINT_OPTIONS = re.compile(r"--(?:single-line|fail-over|punct=(?:full|none)|max-units=\d+(?:\.\d+)?|vocab=.+)")
 # ffprobe's format names for what is no film although it has a "video" stream: one still picture, text drawn as one.
 # The same list as video-processing-automation's outputs.py, so both roads into a delivery folder tell a film alike.
@@ -11808,6 +13259,11 @@ def film_problems(film: Path, sha: str) -> tuple[str, list[str], list[str], list
     return told["line"], said, noted, earlier
 
 
+def warning_count(film: Path, sha: str) -> int:
+    """How many warnings this very file's check ended with (0 when there is no record of it)."""
+    return int((check_render.earlier(film, sha) or {}).get("warnings") or 0)
+
+
 def carry_record(source: Path, target: Path, sha: str) -> bool:
     """The film's record under the delivered film's name, when it is a record of this very file. True when one was written."""
     record = check_render.earlier(source, sha)
@@ -11895,6 +13351,13 @@ def main(argv: list[str] | None = None) -> int:
         said, noted = ([], []) if fine else (["the subtitle check did not pass"], [note])
     else:
         said = []
+    if kind == "film":
+        # A film that passed with a handful of warnings went out like one that passed clean (real-footage test,
+        # 2027-01-01). This only says so: the measurements stand, and whether each warning may stay is a person's call.
+        count = warning_count(a.source, sha)
+        if count >= MANY_WARNINGS:
+            print(f"WARN  this film's check passed with {count} warnings. Read each one in its render_check.json and write in "
+                  "DELIVERY.md why it stays; nothing is blocked by this line")
     if said and a.allow_unchecked is None:
         print(f"not delivered: {a.source.name} stays in {a.source.parent}: " + "; ".join(said) + ". "
               + ("Run check_render.py on it, fix what it reports, and deliver again" if kind == "film" else "Fix it and deliver again")
@@ -11903,9 +13366,24 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        placed = ke.copy(a.source, target, a.book, move=False)
-        if ke.digest(placed) != sha:  # a disk that cut the copy short, a sync that swapped it: the source is still there
-            return stop(f"{placed} is not the file that was checked (the copy differs from {a.source}); the source was left where it is")
+        # The copy arrives under a name that is not a film's, is compared with what was checked, and only then takes the
+        # film's name in one step. Until 2027-01-01 it was copied to its name first, and a copy that a disk or a sync
+        # cut short stayed in the delivery folder looking like the film (half a file that still played).
+        part = target.with_name(f".{target.name}.arriving-{os.getpid()}.part")
+        try:
+            shutil.copyfile(a.source, part)
+        except OSError:
+            with contextlib.suppress(OSError):
+                part.unlink()              # our own half-written copy, under a name nothing else uses
+            raise
+        if ke.digest(part) != sha:
+            failed = target.with_name(f"{target.name}.failed-{time.strftime('%Y%m%d-%H%M%S')}")
+            os.replace(part, failed)
+            return stop(f"the copy is not the file that was checked (it differs from {a.source}); nothing took the name "
+                        f"{target.name}. The bad copy is kept as {failed} (not a film: look at it or move it to the trash); "
+                        "the source was left where it is. Deliver again")
+        ke.put(part, target, a.book)   # a different file of that name is set aside first, as before
+        placed = target
         if kind == "film":
             carried = carry_record(a.source, placed, sha)
             if said:
@@ -13210,6 +14688,12 @@ Two more things are only warned about (never an exit code): a SOURCES.md table w
 that has rows still empty, 「再查」 or 「要改」; and narration lines in SCRIPT.md with absolute wording
 (唯一, 絕對, 永遠 …), which a person should read once more.
 
+Numbers a script writes on screen (2027-01-01; the real-footage test found `el.textContent = "77.7%"` read as
+nothing): a text or a number written straight after `textContent`, `innerText` or `innerHTML` (`=` or, in a tween,
+`:`) is read too. One that is not in the record is a WARN line (state `script`), never a failure: the literal may
+be a starting value. A number a script works out while the film runs (a counter that climbs to its figure) cannot
+be read at all; when a page has such writes the run says so, and those figures are checked by eye.
+
 explainer_build.py build runs this right after date_check.py (`build --facts-ok <number>`).
 """
 from __future__ import annotations
@@ -13277,6 +14761,27 @@ def math_frames(project: Path) -> set[int]:
             and re.search(r"\bmath\b", str(v.get("note", "")), re.I)}
 
 
+SCRIPT_BLOCK = re.compile(r"<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S | re.I)
+JS_COMMENT = re.compile(r"/\*.*?\*/|(?<![:\\'\"`])//[^\n]*", re.S)
+SCRIPT_WRITE = re.compile(r"\b(?:textContent|innerText|innerHTML)\s*[:=](?!=)\s*"
+                          r"(?:(?P<q>[\"'`])(?P<text>(?:\\.|(?!(?P=q)).)*)(?P=q)|(?P<num>\d[\d,]*(?:\.\d+)?%?)|(?P<other>[^\s;,)}]))", re.S)
+
+
+def script_writes(html: str) -> tuple[list[str], int]:
+    """(texts a script writes on screen as literals, how many writes are worked out at run time and cannot be read)."""
+    texts, unread = [], 0
+    for block in SCRIPT_BLOCK.findall(html):
+        for m in SCRIPT_WRITE.finditer(JS_COMMENT.sub(" ", block)):
+            if m.group("other"):
+                unread += 1
+            elif m.group("q") == "`" and "${" in m.group("text"):
+                unread += 1
+                texts.append(re.sub(r"\$\{[^}]*\}", " ", m.group("text")))
+            else:
+                texts.append(m.group("text") if m.group("text") is not None else m.group("num"))
+    return [re.sub(r"<[^>]+>", " ", text) for text in texts if text], unread
+
+
 def pages(project: Path) -> list[Path]:
     found = text_share.frame_files(project)
     if (project / "index.html").is_file():
@@ -13297,7 +14802,7 @@ def scan(project: Path, ok: tuple[str, ...] | list[str] = ()) -> dict:
                 weak.setdefault(value, label)
     allowed = {value for text in ok for _, value in numbers_in(text, every=True)}
     skip = math_frames(project)
-    rows, skipped = [], []
+    rows, skipped, unread = [], [], 0
     for path in pages(project):
         lead = re.match(r"(\d+)", path.stem)
         if path.parent.name == "frames" and lead and int(lead.group(1)) in skip:
@@ -13317,7 +14822,16 @@ def scan(project: Path, ok: tuple[str, ...] | list[str] = ()) -> dict:
                 rows.append({"file": path.relative_to(project).as_posix(), "number": written, "value": value,
                              "state": state, "where": known.get(value, "") or (weak.get(value, "") if state == "weak" else ""),
                              "text": text[:60]})
-    return {"sources": str(sources) if sources else None, "brief": str(brief) if brief else None,
+        written_by_script, cannot = script_writes(path.read_text(encoding="utf-8", errors="replace"))
+        unread += cannot
+        for text in written_by_script:
+            for written, value in numbers_in(text):
+                state = ("demo" if labelled else "found" if value in known else "allowed" if value in allowed
+                         else "weak" if value in weak else "script")
+                rows.append({"file": path.relative_to(project).as_posix(), "number": written, "value": value, "state": state,
+                             "where": known.get(value, "") or (weak.get(value, "") if state == "weak" else ""),
+                             "text": text[:60], "by_script": True})
+    return {"script_unread": unread, "sources": str(sources) if sources else None, "brief": str(brief) if brief else None,
             "pages": len(pages(project)), "rows": rows, "math_frames": skipped, "review": review_open(sources), "absolute": absolute_lines(project)}
 
 
@@ -13366,6 +14880,14 @@ def report(result: dict) -> int:
             print(f"WARN  {r['file']}: {r['number']} is on screen (「{r['text']}」) and {r['where']} holds that value only in a "
                   "date, a page number or an address: that is not a source for it. Write the figure itself into SOURCES.md")
     for r in rows:
+        if r["state"] == "script":
+            print(f"WARN  {r['file']}: a script writes {r['number']} on screen (「{r['text']}」) and it is not in "
+                  + ("SOURCES.md or BRIEF.md" if result["sources"] else "any record (no SOURCES.md)")
+                  + ": write it into SOURCES.md, or --ok it when it is only a starting value")
+    if result.get("script_unread"):
+        print(f"NOTE  {result['script_unread']} place(s) where a script works out the text it puts on screen while the film runs "
+              "(a counter, a value from a variable): those numbers cannot be read here; check them by eye in the frames")
+    for r in rows:
         if r["state"] == "demo":
             print(f"demo  {r['file']}: {r['number']} (示意資料 on screen)")
     for line in result["review"]:
@@ -13388,7 +14910,8 @@ def report(result: dict) -> int:
             print("      write each one into SOURCES.md with where it comes from (or, when it is worked out or made up, under "
                   "a heading that says so), label made-up data 「示意資料」 on screen, or pass --ok <number>", file=sys.stderr)
     print(f"RESULT facts numbers={len(rows)} found={count['found']} demo={count['demo']} allowed={count['allowed']} "
-          f"weak={count['weak']} missing={count['missing']} sources={'yes' if result['sources'] else 'none'}")
+          f"weak={count['weak']} missing={count['missing']} sources={'yes' if result['sources'] else 'none'}"
+          + (f" script_not_in_record={sum(1 for r in rows if r['state'] == 'script')}" if any(r["state"] == "script" for r in rows) else ""))
     return code
 
 
@@ -13472,6 +14995,8 @@ NOTO = {
     "NotoSansTC-VF.ttf": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf",
     "NotoSerifTC-VF.ttf": "https://raw.githubusercontent.com/google/fonts/main/ofl/notoseriftc/NotoSerifTC%5Bwght%5D.ttf",
 }
+SYSTEM_NAMES = {"NotoSansTC-VF.ttf": ("NotoSansTC[wght].ttf", "NotoSansTC-VariableFont_wght.ttf"),
+                "NotoSerifTC-VF.ttf": ("NotoSerifTC[wght].ttf", "NotoSerifTC-VariableFont_wght.ttf")}   # the same variable fonts under their published names
 SYSTEM_FONT_DIRS = [Path.home() / "Library/Fonts", Path("/Library/Fonts"), Path.home() / ".local/share/fonts",
                     Path("/usr/share/fonts/truetype/noto"), Path("C:/Windows/Fonts")]
 UA = {"User-Agent": "code-animation-video-fetch-fonts"}
@@ -13576,10 +15101,12 @@ def noto(dest: Path) -> None:
         if (dest / name).exists():
             print(f"[skip] {name}")
             continue
-        found = next((d / name for d in SYSTEM_FONT_DIRS if (d / name).is_file()), None)
+        # the system copy may carry the name the font is published under (NotoSansTC[wght].ttf): until 2027-01-01 only
+        # our own name was looked for, and 29 MB were downloaded on a machine that had both fonts installed
+        found = next((d / known for d in SYSTEM_FONT_DIRS for known in (name, *SYSTEM_NAMES.get(name, ())) if (d / known).is_file()), None)
         if found:
             shutil.copy(found, dest / name)
-            print(f"[ok]   {name} copied from {found.parent}")
+            print(f"[ok]   {name} copied from {found} (installed on this machine; nothing downloaded)")
             continue
         print(f"downloading {name} from google/fonts ...")
         get(url, dest / name)
@@ -13963,7 +15490,7 @@ def apply(line, take, _gain=None):
     if voice.get("words") and ke.value_digest(voice) not in (known.get(vm.voice_key(line)), known.get(words_key)):
         ke.set_aside(meta_path, copy=True)
     louder = dest.with_name(f".{dest.stem}.{os.getpid()}.new.wav")
-    ff("-i", str(stretched), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.84:level=false",
+    ff("-i", str(stretched), "-af", f"volume={gain:.2f}dB,alimiter=limit={vm.LIMIT:g}:level=false",
        "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(louder))
     os.replace(louder, dest)
     # captions follow the new audio
@@ -14381,7 +15908,8 @@ reason to 未過關卡放行紀錄.md beside the film. `--why` alone goes with `
 
 As a command it runs only an allowlist: the subcommands this skill's workflow uses (`init`, `lint`,
 `check`, `snapshot`, `preview`, `render`, `timeline` without its editing subcommands, `catalog`, `add`,
-`keyframes`, `info`, `compositions`, `docs`, `doctor`), each with only the flags listed below, plus
+`keyframes`, `info`, `compositions`, `docs`, `doctor`; `measure face` and `remove-background` under their own
+rules further down), each with only the flags listed below, plus
 `--version` and `--help`. The argv is read the way upstream reads it (HyperFrames 0.9.104, read
 2026-11-29): the first word that does not start with `-` is the command, so `--json cloud render` is
 `cloud`; a directory as that word becomes `open <dir>`; a repeated string flag becomes a list; `--no-x`
@@ -14423,6 +15951,38 @@ result is not usable: `ok` is not true, the folder holds a BLOCKED.md, or extrac
 is missing. Then nothing in that folder is to be used; the next try goes into capture-<next number>.
 A page behind a login, a cookie wall or a bot check is not worked around: the person takes the
 screenshot (references/source-materials.md).
+
+`measure face` (where a face is in a video, as JSON) and `remove-background` (a person cut out of a video or a picture)
+run here since 2027-01-01, each with rules of its own, because both work on pictures of people. Read from the CLI's own
+source (0.10.85): both run on this machine only, need no key and send no picture anywhere; nothing in either uploads.
+
+    python3 hf_cli.py measure face <film>/work/base.mp4 --samples 24 > <film>/planning/face.json
+    python3 hf_cli.py remove-background <film>/work/base.mp4 -o <film>/work/cutout.webm [-b <film>/work/plate.webm]
+    python3 hf_cli.py remove-background --info          # which device it would use, and whether the model is here
+
+  - `measure` runs only as `measure face` (the other kinds of measuring are not part of this workflow);
+  - the input (and `--against`) is one file on this machine that exists: an address (anything with `://`) is refused;
+  - only these flags pass: face `--start --end --samples --cast --against --from --to --json`; remove-background
+    `-o/--output -b/--background-output --device auto|cpu|coreml|cuda --quality fast|balanced|best --info --json`.
+    Anything else is refused, and a flag that names a service, a key, a model or an upload (`--describe`, `--vision`,
+    `--upload`, `--share`, `--cloud`, `--provider`, `--api-key`, `--model`, `--url`, `--publish`) says so;
+  - `remove-background` writes only below the working folder (run it from the film folder; from the project folder,
+    the film folder above it counts too), never into the delivery folder (01_Final_Output) and never over a file or
+    folder that is there: give a new name. The outputs end in .webm, .mov or .png and differ from each other and
+    from the input. `measure face` writes no file; its JSON goes to stdout (redirect it into the film's planning/);
+  - every provider key is empty, as for any command, and optional parts are not installed on the way
+    (HYPERFRAMES_NO_OPTIONAL_INSTALL=1);
+  - downloads: face detection needs OpenCV.js and two face files (about 11.7 MB, from cdn.jsdelivr.net and
+    raw.githubusercontent.com, into <cache>/opencv/<version>/); cutting out needs the u2net_human_seg model (176 MB,
+    from a github.com release, into <cache>/background-removal/models/) and the onnxruntime-node package (from npm,
+    about 214 MB unpacked here, into <cache>/optional/). <cache> is $HYPERFRAMES_CACHE_DIR, else ~/.cache/hyperframes.
+    When a part is not there, the command stops with exit 2 and names what would be fetched, how big and where to;
+    `--allow-download` (before the command) lets it fetch, once the person has said yes. What is already there is
+    used as it is. A newer CLI may want another version than the one on disk and fetch it by itself: the wrapper
+    cannot see that beforehand, so it compares the cache before and after and prints what appeared.
+People: both read faces and bodies. They run on this machine, and what they keep is the JSON of boxes (no picture of a
+face) and the cut-out file, in the film's own folder. Footage of pupils, children or anyone who has not agreed is
+handled by the personal-data rules of the skill that makes the film, before either command is run.
 
 Secrets: the CLI reads provider keys from the environment and, before every command, from a `.env`
 in its working folder (upstream `loadProjectDotEnv`; it only sets a key that is not already present,
@@ -14945,6 +16505,215 @@ def guard(args: list[str]) -> tuple[list[str] | None, str | None]:
     return args, None
 
 
+# ---- measure face / remove-background: local work on pictures of people (see the module doc) ----
+MEDIA_FLAGS = {
+    "measure": {"start": S, "end": S, "samples": S, "cast": B, "against": S, "from": S, "to": S, "json": B, "help": B},
+    "remove-background": {"output": S, "background-output": S, "device": S, "quality": S, "info": B, "json": B, "help": B},
+}
+MEDIA_SHORT = {"measure": {"h": "help"}, "remove-background": {"o": "output", "b": "background-output", "h": "help"}}
+MEDIA_NUMBER = re.compile(r"[0-9]{1,7}(?:\.[0-9]{1,4})?")
+MEDIA_CHOICES = {"device": ("auto", "cpu", "coreml", "cuda"), "quality": ("fast", "balanced", "best")}
+MEDIA_OUT_SUFFIXES = (".webm", ".mov", ".png")
+# Not flags of these two commands today; named so that a later release, or a guess, gets a plain answer.
+MEDIA_SENDS_OUT = {"describe": "sends pictures to a vision service", "vision": "sends pictures to a vision service",
+                   "upload": "uploads the file", "share": "uploads the file", "publish": "uploads the file",
+                   "cloud": "runs on someone else's machines", "provider": "chooses an outside service",
+                   "api-key": "a key means an outside service", "model": "another model would be downloaded or called",
+                   "url": "an address, not a file on this machine", "remote": "runs somewhere else"}
+MEDIA_EXIT_DOWNLOAD = 2
+
+
+def cache_root() -> Path:
+    """Where the CLI keeps what it downloads: $HYPERFRAMES_CACHE_DIR, else ~/.cache/hyperframes (its own rule)."""
+    named = (os.environ.get("HYPERFRAMES_CACHE_DIR") or "").strip()
+    return Path(named).expanduser().resolve() if named else Path.home() / ".cache" / "hyperframes"
+
+
+OPENCV_FILES = ("opencv.js", "haarcascade_frontalface_alt2.xml", "haarcascade_profileface.xml")
+
+
+def media_downloads(command: str, cache: Path | None = None) -> list[str]:
+    """What this command would have to download first, one line each (what, how big, from where, to where). [] when
+    every part is on disk. Sizes and addresses read from the CLI's own source, 0.10.85, on 2027-01-01."""
+    cache = cache or cache_root()
+    wanted = []
+    if command == "measure":
+        folder = cache / "opencv"
+        have = folder.is_dir() and any(all((d / n).is_file() for n in OPENCV_FILES) for d in folder.iterdir() if d.is_dir())
+        if not have:
+            wanted.append(f"OpenCV.js and two face-detection files, about 11.7 MB, from cdn.jsdelivr.net and "
+                          f"raw.githubusercontent.com, into {folder}/<version>/")
+    else:
+        model = cache / "background-removal" / "models" / "u2net_human_seg.onnx"
+        if not model.is_file():
+            wanted.append(f"the u2net_human_seg model, 176 MB, from a github.com release (danielgatis/rembg), into {model.parent}/")
+        optional = cache / "optional"
+        if not (optional.is_dir() and any(d.name.startswith("onnxruntime-node@") for d in optional.iterdir())):
+            wanted.append(f"the onnxruntime-node package, from npm (about 214 MB unpacked), into {optional}/")
+    return wanted
+
+
+def cache_listing(cache: Path | None = None) -> set[str]:
+    """The files of the three cache folders these commands fill, to tell afterwards whether anything was fetched."""
+    cache = cache or cache_root()
+    found: set[str] = set()
+    for sub in ("opencv", "background-removal/models", "optional"):
+        base = cache / sub
+        if not base.is_dir():
+            continue
+        for item in base.iterdir():
+            found.add(f"{sub}/{item.name}")
+            if sub == "opencv" and item.is_dir():
+                found.update(f"{sub}/{item.name}/{f.name}" for f in item.iterdir())
+    return found
+
+
+def local_file_problem(word: str, what: str, cwd: Path) -> str | None:
+    if "://" in word or re.match(r"(?i)^(https?|ftp|s3|gs|data|file):", word):
+        return f"`{word}`: {what} has to be a file on this machine, not an address"
+    path = Path(word).expanduser()
+    path = path if path.is_absolute() else cwd / path
+    if not path.is_file():
+        return f"`{word}`: {what} is not a file that exists here"
+    return None
+
+
+def media_output_problem(word: str, flag: str, cwd: Path) -> tuple[Path | None, str | None]:
+    """(resolved path, None) or (None, why) for a file `remove-background` may write."""
+    if "://" in word:
+        return None, f"`{flag} {word}`: an output is a file path, not an address"
+    out = Path(word).expanduser()
+    out = out if out.is_absolute() else cwd / out
+    out = out.parent.resolve() / out.name
+    if out.suffix.lower() not in MEDIA_OUT_SUFFIXES:
+        return None, f"`{flag} {word}`: the output ends in .webm, .mov or .png"
+    here = cwd.resolve()
+    roots = [here] + ([here.parent] if (here / "index.html").is_file() else [])
+    if not any(root == out.parent or root in out.parent.parents for root in roots):
+        return None, (f"`{flag} {word}`: a cut-out is only written below this film's own folder "
+                      f"({' or '.join(str(r) for r in roots)}); run the command from the film folder")
+    if in_final_folder(out):
+        return None, (f"`{flag} {word}` is in the delivery folder ({FINAL_FOLDER}): a cut-out is material, it goes into a "
+                      "working folder (work/, assets/, planning/)")
+    if out.exists() or out.is_symlink():
+        return None, f"`{flag} {word}` is already there; nothing is written over: give a new name"
+    if not out.parent.is_dir():
+        return None, f"`{flag} {word}`: the folder {out.parent} does not exist"
+    return out, None
+
+
+def guard_media(args: list[str], cwd: Path | None = None) -> tuple[list[str] | None, str | None]:
+    """(arguments to run, None) or (None, reason) for `measure face ...` and `remove-background ...`."""
+    cwd = cwd or Path.cwd()
+    command = args[0]
+    rest = args[1:]
+    if command == "measure":
+        if not rest or rest[0] in ("-h", "--help"):
+            return ["measure", "face", "--help"], None
+        if rest[0] != "face":
+            return None, f"`measure {rest[0]}`: only `measure face` runs here"
+        rest = rest[1:]
+    flags, short = MEDIA_FLAGS[command], MEDIA_SHORT[command]
+    words: list[str] = []
+    seen: dict[str, str] = {}
+    i = 0
+    while i < len(rest):
+        tok = rest[i]
+        i += 1
+        if tok == "--":
+            return None, "`--` is not used in this workflow"
+        if not tok.startswith("-") or tok == "-":
+            words.append(tok)
+            continue
+        if tok.startswith("--"):
+            name, eq, value = tok[2:].partition("=")
+        else:
+            body, eq, value = tok[1:].partition("=")
+            if body not in short:
+                return None, f"`{tok}`: only {', '.join('-' + k for k in sorted(short))} are short flags of `{command}` here"
+            name = short[body]
+        bare = name[3:] if name.startswith("no-") else name
+        if bare in MEDIA_SENDS_OUT:
+            return None, f"`{tok}`: {MEDIA_SENDS_OUT[bare]}; `{command}` only works on this machine here"
+        if name not in flags:
+            return None, f"`{tok}` is not an allowed flag for `{command}` here"
+        if flags[name] == B:
+            if eq:
+                return None, f"`{tok}`: write boolean flags as `--{name}`"
+            seen[name] = "true"
+            continue
+        if not eq:
+            if i >= len(rest) or rest[i].startswith("-"):
+                return None, f"`{tok}` needs a value"
+            value = rest[i]
+            i += 1
+        if not value or value.startswith("-"):
+            return None, f"`{tok}`: a value may not be empty or start with `-`"
+        if name in seen:
+            return None, f"`--{name}` is given twice"
+        seen[name] = value
+    head = ["measure", "face"] if command == "measure" else [command]
+    if "help" in seen:
+        return head + ["--help"], None
+    if command == "remove-background" and "info" in seen:
+        if words or {"output", "background-output"} & set(seen):
+            return None, "`--info` goes alone (it prints the device and whether the model is here)"
+        return head + ["--info"] + (["--json"] if "json" in seen else []), None
+    if len(words) != 1:
+        return None, f"`{' '.join(head)}` takes exactly one file"
+    why = local_file_problem(words[0], "the input", cwd)
+    if why:
+        return None, why
+    source = (Path(words[0]).expanduser() if Path(words[0]).expanduser().is_absolute() else cwd / words[0]).resolve()
+    run = head + [str(source)]
+    if command == "measure":
+        for name in ("start", "end", "samples", "from", "to"):
+            if name in seen and not MEDIA_NUMBER.fullmatch(seen[name]):
+                return None, f"`--{name}` takes a plain number here, not `{seen[name]}`"
+        if ("from" in seen or "to" in seen) and "against" not in seen:
+            return None, "`--from` and `--to` go with `--against`"
+        if "against" in seen:
+            why = local_file_problem(seen["against"], "`--against`", cwd)
+            if why:
+                return None, why
+            other = Path(seen["against"]).expanduser()
+            run += ["--against", str((other if other.is_absolute() else cwd / other).resolve())]
+        for name in ("start", "end", "samples", "from", "to"):
+            if name in seen:
+                run += [f"--{name}", seen[name]]
+        if "cast" in seen:
+            run.append("--cast")
+        return run + ["--json"], None
+    if "output" not in seen:
+        return None, "`remove-background` needs `-o <new file>.webm|.mov|.png` below the film folder"
+    for name in ("device", "quality"):
+        if name in seen and seen[name] not in MEDIA_CHOICES[name]:
+            return None, f"`--{name} {seen[name]}`: one of {', '.join(MEDIA_CHOICES[name])}"
+    outs = []
+    for name, flag in (("output", "-o"), ("background-output", "-b")):
+        if name not in seen:
+            continue
+        out, why = media_output_problem(seen[name], flag, cwd)
+        if why:
+            return None, why
+        if out == source or out in outs:
+            return None, f"`{flag} {seen[name]}`: the input and the outputs are three different files"
+        outs.append(out)
+        run += [f"--{name}", str(out)]
+    for name in ("device", "quality"):
+        if name in seen:
+            run += [f"--{name}", seen[name]]
+    return run + (["--json"] if "json" in seen else []), None
+
+
+def media_env(allow_download: bool = False) -> dict[str, str]:
+    """cli_env(), and no optional part installed on the way unless the person allowed the download."""
+    env = cli_env()
+    if not allow_download:
+        env["HYPERFRAMES_NO_OPTIONAL_INSTALL"] = "1"
+    return env
+
+
 CAPTURE_FLAGS = {"output": S, "skip-vision": B, "skip-assets": B, "max-screenshots": S, "timeout": S,
                  "capture-budget": S, "json": B, "help": B}
 CAPTURE_SHORT = {"o": "output", "h": "help"}
@@ -15240,8 +17009,9 @@ def capture_result(code: int, said: str, out: Path) -> tuple[int, list[str]]:
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     dry = version = why = None
-    gate, capture, local, into_final = True, False, False, False
-    while args and args[0] in ("--dry-run", "--cli-version", "--no-gate", "--allow-capture", "--allow-local-site", "--into-final", "--why"):
+    gate, capture, local, into_final, download = True, False, False, False, False
+    while args and args[0] in ("--dry-run", "--cli-version", "--no-gate", "--allow-capture", "--allow-local-site", "--into-final", "--why",
+                               "--allow-download"):
         flag = args.pop(0)
         if flag == "--dry-run":
             dry = True
@@ -15256,6 +17026,8 @@ def main(argv: list[str] | None = None) -> int:
             gate = False
         elif flag == "--allow-capture":
             capture = True
+        elif flag == "--allow-download":
+            download = True
         elif flag == "--allow-local-site":
             local = True
         elif args:
@@ -15279,7 +17051,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"STOP: {error}", file=sys.stderr)
         return 2
     target = None
-    if capture:
+    media = next((a for a in args if not a.startswith("-")), None)
+    media = media if media in MEDIA_FLAGS and not capture else None
+    if media and args[0] != media:
+        print(f"STOP: refused: put flags after `{media}`", file=sys.stderr)
+        return 2
+    if download and not media:
+        print("STOP: --allow-download only goes with `measure face` or `remove-background`", file=sys.stderr)
+        return 2
+    if media:
+        allowed, refused = guard_media(args)
+    elif capture:
         allowed, refused, target = guard_capture(args, local=local)
     elif local:
         print("STOP: --allow-local-site only goes with --allow-capture capture", file=sys.stderr)
@@ -15298,8 +17080,26 @@ def main(argv: list[str] | None = None) -> int:
     command = cli_command(version) + allowed
     if dry:
         print("run=" + shlex.join(command) + "  (provider keys set empty: " + ", ".join(SECRET_KEYS)
-              + "; no project .env found" + ("; HYPERFRAMES_NO_CAPTURE_DOTENV=1" if capture else "") + ")")
+              + "; no project .env found" + ("; HYPERFRAMES_NO_CAPTURE_DOTENV=1" if capture else "")
+              + ("; HYPERFRAMES_NO_OPTIONAL_INSTALL=1" if media and not download else "") + ")")
         return 0
+    if media:
+        working = "--help" not in allowed and "--info" not in allowed
+        missing = media_downloads(media) if working else []
+        if missing and not download:
+            print(f"STOP: `{' '.join(allowed[:2] if media == 'measure' else allowed[:1])}` would first download: "
+                  + "; ".join(missing) + ". Nothing was run. Tell the person what and how big; once they agree, run the "
+                  "same command with --allow-download before it.", file=sys.stderr)
+            return MEDIA_EXIT_DOWNLOAD
+        before = cache_listing()
+        code = subprocess.run(command, env=media_env(download)).returncode
+        fetched = sorted(cache_listing() - before)
+        if fetched:
+            print(f"note: the CLI added to its cache ({cache_root()}): " + ", ".join(fetched)
+                  + (" (allowed with --allow-download)" if download else
+                     " -- a part this wrapper took for present was fetched in another version; say so to the person"),
+                  file=sys.stderr)
+        return code
     if capture and target is not None:
         done = subprocess.run(command, env=capture_env(), stdout=subprocess.PIPE, text=True, errors="replace")
         print(done.stdout, end="")
@@ -16804,6 +18604,339 @@ def typos(found, known) -> list[tuple[str, str]]:
     return [(key, near) for key, near in unknown(found, known) if near]
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_KEY_CHECK_PY_7D77246A41
 
+# code-animation-video/scripts/layout_from_image.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/layout_from_image.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/layout_from_image.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_LAYOUT_FROM_IMAGE_PY_1BE13F91AE'
+#!/usr/bin/env python3
+"""layout_from_image.py：照一張參考圖量出版面，寫成可以改的 HTML 草稿（絕對定位，色碼取自量測）。
+
+量三樣：底色、主要色塊（顏色、位置、大小）、文字區塊的位置（不辨識文字，標成待填）。
+只重建色塊、文字框與位置，不複製圖片內容：草稿裡沒有原圖、沒有圖裡的照片、插畫、標誌或字。
+
+  python3 layout_from_image.py 參考圖.png --whose own --out <資料夾>
+  python3 layout_from_image.py 參考圖.png --whose client --out <資料夾> --texts 文字.txt
+  python3 layout_from_image.py 參考圖.png --whose other --out <資料夾>
+
+--whose 一定要給（參考圖是誰的，決定草稿能怎麼用；規則同 references/source-materials.md）：
+  own     使用者自己的版面：可以照著重建再改
+  client  委託方提供、要你照做的：可以照著重建；草稿開頭記下是誰給的（--from-whom）
+  other   別人的作品：只學比例、鬆緊與顏色關係。草稿開頭會標「不得原樣交付」，色塊改成灰階
+          （不帶走對方的配色），位置照量到的留著當比例參考
+--texts 是一個文字檔，一行一段，照「由上到下、由左到右」填進文字框；沒給就全部標「待填」。
+本機有 OCR（共用的 doc-to-md）時可以先用它把圖裡的字讀成文字檔再給 --texts；讀到的字要人看過，
+而且只有 own／client 的圖才這樣做。
+
+在 --out 寫兩個檔（同名檔已經在就停下，不蓋）：layout.html（草稿）與 layout.json（量到的數字）。
+結束碼：0 寫好了；2 參數、檔案或 ffmpeg 有問題。只用標準函式庫與 ffmpeg。
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")
+sys.dont_write_bytecode = True
+
+GRID = 240            # 量測時長邊縮到這麼多格
+BLOCK_SHARE = 0.012   # 佔畫面這個比例以上才算色塊
+NEAR = 40             # 兩個顏色 RGB 距離在這以內算同一色
+MAX_BLOCKS = 24
+MAX_TEXTS = 40
+
+
+class Stop(Exception):
+    pass
+
+
+def hex_of(rgb) -> str:
+    return "#%02X%02X%02X" % tuple(int(round(v)) for v in rgb)
+
+
+def grey_of(rgb) -> tuple[int, int, int]:
+    v = int(round(0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]))
+    return (v, v, v)
+
+
+def far(a, b) -> float:
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
+
+
+def load(image: Path) -> tuple[int, int, int, int, list[tuple[int, int, int]]]:
+    """回傳原圖寬高、量測格寬高、每一格的 RGB。"""
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        raise Stop("找不到 ffmpeg／ffprobe")
+    probe = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                            "-of", "csv=p=0", str(image)], capture_output=True, text=True)
+    try:
+        width, height = (int(v) for v in probe.stdout.strip().split(",")[:2])
+        if width <= 0 or height <= 0:
+            raise ValueError
+    except ValueError:
+        raise Stop(f"讀不出這張圖的大小（不是圖片，或檔案壞了）：{image}")
+    scale = GRID / max(width, height)
+    gw, gh = max(8, round(width * scale)), max(8, round(height * scale))
+    raw = subprocess.run([ffmpeg, "-v", "error", "-i", str(image), "-frames:v", "1", "-vf", f"scale={gw}:{gh}:flags=area,format=rgb24",
+                          "-f", "rawvideo", "-"], capture_output=True).stdout
+    if len(raw) < gw * gh * 3:
+        raise Stop(f"ffmpeg 讀不了這張圖：{image}")
+    return width, height, gw, gh, [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, gw * gh * 3, 3)]
+
+
+def palette(pixels) -> list[tuple[tuple[int, int, int], int]]:
+    """出現最多的顏色（先粗分再把相近的併起來）：[(RGB, 格數)]，多的在前。"""
+    bins: dict[tuple[int, int, int], list[int]] = {}
+    for r, g, b in pixels:
+        key = (r >> 4, g >> 4, b >> 4)
+        hit = bins.setdefault(key, [0, 0, 0, 0])
+        hit[0] += r
+        hit[1] += g
+        hit[2] += b
+        hit[3] += 1
+    colours = sorted((((s[0] / s[3], s[1] / s[3], s[2] / s[3]), s[3]) for s in bins.values()), key=lambda v: -v[1])
+    merged: list[list] = []
+    for rgb, count in colours:
+        for one in merged:
+            if far(one[0], rgb) <= NEAR:
+                total = one[1] + count
+                one[0] = tuple((one[0][k] * one[1] + rgb[k] * count) / total for k in range(3))
+                one[1] = total
+                break
+        else:
+            merged.append([rgb, count])
+    merged.sort(key=lambda v: -v[1])
+    return [(tuple(int(round(c)) for c in rgb), count) for rgb, count in merged]
+
+
+def label(pixels, colours) -> list[int]:
+    """每一格最接近哪個調色盤顏色（序號）。"""
+    known: dict[tuple[int, int, int], int] = {}
+    out = []
+    for p in pixels:
+        key = (p[0] >> 3, p[1] >> 3, p[2] >> 3)
+        if key not in known:
+            known[key] = min(range(len(colours)), key=lambda i: far(colours[i], p))
+        out.append(known[key])
+    return out
+
+
+def components(labels, gw, gh):
+    """同色相連的區域：[{colour, cells, box(x0,y0,x1,y1)}]（格為單位，x1、y1 不含）。"""
+    seen = [False] * (gw * gh)
+    found = []
+    for start in range(gw * gh):
+        if seen[start]:
+            continue
+        colour, stack, cells = labels[start], [start], 0
+        seen[start] = True
+        x0, y0, x1, y1 = gw, gh, 0, 0
+        while stack:
+            at = stack.pop()
+            x, y = at % gw, at // gw
+            cells += 1
+            x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x + 1), max(y1, y + 1)
+            for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if 0 <= nx < gw and 0 <= ny < gh:
+                    to = ny * gw + nx
+                    if not seen[to] and labels[to] == colour:
+                        seen[to] = True
+                        stack.append(to)
+        found.append({"colour": colour, "cells": cells, "box": (x0, y0, x1, y1)})
+    return found
+
+
+def text_boxes(small, gw, gh, limit: int):
+    """小碎塊聚在一起的地方當成文字區：先標出有碎塊的格，橫向把近的連起來，再取相連範圍的外框。"""
+    busy = [False] * (gw * gh)
+    for part in small:
+        x0, y0, x1, y1 = part["box"]
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                busy[y * gw + x] = True
+    reach = max(2, gw // 24)          # 字與字之間的空隙；頓號、逗號後面的空比一個字寬一點（2027-01-01 以前是 gw // 40，一行標題會被標點切成兩框）
+    for y in range(gh):
+        last = None
+        for x in range(gw):
+            if busy[y * gw + x]:
+                if last is not None and 0 < x - last - 1 <= reach:
+                    for fill in range(last + 1, x):
+                        busy[y * gw + fill] = True
+                last = x
+    boxes = [part["box"] for part in components([1 if b else 0 for b in busy], gw, gh) if part["colour"] == 1]
+    boxes = [b for b in boxes if (b[2] - b[0]) >= 3 and (b[3] - b[1]) >= 2 and (b[2] - b[0]) * (b[3] - b[1]) >= 6]   # 一格高的多半是色塊邊緣的雜色
+    # 上下緊鄰、左右重疊的幾行併成一段
+    boxes.sort(key=lambda b: (b[1], b[0]))
+    merged: list[list[int]] = []
+    for box in boxes:
+        for one in merged:
+            gap = box[1] - one[3]
+            overlap = min(one[2], box[2]) - max(one[0], box[0])
+            if -1 <= gap <= max(1, (one[3] - one[1]) // 2) and overlap >= 0.5 * min(one[2] - one[0], box[2] - box[0]):
+                one[0], one[1], one[2], one[3] = min(one[0], box[0]), min(one[1], box[1]), max(one[2], box[2]), max(one[3], box[3])
+                one[4] += 1
+                break
+        else:
+            merged.append([*box, 1])
+    merged.sort(key=lambda b: (b[1], b[0]))
+    return merged[:limit]
+
+
+def measure(image: Path) -> dict:
+    width, height, gw, gh, pixels = load(image)
+    colours = palette(pixels)
+    top = [rgb for rgb, count in colours[:12]]
+    labels = label(pixels, top)
+    parts = components(labels, gw, gh)
+    ground_index = max(range(len(top)), key=lambda i: sum(1 for v in labels if v == i))
+    sx, sy = width / gw, height / gh
+    px = lambda box: {"x": round(box[0] * sx), "y": round(box[1] * sy), "w": round((box[2] - box[0]) * sx), "h": round((box[3] - box[1]) * sy)}  # noqa: E731
+    big = [p for p in parts if p["cells"] >= BLOCK_SHARE * gw * gh]
+    thin = lambda p: min(p["box"][2] - p["box"][0], p["box"][3] - p["box"][1]) <= 1 and max(p["box"][2] - p["box"][0], p["box"][3] - p["box"][1]) >= 6  # noqa: E731
+    # 一格粗的長條是色塊邊緣縮圖時混出來的雜色（或分隔線），不是字
+    small = [p for p in parts if p["cells"] < BLOCK_SHARE * gw * gh and not thin(p)]
+    blocks = []
+    for part in sorted(big, key=lambda p: -p["cells"]):
+        x0, y0, x1, y1 = part["box"]
+        whole = (x1 - x0) >= gw and (y1 - y0) >= gh
+        if part["colour"] == ground_index and whole:
+            continue                                   # 底色本身
+        holes = sum(s["cells"] for s in small if x0 <= s["box"][0] and y0 <= s["box"][1] and s["box"][2] <= x1 and s["box"][3] <= y1)
+        fill = min(1.0, (part["cells"] + holes) / ((x1 - x0) * (y1 - y0)))     # 色塊上的字不算缺角
+        blocks.append({**px(part["box"]), "colour": hex_of(top[part["colour"]]), "share": round(part["cells"] / (gw * gh), 4),
+                       "solid": round(fill, 2), "shape": "rect" if fill >= 0.85 else "irregular"})
+    texts = []
+    for x0, y0, x1, y1, rows in text_boxes(small, gw, gh, MAX_TEXTS):
+        inside = [labels[y * gw + x] for y in range(y0, y1) for x in range(x0, x1)]
+        ring = [labels[y * gw + x] for y in range(max(0, y0 - 1), min(gh, y1 + 1)) for x in range(max(0, x0 - 1), min(gw, x1 + 1))
+                if not (x0 <= x < x1 and y0 <= y < y1)]
+        around = max(set(ring or inside), key=(ring or inside).count)     # 框外一圈最多的顏色是這段字的底
+        ink = [v for v in inside if v != around]
+        colour = top[max(set(ink), key=ink.count)] if ink else top[around]
+        line = (y1 - y0) / rows * sy
+        texts.append({**px((x0, y0, x1, y1)), "lines": rows, "colour": hex_of(colour), "on": hex_of(top[around]),
+                      "font_px": max(12, round(line * 0.8)), "text": None})
+    return {"format": "layout-from-image/1", "image": {"name": image.name, "width": width, "height": height},
+            "ground": hex_of(top[ground_index]),
+            "palette": [{"colour": hex_of(rgb), "share": round(count / (gw * gh), 4)} for rgb, count in colours[:8]],
+            "blocks": blocks[:MAX_BLOCKS], "texts": texts}
+
+
+def to_grey(found: dict) -> dict:
+    """別人的作品：只留明暗，不帶走配色。"""
+    swap = lambda value: hex_of(grey_of(tuple(int(value[i:i + 2], 16) for i in (1, 3, 5))))  # noqa: E731
+    out = json.loads(json.dumps(found))
+    out["ground"] = swap(out["ground"])
+    for group, keys in (("palette", ("colour",)), ("blocks", ("colour",)), ("texts", ("colour", "on"))):
+        for one in out[group]:
+            for key in keys:
+                one[key] = swap(one[key])
+    out["greyed"] = True
+    return out
+
+
+RULES = {
+    "own": "使用者自己的版面：可以照著重建再改。",
+    "client": "委託方提供、要照做的版面：可以照著重建。",
+    "other": "別人的作品：只學比例、鬆緊與明暗關係，不得原樣交付。色塊已改成灰階；做自己的片時，版面要重排，顏色、字型、字與圖都用自己的。",
+}
+
+
+def page(found: dict, whose: str, from_whom: str | None) -> str:
+    width, height = found["image"]["width"], found["image"]["height"]
+    note = RULES[whose] + (f" 提供者：{from_whom}。" if from_whom else "")
+    out = ["<!doctype html>", '<html lang="zh-Hant">', "<head>", '<meta charset="utf-8">',
+           f"<title>版面草稿（照 {html.escape(found['image']['name'])} 量的）</title>",
+           "<!-- 這份是 layout_from_image.py 量出來的草稿：只有色塊、文字框與位置，沒有原圖的任何內容。",
+           f"     參考圖是誰的：{whose}。{html.escape(note)}",
+           "     文字框標「待填」的要換成腳本裡的字；色碼是量到的，定稿照個人風格優先序或品牌筆記換。 -->",
+           "<style>", f"  html, body {{ margin: 0; background: {found['ground']}; }}",
+           f"  #stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden; background: {found['ground']}; }}",
+           "  .block, .text { position: absolute; box-sizing: border-box; }",
+           "  .text { display: flex; align-items: center; line-height: 1.25; white-space: pre-wrap; }",
+           "  .todo { outline: 2px dashed currentColor; outline-offset: -2px; opacity: .75; }"]
+    for index, block in enumerate(found["blocks"], 1):
+        out.append(f"  #block-{index} {{ left: {block['x']}px; top: {block['y']}px; width: {block['w']}px; height: {block['h']}px; "
+                   f"background: {block['colour']}; }}" + ("  /* 量到的形狀不是矩形：外框是它的範圍 */" if block["shape"] != "rect" else ""))
+    for index, text in enumerate(found["texts"], 1):
+        out.append(f"  #text-{index} {{ left: {text['x']}px; top: {text['y']}px; width: {text['w']}px; height: {text['h']}px; "
+                   f"color: {text['colour']}; font-size: {text['font_px']}px; }}")
+    out += ["</style>", "</head>", "<body>", '<div id="stage">']
+    for index, block in enumerate(found["blocks"], 1):
+        out.append(f'  <div class="block" id="block-{index}" data-share="{block["share"]}"></div>')
+    for index, text in enumerate(found["texts"], 1):
+        if text["text"]:
+            out.append(f'  <div class="text" id="text-{index}">{html.escape(text["text"])}</div>')
+        else:
+            out.append(f'  <div class="text todo" id="text-{index}">［文字待填 {index}：約 {text["lines"]} 行］</div>')
+    out += ["</div>", "</body>", "</html>", ""]
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("image", help="參考圖（本機檔）")
+    ap.add_argument("--whose", required=True, choices=sorted(RULES), help="參考圖是誰的：own 自己的、client 委託方給的、other 別人的作品")
+    ap.add_argument("--from-whom", help="client 時寫是誰哪一天給的（抄進草稿開頭）")
+    ap.add_argument("--out", type=Path, required=True, help="寫到哪個資料夾（同名檔已經在就停下）")
+    ap.add_argument("--texts", type=Path, help="一行一段的文字檔，照由上到下、由左到右填進文字框")
+    a = ap.parse_args(argv)
+    try:
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", a.image):
+            raise Stop("只吃本機檔，不下載：請使用者把圖存成檔案再給路徑")
+        image = Path(a.image)
+        if not image.is_file():
+            raise Stop(f"找不到參考圖：{image}")
+        if a.whose == "client" and not " ".join((a.from_whom or "").split()):
+            # 2027-01-01 實測：說是委託方給的卻沒寫是誰，草稿開頭就少了「誰在哪一天給的」，事後查不到依據
+            raise Stop("--whose client 要加 --from-whom \"<誰在哪一天給的>\"（例如 \"王小明 2027-01-05 來信附件\"）：草稿開頭要記下來")
+        if a.whose == "other" and a.texts:
+            raise Stop("別人的作品不填它的字（--texts 只給 own／client）；文字框留待填，換成自己腳本的字")
+        targets = [a.out / "layout.html", a.out / "layout.json"]
+        there = [t.name for t in targets if t.exists()]
+        if there:
+            raise Stop(f"輸出資料夾已經有 {'、'.join(there)}，不蓋；換一個 --out")
+        lines = []
+        if a.texts:
+            try:
+                lines = [ln.strip() for ln in a.texts.read_text(encoding="utf-8-sig").splitlines() if ln.strip()]
+            except OSError as error:
+                raise Stop(f"讀不了 --texts：{error.strerror or error}")
+        found = measure(image)
+        if a.whose == "other":
+            found = to_grey(found)
+        for text, line in zip(found["texts"], lines):
+            text["text"] = line
+        found["whose"], found["from_whom"], found["rule"] = a.whose, a.from_whom, RULES[a.whose]
+        found["texts_unfilled"] = sum(1 for t in found["texts"] if not t["text"])
+        found["texts_left_over"] = lines[len(found["texts"]):]
+        a.out.mkdir(parents=True, exist_ok=True)
+        targets[1].write_text(json.dumps(found, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        targets[0].write_text(page(found, a.whose, a.from_whom), encoding="utf-8")
+    except Stop as error:
+        print(f"[STOP] {error}", file=sys.stderr)
+        return 2
+    size = found["image"]
+    print(f"量到：畫面 {size['width']}×{size['height']}、底色 {found['ground']}、色塊 {len(found['blocks'])} 個、文字區 {len(found['texts'])} 個"
+          f"（待填 {found['texts_unfilled']}）")
+    if found["texts_left_over"]:
+        print(f"[WARN] --texts 多出 {len(found['texts_left_over'])} 行放不進文字框（量到的文字區比較少）：記在 layout.json 的 texts_left_over")
+    if a.whose == "other":
+        print("[NOTE] 別人的作品：草稿只留位置與明暗（灰階），只學比例；不得原樣交付，做片時版面重排、顏色與字用自己的")
+    print(f"草稿：{targets[0]}")
+    print("下一步：打開草稿和參考圖並排看一次（色塊有沒有漏、文字框有沒有切錯），再改成自己的內容；圖片與標誌要另外照 source-materials.md 取得")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_LAYOUT_FROM_IMAGE_PY_1BE13F91AE
+
 # code-animation-video/scripts/lyrics_timeline.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/lyrics_timeline.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/lyrics_timeline.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_LYRICS_TIMELINE_PY_C35C0A3F95'
@@ -17640,6 +19773,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hf_cli  # noqa: E402
 from hf_cli import cli_command, cli_env, run_watching  # noqa: E402  the sibling launcher helper
 import keep_edits as ke  # noqa: E402
 getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
@@ -17722,6 +19856,12 @@ def main() -> int:
         sys.exit(f"STOP: {pilot} exists and was not written by this script; rename it first")
 
     out = args.out.parent.resolve() / args.out.name  # a link of that name is moved aside, not the film behind it
+    # The same door as `hf_cli.py render`: nothing is rendered into the delivery folder. Until 2027-01-01 a pilot's --out
+    # could name it, and with --seconds longer than the film a whole unmeasured film landed there (real-footage test C10).
+    if hf_cli.in_final_folder(args.out) or hf_cli.in_final_folder(out):
+        sys.exit(f"STOP: --out {args.out} is in the delivery folder ({hf_cli.FINAL_FOLDER}, by its resolved path: any letter case, "
+                 "through links and `..`, subfolders too). A pilot goes to renders/ (--out renders/pilot.mp4); a finished film "
+                 "gets there only through check_render.py and then deliver.py. Nothing was rendered.")
     cli = shlex.split(args.hyperframes) if args.hyperframes else cli_command()
     if stretch is None:
         command = cli + ["render", str(index.parent), "-c", pilot.name, "-q", args.quality, "-o", str(out)]
@@ -17780,7 +19920,6 @@ def main() -> int:
         print(f"pilot_render=failed exit={result}", file=sys.stderr)
         return result or 1
     if args.no_gate:  # the pilot's record says so: nobody delivers it as a film whose pages were checked
-        import hf_cli
         hf_cli.flag_ungated([out], "pilot rendered with make_pilot.py --no-gate: the pages were not checked before this render",
                              args.index.resolve().parent)
     print(f"pilot={out}")
@@ -18268,7 +20407,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/narrate_lines.py" <<'AG
 
 Writes <project>/assets/voice/raw/NN.wav (24 kHz mono PCM) for every "## Line N" section, the
 files voice_meta.py expects, and records which engine actually spoke each line in
-assets/voice/raw/engines.json. The voice gender is required: the shared TTS rule never
+assets/voice/raw/engines.json (with --breeze-profile each line also gets "clone_profile": the
+profile's name, never its path). The voice gender is required: the shared TTS rule never
 guesses it. Every call passes `--use narration`; the engine order is in
 knowledge/聲音生成路由.md.
 
@@ -18324,6 +20464,12 @@ def ask_hint(stderr: str) -> str:
     return ("reached ElevenLabs, which needs the user's choice; ask, then rerun with "
             "VOICE_REPLY_ELEVENLABS=api-default or skip (browser stops again on every line, so it only "
             "suits a single line)")
+
+
+def profile_name(given: str) -> str:
+    """The name of a clone profile as it goes into the record: its last part, without a folder or a .json ending."""
+    name = re.split(r"[\\/]", str(given).strip().rstrip("/\\"))[-1]
+    return name[:-5] if name.lower().endswith(".json") else name
 
 
 def voice_reply_bin(explicit: str | None) -> str:
@@ -18400,6 +20546,10 @@ def main() -> int:
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(take), "-ar", "24000", "-ac", "1",
                             "-c:a", "pcm_s16le", str(wav)], check=True)
             engines[f"{n:02d}"] = {"mode": mode, "fallbacks": fallbacks}
+            if a.breeze_profile:
+                # which cloned voice spoke the line: the name only, never where the profile lies. Until 2027-01-01 the
+                # record said `mode=ming-file` and nothing showed the narrator was a clone.
+                engines[f"{n:02d}"]["clone_profile"] = profile_name(a.breeze_profile)
             print(f"[ok]   {wav.name}  {mode}" + (f"  ({'; '.join(fallbacks)})" if fallbacks else ""))
             log_path.write_text(json.dumps(engines, ensure_ascii=False, indent=2), encoding="utf-8")
             if afplay:
@@ -18411,6 +20561,9 @@ def main() -> int:
         print("WARN  some lines fell back to the macOS on-device voice (the cloud engines failed; say also "
               "sounds robotic); see the fallback reasons above. Retry later or report the engine in DELIVERY.md.")
     print(f"engines: {', '.join(sorted(used)) or 'none'} -> {log_path.relative_to(project)}")
+    clones = sorted({str(v["clone_profile"]) for v in engines.values() if isinstance(v, dict) and v.get("clone_profile")})
+    if clones:
+        print(f"clone profile: {', '.join(clones)} (a cloned voice: name it in DELIVERY.md)")
     if len(used) > 1:
         print("WARN  lines were spoken by different engines; the narrator changes between frames. "
               "Delete assets/voice/raw/*.wav and regenerate with one --engine.")
@@ -18421,6 +20574,711 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_NARRATE_LINES_PY_69A92015E1
+
+# code-animation-video/scripts/narrate_whole.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/narrate_whole.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/narrate_whole.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_NARRATE_WHOLE_PY_0ACC755BCF'
+#!/usr/bin/env python3
+"""narrate_whole.py：旁白的第二種做法，整段一次生成，再依對齊結果切成一句一檔。
+
+預設仍是 narrate_lines.py 的逐句生成。這支給「長段、要語氣連貫」的片用：把 SCRIPT.md 每一句接成一段，
+經共用的 voice-reply 合成一次，再切成 assets/voice/raw/NN.wav，後面的 voice_meta.py、voice_check.py、
+explainer_build.py 照舊，不必知道旁白是哪一種做法生的。
+
+  python3 narrate_whole.py speak --project <dir> --voice-gender female        整段合成一次（性別一定要先問）
+  python3 narrate_whole.py split --project <dir>                              聽寫對齊後切句
+  python3 narrate_whole.py split --project <dir> --words <逐詞時間.json>       用已經有的對齊結果切
+  python3 narrate_whole.py split --project <dir> --silence-only               不聽寫，只靠停頓切（精度較低）
+  python3 narrate_whole.py status --project <dir>                             這個專案的旁白是哪一種做法、切得準不準
+
+切句的依據依序是：
+  （整段對上原稿的字不到 60%：以 1 停下，不切。某一句的句首或句尾聽錯、或對上的字不到 85%：那幾個句界改用停頓決定，
+    印 WARN 指出哪幾句，紀錄標 method=words+silence。）
+  1. 逐詞時間（--words，或這支自己叫共用聽寫：Groq → WhisperX → faster-whisper，機密加 --local-only 只用本機）：
+     把原稿和聽到的字逐字對齊，找出每一句第一個字和最後一個字的時間，切點落在兩句之間最長的那段停頓中間。
+  2. 沒有可用的聽寫，或對不上：只靠停頓偵測，照每句字數比例挑最像句界的停頓。沒有比對文字，切點可能落在逗號上，
+     紀錄會標 method=silence，切完一定要跑 voice_check.py 逐句聽寫核對。
+整段模式改任何一句都要重做整段（speak 再 split）：SCRIPT.md 和生成時不一樣，split 會以 2 停下。
+只想補一個唸錯的詞，用 fix_voice.py（不動其他句的時間）。
+
+結束碼：0 完成；1 切不出來（停頓不夠、句數對不上）；2 參數、檔案或稿子已改；3 voice-reply 要使用者先做決定。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import difflib
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import voice_meta  # noqa: E402  parse_script()：和逐句那一支用同一個解析器
+import narrate_lines  # noqa: E402  voice_reply_bin()、ask_hint()
+import voice_check  # noqa: E402  normalise()、same_sound_pairs()：兩邊用同一套文字比對
+
+TRANSCRIBER = Path(__file__).resolve().parents[2] / "video-processing-automation" / "scripts" / "transcribe_preferred.py"   # 和 voice_check.py 同一支
+NOISE, MIN_GAP = "-38dB", 0.12        # 停頓偵測：和 voice_meta.py 同一個音量門檻
+SNAP = 0.25                           # 切點可以往句界兩邊各找這麼遠的停頓
+ALIKE_MOST = 3                        # 同位置、同字數的換字最多幾個字還算「聽寫寫成同音字」
+WEAK_MATCH = 0.85                     # 一句對上的字不到這個比例：提醒（句首或句尾沒對上的句界另外改用停頓決定）
+STOP_MATCH = 0.60                     # 整段對上的字不到這個比例：對齊結果不可信，以 1 停下
+EDGE = 2                              # 句首、句尾各看幾個字有沒有對上
+WHOLE_DIR = ("assets", "voice", "whole")
+
+
+class SplitError(Exception):
+    """切不出來（結束碼 1）。"""
+
+
+class Unusable(Exception):
+    """對齊結果差到不能用（結束碼 1，不退回別的方法）。"""
+
+
+class Stop(Exception):
+    """參數、檔案或稿子的問題（結束碼 2）。"""
+
+
+def plain(text: str) -> str:
+    """只留文字與數字，英文小寫，數字一律寫成國字：比對原稿與聽寫用。
+
+    和 voice_check.py 用同一個 normalise()：稿子寫「二十九點五」、聽寫寫「29.5」是同一句話。2027-01-01 以前這裡不換，
+    有國字數字的句子對上率會掉到 80% 被誤報（實測：額度與環境類〈1 旁白〉）。"""
+    return voice_check.normalise(text)
+
+
+def text_digest(lines: dict[int, str]) -> str:
+    joined = "\n".join(f"{n}\t{lines[n]}" for n in sorted(lines))
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()
+
+
+def whole_text(lines: dict[int, str]) -> str:
+    """送去合成的那一段：一句一行，句尾沒有標點的補一個句號，讓聲音在句界停一下。"""
+    out = []
+    for n in sorted(lines):
+        line = lines[n].strip()
+        out.append(line if re.search(r"[。！？!?…；;.]$", line) else line + "。")
+    return "\n".join(out)
+
+
+def read_as_written(heard: list[tuple[str, float, float]], pairs) -> list[tuple[str, float, float]]:
+    """--same-sound 的每一組（聽到=原稿，字數一樣）：把聽寫裡的那幾個字換成原稿的寫法，時間不動。跨詞也找得到。"""
+    chars = [c for c, _, _ in heard]
+    for wrong, right in pairs or ():
+        at = 0
+        while at <= len(chars) - len(wrong):
+            if chars[at:at + len(wrong)] == list(wrong):
+                chars[at:at + len(wrong)] = list(right)
+                at += len(wrong)
+            else:
+                at += 1
+    return [(c, start, end) for c, (_, start, end) in zip(chars, heard)]
+
+
+def timed_chars(words: list[dict]) -> list[tuple[str, float, float]]:
+    """逐詞時間攤成逐字：一個詞裡的字平均分它的時間。"""
+    out = []
+    for k, word in enumerate(words):
+        raw = str(word.get("word", word.get("text", "")))
+        after = str(words[k + 1].get("word", words[k + 1].get("text", ""))) if k + 1 < len(words) else ""
+        if re.fullmatch(r"\s*\d{4}\s*", raw) and after.strip().startswith("年"):
+            raw += "年"            # 「2026」「年」分成兩個詞時，年份照年份念（二零二六），多出來的「年」下面拿掉
+            text = plain(raw)[:-1]
+        else:
+            text = plain(raw)
+        try:
+            start, end = float(word["start"]), float(word["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not text or end < start:
+            continue
+        step = (end - start) / len(text)
+        out += [(c, start + i * step, start + (i + 1) * step) for i, c in enumerate(text)]
+    return out
+
+
+def bounds_from_words(texts: list[str], words: list[dict], pairs=()) -> list[dict]:
+    """每一句在整段裡對上的範圍：[{start, end, matched, head, tail, lead, trail, char_s}]。
+
+    start／end 是這一句第一個、最後一個「對上的字」的時間；head／tail 說句首、句尾那兩個字有沒有對上。
+    句首聽錯時 start 其實在句子中間：lead 是它前面還有幾個字沒對上，切點不能直接用它（cuts_from_bounds 會改看停頓）。
+    整段對上的字不到 STOP_MATCH 丟 Unusable；有一句一個字都對不上、或順序顛倒丟 SplitError。
+    """
+    script, owner, spans = [], [], []
+    for index, text in enumerate(texts):
+        chars = plain(text)
+        spans.append((len(script), len(script) + len(chars)))
+        script += chars
+        owner += [index] * len(chars)
+    heard = read_as_written(timed_chars(words), pairs)
+    if not script or not heard:
+        raise SplitError("原稿或聽寫結果是空的")
+    matcher = difflib.SequenceMatcher(None, script, [c for c, _, _ in heard], autojunk=False)
+    at: dict[int, tuple[float, float]] = {}
+    for block in matcher.get_matching_blocks():
+        for k in range(block.size):
+            at[block.a + k] = heard[block.b + k][1:]
+    overall = len(at) / len(script)
+    # 同一個位置、字數一樣、最多 ALIKE_MOST 個字的換字（新月→星月、關係→關系）：聽寫把聽對的音寫成別的字。
+    # 這裡沒有讀音表可查（技能沒有這種依賴），所以用「位置與字數都對得上」當依據：算對上、時間照用，另外列出來給人看。
+    # 整段能不能用（STOP_MATCH）仍然只算一字不差的，不因為這條變鬆。
+    alike: dict[int, str] = {}
+    for op, a0, a1, b0, b1 in matcher.get_opcodes():
+        if op == "replace" and a1 - a0 == b1 - b0 <= ALIKE_MOST and a0 > 0 and a1 < len(script) and owner[a0] == owner[a1 - 1]:
+            for k in range(a1 - a0):
+                at[a0 + k] = heard[b0 + k][1:]
+                alike[a0 + k] = heard[b0 + k][0]
+    if overall < STOP_MATCH:
+        raise Unusable(f"整段只有 {overall * 100:.0f}% 的字對得上原稿（低於 {STOP_MATCH * 100:.0f}%）：聽寫和原稿差太多，或旁白念的不是這份稿。"
+                       "先聽一次整段；確定沒念錯要硬切，加 --silence-only（只靠停頓，精度較低），或改用逐句模式")
+    out, missing = [], []
+    for index, (lo, hi) in enumerate(spans):
+        found = [i for i in range(lo, hi) if i in at]
+        if not found:
+            missing.append(index + 1)
+            continue
+        start, end = at[found[0]][0], at[found[-1]][1]
+        out.append({"start": start, "end": end, "matched": round(len(found) / max(1, hi - lo), 3),
+                    "head": found[0] - lo < EDGE, "tail": hi - 1 - found[-1] < EDGE,
+                    "lead": found[0] - lo, "trail": hi - 1 - found[-1],
+                    "alike": "".join(f"{alike[i]}→{script[i]} " for i in found if i in alike).strip(),
+                    "char_s": (end - start) / max(1, found[-1] - found[0] + 1)})
+    if missing:
+        raise SplitError("聽寫結果裡找不到第 " + "、".join(map(str, missing)) + " 句的任何一個字")
+    for a, b in zip(out, out[1:]):
+        if b["start"] < a["end"] - 0.05:
+            raise SplitError("對齊出來的句子順序前後顛倒（聽寫和原稿差太多）")
+    return out
+
+
+def sure(a: dict, b: dict) -> bool:
+    """兩句之間的句界對得準嗎：前一句的句尾、後一句的句首都有對上。"""
+    return bool(a.get("tail", True) and b.get("head", True))
+
+
+def cuts_from_bounds(bounds: list[dict], silences: list[tuple[float, float]], total: float) -> tuple[list[float], list[str]]:
+    """句與句之間的切點與各自的依據（"words" 或 "silence"）。
+
+    對得準的句界：兩句之間最長那段停頓的中間；附近沒有停頓就取兩句的正中間。
+    對不準的句界（句首或句尾聽錯）：真正的句界在「前一句最後一個對上的字」和「後一句第一個對上的字」之間，
+    只在這中間找停頓，挑離估計位置（照沒對上的字數往回推）近、又夠長的那一段；中間沒有停頓就用估計位置。
+    """
+    cuts, how = [], []
+    for a, b in zip(bounds, bounds[1:]):
+        if sure(a, b):
+            lo, hi = a["end"] - SNAP, b["start"] + SNAP
+            near = [(min(e, hi) - max(s, lo), s, e) for s, e in silences if min(e, hi) - max(s, lo) > 0.02]
+            if near:
+                _, s, e = max(near)
+                inside = (max(s, a["end"]), min(e, b["start"]))      # 停頓落在兩句之間的那一段
+                cut = sum(inside) / 2 if inside[1] > inside[0] else (s + e) / 2
+            else:
+                cut = (a["end"] + b["start"]) / 2
+            how.append("words")
+        else:
+            lo, hi = a["end"], b["start"]
+            after_a = lo + a.get("trail", 0) * a.get("char_s", 0.0)           # 前一句照字數應該唸到哪
+            before_b = hi - b.get("lead", 0) * b.get("char_s", 0.0)           # 後一句照字數應該從哪開始
+            known = ([after_a] if a.get("tail", True) else []) + ([before_b] if b.get("head", True) else [])
+            guess = min(hi, max(lo, sum(known or [after_a, before_b]) / len(known or [0, 0])))   # 有對上的那一邊比較可信
+            between = [(abs((max(s, lo) + min(e, hi)) / 2 - guess) - min(1.0, e - s), (max(s, lo) + min(e, hi)) / 2)
+                       for s, e in silences if min(e, hi) - max(s, lo) > 0.02]
+            cut = min(between)[1] if between else guess
+            how.append("silence")
+        cuts.append(min(max(cut, cuts[-1] + 0.05 if cuts else 0.05), total - 0.05))
+    return cuts, how
+
+
+def cuts_from_silence(texts: list[str], silences: list[tuple[float, float]], total: float) -> list[float]:
+    """只靠停頓：照每句字數比例估句界，挑離估計值近、又夠長的停頓；停頓不夠就丟 SplitError。"""
+    need = len(texts) - 1
+    if need <= 0:
+        return []
+    inner = [(s, e) for s, e in silences if s > 0.05 and e < total - 0.05]
+    if len(inner) < need:
+        raise SplitError(f"只找到 {len(inner)} 段停頓，切不出 {len(texts)} 句；改用逐句模式（narrate_lines.py），或給 --words 對齊結果")
+    # 說話時間（扣掉停頓）上的字數比例 → 換回整段時間
+    sizes = [max(1, len(plain(t))) for t in texts]
+    spoken = total - sum(e - s for s, e in silences)
+    targets, done = [], 0
+    for size in sizes[:-1]:
+        done += size
+        want, passed, clock = spoken * done / sum(sizes), 0.0, 0.0
+        for s, e in sorted(silences):
+            if passed + (s - clock) >= want:
+                break
+            passed += s - clock
+            clock = e
+        targets.append(clock + (want - passed))
+    mids = [((s + e) / 2, e - s) for s, e in inner]
+    # 動態規劃：第 k 個句界用第 j 段停頓，順序不能倒；代價＝離估計值多遠，長的停頓打折
+    big = float("inf")
+    cost = [[big] * len(mids) for _ in range(need)]
+    back = [[-1] * len(mids) for _ in range(need)]
+    for k in range(need):
+        for j in range(k, len(mids) - (need - 1 - k)):
+            here = abs(mids[j][0] - targets[k]) - min(1.0, mids[j][1])
+            if k == 0:
+                cost[k][j] = here
+                continue
+            best = min(range(k - 1, j), key=lambda i: cost[k - 1][i], default=-1)
+            if best >= 0 and cost[k - 1][best] < big:
+                cost[k][j], back[k][j] = cost[k - 1][best] + here, best
+    j = min(range(len(mids)), key=lambda i: cost[need - 1][i])
+    if cost[need - 1][j] == big:
+        raise SplitError("停頓的位置排不出每一句；改用逐句模式，或給 --words 對齊結果")
+    picked = []
+    for k in range(need - 1, -1, -1):
+        picked.append(mids[j][0])
+        j = back[k][j]
+    return picked[::-1]
+
+
+def run(cmd: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def seconds(path: Path) -> float:
+    out = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)])
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        raise Stop(f"讀不出長度：{path}")
+
+
+def find_silences(path: Path) -> list[tuple[float, float]]:
+    err = run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", f"silencedetect=noise={NOISE}:d={MIN_GAP}",
+               "-f", "null", "-"]).stderr
+    starts = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", err)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", err)]
+    if len(ends) < len(starts):
+        ends.append(seconds(path))
+    return [(max(0.0, s), e) for s, e in zip(starts, ends)]
+
+
+def load_words(path: Path) -> list[dict]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise Stop(f"讀不了對齊結果 {path}：{error}")
+    if isinstance(data, list):
+        return data
+    return data.get("words") or [{"start": s.get("start"), "end": s.get("end"), "word": s.get("text", "")}
+                                 for s in data.get("segments", [])]
+
+
+def paths(project: Path) -> dict[str, Path]:
+    whole = project.joinpath(*WHOLE_DIR)
+    return {"dir": whole, "wav": whole / "whole.wav", "note": whole / "whole.json", "words": whole / "whole.words.json",
+            "raw": project / "assets" / "voice" / "raw"}
+
+
+def script_lines(project: Path) -> dict[int, str]:
+    try:
+        lines = voice_meta.parse_script((project / "SCRIPT.md").read_text(encoding="utf-8"))
+    except OSError as error:
+        raise Stop(f"讀不了 SCRIPT.md：{error}")
+    except voice_meta.ScriptError as error:
+        raise Stop(str(error))
+    if not lines:
+        raise Stop("SCRIPT.md 裡沒有「## Line N」加一行縮排的旁白")
+    return lines
+
+
+def stamp() -> str:
+    return dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def put_aside(path: Path, tag: str) -> Path | None:
+    """已經在的檔改名留著，不蓋也不刪。"""
+    if not path.exists():
+        return None
+    spare = path.with_name(f"{path.stem}.before-{tag}{path.suffix}")
+    count = 1
+    while spare.exists():
+        count += 1
+        spare = path.with_name(f"{path.stem}.before-{tag}-{count}{path.suffix}")
+    path.rename(spare)
+    return spare
+
+
+def speak(a) -> int:
+    if not a.voice_gender and not a.breeze_profile:
+        raise Stop("先問使用者要男聲還是女聲（--voice-gender male|female）；不知道就不合成")
+    if not shutil.which("ffmpeg"):
+        raise Stop("找不到 ffmpeg")
+    project = Path(a.project).resolve()
+    lines = script_lines(project)
+    where = paths(project)
+    where["dir"].mkdir(parents=True, exist_ok=True)
+    if where["wav"].exists() and not a.again:
+        raise Stop(f"整段旁白已經在：{where['wav']}（要重做加 --again，舊的會改名留著）")
+    voice_reply = narrate_lines.voice_reply_bin(a.voice_reply)
+    with tempfile.TemporaryDirectory(prefix="narrate-whole-") as tmp:
+        take = Path(tmp) / "whole.take.wav"
+        cmd = [voice_reply, "--out", str(take), "--engine", a.engine, "--use", "narration"]
+        if a.voice_gender:
+            cmd += ["--voice-gender", a.voice_gender]
+        if a.breeze_profile:
+            cmd += ["--breeze-profile", a.breeze_profile]
+        if a.rate:
+            cmd += [f"--rate={a.rate}"]
+        if a.pitch:
+            cmd += [f"--pitch={a.pitch}"]
+        if a.say_voice:
+            cmd += ["--say-voice", a.say_voice]
+        done = run(cmd + ["--", whole_text(lines)])
+        mode = next((ln for ln in done.stdout.splitlines() if "mode=" in ln), "").strip()
+        fallbacks = [ln.strip() for ln in done.stderr.splitlines() if ln.startswith(("fallback=", "skip=", "warn="))]
+        if done.returncode == 3:
+            print(f"STOP: {narrate_lines.ask_hint(done.stderr)}: {done.stderr.strip()[-400:]}", file=sys.stderr)
+            return 3
+        if done.returncode or not take.exists():
+            raise Stop(f"voice-reply 沒有合成出來：{(done.stderr or done.stdout).strip()[-400:]}")
+        tag = stamp()
+        for old in (where["wav"], where["note"], where["words"]):
+            kept = put_aside(old, tag)
+            if kept:
+                print(f"[kept] {kept.name}")
+        made = run(["ffmpeg", "-v", "error", "-y", "-i", str(take), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(where["wav"])])
+        if made.returncode:
+            raise Stop(f"ffmpeg 轉檔失敗：{made.stderr.strip()[-300:]}")
+    note = {"format": "narrate-whole/1", "made_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+            "script_sha256": text_digest(lines), "lines": len(lines), "mode": mode, "fallbacks": fallbacks,
+            **({"clone_profile": narrate_lines.profile_name(a.breeze_profile)} if a.breeze_profile else {}),   # 只記名稱，不記路徑
+            "seconds": round(seconds(where["wav"]), 3), "split": None}
+    where["note"].write_text(json.dumps(note, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"[ok]   {where['wav'].relative_to(project)}  {mode}" + (f"  ({'; '.join(fallbacks)})" if fallbacks else ""))
+    print("NEXT  先請使用者試聽整段的開頭（口音與情緒由人耳決定），再跑 split")
+    return 0
+
+
+def transcribe(a, wav: Path, out: Path) -> list[dict] | None:
+    """叫共用聽寫拿逐詞時間；跑不了就回 None（呼叫端退回停頓偵測）。"""
+    transcriber = Path(a.transcriber)
+    if not transcriber.is_file():
+        print(f"WARN  找不到共用聽寫（{transcriber}）；退回只靠停頓切句")
+        return None
+    srt = out.with_suffix(".srt")
+    cmd = [sys.executable, str(transcriber), str(wav), "--out", str(srt), "--raw-json", str(out), "--engine", a.engine,
+           "--language", "zh", "--traditional", *(["--local-only"] if a.local_only else [])]
+    done = run(cmd)
+    for line in done.stdout.splitlines():
+        if re.match(r"(local-only|route|skip|fallback|engine_used)=", line):
+            print(line)
+    if done.returncode or not out.is_file():
+        print(f"WARN  聽寫沒有成功（結束碼 {done.returncode}）：{(done.stderr or done.stdout).strip()[-300:]}；退回只靠停頓切句")
+        return None
+    return load_words(out)
+
+
+def split(a) -> int:
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise Stop("找不到 ffmpeg／ffprobe")
+    project = Path(a.project).resolve()
+    lines = script_lines(project)
+    where = paths(project)
+    wav = Path(a.audio).resolve() if a.audio else where["wav"]
+    if not wav.is_file():
+        raise Stop(f"找不到整段旁白：{wav}（先跑 speak，或用 --audio 指定）")
+    note = {}
+    if where["note"].is_file():
+        try:
+            note = json.loads(where["note"].read_text(encoding="utf-8"))
+        except ValueError:
+            note = {}
+    if note.get("script_sha256") and note["script_sha256"] != text_digest(lines) and not a.audio:
+        raise Stop("SCRIPT.md 和整段旁白生成時不一樣了。整段模式改任何一句都要重做整段：speak --again 再 split；"
+                   "只是補一個唸錯的詞用 fix_voice.py")
+    try:
+        pairs = voice_check.same_sound_pairs(a.same_sound)
+    except voice_check.CheckError as error:
+        raise Stop(str(error))
+    uneven = [f"{h}={s}" for h, s in pairs if len(h) != len(s)]
+    if uneven:
+        raise Stop("--same-sound 的每一組兩邊字數要一樣（換字不能改變時間怎麼分）：" + "、".join(uneven))
+    numbers = sorted(lines)
+    texts = [lines[n] for n in numbers]
+    total = seconds(wav)
+    silences = find_silences(wav)
+    method, bounds, why = "silence", None, ""
+    if not a.silence_only:
+        words = load_words(Path(a.words)) if a.words else transcribe(a, wav, where["words"])
+        if words:
+            try:
+                bounds = bounds_from_words(texts, words, pairs)
+                method = "words"
+            except SplitError as error:
+                why = str(error)
+                print(f"WARN  對齊結果用不上（{error}）；退回只靠停頓切句")
+    if bounds:
+        cuts, how = cuts_from_bounds(bounds, silences, total)
+        if "silence" in how:
+            method = "words+silence"
+    else:
+        cuts, how = cuts_from_silence(texts, silences, total), ["silence"] * (len(texts) - 1)
+    edges = [0.0, *cuts, total]
+    existing = [where["raw"] / f"{n:02d}.wav" for n in numbers if (where["raw"] / f"{n:02d}.wav").exists()]
+    if existing and not a.replace:
+        raise Stop(f"assets/voice/raw/ 已經有 {len(existing)} 句的檔（{existing[0].name}…）；確定要用整段切出來的取代就加 --replace，舊檔會改名留著")
+    where["raw"].mkdir(parents=True, exist_ok=True)
+    log_path = where["raw"] / "engines.json"
+    try:
+        engines = json.loads(log_path.read_text(encoding="utf-8")) if log_path.exists() else {}
+    except ValueError:
+        engines = {}
+    rows = []
+    # 先全部切到暫存資料夾：有一句切不出來就整批不換，raw/ 原本有什麼還是什麼
+    with tempfile.TemporaryDirectory(prefix=".whole-cut-", dir=str(where["raw"].parent)) as desk:
+        fresh = []
+        for i, n in enumerate(numbers):
+            start, end = edges[i], edges[i + 1]
+            piece = Path(desk) / f"{n:02d}.wav"
+            made = run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-ss", f"{start:.3f}", "-to", f"{end:.3f}",
+                        "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(piece)])
+            if made.returncode or not piece.is_file() or piece.stat().st_size <= 44:
+                raise Stop(f"第 {n} 句切不出來，raw/ 沒有動：{made.stderr.strip()[-300:] or '切出來是空的'}")
+            fresh.append((piece, where["raw"] / f"{n:02d}.wav"))
+            rows.append({"line": n, "start": round(start, 3), "end": round(end, 3), "matched": bounds[i]["matched"] if bounds else None,
+                         "alike": (bounds[i].get("alike") or None) if bounds else None,
+                         "cut_before": how[i - 1] if i else None, "cut_after": how[i] if i < len(how) else None})
+            engines[f"{n:02d}"] = {"mode": note.get("mode", ""), "fallbacks": note.get("fallbacks", []), "whole": True,
+                                   **({"clone_profile": note["clone_profile"]} if note.get("clone_profile") else {})}
+        tag = "whole-" + stamp()
+        for old in existing:
+            put_aside(old, tag)
+        for piece, target in fresh:
+            os.replace(piece, target)
+    log_path.write_text(json.dumps(engines, ensure_ascii=False, indent=2), encoding="utf-8")
+    precision = {"words": "逐字對齊：切點在兩句之間的停頓中間",
+                 "words+silence": "大部分句界逐字對齊；句首或句尾聽錯的那幾個句界改用停頓決定（只在兩句對上的字之間找），要用耳朵確認",
+                 "silence": "只靠停頓與字數比例估計，沒有比對文字；切點可能落在逗號上，一定要跑 voice_check.py 逐句核對"}[method]
+    unsure = [(rows[i]["line"], rows[i + 1]["line"]) for i, kind in enumerate(how) if kind == "silence"] if bounds else []
+    weak = [row["line"] for row in rows if row["matched"] is not None and row["matched"] < WEAK_MATCH]
+    note.update({"format": "narrate-whole/1", "script_sha256": note.get("script_sha256") or text_digest(lines),
+                 "split": {"at": dt.datetime.now().astimezone().isoformat(timespec="seconds"), "method": method,
+                           "precision": precision, "fell_back_because": why or None, "audio": str(wav), "rows": rows,
+                           "unsure_boundaries": [list(pair) for pair in unsure], "weak_lines": weak}})
+    where["dir"].mkdir(parents=True, exist_ok=True)
+    where["note"].write_text(json.dumps(note, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"切句依據：{method}（{precision}）")
+    for row in rows:
+        seen = "" if row["matched"] is None else f"  對上 {row['matched'] * 100:.0f}%"
+        if row.get("alike"):
+            seen += f"（同位置換字算對上，聽寫→原稿：{row['alike']}；是不是同音要聽過才知道）"
+        print(f"[ok]   {row['line']:02d}.wav  {row['start']:7.2f}–{row['end']:7.2f} 秒{seen}")
+    if weak:
+        print(f"WARN  這幾句對上的字不到 {WEAK_MATCH * 100:.0f}%：第 " + "、".join(map(str, weak)) + " 句")
+    if unsure:
+        print("WARN  這幾個句界對不準（句首或句尾聽錯），改用停頓決定，切點可能落在句子中間的停頓上："
+              + "、".join(f"第 {x} 句和第 {y} 句之間" for x, y in unsure) + "。這幾句逐句聽過句頭句尾再用；不對就改用逐句模式重做")
+    if method == "silence":
+        print("WARN  這次沒有比對文字。接著跑 voice_meta.py 之後一定要跑 voice_check.py；有一句聽起來缺頭或多尾，改用逐句模式重做")
+    print("NEXT  voice_meta.py → voice_check.py → explainer_build.py sync-durations（和逐句模式一樣）")
+    return 0
+
+
+def status(a) -> int:
+    project = Path(a.project).resolve()
+    where = paths(project)
+    if not where["note"].is_file():
+        print("mode=per-line（沒有整段旁白的紀錄；預設的逐句生成）")
+        return 0
+    try:
+        note = json.loads(where["note"].read_text(encoding="utf-8"))
+    except ValueError:
+        raise Stop(f"讀不了 {where['note']}")
+    done = note.get("split") or {}
+    stale = ""
+    try:
+        if note.get("script_sha256") != text_digest(script_lines(project)):
+            stale = " stale=yes（SCRIPT.md 改過，要重做整段）"
+    except Stop:
+        pass
+    print(f"mode=whole split={done.get('method', 'not-yet')} lines={note.get('lines', '?')}{stale}")
+    if done:
+        print(f"precision={done.get('precision', '')}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    one = sub.add_parser("speak", help="整段合成一次")
+    one.add_argument("--project", default=".")
+    one.add_argument("--voice-gender", choices=["female", "male"])
+    one.add_argument("--breeze-profile", help="本人同意的克隆聲音 profile")
+    one.add_argument("--engine", choices=["auto", "ming", "breezyvoice", "fish", "breeze", "elevenlabs", "edge", "say"], default="auto")
+    one.add_argument("--rate")
+    one.add_argument("--pitch")
+    one.add_argument("--voice-reply", help="voice-reply 指令的路徑")
+    one.add_argument("--say-voice")
+    one.add_argument("--again", action="store_true", help="已經有整段旁白時重做（舊的改名留著）")
+    two = sub.add_parser("split", help="切成一句一檔")
+    two.add_argument("--project", default=".")
+    two.add_argument("--audio", help="不用 speak 的結果，改切這個檔（例如使用者自己錄的一整段）")
+    two.add_argument("--words", help="已經有的逐詞時間 JSON（words 或 segments；共用聽寫的 --raw-json、stt_words.py 的輸出都可以）")
+    two.add_argument("--silence-only", action="store_true", help="不聽寫，只靠停頓切（精度較低）")
+    two.add_argument("--local-only", action="store_true", help="聽寫只用本機引擎，不上傳")
+    two.add_argument("--engine", default="auto", choices=("auto", "groq", "whisperx", "faster-whisper"))
+    two.add_argument("--transcriber", default=os.environ.get("CAV_TRANSCRIBER", str(TRANSCRIBER)))
+    two.add_argument("--replace", action="store_true", help="raw/ 已經有逐句檔時取代（舊檔改名留著）")
+    two.add_argument("--same-sound", default="", metavar="聽到=原稿,...",
+                     help="聽寫寫成同音字的詞（聽過確認沒念錯之後）：\"成光=橙光\"；和 voice_check.py 的 --same-sound 同一個寫法")
+    three = sub.add_parser("status", help="這個專案的旁白是哪一種做法")
+    three.add_argument("--project", default=".")
+    a = ap.parse_args(argv)
+    try:
+        return {"speak": speak, "split": split, "status": status}[a.command](a)
+    except (SplitError, Unusable) as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        return 1
+    except Stop as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_NARRATE_WHOLE_PY_0ACC755BCF
+
+# code-animation-video/scripts/pace_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/pace_check.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/pace_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_PACE_CHECK_PY_A000FE7881'
+#!/usr/bin/env python3
+"""pace_check.py：量一支成片換畫面的節奏。只印數字，不判好壞、不擋。
+
+用 ffmpeg 的場景變化分數（scene）找出畫面整個換掉的那幾格，印出：換畫面幾次、平均隔多久、
+最久多長沒換畫面與發生在哪一段。給修改回合用（「太慢」「太趕」「拖」先看這幾個數字再動手），
+check_render.py 量測時也會順便印一段（`pace` 開頭，不影響 PASS／FAIL）。
+
+  python3 pace_check.py 成片.mp4                    預設門檻 0.3（和 check_render.py --scene-cuts 同一個）
+  python3 pace_check.py 成片.mp4 --threshold 0.2    交叉淡化多的片把門檻調低一點
+  python3 pace_check.py 成片.mp4 --json
+
+程式畫的動畫常常整支沒有硬切（場景是重疊銜接的）：換畫面 0 次是正常的，這時看「最久沒換畫面」
+等於片長，節奏要改看 check_render.py 的 static share（沒有東西在動的比例）。
+結束碼：0 量完；2 參數、檔案或 ffmpeg 有問題。只用標準函式庫與 ffmpeg。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")
+sys.dont_write_bytecode = True
+
+THRESHOLD = 0.3     # ffmpeg scene 分數高於這個算換畫面
+SAME_CUT = 0.2      # 這麼近的兩次算同一次（交叉淡化會連續兩格都高）
+
+
+class Stop(Exception):
+    pass
+
+
+def film_seconds(video: Path) -> float:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise Stop("找不到 ffprobe")
+    out = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration",
+                          "-of", "json", str(video)], capture_output=True, text=True)
+    try:
+        data = json.loads(out.stdout or "{}")
+        values = [float(s["duration"]) for s in data.get("streams", []) if s.get("duration") not in (None, "N/A")]
+        values += [float(data["format"]["duration"])] if (data.get("format") or {}).get("duration") else []
+        return values[0]
+    except (ValueError, KeyError, IndexError):
+        raise Stop(f"讀不出片長（沒有影像軌，或檔案壞了）：{video}")
+
+
+def change_times(video: Path, threshold: float = THRESHOLD) -> list[float]:
+    """畫面整個換掉的時間（秒）。"""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise Stop("找不到 ffmpeg")
+    done = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-i", str(video), "-map", "0:V:0", "-vf",
+                           f"scale=320:-2:flags=fast_bilinear,select='gt(scene,{threshold:g})',showinfo", "-f", "null", "-"],
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise Stop(f"ffmpeg 量不了這支片：{done.stderr.strip().splitlines()[-1] if done.stderr.strip() else '沒有訊息'}")
+    return [float(t) for t in re.findall(r"pts_time:\s*(-?[\d.]+)", done.stderr)]
+
+
+def merge(times: list[float], same: float = SAME_CUT) -> list[float]:
+    kept: list[float] = []
+    for t in sorted(times):
+        if not kept or t - kept[-1] > same:
+            kept.append(t)
+    return kept
+
+
+def summarise(times: list[float], seconds: float, threshold: float = THRESHOLD) -> dict:
+    """times 是換畫面的時間；回傳次數、各段長度的統計與最長那一段在哪。"""
+    cuts = [t for t in merge(times) if 0.0 < t < seconds]
+    edges = [0.0, *cuts, seconds]
+    spans = [(b - a, a, b) for a, b in zip(edges, edges[1:])]
+    longest = max(spans)
+    ordered = sorted(length for length, _, _ in spans)
+    middle = ordered[len(ordered) // 2] if len(ordered) % 2 else (ordered[len(ordered) // 2 - 1] + ordered[len(ordered) // 2]) / 2
+    return {"seconds": round(seconds, 3), "threshold": threshold, "changes": len(cuts), "change_times": [round(t, 3) for t in cuts],
+            "per_minute": round(len(cuts) * 60 / seconds, 2) if seconds > 0 else 0.0,
+            "average_gap_s": round(seconds / len(spans), 2), "median_gap_s": round(middle, 2),
+            "shortest_gap_s": round(ordered[0], 2),
+            "longest_gap_s": round(longest[0], 2), "longest_from_s": round(longest[1], 2), "longest_to_s": round(longest[2], 2)}
+
+
+def measure(video: Path, threshold: float = THRESHOLD) -> dict:
+    return summarise(change_times(video, threshold), film_seconds(video), threshold)
+
+
+def lines(s: dict) -> list[str]:
+    """給人看的三行；check_render.py 也印這三行。只有數字，沒有評語。"""
+    out = [f"pace 換畫面 {s['changes']} 次（場景變化門檻 {s['threshold']:g}，片長 {s['seconds']:.1f} 秒，每分鐘 {s['per_minute']:g} 次）"]
+    if s["changes"]:
+        out.append(f"pace 平均 {s['average_gap_s']:.1f} 秒換一次（中位數 {s['median_gap_s']:.1f}、最短 {s['shortest_gap_s']:.1f} 秒）")
+    else:
+        out.append("pace 整支沒有量到硬切（重疊銜接的動畫是這樣；節奏改看 static share）")
+    out.append(f"pace 最久 {s['longest_gap_s']:.1f} 秒沒換畫面：{s['longest_from_s']:.1f}–{s['longest_to_s']:.1f} 秒")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("video", type=Path)
+    ap.add_argument("--threshold", type=float, default=THRESHOLD, help=f"場景變化分數門檻，0–1（預設 {THRESHOLD}）")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    if not 0 < a.threshold < 1:
+        print("[STOP] --threshold 要在 0 和 1 之間", file=sys.stderr)
+        return 2
+    if not a.video.is_file():
+        print(f"[STOP] 找不到影片：{a.video}", file=sys.stderr)
+        return 2
+    try:
+        found = measure(a.video, a.threshold)
+    except Stop as error:
+        print(f"[STOP] {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(found, ensure_ascii=False, indent=2) if a.json else "\n".join(lines(found)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_PACE_CHECK_PY_A000FE7881
 
 # code-animation-video/scripts/palette.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/palette.py")"
@@ -18708,6 +21566,13 @@ Not found on purpose: movement in steps smaller than a pixel (text drawn a quart
 side), and anything that changes on every frame (a slow zoom re-draws the text every frame; that
 shimmer has no still frames to tell it from ordinary motion).
 
+Known limits (real-footage test 2027-01-01; the run prints them in one line when it finds nothing):
+  - a shape of one flat colour that is larger than a tile (a plain block, a bar, a card) hopping one
+    pixel every few frames is NOT found: at its edge the tile only gets lighter or darker, which is
+    the very thing rule 1 leaves out so that a growing bar is no hop. Text, outlines and anything with
+    detail inside a tile are found. Look at such a block yourself when it moves slowly;
+  - a jump of two pixels or more at a time is not a one-pixel move and is not reported.
+
     python3 pixel_hops.py film.mp4            # one line per place, then RESULT hops=N
     python3 pixel_hops.py film.mp4 --json
 
@@ -18974,6 +21839,9 @@ def main() -> int:
         for place in found["places"]:
             print("WARN  " + line(place))
         print(f"RESULT hops={len(found['places'])} candidates={found['candidates']} unchecked={found['unchecked']}")
+        if not found["places"]:
+            print("NOTE  not seen by this check: a flat-colour block or bar larger than about 60 px that hops one pixel at a "
+                  "time, and jumps of two pixels or more. When such a shape moves slowly, watch it yourself.")
     return 0
 
 
@@ -20306,6 +23174,315 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVIEW_TIMES_PY_8C07A6CED4
 
+# code-animation-video/scripts/revisions_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/revisions_check.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/revisions_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVISIONS_CHECK_PY_A3D27D4017'
+#!/usr/bin/env python3
+"""revisions_check.py：修改回合的條數對帳。使用者這一版提的每一則意見，對帳表裡都要有一列。
+
+修改回合的寫法（主版本：video-creation-automation 的 references/gotchas.md〈修改回合〉）要求第二版起逐句對帳：
+每一則意見一列，寫這版改了什麼、在新版第幾秒；沒改或只改一部分的寫原因，對帳表存在草稿資料夾的
+REVISIONS-detail.md（一版一節），REVISIONS.md 每版一列記條數。這支只補「有沒有漏」：
+
+  python3 revisions_check.py --feedback 意見.txt --detail REVISIONS-detail.md [--version 2] [--revisions REVISIONS.md]
+
+  --feedback   使用者的意見清單：純文字一則一行（開頭的「- 」「1.」會去掉；空行與 // 開頭的行不算。
+               # 開頭的行是意見，不是註解：「#3 字幕太小」照算），
+               或 JSON（字串陣列，或 [{"id": "…", "text": "…"}]）
+  --detail     REVISIONS-detail.md；預設看最後一節，--version 指定節名裡的版次
+  --revisions  REVISIONS.md（選用）：順便核對那一版「收到幾條＝意見條數」「改了幾條＋沒改的＝收到幾條」
+
+查四件事，全部只提醒（WARN，結束碼 0）；加 --strict 時有任何一項才以 1 結束：
+  1. 意見沒有對應的列。對應只認兩種：列的意見欄開頭寫了那一則的編號（「3. …」「#3」「第 3 則」，或另有「編號」欄；
+     編號＝意見清單裡第幾則），或引用了那一則的原文。只是文字相近的不算（「字幕太小」和「字幕太大」很像、意思相反）：
+     列成「要人確認」並指出最像哪一列。對帳表把兩則併成一列也會被列出來
+  2. 有列，但「改了什麼」和「沒改的原因」都是空的
+  3. 寫了改了什麼，卻沒寫在新版哪一秒或哪裡看得到
+  4. 對帳表多出來、對不到任何一則意見的列（可能是自己順手改的，照規矩要先問）
+結束碼：0 查完；1 只有 --strict 而且有東西要補；2 參數或檔案有問題。只用標準函式庫。
+"""
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+from pathlib import Path
+import re
+import sys
+import unicodedata
+
+getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")
+sys.dont_write_bytecode = True
+
+EMPTY = {"", "-", "—", "–", "無", "没有", "沒有", "n/a", "na", "none", "x", "／", "/"}
+MATCH = 0.55          # 文字有多像才提示「可能是這一列」；只是提示，不算對應
+QUOTE_SHARE = 0.7     # 列裡引用的字至少是意見的這麼大一段，才算引用原文
+COLUMNS = {           # 對帳表欄名認這些字；認不出來就照位置：意見、改了什麼、在哪、原因
+    "number": ("編號", "第幾則", "#"),
+    "item": ("意見", "回饋", "他說", "原話", "要求"),
+    "change": ("改了", "這版", "做了", "怎麼改", "處理"),
+    "where": ("秒", "哪裡", "位置", "時間"),
+    "reason": ("原因", "沒改", "未改", "為什麼"),
+}
+
+
+class Stop(Exception):
+    pass
+
+
+def plain(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKC", str(text)).lower() if unicodedata.category(c)[0] in "LN")
+
+
+def blank(cell: str) -> bool:
+    return str(cell).strip().strip("`*_ ").lower() in EMPTY
+
+
+def read_feedback(path: Path) -> list[dict]:
+    try:
+        raw = path.read_text(encoding="utf-8-sig")
+    except OSError as error:
+        raise Stop(f"讀不了意見清單 {path}：{error.strerror or error}")
+    items: list[dict] = []
+    if raw.lstrip().startswith(("[", "{")):
+        try:
+            data = json.loads(raw)
+        except ValueError as error:
+            raise Stop(f"意見清單看起來是 JSON 但讀不出來：{error}")
+        if isinstance(data, dict):
+            data = data.get("feedback") or data.get("items") or [data]
+        for index, one in enumerate(data, 1):
+            text = one if isinstance(one, str) else str(one.get("text") or one.get("feedback") or one.get("意見") or "")
+            label = str(index) if isinstance(one, str) else str(one.get("id") or index)
+            if text.strip():
+                items.append({"id": label, "text": text.strip()})
+    else:
+        for line in raw.splitlines():
+            text = re.sub(r"^\s*(?:[-*+•]|\d+[.)、]|\[[ xX]?\])\s*", "", line).strip()
+            if text and not line.lstrip().startswith("//"):
+                items.append({"id": str(len(items) + 1), "text": text})
+    if not items:
+        raise Stop(f"意見清單是空的：{path}")
+    return items
+
+
+def split_row(line: str) -> list[str]:
+    body = line.strip()
+    body = body[1:] if body.startswith("|") else body
+    body = body[:-1] if body.endswith("|") and not body.endswith("\\|") else body
+    return [cell.replace("\\|", "|").strip() for cell in re.split(r"(?<!\\)\|", body)]
+
+
+def sections(text: str) -> list[tuple[str, list[str]]]:
+    """照二、三級標題分節：[(節名, 那一節的行)]；第一個標題以前的不算。"""
+    found: list[tuple[str, list[str]]] = []
+    for line in text.splitlines():
+        head = re.match(r"^#{2,3}\s+(.*\S)\s*$", line)
+        if head:
+            found.append((head.group(1), []))
+        elif found:
+            found[-1][1].append(line)
+    return found
+
+
+def pick_section(text: str, version: str | None) -> tuple[str, list[str]]:
+    parts = [part for part in sections(text) if any(line.strip().startswith("|") for line in part[1])]
+    if not parts:
+        raise Stop("REVISIONS-detail.md 裡沒有任何一節有表格（一版一節，節裡放對帳表）")
+    if version is None:
+        return parts[-1]
+    wanted = [part for part in parts if re.search(rf"(?<![\d.]){re.escape(version)}(?![\d.])", part[0])]
+    if not wanted:
+        raise Stop(f"找不到節名有「{version}」的那一版；有的節：" + "、".join(name for name, _ in parts))
+    return wanted[-1]
+
+
+def read_table(lines: list[str]) -> list[dict]:
+    rows = [split_row(line) for line in lines if line.strip().startswith("|")]
+    if len(rows) < 2:
+        return []
+    header = rows[0]
+    body = [row for row in rows[1:] if not all(re.fullmatch(r":?-{2,}:?", cell or "--") for cell in row)]
+    at = {}
+    for key, words in COLUMNS.items():
+        at[key] = next((i for i, name in enumerate(header) if i not in at.values() and any(word in name for word in words)), None)
+    shift = 0 if at["number"] is None else 1                    # 有編號欄時，照位置認的欄位往右一格
+    for position, key in enumerate(("item", "change", "where", "reason"), shift):
+        if at[key] is None and position not in [v for v in at.values() if v is not None] and position < len(header):
+            at[key] = position
+    out = []
+    for number, row in enumerate(body, 1):
+        cell = lambda key: row[at[key]] if at[key] is not None and at[key] < len(row) else ""  # noqa: E731
+        digits = re.search(r"\d+", cell("number"))
+        out.append({"row": number, "number": digits.group(0) if digits else None, "item": cell("item"), "change": cell("change"), "where": cell("where"), "reason": cell("reason")})
+    return out
+
+
+def alike(a: str, b: str) -> float:
+    a, b = plain(a), plain(b)
+    if not a or not b:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def quoted(feedback: str, cell: str) -> bool:
+    """這一列有沒有引用這則意見的原文：整則意見出現在列裡，或列裡的字是意見的一大段（七成以上、至少四個字）。"""
+    a, b = plain(feedback), plain(cell)
+    if not a or not b:
+        return False
+    return a in b or (b in a and len(b) >= 4 and len(b) >= QUOTE_SHARE * len(a))
+
+
+def numbered(cell: str) -> str | None:
+    """列的意見欄開頭寫的編號：「3. …」「#3 …」「第 3 則 …」「[3] …」→ "3"；沒有就 None。「第 4 秒…」不算。"""
+    match = re.match(r"\s*(?:#\s*(\d+)(?!\d)|第\s*(\d+)\s*[則條項]|\[(\d+)\]|[(（](\d+)[)）]|(\d+)\s*[.、:：)）](?!\d))", str(cell))
+    return next((g for g in match.groups() if g), None) if match else None
+
+
+def pair(items: list[dict], rows: list[dict]) -> tuple[dict[int, int], dict[int, int], list[int], list[int]]:
+    """一則意見配一列，只認明確的對應：列寫了意見的編號，或引用了意見的原文。
+
+    回傳（確定的 意見序→列序、只是文字相近的 意見序→列序、完全沒著落的意見、對不到任何意見的列）。
+    文字相近不算對應：「字幕太小」和「字幕太大」只差一個字，意思相反，要人看過才算。
+    """
+    match: dict[int, int] = {}
+    used: set[int] = set()
+    by_id = {item["id"]: i for i, item in enumerate(items)}
+    for j, row in enumerate(rows):                                   # 先認編號
+        i = by_id.get(row.get("number") or numbered(row["item"]) or "")
+        if i is not None and i not in match:
+            match[i] = j
+            used.add(j)
+    for i, item in enumerate(items):                                 # 再認引用原文
+        if i in match:
+            continue
+        j = next((j for j, row in enumerate(rows) if j not in used and quoted(item["text"], row["item"])), None)
+        if j is not None:
+            match[i] = j
+            used.add(j)
+    maybe: dict[int, int] = {}
+    scored = sorted(((alike(item["text"], row["item"]), i, j) for i, item in enumerate(items) if i not in match
+                     for j, row in enumerate(rows) if j not in used), key=lambda v: (-v[0], v[1], v[2]))
+    taken: set[int] = set()
+    for score, i, j in scored:
+        if score < MATCH:
+            break
+        if i not in maybe and j not in taken:
+            maybe[i] = j
+            taken.add(j)
+    return (match, maybe, [i for i in range(len(items)) if i not in match and i not in maybe],
+            [j for j in range(len(rows)) if j not in used and j not in taken])
+
+
+def counts_row(path: Path, version: str | None) -> dict | None:
+    """REVISIONS.md 那一版的一列（沒指定版次就取最後一個版次是數字的列）。"""
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except OSError as error:
+        raise Stop(f"讀不了 {path}：{error.strerror or error}")
+    rows = [split_row(line) for line in text.splitlines() if line.strip().startswith("|")]
+    if len(rows) < 2:
+        return None
+    header = rows[0]
+    col = {key: next((i for i, name in enumerate(header) if word in name), None)
+           for key, word in (("version", "版次"), ("got", "收到"), ("done", "改了"), ("left", "沒改"))}
+    if col["version"] is None or col["got"] is None:
+        return None
+    body = [row for row in rows[1:] if not all(re.fullmatch(r":?-{2,}:?", cell or "--") for cell in row)]
+    get = lambda row, key: row[col[key]].strip() if col[key] is not None and col[key] < len(row) else ""  # noqa: E731
+    wanted = [row for row in body if (get(row, "version") == version if version else get(row, "version").isdigit())]
+    if not wanted:
+        return None
+    row = wanted[-1]
+    number = lambda text: int(text) if text.isdigit() else None  # noqa: E731
+    left_text = get(row, "left")
+    left = 0 if blank(left_text) else len([p for p in re.split(r"[；;、\n]|<br\s*/?>", left_text) if p.strip()])
+    return {"version": get(row, "version"), "got": number(get(row, "got")), "done": number(get(row, "done")), "left": left}
+
+
+def check(items: list[dict], rows: list[dict]) -> dict:
+    match, maybe, missing, extra = pair(items, rows)
+    empty, no_where = [], []
+    for i, j in sorted(match.items()):
+        row = rows[j]
+        if blank(row["change"]) and blank(row["reason"]):
+            empty.append({"id": items[i]["id"], "text": items[i]["text"], "row": row["row"]})
+        elif not blank(row["change"]) and blank(row["where"]) and blank(row["reason"]):
+            no_where.append({"id": items[i]["id"], "text": items[i]["text"], "row": row["row"]})
+    return {"feedback": len(items), "rows": len(rows), "matched": len(match),
+            "missing": [{"id": items[i]["id"], "text": items[i]["text"]} for i in missing],
+            "confirm": [{"id": items[i]["id"], "text": items[i]["text"], "row": rows[j]["row"], "row_text": rows[j]["item"]}
+                        for i, j in sorted(maybe.items())],
+            "empty": empty, "no_where": no_where,
+            "extra": [{"row": rows[j]["row"], "text": rows[j]["item"]} for j in extra]}
+
+
+def short(text: str, limit: int = 40) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--feedback", type=Path, required=True, help="使用者的意見清單（一則一行，或 JSON）")
+    ap.add_argument("--detail", type=Path, required=True, help="REVISIONS-detail.md（一版一節的對帳表）")
+    ap.add_argument("--version", help="看節名裡有這個版次的那一節（預設最後一節）")
+    ap.add_argument("--revisions", type=Path, help="REVISIONS.md：順便核對條數")
+    ap.add_argument("--json", action="store_true", help="結果印成一個 JSON 物件")
+    ap.add_argument("--strict", action="store_true", help="有任何一項要補就以 1 結束（預設只提醒）")
+    a = ap.parse_args(argv)
+    try:
+        items = read_feedback(a.feedback)
+        try:
+            text = a.detail.read_text(encoding="utf-8-sig")
+        except OSError as error:
+            raise Stop(f"讀不了對帳表 {a.detail}：{error.strerror or error}")
+        name, lines = pick_section(text, a.version)
+        rows = read_table(lines)
+        result = check(items, rows)
+        result["section"] = name
+        notes = []
+        if a.revisions:
+            row = counts_row(a.revisions, a.version)
+            result["revisions_row"] = row
+            if row is None:
+                notes.append(f"REVISIONS.md 找不到{'第 ' + a.version + ' 版' if a.version else '版次是數字'}的那一列")
+            else:
+                if row["got"] is not None and row["got"] != len(items):
+                    notes.append(f"REVISIONS.md 第 {row['version']} 版寫收到 {row['got']} 條，意見清單有 {len(items)} 條")
+                if None not in (row["got"], row["done"]) and row["done"] + row["left"] != row["got"]:
+                    notes.append(f"REVISIONS.md 第 {row['version']} 版：改了 {row['done']} 條＋沒改的 {row['left']} 條，不等於收到的 {row['got']} 條")
+        result["count_notes"] = notes
+    except Stop as error:
+        print(f"[STOP] {error}", file=sys.stderr)
+        return 2
+    problems = len(result["missing"]) + len(result["confirm"]) + len(result["empty"]) + len(result["no_where"]) + len(result["extra"]) + len(notes)
+    result["ok"] = problems == 0
+    if a.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"revisions_check：意見 {result['feedback']} 則、對帳表 {result['rows']} 列（{name}）")
+        for one in result["missing"]:
+            print(f"[WARN] 對帳表沒有這一則：第 {one['id']} 則「{short(one['text'])}」→ 補一列：改了什麼、在第幾秒；沒改就寫原因")
+        for one in result["confirm"]:
+            print(f"[WARN] 要人確認：第 {one['id']} 則「{short(one['text'])}」沒有明確對應的列；文字最像第 {one['row']} 列「{short(one['row_text'])}」，"
+                  "但相近不算數（可能意思相反）。是同一件事就在那一列的意見欄照原話抄，或開頭寫「{0}.」".format(one["id"]))
+        for one in result["empty"]:
+            print(f"[WARN] 第 {one['row']} 列（第 {one['id']} 則「{short(one['text'])}」）沒寫改了什麼，也沒寫沒改的原因")
+        for one in result["no_where"]:
+            print(f"[WARN] 第 {one['row']} 列（第 {one['id']} 則「{short(one['text'])}」）寫了改了什麼，沒寫在新版第幾秒或哪裡看得到")
+        for one in result["extra"]:
+            print(f"[WARN] 第 {one['row']} 列「{short(one['text'])}」對不到任何一則意見：是自己順手改的就先問使用者，或把意見補進清單")
+        for note in notes:
+            print(f"[WARN] {note}")
+        print("結果：" + ("每一則意見都有對應的列" if not problems else f"有 {problems} 項要補（提醒，不擋）"))
+    return 1 if a.strict and problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVISIONS_CHECK_PY_A3D27D4017
+
 # code-animation-video/scripts/scene_measure.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/scene_measure.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/scene_measure.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SCENE_MEASURE_PY_5926F9D58B'
@@ -20334,7 +23511,10 @@ content is every pixel that is not that colour. A picture that is content nearly
 footage, a full-bleed drawing) gets its row in the table but no small / off warning.
 The size of the words is an estimate from the picture (the height of the tallest row of glyph-like marks,
 in film pixels); the largest `font-size` written in the scene's own file is printed beside it when the
-project is given. Words drawn as part of a picture, and a single huge character, are not recognised.
+project is given. Their place (top / middle / bottom, left / centre / right) is named in the WHOLE picture,
+whatever --caption-band is: a title in the very middle is `middle centre`. Words inside the caption band are
+not content; they get their own `in the caption band <left|centre|right|full width>: words est. ~Npx` at
+the end of the row (`caption_words` in --json, its box in shares of the whole picture). Words drawn as part of a picture, and a single huge character, are not recognised.
 
 Exit 0 measured (warnings or not), 2 nothing could be measured. Needs ffmpeg; no other package.
 """
@@ -20342,6 +23522,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -20371,6 +23552,8 @@ CARD_FILLED = 0.25     # a card with something in less than this share of its ce
 SAME_CELL = 8          # two cells are the same picture when every quarter's mean colour is this close
 SAME_AREA = 0.04       # cells two scenes share, as a share of the picture, before they count as alike
 SAME_SCENES, SAME_SHARE = 3, 0.55
+WORDS_OVER = 1.3       # estimated words this many times the largest font-size in the page: said to be a drawing
+SAMPLE_EVERY, SAMPLE_MOST = 4.0, 8   # a project without frame hosts: one moment about every 4 s, at most 8
 AT_SHARE = 0.8         # how far into a scene its picture is taken when nothing says when it settles
 END_ROOM = 0.35        # seconds kept clear of the scene's end (the way out)
 
@@ -20536,6 +23719,15 @@ def place_name(box: tuple[float, float, float, float]) -> str:
     return f"{'top' if middle < 0.36 else 'bottom' if middle > 0.64 else 'middle'} {across}"
 
 
+def words_place(box: tuple[float, float, float, float], kept: float) -> str:
+    """Where a line of words stands in the WHOLE picture. `box` is in shares of the part above the caption band, `kept`
+    is that part's share of the height. Until 2027-01-01 the place was named within the part above the band, and a title
+    in the very middle of the picture was printed as "bottom centre" (with the default band its middle is 68% of the
+    way down that part)."""
+    x0, y0, x1, y1 = box
+    return place_name((x0, y0 * kept, x1, y1 * kept))
+
+
 def biggest_words(marks: bytearray, width: int, height: int) -> dict | None:
     """The tallest line of glyph-like marks: {"px": its height in small pixels, "box": shares}. None: no words found.
     Marks that touch are one piece; filled pieces (a shape, not strokes) are left out; pieces side by side on the
@@ -20574,7 +23766,17 @@ def biggest_words(marks: bytearray, width: int, height: int) -> dict | None:
                            for y in range(y0, y1))
         ink = sum(sum(marks[y * width + x0:y * width + x1]) for y in range(y0, y1)) / (tall * wide)
         if 0.08 <= ink <= 0.8 and crossings[len(crossings) // 2] >= max(4, wide / tall) and (best is None or tall > best["px"]):
-            best = {"px": tall, "box": (x0 / width, y0 / height, x1 / width, y1 / height)}
+            best = {"px": tall, "box": (x0 / width, y0 / height, x1 / width, y1 / height), "_line": (x0, y0, x1, y1)}
+    if best:
+        # Where the words stand is read from the whole row, not from the one run that was tallest: a title with a wide
+        # gap in it (a space, a 、) is several runs, and a centred title was named "middle left" after its first run
+        # (real-footage test, 2027-01-01).
+        x0, y0, x1, y1 = best.pop("_line")
+        for a0, b0, a1, b1, _ in lines:
+            overlap = min(y1, b1) - max(y0, b0)
+            if b1 - b0 >= 0.5 * (y1 - y0) and overlap >= 0.5 * min(y1 - y0, b1 - b0) and a1 - a0 >= 0.5 * (b1 - b0):
+                x0, x1 = min(x0, a0), max(x1, a1)
+        best["box"] = (x0 / width, best["box"][1], x1 / width, best["box"][3])
     return best
 
 
@@ -20643,7 +23845,7 @@ def cell_marks(px: bytes, content: bytearray, width: int, height: int) -> list[t
 def measure(px: bytes, width: int, height: int, band: float = 0.26) -> dict:
     """Everything known about one picture. `width`, `height`: the small picture; shares are of the part above the band."""
     keep = max(8, min(height, round(height * (1 - band))))
-    px = px[:width * keep * 3]
+    below, px = px[width * keep * 3:width * height * 3], px[:width * keep * 3]
     count = width * keep
     flats = background_first(px, width, keep, flat_colours(px, count, width))
     background = flats[0][0]
@@ -20666,7 +23868,19 @@ def measure(px: bytes, width: int, height: int, band: float = 0.26) -> dict:
                     "centre": [round(across / total / width, 3), round(weight / total / keep, 3)]})
     words = biggest_words(far_from(px, count, [c for c, _ in flats]), width, keep)
     if words:
-        row["words"] = {"small_px": words["px"], "box": [round(v, 3) for v in words["box"]], "place": place_name(words["box"])}
+        row["words"] = {"small_px": words["px"], "box": [round(v, 3) for v in words["box"]],
+                        "place": words_place(words["box"], keep / height)}
+    # Words inside the caption band are no part of the scene's content and stay out of everything above; they are
+    # named by themselves, as what they are, so a caption is never read as a title that sits low.
+    rows = height - keep
+    if rows >= 8 and len(below) == width * rows * 3:
+        seen = biggest_words(far_from(below, width * rows, [c for c, _ in flat_colours(below, width * rows, width)]), width, rows)
+        if seen:
+            x0, y0, x1, y1 = seen["box"]
+            share = rows / height
+            row["caption_words"] = {"small_px": seen["px"],
+                                    "box": [round(x0, 3), round(keep / height + y0 * share, 3), round(x1, 3), round(keep / height + y1 * share, 3)],
+                                    "place": "caption band " + place_name(seen["box"]).split(" ", 1)[1]}
     return row
 
 
@@ -20679,6 +23893,17 @@ def scene_findings(row: dict) -> list[str]:
         if (wide < SMALL_SIDE and tall < SMALL_SIDE) or wide * tall < SMALL_AREA:
             out.append(f"small: the content takes {wide:.0%} of the width and {tall:.0%} of the height above the captions; "
                        "make the main thing larger or bring the pieces closer to the edges")
+            # small AND pushed away from the middle: until 2027-01-01 only "small" was said, and a scene squeezed into
+            # the top left corner read like one that was merely modest (real-footage test, film C)
+            bx, by = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+            side = "left" if bx < NEAR_LEFT else "right" if bx > NEAR_RIGHT else ""
+            level = "top" if by < HIGH else "bottom" if by > LOW else ""
+            if side and level:
+                out.append(f"off: that small content sits in the {level} {side} corner (its middle at {bx:.0%} across, {by:.0%} down) "
+                           "and the rest of the picture is empty")
+            elif side:
+                out.append(f"off: that small content sits to the {side} (its middle at {bx:.0%} across) with the other side empty; "
+                           "fine when something is about to come in there")
         else:
             left, right = box[0], 1 - box[2]
             cx, cy = row["centre"]
@@ -20731,9 +23956,18 @@ def table_line(row: dict, scale: float) -> str:
     box, block, words = row.get("box"), row["block"], row.get("words")
     content = (f"content {box[2] - box[0]:4.0%} x {box[3] - box[1]:4.0%} centre {row['centre'][0]:.2f},{row['centre'][1]:.2f}"
                if box else "content none")
-    text = f"words ~{round(words['small_px'] * scale)}px {words['place']}" if words else "words none found"
+    # The size and place of the words are read off the picture: a guess, said as one. A drawing with strokes (a line
+    # sketch, a row of bars) can pass for words; what the page's own CSS says is printed beside it to hold it against.
+    text = "words none found"
+    if words:
+        size = round(words["small_px"] * scale)
+        text = f"words est. ~{size}px {words['place']}"
+        if row.get("css_px") and size > WORDS_OVER * row["css_px"]:
+            text += " (est. is larger than any font-size in the file: probably a drawing, not words)"
     if row.get("css_px"):
         text += f" (file: up to {row['css_px']:g}px)"
+    if row.get("caption_words"):
+        text += f"; in the {row['caption_words']['place']}: words est. ~{round(row['caption_words']['small_px'] * scale)}px"
     return (f"{row['id']:<14.14} {row['time']:7.2f}s  bg {row['background']}  {content}"
             f"{' (full picture)' if row['full_picture'] else ''}  biggest block {block['area']:4.0%} "
             f"({block['w']:.0%} x {block['h']:.0%})  {text}")
@@ -20768,6 +24002,36 @@ def project_scenes(project: Path) -> list[dict]:
     return scenes
 
 
+def sampled_scenes(project: Path) -> list[dict]:
+    """A project whose scenes cannot be read from index.html (mode B: one file, the scenes live in its script): evenly
+    spaced moments of the film instead, each the middle of its stretch. [] when the root has no data-duration."""
+    html = (project / "index.html").read_text(encoding="utf-8", errors="replace")
+    root = re.search(r"<[a-zA-Z]+\b[^>]*\bdata-composition-id=\"[^\"]+\"[^>]*>", html)
+    length = re.search(r'\bdata-duration="([\d.]+)"', root.group(0)) if root else None
+    if not length or float(length.group(1)) <= 0:
+        return []
+    total = float(length.group(1))
+    count = max(2, min(SAMPLE_MOST, round(total / SAMPLE_EVERY)))
+    sizes = [float(v) for v in re.findall(r"font-size\s*:\s*([\d.]+)px", html)]
+    step = total / count
+    return [{"id": f"at-{(n + 0.5) * step:.1f}s", "start": n * step, "end": (n + 1) * step, "at": round((n + 0.5) * step, 3),
+             "css_px": max(sizes, default=None), "sampled": True} for n in range(count)]
+
+
+SAMPLED_NOTE = ("no frame hosts in index.html (a one-file project: its scenes are in the script), so the film was measured at "
+                "{n} evenly spaced moments instead of once per scene; a moment can fall inside a transition, so look at the "
+                "picture before acting on a line (scene_measure.py <film> --at <seconds> measures the moments you name)")
+
+
+def scenes_for(project: Path) -> tuple[list[dict], str]:
+    """(scenes, how they were found): "frames" from the frame hosts, "sampled" at even moments, "" when neither works."""
+    scenes = project_scenes(project)
+    if scenes:
+        return scenes, "frames"
+    scenes = sampled_scenes(project)
+    return scenes, "sampled" if scenes else ""
+
+
 def measure_scenes(pictures: list[tuple[dict, bytes]], width: int, height: int, band: float, real_height: int) -> dict:
     """pictures: [({"id", "time", ...}, small RGB bytes)] -> {"rows", "table", "warnings"}."""
     rows = []
@@ -20784,8 +24048,9 @@ def measure_scenes(pictures: list[tuple[dict, bytes]], width: int, height: int, 
                         "stays is fine when it changes from scene to scene (grows, fills, turns, comes close, goes far)")
     table = [table_line(row, scale) for row in rows]
     for row in rows:
-        if row.get("words"):
-            row["words"]["px"] = round(row["words"].pop("small_px") * scale)
+        for key in ("words", "caption_words"):
+            if row.get(key):
+                row[key]["px"] = round(row[key].pop("small_px") * scale)
         for key in [k for k in row if k.startswith("_")]:
             del row[key]
     return {"rows": rows, "table": table, "warnings": warnings}
@@ -20831,19 +24096,27 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("give a film, or --images")
         if a.at:
             try:
-                scenes = [{"id": f"at-{float(t):g}", "at": float(t)} for t in a.at.split(",") if t.strip()]
+                moments = [float(t) for t in a.at.split(",") if t.strip()]
             except ValueError:
                 ap.error("--at takes seconds separated by commas")
+            # nan and -1 were measured as the film's first frame and printed as `at-nan` (2027-01-01): a row about a
+            # moment nobody asked for
+            if not moments or any(not math.isfinite(t) or t < 0 for t in moments):
+                ap.error(f"--at takes seconds from 0 up, separated by commas (got {a.at!r}); nothing was measured")
+            scenes = [{"id": f"at-{t:g}", "at": t} for t in moments]
         elif a.project:
             if not (a.project / "index.html").is_file():
                 print(f"STOP: --project {a.project} has no index.html", file=sys.stderr)
                 return 2
-            scenes = project_scenes(a.project.resolve())
+            scenes, how = scenes_for(a.project.resolve())
+            if how == "sampled":
+                print("NOTE  " + SAMPLED_NOTE.format(n=len(scenes)))
         else:
             ap.error("give --project or --at with a film")
         result = film_scenes(a.video, scenes, a.caption_band)
     if not result:
-        print("STOP: no scene could be measured (no frame hosts in index.html, or no picture at those moments)", file=sys.stderr)
+        print("STOP: no scene could be measured (index.html has no frame hosts and no data-duration on its root, or the film "
+              "has no picture at those moments); name the moments with --at <seconds,...>", file=sys.stderr)
         return 2
     if a.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -22527,7 +25800,19 @@ def main():
     ap.add_argument("--allow-missing", action="append", default=[], metavar="CHARS",
                     help="characters a font may lack without failing the run (never on screen, or meant to "
                          "come from another font); repeatable")
+    ap.add_argument("--why", metavar="REASON",
+                    help="with --allow-missing: why those characters may be missing; printed with them. Without it the "
+                         "run prints a WARN line (the exit code does not change)")
     a = ap.parse_args()
+    if a.why is not None and not a.allow_missing:
+        print("STOP: --why goes with --allow-missing", file=sys.stderr)
+        return 2
+    if a.why is not None and ke.reason_problem(a.why):
+        print(f"STOP: --why: {ke.reason_problem(a.why)}", file=sys.stderr)
+        return 2
+    if a.allow_missing and a.why is None:
+        print("WARN  --allow-missing without --why \"<reason>\": nobody can tell later why these characters were let "
+              "through; say it (they never reach the screen, another font draws them, ...)")
     project = Path(a.project).resolve()
     fonts_dir = project / "assets" / "fonts"
     files = compositions(project)
@@ -22590,7 +25875,8 @@ def main():
         passed = [c for c in missing if c in allowed]
         missing = [c for c in missing if c not in allowed]
         if passed:
-            print(f"note  {name}: {len(passed)} missing character(s) let through by --allow-missing: " + " ".join(passed))
+            print(f"note  {name}: {len(passed)} missing character(s) let through by --allow-missing: " + " ".join(passed)
+                  + (f"  (reason: {' '.join(a.why.split())})" if a.why else ""))
         if missing:
             lacking[name] = missing
             print(f"MISSING  {name} has no glyph for {len(missing)} character(s) the compositions use: "
@@ -22664,223 +25950,86 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SUBSET_FONTS_PY_17109E946A
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/synth_score.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/synth_score.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SYNTH_SCORE_PY_02261E4A13'
 #!/usr/bin/env python3
-"""Write an original, licence-free music bed with optional accents.
-
-Use it only when the user supplied no song or narration, the video still
-needs sound, and MiniMax Music 3 cannot be used (it is tried first; see
-references/production-workflow.md). The score is generated from a chord loop,
-so it carries no third-party rights. A JSON sidecar lists the exact beat and
-bar times, which lets the composition land motion on the beat.
+"""Compatibility entry: the original music-bed command, now made by bgm_synth.py.
 
     synth_score.py --duration 32 --mood warm --hits 0.5,30 --whoosh 8,16,24 --out score.wav
 
-Moods: warm (pad + soft plucks), bright (busier plucks), calm (pad, sparse
-notes), playful (staccato plucks + light ticks).
-Needs only Python 3.9+ (standard library).
+Since 2027-01-01 the two music scripts are one. Everything here (flags, the output name, the keys of the JSON sidecar,
+the printed line) is as before, so older projects, documents and other skills keep working; the sound is made by
+bgm_synth.py's engine with its compatibility presets of the same four moods (the same arrangement: a three-note pad,
+bass on beats 1 and 3, a fixed pluck pattern, ticks for playful). New work should call bgm_synth.py directly: it adds
+scales, chord progressions, layers, loops, chord-change and section times. See references/bgm-synth.md.
+
+What differs from the old script:
+- 48 kHz instead of 44.1 kHz (the engine's rate; ffmpeg and the mixers resample as needed);
+- the level is set by loudness (-20 LUFS, peak at most -3 dBFS) instead of RMS -18 dBFS with peak 0.89;
+- the plucks sit exactly on the grid (the old +-4 ms random offset is gone) and are not panned at random, so the
+  samples are not the same as before even with the same seed. The same command still gives the same file every time.
+
+Moods: warm, bright, calm, playful. A file edited since the last run is put aside first, as before.
 """
 
 from __future__ import annotations
 
 import argparse
-from array import array
 import json
 import math
 from pathlib import Path
-import random
-import wave
 import sys
+import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keep_edits as ke  # noqa: E402
+import bgm_synth  # noqa: E402
 getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
-RATE = 44100
-KEYS = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6,
-        "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
-PROGRESSIONS = {
-    "major": [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]],   # I  V  vi IV
-    "minor": [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]],  # i  VI III VII
-}
-MOODS = {
-    #           pad   bass  pluck  pluck_step  staccato  ticks
-    "warm":    (0.20, 0.16, 0.11, 1.0,        False,    False),
-    "bright":  (0.14, 0.18, 0.15, 0.5,        False,    False),
-    "calm":    (0.24, 0.10, 0.09, 2.0,        False,    False),
-    "playful": (0.11, 0.18, 0.16, 0.5,        True,     True),
-}
-
-
-def freq(midi: float) -> float:
-    return 440.0 * 2 ** ((midi - 69) / 12)
-
-
-class Mix:
-    def __init__(self, seconds: float) -> None:
-        self.n = int(seconds * RATE) + 1
-        self.left = array("d", bytes(8 * self.n))
-        self.right = array("d", bytes(8 * self.n))
-
-    def add(self, wave_data: list[float], at: float, pan: float = 0.0) -> None:
-        """Mix a mono note in at time `at` with pan -1 (left) .. 1 (right)."""
-        start = int(at * RATE)
-        gl = math.cos((pan + 1) * math.pi / 4) * math.sqrt(2)
-        gr = math.sin((pan + 1) * math.pi / 4) * math.sqrt(2)
-        left, right = self.left, self.right
-        stop = min(self.n, start + len(wave_data))
-        for i in range(max(0, start), stop):
-            s = wave_data[i - start]
-            left[i] += s * gl
-            right[i] += s * gr
-
-
-_cache: dict = {}
-
-
-def tone(midi: float, seconds: float, partials, attack: float, release: float, tau: float | None) -> list[float]:
-    key = (round(midi, 3), round(seconds, 3), tuple(partials), attack, release, tau)
-    if key in _cache:
-        return _cache[key]
-    n = int(seconds * RATE)
-    f = freq(midi)
-    steps = [2 * math.pi * f * mult / RATE for mult, _ in partials]
-    amps = [amp for _, amp in partials]
-    a_n, r_n = max(1, int(attack * RATE)), max(1, int(release * RATE))
-    decay = math.exp(-1.0 / (tau * RATE)) if tau else 1.0
-    out, env_decay = [], 1.0
-    for i in range(n):
-        s = 0.0
-        for step, amp in zip(steps, amps):
-            s += amp * math.sin(step * i)
-        env = min(1.0, i / a_n) * min(1.0, (n - i) / r_n) * env_decay
-        env_decay *= decay
-        out.append(s * env)
-    _cache[key] = out
-    return out
-
-
-def noise_sweep(seconds: float, rng: random.Random) -> list[float]:
-    n = int(seconds * RATE)
-    out, y = [], 0.0
-    for i in range(n):
-        x = rng.uniform(-1, 1)
-        pos = i / n
-        coeff = 0.02 + 0.35 * math.sin(math.pi * pos) ** 2
-        y += coeff * (x - y)
-        out.append(y * math.sin(math.pi * pos) ** 1.5)
-    return out
-
-
-def tick(rng: random.Random) -> list[float]:
-    n = int(0.03 * RATE)
-    prev, out = 0.0, []
-    for i in range(n):
-        x = rng.uniform(-1, 1)
-        out.append((x - prev) * (1 - i / n) ** 3)
-        prev = x
-    return out
+KEYS = sorted(["C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"])
+MOODS = sorted(bgm_synth.LEGACY)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--duration", type=float, required=True, help="seconds; match the picture")
     parser.add_argument("--out", type=Path, required=True, help="output .wav")
     parser.add_argument("--bpm", type=float, default=84.0)
-    parser.add_argument("--key", default="C", choices=sorted(KEYS))
-    parser.add_argument("--mode", default="major", choices=sorted(PROGRESSIONS))
-    parser.add_argument("--mood", default="warm", choices=sorted(MOODS))
+    parser.add_argument("--key", default="C", choices=KEYS)
+    parser.add_argument("--mode", default="major", choices=["major", "minor"])
+    parser.add_argument("--mood", default="warm", choices=MOODS)
     parser.add_argument("--hits", default="", help="comma-separated bell accent times (s)")
     parser.add_argument("--whoosh", default="", help="comma-separated transition times (s)")
     parser.add_argument("--fade-in", type=float, default=1.0)
     parser.add_argument("--fade-out", type=float, default=2.5)
     parser.add_argument("--seed", type=int, default=7)
     args = parser.parse_args()
-    if args.duration <= 0:
+    if not args.duration > 0 or math.isinf(args.duration):
         raise SystemExit("STOP: --duration must be positive")
-
-    rng = random.Random(args.seed)
-    pad_amp, bass_amp, pluck_amp, pluck_step, staccato, ticks = MOODS[args.mood]
-    beat = 60.0 / args.bpm
+    try:
+        data, made, cfg = bgm_synth.build({"style": args.mood, "bpm": args.bpm, "key": args.key, "scale": args.mode, "seconds": args.duration,
+                                           "seed": args.seed, "fade_in": args.fade_in, "fade_out": args.fade_out,
+                                           "hits": args.hits, "whoosh": args.whoosh, "_compat": True})
+    except bgm_synth.Stop as error:
+        raise SystemExit(f"STOP: {error}")
+    frames, beat = made["frames"], 60.0 / args.bpm
     bar = 4 * beat
-    root = 48 + KEYS[args.key]
-    chords = PROGRESSIONS[args.mode]
-    mix = Mix(args.duration + 3.0)
-    bars = math.ceil(args.duration / bar)
-
-    pad_partials = ((1, 1.0), (2, 0.35), (3, 0.12))
-    pluck_partials = ((1, 1.0), (2, 0.5), (3, 0.22), (4, 0.1))
-    bell_partials = ((1, 1.0), (2.0, 0.45), (3.01, 0.22), (4.2, 0.1))
-
-    bar_times = []
-    for b in range(bars):
-        t0 = b * bar
-        bar_times.append(round(t0, 4))
-        chord = chords[0] if b == bars - 1 else chords[b % len(chords)]
-        for k, interval in enumerate(chord):
-            note = tone(root + 12 + interval, bar + 0.9, pad_partials, 0.5, 0.9, None)
-            mix.add([s * pad_amp / 1.5 for s in note] if k else [s * pad_amp / 1.3 for s in note],
-                    t0, pan=(-0.35, 0.0, 0.35)[k])
-        bass_len = beat * (1.0 if staccato else 2.0)
-        for half in (0, 2):
-            note = tone(root - 12 + chord[0], bass_len, ((1, 1.0), (2, 0.25)), 0.02, 0.15, None)
-            mix.add([s * bass_amp for s in note], t0 + half * beat)
-        steps = int(4 / pluck_step)
-        pattern = [0, 1, 2, 1, 2, 0, 1, 2]
-        for j in range(steps):
-            at = t0 + j * pluck_step * beat + rng.uniform(-0.004, 0.004)
-            interval = chord[pattern[j % len(pattern)]] + (12 if rng.random() < 0.2 else 0)
-            length = 0.25 if staccato else 0.9
-            note = tone(root + 24 + interval, length, pluck_partials, 0.004, 0.05, 0.28)
-            mix.add([s * pluck_amp for s in note], at, pan=rng.uniform(-0.3, 0.3))
-        if ticks:
-            for j in (1, 3):
-                mix.add([s * 0.05 for s in tick(rng)], t0 + j * beat, pan=0.2)
-
-    def parse(text: str) -> list[float]:
-        return [float(t) for t in text.split(",") if t.strip()]
-
-    hits, whooshes = parse(args.hits), parse(args.whoosh)
-    for t in hits:
-        note = tone(root + 36, 2.6, bell_partials, 0.003, 0.3, 1.1)
-        mix.add([s * 0.10 for s in note], max(0.0, t), pan=0.15)
-    for t in whooshes:
-        sweep = noise_sweep(0.9, rng)
-        mix.add([s * 0.18 for s in sweep], max(0.0, t - 0.6))
-
-    n = int(args.duration * RATE)
-    fade_in, fade_out = int(args.fade_in * RATE), int(args.fade_out * RATE)
-    left, right = mix.left, mix.right
-    peak, acc = 1e-9, 0.0
-    for i in range(n):
-        g = min(1.0, i / fade_in if fade_in else 1.0, (n - i) / fade_out if fade_out else 1.0)
-        left[i] *= g
-        right[i] *= g
-        peak = max(peak, abs(left[i]), abs(right[i]))
-        acc += left[i] * left[i] + right[i] * right[i]
-    rms = math.sqrt(acc / (2 * n)) or 1e-9
-    gain = min(10 ** (-18 / 20) / rms, 0.89 / peak)
-    pcm = array("h", bytes(4 * n))
-    for i in range(n):
-        pcm[2 * i] = int(max(-1.0, min(1.0, left[i] * gain)) * 32767)
-        pcm[2 * i + 1] = int(max(-1.0, min(1.0, right[i] * gain)) * 32767)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     ke.set_aside(args.out)
     with wave.open(str(args.out), "wb") as wav:
         wav.setnchannels(2)
         wav.setsampwidth(2)
-        wav.setframerate(RATE)
-        wav.writeframes(pcm.tobytes())
-
+        wav.setframerate(bgm_synth.SR)
+        wav.writeframes(data)
     ke.remember(args.out)
     sidecar = args.out.with_suffix(".json")
     ke.write_text(sidecar, json.dumps({
-        "file": args.out.name, "duration_s": round(n / RATE, 3), "bpm": args.bpm,
+        "file": args.out.name, "duration_s": round(frames / bgm_synth.SR, 3), "bpm": args.bpm,
         "key": args.key, "mode": args.mode, "mood": args.mood, "seed": args.seed,
-        "beat_s": round(beat, 4), "bar_s": round(bar, 4), "bar_times": bar_times,
+        "beat_s": round(beat, 4), "bar_s": round(bar, 4), "bar_times": [round(b * bar, 4) for b in range(cfg["bars"])],
         "beat_times": [round(i * beat, 4) for i in range(int(args.duration / beat) + 1)],
-        "hits": hits, "whoosh": whooshes,
+        "hits": cfg["hits"], "whoosh": cfg["whoosh"],
         "licence": "original output of synth_score.py; no third-party material",
+        "sample_rate": bgm_synth.SR, "made_by": "bgm_synth.py (compatibility preset)", "measured": made["measured"],
     }, ensure_ascii=False, indent=2))
-    print(f"score={args.out} duration_s={n / RATE:.3f} bpm={args.bpm} bars={bars} sidecar={sidecar}")
+    print(f"score={args.out} duration_s={frames / bgm_synth.SR:.3f} bpm={args.bpm} bars={cfg['bars']} sidecar={sidecar}")
     return 0
 
 
@@ -23387,6 +26536,9 @@ modes:
 Writes assets/images/treated/<name>.jpg (one retouched by hand is kept as <name>.before-<time>.jpg).
 A picture (after its crop) that is smaller than its "size" is enlarged to fit and turns soft; that
 is printed as a warning, with the pixels it has and the pixels asked for.
+A key or a "mode" this script does not know stops the run (exit code 2) before any picture is written,
+with the name it most looks like: until 2027-01-01 "contrst", "darkn" or "mode": "kep" were passed over
+and the picture came out with the defaults, no line saying so. A key that starts with _ is a note.
   python3 treat_images.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer-video (MIT); see references/third-party-licenses.md.
@@ -23401,11 +26553,53 @@ getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")  # never 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keep_edits as ke  # noqa: E402
+import key_check  # noqa: E402
+
+ENTRY_KEYS = {"src", "mode", "crop", "size", "darken", "contrast", "kind", "provided_by"}   # the same set place_media.py checks; the last two are its own
+MODES = ("duotone", "keep")
+NOT_PICTURES = {"placements", "text"}   # media.json keys that belong to place_media.py
+
+
+def spec_problems(spec) -> list[str]:
+    """Everything in media.json this script would pass over in silence: one sentence each, [] when there is nothing."""
+    if not isinstance(spec, dict):
+        return ["the file must hold one object: {\"<name>\": {\"src\": ...}, ...}"]
+    said = []
+    for name, s in spec.items():
+        if str(name).startswith("_") or name in NOT_PICTURES:
+            continue
+        if not isinstance(s, dict):
+            said.append(f'"{name}" must be an object with "src"; it is {type(s).__name__}')
+            continue
+        wrong = key_check.unknown(s, ENTRY_KEYS)
+        if wrong:
+            said.append(f'"{name}": key(s) not read: {key_check.told(wrong)}; a picture reads ' + ", ".join(sorted(ENTRY_KEYS)))
+        if "src" not in s:
+            said.append(f'"{name}" has no "src", so no picture would be made for it')
+        mode = s.get("mode", "duotone")
+        if mode not in MODES:
+            near = key_check.unknown([mode], MODES)
+            said.append(f'"{name}": "mode": {json.dumps(mode, ensure_ascii=False)} is not a mode'
+                        + (f' (did you mean "{near[0][1]}"?)' if near and near[0][1] else "") + "; the modes are " + " and ".join(MODES))
+    return said
 
 
 def hex_rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def read_object(path, missing):
+    """(the JSON object in this file, "") or ({}, one sentence about why it cannot be used)."""
+    try:
+        told = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        return {}, missing
+    except OSError as error:
+        return {}, f"{Path(path).name} cannot be read ({error.strerror or error})"
+    except ValueError as error:
+        return {}, f"{Path(path).name} is not valid JSON ({error})"
+    return (told, "") if isinstance(told, dict) else ({}, f"{Path(path).name} must hold one JSON object")
 
 
 def enlarged(have, want):
@@ -23423,11 +26617,32 @@ def main():
     ap.add_argument("--project", default=".")
     a = ap.parse_args()
     project = Path(a.project).resolve()
-    theme = json.loads((project / "theme.json").read_text(encoding="utf-8"))
     spec_path = project / "media.json"
     if not spec_path.exists():
         spec_path = project / "images.json"
-    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    spec, said = read_object(spec_path, f"no media.json or images.json in {project}: that file lists the pictures to treat")
+    if said:
+        print(f"STOP: {said}. No picture was written.", file=sys.stderr)
+        return 2
+    wrong = spec_problems(spec)
+    if wrong:
+        print(f"STOP: {spec_path.name}: " + "\n      ".join(wrong) + "\nNo picture was written; fix the file and run again.", file=sys.stderr)
+        return 2
+    # theme.json is read for the duotone pictures only. Without one this was a Traceback until 2027-01-01.
+    theme = {}
+    if any(isinstance(s, dict) and "src" in s and s.get("mode", "duotone") == "duotone"
+           for name, s in spec.items() if not str(name).startswith("_")):
+        theme, said = read_object(project / "theme.json", f"no theme.json in {project}: the duotone pictures take their two colours "
+                                  "(bg and fg) from it; copy assets/explainer/theme.example.json there and set them, or give "
+                                  'those pictures "mode": "keep"')
+        if not said:
+            try:
+                hex_rgb(theme["bg"]), hex_rgb(theme["fg"])
+            except (KeyError, ValueError, TypeError, AttributeError, IndexError):
+                said = 'theme.json needs "bg" and "fg" written as #RRGGBB for the duotone pictures'
+        if said:
+            print(f"STOP: {said}. No picture was written.", file=sys.stderr)
+            return 2
     out_dir = project / "assets" / "images" / "treated"
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, s in spec.items():
@@ -23455,7 +26670,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_TREAT_IMAGES_PY_4BC4C524E2
 
 # code-animation-video/scripts/unify_frames.py
@@ -23674,8 +26889,31 @@ def normalise(text: str) -> str:
     return "".join(c for c in text.lower() if unicodedata.category(c)[0] in "LN")
 
 
-def compare(script: str, heard: str) -> dict:
-    a, b = normalise(script), normalise(heard)
+def same_sound_pairs(text: str | None) -> list[tuple[str, str]]:
+    """--same-sound "成光=橙光,星月=新月" -> [(heard, script)], both normalised. The recogniser writes a word it heard right
+    with other characters of the same sound; a pair named here is read as the script's word. narrate_whole.py split
+    takes the same option and reads it with this function, so the two compare texts the same way."""
+    pairs = []
+    for item in (text or "").split(","):
+        heard, mark, script = item.partition("=")
+        heard, script = normalise(heard), normalise(script)
+        if not item.strip():
+            continue
+        if not mark or not heard or not script:
+            raise CheckError(f'--same-sound takes "heard=script" pairs separated by commas; "{item.strip()}" is not one')
+        pairs.append((heard, script))
+    return pairs
+
+
+def heard_as_written(heard: str, pairs) -> str:
+    """Normalised heard text with every --same-sound pair read as the script's word."""
+    for wrong, right in pairs or ():
+        heard = heard.replace(wrong, right)
+    return heard
+
+
+def compare(script: str, heard: str, pairs=()) -> dict:
+    a, b = normalise(script), heard_as_written(normalise(heard), pairs)
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
     missing = [a[i1:i2] for op, i1, i2, _, _ in sm.get_opcodes() if op in ("delete", "replace")]
     extra = [b[j1:j2] for op, _, _, j1, j2 in sm.get_opcodes() if op in ("insert", "replace")]
@@ -23762,8 +27000,12 @@ def run(argv: list[str] | None = None) -> int:
     ap.add_argument("--engine", default="auto", choices=("auto", "groq", "whisperx", "faster-whisper"))
     ap.add_argument("--threshold", type=float, default=0.85)
     ap.add_argument("--transcriber", type=Path, default=Path(os.environ.get("CAV_TRANSCRIBER", TRANSCRIBER)))
+    ap.add_argument("--same-sound", default="", metavar="HEARD=SCRIPT,...",
+                    help="words the recogniser wrote with other characters of the same sound, after you have listened: "
+                         "\"成光=橙光\" reads a heard 成光 as the script's 橙光 (written into voice_check.json)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
+    pairs = same_sound_pairs(a.same_sound)
     project = Path(a.project).resolve()
     out = (a.out or project.parent / "checks" / "voice_check").resolve()
     lines = voice_meta.script_lines(project)
@@ -23811,7 +27053,7 @@ def run(argv: list[str] | None = None) -> int:
     rows, flagged = [], []
     for v in voices:
         n = int(v["frame"])
-        result = compare(lines.get(n, ""), heard.get(n, ""))
+        result = compare(lines.get(n, ""), heard.get(n, ""), pairs)
         rows.append({"line": n, "script": lines.get(n, ""), "heard": heard.get(n, ""), **result})
         mark = "ok  " if result["ratio"] >= a.threshold and not result["key_differences"] else "LOOK"
         if mark == "LOOK":
@@ -23824,7 +27066,8 @@ def run(argv: list[str] | None = None) -> int:
     reasons = [ln.split("reason=", 1)[1] for ln in route if ln.startswith("fallback=") and "reason=" in ln]
     report = {"engine_used": used,
               "groq_fallback_reason": next((r for r in reasons if r.startswith("groq-")), None),
-              "fallback_reasons": reasons, "threshold": a.threshold, "flagged": flagged, "lines": rows}
+              "fallback_reasons": reasons, "threshold": a.threshold, "flagged": flagged, "lines": rows,
+              "same_sound": [{"heard": h, "script": s} for h, s in pairs]}
     ke.write_text(out / "voice_check.json", json.dumps(report, ensure_ascii=False, indent=2))
     print(f"voice_check: {len(rows) - len(flagged)}/{len(rows)} lines match (engine {used})"
           + (f"; listen to line(s) {flagged}" if flagged else "") + f" -> {out / 'voice_check.json'}")
@@ -23855,7 +27098,7 @@ or digit/number mismatches. `explainer_build.py captions` then groups clauses in
 voice_check.py transcribes the lines only to flag a dropped or misread word.
 
   python3 voice_meta.py --project <dir> [--pad 0.7] [--last-pad 1.8] [--gain-db 6]
---gain-db applies the SAME gain to every line (then a limiter at -1.5 dBFS), keeping the lines'
+--gain-db applies the SAME gain to every line (then a limiter at -2.5 dBFS, see LIMIT), keeping the lines'
 relative loudness: use it when check_render.py --loudness reports the film below -14 LUFS.
 Requires ffmpeg + ffprobe on PATH.
 
@@ -23872,6 +27115,11 @@ getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")  # never 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keep_edits as ke  # noqa: E402
+
+# Where the limiter after a gain stops the samples (0.75 = -2.5 dBFS). The film is held to a true peak of -1.5 dBFS
+# (check_render.TRUE_PEAK_MAX), and the peak between two samples stands above the samples: measured 2027-01-01 on a
+# 24 kHz voice-like signal, a limit of 0.84 (-1.5 dBFS) came out at -1.1 dBFS true peak, 0.794 at -1.5, 0.75 at -1.9.
+LIMIT = 0.75
 
 HEAD_KEEP, TAIL_KEEP = 0.08, 0.15
 # The film's very first caption cue must not sit at 0.000: the caption skin switches the active word
@@ -24042,7 +27290,7 @@ def main():
         if a.gain_db:
             louder = dst.with_suffix(".gain.wav")
             run(["ffmpeg", "-v", "error", "-y", "-i", str(dst), "-af",
-                 f"volume={a.gain_db:.2f}dB,alimiter=limit=0.84:level=false",
+                 f"volume={a.gain_db:.2f}dB,alimiter=limit={LIMIT:g}:level=false",
                  "-c:a", "pcm_s16le", str(louder)])
             louder.replace(dst)
         ke.put(dst, final, book=project)
@@ -24268,7 +27516,8 @@ class Mix:
         """Soft-clip and set gain so the mix hits target_lufs with true peak <= ceiling_db.
 
         Drive only rises when the ceiling would otherwise be crossed. The ceiling
-        leaves room for AAC overshoot, so the muxed MP4 stays under -1 dBTP. If no
+        leaves room for AAC overshoot, so the muxed MP4 stays under the film's -1.5 dBTP
+        (check_render.TRUE_PEAK_MAX). If no
         drive reaches the target within the ceiling, the mix comes out quieter
         rather than crushed.
         """
@@ -24525,6 +27774,35 @@ def pad(duration, chords, volume=None, detune=0.6, tremolo=0.23, xfade=0.35):
             right[i] += sr * v
     return left, right
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_SYNTH_PY_931E0F7846
+
+# code-animation-video/tests/own_tmp.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/own_tmp.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/own_tmp.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_OWN_TMP_PY_7063CA8519'
+"""Give this test process a temp folder of its own, one level below a folder nobody else uses.
+
+keep_edits.nearby() looks into the folders right beside a film's own (up to 64 of them) for a record of the same
+contents. Tests that put a film straight into tempfile.mkdtemp() were therefore neighbours of every other test process
+running at the same time: with a clean temp area, parallel runs read each other's *.check.json and 4 to 8 tests failed,
+while one process alone passed (2027-01-01). Importing this module moves the process's temp root to
+<temp>/cav-tests-XXXX/t/, so the folders beside a test's own are only that same process's, as in a serial run.
+The scripts the tests start inherit it through TMPDIR. The folder is removed when the process ends.
+"""
+import atexit
+import os
+import shutil
+import tempfile
+
+if not os.environ.get("CAV_TESTS_OWN_TMP"):
+    _base = tempfile.mkdtemp(prefix="cav-tests-")
+    ROOT = os.path.join(_base, "t")
+    os.mkdir(ROOT)
+    os.environ["TMPDIR"] = ROOT
+    os.environ["CAV_TESTS_OWN_TMP"] = ROOT
+    tempfile.tempdir = ROOT
+    atexit.register(shutil.rmtree, _base, True)
+else:
+    ROOT = os.environ["CAV_TESTS_OWN_TMP"]
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_OWN_TMP_PY_7063CA8519
 
 # code-animation-video/tests/test_acceptance_fixes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_acceptance_fixes.py")"
@@ -25955,6 +29233,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_APPLY_SHOTS_PY_1DF6BF4C17
 # code-animation-video/tests/test_audio_probe.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_audio_probe.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_audio_probe.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AUDIO_PROBE_PY_3496D4977D'
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import math
 import random
 import subprocess
@@ -26158,12 +29437,363 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AUDIO_PROBE_PY_3496D4977D
 
+# code-animation-video/tests/test_bgm_synth.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_bgm_synth.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_bgm_synth.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_BGM_SYNTH_PY_63438B07DC'
+"""bgm_synth.py：用程式寫配樂。同設定同種子逐位元相同、長度與小節數對、不削波、循環接得上、對拍資訊對得上聲音。"""
+
+from __future__ import annotations
+
+from array import array
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "bgm_synth.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import bgm_synth as B  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def call(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+
+
+def read(path: Path) -> tuple[wave._wave_params, array]:
+    with wave.open(str(path), "rb") as wav:
+        params = wav.getparams()
+        data = array("h")
+        data.frombytes(wav.readframes(params.nframes))
+    return params, data
+
+
+class Theory(unittest.TestCase):
+    def test_roman_numerals_follow_the_key_and_the_scale(self) -> None:
+        names = lambda text, key, scale: [c["name"] for c in B.parse_progression(text, B.KEYS[key], scale)]  # noqa: E731
+        self.assertEqual(names("I-V-vi-IV", "C", "major"), ["C", "G", "Am", "F"])
+        self.assertEqual(names("i-VI-III-VII", "A", "minor"), ["Am", "F", "C", "G"])
+        self.assertEqual(names("i IV i VII", "D", "dorian"), ["Dm", "G", "Dm", "C"])
+        self.assertEqual(names("ii7-V7-Imaj7", "C", "major"), ["Dm7", "G7", "Cmaj7"])
+        self.assertEqual(names("I-vi-IV-V", "G", "pentatonic"), ["G", "Em", "C", "D"])
+        self.assertEqual(names(["C", "G", "Am", "F#m7", "Bbmaj7"], "C", "major"), ["C", "G", "Am", "F#m7", "Bbmaj7"])
+        self.assertEqual(names("bVII-vii°", "C", "major"), ["Bb", "Bdim"])
+
+    def test_what_it_cannot_read_stops_with_a_reason(self) -> None:
+        for raw, said in (({"scale": "blues", "bars": 2}, "音階"), ({"progression": "I-H-V", "bars": 2}, "和弦"), ({"tempo": 90, "bars": 2}, "欄位"),
+                          ({"style": "epic", "bars": 2}, "風格"), ({"key": "H", "bars": 2}, "調"), ({"layers": {"drums": True}, "bars": 2}, "音色層"),
+                          ({"bars": 2, "seconds": 8}, "給一個"), ({}, "給一個"), ({"bpm": 400, "bars": 2}, "bpm"), ({"bits": 8, "bars": 2}, "bits"),
+                          ({"seconds": 0.5}, "放不下"), ({"layers": {"pad": 9}, "bars": 2}, "layers.pad")):
+            with self.subTest(raw):
+                with self.assertRaises(B.Stop) as caught:
+                    B.settle(raw)
+                self.assertIn(said, str(caught.exception))
+        with self.assertRaises(B.Stop) as caught:
+            B.settle({"sed": 3, "bars": 2})
+        self.assertIn('did you mean "seed"', str(caught.exception))
+
+    def test_a_film_length_becomes_whole_bars_that_end_on_the_tonic(self) -> None:
+        cfg = B.settle({"style": "warm-keys", "seconds": 20, "bpm": 96})       # 一小節 2.5 秒
+        score = B.plan(cfg)
+        self.assertEqual((cfg["bars"], cfg["seconds"]), (8, 20.0))
+        self.assertEqual([c["name"] for c in score["by_bar"]], ["C", "F", "Am", "G", "C", "F", "Am", "C"])
+        self.assertEqual([s["name"] for s in score["sections"]], ["intro", "main", "ending"])
+        self.assertEqual(score["events"]["lead"][-1][2] % 12, 0)
+        minor = B.plan(B.settle({"style": "low-pulse", "key": "A", "seconds": 22, "bpm": 100}))
+        self.assertEqual(minor["by_bar"][-1]["name"], "Am")
+        self.assertEqual(B.settle({"seconds": 21.9, "bpm": 96})["bars"], 8)          # 不滿一小節的零頭留給餘音
+
+    def test_the_melody_keeps_to_its_rules(self) -> None:
+        for style in ("calm-bed", "warm-keys", "airy-drone"):
+            for seed in range(1, 9):
+                cfg = B.settle({"style": style, "bars": 17, "seed": seed})
+                score = B.plan(cfg)
+                notes = score["events"]["lead"]
+                pitches = [n[2] for n in notes]
+                moves = [b - a for a, b in zip(pitches, pitches[1:])]
+                with self.subTest(style=style, seed=seed):
+                    self.assertLessEqual(max(map(abs, moves)), 7)                          # 沒有大於五度的跳
+                    self.assertFalse(any(abs(a) > 4 and abs(b) > 4 for a, b in zip(moves, moves[1:])))   # 不連續大跳
+                    self.assertFalse(any(a == 0 and b == 0 for a, b in zip(moves[:-2], moves[1:-1])))    # 同一個音不連三次
+                    self.assertEqual(pitches[-1] % 12, 0)                                  # 最後停在主音
+                    for at, _, pitch, _ in notes:
+                        if at % 2 == 0 and at < 16 * 4:                                    # 強拍是和弦內音
+                            chord = score["by_bar"][int(at // 4)]
+                            self.assertIn((pitch - chord["root"]) % 12, chord["tones"], (at, pitch, chord["name"]))
+                    scale = {(B.KEYS[cfg["key"]] + s) % 12 for s in B.SCALES[cfg["scale"]]}
+                    tones = {(c["root"] + t) % 12 for c in score["by_bar"] for t in c["tones"]}
+                    self.assertTrue(all(p % 12 in scale | tones for p in pitches))         # 沒有調外的音
+
+    def test_another_seed_writes_another_tune_and_the_same_seed_the_same(self) -> None:
+        lead = lambda seed: B.plan(B.settle({"style": "warm-keys", "bars": 12, "seed": seed}))["events"]["lead"]  # noqa: E731
+        self.assertEqual(lead(5), lead(5))
+        self.assertNotEqual(lead(5), lead(6))
+
+
+class Files(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_the_same_settings_and_seed_give_the_same_bytes(self) -> None:
+        args = ["make", "--style", "light-pluck", "--bars", "2", "--bpm", "150", "--seed", "11"]
+        for name in ("a.wav", "b.wav"):
+            done = call(*args, "--out", str(self.root / name))
+            self.assertEqual(done.returncode, 0, done.stderr)
+        digest = lambda name: hashlib.sha256((self.root / name).read_bytes()).hexdigest()  # noqa: E731
+        self.assertEqual(digest("a.wav"), digest("b.wav"))
+        a, b = (json.loads((self.root / n).read_text(encoding="utf-8")) for n in ("a.json", "b.json"))
+        a.pop("file"), b.pop("file")
+        self.assertEqual(a, b)
+        call(*args[:-1], "12", "--out", str(self.root / "c.wav"))
+        self.assertNotEqual(digest("a.wav"), digest("c.wav"))
+
+    def test_every_style_writes_a_48k_stereo_file_of_the_asked_length_that_does_not_clip(self) -> None:
+        for style in B.STYLES:
+            with self.subTest(style):
+                out = self.root / f"{style}.wav"
+                done = call("make", "--style", style, "--seconds", "5", "--bpm", "120", "--out", str(out))
+                self.assertEqual(done.returncode, 0, done.stderr)
+                params, data = read(out)
+                self.assertEqual((params.nchannels, params.sampwidth, params.framerate, params.nframes), (2, 2, 48000, 5 * 48000))
+                peak = max(abs(v) for v in data)
+                self.assertLessEqual(peak, round(32767 * 10 ** (-3 / 20)) + 1)          # 峰值留 3 dB
+                self.assertGreater(peak, 600)                                           # 不是靜音
+                info = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+                self.assertEqual((info["bars"], info["bar_times"], info["duration_s"]), (2, [0.0, 2.0], 5.0))
+                self.assertEqual(info["beat_times"], [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5])
+                self.assertEqual(info["downbeat_times"], info["bar_times"])
+                self.assertLessEqual(info["measured"]["true_peak_dbfs"], -2.99)
+                self.assertLessEqual(info["measured"]["lufs"], -19.9)
+                self.assertGreaterEqual(info["measured"]["lufs"], -30)
+                self.assertIn(f"lufs={info['measured']['lufs']}", done.stdout)
+                self.assertEqual(max(abs(v) for v in data[-8:]), 0)                     # 結尾淡到沒有聲音
+                self.assertIn("no third-party material", info["licence"])
+
+    def test_a_loop_is_whole_bars_and_its_end_meets_its_start(self) -> None:
+        out = self.root / "loop.wav"
+        done = call("make", "--style", "low-pulse", "--bars", "2", "--bpm", "120", "--loop", "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        params, data = read(out)
+        self.assertEqual(params.nframes, 4 * 48000)
+        info = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertLessEqual(info["loop_seam"]["ratio"], 1.0)
+        for channel in (data[0::2], data[1::2]):
+            inside = max(abs(b - a) for a, b in zip(channel, channel[1:]))
+            self.assertLessEqual(abs(channel[0] - channel[-1]), inside)                 # 接點的落差不比檔案裡任何一步大
+        self.assertGreater(max(abs(v) for v in data[:480]), 50)                         # 開頭沒有淡入：上一圈的餘音折回來了
+        self.assertEqual([s["name"] for s in info["sections"]], ["cycle-1"])
+        asked = call("make", "--style", "calm-bed", "--seconds", "7", "--bpm", "120", "--loop", "--out", str(self.root / "l2.wav"))
+        self.assertIn("duration_s=8.000 bars=4", asked.stdout)                          # 循環時長度取整數小節
+
+    def test_layers_switch_off_and_24_bit_is_written(self) -> None:
+        full, bare = self.root / "full.wav", self.root / "bare.wav"
+        call("make", "--style", "low-pulse", "--bars", "2", "--bpm", "150", "--out", str(full))
+        done = call("make", "--style", "low-pulse", "--bars", "2", "--bpm", "150", "--layer", "perc=off", "--layer", "lead=0.5", "--bits", "24",
+                    "--out", str(bare))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with wave.open(str(bare), "rb") as wav:
+            self.assertEqual((wav.getsampwidth(), wav.getnframes()), (3, wave.open(str(full), "rb").getnframes()))
+        info = json.loads(bare.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual(info["layers"], {"pad": 1.0, "bass": 1.0, "lead": 0.5, "perc": 0.0})
+        silent = call("make", "--bars", "2", "--layer", "pad=off", "--layer", "bass=off", "--layer", "lead=off", "--layer", "perc=off",
+                      "--out", str(self.root / "none.wav"))
+        self.assertEqual(silent.returncode, 2)
+        self.assertFalse((self.root / "none.wav").exists())
+
+    def test_an_existing_file_is_never_written_over(self) -> None:
+        out = self.root / "bed.wav"
+        args = ["make", "--style", "calm-bed", "--bars", "1", "--bpm", "160", "--out", str(out)]
+        self.assertEqual(call(*args).returncode, 0)
+        out.write_bytes(b"the take the user liked")
+        again = call(*args)
+        self.assertEqual(again.returncode, 2)
+        self.assertIn("不覆寫", again.stderr)
+        self.assertEqual(out.read_bytes(), b"the take the user liked")
+        both = call(*args, "--keep-both")
+        self.assertEqual(both.returncode, 0, both.stderr)
+        self.assertTrue((self.root / "bed-2.wav").is_file() and (self.root / "bed-2.json").is_file())
+        self.assertEqual(out.read_bytes(), b"the take the user liked")
+        self.assertEqual(call(*args, "--keep-both").returncode, 0)
+        self.assertTrue((self.root / "bed-3.wav").is_file())
+
+    def test_a_config_file_and_its_mistakes(self) -> None:
+        config = self.root / "bgm.json"
+        config.write_text(json.dumps({"style": "warm-keys", "bpm": 150, "key": "F", "scale": "mixolydian", "progression": ["F", "Eb", "Bb", "F"],
+                                      "bars": 3, "seed": 3, "layers": {"perc": False}, "_note": "片頭"}), encoding="utf-8")
+        done = call("make", "--config", str(config), "--out", str(self.root / "c.wav"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("chords=F Eb F", done.stdout)       # 第三小節是結尾，收在主和弦
+        for bad, said in (({"scale": "blues", "bars": 2}, "音階"), ({"progression": "I-X", "bars": 2}, "和弦"), ({"tempo": 90, "bars": 2}, "欄位")):
+            config.write_text(json.dumps(bad), encoding="utf-8")
+            stopped = call("make", "--config", str(config), "--out", str(self.root / "bad.wav"))
+            self.assertEqual(stopped.returncode, 2, bad)
+            self.assertIn(said, stopped.stderr)
+            self.assertFalse((self.root / "bad.wav").exists())
+        config.write_text("{not json", encoding="utf-8")
+        self.assertEqual(call("make", "--config", str(config), "--out", str(self.root / "bad.wav")).returncode, 2)
+        self.assertEqual(call("make", "--bars", "2", "--out", str(self.root / "x.mp3")).returncode, 2)
+        self.assertEqual(call("make", "--bars", "2", "--layer", "perc", "--out", str(self.root / "y.wav")).returncode, 2)
+        self.assertEqual(call("nonsense").returncode, 2)
+
+    def test_list_preview_and_beats(self) -> None:
+        listed = call("list")
+        self.assertEqual(listed.returncode, 0)
+        for style, spec in B.STYLES.items():
+            self.assertIn(style, listed.stdout)
+            self.assertIn(spec["name"], listed.stdout)
+        self.assertGreaterEqual(len(B.STYLES), 5)
+        out = self.root / "try.wav"
+        done = call("preview", "--style", "light-pluck", "--bpm", "120", "--seconds", "3", "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(read(out)[0].nframes, 3 * 48000)
+        info = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertTrue(info["preview"])
+        self.assertEqual(call("beats", str(out.with_suffix(".json"))).stdout.strip(), "0,2")
+        self.assertEqual(call("beats", str(out.with_suffix(".json")), "--which", "beats").stdout.strip(), "0,0.5,1,1.5,2,2.5")
+        self.assertEqual(call("beats", str(self.root / "nope.json")).returncode, 2)
+
+    @unittest.skipUnless(HAVE_FFMPEG, "缺少 ffmpeg／ffprobe")
+    def test_the_written_beats_are_where_the_sound_starts(self) -> None:
+        """用 audio_probe.py 的起音量測：每一個寫下的拍點附近，聲音真的有起音。"""
+        import audio_probe
+        out = self.root / "pulse.wav"
+        done = call("make", "--style", "low-pulse", "--bars", "4", "--bpm", "120", "--loop", "--layer", "pad=off", "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        info = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        onset, _ = audio_probe.onset_envelope(audio_probe.decode_mono(out))
+        strong = sorted(onset)[int(len(onset) * 0.9)]
+        peaks = [i / 100 for i in range(1, len(onset) - 1) if onset[i] >= strong and onset[i] >= onset[i - 1] and onset[i] >= onset[i + 1]]
+        for t in info["beat_times"][1:]:                       # 第 0 拍沒有「前一格」可以比
+            self.assertTrue(any(abs(p - t) <= 0.03 for p in peaks), f"{t} 秒附近沒有起音；量到的起音：{peaks[:12]}")
+        wrong = [0.19 + i * 60 / 133 for i in range(1, len(info["beat_times"]))]          # 對照：別的速度的格線對不上
+        self.assertLess(sum(any(abs(p - t) <= 0.03 for p in peaks) for t in wrong), len(wrong) * 0.6)
+        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels", "-of", "csv=p=0", str(out)],
+                               capture_output=True, text=True)
+        self.assertEqual(probe.stdout.strip(), "pcm_s16le,48000,2")
+
+
+class OldScoreCommand(unittest.TestCase):
+    """synth_score.py 還在，旗標、檔名與 track.json 的鍵照舊；聲音由 bgm_synth.py 的相容預設做。"""
+    OLD = SKILL / "scripts" / "synth_score.py"
+    OLD_KEYS = ["file", "duration_s", "bpm", "key", "mode", "mood", "seed", "beat_s", "bar_s", "bar_times", "beat_times", "hits", "whoosh", "licence"]
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def old(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(self.OLD), *args], capture_output=True, text=True)
+
+    def test_the_old_command_line_still_writes_a_score_and_its_track_json(self) -> None:
+        out = self.root / "track.wav"
+        done = self.old("--duration", "6", "--mood", "playful", "--bpm", "105", "--key", "A", "--mode", "minor", "--hits", "0.4,5",
+                        "--whoosh", "3", "--fade-in", "0.05", "--fade-out", "0.2", "--seed", "3", "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(done.stdout, r"^score=\S+track\.wav duration_s=6\.000 bpm=105\.0 bars=3 sidecar=\S+track\.json\n$")
+        params, data = read(out)
+        self.assertEqual((params.nchannels, params.sampwidth, params.framerate, params.nframes), (2, 2, 48000, 6 * 48000))   # 以前是 44100
+        peak = max(abs(v) for v in data)
+        self.assertTrue(600 < peak <= round(32767 * 10 ** (-3 / 20)) + 1, peak)
+        info = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual(list(info)[:len(self.OLD_KEYS)], self.OLD_KEYS)                      # 舊的鍵、舊的順序都在
+        self.assertEqual((info["file"], info["duration_s"], info["bpm"], info["key"], info["mode"], info["mood"], info["seed"]),
+                         ("track.wav", 6.0, 105.0, "A", "minor", "playful", 3))
+        self.assertEqual((info["hits"], info["whoosh"], info["sample_rate"]), ([0.4, 5.0], [3.0], 48000))
+        self.assertEqual(info["bar_times"], [0.0, 2.2857, 4.5714])
+        self.assertEqual(len(info["beat_times"]), int(6 / (60 / 105)) + 1)
+        self.assertIn("no third-party material", info["licence"])
+
+    def test_the_four_moods_are_presets_of_the_new_engine_under_the_same_names(self) -> None:
+        self.assertEqual(sorted(B.LEGACY), ["bright", "calm", "playful", "warm"])
+        digests = set()
+        for mood in B.LEGACY:
+            with self.subTest(mood):
+                out = self.root / f"{mood}.wav"
+                self.assertEqual(self.old("--duration", "3", "--mood", mood, "--bpm", "120", "--out", str(out)).returncode, 0)
+                again = self.root / f"{mood}-again.wav"
+                self.old("--duration", "3", "--mood", mood, "--bpm", "120", "--out", str(again))
+                self.assertEqual(out.read_bytes(), again.read_bytes())                       # 同樣的指令同樣的檔
+                direct = self.root / f"{mood}-direct.wav"
+                made = call("make", "--style", mood, "--seconds", "3", "--bpm", "120", "--out", str(direct))
+                self.assertEqual(made.returncode, 0, made.stderr)                            # 新指令也叫得到同一個預設
+                digests.add(hashlib.sha256(out.read_bytes()).hexdigest())
+        self.assertEqual(len(digests), 4)
+        cfg = B.settle({"style": "warm", "seconds": 12, "_compat": True})
+        score = B.plan(cfg)
+        self.assertEqual([c["name"] for c in score["by_bar"]], ["C", "G", "Am", "F", "C"])    # 不滿一小節的零頭也算一小節，最後一小節主和弦
+        self.assertEqual(sorted(e[2] for e in score["events"]["pad"][:3]), [60, 64, 67])
+        self.assertEqual([e[2] for e in score["events"]["bass"][:2]], [36, 36])
+        self.assertEqual([e[2] % 12 for e in score["events"]["lead"][:4]], [0, 4, 7, 4])      # 根、三、五、三
+        self.assertEqual([c["name"] for c in B.plan(B.settle({"style": "calm", "scale": "minor", "key": "A", "bars": 4}))["by_bar"]],
+                         ["Am", "F", "C", "Am"])
+
+    def test_a_length_shorter_than_one_bar_still_works_for_the_old_command_only(self) -> None:
+        out = self.root / "short.wav"
+        self.assertEqual(self.old("--duration", "1", "--out", str(out)).returncode, 0)
+        self.assertEqual(read(out)[0].nframes, 48000)
+        self.assertEqual(call("make", "--style", "warm", "--seconds", "1", "--out", str(self.root / "s2.wav")).returncode, 2)
+        self.assertNotEqual(self.old("--duration", "0", "--out", str(self.root / "zero.wav")).returncode, 0)
+        self.assertNotEqual(self.old("--duration", "3", "--mood", "epic", "--out", str(self.root / "m.wav")).returncode, 0)
+
+
+class Extras(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_hits_and_whooshes_are_heard_and_written_down(self) -> None:
+        plain, marked = self.root / "plain.wav", self.root / "marked.wav"
+        call("make", "--style", "calm-bed", "--bars", "2", "--bpm", "120", "--out", str(plain))
+        done = call("make", "--style", "calm-bed", "--bars", "2", "--bpm", "120", "--hits", "1.0", "--whoosh", "3", "--out", str(marked))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotEqual(plain.read_bytes(), marked.read_bytes())
+        info = json.loads(marked.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual((info["hits"], info["whoosh"]), ([1.0], [3.0]))
+        self.assertEqual(call("make", "--bars", "2", "--hits", "soon", "--out", str(self.root / "bad.wav")).returncode, 2)
+
+    def test_the_sidecar_carries_what_the_library_would_need_and_nothing_is_filed(self) -> None:
+        out = self.root / "bed.wav"
+        done = call("make", "--style", "warm-keys", "--bars", "2", "--bpm", "120", "--key", "F", "--seed", "9", "--loop", "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("LIBRARY", done.stdout)
+        self.assertIn("不自動入庫", done.stdout)
+        lib = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))["library"]
+        self.assertEqual((lib["asked"], lib["licence"], lib["credit_required"], lib["source_url"]), (False, "own", False, None))
+        self.assertIn("自己用程式產生", lib["source"])
+        self.assertEqual((lib["bpm"], lib["key"], lib["style"], lib["style_name"], lib["loop"], lib["duration_s"]), (120.0, "F", "warm-keys", "溫暖鋼琴感", True, 4.0))
+        again = self.root / "again.wav"
+        config = self.root / "remake.json"
+        config.write_text(json.dumps(lib["remake"]), encoding="utf-8")
+        self.assertEqual(call("make", "--config", str(config), "--out", str(again)).returncode, 0)
+        self.assertEqual(out.read_bytes(), again.read_bytes())                                            # 照記下的設定做得出同一個檔
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["again.json", "again.wav", "bed.json", "bed.wav", "remake.json"])
+        preview = call("preview", "--style", "warm-keys", "--bpm", "120", "--seconds", "2", "--out", str(self.root / "p.wav"))
+        self.assertNotIn("LIBRARY", preview.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_BGM_SYNTH_PY_63438B07DC
+
 # code-animation-video/tests/test_capture.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_capture.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_capture.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CAPTURE_PY_2BA9EB84EC'
 """hf_cli.py --allow-capture: a public page only, never a vision upload, never a project .env, only into planning/capture-N."""
 from __future__ import annotations
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import io
 import json
 import os
@@ -26394,6 +30024,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CAPTURE_PY_2BA9EB84EC
 # code-animation-video/tests/test_check_render.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_PY_20E2C0886E'
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import json
 import shutil
 import subprocess
@@ -26520,6 +30151,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_PY_20E2C0886E
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render_films.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render_films.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_FILMS_PY_1E994659ED'
 """check_render.py on small synthetic films: every hard check has a good film that passes and a bad one that fails."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import argparse
 import io
 import json
@@ -27329,6 +30961,90 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_FILMS_PY_1E994659ED
 
+# code-animation-video/tests/test_checks_inventory.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_checks_inventory.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_checks_inventory.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECKS_INVENTORY_PY_894FABA8A2'
+"""references/checks-inventory.md 不能過期：表裡每一支程式都在，每一個旗標都真的出現在那支程式裡。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SKILLS = SKILL.parent
+TABLE = SKILL / "references" / "checks-inventory.md"
+OWN = ("code-animation-video", "video-creation-automation")      # 這張表負責的兩個技能：檔不在就是錯
+HEADER = ["檢查", "階段", "程式", "旗標", "擋或提醒", "怎麼放行"]
+
+
+def rows() -> list[dict]:
+    out = []
+    for line in TABLE.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if cells == HEADER or all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            continue
+        out.append(dict(zip(HEADER, cells), cells=len(cells)))
+    return out
+
+
+def flag_in(source: str, flag: str) -> bool:
+    return re.search(r"(?<![\w-])" + re.escape(flag) + r"(?![\w-])", source) is not None
+
+
+class Inventory(unittest.TestCase):
+    def test_the_table_has_rows_and_six_columns(self) -> None:
+        found = rows()
+        self.assertGreaterEqual(len(found), 25)
+        for row in found:
+            self.assertEqual(row["cells"], len(HEADER), row)
+            self.assertTrue(row["檢查"] and row["階段"] and row["擋或提醒"], row)
+
+    def test_every_program_exists_and_every_flag_is_in_it(self) -> None:
+        checked = 0
+        for row in rows():
+            programs = re.findall(r"`([\w-]+/scripts/[\w./-]+\.py)`", row["程式"])
+            self.assertEqual(len(programs), 1, f"程式欄要剛好一支（寫成 `技能/scripts/檔.py`）：{row['程式']}")
+            path = SKILLS / programs[0]
+            with self.subTest(program=programs[0], check=row["檢查"]):
+                if not path.is_file() and programs[0].split("/")[0] not in OWN:
+                    continue                      # 別的技能沒裝在旁邊：略過
+                self.assertTrue(path.is_file(), f"表裡列的程式不在：{programs[0]}")
+                source = path.read_text(encoding="utf-8")
+                flags = re.findall(r"`(--[a-z0-9][a-z0-9-]*)`", row["旗標"])
+                self.assertTrue(flags or row["旗標"] in ("—", "-"), f"旗標欄寫旗標（反引號）或「—」：{row['旗標']}")
+                for flag in flags:
+                    self.assertTrue(flag_in(source, flag), f"{programs[0]} 裡沒有 {flag}")
+                    checked += 1
+        self.assertGreater(checked, 40)
+
+    def test_the_release_column_only_names_flags_that_exist_somewhere_in_the_two_skills(self) -> None:
+        everything = "".join(p.read_text(encoding="utf-8") for name in (*OWN, "video-processing-automation")
+                             for p in sorted((SKILLS / name / "scripts").glob("*.py")) if (SKILLS / name / "scripts").is_dir())
+        for row in rows():
+            for flag in re.findall(r"`(--[a-z0-9][a-z0-9-]*)", row["怎麼放行"]):
+                with self.subTest(flag=flag, check=row["檢查"]):
+                    self.assertTrue(flag_in(everything, flag), f"放行方式寫了不存在的旗標 {flag}")
+
+    def test_the_new_checks_of_this_round_are_listed(self) -> None:
+        text = TABLE.read_text(encoding="utf-8")
+        for name in ("revisions_check.py", "pace_check.py", "narrate_whole.py", "photo_push.py", "overlay_check.py", "deliver.py", "hf_gate.py"):
+            self.assertIn(name, text)
+
+    def test_both_skills_point_at_the_table(self) -> None:
+        self.assertIn("checks-inventory.md", (SKILL / "SKILL.md").read_text(encoding="utf-8"))
+        other = SKILLS / "video-creation-automation" / "SKILL.md"
+        if other.is_file():
+            self.assertIn("checks-inventory.md", other.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECKS_INVENTORY_PY_894FABA8A2
+
 # code-animation-video/tests/test_codex_images.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_codex_images.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_codex_images.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CODEX_IMAGES_PY_DE90B4F5BB'
@@ -27466,6 +31182,49 @@ class NumberTests(unittest.TestCase):
         self.assertIsNone(date_check.number("月"))
 
 
+class RealFootageCases(unittest.TestCase):
+    """2027-01-01 實測 C09：教學內容被當成日期擋下；差一天的錯星期因為明年剛好對上而放行。"""
+    NEW_YEAR = datetime.date(2027, 1, 1)
+
+    def rows(self, text):
+        return date_check.find(text, None, self.NEW_YEAR)
+
+    def test_fractions_and_choices_are_reminders_not_stops(self):
+        for text in ("（一）1/2（二）2/3（三）3/4（四）4/5", "下列何者等於 3/4（三）0.75", "機率是 1/6（六）面骰", "講義 12-24（四）版，圖 2/1（二）"):
+            with self.subTest(text):
+                wrong = [r for r in self.rows(text) if not r["ok"]]
+                self.assertTrue(wrong, text)
+                self.assertTrue(all(r.get("unsure") for r in wrong), wrong)
+                self.assertIn("只提醒、不擋", wrong[0]["why"])
+
+    def test_they_do_not_stop_a_project_but_are_still_said(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / "index.html").write_text("<p>機率是 1/6（六）面骰</p><p>下列何者等於 3/4（三）0.75</p>", encoding="utf-8")
+            rows = date_check.scan(project, None, (), self.NEW_YEAR)
+            self.assertEqual((len(date_check.problems(rows)), len(date_check.reminders(rows))), (0, 2), rows)
+            (project / "index.html").write_text("<p>1/12（三）開課</p>", encoding="utf-8")
+            rows = date_check.scan(project, None, (), self.NEW_YEAR)
+            self.assertEqual(len(date_check.problems(rows)), 1, rows)          # 真的日期照擋
+
+    def test_a_weekday_one_off_no_longer_passes_because_next_year_fits(self):
+        row, = self.rows("1/12 週三")                                            # 2027-01-12 是週二；2028-01-12 是週三
+        self.assertFalse(row["ok"], row)
+        self.assertIn("用今年 2027 年對", row["why"])
+        self.assertNotIn("2028", row["why"])
+        fine, = self.rows("1/12 週二")
+        self.assertEqual((fine["ok"], fine["year"]), (True, 2027))
+        self.assertIn("2027", fine["why"])
+
+    def test_a_day_already_behind_us_is_still_held_against_next_year(self):
+        late = datetime.date(2026, 12, 29)
+        row, = date_check.find("1/12（二）開課", None, late)                      # 十二月底做的片講一月：明年
+        self.assertEqual((row["ok"], row["year"]), (True, 2027), row)
+        self.assertIn("已經過了", row["why"])
+        given, = date_check.find("1/12 週三", [2028], self.NEW_YEAR)             # 指定年份照指定的
+        self.assertTrue(given["ok"])
+
+
 class FindTests(unittest.TestCase):
     def test_the_spellings_people_use(self):
         for text in ("2026 年 12 月 24 日（四）", "2026年12月24日（週四）", "2026 年 12 月 24 日 星期四", "2026/12/24（四）",
@@ -27575,6 +31334,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_DATE_CHECK_PY_4119137ECE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_delivery_gate.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_delivery_gate.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_DELIVERY_GATE_PY_428ACDCDAC'
 """The film's record and --status, sound that drops out, cuts, the asked length, and deliver.py (2026-12-30)."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import io
 import json
 import shutil
@@ -27738,11 +31498,16 @@ class DropoutTests(Case):
     def test_digital_silence_in_the_middle_is_a_dropout_once_or_twice(self):
         mute = film(self.d / "mute.mp4", 6, "volume=enable='between(t,2.5,3.5)':volume=0")
         code, out, report = measured(mute)
-        self.assertEqual((code, len(report["warnings"])), (0, 1), out)
-        self.assertRegex(report["warnings"][0], r"^sound drops out 2\.\d\d-3\.\d\ds \(1\.0\ds of digital silence in the middle")
+        # 2027-01-01：前後都還有聲音的數位靜音是「被切掉」，從警告升成錯誤（實測 V10）；漸弱的停頓仍只警告
+        self.assertEqual((code, report["warnings"], len(report["errors"])), (1, [], 1), out)
+        self.assertRegex(report["errors"][0], r"^sound is cut off 2\.\d\d-3\.\d\ds: 1\.0\ds of digital silence with sound at")
         self.assertEqual((report["silent_intervals"], len(report["short_silences"])), ([], 1))
-        code, out, report = measured(mute, "--gap-ok", "3")
-        self.assertEqual(report["warnings"], [], out)
+        code, out, report = measured(mute, "--gap-ok", "3", "--why", "這一秒刻意留白")
+        self.assertEqual((code, report["warnings"], report["errors"]), (0, [], []), out)
+        faded = film(self.d / "faded.mp4", 6, "volume='if(lt(t,2.2),1,if(lt(t,2.5),(2.5-t)/0.3,if(lt(t,3.5),0,if(lt(t,3.8),(t-3.5)/0.3,1))))':eval=frame")
+        code, out, report = measured(faded)
+        self.assertEqual((code, len(report["warnings"])), (0, 1), out)
+        self.assertRegex(report["warnings"][0], r"^sound drops out 2\.\d\d-3\.\d\ds \(1\.\d\ds of digital silence in the middle")
 
     def test_pauses_between_lines_are_one_note_and_the_edges_are_left_alone(self):
         # five "lines" of noise with a 0.5 s pause after each: narration without music
@@ -27994,6 +31759,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_DISPATCH_CONTEXT_PY_CD7BE5E823
 # code-animation-video/tests/test_explainer_build.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_explainer_build.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_explainer_build.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_EXPLAINER_BUILD_PY_8FD559417A'
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import argparse
 import io
 import json
@@ -28314,6 +32080,26 @@ class TransitionTests(unittest.TestCase):
         self.assertIn("(all cuts)", out)
         self.assertNotIn(eb.TX_START, html)
         self.assertEqual(re.findall(r'id="el-0\d-\w+" class="scene"[^>]*data-track-index="(\d)"', html), ["1", "1"])
+
+    def test_exit_then_enter_seam_builds_as_a_cut(self):
+        """可選的「前一場先收完、後一場再進」：前一格自己收尾，下一格 transition_in: cut，兩格不重疊。"""
+        leave = 'tl.to("#01-hook-mid", { opacity: 0, y: -24, duration: 0.45, ease: "power3.in" }, 4.4);'
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.built(tmp, STORYBOARD.replace("transition_in: crossfade", "transition_in: cut"))
+            first = p / "compositions" / "frames" / "01-hook.html"
+            first.write_text(first.read_text(encoding="utf-8").replace("gsap.timeline({ paused: true });",
+                                                                       "gsap.timeline({ paused: true }); const tl = window.__timelines[\"01-hook\"]; " + leave),
+                             encoding="utf-8")
+            before = first.read_text(encoding="utf-8")
+            code, out = run("transitions", "inject", "--project", str(p))
+            vcode, vout = run("transitions", "verify", "--project", str(p))
+            html = (p / "index.html").read_text(encoding="utf-8")
+            after = first.read_text(encoding="utf-8")
+        self.assertEqual((code, vcode), (0, 0), out + vout)
+        self.assertIn(leave, after)
+        self.assertEqual(before, after)                      # 前一格沒有被延長去疊下一格
+        self.assertIn('data-composition-id="01-hook" data-composition-src="compositions/frames/01-hook.html" data-start="0.0" data-duration="5.0"', html)
+        self.assertRegex(html, r'data-composition-id="02-why"[^>]*data-start="5\.0"')
 
     def test_push_slide_direction_and_unknown_type_fallback(self):
         self.assertEqual(eb.parse_transition("push-slide UP 0.4s"), {"type": "push-slide", "dur": 0.4, "dir": "UP"})
@@ -28970,6 +32756,39 @@ class FactsCheckTests(unittest.TestCase):
             self.assertEqual(json.loads(done.stdout)["rows"][0]["state"], "missing")
 
 
+class ScriptWrittenNumbers(unittest.TestCase):
+    """2027-01-01 實測 C07：由程式寫進畫面的數字（textContent="77.7%"）讀不到，numbers=0。"""
+    SOURCES = "| 主張 | 來源 |\n|---|---|\n| 佔 81 % | y |\n"
+
+    def test_a_literal_a_script_writes_is_read_and_warned_not_failed(self):
+        page = ('<p id="n"></p><script>// el.textContent = "99.9%" 這行是註解\n'
+                'document.querySelector("#n").textContent = "77.7%";\n'
+                'gsap.to("#m", { innerText: 812, snap: { innerText: 1 } });\n'
+                'other.innerHTML = `<b>81%</b>`;</script>')
+        with tempfile.TemporaryDirectory() as tmp:
+            code, said = run(film(tmp, {"01-a": page}, sources=self.SOURCES))
+        self.assertEqual(code, 0, said)                                            # 只提醒，不擋
+        self.assertIn("a script writes 77.7% on screen", said)
+        self.assertIn("a script writes 812 on screen", said)
+        self.assertNotIn("99.9", said)
+        self.assertIn("numbers=3 found=1", said)
+        self.assertIn("script_not_in_record=2", said)
+
+    def test_a_number_worked_out_at_run_time_is_said_to_be_unreadable(self):
+        page = '<p id="n"></p><script>el.textContent = value.toFixed(1) + "%"; b.textContent = `${count} 人`;</script>'
+        with tempfile.TemporaryDirectory() as tmp:
+            code, said = run(film(tmp, {"01-a": page}, sources=self.SOURCES))
+        self.assertEqual(code, 0, said)
+        self.assertIn("NOTE  2 place(s) where a script works out the text", said)
+
+    def test_pages_without_such_scripts_print_what_they_printed_before(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, said = run(film(tmp, {"01-a": "<p>佔 81%</p><script>if (a.textContent == b) { go(); }</script>"}, sources=self.SOURCES))
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("script", said.split("RESULT")[1])
+        self.assertNotIn("NOTE", said)
+
+
 class TextShareTests(unittest.TestCase):
     LONG = "<p>" + "這一格只有很多很多的字沒有任何圖形" * 3 + "</p>"
 
@@ -29244,6 +33063,7 @@ run, an allowance that covered the next error. date_check.py: dates read across 
 """
 from __future__ import annotations
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import datetime
 import io
 import json
@@ -29544,13 +33364,14 @@ class DeliverTests(Case):
         v = film(self.draft / "a.mp4", 2)
         self.assertEqual(measured(v)[0], 0)
 
-        def cut_short(source, target, book=None, move=False):
+        def cut_short(source, target, **kw):   # 2027-01-01 起 deliver.py 自己複製到暫名再核對，不再經過 keep_edits.copy
             Path(target).parent.mkdir(parents=True, exist_ok=True)
             Path(target).write_bytes(Path(source).read_bytes()[:-9])
             return Path(target)
-        with mock.patch.object(ke, "copy", cut_short):
+        with mock.patch.object(deliver.shutil, "copyfile", cut_short):
             code, said = self.deliver(v, self.final / "a.mp4")
         self.assertEqual((code, v.is_file(), (self.draft / "a.mp4.check.json").is_file()), (2, True, True), said)
+        self.assertFalse((self.final / "a.mp4").exists(), said)                    # 壞的複本不佔成片的名字
 
     def test_a_flagged_loosened_or_unreasoned_film_stays_out(self):
         flagged = film(self.draft / "flagged.mp4", 2)
@@ -29929,6 +33750,7 @@ its weekday in two blocks. N7 keep_edits.py copy and the folders below a project
 """
 from __future__ import annotations
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import datetime
 import io
 import json
@@ -30395,6 +34217,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_PY_92D2D8B5BB'
 from __future__ import annotations  # `str | None` in a signature needs it on Python 3.9
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import glob
 import json
 import os
@@ -30878,12 +34701,238 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_PY_92D2D8B5BB
 
+# code-animation-video/tests/test_hf_cli_media.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli_media.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli_media.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_MEDIA_PY_1AD58E0A79'
+"""hf_cli.py：`measure face` 與 `remove-background` 可以跑，但只收本機檔、只寫進這支片自己的資料夾、不覆寫、
+不把影像送出去、要下載先停下來說清楚。"""
+
+from __future__ import annotations
+
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import hf_cli  # noqa: E402
+
+FAKE = """import json, os, sys
+keys = %r
+json.dump({"argv": sys.argv[1:], "cwd": os.getcwd(), "env": {k: os.environ.get(k) for k in keys}}, open(%r, "w"))
+for i, a in enumerate(sys.argv):
+    if a in ("--output", "--background-output"):
+        open(sys.argv[i + 1], "w").write("made")
+if os.environ.get("FAKE_FETCHES"):
+    os.makedirs(os.environ["FAKE_FETCHES"], exist_ok=True)
+    open(os.path.join(os.environ["FAKE_FETCHES"], "opencv.js"), "w").write("x")
+"""
+
+
+class Media(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name).resolve()
+        self.film = root / "film"
+        for sub in ("work", "planning", "01_Final_Output", "project"):
+            (self.film / sub).mkdir(parents=True)
+        (self.film / "project" / "index.html").write_text("<html></html>", encoding="utf-8")
+        self.clip = self.film / "work" / "base.mp4"
+        self.clip.write_bytes(b"not really a film")
+        self.cache = root / "cache"
+        self.seen = root / "seen.json"
+        self.fake = root / "fake_cli.py"
+        watched = [*hf_cli.SECRET_KEYS, "HYPERFRAMES_NO_OPTIONAL_INSTALL", "HYPERFRAMES_NO_TELEMETRY"]
+        self.fake.write_text(FAKE % (watched, str(self.seen)), encoding="utf-8")
+        self.outside = root / "elsewhere"
+        self.outside.mkdir()
+
+    def fill_cache(self, *parts: str) -> None:
+        if "opencv" in parts:
+            folder = self.cache / "opencv" / "4.10.0"
+            folder.mkdir(parents=True)
+            for name in hf_cli.OPENCV_FILES:
+                (folder / name).write_text("x", encoding="utf-8")
+        if "model" in parts:
+            (self.cache / "background-removal" / "models").mkdir(parents=True)
+            (self.cache / "background-removal" / "models" / "u2net_human_seg.onnx").write_text("x", encoding="utf-8")
+        if "runtime" in parts:
+            (self.cache / "optional" / "onnxruntime-node@1.0.0").mkdir(parents=True)
+
+    def run_cli(self, *args: str, cwd: Path | None = None, env: dict | None = None) -> tuple[int, str, str, dict | None]:
+        out, err = io.StringIO(), io.StringIO()
+        keys = {key: "a-real-looking-key" for key in hf_cli.SECRET_KEYS}      # secret-scan: allow (made-up test value)
+        with mock.patch.dict(os.environ, {"HYPERFRAMES_CACHE_DIR": str(self.cache), **keys, **(env or {})}), \
+                mock.patch.object(hf_cli, "cli_command", lambda version=None: [sys.executable, str(self.fake)]), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            before = Path.cwd()
+            os.chdir(cwd or self.film)
+            try:
+                code = hf_cli.main(list(args))
+            finally:
+                os.chdir(before)
+        seen = json.loads(self.seen.read_text(encoding="utf-8")) if self.seen.exists() else None
+        return code, out.getvalue(), err.getvalue(), seen
+
+    # ---- what runs, and with what
+    def test_measure_face_reaches_the_cli_with_the_file_the_flags_and_json(self) -> None:
+        self.fill_cache("opencv")
+        code, _, err, seen = self.run_cli("measure", "face", "work/base.mp4", "--samples", "24", "--start=1.5", "--cast")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen["argv"], ["measure", "face", str(self.clip), "--start", "1.5", "--samples", "24", "--cast", "--json"])
+
+    def test_remove_background_reaches_the_cli_with_resolved_new_outputs(self) -> None:
+        self.fill_cache("model", "runtime")
+        code, _, err, seen = self.run_cli("remove-background", "work/base.mp4", "-o", "work/cut.webm", "-b", "work/plate.webm",
+                                          "--quality", "best", "--device=cpu", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen["argv"], ["remove-background", str(self.clip), "--output", str(self.film / "work" / "cut.webm"),
+                                        "--background-output", str(self.film / "work" / "plate.webm"),
+                                        "--device", "cpu", "--quality", "best", "--json"])
+        self.assertTrue((self.film / "work" / "cut.webm").is_file())
+
+    def test_every_provider_key_is_emptied_and_optional_installs_are_off(self) -> None:
+        self.fill_cache("opencv")
+        _, _, _, seen = self.run_cli("measure", "face", "work/base.mp4")
+        self.assertEqual({key: seen["env"][key] for key in hf_cli.SECRET_KEYS}, {key: "" for key in hf_cli.SECRET_KEYS})
+        self.assertEqual((seen["env"]["HYPERFRAMES_NO_OPTIONAL_INSTALL"], seen["env"]["HYPERFRAMES_NO_TELEMETRY"]), ("1", "1"))
+
+    def test_a_project_dotenv_still_stops_the_run(self) -> None:
+        self.fill_cache("opencv")
+        (self.film / ".env").write_text("GEMINI_API_KEY=x\n", encoding="utf-8")     # secret-scan: allow (made-up test value)
+        code, _, err, seen = self.run_cli("measure", "face", "work/base.mp4")
+        self.assertEqual((code, seen), (2, None))
+        self.assertIn(".env", err)
+
+    def test_help_and_info_run_without_any_part_on_disk(self) -> None:
+        for args, sent in ((["measure", "face", "--help"], ["measure", "face", "--help"]), (["measure"], ["measure", "face", "--help"]),
+                           (["remove-background", "--info", "--json"], ["remove-background", "--info", "--json"])):
+            with self.subTest(args):
+                code, _, err, seen = self.run_cli(*args)
+                self.assertEqual((code, seen["argv"]), (0, sent), err)
+
+    # ---- what is refused
+    def refused(self, *args: str, said: str, cwd: Path | None = None) -> None:
+        if self.seen.exists():
+            self.seen.rename(self.seen.with_name(f"seen-{len(list(self.seen.parent.iterdir()))}.json"))
+        code, _, err, seen = self.run_cli(*args, cwd=cwd)
+        self.assertEqual((code, seen), (2, None), (args, err))
+        self.assertIn(said, err, args)
+
+    def test_addresses_are_not_inputs(self) -> None:
+        self.fill_cache("opencv", "model", "runtime")
+        for address in ("https://example.com/a.mp4", "http://example.com/a.mp4", "file:///etc/hosts", "s3://bucket/a.mp4"):
+            self.refused("measure", "face", address, said="not an address")
+            self.refused("remove-background", address, "-o", "work/cut.webm", said="not an address")
+        self.refused("measure", "face", "work/base.mp4", "--against", "https://example.com/ref.mp4", said="not an address")
+        self.refused("measure", "face", "work/missing.mp4", said="not a file that exists")
+        self.refused("remove-background", "work/base.mp4", "-o", "https://example.com/up.webm", said="not an address")
+
+    def test_anything_that_could_send_a_picture_out_is_refused(self) -> None:
+        self.fill_cache("opencv", "model", "runtime")
+        for flag in ("--describe", "--vision", "--upload", "--share", "--publish", "--cloud", "--provider=x", "--api-key=x",
+                     "--model=other", "--url=https://example.com", "--remote", "--no-describe"):
+            self.refused("measure", "face", "work/base.mp4", flag, said="only works on this machine")
+            self.refused("remove-background", "work/base.mp4", "-o", "work/cut.webm", flag, said="only works on this machine")
+        self.refused("remove-background", "work/base.mp4", "-o", "work/cut.webm", "--whatever", said="not an allowed flag")
+        self.refused("remove-background", "work/base.mp4", "-o", "work/cut.webm", "--device", "gpu-farm", said="one of auto")
+        self.refused("measure", "face", "work/base.mp4", "--samples", "8;rm", said="plain number")
+        self.refused("measure", "face", "work/base.mp4", "--start=--json", said="may not be empty or start with")
+        self.refused("measure", "probe", "work/base.mp4", said="only `measure face`")
+        self.refused("--json", "measure", "face", "work/base.mp4", said="put flags after")
+        self.refused("measure", "face", "work/base.mp4", "--", "x", said="`--`")
+
+    def test_outputs_stay_in_the_film_folder_out_of_delivery_and_never_replace(self) -> None:
+        self.fill_cache("model", "runtime")
+        base = ("remove-background", "work/base.mp4")
+        self.refused(*base, said="needs `-o")
+        self.refused(*base, "-o", str(self.outside / "cut.webm"), said="below this film's own folder")
+        self.refused(*base, "-o", "../elsewhere/cut.webm", said="below this film's own folder")
+        self.refused(*base, "-o", "01_Final_Output/cut.webm", said="delivery folder")
+        self.refused(*base, "-o", "01_final_output/deep/cut.webm", said="delivery folder")
+        self.refused(*base, "-o", "work/cut.mp4", said=".webm, .mov or .png")
+        self.refused(*base, "-o", "nowhere/cut.webm", said="does not exist")
+        (self.film / "work" / "kept.webm").write_bytes(b"the cut-out the person retouched")
+        self.refused(*base, "-o", "work/kept.webm", said="already there")
+        self.refused(*base, "-o", "work/new.webm", "-b", "work/kept.webm", said="already there")
+        self.assertEqual((self.film / "work" / "kept.webm").read_bytes(), b"the cut-out the person retouched")
+        self.refused(*base, "-o", "work/same.webm", "-b", "work/same.webm", said="three different files")
+        link = self.film / "work" / "out"
+        link.symlink_to(self.outside, target_is_directory=True)
+        self.refused(*base, "-o", "work/out/cut.webm", said="below this film's own folder")
+        self.refused("remove-background", "--info", "-o", "work/x.webm", said="goes alone")
+
+    def test_from_the_project_folder_the_film_folder_counts_too(self) -> None:
+        self.fill_cache("model", "runtime")
+        code, _, err, seen = self.run_cli("remove-background", "../work/base.mp4", "-o", "../work/cut.png", cwd=self.film / "project")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen["argv"][2:4], ["--output", str(self.film / "work" / "cut.png")])
+
+    # ---- downloads
+    def test_a_missing_part_stops_the_run_and_says_what_how_big_and_where(self) -> None:
+        code, _, err, seen = self.run_cli("measure", "face", "work/base.mp4")
+        self.assertEqual((code, seen), (hf_cli.MEDIA_EXIT_DOWNLOAD, None))
+        for part in ("would first download", "11.7 MB", "cdn.jsdelivr.net", str(self.cache / "opencv"), "--allow-download"):
+            self.assertIn(part, err)
+        self.fill_cache("runtime")
+        code, _, err, seen = self.run_cli("remove-background", "work/base.mp4", "-o", "work/cut.webm")
+        self.assertEqual((code, seen), (2, None))
+        self.assertIn("176 MB", err)
+        self.assertNotIn("onnxruntime-node", err)                       # 已經在的那一樣不列
+        self.assertFalse((self.film / "work" / "cut.webm").exists())
+
+    def test_allow_download_lets_it_run_and_what_arrived_is_reported(self) -> None:
+        arrives = self.cache / "opencv" / "4.11.0"
+        code, _, err, seen = self.run_cli("--allow-download", "measure", "face", "work/base.mp4", env={"FAKE_FETCHES": str(arrives)})
+        self.assertEqual(code, 0, err)
+        self.assertIsNone(seen["env"]["HYPERFRAMES_NO_OPTIONAL_INSTALL"])
+        self.assertIn("added to its cache", err)
+        self.assertIn("opencv/4.11.0", err)
+        self.assertIn("allowed with --allow-download", err)
+
+    def test_a_part_fetched_behind_the_wrappers_back_is_said_out_loud(self) -> None:
+        self.fill_cache("opencv")                                        # 舊版在，所以放行；CLI 卻抓了新版
+        code, _, err, _ = self.run_cli("measure", "face", "work/base.mp4", env={"FAKE_FETCHES": str(self.cache / "opencv" / "4.11.0")})
+        self.assertEqual(code, 0)
+        self.assertIn("say so to the person", err)
+
+    def test_allow_download_goes_with_these_two_commands_only(self) -> None:
+        code, _, err, seen = self.run_cli("--allow-download", "check", "--json", ".")
+        self.assertEqual((code, seen), (2, None))
+        self.assertIn("--allow-download only goes with", err)
+
+    def test_the_dry_run_prints_the_command_and_runs_nothing(self) -> None:
+        code, out, _, seen = self.run_cli("--dry-run", "remove-background", "work/base.mp4", "-o", "work/cut.webm")
+        self.assertEqual((code, seen), (0, None))
+        self.assertIn("HYPERFRAMES_NO_OPTIONAL_INSTALL=1", out)
+        self.assertIn(str(self.film / "work" / "cut.webm"), out)
+
+    def test_the_other_commands_are_as_they_were(self) -> None:
+        self.assertEqual(hf_cli.guard(["measure", "face", "x.mp4"])[0], None)          # 一般的允許清單仍然不認
+        self.assertEqual(hf_cli.guard(["check", "--json", "."])[1], None)
+        self.assertIn("uploads", hf_cli.guard(["share", "."])[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_MEDIA_PY_1AD58E0A79
+
 # code-animation-video/tests/test_hf_gate.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_gate.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_gate.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_GATE_PY_400EDBA087'
 """hf_gate.py: a render starts only from pages that passed the check exactly as they are."""
 from __future__ import annotations
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import io
 import json
 import os
@@ -31331,6 +35380,7 @@ Case.rerun() puts every script through the same four situations: made for the fi
 said), run again untouched (no extra copy), run again after an edit (the edited file stays under another name and the
 script says so), and a project from before there was a record (nothing is lost, and the run after that is quiet).
 """
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import io
 import json
 import os
@@ -32731,6 +36781,168 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_KEY_CHECK_PY_E068C7FF18
 
+# code-animation-video/tests/test_layout_from_image.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_layout_from_image.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_layout_from_image.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_LAYOUT_FROM_IMAGE_PY_CBCA52D4DD'
+"""layout_from_image.py：照參考圖量出色塊與文字區的位置，寫成可改的 HTML 草稿；不帶走圖的內容。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "layout_from_image.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import layout_from_image as lfi  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def reference(path: Path) -> None:
+    """深藍底、一塊橘、一張米白卡；底上兩行淺色「字」（一排小方塊），卡上一行深色「字」。"""
+    marks = ""
+    for row in range(2):
+        for i in range(14):
+            marks += f",drawbox=x={230 + i * 46}:y={720 + row * 84}:w=34:h=52:c=0xF5F0E6:t=fill"
+    for i in range(8):
+        marks += f",drawbox=x={1040 + i * 70}:y=690:w=52:h=80:c=0x202020:t=fill"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    "color=c=0x102030:s=1920x1080,drawbox=x=205:y=153:w=601:h=398:c=0xE07A30:t=fill,"
+                    "drawbox=x=1003:y=598:w=697:h=301:c=0xF5F0E6:t=fill" + marks, "-frames:v", "1", str(path)], check=True)
+
+
+def call(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+
+
+class Pure(unittest.TestCase):
+    def test_colours(self) -> None:
+        self.assertEqual(lfi.hex_of((16, 32, 48)), "#102030")
+        self.assertEqual(lfi.grey_of((255, 255, 255)), (255, 255, 255))
+        self.assertEqual(len(set(lfi.grey_of((224, 122, 48)))), 1)
+
+    def test_near_colours_merge_into_one_palette_entry(self) -> None:
+        found = lfi.palette([(16, 32, 48)] * 50 + [(18, 34, 50)] * 30 + [(240, 240, 230)] * 20)
+        self.assertEqual([count for _, count in found], [80, 20])
+
+    def test_components_find_a_block_and_its_box(self) -> None:
+        gw, gh = 10, 6
+        labels = [0] * (gw * gh)
+        for y in range(1, 4):
+            for x in range(2, 7):
+                labels[y * gw + x] = 1
+        parts = lfi.components(labels, gw, gh)
+        block = next(p for p in parts if p["colour"] == 1)
+        self.assertEqual((block["cells"], block["box"]), (15, (2, 1, 7, 4)))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "缺少 ffmpeg／ffprobe")
+class Files(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.temp.name)
+        cls.image = cls.root / "ref.png"
+        reference(cls.image)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def near(self, got: dict, want: tuple[int, int, int, int], slack: int = 14) -> None:
+        for key, value in zip("xywh", want):
+            self.assertAlmostEqual(got[key], value, delta=slack, msg=f"{key} {got}")
+
+    def test_blocks_and_text_areas_land_where_they_are(self) -> None:
+        done = call(str(self.image), "--whose", "own", "--out", str(self.root / "own"))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        found = json.loads((self.root / "own" / "layout.json").read_text(encoding="utf-8"))
+        self.assertEqual((found["image"]["width"], found["image"]["height"]), (1920, 1080))
+        self.assertLess(lfi.far((0x10, 0x20, 0x30), tuple(int(found["ground"][i:i + 2], 16) for i in (1, 3, 5))), 8)
+        self.assertEqual(len(found["blocks"]), 2)
+        orange, card = found["blocks"]
+        self.near(orange, (205, 153, 601, 398))
+        self.near(card, (1003, 598, 697, 301))
+        self.assertEqual((orange["shape"], card["shape"]), ("rect", "rect"))     # 卡上的字不算缺角
+        self.assertLess(lfi.far((0xE0, 0x7A, 0x30), tuple(int(orange["colour"][i:i + 2], 16) for i in (1, 3, 5))), 8)
+        self.assertEqual(len(found["texts"]), 2)
+        on_card, on_ground = found["texts"]
+        self.near(on_card, (1040, 690, 542, 80))
+        self.near(on_ground, (230, 720, 632, 136))
+        self.assertEqual((on_card["lines"], on_ground["lines"]), (1, 2))
+        self.assertEqual((on_card["on"], on_ground["on"]), (card["colour"], found["ground"]))
+        self.assertEqual(on_ground["colour"], card["colour"])
+        self.assertEqual(found["texts_unfilled"], 2)
+
+    def test_client_needs_to_say_who_gave_it(self) -> None:
+        done = call(str(self.image), "--whose", "client", "--out", str(self.root / "nobody"))
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("--from-whom", done.stderr)
+        self.assertFalse((self.root / "nobody" / "layout.html").exists())
+
+    def test_a_title_with_a_pause_mark_in_it_stays_one_box(self) -> None:
+        """2027-01-01 實測 V23：標題被頓號切成兩個文字框。"""
+        marks = ""
+        for i in list(range(5)) + list(range(6, 11)):                               # 五個字、空一個字寬（頓號）、再五個字
+            marks += f",drawbox=x={400 + i * 60}:y=300:w=46:h=64:c=0xF5F0E6:t=fill"
+        image = self.root / "title.png"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x102030:s=1920x1080" + marks, "-frames:v", "1", str(image)], check=True)
+        found = lfi.measure(image)
+        self.assertEqual(len(found["texts"]), 1, found["texts"])
+
+    def test_the_draft_is_positions_and_colours_only(self) -> None:
+        call(str(self.image), "--whose", "client", "--from-whom", "王小明 2027-01-01", "--out", str(self.root / "client"),
+             "--texts", str(self.write("t.txt", "卡片上的標題\n底下第一段\n多出來的一行\n")))
+        page = (self.root / "client" / "layout.html").read_text(encoding="utf-8")
+        for part in ('id="block-1"', 'id="block-2"', "position: absolute", "卡片上的標題", "底下第一段", "王小明 2027-01-01"):
+            self.assertIn(part, page)
+        for part in ("<img", "url(", "data:", "ref.png\"", "<script", "http"):
+            self.assertNotIn(part, page)
+        found = json.loads((self.root / "client" / "layout.json").read_text(encoding="utf-8"))
+        self.assertEqual((found["texts_unfilled"], found["texts_left_over"]), (0, ["多出來的一行"]))
+
+    def write(self, name: str, text: str) -> Path:
+        path = self.root / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_someone_elses_work_keeps_positions_but_not_colours_or_words(self) -> None:
+        done = call(str(self.image), "--whose", "other", "--out", str(self.root / "other"))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("不得原樣交付", done.stdout)
+        found = json.loads((self.root / "other" / "layout.json").read_text(encoding="utf-8"))
+        every = [found["ground"], *(b["colour"] for b in found["blocks"]), *(t["colour"] for t in found["texts"])]
+        self.assertTrue(all(c[1:3] == c[3:5] == c[5:7] for c in every), every)
+        self.near(found["blocks"][0], (205, 153, 601, 398))
+        self.assertIn("不得原樣交付", (self.root / "other" / "layout.html").read_text(encoding="utf-8"))
+        refused = call(str(self.image), "--whose", "other", "--out", str(self.root / "other2"), "--texts", str(self.write("o.txt", "別人的標語\n")))
+        self.assertEqual(refused.returncode, 2)
+        self.assertFalse((self.root / "other2").exists())
+
+    def test_it_never_writes_over_a_draft_and_refuses_links_and_missing_files(self) -> None:
+        first = call(str(self.image), "--whose", "own", "--out", str(self.root / "twice"))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        mine = (self.root / "twice" / "layout.html")
+        mine.write_text("改過的草稿", encoding="utf-8")
+        self.assertEqual(call(str(self.image), "--whose", "own", "--out", str(self.root / "twice")).returncode, 2)
+        self.assertEqual(mine.read_text(encoding="utf-8"), "改過的草稿")
+        self.assertEqual(call("https://example.com/a.png", "--whose", "own", "--out", str(self.root / "l")).returncode, 2)
+        self.assertEqual(call(str(self.root / "nope.png"), "--whose", "own", "--out", str(self.root / "m")).returncode, 2)
+        self.assertEqual(call(str(self.write("not-a-picture.png", "文字")), "--whose", "own", "--out", str(self.root / "n")).returncode, 2)
+        self.assertNotEqual(call(str(self.image), "--out", str(self.root / "o")).returncode, 0)     # --whose 一定要給
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_LAYOUT_FROM_IMAGE_PY_CBCA52D4DD
+
 # code-animation-video/tests/test_lyrics_timeline.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_lyrics_timeline.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_lyrics_timeline.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_LYRICS_TIMELINE_PY_CACD2E29E2'
@@ -32974,6 +37186,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_LYRICS_TIMELINE_PY_CACD2E29E2
 # code-animation-video/tests/test_math_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_math_check.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_math_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_MATH_CHECK_PY_195744F80D'
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import json
 import shutil
 import subprocess
@@ -33285,10 +37498,491 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_LINES_PY_A5C08CBF32
 
+# code-animation-video/tests/test_narrate_whole.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_narrate_whole.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_narrate_whole.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_WHOLE_PY_BEB4E7B299'
+"""narrate_whole.py：整段旁白依對齊結果切句；沒有對齊時退回停頓偵測並標明精度。不合成真的聲音。"""
+
+from __future__ import annotations
+
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "narrate_whole.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import narrate_whole as nw  # noqa: E402
+
+LINES = ["天空為什麼是藍色的？", "陽光混著很多顏色，藍光最容易散開。", "所以抬頭看到的是藍色。"]
+SCRIPT_MD = "".join(f"## Line {i}\n\n    {text}\n\n" for i, text in enumerate(LINES, 1))
+# 測試音：三句（正弦音）中間夾靜音；第二句裡有一個逗號的短停頓。單位秒。
+TONES = [(0.30, 1.30), (1.90, 2.80), (3.00, 3.90), (4.60, 5.60)]   # 第二句是第 2、3 段，中間停 0.2 秒
+TOTAL = 6.0
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def words_for(spans, texts):
+    """假的對齊結果：每一句的字平均攤在它的時間裡，一個字一筆。"""
+    out = []
+    for (start, end), text in zip(spans, texts):
+        chars = nw.plain(text)
+        step = (end - start) / len(chars)
+        out += [{"word": c, "start": round(start + i * step, 3), "end": round(start + (i + 1) * step, 3)} for i, c in enumerate(chars)]
+    return out
+
+
+GOOD_WORDS = words_for([(0.30, 1.30), (1.90, 3.90), (4.60, 5.60)], LINES)
+
+
+def make_audio(path: Path) -> None:
+    gate = "+".join(f"between(t,{a},{b})" for a, b in TONES)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency=330:sample_rate=24000:duration={TOTAL}",
+                    "-af", f"volume='{gate}':eval=frame", "-ac", "1", "-c:a", "pcm_s16le", str(path)], check=True)
+
+
+def run(*args: str, env=None) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env)
+
+
+class Pure(unittest.TestCase):
+    def test_words_give_each_line_its_own_start_and_end(self) -> None:
+        bounds = nw.bounds_from_words(LINES, GOOD_WORDS)
+        self.assertEqual([round(b["start"], 2) for b in bounds], [0.30, 1.90, 4.60])
+        self.assertEqual([round(b["end"], 2) for b in bounds], [1.30, 3.90, 5.60])
+        self.assertTrue(all(b["matched"] == 1.0 for b in bounds))
+
+    def test_a_misheard_word_does_not_move_the_boundaries(self) -> None:
+        heard = [dict(w) for w in GOOD_WORDS]
+        heard[3]["word"] = "爲"          # 聽成別的字
+        heard.insert(12, {"word": "嗯", "start": 1.6, "end": 1.7})   # 多聽到一個字
+        bounds = nw.bounds_from_words(LINES, heard)
+        self.assertEqual([round(b["start"], 2) for b in bounds], [0.30, 1.90, 4.60])
+        self.assertEqual((bounds[0]["matched"], bounds[0]["alike"]), (1.0, "爲→什"))   # 同位置換一個字：算對上，另外列出來
+
+    def test_numbers_written_out_and_in_digits_are_the_same_words(self) -> None:
+        """實測 2027-01-01：稿子寫「二十九點五」、聽寫寫「29.5」，那一句掉到 80% 被誤報。"""
+        lines = ["月亮繞地球一圈要二十九點五天。", "西元 2026 年有十二次滿月。"]
+        heard = [{"word": w, "start": s, "end": e} for w, s, e in (
+            ("月亮繞地球一圈要", 0.2, 1.4), ("29.5", 1.4, 2.2), ("天", 2.2, 2.4),
+            ("西元", 3.0, 3.4), ("2026", 3.4, 4.2), ("年有", 4.2, 4.6), ("12", 4.6, 4.9), ("次滿月", 4.9, 5.6))]
+        bounds = nw.bounds_from_words(lines, heard)
+        self.assertEqual([b["matched"] for b in bounds], [1.0, 1.0], bounds)
+        self.assertEqual([b["alike"] for b in bounds], ["", ""])
+
+    def test_same_place_swaps_count_but_a_different_sentence_does_not(self) -> None:
+        lines = ["今天是新月的晚上。", "月相和地球的關係很大。"]
+        good = words_for([(0.2, 2.0), (2.6, 4.6)], lines)
+        heard = words_for([(0.2, 2.0), (2.6, 4.6)], ["今天是星月的晚上。", "月向和地球的關系很大。"])
+        bounds = nw.bounds_from_words(lines, heard)
+        self.assertEqual([b["matched"] for b in bounds], [1.0, 1.0])
+        self.assertEqual(bounds[0]["alike"], "星→新")
+        self.assertEqual([round(b["start"], 2) for b in bounds], [round(b["start"], 2) for b in nw.bounds_from_words(lines, good)])
+        other = words_for([(0.2, 2.0), (2.6, 4.6)], ["昨天我們去了海邊玩水。", "然後回家吃了一頓晚餐呢。"])
+        with self.assertRaises((nw.Unusable, nw.SplitError)):                      # 整段念的不是這份稿：不因為換字規則變成對得上
+            nw.bounds_from_words(lines, other)
+
+    def test_same_sound_pairs_are_read_as_the_script(self) -> None:
+        import voice_check
+        pairs = voice_check.same_sound_pairs("成光=橙光, 梅月=眉月")
+        self.assertEqual(pairs, [("成光", "橙光"), ("梅月", "眉月")])
+        self.assertEqual(voice_check.compare("傍晚的橙光", "傍晚的成光", pairs)["ratio"], 1.0)
+        self.assertLess(voice_check.compare("傍晚的橙光", "傍晚的成光")["ratio"], 1.0)      # 沒講的不會自己放行
+        heard = nw.read_as_written([("的", 0.5, 1.0), ("成", 1.0, 1.2), ("光", 1.2, 1.5)], pairs)
+        self.assertEqual(heard, [("的", 0.5, 1.0), ("橙", 1.0, 1.2), ("光", 1.2, 1.5)])
+        with self.assertRaises(voice_check.CheckError):
+            voice_check.same_sound_pairs("成光")
+
+    def test_segment_level_times_work_too(self) -> None:
+        segments = [{"word": text, "start": a, "end": b} for text, (a, b) in zip(LINES, [(0.3, 1.3), (1.9, 3.9), (4.6, 5.6)])]
+        bounds = nw.bounds_from_words(LINES, segments)
+        self.assertEqual([round(b["start"], 1) for b in bounds], [0.3, 1.9, 4.6])
+
+    def test_a_line_that_was_never_heard_is_an_error_not_a_guess(self) -> None:
+        with self.assertRaises(nw.SplitError) as caught:
+            nw.bounds_from_words(LINES, [w for w in GOOD_WORDS if w["start"] < 4.6])
+        self.assertIn("第 3 句", str(caught.exception))
+
+    def test_cuts_land_in_the_pause_between_two_lines(self) -> None:
+        silences = [(0.0, 0.30), (1.30, 1.90), (2.80, 3.00), (3.90, 4.60), (5.60, 6.0)]
+        cuts, how = nw.cuts_from_bounds(nw.bounds_from_words(LINES, GOOD_WORDS), silences, TOTAL)
+        self.assertEqual(([round(c, 2) for c in cuts], how), ([1.60, 4.25], ["words", "words"]))
+
+    def test_without_a_pause_nearby_the_cut_is_halfway(self) -> None:
+        cuts, _ = nw.cuts_from_bounds([{"start": 0.0, "end": 1.0}, {"start": 1.2, "end": 2.0}], [], 2.0)
+        self.assertEqual([round(c, 2) for c in cuts], [1.10])
+
+    # 第二句的前半句（到逗號為止）整個聽錯，而且逗號的停頓比句界的停頓長
+    HEAD_SPANS = [(0.30, 1.30), (1.50, 3.90), (4.60, 5.60)]
+    HEAD_SILENCES = [(0.0, 0.30), (1.30, 1.50), (2.50, 3.00), (3.90, 4.60), (5.60, 6.0)]
+
+    def head_misheard(self):
+        heard = words_for(self.HEAD_SPANS, LINES)
+        first = len(nw.plain(LINES[0]))
+        for i in range(first, first + 8):
+            heard[i]["word"] = "某"
+        return heard
+
+    def test_a_misheard_sentence_start_does_not_put_the_cut_inside_the_sentence(self) -> None:
+        bounds = nw.bounds_from_words(LINES, self.head_misheard())
+        self.assertEqual((bounds[1]["head"], bounds[1]["lead"], bounds[0]["tail"]), (False, 8, True))
+        self.assertLess(bounds[1]["matched"], nw.WEAK_MATCH)
+        self.assertGreater(bounds[1]["start"], 2.5)                      # 對上的第一個字已經在逗號後面
+        cuts, how = nw.cuts_from_bounds(bounds, self.HEAD_SILENCES, TOTAL)
+        self.assertEqual(how[0], "silence")                              # 這個句界不照對齊結果切
+        self.assertAlmostEqual(cuts[0], 1.40, delta=0.05)                # 落在真正的句界，不是 2.75 的逗號停頓
+        self.assertFalse(nw.sure(bounds[0], bounds[1]))
+
+    def test_a_misheard_sentence_end_is_handled_the_same_way(self) -> None:
+        heard = words_for(self.HEAD_SPANS, LINES)
+        first = len(nw.plain(LINES[0]))
+        for i in range(first - 4, first):
+            heard[i]["word"] = "某"
+        bounds = nw.bounds_from_words(LINES, heard)
+        self.assertEqual((bounds[0]["tail"], bounds[0]["trail"]), (False, 4))
+        cuts, how = nw.cuts_from_bounds(bounds, self.HEAD_SILENCES, TOTAL)
+        self.assertEqual(how, ["silence", "words"])
+        self.assertAlmostEqual(cuts[0], 1.40, delta=0.05)
+
+    def test_too_little_of_the_script_heard_is_unusable_not_a_guess(self) -> None:
+        heard = [dict(w, word="某") if i % 2 else w for i, w in enumerate(GOOD_WORDS)]      # 一半的字聽錯
+        with self.assertRaises(nw.Unusable) as caught:
+            nw.bounds_from_words(LINES, heard)
+        self.assertIn("60%", str(caught.exception))
+
+    def test_silence_only_picks_the_sentence_pauses_not_the_comma(self) -> None:
+        silences = [(0.0, 0.30), (1.30, 1.90), (2.80, 3.00), (3.90, 4.60), (5.60, 6.0)]
+        cuts = nw.cuts_from_silence(LINES, silences, TOTAL)
+        self.assertEqual([round(c, 2) for c in cuts], [1.60, 4.25])
+
+    def test_silence_only_with_too_few_pauses_says_so(self) -> None:
+        with self.assertRaises(nw.SplitError) as caught:
+            nw.cuts_from_silence(LINES, [(0.0, 0.3), (1.3, 1.9), (5.6, 6.0)], TOTAL)
+        self.assertIn("逐句模式", str(caught.exception))
+
+    def test_the_text_sent_for_one_take_keeps_one_line_per_sentence(self) -> None:
+        self.assertEqual(nw.whole_text({1: "第一句", 2: "第二句。"}), "第一句。\n第二句。")
+        self.assertNotEqual(nw.text_digest({1: "第一句"}), nw.text_digest({1: "第一句改"}))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "缺少 ffmpeg／ffprobe")
+class CommandLine(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        (self.tmp / "SCRIPT.md").write_text(SCRIPT_MD, encoding="utf-8")
+        self.whole = self.tmp / "assets" / "voice" / "whole"
+        self.raw = self.tmp / "assets" / "voice" / "raw"
+        self.whole.mkdir(parents=True)
+        make_audio(self.whole / "whole.wav")
+        self.words = self.tmp / "words.json"
+        self.words.write_text(json.dumps({"words": GOOD_WORDS}, ensure_ascii=False), encoding="utf-8")
+
+    def lengths(self) -> list[float]:
+        out = []
+        for n in (1, 2, 3):
+            probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                    str(self.raw / f"{n:02d}.wav")], capture_output=True, text=True)
+            out.append(round(float(probe.stdout), 2))
+        return out
+
+    def test_same_sound_on_the_command_line_and_uneven_pairs_stop(self) -> None:
+        heard = [dict(w) for w in GOOD_WORDS]
+        heard[5]["word"], heard[6]["word"] = "示", "懶"          # 「是藍」聽成「示懶」
+        self.words.write_text(json.dumps({"words": heard}, ensure_ascii=False), encoding="utf-8")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words), "--same-sound", "示懶=是藍")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertNotIn("同位置換字", done.stdout)
+        again = run("split", "--project", str(self.tmp), "--words", str(self.words), "--replace")
+        self.assertIn("同位置換字算對上，聽寫→原稿：示→是 懶→藍", again.stdout)
+        uneven = run("split", "--project", str(self.tmp), "--words", str(self.words), "--replace", "--same-sound", "示=是藍")
+        self.assertEqual(uneven.returncode, 2, uneven.stdout + uneven.stderr)
+        self.assertIn("字數要一樣", uneven.stderr)
+
+    def test_split_with_an_alignment_writes_one_file_per_line(self) -> None:
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        for got, want in zip(self.lengths(), [1.60, 2.65, 1.75]):
+            self.assertAlmostEqual(got, want, delta=0.05)
+        note = json.loads((self.whole / "whole.json").read_text(encoding="utf-8"))
+        self.assertEqual(note["split"]["method"], "words")
+        self.assertEqual([row["matched"] for row in note["split"]["rows"]], [1.0, 1.0, 1.0])
+        engines = json.loads((self.raw / "engines.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(engines), ["01", "02", "03"])
+        self.assertTrue(all(v["whole"] for v in engines.values()))
+        shown = run("status", "--project", str(self.tmp))
+        self.assertIn("mode=whole split=words", shown.stdout)
+
+    def test_no_alignment_falls_back_to_pauses_and_says_how_precise_that_is(self) -> None:
+        missing = self.tmp / "no-transcriber.py"
+        done = run("split", "--project", str(self.tmp), "--transcriber", str(missing))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("退回只靠停頓切句", done.stdout)
+        self.assertIn("切句依據：silence", done.stdout)
+        self.assertIn("voice_check.py", done.stdout)
+        for got, want in zip(self.lengths(), [1.60, 2.65, 1.75]):
+            self.assertAlmostEqual(got, want, delta=0.05)
+        note = json.loads((self.whole / "whole.json").read_text(encoding="utf-8"))
+        self.assertEqual(note["split"]["method"], "silence")
+        self.assertIn("沒有比對文字", note["split"]["precision"])
+
+    def test_an_alignment_that_hardly_matches_the_script_stops_with_1(self) -> None:
+        self.words.write_text(json.dumps({"words": [{"word": "完全不相干", "start": 0.3, "end": 1.0}]}, ensure_ascii=False), encoding="utf-8")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("低於 60%", done.stderr)
+        self.assertFalse(self.raw.exists() and list(self.raw.glob("*.wav")))
+
+    def test_a_line_that_was_never_heard_falls_back_to_pauses_and_records_why(self) -> None:
+        kept = [w for w in GOOD_WORDS if not 4.6 <= w["start"]]          # 第三句整句沒聽到（整段仍有七成對上）
+        self.words.write_text(json.dumps({"words": kept}, ensure_ascii=False), encoding="utf-8")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        note = json.loads((self.whole / "whole.json").read_text(encoding="utf-8"))
+        self.assertEqual(note["split"]["method"], "silence")
+        self.assertIn("找不到第 3 句", note["split"]["fell_back_because"])
+
+    def test_a_misheard_start_is_said_out_loud_and_that_boundary_uses_the_pause(self) -> None:
+        first = len(nw.plain(LINES[0]))
+        heard = [dict(w, word="某") if first <= i < first + 8 else w for i, w in enumerate(GOOD_WORDS)]
+        self.words.write_text(json.dumps({"words": heard}, ensure_ascii=False), encoding="utf-8")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("切句依據：words+silence", done.stdout)
+        self.assertIn("WARN  這幾個句界對不準", done.stdout)
+        self.assertIn("第 1 句和第 2 句之間", done.stdout)
+        self.assertIn("第 2 句", [ln for ln in done.stdout.splitlines() if "對上的字不到 85%" in ln][0])
+        note = json.loads((self.whole / "whole.json").read_text(encoding="utf-8"))
+        self.assertEqual((note["split"]["unsure_boundaries"], note["split"]["weak_lines"]), ([[1, 2]], [2]))
+        self.assertEqual([row["cut_after"] for row in note["split"]["rows"]], ["silence", "words", None])
+        for got, want in zip(self.lengths(), [1.60, 2.65, 1.75]):
+            self.assertAlmostEqual(got, want, delta=0.05)
+
+    def test_a_cut_that_fails_halfway_leaves_raw_as_it_was(self) -> None:
+        self.raw.mkdir(parents=True)
+        for n in (1, 2, 3):
+            (self.raw / f"{n:02d}.wav").write_bytes(f"per-line take {n}".encode())
+        real = shutil.which("ffmpeg")
+        bindir = self.tmp / "bin"
+        bindir.mkdir()
+        count = self.tmp / "cuts.count"
+        (bindir / "ffmpeg").write_text(
+            f"#!{sys.executable}\nimport os, sys\n"
+            f"if '-ss' in sys.argv:\n"
+            f"    n = int(open({str(count)!r}).read() or 0) + 1 if os.path.exists({str(count)!r}) else 1\n"
+            f"    open({str(count)!r}, 'w').write(str(n))\n"
+            f"    if n == 2:\n        sys.stderr.write('disk full\\n'); sys.exit(1)\n"
+            f"os.execv({real!r}, [{real!r}] + sys.argv[1:])\n", encoding="utf-8")
+        (bindir / "ffmpeg").chmod(0o755)
+        env = dict(os.environ, PATH=f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words), "--replace", env=env)
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("第 2 句切不出來，raw/ 沒有動", done.stderr)
+        self.assertEqual(sorted(p.name for p in self.raw.iterdir()), ["01.wav", "02.wav", "03.wav"])     # 一句不少，也沒有被改名
+        self.assertEqual([(self.raw / f"{n:02d}.wav").read_bytes() for n in (1, 2, 3)], [f"per-line take {n}".encode() for n in (1, 2, 3)])
+        self.assertEqual([p.name for p in self.raw.parent.iterdir() if p.name.startswith(".whole-cut-")], [])
+
+    def test_the_transcriber_is_asked_when_no_words_are_given(self) -> None:
+        fake = self.tmp / "fake_transcriber.py"
+        fake.write_text("import json, sys\nout = sys.argv[sys.argv.index('--raw-json') + 1]\n"
+                        f"open(out, 'w', encoding='utf-8').write(json.dumps({{'words': {GOOD_WORDS!r}}}))\n"
+                        "print('engine_used=fake')\n", encoding="utf-8")
+        done = run("split", "--project", str(self.tmp), "--transcriber", str(fake), "--local-only")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("engine_used=fake", done.stdout)
+        self.assertIn("切句依據：words", done.stdout)
+
+    def test_too_few_pauses_is_exit_1_and_nothing_is_written(self) -> None:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=24000:duration=3",
+                        "-ac", "1", "-c:a", "pcm_s16le", str(self.whole / "whole.wav")], check=True)
+        done = run("split", "--project", str(self.tmp), "--silence-only")
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("逐句模式", done.stderr)
+        self.assertFalse((self.raw / "01.wav").exists())
+
+    def test_lines_already_there_are_kept_and_need_replace(self) -> None:
+        self.raw.mkdir(parents=True)
+        (self.raw / "01.wav").write_bytes(b"per-line take")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words))
+        self.assertEqual(done.returncode, 2)
+        self.assertEqual((self.raw / "01.wav").read_bytes(), b"per-line take")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words), "--replace")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        kept = list(self.raw.glob("01.before-whole-*.wav"))
+        self.assertEqual([p.read_bytes() for p in kept], [b"per-line take"])
+
+    def test_a_script_changed_after_the_take_needs_the_whole_take_again(self) -> None:
+        (self.whole / "whole.json").write_text(json.dumps({"script_sha256": nw.text_digest(dict(enumerate(LINES, 1)))}), encoding="utf-8")
+        self.assertEqual(run("split", "--project", str(self.tmp), "--words", str(self.words)).returncode, 0)
+        (self.tmp / "SCRIPT.md").write_text(SCRIPT_MD.replace("藍色的？", "藍的？"), encoding="utf-8")
+        done = run("split", "--project", str(self.tmp), "--words", str(self.words), "--replace")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("重做整段", done.stderr)
+        self.assertIn("stale=yes", run("status", "--project", str(self.tmp)).stdout)
+
+    def test_speak_needs_the_gender_and_goes_through_voice_reply_once(self) -> None:
+        self.assertEqual(run("speak", "--project", str(self.tmp), "--again").returncode, 2)
+        log = self.tmp / "calls.txt"
+        fake = self.tmp / "fake-voice-reply"
+        fake.write_text(f"#!{sys.executable}\nimport shutil, sys\n"
+                        f"open({str(log)!r}, 'a', encoding='utf-8').write(repr(sys.argv[1:]) + '\\n')\n"
+                        f"shutil.copyfile({str(self.whole / 'whole.wav')!r} + '.src', sys.argv[sys.argv.index('--out') + 1])\n"
+                        "print('mode=fake-engine output=x')\n", encoding="utf-8")
+        fake.chmod(0o755)
+        shutil.copyfile(self.whole / "whole.wav", str(self.whole / "whole.wav") + ".src")
+        first = run("speak", "--project", str(self.tmp), "--voice-gender", "female", "--voice-reply", str(fake))
+        self.assertEqual(first.returncode, 2)                       # 已經有整段旁白，不蓋
+        done = run("speak", "--project", str(self.tmp), "--voice-gender", "female", "--voice-reply", str(fake), "--again")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        calls = log.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(calls), 1)                             # 只合成一次
+        self.assertIn("'--voice-gender', 'female'", calls[0])
+        self.assertIn("'--use', 'narration'", calls[0])
+        self.assertIn("天空為什麼是藍色的？\\n陽光", calls[0])
+        self.assertEqual(len(list(self.whole.glob("whole.before-*.wav"))), 1)   # 舊的改名留著
+        note = json.loads((self.whole / "whole.json").read_text(encoding="utf-8"))
+        self.assertEqual((note["lines"], note["mode"], note["split"]), (3, "mode=fake-engine output=x", None))
+
+    def test_voice_reply_asking_the_user_is_exit_3(self) -> None:
+        fake = self.tmp / "fake-voice-reply"
+        fake.write_text(f"#!{sys.executable}\nimport sys\nprint('stop=elevenlabs-ask', file=sys.stderr)\nsys.exit(3)\n", encoding="utf-8")
+        fake.chmod(0o755)
+        done = run("speak", "--project", str(self.tmp), "--voice-gender", "male", "--voice-reply", str(fake), "--again")
+        self.assertEqual(done.returncode, 3)
+        self.assertTrue((self.whole / "whole.wav").exists())        # 原本那一段沒有被動到
+
+    def test_status_without_a_whole_take_says_per_line(self) -> None:
+        other = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other, True)
+        (other / "SCRIPT.md").write_text(SCRIPT_MD, encoding="utf-8")
+        self.assertIn("mode=per-line", run("status", "--project", str(other)).stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_WHOLE_PY_BEB4E7B299
+
+# code-animation-video/tests/test_pace_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_pace_check.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_pace_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PACE_CHECK_PY_16A57A79CA'
+"""pace_check.py：換畫面幾次、平均多久、最久多長沒換與在哪；只印數字，不影響 check_render.py 的結果。"""
+
+from __future__ import annotations
+
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "pace_check.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import pace_check  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def film(path: Path, parts: list[tuple[str, float]], sound: bool = False) -> None:
+    """幾段不同畫面硬接起來：testsrc、smptebars 這類圖案之間的差別夠大，場景分數一定過門檻。"""
+    inputs, labels = [], ""
+    for index, (source, seconds) in enumerate(parts):
+        inputs += ["-f", "lavfi", "-i", f"{source}=s=320x180:r=25:d={seconds}"]
+        labels += f"[{index}:v]"
+    extra = ["-f", "lavfi", "-i", f"sine=d={sum(s for _, s in parts)}", "-map", f"{len(parts)}:a", "-c:a", "aac"] if sound else []
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, *extra[:4], "-filter_complex", f"{labels}concat=n={len(parts)}:v=1:a=0[v]",
+                    "-map", "[v]", *extra[4:], "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(path)], check=True)
+
+
+class Numbers(unittest.TestCase):
+    def test_counts_gaps_and_the_longest_stretch(self) -> None:
+        s = pace_check.summarise([2.0, 3.0, 9.0], 12.0)
+        self.assertEqual((s["changes"], s["average_gap_s"], s["shortest_gap_s"]), (3, 3.0, 1.0))
+        self.assertEqual((s["longest_gap_s"], s["longest_from_s"], s["longest_to_s"]), (6.0, 3.0, 9.0))
+        self.assertEqual(s["per_minute"], 15.0)
+        self.assertEqual(s["median_gap_s"], 2.5)
+
+    def test_a_dissolve_scored_on_two_frames_is_one_change(self) -> None:
+        self.assertEqual(pace_check.summarise([2.0, 2.04, 2.08, 7.0], 10.0)["changes"], 2)
+
+    def test_no_change_at_all_is_one_stretch_as_long_as_the_film(self) -> None:
+        s = pace_check.summarise([], 8.0)
+        self.assertEqual((s["changes"], s["longest_gap_s"], s["longest_from_s"], s["longest_to_s"]), (0, 8.0, 0.0, 8.0))
+        self.assertIn("沒有量到硬切", "\n".join(pace_check.lines(s)))
+
+    def test_the_lines_carry_numbers_and_no_verdict(self) -> None:
+        text = "\n".join(pace_check.lines(pace_check.summarise([2.0, 3.0, 9.0], 12.0)))
+        self.assertIn("換畫面 3 次", text)
+        self.assertIn("最久 6.0 秒沒換畫面：3.0–9.0 秒", text)
+        for word in ("FAIL", "WARN", "ERROR", "太慢", "太快"):
+            self.assertNotIn(word, text)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "缺少 ffmpeg／ffprobe")
+class Films(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_hard_cuts_are_found_where_they_are(self) -> None:
+        film(self.root / "cuts.mp4", [("testsrc", 2), ("smptebars", 1), ("testsrc2", 4)])
+        done = subprocess.run([sys.executable, str(SCRIPT), str(self.root / "cuts.mp4"), "--json"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        found = json.loads(done.stdout)
+        self.assertEqual(found["changes"], 2)
+        self.assertAlmostEqual(found["change_times"][0], 2.0, delta=0.09)
+        self.assertAlmostEqual(found["change_times"][1], 3.0, delta=0.09)
+        self.assertAlmostEqual(found["longest_gap_s"], 4.0, delta=0.1)
+        self.assertAlmostEqual(found["longest_from_s"], 3.0, delta=0.09)
+
+    def test_one_still_picture_has_no_change(self) -> None:
+        film(self.root / "still.mp4", [("smptebars", 3)])
+        done = subprocess.run([sys.executable, str(SCRIPT), str(self.root / "still.mp4")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("換畫面 0 次", done.stdout)
+        self.assertIn("最久 3.0 秒沒換畫面：0.0–3.0 秒", done.stdout)
+
+    def test_a_missing_file_or_a_bad_threshold_is_exit_2(self) -> None:
+        self.assertEqual(subprocess.run([sys.executable, str(SCRIPT), str(self.root / "nope.mp4")], capture_output=True).returncode, 2)
+        film(self.root / "still.mp4", [("smptebars", 1)])
+        self.assertEqual(subprocess.run([sys.executable, str(SCRIPT), str(self.root / "still.mp4"), "--threshold", "3"],
+                                        capture_output=True).returncode, 2)
+
+    def test_check_render_prints_the_pace_and_its_result_stays_the_same(self) -> None:
+        film(self.root / "cuts.mp4", [("testsrc", 2), ("smptebars", 1), ("testsrc2", 4)], sound=True)
+        done = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_render.py"), str(self.root / "cuts.mp4"),
+                               "--width", "320", "--height", "180", "--fps", "25", "--out-dir", str(self.root / "chk")],
+                              capture_output=True, text=True)
+        self.assertIn("pace 換畫面 2 次", done.stdout, done.stdout + done.stderr)
+        self.assertIn("pace 最久 4.0 秒沒換畫面", done.stdout)
+        report = json.loads((self.root / "chk" / "render_check.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["pace"]["changes"], 2)
+        result = next(line for line in done.stdout.splitlines() if line.startswith("result="))
+        self.assertEqual((f"result={report['result']}" in result, done.returncode), (True, 0 if report["result"] == "PASS" else 1))
+        self.assertFalse(any("pace" in item for item in report["errors"] + report["warnings"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PACE_CHECK_PY_16A57A79CA
+
 # code-animation-video/tests/test_pixel_hops.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_pixel_hops.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_pixel_hops.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PIXEL_HOPS_PY_7D74E2361B'
 """pixel_hops.py: text that creeps one pixel at a time is found; ordinary motion and changes in place are not."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import io
 import json
 import subprocess
@@ -34210,6 +38904,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_project_checks.py" <
 current version, passed the gate and looks like the preview."""
 from __future__ import annotations
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import json
 import os
 import shlex
@@ -34442,6 +39137,352 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PROJECT_CHECKS_PY_340795A2FF
 
+# code-animation-video/tests/test_realfootage_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_realfootage_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_realfootage_fixes.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REALFOOTAGE_FIXES_PY_D047368E2C'
+"""2027-01-01 真實素材實測找到的問題（REPO 100_Todo/drafts/實測-20270101）：每一條先重現，再修。"""
+from __future__ import annotations
+
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401
+import io
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import check_render  # noqa: E402
+import deliver  # noqa: E402
+from test_project_checks import FAKE, check, moving  # noqa: E402
+import hf_gate  # noqa: E402
+
+FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="real_")
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+
+
+class PilotNeverLandsInTheDeliveryFolder(Folder):
+    """C10：make_pilot.py --out 01_Final_Output/… 把沒量過的整支片算進成品資料夾。"""
+
+    def pilot(self, out, *extra):
+        project = self.d / "project"
+        project.mkdir(exist_ok=True)
+        (project / "index.html").write_text('<div id="root" data-composition-id="main" data-duration="4"></div>', encoding="utf-8")
+        return subprocess.run([sys.executable, str(SCRIPTS / "make_pilot.py"), str(project / "index.html"), "--out", str(out),
+                               "--dry-run", *extra], capture_output=True, text=True, cwd=self.d)
+
+    def test_every_spelling_of_the_delivery_folder_is_refused(self):
+        final = self.d / "01_Final_Output"
+        (final / "sub").mkdir(parents=True)
+        (self.d / "renders").mkdir()
+        (self.d / "link").symlink_to(final, target_is_directory=True)
+        for out in ("01_Final_Output/whole.mp4", "01_final_output/whole.mp4", "01_Final_Output/sub/whole.mp4",
+                    "renders/../01_Final_Output/whole.mp4", "link/whole.mp4", str(final / "whole.mp4")):
+            with self.subTest(out):
+                done = self.pilot(out, "--seconds", "15")
+                self.assertNotEqual(done.returncode, 0, done.stdout)
+                self.assertIn("delivery folder", done.stderr)
+                self.assertIn("deliver.py", done.stderr)
+        done = self.pilot("01_Final_Output/part.mp4", "--start", "0", "--end", "4")
+        self.assertIn("delivery folder", done.stderr)
+        fine = self.pilot("renders/pilot.mp4")
+        self.assertEqual(fine.returncode, 0, fine.stderr)
+        self.assertEqual(list(final.rglob("*.mp4")), [])
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class ABadCopyNeverTakesTheFilmsName(Folder):
+    """C08：複製後核對失敗時，半個壞檔留在成品資料夾、檔名就是成片名。"""
+
+    def film(self):
+        (self.d / "renders").mkdir()
+        film = moving(self.d / "renders" / "film.mp4", seconds=2.0)
+        code, out, _ = check(film)
+        self.assertEqual(code, 0, out)
+        return film
+
+    def deliver(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = deliver.main([str(a) for a in args])
+        return code, out.getvalue() + err.getvalue()
+
+    def test_a_copy_cut_short_is_kept_under_a_name_that_is_not_a_film(self):
+        film = self.film()
+        final = self.d / "01_Final_Output"
+        final.mkdir()
+        real = shutil.copyfile
+
+        def cut(source, target, **kw):
+            real(source, target)
+            data = Path(target).read_bytes()
+            Path(target).write_bytes(data[:len(data) // 2])
+            return target
+        with mock.patch.object(deliver.shutil, "copyfile", cut):
+            code, said = self.deliver(film, final, "--copy")
+        self.assertEqual(code, 2, said)
+        self.assertIn("nothing took the name film.mp4", said)
+        self.assertTrue(film.is_file())                                            # 來源還在
+        names = sorted(p.name for p in final.iterdir())
+        self.assertFalse((final / "film.mp4").exists(), names)                     # 成品資料夾沒有叫成片名的壞檔
+        self.assertEqual(len(names), 1, names)
+        self.assertRegex(names[0], r"^film\.mp4\.failed-\d{8}-\d{6}$")
+        self.assertNotIn(Path(names[0]).suffix.lower(), deliver.ke.FILM_SUFFIXES)
+        code, said = self.deliver(film, final, "--copy")                           # 再交一次：正常放進去，壞檔沒有被當成舊版留著
+        self.assertEqual(code, 0, said)
+        self.assertEqual(deliver.ke.digest(final / "film.mp4"), deliver.ke.digest(film))
+        self.assertEqual([p.name for p in final.iterdir() if ".before-" in p.name], [])
+
+    def test_a_copy_that_cannot_be_written_leaves_nothing_behind(self):
+        film = self.film()
+        final = self.d / "01_Final_Output"
+        final.mkdir()
+
+        def full(source, target, **kw):
+            Path(target).write_bytes(b"half")
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(deliver.shutil, "copyfile", full):
+            code, said = self.deliver(film, final, "--copy")
+        self.assertEqual(code, 2, said)
+        self.assertEqual(list(final.iterdir()), [])
+        self.assertTrue(film.is_file())
+
+    def test_an_earlier_film_of_that_name_is_still_set_aside_not_lost(self):
+        film = self.film()
+        final = self.d / "01_Final_Output"
+        final.mkdir()
+        (final / "film.mp4").write_bytes(b"last week's version")
+        code, said = self.deliver(film, final, "--copy")
+        self.assertEqual(code, 0, said)
+        kept = [p for p in final.iterdir() if p.name != "film.mp4" and p.read_bytes() == b"last week's version"]
+        self.assertEqual(len(kept), 1, sorted(p.name for p in final.iterdir()))
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class AFilmThatIsNotWhatThePagesDrawIsFlagged(Folder):
+    """C02：成片和現在的頁面不同，卻是單純的 PASS、可以交付。"""
+
+    def project(self, gate=True):
+        p = self.d / "project"
+        p.mkdir()
+        (p / "index.html").write_text('<div id="root" data-composition-id="main" data-duration="4">片</div>', encoding="utf-8")
+        (self.d / "fake_hf.py").write_text(FAKE, encoding="utf-8")
+        if gate:
+            (p / ".hyperframes").mkdir()
+            (p / hf_gate.RECORD).write_text(json.dumps({"result": "pass", "sources": hf_gate.sources(p), "blocking": []}), encoding="utf-8")
+        return p, shlex.join([sys.executable, str(self.d / "fake_hf.py")])
+
+    def status(self, film, *extra):
+        done = subprocess.run([sys.executable, str(SCRIPTS / "check_render.py"), "--status", str(film), "--json", *extra],
+                              capture_output=True, text=True)
+        return done.returncode, json.loads(done.stdout)
+
+    def test_several_moments_off_the_preview_flag_the_film_and_delivery_stops(self):
+        p, cli = self.project()
+        (self.d / "renders").mkdir()
+        film = moving(self.d / "renders" / "f.mp4", vf="drawbox=x=200:y=110:w=110:h=60:color=black:t=fill:enable='gte(t,2)'")
+        whole = moving(self.d / "whole.mp4")
+        (self.d / "ref.txt").write_text(str(whole), encoding="utf-8")
+        code, out, report = check(film, "--project", p, "--hyperframes", cli)
+        self.assertEqual((code, report["result"]), (0, "PASS"), out)            # 量測本身沒有錯誤
+        self.assertIn("FLAGGED", out)
+        self.assertIn("not what the project's pages draw now", out)
+        code, state = self.status(film, "--strict")
+        self.assertEqual((code, state["status"]), (1, "FLAGGED"), state)
+        self.assertEqual([f["gate"] for f in state["flags"]], ["preview"])
+        self.assertIn("7 of 14 compared moments differ", state["flags"][0]["reason"])
+        final = self.d / "01_Final_Output"
+        final.mkdir()
+        done = subprocess.run([sys.executable, str(SCRIPTS / "deliver.py"), str(film), str(final), "--copy"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertEqual(list(final.iterdir()), [])
+        # 再量一次不會多一個標記；畫面對上之後標記收回
+        check(film, "--project", p, "--hyperframes", cli)
+        self.assertEqual(len(self.status(film)[1]["flags"]), 1)
+        (self.d / "ref.txt").write_text(str(film), encoding="utf-8")
+        code, out, _ = check(film, "--project", p, "--hyperframes", cli)
+        self.assertIn("the preview flag is taken back", out)
+        self.assertEqual(self.status(film, "--strict")[0], 0)
+
+    def test_the_difference_can_be_let_through_with_a_reason(self):
+        p, cli = self.project()
+        film = moving(self.d / "f.mp4", vf="drawbox=x=200:y=110:w=110:h=60:color=black:t=fill:enable='gte(t,2)'")
+        (self.d / "ref.txt").write_text(str(moving(self.d / "whole.mp4")), encoding="utf-8")
+        check(film, "--project", p, "--hyperframes", cli)
+        done = subprocess.run([sys.executable, str(SCRIPTS / "check_render.py"), "--accept-flags", str(film), "--reason", "右下角的圖是交片後才拿掉的"],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.status(film, "--strict")[0], 0)
+        check(film, "--project", p, "--hyperframes", cli)                       # 接受過的不會因為重量又變回來
+        self.assertEqual(self.status(film, "--strict")[0], 0)
+
+    def test_one_moment_off_is_a_warning_unless_the_film_is_also_older_or_ungated(self):
+        p, cli = self.project()
+        film = moving(self.d / "f.mp4", vf="drawbox=x=200:y=110:w=110:h=60:color=black:t=fill:enable='between(t,1.95,2.05)'")
+        (self.d / "ref.txt").write_text(str(moving(self.d / "whole.mp4")), encoding="utf-8")
+        code, out, report = check(film, "--project", p, "--hyperframes", cli, "--times", "2.0")
+        differ = [r for r in report["project"]["compared"] if r["over"]]
+        if len(differ) != 1:
+            self.skipTest(f"這個合成片量到 {len(differ)} 個不同的時刻，不是 1 個")
+        self.assertEqual(self.status(film, "--strict")[0], 0, out)
+        (p / hf_gate.RECORD).rename(p / ".hyperframes" / "moved.json")                       # 關卡紀錄不在了
+        code, out, _ = check(film, "--project", p, "--hyperframes", cli, "--times", "2.0", "--loosen", "測試：關卡紀錄移走")
+        self.assertEqual(self.status(film, "--strict")[1]["status"], "FLAGGED", out)
+
+    def test_a_film_like_its_preview_is_not_flagged(self):
+        p, cli = self.project()
+        film = moving(self.d / "f.mp4")
+        (self.d / "ref.txt").write_text(str(film), encoding="utf-8")
+        code, out, _ = check(film, "--project", p, "--hyperframes", cli)
+        self.assertEqual((code, self.status(film, "--strict")[0]), (0, 0), out)
+        self.assertNotIn("FLAGGED", out)
+
+
+def sounding(out: Path, volume: str, seconds: float = 4.0, extra=()):
+    """測試圖加一個正弦音，音量照 volume 這個 ffmpeg 算式走。"""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r=30:d={seconds}",
+                    "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000:duration={seconds}",
+                    "-af", f"volume='{volume}':eval=frame", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", *extra,
+                    "-c:a", "aac", "-b:a", "160k", str(out)], check=True)
+    return out
+
+
+def measured(video, *args):
+    out = Path(str(video) + "_checks")
+    r = subprocess.run([sys.executable, str(SCRIPTS / "check_render.py"), str(video), "--width", "320", "--height", "180",
+                        *map(str, args), "--out-dir", str(out)], capture_output=True, text=True, encoding="utf-8")
+    return r.returncode, r.stdout + r.stderr
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class SoundAndColour(Folder):
+    def test_a_level_that_drops_a_little_after_the_cut_is_still_heard(self):
+        """V11：音量落差晚 20 毫秒以上就不報。"""
+        for late in (0.0, 0.025, 0.06, 0.12, 0.15):
+            with self.subTest(late):
+                film = sounding(self.d / f"late{late}.mp4", f"if(lt(t,{2 + late}),1,0.03)")
+                code, out = measured(film, "--transitions", "2")
+                self.assertIn("sound steps -", out, out[-600:])
+        steady = sounding(self.d / "steady.mp4", "1")
+        self.assertNotIn("sound steps", measured(steady, "--transitions", "2")[1])
+        blip = sounding(self.d / "blip.mp4", "if(between(t,2.10,2.14),0.03,1)")          # 一個短暫的小聲不算落差
+        self.assertNotIn("sound steps", measured(blip, "--transitions", "2")[1])
+
+    def test_sound_cut_away_in_the_middle_fails_and_a_pause_that_fades_does_not(self):
+        """V10：中段缺一秒聲音只警告。"""
+        hole = sounding(self.d / "hole.mp4", "if(between(t,1.5,2.5),0,1)")
+        code, out = measured(hole)
+        self.assertEqual(code, 1, out[-800:])
+        self.assertIn("ERROR sound is cut off", out)
+        code, out = measured(hole, "--gap-ok", "1.5", "--why", "這一秒是刻意留白")
+        self.assertEqual(code, 0, out[-800:])
+        pause = sounding(self.d / "pause.mp4", "if(lt(t,1.2),1,if(lt(t,1.5),(1.5-t)/0.3,if(lt(t,2.5),0,if(lt(t,2.8),(t-2.5)/0.3,1))))")
+        code, out = measured(pause)
+        self.assertEqual(code, 0, out[-800:])
+        self.assertNotIn("sound is cut off", out)
+
+    def test_eight_bits_labelled_as_hdr_fail(self):
+        """V03：輸出是 8 位元卻標成 HLG，量測沒有任何提醒。"""
+        tags = ("-vf", "setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc")
+        film = sounding(self.d / "hlg8.mp4", "1", extra=tags)
+        code, out = measured(film)
+        self.assertEqual(code, 1, out[-800:])
+        self.assertIn("8-bit (yuv420p) but labelled as HDR (color_transfer arib-std-b67", out)
+        plain = sounding(self.d / "sdr.mp4", "1")
+        code, out = measured(plain)
+        self.assertEqual(code, 0, out[-800:])
+        self.assertNotIn("HDR", out)
+
+
+class SmallThings(Folder):
+    def test_beats_are_held_against_the_changes_of_picture_in_words(self):
+        rows = check_render.beat_offsets([4.3636, 8.7273], [4.367, 8.733, 2.0])
+        self.assertEqual([(r["beat"], r["off_ms"]) for r in rows], [(4.364, -2364), (4.364, 3), (8.727, 6)])
+        self.assertEqual(check_render.beat_offsets([], [1.0]), [])
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_the_check_prints_one_beat_line_per_transition(self):
+        film = sounding(self.d / "b.mp4", "1")
+        code, out = measured(film, "--transitions", "2", "--beats", "1.99,3.0")
+        self.assertIn("beat  change of picture at 2.000s is 10 ms after the nearest beat (1.990s)", out)
+        self.assertNotIn("\nbeat ", measured(film, "--transitions", "2")[1])
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_delivery_reminds_when_the_check_passed_with_many_warnings(self):
+        (self.d / "renders").mkdir()
+        film = moving(self.d / "renders" / "w.mp4", seconds=2.0)
+        self.assertEqual(check(film)[0], 0)
+        final = self.d / "01_Final_Output"
+        final.mkdir()
+        for count, expected in ((2, False), (4, True)):
+            out = io.StringIO()
+            with mock.patch.object(deliver, "warning_count", lambda film, sha: count), redirect_stdout(out), redirect_stderr(out):
+                code = deliver.main([str(film), str(final), "--copy"])
+            self.assertEqual(code, 0, out.getvalue())
+            self.assertEqual(f"passed with {count} warnings" in out.getvalue(), expected, out.getvalue())
+
+
+class Fonts(Folder):
+    def test_noto_installed_under_its_published_name_is_copied_not_downloaded(self):
+        """C17：系統已有 NotoSansTC[wght].ttf，--noto 仍然下載了兩個檔。"""
+        import fetch_fonts
+        system = self.d / "system-fonts"
+        system.mkdir()
+        (system / "NotoSansTC[wght].ttf").write_bytes(b"sans")
+        (system / "NotoSerifTC-VF.ttf").write_bytes(b"serif")
+        dest = self.d / "fonts"
+        dest.mkdir()
+        asked = []
+        out = io.StringIO()
+        with mock.patch.object(fetch_fonts, "SYSTEM_FONT_DIRS", [system]), \
+                mock.patch.object(fetch_fonts, "get", lambda *a, **k: asked.append(a)), redirect_stdout(out):
+            fetch_fonts.noto(dest)
+        self.assertEqual(asked, [], out.getvalue())                                  # 沒有連出去
+        self.assertEqual(((dest / "NotoSansTC-VF.ttf").read_bytes(), (dest / "NotoSerifTC-VF.ttf").read_bytes()), (b"sans", b"serif"))
+        self.assertIn("nothing downloaded", out.getvalue())
+
+    def test_allow_missing_takes_a_reason_and_says_when_there_is_none(self):
+        try:
+            import fontTools  # noqa: F401
+        except ImportError:
+            self.skipTest("needs fontTools")
+        project = self.d / "p"
+        (project / "assets" / "fonts").mkdir(parents=True)
+        (project / "index.html").write_text("<p>天空</p>", encoding="utf-8")
+
+        def run(*args):
+            return subprocess.run([sys.executable, str(SCRIPTS / "subset_fonts.py"), "--project", str(project), "--check", *args],
+                                  capture_output=True, text=True)
+        bare = run("--allow-missing", "₂")
+        self.assertIn('WARN  --allow-missing without --why', bare.stdout)
+        told = run("--allow-missing", "₂", "--why", "下標的 2 由拉丁字型畫")
+        self.assertNotIn("WARN  --allow-missing", told.stdout)
+        self.assertEqual(told.returncode, bare.returncode)
+        weak = run("--allow-missing", "₂", "--why", "ok")
+        self.assertEqual(weak.returncode, 2, weak.stdout + weak.stderr)
+        alone = run("--why", "下標的 2 由拉丁字型畫")
+        self.assertEqual(alone.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REALFOOTAGE_FIXES_PY_D047368E2C
+
 # code-animation-video/tests/test_review2_fixes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_review2_fixes.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_review2_fixes.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REVIEW2_FIXES_PY_1141AA2FE6'
@@ -34451,6 +39492,7 @@ H1 the project of a render, M1/M2 the capture switch, M3 the gate's reading of t
 M6 numbers against the record, M7 characters a font lacks, L2-L8 the smaller ones, and the motion hook."""
 from __future__ import annotations
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import datetime
 import io
 import json
@@ -35500,11 +40542,698 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REVIEW_AIDS_PY_63C518F81F
 
+# code-animation-video/tests/test_review_b3.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_review_b3.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_review_b3.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REVIEW_B3_PY_516DF8CE64'
+"""2027-01-01 獨立複驗（b3）找到的問題：接點音量的晚到落差太容易中、正中央的字印成 bottom、預覽不符的標記
+複製到別處就不見、非數字參數丟 Traceback。每一條先重現，再修。"""
+from __future__ import annotations
+
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import check_render  # noqa: E402
+import scene_measure as sm  # noqa: E402
+from test_project_checks import FAKE, check, moving  # noqa: E402
+from test_realfootage_fixes import measured, sounding  # noqa: E402
+from test_scene_measure import Canvas, H, W  # noqa: E402
+
+try:
+    from PIL import Image
+except ImportError:  # pragma: no cover
+    Image = None
+
+FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+
+
+def run(script: str, *args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="b3_")
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class ALateStepIsOneLevelGivingWayToAnother(Folder):
+    """N2：連續講話的片，隨便放的接點有一半被報成「晚一點才變」的音量落差（24 個點報 12 個，修之前的版本 4 個）。"""
+
+    def steps(self, name, volume, seconds=4.0):
+        return "sound steps" in measured(sounding(self.d / name, volume, seconds), "--transitions", "2")[1]
+
+    def test_what_talking_does_after_a_cut_is_not_a_step(self):
+        # 講到一半停 0.3 秒又接著講：停頓會結束，不是落差
+        self.assertFalse(self.steps("pause.mp4", "if(between(t,2.06,2.40),0.03,1)"))
+        # 一個字的尾音在 0.2 秒裡慢慢收掉：接點前的音量沒有撐到變化那一刻
+        self.assertFalse(self.steps("decay.mp4", "if(lt(t,2),1,if(lt(t,2.2),pow(0.03,(t-2)/0.2),0.03))"))
+        # 停頓之後開始講話，音量有高有低：新的一邊不是一個音量
+        self.assertFalse(self.steps("onset.mp4", "if(lt(t,2.06),0.02,if(lt(mod(t,0.2),0.1),1,0.15))"))
+
+    def test_a_real_step_that_lands_late_is_still_heard_both_ways(self):
+        for late in (0.02, 0.03, 0.06, 0.15):
+            with self.subTest(late):
+                down = measured(sounding(self.d / f"down{late}.mp4", f"if(lt(t,{2 + late}),1,0.03)"), "--transitions", "2")[1]
+                self.assertRegex(down, r"sound steps -(2|3)\d dB across the cut at 2s")
+                up = measured(sounding(self.d / f"up{late}.mp4", f"if(lt(t,{2 + late}),0.03,1)"), "--transitions", "2")[1]
+                self.assertRegex(up, r"sound steps \+(2|3)\d dB across the cut at 2s")
+
+    def test_a_step_too_close_to_the_end_to_have_lasted_is_not_claimed(self):
+        film = sounding(self.d / "end.mp4", "if(lt(t,2.06),1,0.03)", seconds=2.3)     # 變了以後只剩 0.24 秒
+        self.assertNotIn("sound steps", measured(film, "--transitions", "2")[1])
+
+    def test_late_step_reads_the_three_conditions(self):
+        rate, window = check_render.CUT_RATE, round(check_render.CUT_WINDOW * check_render.CUT_RATE)
+
+        def sound(levels_before, levels_after):
+            """每個數字是一個 50 毫秒窗的振幅；回傳 (pcm, 接點的位置)。"""
+            import array
+            import math
+            pcm = array.array("h")
+            for level in list(levels_before) + list(levels_after):
+                pcm.extend(round(level * 20000 * math.sin(2 * math.pi * 440 * n / rate)) for n in range(window))
+            return pcm, len(levels_before) * window
+
+        loud, soft = 1.0, 0.03
+        pcm, middle = sound([loud] * 4, [loud] + [soft] * 14)
+        was = round(check_render.level_db(pcm[middle - window:middle]), 1)
+        self.assertAlmostEqual(check_render.late_step(pcm, middle, was), was - 30.5, delta=1.5)
+        pcm, middle = sound([loud] * 4, [loud] + [soft] * 6 + [loud] * 8)              # 0.3 秒後回來
+        self.assertIsNone(check_render.late_step(pcm, middle, was))
+        pcm, middle = sound([loud, soft, soft, loud], [loud] + [soft] * 14)            # 接點前是兩個音節中間的低谷之後：舊的一邊不是一個音量
+        self.assertIsNone(check_render.late_step(pcm, middle, was))
+        pcm, middle = sound([loud] * 4, [loud, 0.4, 0.15, 0.06] + [soft] * 12)         # 慢慢收掉
+        self.assertIsNone(check_render.late_step(pcm, middle, was))
+
+
+class WordsAreNamedInTheWholePicture(unittest.TestCase):
+    """複驗 10：正中央的標題印成 bottom centre（位置是相對「字幕帶以上」算的）。"""
+
+    def title(self, y, size=20, count=6, band=0.26):
+        total = count * size + (count - 1) * max(1, size // 5)
+        return sm.measure(Canvas().words((W - total) // 2, y, size, count).bytes(), W, H, band)
+
+    def test_top_middle_bottom(self):
+        middle = (H - 20) // 2                                            # 畫面正中央
+        for band in (0.26, 0.0, 0.4):
+            with self.subTest(band=band):
+                self.assertEqual(self.title(middle, band=band)["words"]["place"], "middle centre")
+                self.assertEqual(self.title(20, band=band)["words"]["place"], "top centre")
+        self.assertEqual(self.title(134)["words"]["place"], "bottom centre")          # 字幕帶正上方：整張畫面的 67% 處
+        self.assertEqual(self.title(170, band=0.0)["words"]["place"], "bottom centre")
+
+    def test_words_in_the_caption_band_are_named_as_that(self):
+        row = self.title(180, size=14, count=8)                           # 216 格高、字幕帶從 160 起
+        self.assertNotIn("words", row)                                    # 不算進這一幕的內容
+        self.assertEqual(row["caption_words"]["place"], "caption band centre")
+        self.assertAlmostEqual(row["caption_words"]["small_px"], 14, delta=2)
+        self.assertGreater(row["caption_words"]["box"][1], 0.74)         # 外框是整張畫面的比例
+        row.update({"id": "s", "time": 1.0, "css_px": None})
+        line = sm.table_line(row, 5.0)
+        self.assertIn("words none found", line)
+        self.assertRegex(line, r"in the caption band centre: words est\. ~\d+px")
+        both = Canvas().words(40, 98, 20, 6).words(230, 180, 14, 6)       # 上面有標題、字幕帶靠右有字
+        row = sm.measure(both.bytes(), W, H, 0.26)
+        self.assertEqual(row["words"]["place"].split()[0], "middle")
+        self.assertEqual(row["caption_words"]["place"], "caption band right")
+        self.assertNotIn("caption_words", self.title(98))                 # 字幕帶是空的就不多一欄
+        self.assertNotIn("caption_words", self.title(180, size=14, count=8, band=0.0))
+
+    def test_measure_scenes_gives_film_pixels_for_both(self):
+        canvas = Canvas().words(40, 98, 20, 6).words(100, 180, 14, 8)
+        found = sm.measure_scenes([({"id": "a", "time": 1.0}, canvas.bytes())], W, H, 0.26, 1080)
+        row = found["rows"][0]
+        self.assertAlmostEqual(row["words"]["px"], 100, delta=10)
+        self.assertAlmostEqual(row["caption_words"]["px"], 70, delta=10)
+        self.assertNotIn("small_px", row["caption_words"])
+        self.assertIn("middle", found["table"][0])
+        self.assertNotIn("bottom", found["table"][0])
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class ThePreviewFlagGoesWhereTheFileGoes(Folder):
+    """N3：預覽不符的標記只在旁邊的紀錄檔，把片複製到別的資料夾、不帶 --project 再量就是 PASS，deliver.py 照交付。"""
+
+    def project(self):
+        p = self.d / "here" / "project"
+        (p / ".hyperframes").mkdir(parents=True)
+        (p / "index.html").write_text('<div id="root" data-composition-id="main" data-duration="4">片</div>', encoding="utf-8")
+        (self.d / "here" / "fake_hf.py").write_text(FAKE, encoding="utf-8")
+        import hf_gate
+        (p / hf_gate.RECORD).write_text(json.dumps({"result": "pass", "sources": hf_gate.sources(p), "blocking": []}), encoding="utf-8")
+        return p, shlex.join([sys.executable, str(self.d / "here" / "fake_hf.py")])
+
+    def status(self, film):
+        done = run("check_render.py", "--status", film, "--json", "--strict")
+        return json.loads(done.stdout)
+
+    def flagged_film(self, name="f.mp4"):
+        p, cli = self.project()
+        (self.d / "here" / "renders").mkdir()
+        film = moving(self.d / "here" / "renders" / name, vf="drawbox=x=200:y=110:w=110:h=60:color=black:t=fill:enable='gte(t,2)'")
+        self.whole = moving(self.d / "here" / "whole.mp4")
+        (self.d / "here" / "ref.txt").write_text(str(self.whole), encoding="utf-8")
+        return p, cli, film
+
+    def far(self, film, name="plaincopy.mp4"):
+        """一個 keep_edits.nearby() 找不到原紀錄的地方。"""
+        place = self.d / "elsewhere" / "deep" / "folder"
+        place.mkdir(parents=True, exist_ok=True)
+        return Path(shutil.copyfile(film, place / name))
+
+    def test_a_plain_copy_measured_elsewhere_stays_flagged_and_is_not_delivered(self):
+        p, cli, film = self.flagged_film()
+        before, picture, mtime = check_render.ke.digest(film), check_render.picture_key(film), film.stat().st_mtime_ns
+        code, out, report = check(film, "--project", p, "--hyperframes", cli)
+        self.assertEqual((code, report["result"]), (0, "PASS"), out)
+        self.assertIn("written into the file's own comment tag", out)
+        self.assertTrue(check_render.tag_says(check_render.probe(film), "preview"))
+        self.assertNotEqual(check_render.ke.digest(film), before)                   # 檔的位元組變了（只有標籤）
+        self.assertEqual(check_render.picture_key(film), picture)                   # 影像一個位元組都沒動
+        self.assertEqual(film.stat().st_mtime_ns, mtime)                            # 修改時間照舊：不會變得比頁面新
+        self.assertEqual([p.name for p in film.parent.iterdir() if "tagging" in p.name], [])
+        state = self.status(film)
+        self.assertEqual((state["status"], state["sha256"]), ("FLAGGED", check_render.ke.digest(film)), state)   # 紀錄是現在這個檔的
+        copy = self.far(film)
+        code, out, report = check(copy)                                             # 不帶 --project
+        self.assertEqual(report["result"], "PASS", out)
+        self.assertIn("FLAGGED", out)
+        state = self.status(copy)
+        self.assertEqual((state["status"], [f["gate"] for f in state["flags"]]), ("FLAGGED", ["preview"]), state)
+        final = copy.parent / "01_Final_Output"
+        final.mkdir()
+        done = run("deliver.py", copy, final, "--copy")
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertEqual(list(final.iterdir()), [])
+
+    def test_the_tag_goes_again_when_the_film_matches_its_pages(self):
+        p, cli, film = self.flagged_film()
+        check(film, "--project", p, "--hyperframes", cli)
+        copy = self.far(film)
+        (self.d / "here" / "ref.txt").write_text(str(film), encoding="utf-8")       # 頁面改回和成片一樣
+        code, out, _ = check(film, "--project", p, "--hyperframes", cli)
+        self.assertIn("the preview flag is taken back", out)
+        self.assertFalse(check_render.tag_says(check_render.probe(film), "preview"))
+        self.assertEqual(self.status(film)["status"], "PASS", out)
+        self.assertEqual(self.status(film)["sha256"], check_render.ke.digest(film))
+        again = self.far(film, "after.mp4")                                         # 修好之後的複製品：別處量是乾淨的 PASS
+        check(again)
+        self.assertEqual(self.status(again)["status"], "PASS")
+        # 先前帶著標籤複製走的那一份：對著同一個專案量、畫面相符，標籤與標記一起收回
+        check(copy)
+        self.assertEqual(self.status(copy)["status"], "FLAGGED")
+        (self.d / "here" / "ref.txt").write_text(str(copy), encoding="utf-8")
+        code, out, _ = check(copy, "--project", p, "--hyperframes", cli)
+        self.assertIn("the preview flag is taken back", out)
+        self.assertFalse(check_render.tag_says(check_render.probe(copy), "preview"))
+        self.assertEqual(self.status(copy)["status"], "PASS", out)
+
+    def test_a_second_check_writes_no_second_tag_and_an_accepted_flag_stays_accepted(self):
+        p, cli, film = self.flagged_film()
+        check(film, "--project", p, "--hyperframes", cli)
+        tagged = check_render.ke.digest(film)
+        check(film, "--project", p, "--hyperframes", cli)
+        self.assertEqual(check_render.ke.digest(film), tagged)                      # 已經有標籤就不再改檔
+        comment = check_render.probe(film)["format"]["tags"]["comment"]
+        self.assertEqual(comment.count("gate-skipped gate=preview"), 1, comment)
+        done = run("check_render.py", "--accept-flags", film, "--reason", "右下角的圖是交片後才拿掉的")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        check(film, "--project", p, "--hyperframes", cli)
+        self.assertEqual(self.status(film)["status"], "PASS")
+        self.assertEqual(check_render.ke.digest(film), tagged)
+
+    def test_other_containers_and_a_comment_that_was_already_there(self):
+        p, cli, film = self.flagged_film()
+        for suffix in (".mov", ".mkv"):
+            with self.subTest(suffix):
+                other = film.with_name("other" + suffix)
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-c", "copy", "-metadata", "comment=拍攝：第二機", str(other)], check=True)
+                meta = check_render.probe(other)
+                self.assertIsNone(check_render.mark_in_file(other, meta, "preview", "check_render.py"))
+                meta = check_render.probe(other)
+                self.assertTrue(check_render.tag_says(meta, "preview"))
+                self.assertIn("拍攝：第二機", json.dumps(meta["format"]["tags"], ensure_ascii=False))     # 原來的註記留著
+                self.assertIsNone(check_render.unmark_in_file(other, meta, "preview"))
+                meta = check_render.probe(other)
+                self.assertFalse(check_render.tag_says(meta, "preview"))
+                self.assertIn("拍攝：第二機", json.dumps(meta["format"]["tags"], ensure_ascii=False))
+
+    def test_a_film_whose_tags_cannot_be_written_says_so_and_keeps_its_record_flag(self):
+        p, cli, film = self.flagged_film("f.avi")                                   # 這支程式不寫 AVI 的標籤
+        before = check_render.ke.digest(film)
+        code, out, _ = check(film, "--project", p, "--hyperframes", cli)
+        self.assertIn("could NOT be written into the file itself", out)
+        self.assertEqual(check_render.ke.digest(film), before)
+        self.assertEqual(self.status(film)["status"], "FLAGGED")
+        locked = moving(self.d / "here" / "renders" / "locked.mp4")
+        os.chmod(locked, 0o444)
+        self.addCleanup(os.chmod, locked, 0o644)
+        self.assertIn("cannot be written", check_render.mark_in_file(locked, check_render.probe(locked), "preview", "x"))
+
+    def test_a_film_like_its_preview_is_never_rewritten(self):
+        p, cli, _ = self.flagged_film()
+        film = moving(self.d / "here" / "renders" / "same.mp4")
+        before = check_render.ke.digest(film)
+        (self.d / "here" / "ref.txt").write_text(str(film), encoding="utf-8")
+        code, out, _ = check(film, "--project", p, "--hyperframes", cli)
+        self.assertEqual((code, check_render.ke.digest(film)), (0, before), out)
+        self.assertNotIn("FLAGGED", out)
+
+
+class WrongNumbersStopInOneLine(Folder):
+    """N7：nan、inf、負數與形狀不對的 JSON 丟 Traceback（結束碼 1），文件寫的是 2。"""
+
+    def stopped(self, done, *words):
+        said = done.stdout + done.stderr
+        self.assertEqual(done.returncode, 2, said)
+        self.assertNotIn("Traceback", said)
+        for word in words:
+            self.assertIn(word, said)
+        return said
+
+    def test_bgm_synth_numbers(self):
+        out = self.d / "x.wav"
+        self.stopped(run("bgm_synth.py", "make", "--bars", "2", "--fade-in", "nan", "--out", out), "STOP", "fade_in")
+        self.stopped(run("bgm_synth.py", "make", "--bars", "2", "--fade-out", "inf", "--out", out), "STOP")
+        self.stopped(run("bgm_synth.py", "make", "--bars", "2", "--hits", "inf", "--out", out), "STOP", "hits")
+        self.stopped(run("bgm_synth.py", "make", "--bars", "2", "--whoosh", "1,nan", "--out", out), "STOP", "whoosh")
+        for seconds in ("-1", "0", "nan", "inf", "901"):
+            with self.subTest(seconds=seconds):
+                self.stopped(run("bgm_synth.py", "preview", f"--seconds={seconds}", "--out", out), "STOP", "--seconds")
+        self.assertEqual(list(self.d.iterdir()), [])                       # 什麼都沒寫
+
+    def test_bgm_synth_bars_have_the_same_ceiling_as_seconds(self):
+        import bgm_synth
+        with self.assertRaises(bgm_synth.Stop):                            # 先問設定這一層：沒擋的版本不會走到下面真的去算 40 分鐘的檔
+            bgm_synth.settle({"bars": 400, "bpm": 40})
+        out = self.d / "big.wav"
+        said = self.stopped(run("bgm_synth.py", "make", "--bars", "400", "--bpm", "40", "--out", out), "STOP", "900")
+        self.assertIn("150 小節", said)                                    # 說得出這個速度最多幾小節
+        self.assertFalse(out.exists())
+        self.assertEqual(bgm_synth.settle({"bars": 150, "bpm": 40})["seconds"], 900.0)       # 剛好到上限可以
+        with self.assertRaises(bgm_synth.Stop):
+            bgm_synth.settle({"bars": 151, "bpm": 40})
+        self.assertEqual(bgm_synth.settle({"bars": 400, "bpm": 120})["seconds"], 800.0)      # 快歌 400 小節仍在上限內
+
+    def test_bgm_synth_beats_reads_only_its_own_file(self):
+        for n, text in enumerate(('[1, 2, 3]', '"beats"', '{"chord_changes": [1, 2]}', '{"downbeat_times": ["a", "b"]}',
+                                  '{"downbeat_times": 5}', '{"sections": "abc"}')):
+            odd = self.d / f"odd{n}.json"
+            odd.write_text(text, encoding="utf-8")
+            for which in ("downbeats", "chords", "sections"):
+                with self.subTest(text=text, which=which):
+                    done = run("bgm_synth.py", "beats", odd, "--which", which)
+                    self.stopped(done, "STOP", "不是 bgm_synth.py 的對拍資訊")
+        good = self.d / "good.json"
+        good.write_text(json.dumps({"downbeat_times": [0, 2.5], "beat_times": [0, 0.5], "chord_changes": [{"t": 0, "chord": "C"}],
+                                    "sections": [{"t": 0}]}), encoding="utf-8")
+        self.assertEqual(run("bgm_synth.py", "beats", good).stdout.strip(), "0,2.5")
+        self.assertEqual(run("bgm_synth.py", "beats", good, "--which", "chords").stdout.strip(), "0")
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_check_render_refuses_times_that_are_no_times_before_it_measures(self):
+        film = moving(self.d / "f.mp4", 2)
+        for option in ("--beats", "--transitions", "--times", "--flash-ok", "--gap-ok"):
+            for value in ("nan", "1,inf", "-inf"):
+                with self.subTest(option=option, value=value):
+                    done = run("check_render.py", film, "--silent", f"{option}={value}", "--out-dir", self.d / "o")
+                    self.stopped(done, option)
+        self.assertFalse((self.d / "f.mp4.check.json").exists())            # 沒有留下一筆 RUNNING 的紀錄
+        self.assertFalse((self.d / "o").exists())
+        done = run("check_render.py", film, "--silent", "--width", "320", "--height", "180", "--beats", "0.5,1", "--out-dir", self.d / "o")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_scene_measure_refuses_moments_that_are_none(self):
+        film = moving(self.d / "f.mp4", 2)
+        for value in ("-1,nan", "nan", "inf", "-0.5", ","):
+            with self.subTest(value=value):
+                said = self.stopped(run("scene_measure.py", film, f"--at={value}"), "--at")
+                self.assertNotIn("at-nan", said)
+        done = run("scene_measure.py", film, "--at", "0,1.5")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("RESULT scenes=2", done.stdout)
+
+    @unittest.skipUnless(Image, "needs Pillow")
+    def test_treat_images_without_a_theme(self):
+        web = self.d / "assets" / "images" / "web"
+        web.mkdir(parents=True)
+        Image.radial_gradient("L").convert("RGB").resize((400, 300)).save(web / "shot.jpg")
+        treated = self.d / "assets" / "images" / "treated"
+        self.stopped(run("treat_images.py", "--project", self.d), "STOP", "media.json")                   # 連清單都沒有
+        (self.d / "media.json").write_text(json.dumps({"a": {"src": "assets/images/web/shot.jpg"}}), encoding="utf-8")
+        self.stopped(run("treat_images.py", "--project", self.d), "STOP", "no theme.json", "theme.example.json")
+        self.assertFalse(treated.exists())
+        for text in ("{oops", "[1]", '{"bg": "#14213d"}', '{"bg": "navy", "fg": "#fdfbf5"}'):
+            with self.subTest(theme=text):
+                (self.d / "theme.json").write_text(text, encoding="utf-8")
+                self.stopped(run("treat_images.py", "--project", self.d), "STOP", "theme.json")
+        self.assertFalse(treated.exists())
+        (self.d / "theme.json").unlink()
+        (self.d / "media.json").write_text(json.dumps({"a": {"src": "assets/images/web/shot.jpg", "mode": "keep"}}), encoding="utf-8")
+        done = run("treat_images.py", "--project", self.d)                  # 保留原色的圖用不到主題
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue((treated / "a.jpg").is_file())
+        (self.d / "media.json").write_text("{oops", encoding="utf-8")
+        self.stopped(run("treat_images.py", "--project", self.d), "STOP", "not valid JSON")
+
+
+def true_peak(path) -> float:
+    import re
+    said = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
+                          capture_output=True, text=True).stderr
+    return float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", said)[-1])
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg")
+class OneTruePeakCeiling(Folder):
+    """T7-4：成片量測的真峰值上限是 −1，voice-reply 的人聲驗證是 −1.5，同一支 −1.3 的片一過一不過。"""
+
+    def toned(self, name, amplitude):
+        out = self.d / name
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=3", "-f", "lavfi", "-i",
+                        f"aevalsrc='{amplitude}*sin(2*PI*440*t)':s=48000:d=3", "-c:v", "libx264", "-preset", "veryfast",
+                        "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(out)], check=True)
+        return out
+
+    def test_the_ceiling_is_the_one_voice_reply_uses_and_is_written_once(self):
+        self.assertEqual(check_render.TRUE_PEAK_MAX, -1.5)
+        source = (SCRIPTS / "check_render.py").read_text(encoding="utf-8")
+        self.assertEqual(source.count("default=TRUE_PEAK_MAX"), 1)
+        self.assertNotRegex(source, r'"--max-true-peak"[^\n]*default=-?\d')
+        other = SKILL.parent / "voice-reply" / "scripts" / "verify_voice_delivery.py"
+        if other.is_file():                                               # 另一道關卡裝在旁邊時，兩邊的預設要同值
+            import re
+            limits = other.with_name("delivery_limits.py")               # 那邊的上限寫在這個檔；沒有這個檔就看旗標的預設
+            found = (re.search(r"(?m)^TRUE_PEAK_MAX_DB\s*=\s*(-?[\d.]+)", limits.read_text(encoding="utf-8"))
+                     if limits.is_file() else None)
+            found = found or re.search(r'"--peak-max"[^\n]*default=(-?[\d.]+)', other.read_text(encoding="utf-8"))
+            self.assertTrue(found, "verify_voice_delivery.py 的 --peak-max 預設讀不到")
+            self.assertEqual(float(found.group(1)), check_render.TRUE_PEAK_MAX)
+
+    def test_a_film_between_the_old_and_the_new_ceiling_is_warned_about(self):
+        film = self.toned("hot.mov", 0.861)                               # 約 −1.3 dBFS：以前不說話
+        self.assertTrue(-1.5 < true_peak(film) <= -1.0, true_peak(film))
+        code, out = measured(film, "--loudness")
+        self.assertRegex(out, r"WARN  true peak -1\.\d dBFS above -1\.5")
+        code, out = measured(film, "--loudness", "--max-true-peak", "-1")  # 照舊值量：不警告，但記成放寬
+        self.assertNotIn("true peak -1", out.split("result=")[0].replace("true_peak=", ""))
+        record = json.loads(Path(str(film) + ".check.json").read_text(encoding="utf-8"))
+        self.assertIn("--max-true-peak -1.0", record["waivers"])
+        calm = self.toned("calm.mov", 0.8)                                # 約 −1.9 dBFS
+        self.assertNotIn("WARN  true peak", measured(calm, "--loudness")[1])
+
+    def test_what_the_gain_limiter_lets_out_is_under_the_ceiling(self):
+        import voice_meta
+        for script in ("voice_meta.py", "fix_voice.py"):
+            text = (SCRIPTS / script).read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"alimiter=limit=0\.\d", script)     # 數字只在 voice_meta.LIMIT
+            self.assertIn("LIMIT:g}", text, script)
+        loud = self.d / "loud.wav"                                        # 像人聲的起伏、加很多增益：一定撞到 limiter
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                        "anoisesrc=r=24000:a=0.5:c=pink:d=12:seed=7,tremolo=f=4:d=0.9,highpass=f=120,lowpass=f=6000", "-af",
+                        f"volume=14dB,alimiter=limit={voice_meta.LIMIT:g}:level=false", "-ac", "1", "-c:a", "pcm_s16le", str(loud)], check=True)
+        self.assertLessEqual(true_peak(loud), check_render.TRUE_PEAK_MAX)
+        old = self.d / "old.wav"                                          # 舊的 0.84：過不了新的上限（所以 limiter 要一起降）
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                        "anoisesrc=r=24000:a=0.5:c=pink:d=12:seed=7,tremolo=f=4:d=0.9,highpass=f=120,lowpass=f=6000", "-af",
+                        "volume=14dB,alimiter=limit=0.84:level=false", "-ac", "1", "-c:a", "pcm_s16le", str(old)], check=True)
+        self.assertGreater(true_peak(old), check_render.TRUE_PEAK_MAX)
+
+
+class TheRecordNamesTheClone(Folder):
+    """T7-7：engines.json 只記 mode=…，看不出旁白是克隆聲音、用的是哪個 profile。不合成任何聲音（假的 voice-reply）。"""
+
+    def narrate(self, *extra):
+        project = self.d / "p"
+        project.mkdir(exist_ok=True)
+        (project / "SCRIPT.md").write_text("## Line 1\n\n    第一句。\n\n## Line 2\n\n    第二句。\n", encoding="utf-8")
+        fake = self.d / "fake-voice-reply"
+        fake.write_text(f"#!{sys.executable}\nimport sys\nout = sys.argv[sys.argv.index('--out') + 1]\n"
+                        f"open({str(self.d / 'calls.txt')!r}, 'a', encoding='utf-8').write(repr(sys.argv[1:]) + '\\n')\n"
+                        "open(out, 'wb').write(b'RIFF')\nprint('mode=ming-file output=' + out)\n", encoding="utf-8")
+        fake.chmod(0o755)
+        bindir = self.d / "bin"
+        bindir.mkdir(exist_ok=True)
+        if not (bindir / "ffmpeg").exists():
+            (bindir / "ffmpeg").symlink_to("/usr/bin/true")
+        env = dict(os.environ, PATH=f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
+        done = subprocess.run([sys.executable, str(SCRIPTS / "narrate_lines.py"), "--project", str(project), "--voice-reply", str(fake), *extra],
+                              capture_output=True, text=True, env=env)
+        log = project / "assets" / "voice" / "raw" / "engines.json"
+        return done, (json.loads(log.read_text(encoding="utf-8")) if log.is_file() else {}), (log.read_text(encoding="utf-8") if log.is_file() else "")
+
+    def test_the_profile_name_is_in_every_line_and_in_the_summary(self):
+        done, engines, _ = self.narrate("--breeze-profile", "王小明", "--engine", "say")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual({k: v.get("clone_profile") for k, v in engines.items()}, {"01": "王小明", "02": "王小明"})
+        self.assertTrue(all(v["mode"].startswith("mode=ming-file") for v in engines.values()))   # 原來的欄位照舊
+        self.assertIn("clone profile: 王小明", done.stdout)
+        self.assertIn("'--breeze-profile', '王小明'", (self.d / "calls.txt").read_text(encoding="utf-8"))   # 傳給 voice-reply 的沒變
+
+    def test_only_the_name_is_kept_never_a_path(self):
+        given = "/Users/someone/voices/王小明.json"  # secret-scan: allow (made-up test value)
+        done, engines, raw = self.narrate("--breeze-profile", given)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(engines["01"]["clone_profile"], "王小明")
+        self.assertNotIn("someone", raw)
+        self.assertNotIn("someone", done.stdout)
+        import narrate_lines
+        for told, name in (("王小明", "王小明"), ("voices/王小明/", "王小明"), ("C:\\voices\\Ming.JSON", "Ming"), (" a.b ", "a.b")):
+            self.assertEqual(narrate_lines.profile_name(told), name)
+
+    def test_without_a_clone_nothing_is_added(self):
+        done, engines, _ = self.narrate("--voice-gender", "female", "--engine", "say")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual([sorted(v) for v in engines.values()], [["fallbacks", "mode"]] * 2)
+        self.assertNotIn("clone profile", done.stdout)
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_one_whole_take_carries_the_name_into_its_note_and_its_lines(self):
+        import test_narrate_whole as tw
+        project = self.d / "w"
+        whole = project / "assets" / "voice" / "whole"
+        whole.mkdir(parents=True)
+        (project / "SCRIPT.md").write_text(tw.SCRIPT_MD, encoding="utf-8")
+        tw.make_audio(self.d / "src.wav")
+        fake = self.d / "fake-whole"
+        fake.write_text(f"#!{sys.executable}\nimport shutil, sys\n"
+                        f"shutil.copyfile({str(self.d / 'src.wav')!r}, sys.argv[sys.argv.index('--out') + 1])\n"
+                        "print('mode=ming-file output=x')\n", encoding="utf-8")
+        fake.chmod(0o755)
+        done = tw.run("speak", "--project", str(project), "--breeze-profile", "voices/王小明.json", "--voice-reply", str(fake))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(json.loads((whole / "whole.json").read_text(encoding="utf-8"))["clone_profile"], "王小明")
+        words = self.d / "words.json"
+        words.write_text(json.dumps({"words": tw.GOOD_WORDS}, ensure_ascii=False), encoding="utf-8")
+        done = tw.run("split", "--project", str(project), "--words", str(words))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        engines = json.loads((project / "assets" / "voice" / "raw" / "engines.json").read_text(encoding="utf-8"))
+        self.assertEqual({v.get("clone_profile") for v in engines.values()}, {"王小明"})
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REVIEW_B3_PY_516DF8CE64
+
+# code-animation-video/tests/test_revisions_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_revisions_check.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_revisions_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REVISIONS_CHECK_PY_F849C62E04'
+"""revisions_check.py：使用者的每一則意見，對帳表都要有一列；缺的列出來，只提醒。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "revisions_check.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import revisions_check as rc  # noqa: E402
+
+FEEDBACK = """// 第 2 版的意見（王小明，2027-01-01）
+- 第 4 秒標題往上 40 px
+- 結尾太趕，最後一句停久一點
+3. 配樂太吵
+4) 片尾 logo 換成新版
+"""
+DETAIL = """# 修改對帳
+
+## 第 1 版（2026-12-30）
+
+| 意見 | 這版改了什麼 | 在新版第幾秒 | 沒改或只改一部分的原因 |
+| :-- | :-- | :-- | :-- |
+| 開場太慢 | 前兩句合併 | 0–3 秒 | — |
+
+## 第 2 版（2027-01-01）
+
+| 意見 | 這版改了什麼 | 在新版第幾秒 | 沒改或只改一部分的原因 |
+| :-- | :-- | :-- | :-- |
+| 第 4 秒標題往上 40 px | 標題 top 從 300 改 260 | 4.0 秒 | — |
+| 結尾太趕，最後一句停久一點 | 片尾多停 1.2 秒 | 58–61 秒 | — |
+| 配樂太吵 | bgm.volume 0.35 → 0.22 | 全片 | — |
+| 片尾 logo 換成新版 | — | — | 等使用者給檔 |
+"""
+REVISIONS = """# 修改紀錄
+
+| 日期 | 版次 | 收到幾條意見 | 改了幾條 | 沒改的與原因 | 花的時間 |
+| :-- | --: | --: | --: | :-- | :-- |
+| 2026-12-30 | 樣片 1 | — | — | — | |
+| 2026-12-30 | 1 | 1 | 1 | — | |
+| 2027-01-01 | 2 | 4 | 3 | 片尾 logo：等使用者給檔 | 40 分 |
+"""
+
+
+class Files(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def put(self, name: str, text: str) -> str:
+        path = self.root / name
+        path.write_text(text, encoding="utf-8")
+        return str(path)
+
+    def run_check(self, feedback=FEEDBACK, detail=DETAIL, *extra: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPT), "--feedback", self.put("feedback.txt", feedback),
+                               "--detail", self.put("REVISIONS-detail.md", detail), *extra], capture_output=True, text=True)
+
+    def test_every_item_with_a_row_is_quiet_and_exit_0(self) -> None:
+        done = self.run_check(FEEDBACK, DETAIL, "--revisions", self.put("REVISIONS.md", REVISIONS))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("意見 4 則、對帳表 4 列（第 2 版（2027-01-01））", done.stdout)
+        self.assertNotIn("[WARN]", done.stdout)
+        self.assertIn("每一則意見都有對應的列", done.stdout)
+
+    def test_a_missing_item_is_listed_but_does_not_block(self) -> None:
+        dropped = DETAIL.replace("| 配樂太吵 | bgm.volume 0.35 → 0.22 | 全片 | — |\n", "")
+        done = self.run_check(FEEDBACK, dropped)
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("[WARN] 對帳表沒有這一則：第 3 則「配樂太吵」", done.stdout)
+        self.assertIn("有 1 項要補（提醒，不擋）", done.stdout)
+        self.assertEqual(self.run_check(FEEDBACK, dropped, "--strict").returncode, 1)
+
+    def test_a_row_with_neither_a_change_nor_a_reason_is_listed(self) -> None:
+        hollow = DETAIL.replace("| 片尾 logo 換成新版 | — | — | 等使用者給檔 |", "| 片尾 logo 換成新版 | — | — | — |")
+        done = self.run_check(FEEDBACK, hollow)
+        self.assertIn("第 4 列（第 4 則「片尾 logo 換成新版」）沒寫改了什麼，也沒寫沒改的原因", done.stdout)
+
+    def test_a_change_without_where_to_see_it_is_listed(self) -> None:
+        nowhere = DETAIL.replace("| 片尾多停 1.2 秒 | 58–61 秒 |", "| 片尾多停 1.2 秒 | — |")
+        done = self.run_check(FEEDBACK, nowhere)
+        self.assertIn("第 2 列", done.stdout)
+        self.assertIn("沒寫在新版第幾秒", done.stdout)
+
+    def test_two_items_merged_into_one_row_and_an_unasked_row_are_both_seen(self) -> None:
+        merged = DETAIL.replace("| 配樂太吵 | bgm.volume 0.35 → 0.22 | 全片 | — |\n", "").replace(
+            "| 片尾 logo 換成新版 | — | — | 等使用者給檔 |", "| 字幕順手換了字型 | 換成源石黑體 | 全片 | — |")
+        result = json.loads(self.run_check(FEEDBACK, merged, "--json").stdout)
+        self.assertEqual([one["id"] for one in result["missing"]], ["3", "4"])
+        self.assertEqual([one["text"] for one in result["extra"]], ["字幕順手換了字型"])
+        self.assertFalse(result["ok"])
+
+    def test_the_version_picks_its_own_section(self) -> None:
+        done = self.run_check("開場太慢\n", DETAIL, "--version", "1")
+        self.assertIn("意見 1 則、對帳表 1 列（第 1 版（2026-12-30））", done.stdout)
+        self.assertNotIn("[WARN]", done.stdout)
+        self.assertEqual(self.run_check("開場太慢\n", DETAIL, "--version", "7").returncode, 2)
+
+    def test_counts_in_revisions_md_are_reconciled(self) -> None:
+        off = REVISIONS.replace("| 2 | 4 | 3 | 片尾 logo：等使用者給檔 |", "| 2 | 5 | 3 | — |")
+        done = self.run_check(FEEDBACK, DETAIL, "--revisions", self.put("REVISIONS.md", off), "--version", "2")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("寫收到 5 條，意見清單有 4 條", done.stdout)
+        self.assertIn("改了 3 條＋沒改的 0 條，不等於收到的 5 條", done.stdout)
+
+    def test_feedback_as_json_pairs_by_quote_and_a_reworded_row_needs_a_person(self) -> None:
+        items = json.dumps([{"id": "A", "text": "第 4 秒標題往上 40 px"}, "配樂太吵了"], ensure_ascii=False)
+        detail = "## 第 2 版\n\n| 使用者原話 | 處理 | 位置 | 原因 |\n| --- | --- | --- | --- |\n| 配樂太吵 | 壓低 | 全片 | |\n| 標題往上 40 px（第 4 秒） | 上移 | 4 秒 | |\n"
+        result = json.loads(self.run_check(items, detail, "--json").stdout)
+        self.assertEqual((result["matched"], [one["id"] for one in result["confirm"]], result["missing"], result["extra"]), (1, ["A"], [], []))
+        self.assertFalse(result["ok"])
+
+    def test_a_line_that_starts_with_a_hash_is_feedback_not_a_comment(self) -> None:
+        feedback = "#1 開場太慢\n# 配樂太吵\n// 這一行才是註解\n#hashtag 拿掉\n"
+        detail = "## 第 2 版\n\n| 意見 | 這版改了什麼 | 在新版第幾秒 | 沒改的原因 |\n| --- | --- | --- | --- |\n| #1 開場太慢 | 前兩句合併 | 0–3 秒 | |\n"
+        result = json.loads(self.run_check(feedback, detail, "--json").stdout)
+        self.assertEqual(result["feedback"], 3)                                  # 三則都算，沒有被當成註解漏掉
+        self.assertEqual([one["text"] for one in result["missing"]], ["# 配樂太吵", "#hashtag 拿掉"])
+
+    def test_opposite_feedback_that_only_looks_alike_is_not_counted_as_answered(self) -> None:
+        detail = "## 第 2 版\n\n| 意見 | 這版改了什麼 | 在新版第幾秒 | 沒改的原因 |\n| --- | --- | --- | --- |\n| 字幕太大 | 66 → 58 px | 全片 | |\n"
+        done = self.run_check("字幕太小\n", detail)
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("[WARN] 要人確認：第 1 則「字幕太小」", done.stdout)
+        self.assertIn("最像第 1 列「字幕太大」", done.stdout)
+        self.assertNotIn("每一則意見都有對應的列", done.stdout)
+        self.assertEqual(self.run_check("字幕太小\n", detail, "--strict").returncode, 1)
+        result = json.loads(self.run_check("字幕太小\n", detail, "--json").stdout)
+        self.assertEqual((result["matched"], result["ok"]), (0, False))
+
+    def test_a_row_that_names_the_number_of_the_item_is_its_row_whatever_the_wording(self) -> None:
+        feedback = "字幕太小\n片尾 logo 換成新版\n第 4 秒標題往上 40 px\n"
+        for detail in ("## 第 2 版\n\n| 意見 | 這版改了什麼 | 在新版第幾秒 | 沒改的原因 |\n| --- | --- | --- | --- |\n"
+                       "| 1. 字幕放大 | 58 → 66 px | 全片 | |\n| 第 2 則：換 logo | — | — | 等使用者給檔 |\n| #3 標題上移 | top 260 | 4 秒 | |\n",
+                       "## 第 2 版\n\n| 編號 | 意見 | 這版改了什麼 | 在新版第幾秒 | 沒改的原因 |\n| --- | --- | --- | --- | --- |\n"
+                       "| 1 | 字幕放大 | 58 → 66 px | 全片 | |\n| 2 | 換 logo | — | — | 等使用者給檔 |\n| 3 | 標題上移 | top 260 | 4 秒 | |\n"):
+            with self.subTest(detail[:40]):
+                result = json.loads(self.run_check(feedback, detail, "--json").stdout)
+                self.assertTrue(result["ok"], result)
+                self.assertEqual(result["matched"], 3)
+
+    def test_missing_files_and_empty_lists_are_exit_2(self) -> None:
+        self.assertEqual(self.run_check("// 只有註解\n", DETAIL).returncode, 2)
+        self.assertEqual(self.run_check(FEEDBACK, "# 沒有任何一節\n").returncode, 2)
+        done = subprocess.run([sys.executable, str(SCRIPT), "--feedback", str(self.root / "nope.txt"), "--detail", str(self.root / "nope.md")],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2)
+
+
+class Pure(unittest.TestCase):
+    def test_blank_cells(self) -> None:
+        self.assertTrue(all(rc.blank(c) for c in ("", " — ", "-", "無", "`—`")))
+        self.assertFalse(rc.blank("等使用者給檔"))
+
+    def test_a_time_at_the_start_of_a_cell_is_not_an_item_number(self) -> None:
+        self.assertEqual([rc.numbered(c) for c in ("3. 字放大", "#3 字放大", "第 3 則 字放大", "[3] 字放大", "（3）字放大", "3、字放大")], ["3"] * 6)
+        self.assertEqual([rc.numbered(c) for c in ("第 4 秒標題往上 40 px", "4 秒那裡", "40 px 太多", "1.5 秒太短", "字放大 3.")], [None] * 5)
+
+    def test_pairing_uses_each_row_once(self) -> None:
+        items = [{"id": "1", "text": "字放大"}, {"id": "2", "text": "字放大"}]
+        rows = [{"row": 1, "item": "字放大", "change": "48→64", "where": "3 秒", "reason": ""}]
+        self.assertEqual(len(rc.check(items, rows)["missing"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_REVISIONS_CHECK_PY_F849C62E04
+
 # code-animation-video/tests/test_scene_measure.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_scene_measure.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_scene_measure.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SCENE_MEASURE_PY_4D4B13CB25'
 """scene_measure.py：每幕停住時量底色、內容佔比與重心、最大的一塊、最大的字；四種徵兆只提醒。"""
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import argparse
 from pathlib import Path
 import shutil
@@ -35629,6 +41358,39 @@ class SamePictureEverywhere(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
+class RealFootageFindings(unittest.TestCase):
+    """2027-01-01 實測：字的位置、把圖當成字、擠到角落只說 small。"""
+
+    def test_a_centred_title_with_a_gap_in_it_is_named_centre(self):
+        canvas = Canvas()
+        size, gap = 24, 24 // 5
+        run = 3 * size + 2 * gap                                   # 三個字一組，兩組中間隔一個字寬多一點
+        total = 2 * run + 2 * size
+        left = (W - total) // 2
+        canvas.words(left, 50, size, 3).words(left + run + 2 * size, 50, size, 3)
+        row = measured(canvas)
+        self.assertIn("centre", row["words"]["place"], row["words"])
+
+    def test_words_are_printed_as_an_estimate_and_a_drawing_is_said(self):
+        row = measured(Canvas().words(40, 40, 40, 5))
+        row.update({"id": "s", "time": 1.0, "css_px": 60.0})
+        line = sm.table_line(row, 5.0)                             # 小圖 40 格 = 成片 200 px，檔裡最大只有 60 px
+        self.assertIn("words est. ~", line)
+        self.assertIn("probably a drawing, not words", line)
+        row["css_px"] = 200.0
+        self.assertNotIn("drawing", sm.table_line(row, 5.0))
+
+    def test_small_content_in_a_corner_is_also_off(self):
+        corner = measured(Canvas().rect(8, 6, 50, 30, RED).words(10, 8, 6, 4, WHITE))
+        said = sm.scene_findings(corner)
+        self.assertTrue(any(s.startswith("small:") for s in said), said)
+        self.assertTrue(any(s.startswith("off: that small content sits in the top left corner") for s in said), said)
+        middle = measured(Canvas().rect(170, 50, 214, 80, RED))
+        said = sm.scene_findings(middle)
+        self.assertTrue(any(s.startswith("small:") for s in said), said)
+        self.assertFalse(any(s.startswith("off:") for s in said), said)
+
+
 class FilmAndProject(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
@@ -35676,13 +41438,32 @@ class FilmAndProject(unittest.TestCase):
         self.assertTrue(all(w.startswith("layout: ") for w in warnings))
         self.assertTrue(any("measured 3 scene" in n for n in notes))
 
-    def test_project_without_frame_hosts_is_skipped_quietly(self):
+    def test_project_without_frame_hosts_is_measured_at_even_moments_and_says_so(self):
+        """實測 2027-01-01：一個檔的專案（模式 B）完全沒有量測表，也沒說為什麼。"""
         import check_render
-        (self.project / "index.html").write_text('<div id="root" data-duration="9"></div>', encoding="utf-8")
+        (self.project / "index.html").write_text('<div id="root" data-composition-id="main" data-duration="9">'
+                                                 '<style>.t { font-size: 44px }</style></div>', encoding="utf-8")
         report, warnings, notes = {"project": {}}, [], []
         check_render.scene_table(argparse.Namespace(caption_band=0.26), self.film, {"index": 0, "width": 1920, "height": 1080},
                                  self.project, report, warnings, notes)
-        self.assertEqual((report, warnings, notes), ({"project": {}}, [], []))
+        found = report["project"]["scenes"]
+        self.assertTrue(found["sampled"])
+        self.assertEqual([row["id"] for row in found["rows"]], ["at-2.2s", "at-6.8s"])
+        self.assertTrue(any("evenly spaced moments" in n for n in notes), notes)
+        done = subprocess.run([sys.executable, str(Path(sm.__file__)), str(self.film), "--project", str(self.project)],
+                              capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("NOTE  no frame hosts in index.html", done.stdout)
+        self.assertIn("RESULT scenes=2", done.stdout)
+
+    def test_a_project_that_gives_no_moments_at_all_is_said(self):
+        import check_render
+        (self.project / "index.html").write_text('<div id="root"></div>', encoding="utf-8")
+        report, warnings, notes = {"project": {}}, [], []
+        check_render.scene_table(argparse.Namespace(caption_band=0.26), self.film, {"index": 0, "width": 1920, "height": 1080},
+                                 self.project, report, warnings, notes)
+        self.assertEqual((report, warnings), ({"project": {}}, []))
+        self.assertTrue(notes and notes[0].startswith("scenes not measured: index.html has no frame hosts"), notes)
 
     def test_command_line(self):
         done = subprocess.run([sys.executable, str(Path(sm.__file__)), str(self.film), "--project", str(self.project)],
@@ -35702,6 +41483,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SCENE_MEASURE_PY_4D4B13CB25
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_extra.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_extra.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_EXTRA_PY_2E16C60913'
 """sfx_extra.py: the skill's own synthesized sounds, added beside the copied engine."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import inspect
 import json
 import subprocess
@@ -35782,6 +41564,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_EXTRA_PY_2E16C60913
 # code-animation-video/tests/test_sfx_synth.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_synth.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_synth.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_SYNTH_PY_35B2522503'
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import json
 import re
 import subprocess
@@ -36313,6 +42096,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_source_tools.py" <<'
 place_media.py's logo rules, make_pilot.py --start/--end and the pilot section of the dispatch template."""
 from __future__ import annotations
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import io
 import json
 import shlex
@@ -36690,6 +42474,80 @@ class DispatchPilotSectionTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SOURCE_TOOLS_PY_EC80F59C1E
+
+# code-animation-video/tests/test_treat_images_keys.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_treat_images_keys.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_treat_images_keys.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_TREAT_IMAGES_KEYS_PY_97D9BFA935'
+"""treat_images.py：media.json 的欄位或 mode 打錯要停下，不可以默默用預設（2027-01-01 實測 V21）。"""
+from __future__ import annotations
+
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+try:
+    from PIL import Image
+    import treat_images
+except ImportError:   # 沒有 Pillow 的直譯器：這支程式本來就跑不了
+    Image = treat_images = None
+
+
+@unittest.skipUnless(Image, "needs Pillow")
+class Keys(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="treat_")
+        self.addCleanup(tmp.cleanup)
+        self.p = Path(tmp.name).resolve()
+        (self.p / "assets" / "images" / "web").mkdir(parents=True)
+        Image.radial_gradient("L").convert("RGB").resize((400, 300)).save(self.p / "assets" / "images" / "web" / "shot.jpg")
+        (self.p / "theme.json").write_text(json.dumps({"bg": "#14213d", "fg": "#fdfbf5", "accent": "#fca311"}), encoding="utf-8")
+
+    def run_it(self, spec):
+        (self.p / "media.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(SCRIPTS / "treat_images.py"), "--project", str(self.p)], capture_output=True, text=True)
+        made = sorted(f.name for f in (self.p / "assets" / "images" / "treated").glob("*.jpg")) if (self.p / "assets" / "images" / "treated").is_dir() else []
+        return done.returncode, done.stdout + done.stderr, made
+
+    def test_misspelt_keys_stop_with_the_nearest_name(self):
+        src = "assets/images/web/shot.jpg"
+        for key, near in (("contrst", "contrast"), ("crp", "crop"), ("darkn", "darken"), ("sise", "size"), ("mod", "mode")):
+            with self.subTest(key):
+                code, said, made = self.run_it({"a": {"src": src, key: 1}})
+                self.assertEqual((code, made), (2, []), said)
+                self.assertIn(f'"{key}" (did you mean "{near}"?)', said)
+
+    def test_a_mode_that_is_not_one_and_a_missing_src_stop(self):
+        src = "assets/images/web/shot.jpg"
+        code, said, made = self.run_it({"ok": {"src": src, "mode": "keep"}, "b": {"src": src, "mode": "kep"}})
+        self.assertEqual((code, made), (2, []), said)                       # 連寫對的那一張也還沒寫
+        self.assertIn('"mode": "kep" is not a mode (did you mean "keep"?)', said)
+        code, said, made = self.run_it({"c": {"scr": src}})
+        self.assertEqual((code, made), (2, []), said)
+        self.assertIn('"scr" (did you mean "src"?)', said)
+        self.assertIn('"c" has no "src"', said)
+
+    def test_what_is_written_right_still_runs(self):
+        src = "assets/images/web/shot.jpg"
+        code, said, made = self.run_it({"_note": "說明", "placements": [], "text": {"label_px": 32},
+                                        "a": {"src": src, "mode": "duotone", "contrast": 2.5, "crop": [10, 10, 300, 200], "size": [200, 120],
+                                              "_why": "註記", "kind": "photo", "provided_by": "client"},
+                                        "b": {"src": src, "mode": "keep", "darken": 0.5}})
+        self.assertEqual((code, made), (0, ["a.jpg", "b.jpg"]), said)
+
+    def test_the_same_keys_as_place_media(self):
+        import place_media
+        self.assertEqual(treat_images.ENTRY_KEYS, place_media.ENTRY_KEYS)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_TREAT_IMAGES_KEYS_PY_97D9BFA935
 
 # code-animation-video/tests/test_voice_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_voice_check.py")"
@@ -37122,6 +42980,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
   "motion_step | Path.unlink": [1, "這次執行自己建的暫存資料夾", "自己剛寫的統計檔", ""],
   "project_checks | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "retag | Path.unlink": [1, "同資料夾的暫名檔（這次執行自己的）", "沒換上成片檔名時刪掉自己的暫名檔；已換上就沒有東西可刪", "test_a_film_whose_tags_cannot_be_written_says_so_and_keeps_its_record_flag"],
+  "retag | ffmpeg -y": [1, "同資料夾的暫名檔 .<片名>.tagging-<pid><副檔名>（這次執行自己的）", "每條串流原樣複製到暫名檔，成片本身這一步不動", "test_a_plain_copy_measured_elsewhere_stays_flagged_and_is_not_delivered"],
+  "retag | os.replace": [1, "成片自己（只在預覽不符的標記要寫進或拿出容器標籤時；連結、唯讀檔、寫不進標籤的容器不動）", "暫名檔的影像封包雜湊、串流與長度和成片相同、標籤讀得回來才一步換上；修改時間與權限照舊；不符就不換", "test_a_plain_copy_measured_elsewhere_stays_flagged_and_is_not_delivered"],
   "take_frame | ffmpeg -y": [1, "腳本的輸出（抽查圖）", "這時同名的舊檔已經先移走", "test_a_marked_picture_or_report_is_kept"],
   "write_record | keep_edits.swap_in": [1, "成片旁的 <成片檔名>.check.json（量測紀錄，不是人寫的檔）", "先寫暫名再換上；每次量測開頭先寫成 RUNNING，舊的 PASS 不會留著", "test_a_run_that_stops_takes_the_earlier_pass_away"]},
  "codex_images.py": {
@@ -37133,8 +42994,10 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
  "deliver.py": {
   "carry_record | keep_edits.swap_in": [1, "成品資料夾裡的 <成片檔名>.check.json", "先寫暫名再換上", "test_a_film_moves_only_after_a_passing_check"],
   "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "main | Path.unlink": [2, "搬走的來源檔與它原本的 .check.json", "複本的 SHA-256 和來源相同、新紀錄已寫好才刪；--copy 不刪", "test_a_copy_that_differs_leaves_the_source_where_it_is"],
-  "main | keep_edits.copy": [1, "成品資料夾裡同名的檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_film_moves_only_after_a_passing_check"],
+  "main | Path.unlink": [3, "搬走的來源檔與它原本的 .check.json；複製到一半失敗時自己的暫名檔", "複本的 SHA-256 和來源相同、新紀錄已寫好才刪來源；--copy 不刪；暫名檔是這次自己寫的", "test_a_copy_that_cannot_be_written_leaves_nothing_behind"],
+  "main | keep_edits.put": [1, "成品資料夾裡同名的檔", "核對過的複本才換上；原本那個改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_an_earlier_film_of_that_name_is_still_set_aside_not_lost"],
+  "main | os.replace": [1, "成品資料夾裡核對沒過的複本（自己的暫名檔）", "改名成 <檔名>.failed-<時間>（不是影片副檔名），不佔成片的名字", "test_a_copy_cut_short_is_kept_under_a_name_that_is_not_a_film"],
+  "main | shutil.copyfile": [1, "成品資料夾裡自己的暫名 .<檔名>.arriving-<pid>.part", "只寫自己的暫名；雜湊和量過的那個檔相同才換成成片的名字", "test_a_copy_cut_short_is_kept_under_a_name_that_is_not_a_film"],
   "register | keep_edits.write_text": [1, "交付登記 .delivery-gates.json（--book 或成品資料夾）", "讀出既有的再加一筆；和上次做的一樣才換，改過先改名留著", "test_a_passing_film_is_delivered_entered_and_still_answers"]},
  "explainer_build.py": {
   "cmd_assemble | keep_edits.update": [1, "格檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
@@ -37187,6 +43050,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "main | keep_edits.write_bytes": [1, "clip.mp4（會剪）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_trimmed_clip_is_kept"],
   "main | keep_edits.write_text": [3, "workflow_api.json、comfy_meta.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_trimmed_clip_is_kept"]},
  "hf_cli.py": {
+  "guard_media | command with an output": [1, "去背的輸出（-o、-b；可能是使用者修過的素材）", "已經在的檔或資料夾一律拒絕（結束碼 2），要給新檔名；只能寫在這支片自己的資料夾底下、不進成品資料夾", "test_outputs_stay_in_the_film_folder_out_of_delivery_and_never_replace"],
   "guard_capture | command with an output": [1, "（只是組出 capture 的參數）", "不寫檔；-o 指到的資料夾已存在就拒絕，所以擷取不會寫進已有東西的資料夾", "test_output_has_to_be_a_new_capture_folder_inside_planning"],
   "in_reach | keep_edits.keeping": [3, "snapshot -o、keyframes --shot、add --force 會清掉或蓋掉的檔", "先各留一份，跑完只留真的被動到的", "test_captures_that_are_cleared_away_are_kept"],
   "main | keep_edits.set_aside": [1, "render -o 的成片", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；-o 是有東西的資料夾就停", "test_a_film_changed_since_it_was_rendered_is_kept"],
@@ -37339,7 +43203,27 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "main | keep_edits.put": [1, "NN.wav（會修）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_line_mended_since_is_kept"],
   "main | keep_edits.set_aside": [1, "audio_meta.json（會手改）", "任一句不是上次做的就先存一份", "test_clause_times_changed_by_hand_are_kept"],
   "main | keep_edits.update": [1, "audio_meta.json", "只換旁白；配樂、音效與其他欄位照舊", "test_rerun_keeps_music_and_effects"],
-  "trim | ffmpeg -y": [1, "暫名檔或 fix/work/", "寫完才換上", "test_a_line_mended_since_is_kept"]}
+  "trim | ffmpeg -y": [1, "暫名檔或 fix/work/", "寫完才換上", "test_a_line_mended_since_is_kept"]},
+ "layout_from_image.py": {
+  "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "main | Path.write_text": [2, "layout.html、layout.json（草稿，使用者會改）", "兩個檔任一個已經在就以 2 停下，不寫", "test_it_never_writes_over_a_draft_and_refuses_links_and_missing_files"]},
+ "narrate_whole.py": {
+  "put_aside | Path.rename": [1, "整段旁白、它的紀錄，或原本逐句的 NN.wav（可能是付費合成的）", "一律改名成 <名>.before-<時間> 留著，不蓋同名", "test_lines_already_there_are_kept_and_need_replace"],
+  "speak | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "speak | Path.write_text": [1, "whole.json（這支自己的紀錄）", "舊的剛改名留著，這裡寫新的", "test_speak_needs_the_gender_and_goes_through_voice_reply_once"],
+  "speak | command with an output": [1, "這次執行自己建的暫存資料夾裡的試錄檔", "剛建好的空資料夾，用完整個刪", ""],
+  "speak | ffmpeg -y": [1, "whole.wav", "已經有就停下（--again 才做，舊的先改名留著）", "test_speak_needs_the_gender_and_goes_through_voice_reply_once"],
+  "speak | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
+  "split | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "split | Path.write_text": [2, "engines.json、whole.json（純紀錄）", "每次重寫；engines.json 只換這次切出來的那幾句", "test_split_with_an_alignment_writes_one_file_per_line"],
+  "split | ffmpeg -y": [1, "暫存資料夾裡的 NN.wav（還沒進 raw/）", "剛建好的空資料夾；全部切成功才換進 raw/", "test_a_cut_that_fails_halfway_leaves_raw_as_it_was"],
+  "split | os.replace": [1, "raw/NN.wav", "已經有逐句檔就以 2 停下；--replace 時舊檔先改名留著，這裡才把切好的換進去", "test_lines_already_there_are_kept_and_need_replace"],
+  "split | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾（assets/voice/ 底下，.whole-cut- 開頭）", "剛建好的空資料夾，用完整個刪", "test_a_cut_that_fails_halfway_leaves_raw_as_it_was"],
+  "transcribe | command with an output": [1, "whole.srt、whole.words.json（聽寫的原始輸出，在 assets/voice/whole/）", "每次重寫；只拿來對時間，不是給人改的檔", "test_the_transcriber_is_asked_when_no_words_are_given"]},
+ "bgm_synth.py": {
+  "make | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "make | Path.write_text": [1, "配樂旁的 .json（對拍資訊）", "和 WAV 一起：任一個已經在就以 2 停下；--keep-both 另取沒人用的名字", "test_an_existing_file_is_never_written_over"],
+  "make | open": [1, "配樂 WAV（使用者可能挑過、改過）", "已經在就以 2 停下，不覆寫；--keep-both 另存 <名>-2.wav", "test_an_existing_file_is_never_written_over"]}
 }
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871
 

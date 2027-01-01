@@ -146,16 +146,29 @@ fi
 lazypack_skill_dir="{{SYNC_ROOT}}/skills/agent-weekly-review"
 lazypack_backup=""
 lazypack_shipped='SKILL.md
+assets/calendar-categories.default.json
+assets/schedule-expected.json
 references/calendar-audit.md
 references/monthly-security-checkup.md
 references/monthly-yearly-review.md
+references/small-checks.md
 scripts/calendar_audit.py
 scripts/collect_weekly_signals.py
+scripts/gate_count.py
+scripts/redflag_count.py
 scripts/schedule_health.py
+scripts/schedule_runlog.py
+scripts/secrets_location_check.py
+scripts/system_backup_check.py
+scripts/tool_inventory_check.py
 tests/test_calendar_audit.py
+tests/test_calendar_inputs.py
 tests/test_collect_weekly_signals.py
+tests/test_review_helpers.py
 tests/test_review_layers.py
 tests/test_schedule_health.py
+tests/test_schedule_runlog.py
+tests/test_small_checks.py
 tests/test_video_revisions.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
@@ -164,13 +177,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -182,8 +195,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -197,7 +210,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "agent-weekly-review：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "agent-weekly-review：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/agent-weekly-review.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -222,7 +235,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "agent-weekly-review：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "agent-weekly-review：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "agent-weekly-review：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -240,8 +253,8 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.7.4
-  last-updated: 2026-12-30
+  version: 0.9.2
+  last-updated: 2027-01-01
 ---
 
 # Agent Weekly Review
@@ -294,14 +307,14 @@ metadata:
      --transcripts
    ```
 
-   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事；`SECURITY_CHECKUP` 說本月有沒有體檢紀錄（`due=yes` 就照〈每月資安體檢〉做）。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`SCHEDULES` 是這台電腦上三個 Agent 的排程有沒有照週期開始（`schedule_health.py`，唯讀）。`VIDEO_REVISIONS` 是影片修改紀錄：腳本到每個專案的固定位置（專案根目錄、`100_Todo/drafts/*/`、`100_Todo/projects/*/` 與下一層、`100_Todo/archive/*/*/`）找 `REVISIONS.md`（影片技能每交一版加一列的表，格式見 `video-creation-automation/references/gotchas.md`〈修改回合〉），日期窗內有新一列的片才算，印出幾支片、平均幾版、平均每版幾條意見，數字是那支片到目前為止的累計（樣片列不算版次）；找不到任何檔就整行不印，讀不到或看不懂的檔列在 `skipped:`，不會中斷其他收集。`SNAPSHOT` 是資料層最新一份本機快照的日期，以及抽樣還原到暫存資料夾後和來源比對的結果（呼叫 `cross-device-sync/scripts/verify-data-snapshot.py`；它出錯或逾時只會讓這一行變成 `restore=unknown`，其餘照常收集）。`STALLED` 是開了頭沒做完的：`HANDOFF.md` 還列著下一步、最後一次 commit 卻已經四週以上的 repo（`--stalled-weeks` 可調；讀不到的列在 `skipped:`）。`MONTHLY` 說上個月有沒有週報還沒彙整成月復盤，一月另有 `YEARLY`（見 `references/monthly-yearly-review.md`）。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事；`SECURITY_CHECKUP` 說本月有沒有體檢紀錄（`due=yes` 就照〈每月資安體檢〉做）。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`SCHEDULES` 是這台電腦上三個 Agent 的排程有沒有照週期開始（`schedule_health.py`，唯讀）。`SCHEDULE_RUNS` 是排程自己記的開始、提早停下與結束（`schedule_runlog.py`），`SECRETS_LOCATION` 是金鑰資料夾的權限、檔名與幾個常見設定檔裡長得像金鑰的值（只印檔名、行號與樣式名），帶 `--transcripts` 時多一行 `REDFLAG_WORDS`（Agent 回覆裡「應該可以」這類用詞的次數）；`MONTHLY due=yes` 或帶 `--monthly-checks` 時多一行 `SYSTEM_BACKUP`。這四行怎麼讀、排程怎麼記紀錄，見 `references/small-checks.md`。`VIDEO_REVISIONS` 是影片修改紀錄：腳本到每個專案的固定位置（專案根目錄、`100_Todo/drafts/*/`、`100_Todo/projects/*/` 與下一層、`100_Todo/archive/*/*/`）找 `REVISIONS.md`（影片技能每交一版加一列的表，格式見 `video-creation-automation/references/gotchas.md`〈修改回合〉），日期窗內有新一列的片才算，印出幾支片、平均幾版、平均每版幾條意見，數字是那支片到目前為止的累計（樣片列不算版次）；找不到任何檔就整行不印，讀不到或看不懂的檔列在 `skipped:`，不會中斷其他收集。`SNAPSHOT` 是資料層最新一份本機快照的日期，以及抽樣還原到暫存資料夾後和來源比對的結果（呼叫 `cross-device-sync/scripts/verify-data-snapshot.py`；它出錯或逾時只會讓這一行變成 `restore=unknown`，其餘照常收集）。`STALLED` 是開了頭沒做完的：`HANDOFF.md` 還列著下一步、最後一次 commit 卻已經四週以上的 repo（`--stalled-weeks` 可調；讀不到的列在 `skipped:`）。`MONTHLY` 說上個月有沒有週報還沒彙整成月復盤，一月另有 `YEARLY`（見 `references/monthly-yearly-review.md`）。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
 3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
    - 同一類問題出現 2 次以上 → 先查上次的紀錄為什麼沒擋住（做法已有但入口沒指到，或範圍只在某個專案；判斷方式見 `arry-assistant`〈自我進化觸發條件〉第 2 條），再決定缺的是入口指標、專案規則、skill、全域規則、範例還是防線。全域規則進 `core-rules.md`（C 級，提案）；流程進 skill（由 `codex-skill-creator` 建立）。**缺範例**：規則與流程都在、也讀到了，做出來還是不對，多半是沒看過對的長什麼樣，補一個對的例子（必要時加一個錯的對照）到該技能的參考檔。**缺防線**：靠文字提醒擋不住的，改由腳本或 hook 擋，或在該技能的停止條件加一條「遇到這種情況先問」；會擋住流程的新檢查照 `cross-device-sync/references/shared-agent-helpers.md` 第 4 節先跑只記錄模式。
    - 同一種任務做 3 次以上且跨 2 天以上 → skill 候選，但先過 `codex-skill-creator` 的勸退檢查。
    - 踩坑筆記出現「第 N 次」標記 → 代表只記症狀沒修來源，列為待拍板。
-   - 同一個步驟這週停下來等 Arry 確認 3 次以上、而且每次他都照原樣放行 → 列成候選，提案改成「只把對不上的列給他」。從 `TRANSCRIPTS` 回到對話裡數，附每一次的日期；`core-rules.md` 的安全分級、對外發布與 Arry 自己定的關卡不算，不提案拿掉。
+   - 同一個步驟這週停下來等 Arry 確認 3 次以上、而且每次他都照原樣放行 → 列成候選，提案改成「只把對不上的列給他」。用 `python3 scripts/gate_count.py --days 7` 數（唯讀，只印次數、日期、類別與對話檔名）：「停下來等確認」「照原樣放行」「同一個步驟（分成固定幾類）」的定義寫在它的 `--help`，照那個數，不另外發明；標 `<= 候選` 的那一類再回到它列的對話檔看前後文，確認真的是同一個步驟，附每一次的日期。AntiGravity 的對話它數不到，寫明這一半沒有資料；用提問工具選選項的另外列（`ask_tool`），不算放行。`core-rules.md` 的安全分級、對外發布與 Arry 自己定的關卡不算，不提案拿掉。
    - 可以交給排程或腳本的候選寫成〈輸出格式〉的〈自動化候選〉表，先不動手，等 Arry 挑：頻率要附日期證據；自動化程度三選一（只通知／擬稿等確認／自動跑，定義在 `cross-device-sync/references/shared-agent-helpers.md` 第 4 節〈How far to automate〉）；省多少時間沒有紀錄就寫「沒量過」；「成果送到哪」寫 Arry 本來就會打開的地方與誰會看，寫不出來就先不列成候選。每次至少另外指出一件「先不要自動化」的事並寫理由（次數太少、步驟還在變、做錯代價高，或這件事是 Arry 練判斷、校準品味的來源：交出去省了時間，卻少了看出好壞的練習），放〈不建議現在做的事〉。Arry 挑中某個候選後，註冊排程前先照同一份檔第 4 節〈Spec for a new scheduled job〉把八格填完給他看，填不出的格子先問。
 6. **追上週**：讀 `LAST REPORT` 列出的上週待拍板與三件事，逐項標「完成／沒做／又發生」，三件事照它當時寫的「看什麼知道有做到」去看那個檔、那個數字，不憑印象標完成。`STALLED` 列的 repo 放在這一段後面，每個問一句要收掉還是排進下週（`HANDOFF.md` 的下一步只寫「無」「沒有」或「無（等回覆）」才算沒事；「沒有，但要追某人的回信」算一項）。上週修過的錯這週又出現，比新發現的問題優先進待拍板。沒有上週週報就寫「第一次跑，沒有可比對的上週」。
 7. **資料層健檢**：見下一節。
@@ -335,6 +348,7 @@ metadata:
    - 開工 checkpoint 印的每一行（`MCP_PARITY` 到 `ENDPOINT_OVERRIDE`，加上 `GUARDRAILS`）：哪些值算正常以 `startup-sync` 第 3 步的清單為準，這裡不另列。
    - `python3 "{{SYNC_ROOT}}/skills/shutdown-sync/scripts/check_context_budget.py" --project-root "<專案>"`（唯讀，這週有動的專案各跑一次）：`CONTEXT_FILE file=handoff`（交接檔形狀）、`CLAUDE_IMPORT`（`CLAUDE.md` 有沒有接到 `AGENTS.md`）、`DUPLICATES`（規則檔之間的重複行）、`NOTE_DUPLICATES`（踩坑筆記和規則檔重複）任何一行帶 `WARN`，或 `CONTEXT_CHECK_SUMMARY warnings=` 不是 0，就列出來。其他 `CONTEXT_FILE` 行的 `status=missing` 是找不到那個檔，也要看。
    - `SCHEDULES`：`OVERDUE` 的每一個都列出來，照 `cross-device-sync/references/shared-agent-helpers.md` 第 4 節接手補跑或修好；`unknown` 是讀不到或看不懂，不能寫成正常，要打開那個 App 看執行紀錄；`missing` 列到這台明明有排程的 Agent，代表 App 換了存放位置，要修這支腳本。`ok` 只代表有開始跑，不代表做完。另一台電腦的排程要在那台跑 `schedule_health.py` 才看得到。
+   - `SCHEDULE_RUNS`：`stopped`（提早停下，附原因）、`unfinished`（有開始、沒有結束）、`missing`（該跑的那天沒有任何紀錄）每一筆都列出來；App 顯示成功不代表有做事，這一行才看得到「開工前檢查就停下」的那幾次。`SECRETS_LOCATION` 有 `!` 行就列進待確認，Agent 不打開命中的檔。細節見 `references/small-checks.md`。
    - `SNAPSHOT`：`restore=ok` 是最新快照在期限內（預設 8 天）、抽到的檔還原後和來源相符。`restore=fail` 列進待拍板並當週處理，不等下一輪：看 `reason`（`too-old` 是每週更新那輪沒做出快照，`no-complete-snapshot` 是這台從沒做成，`file-failed` 看下面的 `! FAIL` 行）。`restore=unverified` 是快照在、沒有檔案出錯，但抽到的檔全都在快照之後改過或已經不在來源，沒有一個比對到內容：不算正常也不算壞掉，寫成「這次沒驗到內容」，加大抽樣再跑一次（同一行指令加 `--sample 60`）或等下一份快照，連續兩週都這樣才列進待拍板。`restore=unknown` 是檢查本身沒跑成，同樣不能寫成正常，手動跑 `bash "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/snapshot-data-layer.sh" --sync-root "{{SYNC_ROOT}}" --verify`。排程整輪沒跑時，快照變舊只有這一行看得到。只看這台電腦。
 
 ## 每月資安體檢
@@ -377,6 +391,10 @@ metadata:
 
 影片修改：[N] 支片、平均 [X] 版、平均每版 [Y] 條意見（只有腳本印了 `VIDEO_REVISIONS` 才寫這一行；沒印就整行不寫，不寫成 0）
 
+排程有沒有真的做事：開始 [N] 次、正常結束 [N]、提早停下 [N]（原因）、有開始沒結束 [N]、該跑沒紀錄 [N]（照 `SCHEDULE_RUNS`；沒有任何紀錄就寫「排程還沒開始記」）
+
+紅旗詞：Agent 回覆裡出現 [total] 次（[with_flags] 則；照 `REDFLAG_WORDS`，沒帶 `--transcripts` 就寫「這次沒數」）
+
 ## 資料層健檢
 - T0 常駐：[一句評語；變胖就附搬家建議]
 - 按需（skills）：[抽查了哪幾個、結論]
@@ -403,13 +421,14 @@ metadata:
 
 選配的一頁視覺化版本：使用者要的時候，用 `report-page` 的交接頁把同一份週報做成單檔 HTML，待拍板的項目標 `球在你` 放最上面、數字做成和上週對照的區塊。第一次跑先不要做，Markdown 週報跑順再說。
 
-選配的行事曆時數審計〈時間去哪了〉：Arry 問時間花在哪、或做月／年度復盤想一起看時才做，照 `references/calendar-audit.md`（`scripts/calendar_audit.py` 只讀匯出的 `.ics` 或存好的 JSON 檔，不連任何行事曆服務）。例外日期和活動不同型（有時間的活動配只寫日期的例外，或反過來）時，腳本刻意比「那一天」並把那一次扣掉，同時印一行 `WARN`；規格字面沒有這樣規定，各函式庫做法也不一致，原因與怎麼回報寫在該檔〈怎麼讀〉。
+選配的行事曆時數審計〈時間去哪了〉：Arry 問時間花在哪、或做月／年度復盤想一起看時才做，照 `references/calendar-audit.md`（`scripts/calendar_audit.py` 只讀匯出的 `.ics`、工具回傳後原樣存下的文字清單或 JSON 檔，不連任何行事曆服務）。先列出所有行事曆、請 Arry 指定哪幾本算自己的；沒有指定時分本統計、不加總；標題預設不印。例外日期和活動不同型（有時間的活動配只寫日期的例外，或反過來）時，腳本刻意比「那一天」並把那一次扣掉，同時印一行 `WARN`；規格字面沒有這樣規定，各函式庫做法也不一致，原因與怎麼回報寫在該檔〈怎麼讀〉。
 
 什麼時候讀哪份 reference：
 
 - `references/monthly-security-checkup.md`：`SECURITY_CHECKUP due=yes`。
 - `references/monthly-yearly-review.md`：`MONTHLY` 或 `YEARLY` 是 `due=yes`；每月排程體檢；每月挑一條規則做對照；修剪提案試跑期滿要下結論。
 - `references/calendar-audit.md`：要算行事曆各類時數。
+- `references/small-checks.md`：看 `SCHEDULE_RUNS`、`REDFLAG_WORDS`、`SECRETS_LOCATION`、`SYSTEM_BACKUP`、工具盤點；新排程要接上執行紀錄。
 
 ### 報告紀律
 
@@ -431,6 +450,7 @@ metadata:
 3. 兩份都完成後，在 Obsidian 週報標明「vault 重整已同步完成」。
 
 使用者單獨手動要求其中一個時不要自動補跑另一個，問一句就好；完整的「Obsidian 每週知識重整」automation 流程也必須先詢問，不能把 vault automation 視為已同意協作復盤。
+週日提醒被接受後，只做使用者該次明確選的項目：只回「好」這類沒指名的同意時先跑 vault 重整，協作週報仍要另外問過才跑。
 
 ## 停止條件（必須問人）
 
@@ -444,6 +464,7 @@ metadata:
 - 〈數字〉表有 `METRICS` 行 `week` 以外的七項（活躍 repo、commit、有紀錄天數、skill 數、超標 description、新增踩坑筆記、常駐層行數），都能用同一條指令重現；另有這次判斷的重複錯誤種類數與待拍板件數。
 - 腳本印了 `VIDEO_REVISIONS` 時，〈數字〉有「影片修改」那一行，三個數字和腳本一致；它列的 `skipped:` 寫進資料缺口。沒印就沒有這一行。
 - 資料缺口誠實寫出，沒有用推測補滿。
+- 〈數字〉有「排程有沒有真的做事」一行，`SCHEDULE_RUNS` 的 `stopped`、`unfinished`、`missing` 逐筆列出；帶了 `--transcripts` 時有「紅旗詞」一行；`SECRETS_LOCATION` 的 `!` 行都列進待確認。
 - 上週的待拍板與三件事都有追蹤結果；資料層健檢五件事都看過，自動記憶的每個資料夾都有結論。
 - 待拍板 ≤3 件，每件都有證據與「為什麼需要你」。
 - `SECURITY_CHECKUP due=yes` 的那一份有〈每月資安體檢〉，七項各有結果或「待 Arry 確認」；`due=no` 的沒有這一段。
@@ -459,8 +480,39 @@ metadata:
 - **Claude adapter**：自然語言觸發或 `/agent-weekly-review`；用 Bash 執行腳本。
 - **AntiGravity adapter**：同上；若終端機 sandbox 限制讀取專案根目錄，改用該 Agent 授權的檔案存取路徑執行同一支腳本。
 - **Fallback**：沒有 Python 或掃描被擋時，改用 `git log --since` 逐 repo 手動收集，並在週報註明是手動來源。
-- **驗證**：腳本輸出的 `METRICS` 行與週報數字一致；寫檔後重讀確認內容與路徑。腳本測試：`python3 -m unittest discover -s tests`（在本 skill 資料夾內；收集腳本、排程檢查、影片修改紀錄、月與年的提示、行事曆審計都在這裡）。
+- **驗證**：腳本輸出的 `METRICS` 行與週報數字一致；寫檔後重讀確認內容與路徑。腳本測試：`python3 -m unittest discover -s tests`（在本 skill 資料夾內；收集腳本、排程檢查與執行紀錄、影片修改紀錄、月與年的提示、行事曆審計、紅旗詞、金鑰位置、系統備份與工具盤點都在這裡）。
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SKILL_MD_0E95F5A366
+
+# agent-weekly-review/assets/calendar-categories.default.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/assets/calendar-categories.default.json")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/assets/calendar-categories.default.json" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_ASSETS_CALENDAR_CATEGORIES_DEFAULT_JSON_104A02F94A'
+{
+ "about": "calendar_audit.py --default-categories 用的中性預設分類。只在沒有人可以確認分類時用，結果會標明未經本人確認；正式的分類要照本人的行事曆另外寫一份，用 --categories 帶入。由上往下比對，第一個符合的就是它。",
+ "categories": [
+  {"name": "教學與課程", "keywords": ["課", "班", "研習", "講座", "工作坊", "class", "lesson", "workshop", "training"]},
+  {"name": "會議", "keywords": ["會議", "開會", "例會", "討論", "meeting", "sync", "standup", "1:1", "call"]},
+  {"name": "健康", "keywords": ["看診", "門診", "回診", "醫", "牙", "運動", "健身", "doctor", "gym"]},
+  {"name": "交通與行程", "keywords": ["高鐵", "航班", "班機", "出差", "flight", "train", "trip"]},
+  {"name": "家庭與私人", "keywords": ["家", "接送", "聚餐", "生日", "晚餐", "午餐", "family", "dinner", "lunch", "birthday"]}
+ ],
+ "default": "其他"
+}
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_ASSETS_CALENDAR_CATEGORIES_DEFAULT_JSON_104A02F94A
+
+# agent-weekly-review/assets/schedule-expected.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/assets/schedule-expected.json")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/assets/schedule-expected.json" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_ASSETS_SCHEDULE_EXPECTED_JSON_C2FD791AB9'
+{
+ "about": "schedule_runlog.py summary 用的小表：哪個排程該在星期幾、幾點開始。name 要和排程呼叫 schedule_runlog.py 時用的名稱相同；weekday 用 MO TU WE TH FR SA SU；time 是這台電腦的當地時間；since 是這個排程開始記錄的日期，之前的日子不算 missing。新增、改時間或停用排程時改這一份（換機器或排程不同時，用 --expected 指到自己的表）。",
+ "schedules": [
+  {"name": "upstream-refresh-mathruffian", "weekday": "MO", "time": "04:00", "since": "2027-01-04", "what": "週一上游追蹤（mathruffian 群組）"},
+  {"name": "upstream-refresh-course", "weekday": "WE", "time": "04:00", "since": "2027-01-06", "what": "週三上游追蹤（外部教材群組）"},
+  {"name": "upstream-refresh-engineering", "weekday": "FR", "time": "04:00", "since": "2027-01-08", "what": "週五上游追蹤（Engineering Methods）"},
+  {"name": "skill-selfcheck", "weekday": "SA", "time": "04:00", "since": "2027-01-02", "what": "週六技能自我檢查"},
+  {"name": "weekly-update-check", "weekday": "SU", "time": "04:00", "since": "2027-01-03", "what": "週日每週更新"}
+ ]
+}
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_ASSETS_SCHEDULE_EXPECTED_JSON_C2FD791AB9
 
 # agent-weekly-review/references/calendar-audit.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/references/calendar-audit.md")"
@@ -473,10 +525,22 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/calendar-audit.md" <<
 
 ## 資料怎麼來
 
-`scripts/calendar_audit.py` **只讀一個檔案，不連任何行事曆服務**：不登入、不呼叫 API、不同步，也不寫任何檔。檔案有兩種來源：
+`scripts/calendar_audit.py` **只讀檔案，不連任何行事曆服務**：不登入、不呼叫 API、不同步；除了 `--titles-out` 指定的那個檔，不寫任何檔。檔案有三種來源，一本行事曆一個檔：
 
-- **Arry 自己匯出**：從行事曆的設定頁匯出 `.ics` 檔。
-- **Agent 讀出後存檔**：用這台已經在用的本機 Google Workspace MCP（`core-rules.md`〈Google 服務接取預設路由〉）讀那段期間的活動，整理成下面的 JSON 存成檔，再交給腳本。不為這件事新增 connector 或擴權；MCP 讀不到就請 Arry 匯出。
+- **Arry 自己匯出**：從行事曆的設定頁匯出 `.ics` 檔。Apple、Google、Outlook／Exchange 的匯出都讀得懂，包括 Outlook 寫的 Windows 時區名稱（`Taipei Standard Time` 這類，常見的幾十個）；認不得的時區名稱會印 `WARN unknown time zone …` 並改用 `--zone`，那份結果的日期歸屬要保守看。
+- **Agent 讀出後把工具回的文字原樣存檔**：用這台已經在用的本機 Google Workspace MCP（`core-rules.md`〈Google 服務接取預設路由〉）讀那段期間的活動。它回的是一段文字清單，一筆一行：`- "標題" (Starts: 2026-12-31T16:00:00+08:00 […], Ends: …) ID: … | Link: …`，全天活動只有日期。**把整段原樣存成 `.txt` 交給腳本，不要手動改寫成 JSON**（上百筆手抄容易抄錯）。有一行長得像活動卻讀不懂，或開頭寫的筆數和讀到的不一樣，腳本會以 2 結束、不印表，不會交出一張少算的表。
+- **自己整理的 JSON**：只有上面兩種都不行時才用，形狀見下面。
+
+不為這件事新增 connector 或擴權；MCP 讀不到就請 Arry 匯出。
+
+## 先問：哪幾本算自己的
+
+一個帳號通常有好幾本行事曆（自己的、家人的、共用的、節日）。2027-01-01 實測：7 本共 119 小時裡，本人的只有約 16 小時，其餘是家人的行程。全部加在一起回答「我的時間去哪了」會誤導，所以：
+
+1. **列出所有行事曆**：用 MCP 的行事曆清單，或把每本各存一個檔後跑 `calendar_audit.py <檔…> --list-calendars`（只印名稱與筆數，不印標題）。檔案本身沒有行事曆名稱時寫成 `名稱=檔案`。
+2. **請 Arry 指定哪幾本算自己的**，用 `--mine <名稱>`（可以重複）。他說「以後都這樣」時，存成私有設定 `~/.config/agent-tools/calendar-audit.json`：`{"mine": ["名稱一", "名稱二"]}`（本機檔，不進專案、雲端硬碟或 repo；寫這個檔前先問他）。設定裡的名稱在這次的輸入裡一本都對不上時，腳本當成沒有設定並印 `WARN`。
+3. **沒有指定、又不只一本時，腳本分本統計、不印合計**：每本一張表，開頭一行 `NOTE 這份資料有 N 本行事曆，沒有指定哪幾本是自己的…`。交結果時照樣分本講，不自己把幾本加起來。沒有人可以問（排程、無人在場）就停在這裡，結果寫明「還沒指定哪幾本算自己的」。
+4. 指定之後，上面的表只算自己的那幾本（`MINE calendars=…`）；最後的 `BY_CALENDAR` 永遠每本一行（時數、不重疊時數、場次、全天天數），`mine=no` 的沒有算進表裡。
 
 行事曆內容是私人資料：匯出檔與整理出的 JSON 放系統暫存資料夾，算完用 `trash` 移掉，不放進專案、雲端硬碟或任何 repo；週報與復盤只寫各類時數，不貼活動標題。
 
@@ -494,17 +558,17 @@ JSON 可以是活動的清單，或有 `items`／`events` 的物件。每筆活�
 - 只有日期、沒有時間的是全天活動；結束日不含當天。
 - 讀出來的已經是「每一次」（一場一筆）時直接列，不要再附重複規則，否則會算兩次。附了 `recurrence` 或 `rrule` 的那一筆，腳本會自己展開。
 - 已取消的不算（JSON 的 `status` 是 `cancelled`，`.ics` 的 `STATUS:CANCELLED`）。本人婉拒的只有 JSON 帶 `attendees` 時看得出來並略過；`.ics` 分不出來，會照算，在結果裡講一聲。
-- 這個 JSON 形狀是腳本定的；MCP 回傳的內容要先整理成這樣（2026-12-30 以假資料測過腳本，沒有拿真的 MCP 回傳實跑）。
+- 這個 JSON 形狀是腳本定的。MCP 回的文字清單不用轉成它，直接存檔餵給腳本（2027-01-01 用真的 MCP 回傳格式寫的假資料測過；真實資料那次是手動轉的）。
 
 ## 怎麼跑
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py" "<匯出檔>" \
-  --start 2026-01-01 --end 2026-12-31 --titles 30
+python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py" "<檔一>" "<檔二>" \
+  --start 2026-01-01 --end 2026-12-31 --mine "<自己的那本>" --titles 30 --titles-out "<暫存資料夾>/titles.txt"
 ```
 
 1. **定期間**：預設是到今天為止的 365 天；行事曆沒有那麼久就用最近三個月，並在結果寫明期間。
-2. **先看標題、再定分類**：第一次不給分類規則，加 `--titles 30` 列出時數最多的標題。照這份清單提三到五類與各類的關鍵字，**給 Arry 確認或修改後**才存成規則檔：
+2. **先看標題、再定分類**：第一次不給分類規則，加 `--titles 30 --titles-out <本機暫存檔>`：時數最多的標題寫進那個檔（權限 600），**不印在輸出裡，所以不會進到對話**。請 Arry 自己打開那個檔看，或由他口頭說有哪幾類；不加 `--titles-out` 時標題會直接印出來，等於把私人標題貼進對話，只有 Arry 明說可以才這樣做。預設（不加 `--titles`）不印任何標題。`WARN` 行也不帶標題：有問題的活動寫成 `[cal=行事曆 start=開始時間 id=活動代號前 8 碼]`，可以直接貼進回報；要知道是哪一個活動，加 `--titles-out <本機暫存檔>`（不必同時加 `--titles`），檔尾會列出每個代號對應的標題。`--json` 的輸出同樣沒有標題。照 Arry 說的提三到五類與各類的關鍵字，**給 Arry 確認或修改後**才存成規則檔：
 
    ```json
    {"categories": [{"name": "教學", "keywords": ["課", "研習"]},
@@ -512,7 +576,9 @@ python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py" "<�
     "default": "其他"}
    ```
 
-   由上往下比對，第一個符合的類別就是它；關鍵字比的是標題（不分大小寫），`calendars` 比的是行事曆名稱。
+   由上往下比對，第一個符合的類別就是它；關鍵字比的是標題（不分大小寫），`calendars` 比的是行事曆名稱。規則檔寫錯時腳本以 2 結束，訊息會說是哪裡錯（不是 JSON、最外層不是物件、沒有 `categories`、第幾類沒有 `name`、`keywords` 不是清單）並附正確的形狀。
+
+   **沒有人可以確認分類時**（排程、無人在場）：加 `--default-categories`，用技能附的中性預設分類（`assets/calendar-categories.default.json`：教學與課程、會議、健康、交通與行程、家庭與私人、其他）。表上會多一行 `NOTE 用的是技能附的中性預設分類…未經本人確認`，交結果時把這句一起講，數字只當初稿；不自己另編一套分類。
 3. **帶規則再跑一次**：加 `--categories <規則檔>`，拿掉 `--titles`。「其他」佔太多（例如超過兩成）就回到第 2 步補規則。
 4. **交結果**：各類時數、佔比、次數的表，加上下面〈怎麼讀〉要一起講的幾行。要長條圖時用 `report-page` 做成一頁，不另外畫。
 
@@ -521,21 +587,23 @@ python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py" "<�
 - **重複的活動已經展開成每一次**（每週、每月第幾個星期幾、隔週、有結束日或次數的、單次改期或取消的都算得出來）。`WARN repeat rule not expanded` 列的是腳本不會展開的規則，那個活動只算了一次，時數會偏低，要在結果裡講出來，或請 Arry 說它實際多久一次。
 - **例外日期和活動不同型時，比的是「那一天」**：有時間的重複活動配上只寫日期的例外日期（`EXDATE;VALUE=DATE:20260227`），或全天的重複活動配上有時間的例外日期，腳本都把那一天的那一次扣掉；同一天用 `RDATE` 加進來的場次也一起扣。這是為了算時數刻意選的讀法，不是規格的規定：RFC 5545 允許例外日期寫成日期或時間，沒有要求和活動的開始時間同型，照字面一個日期不等於任何開始時間，也就什麼都不扣。函式庫的做法也不一致：libical 與 ical.js 只比日期、會扣；python-dateutil 把日期讀成當天 00:00 再比，不扣。主流行事曆匯出有時間的活動時通常寫完整時間，所以這種寫法多半來自手寫或其他工具的檔，寫的人意思是「那天不算」。每次這樣扣，結果會多一行 `WARN EXDATE of another kind …`，寫明扣了幾次；交結果時把這行一起講，Arry 說那天其實有上就加回去。日期是哪一天，看活動自己的時區；活動用 UTC 寫的，看 `--zone` 那個時區的日期。
 - **日光節約時間**：用 `DTEND` 寫的活動照實際經過的時間算；用 `DURATION` 寫幾小時幾分的也是（跨秋季撥回那一晚的 `PT2H` 是 2 小時）。開始時間落在春季被跳過的那一小時（例如當晚的 02:30 到 03:30）時，兩端換算後是同一刻，腳本照它寫的長度算，並印一行 `WARN an event starts in the hour the clocks skip …`，不會把它當成沒有長度丟掉。
-- **全天活動只列天數**（`ALL_DAY`），不算進時數；Arry 說某類全天活動每天算幾小時，才加 `--all-day-hours`。
+- **全天活動只列天數**（`ALL_DAY`），不算進時數；Arry 說某類全天活動每天算幾小時，才加 `--all-day-hours`。加了之後 `TOTAL` 會寫成 `hours=48.0 (timed=3.0 all_day=45.0) distinct_hours=3.0`：`distinct_hours` 只看有時間的活動、不含全天，要和 `timed` 比，不要和 `hours` 比（拿 45 對 3 會誤以為有大量重疊）。
+- **改期寫法和系列不同型時，比的是「那一天」**：Exchange 會把全天重複活動改期的那一次寫成有時間（`RECURRENCE-ID;TZID=…:20260226T000000`）。照字面它對不到任何一次，原本那天和改到的那天會各算一次；腳本把它讀成「那一天」，只算改期後的那一次，並印 `WARN RECURRENCE-ID of another kind …`。有時間的系列配上只寫日期的改期也一樣。
+- **時區名稱**：IANA 名稱與常見的 Windows 名稱都認得；舊版 Outlook 的顯示名稱（`(UTC-05:00) Eastern Time (US & Canada)`）認得常見的，其餘用它寫的那個位移（沒有日光節約，會印 `WARN`）；完全認不得的印 `WARN unknown time zone …` 後用 `--zone`。有這兩種 `WARN` 時，整段期間的總時數不受影響，但活動可能落在前後一天，週或月的邊界要保守看。
 - **單次 24 小時以上的活動另外列**（`LONG`），不算進時數；確定要算才加 `--include-long`。
 - **重疊的活動各算一次**：`TOTAL hours` 會比實際經過的時間多，`distinct_hours` 是重疊只算一次的時數。兩個數字差很多，代表行事曆上有很多同時段的東西，佔比要保守看。
 - **行事曆不等於實際**：算出來的是「排了多久」，不是「做了多久」；沒排進行事曆的事不在裡面。結論寫成「行事曆上排給某類的時間」，不寫成「花了多少時間」。
 - `unreadable`、`no_duration`、`skipped_*` 不是 0 時照實寫出來。
 - 標示為有空（不佔用時間）的提醒類活動預設照算，不想算加 `--skip-free`。
 
-結束碼：0 有印出表；1 檔案裡沒有任何讀得懂的活動；2 參數錯、檔案打不開，或不是行事曆檔也不是 JSON。完整選項看 `--help`。
+結束碼：0 有印出表；1 檔案裡沒有任何讀得懂的活動；2 參數錯、檔案打不開、三種格式都不是、文字清單只讀懂一部分、`--mine` 指到不存在的行事曆，或分類規則檔不能用。完整選項看 `--help`。
 
 ## 三 Agent 執行
 
-- 共用步驟：同一支腳本、同一份 JSON 形狀與規則檔格式，輸出相同。
-- Codex、Claude、AntiGravity adapter：各自用已設定的本機 Google Workspace MCP 讀活動並存檔，或都改用 Arry 匯出的 `.ics`；之後在終端機跑同一行指令。
+- 共用步驟：同一支腳本、同一種文字清單／JSON 形狀與規則檔格式，輸出相同；「哪幾本算自己的」讀同一個私有設定檔。
+- Codex、Claude、AntiGravity adapter：各自用已設定的本機 Google Workspace MCP 先列行事曆、再一本一本讀活動，把回傳的文字原樣存成檔，或都改用 Arry 匯出的 `.ics`；之後在終端機跑同一行指令。
 - Fallback：沒有 Python 時不估算，請 Arry 在自己的終端機跑，或改天再做。
-- 驗證：表上各類時數加起來等於 `TOTAL hours`；抽一個重複活動，用它的規則手算期間內的次數，和 `--titles` 列的次數相符。測試：`python3 -m unittest tests.test_calendar_audit`（在本技能資料夾內）；例外日期不同型的那幾條測試前面有一段說明，寫明它們固定的是這裡刻意的選擇，不是規格的解讀。
+- 驗證：表上各類時數加起來等於 `TOTAL hours`；抽一個重複活動，用它的規則手算期間內的次數，和 `--titles` 列的次數相符。測試：`python3 -m unittest tests.test_calendar_audit tests.test_calendar_inputs`（在本技能資料夾內；後者最後一組拿 Apple、Google、Outlook 的公開 `.ics` 共 21 個視窗和獨立展開的數字比，那些檔不附在技能裡，這台電腦沒有就自動跳過）；例外日期不同型的那幾條測試前面有一段說明，寫明它們固定的是這裡刻意的選擇，不是規格的解讀。
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_REFERENCES_CALENDAR_AUDIT_MD_6CF6C52721
 
 # agent-weekly-review/references/monthly-security-checkup.md
@@ -599,6 +667,7 @@ ls -l ~/.codex/secrets
 ```
 
 - 只看權限與檔名，不要用任何方式印出檔案內容。權限不對就列入待確認，由 Arry 決定要不要收緊。
+- 每週的收集腳本另有一行 `SECRETS_LOCATION`（`scripts/secrets_location_check.py`）：同樣看這個資料夾的權限與檔名，外加幾個常見設定檔裡有沒有把金鑰直接寫進去，只印檔名、行號與樣式名。體檢時把它的 `!` 行一起列出來；怎麼讀見 `references/small-checks.md`。
 - `KEY_SCAN` 只給「哪個來源的哪個檔、哪一種金鑰格式、幾次」。掃的範圍：Claude 的專案紀錄（含 `subagents/` 與 `tool-results/`）、Codex 的 `sessions/`、`archived_sessions/` 與 `history.jsonl`、AntiGravity 的對話檔、`~/.local/share/agent-tools/` 的 log、`~/.zsh_history` 與 `~/.bash_history`。
 - **Agent 不打開命中的檔，也不用任何方式讀出或印出金鑰內容。** 需要多一點線索時加 `--key-scan-detail` 重跑，每個命中只多印行號、種類、開頭 4 個字元與長度（開頭 4 碼是格式的公開前綴）。週報裡只寫檔名、種類與次數。
 - 要不要打開那個檔看是不是真的金鑰（文件範例、測試用的假金鑰也會命中），由 Arry 自己決定、自己開。Agent 把清單交給 Arry 就停。
@@ -671,6 +740,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 看收集腳本的 `MONTHLY` 那一行（要帶 `--trend` 才判斷得出來）：
 
 - `due=yes`：上個月有週報、資料夾裡還沒有那個月的月復盤。這份週報講完之後接著做月復盤；`reports:` 列的就是要讀的檔。
+- `due=no` 有兩種意思，看 `reason`：已經寫過，或沒有東西可寫。
 - `due=no reason=done`：已經寫過，不再提醒。
 - `due=no reason=no-weekly-reports`：上個月一份週報都沒有，沒有東西可以彙整。週報裡寫一句「上個月沒有週報，月復盤略過」，不拿 commit 紀錄硬湊一份。
 - `due=unknown`：沒有週報資料夾，問 Arry 一句。
@@ -678,20 +748,24 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 - 一月另外有 `YEARLY`：`due=yes` 就在月復盤之後做年度復盤。
 - 更早漏掉的月份不自動追補；Arry 要補哪個月，就指定那個月的週報來讀。
 
+- Arry 直接說「月復盤」、而當週的週報還沒跑時：先跑一次收集腳本（帶 `--trend`）拿 `MONTHLY` 那幾行就好，不必先寫完當週週報；月復盤只讀已經寫好的週報檔。
+
 月復盤與年度復盤照週報的規矩：先在對話輸出，Arry 同意才寫檔；同名檔不覆蓋，重跑就在原檔後面加「重跑紀錄」段落；不佔當週待拍板的三個名額，但月復盤自己列的「下個月重點」也最多三件。
 
 ## 月復盤怎麼做
 
-1. **把當月每一份週報讀過**：〈上週追蹤〉〈需要你拍板〉〈下週只做三件事〉〈我已經自己處理掉的〉〈不建議現在做的事〉。讀不到或缺週的照實列出來。
-2. **數結果**：當月提過的三件事與待拍板各幾件，其中完成、沒做、又發生各幾件。寫件數，數字的寫法照 `SKILL.md`〈報告紀律〉的數字規則。
+1. **把當月每一份週報讀過**：〈上週追蹤〉〈需要你拍板〉〈下週只做三件事〉〈我已經自己處理掉的〉〈不建議現在做的事〉。缺哪幾週看 `MONTHLY` 底下的 `missing_weeks:`，照實列出來，不用自己算。
+   - **月底最後一週提的事，結果不在當月的週報裡**：它寫在下個月第一份週報的〈上週追蹤〉。那一份的檔名在 `followup:`，也要讀（只讀〈上週追蹤〉那一段，用來對最後一週提的那幾件）。`followup: none` 是那一份還沒寫：最後一週提的幾件列進「還沒追蹤」，不算完成也不算沒做，下個月的月復盤不再回頭補。
+2. **數結果**：當月提過的三件事與待拍板各幾件，每一件只落在一欄：完成、沒做、又發生、進行中、還沒追蹤（五欄互斥，加起來等於「提出」）。寫件數，數字的寫法照 `SKILL.md`〈報告紀律〉的數字規則。
 3. **同一件事只算一次**。一個專案或一項修改跨了好幾週，在月復盤算一件，歸到實際做完的那個月；還沒做完就列在「進行中」，不算進這個月的完成。排進行事曆、開了排程、排程有觸發，都只代表「有安排」，要看到成品或驗收紀錄才算做完。
 4. **分出留下來的與退回去的**。當月加的規則、技能、排程、習慣逐項看：
    - 留下來：之後幾週的週報裡還在用，同類錯誤沒再出現。
    - 退回去：加了之後沒人用、又被繞過，或同類錯誤照樣出現。
    - 每一項把**支持與不支持的紀錄都列出來**（哪一週、哪個檔、哪個 commit）。只列對自己有利的那幾次不算判斷；期間完全沒有相關紀錄就寫「期間 0 次，看了哪幾份週報」，不寫成「有效」。
-5. **收試跑的結論**。`SKILL.md` 第 8 步提的「拿掉試跑」「改成有條件」滿兩次週報的，在這裡寫結論：定案、延長，或照提案裡寫的方法改回去。同樣要列期間每一次同類錯誤（日期、哪個檔）。
+5. **收試跑的結論**。`SKILL.md` 第 8 步提的「拿掉試跑」「改成有條件」滿兩次週報的（算的是實際寫出來的週報份數，不是日曆上的兩週；中間缺週就往後順延，不到兩份寫「延長」），在這裡寫結論：定案、延長，或照提案裡寫的方法改回去。同樣要列期間每一次同類錯誤（日期、哪個檔）。
 6. **排程體檢**：見〈每月排程體檢〉。
 7. **挑一條規則做對照**：每月最多一條，見〈每月挑一條規則做對照〉。這個月沒有合適的就寫「本月沒有挑」與原因。
+7a. **兩項本機檢查**：系統備份與工具盤點，見〈每月兩項本機檢查〉。都是唯讀、只提醒。
 8. **下個月的重點**：最多三件，每件寫「看什麼知道有做到」，寫法與週報的三件事相同。
 
 輸出格式：
@@ -702,13 +776,16 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 - 讀了哪些週報：[檔名；缺哪幾週]
 
 ## 這個月的結果
-| 類別 | 提出 | 完成 | 沒做 | 又發生 | 進行中 |
-| :-- | --: | --: | --: | --: | --: |
-| 每週三件事 | | | | | |
-| 待拍板 | | | | | |
+| 類別 | 提出 | 完成 | 沒做 | 又發生 | 進行中 | 還沒追蹤 |
+| :-- | --: | --: | --: | --: | --: | --: |
+| 每週三件事 | | | | | | |
+| 待拍板 | | | | | | |
 
 ## 留下來的改變
-- [改變]：支持的紀錄 … ／ 不支持的紀錄 …（沒有就寫「期間 0 次，看了 …」）
+- [改變]：支持的紀錄 … ／ 不支持的紀錄 …
+
+## 判斷不了的
+- [改變]：期間 0 次相關紀錄，看了哪幾份週報（沒有紀錄不算留下來，也不算退回去）
 
 ## 退回去的
 - [改變]：原因、證據、要不要再試
@@ -719,6 +796,10 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 ## 排程體檢
 | 排程 | 哪個 Agent | 上個月的狀況 | 建議 | 理由 |
 
+## 本機檢查
+- 系統備份：[`SYSTEM_BACKUP` 的 state；最近一次是哪一天、幾天前；none／stale／unknown 寫明要 Arry 做什麼]
+- 工具盤點：裝了沒記 [N] 個、記了沒裝 [N] 個（只列 Arry 可能想記或想清的幾個，其餘寫「其餘是系統或字型」）
+
 ## 規則對照
 - 挑了哪一條（檔案與行）、為什麼挑它；材料是什麼；兩版各自的三個數字（或「沒量過」）；誰看的、選了哪一版；結論（留著／改成有條件／拿掉）與怎麼改回去；下個月要不要換一個案例再驗。沒挑就寫「本月沒有挑：[原因]」
 
@@ -728,7 +809,21 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 
 ## 每月排程體檢
 
-排程會慢慢變多，每一條都在吃用量，也都可能已經沒人看它的報告。每月把三個 Agent 的排程列出來看一次（清單用收集腳本的 `SCHEDULES`，或直接跑 `scripts/schedule_health.py`），每一條標四選一：
+排程會慢慢變多，每一條都在吃用量，也都可能已經沒人看它的報告。每月把三個 Agent 的排程列出來看一次，每一條標四選一。
+
+清單與「上個月的狀況」從這三處拿（都是唯讀）：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_health.py" --list        # 每個排程一行：名稱、週期、狀態、上次開始
+python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_runlog.py" summary --days 31   # 有接執行紀錄的排程：開始、正常結束、提早停下、沒結束、該跑沒紀錄
+git -C "{{SETUP_REPO}}" log --since="<上個月 1 號>" --until="<這個月 1 號>" --oneline | grep -c "<排程名或它的 commit 用語>"
+```
+
+- 不加 `--list` 時，全部正常只會印一行 `SCHEDULES ok=N`，沒有逐條清單（要機器讀就用 `--json`）。
+- 「上個月的狀況」能寫的只有查得到的：有執行紀錄的寫那五個數字；沒有的只寫得出「上次開始是哪一天」，其餘寫「沒有資料」。`SCHEDULE_RUNS folder=missing` 是這台還沒有任何排程記過，整欄寫「還沒開始記」。
+- 「有沒有人看」的找法：它的報告或 commit 有沒有被後面的東西引用。查三處：上面那行 `git log`（排程自己 commit 的不算，要看後續 commit 有沒有接著改它列的問題）、專案 `HANDOFF.md` 與 `100_Todo/backlog.md` 有沒有它留下又被處理掉的項目、當月週報有沒有提到它。三處都沒有就寫「沒有資料」，不猜，也不因此就標淘汰：建議欄寫「保留（沒有資料可判斷）」，連續兩個月都這樣才提放慢或淘汰。
+
+四選一：
 
 | 建議 | 什麼時候選 |
 | :-- | :-- |
@@ -741,6 +836,26 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 - 判斷「有沒有人看」用得到的證據：排程寫的報告有沒有被後續的對話或 commit 引用、它列的待辦有沒有被處理。沒有證據就寫「沒有資料」，不猜。
 - 另一台電腦的排程要在那台跑 `schedule_health.py` 才看得到，這裡照實寫只看了哪一台。
 
+## 每月兩項本機檢查
+
+月復盤第 7a 步。兩支都是唯讀，結束代碼一律 0；結果寫進月復盤的〈本機檢查〉，不佔「下個月的重點」名額，除非 Arry 要處理。
+
+- **系統備份**：`MONTHLY due=yes` 時收集腳本會自己印 `SYSTEM_BACKUP`（平常要看就加 `--monthly-checks`，或直接跑 `scripts/system_backup_check.py`）。它只跑 `tmutil destinationinfo` 與 `tmutil latestbackup`。
+  - `state=none`：印「沒有設定系統備份」。金鑰資料夾與三個 Agent 的本機設定沒有副本；接外接碟、開系統備份要 Arry 本人做，Agent 只提醒。
+  - `state=stale`：最近一次超過 14 天（`--max-age-days` 可調），提醒把備份碟接上。
+  - `state=unknown`：有目的地但查不到時間（常見是跑這支的 App 沒有完整磁碟取用權限，或備份碟沒接上）。不能寫成正常，請 Arry 到系統設定的時光機頁看一眼。
+  - `state=ok`：寫出最近一次的日期與幾天前。
+- **工具盤點**：比對兩份工具清單與這台電腦實際裝的東西。
+
+  ```bash
+  python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/tool_inventory_check.py" --sync-root "{{SYNC_ROOT}}"
+  ```
+
+  - 「裝了沒記」：Homebrew 的 cask 與頂層 formula、`/Applications` 的 App、`claude mcp list` 的伺服器名稱，在兩份清單的文字裡都找不到。字型、系統附的 App 出現在這裡很正常；只把 Arry 可能想記的幾個提出來問，不自己改清單（清單由 Arry 維護，改它是 C 級）。
+  - 「記了沒裝」：清單寫了 `/Applications/某某.app` 而 App 不在，或寫成「`名稱`（Homebrew…」而查不到這個套件。多半是已經移除卻沒更新清單，列給 Arry 決定改清單還是裝回來。
+  - `claude mcp list` 會逐一連線檢查，比較慢；不想等就加 `--no-mcp`。某一類標 `unavailable` 是這次查不到（沒有那個指令或逾時），照實寫，不當成 0 個。不想再被提醒的名稱放進一個文字檔，用 `--ignore <檔>` 帶入。
+  - 只看這台電腦；另一台要在那台跑。
+
 ## 每月挑一條規則做對照
 
 每週的修剪找的是已經用不到的規則。另一種規則還在天天被遵守，卻可能正在讓成品變差：寫得太死、每次都被 Arry 手動改掉，或不照它做的那一次反而比較好。這種光看紀錄看不出來，要把同一份材料做成兩版擺在一起才知道。
@@ -748,7 +863,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 做法的主版本是 `../codex-skill-creator/references/relaxation-test.md`（怎麼找嫌疑規則、先定及格線、兩份小樣、遮住名稱、三種結論、怎麼寫回去）。這裡只寫月復盤什麼時候做、挑哪一條、和那份做法不同的地方。
 
 - **什麼時候做**：月復盤第 7 步，每月最多一條。算進「下個月的重點」三個名額裡的一個；那個月的名額已經被更要緊的事用完，就寫「本月沒有挑」。
-- **挑哪一條**：看當月 Arry 親手改成品最多的是哪一類。影片看修改紀錄（收集腳本的 `VIDEO_REVISIONS` 與各片的 `REVISIONS.md`），其他看當月週報記下的糾正。從那一類成品用到的技能裡，照做法檔第 1 節反推是哪一行擋住了好結果。找不到嫌疑規則就不做，不為了做而挑。
+- **挑哪一條**：看當月 Arry 親手改成品最多的是哪一類。影片看修改紀錄（收集腳本的 `VIDEO_REVISIONS` 與各片的 `REVISIONS.md`；收集腳本預設只看 7 天，這裡要整個月，重跑一次並加 `--days 31`，沒印 `VIDEO_REVISIONS` 就是當月沒有片子交新版），其他看當月週報記下的糾正。從那一類成品用到的技能裡，照做法檔第 1 節反推是哪一行擋住了好結果。找不到嫌疑規則就不做，不為了做而挑。
 - **不能挑的**：事實正確、授權、隱私、金鑰、花錢與不可逆動作的規則，以及 Arry 自己定的偏好。
 - **兩版怎麼做**：同一份材料、同一群讀者，第二版只放寬被懷疑的那一條，其餘照舊；兩版都在暫存區做，不改原技能，檔名與內容不透露哪一版是哪一版。
 - **誰來看**：每月例行的這一次，預設先交給不帶這段對話的子代理（沒有子代理工具就另開新對話）。只給兩版與兩三個理解題，請它答題並說會交出哪一版、另一版哪裡不對。Arry 可以要求改成自己看，或看完子代理的結果再自己看一次。報告寫明這次是誰看的。品味類的差異（口氣、長相、節奏）子代理的選擇只能當線索，要定案就請 Arry 看。
@@ -760,7 +875,9 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 
 一月的月復盤做完之後，`YEARLY due=yes` 就接著做。
 
-1. 讀去年每一份月復盤。缺月復盤的月份直接寫「沒有月復盤」；Arry 要補的話先照上一節補那個月，不跳過月復盤直接從週報推年度結論。
+1. 讀去年每一份月復盤。有哪幾份、缺哪幾個月看 `YEARLY` 底下的 `files:` 與 `missing_months:`。缺月復盤的月份直接寫「沒有月復盤」；Arry 要補的話先照上一節補那個月，不跳過月復盤直接從週報推年度結論。
+   - `YEARLY due=no` 有兩種意思：年度復盤已經寫了，或去年連一份週報、月復盤都沒有（那一行括號裡會寫是哪一種）。
+   - **月復盤很少或全缺時三格怎麼填**：證據只能來自有月復盤的月份。某一格在現有的月復盤裡找不到兩個月以上的紀錄，就寫「資料不足：只有 N 個月的月復盤（列出月份），這一格不填」，不拿單一個月或印象湊。三格都不足時，年度復盤只寫「去年有月復盤的月份：…；三格都資料不足」，再加一行第一步：「今年每月把月復盤寫出來」，回看日照寫。12 個月全缺（`monthly_reviews=0` 但有週報）時同樣這樣寫，並問 Arry 要不要先補其中幾個月。
 2. 整年只回答三個問題，各挑**一件**：
    - **保留**：哪個做法整年都留下來，而且有紀錄顯示它有用。
    - **停止**：哪件事一直在做、卻拿不出它有用的紀錄，或每次都拖到最後。
@@ -783,20 +900,115 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 ```
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_REFERENCES_MONTHLY_YEARLY_REVIEW_MD_793A06F302
 
+# agent-weekly-review/references/small-checks.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/references/small-checks.md")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/small-checks.md" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_REFERENCES_SMALL_CHECKS_MD_C0B84E2F3D'
+# 週報與月復盤的五項小檢查
+
+收集腳本多印的四行，加上月復盤的工具盤點。全部唯讀、只提醒（結束代碼 0），不擋任何流程。某一項自己出錯時，那一行會變成 `state=unknown`，其餘照常；`unknown` 不能寫成正常。
+
+| 行 | 腳本 | 什麼時候印 | 回答什麼 |
+| :-- | :-- | :-- | :-- |
+| `SCHEDULE_RUNS` | `scripts/schedule_runlog.py` | 每週 | 排程有沒有真的做事 |
+| `REDFLAG_WORDS` | `scripts/redflag_count.py` | 每週，帶 `--transcripts` 時 | Agent 回覆裡「還沒真的驗過」的用詞出現幾次 |
+| `SECRETS_LOCATION` | `scripts/secrets_location_check.py` | 每週 | 金鑰有沒有放在該放的地方 |
+| `SYSTEM_BACKUP` | `scripts/system_backup_check.py` | `MONTHLY due=yes` 或帶 `--monthly-checks` | 有沒有系統備份、最近一次多久以前 |
+| `TOOL_INVENTORY` | `scripts/tool_inventory_check.py` | 月復盤另外跑 | 工具清單和實際安裝對不對得上 |
+
+後兩項的讀法在 `monthly-yearly-review.md`〈每月兩項本機檢查〉。
+
+## 排程有沒有真的做事（`SCHEDULE_RUNS`）
+
+排程 App 只知道「有開始」。排程在開工前檢查就停下（不在 main、工作區不乾淨、被鎖擋下）時，App 的狀態還是成功，`SCHEDULES` 也是 `ok`。所以讓排程自己記三種紀錄：
+
+```bash
+RUNLOG="{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_runlog.py"
+python3 "$RUNLOG" start  <排程名>                      # 排程的第一步
+python3 "$RUNLOG" stop   <排程名> --reason "<原因>"    # 每一個會提早停下的地方
+python3 "$RUNLOG" finish <排程名> --result ok|warn|fail [--note "<一句話>"]   # 最後一步
+```
+
+- 紀錄在本機 `~/.local/share/agent-tools/schedule-runs/<排程名>.jsonl`（`$AGENT_DATA_HOME`、`SCHEDULE_RUNLOG_DIR` 或 `--dir` 可改），一行一筆，只追加。是本機可重生資料，不進雲端硬碟與 git；另一台電腦有自己的一份。紀錄只留主機名稱的雜湊，不留機器名稱。
+- `finish --result`：`ok` 是整輪做完、沒有待處理；`warn` 是做完但有警告或留了事情給使用者；`fail` 是做到一半出錯。對應回報開頭的 ✅、⚠️、⛔（❓ 缺資訊而停下用 `stop`）。
+- `start` 發現上一輪還沒記 `stop`／`finish`、而且在 6 小時內，會印 `WARN`。不想和上一輪重疊的排程加 `--lock`：它先用「不存在才建立」的方式拿 `<排程名>.lock`，同時啟動的幾個只有一個拿得到；拿不到或上一輪還沒結束時不記 `start`、記一筆 `blocked`，結束代碼 4，排程就此停下並回報。`stop`、`finish` 會放掉鎖；超過 6 小時的鎖下一次可以接手（那筆 `start` 會帶 `took_over`）。`start` 指令記完就結束，所以鎖過不過期只看時間，不看行程還在不在。
+- `stop`、`finish` 只接最近一筆、12 小時內、還沒結束的 `start`。接不上（例如上週那一輪沒結束、這週又漏了 `start`）就自己記一筆、標 `orphan`，印「沒有對應的開始」；上週那一輪仍然算 `unfinished`，不會被補成做完。
+- 這三句記錄失敗（例如資料夾寫不進去）不擋排程本身，照常做事，在回報寫一句「執行紀錄沒記成」。
+
+怎麼讀那一行：
+
+- `stopped`：提早停下，下面的 `! 提早停下` 行有時間與原因。逐筆寫進週報；同一個原因連續兩週出現就列進待拍板。
+- `unfinished`：有 `start`、超過 6 小時沒有 `stop` 也沒有 `finish`。多半是對話被關掉、額度用完或當掉。打開那次排程的對話看做到哪裡。
+- `missing`：照 `assets/schedule-expected.json` 該跑的時間過了 30 分鐘、而且從那時起 24 小時內沒有任何紀錄。當天的也列，所以週日早上跑週報看得到「今天清晨那支沒跑」。可能是電腦沒開、App 沒觸發，或排程檔少了第一步的 `start`。和 `SCHEDULES` 對照：那邊是 `ok`、這邊 `missing`，就是排程檔沒接上紀錄。
+- `running`：有 `start`、還在 6 小時內，當成正在跑。`orphans` 是沒有對應 `start` 的 `stop`／`finish`。`bad_lines` 是看不懂的行（寫到一半斷掉或欄位型別不對），下面會印「略過 N 行讀不懂的紀錄」，不影響其他行。
+- `folder=missing` 而且全部是 0：這台還沒有任何排程記過，寫「排程還沒開始記」，不寫成「都正常」。
+
+新增、改時間或停用排程時，改 `assets/schedule-expected.json`（每筆：名稱、星期、時間、從哪一天開始記）；表上沒有的排程只要記了紀錄也會列出來，只是不判斷 `missing`。單獨看可以跑 `schedule_runlog.py summary --days 14`，`schedule_health.py` 的文字輸出後面也會接這一段。
+
+## 紅旗詞（`REDFLAG_WORDS`）
+
+交付回報的規則說，回報裡出現「應該可以」「大概沒問題」「看起來正常」「理論上」「我相信」「差不多了」，代表還沒拿到實際證據。這一行把最近一週 Agent 回覆裡出現的次數數出來。
+
+- 來源：本機 Claude Code 與 Codex 的對話紀錄裡 Agent 說的文字（不含思考、工具呼叫與使用者說的話）；AntiGravity 的對話這支不讀，會寫 `skipped=antigravity`。緊貼在引號、反引號或括號裡的當成引用，不算。
+- `total` 是次數，`with_flags` 是含這些詞的訊息則數，`replies` 是 Agent 訊息總則數（含只有工具呼叫的）。三個單位不同，不相除。
+- 它分不出「含糊帶過」和「正在討論這幾個詞」，所以是線索：數字比上週明顯變多時，回到對話抽幾則看是不是真的沒驗就回報。
+- 週報在〈數字〉寫一行。沒帶 `--transcripts` 就寫「這次沒數」。
+- 要數別的文字（例如排程寫出來的報告、另一台電腦匯出的對話）：`python3 scripts/redflag_count.py <檔或資料夾> …`，`.md`、`.txt`、`.jsonl` 都吃。
+- **觀察期**：2027-01-01 起看四週，到 2027-01-29 那一週的週報為止。那一份把四週的數字並排列出來，由使用者決定要不要加「回覆結束時檢查一次」的 hook；在那之前不加、也不提案。
+
+## 金鑰位置（`SECRETS_LOCATION`）
+
+- `dir=ok`：`~/.codex/secrets` 是 700、裡面每個檔是 600、檔名是 snake_case（可以有副檔名）。`dir=warn` 時下面的 `!` 行寫出哪個檔、現在的權限；`dir=missing` 是這台沒有這個資料夾。只看權限與檔名，不打開檔；檔名本身長得像金鑰時只印前 4 碼加星號。
+- `hits`：`~/.zshrc`、`~/.zprofile`、`~/.zshenv`、`~/.bashrc`、`~/.bash_profile`、`~/.config/agent-tools/*.env` 與三個 Agent 的設定檔裡，長得像金鑰的值。每筆只有「檔名:行號 樣式=…」，**沒有值，也沒有值的任何一段**。樣式是已知的金鑰格式名稱，或 `named-assignment`（名稱像金鑰、等號後面是一串寫死的長字串）。
+- 命中是線索，不是定論。Agent **不打開那個檔去讀那一行**，把檔名與行號交給使用者自己看；確定是真的金鑰，就照全域規則搬進 `~/.codex/secrets` 並撤銷重發，由使用者做。
+- 不掃整個家目錄，也不掃對話紀錄與 log（那是每月體檢的 `KEY_SCAN`）。
+
+## 確認關卡數了幾次（`gate_count.py`）
+
+週報第 5 步要找「同一個步驟停下來等確認 3 次以上、每次都照原樣放行」的候選。`TRANSCRIPTS` 那一行只有每天的訊息數，數不出這個，所以另有 `scripts/gate_count.py --days 7`（唯讀，只印次數、日期、類別與對話檔名，不印對話內容）。
+
+- 三個定義寫在它的 `--help`，週報照那個數：「停下來等確認」是 Agent 的文字回覆以問號或確認用詞結尾、而且下一則就是使用者；「照原樣放行」是使用者 30 個字以內、以同意用詞開頭而且那個詞後面就是結尾或標點（單字的「對、是、可、行」要整則就是那個字），沒有「但／改成／另外」這類修改，也沒有否定、疑問或要求先看（「好像不對」「可以先看 diff 嗎」都不算）；拿不準的不算，所以這個數字只會偏少；「同一個步驟」先用問句裡的關鍵字粗分成固定幾類。
+- 某一類標 `<= 候選` 才往下做：回到那一行 `files=` 列的對話檔看前後文，確認幾次問的真的是同一個步驟，再寫成提案（附每一次的日期）。分類是粗的，沒看前後文不提案。
+- commit／push、刪除、備份覆寫、對外發布、安裝與花錢這幾類即使每次都放行也只標「安全關卡」，不提案拿掉。
+- `ask_tool` 是用提問工具給選項問的次數，看不出是不是照原樣，不算進去。`skipped=antigravity` 是那邊的對話數不到，週報寫「AntiGravity 沒有資料」。
+
+## 三個 Agent
+
+五支腳本都只用 Python 標準函式庫，三個 Agent 用同一行指令。`system_backup_check.py` 只有 macOS 有意義，其他系統印 `state=unknown`。`tool_inventory_check.py` 的 MCP 那一類目前只讀 `claude mcp list`；在 Codex 或 AntiGravity 裡跑時一樣會呼叫它，沒有 `claude` 指令就標 `unavailable`，照實寫。
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_REFERENCES_SMALL_CHECKS_MD_C0B84E2F3D
+
 # agent-weekly-review/scripts/calendar_audit.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py")"
 cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_CALENDAR_AUDIT_PY_C08429E243'
 #!/usr/bin/env python3
-"""Hours per category from a calendar export file. Reads one file; connects to nothing.
+"""Hours per category from calendar export files. Reads the files; connects to nothing.
 
-The input is a file the person exported (.ics), or a JSON file an agent saved after reading
-the calendar with a tool it already has. This script never signs in to, calls or syncs with
-any calendar service, and it writes nothing: the table goes to standard output.
+The input is a file the person exported (.ics), a JSON file an agent saved after reading the
+calendar with a tool it already has, or the text list such a tool printed, saved as it is. This
+script never signs in to, calls or syncs with any calendar service. The table goes to standard
+output; the only file it ever writes is the one named by --titles-out.
 
 Usage:
-  calendar_audit.py FILE [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--zone Asia/Taipei]
-                    [--categories RULES.json] [--titles N] [--all-day-hours H]
+  calendar_audit.py FILE [FILE ...] [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--zone Asia/Taipei]
+                    [--list-calendars] [--mine CALENDAR ...]
+                    [--categories RULES.json | --default-categories]
+                    [--titles N [--titles-out FILE]] [--all-day-hours H]
                     [--include-long] [--skip-free] [--json]
+
+Several calendars: give one file per calendar (NAME=FILE names a file that carries no calendar
+name). Whose hours are they? --list-calendars prints the names; --mine says which are the
+person's own, or the private setting file ~/.config/agent-tools/calendar-audit.json
+({"mine": ["…"]}; CALENDAR_AUDIT_CONFIG points elsewhere) does. Only those are added up. With
+more than one calendar and no such choice, each calendar gets its own table and no total is
+printed: a sum over a family's calendars does not answer "where did my time go". BY_CALENDAR
+always lists every calendar.
+
+Text list: one event per line, `- "Title" (Starts: 2026-12-31T16:00:00+08:00 [note], Ends: …) ID: …`,
+dates without a time for an all-day event. A line that looks like an event and cannot be read,
+or a head line whose count differs from what was read, is an error (exit 2), never a short table.
+
+TZID: IANA names and the common Windows names Outlook writes ("Taipei Standard Time"); a display
+name with an offset ("(UTC-05:00) …") is read at that offset and named under WARN, as is any
+name that is not known (read in --zone).
 
 FILE            .ics (iCalendar) or .json. JSON may be a list of events, or an object with
                 "items" or "events". An event is either the calendar-API shape
@@ -814,9 +1026,17 @@ FILE            .ics (iCalendar) or .json. JSON may be a list of events, or an o
                 name equals the event's calendar wins. Without this file everything is
                 「未分類」: run with --titles first and agree the rules with the person.
 --titles N      also list the N titles with the most hours, to help write the rules.
-                Titles are private: keep this output on this machine.
+                Titles are private. Off by default; with --titles-out FILE the list is written
+                to that file (mode 600) and not printed, so it never enters a conversation.
+                Nothing else prints a title: a WARN line names its event as
+                [cal=… start=… id=…], and --titles-out FILE (with or without --titles) also
+                writes which title each of those stands for. --json carries no title either,
+                unless --titles N is given without --titles-out.
+--default-categories  the neutral rules in assets/calendar-categories.default.json, for a run
+                with nobody there to agree rules; the table says they are not confirmed.
 --all-day-hours count each day of an all-day event as H hours (default 0: listed in days,
-                not added to hours).
+                not added to hours). TOTAL then shows timed and all-day hours apart;
+                distinct_hours covers timed events only, so compare it with timed.
 --include-long  add timed events of 24 hours or longer to the hours (default: listed apart).
 --skip-free     leave out events marked as free time (TRANSP:TRANSPARENT / "transparent").
 --json          print the result as JSON.
@@ -825,7 +1045,9 @@ A repeating event is expanded into every occurrence inside the window: FREQ DAIL
 MONTHLY and YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (with a position such as 2TU or -1FR
 for monthly and yearly-with-BYMONTH rules), BYMONTHDAY, BYMONTH and WKST; EXDATE and RDATE
 (single dates and times; an RDATE written as a period is named under WARN and left out);
-a changed or cancelled single occurrence (RECURRENCE-ID / originalStartTime), and an
+a changed or cancelled single occurrence (RECURRENCE-ID / originalStartTime; one written
+with a time on an all-day series, as Exchange does, or a date on a timed series, is read as
+"that day" and named under WARN), and an
 iCalendar "this and future" change (RANGE=THISANDFUTURE), which moves that date and every
 later one by the same amount until the next change. A rule with a part this script does not
 expand (BYSETPOS, BYWEEKNO, BYYEARDAY, BYHOUR and finer), or with a value out of range
@@ -840,8 +1062,9 @@ America/New_York) is read in the named zone, and a time with only an offset is r
 --zone when the two agree at that moment. Hours are real elapsed hours, so an event that
 spans a clock change is not an hour long or short.
 
-Exit codes: 0 table printed; 1 the file held no event that could be read; 2 bad arguments
-or a file that cannot be opened or is neither iCalendar nor JSON.
+Exit codes: 0 table printed; 1 the files held no event that could be read; 2 bad arguments,
+a file that cannot be opened or is none of the three shapes, a text list that is only partly
+understood, or category rules that cannot be used.
 """
 from __future__ import annotations
 
@@ -867,23 +1090,128 @@ UNSORTED = "未分類"
 DAY = dt.timedelta(days=1)
 
 
+REF_TITLES: dict[str, str] = {}      # reference printed in a WARN line -> the title it stands for (never printed)
+
+
+def ref(title, calendar="", start=None, uid="") -> str:
+    """How a WARN line names an event without its title: calendar, start and the first characters of its id.
+    Titles are private and a WARN line ends up in a conversation; the title is kept here, for --titles-out only."""
+    if isinstance(start, dt.datetime):
+        when = start.strftime("%Y-%m-%dT%H:%M")
+    else:
+        when = start.isoformat() if isinstance(start, dt.date) else str(start or "?")[:16]
+    text = "[" + " ".join(part for part in (f"cal={calendar}" if calendar else "", f"start={when}",
+                                            f"id={str(uid)[:8]}" if uid else "") if part) + "]"
+    REF_TITLES.setdefault(text, str(title or ""))
+    return text
+
+
+def ref_of(ev: dict) -> str:
+    return ref(ev.get("title"), ev.get("calendar"), ev.get("start"), ev.get("own_id") or ev.get("uid"))
+
+
 class InputError(Exception):
     """The file cannot be used at all (exit 2)."""
 
 
 # ---------------------------------------------------------------- time helpers
 
+# Outlook and Exchange write the Windows name of a zone in TZID. The common ones, with the IANA zone
+# each one means (the "001" territory of the Unicode CLDR windowsZones table). A name that is not here
+# is reported under WARN; it is never read silently in the wrong zone.
+WINDOWS_ZONES = {
+    "Dateline Standard Time": "Etc/GMT+12", "Hawaiian Standard Time": "Pacific/Honolulu",
+    "Alaskan Standard Time": "America/Anchorage", "Pacific Standard Time": "America/Los_Angeles",
+    "US Mountain Standard Time": "America/Phoenix", "Mountain Standard Time": "America/Denver",
+    "Central Standard Time": "America/Chicago", "Central America Standard Time": "America/Guatemala",
+    "Central Standard Time (Mexico)": "America/Mexico_City", "Canada Central Standard Time": "America/Regina",
+    "Eastern Standard Time": "America/New_York", "US Eastern Standard Time": "America/Indiana/Indianapolis",
+    "SA Pacific Standard Time": "America/Bogota", "Atlantic Standard Time": "America/Halifax",
+    "Venezuela Standard Time": "America/Caracas", "Pacific SA Standard Time": "America/Santiago",
+    "Newfoundland Standard Time": "America/St_Johns", "E. South America Standard Time": "America/Sao_Paulo",
+    "Argentina Standard Time": "America/Argentina/Buenos_Aires", "SA Eastern Standard Time": "America/Cayenne",
+    "Azores Standard Time": "Atlantic/Azores", "UTC": "UTC", "Coordinated Universal Time": "UTC",
+    "GMT Standard Time": "Europe/London", "Greenwich Standard Time": "Atlantic/Reykjavik",
+    "W. Europe Standard Time": "Europe/Berlin", "Central Europe Standard Time": "Europe/Budapest",
+    "Romance Standard Time": "Europe/Paris", "Central European Standard Time": "Europe/Warsaw",
+    "W. Central Africa Standard Time": "Africa/Lagos", "GTB Standard Time": "Europe/Bucharest",
+    "E. Europe Standard Time": "Europe/Chisinau", "FLE Standard Time": "Europe/Kiev",
+    "Egypt Standard Time": "Africa/Cairo", "South Africa Standard Time": "Africa/Johannesburg",
+    "Israel Standard Time": "Asia/Jerusalem", "Jordan Standard Time": "Asia/Amman",
+    "Turkey Standard Time": "Europe/Istanbul", "Arab Standard Time": "Asia/Riyadh",
+    "Arabic Standard Time": "Asia/Baghdad", "Russian Standard Time": "Europe/Moscow",
+    "E. Africa Standard Time": "Africa/Nairobi", "Iran Standard Time": "Asia/Tehran",
+    "Arabian Standard Time": "Asia/Dubai", "Pakistan Standard Time": "Asia/Karachi",
+    "India Standard Time": "Asia/Kolkata", "Nepal Standard Time": "Asia/Kathmandu",
+    "Bangladesh Standard Time": "Asia/Dhaka", "SE Asia Standard Time": "Asia/Bangkok",
+    "China Standard Time": "Asia/Shanghai", "Singapore Standard Time": "Asia/Singapore",
+    "Taipei Standard Time": "Asia/Taipei", "W. Australia Standard Time": "Australia/Perth",
+    "Tokyo Standard Time": "Asia/Tokyo", "Korea Standard Time": "Asia/Seoul",
+    "Cen. Australia Standard Time": "Australia/Adelaide", "AUS Central Standard Time": "Australia/Darwin",
+    "E. Australia Standard Time": "Australia/Brisbane", "AUS Eastern Standard Time": "Australia/Sydney",
+    "Tasmania Standard Time": "Australia/Hobart", "West Pacific Standard Time": "Pacific/Port_Moresby",
+    "New Zealand Standard Time": "Pacific/Auckland", "Fiji Standard Time": "Pacific/Fiji",
+    "Tonga Standard Time": "Pacific/Tongatapu",
+}
+_WINDOWS_BY_LOWER = {key.lower(): value for key, value in WINDOWS_ZONES.items()}
+# Older Outlook versions write the display name instead: "(UTC-05:00) Eastern Time (US & Canada)". The text
+# after the offset names the zone; the offset alone would be an hour wrong for the part of the year with
+# daylight saving, so it is only the fallback for a display name that is not listed here.
+DISPLAY_ZONES = {
+    "eastern time (us and canada)": "America/New_York", "central time (us and canada)": "America/Chicago",
+    "mountain time (us and canada)": "America/Denver", "pacific time (us and canada)": "America/Los_Angeles",
+    "alaska": "America/Anchorage", "hawaii": "Pacific/Honolulu", "arizona": "America/Phoenix",
+    "dublin, edinburgh, lisbon, london": "Europe/London",
+    "amsterdam, berlin, bern, rome, stockholm, vienna": "Europe/Berlin",
+    "brussels, copenhagen, madrid, paris": "Europe/Paris",
+    "chennai, kolkata, mumbai, new delhi": "Asia/Kolkata", "bangkok, hanoi, jakarta": "Asia/Bangkok",
+    "beijing, chongqing, hong kong, urumqi": "Asia/Shanghai", "kuala lumpur, singapore": "Asia/Singapore",
+    "taipei": "Asia/Taipei", "osaka, sapporo, tokyo": "Asia/Tokyo", "seoul": "Asia/Seoul", "perth": "Australia/Perth",
+    "brisbane": "Australia/Brisbane", "canberra, melbourne, sydney": "Australia/Sydney",
+    "auckland, wellington": "Pacific/Auckland",
+}
+WRITTEN_OFFSET = re.compile(r"^\((?:UTC|GMT)\s*(?:([+-])\s*(\d{1,2})[:.](\d{2}))?\)")
+
+
 def zone_of(name: str | None, default):
-    """A tzinfo for an IANA name; None when the name is unknown here."""
+    """A tzinfo for an IANA name or a common Windows zone name; None when the name is unknown here."""
     if not name:
         return default
-    name = name.strip().strip('"')
+    name = name.strip().strip('"').strip()
     if name.upper() in ("UTC", "Z", "GMT"):
         return dt.timezone.utc
+    known = _WINDOWS_BY_LOWER.get(name.lower())
+    if known is None and name.startswith("("):
+        shown = re.sub(r"^\([^)]*\)\s*", "", name).lower().replace("&", "and")
+        known = DISPLAY_ZONES.get(re.sub(r"\s*/\s*", ", ", re.sub(r"\s+", " ", shown)).strip())
     try:
-        return ZoneInfo(name)
+        return ZoneInfo(known or name)
     except Exception:  # noqa: BLE001 - an unknown or malformed name
         return None
+
+
+def named_zone(name: str | None, default_zone, warnings: list):
+    """zone_of, and for a name it does not know: the offset written in an Outlook display name
+    ("(UTC-05:00) Eastern Time (US & Canada)") as a fixed offset, else `default_zone`. Both say so under WARN."""
+    zone = zone_of(name, default_zone)
+    if zone is not None:
+        return zone
+    shown = name.strip().strip('"').strip()
+    written = WRITTEN_OFFSET.match(shown)
+    if written:
+        sign, hours, minutes = written.group(1) or "+", int(written.group(2) or 0), int(written.group(3) or 0)
+        if hours <= 14 and minutes < 60:
+            span = dt.timedelta(hours=hours, minutes=minutes)
+            label = f"UTC{sign}{hours:02d}:{minutes:02d}"
+            note = (f"time zone {shown!r} is not a name this script knows: its written offset {label} is used, "
+                    "without daylight saving (an hour off for part of the year where the place has it)")
+            if note not in warnings:
+                warnings.append(note)
+            return dt.timezone(span if sign == "+" else -span, label)
+    note = f"unknown time zone {shown!r}: read as {default_zone}"
+    if note not in warnings:
+        warnings.append(note)
+    return default_zone
 
 
 def parse_ics_time(value: str, tzid: str | None, default_zone, warnings: list) -> tuple:
@@ -898,13 +1226,7 @@ def parse_ics_time(value: str, tzid: str | None, default_zone, warnings: list) -
                         int(m.group(4)), int(m.group(5)), int(m.group(6) or 0))
     if m.group(7):
         return naive.replace(tzinfo=dt.timezone.utc), False
-    zone = zone_of(tzid, default_zone)
-    if zone is None:
-        note = f"unknown time zone {tzid!r}: read as {default_zone}"
-        if note not in warnings:
-            warnings.append(note)
-        zone = default_zone
-    return naive.replace(tzinfo=zone), False
+    return naive.replace(tzinfo=named_zone(tzid, default_zone, warnings)), False
 
 
 def parse_iso_time(value: str, zone_name: str | None, default_zone, warnings: list) -> tuple:
@@ -915,13 +1237,7 @@ def parse_iso_time(value: str, zone_name: str | None, default_zone, warnings: li
     text = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
     stamp = dt.datetime.fromisoformat(text)
     if stamp.tzinfo is None:
-        zone = zone_of(zone_name, default_zone)
-        if zone is None:
-            note = f"unknown time zone {zone_name!r}: read as {default_zone}"
-            if note not in warnings:
-                warnings.append(note)
-            zone = default_zone
-        return stamp.replace(tzinfo=zone), False
+        return stamp.replace(tzinfo=named_zone(zone_name, default_zone, warnings)), False
     # The text carries a UTC offset. An offset alone cannot follow a daylight-saving change, so
     # a repeating event read at "-05:00" would be an hour off all summer: use the zone name.
     named = zone_of(zone_name, None) if zone_name else None
@@ -972,7 +1288,7 @@ def mismatch_note(ev: dict, dropped: int) -> str:
     kind = "a time on an all-day event" if ev["all_day"] else "a date on a timed event"
     return (f"EXDATE of another kind than the event ({kind}) is read as \"that day is off\": {dropped} "
             f"occurrence(s) left out. The standard does not settle this and other programs may keep them: "
-            f"{ev['title'][:30]}")
+            f"{ref_of(ev)}")
 
 
 def exact_end(begin, span: dt.timedelta):
@@ -1070,8 +1386,8 @@ def read_ics(text: str, default_zone, warnings: list) -> tuple[list[dict], int]:
     return events, unreadable
 
 
-def note_period(name: str, title: str, warnings: list) -> None:
-    note = f"{name} written as a period (start/end) is not expanded, that date is left as the rule gives it: {title[:30]}"
+def note_period(name: str, where: str, warnings: list) -> None:
+    note = f"{name} written as a period (start/end) is not expanded, that date is left as the rule gives it: {where}"
     if note not in warnings:
         warnings.append(note)
 
@@ -1100,7 +1416,8 @@ def ics_event(props: list, calendar_name: str, default_zone, warnings: list) -> 
         if name in ("EXDATE", "RDATE"):
             for piece in value.split(","):
                 if "/" in piece:                           # a PERIOD value is not expanded
-                    note_period(name, unescape_text(first.get("SUMMARY", ({}, ""))[1]).strip(), warnings)
+                    note_period(name, ref(unescape_text(first.get("SUMMARY", ({}, ""))[1]).strip(), calendar_name, start,
+                                          first.get("UID", ({}, ""))[1].strip()), warnings)
                     continue
                 if not piece.strip():
                     continue
@@ -1156,6 +1473,11 @@ def json_time(field, default_zone, warnings: list) -> tuple:
     return parse_iso_time(field, None, default_zone, warnings)
 
 
+def row_ref(row: dict, start) -> str:
+    return ref(row.get("summary") or row.get("title"), str(row.get("calendar") or row.get("calendarName") or "").strip(),
+               start, row.get("id") or row.get("iCalUID") or row.get("recurringEventId") or "")
+
+
 def json_event(row: dict, default_zone, warnings: list) -> dict:
     cancelled = str(row.get("status") or "").lower() == "cancelled"
     if cancelled and row.get("start") in (None, "", {}) and row.get("originalStartTime"):
@@ -1183,7 +1505,7 @@ def json_event(row: dict, default_zone, warnings: list) -> dict:
             name, params, value = split_property(text)
             for piece in value.split(","):
                 if "/" in piece:
-                    note_period(name, str(row.get("summary") or row.get("title") or ""), warnings)
+                    note_period(name, row_ref(row, start), warnings)
                 elif piece.strip():
                     moment, _ = parse_ics_time(piece, params.get("TZID"), default_zone, warnings)
                     if name == "EXDATE":
@@ -1192,7 +1514,7 @@ def json_event(row: dict, default_zone, warnings: list) -> dict:
                     else:
                         rdates.append(moment)
         elif upper.startswith("EXRULE"):
-            warnings.append("EXRULE is not expanded: " + str(row.get("summary") or row.get("title") or "")[:30])
+            warnings.append("EXRULE is not expanded: " + row_ref(row, start))
         elif rrule is None:
             rrule = text.split(":", 1)[1] if upper.startswith("RRULE:") else text
     recurrence_id = None
@@ -1421,7 +1743,7 @@ def fixed_offset_note(ev: dict, default_zone) -> str | None:
     if winter == summer:
         return None
     return ("a repeating event carries a UTC offset but no zone name, so it is repeated at that fixed offset "
-            "(an hour off for part of the year where clocks change): " + ev["title"][:30])
+            "(an hour off for part of the year where clocks change): " + ref_of(ev))
 
 
 def series_occurrences(ev: dict, window_end, default_zone, window_start=None,
@@ -1473,7 +1795,7 @@ def series_occurrences(ev: dict, window_end, default_zone, window_start=None,
         pass
     if info.get("cut") and notes is not None:
         notes.append(f"repeat rule stopped after {MAX_STEPS} periods before reaching the end of the window, "
-                     f"later dates are not counted: {ev['title'][:30]}")
+                     f"later dates are not counted: {ref_of(ev)}")
     known = {instant(s) for s, _ in out}
     for extra in ev["rdates"]:
         if isinstance(extra, dt.datetime) == (not all_day) and instant(extra) not in known \
@@ -1490,20 +1812,43 @@ def series_occurrences(ev: dict, window_end, default_zone, window_start=None,
 
 # ---------------------------------------------------------------- audit
 
+DEFAULT_RULES = Path(__file__).resolve().parent.parent / "assets" / "calendar-categories.default.json"
+
+
 def load_rules(path: Path | None) -> dict:
     if path is None:
         return {"categories": [], "default": UNSORTED}
+
+    def bad(what: str) -> InputError:
+        return InputError(f"cannot use the category rules {path.name}: {what}. Expected "
+                          '{"categories": [{"name": "…", "keywords": ["…"], "calendars": ["…"]}], "default": "其他"}')
+
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-        rules = {"categories": [], "default": str(data.get("default") or "其他")}
-        for item in data["categories"]:
-            rules["categories"].append({
-                "name": str(item["name"]),
-                "keywords": [str(k).lower() for k in item.get("keywords", []) if str(k).strip()],
-                "calendars": [str(c) for c in item.get("calendars", [])],
-            })
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
         raise InputError(f"cannot read the category rules {path}: {exc.__class__.__name__}")
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise bad(f"the file is not JSON ({str(exc)[:80]})")
+    if not isinstance(data, dict):
+        raise bad("the top level must be an object")
+    if "categories" not in data:
+        raise bad('there is no "categories" list')
+    if not isinstance(data["categories"], list):
+        raise bad('"categories" must be a list')
+    rules = {"categories": [], "default": str(data.get("default") or "其他")}
+    for number, item in enumerate(data["categories"], 1):
+        if not isinstance(item, dict) or not str(item.get("name") or "").strip():
+            raise bad(f'category {number} has no "name"')
+        for field in ("keywords", "calendars"):
+            if not isinstance(item.get(field, []), list):
+                raise bad(f'"{field}" of category {number} must be a list')
+        rules["categories"].append({
+            "name": str(item["name"]).strip(),
+            "keywords": [str(k).lower() for k in item.get("keywords", []) if str(k).strip()],
+            "calendars": [str(c) for c in item.get("calendars", [])],
+        })
     return rules
 
 
@@ -1573,7 +1918,7 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
         wrong_kind = [r for r in ev["rdates"] if isinstance(r, dt.datetime) == ev["all_day"]]
         if wrong_kind:
             warnings.append(f"RDATE of another kind than the event (a date for a timed event, or the reverse) "
-                            f"is left out ({len(wrong_kind)}): {ev['title'][:30]}")
+                            f"is left out ({len(wrong_kind)}): {ref_of(ev)}")
         if ev["rrule"]:
             limit = last_day if ev["all_day"] else win_end
             try:
@@ -1582,7 +1927,7 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
             except (ValueError, OverflowError, ArithmeticError, TypeError, KeyError, AttributeError) as exc:
                 occurrences, reason = [(ev["start"], ev["end"])], f"{exc.__class__.__name__} while expanding"
             if reason:
-                warnings.append(f"repeat rule not expanded ({reason}), counted once: {ev['title'][:30]}")
+                warnings.append(f"repeat rule not expanded ({reason}), counted once: {ref_of(ev)}")
             else:
                 note = fixed_offset_note(ev, zone)
                 if note:
@@ -1603,7 +1948,23 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
                 occurrences.append((moment, add(moment, span)))
             if dropped:
                 warnings.append(mismatch_note(ev, dropped))
-        replaced = changes.get(ev["uid"], {}) if ev["uid"] else {}
+        replaced, day_changes = {}, {}
+        for key, change in (changes.get(ev["uid"], {}) if ev["uid"] else {}).items():
+            moment = change["recurrence_id"]
+            if isinstance(moment, dt.datetime) == (not ev["all_day"]):
+                replaced[key] = change
+                continue
+            # Exchange writes the RECURRENCE-ID of an all-day series with a time (…T000000 in a zone). Read by
+            # the letter it names no occurrence, so the moved day would be counted twice. It is read as the day.
+            day = written_day(moment, zone)
+            if ev["all_day"]:
+                replaced[day] = change
+            else:
+                day_changes[day] = change
+            warnings.append("RECURRENCE-ID of another kind than its series ("
+                            + ("a time on an all-day series" if ev["all_day"] else "a date on a timed series")
+                            + ") is read as \"that day\", so the changed occurrence replaces the one on that day: "
+                            + ref_of(change))
         # RANGE=THISANDFUTURE: that date and every later one move by the same amount and take the
         # changed length, until the next change of the same kind (RFC 5545 section 3.8.4.4).
         ranged = []
@@ -1612,13 +1973,13 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
                 continue
             if change["all_day"] != ev["all_day"] or isinstance(key, dt.datetime) == ev["all_day"]:
                 warnings.append("a \"this and future\" change of another kind than its series (all-day against "
-                                "timed) is read as a change to one date only: " + change["title"][:30])
+                                "timed) is read as a change to one date only: " + ref_of(change))
                 continue
             ranged.append((key, change))
         ranged.sort(key=lambda pair: pair[0])
         for begin, finish in occurrences:
             key = instant(begin)
-            if key in replaced:
+            if key in replaced or (day_changes and written_day(begin, zone) in day_changes):
                 continue                # the changed copy below stands in for it
             ruling = None
             for moment, change in ranged:
@@ -1641,6 +2002,7 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
     long_events = {"count": 0, "hours": 0.0}
     titles: dict[str, list] = {}
     spans = []
+    all_day_total = 0.0
     for ev, begin, finish in found:
         cat = category_of(ev, rules)
         if ev["all_day"]:
@@ -1651,6 +2013,7 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
             stats["occurrences"] += 1
             all_day_days[cat] = all_day_days.get(cat, 0) + days
             if all_day_hours > 0:
+                all_day_total += days * all_day_hours
                 hours[cat] = hours.get(cat, 0.0) + days * all_day_hours
                 counts[cat] = counts.get(cat, 0) + 1
                 row = titles.setdefault(ev["title"] or "(無標題)", [0.0, 0])
@@ -1667,7 +2030,7 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
             # both ends land on the same moment. It was planned with a length, so that length counts.
             finish = begin + written
             warnings.append("an event starts in the hour the clocks skip (daylight saving), so its two ends are "
-                            "the same moment; counted with the length it was written with: " + ev["title"][:30])
+                            "the same moment; counted with the length it was written with: " + ref_of(ev))
         first, after = max(begin, win_start_utc), min(finish, win_end_utc)
         if finish <= begin:
             if win_start_utc <= begin < win_end_utc:
@@ -1699,6 +2062,8 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
         "stats": stats, "skipped": skipped,
         "categories": table,
         "total_hours": round(total, 2),
+        "timed_hours": round(total - all_day_total, 2),       # distinct_hours is comparable with this one only
+        "all_day_hours_total": round(all_day_total, 2),
         "distinct_hours": round(merged_hours(spans), 2),
         "all_day_days": dict(sorted(all_day_days.items(), key=lambda kv: -kv[1])),
         "all_day_hours_each": all_day_hours,
@@ -1717,8 +2082,12 @@ def report_lines(result: dict, titles: int = 0) -> list[str]:
              f"occurrences_in_window={stats['occurrences']} skipped_cancelled={skip['cancelled']} "
              f"skipped_declined={skip['declined']} skipped_free={skip['free']} "
              f"no_duration={skip['no_duration']} unreadable={skip['unreadable']}"]
-    if not result["rules_given"]:
-        lines.append(f"NOTE 沒有給 --categories，全部歸在「{UNSORTED}」；先用 --titles 看標題，分類規則和本人確認後再跑")
+    if result.get("rules_source") == "default":
+        lines.append("NOTE 用的是技能附的中性預設分類（--default-categories），未經本人確認：數字只能當初稿，"
+                     "分類和本人確認後用 --categories 再跑")
+    elif not result["rules_given"]:
+        lines.append(f"NOTE 沒有給 --categories，全部歸在「{UNSORTED}」；先用 --titles N --titles-out <本機檔> 看標題，"
+                     "分類規則和本人確認後再跑（沒有人可以確認時用 --default-categories，結果會標明未經確認）")
     width = max([8] + [sum(2 if ord(ch) > 0x2E7F else 1 for ch in r["category"]) for r in result["categories"]])
     lines.append("CATEGORY".ljust(width) + "    hours   share  count")
     top = max([r["hours"] for r in result["categories"]] + [0.0])
@@ -1726,8 +2095,13 @@ def report_lines(result: dict, titles: int = 0) -> list[str]:
         pad = width - sum(2 if ord(ch) > 0x2E7F else 1 for ch in row["category"])
         bar = "█" * max(1 if row["hours"] > 0 else 0, int(round(row["hours"] / top * 24))) if top else ""
         lines.append(f"{row['category']}{' ' * pad}  {row['hours']:7.1f}  {row['share']:5.1f}%  {row['count']:5d}  {bar}")
-    lines.append(f"TOTAL hours={result['total_hours']:.1f} distinct_hours={result['distinct_hours']:.1f}"
-                 "  (同時段重疊的活動各算一次；distinct 是重疊只算一次的時數)")
+    if result.get("all_day_hours_total"):
+        lines.append(f"TOTAL hours={result['total_hours']:.1f} (timed={result['timed_hours']:.1f} "
+                     f"all_day={result['all_day_hours_total']:.1f}) distinct_hours={result['distinct_hours']:.1f}"
+                     "  (distinct 只看有時間的活動、不含全天：拿它和 timed 比，不要和 hours 比)")
+    else:
+        lines.append(f"TOTAL hours={result['total_hours']:.1f} distinct_hours={result['distinct_hours']:.1f}"
+                     "  (同時段重疊的活動各算一次；distinct 是重疊只算一次的時數)")
     if result["all_day_days"]:
         each = result["all_day_hours_each"]
         how = f"每天算 {each:g} 小時，已加進上表" if each > 0 else "只列天數，沒有算進時數"
@@ -1745,6 +2119,63 @@ def report_lines(result: dict, titles: int = 0) -> list[str]:
     return lines
 
 
+TEXT_EVENT = re.compile(
+    r"""^\s*[-*•]\s*(?P<quote>["“])(?P<title>.*)["”]\s*
+        \(\s*Starts?:\s*(?P<start>[^,()\[\]]+?)\s*(?:\[[^\]\n]*\])?\s*,
+        \s*Ends?:\s*(?P<end>[^,()\[\]]+?)\s*(?:\[[^\]\n]*\])?\s*\)""", re.IGNORECASE | re.VERBOSE)
+TEXT_HEAD_COUNT = re.compile(r"\b(?:retrieved|found)\s+(\d+)\s+events?\b", re.IGNORECASE)
+TEXT_CALENDAR = re.compile(r"\bcalendar\s+['\"“‘]([^'\"”’\n]+)['\"”’]", re.IGNORECASE)
+TEXT_NONE = re.compile(r"\bno\s+events?\s+found\b|沒有(?:找到)?(?:任何)?活動", re.IGNORECASE)
+TEXT_MOMENT = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$")
+
+
+def looks_like_event_text(text: str) -> bool:
+    return bool(re.search(r"Starts?:", text, re.IGNORECASE)) or bool(TEXT_NONE.search(text)) \
+        or bool(TEXT_HEAD_COUNT.search(text))
+
+
+def read_event_text(text: str) -> list[dict]:
+    """Rows in the plain JSON shape from the text list a calendar tool prints, one event per line:
+    - "Title" (Starts: 2026-12-31T16:00:00+08:00 [Asia/Taipei; weekday: …], Ends: …) ID: … | Link: …
+    An all-day event has dates instead of times. A head line may give the number of events and the calendar
+    ("Successfully retrieved 12 events from calendar 'name' …"). InputError when a line that looks like an
+    event cannot be read, or the count in the head line is not the number read: a short table that looks
+    complete would be worse than no table. Messages never quote a title."""
+    rows, unread, announced, calendar_name = [], 0, None, ""
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if not line.strip():
+            continue
+        found = TEXT_EVENT.match(line)
+        if found and TEXT_MOMENT.match(found.group("start").strip()) and TEXT_MOMENT.match(found.group("end").strip()):
+            begin, finish = found.group("start").strip().replace(" ", "T"), found.group("end").strip().replace(" ", "T")
+            if ("T" in begin) != ("T" in finish):
+                unread += 1
+                continue
+            row = {"title": found.group("title").strip(), "start": begin, "end": finish}
+            status = re.search(r"\bStatus:\s*(\w+)", line[found.end():], re.IGNORECASE)
+            if status:
+                row["status"] = status.group(1).lower()
+            rows.append(row)
+            continue
+        if re.search(r"Starts?\b|Ends?:", line, re.IGNORECASE) and re.match(r"\s*[-*•]", line):
+            unread += 1
+            continue
+        count = TEXT_HEAD_COUNT.search(line)
+        if count:
+            announced = int(count.group(1))
+        named = TEXT_CALENDAR.search(line)
+        if named and not calendar_name:
+            calendar_name = named.group(1).strip()
+    if unread:
+        raise InputError(f"{unread} line(s) look like events but could not be read ({len(rows)} were read); "
+                         "nothing is counted from a list that is only partly understood. Save the events as JSON instead")
+    if announced is not None and announced != len(rows):
+        raise InputError(f"the list says {announced} events but {len(rows)} could be read; save the events as JSON instead")
+    for row in rows:
+        row["calendar"] = calendar_name
+    return rows
+
+
 def load_events(path: Path, default_zone) -> tuple[list[dict], int, list]:
     warnings: list = []
     try:
@@ -1757,10 +2188,52 @@ def load_events(path: Path, default_zone) -> tuple[list[dict], int, list]:
         try:
             data = json.loads(text)
         except ValueError:
-            raise InputError(f"{path.name} is neither an iCalendar file nor JSON")
+            if not looks_like_event_text(text):
+                raise InputError(f"{path.name} is neither an iCalendar file, JSON, nor a calendar tool's text list")
+            data = read_event_text(text)
         events, unreadable = read_json(data, default_zone, warnings)
         link_json_series(events)
     return events, unreadable, warnings
+
+
+UNNAMED = "(未命名)"
+CONFIG_ENV = "CALENDAR_AUDIT_CONFIG"
+
+
+def config_path() -> Path:
+    import os
+    return Path(os.environ.get(CONFIG_ENV) or Path.home() / ".config" / "agent-tools" / "calendar-audit.json").expanduser()
+
+
+def saved_mine() -> tuple[list[str], str | None]:
+    """Calendar names the person said are their own, from the private setting file
+    ({"mine": ["…", "…"]}), and a note when the file is there but cannot be used."""
+    path = config_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        names = [str(n) for n in data["mine"] if str(n).strip()]
+        return names, None
+    except FileNotFoundError:
+        return [], None
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return [], f"the setting file {path.name} cannot be used ({exc.__class__.__name__}); read as not set"
+
+
+def calendar_row(name: str, result: dict, mine) -> dict:
+    return {"calendar": name, "mine": mine, "total_hours": result["total_hours"],
+            "distinct_hours": result["distinct_hours"], "occurrences": result["stats"]["occurrences"],
+            "all_day_days": sum(result["all_day_days"].values()), "long_events": result["long_events"]["count"]}
+
+
+def by_calendar_lines(rows: list[dict]) -> list[str]:
+    width = max([8] + [sum(2 if ord(ch) > 0x2E7F else 1 for ch in r["calendar"]) for r in rows])
+    lines = [f"BY_CALENDAR {len(rows)}  (每一本各自的數字；mine=no 的沒有算進上面的表)"]
+    for r in rows:
+        pad = width - sum(2 if ord(ch) > 0x2E7F else 1 for ch in r["calendar"])
+        mine = {True: "yes", False: "no", None: "unset"}[r["mine"]]
+        lines.append(f"  {r['calendar']}{' ' * pad}  mine={mine}  hours={r['total_hours']:.1f} distinct={r['distinct_hours']:.1f} "
+                     f"count={r['occurrences']} all_day_days={r['all_day_days']} long={r['long_events']}")
+    return lines
 
 
 def local_date(text: str) -> dt.date:
@@ -1772,18 +2245,27 @@ def local_date(text: str) -> dt.date:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
-                                 epilog="Reads the file only; no calendar service is contacted.")
-    ap.add_argument("file", help="exported .ics, or a JSON file of events")
+                                 epilog="Reads the files only; no calendar service is contacted.")
+    ap.add_argument("files", nargs="+", metavar="FILE",
+                    help="exported .ics, a JSON file of events, or a calendar tool's text list; NAME=FILE names "
+                         "the calendar of a file that does not carry a name")
     ap.add_argument("--start", type=local_date)
     ap.add_argument("--end", type=local_date)
     ap.add_argument("--zone", default="Asia/Taipei")
     ap.add_argument("--categories", help="JSON file with the category rules")
+    ap.add_argument("--default-categories", action="store_true",
+                    help="use the neutral rules shipped with the skill; the result is marked as not confirmed")
+    ap.add_argument("--mine", action="append", default=[], metavar="CALENDAR",
+                    help="a calendar that is the person's own (repeat for more); only these are added up")
+    ap.add_argument("--list-calendars", action="store_true", help="print the calendar names and event counts, then stop")
     ap.add_argument("--titles", type=int, default=0, metavar="N")
+    ap.add_argument("--titles-out", metavar="FILE", help="write the --titles list to this file instead of printing it")
     ap.add_argument("--all-day-hours", type=float, default=0.0, metavar="H")
     ap.add_argument("--include-long", action="store_true")
     ap.add_argument("--skip-free", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    REF_TITLES.clear()
 
     zone = zone_of(args.zone, None)
     if zone is None:
@@ -1797,26 +2279,134 @@ def main(argv: list[str] | None = None) -> int:
     if args.all_day_hours < 0 or args.all_day_hours > 24:
         print("ERROR --all-day-hours must be between 0 and 24", file=sys.stderr)
         return 2
+    if args.default_categories and args.categories:
+        print("ERROR give --categories or --default-categories, not both", file=sys.stderr)
+        return 2
+    events, unreadable_by, warnings, names_seen = [], {}, [], []
     try:
-        events, unreadable, warnings = load_events(Path(args.file).expanduser(), zone)
-        rules = load_rules(Path(args.categories).expanduser() if args.categories else None)
+        for spec in args.files:
+            label, path = "", Path(spec).expanduser()
+            if "=" in spec and not path.exists():
+                label, _, rest = spec.partition("=")
+                label, path = label.strip(), Path(rest).expanduser()
+            got, unreadable, notes = load_events(path, zone)
+            for ev in got:
+                ev["calendar"] = ev["calendar"] or label or (UNNAMED if len(args.files) == 1 else path.stem)
+            events += got
+            warnings += notes
+            unreadable_by[path.name] = unreadable
+            if not got and label:
+                names_seen.append(label)
+        rules_path = DEFAULT_RULES if args.default_categories else (Path(args.categories).expanduser() if args.categories else None)
+        rules = load_rules(rules_path)
     except InputError as exc:
         print(f"ERROR {exc}", file=sys.stderr)
         return 2
+    unreadable = sum(unreadable_by.values())
     if not events:
-        print(f"ERROR no readable event in {Path(args.file).name} (unreadable={unreadable})", file=sys.stderr)
+        print(f"ERROR no readable event in {', '.join(unreadable_by)} (unreadable={unreadable})", file=sys.stderr)
         return 1
-    result = audit(events, start, end, zone, rules, all_day_hours=args.all_day_hours,
-                   include_long=args.include_long, skip_free=args.skip_free,
-                   unreadable=unreadable, warnings=warnings)
-    if args.json:
-        if args.titles <= 0:
-            result = dict(result, titles=[])
-        else:
-            result = dict(result, titles=result["titles"][:args.titles])
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+    calendars: dict[str, list] = {}
+    for ev in events:
+        calendars.setdefault(ev["calendar"], []).append(ev)
+    if args.list_calendars:
+        print(f"CALENDARS {len(calendars)}  (只有名稱與筆數；請本人指出哪幾本算自己的，用 --mine 或設定檔 {config_path()})")
+        for name, rows in sorted(calendars.items(), key=lambda kv: -len(kv[1])):
+            print(f"  {name}  events={len(rows)}")
+        return 0
+
+    mine, source = list(dict.fromkeys(args.mine)), "--mine"
+    if mine:
+        unknown = [n for n in mine if n not in calendars]
+        if unknown:
+            print(f"ERROR --mine names a calendar that is not in the input: {', '.join(unknown)} "
+                  f"(there: {', '.join(calendars)})", file=sys.stderr)
+            return 2
     else:
-        print("\n".join(report_lines(result, args.titles)))
+        saved, problem = saved_mine()
+        if problem:
+            warnings.append(problem)
+        mine, source = [n for n in saved if n in calendars], "設定檔"
+        if saved and not mine:
+            warnings.append("the setting file names calendars that are not in this input; read as not set")
+
+    def run(rows: list, notes: list, count_unreadable: bool = True) -> dict:
+        result = audit(rows, start, end, zone, rules, all_day_hours=args.all_day_hours, include_long=args.include_long,
+                       skip_free=args.skip_free, unreadable=unreadable if count_unreadable else 0, warnings=notes)
+        result["rules_source"] = "default" if args.default_categories else ("file" if args.categories else None)
+        return result
+
+    each = {name: run(rows, [], False) for name, rows in calendars.items()}
+    combined = bool(mine) or len(calendars) == 1
+    if combined:
+        chosen = mine or list(calendars)
+        main_result = run([ev for name in chosen for ev in calendars[name]], warnings)
+        rows = [calendar_row(name, each[name], (name in mine) if mine else None) for name in calendars]
+    else:
+        rows = [calendar_row(name, each[name], None) for name in calendars]
+    rows.sort(key=lambda r: (r["mine"] is False, -r["total_hours"]))
+    note_unset = (f"這份資料有 {len(calendars)} 本行事曆，沒有指定哪幾本是自己的：下面分本列出，不加總成一個數字"
+                  "（加在一起回答「我的時間去哪了」會把別人的行程算進來）。請本人指定後用 --mine <名稱> 再跑，"
+                  f"或存進設定檔 {config_path()}")
+
+    title_path = Path(args.titles_out).expanduser() if args.titles_out else None
+    shown_titles = 0 if title_path is not None else args.titles
+    title_blocks: list[str] = []
+
+    def keep_titles(name: str, result: dict) -> None:
+        if args.titles <= 0:
+            return
+        title_blocks.append(f"# {name}")
+        title_blocks.extend(f"{spent:7.1f}h  x{count:<4d} {title}" for title, spent, count in result["titles"][:args.titles])
+
+    if args.json:
+        def trimmed(result: dict) -> dict:
+            return dict(result, titles=result["titles"][:shown_titles] if shown_titles > 0 else [])
+        if combined:
+            out = dict(trimmed(main_result), combined=True, mine=mine or None, by_calendar=rows)
+            keep_titles("+".join(mine) if mine else next(iter(calendars)), main_result)
+        else:
+            out = {"combined": False, "total_hours": None, "note": note_unset, "warnings": list(dict.fromkeys(warnings)),
+                   "by_calendar": [dict(row, result=trimmed(each[row["calendar"]])) for row in rows]}
+            for row in rows:
+                keep_titles(row["calendar"], each[row["calendar"]])
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+    else:
+        lines: list[str] = []
+        if combined:
+            if mine:
+                lines.append(f"MINE calendars={','.join(mine)}  (來源：{source}；只有這幾本算進下面的表，其餘在 BY_CALENDAR)")
+            lines += report_lines(main_result, shown_titles)
+            keep_titles("+".join(mine) if mine else next(iter(calendars)), main_result)
+            lines += by_calendar_lines(rows)
+        else:
+            lines.append("NOTE " + note_unset)
+            for row in rows:
+                lines.append(f"=== CALENDAR {row['calendar']} ===")
+                lines += report_lines(each[row["calendar"]], shown_titles)
+                keep_titles(row["calendar"], each[row["calendar"]])
+            lines += [f"WARN {note}" for note in dict.fromkeys(warnings)]
+            if unreadable:
+                lines.append(f"WARN unreadable={unreadable} event(s) in the input could not be read")
+            lines += by_calendar_lines(rows)
+        print("\n".join(lines))
+    if title_path is not None:
+        import os
+        try:
+            fd = os.open(str(title_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            every = list(warnings) + [w for result in each.values() for w in result["warnings"]]
+            named = {key: title for key, title in REF_TITLES.items() if any(key in w for w in every)}
+            if named:
+                title_blocks.append("# WARN 行裡的代號對應的標題")
+                title_blocks.extend(f"{key}  {title or '(無標題)'}" for key, title in named.items())
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write("\n".join(title_blocks) + "\n")
+            os.chmod(str(title_path), 0o600)
+        except OSError as exc:
+            print(f"ERROR cannot write {title_path}: {exc.__class__.__name__}", file=sys.stderr)
+            return 2
+        print(f"TITLES written to {title_path}  (標題是私人資料：這個檔留在本機，看完移到垃圾桶；沒有印在這裡)",
+              file=sys.stderr if args.json else sys.stdout)
     return 0
 
 
@@ -1833,7 +2423,9 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.p
 Counts what can be counted so the review spends its judgement on what cannot: repository
 activity, handoff freshness, cockpit updates, new pitfall notes, repeated pitfalls, the
 skills description budget, the size of the always-loaded rules, scheduled jobs on this
-computer that are overdue (schedule_health.py), and whether the newest local snapshot of the
+computer that are overdue (schedule_health.py), what the scheduled jobs logged about their own
+runs (SCHEDULE_RUNS, schedule_runlog.py), where keys sit (SECRETS_LOCATION,
+secrets_location_check.py), and whether the newest local snapshot of the
 sync root is recent and restores (SNAPSHOT, from cross-device-sync's verify-data-snapshot.py).
 It never writes, moves or deletes anything of the user's; the snapshot check copies a few
 files into its own temporary folder and removes it.
@@ -1854,7 +2446,7 @@ Usage:
                             [--days 7] [--trend CSV] [--transcripts] [--json]
                             [--security-checkup] [--key-scan-days 30] [--key-scan-detail]
                             [--key-scan-seconds 600] [--key-scan-max-mb 2048] [--home DIR]
-                            [--snapshot-root DIR] [--stalled-weeks 4]
+                            [--snapshot-root DIR] [--stalled-weeks 4] [--monthly-checks]
 
 --trend        prints the previous row of an existing trend CSV, and the decisions and
                next-week items of the latest earlier report in the same folder, so the
@@ -1880,6 +2472,10 @@ hold notes, since those stay outside the shared memory layer, and counts what si
 AntiGravity's native memory spots (~/.gemini/config/memory.txt and
 ~/.gemini/antigravity/knowledge/, lock files ignored). Counts only; nothing is read aloud.
 
+--monthly-checks  print SYSTEM_BACKUP (system_backup_check.py: is a system backup set up and how old
+               is the newest one) even when MONTHLY is not due; it is printed anyway when it is.
+--transcripts  also prints REDFLAG_WORDS (redflag_count.py): how often the agents' replies in the
+               window used a wording that means "not verified yet". Counts only.
 --transcripts  also reads the local Claude Code (~/.claude/projects), Codex
                (~/.codex/sessions) and AntiGravity (~/.gemini/antigravity{,-cli}/conversations)
                transcripts in the window: user messages per day, and short user lines that
@@ -1895,6 +2491,10 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # importing a neighbour would leave __pycache__/ in this cloud-synced folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import schedule_health  # noqa: E402
+import redflag_count  # noqa: E402
+import schedule_runlog  # noqa: E402
+import secrets_location_check  # noqa: E402
+import system_backup_check  # noqa: E402
 
 WINDOW_FMT = "%Y-%m-%d"
 TREND_HEADER = ("week,active_repos,commits,active_days,skills,desc_over_budget,"
@@ -2871,7 +3471,7 @@ def monthly_review(report_dir: Path | None, today: dt.date) -> dict:
     label = f"{year:04d}-{month:02d}"
     out = {"due": None, "month": label, "reports": [], "file": None, "reason": "no-report-folder",
            "yearly_due": None, "year": year if today.month == 1 else None, "yearly_file": None,
-           "monthly_files": []}
+           "monthly_files": [], "followup": None, "missing_weeks": []}
     if report_dir is None or not report_dir.is_dir():
         return out
     try:
@@ -2880,6 +3480,14 @@ def monthly_review(report_dir: Path | None, today: dt.date) -> dict:
         out["reason"] = "report-folder-unreadable"
         return out
     out["reports"] = [n for n in names if n.endswith(".md") and report_month(n[:-3]) == (year, month)]
+    # What the last week of the month proposed is answered in the first report of the month after it.
+    out["followup"] = next((n for n in names if n.endswith(".md") and report_month(n[:-3]) == (today.year, today.month)), None)
+    have, day = {n[:-3] for n in out["reports"]}, dt.date(year, month, 1)
+    while day <= last_month_end:
+        week = day.strftime("%G-W%V")
+        if day.weekday() == 6 and week not in have:
+            out["missing_weeks"].append(week)
+        day += dt.timedelta(days=1)
     done = f"{label}_月復盤.md"
     if done in names:
         out.update(due=False, file=done, reason="done")
@@ -2909,12 +3517,21 @@ def monthly_lines(mr: dict) -> list[str]:
              f"file={mr['file'] or 'none'} reason={mr['reason']}  ({note})"]
     if mr["due"]:
         lines.append("      reports: " + ", ".join(mr["reports"]))
+        lines.append(f"      followup: {mr.get('followup') or 'none'}  (上個月最後一週提的事，結果在下個月第一份週報的〈上週追蹤〉；"
+                     "none 是那一份還沒寫，那幾件列為「還沒追蹤」)")
+        lines.append("      missing_weeks: " + (", ".join(mr.get("missing_weeks") or []) or "none")
+                     + "  (上個月該有、卻沒有週報的那幾週)")
     if mr["year"] is not None and mr["yearly_due"] is not None:
         ydue = "yes" if mr["yearly_due"] else "no"
         ynote = ("一月：上一年還沒有年度復盤，月復盤之後再做〈年度復盤〉" if mr["yearly_due"]
                  else ("上一年的年度復盤已經寫了" if mr["yearly_file"] else "上一年沒有週報也沒有月復盤，沒有東西可以彙整"))
         lines.append(f"YEARLY due={ydue} year={mr['year']} monthly_reviews={len(mr['monthly_files'])} "
                      f"file={mr['yearly_file'] or 'none'}  ({ynote})")
+        if mr["yearly_due"]:
+            have = {name[5:7] for name in mr["monthly_files"]}
+            lines.append("      files: " + (", ".join(mr["monthly_files"]) or "none"))
+            lines.append("      missing_months: " + (" ".join(f"{m:02d}" for m in range(1, 13) if f"{m:02d}" not in have) or "none")
+                         + "  (沒有月復盤的月份；年度復盤照實寫缺哪幾個月，不從週報直接推年度結論)")
     return lines
 
 
@@ -3103,6 +3720,23 @@ def transcripts(since_date: dt.date, limit: int = 15, antigravity_collect=None) 
             "correction_candidates": cues[-limit:], "correction_total": len(cues)}
 
 
+def safely(label: str, call, *args, **kwargs):
+    """Run one of the small neighbour checks; a failure becomes {"error": ...} so the rest still prints."""
+    try:
+        return call(*args, **kwargs)
+    except Exception as error:  # noqa: BLE001 - one broken check must not hide every other signal
+        return {"error": f"{label}: {type(error).__name__}: {error}"[:200]}
+
+
+def neighbour_lines(header: str, result, render) -> list[str]:
+    if result is None:
+        return []
+    if isinstance(result, dict) and result.get("error"):
+        return [f"{header} state=unknown  (這項檢查本身沒跑成：{result['error']}；不能寫成正常)"]
+    lines = render(result)
+    return [lines] if isinstance(lines, str) else lines
+
+
 def previous_trend(path: Path | None) -> dict | None:
     if not path or not path.is_file():
         return None
@@ -3188,6 +3822,8 @@ def main() -> int:
                                             "snapshot-data-layer.sh writes to; under --home when that is given)")
     ap.add_argument("--stalled-weeks", type=positive_days, default=STALLED_WEEKS,
                     help="list a repo as stalled when its handoff names a next action and its last commit is this many weeks old")
+    ap.add_argument("--monthly-checks", action="store_true",
+                    help="print SYSTEM_BACKUP now, without waiting for MONTHLY due=yes")
     args = ap.parse_args()
 
     today = dt.date.today()
@@ -3216,6 +3852,11 @@ def main() -> int:
         "auto_memory": auto_memory(since_date),
         "antigravity_memory": antigravity_memory(),
         "schedules": schedule_health.schedule_health(home),
+        "schedule_runs": safely("schedule_runlog", schedule_runlog.summarize,
+                                schedule_runlog.log_dir(None, home), args.days),
+        "secrets_location": safely("secrets_location_check", secrets_location_check.check, home, find_key_formats),
+        "redflags": (safely("redflag_count", redflag_count.from_transcripts, since_date, args.days, home)
+                     if args.transcripts else None),
         "snapshot": snapshot_health(sync_root, home, Path(args.snapshot_root).expanduser() if args.snapshot_root else None),
         "transcripts": transcripts(since_date) if args.transcripts else None,
         "video_revisions": safe_video_revisions(projects_root, since_date, today),
@@ -3230,6 +3871,8 @@ def main() -> int:
                      if args.security_checkup else None),
         "endpoint_overrides": endpoint_report(sync_root, home) if args.security_checkup else None,
     }
+    result["system_backup"] = (safely("system_backup_check", system_backup_check.check)
+                               if args.monthly_checks or result["monthly_review"]["due"] else None)
     metrics = {
         "week": week,
         "active_repos": len([r for r in repos if r["commits"]]),
@@ -3286,6 +3929,7 @@ def main() -> int:
           f"knowledge={'missing' if kn is None else str(kn['files']) + ' files/' + str(kn['bytes']) + 'B'}"
           "  (AntiGravity 原生記憶，只數筆數；有內容才讀過判斷要不要進共享層)")
     print("\n".join(schedule_health.report_lines(result["schedules"])))
+    print("\n".join(neighbour_lines("SCHEDULE_RUNS", result["schedule_runs"], schedule_runlog.report_lines)))
     print("\n".join(snapshot_report_lines(result["snapshot"])))
     for line in video_revision_lines(result["video_revisions"]):
         print(line)
@@ -3306,7 +3950,15 @@ def main() -> int:
             print(f"  {agent}: " + "  ".join(f"{d[5:]}={n}" for d, n in sorted(days.items())))
         for c in tr["correction_candidates"]:
             print(f"      ? {c['date']} {c['agent']}: {c['text']}")
+    for line in neighbour_lines("REDFLAG_WORDS", result["redflags"], redflag_count.report_line):
+        print(line)
+    print("\n".join(neighbour_lines("SECRETS_LOCATION", result["secrets_location"], secrets_location_check.report_lines)))
     print("\n".join(monthly_lines(result["monthly_review"])))
+    for line in neighbour_lines("SYSTEM_BACKUP", result["system_backup"], system_backup_check.report_lines):
+        print(line)
+    if result["monthly_review"]["due"]:
+        print("      月復盤另外跑一次工具盤點（唯讀）：tool_inventory_check.py --sync-root <同步資料層>，"
+              "見 references/monthly-yearly-review.md〈每月兩項本機檢查〉")
     print_security(result, args.key_scan_days, args.key_scan_detail)
     print(f"TREND HEADER {TREND_HEADER}  (repeat_errors 與 pending_decisions 由週報判斷後填入)")
     return 0
@@ -3316,6 +3968,459 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_COLLECT_WEEKLY_SIGNALS_PY_4A3A8D8C2F
 chmod +x "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.py"
+
+# agent-weekly-review/scripts/gate_count.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/gate_count.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/gate_count.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_GATE_COUNT_PY_37BCEBC19F'
+#!/usr/bin/env python3
+"""數「Agent 停下來等確認、使用者照原樣放行」各幾次，給週報第 5 步找「可以改成只列對不上的」的候選。唯讀。
+
+只印次數、日期、類別與對話檔名，不印任何對話原文。這裡的三個定義是這支腳本定的，週報照這個數：
+
+  停下來等確認   Agent 的一則文字回覆之後，下一則就是使用者本人的訊息，而且那則回覆以問號結尾，
+                或最後 200 個字裡有確認用詞（確認、要不要、可以嗎、是否、要我…）。
+                用提問工具問的（Claude 的 AskUserQuestion）另外數成 ask_tool：選項怎麼選看不出是不是
+                照原樣，所以不算進 stops，也不算放行。
+  照原樣放行     使用者那一則回覆（去掉開頭被注入的標籤區塊後）不超過 30 個字、以同意用詞開頭
+                （好、可以、OK、照做、繼續…）而且那個詞後面就是結尾、空白或標點；單字的「對、是、可、行、嗯、y」
+                只有整則就是那個字才算。含轉折或修改（但、不過、改成、另外…）、否定（不、沒、別、取消、等一下…）、
+                疑問（嗎、呢、是否、哪、問號…）或要求先看（先看、先給、給我看…）的一律不算。
+                寧可少算：少算只是少一個候選，多算會拿錯的統計去提案。
+  同一個步驟     用 Agent 問句最後 200 個字裡的關鍵字分成固定幾類（KINDS，由上往下第一個符合的）：
+                commit／push、刪除／垃圾桶、備份／覆寫、對外發布／寄送／上傳、安裝／更新／花錢、
+                寫檔／寫入、範圍／方案選擇，其餘是「其他」。這是粗分；要提案前回到列出的對話檔看前後文。
+
+某一類在期間內停了 3 次以上、而且每一次都照原樣放行，就標成候選。屬於安全分級、對外發布與花錢的
+那幾類（SAFETY）不標候選，只註明「安全關卡」：那些關卡不因為每次都放行就提案拿掉。
+
+資料來源：Claude Code（~/.claude/projects/*/*.jsonl）與 Codex（~/.codex/sessions/**/*.jsonl）的主對話。
+AntiGravity 的對話這支讀不到 Agent 問的那一則，輸出會寫 skipped=antigravity，這一半沒數。
+
+  gate_count.py [--days 7] [--home DIR] [--json]
+
+結束代碼一律 0；2 是參數錯誤。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
+
+ASKS = re.compile(r"確認|同意|要不要|可以嗎|好嗎|是否|要我|請選|哪一個|哪個|繼續嗎|放行|proceed|confirm|ok 嗎", re.I)
+_END = r"(?:[\s，。！、；：,.!;:～~]|$)"                   # 同意用詞後面要接結尾、空白或標點（問號不算）
+AGREES = re.compile(r"^(?:好[的啊喔哦呀吧]?|可以|ok(?:ay)?|同意|照做|yes|繼續|沒問題|對的|是的|go|做吧|請做|請繼續|就這樣|嗯嗯|確認|"
+                    r"approved?|直接做|直接改|都可以|都好)" + _END, re.I)
+SINGLE_AGREES = re.compile(r"(?:對|是|可|行|嗯|y)[\s。！.!～~]*", re.I)   # 單字只收整則就是那個字
+CHANGES = re.compile(r"但|不過|改成|另外|還有|不要|先不|除了|可是|只是|順便|however|\bbut\b", re.I)
+HARMLESS = re.compile(r"沒問題", re.I)                      # 含「沒」但是同意用詞，判斷否定前先拿掉
+NOT_AS_IS = re.compile(r"不|沒|別|勿|未|無法|取消|停|等等|等一下|等下|稍等|先看|先給|先讓|先等|給我看|讓我看|看一下|看看|再想|再說|"
+                       r"嗎|呢|麼|[？?]|是否|能否|可否|哪|怎|為何|多少|誰|cancel|stop|wait|hold on|don'?t|\bno\b|\bnot\b", re.I)
+LEADING_TAGS = re.compile(r"^(?:\s*<([A-Za-z_-]+)[^>]*>.*?</\1>\s*)+", re.S)
+KINDS = [
+    ("commit／push", re.compile(r"commit|push|提交|推送", re.I)),
+    ("刪除／垃圾桶", re.compile(r"刪除|刪掉|垃圾桶|trash|移除", re.I)),
+    ("備份／覆寫", re.compile(r"備份|覆寫|覆蓋", re.I)),
+    ("對外發布／寄送／上傳", re.compile(r"發布|寄出|寄送|上傳|公開|部署|deploy|publish", re.I)),
+    ("安裝／更新／花錢", re.compile(r"安裝|升級|更新到|付費|扣點|額度|下載", re.I)),
+    ("寫檔／寫入", re.compile(r"寫檔|寫入|存檔|寫進|建立檔|新增檔", re.I)),
+    ("範圍／方案選擇", re.compile(r"範圍|方案|選項|哪一|哪個|還是|要不要", re.I)),
+]
+OTHER = "其他"
+SAFETY = {"commit／push", "刪除／垃圾桶", "備份／覆寫", "對外發布／寄送／上傳", "安裝／更新／花錢"}
+MIN_STOPS = 3
+
+
+def as_is(text: str) -> bool:
+    """使用者這一則是不是「照原樣放行」。定義見檔頭；拿不準的一律不算。"""
+    text = text.strip()
+    if not text or len(text) > 30 or CHANGES.search(text) or NOT_AS_IS.search(HARMLESS.sub("", text)):
+        return False
+    return bool(SINGLE_AGREES.fullmatch(text) or AGREES.match(text))
+
+
+def kind_of(text: str) -> str:
+    return next((name for name, pattern in KINDS if pattern.search(text)), OTHER)
+
+
+def day_of(stamp) -> dt.date | None:
+    try:
+        return dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().date()
+    except ValueError:
+        return None
+
+
+def claude_turns(path: Path):
+    """(role, day, text) in order for the main conversation: assistant, user, ask-tool or tool-answer."""
+    with path.open(encoding="utf-8", errors="ignore") as handle:
+        for line in handle:
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(item, dict) or item.get("isSidechain") or item.get("isMeta"):
+                continue
+            message = item.get("message")
+            content = message.get("content") if isinstance(message, dict) else None
+            day = day_of(item.get("timestamp"))
+            blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+            if item.get("type") == "assistant":
+                text = " ".join(b["text"] for b in blocks if b.get("type") == "text" and isinstance(b.get("text"), str))
+                if any(b.get("type") == "tool_use" and b.get("name") == "AskUserQuestion" for b in blocks):
+                    yield "ask-tool", day, ""
+                elif text.strip():
+                    yield "assistant", day, text
+            elif item.get("type") == "user" and item.get("userType") in (None, "external"):
+                if any(b.get("type") == "tool_result" for b in blocks):
+                    yield "tool-answer", day, ""
+                    continue
+                text = content if isinstance(content, str) else " ".join(
+                    b["text"] for b in blocks if b.get("type") == "text" and isinstance(b.get("text"), str))
+                text = " ".join(LEADING_TAGS.sub("", text).split())
+                if text:
+                    yield "user", day, text
+
+
+def codex_turns(path: Path):
+    with path.open(encoding="utf-8", errors="ignore") as handle:
+        for line in handle:
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            payload = item.get("payload") if isinstance(item, dict) else None
+            if not isinstance(payload, dict) or item.get("type") != "response_item" or payload.get("type") != "message":
+                continue
+            content = payload.get("content")
+            text = " ".join(c["text"] for c in (content if isinstance(content, list) else [])
+                            if isinstance(c, dict) and isinstance(c.get("text"), str))
+            day = day_of(item.get("timestamp"))
+            if payload.get("role") == "assistant" and text.strip():
+                yield "assistant", day, text
+            elif payload.get("role") == "user":
+                text = " ".join(LEADING_TAGS.sub("", text).split())
+                if text and not text.startswith(("<", "#")) and "AGENTS.md instructions" not in text[:80]:
+                    yield "user", day, text
+
+
+def empty_agent() -> dict:
+    return {"files": 0, "stops": 0, "as_is": 0, "ask_tool": 0, "kinds": {}}
+
+
+def scan(files, reader, since: dt.date, out: dict) -> None:
+    for path in files:
+        try:
+            if dt.date.fromtimestamp(path.stat().st_mtime) < since:
+                continue
+            out["files"] += 1
+            asked = None                                    # the agent's last text reply, when nothing came after it
+            for role, day, text in reader(path):
+                if role == "assistant":
+                    asked = text
+                    continue
+                if role == "ask-tool" and day and day >= since:
+                    out["ask_tool"] += 1
+                if role == "user" and asked and day and day >= since:
+                    tail = asked.strip()[-200:]
+                    if tail.endswith(("？", "?")) or ASKS.search(tail):
+                        kind = out["kinds"].setdefault(kind_of(tail), {"stops": 0, "as_is": 0, "days": {}, "files": []})
+                        out["stops"] += 1
+                        kind["stops"] += 1
+                        if path.name not in kind["files"]:
+                            kind["files"].append(path.name)
+                        if as_is(text):
+                            out["as_is"] += 1
+                            kind["as_is"] += 1
+                            kind["days"][day.isoformat()] = kind["days"].get(day.isoformat(), 0) + 1
+                asked = None
+        except OSError:
+            continue
+
+
+def count(days: int = 7, home: Path | None = None, today: dt.date | None = None) -> dict:
+    codex = home / ".codex" if home else Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    home = home or Path.home()
+    today = today or dt.date.today()
+    since = today - dt.timedelta(days=days - 1)
+    result = {"days": days, "since": since.isoformat(), "until": today.isoformat(), "agents": {}, "skipped": []}
+    for agent, root, pattern, reader in (("claude", home / ".claude" / "projects", "*/*.jsonl", claude_turns),
+                                         ("codex", codex / "sessions", "**/*.jsonl", codex_turns)):
+        if root.is_dir():
+            result["agents"][agent] = empty_agent()
+            scan(sorted(root.glob(pattern)), reader, since, result["agents"][agent])
+    if (home / ".gemini" / "antigravity" / "conversations").is_dir() or \
+            (home / ".gemini" / "antigravity-cli" / "conversations").is_dir():
+        result["skipped"].append("antigravity")
+    return result
+
+
+def report_lines(result: dict) -> list[str]:
+    agents = result["agents"]
+    lines = [f"GATES days={result['days']} stops={sum(a['stops'] for a in agents.values())} "
+             f"as_is={sum(a['as_is'] for a in agents.values())} ask_tool={sum(a['ask_tool'] for a in agents.values())} "
+             f"sources={','.join(agents) or 'none'} skipped={','.join(result['skipped']) or 'none'}"
+             "  (停下來等確認／照原樣放行的次數，定義見 gate_count.py --help；只有次數與檔名，沒有對話內容)"]
+    for agent, part in agents.items():
+        for name, kind in sorted(part["kinds"].items(), key=lambda kv: -kv[1]["stops"]):
+            mark = ""
+            if kind["stops"] >= MIN_STOPS and kind["as_is"] == kind["stops"]:
+                mark = ("  （安全關卡：每次都放行也不提案拿掉）" if name in SAFETY
+                        else "  <= 候選：3 次以上且每次照原樣放行，回到對話檔確認是同一個步驟後再提案")
+            days = " ".join(f"{d[5:]}x{n}" for d, n in sorted(kind["days"].items())) or "-"
+            files = ",".join(kind["files"][:4]) + (f" …+{len(kind['files']) - 4}" if len(kind["files"]) > 4 else "")
+            lines.append(f"  {agent}  {name}  stops={kind['stops']} as_is={kind['as_is']} as_is_days={days} files={files}{mark}")
+        if part["ask_tool"]:
+            lines.append(f"  {agent}  提問工具  ask_tool={part['ask_tool']}  (用選項問的，沒算進 stops，也不算放行)")
+    if "antigravity" in result["skipped"]:
+        lines.append("      ? antigravity 沒數：讀不到 Agent 停下來問的那一則，週報要寫明這一半沒有資料")
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--days", type=int, default=7)
+    ap.add_argument("--home", help="改讀這個資料夾底下的 .claude 與 .codex（測試用）")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    if args.days < 1:
+        ap.error("--days 要 1 以上")
+    result = count(args.days, Path(args.home).expanduser() if args.home else None)
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else "\n".join(report_lines(result)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_GATE_COUNT_PY_37BCEBC19F
+
+# agent-weekly-review/scripts/redflag_count.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/redflag_count.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/redflag_count.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_REDFLAG_COUNT_PY_3419BEE410'
+#!/usr/bin/env python3
+"""數 Agent 的回覆裡出現幾次「還沒真的驗過」的紅旗詞（應該可以、看起來正常…）。只數，不擋。
+
+交付回報的規則說：回報裡出現這幾個詞，代表還沒拿到實際證據。這支把最近一週出現的次數
+數出來，讓週報有一行數字可以看趨勢。它分不出「真的在含糊帶過」和「在討論這幾個詞」，
+所以數字是線索：包在引號或反引號裡的（「應該可以」、`理論上`）當成在引用，不算。
+
+  redflag_count.py                       # 讀本機 Claude Code 與 Codex 的對話紀錄，最近 7 天
+  redflag_count.py --days 7 --json
+  redflag_count.py 路徑 [路徑 ...]       # 改數指定的文字檔或資料夾（.md .txt .jsonl；整份都算回覆）
+
+資料來源（唯讀，內容不離開這台電腦，輸出只有次數）：
+  Claude Code  ~/.claude/projects/*/*.jsonl 裡 type=assistant 的文字區塊（不含思考與工具呼叫）
+  Codex        ~/.codex/sessions/**/*.jsonl 裡 role=assistant 的訊息
+  AntiGravity  對話存成 sqlite 包 protobuf，這支不讀，輸出會寫 skipped=antigravity
+指定路徑時：.jsonl 先當成上面兩種對話紀錄讀，讀不出任何回覆就整份當文字；其他檔整份當文字。
+
+輸出一行：REDFLAG_WORDS days=N replies=N with_flags=N total=N 應該可以=N … sources=… skipped=…
+replies 是 Agent 訊息的則數（只有工具呼叫、沒有文字的也算一則，所以比「回報」多很多），with_flags 是
+含紅旗詞的則數，total 是出現的總次數。沒有紅旗詞的訊息不逐則解析，日期只用檔案的修改時間把關，
+所以 replies 會略多於窗內實際的則數；with_flags 與 total 則是逐則看過日期的。
+結束代碼：0（有沒有命中都是 0）；2 參數錯誤或指定的路徑不存在。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
+
+PHRASES = ("應該可以", "大概沒問題", "看起來正常", "理論上", "我相信", "差不多了")
+QUOTE_OPEN = "「『“\"'`《〈（("
+QUOTE_CLOSE = "」』”\"'`》〉）)"
+TEXT_SUFFIXES = (".md", ".txt", ".markdown", ".log")
+# 先用字串找、命中才解析 JSON：對話紀錄動輒上百 MB，逐行解析太慢。JSON 可能把中文寫成 \uXXXX，兩種都找。
+NEEDLES = tuple(PHRASES) + tuple(json.dumps(p)[1:-1] for p in PHRASES)
+
+
+def count_text(text: str) -> dict:
+    """每個紅旗詞在這段文字出現幾次；緊貼在引號、反引號或括號裡的算引用，不計。"""
+    counts = {}
+    for phrase in PHRASES:
+        n, pos = 0, text.find(phrase)
+        while pos != -1:
+            before = text[pos - 1] if pos else ""
+            after = text[pos + len(phrase): pos + len(phrase) + 1]
+            if not (before and before in QUOTE_OPEN and after and after in QUOTE_CLOSE):
+                n += 1
+            pos = text.find(phrase, pos + len(phrase))
+        if n:
+            counts[phrase] = n
+    return counts
+
+
+def _claude_reply(item):
+    if not isinstance(item, dict) or item.get("type") != "assistant":
+        return None
+    message = item.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, list):
+        content = "\n".join(b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text"
+                            and isinstance(b.get("text"), str))
+    return (item.get("timestamp"), content) if isinstance(content, str) and content else None
+
+
+def _codex_reply(item):
+    payload = item.get("payload") if isinstance(item, dict) else None
+    if not isinstance(payload, dict) or item.get("type") != "response_item" or payload.get("type") != "message" \
+            or payload.get("role") != "assistant":
+        return None
+    content = payload.get("content")
+    text = "\n".join(c["text"] for c in (content if isinstance(content, list) else [])
+                     if isinstance(c, dict) and isinstance(c.get("text"), str))
+    return (item.get("timestamp"), text) if text else None
+
+
+READERS = {"claude": ('"type":"assistant"', _claude_reply), "codex": ('"role":"assistant"', _codex_reply)}
+
+
+def replies_in(path: Path, agent: str):
+    """(時間字串, 回覆文字或 None)：None 是沒有紅旗詞、只需要算進回覆則數的那些行。"""
+    marker, reader = READERS[agent]
+    with path.open(encoding="utf-8", errors="ignore") as handle:
+        for line in handle:
+            if marker not in line and marker.replace(":", ": ") not in line:
+                continue
+            if not any(needle in line for needle in NEEDLES):
+                yield None, None
+                continue
+            try:
+                found = reader(json.loads(line))
+            except (ValueError, AttributeError, TypeError, KeyError, RecursionError):
+                continue                        # 讀不懂的一行跳過，不讓整份紀錄停下
+            yield found if found else (None, None)      # 只有工具呼叫、沒有文字的訊息也算一則
+
+
+def _day(stamp) -> dt.date | None:
+    try:
+        return dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().date()
+    except ValueError:
+        return None
+
+
+def empty_result(days: int | None) -> dict:
+    return {"days": days, "replies": 0, "with_flags": 0, "total": 0, "phrases": {p: 0 for p in PHRASES},
+            "sources": [], "skipped": [], "files": 0}
+
+
+def _add(result: dict, text: str) -> None:
+    result["replies"] += 1
+    counts = count_text(text)
+    if counts:
+        result["with_flags"] += 1
+        for phrase, n in counts.items():
+            result["phrases"][phrase] += n
+            result["total"] += n
+
+
+def from_transcripts(since_date: dt.date, days: int = 7, home: Path | None = None) -> dict:
+    """數本機 Claude Code 與 Codex 對話紀錄裡，since_date 以後的 Agent 回覆。"""
+    codex = home / ".codex" if home else Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    home = home or Path.home()
+    sources = {"claude": (home / ".claude" / "projects", "*/*.jsonl"), "codex": (codex / "sessions", "**/*.jsonl")}
+    result = empty_result(days)
+    for agent, (root, pattern) in sources.items():
+        if not root.is_dir():
+            continue
+        result["sources"].append(agent)
+        for f in sorted(root.glob(pattern)):
+            try:
+                if dt.date.fromtimestamp(f.stat().st_mtime) < since_date:
+                    continue
+                result["files"] += 1
+                for stamp, text in replies_in(f, agent):
+                    if text is None:
+                        result["replies"] += 1          # 沒有紅旗詞的行不解析，日期用檔案的修改時間把關
+                        continue
+                    day = _day(stamp)
+                    if day is None or day >= since_date:
+                        _add(result, text)
+            except OSError:
+                result["skipped"].append(f"{agent}:{f.name} (unreadable)")
+    if (home / ".gemini" / "antigravity" / "conversations").is_dir() or \
+            (home / ".gemini" / "antigravity-cli" / "conversations").is_dir():
+        result["skipped"].append("antigravity")
+    return result
+
+
+def from_paths(paths: list[Path]) -> dict:
+    """數指定的檔或資料夾：一個檔算一則回覆（對話紀錄格式的 .jsonl 則一則訊息算一則）。"""
+    result = empty_result(None)
+    result["sources"].append("paths")
+    files: list[Path] = []
+    for p in paths:
+        if p.is_dir():
+            files += sorted(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in TEXT_SUFFIXES + (".jsonl",))
+        else:
+            files.append(p)
+    for f in files:
+        try:
+            if f.suffix.lower() == ".jsonl":
+                before = result["replies"]
+                for agent in READERS:
+                    for _stamp, text in replies_in(f, agent):
+                        if text is None:
+                            result["replies"] += 1
+                        else:
+                            _add(result, text)
+                if result["replies"] > before:
+                    result["files"] += 1
+                    continue
+            _add(result, f.read_text(encoding="utf-8", errors="ignore"))
+            result["files"] += 1
+        except OSError:
+            result["skipped"].append(f"{f.name} (unreadable)")
+    return result
+
+
+def report_line(result: dict) -> str:
+    window = f"days={result['days']} " if result["days"] else ""
+    words = " ".join(f"{p}={n}" for p, n in result["phrases"].items())
+    return (f"REDFLAG_WORDS {window}replies={result['replies']} with_flags={result['with_flags']} "
+            f"total={result['total']} {words} sources={','.join(result['sources']) or 'none'} "
+            f"skipped={','.join(result['skipped'][:5]) or 'none'}"
+            "  (Agent 回覆裡「還沒真的驗過」的用詞次數；replies 含只有工具呼叫的訊息；引號裡的引用不算；只是線索，"
+            "觀察四週到 2027-01-29 那一週，再由使用者決定要不要加回覆結束時的檢查)")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("paths", nargs="*", help="改數這些文字檔或資料夾；不給就讀本機對話紀錄")
+    ap.add_argument("--days", type=int, default=7)
+    ap.add_argument("--home", help="改讀這個資料夾底下的 .claude 與 .codex（測試用）")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    if args.days < 1:
+        ap.error("--days 要 1 以上")
+    if args.paths:
+        paths = [Path(p).expanduser() for p in args.paths]
+        missing = [str(p) for p in paths if not p.exists()]
+        if missing:
+            print(f"ERROR 找不到：{', '.join(missing)}", file=sys.stderr)
+            return 2
+        result = from_paths(paths)
+    else:
+        since = dt.date.today() - dt.timedelta(days=args.days - 1)
+        result = from_transcripts(since, args.days, Path(args.home).expanduser() if args.home else None)
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else report_line(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_REDFLAG_COUNT_PY_3419BEE410
 
 # agent-weekly-review/scripts/schedule_health.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_health.py")"
@@ -3336,14 +4441,16 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_health.py" <<'A
 判斷方式：距離上次開始執行的時間，超過「這個排程兩次之間最長會隔多久」再加 24 小時就列為 OVERDUE。
 從沒跑過的，從建立時間開始算；停用後再打開或改過週期的，從那次改設定開始算，因為停用那段本來就不會跑
 （Codex 只記最後一次改設定的時間，改別的欄位也會重新起算）。
-「有開始」不等於「有做完」，結果要看那次執行的紀錄。
+「有開始」不等於「有做完」，結果要看那次執行的紀錄：排程自己用 schedule_runlog.py 記的開始、提早停下、
+結束，會接在後面印成 SCHEDULE_RUNS 一段（文字輸出才有；--json 只有 App 端的排程狀態）。
 只看得到這台電腦；另一台電腦與雲端排程要在那邊看。
 
-用法：schedule_health.py [--home DIR] [--json]
+用法：schedule_health.py [--home DIR] [--json] [--list]
+--list 另外每個排程各印一行（全部正常時平常只有一行總計）。
 結束代碼：0 都沒有過期；1 有過期；3 沒有過期但有看不懂的，或三個 Agent 的排程檔都找不到。
 """
 from __future__ import annotations
-import argparse, calendar, datetime as dt, json, re, sqlite3, sys
+import argparse, calendar, datetime as dt, json, re, sqlite3, sys, unicodedata
 from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="replace")  # 終端機不是 UTF-8 時不因中文當掉
@@ -3420,6 +4527,30 @@ def rrule_gap(rule: str) -> dt.timedelta | None:
     return None
 
 
+def hour_gap(field: str) -> dt.timedelta:
+    """每天都跑、小時欄列了好幾個時（*/6、9,21、8-18/2）：兩次之間最長隔幾小時。看不懂的寫法當成一天一次（只會晚報）。"""
+    hours: set[int] = set()
+    for item in field.split(","):
+        m = re.fullmatch(r"(\*|\d{1,2})(?:-(\d{1,2}))?(?:/(\d{1,2}))?", item)
+        if not m or (m.group(1) == "*" and m.group(2)):
+            return DAY
+        step = int(m.group(3) or 1)
+        lo = 0 if m.group(1) == "*" else int(m.group(1))
+        hi = 23 if m.group(1) == "*" or (m.group(3) and not m.group(2)) else int(m.group(2) or lo)
+        if step < 1 or lo > 23 or hi > 23 or hi < lo:
+            return DAY
+        hours |= set(range(lo, hi + 1, step))
+    ordered = sorted(hours)
+    return max([b - a for a, b in zip(ordered, ordered[1:])] + [24 - (ordered[-1] - ordered[0])]) * dt.timedelta(hours=1)
+
+
+def one_line(value, limit: int = 160) -> str:
+    """名稱、週期、原因都是從別的 App 的檔案讀來的：印出前把換行與控制字元換成空白，免得在報告裡多出假的一行。"""
+    text = "".join(" " if unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") else ch for ch in str(value))
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def cron_gap(expr: str) -> dt.timedelta | None:
     """五欄 cron 兩次之間最長的間隔；只算到「天」，看不懂的寫法回 None。"""
     fields = [f for f in expr.split() if not f.startswith(("CRON_TZ=", "TZ="))]
@@ -3433,7 +4564,7 @@ def cron_gap(expr: str) -> dt.timedelta | None:
             return None
         return monthday_gap([int(d) for d in dom.split(",")])
     if dow == "*":
-        return dt.timedelta(hours=1) if hour == "*" else DAY
+        return dt.timedelta(hours=1) if hour == "*" else hour_gap(hour)
     days: set[int] = set()
     for item in dow.upper().split(","):
         m = re.fullmatch(r"([A-Z]{3}|\d)(?:-([A-Z]{3}|\d))?", item)
@@ -3626,19 +4757,50 @@ def report_lines(result: dict) -> list[str]:
     missing = [a for a, part in result.items() if part["status"] == "missing"]
     lines = [f"SCHEDULES ok={count['ok']} overdue={count['overdue']} unknown={count['unknown']} "
              f"unreadable={','.join(unread) or 'none'} missing={','.join(missing) or 'none'}  (missing 是找不到排程檔：沒裝、沒排程，或 App 換了位置；只看這台電腦；ok 是有照週期開始，不代表做完)"]
-    lines += [f"      ! {agent} 讀不到排程：{result[agent].get('why', '')}" for agent in unread]
+    lines += [f"      ! {agent} 讀不到排程：{one_line(result[agent].get('why', ''))}" for agent in unread]
     for state, mark in (("overdue", "! OVERDUE"), ("unknown", "? unknown")):
-        lines += [f"      {mark} {agent}: {j['name']}（{j['rule']}）{j['why']}" for agent, j in jobs if j["state"] == state]
+        lines += [f"      {mark} {agent}: {one_line(j['name'])}（{one_line(j['rule'])}）{one_line(j['why'])}"
+                  for agent, j in jobs if j["state"] == state]
     return lines
+
+
+def list_lines(result: dict) -> list[str]:
+    """每個排程一行（不論狀態）：月復盤的排程體檢要逐條看，平常全部正常時 report_lines 只有一行。"""
+    lines = []
+    for agent, part in result.items():
+        for j in part["jobs"]:
+            last = (j.get("last") or "never")[:16]
+            lines.append(f"  {agent}: {one_line(j['name'])}（{one_line(j['rule'])}） state={j['state']} last={one_line(last)}"
+                         + (f"  {one_line(j['why'])}" if j.get("why") else ""))
+    return lines
+
+
+def run_log_lines(home: Path | None = None) -> list[str]:
+    """排程自己記的執行紀錄（schedule_runlog.py）最近 7 天的摘要；讀不到只印一行說明，不影響結束代碼。"""
+    try:
+        sys.dont_write_bytecode = True  # 不在雲端同步的資料夾留下 __pycache__/
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import schedule_runlog
+        return schedule_runlog.report_lines(schedule_runlog.summarize(schedule_runlog.log_dir(None, home)))
+    except Exception as error:  # noqa: BLE001 - 這一段是附加資訊
+        return [f"SCHEDULE_RUNS state=unknown  (讀不到排程的執行紀錄：{type(error).__name__}；不能寫成正常)"]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--home", help="改讀這個資料夾裡的 Agent 檔案（測試用）")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--list", action="store_true", help="每個排程各印一行（名稱、週期、狀態、上次開始），月復盤體檢用")
     args = ap.parse_args()
-    result = schedule_health(Path(args.home).expanduser() if args.home else None)
+    home = Path(args.home).expanduser() if args.home else None
+    result = schedule_health(home)
     print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else "\n".join(report_lines(result)))
+    if args.list and not args.json:
+        rows = list_lines(result)
+        print(f"JOBS {len(rows)}  (每個排程一行；last 是上次開始的時間，不代表做完)")
+        print("\n".join(rows) if rows else "  （沒有讀到任何排程）")
+    if not args.json:
+        print("\n".join(run_log_lines(home)))
     states = {j["state"] for part in result.values() for j in part["jobs"]}
     if "overdue" in states:
         return 1
@@ -3650,6 +4812,1000 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SCHEDULE_HEALTH_PY_F4940F64F9
+
+# agent-weekly-review/scripts/schedule_runlog.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_runlog.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_runlog.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SCHEDULE_RUNLOG_PY_BB38CD0E30'
+#!/usr/bin/env python3
+"""排程自己記的執行紀錄：開始、提早停下、結束各一行，週報再讀它看「排程有沒有真的做事」。
+
+為什麼要有：排程在開工前檢查就停下時，App 的狀態仍然是成功，schedule_health.py 的 SCHEDULES
+也只看得到「有開始」。這支讓排程自己留下三種紀錄，沒做完的那幾次才看得見。
+
+  schedule_runlog.py start  <排程名> [--lock]          排程的第一步
+  schedule_runlog.py stop   <排程名> --reason "<原因>"  提早停下（開工前檢查沒過、被鎖擋下…）
+  schedule_runlog.py finish <排程名> --result ok|warn|fail [--note "…"]   整輪做完
+  schedule_runlog.py summary [--days 7] [--json]      讀紀錄，列出每個排程的狀況（唯讀）
+
+每個排程一個檔：<紀錄資料夾>/<排程名>.jsonl，一行一筆 JSON（時間、階段、這一輪的編號、
+主機名稱的雜湊、行程編號、原因或結果）。只會往檔尾追加並 fsync；不改、不刪舊行。讀的時候
+看不懂的行跳過並計數，不影響其他行。
+
+紀錄資料夾：--dir，或環境變數 SCHEDULE_RUNLOG_DIR，或 $AGENT_DATA_HOME/schedule-runs，
+預設 ~/.local/share/agent-tools/schedule-runs。是本機可重生資料，不進雲端硬碟與 git。
+
+start 時同一個排程已經有一筆 start 還沒 stop／finish、而且在 --stale-hours（預設 6）小時內，
+印一行 WARN 仍照常記錄；加 --lock 時先用「不存在才建立」的方式拿 <排程名>.lock（同時啟動只有一個
+拿得到；超過 --stale-hours 的鎖可以接手，會記在那筆 start 上），拿不到或上一輪還沒結束就不記 start、
+記一筆 blocked，結束代碼 4。stop 與 finish 會放掉鎖，並且只接最近一筆、12 小時內、還沒結束的 start；
+接不上就自己記一筆、標 orphan 並印 WARN「沒有對應的開始」。
+
+summary 另外讀「應該什麼時候跑」的小表（--expected，預設本技能 assets/schedule-expected.json）：
+表上某個排程過了該跑的時間 30 分鐘、而且從那時起 24 小時內沒有任何紀錄，就列為 missing（當天的也列）。表上每筆的 since 是
+開始記錄的日期，之前的日子不算。有開始沒結束、又超過 --stale-hours 的列為 unfinished。
+
+結束代碼：0 正常（summary 不論有沒有問題都是 0，只提醒）；2 參數或名稱不合格、寫不進去；
+4 start --lock 被還沒結束的那一輪擋下。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import socket
+import sys
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
+
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+PHASES = ("start", "stop", "finish", "blocked")
+RESULTS = ("ok", "warn", "fail")
+STALE_HOURS = 6.0
+MISSING_GRACE = dt.timedelta(hours=24)      # 一次該跑的時間，往後 24 小時內的紀錄都算它的
+START_GRACE = dt.timedelta(minutes=30)      # 過了該跑的時間這麼久還沒有任何紀錄，就列為 missing（當天也列）
+ATTACH_HOURS = 12.0                         # stop／finish 只接這麼久以內的那一筆 start
+EARLY = dt.timedelta(hours=1)
+WEEKDAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
+DEFAULT_EXPECTED = Path(__file__).resolve().parent.parent / "assets" / "schedule-expected.json"
+
+
+def log_dir(explicit: str | None = None, home: Path | None = None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser()
+    if home is not None:                       # 測試與 --home：不碰真正的紀錄
+        return home / ".local" / "share" / "agent-tools" / "schedule-runs"
+    if os.environ.get("SCHEDULE_RUNLOG_DIR"):
+        return Path(os.environ["SCHEDULE_RUNLOG_DIR"]).expanduser()
+    base = os.environ.get("AGENT_DATA_HOME")
+    return (Path(base).expanduser() if base else Path.home() / ".local" / "share" / "agent-tools") / "schedule-runs"
+
+
+def host_tag() -> str:
+    """主機名稱的雜湊前 8 碼：分得出是不是同一台，紀錄裡不留機器名稱。"""
+    return hashlib.sha256(socket.gethostname().encode("utf-8", "replace")).hexdigest()[:8]
+
+
+def now_local() -> dt.datetime:
+    return dt.datetime.now().astimezone()
+
+
+def parse_time(value) -> dt.datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = parsed if parsed.tzinfo else parsed.astimezone()
+        parsed - dt.datetime(1970, 1, 2, tzinfo=dt.timezone.utc)      # 邊界上的年份（0001、9999）換時區會溢位
+        return parsed.astimezone(dt.timezone.utc).astimezone(parsed.tzinfo)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def read_records(path: Path) -> tuple[list[dict], int]:
+    """(看得懂的紀錄, 看不懂的行數)。檔案不存在是 ([], 0)；壞行不影響其他行。"""
+    records, bad = [], 0
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return [], 0
+    for line in raw.decode("utf-8", "replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except ValueError:
+            bad += 1
+            continue
+        when = parse_time(item.get("ts")) if isinstance(item, dict) else None
+        if when is None or item.get("phase") not in PHASES or not well_formed(item):
+            bad += 1
+            continue
+        item["_when"] = when
+        records.append(item)
+    return records, bad
+
+
+def well_formed(item: dict) -> bool:
+    """欄位型別對不對：這一輪的編號、原因、備註是文字或沒有，結果是三個值之一或沒有。不對的整行不採用。"""
+    texts = all(item.get(key) is None or isinstance(item.get(key), str) for key in ("run", "reason", "note", "host"))
+    result = item.get("result")
+    return texts and (result is None or (isinstance(result, str) and result in RESULTS))
+
+
+def append_record(path: Path, record: dict) -> None:
+    """往檔尾追加一行並 fsync。上一行如果沒有換行（寫到一半斷掉），先補一個換行，新的一行才不會黏上去。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(record, ensure_ascii=False, sort_keys=True).encode("utf-8") + b"\n"
+    try:
+        with path.open("rb") as existing:
+            existing.seek(-1, os.SEEK_END)
+            if existing.read(1) != b"\n":
+                line = b"\n" + line
+    except (FileNotFoundError, OSError):
+        pass                                   # 新檔或空檔
+    fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, line)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def runs_of(records: list[dict]) -> tuple[list[dict], list[dict]]:
+    """把紀錄照這一輪的編號組起來：(每一輪, 沒有對應 start 的 stop／finish)。"""
+    runs: dict[str, dict] = {}
+    order, orphans = [], []
+    for item in records:
+        if item["phase"] == "start":
+            run = {"id": str(item.get("run")), "start": item["_when"], "end": None, "phase": None,
+                   "reason": None, "result": None, "note": None, "host": item.get("host")}
+            runs[run["id"]] = run
+            order.append(run)
+        elif item["phase"] in ("stop", "finish"):
+            run = runs.get(str(item.get("run")))
+            if run is None or run["end"] is not None:
+                orphans.append(item)
+                continue
+            run.update(end=item["_when"], phase=item["phase"], reason=item.get("reason"),
+                       result=item.get("result"), note=item.get("note"))
+    return order, orphans
+
+
+def open_runs(records: list[dict], now: dt.datetime, stale_hours: float) -> list[dict]:
+    limit = dt.timedelta(hours=stale_hours)
+    return [r for r in runs_of(records)[0] if r["end"] is None and dt.timedelta(0) <= now - r["start"] <= limit]
+
+
+def lock_path(folder: Path, name: str) -> Path:
+    return folder / f"{name}.lock"
+
+
+def acquire_lock(folder: Path, name: str, record: dict, now: dt.datetime, stale_hours: float) -> tuple[str, str]:
+    """用「只在不存在時建立」取得鎖檔，同時啟動的幾個只有一個成功。回傳 (狀態, 說明)：
+    took 拿到；took-over 接手了過期的鎖；held 別人握著；error 建不了。
+    鎖檔裡是這一輪的編號、時間、主機雜湊與行程編號。start 這個指令記完就結束，所以握鎖的行程編號
+    不代表那一輪還在不在，過期只看時間（stale_hours）；stop 或 finish 會把鎖放掉。讀不懂的鎖照檔案
+    的修改時間判斷，不當成沒有鎖。"""
+    path = lock_path(folder, name)
+    body = json.dumps({"run": record["run"], "ts": record["ts"], "host": record["host"], "pid": record["pid"]}).encode()
+    note = ""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        for _attempt in range(3):
+            try:
+                fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                try:
+                    raw = path.read_text(encoding="utf-8", errors="replace")
+                    try:
+                        held = json.loads(raw)
+                        since = parse_time(held.get("ts")) if isinstance(held, dict) else None
+                        label = str(held.get("run")) if isinstance(held, dict) else "讀不懂的鎖"
+                    except ValueError:
+                        since, label = None, "讀不懂的鎖"
+                    if since is None:
+                        since = dt.datetime.fromtimestamp(path.stat().st_mtime).astimezone()
+                except FileNotFoundError:
+                    continue                    # 剛好被放掉，再試一次
+                age = now - since
+                if dt.timedelta(0) <= age <= dt.timedelta(hours=stale_hours) or age < dt.timedelta(0):
+                    return "held", f"{label}，{since.isoformat(timespec='minutes')} 起"
+                aside = path.with_name(f"{path.name}.stale.{os.getpid()}")
+                try:
+                    os.rename(str(path), str(aside))      # 原子：同時想接手的只有一個搬得走
+                except FileNotFoundError:
+                    continue
+                note = f"{label}，{since.isoformat(timespec='minutes')} 起"
+                try:
+                    os.unlink(str(aside))
+                except OSError:
+                    pass
+                continue
+            try:
+                os.write(fd, body)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            return ("took-over", note) if note else ("took", "")
+    except OSError as error:
+        return "error", str(error)
+    return "held", "鎖一直被別人搶先"
+
+
+def release_lock(folder: Path, name: str, run) -> None:
+    """放掉這一輪的鎖；鎖是別一輪的就不動。"""
+    path = lock_path(folder, name)
+    try:
+        held = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        if isinstance(held, dict) and held.get("run") == run:
+            os.unlink(str(path))
+    except (OSError, ValueError):
+        pass
+
+
+def write_phase(folder: Path, name: str, phase: str, now: dt.datetime | None = None, *, reason: str | None = None,
+                result: str | None = None, note: str | None = None, lock: bool = False,
+                stale_hours: float = STALE_HOURS) -> tuple[int, list[str]]:
+    """記一筆。回傳 (結束代碼, 要印的訊息)。"""
+    if not NAME.match(name):
+        return 2, [f"ERROR 排程名只能用英數、點、底線與連字號，80 個字元以內：{name!r}"]
+    now = now or now_local()
+    path = folder / f"{name}.jsonl"
+    records, _ = read_records(path)
+    messages: list[str] = []
+    record = {"ts": now.isoformat(timespec="seconds"), "schedule": name, "phase": phase,
+              "host": host_tag(), "pid": os.getpid()}
+    took_lock = False
+    if phase == "start":
+        record["run"] = f"{now.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
+        blocked_by = None
+        if lock:
+            state, detail = acquire_lock(folder, name, record, now, stale_hours)
+            if state == "held":
+                blocked_by = f"另一輪握著鎖（{detail}）"
+            elif state == "error":
+                return 2, [f"ERROR 建不了鎖檔 {lock_path(folder, name)}: {detail}"]
+            else:
+                took_lock = True
+                if state == "took-over":
+                    record["took_over"] = detail
+                    messages.append(f"WARN {name}: 接手了過期的鎖（{detail}）。")
+        still = open_runs(records, now, stale_hours)
+        if still and blocked_by is None:
+            since = still[-1]["start"].isoformat(timespec="minutes")
+            if lock:
+                blocked_by = f"上一輪 {still[-1]['id']} 從 {since} 開始、還沒記 stop 或 finish"
+                release_lock(folder, name, record["run"])
+            else:
+                messages.append(f"WARN {name}: 上一輪從 {since} 開始、還沒記 stop 或 finish；兩輪可能重疊，這一輪照常記錄。")
+        if blocked_by:
+            record.update(phase="blocked", reason=blocked_by)
+            try:
+                append_record(path, record)
+            except OSError:
+                pass
+            return 4, [f"BLOCKED {name}: {blocked_by}（{stale_hours:g} 小時內）。這一輪沒有記 start；"
+                       "確定上一輪已經不在了，就等它超過時限或先替它記一筆 stop。"]
+    else:
+        runs = runs_of(records)[0]
+        latest = runs[-1] if runs else None
+        # 只接最近一筆 start，而且它還沒結束、也沒有舊到不像同一輪；上週沒結束的那一輪不能被這週的 finish 補成做完
+        if latest and latest["end"] is None and dt.timedelta(0) <= now - latest["start"] <= dt.timedelta(hours=ATTACH_HOURS):
+            record["run"] = latest["id"]
+        else:
+            record.update(run=None, orphan=True)
+            messages.append(f"WARN {name}: 沒有對應的開始（最近一筆 start 已經結束、超過 {ATTACH_HOURS:g} 小時，或根本沒有），"
+                            f"這筆 {phase} 自己記一筆並標明；是不是漏了第一步的 start？")
+        if phase == "stop":
+            record["reason"] = (reason or "").strip()[:500]
+        else:
+            record["result"] = result
+            if note:
+                record["note"] = note.strip()[:500]
+    try:
+        append_record(path, record)
+    except OSError as error:
+        if took_lock:
+            release_lock(folder, name, record["run"])
+        return 2, [f"ERROR 寫不進 {path}: {error}"]
+    if phase != "start":
+        release_lock(folder, name, record["run"])
+    messages.append(f"RUNLOG {name} {record['phase']} run={record['run']} -> {path}")
+    return 0, messages
+
+
+def load_expected(path: Path | None) -> tuple[list[dict], str | None]:
+    """小表：[{name, weekday: MO..SU, time: HH:MM, since: YYYY-MM-DD, what}]。讀不到回 ([], 原因)。"""
+    path = path or DEFAULT_EXPECTED
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows = []
+        for row in data["schedules"]:
+            hour, minute = (int(x) for x in str(row["time"]).split(":"))
+            rows.append({"name": str(row["name"]), "weekday": WEEKDAYS[str(row["weekday"]).upper()],
+                         "time": dt.time(hour, minute), "what": str(row.get("what", "")),
+                         "since": dt.date.fromisoformat(row["since"]) if row.get("since") else None})
+        return rows, None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        return [], f"{type(error).__name__}: {error}"
+
+
+def expected_times(row: dict, since: dt.datetime, now: dt.datetime) -> list[dt.datetime]:
+    """這個排程在窗內、而且已經過了該跑時間（加一點啟動的寬限）的每一次應該開始的時間；今天的也算，
+    週日早上跑週報才看得到「今天清晨那支沒跑」。"""
+    out, day = [], since.date()
+    while day <= now.date():
+        if day.weekday() == row["weekday"] and (row["since"] is None or day >= row["since"]):
+            at = dt.datetime.combine(day, row["time"]).replace(tzinfo=now.tzinfo)
+            if at >= since and at + START_GRACE <= now:
+                out.append(at)
+        day += dt.timedelta(days=1)
+    return out
+
+
+def summarize(folder: Path, days: int = 7, now: dt.datetime | None = None, expected_path: Path | None = None,
+              stale_hours: float = STALE_HOURS) -> dict:
+    now = now or now_local()
+    since = (now - dt.timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    expected, problem = load_expected(expected_path)
+    names = {row["name"] for row in expected}
+    try:
+        names |= {p.stem for p in folder.glob("*.jsonl") if NAME.match(p.stem)}
+        folder_state = "read" if folder.is_dir() else "missing"
+    except OSError as error:
+        folder_state = f"unreadable ({type(error).__name__})"
+    out = {"days": days, "since": since.isoformat(timespec="minutes"), "folder": folder_state,
+           "expected_table": problem or "read", "schedules": []}
+    for name in sorted(names):
+        try:
+            records, bad = read_records(folder / f"{name}.jsonl")
+        except OSError as error:
+            out["schedules"].append({"name": name, "error": f"{type(error).__name__}"})
+            continue
+        runs, orphans = runs_of(records)
+        inside = [r for r in runs if r["start"] >= since]
+        item = {"name": name, "starts": len(inside), "bad_lines": bad,
+                "finished": {k: sum(r["phase"] == "finish" and r["result"] == k for r in inside) for k in RESULTS},
+                "stopped": [{"at": r["start"].isoformat(timespec="minutes"), "reason": r["reason"] or "（沒寫原因）"}
+                            for r in inside if r["phase"] == "stop"],
+                "unfinished": [r["start"].isoformat(timespec="minutes") for r in inside if r["end"] is None
+                               and now - r["start"] > dt.timedelta(hours=stale_hours)],
+                "running": [r["start"].isoformat(timespec="minutes") for r in inside if r["end"] is None
+                            and now - r["start"] <= dt.timedelta(hours=stale_hours)],
+                "blocked": sum(x["phase"] == "blocked" and x["_when"] >= since for x in records),
+                "orphans": sum(x["_when"] >= since for x in orphans), "missing": []}
+        stamps = [x["_when"] for x in records]
+        for row in (r for r in expected if r["name"] == name):
+            item["what"] = row["what"]
+            for at in expected_times(row, since, now):
+                if not any(at - EARLY <= stamp < at + MISSING_GRACE for stamp in stamps):
+                    item["missing"].append(at.strftime("%Y-%m-%d"))
+        out["schedules"].append(item)
+    return out
+
+
+def report_lines(summary: dict) -> list[str]:
+    rows = [s for s in summary["schedules"] if "error" not in s]
+    total = {key: sum(len(s[key]) for s in rows) for key in ("stopped", "unfinished", "missing")}
+    finished = sum(sum(s["finished"].values()) for s in rows)
+    lines = [f"SCHEDULE_RUNS days={summary['days']} schedules={len(summary['schedules'])} "
+             f"starts={sum(s['starts'] for s in rows)} finished={finished} stopped={total['stopped']} "
+             f"unfinished={total['unfinished']} missing={total['missing']} "
+             f"bad_lines={sum(s['bad_lines'] for s in rows)} folder={summary['folder']}"
+             "  (排程自己記的開始／提早停下／結束；stopped、unfinished、missing 都要在週報列出來，"
+             "missing 是該跑的那天沒有任何紀錄；只看這台電腦)"]
+    if summary["expected_table"] != "read":
+        lines.append(f"      ? 讀不到「應該什麼時候跑」的小表（{summary['expected_table']}），這次沒辦法判斷 missing")
+    for s in summary["schedules"]:
+        if "error" in s:
+            lines.append(f"      ? {s['name']}: 紀錄檔讀不到（{s['error']}）")
+            continue
+        done = s["finished"]
+        lines.append(f"  {s['name']}: starts={s['starts']} ok={done['ok']} warn={done['warn']} fail={done['fail']} "
+                     f"stopped={len(s['stopped'])} unfinished={len(s['unfinished'])} missing={len(s['missing'])}"
+                     + (f" running={len(s['running'])}" if s["running"] else "")
+                     + (f" blocked={s['blocked']}" if s["blocked"] else "")
+                     + (f" orphans={s['orphans']}" if s["orphans"] else "")
+                     + (f" bad_lines={s['bad_lines']}" if s["bad_lines"] else ""))
+        lines += [f"      ! 提早停下 {x['at']}：{x['reason'][:160]}" for x in s["stopped"]]
+        lines += [f"      ! 有開始沒結束 {at}（沒有 stop 也沒有 finish）" for at in s["unfinished"]]
+        lines += [f"      ! 該跑沒有紀錄 {day}" for day in s["missing"]]
+        if s["bad_lines"]:
+            lines.append(f"      ? 略過 {s['bad_lines']} 行讀不懂的紀錄（寫到一半斷掉或欄位不對；其餘照常計算）")
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    for phase in ("start", "stop", "finish"):
+        p = sub.add_parser(phase)
+        p.add_argument("name")
+        p.add_argument("--dir", help="紀錄資料夾（預設見說明）")
+        p.add_argument("--stale-hours", type=float, default=STALE_HOURS)
+        if phase == "start":
+            p.add_argument("--lock", action="store_true", help="上一輪還沒結束就不開始（結束代碼 4）")
+        elif phase == "stop":
+            p.add_argument("--reason", required=True)
+        else:
+            p.add_argument("--result", required=True, choices=RESULTS)
+            p.add_argument("--note")
+    p = sub.add_parser("summary")
+    p.add_argument("--dir")
+    p.add_argument("--days", type=int, default=7)
+    p.add_argument("--expected", help="「應該什麼時候跑」的小表（JSON）")
+    p.add_argument("--stale-hours", type=float, default=STALE_HOURS)
+    p.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    folder = log_dir(args.dir)
+    if args.command == "summary":
+        if args.days < 1:
+            ap.error("--days 要 1 以上")
+        result = summarize(folder, args.days, expected_path=Path(args.expected).expanduser() if args.expected else None,
+                           stale_hours=args.stale_hours)
+        print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else "\n".join(report_lines(result)))
+        return 0
+    if args.command == "stop" and not args.reason.strip():
+        ap.error("--reason 不能是空的")
+    code, messages = write_phase(folder, args.name, args.command, reason=getattr(args, "reason", None),
+                                 result=getattr(args, "result", None), note=getattr(args, "note", None),
+                                 lock=getattr(args, "lock", False), stale_hours=args.stale_hours)
+    for message in messages:
+        print(message, file=sys.stderr if message.startswith(("ERROR", "BLOCKED", "WARN")) else sys.stdout)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SCHEDULE_RUNLOG_PY_BB38CD0E30
+
+# agent-weekly-review/scripts/secrets_location_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/secrets_location_check.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/secrets_location_check.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SECRETS_LOCATION_CHECK_PY_8FE2C12BAF'
+#!/usr/bin/env python3
+"""金鑰有沒有放在該放的地方：金鑰資料夾的權限與檔名，以及幾個常見設定檔裡有沒有長得像金鑰的值。唯讀。
+
+規則是金鑰集中放在 ~/.codex/secrets（資料夾 700、檔案 600、檔名 snake_case），設定檔只寫
+「去那裡讀」。這支每週看兩件事：
+
+  1. ~/.codex/secrets：資料夾權限是不是 700、每個檔是不是 600、檔名是不是 snake_case。
+     只看權限與檔名，不打開任何一個檔。
+  2. 幾個常見位置有沒有把金鑰直接寫進去：~/.zshrc、~/.zprofile、~/.zshenv、~/.bashrc、
+     ~/.bash_profile、~/.config/agent-tools/*.env，以及三個 Agent 的設定檔（見 SCAN_FILES）。
+     不掃整個家目錄，也不掃對話紀錄（那是每月體檢的 KEY_SCAN）。
+
+命中時只印「哪個檔、第幾行、哪一種樣式」，絕不印值，也不印值的任何一段。樣式有兩類：
+已知的金鑰格式（和收集腳本的 KEY_SCAN 同一份清單），以及 named-assignment：名稱像金鑰
+（…API_KEY、…TOKEN、…SECRET、…PASSWORD）而且等號後面是一串 20 個字元以上、有字母也有數字的
+字面值（不是 $變數、不是路徑、不是 $(…) 指令）。命中只是線索，由使用者自己打開那個檔看。
+
+  secrets_location_check.py [--home DIR] [--json]
+
+輸出第一行 SECRETS_LOCATION dir=ok|warn|missing …；結束代碼一律 0（只提醒），2 是參數錯誤。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import stat
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
+
+SNAKE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*(?:\.[a-z0-9]+)?$")
+SCAN_FILES = (".zshrc", ".zprofile", ".zshenv", ".bashrc", ".bash_profile",
+              ".codex/config.toml", ".claude/settings.json", ".claude/settings.local.json", ".claude.json",
+              ".gemini/settings.json", ".gemini/config/config.json", ".gemini/config/mcp_config.json",
+              ".gemini/antigravity/mcp_config.json")
+SCAN_GLOBS = ((".config/agent-tools", "*.env"),)
+MAX_BYTES = 5 * 1024 * 1024
+NAMED = re.compile(
+    rb"""(?ix)(?<![A-Za-z0-9])["']?
+    ([A-Za-z0-9_.-]*(?:api[_-]?key|apikey|access[_-]?key|secret|token|passw(?:or)?d)[A-Za-z0-9_.-]*)
+    ["']?\s*[:=]\s*["']?([^\s"',;#]+)""")
+IGNORED_FOLDER_ENTRIES = {".DS_Store"}
+
+
+def literal_secret(value: bytes) -> bool:
+    """等號後面是不是一串寫死的字面值：夠長、有字母也有數字，而且不是變數、路徑、指令或 placeholder。"""
+    if len(value) < 20 or value[:1] in (b"$", b"~", b"/", b"<", b"{", b"%") or b"$(" in value or b"`" in value:
+        return False
+    if b"/" in value and (b"secrets/" in value or value.count(b"/") >= 2):
+        return False                            # 路徑或網址
+    return bool(re.search(rb"[A-Za-z]", value)) and bool(re.search(rb"[0-9]", value))
+
+
+def default_finder():
+    """收集腳本的已知金鑰格式清單（同一份，不另寫）；找不到時只用 named-assignment。"""
+    try:
+        import collect_weekly_signals
+        return collect_weekly_signals.find_key_formats
+    except Exception:                           # noqa: BLE001 - 單獨執行時少了鄰居也要能跑
+        return None
+
+
+def scan_bytes(data: bytes, finder=None) -> list[tuple[int, str]]:
+    """[(行號, 樣式名)]，同一行同一種樣式只列一次。回傳值裡沒有金鑰本身。"""
+    hits = set()
+    if finder is not None:
+        for pos, kind, _head, _length in finder(data):
+            hits.add((data.count(b"\n", 0, pos) + 1, kind))
+    known_lines = {line for line, _ in hits}
+    for m in NAMED.finditer(data):
+        line = data.count(b"\n", 0, m.start()) + 1
+        if line not in known_lines and literal_secret(m.group(2)):
+            hits.add((line, "named-assignment"))
+    return sorted(hits)
+
+
+def shown_name(name: str, finder=None) -> str:
+    """要印出來的檔名。檔名本身長得像金鑰（有人把金鑰當檔名存）時只留前 4 碼加星號，不把它印出來。"""
+    raw = name.encode("utf-8", "replace")
+    stem = raw.rsplit(b".", 1)[0]
+    looks = bool(finder and finder(raw)) or (not SNAKE.match(name) and (literal_secret(raw) or literal_secret(stem)))
+    return name[:4] + "****" if looks else name
+
+
+def folder_check(folder: Path, finder=None) -> dict:
+    out = {"state": "missing", "mode": None, "files": 0, "bad_mode": [], "bad_name": [], "other": []}
+    try:
+        info = folder.lstat()
+    except FileNotFoundError:
+        return out
+    except OSError as error:
+        out.update(state="warn", other=[f"讀不到資料夾（{type(error).__name__}）"])
+        return out
+    if stat.S_ISLNK(info.st_mode) or not folder.is_dir():
+        out.update(state="warn", other=["不是一般資料夾（符號連結或檔案）"])
+        return out
+    out["mode"] = f"{stat.S_IMODE(folder.stat().st_mode):03o}"
+    try:
+        entries = sorted(folder.iterdir(), key=lambda p: p.name)
+    except OSError as error:
+        out.update(state="warn", other=[f"讀不到資料夾內容（{type(error).__name__}）"])
+        return out
+    for entry in entries:
+        if entry.name in IGNORED_FOLDER_ENTRIES:
+            continue
+        shown = shown_name(entry.name, finder)
+        if shown != entry.name:
+            out["other"].append(f"{shown}: 檔名本身長得像金鑰（已遮住）；金鑰應該在檔案內容裡，檔名用服務名稱")
+        try:
+            mode = entry.lstat().st_mode
+        except OSError:
+            out["other"].append(f"{shown}: 讀不到")
+            continue
+        if stat.S_ISLNK(mode):
+            out["other"].append(f"{shown}: 是符號連結")
+            continue
+        if stat.S_ISDIR(mode):
+            if stat.S_IMODE(mode) != 0o700:
+                out["bad_mode"].append({"name": shown + "/", "mode": f"{stat.S_IMODE(mode):03o}", "want": "700"})
+            continue
+        out["files"] += 1
+        if stat.S_IMODE(mode) != 0o600:
+            out["bad_mode"].append({"name": shown, "mode": f"{stat.S_IMODE(mode):03o}", "want": "600"})
+        if not SNAKE.match(entry.name):
+            out["bad_name"].append(shown)
+    clean = out["mode"] == "700" and not (out["bad_mode"] or out["bad_name"] or out["other"])
+    out["state"] = "ok" if clean else "warn"
+    return out
+
+
+def scan_targets(home: Path) -> list[Path]:
+    files = [home / rel for rel in SCAN_FILES]
+    for folder, pattern in SCAN_GLOBS:
+        base = home / folder
+        if base.is_dir():
+            files += sorted(base.glob(pattern))
+    return files
+
+
+def check(home: Path | None = None, finder=None) -> dict:
+    home = home or Path.home()
+    finder = finder if finder is not None else default_finder()
+    out = {"folder": folder_check(home / ".codex" / "secrets", finder), "scanned": 0, "hits": [], "skipped": [],
+           "known_formats": finder is not None}
+    for f in scan_targets(home):
+        try:
+            if not f.is_file():
+                continue
+            if f.stat().st_size > MAX_BYTES:
+                out["skipped"].append({"file": str(f.relative_to(home)), "reason": "too-large"})
+                continue
+            data = f.read_bytes()
+        except OSError:
+            out["skipped"].append({"file": str(f.relative_to(home)), "reason": "unreadable"})
+            continue
+        out["scanned"] += 1
+        for line, kind in scan_bytes(data, finder):
+            out["hits"].append({"file": "~/" + str(f.relative_to(home)), "line": line, "kind": kind})
+    return out
+
+
+def report_lines(result: dict) -> list[str]:
+    folder = result["folder"]
+    lines = [f"SECRETS_LOCATION dir={folder['state']} dir_mode={folder['mode'] or 'none'} files={folder['files']} "
+             f"bad_mode={len(folder['bad_mode'])} bad_name={len(folder['bad_name'])} scanned={result['scanned']} "
+             f"hits={len(result['hits'])} skipped={len(result['skipped'])}"
+             "  (金鑰資料夾的權限與檔名，加上幾個常見設定檔裡長得像金鑰的值；只列檔名、行號與樣式名，"
+             "不印值；命中由使用者自己打開看，Agent 不讀出內容)"]
+    if folder["state"] == "missing":
+        lines.append("      ? 沒有 ~/.codex/secrets：這台還沒建立金鑰資料夾，或金鑰放在別處")
+    elif folder["mode"] not in (None, "700"):
+        lines.append(f"      ! ~/.codex/secrets 權限是 {folder['mode']}，應為 700")
+    lines += [f"      ! secrets/{x['name']} 權限是 {x['mode']}，應為 {x['want']}" for x in folder["bad_mode"]]
+    lines += [f"      ! secrets/{name} 檔名不是 snake_case" for name in folder["bad_name"]]
+    lines += [f"      ! secrets/{note}" for note in folder["other"]]
+    lines += [f"      ! {h['file']}:{h['line']} 樣式={h['kind']}" for h in result["hits"][:40]]
+    if len(result["hits"]) > 40:
+        lines.append(f"      … 另有 {len(result['hits']) - 40} 處，用 --json 看完整清單")
+    lines += [f"      skipped: ~/{s['file']} ({s['reason']})" for s in result["skipped"]]
+    if not result["known_formats"]:
+        lines.append("      ? 找不到收集腳本的金鑰格式清單，這次只用 named-assignment 一種樣式")
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--home", help="改看這個資料夾（測試用）")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    result = check(Path(args.home).expanduser() if args.home else None)
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else "\n".join(report_lines(result)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SECRETS_LOCATION_CHECK_PY_8FE2C12BAF
+
+# agent-weekly-review/scripts/system_backup_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/system_backup_check.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/system_backup_check.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SYSTEM_BACKUP_CHECK_PY_D5244639FC'
+#!/usr/bin/env python3
+"""月復盤用：這台 Mac 有沒有設定系統備份（時光機），最近一次是什麼時候。唯讀，只提醒。
+
+只跑兩個唯讀指令：`tmutil destinationinfo`（有沒有備份目的地）與 `tmutil latestbackup`
+（最近一次備份）。不啟動備份、不改任何設定，也不印備份磁碟的名稱（只印幾個與種類）。
+
+  system_backup_check.py [--max-age-days 14] [--json]
+
+輸出一行 SYSTEM_BACKUP state=…：
+  none     沒有設定系統備份（金鑰與三個 Agent 的本機設定沒有副本）
+  ok       最近一次備份在 --max-age-days 天內
+  stale    最近一次備份超過 --max-age-days 天（多半是外接碟很久沒接上）
+  unknown  有目的地但查不到最近一次的時間（常見原因：跑這支的終端機或 App 沒有「完整磁碟取用權限」，
+           或備份碟沒接上），或這台沒有 tmutil。不能寫成正常，請使用者在「系統設定 › 一般 › 時光機」看一眼
+
+環境變數 TMUTIL_BIN 可以換掉 tmutil 的路徑（測試用）。結束代碼一律 0（只提醒）；2 是參數錯誤。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
+
+MAX_AGE_DAYS = 14
+STAMP = re.compile(r"(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})")
+NO_DESTINATION = re.compile(r"no destinations? configured", re.I)
+
+
+def run_tmutil(*args: str) -> tuple[int | None, str]:
+    """(結束代碼, 標準輸出加標準錯誤)。找不到 tmutil 或逾時時結束代碼是 None。"""
+    binary = os.environ.get("TMUTIL_BIN") or "/usr/bin/tmutil"
+    try:
+        done = subprocess.run([binary, *args], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as error:
+        return None, type(error).__name__
+    return done.returncode, (done.stdout or "") + (done.stderr or "")
+
+
+def parse_destinations(text: str) -> list[str]:
+    """`tmutil destinationinfo` 的輸出裡每個目的地的種類（Local、Network…）；沒有目的地回空清單。"""
+    if NO_DESTINATION.search(text):
+        return []
+    kinds = re.findall(r"(?m)^\s*Kind\s*:\s*(\S.*?)\s*$", text)
+    if kinds:
+        return kinds
+    return ["unknown"] * len(re.findall(r"(?m)^\s*(?:Name|ID)\s*:", text)[:1])
+
+
+def parse_latest(text: str) -> dt.datetime | None:
+    """`tmutil latestbackup` 印的路徑裡的時間（…/2026-12-30-031522.backup）；看不出來回 None。"""
+    found = STAMP.findall(text)
+    if not found:
+        return None
+    try:
+        return dt.datetime(*(int(x) for x in found[-1]))
+    except ValueError:
+        return None
+
+
+def check(now: dt.datetime | None = None, max_age_days: int = MAX_AGE_DAYS, runner=run_tmutil) -> dict:
+    now = now or dt.datetime.now()
+    out = {"state": "unknown", "destinations": 0, "kinds": [], "latest": None, "age_days": None,
+           "max_age_days": max_age_days, "why": ""}
+    code, text = runner("destinationinfo")
+    if code is None:
+        out["why"] = "這台沒有 tmutil 或它沒有回應（不是 macOS？）"
+        return out
+    kinds = parse_destinations(text)
+    out.update(destinations=len(kinds), kinds=kinds)
+    if not kinds:
+        if code != 0 and not NO_DESTINATION.search(text):
+            out["why"] = "tmutil destinationinfo 失敗，看不出有沒有設定"
+            return out
+        out.update(state="none", why="沒有設定系統備份")
+        return out
+    code, text = runner("latestbackup")
+    latest = parse_latest(text) if code == 0 else None
+    if latest is None:
+        out["why"] = "有備份目的地，但查不到最近一次備份的時間（沒有完整磁碟取用權限、備份碟沒接上，或還沒備份過）"
+        return out
+    age = (now - latest).days
+    out.update(latest=latest.isoformat(timespec="minutes"), age_days=age,
+               state="stale" if now - latest > dt.timedelta(days=max_age_days) else "ok")
+    out["why"] = (f"最近一次系統備份是 {age} 天多以前，超過 {max_age_days} 天：把備份碟接上跑一次" if out["state"] == "stale"
+                  else "最近一次系統備份在期限內")
+    return out
+
+
+def report_lines(result: dict) -> list[str]:
+    kinds = ",".join(sorted(set(result["kinds"]))) or "none"
+    line = (f"SYSTEM_BACKUP state={result['state']} destinations={result['destinations']} kinds={kinds} "
+            f"latest={result['latest'] or 'none'} age_days={'none' if result['age_days'] is None else result['age_days']}"
+            f"  ({result['why']}；唯讀，只看這台電腦)")
+    lines = [line]
+    if result["state"] in ("none", "stale", "unknown"):
+        mark = {"none": "沒有設定系統備份：金鑰資料夾與三個 Agent 的本機設定沒有副本，資料層快照只涵蓋同步資料夾",
+                "stale": f"系統備份超過 {result['max_age_days']} 天沒有更新",
+                "unknown": "系統備份的狀態查不出來，不能當成正常"}[result["state"]]
+        lines.append(f"      ! {mark}；列進月復盤，由使用者決定怎麼處理")
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--max-age-days", type=int, default=MAX_AGE_DAYS)
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    if args.max_age_days < 1:
+        ap.error("--max-age-days 要 1 以上")
+    result = check(max_age_days=args.max_age_days)
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else "\n".join(report_lines(result)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SYSTEM_BACKUP_CHECK_PY_D5244639FC
+
+# agent-weekly-review/scripts/tool_inventory_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/tool_inventory_check.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/tool_inventory_check.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_TOOL_INVENTORY_CHECK_PY_F0868FF91D'
+#!/usr/bin/env python3
+"""月復盤用：兩份工具清單和這台電腦實際裝的東西對不對得上。唯讀，只提醒，不改任何清單。
+
+比對的兩邊：
+  文件  <sync-root>/knowledge/我的工具清單.md 與 我的 AI 能幹清單.md
+  本機  Homebrew 的 cask 與頂層 formula（`brew list --cask -1`、`brew leaves`；沒有 leaves 就用
+        `brew list --formula -1`）、/Applications 與 ~/Applications 的 App 名稱，
+        以及 `claude mcp list` 列出的 MCP 伺服器名稱（有 claude 指令時；--no-mcp 可跳過，
+        它會逐一連線檢查，比較慢）
+
+列出兩種落差：
+  裝了沒記  本機有、兩份清單的文字裡都找不到這個名稱（不分大小寫；空白、連字號、底線視為相同）
+  記了沒裝  清單裡寫了 `/Applications/某某.app` 這種路徑、但那個 App 不在；或寫成「`名稱`（Homebrew…」
+            或「brew install 名稱」，而這個名稱既不在 Homebrew 的安裝清單、PATH 上也找不到
+            （「已淘汰」「未來想評估」兩節不算）
+
+兩份清單是白話寫的，這支只做字面比對：系統內建或順手裝的小工具出現在「裝了沒記」很正常，
+由使用者決定哪些值得記；不想再被提醒的名稱寫進 --ignore 指的檔（一行一個）。
+
+  tool_inventory_check.py --sync-root DIR [--ignore FILE] [--no-mcp] [--json]
+
+結束代碼一律 0（只提醒）；2 是參數錯誤或兩份清單都讀不到。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
+
+DOCS = ("我的工具清單.md", "我的 AI 能幹清單.md")
+SKIP_SECTIONS = ("已淘汰", "未來想評估", "待整合", "範本")
+APP_PATH = re.compile(r"(?:/Applications|~/Applications)/([^`\n/]+?\.app)\b")
+# 只認兩種寫法，免得把同一行的其他反引號字樣也當成 Homebrew 套件：`名稱`（Homebrew…）與 brew install 名稱
+BREW_CLAIM = re.compile(r"`([A-Za-z0-9][A-Za-z0-9+._@-]{1,40})`\s*[（(]\s*(?:Homebrew|brew)\b"
+                        r"|\bbrew\s+install\s+(?:--cask\s+)?([A-Za-z0-9][A-Za-z0-9+._@-]{1,40})", re.I)
+MCP_LINE = re.compile(r"^([A-Za-z0-9][\w .:@/-]*?):\s+\S")
+NOT_A_TOOL = {"brew", "homebrew", "npm", "uv", "pip", "sudo", "cask", "formula"}
+
+
+def norm(name: str) -> str:
+    return re.sub(r"[\s_\-]+", "", name).lower()
+
+
+def run_lines(argv: list[str], timeout: int = 60) -> list[str] | None:
+    """指令的輸出一行一個；找不到指令、失敗或逾時回 None（這一類就標成查不到，不當成空的）。"""
+    if shutil.which(argv[0]) is None:
+        return None
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return [line.strip() for line in done.stdout.splitlines() if line.strip()]
+
+
+def local_inventory(home: Path | None = None, with_mcp: bool = True, runner=run_lines,
+                    app_dirs: list[Path] | None = None) -> dict:
+    home = home or Path.home()
+    leaves = runner(["brew", "leaves"])
+    formula_all = runner(["brew", "list", "--formula", "-1"])
+    casks = runner(["brew", "list", "--cask", "-1"])
+    apps: list[str] | None = []
+    for folder in app_dirs if app_dirs is not None else [Path("/Applications"), home / "Applications"]:
+        try:
+            apps += sorted(p.name[:-4] for p in folder.iterdir() if p.name.endswith(".app"))
+        except FileNotFoundError:
+            continue
+        except OSError:
+            apps = None
+            break
+    mcp = None
+    if with_mcp:
+        listed = runner(["claude", "mcp", "list"], 120)
+        if listed is not None:
+            mcp = sorted({m.group(1).strip() for m in (MCP_LINE.match(line) for line in listed) if m
+                          and not m.group(1).lower().startswith(("checking", "claude.ai"))})
+    return {"formula": leaves if leaves is not None else formula_all,
+            "formula_source": "leaves" if leaves is not None else ("list" if formula_all is not None else None),
+            "formula_all": formula_all, "cask": casks, "app": apps, "mcp": mcp, "mcp_skipped": not with_mcp}
+
+
+def read_docs(sync_root: Path) -> dict:
+    """{檔名: 文字}；讀不到的檔不在裡面。"""
+    texts = {}
+    for name in DOCS:
+        try:
+            texts[name] = (sync_root / "knowledge" / name).read_text(encoding="utf-8")
+        except OSError:
+            continue
+    return texts
+
+
+def listed_claims(texts: dict) -> list[dict]:
+    """清單裡「說裝了」而且查得出來的項目：App 路徑，以及寫了 Homebrew 的那一行裡用反引號標的名稱。"""
+    claims = []
+    for doc, text in texts.items():
+        skipping = False
+        for number, line in enumerate(text.splitlines(), 1):
+            if line.startswith("#"):
+                skipping = any(word in line for word in SKIP_SECTIONS)
+                continue
+            if skipping:
+                continue
+            for m in APP_PATH.finditer(line):
+                claims.append({"kind": "app", "name": m.group(1)[:-4], "doc": doc, "line": number})
+            for m in BREW_CLAIM.finditer(line):
+                word = m.group(1) or m.group(2)
+                if word.lower() not in NOT_A_TOOL:
+                    claims.append({"kind": "brew", "name": word, "doc": doc, "line": number})
+    return claims
+
+
+def compare(texts: dict, local: dict, ignore: set[str] | None = None, which=shutil.which) -> dict:
+    ignore = {norm(x) for x in (ignore or set())}
+    haystack = norm("\n".join(texts.values()))
+    out = {"installed_not_listed": {}, "listed_not_installed": [], "unavailable": [],
+           "counts": {}, "formula_source": local.get("formula_source")}
+    for kind in ("cask", "formula", "app", "mcp"):
+        names = local.get(kind)
+        if names is None:
+            if not (kind == "mcp" and local.get("mcp_skipped")):      # 自己說不查的不算查不到
+                out["unavailable"].append(kind)
+            continue
+        out["counts"][kind] = len(names)
+        missing = [n for n in names if norm(n) and norm(n) not in haystack and norm(n) not in ignore]
+        if missing:
+            out["installed_not_listed"][kind] = missing
+    apps = {norm(a) for a in local.get("app") or []}
+    brewed = {norm(x) for x in (local.get("formula_all") or []) + (local.get("cask") or []) + (local.get("formula") or [])}
+    seen = set()
+    for claim in listed_claims(texts):
+        key = (claim["kind"], norm(claim["name"]))
+        if key in seen or key[1] in ignore:
+            continue
+        seen.add(key)
+        if claim["kind"] == "app":
+            if local.get("app") is not None and key[1] not in apps:
+                out["listed_not_installed"].append(claim)
+        elif local.get("formula_all") is not None or local.get("cask") is not None:
+            if key[1] not in brewed and which(claim["name"]) is None:
+                out["listed_not_installed"].append(claim)
+    return out
+
+
+def report_lines(result: dict, docs_read: list[str]) -> list[str]:
+    counts = result["counts"]
+    not_listed = sum(len(v) for v in result["installed_not_listed"].values())
+    lines = [f"TOOL_INVENTORY docs={len(docs_read)} "
+             + " ".join(f"{k}={counts[k]}" for k in ("cask", "formula", "app", "mcp") if k in counts)
+             + f" unavailable={','.join(result['unavailable']) or 'none'} installed_not_listed={not_listed} "
+             f"listed_not_installed={len(result['listed_not_installed'])}"
+             "  (兩份工具清單對本機實際安裝，只做字面比對、只提醒；formula 用 "
+             f"{result['formula_source'] or '查不到'}；要不要記進清單由使用者決定)"]
+    for kind, names in result["installed_not_listed"].items():
+        shown = "、".join(names[:40]) + (f" …另有 {len(names) - 40} 個" if len(names) > 40 else "")
+        lines.append(f"      裝了沒記 {kind}（{len(names)}）：{shown}")
+    for claim in result["listed_not_installed"][:40]:
+        what = f"/Applications/{claim['name']}.app" if claim["kind"] == "app" else f"`{claim['name']}`（Homebrew）"
+        lines.append(f"      記了沒裝 {what}：{claim['doc']} 第 {claim['line']} 行")
+    for kind in result["unavailable"]:
+        lines.append(f"      ? {kind} 這一類這次查不到（沒有那個指令、失敗或逾時），沒有比對")
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sync-root", required=True)
+    ap.add_argument("--ignore", help="不想再被提醒的名稱，一行一個（# 開頭是註解）")
+    ap.add_argument("--no-mcp", action="store_true", help="不跑 claude mcp list")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    texts = read_docs(Path(args.sync_root).expanduser())
+    if not texts:
+        print("ERROR 兩份工具清單都讀不到，確認 --sync-root", file=sys.stderr)
+        return 2
+    ignore: set[str] = set()
+    if args.ignore:
+        try:
+            ignore = {line.strip() for line in Path(args.ignore).expanduser().read_text(encoding="utf-8").splitlines()
+                      if line.strip() and not line.startswith("#")}
+        except OSError as error:
+            print(f"ERROR 讀不到 --ignore：{error}", file=sys.stderr)
+            return 2
+    result = compare(texts, local_inventory(with_mcp=not args.no_mcp), ignore)
+    if args.json:
+        print(json.dumps({"docs": sorted(texts), **result}, ensure_ascii=False, indent=2))
+    else:
+        print("\n".join(report_lines(result, sorted(texts))))
+        for name in DOCS:
+            if name not in texts:
+                print(f"      ? 讀不到 {name}，只比對了另一份")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_TOOL_INVENTORY_CHECK_PY_F0868FF91D
 
 # agent-weekly-review/tests/test_calendar_audit.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_calendar_audit.py")"
@@ -3757,7 +5913,8 @@ class RepeatRuleTest(unittest.TestCase):
                                "DTEND;TZID=Asia/Taipei:20260105T100000\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=-1"),
                            "2026-01-01", "2026-12-31")
         self.assertEqual(result["total_hours"], 1.0)
-        self.assertTrue(any("BYSETPOS" in w and "月底盤點" in w for w in result["warnings"]), result["warnings"])
+        self.assertTrue(any("BYSETPOS" in w and "[start=2026-01-05T09:00 id=a]" in w for w in result["warnings"]), result["warnings"])
+        self.assertNotIn("月底盤點", " ".join(result["warnings"]))       # a WARN line names the event without its title
         self.assertEqual(ca.unsupported_reason(ca.parse_rrule("FREQ=HOURLY")), "FREQ=HOURLY")
         self.assertIsNone(ca.unsupported_reason(ca.parse_rrule("FREQ=WEEKLY;BYDAY=MO;WKST=SU")))
 
@@ -4045,7 +6202,8 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertEqual(len(notes), 1, result["warnings"])
         self.assertIn("a date on a timed event", notes[0])
         self.assertIn("1 occurrence(s) left out", notes[0])
-        self.assertIn("lastfri", notes[0])
+        self.assertIn("start=2026-01-30T09:00", notes[0])
+        self.assertNotIn("lastfri", notes[0])
         lines = "\n".join(ca.report_lines(result))
         self.assertIn("WARN EXDATE of another kind", lines)
         exact = self.ics_audit(ics(self.LAST_FRIDAY + "EXDATE;TZID=Asia/Taipei:20260227T090000"), "2026-01-01", "2026-12-31")
@@ -4182,6 +6340,340 @@ class CommandLineTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_CALENDAR_AUDIT_PY_8183B0C8D3
+
+# agent-weekly-review/tests/test_calendar_inputs.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_calendar_inputs.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_calendar_inputs.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_CALENDAR_INPUTS_PY_7AF90D2B36'
+"""calendar_audit.py：2027-01-01 實測後補的部分。Windows 時區名稱、Exchange 把全天系列的改期寫成有時間、
+多本行事曆分本統計與「哪幾本算自己的」、MCP 回的文字清單、規則檔錯誤訊息、預設分類、標題不進對話。
+
+全部用這裡寫的假資料。最後一個類別是選配：這台電腦有實測時下載的公開 .ics 才跑（21 組），沒有就跳過。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "calendar_audit.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+import calendar_audit as ca  # noqa: E402
+
+TPE = ZoneInfo("Asia/Taipei")
+NO_RULES = {"categories": [], "default": ca.UNSORTED}
+
+
+def ics(*events: str, name: str = "") -> str:
+    head = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + (f"X-WR-CALNAME:{name}\r\n" if name else "")
+    return head + "".join("BEGIN:VEVENT\r\n" + e.strip().replace("\n", "\r\n") + "\r\nEND:VEVENT\r\n"
+                          for e in events) + "END:VCALENDAR\r\n"
+
+
+def audit(text: str, start: str, end: str, zone=TPE, **options) -> dict:
+    warnings: list = []
+    events, unreadable = ca.read_ics(text, zone, warnings)
+    return ca.audit(events, dt.date.fromisoformat(start), dt.date.fromisoformat(end), zone, NO_RULES,
+                    unreadable=unreadable, warnings=warnings, **options)
+
+
+class WindowsZoneNames(unittest.TestCase):
+    def test_common_windows_names_map_to_the_iana_zone(self):
+        for name, iana in (("Taipei Standard Time", "Asia/Taipei"), ("China Standard Time", "Asia/Shanghai"),
+                           ("Pacific Standard Time", "America/Los_Angeles"), ("W. Europe Standard Time", "Europe/Berlin"),
+                           ("Tokyo Standard Time", "Asia/Tokyo"), ("GMT Standard Time", "Europe/London"),
+                           ('"Eastern Standard Time"', "America/New_York"), ("pacific standard time", "America/Los_Angeles")):
+            self.assertEqual(str(ca.zone_of(name, None)), iana, name)
+        self.assertEqual(len(ca.WINDOWS_ZONES), len({k.lower() for k in ca.WINDOWS_ZONES}))
+        for iana in set(ca.WINDOWS_ZONES.values()):
+            ZoneInfo(iana)                                   # every target is a zone this Python knows
+
+    def test_a_pacific_meeting_lands_on_the_right_taipei_day(self):
+        text = ics("UID:a\nSUMMARY:standup\nDTSTART;TZID=Pacific Standard Time:20200915T183000\n"
+                   "DTEND;TZID=Pacific Standard Time:20200915T190000")
+        same_day = audit(text, "2020-09-15", "2020-09-15")
+        next_day = audit(text, "2020-09-16", "2020-09-16")
+        self.assertEqual((same_day["total_hours"], next_day["total_hours"]), (0.0, 0.5))   # 18:30 PDT 是台北隔天 09:30
+        self.assertEqual(same_day["warnings"] + next_day["warnings"], [])
+
+    def test_a_display_name_with_an_offset_uses_that_offset_and_says_so(self):
+        text = ics('UID:a\nSUMMARY:call\nDTSTART;TZID="(GMT+10:00) Somewhere Else":20201028T133000\n'
+                   'DTEND;TZID="(GMT+10:00) Somewhere Else":20201028T150000')
+        got = audit(text, "2020-10-28", "2020-10-28")
+        self.assertEqual(got["total_hours"], 1.5)            # 13:30 at +10:00 is 11:30 in Taipei, same day
+        self.assertTrue(any("UTC+10:00" in w and "daylight" in w for w in got["warnings"]), got["warnings"])
+        for shown, iana in (('"(GMT+10:00) Canberra, Melbourne, Sydney"', "Australia/Sydney"),
+                            ("(UTC-05:00) Eastern Time (US and Canada)", "America/New_York"),
+                            ("(UTC-05:00) Eastern Time (US & Canada)", "America/New_York"),
+                            ("(GMT+10.00) Canberra/Melbourne/Sydney", "Australia/Sydney"), ("(UTC+08:00) Taipei", "Asia/Taipei")):
+            self.assertEqual(str(ca.zone_of(shown, None)), iana, shown)      # the place, so summer time is right
+        early = ics('UID:a\nSUMMARY:call\nDTSTART;TZID="(UTC-05:00) Eastern Time (US & Canada)":20201102T133000\n'
+                    'DTEND;TZID="(UTC-05:00) Eastern Time (US & Canada)":20201102T150000')
+        self.assertEqual(audit(early, "2020-11-03", "2020-11-03")["total_hours"], 1.5)     # 台北是隔天 02:30
+
+    def test_a_name_nobody_knows_still_warns_and_never_passes_quietly(self):
+        text = ics("UID:a\nSUMMARY:x\nDTSTART;TZID=Customized Time Zone:20261005T090000\nDTEND;TZID=Customized Time Zone:20261005T100000")
+        got = audit(text, "2026-10-05", "2026-10-05")
+        self.assertEqual(got["total_hours"], 1.0)
+        self.assertTrue(any("unknown time zone 'Customized Time Zone'" in w for w in got["warnings"]))
+
+
+class ExchangeMovedAllDay(unittest.TestCase):
+    SERIES = ("RRULE:FREQ=WEEKLY;UNTIL=20260817T220000Z;INTERVAL=1;BYDAY=TU,TH;WKST=MO\nUID:moved\nSUMMARY:全天系列\n"
+              "DTSTART;VALUE=DATE:20260219\nDTEND;VALUE=DATE:20260220")
+    MOVED = ("UID:moved\nRECURRENCE-ID;TZID=W. Europe Standard Time:20260226T000000\nSUMMARY:全天系列\n"
+             "DTSTART;VALUE=DATE:20260227\nDTEND;VALUE=DATE:20260228")
+
+    def days(self, start, end, moved=None):
+        got = audit(ics(self.SERIES, moved or self.MOVED), start, end, ZoneInfo("Europe/Berlin"))
+        return sum(got["all_day_days"].values()), got["stats"]["occurrences"], got["warnings"]
+
+    def test_the_moved_day_is_counted_once_and_the_reading_is_named(self):
+        days, occurrences, warnings = self.days("2026-02-26", "2026-02-27")
+        self.assertEqual((days, occurrences), (1, 1))
+        self.assertTrue(any("RECURRENCE-ID" in w and "that day" in w for w in warnings), warnings)
+        self.assertEqual(self.days("2026-02-26", "2026-02-26")[0], 0)          # 02-26 那次已經移走
+        self.assertEqual(self.days("2026-02-27", "2026-02-27")[0], 1)
+        self.assertEqual(self.days("2026-02-19", "2026-03-05")[0], 5)          # 19、24、(26→27)、3/3、3/5
+
+    def test_written_as_a_date_it_was_already_right_and_has_no_warning(self):
+        as_date = self.MOVED.replace("RECURRENCE-ID;TZID=W. Europe Standard Time:20260226T000000",
+                                     "RECURRENCE-ID;VALUE=DATE:20260226")
+        days, _, warnings = self.days("2026-02-26", "2026-02-27", as_date)
+        self.assertEqual((days, warnings), (1, []))
+
+    def test_a_date_on_a_timed_series_is_read_as_that_day_too(self):
+        series = "UID:t\nSUMMARY:課\nDTSTART;TZID=Asia/Taipei:20260302T090000\nDTEND;TZID=Asia/Taipei:20260302T100000\nRRULE:FREQ=DAILY;COUNT=3"
+        moved = "UID:t\nRECURRENCE-ID;VALUE=DATE:20260303\nSUMMARY:課（改下午）\nDTSTART;TZID=Asia/Taipei:20260303T140000\nDTEND;TZID=Asia/Taipei:20260303T160000"
+        got = audit(ics(series, moved), "2026-03-02", "2026-03-04")
+        self.assertEqual((got["total_hours"], got["stats"]["occurrences"]), (4.0, 3))
+        self.assertTrue(any("RECURRENCE-ID" in w for w in got["warnings"]))
+
+
+MCP_TEXT = '''Successfully retrieved 4 events from calendar 'family@example.com' for user@example.com:
+- "數學課" (Starts: 2026-12-31T16:00:00+08:00 [Asia/Taipei; weekday: Thursday; ISO weekday: 4], Ends: 2026-12-31T17:30:00+08:00 [Asia/Taipei; weekday: Thursday; ISO weekday: 4]) ID: abc123 | Link: https://calendar.example.com/event?eid=abc
+- "晚餐 (和王小明), 地點未定" (Starts: 2026-12-30T10:00:00Z, Ends: 2026-12-30T12:00:00Z) ID: def456 | Link: https://calendar.example.com/event?eid=def
+- "元旦" (Starts: 2027-01-01, Ends: 2027-01-02) ID: ghi789 | Link: https://calendar.example.com/event?eid=ghi
+- "" (Starts: 2026-12-29T09:00:00+08:00, Ends: 2026-12-29T09:30:00+08:00) ID: jkl | Link: https://calendar.example.com/event?eid=jkl
+'''
+
+
+class Cli(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def file(self, name: str, text: str) -> str:
+        path = self.tmp / name
+        path.write_text(text, encoding="utf-8")
+        return str(path)
+
+    def run_cli(self, *args: str, config: str | None = None) -> subprocess.CompletedProcess:
+        env = {**os.environ, "CALENDAR_AUDIT_CONFIG": config or str(self.tmp / "no-config.json")}
+        return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True, timeout=60, env=env)
+
+    WINDOW = ("--start", "2026-12-01", "--end", "2027-01-01")
+
+
+class McpText(Cli):
+    def test_the_text_list_is_read_directly(self):
+        run = self.run_cli(self.file("events.txt", MCP_TEXT), *self.WINDOW, "--json")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        data = json.loads(run.stdout)
+        self.assertEqual((data["total_hours"], data["stats"]["events_read"], data["all_day_days"]),
+                         (4.0, 4, {ca.UNSORTED: 1}))
+        self.assertEqual([row["calendar"] for row in data["by_calendar"]], ["family@example.com"])
+
+    def test_content_that_reads_as_no_event_is_an_error_not_an_empty_table(self):
+        for name, text in (("a.txt", "- 數學課 Starts: 2026-12-31T16:00 Ends: 17:30\n- 晚餐 Starts 12/30\n"),
+                           ("b.txt", MCP_TEXT.replace("retrieved 4 events", "retrieved 6 events")),
+                           ("c.txt", MCP_TEXT + '- "壞的" (Starts: tomorrow, Ends: later) ID: x\n')):
+            run = self.run_cli(self.file(name, text), *self.WINDOW)
+            self.assertEqual(run.returncode, 2, name)
+            self.assertIn("ERROR", run.stderr)
+            self.assertNotIn("數學課", run.stderr)           # the message names no title
+        none = self.run_cli(self.file("none.txt", "No events found in calendar 'x@example.com' for the given range.\n"), *self.WINDOW)
+        self.assertEqual(none.returncode, 1)
+
+
+def cal_json(name: str, *rows) -> str:
+    return json.dumps([{"title": t, "start": s, "end": e, "calendar": name} for t, s, e in rows], ensure_ascii=False)
+
+
+class SeveralCalendars(Cli):
+    def files(self):
+        mine = self.file("mine.json", cal_json("我的", ("寫稿", "2026-12-07T09:00:00+08:00", "2026-12-07T12:00:00+08:00"),
+                                               ("開會", "2026-12-08T09:00:00+08:00", "2026-12-08T10:00:00+08:00")))
+        kids = self.file("kids.json", cal_json("孩子", ("鋼琴", "2026-12-07T09:00:00+08:00", "2026-12-07T19:00:00+08:00")))
+        return mine, kids
+
+    def test_without_a_choice_each_calendar_is_listed_and_nothing_is_added_up(self):
+        run = self.run_cli(*self.files(), *self.WINDOW)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("有 2 本行事曆", run.stdout)
+        self.assertIn("不加總", run.stdout)
+        self.assertIn("=== CALENDAR 我的", run.stdout)
+        self.assertIn("=== CALENDAR 孩子", run.stdout)
+        self.assertIn("TOTAL hours=4.0", run.stdout)
+        self.assertIn("TOTAL hours=10.0", run.stdout)
+        self.assertNotIn("hours=14.0", run.stdout)
+        data = json.loads(self.run_cli(*self.files(), *self.WINDOW, "--json").stdout)
+        self.assertEqual((data["combined"], data["total_hours"]), (False, None))
+        self.assertEqual({row["calendar"]: row["total_hours"] for row in data["by_calendar"]}, {"我的": 4.0, "孩子": 10.0})
+
+    def test_mine_counts_only_the_named_calendars_and_still_lists_the_rest(self):
+        run = self.run_cli(*self.files(), *self.WINDOW, "--mine", "我的")
+        self.assertIn("MINE calendars=我的", run.stdout)
+        self.assertIn("TOTAL hours=4.0 distinct_hours=4.0", run.stdout)
+        self.assertRegex(run.stdout, r"BY_CALENDAR[^\n]*\n(?:.*\n)*?\s+孩子\s+mine=no\s+hours=10\.0")
+        self.assertRegex(run.stdout, r"\s+我的\s+mine=yes\s+hours=4\.0")
+        config = self.file("config.json", json.dumps({"mine": ["我的"]}))
+        saved = self.run_cli(*self.files(), *self.WINDOW, config=config)
+        self.assertIn("MINE calendars=我的", saved.stdout)
+        self.assertIn("設定檔", saved.stdout)
+        stale = self.file("stale.json", json.dumps({"mine": ["別台電腦的行事曆"]}))
+        ignored = self.run_cli(*self.files(), *self.WINDOW, config=stale)
+        self.assertIn("不加總", ignored.stdout)
+        self.assertIn("WARN", ignored.stdout)
+        wrong = self.run_cli(*self.files(), *self.WINDOW, "--mine", "沒有這本")
+        self.assertEqual(wrong.returncode, 2)
+
+    def test_list_calendars_prints_names_and_counts_only(self):
+        run = self.run_cli(*self.files(), "--list-calendars")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertRegex(run.stdout, r"我的\s+events=2")
+        self.assertRegex(run.stdout, r"孩子\s+events=1")
+        self.assertNotIn("鋼琴", run.stdout)
+
+    def test_a_label_names_a_file_that_has_no_calendar_name(self):
+        path = self.file("plain.ics", ics("UID:a\nSUMMARY:x\nDTSTART:20261207T010000Z\nDTEND:20261207T020000Z"))
+        run = self.run_cli(f"工作={path}", *self.WINDOW)
+        self.assertRegex(run.stdout, r"工作\s+mine=unset\s+hours=1\.0")
+        single = self.run_cli(path, *self.WINDOW)
+        self.assertIn("TOTAL hours=1.0 distinct_hours=1.0", single.stdout)          # 一本時照舊有合計
+        self.assertIn("BY_CALENDAR", single.stdout)
+
+
+class SmallThings(Cli):
+    ALLDAY = ics("UID:a\nSUMMARY:研習\nDTSTART;VALUE=DATE:20261207\nDTEND;VALUE=DATE:20261209",
+                 "UID:b\nSUMMARY:課\nDTSTART:20261207T010000Z\nDTEND:20261207T040000Z")
+
+    def test_all_day_hours_are_kept_apart_from_distinct(self):
+        run = self.run_cli(self.file("a.ics", self.ALLDAY), *self.WINDOW, "--all-day-hours", "6")
+        self.assertIn("TOTAL hours=15.0 (timed=3.0 all_day=12.0) distinct_hours=3.0", run.stdout)
+        self.assertIn("distinct 只看有時間的活動", run.stdout)
+        data = json.loads(self.run_cli(self.file("a.ics", self.ALLDAY), *self.WINDOW, "--all-day-hours", "6", "--json").stdout)
+        self.assertEqual((data["timed_hours"], data["all_day_hours_total"], data["distinct_hours"]), (3.0, 12.0, 3.0))
+
+    def test_rule_file_mistakes_say_what_is_wrong(self):
+        cal = self.file("a.ics", self.ALLDAY)
+        for text, words in (('{"categories": "教學"}', "must be a list"), ('{"categories": [{"keywords": ["課"]}]}', 'category 1 has no "name"'),
+                            ("not json", "not JSON"), ('["教學"]', "must be an object"), ('{"default": "其他"}', 'no "categories"'),
+                            ('{"categories": [{"name": "教學", "keywords": "課"}]}', '"keywords" of category 1 must be a list')):
+            run = self.run_cli(cal, *self.WINDOW, "--categories", self.file("r.json", text))
+            self.assertEqual(run.returncode, 2, text)
+            self.assertIn(words, run.stderr, text)
+
+    def test_default_categories_are_neutral_and_marked_unconfirmed(self):
+        run = self.run_cli(self.file("a.ics", self.ALLDAY), *self.WINDOW, "--default-categories")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("預設分類", run.stdout)
+        self.assertIn("未經本人確認", run.stdout)
+        self.assertNotIn("沒有給 --categories", run.stdout)
+        self.assertRegex(run.stdout, r"教學與課程\s+3\.0")
+        both = self.run_cli(self.file("a.ics", self.ALLDAY), "--default-categories", "--categories", "x.json")
+        self.assertEqual(both.returncode, 2)
+
+    def test_warn_lines_and_json_never_carry_a_title_and_the_file_says_which_is_which(self):
+        secret = "私人標題不可外流"
+        cal = self.file("w.ics", ics(f"UID:abcdefgh-1234\nSUMMARY:{secret}\nDTSTART;TZID=Asia/Taipei:20261207T090000\n"
+                                     "DTEND;TZID=Asia/Taipei:20261207T100000\nRRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=-1\n"
+                                     "RDATE;VALUE=PERIOD:20261210T010000Z/20261210T020000Z", name="工作"))
+        out = self.tmp / "t.txt"
+        for extra in ((), ("--json",)):
+            run = self.run_cli(cal, *self.WINDOW, *extra)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertNotIn(secret, run.stdout + run.stderr)
+            self.assertIn("[cal=工作 start=2026-12-07T09:00 id=abcdefgh]", run.stdout)
+            self.assertIn("not expanded", run.stdout)
+        run = self.run_cli(cal, *self.WINDOW, "--titles-out", str(out))            # 不必加 --titles
+        self.assertNotIn(secret, run.stdout + run.stderr)
+        self.assertIn(f"[cal=工作 start=2026-12-07T09:00 id=abcdefgh]  {secret}", out.read_text(encoding="utf-8"))
+        shown = self.run_cli(cal, *self.WINDOW, "--titles", "3")                    # 明確要求才印
+        self.assertIn(secret, shown.stdout)
+
+    def test_titles_go_to_a_file_not_to_the_conversation(self):
+        out = self.tmp / "titles.txt"
+        run = self.run_cli(self.file("a.ics", self.ALLDAY), *self.WINDOW, "--titles", "5", "--titles-out", str(out))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("課", run.stdout.replace("--titles", ""))
+        self.assertIn(str(out), run.stdout)
+        self.assertIn("課", out.read_text(encoding="utf-8"))
+        self.assertEqual(out.stat().st_mode & 0o777, 0o600)
+
+
+SAMPLES = Path(os.environ.get("CALENDAR_AUDIT_SAMPLES") or
+               Path.home() / ".local/share/agent-tools/cache/實測-20270101/t6-自找素材/ics")
+# (file, start, end, zone, occurrences, hours, all-day days): the numbers an independent expander gave on 2027-01-01.
+EXPECTED = [
+    ("apple-us-holiday.ics", "2026-01-01", "2026-12-31", "America/New_York", 46, 0, 46),
+    ("apple-tw_zh.ics", "2026-01-01", "2026-12-31", "Asia/Taipei", 54, 0, 54),
+    ("google-tw-holiday.ics", "2026-01-01", "2026-12-31", "Asia/Taipei", 33, 0, 33),
+    ("apple-icloud-calconnect.ics", "2019-03-01", "2019-03-31", "America/Los_Angeles", 14, 12.0, 0),
+    ("apple-icloud-calconnect.ics", "2018-01-01", "2018-12-31", "America/Los_Angeles", 221, 196.0, 14),
+    ("apple-icloud-calconnect.ics", "2021-01-01", "2022-12-31", "Asia/Taipei", 277, 226.0, 30),
+    ("apple-icloud-spectrum.ics", "2025-11-01", "2026-12-31", "Europe/Berlin", 10, 30.0, 0),
+    ("google-kubernetes.ics", "2026-12-07", "2026-12-13", "America/Los_Angeles", 40, 32.9, 0),
+    ("google-kubernetes.ics", "2026-03-01", "2026-03-31", "America/Los_Angeles", 152, 123.47, 1),
+    ("google-kubernetes.ics", "2024-10-28", "2024-11-10", "Asia/Taipei", 54, 39.17, 0),
+    ("outlook-uvm-1.ics", "2025-01-01", "2027-12-31", "America/New_York", 1, 0, 7),
+    ("outlook-uvm-2.ics", "2026-07-01", "2027-06-30", "America/New_York", 51, 0, 51),
+    ("outlook-uvm-3.ics", "2025-07-01", "2027-06-30", "America/New_York", 17, 0, 17),
+    ("node-ical-fixtures/ms_timezones.ics", "2020-07-01", "2021-03-31", "Asia/Taipei", 137, 69.0, 0),
+    ("node-ical-fixtures/ms_timezones.ics", "2020-07-01", "2021-03-31", "America/Los_Angeles", 137, 69.0, 0),
+    ("node-ical-fixtures/outlook-custom-tz-exdate.ics", "2026-10-01", "2026-11-30", "Asia/Taipei", 5, 5.0, 0),
+    ("node-ical-fixtures/outlook-custom-tz-exdate.ics", "2026-10-01", "2026-11-30", "America/New_York", 5, 5.0, 0),
+    ("node-ical-fixtures/Office-2012-owa.ics", "2000-01-01", "2030-12-31", "Asia/Taipei", 89, 133.5, 0),
+    ("node-ical-fixtures/exchange_whole_day_moved_recurrence.ics", "2000-01-01", "2030-12-31", "Europe/Berlin", 52, 0, 52),
+    ("node-ical-fixtures/windows-quoted-tz-rrule.ics", "2000-01-01", "2030-12-31", "America/New_York", 10, 40.0, 0),
+    ("node-ical-fixtures/tentative-apple-calendar.ics", "2000-01-01", "2030-12-31", "America/Vancouver", 3, 2.83, 0),
+]
+
+
+@unittest.skipUnless(SAMPLES.is_dir(), "the public .ics samples are not on this computer (set CALENDAR_AUDIT_SAMPLES)")
+class PublicSamples(unittest.TestCase):
+    def test_all_21_windows_match_the_independent_count(self):
+        self.assertEqual(len(EXPECTED), 21)
+        wrong = []
+        for name, start, end, zone_name, occurrences, hours, days in EXPECTED:
+            zone = ZoneInfo(zone_name)
+            events, unreadable, warnings = ca.load_events(SAMPLES / name, zone)
+            got = ca.audit(events, dt.date.fromisoformat(start), dt.date.fromisoformat(end), zone, NO_RULES,
+                           include_long=True, unreadable=unreadable, warnings=warnings)
+            seen = (got["stats"]["occurrences"], round(got["total_hours"], 2), sum(got["all_day_days"].values()))
+            if seen != (occurrences, hours, days):
+                wrong.append((name, start, zone_name, seen, (occurrences, hours, days)))
+        self.assertEqual(wrong, [])
+
+    def test_the_pacific_meeting_in_the_outlook_sample_is_on_the_taipei_next_day(self):
+        zone = ZoneInfo("Asia/Taipei")
+        events, unreadable, warnings = ca.load_events(SAMPLES / "node-ical-fixtures/ms_timezones.ics", zone)
+        day = dt.date(2020, 9, 15)
+        got = ca.audit(events, day, day, zone, NO_RULES, unreadable=unreadable, warnings=warnings)
+        self.assertEqual((got["stats"]["occurrences"], got["total_hours"]), (1, 0.5))
+        self.assertFalse(any("Pacific Standard Time" in w for w in got["warnings"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_CALENDAR_INPUTS_PY_7AF90D2B36
 
 # agent-weekly-review/tests/test_collect_weekly_signals.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_collect_weekly_signals.py")"
@@ -5048,6 +7540,192 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_COLLECT_WEEKLY_SIGNALS_PY_98F2969BD6
 
+# agent-weekly-review/tests/test_review_helpers.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_review_helpers.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_review_helpers.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_REVIEW_HELPERS_PY_501FCA1400'
+"""月復盤與確認關卡的小輔助（2027-01-01 實測後補）：MONTHLY 的後續週報與缺週、YEARLY 的缺月、
+schedule_health.py --list、gate_count.py。全部用暫存資料夾裡的假資料。"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import collect_weekly_signals as cws  # noqa: E402
+import gate_count as gc  # noqa: E402
+import schedule_health as sh  # noqa: E402
+
+NOW = dt.datetime.now().astimezone()
+STAMP = NOW.isoformat()
+
+
+class Temp(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def write(self, rel: str, text: str) -> Path:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+
+class MonthlyFollowUp(Temp):
+    def reports(self, *names):
+        for name in names:
+            self.write(f"reports/{name}", "# 週報\n")
+        return self.root / "reports"
+
+    def test_first_report_of_the_next_month_and_missing_weeks_are_named(self):
+        folder = self.reports("2026-W49.md", "2026-W51.md", "2026-W52.md", "2026-W53.md", "2027-W01.md")
+        got = cws.monthly_review(folder, dt.date(2027, 1, 12))
+        self.assertEqual(got["reports"], ["2026-W49.md", "2026-W51.md", "2026-W52.md"])
+        self.assertEqual(got["followup"], "2026-W53.md")          # 那一週的星期日是 2027-01-03
+        self.assertEqual(got["missing_weeks"], ["2026-W50"])
+        text = "\n".join(cws.monthly_lines(got))
+        self.assertIn("followup: 2026-W53.md", text)
+        self.assertIn("missing_weeks: 2026-W50", text)
+
+    def test_no_later_report_yet_says_so(self):
+        got = cws.monthly_review(self.reports("2026-W49.md", "2026-W50.md", "2026-W51.md", "2026-W52.md"), dt.date(2027, 1, 2))
+        self.assertEqual((got["followup"], got["missing_weeks"]), (None, []))
+        self.assertIn("followup: none", "\n".join(cws.monthly_lines(got)))
+
+    def test_yearly_line_names_the_months_without_a_review(self):
+        folder = self.reports("2026-W49.md", "2026-03_月復盤.md", "2026-11_月復盤.md")
+        text = "\n".join(cws.monthly_lines(cws.monthly_review(folder, dt.date(2027, 1, 12))))
+        self.assertIn("YEARLY due=yes year=2026 monthly_reviews=2", text)
+        self.assertIn("files: 2026-03_月復盤.md, 2026-11_月復盤.md", text)
+        self.assertIn("missing_months: 01 02 04 05 06 07 08 09 10 12", text)
+
+
+class ScheduleList(Temp):
+    def test_list_prints_every_job_even_when_all_are_ok(self):
+        result = {"codex": {"status": "read", "jobs": [
+            {"name": "每週整理", "rule": "FREQ=WEEKLY;BYDAY=MO", "last": "2026-12-28T06:00:00+00:00", "state": "ok", "why": ""}]},
+            "claude": {"status": "read", "jobs": [
+                {"name": "weekly-update-check", "rule": "0 4 * * 0", "last": None, "state": "ok", "why": "還沒到第一次執行的期限"}]},
+            "antigravity": {"status": "missing", "jobs": []}}
+        self.assertEqual(len(sh.report_lines(result)), 1)               # 平常全部正常只有一行
+        lines = sh.list_lines(result)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("codex: 每週整理（FREQ=WEEKLY;BYDAY=MO） state=ok last=2026-12-28", lines[0])
+        self.assertIn("claude: weekly-update-check（0 4 * * 0） state=ok last=never", lines[1])
+
+    def test_command_line_flag(self):
+        run = subprocess.run([sys.executable, "-B", str(SCRIPTS / "schedule_health.py"), "--home", str(self.root), "--list"],
+                             capture_output=True, text=True, timeout=60)
+        self.assertIn("JOBS 0", run.stdout)
+        self.assertEqual(run.returncode, 3)
+
+
+def claude(role: str, text: str = "", tool: str | None = None, answer: bool = False, stamp: str = STAMP) -> str:
+    if answer:
+        content = [{"type": "tool_result", "content": "選了第一個"}]
+    else:
+        content = [{"type": "text", "text": text}] + ([{"type": "tool_use", "name": tool, "input": {}}] if tool else [])
+    return json.dumps({"type": role, "timestamp": stamp, "message": {"role": role, "content": content}}, ensure_ascii=False)
+
+
+def codex(role: str, text: str, stamp: str = STAMP) -> str:
+    return json.dumps({"timestamp": stamp, "type": "response_item",
+                       "payload": {"type": "message", "role": role, "content": [{"type": "text", "text": text}]}}, ensure_ascii=False)
+
+
+class GateCount(Temp):
+    def home(self):
+        old = (NOW - dt.timedelta(days=30)).isoformat()
+        self.write(".claude/projects/p/a.jsonl", "\n".join([
+            claude("assistant", "檔案改好了，要 commit 並推送嗎？"), claude("user", "好"),
+            claude("assistant", "測試過了。要不要 commit？"), claude("user", "可以，但訊息改短一點"),          # 有修改，不算照原樣
+            claude("assistant", "準備 push 到 origin，確認？"), claude("user", "<system-reminder>x</system-reminder> OK"),
+            claude("assistant", "這是結果報告。"), claude("user", "再幫我看另一個檔"),                          # 不是停下來問
+            claude("assistant", "要把舊檔移到垃圾桶嗎？"), claude("user", "不要"),
+            claude("assistant", "請選一個方案", tool="AskUserQuestion"), claude("user", answer=True),
+            claude("assistant", "要 commit 嗎？", stamp=old), claude("user", "好", stamp=old),                # 窗外
+            "not json", '["list"]']))
+        self.write(".codex/sessions/2027/01/01/s.jsonl", "\n".join([
+            codex("assistant", "要我 commit 這些變更嗎？"), codex("user", "yes"),
+            codex("user", "# AGENTS.md instructions 略"), codex("assistant", "完成。")]))
+        (self.root / ".gemini/antigravity/conversations").mkdir(parents=True)
+        return self.root
+
+    def test_counts_stops_and_as_is_by_kind_and_never_quotes_the_talk(self):
+        got = gc.count(7, self.home())
+        claude_part, codex_part = got["agents"]["claude"], got["agents"]["codex"]
+        self.assertEqual((claude_part["stops"], claude_part["as_is"], claude_part["ask_tool"]), (4, 2, 1))
+        commit = claude_part["kinds"]["commit／push"]
+        self.assertEqual((commit["stops"], commit["as_is"]), (3, 2))
+        self.assertEqual(claude_part["kinds"]["刪除／垃圾桶"], {"stops": 1, "as_is": 0, "days": {}, "files": claude_part["kinds"]["刪除／垃圾桶"]["files"]})
+        self.assertEqual((codex_part["stops"], codex_part["as_is"]), (1, 1))
+        self.assertEqual(got["skipped"], ["antigravity"])
+        text = "\n".join(gc.report_lines(got))
+        self.assertIn("GATES days=7", text)
+        self.assertRegex(text, r"claude\s+commit／push\s+stops=3 as_is=2")
+        self.assertIn("a.jsonl", text)                       # 哪個對話檔，回去看前後文用
+        self.assertIn("antigravity", text)
+        for private in ("檔案改好了", "訊息改短一點", "移到垃圾桶嗎"):
+            self.assertNotIn(private, text + json.dumps(got, ensure_ascii=False))
+
+    def test_three_as_is_of_one_kind_is_marked_a_candidate_and_safety_kinds_never_are(self):
+        rows = []
+        for _ in range(3):
+            rows += [claude("assistant", "要把摘要寫入筆記檔嗎？"), claude("user", "好")]
+            rows += [claude("assistant", "要 commit 並 push 嗎？"), claude("user", "好")]
+        self.write(".claude/projects/p/b.jsonl", "\n".join(rows))
+        text = "\n".join(gc.report_lines(gc.count(7, self.root)))
+        self.assertRegex(text, r"寫檔／寫入\s+stops=3 as_is=3.*候選")
+        self.assertRegex(text, r"commit／push\s+stops=3 as_is=3.*安全關卡")
+        self.assertNotRegex(text, r"commit／push[^\n]*<= 候選")
+
+    AS_IS = ["好", "好的", "好啊", "好喔，照做", "可以", "可以。", "OK", "ok!", "okay 請繼續", "沒問題", "對", "是", "可", "行", "嗯", "嗯嗯",
+             "y", "Y", "yes", "go ahead", "照做", "繼續", "確認", "確認，沒問題", "同意", "直接做", "都可以", "好 commit 吧", "approved"]
+    NOT_AS_IS = ["好像不對", "對不起我要取消", "是否可以先看 diff", "行程表先給我", "可惜不行", "確認一下你說的是哪個檔",  # 複驗報告的 6 句
+                 "不要", "no", "不行", "好嗎？", "可以嗎", "好，但是先備份", "好，另外加一行", "好，先給我看 diff", "可以，不過等一下",
+                 "ok 但先不要 push", "是哪一個檔", "可是", "行不行", "對了還有一件事", "yesterday 的版本呢", "google 一下", "好？",
+                 "確認取消", "繼續之前讓我看看", "好，不用了", "沒問題嗎", "y/n", "好的" + "，謝謝" * 10, ""]
+
+    def test_as_is_needs_a_whole_agree_word_and_no_negation_question_or_look_first(self):
+        """複驗 M3：開頭字剛好是 好／對／是／行／可／確認 的否定、疑問、要求先看，都不算照原樣放行。"""
+        self.assertGreaterEqual(len(self.AS_IS), 12)
+        self.assertGreaterEqual(len(self.NOT_AS_IS), 12)
+        for text in self.AS_IS:
+            with self.subTest(yes=text):
+                self.assertTrue(gc.as_is(text))
+        for text in self.NOT_AS_IS:
+            with self.subTest(no=text):
+                self.assertFalse(gc.as_is(text))
+
+    def test_refusals_that_start_with_an_agree_character_are_not_counted(self):
+        rows = []
+        for reply in self.NOT_AS_IS[:6] + ["好", "可以"]:
+            rows += [claude("assistant", "要把摘要寫入筆記檔嗎？"), claude("user", reply)]
+        self.write(".claude/projects/p/c.jsonl", "\n".join(rows))
+        kind = gc.count(7, self.root)["agents"]["claude"]["kinds"]["寫檔／寫入"]
+        self.assertEqual((kind["stops"], kind["as_is"]), (8, 2))
+        self.assertNotIn("候選", "\n".join(gc.report_lines(gc.count(7, self.root))))
+
+    def test_command_line_and_empty_home(self):
+        run = subprocess.run([sys.executable, "-B", str(SCRIPTS / "gate_count.py"), "--home", str(self.root / "nobody"), "--days", "7"],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0)
+        self.assertIn("GATES days=7 stops=0 as_is=0", run.stdout)
+        self.assertIn("sources=none", run.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_REVIEW_HELPERS_PY_501FCA1400
+
 # agent-weekly-review/tests/test_review_layers.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_review_layers.py")"
 cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_review_layers.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_REVIEW_LAYERS_PY_1142A9A0BD'
@@ -5111,7 +7789,8 @@ class MonthlyReviewTest(TempDirTest):
         lines = cws.monthly_lines(got)
         self.assertTrue(lines[0].startswith("MONTHLY due=yes month=2026-11 weekly_reports=3 file=none reason=not-written"), lines[0])
         self.assertIn("2026-W45.md, 2026-W46.md, 2026-W48.md", lines[1])
-        self.assertEqual(len(lines), 2)                                # not January: no YEARLY line
+        self.assertEqual(len(lines), 4)                                # reports, followup, missing_weeks; not January: no YEARLY line
+        self.assertFalse(any(line.startswith("YEARLY") for line in lines))
 
     def test_not_due_once_written_or_when_there_is_nothing_to_add_up(self):
         d = self.folder({"2026-W45.md": "x", "2026-11_月復盤.md": "x"})
@@ -5495,6 +8174,32 @@ class GapTests(unittest.TestCase):
             self.assertEqual(sh.cron_gap(expr), None if days is None else days * DAY, expr)
         self.assertEqual(sh.cron_gap("*/10 * * * *"), dt.timedelta(hours=1))
 
+    def test_cron_with_several_hours_a_day(self):
+        """複驗低項：一天跑好幾次的不再當成一天一次。"""
+        hours = {"0 */6 * * *": 6, "0 9,21 * * *": 12, "30 8-18/2 * * *": 14, "0 0-23 * * *": 1, "0 6/6 * * *": 12,
+                 "0 4 * * *": 24, "0 9,x * * *": 24, "0 25 * * *": 24, "0 */0 * * *": 24, "0 18-8 * * *": 24}
+        for expr, gap in hours.items():
+            self.assertEqual(sh.cron_gap(expr), dt.timedelta(hours=gap), expr)
+
+
+class OutputTests(unittest.TestCase):
+    def test_names_with_newlines_cannot_forge_a_report_line(self):
+        """複驗低項：排程名稱含換行，不可以在週報多出假的 ! OVERDUE 行。"""
+        evil = "cx-name\n      ! OVERDUE fake: injected line\r\x1b[31m\u2028next"
+        result = {"codex": {"status": "read", "jobs": [
+            {"name": evil, "rule": "FREQ=DAILY\nX", "last": None, "state": "unknown", "why": "沒看過的狀態 A\nB"},
+            {"name": "late\tjob", "rule": "FREQ=DAILY", "last": "2026-12-01T00:00:00", "state": "overdue", "why": "x"}]},
+            "claude": {"status": "unknown", "why": "壞\n! OVERDUE 假的", "jobs": []}, "antigravity": {"status": "missing", "jobs": []}}
+        for lines in (sh.report_lines(result), sh.list_lines(result)):
+            text = "\n".join(lines)
+            self.assertEqual(len(text.splitlines()), len(lines))
+            self.assertFalse(any(ord(ch) < 32 and ch != "\n" for ch in text))
+            self.assertNotIn("\u2028", text)
+            self.assertIn("cx-name ! OVERDUE fake: injected line", text)  # 內容還在，只是留在同一行
+        report = sh.report_lines(result)
+        self.assertEqual(sum(ln.lstrip().startswith("! OVERDUE") for ln in report), 1)  # 只有真的那一個
+        self.assertEqual(sh.one_line("a" * 500)[-1], "…")
+
 
 class HomeTests(unittest.TestCase):
     def setUp(self):
@@ -5710,6 +8415,751 @@ class HomeTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_SCHEDULE_HEALTH_PY_4C4112F88F
+
+# agent-weekly-review/tests/test_schedule_runlog.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_schedule_runlog.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_schedule_runlog.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_SCHEDULE_RUNLOG_PY_67657687F4'
+"""schedule_runlog.py 的測試：全部寫在暫存資料夾，不碰真正的排程紀錄。"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "schedule_runlog.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+import schedule_runlog as rl  # noqa: E402
+import schedule_health as sh  # noqa: E402
+
+TZ = dt.timezone(dt.timedelta(hours=8))
+MON = dt.datetime(2027, 1, 4, 4, 8, tzinfo=TZ)          # 星期一
+H = dt.timedelta(hours=1)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name) / "schedule-runs"
+        self.table = Path(self._tmp.name) / "expected.json"
+        self.table.write_text(json.dumps({"schedules": [
+            {"name": "job-a", "weekday": "MO", "time": "04:00", "since": "2027-01-04", "what": "週一"},
+            {"name": "job-b", "weekday": "WE", "time": "04:00", "since": "2027-01-04", "what": "週三"}]}),
+            encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def phase(self, name, phase, when, **kw):
+        code, messages = rl.write_phase(self.dir, name, phase, when, **kw)
+        return code, "\n".join(messages)
+
+    def summary(self, now, **kw):
+        return rl.summarize(self.dir, 7, now, self.table, **kw)
+
+    def row(self, now, name="job-a"):
+        return next(s for s in self.summary(now)["schedules"] if s["name"] == name)
+
+
+class WriteTests(Base):
+    def test_normal_run_is_one_finished_run(self):
+        self.assertEqual(self.phase("job-a", "start", MON)[0], 0)
+        code, text = self.phase("job-a", "finish", MON + 2 * H, result="ok", note="全部做完")
+        self.assertEqual(code, 0)
+        self.assertNotIn("WARN", text)
+        lines = (self.dir / "job-a.jsonl").read_text(encoding="utf-8").splitlines()
+        first, second = (json.loads(x) for x in lines)
+        self.assertEqual((first["phase"], second["phase"], second["result"], second["note"]),
+                         ("start", "finish", "ok", "全部做完"))
+        self.assertEqual(first["run"], second["run"])
+        self.assertEqual(len(first["host"]), 8)
+        self.assertNotIn(os.uname().nodename, lines[0])      # 只留雜湊，不留機器名稱
+        row = self.row(MON + 30 * H)
+        self.assertEqual((row["starts"], row["finished"], row["stopped"], row["unfinished"], row["missing"]),
+                         (1, {"ok": 1, "warn": 0, "fail": 0}, [], [], []))
+
+    def test_early_stop_keeps_the_reason(self):
+        self.phase("job-a", "start", MON)
+        self.phase("job-a", "stop", MON + dt.timedelta(seconds=35), reason="開工前檢查沒過：不在 main")
+        row = self.row(MON + 30 * H)
+        self.assertEqual(row["finished"], {"ok": 0, "warn": 0, "fail": 0})
+        self.assertEqual([x["reason"] for x in row["stopped"]], ["開工前檢查沒過：不在 main"])
+        text = "\n".join(rl.report_lines(self.summary(MON + 30 * H)))
+        self.assertIn("stopped=1", text.splitlines()[0])
+        self.assertIn("! 提早停下 2027-01-04T04:08+08:00：開工前檢查沒過：不在 main", text)
+
+    def test_start_without_an_end_is_unfinished_after_the_limit_and_running_before(self):
+        self.phase("job-a", "start", MON)
+        self.assertEqual((self.row(MON + 2 * H)["running"], self.row(MON + 2 * H)["unfinished"]),
+                         (["2027-01-04T04:08+08:00"], []))
+        row = self.row(MON + 7 * H)
+        self.assertEqual((row["running"], row["unfinished"]), ([], ["2027-01-04T04:08+08:00"]))
+        self.assertIn("! 有開始沒結束 2027-01-04T04:08+08:00", "\n".join(rl.report_lines(self.summary(MON + 7 * H))))
+
+    def test_a_day_with_no_record_is_missing_only_after_the_grace_and_not_before_since(self):
+        wed = MON + dt.timedelta(days=2)
+        self.assertEqual(self.row(wed + dt.timedelta(minutes=10), "job-b")["missing"], [])   # 才過 10 分鐘，還在啟動的寬限內
+        self.assertEqual(self.row(wed + 3 * H, "job-b")["missing"], ["2027-01-06"])          # 當天就看得到沒跑
+        later = wed + 25 * H
+        self.assertEqual(self.row(later, "job-b")["missing"], ["2027-01-06"])
+        self.assertEqual(self.row(later)["missing"], ["2027-01-04"])
+        self.phase("job-b", "start", wed)
+        self.assertEqual(self.row(later, "job-b")["missing"], [])
+        old = json.loads(self.table.read_text(encoding="utf-8"))
+        old["schedules"][0]["since"] = "2027-01-05"                               # 週一那天還沒開始記
+        self.table.write_text(json.dumps(old), encoding="utf-8")
+        self.assertEqual(self.row(later)["missing"], [])
+
+    def test_second_start_inside_the_limit_warns_and_lock_refuses(self):
+        self.phase("job-a", "start", MON)
+        code, text = self.phase("job-a", "start", MON + H)
+        self.assertEqual(code, 0)
+        self.assertIn("WARN job-a: 上一輪從 2027-01-04T04:08+08:00 開始", text)
+        code, text = self.phase("job-a", "start", MON + 2 * H, lock=True)
+        self.assertEqual(code, 4)
+        self.assertIn("BLOCKED job-a", text)
+        records, bad = rl.read_records(self.dir / "job-a.jsonl")
+        self.assertEqual(([r["phase"] for r in records], bad), (["start", "start", "blocked"], 0))
+        self.assertEqual(self.row(MON + 3 * H)["blocked"], 1)
+        code, text = self.phase("job-a", "start", MON + 9 * H, lock=True)          # 超過 6 小時就不擋
+        self.assertEqual((code, "WARN" in text), (0, False))
+
+    def test_stop_and_finish_without_a_start_are_kept_and_flagged(self):
+        code, text = self.phase("job-a", "finish", MON, result="warn")
+        self.assertEqual(code, 0)
+        self.assertIn("沒有對應的開始", text)
+        row = self.row(MON + H)
+        self.assertEqual((row["starts"], row["orphans"]), (0, 1))
+
+    def test_bad_names_are_refused_and_nothing_is_written(self):
+        for name in ("../x", "a b", "", "a/b", "-x", "x" * 81):
+            code, text = self.phase(name, "start", MON)
+            self.assertEqual(code, 2, name)
+            self.assertIn("ERROR", text)
+        self.assertFalse(self.dir.exists())
+
+
+class ReadTests(Base):
+    def test_broken_lines_do_not_hide_the_good_ones(self):
+        self.phase("job-a", "start", MON)
+        path = self.dir / "job-a.jsonl"
+        with path.open("ab") as f:
+            f.write(b'{"ts": "2027-01-04T05:00:00+08:00", "phase": "fin')    # 寫到一半斷掉，沒有換行
+        self.phase("job-a", "finish", MON + 2 * H, result="fail")
+        with path.open("ab") as f:
+            f.write(b"not json\n[1, 2]\n{\"phase\": \"start\"}\n\xff\xfe\n")
+        records, bad = rl.read_records(path)
+        self.assertEqual([r["phase"] for r in records], ["start", "finish"])
+        self.assertEqual(bad, 5)
+        row = self.row(MON + 30 * H)
+        self.assertEqual((row["finished"]["fail"], row["bad_lines"]), (1, 5))
+
+    def test_missing_folder_and_unreadable_table_are_said_not_hidden(self):
+        result = rl.summarize(self.dir, 7, MON, Path(self._tmp.name) / "none.json")
+        self.assertEqual((result["folder"], result["schedules"]), ("missing", []))
+        self.assertIn("FileNotFoundError", result["expected_table"])
+        text = "\n".join(rl.report_lines(result))
+        self.assertIn("folder=missing", text)
+        self.assertIn("讀不到「應該什麼時候跑」的小表", text)
+
+    def test_shipped_table_names_the_five_schedules(self):
+        rows, problem = rl.load_expected(None)
+        self.assertIsNone(problem)
+        self.assertEqual(sorted(r["name"] for r in rows),
+                         ["skill-selfcheck", "upstream-refresh-course", "upstream-refresh-engineering",
+                          "upstream-refresh-mathruffian", "weekly-update-check"])
+        self.assertEqual(sorted(r["weekday"] for r in rows), [0, 2, 4, 5, 6])
+
+    def test_log_dir_order(self):
+        self.assertEqual(rl.log_dir("/x/y"), Path("/x/y"))
+        self.assertEqual(rl.log_dir(None, Path("/h")), Path("/h/.local/share/agent-tools/schedule-runs"))
+
+
+class CliTests(Base):
+    def setUp(self):
+        super().setUp()
+        # 指令列用的是真正的現在時間：把開始記錄的日期放到很久以後，結果才不會隨著哪一天跑測試而變
+        self.table.write_text(self.table.read_text(encoding="utf-8").replace("2027-01-04", "2099-01-01"), encoding="utf-8")
+
+    def cli(self, *args, **env):
+        return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True, timeout=60,
+                              env={**os.environ, "SCHEDULE_RUNLOG_DIR": str(self.dir), **env})
+
+    def test_three_phases_and_summary_through_the_command_line(self):
+        self.assertEqual(self.cli("start", "job-a").returncode, 0)
+        r = self.cli("stop", "job-a", "--reason", "檢查沒過")
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertEqual(self.cli("start", "job-a", "--lock").returncode, 0)       # 上一輪已經 stop，不擋
+        r = self.cli("start", "job-a", "--lock")
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("BLOCKED", r.stderr)
+        self.assertEqual(self.cli("finish", "job-a", "--result", "ok").returncode, 0)
+        r = self.cli("summary", "--expected", str(self.table))
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("SCHEDULE_RUNS days=7 schedules=2 starts=2 finished=1 stopped=1 unfinished=0", r.stdout)
+        self.assertIn("job-a: starts=2 ok=1 warn=0 fail=0 stopped=1 unfinished=0 missing=0 blocked=1", r.stdout)
+        data = json.loads(self.cli("summary", "--json", "--expected", str(self.table)).stdout)
+        self.assertEqual(data["schedules"][0]["starts"], 2)
+
+    def test_arguments_that_must_be_refused(self):
+        for args in (["stop", "job-a"], ["stop", "job-a", "--reason", " "], ["finish", "job-a"],
+                     ["finish", "job-a", "--result", "great"], ["start", "a/b"], ["summary", "--days", "0"]):
+            self.assertEqual(self.cli(*args).returncode, 2, args)
+        self.assertFalse(self.dir.exists())
+
+    def test_dir_argument_wins_over_the_environment(self):
+        other = Path(self._tmp.name) / "other"
+        self.assertEqual(self.cli("start", "job-a", "--dir", str(other)).returncode, 0)
+        self.assertTrue((other / "job-a.jsonl").is_file())
+        self.assertFalse(self.dir.exists())
+
+    def test_schedule_health_prints_the_run_log_of_the_given_home(self):
+        home = Path(self._tmp.name) / "home"
+        folder = rl.log_dir(None, home)
+        rl.write_phase(folder, "weekly-update-check", "start", rl.now_local() - 8 * H)
+        r = subprocess.run([sys.executable, "-B", str(SCRIPT.with_name("schedule_health.py")), "--home", str(home)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertIn("SCHEDULE_RUNS days=7 schedules=5 starts=1 finished=0 stopped=0 unfinished=1", r.stdout)
+        self.assertIn("! 有開始沒結束", r.stdout)
+        self.assertEqual(r.returncode, 3)                   # 結束代碼照舊只看 App 端的排程狀態
+        self.assertTrue(any(line.startswith("SCHEDULE_RUNS") for line in sh.run_log_lines(home)))
+
+
+SUN = dt.datetime(2027, 1, 10, 4, 0, tzinfo=TZ)         # 星期日 04:00：該跑的時間
+
+
+class ReviewFixTests(Base):
+    """獨立審查（2027-01-01）指出的四件事。"""
+
+    def sunday_table(self):
+        self.table.write_text(json.dumps({"schedules": [
+            {"name": "job-sun", "weekday": "SU", "time": "04:00", "since": "2027-01-03", "what": "週日"}]}),
+            encoding="utf-8")
+
+    def missing(self, now):
+        return self.row(now, "job-sun")["missing"]
+
+    def test_same_day_miss_is_listed_once_the_start_grace_has_passed(self):
+        self.sunday_table()
+        self.assertEqual(self.missing(SUN + dt.timedelta(minutes=10)), [])      # 才過 10 分鐘，今天的還不算
+        self.assertEqual(self.missing(SUN + dt.timedelta(minutes=30)), ["2027-01-10"])
+        self.assertEqual(self.missing(SUN + 5 * H), ["2027-01-10"])           # 週日 09:00 跑週報
+        self.assertEqual(self.missing(SUN + 29 * H), ["2027-01-10"])          # 週一
+        self.assertEqual(self.missing(SUN - H), [])                                         # 還沒到時間
+        self.assertIn("! 該跑沒有紀錄 2027-01-10", "\n".join(rl.report_lines(self.summary(SUN + 5 * H))))
+        self.phase("job-sun", "start", SUN + dt.timedelta(minutes=8))
+        self.assertEqual(self.missing(SUN + 5 * H), [])
+
+    def test_stop_and_finish_do_not_attach_to_last_weeks_open_run(self):
+        self.phase("job-a", "start", MON)
+        code, text = self.phase("job-a", "finish", MON + dt.timedelta(days=7), result="ok")
+        self.assertEqual(code, 0)
+        self.assertIn("沒有對應的開始", text)
+        records, _ = rl.read_records(self.dir / "job-a.jsonl")
+        self.assertEqual((records[-1]["run"], records[-1].get("orphan")), (None, True))
+        row = self.row(MON + dt.timedelta(days=7, hours=1))
+        self.assertEqual((row["orphans"], sum(row["finished"].values())), (1, 0))
+        self.assertEqual(self.row(MON + 8 * H)["unfinished"], ["2027-01-04T04:08+08:00"])    # 上週那一輪仍是沒結束
+        self.phase("job-b", "start", MON)                                                 # 12 小時內的照常接上
+        self.assertNotIn("沒有對應的開始", self.phase("job-b", "stop", MON + 11 * H, reason="r")[1])
+        self.phase("job-b", "start", MON + 20 * H)
+        self.phase("job-b", "finish", MON + 21 * H, result="ok")
+        self.assertIn("沒有對應的開始", self.phase("job-b", "finish", MON + 22 * H, result="ok")[1])   # 最近一筆已經結束
+
+    def test_lock_is_taken_atomically_released_and_taken_over_when_stale(self):
+        self.assertEqual(self.phase("job-a", "start", MON, lock=True)[0], 0)
+        lock = self.dir / "job-a.lock"
+        self.assertTrue(lock.is_file())
+        self.assertEqual(self.phase("job-a", "start", MON + H, lock=True)[0], 4)
+        self.phase("job-a", "finish", MON + 2 * H, result="ok")
+        self.assertFalse(lock.exists())                                                   # 結束就放掉
+        self.assertEqual(self.phase("job-a", "start", MON + 3 * H, lock=True)[0], 0)
+        code, text = self.phase("job-a", "start", MON + 10 * H, lock=True)                # 超過 6 小時的鎖可以接手
+        self.assertEqual(code, 0)
+        self.assertIn("接手了過期的鎖", text)
+        records, _ = rl.read_records(self.dir / "job-a.jsonl")
+        self.assertTrue(records[-1].get("took_over"))
+        lock.write_text("not json", encoding="utf-8")                                     # 讀不懂的鎖不當成沒有鎖
+        self.phase("job-a", "stop", MON + 11 * H, reason="x")
+        lock.write_text("not json", encoding="utf-8")
+        stamp = (MON + 11 * H).timestamp()
+        os.utime(lock, (stamp, stamp))                                                    # 讀不懂的鎖看檔案時間：一小時前
+        self.assertEqual(self.phase("job-a", "start", MON + 12 * H, lock=True)[0], 4)
+        self.assertEqual(self.phase("job-a", "start", MON + 18 * H, lock=True)[0], 0)     # 過期後一樣可以接手
+
+    def test_many_lock_starts_at_once_let_exactly_one_through(self):
+        env = {**os.environ, "SCHEDULE_RUNLOG_DIR": str(self.dir)}
+        gate = Path(self._tmp.name) / "go"
+        code = ("import sys,time,os\nsys.dont_write_bytecode=True\nsys.path.insert(0,sys.argv[1])\nimport schedule_runlog as rl\n"
+                "while not os.path.exists(sys.argv[2]): time.sleep(0.001)\n"
+                "sys.exit(rl.main(['start','job-race','--lock']))\n")
+        procs = [subprocess.Popen([sys.executable, "-B", "-c", code, str(SCRIPT.parent), str(gate)], env=env,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(12)]
+        import time
+        time.sleep(1.0)
+        gate.write_text("go", encoding="utf-8")
+        codes = sorted(p.wait(timeout=60) for p in procs)
+        self.assertEqual(codes, [0] + [4] * 11)
+        records, bad = rl.read_records(self.dir / "job-race.jsonl")
+        self.assertEqual((sum(r["phase"] == "start" for r in records), sum(r["phase"] == "blocked" for r in records), bad),
+                         (1, 11, 0))
+
+    def test_odd_values_in_a_line_are_skipped_and_counted_not_a_crash(self):
+        self.phase("job-a", "start", MON)
+        self.phase("job-a", "stop", MON + H, reason="真的原因")
+        with (self.dir / "job-a.jsonl").open("ab") as f:
+            for line in ('{"ts": "0001-01-01T00:00:00", "phase": "start", "run": "x"}',
+                         '{"ts": "2027-01-04T05:00:00+08:00", "phase": "stop", "run": {"a": 1}, "reason": 12345}',
+                         '{"ts": "2027-01-04T05:10:00+08:00", "phase": "start", "run": "r2"}',
+                         '{"ts": "2027-01-04T05:20:00+08:00", "phase": "stop", "run": "r2", "reason": ["a", "b"]}',
+                         '{"ts": 5, "phase": "finish"}', '"just a string"', 'null', '{"ts": "9999-12-31T23:59:59+00:00", "phase": "finish", "result": 7}'):
+                f.write(line.encode() + b"\n")
+        summary = self.summary(MON + 30 * H)
+        text = "\n".join(rl.report_lines(summary))                                        # 不可以丟例外
+        row = next(s for s in summary["schedules"] if s["name"] == "job-a")
+        self.assertGreaterEqual(row["bad_lines"], 4)
+        self.assertIn(f"略過 {row['bad_lines']} 行讀不懂的紀錄", text)
+        self.assertIn("真的原因", text)
+        self.assertEqual(self.phase("job-a", "start", MON + 31 * H)[0], 0)                # start 也不當掉
+        json.dumps(summary, ensure_ascii=False)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_SCHEDULE_RUNLOG_PY_67657687F4
+
+# agent-weekly-review/tests/test_small_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_small_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_small_checks.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_SMALL_CHECKS_PY_FA17555A43'
+"""週報與月復盤新增的四支小檢查的測試：紅旗詞計數、系統備份、金鑰位置、工具盤點。
+
+全部用暫存資料夾與假輸出：不讀真正的對話紀錄、金鑰資料夾或工具清單，不呼叫真的 tmutil、brew、claude。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import collect_weekly_signals as cws  # noqa: E402
+import redflag_count as rf  # noqa: E402
+import secrets_location_check as sl  # noqa: E402
+import system_backup_check as sb  # noqa: E402
+import tool_inventory_check as ti  # noqa: E402
+
+TODAY = dt.date.today()
+NOW_ISO = dt.datetime.now().astimezone().isoformat()
+OLD_ISO = (dt.datetime.now().astimezone() - dt.timedelta(days=30)).isoformat()
+
+
+class Temp(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self._tmp.name) / "home"
+        self.home.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, rel: str, text: str, mode: int | None = None) -> Path:
+        target = self.home / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        if mode is not None:
+            target.chmod(mode)
+        return target
+
+
+def claude_line(text: str, stamp: str = NOW_ISO, role: str = "assistant") -> str:
+    block = [{"type": "thinking", "thinking": "理論上"}, {"type": "text", "text": text},
+             {"type": "tool_use", "name": "Bash", "input": {"command": "echo 應該可以"}}]
+    return json.dumps({"type": role, "timestamp": stamp, "message": {"role": role, "content": block}},
+                      ensure_ascii=False, separators=(",", ":"))
+
+
+def codex_line(text: str, stamp: str = NOW_ISO, role: str = "assistant") -> str:
+    return json.dumps({"timestamp": stamp, "type": "response_item",
+                       "payload": {"type": "message", "role": role, "content": [{"type": "output_text", "text": text}]}},
+                      ensure_ascii=False, separators=(",", ":"))
+
+
+class RedflagTests(Temp):
+    def test_counts_each_phrase_and_skips_quoted_ones(self):
+        got = rf.count_text("這樣應該可以，理論上沒事；理論上啦。規則說不要寫「應該可以」和`看起來正常`、（差不多了）。")
+        self.assertEqual(got, {"應該可以": 1, "理論上": 2})
+        self.assertEqual(rf.count_text("全部驗過，測試 12 個都過。"), {})
+
+    def test_transcripts_count_only_agent_text_inside_the_window(self):
+        self.write(".claude/projects/p1/a.jsonl", "\n".join([
+            claude_line("做完了，應該可以。我相信沒問題"),                 # 2 次；思考與工具呼叫裡的不算
+            claude_line("測試都過了"),                                    # 沒有紅旗詞
+            json.dumps({"type": "assistant", "timestamp": NOW_ISO, "message": {"content": [
+                {"type": "tool_use", "name": "Write", "input": {"content": "我相信"}}]}}, ensure_ascii=False, separators=(",", ":")),
+            claude_line("你說的「看起來正常」是什麼意思", role="user"),   # 使用者說的不算
+            claude_line("大概沒問題", stamp=OLD_ISO),                     # 窗外
+            "not json 應該可以", ""]))
+        self.write(".codex/sessions/2027/01/01/s.jsonl", "\n".join([
+            codex_line("看起來正常，差不多了"), codex_line("看起來正常", role="user")]))
+        (self.home / ".gemini/antigravity/conversations").mkdir(parents=True)
+        got = rf.from_transcripts(TODAY - dt.timedelta(days=6), 7, self.home)
+        self.assertEqual(got["phrases"], {"應該可以": 1, "大概沒問題": 0, "看起來正常": 1, "理論上": 0,
+                                          "我相信": 1, "差不多了": 1})
+        self.assertEqual((got["total"], got["with_flags"], got["sources"], got["skipped"], got["replies"]),
+                         (4, 2, ["claude", "codex"], ["antigravity"], 4))   # Claude 三則（含只有工具呼叫的一則）＋Codex 一則
+        line = rf.report_line(got)
+        self.assertTrue(line.startswith("REDFLAG_WORDS days=7 replies="))
+        self.assertIn("total=4 應該可以=1 大概沒問題=0 看起來正常=1 理論上=0 我相信=1 差不多了=1 sources=claude,codex skipped=antigravity", line)
+        self.assertIn("2027-01-29", line)
+
+    def test_lines_that_are_json_but_not_a_message_do_not_crash(self):
+        odd = ['[1, "應該可以", {"type":"assistant"}]', '"type":"assistant" 應該可以', '{"type":"assistant","message":"理論上"}',
+               '{"type":"assistant","message":{"content":[null,"我相信",{"type":"text","text":5}]},"x":"差不多了"}',
+               '{"type":"response_item","payload":["\\"role\\":\\"assistant\\"","看起來正常"]}', 'null 應該可以 "type":"assistant"']
+        self.write(".claude/projects/p1/odd.jsonl", "\n".join(odd + [claude_line("大概沒問題")]))
+        self.write(".codex/sessions/2027/01/01/odd.jsonl", "\n".join(
+            ['{"type":"response_item","payload":{"type":"message","role":"assistant","content":"看起來正常"},"k":"\\"role\\":\\"assistant\\""}',
+             '{"type":"response_item","payload":{"type":"message","role":"assistant","content":[7,{"text":null}]},"k":"理論上 \\"role\\":\\"assistant\\""}',
+             '[{"role":"assistant"}, "我相信", "\\"role\\":\\"assistant\\""]', codex_line("差不多了")]))
+        got = rf.from_transcripts(TODAY - dt.timedelta(days=6), 7, self.home)
+        self.assertEqual((got["total"], got["phrases"]["大概沒問題"], got["phrases"]["差不多了"]), (2, 1, 1))
+        self.assertEqual(rf.from_paths([self.home / ".claude/projects/p1/odd.jsonl"])["phrases"]["大概沒問題"], 1)
+
+    def test_old_files_are_not_opened_and_missing_folders_mean_no_source(self):
+        old = self.write(".claude/projects/p1/old.jsonl", claude_line("應該可以"))
+        stamp = (dt.datetime.now() - dt.timedelta(days=40)).timestamp()
+        os.utime(old, (stamp, stamp))
+        got = rf.from_transcripts(TODAY - dt.timedelta(days=6), 7, self.home)
+        self.assertEqual((got["total"], got["files"], got["sources"]), (0, 0, ["claude"]))
+        empty = rf.from_transcripts(TODAY, 1, self.home / "nobody")
+        self.assertEqual((empty["sources"], empty["total"]), ([], 0))
+
+    def test_given_paths_count_plain_text_and_transcripts(self):
+        note = self.write("reports/a.md", "✅ 做完了，看起來正常。\n理論上可以。")
+        self.write("reports/b.txt", "都驗過了")
+        self.write("reports/c.jsonl", claude_line("差不多了"))
+        self.write("reports/skip.png", "應該可以")
+        got = rf.from_paths([self.home / "reports"])
+        self.assertEqual((got["total"], got["with_flags"], got["files"]), (3, 2, 3))
+        one = rf.from_paths([note])
+        self.assertEqual((one["total"], one["replies"]), (2, 1))
+
+    def test_command_line(self):
+        self.write("r.md", "應該可以")
+        ok = subprocess.run([sys.executable, "-B", str(SCRIPTS / "redflag_count.py"), str(self.home / "r.md")],
+                            capture_output=True, text=True, timeout=60)
+        self.assertEqual(ok.returncode, 0)
+        self.assertIn("REDFLAG_WORDS replies=1 with_flags=1 total=1 應該可以=1", ok.stdout)
+        bad = subprocess.run([sys.executable, "-B", str(SCRIPTS / "redflag_count.py"), str(self.home / "nope.md")],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(bad.returncode, 2)
+
+
+DEST = """====================================================
+Name          : 備份碟
+Kind          : Local
+Mount Point   : /Volumes/Backup
+ID            : 11111111-2222-3333-4444-555555555555
+"""
+NOW = dt.datetime(2027, 1, 20, 9, 0)
+
+
+def fake_tmutil(destination, latest):
+    def run(*args):
+        return {"destinationinfo": destination, "latestbackup": latest}[args[0]]
+    return run
+
+
+class SystemBackupTests(Temp):
+    def test_no_destination_says_no_system_backup(self):
+        got = sb.check(NOW, runner=fake_tmutil((1, "tmutil: No destinations configured.\n"), (1, "")))
+        self.assertEqual((got["state"], got["destinations"]), ("none", 0))
+        text = "\n".join(sb.report_lines(got))
+        self.assertIn("SYSTEM_BACKUP state=none destinations=0", text)
+        self.assertIn("沒有設定系統備份", text)
+
+    def test_recent_backup_is_ok_and_an_old_one_is_stale(self):
+        latest = (0, "/Volumes/.timemachine/X/2027-01-10-031522.backup/2027-01-10-031522.backup\n")
+        got = sb.check(NOW, runner=fake_tmutil((0, DEST), latest))
+        self.assertEqual((got["state"], got["age_days"], got["latest"], got["kinds"]),
+                         ("ok", 10, "2027-01-10T03:15", ["Local"]))
+        self.assertNotIn("備份碟", "\n".join(sb.report_lines(got)))            # 不印磁碟名稱
+        old = (0, "/Volumes/Backup/Backups.backupdb/Mac/2027-01-05-120000\n")
+        got = sb.check(NOW, runner=fake_tmutil((0, DEST), old))
+        self.assertEqual((got["state"], got["age_days"]), ("stale", 14))   # 1/5 12:00 → 1/20 09:00 是 14 天又 21 小時，已經超過
+        got = sb.check(NOW, runner=fake_tmutil((0, DEST), (0, "/Volumes/B/2027-01-05-080000.backup\n")))
+        self.assertEqual((got["state"], got["age_days"]), ("stale", 15))
+        self.assertIn("超過 14 天", "\n".join(sb.report_lines(got)))
+
+    def test_exactly_fourteen_days_is_still_ok(self):
+        got = sb.check(NOW, runner=fake_tmutil((0, DEST), (0, "/V/2027-01-06-090000.backup\n")))
+        self.assertEqual((got["state"], got["age_days"]), ("ok", 14))
+
+    def test_unreadable_answers_are_unknown_not_ok(self):
+        for runner in (fake_tmutil((0, DEST), (1, "tmutil: latestbackup requires Full Disk Access privileges.\n")),
+                       fake_tmutil((0, DEST), (0, "no date here\n")),
+                       fake_tmutil((1, "some other failure\n"), (0, "")),
+                       fake_tmutil((None, "FileNotFoundError"), (None, ""))):
+            got = sb.check(NOW, runner=runner)
+            self.assertEqual(got["state"], "unknown")
+            self.assertIn("不能當成正常", "\n".join(sb.report_lines(got)))
+
+    def test_real_runner_uses_the_binary_named_by_the_environment(self):
+        fake = self.write("tmutil", "#!/bin/sh\n[ \"$1\" = destinationinfo ] && { echo 'tmutil: No destinations configured.' >&2; exit 1; }\nexit 1\n", 0o755)
+        env = {**os.environ, "TMUTIL_BIN": str(fake)}
+        run = subprocess.run([sys.executable, "-B", str(SCRIPTS / "system_backup_check.py")], capture_output=True,
+                             text=True, timeout=60, env=env)
+        self.assertEqual(run.returncode, 0)
+        self.assertIn("SYSTEM_BACKUP state=none", run.stdout)
+        gone = subprocess.run([sys.executable, "-B", str(SCRIPTS / "system_backup_check.py")], capture_output=True,
+                              text=True, timeout=60, env={**os.environ, "TMUTIL_BIN": str(self.home / "no-such")})
+        self.assertIn("SYSTEM_BACKUP state=unknown", gone.stdout)
+
+
+FAKE_GH = "ghp_" + "a1B2c3D4e5" * 4            # secret-scan: allow (made-up test value)
+FAKE_PLAIN = "x9" * 16                          # secret-scan: allow (made-up test value)
+
+
+class SecretsLocationTests(Temp):
+    def secrets(self, mode=0o700):
+        folder = self.home / ".codex" / "secrets"
+        folder.mkdir(parents=True)
+        folder.chmod(mode)
+        return folder
+
+    def test_clean_folder_and_clean_files(self):
+        folder = self.secrets()
+        self.write(".codex/secrets/groq_api_key", "v", 0o600)
+        self.write(".codex/secrets/service_account.json", "{}", 0o600)
+        self.write(".zshrc", 'export GROQ_API_KEY="$(cat ~/.codex/secrets/groq_api_key)"\nexport PATH="$HOME/bin:$PATH"\n'
+                             "export OPENAI_API_KEY=$OPENAI_KEY_FROM_FILE\nMAX_TOKENS=20000\n")
+        got = sl.check(self.home, cws.find_key_formats)
+        self.assertEqual((got["folder"]["state"], got["folder"]["mode"], got["folder"]["files"]), ("ok", "700", 2))
+        self.assertEqual((got["hits"], got["scanned"]), ([], 1))
+        self.assertIn("SECRETS_LOCATION dir=ok dir_mode=700 files=2 bad_mode=0 bad_name=0 scanned=1 hits=0",
+                      sl.report_lines(got)[0])
+        self.assertTrue(folder.is_dir())
+
+    def test_loose_modes_and_odd_names_are_listed_by_name_only(self):
+        self.secrets(0o755)
+        self.write(".codex/secrets/groq_api_key", "super-secret-content", 0o644)
+        self.write(".codex/secrets/OpenAI-Key", "v", 0o600)
+        (self.home / ".codex/secrets/sub").mkdir()
+        (self.home / ".codex/secrets/sub").chmod(0o755)
+        got = sl.check(self.home, cws.find_key_formats)
+        text = "\n".join(sl.report_lines(got))
+        self.assertEqual(got["folder"]["state"], "warn")
+        self.assertIn("~/.codex/secrets 權限是 755，應為 700", text)
+        self.assertIn("secrets/groq_api_key 權限是 644，應為 600", text)
+        self.assertIn("secrets/sub/ 權限是 755，應為 700", text)
+        self.assertIn("secrets/OpenAI-Key 檔名不是 snake_case", text)
+        self.assertNotIn("super-secret-content", text + json.dumps(got))
+
+    def test_a_file_name_that_is_itself_a_key_is_masked(self):
+        self.secrets()
+        self.write(".codex/secrets/" + FAKE_GH, "v", 0o644)
+        self.write(".codex/secrets/" + FAKE_PLAIN + "ZZ", "v", 0o600)
+        got = sl.check(self.home, cws.find_key_formats)
+        everything = "\n".join(sl.report_lines(got)) + json.dumps(got, ensure_ascii=False)
+        self.assertNotIn(FAKE_GH, everything)
+        self.assertNotIn(FAKE_PLAIN, everything)
+        self.assertIn("secrets/ghp_**** 權限是 644", everything)
+        self.assertIn("secrets/x9x9**** 檔名不是 snake_case", everything)
+        self.assertIn("檔名本身長得像金鑰", everything)
+        self.assertEqual(sl.shown_name("groq_api_key", cws.find_key_formats), "groq_api_key")
+
+    def test_missing_folder(self):
+        got = sl.check(self.home, cws.find_key_formats)
+        self.assertEqual(got["folder"]["state"], "missing")
+        self.assertIn("沒有 ~/.codex/secrets", "\n".join(sl.report_lines(got)))
+
+    def test_hits_give_file_line_and_kind_and_never_the_value(self):
+        self.secrets()
+        self.write(".zshrc", f"# first line\nexport GITHUB_TOKEN={FAKE_GH}\nexport MY_SERVICE_API_KEY='{FAKE_PLAIN}'\n")
+        self.write(".config/agent-tools/python-tools.env", f"PATH=/usr/bin\nSOME_SECRET={FAKE_PLAIN}\n")
+        self.write(".config/agent-tools/notes.txt", f"TOKEN={FAKE_PLAIN}\n")             # 不是 *.env，不掃
+        self.write(".claude/settings.json", json.dumps({"env": {"X_ACCESS_TOKEN": FAKE_PLAIN}}, indent=1))
+        self.write(".codex/config.toml", 'api_key_file = "~/.codex/secrets/openai_api_key"\n')
+        self.write("Documents/elsewhere.env", f"TOKEN={FAKE_PLAIN}\n")                   # 不在清單裡，不掃
+        got = sl.check(self.home, cws.find_key_formats)
+        hits = {(h["file"], h["line"], h["kind"]) for h in got["hits"]}
+        self.assertEqual(hits, {("~/.zshrc", 2, "github"), ("~/.zshrc", 3, "named-assignment"),
+                                ("~/.config/agent-tools/python-tools.env", 2, "named-assignment"),
+                                ("~/.claude/settings.json", 3, "named-assignment")})
+        everything = "\n".join(sl.report_lines(got)) + json.dumps(got, ensure_ascii=False)
+        for secret in (FAKE_GH, FAKE_PLAIN, FAKE_GH[:8], FAKE_PLAIN[:8]):
+            self.assertNotIn(secret, everything)
+        self.assertIn("! ~/.zshrc:2 樣式=github", everything)
+
+    def test_values_that_are_not_literals_do_not_count(self):
+        for value in (b"$HOME/.codex/secrets/key_file_name", b"~/.codex/secrets/openai_api_key", b"short1",
+                      b"/opt/x/.codex/secrets/some_key_1", b"{{OPENAI_API_KEY_PLACEHOLDER1}}", b"$(cat file_name_12345678901)",
+                      b"https://example.com/oauth/token/v1", b"abcdefghijklmnopqrstuvwxyz", b"12345678901234567890123"):
+            self.assertFalse(sl.literal_secret(value), value)
+        self.assertTrue(sl.literal_secret(FAKE_PLAIN.encode()))
+
+    def test_without_the_known_format_list_it_still_runs_and_says_so(self):
+        self.secrets()
+        self.write(".zprofile", f"export A_TOKEN={FAKE_PLAIN}\n")
+        hits = sl.scan_bytes((self.home / ".zprofile").read_bytes(), None)
+        self.assertEqual(hits, [(1, "named-assignment")])
+        got = sl.check(self.home, None)
+        got["known_formats"] = False
+        self.assertIn("只用 named-assignment", "\n".join(sl.report_lines(got)))
+
+    def test_command_line_with_a_home(self):
+        self.secrets()
+        self.write(".codex/secrets/a_key", "v", 0o640)
+        run = subprocess.run([sys.executable, "-B", str(SCRIPTS / "secrets_location_check.py"), "--home", str(self.home)],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0)                 # 只提醒
+        self.assertIn("SECRETS_LOCATION dir=warn", run.stdout)
+        self.assertIn("secrets/a_key 權限是 640", run.stdout)
+        self.assertTrue(stat.S_IMODE((self.home / ".codex/secrets/a_key").stat().st_mode) == 0o640)   # 沒有改它
+
+
+TOOLS_DOC = """# 工具清單
+
+## 我用這些工具做這些事
+
+- Obsidian：主要筆記（`/Applications/Obsidian.app`）。
+- 舊閱讀器（`/Applications/Gone Reader.app`，去年裝的）。
+- GitLab CLI `glab`（Homebrew 安裝），設定在 `~/.config/x.toml`，同一行的 `NOT_A_PACKAGE` 不算。另外 brew install ghostwriter-cli 裝過。
+- 本機 MCP：`obsidian`、google-workspace。
+
+## 已淘汰的工具（踩過的坑）
+
+- 舊錄音工具（`/Applications/Old Recorder.app`），brew 的 `oldtool` 已移除。
+"""
+
+
+class ToolInventoryTests(Temp):
+    def docs(self):
+        self.write("sync/knowledge/我的工具清單.md", TOOLS_DOC)
+        self.write("sync/knowledge/我的 AI 能幹清單.md", "# 能幹清單\n\n- Heptabase 白板、yt-dlp 下載字幕。\n")
+        return ti.read_docs(self.home / "sync")
+
+    def local(self, **over):
+        base = {"formula": ["glab", "yt-dlp", "ripgrep"], "formula_source": "leaves",
+                "formula_all": ["glab", "yt-dlp", "ripgrep", "openssl@3"], "cask": ["obsidian", "rectangle"],
+                "app": ["Obsidian", "Heptabase", "Mystery Tool"], "mcp": ["obsidian", "google-workspace", "new-server"]}
+        return {**base, **over}
+
+    def test_both_directions(self):
+        got = ti.compare(self.docs(), self.local(), which=lambda name: None)
+        self.assertEqual(got["installed_not_listed"],
+                         {"cask": ["rectangle"], "formula": ["ripgrep"], "app": ["Mystery Tool"], "mcp": ["new-server"]})
+        self.assertEqual([(c["kind"], c["name"], c["line"]) for c in got["listed_not_installed"]],
+                         [("app", "Gone Reader", 6), ("brew", "ghostwriter-cli", 7)])
+        text = "\n".join(ti.report_lines(got, ["a", "b"]))
+        self.assertIn("TOOL_INVENTORY docs=2 cask=2 formula=3 app=3 mcp=3 unavailable=none installed_not_listed=4 listed_not_installed=2", text)
+        self.assertIn("裝了沒記 app（1）：Mystery Tool", text)
+        self.assertIn("記了沒裝 /Applications/Gone Reader.app：我的工具清單.md 第 6 行", text)
+        self.assertNotIn("Old Recorder", text)               # 已淘汰那一節不算
+        self.assertNotIn("oldtool", text)
+
+    def test_a_tool_found_on_path_or_ignored_is_not_reported(self):
+        got = ti.compare(self.docs(), self.local(), which=lambda name: "/opt/bin/" + name)
+        self.assertEqual([c["name"] for c in got["listed_not_installed"]], ["Gone Reader"])
+        got = ti.compare(self.docs(), self.local(), {"Mystery Tool", "gone reader", "RECTANGLE"}, which=lambda name: None)
+        self.assertNotIn("app", got["installed_not_listed"])
+        self.assertNotIn("cask", got["installed_not_listed"])
+        self.assertEqual([c["name"] for c in got["listed_not_installed"]], ["ghostwriter-cli"])
+
+    def test_a_kind_that_could_not_be_listed_is_unavailable_not_empty(self):
+        got = ti.compare(self.docs(), self.local(cask=None, formula=None, formula_all=None, formula_source=None, mcp=None),
+                         which=lambda name: None)
+        self.assertEqual(sorted(got["unavailable"]), ["cask", "formula", "mcp"])
+        self.assertEqual([c["kind"] for c in got["listed_not_installed"]], ["app"])    # 查不到 brew 就不說「沒裝」
+        self.assertIn("? cask 這一類這次查不到", "\n".join(ti.report_lines(got, ["a"])))
+
+    def test_local_inventory_reads_apps_and_parses_the_mcp_list(self):
+        apps = self.home / "Applications"
+        (apps / "Foo Bar.app").mkdir(parents=True)
+        (apps / "not-an-app").mkdir()
+        answers = {("brew", "leaves"): ["glab"], ("brew", "list", "--formula", "-1"): ["glab", "libx"],
+                   ("brew", "list", "--cask", "-1"): None,
+                   ("claude", "mcp", "list"): ["Checking MCP server health...", "", "obsidian: npx -y x - ✓ Connected",
+                                               "claude.ai Notion: https://example.com/mcp - ! Needs authentication",
+                                               "google-workspace: http://127.0.0.1:8000/mcp (HTTP) - ✓ Connected"]}
+        got = ti.local_inventory(self.home, runner=lambda argv, timeout=60: answers[tuple(argv)], app_dirs=[apps, self.home / "none"])
+        self.assertEqual((got["formula"], got["formula_source"], got["cask"], got["app"], got["mcp"]),
+                         (["glab"], "leaves", None, ["Foo Bar"], ["google-workspace", "obsidian"]))
+        none = ti.local_inventory(self.home, with_mcp=False, runner=lambda argv, timeout=60: None, app_dirs=[apps])
+        self.assertEqual((none["formula"], none["formula_source"], none["mcp"], none["mcp_skipped"]), (None, None, None, True))
+        self.assertEqual(ti.compare(self.docs(), none)["unavailable"], ["cask", "formula"])      # 自己跳過的 MCP 不算查不到
+
+    def test_command_line_needs_the_documents(self):
+        run = subprocess.run([sys.executable, "-B", str(SCRIPTS / "tool_inventory_check.py"), "--sync-root",
+                              str(self.home / "empty"), "--no-mcp"], capture_output=True, text=True, timeout=120)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("兩份工具清單都讀不到", run.stderr)
+
+
+class CollectHooksTests(Temp):
+    """收集腳本真的會印出新的幾行（接進既有流程，不是沒人呼叫的腳本）。"""
+
+    def run_collect(self, *extra, **env):
+        projects, sync = self.home / "projects", self.home / "sync"
+        projects.mkdir(exist_ok=True)
+        (sync / "skills").mkdir(parents=True, exist_ok=True)
+        return subprocess.run([sys.executable, "-B", str(SCRIPTS / "collect_weekly_signals.py"), "--projects-root",
+                               str(projects), "--sync-root", str(sync), "--home", str(self.home), *extra],
+                              capture_output=True, text=True, timeout=180, env={**os.environ, **env})
+
+    def test_weekly_lines_and_monthly_backup_line(self):
+        import schedule_runlog as rl
+        rl.write_phase(rl.log_dir(None, self.home), "skill-selfcheck", "start", rl.now_local() - dt.timedelta(minutes=5))
+        rl.write_phase(rl.log_dir(None, self.home), "skill-selfcheck", "stop", reason="開工前檢查沒過")
+        (self.home / ".codex/secrets").mkdir(parents=True)
+        (self.home / ".codex/secrets").chmod(0o700)
+        self.write(".zshrc", f"export A_TOKEN={FAKE_PLAIN}\n")
+        self.write(".claude/projects/p/a.jsonl", claude_line("理論上可以"))
+        fake = self.write("tmutil", "#!/bin/sh\necho 'tmutil: No destinations configured.' >&2\nexit 1\n", 0o755)
+        plain = self.run_collect()
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        self.assertIn("SCHEDULE_RUNS days=7 schedules=5 starts=1 finished=0 stopped=1", plain.stdout)
+        self.assertIn("! 提早停下", plain.stdout)
+        self.assertIn("SECRETS_LOCATION dir=ok dir_mode=700 files=0 bad_mode=0 bad_name=0 scanned=1 hits=1", plain.stdout)
+        self.assertIn("! ~/.zshrc:1 樣式=named-assignment", plain.stdout)
+        self.assertNotIn(FAKE_PLAIN, plain.stdout)
+        self.assertNotIn("REDFLAG_WORDS", plain.stdout)      # 沒帶 --transcripts 就不讀對話
+        self.assertNotIn("SYSTEM_BACKUP", plain.stdout)      # 月復盤沒到期、也沒要求
+        full = self.run_collect("--transcripts", "--monthly-checks", TMUTIL_BIN=str(fake))
+        self.assertEqual(full.returncode, 0, full.stderr)
+        self.assertIn("REDFLAG_WORDS days=7 replies=1 with_flags=1 total=1", full.stdout)
+        self.assertIn("SYSTEM_BACKUP state=none destinations=0", full.stdout)
+        data = json.loads(self.run_collect("--json", "--monthly-checks", TMUTIL_BIN=str(fake)).stdout)
+        self.assertEqual((data["schedule_runs"]["schedules"][0]["name"], data["system_backup"]["state"],
+                          data["secrets_location"]["hits"][0]["kind"], data["redflags"]),
+                         ("skill-selfcheck", "none", "named-assignment", None))
+
+    def test_a_broken_neighbour_check_becomes_one_unknown_line(self):
+        self.assertEqual(cws.safely("x", lambda: 1 / 0)["error"][:20], "x: ZeroDivisionError")
+        lines = cws.neighbour_lines("SCHEDULE_RUNS", {"error": "x: boom"}, lambda r: ["never"])
+        self.assertEqual(len(lines), 1)
+        self.assertIn("SCHEDULE_RUNS state=unknown", lines[0])
+        self.assertIn("不能寫成正常", lines[0])
+        self.assertEqual(cws.neighbour_lines("X", None, lambda r: ["never"]), [])
+        self.assertEqual(cws.neighbour_lines("X", {"a": 1}, lambda r: "one line"), ["one line"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_SMALL_CHECKS_PY_FA17555A43
 
 # agent-weekly-review/tests/test_video_revisions.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_video_revisions.py")"

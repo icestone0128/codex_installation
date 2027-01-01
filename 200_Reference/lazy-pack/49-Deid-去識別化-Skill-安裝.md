@@ -221,6 +221,7 @@ assets/deid-installer/app/scripts/tests/fixtures/sample_zh.txt
 assets/deid-installer/app/scripts/tests/test_batch_known_values.py
 assets/deid-installer/app/scripts/tests/test_detect_rules.py
 assets/deid-installer/app/scripts/tests/test_entrypoints.py
+assets/deid-installer/app/scripts/tests/test_format_matrix.py
 assets/deid-installer/app/scripts/tests/test_name_tables.py
 assets/deid-installer/app/scripts/tests/test_ocr_unread.py
 assets/deid-installer/app/scripts/tests/test_office_formats.py
@@ -230,8 +231,10 @@ assets/deid-installer/app/scripts/tests/test_phase1to4.py
 assets/deid-installer/app/scripts/tests/test_reversible_xlsx.py
 assets/deid-installer/app/scripts/tests/test_selfcheck_1219.py
 assets/deid-installer/app/scripts/tests/test_student.py
+assets/deid-installer/app/scripts/tests/test_table_columns.py
 assets/deid-installer/app/scripts/tests/test_table_header_row.py
 assets/deid-installer/app/scripts/tests/test_table_roster.py
+assets/deid-installer/app/scripts/tests/test_table_shapes.py
 assets/deid-installer/app/scripts/tests/test_variants.py
 assets/deid-installer/assets/deid.bat
 assets/deid-installer/assets/deid.command
@@ -247,7 +250,10 @@ scripts/check_residual.py
 scripts/deid_guard_hook.py
 scripts/install_deid.sh
 scripts/tests/test_check_residual.py
+scripts/tests/test_check_residual_shapes.py
+scripts/tests/test_check_residual_tables.py
 scripts/tests/test_deid_guard_hook.py
+scripts/tests/test_format_matrix.py
 scripts/tests/test_install_deid.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
@@ -256,13 +262,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -274,8 +280,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -289,7 +295,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "deid：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "deid：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/deid.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -314,7 +320,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "deid：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "deid：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "deid：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -332,8 +338,8 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.10"
-  last-updated: 2026-12-27
+  version: "0.9.1"
+  last-updated: 2027-01-01
 ---
 
 # 本機去識別化（deid）
@@ -375,6 +381,10 @@ metadata:
 - 生日：語境詞和日期中間只夾「日期、年月日、西元、民國」、括號、冒號（`生日西元：2001/03/14`）；「出生於／生於」之後同一句裡的日期（`生於台北市立醫院，民國90年3月14日`；「發生於、產生於、衍生於」不算）；英文欄位 `DOB`、`Date of Birth`、`Birthday` 與 `born on …`／`born in <地點> on …`，日期可以是年在前、月日年、日月年或英文月份（`03/14/2001`、`14 March 2001`、`March 14, 2001`），以及沒有分隔的 `19800517`（2026-12-19 下午版起，只在這些出生語境，含 `生日,19800517`、`19800517生`；`20261219 生效` 不算）；表格欄名含「生日／出生／DOB／birth」整欄都換。夾其他字或標點的（`出生地台北，於…`、`生日快樂！…`）不算。
 
 同一支電話不管怎麼寫（`02-2736-1948`、`(02)2736-1948`、`+886-2-2736-1948`、表格「電話」欄）整份只拿一個代號；同一人名的空白、大小寫、全形寫法也共用代號。表格「電話」欄裡不是號碼的值（「無」「不提供」「同上」）原樣保留。
+
+表格照欄名換（2027-01-01 起；本機 `~/.deid` 要重裝成這一版才生效）：Word、PowerPoint、文字表格（定位字元或 `|` 分欄）、圖片與掃描 PDF 的名單，欄名是生日／出生、地址／住址、電話／手機、身分證時，下面長得像那一類的格子一律換，不必同一句有語境詞（之前只有 Excel、CSV 會整欄換；Word 表格「生日」欄的日期原樣留下、工具結束碼 0）。「無」「同上」「不提供」這類不動；欄名可以不在第一列；直式表單（欄名右邊就是值）也算。同時補上：出生語境裡沒寫「民國」的日期（`生日：99年9月21日`、`出生日期 100/03/14`）；`姓名：王小明`／`姓名 王小明` 後面的 2～4 個中文字當人名（不在名冊、沒有人名補抓也換，列進報告第二段）。Excel 的一格是一整句話、句中有電話時，只換句中的號碼與認得的人名，句子留著（之前整格只剩一個電話代號）。每種格式 × 每類個資的固定測試見 `references/install.md`〈格式矩陣測試〉。
+
+直式表格與兩列表頭（0.9.1，2027-01-01 晚上；本機 `~/.deid` 要重裝成這一版才生效）：欄名在左、同一列有好幾個人的值時（`生日｜甲的生日｜乙的生日`），欄名右邊到列尾（或下一個欄名）的每一格都換，「姓名」那一列右邊每一格像人名的也換；之前只換右邊第一格，第二個人起的生日原樣留在乾淨版，工具與第 3 步都回 0。Excel、CSV 的直式表與分成兩列的表頭（「生日」在第二列）也照欄名補看一次；Word 表格一格裡有好幾段的每一段都看；圖片與掃描 PDF 也往欄名右邊看。「民國99年11月2日」的「民國」不再被人名補抓當成人名（之前留下 `[人名C]99年11月2日`）。學號沒有專屬規則，寫進名冊才會換。每種格式 × 表格形態 × 每類個資的固定測試見 `references/install.md`〈表格形態矩陣〉。
 
 刻意不遮（設計取捨，工具仍顯示完成）：
 
@@ -421,8 +431,10 @@ metadata:
 3. 讀乾淨版之前，先跑二次檢查（只印檔名、行號、種類，不印內容）：
 
    ```bash
-   python3 <deid 技能資料夾>/scripts/check_residual.py [--roster 名冊.txt] 乾淨版1 [乾淨版2 ...]
+   python3 <deid 技能資料夾>/scripts/check_residual.py [--roster 名冊.txt] [--values 原始值清單] 乾淨版1 [乾淨版2 ...]
    ```
+
+   表格另外照欄名檢查（2027-01-01 起；docx、pptx、xlsx、csv、tsv 與文字表格）：生日／出生欄底下還有日期、電話／手機欄底下還有一串號碼，算命中（`kind=生日欄的日期樣式`、`kind=電話欄的號碼樣式`，結束碼 1）；姓名、地址、車牌、卡號、學號欄底下不是代號而像那一類的格子只印 `REVIEW file=… kind=…` 與 `REVIEW_TOTAL=n`，不算命中、結束碼不變，但要把位置轉告使用者請他本人看。表格兩個方向都看（0.9.1 起，和工具怎麼換無關）：欄名往下，以及直式表格欄名右邊到下一個欄名為止的每一格；兩列表頭下面那列空著的欄沿用上面的欄名。同一行裡「生日／出生／DOB」後面緊接的日期不管在不在表格都算命中（`kind=生日後面的日期樣式`）。Word／PowerPoint 的位置是 `table=第幾張表 row=列 col=欄`。有原始值可以對照時加 `--values`（txt 一行一個、csv 只看第一欄；可還原流程可以直接給對照表 xlsx 的路徑，這支程式自己讀、不印內容，Agent 不打開）：逐值在乾淨版裡找，命中印 `kind=已知的原始值`。
 
    結束碼 0（每個檔都檢查過、沒命中）才往下；1 代表還有工具漏抓的個資，照停止條件處理；3 代表檢查過的沒命中，但有東西沒檢查：整份沒檢查的檔（圖片、PDF、rtf、doc、xls 等）印 `SKIPPED`，Word／Excel／PowerPoint 裡的圖片、縮圖、內嵌物件與認不得的零件（例如 `word/activeX/*.bin`）印 `PARTIAL` 和 `UNCHECKED_PART file=… part=…`，最後都算進 `UNCHECKED=n`：那幾份（或那幾個零件）不算通過，先請使用者本人看過，確認沒問題才讀。`UNCHECKED_PART` 的圖片是「圖裡面的內容」沒人看過（照片、截圖上的字、掃描的名單）；圖片的替代文字（`descr`）另外會檢查，但只有文字、不等於看過圖。印表機設定、字型與空的簽章標記不算零件。html、xml 會去掉標籤後檢查（註解、CDATA、script、屬性值也看）。每個檔最多印 200 行 `RESIDUAL`，`CHECKED … hits=n` 與 `RESIDUAL_TOTAL` 是完整數量。同時有多種情況時，結束碼依 2、1、3、0 的順序取最前面的。
 
@@ -453,7 +465,7 @@ metadata:
 
 ## 停止條件
 
-- 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`IMAGE_TEXT_TOO_SMALL` 與 `IMAGE_UNREADABLE` 圖上的字太小或太糊（請使用者裁成幾張或重新截大一點，補名冊沒有用）、`IMAGE_MULTI_PAGE` 一個圖檔有好幾頁、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格姓名欄填了學號、「已離職」這類不是名字的值，又夾在別格的句子裡時也會拒絕（2026-12-21 起），訊息會列出格子位置：照訊息的三種情況轉告，其實是人名就補名冊，是學號這類要遮的資料就請使用者連別格那幾處一起改，不要只叫他清空姓名欄。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
+- 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`IMAGE_TEXT_TOO_SMALL` 與 `IMAGE_UNREADABLE` 圖上的字太小或太糊（請使用者裁成幾張或重新截大一點，補名冊沒有用）、`IMAGE_MULTI_PAGE` 一個圖檔有好幾頁、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。`RESIDUAL` 的訊息寫明「還有 n 處個資沒有換掉（出生日期 3 處…）」時，沒換掉的不是人名：補名冊沒有用，也不要把檔案拆成小檔單獨處理（那些值常是同一批別的檔認出來的，拆開後工具看不到、會原樣留在乾淨版）；照訊息請使用者本人改原檔後整批重跑。表格姓名欄填了學號、「已離職」這類不是名字的值，又夾在別格的句子裡時也會拒絕（2026-12-21 起），訊息會列出格子位置：照訊息的三種情況轉告，其實是人名就補名冊，是學號這類要遮的資料就請使用者連別格那幾處一起改，不要只叫他清空姓名欄。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
 - 一次處理多個檔時，同一批共用一份對照表（2026-12-19 起）：某個值在任何一個檔被認成個資，其他文字類檔（不含圖片）裡逐字相同的那一串也會換成同一個代號，列在那個檔報告的「請你看一眼」；後面的檔才認出的值，會讓前面的檔「重新處理」。人名、地址這類值要先像該類別才會往別的檔推（「同上」「不詳」「已離職」不推，那些檔照舊由閘門拒絕）。看到「請不要使用這個檔案」，或之前中斷留下的 `….deid-pending` 暫存檔提醒時，原樣轉告使用者，Agent 不打開也不刪那些檔；工具不會自動刪。`CANNOT_WRITE` 是結果寫不進輸出資料夾（檔案開在別的程式、資料夾唯讀）。細節見 `assets/deid-installer/USAGE.md`。
 - `check_residual.py` 結束碼 1：不要讀那份乾淨版，把印出的檔名、位置、種類轉告使用者，請他本人在乾淨版改掉（或補名冊後重跑），改完再跑一次檢查。位置：純文字是 `line=` 第幾行；Office 檔是 `part=` 哪個部分加 `para=` 該部分的第幾段（工作表是有資料的第幾列，`xl/sharedStrings.xml` 是第幾個共用字串）；Excel 的命中在儲存格裡時，前面另有 `sheet=第幾張工作表（由左數，隱藏的也算） cell=儲存格`，同一字串用在好幾格時列第一格。結束碼 3：沒檢查到的檔案（`SKIPPED`）或部分（`UNCHECKED_PART`）要使用者本人看過才讀，不要當成通過。結束碼 2：檔名不是 `_去識別化` 乾淨版（可能拿到原檔、對照表或還原版）、名冊路徑錯或給了空值（`REFUSED=ROSTER_EMPTY`）、`REFUSED=ENCODING`（也包含沒有 BOM 的 UTF-16）（不是 UTF-8 也不是 Big5，請使用者另存成 UTF-8）或 `REFUSED=UNREADABLE`（Office 檔壞了，請重新產生乾淨版）；改用正確的檔案，不要改成直接讀。
 - 工具沒安裝且使用者不同意安裝：停下來說明，不要改用 Agent 自己遮（那等於先把原文送出去）。
@@ -475,12 +487,12 @@ metadata:
 
 - 擋：讀 `對照表_勿上傳AI_*.xlsx`（副檔名不分大小寫）或 `對照表_勿上傳AI` 資料夾裡的檔案（資料夾名稱不分大小寫；看檔案實際所在位置，先 `cd` 進那個資料夾或經過捷徑也算）、`*_還原.<副檔名>` 與編號或複製出來的複本（`_還原(2).txt`、`_還原 2.txt`、`_還原 copy.txt`、`_還原 拷貝.txt`、`_還原 - 複製.txt`；`_還原_報告.txt` 不擋）、原檔（同資料夾有 `原檔名_去識別化.*` 的那個檔，檔名的 NFC／NFD 寫法都認得）。涵蓋讀檔工具（Claude 的 Read、AntiGravity 的 read_file／view_file 等，以及工具參數裡的 `pdf_path`、`document_path`、`uri: file://…` 這類路徑和 AppleScript 的 `script`）、搜尋單一檔案或用檔名樣式搜尋（Grep 的 path／glob；glob 寫的是完整檔名（檔名有空白也算）或 `名單.{csv,txt}` 時也做原檔判斷），以及終端機指令（盡力而為）：含空白或 `&`、`;`、`|` 的路徑（引號裡的 `R&D/…`）、`$HOME`／`$PWD`／`~+` 開頭的路徑、大括號展開（`case{.txt,}`）、拼出這些檔名的萬用字元與變數（`對照表_勿上傳AI_*`、`*還原.txt`、`./對照*`、`f=對照表_勿上傳AI; cat ${f}_….xlsx`）、會展開成原檔的萬用字元（`head *.csv`、`cat *`，最後一層的萬用字元和那個資料夾的每個受保護檔比對，不限數量）、`$(…)`／反引號／`<(…)` 裡的指令、`bash -lc "…"` 裡的指令（Codex 每個指令都這樣包），也包括藏在其他程式後面的（`timeout 5 bash -c "…"`、`nice -n 5 sh -c '…'`、`eval "…"`、`osascript -e 'do shell script "…"'`、`echo "…" | bash`）、`python -c "…"` 裡提到的檔名或原檔路徑、`cp`／`mv` 到 `/dev/stdout` 這類輸出裝置、`… | xargs cat` 與 `find … -exec cat {} +` 這類由前段提供檔名的讀檔（前段是含受保護檔的資料夾就擋；`find` 與 `ls -R` 往下走最多 8 層、2 萬個項目，`.git`、`node_modules` 這類略過，超過就當成無法檢查而擋下；有 `-name`／`-iname` 時只看符合的檔），以及同一行的 `cd`／`pushd`（也認 `( cd …)`、`{ cd …; }`、`if cd …; then`、`builtin cd`；之後的相對路徑從原本的工作目錄和每個 `cd` 目的地都判斷一次，所以子殼層結束回到原處也擋得到；`cd` 的路徑用到變數時，只認同一行前面 `W=…` 設的、`$HOME` 與 `$PWD`）。寫入這些路徑（`echo … > 對照表…`）也一起擋。把這些檔的內容送出去的寫法也擋（2026-12-19 後續修正）：`curl -F 'f=@檔'`、`-F 'f=<檔'`、`--form`、`-d`／`--data`／`--data-binary`／`--data-raw`／`--data-urlencode`／`--json` 帶 `@檔` 或 `name@檔`、`-T 檔`／`--upload-file`；`wget --post-file=檔`、`--body-file`；httpie（`http`、`https`、`xh`）的 `@檔`、`< 檔`、`field@檔`、`field=@檔`、`field:=@檔`。黏在選項後面的（`-d@檔`、`-T檔`，以及和其他短選項黏在一起的 `-sT檔`、`-fsSLT 檔`）、欄位名稱有空白（`-F 'my file=@檔'`）、路徑有空白或寫成 `$(pwd)/檔`、包在 `timeout`／`bash -lc`／`python -c` 裡的也認得。原檔判斷不分大小寫（APFS 上 `CASE.TXT` 打開的就是 `case.txt`）。
 - 放行：deid 自己的工具（`deid_launcher.py`、`deid_restore.py --map …`、`check_residual.py`、`deid_gui.py`），以及不讀內容的檔案管理（`ls`、`open`、`trash`、`mv`、`cp`、`mkdir`、`stat`；裡面夾 `$(…)` 時照樣檢查，`cp`／`mv` 的目的地是輸出裝置時不算）。commit 訊息這類帶空白的文字、沒有重新導向或管線的 `echo`／`printf` 提到這些檔名不算讀檔。上傳乾淨版、報告或一般檔案（`curl -F f=@名單_去識別化.csv …`、`curl -d @payload.json …`）照常放行。
-- 已知限制：搜尋整個資料夾（Grep 的 path 是資料夾，glob 是 `*.csv` 這類萬用字元；`grep -r` 整個資料夾）不擋；萬用字元在中間層（`*/名單.csv`）不展開；`ls | while read f; do cat "$f"; done` 這類迴圈、`tar -C 資料夾`、`git -C 資料夾` 換了資料夾再讀、用程式拼出檔名（`open('ca'+'se.txt')`）、`cat $(ls)` 擋不到；`xargs` 只看緊接在前面的那一段；`cd -`、`cd` 到不知道值的變數之後，原檔判斷以 Agent 回報的工作目錄為準；複製成別的檔名後再讀擋不到；自己另寫一支同名的腳本（例如 `check_residual.py`）去開檔也擋不到。Claude 的註冊 matcher 是 `Read|Grep|Bash`，MCP 工具（PDF、Word、AppleScript 等）不會經過這支 hook；要擋 MCP 讀檔得把 matcher 擴大（屬 Agent 設定，請使用者本人決定，見 `references/install.md`）。反過來，`cd` 到別處後讀一個和原資料夾原檔同名的檔也會被擋、大型資料夾的 `find … | xargs grep` 可能因為超過檢查範圍被擋（寧可多擋）。輸入壞掉時一律放行（fail-open），因為擋全部會讓 Agent 完全不能工作，而這是文字規則之外的第二道防線；判斷逾時則改成擋下。
+- 已知限制：搜尋整個資料夾（Grep 的 path 是資料夾，glob 是 `*.csv` 這類萬用字元；`grep -r` 整個資料夾）不擋；萬用字元在中間層（`*/名單.csv`）不展開；`ls | while read f; do cat "$f"; done` 這類迴圈、`tar -C 資料夾`、`git -C 資料夾` 換了資料夾再讀、用程式拼出檔名（`open('ca'+'se.txt')`）、`cat $(ls)` 擋不到；`xargs` 只看緊接在前面的那一段；`cd -`、`cd` 到不知道值的變數之後，原檔判斷以 Agent 回報的工作目錄為準；複製成別的檔名後再讀擋不到；自己另寫一支同名的腳本（例如 `check_residual.py`）去開檔也擋不到。Claude 的註冊 matcher 要含 `mcp__.*`（現行寫法 `Read|Grep|Bash|mcp__.*`），MCP 工具（PDF、Word、AppleScript 等）讀檔才會經過這支 hook；還停在舊 matcher `Read|Grep|Bash` 的電腦擋不到 MCP 工具，改法見 `references/install.md`（屬 Agent 設定，請使用者本人決定）。反過來，`cd` 到別處後讀一個和原資料夾原檔同名的檔也會被擋、大型資料夾的 `find … | xargs grep` 可能因為超過檢查範圍被擋（寧可多擋）。輸入壞掉時一律放行（fail-open），因為擋全部會讓 Agent 完全不能工作，而這是文字規則之外的第二道防線；判斷逾時則改成擋下。
 - 被擋時 Agent 看到「deid 防護：…」的中文原因：照做，把路徑交給使用者本人，不要繞過。
 - 只在文字裡提到這些檔名、並沒有要讀那個檔時，也可能被擋（2026-12-19 實測：`git commit -m` 的訊息、`grep` 在別的檔裡搜這個檔名、`echo … >> .gitignore`、heredoc 寫文件、`git log --grep`、Python 只印出檔名）。hook 不為這些放寬（2026-12-19 使用者決定），改用不經過這種判斷的寫法：commit 訊息先用寫檔工具寫成檔，再 `git commit -F <訊息檔>`；搜尋用 Grep 工具，或只搜「還原」兩個字；文件和 `.gitignore` 用寫檔或編輯工具改。這些寫法只用在「提到檔名」；要看那個檔的內容，一律交給使用者本人。
 
 安裝與驗證步驟（三個 Agent 各自的註冊設定）見 `references/install.md`〈讀檔防護 hook〉。
-- 2026-11-29 曾試做加強版（資料夾掃描、掃描快取、複製與萬用字元檢查），獨立複審仍找到多條繞過與會讓 hook 逾時的寫法，已退回。2026-12-19 獨立審查後補上萬用字元、子殼層 `cd`、`xargs` 與資料夾清單快取；同日第二輪審查發現那一版的萬用字元每次都重新掃資料夾，大段 Markdown heredoc 在 2 萬個檔的資料夾會跑 14～35 秒、超過逾時而被放行，已改成拿快取清單比對並加上時間預算。新舊版用 1 萬 6 千多個指令、6 萬 7 千次判斷比對，舊版擋的新版全部照擋。同日後續修正補上 `curl`／`wget`／httpie 的上傳寫法，以及 Grep 的 glob 是含空白的完整檔名時被拆開而放行的漏洞：同日審查後再補 `-T` 黏在短選項裡、欄位名稱有空白、`$(pwd)`、大寫檔名：用 3 萬 3 千多個指令和四個舊版逐一比對，舊版擋、新版放行的是 0 次；一般開發指令與上傳一般檔案沒有新擋，每次仍約 0.03 秒。這支 hook 是字串比對的輔助防線，不是保證，主要防線仍是引擎與 `check_residual.py`。
+- 這支 hook 是字串比對的輔助防線，不是保證，主要防線仍是引擎與 `check_residual.py`。
 
 ## 三 Agent adapter
 
@@ -819,6 +831,10 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 圖片和掃描的 PDF（2026-12-27 起）：看得到有字、但工具讀不出來或沒把握讀對的那一行，圖片會整行塗黑，掃描的 PDF 會整行不寫進乾淨版，報告第二段「請你看一眼的地方」寫第幾行（從上往下數；圖歪了或側著放時，照字轉正以後數），不寫內容。只少了單獨一個符號時只塗那個符號。常見的是外文姓名（韓文、泰文、阿拉伯文、俄文等）、`※` `✓` 這類符號和太模糊的字，所以打勾的選項、少數清單那幾行有時也會被塗掉；照片紋理、大頭貼、彩色標籤也可能被當成字塗掉一塊。需要的話請自己補上。反過來，外文偶爾會被讀成長得很像的漢字、英文或數字（例如單獨一個韓文字「김」讀成「召」），工具看不出來，會留在圖上；圖上有外文姓名時，交出去前請自己再看一遍。
 
 圖片不輸出的三種情形：字太小讀不準（請裁成幾張，或截大一點）；塗黑再檢查了好幾次還是有讀不出來的字（同上，多半是字太小、太模糊或背景太花）；一個檔裡有好幾頁（多頁 TIFF、動態圖，請另存成 PDF 或一頁一張）。很長、很寬的截圖會自動分段用原尺寸讀，不必先裁。直著寫、一個數字佔一格的號碼大多會塗掉，仍請自己看一眼。很長的截圖（例如 480×9000）要跑半分鐘左右。塗黑後再檢查時才找到的號碼、信箱或人名，會一起塗掉，報告第二段會提醒「可能還有沒讀到的」，看到這句時請把乾淨版從頭看一遍（以前遇到這種圖是整份不輸出）。去背的圖會鋪上白底（字很淡時鋪黑底）；照片的拍攝資訊、註解、色彩描述檔都不會帶到乾淨版。
+
+表格裡的生日、地址、電話、身分證欄（2027-01-01 起）：Word、PowerPoint 的表格、用定位字元或 `|` 分欄的文字，以及圖片與掃描 PDF 上的名單，欄名是「生日／出生」「地址／住址」「電話／手機」「身分證」時，下面長得像那一類的格子都會換（以前只有 Excel 和 csv 會，Word 表格「生日」欄的日期會原樣留下）。「無」「同上」「不提供」不動。寫成 `姓名：王小明` 的名字，不在名冊上也會換，並列在報告第二段請你確認。Excel 的一格是一整句話（聯絡紀錄）時，只換句子裡的電話和認得的名字，句子本身留著。
+
+直式的表格與兩列表頭（2027-01-01 晚上起）：欄名寫在左邊、同一列有好幾個人的值時（`生日｜甲的生日｜乙的生日`），欄名右邊每一格都會換，「姓名」那一列右邊每一格像人名的也會換（以前只換右邊第一格，第二個人起的生日會原樣留下）。Excel 和 csv 的直式表、表頭分成兩列的表（「生日」寫在第二列）也一樣；Word 表格一格裡有好幾段的，每一段都看。「民國99年11月2日」的「民國」不會再被當成人名。學號沒有固定的樣子，要換請把學號也寫進名冊。
 
 名單和表格裡的人名（2026-12-27 起）：Word、PowerPoint 的表格，圖片與掃描 PDF 上的名單，以及用定位字元或 `|` 分欄的文字，除了靠前後文猜，也看「姓名」那一欄的位置。只換名字本身，「(轉入)」這種備註留著；報告第二段會列出來請你確認。表單（「姓名」右邊就是名字）、菜單、課表、價目表不受影響。沒有欄名時，同一列有電話或座號、而且補抓也認得其中幾個才算。圖片和掃描 PDF 的第二頁沒有欄名時，座號接得下去才沿用前一頁的位置。
 
@@ -2811,8 +2827,20 @@ def _reader_refusal(err: BaseException) -> LauncherRefusal:
     return LauncherRefusal(_without_marker_lines(str(err)), _marker_of_reader_error(err, "OTHER"))
 
 
-def _residual_refusal(shown: str, count: int) -> LauncherRefusal:
-    return LauncherRefusal(zh.REFUSED_RESIDUAL.format(n=count, name=shown), "RESIDUAL")
+def _residual_refusal(shown: str, left) -> LauncherRefusal:
+    """left：殘留閘門回報的清單（每筆只有類別與位置），或只有數量。沒換掉的不全是人名時，
+    訊息列出類別與數量，並改給不同的建議（補名冊、拆小檔都沒有用，見 REFUSED_RESIDUAL_OTHER）。"""
+    if isinstance(left, int):
+        return LauncherRefusal(zh.REFUSED_RESIDUAL.format(n=left, name=shown), "RESIDUAL")
+    tally: dict[str, int] = {}
+    for hit in left:
+        label = _label_for(hit.get("entity", "other"))
+        tally[label] = tally.get(label, 0) + 1
+    if not tally or set(tally) == {_label_for("person_name")}:
+        return LauncherRefusal(zh.REFUSED_RESIDUAL.format(n=len(left), name=shown), "RESIDUAL")
+    kinds = "、".join(f"{label} {count} 處" for label, count in sorted(tally.items()))
+    return LauncherRefusal(zh.REFUSED_RESIDUAL_OTHER.format(n=len(left), name=shown, kinds=kinds),
+                           "RESIDUAL")
 
 
 def _listed_cells(cells, sheet_label: str = "") -> str:
@@ -3013,7 +3041,7 @@ def _handle_text(src: str, kind: str, job: _Job) -> tuple[str, str]:
     job.seen.append((outcome.clean, job.keep("text")))
     remaining = outcome.summary["residual"]
     if remaining:
-        raise _residual_refusal(shown, len(remaining))
+        raise _residual_refusal(shown, remaining)
 
     guessed, unsure = _review_items(outcome)
     # 只有 PDF 會帶 OCR 說明，要移到第四段；一般文字與 docx 的附註原樣放最後。
@@ -3224,7 +3252,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
             _flat, _cells = _flatten_table(heads, rows_out)
             remaining = job.leftovers(_flat, "tabular")
         if remaining:
-            raise _residual_refusal(shown, len(remaining))
+            raise _residual_refusal(shown, remaining)
         _tally_changes(tally, changes, layout, rows_out)
         all_heads.append(heads)
         all_rows.append(rows_out)
@@ -3257,7 +3285,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
                 remaining = verify.mapped_leftovers(flat, job.codebook, after_id=info["mark"],
                                                     keep_entities=keep)
             if remaining:
-                raise _residual_refusal(shown, len(remaining))
+                raise _residual_refusal(shown, remaining)
             info["mark"] = top
         if job.codebook.last_id() == top:
             break
@@ -3331,7 +3359,7 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     known = tabular.known_value_cells(changes)
     payload = tabular.write_csv(heads, rows_out)
     if remaining:
-        raise _residual_refusal(shown, len(remaining))
+        raise _residual_refusal(shown, remaining)
 
     tally: dict[str, int] = {}
     _tally_changes(tally, changes, layout, rows_out)
@@ -3392,7 +3420,8 @@ def _deid_paragraphs(texts: list[str], job: _Job, tables=()):
         starts.append((at, at + len(piece)))
         at += len(piece) + 1
     # 表格的一格對到全文的哪一段：「姓名」那一欄的名字靠位置找
-    joined.tables = tuple([[starts[index] if index is not None else (0, 0) for index in row] for row in table] for table in tables)
+    joined.tables = tuple([[(starts[cell[0]][0], starts[cell[1]][1]) if cell is not None else (0, 0) for cell in row]
+                           for row in table] for table in tables)
     outcome = job.deid(joined)
     clean_lines = outcome.clean.split("\n")
     if len(clean_lines) != joined.count("\n") + 1:
@@ -3439,7 +3468,7 @@ def _handle_office(src: str, job: _Job) -> tuple[str, str]:
         remaining = job.leftovers("\n".join(doc.current_texts()), "text")
         early = outcome.summary["residual"]
         if early or remaining:
-            raise _residual_refusal(shown, len(remaining) or len(early))
+            raise _residual_refusal(shown, remaining or early)
         data = doc.save_bytes()
         notes.append(zh.REPORT_OFFICE_META)
         if doc.has_images():
@@ -3581,7 +3610,7 @@ def settle_batch(done: list[batch.Finished], dest_dir, sess, detectors, rules, c
         src, _clean, _report, staged = item.key
         shown = os.path.basename(src)
         if left is not None:
-            refusal = _residual_refusal(shown, len(left))
+            refusal = _residual_refusal(shown, left)
             failures[id(item)] = (refusal.message, refusal.marker)
         # 只刪這個檔自己的暫存檔：沒給 claimed 時同名檔案可能共用一個暫存名稱，
         # 還留在這一批的別的檔用到的不刪（item 這時已經不在 done 裡）
@@ -4843,6 +4872,26 @@ def _with_listed(text: str, hits: list[Span], guessing: bool) -> list[Span]:
         hits = [hit for hit in hits if hit.source != "ner" or hit.end <= start or end <= hit.start]
         hits.append(Span(start, end, name, "person_name", 0.8, "ner" if firm else NAME_CELL_ONLY))
         added = True
+    # 表格裡欄名是生日、地址、電話、身分證的欄（2027-01-01）：Word、PowerPoint、文字表格的值和欄名
+    # 不在同一句，規則層沒有語境可看；照欄名把下面長得像那一類的格子換掉。掃描 PDF 沒有表格，由
+    # pdf_reader 看行的位置找（ScannedText.values）。已經被別的規則認出來的位置不重複加。
+    from .readers.name_column import values_in_tables
+    under = getattr(text, "values", None)      # 掃描 PDF：pdf_reader 看位置找好的
+    for start, end, kind in values_in_tables(text) if under is None else under:
+        over = [hit for hit in hits if hit.start < end and start < hit.end]
+        # 疊到的全是人名補抓猜的、而且整個落在這個值裡面（「民國99年11月2日」的「民國」被猜成人名）：
+        # 猜的那筆拿掉，整個值照欄名換。以前只要疊到就跳過，乾淨版留下「[人名C]99年11月2日」
+        # （2027-01-01 晚上）。名冊、規則認出的不動。
+        guessed = [hit for hit in over if hit.source == "ner" and start <= hit.start and hit.end <= end]
+        if over and len(guessed) < len(over):
+            continue
+        if guessed:
+            hits = [hit for hit in hits if not any(hit is one for one in guessed)]
+        # 太短的值（「3/14」）只換這一格：全文逐字替換會把別處一樣的數字也換掉
+        digits = sum(ch.isdigit() for ch in text[start:end])
+        hits.append(Span(start, end, text[start:end], kind, 0.9,
+                         "rule" if kind == "address" or digits >= 6 else NAME_CELL_ONLY))
+        added = True
     # 新加的名字在內文裡：補抓只認出後兩個字的（應時妤的「時妤」）交給整個名字
     return _prune_overlaps(text, hits) if added else hits
 
@@ -5516,10 +5565,20 @@ def scan(text: str) -> list[Span]:
             if ident in dedup:
                 continue
             dedup.add(ident)
-            if not _is_surname_plus_title(text, sp):
+            if not _is_surname_plus_title(text, sp) and not _era_word(text, sp):
                 result.append(_grow_right(text, _grow_left(text, sp)))
     result.sort(key=lambda sp: (sp.start, sp.end))
     return result
+
+
+# 紀年的字後面接數字（民國99年11月2日、西元2011年）：模型偶爾把「民國」當成人名，尤其前一行是人名時。
+# 換掉會留下「[人名C]99年11月2日」，日期規則也因此認不出整段（2027-01-01）。
+_ERA_WORDS = ("中華民國", "民國", "民前", "西元", "公元")
+_ERA_NUMBER = re.compile(r"\s?[0-9０-９]{1,4}")
+
+
+def _era_word(text: str, sp: Span) -> bool:
+    return sp.text.strip() in _ERA_WORDS and bool(_ERA_NUMBER.match(text, sp.end))
 
 
 # 模型把「姓＋職稱」切錯的情形：「吳副總」框成「吳副」、「黃處長」框成「黃處」。
@@ -6368,7 +6427,12 @@ _DATE = "(?:" + _ROC_DATE + "|" + _AD_DATE + ")"
 # _rule_confidence），所以在出生語境補上，免得生日因此少遮。
 _AD_COMPACT_DATE = (_NO_DIGIT_L + _AD_YEAR + r"(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])"
                     + _NO_DIGIT_R)
-_DATE_BIRTH = "(?:" + _DATE + "|" + _AD_COMPACT_DATE + ")"
+# 沒寫「民國」的民國日期（99年9月21日、100/03/14、100.3.14），同樣只用在出生語境（2027-01-01：
+# 「生日：99年9月21日」以前原樣留下）。前面不能緊貼數字，免得切到西元日期的後半段。
+_ROC_BARE_DATE = (_NO_DIGIT_L + r"\d{2,3}" + _WS_OPT + "年" + _WS_OPT + r"\d{1,2}" + _WS_OPT + "月"
+                  + _WS_OPT + r"\d{1,2}" + _WS_OPT + "日"
+                  + "|" + _NO_DIGIT_L + r"\d{2,3}[/\-.]\d{1,2}[/\-.]\d{1,2}" + _NO_DIGIT_R)
+_DATE_BIRTH = "(?:" + _DATE + "|" + _AD_COMPACT_DATE + "|" + _ROC_BARE_DATE + ")"
 
 # 英文日期只在英文的出生語境後面使用：純數字的月日年／日月年
 # （03/14/2001、14/03/2001），以及寫出月份的（14 March 2001、March 14, 2001、
@@ -7241,6 +7305,13 @@ def scan(text: str) -> list[Span]:
     return merge(found)
 
 
+# 「姓名：柯沛宸」「姓名 柯沛宸」：欄位名後面直接接 2～4 個中文字（2027-01-01）。不限常見姓氏：
+# 沒有名冊也沒有人名補抓時，表單上寫明是姓名的那幾個字以前原樣留下。沒有冒號時只收一般空白
+# （定位字元是表格的欄界，「姓名<tab>生日」的「生日」不是名字）；後面又是冒號的是下一個欄位名。
+_NAME_FIELD = re.compile(r"(?:姓名|名字)(?:[ \t]*[：:][ \t]*|[ ]{1,2})(" + _CJK_CHAR + r"{2,4})(?!" + _CJK_CHAR + r"|[ \t]*[：:])")
+_NAME_FIELD_NOT = frozenset("未無不同待缺略免已請見附")
+
+
 def _scan_person_names(folded: str, add) -> None:
     """人名候選，全部是 person_name；各條規則的先後順序會影響重複時留哪筆。"""
     def person(a: int, b: int, conf: float) -> None:
@@ -7248,6 +7319,13 @@ def _scan_person_names(folded: str, add) -> None:
 
     for m in _NAME_CTX.finditer(folded):
         person(m.start(1), m.end(1), 0.5)
+    if "姓名" in folded or "名字" in folded:
+        from .readers.name_column import _FORM_LABELS, _LIST_ENDS
+        for m in _NAME_FIELD.finditer(folded):
+            word = m.group(1)
+            if word[0] in _NAME_FIELD_NOT or word.endswith(_FORM_LABELS) or word.endswith(_LIST_ENDS):
+                continue
+            person(m.start(1), m.end(1), 0.6)
     for m in _NAME_PAREN_TITLE.finditer(folded):
         person(m.start(1), m.end(1), 0.5)
 
@@ -8402,6 +8480,16 @@ REFUSED_RESIDUAL = _NOT_OUTPUT_HEAD + (
     "換完之後工具又檢查了一遍，發現還有 {n} 處個資沒有換掉。\n"
     "為了避免沒遮乾淨的檔案被交出去，遇到這種情形一律不輸出。\n"
     "可以這樣做：把名冊補完整再處理一次，或把檔案拆成幾個小檔分開處理。"
+)
+# 沒換掉的不全是人名時（2027-01-01）：補名冊沒有用；拆成小檔更糟：那些值常是同一批別的檔
+# 認出來的，分開處理時工具看不到，會原樣留在乾淨版。{kinds} 只有類別名稱與數量，沒有原文。
+REFUSED_RESIDUAL_OTHER = _NOT_OUTPUT_HEAD + (
+    "換完之後工具又檢查了一遍，發現還有 {n} 處個資沒有換掉（{kinds}）。\n"
+    "為了避免沒遮乾淨的檔案被交出去，遇到這種情形一律不輸出。\n"
+    "可以這樣做：這些不是補名冊能解決的。請本人打開原檔，把這幾類資料刪掉或改寫成一般寫法，"
+    "再和同一批檔案一起處理一次。\n"
+    "不要為了讓它通過而拆成小檔：這些資料可能是同一批的其他檔案才認得出來的，"
+    "分開處理時工具看不到，會原樣留在乾淨版。"
 )
 # 姓名欄填了不像人名的值（編號、已離職），又夾在別的格子的一段話裡（2026-12-21）：只列格子位置
 REFUSED_NAME_COLUMN_SPILL = _NOT_OUTPUT_HEAD + (
@@ -12011,6 +12099,15 @@ def process(
                 spans = [*spans, name]
                 by_place.append(line.box)
             to_black.append(line.box)
+    if scanners:
+        # 欄名是生日、地址、電話、身分證的那一欄（2027-01-01）：值和欄名不在同一行，規則沒有語境可看
+        from .name_column import values_under_headers
+        for line, kind, _spots in values_under_headers(first_pass.lines):
+            if not any(ocr_mod.overlaps(line.box, where) for _v, _k, where, _s in counted):
+                value = Span(0, len(line.text), line.text, kind, 0.9, "column")
+                counted.append((line.text, kind, line.box, value))
+                spans = [*spans, value]
+            to_black.append(line.box)
     unsure = first_pass.doubtful_boxes()
     if not same_view:
         # 以前信心不夠就塗的行：換過底色的畫面沒有讀清楚的，照樣塗
@@ -12180,7 +12277,7 @@ class _Cell:
         self.led = self.kind == "sure" or self.kind == "like" and surname_led(name)
 
 
-def name_columns(lines, known=None, above=()) -> tuple[list, list]:
+def name_columns(lines, known=None, above=(), sideways=True) -> tuple[list, list]:
     """([(看位置就知道是人名的行, 有沒有把握)], 那幾欄的位置)。
 
     known：人名補抓、名冊已經認出是人名的行（沒有補抓可用時給 None）；above：前一頁的欄位置，這一頁沒有欄名時沿用。有把握：那一欄有
@@ -12285,7 +12382,22 @@ def name_columns(lines, known=None, above=()) -> tuple[list, list]:
         after = [cell for cell in beside(head.middle - 0.5 * head.high, head.middle + 0.5 * head.high, head.left, head.right)
                  if cell.left > head.right]
         if after and min(after, key=lambda cell: cell.left).kind == "sure":
-            continue      # 「姓名｜王小明」：表單，下面是別的欄名
+            # 「姓名｜王小明」：表單，下面是別的欄名。直式名單同一列有好幾個人（姓名｜王小明｜陳小華）：
+            # 往右到下一個欄名為止，像人名的每一格都算（2027-01-01；以前只有第一格靠「姓名」後面的字換掉）。
+            # 只看寫明「姓名」的欄名；那一格的上下（同一直欄）有別的欄名時是「欄名、值、欄名、值」交替的
+            # 表單（姓名｜王小明｜興趣｜圍棋，下一列 主題｜…｜地點｜…），到那裡為止。
+            # 文字裡的表格知道每一格在第幾欄，另外由 _names_sideways 看（sideways=False）。
+            people = []
+            for cell in sorted(after, key=lambda one: one.left) if sideways and not head.loose else ():
+                if cell.kind in ("label", "title") or _column_kind(cell.line.text) or any(
+                        one.kind in ("label", "title") or _column_kind(one.line.text) for one in cells
+                        if one is not cell and abs(one.middle - cell.middle) > 0.5 * head.high
+                        and cell.left - head.high < (one.left + one.right) / 2 < cell.right + head.high):
+                    break
+                if cell.kind in ("sure", "like") or id(cell.line) in recognized:
+                    people.append((cell, cell.kind == "sure"))
+            picked.extend(people)
+            continue
         found = walk(head.left, head.right, head.middle, head.high, head.middle, head.loose)
         keep(found, head.left, head.right, head.high, looks_like_people(found, not head.loose), not head.loose)
     for left, right, size, last in () if columns else above:
@@ -12372,8 +12484,245 @@ def names_in_tables(text: str, people=None) -> list:
                     places[id(line)] = start
         known = None if people is None else [line for line in lines if any(
             a < places[id(line)] + len(line.text) and places[id(line)] < b for a, b in people)]
-        for line, firm in name_columns(lines, known)[0]:
+        for line, firm in name_columns(lines, known, sideways=False)[0]:
             found += [(places[id(line)] + start, places[id(line)] + end, firm) for start, end in names_inside(line.text)]
+        found += [place for place in _names_sideways(text, table, people) if place[:2] not in {one[:2] for one in found}]
+    return found
+
+
+def names_in_grid(grid) -> list:
+    """一張表（每列是每一格的字）裡直式「姓名」列右邊的人名 [(列, 欄, 起, 迄)]，起迄相對於那一格。
+    Excel、CSV 用（tabular.patch_from_raw）：第一列被當成表頭，「姓名｜王小明｜陳小華」這一列沒有人看。"""
+    flat = [[cell.replace("\t", " ").replace("\n", " ") for cell in row] for row in grid]
+    text, table, at = "\n".join("\t".join(row) for row in flat), [], 0
+    for row in flat:
+        cells = []
+        for cell in row:
+            cells.append((at, at + len(cell)))
+            at += len(cell) + 1
+        table.append(cells)
+    where = {start: (r, c) for r, cells in enumerate(table) for c, (start, _end) in enumerate(cells)}
+    found = []
+    for start, end, _firm in _names_sideways(text, table):
+        r, c = next((where[at] for at in sorted(where, reverse=True) if at <= start), (0, 0))
+        found.append((r, c, start - table[r][c][0], end - table[r][c][0]))
+    return found
+
+
+def _names_sideways(text: str, table, people=None) -> list:
+    """直式名單的「姓名」列：欄名在左、右邊一格一個人（姓名｜王小明｜陳小華）。name_columns 把這種列當成
+    表單（右邊第一格是人名就不往下找），第二個人起沒有人看；這裡往右到下一個欄名為止，像人名的每一格都算。
+
+    要確定是直式：「姓名」那一欄別的列也是欄名（生日、班級、電話…），或整張表只有這一列；而且右邊第一格
+    確定是人名（常見姓氏開頭的三個字、複姓四個字），或已經被名冊、人名補抓認出來。橫式表頭列
+    （姓名｜班級｜座號）右邊第一格是欄名，不會進來。「欄名、值、欄名、值」交替的表單
+    （家長｜賴國輝｜興趣｜江湖棋，下一列 主題｜方案一｜地點｜溫室區）：右邊那一格的同一直欄在別列是欄名，
+    或那個字在欄名那一欄出現過，就到那裡為止。"""
+    from .tabular import _field_word, _name_like, _name_title, _sure_name
+    found = []
+
+    def cell_text(cells, column) -> str:
+        start, end = cells[column]
+        return text[start:end].split("\n")[0]
+
+    def is_label(value: str) -> bool:
+        return bool(value.strip()) and (_field_word(value) or _name_title(value) or bool(_column_kind(value)))
+
+    def known(cells, column) -> bool:
+        start, end = cells[column]
+        return any(a < end and start < b for a, b in people or ())
+    for number, cells in enumerate(table):
+        for column in range(len(cells)):
+            if not _name_title(cell_text(cells, column)):
+                continue
+            stacked = len(table) == 1 or any(
+                column < len(other) and is_label(cell_text(other, column)) for index, other in enumerate(table) if index != number)
+            words = {cell_text(other, column).strip() for other in table if column < len(other)}
+            rows = [other for index, other in enumerate(table)
+                    if index != number and column < len(other) and is_label(cell_text(other, column))]
+            right = []
+            for beside in range(column + 1, len(cells)):
+                value = cell_text(cells, beside)
+                under = [cell_text(other, beside).strip() for other in rows if beside < len(other)]
+                if is_label(value) or value.strip() in words or any(is_label(one) or one in words for one in under if one):
+                    break
+                if value.strip():
+                    right.append(beside)
+            if not stacked or not right or not (_sure_name(cell_text(cells, right[0])) or known(cells, right[0])):
+                continue
+            people = [beside for beside in right if _name_like(cell_text(cells, beside)) or known(cells, beside)]
+            for beside in people:
+                value = cell_text(cells, beside)
+                found += [(cells[beside][0] + a, cells[beside][0] + b, _sure_name(value)) for a, b in names_inside(value)]
+    return found
+
+
+# ---------------- 表格裡其他個資欄：看欄名（2027-01-01） ----------------
+# Word、PowerPoint 與文字表格以前只看「姓名」那一欄的位置，其他欄全靠句子裡的語境詞；欄名在第一列、
+# 值在下面各列時沒有語境，「生日」欄的日期、沒寫縣市的地址、掉了 0 的電話就原樣留下（Excel、CSV 走
+# tabular 的整欄判定，沒有這個問題）。這裡用同一張欄名表（tabular._HEADER_HINTS）認欄，往下把
+# 「長得像那一類」的格子標出來；不像的（「無」「同上」「不提供」）不動。
+
+_DOB_PIECE = re.compile(
+    r"(?:民國|民)?\s?\d{2,3}\s?年\s?\d{1,2}\s?月\s?\d{1,2}\s?日?"        # 民國100年3月14日、100年3月14日
+    r"|(?:19|20)\d{2}\s?[/\-.年]\s?\d{1,2}\s?[/\-.月]\s?\d{1,2}\s?日?"     # 2011/03/14、2011年3月14日
+    r"|(?<!\d)\d{1,2}[/\-.]\d{1,2}[/\-.](?:19|20)\d{2}(?!\d)"              # 03/14/2011
+    r"|(?<!\d)\d{2,3}[/\-.]\d{1,2}[/\-.]\d{1,2}(?!\d)"                     # 100.3.14、100/03/14
+    r"|(?<!\d)(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)"  # 20110314
+    r"|(?<!\d)\d{2,3}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)"       # 1000314
+    r"|(?i:\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+(?:19|20)\d{2})"  # 14 March 2011
+    r"|(?i:[A-Za-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:19|20)\d{2})"  # March 14, 2011
+    r"|(?<!\d)\d{1,2}\s?[/月]\s?\d{1,2}\s?日?(?!\d)")                       # 3/14、3月14日
+_ADDRESS_PIECE = re.compile(r"[路街巷弄號村里鄰段樓]")
+_PHONE_CELL = re.compile(r"[+＋]?[\d０-９\s\-‐–—()（）.#＃轉分機extEXT]{7,24}")
+_ID_CELL = re.compile(r"[A-Za-z][A-Za-z0-9]\s?[-‐.]?\s?\d{4}\s?[-‐.]?\s?\d{4}")
+_COLUMN_KINDS = ("dob", "address", "tw_mobile", "tw_national_id")
+# 往下找欄名時最多看幾列（表頭上面有標題列、表格從中間開始）
+_HEADER_SEARCH_ROWS = 30
+
+
+def _column_kind(cell: str) -> str:
+    """這一格是不是生日、地址、電話、身分證欄的欄名；不是回空字串。"""
+    from .tabular import _entity_from_header, _title_text
+    label = _title_text(cell).lower()
+    if not label or any(ch.isdigit() for ch in label):
+        return ""
+    kind = _entity_from_header(label)
+    return kind if kind in _COLUMN_KINDS else ""
+
+
+def _pieces(kind: str, cell: str) -> list:
+    """欄名是 kind 的欄裡，這一格要換的 [(起, 迄)]（相對於這一格）。"""
+    body = cell.strip()
+    if not body:
+        return []
+    if "\n" in body and kind != "dob":
+        # 一格有好幾行（Word 的一格兩段、Excel 格子裡換行：兩支電話、戶籍與通訊地址）：每一行各自看
+        found, at = [], 0
+        for line in cell.split("\n"):
+            found += [(at + a, at + b) for a, b in _pieces(kind, line)]
+            at += len(line) + 1
+        return found
+    lead = len(cell) - len(cell.lstrip())
+    whole = [(lead, lead + len(body))]
+    if kind == "dob":
+        return [m.span() for m in _DOB_PIECE.finditer(cell)]
+    if kind == "address":
+        ok = _ADDRESS_PIECE.search(body) and any(ch.isdigit() or ch in "一二三四五六七八九十" for ch in body)
+        return whole if ok and not body.isdigit() else []
+    if kind == "tw_mobile":
+        digits = sum(ch.isdigit() for ch in body)
+        return whole if _PHONE_CELL.fullmatch(body) and 8 <= digits <= 15 else []
+    if kind == "tw_national_id":
+        return whole if _ID_CELL.fullmatch(body) else []
+    return []
+
+
+def _other_heading(cell: str) -> bool:
+    """這一格是別的欄名：常見的欄位名稱，或結尾是「日期」「時間」的短詞；不含數字。"""
+    from .tabular import _field_word, _title_text
+    if len(cell) > 16 or not cell.strip() or any(ch.isdigit() for ch in cell):
+        return False      # 資料格多半有數字：先擋掉，幾千列的表不必每格都正規化
+    flat = _title_text(cell)
+    return bool(flat) and len(flat) <= 8 and not any(ch.isdigit() for ch in flat) and not _column_kind(cell) and (
+        _field_word(cell) or flat.endswith(("日期", "時間")))
+
+
+def values_in_grid(grid) -> list:
+    """一張表（每列是每一格的字）裡，欄名是生日、地址、電話、身分證的欄要換的 [(列, 欄, 起, 迄, 類別)]，
+    起迄相對於那一格。
+
+    - 橫式：欄名可以在任一列（上面有標題、同一張表有第二段表頭），往下到表格結束，或同一欄出現另一個
+      欄名為止。表頭分成兩列時（上面一列「生日」佔兩列、下面一列只有「手機」「住家電話」），下面那一列
+      空著的欄沿用上面的欄名；寫了別的字的欄才換掉。
+    - 直式：欄名在左、值在右（「生日｜2011/03/14」）。同一列可以有好幾個人的值
+      （「生日｜民國100年3月14日｜民國99年11月2日」）：欄名右邊到列尾、或到下一個欄名為止的每一格都看
+      （2027-01-01 晚上；之前只看右邊第一格，第二個人起的生日原樣留在乾淨版）。"""
+    from .tabular import _field_word, _name_title
+    found, active = [], {}      # active：第幾欄 → 類別
+    for number, cells in enumerate(grid):
+        labels = {}
+        for column, cell in enumerate(cells):
+            kind = _column_kind(cell) if cell.strip() else ""
+            if kind:
+                labels[column] = kind
+        plain = [cell for column, cell in enumerate(cells) if column not in labels and cell.strip()]
+        sideways = bool(labels) and any(_pieces(kind, value) for value in plain for kind in _COLUMN_KINDS)
+        if labels and not sideways and number < _HEADER_SEARCH_ROWS:
+            # 整列像表頭（沒有一格是值）：這一列寫了欄名的欄換成新的類別，寫了別的字的欄不再沿用上面的
+            for column, cell in enumerate(cells):
+                if column in labels:
+                    active[column] = labels[column]
+                elif cell.strip():
+                    active.pop(column, None)
+            continue
+        here = set()
+        if sideways:
+            kind = ""
+            for column, cell in enumerate(cells):
+                if column in labels:
+                    kind = labels[column]
+                elif cell.strip() and (_field_word(cell) or _name_title(cell)):
+                    kind = ""      # 別的欄名（班級、座號、姓名）：後面的格子不歸前一個欄名管
+                elif kind:
+                    here.update((number, column, a, b, kind) for a, b in _pieces(kind, cell))
+        # 下面接了另一張表、那一欄換了別的欄名（活動日期、填表時間）：上面的欄名不再管
+        for column in [column for column in active if column < len(cells) and _other_heading(cells[column])]:
+            del active[column]
+        # 上面的表頭照樣管這一列（資料列裡剛好有一格寫「生日」時，別欄的值不能因此漏掉）
+        for column, kind in active.items():
+            if column < len(cells) and column not in labels:
+                spans = {(a, b) for _r, c, a, b, _k in here if c == column}
+                here.update((number, column, a, b, kind) for a, b in _pieces(kind, cells[column]) if (a, b) not in spans)
+        found += sorted(here)
+    return found
+
+
+def values_in_tables(text: str) -> list:
+    """文字裡每一張表（Word、PowerPoint 的表格與定位字元、直線分欄的文字）照欄名要換的
+    [(起, 迄, 類別)]；判斷見 values_in_grid。"""
+    found = []
+    for table in [*getattr(text, "tables", ()), *text_tables(text)]:
+        grid = [[text[start:end] for start, end in cells] for cells in table]
+        found += [(table[row][column][0] + a, table[row][column][0] + b, kind)
+                  for row, column, a, b, kind in values_in_grid(grid)]
+    return found
+
+
+def values_under_headers(lines) -> list:
+    """圖片與掃描 PDF：欄名是生日、地址、電話、身分證的那一欄，正下方各行、以及同一列右邊各行裡要換的
+    [(行, 類別, [(起, 迄), …])]。往下到同一欄出現另一個欄名為止，往右到下一個欄名為止；只收長得像
+    那一類的行。"""
+    from .ocr import _short_side
+    cells = sorted((_Cell(line, _short_side) for line in lines if line.box and line.text.strip()), key=lambda c: c.middle)
+    found, done = [], set()
+    for head in cells:
+        kind = _column_kind(head.line.text)
+        if not kind:
+            continue
+        size = head.high
+        low, high = head.left - size, head.right + size
+        # 直式（欄名在左、值在右，同一列可以有好幾個人）：往右到下一個欄名為止，長得像那一類的都收
+        beside = sorted((cell for cell in cells if cell is not head and cell.left > head.right
+                         and abs(cell.middle - head.middle) <= 0.5 * size), key=lambda cell: cell.left)
+        for cell in beside:
+            if cell.kind in ("label", "title") or _column_kind(cell.line.text):
+                break
+            pieces = _pieces(kind, cell.line.text)
+            if pieces and id(cell.line) not in done:
+                done.add(id(cell.line))
+                found.append((cell.line, kind, pieces))
+        for cell in cells:
+            if cell is head or cell.middle <= head.middle + 0.5 * size:
+                continue
+            if not (abs(cell.left - head.left) < 1.5 * size or low < (cell.left + cell.right) / 2 < high):
+                continue
+            if cell.kind in ("label", "title") or _column_kind(cell.line.text):
+                break
+            pieces = _pieces(kind, cell.line.text)
+            if pieces and id(cell.line) not in done:
+                done.add(id(cell.line))
+                found.append((cell.line, kind, pieces))
     return found
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_NAME_COLUMN_PY_395CADFACB
 
@@ -14231,7 +14580,9 @@ class OfficeDoc:
         return [u.text for u in self.units]
 
     def tables(self) -> list:
-        """每一張表：[[第幾段, …一格一個], …一列一個]。一格有好幾段的只看第一個有字的段落；空格給 None。"""
+        """每一張表：[[(第一段, 最後一段), …一格一個], …一列一個]；空格給 None。一格有好幾段時（兩支電話、
+        戶籍與通訊地址各一段）是從第一個有字的段落起、連續屬於這一格的那幾段；格子裡另一張表的段落不算
+        （巢狀表格自己是一張表）。"""
         row_tag, cell_tag = (W + "tr", W + "tc") if self.kind == "docx" else (A + "tr", A + "tc")
         table_tag = W + "tbl" if self.kind == "docx" else A + "tbl"
         numbers = {id(unit.node): index for index, unit in enumerate(self.units) if getattr(unit, "node", None) is not None}
@@ -14244,8 +14595,13 @@ class OfficeDoc:
                 for row in table.iterchildren(row_tag):
                     cells = []
                     for cell in row.iterchildren(cell_tag):
-                        inside = [numbers[id(p)] for p in cell.iter(self._p_tag) if id(p) in numbers]
-                        cells.append(next((index for index in inside if self.units[index].text.strip()), None))
+                        inside = [numbers[id(p)] for p in cell.iter(self._p_tag) if id(p) in numbers
+                                  and next(p.iterancestors(cell_tag), None) is cell]
+                        first = next((index for index in inside if self.units[index].text.strip()), None)
+                        last = first
+                        while last is not None and last + 1 in inside:
+                            last += 1
+                        cells.append(None if first is None else (first, last))
                         # 橫向合併的一格占好幾欄：後面的欄位才對得上欄名
                         # （PowerPoint 合併掉的格子還在，不必補）
                         span = cell.find(W + "tcPr/" + W + "gridSpan")
@@ -14410,6 +14766,8 @@ class ScannedText(str):
 
     不能只靠人名補抓：它看前後文，加了頁標記、少了幾行以後，同一個名字可能就認不出來。"""
     names: tuple = ()
+    # 欄名是生日、地址、電話、身分證的那一欄，下面各行裡要換的 (起, 迄, 類別)（2027-01-01）
+    values: tuple = ()
 
 
 @dataclass
@@ -14495,7 +14853,7 @@ def read_scanned(
     # 透過模組屬性呼叫 ocr_image，測試替換它時這裡也會跟著用替身
     from . import ocr as ocr_mod
     from .image_reader import _scan
-    from .name_column import name_columns, names_inside
+    from .name_column import name_columns, names_inside, values_under_headers
 
     pdf = pdfium.PdfDocument(path)
     try:
@@ -14504,6 +14862,7 @@ def read_scanned(
         dropped_total = 0
         unread_rows: list = []
         names: list = []         # 每一頁：名單上的行是乾淨版那一頁的第幾行
+        values: list = []        # 每一頁：欄名底下要換的 (第幾行, 類別, [(起, 迄)])
         columns: list = []       # 前一頁「姓名」欄的位置
         for idx in range(len(pdf)):
             pg = pdf[idx]
@@ -14561,14 +14920,17 @@ def read_scanned(
                 listed, found = name_columns(everyone, [ln for ln in everyone if any(
                     ln.box is box for box in boxes)] if guessing else None, columns)
                 columns = found or columns
+            under = {id(ln): (kind, pieces) for ln, kind, pieces in values_under_headers(
+                [ln for ln in result.lines if not ln.covered])}
+            values.append([(index, *under[id(ln)]) for index, ln in enumerate(keep) if id(ln) in under])
             sure = {id(ln): firm for ln, firm in listed}
             names.append([(index, sure[id(ln)]) for index, ln in enumerate(keep) if id(ln) in sure])
             texts.append("\n".join(ln.text for ln in keep))
     finally:
         pdf.close()
     text = ScannedText(_join_pages(texts))
-    places, at = [], 0
-    for body, rows in zip(texts, names):
+    places, pieces_at, at = [], [], 0
+    for body, rows, under_rows in zip(texts, names, values):
         at = text.index(_PAGE_END, at) + len(_PAGE_END)      # 每一頁從「<!-- page N -->」的下一行開始
         starts, spot = [], at
         for line in body.split("\n"):
@@ -14577,8 +14939,11 @@ def read_scanned(
         for row, firm in rows:
             places += [(starts[row][0] + start, starts[row][0] + end, firm)
                        for start, end in names_inside(text[slice(*starts[row])])]
+        pieces_at += [(starts[row][0] + a, starts[row][0] + b, kind)
+                      for row, kind, pieces in under_rows for a, b in pieces]
         at += len(body)
     text.names = tuple(places)
+    text.values = tuple(pieces_at)
     return PdfText(text, len(texts), flagged_pages, low_conf_lines=dropped_total,
                    unread_rows=unread_rows)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_PDF_READER_PY_5DC664980F
@@ -14788,12 +15153,33 @@ def _entity_from_samples(rows: list[list[str]], col: int, sample_n: int) -> str 
     votes: Counter = Counter()
     for value in picked:
         for sp in detect_rules.scan(value):
+            # 號碼類要「這一格幾乎就是這個值」才算一票（2027-01-01）：一整句話裡夾著電話的聯絡紀錄欄
+            # 以前會被判成電話欄、整格只剩一個代號；不算票就留在自由文字欄，只換句中的號碼
+            if sp.entity in _WHOLE_VALUE_KINDS and _extra_text(value, [sp]) > CELL_NOTE_MAX:
+                continue
             if sp.confidence >= _SAMPLE_MIN_CONF:
                 votes[sp.entity] += 1
     if not votes:
         return None
     leader, count = votes.most_common(1)[0]
     return leader if count >= max(2, len(picked) // 2) else None
+
+
+# 一格裡除了號碼以外還有這麼多字（標點、空白不算），就當成一句話而不是一個值
+CELL_NOTE_MAX = 6
+_WHOLE_VALUE_KINDS = frozenset({"tw_mobile", "tw_landline", "tw_national_id", "tw_arc_id", "email",
+                                "tw_ubn", "tw_nhi_card", "credit_card", "passport", "plate_no"})
+_NOT_WORD = re.compile(r"[\W_]+")
+
+
+def _extra_text(value: str, spans) -> int:
+    """value 扣掉 spans 那幾段以後還剩幾個字（標點與空白不算）。"""
+    rest, at = [], 0
+    for sp in sorted(spans, key=lambda one: one.start):
+        rest.append(value[at:sp.start])
+        at = max(at, sp.end)
+    rest.append(value[at:])
+    return len(_NOT_WORD.sub("", "".join(rest)))
 
 
 def _filled(line) -> int:
@@ -15317,6 +15703,13 @@ def transform_table(
             if label in _PHONE_ENTITIES:
                 if not detect_rules.phone_key(cell):
                     continue   # 「無」「不提供」「同上」之類不是號碼，保持原樣
+                # 電話欄裡的一整句話（「致電家長（0912…）確認接送」，2027-01-01）：只換句中認得的
+                # 號碼與人名，其餘文字留著；以前整格只剩一個電話代號
+                inside = _spans_in(cell, all_scanners) if all_scanners else []
+                numbers = [sp for sp in inside if sp.entity in _PHONE_ENTITIES]
+                if numbers and _extra_text(cell, numbers) > CELL_NOTE_MAX:
+                    line[col] = transform_apply(cell, inside, *shared, path="text", mode=mode).text
+                    continue
                 # 依號碼本身判斷是手機還是市話，報告才不會把市話算成手機；
                 # 代號與內文同一支電話共用（見 transform 的別名處理）。
                 label = detect_rules.phone_entity(cell)
@@ -15577,6 +15970,14 @@ def patch_from_raw(raw_heads, raw_rows, heads, rows, summary, scanners, store, k
                     changed = fix(lines[r - offset], c, text, hit["entity"]) or changed
             if not changed:
                 break
+    # 照欄名再看一次原檔整張表（2027-01-01 晚上，和 Word、PowerPoint 表格同一套：name_column.values_in_grid）。
+    # 上面各步都是「第一列或某一列是表頭、往下整欄」；直式的表（欄名在左、同一列好幾個人的值）與
+    # 分成兩列的表頭（「生日」在第二列、「姓名」在第一列）沒有一步看得到，生日欄的日期原樣留下。
+    # 只換輸出那一格還原樣留著的字，所以只會多換。
+    from .name_column import names_in_grid, values_in_grid
+    for r, c, a, b, kind in [*values_in_grid(raw), *((r, c, a, b, "person_name") for r, c, a, b in names_in_grid(raw))]:
+        if fix(heads if r == 0 else rows[r - 1], c, raw[r][c][a:b], kind) and (r, c) not in touched:
+            touched.append((r, c))
     return touched
 
 
@@ -17989,6 +18390,354 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_ENTRYPOINTS_PY_6DEBBA2A3E
 
+# deid/assets/deid-installer/app/scripts/tests/test_format_matrix.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_format_matrix.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_format_matrix.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_FORMAT_MATRIX_PY_7D88FA98EF'
+"""格式 × 個資類別矩陣（全部是虛構資料，2027-01-01）。
+
+同一份虛構名單用每一種格式各做一份，跑完 launcher 之後，在乾淨版全文搜尋每一個放進去的值：
+任何一格（格式 × 類別）還找得到就失敗。起因：Word 表格的「生日」欄原樣留下、工具結束碼 0，
+而同樣的欄位做成 Excel 與 CSV 都有換，沒有一個測試是「同一組欄位、每種格式都跑」。
+
+格式：docx 表格、docx 段落、pptx 表格、xlsx、csv、文字（一行一個欄位）、文字表格（定位字元分欄）、
+圖片、掃描 PDF。類別：人名、身分證、手機、市話、Email、地址、出生日期、車牌、信用卡號。
+
+單獨執行：python3 tests/test_format_matrix.py（要用裝了 python-docx／python-pptx／openpyxl 的環境；
+圖片與掃描 PDF 兩列需要 OCR 與中文字型，缺了就 SKIP 那兩列）。
+"""
+from __future__ import annotations
+
+import csv
+import importlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace", encoding="utf-8")
+    except Exception:
+        pass
+
+_ISOLATION = tempfile.TemporaryDirectory()
+os.environ.setdefault("DEID_SETTINGS_FILE", os.path.join(_ISOLATION.name, "settings.json"))
+
+SCRIPTS_DIR = str(Path(os.path.abspath(__file__)).parents[1])
+FIXTURES_DIR = os.path.join(SCRIPTS_DIR, "tests", "fixtures")
+sys.path.insert(0, SCRIPTS_DIR)
+sys.path.insert(0, FIXTURES_DIR)
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+
+FAILED: list[str] = []
+
+
+def check(label, ok):
+    print(f"{'PASS' if ok else 'FAIL'} {label}")
+    if not ok:
+        FAILED.append(label)
+
+
+def skip(label):
+    print(f"SKIP {label}")
+
+
+# ---------------- 虛構名單 ----------------
+
+KINDS = ("人名", "身分證", "手機", "市話", "Email", "地址", "出生日期", "車牌", "信用卡號")
+HEADERS = ("姓名", "身分證字號", "手機", "住家電話", "Email", "地址", "生日", "車牌", "信用卡號")
+# 每一列照 KINDS 的順序。身分證檢查碼正確；卡號是各發卡組織公開的測試卡號；生日四種寫法都放。
+PEOPLE = (
+    ("柯沛宸", "F131055826", "0912-345-678", "02-2736-1948", "peichen.ke@example.com",  # secret-scan: allow (made-up test value)
+     "新北市板橋區文化路二段182巷5弄7號3樓", "民國100年3月14日", "ABC-1234", "4111 1111 1111 1111"),  # secret-scan: allow (made-up test value)
+    ("鄔芷晴", "A228409175", "0928-771-306", "04-2359-0121", "zhiqing.wu0211@example.org",  # secret-scan: allow (made-up test value)
+     "臺北市大安區和平東路三段96號12樓之2", "2010/11/02", "BCD-5678", "5500 0055 5555 5559"),  # secret-scan: allow (made-up test value)
+    ("闕子維", "H125617349", "0966-502-183", "07-345-6789", "ziwei_que@example.net",  # secret-scan: allow (made-up test value)
+     "桃園市中壢區中央西路一段45號", "99年9月21日", "KLM-2468", "4012 8888 8888 1881"),  # secret-scan: allow (made-up test value)
+    ("歐陽語彤", "B229076457", "0987-114-520", "03-425-7788", "yutong.ouyang@example.com",  # secret-scan: allow (made-up test value)
+     "臺中市西屯區臺灣大道四段1727號", "2011-07-29", "XYZ-1357", "5105 1051 0510 5100"),  # secret-scan: allow (made-up test value)
+)
+# 一行一個欄位的表單、段落句子裡用的語境詞
+LABELS = ("姓名", "身分證字號", "手機", "住家電話", "信箱", "地址", "生日", "車牌", "信用卡號")
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"[\s\-‐–—()（）/.:：年月日]", "", text)
+
+
+def leaks(full: str) -> dict:
+    """{類別: 還找得到的值的個數}。逐字找，也找拿掉空白與分隔符號的寫法；人名另外找去掉姓的名字。"""
+    squeezed = _flat(full)
+    found = {}
+    for person in PEOPLE:
+        for kind, value in zip(KINDS, person):
+            hit = value in full or (len(_flat(value)) >= 6 and _flat(value) in squeezed)
+            if kind == "人名" and len(value) >= 3:
+                hit = hit or value[-2:] in full
+            if kind == "Email":
+                hit = hit or value.split("@")[0] in full
+            if hit:
+                found[kind] = found.get(kind, 0) + 1
+    return found
+
+
+# ---------------- 各種格式的輸入檔 ----------------
+
+def make_docx_table(path):
+    import docx
+    document = docx.Document()
+    document.add_paragraph("科學營報名名單（虛構測試資料）")
+    table = document.add_table(rows=1 + len(PEOPLE), cols=len(HEADERS))
+    for column, title in enumerate(HEADERS):
+        table.cell(0, column).text = title
+    for row, person in enumerate(PEOPLE, 1):
+        for column, value in enumerate(person):
+            table.cell(row, column).text = value
+    document.save(path)
+
+
+def _sentences() -> list:
+    return ["；".join(f"{label} {value}" for label, value in zip(LABELS, person)) + "。" for person in PEOPLE]
+
+
+def make_docx_paragraphs(path):
+    import docx
+    document = docx.Document()
+    document.add_paragraph("科學營報名紀錄（虛構測試資料）")
+    for line in _sentences():
+        document.add_paragraph(line)
+    document.save(path)
+
+
+def make_pptx_table(path):
+    from pptx import Presentation
+    from pptx.util import Inches
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[5])
+    shape = slide.shapes.add_table(1 + len(PEOPLE), len(HEADERS), Inches(0.2), Inches(1.2), Inches(9.6), Inches(3))
+    for column, title in enumerate(HEADERS):
+        shape.table.cell(0, column).text = title
+    for row, person in enumerate(PEOPLE, 1):
+        for column, value in enumerate(person):
+            shape.table.cell(row, column).text = value
+    deck.save(path)
+
+
+def make_xlsx(path):
+    import openpyxl
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.append(list(HEADERS))
+    for person in PEOPLE:
+        sheet.append(list(person))
+    book.save(path)
+
+
+def make_csv(path):
+    with open(path, "w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(HEADERS)
+        writer.writerows(PEOPLE)
+
+
+def make_text_form(path):
+    blocks = ["\n".join(f"{label}：{value}" for label, value in zip(LABELS, person)) for person in PEOPLE]
+    Path(path).write_text("科學營報名資料（虛構測試資料）\n\n" + "\n\n".join(blocks) + "\n", encoding="utf-8")
+
+
+def make_text_table(path):
+    rows = ["\t".join(HEADERS)] + ["\t".join(person) for person in PEOPLE]
+    Path(path).write_text("科學營報名名單（虛構測試資料）\n\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+
+def _picture():
+    """名單畫成圖：每個人兩列（一列放不下九欄），欄名在上面。"""
+    fixtures = importlib.import_module("make_fixtures")
+    font = fixtures._load_font(30)
+    from PIL import Image, ImageDraw
+    groups = ((0, 1, 2, 3, 6), (0, 4, 7, 8), (0, 5))
+    widths = (200, 330, 330, 330, 330)
+    high = 90 + sum(70 * (1 + len(PEOPLE)) + 50 for _ in groups)
+    picture = Image.new("RGB", (1700, high), "white")
+    pen = ImageDraw.Draw(picture)
+    pen.text((60, 24), "科學營報名名單（虛構測試資料）", font=font, fill="black")
+    top = 90
+    for group in groups:
+        for row in (HEADERS, *PEOPLE):
+            left = 60
+            for place, column in enumerate(group):
+                pen.text((left, top), row[column], font=font, fill="black")
+                left += widths[place] if len(group) > 2 else 260
+            top += 70
+        top += 50
+    return picture
+
+
+def make_image(path):
+    _picture().save(path)
+
+
+def make_scanned_pdf(path):
+    _picture().save(path, "PDF", resolution=150.0)
+
+
+ROUTES = (
+    ("docx 表格", "m_docx表格.docx", make_docx_table),
+    ("docx 段落", "m_docx段落.docx", make_docx_paragraphs),
+    ("pptx 表格", "m_pptx表格.pptx", make_pptx_table),
+    ("xlsx", "m_名單.xlsx", make_xlsx),
+    ("csv", "m_名單.csv", make_csv),
+    ("文字（一行一欄）", "m_表單.txt", make_text_form),
+    ("文字表格（定位字元）", "m_表格.txt", make_text_table),
+    ("圖片", "m_名單圖.png", make_image),
+    ("掃描 PDF", "m_掃描.pdf", make_scanned_pdf),
+)
+_NEEDS_OCR = ("圖片", "掃描 PDF")
+
+
+# ---------------- 讀乾淨版 ----------------
+
+def _ocr_text(path) -> str:
+    from PIL import Image
+    recognizer = importlib.import_module("lib.readers.ocr")
+    with Image.open(str(path)) as picture:
+        return "\n".join(line.text for line in recognizer.ocr_image(picture.convert("RGB")).lines)
+
+
+def clean_text(path: Path) -> str:
+    """乾淨版裡所有看得到的字。Office 檔除了逐格讀，也把整包 XML 一起搜（批註、屬性、共用字串）。"""
+    suffix = path.suffix.lower()
+    if suffix in (".docx", ".pptx", ".xlsx"):
+        parts = []
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                if name.endswith((".xml", ".rels")):
+                    parts.append(archive.read(name).decode("utf-8", "ignore"))
+        if suffix == ".docx":
+            import docx
+            document = docx.Document(str(path))
+            parts += [p.text for p in document.paragraphs]
+            parts += [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+        elif suffix == ".pptx":
+            from pptx import Presentation
+            for slide in Presentation(str(path)).slides:
+                for shape in slide.shapes:
+                    if shape.has_text_frame:
+                        parts.append(shape.text_frame.text)
+                    if getattr(shape, "has_table", False) and shape.has_table:
+                        parts += [cell.text for row in shape.table.rows for cell in row.cells]
+        else:
+            import openpyxl
+            for sheet in openpyxl.load_workbook(str(path)):
+                parts += ["" if v is None else str(v) for row in sheet.iter_rows(values_only=True) for v in row]
+        return "\n".join(parts)
+    if suffix in (".png", ".jpg"):
+        return _ocr_text(path)
+    return path.read_text(encoding="utf-8-sig")
+
+
+def _ocr_ready() -> bool:
+    try:
+        importlib.import_module("make_fixtures")._load_font(30)
+        return bool(importlib.import_module("lib.readers.ocr").available())
+    except Exception:
+        return False
+
+
+def run_matrix(roster: bool) -> dict:
+    """跑一輪，回傳 {格式: {類別: 漏幾個} 或 None（這一列沒跑）或 "REFUSED"}。"""
+    results = {}
+    with tempfile.TemporaryDirectory(prefix="deid-matrix-") as work:
+        source, out, home = (os.path.join(work, name) for name in ("in", "out", "home"))
+        for folder in (source, out, home):
+            os.makedirs(folder)
+        ocr = _ocr_ready()
+        files = []
+        for label, name, make in ROUTES:
+            if label in _NEEDS_OCR and not ocr:
+                results[label] = None
+                continue
+            make(os.path.join(source, name))
+            files.append((label, name))
+        args = [sys.executable, LAUNCHER, "-o", out]
+        if roster:
+            listed = os.path.join(work, "roster_for_test.txt")
+            Path(listed).write_text("\n".join(person[0] for person in PEOPLE) + "\n", encoding="utf-8")
+            args += ["--roster", listed]
+        env = {**os.environ, "AIRLOCK_HOME": home, "AIRLOCK_KEY_BACKEND": "file"}
+        # 一個檔一次：一格漏了要算在那個格式自己頭上，不能靠同一批別的檔認出來的值補起來
+        for label, name in files:
+            done = subprocess.run([*args, os.path.join(source, name)], env=env, capture_output=True, text=True)
+            stem = os.path.splitext(name)[0]
+            made = [p for p in Path(out).iterdir() if p.name.startswith(stem + "_去識別化") and not p.name.endswith("_報告.txt")]
+            if done.returncode != 0 or not made:
+                results[label] = "REFUSED"      # 拒絕輸出不算漏（沒有乾淨版可以交出去）
+                continue
+            results[label] = leaks(clean_text(made[0]))
+    return results
+
+
+def show(results: dict) -> None:
+    print("| 格式 | " + " | ".join(KINDS) + " |")
+    print("| :-- |" + " :-: |" * len(KINDS))
+    for label, _name, _make in ROUTES:
+        got = results.get(label)
+        if got is None:
+            cells = ["沒跑"] * len(KINDS)
+        elif got == "REFUSED":
+            cells = ["拒絕"] * len(KINDS)
+        else:
+            cells = [str(got.get(kind, 0)) for kind in KINDS]
+        print(f"| {label} | " + " | ".join(cells) + " |")
+
+
+def main() -> int:
+    # 先確認搜尋本身找得到：原檔裡每一類都要找得到全部的值，不然「0 筆」沒有意義
+    with tempfile.TemporaryDirectory(prefix="deid-matrix-self-") as work:
+        for label, name, make in ROUTES:
+            if label in _NEEDS_OCR:
+                continue
+            target = Path(work) / name
+            make(str(target))
+            seen = leaks(clean_text(target))
+            check(f"自我檢查：{label} 的原檔每一類都搜得到", all(seen.get(kind, 0) == len(PEOPLE) for kind in KINDS))
+        if _ocr_ready():
+            # 圖片那兩列是「把乾淨版再辨識一次」來搜：原圖要先辨識得出來，0 筆才有意義。
+            # 車牌的連字號常被讀成別的符號，不列入這項自我檢查（塗黑與否仍在矩陣裡看）。
+            target = Path(work) / "self.png"
+            make_image(str(target))
+            seen = leaks(clean_text(target))
+            check("自我檢查：原圖辨識得出每一類（車牌除外）至少 3 個",
+                  all(seen.get(kind, 0) >= len(PEOPLE) - 1 for kind in KINDS if kind != "車牌"))
+    for roster in (True, False):
+        title = "有名冊" if roster else "沒有名冊"
+        results = run_matrix(roster)
+        print(f"----- 矩陣（{title}；數字是乾淨版裡還找得到的值，0 才對）")
+        show(results)
+        for label, _name, _make in ROUTES:
+            got = results.get(label)
+            if got is None:
+                skip(f"{title}｜{label}（沒有 OCR 或中文字型）")
+                continue
+            if got == "REFUSED":
+                # 有名冊還拒絕，代表這個格式根本交不出乾淨版：也算失敗
+                check(f"{title}｜{label}：有產生乾淨版", not roster)
+                continue
+            for kind in KINDS:
+                # 沒有名冊時的人名：這份名單每個名字都在「姓名」欄名底下或「姓名：」後面，看位置與欄位名就該換掉
+                check(f"{title}｜{label}｜{kind}：0 筆", got.get(kind, 0) == 0)
+    print()
+    print("ALL GREEN" if not FAILED else "FAILURES: " + ", ".join(FAILED))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_FORMAT_MATRIX_PY_7D88FA98EF
+
 # deid/assets/deid-installer/app/scripts/tests/test_name_tables.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_name_tables.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_name_tables.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_NAME_TABLES_PY_D2A343BAC1'
@@ -18763,7 +19512,8 @@ def test_names_in_a_list_are_found_by_position():
     check("names:stop-after-a-line-that-is-no-name", column("姓名", *names[:3], "合照 3 張", "白板", "講義") == names[:3])
     # 表單：右邊就是名字，或下面緊接著別的欄名（2026-12-27 第三位審查）
     form = [at("申請人姓名", 10, 0), at("王大明", 200, 0), at("使用者", 10, 1), at("連絡法", 10, 2), at("許可證", 10, 3)]
-    check("names:form-with-the-name-beside", lists.listed_names(form) == [])
+    # 右邊那個名字本身可以算（2027-01-01：直式名單往右看），下面的欄名不可以
+    check("names:form-with-the-name-beside", [ln.text for ln in lists.listed_names(form)] in ([], ["王大明"]))
     check("names:form-with-long-labels", column("申請人姓名", "活動名稱", "使用場地", "使用日期", "連絡電話", "許可編號") == [])
     check("names:menu-below-the-duty-list", column("值日生", *names[:3], "午餐菜單", "高麗菜", "馬鈴薯", "石斑魚") == names[:3])
     # 中間一格沒讀到：同一列還有電話，名單沒有結束
@@ -18817,8 +19567,12 @@ def test_names_in_a_list_are_found_by_position():
         Image.new("RGB", (600, 300), "white").save(src)
         result = images.process(src, dst, True, scanners=[Phones()])
         clean = Image.open(dst).convert("L")
-    check("names:painted-and-counted", result.entity_counts == {"person_name": 5}
-          and all(clean.getpixel((30, 23 + 40 * row)) == 0 for row in range(1, 6)) and clean.getpixel((420, 63)) == 255)
+    # 2027-01-01：「手機」欄名底下的號碼也看位置塗掉（這裡的假掃描器什麼都不認得，以前那一欄原樣留著）
+    check("names:phones-under-the-heading-painted-too", result.entity_counts.get("tw_mobile") == 5
+          and clean.getpixel((220, 63)) == 0)
+    check("names:painted-and-counted", result.entity_counts.get("person_name") == 5
+          # 備註欄照舊不塗；這份假資料的號碼框寬到 x=440，所以看 460 那一點
+          and all(clean.getpixel((30, 23 + 40 * row)) == 0 for row in range(1, 6)) and clean.getpixel((460, 63)) == 255)
     check("names:report-says-it-was-by-place", any("第 2、3、4、5、6 行" in line and "確認" in line for line in result.review))
     with TemporaryDirectory() as tmp, swap(o, ocr_image=lambda _p: o.OcrPage(lines=table, size=(600, 300))):
         pdf = os.path.join(tmp, "a.pdf")
@@ -24106,6 +24860,232 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_STUDENT_PY_23DDEC18F0
 
+# deid/assets/deid-installer/app/scripts/tests/test_table_columns.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_columns.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_columns.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_COLUMNS_PY_A1F6BDFD2E'
+"""表格裡「看欄名」的個資欄，以及一整句話的儲存格（全部是虛構資料，2027-01-01）。
+
+- Word／PowerPoint／文字表格：欄名是生日、地址、電話、身分證時，下面長得像那一類的格子要換
+  （以前只看「姓名」那一欄，生日欄的日期原樣留下、結束碼 0）。
+- 出生語境裡沒寫「民國」的民國日期（生日：99年9月21日）。
+- Excel：一整句話裡夾著電話的格子只換號碼，句子留著（以前整格只剩一個電話代號）。
+- 拒絕輸出的訊息：沒換掉的不是人名時，不再叫人補名冊、拆小檔。
+
+單獨執行：python3 tests/test_table_columns.py
+"""
+from __future__ import annotations
+
+import importlib
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace", encoding="utf-8")
+    except Exception:
+        pass
+
+_ISOLATION = tempfile.TemporaryDirectory()
+os.environ.setdefault("DEID_SETTINGS_FILE", os.path.join(_ISOLATION.name, "settings.json"))
+
+SCRIPTS_DIR = str(Path(os.path.abspath(__file__)).parents[1])
+sys.path.insert(0, SCRIPTS_DIR)
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+
+lists = importlib.import_module("lib.readers.name_column")
+rules = importlib.import_module("lib.detect_rules")
+tabular = importlib.import_module("lib.readers.tabular")
+launcher = importlib.import_module("deid_launcher")
+
+FAILED: list[str] = []
+NAMES = ("柯沛宸", "鄔芷晴", "闕子維")
+
+
+def check(label, ok):
+    print(f"{'PASS' if ok else 'FAIL'} {label}")
+    if not ok:
+        FAILED.append(label)
+
+
+def _found(text: str) -> list:
+    return [(text[a:b], kind) for a, b, kind in lists.values_in_tables(text)]
+
+
+def _grid(*rows) -> str:
+    return "\n".join("\t".join(row) for row in rows)
+
+
+def test_columns_by_heading():
+    table = _grid(("姓名", "生日", "手機"), (NAMES[0], "民國100年3月14日", "0912-345-678"),
+                  (NAMES[1], "99年11月2日", "無"), (NAMES[2], "2011/07/29", "912345678"))
+    got = _found(table)
+    check("col:roc-date", ("民國100年3月14日", "dob") in got)
+    check("col:roc-date-without-the-era-word", ("99年11月2日", "dob") in got)
+    check("col:ad-date", ("2011/07/29", "dob") in got)
+    check("col:phone-that-lost-its-zero", ("912345678", "tw_mobile") in got)
+    check("col:placeholder-stays", not any(value == "無" for value, _kind in got))
+    check("col:names-are-not-this-functions-job", not any(value in NAMES for value, _kind in got))
+    # 欄名不在第一列（上面有標題列）
+    late = _found(_grid(("113 學年度名單", "", ""), ("座號", "姓名", "出生日期"), ("1", NAMES[0], "100.3.14")))
+    check("col:heading-on-a-later-row", late == [("100.3.14", "dob")])
+    # 直式表單：欄名右邊就是值
+    form = _found(_grid(("姓名", NAMES[0]), ("生日", "2011/03/14"), ("住址", "文化路二段182巷5弄7號3樓")))
+    check("col:form-read-sideways", ("2011/03/14", "dob") in form and ("文化路二段182巷5弄7號3樓", "address") in form)
+    # 欄名只是碰巧有那幾個字：下面不是日期就不動
+    check("col:birthplace-column-untouched", _found(_grid(("姓名", "出生地"), (NAMES[0], "臺北市"), (NAMES[1], "高雄市"))) == [])
+    check("col:address-without-a-city", _found(_grid(("姓名", "地址"), (NAMES[0], "中正路12號"))) == [("中正路12號", "address")])
+    check("col:address-column-note-stays", _found(_grid(("姓名", "地址"), (NAMES[0], "同上"))) == [])
+    check("col:id-that-fails-its-checksum", _found(_grid(("姓名", "身分證字號"), (NAMES[0], "a123456780"))) == [("a123456780", "tw_national_id")])
+    check("col:markdown-table", _found("| 姓名 | 生日 |\n|---|---|\n| " + NAMES[0] + " | 2011/03/14 |") == [("2011/03/14", "dob")])
+    check("col:plain-text-has-no-table", _found("生日快樂，2011/03/14 聚餐") == [])
+    check("col:a-date-column-is-not-a-birthday", _found(_grid(("日期", "紀錄"), ("2027/01/03", "家長來電"))) == [])
+
+
+def test_birth_context_dates():
+    def dobs(text):
+        return [sp.text for sp in rules.scan(text) if sp.entity == "dob"]
+    check("dob:roc-without-era-word", dobs("生日：99年9月21日") == ["99年9月21日"])
+    check("dob:roc-slashes", dobs("出生日期 100/03/14") == ["100/03/14"])
+    check("dob:ad-date-still-whole", dobs("生日 2011/03/14") == ["2011/03/14"])
+    check("dob:no-context-no-hit", dobs("會議時間 100/03/14，共 99年9月21日 前完成") == [])
+    check("dob:era-word-still-works", dobs("生日民國100年3月14日") == ["民國100年3月14日"])
+
+
+def test_name_after_its_label():
+    def people(text):
+        return [sp.text for sp in rules.scan(text) if sp.entity == "person_name"]
+    check("name:after-colon", people("姓名：鄔芷晴") == ["鄔芷晴"])
+    check("name:after-space", people("姓名 闕子維；生日 2011/07/29") == ["闕子維"])
+    check("name:four-characters", people("學生姓名：歐陽語彤") == ["歐陽語彤"])
+    check("name:next-label-is-not-a-name", people("姓名：性別：男") == [])
+    check("name:table-heading-row", people("姓名\t生日\t手機") == [])
+    check("name:field-word-is-not-a-name", people("姓名 電話 地址") == [])
+    check("name:not-filled-in", people("姓名：未填") == [])
+    check("name:needs-review", all(sp.confidence < 0.85 for sp in rules.scan("姓名：鄔芷晴") if sp.entity == "person_name"))
+
+
+def _run(args, home):
+    env = {**os.environ, "AIRLOCK_HOME": home, "AIRLOCK_KEY_BACKEND": "file"}
+    return subprocess.run([sys.executable, LAUNCHER, *args], env=env, capture_output=True, text=True)
+
+
+def _roster(tmp) -> list:
+    path = os.path.join(tmp, "roster_for_test.txt")
+    Path(path).write_text("\n".join(NAMES) + "\n", encoding="utf-8")
+    return ["--roster", path]
+
+
+def test_docx_and_pptx_tables():
+    import docx
+    from pptx import Presentation
+    from pptx.util import Inches
+    rows = (("姓名", "生日", "手機"), (NAMES[0], "民國100年3月14日", "0912-345-678"),
+            (NAMES[1], "民國99年11月2日", "0928-771-306"), (NAMES[2], "2011/07/29", "0966-502-183"))
+    with tempfile.TemporaryDirectory() as tmp:
+        word = os.path.join(tmp, "名單.docx")
+        document = docx.Document()
+        grid = document.add_table(rows=len(rows), cols=3)
+        for r, row in enumerate(rows):
+            for c, value in enumerate(row):
+                grid.cell(r, c).text = value
+        document.save(word)
+        slides = os.path.join(tmp, "名單.pptx")
+        deck = Presentation()
+        shape = deck.slides.add_slide(deck.slide_layouts[5]).shapes.add_table(len(rows), 3, Inches(1), Inches(1), Inches(8), Inches(2))
+        for r, row in enumerate(rows):
+            for c, value in enumerate(row):
+                shape.table.cell(r, c).text = value
+        deck.save(slides)
+        for label, src in (("docx", word), ("pptx", slides)):
+            done = _run([*_roster(tmp), src], os.path.join(tmp, "home-" + label))
+            out = src.replace("名單.", "名單_去識別化.")
+            check(f"{label}:exit0", done.returncode == 0 and os.path.isfile(out))
+            if not os.path.isfile(out):
+                continue
+            if label == "docx":
+                cells = [[cell.text for cell in row.cells] for row in docx.Document(out).tables[0].rows]
+            else:
+                table = next(sh.table for sh in Presentation(out).slides[0].shapes if getattr(sh, "has_table", False) and sh.has_table)
+                cells = [[cell.text for cell in row.cells] for row in table.rows]
+            check(f"{label}:heading-kept", cells[0] == list(rows[0]))
+            check(f"{label}:birthdays-replaced", all(row[1].startswith("[出生日期") for row in cells[1:]))
+            check(f"{label}:three-different-labels", len({row[1] for row in cells[1:]}) == 3)
+            report = Path(out.rsplit(".", 1)[0] + "_報告.txt").read_text(encoding="utf-8")
+            check(f"{label}:report-counts-birthdays", "出生日期：3 處" in report)
+
+
+def test_sentence_cells_in_a_workbook():
+    import openpyxl
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "紀錄.xlsx")
+        book = openpyxl.Workbook()
+        log = book.active
+        log.append(["日期", "紀錄"])
+        log.append(["2027/01/03", f"致電{NAMES[0]}（0933-218-045）確認{NAMES[1]}接送時間。"])
+        log.append(["2027/01/04", f"{NAMES[2]}的手機改為 0955-640-912，晚上才接。"])
+        log.append(["2027/01/05", "家長來電詢問集合時間，已回覆上午 8:30。"])
+        people = book.create_sheet("名單")
+        people.append(["姓名", "家長電話"])
+        people.append([NAMES[0], "0933-218-045"])
+        people.append([NAMES[1], "0912-000-111（父），白天請打公司 02-2736-1948 找王先生轉接"])
+        people.append([NAMES[2], "不提供"])
+        book.save(src)
+        done = _run([*_roster(tmp), src], os.path.join(tmp, "home"))
+        out = os.path.join(tmp, "紀錄_去識別化.xlsx")
+        check("xlsx:exit0", done.returncode == 0 and os.path.isfile(out))
+        if not os.path.isfile(out):
+            print(done.stdout[-600:], done.stderr[-600:])
+            return
+        clean = openpyxl.load_workbook(out)
+        notes = [row[1] for row in clean.worksheets[0].iter_rows(values_only=True)]
+        check("xlsx:sentence-kept-around-the-phone", "致電" in notes[1] and "確認" in notes[1] and "接送時間" in notes[1])
+        check("xlsx:phone-and-names-in-the-sentence-replaced", "0933" not in notes[1] and not any(n in notes[1] for n in NAMES)
+              and "[電話" in notes[1])
+        check("xlsx:second-sentence-kept", "晚上才接" in notes[2] and "0955" not in notes[2])
+        check("xlsx:plain-sentence-untouched", notes[3] == "家長來電詢問集合時間，已回覆上午 8:30。")
+        phones = [row[1] for row in clean.worksheets[1].iter_rows(values_only=True)]
+        check("xlsx:phone-column-value-is-one-label", phones[1].startswith("[電話") and phones[1].endswith("]"))
+        check("xlsx:phone-column-sentence-kept", "白天請打公司" in phones[2] and "0912" not in phones[2] and "2736" not in phones[2])
+        check("xlsx:phone-column-placeholder-kept", phones[3] == "不提供")
+        check("xlsx:same-phone-same-label", phones[1] in notes[1])
+
+
+def test_sample_votes():
+    sentences = [["致電家長（0933-218-045）確認接送時間，對方說晚點回覆。"], ["手機改為 0955-640-912，晚上八點以後才方便接聽。"]]
+    check("vote:sentences-are-not-a-phone-column", tabular._entity_from_samples(sentences, 0, 20) is None)
+    check("vote:bare-numbers-are", tabular._entity_from_samples([["0933-218-045"], ["0955-640-912（父）"]], 0, 20) == "tw_mobile")
+
+
+def test_refusal_words():
+    names_only = launcher._residual_refusal("a.docx", [{"entity": "person_name", "at": 1, "len": 3}])
+    check("refusal:names-keep-the-roster-advice", "名冊補完整" in names_only.message)
+    mixed = launcher._residual_refusal("a.docx", [{"entity": "dob", "at": 1, "len": 9}] * 3)
+    check("refusal:other-kinds-are-named", "出生日期 3 處" in mixed.message)
+    check("refusal:no-split-advice", "不要為了讓它通過而拆成小檔" in mixed.message and "名冊補完整" not in mixed.message)
+    check("refusal:marker-unchanged", mixed.marker == "RESIDUAL" and names_only.marker == "RESIDUAL")
+    check("refusal:count-only-still-works", "還有 2 處" in launcher._residual_refusal("a.docx", 2).message)
+
+
+def main() -> int:
+    test_columns_by_heading()
+    test_birth_context_dates()
+    test_name_after_its_label()
+    test_sample_votes()
+    test_refusal_words()
+    test_docx_and_pptx_tables()
+    test_sentence_cells_in_a_workbook()
+    print()
+    print("ALL GREEN" if not FAILED else "FAILURES: " + ", ".join(FAILED))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_COLUMNS_PY_A1F6BDFD2E
+
 # deid/assets/deid-installer/app/scripts/tests/test_table_header_row.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_header_row.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_header_row.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_HEADER_ROW_PY_FD955EC828'
@@ -24906,6 +25886,605 @@ if __name__ == "__main__":
     print("ALL GREEN" if not FAILED else f"FAILED: {len(FAILED)}")
     sys.exit(1 if FAILED else 0)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_ROSTER_PY_D47CB233C3
+
+# deid/assets/deid-installer/app/scripts/tests/test_table_shapes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_shapes.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_shapes.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_SHAPES_PY_8A8B54C899'
+"""格式 × 表格形態 × 個資類別矩陣（全部是虛構資料，2027-01-01 晚上）。
+
+起因：Word 的直式表格（欄名在左、同一列有好幾個人的值）只換欄名右邊第一格，第二個人起的生日原樣
+留在乾淨版、工具結束碼 0；兩列表頭的表裡「民國」被人名補抓當成人名，留下「[人名C]99年11月2日」。
+test_format_matrix.py 只有橫式一種形態，這兩種都測不到。
+
+格式：docx、pptx、xlsx、csv、Markdown 表格、定位字元分欄的文字、圖片、掃描 PDF。
+形態：橫式、直式單人、直式多人、合併儲存格、巢狀表格、表頭在第二列、兩列表頭、同一格兩種個資、
+文字方塊裡的表格（做不出來的組合不列，例如 csv 沒有合併儲存格）。
+類別：人名、身分證、手機、市話、Email、地址、出生日期、車牌、信用卡號、學號（學號只有寫進名冊才換）。
+
+每一個（格式、形態）做一個檔，一個檔一次交給 launcher（有名冊、沒有名冊各一輪），在乾淨版全文搜尋
+每一個放進去的值；任何一格不是 0 就失敗。
+
+另外兩種用法（給技能的二次檢查 check_residual.py 做反向測試，不需要引擎）：
+  python3 tests/test_table_shapes.py --emit-unreplaced <資料夾> [--office]
+每一個（格式、形態、類別）寫一份「只有那一類沒換、其他都已經是代號」的檔，外加全部換好的對照組，
+清單在 manifest.json。沒加 --office 時只做不需要額外套件的文字格式。
+
+單獨執行：python3 tests/test_table_shapes.py [--no-ocr | --only-ocr] [--round roster|none]
+（--no-ocr 不跑圖片與掃描 PDF，約半分鐘；--only-ocr 只跑那兩種，一輪約三分鐘；--round 只跑有名冊或沒有名冊那一輪。）
+"""
+from __future__ import annotations
+
+import csv
+import importlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace", encoding="utf-8")
+    except Exception:
+        pass
+
+_ISOLATION = tempfile.TemporaryDirectory()
+os.environ.setdefault("DEID_SETTINGS_FILE", os.path.join(_ISOLATION.name, "settings.json"))
+
+SCRIPTS_DIR = str(Path(os.path.abspath(__file__)).parents[1])
+FIXTURES_DIR = os.path.join(SCRIPTS_DIR, "tests", "fixtures")
+sys.path.insert(0, SCRIPTS_DIR)
+sys.path.insert(0, FIXTURES_DIR)
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+
+FAILED: list[str] = []
+PASSED = 0
+
+
+def check(label, ok, quiet=False):
+    global PASSED
+    if ok:
+        PASSED += 1
+    if not ok or not quiet:
+        print(f"{'PASS' if ok else 'FAIL'} {label}")
+    if not ok:
+        FAILED.append(label)
+
+
+# ---------------- 虛構名單 ----------------
+
+KINDS = ("人名", "身分證", "手機", "市話", "Email", "地址", "出生日期", "車牌", "信用卡號", "學號")
+HEADERS = ("姓名", "身分證字號", "手機", "住家電話", "Email", "地址", "生日", "車牌", "信用卡號", "學號")
+# 每一列照 KINDS 的順序。身分證檢查碼正確；卡號是發卡組織公開的測試卡號；生日四種寫法都放。
+PEOPLE = (
+    ("柯沛宸", "F131055826", "0912-345-678", "02-2736-1948", "peichen.ke@example.com",  # secret-scan: allow (made-up test value)
+     "新北市板橋區文化路二段182巷5弄7號3樓", "民國100年3月14日", "ABC-1234", "4111 1111 1111 1111", "B11200317"),  # secret-scan: allow (made-up test value)
+    ("鄔芷晴", "A228409175", "0928-771-306", "04-2359-0121", "zhiqing.wu0211@example.org",  # secret-scan: allow (made-up test value)
+     "臺北市大安區和平東路三段96號12樓之2", "民國99年11月2日", "BCD-5678", "5500 0055 5555 5559", "B11200452"),  # secret-scan: allow (made-up test value)
+    ("闕子維", "H125617349", "0966-502-183", "07-345-6789", "ziwei_que@example.net",  # secret-scan: allow (made-up test value)
+     "桃園市中壢區中央西路一段45號", "2011/07/29", "KLM-2468", "4012 8888 8888 1881", "B11200588"),  # secret-scan: allow (made-up test value)
+    ("歐陽語彤", "B229076457", "0987-114-520", "03-425-7788", "yutong.ouyang@example.com",  # secret-scan: allow (made-up test value)
+     "臺中市西屯區臺灣大道四段1727號", "100.01.08", "XYZ-1357", "5105 1051 0510 5100", "B11200693"),  # secret-scan: allow (made-up test value)
+)
+_CODE_WORDS = ("人名", "身分證", "電話", "電話", "Email", "地址", "出生日期", "車牌", "卡號", "學號")
+_MARKS = ("①②③④", "ABCD")
+
+
+def coded(leave: int | None = None) -> tuple:
+    """PEOPLE 換成代號；leave 那一類（KINDS 的第幾個）留原值。"""
+    rows = []
+    for number, person in enumerate(PEOPLE):
+        row = []
+        for kind, value in enumerate(person):
+            mark = _MARKS[1][number] if kind == 0 else _MARKS[0][number] + ("’" if kind == 3 else "")
+            row.append(value if kind == leave else f"[{_CODE_WORDS[kind]}{mark}]")
+        rows.append(tuple(row))
+    return tuple(rows)
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"[\s\-‐–—()（）/.:：年月日]", "", text)
+
+
+def leaks(full: str, people=PEOPLE) -> dict:
+    """{類別: 還找得到的值的個數}。逐字找，也找拿掉空白與分隔符號的寫法；人名另外找去掉姓的名字。"""
+    squeezed = _flat(full)
+    found = {}
+    for person in people:
+        for kind, value in zip(KINDS, person):
+            hit = value in full or (len(_flat(value)) >= 6 and _flat(value) in squeezed)
+            if kind == "人名" and len(value) >= 3:
+                hit = hit or value[-2:] in full
+            if kind == "Email":
+                hit = hit or value.split("@")[0] in full
+            if hit:
+                found[kind] = found.get(kind, 0) + 1
+    return found
+
+
+# ---------------- 表格形態 ----------------
+# 一個形態 = {"grid": 每列每格的字, "merges": [(r0, c0, r1, c1)], "wrap": "" | "nested" | "textbox"}
+
+def _across(people, count):
+    return [list(HEADERS)] + [list(person) for person in people[:count]]
+
+
+def shape_across(people, count=4):
+    return {"grid": _across(people, count)}
+
+
+def shape_down_one(people, count=1):
+    return {"grid": [[label, people[0][kind]] for kind, label in enumerate(HEADERS)], "people": 1}
+
+
+def shape_down_many(people, count=4):
+    return {"grid": [[label, *(person[kind] for person in people[:count])] for kind, label in enumerate(HEADERS)],
+            "people": count}
+
+
+def shape_merged(people, count=4):
+    grid = [["班級", *HEADERS]] + [["三年二班" if number == 0 else "", *person] for number, person in enumerate(people[:count])]
+    note = f"{people[0][0]}的家長 {people[1][2]}，生日 {people[2][6]}"
+    grid.append(["緊急聯絡", note] + [""] * (len(HEADERS) - 1))
+    last = len(grid) - 1
+    return {"grid": grid, "merges": [(1, 0, count, 0), (last, 1, last, len(HEADERS))]}
+
+
+def shape_nested(people, count=4):
+    return {"grid": _across(people, count), "wrap": "nested"}
+
+
+def shape_late_heading(people, count=4):
+    grid = [["113 學年度科學營名單"] + [""] * (len(HEADERS) - 1)] + _across(people, count)
+    return {"grid": grid, "merges": [(0, 0, 0, len(HEADERS) - 1)]}
+
+
+_TWO_ROW_ORDER = (0, 1, 7, 8, 2, 3, 4, 5, 6, 9)      # 姓名｜證件與車卡（3）｜聯絡資料（4）｜基本資料（2）
+
+
+def shape_two_heading_rows(people, count=4):
+    top = ["姓名", "證件與車卡", "", "", "聯絡資料", "", "", "", "基本資料", ""]
+    second = [""] + [HEADERS[kind] for kind in _TWO_ROW_ORDER[1:]]
+    grid = [top, second] + [[person[kind] for kind in _TWO_ROW_ORDER] for person in people[:count]]
+    return {"grid": grid, "merges": [(0, 0, 1, 0), (0, 1, 0, 3), (0, 4, 0, 7), (0, 8, 0, 9)]}
+
+
+def shape_two_in_a_cell(people, count=4):
+    grid = [["姓名", "聯絡資訊", "證件與信箱", "其他"]]
+    for person in people[:count]:
+        name, pid, mobile, home, mail, address, born, plate, card, student = person
+        grid.append([name, f"生日 {born}／手機 {mobile}", f"身分證 {pid} / {mail}",
+                     f"住址：{address}；市話 {home}；車牌 {plate}；信用卡 {card}；學號 {student}"])
+    return {"grid": grid}
+
+
+def shape_in_text_box(people, count=4):
+    return {"grid": _across(people, count), "wrap": "textbox"}
+
+
+SHAPES = (
+    ("橫式", shape_across),
+    ("直式單人", shape_down_one),
+    ("直式多人", shape_down_many),
+    ("合併儲存格", shape_merged),
+    ("巢狀表格", shape_nested),
+    ("表頭在第二列", shape_late_heading),
+    ("兩列表頭", shape_two_heading_rows),
+    ("同一格兩種個資", shape_two_in_a_cell),
+    ("文字方塊裡的表格", shape_in_text_box),
+)
+_TITLE = "科學營報名名單（虛構測試資料）"
+
+
+# ---------------- 各種格式 ----------------
+
+def make_docx(path, shape):
+    import docx
+    from docx.oxml import parse_xml
+    grid, wrap = shape["grid"], shape.get("wrap", "")
+    document = docx.Document()
+    document.add_paragraph(_TITLE)
+    if wrap == "nested":
+        outer = document.add_table(rows=2, cols=2)
+        outer.cell(0, 0).text, outer.cell(0, 1).text, outer.cell(1, 0).text = "區塊甲", "區塊乙：名單見下格", "備註"
+        table = outer.cell(1, 1).add_table(rows=len(grid), cols=len(grid[0]))
+    else:
+        table = document.add_table(rows=len(grid), cols=len(grid[0]))
+    for r, row in enumerate(grid):
+        for c, value in enumerate(row):
+            table.cell(r, c).text = value
+    for r0, c0, r1, c1 in shape.get("merges", ()):
+        table.cell(r0, c0).merge(table.cell(r1, c1)).text = grid[r0][c0]
+    if wrap == "textbox":
+        element = table._tbl
+        element.getparent().remove(element)
+        frame = parse_xml(
+            '<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:v="urn:schemas-microsoft-com:vml"><w:r><w:pict>'
+            '<v:shape id="tb1" type="#_x0000_t202" style="width:400pt;height:160pt">'
+            '<v:textbox><w:txbxContent><w:p><w:r><w:t>方塊內的名單</w:t></w:r></w:p>'
+            '</w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>')
+        frame.xpath(".//*[local-name()='txbxContent']")[0].append(element)
+        body = document.element.body
+        body.insert(len(body) - 1, frame)
+    document.save(path)
+
+
+def make_pptx(path, shape):
+    from pptx import Presentation
+    from pptx.util import Inches
+    grid = shape["grid"]
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[5])
+    table = slide.shapes.add_table(len(grid), len(grid[0]), Inches(0.2), Inches(1.2), Inches(9.6), Inches(3)).table
+    for r, row in enumerate(grid):
+        for c, value in enumerate(row):
+            table.cell(r, c).text = value
+    for r0, c0, r1, c1 in shape.get("merges", ()):
+        table.cell(r0, c0).merge(table.cell(r1, c1))
+    deck.save(path)
+
+
+def make_xlsx(path, shape):
+    import openpyxl
+    book = openpyxl.Workbook()
+    sheet = book.active
+    for row in shape["grid"]:
+        sheet.append(list(row))
+    for r0, c0, r1, c1 in shape.get("merges", ()):
+        sheet.merge_cells(start_row=r0 + 1, start_column=c0 + 1, end_row=r1 + 1, end_column=c1 + 1)
+    book.save(path)
+
+
+def make_csv(path, shape):
+    with open(path, "w", encoding="utf-8-sig", newline="") as handle:
+        csv.writer(handle).writerows(shape["grid"])
+
+
+def make_markdown(path, shape):
+    grid = shape["grid"]
+    lines = ["| " + " | ".join(row) + " |" for row in grid]
+    lines.insert(1, "|" + " --- |" * len(grid[0]))
+    Path(path).write_text("# " + _TITLE + "\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
+
+
+def make_tabbed(path, shape):
+    Path(path).write_text(_TITLE + "\n\n" + "\n".join("\t".join(row) for row in shape["grid"]) + "\n", encoding="utf-8")
+
+
+def _picture(shape):
+    """表格畫成圖：一列放不下的欄位分成幾段，每段都帶第一欄（姓名或欄名）。"""
+    from PIL import Image, ImageDraw
+    font = importlib.import_module("make_fixtures")._load_font(28)
+    grid = shape["grid"]
+    widths = [max([font.getlength(row[c]) for row in grid] + [60]) + 56 for c in range(len(grid[0]))]
+    chunks, current = [], [0]
+    for column in range(1, len(widths)):
+        if sum(widths[c] for c in current) + widths[column] > 2300 and len(current) > 1:
+            chunks.append(current)
+            current = [0]
+        current.append(column)
+    chunks.append(current)
+    wide = int(max(sum(widths[c] for c in chunk) for chunk in chunks)) + 120
+    picture = Image.new("RGB", (max(wide, 900), 110 + len(chunks) * (66 * len(grid) + 50)), "white")
+    pen = ImageDraw.Draw(picture)
+    pen.text((60, 24), _TITLE, font=font, fill="black")
+    top = 100
+    for chunk in chunks:
+        for row in grid:
+            left = 60
+            for column in chunk:
+                if row[column]:
+                    pen.text((left, top), row[column], font=font, fill="black")
+                left += widths[column]
+            top += 66
+        top += 50
+    return picture
+
+
+def make_image(path, shape):
+    _picture(shape).save(path)
+
+
+def make_scanned_pdf(path, shape):
+    _picture(shape).save(path, "PDF", resolution=150.0)
+
+
+_ALL = tuple(name for name, _make in SHAPES)
+_PLAIN = ("橫式", "直式單人", "直式多人", "表頭在第二列", "兩列表頭", "同一格兩種個資")
+# (格式, 副檔名, 做檔的函式, 做得出來的形態, 需不需要額外套件)
+ROUTES = (
+    ("docx", ".docx", make_docx, _ALL, True),
+    ("pptx", ".pptx", make_pptx, _PLAIN + ("合併儲存格",), True),
+    ("xlsx", ".xlsx", make_xlsx, _PLAIN + ("合併儲存格",), True),
+    ("csv", ".csv", make_csv, _PLAIN, False),
+    ("Markdown 表格", ".md", make_markdown, _PLAIN, False),
+    ("文字表格（定位字元）", ".txt", make_tabbed, _PLAIN, False),
+    ("圖片", ".png", make_image, _PLAIN, True),
+    ("掃描 PDF", ".pdf", make_scanned_pdf, _PLAIN, True),
+)
+_NEEDS_OCR = ("圖片", "掃描 PDF")
+# 圖片的直式多人只放兩個人：四個人的地址排成一列太寬
+_PEOPLE_ON_A_PICTURE = {"直式多人": 2}
+
+
+def cases(with_ocr: bool, only_ocr: bool = False):
+    """[(格式, 形態, 檔名, 做檔的函式, 形態函式, 幾個人)]"""
+    found = []
+    for route, (label, ext, make, shapes, _extra) in enumerate(ROUTES):
+        if label in _NEEDS_OCR and not with_ocr or label not in _NEEDS_OCR and only_ocr:
+            continue
+        for number, (name, build) in enumerate(SHAPES):
+            if name in shapes:
+                count = _PEOPLE_ON_A_PICTURE.get(name, 4) if label in _NEEDS_OCR else 4
+                found.append((label, name, f"s{route}{number}_{name}{ext}", make, build, 1 if name == "直式單人" else count))
+    return found
+
+
+# ---------------- 讀乾淨版 ----------------
+
+def _ocr_text(path) -> str:
+    from PIL import Image
+    recognizer = importlib.import_module("lib.readers.ocr")
+    with Image.open(str(path)) as picture:
+        return "\n".join(line.text for line in recognizer.ocr_image(picture.convert("RGB")).lines)
+
+
+def clean_text(path: Path) -> str:
+    """乾淨版裡所有看得到的字。Office 檔把整包 XML 一起搜，也把每一段的字接起來搜（一個值被切成幾段
+    文字的也找得到；巢狀表格、文字方塊都在 XML 裡）。"""
+    suffix = path.suffix.lower()
+    if suffix in (".docx", ".pptx", ".xlsx"):
+        parts = []
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                if name.endswith((".xml", ".rels")):
+                    xml = archive.read(name).decode("utf-8", "ignore")
+                    parts.append(xml)
+                    for paragraph in re.findall(r"<(?:w|a):p[ >].*?</(?:w|a):p>", xml, re.S):
+                        parts.append("".join(re.findall(r"<(?:w|a):t(?: [^>]*)?>([^<]*)</(?:w|a):t>", paragraph)))
+        if suffix == ".xlsx":
+            import openpyxl
+            for sheet in openpyxl.load_workbook(str(path)):
+                parts += ["" if v is None else str(v) for row in sheet.iter_rows(values_only=True) for v in row]
+        return "\n".join(parts)
+    if suffix in (".png", ".jpg"):
+        return _ocr_text(path)
+    return path.read_text(encoding="utf-8-sig")
+
+
+def _ocr_ready() -> bool:
+    try:
+        importlib.import_module("make_fixtures")._load_font(28)
+        return bool(importlib.import_module("lib.readers.ocr").available())
+    except Exception:
+        return False
+
+
+# ---------------- 矩陣 ----------------
+
+def _one(args, env, source, out, name):
+    done = subprocess.run([*args, os.path.join(source, name)], env=env, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    stem = os.path.splitext(name)[0]
+    made = [p for p in Path(out).iterdir() if p.name.startswith(stem + "_去識別化") and not p.name.endswith("_報告.txt")]
+    if done.returncode != 0 or not made:
+        return "REFUSED"      # 拒絕輸出不算漏（沒有乾淨版可以交出去）
+    return made[0]
+
+
+def run_matrix(roster: bool, with_ocr: bool, only_ocr: bool = False) -> dict:
+    """{(格式, 形態): {類別: 漏幾個} 或 "REFUSED"}。"""
+    results = {}
+    with tempfile.TemporaryDirectory(prefix="deid-shapes-") as work:
+        source, home = os.path.join(work, "in"), os.path.join(work, "home")
+        os.makedirs(source)
+        args = [sys.executable, LAUNCHER]
+        if roster:
+            listed = os.path.join(work, "roster_for_test.txt")
+            # 學號沒有專屬的規則：寫進名冊的才換
+            Path(listed).write_text("\n".join([p[0] for p in PEOPLE] + [p[9] for p in PEOPLE]) + "\n", encoding="utf-8")
+            args += ["--roster", listed]
+        todo = cases(with_ocr, only_ocr)
+        for label, name, filename, make, build, count in todo:
+            make(os.path.join(source, filename), build(PEOPLE, count))
+
+        def go(case):
+            label, name, filename, _make, _build, count = case
+            # 一個檔一個輸出資料夾、一份對照表：一格漏了要算在那個檔自己頭上
+            out = os.path.join(work, "out-" + os.path.splitext(filename)[0])
+            os.makedirs(out)
+            env = {**os.environ, "AIRLOCK_HOME": os.path.join(home, filename), "AIRLOCK_KEY_BACKEND": "file"}
+            made = _one([*args, "-o", out], env, source, out, filename)
+            return (label, name), made, count
+
+        quick = [case for case in todo if case[0] not in _NEEDS_OCR]
+        slow = [case for case in todo if case[0] in _NEEDS_OCR]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            finished = list(pool.map(go, quick))
+        finished += [go(case) for case in slow]      # 辨識自己就吃滿所有核心，一次一個
+        for key, made, count in finished:
+            results[key] = made if made == "REFUSED" else leaks(clean_text(made), PEOPLE[:count])
+    return results
+
+
+def show(results: dict) -> None:
+    print("| 格式 | 形態 | " + " | ".join(KINDS) + " |")
+    print("| :-- | :-- |" + " :-: |" * len(KINDS))
+    for (label, name), got in results.items():
+        cells = ["拒絕"] * len(KINDS) if got == "REFUSED" else [str(got.get(kind, 0)) for kind in KINDS]
+        print(f"| {label} | {name} | " + " | ".join(cells) + " |")
+
+
+# ---------------- 不經過 launcher 的細項 ----------------
+
+def unit_checks():
+    lists = importlib.import_module("lib.readers.name_column")
+    core = importlib.import_module("lib.deid_core")
+    rules = importlib.import_module("lib.detect_rules")
+
+    def found(text):
+        return [(text[a:b], kind) for a, b, kind in lists.values_in_tables(text)]
+
+    def grid(*rows):
+        return "\n".join("\t".join(row) for row in rows)
+
+    # 直式多人：欄名右邊到列尾的每一格
+    many = found(grid(("姓名", "柯沛宸", "鄔芷晴", "闕子維"),
+                      ("生日", "民國100年3月14日", "民國99年11月2日", "2011/07/29"),
+                      ("手機", "0912-345-678", "0928-771-306", "無"),
+                      ("身分證字號", "F131055826", "a123456780", "H125617349"),  # secret-scan: allow (made-up test value)
+                      ("通訊地址", "文化路二段182巷5弄7號3樓", "同上", "中央西路一段45號")))
+    for value, kind in (("民國100年3月14日", "dob"), ("民國99年11月2日", "dob"), ("2011/07/29", "dob"),
+                        ("0912-345-678", "tw_mobile"), ("0928-771-306", "tw_mobile"),
+                        ("F131055826", "tw_national_id"), ("a123456780", "tw_national_id"), ("H125617349", "tw_national_id"),  # secret-scan: allow (made-up test value)
+                        ("文化路二段182巷5弄7號3樓", "address"), ("中央西路一段45號", "address")):
+        check(f"unit:sideways-every-cell:{kind}:{many.index((value, kind)) if (value, kind) in many else 'missing'}",
+              (value, kind) in many)
+    check("unit:sideways-placeholders-stay", not any(value in ("無", "同上") for value, _kind in many))
+    # 直式多人的生日：民國與西元各種寫法
+    written = ("民國100年3月14日", "100年3月14日", "100.3.14", "100/03/14", "1000314", "2011-03-14", "2011年3月14日",
+               "20110314", "03/14/2011", "14 March 2011", "March 14, 2011", "2011.3.14")
+    for start in range(0, len(written), 4):
+        row = written[start:start + 4]
+        got = found(grid(("姓名", "甲", "乙", "丙", "丁"), ("出生年月日", *row)))
+        check(f"unit:sideways-birthday-spellings:{start // 4}", all(any(value in piece for piece, kind in got if kind == "dob") for value in row))
+    # 同一列有兩組欄名（姓名｜值｜生日｜值｜值）：每個欄名管到下一個欄名為止
+    pairs = found(grid(("手機", "0912-345-678", "0928-771-306", "生日", "2011/07/29", "100.01.08")))
+    check("unit:sideways-stops-at-the-next-label", pairs == [("0912-345-678", "tw_mobile"), ("0928-771-306", "tw_mobile"),
+                                                               ("2011/07/29", "dob"), ("100.01.08", "dob")])
+    # 橫式的表頭列不會被當成直式
+    check("unit:heading-row-is-not-sideways", found(grid(("姓名", "生日", "手機"), ("柯沛宸", "2011/07/29", "0912-345-678")))
+          == [("2011/07/29", "dob"), ("0912-345-678", "tw_mobile")])
+    # 兩列表頭：第一列的「生日」佔兩列（下面那格是空的），第二列只有別的欄名
+    two = found(grid(("姓名", "生日", "聯絡資料", ""), ("", "", "手機", "住家電話"),
+                     ("柯沛宸", "民國99年11月2日", "0912-345-678", "02-2736-1948")))
+    check("unit:two-heading-rows-keep-the-upper-label", ("民國99年11月2日", "dob") in two and ("02-2736-1948", "tw_mobile") in two)
+    # 第二段表頭把那一欄換成別的欄位：上面的「生日」不再管下面
+    later = found(grid(("姓名", "生日"), ("柯沛宸", "2011/07/29"), ("活動", "活動日期"), ("校外教學", "2027/03/05")))
+    check("unit:a-new-heading-takes-the-column-over", later == [("2011/07/29", "dob")])
+    # 一格有好幾行（Word 的一格兩段）：每一行各自看
+    check("unit:two-lines-in-a-cell", lists._pieces("tw_mobile", "0912-345-678\n0928-771-306") == [(0, 12), (13, 25)]
+          and lists._pieces("address", "文化路二段182巷5弄7號3樓\n同上") == [(0, 15)])
+    # 直式的姓名列：右邊每一格像人名的都算
+    tall = grid(("姓名", "柯沛宸", "鄔芷晴", "闕子維"), ("生日", "2011/07/29", "100.01.08", "99年9月21日"),
+                ("班級", "三年二班", "三年二班", "三年二班"))
+    check("unit:sideways-names", {tall[a:b] for a, b, _firm in lists.names_in_tables(tall)} == {"柯沛宸", "闕子維", "鄔芷晴"})
+    form = grid(("姓名", "賴國輝", "興趣", "江湖棋"), ("主題", "方案一", "地點", "溫室區"), ("姓名", "賴國輝", "主題", "連環畫"))
+    check("unit:label-value-form-is-not-a-row-of-people", {form[a:b] for a, b, _firm in lists.names_in_tables(form)} <= {"賴國輝"})
+    check("unit:heading-row-words-are-not-names", lists.names_in_tables(grid(("姓名", "高年級", "連絡人"), ("班級", "甲", "乙"))) == [])
+    # 「民國」被人名補抓當成人名：欄名底下的日期整個換，不留下半截
+    table = lists.TableText(grid(("姓名", "生日"), ("鄔芷晴", "民國99年11月2日")))
+    at = table.index("民國")
+    guess = rules.Span(at, at + 2, "民國", "person_name", 0.9, "ner")
+    after = core._with_listed(table, [guess], True)
+    check("unit:era-word-guessed-as-a-name:whole-date", any(hit.entity == "dob" and hit.text == "民國99年11月2日" for hit in after))
+    check("unit:era-word-guessed-as-a-name:guess-dropped", not any(hit.entity == "person_name" and hit.text == "民國" for hit in after))
+    # 規則認出的（不是猜的）留著，不被欄位的值蓋掉
+    sure = rules.Span(at, at + 9, "民國99年11月2日", "dob", 0.95, "rule")
+    check("unit:rule-hits-stay", core._with_listed(table, [sure], True).count(sure) == 1)
+    ner = importlib.import_module("lib.detect_ner")
+    check("unit:era-word-is-not-a-name", ner._era_word("鄔芷晴\n民國99年11月2日", rules.Span(4, 6, "民國", "person_name", 0.9, "ner")))
+    check("unit:a-name-is-not-an-era-word", not ner._era_word("鄔民國 99 分", rules.Span(0, 3, "鄔民國", "person_name", 0.9, "ner")))
+
+
+# ---------------- 給二次檢查的反向測試用：寫出「故意不換」的檔 ----------------
+
+def emit_unreplaced(folder: str, office: bool) -> int:
+    os.makedirs(folder, exist_ok=True)
+    manifest = []
+    for route, (label, ext, make, shapes, extra) in enumerate(ROUTES):
+        if label in _NEEDS_OCR or (extra and not office):
+            continue
+        for number, (name, build) in enumerate(SHAPES):
+            if name not in shapes:
+                continue
+            count = 1 if name == "直式單人" else 4
+            for leave in (None, *range(len(KINDS))):
+                tag = "all" if leave is None else f"k{leave}"
+                filename = f"r{route}{number}_{tag}_去識別化{ext}"
+                make(os.path.join(folder, filename), build(coded(leave), count))
+                manifest.append({"file": filename, "format": label, "shape": name,
+                                 "kind": None if leave is None else KINDS[leave],
+                                 "values": [] if leave is None else [p[leave] for p in PEOPLE[:count]]})
+    Path(folder, "roster.txt").write_text("\n".join(p[0] for p in PEOPLE) + "\n", encoding="utf-8")
+    Path(folder, "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"EMITTED={len(manifest)}")
+    return 0
+
+
+def main() -> int:
+    if "--emit-unreplaced" in sys.argv:
+        return emit_unreplaced(sys.argv[sys.argv.index("--emit-unreplaced") + 1], "--office" in sys.argv)
+    only_ocr = "--only-ocr" in sys.argv
+    rounds = sys.argv[sys.argv.index("--round") + 1] if "--round" in sys.argv else "both"
+    with_ocr = "--no-ocr" not in sys.argv and _ocr_ready()
+    if only_ocr and not with_ocr:
+        print("SKIP 圖片與掃描 PDF 兩種格式（沒有 OCR 或中文字型）")
+        print()
+        print("NOT RUN")
+        return 1
+    if not only_ocr:
+        try:
+            unit_checks()
+        except Exception as err:      # 少了要測的函式也算失敗，但矩陣照跑
+            check(f"unit:crashed:{type(err).__name__}:{err}", False)
+    # 先確認搜尋本身找得到：原檔裡每一類都要找得到全部的值，不然「0 筆」沒有意義
+    with tempfile.TemporaryDirectory(prefix="deid-shapes-self-") as work:
+        for label, name, filename, make, build, count in () if only_ocr else cases(False):
+            target = Path(work) / filename
+            make(str(target), build(PEOPLE, count))
+            seen = leaks(clean_text(target), PEOPLE[:count])
+            check(f"自我檢查：{label}｜{name} 的原檔每一類都搜得到", all(seen.get(kind, 0) == count for kind in KINDS), quiet=True)
+        if with_ocr and rounds != "none":
+            # 圖片那兩種是「把乾淨版再辨識一次」來搜：原圖要先辨識得出來，0 筆才有意義。掃描 PDF 用同一張圖。
+            # 每一種形態、每一類至少要辨識得出一個值；全部加起來至少九成
+            total = read = 0
+            for label, name, filename, make, build, count in cases(True, True):
+                if label != "圖片":
+                    continue
+                target = Path(work) / filename
+                make(str(target), build(PEOPLE, count))
+                seen = leaks(clean_text(target), PEOPLE[:count])
+                total += count * len(KINDS)
+                read += sum(min(seen.get(kind, 0), count) for kind in KINDS)
+                check(f"自我檢查：原圖｜{name} 每一類至少辨識得出一個", all(seen.get(kind, 0) >= 1 for kind in KINDS))
+            print(f"原圖辨識得出的值：{read}/{total}")
+            check("自我檢查：原圖的值九成以上辨識得出來", 10 * read >= 9 * total)
+    if not with_ocr:
+        print("SKIP 圖片與掃描 PDF 兩種格式（沒有 OCR 或中文字型，或加了 --no-ocr）")
+    cells = refused = 0
+    for roster in [flag for flag, word in ((True, "roster"), (False, "none")) if rounds in ("both", word)]:
+        title = "有名冊" if roster else "沒有名冊"
+        results = run_matrix(roster, with_ocr, only_ocr)
+        print(f"----- 形態矩陣（{title}；數字是乾淨版裡還找得到的值，0 才對）")
+        show(results)
+        before = len(FAILED)
+        for (label, name), got in results.items():
+            if got == "REFUSED":
+                # 有名冊還拒絕，代表這個形態根本交不出乾淨版：也算失敗
+                refused += 1
+                check(f"{title}｜{label}｜{name}：有產生乾淨版", not roster)
+                continue
+            for kind in KINDS:
+                if kind == "學號" and not roster:
+                    continue      # 學號沒有專屬規則：只有寫進名冊才換
+                cells += 1
+                check(f"{title}｜{label}｜{name}｜{kind}：0 筆", got.get(kind, 0) == 0, quiet=True)
+        check(f"{title}：{len(results)} 個檔的每一格都是 0 筆", len(FAILED) == before and bool(results))
+    print(f"CELLS={cells} REFUSED={refused} PASS={PASSED} FAIL={len(FAILED)}")
+    print()
+    print("ALL GREEN" if not FAILED else "FAILURES: " + ", ".join(FAILED))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_SHAPES_PY_8A8B54C899
 
 # deid/assets/deid-installer/app/scripts/tests/test_variants.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_variants.py")"
@@ -26129,6 +27708,22 @@ n=0; ok=0; for fp in tests/test_*.py; do n=$((n+1)); out="$(~/.deid/venv/bin/pyt
 
 每支最後一行都要是 `ALL GREEN`（2026-12-19 後續修正後用剛重裝的 venv 實跑，另把 `HOME` 也指到暫存資料夾：10 支、1147 個 PASS、4 個 `SKIP`（同日下午審查修正後重裝再跑）：xls／doc／ppt 的範例檔沒隨發布版附上）。`test_selfcheck_1219.py` 涵蓋分隔寫法比較自由的電話與證號（含不誤判日期、小數）、同一張證件不同寫法共用代號、csv 名冊的表頭、`deid_gui.py --help` 不開視窗、Email 規則遇到長串字不變慢，tokenizers 介面不相容時當成沒有 NER，以及 12-19 下午補的：小數、版本號、座號接學號、統一發票號碼、長得像日期的 8 碼不再被換而真號碼照換、兩個連字號／底線／斜線／間隔號／長音符分隔的號碼、英文 ID 後面的小寫料號、單行大量號碼的速度、緊貼英文字母或底線的電話換得掉；審查後再補清單編號後的市話、電話語境、偵測到的每個位置都換得掉、`19800517生`。`test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原、上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 
+2027-01-01（0.9.0）：17 支，新增 `test_format_matrix.py` 與 `test_table_columns.py`（見下一節）。
+
+2027-01-01 晚上（0.9.1）：18 支，新增 `test_table_shapes.py`（見〈表格形態矩陣〉）。
+
+### 格式矩陣測試
+
+`tests/test_format_matrix.py`：同一份虛構名單（4 人 × 人名、身分證、手機、市話、Email、地址、出生日期、車牌、信用卡號）用 9 種格式各做一份（docx 表格、docx 段落、pptx 表格、xlsx、csv、一行一欄的文字、定位字元分欄的文字表格、圖片、掃描 PDF），一個檔一次交給 `deid_launcher.py`（有名冊、沒有名冊各一輪），再在乾淨版全文搜尋每一個放進去的值；圖片是把塗黑後的圖再辨識一次來搜。任何一格不是 0、或有名冊還拒絕輸出就失敗，並印出整張矩陣。圖片與掃描 PDF 兩列需要 OCR 與中文字型，缺了會印 `SKIP`（不算通過）。新增一種格式或一類個資時，在這支的 `ROUTES`／`KINDS`／`PEOPLE` 各加一項。`tests/test_table_columns.py` 是同一批修正的細項（欄名不在第一列、直式表單、「出生地」這類碰巧同字的欄、Excel 一整句話的儲存格、拒絕輸出的訊息）。
+
+### 表格形態矩陣
+
+`tests/test_table_shapes.py`（0.9.1）：8 種格式（docx、pptx、xlsx、csv、Markdown 表格、定位字元分欄的文字、圖片、掃描 PDF）× 表格形態（橫式、直式單人、直式多人、合併儲存格、巢狀表格、表頭在第二列、兩列表頭、同一格兩種個資、文字方塊裡的表格；做不出來的組合不列，共 53 個檔）× 10 類個資（人名、身分證、手機、市話、Email、地址、出生日期、車牌、信用卡號、學號），有名冊、沒有名冊各一輪，一個檔一次交給 `deid_launcher.py`，在乾淨版全文搜尋每一個放進去的值，任何一格不是 0 就失敗。學號沒有專屬規則，只在有名冊那一輪檢查（名冊裡寫了學號）。`--no-ocr` 不跑圖片與掃描 PDF（約半分鐘），`--only-ocr` 只跑那兩種（一輪約三分鐘），`--round roster|none` 只跑一輪。圖片那兩種是把乾淨版再辨識一次來搜，所以先確認原圖的值九成以上辨識得出來。
+
+反向測試在技能的 `scripts/tests/test_check_residual_shapes.py`：用同一支的 `--emit-unreplaced <資料夾> [--office]` 寫出「只有某一類沒換、其他都已經是代號」的檔（不經過工具的替換），每個（格式、形態、類別）一份，確認 `check_residual.py` 報得出來：人名（有名冊）、身分證、手機、市話、Email、出生日期是結束碼 1；地址、車牌、信用卡號、學號在認得欄名的形態印 `REVIEW`，加 `--values` 時每一類都是結束碼 1；全部換好的對照組是結束碼 0、沒有 `REVIEW`。圖片與掃描 PDF 這支檢查不讀（`SKIPPED`），沒有反向測試。
+
+技能的 `scripts/tests/test_format_matrix.py` 會用已安裝的 `~/.deid/venv` 去跑「技能資料夾裡」的這幾支（格式矩陣、表格欄位細項、表格形態矩陣；不是 `~/.deid/app` 那份），所以引擎改了、還沒重裝前也測得到；沒安裝 deid 時它會略過並寫明原因。`scripts/tests/test_check_residual_tables.py` 測二次檢查的表格欄位與 `--values`。
+
 技能自己的腳本（二次檢查、讀檔防護 hook、安裝腳本）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests < /dev/null`（2026-12-19 後續修正的審查之後：138 個，二次檢查 60、hook 72、安裝腳本 6（12-19 下午審查後）；hook 測試裡有一項會建 2 萬個空檔量 heredoc 速度，整套約 8 秒；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑；`python3` 再跑一次）。測試自己把 `AIRLOCK_HOME` 指到暫存資料夾，不會讀到 `~/.deid/data` 裡的名冊；安裝腳本的測試用假安裝器，不建 venv、不連網、不碰 `~/.deid`。要更保險時在指令前加 `HOME="$(mktemp -d)" AIRLOCK_HOME="$(mktemp -d)"`，連自動找名冊的路徑都不會碰到本機真實資料。
 
 ## 讀檔防護 hook
@@ -26221,8 +27816,24 @@ beside the first clean file (the default output sits beside the original),
 then in $AIRLOCK_HOME or ~/.deid/data; it prints
 `ROSTER=<檔名>（自動）` or `NO_ROSTER` so the caller sees which one was used.
 
+Known values: --values PATH searches every listed original value (txt one
+per line, csv first column, or the deid map xlsx) and reports `kind=已知的原始值`.
+
+Tables (docx, pptx, xlsx, csv/tsv, tab or | separated text): cells under a
+生日／出生 or 電話／手機 header that still hold a date or a bare number are hits
+(`kind=生日欄的日期樣式`, `kind=電話欄的號碼樣式`); cells under 姓名, 地址, 車牌,
+卡號 or 學號 that hold a value of that shape instead of a label are printed as
+`REVIEW file=… kind=…` and `REVIEW_TOTAL=n`: not hits, the exit code does not
+change, a person looks at those cells. Tables are read both ways: a header
+names the cells below it (a header split over two rows keeps the upper label
+where the lower row is empty), and in a table with the labels down the left
+side every cell right of a label belongs to it, up to the next label
+(生日 | person 1 | person 2 | …).
+A date right after 生日／出生／DOB／Birthday on the same line is a hit wherever
+it stands (`kind=生日後面的日期樣式`).
+
 Usage:
-  python3 check_residual.py [--roster 名冊.txt] CLEAN_FILE [CLEAN_FILE ...]
+  python3 check_residual.py [--roster 名冊.txt] [--values 原始值.txt] CLEAN_FILE [CLEAN_FILE ...]
 
 Output: `RESIDUAL file=<name> line=<n> kind=<kind>`. Office files print
 `part=<XML part> para=<n>` instead of `line=`: n counts paragraphs (Word,
@@ -26881,9 +28492,328 @@ def roster_patterns(names: list[str]) -> list[re.Pattern[str]]:
     return pats
 
 
+# ---------------- known original values (--values) ----------------
+
+KNOWN_KIND = "已知的原始值"
+_CODE = re.compile(r"\[[^\[\]\s]{1,12}\]")     # a deid label: [人名A], [出生日期①]
+
+
+def _xlsx_grids(z: zipfile.ZipFile) -> list[tuple[int | None, list[list[tuple[str, str]]]]]:
+    """[(sheet number, rows)] with shared strings resolved; each cell is
+    (text, cell ref). Sheets in tab order when the workbook lists them."""
+    names = [n for n in z.namelist() if re.match(r"xl/worksheets/[^/]+\.xml$", n)]
+    numbers = _sheet_numbers(z, set(names))
+    shared: list[str] = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        xml = z.read("xl/sharedStrings.xml").decode("utf-8", "ignore")
+        shared = [_plain(m.group(1) or "") for m in _SI.finditer(xml)]
+    grids = []
+    for n in sorted(names, key=lambda one: (numbers.get(one) is None, numbers.get(one) or 0, one)):
+        xml = z.read(n).decode("utf-8", "ignore")
+        sd = _SHEETDATA.search(xml)
+        rows, row_no = [], 0
+        for rm in _ROW.finditer(sd.group(1) or "" if sd else ""):
+            r = _attr(rm.group(1), "r")
+            row_no = int(r) if r and r.isdigit() else row_no + 1
+            cells: list[tuple[str, str]] = []
+            col_no = 0
+            for cm in _CELL.finditer(rm.group(2) or ""):
+                ref = re.match(r"([A-Z]+)(\d+)$", _attr(cm.group(1), "r") or "")
+                col_no = _col_number(ref.group(1)) if ref else col_no + 1
+                inner = cm.group(2) or ""
+                if _attr(cm.group(1), "t") == "s":
+                    idx = re.search(r"<(?:\w+:)?v>\s*(\d+)\s*</", inner)
+                    text = shared[int(idx.group(1))] if idx and int(idx.group(1)) < len(shared) else ""
+                else:
+                    text = _plain(re.sub(r"<(?:\w+:)?f\b.*?</(?:\w+:)?f>", "", inner, flags=re.S))
+                while len(cells) < col_no - 1:
+                    cells.append(("", f"{_col_name(len(cells) + 1)}{row_no}"))
+                cells.append((text, f"{_col_name(col_no)}{row_no}"))
+            rows.append(cells)
+        grids.append((numbers.get(n), rows))
+    return grids
+
+
+def load_values(path: str) -> list[str]:
+    """Original values to look for, read by this script only (never print them).
+    txt: one per line; csv: the first column; xlsx: a deid map (對照表: the
+    original beside each label) or, for any other workbook, every cell of the
+    first column."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".xlsx":
+        with zipfile.ZipFile(path) as z:
+            grids = _xlsx_grids(z)
+        rows = grids[0][1] if grids else []
+        mapped = [row[1][0] for row in rows if len(row) > 1 and _CODE.fullmatch(row[0][0].strip())]
+        entries = mapped or [row[0][0] for row in rows if row]
+    else:
+        content = read_text_file(path)
+        if ext == ".csv":
+            entries = [row[0] for row in csv.reader(content.splitlines()) if row]
+        else:
+            entries = content.splitlines()
+    values = []
+    for entry in entries:
+        v = _normalize(entry).strip()
+        core = re.sub(r"\s", "", v)
+        # too short to search for: 12, 王, A would hit everywhere
+        if len(core) < 3 and not (len(core) == 2 and not core.isascii()):
+            continue
+        if core.isdigit() and len(core) < 6:
+            continue
+        if not _CODE.fullmatch(v) and not v.startswith("#"):
+            values.append(v)
+    return values
+
+
+def value_patterns(values: list[str]) -> list[re.Pattern[str]]:
+    """Each value as written, with any spacing between its characters; values
+    that start or end with a letter or digit only match as a whole token."""
+    pats = []
+    for v in dict.fromkeys(values):
+        chars = [c for c in v if not c.isspace()]
+        body = r"\s*".join(re.escape(c) for c in chars)
+        left = r"(?<![A-Za-z0-9])" if chars[0].isascii() and chars[0].isalnum() else ""
+        right = r"(?![A-Za-z0-9])" if chars[-1].isascii() and chars[-1].isalnum() else ""
+        pats.append(re.compile(left + body + right, re.IGNORECASE))
+    return pats
+
+
+# ---------------- tables: what sits under a sensitive column header ----------------
+#
+# A date under 生日, a bare number under 電話 has no context word beside it, so
+# the shape rules above say nothing (2027-01-01: a Word table kept six birth
+# dates and this check printed hits=0). Tables are read again as grids: the
+# header names the column, the cells below are tested for that column's shape.
+# Dates and numbers count as hits (RESIDUAL, exit 1); names and addresses are
+# only listed for a person to look (REVIEW, exit code unchanged).
+
+DOB_KIND = "生日欄的日期樣式"
+PHONE_KIND = "電話欄的號碼樣式"
+ADDRESS_KIND = "地址欄的地址樣式（請本人看）"
+NAME_KIND = "姓名欄沒換成代號的字（請本人看）"
+PLATE_KIND = "車牌欄的車牌樣式（請本人看）"
+CARD_KIND = "卡號欄的號碼樣式（請本人看）"
+STUDENT_KIND = "學號欄的編號樣式（請本人看）"
+DOB_CONTEXT_KIND = "生日後面的日期樣式"
+_REVIEW_KINDS = (ADDRESS_KIND, NAME_KIND, PLATE_KIND, CARD_KIND, STUDENT_KIND)
+_T_MAIL_WORDS = ("email", "e-mail", "信箱", "郵件")
+_T_HEAD_WORDS = (
+    (DOB_KIND, ("生日", "出生", "dob", "birth")),
+    (CARD_KIND, ("信用卡", "卡號", "creditcard", "cardno", "cardnumber")),
+    (PLATE_KIND, ("車牌", "車號", "plate")),
+    (STUDENT_KIND, ("學號", "studentid", "studentno")),
+    (PHONE_KIND, ("電話", "手機", "phone", "mobile", "tel")),
+    (ADDRESS_KIND, ("地址", "住址", "address")),
+    (NAME_KIND, ("姓名", "名字")),
+)
+_T_PLATE = re.compile(r"(?=[A-Za-z0-9\-‐–]*[A-Za-z])(?=[A-Za-z0-9\-‐–]*\d)[A-Za-z0-9]{2,4}\s?[\-‐–]\s?[A-Za-z0-9]{2,4}")
+_T_CARD = re.compile(r"\d(?:[\s\-‐–]?\d){12,18}")
+_T_STUDENT = re.compile(r"[A-Za-z]{0,3}\d{5,12}[A-Za-z]?")
+_T_NAME_HEADS = frozenset(("name", "fullname", "studentname", "chinesename", "englishname"))
+_T_DATE = re.compile(
+    r"(?:民國|民)?\s?\d{2,3}\s?年\s?\d{1,2}\s?月\s?\d{1,2}\s?日?"
+    r"|(?:19|20)\d{2}\s?[/\-.年]\s?\d{1,2}\s?[/\-.月]\s?\d{1,2}\s?日?"
+    r"|(?<!\d)\d{1,2}[/\-.]\d{1,2}[/\-.](?:19|20)\d{2}(?!\d)"
+    r"|(?<!\d)\d{2,3}[/\-.]\d{1,2}[/\-.]\d{1,2}(?!\d)"
+    r"|(?<!\d)(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)"
+    r"|(?<!\d)\d{2,3}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)"
+    r"|(?i:\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+(?:19|20)\d{2})"
+    r"|(?i:[A-Za-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:19|20)\d{2})")
+_T_PHONE = re.compile(r"[+]?[\d\s\-‐-―()#.]{7,24}(?:(?:轉|分機|ext\.?)\s*\d{1,6})?", re.I)
+_T_ROAD = re.compile(r"[路街巷弄號段]")
+_T_NAME = re.compile(r"[\u3400-\u9fff](?:\s?[\u3400-\u9fff·‧]){1,4}")
+_T_PLACEHOLDERS = frozenset(
+    "同上 同前 如上 不詳 不明 未知 沒有 待補 待查 未填 未提供 不提供 無資料 暫無 本人 家長 父親 母親 "
+    "爸爸 媽媽 監護人 學生 同學 老師 導師 個案 匿名 保密 略過 空白 合計 總計 小計 備註".split())
+MAX_HEADER_LEN = 12
+# words of other field names: a cell holding one is a heading, not a name
+_T_FIELD_WORDS = ("身分證", "身份證", "證號", "字號", "電話", "手機", "地址", "住址", "生日", "出生", "信箱", "郵件",
+                  "車牌", "卡號", "學號", "班級", "座號", "性別", "備註", "日期", "年級", "科目", "職稱", "單位")
+
+
+def _column_kind(cell: str) -> str | None:
+    key = _header_key(_CODE.sub("", cell))
+    if not key or len(key) > MAX_HEADER_LEN or any(c.isdigit() for c in key):
+        return None
+    if any(w in key for w in _T_MAIL_WORDS):
+        return None          # an address is caught by its shape wherever it is
+    for kind, words in _T_HEAD_WORDS:
+        if any(w in key for w in words):
+            return kind
+    return NAME_KIND if key in _T_NAME_HEADS else None
+
+
+def _cell_fits(kind: str, cell: str) -> bool:
+    rest = _normalize(_CODE.sub(" ", cell)).strip()
+    if not rest:
+        return False
+    if kind == DOB_KIND:
+        return _T_DATE.search(rest) is not None
+    if kind == PHONE_KIND:
+        digits = sum(c.isdigit() for c in rest)
+        return (7 <= digits <= 15 and _T_PHONE.fullmatch(rest) is not None
+                and _T_DATE.fullmatch(rest) is None and not find_hits(rest, []))
+    if kind == ADDRESS_KIND:
+        return (_T_ROAD.search(rest) is not None
+                and any(c.isdigit() or c in "一二三四五六七八九十" for c in rest))
+    if kind == NAME_KIND:
+        core = re.sub(r"\s", "", rest)
+        return (_T_NAME.fullmatch(rest) is not None and core not in _T_PLACEHOLDERS
+                and not any(word in core for word in _T_FIELD_WORDS))
+    if kind == PLATE_KIND:
+        return _T_PLATE.fullmatch(rest) is not None
+    if kind == CARD_KIND:
+        return _T_CARD.fullmatch(rest) is not None
+    if kind == STUDENT_KIND:
+        return _T_STUDENT.fullmatch(rest) is not None
+    return False
+
+
+# a birthday written after its label on the same line (生日 民國100年3月14日,
+# 出生日期：2011/03/14, DOB 2011-03-14): the engine replaces these by rule, so
+# one that is still there is a leak. Table cells without a label in the same
+# cell are covered by table_findings.
+_KINDS.append(_Kind(
+    DOB_CONTEXT_KIND,
+    r"(?:生日|出生(?:年月日|日期)?|(?<![A-Za-z])(?i:dob|date of birth|birthday)(?![A-Za-z]))"
+    r"[ \t:：()（）西元民國為是]{0,8}(" + _T_DATE.pattern + r")", group=1))
+
+
+def table_findings(rows: list[list[tuple[str, str]]]) -> list[tuple[str, str]]:
+    """[(where, kind)] for one table given as rows of (text, where).
+
+    Read both ways, independently of how the engine replaces:
+    - down: a header cell names its column from that row on, until another
+      header takes the column over. A header split over two rows keeps the
+      upper label where the lower row is empty (生日 above an empty cell,
+      手機 | 住家電話 beside it).
+    - sideways: labels down the left side, the values right of them. Every
+      cell right of a label belongs to it, up to the next label, so a row
+      with several people is checked cell by cell (生日 | 2011/03/14 |
+      民國99年11月2日). A row is read sideways when a date or number stands
+      beside its labels, or when its label sits in a column that holds labels
+      in other rows too (姓名 / 生日 / 手機 stacked in one column)."""
+    found: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(where: str, kind: str) -> None:
+        if (where, kind) not in seen:
+            seen.add((where, kind))
+            found.append((where, kind))
+
+    kinds = [{c: k for c, (text, _w) in enumerate(row) for k in [_column_kind(text)] if k} for row in rows]
+    stacked: dict[int, int] = {}
+    for row, labels in zip(rows, kinds):
+        for c in labels:
+            if not _CODE.search(row[c][0]):      # a sentence left around a label is not a heading
+                stacked[c] = stacked.get(c, 0) + 1
+    active: dict[int, str] = {}
+    for row, labels in zip(rows, kinds):
+        values = [text for c, (text, _w) in enumerate(row) if c not in labels]
+        sideways = bool(labels) and (
+            any(stacked.get(c, 0) >= 2 for c in labels)
+            or any(_cell_fits(k, v) for v in values for k in (DOB_KIND, PHONE_KIND)))
+        if labels and not sideways:
+            for c, (text, _w) in enumerate(row):
+                if c in labels:
+                    active[c] = labels[c]
+                elif _CODE.sub("", text).strip():
+                    active.pop(c, None)      # another word heads this column now
+            continue
+        if sideways:
+            kind = None
+            for c, (text, where) in enumerate(row):
+                if c in labels:
+                    kind = labels[c]
+                elif kind and _cell_fits(kind, text):
+                    add(where, kind)
+        for c, kind in active.items():
+            if c < len(row) and c not in labels and _cell_fits(kind, row[c][0]):
+                add(row[c][1], kind)
+    return found
+
+
+def _innermost(xml: str, ns: str):
+    """Tables with no table inside them, then the ones around those (their
+    inner tables blanked), so nested tables are each read once."""
+    pat = re.compile(r"<%s:tbl\b(?:(?!<%s:tbl\b).)*?</%s:tbl>" % (ns, ns, ns), re.S)
+    for _round in range(6):
+        tables = pat.findall(xml)
+        if not tables:
+            return
+        yield from tables
+        xml = pat.sub(" ", xml)
+
+
+def _markup_tables(label: str, xml: str) -> list[list[list[tuple[str, str]]]]:
+    tables = []
+    ns = "w" if "<w:tbl" in xml else "a"
+    for number, table in enumerate(_innermost(xml, ns), 1):
+        rows = []
+        for r, row in enumerate(re.findall(r"<%s:tr\b.*?</%s:tr>" % (ns, ns), table, re.S), 1):
+            cells: list[tuple[str, str]] = []
+            for cell in re.findall(r"<%s:tc\b.*?</%s:tc>" % (ns, ns), row, re.S):
+                text = _plain(re.sub(r"</%s:p>" % ns, " ", cell))
+                cells.append((text, f"part={label} table={number} row={r} col={len(cells) + 1}"))
+                span = re.search(r"<w:gridSpan\b[^>]*\bw:val=\"(\d+)\"", cell)
+                for _extra in range(int(span.group(1)) - 1 if span else 0):
+                    cells.append(("", cells[-1][1]))
+            rows.append(cells)
+        tables.append(rows)
+    return tables
+
+
+def _text_tables(text: str, is_csv: bool, delimiter: str = ",") -> list[list[list[tuple[str, str]]]]:
+    """csv/tsv: the whole file is one table. Other text: runs of lines split by
+    tabs, ｜ or | (Markdown tables; the |---| rule line is skipped)."""
+    if is_csv:
+        reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+        return [[[(cell, f"line={reader.line_num} col={c}") for c, cell in enumerate(row, 1)]
+                 for row in reader]]
+    tables, rows = [], []
+    for number, line in enumerate(re.split(r"\r\n|\r|\n", text) + [""], 1):
+        mark = "\t" if "\t" in line else "｜" if "｜" in line else "|" if line.count("|") >= 2 else ""
+        if not mark:
+            if rows:
+                tables.append(rows)
+            rows = []
+        elif not re.fullmatch(r"(?=.*-)[\s|｜:+-]*", line):
+            pieces = line.split(mark)
+            if mark != "\t":
+                pieces = pieces[1 if not pieces[0].strip() else 0:len(pieces) - (1 if not pieces[-1].strip() else 0)]
+            rows.append([(piece, f"line={number} col={c}") for c, piece in enumerate(pieces, 1)])
+    return tables
+
+
+def read_tables(path: str) -> list[list[list[tuple[str, str]]]]:
+    """Every table of a clean file as rows of (text, where); [] when the
+    format has none this check can read."""
+    ext = os.path.splitext(path)[1].lower()
+    tables: list[list[list[tuple[str, str]]]] = []
+    if ext in (".docx", ".pptx"):
+        with zipfile.ZipFile(path) as z:
+            for n in z.namelist():
+                if n.endswith(".xml") and n.startswith(("word/", "ppt/")):
+                    xml = z.read(n).decode("utf-8", "ignore")
+                    if ":tbl" in xml:
+                        tables += _markup_tables(n, xml)
+    elif ext == ".xlsx":
+        with zipfile.ZipFile(path) as z:
+            for sheet, rows in _xlsx_grids(z):
+                place = f"sheet={sheet} " if sheet is not None else ""
+                tables.append([[(text, f"{place}cell={ref}") for text, ref in row] for row in rows])
+    elif ext in (".csv", ".tsv"):
+        tables = _text_tables(read_text_file(path), True, "\t" if ext == ".tsv" else ",")
+    elif ext in (".txt", ".md", ".log"):
+        tables = _text_tables(read_text_file(path), False)
+    return tables
+
+
 # ---------------- matching ----------------
 
-def find_hits(text: str, roster_pats: list[re.Pattern[str]]) -> list[tuple[int, int, str]]:
+def find_hits(text: str, roster_pats: list[re.Pattern[str]],
+              value_pats: list[re.Pattern[str]] | tuple = ()) -> list[tuple[int, int, str]]:
     """[(offset, line, kind)] sorted by position, one hit per value."""
     norm = _normalize(text)
     # a line ends at \r\n, \n or a lone \r (old Mac files)
@@ -26906,6 +28836,9 @@ def find_hits(text: str, roster_pats: list[re.Pattern[str]]) -> list[tuple[int, 
     for pat in roster_pats:
         for m in pat.finditer(norm):
             add(m.start(), m.end(), ROSTER_KIND)
+    for pat in value_pats:
+        for m in pat.finditer(norm):
+            add(m.start(), m.end(), KNOWN_KIND)
     if "%" in norm:
         # percent-encoded links (mailto:x.y%40example.com, tel:0912%20345%20678,
         # ?name=%E6%9E%97…): decode each such run and check it as a whole; the
@@ -26937,6 +28870,9 @@ def main(argv: list[str] | None = None) -> int:
                     "Without --roster it finds 名冊.txt/roster.txt the way deid_launcher.py does.")
     p.add_argument("--roster", metavar="PATH",
                    help="名冊（txt 一行一個全名；csv 只看第一欄，第一列是「姓名」「Name」這類表頭時略過）")
+    p.add_argument("--values", metavar="PATH",
+                   help="已知的原始值，逐值在乾淨版裡找（txt 一行一個；csv 只看第一欄；"
+                        "xlsx 可以直接給對照表）。這支程式自己讀，不會印出內容")
     p.add_argument("files", nargs="+")
     args = p.parse_args(argv)
 
@@ -26959,8 +28895,21 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ROSTER={os.path.basename(roster)}（自動，{len(roster_pats)} 個名字）")
     else:
         print("NO_ROSTER")
+    value_pats: list[re.Pattern[str]] = []
+    if args.values is not None:
+        if not args.values.strip() or not os.path.isfile(args.values):
+            print(f"REFUSED=VALUES_NOT_FOUND {os.path.basename(args.values)}")
+            return 2
+        try:
+            value_pats = value_patterns(load_values(args.values))
+        except (EncodingRefused, *_UNREADABLE, ValueError):
+            print(f"REFUSED=UNREADABLE {os.path.basename(args.values)}：--values 的檔讀不出來"
+                  "（請給 UTF-8 的 txt／csv，或對照表 xlsx）")
+            return 2
+        print(f"VALUES={len(value_pats)} 個原始值逐一比對")
 
     total = 0
+    review = 0
     refused = 0
     unverified = 0
     for fp in args.files:
@@ -26993,10 +28942,27 @@ def main(argv: list[str] | None = None) -> int:
         parts, unchecked = read
         count = 0
         for part in parts:
-            for offset, line, kind in find_hits(part.text, roster_pats):
+            for offset, line, kind in find_hits(part.text, roster_pats, value_pats):
                 count += 1
                 if count <= MAX_PRINT:
                     print(f"RESIDUAL file={name} {part.where(offset, line)} kind={kind}")
+        # tables: what sits under a 生日／電話／地址／姓名 header (see table_findings)
+        looked = 0
+        try:
+            tables = read_tables(fp)
+        except (EncodingRefused, *_UNREADABLE, ValueError, csv.Error):
+            tables = []
+        for table in tables:
+            for where, kind in table_findings(table):
+                if kind in _REVIEW_KINDS:
+                    looked += 1
+                    if looked <= MAX_PRINT:
+                        print(f"REVIEW file={name} {where} kind={kind}")
+                else:
+                    count += 1
+                    if count <= MAX_PRINT:
+                        print(f"RESIDUAL file={name} {where} kind={kind}")
+        review += looked
         if count > MAX_PRINT:
             print(f"RESIDUAL_MORE file={name} n={count - MAX_PRINT}（只印前 {MAX_PRINT} 筆）")
         print(f"CHECKED {name} hits={count}")
@@ -27011,6 +28977,9 @@ def main(argv: list[str] | None = None) -> int:
         total += count
 
     print(f"RESIDUAL_TOTAL={total}")
+    if review:
+        # not counted as hits: a person checks these cells before the file is used
+        print(f"REVIEW_TOTAL={review}（姓名、地址、車牌、卡號、學號欄裡沒換成代號的格子，請本人看過）")
     if unverified:
         # skipped or partly checked files were not verified: never a pass
         print(f"UNCHECKED={unverified}")
@@ -29274,6 +31243,413 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_PY_1C9A6D16E5
 
+# deid/scripts/tests/test_check_residual_shapes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_check_residual_shapes.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_check_residual_shapes.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_SHAPES_PY_3A63D776C3'
+"""check_residual.py 的反向測試：格式 × 表格形態 × 個資類別，故意不換的版本要報得出來（2027-01-01 晚上）。
+
+全部是虛構資料。起因：Word 直式表格（欄名在左、同一列好幾個人）第二個人起的生日原樣留在乾淨版，
+引擎結束碼 0，這支檢查也回 hits=0：兩道都放行。這裡不經過引擎的替換邏輯：直接用引擎測試裡的
+做檔函式（assets/deid-installer/app/scripts/tests/test_table_shapes.py --emit-unreplaced）寫出
+「只有某一類沒換、其他都已經是代號」的檔，每一個（格式、形態、類別）一份，再跑這支檢查：
+
+- 全部換好的對照組：結束碼 0、沒有 REVIEW（不亂報）。
+- 人名（有名冊）、身分證、手機、市話、Email、出生日期沒換：結束碼 1。
+- 地址、車牌、信用卡號、學號沒換：欄名認得的形態印 REVIEW（請本人看，不改結束碼）；加 --values
+  給原始值時，每一類、每一種形態都是結束碼 1。
+
+文字格式（csv、Markdown 表格、定位字元分欄）一律跑；docx、pptx、xlsx 要用已安裝的 deid 環境
+（~/.deid/venv，有 python-docx、python-pptx、openpyxl）做檔，沒安裝時那三種略過並寫明：略過不等於通過。
+
+執行：python3 -m unittest discover -s scripts/tests（在 deid 技能資料夾）
+"""
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest import mock
+
+SCRIPTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+SKILL_DIR = os.path.abspath(os.path.join(SCRIPTS_DIR, os.pardir))
+MAKER = os.path.join(SKILL_DIR, "assets", "deid-installer", "app", "scripts", "tests", "test_table_shapes.py")
+sys.path.insert(0, SCRIPTS_DIR)
+
+import check_residual as cr  # noqa: E402
+
+HIT_KINDS = ("人名", "身分證", "手機", "市話", "Email", "出生日期")
+REVIEW_KINDS = ("地址", "車牌", "信用卡號", "學號")
+# 這個形態的值寫在一句話裡，上面沒有那一類的欄名：地址、車牌、卡號、學號只有 --values 對得出來
+NO_COLUMN_LABEL = ("同一格兩種個資",)
+TEXT_FORMATS = ("csv", "Markdown 表格", "文字表格（定位字元）")
+OFFICE_FORMATS = ("docx", "pptx", "xlsx")
+
+
+def engine_python():
+    home = os.path.expanduser("~/.deid/venv")
+    for candidate in (os.path.join(home, "bin", "python"), os.path.join(home, "Scripts", "python.exe")):
+        if os.path.isfile(candidate):
+            done = subprocess.run([candidate, "-c", "import docx, pptx, openpyxl"], capture_output=True)
+            return candidate if done.returncode == 0 else None
+    return None
+
+
+def run(argv):
+    with redirect_stdout(io.StringIO()) as out:
+        rc = cr.main(argv)
+    return rc, out.getvalue()
+
+
+class UnreplacedShapesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.folder = os.path.join(cls.tmp.name, "made")
+        cls.home = os.path.join(cls.tmp.name, "airlock_home")
+        os.makedirs(cls.home)
+        cls.office = engine_python()
+        python = cls.office or sys.executable
+        args = [python, MAKER, "--emit-unreplaced", cls.folder] + (["--office"] if cls.office else [])
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "DEID_SETTINGS_FILE": os.path.join(cls.tmp.name, "settings.json")}
+        done = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=300)
+        if done.returncode != 0:
+            raise RuntimeError("做不出測試檔：" + done.stderr[-800:])
+        with open(os.path.join(cls.folder, "manifest.json"), encoding="utf-8") as handle:
+            cls.manifest = json.load(handle)
+        cls.roster = os.path.join(cls.folder, "roster.txt")
+        cls.env = mock.patch.dict(os.environ, {"AIRLOCK_HOME": cls.home})
+        cls.env.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.env.stop()
+        cls.tmp.cleanup()
+
+    def entries(self, formats):
+        found = [item for item in self.manifest if item["format"] in formats]
+        self.assertTrue(found, "一個測試檔都沒有")
+        return found
+
+    def check_formats(self, formats):
+        bad, cells = [], 0
+        for item in self.entries(formats):
+            path = os.path.join(self.folder, item["file"])
+            where = "{format}｜{shape}｜{kind}".format(**item)
+            rc, out = run(["--roster", self.roster, path])
+            if item["kind"] is None:
+                cells += 1
+                # 3：測試做出來的 Word／PowerPoint 帶著縮圖（引擎的乾淨版會拿掉），那個零件算沒檢查
+                if rc not in (0, 3) or "RESIDUAL_TOTAL=0" not in out or "REVIEW file=" in out:
+                    bad.append(where + "：全部換好的對照組被報出來 rc=%d" % rc)
+                continue
+            cells += 1
+            if item["kind"] in HIT_KINDS and rc != 1:
+                bad.append(where + "：沒換卻沒報 rc=%d" % rc)
+            if item["kind"] in REVIEW_KINDS and item["shape"] not in NO_COLUMN_LABEL and "REVIEW file=" not in out:
+                bad.append(where + "：沒換卻沒有 REVIEW")
+            # 有原始值可以對照時，每一類都要擋下來
+            listed = path + ".values.txt"
+            with open(listed, "w", encoding="utf-8") as handle:
+                handle.write("\n".join(item["values"]) + "\n")
+            rc, out = run(["--roster", self.roster, "--values", listed, path])
+            cells += 1
+            if rc != 1:      # 身分證、電話這些先被樣式認出來，kind 不一定是「已知的原始值」
+                bad.append(where + "：給了原始值還是沒報 rc=%d" % rc)
+        self.assertEqual(bad, [], "\n".join(bad))
+        return cells
+
+    def test_text_formats(self):
+        # 3 種格式 × 6 種形態 ×（1 份對照組 + 10 類各 2 種跑法）
+        self.assertEqual(self.check_formats(TEXT_FORMATS), 3 * 6 * 21)
+
+    def test_office_formats(self):
+        if not self.office:
+            self.skipTest("沒有安裝 deid（~/.deid/venv 缺 python-docx／python-pptx／openpyxl）：docx、pptx、xlsx 沒有測，不算通過")
+        # docx 9 種形態、pptx 7 種、xlsx 7 種
+        self.assertEqual(self.check_formats(OFFICE_FORMATS), (9 + 7 + 7) * 21)
+
+    def test_tall_table_second_person_is_reported_at_its_cell(self):
+        # 複驗的重現：直式兩個人，第二個人的生日沒換；位置要指到那一格
+        path = os.path.join(self.folder, "直式_去識別化.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("| 姓名 | [人名A] | [人名B] |\n| --- | --- | --- |\n"
+                         "| 生日 | [出生日期①] | 民國99年11月2日 |\n| 手機 | [電話①] | [電話②] |\n")
+        rc, out = run(["--roster", self.roster, path])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("line=3 col=3 kind=" + cr.DOB_KIND, out)
+
+
+class TableFindingsTest(unittest.TestCase):
+    def found(self, *rows):
+        table = [[(text, "r%dc%d" % (r, c)) for c, text in enumerate(row, 1)] for r, row in enumerate(rows, 1)]
+        return cr.table_findings(table)
+
+    def test_sideways_reads_every_cell_up_to_the_next_label(self):
+        got = self.found(("手機", "[電話①]", "912345678", "生日", "[出生日期①]", "100.01.08"))
+        self.assertEqual(got, [("r1c3", cr.PHONE_KIND), ("r1c6", cr.DOB_KIND)])
+
+    def test_stacked_labels_make_a_name_row_sideways(self):
+        got = self.found(("姓名", "[人名A]", "王小明"), ("生日", "[出生日期①]", "[出生日期②]"), ("手機", "[電話①]", "[電話②]"))
+        self.assertEqual(got, [("r1c3", cr.NAME_KIND)])
+
+    def test_heading_row_is_not_read_sideways(self):
+        got = self.found(("姓名", "班級", "生日"), ("[人名A]", "三年二班", "2011/07/29"))
+        self.assertEqual(got, [("r2c3", cr.DOB_KIND)])
+
+    def test_two_heading_rows_keep_the_upper_label(self):
+        got = self.found(("姓名", "生日", "聯絡資料", ""), ("", "", "手機", "住家電話"),
+                         ("[人名A]", "民國99年11月2日", "[電話①]", "912345678"))
+        self.assertEqual(got, [("r3c2", cr.DOB_KIND), ("r3c4", cr.PHONE_KIND)])
+
+    def test_a_new_word_takes_the_column_over(self):
+        got = self.found(("姓名", "生日"), ("[人名A]", "[出生日期①]"), ("活動", "生日會日期"))
+        self.assertEqual(got, [])
+
+    def test_review_columns(self):
+        got = self.found(("車牌", "信用卡號", "學號"), ("ABC-1234", "4111 1111 1111 1111", "B11200317"),  # secret-scan: allow (made-up test value)
+                         ("[車牌①]", "[卡號①]", "無"))
+        self.assertEqual(got, [("r2c1", cr.PLATE_KIND), ("r2c2", cr.CARD_KIND), ("r2c3", cr.STUDENT_KIND)])
+
+    def test_birthday_after_its_label_anywhere(self):
+        for text in ("生日 民國100年3月14日／手機 [電話①]", "出生日期：2011/03/14", "DOB 2011-03-14", "生日（西元）2011年3月14日"):
+            self.assertIn(cr.DOB_CONTEXT_KIND, [kind for _o, _l, kind in cr.find_hits(text, [])], text)
+        for text in ("生日 [出生日期①]／手機 [電話①]", "報名截止 2026/12/01", "生日快樂！2026/12/01 聚餐", "出生地 臺北市"):
+            self.assertNotIn(cr.DOB_CONTEXT_KIND, [kind for _o, _l, kind in cr.find_hits(text, [])], text)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_SHAPES_PY_3A63D776C3
+
+# deid/scripts/tests/test_check_residual_tables.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_check_residual_tables.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_check_residual_tables.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_TABLES_PY_9B16886CBC'
+"""check_residual.py：表格敏感欄位底下的樣式，以及 --values 逐值比對（2027-01-01）。
+
+全部是虛構資料。起因：Word 表格的「生日」欄 6 個日期原樣留在乾淨版，這支檢查回 hits=0、結束碼 0。
+
+執行：python3 -m unittest discover -s scripts/tests（在 deid 技能資料夾）
+"""
+import io
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+from contextlib import redirect_stdout
+from unittest import mock
+
+SCRIPTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+sys.path.insert(0, SCRIPTS_DIR)
+
+import check_residual as cr  # noqa: E402
+
+W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+
+
+def run(argv):
+    with redirect_stdout(io.StringIO()) as out:
+        rc = cr.main(argv)
+    return rc, out.getvalue()
+
+
+def word_table(rows, ns="w"):
+    cell = "<{0}:tc><{0}:p><{0}:r><{0}:t>{1}</{0}:t></{0}:r></{0}:p></{0}:tc>"
+    body = "".join("<{0}:tr>{1}</{0}:tr>".format(ns, "".join(cell.format(ns, v) for v in row)) for row in rows)
+    return "<{0}:tbl>{1}</{0}:tbl>".format(ns, body)
+
+
+ROWS = (("姓名", "生日", "手機"),
+        ("[人名A]", "民國100年3月14日", "[電話①]"),
+        ("[人名B]", "2011/11/02", "[電話②]"),
+        ("[人名C]", "99年9月21日", "[電話③]"))
+CLEAN_ROWS = (("姓名", "生日", "手機"), ("[人名A]", "[出生日期①]", "[電話①]"), ("[人名B]", "[出生日期②]", "無"))
+
+
+class TableCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+        self.home = os.path.join(self.d, "airlock_home")
+        os.makedirs(self.home)
+        self.env = mock.patch.dict(os.environ, {"AIRLOCK_HOME": self.home})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def write(self, name, text, encoding="utf-8"):
+        p = os.path.join(self.d, name)
+        with open(p, "w", encoding=encoding, newline="") as f:
+            f.write(text)
+        return p
+
+    def docx(self, name, rows, extra=""):
+        p = os.path.join(self.d, name)
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("word/document.xml", f"<w:document {W}><w:body>{extra}{word_table(rows)}</w:body></w:document>")
+        return p
+
+    def pptx(self, name, rows):
+        p = os.path.join(self.d, name)
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("ppt/slides/slide1.xml", f"<p:sld {A}>{word_table(rows, 'a')}</p:sld>")
+        return p
+
+    def xlsx(self, name, rows):
+        strings, cells = [], []
+        for r, row in enumerate(rows, 1):
+            line = ""
+            for c, value in enumerate(row):
+                strings.append(value)
+                line += f'<c r="{chr(65 + c)}{r}" t="s"><v>{len(strings) - 1}</v></c>'
+            cells.append(f'<row r="{r}">{line}</row>')
+        p = os.path.join(self.d, name)
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("xl/workbook.xml", '<workbook><sheets><sheet name="s" sheetId="1" r:id="rId1"/></sheets></workbook>')
+            z.writestr("xl/_rels/workbook.xml.rels",
+                       '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
+            z.writestr("xl/worksheets/sheet1.xml", "<worksheet><sheetData>" + "".join(cells) + "</sheetData></worksheet>")
+            z.writestr("xl/sharedStrings.xml", "<sst>" + "".join(f"<si><t>{s}</t></si>" for s in strings) + "</sst>")
+        return p
+
+    def hits(self, out, mark="RESIDUAL file="):
+        return [ln for ln in out.splitlines() if ln.startswith(mark)]
+
+    # ---- 生日欄底下的日期：算命中 ----
+
+    def test_word_table_birthdays_are_hits(self):
+        rc, out = run([self.docx("名單_去識別化.docx", ROWS)])
+        self.assertEqual(rc, 1)
+        lines = self.hits(out)
+        self.assertEqual(len(lines), 3)
+        self.assertIn("table=1 row=2 col=2 kind=生日欄的日期樣式", lines[0])
+        self.assertIn("RESIDUAL_TOTAL=3", out)
+        for row in ROWS[1:]:
+            self.assertNotIn(row[1], out)          # 只印位置，不印內容
+
+    def test_powerpoint_table(self):
+        rc, out = run([self.pptx("名單_去識別化.pptx", ROWS)])
+        self.assertEqual((rc, len(self.hits(out))), (1, 3))
+        self.assertIn("part=ppt/slides/slide1.xml table=1 row=2 col=2", out)
+
+    def test_workbook_names_the_cell(self):
+        rc, out = run([self.xlsx("名單_去識別化.xlsx", ROWS)])
+        self.assertEqual((rc, len(self.hits(out))), (1, 3))
+        self.assertIn("cell=B2 kind=生日欄的日期樣式", out)
+
+    def test_csv_and_text_tables(self):
+        csv_file = self.write("名單_去識別化.csv", "\n".join(",".join(r) for r in ROWS) + "\n")
+        tabs = self.write("表格_去識別化.txt", "標題\n\n" + "\n".join("\t".join(r) for r in ROWS) + "\n")
+        pipes = self.write("表格_去識別化.md", "| 姓名 | 生日 |\n|---|---|\n| [人名A] | 2011/03/14 |\n")
+        rc, out = run([csv_file, tabs, pipes])
+        self.assertEqual(rc, 1)
+        self.assertIn("file=名單_去識別化.csv line=2 col=2 kind=生日欄的日期樣式", out)
+        self.assertIn("file=表格_去識別化.txt line=4 col=2 kind=生日欄的日期樣式", out)
+        self.assertIn("file=表格_去識別化.md line=3 col=2 kind=生日欄的日期樣式", out)
+
+    def test_clean_table_passes(self):
+        files = [self.docx("好_去識別化.docx", CLEAN_ROWS), self.xlsx("好_去識別化.xlsx", CLEAN_ROWS),
+                 self.write("好_去識別化.csv", "\n".join(",".join(r) for r in CLEAN_ROWS) + "\n")]
+        rc, out = run(files)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.hits(out) + self.hits(out, "REVIEW file="), [])
+
+    def test_heading_on_a_later_row_and_sideways_form(self):
+        late = self.docx("晚_去識別化.docx", (("113 學年度名單", "", ""), ("座號", "姓名", "出生日期"), ("1", "[人名A]", "100.3.14")))
+        form = self.docx("表單_去識別化.docx", (("姓名", "[人名A]"), ("生日", "2011/03/14"), ("電話", "[電話①]")))
+        rc, out = run([late, form])
+        self.assertEqual(rc, 1)
+        self.assertIn("file=晚_去識別化.docx part=word/document.xml table=1 row=3 col=3", out)
+        self.assertIn("file=表單_去識別化.docx part=word/document.xml table=1 row=2 col=2", out)
+
+    def test_nested_table_is_read(self):
+        inner = word_table((("姓名", "生日"), ("[人名A]", "2011/03/14")))
+        p = os.path.join(self.d, "巢狀_去識別化.docx")
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("word/document.xml",
+                       f"<w:document {W}><w:body><w:tbl><w:tr><w:tc><w:p/>{inner}</w:tc></w:tr></w:tbl></w:body></w:document>")
+        rc, out = run([p])
+        self.assertEqual((rc, len(self.hits(out))), (1, 1))
+
+    # ---- 不該報的 ----
+
+    def test_plain_dates_and_lookalike_headings_are_not_hits(self):
+        rows = (("日期", "紀錄", "出生地", "生日禮物"), ("2027/01/03", "家長來電", "臺北市", "故事書"))
+        rc, out = run([self.docx("紀錄_去識別化.docx", rows)])
+        self.assertEqual(rc, 0, out)
+
+    def test_phone_column_words_stay(self):
+        rows = (("姓名", "電話"), ("[人名A]", "不提供"), ("[人名B]", "同上"), ("[人名C]", "[電話①]"))
+        rc, out = run([self.docx("電話_去識別化.docx", rows)])
+        self.assertEqual(rc, 0, out)
+
+    # ---- 電話欄的號碼 ----
+
+    def test_bare_number_under_phone_heading(self):
+        rows = (("姓名", "手機"), ("[人名A]", "912345678"), ("[人名B]", "2736-1948"))
+        rc, out = run([self.docx("電話_去識別化.docx", rows)])
+        self.assertEqual(rc, 1)
+        self.assertEqual(len([ln for ln in self.hits(out) if "kind=電話欄的號碼樣式" in ln]), 2)
+
+    # ---- 姓名、地址欄：只提醒 ----
+
+    def test_name_and_address_cells_are_review_only(self):
+        rows = (("姓名", "地址"), ("鄔芷晴", "中正路12號"), ("[人名B]", "[地址①]"), ("同上", "不詳"))
+        rc, out = run([self.docx("名單_去識別化.docx", rows)])
+        self.assertEqual(rc, 0, out)
+        review = self.hits(out, "REVIEW file=")
+        self.assertEqual(len(review), 2)
+        self.assertIn("row=2 col=1 kind=姓名欄沒換成代號的字", review[0])
+        self.assertIn("row=2 col=2 kind=地址欄的地址樣式", review[1])
+        self.assertIn("REVIEW_TOTAL=2", out)
+        self.assertIn("RESIDUAL_TOTAL=0", out)
+        self.assertNotIn("鄔芷晴", out)
+        self.assertNotIn("中正路", out)
+
+    # ---- --values：逐值比對 ----
+
+    def test_values_file_finds_each_value(self):
+        clean = self.write("紀錄_去識別化.txt", "[人名A]的學號是 S1130457，社團在 烏 龍 麵 研究社。\n第二行沒有。\n")
+        values = self.write("原始值.txt", "S1130457\n烏龍麵\n12\n王\n# 註解\n")
+        rc, out = run(["--values", values, clean])
+        self.assertEqual(rc, 1)
+        self.assertIn("VALUES=2 個原始值逐一比對", out)
+        self.assertEqual(len([ln for ln in self.hits(out) if "kind=已知的原始值" in ln]), 2)
+        self.assertNotIn("S1130457", out)
+
+    def test_values_csv_first_column_and_whole_tokens(self):
+        clean = self.write("紀錄_去識別化.txt", "編號 S11304579 不是同一個。\n")
+        values = self.write("原始值.csv", "S1130457,其他欄\n")
+        rc, out = run(["--values", values, clean])
+        self.assertEqual(rc, 0, out)
+
+    def test_values_from_a_map_workbook(self):
+        book = self.xlsx("map.xlsx", (("代號", "原始內容", "類型"), ("[人名A]", "鄔芷晴", "人名"),
+                                     ("[出生日期①]", "民國100年3月14日", "出生日期")))
+        clean = self.write("紀錄_去識別化.md", "[人名A]今天請假。\n備註：民國100年3月14日 生。\n")
+        rc, out = run(["--values", book, clean])
+        self.assertEqual(rc, 1)
+        self.assertIn("VALUES=2 個", out)
+        self.assertIn("line=2 kind=已知的原始值", out)
+        self.assertNotIn("kind=已知的原始值\nRESIDUAL file=紀錄_去識別化.md line=1", out)
+
+    def test_values_missing_file_is_refused(self):
+        clean = self.write("紀錄_去識別化.txt", "沒有內容\n")
+        rc, out = run(["--values", os.path.join(self.d, "沒有這個檔.txt"), clean])
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED=VALUES_NOT_FOUND", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_TABLES_PY_9B16886CBC
+
 # deid/scripts/tests/test_deid_guard_hook.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_deid_guard_hook.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_deid_guard_hook.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_HOOK_PY_CD6AF763ED'
@@ -30090,6 +32466,100 @@ class AntigravityMcpReviewTest(Fixture):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_HOOK_PY_CD6AF763ED
+
+# deid/scripts/tests/test_format_matrix.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_format_matrix.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_format_matrix.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_FORMAT_MATRIX_PY_31B3D021C2'
+"""格式 × 個資類別矩陣（固定測試，2027-01-01）。
+
+同一份虛構名單用 docx 表格、docx 段落、pptx 表格、xlsx、csv、文字、文字表格、圖片、掃描 PDF 各做一份，
+交給這個技能資料夾裡的引擎（assets/deid-installer/app/scripts），在乾淨版全文搜尋每一個放進去的值，
+任何一格還找得到就失敗。矩陣本體在引擎的 tests/test_format_matrix.py 與 tests/test_table_columns.py；表格形態（直式多人、兩列表頭、
+合併儲存格、巢狀表格…）另有 tests/test_table_shapes.py；
+這裡用已安裝的 deid 環境（~/.deid/venv，有 python-docx、openpyxl、OCR）去跑它們。
+
+沒安裝 deid（找不到那個環境，或環境缺 Office 套件）時略過，並在略過原因寫明：略過不等於通過。
+
+執行：python3 -m unittest discover -s scripts/tests（在 deid 技能資料夾）
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, os.pardir))
+ENGINE_TESTS = os.path.join(SKILL_DIR, "assets", "deid-installer", "app", "scripts", "tests")
+
+
+def engine_python():
+    """已安裝的 deid 環境的 Python；沒有就回 None。"""
+    home = os.path.expanduser("~/.deid/venv")
+    for candidate in (os.path.join(home, "bin", "python"), os.path.join(home, "Scripts", "python.exe")):
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def missing_modules(python):
+    done = subprocess.run([python, "-c", "import docx, pptx, openpyxl"], capture_output=True, text=True)
+    return done.returncode != 0
+
+
+class FormatMatrixTest(unittest.TestCase):
+    def run_engine_test(self, name, *options):
+        python = engine_python()
+        if python is None:
+            self.skipTest("沒有安裝 deid（找不到 ~/.deid/venv）：矩陣沒有跑，不算通過")
+        if missing_modules(python):
+            self.skipTest("deid 環境缺 python-docx／python-pptx／openpyxl：矩陣沒有跑，不算通過")
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ, "AIRLOCK_HOME": home, "AIRLOCK_KEY_BACKEND": "file",
+                   "DEID_SETTINGS_FILE": os.path.join(home, "settings.json"), "PYTHONIOENCODING": "utf-8"}
+            # 辨識會吃滿所有核心：降低優先權，免得同時在跑的計時測試（讀檔防護 hook 的速度上限）被拖慢
+            polite = (lambda: os.nice(15)) if hasattr(os, "nice") else None
+            done = subprocess.run([python, os.path.join(ENGINE_TESTS, name), *options], env=env, capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", timeout=480,
+                                  preexec_fn=polite)
+        lines = done.stdout.splitlines()
+        if lines and lines[-1] == "NOT RUN":
+            self.skipTest("deid 環境沒有 OCR 或中文字型：圖片與掃描 PDF 的矩陣沒有跑，不算通過")
+        failed = [ln for ln in lines if ln.startswith("FAIL")]
+        shown = "\n".join(ln for ln in lines if ln.startswith(("FAIL", "|", "-----", "SKIP")))
+        self.assertEqual((done.returncode, failed), (0, []), shown + "\n" + done.stderr[-600:])
+        self.assertTrue(any(ln.startswith("PASS") for ln in lines), "一筆檢查都沒有跑")
+        return lines
+
+    def test_every_format_replaces_every_kind(self):
+        lines = self.run_engine_test("test_format_matrix.py")
+        # 兩輪（有名冊、沒有名冊）各 9 種格式都要在表上，而且不是「拒絕」
+        rows = [ln for ln in lines if ln.startswith("| ") and not ln.startswith(("| 格式", "| :--"))]
+        self.assertEqual(len(rows), 18, "\n".join(rows))
+        self.assertFalse([ln for ln in rows if "拒絕" in ln], "\n".join(rows))
+
+    def test_table_columns_and_sentence_cells(self):
+        self.run_engine_test("test_table_columns.py")
+
+    def shape_rows(self, expected, *options):
+        lines = self.run_engine_test("test_table_shapes.py", *options)
+        rows = [ln for ln in lines if ln.startswith("| ") and not ln.startswith(("| 格式", "| :--"))]
+        self.assertEqual(len(rows), expected, "\n".join(rows))
+        self.assertFalse([ln for ln in rows if "拒絕" in ln], "\n".join(rows))
+
+    def test_table_shapes_every_format(self):
+        # 直式多人、兩列表頭、合併儲存格…：6 種格式共 41 個檔，有名冊、沒有名冊各一輪
+        self.shape_rows(82, "--no-ocr")
+
+    def test_table_shapes_on_pictures_with_roster(self):
+        self.shape_rows(12, "--only-ocr", "--round", "roster")
+
+    def test_table_shapes_on_pictures_without_roster(self):
+        self.shape_rows(12, "--only-ocr", "--round", "none")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_FORMAT_MATRIX_PY_31B3D021C2
 
 # deid/scripts/tests/test_install_deid.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_install_deid.py")"

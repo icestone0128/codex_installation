@@ -271,13 +271,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -289,8 +289,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -304,7 +304,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -329,7 +329,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -346,7 +346,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.7"
+  version: "0.5.0"
   last-updated: "2026-12-28"
 ---
 
@@ -520,6 +520,24 @@ upload, or material output boundary not already approved by the user/project.
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
   Sensitive content uses only local Apple voices
   (`voice-reply --engine say --voice-gender female|male`).
+- 素材來源先問（2027-01-01 使用者更正，不設預設）：片子需要配樂、音效或 B-roll 時，規劃階段用選項一次問完三種各用哪一種
+  （素材庫／AI 生成／程式合成〔只有配樂、音效〕／這支片不需要；使用者交代時講明的不重問），在 `TOOL_EVALUATION.md` 最後加一節：
+
+  ```markdown
+  ## 素材來源
+
+  | 種類 | 來源 | 誰在何時決定 |
+  | :-- | :-- | :-- |
+  | 配樂 | 素材庫 | 王小明 2027-01-01 |
+  | 音效 | 程式合成 | 王小明 2027-01-01 |
+  | B-roll | 不需要 | 王小明 2027-01-01 |
+  ```
+
+  評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
+  生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
+  本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Free-licence music the agent fetches goes through `asset-music-library`
@@ -678,7 +696,7 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
 | audio-song-generation | Suno, or media-asset-kit song-vocals (YuE2 / ACE-Step 1.5 XL) | not-needed | The video uses an approved instrumental BGM file and nobody sings on it. | If a sung track is requested later, ask about Suno first, then whether the use is commercial, before choosing YuE2 or ACE-Step. |
 | audio-sfx-synth | code-animation-video sfx_synth.py (sfx_engine) | not-needed | The edit keeps the approved BGM and adds no designed sound effects. | If cuts, pop-ins or stickers later need effects, build a cue sheet from the cut list and render it offline. |
-| audio-score-generation | media-asset-kit MiniMax Music 3 score, synth_score.py fallback | not-needed | The user already supplied an approved instrumental BGM file. | If no licensed music is available later, follow the music-options list before generating a bed. |
+| audio-score-generation | media-asset-kit MiniMax Music 3 score (AI 生成), bgm_synth.py (程式合成) | not-needed | The user already supplied an approved instrumental BGM file. | If that file is withdrawn, ask the person again which source to use for music and update 〈素材來源〉 before generating anything. |
 | audio-hyperframes-measure | HyperFrames audio, normalize-audio and beats | not-needed | Loudness and ducking are measured on the FFmpeg mix with `mix_audio.py` and ffmpeg loudnorm; there is no HyperFrames timeline to write volumes into. | Use `audio --json` with the default local quality if a HyperFrames composition is added; `--quality best` uploads to HeyGen and needs approval. |
 | audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
 | caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
@@ -701,6 +719,14 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
+
+## 素材來源
+
+| 種類 | 來源 | 誰在何時決定 |
+| :-- | :-- | :-- |
+| 配樂 | 使用者提供 | 王小明 2027-01-01（交代時給了配樂檔） |
+| 音效 | 不需要 | 王小明 2027-01-01 |
+| B-roll | 不需要 | 王小明 2027-01-01 |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
 
 # video-tool-evaluation/references/tool-catalog.md
@@ -800,7 +826,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (no Suno plan needed; quote credits, `--yes` only after consent; the licence to publish or sell its songs is unconfirmed and the user carries that risk, so say so in the reason, and pick another source when a platform or client asks for proof of licence), otherwise, with a paid Suno plan (a free plan cannot download, so it counts as no Suno), the agent drives the Suno web Custom mode in the user's signed-in browser and downloads there (no other Suno relay services); without either, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT, and `sfx_extra.py`): offline, seeded sounds — UI and motion (`whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed), retro games, alerts and countdowns, everyday devices, drums, cartoon and film accents, weather beds; `sfx_synth.py list` names all of them — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: this row is chosen only when the person picked "AI 生成" or "程式合成" for music in the 〈素材來源〉 table (asked once while planning; there is no default source and no automatic fallback from the library to generation). AI generation: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue). Program synthesis: `code-animation-video/scripts/bgm_synth.py` (licence-free, exact beat and length; `synth_score.py` is its compatibility entry). This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `bgm_synth.py` recipe (the compatibility presets of the old `synth_score.py` moods, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -1395,6 +1421,7 @@ scripts/vt_upscale.swift
 tests/test_acceptance_fixes_20261226.py
 tests/test_asset_libraries.py
 tests/test_auto_review_20261207.py
+tests/test_bgm_own_import.py
 tests/test_blur_retake.py
 tests/test_cut_sheet_castcheck.py
 tests/test_film_mac_asr.py
@@ -1433,13 +1460,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -1451,8 +1478,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -1466,7 +1493,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "media-asset-kit：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "media-asset-kit：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/media-asset-kit.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -1491,7 +1518,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "media-asset-kit：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "media-asset-kit：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "media-asset-kit：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -1509,8 +1536,8 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.38.1"
-  last-updated: "2026-12-30"
+  version: "0.40.0"
+  last-updated: "2027-01-01"
 ---
 
 # 影音素材工具箱
@@ -1558,7 +1585,7 @@ metadata:
 - 要在 Apple Silicon Mac 裝 Ming 3.0：它是 `voice-reply` 旁白與克隆路線的第一個引擎，本工具箱的 `ming` 是 Mac 上的預設 runner。
 - 要在 Apple Silicon Mac 裝 Fish Audio Drama 3：`voice-reply --engine drama3 --drama3-backend local` 在這台設成 `mlx` 時呼叫本工具箱的 `drama3`（使用者點名 Drama 3 才用）。
 - 要在 Apple Silicon Mac 替短劇角色設計參考音（上游 `voices` 階段的做法，給 H3 自己念台詞用）：本工具箱的 `voice-design`。
-- 要在 Apple Silicon Mac 用 MiniMax Music 3 做純器樂配樂：`code-animation-video` 沒有音訊時優先用它（2026-11-26 決定），其他場合是使用者從 `knowledge/music-generation-options.md` 的方案表選了它；都用本工具箱的 `score`。
+- 要在 Apple Silicon Mac 用 MiniMax Music 3 做純器樂配樂：使用者這支片的配樂選了「AI 生成」（來源先問，見〈判斷與規則〉「素材來源先問」），並從 `knowledge/music-generation-options.md` 的方案表選了它時；都用本工具箱的 `score`。
 - 要在 Apple Silicon Mac 本機改一張圖（Agent 沒有內建改圖工具，或照片不能上傳）：由 `image-generator` 的本機改圖路線呼叫本工具箱的 `edit`。
 - 要在 Apple Silicon Mac 本機從文字畫新圖（內容不能上傳、Codex 與 Gemini 都畫不出來，或短劇補兩者沒畫出來的定妝照與場景母版；生圖路線是 Codex → Gemini → 本機 Qwen，往下一個換之前先問使用者）：本工具箱的 `image`。
 - 要把 AI 短片（H3）的鏡頭放大到 1080p，這台是 Apple Silicon Mac：本工具箱的 `upscale`（NVIDIA 電腦照上游的 RTX VSR／FlashVSR）。
@@ -1623,10 +1650,10 @@ python3 "$K" sfxlib sync                # 常用音效庫：照清單下載這�
 python3 "$K" bgmlib sync fs112071 556abeff   # 只下載指定編號（三個庫都有；編號是 CATALOG.md 的編號欄，Openverse 給前 6 碼以上即可）：別台電腦找到要用的素材時用這個，不必整庫下載；會印出存放位置並比對雜湊（2026-12-26 以前從 Freesound 收的音效，清單沒有雜湊，只比對大小）。Freesound、Pexels 的數字編號要完整；Openverse 編號與 `imp…` 給開頭 6 碼以上就行（純數字先當 Freesound 編號找，找不到才當 Openverse 的開頭，只符合一首時才用，並印出是哪一首）；`remove` 一律要完整編號
 python3 "$K" sfxlib search camera shutter --max-secs 2   # 庫裡沒有時上 Freesound 找 CC0（唯讀，要 Freesound 金鑰）
 python3 "$K" sfxlib add <id> --category 拍照快門 --note "單眼快門"   # 先列出，使用者同意後加 --yes；build 照清單旁的 wishlist.json 一次補齊
-python3 "$K" bgmlib list 鋼琴             # 常用配樂庫：先從自己的庫找（分類、曲名、說明都比對）；credits <id> 印署名句；sync 下載這台還沒有的檔
+python3 "$K" bgmlib list 鋼琴             # 常用配樂庫（使用者這支片的配樂選了素材庫時找這裡；分類、曲名、說明都比對）；credits <id> 印署名句；sync 下載這台還沒有的檔
 python3 "$K" bgmlib build                 # 照清單旁的 wishlist.json 列出要補的曲子（每列只查一次 Openverse，不下載）與計畫碼；planpage 做成可試聽的 plan.html
 python3 "$K" bgmlib apply <計畫碼>         # 使用者看過計畫、同意後才跑：只下載那份計畫，不再搜尋；計畫檔或檔案大小變了就停（9）
-python3 "$K" brolllib list 咖啡廳          # 常用 B-roll 庫：先從自己的庫找；build／planpage／apply 和配樂庫同一套（Pexels，要金鑰 ~/.codex/secrets/pexels_api_key）
+python3 "$K" brolllib list 咖啡廳          # 常用 B-roll 庫（使用者選了素材庫時找這裡）；build／planpage／apply 和配樂庫同一套（Pexels，要金鑰 ~/.codex/secrets/pexels_api_key）
 python3 "$K" bgmlib top --count 300      # Freesound 音樂下載量排行：依情緒分類、從標籤取英文關鍵字；先列出，同意後加 --yes（屬大量抓，先看〈判斷與規則〉的來源條款）
 python3 "$K" bgmlib keywords --wishlist ov.json   # 各類別常見關鍵字寫進 keywords.json；--wishlist 產生 Openverse 願望清單給 build
 python3 "$K" bgmlib reclassify          # 照目前的 45 類規則重新歸類 Freesound 曲子（Openverse、匯入的與 move 鎖定的不動；判斷不出的留原類）；先列出，--yes 才搬
@@ -1635,6 +1662,7 @@ python3 "$K" bgmlib ovtags              # 替沒有關鍵字的 Openverse 曲子
 python3 "$K" sfxlib tags                # 替還沒有標籤的音效向 Freesound 補標籤（每 150 個一次請求）；sfxlib reclassify 照影片用途的 40 類重新歸類
 python3 "$K" sfxlib catalog               # 重建 knowledge 裡的完整清單 CATALOG.md（bgmlib、brolllib 同名指令；清單有變動時會自動重建，沒加 --yes 的預覽不會動到它）
 python3 "$K" bgmlib import ~/Downloads/calm.mp3 --category 鋼琴 --source-url <頁面網址> --licence pixabay   # 匯入自己下載的檔（sfxlib、brolllib 同名指令）：記授權與來源頁，檔案放 knowledge/media-imports/，各台 sync 時從那裡複製；先列出，同意後加 --yes
+python3 "$K" bgmlib import bed.wav --category 墊底 --from-synth-json bed.json   # 收自己用程式產生的配樂（code-animation-video 的 bgm_synth.py；使用者同意才收）：授權記 own、不給 --source-url，自動帶入 BPM、調、風格、長度、可否循環、關鍵字與重做設定；bgmlib remake <編號> 印出重做設定
 python3 "$K" music search calm piano --max-secs 240   # 免費授權配樂（Openverse，唯讀）：編號清單含曲名、作者、授權與版本、長度、來源、來源頁；預設只列 CC0、公眾領域、CC BY；--json、--source jamendo、--category any
 python3 "$K" music get <openverse-id> --out assets/music   # 計畫：只用 HEAD 查轉址與大小，印出檔名、來源主機、大小、授權、署名句與計畫碼（exit 3），不下載；先問使用者。評估檔不在 --out 的上層資料夾時加 --tool-evaluation <路徑>
 python3 "$K" music get <openverse-id> --out assets/music --yes --approved-plan <計畫碼>   # 使用者同意那次計畫後才加；計畫變了（主機、大小、署名…）或收到的大小、長度、主機和計畫不一致就停（9），不覆蓋、確認是聲音檔、寫 music_credits.json 與 MUSIC_CREDITS.md
@@ -1686,7 +1714,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。Ming 沒有台灣腔的內建聲音，所以 `voice-reply` 在 `engines.json` 設 `ask_ref: true` 的電腦上，每次用 Ming 生成前都會停下來（`stop=ref-ask`），先問使用者這次用哪一段台灣腔參考音（2026-11-26 決定）。`--instruct` 描述出來的聲音（聲音設計）只給 Ming 自己用：不當作其他模型（Drama 3、BreezyVoice）的參考音，也不存下來當預設，有需要時再重新生成，並且要使用者當次選它才用。
 - Fish Audio Drama 3 只在 Apple Silicon Mac（統一記憶體 48GB 以上）由本工具箱執行；`voice-reply` 的本機 Drama 3 在 `drama3_voices.json` 設成 `mlx` 時呼叫 `media_kit.py drama3`，點名才用，不進預設路線。Drama 3 沒有台灣腔的內建聲音：`ask_ref: true` 的電腦每次生成前先問使用者用哪一段台灣腔參考音（`voice-reply --ref-set` 或 `--ref-audio`），不用固定的預設；參考聲音只用本人或已同意者的錄音，Ming 設計出來的聲音不能拿來當 Drama 3 的參考音（2026-11-26 決定）。繁體直接念、不轉簡體；裝好後離線執行；ACE-Step 伺服器開著時會停下來。授權是 Fish Audio Community License（年營收 50 萬美元以下可商用、要保留浮水印）。細節見 [references/components.md](references/components.md)〈Fish Audio Drama 3〉。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
-- **素材取用順序**（所有會用到配樂、音效、B-roll 的技能都照這一條；2026-12-19 定）：① 技能或腳本本來就有固定的搜尋來源（例如 `pexels_media.py`、`music search`、技能自帶的音效集、配樂預設用生成），照原本的做法搜或做，不改；搜到的和常用庫比對（音效 `sfx <關鍵字>`、配樂 `bgmlib list <關鍵字>`、B-roll `brolllib list <關鍵字>`），挑比較合適的用 ② 沒有固定來源的，先從常用庫挑；完整清單在 `{{SYNC_ROOT}}/knowledge/<sfx|bgm|broll>-library/CATALOG.md`，用搜尋找類別或關鍵字，不整份讀 ③ 庫裡也沒有合適的，才到來源網站找：音效 `sfxlib search`（介面與轉場音效也可用 `code-animation-video/scripts/sfx_synth.py` 合成）、配樂 `bgmlib build`（Openverse）或 `music search`、B-roll 在 `wishlist.json` 加一列 → `brolllib build` → 看縮圖；配樂還是沒有，才照使用者的配樂選路清單用 AI 生成 ④ 影片用到庫以外的音效、配樂或 B-roll（技能自己的來源抓的、網站下載的、使用者提供的），交付前一次列出來（名稱、來源、授權），問使用者要不要收進對應的庫，同意的才收，下次就直接找得到；AI 生成或合成的不在匯入授權表裡，不收：`sfxlib add <Freesound 編號> --category …`、`bgmlib add <Openverse 編號> --category …`、`brolllib add <Pexels 編號> --category … --orientation …`；使用者自己下載的（YouTube Audio Library、Pixabay、Mixkit、Coverr、Uppbeat、Zapsplat…）用 `<庫> import <檔> --category … --source-url <頁面> --licence <代碼>` 收。庫裡的檔照常複製到影片專案的素材資料夾再用，不直接改庫裡的檔。
+- **素材來源先問**（所有會用到配樂、音效、B-roll 的技能都照這一條；2027-01-01 使用者更正，取代 2026-12-19 的「素材取用順序」，舊文件寫「素材取用順序」的都指這一條）：① 不設預設來源。規劃時用選項一次問完三種，各自選：配樂與音效是「素材庫／AI 生成／程式合成（`code-animation-video` 的 `bgm_synth.py`、`sfx_synth.py`）／這支片不需要」，B-roll 是「素材庫／AI 生成／這支片不需要」；使用者交代時已講明的那一種不重問。答案記進那支片 `TOOL_EVALUATION.md` 的〈素材來源〉表（種類｜來源｜誰在何時決定），之後照表做，使用者說要換才改；題目與檢查見 `video-creation-automation/references/quick-intake.md`〈素材來源〉 ② 選「素材庫」時找常用庫：音效 `sfx <關鍵字>`、配樂 `bgmlib list <關鍵字>`、B-roll `brolllib list <關鍵字>`；完整清單在 `{{SYNC_ROOT}}/knowledge/<sfx|bgm|broll>-library/CATALOG.md`，用搜尋找類別或關鍵字，不整份讀。技能或腳本本來就有固定搜尋來源的（`pexels_media.py`、`music search`、技能自帶的音效集），選了那一類之後照原本的做法搜、不改 ③ 庫裡沒有合適的：回報找不到、列出最接近的幾個，**再問一次**要改用哪一種（擴充素材庫、AI 生成、程式合成或不用），不自己改去生成，也不自己上來源網站抓。使用者同意擴充才到來源網站找：音效 `sfxlib search`、配樂 `bgmlib build`（Openverse）或 `music search`、B-roll 在 `wishlist.json` 加一列 → `brolllib build` → 看縮圖。選「AI 生成」而要付費、下載大模型或上傳時，照各自的規則另外報價、取得同意；選了 AI 生成不等於同意花錢 ④ 沒有人可以問（排程、非互動呼叫）：停在規劃，那一列寫「待問」，不自己選，不做需要素材的步驟 ⑤ 影片用到庫以外的音效、配樂或 B-roll（技能自己的來源抓的、網站下載的、使用者提供的），交付前一次列出來（名稱、來源、授權），問使用者要不要收進對應的庫，同意的才收，下次就直接找得到；AI 生成或當場合成的音效不在匯入授權表裡，不收（例外，2027-01-01 使用者決定：用程式產生的配樂〔`code-animation-video` 的 `bgm_synth.py`〕一樣列出來問，同意的用 `bgmlib import <wav> --category … --from-synth-json <同名 .json>` 收，授權記 `own`）：`sfxlib add <Freesound 編號> --category …`、`bgmlib add <Openverse 編號> --category …`、`brolllib add <Pexels 編號> --category … --orientation …`；使用者自己下載的（YouTube Audio Library、Pixabay、Mixkit、Coverr、Uppbeat、Zapsplat…）用 `<庫> import <檔> --category … --source-url <頁面> --licence <代碼>` 收。庫裡的檔照常複製到影片專案的素材資料夾再用，不直接改庫裡的檔。
 - CC0 錄音庫只放 CC0；常用音效庫抓的只收 CC0（`sfxlib add`／`build`／`top` 經 Freesound API 確認授權才收），自己下載匯入的照匯入授權表，`license` 欄與 `CATALOG.md` 的「授權」欄標出來；CC0 錄音庫要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進它的 `manifest.json`。
 - **來源網站的條款**（2026-12-19 讀過）：Freesound API 免費只限非商業用途，§4(f) 禁止用程式系統性抓取內容或建立類似的資料庫，§1(b) 只允許必要的暫存副本；Pexels 服務條款 §8 禁止未經許可大量、系統性複製內容。素材本身的授權（CC0、CC BY、Pexels License）都允許拿來做片、包括營利，風險在抓的手法（金鑰可能被停用）。`sfxlib top`、`bgmlib top` 和一次幾十類的 `brolllib build` 都算大量抓：跑之前先把這段講給使用者聽、取得同意；平常補庫照需要少量加。遇到 429 或金鑰被停就停下回報，不換金鑰、不繞過。
 - **圖庫素材進片的兩條底線**（不論哪個來源，2026-12-30 起）：① 圖庫照片或影片裡看得出是誰的人，不放在講負面事情的段落（生病、負債、犯錯、被騙、反面示範），也不放成像在替產品或說法背書；這種段落改用看不到臉的畫面、物件、圖解或動畫。② 搜尋結果裡標示贊助、付費、要升級方案或帶浮水印預覽的項目一律跳過，不下載、不當候選，也不因為它比較好看就建議使用者去買。各來源網站目前有哪幾類限制，見 `{{SYNC_ROOT}}/knowledge/影片素材庫.md`〈來源網站的限制類型〉；用在公開作品前打開官方頁再核對一次。
@@ -1708,7 +1736,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先跑 `kie_suno.py key-check`，`KEY_OK` 就走 Kie.ai（不必有 Suno 方案；送出前報點數、拿到同意才 `--yes`）。公開與營利都可以，但授權未確認、風險由使用者承擔，交付時註明；平台或客戶要求授權證明時改走下面的路線。沒有 key 時問有沒有付費 Suno 方案，有就由 Agent 代操作 Suno 網頁並從網頁下載（使用者先登入；免費方案下載數是 0，當作沒有 Suno）。都沒有或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如使用者不同意下載）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song --engine` 指定模型，不指定就停：`yue2` 是社群 MLX 移植版 mlx-Yue（2026-11-26 接上，Mac 不再算跑不了 YuE2），參數照上游 14 版；`acestep` 的伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。MiniMax Music 3 不用在唱詞歌（2026-11-26 決定照上游）。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - Breeze TTS 2 只用在短劇的角色參考音（照上游 `voices` 階段：句子是角色的 `voice_sample`、描述是 `voice_design`、seed 用 `voice_<角色>`、預設 7，cfg 4）。`voice_design` 要寫明性別與年齡，沒寫就停下來問（`voice-design` 與 `film_mac.py` 的參考音階段都會以 `STOP：` 擋下）。設計出來的聲音由使用者試聽決定，不替使用者挑；不拿它當 Ming、Drama 3 或 `voice-reply` 旁白的參考音（2026-11-26 決定）。這段錄音之後若要當 BreezyVoice 的參考，內容要和 `voice_sample` 一字不差，聽寫念歪就換 seed（film.json `seeds` 加 `voice_<角色>`）刪檔重做。授權：權重與產出都只限研究與非商業使用，也不能拿產出訓練其他模型；營利作品改用本人同意、自己有權利的錄音。
-- MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。`code-animation-video` 沒有音訊時優先用它，不能用（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）才用自己的 `synth_score.py`（2026-11-26 決定）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
+- MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。使用者這支片的配樂選了「AI 生成」時用它（來源先問，不設預設）；這台跑不了（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）就回報並再問一次，他改選程式合成才用 `code-animation-video` 的 `bgm_synth.py`（舊名 `synth_score.py` 是它的相容入口，舊指令仍可用）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
 - 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。要角色長相穩定時照上游練角色 LoRA（`lora-dataset`＋`lora-train`，生圖加 `--lora`，不烘進模型），見 [references/components.md](references/components.md)〈角色 LoRA 訓練〉。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
 - 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。短劇的模糊檢查必過：`film_mac.py run` 的 h3 自審發現 4 步鏡 p10 < 1.00，會自動改 14 步重拍（2026-12-02 Arry 規定，見 [references/film-mac.md](references/film-mac.md)〈模糊檢查必過〉）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
@@ -1841,6 +1869,7 @@ media-asset-kit/
 - Pexels 偶爾把 720p 的檔標成 1080p（2026-12-19 實測 34 段有 4 段，網址和 API 都寫 1920x1080，內容是 1280x720）：`apply` 下載後用 ffprobe 量實際解析度寫進清單（`declared` 記原本的標示），檔名不含解析度，`verify` 也比對解析度。
 - 配樂 `top`（2026-12-19）：Freesound「Music」分類依下載量排序（30–300 秒、CC0／CC BY），名稱像音效或單音取樣的（心跳、風鈴、鈴聲、調音、掌聲、時鐘…）、標籤是 sound effect 的、標成限制級的都不收；先比名稱再比標籤，分進下面〈分類〉那一點的 45 類（對不到的放「其他配樂」），標籤去掉 music、loop、bpm 這類雜字後留 10 個當關鍵字。檔案是 Freesound 的 HQ MP3 預覽（約 128 kbps、全長；原檔要 OAuth）。前 800 名實測：略過 72 首音效或取樣，收 728 首，約六成是 CC BY。`keywords` 依各類關鍵字頻率寫 `keywords.json`，`--wishlist` 用前兩個關鍵字產生 Openverse 願望清單。
 - 匯入（2026-12-19）：`<庫> import <檔>` 收使用者自己下載的檔。檔案依內容雜湊取編號 `imp<10 碼>`，同一個檔不會收兩次；原檔複製到 `knowledge/media-imports/<bgm|sfx|broll>/`（雲端硬碟同步，`MEDIA_KIT_IMPORTS` 可改；Obsidian 鏡像排除這個資料夾），本機庫也放一份；別台 `sync` 時從那裡複製、比對 sha256。配樂要是聲音檔（檔案結構＋ffprobe），音效同樣檢查檔案結構，B-roll 用 ffprobe 量寬高、格率、長度，短邊不到 1080 不收，縮圖用 ffmpeg 擷取。授權照 `library_common.IMPORT_LICENCES`，`verify` 也照這張表查。
+- 自產配樂（2027-01-01）：授權代碼 `own`＝自己用程式產生、不必署名、沒有第三方條款，只有配樂庫收。用這個代碼時不給 `--source-url`（給了會停），改說產生工具：`bgmlib import <檔> --category … --licence own --generator <工具名>`；其他代碼照舊一定要有素材頁網址。`code-animation-video` 的 `bgm_synth.py` 產的檔用 `bgmlib import <wav> --category … --from-synth-json <同名 .json>`：讀 `.json` 的 `library` 一節，帶入名稱、BPM、調、音階、風格、長度、可否循環、關鍵字與 `remake`；沒有 `library`（較早版本產的）、欄位缺或型別不對、是試聽片段、長度和檔對不上都停下並列出是哪幾項，不猜。清單那一列多 `source`（「自己用程式產生（工具名）」，`CATALOG.md` 的作者欄顯示它）與 `synth`（含 `remake`）；`bgmlib remake <編號>` 把重做設定印成 JSON，存成檔給 `bgm_synth.py make --config` 就做出同一個檔。同內容不收兩次、不動既有條目，和其他匯入相同。收不收由使用者逐筆決定（交付前列出來問），腳本不自動入庫。測試 `tests/test_bgm_own_import.py`（全在暫存資料夾，每項跑完比對真的清單資料夾沒被動到）。
 - 分類（2026-12-19）：配樂庫 45 類（`bgm_library.MOODS`：節慶與在地 → 影片用途 → 情緒 → 曲風與樂器，名稱先比、標籤後比），兩個來源共用，`bgmlib reclassify` 只動 Freesound 曲子、判斷不出的留原類，`bgmlib move` 手動換過的（`category_locked`）也不動。Openverse 的 `category` 篩選只分音樂、音效、Podcast、有聲書、新聞、發音 6 種，沒有曲風或情緒；配樂庫的類別是「用哪個搜尋字找到的」。每首曲子另帶來源網站（多半是 Jamendo）的 `genres` 與 `tags`，2026-12-19 起存進 `keywords`（速度標籤 `speed_high`／`speed_low` 轉成 fast／slow），和 Freesound 的關鍵字一起給 `bgmlib list` 搜尋；之前存的用 `bgmlib ovtags` 補。`bgmlib list` 另外比對每首所在類別的規則用字（`bgm_library.CATEGORY_WORDS`，由 `rule_words` 從 `MOODS` 轉出：可有可無的空格兩種寫法都收，例 lofi／lo fi；look-around 不算，例 singing bowls 不會變成合唱字），所以 Openverse 用別的字搜到的曲子，用類別的英文字也找得到（2026-12-19 實測：workout 0 → 10、lofi 13 → 35、8bit 3 → 34）。中文詞先經 `library_common.ZH_EN` 轉英文（同日補了快樂、日本、日式、探戈、健身、中國、中國風）。音效庫照影片用途 40 類（`sfx_library.SFX_GROUPS`：轉場、介面點擊、提示音、答對答錯、撞擊、爆炸、槍械…），名稱先比、再比 Freesound 標籤（`sfxlib tags` 分批補，每 150 個一次請求，2,568 個用 18 次）；名稱和標籤都看不出用途的，照 Freesound 自己的子分類落到動物、交通工具、物品雜項等。照用途挑的舊類名（快門、上課鐘…）存在 `aliases`，`sfx 上課鐘` 照樣找得到；Freesound 子分類存在 `fs_category`，不參與搜尋（2026-12-19 實測：當別名會讓「爆炸」把 259 個自然類音效一起帶出來）。`sfx` 搜尋也比對標籤。
 - 關鍵字搜尋（2026-12-19 實測後補強）：三個庫都是每個詞都要對到（AND），中英文都可以。`brolllib list` 也比對畫面描述，「直式／橫式／vertical」當方向篩選；中文關鍵字另外帶上 `library_common.ZH_EN` 對照表的英文同義字一起找（「玻璃」→ glass，「槍聲」→ gun、gunshot；只用最長的對照詞，「快門」不會帶到「門」），英文比對整個單字、允許複數與常見字尾（car 找得到 cars，不會找到 cartoon）。三個庫找不到時都會列出字面相近的類別（「窗戶」→ 雨天窗景），並建議改用英文。對照表缺詞時直接補進 `ZH_EN`。注意：zsh 不會拆開變數裡的空白，腳本裡要把多個關鍵字分開傳，不要包成一個字串。
 - B-roll 的 `CATALOG.md` 有「畫面」欄，取自 Pexels 頁面網址裡的描述字（`…/video/<描述>-<編號>/`），找片段時可以搜畫面內容，不只搜類別。
@@ -2563,7 +2592,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedb
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedback.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MUSIC_FEEDBACK_MD_ECF4F7AA11'
 # 配樂候選與回饋
 
-替一支片挑配樂、或使用者聽完說「不太對」時讀這一份。它只管**怎麼給候選、怎麼把白話的感覺換成具體的修改**；去哪裡找曲子、能不能下載、授權怎麼記，仍照 `SKILL.md`〈判斷與規則〉的「素材取用順序」與「免費授權配樂」。做法整理自外部教材與本技能既有的工具，全部用自己的話重寫；下面的對照是起點，不是量測過的保證，改完一定要有人聽。
+替一支片挑配樂、或使用者聽完說「不太對」時讀這一份。它只管**怎麼給候選、怎麼把白話的感覺換成具體的修改**；去哪裡找曲子、能不能下載、授權怎麼記，仍照 `SKILL.md`〈判斷與規則〉的「素材來源先問」與「免費授權配樂」。做法整理自外部教材與本技能既有的工具，全部用自己的話重寫；下面的對照是起點，不是量測過的保證，改完一定要有人聽。
 
 開場要問的題目（給誰看、放哪裡、會不會商用）不在這裡，在 `video-creation-automation/references/quick-intake.md`；「會不會商用」的答案決定能不能考慮只限非商業的曲子與模型，挑之前先讀它。
 
@@ -2573,7 +2602,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedback.md" <<'AGE
 - **每首剪 10–15 秒試聽**，取最有代表性的一段（有起伏的曲子取進高潮前後），不要從頭的幾秒靜音開始。有旁白或人聲時，把同一段旁白墊在上面一起聽：配樂單獨好聽，不代表壓在人聲下面還合適。
 - **附一個推薦與一句理由**（「推薦 B：節奏和你的語速接近，不搶話」），其餘兩首各用幾個字說明它是哪一種感覺。使用者說「你決定」就用推薦的那首，並寫進交付說明。
 - **也可以用他自己的音樂。** 候選裡固定加一句「你有自己想用、也有權使用的曲子可以直接給我」。網路上抓的歌、流行歌不放進片子；他給的曲子請他確認一次授權，要投廣告時特別提醒。
-- **候選從哪裡來**照素材取用順序，不因為要湊三首就跳過：先 `media_kit.py bgmlib list <類別或關鍵字>` 從常用配樂庫挑（庫裡的檔已經在本機，可以直接剪試聽）；庫裡不夠再 `music search` 或 `bgmlib build` 找，還沒下載的用 `planpage` 做成可以直接從來源試聽的頁面，使用者同意那個檔才下載；都沒有才照配樂選路清單用生成的（Music 3 的 `score` 一次本來就做三版，但那三版是同一個描述，要差很多得換描述）。
+- **候選從哪裡來**照使用者這支片選的來源（「素材來源先問」），不因為要湊三首就自己換來源：選素材庫時用 `media_kit.py bgmlib list <類別或關鍵字>` 從常用配樂庫挑（庫裡的檔已經在本機，可以直接剪試聽）；庫裡不夠就回報、再問一次，使用者同意擴充才用 `music search` 或 `bgmlib build` 找，還沒下載的用 `planpage` 做成可以直接從來源試聽的頁面，使用者同意那個檔才下載；選 AI 生成時照配樂選路清單（Music 3 的 `score` 一次本來就做三版，但那三版是同一個描述，要差很多得換描述）。
 - 每首候選標出來源與授權（庫裡的、Openverse 的、生成的、合成的）；CC BY 的曲子選上之後署名句要進片尾或說明欄。
 - 三首都不要時，不再給第四、第五首同類的：照下一節先問兩句。
 
@@ -2591,18 +2620,18 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedback.md" <<'AGE
 
 先分清楚是**音量與位置的問題**（調混音就好，不必換曲）還是**曲子本身的問題**（要換曲或重做）。只換配樂或調大小聲時畫面不必重算：拿只有人聲的那支重跑 `video-processing-automation/scripts/mix_audio.py`。
 
-| 使用者說 | 先確認 | 調混音就好時 | 要換曲時：配樂庫怎麼找 | 生成時描述怎麼改（`score --style`） | 合成時（`code-animation-video/scripts/synth_score.py`） |
+| 使用者說 | 先確認 | 調混音就好時 | 要換曲時：配樂庫怎麼找 | 生成時描述怎麼改（`score --style`） | 合成時（`code-animation-video/scripts/bgm_synth.py make`；舊名 `synth_score.py` 是相容入口，舊指令的 `--mood`、`--mode` 仍可用） |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| 太吵 | 是蓋到人聲，還是曲子本身太滿 | `--below-voice` 加大 3–6 dB；講話時才嫌吵就不要加 `--no-duck` | 找沒有鼓、音比較疏的（ambient、calm、minimal） | 加 sparse、no drums、soft dynamics | `--mood calm`，`--bpm` 降 10–20 |
-| 單調 | 是一小段一直循環，還是整首沒有變化 | 片長超過曲長時，在段落交界換下一段，不在講話中間硬接 | 換成有段落的完整曲（一到五分鐘那一類），不用短循環 | 把走向寫出來：從單一樂器開始、中段加入第二層、結尾收回 | 換 `--seed` 或 `--mood`；用 `--hits` 在段落點加重音 |
+| 太吵 | 是蓋到人聲，還是曲子本身太滿 | `--below-voice` 加大 3–6 dB；講話時才嫌吵就不要加 `--no-duck` | 找沒有鼓、音比較疏的（ambient、calm、minimal） | 加 sparse、no drums、soft dynamics | `--style calm`，`--bpm` 降 10–20 |
+| 單調 | 是一小段一直循環，還是整首沒有變化 | 片長超過曲長時，在段落交界換下一段，不在講話中間硬接 | 換成有段落的完整曲（一到五分鐘那一類），不用短循環 | 把走向寫出來：從單一樂器開始、中段加入第二層、結尾收回 | 換 `--seed` 或 `--style`；用 `--hits` 在段落點加重音 |
 | 沒高潮 | 片子的揭曉點在第幾秒 | 把曲子往前或往後挪，讓它最滿的地方落在揭曉點（`code-animation-video/scripts/audio_probe.py` 量強拍與能量拉高的位置） | 找有鋪陳再推上去的（build、uplifting、cinematic） | 寫明第幾秒左右推到最滿 | `--hits`、`--whoosh` 放在揭曉點 |
-| 想睡 | 是太慢，還是太軟 | — | 找比較快、比較亮的（upbeat、energetic、bright） | 提高 `--bpm`，加 rhythmic、bright | `--mood bright` 或 `playful`，`--bpm` 加 15–20 |
-| 太趕 | 和旁白語速比，是不是快太多 | — | 找慢一點的（laid back、gentle） | 降低 `--bpm`，加 relaxed | `--mood calm` 或 `warm`，`--bpm` 降 15–20 |
-| 太悲 | 是小調，還是太慢太空 | — | 找溫暖、有希望感的（warm、hopeful） | `--key` 換成大調，加 warm、hopeful | `--mode major`，`--mood warm` |
-| 太歡樂、太可愛 | 內容是不是比較嚴肅 | — | 找中性的墊底（underscore、neutral、documentary） | 拿掉木琴、撥弦、口哨這類音色，改鋼琴加低音 | `--mood calm` 或 `warm`，不用 `playful` |
+| 想睡 | 是太慢，還是太軟 | — | 找比較快、比較亮的（upbeat、energetic、bright） | 提高 `--bpm`，加 rhythmic、bright | `--style bright` 或 `playful`，`--bpm` 加 15–20 |
+| 太趕 | 和旁白語速比，是不是快太多 | — | 找慢一點的（laid back、gentle） | 降低 `--bpm`，加 relaxed | `--style calm` 或 `warm`，`--bpm` 降 15–20 |
+| 太悲 | 是小調，還是太慢太空 | — | 找溫暖、有希望感的（warm、hopeful） | `--key` 換成大調，加 warm、hopeful | `--scale major`，`--style warm` |
+| 太歡樂、太可愛 | 內容是不是比較嚴肅 | — | 找中性的墊底（underscore、neutral、documentary） | 拿掉木琴、撥弦、口哨這類音色，改鋼琴加低音 | `--style calm` 或 `warm`，不用 `playful` |
 | 像電梯音樂 | 是不是太平、沒有一樣樂器站出來 | — | 找有一樣主奏樂器、聽得出是人彈的（piano solo、acoustic guitar） | 指定一樣主奏樂器與演奏的質感 | 合成的本來就偏這個味道，改用庫裡的曲或生成的 |
 | 像電玩 | 是不是合成音色太亮、太方 | — | 找真樂器錄的（acoustic、organic） | 加 acoustic、organic instruments，拿掉 synth、chiptune 類的字 | 同上，改用庫裡的曲或生成的 |
-| 旋律很煩 | 是旋律一直重複，還是和人聲搶 | 和人聲搶時先 `--below-voice` 加大 | 找沒有明顯主旋律的墊底（pad、ambient、underscore） | 加 no lead melody、background underscore | `--mood calm`；仍搶話就換庫裡的墊底 |
+| 旋律很煩 | 是旋律一直重複，還是和人聲搶 | 和人聲搶時先 `--below-voice` 加大 | 找沒有明顯主旋律的墊底（pad、ambient、underscore） | 加 no lead melody、background underscore | `--style calm`；仍搶話就換庫裡的墊底 |
 
 - 配樂庫的搜尋字用英文比較找得到；類別怎麼分在 `{{SYNC_ROOT}}/knowledge/bgm-library/CATALOG.md` 開頭與 `keywords.json`。
 - 表裡的 dB 與 BPM 是起手的幅度；改完用同一段 10–15 秒讓使用者比新舊兩版。
@@ -2616,7 +2645,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedback.md" <<'AGE
 - **同一個方向改了兩次還不對，就停**：不做第三次微調，改成做兩首差很多的讓他選，並回到「先問兩句」。
 - **使用者的喜好和授權或品質規則衝突時**（想用的歌沒有授權、要的音量會蓋掉人聲）：講清楚為什麼不行，給一個最接近的合法做法；人聲被蓋住的版本不交。
 - 他說好的那一首與原因（「這種慢鋼琴適合講故事的片」）記進這支片的 `DESIGN.md`「確認過的做法」，同系列下一支先讀它（`video-creation-automation/references/gotchas.md`〈修改回合〉）。
-- 用到庫外的曲子，交付前照素材取用順序第 ④ 點列出來問要不要收進配樂庫。
+- 用到庫外的曲子，交付前照「素材來源先問」第 ⑤ 點列出來問要不要收進配樂庫。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MUSIC_FEEDBACK_MD_ECF4F7AA11
 
 # media-asset-kit/references/paid-cloud-video.md
@@ -2787,7 +2816,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_SONG_VOCALS_MD_10A66B5B7A'
 # AI 唱詞歌：有人聲、有歌詞的歌
 
-歌詞 MV、饒舌對決、片尾曲這類**要有人唱出歌詞**的歌照這份選路。純配樂（沒有人聲）不在這裡：照上游用 MiniMax Music 3（`local-ai-short-film` 在 NVIDIA 上跑上游流程，Apple Silicon Mac 用本工具箱的 `media_kit.py score`）；`code-animation-video` 也是 Music 3 優先，不能用時才用自己的 `synth_score.py`（2026-11-26 決定）。
+歌詞 MV、饒舌對決、片尾曲這類**要有人唱出歌詞**的歌照這份選路。純配樂（沒有人聲）不在這裡：來源先問使用者（素材庫／AI 生成／程式合成／不需要，`SKILL.md`〈判斷與規則〉「素材來源先問」）。選 AI 生成時用 MiniMax Music 3（`local-ai-short-film` 在 NVIDIA 上跑上游流程，Apple Silicon Mac 用本工具箱的 `media_kit.py score`）；選程式合成時用 `code-animation-video` 的 `bgm_synth.py`（舊名 `synth_score.py` 是它的相容入口，舊指令仍可用）。
 
 ## 選哪一條（2026-12-26 使用者決定：有 Kie.ai key 就先走 Kie.ai，公開與營利都可以，授權未確認、風險自行承擔）
 
@@ -3037,7 +3066,10 @@ Subcommands (run through `media_kit.py bgmlib ...`):
                            English keywords from their tags (list without --yes; needs the Freesound key)
   import  <file>           a track the person downloaded themselves (YouTube Audio Library, Pixabay, Uppbeat…):
                            licence and page URL recorded, the file kept in knowledge/media-imports/bgm/ so every
-                           machine's sync gets it (list without --yes; paid subscriptions refused)
+                           machine's sync gets it (list without --yes; paid subscriptions refused).
+                           --licence own --generator <tool>, or --from-synth-json <the .json bgm_synth.py wrote>:
+                           a bed the person's own program made; no page URL, the remake settings are kept
+  remake  <id>             print the settings that make an own bed again (save them, bgm_synth.py make --config)
   keywords                 each category's most common keywords into keywords.json; --wishlist writes Openverse
                            wishlist rows built from them, for `build`
 
@@ -3428,8 +3460,9 @@ CATEGORY_WORDS = {name: rule_words(rx) for name, rx in MOODS}
 
 
 def match(i: dict, words: list[str]) -> bool:
-    text = " ".join(str(i.get(k, "")) for k in ("category", "title", "creator", "note", "query")).lower()
+    text = " ".join(str(i.get(k, "")) for k in ("category", "title", "creator", "note", "query", "source")).lower()
     text += " " + " ".join(i.get("keywords") or []).lower()
+    text += " " + str((i.get("synth") or {}).get("style", "")).lower()      # the preset's own name, hyphen and all
     # the words that define the track's category (2026-12-19: "workout" found nothing, although every 運動健身
     # track was searched for as workout music; the Openverse ones came from the query "energetic")
     text += " " + CATEGORY_WORDS.get(i.get("category", ""), "")
@@ -3446,7 +3479,9 @@ def cmd_list(a, home: Path) -> int:
         print(f"[{i['category']}] {i['title']} — {i['creator']}｜{i['license_label']}"
               f"（{'要署名' if i['credit_required'] else '不必署名'}）｜{ml.fmt_duration(i.get('duration'))}｜"
               f"{i.get('note', '')}\n    {path}{gone}\n    id：{tid(i)}"
-              + (f"\n    關鍵字：{', '.join(i['keywords'])}" if i.get("keywords") else ""))
+              + (f"\n    關鍵字：{', '.join(i['keywords'])}" if i.get("keywords") else "")
+              + (f"\n    來源：{i['source']}" + (f"｜重做設定：bgmlib remake {tid(i)}" if i.get("synth") else "")
+                 if i.get("source") else ""))
     if not shown:
         cats = [i["category"] for _, i in entries(home, manifest_path(a.manifest))] + [c for c, _ in MOODS]
         print("配樂庫裡沒有符合的曲子。" + lc.no_hit_hint(a.words, cats, "piano、epic、happy"))
@@ -3471,7 +3506,7 @@ def cmd_credits(a, home: Path) -> int:
         if not lc.exact_rows([i], key, tid) and i["file"] != key.strip():      # found by the start of its id
             print(f"（{key} → {tid(i)}〈{i['title']}〉）")
         duty = "要署名，放片尾或說明欄" if i["credit_required"] else "不必署名，建議仍寫出處"
-        print(f"{i['attribution']}\n    （{duty}；來源頁 {i['page'] or '無'}）")
+        print(f"{i['attribution']}\n    （{duty}；來源頁 {i['page'] or i.get('source') or '無'}）")
     return lc.EXIT_FAIL if bad else lc.EXIT_OK
 
 
@@ -3558,7 +3593,8 @@ def cmd_page(a, home: Path) -> int:
         rows.append(f"<div class=r><audio controls preload=none src=\"{lc.esc(urllib.parse.quote(i['file']))}\"></audio>"
                     f"<div><b>{lc.esc(i['title'])}</b> — {lc.esc(i['creator'])}｜{lc.esc(ml.fmt_duration(i.get('duration')))}"
                     f"｜{lc.esc(i['license_label'])}（{duty}）<br><small>{lc.esc(i.get('note', ''))}｜"
-                    f"<a href=\"{lc.esc(i['page'])}\">來源頁</a>｜id {lc.esc(tid(i)[:10])}"
+                    + (f"<a href=\"{lc.esc(i['page'])}\">來源頁</a>" if i["page"] else lc.esc(i.get("source") or "沒有來源頁"))
+                    + f"｜id {lc.esc(tid(i)[:10])}"
                     + (f"｜{lc.esc(', '.join(i['keywords'][:6]))}" if i.get("keywords") else "")
                     + "</small></div></div>")
     page = ("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><title>常用配樂庫</title>"
@@ -3809,11 +3845,89 @@ def write_keywords(mpath: Path, home: Path) -> Path:
     return path
 
 
+SYNTH_TOOL = "bgm_synth.py"
+
+
+def synth_fields(path: Path, played: float | None, name: str) -> dict:
+    """The `library` section bgm_synth.py writes beside its WAV, checked field by field: what the list keeps of a bed the
+    person's own program made (tempo, key, style, length, loop, keywords, and the settings that make it again). Every
+    missing or wrong field is named and nothing goes in; nothing is guessed from the file name."""
+    if not path.is_file():
+        raise lc.LibError(f"找不到 --from-synth-json 的檔：{path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        raise lc.LibError(f"{path.name} 讀不懂，不是 {SYNTH_TOOL} 寫的 JSON（{err}）")
+    if not isinstance(data, dict) or not str(data.get("format", "")).startswith("bgm-synth/"):
+        raise lc.LibError(f"{path.name} 不是 {SYNTH_TOOL} 產出的 .json（format 要是 bgm-synth/…）")
+    lib = data.get("library")
+    if not isinstance(lib, dict):
+        raise lc.LibError(f"{path.name} 沒有 library 一節（較早的 {SYNTH_TOOL} 產的）：用現在的 {SYNTH_TOOL} 照同樣的"
+                          "設定與種子重做一次，會得到同一個 WAV 和有 library 的 .json")
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0  # noqa: E731
+    text = lambda v: isinstance(v, str) and bool(v.strip())  # noqa: E731
+    remake = lib.get("remake")
+    bad = [what for ok, what in (
+        (lib.get("licence") == lc.OWN, "licence 要是 own"),
+        (lib.get("source_url") in (None, ""), "source_url 要是空的（自己產生的沒有素材頁）"),
+        (text(lib.get("title")), "title（名稱）"), (num(lib.get("bpm")), "bpm（正數）"),
+        (text(lib.get("key")), "key（調）"), (text(lib.get("scale")), "scale（音階）"),
+        (text(lib.get("style")), "style（風格）"), (num(lib.get("duration_s")), "duration_s（長度，正數）"),
+        (isinstance(lib.get("loop"), bool), "loop（true 或 false）"),
+        (isinstance(lib.get("keywords"), list) and bool(lib.get("keywords"))
+         and all(text(k) for k in lib.get("keywords")), "keywords（非空的字串清單）"),
+        (isinstance(remake, dict) and text(remake.get("style")) and "seed" in remake
+         and ("bars" in remake or "seconds" in remake), "remake（重做設定：要有 style、seed 與 bars 或 seconds）"),
+    ) if not ok]
+    if bad:
+        raise lc.LibError(f"{path.name} 的 library 缺欄位或格式不對：" + "；".join(bad))
+    if data.get("preview"):
+        raise lc.LibError(f"{path.name} 是試聽片段（preview）：照重做設定做不出同一個檔，用 make 產出的完整檔再收")
+    if played and abs(played - float(lib["duration_s"])) > 0.1:
+        raise lc.LibError(f"{path.name} 記的長度 {float(lib['duration_s']):.2f} 秒和這個檔的 {played:.2f} 秒對不上，不是同一組")
+    if text(data.get("file")) and data["file"] != name:
+        print(f"提醒：{path.name} 記的檔名是 {data['file']}，這次給的是 {name}（長度對得上；改過檔名的話沒關係）")
+    return {"tool": SYNTH_TOOL, "format": data["format"], "title": lib["title"].strip(), "style": lib["style"],
+            "style_name": lib.get("style_name") if text(lib.get("style_name")) else lib["style"], "bpm": lib["bpm"],
+            "key": lib["key"], "scale": lib["scale"], "duration_s": lib["duration_s"], "loop": lib["loop"],
+            "keywords": [k for k in lib["keywords"]], "remake": remake}
+
+
+def synth_note(s: dict) -> str:
+    return f"{s['bpm']:g} BPM｜{s['key']} {s['scale']}｜{s['style_name']}｜{'可循環' if s['loop'] else '不循環'}"
+
+
+def wav_secs(path: Path) -> float | None:
+    """A WAV's length without ffprobe (what bgm_synth.py writes is always a WAV)."""
+    try:
+        import wave
+        with wave.open(str(path), "rb") as w:
+            return w.getnframes() / float(w.getframerate())
+    except Exception:                    # not a plain WAV: the caller goes on without a length to compare
+        return None
+
+
 def cmd_import(a, home: Path) -> int:
     mpath = manifest_path(a.manifest)
     items = lc.load_list(mpath)
-    terms = lc.import_terms(a.licence, KIND, a.credit)
-    url = lc.page_url(a.source_url)
+    code = (a.licence or "").strip().lower()
+    if a.from_synth_json:
+        if code and code != lc.OWN:
+            raise lc.LibError(f"--from-synth-json 是自己用程式產生的配樂，授權只能是 {lc.OWN}（不必另外給 --licence）")
+        code = lc.OWN
+    terms = lc.import_terms(code, KIND, a.credit)
+    own = terms["code"] == lc.OWN
+    if own:
+        if (a.source_url or "").strip():
+            raise lc.LibError("授權 own 是自己用程式產生的檔，沒有素材頁面：不要給 --source-url；"
+                              "從網路下載的檔用它來源的授權代碼")
+        if a.from_synth_json and a.generator and a.generator.strip() != SYNTH_TOOL:
+            raise lc.LibError(f"--from-synth-json 的產生工具就是 {SYNTH_TOOL}，不必另外給 --generator")
+        url, source = "", lc.own_source(SYNTH_TOOL if a.from_synth_json else a.generator)
+    else:
+        if a.generator:
+            raise lc.LibError("--generator 只給授權 own（自己用程式產生）的檔用")
+        url, source = lc.page_url(a.source_url), ""
     src = Path(a.file).expanduser()
     if not src.is_file():
         raise lc.LibError(f"找不到檔案：{src}")
@@ -3827,21 +3941,39 @@ def cmd_import(a, home: Path) -> int:
     problem = audio_check(None)(src)
     if problem:
         raise lc.LibError(problem)
-    title = (a.title or src.stem).strip()
+    played = ml.probe(src).get("duration")
+    synth = synth_fields(Path(a.from_synth_json).expanduser(), played or wav_secs(src), src.name) if a.from_synth_json else None
+    title = (a.title or (synth["title"] if synth else src.stem)).strip()
     category = lc.safe_category(a.category)
     iid = lc.import_id(digest)
-    kw = [w for w in (norm(x) for x in (a.keywords or "").split(",")) if w]
+    kw = []
+    for w in [norm(x) for x in (a.keywords or "").split(",")] + [norm(x) for x in (synth["keywords"] if synth else [])]:
+        if w and w not in kw:
+            kw.append(w)
+    if own:
+        attribution = (a.attribution or "").strip() or f'"{title}"，{source}，{terms["label"]}'
+    else:
+        attribution = lc.import_attribution(title, a.creator, url, terms, a.attribution)
     entry = {"category": category, "file": f"{category}/{lc.slug(title)}_{iid}{src.suffix.lower() or '.mp3'}",
              "import_id": iid, "title": title, "creator": (a.creator or "").strip(), "creator_url": "",
              "license": terms["code"], "license_version": "", "license_url": "", "license_label": terms["label"],
              "credit_required": terms["credit_required"],
-             "attribution": lc.import_attribution(title, a.creator, url, terms, a.attribution), "page": url,
-             "provider": lc.host_of(url), "duration": ml.probe(src).get("duration"), "source_url": "", "hosts": [],
-             "keywords": kw, "note": a.note or "", "query": "import", "imported": True,
+             "attribution": attribution, "page": url,
+             "provider": lc.host_of(url) if url else lc.OWN, "duration": played, "source_url": "", "hosts": [],
+             "keywords": kw, "note": a.note or (synth_note(synth) if synth else ""), "query": "import", "imported": True,
              "bytes": src.stat().st_size, "sha256": digest}
-    print(f"[{category}] {title} — {entry['creator'] or '（作者未填）'}｜{terms['label']}"
+    if own:
+        entry["source"] = source
+    if synth:
+        entry["duration"] = played or synth["duration_s"]
+        entry["synth"] = {k: synth[k] for k in ("tool", "format", "style", "style_name", "bpm", "key", "scale",
+                                                "duration_s", "loop", "remake")}
+    print(f"[{category}] {title} — {entry['creator'] or source or '（作者未填）'}｜{terms['label']}"
           f"（{'要署名' if terms['credit_required'] else '不必署名'}）｜{ml.fmt_duration(entry['duration'])}｜"
-          f"{lc.fmt_mb(entry['bytes'])}\n    來源頁：{url}\n    署名句：{entry['attribution']}\n    編號：{iid}")
+          f"{lc.fmt_mb(entry['bytes'])}\n    " + (f"來源：{source}" if own else f"來源頁：{url}")
+          + (f"\n    {synth_note(synth)}｜重做設定已帶入（{len(synth['remake'])} 項）" if synth else "")
+          + (f"\n    關鍵字：{', '.join(kw)}" if own and kw else "")
+          + f"\n    署名句：{entry['attribution']}\n    編號：{iid}")
     if not a.yes:
         print("確認後加 --yes：檔案複製到雲端硬碟的匯入資料夾與本機配樂庫，記進清單。")
         return lc.EXIT_PLAN
@@ -3850,6 +3982,19 @@ def cmd_import(a, home: Path) -> int:
     lc.add_items(mpath, home, [entry], tid)
     write_keywords(mpath, home)
     print(f"✓ 已匯入 {title}（{iid}）")
+    return lc.EXIT_OK
+
+
+def cmd_remake(a, home: Path) -> int:
+    """The settings that make an own bed again, as JSON on stdout (nothing is written)."""
+    items = lc.load_list(manifest_path(a.manifest))
+    hit = lc.exact_rows(items, a.id, tid)
+    if len(hit) != 1:
+        raise lc.LibError(f"配樂庫裡沒有編號完全是 {a.id} 的曲子（bgmlib list 看編號）")
+    synth = hit[0].get("synth")
+    if not isinstance(synth, dict) or not isinstance(synth.get("remake"), dict):
+        raise lc.LibError(f"{a.id}（{hit[0].get('title', '')}）不是用程式產生後收進來的，沒有重做設定")
+    print(json.dumps(synth["remake"], ensure_ascii=False, indent=2))
     return lc.EXIT_OK
 
 
@@ -4036,11 +4181,16 @@ def write_catalog(mpath: Path) -> Path:
                "- 可以擴充的來源（各技能原本會去的地方）：Openverse、Freesound（可直接收進庫）；YouTube Audio Library、"
                "Pixabay Music、Uppbeat、Epidemic Sound、Artlist、Musicbed（要自己登入下載；付費訂閱的不收，其餘下載後用 `bgmlib import` 收）。授權、取得方式與"
                "哪些技能在用，見 `knowledge/影片素材庫.md`〈擴充來源〉。",
+               "- 自產：授權欄寫「自有」的是自己用程式產生的配樂（`bgm_synth.py`），作者欄寫產生工具，沒有來源頁、不必署名；"
+               "關鍵字欄後面有 BPM、調、風格、可否循環。重做設定記在 `manifest.json` 那一列的 `synth.remake`："
+               "`media_kit.py bgmlib remake <編號>` 印出來，存成檔給 `bgm_synth.py make --config` 就做出同一個檔。",
                "- 清單很長：用搜尋找類別或關鍵字，不要整份讀進對話。"],
-        columns=[("編號", tid), ("曲名", lambda i: i.get("title", "")), ("作者", lambda i: i.get("creator", "")),
+        columns=[("編號", tid), ("曲名", lambda i: i.get("title", "")),
+                 ("作者", lambda i: i.get("creator") or i.get("source", "")),
                  ("長度", lambda i: ml.fmt_duration(i.get("duration"))),
                  ("授權", lambda i: f"{i.get('license_label', '?')}（{'要署名' if i.get('credit_required') else '不必署名'}）"),
-                 ("關鍵字", lambda i: ", ".join((i.get("keywords") or [])[:6]) or i.get("note", "")),
+                 ("關鍵字", lambda i: (", ".join((i.get("keywords") or [])[:6]) or i.get("note", ""))
+                  + (f"；{synth_note(i['synth'])}；可重做" if i.get("synth") else "")),
                  ("檔案", lambda i: i["file"])],
         summary=[("常見關鍵字", lambda rows: ", ".join(kw.get(rows[0]["category"], {}).get("keywords", [])[:6])),
                  ("要署名", lambda rows: sum(1 for i in rows if i.get("credit_required")))])
@@ -4090,9 +4240,14 @@ def build_parser(prog: str | None) -> argparse.ArgumentParser:
     p = sub.add_parser("import", help="匯入自己下載的曲子（記授權與來源頁；沒有 --yes 只列出）")
     p.add_argument("file")
     p.add_argument("--category", required=True)
-    p.add_argument("--source-url", required=True, help="素材頁面網址")
-    p.add_argument("--licence", "--license", dest="licence", required=True,
-                   help="授權代碼：" + "、".join(k for k, v in lc.IMPORT_LICENCES.items() if "bgm" in v["kinds"]))
+    p.add_argument("--source-url", help="素材頁面網址（一定要給；只有授權 own 不給）")
+    p.add_argument("--licence", "--license", dest="licence",
+                   help="授權代碼：" + "、".join(k for k, v in lc.IMPORT_LICENCES.items() if "bgm" in v["kinds"])
+                   + f"（{lc.OWN}＝自己用程式產生，不必署名、沒有第三方條款）")
+    p.add_argument("--generator", help=f"授權 {lc.OWN} 時：產生這個檔的工具名（例：{SYNTH_TOOL}）")
+    p.add_argument("--from-synth-json", metavar="JSON",
+                   help=f"{SYNTH_TOOL} 產出的同名 .json：授權記 {lc.OWN}，自動帶入名稱、BPM、調、風格、長度、"
+                        "可否循環、關鍵字與重做設定；欄位缺或格式不對就停下")
     p.add_argument("--credit", choices=("yes", "no"), help="要不要署名（授權依頁面標示的才需要）")
     p.add_argument("--title")
     p.add_argument("--creator", default="")
@@ -4100,6 +4255,8 @@ def build_parser(prog: str | None) -> argparse.ArgumentParser:
     p.add_argument("--keywords", default="", help="英文關鍵字，逗號分隔")
     p.add_argument("--note", default="")
     p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("remake", help="印出自產配樂的重做設定（JSON；存成檔給 bgm_synth.py make --config）")
+    p.add_argument("id")
     p = sub.add_parser("reclassify", help="照目前的分類規則重新歸類 Freesound 曲子（沒有 --yes 只列出）")
     p.add_argument("--yes", action="store_true")
     p = sub.add_parser("move", help="手動把一首換到別的類別並鎖定，reclassify 不再動它（沒有 --yes 只列出）")
@@ -4117,7 +4274,13 @@ def build_parser(prog: str | None) -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None, prog: str | None = None, home: Path | None = None) -> int:
-    a = build_parser(prog).parse_args(argv)
+    ap = build_parser(prog)
+    a = ap.parse_args(argv)
+    if a.cmd == "import" and not a.from_synth_json:      # as before: argparse's own words and exit code 2
+        if a.licence is None:
+            ap.error("the following arguments are required: --licence/--license")
+        if a.source_url is None and a.licence.strip().lower() != lc.OWN:
+            ap.error("the following arguments are required: --source-url")
     if home is None:
         from media_kit import default_home
         home = default_home()
@@ -4127,7 +4290,8 @@ def main(argv: list[str] | None = None, prog: str | None = None, home: Path | No
         run = {"add": cmd_add, "build": cmd_build, "apply": cmd_apply, "list": cmd_list, "credits": cmd_credits,
                "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page, "planpage": cmd_planpage,
                "remove": cmd_remove, "top": cmd_top, "keywords": cmd_keywords, "catalog": cmd_catalog,
-               "import": cmd_import, "reclassify": cmd_reclassify, "ovtags": cmd_ovtags, "move": cmd_move}[a.cmd]
+               "import": cmd_import, "remake": cmd_remake, "reclassify": cmd_reclassify, "ovtags": cmd_ovtags,
+               "move": cmd_move}[a.cmd]
         return lc.with_catalog(lambda: run(a, home), manifest_path(a.manifest), home, write_catalog)
     except lc.Mismatch as e:
         print(f"STOP：{e}")
@@ -11530,6 +11694,9 @@ def write_catalog(path: Path, *, title: str, intro: list[str], items: list[dict]
 # Licences a file the person downloaded may carry into a library. credit: True / False, or None when it varies per
 # item (the item's own page says), so the importer must say --credit yes|no. Paid subscriptions (Epidemic Sound,
 # Artlist, Musicbed) are refused: they usually cover only what is published while subscribed (decided 2026-12-19).
+# "own" (2027-01-01) is what the person's own program wrote (bgm_synth.py): no third-party terms, no page to cite, so
+# it is the one code that takes no --source-url; the importer names the generating tool instead.
+OWN = "own"
 IMPORT_LICENCES = {
     "cc0": {"label": "CC0 1.0", "credit": False, "kinds": ("sfx", "bgm", "broll")},
     "pdm": {"label": "Public Domain Mark", "credit": False, "kinds": ("sfx", "bgm", "broll")},
@@ -11541,6 +11708,7 @@ IMPORT_LICENCES = {
     "uppbeat": {"label": "Uppbeat License", "credit": None, "kinds": ("sfx", "bgm")},
     "youtube-audio-library": {"label": "YouTube Audio Library", "credit": None, "kinds": ("sfx", "bgm")},
     "zapsplat": {"label": "Zapsplat License", "credit": None, "kinds": ("sfx",)},
+    OWN: {"label": "自有（自己用程式產生，沒有第三方條款）", "credit": False, "kinds": ("bgm",)},
 }
 SUBSCRIPTION = re.compile(r"epidemic|artlist|musicbed|subscription|訂閱", re.I)
 
@@ -11574,6 +11742,15 @@ def page_url(url: str) -> str:
     if urllib.parse.urlsplit(url).scheme not in ("http", "https") or not host_of(url):
         raise LibError("要附上素材頁面的網址（--source-url https://…），日後才查得到授權條款")
     return url
+
+
+def own_source(tool: str) -> str:
+    """What the source column says for a file the person's own program wrote."""
+    tool = (tool or "").strip()
+    if not tool or len(tool) > 80 or re.search(r"[\n|]|https?://", tool):
+        raise LibError("授權 own 要說是哪支程式產生的：加 --generator <工具名>（例：bgm_synth.py；不是網址），"
+                       "或用 --from-synth-json <bgm_synth.py 產出的 .json>")
+    return f"自己用程式產生（{tool}）"
 
 
 def import_attribution(title: str, creator: str, url: str, terms: dict, given: str | None) -> str:
@@ -24292,6 +24469,275 @@ class AutoRuleReview(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_AUTO_REVIEW_20261207_PY_24407CA93F
+
+# media-asset-kit/tests/test_bgm_own_import.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_bgm_own_import.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_bgm_own_import.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_BGM_OWN_IMPORT_PY_275BDBE4CF'
+"""bgmlib import for a bed the person's own program wrote (licence `own`, 2027-01-01): no page URL is asked for, the
+source says which tool made it, and --from-synth-json carries what bgm_synth.py wrote beside the WAV (tempo, key, style,
+length, loop, keywords, the settings that make it again). Every other licence still needs its page URL. Always against a
+throwaway library in a temporary folder: every test also proves the real list folder was not touched."""
+from __future__ import annotations
+
+import contextlib
+import copy
+import hashlib
+import io
+import json
+import math
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import bgm_library as bgm  # noqa: E402
+import library_common as lc  # noqa: E402
+import sfx_library as sl  # noqa: E402
+
+REAL = bgm.DEFAULT_MANIFEST.parent
+REAL_IMPORTS = REAL.parent / "media-imports" / "bgm"
+
+
+def wav_bytes(secs: float = 1.0, pitch: float = 6.0) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(i / pitch))) for i in range(int(8000 * secs))))
+    return buf.getvalue()
+
+
+def real_state() -> dict:
+    """Every file of the real list folder with its hash, and the names in the real imports folder."""
+    state = {}
+    for folder in (REAL, REAL_IMPORTS):
+        for p in sorted(folder.rglob("*")) if folder.exists() else []:
+            if p.is_file():
+                state[str(p)] = hashlib.sha256(p.read_bytes()).hexdigest() if folder == REAL else p.stat().st_size
+    return state
+
+
+def sidecar(name: str = "bed.wav", secs: float = 1.0) -> dict:
+    remake = {"style": "calm-bed", "bpm": 72.0, "key": "C", "scale": "major", "progression": ["I", "vi", "IV", "V"],
+              "bars": 6, "seed": 7, "loop": False, "layers": {"pad": 1.0}, "target_lufs": -20.0, "bits": 16}
+    return {"format": "bgm-synth/1", "file": name, "duration_s": secs, "preview": False,
+            "library": {"asked": False, "title": "平靜鋪底 C major 72BPM seed7",
+                        "source": "自己用程式產生（code-animation-video 的 bgm_synth.py）", "source_url": None,
+                        "licence": "own", "licence_label": "自有", "credit_required": False, "creator": "",
+                        "bpm": 72.0, "key": "C", "scale": "major", "style": "calm-bed", "style_name": "平靜鋪底",
+                        "duration_s": secs, "loop": False,
+                        "keywords": ["calm-bed", "synth", "instrumental", "generated", "major", "bed"],
+                        "remake": remake}}
+
+
+class OwnImport(unittest.TestCase):
+    def setUp(self):
+        before = real_state()
+        self.addCleanup(lambda: self.assertEqual(real_state(), before, "真的配樂素材庫被動到了"))
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home = self.tmp / "home"
+        self.manifest = self.tmp / "knowledge" / "bgm-library" / "manifest.json"
+        self.manifest.parent.mkdir(parents=True)
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for k in ("MEDIA_KIT_IMPORTS", "MEDIA_KIT_BGM_MANIFEST"):
+            os.environ.pop(k, None)
+
+    def m(self, *argv, mod=bgm):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            try:
+                rc = mod.main(["--manifest", str(self.manifest), *argv], home=self.home)
+            except SystemExit as stop:                       # argparse: a required flag is missing
+                rc = f"argparse {stop.code}"
+        return rc, buf.getvalue()
+
+    def pair(self, name: str = "bed.wav", secs: float = 1.0, pitch: float = 6.0, **library) -> tuple[Path, Path]:
+        folder = self.tmp / "made"
+        folder.mkdir(exist_ok=True)
+        wav = folder / name
+        wav.write_bytes(wav_bytes(secs, pitch))
+        data = sidecar(name, secs)
+        for k, v in library.items():
+            if v is KeyError:
+                data["library"].pop(k)
+            else:
+                data["library"][k] = v
+        js = wav.with_suffix(".json")
+        js.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return wav, js
+
+    def rows(self) -> list:
+        return json.loads(self.manifest.read_text(encoding="utf-8")) if self.manifest.exists() else []
+
+    def test_own_needs_no_page_and_names_the_tool(self):
+        wav, _ = self.pair()
+        args = ("import", str(wav), "--category", "墊底", "--licence", "own", "--generator", "my_tool.py",
+                "--title", "My Bed", "--keywords", "Calm,Pad")
+        rc, out = self.m(*args)
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertIn("來源：自己用程式產生（my_tool.py）", out)
+        self.assertEqual(self.rows(), [])
+        rc, out = self.m(*args, "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        [i] = self.rows()
+        self.assertEqual((i["license"], i["credit_required"], i["page"], i["provider"], i["source"]),
+                         ("own", False, "", "own", "自己用程式產生（my_tool.py）"))
+        self.assertIn("自有", i["license_label"])
+        self.assertNotIn("synth", i)
+        self.assertTrue((self.tmp / "knowledge" / "media-imports" / "bgm" / i["file"]).is_file())
+        self.assertTrue((self.home / "bgm-library" / i["file"]).is_file())
+        self.assertEqual(self.m("verify")[0], lc.EXIT_OK)
+        rc, out = self.m("list", "calm")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertIn("My Bed", out)
+        self.assertIn("my_tool.py", self.m("credits", i["import_id"])[1])
+        catalog = (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8")
+        self.assertIn(f"| {i['import_id']} | My Bed | 自己用程式產生（my_tool.py） |", catalog)
+        self.assertIn("自有", catalog)
+
+    def test_every_other_licence_still_needs_its_page(self):
+        wav, _ = self.pair()
+        base = ("import", str(wav), "--category", "墊底")
+        rc, out = self.m(*base, "--licence", "cc0", "--yes")
+        self.assertEqual(rc, "argparse 2", out)
+        self.assertIn("--source-url", out)
+        rc, out = self.m(*base, "--source-url", "https://example.org/t/1", "--yes")
+        self.assertEqual(rc, "argparse 2", out)
+        self.assertIn("--licence", out)
+        for code in ("pixabay", "by", "uppbeat", "youtube-audio-library", "mixkit", "pdm"):
+            self.assertEqual(self.m(*base, "--licence", code, "--yes")[0], "argparse 2", code)
+        rc, out = self.m(*base, "--licence", "cc0", "--source-url", "not a url", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("素材頁面的網址", out)
+        rc, out = self.m(*base, "--licence", "cc0", "--source-url", "https://example.org/t/1", "--generator", "x.py", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("--generator 只給授權 own", out)
+        self.assertEqual(self.rows(), [])
+        rc, out = self.m(*base, "--licence", "cc0", "--source-url", "https://example.org/t/1", "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)                # and with its page it goes in, as before
+        self.assertEqual(self.rows()[0]["page"], "https://example.org/t/1")
+        self.assertNotIn("source", self.rows()[0])
+
+    def test_own_refuses_a_page_a_missing_tool_and_the_other_libraries(self):
+        wav, _ = self.pair()
+        base = ("import", str(wav), "--category", "墊底", "--licence", "own")
+        rc, out = self.m(*base, "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("--generator", out)
+        rc, out = self.m(*base, "--generator", "https://example.org/tool", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        rc, out = self.m(*base, "--generator", "x.py", "--source-url", "https://example.org/t/1", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("不要給 --source-url", out)
+        rc, out = self.m("import", str(wav), "--category", "墊底", "--licence", "own", "--source-url",
+                         "https://example.org/t/1", "--yes", mod=sl)
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("不收進這個庫", out)
+        self.assertEqual(self.rows(), [])
+
+    def test_from_synth_json_carries_the_fields_and_the_remake_settings(self):
+        wav, js = self.pair()
+        args = ("import", str(wav), "--category", "墊底", "--from-synth-json", str(js))
+        rc, out = self.m(*args)
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertIn("72 BPM｜C major｜平靜鋪底｜不循環", out)
+        self.assertEqual(self.rows(), [])
+        rc, out = self.m(*args, "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        [i] = self.rows()
+        want = sidecar()["library"]
+        self.assertEqual((i["title"], i["license"], i["source"], i["page"]),
+                         (want["title"], "own", "自己用程式產生（bgm_synth.py）", ""))
+        self.assertEqual(i["keywords"], ["calm bed", "synth", "instrumental", "generated", "major", "bed"])
+        self.assertEqual({k: i["synth"][k] for k in ("bpm", "key", "scale", "style", "loop", "duration_s")},
+                         {k: want[k] for k in ("bpm", "key", "scale", "style", "loop", "duration_s")})
+        self.assertEqual(i["synth"]["remake"], want["remake"])
+        self.assertAlmostEqual(i["duration"], 1.0, places=1)
+        rc, out = self.m("remake", i["import_id"])
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(json.loads(out), want["remake"])
+        for word in ("calm-bed", "平靜鋪底", "generated"):
+            rc, out = self.m("list", word)
+            self.assertEqual(rc, lc.EXIT_OK, word)
+            self.assertIn(f"bgmlib remake {i['import_id']}", out)
+        row = [l for l in (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8").splitlines()
+               if l.startswith(f"| {i['import_id']} ")][0]
+        for part in ("自己用程式產生（bgm_synth.py）", "自有", "不必署名", "72 BPM｜C major", "可重做"):
+            self.assertIn(part, row.replace("\\|", "｜"))
+        self.assertEqual(self.m("verify")[0], lc.EXIT_OK)
+        before = copy.deepcopy(self.rows())
+        rc, out = self.m(*args, "--yes")                      # the same file never twice
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertIn("已經在配樂庫", out)
+        self.assertEqual(self.rows(), before)
+        other, ojs = self.pair("other.wav", pitch=9.0, title="另一段 D minor 90BPM seed3")
+        rc, out = self.m("import", str(other), "--category", "墊底", "--from-synth-json", str(ojs), "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(len(self.rows()), 2)
+        self.assertEqual(self.rows()[0], before[0])           # the entry that was there is left as it was
+        rc, out = self.m("remake", "fs1")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+
+    def test_a_sidecar_with_missing_or_wrong_fields_stops_and_says_which(self):
+        cases = [({"bpm": KeyError}, "bpm"), ({"bpm": "fast"}, "bpm"), ({"bpm": True}, "bpm"), ({"key": ""}, "key"),
+                 ({"scale": KeyError}, "scale"), ({"style": 3}, "style"), ({"duration_s": 0}, "duration_s"),
+                 ({"loop": "no"}, "loop"), ({"keywords": "calm"}, "keywords"), ({"keywords": []}, "keywords"),
+                 ({"remake": KeyError}, "remake"), ({"remake": {"style": "calm-bed"}}, "remake"),
+                 ({"licence": "cc0"}, "licence 要是 own"), ({"title": KeyError}, "title"),
+                 ({"source_url": "https://example.org/x"}, "source_url"), ({"duration_s": 9.0}, "對不上")]
+        for n, (change, word) in enumerate(cases):
+            wav, js = self.pair(f"c{n}.wav", **change)
+            rc, out = self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--yes")
+            self.assertEqual(rc, lc.EXIT_FAIL, (change, out))
+            self.assertIn(word, out, change)
+        wav, js = self.pair("two.wav", bpm=KeyError, loop=KeyError)
+        out = self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--yes")[1]
+        self.assertIn("bpm", out)
+        self.assertIn("loop", out)                            # every problem at once, not one per run
+        wav, js = self.pair("old.wav")
+        for change, word in ((lambda d: d.pop("library"), "沒有 library"), (lambda d: d.update(format="track/1"), "bgm-synth"),
+                             (lambda d: d.update(preview=True), "試聽片段")):
+            data = sidecar("old.wav")
+            change(data)
+            js.write_text(json.dumps(data), encoding="utf-8")
+            rc, out = self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--yes")
+            self.assertEqual(rc, lc.EXIT_FAIL, out)
+            self.assertIn(word, out)
+        js.write_text("{not json", encoding="utf-8")
+        self.assertIn("讀不懂", self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--yes")[1])
+        rc, out = self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(self.tmp / "none.json"), "--yes")
+        self.assertIn("找不到 --from-synth-json", out)
+        wav, js = self.pair("ok.wav")
+        rc, out = self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--licence", "cc0", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("授權只能是 own", out)
+        self.assertEqual(self.rows(), [])
+        self.assertFalse((self.tmp / "knowledge" / "media-imports").exists())
+        self.assertFalse((self.home / "bgm-library").exists())
+
+    def test_the_real_library_is_not_where_these_tests_write(self):
+        self.assertNotEqual(bgm.manifest_path(str(self.manifest)), bgm.DEFAULT_MANIFEST)
+        self.assertNotEqual(lc.imports_dir(self.manifest, "bgm"), REAL_IMPORTS)
+        before = real_state()
+        wav, js = self.pair()
+        self.assertEqual(self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--yes")[0], lc.EXIT_OK)
+        self.assertEqual(real_state(), before)
+        self.assertEqual(len(self.rows()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_BGM_OWN_IMPORT_PY_275BDBE4CF
 
 # media-asset-kit/tests/test_blur_retake.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_blur_retake.py")"

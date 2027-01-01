@@ -567,8 +567,10 @@ references/relaxation-test.md
 references/standalone-claude-package.md
 scripts/check_source_overlap.py
 scripts/package_claude_skill.py
+scripts/portability_check.py
 scripts/tests/test_check_source_overlap.py
-scripts/tests/test_package_claude_skill.py'
+scripts/tests/test_package_claude_skill.py
+scripts/tests/test_portability_check.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -576,13 +578,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -594,8 +596,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -609,7 +611,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "codex-skill-creator：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "codex-skill-creator：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/codex-skill-creator.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -634,7 +636,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "codex-skill-creator：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "codex-skill-creator：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "codex-skill-creator：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -649,11 +651,11 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md" <<'AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SKILL_MD_0E95F5A366'
 ---
 name: codex-skill-creator
-description: "建立、擷取、改寫、驗證或同步三 Agent 共用的自訂 Agent Skills 時使用，全域或專案本地皆可。"
+description: "觸發：建立、改寫、驗證或同步自訂技能；整理成 SOP、把這套做法變成技能、學某位專家的方法、萃取工作方法。三 Agent 共用。"
 metadata:
   short-description: Build cross-agent skills
-  version: "1.2.0"
-  last-updated: "2026-12-30"
+  version: "1.3.2"
+  last-updated: "2027-01-01"
 ---
 
 # Cross-Agent Skill Creator (`codex-skill-creator`)
@@ -979,6 +981,9 @@ this check for content.
    - test every added script directly; for several similar scripts, test a representative sample
    - verify `agents/openai.yaml` still matches the skill name, purpose, and real Codex invocation without changing Claude or AntiGravity behavior
    - run `cross-device-sync/scripts/audit-agent-compatibility.py` on the changed package and portable documentation
+   - before the skill leaves this machine (step 7's ZIP, an upload to a vendor's cloud workspace, a copy for another person, a public LazyPack item), list what it depends on and what should not travel:
+     `python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/portability_check.py" <skill-folder>`
+     It prints reminders only (exit code 0) and never uploads or packs: local-only commands, agent home paths and placeholders, key files and environment variables, MCP servers and connectors, scripts that connect out, lines that look like real personal data or a real key (it calls the commit scanners of `upstream-refresh` and `project-init-sync` instead of copying their rules), paid-source markers, and the personal-only skills (`PERSONAL` line: stop there). Go through the list with the user; the upload itself is theirs to do.
 7. Package a standalone Claude ZIP only when explicitly requested:
    - follow `references/standalone-claude-package.md`
    - validate before packaging and inspect the archive after creation
@@ -1064,6 +1069,7 @@ After the first skill is built:
 - Where a brief was produced, the user confirmed it before any file was written, and it named both test cases.
 - A new skill carries `0.1.0` and `last-updated` inside `metadata:`, and the built-in `quick_validate.py` accepted the frontmatter.
 - Complex skills received an uncontaminated forward-test when available, or the fallback and reason were reported.
+- Before any copy left this machine, `scripts/portability_check.py` was run on the folder and its list was gone through with the user; a `PERSONAL` line stopped the hand-over.
 - A standalone Claude ZIP exists only when explicitly requested, contains the named skill folder at archive root, excludes local caches and likely secret files, and remains a derived artifact rather than a second source package.
 - Obsidian mirror note is updated for global skill changes; project cockpit is updated for project-local skill changes, and the project's `AGENTS.md` has a trigger line for each project-local skill.
 - A new global skill was found from a fresh conversation in another project, or the report says 「未驗證跨專案」.
@@ -1982,6 +1988,10 @@ Do not use it for a rule that protects facts, licences, consent, privacy, secret
 irreversible action. Those stay as written; if one of them really is wrong, that is a decision for
 the user, not something a sample can settle.
 
+Steps 1.1, 2 and 4 need the user. When nobody can answer (a scheduled run, a non-interactive
+call, a subagent), follow "When the user is not there" below; do not stop halfway and do not
+answer on the user's behalf.
+
 ## 1. Find the suspect rule
 
 1. Take one result the user considers good. It may come from this skill, from before the skill
@@ -2013,7 +2023,8 @@ toward whichever sample already looks better.
   | Times a person had to confirm | Every stop that waited for the user, including ones answered with a plain "yes" |
 
 - **The pass line**: for example "B passes when it has no more mistakes than A and needs fewer
-  confirmations". The user agrees to this line before the samples are made.
+  confirmations". The user agrees to this line before the samples are made. With no user to
+  ask, write it down as a **proposed** pass line, still before making anything.
 
 A number that cannot be measured in this setting is written as "not measured", with the reason.
 Never fill it with a guess: a verdict resting on two measured numbers is fine, one resting on an
@@ -2052,15 +2063,38 @@ which one would you send out, and what bothers you in the other?
 - Labels cannot be hidden when the difference is the rule itself in plain sight (one sample asks
   for confirmation at every step, the other does not). Say so, and rely on the numbers.
 
-## 5. Verdict: one of three
+## When the user is not there
+
+The test can be prepared without the user, but not concluded.
+
+- **Step 1.1**: use a result the user already called good in writing (a kept deliverable, a
+  note in the project's handoff or memory, an edit the user made by hand). With none on record,
+  stop here and report that a good example is the missing input.
+- **Step 2**: record the pass line as proposed, not agreed.
+- **Step 3**: make both samples and run the automatic checks as usual.
+- **Step 4**: do not pick for the user, and do not reveal the mapping in the report body; keep
+  it in the scratch folder. A blind pick by a fresh agent or another model may be added, labelled
+  as a stand-in: it is one line of evidence, never the user's choice.
+- **Verdict**: "Waiting for the user" (the fourth row below). The rule stays exactly as it is.
+  The one exception is "Keep", which may be recorded without the user when B failed an
+  automatic check that A passed, or has more counted mistakes: the numbers already show what the
+  rule guards, and keeping changes nothing.
+- **Subjective samples** (voice, look, pacing) are never settled by a rubric or a stand-in; the
+  only verdicts available without the user are "Waiting for the user" and the "Keep" above.
+- **Hand-over**: the report lists the two samples under their neutral names, the measured
+  numbers, the proposed pass line, and the two questions the user still has to answer (is this
+  pass line right; which one would you send out). Keep the samples until they are answered.
+
+## 5. Verdict
 
 | Verdict | When | What to write |
 | :-- | :-- | :-- |
 | Keep | A is better, or B broke something the rule was guarding | Leave the rule. Add its reason in half a sentence if it was missing, so the next reader does not test it again |
 | Make it conditional | B is better for this kind of material, A is still right elsewhere | Rewrite the rule so it names the situation that triggers it ("when the piece is longer than…", 「遇到…才用」) and say what applies otherwise |
 | Remove | B is better and nobody can name a case where A wins | Delete the rule and anything that only existed to support it (a checklist line, a script flag, a test that asserts it) |
+| Waiting for the user | The user has not agreed the pass line or made the blind choice | Change nothing. Report the samples, the numbers and the open questions; the test resumes at step 4 when the user answers |
 
-A single comparison supports "keep" or "make it conditional". For "remove", either a second
+"Make it conditional" and "Remove" always need the user's own blind choice. A single comparison supports "keep" or "make it conditional". For "remove", either a second
 comparison on different material agrees, or the report says the removal rests on one sample.
 
 ## 6. Write it back
@@ -3096,6 +3130,379 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_PACKAGE_CLAUDE_SKILL_PY_26DB4AC9F2
 chmod +x "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py"
 
+# codex-skill-creator/scripts/portability_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/portability_check.py")"
+cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/portability_check.py" <<'AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_PORTABILITY_CHECK_PY_834FA223CF'
+#!/usr/bin/env python3
+"""List what to look at before a skill folder leaves this machine.
+
+  portability_check.py <skill-folder> [--max-lines N]
+
+"Leaves this machine" means: uploading the folder to a vendor's cloud workspace,
+handing it to another person, or publishing it. The script only reads and lists.
+It uploads nothing, packs nothing and changes nothing; the decision stays with
+the user. Every finding is a reminder (exit code 0). Exit code 2 means the
+folder could not be read.
+
+What it lists:
+  PERSONAL   the skill is on the personal-only list and should not travel
+  COMMAND    commands that exist only on this setup (shared Python tools,
+             the other agents' CLIs, Homebrew, the macOS trash command ...)
+  PATH       agent home folders, the shared data folder, placeholders such as
+             {{SYNC_ROOT}} that the receiver must fill in, and absolute paths
+             written out in full
+  SECRET     key files and environment variables the skill expects to find
+  MCP        MCP servers, MCP tool names and connectors it mentions
+  NETWORK    scripts that connect out, with the hosts named in them
+  DATA       lines that look like real personal data or a real key. Found by
+             calling commit_gate.py (upstream-refresh) and
+             commit_secret_scan.py (project-init-sync); their rules are not
+             copied here. Private extra patterns (for example paid-course
+             names) are applied when that scanner finds its pattern file.
+  SOURCE     words that mark material as coming from a paid or private source
+  LINK       a symlink that points outside the folder (its target is not read)
+  NOTE       files that were not scanned (binary, unknown type, not UTF-8, too large)
+
+.env files, notebooks (.ipynb) and .jsonl are scanned like any text file. The
+personal-only check looks at the folder name, the folder a link resolves to and
+the `name` in SKILL.md. Report lines never show a cloud-drive account, a
+mailbox or a home-folder account name; they are masked.
+
+Standard library only; runs on Python 3.9.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import re
+import sys
+from pathlib import Path
+
+PERSONAL_ONLY = ("future-coach", "waki-brain", "upstream-refresh")
+TEXT_SUFFIXES = {".md", ".txt", ".py", ".sh", ".zsh", ".bash", ".js", ".mjs", ".ts", ".json", ".yaml", ".yml",
+                 ".toml", ".html", ".css", ".csv", ".conf", ".ini", ".xml", ".svg", ".env", ".ipynb", ".jsonl",
+                 ".tsv", ".cfg", ".rst", ".bat", ".ps1", ""}
+SCRIPT_SUFFIXES = {".py", ".sh", ".zsh", ".bash", ".js", ".mjs", ".ts"}
+SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", "venv"}
+MAX_FILE_BYTES = 2 * 1024 * 1024
+
+LOCAL_COMMANDS = [
+    ("python-tools-python", r"python-tools-python"),
+    ("audio-to-md-python", r"audio-to-md-python"),
+    ("whisperx-python", r"whisperx-python"),
+    ("voice-reply", r"(?<![\w/-])voice-reply(?=\s+--)"),
+    ("audio-to-md (command)", r"(?<![\w/`-])audio-to-md(?=\s+[-\"'<\w])(?!\s+(?:skill|技能))"),
+    ("doc-to-md (command)", r"(?<![\w/`-])doc-to-md(?=\s+[-\"'<])"),
+    ("vlm-to-md", r"(?<![\w/-])vlm-to-md(?![\w-])"),
+    ("codex exec", r"\bcodex\s+(?:exec|e)\b"),
+    ("claude -p", r"\bclaude\s+-p\b"),
+    ("agy", r"(?<![\w/-])agy\s+(?:-p|mcp|--)"),
+    ("brew", r"(?<![\w/-])brew\s+(?:install|upgrade|list|info)\b"),
+    ("trash", r"(?<![\w/-])trash\s+[\"'<~/$\w]"),
+    ("gh", r"(?<![\w/-])gh\s+(?:repo|pr|issue|auth|api|release)\b"),
+    ("ffmpeg", r"(?<![\w/-])ff(?:mpeg|probe)\b"),
+    ("osascript", r"\bosascript\b"),
+    ("launchctl", r"\blaunchctl\b"),
+]
+LOCAL_COMMANDS = [(name, re.compile(rx)) for name, rx in LOCAL_COMMANDS]
+
+AGENT_PATH = re.compile(r"(?:~|\$HOME|\$\{HOME\})/\.(?:codex|claude|gemini|config/agent-tools|local/share/agent-tools)"
+                        r"(?:/[\w.{}<>*-]+)*")
+DATA_HOME = re.compile(r"\$\{?AGENT_DATA_HOME\}?")
+PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
+ABSOLUTE = re.compile(r"(?<![\w.{}-])(/(?:Users|home|Applications|opt/homebrew|Volumes|Library)/[^\s\"'`)>\]|]+)")
+SECRET_FILE = re.compile(r"\.codex/secrets/([\w.<>{}-]+)")
+SECRET_ENV = re.compile(r"(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]{2,}_(?:API_KEY|TOKEN|SECRET|ACCESS_KEY|API_TOKEN))(?![A-Za-z0-9_])")
+MCP_TOOL = re.compile(r"\bmcp__([A-Za-z0-9-]+(?:_[A-Za-z0-9-]+)*?)__")
+MCP_NAMED = re.compile(r"`([a-z][a-z0-9_-]{2,40})`\s*(?:MCP|mcp)\b|(?<![\w'’])([A-Z][\w-]*(?: [A-Z][\w-]*){0,2})\s+MCP\b")
+CONNECTOR = re.compile(r"(?i)\bconnectors?\b|連接器")
+NETWORK_CODE = re.compile(r"urllib\.request|\brequests\.(?:get|post|put|delete|request|Session)|http\.client|\bhttpx\b|"
+                          r"\baiohttp\b|(?<![\w-])curl\s|(?<![\w-])wget\s|\bfetch\(|socket\.create_connection|"
+                          r"smtplib|websockets?\.connect")
+URL_HOST = re.compile(r"https?://([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
+LOCAL_HOST = re.compile(r"^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|(?:.*\.)?example\.(?:com|org|net)|.*\.example|.*\.invalid|.*\.test)$")
+SOURCE_MARK = re.compile(r"(?i)付費(?:課程|教材|社群|內容)|外部教材|paid (?:course|material|content)|members?[- ]only|"
+                         r"僅限學員|學員專屬|do not redistribute|不得轉載")
+PHONE = re.compile(r"(?<!\d)09\d{2}[- ]?\d{3}[- ]?\d{3}(?!\d)")
+NATIONAL_ID = re.compile(r"(?<![A-Za-z0-9])[A-Z][12]\d{8}(?!\d)")
+ALLOW = "secret-scan: allow"
+
+
+def load_module(name: str, path: Path):
+    """Import a sibling skill's script by path; None when it is missing or cannot be imported."""
+    if not path.is_file():
+        return None
+    sys.dont_write_bytecode = True   # importing a sibling script must not leave a cache folder next to it
+    try:
+        spec = importlib.util.spec_from_file_location(name, str(path))
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+    except Exception:   # a scanner that cannot load must not stop the listing
+        sys.modules.pop(name, None)
+        return None
+
+
+def skills_roots(here: Path | None = None, env=None) -> list[Path]:
+    env = os.environ if env is None else env
+    here = here or Path(__file__).resolve()
+    roots = []
+    if env.get("SYNC_ROOT"):
+        root = Path(env["SYNC_ROOT"]).expanduser()
+        roots += [root / "skills", root]
+    roots.append(here.parents[2])
+    return roots
+
+
+def find_sibling(relative: str, roots: list[Path]) -> Path:
+    for root in roots:
+        candidate = root / relative
+        if candidate.is_file():
+            return candidate
+    return roots[-1] / relative
+
+
+def text_files(folder: Path):
+    """Yield (path, relative name, note). note is '' for a readable text file."""
+    for current, dirs, files in os.walk(str(folder)):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        for name in sorted(files):
+            path = Path(current) / name
+            rel = path.relative_to(folder).as_posix()
+            if path.is_symlink():
+                yield path, rel, "link"
+                continue
+            if name == ".DS_Store":
+                continue
+            if path.suffix.lower() not in TEXT_SUFFIXES and not name.lower().startswith(".env"):
+                yield path, rel, "skipped"
+                continue
+            try:
+                if path.stat().st_size > MAX_FILE_BYTES:
+                    yield path, rel, "large"
+                    continue
+            except OSError:
+                continue
+            yield path, rel, ""
+        for name in list(dirs):
+            path = Path(current) / name
+            if path.is_symlink():
+                dirs.remove(name)
+                yield path, path.relative_to(folder).as_posix(), "link"
+
+
+CLOUD_ACCOUNT = re.compile(r"(?i)\b(GoogleDrive|OneDrive|Dropbox|iCloudDrive|Box)-[^/\s\"'`)\]]+")
+MAILBOX = re.compile(r"[A-Za-z0-9._%+*-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+def mask_name(path: str) -> str:
+    """Hide the account name inside a home-folder path so the report itself stays shareable."""
+    return re.sub(r"(/(?:Users|home)/)([^/\s]+)", lambda m: m.group(1) + m.group(2)[:1] + "***", path)
+
+
+def shareable(text: str) -> str:
+    """What every report line goes through: no cloud-drive account, mailbox or home-folder account name."""
+    text = CLOUD_ACCOUNT.sub(lambda m: m.group(1) + "-<帳號>", text)
+    text = MAILBOX.sub("<信箱>", text)
+    return mask_name(text)
+
+
+FRONT_NAME = re.compile(r"^name:\s*[\"']?([A-Za-z0-9_-]+)[\"']?\s*$", re.M)
+
+
+def declared_name(folder: Path) -> str:
+    """The `name` in SKILL.md frontmatter, or '' when it cannot be read."""
+    try:
+        head = (folder / "SKILL.md").read_text(encoding="utf-8", errors="replace")[:4000]
+    except OSError:
+        return ""
+    if not head.startswith("---"):
+        return ""
+    match = FRONT_NAME.search(head.split("\n---", 1)[0])
+    return match.group(1) if match else ""
+
+
+class Report:
+    def __init__(self, max_lines: int):
+        self.max_lines = max_lines
+        self.groups = {}
+        self.order = []
+
+    def add(self, kind: str, item: str, where: str) -> None:
+        item = shareable(item)
+        if kind not in self.groups:
+            self.groups[kind] = {}
+            self.order.append(kind)
+        self.groups[kind].setdefault(item, [])
+        if where and where not in self.groups[kind][item]:
+            self.groups[kind][item].append(where)
+
+    def total(self) -> int:
+        return sum(len(items) for kind, items in self.groups.items() if kind != "NOTE")
+
+    def print(self) -> None:
+        for kind in ("PERSONAL", "COMMAND", "PATH", "SECRET", "MCP", "NETWORK", "DATA", "SOURCE", "LINK", "NOTE"):
+            items = self.groups.get(kind)
+            if not items:
+                continue
+            level = "NOTE" if kind == "NOTE" else "WARN"
+            shown = 0
+            for item in sorted(items):
+                if shown >= self.max_lines:
+                    print(f"{level} {kind} ... and {len(items) - shown} more (raise --max-lines to see them)")
+                    break
+                places = items[item]
+                tail = ""
+                if places:
+                    tail = "  [" + ", ".join(places[:3]) + (f", +{len(places) - 3}" if len(places) > 3 else "") + "]"
+                print(f"NOTE {item}{tail}" if kind == "NOTE" else f"{level} {kind} {item}{tail}")
+                shown += 1
+
+
+def check_folder(folder: Path, report: Report, roots: list[Path] | None = None) -> None:
+    roots = roots or skills_roots()
+    try:
+        real_name = folder.resolve().name
+    except OSError:
+        real_name = folder.name
+    for name in sorted({folder.name, real_name, declared_name(folder)} & set(PERSONAL_ONLY)):
+        report.add("PERSONAL", f"{name} is on the personal-only list: keep it on this machine", "")
+
+    gate = load_module("_portability_commit_gate", find_sibling("upstream-refresh/scripts/commit_gate.py", roots))
+    scanner = load_module("_portability_secret_scan",
+                          find_sibling("project-init-sync/scripts/commit_secret_scan.py", roots))
+    patterns = []
+    if scanner is not None:
+        try:
+            patterns = list(scanner.PATTERNS) + list(scanner.extra_patterns())
+        except Exception:
+            patterns = list(getattr(scanner, "PATTERNS", []))
+    if gate is None:
+        report.add("NOTE", "commit_gate.py not found: home folders, drive accounts and personal mail were not checked", "")
+    if scanner is None:
+        report.add("NOTE", "commit_secret_scan.py not found: key formats and private patterns were not checked", "")
+
+    seen_any = False
+    for path, rel, note in text_files(folder):
+        if note == "link":
+            try:
+                target = path.resolve()
+                inside = folder.resolve() in target.parents or target == folder.resolve()
+            except OSError:
+                inside = False
+            if not inside:
+                report.add("LINK", f"{rel} points outside the folder", "")
+            continue
+        if note == "skipped":
+            report.add("NOTE", f"not scanned (look at these yourself): {rel}", "")
+            continue
+        if note == "large":
+            report.add("NOTE", f"{rel} is over {MAX_FILE_BYTES // (1024 * 1024)} MB and was not read", "")
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            report.add("NOTE", f"not scanned (look at these yourself): {rel}", "")
+            continue
+        seen_any = True
+        is_script = path.suffix.lower() in SCRIPT_SUFFIXES
+        hosts_here = set()
+        connects = False
+        for number, line in enumerate(text.splitlines(), 1):
+            where = f"{rel}:{number}"
+            for label, pattern in LOCAL_COMMANDS:
+                if pattern.search(line):
+                    report.add("COMMAND", label, where)
+            safe = shareable(line)      # paths are read from the masked line, so no account name is cut out of it
+            for m in AGENT_PATH.finditer(safe):
+                if "/secrets" not in m.group(0):
+                    report.add("PATH", m.group(0), where)
+            if DATA_HOME.search(line):
+                report.add("PATH", "$AGENT_DATA_HOME", where)
+            for m in PLACEHOLDER.finditer(line):
+                report.add("PATH", m.group(0) + " (placeholder the receiver must fill in)", where)
+            for m in ABSOLUTE.finditer(safe):
+                report.add("PATH", mask_name(m.group(1).rstrip(".,;:")) + " (written out in full)", where)
+            for m in SECRET_FILE.finditer(safe):
+                report.add("SECRET", "key file ~/.codex/secrets/" + m.group(1).rstrip("."), where)
+            for m in SECRET_ENV.finditer(line):
+                report.add("SECRET", "environment variable " + m.group(1), where)
+            for m in MCP_TOOL.finditer(line):
+                report.add("MCP", "MCP tool prefix mcp__" + m.group(1), where)
+            for m in MCP_NAMED.finditer(line):
+                label = (m.group(1) or m.group(2) or "").strip(" -")
+                if label and label.lower() not in ("an", "a", "the", "or", "and", "any", "no", "each", "local", "official", "before", "when", "if"):
+                    report.add("MCP", "MCP server " + label, where)
+            if CONNECTOR.search(line):
+                report.add("MCP", "mentions a connector", where)
+            if SOURCE_MARK.search(line):
+                report.add("SOURCE", "marks material as paid, private or not for redistribution", where)
+            if is_script:
+                if NETWORK_CODE.search(line):
+                    connects = True
+                    report.add("NETWORK", f"{rel} connects out", where)
+                for m in URL_HOST.finditer(line):
+                    if not LOCAL_HOST.match(m.group(1).lower()):
+                        hosts_here.add(m.group(1).lower())
+            if ALLOW in line:
+                continue
+            if PHONE.search(line):
+                report.add("DATA", "looks like a mobile phone number", where)
+            if NATIONAL_ID.search(line):
+                report.add("DATA", "looks like a national ID number", where)
+            if gate is not None:
+                try:
+                    for hit in gate.personal_hits(line):
+                        report.add("DATA", hit, where)
+                except Exception:
+                    pass
+            if scanner is not None and patterns:
+                found = []
+                try:
+                    scanner.check_text(line, where, patterns, found)
+                except Exception:
+                    found = []
+                for entry in found:
+                    label = entry.split(": ", 1)[1] if ": " in entry else entry
+                    if label.startswith("private pattern"):
+                        report.add("SOURCE", "matches a private pattern (for example a paid-course name)", where)
+                    else:
+                        report.add("DATA", "looks like a key or password: " + label, where)
+        if is_script and connects:
+            for host in sorted(hosts_here):
+                report.add("NETWORK", "host " + host, rel)
+    if not seen_any:
+        report.add("NOTE", "no readable text file was found in this folder", "")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="List what to look at before a skill folder leaves this machine. "
+                                                 "Read-only: uploads nothing, packs nothing.")
+    parser.add_argument("folder", help="the skill folder (the one that holds SKILL.md)")
+    parser.add_argument("--max-lines", type=int, default=40, help="lines printed per kind (default 40)")
+    args = parser.parse_args(argv)
+    folder = Path(args.folder).expanduser()
+    if not folder.is_dir():
+        print(f"portability_check: not a folder: {folder}", file=sys.stderr)
+        return 2
+    if not (folder / "SKILL.md").is_file():
+        print(f"portability_check: no SKILL.md in {folder}", file=sys.stderr)
+        return 2
+    report = Report(max(1, args.max_lines))
+    check_folder(folder, report)
+    report.print()
+    kinds = ",".join(k for k in report.order if k != "NOTE") or "none"
+    print(f"PORTABILITY_RESULT skill={folder.name} items={report.total()} kinds={kinds} "
+          "(reminders only; nothing was uploaded, packed or changed)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_PORTABILITY_CHECK_PY_834FA223CF
+
 # codex-skill-creator/scripts/tests/test_check_source_overlap.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/tests/test_check_source_overlap.py")"
 cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/tests/test_check_source_overlap.py" <<'AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_TESTS_TEST_CHECK_SOURCE_OVERLAP_PY_99E3E839B6'
@@ -4105,6 +4512,207 @@ class SimpleFrontmatterFallbackTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_TESTS_TEST_PACKAGE_CLAUDE_SKILL_PY_7E4F1A8711
+
+# codex-skill-creator/scripts/tests/test_portability_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/tests/test_portability_check.py")"
+cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/tests/test_portability_check.py" <<'AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_TESTS_TEST_PORTABILITY_CHECK_PY_8EBDDB385B'
+"""Tests for portability_check.py.
+
+Run: python3 -m unittest discover -s scripts/tests -v   (from the skill folder)
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "portability_check.py"
+SKILLS = Path(__file__).resolve().parents[3]
+HAVE_GATE = (SKILLS / "upstream-refresh" / "scripts" / "commit_gate.py").is_file()
+HAVE_SCANNER = (SKILLS / "project-init-sync" / "scripts" / "commit_secret_scan.py").is_file()
+
+FRONT = "---\nname: {name}\ndescription: \"觸發：測試。\"\n---\n\n# Demo\n\n"
+ACCOUNT = "wang" + "xiaoming"                                   # secret-scan: allow (made-up test value)
+HOME_PATH = "/" + "Users" + "/" + ACCOUNT + "/notes/a.md"       # secret-scan: allow (made-up test value)
+FAKE_KEY = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"      # secret-scan: allow (made-up test value)
+FAKE_PHONE = "09" + "12-345-678"                                # secret-scan: allow (made-up test value)
+
+
+def make_skill(root: Path, name: str, body: str, extra=None) -> Path:
+    folder = root / name
+    (folder / "scripts").mkdir(parents=True)
+    (folder / "SKILL.md").write_text(FRONT.format(name=name) + body, encoding="utf-8")
+    for rel, text in (extra or {}).items():
+        target = folder / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    return folder
+
+
+def run(folder, *args, env=None):
+    full = dict(os.environ)
+    full.pop("COMMIT_SCAN_EXTRA", None)
+    full["COMMIT_SCAN_EXTRA"] = os.devnull if env is None else env
+    return subprocess.run([sys.executable, str(SCRIPT), str(folder), *args],
+                          capture_output=True, text=True, env=full)
+
+
+class PortabilityCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_clean_skill_reports_nothing(self):
+        folder = make_skill(self.root, "demo-skill", "Read the file the user names and summarise it.\n",
+                            {"scripts/count.py": "import sys\nprint(len(sys.argv))\n"})
+        result = run(folder)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PORTABILITY_RESULT skill=demo-skill items=0 kinds=none", result.stdout)
+        self.assertNotIn("WARN", result.stdout)
+
+    def test_local_dependencies_are_listed(self):
+        body = ("Run `python-tools-python tool.py`.\n"
+                "Key file: `~/.codex/secrets/demo_api_key`, or set DEMO_API_KEY.\n"
+                "Rules live in `{{SYNC_ROOT}}/knowledge/x.md` and state in `~/.codex/state`.\n"
+                "Search with mcp__obsidian__search_notes or the `notes` MCP; a connector also works.\n"
+                "Notes: " + HOME_PATH + "\n")
+        script = "import urllib.request\nurllib.request.urlopen('https://api.demo-service.io/v1')\n"
+        folder = make_skill(self.root, "demo-skill", body, {"scripts/call.py": script})
+        result = run(folder)
+        out = result.stdout
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARN COMMAND python-tools-python", out)
+        self.assertIn("WARN SECRET key file ~/.codex/secrets/demo_api_key", out)
+        self.assertIn("WARN SECRET environment variable DEMO_API_KEY", out)
+        self.assertIn("WARN PATH {{SYNC_ROOT}} (placeholder", out)
+        self.assertIn("WARN PATH ~/.codex/state", out)
+        self.assertIn("WARN MCP MCP tool prefix mcp__obsidian", out)
+        self.assertIn("WARN MCP MCP server notes", out)
+        self.assertIn("WARN MCP mentions a connector", out)
+        self.assertIn("WARN NETWORK scripts/call.py connects out", out)
+        self.assertIn("WARN NETWORK host api.demo-service.io", out)
+        self.assertIn("(written out in full)", out)
+        self.assertIn("SKILL.md:", out)
+        self.assertRegex(out, r"PORTABILITY_RESULT skill=demo-skill items=\d+ kinds=.*COMMAND")
+
+    def test_account_name_is_masked_in_the_report(self):
+        folder = make_skill(self.root, "demo-skill", "Notes: " + HOME_PATH + "\n")
+        out = run(folder).stdout
+        self.assertNotIn(ACCOUNT, out)
+        self.assertIn("/Users/w***/notes/a.md", out)      # secret-scan: allow (made-up test value)
+
+    @unittest.skipUnless(HAVE_GATE, "commit_gate.py is not next to this skill")
+    def test_real_looking_home_folder_is_data(self):
+        folder = make_skill(self.root, "demo-skill", "Notes: " + HOME_PATH + "\n")
+        out = run(folder).stdout
+        self.assertIn("WARN DATA home folder", out)
+
+    @unittest.skipUnless(HAVE_SCANNER, "commit_secret_scan.py is not next to this skill")
+    def test_key_shaped_value_is_data_and_masked(self):
+        folder = make_skill(self.root, "demo-skill", "token = \"" + FAKE_KEY + "\"\n")
+        out = run(folder).stdout
+        self.assertIn("WARN DATA looks like a key or password", out)
+        self.assertNotIn(FAKE_KEY, out)
+
+    @unittest.skipUnless(HAVE_SCANNER, "commit_secret_scan.py is not next to this skill")
+    def test_private_pattern_file_marks_a_source(self):
+        extra = self.root / "extra.txt"
+        extra.write_text("# private\nmade-?up ?academy\n", encoding="utf-8")
+        folder = make_skill(self.root, "demo-skill", "Adapted from the Made-Up Academy handout.\n")
+        out = run(folder, env=str(extra)).stdout
+        self.assertIn("WARN SOURCE matches a private pattern", out)
+        self.assertNotIn("WARN SOURCE matches a private pattern", run(folder).stdout)
+
+    def test_paid_marker_phone_and_allow_line(self):
+        body = ("來源：付費課程的講義。\n"
+                "聯絡電話 " + FAKE_PHONE + "\n"
+                "範例電話 " + FAKE_PHONE + "  <!-- secret-scan: allow -->\n")
+        folder = make_skill(self.root, "demo-skill", body)
+        out = run(folder).stdout
+        self.assertIn("WARN SOURCE marks material as paid", out)
+        phone_line = [line for line in out.splitlines() if "mobile phone number" in line]
+        self.assertEqual(len(phone_line), 1)
+        self.assertIn("SKILL.md:9", phone_line[0])
+        self.assertNotIn("SKILL.md:10", phone_line[0])
+
+    def test_personal_only_skill_is_flagged(self):
+        folder = make_skill(self.root, "future-coach", "Talk to the user.\n")
+        out = run(folder).stdout
+        self.assertIn("WARN PERSONAL future-coach is on the personal-only list", out)
+
+    def test_symlink_pointing_outside_is_listed_and_not_read(self):
+        outside = self.root / "outside.md"
+        outside.write_text("python-tools-python secret.py\n", encoding="utf-8")
+        folder = make_skill(self.root, "demo-skill", "Plain text.\n")
+        os.symlink(str(outside), str(folder / "linked.md"))
+        out = run(folder).stdout
+        self.assertIn("WARN LINK linked.md points outside the folder", out)
+        self.assertNotIn("COMMAND", out)
+
+    def test_env_notebook_and_jsonl_files_are_scanned(self):
+        folder = make_skill(self.root, "demo-skill", "Plain text.\n", {
+            ".env.local": "DEMO_API_KEY=changeme\n",
+            "data/log.jsonl": "{\"cmd\": \"python-tools-python run.py\"}\n",
+            "nb/demo.ipynb": "{\"cells\": [{\"source\": [\"see ~/.codex/state\"]}]}\n"})
+        out = run(folder).stdout
+        self.assertRegex(out, r"WARN SECRET environment variable DEMO_API_KEY\s+\[\.env\.local:1\]")
+        self.assertRegex(out, r"WARN COMMAND python-tools-python\s+\[data/log\.jsonl:1\]")
+        self.assertRegex(out, r"WARN PATH ~/\.codex/state\s+\[nb/demo\.ipynb:1\]")
+
+    def test_files_that_were_not_scanned_are_listed(self):
+        folder = make_skill(self.root, "demo-skill", "Plain text.\n")
+        (folder / "assets").mkdir()
+        (folder / "assets" / "voice.bin").write_bytes(b"\x00\x01\x02")
+        (folder / "assets" / "sheet.xlsx").write_bytes(b"PK\x03\x04")
+        (folder / "notes.txt").write_bytes(b"\xff\xfe\x00bad")
+        out = run(folder).stdout
+        self.assertIn("NOTE not scanned (look at these yourself): assets/sheet.xlsx", out)
+        self.assertIn("NOTE not scanned (look at these yourself): assets/voice.bin", out)
+        self.assertIn("NOTE not scanned (look at these yourself): notes.txt", out)
+
+    def test_personal_only_is_also_read_from_the_frontmatter_name(self):
+        folder = make_skill(self.root, "renamed-copy", "Talk to the user.\n")
+        text = (folder / "SKILL.md").read_text(encoding="utf-8").replace("name: renamed-copy", "name: \"waki-brain\"")
+        (folder / "SKILL.md").write_text(text, encoding="utf-8")
+        out = run(folder).stdout
+        self.assertIn("WARN PERSONAL waki-brain is on the personal-only list", out)
+
+    def test_cloud_account_and_mailbox_are_masked_in_the_report(self):
+        drive = "/" + "Users/" + ACCOUNT + "/Library/CloudStorage/GoogleDrive-" + ACCOUNT + "@gmail.com/My Drive/x.md"
+        body = "Vault: " + drive + "\nOther: ~/.codex/" + ACCOUNT + "@gmail.com/x\n"
+        folder = make_skill(self.root, "demo-skill", body)
+        out = run(folder).stdout
+        self.assertIn("GoogleDrive-<帳號>", out)
+        self.assertNotIn(ACCOUNT, out)
+        self.assertNotIn("@gmail.com", out)
+
+    def test_folder_without_skill_md_is_a_usage_error(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+        result = run(empty)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("no SKILL.md", result.stderr)
+        self.assertEqual(run(self.root / "missing").returncode, 2)
+
+    def test_nothing_is_written_into_the_folder(self):
+        folder = make_skill(self.root, "demo-skill", "Run `python-tools-python tool.py`.\n")
+        before = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+        result = run(folder)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("nothing was uploaded, packed or changed", result.stdout)
+        after = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+        self.assertEqual(before, after)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_TESTS_TEST_PORTABILITY_CHECK_PY_8EBDDB385B
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import select
 import shutil
 import signal
@@ -37,6 +38,22 @@ PNG = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0xFF, 0xFE, 0
 BATCH = b"@echo off\r\nrem \xe4\xb8\xad\xe6\x96\x87\r\ngoto :eof\r\n"
 SHELLS = [name for name in ("/bin/bash", "/bin/zsh") if Path(name).exists()] or ["bash"]
 
+# Every block hands its script to `bash`, found on PATH. On a Mac with Homebrew that is a
+# bash 5, which hid a line macOS's own bash 3.2 cannot parse (2027-01-01). The cases below
+# therefore run with PATH cut down to the system folders, so that `bash` is /bin/bash, and
+# the ...WithBashOnPath classes repeat them with whatever bash the full PATH finds.
+SYSTEM_PATH = "/usr/bin:/bin"
+FULL_PATH = os.environ.get("PATH", SYSTEM_PATH)
+BASH_ON_PATH = shutil.which("bash")
+OTHER_BASH = bool(BASH_ON_PATH) and os.path.realpath(BASH_ON_PATH) != os.path.realpath("/bin/bash")
+
+
+def use_path(case: unittest.TestCase, value: str) -> None:
+    """Set PATH for this test and everything it starts; put the old value back afterwards."""
+    saved = os.environ.get("PATH")
+    os.environ["PATH"] = value
+    case.addCleanup(lambda: os.environ.__setitem__("PATH", saved) if saved is not None else os.environ.pop("PATH", None))
+
 
 def make_source(root: Path, with_old_reference: bool = True) -> Path:
     skill = root / "skills" / SKILL
@@ -55,8 +72,12 @@ def make_source(root: Path, with_old_reference: bool = True) -> Path:
     return skill
 
 
+@unittest.skipUnless(Path("/bin/bash").exists(), "needs /bin/bash")
 class InstallBlock(unittest.TestCase):
+    inner_path = SYSTEM_PATH
+
     def setUp(self):
+        use_path(self, self.inner_path)
         self.tmp = Path(tempfile.mkdtemp(prefix="lazypack-backup-test-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.source_root = self.tmp / "master"
@@ -495,6 +516,88 @@ class InstallBlock(unittest.TestCase):
         self.assertTrue((root / "skills" / SKILL / "references" / "style guide.md").is_file())
 
 
+    # --- macOS's own bash ---------------------------------------------------
+
+    def test_bash_the_block_runs_in_is_the_one_this_class_names(self):
+        done = subprocess.run(["/bin/sh", "-c", "bash <<'E'\necho \"$BASH_VERSION\"\nE"], capture_output=True, text=True)
+        system = subprocess.run(["/bin/bash", "-c", 'echo "$BASH_VERSION"'], capture_output=True, text=True)
+        if self.inner_path == SYSTEM_PATH:
+            self.assertEqual(done.stdout, system.stdout)
+        else:
+            self.assertNotEqual(done.stdout.strip(), "")
+
+    def test_rerun_with_nothing_changed_succeeds_and_reuses_nothing_wrongly(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                name = "same-" + Path(shell).name
+                root, done = self.install(shell, name)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                root, done = self.install(shell, name)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertEqual(done.stderr, "")
+                self.assertNotIn("符號連結", done.stdout + done.stderr)
+                self.assertIn(f"{SKILL}：和舊版相比沒有內容不同或多出來的檔", done.stdout)
+                self.assertIn(f"{SKILL} installed for", done.stdout)
+                self.assertEqual(len(list((root / "backups").iterdir())), 1)
+                self.assert_new_version(root)
+
+    def test_skill_shared_by_two_documents_installs_from_both_one_after_the_other(self):
+        # 2027-01-01: after one Item had installed a shared skill, every other Item carrying it
+        # failed as a whole under /bin/bash, so its own skill was never installed.
+        other = self.source_root / "skills" / "second-skill"
+        other.mkdir()
+        (other / "SKILL.md").write_text("---\nname: second-skill\n---\n\n# 第二個\n", encoding="utf-8")
+        docs = {}
+        for label, skills in (("first", [SKILL]), ("second", [SKILL, "second-skill"])):
+            doc = self.tmp / f"{label}.md"
+            doc.write_text("<!-- BEGIN EMBEDDED_SKILLS -->\n<!-- END EMBEDDED_SKILLS -->\n", encoding="utf-8")
+            docs[label] = fenced_script(gen.build_embedded_section(doc, skills))
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                root = self.tmp / ("shared-" + Path(shell).name) / "同步 根目錄"
+                root.mkdir(parents=True)
+                for label in ("first", "second", "second"):
+                    script = self.tmp / f"shared-{Path(shell).name}-{label}.sh"
+                    script.write_text(docs[label].replace("{{SYNC_ROOT}}", str(root)) + "\n", encoding="utf-8")
+                    done = subprocess.run([shell, str(script)], capture_output=True, text=True, encoding="utf-8",
+                                          cwd=str(self.tmp), timeout=120)
+                    self.assertEqual(done.returncode, 0, label + done.stdout + done.stderr)
+                    self.assertEqual(done.stderr, "", label)
+                self.assertTrue((root / "skills" / "second-skill" / "SKILL.md").is_file())
+                self.assert_new_version(root)
+
+    def test_block_passes_the_system_bash_syntax_check(self):
+        block = gen.wrap_install_script("set -e\n\n" + gen.render_skill(SKILL))
+        for text in (block, gen.unwrap_install_script(block)):
+            done = subprocess.run(["/bin/bash", "-n"], input=text + "\n", capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_case_patterns_inside_command_substitutions_open_with_a_parenthesis(self):
+        # bash 3.2 reads the `)` of a bare pattern as the end of `$( )`. It only finds out when
+        # the substitution runs, so `bash -n` passes; this looks at the generator's own lines.
+        lines = gen.link_guard(SKILL) + gen.backup_report(SKILL)
+        for number, line in enumerate(lines):
+            for found in re.finditer(r"\bcase\b.*?\bin\b(.*)", line):
+                rest = found.group(1).strip()
+                starts = [rest] if rest else [lines[number + 1].strip()]
+                starts += [part.strip() for part in re.split(r";;", rest)[1:]]
+                for start in starts:
+                    if start and not start.startswith("esac"):
+                        self.assertTrue(start.startswith("("), f"樣式沒有用左括號開頭：{line}")
+        text = "\n".join(gen.backup_preamble(SKILL) + gen.backup_report(SKILL))
+        # bash 3.2 without a UTF-8 locale takes the first byte of a following non-ASCII
+        # character into the variable name, so `$name，` expands to nothing plus stray bytes.
+        self.assertEqual(re.findall(r"\$[A-Za-z_][A-Za-z_0-9]*(?=[^\x00-\x7f])", text), [])
+        for word in ("declare -A", "mapfile", "readarray", "&>>", "|&", "[[ -v", "${!", ",,}", "^^}", "coproc", "wait -n"):
+            self.assertNotIn(word, text)
+
+
+@unittest.skipUnless(OTHER_BASH, "the bash on PATH is /bin/bash itself")
+class InstallBlockWithBashOnPath(InstallBlock):
+    """The same cases with the `bash` the full PATH finds (for example Homebrew's)."""
+    inner_path = FULL_PATH
+
+
 class DocumentRebuild(unittest.TestCase):
     """The generator must reach a fixed point: a second run changes nothing."""
 
@@ -514,6 +617,19 @@ class DocumentRebuild(unittest.TestCase):
         self.assertEqual(gen.build_embedded_section(doc, [SKILL]), first)
         self.assertIn("{{SYNC_ROOT}}/backups/<技能名>.bak.<時間>", first)
         self.assertTrue(first.startswith("# 手寫\n") and first.endswith("\n結尾\n"))
+
+    def test_fence_is_longer_than_any_backquote_line_in_an_embedded_file(self):
+        # Item 26, 2027-01-01: a shipped Markdown file with a four-backquote sample closed the
+        # fence early in a rendered page, so the copied script stopped in the middle of a file.
+        (self.tmp / "skills" / SKILL / "references" / "sample.md").write_text("範例\n\n````markdown\n```bash\nls\n```\n````\n", encoding="utf-8")
+        doc = self.tmp / "item.md"
+        doc.write_text("<!-- BEGIN EMBEDDED_SKILLS -->\n<!-- END EMBEDDED_SKILLS -->\n", encoding="utf-8")
+        first = gen.build_embedded_section(doc, [SKILL])
+        self.assertIn(f"\n`````bash\nbash <<'{gen.INSTALL_WRAPPER}'\n", first)
+        self.assertIn(f"\n{gen.INSTALL_WRAPPER}\n`````\n", first)
+        self.assertEqual(len(re.findall(r"(?m)^`{5,}", first)), 2)
+        doc.write_text(first, encoding="utf-8")
+        self.assertEqual(gen.build_embedded_section(doc, [SKILL]), first)
 
     def test_single_block_upgrades_an_old_format_block_and_is_then_stable(self):
         old = (f"前文\n\n```bash\n# ---- {SKILL} ----\nmkdir -p \"{{{{SYNC_ROOT}}}}/skills/{SKILL}\"\n"
@@ -733,7 +849,10 @@ TERMINALS = [(label, argv, bracketed) for label, argv, bracketed in (
 class PastedIntoATerminal(unittest.TestCase):
     """The block is copied out of the Item and pasted at an interactive prompt, not run as a file."""
 
+    inner_path = SYSTEM_PATH
+
     def setUp(self):
+        use_path(self, self.inner_path)
         self.tmp = Path(tempfile.mkdtemp(prefix="lazypack-paste-test-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.source = make_source(self.tmp / "master")
@@ -803,6 +922,12 @@ class PastedIntoATerminal(unittest.TestCase):
                 self.assertNotIn(f"\n{SKILL} installed for", shown)
                 self.assertEqual((target / "SKILL.md").read_text(encoding="utf-8"), "我改過的舊版\n")
                 self.assertEqual([p.name.endswith(".incomplete") for p in (root / "backups").iterdir()], [True])
+
+
+
+@unittest.skipUnless(pty is not None and TERMINALS and OTHER_BASH, "needs a pseudo-terminal and a second bash on PATH")
+class PastedIntoATerminalWithBashOnPath(PastedIntoATerminal):
+    inner_path = FULL_PATH
 
 
 if __name__ == "__main__":

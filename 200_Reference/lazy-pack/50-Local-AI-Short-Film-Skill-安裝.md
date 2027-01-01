@@ -330,13 +330,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -348,8 +348,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -363,7 +363,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -388,7 +388,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -405,7 +405,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.7"
+  version: "0.5.0"
   last-updated: "2026-12-28"
 ---
 
@@ -579,6 +579,24 @@ upload, or material output boundary not already approved by the user/project.
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
   Sensitive content uses only local Apple voices
   (`voice-reply --engine say --voice-gender female|male`).
+- 素材來源先問（2027-01-01 使用者更正，不設預設）：片子需要配樂、音效或 B-roll 時，規劃階段用選項一次問完三種各用哪一種
+  （素材庫／AI 生成／程式合成〔只有配樂、音效〕／這支片不需要；使用者交代時講明的不重問），在 `TOOL_EVALUATION.md` 最後加一節：
+
+  ```markdown
+  ## 素材來源
+
+  | 種類 | 來源 | 誰在何時決定 |
+  | :-- | :-- | :-- |
+  | 配樂 | 素材庫 | 王小明 2027-01-01 |
+  | 音效 | 程式合成 | 王小明 2027-01-01 |
+  | B-roll | 不需要 | 王小明 2027-01-01 |
+  ```
+
+  評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
+  生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
+  本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Free-licence music the agent fetches goes through `asset-music-library`
@@ -737,7 +755,7 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
 | audio-song-generation | Suno, or media-asset-kit song-vocals (YuE2 / ACE-Step 1.5 XL) | not-needed | The video uses an approved instrumental BGM file and nobody sings on it. | If a sung track is requested later, ask about Suno first, then whether the use is commercial, before choosing YuE2 or ACE-Step. |
 | audio-sfx-synth | code-animation-video sfx_synth.py (sfx_engine) | not-needed | The edit keeps the approved BGM and adds no designed sound effects. | If cuts, pop-ins or stickers later need effects, build a cue sheet from the cut list and render it offline. |
-| audio-score-generation | media-asset-kit MiniMax Music 3 score, synth_score.py fallback | not-needed | The user already supplied an approved instrumental BGM file. | If no licensed music is available later, follow the music-options list before generating a bed. |
+| audio-score-generation | media-asset-kit MiniMax Music 3 score (AI 生成), bgm_synth.py (程式合成) | not-needed | The user already supplied an approved instrumental BGM file. | If that file is withdrawn, ask the person again which source to use for music and update 〈素材來源〉 before generating anything. |
 | audio-hyperframes-measure | HyperFrames audio, normalize-audio and beats | not-needed | Loudness and ducking are measured on the FFmpeg mix with `mix_audio.py` and ffmpeg loudnorm; there is no HyperFrames timeline to write volumes into. | Use `audio --json` with the default local quality if a HyperFrames composition is added; `--quality best` uploads to HeyGen and needs approval. |
 | audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
 | caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
@@ -760,6 +778,14 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
+
+## 素材來源
+
+| 種類 | 來源 | 誰在何時決定 |
+| :-- | :-- | :-- |
+| 配樂 | 使用者提供 | 王小明 2027-01-01（交代時給了配樂檔） |
+| 音效 | 不需要 | 王小明 2027-01-01 |
+| B-roll | 不需要 | 王小明 2027-01-01 |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
 
 # video-tool-evaluation/references/tool-catalog.md
@@ -859,7 +885,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (no Suno plan needed; quote credits, `--yes` only after consent; the licence to publish or sell its songs is unconfirmed and the user carries that risk, so say so in the reason, and pick another source when a platform or client asks for proof of licence), otherwise, with a paid Suno plan (a free plan cannot download, so it counts as no Suno), the agent drives the Suno web Custom mode in the user's signed-in browser and downloads there (no other Suno relay services); without either, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT, and `sfx_extra.py`): offline, seeded sounds — UI and motion (`whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed), retro games, alerts and countdowns, everyday devices, drums, cartoon and film accents, weather beds; `sfx_synth.py list` names all of them — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: this row is chosen only when the person picked "AI 生成" or "程式合成" for music in the 〈素材來源〉 table (asked once while planning; there is no default source and no automatic fallback from the library to generation). AI generation: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue). Program synthesis: `code-animation-video/scripts/bgm_synth.py` (licence-free, exact beat and length; `synth_score.py` is its compatibility entry). This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `bgm_synth.py` recipe (the compatibility presets of the old `synth_score.py` moods, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -1408,6 +1434,7 @@ scripts/local_film_setup.py
 scripts/table_read.py
 tests/test_codex_frames_ask.py
 tests/test_codex_frames_layout.py
+tests/test_concurrent_make.py
 tests/test_edge_tts_consent.py
 tests/test_keep_paid_takes.py
 tests/test_runtime_preflight.py
@@ -1420,13 +1447,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -1438,8 +1465,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -1453,7 +1480,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "local-ai-short-film：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "local-ai-short-film：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/local-ai-short-film.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -1478,7 +1505,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "local-ai-short-film：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "local-ai-short-film：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "local-ai-short-film：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -1496,7 +1523,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.30.1"
+  version: "0.30.3"
   last-updated: "2026-12-30"
 ---
 
@@ -1572,7 +1599,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程與各個關卡（人工關卡 1–3，以及選題、劇本、生成前試映、參考音）、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；和其他影片技能共用的規矩（訪談題組、講稿自查、靜音看得懂、樣片先拍最沒把握的一鏡、修改回合與重拍前先報花費、修改紀錄）在同檔〈和其他影片技能共用的規矩〉，人工關卡 3 使用者要改時照它收意見與回報；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（本機 runtime 或 64GB Apple Silicon Mac，LoRA 下載前先問）；只有一兩個字念錯看〈選用：只換念錯的字〉；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。素材來源先問：這支片另外要配樂、音效或 B-roll 時（工作流自己生成的不算），來源不設預設，規劃時一次問完各用素材庫、AI 生成、程式合成（只有配樂、音效）還是不需要，記進 `TOOL_EVALUATION.md` 的〈素材來源〉表後照做；沒有人可以問就寫「待問」並停在規劃（`video-creation-automation/references/quick-intake.md`〈素材來源〉）。流程與各個關卡（人工關卡 1–3，以及選題、劇本、生成前試映、參考音）、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；和其他影片技能共用的規矩（訪談題組、講稿自查、靜音看得懂、樣片先拍最沒把握的一鏡、修改回合與重拍前先報花費、修改紀錄）在同檔〈和其他影片技能共用的規矩〉，人工關卡 3 使用者要改時照它收意見與回報；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（本機 runtime 或 64GB Apple Silicon Mac，LoRA 下載前先問）；只有一兩個字念錯看〈選用：只換念錯的字〉；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
 
 不可省略的接法：
 
@@ -2334,7 +2361,7 @@ python3 "$V" check <片資料夾>
    - 只在本機的 profile（voice-reply 0.7.0 以上的定義：有 `gender`、`local_clone_consent: true`、沒有 `voice_id`）同樣不走雲端克隆：取 `engines.json` 打開的 Ming、BreezyVoice、VoxCPM2 第一個，都沒打開就停下回報；Ming、BreezyVoice 只算 `engines.json` 標了 `"local": true` 的。voice-reply 0.7.0 沒有 `--engine voxcpm2`，所以這種 profile 加 `--local-clone` 也照同一個順序（有本機 Ming 就用 Ming），兩層選的引擎一致。profile 的 `gender` 會先去掉空白、轉小寫，女／女性／女聲、男／男性／男聲照 voice-reply 的對照表轉成 female／male，再交給 voice-reply（"Male" 也能用）；不是 female／male 就停下。
    - 兩條都不通就停下回報，不換成別人的聲音。兩個角色用同一個人的克隆也會停下，使用者接受才加 `--allow-same-voice`。
    - 私人 voice ID 不寫進片資料夾：manifest 與 `voice_picks.json` 只記 profile 名稱。
-5. **輸出**：`out/voice/vr/line<i>.wav`（48 kHz、單聲道、16 bit，頭尾靜音照上游挑音的做法只留 80／150 毫秒，峰值 −3 dBFS）、`out/voice_picks.json`、`out/voice/vr/manifest.json`（引擎、聲音、每句的雜湊）。`voice_picks.json` 寫的是片資料夾內的相對路徑，所以 `make_film.py` 一定要在片資料夾裡執行（上游 README 與 `colab film` 本來就這樣做）。已經念好、內容沒變的句子會跳過，`--force` 全部重念。重念時舊聲音不會先刪：付費引擎念的原始聲音由 `voice-reply`（要 0.8.2 以上，舊版會直接蓋掉）移到 `out/voice/vr/raw/_prev/<時間>/`；`line<i>.wav` 如果是使用者自己換上的錄音，或它的原始聲音已經不在，就移到 `out/voice/vr/_prev/<時間>/`。免費引擎念的直接換掉。移到哪裡會印在畫面上，要轉告使用者；念失敗時舊檔留在原位。每念完一句就記一次進度，失敗、按 Ctrl+C 或被強制結束後重跑（不加 `--force`）都從下一句接著念；`--force` 念到一半停下，重跑時沒重念到的句子也會重念。`_prev` 會跟著片資料夾上傳到 Colab，裡面有不想上傳的錄音就先移走。
+5. **輸出**：`out/voice/vr/line<i>.wav`（48 kHz、單聲道、16 bit，頭尾靜音照上游挑音的做法只留 80／150 毫秒，峰值 −3 dBFS）、`out/voice_picks.json`、`out/voice/vr/manifest.json`（引擎、聲音、每句的雜湊）。`voice_picks.json` 寫的是片資料夾內的相對路徑，所以 `make_film.py` 一定要在片資料夾裡執行（上游 README 與 `colab film` 本來就這樣做）。已經念好、內容沒變的句子會跳過，`--force` 全部重念。重念時舊聲音不會先刪：付費引擎念的原始聲音由 `voice-reply`（要 0.8.2 以上，舊版會直接蓋掉）移到 `out/voice/vr/raw/_prev/<時間>/`；`line<i>.wav` 如果是使用者自己換上的錄音，或它的原始聲音已經不在，就移到 `out/voice/vr/_prev/<時間>/`。免費引擎念的直接換掉。移到哪裡會印在畫面上，要轉告使用者；念失敗時舊檔留在原位。每念完一句就記一次進度，失敗、按 Ctrl+C 或被強制結束後重跑（不加 `--force`）都從下一句接著念；`--force` 念到一半停下，重跑時沒重念到的句子也會重念。`_prev` 會跟著片資料夾上傳到 Colab，裡面有不想上傳的錄音就先移走。 同一支片同一時間只跑一個 `make`：第二個會印「另一個 make 正在跑這支片」並以結束碼 2 停下，不排隊、不念任何一句（鎖是 `out/voice/vr/.make.lock`，程序結束就自動放開，不用手動清）；等前一個跑完再重跑即可。`manifest.json` 只有在每句的 `line<i>.wav` 都在、雜湊也對得上時才寫 `complete: true`，否則停下並記為未完成，重跑只補缺的句子。
 6. **念錯字**：在那一鏡的 `line` 加 `"vr_text"`（只給 voice-reply 念的寫法，例如換成同音字），重跑 `make`。怎麼找出念錯、換字順序與讀音表，見 `voice-reply`〈Misread Words (pronunciation swap)〉。上游的 `"tts"` 欄位是 BreezyVoice 的注音寫法，這裡不用。
 7. **`check`**：不連網、不用顯卡。確認每句音檔的格式與頭尾靜音、`voice_picks.json` 沒被換掉；照 `make_film.py` 的算法排出每鏡 H3 秒數、成片時間軸與字幕起訖，抓超過 12 秒的鏡頭、台詞重疊、台詞被鏡尾切掉；片尾名單還寫 BreezyVoice／Breeze TTS 2 時，會給出要改成的文字（例如 `["Edge-TTS（曉臻、雲哲）", "配音"]`）。有克隆角色時另外核對：一般角色只用一個引擎、每個克隆角色只用一個克隆引擎；片尾名單要有那個角色的克隆聲音卡（例如 `["主持人：<name> 本人聲音 AI 克隆（Breeze Blue）", "配音"]`），沒寫就擋下，因為真人聲音的 AI 克隆一定要標示。`make` 停在中途時 `check` 直接停下。印出 `RESULT … ok=yes` 才往下。改了 `film.json` 或重念後要重跑。
 8. **之後的 stage 一律明列、不含 `voices`**。本機 runtime：在片資料夾裡 `make_film.py h3`，再 `amb edl music ending cut review`；不給 stage 會連 `voices` 一起跑，把台詞換回 BreezyVoice（`check` 會抓到）。Colab：`voice-reply` 在本機合成，再 `colab film pipeline/<片名> h3 --yes`；`colab film` 會擋沒給 stage 或含 `voices` 的呼叫，`h3`、`amb`、`edl`、`music`、`cut`、`review` 也要有通過且之後沒改過的 `check` 才放行。
@@ -3038,6 +3065,8 @@ CLONE_NO_RETRY = ("fish-credits-exhausted", "fish-auth-failed", "fish-off:", "fi
 EDGE_DEFAULT = {"female": "zh-TW-HsiaoChenNeural", "male": "zh-TW-YunJheNeural"}
 EDGE_NAME = {"zh-TW-HsiaoChenNeural": "曉臻", "zh-TW-HsiaoYuNeural": "曉雨", "zh-TW-YunJheNeural": "雲哲"}
 VR_DIR = Path("out") / "voice" / "vr"
+LOCK_NAME = ".make.lock"         # in VR_DIR; holds the pid of the make that is running
+LOCK_BYTE = 1 << 20              # Windows locks a byte range; this one is past anything written to the file
 TIMING_SIGNATURES = {
     "7a88c13fd9a61ec10f8d80b4df9a36b534a4fc9ce6fd3102b220b68b9349300f": "continuous",
     "ff8f287631441eaeb3e5214263a0bf02422c6255f4fbe6334d207c5358bca01c": "frame24",
@@ -3405,9 +3434,68 @@ def set_aside(path: Path) -> Path:
 
 def write_json(path: Path, data: dict) -> None:
     """Whole or not at all: a manifest cut off half way would lose track of every line already paid for."""
-    new = path.with_name(f".new-{path.name}")
+    new = path.with_name(f".new-{os.getpid()}-{path.name}")     # the pid: two runs never share a temp name
     new.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     os.replace(new, path)
+
+
+def _try_lock(path: Path):
+    """An open handle holding an exclusive lock on `path`, None when another process holds it. OSError when this
+    folder cannot lock at all. The system drops the lock when the process ends, so a crash leaves nothing stale."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(path, "a+", encoding="utf-8")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(LOCK_BYTE)
+            try:
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                fh.close()
+                return None
+        else:
+            import errno
+            import fcntl
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                if exc.errno in (errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES):
+                    fh.close()
+                    return None
+                raise
+    except OSError:
+        fh.close()
+        raise
+    fh.seek(0)
+    fh.truncate()
+    fh.write(f"{os.getpid()}\n")
+    fh.flush()
+    return fh
+
+
+def make_lock(film_dir: Path):
+    """One make per film at a time: two at once speak (and pay for) every line twice and move each other's files.
+    Returns (handle, None) when this run holds the lock, (None, message) when another run does. Never waits."""
+    places = [film_dir / VR_DIR / LOCK_NAME]
+    home = Path(os.environ.get("AGENT_DATA_HOME") or Path.home() / ".local" / "share" / "agent-tools")
+    tag = hashlib.sha256(str(film_dir).encode("utf-8")).hexdigest()[:16]
+    places.append(home / "local-ai-short-film" / "locks" / f"{tag}.lock")    # for a film folder that cannot lock
+    for place in places:
+        try:
+            fh = _try_lock(place)
+        except OSError as exc:
+            print(f"WARN：{place} 不能上鎖（{exc}），改用下一個位置", file=sys.stderr, flush=True)
+            continue
+        if fh is not None:
+            return fh, None
+        try:
+            who = place.read_text(encoding="utf-8").strip()
+        except OSError:
+            who = ""
+        return None, (f"STOP：另一個 make 正在跑這支片（{'pid ' + who + '，' if who else ''}鎖在 {place}）。"
+                      "同一支片同一時間只跑一個 make；這次沒有念任何一句、沒有花費。等它跑完再重跑，會從念好的句子接著做。")
+    print("WARN：找不到能上鎖的位置，這次沒有互斥保護；不要同時再跑另一個 make", file=sys.stderr, flush=True)
+    return False, None
 
 
 def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, raw: Path) -> tuple[str, str, str, list[str]]:
@@ -3512,6 +3600,15 @@ def synth_clone(vr: list[str], c: dict, text_file: Path, raw: Path) -> tuple[str
 
 # ---------------------------------------------------------------------------------------------- make
 def cmd_make(args: argparse.Namespace) -> int:
+    held: list = []                       # the make lock, released when this run ends in any way
+    try:
+        return _make(args, held)
+    finally:
+        for fh in held:
+            fh.close()
+
+
+def _make(args: argparse.Namespace, held: list) -> int:
     fd = args.film_dir.resolve()
     cfg = load_film(fd, args.film)
     chars, lines = cfg["chars"], film_lines(cfg)
@@ -3639,7 +3736,13 @@ def cmd_make(args: argparse.Namespace) -> int:
 
     # Hash of every line<i>.wav this script wrote. Kept apart from "lines", which forgets a line that --force has yet
     # to speak again or that left the film: without this it would pass for the user's own recording.
-    written = {**{k: e.get("sha256") for k, e in (old or {}).get("lines", {}).items()}, **(old or {}).get("written", {})}
+    written: dict = {}
+
+    def load_written() -> None:
+        written.clear()
+        written.update({**{k: e.get("sha256") for k, e in (old or {}).get("lines", {}).items()}, **(old or {}).get("written", {})})
+
+    load_written()
 
     def keep_progress(done: dict) -> None:
         """Noted after every line, so a stop of any kind keeps the lines already spoken (Breeze credits are claimed by
@@ -3662,6 +3765,15 @@ def cmd_make(args: argparse.Namespace) -> int:
                   + "、".join(mine))
         return 0
 
+    fh, busy = make_lock(fd)
+    if busy:
+        print(busy)
+        return 2
+    if fh:
+        held.append(fh)
+        # Read again under the lock: the run that just finished may have spoken lines since the first read.
+        old = json.loads(man_path.read_text(encoding="utf-8")) if man_path.is_file() else None
+        load_written()
     raw_dir.mkdir(parents=True, exist_ok=True)
     cache = {} if args.force else dict((old or {}).get("lines", {}))     # finished lines, also across restarts
     entries: dict = {}
@@ -3730,7 +3842,7 @@ def cmd_make(args: argparse.Namespace) -> int:
                     if used.setdefault(who, voice) != voice:
                         raise SystemExit(f"STOP：{who} 前面的台詞是 {used[who]}，{sid} 一直變成 {voice}（{'；'.join(notes)}）；"
                                          "同一個角色不換聲音，停下回報")
-                new = dst.with_name(f".new-{dst.name}")
+                new = dst.with_name(f".new-{os.getpid()}-{dst.name}")
                 trim = finish_line(raw, new)
                 if dst.is_file() and not mine:
                     print(f"  原本的 {dst.name} 留在 {set_aside(dst)}", flush=True)
@@ -3756,6 +3868,16 @@ def cmd_make(args: argparse.Namespace) -> int:
         keep_progress({**cache, **entries})
         raise
 
+    # complete=True only when every line's file is there and is the one this run noted.
+    gone = [f"line{k}.wav" for k, e in entries.items()
+            if not (vd / f"line{k}.wav").is_file() or sha256(vd / f"line{k}.wav") != e.get("sha256")]
+    if len(entries) != len(lines) or gone:
+        write_json(man_path, dict(route="voice-reply", complete=False, film=args.film, written=written,
+                                  lines={k: e for k, e in entries.items() if f"line{k}.wav" not in gone}))
+        (vd / "check.json").unlink(missing_ok=True)
+        print(f"STOP：念完後少了或被換掉的檔：{'、'.join(gone) or '句數不符'}；進度檔記為未完成（complete=false）。"
+              "確認沒有別的程式在動這個資料夾後重跑 make，只會補這幾句。")
+        return 2
     char_info = {w: dict(gender=genders[w], voice=labels[w], used_voice=used.get(w, ""), **opts[w]) for w in cast}
     char_info.update({w: dict(gender=c["gender"], profile=c["profile"], engine=c["engine"], used_voice=c["profile"])
                       for w, c in clones.items()})
@@ -8024,6 +8146,168 @@ class ReferencesReachCodex(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_CODEX_FRAMES_LAYOUT_PY_B7C931CEFA
+
+# local-ai-short-film/tests/test_concurrent_make.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_concurrent_make.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_concurrent_make.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_CONCURRENT_MAKE_PY_6981FB95A0'
+"""Two `make` runs on one film: only one speaks, nothing is paid for twice, and complete=True means every file is there."""
+import contextlib
+import io
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+SKILL = Path(__file__).resolve().parents[1]
+TOOL = SKILL / "scripts" / "film_voice_reply.py"
+sys.path.insert(0, str(SKILL / "scripts"))
+import film_voice_reply as fvr  # noqa: E402
+
+# Stands in for voice-reply (nothing is synthesized): writes a tone to --out and notes the call.
+FAKE = '''
+import array, math, os, sys, time, wave
+from pathlib import Path
+a = sys.argv
+out = Path(a[a.index("--out") + 1])
+time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
+tmp = out.with_name(".fake-%d-%s" % (os.getpid(), out.name))
+with wave.open(str(tmp), "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+    hz = 200 + os.getpid() % 700
+    w.writeframes(array.array("h", (int(9000 * math.sin(i * hz * 6.283 / 16000)) for i in range(12000))).tobytes())
+os.replace(tmp, out)
+calls = Path(os.environ["FAKE_CALLS"]); calls.mkdir(exist_ok=True)
+(calls / ("%d-%d.txt" % (os.getpid(), time.time_ns()))).write_text(out.name)
+print("mode=edge-file voice=V output=%s" % out)
+'''
+N = 4
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class ConcurrentMake(unittest.TestCase):
+    def setUp(self):
+        box = tempfile.TemporaryDirectory()
+        self.addCleanup(box.cleanup)
+        self.dir = Path(box.name).resolve()
+        self.film = self.dir / "film"
+        self.film.mkdir()
+        (self.dir / "fake.py").write_text(FAKE, encoding="utf-8")
+        shots = [dict(id=f"s{i:02d}", dur=4, line=dict(who="a", text=f"line {i}", at=0.5)) for i in range(N)]
+        (self.film / "film.json").write_text(json.dumps(dict(voice_mode="fixed", chars={"a": {}}, shots=shots)))
+        self.env = {"FAKE_CALLS": str(self.dir / "calls"), "AGENT_DATA_HOME": str(self.dir / "data"),
+                    "VOICE_REPLY_CMD": shlex.join([sys.executable, str(self.dir / "fake.py")])}
+        env = patch.dict(os.environ, self.env)
+        env.start()
+        self.addCleanup(env.stop)
+        self.vr = self.film / fvr.VR_DIR
+        self.argv = ["make", str(self.film), "--gender", "a=female", "--engine", "edge"]
+
+    def calls(self):
+        return len(list((self.dir / "calls").glob("*.txt"))) if (self.dir / "calls").is_dir() else 0
+
+    def make(self, *more):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                code = fvr.main(self.argv + list(more))
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue()
+
+    def start(self, sleep="0.2"):
+        return subprocess.Popen([sys.executable, str(TOOL)] + self.argv, env={**os.environ, "FAKE_SLEEP": sleep},
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL)
+
+    def assert_whole(self):
+        man = json.loads((self.vr / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIs(man["complete"], True)
+        for i in range(N):
+            self.assertEqual(man["lines"][str(i)]["sha256"], fvr.sha256(self.vr / f"line{i}.wav"))
+
+    def test_second_make_is_refused_while_one_holds_the_lock(self):
+        held, busy = fvr.make_lock(self.film)
+        self.assertIsNone(busy)
+        try:
+            code, out = self.make()
+        finally:
+            held.close()
+        self.assertEqual(code, 2)
+        self.assertIn("另一個 make 正在跑", out)
+        self.assertIn(str(os.getpid()), out)
+        self.assertEqual(self.calls(), 0, "the refused run must not speak (or pay for) anything")
+        code, out = self.make()                       # the lock is gone with its holder: the next run works
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.calls(), N)
+        self.assert_whole()
+
+    def test_two_at_once_speak_every_line_once(self):
+        procs = [self.start(), self.start()]
+        results = [(p.communicate()[0], p.returncode) for p in procs]
+        codes = sorted(code for _, code in results)
+        self.assertEqual(codes, [0, 2], results)
+        loser = next(out for out, code in results if code == 2)
+        self.assertIn("另一個 make 正在跑", loser)
+        self.assertNotIn("Traceback", loser)
+        self.assertEqual(self.calls(), N, "each line is spoken once, not once per process")
+        self.assert_whole()
+        self.assertEqual([p.name for p in self.vr.glob(".new-*")], [])
+
+    def test_lock_is_released_after_a_run_in_the_same_process(self):
+        self.assertEqual(self.make()[0], 0)
+        self.assertEqual(self.make("--force")[0], 0)
+        self.assertEqual(self.calls(), 2 * N)
+
+    def test_dry_run_needs_no_lock_and_leaves_no_folder(self):
+        code, out = self.make("--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(self.vr.exists())
+
+    def test_temp_names_carry_the_process_id(self):
+        seen, real = [], os.replace
+
+        def spy(src, dst, **kw):
+            seen.append(Path(src).name)
+            return real(src, dst, **kw)
+
+        with patch.object(fvr.os, "replace", spy):
+            self.assertEqual(self.make()[0], 0)
+        temps = [n for n in seen if n.startswith(".new-")]
+        self.assertTrue(temps)
+        for name in temps:
+            self.assertTrue(name.startswith(f".new-{os.getpid()}-"), name)
+
+    def test_complete_is_not_written_when_a_line_file_went_missing(self):
+        real, state = fvr.write_json, {"n": 0}
+
+        def sabotage(path, data):
+            state["n"] += 1
+            if state["n"] == 2:                       # after line 1 is noted, line 0 disappears (renamed, as another program would)
+                os.replace(self.vr / "line0.wav", self.dir / "taken-line0.wav")
+            return real(path, data)
+
+        with patch.object(fvr, "write_json", sabotage):
+            code, out = self.make()
+        self.assertEqual(code, 2, out)
+        self.assertIn("line0.wav", out)
+        man = json.loads((self.vr / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIs(man["complete"], False)
+        self.assertNotIn("0", man["lines"])
+        self.assertFalse((self.film / "out" / "voice_picks.json").exists())
+        code, out = self.make()                       # the re-run speaks only the missing line
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.calls(), N + 1)
+        self.assert_whole()
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_CONCURRENT_MAKE_PY_6981FB95A0
 
 # local-ai-short-film/tests/test_edge_tts_consent.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_edge_tts_consent.py")"

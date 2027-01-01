@@ -158,10 +158,12 @@ lazypack_skill_dir="{{SYNC_ROOT}}/skills/audio-to-md"
 lazypack_backup=""
 lazypack_shipped='SKILL.md
 references/execution-notes.md
+references/note-modes.md
 references/usage-guide.md
 scripts/audio_md_gui.bat
 scripts/audio_md_gui.command
 scripts/audio_md_gui.py
+scripts/audio_notes.py
 scripts/audio_to_md.py
 scripts/audio_to_md_auto.py
 scripts/audio_to_md_groq.py
@@ -176,7 +178,9 @@ scripts/requirements-dnd.txt
 scripts/requirements.txt
 scripts/transcribe.bat
 scripts/transcribe.command
-tests/test_audio_to_md.py'
+tests/test_audio_notes.py
+tests/test_audio_to_md.py
+tests/test_context_default.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -184,13 +188,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -202,8 +206,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -217,7 +221,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "audio-to-md：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "audio-to-md：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/audio-to-md.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -242,7 +246,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "audio-to-md：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "audio-to-md：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "audio-to-md：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -257,10 +261,10 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SKILL_MD_0E95F5A366'
 ---
 name: audio-to-md
-description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用。"
+description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用；也把短口述整理成待辦、把錄影或直播整理成精華筆記。"
 metadata:
-  version: "1.0.0"
-  last-updated: "2026-12-30"
+  version: "1.2.0"
+  last-updated: "2027-01-01"
 ---
 
 # audio-to-md
@@ -297,7 +301,7 @@ Phase 1 正式轉錄固定照這個順序（2026-12-15 使用者指定，和 `{{
 
 1. **Groq Whisper**：已經取得雲端上傳同意、金鑰也可用時，直接用 `whisper-large-v3-turbo`。
 2. **WhisperX**：Groq 用不了時，router 自動改跑本機 WhisperX `large-v3-turbo`（共用 runtime `whisperx-python`，沒裝時印原因後跳過），不用為了這次備援再問使用者。
-3. **faster-whisper**：WhisperX 也不能用時，改跑本機 `large-v3-turbo`。
+3. **faster-whisper**：WhisperX 也不能用時，改跑本機 `large-v3-turbo`。預設每個音訊視窗重新開始、不帶前一段文字（2027-01-01 起；兩支真人朗讀實測，帶前文漏掉一整段 30 秒、同一個專有名詞 22 次全錯，不帶前文沒有漏段、錯 7 次）；要舊行為加 `--carry-context`。
 4. **MacWhisper**：faster-whisper 也失敗時的最後一個本機選項（沒裝就印原因結束）。
 
 **兩人以上的訪談、對談、會議**：加 `--speakers on`，不經過 Groq，WhisperX 同一次做轉錄與說話者分辨，逐字行前加「**說話者 A**：」，說話者時間段存成 `*_whisperx_speakers.json`；WhisperX 失敗就停下回報，不改走沒有說話者的引擎。不確定有幾位時用 `--speakers auto`：先只分辨說話者，兩位以上主要說話者就照 `on` 走（之後失敗一樣停下），只有一位才照一般順序。`auto` 是**預設擋下**：只有「單人」會照一般順序（有雲端上傳同意時會上傳 Groq）。其他結果——探測根本沒跑起來（沒裝 WhisperX 或找不到共用腳本、沒有 Hugging Face token；2026-12-19 起也停下，提示裝 WhisperX 或補 token）、說話者分辨跑了但失敗、一位說話者都沒聽到（人數不明）、已聽到多人後失敗、WhisperX 被系統結束或當掉、不認得的結束代碼——一律印 `engine_failed=whisperx reason=…` 停下，不上傳 Groq；`--local-only` 時也一樣停下。`--speakers` 預設維持 `off`（2026-12-19 決定）：多人的訪談、會議由 Agent 依素材加 `on` 或 `auto`。主要說話者的規則：每位說話者的說話時間 ≥ max(1 秒, min(總說話時間 × 3%, 30 秒)) 就算一位，算出兩位以上就是多人（和 video-processing-automation 的 `transcribe_preferred.py` 同一條規則；12＋8 秒、30＋5 秒的兩人對話都算多人，一小時訪談裡訪問者只講 100 秒也算多人，一小時講課加幾秒雜訊仍是單人）。`--min-speakers` 大於 `--max-speakers`，或 `--speakers auto` 搭配 `--max-speakers 1`（永遠只會聽到一位）時，一開始就以結束碼 2 拒絕。`--dry-run` 會印一行 `speakers_auto_plan=`，把每一種探測結果怎麼走（只有單人照一般順序，其他都停下）寫清楚，最後一行是 `engine_planned=decided-by-probe`。分辨說話者需要 `~/.codex/secrets/huggingface_api_key`。
@@ -333,7 +337,7 @@ Phase 1 正式轉錄固定照這個順序（2026-12-15 使用者指定，和 `{{
 要維護、安裝、同步 LazyPack，或想重做本機 Whisper 與 Groq 的比較時，先讀 `references/execution-notes.md`。裡面有：
 
 - 目前 `install.sh`（v1.5.3）的安裝結果，以及舊版 v1.2.0 安裝包的歷史。
-- `audio_to_md_auto.py` 與各路線腳本（`audio_to_md_groq.py`、`audio_to_md_whisperx.py`、`audio_to_md.py`、`audio_to_md_macwhisper.py`）、`audio_to_md_split.py`、`check_proofread.py` 怎麼內嵌進 LazyPack。
+- `audio_to_md_auto.py` 與各路線腳本（`audio_to_md_groq.py`、`audio_to_md_whisperx.py`、`audio_to_md.py`、`audio_to_md_macwhisper.py`）、`audio_to_md_split.py`、`check_proofread.py`、`audio_notes.py` 怎麼內嵌進 LazyPack。
 - 參考錄音 `ref_voice.wav` 在本機 Whisper 與 Groq 的實際輸出與對照。
 - Groq → WhisperX → faster-whisper → MacWhisper 的順序與各種失敗條件。
 - Groq API key、雲端上傳、segments 切分粗細、用 Python heredoc 內嵌等踩過的坑。
@@ -500,6 +504,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
 | `--groq-model whisper-large-v3-turbo` | Groq 模型（預設值） |
 | `--language zh` | 指定語言（預設 `auto`，由模型自己判斷） |
 | `--beam-size 1` | 讓 faster-whisper 跑快一點（預設 5，品質較好；WhisperX 不受影響） |
+| `--carry-context` | 只影響 faster-whisper：把前一段辨識出的文字帶進下一段（舊的預設）。**現在預設不帶**（2027-01-01 起：真人錄音實測，帶前文會漏掉整段、同一個錯字一路複製）。WhisperX 本來就每段獨立，Groq 在雲端，都不受影響；舊的 `--fresh-context` 照收、就是預設 |
 | `--chunk-min 6` | 逐字稿每隔幾分鐘開一個時間段（每段配一格摘要） |
 | `--split-min 35` | 錄音長於幾分鐘就自動拆檔（每條路線都適用；設 `0` 關閉） |
 | `--part-min 18` | 拆檔時每個小檔約幾分鐘 |
@@ -539,6 +544,14 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
 > 9. **交付順序鎖死**：驗收只看「逐字內容」，不看摘要欄。一定要先把所有時間段的逐字校稿做完並通過上面的自檢，**最後**才填段落摘要和全篇重點，再加 `--final` 跑一次（佔位文字全部換掉才會 PASS）。逐字內容還沒全部通過就先填摘要欄，一律視為拿摘要頂替逐字，等於沒完成。
 
 先把 `*_逐字稿知識庫.md` 複製成 `*_逐字稿知識庫_校稿.md`（原檔不動），之後都在校稿檔上照檔內提示完成：
+
+校稿前先查一次聽錯詞表（常被聽錯的工具名、人名、專案名；`{{SYNC_ROOT}}/knowledge/聽錯詞表.md`）：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/mishear_terms.py" check "<原稿>_校稿.md"
+```
+
+命中的逐一看前後文再改，算「確定的錯字」，照樣會出現在 `check_proofread.py` 的 DIFF 裡；標「只提示」或「多種可能」的不要整批換。那支程式或那張表不在時印一行說明，照原本的流程校稿。
 
 1. **校稿分兩層**
    - **第一層：語句**（上面的規則不變）。簡體轉繁體（台灣用語）、改錯字、補標點、合理斷句，多人對話時標講者。**不准**憑空改寫，也不准加上講者沒說的話；聽不清楚就標「（聽不清）」，**絕不自己編**。
@@ -596,6 +609,22 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" "<原稿.m
 - 過程中的素材與暫存檔放 `100_Todo/drafts/<任務名>/`。
 - 逐字稿與校稿成品直接放 `100_Todo/projects/<任務名>/`，**不要再多開一層 `output/`**。
 - 執行 Phase 1 時，用 `-o 100_Todo/projects/<任務名>/` 指定輸出位置。
+
+---
+
+## 另外兩種成品：語音備忘、精華筆記
+
+不需要整份逐字稿知識庫、只要整理結果時用。轉錄照樣走上面的引擎順序、`--local-only` 與 `--speakers` 規則；程式負責入口、骨架與檢查，整理由當前 Agent 照骨架裡的規則寫。做法、長錄影怎麼分段、檢查查什麼都在 `references/note-modes.md`，動手前先讀。
+
+- **語音備忘**（幾十秒到幾分鐘的口述）：`audio_notes.py memo <逐字稿或音檔>` → `<名稱>_語音備忘.md`。整理成待辦條列，每項一行（動作、對象、期限有講才寫）；聽不準的詞標 `〔？…〕` 不猜；原始逐字稿附在最後一節。
+- **精華筆記**（錄影、直播、課程）：`audio_notes.py highlights <逐字稿…或音檔>` → `<名稱>_精華筆記.md`。依主題重排，每條重點附 `[時間點]`；講者口誤或事後更正另列在「更正」；原始逐字稿留著。長錄影把所有 part 一起給，一次讀一個 part。
+- 整理完跑 `audio_notes.py check <筆記.md>`，看到 `RESULT=PASS` 才交付；回報附這一行與所有 WARN。
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" memo "<口述.m4a>" --local-only
+python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" highlights "<錄影>_逐字稿知識庫_校稿.md"
+python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" check "<筆記.md>"
+```
 
 ---
 
@@ -668,6 +697,7 @@ scripts/audio_to_md.py           # 本機 faster-whisper 路線
 scripts/audio_to_md_macwhisper.py # 本機 MacWhisper 路線（呼叫 video-processing-automation 的 transcribe_macwhisper.py）
 scripts/audio_to_md_split.py     # 各路線共用的長稿分檔與骨架（被上面四支 import）
 scripts/check_proofread.py       # Phase 2 完工自檢
+scripts/audio_notes.py           # 語音備忘與精華筆記：入口、骨架、檢查（references/note-modes.md）
 scripts/requirements.txt
 scripts/requirements-dnd.txt     # 選配：選檔視窗的拖拉功能
 scripts/install.sh               # Mac / Linux
@@ -911,6 +941,17 @@ edited timestamp lines: 4
 manifest segments: 4
 ```
 
+## 本機 faster-whisper 預設不帶前一段文字（2027-01-01）
+
+`audio_to_md.py` 呼叫 faster-whisper 時預設傳 `condition_on_previous_text=False`（每個音訊視窗重新開始）；router 的
+`--carry-context` 會帶到這一支，回到引擎原本的行為。原因與數字在 `video-processing-automation/references/audio-subtitle.md`
+〈實測二：真人朗讀錄音〉：兩支真人朗讀各跑一次，帶前文漏掉一整段 30 秒（91 字）、同一個專有名詞 22 次全錯；不帶前文沒有漏段、
+錯 7 次。WhisperX 路線每段本來就各自解碼、Groq 路線在雲端，兩條都沒有這個設定，沒有被改到。舊的 `--fresh-context` 照收。
+
+另外：在 WhisperX 的執行環境（`whisperx-python`）裡直接把檔案路徑交給 faster-whisper 會失敗（那個環境的 PyAV 不收
+`metadata_errors` 參數）。正式的備援路線用的是 `audio-to-md-python`，不受影響（2027-01-01 兩個環境各試過一次）；
+`audio_to_md.py` 與 `transcribe_local.py` 遇到這個錯時會改用 ffmpeg 先解成聲音陣列再聽寫，所以被別的環境呼叫也跑得動。
+
 ## LazyPack Python 內嵌方式
 
 `lazy-pack/33-Audio-to-Markdown-Skill-安裝.md` 必須內嵌完整 skill package，讓其他人只靠 LazyPack repo 就能安裝：
@@ -975,9 +1016,9 @@ macOS 內建 `/bin/bash` 是 3.2，`"$PY，"` 這種寫法會把全形標點的�
 
 ```bash
 S="{{SYNC_ROOT}}/skills/audio-to-md"
-for f in SKILL.md references/usage-guide.md references/execution-notes.md \
+for f in SKILL.md references/usage-guide.md references/execution-notes.md references/note-modes.md \
          scripts/audio_to_md_auto.py scripts/audio_to_md_groq.py scripts/audio_to_md_whisperx.py scripts/audio_to_md.py \
-         scripts/audio_to_md_macwhisper.py scripts/audio_to_md_split.py scripts/check_proofread.py; do
+         scripts/audio_to_md_macwhisper.py scripts/audio_to_md_split.py scripts/check_proofread.py scripts/audio_notes.py; do
   test -f "$S/$f" || echo "缺 $f"
 done
 test -x "$S/scripts/transcribe.command" || echo "transcribe.command 沒有執行權限（chmod +x）"
@@ -994,6 +1035,79 @@ stat -f '%Sp %N' ~/.codex/secrets/groq_api_key
 
 權限應為 `-rw-------`。
 AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_EXECUTION_NOTES_MD_F65D5054D2
+
+# audio-to-md/references/note-modes.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/references/note-modes.md")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/references/note-modes.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_NOTE_MODES_MD_A773CB16C0'
+# 兩個整理模式：語音備忘、精華筆記
+
+逐字稿知識庫（Phase 1 骨架＋Phase 2 校稿）是完整保存用的。這兩個模式是另外兩種成品，轉錄照樣走原本的引擎順序與 `--speakers` 規則，不多一個引擎。程式只管三件事：入口、骨架、檢查；「整理」由當前 Agent 照骨架裡的規則寫。
+
+| | 語音備忘 | 精華筆記 |
+| :-- | :-- | :-- |
+| 適合 | 幾十秒到幾分鐘的口述：交辦、提醒、想到的事 | 錄影、直播、課程、長會議 |
+| 成品 | `<名稱>_語音備忘.md`：待辦條列＋不確定的詞＋原始逐字稿 | `<名稱>_精華筆記.md`：依主題的重點（附時間點）＋更正 |
+| 逐字稿 | 原樣附在筆記最後一節 | 不併入（太長），原檔留著，筆記列出檔名 |
+
+## 指令
+
+```bash
+N="{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py"
+python3 "$N" memo <逐字稿或音檔> [-o <資料夾>]
+python3 "$N" highlights <逐字稿…或音檔> [-o <資料夾>]
+python3 "$N" check <筆記.md>
+```
+
+- 輸入是音檔或影片：程式先呼叫 `audio_to_md_auto.py` 轉錄，再用它產生的骨架。能不能上傳照 router 原本的規則；素材不能上傳就加 `--local-only`。其他要給 router 的參數放在 `--` 後面，例如 `memo 口述.m4a --local-only -- --language zh`。
+- 輸入已經是逐字稿：Phase 1 骨架、`_校稿.md`、SRT，或一行一句的純文字都可以。精華筆記建議用校過的那一份（錯字少）；它一定要有時間戳。
+- 筆記檔已經存在時不覆寫；確定要重建加 `--force`，舊的會改名留著。
+- `check` 的結果最後一行是 `RESULT=PASS` 或 `RESULT=FAIL`（結束代碼 0／1）；看到 PASS 才交付。
+
+骨架的整理規則寫在引言裡，引言不會出現和節標題一樣的字樣（用腳本找「## 更正」「## 主題：」只會找到真正的那一節）。
+逐字稿含簡體字時（聽寫引擎輸出的）建骨架會印有幾行，筆記一律寫成繁體；語音備忘的「原始逐字稿」那一節照原樣留著。
+
+建骨架時會拿逐字稿查聽錯詞表（`{{SYNC_ROOT}}/knowledge/聽錯詞表.md`，程式是 `voice-input-normalization/scripts/mishear_terms.py`），命中的列在筆記的「聽錯詞表命中」一節。那支程式或那張表不在時印一行說明、照常建骨架。
+
+## 語音備忘怎麼整理
+
+1. 只整理口述裡真的講到的事，不補沒講的動作、對象或期限。
+2. 待辦每項一行：`- [ ] 動作（對象：誰；期限：什麼時候）`。沒講對象或期限就省略那一項；完全沒有待辦寫「無」。
+3. 聽不準的詞不猜：在待辦裡寫成 `〔？聽到的字〕`，並在「不確定的詞」列出它與時間點，交付時請使用者確認。
+4. 聽錯詞表有的照表改；表裡標「只提示」或有多種可能的，看前後文，拿不準照第 3 點標。
+5. 「原始逐字稿」那一節不動，留作對照。
+
+`check` 會查：佔位文字都換掉；待辦每項一行或寫「無」；待辦有 `〔？…〕` 時「不確定的詞」不能是「無」；原始逐字稿那一節和來源逐行相同；來源逐字稿還在。
+
+## 精華筆記怎麼整理
+
+1. 依主題重排，不是照時間抄：同一件事在錄影裡分散在幾處講的，收在同一個 `## 主題：<名稱>` 底下。
+2. 每一條重點附原始時間點，寫成 `[MM:SS]`（一小時以上是 `[HH:MM:SS]`），要和逐字稿某一行的時間戳一模一樣；一條重點來自幾處就列幾個。
+3. 講者口誤、講錯後自己更正的，不直接改成對的混進重點：在 `## 更正` 另列，格式 `- [時間點] 原本說「…」→ 更正為「…」（[更正的時間點]）`。沒有更正寫「無」。重點裡用更正後的說法，並指到更正那一筆的時間點。
+4. 只寫講者真的講到的；聽不準的詞標 `〔？聽到的字〕`。
+5. 原始逐字稿留著不動；這份筆記不取代逐字稿知識庫。
+
+`check` 會查：至少一個 `## 主題：`；每個主題至少一個時間點；筆記裡每一個時間點都真的是來源逐字稿某一行的時間戳；寫法看不懂的時間點（`[0:5]`、`[1:2:3]`、秒數 60 以上）另外報出來、不會略過（`[122:03]` 這種超過 59 分鐘的寫法看得懂）；長錄影的 part 檔要給齊，少一個就不建骨架、檢查也不過；`## 更正` 有填，每一筆都帶時間點；來源逐字稿還在。只提醒不擋的：某一條重點沒帶時間點；各主題的時間點完全照先後排列（可能只是照時間抄了一遍）；來源逐字稿在骨架建立之後改過。
+
+### 長錄影：一次讀一個 part
+
+超過 35 分鐘的錄影，Phase 1 會拆成約 18 分鐘一個的 part 檔（`SKILL.md`〈長稿自動拆檔〉）。精華筆記沿用同一套隔離：
+
+1. 把所有 part 一起交給 `highlights`（順序不拘，程式照 part 編號排）。骨架多一節「分段索引」，每個 part 一小段。
+2. 一次只讀一個 part，在它的索引小段記下這個 part 講到的主題與時間點，寫完才讀下一個。不要一次把幾個 part 讀進同一輪。
+3. 全部 part 的索引都寫完，才依索引合併成 `## 主題：`：同一個主題跨 part 出現的併在一起，時間點照抄。
+4. 合併時要回頭確認某一句，就只開那一個 part 找那個時間點。
+5. 「分段索引」可以留著當目錄，也可以整節刪掉；留著的話裡面的時間點一樣會被核對。
+
+## 三個 Agent
+
+共用步驟就是上面的指令，Codex、Claude、AntiGravity 都用終端機跑同一支程式、看同一行 `RESULT=`。沒有終端機的介面：請使用者在自己的電腦跑 `memo` 或 `highlights` 建骨架，把筆記檔與逐字稿傳回來，Agent 照檔內規則整理，再請使用者跑 `check`。
+
+## 已知限制
+
+- 「依主題重排」程式判斷不了，只能在時間點完全照先後時提醒；主題切得好不好要人看。
+- 時間點只核對「逐字稿裡有這個時間戳」，不核對那一行的內容是不是這條重點講的事。
+- 語音備忘的對象、期限是 Agent 讀出來的，程式不驗證內容對不對；所以原始逐字稿要附著。
+AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_NOTE_MODES_MD_A773CB16C0
 
 # audio-to-md/references/usage-guide.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/references/usage-guide.md")"
@@ -1760,6 +1874,545 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_PY_7811D7A100
 
+# audio-to-md/scripts/audio_notes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_NOTES_PY_A290F213C5'
+#!/usr/bin/env python3
+"""audio-to-md 的兩個整理模式：語音備忘（短口述 → 待辦條列）與精華筆記（錄影、直播 → 依主題重排）。
+
+  audio_notes.py memo <逐字稿或音檔> [-o <資料夾>] [--local-only] [--force] [-- <給 router 的其他參數>]
+  audio_notes.py highlights <逐字稿…或音檔> [-o <資料夾>] [--local-only] [--force] [-- <給 router 的其他參數>]
+  audio_notes.py check <筆記.md> [--transcript <逐字稿> …]
+
+程式做三件事，「整理」本身由當前 Agent 照骨架裡的規則寫：
+
+1. 入口：輸入是音檔或影片時，先呼叫同資料夾的 audio_to_md_auto.py 轉錄（引擎順序、雲端同意、--speakers 都是它原本的
+   規則，這裡不另選引擎；--local-only 與 -- 後面的參數原樣轉給它），再用它產生的逐字稿骨架。輸入已經是逐字稿
+   （Phase 1 骨架、_校稿.md、SRT、帶 [時間] 的純文字）就直接用。
+2. 骨架：寫出 <名稱>_語音備忘.md 或 <名稱>_精華筆記.md，裡面有要填的欄位、整理規則與來源逐字稿的雜湊。語音備忘把
+   原始逐字稿原樣附在最後一節當對照；精華筆記不併入逐字稿（長錄影會很長），只列出來源檔，原檔要留著。
+   同時拿逐字稿去查聽錯詞表（voice-input-normalization 的 mishear_terms.py），命中的列在骨架裡供整理時參考；
+   那支程式或那張表不在就印一行說明、略過。
+3. 檢查（check）：
+   - 兩種都查：佔位文字都換掉了；來源逐字稿還在。
+   - 語音備忘：待辦每項一行（- [ ] 開頭），或寫「無」；待辦裡有〔？…〕標記時「不確定的詞」不能是「無」；
+     「原始逐字稿」那一節每一行都還和來源一樣（沒被改寫或刪掉）。
+   - 精華筆記：至少一個「## 主題：」；每個主題至少一個時間點；筆記裡每一個時間點（[MM:SS] 或 [H:MM:SS]；分鐘可以超過 59）
+     都真的是來源逐字稿某一行的時間戳，寫法看不懂的（[0:5]、[1:2:3]、秒數 60 以上）另外報出來、不會略過；
+     長錄影的 part 檔要給齊（編號從 1 連到總數），少一個就不做、也不過；「## 更正」有填（沒有就寫「無」），每一筆更正都帶時間點。
+     重點沒帶時間點的只提醒；各主題的時間點完全照先後排列時提醒一句（可能只是照時間抄）。
+   - 來源逐字稿在骨架建立之後改過（雜湊不同）只提醒：時間點仍然拿現在的逐字稿來對。
+
+結束代碼：0 做完／RESULT=PASS；1 check 是 RESULT=FAIL，或轉錄失敗；2 參數或檔案有問題。
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+SCRIPT = Path(__file__).resolve()
+ROUTER = SCRIPT.with_name("audio_to_md_auto.py")
+_MISHEAR = Path("voice-input-normalization") / "scripts" / "mishear_terms.py"
+MISHEAR_CANDIDATES = (
+    SCRIPT.parents[2] / _MISHEAR,
+    Path.home() / ".codex" / "skills" / _MISHEAR,
+    Path.home() / ".claude" / "skills" / _MISHEAR,
+    Path.home() / ".gemini" / "config" / "skills" / _MISHEAR,
+)
+PLACEHOLDER = "（當前 Agent 將填入"
+MEMO_SUFFIX, HIGHLIGHTS_SUFFIX = "_語音備忘.md", "_精華筆記.md"
+TRANSCRIPT_MARK = "逐字稿知識庫"
+TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".srt", ".vtt"}
+STAMP = r"\d{1,3}:\d{2}(?::\d{2})?"
+MD_LINE = re.compile(rf"^\*\*\[({STAMP})\]\*\*\s*(.*)$")
+PLAIN_LINE = re.compile(rf"^\[({STAMP})\]\s*(.*)$")
+SRT_TIME = re.compile(r"(\d{1,2}):(\d{2}):(\d{2})[,.]\d{1,3}\s*-->")
+POINT = re.compile(r"\[(\d+(?::\d+){1,2})\]")          # 筆記裡像時間點的寫法都先抓，再由 point_seconds() 判斷看不看得懂
+PART = re.compile(r"_part(\d+)of(\d+)")
+HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
+TOPIC = re.compile(r"^主題[：:]\s*(.*)$")
+TODO = re.compile(r"^\s*[-*+]\s+\[[ xX]\]\s+\S")
+NONE_WORDS = ("無", "沒有", "无")
+UNSURE = "〔？"
+
+
+class Problem(Exception):
+    """給使用者看的錯誤；結束代碼 2。"""
+
+
+def seconds_of(stamp: str) -> int:
+    total = 0
+    for piece in stamp.split(":"):
+        total = total * 60 + int(piece)
+    return total
+
+
+def point_seconds(stamp: str) -> int | None:
+    """筆記裡的時間點換成秒；看不懂回 None。收 MM:SS（分鐘可以超過 59，例如 122:03）與 H:MM:SS；
+    秒與「時:分:秒」的分都要兩位數、小於 60。[0:5]、[1:2:3]、[00:75] 都算看不懂。"""
+    pieces = stamp.split(":")
+    if not all(len(piece) == 2 and int(piece) < 60 for piece in pieces[1:]) or len(pieces) not in (2, 3):
+        return None
+    return seconds_of(stamp)
+
+
+def parts_problem(paths: list[Path]) -> str | None:
+    """長錄影的 part 檔有沒有給齊：編號要從 1 連到宣告的總數，不能少、不能重複、總數要一致。沒問題回 None。"""
+    numbered = [(int(found[1]), int(found[2]), path.name) for path in paths for found in [PART.search(path.name)] if found]
+    if not numbered:
+        return None
+    totals = sorted({total for _, total, _ in numbered})
+    if len(totals) > 1:
+        return f"part 檔宣告的總數不一致（{'、'.join(f'of{n}' for n in totals)}）：混到別支錄影的檔了"
+    if len(numbered) != len(paths):
+        return "有的檔是 part 檔、有的不是：長錄影只給它的 part 檔"
+    have = sorted(number for number, _, _ in numbered)
+    missing = [n for n in range(1, totals[0] + 1) if n not in have]
+    if missing:
+        return f"長錄影一共 {totals[0]} 個 part，少了第 {'、'.join(map(str, missing))} 個：全部給齊再做，少一段的筆記會漏內容"
+    if len(have) != len(set(have)):
+        return "同一個 part 給了兩次"
+    return None
+
+
+def clock(seconds: int) -> str:
+    hours, rest = divmod(int(seconds), 3600)
+    return f"{hours:02d}:{rest // 60:02d}:{rest % 60:02d}" if hours else f"{rest // 60:02d}:{rest % 60:02d}"
+
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise Problem(f"{path.name} 不是 UTF-8 文字檔") from None
+    except OSError as exc:
+        raise Problem(f"讀不到 {path}：{exc}") from None
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def entries_of(path: Path) -> list[tuple[str | None, str]]:
+    """逐字稿的每一行：[(時間戳或 None, 文字)]。Markdown 骨架、SRT／VTT、帶 [時間] 的純文字都認。"""
+    text = read_text(path)
+    found: list[tuple[str | None, str]] = []
+    if path.suffix.lower() in (".srt", ".vtt"):
+        stamp, opened = None, False
+        for line in text.splitlines():
+            timed = SRT_TIME.search(line)
+            if timed:
+                stamp, opened = clock(int(timed[1]) * 3600 + int(timed[2]) * 60 + int(timed[3])), False
+            elif not line.strip():
+                stamp = None
+            elif stamp is not None and opened:          # 同一段字幕的第二行
+                found[-1] = (stamp, found[-1][1] + " " + line.strip())
+            elif stamp is not None:
+                found.append((stamp, line.strip()))
+                opened = True
+        return found
+    fenced = False
+    for line in text.splitlines():
+        body = line.strip()
+        if body.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced or not body:
+            continue
+        hit = MD_LINE.match(body) or PLAIN_LINE.match(body)
+        if hit:
+            found.append((hit[1], hit[2].replace("🔸", "").strip()))
+    if not found and path.suffix.lower() == ".txt":          # 沒有時間的純文字口述稿：一行一筆
+        found = [(None, line.strip()) for line in text.splitlines() if line.strip()]
+    return found
+
+
+def stamps_of(paths: list[Path]) -> set[int]:
+    return {seconds_of(stamp) for path in paths for stamp, _ in entries_of(path) if stamp}
+
+
+def find_mishear() -> Path | None:
+    return next((place for place in MISHEAR_CANDIDATES if place.is_file()), None)
+
+
+def mishear_hits(transcripts: list[Path], table: Path | None = None, script: Path | None = None) -> tuple[list[str], str]:
+    """回傳（命中的說明行, 一句狀態）。查不了（沒裝那個技能、表不在）不算錯。"""
+    script = script or find_mishear()
+    if script is None:
+        return [], "沒有安裝 voice-input-normalization（找不到 mishear_terms.py），聽錯詞表這次沒有查"
+    lines, said = [], ""
+    for transcript in transcripts:
+        command = [sys.executable, str(script), "check", str(transcript), "--json"]
+        if table is not None:
+            command += ["--table", str(table)]
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+            told = json.loads(done.stdout) if done.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            told = None
+        if not isinstance(told, dict):
+            return [], "聽錯詞表查不了（mishear_terms.py 沒有回結果），這次沒有查"
+        if not told.get("found"):
+            return [], str(told.get("said") or "找不到聽錯詞表，略過")
+        words = {"auto": "建議改成", "ambiguous": "多種可能", "hint": "只提示"}
+        for hit in told.get("hits") or []:
+            lines.append(f"- {transcript.name} 第 {hit['line']} 行：「{hit['text']}」→ {'／'.join(hit['suggest'])}"
+                         f"（{words.get(hit['mode'], hit['mode'])}）")
+        said = f"聽錯詞表命中 {len(lines)} 處"
+    return lines, said
+
+
+def simplified_lines(lines: list[str]) -> int:
+    """有幾行含簡體字（用 OpenCC 轉成繁體會變的行）。這個 Python 沒有 OpenCC 時回 0，不猜。"""
+    try:
+        from opencc import OpenCC
+        converter = OpenCC("s2t")
+    except Exception:                                  # 沒裝，或設定檔載不進來
+        return 0
+    return sum(1 for line in lines if converter.convert(line) != line)
+
+
+def transcripts_in(folder: Path) -> dict[Path, float]:
+    return {place: place.stat().st_mtime for place in folder.glob(f"*{TRANSCRIPT_MARK}*.md")
+            if "_校稿" not in place.name}
+
+
+def transcribe(media: Path, out: Path, extra: list[str], router: Path | None = None) -> list[Path]:
+    """請 router 轉錄，回傳它這次寫出的逐字稿骨架（照檔名排）。router 自己決定引擎與能不能上傳。"""
+    router = router or ROUTER
+    if not router.is_file():
+        raise Problem(f"找不到 {router.name}：先把音檔轉成逐字稿再給這支程式")
+    out.mkdir(parents=True, exist_ok=True)
+    before = transcripts_in(out)
+    done = subprocess.run([sys.executable, str(router), str(media), "-o", str(out), *extra], stdin=subprocess.DEVNULL)
+    if done.returncode:
+        print(f"[ERR] 轉錄沒有成功（{router.name} 結束代碼 {done.returncode}），沒有建立筆記骨架", file=sys.stderr)
+        raise SystemExit(1)
+    fresh = sorted(place for place, changed in transcripts_in(out).items() if before.get(place) != changed)
+    if not fresh:
+        if "--dry-run" in extra:
+            raise SystemExit(0)
+        raise Problem(f"轉錄結束了，但 {out} 裡沒有新的 *{TRANSCRIPT_MARK}*.md")
+    return fresh
+
+
+def part_order(path: Path):
+    found = re.search(r"_part(\d+)of(\d+)", path.name)
+    return (int(found[1]) if found else 0, path.name)
+
+
+def resolve_inputs(inputs: list[Path], out: Path | None, extra: list[str]) -> tuple[list[Path], Path]:
+    for place in inputs:
+        if not place.is_file():
+            raise Problem(f"找不到 {place}")
+    media = [place for place in inputs if place.suffix.lower() not in TEXT_SUFFIXES]
+    if media and len(inputs) > 1:
+        raise Problem("音檔或影片一次給一個；逐字稿可以給好幾個（長錄影的各個 part）")
+    folder = out or inputs[0].resolve().parent
+    if media:
+        return transcribe(media[0], folder, extra), folder
+    if extra:
+        raise Problem("輸入已經是逐字稿，-- 後面給 router 的參數用不到")
+    wrong = parts_problem(inputs)
+    if wrong:
+        raise Problem(wrong)
+    return sorted(inputs, key=part_order), folder
+
+
+def base_name(transcripts: list[Path]) -> str:
+    stem = transcripts[0].stem
+    stem = re.sub(r"_part\d+of\d+$", "", stem)
+    stem = re.sub(r"_校稿$", "", stem)
+    stem = re.sub(rf"(_(groq|whisperx|macwhisper))?_{TRANSCRIPT_MARK}$", "", stem)
+    return stem or transcripts[0].stem
+
+
+def front_matter(kind: str, transcripts: list[Path], counted: int) -> list[str]:
+    return ["---", f"type: {kind}",
+            "sources: " + json.dumps([t.name for t in transcripts], ensure_ascii=False),
+            "source_sha256: " + json.dumps([digest(t) for t in transcripts]),
+            f"entries: {counted}",
+            f'generated_at: "{datetime.now().strftime("%Y-%m-%d %H:%M")}"', "---", ""]
+
+
+def mishear_section(lines: list[str], said: str) -> list[str]:
+    body = lines or [f"（{said}）" if said else "（沒有命中）"]
+    return ["## 聽錯詞表命中（程式列出，整理時參考；命中不代表一定錯）", "", *body, ""]
+
+
+def memo_text(name: str, transcripts: list[Path], rows: list, hits: list[str], said: str) -> str:
+    out = front_matter("voice-memo", transcripts, len(rows))
+    out += [f"# {name}｜語音備忘", "",
+            "> 整理規則（當前 Agent 照做；做完跑 `audio_notes.py check <這個檔>`，看到 RESULT=PASS 才交付）：",
+            "> 1. 只整理口述裡真的講到的事，不補沒講的動作、對象或期限。",
+            "> 2. 待辦每項一行：`- [ ] 動作（對象：誰；期限：什麼時候）`；沒講對象或期限就不寫那一項，不猜。沒有待辦就寫「無」。",
+            "> 3. 聽不準的詞不猜：在待辦裡寫成 `〔？聽到的字〕`，並在「不確定的詞」列出來（附時間點），請使用者確認。",
+            "> 4. 先查下面「聽錯詞表命中」：表裡有的照表改，其餘拿不準的照第 3 點標。逐字稿裡的簡體字，待辦一律寫成繁體。",
+            "> 5. 「原始逐字稿」那一節不要改，留作對照。", "",
+            "## 待辦", "", f"- [ ] {PLACEHOLDER}：動作（對象：誰；期限：什麼時候）；沒有待辦就把這一行改成「無」）", "",
+            "## 不確定的詞", "", f"{PLACEHOLDER}：〔？詞〕與它的時間點；沒有就寫「無」）", "",
+            *mishear_section(hits, said),
+            "## 原始逐字稿（不要改這一節）", ""]
+    out += [(f"**[{stamp}]** {text}" if stamp else text) for stamp, text in rows]
+    return "\n".join(out) + "\n"
+
+
+def span_of(transcript: Path) -> str:
+    stamps = sorted(seconds_of(stamp) for stamp, _ in entries_of(transcript) if stamp)
+    return f"{clock(stamps[0])}–{clock(stamps[-1])}" if stamps else "沒有時間戳"
+
+
+def highlights_text(name: str, transcripts: list[Path], counted: int, hits: list[str], said: str) -> str:
+    out = front_matter("highlights", transcripts, counted)
+    out += [f"# {name}｜精華筆記", "",
+            "> 整理規則（當前 Agent 照做；做完跑 `audio_notes.py check <這個檔>`，看到 RESULT=PASS 才交付）：",
+            "> 1. 依主題重排，不是照時間抄一遍：同一個主題在錄影裡分散講的，收在同一個主題標題（二級標題，以「主題：」開頭）底下。",
+            "> 2. 每一條重點後面附原始時間點，寫成 `[MM:SS]`（一小時以上的錄影是 `[HH:MM:SS]`），要和逐字稿那一行的時間戳一模一樣，"
+            "方便回去對；一條重點來自好幾處就列好幾個。",
+            "> 3. 講者口誤、講錯後來自己更正的，不要直接改成對的混在重點裡：在後面「更正」那一節另外列，寫原本說什麼、更正成什麼、兩個時間點。",
+            "> 4. 只寫講者真的講到的內容；聽不準的詞標 `〔？聽到的字〕`，不猜。先查下面「聽錯詞表命中」。逐字稿裡的簡體字，筆記一律寫成繁體。",
+            "> 5. 原始逐字稿留著不動（列在最後一節），這份筆記不取代它。", ""]
+    if len(transcripts) > 1:
+        out += ["## 分段索引（長錄影：一次讀一個 part，先在這裡記下候選主題與時間點，全部讀完才合併成下面的主題）", ""]
+        for number, transcript in enumerate(transcripts, 1):
+            out += [f"### part {number}（{transcript.name}，{span_of(transcript)}）", "",
+                    f"- {PLACEHOLDER}：這個 part 講到的主題與時間點）", ""]
+    out += [f"## 主題：{PLACEHOLDER}主題名稱）", "", f"- {PLACEHOLDER}重點，後面附時間點，例如 [00:00]）", "",
+            "## 更正", "", f"{PLACEHOLDER}：- [時間點] 原本說「…」→ 更正為「…」（[更正的時間點]）；沒有就寫「無」）", "",
+            *mishear_section(hits, said),
+            "## 原始逐字稿（原檔留著，不併進這份筆記）", ""]
+    out += [f"- {transcript.name}（{span_of(transcript)}）" for transcript in transcripts]
+    return "\n".join(out) + "\n"
+
+
+def write_note(place: Path, text: str, force: bool) -> None:
+    if place.exists() and not force:
+        raise Problem(f"{place.name} 已經在了（可能已經整理過）：換 -o 放別的資料夾，或確定要重建再加 --force")
+    if place.exists():
+        kept = place.with_name(f"{place.name}.before-{datetime.now().strftime('%Y%m%d-%H%M%S')}")
+        place.replace(kept)
+        print(f"[note] 原本的 {place.name} 改名留成 {kept.name}")
+    place.write_text(text, encoding="utf-8")
+
+
+def command_make(args, kind: str) -> int:
+    extra = list(args.router_args) + (["--local-only"] if args.local_only else [])
+    transcripts, folder = resolve_inputs(args.inputs, args.output, extra)
+    rows = [row for transcript in transcripts for row in entries_of(transcript)]
+    if not rows:
+        raise Problem(f"{transcripts[0].name} 裡讀不到任何一行逐字稿（要有 **[時間]** 行、SRT，或一行一句的純文字）")
+    if kind == "highlights" and not any(stamp for stamp, _ in rows):
+        raise Problem("精華筆記要能回去對時間：這份逐字稿沒有時間戳")
+    hits, said = mishear_hits(transcripts, args.table)
+    name = base_name(transcripts)
+    if kind == "memo":
+        place, text = folder / (name + MEMO_SUFFIX), memo_text(name, transcripts, rows, hits, said)
+    else:
+        place, text = folder / (name + HIGHLIGHTS_SUFFIX), highlights_text(name, transcripts, len(rows), hits, said)
+    folder.mkdir(parents=True, exist_ok=True)
+    write_note(place, text, args.force)
+    if said:
+        print(f"[INFO] {said}")
+    plain = simplified_lines([words for _, words in rows])
+    if plain:
+        print(f"[INFO] 逐字稿有 {plain} 行含簡體字（聽寫引擎輸出的）：整理時一律寫成繁體；"
+              + ("「原始逐字稿」那一節照原樣留著當對照" if kind == "memo" else "原始逐字稿不動"))
+    print(f"[OK] {'語音備忘' if kind == 'memo' else '精華筆記'}骨架：{place}（來源 {len(transcripts)} 份逐字稿、{len(rows)} 行）")
+    print(f"     照檔內規則整理完之後：python3 \"{SCRIPT}\" check \"{place}\"")
+    return 0
+
+
+def sections_of(text: str) -> list[tuple[int, str, list[str]]]:
+    """[(標題層級, 標題文字, 內文每一行)]；標題前的內容放在層級 0。程式碼區塊裡的 # 不算標題。"""
+    found: list[tuple[int, str, list[str]]] = [(0, "", [])]
+    fenced = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            fenced = not fenced
+        heading = None if fenced else HEADING.match(line)
+        if heading:
+            found.append((len(heading[1]), heading[2], []))
+        else:
+            found[-1][2].append(line)
+    return found
+
+
+def front_value(text: str, name: str):
+    if not text.startswith("---"):
+        return None
+    head = text.split("\n---", 1)[0]
+    found = re.search(rf"^{name}:\s*(.+)$", head, re.MULTILINE)
+    if not found:
+        return None
+    try:
+        return json.loads(found[1])
+    except ValueError:
+        return found[1].strip().strip('"')
+
+
+def is_none(lines: list[str]) -> bool:
+    body = [line.strip().lstrip("-*+ ").strip() for line in lines if line.strip()]
+    return len(body) == 1 and body[0].rstrip("。.") in NONE_WORDS
+
+
+def check_memo(text: str, sources: list[Path]) -> tuple[list[str], list[str]]:
+    fails, warns = [], []
+    sections = sections_of(text)
+
+    def find(prefix: str):
+        return next((body for level, title, body in sections if level == 2 and title.startswith(prefix)), None)
+
+    todo, unsure, original = find("待辦"), find("不確定的詞"), find("原始逐字稿")
+    if todo is None:
+        fails.append("沒有「## 待辦」這一節")
+    else:
+        items = [line for line in todo if line.strip()]
+        if not items:
+            fails.append("「待辦」是空的：沒有待辦就寫「無」")
+        elif not is_none(todo):
+            wrong = [line.strip()[:30] for line in items if not TODO.match(line)]
+            if wrong:
+                fails.append(f"待辦要每項一行、以「- [ ] 」開頭；這 {len(wrong)} 行不是：" + "、".join(f"「{w}」" for w in wrong[:5]))
+    if unsure is None:
+        fails.append("沒有「## 不確定的詞」這一節")
+    elif not [line for line in unsure if line.strip()]:
+        fails.append("「不確定的詞」是空的：沒有就寫「無」")
+    elif todo is not None and UNSURE in "\n".join(todo) and is_none(unsure):
+        fails.append("待辦裡有〔？…〕標記，「不確定的詞」卻寫「無」：把那些詞列出來")
+    if original is None:
+        fails.append("沒有「## 原始逐字稿」這一節：原稿要留作對照")
+    else:
+        kept = [line.strip() for line in original if line.strip()]
+        wanted = [(f"**[{stamp}]** {words}" if stamp else words) for source in sources for stamp, words in entries_of(source)]
+        missing = [line for line in wanted if line not in kept]
+        if missing:
+            fails.append(f"「原始逐字稿」少了或改了 {len(missing)} 行（例：「{missing[0][:40]}」）：那一節要和來源一字不差")
+    return fails, warns
+
+
+def check_highlights(text: str, sources: list[Path]) -> tuple[list[str], list[str]]:
+    fails, warns = [], []
+    known = stamps_of(sources)
+    sections = sections_of(text)
+    wrong = parts_problem(sources)
+    if wrong:
+        fails.append(wrong)
+    topics = [(TOPIC.match(title)[1].strip(), body) for level, title, body in sections if level == 2 and TOPIC.match(title)]
+    if not topics:
+        fails.append("沒有任何「## 主題：」：精華筆記要依主題整理")
+    order: list[list[int]] = []
+    for name, body in topics:
+        points = [point_seconds(stamp) for stamp in POINT.findall("\n".join(body))]
+        points = [point for point in points if point is not None]
+        order.append(points)
+        if not points:
+            fails.append(f"主題「{name[:30]}」沒有任何時間點：每個主題都要能回去對")
+        bare = [line for line in body if re.match(r"\s*[-*+]\s+\S", line) and not POINT.search(line)]
+        if bare:
+            warns.append(f"主題「{name[:30]}」有 {len(bare)} 條重點沒帶時間點（例：「{bare[0].strip()[:30]}」）")
+    fixes = next((body for level, title, body in sections if level == 2 and title.startswith("更正")), None)
+    if fixes is None:
+        fails.append("沒有「## 更正」這一節：講者的口誤與事後更正另外列，沒有就寫「無」")
+    elif not [line for line in fixes if line.strip()]:
+        fails.append("「更正」是空的：沒有就寫「無」")
+    elif not is_none(fixes):
+        bare = [line for line in fixes if re.match(r"\s*[-*+]\s+\S", line) and not POINT.search(line)]
+        if bare:
+            fails.append(f"「更正」有 {len(bare)} 筆沒帶時間點（例：「{bare[0].strip()[:30]}」）")
+    checked = "\n".join(line for level, title, body in sections
+                        if not title.startswith(("原始逐字稿", "聽錯詞表命中")) for line in body)
+    odd = sorted({stamp for stamp in POINT.findall(checked) if point_seconds(stamp) is None})
+    if odd:
+        fails.append(f"{len(odd)} 個看不懂的時間點：" + "、".join(f"[{s}]" for s in odd[:10]) + ("…" if len(odd) > 10 else "")
+                     + "。寫成 [MM:SS] 或 [H:MM:SS]（秒與分都要兩位數、小於 60），和逐字稿那一行的時間戳一樣")
+    stray = sorted({stamp for stamp in POINT.findall(checked) if point_seconds(stamp) is not None and point_seconds(stamp) not in known},
+                   key=seconds_of)
+    if stray:
+        fails.append(f"{len(stray)} 個時間點在逐字稿裡找不到（要和某一行的時間戳一模一樣）：" + "、".join(f"[{s}]" for s in stray[:10])
+                     + ("…" if len(stray) > 10 else ""))
+    flat = [point for points in order for point in points]
+    if len(topics) >= 2 and len(flat) >= 4 and flat == sorted(flat):
+        warns.append("各主題的時間點完全照先後排列：確認是依主題整理，不是照時間抄了一遍")
+    return fails, warns
+
+
+def command_check(args) -> int:
+    if not args.note.is_file():
+        raise Problem(f"找不到 {args.note}")
+    text = read_text(args.note)
+    kind = front_value(text, "type")
+    if kind not in ("voice-memo", "highlights"):
+        raise Problem(f"{args.note.name} 不是這支程式建的筆記（開頭的 type 要是 voice-memo 或 highlights）")
+    names = front_value(text, "sources") or []
+    sources = list(args.transcript) or [args.note.resolve().parent / str(name) for name in names]
+    gone = [source for source in sources if not source.is_file()]
+    print(f"audio_notes check：{args.note.name}（{'語音備忘' if kind == 'voice-memo' else '精華筆記'}）")
+    fails, warns = [], []
+    if gone or not sources:
+        fails.append("來源逐字稿不在（" + "、".join(source.name for source in gone) + "）：原始逐字稿要留著；"
+                     "搬到別處了就用 --transcript 指給它")
+    else:
+        recorded = front_value(text, "source_sha256") or []
+        if not args.transcript and isinstance(recorded, list) and [digest(source) for source in sources] != recorded:
+            warns.append("來源逐字稿在骨架建立之後改過（雜湊不同）；時間點照現在的逐字稿核對")
+        found = check_memo(text, sources) if kind == "voice-memo" else check_highlights(text, sources)
+        fails += found[0]
+        warns += found[1]
+    left = text.count(PLACEHOLDER)
+    if left:
+        fails.append(f"還有 {left} 處「{PLACEHOLDER}…）」沒換掉")
+    for line in fails:
+        print(f"FAIL  {line}")
+    for line in warns:
+        print(f"WARN  {line}")
+    print("RESULT=" + ("FAIL" if fails else "PASS"))
+    return 1 if fails else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    router_args: list[str] = []
+    if "--" in argv:
+        at = argv.index("--")
+        argv, router_args = argv[:at], argv[at + 1:]
+    parser = argparse.ArgumentParser(prog=SCRIPT.name, description="語音備忘與精華筆記：建骨架、檢查整理結果")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, said in (("memo", "語音備忘：短口述整理成待辦條列"), ("highlights", "精華筆記：錄影、直播依主題重排")):
+        sub = commands.add_parser(name, help=said)
+        sub.add_argument("inputs", type=Path, nargs="+", help="逐字稿（可以好幾個 part），或一個音檔／影片")
+        sub.add_argument("-o", "--output", type=Path, help="筆記放哪個資料夾（預設和輸入同一個）")
+        sub.add_argument("--local-only", action="store_true", help="輸入是音檔時轉給 router：只用本機引擎、不上傳")
+        sub.add_argument("--table", type=Path, help="聽錯詞表的位置（預設由 mishear_terms.py 決定）")
+        sub.add_argument("--force", action="store_true", help="筆記已經在了也重建（舊的改名留著）")
+    check = commands.add_parser("check", help="檢查整理好的筆記")
+    check.add_argument("note", type=Path)
+    check.add_argument("--transcript", type=Path, action="append", default=[], help="來源逐字稿（預設找筆記旁邊、骨架記下的那幾份）")
+    args = parser.parse_args(argv)
+    args.router_args = router_args
+    try:
+        if args.command == "check":
+            if router_args:
+                raise Problem("check 不收 -- 後面的參數")
+            return command_check(args)
+        return command_make(args, args.command)
+    except Problem as exc:
+        print(f"[ERR] {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"[ERR] 檔案讀不到或寫不進去：{exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_NOTES_PY_A290F213C5
+
 # audio-to-md/scripts/audio_to_md.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md.py")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_PY_2FE9C8C130'
@@ -1813,7 +2466,34 @@ def build_scaffold(stem, source, model, language, duration, segments: Sequence[d
                            chunk_min, shaky_below=lowconf_threshold, part=part_info)
 
 
-def transcribe(media, *, model_name, lang, device, compute, beam):
+def decoded_with_ffmpeg(media):
+    """用 ffmpeg 把聲音解成 16 kHz 單聲道的浮點陣列。有些執行環境的 PyAV 版本和 faster-whisper 對不上
+    （直接給檔案路徑會丟 TypeError: … 'metadata_errors'），那時改交陣列。"""
+    import subprocess
+    import numpy
+    done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(media), "-vn", "-map", "0:a:0", "-ac", "1", "-ar", "16000",
+                           "-f", "f32le", "-"], capture_output=True, check=True)
+    return numpy.frombuffer(done.stdout, numpy.float32)
+
+
+def transcribe_any(model, media, **options):
+    """model.transcribe(檔案路徑)；這個環境開不了檔（PyAV 版本不合）時改用 ffmpeg 解出來的陣列再試一次。"""
+    try:
+        return model.transcribe(str(media), **options)
+    except TypeError as exc:
+        if "metadata_errors" not in str(exc):
+            raise
+        print("[INFO] 這個執行環境的 PyAV 和 faster-whisper 對不上，改用 ffmpeg 解出聲音再聽寫", file=sys.stderr)
+        return model.transcribe(decoded_with_ffmpeg(media), **options)
+
+
+def context_options(carry_context: bool = False) -> dict:
+    """預設每個音訊視窗重新開始（2027-01-01 起）：真人錄音實測，帶前一段文字會漏段、同一個錯字一路複製。
+    carry_context 才回到 faster-whisper 原本的行為。和 video-processing-automation 的 transcribe_local.py 同一條規則。"""
+    return {} if carry_context else {"condition_on_previous_text": False}
+
+
+def transcribe(media, *, model_name, lang, device, compute, beam, carry_context=False):
     """執行 faster-whisper，回傳 (片段清單, info)；真正的轉錄發生在逐一讀取片段的時候。"""
     log(f"🎧 載入 faster-whisper 的 {model_name}（{device}／{compute}）")
     log("   （第一次用會先下載模型，turbo 大約 1.5GB，要等幾分鐘）")
@@ -1823,7 +2503,7 @@ def transcribe(media, *, model_name, lang, device, compute, beam):
     whisper = WhisperModel(model_name, compute_type=compute, device=device)
     log(f"🗣️  轉錄開始：{os.path.basename(media)}")
     pick = None if lang in ("auto", "", None) else lang
-    stream, info = whisper.transcribe(media, beam_size=beam, vad_filter=True, language=pick)
+    stream, info = transcribe_any(whisper, media, beam_size=beam, vad_filter=True, language=pick, **context_options(carry_context))
     found = []
     for seg in stream:
         score = getattr(seg, "avg_logprob", None)
@@ -1835,7 +2515,8 @@ def transcribe(media, *, model_name, lang, device, compute, beam):
 
 
 def process(input_path, out_dir, model, language, device, compute_type, beam_size, chunk_min,
-            lowconf_threshold=LOWCONF_THRESHOLD, split_min=DEFAULT_SPLIT_MIN, part_min=DEFAULT_PART_MIN) -> int:
+            lowconf_threshold=LOWCONF_THRESHOLD, split_min=DEFAULT_SPLIT_MIN, part_min=DEFAULT_PART_MIN,
+            carry_context=False) -> int:
     """跑完本機 Phase 1，回傳結束碼：0 成功，1 失敗。"""
     suffix = os.path.splitext(input_path)[1].lower()
     gates = (
@@ -1855,7 +2536,7 @@ def process(input_path, out_dir, model, language, device, compute_type, beam_siz
     log(f"🎬 處理 {os.path.basename(input_path)}（{media_kind}；影片會自動取出音軌）")
 
     pieces, info = transcribe(input_path, device=device, compute=compute_type, beam=beam_size,
-                              model_name=model, lang=language)
+                              model_name=model, lang=language, carry_context=carry_context)
     if not pieces:
         log("❌ 一句也沒有轉出來（檔案裡可能沒有人聲，或整段都是靜音）。")
         return 1
@@ -1927,11 +2608,17 @@ def main():
     cli.add_argument("--part-min",
                      help=f"拆檔時每個小檔約幾分鐘，會湊成 chunk-min 的倍數（預設 {DEFAULT_PART_MIN}）",
                      default=DEFAULT_PART_MIN, type=int)
+    cli.add_argument("--carry-context", action="store_true",
+                     help="把前一段辨識出的文字帶進下一段（faster-whisper 原本的行為）；預設不帶")
+    cli.add_argument("--fresh-context", action="store_true", help="舊旗標，現在就是預設；給了不會出錯")
     opts = cli.parse_args()
 
     target = opts.output or os.path.dirname(os.path.abspath(opts.input))
+    if opts.carry_context and opts.fresh_context:
+        cli.error("--carry-context 和 --fresh-context 相反，只能給一個")
     sys.exit(process(opts.input, target, opts.model, opts.language, opts.device, opts.compute_type,
-                     opts.beam_size, opts.chunk_min, opts.lowconf_threshold, opts.split_min, opts.part_min))
+                     opts.beam_size, opts.chunk_min, opts.lowconf_threshold, opts.split_min, opts.part_min,
+                     carry_context=opts.carry_context))
 
 
 if __name__ == "__main__":
@@ -2321,6 +3008,7 @@ def local_command(args: argparse.Namespace) -> list[str]:
         "--beam-size",
         str(args.beam_size),
         *split_args(args),
+        *(["--carry-context"] if getattr(args, "carry_context", False) else []),
     ]
     if args.output:
         command.extend(["--output", str(args.output)])
@@ -2388,6 +3076,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lowconf-threshold", default=-0.8, type=float)
     parser.add_argument("--split-min", type=non_negative_int, default=35)
     parser.add_argument("--part-min", type=positive_int, default=18)
+    parser.add_argument("--carry-context", action="store_true",
+                        help="faster-whisper only: carry the previous window's text into the next one (the old default). "
+                             "Default is a fresh start per window. WhisperX always decodes each chunk on its own; Groq is not affected.")
+    parser.add_argument("--fresh-context", action="store_true",
+                        help="Older flag; it is the default now. Accepted and does nothing more.")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--auto", action="store_true",
                         help="Accepted for older launchers; routing is automatic either way.")
@@ -4973,6 +5666,456 @@ echo ""
 pause_window
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_COMMAND_738AE21A9D
 chmod +x "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.command"
+
+# audio-to-md/tests/test_audio_notes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_audio_notes.py")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_audio_notes.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_AUDIO_NOTES_PY_5EA990A79D'
+"""語音備忘與精華筆記（audio_notes.py）：入口、骨架、時間點與原稿的對應檢查。
+
+不上傳、不轉錄：輸入一律是假的逐字稿；「音檔」入口用一支假的 router 取代。聽錯詞表用暫存資料夾裡的假表。
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+os.environ["MISHEAR_TABLE"] = "off"          # 測試不讀真的聽錯詞表；要用的測試自己給 --table
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+
+import audio_notes as notes  # noqa: E402
+
+SCAFFOLD = """---
+title: "memo"
+segments: 4
+---
+
+# memo｜影音逐字稿知識庫
+
+## ⏱ 00:00–06:00
+
+> **段落摘要**：（當前 Agent 將填入：2-3 句重點）
+
+**[00:03]** 明天下午三點前把報價單寄給王小明
+
+**[00:11]** 🔸然後打開 call desk 看一下排程
+
+**[00:20]** 週五要交的簡報先做大綱
+
+**[01:05]** 剛剛說週五，不對，是週四
+"""
+
+TABLE = """| 常被聽成 | 正確寫法 | 類別 | 備註 |
+| :-- | :-- | :-- | :-- |
+| Call Desk | Codex | 工具 | |
+"""
+
+FAKE_ROUTER = '''import sys
+from pathlib import Path
+args = sys.argv[1:]
+out = Path(args[args.index("-o") + 1])
+if "--fail" in args:
+    sys.exit(7)
+(out / "seen-args.txt").write_text(" ".join(args[3:]), encoding="utf-8")
+if "--dry-run" not in args:
+    (out / (Path(args[0]).stem + "_逐字稿知識庫.md")).write_text("**[00:01]** 買牛奶\\n", encoding="utf-8")
+'''
+
+
+def run(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = notes.main([str(a) for a in argv])
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.desk = tempfile.TemporaryDirectory()
+        self.addCleanup(self.desk.cleanup)
+        self.dir = Path(self.desk.name)
+        self.transcript = self.put("memo_逐字稿知識庫.md", SCAFFOLD)
+
+    def put(self, name, text):
+        place = self.dir / name
+        place.write_text(text, encoding="utf-8")
+        return place
+
+    def read(self, name):
+        return (self.dir / name).read_text(encoding="utf-8")
+
+
+class MemoTests(Base):
+    def make(self):
+        self.assertEqual(run("memo", self.transcript)[0], 0)
+        return self.dir / "memo_語音備忘.md"
+
+    def fill(self, note, todo="- [ ] 寄報價單（對象：王小明；期限：明天 15:00 前）\n- [ ] 做簡報大綱（期限：週四）",
+             unsure="無"):
+        text = note.read_text(encoding="utf-8")
+        lines = []
+        for line in text.splitlines():
+            if line.startswith("- [ ] " + notes.PLACEHOLDER):
+                lines.append(todo)
+            elif line.startswith(notes.PLACEHOLDER):
+                lines.append(unsure)
+            else:
+                lines.append(line)
+        note.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_skeleton_keeps_the_transcript_word_for_word(self):
+        note = self.make()
+        text = note.read_text(encoding="utf-8")
+        self.assertIn("type: voice-memo", text)
+        self.assertIn("## 待辦", text)
+        self.assertIn("## 不確定的詞", text)
+        self.assertIn("**[00:11]** 然後打開 call desk 看一下排程", text)
+        self.assertEqual(self.transcript.read_text(encoding="utf-8"), SCAFFOLD)
+
+    def test_unfilled_skeleton_fails(self):
+        note = self.make()
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("RESULT=FAIL", out)
+        self.assertIn("沒換掉", out)
+
+    def test_filled_memo_passes(self):
+        note = self.make()
+        self.fill(note)
+        code, out, _ = run("check", note)
+        self.assertEqual((code, out.strip().splitlines()[-1]), (0, "RESULT=PASS"))
+
+    def test_no_todo_is_written_as_none(self):
+        note = self.make()
+        self.fill(note, todo="無")
+        self.assertEqual(run("check", note)[0], 0)
+
+    def test_todo_must_be_one_line_each(self):
+        note = self.make()
+        self.fill(note, todo="- [ ] 寄報價單\n  對象是王小明\n這一行不是待辦")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("每項一行", out)
+
+    def test_unsure_mark_needs_the_unsure_section(self):
+        note = self.make()
+        self.fill(note, todo="- [ ] 打開〔？call desk〕看排程")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("〔？…〕", out)
+        note2 = self.dir / "memo_語音備忘.md"
+        note2.write_text(note2.read_text(encoding="utf-8").replace("\n無\n", "\n- 〔？call desk〕[00:11]\n", 1), encoding="utf-8")
+        self.assertEqual(run("check", note2)[0], 0)
+
+    def test_rewriting_the_kept_transcript_fails(self):
+        note = self.make()
+        self.fill(note)
+        note.write_text(note.read_text(encoding="utf-8").replace("明天下午三點前把報價單寄給王小明", "寄報價單"), encoding="utf-8")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("原始逐字稿", out)
+
+    def test_source_transcript_gone_fails(self):
+        note = self.make()
+        self.fill(note)
+        self.transcript.rename(self.dir / "moved.md")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("來源逐字稿不在", out)
+        self.assertEqual(run("check", note, "--transcript", self.dir / "moved.md")[0], 0)
+
+    def test_existing_note_is_not_overwritten(self):
+        note = self.make()
+        note.write_text("我整理好的\n", encoding="utf-8")
+        code, _, err = run("memo", self.transcript)
+        self.assertEqual(code, 2)
+        self.assertIn("已經在了", err)
+        self.assertEqual(note.read_text(encoding="utf-8"), "我整理好的\n")
+        self.assertEqual(run("memo", self.transcript, "--force")[0], 0)
+        kept = [p for p in self.dir.iterdir() if ".before-" in p.name]
+        self.assertEqual([p.read_text(encoding="utf-8") for p in kept], ["我整理好的\n"])
+
+    def test_plain_text_and_srt_inputs(self):
+        plain = self.put("口述.txt", "買牛奶\n週五前回信給房東\n")
+        self.assertEqual(run("memo", plain)[0], 0)
+        self.assertIn("週五前回信給房東", self.read("口述_語音備忘.md"))
+        srt = self.put("clip.srt", "1\n00:00:01,000 --> 00:00:02,000\n買牛奶\n還有雞蛋\n\n2\n00:01:05,500 --> 00:01:07,000\n回信\n")
+        self.assertEqual(run("memo", srt)[0], 0)
+        text = self.read("clip_語音備忘.md")
+        self.assertIn("**[00:01]** 買牛奶 還有雞蛋", text)
+        self.assertIn("**[01:05]** 回信", text)
+
+    def test_mishear_table_hits_are_listed(self):
+        table = self.put("表.md", TABLE)
+        code, out, _ = run("memo", self.transcript, "--table", table)
+        self.assertEqual(code, 0)
+        self.assertIn("聽錯詞表命中 1 處", out)
+        self.assertIn("「call desk」→ Codex", self.read("memo_語音備忘.md"))
+
+    def test_missing_table_is_one_quiet_line(self):
+        code, out, err = run("memo", self.transcript)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("這次不用聽錯詞表", out)
+
+    def test_missing_mishear_script_is_not_an_error(self):
+        lines, said = notes.mishear_hits([self.transcript], script=None) if notes.find_mishear() is None else \
+            notes.mishear_hits([self.transcript], script=self.dir / "nowhere.py")
+        self.assertEqual(lines, [])
+        self.assertIn("沒有查", said)
+
+    def test_empty_transcript_is_refused(self):
+        empty = self.put("空.md", "# 沒有逐字稿\n")
+        self.assertEqual(run("memo", empty)[0], 2)
+
+
+class EntryTests(Base):
+    """輸入是音檔：轉錄交給 router，旗標原樣轉過去；這裡用假的 router。"""
+
+    def test_media_goes_through_the_router_with_the_flags(self):
+        router = self.put("fake_router.py", FAKE_ROUTER)
+        media = self.dir / "memo2.m4a"
+        media.write_bytes(b"not really audio")
+        out = self.dir / "out"
+        made = notes.transcribe(media, out, ["--local-only", "--speakers", "off"], router)
+        self.assertEqual([p.name for p in made], ["memo2_逐字稿知識庫.md"])
+        self.assertEqual((out / "seen-args.txt").read_text(encoding="utf-8"), "--local-only --speakers off")
+
+    def test_router_failure_stops_without_a_note(self):
+        router = self.put("fake_router.py", FAKE_ROUTER)
+        media = self.dir / "memo3.m4a"
+        media.write_bytes(b"x")
+        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()):
+            notes.transcribe(media, self.dir / "out", ["--fail"], router)
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertEqual(list((self.dir / "out").glob("*語音備忘*")), [])
+
+    def test_local_only_and_passthrough_reach_the_router(self):
+        router = self.put("fake_router.py", FAKE_ROUTER)
+        media = self.dir / "memo4.m4a"
+        media.write_bytes(b"x")
+        old = notes.ROUTER
+        notes.ROUTER = router
+        try:
+            code, out, _ = run("memo", media, "--local-only", "--", "--language", "zh")
+        finally:
+            notes.ROUTER = old
+        self.assertEqual(code, 0)
+        self.assertEqual((self.dir / "seen-args.txt").read_text(encoding="utf-8"), "--language zh --local-only")
+        self.assertIn("**[00:01]** 買牛奶", self.read("memo4_語音備忘.md"))
+
+    def test_passthrough_flags_are_refused_for_a_transcript(self):
+        code, _, err = run("memo", self.transcript, "--", "--language", "zh")
+        self.assertEqual(code, 2)
+        self.assertIn("用不到", err)
+
+    def test_real_router_accepts_what_is_passed(self):
+        import audio_to_md_auto as router
+        args = router.build_parser().parse_args(["x.m4a", "-o", "out", "--local-only"])
+        self.assertTrue(args.local_only)
+
+
+def part(number, total, start):
+    rows = "\n\n".join(f"**[{notes.clock(start + k * 60)}]** 第 {number} 部分第 {k} 句" for k in range(3))
+    return f"---\nsegments: 3\n---\n\n## ⏱ 段\n\n{rows}\n"
+
+
+class HighlightsTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.parts = [self.put(f"talk_逐字稿知識庫_part{n}of2.md", part(n, 2, (n - 1) * 1200)) for n in (1, 2)]
+
+    def make(self):
+        self.assertEqual(run("highlights", *reversed(self.parts))[0], 0)
+        return self.dir / "talk_精華筆記.md"
+
+    def fill(self, note, topics, fixes="無", index=True):
+        text = note.read_text(encoding="utf-8")
+        head, rest = text.split("\n## 主題：", 1)
+        head += "\n"
+        tail = rest[rest.index("## 聽錯詞表命中"):]
+        if index:
+            head = head.replace(f"- {notes.PLACEHOLDER}：這個 part 講到的主題與時間點）", "- 開場 [00:00]")
+        note.write_text(head + topics + "\n## 更正\n\n" + fixes + "\n\n" + tail, encoding="utf-8")
+
+    GOOD = "## 主題：工具\n\n- 先講工具 [21:00]\n- 再補一句 [00:00]\n\n## 主題：流程\n\n- 流程一 [01:00] [22:00]\n"
+
+    def test_skeleton_lists_parts_in_order_and_keeps_the_sources_out(self):
+        note = self.make()
+        text = note.read_text(encoding="utf-8")
+        self.assertIn("type: highlights", text)
+        self.assertLess(text.index("part1of2"), text.index("part2of2"))
+        self.assertIn("### part 1（talk_逐字稿知識庫_part1of2.md，00:00–02:00）", text)
+        self.assertIn("### part 2（talk_逐字稿知識庫_part2of2.md，20:00–22:00）", text)
+        self.assertNotIn("第 1 部分第 0 句", text)
+
+    def test_single_transcript_has_no_part_index(self):
+        self.assertEqual(run("highlights", self.transcript)[0], 0)
+        self.assertNotIn("分段索引", self.read("memo_精華筆記.md"))
+
+    def test_unfilled_fails(self):
+        note = self.make()
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("沒換掉", out)
+
+    def test_filled_by_topic_passes(self):
+        note = self.make()
+        self.fill(note, self.GOOD)
+        code, out, _ = run("check", note)
+        self.assertEqual((code, out.strip().splitlines()[-1]), (0, "RESULT=PASS"), out)
+        self.assertNotIn("WARN", out)
+
+    def test_time_point_not_in_the_transcript_fails(self):
+        note = self.make()
+        self.fill(note, self.GOOD.replace("[21:00]", "[21:30]"))
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("[21:30]", out)
+        self.assertIn("找不到", out)
+
+    def test_topic_without_a_time_point_fails(self):
+        note = self.make()
+        self.fill(note, self.GOOD + "\n## 主題：沒有出處\n\n- 憑印象寫的\n")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("主題「沒有出處」沒有任何時間點", out)
+
+    def test_bullet_without_a_time_point_is_a_warning(self):
+        note = self.make()
+        self.fill(note, self.GOOD + "- 少了時間的一條\n")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 0)
+        self.assertIn("WARN", out)
+        self.assertIn("沒帶時間點", out)
+
+    def test_no_topics_fails(self):
+        note = self.make()
+        self.fill(note, "- 只有流水帳 [00:00]\n")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("沒有任何「## 主題：」", out)
+
+    def test_chronological_copy_is_a_warning(self):
+        note = self.make()
+        self.fill(note, "## 主題：前半\n\n- a [00:00]\n- b [01:00]\n\n## 主題：後半\n\n- c [20:00]\n- d [21:00]\n")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 0)
+        self.assertIn("照先後排列", out)
+
+    def test_corrections_need_time_points(self):
+        note = self.make()
+        self.fill(note, self.GOOD, fixes="- 原本說週五 → 更正為週四")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("「更正」有 1 筆沒帶時間點", out)
+        note.write_text(note.read_text(encoding="utf-8").replace("- 原本說週五 → 更正為週四", "- [01:00] 原本說週五 → 更正為週四（[22:00]）"),
+                        encoding="utf-8")
+        self.assertEqual(run("check", note)[0], 0)
+
+    def test_missing_corrections_section_fails(self):
+        note = self.make()
+        self.fill(note, self.GOOD)
+        note.write_text(note.read_text(encoding="utf-8").replace("## 更正\n\n無\n", ""), encoding="utf-8")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("沒有「## 更正」", out)
+
+    def test_changed_transcript_is_a_warning_and_time_points_use_the_new_one(self):
+        note = self.make()
+        self.fill(note, self.GOOD)
+        self.parts[0].write_text(self.parts[0].read_text(encoding="utf-8").replace("第 1 部分第 0 句", "校過的第 0 句"), encoding="utf-8")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 0)
+        self.assertIn("改過", out)
+
+    def test_transcript_without_timestamps_is_refused(self):
+        plain = self.put("沒時間.txt", "一句\n兩句\n")
+        code, _, err = run("highlights", plain)
+        self.assertEqual(code, 2)
+        self.assertIn("沒有時間戳", err)
+
+    def test_check_refuses_a_file_that_is_not_a_note(self):
+        self.assertEqual(run("check", self.transcript)[0], 2)
+
+
+class ReviewFixTests(HighlightsTests):
+    """審查（2027-01-01）：少一個 part 要報；看不懂的時間點要報，不能略過後仍 PASS。"""
+
+    def test_missing_part_is_refused_when_making(self):
+        three = [self.put(f"long_逐字稿知識庫_part{n}of3.md", part(n, 3, (n - 1) * 1200)) for n in (1, 3)]
+        code, _, err = run("highlights", *three)
+        self.assertEqual(code, 2)
+        self.assertIn("少了第 2 個", err)
+        self.assertFalse((self.dir / "long_精華筆記.md").exists())
+        code, _, err = run("highlights", self.parts[0])                  # 只給 part1of2
+        self.assertEqual(code, 2)
+        self.assertIn("少了第 2 個", err)
+
+    def test_mixed_or_repeated_parts_are_refused(self):
+        other = self.put("long_逐字稿知識庫_part1of3.md", part(1, 3, 0))
+        self.assertEqual(run("highlights", self.parts[0], self.parts[1], other)[0], 2)
+        self.assertEqual(run("highlights", self.parts[0], self.parts[1], self.transcript)[0], 2)
+        self.assertIsNone(notes.parts_problem(self.parts))
+        self.assertIsNone(notes.parts_problem([self.transcript]))
+
+    def test_part_missing_at_check_time_fails(self):
+        note = self.make()
+        self.fill(note, self.GOOD)
+        self.assertEqual(run("check", note)[0], 0)
+        code, out, _ = run("check", note, "--transcript", self.parts[0])
+        self.assertEqual(code, 1)
+        self.assertIn("少了第 2 個", out)
+
+    def test_time_point_formats(self):
+        self.assertEqual(notes.point_seconds("122:03"), 122 * 60 + 3)
+        self.assertEqual(notes.point_seconds("1:02:03"), 3723)
+        self.assertEqual(notes.point_seconds("02:05"), 125)
+        for odd in ("0:5", "1:2:3", "00:75", "1:75:00", "5"):
+            self.assertIsNone(notes.point_seconds(odd) if ":" in odd else None, odd)
+
+    def test_odd_time_points_are_reported_not_skipped(self):
+        note = self.make()
+        self.fill(note, self.GOOD + "- 另一條 [0:5]\n- 再一條 [1:2:3]\n")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("2 個看不懂的時間點：[0:5]、[1:2:3]", out)
+
+    def test_long_minutes_and_hour_forms_are_understood(self):
+        long = self.put("lec_逐字稿知識庫.md", "**[02:02:03]** 兩小時後\n\n**[00:21:00]** 前面\n")
+        self.assertEqual(run("highlights", long)[0], 0)
+        note = self.dir / "lec_精華筆記.md"
+        text = note.read_text(encoding="utf-8")
+        head, rest = text.split("\n## 主題：", 1)
+        tail = rest[rest.index("## 聽錯詞表命中"):]
+        note.write_text(head + "\n## 主題：甲\n\n- 後段 [122:03] [2:02:03]\n- 前段 [21:00]\n\n## 更正\n\n無\n\n" + tail, encoding="utf-8")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 0, out)
+        note.write_text(note.read_text(encoding="utf-8").replace("[122:03]", "[123:03]"), encoding="utf-8")
+        code, out, _ = run("check", note)
+        self.assertEqual(code, 1)
+        self.assertIn("[123:03]", out)
+
+
+class DocumentTests(unittest.TestCase):
+    def test_skill_names_both_modes_and_the_table(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for word in ("audio_notes.py memo", "audio_notes.py highlights", "audio_notes.py check",
+                     "{{SYNC_ROOT}}/knowledge/聽錯詞表.md", "mishear_terms.py"):
+            self.assertIn(word, text)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_AUDIO_NOTES_PY_5EA990A79D
 
 # audio-to-md/tests/test_audio_to_md.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_audio_to_md.py")"
@@ -7611,6 +8754,177 @@ class DoubtfulLineTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_AUDIO_TO_MD_PY_C2CA3267C1
+
+# audio-to-md/tests/test_context_default.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_context_default.py")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_context_default.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_CONTEXT_DEFAULT_PY_A03D3F4BA7'
+"""本機 faster-whisper 預設不帶前一段文字（2027-01-01 起）；--carry-context 才帶；舊的 --fresh-context 照收。
+
+不轉錄、不下載模型：faster-whisper 用假的模型取代。
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import sys
+import types
+import unittest
+from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import audio_to_md_auto as router  # noqa: E402
+import audio_notes as notes  # noqa: E402
+
+VIDEO = SKILL.parent / "video-processing-automation" / "scripts"
+
+
+def local_module():
+    """載入 audio_to_md.py；這個 Python 沒有 faster-whisper 時用空的替身模組。"""
+    if "faster_whisper" not in sys.modules:
+        try:
+            import faster_whisper  # noqa: F401
+        except ImportError:
+            sys.modules["faster_whisper"] = types.SimpleNamespace(WhisperModel=object)
+    import audio_to_md
+    return audio_to_md
+
+
+class FakeModel:
+    calls: list = []
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def transcribe(self, media, **options):
+        FakeModel.calls.append((media, options))
+        return iter(()), types.SimpleNamespace(duration=1.0, language="zh")
+
+
+class LocalRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.local = local_module()
+        FakeModel.calls = []
+
+    def run_transcribe(self, **extra):
+        with mock.patch.object(self.local, "WhisperModel", FakeModel), mock.patch.object(self.local, "log", lambda *a, **k: None):
+            self.local.transcribe("a.wav", model_name="large-v3-turbo", lang="zh", device="cpu", compute="int8", beam=5, **extra)
+        return FakeModel.calls[-1][1]
+
+    def test_default_does_not_carry_the_previous_text(self):
+        self.assertIs(self.run_transcribe()["condition_on_previous_text"], False)
+        self.assertEqual(self.local.context_options(), {"condition_on_previous_text": False})
+
+    def test_carry_context_goes_back_to_the_engine_default(self):
+        self.assertNotIn("condition_on_previous_text", self.run_transcribe(carry_context=True))
+        self.assertEqual(self.local.context_options(True), {})
+
+    def test_file_that_this_python_cannot_open_is_decoded_with_ffmpeg(self):
+        class Picky(FakeModel):
+            def transcribe(self, media, **options):
+                if isinstance(media, str):
+                    raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+                return super().transcribe(media, **options)
+        with mock.patch.object(self.local, "decoded_with_ffmpeg", return_value=[0.0, 0.1]), \
+                mock.patch.object(self.local, "log", lambda *a, **k: None), mock.patch("sys.stderr"):
+            self.local.transcribe_any(Picky(), "a.wav", beam_size=5)
+        self.assertEqual(FakeModel.calls[-1][0], [0.0, 0.1])
+        with self.assertRaises(TypeError):
+            class Broken(FakeModel):
+                def transcribe(self, media, **options):
+                    raise TypeError("something else")
+            self.local.transcribe_any(Broken(), "a.wav")
+
+
+class RouterTests(unittest.TestCase):
+    def command(self, *flags):
+        args = router.build_parser().parse_args(["in.m4a", "-o", "out", *flags])
+        return router.local_command(args)
+
+    def test_default_and_old_flag_pass_nothing_and_new_flag_reaches_the_local_script(self):
+        self.assertNotIn("--carry-context", self.command())
+        self.assertNotIn("--carry-context", self.command("--fresh-context"))
+        self.assertNotIn("--fresh-context", self.command("--fresh-context"))
+        self.assertIn("--carry-context", self.command("--carry-context"))
+
+    def test_cloud_and_whisperx_routes_are_not_touched(self):
+        args = router.build_parser().parse_args(["in.m4a", "-o", "out", "--carry-context"])
+        for command in (router.groq_command(args), router.whisperx_command(args)):
+            self.assertNotIn("--carry-context", command)
+            self.assertNotIn("--fresh-context", command)
+
+    def test_local_script_accepts_both_flags(self):
+        source = (SKILL / "scripts" / "audio_to_md.py").read_text(encoding="utf-8")
+        self.assertIn('"--carry-context"', source)
+        self.assertIn('"--fresh-context"', source)
+
+    def test_notes_entry_hands_the_flag_to_the_router(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as desk:
+            desk = Path(desk)
+            fake = desk / "router.py"
+            fake.write_text("import sys\nfrom pathlib import Path\na = sys.argv[1:]\nout = Path(a[a.index('-o') + 1])\n"
+                            "(out / 'seen.txt').write_text(' '.join(a[3:]), encoding='utf-8')\n"
+                            "(out / (Path(a[0]).stem + '_逐字稿知識庫.md')).write_text('**[00:01]** 買牛奶\\n', encoding='utf-8')\n", encoding="utf-8")
+            media = desk / "m.m4a"
+            media.write_bytes(b"x")
+            notes.transcribe(media, desk / "o", ["--local-only", "--carry-context"], fake)
+            self.assertEqual((desk / "o" / "seen.txt").read_text(encoding="utf-8"), "--local-only --carry-context")
+
+
+@unittest.skipUnless(VIDEO.is_dir(), "旁邊沒有 video-processing-automation")
+class SharedScriptTests(unittest.TestCase):
+    def test_the_shared_local_script_has_the_same_default(self):
+        source = (VIDEO / "transcribe_local.py").read_text(encoding="utf-8")
+        self.assertIn('return {} if carry_context else {"condition_on_previous_text": False}', source)
+        self.assertIn('"--carry-context"', source)
+        self.assertIn('"--fresh-context"', source)
+        groq = (VIDEO / "transcribe_groq.py").read_text(encoding="utf-8")
+        self.assertNotIn("carry", groq)
+        self.assertNotIn("condition_on_previous_text", groq)
+
+
+class DocumentTests(unittest.TestCase):
+    def test_documents_describe_the_new_default_with_the_numbers(self):
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("--carry-context", skill)
+        self.assertIn("現在預設不帶", skill)
+        if VIDEO.is_dir():
+            text = (VIDEO.parent / "references" / "audio-subtitle.md").read_text(encoding="utf-8")
+            for word in ("2027-01-01", "91 個字", "22 次全錯", "錯 7 次", "各跑一次", "--carry-context", "WhisperX", "已被實測二取代"):
+                self.assertIn(word, text)
+
+
+class SkeletonTests(unittest.TestCase):
+    def test_rule_text_has_no_line_that_looks_like_a_section_heading(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as desk:
+            source = Path(desk) / "t_逐字稿知識庫.md"
+            source.write_text("**[00:01]** 一句\n", encoding="utf-8")
+            text = notes.highlights_text("t", [source], 1, [], "")
+            self.assertEqual(text.count("## 更正"), 1, "「## 更正」只能出現在真正的節標題")
+            self.assertEqual(text.count("## 主題："), 1)
+            for line in text.splitlines():
+                if line.startswith(">"):
+                    self.assertNotIn("## ", line)
+            memo = notes.memo_text("t", [source], [("00:01", "一句")], [], "")
+            self.assertEqual(memo.count("## 待辦"), 1)
+
+    def test_simplified_lines_are_counted_when_opencc_is_there(self):
+        count = notes.simplified_lines(["录制者姓名", "這一行是繁體"])
+        self.assertIn(count, (0, 1))                                      # 沒有 OpenCC 的 Python 回 0，不猜
+        try:
+            import opencc  # noqa: F401
+        except ImportError:
+            return
+        self.assertEqual(count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_CONTEXT_DEFAULT_PY_A03D3F4BA7
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

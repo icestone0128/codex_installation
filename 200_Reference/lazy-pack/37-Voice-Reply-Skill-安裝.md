@@ -360,10 +360,14 @@ agents/openai.yaml
 references/drama3-local.md
 references/source-adaptation.md
 scripts/breeze_voice.py
+scripts/delivery_limits.py
 scripts/drama3_local.py
 scripts/fish_voice.py
 scripts/install_voice_reply.sh
 scripts/macos_voice.js
+scripts/spoken_text.py
+scripts/tests/test_clone_path.py
+scripts/tests/test_spoken_text.py
 scripts/tests/test_verify_voice_delivery.py
 scripts/tests/test_voice_reply.py
 scripts/verify_voice_delivery.py
@@ -375,13 +379,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -393,8 +397,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -408,7 +412,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "voice-reply：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "voice-reply：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/voice-reply.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -433,7 +437,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "voice-reply：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "voice-reply：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "voice-reply：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -451,8 +455,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.8.2"
-  last-updated: "2026-12-29"
+  version: "0.9.0"
+  last-updated: "2027-01-01"
 ---
 
 # Voice Reply
@@ -635,8 +639,12 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   as `<out name>.breezyvoice.wav` and converts that to `--out` (needs `ffmpeg` unless `--out` has no suffix).
 - Ming without `command` uses `media-asset-kit`'s `media_kit.py ming`, the Apple
   Silicon runner (`media_kit.py install ming`; it converts the text to Simplified
-  characters and spells out numbers before the model, because Ming misreads
-  Traditional characters). On an NVIDIA machine set `command` to a script that
+  characters before the model, because Ming misreads Traditional characters). Its
+  own handling of numbers is not enough: measured 2027-01-01 on a clone, "5.1%"
+  was read as another number with no 百分之, twice, while 百分之五點一 was read
+  right. On the clone route voice-reply therefore writes numbers as said before any
+  engine sees the text (see Private profile below); for narration without a profile
+  write them in Chinese characters in the script (step 2 of the workflow). On an NVIDIA machine set `command` to a script that
   drives Ming 3.0 on that GPU (for example the upstream `make_ming.py` through
   ComfyUI, or a Colab session), e.g. `["<python>", "<runner>", "--text", "{text}",
   "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]`. BreezyVoice without `command` uses
@@ -686,6 +694,20 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
 Breeze Blue voices come from two places:
 
 - Public catalog (`voice-reply --list-breeze-voices`): built-in defaults below.
+- Clone route text and peak (`--breeze-profile` only; other routes are untouched):
+  before any clone engine gets the text, `scripts/spoken_text.py` writes digits and
+  symbols the way they are said in Taiwan Mandarin (percent, decimals, years and
+  dates, times, money, fractions, ranges, numbers beside Latin letters; web and
+  e-mail addresses and `[...]` / `<...>` markup are kept). stderr shows
+  `clone-text=spoken-numbers rewritten=<n>`, never the text. `--keep-digits` sends
+  the text as written. A local clone's WAV (Ming, BreezyVoice, VoxCPM2) whose true
+  peak is above −1.5 dBTP goes through ffmpeg's limiter before it is saved or
+  played (stderr: `peak-limit=<before>-><after>dBTP`; length, sample
+  rate and format unchanged, no other processing; a take already under the
+  ceiling is not rewritten). `--no-peak-limit` switches it off. Not limited:
+  the cloud clones (their takes are not WAV) and a runner that reuses its own
+  checked output (`peak-limit=skipped:...`); check those with
+  `verify_voice_delivery.py --loudness`.
 - Private profile (`--breeze-profile <name>`): a cloned voice the speaker has
   consented to, stored outside the skill in
   `<profiles dir>/<name>/breeze_voice.json` (`voice_id`, `gender`; a local-only
@@ -755,11 +777,10 @@ Default voice priority:
   blocks it, the result is `macos-neural-failed` (female then uses `say`, male
   stops); rerun that command with escalated permissions instead of switching
   voices.
-- On-device time limits (2026-12-19): `macos_voice.js` ends a take when the
-  synthesizer reports it finished. It used to wait for an empty last buffer, which
-  macOS 27 no longer sends, so every take sat until a 10-minute deadline (AppleScript
-  error -2700) although the audio was ready in about two seconds. The wait for the
-  take may now last the time `say` would need to speak the text × 1.5 + 30 s (whole
+- On-device time limits: `macos_voice.js` ends a take when the synthesizer reports
+  it finished (macOS 27 no longer sends an empty last buffer, so it does not wait
+  for one). The wait for the
+  take may last the time `say` would need to speak the text × 1.5 + 30 s (whole
   seconds, on the monotonic clock; a dry run's voice check 30 s), and osascript gets
   10 s more for starting up and finding the voice. Audio that stops for 15 s with no
   end signal is `stalled`, never passed as a whole take; a take file that cannot be
@@ -1014,6 +1035,7 @@ python-tools-python {{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delive
   --media <finished file> --script <script.txt> --engine <engine from mode=, e.g. ming> \
   --hyperframes <project dir> --loudness -16
 # without HyperFrames: --line <line.wav>@<start seconds> once per line
+# a real recording with proofread subtitles: --human-source --script <subs.srt or .txt>, no --engine
 # add --allow-cloud only when this voice may go to Groq (see STT route below)
 ```
 
@@ -1023,6 +1045,11 @@ standing consent file or `STT_ALLOW_CLOUD` exists. `--allow-cloud` hands it to
 the shared route (Groq first, then WhisperX, faster-whisper on failure). Pass it for a synthetic voice or the user's own voice under the standing
 consent; anyone else's voice (a recording, or a clone of it) needs the user's yes
 first, otherwise leave it out.
+
+`--hyperframes` takes the `<audio>` clips whose id starts with `vo-` or reads
+`el-...-voice` (code-animation-video); `--audio-prefix` narrows it to one prefix.
+When no such clip is found, steps 1 and 2 print `NOT MEASURED` and the run ends
+`FAIL`: a project whose lines were not measured never passes quietly.
 
 1. Heads and tails: each line file starts and ends quiet, and near either end no
    speech comes back after a silent gap. That burst is the neighbouring sentence,
@@ -1041,7 +1068,18 @@ first, otherwise leave it out.
    not stop PASS; `--no-filler-exemption` counts it. A missing or extra word under
    music: transcribe that line's own audio file alone; if it reads right there, the
    STT was disturbed by the music, not a misreading.
-   A real recording (interview, vlog, the user's own take) still at CHECK: run the
+   A real recording (interview, vlog, the user's own take) has no script it was made
+   from: pass `--human-source` with the proofread subtitles as `--script` (`.srt` or
+   `.txt`). Step 3 is then judged by the share of subtitle characters that differ
+   from the STT text (fillers and `--same-sound` pairs not counted): up to 5% is
+   PASS with the differences printed as notes, 5–30% is CHECK, above 30% is
+   `UNVERIFIED` (exit 4): STT and the subtitles disagree too much for STT to judge.
+   For a dialect, strong accent or heavy code-switching add
+   `--stt-unreliable "<reason>"`: the rate is still printed but the result is
+   `UNVERIFIED` with that reason whatever the rate. UNVERIFIED is not a pass and
+   not a work list: report it with its reason and have a person listen against the
+   subtitles. Step 4 and `--engine` do not apply to a real recording.
+   A real recording at CHECK: run the
    check on the clean voice used in the edit as well; a difference at the same spot
    in both comes from the STT or the speaker, not the edit. Under loud music, split
    the voice out of the finished file first (`media-asset-kit` `media_kit.py stems`)
@@ -1049,10 +1087,13 @@ first, otherwise leave it out.
    difference in the mix is music masking. Never pass a synthetic or cloned voice
    this way: its clean file carries the same misreading.
 4. Listening list: Misread Words step 7; the script prints those lines.
-5. Loudness and true peak, when `--loudness` gives the target.
+5. Loudness and true peak, when `--loudness` gives the target. The true-peak ceiling
+   is −1.5 dBTP (`scripts/delivery_limits.py`, the one place it is written; the clone
+   limiter uses the same number); `--peak-max` overrides it for one run.
 
 Send only on `RESULT PASS` (exit 0); `CHECK` (exit 3) leaves differences to look at;
-`FAIL` (exit 1) means fix and render again. The delivery report gives the RESULT
+`FAIL` (exit 1) means fix and render again; `UNVERIFIED` (exit 4, `--human-source` only)
+means STT could not judge and a person must listen. The delivery report gives the RESULT
 line, the STT engine, the filler lines and the listening list. Checks 1 and 2 need separate line files
 (assembled narration); dialogue spoken inside generated video clips (H3) gets 3–5.
 
@@ -1851,6 +1892,14 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_BREEZE_VOICE_PY_B9E219E9A0
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/breeze_voice.py"
+
+# voice-reply/scripts/delivery_limits.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/delivery_limits.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/delivery_limits.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_DELIVERY_LIMITS_PY_ECE856A917'
+"""Numbers that voice_reply.py and verify_voice_delivery.py must agree on. Change them here only."""
+
+TRUE_PEAK_MAX_DB = -1.5   # dBTP ceiling for a delivered voice file: the clone limiter aims under it, the check fails above it
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_DELIVERY_LIMITS_PY_ECE856A917
 
 # voice-reply/scripts/drama3_local.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py")"
@@ -3031,6 +3080,221 @@ function run(argv) {
 }
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_MACOS_VOICE_JS_3829388D61
 
+# voice-reply/scripts/spoken_text.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/spoken_text.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/spoken_text.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_SPOKEN_TEXT_PY_9D295834FC'
+#!/usr/bin/env python3
+"""Write digits and a few symbols the way they are said in Taiwan Mandarin, before a cloned voice reads them.
+
+Why: the local clone engines guess at Arabic numerals. Measured 2027-01-01 on Ming with a consented
+profile: "5.1%" came out as another number with no 百分之, twice, on two STT engines; the same line
+written 百分之五點一 was read right. voice_reply.py calls spoken_numbers() on the clone route only
+(--breeze-profile); --keep-digits sends the text as written.
+
+Only text is changed here; nothing is synthesized. What is rewritten:
+
+  percent      5.1% -> 百分之五點一      10-20% -> 百分之十到二十      3‰ -> 千分之三
+  decimal      0.81 -> 零點八一          3.12.1 -> 三點十二點一
+  year, date   2027年 -> 二零二七年       2027/01/05, 2027-01-05 -> 二零二七年一月五日
+  time         14:30 -> 十四點三十分      9:05 -> 九點零五分     8:00 -> 八點整
+  ratio        3:2 -> 三比二
+  money        NT$1,200 -> 新臺幣一千兩百元   US$5 -> 五美元   $30 -> 三十元
+  fraction     3/4 -> 四分之三 (only when the top is smaller: 24/7 stays)
+  range        3~5 -> 三到五             10-20人 -> 十到二十人 (a plain hyphen only before a Chinese character)
+  temperature  25°C -> 攝氏二十五度       -5℃ -> 攝氏零下五度
+  size         1920×1080 -> 一千九百二十乘一千零八十
+  by letters   GPT-4 -> GPT四   M4 -> M四   4K -> 四K   RTX 4090 -> RTX 四零九零   B2B -> B to B
+  plain        1,200 -> 一千兩百   2個 -> 兩個   第2 -> 第二   0912345678 -> 零九一二三四五六七八
+
+Left as written: web addresses, e-mail addresses, and anything inside [...] or <...> (engine markup
+such as tone tags). Full-width digits and ％ count as their half-width forms.
+A chain of digits joined by hyphens that is not a date (02-2345-6789) is read digit by digit.
+"""
+from __future__ import annotations
+
+import re
+
+DIGITS = "零一二三四五六七八九"
+FULLWIDTH = str.maketrans("０１２３４５６７８９％", "0123456789%")
+PROTECTED = re.compile(r"\[[^\]\n]*\]|<[^>\n]*>|(?:https?://|www\.)[!-~]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# 2 before one of these is said 兩 (兩個, 兩次, 兩公里); before 月, 號, 樓 or after 第 it stays 二
+MEASURES = ("個", "次", "位", "天", "年", "週", "周", "小時", "分鐘", "秒", "種", "倍", "張", "支", "本", "台", "臺", "部",
+            "件", "項", "條", "篇", "頁", "段", "句", "組", "名", "人", "隻", "公里", "公尺", "公斤", "公分", "塊", "元",
+            "萬", "千", "百", "億", "兆", "點", "場", "堂", "節", "步", "輪", "層", "顆", "片", "杯", "碗", "倍", "成",
+            "格", "行", "列", "欄", "題", "門", "家", "間", "首", "集", "季", "代", "類", "款", "套", "批", "筆", "回")
+NUM = r"\d[\d,]*(?:\.\d+)?"
+CURRENCIES = (("NT$", "新臺幣", "元"), ("NTD", "新臺幣", "元"), ("TWD", "新臺幣", "元"), ("US$", "", "美元"), ("USD", "", "美元"),
+              ("$", "", "元"), ("€", "", "歐元"), ("¥", "", "日圓"), ("£", "", "英鎊"))
+TO_WORDS = {"B2B": "B to B", "B2C": "B to C", "C2C": "C to C", "P2P": "P to P", "O2O": "O to O", "D2C": "D to C", "G2B": "G to B"}
+
+
+def digit_by_digit(text: str) -> str:
+    return "".join(DIGITS[int(c)] if c.isdigit() else c for c in text)
+
+
+def _section(n: int, liang: bool) -> str:
+    """1..9999 in Chinese. liang: a leading 2 before 百 or 千 is said 兩."""
+    out, zero = "", False
+    for value, unit in ((1000, "千"), (100, "百"), (10, "十"), (1, "")):
+        q, n = divmod(n, value)
+        if q:
+            digit = "兩" if (q == 2 and unit in ("千", "百") and liang) else DIGITS[q]
+            out += ("零" if zero and out else "") + digit + unit
+            zero = False
+        elif out:
+            zero = True
+    return out
+
+
+def cardinal(n: int, liang: bool = True) -> str:
+    """0 -> 零, 10 -> 十, 105 -> 一百零五, 200 -> 兩百, 12000 -> 一萬兩千, 100000000 -> 一億."""
+    if n == 0:
+        return "零"
+    if n >= 10 ** 16:
+        return digit_by_digit(str(n))
+    parts, units, need_zero = [], ("", "萬", "億", "兆"), False
+    groups = []
+    while n:
+        n, rest = divmod(n, 10000)
+        groups.append(rest)
+    for idx in range(len(groups) - 1, -1, -1):
+        rest = groups[idx]
+        if not rest:
+            need_zero = bool(parts)
+            continue
+        words = _section(rest, liang)
+        if rest == 2 and idx and liang:
+            words = "兩"
+        if parts and (need_zero or rest < 1000):
+            words = "零" + words
+        parts.append(words + units[idx])
+        need_zero = False
+    out = "".join(parts)
+    return out[1:] if out.startswith("一十") else out
+
+
+def number(text: str, liang: bool = True) -> str:
+    """A number as written (commas, an optional decimal part) -> as said. A leading zero or a very long
+    run of digits (a phone number, a code) is read digit by digit."""
+    text = text.replace(",", "")
+    whole, _, frac = text.partition(".")
+    if frac:
+        return (cardinal(int(whole), liang) if whole else "零") + "點" + digit_by_digit(frac)
+    if (len(whole) > 1 and whole.startswith("0")) or len(whole) >= 11:
+        return digit_by_digit(whole)
+    return cardinal(int(whole), liang)
+
+
+def _year(text: str) -> str:
+    return digit_by_digit(text) if len(text) == 4 and 1000 <= int(text) <= 2999 else cardinal(int(text), False)
+
+
+def _date(m: re.Match) -> str:
+    year, month, day = m.group(1), int(m.group(2)), int(m.group(3))
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return m.group(0)
+    return f"{_year(year)}年{cardinal(month, False)}月{cardinal(day, False)}日"
+
+
+def _time(m: re.Match) -> str:
+    hour, minute, second = int(m.group(1)), m.group(2), m.group(3)
+    if hour > 24 or int(minute) > 59 or (second and int(second) > 59):
+        return m.group(0)
+    out = ("兩" if hour == 2 else cardinal(hour, False)) + "點"
+    if int(minute) == 0 and not second:
+        return out + "整"
+    out += ("零" if 0 < int(minute) < 10 else "") + cardinal(int(minute), False) + "分"
+    if second:
+        out += ("零" if 0 < int(second) < 10 else "") + cardinal(int(second), False) + "秒"
+    return out
+
+
+def _money(m: re.Match) -> str:
+    for mark, before, after in CURRENCIES:
+        if m.group(1).upper() == mark:
+            return before + number(m.group(2)) + after
+    return m.group(0)
+
+
+def _by_letters(digits: str) -> str:
+    """A number stuck to Latin letters: up to two digits as a number (GPT四, iPhone 十五), longer digit by digit."""
+    if "." in digits:
+        return number(digits, liang=False)
+    return cardinal(int(digits), False) if len(digits) <= 2 and not digits.startswith("0") else digit_by_digit(digits)
+
+
+def _plain(m: re.Match) -> str:
+    text, after, before = m.group(0), m.string[m.end():m.end() + 4].lstrip(" ")[:2], m.string[:m.start()].rstrip(" ")[-1:]
+    if text.replace(",", "") == "2" and before != "第" and after.startswith(MEASURES) and not after.startswith(("月", "號", "日", "樓")):
+        return "兩"
+    if text.count(".") == 0 and "," not in text and re.fullmatch(r"\d", text):
+        return DIGITS[int(text)]
+    return number(text)
+
+
+def _rewrite(text: str) -> str:
+    t = text.translate(FULLWIDTH)
+    for word, said in TO_WORDS.items():
+        t = re.sub(rf"(?<![A-Za-z0-9]){word}(?![A-Za-z0-9])", said, t)
+    # dates and years
+    t = re.sub(r"(?<![\d/-])(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?![\d/-])", _date, t)
+    t = re.sub(r"(?<!\d)(\d{4})(?=\s*年(?![前後來內間之以]|歷史))", lambda m: _year(m.group(1)), t)
+    # phone-like chains (after dates): digit by digit, a short pause where the hyphen was
+    t = re.sub(r"(?<![\d\-A-Za-z])\d+(?:-\d+){2,}(?![\d\-])|(?<![\d\-A-Za-z])0\d+-\d{4,}(?![\d\-])",
+               lambda m: digit_by_digit(m.group(0)).replace("-", " "), t)
+    # time of day, then ratios
+    t = re.sub(r"(?<![\d.])(?<!\d[:：])(\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?(?![\d:：])", _time, t)
+    t = re.sub(r"(?<![\d.])(?<!\d[:：])(\d{1,3})[:：](\d{1,3})(?![\d:：])", lambda m: number(m.group(1), False) + "比" + number(m.group(2), False), t)
+    # temperature
+    t = re.sub(rf"(?<![\dA-Za-z])(-)?({NUM})\s*(?:°C|℃)",
+               lambda m: "攝氏" + ("零下" if m.group(1) else "") + number(m.group(2)) + "度", t)
+    # percent and per mille, ranges first
+    t = re.sub(rf"({NUM})\s*[-–~～]\s*({NUM})\s*%", lambda m: "百分之" + number(m.group(1), False) + "到" + number(m.group(2), False), t)
+    t = re.sub(rf"({NUM})\s*%", lambda m: "百分之" + number(m.group(1), False), t)
+    t = re.sub(rf"({NUM})\s*‰", lambda m: "千分之" + number(m.group(1), False), t)
+    # money
+    t = re.sub(rf"(NT\$|NTD|TWD|US\$|USD|\$|€|¥|£)\s*({NUM})", _money, t, flags=re.I)
+    # size
+    t = re.sub(rf"({NUM})\s*[×xX*]\s*({NUM})(?![A-Za-z])", lambda m: number(m.group(1)) + "乘" + number(m.group(2)), t)
+    # fractions
+    t = re.sub(r"(?<![\d/.])(\d{1,3})/(\d{1,3})(?![\d/.])",
+               lambda m: m.group(0) if int(m.group(1)) >= int(m.group(2)) else cardinal(int(m.group(2)), False) + "分之" + cardinal(int(m.group(1)), False), t)
+    # ranges: ~ and – always, a plain hyphen only before a Chinese character
+    t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})\s*[–~～]\s*({NUM})(?![\d.\-])", lambda m: number(m.group(1)) + "到" + number(m.group(2)), t)
+    t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})-({NUM})(?=[㐀-鿿])", lambda m: number(m.group(1)) + "到" + number(m.group(2)), t)
+    # numbers stuck to Latin letters (before or after, with an optional hyphen or space before)
+    t = re.sub(r"(?<=[A-Za-z])(-| ?)(\d+(?:\.\d+)*)(?![\d,.]*\s*[㐀-鿿%])", lambda m: (" " if m.group(1) == " " else "")
+               + (_by_letters(m.group(2)) if m.group(2).count(".") <= 1 else "點".join(cardinal(int(p), False) for p in m.group(2).split("."))), t)
+    t = re.sub(r"(?<![\d.,])(\d+)(?=[A-Za-z])", lambda m: _by_letters(m.group(1)), t)
+    # version-like a.b.c, then everything left
+    t = re.sub(r"(?<![\d.])\d+(?:\.\d+){2,}(?![\d.])", lambda m: "點".join(cardinal(int(p), False) for p in m.group(0).split(".")), t)
+    t = re.sub(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", _plain, t)
+    return t
+
+
+def spoken_numbers(text: str) -> str:
+    """The text with digits and the symbols listed above written as they are said. Protected spans are kept."""
+    out, pos = [], 0
+    for m in PROTECTED.finditer(text):
+        out.append(_rewrite(text[pos:m.start()]) if re.search(r"[\d０-９]", text[pos:m.start()]) else text[pos:m.start()])
+        out.append(m.group(0))
+        pos = m.end()
+    tail = text[pos:]
+    out.append(_rewrite(tail) if re.search(r"[\d０-９]", tail) else tail)
+    return "".join(out)
+
+
+def count_changes(before: str, after: str) -> int:
+    """How many numbers were rewritten (for the one-line note; the text itself is never printed)."""
+    token = r"[\d０-９][\d０-９.,:：/]*"
+    return max(0, len(re.findall(token, before)) - len(re.findall(token, after)))
+
+
+if __name__ == "__main__":
+    import sys
+    sys.stdout.write(spoken_numbers(sys.stdin.read()))
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_SPOKEN_TEXT_PY_9D295834FC
+
 # voice-reply/scripts/verify_voice_delivery.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VERIFY_VOICE_DELIVERY_PY_181390A7CE'
@@ -3052,12 +3316,27 @@ This script runs the checks that do catch them:
                   filler and not counted; --no-filler-exemption counts it
   4. listen       script lines holding a word from the reading table's local records
                   (Misread Words step 7): a person must hear these before delivery
-  5. loudness     integrated loudness and true peak, only when --loudness is given
+  5. loudness     integrated loudness and true peak, only when --loudness is given. The true-peak
+                  ceiling is delivery_limits.TRUE_PEAK_MAX_DB unless --peak-max says otherwise
+
+A real recording (--human-source): the voice is a person, not a synthesizer, so there is no script it
+was made from. --script is then the proofread subtitles or transcript (.txt or .srt), and step 3 asks
+"do the subtitles say what STT hears", judged by the share of the subtitle characters that differ
+(fillers and --same-sound pairs not counted):
+    at most 5%     PASS; the differences are printed as notes (STT and a real speaker never agree fully)
+    5% to 30%      CHECK; look at each difference
+    above 30%      UNVERIFIED: STT and the subtitles disagree too much for STT to judge either of them
+--stt-unreliable REASON (dialect, strong accent, heavy code-switching): STT still runs and its rate is
+printed, but step 3 ends UNVERIFIED with that reason whatever the rate: a person has to listen.
+UNVERIFIED is neither a pass nor a list to work through; report it with its reason. Steps 1, 2 and 5
+run as usual; step 4 (misreadings recorded for TTS engines) and --engine do not apply.
 
 Inputs (all optional except that something must be checked):
   --media FILE               finished audio or video
-  --hyperframes DIR          read line files and start times from DIR/index.html <audio> clips
-                             whose id starts with --audio-prefix (default "vo-")
+  --hyperframes DIR          read line files and start times from DIR/index.html <audio> clips whose
+                             id starts with "vo-" or reads "el-...-voice" (code-animation-video);
+                             --audio-prefix P takes only ids starting with P. No such clip: the run
+                             says NOT MEASURED for steps 1 and 2 and ends FAIL, never a silent pass
   --line WAV@START           a line file and its start time in seconds (repeatable)
   --script TXT               the script, one sentence per line, same order as the lines
   --engine NAME              apply reading-table swaps whose engine cell contains NAME (e.g. ming)
@@ -3068,8 +3347,10 @@ Inputs (all optional except that something must be checked):
                              faster-whisper) and nothing is uploaded, even when a standing cloud-consent
                              file or STT_ALLOW_CLOUD is set
 
-Exit: 0 PASS, 1 FAIL, 2 usage error, 3 CHECK (only transcript differences left to look at).
-The last line is always `RESULT PASS|CHECK|FAIL listen=<n> diffs=<n> fillers=<n>`.
+Exit: 0 PASS, 1 FAIL, 2 usage error, 3 CHECK (only transcript differences left to look at),
+4 UNVERIFIED (--human-source only: STT cannot judge this recording; FAIL still wins over it).
+The last line is always `RESULT PASS|CHECK|FAIL|UNVERIFIED listen=<n> diffs=<n> fillers=<n>`; with
+--human-source it also carries `diff_rate=<percent>` and, when UNVERIFIED, `reason=<why>`.
 Needs ffmpeg and numpy (`python-tools-python` has both).
 """
 import argparse
@@ -3087,6 +3368,9 @@ except ImportError:  # pragma: no cover
     sys.exit("numpy is missing: run this with python-tools-python")
 
 HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True  # no __pycache__ beside the scripts: the skill folder is synced
+sys.path.insert(0, str(HERE))
+from delivery_limits import TRUE_PEAK_MAX_DB  # noqa: E402
 SYNC_ROOT = HERE.parents[2]
 DEFAULT_TABLE = SYNC_ROOT / "knowledge" / "讀音換字表.md"
 STT = SYNC_ROOT / "skills" / "video-processing-automation" / "scripts" / "transcribe_preferred.py"
@@ -3103,6 +3387,10 @@ END_PARTICLES = set("呢吧啦耶嘛呀囉喔哦啊欸咧唷喲")   # close a cl
 START_FILLERS = set("嗯欸哦喔啊哎唉呃哇齁吼噢")       # open a clause
 HEARD_PARTICLES = END_PARTICLES | START_FILLERS | set("了也恩嘍咯羅阿誒")
 MAX_FILLER = 2
+VOICE_ID = re.compile(r"vo-.*|el-.*-voice")   # voice-reply's own naming, and code-animation-video's explainer_build.py
+HUMAN_PASS_RATE = 0.05         # --human-source: up to this share of differing subtitle characters is PASS
+HUMAN_UNVERIFIED_RATE = 0.30   # above this STT and the subtitles disagree too much for STT to be the judge
+EXIT = {"PASS": 0, "FAIL": 1, "CHECK": 3, "UNVERIFIED": 4}
 
 
 def load(path, sr):
@@ -3148,14 +3436,28 @@ def edge_faults(wav):
     return faults
 
 
-def hyperframes_lines(folder, prefix):
+def hyperframes_lines(folder, prefix=None):
+    """(line file, start) for every voice clip, and the ids of the other <audio> clips (for the message
+    when nothing matched). prefix None: both known namings (VOICE_ID); a prefix: only ids starting with it."""
     page = (Path(folder) / "index.html").read_text(encoding="utf-8")
-    lines = []
+    lines, others = [], []
     for tag in re.findall(r"<audio\b[^>]*>", page):
         attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
-        if attrs.get("id", "").startswith(prefix) and "src" in attrs and "data-start" in attrs:
+        ident = attrs.get("id", "")
+        wanted = ident.startswith(prefix) if prefix is not None else bool(VOICE_ID.fullmatch(ident))
+        if wanted and "src" in attrs and "data-start" in attrs:
             lines.append((Path(folder) / html.unescape(attrs["src"]), float(attrs["data-start"])))
-    return sorted(lines, key=lambda x: x[1])
+        else:
+            others.append(ident or "(no id)")
+    return sorted(lines, key=lambda x: x[1]), others
+
+
+def script_lines(path):
+    """The script, one sentence per line. An .srt gives its text lines (numbers and time lines dropped)."""
+    rows = [l.strip() for l in Path(path).read_text(encoding="utf-8-sig").splitlines() if l.strip()]
+    if str(path).lower().endswith(".srt"):
+        rows = [l for l in rows if not re.fullmatch(r"\d+", l) and "-->" not in l]
+    return rows
 
 
 def reading_table(path):
@@ -3284,12 +3586,18 @@ def filler_diff(tag, want, got, i1, i2, j1, j2, edges):
 def compare(sent, heard, pairs, exempt_fillers=True):
     """Step 3 without STT: the script (reading-table swaps applied, one sentence per line) against the STT
     text. Returns (differences, excused fillers, STT hallucinations removed), each difference printable."""
+    return compare_counted(sent, heard, pairs, exempt_fillers)[:3]
+
+
+def compare_counted(sent, heard, pairs, exempt_fillers=True):
+    """compare() plus (characters that differ, characters in the script): the share --human-source judges by.
+    A difference counts the longer of its two sides; excused fillers and homophones count nothing."""
     want, got = norm(regional(sent)), norm(heard)
     ignored = [h for h in HALLUCINATIONS if norm(h) in got]   # got has lost its dots and spaces: so must h
     for h in ignored:
         got = got.replace(norm(h), "")
     edges = clause_edges(sent) if exempt_fillers else None
-    diffs, fillers = [], []
+    diffs, fillers, changed = [], [], 0
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
         if tag == "equal" or (tag == "replace" and excused(want, got, i1, i2, j1, j2, pairs)):
             continue   # a homophone the caller already checked; only this spot is excused
@@ -3298,14 +3606,24 @@ def compare(sent, heard, pairs, exempt_fillers=True):
             fillers.append(line)
         else:
             diffs.append(line)
-    return diffs, fillers, ignored
+            changed += max(i2 - i1, j2 - j1)
+    return diffs, fillers, ignored, changed, len(want)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=__doc__.split("\n", 1)[1],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--media")
     ap.add_argument("--hyperframes")
-    ap.add_argument("--audio-prefix", default="vo-")
+    ap.add_argument("--audio-prefix", default=None,
+                    help='only <audio> ids starting with this; default: "vo-..." and "el-...-voice"')
+    ap.add_argument("--human-source", action="store_true",
+                    help="the voice is a real recording: --script is the proofread subtitles (.txt or .srt), "
+                         f"judged by difference rate (PASS up to {HUMAN_PASS_RATE:.0%}%, CHECK up to "
+                         f"{HUMAN_UNVERIFIED_RATE:.0%}%, above that UNVERIFIED, exit 4)")
+    ap.add_argument("--stt-unreliable", metavar="REASON",
+                    help="with --human-source: STT cannot be trusted on this speaker (dialect, accent); "
+                         "step 3 ends UNVERIFIED with this reason instead of PASS or CHECK")
     ap.add_argument("--line", action="append", default=[])
     ap.add_argument("--script")
     ap.add_argument("--engine")
@@ -3317,16 +3635,24 @@ def main(argv=None):
     ap.add_argument("--no-filler-exemption", action="store_true",
                     help="count a dropped, added or rewritten sentence particle as a difference too")
     ap.add_argument("--loudness", type=float)
-    ap.add_argument("--peak-max", type=float, default=-1.5)
+    ap.add_argument("--peak-max", type=float, default=TRUE_PEAK_MAX_DB,
+                    help=f"true-peak ceiling in dBTP (default {TRUE_PEAK_MAX_DB}, from delivery_limits.py)")
     a = ap.parse_args(argv)
 
-    lines = hyperframes_lines(a.hyperframes, a.audio_prefix) if a.hyperframes else []
+    if a.stt_unreliable is not None and not a.human_source:
+        ap.error("--stt-unreliable goes with --human-source")
+    if a.stt_unreliable is not None and len(a.stt_unreliable.strip()) < 2:
+        ap.error("--stt-unreliable needs the reason in words (for example: 河南口音)")
+    if a.human_source and a.engine:
+        ap.error("--engine is for a synthesized voice; a real recording (--human-source) has no engine swaps")
+    lines, other_ids = hyperframes_lines(a.hyperframes, a.audio_prefix) if a.hyperframes else ([], [])
+    unmeasured = bool(a.hyperframes) and not lines
     for item in a.line:
         wav, _, start = item.rpartition("@")
         if not wav:
             ap.error(f"--line needs WAV@START, got {item}")
         lines.append((Path(wav), float(start)))
-    script = [l.strip() for l in Path(a.script).read_text(encoding="utf-8").splitlines() if l.strip()] if a.script else []
+    script = script_lines(a.script) if a.script else []
     if not (lines or a.media or script):
         ap.error("nothing to check: give --media, --hyperframes, --line or --script")
     for wav, _ in lines:
@@ -3334,7 +3660,17 @@ def main(argv=None):
             ap.error(f"line file not found: {wav}")
 
     fail, diffs, fillers, listen = False, [], [], []
+    rate, unverified = None, None   # --human-source: share of differing characters, and why STT cannot judge
     rows = reading_table(Path(a.table))
+
+    if unmeasured:
+        wanted = f'starting with "{a.audio_prefix}"' if a.audio_prefix is not None else 'like "vo-..." or "el-...-voice"'
+        seen = ", ".join(other_ids[:6]) + (" ..." if len(other_ids) > 6 else "") if other_ids else "none at all"
+        print(f"1) heads and tails of each line: NOT MEASURED. {Path(a.hyperframes) / 'index.html'} has no <audio> "
+              f"clip with an id {wanted} that carries src and data-start (audio ids there: {seen}).")
+        print("2) each line once, at its start time: NOT MEASURED for the same reason. "
+              "Name the prefix with --audio-prefix, or give the lines with --line WAV@START.")
+        fail = True
 
     if lines:
         print("1) heads and tails of each line")
@@ -3373,22 +3709,45 @@ def main(argv=None):
         heard, engine = transcribe(a.media, a.allow_cloud)
         print(f"   {engine}")
         sent = "\n".join(script)   # a line break is a clause edge, and 3 / 2 on two lines stay two numbers
+        if a.human_source:
+            print("   real recording: the script is the proofread subtitles; judged by difference rate")
         if a.engine:
             for word, sent_as, eng in rows:
                 if a.engine.lower() in eng.lower():
                     sent = sent.replace(word, sent_as)
         pairs = {tuple(p.split("=", 1)) for p in a.same_sound.split(",") if "=" in p}   # (heard, script)
-        diffs, fillers, ignored = compare(sent, heard, pairs, not a.no_filler_exemption)
+        diffs, fillers, ignored, changed, total = compare_counted(sent, heard, pairs, not a.no_filler_exemption)
         for h in ignored:
             print(f"   ignored STT hallucination on music: {h}")
         for d in diffs:
             print("   " + d)
         for d in fillers:
             print("   filler, not counted: " + d)
-        print("   ok: transcript matches the script" if not diffs else
-              "   CHECK: listen to or reason about each difference; a homophone STT wrote differently can go in --same-sound")
+        if a.human_source:
+            rate = changed / total if total else 1.0
+            print(f"   difference rate {rate:.1%} ({changed} of {total} subtitle characters)")
+            if a.stt_unreliable is not None:
+                unverified = f"STT declared unreliable for this recording: {' '.join(a.stt_unreliable.split())}"
+            elif not total:
+                unverified = "the subtitles have no text to compare"
+            elif rate > HUMAN_UNVERIFIED_RATE:
+                unverified = (f"STT and the subtitles differ on {rate:.0%} of the characters (over {HUMAN_UNVERIFIED_RATE:.0%}): "
+                              "STT cannot follow this speaker, or the subtitles belong to another take")
+            if unverified:
+                print(f"   UNVERIFIED: {unverified}. A person has to listen against the subtitles; "
+                      "this is not a pass and the differences above are not a work list.")
+            elif rate <= HUMAN_PASS_RATE:
+                print(f"   ok: within {HUMAN_PASS_RATE:.0%}; the differences above are notes (STT against a real speaker)")
+            else:
+                print(f"   CHECK: above {HUMAN_PASS_RATE:.0%}; look at each difference, fix the subtitles where STT is right, "
+                      "put checked homophones in --same-sound")
+        else:
+            print("   ok: transcript matches the script" if not diffs else
+                  "   CHECK: listen to or reason about each difference; a homophone STT wrote differently can go in --same-sound")
 
-    if script:
+    if script and a.human_source:
+        print("4) lines a person must hear: skipped (the reading table records TTS misreadings, not a real speaker)")
+    elif script:
         print("4) lines a person must hear (reading-table local records, Misread Words step 7)")
         listen = [(n, word, line, eng) for n, line in enumerate(script, 1) for word, _, eng in rows if word in line]
         for n, word, line, eng in listen:
@@ -3406,9 +3765,17 @@ def main(argv=None):
         fail |= not good
         print(f"   {lufs} LUFS (target {a.loudness}±1), true peak {peak} dBFS (max {a.peak_max}) {'ok' if good else 'FAIL'}")
 
-    status = "FAIL" if fail else ("CHECK" if diffs else "PASS")
-    print(f"RESULT {status} listen={len(listen)} diffs={len(diffs)} fillers={len(fillers)}")
-    return {"PASS": 0, "FAIL": 1, "CHECK": 3}[status]
+    if fail:
+        status = "FAIL"
+    elif unverified:
+        status = "UNVERIFIED"
+    elif rate is not None:
+        status = "PASS" if rate <= HUMAN_PASS_RATE else "CHECK"
+    else:
+        status = "CHECK" if diffs else "PASS"
+    extra = "" if rate is None else f" diff_rate={rate:.1%}" + (f" reason={unverified}" if status == "UNVERIFIED" else "")
+    print(f"RESULT {status} listen={len(listen)} diffs={len(diffs)} fillers={len(fillers)}{extra}")
+    return EXIT[status]
 
 
 if __name__ == "__main__":
@@ -3500,7 +3867,13 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+import wave
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # no __pycache__ beside the scripts: the skill folder is synced
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # spoken_text.py sits beside this file
+import spoken_text  # noqa: E402
+from delivery_limits import TRUE_PEAK_MAX_DB as CLONE_PEAK_MAX_DB  # noqa: E402  (one number, shared with the delivery check)
 
 
 DEFAULT_EDGE_MALE_VOICE = "zh-TW-YunJheNeural"
@@ -3802,6 +4175,23 @@ def parse_args() -> argparse.Namespace:
             "to see why an engine fails instead of hearing another voice."
         ),
     )
+    parser.add_argument(
+        "--keep-digits",
+        action="store_true",
+        help=(
+            "Clone route (--breeze-profile) only: send the text as written. By default digits, percent, "
+            "decimals, years, times, money, fractions and ranges are first written the way they are said "
+            "(5.1%% -> 百分之五點一; see spoken_text.py), because the clone engines misread them."
+        ),
+    )
+    parser.add_argument(
+        "--no-peak-limit",
+        action="store_true",
+        help=(
+            f"Clone route only: leave the local clone's WAV as the engine wrote it. By default a take whose "
+            f"true peak is above {CLONE_PEAK_MAX_DB} dBTP is run through ffmpeg's limiter (nothing else is changed)."
+        ),
+    )
     parser.add_argument("--no-stream", action="store_true", help="Skip Edge-TTS streaming and use whole-file mode.")
     parser.add_argument("--rate", default=os.environ.get("VOICE_REPLY_RATE", "+0%"), help="Edge-TTS rate, e.g. +0%%, -10%%, +15%%.")
     parser.add_argument("--volume", default=os.environ.get("VOICE_REPLY_VOLUME", "+0%"), help="Edge-TTS volume, e.g. +0%%, -20%%.")
@@ -4029,6 +4419,7 @@ def voxcpm2_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         empty = empty_take(target, "voxcpm2")  # exit 0 without writing: --out keeps its earlier take
         if empty:
             return False, empty
+        print(limit_clone_peak(target, args), file=sys.stderr)
         if keep_file:
             publish(target, place)
             warning = git_unignored_warning(Path(args.out).expanduser())
@@ -4479,6 +4870,74 @@ def convert_take(master: Path, final: Path, prefix: str) -> tuple[bool, str]:
         ready.unlink(missing_ok=True)
 
 
+PEAK_LINE = re.compile(r"Peak:\s+(-?[\d.]+|-?inf) dBFS")
+PEAK_STEP_DB = 0.5   # the limiter is set this far under the ceiling, then lower again if the result still reads above it
+PEAK_TRIES = 4
+WAV_CODECS = {2: "pcm_s16le", 3: "pcm_s24le", 4: "pcm_s32le"}
+
+
+def true_peak_db(path: Path) -> float | None:
+    """True peak of an audio file in dBTP (ffmpeg ebur128, 4x oversampled); None when it cannot be measured."""
+    if not shutil.which("ffmpeg"):
+        return None
+    try:
+        done = engine_run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=peak=true",
+                           "-f", "null", "-"], capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = PEAK_LINE.findall(done.stderr.split("Summary:")[-1]) if "Summary:" in done.stderr else []
+    if not found:
+        return None
+    return float("-inf") if "inf" in found[-1] else float(found[-1])
+
+
+def limit_clone_peak(path: Path, args: argparse.Namespace) -> str:
+    """Hold a local clone's WAV take under CLONE_PEAK_MAX_DB dBTP, in place, before it is published or played.
+
+    Measured 2027-01-01: Ming's clone takes sat at 0.0 dBFS with full-scale samples, so they failed the
+    delivery check and clipped once raised to the loudness target. Only ffmpeg's limiter runs (at 4x the
+    sample rate, so peaks between samples count); a take already under the ceiling is not rewritten at all.
+    Length, sample rate, channels and sample width stay as they were. Returns one line for stderr (the mode= line
+    stays as it was: callers compare it between lines and read output= to its end)."""
+    if getattr(args, "no_peak_limit", False):
+        return "peak-limit=off"
+    try:
+        with wave.open(str(path), "rb") as handle:
+            rate, width, frames = handle.getframerate(), handle.getsampwidth(), handle.getnframes()
+    except (wave.Error, EOFError, OSError):
+        return "peak-limit=skipped:not-a-pcm-wav"
+    codec = WAV_CODECS.get(width)
+    before = true_peak_db(path)
+    if before is None or codec is None or not frames:
+        return "peak-limit=skipped:" + ("no-ffmpeg-or-unmeasured" if before is None else "sample-width")
+    if before <= CLONE_PEAK_MAX_DB:
+        return f"peak-limit=not-needed true-peak={before:.1f}dBTP"
+    ready = engine_temp(".voice-reply-limit-", ".wav", path.parent)
+    try:
+        for attempt in range(1, PEAK_TRIES + 1):
+            ceiling = 10 ** ((CLONE_PEAK_MAX_DB - PEAK_STEP_DB * attempt) / 20)
+            for latency in (":latency=true", ""):   # an older ffmpeg has no latency option
+                chain = (f"aresample={rate * 4},alimiter=limit={ceiling:.5f}:level=false:attack=5:release=50{latency},"
+                         f"aresample={rate},apad=whole_len={frames},atrim=end_sample={frames}")
+                done = engine_run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-af", chain, "-c:a", codec,
+                                   "-f", "wav", str(ready)], capture_output=True, text=True, timeout=600)
+                if done.returncode == 0 and ready.stat().st_size:
+                    break
+            else:
+                return f"peak-limit=failed:ffmpeg true-peak={before:.1f}dBTP"
+            after = true_peak_db(ready)
+            if after is not None and after <= CLONE_PEAK_MAX_DB:
+                os.chmod(ready, stat.S_IMODE(path.stat().st_mode))
+                os.replace(ready, path)
+                return f"peak-limit={before:.1f}->{after:.1f}dBTP"
+        return f"peak-limit=failed:still-above-{CLONE_PEAK_MAX_DB} true-peak={before:.1f}dBTP"
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"peak-limit=failed:{type(exc).__name__} true-peak={before:.1f}dBTP"
+    finally:
+        ready.unlink(missing_ok=True)
+        ENGINE_TEMPS.discard(ready)
+
+
 def long_option(part: str, name: str) -> bool:
     """part is --name or --name=value, abbreviated the way argparse accepts it."""
     flag = part.split("=", 1)[0]
@@ -4523,14 +4982,16 @@ def media_kit_tts_problem(command: object) -> str | None:
 
 def gpu_engine_file(
     name: str, text: str, args: argparse.Namespace, ref_audio: str | None, ref_text: str | None,
-    require_local: bool = False, builtin_voice: str | None = None,
+    require_local: bool = False, builtin_voice: str | None = None, limit_peak: bool = False,
 ) -> tuple[bool, str]:
     """Ming 3.0 or BreezyVoice through the machine's own runner command.
 
     require_local: the text must stay on this machine, so a runner runs only when engines.json
     marks it "local": true (a Colab or remote GPU runner would send the text away).
     builtin_voice: narration only. A Ming built-in voice used when there is no reference voice;
-    the clone route never passes it, so a clone never turns into somebody else's voice."""
+    the clone route never passes it, so a clone never turns into somebody else's voice.
+    limit_peak: the clone route only. The take is held under CLONE_PEAK_MAX_DB before it is published
+    or played (limit_clone_peak); a runner that reuses its own checked output keeps that file untouched."""
     entry = load_engines_config().get(name) or {}
     if not isinstance(entry, dict) or entry.get("enabled") is not True:
         return False, f"{name}-off:{engines_config_path().name}"
@@ -4604,6 +5065,10 @@ def gpu_engine_file(
         engine_run(argv, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=timeout)
         if not target.is_file() or target.stat().st_size == 0:
             return False, f"{name}-no-output"  # an older --out is left as it was, never passed off as new
+        if limit_peak:
+            # a runner that proves a reused take by its checksum must find the file as it wrote it
+            print("peak-limit=skipped:runner-reuses-its-output" if keep_file and not place
+                  else limit_clone_peak(target, args), file=sys.stderr)
         if final:
             ok, reason = convert_take(target, final, "remote" if entry.get("local") is False else name)
             if not ok:
@@ -6805,6 +7270,15 @@ async def route(args: argparse.Namespace) -> int:
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
+    if args.breeze_profile and not getattr(args, "keep_digits", False):
+        # Every clone engine from here on reads this text: digits and symbols written as they are said
+        # (2027-01-01: Ming read "5.1%" wrong twice, 百分之五點一 right). Only the count is printed.
+        spoken = spoken_text.spoken_numbers(text)
+        if spoken != text:
+            print(f"clone-text=spoken-numbers rewritten={spoken_text.count_changes(text, spoken)} "
+                  "(--keep-digits sends the text as written)", file=sys.stderr)
+            text = spoken
+
     if args.breeze_profile and args.clone_engine != "auto":
         ok, msg = await off_loop(args.clone_engine, named_clone_file, text, args)
         print(msg, file=sys.stdout if ok else sys.stderr)
@@ -6862,7 +7336,7 @@ async def route(args: argparse.Namespace) -> int:
             if getattr(args, "local_clone_consent", False):
                 ok, msg = await off_loop(name, functools.partial(
                     gpu_engine_file, name, text, args, *refs,
-                    require_local=getattr(args, "clone_local_only", False)))
+                    require_local=getattr(args, "clone_local_only", False), limit_peak=True))
             else:
                 ok, msg = False, f"{name}-skipped:profile-lacks-local_clone_consent"
             if ok:
@@ -6985,7 +7459,298 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VOICE_REPLY_PY_AC7A3C8A16
-chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py"
+
+# voice-reply/scripts/tests/test_clone_path.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_clone_path.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_clone_path.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_CLONE_PATH_PY_4564DAAD37'
+#!/usr/bin/env python3
+"""The clone route of voice_reply.py (2027-01-01 field test): numbers are written as said before any clone
+engine gets the text, and a local clone's WAV is held under the true-peak ceiling. No voice is synthesized:
+engines are patched or are tiny scripts that copy a synthetic sine wave."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import io
+import json
+import math
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+import wave
+from argparse import Namespace
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS_DIR))
+os.environ.pop("FISH_API_KEY", None)
+import voice_reply as vr  # noqa: E402
+import delivery_limits  # noqa: E402
+
+TAKES = tempfile.TemporaryDirectory(prefix="voice-reply-takes-")
+FFMPEG = shutil.which("ffmpeg")
+
+
+def setUpModule() -> None:
+    os.environ["AGENT_DATA_HOME"] = TAKES.name   # notes about takes never land in this machine's own folder
+
+
+def sine(path: Path, level: float, seconds: float = 1.5, rate: int = 24000, square: bool = False) -> Path:
+    """A 16-bit mono test tone. level 1.0 with square=True sits on full scale (clipped), like the measured takes."""
+    frames = []
+    for n in range(int(seconds * rate)):
+        x = math.sin(2 * math.pi * 997 * n / rate) * level * (1.6 if square else 1.0)
+        frames.append(struct.pack("<h", int(max(-1.0, min(1.0, x)) * 32767)))
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        handle.writeframes(b"".join(frames))
+    return path
+
+
+def shape(path: Path) -> tuple:
+    with wave.open(str(path), "rb") as handle:
+        return handle.getframerate(), handle.getnchannels(), handle.getsampwidth(), handle.getnframes()
+
+
+def run_cli(*argv: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.object(sys, "argv", ["voice_reply.py", *argv]), mock.patch.dict(os.environ), \
+            mock.patch.object(vr, "prune_unplayed", mock.Mock(return_value=[]), create=True), \
+            contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        for name in [k for k in os.environ if k.startswith("VOICE_REPLY_")]:
+            del os.environ[name]
+        os.environ["VOICE_REPLY_FISH_KEY_FILE"] = "/nonexistent/fish_audio_api_key"  # secret-scan: allow (made-up test value)
+        code = asyncio.run(vr.run())
+    return code, out.getvalue(), err.getvalue()
+
+
+class CloneTextTests(unittest.TestCase):
+    """T7-1: only the clone route rewrites numbers; --keep-digits switches it off; other routes get the text as written."""
+
+    TEXT = "字錯率約 5.1%，共 2 次"
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        config = self.home / "engines.json"
+        config.write_text('{"ming": {"enabled": false}, "breezyvoice": {"enabled": false}}', encoding="utf-8")
+        for patcher in (mock.patch.object(vr, "engines_config_path", return_value=config),
+                        mock.patch.object(vr.Path, "home", return_value=self.home),
+                        mock.patch.object(vr, "no_player_stop", return_value=None)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        profile = self.home / ".codex/voxcpm2-voice-cloner/voices/P"
+        profile.mkdir(parents=True)
+        (profile / "breeze_voice.json").write_text(json.dumps({"gender": "male", "local_clone_consent": True}), encoding="utf-8")
+        self.seen: list = []
+
+    def clone(self, *extra: str):
+        def local(text, args):
+            self.seen.append(text)
+            return True, "mode=voxcpm2-local-clone voice=P device=auto output=<temp>"
+        with mock.patch.object(vr, "voxcpm2_clone_file", side_effect=local), \
+                mock.patch.object(vr, "breeze_file", mock.Mock(side_effect=AssertionError("cloud"))), \
+                mock.patch.object(vr, "fish_file", mock.Mock(side_effect=AssertionError("cloud"))):
+            return run_cli("--breeze-profile", "P", *extra, self.TEXT)
+
+    def test_clone_engine_gets_numbers_as_said(self) -> None:
+        code, out, err = self.clone()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.seen, ["字錯率約 百分之五點一，共 兩 次"])
+        self.assertIn("clone-text=spoken-numbers rewritten=2", err)
+        self.assertNotIn("5.1", out + err)          # the text itself is not echoed
+        self.assertNotIn("百分之", out + err)
+
+    def test_keep_digits_sends_the_text_as_written(self) -> None:
+        code, _, err = self.clone("--keep-digits")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.seen, [self.TEXT])
+        self.assertNotIn("clone-text=", err)
+
+    def test_text_without_digits_prints_no_note(self) -> None:
+        self.TEXT = "沒有數字的句子"
+        code, _, err = self.clone()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.seen, ["沒有數字的句子"])
+        self.assertNotIn("clone-text=", err)
+
+    def test_other_routes_are_not_rewritten(self) -> None:
+        for argv, target in ((("--engine", "say", "--voice-gender", "female"), "macos_local"),
+                             (("--engine", "breeze", "--voice-gender", "female", "--no-fallback"), "breeze_file")):
+            with self.subTest(target=target):
+                got = []
+                fake = mock.Mock(side_effect=lambda text, args: (got.append(text), (True, "mode=fake"))[1])
+                with mock.patch.object(vr, target, fake):
+                    code, _, err = run_cli(*argv, self.TEXT)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(got, [self.TEXT])
+                self.assertNotIn("clone-text=", err)
+
+
+@unittest.skipUnless(FFMPEG, "ffmpeg is not installed here")
+class ClonePeakTests(unittest.TestCase):
+    """T7-2: a clone take that sits on full scale is limited under the ceiling; nothing else about it changes."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.args = Namespace(no_peak_limit=False)
+        vr.reset_engines()
+
+    def test_the_ceiling_is_one_shared_number(self) -> None:
+        self.assertEqual(delivery_limits.TRUE_PEAK_MAX_DB, -1.5)
+        self.assertIs(vr.CLONE_PEAK_MAX_DB, delivery_limits.TRUE_PEAK_MAX_DB)
+        for name in ("voice_reply.py", "verify_voice_delivery.py"):
+            source = (SCRIPTS_DIR / name).read_text(encoding="utf-8")
+            self.assertNotRegex(source, r"=\s*-1\.5\b", name)   # the number is not written a second time
+
+    def test_a_clipped_take_is_brought_under_the_ceiling_with_the_same_shape(self) -> None:
+        for rate in (24000, 44100):
+            with self.subTest(rate=rate):
+                take = sine(self.dir / f"hot-{rate}.wav", 1.0, rate=rate, square=True)
+                before = shape(take)
+                self.assertGreater(vr.true_peak_db(take), -0.5)
+                note = vr.limit_clone_peak(take, self.args)
+                self.assertRegex(note, r"^peak-limit=-?\d+\.\d->-\d+\.\ddBTP$")
+                self.assertLessEqual(vr.true_peak_db(take), -1.5)
+                self.assertEqual(shape(take), before)            # rate, channels, width, length
+                self.assertEqual(sorted(p.name for p in self.dir.iterdir() if "limit" in p.name), [])
+
+    def test_a_take_already_under_the_ceiling_is_not_rewritten(self) -> None:
+        take = sine(self.dir / "calm.wav", 0.5)
+        data = take.read_bytes()
+        note = vr.limit_clone_peak(take, self.args)
+        self.assertRegex(note, r"^peak-limit=not-needed true-peak=-\d+\.\ddBTP$")
+        self.assertEqual(take.read_bytes(), data)               # byte for byte
+
+    def test_the_flag_and_files_it_cannot_read_leave_the_take_alone(self) -> None:
+        hot = sine(self.dir / "hot.wav", 1.0, square=True)
+        data = hot.read_bytes()
+        self.assertEqual(vr.limit_clone_peak(hot, Namespace(no_peak_limit=True)), "peak-limit=off")
+        self.assertEqual(hot.read_bytes(), data)
+        odd = self.dir / "take.wav"
+        odd.write_bytes(b"ID3 not a wav")
+        self.assertEqual(vr.limit_clone_peak(odd, self.args), "peak-limit=skipped:not-a-pcm-wav")
+        self.assertEqual(odd.read_bytes(), b"ID3 not a wav")
+
+    def run_engine(self, source: Path, out: Path, limit: bool, **entry):
+        config = self.dir / "engines.json"
+        code = "import shutil, sys; shutil.copyfile(sys.argv[2], sys.argv[1])"
+        config.write_text(json.dumps({"ming": {"enabled": True, "local": True,
+                                               "command": [sys.executable, "-c", code, "{out}", str(source)], **entry}}),
+                          encoding="utf-8")
+        ref = self.dir / "ref.wav"
+        ref.write_bytes(b"RIFF")
+        args = Namespace(out=str(out), dry_run=False, voice_gender="male", no_peak_limit=False)
+        err = io.StringIO()
+        with mock.patch.object(vr, "engines_config_path", return_value=config), contextlib.redirect_stderr(err):
+            ok, msg = vr.gpu_engine_file("ming", "測試", args, str(ref), "參考", limit_peak=limit)
+        self.err = err.getvalue()
+        return ok, msg
+
+    def test_the_clone_route_limits_and_narration_does_not(self) -> None:
+        hot = sine(self.dir / "engine-output.wav", 1.0, square=True)
+        ok, msg = self.run_engine(hot, self.dir / "clone.wav", limit=True)
+        self.assertTrue(ok, msg)
+        self.assertEqual(msg, f"mode=ming-file output={self.dir / 'clone.wav'}")   # the mode= line is as before
+        self.assertRegex(self.err, r"^peak-limit=\S+->\S+dBTP\n$")                 # the note goes to stderr
+        self.assertLessEqual(vr.true_peak_db(self.dir / "clone.wav"), -1.5)
+        self.assertEqual(shape(self.dir / "clone.wav"), shape(hot))
+        ok, msg = self.run_engine(hot, self.dir / "narration.wav", limit=False)
+        self.assertTrue(ok, msg)
+        self.assertNotIn("peak", msg + self.err)
+        self.assertEqual((self.dir / "narration.wav").read_bytes(), hot.read_bytes())
+
+    def test_a_runner_that_reuses_its_output_keeps_the_file_it_wrote(self) -> None:
+        hot = sine(self.dir / "engine-output.wav", 1.0, square=True)
+        ok, msg = self.run_engine(hot, self.dir / "kept.wav", limit=True, reuses_output=True)
+        self.assertTrue(ok, msg)
+        self.assertIn("peak-limit=skipped:runner-reuses-its-output", self.err)
+        self.assertEqual((self.dir / "kept.wav").read_bytes(), hot.read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_CLONE_PATH_PY_4564DAAD37
+
+# voice-reply/scripts/tests/test_spoken_text.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_spoken_text.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_spoken_text.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_SPOKEN_TEXT_PY_82EC4BF1B0'
+#!/usr/bin/env python3
+"""spoken_text.py: digits and symbols written as they are said. Text only; nothing is synthesized."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import spoken_text as st  # noqa: E402
+
+
+class SpokenNumbers(unittest.TestCase):
+    def check(self, cases):
+        for written, said in cases.items():
+            with self.subTest(written=written):
+                self.assertEqual(st.spoken_numbers(written), said)
+
+    def test_the_measured_case(self):
+        """T7-1: 「5.1%」 was read wrong by the clone; 百分之五點一 was read right."""
+        self.check({"字錯率約 5.1%": "字錯率約 百分之五點一", "字錯率約５.１％": "字錯率約百分之五點一"})
+
+    def test_percent_decimal_and_versions(self):
+        self.check({"76%": "百分之七十六", "成長10-20%": "成長百分之十到二十", "3‰": "千分之三", "0.81 秒": "零點八一 秒",
+                    "約 1,234.5 元": "約 一千兩百三十四點五 元", "版本 3.12.1": "版本 三點十二點一", "1.5倍": "一點五倍"})
+
+    def test_years_and_dates(self):
+        self.check({"2027年1月5日": "二零二七年一月五日", "2027/01/05 開會": "二零二七年一月五日 開會",
+                    "2026-12-19 那天": "二零二六年十二月十九日 那天", "5000年歷史": "五千年歷史", "民國116年": "民國一百一十六年",
+                    "2月2號": "二月二號", "3000年前": "三千年前"})
+
+    def test_time_and_ratio(self):
+        self.check({"14:30 出發": "十四點三十分 出發", "9:05": "九點零五分", "8:00": "八點整", "2:30": "兩點三十分",
+                    "時間：14:30": "時間：十四點三十分", "10:30:05": "十點三十分零五秒", "比數 3:2": "比數 三比二", "25:61": "二十五比六十一"})
+
+    def test_money_fraction_range(self):
+        self.check({"NT$1,200": "新臺幣一千兩百元", "US$5": "五美元", "$30": "三十元", "3/4 的人": "四分之三 的人", "1/2": "二分之一",
+                    "24/7": "二十四/七", "3~5 天": "三到五 天", "10-20人": "十到二十人", "25°C": "攝氏二十五度", "-5℃": "攝氏零下五度",
+                    "1920×1080": "一千九百二十乘一千零八十"})
+
+    def test_numbers_beside_latin_letters(self):
+        self.check({"GPT-4": "GPT四", "M4 晶片": "M四 晶片", "4K 影片": "四K 影片", "RTX 4090": "RTX 四零九零", "B2B": "B to B",
+                    "iPhone 15": "iPhone 十五", "Claude 3.5": "Claude 三點五", "MP3": "MP三", "5G": "五G", "H264": "H二六四",
+                    "用 Claude 3 次": "用 Claude 三 次"})
+
+    def test_plain_numbers_and_two(self):
+        self.check({"1,200 元": "一千兩百 元", "2個": "兩個", "2 小時": "兩 小時", "第2名": "第二名", "2樓": "二樓", "12": "十二",
+                    "105": "一百零五", "200 人": "兩百 人", "2200": "兩千兩百", "10001": "一萬零一", "12000": "一萬兩千", "20000": "兩萬",
+                    "100000000": "一億", "110": "一百一十", "0": "零", "0912345678": "零九一二三四五六七八",
+                    "電話 02-2345-6789": "電話 零二 二三四五 六七八九"})
+
+    def test_what_must_not_change(self):
+        for text in ("沒有數字的句子。", "百分之五點一", "看 https://a.example.com/v2/3 就好", "寄到 a1b2@example.com",
+                     "[:ㄅ3] 這個音", "<break time=2s> 停一下", "SRT 檔，共三段", ""):
+            with self.subTest(text=text):
+                self.assertEqual(st.spoken_numbers(text), text)
+        self.assertEqual(st.spoken_numbers("第 12 頁，共 250 頁"), "第 十二 頁，共 兩百五十 頁")   # punctuation is kept as written
+
+    def test_no_digit_survives_ordinary_text_and_the_count(self):
+        text = "2027/01/05 14:30，成長 5.1%，花了 NT$1,200，3/4 的人用 GPT-4 做了 2 次。"
+        said = st.spoken_numbers(text)
+        self.assertNotRegex(said, r"\d")
+        self.assertEqual(st.count_changes(text, said), 7)
+        self.assertEqual(st.count_changes("沒有", "沒有"), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_SPOKEN_TEXT_PY_82EC4BF1B0
 
 # voice-reply/scripts/tests/test_verify_voice_delivery.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_verify_voice_delivery.py")"
@@ -7227,6 +7992,188 @@ class ReadingTable(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             vvd.main([])
         self.assertEqual(e.exception.code, 2)
+
+
+class HyperframesNaming(unittest.TestCase):
+    """T7-3: code-animation-video names its voice clips el-...-voice; they used to be skipped without a word."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.line = speech(1.5)
+        write(self.tmp / "line.wav", np.r_[silence(0.05), self.line, silence(0.1)])
+        self.media = write(self.tmp / "final.wav", np.r_[silence(1.0), silence(0.05), self.line, silence(0.1), silence(2.0)])
+
+    def page(self, *ids):
+        tags = "".join(f'<audio id="{i}" src="line.wav" data-start="1.0" data-duration="1.65"></audio>' for i in ids)
+        (self.tmp / "index.html").write_text(f"<html><body>{tags}<audio id=\"bgm\" src=\"bgm.mp3\" data-start=\"0\"></audio></body></html>",
+                                             encoding="utf-8")
+
+    def run_main(self, *extra):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = vvd.main(["--media", str(self.media), "--hyperframes", str(self.tmp), *extra])
+        return code, out.getvalue()
+
+    def test_both_namings_are_measured_by_default(self):
+        for ident in ("vo-01", "el-01-intro-voice"):
+            with self.subTest(ident=ident):
+                self.page(ident)
+                code, out = self.run_main()
+                self.assertEqual(code, 0, out)
+                self.assertIn("1) heads and tails of each line", out)
+                self.assertIn("01 line.wav: ok", out)
+                self.assertIn("2) each line once, at its start time", out)
+                self.assertEqual(out.strip().splitlines()[-1], "RESULT PASS listen=0 diffs=0 fillers=0")
+
+    def test_no_voice_clip_is_reported_and_fails(self):
+        for ids, extra in (((), ()), (("narration-1",), ()), (("el-01-intro-voice",), ("--audio-prefix", "vo-"))):
+            with self.subTest(ids=ids, extra=extra):
+                self.page(*ids)
+                code, out = self.run_main(*extra)
+                self.assertEqual(code, 1, out)
+                self.assertIn("1) heads and tails of each line: NOT MEASURED", out)
+                self.assertIn("2) each line once, at its start time: NOT MEASURED", out)
+                self.assertIn("bgm", out)                        # says what it did find
+                self.assertTrue(out.strip().splitlines()[-1].startswith("RESULT FAIL "))
+
+    def test_an_explicit_prefix_still_works_and_other_audio_is_left_out(self):
+        self.page("el-01-intro-voice", "sfx-1")
+        lines, others = vvd.hyperframes_lines(self.tmp, None)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(others, ["sfx-1", "bgm"])
+        self.assertEqual(len(vvd.hyperframes_lines(self.tmp, "el-0")[0]), 1)
+        self.assertEqual(len(vvd.hyperframes_lines(self.tmp, "sfx")[0]), 1)
+
+
+class PeakCeiling(unittest.TestCase):
+    """T7-4: one ceiling, -1.5 dBTP, kept in delivery_limits.py."""
+
+    def test_default_comes_from_the_shared_constant(self):
+        self.assertEqual(vvd.TRUE_PEAK_MAX_DB, -1.5)
+        tmp = Path(tempfile.mkdtemp())
+        t = np.arange(SR * 3) / SR
+        loud = write(tmp / "loud.wav", 0.89 * np.sin(2 * np.pi * 440 * t))     # about -1.0 dBFS: over the ceiling
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = vvd.main(["--media", str(loud), "--loudness", "-4"])
+        self.assertIn("(max -1.5)", out.getvalue())
+        self.assertEqual(code, 1, out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            vvd.main(["--media", str(loud), "--loudness", "-4", "--peak-max", "-0.5"])
+        self.assertIn("(max -0.5)", out.getvalue())
+
+
+class HumanSource(unittest.TestCase):
+    """T9-3: a real recording checked against its proofread subtitles. STT output is injected; nothing is transcribed."""
+
+    SUBS = "今天我們來聊聊怎麼整理筆記。\n先把想法寫下來，再慢慢分類。\n最後每週回頭看一次，把沒用的刪掉。\n這樣一年下來會很有感覺。\n"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.media = write(self.tmp / "talk.wav", np.r_[silence(0.2), speech(2.0), silence(0.2)])
+        self.script = self.tmp / "subs.txt"
+        self.script.write_text(self.SUBS, encoding="utf-8")
+        self.calls = []
+
+    def run_main(self, heard, *extra, script=None):
+        import contextlib
+        import io
+        from unittest import mock
+
+        def fake(media, allow_cloud):
+            self.calls.append(allow_cloud)
+            return heard, "engine_used=fake-for-test"
+        out = io.StringIO()
+        with mock.patch.object(vvd, "transcribe", fake), contextlib.redirect_stdout(out):
+            code = vvd.main(["--media", str(self.media), "--script", str(script or self.script), "--table", str(self.tmp / "none.md"), *extra])
+        return code, out.getvalue()
+
+    def heard(self, *swaps):
+        text = self.SUBS.replace("\n", "")
+        for a, b in swaps:
+            self.assertIn(a, text)
+            text = text.replace(a, b)
+        return text
+
+    def test_small_differences_pass_and_are_printed_as_notes(self):
+        code, out = self.run_main(self.heard(("筆記", "筆跡")), "--human-source")      # 1 of 51 characters
+        self.assertEqual(code, 0, out)
+        self.assertIn("real recording", out)
+        self.assertIn("replace: script", out)                 # still shown
+        self.assertIn("ok: within 5%", out)
+        self.assertIn("4) lines a person must hear: skipped", out)
+        self.assertRegex(out.strip().splitlines()[-1], r"^RESULT PASS listen=0 diffs=1 fillers=0 diff_rate=\d\.\d%$")
+        code, out = self.run_main(self.heard(("筆記", "筆跡")))                        # without the flag: as before
+        self.assertEqual(code, 3, out)
+        self.assertEqual(out.strip().splitlines()[-1], "RESULT CHECK listen=0 diffs=1 fillers=0")
+
+    def test_identical_text_passes_with_zero_rate(self):
+        code, out = self.run_main(self.heard(), "--human-source")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out.strip().endswith("diff_rate=0.0%"))
+        self.assertEqual(self.calls, [False])                 # still local-only unless --allow-cloud
+
+    def test_more_than_five_percent_is_check(self):
+        heard = self.heard(("整理筆記", "整裡比較"), ("慢慢分類", "慢慢分內"), ("刪掉", "山道"))
+        code, out = self.run_main(heard, "--human-source")
+        self.assertEqual(code, 3, out)
+        self.assertIn("CHECK: above 5%", out)
+        self.assertRegex(out.strip().splitlines()[-1], r"^RESULT CHECK .* diff_rate=\d+\.\d%$")
+
+    def test_hopeless_stt_is_unverified_not_check(self):
+        code, out = self.run_main("完全是另外一段話跟字幕沒有任何關係也對不起來的內容而且還很長很長", "--human-source")
+        self.assertEqual(code, 4, out)
+        self.assertIn("UNVERIFIED: STT and the subtitles differ on", out)
+        last = out.strip().splitlines()[-1]
+        self.assertTrue(last.startswith("RESULT UNVERIFIED "), last)
+        self.assertIn("reason=STT and the subtitles differ", last)
+
+    def test_declared_dialect_is_unverified_whatever_the_rate(self):
+        for heard in (self.heard(), self.heard(("整理筆記", "整裡比較"), ("刪掉", "山道"))):
+            with self.subTest(heard=heard[:12]):
+                code, out = self.run_main(heard, "--human-source", "--stt-unreliable", "河南口音，夾方言詞")
+                self.assertEqual(code, 4, out)
+                self.assertIn("difference rate", out)         # the number is still shown
+                last = out.strip().splitlines()[-1]
+                self.assertTrue(last.startswith("RESULT UNVERIFIED "), last)
+                self.assertIn("reason=STT declared unreliable for this recording: 河南口音，夾方言詞", last)
+                self.assertNotIn("RESULT PASS", out)
+                self.assertNotIn("RESULT CHECK", out)
+
+    def test_a_failed_check_still_wins_over_unverified(self):
+        code, out = self.run_main(self.heard(), "--human-source", "--stt-unreliable", "方言", "--loudness", "-60")
+        self.assertEqual(code, 1, out)
+        self.assertTrue(out.strip().splitlines()[-1].startswith("RESULT FAIL "))
+
+    def test_srt_subtitles_are_read_without_numbers_and_time_lines(self):
+        srt = self.tmp / "subs.srt"
+        rows = [l for l in self.SUBS.splitlines() if l]
+        srt.write_text("".join(f"{n}\n00:00:0{n},000 --> 00:00:0{n + 1},000\n{row}\n\n" for n, row in enumerate(rows, 1)), encoding="utf-8")
+        self.assertEqual(vvd.script_lines(srt), rows)
+        code, out = self.run_main(self.heard(), "--human-source", script=srt)
+        self.assertEqual(code, 0, out)
+
+    def test_help_prints_and_states_the_thresholds(self):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as e:
+            vvd.main(["--help"])
+        self.assertEqual(e.exception.code, 0)
+        for needle in ("--human-source", "PASS up to 5%", "CHECK up to 30%", "UNVERIFIED", "--stt-unreliable REASON",
+                       "4 UNVERIFIED", 'reads "el-...-voice"', "default -1.5"):
+            self.assertIn(needle, out.getvalue())
+
+    def test_flags_that_do_not_go_together_are_usage_errors(self):
+        for extra in (("--stt-unreliable", "方言"), ("--human-source", "--engine", "ming"), ("--human-source", "--stt-unreliable", " ")):
+            with self.subTest(extra=extra), self.assertRaises(SystemExit) as e:
+                self.run_main(self.heard(), *extra)
+            self.assertEqual(e.exception.code, 2)
 
 
 class SttRoute(unittest.TestCase):

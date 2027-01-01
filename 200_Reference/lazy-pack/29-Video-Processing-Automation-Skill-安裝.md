@@ -219,13 +219,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -237,8 +237,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -252,7 +252,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "video-tool-evaluation：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/video-tool-evaluation.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -277,7 +277,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "video-tool-evaluation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -294,7 +294,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.7"
+  version: "0.5.0"
   last-updated: "2026-12-28"
 ---
 
@@ -468,6 +468,24 @@ upload, or material output boundary not already approved by the user/project.
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
   Sensitive content uses only local Apple voices
   (`voice-reply --engine say --voice-gender female|male`).
+- 素材來源先問（2027-01-01 使用者更正，不設預設）：片子需要配樂、音效或 B-roll 時，規劃階段用選項一次問完三種各用哪一種
+  （素材庫／AI 生成／程式合成〔只有配樂、音效〕／這支片不需要；使用者交代時講明的不重問），在 `TOOL_EVALUATION.md` 最後加一節：
+
+  ```markdown
+  ## 素材來源
+
+  | 種類 | 來源 | 誰在何時決定 |
+  | :-- | :-- | :-- |
+  | 配樂 | 素材庫 | 王小明 2027-01-01 |
+  | 音效 | 程式合成 | 王小明 2027-01-01 |
+  | B-roll | 不需要 | 王小明 2027-01-01 |
+  ```
+
+  評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
+  生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
+  本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Free-licence music the agent fetches goes through `asset-music-library`
@@ -626,7 +644,7 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
 | audio-song-generation | Suno, or media-asset-kit song-vocals (YuE2 / ACE-Step 1.5 XL) | not-needed | The video uses an approved instrumental BGM file and nobody sings on it. | If a sung track is requested later, ask about Suno first, then whether the use is commercial, before choosing YuE2 or ACE-Step. |
 | audio-sfx-synth | code-animation-video sfx_synth.py (sfx_engine) | not-needed | The edit keeps the approved BGM and adds no designed sound effects. | If cuts, pop-ins or stickers later need effects, build a cue sheet from the cut list and render it offline. |
-| audio-score-generation | media-asset-kit MiniMax Music 3 score, synth_score.py fallback | not-needed | The user already supplied an approved instrumental BGM file. | If no licensed music is available later, follow the music-options list before generating a bed. |
+| audio-score-generation | media-asset-kit MiniMax Music 3 score (AI 生成), bgm_synth.py (程式合成) | not-needed | The user already supplied an approved instrumental BGM file. | If that file is withdrawn, ask the person again which source to use for music and update 〈素材來源〉 before generating anything. |
 | audio-hyperframes-measure | HyperFrames audio, normalize-audio and beats | not-needed | Loudness and ducking are measured on the FFmpeg mix with `mix_audio.py` and ffmpeg loudnorm; there is no HyperFrames timeline to write volumes into. | Use `audio --json` with the default local quality if a HyperFrames composition is added; `--quality best` uploads to HeyGen and needs approval. |
 | audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
 | caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
@@ -649,6 +667,14 @@ every evaluation must assess (here `not-needed`, because the BGM is supplied).
 | exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
+
+## 素材來源
+
+| 種類 | 來源 | 誰在何時決定 |
+| :-- | :-- | :-- |
+| 配樂 | 使用者提供 | 王小明 2027-01-01（交代時給了配樂檔） |
+| 音效 | 不需要 | 王小明 2027-01-01 |
+| B-roll | 不需要 | 王小明 2027-01-01 |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
 
 # video-tool-evaluation/references/tool-catalog.md
@@ -748,7 +774,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (no Suno plan needed; quote credits, `--yes` only after consent; the licence to publish or sell its songs is unconfirmed and the user carries that risk, so say so in the reason, and pick another source when a platform or client asks for proof of licence), otherwise, with a paid Suno plan (a free plan cannot download, so it counts as no Suno), the agent drives the Suno web Custom mode in the user's signed-in browser and downloads there (no other Suno relay services); without either, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT, and `sfx_extra.py`): offline, seeded sounds — UI and motion (`whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed), retro games, alerts and countdowns, everyday devices, drums, cartoon and film accents, weather beds; `sfx_synth.py list` names all of them — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: this row is chosen only when the person picked "AI 生成" or "程式合成" for music in the 〈素材來源〉 table (asked once while planning; there is no default source and no automatic fallback from the library to generation). AI generation: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue). Program synthesis: `code-animation-video/scripts/bgm_synth.py` (licence-free, exact beat and length; `synth_score.py` is its compatibility entry). This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `bgm_synth.py` recipe (the compatibility presets of the old `synth_score.py` moods, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -1299,12 +1325,14 @@ references/source-adaptation.md
 references/stt-route-guide.md
 references/vocabulary.example.md
 scripts/apply_vocab.py
+scripts/assemble_sources.py
 scripts/burn_subtitles.py
 scripts/burn_subtitles_ffmpeg.py
 scripts/clip_cut.py
 scripts/convert_json_traditional.py
 scripts/convert_srt_traditional.py
 scripts/edit_plan.py
+scripts/face_follow.py
 scripts/font_check.py
 scripts/font_widths.py
 scripts/install_optional_video_tools.sh
@@ -1315,6 +1343,7 @@ scripts/mix_audio.py
 scripts/outputs.py
 scripts/plan_review.py
 scripts/probe_media.py
+scripts/record_precheck.py
 scripts/resegment.py
 scripts/review_subtitle_terms.py
 scripts/semantic_subtitles.py
@@ -1335,21 +1364,29 @@ scripts/transcribe_whisperx.py
 scripts/validate_srt.py
 scripts/whisperx_client.py
 scripts/whisperx_worker.py
+scripts/word_onset_check.py
 tests/test_acceptance_1223.py
+tests/test_assemble_sources.py
 tests/test_clip_frames.py
 tests/test_delivery_gates.py
 tests/test_edge_gates.py
 tests/test_edit_plan_review.py
+tests/test_field_fixes.py
+tests/test_field_test_t7_t9.py
+tests/test_follow_face.py
 tests/test_font_widths.py
 tests/test_gate_review4.py
 tests/test_gate_review_1230.py
 tests/test_layout_probe.py
 tests/test_macwhisper_speakers.py
 tests/test_media_regressions.py
+tests/test_mishear_review.py
 tests/test_mix_audio.py
+tests/test_mix_pause_rise.py
 tests/test_outputs.py
 tests/test_prior_terms.py
 tests/test_processing_gates.py
+tests/test_record_precheck.py
 tests/test_resegment_no_speech.py
 tests/test_review2_fixes.py
 tests/test_review3_fixes.py
@@ -1362,9 +1399,11 @@ tests/test_review_round6.py
 tests/test_sentence_ends.py
 tests/test_soft_join.py
 tests/test_subtitle_checks.py
+tests/test_subtitle_over_face.py
 tests/test_subtitle_spot.py
 tests/test_subtitle_text.py
 tests/test_time_inputs.py
+tests/test_word_onsets.py
 tests/test_write_sites.py
 tests/write_sites.json
 tests/write_sites.py'
@@ -1375,13 +1414,13 @@ if [ -d "$lazypack_skill_dir" ]; then
     lazypack_left="$lazypack_rel"
     while [ -n "$lazypack_left" ]; do
       lazypack_walk="$lazypack_walk/${lazypack_left%%/*}"
-      case "$lazypack_left" in */*) lazypack_left="${lazypack_left#*/}" ;; *) lazypack_left="" ;; esac
+      case "$lazypack_left" in (*/*) lazypack_left="${lazypack_left#*/}" ;; (*) lazypack_left="" ;; esac
       [ -L "$lazypack_walk" ] || continue
       lazypack_at="$lazypack_walk"
       lazypack_hops=0
       while [ -L "$lazypack_at" ] && [ "$lazypack_hops" -lt 40 ]; do
         lazypack_next="$(readlink "$lazypack_at" || true)"
-        case "$lazypack_next" in /*) lazypack_at="$lazypack_next" ;; *) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
+        case "$lazypack_next" in (/*) lazypack_at="$lazypack_next" ;; (*) lazypack_at="$(dirname "$lazypack_at")/$lazypack_next" ;; esac
         lazypack_hops=$((lazypack_hops + 1))
       done
       lazypack_to=""
@@ -1393,8 +1432,8 @@ if [ -d "$lazypack_skill_dir" ]; then
         lazypack_to="$(cd -P "$(dirname "$lazypack_at")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$lazypack_at")" || true)"
       fi
       case "$lazypack_to/" in
-        "$lazypack_real"/*)
-          case "/${lazypack_to#"$lazypack_real"/}/" in */.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; *) continue ;; esac ;;
+        ("$lazypack_real"/*)
+          case "/${lazypack_to#"$lazypack_real"/}/" in (*/.venv/*|*/node_modules/*|*/.git/*|*/__pycache__/*|*/.pytest_cache/*) ;; (*) continue ;; esac ;;
       esac
       printf '  %s -> %s\n' "${lazypack_walk#"$lazypack_skill_dir"/}" "$(readlink "$lazypack_walk" || true)"
       break
@@ -1408,7 +1447,7 @@ if [ -d "$lazypack_skill_dir" ]; then
   if [ -n "$lazypack_last" ] && [ -d "$lazypack_last" ] && diff -rq -x .venv -x node_modules -x .git -x __pycache__ -x .pytest_cache -x .DS_Store "$lazypack_skill_dir" "$lazypack_last" >/dev/null 2>&1; then
     lazypack_backup="$lazypack_last"
     touch "$lazypack_backup"
-    printf '%s\n' "video-processing-automation：目前安裝的內容和上一份備份相同，沿用 $lazypack_backup，不再複製一份"
+    printf '%s\n' "video-processing-automation：目前安裝的內容和上一份備份相同，沿用 ${lazypack_backup}，不再複製一份"
   else
     lazypack_backup="{{SYNC_ROOT}}/backups/video-processing-automation.bak.$(date +%Y%m%d-%H%M%S)"
     while [ -e "$lazypack_backup" ] || [ -e "$lazypack_backup.incomplete" ]; do lazypack_backup="$lazypack_backup-1"; done
@@ -1433,7 +1472,7 @@ if [ -d "$lazypack_skill_dir" ]; then
     ); then
       if [ -d "$lazypack_backup" ]; then
         if mv "$lazypack_backup" "$lazypack_backup.incomplete" 2>/dev/null; then lazypack_backup="$lazypack_backup.incomplete"; fi
-        printf '%s\n' "video-processing-automation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 $lazypack_backup（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
+        printf '%s\n' "video-processing-automation：備份失敗，沒有安裝，原本的技能沒動。不完整的備份留在 ${lazypack_backup}（沒有刪除）；排除上面列出的錯誤後再重跑。" >&2
       else
         printf '%s\n' "video-processing-automation：備份失敗，沒有安裝，原本的技能沒動。備份資料夾 $lazypack_backup 建不起來（上一層可能是一個檔案，或不能寫入），所以沒有留下任何備份；排除後再重跑。" >&2
       fi
@@ -1512,8 +1551,8 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.9.4"
-  last-updated: "2026-12-30"
+  version: "1.12.0"
+  last-updated: "2027-01-01"
 ---
 
 # Video Processing Automation
@@ -1524,7 +1563,8 @@ tags, optional background-music mixing, and optional short highlight versions.
 Preserve the source aspect ratio and framing unless the user explicitly asks
 for another format. 預設不做 9:16 直式版，是因為多數上架包只需要原比例，
 不是因為一定要裁切：使用者明確要直式版時，用 `scripts/make_vertical.py`
-做模糊背景填充，原畫面完整保留、不裁掉任何內容。
+做模糊背景填充，原畫面完整保留、不裁掉任何內容。預設不裁切；使用者明確要求時才用 `--follow-face`
+（裁出 9:16 的框、水平位置跟著臉走；適合真人出鏡、單人為主，見 `references/short-video.md`〈跟著臉裁切〉）。
 
 使用者交來自己錄的口播、對談或故事素材，要做成有固定風格的直式短片
 （Reels、Shorts、手機短片，會用到裁切推近、強調字、子母畫面）時，不在這裡做：
@@ -1642,6 +1682,9 @@ draft and final folders and document the route before writing files.
      setup separately. `bash "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh" --check`
      reports whether the shared WhisperX runtime (`whisperx-python`) is ready.
 2. Inspect input:
+   - 使用者正在錄、或剛開始錄（素材還沒錄完）時，先跑 `scripts/record_precheck.py <正在寫的輸出檔> [--minutes <預計再錄幾分鐘>]`：
+     看檔案有沒有在長大、已寫出的部分有沒有聲音、磁碟夠不夠。只看檔案與磁碟、不操作錄影軟體；有 `[WARN]` 就當場告訴使用者。
+     MP4／MOV 錄到一半讀不了時它會照實說，不當成有聲音；
    - locate `raw/<video-id>/` or the user-provided video path（請使用者貼檔案或資料夾的路徑，
      不要把影片拖進對話框）。**一次只處理一支**：有好幾支時停下來問要哪一支，不自己挑；
      一整個資料夾的旅行、活動或生活片段要合成一支片，改走 `video-creation-automation`
@@ -1760,7 +1803,9 @@ draft and final folders and document the route before writing files.
    - **專有名詞確認是必要關卡**：逐段列出人名、產品名、數字與組織名（不只是
      詞彙表已有的詞），對 `cleaned.srt` 寫成 `term-review.md` 交給使用者，
      等使用者改完才能燒字幕或交付；`review_subtitle_terms.py --auto --words-json <逐字 JSON>`
-     只能幫忙抓英文、數字、重複段、稀疏段、聽寫編出來的句子與念出來的個資；
+     只能幫忙抓英文、數字、重複段、稀疏段、聽寫編出來的句子與念出來的個資；加 `--mishear` 再把個人聽錯詞表
+     （`{{SYNC_ROOT}}/knowledge/聽錯詞表.md`，跨專案都會聽錯的工具名、人名、專案名）當成額外的詞彙來源，命中的段落列進表格、
+     只列出不改字；那張表或 `voice-input-normalization` 不在時印一行說明照常產生；
    - 使用者每一列都不用改時勾確認表頂端的「全部無誤（no_changes）」，要改的只填那幾列。
      接續前跑 `review_subtitle_terms.py --check term-review.md`：`no_changes` 用 `outputs.py copy` 把
      `cleaned.srt` 放成 `clean.srt`；`has_changes` 照填的列用 `apply_vocab.py --replace` 產生 `clean.srt`；
@@ -1783,6 +1828,10 @@ draft and final folders and document the route before writing files.
    - **抽點對聲音（交付前固定做）**：關卡過了之後跑 `scripts/subtitle_spot.py <clean.srt> --video <成片>`：平均抽至少 5 段字幕（含頭尾），
      截出那幾秒的聲音和字幕排成對照表，逐點聽過再 `--confirm "<結果>"` 記下來。只提醒不擋；沒做時關卡與交付腳本會各印一行。
      做法與怎麼判讀見 `references/audio-subtitle.md` 第 6 步最後一段；
+   - 要做逐字變色或逐詞上字（用到聽寫的逐詞時間）時，先跑 `scripts/word_onset_check.py <成片或聲音檔> --words <逐詞 JSON>`
+     量逐詞時間和聲音起音點差多少（中位數、90 百分位、差最多的 10 個）。只量、只出報告，不挪時間；連著講的詞量不到會標明，
+     覆蓋率（量到的詞佔幾成）不到三成時印 `[WARN]`：數字只代表句首的詞，不能單靠它下結論。
+     把數字附在回報裡，要不要校正由使用者看過再決定；
    - 使用者要英文字幕才做：照 `references/audio-subtitle.md`〈英文字幕（選用）〉；
    - convert clean SRT to TXT with `scripts/srt_to_txt.py`（印 `[CHECK]` 段落過長時回去補標點）.
 6. Title selection:
@@ -1807,7 +1856,8 @@ draft and final folders and document the route before writing files.
      `outputs.py` 放影片前會問 `check_render.py --status`、放字幕前會看字幕關卡的紀錄，沒過就不放（結束代碼 3）；量完又改過的檔要重量。
      影片改了副檔名照樣算影片；`--no-gate` 燒出來的片、放寬過期望的量測都不放。確定要放行才加 `--allow-unchecked "<理由>"`
      （要寫得出原因的句子），理由會留在交付資料夾的「未過關卡放行紀錄.md」，回報也要寫。既有專案已經在交付資料夾裡的檔不受影響。
-     全部放完跑 `outputs.py audit <交付資料夾> --book <草稿資料夾>`，結束碼 0 才算交付：不是經過 `outputs.py` 進來的影片或字幕會被列出來；
+     全部放完跑 `outputs.py audit <交付資料夾> --book <草稿資料夾>`，結束碼 0 才算交付：不是經過 `outputs.py` 進來的影片或字幕會被列出來
+     （`--book` 可以給好幾次，每個往下兩層的登記也會讀：長片與短片各用自己的資料夾登記時，給共同的草稿資料夾一次就夠）；
 8. 交付自檢（逐項實際確認，不憑印象打勾；有一項不過就照實回報，不說「做完了」）：
    成片量測過了、影片、SRT、TXT 進交付資料夾後先勾長片清單第 2 到 5 項；封面與 metadata（第 9、10
    步）做完再勾其餘項目與 metadata 清單；做了精華短片（第 12 步）就再跑短片清單。
@@ -1860,8 +1910,13 @@ draft and final folders and document the route before writing files.
      tag field, and upload checklist.
 11. Optional enhancement:
    - read `references/optional-tools.md`;
+   - 配樂、音效、B-roll 的來源不設預設（全域規則〈影片素材來源先問〉）：規劃時一次問完各用素材庫、AI 生成、程式合成還是不需要，
+     講明的不重問，記進 `TOOL_EVALUATION.md` 的〈素材來源〉表，之後照表做；沒有人可以問就寫「待問」、那一種先不做。題目與記法見
+     `video-creation-automation/references/quick-intake.md`〈素材來源〉，取素材前跑它的 `scripts/asset_sources_check.py <規劃資料夾> --before-assets`。
+     選「程式合成」的配樂用 `code-animation-video` 的 `bgm_synth.py`（做法與交付前要問的事見 `references/optional-tools.md`〈程式寫的配樂〉）；
    - use `scripts/mix_audio.py --below-voice <dB> --target-lufs -14` for BGM without
      changing framing or losing the picture after the last word;
+     它印的「沒人講話的空檔回升到比人聲低幾 dB」與任何 `[WARN]`（來源聲音中間缺一段、畫面與聲音起點差很多）照抄進回報；
    - use `scripts/burn_subtitles_ffmpeg.py` for the preferred FFmpeg Full/libass
      subtitle route; keep the OpenCV/Pillow burner as a fallback. 字型經
      fontconfig 依名稱找，燒完打開 `<srt 主檔名>.burn-check.png` 檢查有沒有方框字；
@@ -1905,6 +1960,17 @@ draft and final folders and document the route before writing files.
      output format；明確要 9:16 時，順序是 `subtitle_layout.py vertical-check`
      通過 → 燒字幕 → `scripts/make_vertical.py <燒好的> --background <燒字幕前的>`
      （模糊背景填充，內容不裁切；背景取自沒燒字幕的那支，才不會有字幕殘影）。
+     使用者明確要「跟著人裁成直式」時才加 `--follow-face`，順序反過來：先裁、再 `vertical-check`、再燒字幕，直式畫面的字級與邊距
+     兩支程式自己定、不用給（近景〔臉高超過畫面高 33%〕不裁、自動改用縮小補背景並印出原因；字幕長時間蓋到臉時檢查與燒錄都會擋，
+     沒有臉框可查印 `[UNCHECKED]`，見 `references/short-video.md`〈跟著臉裁切〉）（用 `python-tools-python` 跑；
+     螢幕錄影、多人對談、兩側有要保留的字不適合，見 `references/short-video.md`〈跟著臉裁切〉。它鎖定一開始選的那張臉，
+     那張臉不見時不會改跟別人；摘要列出「目標消失」「退回置中」的區段時要看那幾秒）；
+   - 手機拍的來源先用 `scripts/probe_media.py` 看是不是 HDR 或可變幀率：剪接、轉直式、組片預設把 HDR 轉成一般亮度並做色調對應
+     （`--keep-hdr` 保留），見 `references/short-video.md`〈HDR 與可變幀率的來源〉；
+   - 片段來自好幾支不同規格的來源（不同尺寸、幀率、聲道、響度）時，不用 `clip_cut.py`，改寫一份組片單交給
+     `scripts/assemble_sources.py <組片單.json> --out <草稿資料夾/成片.mp4>`：統一尺寸（補邊不拉伸）、幀率、聲道與每段響度，
+     起訖超出來源或欄位不認得就停下。組好的片照它印的指令跑成片量測（帶接點與總長），過了才用 `outputs.py` 放進交付資料夾。
+     組片單格式與已知限制見 `references/short-video.md`〈多來源組片〉。
 
 ## Safety And Portability
 
@@ -1916,6 +1982,8 @@ draft and final folders and document the route before writing files.
   open for the user or copy it to the user's clipboard without reading it back.
   Store it only in a local secret location such as `~/.codex/secrets/groq_api_key` with mode
   `600`, or use a shell session variable for the current run.
+- 本機 faster-whisper 聽寫預設不帶前一段文字（2027-01-01 起；要舊行為加 `--local-carry-context`），原因與數字見
+  `references/audio-subtitle.md`〈實測二〉。WhisperX 與 Groq 不受這個設定影響。
 - Do not upload audio/video to cloud STT services without the user or project
   decision described in step 2; use `--local-only` when the media must not
   leave the machine.
@@ -1923,8 +1991,9 @@ draft and final folders and document the route before writing files.
   in `knowledge/聲音生成路由.md`. Reaching ElevenLabs stops and asks the user
   first (exit 3); reconfirm before an unexpectedly large paid batch. Pexels API
   is free but still requires a key and source tracking.
-- Do not crop or reframe source footage by default. 使用者要 9:16 時用
-  `make_vertical.py`，前景完整保留，只有模糊背景層被放大。
+- 預設不裁切；使用者明確要求時才用 `--follow-face`。使用者要 9:16 時用
+  `make_vertical.py`，預設前景完整保留，只有模糊背景層被放大。`--follow-face` 的臉部偵測只在本機，
+  不存任何臉部影像，紀錄只有框的位置。
 - 發布、上傳到任何平台（YouTube、社群）每次都要使用者確認，不因前一次
   同意就自動上傳。
 - Do not skip or shorten the shared full-catalog evaluation before a multi-step
@@ -2082,6 +2151,10 @@ Only subtitle text may be edited.
      命中詞標「前片寫法」。它只收寫法像專名的英文詞（有數字、字中間有大寫，或大寫開頭而且不在英文句子的句首）與書名號、引號裡的短詞；
      `The`、`And`、`This` 這類功能詞和只在英文句首大寫過的一般字不收，三個英數字以內的詞不比寫法，拆開後有落單字母的（`a pi 值`）不算 `API` 的另一種寫法；
      整個詞被聽成別的字（`Claude` 聽成 `Cloud`）它抓不到，那種靠詞彙表與逐段讀。
+   - 做確認表時加 `--mishear`：個人聽錯詞表（`{{SYNC_ROOT}}/knowledge/聽錯詞表.md`，語音輸入、逐字稿校稿也用同一張）
+     命中的段落列進表格，命中詞標「聽錯詞:聽到的字→正確寫法」；表上標「只提示」或有多種可能的會註明，不要整批照換。
+     這張表放跨專案都會聽錯的詞（工具名、人名、專案名）；只有這個頻道或這支片才有的詞仍寫在專案詞彙表。
+     只列出、不改字；那張表或 `voice-input-normalization` 技能不在時印一行說明，確認表照常產生。
    - 候選只是「上次這樣寫」，不代表這支片一定照舊：換了產品名、改了譯名時以使用者這次說的為準，並照第 4 步更新詞彙表。
 1. 逐段讀過字幕，把出現的**人名、產品名、數字（金額、日期、版本、數量）、
    組織名**全部列出來，不只列詞彙表裡已經有的詞。可以先用
@@ -2100,6 +2173,8 @@ Only subtitle text may be edited.
 4. **確認過的答案寫回詞彙表**，下一支片才不必再問一次。`review_subtitle_terms.py --check` 印出的每一列
    「原文 → 確認後文字」逐條分三種：
    - 聽錯的專名或反覆出錯的詞（之後還會出現）：加一條 `聽錯的字=>正確的字` 到專案 `200_Reference/vocabulary.md`；
+     別的專案、平常語音輸入也會聽錯的（工具名、自己的名字），另外問使用者要不要記進個人聽錯詞表
+     （`mishear_terms.py add --heard … --correct … --kind …`），同意才加；
      大小寫與拆字的錯法各寫一條，長的、特定的放前面（規則見下面〈Vocabulary〉）。
    - 使用者表態的寫法偏好（「都寫台灣不寫臺灣」「AI 代理一律寫 Agent」）：記進詞彙表的「用字偏好」或「英文譯名」那一節
      （範例見 `vocabulary.example.md`）。會誤傷別的詞的偏好只寫成註解當提醒，不寫成自動替換。
@@ -2245,7 +2320,9 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" 
 照原本的 segment 輸出，段落偏長：要逐字時間就重跑聽寫。
 
 每個聽寫段落的結尾只認一個字（段落文字對得上逐字就照文字找，對不上才取時間最近的字）。太長而硬切
-時，不切開中文句子裡的英文詞組，也不切在沒關的括號、書名號裡。`resegment.py` 印的 `[CHECK]` 有兩種，都在
+時，不切開中文句子裡的英文詞組，也不切在沒關的括號、書名號裡；附近沒有標點就先找停頓（下一個字隔 0.1 秒以上才出聲，
+或往回 8 個字以內停頓最長的地方）。已知限制：這裡沒有斷詞工具，講得很連、又沒有標點的聽寫（本機引擎、方言口音常這樣）
+找不到停頓時仍會切在詞中間，實測過一半以上的段落被列進 `[CHECK]`；那種片直接用 `semantic_subtitles.py` 依語意重切。`resegment.py` 印的 `[CHECK]` 有兩種，都在
 套詞彙表之前處理：
 
 - 「因為太長而硬切」：逐一看那幾段結尾，切斷詞的用下面的 `semantic_subtitles.py` 重切；
@@ -2476,12 +2553,17 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_spot.
 ```
 
    - 依字幕開始時間平均挑 5 點（`--points` 可加，不能少於 5；一定含第一段與最後一段），每點截出「字幕前 1.5 秒到後 0.4 秒」的聲音
-     `spot-check/spot-NN.wav`，和字幕文字排成 `spot-check/spot-check.md`。
-   - 表上「程式量到的」是參考：`這幾秒沒有聲音`、`字幕比聲音早／晚 N 秒`（差超過 0.4 秒才標）先聽；`連著講，量不到起點` 只能用聽的。
+     `spot-check-<字幕檔名去掉 .srt>/spot-NN.wav`，和字幕文字排成同資料夾的 `spot-check.md`。每份字幕一個資料夾（中英兩份放一起互不影響）；
+     資料夾裡已經是另一份字幕的對照表時以 2 停下不寫。改版前留下的共用 `spot-check/` 不會再寫進去，也不會被刪。
+   - 表上「程式量到的」是參考：`這幾秒沒有聲音`、`字幕比聲音早／晚 N 秒`（差超過 0.4 秒才標）先聽；`連著講，量不到起點` 只能用聽的
+     （有環境音的錄音會先估整條聲音的底噪，「安靜」指回到底噪；底噪很大時仍可能量不到）。
      Groq 的開始時間本來就早約四分之一秒，不到 0.4 秒不用動。
    - 每一點都聽過：字是那幾秒講的、出現得不會讓人愣一下。有一點對不上就往前後多聽幾段找出從哪裡開始偏，用 `shift_srt.py` 或重新對時修好，
      重跑關卡再重抽。聽完記結果：`subtitle_spot.py <clean.srt> --confirm "<幾點對得上、哪一點怎麼處理>" --by <誰聽的>`，
      寫進字幕旁的 `<字幕檔名>.spot.json`（和 `.gate.json` 放一起；字幕一改就不算數）。
+   - 清字之後一個字都沒改（`clean.srt` 和 `--raw` 給的那份內容相同）是合法的結果，不用為了過關硬改一個標點：關卡照跑、回 0，
+     但沒有東西可以比，層級是 `structure`（紀錄記 `unchanged_from`）；可以燒，放進交付資料夾時在 `outputs.py copy` 加
+     `--allow-unchecked "<理由>"`。`--raw` 指到字幕自己仍以 2 停下。
    - 沒抽或沒記結果時，`subtitle_gate.py` 通過的那一行後面與 `outputs.py copy` 放字幕進交付資料夾時各印一行 `[提醒]`；
      `subtitle_spot.py --status <srt>` 回 0 才是聽過。Agent 自己聽不了聲音時，把對照表和片段交給使用者聽，回報裡寫明是誰聽的。
 
@@ -2558,7 +2640,7 @@ put replacements in the project vocabulary file（範例見
 
 Keep vocabulary mechanical. Do not change meaning.
 
-- 只認兩種寫法：`聽錯=>正確` 或 Tab 分隔；看不懂的行 `apply_vocab.py` 會印出行號並略過，指定的 `--vocab` 不存在就直接停。
+- 認三種寫法：`聽錯=>正確`、Tab 分隔，或 Markdown 表格（每列前兩格是聽錯、正確，其餘當備註；標題列與分隔列不算）。看不懂的行 `apply_vocab.py` 會印出行號並略過；有內容卻一條規則都讀不出來時以 2 停下、不寫輸出；指定的 `--vocab` 不存在就直接停。
 - 替換沒有詞界、照檔案由上往下執行：長詞與特定詞放前面；不要寫只有一兩個英文字母的全域規則，會誤傷其他單字。
 - 被切在兩段之間的詞會依字數比例分回兩段；新舊字數差很多時斷點會不自然，這種詞改用 `段號:原文=>新文` 只修那一段。
 - **替換分大小寫**：`github=>GitHub` 只會改到全小寫的 `github`，字幕裡的 `Github`、`GITHUB` 都不會動。聽寫常出現的大小寫錯法要各寫一條，長的、特定的放前面：
@@ -2624,13 +2706,33 @@ only text, validate, and convert to TXT. The preferred route
 audio for silence alignment; running `transcribe_local.py` by itself skips that
 step, so prefer the router (or rerun `resegment.py --audio` on the word JSON).
 
-本機聽寫預設會把前一段辨識出的文字帶進下一段（faster-whisper 的
-`condition_on_previous_text` 預設開）。逐字稿出現同一句一路往後重複、或某處聽錯之後
-整段跟著錯時，加 `--fresh-context` 重跑（走路由器時是 `--local-fresh-context`）。
-代價是 `--prompt-file` 的名詞提示只對開頭那個音訊視窗有效，而且後面的段落幾乎不會有
-標點，所以不當預設；開了之後專有名詞確認表與斷句都要看得更仔細。
+本機 faster-whisper 聽寫**預設每個音訊視窗重新開始，不把前一段辨識出的文字帶進下一段**（傳 `condition_on_previous_text=False`；
+2027-01-01 Arry 決定，原因見下面兩次實測）。要回到引擎原本的行為（帶前文）加 `--carry-context`（走路由器時是
+`--local-carry-context`，`audio-to-md` 的入口是 `--carry-context`）。舊的 `--fresh-context`／`--local-fresh-context` 現在就是預設，
+給了不會出錯、也沒有額外作用。
 
-#### 實測：要不要預設不帶前一段文字（2026-12-12）
+- 預設（不帶前文）的代價：`--prompt-file` 的名詞提示只對開頭那個音訊視窗有效；合成語音那次實測裡後面的段落標點變少、
+  斷句會落在詞中間。專有名詞確認表與斷句照樣要仔細看。
+- 什麼時候加 `--carry-context`：名詞提示要一路有效、而且這支錄音帶前文沒有出現漏段或錯字複製時。加了就要核對有沒有整段沒字。
+- 各引擎實際怎麼處理前文：**WhisperX** 是先切段再成批解碼，每段本來就各自獨立、不參考前文，沒有對應的旗標，這兩個選項對它
+  都沒有作用；**Groq** 在雲端，這個設定不會送過去，不受影響；**MacWhisper**、whisper.cpp 由它們自己的程式決定，這裡不管。
+
+#### 實測二：真人朗讀錄音（2027-01-01），結論改成預設不帶前文
+
+- 樣本：兩支公開授權的真人中文朗讀錄音（有聲維基百科），388 秒與 801 秒。`transcribe_local.py`，`large-v3-turbo`、CPU，
+  同一支音檔帶前文與不帶前文**各跑一次**。
+- 帶前文（當時的預設）：長的那支在 349–379 秒整段沒有字（0 個詞；那 31 秒是正常說話），不帶前文同一段有 91 個字。
+  短的那支同一個專有名詞出現 22 次，帶前文 22 次全錯（一開始聽錯，之後每一段照抄）；不帶前文錯 7 次、對 15 次。
+- 2026-12-12 擔心的兩件事在真人錄音上沒有出現：兩種設定都幾乎沒有標點（差別不大），重複句兩邊都是 0。
+  不帶前文也有自己的新錯字（個別同音字），不是全面比較好，只是沒有「漏一整段」與「錯字一路複製」這兩種最傷的錯。
+- 耗時各跑一次：162 對 194 秒、308 對 163 秒（帶前文對不帶前文），沒有一致的方向。
+- 限制：只有兩支朗讀錄音、每種設定各跑一次，不是統計結論。2027-01-01 Arry 依這次結果決定把預設改成不帶前文。
+
+#### 實測一：合成語音（2026-12-12），當時的結論是維持帶前文
+
+下面是當時的紀錄，表頭的「預設」指當時的預設（帶前文），「`--fresh-context`」就是現在的預設。這次用的是合成語音，
+引不出真人錄音才有的漏段與錯字複製，所以結論已被上面的實測二取代；數字留著對照。
+
 
 - 樣本：**合成語音，不是真人**。本機沒有可用的真人中文語音範例，改用
   `voice-reply --engine say --voice-gender female` 合成一段 74.5 秒的中文（241 個字，含 8 段
@@ -2653,9 +2755,8 @@ step, so prefer the router (or rerun `resegment.py --audio` on the word JSON).
   關掉 VAD（`--no-vad`）再比一次：文字一樣都是 0 差異、0 重複；標點 35 對 16；耗時預設
   22.7、23.2、23.4 秒，`--fresh-context` 17.4、18.0、18.0 秒（快約兩成）。VAD 預設是開的，
   這個差距在正常流程裡不會出現。
-- 結論：**維持現狀，不改預設**。不帶前文沒有哪一項明顯變好（這段樣本兩種設定都沒有出現
-  重複句幻覺，耗時在預設流程下相同），標點與斷句卻明顯變差。它仍然只在逐字稿真的出現
-  重複句往後複製時才開。
+- 當時的結論（**已被實測二取代**）：維持帶前文。理由是不帶前文沒有哪一項明顯變好（這段樣本兩種設定都沒有出現
+  重複句幻覺，耗時在預設流程下相同），標點與斷句卻明顯變差。
 - 這次沒驗到的事：乾淨的合成語音沒有口吃、背景聲與長時間靜音，引不出真人錄音常見的重複句
   幻覺，所以「不帶前文能不能止住幻覺」這次沒有量到；有真人樣本（願意放進技能當範例的
   錄音）時要重比。
@@ -2913,9 +3014,11 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py
 
 # 清字結果寫成 <video-id>.cleaned.srt（不覆寫 vocab.srt），再列專有名詞確認表
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
-  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" --auto \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" --auto --mishear \
   --words-json "100_Todo/drafts/<video-id>/_subtitles/<video-id>.groq.json" \
   --out "100_Todo/drafts/<video-id>/term-review.md"
+# --mishear：個人聽錯詞表（{{SYNC_ROOT}}/knowledge/聽錯詞表.md）命中的段落也列進表格；表不在時印一行說明、照常產生。
+# 只想先看命中哪些：python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/mishear_terms.py" check <字幕>
 
 # 使用者填完後判讀；no_changes 就跑 outputs.py copy，has_changes 改跑 apply_vocab.py，兩個只跑一個
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
@@ -2992,7 +3095,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" co
 
 # 全部放完掃一次交付資料夾：每一個像影片或字幕的檔都要有來歷（經過上面的關卡放進來、比的是內容雜湊，在裡面改名沒關係）。
 # 直接 cp 進來的、放進來之後才改回影片副檔名的、放進來之後內容被換過的會被列出來，結束碼 1；結束碼 0 才算交付。
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" audit "$P" --book "$D"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" audit "$P" --book "$D"   # 短片另外用 short-tmp 登記時不必多給：$D 底下兩層以內的登記都會讀；不在 $D 底下的再加一個 --book
 ```
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_COMMON_COMMANDS_MD_B5BE9513BD
 
@@ -3491,7 +3594,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/optional-tool
 These routes add choices to an existing-video workflow. They do not crop the
 source or change its aspect ratio. 需要 9:16 直式版時另用
 `scripts/make_vertical.py`（模糊背景填充、內容不裁切，見 `short-video.md`），
-只在使用者明確要求時做。
+只在使用者明確要求時做；要裁切（`--follow-face`）更要使用者明確說。
 
 ## Background Music And Ducking
 
@@ -3508,19 +3611,48 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
 
 - **份量用 `--below-voice <dB>`**：有人講話時，配樂比人聲低幾 dB。腳本先量兩邊的響度再換算，壓低模式壓掉的
   量也算進去，所以不必自己用 `ebur128` 量完再調配樂檔。照風格檔寫的「比人聲低幾 dB」直接填；沒指定時從
-  22 開始。沒人講話的空檔，壓低模式的配樂會自己浮上來。
+  22 開始。
+- **空檔的配樂是另一個數字**：`--below-voice` 管的是「有人講話時」的差距；壓低模式下，沒人講話時配樂會回升。規則兩條：
+  回升不超過 10 dB（`--below-voice 22` 時空檔至少仍比人聲低 12 dB；用 `--music-volume` 直接給係數時不套這一條），而且離人聲至少 6 dB（`--below-voice` 比 6 小就用它）。
+  照原本的壓低力道做不到時，腳本自動換比較弱的壓低比率，都不行就不壓低（全程固定在 `--below-voice`），選了什麼、
+  講話時與空檔各比人聲低幾 dB、回升幾 dB 都會印出來（空檔的數字是壓低完全放開之後的位置，停頓夠長才會到）。
+  2027-01-01 晚上以前只有「離人聲至少 6 dB」那一條：真人錄音上 `--below-voice 22` 的空檔只低 6～7 dB，一停頓配樂就回升 15 dB。響度是整條加同一個增益調的（不用會隨時間變的響度正規化），所以這個關係調完響度後還在。
+  2027-01-01 以前的版本最後一道正規化會把空檔拉高，停頓時配樂和人聲一樣大聲；那之前混的片有長停頓的話重混一次。
+- 來源的聲音中間缺一段、或畫面與聲音的起點差超過 0.5 秒時印 `[WARN]`，結尾那一行也會說；缺的那段在成品是完全的靜音，
+  有配樂時會被蓋過、成片量測量不到，所以看到警告要回頭查來源。
 - `--music-volume <0–1>` 是舊的寫法，仍可用；都不給時是 `0.16`，實測多半低到 30 dB 以上、幾乎聽不到，腳本會
   印出實際低幾 dB 並提醒。配樂要固定音量、不在講話時壓低，加 `--no-duck`。
 - 長度以畫面為準：最後一句講完之後的畫面會留著，配樂在結尾淡出 1 秒（`--fade-out <秒>`，0＝不淡，人聲不受影響）。
   人聲比畫面長而且後面還有聲音時，聲音留到講完並印 `[WARN]`：回頭把畫面補長。
 - `--target-lufs` 給負數（-70 到 -5），漏了負號或片子短到量不出響度（不到 0.4 秒）都以 2 停下。
-- 混完印出響度與真峰值；和目標差超過 0.5 LU 自動補一次，補完仍差超過 1 LU、或畫面比原片短超過 0.1 秒，就回 1、
+- 混完印出響度與真峰值；和目標差超過 0.5 LU 自動補（最多兩次），補完仍差超過 1 LU、或畫面比原片短超過 0.1 秒，就回 1、
   不寫 `--out`（原本的檔不動）。
 - 沒有人聲、只要配樂的片加 `--music-only`；影片沒有聲音軌又沒加時以 2 停下，免得匯出時漏掉的聲音被配樂蓋過去。
 - **沒有配樂也要調響度**：`mix_audio.py <影片> --normalize-only --target-lufs -14 --out <新檔>`，只加減音量（峰值太高
   才限幅），畫面原樣複製。
 
 The video stream is copied without scaling, reframing, or cropping.
+
+### 程式寫的配樂（使用者選「程式合成」時）
+
+配樂用哪一種來源先問，不設預設（`SKILL.md` 選用工具那一步；素材庫／AI 生成／程式合成／不需要）。使用者選「程式合成」時（適合切點要精準對拍、長度要剛好幾秒的片），用
+`code-animation-video` 的 `bgm_synth.py` 產一段。直接呼叫那個技能的腳本，不複製程式；那個技能沒裝就沒有這個選項，提問時不列。
+選了素材庫而庫裡沒有合適的（長度、情緒、速度對不上）：列出最接近的幾首再問一次，不自己改用它。
+動手前讀 `code-animation-video/references/bgm-synth.md`（風格、音階、和弦進行、分層與品質限制都在那裡）。
+
+```bash
+B="{{SYNC_ROOT}}/skills/code-animation-video/scripts/bgm_synth.py"
+python3 "$B" list                                                              # 有哪些風格、音階、音色層
+python3 "$B" preview --style calm-bed --out "100_Todo/drafts/<video-id>/assets/bgm-try.wav"      # 先做 8 秒給使用者試聽
+python3 "$B" make --style calm-bed --seconds <片長> --seed 7 --out "100_Todo/drafts/<video-id>/assets/background-music.wav"
+```
+
+- 它在輸出旁邊寫一份同名的 `.json`：每一拍（`beat_times`）、每小節第一拍（`bar_times`）、和弦變換點（`chord_changes`）的秒數，
+  要把剪點對到拍點時讀這個檔。
+- 響度在 −20 LUFS 附近，適合鋪底；說話時壓低與整體響度仍照上面的 `mix_audio.py --below-voice … --target-lufs -14`，不在那支做。
+- 音色是合成器鋪底，程式與 Agent 都聽不出好不好聽：每一段先請使用者試聽再用。輸出檔已經在時它不覆寫（要兩版加 `--keep-both`）。
+- 用了程式配樂時，交付前和其他素材庫以外的素材（技能自己的來源抓的、網站下載的、使用者給的）一起列出來，問使用者要不要
+  收進素材庫；同意的才收。`ASSETS.md` 記「原創，由 bgm_synth.py 產生，設定見同名 .json」。
 
 ## Speech-To-Text Routes
 
@@ -3919,9 +4051,58 @@ Default max duration is 120 seconds. YouTube Shorts 自 2024-10 起可到 3 分�
 不用在：接點前後換了景或換了鏡位（沒有跳接可遮，反而多一層殘影）、後一段開頭就有快動作或轉頭（殘影會拖在
 臉上，先看那一格）。加了之後用 `cut_sheet.py` 再看一次接點。
 
+## HDR 與可變幀率的來源
+
+手機（iPhone 預設）拍的片常是 10 位元 HDR（HLG）加可變幀率。先用 `probe_media.py <檔>` 看：它會印「可變幀率」與「HDR（HLG／PQ）」。
+
+- **HDR**：`clip_cut.py`、`make_vertical.py`、`assemble_sources.py` 三支一致——預設轉成一般亮度（bt709、8 位元）並做色調對應，
+  輸出的顏色標籤和內容一致。不做色調對應直接降成 8 位元的話顏色會發灰（2027-01-01 用 iPhone HLG 樣本實測：平均飽和度只剩一半）。
+  要 ffmpeg 有 `zscale` 與 `tonemap` 兩個濾鏡；沒有時只能降成 8 位元，程式會印 `[WARN] … 沒有做色調對應，顏色會偏灰`，
+  標籤照來源留著（內容仍是 HDR 的編法）。要保留 HDR：`clip_cut.py`、`make_vertical.py` 加 `--keep-hdr`（維持 10 位元與原標籤）；
+  組片一律輸出一般亮度。帶 Dolby Vision 資料的原始檔沒有實測過。
+- **可變幀率**：`clip_cut.py` 與 `assemble_sources.py` 會轉成固定幀率（補格會有輕微頓感）；`make_vertical.py` 不動每一格的時間，
+  輸出仍是可變幀率並印警告——先剪（或 `smart_cut.py --force-cfr`）再轉直式。
+
+## 多來源組片
+
+`clip_cut.py` 是從同一支長片切段。片段來自好幾支來源（手機直拍、螢幕錄影、別台相機、舊片），尺寸、幀率、聲道、響度都不一樣時，
+用 `assemble_sources.py`：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/assemble_sources.py" \
+  "100_Todo/drafts/<video-id>/assembly.json" --check          # 先檢查組片單、看會用什麼規格
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/assemble_sources.py" \
+  "100_Todo/drafts/<video-id>/assembly.json" --out "100_Todo/drafts/<video-id>/assembled.mp4"
+```
+
+組片單（來源路徑相對於組片單所在的資料夾）：
+
+```json
+{"format": "assembly-plan/1",
+ "clips": [
+   {"source": "00_source_media/cam.mp4", "start": 12.0, "end": 31.5, "remark": "開場"},
+   {"source": "00_source_media/screen.mov", "start": "00:01:10", "end": "00:01:48", "keep_audio": false, "transition": "fade"},
+   {"source": "00_source_media/phone.mov", "start": 3, "end": 9}]}
+```
+
+- 每段：`source`、`start`／`end`（不寫是從頭／到尾）、`keep_audio`（預設 true；false 或來源沒有聲音就補靜音）、
+  `transition`（這一段接在前一段後面的方式：`none` 硬切，預設；`fade` 定格淡接，和 `--soft-join` 同一個做法、長度不變）、`remark`。
+  最外層可以另寫 `width`＋`height`、`fps`、`target_lufs`。不認得的欄位直接停下（提示最像的名稱）；自訂欄位用底線開頭。
+- 沒寫規格時：尺寸與幀率各取「占總長最多的那一種」，選了什麼、為什麼會印出來。比例不同的來源等比縮進框內、四邊補黑，
+  不拉伸不裁切；可變幀率的來源轉成固定幀率；聲音一律 48000 Hz 雙聲道。
+- 每段保留原聲的片段各自量響度、加固定增益到同一個目標（預設和 `mix_audio.py` 一樣）。太短或幾乎無聲的量不出來、不調；
+  要加超過 20 dB 的只加 20 dB 並提醒。整支有靜音段時整體響度會略低於目標，交片前照第 7 步用 `mix_audio.py` 只調響度。
+- 會擋下：起訖超出來源長度（和 `clip_cut.py` 同一個檢查）、來源不存在或沒有影像軌、時間寫法不對、`--out` 在交付資料夾裡。
+- 做完：核對成品長度等於各段格數相加（差超過 0.1 秒不交付）；成片旁寫 `<片名>.assembly.json`（規格、每段的來源與起訖、
+  響度調前調後、接點）；印出 `transitions=…` 與下一步的成片量測指令（帶接點、總長、尺寸、幀率、響度）。量測過了才用 `outputs.py` 放進交付資料夾。
+- 來源是略過關卡做出來的片（`--no-gate` 燒的）時，標記會帶到組好的片上（容器標籤＋成片量測紀錄），交付時照樣被擋。
+- 已知限制：輸出固定 8 位元一般亮度（bt709）、H.264＋AAC。HDR 來源（HLG、PQ，iPhone 預設拍的就是）會轉成一般亮度並做色調對應；
+  這台的 ffmpeg 沒有 `zscale`／`tonemap` 濾鏡時只降成 8 位元並印出哪一段顏色會偏灰，這支沒有保留 HDR 的選項。補邊只有黑色；響度是整段加固定增益，
+  段內忽大忽小不會被壓平；字幕不會跟著組（組完再對成片聽寫或手動對時間）；來源的略過標記在來源被重新編碼又搬離原資料夾後認不出來。
+
 ## 9:16 直式版（使用者明確要求才做）
 
-預設交付原比例。使用者要直式版時，順序是：切片段 → 字幕安全區檢查 → 燒字幕 →
+預設交付原比例，直式版預設不裁切（縮小補背景）；只有使用者明確要求時才用下面的〈跟著臉裁切〉。使用者要直式版時，順序是：切片段 → 字幕安全區檢查 → 燒字幕 →
 轉直式。字幕跟著前景畫面一起縮放，不必重燒。
 
 順序維持先燒再轉，不改成先轉再燒：轉直式用的是模糊背景填充，前景整張縮進畫布、
@@ -3943,7 +4124,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_layou
   Shorts 時，給 `--safe 120,288,888,1248`，一行可以多放幾個字。
 - 結束代碼 3 代表有字幕會被蓋到，訊息會列出段號與超出哪一邊，並給兩個調整方向：
   每行最多幾個全形字（太寬就在那一段的文字中間換行，寫成兩行；`short.srt` 沒有逐字時間，不要拆成兩段）、`--margin-v` 至少多少（下緣太低就在燒字幕
-  時把字往上移）。改完重跑到通過再燒；燒字幕改了 `--font-size`／`--margin-v`，這裡也
+  時把字往上移）。訊息最後另外給一組直接可用的數字（`--font-size`、`--margin-v`、`--margin-side`：左右收到安全區寬，
+  libass 自己在段內折行，不必手動換行）。改完重跑到通過再燒；燒字幕改了 `--font-size`／`--margin-v`／`--margin-side`，這裡也
   給同樣的值。
 - 16:9 的片子用預設樣式與蘋方，一行約 15 個全形字以內通常會過（字比較寬的字型放得更少，
   黑體-繁約 11 個，以檢查印出來的數字為準；不投 TikTok、照上面放寬時約 22 與 16 個）；
@@ -3989,6 +4171,57 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.
 一行 WARN，但照樣轉完（輸入本來就沒有字幕時這樣用沒問題）。背景影片不存在、沒有影像軌、
 畫面尺寸不同、畫面長度差超過 0.5 秒，或和輸入是同一個檔，都以代碼 2 停下、不寫檔。`--out` 是資料夾，
 或其實就是輸入、背景影片（只差大小寫、硬連結都認得出來）時也一樣。
+
+### 跟著臉裁切（`--follow-face`，預設關）
+
+預設不裁切：直式版一律是上面的縮小補背景。使用者明確要求「跟著人裁」「不要上下模糊的邊」時才加 `--follow-face`，
+改成在畫面裡裁出 9:16 的框，框的水平位置跟著臉走。
+
+- **適合**：真人出鏡、單人為主、人在畫面裡會移動或不在正中間的片。
+- **不適合**：螢幕錄影（介面會被裁掉一大半）、兩人以上的對談（只框得住一個人）、畫面兩側有要保留的字、圖或產品。
+  這些情況照預設模式做，或請使用者決定要保留哪一邊。
+- **順序反過來：先裁、再燒字幕。** 裁切會切掉框外的東西，先燒的字幕兩側會被切掉；輸入是燒過字幕的片時程式會印警告。
+  所以流程是：切片段 → `make_vertical.py --follow-face` → 對直式的那支跑 `subtitle_layout.py vertical-check` → 燒字幕。
+  這條路線的檢查與燒字幕**都不用給字級與邊距**：輸入已經是直式畫面時，兩支程式用同一組直式預設（字級 8、下緣抬進安全區、
+  左右收到安全區寬，一行約 11 個全形字，更長的段 libass 在段內自動折行），用了什麼會印出來；要改就兩邊給一樣的
+  `--font-size`／`--margin-v`／`--margin-side`。（2027-01-01 以前直式畫面也套橫式的字級 20，一行只放得下 4 個字、每段都被擋。）
+- **近景不裁**（2027-01-01 實測：近景來源裁完臉佔滿畫面、字幕壓在下巴，當時所有關卡都過）：跟的那張臉高超過來源畫面高的 33%
+  （和製作技能「不再推近」同一個門檻）時，程式**不裁切、自動改用縮小補背景**，印出「採用的做法」與原因，結束碼仍是 0；
+  臉不算大、但裁完臉的下緣會伸進字幕那一帶（安全區最下面兩行）時以 2 停下並列出做法。確定要照裁（不燒字幕、或字幕放臉上方）
+  才加 `--close-face-ok "<理由>"`。這個模式裁的是整個畫面高，沒有「裁小一點」的選項；要人小一點就是縮小補背景。
+- **字幕蓋到臉**：`vertical-check` 通過安全區之後接著查，燒錄腳本燒之前再查一次。依據是片旁的 `<片名>.crop-track.json`
+  裡每個取樣的臉框（`make_vertical.py` 寫的，近景改用縮小補背景時也會寫；別處來的直式片用 `--faces <json>` 指定）。規則：
+  字幕往臉框裡蓋進去超過畫面高的 1% 算碰到；碰到的時間合計 2 秒以上、或佔「畫面上有臉的字幕時間」兩成以上是 **FAIL**
+  （`vertical-check` 結束碼 4、燒錄腳本 8，不寫檔），更短的只印 WARN。沒有臉框紀錄、或紀錄不是這支片的，印 `[UNCHECKED]`：
+  那是沒查，不是通過，回報照寫。FAIL 時訊息會給做法：字幕放到臉上方的 `--margin-v`（放不下會說）、改用縮小補背景、
+  或不燒字幕交外掛 SRT；確定要照燒才在燒錄腳本加 `--allow-face-overlap "<理由>"`（記進放行紀錄）。
+  疊層（標題卡、圖卡）遮臉是製作技能 `frame_check.py` 管的，規則不同：眉眼到鼻子被蓋 15% 以上或整張臉 30% 以上、
+  而且持續 0.3 秒以上是 FAIL，整張臉 5% 以上的輕碰是 WARN（進出場途中的也只算 WARN）。兩邊的共通點：長時間蓋在臉上擋，短暫輕碰提醒。
+- 臉的偵測用本機 OpenCV 的 YuNet（和 `media-asset-kit` 的 `castcheck.py` 同一個模型檔與位置，程式不下載），要用
+  `python-tools-python` 跑；找不到模型或沒有 OpenCV 以代碼 2 停下。偵測只在本機，不存任何臉部影像，紀錄只有框的位置。
+
+```bash
+python-tools-python "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py" \
+  "100_Todo/drafts/<video-id>/short-tmp/short.mp4" --follow-face \
+  --out "100_Todo/drafts/<video-id>/short-tmp/short_9x16.mp4"
+```
+
+它怎麼動（數值都可以用選項改）：每秒取樣 5 格偵測、其間內插；臉離框中心不到框寬 8% 不動（小晃動不追）；超出的部分
+以 0.6 秒的時間常數跟上，每秒最多移動來源畫面寬的 20%；沒偵測到臉沿用上一個位置，連續 3 秒偵測不到就退回置中並印警告；
+換鏡頭直接跳到新位置；框不會超出畫面。兩張以上的臉時每個鏡頭先框住最大的那張，並印出選的那張在畫面哪裡（左側／中間／右側與座標）；
+`--pick center|left|right` 改選法，`--pick both`（兩個人都要入鏡）發現常有兩張臉就不裁、退回預設模式。
+
+選了之後**鎖定那一張臉**（靠位置連續與大小判斷是不是同一張）。它走出畫面或被擋住時，框留在最後的位置、超過時限退回置中，
+**不會自己改跟旁邊的人**（2027-01-01 實測：舊版在主角站起來、頭走出畫面時會橫移去拍旁邊的人）。摘要會列出「目標消失」
+與「退回置中」的區段；看到這兩種就打開成片看那幾秒。真的要讓它在目標消失後改跟別人，加 `--relock`，換的時間與原因會印出來。
+
+另外會提醒的兩件事：來源解析度低、框要放大超過 2 倍時畫面會偏軟（例如 1080×606 的來源裁 9:16 要放大三倍多）；
+來源是可變幀率時輸出也是可變幀率，成片量測的幀率檢查不會過，先轉成固定幀率再裁。
+
+聲音原樣帶過、格數與每一格的時間不變。輸出旁多一份 `<檔名>.crop-track.json`（每秒的框位置、看不看得到跟的那張臉、
+目標消失與退回置中的區段、選了哪張臉，以及每個取樣的臉框座標：只有數字，查字幕有沒有蓋到臉用），結尾印看得到那張臉的比例、最大移動速度（任何半秒內的平均）、目標消失與退回置中的區段、
+有沒有換追蹤對象：比例低或這些區段多，就打開成片看那幾秒，必要時改回預設模式。
+裁出來的片一樣先過成片量測（`--portrait`）才能放進交付資料夾。
 
 交付時把選好的那支放進 `100_Todo/projects/<video-id>/short/`，不用 `cp`：使用者改過的同名檔會先留著，紀錄檔也不進交付資料夾。
 **先量、過了才放**：下面〈Checks〉的成片量測對 `short-tmp/` 裡要交的那一支跑過、結束碼 0，`short.srt` 過了字幕關卡，`outputs.py` 才會放行（否則以代碼 3 停下）。
@@ -4251,7 +4484,7 @@ fontconfig 找字型與方框字檢查、封面與 metadata 規則、非互動�
 `edit-plan.json` 與 `edit_plan.py`（檢查、依目標長度排段）、離線回饋頁與套回
 （`plan_review.py`）、`clip_cut.py --plan`、算進旋轉的規格回報（`probe_media.py`）、
 燒字幕前的超出畫面閘門與轉直式前的字幕安全區檢查（`subtitle_layout.py`）、本機聽寫
-`--fresh-context` 開關（預設不開）。不跟的部分：本機聽寫優先、直式一律置中裁切、
+`--fresh-context` 開關（當時預設不開；2027-01-01 起不帶前文是預設，相反的選項是 `--carry-context`）。不跟的部分：本機聽寫優先、直式一律置中裁切、
 它自己的字幕繪製與預覽伺服器。
 
 2026-12-14 補齊（上游四個 repo 沒有新 commit，逐條核對流程有沒有真的執行）：靜音留白
@@ -4323,6 +4556,7 @@ TikTok 在 y 840 以下較窄的右緣，改成上下兩段；`make_vertical.py`
 `outputs.py`：影片與字幕看兩邊的副檔名再看內容（改名成 `.bin`、`.part` 照樣過關，清單與比法在共用的 `keep_edits.py`），交付資料夾解析成
 真實路徑、不分大小寫地比，字幕要比對過原稿的紀錄；`--no-gate` 燒出來的片在片上留標記、交付時擋下並把每一筆抄進放行紀錄；
 量測替身的環境變數要另一個測試開關才生效；放行理由要是寫得出原因的字；新增 `outputs.py audit` 掃交付資料夾裡沒有來歷的影片與字幕。
+2027-01-01（1.12.0，真人素材實測之後）：直式畫面的字幕有自己的預設樣式；近景不跟臉裁切、字幕長時間蓋到臉會擋；配樂在停頓時回升最多 10 dB；清字一字未改可以過字幕關卡（結構層級）；詞彙表讀得懂 Markdown 表格；稽核收多個登記；硬切先找停頓；逐詞起點報覆蓋率。
 `edit_plan.py cuts` 和 `clip_cut.py` 用同一個片長檢查，`clip_cut.py` 剪完留下實際的段落紀錄、`--result` 拿它核對順序。
 `subtitle_lint.py`：純文字分行的數字行不再被當成段號、`--plain` 不再默默略過其他選項、`--punct none` 補三種標點與隔著空格的半形標點、
 英文字幕不報相鄰英文、詞彙表一條都讀不出來時停下。確認表記下產生時的列數，刪列或只剩勾選那一行都不算確認。
@@ -4601,6 +4835,10 @@ references/vocabulary.example.md，可複製到專案的 200_Reference/vocabular
   python3 apply_vocab.py <in.srt> --out <out.srt>
   python3 apply_vocab.py <in.srt> --out <out.srt> --vocab 200_Reference/vocabulary.md
 
+詞彙表一行一條：「聽錯=>正確」或用 Tab 分隔；寫成 Markdown 表格也讀得懂（每列前兩格是聽錯、正確，其餘當備註；
+標題列與分隔列不算）。其他看不懂的行略過並印 [WARN]；有內容卻一條規則都讀不出來時以 2 停下、不寫輸出
+（以前照樣以 0 結束、寫出一份沒換過的字幕）。
+
 替換後會列出「英文詞可能被切在兩段之間」的位置，供人工確認；不自動合併。
 英文規則命中在同一段裡更長的英文字或英數混合字裡（例如 Cloud=>Claude 改到 Cloudflare、
 GPT=>GPT-5 改到 GPT4o，連字號或點號連起來的 GPT-4o、Node.js 也算）也會列出來：規則沒有詞界，這種誤傷不會報錯，要人工看過再決定補一條還原
@@ -4647,7 +4885,62 @@ def replace_guarded(text: str, old: str, new: str) -> str:
     return "".join(parts)
 
 
-def load_project_replacements(vocab_path: Path | None, src: Path) -> list[tuple[str, str]]:
+TABLE_RULE_CELL = re.compile(r":?-+:?")
+
+
+def table_cells(line: str) -> list[str] | None:
+    """Markdown 表格的一列拆成格子（去掉反引號）；不是表格列回 None。"""
+    text = line.strip()
+    if not text.startswith("|") or text.count("|") < 2:
+        return None
+    return [cell.strip().strip("`").strip() for cell in text.strip("|").split("|")]
+
+
+def parse_rules(text: str) -> tuple[list[tuple[str, str]], list[int]]:
+    """詞彙表的內容 → (規則 [(聽錯, 正確)], 看不懂的行號)。認「聽錯=>正確」、Tab 分隔、Markdown 表格（前兩格）。
+    表格的標題列（下一列是 |---|---| 分隔列的那一列）與分隔列不算規則也不算看不懂。"""
+    rules: list[tuple[str, str]] = []
+    skipped: list[int] = []
+    last_row = None                    # 上一行是表格列時：(它加進 rules 的位置或 None, 它記在 skipped 的位置或 None)
+    for number, raw_line in enumerate(text.splitlines(), 1):
+        line = raw_line.strip()
+        cells = table_cells(line) if "=>" not in line else None
+        if cells is not None:
+            if cells and all(TABLE_RULE_CELL.fullmatch(cell) for cell in cells):
+                if last_row is not None:               # 分隔列：上一列是標題，拿掉
+                    if last_row[0] is not None:
+                        del rules[last_row[0]]
+                    if last_row[1] is not None:
+                        del skipped[last_row[1]]
+                last_row = None
+                continue
+            if len(cells) >= 2 and cells[0] and cells[1]:
+                rules.append((cells[0], cells[1]))
+                last_row = (len(rules) - 1, None)
+            else:
+                skipped.append(number)
+                last_row = (None, len(skipped) - 1)
+            continue
+        last_row = None
+        if not line or line.startswith("#"):
+            continue
+        if "=>" in line:
+            old, new = line.split("=>", 1)
+        elif "\t" in line:
+            old, new = line.split("\t", 1)
+        else:
+            skipped.append(number)
+            continue
+        old, new = old.strip(), new.strip()
+        if old and new:
+            rules.append((old, new))
+        else:
+            skipped.append(number)
+    return rules, skipped
+
+
+def load_project_replacements(vocab_path: Path | None, src: Path, strict: bool = False) -> list[tuple[str, str]]:
+    """strict=True（apply_vocab.py 自己用）：詞彙表有內容卻一條規則都讀不出來時丟 ValueError，不默默當成沒有規則。"""
     candidates: list[Path] = []
     if vocab_path is not None:
         candidates.append(vocab_path)
@@ -4662,26 +4955,14 @@ def load_project_replacements(vocab_path: Path | None, src: Path) -> list[tuple[
         if not candidate.exists():
             continue
         print(f"[INFO] 詞彙表：{candidate.resolve()}")
-        skipped = []
-        for number, raw_line in enumerate(candidate.read_text(encoding="utf-8-sig").splitlines(), 1):
-            line = raw_line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if "=>" in line:
-                old, new = line.split("=>", 1)
-            elif "\t" in line:
-                old, new = line.split("\t", 1)
-            else:
-                skipped.append(number)
-                continue
-            old = old.strip()
-            new = new.strip()
-            if old and new:
-                replacements.append((old, new))
-            else:
-                skipped.append(number)
+        found, skipped = parse_rules(candidate.read_text(encoding="utf-8-sig"))
+        replacements += found
         if skipped:
-            print(f"[WARN] {candidate.name} 第 {'、'.join(map(str, skipped))} 行看不懂，已略過：只認「聽錯=>正確」或 Tab 分隔")
+            print(f"[WARN] {candidate.name} 第 {'、'.join(map(str, skipped))} 行看不懂，已略過：只認「聽錯=>正確」、Tab 分隔，"
+                  "或 Markdown 表格（前兩格是聽錯、正確）")
+        if strict and skipped and not found:
+            raise ValueError(f"詞彙表 {candidate} 有 {len(skipped)} 行內容，卻一條規則都讀不出來（格式是一行一條「聽錯=>正確」、"
+                             "Tab 分隔，或前兩格是聽錯、正確的 Markdown 表格）：修好再跑，未寫入輸出")
     if vocab_path is None and not any(c.exists() for c in candidates):
         print("[INFO] 沒有找到專案詞彙表（200_Reference/vocabulary.md 或字幕旁的 vocabulary.md），只套內建清單")
     return replacements
@@ -4859,7 +5140,7 @@ def split_english_fragments(identifiers: list[str], bodies: list[str]) -> list[t
 
 def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
                 scoped_rules: list[tuple[str, str, str]] | None = None) -> list[tuple[str, str, str, str]]:
-    project_rules = load_project_replacements(vocab_path, src)
+    project_rules = load_project_replacements(vocab_path, src, strict=True)
     scoped_rules = list(scoped_rules or [])
     replacements = []
     for old, new in project_rules:
@@ -4946,7 +5227,491 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_APPLY_VOCAB_PY_5FD98DDBE6
-chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py"
+
+# video-processing-automation/scripts/assemble_sources.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/assemble_sources.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/assemble_sources.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_ASSEMBLE_SOURCES_PY_F0247C978A'
+#!/usr/bin/env python3
+"""多來源組片：把不同來源、不同規格的片段照一份組片單接成一支片（統一尺寸、幀率、聲道、取樣率與每段響度）。
+
+clip_cut.py 是從「同一支」長片切段；來源不只一支、規格又不一樣時用這一支。
+
+用法：
+  python3 assemble_sources.py <組片單.json> --out <草稿資料夾/成片.mp4> [--soft-frames 5] [--audio-fade 0.03]
+  python3 assemble_sources.py <組片單.json> --check        只檢查組片單與來源、印出會用的規格，不組片
+
+組片單（JSON；來源路徑相對於組片單所在的資料夾）：
+  {"format": "assembly-plan/1",
+   "width": 1920, "height": 1080, "fps": 30, "target_lufs": -14,      ← 這四個都可以不寫
+   "clips": [
+     {"source": "a.mp4", "start": 0, "end": 5.5, "keep_audio": true, "transition": "none", "remark": "開場"},
+     {"source": "b.mov", "start": "00:01:10", "end": "00:01:18", "keep_audio": false, "transition": "fade"}]}
+  - start／end：秒數或 HH:MM:SS(.mmm)；不寫 start 是從頭、不寫 end 是到來源結束。
+  - keep_audio：要不要保留這一段的原聲（預設 true）；false 或來源本來就沒有聲音時補靜音。
+  - transition：這一段「接在前一段後面」的方式。none＝硬切（預設）；fade＝定格淡接（和 clip_cut.py --soft-join 同一個
+    做法：前一段最後一格疊在這一段開頭、--soft-frames 格內淡掉，只動畫面，長度不變）。第一段寫了也沒有作用。
+  - 欄位用允許清單：不認得的欄位（拼錯、舊名稱）直接停下，不默默忽略；自訂欄位的名稱用底線開頭（例如 _note）。
+
+規格怎麼定（會印出來）：
+  - 尺寸：組片單有寫就用；沒寫就用「占總長最多的那一種來源尺寸」（播放時看到的寬高，已算進旋轉），一樣多時取大的。
+    比例不同的來源等比縮到框內、四邊補黑，不拉伸、不裁切。
+  - 幀率：組片單有寫就用；沒寫就用占總長最多的那一種，一樣多時取高的。可變幀率的來源一律轉成固定幀率。
+  - 聲音：一律 48000 Hz 雙聲道；單聲道變雙聲道、多聲道降成雙聲道。
+  - 響度：每一段保留原聲的片段各自量（EBU R128 整合響度）、各自加固定增益到同一個目標（預設和 mix_audio.py 相同），
+    超過峰值上限時限幅。太短（不到 0.4 秒）或幾乎無聲的片段量不出來，不調；要加超過 20 dB 的只加 20 dB 並印一行 WARN
+    （硬拉會把底噪拉上來；是錄得太小聲的人聲就先把那支來源調大再組）。
+
+會擋下的（不組片）：起訖超出來源長度（和 clip_cut.py 同一個檢查）、來源不存在或沒有影像軌、欄位不認得、時間寫法不對、
+--out 在交付資料夾裡（成片先放草稿資料夾，量過之後用 outputs.py 放進去）。
+
+做完之後：
+  - 數成品的畫面與聲音長度，和「各段格數相加」差超過 0.1 秒就不交付（結束代碼 1）。
+  - 量成品每一段與整支的響度，差目標超過 1 LU 的印 WARN。
+  - 成片旁寫 <片名>.assembly.json：用了什麼規格、每一段的來源與起訖、格數、響度（調前、增益、調後）、接點清單。
+  - 印出接點清單（transitions=…）與下一步的成片量測指令。組好的片和其他成片一樣，要過 check_render.py 才能用
+    outputs.py 放進交付資料夾，這支程式不會替你放。
+  - 來源如果是略過關卡做出來的片（例如 burn_subtitles_ffmpeg.py --no-gate 燒的：成片量測紀錄的 flags、
+    .gate-skipped.json、或容器標籤），標記會帶到組好的片上：容器 comment 標籤寫一筆，另外用 outputs.mark_skipped()
+    把每一筆登記到成品的量測紀錄（check_render.py 不在時是片旁的 .gate-skipped.json）。
+
+已知限制：輸出固定是 8 位元一般亮度（yuv420p、bt709）、H.264＋AAC。HDR 來源（HLG、PQ）會轉成一般亮度並做色調對應
+（ffmpeg 要有 zscale 與 tonemap；沒有時只降成 8 位元並印出那一段顏色會偏灰）；這支沒有保留 HDR 的選項。
+補邊只有黑色。響度是整段加固定增益，段內忽大忽小不會被壓平。來源的略過標記如果在來源被重新編碼、又搬離原資料夾之後
+才拿來組片，這裡認不出來（同 gate-contract W1 的「擋不住的」）。
+
+結束代碼：0 完成；1 組片單內容不合格，或成品長度核對不過；2 檔案或參數有問題；其他是 ffmpeg 的代碼。
+"""
+from __future__ import annotations
+
+import argparse
+from fractions import Fraction
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SCRIPT = Path(__file__).resolve()
+sys.path.insert(0, str(SCRIPT.parent))
+import clip_cut  # noqa: E402
+import edit_plan  # noqa: E402
+import keep_edits  # noqa: E402
+import mix_audio  # noqa: E402
+import outputs  # noqa: E402
+import probe_media  # noqa: E402
+
+FORMAT = "assembly-plan/1"
+RECORD_FORMAT = "assembly/1"
+RECORD_SUFFIX = ".assembly.json"
+PLAN_FIELDS = ("format", "width", "height", "fps", "target_lufs", "clips", "remark")
+CLIP_FIELDS = ("source", "start", "end", "keep_audio", "transition", "remark")
+TRANSITIONS = ("none", "fade")
+HIGHEST_RATE = 120
+LOWEST_RATE = 1            # 再低的話換成分數會變成 0，後面全部除以零
+MOST_BOOST = 20.0          # 一段最多加這麼多 dB
+CHECK_RENDER = outputs.CHECK_RENDER
+
+
+def source_facts(path: Path) -> dict:
+    """一個來源：播放時的寬高、組片用的幀率、是不是可變幀率、畫面多長、有沒有聲音。"""
+    facts = probe_media.measure(path)
+    streams = probe_media.read_probe(path).get("streams") or []
+    video = next(s for s in streams if s.get("codec_type") == "video")
+    rate, has_audio = clip_cut.source_facts(path)
+    variable = probe_media.variable_rate(path, float(rate))      # 只看每一格的間隔；畫面比聲音晚開始或長度不同不算
+    seconds = probe_media.track_seconds(path, "V:0") or facts["video_seconds"] or facts["seconds"]
+    if not seconds:
+        raise ValueError(f"讀不到 {path.name} 的片長")
+    return {"width": facts["shown_width"], "height": facts["shown_height"], "rate": rate, "variable": variable,
+            "seconds": float(seconds), "has_audio": has_audio, "tone": probe_media.hdr_plan(path)}
+
+
+def read_plan(path: Path) -> tuple[list[str], dict | None]:
+    """檢查組片單；回傳（問題清單, 整理好的組片單或 None）。讀不到檔丟 OSError／ValueError（代碼 2）。"""
+    plan = edit_plan.read_json(path, "組片單")
+    if not isinstance(plan, dict):
+        return ["最外層必須是物件"], None
+    problems = edit_plan.unknown_fields(plan, PLAN_FIELDS, "組片單")
+    if plan.get("format") != FORMAT:
+        problems.append(f"format 要是 {FORMAT!r}")
+    clips = plan.get("clips")
+    if not isinstance(clips, list) or not clips:
+        return problems + ["clips 要是至少有一段的陣列"], None
+    size = [plan.get("width"), plan.get("height")]
+    if any(value is not None for value in size):
+        if not all(isinstance(value, int) and not isinstance(value, bool) and value > 0 and value % 2 == 0 for value in size):
+            problems.append("width 與 height 要一起寫，而且都是正的偶數")
+    rate = None
+    if plan.get("fps") is not None:
+        rate = clip_cut.read_rate(plan["fps"]) if isinstance(plan["fps"], (int, float, str)) and not isinstance(plan["fps"], bool) else None
+        if rate is None or not LOWEST_RATE <= rate <= HIGHEST_RATE:
+            problems.append(f"fps 要是 {LOWEST_RATE} 到 {HIGHEST_RATE} 之間的數字（例：30、\"30000/1001\"）")
+            rate = None
+    target = plan.get("target_lufs", mix_audio.DEFAULT_TARGET_LUFS)
+    low, high = mix_audio.LUFS_RANGE
+    if isinstance(target, bool) or not isinstance(target, (int, float)) or not low <= target <= high:
+        problems.append(f"target_lufs 要在 {low:g} 到 {high:g} 之間")
+    cache: dict[Path, dict] = {}
+    tidy = []
+    for number, clip in enumerate(clips, 1):
+        where = f"第 {number} 段"
+        if not isinstance(clip, dict):
+            problems.append(f"{where}要是物件")
+            continue
+        problems += edit_plan.unknown_fields(clip, CLIP_FIELDS, where)
+        name = clip.get("source")
+        if not isinstance(name, str) or not name.strip():
+            problems.append(f"{where}沒有寫 source")
+            continue
+        source = (path.resolve().parent / name).resolve() if not Path(name).is_absolute() else Path(name)
+        if not source.is_file():
+            problems.append(f"{where}的來源不存在：{name}")
+            continue
+        if source not in cache:
+            try:
+                cache[source] = source_facts(source)
+            except (subprocess.SubprocessError, ValueError, OSError, StopIteration) as exc:
+                reason = exc if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError) else "ffprobe 讀不懂這個檔"
+                cache[source] = {"error": f"{where}的來源 {name} 不能用（{reason}）"}
+        facts = cache[source]
+        if "error" in facts:
+            problems.append(facts["error"] if facts["error"].startswith(where) else f"{where}的來源 {name} 不能用")
+            continue
+        try:
+            start = edit_plan.to_seconds(clip["start"]) if clip.get("start") is not None else 0.0
+            end = edit_plan.to_seconds(clip["end"]) if clip.get("end") is not None else facts["seconds"]
+        except ValueError as exc:
+            problems.append(f"{where}的時間寫法不對：{exc}")
+            continue
+        if not end - start >= clip_cut.SHORTEST_SEGMENT:
+            problems.append(f"{where}的結束（{end:g}）要比開始（{start:g}）晚至少 {clip_cut.SHORTEST_SEGMENT:g} 秒")
+            continue
+        try:
+            start, end = clip_cut.within_source([(start, end)], facts["seconds"])[0]
+        except ValueError as exc:
+            problems.append(f"{where}（{name}）：{exc}")
+            continue
+        keep = clip.get("keep_audio", True)
+        if not isinstance(keep, bool):
+            problems.append(f"{where}的 keep_audio 要是 true 或 false")
+        join = clip.get("transition", "none")
+        if join not in TRANSITIONS:
+            problems.append(f"{where}的 transition 要是 {'、'.join(TRANSITIONS)} 其中一個")
+        tidy.append({"source": source, "name": name, "start": start, "end": end, "keep_audio": keep is True,
+                     "transition": join, "remark": str(clip.get("remark") or ""), "facts": facts})
+    if problems:
+        return problems, None
+    return [], {"clips": tidy, "size": tuple(size) if size[0] else None, "rate": rate, "target": float(target)}
+
+
+def most_seconds(clips: list[dict], key) -> dict:
+    totals: dict = {}
+    for clip in clips:
+        totals[key(clip)] = totals.get(key(clip), 0.0) + (clip["end"] - clip["start"])
+    return totals
+
+
+def choose_spec(plan: dict) -> tuple[int, int, Fraction, list[str]]:
+    """（寬, 高, 幀率, 給人看的說明）"""
+    said = []
+    clips = plan["clips"]
+    sizes = most_seconds(clips, lambda c: (c["facts"]["width"], c["facts"]["height"]))
+    if plan["size"]:
+        width, height = plan["size"]
+        said.append(f"尺寸 {width}x{height}：組片單指定")
+    else:
+        width, height = max(sizes, key=lambda s: (round(sizes[s], 3), s[0] * s[1]))
+        width, height = width + width % 2, height + height % 2
+        said.append(f"尺寸 {width}x{height}：占總長最多的來源尺寸（{sizes[max(sizes, key=lambda s: (round(sizes[s], 3), s[0] * s[1]))]:.1f} 秒）"
+                    if len(sizes) > 1 else f"尺寸 {width}x{height}：所有來源相同")
+    other = [f"{w}x{h}" for (w, h) in sizes if (w, h) != (width, height)]
+    if other:
+        padded = [f"{w}x{h}" for (w, h) in sizes if w * height != h * width]
+        said.append(f"其他尺寸（{'、'.join(other)}）等比縮放到框內" + (f"；比例不同的（{'、'.join(padded)}）四邊補黑，不拉伸不裁切" if padded else ""))
+    rates = most_seconds(clips, lambda c: c["facts"]["rate"])
+    if plan["rate"]:
+        rate = plan["rate"]
+        said.append(f"幀率 {float(rate):g}：組片單指定")
+    else:
+        rate = max(rates, key=lambda r: (round(rates[r], 3), r))
+        said.append(f"幀率 {float(rate):g}：" + ("占總長最多的來源幀率" if len(rates) > 1 else "所有來源相同"))
+    rate = Fraction(rate).limit_denominator(1001)
+    changed = sorted({f"{float(r):g}" for r in rates if r != rate})
+    if changed:
+        said.append(f"其他幀率（{'、'.join(changed)}）轉成 {float(rate):g}（補格或抽格）")
+    for clip in {clip["name"]: clip for clip in clips if clip["facts"]["tone"]["hdr"]}.values():
+        tone = clip["facts"]["tone"]
+        said.append(f"HDR 來源（{clip['name']}，{tone['hdr']}）：" + ("轉成一般亮度並做色調對應" if tone["chain"] else
+                    "這台的 ffmpeg 沒有 zscale／tonemap，沒有做色調對應，這一段的顏色會偏灰、偏淡"))
+    variable = sorted({clip["name"] for clip in clips if clip["facts"]["variable"]})
+    if variable:
+        said.append(f"可變幀率的來源（{'、'.join(variable)}）轉成固定幀率")
+    return width, height, rate, said
+
+
+def audio_mode(clip: dict) -> str:
+    if not clip["facts"]["has_audio"]:
+        return "none"
+    return "kept" if clip["keep_audio"] else "muted"
+
+
+def convert_chain() -> str:
+    return f"aresample={mix_audio.RATE}:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo"
+
+
+def measure_clip(clip: dict, seconds: float) -> tuple[float, float] | None:
+    """這一段原聲轉成輸出規格之後的（整合響度, 真峰值）；太短或幾乎無聲回 None。"""
+    if seconds < mix_audio.SHORTEST_MEASURED:
+        return None
+    log = mix_audio.run_ffmpeg(["-ss", f"{clip['start']:.6f}", "-t", f"{seconds:.6f}", "-i", str(clip["source"]), "-map", "0:a:0", "-vn",
+                                "-af", f"{convert_chain()},ebur128=peak=true:framelog=quiet", "-f", "null", "-"])
+    loudness, peak = mix_audio.read_summary(log)
+    if not loudness > mix_audio.NEAR_SILENT_LUFS:
+        return None
+    return loudness, peak
+
+
+def plan_gains(clips: list[dict], lengths: list[float], target: float) -> list[dict]:
+    """每一段的聲音怎麼處理：{"mode", "loudness_in", "peak_in", "gain_db", "said"}。"""
+    found = []
+    for clip, seconds in zip(clips, lengths):
+        mode = audio_mode(clip)
+        row = {"mode": mode, "loudness_in": None, "peak_in": None, "gain_db": 0.0, "said": ""}
+        if mode == "none":
+            row["said"] = "來源沒有聲音，補靜音"
+        elif mode == "muted":
+            row["said"] = "不保留原聲，補靜音"
+        else:
+            measured = measure_clip(clip, seconds)
+            if measured is None:
+                row["said"] = "太短或幾乎無聲，量不出響度，沒有調"
+            else:
+                row["loudness_in"], row["peak_in"] = round(measured[0], 2), round(measured[1], 2)
+                gain = target - measured[0]
+                if gain > MOST_BOOST:
+                    row["said"] = f"很小聲：要加 {gain:.1f} dB 才到目標，只加 {MOST_BOOST:g} dB"
+                    gain = MOST_BOOST
+                row["gain_db"] = round(gain, 3)
+        found.append(row)
+    return found
+
+
+def build_filter(clips: list[dict], frames: list[int], gains: list[dict], width: int, height: int, rate: Fraction,
+                 fade: float, soft: int) -> str:
+    """和 clip_cut.build_filter 同一個接法（每段整數格、聲音補或截到同樣長、concat），多了統一尺寸、聲道與每段增益。"""
+    fit = (f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+           f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p")
+    softened = {i for i in range(1, len(clips)) if clips[i]["transition"] == "fade" and soft > 0 and frames[i] >= 2 * soft}
+    parts = []
+    for i, clip in enumerate(clips):
+        length = clip_cut.frame_seconds(frames[i], rate)
+        chain = (f"[{i}:v]{clip['facts']['tone']['chain']}fps={rate}:start_time=0,{fit},tpad=stop=-1:stop_mode=clone,"
+                 f"trim=end_frame={frames[i]},setpts=PTS-STARTPTS")
+        if i in softened:
+            chain += f"[b{i}]; [b{i}][h{i}]overlay=eof_action=pass:format=yuv420"
+        if i + 1 in softened:
+            chain += (f",split[v{i}][t{i}]; [t{i}]trim=start_frame={frames[i] - 1},setpts=PTS-STARTPTS,"
+                      f"tpad=stop={soft - 1}:stop_mode=clone,format=yuva420p,fade=t=out:s=0:n={soft}:alpha=1[h{i + 1}]")
+        else:
+            chain += f"[v{i}]"
+        parts.append(chain)
+        if gains[i]["mode"] == "kept":
+            audio = f"[{i}:a:0]{convert_chain()},apad,atrim=end={length:.6f},asetpts=PTS-STARTPTS"
+            if gains[i]["gain_db"]:
+                audio += "," + mix_audio.limited_gain(gains[i]["gain_db"], gains[i]["peak_in"])
+            if fade > 0 and length >= 4 * fade:
+                audio += f",afade=t=in:st=0:d={fade},afade=t=out:st={length - fade:.3f}:d={fade}"
+        else:
+            audio = f"anullsrc=r={mix_audio.RATE}:cl=stereo,atrim=end={length:.6f},asetpts=PTS-STARTPTS"
+        parts.append(f"{audio},aformat=sample_fmts=fltp:sample_rates={mix_audio.RATE}:channel_layouts=stereo[a{i}]")
+    joined = "".join(f"[v{i}][a{i}]" for i in range(len(clips)))
+    # 接好的畫面明寫成 bt709：濾鏡吐出來的格沒帶（或各段帶得不一樣的）原色與轉換曲線會蓋掉輸出選項，成品變成 unknown
+    parts.append(f"{joined}concat=n={len(clips)}:v=1:a=1[vj][a]; "
+                 "[vj]setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[v]")
+    return "; ".join(parts)
+
+
+def carried_flags(sources: list[Path]) -> list[dict]:
+    """來源片身上的略過關卡標記（成片量測紀錄的 flags、附近的 .gate-skipped.json、容器標籤），每一筆多一欄 source。"""
+    found, seen = [], set()
+    for source in sources:
+        flags = list(outputs.skip_marks(source))
+        report = outputs.render_report(source)
+        flags += list(report.get("flags") or []) + list(report.get("accepted") or [])
+        if outputs.carries_skip_tag(source) and not flags:
+            flags.append({"gate": "subtitle", "by": "container tag", "reason": "片子的容器標籤寫著略過關卡", "at": ""})
+        for flag in flags:
+            key = (source, outputs.flag_key(flag))
+            if key not in seen:
+                seen.add(key)
+                found.append({**flag, "source": source.name})
+    return found
+
+
+def output_loudness(film: Path, start: float, seconds: float) -> float | None:
+    if seconds < mix_audio.SHORTEST_MEASURED:
+        return None
+    log = mix_audio.run_ffmpeg(["-ss", f"{start:.6f}", "-t", f"{seconds:.6f}", "-i", str(film), "-map", "0:a:0", "-vn",
+                                "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"])
+    loudness = mix_audio.read_summary(log)[0]
+    return round(loudness, 2) if loudness > mix_audio.NEAR_SILENT_LUFS else None
+
+
+def check_command(film: Path, width: int, height: int, rate: Fraction, points: list[float], total: float, target: float) -> str:
+    joints = f' --transitions {",".join(f"{p:.3f}" for p in points)}' if points else ""
+    return (f'python3 "{CHECK_RENDER}" "{film}" --width {width} --height {height} --fps {float(rate):g}{joints} '
+            f"--expect-duration {total:.3f} --duration-fail --loudness --lufs {target:g}")
+
+
+def assemble(args, plan: dict) -> int:
+    clips = plan["clips"]
+    width, height, rate, said = choose_spec(plan)
+    frames = [clip_cut.frame_span(clip["start"], clip["end"], rate)[1] for clip in clips]
+    lengths = [clip_cut.frame_seconds(count, rate) for count in frames]
+    counted, edges = 0, []
+    for count in frames:
+        counted += count
+        edges.append(round(clip_cut.frame_seconds(counted, rate), 6))
+    points, total = edges[:-1], edges[-1]
+    for line in said:
+        print(f"[INFO] {line}")
+    print(f"[INFO] 聲音一律 {mix_audio.RATE} Hz 雙聲道；每段響度目標 {plan['target']:g} LUFS")
+    print(f"[INFO] {len(clips)} 段、{len(points)} 個接點，成片應為 {total:.3f} 秒")
+    if clips[0]["transition"] == "fade":
+        print("[WARN] 第一段前面沒有接點，它的 transition: fade 沒有作用")
+    short = [i + 1 for i in range(1, len(clips)) if clips[i]["transition"] == "fade" and frames[i] < 2 * args.soft_frames]
+    if short:
+        print(f"[WARN] 第 {'、'.join(map(str, short))} 段不到 {2 * args.soft_frames} 格，淡接改成硬切")
+    if args.check:
+        print("[OK] 組片單與來源都可以用（--check：沒有組片）")
+        return 0
+    flags = carried_flags(list(dict.fromkeys(clip["source"] for clip in clips)))
+    gains = plan_gains(clips, lengths, plan["target"])
+    inputs = []
+    for clip, seconds in zip(clips, lengths):
+        inputs += ["-ss", f"{clip['start']:.6f}", "-t", f"{seconds + 0.5:.3f}", "-i", str(clip["source"])]
+    tag = ["-metadata", f"comment={outputs.skip_tag(flags[0].get('gate') or 'subtitle', SCRIPT.name)}"] if flags else []
+    with tempfile.TemporaryDirectory(prefix="assemble-") as desk:
+        made = Path(desk) / f"assembled{args.out.suffix or '.mp4'}"
+        command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", *inputs,
+                   "-filter_complex", build_filter(clips, frames, gains, width, height, rate, args.audio_fade, args.soft_frames),
+                   "-map", "[v]", "-map", "[a]", "-fps_mode", "cfr", "-r", str(rate),
+                   "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", *probe_media.SDR_TAGS,
+                   "-ac", "2", "-ar", str(mix_audio.RATE), "-c:a", "aac", "-b:a", "192k", *tag, "-movflags", "+faststart", str(made)]
+        print(f"[CMD] ffmpeg {len(clips)} 個輸入＋concat → {args.out}")
+        code = subprocess.call(command)
+        if code:
+            print(f"[ERR] ffmpeg 失敗，rc={code}", file=sys.stderr)
+            return code
+        for name, track in (("畫面", "V:0"), ("聲音", "a:0")):
+            actual = probe_media.track_seconds(made, track) or 0.0
+            if abs(actual - total) > clip_cut.LENGTH_TOLERANCE:
+                print(f"[ERR] {name}組出來是 {actual:.3f} 秒，各段相加應該是 {total:.3f} 秒：沒有交付。"
+                      "多半是某個來源有壞掉的片段，先把它轉一次固定幀率再組", file=sys.stderr)
+                return 1
+        rows, begins = [], 0.0
+        for number, (clip, count, seconds, gain) in enumerate(zip(clips, frames, lengths, gains), 1):
+            after = output_loudness(made, begins, seconds) if gain["mode"] == "kept" else None
+            rows.append({"source": clip["name"], "source_sha256": keep_edits.digest(clip["source"]),
+                         "start": round(clip["start"], 6), "end": round(clip["end"], 6), "frames": count,
+                         "seconds": round(seconds, 6), "at": round(begins, 6), "audio": gain["mode"],
+                         "loudness_in": gain["loudness_in"], "gain_db": gain["gain_db"], "loudness_out": after,
+                         "transition": clip["transition"] if number > 1 else "none", "remark": clip["remark"], "said": gain["said"],
+                         "hdr": clip["facts"]["tone"]["hdr"], "tone_mapped": bool(clip["facts"]["tone"]["chain"])})
+            begins += seconds
+        try:
+            whole = mix_audio.measure_loudness(made)[0]
+        except mix_audio.MixError:
+            whole = float("-inf")
+        probe_media.replace_file(made, args.out)
+    note = {"format": RECORD_FORMAT, "film": args.out.name, "sha256": keep_edits.digest(args.out), "plan": args.plan.name,
+            "plan_sha256": keep_edits.digest(args.plan), "width": width, "height": height, "fps": str(rate),
+            "target_lufs": plan["target"], "loudness": round(whole, 2) if whole > mix_audio.NEAR_SILENT_LUFS else None,
+            "chosen": said, "clips": rows, "points": points, "total": total, "carried_flags": flags}
+    keep_edits.write_text(args.out.with_name(args.out.name + RECORD_SUFFIX), json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    for number, row in enumerate(rows, 1):
+        if row["audio"] != "kept":
+            sound = row["said"]
+        elif row["loudness_in"] is None:
+            sound = row["said"]
+        else:
+            sound = f"{row['loudness_in']:.1f} → {row['loudness_out'] if row['loudness_out'] is not None else '量不到'} LUFS（{row['gain_db']:+.1f} dB）"
+            if row["said"]:
+                sound += f"；{row['said']}"
+                print(f"[WARN] 第 {number} 段（{row['source']}）原聲很小聲（{row['loudness_in']:.1f} LUFS），加到上限 {MOST_BOOST:g} dB 之後仍比目標低："
+                      "是環境音就不用管；是人聲的話，先用 mix_audio.py --normalize-only 把那支來源調到正常響度再組")
+            if row["loudness_out"] is not None and abs(row["loudness_out"] - plan["target"]) > mix_audio.FAIL_LU and not row["said"]:
+                print(f"[WARN] 第 {number} 段調完是 {row['loudness_out']:.1f} LUFS，和目標差超過 {mix_audio.FAIL_LU:g} LU"
+                      "（很短或忽大忽小的片段會這樣）")
+        print(f"  {number}. {row['source']} {row['start']:.2f}–{row['end']:.2f}　{row['frames']} 格　{sound}")
+    if note["loudness"] is not None and abs(note["loudness"] - plan["target"]) > mix_audio.FAIL_LU:
+        print(f"[WARN] 整支是 {note['loudness']:.1f} LUFS，和目標 {plan['target']:g} 差超過 {mix_audio.FAIL_LU:g} LU："
+              f"有靜音段或量不到的段會拉低；交片前用 mix_audio.py 只調響度再量一次")
+    for flag in flags:
+        reason = f"來源 {flag['source']} 是略過 {flag.get('gate') or '某一關'} 關卡做出來的（{flag.get('by') or '沒寫是誰'}：{flag.get('reason') or '沒寫原因'}）"
+        where, name = outputs.mark_skipped(args.out, str(flag.get("gate") or "subtitle"), SCRIPT.name, reason)
+        print(f"[WARN] {reason}；標記帶到組好的片上（{'成片量測紀錄' if where == 'check' else name}），交付時會被擋下")
+    print(f"[OK] {args.out}（{width}x{height}、{float(rate):g} fps、{total:.3f} 秒、{len(clips)} 段）；紀錄 {args.out.name}{RECORD_SUFFIX}")
+    print("transitions=" + ",".join(f"{p:.3f}" for p in points))
+    print("下一步（成片量測，過了才能用 outputs.py 放進交付資料夾）：")
+    print("  " + check_command(args.out, width, height, rate, points, total, plan["target"]))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=SCRIPT.name, description="多來源組片：統一尺寸、幀率、聲道與每段響度後接成一支")
+    parser.add_argument("plan", type=Path, help="組片單（JSON，assembly-plan/1）")
+    parser.add_argument("--out", type=Path, help="組好的片（放草稿資料夾）")
+    parser.add_argument("--check", action="store_true", help="只檢查組片單與來源、印出會用的規格")
+    parser.add_argument("--soft-frames", type=clip_cut.soft_frames_argument, default=clip_cut.SOFT_JOIN_FRAMES,
+                        help=f"transition: fade 淡幾格（預設 {clip_cut.SOFT_JOIN_FRAMES}）")
+    parser.add_argument("--audio-fade", type=edit_plan.seconds_argument, default=0.03, help="每段聲音頭尾淡入淡出秒數（預設 0.03，0＝不淡）")
+    args = parser.parse_args(argv)
+    if not args.check and args.out is None:
+        parser.error("要給 --out <成片>（或 --check 只檢查）")
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        print("[ERR] 找不到 ffmpeg 或 ffprobe", file=sys.stderr)
+        return edit_plan.EXIT_USAGE
+    if not args.plan.is_file():
+        print(f"[ERR] 找不到組片單：{args.plan}", file=sys.stderr)
+        return edit_plan.EXIT_USAGE
+    try:
+        problems, plan = read_plan(args.plan)
+    except edit_plan.PlanError as exc:
+        problems, plan = exc.problems, None
+    except (OSError, ValueError) as exc:
+        print(f"[ERR] {exc}", file=sys.stderr)
+        return edit_plan.EXIT_USAGE
+    if problems:
+        for problem in problems:
+            print(f"[STOP] {problem}", file=sys.stderr)
+        print(f"[STOP] 組片單有 {len(problems)} 個問題，沒有組片", file=sys.stderr)
+        return edit_plan.EXIT_INVALID
+    if not args.check:
+        if args.out.is_dir():
+            print(f"[ERR] --out 要寫到檔名，{args.out} 是資料夾", file=sys.stderr)
+            return edit_plan.EXIT_USAGE
+        if any(edit_plan.same_file(args.out, clip["source"]) for clip in plan["clips"]) or edit_plan.same_file(args.out, args.plan):
+            print("[ERR] --out 不能就是來源檔或組片單", file=sys.stderr)
+            return edit_plan.EXIT_USAGE
+        if outputs.is_delivery(args.out, None):
+            print(f"[ERR] {args.out} 在交付資料夾裡：組好的片先放草稿資料夾，跑過成片量測（check_render.py）之後用 "
+                  "outputs.py copy 放進去", file=sys.stderr)
+            return edit_plan.EXIT_USAGE
+    try:
+        return assemble(args, plan)
+    except mix_audio.MixError as exc:
+        print(f"[ERR] {exc}", file=sys.stderr)
+        return exc.code
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"[ERR] {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_ASSEMBLE_SOURCES_PY_F0247C978A
 
 # video-processing-automation/scripts/burn_subtitles.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles.py")"
@@ -4974,7 +5739,8 @@ Pillow 沒有後備字型，所以燒錄前先逐字確認字型畫得出來；�
 用法：
   python-tools-python burn_subtitles.py <input_video> <input_srt> <output_video>
       [--check-frame 檢查.png] [--allow-overflow] [--no-gate]
-  （要 opencv-python-headless 與 Pillow：Item 34 的共用 python-tools 已裝）
+  （要 opencv-python-headless 與 Pillow：Item 34 的共用 python-tools 已裝。用沒有這些套件的 Python 執行時
+   以結束代碼 2 停下，訊息會說要改用哪一個）
 """
 import argparse
 import shutil
@@ -4982,10 +5748,18 @@ import subprocess
 import sys
 import re
 import tempfile
-import cv2
-import numpy as np
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+
+try:
+    import cv2
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError as missing:       # 沒有 OpenCV／Pillow 的 Python：講清楚要用哪一個，不丟一串 Traceback
+    print(f"[ERR] 這個 Python（{sys.executable}）沒有 {missing.name}：burn_subtitles.py 要 opencv-python-headless、numpy 與 Pillow。"
+          "改用共用的 python-tools-python 執行（LazyPack Item 34 裝的那一個），例如\n"
+          "      python-tools-python burn_subtitles.py <影片> <字幕> <輸出>\n"
+          "      或改走 ffmpeg 的路線 burn_subtitles_ffmpeg.py（不需要 OpenCV）。沒有寫出任何檔。", file=sys.stderr)
+    raise SystemExit(2) from None
 
 import clip_cut
 import edit_plan
@@ -5264,6 +6038,13 @@ ffmpeg 缺字時仍會回傳成功，所以燒完會：
 那支腳本不在時寫在片旁的 <片名>.gate-skipped.json），並在輸出旁的「未過關卡放行紀錄.md」記一行。有標記的片交付時會被擋下。
 字幕檔裡一段都讀不懂（空檔、WebVTT）一律以 6 停下；有幾段讀不懂（libass 會直接略過那幾句）也以 6 停下並列出，
 加了 --no-gate 才列出後照燒。
+
+樣式沒給時由 subtitle_layout.resolve_style() 定（和 vertical-check 同一個函式）：橫式 20／42／10；輸入已經是直式的片
+（跟著臉裁好的）改用直式預設（字級 8、下緣抬進平台安全區、左右收到安全區寬，libass 在段內自動折行），用了什麼會印出來。
+
+輸入片旁有臉框紀錄（make_vertical.py --follow-face 寫的 <片名>.crop-track.json，或 --faces 指定）時，燒之前查字幕會不會
+長時間蓋在臉上（規則見 subtitle_layout.py）：會就以 8 停下並列出可行的做法，不寫檔。確定要照燒加
+--allow-face-overlap "<理由>"（記進輸出旁的放行紀錄）。沒有臉框紀錄時直式片印一行 [UNCHECKED]：沒查，不是通過。
 """
 
 from __future__ import annotations
@@ -5288,6 +6069,7 @@ EXIT_FONT = 3
 EXIT_GLYPHS = 4
 EXIT_OVERFLOW = subtitle_layout.EXIT_OVERFLOW
 EXIT_GATE = 6
+EXIT_FACE = 8
 
 
 def subtitle_ready(srt: Path, no_gate: bool) -> bool:
@@ -5334,8 +6116,35 @@ def mark_no_gate(film: Path, srt: Path, by: str) -> None:
           file=sys.stderr)
 
 
+def face_gate(video: Path, srt: Path, width: int, height: int, style: dict, widths, given: Path | None = None) -> bool:
+    """字幕會不會長時間蓋在臉上；回傳 False 代表會（已印出原因與做法）。沒有臉框紀錄時直式片印 [UNCHECKED]、橫式片不印。
+    widths 是「呼叫了才去量字寬」的函式：沒有臉框紀錄時不必量。"""
+    faces, why = subtitle_layout.load_face_track(video, given)
+    if faces is None:
+        if height > width or given is not None:
+            subtitle_layout.face_report(None, why, height, style["font_size"])
+        return True
+    try:
+        cues = subtitle_layout.read_timed_cues(srt)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return True
+    found = subtitle_layout.face_findings(
+        cues, faces, lambda lines, table=widths(): subtitle_layout.libass_box(
+            lines, width, height, style["font_size"], style["margin_v"], table, style["margin_side"]), height)
+    return subtitle_layout.face_report(found, why, height, style["font_size"])
+
+
+def picture_size(ffmpeg: str, video: Path) -> tuple[int, int] | None:
+    ffprobe = Path(ffmpeg).with_name("ffprobe")
+    try:
+        facts = probe_media.summarize(probe_media.read_probe(video, str(ffprobe) if ffprobe.is_file() else "ffprobe"))
+    except Exception:       # 量不到尺寸：樣式用橫式預設，位置交給燒完的抽圖檢查
+        return None
+    return facts["shown_width"], facts["shown_height"]
+
+
 def layout_gate(ffmpeg: str, video: Path, srt: Path, font_size: int, margin_v: int,
-                max_lines: int, font_name: str | None = None) -> bool:
+                max_lines: int, font_name: str | None = None, margin_side: int = subtitle_layout.SIDE_MARGIN) -> bool:
     """回傳 False 代表有字幕會超出畫面、不該燒。量不到畫面尺寸時只警告，不擋。
 
     font_name 是這次要燒的字型：先用同一個 ffmpeg 實際量它的字寬再估位置；沒給或量不到就用
@@ -5355,7 +6164,7 @@ def layout_gate(ffmpeg: str, video: Path, srt: Path, font_size: int, margin_v: i
         return True
     outside, crowded = subtitle_layout.burn_findings(
         cues, facts["shown_width"], facts["shown_height"], "libass", font_size, margin_v, max_lines,
-        widths=widths)
+        widths=widths, margin_side=margin_side)
     if crowded:
         subtitle_layout.print_findings(f"[WARN] 行數超過 {max_lines} 行的字幕有", crowded, sys.stderr)
     if outside:
@@ -5429,8 +6238,13 @@ def main() -> int:
     parser.add_argument("srt", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--font-name", help="字型名稱；預設依序找 PingFang TC、Noto Sans TC 等繁中字型")
-    parser.add_argument("--font-size", type=int, default=20)
-    parser.add_argument("--margin-v", type=int, default=42)
+    parser.add_argument("--font-size", type=int, help="不給：橫式 20、直式畫面 8")
+    parser.add_argument("--margin-v", type=int, help="不給：橫式 42、直式畫面抬進平台安全區")
+    parser.add_argument("--margin-side", type=int,
+                        help="左右邊距（libass 腳本單位，畫面寬是 384）；不給：橫式 10、直式畫面收到安全區寬（在段內自動折行）")
+    parser.add_argument("--faces", type=Path, help="臉框紀錄（預設找輸入片旁的 <片名>.crop-track.json）：查字幕有沒有蓋到臉")
+    parser.add_argument("--allow-face-overlap", metavar="理由",
+                        help="字幕會長時間蓋在臉上也照燒：寫明原因（記進輸出旁的放行紀錄）")
     parser.add_argument("--crf", type=int, default=18)
     parser.add_argument("--preset", default="medium")
     parser.add_argument("--max-lines", type=int, default=2,
@@ -5471,13 +6285,36 @@ def main() -> int:
         return EXIT_FONT
     print(f"[INFO] 字型：{font_note}")
 
+    for value, flag, low in ((args.font_size, "--font-size", 1), (args.margin_v, "--margin-v", 0), (args.margin_side, "--margin-side", 0)):
+        if value is not None and (value < low or (flag == "--margin-side" and value >= subtitle_layout.SCRIPT_WIDTH // 2)):
+            print(f"[ERR] {flag} 不能是 {value}", file=sys.stderr)
+            return 2
+    face_reason = None
+    if args.allow_face_overlap is not None:
+        face_reason = " ".join(args.allow_face_overlap.split())
+        weak = outputs.reason_problem(face_reason)
+        if weak:
+            print(f"[ERR] --allow-face-overlap {weak}", file=sys.stderr)
+            return 2
+    size = picture_size(ffmpeg, args.video)
+    style, style_note = subtitle_layout.resolve_style(*(size or (16, 9)), args.font_size, args.margin_v, args.margin_side)
+    if style_note:
+        print(style_note)
+    args.font_size, args.margin_v, args.margin_side = style["font_size"], style["margin_v"], style["margin_side"]
+
     if not layout_gate(ffmpeg, args.video, args.srt, args.font_size, args.margin_v, args.max_lines,
-                       font_name):
+                       font_name, args.margin_side):
         if not args.allow_overflow:
             print(f"未寫入 {args.out}。先把這幾段拆短（resegment.py 或 semantic_subtitles.py）再燒；"
                   "確定是誤判才加 --allow-overflow。", file=sys.stderr)
             return EXIT_OVERFLOW
         print("[WARN] 已加 --allow-overflow，照樣燒錄。", file=sys.stderr)
+
+    covered = size is not None and not face_gate(args.video, args.srt, size[0], size[1], style,
+                                                 lambda: font_widths.for_font(font_name, ffmpeg)[0], args.faces)
+    if covered and face_reason is None:
+        print(f"未寫入 {args.out}。字幕長時間蓋在臉上的片不交付；確定要照燒才加 --allow-face-overlap \"<理由>\"。", file=sys.stderr)
+        return EXIT_FACE
 
     check_frame = args.check_frame or font_check.default_check_path(args.srt)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -5490,6 +6327,8 @@ def main() -> int:
             "PrimaryColour=&H00F9FAFB,OutlineColour=&H80000000,"
             f"BorderStyle=1,Outline=2,Shadow=0,MarginV={args.margin_v},Alignment=2"
         )
+        if args.margin_side != subtitle_layout.SIDE_MARGIN:
+            style += f",MarginL={args.margin_side},MarginR={args.margin_side}"
         video_filter = f"subtitles={subtitle}:force_style='{style}'"
         command = [
             ffmpeg,
@@ -5539,6 +6378,9 @@ def main() -> int:
             return 1
     if args.no_gate and not subtitle_gate.state(args.srt)[0]:
         mark_no_gate(args.out, args.srt, "burn_subtitles_ffmpeg.py --no-gate")
+    if covered:
+        log = subtitle_gate.note_override(args.out.parent, args.out.name, "燒進去的字幕長時間蓋在臉上（--allow-face-overlap）", face_reason)
+        print(f"[WARN] 這支片的字幕長時間蓋在臉上，照 --allow-face-overlap 燒了，理由記在 {log}。", file=sys.stderr)
     print(f"Wrote FFmpeg/libass subtitle burn without cropping: {args.out}")
     return 0
 
@@ -5546,7 +6388,6 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_BURN_SUBTITLES_FFMPEG_PY_7FBD172C8C
-chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles_ffmpeg.py"
 
 # video-processing-automation/scripts/clip_cut.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/clip_cut.py")"
@@ -5578,6 +6419,9 @@ clip_cut.py — 從長片切多段 + 組片 + 重編 SRT
 --segments 的時間和剪輯清單同一套規則：秒數或 HH:MM:SS(.mmm)，不是數字、負數、nan、inf、
 結束沒有晚於開始，都在呼叫 ffmpeg 之前以代碼 2 停下；--max-duration、--audio-fade 也只收
 非負的有限秒數。
+
+HDR 來源（HLG、PQ；iPhone 預設拍的就是）：預設轉成一般亮度（bt709、8 位元）並做色調對應，輸出的顏色標籤和內容一致；
+ffmpeg 沒有 zscale／tonemap 濾鏡時只能降成 8 位元，會印警告說顏色偏灰。要保留 HDR 加 --keep-hdr（維持 10 位元與原標籤）。
 
 選項：
   --keep-order    照 --segments 寫的順序接（先放結論的倒敘開頭）；預設依時間排序。
@@ -5817,20 +6661,21 @@ def hold_format_for(path: Path) -> str:
 
 
 def build_filter(segments, fade: float = 0.03, rate: Fraction = DEFAULT_RATE, with_audio: bool = True,
-                 soft: int = 0, hold_format: str = "yuva420p") -> str:
+                 soft: int = 0, hold_format: str = "yuva420p", tone: str = "") -> str:
     """concat 的 filter_complex：第 i 段是第 i 個輸入（cut_video 用 -ss／-t 各開一次來源），所以段落順序怎麼排
     都不必把前面的畫面整段解碼暫存在記憶體。
 
     每段畫面剛好 n 格、聲音剛好 n／幀率 秒；來源在段尾少一點時，畫面停在最後一格、聲音補靜音。
     每段音訊頭尾淡入淡出 fade 秒（段長不到 4 倍 fade 的不淡），接點才不會爆音。
     soft 大於 0 時，soft_joins() 挑出的接點多一層：前一段最後一格停住 soft 格、透明度一路降到 0，疊在後一段
-    開頭。每段的格數與聲音都沒變，所以總長、接點秒數、字幕時間和硬切相同。"""
+    開頭。每段的格數與聲音都沒變，所以總長、接點秒數、字幕時間和硬切相同。
+    tone：HDR 來源轉一般亮度的那一段濾鏡（probe_media.hdr_plan() 給的，結尾帶逗號），放在每段最前面；一般來源是空字串。"""
     parts = []
     covered = set(soft_joins(segments, rate, soft))
     for i, (a, b) in enumerate(segments):
         frames = frame_span(a, b, rate)[1]
         length = frame_seconds(frames, rate)
-        chain = f"[{i}:v]fps={rate}:start_time=0,tpad=stop=-1:stop_mode=clone,trim=end_frame={frames},setpts=PTS-STARTPTS"
+        chain = f"[{i}:v]{tone}fps={rate}:start_time=0,tpad=stop=-1:stop_mode=clone,trim=end_frame={frames},setpts=PTS-STARTPTS"
         if i in covered:
             mode = "yuv420p10" if "p10" in hold_format else "yuv420"
             chain += f"[b{i}]; [b{i}][h{i}]overlay=eof_action=pass:format={mode}"
@@ -5852,8 +6697,9 @@ def build_filter(segments, fade: float = 0.03, rate: Fraction = DEFAULT_RATE, wi
     return '; '.join(parts)
 
 
-def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03, soft: int = 0):
-    """以 filter_complex 取整數格再 concat，重新編碼成固定幀率。"""
+def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03, soft: int = 0, keep_hdr: bool = False):
+    """以 filter_complex 取整數格再 concat，重新編碼成固定幀率。
+    HDR 來源預設轉成一般亮度（色調對應）、標 bt709；keep_hdr 才維持 10 位元與原本的標籤。"""
     inputs = []
     for a, b in segments:
         if not (math.isfinite(a) and math.isfinite(b) and a >= 0):
@@ -5861,6 +6707,9 @@ def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03, soft
         if not b - a >= SHORTEST_SEGMENT - 1e-9:   # -t 0.000 會被 ffmpeg 當成不限長度，整支片接進來
             raise ValueError(f"段 {a:.3f}-{b:.3f} 不到 {SHORTEST_SEGMENT:g} 秒，不剪")
     rate, with_audio = source_facts(input_mp4)
+    colour = probe_media.hdr_plan(input_mp4, keep_hdr)
+    if colour["said"]:
+        print(colour["said"], file=sys.stderr if colour["said"].startswith("[WARN]") else sys.stdout)
     for a, b in segments:   # input seeking + re-encoding stays frame-accurate (ffmpeg's accurate_seek)
         first, frames = frame_span(a, b, rate)
         # 多讀半秒：來源的時間碼和整格差一點點時，段尾那一格才不會少掉；多的由 trim 截掉
@@ -5871,9 +6720,11 @@ def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03, soft
         'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
         *inputs,
         '-filter_complex', build_filter(segments, fade, rate, with_audio, soft,
-                                        hold_format_for(input_mp4) if soft else "yuva420p"),
+                                        hold_format_for(input_mp4) if soft and not colour["chain"] else "yuva420p",
+                                        colour["chain"]),
         '-map', '[v]', '-fps_mode', 'cfr', '-r', str(rate),
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
+        *(['-pix_fmt', colour["pix_fmt"]] if colour["hdr"] else []), *colour["tags"],
         *sound,
         '-movflags', '+faststart',
         str(out_mp4),
@@ -6015,6 +6866,8 @@ def main():
                     help='照 --segments 寫的順序接（倒敘開頭用）；預設依時間排序')
     ap.add_argument('--audio-fade', type=edit_plan.seconds_argument, default=0.03,
                     help='每段頭尾音訊淡入淡出秒數（預設 0.03；0＝不淡）')
+    ap.add_argument('--keep-hdr', action='store_true',
+                    help='來源是 HDR（HLG／PQ）時保留 HDR（10 位元、原本的顏色標籤）；預設轉成一般亮度並做色調對應')
     ap.add_argument('--soft-join', type=soft_frames_argument, nargs='?', const=SOFT_JOIN_FRAMES, default=0, metavar='N',
                     help=f'定格淡接：來源時間不連續的接點，前一段最後一格疊在後一段開頭 N 格內淡掉'
                          f'（不給 N＝{SOFT_JOIN_FRAMES}，最多 {SOFT_JOIN_MOST}）；預設不做。聲音、總長、字幕時間不變')
@@ -6071,6 +6924,8 @@ def main():
         temp_mp4 = Path(temp_directory) / "short.mp4"
         try:
             softly = {"soft": args.soft_join} if args.soft_join else {}   # 沒開就和以前的呼叫一模一樣
+            if args.keep_hdr:
+                softly["keep_hdr"] = True
             cut_video(args.input_mp4, segments, temp_mp4, fade=max(0.0, args.audio_fade), **softly)
             check_length(temp_mp4, segments, args.input_mp4)
             deliver(temp_mp4, out_mp4)
@@ -6124,6 +6979,8 @@ except ImportError as exc:
     ) from exc
 
 
+from convert_srt_traditional import to_traditional  # noqa: E402  半繁半簡的詞（錄制、關系）也補
+
 TEXT_KEYS = {"text", "word"}
 
 
@@ -6131,7 +6988,7 @@ def convert_value(value: object, converter: OpenCC) -> object:
     if isinstance(value, dict):
         return {
             key: (
-                converter.convert(item)
+                to_traditional(item, converter)
                 if key in TEXT_KEYS and isinstance(item, str)
                 else convert_value(item, converter)
             )
@@ -6198,6 +7055,17 @@ except ImportError as exc:
 
 
 INDEX_LINE = re.compile(r"^\d+$")
+# 聽寫常吐出「前一個字是繁體、後一個字是簡體寫法」的詞。後面那個字本身也是合法的繁體字（制、系），
+# OpenCC 只認整個都是簡體的詞，所以這幾個要另外補。只收不會有別的意思的詞。
+MIXED_FORMS = {"錄制": "錄製", "複制": "複製", "繪制": "繪製", "印制": "印製", "關系": "關係", "聯系": "聯繫"}
+
+
+def to_traditional(text: str, converter) -> str:
+    """OpenCC 轉完之後，再補 MIXED_FORMS 這幾個半繁半簡的詞。"""
+    converted = converter.convert(text)
+    for mixed, right in MIXED_FORMS.items():
+        converted = converted.replace(mixed, right)
+    return converted
 
 
 def main() -> int:
@@ -6223,7 +7091,7 @@ def main() -> int:
         if not line or INDEX_LINE.fullmatch(line) or "-->" in line:
             converted_lines.append(line)
             continue
-        converted = converter.convert(line)
+        converted = to_traditional(line, converter)
         converted_lines.append(converted)
         changed += converted != line
 
@@ -6832,6 +7700,382 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_EDIT_PLAN_PY_1928D12F65
+
+# video-processing-automation/scripts/face_follow.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/face_follow.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/face_follow.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_FACE_FOLLOW_PY_43EAE4B739'
+#!/usr/bin/env python3
+"""直式版「跟著臉裁切」的計算：make_vertical.py --follow-face 用。單獨不執行。
+
+分三層，前兩層不碰影像函式庫，測試直接餵假的偵測結果：
+
+1. plan_track()：給每一格的時間、取樣到的臉框、鏡頭切換的時間，算出每一格裁切框的左緣。規則：
+   - 每個鏡頭第一次看到臉時照 pick 選一張（largest 最大、center 最靠中、left 最左、right 最右）並鎖定；之後只認
+     位置連續、大小相近的那一張（same_face()）。那張臉不見了就沿用最後位置、超過時限退回置中，不會自己改跟畫面上的別人；
+     relock=True 才會在退回置中之後重新選一張，並記成一筆「換人」事件（時間與原因）；
+   - 取樣之間線性內插；沒偵測到臉的取樣沿用上一個位置，連續超過 lost_after 秒就退回置中（記成一段「退回置中」）；
+     整個鏡頭都沒有臉也是置中；
+   - 死區：臉離框中心不到 deadzone（框寬的比例）就不動，小晃動不追；
+   - 平滑：超出死區的部分用時間常數 smooth 秒慢慢跟上，而且每秒最多移動 max_speed（來源畫面寬的比例）；
+   - 鏡頭切換的那一格直接跳到新位置，不滑過去；
+   - 框永遠在畫面內，左緣取偶數。
+2. summarize()：看得到鎖定那張臉的比例、最大移動速度（任何 0.5 秒內的平均）、目標消失與退回置中的區段、
+   選了哪張臉與換人的事件、每秒一筆的軌跡。
+3. 影像相關（要 OpenCV 與 NumPy，用 python-tools-python 跑）：find_yunet() 找模型檔、yunet_detector() 建偵測器、
+   sample_faces() 用 ffmpeg 每秒抽幾格縮小後偵測。模型是 OpenCV Zoo 的 YuNet（face_detection_yunet_2023mar.onnx），
+   和 media-asset-kit 的 castcheck.py 用同一個檔、同一組位置；這裡不下載。偵測全在本機，畫面只在記憶體裡過一次，
+   不存任何臉部影像，紀錄檔只有框的位置與「有沒有臉」。
+"""
+from __future__ import annotations
+
+import bisect
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+
+YUNET = "face_detection_yunet_2023mar.onnx"
+YUNET_ENV = "FILM_MAC_YUNET"
+PICKS = ("largest", "center", "left", "right", "both")
+SAMPLE_WIDTH = 640
+SCORE = 0.6
+DEFAULTS = {"pick": "largest", "deadzone": 0.08, "smooth": 0.6, "max_speed": 0.2, "lost_after": 3.0, "relock": False}
+REACH, REACH_PER_SECOND, REACH_MOST = 1.0, 2.0, 3.0      # 同一張臉：中心最多移動幾個臉寬（基本、每隔一秒多放、上限）
+LOST_SHORTEST = 0.5         # 鎖定的臉不見超過這麼多秒，才列成一段「目標消失」
+SOFT_ZOOM = 2.0             # 裁出來的框要放大超過這個倍數，畫面會偏軟
+SPEED_WINDOW = 0.5          # 最大移動速度看任何這麼長的一段
+SCENE = 0.3                 # ffmpeg scene 分數超過這個算換鏡頭
+MANY_FACES = 0.2            # --pick both：有臉的取樣裡超過這個比例是兩張以上，就不裁
+CLOSE_FACE = 0.33           # 臉高超過來源畫面高的這個比例就是近景：裁成直式後臉會佔滿畫面（和製作技能「不再推近」同一個門檻）
+
+
+def even(value: float) -> int:
+    return int(value) // 2 * 2
+
+
+def crop_width(width: int, height: int, out_width: int, out_height: int) -> int:
+    """在來源畫面裡裁出和輸出同比例、同高的框，寬是多少（偶數）。"""
+    return even(round(height * out_width / out_height))
+
+
+def choose(faces: list, pick: str, width: int):
+    """鏡頭裡第一次看到臉時選哪一張；faces 是 [(x, y, w, h)]。回傳那張臉或 None。"""
+    if not faces:
+        return None
+    centre = lambda f: f[0] + f[2] / 2                                   # noqa: E731
+    if pick == "center":
+        return min(faces, key=lambda f: abs(centre(f) - width / 2))
+    if pick == "left":
+        return min(faces, key=centre)
+    if pick == "right":
+        return max(faces, key=centre)
+    return max(faces, key=lambda f: f[2] * f[3])
+
+
+def same_face(faces: list, locked: tuple, since: float):
+    """faces 裡哪一張是鎖定的那張（locked 是它上一次的框 (x, y, w, h)，since 是隔了幾秒）；都不像回 None。
+    判斷靠位置連續與大小：中心移動不超過上次臉寬的 REACH 倍（隔越久放越寬，最多 REACH_MOST 倍），大小在一半到兩倍之間。
+    所以主角走出畫面後，畫面另一邊的別人不會被當成同一張臉。"""
+    lx, ly, size = locked[0] + locked[2] / 2, locked[1] + locked[3] / 2, max(locked[2], 1.0)
+    reach = size * min(REACH_MOST, REACH + REACH_PER_SECOND * max(0.0, since))
+    near = []
+    for face in faces:
+        moved = math.hypot(face[0] + face[2] / 2 - lx, face[1] + face[3] / 2 - ly)
+        if moved <= reach and 0.5 <= face[2] / size <= 2.0:
+            near.append((moved, face))
+    return min(near, key=lambda item: item[0])[1] if near else None
+
+
+def shot_of(moment: float, cuts: list[float]) -> int:
+    return bisect.bisect_right(cuts, moment + 1e-6)
+
+
+def place_word(centre: float, width: int) -> str:
+    return "畫面左側" if centre < width / 3 else ("畫面右側" if centre > width * 2 / 3 else "畫面中間")
+
+
+def sample_targets(samples: list, cuts: list[float], width: int, pick: str, lost_after: float, relock: bool = False,
+                   boxes: list | None = None):
+    """每個取樣要對準的水平位置：[(時間, 位置, 有沒有看到鎖定的那張臉, 是不是退回置中)]，外加有幾個取樣看到兩張以上的臉、
+    以及事件清單 [{"t", "what": picked／switched, "x", "y", "w", "where", "why"}]。
+
+    每個鏡頭第一次看到臉時照 pick 選一張並鎖定；之後只認 same_face() 判斷是同一張的。鎖定的臉不見了：沿用最後位置，
+    超過 lost_after 秒退回置中，**不會自己改跟畫面上的別人**（relock=True 才會在退回置中之後照 pick 重新選一張，
+    並記一筆 switched）。boxes 給一個清單時，每個看得到鎖定那張臉的取樣往裡面加一筆 (時間, (x, y, w, h))。"""
+    middle = width / 2
+    rows, many, events = [], 0, []
+    by_shot: dict[int, list[int]] = {}
+    for k, (moment, _) in enumerate(samples):
+        by_shot.setdefault(shot_of(moment, cuts), []).append(k)
+    for members in by_shot.values():
+        locked, seen_at, lead = None, None, []
+        for k in members:
+            moment, faces = samples[k][0], list(samples[k][1])
+            many += len(faces) > 1
+            face = None
+            if locked is None and seen_at is None:                       # 這個鏡頭還沒選過
+                face = choose(faces, pick, width)
+                if face:
+                    events.append({"t": round(moment, 2), "what": "picked", "x": round(face[0] + face[2] / 2), "y": round(face[1] + face[3] / 2),
+                                   "w": round(face[2]), "where": place_word(face[0] + face[2] / 2, width), "faces": len(faces)})
+            elif locked is not None:
+                face = same_face(faces, locked, moment - seen_at)
+                if face is None and relock and faces and moment - seen_at > lost_after:
+                    face = choose(faces, pick, width)
+                    events.append({"t": round(moment, 2), "what": "switched", "x": round(face[0] + face[2] / 2), "y": round(face[1] + face[3] / 2),
+                                   "w": round(face[2]), "where": place_word(face[0] + face[2] / 2, width), "faces": len(faces),
+                                   "why": f"原本跟的那張臉 {moment - seen_at:.1f} 秒沒出現（--relock）"})
+            if face is not None:
+                locked, seen_at = face, moment
+                held = face[0] + face[2] / 2
+                if boxes is not None:
+                    boxes.append((moment, tuple(face)))
+                for early in lead:                                       # 鏡頭一開始還沒看到臉、很快就出現：先對準它
+                    rows.append((early, held, False, False) if moment - early <= lost_after else (early, middle, False, True))
+                lead = []
+                rows.append((moment, held, True, False))
+            elif locked is None:
+                lead.append(moment)
+            elif moment - seen_at > lost_after:
+                rows.append((moment, middle, False, True))
+            else:
+                rows.append((moment, locked[0] + locked[2] / 2, False, False))
+        rows += [(early, middle, False, True) for early in lead]
+    return sorted(rows), many, events
+
+
+def frame_target(moment: float, shot: int, rows: list, row_shots: list[int], middle: float) -> float:
+    """某一格要對準哪裡：同一個鏡頭裡前後兩個取樣之間線性內插。"""
+    times = [row[0] for row in rows]
+    at = bisect.bisect_right(times, moment)
+    before = at - 1 if at > 0 and row_shots[at - 1] == shot else None
+    after = at if at < len(rows) and row_shots[at] == shot else None
+    if before is None and after is None:
+        return middle
+    if before is None:
+        return rows[after][1]
+    if after is None:
+        return rows[before][1]
+    a, b = rows[before], rows[after]
+    share = (moment - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
+    return a[1] + (b[1] - a[1]) * share
+
+
+def plan_track(times: list[float], samples: list, cuts: list[float], width: int, crop: int, **options) -> dict:
+    """times：每一格的時間（秒，由小到大）；samples：[(時間, [(x, y, w, h), …])]（來源畫面的像素）；
+    cuts：每個新鏡頭開始的時間。回傳 {"lefts": 每一格框的左緣, "rows": 取樣的對準位置, "many": 多張臉的取樣數}。"""
+    opts = {**DEFAULTS, **options}
+    cuts = sorted(cuts)
+    middle = width / 2
+    low, high = crop / 2, width - crop / 2
+    most_left = even(width - crop)
+    boxes: list = []
+    rows, many, events = sample_targets(sorted(samples, key=lambda s: s[0]), cuts, width, opts["pick"], opts["lost_after"],
+                                        opts["relock"], boxes)
+    row_shots = [shot_of(row[0], cuts) for row in rows]
+    dead = opts["deadzone"] * crop
+    fastest = opts["max_speed"] * width
+    lefts, centre, shot, previous = [], None, None, None
+    for moment in times:
+        now = shot_of(moment, cuts)
+        target = min(high, max(low, frame_target(moment, now, rows, row_shots, middle)))
+        if centre is None or now != shot:
+            centre = target                                              # 第一格與換鏡頭：直接到位
+        else:
+            gap = target - centre
+            wanted = centre if abs(gap) <= dead else target - math.copysign(dead, gap)
+            span = max(0.0, moment - previous)
+            step = (wanted - centre) * (1 - math.exp(-span / opts["smooth"])) if opts["smooth"] > 0 else wanted - centre
+            limit = fastest * span
+            centre += max(-limit, min(limit, step))
+        centre = min(high, max(low, centre))
+        left = min(most_left, max(0, even(round(centre - crop / 2))))
+        if lefts and now == shot and span > 0:                           # 取偶數之後一格最多也只能走速度上限那麼遠
+            most = max(2, even(fastest * span))
+            left = max(lefts[-1] - most, min(lefts[-1] + most, left))
+        shot, previous = now, moment
+        lefts.append(left)
+    return {"lefts": lefts, "rows": rows, "many": many, "events": events, "boxes": sorted(boxes)}
+
+
+def runs(rows: list, wanted, end: float, shortest: float = 0.0) -> list[list[float]]:
+    """rows 裡連續符合 wanted(row) 的區段 [[起, 訖]]；訖是下一個不符合的取樣的時間（到最後就是 end）。"""
+    found, opened = [], None
+    for row in rows:
+        if wanted(row) and opened is None:
+            opened = row[0]
+        elif not wanted(row) and opened is not None:
+            found.append([round(opened, 2), round(row[0], 2)])
+            opened = None
+    if opened is not None:
+        found.append([round(opened, 2), round(end, 2)])
+    return [span for span in found if span[1] - span[0] >= shortest]
+
+
+def summarize(times: list[float], plan: dict, cuts: list[float], width: int, crop: int) -> dict:
+    """摘要與每秒一筆的軌跡。最大移動速度取「任何 0.5 秒內」的平均（同一個鏡頭內），一格一格取偶數的抖動不算進去。"""
+    rows, lefts = plan["rows"], plan["lefts"]
+    seen = sum(1 for row in rows if row[2])
+    fastest, start = 0.0, 0
+    for k in range(1, len(times)):
+        if shot_of(times[k], cuts) != shot_of(times[k - 1], cuts):
+            start = k
+            continue
+        while times[k] - times[start] > SPEED_WINDOW + 1e-9:
+            start += 1
+        span = times[k] - times[start]
+        if span >= SPEED_WINDOW * 0.9:
+            fastest = max(fastest, abs(lefts[k] - lefts[start]) / span)
+    end = times[-1] if times else 0.0
+    centred = runs(rows, lambda row: row[3], end)
+    lost = runs(rows, lambda row: not row[2], end, LOST_SHORTEST)
+    track = []
+    for second in range(int(math.floor(end)) + 1 if times else 0):
+        at = min(len(times) - 1, bisect.bisect_left(times, second))
+        inside = [row for row in rows if second <= row[0] < second + 1]
+        track.append({"t": second, "x": lefts[at], "face": any(row[2] for row in inside), "centred": any(row[3] for row in inside)})
+    return {"samples": len(rows), "with_face": seen, "face_share": round(seen / len(rows), 3) if rows else 0.0,
+            "many_faces": plan["many"], "max_speed_px": round(fastest, 1), "max_speed_share": round(fastest / width, 3) if width else 0.0,
+            "cuts": [round(cut, 3) for cut in cuts], "centred": centred, "lost": lost, "events": plan.get("events", []),
+            "crop_width": crop, "track": track}
+
+
+def face_room(times: list[float], plan: dict, height: int, scale: float, shift_x=None, shift_y: float = 0.0) -> dict:
+    """鎖定的那張臉在輸出畫面上佔哪裡。scale 是來源像素換成輸出像素的倍率；shift_x(第幾格) 回那一格要減掉的來源 x
+    （跟臉裁切時是框的左緣；不給就是 0），shift_y 是輸出畫面上往下挪的像素（縮小補背景時前景上面的留白）。
+    回傳 {"faces": [{"t", "x", "y", "w", "h"}]（輸出畫面的像素，每個看得到臉的取樣一筆；只有框，沒有影像）,
+    "height_share": 臉高佔來源畫面高的比例（中位數）, "top"／"bottom": 臉框上緣的第 10 百分位、下緣的第 90 百分位}。
+    沒有看到臉時 faces 是空的、其餘是 None。"""
+    faces = []
+    for moment, (x, y, w, h) in plan.get("boxes") or []:
+        at = min(len(times) - 1, bisect.bisect_left(times, moment - 1e-6)) if times else 0
+        left = shift_x(at) if shift_x else 0.0
+        faces.append({"t": round(moment, 2), "x": round((x - left) * scale), "y": round(y * scale + shift_y),
+                      "w": round(w * scale), "h": round(h * scale)})
+    if not faces:
+        return {"faces": [], "height_share": None, "top": None, "bottom": None}
+    tall = sorted(h for _, (_, _, _, h) in plan["boxes"])
+    tops = sorted(face["y"] for face in faces)
+    bottoms = sorted(face["y"] + face["h"] for face in faces)
+    return {"faces": faces, "height_share": round(tall[len(tall) // 2] / height, 3) if height else None,
+            "top": tops[len(tops) // 10], "bottom": bottoms[min(len(bottoms) - 1, len(bottoms) * 9 // 10)]}
+
+
+def too_many_faces(plan: dict) -> bool:
+    seen = sum(1 for row in plan["rows"] if row[2])
+    return seen > 0 and plan["many"] / seen > MANY_FACES
+
+
+def sendcmd_text(times: list[float], lefts: list[int]) -> str:
+    """給 ffmpeg sendcmd 的指令：框的位置有變的那一格才寫一行。時間提早半格，指令才會在那一格生效。"""
+    gaps = [b - a for a, b in zip(times, times[1:]) if b > a]
+    early = min(gaps) / 2 if gaps else 0.0
+    lines = []
+    for k in range(1, len(times)):
+        if lefts[k] != lefts[k - 1]:
+            lines.append(f"{max(0.0, times[k] - early):.6f} crop x {lefts[k]};")
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+# ── 影像相關 ─────────────────────────────────────────────────────────────
+
+def model_dirs() -> list[Path]:
+    """和 media-asset-kit/scripts/castcheck.py 同一組位置。"""
+    dirs = []
+    if os.environ.get("AI_ROOT"):
+        dirs.append(Path(os.environ["AI_ROOT"]) / "tools" / "models")
+    home = Path(os.environ.get("MEDIA_KIT_HOME") or Path(os.environ.get(
+        "AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools")) / "media-asset-kit")
+    dirs.append(home / "film-mac" / "airoot" / "tools" / "models")
+    return dirs
+
+
+def find_yunet(given: Path | None = None) -> Path | None:
+    for place in [given, os.environ.get(YUNET_ENV)] + [folder / YUNET for folder in model_dirs()]:
+        if place and Path(place).expanduser().is_file():
+            return Path(place).expanduser()
+    return None
+
+
+def yunet_detector(model: Path):
+    """回傳 detect(畫面) -> [(x, y, w, h)]。沒有 OpenCV 或模型載不進來丟 RuntimeError。"""
+    try:
+        import cv2
+    except ImportError:
+        raise RuntimeError("這個 Python 沒有 OpenCV（cv2）：用 python-tools-python 跑 make_vertical.py --follow-face") from None
+    state: dict = {}
+
+    def detect(picture):
+        high, wide = picture.shape[:2]
+        if state.get("size") != (wide, high):
+            try:
+                state["net"] = cv2.FaceDetectorYN.create(str(model), "", (wide, high), SCORE)
+            except Exception as exc:                 # cv2.error（模型壞了）或太舊的 OpenCV
+                raise RuntimeError(f"YuNet 模型載不進來（{type(exc).__name__}: {str(exc)[:120]}）") from None
+            state["size"] = (wide, high)
+        _, faces = state["net"].detect(picture)
+        return [] if faces is None else [tuple(float(v) for v in row[:4]) for row in faces]
+    return detect
+
+
+def sample_faces(video: Path, detector, width: int, height: int, rate: float) -> list:
+    """每秒抽 rate 格、縮到 SAMPLE_WIDTH 寬去偵測，回傳 [(時間, [(x, y, w, h)])]（換回來源畫面的像素）。
+    畫面只在記憶體裡，不寫檔。"""
+    import numpy
+
+    wide = min(SAMPLE_WIDTH, even(width))
+    high = max(2, even(round(height * wide / width)))
+    scale = width / wide
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-map", "0:V:0", "-an",
+               "-vf", f"fps={rate:g},scale={wide}:{high}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    found, size = [], wide * high * 3
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL) as pipe:
+        count = 0
+        while True:
+            data = pipe.stdout.read(size)
+            if len(data) < size:
+                break
+            picture = numpy.frombuffer(data, numpy.uint8).reshape(high, wide, 3)
+            faces = [tuple(v * scale for v in face) for face in detector(picture)]
+            found.append((count / rate, faces))
+            count += 1
+    if pipe.returncode:
+        raise RuntimeError(f"ffmpeg 抽取樣格失敗（結束代碼 {pipe.returncode}）")
+    return found
+
+
+def scene_cuts(video: Path, threshold: float = SCENE) -> list[float]:
+    """換鏡頭的時間（新鏡頭第一格的秒數，從畫面的第一格算 0）。"""
+    done = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", str(video), "-map", "0:V:0", "-an",
+                           "-vf", f"setpts=PTS-STARTPTS,select='gt(scene,{threshold})',showinfo", "-f", "null", "-"],
+                          capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL)
+    if done.returncode:
+        raise RuntimeError("ffmpeg 找鏡頭切換失敗")
+    return sorted(float(hit) for hit in re.findall(r"pts_time:\s*([0-9.]+)", done.stderr))
+
+
+def frame_times(video: Path) -> tuple[list[float], float]:
+    """（每一格的時間，第一格算 0；第一格在檔案時間軸上比檔案開頭晚幾秒）。只讀封包，不解碼。"""
+    done = subprocess.run(["ffprobe", "-loglevel", "error", "-select_streams", "V:0", "-print_format", "json",
+                           "-show_entries", "packet=pts_time:format=start_time", str(video)], capture_output=True, text=True, check=True)
+    import json
+    told = json.loads(done.stdout or "{}")
+    found = []
+    for packet in told.get("packets") or []:
+        try:
+            found.append(float(packet["pts_time"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not found:
+        raise RuntimeError("讀不到畫格時間")
+    found.sort()
+    try:
+        opening = float((told.get("format") or {}).get("start_time") or 0.0)
+    except ValueError:
+        opening = 0.0
+    return [moment - found[0] for moment in found], max(0.0, found[0] - opening)
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_FACE_FOLLOW_PY_43EAE4B739
 
 # video-processing-automation/scripts/font_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/font_check.py")"
@@ -8517,13 +9761,44 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py
 用法：
   python3 make_vertical.py 已燒字幕.mp4 --background 沒燒字幕.mp4 --out 輸出_9x16.mp4
   python3 make_vertical.py 沒有字幕的輸入.mp4 --out 輸出_9x16.mp4 [--width 1080 --height 1920]
+  python-tools-python make_vertical.py 沒燒字幕的輸入.mp4 --follow-face --out 輸出_9x16.mp4 [--pick largest]
+
+--follow-face（預設關；使用者明確要求才用）：不縮小補背景，改成在畫面裡裁出 9:16 的框，框的水平位置跟著臉走。
+  適合真人出鏡、單人為主的畫面。不適合：螢幕錄影、兩人以上的對談、畫面兩側有要保留的字或圖（會被裁掉）。
+  - 臉的偵測用本機的 OpenCV（YuNet，和 media-asset-kit 的 castcheck.py 同一個模型檔，不下載），所以這個模式要用
+    python-tools-python 跑。偵測只在本機，不存任何臉部影像；紀錄只有框的位置與「有沒有臉」。
+  - 每秒取樣 --sample-fps 格（預設 5）偵測、其間內插；臉離框中心不到 --deadzone（框寬的比例，預設 0.08）不動；
+    超出的部分以 --smooth 秒（預設 0.6）的時間常數跟上，每秒最多移動來源畫面寬的 --max-speed（預設 0.2）；
+    沒偵測到臉沿用上一個位置，連續超過 --lost-after 秒（預設 3）退回置中並印警告；換鏡頭直接跳到新位置。
+  - 兩張以上的臉：--pick largest（預設，最大的那張）、center（最靠中）、left、right；both＝兩個人都要入鏡，
+    發現常常有兩張以上的臉就不裁，退回預設的縮小補背景模式。選了哪一張、它在畫面哪裡會印出來。
+  - 選了之後鎖定那一張（靠位置連續與大小判斷）：它走出畫面或被擋住時框留在原地、超過時限退回置中，不會自己改跟旁邊的人；
+    「目標消失」與「退回置中」的區段都會列出來。加 --relock 才允許在退回置中之後改跟別人，換的時間與原因會印出來。
+  - 裁出來的框要放大超過 2 倍（來源解析度低）時提醒畫面會偏軟。
+  - 聲音原樣帶過（不重新編碼），畫面的格數與每一格的時間不變。輸出旁寫 <輸出檔名>.crop-track.json（每秒的框位置、
+    看不看得到跟的那張臉），結尾印摘要（看得到那張臉的比例、最大移動速度、目標消失與退回置中的區段、有沒有換追蹤對象）。
+  - 順序：先裁、再燒字幕。輸入已經燒了字幕時兩側的字會被裁掉，會印警告。
+  - 近景不裁：跟的那張臉的高度超過來源畫面高的 33%（face_follow.CLOSE_FACE，和製作技能「不再推近」同一個門檻）時，
+    裁成直式後臉會佔滿畫面、字幕只能壓在臉上，所以**不裁**，自動改用預設的縮小補背景版型，並印出採用的做法與原因。
+    臉不算大、但裁完臉的下緣會伸進字幕要放的那一帶（平台安全區最下面兩行）時，以結束代碼 2 停下並列出可行的做法。
+    兩種情況都確定要照裁（不燒字幕、或字幕放到臉上方）才加 --close-face-ok "<理由>"；之後燒字幕時若字幕蓋到臉仍會被擋。
+    這個模式裁的是整個畫面高，已經是最小的裁切倍率，沒有「裁小一點」的選項。
+  - 軌跡紀錄另外記每個取樣的臉框（輸出畫面的像素，只有數字），subtitle_layout.py vertical-check 與燒錄腳本用它查
+    字幕有沒有蓋到臉。自動改用縮小補背景時也會寫這份紀錄（mode 是 fill）。
+  - 產出的片和其他成片一樣，要過 check_render.py 才能用 outputs.py 放進交付資料夾。
+
+兩種模式都一樣的：HDR 來源（HLG、PQ）預設轉成一般亮度（bt709、8 位元）並做色調對應，輸出的顏色標籤和內容一致；
+ffmpeg 沒有 zscale／tonemap 時只能降成 8 位元並印警告（顏色會偏灰）；--keep-hdr 保留 10 位元與原標籤。
+可變幀率的來源不會被轉成固定幀率（每一格的時間不動），會印警告：先轉成固定幀率再來。
 結束代碼：0 成功；2 檔案或參數問題（含 --out 是資料夾或會蓋掉輸入與背景影片，背景影片不存在、
-沒有影像軌、尺寸或長度和輸入不合）；其他非 0 是 ffmpeg 失敗或輸出驗證不過。
+沒有影像軌、尺寸或長度和輸入不合；--follow-face 時沒有 OpenCV、找不到模型、來源已經比 9:16 還窄）；
+其他非 0 是 ffmpeg 失敗或輸出驗證不過。
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -8531,13 +9806,18 @@ import sys
 import tempfile
 
 import edit_plan
+import face_follow
+import keep_edits
+import outputs
 import probe_media
+import subtitle_layout
 
 # 背景影片和輸入的畫面長度可以差多少秒：燒字幕重新編碼只差幾格，差更多多半是給錯檔。
 BACKGROUND_DRIFT = 0.5
 
 
-def build_filter(width: int, height: int, blur: float, background_from: float | None = None) -> str:
+def build_filter(width: int, height: int, blur: float, background_from: float | None = None,
+                 tone: str = "", back_tone: str = "", pix_fmt: str = "yuv420p") -> str:
     """背景：放大到蓋滿畫布再模糊；前景：等比縮到畫布內，置中疊上去。
 
     給了 background_from 就代表背景取自第二個輸入，數字是第一個輸入的畫面從第幾秒開始（手機檔
@@ -8551,17 +9831,17 @@ def build_filter(width: int, height: int, blur: float, background_from: float | 
              f"crop={width}:{height},gblur=sigma={blur}")
     if background_from is not None:
         backdrop = (
-            f"[0:v]split=2[pace][content];[pace]scale={width}:{height}[canvas];"
-            f"[1:v]format=yuv420p,setpts=PTS-STARTPTS+{background_from:.6f}/TB,{cover}[cover];"
+            f"[0:v]{tone}split=2[pace][content];[pace]scale={width}:{height}[canvas];"
+            f"[1:v]{back_tone}format={pix_fmt},setpts=PTS-STARTPTS+{background_from:.6f}/TB,{cover}[cover];"
             "[canvas][cover]overlay=shortest=1[blurred]"
         )
     else:
-        backdrop = f"[0:v]split=2[backdrop][content];[backdrop]{cover}[blurred]"
+        backdrop = f"[0:v]{tone}split=2[backdrop][content];[backdrop]{cover}[blurred]"
     return (
         f"{backdrop};"
         f"[content]scale={width}:{height}:force_original_aspect_ratio=decrease,"
         "scale=trunc(iw/2)*2:trunc(ih/2)*2[fitted];"
-        "[blurred][fitted]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[vertical]"
+        f"[blurred][fitted]overlay=(W-w)/2:(H-h)/2,setsar=1,format={pix_fmt}[vertical]"
     )
 
 
@@ -8616,8 +9896,199 @@ def probe(path: Path) -> tuple[int, int, float]:
     raise ValueError(f"讀不到 {path} 的畫面尺寸")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="橫式影片轉 9:16（模糊背景填充，內容不裁切）")
+TRACK_SUFFIX = ".crop-track.json"
+TRACK_FORMAT = "crop-track/1"
+
+
+def burned_subtitles(video: Path) -> bool:
+    """這支片的容器標籤是不是寫著燒過字幕（burn_subtitles*.py 會寫 gate=subtitle）。查不了當作沒有。"""
+    try:
+        done = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(video)],
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        tags = (json.loads(done.stdout or "{}").get("format") or {}).get("tags") or {}
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+        return False
+    return any("gate=subtitle" in str(value) for value in tags.values())
+
+
+def source_notes(args) -> dict:
+    """來源是 HDR 或可變幀率時印出來，回傳顏色要怎麼處理（probe_media.hdr_plan()）。兩種模式都用。"""
+    colour = probe_media.hdr_plan(args.input, args.keep_hdr)
+    if colour["said"]:
+        print(colour["said"], file=sys.stderr if colour["said"].startswith("[WARN]") else sys.stdout)
+    if probe_media.variable_rate(args.input):
+        print("[WARN] 來源是可變幀率（每一格的間隔不固定）：直式轉換不改每一格的時間，輸出一樣是可變幀率，成片量測的幀率檢查會不過。"
+              "先轉成固定幀率再轉直式（smart_cut.py --force-cfr，或 clip_cut.py 剪出來的片已經是固定幀率）", file=sys.stderr)
+    return colour
+
+
+def frame_count(path: Path) -> int:
+    done = subprocess.run(["ffprobe", "-loglevel", "error", "-select_streams", "V:0", "-count_packets",
+                           "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(path)],
+                          capture_output=True, text=True, check=True)
+    return int(done.stdout.strip().split(",")[0])
+
+
+def follow_face(args, detector=None, samples=None, cuts=None) -> int | None:
+    """跟著臉裁切。回傳結束代碼；回傳 None 代表 --pick both 遇到多張臉，改走預設的縮小補背景模式。
+    detector／samples／cuts 是給測試換掉偵測用的：給了 samples 就不跑偵測，給了 cuts 就不找鏡頭切換。"""
+    try:
+        facts = probe_media.measure(args.input)
+        times, late = face_follow.frame_times(args.input)
+    except (subprocess.SubprocessError, ValueError, RuntimeError, OSError) as exc:
+        print(f"[ERR] 無法讀取輸入：{exc}", file=sys.stderr)
+        return 2
+    width, height = facts["shown_width"], facts["shown_height"]
+    crop = face_follow.crop_width(width, height, args.width, args.height)
+    if crop >= width:
+        print(f"[ERR] 來源是 {width}x{height}，已經和 {args.width}x{args.height} 一樣窄或更窄，沒有東西可以左右裁："
+              "不用 --follow-face", file=sys.stderr)
+        return 2
+    if samples is None:
+        if detector is None:
+            model = face_follow.find_yunet(args.yunet)
+            if model is None:
+                print(f"[ERR] 找不到臉部偵測模型 {face_follow.YUNET}（找過 --yunet、環境變數 {face_follow.YUNET_ENV} 與 "
+                      "media-asset-kit 放模型的資料夾）。這支程式不下載模型；沒有模型就用預設模式（不加 --follow-face）", file=sys.stderr)
+                return 2
+            try:
+                detector = face_follow.yunet_detector(model)
+            except RuntimeError as exc:
+                print(f"[ERR] {exc}", file=sys.stderr)
+                return 2
+        try:
+            samples = face_follow.sample_faces(args.input, detector, width, height, args.sample_fps)
+        except (RuntimeError, OSError, ImportError) as exc:
+            print(f"[ERR] 偵測臉的位置失敗：{exc}", file=sys.stderr)
+            return 2
+    if cuts is None:
+        try:
+            cuts = face_follow.scene_cuts(args.input)
+        except (RuntimeError, OSError) as exc:
+            print(f"[WARN] 找不到鏡頭切換（{exc}）：整支當成一個鏡頭，換鏡頭時框會滑過去", file=sys.stderr)
+            cuts = []
+    plan = face_follow.plan_track(times, samples, cuts, width, crop, pick=args.pick if args.pick != "both" else "largest",
+                                  deadzone=args.deadzone, smooth=args.smooth, max_speed=args.max_speed, lost_after=args.lost_after,
+                                  relock=args.relock)
+    stats = face_follow.summarize(times, plan, cuts, width, crop)
+    if args.pick == "both" and face_follow.too_many_faces(plan):
+        print(f"[INFO] {stats['many_faces']} 個取樣有兩張以上的臉（--pick both：兩個人都要入鏡）：不裁切，改用預設的縮小補背景模式")
+        return None
+    room = face_follow.face_room(times, plan, height, args.height / height, lambda at: plan["lefts"][at])
+    band_bottom = subtitle_layout.safe_for(args.height, args.width, args.height)[3]
+    band_top = band_bottom - 2 * subtitle_layout.PORTRAIT_FONT_SIZE * args.height / subtitle_layout.SCRIPT_HEIGHT
+    tall = room["height_share"] is not None and room["height_share"] > face_follow.CLOSE_FACE
+    low = room["bottom"] is not None and room["bottom"] > band_top
+    if (tall or low) and args.close_face_ok is None:
+        if tall:
+            fill_scale = min(args.width / width, args.height / height)
+            args.fill_track = {"mode": "fill", **face_follow.face_room(times, plan, height, fill_scale, lambda at: 0.0,
+                                                                        (args.height - height * fill_scale) / 2),
+                               "source": args.input.name, "source_size": [width, height], "out_size": [args.width, args.height]}
+            args.fill_track["faces"] = [{**face, "x": round(face["x"] + (args.width - width * fill_scale) / 2)}
+                                        for face in args.fill_track["faces"]]
+            print(f"[INFO] 採用的做法：不裁切，改用預設的縮小補背景版型。原因：跟的那張臉高是來源畫面高的 {room['height_share']:.0%}，"
+                  f"超過 {face_follow.CLOSE_FACE:.0%}（近景）；照 9:16 裁下去臉會佔滿畫面（臉框下緣到 y={room['bottom']}，"
+                  f"字幕要放的那一帶是 y={band_top:.0f}–{band_bottom:.0f}），字幕只能壓在臉上。"
+                  "確定要照裁（不燒字幕，或字幕放到臉上方）才加 --close-face-ok \"<理由>\"。")
+            return None
+        print(f"[STOP] 照 9:16 裁下去，跟的那張臉的下緣會到 y={room['bottom']}，伸進字幕要放的那一帶"
+              f"（y={band_top:.0f}–{band_bottom:.0f}，平台安全區最下面兩行）：燒上去的字幕會壓在臉上。沒有裁、沒有寫檔。\n"
+              "  可行的做法：1. 改版型：不加 --follow-face（縮小補背景，臉變小、字幕在臉的下方）；\n"
+              "  2. 字幕放到臉的上方或不燒字幕（交外掛 SRT）：加 --close-face-ok \"<理由>\" 照裁，"
+              "再跑 subtitle_layout.py vertical-check，它會給放到臉上方要用的 --margin-v（放不下也會說）；\n"
+              "  3. 這個模式裁的是整個畫面高，已經是最小的裁切倍率，沒有辦法再裁小一點；要人小一點只能用第 1 種。", file=sys.stderr)
+        return 2
+    if tall or low:
+        print(f"[WARN] 照 --close-face-ok 裁切（理由：{args.close_face_ok}）："
+              + (f"跟的那張臉高是來源畫面高的 {room['height_share']:.0%}（超過 {face_follow.CLOSE_FACE:.0%}，近景），" if tall else "")
+              + f"臉框下緣到 y={room['bottom']}，字幕預設要放的那一帶是 y={band_top:.0f}–{band_bottom:.0f}。"
+              "字幕放在預設位置會壓在臉上，燒字幕時會被擋下。", file=sys.stderr)
+    if burned_subtitles(args.input):
+        print("[WARN] 這支輸入是燒過字幕的：裁成直式後，超出框的字會被切掉。順序應該是先裁切、再燒字幕；"
+              "請改用沒燒字幕的那一支重跑，裁完再燒", file=sys.stderr)
+    words = {"largest": "最大的那張", "center": "最靠中的那張", "left": "最左邊的那張", "right": "最右邊的那張", "both": "最大的那張"}
+    for event in stats["events"]:
+        where = f"{event['where']}（中心 x={event['x']}、y={event['y']}，臉寬 {event['w']} 像素）"
+        if event["what"] == "switched":
+            print(f"[WARN] {event['t']:.1f} 秒換了追蹤對象：{event['why']}，改跟{where}", file=sys.stderr)
+        elif event.get("faces", 1) > 1:
+            print(f"[INFO] {event['t']:.1f} 秒畫面上有 {event['faces']} 張臉，框住{words[args.pick]}：在{where}")
+    if stats["many_faces"]:
+        print(f"[INFO] {stats['many_faces']} 個取樣有兩張以上的臉：每個鏡頭先框住{words[args.pick]}，之後只跟同一張；"
+              "那張臉不見時留在原地、不會改跟別人（要換人用 --pick left／right／center；允許自動換人加 --relock；"
+              "兩個人都要入鏡用 --pick both 或不要加 --follow-face）")
+    if not stats["with_face"]:
+        print("[WARN] 整支片都沒有偵測到臉：框會停在正中間。螢幕錄影或沒有人的畫面不適合 --follow-face", file=sys.stderr)
+    for start, end in stats["lost"]:
+        print(f"[WARN] {start:.1f}–{end:.1f} 秒目標消失（跟的那張臉不在畫面上或被擋住）：框留在最後的位置", file=sys.stderr)
+    for start, end in stats["centred"]:
+        print(f"[WARN] {start:.1f}–{end:.1f} 秒連續偵測不到跟的那張臉，框退回置中", file=sys.stderr)
+    zoom = args.width / crop
+    if zoom > face_follow.SOFT_ZOOM:
+        print(f"[WARN] 來源 {width}x{height} 只能裁出 {crop} 像素寬的框，要放大 {zoom:.1f} 倍才到 {args.width}x{args.height}："
+              "畫面會偏軟。來源解析度不夠時用預設模式（不加 --follow-face），或換解析度高的來源", file=sys.stderr)
+
+    colour = source_notes(args)
+    with tempfile.TemporaryDirectory(prefix="vertical-") as temp_dir:
+        commands = Path(temp_dir) / "crop.cmd"
+        moves = face_follow.sendcmd_text([moment + late for moment in times], plan["lefts"])
+        commands.write_text(moves, encoding="utf-8")
+        temp_output = Path(temp_dir) / f"vertical{args.out.suffix or '.mp4'}"
+        steer = f"sendcmd=f={commands}," if moves else ""            # 框從頭到尾沒動時沒有指令，空的指令檔 ffmpeg 不收
+        chain = (f"[0:V:0]{steer}crop={crop}:{face_follow.even(height)}:{plan['lefts'][0]}:0,{colour['chain']}"
+                 f"scale={args.width}:{args.height},setsar=1,format={colour['pix_fmt']}[vertical]")
+        base = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(args.input),
+                "-filter_complex", chain, "-map", "[vertical]", "-map", "0:a?", "-fps_mode", "passthrough",
+                "-c:v", "libx264", "-crf", str(args.crf), "-preset", args.preset, *colour["tags"]]
+        completed = subprocess.run([*base, "-c:a", "copy", "-movflags", "+faststart", str(temp_output)], check=False)
+        if completed.returncode and facts["has_audio"]:
+            print("[INFO] 聲音沒辦法原樣放進這個輸出格式，改成重新編碼（AAC 192k）再試一次", file=sys.stderr)
+            completed = subprocess.run([*base, "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                                        str(temp_output)], check=False)
+        if completed.returncode:
+            print(f"[ERR] ffmpeg 裁切失敗，退出碼 {completed.returncode}", file=sys.stderr)
+            return completed.returncode
+        try:
+            made_width, made_height, _ = probe(temp_output)
+            made_frames = frame_count(temp_output)
+        except (subprocess.SubprocessError, ValueError) as exc:
+            print(f"[ERR] 無法驗證輸出：{exc}", file=sys.stderr)
+            return 1
+        if (made_width, made_height) != (args.width, args.height):
+            print(f"[ERR] 輸出尺寸 {made_width}x{made_height}，應為 {args.width}x{args.height}", file=sys.stderr)
+            return 1
+        if made_frames != len(times):
+            print(f"[ERR] 輸出有 {made_frames} 格，來源有 {len(times)} 格：格數不該變，沒有交付", file=sys.stderr)
+            return 1
+        try:
+            probe_media.replace_file(temp_output, args.out)
+        except (OSError, ValueError) as exc:
+            print(f"[ERR] 放不到 {args.out}：{exc}", file=sys.stderr)
+            return 1
+    note = {"format": TRACK_FORMAT, "film": args.out.name, "sha256": keep_edits.digest(args.out), "source": args.input.name,
+            "source_size": [width, height], "out_size": [args.width, args.height], "frames": len(times),
+            "options": {"pick": args.pick, "sample_fps": args.sample_fps, "deadzone": args.deadzone, "smooth": args.smooth,
+                        "max_speed": args.max_speed, "lost_after": args.lost_after}, **stats,
+            "mode": "crop", "faces": room["faces"], "face_height_share": room["height_share"],
+            "face_top": room["top"], "face_bottom": room["bottom"], "subtitle_band": [round(band_top), round(band_bottom)],
+            "close_face": bool(tall or low), "close_face_ok": args.close_face_ok if (tall or low) else None}
+    place = args.track_out or args.out.with_name(args.out.name + TRACK_SUFFIX)
+    keep_edits.write_text(place, json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    def listed(spans):
+        return "、".join(f"{a:.1f}–{b:.1f} 秒" for a, b in spans) or "沒有"
+    switched = [event for event in stats["events"] if event["what"] == "switched"]
+    print(f"[OK] 直式版 {args.width}x{args.height}（跟著臉裁切，框寬 {crop}／{width}）：{args.out}")
+    print(f"     看得到跟的那張臉的取樣 {stats['with_face']}／{stats['samples']}（{stats['face_share']:.0%}）；最大移動速度每秒 "
+          f"{stats['max_speed_px']:.0f} 像素（畫面寬的 {stats['max_speed_share']:.1%}，任何半秒內的平均）；換鏡頭 {len(cuts)} 次")
+    print(f"     目標消失：{listed(stats['lost'])}；退回置中：{listed(stats['centred'])}；換追蹤對象："
+          + ("、".join(f"{event['t']:.1f} 秒（{event['why']}）" for event in switched) or "沒有"))
+    print(f"     軌跡紀錄：{place}（每秒的框位置與有沒有臉；不含任何影像）。成片量測與交付關卡照一般成片走。")
+    return 0
+
+
+def main(argv: list[str] | None = None, detector=None, samples=None, cuts=None) -> int:
+    parser = argparse.ArgumentParser(description="橫式影片轉 9:16（預設模糊背景填充、內容不裁切；--follow-face 才跟著臉裁切）")
     parser.add_argument("input", type=Path, help="輸入影片（要字幕就先用已燒字幕版）")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--background", type=Path,
@@ -8627,7 +10098,27 @@ def main() -> int:
     parser.add_argument("--blur", type=edit_plan.finite_argument, default=24.0, help="背景模糊強度（gblur sigma），預設 24")
     parser.add_argument("--crf", type=int, default=20)
     parser.add_argument("--preset", default="medium")
-    args = parser.parse_args()
+    parser.add_argument("--keep-hdr", action="store_true",
+                        help="來源是 HDR（HLG／PQ）時保留 HDR（10 位元、原本的顏色標籤）；預設轉成一般亮度並做色調對應")
+    parser.add_argument("--follow-face", action="store_true",
+                        help="不縮小補背景，改成裁出 9:16 的框、水平位置跟著臉走（預設關；真人出鏡、單人為主才用）")
+    parser.add_argument("--pick", choices=face_follow.PICKS, default=face_follow.DEFAULTS["pick"],
+                        help="兩張以上的臉時框哪一張：largest 最大（預設）、center 最靠中、left、right；both＝兩人都要入鏡，退回預設模式")
+    parser.add_argument("--sample-fps", type=edit_plan.finite_argument, default=5.0, help="每秒取樣幾格偵測（預設 5）")
+    parser.add_argument("--deadzone", type=edit_plan.finite_argument, default=face_follow.DEFAULTS["deadzone"],
+                        help="臉離框中心不到框寬的這個比例就不動（預設 0.08）")
+    parser.add_argument("--smooth", type=edit_plan.finite_argument, default=face_follow.DEFAULTS["smooth"], help="跟上的時間常數，秒（預設 0.6）")
+    parser.add_argument("--max-speed", type=edit_plan.finite_argument, default=face_follow.DEFAULTS["max_speed"],
+                        help="每秒最多移動來源畫面寬的這個比例（預設 0.2）")
+    parser.add_argument("--lost-after", type=edit_plan.finite_argument, default=face_follow.DEFAULTS["lost_after"],
+                        help="連續幾秒偵測不到臉就退回置中（預設 3）")
+    parser.add_argument("--relock", action="store_true",
+                        help="跟的那張臉不見超過 --lost-after 秒之後，可以照 --pick 改跟畫面上另一張臉（會印出時間與原因）；預設不換")
+    parser.add_argument("--close-face-ok", metavar="理由",
+                        help="近景（臉高超過畫面高 33%%）或臉的下緣伸進字幕那一帶時仍照裁：寫明原因（例如不燒字幕、字幕放臉上方）")
+    parser.add_argument("--yunet", type=Path, help=f"臉部偵測模型檔（預設找 {face_follow.YUNET}）")
+    parser.add_argument("--track-out", type=Path, help="裁切軌跡紀錄寫到哪（預設 <輸出檔名>.crop-track.json）")
+    args = parser.parse_args(argv)
 
     if not args.input.is_file():
         print(f"[ERR] 找不到輸入檔：{args.input}", file=sys.stderr)
@@ -8644,6 +10135,24 @@ def main() -> int:
     if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
         print("[ERR] 找不到 ffmpeg／ffprobe", file=sys.stderr)
         return 2
+
+    if args.follow_face:
+        if not (0.5 <= args.sample_fps <= 30 and 0 <= args.deadzone <= 0.45 and 0 <= args.smooth <= 10
+                and 0.01 <= args.max_speed <= 5 and 0.2 <= args.lost_after <= 60):
+            print("[ERR] --sample-fps 要在 0.5 到 30、--deadzone 在 0 到 0.45、--smooth 在 0 到 10、--max-speed 在 0.01 到 5、"
+                  "--lost-after 在 0.2 到 60 之間", file=sys.stderr)
+            return 2
+        if args.close_face_ok is not None:
+            args.close_face_ok = " ".join(args.close_face_ok.split())
+            weak = outputs.reason_problem(args.close_face_ok)
+            if weak:
+                print(f"[ERR] --close-face-ok {weak}", file=sys.stderr)
+                return 2
+        if args.background is not None:
+            print("[INFO] --follow-face 不鋪模糊背景，--background 這次用不到（--pick both 退回預設模式時才會用）")
+        done = follow_face(args, detector, samples, cuts)
+        if done is not None:
+            return done
 
     background_from = None
     if args.background is None:
@@ -8662,14 +10171,17 @@ def main() -> int:
         print(f"[ERR] 無法讀取輸入：{exc}", file=sys.stderr)
         return 2
 
+    colour = source_notes(args)
+    back_tone = probe_media.hdr_plan(args.background, args.keep_hdr)["chain"] if args.background else ""
     with tempfile.TemporaryDirectory(prefix="vertical-") as temp_dir:
         temp_output = Path(temp_dir) / f"vertical{args.out.suffix or '.mp4'}"
         command = [
             "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
             "-i", str(args.input), *(["-i", str(args.background)] if args.background else []),
-            "-filter_complex", build_filter(args.width, args.height, args.blur, background_from),
+            "-filter_complex", build_filter(args.width, args.height, args.blur, background_from,
+                                            colour["chain"], back_tone, colour["pix_fmt"]),
             "-map", "[vertical]", "-map", "0:a?",
-            "-c:v", "libx264", "-crf", str(args.crf), "-preset", args.preset,
+            "-c:v", "libx264", "-crf", str(args.crf), "-preset", args.preset, *colour["tags"],
             "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",  # 單聲道＋192k 會讓 ffmpeg 9.1 的 aac 卡住
             str(temp_output),
         ]
@@ -8695,6 +10207,16 @@ def main() -> int:
             return 1
     backdrop = f"模糊背景取自 {args.background.name}" if args.background else "模糊背景"
     print(f"[OK] 直式版 {args.width}x{args.height}（{backdrop}、內容未裁切）：{args.out}")
+    fill_track = getattr(args, "fill_track", None)
+    if fill_track:                                   # 近景改用這個版型時：臉框照樣記下來，燒字幕前查得到字幕有沒有蓋到臉
+        place = args.track_out or args.out.with_name(args.out.name + TRACK_SUFFIX)
+        note = {"format": TRACK_FORMAT, "film": args.out.name, "sha256": keep_edits.digest(args.out),
+                **{key: value for key, value in fill_track.items() if key not in ("height_share", "top", "bottom")},
+                "face_height_share": fill_track["height_share"], "face_top": fill_track["top"], "face_bottom": fill_track["bottom"],
+                "close_face": True}
+        keep_edits.write_text(place, json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+        print(f"     臉框紀錄：{place}（只有框的位置，不含影像）。字幕：對這支直式片跑 subtitle_layout.py vertical-check 再燒"
+              "（直式預設字級，字幕落在臉的下方）。")
     return 0
 
 
@@ -8721,7 +10243,16 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" <<
   --below-voice DB   有人講話時，配樂比人聲低幾 dB。先量兩邊的響度（壓低模式算進壓低的量）再換算
   --music-volume N   直接給音量係數（0–1，預設 0.16；多半太小聲，混之前會印出實際低幾 dB）
 
-混完量整合響度與真峰值：和目標差超過 0.5 LU 自動補一次，補完仍差超過 1 LU 就不交付。
+響度怎麼調：整條聲音加同一個增益到目標（峰值太高才限幅），不用會隨時間變的響度正規化，所以 --below-voice 排好的
+人聲與配樂的相對大小，調完響度之後還是一樣。
+
+--below-voice 管的是「有人講話時」配樂比人聲低幾 dB；壓低模式下沒人講話的空檔配樂會回升，那是另一個數字，兩個都會印出來。
+空檔的規則有兩條：回升不超過 10 dB（--below-voice 22 時，空檔至少仍比人聲低 12 dB；再多停頓時配樂會突然變吵；
+只在用 --below-voice 時算，--music-volume 是直接給係數、照舊），而且離人聲至少 6 dB（--below-voice 比 6 小就用它）。照原本的壓低力道做不到時自動換比較弱的壓低比率，都不行就不壓低
+（配樂全程固定在 --below-voice），選了什麼會印出來。印的空檔數字是壓低完全放開之後的位置（停頓夠長才會到）。
+來源的聲音中間缺一段、或畫面與聲音的起點差超過 0.5 秒時印 [WARN]，結尾那一行也會說。
+
+混完量整合響度與真峰值：和目標差超過 0.5 LU 自動補（最多兩次），補完仍差超過 1 LU 就不交付。
 成品先寫本機暫存檔，量過長度（比原本的畫面短超過 0.1 秒不交付）與響度才放到 --out；
 沒通過時 --out 原本的檔不動。
 
@@ -8755,6 +10286,15 @@ LUFS_RANGE = (-70.0, -5.0)   # ffmpeg loudnorm 收的目標範圍
 SPEECH_MARGIN = 15.0       # 比人聲整體響度低這麼多以內，都算有人在講話
 BARELY_AUDIBLE_GAP = 30.0  # 配樂比人聲低超過這麼多，一般喇叭幾乎聽不到
 DUCKING = "sidechaincompress=threshold=0.025:ratio=10:attack=20:release=500"
+DUCK_RATIOS = (10, 4, 2, 1.5)   # 壓低的力道由強到弱；空檔的配樂回升太多時往弱的換
+PAUSE_GAP = 6.0            # 沒人講話的空檔，配樂至少要比人聲低這麼多 dB（--below-voice 比它小就用 --below-voice）
+RISE_MOST = 10.0           # 空檔的配樂最多比講話時回升這麼多 dB；再多，停頓時配樂會突然變吵
+SOUND_HOLE = 0.25          # 來源的聲音資料中間斷掉超過這麼多秒，就提醒
+START_APART = 0.5          # 畫面與聲音的起點差超過這麼多秒，就提醒
+
+
+def ducking(ratio: float) -> str:
+    return DUCKING.replace("ratio=10", f"ratio={ratio:g}")
 RATE = 48000
 
 
@@ -8839,12 +10379,12 @@ def music_chain(seconds: float, gain_db: float, fade_out: float) -> str:
     return chain
 
 
-def speaking_level(video: Path, music: Path, seconds: float, duck: bool, voice: float) -> float:
+def speaking_level(video: Path, music: Path, seconds: float, duck: bool, voice: float, ratio: float = DUCK_RATIOS[0]) -> float:
     """有人講話的時候，配樂（音量係數 1、壓低之後）有多大聲（LUFS）。
     用人聲當開關：沒人講話的地方關成靜音，ebur128 就只算講話那些時間。壓低的量只看人聲，
     所以之後把配樂調大調小幾 dB，這個值就跟著差幾 dB。開關的門檻跟著人聲響度走，錄得很小聲也量得到。"""
     opens = 10 ** ((voice - SPEECH_MARGIN) / 20)
-    ducked = f"[bed][key]{DUCKING}[ducked]" if duck else "[key]anullsink;[bed]anull[ducked]"
+    ducked = f"[bed][key]{ducking(ratio)}[ducked]" if duck else "[key]anullsink;[bed]anull[ducked]"
     log = run_ffmpeg([
         "-i", str(video), "-stream_loop", "-1", "-i", str(music), "-filter_complex",
         f"{voice_chain(seconds)},asplit=2[key][gate];{music_chain(seconds, 0.0, 0.0)}[bed];{ducked};"
@@ -8891,31 +10431,62 @@ def film_length(video: Path, picture: float, use_sound: bool) -> float:
     return sound
 
 
-def choose_gain(args, voice: float | None, seconds: float) -> float:
-    """配樂要加減幾 dB，並印出講話時實際比人聲低多少。"""
+def choose_gain(args, voice: float | None, seconds: float) -> tuple[float, float]:
+    """（配樂要加減幾 dB, 壓低用的比率；0 是不壓低），並印出講話時與空檔各比人聲低多少。
+
+    壓低模式下，沒人講話時配樂會回升（壓低放開）。回升超過 RISE_MOST dB、或回升之後離人聲不到 PAUSE_GAP dB，
+    停頓時配樂會衝上來，所以從最強的比率往弱的試，用第一個兩條都守得住的；都不行就不壓低（配樂全程固定在 --below-voice）。"""
     if voice is None:
         if args.below_voice is not None:
             raise MixError("這支片的聲音軌整條沒有聲音，沒有人聲可以比，--below-voice 算不出來："
                            "只要配樂就改用 --music-only", 2)
         print("[WARN] 原片的聲音軌整條沒有聲音：確認這支本來就沒有人聲，不是匯出時漏了", file=sys.stderr)
-        return 20 * math.log10(args.music_volume)
+        return 20 * math.log10(args.music_volume), 0.0
     level = speaking_level(args.video, args.music, seconds, not args.no_duck, voice)
     if not level > -70:
         if args.below_voice is None:       # 指定了係數就照做，只是報不出實際低幾 dB
             print("[WARN] 量不到配樂的響度（配樂檔幾乎是靜音，或人聲太短）：照音量係數混了，成品裡可能聽不到配樂。"
                   "試聽確認；配樂檔本身沒聲音就換一首", file=sys.stderr)
-            return 20 * math.log10(args.music_volume)
+            return 20 * math.log10(args.music_volume), 0.0 if args.no_duck else DUCK_RATIOS[0]
         raise MixError("量不到配樂的響度（配樂幾乎是靜音，或人聲太短）：換一首，或改用 --music-volume", 2)
+    ratio = 0.0 if args.no_duck else DUCK_RATIOS[0]
     gain = voice - args.below_voice - level if args.below_voice is not None else 20 * math.log10(args.music_volume)
     gap = voice - level - gain
-    print(f"[INFO] 人聲 {voice:.1f} LUFS；有人講話時配樂比人聲低 {gap:.1f} dB（音量係數 {10 ** (gain / 20):.3f}）")
+    paused = gap
+    if not args.no_duck:
+        plain = speaking_level(args.video, args.music, seconds, False, voice)       # 不壓低時配樂有多大聲＝空檔回升到的位置
+        capped = args.below_voice is not None      # --music-volume 是直接給係數：照舊只守「離人聲至少 PAUSE_GAP」
+        wanted = max(min(PAUSE_GAP, gap), gap - RISE_MOST) if capped else min(PAUSE_GAP, gap)
+        for ratio in DUCK_RATIOS:
+            level = speaking_level(args.video, args.music, seconds, True, voice, ratio) if ratio != DUCK_RATIOS[0] else level
+            gain = voice - args.below_voice - level if args.below_voice is not None else gain
+            paused = voice - plain - gain
+            if paused >= wanted - 0.05:
+                break
+        else:
+            ratio, level = 0.0, plain
+            gain = voice - args.below_voice - level if args.below_voice is not None else gain
+            paused = voice - plain - gain
+        gap = voice - level - gain
+        if ratio != DUCK_RATIOS[0]:
+            print("[INFO] 照原本的壓低力道，沒人講話的空檔配樂會" + (f"回升超過 {RISE_MOST:g} dB 或" if capped else "回升到")
+                  + f"離人聲不到 {min(PAUSE_GAP, wanted):.0f} dB（要守住的是空檔至少比人聲低 {wanted:.0f} dB；停頓時配樂會衝上來）："
+                  + (f"壓低比率改成 {ratio:g}" if ratio else "這支改成不壓低，配樂全程固定音量"))
+    print(f"[INFO] 人聲 {voice:.1f} LUFS；有人講話時配樂比人聲低 {gap:.1f} dB（音量係數 {10 ** (gain / 20):.3f}；"
+          + ("--below-voice 指定的是這個數字）" if args.below_voice is not None else "由 --music-volume 換算）")
+          + (f"；沒人講話的空檔回升到比人聲低 {paused:.1f} dB（比講話時回升 {gap - paused:.1f} dB，壓低完全放開之後的位置；"
+             + (f"上限是回升 {RISE_MOST:g} dB、" if args.below_voice is not None else "") + f"離人聲至少 {min(PAUSE_GAP, gap):.0f} dB）"
+             if ratio else "；沒有壓低，空檔也是同一個音量"))
     if gap > BARELY_AUDIBLE_GAP:
         print(f"[WARN] 配樂比人聲低 {gap:.0f} dB，多半聽不到：用 --below-voice 指定要低幾 dB", file=sys.stderr)
-    return gain
+    return gain, ratio
 
 
 def build_sound(args, seconds: float, workspace: Path) -> tuple[Path, int]:
-    """做出要配上去的整條聲音（本機 WAV），響度已經補過。"""
+    """做出要配上去的整條聲音（本機 WAV），響度已經補過。
+
+    響度一律用「整條加同一個增益」調（reach_target），不用會隨時間變的響度正規化：那種做法會把安靜的段落拉高，
+    說話空檔的配樂就和人聲一樣大聲，--below-voice 排好的關係只在正規化之前成立。"""
     mixed = workspace / "mixed.wav"
     tail = ["-ar", str(RATE), "-ac", "2", "-c:a", "pcm_s24le", str(mixed)]
     if args.normalize_only:
@@ -8927,17 +10498,52 @@ def build_sound(args, seconds: float, workspace: Path) -> tuple[Path, int]:
                     f"{music_chain(seconds, 0.0, args.fade_out)}[out]", "-map", "[out]", *tail])
         return reach_target(mixed, args.target_lufs, 2, workspace)
     loudness = measure_voice(args.video, seconds)
-    gain = choose_gain(args, loudness if loudness > NEAR_SILENT_LUFS else None, seconds)
+    gain, ratio = choose_gain(args, loudness if loudness > NEAR_SILENT_LUFS else None, seconds)
     bed = music_chain(seconds, gain, args.fade_out)
-    ducked = "[key]anullsink;[bed]anull[ducked]" if args.no_duck else f"[bed][key]{DUCKING}[ducked]"
+    ducked = f"[bed][key]{ducking(ratio)}[ducked]" if ratio else "[key]anullsink;[bed]anull[ducked]"
     run_ffmpeg([
         "-i", str(args.video), *music_input, "-filter_complex",
         f"{voice_chain(seconds)},asplit=2[voice][key];{bed}[bed];{ducked};"
-        "[voice][ducked]amix=inputs=2:duration=first:dropout_transition=2,"
-        f"loudnorm=I={args.target_lufs}:TP={PEAK_CEILING:g}:LRA=11,aresample={RATE},asetpts=N/SR/TB,"
-        f"apad=whole_dur={seconds:.6f},atrim=end={seconds:.6f}[out]",
+        "[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+        f"aresample={RATE},asetpts=N/SR/TB,apad=whole_dur={seconds:.6f},atrim=end={seconds:.6f}[out]",
         "-map", "[out]", *tail])
-    return reach_target(mixed, args.target_lufs, 1, workspace)
+    return reach_target(mixed, args.target_lufs, 2, workspace)
+
+
+def sound_problems(video: Path, picture_starts: float | None = None) -> list[str]:
+    """來源的聲音有沒有不對勁的地方（只讀封包時間，不解碼）：中間缺一段、和畫面的起點差很多。各回一句給人看的話。"""
+    found = []
+    try:
+        done = subprocess.run(["ffprobe", "-loglevel", "error", "-select_streams", "a:0", "-print_format", "csv=p=0",
+                               "-show_entries", "packet=pts_time,duration_time", str(video)], text=True, capture_output=True, check=True)
+        opening = probe_media.number_or_none((probe_media.read_probe(video).get("format") or {}).get("start_time")) or 0.0
+        facts = probe_media.summarize(probe_media.read_probe(video))
+    except (subprocess.SubprocessError, OSError, ValueError):
+        return found
+    spans = []
+    for row in done.stdout.splitlines():
+        cells = row.split(",")
+        begins = probe_media.number_or_none(cells[0])
+        lasts = probe_media.number_or_none(cells[1]) if len(cells) > 1 else None
+        if begins is not None:
+            spans.append((begins - opening, begins - opening + (lasts or 0.0)))
+    spans.sort()
+    holes, reach = [], None
+    for begins, ends in spans:
+        if reach is not None and begins - reach > SOUND_HOLE:
+            holes.append((reach, begins))
+        reach = ends if reach is None else max(reach, ends)
+    if holes:
+        listed = "、".join(f"{a:.2f}–{b:.2f} 秒" for a, b in holes[:5]) + ("…" if len(holes) > 5 else "")
+        found.append(f"來源的聲音中間缺了 {len(holes)} 段（{listed} 沒有聲音資料）：成品那裡會是完全的靜音，配樂蓋著也一樣缺人聲。"
+                     "確認是不是匯出或剪接時掉了聲音")
+    picture = facts["video_start"] if picture_starts is None else picture_starts
+    sound_starts = spans[0][0] if spans else None
+    if picture > START_APART:
+        found.append(f"畫面比檔案開頭晚 {picture:.2f} 秒才開始（前面只有聲音、沒有畫面）：多半是剪接或匯出出錯，先檢查來源")
+    elif sound_starts is not None and sound_starts - picture > START_APART:
+        found.append(f"聲音比畫面晚 {sound_starts - picture:.2f} 秒才開始：成品開頭那一段沒有原聲")
+    return found
 
 
 def mux(video: Path, sound: Path, output: Path) -> None:
@@ -9022,6 +10628,9 @@ def main() -> int:
         if not picture:
             raise MixError(f"讀不到 {args.video} 的畫面長度", 2)
         seconds = film_length(args.video, probe_media.track_ends(args.video, "V:0"), not args.music_only)
+        warned: list[str] = [] if args.music_only else sound_problems(args.video)
+        for line in warned:
+            print(f"[WARN] {line}", file=sys.stderr)
         if seconds < SHORTEST_MEASURED:
             raise MixError(f"[ERR] 這支片只有 {seconds:.2f} 秒，太短量不到響度（至少要 {SHORTEST_MEASURED:g} 秒），沒辦法調到目標", 2)
         with tempfile.TemporaryDirectory(prefix="mix-audio-") as folder:
@@ -9038,14 +10647,17 @@ def main() -> int:
         print(f"[ERR] {type(exc).__name__}：{exc}（{args.out} 沒有寫入）", file=sys.stderr)
         return 1
     print(f"[INFO] 響度 {loudness:.1f} LUFS、真峰值 {peak:.1f} dBFS（目標 {args.target_lufs:g}；補了 {corrections} 次）")
-    print(f"[OK] 畫面 {shown:.2f} 秒，和原片一樣長，沒有縮放或裁切：{args.out}")
+    if warned:
+        print(f"[OK] 畫面 {shown:.2f} 秒，沒有縮放或裁切：{args.out}；但來源的聲音有 {len(warned)} 個問題（見上面的 [WARN]），"
+              "照樣做出來了，交付前先確認")
+    else:
+        print(f"[OK] 畫面 {shown:.2f} 秒，和原片一樣長，沒有縮放或裁切：{args.out}")
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_MIX_AUDIO_PY_ED8F86FB64
-chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py"
 
 # video-processing-automation/scripts/outputs.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py")"
@@ -9057,7 +10669,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" <<'A
   outputs.py copy <檔> <新位置> [--book <草稿資料夾>] [--allow-unchecked "<理由>"]     複製；同名的舊檔照下面的規則留
   outputs.py move <檔> <新位置> [--book <草稿資料夾>] [--allow-unchecked "<理由>"]     搬移
   outputs.py keep <檔> …                                  Agent 自己要改寫這些檔之前先跑：有人改過或來路不明的先留一份
-  outputs.py audit <交付資料夾> [--book <草稿資料夾>] [--json]     交付前掃一次：裡面有沒有沒經過關卡就出現的影片或字幕
+  outputs.py audit <交付資料夾> [--book <草稿資料夾>]… [--json]    交付前掃一次：裡面有沒有沒經過關卡就出現的影片或字幕
 
 放進交付資料夾時加 --book，紀錄（.generated.json、.delivery-gates.json）就留在草稿資料夾。規則：
 
@@ -9087,6 +10699,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/outputs.py" <<'A
 - 每一支放進去的影片與字幕都記在 .delivery-gates.json（有 --book 時在草稿資料夾，否則在交付資料夾）：雜湊、是通過還是放行。
 - 理由下限只擋得住空白、數字與湊字（1234、k、aaaa）；隨手敲的四個字母（asdf）擋不住，理由寫得有沒有意義要靠看放行紀錄的人。
 
+audit 的 --book 可以給好幾次（長片用草稿資料夾登記、短片用 short-tmp 登記時兩個都給）；每一個 --book 底下兩層以內
+的資料夾裡有登記檔也一起讀，所以給共同的上層草稿資料夾一次就夠。讀了哪幾份會印出來。
 audit：列出交付資料夾裡每一個像影片或字幕的檔。有登記（比內容雜湊，不比檔名，所以在裡面改名沒關係）、或旁邊有
 有效通過紀錄的算有來歷；其餘（直接 cp 進來的、放進來之後才改回影片副檔名的、放進來之後又被換掉的）逐一列出。
 點開頭的資料夾也會看；檔名以 .check.json、.gate.json、.gate-skipped.json 結尾的，要真的是一份 JSON 紀錄才略過
@@ -9456,6 +11070,25 @@ def register(target: Path, book: Path | None, kind: str, gate: str) -> None:
         print(f"[WARN] 交付登記寫不進 {place}（{exc}）；outputs.py audit 會把這個檔當成來路不明。", file=sys.stderr)
 
 
+BOOK_DEPTH = 2     # audit：每個 --book 往下找幾層資料夾裡的登記檔
+
+
+def manifests_under(book: Path) -> list[Path]:
+    """這個草稿資料夾自己的登記檔，加上往下 BOOK_DEPTH 層以內資料夾裡的（短片常各有自己的 short-tmp）。"""
+    found, level = [], [Path(book)]
+    for _ in range(BOOK_DEPTH + 1):
+        below = []
+        for folder in level:
+            if (folder / MANIFEST).is_file():
+                found.append(folder / MANIFEST)
+            try:
+                below += sorted(child for child in folder.iterdir() if child.is_dir() and not child.is_symlink())
+            except OSError:
+                continue
+        level = below
+    return found
+
+
 def is_json_record(path: Path) -> bool:
     """真的是一份 JSON 紀錄（一個物件），不是改了檔名的影片或字幕。"""
     try:
@@ -9469,15 +11102,25 @@ def is_json_record(path: Path) -> bool:
 def audit(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="outputs.py audit", description="掃交付資料夾：有沒有沒經過關卡就出現的影片或字幕")
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--book", type=Path, help="草稿資料夾（放進來時給 --book 的那一個；登記檔在那裡）")
+    parser.add_argument("--book", type=Path, action="append", default=[],
+                        help="草稿資料夾（放進來時給 --book 的那一個；登記檔在那裡）。可以給好幾次；底下兩層以內的資料夾裡有登記檔也會讀")
     parser.add_argument("--json", action="store_true", help="把結果印成一個 JSON 物件")
     args = parser.parse_args(argv)
-    if not args.folder.is_dir() or (args.book is not None and not args.book.is_dir()):
-        print(f"STOP: 找不到資料夾 {args.folder if not args.folder.is_dir() else args.book}", file=sys.stderr)
+    missing = next((folder for folder in [args.folder, *args.book] if not folder.is_dir()), None)
+    if missing is not None:
+        print(f"STOP: 找不到資料夾 {missing}", file=sys.stderr)
         return 2
     import subtitle_gate
 
-    known = {**read_manifest(args.folder / MANIFEST), **(read_manifest(args.book / MANIFEST) if args.book else {})}
+    books, seen = [], set()
+    for place in [args.folder / MANIFEST] + [found for book in args.book for found in manifests_under(book)]:
+        key = os.path.normcase(str(place.resolve()))
+        if key not in seen and place.is_file():
+            seen.add(key)
+            books.append(place)
+    known: dict = {}
+    for place in books:
+        known.update(read_manifest(place))
     accounted, unaccounted = [], []
     for path in sorted(args.folder.rglob("*")):
         inside = path.relative_to(args.folder)
@@ -9508,8 +11151,11 @@ def audit(argv: list[str]) -> int:
             why = "沒有交付登記，旁邊也沒有層級夠的字幕關卡通過紀錄"
         unaccounted.append({"file": str(inside), "kind": kind, "why": why})
     if args.json:
-        print(json.dumps({"ok": not unaccounted, "accounted": accounted, "unaccounted": unaccounted}, ensure_ascii=False))
+        print(json.dumps({"ok": not unaccounted, "accounted": accounted, "unaccounted": unaccounted,
+                          "registers": [str(place) for place in books]}, ensure_ascii=False))
     else:
+        print(f"[INFO] 讀了 {len(books)} 份交付登記" + ("：" + "、".join(str(place.parent) for place in books) if books else
+                                                    "（交付資料夾和 --book 給的資料夾裡都沒有登記檔）"))
         for item in accounted:
             print(f"[OK] {item['file']}（{item['kind']}；{'放行，理由在放行紀錄' if item['gate'] == 'allowed' else '過了關卡'}）")
         for item in unaccounted:
@@ -9517,7 +11163,11 @@ def audit(argv: list[str]) -> int:
         if unaccounted:
             print(f"[FAIL] {len(unaccounted)} 個影片或字幕來路不明：不是用 outputs.py copy/move 放進來的，或放進來之後內容被換過。\n"
                   "  從草稿資料夾用 outputs.py copy <檔> <交付資料夾> --book <草稿資料夾> 重放一次（會過關卡）；"
-                  "確定要留就在那一行加 --allow-unchecked \"<理由>\"。")
+                  "確定要留就在那一行加 --allow-unchecked \"<理由>\"。"
+                  + ("\n  放進來時用了不只一個 --book（長片用草稿資料夾、短片用 short-tmp 之類）：每一個都要給，"
+                     "--book 可以重複，或給它們共同的上層資料夾（會往下找兩層）；上面那行列出這次讀到的登記。" if args.book else
+                     "\n  這次沒給 --book：放進來時如果用了 --book <草稿資料夾>，登記在草稿資料夾那邊，"
+                     "要加同一個 --book 再掃一次（用過好幾個就都給，--book 可以重複），否則剛放進來的檔都會被列在這裡。"))
         else:
             print(f"[OK] 交付資料夾 {args.folder}：{len(accounted)} 個影片或字幕都有來歷")
     return 1 if unaccounted else 0
@@ -10079,7 +11729,7 @@ AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PLAN_REVIEW_PY_0DB7F6AB22
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/probe_media.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/probe_media.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PROBE_MEDIA_PY_A965233897'
 #!/usr/bin/env python3
-"""量一支影片給人看的規格：片長、畫面尺寸（已算進旋轉）、幀率、有沒有音軌。
+"""量一支影片給人看的規格：片長、畫面尺寸（已算進旋轉）、幀率（是不是可變幀率）、是不是 HDR、有沒有音軌。
 
 手機直拍的檔案常把畫面存成橫的，另外記一筆「播放時轉 90 度」。只讀 ffprobe 的
 width／height 會把直片報成橫片，所以這裡同時讀旋轉資訊，回報的是播放時看到的寬高。
@@ -10176,13 +11826,98 @@ def summarize(probe: dict) -> dict:
         "video_start": max(0.0, (video_from or 0.0) - (file_from or 0.0)),   # 畫面比檔案開頭晚幾秒
         "fps": frame_rate(video),
         "has_audio": any(s.get("codec_type") == "audio" for s in streams),
+        "pix_fmt": video.get("pix_fmt"),
+        "transfer": video.get("color_transfer"),
+        "hdr": HDR_TRANSFERS.get(str(video.get("color_transfer") or "")),       # "HLG"、"PQ" 或 None
     }
+
+
+HDR_TRANSFERS = {"arib-std-b67": "HLG", "smpte2084": "PQ"}
+VARIABLE_FRAMES = 1.5      # 把畫面當固定幀率播，任何一格和原本的時間差超過這麼多格，就算可變幀率
+# HDR 轉一般亮度：先轉線性光、換成 bt709 的原色、壓高光（hable）、再編回 bt709。要 ffmpeg 有 zscale 與 tonemap。
+TONE_MAP = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+            "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+SDR_TAGS = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+_FILTERS: dict[str, bool] = {}
+
+
+def can_tone_map(ffmpeg: str = "ffmpeg") -> bool:
+    """這台的 ffmpeg 有沒有 zscale 與 tonemap 兩個濾鏡。"""
+    if ffmpeg not in _FILTERS:
+        try:
+            listed = subprocess.run([ffmpeg, "-hide_banner", "-filters"], text=True, capture_output=True, check=False).stdout
+        except OSError:
+            listed = ""
+        names = {line.split()[1] for line in listed.splitlines() if len(line.split()) > 2}
+        _FILTERS[ffmpeg] = {"zscale", "tonemap"} <= names
+    return _FILTERS[ffmpeg]
+
+
+def hdr_plan(path: Path, keep: bool = False) -> dict:
+    """HDR 來源要怎麼處理。回傳 {"hdr": "HLG"／"PQ"／None, "chain": 放在濾鏡鏈最前面的一段（可以是空字串）,
+    "tags": 給 ffmpeg 的顏色標籤選項, "pix_fmt": 輸出的像素格式, "said": 要印給人看的一行或空字串}。
+
+    一般來源：什麼都不加。HDR 來源預設轉成一般亮度並做色調對應，標籤寫 bt709；這台的 ffmpeg 沒有 zscale／tonemap 時
+    只能降成 8 位元、標籤照來源留著（內容還是 HDR 的編法，標成 bt709 反而不符），並明說顏色會偏灰。
+    keep=True：保留 HDR，維持 10 位元與來源的標籤。"""
+    try:
+        streams = read_probe(path).get("streams") or []
+    except (subprocess.SubprocessError, OSError, ValueError):
+        streams = []
+    video = next((s for s in streams if s.get("codec_type") == "video"), {})
+    kind = HDR_TRANSFERS.get(str(video.get("color_transfer") or ""))
+    plain = {"hdr": None, "chain": "", "tags": [], "pix_fmt": "yuv420p", "said": ""}
+    if kind is None:
+        return plain
+    source_tags = []
+    for option, field in (("-color_primaries", "color_primaries"), ("-color_trc", "color_transfer"), ("-colorspace", "color_space")):
+        if video.get(field):
+            source_tags += [option, str(video[field])]
+    if keep:
+        return {"hdr": kind, "chain": "", "tags": source_tags, "pix_fmt": "yuv420p10le",
+                "said": f"[INFO] 來源是 HDR（{kind}）：照 --keep-hdr 保留，輸出維持 10 位元與原本的顏色標籤"}
+    if can_tone_map():
+        return {"hdr": kind, "chain": TONE_MAP + ",", "tags": list(SDR_TAGS), "pix_fmt": "yuv420p",
+                "said": f"[INFO] 來源是 HDR（{kind}，10 位元）：轉成一般亮度（bt709、8 位元）並做色調對應；要保留 HDR 加 --keep-hdr"}
+    return {"hdr": kind, "chain": "", "tags": source_tags, "pix_fmt": "yuv420p",
+            "said": f"[WARN] 來源是 HDR（{kind}），這台的 ffmpeg 沒有 zscale／tonemap 濾鏡：沒有做色調對應，只降成 8 位元，"
+                    "顏色會偏灰、偏淡（標籤仍是來源的 HDR 標籤）。裝有這兩個濾鏡的 ffmpeg 再重做，或加 --keep-hdr 保留 HDR"}
+
+
+def variable_rate(path: Path, fps: float | None = None) -> bool:
+    """這支片是不是可變幀率：平均與名義幀率不同，或每一格的間隔不等距（從第一格算起，和固定幀率差超過一格半）。
+    畫面比聲音晚開始、或長度和聲音不同，不算。讀不出來當作不是。"""
+    try:
+        streams = read_probe(path).get("streams") or []
+        video = next((s for s in streams if s.get("codec_type") == "video"), None)
+        if video is None:
+            return False
+        rates = []
+        for field in ("avg_frame_rate", "r_frame_rate"):
+            try:
+                rates.append(float(Fraction(video.get(field) or "")))
+            except (ValueError, ZeroDivisionError):
+                rates.append(None)
+        average, nominal = rates
+        fps = fps or nominal or average
+        if not fps or not fps > 0:
+            return False
+        command = ["ffprobe", "-loglevel", "error", "-select_streams", "V:0", "-print_format", "csv=p=0",
+                   "-show_entries", "packet=pts_time", str(path)]
+        rows = subprocess.run(command, text=True, capture_output=True, check=True).stdout.splitlines()
+    except (subprocess.SubprocessError, OSError, ValueError):
+        return False
+    times = sorted(t for t in (number_or_none(row.split(",")[0]) for row in rows) if t is not None)
+    if len(times) < 3:
+        return False
+    drift = max(abs(moment - times[0] - index / fps) for index, moment in enumerate(times))
+    return drift * fps > VARIABLE_FRAMES
 
 
 def read_probe(path: Path, ffprobe: str = "ffprobe") -> dict:
     wanted = ":".join((
         "format=duration,start_time",
-        "stream=codec_type,width,height,avg_frame_rate,r_frame_rate,duration,start_time",
+        "stream=codec_type,width,height,avg_frame_rate,r_frame_rate,duration,start_time,pix_fmt,color_transfer,color_primaries,color_space",
         "stream_tags=rotate",
         "stream_side_data=rotation",
     ))
@@ -10249,7 +11984,9 @@ def replace_file(finished: Path, destination: Path, book: Path | None = None) ->
 
 
 def measure(path: Path) -> dict:
-    return summarize(read_probe(path))
+    facts = summarize(read_probe(path))
+    facts["variable_fps"] = variable_rate(path)
+    return facts
 
 
 def main() -> int:
@@ -10281,7 +12018,9 @@ def main() -> int:
     if facts["rotation"]:
         print(f"  存檔尺寸 {facts['stored_width']}x{facts['stored_height']}，"
               f"播放時旋轉 {facts['rotation']} 度；上面那行是轉正後的尺寸")
-    print(f"幀率：{rate}")
+    print(f"幀率：{rate}" + ("（可變幀率：每一格的間隔不固定；剪接、組片會轉成固定幀率，直式轉換會提醒）" if facts.get("variable_fps") else ""))
+    if facts.get("hdr"):
+        print(f"顏色：HDR（{facts['hdr']}，{facts.get('pix_fmt') or '位元深度讀不到'}）；剪接、組片、轉直式預設會轉成一般亮度並做色調對應")
     print(f"音軌：{'有' if facts['has_audio'] else '沒有'}")
     return 0
 
@@ -10289,6 +12028,145 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PROBE_MEDIA_PY_A965233897
+
+# video-processing-automation/scripts/record_precheck.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/record_precheck.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/record_precheck.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_RECORD_PRECHECK_PY_198ED71AA6'
+#!/usr/bin/env python3
+"""錄製前檢查：錄影剛開始（或進行中）時看一眼輸出檔，免得錄了一小時才發現沒在寫、沒聲音或磁碟滿了。
+
+只看輸出檔與磁碟，不操作錄影軟體。
+
+用法：
+  python3 record_precheck.py <正在錄的輸出檔> [--wait 5] [--minutes <預計還要錄幾分鐘>] [--min-free-gb 10] [--strict]
+
+查三件事：
+  1. 檔案有沒有在長大：隔 --wait 秒量兩次大小；沒變就再等一次 --wait 才下結論（分段 MP4 是一段一段落地的）。
+     還是沒變＝錄影可能沒在寫（還沒按開始、已經停了、或寫到別的檔）；分段間隔特別長時把 --wait 加大。
+  2. 有沒有聲音、是不是靜音：對已經寫出來的部分，看有沒有聲音軌、最後 --listen 秒的最大音量。
+     MP4／MOV 要錄完才寫索引，錄到一半的檔通常讀不了：這時印「聲音：查不到」並算成 WARN（沒確認過的不算沒問題），
+     不當成有聲音也不當成沒聲音；想邊錄邊查，把錄影軟體的輸出改成 MKV（或分段 MP4）。
+  3. 磁碟剩多少：少於 --min-free-gb 就提醒；給了 --minutes 時，再用剛才量到的寫入速度估還要多少空間（多抓兩成）。
+
+每一項印一行 [OK] 或 [WARN]，最後一行 record_precheck=ok 或 record_precheck=warn。
+
+結束代碼：0 查完（有 WARN 也是 0：這是提醒，要不要重錄由人決定）；加 --strict 時有 WARN 回 1；
+2 找不到檔或參數有問題。
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+SCRIPT = Path(__file__).resolve()
+sys.path.insert(0, str(SCRIPT.parent))
+import edit_plan  # noqa: E402
+import mix_audio  # noqa: E402
+import probe_media  # noqa: E402
+
+QUIET_DB = mix_audio.AUDIBLE_DB      # 最大音量比這個小，當成沒有聲音
+GIGA = 1024 ** 3
+
+
+def sizes(path: Path, wait: float, sleep=time.sleep) -> tuple[int, int]:
+    first = path.stat().st_size
+    sleep(wait)
+    second = path.stat().st_size
+    if second == first and first:      # 分段 MP4 一段寫完才落地，間隔可能比 --wait 長：沒變的話再等一次才下結論
+        sleep(wait)
+        second = path.stat().st_size
+    return first, second
+
+
+def growth_line(first: int, second: int, wait: float) -> tuple[str, str, float]:
+    """（OK／WARN, 說明, 每秒寫入幾個位元組）"""
+    rate = (second - first) / wait if wait > 0 else 0.0
+    if second > first:
+        return "OK", f"檔案在長大：{wait:g} 秒多了 {(second - first) / 1024:.0f} KB（約每分鐘 {rate * 60 / 1024 / 1024:.1f} MB）", rate
+    if second < first:
+        return "WARN", f"檔案變小了（{first} → {second} 位元組）：錄影軟體可能重開了一個檔", 0.0
+    if second == 0:
+        return "WARN", f"檔案是空的，{wait:g} 秒內也沒有變大：錄影可能還沒開始寫", 0.0
+    return "WARN", (f"等了兩次、共 {2 * wait:g} 秒，大小都沒有變（{second} 位元組）：錄影可能沒在寫、已經停了，或正在寫的是別的檔。"
+                    "分段 MP4 要一整段寫完才落地，關鍵格間隔比這更長時會誤報：把 --wait 加大再看一次"), 0.0
+
+
+def sound_line(path: Path, listen: float) -> tuple[str, str]:
+    """（OK／WARN, 說明）。查不到（還在寫、讀不了、沒有工具）也是 WARN：沒確認過的不能算沒問題。"""
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        return "WARN", "聲音：查不到（找不到 ffmpeg／ffprobe）。有沒有聲音這次沒有確認"
+    try:
+        streams = probe_media.read_probe(path).get("streams") or []
+    except (subprocess.SubprocessError, ValueError, OSError):
+        streams = None
+    if not streams:
+        return "WARN", ("聲音：查不到。這個檔現在讀不了（多半是還在寫：MP4／MOV 要錄完才寫索引），有沒有聲音這次沒有確認；"
+                        "要邊錄邊查，把錄影軟體的輸出改成 MKV 或分段 MP4，或先錄十秒、停下來查那個檔")
+    if not any(stream.get("codec_type") == "audio" for stream in streams):
+        return "WARN", "已經寫出來的部分沒有聲音軌：檢查錄影軟體的聲音來源（麥克風、系統聲音）有沒有選"
+    try:
+        length = probe_media.track_seconds(path, "a:0") or 0.0
+        loudest = mix_audio.loudest_after(path, max(0.0, length - listen))
+    except (mix_audio.MixError, subprocess.SubprocessError, ValueError, OSError):
+        return "WARN", "聲音：查不到。有聲音軌，但已經寫出來的部分解不出聲音（多半是還在寫），是不是靜音這次沒有確認"
+    if loudest <= QUIET_DB:
+        heard = "完全沒有聲音" if loudest == float("-inf") else f"幾乎沒有聲音（最大音量 {loudest:.1f} dB）"
+        return "WARN", (f"有聲音軌，但最後 {min(listen, length):.0f} 秒{heard}（{QUIET_DB:g} dB 以下當成靜音）："
+                        "麥克風可能靜音、選錯來源，或這幾秒剛好沒講話")
+    return "OK", f"有聲音軌，最後 {min(listen, length):.0f} 秒的最大音量 {loudest:.1f} dB"
+
+
+def disk_line(folder: Path, rate: float, minutes: float | None, least_gb: float) -> tuple[str, str]:
+    free = shutil.disk_usage(folder).free
+    said = f"磁碟剩 {free / GIGA:.1f} GB"
+    if minutes is not None and rate > 0:
+        need = rate * minutes * 60 * 1.2
+        said += f"；照現在的寫入速度再錄 {minutes:g} 分鐘約需 {need / GIGA:.1f} GB（多抓兩成）"
+        if need > free:
+            return "WARN", said + "：不夠，先清空間或換磁碟"
+    elif minutes is not None:
+        said += "；檔案沒在長大，估不出還需要多少"
+    if free < least_gb * GIGA:
+        return "WARN", said + f"：少於 {least_gb:g} GB"
+    return "OK", said
+
+
+def main(argv: list[str] | None = None, sleep=time.sleep) -> int:
+    parser = argparse.ArgumentParser(prog=SCRIPT.name, description="錄製前檢查：輸出檔有沒有在長大、有沒有聲音、磁碟夠不夠")
+    parser.add_argument("file", type=Path, help="錄影軟體正在寫的輸出檔")
+    parser.add_argument("--wait", type=edit_plan.finite_argument, default=5.0, help="隔幾秒量第二次大小（預設 5）")
+    parser.add_argument("--listen", type=edit_plan.finite_argument, default=30.0, help="聽已寫出部分的最後幾秒（預設 30）")
+    parser.add_argument("--minutes", type=edit_plan.finite_argument, help="預計還要錄幾分鐘（只收數字，例 90 或 1.5；不收 1:30 這種寫法）；給了就估需要的空間")
+    parser.add_argument("--min-free-gb", type=edit_plan.finite_argument, default=10.0, help="磁碟少於這麼多 GB 就提醒（預設 10）")
+    parser.add_argument("--strict", action="store_true", help="有 WARN 時結束代碼 1")
+    args = parser.parse_args(argv)
+    if not 0.5 <= args.wait <= 120 or not 1 <= args.listen <= 600 or args.min_free_gb < 0 or (args.minutes is not None and args.minutes <= 0):
+        parser.error("--wait 要在 0.5 到 120 秒、--listen 在 1 到 600 秒之間；--minutes 要大於 0，--min-free-gb 不能是負的")
+    if not args.file.is_file():
+        print(f"[ERR] 找不到 {args.file}：給錄影軟體正在寫的那個檔（先看它的輸出資料夾）", file=sys.stderr)
+        return 2
+    try:
+        first, second = sizes(args.file, args.wait, sleep)
+    except OSError as exc:
+        print(f"[ERR] 量不到 {args.file} 的大小：{exc}", file=sys.stderr)
+        return 2
+    grade, said, rate = growth_line(first, second, args.wait)
+    lines = [(grade, said), sound_line(args.file, args.listen),
+             disk_line(args.file.resolve().parent, rate, args.minutes, args.min_free_gb)]
+    for grade, said in lines:
+        print(f"[{grade}] {said}")
+    warned = any(grade == "WARN" for grade, _ in lines)
+    print(f"record_precheck={'warn' if warned else 'ok'}")
+    return 1 if warned and args.strict else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_RECORD_PRECHECK_PY_198ED71AA6
 
 # video-processing-automation/scripts/resegment.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py")"
@@ -10302,7 +12180,10 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" <<
      段落文字和逐字對得上就照文字找最後一個字，對不上才取結尾時間最接近的那個字。
   3. 切點優先序：強標點 > 段落結尾 > 弱標點 > 硬切（往回找標點）。硬切不切開中文句子裡的英文詞組，
      也不切在還沒關閉的括號、書名號裡；長到極端才切，並盡量退到那個詞組或括號的前面。
-     硬切可能切斷詞的地方、整段落在靜音裡的字幕、聽寫時間倒退太多的地方，會印 [CHECK] 列出段號，不自動改。
+     太長不得不切、附近又沒有標點時，先找停頓：下一個字隔了 0.1 秒以上才出聲就切在這裡；沒有，就在最後幾個字裡
+     往回找停頓最長的地方切（前面至少留 4 個字）。都沒有才切在長度到的那個字（這裡沒有斷詞工具，可能切在詞中間）。
+     硬切可能切斷詞的地方、整段落在靜音裡的字幕、聽寫時間倒退太多的地方，會印 [CHECK] 列出段號，不自動改；
+     [CHECK] 很多時用 semantic_subtitles.py 依語意重切。
   4. 給 --audio（同一條時間軸的音訊或影片）時用 ffmpeg silencedetect 做靜音留白：
      一段講完後的真實停頓裡不顯示下一段，等聲音回來才出現；每段的結束時間不往前縮。
      沒有逐字時間（只有 segment）時不做，避免把下一段挪到幾乎消失。
@@ -10336,6 +12217,7 @@ SAME_MOMENT = 0.011            # 差距在這以內當成同時結束（時間�
 BRACKETS = {"〈": "〉", "《": "》", "「": "」", "『": "』", "（": "）", "【": "】", "(": ")", "[": "]"}
 MIN_LEAD_CHARS = 4             # 退到詞組前面切時，前面至少要留這麼多字
 JOINED_GAP = 0.1               # 前後兩個字隔不到這麼久，中間就算沒有停頓
+PAUSE_BACK = 8                 # 不得不硬切時，最多往回看幾個字找停頓
 
 
 def speaker_changes(before, after) -> bool:
@@ -10465,6 +12347,20 @@ def protected_from(buf, next_text: str) -> int:
     return -1
 
 
+def pause_back(buf, max_back: int = PAUSE_BACK) -> int:
+    """不得不硬切時往回找停頓：最後 max_back 個字裡，和下一個字隔最久（超過 JOINED_GAP 秒）的那個字的位置；
+    切在它後面。前面至少要留 MIN_LEAD_CHARS 個字，也不切進詞組或還沒關的括號裡。找不到回 -1。"""
+    best, widest = -1, JOINED_GAP
+    for k in range(len(buf) - 2, max(-1, len(buf) - 2 - max_back), -1):
+        gap = buf[k + 1]["start"] - buf[k]["end"]
+        if gap <= widest or char_count(buf[:k + 1]) < MIN_LEAD_CHARS:
+            continue
+        if protected_from(buf[:k + 1], buf[k + 1]["word"]) >= 0:
+            continue
+        best, widest = k, gap
+    return best
+
+
 def has_nearby_punctuation(words, index: int, lookahead: int = 2, max_extra: float = 4.0) -> bool:
     extra_chars = 0.0
     for offset in range(1, lookahead + 1):
@@ -10589,18 +12485,23 @@ def resegment(words, segments):
                 # 安全邊界：標點結尾、接空白、或 CJK↔非CJK 交界，而且不在詞組或括號中間
                 last_cjk = is_cjk(last) if last else False
                 nxt_cjk = is_cjk(nxt_first) if nxt_first else False
+                paused = i + 1 < len(words) and words[i + 1]["start"] - w["end"] > JOINED_GAP
                 safe = phrase_start < 0 and (
                     not last
                     or last in ALL_PUNCT
                     or nxt_raw.startswith(" ")
                     or (last_cjk != nxt_cjk and nxt_first)
+                    or paused                      # 下一個字隔了一下才出聲：停頓多半是詞的邊界
                 )
                 if safe:
                     cut_here = True
                 # 極端超標：不得不切。先退到詞組前面，前面字太少才切在這裡（接受可能切斷中文詞）
                 elif dur >= MAX_DUR + 2.5 or chars >= MAX_CHARS + 8:
+                    earlier = pause_back(buf)
                     if phrase_start > 0 and char_count(buf[:phrase_start]) >= MIN_LEAD_CHARS:
                         cut_back = phrase_start - 1
+                    elif earlier >= 0:
+                        cut_back = earlier         # 往回幾個字有停頓：切在那裡，不切在長度剛好到的這個字
                     else:
                         cut_here = True
 
@@ -10970,7 +12871,6 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_RESEGMENT_PY_185AC250E4
-chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py"
 
 # video-processing-automation/scripts/review_subtitle_terms.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py")"
@@ -11004,6 +12904,11 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_
 拆開後有落單字母的（舊片寫 API、這支有「a pi 值」）不算同一個詞。
 只列出、不改字、不擋；全小寫的英文詞不收，中文人名與組織名仍要人讀舊字幕補。舊字幕只讀不寫。
 
+加 --mishear 會把個人聽錯詞表（{{SYNC_ROOT}}/knowledge/聽錯詞表.md，voice-input-normalization 的 mishear_terms.py）當成額外的
+詞彙來源：字幕裡命中表上「常被聽成」的段落列進表格，標「聽錯詞:聽到的字→正確寫法」（表上標只提示或有多種可能的會註明）。
+只列出、不改字、不擋；要指定別的表就寫 --mishear <表>。那支程式或那張表不在時印一行說明、照常產生報表。
+專案自己的 200_Reference/vocabulary.md 仍是這支片的主要詞彙表，聽錯詞表放的是跨專案都會聽錯的詞。
+
 報表頂端有一格「全部無誤（no_changes）」：使用者看完覺得每一列都不用改時，把 [ ] 改成
 [x] 就好，不必逐列填。--out 已經有一份內容不同的表時（多半是有人填過、補過列或寫了備註），先把
 舊的改名留在同一個資料夾（檔名加上 .previous-日期-時間）才寫新的。用 --check <報表> 讀回使用者填好的結果：no_changes 或 has_changes
@@ -11020,9 +12925,11 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import unicodedata
 
+import apply_vocab
 import edit_plan
 import keep_edits
 from transcribe_groq import BUILT_IN_PROMPT
@@ -11124,13 +13031,75 @@ def repeated_from(spoken: str, recent: list[tuple[str, str]]) -> str | None:
     return None
 
 
+_MISHEAR = Path("voice-input-normalization") / "scripts" / "mishear_terms.py"
+MISHEAR_CANDIDATES = (
+    Path(__file__).resolve().parents[2] / _MISHEAR,
+    Path.home() / ".codex" / "skills" / _MISHEAR,
+    Path.home() / ".claude" / "skills" / _MISHEAR,
+    Path.home() / ".gemini" / "config" / "skills" / _MISHEAR,
+)
+MISHEAR_MODES = {"auto": "", "ambiguous": "（多種可能）", "hint": "（只提示）"}
+
+
+def block_line_spans(content: str) -> list[tuple[int, int]]:
+    """cue_blocks() 留下的每一段，在檔案裡是第幾行到第幾行（從 1 算）。"""
+    spans, at = [], 0
+    pieces = re.split(r"(\r?\n\s*\r?\n)", content)
+    for index in range(0, len(pieces), 2):
+        block = pieces[index]
+        lines = block.splitlines()
+        first = content.count("\n", 0, at) + 1
+        if len(lines) >= 3 and "-->" in lines[1]:
+            spans.append((first, first + len(lines) - 1))
+        at += len(block) + (len(pieces[index + 1]) if index + 1 < len(pieces) else 0)
+    return spans
+
+
+def mishear_matches(src: Path, content: str, table: Path | None, script: Path | None = None) -> tuple[dict[int, list[str]], str, bool]:
+    """拿字幕去查聽錯詞表（另一個技能的程式，用子行程問）。回傳（第幾段 → 命中說明, 一句狀態, 有沒有真的查到表）。
+    那支程式不在、表不在、或回的不是預期的格式，都只是這次沒查，不算錯。"""
+    script = script or next((place for place in MISHEAR_CANDIDATES if place.is_file()), None)
+    if script is None:
+        return {}, "沒有安裝 voice-input-normalization（找不到 mishear_terms.py），聽錯詞表這次沒有查", False
+    command = [sys.executable, str(script), "check", str(src), "--json"] + (["--table", str(table)] if table else [])
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        told = json.loads(done.stdout) if done.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        told = None
+    if not isinstance(told, dict):
+        detail = (done.stderr.strip().splitlines() or [""])[-1][:160] if "done" in locals() else ""
+        return {}, f"聽錯詞表查不了（{detail or 'mishear_terms.py 沒有回結果'}），這次沒有查", False
+    if not told.get("found"):
+        return {}, str(told.get("said") or "找不到聽錯詞表，略過"), False
+    spans = block_line_spans(content)
+    found: dict[int, list[str]] = {}
+    for hit in told.get("hits") or []:
+        index = next((k for k, (first, last) in enumerate(spans) if first <= hit.get("line", 0) <= last), None)
+        if index is None:
+            continue
+        label = f"聽錯詞{MISHEAR_MODES.get(hit.get('mode'), '')}:{hit.get('text')}→{'／'.join(hit.get('suggest') or [])}"
+        if label not in found.setdefault(index, []):
+            found[index].append(label)
+    return found, f"聽錯詞表 {told.get('entries', 0)} 筆，命中 {len(found)} 段", True
+
+
 def read_terms(path: Path | None, explicit: list[str]) -> list[str]:
     terms = list(explicit)
     if path:
+        table_from = len(terms)
         for line in path.read_text(encoding="utf-8-sig").splitlines():
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
-            pieces = re.split(r"=>|\t", line, maxsplit=1)
+            cells = apply_vocab.table_cells(line) if "=>" not in line else None
+            if cells is not None:                      # Markdown 表格：前兩格是聽錯、正確；分隔列與標題列不是詞
+                if all(apply_vocab.TABLE_RULE_CELL.fullmatch(cell) for cell in cells):
+                    del terms[table_from:]
+                    continue
+                table_from = len(terms)
+                pieces = cells[:2]
+            else:
+                pieces = re.split(r"=>|\t", line, maxsplit=1)
             terms.extend(re.sub(r"^\d+:", "", piece.strip()) for piece in pieces)
     return list(dict.fromkeys(term for term in terms if term))
 
@@ -11369,7 +13338,7 @@ def prior_counts(content: str, prior: list[tuple[str, int]]) -> list[tuple[str, 
 
 def review_rows(content: str, terms: list[str], auto: bool = False, prompts: list[str] | None = None,
                 word_data: dict | None = None, prior: list[tuple[str, int]] | None = None,
-                ) -> list[tuple[str, str, str, list[str]]]:
+                mishear: dict[int, list[str]] | None = None) -> list[tuple[str, str, str, list[str]]]:
     rows = []
     spellings = prior_spellings(prior or [])
     recent: list[tuple[str, str]] = []
@@ -11389,6 +13358,7 @@ def review_rows(content: str, terms: list[str], auto: bool = False, prompts: lis
                 extra.setdefault(index, []).extend(labels)
     for index, (lines, body) in enumerate(zip(blocks, bodies)):
         matches = [term for term in terms if term.casefold() in body.casefold()]
+        matches += (mishear or {}).get(index, [])
         bounds = timecode_bounds(lines[1])
         if auto:
             matches += auto_candidates(body)
@@ -11575,6 +13545,8 @@ def main() -> int:
     parser.add_argument("--from-srt", type=Path, action="append", default=[], metavar="舊字幕",
                         help="同一個頻道或專案前一版的定稿字幕（可以給好幾次，只讀不寫）；撈出裡面有大寫或數字的英文詞與"
                              "書名號、引號裡的短詞當候選，這支片寫法不同的段落列進表格")
+    parser.add_argument("--mishear", type=Path, nargs="?", const=Path(""), default=None, metavar="表",
+                        help="把個人聽錯詞表當成額外的詞彙來源（不給值就用預設位置的那一張）；命中的段落列進表格，只列出不改字")
     parser.add_argument("--check", type=Path, metavar="REPORT",
                         help="讀回使用者填好的確認表，印出 review_decision=…（不產生新報表）")
     args = parser.parse_args()
@@ -11622,8 +13594,15 @@ def main() -> int:
             print(f"[INFO] {old} 裡找不到字幕段（要給 SRT），這一份沒有撈到候選")
     prior = prior_terms(earlier)
     source_text = args.src.read_text(encoding="utf-8-sig")
-    rows = review_rows(source_text, terms, args.auto, prompts, word_data, prior)
-    if terms or args.auto or args.from_srt:
+    mishear, mishear_loaded = None, False
+    if args.mishear is not None:
+        table = args.mishear if str(args.mishear) not in ("", ".") else None
+        if table is not None and not table.is_file():
+            parser.error(f"--mishear 指的表不存在：{table}")
+        mishear, said, mishear_loaded = mishear_matches(args.src, source_text, table)
+        print(f"[INFO] {said}")
+    rows = review_rows(source_text, terms, args.auto, prompts, word_data, prior, mishear)
+    if terms or args.auto or args.from_srt or mishear_loaded:
         status = "待人工確認；命中不代表錯誤。"
         if args.auto:
             status += ("自動候選只涵蓋英文、數字、重複段、稀疏段、雜訊與個資，人名、組織名、中文產品名仍要逐段補列。"
@@ -11664,9 +13643,10 @@ def main() -> int:
         return 2
     if any(kept):
         print(f"[INFO] 上一份確認表和這次的不同，留在 {kept[0]}；填過的修正、補的列與備註不會自動帶進新表")
-    print(f"review={'pending' if terms or args.auto or args.from_srt else 'not-run'} terms={len(terms)} "
+    print(f"review={'pending' if terms or args.auto or args.from_srt or mishear_loaded else 'not-run'} terms={len(terms)} "
           f"auto={'on' if args.auto else 'off'} matched_segments={len(rows)}"
-          + (f" prior_files={len(args.from_srt)} prior_terms={len(prior)}" if args.from_srt else ""))
+          + (f" prior_files={len(args.from_srt)} prior_terms={len(prior)}" if args.from_srt else "")
+          + (f" mishear_segments={len(mishear or {})}" if mishear_loaded else ""))
     return 0
 
 
@@ -12615,6 +14595,7 @@ def cue_lines(path: Path, no_punct: bool = False) -> list[str]:
         if no_punct:
             joined = HALF_MARK_BY_CHINESE.sub(" ", "".join(" " if ch in SENTENCE_MARKS else ch for ch in joined))
             joined = re.sub(r" {2,}", " ", joined).strip()
+            joined = re.sub(r"(?<=[A-Za-z0-9）)\]」』])[.,;:]+$", "", joined)      # 行尾的半形句點、逗號（RMW.）；小數點與網址在行中間，不受影響
         if joined:
             result.append(joined)
     return result
@@ -12699,9 +14680,12 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py
   structure  沒給 --raw：只查這份自己的結構與排版                       燒字幕看樣子夠用，交付不夠
 
 擋住三種繞法：
-  - --raw（或 --pair）指到字幕自己、內容和字幕一模一樣，或去掉所有空白之後和字幕相同（在字幕尾端加一個空白、
-    換行改成 CRLF 再存成另一個檔）：等於沒比，以 2 停下。真的一字未改就不給 --raw，交付時用 outputs.py 的
-    --allow-unchecked 寫明。
+  - --raw（或 --pair）指到字幕自己：等於沒比，以 2 停下。
+  - --raw 給的是另一個檔、但內容和字幕一模一樣，或去掉所有空白之後相同（字幕尾端加一個空白、換行改成 CRLF 再存成另一個檔）：
+    清字之後一字未改是合法的結果，不停下；但沒有東西可以比，所以這次只算結構層級（level=structure，不是 raw），
+    紀錄裡記 unchanged_from，訊息會註明。可以燒；放進交付資料夾仍要在 outputs.py copy 加 --allow-unchecked "<理由>" 寫明。
+    這份字幕以前用較高的層級跑過（例如拿真正的原稿比、沒過）時，照下面的降級規則拒絕：拿一份複本當原稿洗不掉那次紀錄。
+    --pair 給了和英文字幕一模一樣的檔仍以 2 停下（英文和中文定稿不會相同）。
   - 同一份字幕上次拿某一份原稿比、沒過，這次換了另一份原稿：拒絕（結束代碼 1），原紀錄不動。確定上次給錯原稿才加
     --downgrade-reason "<理由>"；紀錄會寫明換過原稿與理由，--status 會印，交付時登記為放行並抄進放行紀錄。
   - 同一份字幕（內容相同）已經用較高的層級跑過，不論那次過或沒過，這次卻用較低的層級：拒絕（結束代碼 1），
@@ -12879,6 +14863,8 @@ def status(srt: Path, require: str = "structure") -> dict:
         lowered = f"；從 {note.get('downgraded_from') or '較高的層級'} 降下來的，理由：{note['downgrade_reason']}"
     if note.get("raw_swap_reason"):
         lowered += f"；上次拿 {note.get('raw_swapped_from') or '另一份原稿'} 比沒過、這次換了原稿，理由：{note['raw_swap_reason']}"
+    if note.get("unchanged_from"):
+        lowered += f"；和 {note['unchanged_from']} 內容相同（一字未改，沒有東西可以比）"
     if RANK[level] < RANK[require]:
         out["said"] = (f"有通過紀錄，但{LEVEL_SAYS[level]}（level={level}），這裡要的是「{LEVEL_SAYS[require]}」"
                        f"（{require}）{lowered}；紀錄 {place.name}")
@@ -13052,13 +15038,20 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, UnicodeDecodeError) as exc:
         print(f"[ERR] 讀不到字幕，要是 UTF-8 文字檔：{exc}", file=sys.stderr)
         return 2
+    unchanged = None
     if base is not None and (edit_plan.same_file(base, args.srt) or base_digest == digest or same_but_spacing(base, args.srt)):
-        flag = "--raw" if args.raw else "--pair"
-        print(f"[ERR] {flag} 指到的 {base} 和字幕 {args.srt} 是同一個檔，或內容一模一樣（只差空白與換行也算）：拿自己比自己等於沒比，"
-              f"沒有跑、沒有寫紀錄。\n"
-              f"  {flag} 要給另一份（改字前的那份；英文字幕給中文定稿）。真的一字未改、沒有別的版本，就不給 {flag}（只查結構與排版），"
-              f"交付時用 outputs.py 的 --allow-unchecked 寫明。", file=sys.stderr)
-        return 2
+        if args.raw is not None and not edit_plan.same_file(base, args.srt):
+            # 另一個檔、內容相同：清字之後一字未改。合法，但沒有東西可以比，照「沒給 --raw」跑（結構層級），並註明
+            unchanged, base, base_digest, args.raw = base.name, None, None, None
+            print(f"[INFO] --raw 給的 {unchanged} 和字幕內容一模一樣（只差空白與換行也算）：一字未改是合法的結果，不用為了過關硬改一個標點。"
+                  "沒有東西可以比，這次只查結構與排版（level=structure，不算比對過原稿），紀錄裡會註明。")
+        else:
+            flag = "--raw" if args.raw else "--pair"
+            print(f"[ERR] {flag} 指到的 {base} 和字幕 {args.srt} 是同一個檔"
+                  + ("" if args.raw else "，或內容一模一樣（只差空白與換行也算）") + "：拿自己比自己等於沒比，沒有跑、沒有寫紀錄。\n"
+                  f"  {flag} 要給另一份（改字前的那份；英文字幕給中文定稿）。真的一字未改、沒有別的版本，就不給 {flag}（只查結構與排版），"
+                  f"交付時用 outputs.py 的 --allow-unchecked 寫明。", file=sys.stderr)
+            return 2
     level = "pair" if args.pair else ("structure" if args.raw is None else ("timing" if args.no_text_check else "raw"))
     before = earlier_runs(args.srt)
     higher = max((run for run in before if RANK.get(run.get("level"), 0) > RANK[level]),
@@ -13127,7 +15120,7 @@ def main(argv: list[str] | None = None) -> int:
     note = {"format": FORMAT, "file": args.srt.name, "sha256": digest, "cues": good,
             "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "passed": not failed, "failed": failed,
             "level": level, "raw_compared": level == "raw",
-            "raw": base.name if base else None, "raw_sha256": base_digest,
+            "raw": base.name if base else None, "raw_sha256": base_digest, "unchanged_from": unchanged,
             "downgraded_from": higher["level"] if higher else None,
             "downgrade_reason": lowering if higher else None,
             "raw_swapped_from": swapped.get("raw") if swapped else None,
@@ -13145,6 +15138,9 @@ def main(argv: list[str] | None = None) -> int:
               f"這次沒過也記在 {place.name} 裡了。")
         return 1
     more = "" if RANK[level] >= RANK["raw"] else f"這次{LEVEL_SAYS[level]}（level={level}）：可以燒，放進交付資料夾還要帶原稿再跑一次。"
+    if unchanged:
+        more = (f"這份和 {unchanged} 內容相同（一字未改），所以沒有比對原稿這一層（level={level}）：可以燒；放進交付資料夾時在 "
+                "outputs.py copy 加 --allow-unchecked \"<理由，例如：清字後一字未改>\"。")
     print(f"[OK] 字幕關卡通過（{good} 段，level={level}），紀錄：{place}。字幕之後每改一次字都要重跑。{more}")
     if not args.pair:       # 英文字幕的時間和中文定稿相同，聽中文那一份就好
         import subtitle_spot      # 用到才載入
@@ -13169,10 +15165,21 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_layout.
 從行高的 0.69 倍到 1.00 倍都量到過（2026-12-12 本機 22 個繁中字型）。所以命令列與燒錄腳本會先用
 font_widths.py 把要用的那個字型實際量一次；量不到才用保守值（量過的字型裡最寬的值，可能多報）。
 結果仍是「可能超出」的提醒，燒完還是要看抽出來的那張畫面。OpenCV 路線燒錄時另外用實際字型量。
+
+樣式（--font-size、--margin-v、--margin-side）沒給時自己定，和 burn_subtitles_ffmpeg.py 用同一個函式（resolve_style()），
+兩邊不給就會一致：橫式畫面是 20／42／10；已經是直式的畫面（跟著臉裁好的、轉好的直式片）改用直式預設：字級 8、
+下緣抬到安全區內、左右邊距收到安全區寬（libass 會在這個寬度裡自動折行，等於在段內換行），用了什麼會印出來。
+vertical-check 沒過時，訊息會直接給一組放得進安全區的數字。
+
+vertical-check 另外查「字幕蓋到臉」（只有片旁有臉框紀錄時查得了：make_vertical.py --follow-face 寫的
+<片名>.crop-track.json，或 --faces 指定）：每段字幕顯示的那幾秒，字幕的範圍往臉框裡蓋進去超過畫面高的 1% 就算碰到
+（1920 高是 19 像素；更少當成臉框的抖動）。
+碰到的時間合計 2 秒以上、或佔「畫面上有臉的字幕時間」兩成以上是 FAIL（字幕長時間蓋在臉上）；更短的只提醒（WARN）。
+沒有臉框紀錄、紀錄不是這支片的：印 [UNCHECKED]，那是沒查，不是通過。燒錄腳本燒之前跑同一個檢查。
 OpenCV 路線判斷「超出畫面」只看文字本身；文字後面那張底色卡片左右多出來的留白被切到不算，
 轉直式的安全區檢查才把卡片算進去。
 結束代碼：0 沒問題；2 檔案或參數問題（找不到檔、尺寸或字級不是正數、格式寫錯）；
-3 有字幕落在直式安全區外；5 有字幕超出畫面。
+3 有字幕落在直式安全區外；4 字幕長時間蓋到臉；5 有字幕超出畫面。
 """
 
 from __future__ import annotations
@@ -13185,6 +15192,7 @@ import unicodedata
 
 EXIT_USAGE = 2
 EXIT_UNSAFE = 3
+EXIT_FACE = 4
 EXIT_OVERFLOW = 5
 
 # libass 把 SRT 當成 384x288 的畫布排版：字高、底邊距都照畫面高度等比放大。
@@ -13221,6 +15229,19 @@ CV_PAD_Y = 10
 # 右緣分兩段：TikTok 的按鈕欄在 y 840 以下變寬，那裡只到 x 780。
 SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM = 120 / 1080, 288 / 1920, 888 / 1080, 1248 / 1920
 SAFE_NARROW_FROM, SAFE_NARROW_RIGHT = 840 / 1920, 780 / 1080
+
+
+# 樣式預設值。橫式：字級 20、下邊距 42、左右邊距 10（libass 對 SRT 的預設）。直式畫面照這個字級會大到一行只放 4 個字，
+# 所以另有一組：字級 8（1920 高時一行字高約 53 像素，安全區裡一行約 11 個全形字），邊距由安全區算。
+DEFAULT_FONT_SIZE, DEFAULT_MARGIN_V = 20, 42
+PORTRAIT_FONT_SIZE = 8
+# 字幕蓋到臉：往臉框裡蓋進去的深度超過畫面高的 FACE_TOUCH 才算碰到（臉框的下緣大約是下巴，再少當成框的抖動）；
+# 碰到的時間合計超過 FACE_FAIL_SECONDS 秒，或佔「有臉的字幕時間」超過 FACE_FAIL_SHARE，就是長時間蓋臉（FAIL）；其餘只提醒。
+FACE_TOUCH = 0.01
+FACE_FAIL_SECONDS = 2.0
+FACE_FAIL_SHARE = 0.2
+FACE_GAP = 0.02            # 建議把字幕放到臉上方時，和臉框之間留畫面高的這個比例
+TRACK_SUFFIX = ".crop-track.json"
 
 
 def is_fullwidth(char: str) -> bool:
@@ -13363,7 +15384,7 @@ def greedy_lines(runs: list[str], unit_px, usable: float) -> int:
 
 
 def libass_box(lines: list[str], width: int, height: int, font_size: int = 20, margin_v: int = 42,
-               widths: GlyphWidths | None = None) -> dict:
+               widths: GlyphWidths | None = None, margin_side: int = SIDE_MARGIN) -> dict:
     """回傳這段字幕在原畫面上的估計位置，行數與寬度都往大的方向估。
 
     widths 是字寬表；沒給就用 REFERENCE_WIDTHS，那組數字只對蘋方與思源黑體夠寬。要檢查實際
@@ -13376,7 +15397,7 @@ def libass_box(lines: list[str], width: int, height: int, font_size: int = 20, m
     """
     widths = widths or REFERENCE_WIDTHS
     line_px = font_size * height / SCRIPT_HEIGHT
-    usable = width * (1 - 2 * SIDE_MARGIN / SCRIPT_WIDTH)
+    usable = max(1.0, width * (1 - 2 * margin_side / SCRIPT_WIDTH))       # 左右邊距收窄時，libass 就在這個寬度裡折行
     rendered = 0
     widest = 0.0
     for line in lines or [""]:
@@ -13413,20 +15434,20 @@ def opencv_box(lines: list[str], width: int, height: int, measure=None, with_car
 
 
 def box_for(route: str, lines: list[str], width: int, height: int, font_size: int, margin_v: int,
-            measure=None, with_card: bool = True, widths: GlyphWidths | None = None) -> dict:
+            measure=None, with_card: bool = True, widths: GlyphWidths | None = None, margin_side: int = SIDE_MARGIN) -> dict:
     if route == "opencv":
         return opencv_box(lines, width, height, measure, with_card)
-    return libass_box(lines, width, height, font_size, margin_v, widths)
+    return libass_box(lines, width, height, font_size, margin_v, widths, margin_side)
 
 
 def burn_findings(cues, width: int, height: int, route: str = "libass", font_size: int = 20,
                   margin_v: int = 42, max_lines: int = 2, measure=None,
-                  widths: GlyphWidths | None = None) -> tuple[list[dict], list[dict]]:
+                  widths: GlyphWidths | None = None, margin_side: int = SIDE_MARGIN) -> tuple[list[dict], list[dict]]:
     """cues 是 [(段號, 行清單), ...]。回傳 (超出畫面的, 行數超過上限的)。widths 見 libass_box。"""
     outside, crowded = [], []
     for number, lines in cues:
         box = box_for(route, lines, width, height, font_size, margin_v, measure, with_card=False,
-                      widths=widths)
+                      widths=widths, margin_side=margin_side)
         reasons = []
         if box["top"] < 0 or box["bottom"] > height:
             reasons.append(f"{box['lines']} 行疊起來高過畫面")
@@ -13461,12 +15482,12 @@ def safe_for(box_bottom: float, canvas_w: int, canvas_h: int,
 def vertical_findings(cues, width: int, height: int, canvas_w: int = 1080, canvas_h: int = 1920,
                       safe: tuple[float, float, float, float] | None = None, route: str = "libass",
                       font_size: int = 20, margin_v: int = 42,
-                      widths: GlyphWidths | None = None) -> list[dict]:
+                      widths: GlyphWidths | None = None, margin_side: int = SIDE_MARGIN) -> list[dict]:
     """字幕先燒在原畫面、再整張縮進直式畫布：回傳落在安全區外的段落。widths 見 libass_box。"""
     scale, offset_x, offset_y = fitted_rect(width, height, canvas_w, canvas_h)
     unsafe = []
     for number, lines in cues:
-        box = box_for(route, lines, width, height, font_size, margin_v, widths=widths)
+        box = box_for(route, lines, width, height, font_size, margin_v, widths=widths, margin_side=margin_side)
         placed = {"left": offset_x + box["left"] * scale, "right": offset_x + box["right"] * scale,
                   "top": offset_y + box["top"] * scale, "bottom": offset_y + box["bottom"] * scale}
         left, top, right, bottom = safe_for(placed["bottom"], canvas_w, canvas_h, safe)
@@ -13503,10 +15524,169 @@ def vertical_advice(width: int, height: int, canvas_w: int, canvas_h: int,
     return {"fullwidth_per_line": max(0, int((2 * half - outline_px) // char_px)), "min_margin_v": needed}
 
 
+def fitting_style(width: int, height: int, canvas_w: int, canvas_h: int,
+                  safe: tuple[float, float, float, float] | None = None, margin_v: int = 0) -> dict:
+    """一組放得進安全區的邊距（libass 的腳本單位）：{"margin_v", "margin_side"}。
+    margin_v 是下緣剛好抬進安全區的值（不小於給進來的那個）；margin_side 把左右收到安全區寬（已扣掉外框），
+    libass 會在這個寬度裡自動折行，所以太長的段會在段內換行，不會往安全區外長。"""
+    scale, _, offset_y = fitted_rect(width, height, canvas_w, canvas_h)
+    lowest = safe_for(canvas_h, canvas_w, canvas_h, safe)[3]
+    needed = max(0, math.ceil((height - (lowest - offset_y) / scale) * SCRIPT_HEIGHT / height))
+    lift = max(margin_v, needed)
+    text_bottom = offset_y + (height - lift * height / SCRIPT_HEIGHT) * scale
+    left, _, right, _ = safe_for(text_bottom, canvas_w, canvas_h, safe)
+    half = min(canvas_w / 2 - left, right - canvas_w / 2) / scale          # 換回原畫面的像素
+    usable = max(1.0, 2 * half - 2 * OUTLINE * height / SCRIPT_HEIGHT)
+    side = max(SIDE_MARGIN, math.ceil((width - usable) / 2 * SCRIPT_WIDTH / width))
+    return {"margin_v": lift, "margin_side": side}
+
+
+def per_line(width: int, height: int, font_size: int, margin_side: int, widths: GlyphWidths | None = None) -> int:
+    """這個樣式一行放得下幾個全形字（偏寬的估法）。"""
+    usable = width * (1 - 2 * margin_side / SCRIPT_WIDTH)
+    return max(0, int(usable // (font_size * height / SCRIPT_HEIGHT * (widths or REFERENCE_WIDTHS).wide("字"))))
+
+
+def resolve_style(width: int, height: int, font_size: int | None = None, margin_v: int | None = None,
+                  margin_side: int | None = None, canvas: tuple[int, int] | None = None,
+                  safe: tuple[float, float, float, float] | None = None, widths: GlyphWidths | None = None) -> tuple[dict, str]:
+    """沒指定的樣式值怎麼定：({"font_size", "margin_v", "margin_side"}, 要印的一行說明或空字串)。
+    vertical-check、burn-check 與 burn_subtitles_ffmpeg.py 都走這裡，三邊不給參數時用的就是同一組。
+    橫式畫面：20／42／10（和以前一樣）。直式畫面（高大於寬）：字級 8，邊距由 fitting_style() 算進安全區。"""
+    if height <= width:
+        style = {"font_size": DEFAULT_FONT_SIZE if font_size is None else font_size,
+                 "margin_v": DEFAULT_MARGIN_V if margin_v is None else margin_v,
+                 "margin_side": SIDE_MARGIN if margin_side is None else margin_side}
+        return style, ""
+    canvas_w, canvas_h = canvas or (width, height)
+    fitted = fitting_style(width, height, canvas_w, canvas_h, safe)
+    style = {"font_size": PORTRAIT_FONT_SIZE if font_size is None else font_size,
+             "margin_v": fitted["margin_v"] if margin_v is None else margin_v,
+             "margin_side": fitted["margin_side"] if margin_side is None else margin_side}
+    if font_size is not None and margin_v is not None and margin_side is not None:
+        return style, ""
+    count = per_line(width, height, style["font_size"], style["margin_side"], widths)
+    return style, (f"[INFO] 直式畫面（{width}x{height}）：沒指定的樣式用直式預設 → --font-size {style['font_size']} "
+                   f"--margin-v {style['margin_v']} --margin-side {style['margin_side']}（一行約 {count} 個全形字，"
+                   "更長的段 libass 會在段內自動換行）。檢查和燒字幕要用同一組：兩邊都不給，或都給一樣的值。")
+
+
 def read_cues(srt: Path) -> list[tuple[int, list[str]]]:
     import clip_cut
 
     return [(index, lines) for index, _, _, lines in clip_cut.parse_srt(srt)]
+
+
+def read_timed_cues(srt: Path) -> list[tuple[int, float, float, list[str]]]:
+    import clip_cut
+
+    return [(index, start, end, lines) for index, start, end, lines in clip_cut.parse_srt(srt)]
+
+
+def load_face_track(video: Path, given: Path | None = None) -> tuple[list | None, str]:
+    """這支片的臉框紀錄：(每個取樣的臉框 [{"t","x","y","w","h"}]（片子自己的像素）, "")；
+    讀不到回 (None, 原因)。空清單代表量過、整支片沒有看到臉。預設找片旁的 <片名>.crop-track.json。"""
+    import json
+
+    place = Path(given) if given else Path(video).with_name(Path(video).name + TRACK_SUFFIX)
+    if not place.is_file():
+        return None, (f"片旁沒有臉框紀錄 {place.name}（make_vertical.py --follow-face 做出來的片才有；"
+                      "別處來的直式片用 --faces 指定，或看燒完的檢查畫面）")
+    try:
+        note = json.loads(place.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return None, f"臉框紀錄 {place.name} 讀不懂（{type(exc).__name__}）"
+    faces = note.get("faces") if isinstance(note, dict) else None
+    if not isinstance(faces, list):
+        return None, f"{place.name} 是舊版的紀錄，裡面沒有臉框：重跑一次 make_vertical.py 再檢查"
+    if note.get("sha256"):
+        import keep_edits
+        try:
+            same = keep_edits.digest(Path(video)) == note["sha256"]
+        except OSError:
+            same = False
+        if not same:
+            return None, f"{place.name} 不是這支片的紀錄（片在那之後改過，或紀錄放錯地方）"
+    good = [face for face in faces if isinstance(face, dict)
+            and all(isinstance(face.get(key), (int, float)) and not isinstance(face.get(key), bool) for key in ("t", "x", "y", "w", "h"))
+            and face["w"] > 0 and face["h"] > 0]
+    return good, ""
+
+
+def face_findings(cues, faces: list, box_of, height: float) -> dict:
+    """字幕蓋到臉多久。cues 是 [(段號, 起, 訖, 行)]；faces 是 load_face_track() 的臉框（已換成 box_of 用的座標）；
+    box_of(行) 回這段字幕的範圍 {"left","right","top","bottom"}；height 是這個座標的畫面高。
+    回傳 {"result": PASS／WARN／FAIL, "seconds": 碰到臉的秒數, "with_face": 畫面上有臉的字幕秒數, "share", "deepest",
+    "cues": [{"cue","seconds","depth","text"}], "face_top", "face_bottom"}。"""
+    moments = sorted(face["t"] for face in faces)
+    gaps = sorted(b - a for a, b in zip(moments, moments[1:]) if b > a)
+    step = gaps[len(gaps) // 2] if gaps else 0.2
+    touched, seen, hits = 0.0, 0.0, []
+    for number, start, end, lines in cues:
+        box = box_of(lines)
+        inside = [face for face in faces if start - 1e-6 <= face["t"] < end]
+        if not inside or box["right"] <= box["left"]:
+            continue
+        seen += min(end - start, len(inside) * step)
+        depths = []
+        for face in inside:
+            across = min(box["right"], face["x"] + face["w"]) - max(box["left"], face["x"])
+            down = min(box["bottom"], face["y"] + face["h"]) - max(box["top"], face["y"])
+            depths.append((down, down / face["h"]) if across > 0 and down > 0 else (0.0, 0.0))
+        count = sum(1 for down, _ in depths if down > FACE_TOUCH * height)
+        depths = [share for _, share in depths]
+        if count:
+            seconds = min(end - start, count * step)
+            touched += seconds
+            hits.append({"cue": number, "seconds": round(seconds, 2), "depth": round(max(depths), 3), "text": "".join(lines)[:24]})
+    share = touched / seen if seen else 0.0
+    result = "PASS" if not hits else ("FAIL" if touched >= FACE_FAIL_SECONDS or share >= FACE_FAIL_SHARE else "WARN")
+    tops = sorted(face["y"] for face in faces)
+    bottoms = sorted(face["y"] + face["h"] for face in faces)
+    return {"result": result, "seconds": round(touched, 2), "with_face": round(seen, 2), "share": round(share, 3),
+            "deepest": max((hit["depth"] for hit in hits), default=0.0), "cues": hits,
+            "face_top": tops[len(tops) // 10] if tops else None,
+            "face_bottom": bottoms[min(len(bottoms) - 1, len(bottoms) * 9 // 10)] if bottoms else None}
+
+
+def above_face_margin(found: dict, height: int, font_size: int, lines: int = 2,
+                      safe_top: float | None = None) -> int | None:
+    """把字幕整個放到臉上方要的 --margin-v；臉上方到安全區上緣之間放不下 lines 行就回 None。
+    found 是 face_findings() 的結果，height 是片子的高（臉框和它同一個座標）。"""
+    if found.get("face_top") is None:
+        return None
+    bottom = found["face_top"] - FACE_GAP * height
+    top = bottom - lines * font_size * height / SCRIPT_HEIGHT
+    if top < (SAFE_TOP * height if safe_top is None else safe_top):
+        return None
+    return math.ceil((height - bottom) * SCRIPT_HEIGHT / height)
+
+
+def face_report(found: dict | None, why: str, height: int, font_size: int, stream_ok=sys.stdout, stream_bad=sys.stderr) -> bool:
+    """印「字幕蓋到臉」這一項的結果；回傳 False 代表 FAIL（字幕長時間蓋在臉上）。found 是 None 代表沒有臉框可查。"""
+    if found is None:
+        print(f"[UNCHECKED] 字幕有沒有蓋到臉：沒有查（{why}）。這不是通過：畫面上有人就打開燒完的檢查畫面看字幕有沒有壓在臉上。",
+              file=stream_ok)
+        return True
+    if found["result"] == "PASS":
+        print("[OK] 字幕沒有蓋到臉" + ("（這支片的臉框紀錄裡沒有臉）" if found["face_top"] is None else
+                                       f"（畫面上有臉的字幕 {found['with_face']:.1f} 秒都對過）"), file=stream_ok)
+        return True
+    label = "STOP" if found["result"] == "FAIL" else "WARN"
+    print(f"[{label}] 字幕蓋到臉 {len(found['cues'])} 段、合計 {found['seconds']:.1f} 秒"
+          f"（畫面上有臉的字幕時間的 {found['share']:.0%}；最深蓋進臉框 {found['deepest']:.0%}）。"
+          + (f"規則：合計 {FACE_FAIL_SECONDS:g} 秒以上或佔 {FACE_FAIL_SHARE:.0%} 以上算長時間蓋臉。" if label == "STOP"
+             else "時間短，只提醒：看一眼那幾段。"), file=stream_bad)
+    for hit in found["cues"][:8]:
+        print(f"  - 第 {hit['cue']} 段（{hit['seconds']:.1f} 秒、蓋進臉框 {hit['depth']:.0%}）：{hit['text']}", file=stream_bad)
+    if label == "STOP":
+        lift = above_face_margin(found, height, font_size)
+        ways = ([f"字幕放到臉的上方：--margin-v {lift}（檢查與燒字幕都給）"] if lift is not None else
+                ["臉的上方到安全區上緣之間放不下兩行字幕，這支片沒有不蓋臉的字幕位置"])
+        ways += ["改版型：重做直式版，make_vertical.py 不加 --follow-face（縮小補背景，臉變小、字幕在臉的下方）",
+                 "不燒字幕，交外掛 SRT"]
+        print("可行的做法：" + "；".join(f"{n}. {way}" for n, way in enumerate(ways, 1)) + "。", file=stream_bad)
+    return label != "STOP"
 
 
 def parse_pair(text: str, separator: str, count: int) -> tuple[float, ...]:
@@ -13526,10 +15706,12 @@ def parse_pair(text: str, separator: str, count: int) -> tuple[float, ...]:
 def option_problems(args) -> list[str]:
     """參數本身說不通的地方（尺寸、字級不是正數之類）；有任何一條就不檢查、回傳代碼 2。"""
     problems = []
-    if args.font_size < 1:
+    if args.font_size is not None and args.font_size < 1:
         problems.append("--font-size 要是 1 以上的整數")
-    if args.margin_v < 0:
+    if args.margin_v is not None and args.margin_v < 0:
         problems.append("--margin-v 不能是負數")
+    if getattr(args, "margin_side", None) is not None and not 0 <= args.margin_side < SCRIPT_WIDTH / 2:
+        problems.append(f"--margin-side 要在 0 到 {SCRIPT_WIDTH // 2 - 1} 之間（libass 的腳本單位，整個畫面寬是 {SCRIPT_WIDTH}）")
     if getattr(args, "max_lines", 1) < 1:
         problems.append("--max-lines 要是 1 以上的整數")
     canvas = None
@@ -13569,8 +15751,10 @@ def main() -> int:
         sub.add_argument("video", type=Path, help="要燒字幕的那支影片（只讀尺寸）")
         sub.add_argument("srt", type=Path)
         sub.add_argument("--route", choices=("libass", "opencv"), default="libass")
-        sub.add_argument("--font-size", type=int, default=20, help="和 burn_subtitles_ffmpeg.py 用同一個值")
-        sub.add_argument("--margin-v", type=int, default=42, help="和 burn_subtitles_ffmpeg.py 用同一個值")
+        sub.add_argument("--font-size", type=int, help="和 burn_subtitles_ffmpeg.py 用同一個值；不給：橫式 20、直式畫面 8")
+        sub.add_argument("--margin-v", type=int, help="和 burn_subtitles_ffmpeg.py 用同一個值；不給：橫式 42、直式畫面抬進安全區")
+        sub.add_argument("--margin-side", type=int, help="左右邊距（libass 腳本單位，畫面寬是 384）；不給：橫式 10、"
+                                                         "直式畫面收到安全區寬。和 burn_subtitles_ffmpeg.py 用同一個值")
         sub.add_argument("--font-name", help="和 burn_subtitles_ffmpeg.py 用同一個值；不給就找它預設會用的"
                                              "繁中字型。libass 路線會先在本機實際量這個字型的字寬")
         if name == "burn-check":
@@ -13579,6 +15763,7 @@ def main() -> int:
             sub.add_argument("--canvas", default="1080x1920", help="直式畫布，預設 1080x1920")
             sub.add_argument("--safe", help="安全區 左,上,右,下（畫布像素），整塊用同一個範圍；"
                                               "不給就用三大平台共同的範圍（右緣在下半段較窄）")
+            sub.add_argument("--faces", type=Path, help="臉框紀錄（預設找片旁的 <片名>.crop-track.json）：查字幕有沒有蓋到臉")
     args = parser.parse_args()
     for problem in option_problems(args):
         print(f"[ERR] {problem}", file=sys.stderr)
@@ -13609,9 +15794,17 @@ def main() -> int:
         widths, note = font_widths.for_font(args.font_name)
         print(note, file=sys.stderr if note.startswith("[WARN]") else sys.stdout)
 
+    canvas_size = (int(canvas[0]), int(canvas[1])) if canvas else None
+    # 直式片的畫布就是它自己（比例相同）；橫片要縮進直式畫布時，樣式仍是橫式預設
+    style, note = resolve_style(width, height, args.font_size, args.margin_v, args.margin_side,
+                                canvas_size if canvas_size and height > width else None, safe, widths)
+    if note and args.route == "libass":
+        print(note)
+    args.font_size, args.margin_v, args.margin_side = style["font_size"], style["margin_v"], style["margin_side"]
+
     if args.command == "burn-check":
         outside, crowded = burn_findings(cues, width, height, args.route, args.font_size,
-                                         args.margin_v, args.max_lines, widths=widths)
+                                         args.margin_v, args.max_lines, widths=widths, margin_side=args.margin_side)
         if crowded:
             print_findings(f"[WARN] 行數超過 {args.max_lines} 行的有", crowded)
         if outside:
@@ -13623,18 +15816,38 @@ def main() -> int:
 
     canvas_w, canvas_h = int(canvas[0]), int(canvas[1])
     unsafe = vertical_findings(cues, width, height, canvas_w, canvas_h, safe, args.route,
-                               args.font_size, args.margin_v, widths)
-    if not unsafe:
-        print(f"[OK] {len(cues)} 段字幕縮進 {canvas_w}x{canvas_h} 後都在安全區內")
-        return 0
-    print_findings("[STOP] 轉直式後會被平台介面蓋到的有", unsafe, sys.stderr)
-    if args.route == "libass":
-        advice = vertical_advice(width, height, canvas_w, canvas_h, safe, args.font_size, widths, args.margin_v)
-        print(f"調整方向：每行不超過約 {advice['fullwidth_per_line']} 個全形字，太長就在那一段的文字中間換行"
-              "（同一段寫成兩行，段數與時間碼不變）；"
-              f"下緣超出時燒字幕加 --margin-v {advice['min_margin_v']} 以上。改完重跑這個檢查。",
-              file=sys.stderr)
-    return EXIT_UNSAFE
+                               args.font_size, args.margin_v, widths, args.margin_side)
+    if unsafe:
+        print_findings("[STOP] 轉直式後會被平台介面蓋到的有", unsafe, sys.stderr)
+        if args.route == "libass":
+            advice = vertical_advice(width, height, canvas_w, canvas_h, safe, args.font_size, widths, args.margin_v)
+            fitted = fitting_style(width, height, canvas_w, canvas_h, safe, args.margin_v)
+            print(f"調整方向：每行不超過約 {advice['fullwidth_per_line']} 個全形字，太長就在那一段的文字中間換行"
+                  "（同一段寫成兩行，段數與時間碼不變）；"
+                  f"下緣超出時燒字幕加 --margin-v {advice['min_margin_v']} 以上。改完重跑這個檢查。",
+                  file=sys.stderr)
+            count = per_line(width, height, args.font_size, fitted["margin_side"], widths)
+            print(f"或直接用這一組（不必手動換行，libass 會在安全區的寬度裡自動折行）：--font-size {args.font_size} "
+                  f"--margin-v {fitted['margin_v']} --margin-side {fitted['margin_side']}（這個字級一行約 {count} 個全形字"
+                  + ("；字太大就把 --font-size 調小" if count < 8 else "") + "），檢查與燒字幕都給同一組。", file=sys.stderr)
+        return EXIT_UNSAFE
+    print(f"[OK] {len(cues)} 段字幕縮進 {canvas_w}x{canvas_h} 後都在安全區內")
+    scale, offset_x, offset_y = fitted_rect(width, height, canvas_w, canvas_h)
+    faces, why = load_face_track(args.video, args.faces)
+    found = None
+    if faces is not None:
+        placed = [{**face, "x": offset_x + face["x"] * scale, "y": offset_y + face["y"] * scale,
+                   "w": face["w"] * scale, "h": face["h"] * scale} for face in faces]
+
+        def box_of(lines):
+            box = box_for(args.route, lines, width, height, args.font_size, args.margin_v, widths=widths,
+                          margin_side=args.margin_side)
+            return {"left": offset_x + box["left"] * scale, "right": offset_x + box["right"] * scale,
+                    "top": offset_y + box["top"] * scale, "bottom": offset_y + box["bottom"] * scale}
+        found = face_findings(read_timed_cues(args.srt), placed, box_of, canvas_h)
+    if not face_report(found, why, canvas_h, args.font_size):
+        return EXIT_FACE
+    return 0
 
 
 if __name__ == "__main__":
@@ -14024,15 +16237,19 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_spot.py
   python3 subtitle_spot.py --status 定稿.srt
 
 第一種：依字幕開始時間平均挑點（一定含第一段與最後一段；字幕不到 --points 段就全部），每一點截出
-「字幕開始前 --lead 秒到結束後 --tail 秒」的聲音存成 spot-NN.wav（預設放在字幕旁的 spot-check/），寫出對照表
-spot-check.md 與紀錄 <字幕檔名>.spot.json。每一點另外量兩件事當參考（不是判定）：
+「字幕開始前 --lead 秒到結束後 --tail 秒」的聲音存成 spot-NN.wav（預設放在字幕旁的 spot-check-<字幕檔名去掉 .srt>/，
+每份字幕一個資料夾，同資料夾的中英兩份互不影響），寫出對照表 spot-check.md 與紀錄 <字幕檔名>.spot.json。
+資料夾裡已經有另一份字幕的對照表時以 2 停下、什麼都不寫（--out 指到別份字幕用過的資料夾也一樣）。
+每一點另外量兩件事當參考（不是判定）：
   - 字幕那幾秒有沒有聲音：幾乎無聲就標「這幾秒沒有聲音」；
   - 離字幕開始最近的「安靜變成有聲」在哪裡：字幕比它早或晚超過 0.4 秒就標出來；前後一直有人在講、找不到起點時
-    寫「連著講，量不到起點」，那一點只能用聽的。
+    寫「連著講，量不到起點」，那一點只能用聽的。有環境音的錄音，「安靜」指的是回到整條聲音的底噪
+    （noise_floor()，和 word_onset_check.py 同一個估計），不是回到無聲。
 第二種：聽完之後把結果記進同一份紀錄。字幕之後改過（雜湊不同）紀錄就不算數，要重抽。
 第三種：0 這份字幕有聽過的紀錄；1 沒有（沒抽、抽了沒記結果、或字幕改過）。
 
-結束代碼：0 做完；1（只有 --status）沒有紀錄；2 參數或檔案有問題（讀不到字幕、片沒有聲音軌、--points 小於 5）。
+結束代碼：0 做完；1（只有 --status）沒有紀錄；2 參數或檔案有問題（讀不到字幕、片沒有聲音軌、--points 小於 5、
+放片段的資料夾是另一份字幕的）。
 """
 from __future__ import annotations
 
@@ -14040,9 +16257,11 @@ import argparse
 from array import array
 import contextlib
 from datetime import datetime
+import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -14063,8 +16282,11 @@ RATE = 16000               # 分析與試聽片段的取樣率
 STEP = 0.02                # 每 20 毫秒量一次音量
 QUIET_DB = -50.0           # 比這個小聲就當作沒有聲音
 BELOW_PEAK = 30.0          # 這一段最大聲往下這麼多 dB 以內才算有人在講
+ABOVE_NOISE = 8.0          # 有底噪估計時，比底噪大這麼多 dB 才算有人在講
+NOISE_HEADROOM = 6.0       # 門檻至少留在最大聲往下這麼多 dB
 QUIET_BEFORE = 0.2         # 前面安靜這麼久之後才出聲，才算一個起點
 OFF = 0.4                  # 字幕和最近的起點差超過這麼多秒就標出來
+SHEET_TITLE = "# 字幕抽點對聲音："
 
 
 def record_path(srt: Path) -> Path:
@@ -14136,9 +16358,60 @@ def loudness(samples) -> list[float]:
     return out
 
 
-def measure(samples, lead: float, length: float) -> dict:
+def noise_floor(levels: list[float]) -> float | None:
+    """整條聲音的底噪估計（dB）：每一格音量由小到大排，取第一成的位置。有一成以上是完全無聲（剪接補的靜音、合成的聲音）
+    時就是無聲，門檻不受影響；沒有東西可以估回 None。"""
+    heard = sorted(levels)
+    return heard[len(heard) // 10] if heard else None
+
+
+def onsets(levels: list[float], floor: float | None = None) -> list[int]:
+    """這一段音量裡「安靜變成有聲」的位置（levels 的第幾格）：前面至少安靜 QUIET_BEFORE 秒、接著比門檻大聲。
+    門檻是這一段最大聲往下 BELOW_PEAK dB（不低於 QUIET_DB）。前後一直有聲音時回空的。
+    floor：整條聲音的底噪估計（noise_floor()）。給了的話門檻另外不低於底噪往上 ABOVE_NOISE dB（但留在最大聲往下
+    至少 NOISE_HEADROOM dB）：有環境噪音的錄音，「安靜」指的是回到底噪，不是回到無聲。
+    逐詞起點量測（word_onset_check.py）也用這一個，兩邊量的是同一件事。"""
+    if not levels:
+        return []
+    line = max(QUIET_DB, max(levels) - BELOW_PEAK)
+    if floor is not None:
+        line = max(line, min(floor + ABOVE_NOISE, max(levels) - NOISE_HEADROOM))
+    before = int(QUIET_BEFORE / STEP)
+    return [k for k in range(before, len(levels))
+            if levels[k] > line and all(v <= line for v in levels[k - before:k])]
+
+
+def whole_levels(media: Path, seconds: float) -> list[float]:
+    """整條聲音每 STEP 秒的音量；解不出來回空的。底噪估計（noise_floor()）要看整條，不能只看截出來的那幾秒。"""
+    with tempfile.TemporaryDirectory(prefix="subtitle-spot-whole-") as desk:
+        samples = cut_sound(media, 0.0, seconds + 1.0, Path(desk) / "sound.wav")
+    return loudness(samples) if samples is not None else []
+
+
+def folder_for(srt: Path) -> Path:
+    """這份字幕預設放片段與對照表的資料夾：字幕旁的 spot-check-<字幕檔名去掉 .srt>/。
+    檔名裡不適合當資料夾名的字換成底線；換過的再加檔名雜湊的前 6 碼，兩個只差那種字的檔名不會撞在一起。"""
+    name = Path(srt).name
+    stem = name[:-4] if name.lower().endswith(".srt") and len(name) > 4 else name
+    safe = re.sub(r"[^\w.\-]+", "_", stem).strip("._") or "srt"
+    if safe != stem:
+        safe += "-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:6]
+    return Path(srt).resolve().parent / ("spot-check-" + safe)
+
+
+def sheet_owner(sheet: Path) -> str | None:
+    """這張對照表是替哪一份字幕做的（第一行的檔名）；沒有表或讀不出來回 None。"""
+    try:
+        first = Path(sheet).read_text(encoding="utf-8").splitlines()[:1]
+    except (OSError, UnicodeDecodeError):
+        return None
+    return first[0][len(SHEET_TITLE):].strip() if first and first[0].startswith(SHEET_TITLE) else None
+
+
+def measure(samples, lead: float, length: float, floor: float | None = None) -> dict:
     """一個片段：字幕在第 lead 秒出現、長 length 秒。回傳 {"level_db", "offset", "said"}。
-    offset：離字幕開始最近的起點減掉字幕開始（正的是字幕先出現、聲音後到）；找不到起點是 None。"""
+    offset：離字幕開始最近的起點減掉字幕開始（正的是字幕先出現、聲音後到）；找不到起點是 None。
+    floor：整條聲音的底噪估計（noise_floor()），原樣交給 onsets()；沒給就和以前一樣只看這一段。"""
     levels = loudness(samples)
     if not levels:
         return {"level_db": None, "offset": None, "said": "截不到聲音"}
@@ -14148,10 +16421,7 @@ def measure(samples, lead: float, length: float) -> dict:
     level = round(heard, 1)
     if heard <= QUIET_DB:
         return {"level_db": level, "offset": None, "said": "這幾秒沒有聲音"}
-    line = max(QUIET_DB, max(levels) - BELOW_PEAK)
-    before = int(QUIET_BEFORE / STEP)
-    starts = [k for k in range(before, len(levels))
-              if levels[k] > line and all(v <= line for v in levels[k - before:k])]
+    starts = onsets(levels, floor)
     if not starts:
         return {"level_db": level, "offset": None, "said": "連著講，量不到起點"}
     nearest = min(starts, key=lambda k: abs(k * STEP - lead))
@@ -14180,7 +16450,7 @@ def cut_sound(video: Path, start: float, seconds: float, target: Path) -> array 
 
 
 def table(srt: Path, video: Path, digest: str, rows: list[dict], lead: float) -> str:
-    lines = [f"# 字幕抽點對聲音：{srt.name}", "",
+    lines = [f"{SHEET_TITLE}{srt.name}", "",
              f"對的片：{video.name}　字幕雜湊：{digest[:12]}　抽 {len(rows)} 點（開始時間平均分布，含頭尾）", "",
              f"每一點打開聲音檔聽（字幕在片段第 {lead:g} 秒出現）：字幕上的字是不是這幾秒講的、出現得有沒有太早或太晚。"
              "「程式量到的」只是參考，以耳朵為準。", "",
@@ -14213,8 +16483,14 @@ def make(args) -> int:
     if not has_sound:
         print(f"[ERR] {args.video} 沒有聲音軌（或讀不了），沒有東西可以對", file=sys.stderr)
         return 2
-    out = args.out or args.srt.resolve().parent / "spot-check"
+    out = args.out or folder_for(args.srt)
+    owner = sheet_owner(out / "spot-check.md")
+    if owner is not None and owner != args.srt.name:
+        print(f"[ERR] {out} 裡是另一份字幕（{owner}）的抽點片段與對照表，寫進去會蓋掉它們而它的紀錄還寫著聽過："
+              "用 --out 指到別的資料夾。什麼都沒寫。", file=sys.stderr)
+        return 2
     out.mkdir(parents=True, exist_ok=True)
+    floor = noise_floor(whole_levels(args.video, has_sound))      # 有環境音的錄音：安靜是回到底噪，不是回到無聲
     rows = []
     with tempfile.TemporaryDirectory(prefix="subtitle-spot-") as desk:
         for n, k in enumerate(pick(cues, args.points), 1):
@@ -14225,7 +16501,7 @@ def make(args) -> int:
             if samples is None:
                 found = {"level_db": None, "offset": None, "said": "截不到聲音（字幕時間超出片長？）"}
             else:
-                found = measure(samples, start - begin, end - start)
+                found = measure(samples, start - begin, end - start, floor)
                 probe_media.replace_file(Path(desk) / name, out / name)
             rows.append({"cue": k + 1, "start": round(start, 3), "end": round(end, 3), "text": [line.strip() for line in text],
                          "clip": name if samples is not None else "", **found})
@@ -14271,7 +16547,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--status", type=Path, metavar="SRT", help="只看這份字幕有沒有聽過的紀錄")
     parser.add_argument("--video", type=Path, help="字幕要配的那支片（或它的聲音檔）")
     parser.add_argument("--points", type=int, default=FEWEST, help=f"抽幾點（預設也是最少 {FEWEST}）")
-    parser.add_argument("--out", type=Path, help="聲音片段與對照表放哪（預設字幕旁的 spot-check/）")
+    parser.add_argument("--out", type=Path, help="聲音片段與對照表放哪（預設字幕旁的 spot-check-<字幕檔名>/，每份字幕一個）")
     parser.add_argument("--lead", type=edit_plan.seconds_argument, default=1.5, help="字幕開始前多截幾秒（預設 1.5）")
     parser.add_argument("--tail", type=edit_plan.seconds_argument, default=0.4, help="字幕結束後多截幾秒（預設 0.4）")
     parser.add_argument("--confirm", metavar="結果", help="聽完之後把結果記進紀錄")
@@ -14771,9 +17047,31 @@ def collect_transcript(segments, info) -> dict:
             "engine": "faster-whisper"}
 
 
-def context_options(fresh_context: bool) -> dict:
-    """沒開 --fresh-context 就不傳參數，維持 faster-whisper 的預設（會參考前一段文字）。"""
-    return {"condition_on_previous_text": False} if fresh_context else {}
+def decoded_with_ffmpeg(media):
+    """用 ffmpeg 把聲音解成 16 kHz 單聲道的浮點陣列。有些執行環境的 PyAV 版本和 faster-whisper 對不上
+    （直接給檔案路徑會丟 TypeError: … 'metadata_errors'，例如 WhisperX 的環境），那時改交陣列。"""
+    import subprocess
+    import numpy
+    done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(media), "-vn", "-map", "0:a:0", "-ac", "1", "-ar", "16000",
+                           "-f", "f32le", "-"], capture_output=True, check=True)
+    return numpy.frombuffer(done.stdout, numpy.float32)
+
+
+def transcribe_any(model, media, **options):
+    """model.transcribe(檔案路徑)；這個環境開不了檔（PyAV 版本不合）時改用 ffmpeg 解出來的陣列再試一次。"""
+    try:
+        return model.transcribe(str(media), **options)
+    except TypeError as exc:
+        if "metadata_errors" not in str(exc):
+            raise
+        print("[INFO] 這個執行環境的 PyAV 和 faster-whisper 對不上，改用 ffmpeg 解出聲音再聽寫", file=sys.stderr)
+        return model.transcribe(decoded_with_ffmpeg(media), **options)
+
+
+def context_options(carry_context: bool = False) -> dict:
+    """預設每個音訊視窗重新開始（condition_on_previous_text=False；2027-01-01 起）。
+    carry_context：要 faster-whisper 原本的行為（參考前一段辨識出的文字）時才不傳參數。"""
+    return {} if carry_context else {"condition_on_previous_text": False}
 
 
 def main() -> int:
@@ -14800,10 +17098,15 @@ def main() -> int:
         help="專有名詞提示檔（UTF-8 純文字），作為 faster-whisper 的 initial_prompt",
     )
     parser.add_argument(
+        "--carry-context",
+        action="store_true",
+        help="把前一段辨識出的文字帶進下一段（faster-whisper 原本的行為）。預設不帶：真人錄音實測，帶前文會漏段、"
+             "同一個錯字一路複製。帶了之後 --prompt-file 的名詞才會一路有效",
+    )
+    parser.add_argument(
         "--fresh-context",
         action="store_true",
-        help="每個音訊視窗都不參考前一段辨識出的文字（condition_on_previous_text=False）。"
-             "重複句一路往後複製時才開；開了之後 --prompt-file 的名詞只對開頭那個視窗有效",
+        help="舊旗標，現在就是預設（每個音訊視窗不參考前一段文字）；給了不會出錯，也沒有額外作用",
     )
     args = parser.parse_args()
 
@@ -14817,7 +17120,10 @@ def main() -> int:
             return 2
         extra_options["initial_prompt"] = args.prompt_file.read_text(encoding="utf-8-sig").strip()
 
-    extra_options.update(context_options(args.fresh_context))
+    if args.carry_context and args.fresh_context:
+        print("--carry-context 和 --fresh-context 相反，只能給一個", file=sys.stderr)
+        return 2
+    extra_options.update(context_options(args.carry_context))
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -14829,8 +17135,8 @@ def main() -> int:
         device=args.device,
         compute_type=args.compute_type,
     )
-    segments, info = model.transcribe(
-        str(args.input),
+    segments, info = transcribe_any(
+        model, args.input,
         language=None if args.language == "auto" else args.language,
         beam_size=args.beam_size,
         vad_filter=not args.no_vad,
@@ -15477,7 +17783,7 @@ def faster_whisper_route(args: argparse.Namespace) -> int:
         "--language",
         args.language,
         *prompt_args(args),
-        *(["--fresh-context"] if getattr(args, "local_fresh_context", False) else []),
+        *(["--carry-context"] if getattr(args, "local_carry_context", False) else []),
     ]
     result = run_command(command, args.dry_run)
     if result:
@@ -15742,9 +18048,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="不做靜音留白對齊（診斷或比對用；正式流程預設會做）。",
     )
     parser.add_argument(
+        "--local-carry-context",
+        action="store_true",
+        help="走本機 faster-whisper 時加 --carry-context：把前一段辨識出的文字帶進下一段（舊的預設）。"
+             "現在預設不帶；WhisperX 本來就每段獨立、Groq 在雲端，都不受這個旗標影響",
+    )
+    parser.add_argument(
         "--local-fresh-context",
         action="store_true",
-        help="走本機 faster-whisper 時加 --fresh-context：不參考前一段文字，重複句往後複製時才用",
+        help="舊旗標，現在就是預設（本機 faster-whisper 不參考前一段文字）；給了不會出錯，也沒有額外作用",
     )
     parser.add_argument("--dry-run", action="store_true")
     return parser
@@ -15753,8 +18065,10 @@ def build_parser() -> argparse.ArgumentParser:
 def unused_flag_notes(args: argparse.Namespace) -> list[str]:
     """這次的引擎組合下不會生效的旗標，各回一句說明。"""
     notes = []
-    if getattr(args, "local_fresh_context", False) and args.engine in ("whisper.cpp", "macwhisper", "groq", "whisperx"):
-        notes.append(f"--local-fresh-context 只對 faster-whisper 有作用，--engine {args.engine} 不會用到它")
+    if getattr(args, "local_carry_context", False) and args.engine in ("whisper.cpp", "macwhisper", "groq", "whisperx"):
+        notes.append(f"--local-carry-context 只對 faster-whisper 有作用，--engine {args.engine} 不會用到它")
+    if getattr(args, "local_carry_context", False) and getattr(args, "local_fresh_context", False):
+        notes.append("--local-carry-context 和 --local-fresh-context 相反：照 --local-carry-context（帶前文）")
     if getattr(args, "speakers", "off") == "off":
         for flag, value in (("--min-speakers", args.min_speakers), ("--max-speakers", args.max_speakers),
                             ("--speakers-json", args.speakers_json)):
@@ -15778,8 +18092,8 @@ def plain_failure_reason(engine: str, code: int) -> str:
 
 
 def warn_fresh_context_unused(args: argparse.Namespace, engine: str) -> None:
-    if getattr(args, "local_fresh_context", False) and args.engine == "auto":
-        print(f"[WARN] 這次由 {engine} 完成，--local-fresh-context 沒有用到"
+    if getattr(args, "local_carry_context", False) and args.engine == "auto":
+        print(f"[WARN] 這次由 {engine} 完成，--local-carry-context 沒有用到"
               "（要它生效請加 --engine faster-whisper）", file=sys.stderr)
 
 
@@ -17574,6 +19888,261 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WHISPERX_WORKER_PY_CC0C4BCAFB
 
+# video-processing-automation/scripts/word_onset_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/word_onset_check.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/word_onset_check.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WORD_ONSET_CHECK_PY_10AFDD6F6B'
+#!/usr/bin/env python3
+"""逐詞起點量測：聽寫給的每個詞的開始時間，和聲音裡實際的起音點差多少。只量、只出報告，不挪任何時間。
+
+逐字變色字幕、逐詞上字用的是聽寫的逐詞時間（transcribe_preferred.py --raw-json 那份 JSON 的 words）。這些時間的
+誤差以前沒量過；這支先把數字量出來，要不要校正、怎麼校正之後再決定。
+
+用法：
+  python3 word_onset_check.py <成片或聲音檔> --words <逐詞 JSON> [--out <資料夾>] [--offset 秒] [--window 0.6]
+
+逐詞 JSON 認三種樣子：{"words": [{"word", "start", "end"}]}、{"segments": [{"words": [...]}]}、或直接一個陣列
+（詞的欄位叫 word 或 text 都可以）。--offset：成片前面接了片頭時，逐詞時間整個往後挪幾秒再比。
+
+怎麼量（和 subtitle_spot.py 同一套：同一個音量包絡、同一個找起點的函式 subtitle_spot.onsets()）：
+  - 整條聲音每 20 毫秒量一次音量；
+  - 先估整條的底噪（最安靜的一成）。「安靜」的門檻是附近最大聲往下 30 dB，有底噪時不低於底噪往上 8 dB：
+    環境噪音大的錄音，安靜指的是回到底噪，不是回到無聲；
+  - 每個詞看它開始時間前後各 1.5 秒：找「前面安靜至少 0.2 秒、接著出聲」的起音點；
+  - 離詞的開始時間最近的起音點在 --window 秒以內：差值＝起音點－詞的開始（正的是字比聲音早出現）；
+    同一個起音點只算給離它最近的那個詞，句子裡後面的詞不拿句首的起音點來比；
+  - 量不到的另外標明原因：「這個詞的時間上沒有聲音」、「連著講，量不到起點」（前後一直有聲音，沒有安靜可以當基準）、
+    「底噪太高，量不到起點」（附近最大聲只比底噪高不到 12 dB，分不出講話和環境音）、
+    「附近的起音點太遠」（最近的也超過 --window，多半是別的詞的起點）。底噪高過 -35 dB 時報告會提醒差值只能看大方向。
+所以量得到的只有停頓之後的第一個詞（句首、換氣後）；句子中間連著講的詞本來就沒有起音點可以對。解析度是 20 毫秒。
+
+輸出（預設放在逐詞 JSON 旁的 onset-check/）：word-onsets.json（每個詞一筆＋統計）、word-onsets.md（給人看：
+量到幾個、差值的中位數、絕對差的中位數與 90 百分位、差最多的 10 個、量不到的各有幾個）。
+
+結束代碼：0 量完（差多少都是 0，這是量測不是關卡）；2 參數或檔案有問題（沒有聲音軌、JSON 裡沒有任何帶時間的詞）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+SCRIPT = Path(__file__).resolve()
+sys.path.insert(0, str(SCRIPT.parent))
+import clip_cut  # noqa: E402
+import edit_plan  # noqa: E402
+import outputs  # noqa: E402
+import probe_media  # noqa: E402
+import subtitle_spot  # noqa: E402
+
+FORMAT = "word-onsets/1"
+AROUND = 1.5            # 每個詞看開始時間前後各幾秒
+WINDOW = 0.6            # 起音點離詞的開始超過這麼多秒，就不當成這個詞的起點
+WORST = 10
+SAME_ONSET = 0.06      # 兩個詞找到的起音點差不到這麼多秒，就是同一個
+NO_SOUND = "這個詞的時間上沒有聲音"
+RUN_ON = "連著講，量不到起點"
+TOO_FAR = "附近的起音點太遠"
+NOISY = "底噪太高，量不到起點"
+NOISY_GAP = 12.0        # 附近最大聲只比底噪高不到這麼多 dB，就算底噪太高（分不出講話和環境音）
+NOISE_WARN = -35.0      # 底噪估計高過這個就在報告提醒
+
+
+def load_words(path: Path) -> list[dict]:
+    """[{word, start, end}]，照開始時間排；沒有數字時間的詞略過。"""
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if isinstance(data, dict) and isinstance(data.get("words"), list) and data["words"]:
+        rows = data["words"]
+    elif isinstance(data, dict) and isinstance(data.get("segments"), list):
+        rows = [word for segment in data["segments"] if isinstance(segment, dict) for word in segment.get("words") or []]
+    elif isinstance(data, list):
+        rows = data
+    else:
+        rows = []
+    found = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        start, end = row.get("start"), row.get("end")
+        if isinstance(start, bool) or not isinstance(start, (int, float)):
+            continue
+        end = end if isinstance(end, (int, float)) and not isinstance(end, bool) and end >= start else start
+        found.append({"word": str(row.get("word", row.get("text", ""))).strip(), "start": float(start), "end": float(end)})
+    return sorted(found, key=lambda word: word["start"])
+
+
+def measure_word(levels: list[float], start: float, end: float, window: float = WINDOW, floor: float | None = None) -> dict:
+    """一個詞：{"diff": 秒或 None, "said": 量不到的原因或空字串}。levels 是整條聲音的音量（每 STEP 秒一格）。
+    floor 是整條聲音的底噪估計：有給時「安靜」的門檻跟著底噪走（subtitle_spot.onsets()），找不到起點時也用它分辨
+    是「連著講」（附近明顯比底噪大聲、只是沒有停頓）還是「底噪太高」（附近最大聲和底噪差不到 NOISY_GAP dB）。"""
+    step = subtitle_spot.STEP
+    first = max(0, int(round((start - AROUND) / step)))
+    last = min(len(levels), int(round((start + AROUND) / step)) + 1)
+    local = levels[first:last]
+    at = int(round(start / step)) - first
+    span = local[max(0, at):max(at + 1, int(round(end / step)) - first + 1)]
+    if not local or not span or max(span) <= subtitle_spot.QUIET_DB:
+        return {"diff": None, "said": NO_SOUND}
+    starts = subtitle_spot.onsets(local, floor)
+    if not starts:
+        noisy = floor is not None and floor > subtitle_spot.QUIET_DB and max(local) - floor < NOISY_GAP
+        return {"diff": None, "said": NOISY if noisy else RUN_ON}
+    nearest = min(starts, key=lambda k: abs(k - at))
+    diff = round((nearest - at) * step, 2)
+    if abs(diff) > window:
+        return {"diff": None, "said": TOO_FAR}
+    return {"diff": diff, "said": "", "onset": round((first + nearest) * step, 2)}
+
+
+def one_word_per_onset(rows: list[dict]) -> None:
+    """同一個起音點只算給離它最近的那個詞：句子的第二、第三個詞前面沒有停頓，不能拿句首的起音點來比。
+    其餘的改標「連著講，量不到起點」。直接改 rows。"""
+    measured = sorted((row for row in rows if row.get("onset") is not None), key=lambda row: row["onset"])
+    groups: list[list[dict]] = []
+    for row in measured:
+        if groups and row["onset"] - groups[-1][-1]["onset"] <= SAME_ONSET:
+            groups[-1].append(row)
+        else:
+            groups.append([row])
+    for group in groups:
+        keep = min(group, key=lambda row: abs(row["diff"]))
+        for row in group:
+            if row is not keep:
+                row.update(diff=None, said=RUN_ON)
+    for row in rows:
+        row.pop("onset", None)
+
+
+def percentile(values: list[float], share: float) -> float:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, int(round(share * (len(ordered) - 1))))]
+
+
+LOW_COVERAGE = 0.3         # 量得到的詞不到這個比例：結論只代表停頓後的那些詞，不能拿來判斷整支片
+
+
+def summarize(rows: list[dict]) -> dict:
+    measured = [row for row in rows if row["diff"] is not None]
+    diffs = [row["diff"] for row in measured]
+    gaps = [abs(diff) for diff in diffs]
+    unmeasured: dict[str, int] = {}
+    for row in rows:
+        if row["diff"] is None:
+            unmeasured[row["said"]] = unmeasured.get(row["said"], 0) + 1
+    return {"words": len(rows), "measured": len(measured), "coverage": round(len(measured) / len(rows), 3) if rows else 0.0,
+            "unmeasured": unmeasured,
+            "median": round(percentile(diffs, 0.5), 3) if diffs else None,
+            "median_abs": round(percentile(gaps, 0.5), 3) if gaps else None,
+            "p90_abs": round(percentile(gaps, 0.9), 3) if gaps else None,
+            "max_abs": round(max(gaps), 3) if gaps else None,
+            "worst": sorted(measured, key=lambda row: -abs(row["diff"]))[:WORST]}
+
+
+def sheet(media: Path, words: Path, stats: dict, offset: float, window: float) -> str:
+    lines = [f"# 逐詞起點量測：{media.name}", "",
+             f"逐詞時間：{words.name}" + (f"（整個往後挪 {offset:g} 秒）" if offset else "")
+             + f"　起音點要在詞的開始時間 ±{window:g} 秒內才算　解析度 {subtitle_spot.STEP * 1000:.0f} 毫秒", "",
+             "只量、不挪時間。差值＝聲音的起音點－詞的開始時間：正的是字比聲音早出現，負的是字比聲音晚。"
+             "量得到的只有停頓之後的第一個詞；連著講的詞沒有起音點可以對。", "",
+             f"- 一共 {stats['words']} 個詞，量到 {stats['measured']} 個（覆蓋率 {stats.get('coverage', 0):.0%}）"]
+    if 0 < stats["measured"] and stats.get("coverage", 1.0) < LOW_COVERAGE:
+        lines.append(f"- **覆蓋率低（不到 {LOW_COVERAGE:.0%}）**：量到的只有停頓之後的第一個詞，下面的中位數與百分位只代表那些句首的詞；"
+                     "連著講的詞（大多數）有沒有偏、偏多少，這份報告看不出來，不能單靠它決定要不要校正逐詞時間")
+    if stats.get("noise_floor_db") is not None:
+        lines.append(f"- 底噪估計：{stats['noise_floor_db']:.1f} dB（最安靜的一成；「安靜」的門檻跟著它走）"
+                     + ("。底噪偏高，差值只能看大方向" if stats["noise_floor_db"] > NOISE_WARN else ""))
+    for said, count in sorted(stats["unmeasured"].items()):
+        lines.append(f"- 量不到（{said}）：{count} 個")
+    if stats["measured"]:
+        lines += [f"- 差值中位數：{stats['median']:+.2f} 秒（看整體偏早還是偏晚）",
+                  f"- 絕對差中位數：{stats['median_abs']:.2f} 秒；90 百分位：{stats['p90_abs']:.2f} 秒；最大：{stats['max_abs']:.2f} 秒",
+                  "", f"## 差最多的 {len(stats['worst'])} 個", "", "| 詞 | 詞的開始 | 差值（秒） |", "| :-- | :-- | --: |"]
+        for row in stats["worst"]:
+            word = row["word"].replace("|", "｜") or "（空）"
+            lines.append(f"| {word} | {clip_cut.seconds_to_srt_time(row['start'])} | {row['diff']:+.2f} |")
+    else:
+        lines.append("- 沒有任何一個詞量得到：整段連著講、或聲音和逐詞時間不是同一支片")
+    return "\n".join(lines) + "\n"
+
+
+def run(args) -> int:
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        print("[ERR] 找不到 ffmpeg 或 ffprobe", file=sys.stderr)
+        return 2
+    try:
+        words = load_words(args.words)
+    except (OSError, ValueError) as exc:
+        print(f"[ERR] 讀不到逐詞 JSON {args.words}：{exc}", file=sys.stderr)
+        return 2
+    if not words:
+        print(f"[ERR] {args.words} 裡沒有任何帶時間的詞（要有 words，或 segments 裡的 words；聽寫時要開逐詞時間）", file=sys.stderr)
+        return 2
+    try:
+        seconds = probe_media.track_seconds(args.media, "a:0")
+    except (subprocess.SubprocessError, ValueError, OSError):
+        seconds = None
+    if not seconds:
+        print(f"[ERR] {args.media} 沒有聲音軌（或讀不了），沒有東西可以量", file=sys.stderr)
+        return 2
+    levels = subtitle_spot.whole_levels(args.media, seconds)      # 和字幕抽點同一個：整條聲音的音量，底噪從這裡估
+    if not levels:
+        print(f"[ERR] {args.media} 的聲音解不出來", file=sys.stderr)
+        return 2
+    floor = subtitle_spot.noise_floor(levels)
+    rows = []
+    for word in words:
+        start, end = word["start"] + args.offset, word["end"] + args.offset
+        if start > seconds:
+            found = {"diff": None, "said": "詞的時間超出片長"}
+        else:
+            found = measure_word(levels, start, end, args.window, floor)
+        rows.append({"word": word["word"], "start": round(start, 3), "end": round(end, 3), **found})
+    one_word_per_onset(rows)
+    stats = summarize(rows)
+    stats["noise_floor_db"] = round(floor, 1) if floor is not None else None
+    out = args.out or args.words.resolve().parent / "onset-check"
+    out.mkdir(parents=True, exist_ok=True)
+    note = {"format": FORMAT, "media": args.media.name, "words_file": args.words.name, "offset": args.offset,
+            "window": args.window, "step": subtitle_spot.STEP, "stats": stats, "rows": rows}
+    outputs.save_text(out / "word-onsets.json", json.dumps(note, ensure_ascii=False, indent=2) + "\n")
+    outputs.save_text(out / "word-onsets.md", sheet(args.media, args.words, stats, args.offset, args.window))
+    print(f"[OK] {stats['words']} 個詞，量到 {stats['measured']} 個（覆蓋率 {stats['coverage']:.0%}）；"
+          + (f"差值中位數 {stats['median']:+.2f} 秒，絕對差中位數 {stats['median_abs']:.2f}、90 百分位 {stats['p90_abs']:.2f} 秒"
+             if stats["measured"] else "沒有一個量得到"))
+    for said, count in sorted(stats["unmeasured"].items()):
+        print(f"     量不到（{said}）：{count} 個")
+    if 0 < stats["measured"] and stats["coverage"] < LOW_COVERAGE:
+        print(f"[WARN] 覆蓋率只有 {stats['coverage']:.0%}（不到 {LOW_COVERAGE:.0%}）：量到的都是停頓之後的第一個詞，上面的差值只代表那些句首的詞。"
+              "連著講的詞有沒有偏看不出來，結論不可靠：不要單靠這份報告決定要不要校正逐詞時間，抽幾句逐字變色的畫面實際看")
+    if floor is not None and floor > NOISE_WARN:
+        print(f"[WARN] 這段錄音的底噪估計是 {floor:.1f} dB（高過 {NOISE_WARN:g} dB）：起點是以「回到底噪」為準量的，"
+              "比乾淨錄音不準；差值只能看大方向")
+    print(f"     報告：{out / 'word-onsets.md'}（只量、沒有挪任何時間）")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=SCRIPT.name, description="逐詞起點量測：逐詞時間和聲音的起音點差多少（只出報告）")
+    parser.add_argument("media", type=Path, help="成片或聲音檔")
+    parser.add_argument("--words", type=Path, required=True, help="逐詞 JSON（transcribe_preferred.py --raw-json 那份）")
+    parser.add_argument("--out", type=Path, help="報告放哪（預設逐詞 JSON 旁的 onset-check/）")
+    parser.add_argument("--offset", type=edit_plan.seconds_argument, default=0.0, help="逐詞時間整個往後挪幾秒（成片前面接了片頭）")
+    parser.add_argument("--window", type=edit_plan.seconds_argument, default=WINDOW,
+                        help=f"起音點離詞的開始幾秒以內才算（預設 {WINDOW}）")
+    args = parser.parse_args(argv)
+    if not args.media.is_file() or not args.words.is_file():
+        parser.error("成片（或聲音檔）與 --words 都要是存在的檔")
+    if not 0.05 <= args.window <= AROUND:
+        parser.error(f"--window 要在 0.05 到 {AROUND} 秒之間")
+    return run(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WORD_ONSET_CHECK_PY_10AFDD6F6B
+
 # video-processing-automation/tests/test_acceptance_1223.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_acceptance_1223.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_acceptance_1223.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_ACCEPTANCE_1223_PY_6E3B143DB4'
@@ -17744,6 +20313,268 @@ class ClockRunsBackTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_ACCEPTANCE_1223_PY_6E3B143DB4
+
+# video-processing-automation/tests/test_assemble_sources.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_assemble_sources.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_assemble_sources.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_ASSEMBLE_SOURCES_PY_098BDE5CE1'
+"""多來源組片（assemble_sources.py）：不同尺寸、幀率、聲道、響度的來源接成一支；組片單欄位用允許清單。
+
+來源全部用 ffmpeg 合成。成片量測用 code-animation-video 的 check_render.py（只讀本機檔）。
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import assemble_sources as asm  # noqa: E402
+import mix_audio  # noqa: E402
+import outputs  # noqa: E402
+import probe_media  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+
+
+def ff(*args):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *args], check=True)
+
+
+def run(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = asm.main([str(a) for a in argv])
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class Base(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.desk = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.desk.name)
+        video = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+        # 橫式 30 格、立體聲 48k、小聲
+        ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=5", "-f", "lavfi", "-i", "sine=f=300:d=5:r=48000",
+           "-filter_complex", "[1:a]volume=0.5,aformat=channel_layouts=stereo[a]", "-map", "0:v", "-map", "[a]", *video, "-c:a", "aac",
+           str(cls.dir / "a.mp4"))
+        # 4:3、25 格、單聲道 44.1k、大聲
+        ff("-f", "lavfi", "-i", "smptebars=s=320x240:r=25:d=5", "-f", "lavfi", "-i", "sine=f=500:d=5:r=44100",
+           "-filter_complex", "[1:a]volume=4[a]", "-map", "0:v", "-map", "[a]", *video, "-ac", "1", "-c:a", "aac", str(cls.dir / "b.mov"))
+        # 直式 60 格、沒有聲音
+        ff("-f", "lavfi", "-i", "testsrc=s=180x320:r=60:d=4", *video, str(cls.dir / "c.mp4"))
+        # 可變幀率、22.05k
+        ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=5", "-f", "lavfi", "-i", "sine=f=800:d=5:r=22050",
+           "-filter_complex", "[0:v]select='not(mod(n\\,3))+lt(random(0)\\,0.4)'[v];[1:a]volume=2[a]", "-map", "[v]", "-map", "[a]",
+           "-fps_mode", "vfr", *video, "-c:a", "libmp3lame", str(cls.dir / "d.mkv"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.desk.cleanup()
+
+    def plan(self, clips, name="plan.json", **top):
+        place = self.dir / name
+        place.write_text(json.dumps({"format": asm.FORMAT, "clips": clips, **top}, ensure_ascii=False), encoding="utf-8")
+        return place
+
+    MIXED = [{"source": "a.mp4", "start": 0.5, "end": 3.5},
+             {"source": "b.mov", "start": 1, "end": 3, "transition": "fade"},
+             {"source": "c.mp4", "start": 0, "end": 1.5},
+             {"source": "d.mkv", "start": "00:00:01", "end": "00:00:03.5", "transition": "fade"},
+             {"source": "a.mp4", "start": 3.5, "end": 5, "keep_audio": False}]
+
+
+class AssembleTests(Base):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        place = cls.dir / "mixed.json"
+        place.write_text(json.dumps({"format": asm.FORMAT, "clips": cls.MIXED}), encoding="utf-8")
+        cls.film = cls.dir / "draft" / "film.mp4"
+        cls.code, cls.out, cls.err = run(place, "--out", cls.film)
+        cls.note = json.loads((cls.dir / "draft" / "film.mp4.assembly.json").read_text(encoding="utf-8")) if cls.code == 0 else {}
+
+    def test_it_ran(self):
+        self.assertEqual(self.code, 0, self.err)
+
+    def test_one_size_one_rate_stereo_48k(self):
+        told = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,r_frame_rate,avg_frame_rate,channels,sample_rate",
+                               "-of", "json", str(self.film)], capture_output=True, text=True, check=True).stdout
+        streams = json.loads(told)["streams"]
+        video = next(s for s in streams if s["codec_type"] == "video")
+        audio = next(s for s in streams if s["codec_type"] == "audio")
+        self.assertEqual((video["width"], video["height"], video["r_frame_rate"], video["avg_frame_rate"]), (640, 360, "30/1", "30/1"))
+        self.assertEqual((audio["channels"], audio["sample_rate"]), (2, "48000"))
+        self.assertIn("尺寸 640x360：占總長最多的來源尺寸", self.out)
+        self.assertIn("幀率 30：占總長最多的來源幀率", self.out)
+        self.assertIn("四邊補黑，不拉伸不裁切", self.out)
+        self.assertIn("可變幀率的來源（d.mkv）", self.out)
+
+    def test_the_film_is_labelled_as_plain_bt709(self):
+        """複驗 N8：成品的顏色標籤三個都要是 bt709（文件寫的），不可以是 unknown。"""
+        told = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                               "stream=pix_fmt,color_space,color_transfer,color_primaries", "-of", "json", str(self.film)],
+                              capture_output=True, text=True, check=True).stdout
+        video = json.loads(told)["streams"][0]
+        self.assertEqual((video.get("pix_fmt"), video.get("color_space"), video.get("color_transfer"), video.get("color_primaries")),
+                         ("yuv420p", "bt709", "bt709", "bt709"))
+
+    def test_total_is_the_sum_of_the_pieces(self):
+        total = sum(clip["seconds"] for clip in self.note["clips"])
+        self.assertAlmostEqual(total, 3 + 2 + 1.5 + 2.5 + 1.5, places=3)
+        self.assertAlmostEqual(self.note["total"], total, places=3)
+        for track in ("V:0", "a:0"):
+            self.assertAlmostEqual(probe_media.track_seconds(self.film, track), total, delta=0.1)
+        self.assertEqual(self.note["points"], [3.0, 5.0, 6.5, 9.0])
+        self.assertIn("transitions=3.000,5.000,6.500,9.000", self.out)
+
+    def test_each_kept_piece_is_brought_to_the_same_loudness(self):
+        kept = [clip for clip in self.note["clips"] if clip["audio"] == "kept"]
+        self.assertEqual(len(kept), 3)
+        before = [clip["loudness_in"] for clip in kept]
+        self.assertGreater(max(before) - min(before), 6, "合成的來源本來就差很多")
+        for clip in kept:
+            self.assertAlmostEqual(clip["loudness_out"], mix_audio.DEFAULT_TARGET_LUFS, delta=1.0, msg=clip["source"])
+        self.assertEqual(self.note["target_lufs"], mix_audio.DEFAULT_TARGET_LUFS)
+
+    def test_missing_and_dropped_sound_become_silence(self):
+        modes = [clip["audio"] for clip in self.note["clips"]]
+        self.assertEqual(modes, ["kept", "kept", "none", "kept", "muted"])
+        self.assertIsNone(asm.output_loudness(self.film, 5.2, 1.0), "無聲來源那一段是靜音")
+        self.assertLess(mix_audio.loudest_after(self.film, 9.2), -80, "不保留原聲那一段是靜音")
+
+    def test_odd_shapes_are_padded_not_stretched(self):
+        def box(at):
+            log = subprocess.run(["ffmpeg", "-nostdin", "-v", "info", "-ss", str(at), "-t", "0.4", "-i", str(self.film),
+                                  "-vf", "cropdetect=24:2:0", "-f", "null", "-"], capture_output=True, text=True).stderr
+            return [int(v) for v in log.split("crop=")[-1].split()[0].split(":")]
+        wide, high = box(5.7)[:2]                                        # 直式 180x320 放進 640x360：高 360、寬約 202
+        self.assertAlmostEqual(wide / high, 180 / 320, delta=0.03)
+        wide, high = box(3.8)[:2]                                        # 4:3 放進 16:9：高 360、寬 480
+        self.assertAlmostEqual(wide / high, 4 / 3, delta=0.03)
+
+    def test_record_and_next_step(self):
+        self.assertEqual(self.note["format"], asm.RECORD_FORMAT)
+        self.assertEqual([clip["transition"] for clip in self.note["clips"]], ["none", "fade", "none", "fade", "none"])
+        self.assertIn("check_render.py", self.out)
+        self.assertIn("--expect-duration 10.500 --duration-fail --loudness", self.out)
+        self.assertEqual(self.note["carried_flags"], [])
+
+    def test_the_film_goes_through_the_existing_measurement(self):
+        script = outputs.CHECK_RENDER
+        if not script.is_file():
+            self.skipTest("code-animation-video 沒裝")
+        done = subprocess.run([sys.executable, str(script), str(self.film), "--width", "640", "--height", "360", "--fps", "30",
+                               "--transitions", "3.000,5.000,6.500,9.000", "--expect-duration", "10.500", "--duration-fail",
+                               "--out-dir", str(self.dir / "checks")], capture_output=True, text=True)
+        self.assertIn("result=", done.stdout)
+        self.assertFalse([line for line in done.stdout.splitlines() if line.startswith("ERROR") and "duration" in line], done.stdout[-800:])
+        status = subprocess.run([sys.executable, str(script), "--status", str(self.film)], capture_output=True, text=True)
+        self.assertIn(status.returncode, (0, 1))
+        self.assertIn("status=", status.stdout)
+
+
+class PlanTests(Base):
+    def stop(self, clips, word, **top):
+        place = self.plan(clips, "bad.json", **top)
+        code, out, err = run(place, "--out", self.dir / "draft2" / "x.mp4")
+        self.assertEqual(code, 1, err)
+        self.assertIn(word, err)
+        self.assertFalse((self.dir / "draft2" / "x.mp4").exists())
+
+    def test_unknown_fields_stop(self):
+        self.stop([{"source": "a.mp4", "strat": 0, "end": 2}], "不認得的欄位 'strat'（是不是 start？）")
+        self.stop([{"source": "a.mp4", "end": 2}], "不認得的欄位 'widht'", widht=640)
+        self.assertEqual(run(self.plan([{"source": "a.mp4", "end": 2, "_note": "自訂"}], "own.json"), "--check")[0], 0)
+
+    def test_span_past_the_source_is_refused(self):
+        self.stop([{"source": "a.mp4", "start": 3, "end": 9}], "超出影片總長")
+        self.stop([{"source": "a.mp4", "start": 4.98, "end": 5.4}], "開頭已經在影片結尾")
+
+    def test_other_bad_plans(self):
+        self.stop([{"source": "none.mp4"}], "來源不存在")
+        self.stop([{"source": "a.mp4", "start": 2, "end": 2}], "要比開始")
+        self.stop([{"source": "a.mp4", "start": "abc"}], "時間寫法不對")
+        self.stop([{"source": "a.mp4", "transition": "wipe"}], "transition 要是")
+        self.stop([{"source": "a.mp4", "keep_audio": "yes"}], "keep_audio 要是")
+        self.stop([{"source": "a.mp4"}], "width 與 height 要一起寫", width=641)
+        self.stop([{"source": "a.mp4"}], "target_lufs 要在", target_lufs=3)
+        for slow in (0.0001, "1/10000", 0, 500):
+            self.stop([{"source": "a.mp4"}], "fps 要是", fps=slow)
+        self.stop([], "clips 要是")
+        wrong = self.dir / "wrong.json"
+        wrong.write_text('{"format": "edit-plan/1", "clips": [{"source": "a.mp4"}]}', encoding="utf-8")
+        self.assertEqual(run(wrong, "--check")[0], 1)
+        sound = self.dir / "only.wav"
+        ff("-f", "lavfi", "-i", "sine=d=1", str(sound))
+        self.stop([{"source": "only.wav"}], "不能用")
+
+    def test_unreadable_plan_is_exit_two(self):
+        self.assertEqual(run(self.dir / "none.json", "--check")[0], 2)
+        bad = self.dir / "latin.json"
+        bad.write_bytes(b"\xff\xfe{")
+        self.assertEqual(run(bad, "--check")[0], 2)
+        self.assertEqual(run(self.plan([{"source": "a.mp4"}], "ok.json"))[0], 2)          # 沒給 --out
+
+    def test_plan_size_rate_and_target_win(self):
+        place = self.plan([{"source": "a.mp4", "end": 1}, {"source": "b.mov", "end": 1}], "spec.json",
+                          width=320, height=240, fps="25", target_lufs=-20)
+        code, out, _ = run(place, "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("尺寸 320x240：組片單指定", out)
+        self.assertIn("幀率 25：組片單指定", out)
+        self.assertIn("-20 LUFS", out)
+        self.assertIn("沒有組片", out)
+
+    def test_delivery_folder_is_refused(self):
+        place = self.plan([{"source": "a.mp4", "end": 1}], "d.json")
+        code, _, err = run(place, "--out", self.dir / "01_Final_Output" / "x.mp4")
+        self.assertEqual(code, 2)
+        self.assertIn("交付資料夾", err)
+        self.assertFalse((self.dir / "01_Final_Output").exists())
+
+    def test_out_must_not_be_a_source(self):
+        place = self.plan([{"source": "a.mp4", "end": 1}], "s.json")
+        self.assertEqual(run(place, "--out", self.dir / "a.mp4")[0], 2)
+
+
+class CarriedFlagTests(Base):
+    def test_a_source_made_past_a_gate_marks_the_assembled_film(self):
+        flagged = self.dir / "burned.mp4"
+        shutil.copyfile(self.dir / "a.mp4", flagged)
+        where, _ = outputs.mark_skipped(flagged, "subtitle", "burn_subtitles_ffmpeg.py --no-gate", "燒進去的字幕 x.srt 沒有經過字幕關卡")
+        place = self.plan([{"source": "burned.mp4", "end": 1.5}, {"source": "c.mp4", "end": 1}], "flag.json")
+        film = self.dir / "draft3" / "f.mp4"
+        code, out, err = run(place, "--out", film)
+        self.assertEqual(code, 0, err)
+        self.assertIn("標記帶到組好的片上", out)
+        note = json.loads((self.dir / "draft3" / "f.mp4.assembly.json").read_text(encoding="utf-8"))
+        self.assertEqual([(f["gate"], f["source"]) for f in note["carried_flags"]], [("subtitle", "burned.mp4")])
+        self.assertTrue(outputs.carries_skip_tag(film), "容器標籤也要寫")
+        report = outputs.render_report(film)
+        marks = outputs.skip_marks(film) + report["flags"]
+        self.assertTrue(marks, "組好的片要查得到略過標記")
+        self.assertIn("burned.mp4", json.dumps(marks, ensure_ascii=False))
+        problem = outputs.film_problem(film)
+        self.assertIsNotNone(problem, "交付時要被擋下")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_ASSEMBLE_SOURCES_PY_098BDE5CE1
 
 # video-processing-automation/tests/test_clip_frames.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_clip_frames.py")"
@@ -19443,6 +22274,1052 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_EDIT_PLAN_REVIEW_PY_E883A53DFE
 
+# video-processing-automation/tests/test_field_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_field_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_field_fixes.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FIELD_FIXES_PY_BC6E64E6DB'
+"""真實素材實測（2027-01-01）找到的問題：HDR 來源、可變幀率、配樂與人聲的相對大小、有底噪的逐詞起點、幾個小項。
+
+素材全部用 ffmpeg 合成。
+"""
+from __future__ import annotations
+
+from array import array
+import contextlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+import wave
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import assemble_sources  # noqa: E402
+import clip_cut  # noqa: E402
+import make_vertical  # noqa: E402
+import mix_audio  # noqa: E402
+import probe_media  # noqa: E402
+import record_precheck  # noqa: E402
+import srt_to_txt  # noqa: E402
+import subtitle_spot as spot  # noqa: E402
+import word_onset_check as onsets  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+X264 = ["-c:v", "libx264", "-preset", "ultrafast"]
+
+
+def ff(*args):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, args)], check=True)
+
+
+def colour(path):
+    told = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                           "stream=pix_fmt,color_transfer,color_primaries", "-of", "json", str(path)], capture_output=True, text=True).stdout
+    stream = json.loads(told)["streams"][0]
+    return stream.get("pix_fmt"), stream.get("color_transfer"), stream.get("color_primaries")
+
+
+def quiet(call, *args, **kwargs):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = call(*args, **kwargs)
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class Material(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.desk = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.desk.name)
+        cls.hlg = cls.dir / "hlg.mov"
+        ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=3", "-f", "lavfi", "-i", "sine=f=440:d=3", *X264, "-pix_fmt", "yuv420p10le",
+           "-x264-params", "colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc",
+           "-color_primaries", "bt2020", "-color_trc", "arib-std-b67", "-colorspace", "bt2020nc", "-c:a", "aac", cls.hlg)
+        cls.plain = cls.dir / "plain.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=3", "-f", "lavfi", "-i", "sine=f=440:d=3", *X264, "-pix_fmt", "yuv420p", "-c:a", "aac", cls.plain)
+        cls.vfr = cls.dir / "vfr.mkv"
+        ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=4", "-vf", "select='not(mod(n\\,3))+lt(random(0)\\,0.4)'", "-fps_mode", "vfr",
+           *X264, "-pix_fmt", "yuv420p", cls.vfr)
+        cls.late = cls.dir / "late.mp4"          # 固定 25 格，畫面比聲音晚 0.08 秒開始、長度也不同
+        ff("-f", "lavfi", "-i", "testsrc=s=180x320:r=25:d=4", "-f", "lavfi", "-i", "sine=f=300:d=3.9", "-itsoffset", "0.08", "-i", cls.plain,
+           "-map", "0:v", "-map", "1:a", *X264, "-pix_fmt", "yuv420p", "-c:a", "aac", cls.late)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.desk.cleanup()
+
+
+class ProbeTests(Material):
+    def test_variable_rate_and_hdr_are_reported(self):
+        self.assertTrue(probe_media.variable_rate(self.vfr))
+        self.assertFalse(probe_media.variable_rate(self.plain))
+        self.assertFalse(probe_media.variable_rate(self.late), "畫面晚開始、長度和聲音不同，不是可變幀率")
+        facts = probe_media.measure(self.hlg)
+        self.assertEqual((facts["hdr"], facts["pix_fmt"], facts["variable_fps"]), ("HLG", "yuv420p10le", False))
+        self.assertIsNone(probe_media.measure(self.plain)["hdr"])
+        self.assertTrue(probe_media.measure(self.vfr)["variable_fps"])
+        done = subprocess.run([sys.executable, str(SCRIPTS / "probe_media.py"), str(self.hlg)], capture_output=True, text=True)
+        self.assertIn("HDR（HLG", done.stdout)
+        done = subprocess.run([sys.executable, str(SCRIPTS / "probe_media.py"), str(self.vfr)], capture_output=True, text=True)
+        self.assertIn("可變幀率", done.stdout)
+
+    def test_plan_for_each_case(self):
+        self.assertEqual(probe_media.hdr_plan(self.plain), {"hdr": None, "chain": "", "tags": [], "pix_fmt": "yuv420p", "said": ""})
+        mapped = probe_media.hdr_plan(self.hlg)
+        if probe_media.can_tone_map():
+            self.assertIn("tonemap", mapped["chain"])
+            self.assertEqual(mapped["tags"], probe_media.SDR_TAGS)
+        kept = probe_media.hdr_plan(self.hlg, keep=True)
+        self.assertEqual((kept["chain"], kept["pix_fmt"]), ("", "yuv420p10le"))
+        self.assertIn("arib-std-b67", kept["tags"])
+        with mock.patch.object(probe_media, "can_tone_map", return_value=False):
+            bare = probe_media.hdr_plan(self.hlg)
+        self.assertEqual(bare["chain"], "")
+        self.assertIn("arib-std-b67", bare["tags"], "沒做色調對應時標籤要和內容一致，不能標成 bt709")
+        self.assertTrue(bare["said"].startswith("[WARN]"))
+        self.assertIn("沒有做色調對應", bare["said"])
+        self.assertIn("偏灰", bare["said"])
+
+
+@unittest.skipUnless(HAVE_FFMPEG and probe_media.can_tone_map(), "需要有 zscale 與 tonemap 的 ffmpeg")
+class HdrTests(Material):
+    def test_clip_cut_maps_to_sdr_and_labels_it(self):
+        out = self.dir / "cut.mp4"
+        code, said, _ = quiet(clip_cut.cut_video, self.hlg, [(0.5, 2.0)], out)
+        self.assertEqual(colour(out), ("yuv420p", "bt709", "bt709"))
+        self.assertIn("色調對應", said)
+        kept = self.dir / "cut-keep.mp4"
+        quiet(clip_cut.cut_video, self.hlg, [(0.5, 2.0)], kept, keep_hdr=True)
+        self.assertEqual(colour(kept), ("yuv420p10le", "arib-std-b67", "bt2020"))
+        same = self.dir / "cut-plain.mp4"
+        _, said, warned = quiet(clip_cut.cut_video, self.plain, [(0.5, 2.0)], same)
+        self.assertNotIn("HDR", said + warned)
+        self.assertEqual(colour(same)[0], "yuv420p")
+
+    def test_clip_cut_without_the_filters_warns_and_keeps_honest_labels(self):
+        out = self.dir / "cut-bare.mp4"
+        with mock.patch.object(probe_media, "can_tone_map", return_value=False):
+            _, _, warned = quiet(clip_cut.cut_video, self.hlg, [(0.5, 2.0)], out)
+        self.assertIn("沒有做色調對應", warned)
+        self.assertEqual(colour(out)[1], "arib-std-b67")
+
+    def test_make_vertical_both_modes(self):
+        out = self.dir / "v.mp4"
+        code, said, warned = quiet(make_vertical.main, [str(self.hlg), "--out", str(out), "--width", "180", "--height", "320"])
+        self.assertEqual(code, 0, warned)
+        self.assertEqual(colour(out), ("yuv420p", "bt709", "bt709"))
+        self.assertIn("色調對應", said)
+        kept = self.dir / "v-keep.mp4"
+        code, _, warned = quiet(make_vertical.main, [str(self.hlg), "--out", str(kept), "--width", "180", "--height", "320", "--keep-hdr"])
+        self.assertEqual(code, 0, warned)
+        self.assertEqual(colour(kept), ("yuv420p10le", "arib-std-b67", "bt2020"))
+        follow = self.dir / "v-follow.mp4"
+        fake = [(k / 5, [(300.0, 100.0, 80.0, 80.0)]) for k in range(15)]
+        code, _, warned = quiet(make_vertical.main, [str(self.hlg), "--follow-face", "--out", str(follow), "--width", "180", "--height", "320"],
+                                samples=fake, cuts=[])
+        self.assertEqual(code, 0, warned)
+        self.assertEqual(colour(follow), ("yuv420p", "bt709", "bt709"))
+
+    def test_assembler_maps_the_hdr_piece(self):
+        plan = self.dir / "plan.json"
+        plan.write_text(json.dumps({"format": assemble_sources.FORMAT, "clips": [
+            {"source": "hlg.mov", "end": 1.5}, {"source": "late.mp4", "end": 1.5}]}), encoding="utf-8")
+        out = self.dir / "draft" / "a.mp4"
+        code, said, warned = quiet(assemble_sources.main, [str(plan), "--out", str(out)])
+        self.assertEqual(code, 0, warned)
+        self.assertEqual(colour(out), ("yuv420p", "bt709", "bt709"))
+        self.assertIn("HDR 來源（hlg.mov，HLG）：轉成一般亮度並做色調對應", said)
+        self.assertNotIn("可變幀率", said, "固定幀率、只是畫面晚開始的來源不該被列成可變幀率")
+        note = json.loads((self.dir / "draft" / "a.mp4.assembly.json").read_text(encoding="utf-8"))
+        self.assertEqual([(c["hdr"], c["tone_mapped"]) for c in note["clips"]], [("HLG", True), (None, False)])
+
+
+class VerticalNotes(Material):
+    def test_variable_rate_source_is_warned_about(self):
+        out = self.dir / "vv.mp4"
+        code, _, warned = quiet(make_vertical.main, [str(self.vfr), "--out", str(out), "--width", "180", "--height", "320"])
+        self.assertEqual(code, 0)
+        self.assertIn("來源是可變幀率", warned)
+        code, _, warned = quiet(make_vertical.main, [str(self.plain), "--out", str(self.dir / "vp.mp4"), "--width", "180", "--height", "320"])
+        self.assertNotIn("可變幀率", warned)
+
+    def test_big_zoom_is_warned_about(self):
+        fake = [(k / 5, [(300.0, 100.0, 80.0, 80.0)]) for k in range(15)]
+        code, _, warned = quiet(make_vertical.main, [str(self.plain), "--follow-face", "--out", str(self.dir / "z.mp4")], samples=fake, cuts=[])
+        self.assertEqual(code, 0)                                         # 640x360 → 框寬 202，放大到 1080 是 5 倍多
+        self.assertIn("畫面會偏軟", warned)
+        code, _, warned = quiet(make_vertical.main, [str(self.plain), "--follow-face", "--out", str(self.dir / "z2.mp4"),
+                                                     "--width", "180", "--height", "320"], samples=fake, cuts=[])
+        self.assertNotIn("偏軟", warned)
+
+
+def band(path, start, seconds, hz):
+    """這一段在某個頻率附近的平均音量（dB）。"""
+    log = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-ss", str(start), "-t", str(seconds), "-i", str(path),
+                          "-af", f"bandpass=f={hz}:width_type=h:w={hz / 4},volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(re.search(r"mean_volume: ([-0-9.]+)", log)[1])
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class MixTests(unittest.TestCase):
+    """人聲（1 kHz，0–5 與 13–18 秒）＋配樂（100 Hz，整條）；5–13 秒是沒人講話的空檔。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.desk = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.desk.name)
+        cls.film = cls.dir / "talk.mp4"
+        ff("-f", "lavfi", "-i", "color=c=gray:s=160x90:r=10:d=18", "-f", "lavfi", "-i", "sine=f=1000:d=18",
+           "-filter_complex", "[1:a]volume='if(between(t,5,13),0,0.5)':eval=frame[a]", "-map", "0:v", "-map", "[a]", *X264, "-pix_fmt", "yuv420p",
+           "-c:a", "aac", cls.film)
+        cls.music = cls.dir / "music.wav"
+        ff("-f", "lavfi", "-i", "sine=f=100:d=20", "-af", "volume=2", cls.music)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.desk.cleanup()
+
+    def mix(self, name, *extra):
+        out = self.dir / name
+        argv = ["mix_audio.py", str(self.film), str(self.music), "--out", str(out), "--below-voice", "15", "--target-lufs", "-14", *extra]
+        with mock.patch.object(sys, "argv", argv):
+            code, said, warned = quiet(mix_audio.main)
+        self.assertEqual(code, 0, warned)
+        return out, said + warned
+
+    def test_without_ducking_the_music_sits_at_one_level_all_the_way(self):
+        out, said = self.mix("flat.mp4", "--no-duck")
+        speaking, pause = band(out, 1, 3, 100), band(out, 7, 4, 100)
+        voice = band(out, 1, 3, 1000)
+        self.assertAlmostEqual(pause, speaking, delta=1.5, msg="調完響度之後，空檔的配樂不可以比講話時大聲")
+        self.assertAlmostEqual(voice - speaking, 15, delta=3)
+        self.assertIn("沒有壓低", said)
+
+    def test_with_ducking_the_pause_stays_well_below_the_voice(self):
+        out, said = self.mix("duck.mp4")
+        voice, pause, speaking = band(out, 1, 3, 1000), band(out, 8, 4, 100), band(out, 1, 3, 100)
+        self.assertGreaterEqual(voice - pause, mix_audio.PAUSE_GAP - 1.5, "空檔的配樂至少比人聲低 6 dB 左右")
+        self.assertGreaterEqual(voice - speaking, 12, "講話時配樂比人聲低 15 dB 左右")
+        self.assertIn("沒人講話的空檔回升到比人聲低", said)
+
+    def test_no_time_varying_loudness_filter_is_left(self):
+        source = (SCRIPTS / "mix_audio.py").read_text(encoding="utf-8")
+        self.assertNotIn("loudnorm=I=", source, "會隨時間變的響度正規化會把安靜的段落拉高")
+
+    def test_hole_in_the_sound_and_a_late_picture_are_said_out_loud(self):
+        hole = self.dir / "hole.mkv"
+        ff("-f", "lavfi", "-i", "color=c=gray:s=160x90:r=10:d=8", "-f", "lavfi", "-i", "sine=f=500:d=8",
+           "-af", "aselect='not(between(t,3,4.2))'", "-map", "0:v", "-map", "1:a", *X264, "-pix_fmt", "yuv420p", "-c:a", "libmp3lame", hole)
+        found = mix_audio.sound_problems(hole)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("缺了 1 段", found[0])
+        with mock.patch.object(sys, "argv", ["mix_audio.py", str(hole), "--normalize-only", "--out", str(self.dir / "hole-out.mp4")]):
+            code, said, warned = quiet(mix_audio.main)
+        self.assertEqual(code, 0, warned)
+        self.assertIn("[WARN] 來源的聲音中間缺了", warned)
+        self.assertNotIn("和原片一樣長", said)
+        self.assertIn("來源的聲音有 1 個問題", said)
+        self.assertEqual(mix_audio.sound_problems(self.film), [])
+        self.assertIn("畫面比檔案開頭晚 6.30 秒", mix_audio.sound_problems(self.film, 6.3)[0])
+        with mock.patch.object(sys, "argv", ["mix_audio.py", str(self.film), "--normalize-only", "--out", str(self.dir / "ok.mp4")]):
+            code, said, warned = quiet(mix_audio.main)
+        self.assertIn("和原片一樣長", said)
+
+
+def noisy(talk, seconds, noise_db, rate=spot.RATE, seed=7):
+    dice = random.Random(seed)
+    level = 32768 * 10 ** (noise_db / 20) * math.sqrt(3)
+    return array("h", (max(-32768, min(32767, int((12000 * math.sin(2 * math.pi * 300 * i / rate) if any(a <= i / rate < b for a, b in talk) else 0)
+                                                       + dice.uniform(-level, level)))) for i in range(int(rate * seconds))))
+
+
+class NoisyOnsetTests(unittest.TestCase):
+    TALK = [(2.0, 4.0), (8.0, 10.0)]
+
+    def test_noise_floor_no_longer_hides_every_onset(self):
+        levels = spot.loudness(noisy(self.TALK, 12, -27))
+        floor = spot.noise_floor(levels)
+        self.assertAlmostEqual(floor, -27, delta=2)
+        self.assertEqual(spot.onsets(levels), [], "舊門檻（最大聲往下 30 dB）在這種底噪下一個起點都找不到")
+        self.assertEqual([round(k * spot.STEP, 1) for k in spot.onsets(levels, floor)], [2.0, 8.0])
+        found = onsets.measure_word(levels, 1.9, 2.3, floor=floor)
+        self.assertAlmostEqual(found["diff"], 0.1, delta=0.04)
+
+    def test_reasons_tell_running_speech_from_noise(self):
+        levels = spot.loudness(noisy([(0.0, 9.0)], 12, -60))             # 乾淨、連講九秒才停
+        found = onsets.measure_word(levels, 5.0, 5.3, floor=spot.noise_floor(levels))
+        self.assertEqual(found["said"], onsets.RUN_ON)
+        loud = spot.loudness(noisy([], 12, -12))                          # 只有很大的噪音
+        found = onsets.measure_word(loud, 6.0, 6.3, floor=spot.noise_floor(loud))
+        self.assertEqual(found["said"], onsets.NOISY)
+
+    def test_clean_recording_is_measured_as_before(self):
+        tone = array("h", (int(12000 * math.sin(2 * math.pi * 300 * i / spot.RATE)) if 2.0 <= i / spot.RATE < 4.0 else 0
+                           for i in range(spot.RATE * 6)))
+        levels = spot.loudness(tone)
+        self.assertEqual(spot.noise_floor(levels), -120.0)
+        self.assertEqual(spot.onsets(levels, spot.noise_floor(levels)), spot.onsets(levels))
+
+    @unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+    def test_report_warns_about_a_noisy_recording(self):
+        with tempfile.TemporaryDirectory() as desk:
+            sound, words = Path(desk) / "n.wav", Path(desk) / "n.json"
+            with wave.open(str(sound), "wb") as out:
+                out.setnchannels(1)
+                out.setsampwidth(2)
+                out.setframerate(spot.RATE)
+                out.writeframes(noisy(self.TALK, 12, -27).tobytes())
+            words.write_text(json.dumps({"words": [{"word": "甲", "start": 1.95, "end": 2.4}, {"word": "乙", "start": 8.1, "end": 8.5}]}), encoding="utf-8")
+            code, said, _ = quiet(onsets.main, [str(sound), "--words", str(words)])
+            self.assertEqual(code, 0)
+            self.assertIn("量到 2 個", said)
+            self.assertIn("底噪估計是", said)
+            sheet = (Path(desk) / "onset-check" / "word-onsets.md").read_text(encoding="utf-8")
+            self.assertIn("底噪估計", sheet)
+
+
+class SmallFixes(unittest.TestCase):
+    def test_no_punct_drops_a_trailing_half_width_period(self):
+        with tempfile.TemporaryDirectory() as desk:
+            srt = Path(desk) / "a.srt"
+            srt.write_text("1\n00:00:01,000 --> 00:00:02,000\n它叫 RMW.\n\n2\n00:00:03,000 --> 00:00:04,000\n大約 3.5 公里，網址 a.example.com/x\n",
+                           encoding="utf-8")
+            self.assertEqual(srt_to_txt.cue_lines(srt, no_punct=True), ["它叫 RMW", "大約 3.5 公里 網址 a.example.com/x"])
+
+    def test_burner_without_opencv_says_which_python_to_use(self):
+        code = ("import sys, runpy\nsys.modules['cv2'] = None\nsys.path.insert(0, sys.argv[1])\n"
+                "sys.argv = ['burn_subtitles.py', 'a.mp4', 'a.srt', 'b.mp4']\nrunpy.run_path(sys.argv[0] if False else sys.path[0] + '/burn_subtitles.py', run_name='__main__')\n")
+        done = subprocess.run([sys.executable, "-c", code, str(SCRIPTS)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2, done.stderr[-400:])
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertIn("python-tools-python", done.stderr)
+        self.assertIn("沒有 cv2", done.stderr)
+
+    def test_precheck_looks_a_second_time_before_saying_it_stands_still(self):
+        with tempfile.TemporaryDirectory() as desk:
+            place = Path(desk) / "rec.bin"
+            place.write_bytes(b"x" * 1000)
+            calls = []
+
+            def late(seconds):                                            # 第一次等完還沒落地，第二次才多出一段
+                calls.append(seconds)
+                if len(calls) == 2:
+                    with open(place, "ab") as out:
+                        out.write(b"y" * 5000)
+            first, second = record_precheck.sizes(place, 3, late)
+            self.assertEqual((len(calls), second - first), (2, 5000))
+            grade, said, _ = record_precheck.growth_line(1000, 1000, 3)
+            self.assertIn("分段 MP4", said)
+
+    def test_mixed_form_words_are_fixed_when_opencc_is_there(self):
+        try:
+            import convert_srt_traditional as convert
+            from opencc import OpenCC
+        except (ImportError, SystemExit):
+            self.skipTest("這個 Python 沒有 OpenCC")
+        self.assertEqual(convert.to_traditional("录制者說沒關系，聯系我複制錄制檔", OpenCC("s2twp")), "錄製者說沒關係，聯繫我複製錄製檔")
+        self.assertEqual(convert.to_traditional("控制系統的限制", OpenCC("s2twp")), "控制系統的限制")
+
+    @unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+    def test_quiet_voice_is_not_called_ambient_sound(self):
+        with tempfile.TemporaryDirectory() as desk:
+            desk = Path(desk)
+            ff("-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=3", "-f", "lavfi", "-i", "sine=f=300:d=3", "-af", "volume=0.06",
+               *X264, "-pix_fmt", "yuv420p", "-c:a", "aac", desk / "quiet.mp4")
+            plan = desk / "p.json"
+            plan.write_text(json.dumps({"format": assemble_sources.FORMAT, "clips": [{"source": "quiet.mp4"}]}), encoding="utf-8")
+            code, said, warned = quiet(assemble_sources.main, [str(plan), "--out", str(desk / "d" / "o.mp4")])
+            self.assertEqual(code, 0, warned)
+            self.assertNotIn("多半是環境音", said)
+            self.assertIn("[WARN] 第 1 段（quiet.mp4）原聲很小聲", said)
+            self.assertIn("是人聲的話", said)
+
+    def test_audit_hints_at_the_missing_book(self):
+        import outputs
+        with tempfile.TemporaryDirectory() as desk:
+            final = Path(desk) / "01_Final_Output"
+            final.mkdir()
+            (final / "a.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\n字\n", encoding="utf-8")
+            code, said, _ = quiet(outputs.main, ["audit", str(final)])
+            self.assertEqual(code, 1)
+            self.assertIn("這次沒給 --book", said)
+            code, said, _ = quiet(outputs.main, ["audit", str(final), "--book", str(desk)])
+            self.assertNotIn("這次沒給 --book", said)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FIELD_FIXES_PY_BC6E64E6DB
+
+# video-processing-automation/tests/test_field_test_t7_t9.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_field_test_t7_t9.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_field_test_t7_t9.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FIELD_TEST_T7_T9_PY_F214384EF4'
+"""2027-01-01 真人素材實測（T7、T9）留下的幾條：詞彙表寫成表格、稽核收多個登記、逐詞起點覆蓋率、硬切先找停頓。
+
+全部用合成資料：字幕是寫出來的，聲音是正弦波。
+"""
+from __future__ import annotations
+
+from array import array
+import contextlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+
+import apply_vocab  # noqa: E402
+import outputs  # noqa: E402
+import resegment  # noqa: E402
+import review_subtitle_terms  # noqa: E402
+import word_onset_check as onsets  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+SRT = ("1\n00:00:00,000 --> 00:00:01,500\n我用 Git Hub 和翻例，\n\n2\n00:00:01,500 --> 00:00:03,000\n原始黑體很好看。\n")
+RAW = SRT.replace("，", "").replace("。", "")
+TABLE = ("# 詞彙表\n\n| 聽錯 | 正確 | 備註 |\n| :-- | :-- | :-- |\n| Git Hub | GitHub | 產品名 |\n| 翻例 | 範例 | |\n"
+         "| `原始黑體` | 思源黑體 |\n")
+
+
+def tool(name, *argv, cwd=None):
+    done = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, argv)], capture_output=True, text=True, cwd=cwd)
+    return done.returncode, done.stdout + done.stderr
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def put(self, name, text):
+        place = self.d / name
+        place.parent.mkdir(parents=True, exist_ok=True)
+        place.write_text(text, encoding="utf-8")
+        return place
+
+
+class VocabularyAsATable(Folder):
+    """T9-4：詞彙表寫成 Markdown 表格，以前整張被略過、照樣以 0 結束並寫出「0 段有替換」。"""
+
+    def test_a_markdown_table_is_read(self):
+        rules, skipped = apply_vocab.parse_rules(TABLE)
+        self.assertEqual((rules, skipped), ([("Git Hub", "GitHub"), ("翻例", "範例"), ("原始黑體", "思源黑體")], []))
+        code, said = tool("apply_vocab.py", self.put("in.srt", SRT), "--out", self.d / "out.srt", "--vocab", self.put("vocabulary.md", TABLE))
+        self.assertEqual(code, 0, said)
+        self.assertIn("2 段有替換", said)
+        self.assertNotIn("看不懂", said)
+        text = (self.d / "out.srt").read_text(encoding="utf-8")
+        self.assertIn("我用 GitHub 和範例，", text)
+        self.assertIn("思源黑體很好看。", text)
+
+    def test_the_line_formats_still_work_and_can_be_mixed_with_a_table(self):
+        mixed = "# 註解\nGit Hub=>GitHub\n翻例\t範例\n\n| 原始黑體 | 思源黑體 |\n| a|b=>c |\n3:很好看=>很漂亮\n"
+        rules, skipped = apply_vocab.parse_rules(mixed)
+        self.assertEqual(rules, [("Git Hub", "GitHub"), ("翻例", "範例"), ("原始黑體", "思源黑體"), ("| a|b", "c |"), ("3:很好看", "很漂亮")])
+        self.assertEqual(skipped, [])
+        self.assertEqual(apply_vocab.parse_rules("| 聽錯 | 正確 |\n|---|---|\n")[0], [])              # 只有標題列：沒有規則，也不算看不懂
+        self.assertEqual(apply_vocab.parse_rules("| 只有一格 |\n| | 空的 |\n隨便一行\n"), ([], [1, 2, 3]))
+
+    def test_nothing_readable_stops_instead_of_writing_an_unchanged_copy(self):
+        source = self.put("in.srt", SRT)
+        for name, text in (("list.md", "- Git Hub 要寫成 GitHub\n- 翻例 是 範例\n"), ("one-cell.md", "| Git Hub |\n| 翻例 |\n")):
+            code, said = tool("apply_vocab.py", source, "--out", self.d / (name + ".srt"), "--vocab", self.put(name, text))
+            self.assertEqual(code, 2, said)
+            self.assertIn("一條規則都讀不出來", said)
+            self.assertFalse((self.d / (name + ".srt")).exists())
+        code, said = tool("apply_vocab.py", source, "--out", self.d / "partly.srt", "--vocab", self.put("partly.md", "Git Hub=>GitHub\n看不懂的一行\n"))
+        self.assertEqual(code, 0, said)                                              # 讀得到幾條：照做，看不懂的那行提醒
+        self.assertIn("第 2 行看不懂", said)
+        code, said = tool("apply_vocab.py", source, "--out", self.d / "empty.srt", "--vocab", self.put("empty.md", "# 只有註解\n\n"))
+        self.assertEqual(code, 0, said)
+
+    def test_the_other_readers_of_the_vocabulary_understand_the_table_too(self):
+        vocab = self.put("vocabulary.md", TABLE)
+        self.assertEqual(review_subtitle_terms.read_terms(vocab, []), ["Git Hub", "GitHub", "翻例", "範例", "原始黑體", "思源黑體"])
+        clean = self.put("clean.srt", SRT)
+        code, said = tool("subtitle_lint.py", clean, "--vocab", vocab)
+        self.assertEqual(code, 1, said)                                              # 表格讀到了：字幕裡還留著聽錯的寫法，擋
+        self.assertIn("Git Hub", said)
+
+
+class AuditWithSeveralRegisters(Folder):
+    """T9-2：長片用草稿資料夾登記、短片用 short-tmp 登記，稽核只收一個 --book 時另一邊全被列成來路不明。"""
+
+    def deliver(self, book: str, name: str) -> Path:
+        clean = self.put(f"{book}/{name}", SRT.replace("很好看", f"很好看{name[0]}"))
+        raw = self.put(f"{book}/{name}.raw.srt", RAW.replace("很好看", f"很好看{name[0]}"))
+        self.assertEqual(tool("subtitle_gate.py", clean, "--raw", raw)[0], 0)
+        final = self.d / "projects" / "film" / ("short" if "short" in book else "")
+        final.mkdir(parents=True, exist_ok=True)
+        code, said = tool("outputs.py", "copy", clean, final, "--book", self.d / book)
+        self.assertEqual(code, 0, said)
+        return final / name
+
+    def setUp(self):
+        super().setUp()
+        self.long = self.deliver("drafts/ying", "long.srt")
+        self.one = self.deliver("drafts/ying/short-s1", "a-short.srt")
+        self.two = self.deliver("drafts/ying/short-s2", "b-short.srt")
+        self.final = self.d / "projects" / "film"
+
+    def test_one_register_leaves_the_others_unaccounted_and_says_what_to_do(self):
+        code, said = tool("outputs.py", "audit", self.final, "--book", self.d / "drafts/ying/short-s1")
+        self.assertEqual(code, 1, said)
+        self.assertIn("讀了 1 份交付登記", said)
+        self.assertIn("[FAIL] long.srt", said)
+        self.assertIn("--book 可以重複", said)
+        self.assertIn("共同的上層資料夾", said)
+
+    def test_every_register_can_be_named(self):
+        code, said = tool("outputs.py", "audit", self.final, "--book", self.d / "drafts/ying/short-s1",
+                          "--book", self.d / "drafts/ying/short-s2", "--book", self.d / "drafts/ying")
+        self.assertEqual(code, 0, said)
+        self.assertIn("3 個影片或字幕都有來歷", said)
+        self.assertIn("讀了 3 份交付登記", said)
+
+    def test_the_folder_above_them_is_enough(self):
+        code, said = tool("outputs.py", "audit", self.final, "--book", self.d / "drafts/ying")
+        self.assertEqual(code, 0, said)
+        self.assertIn("讀了 3 份交付登記", said)
+        code, said = tool("outputs.py", "audit", self.final, "--book", self.d / "drafts", "--json")
+        told = json.loads(said)
+        self.assertEqual((code, told["ok"], len(told["registers"]), len(told["accounted"])), (0, True, 3, 3))
+
+    def test_a_file_nobody_registered_is_still_caught_and_a_missing_book_is_an_error(self):
+        (self.final / "sneaked.srt").write_text(SRT.replace("很好看", "偷放的"), encoding="utf-8")
+        code, said = tool("outputs.py", "audit", self.final, "--book", self.d / "drafts/ying")
+        self.assertEqual(code, 1, said)
+        self.assertIn("[FAIL] sneaked.srt", said)
+        self.assertNotIn("[FAIL] long.srt", said)
+        self.assertEqual(tool("outputs.py", "audit", self.final, "--book", self.d / "drafts/ying", "--book", self.d / "nowhere")[0], 2)
+        deep = self.d / "drafts" / "a" / "b" / "c"                                   # 太深的不找：只往下兩層
+        deep.mkdir(parents=True)
+        shutil.copy(str(self.d / "drafts/ying" / outputs.MANIFEST), str(deep / outputs.MANIFEST))
+        self.assertNotIn("c", [p.parent.name for p in outputs.manifests_under(self.d / "drafts")])
+        self.assertEqual([p.parent.name for p in outputs.manifests_under(self.d / "drafts" / "a")], ["c"])
+
+
+def words_at(text: str, start: float = 0.0, step: float = 0.2, pauses: dict | None = None):
+    """一個字一個 word、一個接一個（沒有停頓）；pauses={第幾個字後面: 多停幾秒}。"""
+    found, at = [], start
+    for number, char in enumerate(text):
+        found.append({"word": char, "start": round(at, 3), "end": round(at + step, 3)})
+        at += step + (pauses or {}).get(number, 0.0)
+    return found
+
+
+def pieces(words):
+    return ["".join(word["word"] for word in chunk) for chunk in resegment.resegment(words, [])]
+
+
+class HardCutsLookForAPause(unittest.TestCase):
+    """T7-7：沒有標點的聽寫（本機引擎常這樣）只能硬切；先找停頓，不要切在長度剛好到的那個字。"""
+    TEXT = "今天我們要來聊一聊河南話裡面幾個很有意思的典型用語還有動物的名稱"
+
+    def test_with_no_pause_anywhere_it_still_has_to_cut_by_length(self):
+        cut = pieces(words_at(self.TEXT, step=0.12))
+        self.assertGreater(len(cut), 1)
+        self.assertEqual("".join(cut), self.TEXT)
+
+    def test_a_pause_right_after_the_length_limit_is_where_it_cuts(self):
+        self.assertTrue(pieces(words_at(self.TEXT, step=0.12))[0].endswith("典型"))     # 沒有停頓：切在長度到的地方，「典型｜用語」
+        at = self.TEXT.index("有意思的") + 3                                          # 「…很有意思的｜典型用語…」：超過上限之後第一個停頓
+        words = words_at(self.TEXT, step=0.12, pauses={at: 0.3})
+        cut = pieces(words)
+        self.assertEqual("".join(cut), self.TEXT)
+        self.assertTrue(cut[0].endswith("很有意思的"), cut)
+        self.assertNotIn(1, resegment.risky_hard_cuts(resegment.resegment(words, []), words, []))    # 切在停頓上：不列成可能切斷詞
+
+    def test_a_pause_a_few_characters_back_is_preferred_to_cutting_mid_word(self):
+        at = self.TEXT.index("幾個") + 1                                              # 停頓在長度上限之前幾個字
+        plain = pieces(words_at(self.TEXT, step=0.12))
+        self.assertFalse(any(piece.endswith("幾個") for piece in plain), plain)
+        cut = pieces(words_at(self.TEXT, step=0.12, pauses={at: 0.3}))
+        self.assertEqual("".join(cut), self.TEXT)
+        self.assertTrue(cut[0].endswith("幾個"), cut)
+
+    def test_pause_back_keeps_a_lead_and_respects_brackets(self):
+        buf = words_at("一二三四五六七八九十", pauses={1: 0.4, 6: 0.2})
+        self.assertEqual(resegment.pause_back(buf), 6)                                # 第 2 個字後面停更久，但前面留不到 4 個字
+        self.assertEqual(resegment.pause_back(words_at("一二三四五六七八九十")), -1)
+        inside = words_at("一二三四五《六七八九十", pauses={7: 0.3})
+        self.assertEqual(resegment.pause_back(inside), -1)                            # 書名號還沒關：不切進去
+
+
+def tone(talk, seconds, rate=16000):
+    return array("h", (int(12000 * math.sin(2 * math.pi * 300 * i / rate)) if any(a <= i / rate < b for a, b in talk) else 0
+                       for i in range(int(rate * seconds))))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class OnsetCoverage(Folder):
+    """T7-7：真人錄音的逐詞起點只量得到 15%，報告卻只印中位數，看起來像結論。"""
+
+    def run_check(self, words):
+        sound = self.d / "talk.wav"
+        with wave.open(str(sound), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(16000)
+            samples = tone([(2, 6), (10, 14)], 16)
+            if sys.byteorder == "big":
+                samples.byteswap()
+            handle.writeframes(samples.tobytes())
+        book = self.put("words.json", json.dumps({"words": words}, ensure_ascii=False))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = onsets.main([str(sound), "--words", str(book)])
+        note = json.loads((self.d / "onset-check" / "word-onsets.json").read_text(encoding="utf-8"))
+        return code, out.getvalue() + err.getvalue(), note, (self.d / "onset-check" / "word-onsets.md").read_text(encoding="utf-8")
+
+    def test_low_coverage_is_called_out(self):
+        running = [{"word": f"詞{k}", "start": 2.0 + k * 0.3, "end": 2.3 + k * 0.3} for k in range(12)]        # 只有第一個在停頓之後
+        code, said, note, sheet = self.run_check(running)
+        self.assertEqual(code, 0)
+        self.assertEqual((note["stats"]["measured"], note["stats"]["words"]), (1, 12))
+        self.assertAlmostEqual(note["stats"]["coverage"], 1 / 12, places=3)
+        self.assertIn("覆蓋率 8%", said)
+        self.assertIn("[WARN] 覆蓋率只有 8%", said)
+        self.assertIn("結論不可靠", said)
+        self.assertIn("覆蓋率低", sheet)
+
+    def test_good_coverage_is_not_warned_about(self):
+        code, said, note, sheet = self.run_check([{"word": "大家", "start": 2.0, "end": 2.4}, {"word": "今天", "start": 10.0, "end": 10.4}])
+        self.assertEqual((code, note["stats"]["coverage"]), (0, 1.0))
+        self.assertIn("覆蓋率 100%", said)
+        self.assertNotIn("覆蓋率只有", said)
+        self.assertNotIn("覆蓋率低", sheet)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FIELD_TEST_T7_T9_PY_F214384EF4
+
+# video-processing-automation/tests/test_follow_face.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_follow_face.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_follow_face.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FOLLOW_FACE_PY_D3240655B9'
+"""直式版跟著臉裁切（make_vertical.py --follow-face、face_follow.py）。
+
+偵測器是可以換掉的：這裡全部用假的偵測結果（一個會移動的「臉框」），不載入 OpenCV、不用真人素材。
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import face_follow as ff  # noqa: E402
+import make_vertical  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+W, H, CROP, RATE = 1920, 1080, 608, 30
+
+
+def frames(seconds, rate=RATE):
+    return [k / rate for k in range(int(seconds * rate))]
+
+
+def face(cx, size=200, cy=400):
+    return (cx - size / 2, cy - size / 2, size, size)
+
+
+def samples(centre_at, seconds, rate=5):
+    """centre_at(t) 回臉的中心（或 None＝沒偵測到、或一串臉框）。"""
+    out = []
+    for k in range(int(seconds * rate)):
+        t = k / rate
+        c = centre_at(t)
+        out.append((t, [] if c is None else (c if isinstance(c, list) else [face(c)])))
+    return out
+
+
+def centres(plan):
+    return [left + CROP / 2 for left in plan["lefts"]]
+
+
+def speeds(times, lefts):
+    return [abs(b - a) / (t1 - t0) for a, b, t0, t1 in zip(lefts, lefts[1:], times, times[1:])]
+
+
+class PlanTests(unittest.TestCase):
+    def test_crop_is_nine_by_sixteen_and_even(self):
+        self.assertEqual(ff.crop_width(1920, 1080, 1080, 1920), 608)
+        self.assertEqual(ff.crop_width(1280, 720, 1080, 1920) % 2, 0)
+
+    def test_still_face_gives_a_still_box_on_the_face(self):
+        times = frames(4)
+        plan = ff.plan_track(times, samples(lambda t: 1200, 4), [], W, CROP)
+        self.assertEqual(len(set(plan["lefts"])), 1)
+        self.assertAlmostEqual(centres(plan)[0], 1200, delta=2)
+
+    def test_small_wobble_inside_the_dead_zone_does_not_move_the_box(self):
+        times = frames(6)
+        wobble = lambda t: 960 + (20 if int(t * 5) % 2 else -20)       # noqa: E731
+        plan = ff.plan_track(times, samples(wobble, 6), [], W, CROP)
+        self.assertEqual(len(set(plan["lefts"])), 1, "±20 像素的晃動在死區（框寬 8%＝49 像素）裡，框不該動")
+
+    def test_box_follows_a_slow_move_smoothly(self):
+        times = frames(10)
+        plan = ff.plan_track(times, samples(lambda t: 700 + 50 * t, 10), [], W, CROP)      # 每秒 50 像素
+        c = centres(plan)
+        self.assertGreater(c[-1] - c[0], 300)
+        self.assertLessEqual(abs(c[-1] - 1190) - 2, 0.08 * CROP + 50 * 0.6, "落後不超過死區加一點平滑的延遲")
+        steps = [b - a for a, b in zip(c, c[1:])]
+        self.assertTrue(all(step >= 0 for step in steps), "臉一路往右，框不該往回抖")
+        self.assertLessEqual(max(steps), 6, "一格最多挪幾個像素，不是一跳一跳的")
+
+    def test_speed_is_capped_when_the_face_jumps_without_a_cut(self):
+        times = frames(8)
+        dash = lambda t: 400 if t < 2 else min(1500, 400 + (t - 2) * 1000)      # noqa: E731  一秒多衝過半個畫面（同一張臉）
+        plan = ff.plan_track(times, samples(dash, 8), [], W, CROP, max_speed=0.1)
+        self.assertGreater(centres(plan)[-1], 1300)
+        stats = ff.summarize(times, plan, [], W, CROP)
+        self.assertLessEqual(stats["max_speed_share"], 0.1, "印出來的最大速度不可以超過上限")
+        self.assertGreater(stats["max_speed_share"], 0.08)
+        for k in range(15, len(times)):                                   # 任何半秒內走的距離都不超過上限
+            self.assertLessEqual(abs(plan["lefts"][k] - plan["lefts"][k - 15]), 0.1 * W * 0.5 + 2)
+
+    def test_scene_cut_jumps_straight_to_the_new_place(self):
+        times = frames(6)
+        plan = ff.plan_track(times, samples(lambda t: 400 if t < 3 else 1500, 6), [3.0], W, CROP)
+        c = centres(plan)
+        at = times.index(3.0)
+        self.assertAlmostEqual(c[at - 1], 400, delta=2)
+        self.assertAlmostEqual(c[at], 1500, delta=2)
+        self.assertEqual(len(set(plan["lefts"][at:])), 1)
+        self.assertEqual(ff.summarize(times, plan, [3.0], W, CROP)["max_speed_px"], 0.0, "換鏡頭那一跳不算移動速度")
+
+    def test_short_miss_keeps_the_last_place(self):
+        times = frames(6)
+        plan = ff.plan_track(times, samples(lambda t: None if 2 <= t < 4 else 1300, 6), [], W, CROP)
+        self.assertEqual(len(set(plan["lefts"])), 1)
+        stats = ff.summarize(times, plan, [], W, CROP)
+        self.assertEqual(stats["centred"], [])
+        self.assertLess(stats["face_share"], 1)
+
+    def test_long_miss_falls_back_to_the_middle_and_is_reported(self):
+        times = frames(12)
+        plan = ff.plan_track(times, samples(lambda t: 1400 if t < 2 else None, 12), [], W, CROP, lost_after=3.0)
+        c = centres(plan)
+        self.assertAlmostEqual(c[times.index(4.0)], 1400, delta=2)       # 還沒超過 3 秒：留在原地
+        self.assertAlmostEqual(c[-1], 960, delta=0.08 * CROP + 2)        # 之後慢慢回到中間（到死區邊緣）
+        stats = ff.summarize(times, plan, [], W, CROP)
+        self.assertEqual(len(stats["centred"]), 1)
+        self.assertAlmostEqual(stats["centred"][0][0], 5.0, delta=0.21)
+        self.assertTrue(all(step <= 0.2 * W / RATE + 2 for step in (abs(b - a) for a, b in zip(c, c[1:]))))
+
+    def test_no_face_at_all_stays_in_the_middle(self):
+        times = frames(3)
+        plan = ff.plan_track(times, samples(lambda t: None, 3), [], W, CROP)
+        self.assertEqual(set(plan["lefts"]), {(W - CROP) // 2})
+        stats = ff.summarize(times, plan, [], W, CROP)
+        self.assertEqual((stats["with_face"], stats["face_share"]), (0, 0.0))
+        self.assertEqual(stats["centred"], [[0.0, round(times[-1], 2)]])
+
+    def test_face_that_shows_up_soon_after_a_cut_is_framed_from_the_cut(self):
+        times = frames(4)
+        plan = ff.plan_track(times, samples(lambda t: None if t < 0.6 else 500, 4), [], W, CROP)
+        self.assertAlmostEqual(centres(plan)[0], 500, delta=2)
+
+    def test_box_never_leaves_the_picture(self):
+        times = frames(6)
+        for place in (10, 1915):
+            plan = ff.plan_track(times, samples(lambda t: place, 6), [], W, CROP)
+            self.assertTrue(all(0 <= left <= W - CROP for left in plan["lefts"]))
+            self.assertTrue(all(left % 2 == 0 for left in plan["lefts"]))
+        self.assertEqual(ff.plan_track(times, samples(lambda t: 10, 6), [], W, CROP)["lefts"][0], 0)
+        self.assertEqual(ff.plan_track(times, samples(lambda t: 1915, 6), [], W, CROP)["lefts"][0], W - CROP)
+
+    def test_two_faces_pick_and_then_stay_with_the_same_one(self):
+        times = frames(6)
+        big, small = face(500, 300), face(1400, 150)
+        both = samples(lambda t: [big, small] if t < 3 else [face(500, 180), face(1400, 280)], 6)   # 後半大小互換
+        for pick, wanted in (("largest", 500), ("right", 1400), ("left", 500), ("center", 1400)):
+            plan = ff.plan_track(times, both, [], W, CROP, pick=pick)
+            self.assertAlmostEqual(centres(plan)[0], wanted, delta=2, msg=pick)
+            self.assertEqual(len(set(plan["lefts"])), 1, f"{pick}：選了之後跟同一張，不因為大小互換就跳到另一個人")
+            self.assertEqual(plan["many"], len(both))
+
+    def test_both_means_give_up_cropping_when_two_faces_are_common(self):
+        times = frames(4)
+        two = ff.plan_track(times, samples(lambda t: [face(500), face(1400)], 4), [], W, CROP)
+        self.assertTrue(ff.too_many_faces(two))
+        rare = ff.plan_track(times, samples(lambda t: [face(500), face(1400)] if t < 0.2 else 500, 4), [], W, CROP)
+        self.assertFalse(ff.too_many_faces(rare))
+
+    def test_track_record_is_one_row_per_second(self):
+        times = frames(5)
+        plan = ff.plan_track(times, samples(lambda t: None if t >= 3 else 800, 5), [], W, CROP)
+        track = ff.summarize(times, plan, [], W, CROP)["track"]
+        self.assertEqual([row["t"] for row in track], [0, 1, 2, 3, 4, 5][:len(track)])
+        self.assertEqual([row["face"] for row in track[:5]], [True, True, True, False, False])
+        self.assertEqual(set(track[0].keys()), {"t", "x", "face", "centred"})
+
+    def test_commands_are_written_only_when_the_box_moves(self):
+        text = ff.sendcmd_text([0, 1 / 30, 2 / 30, 3 / 30], [100, 100, 104, 104])
+        self.assertEqual(len(text.strip().splitlines()), 1)
+        self.assertIn("crop x 104;", text)
+        self.assertLess(float(text.split()[0]), 2 / 30)
+        self.assertEqual(ff.sendcmd_text([0, 1], [8, 8]), "")
+
+
+class LockTests(unittest.TestCase):
+    """實測（2027-01-01）：主角的臉離開畫面、旁邊還有別人時，不可以自己改跟別人。"""
+
+    def leaving(self):
+        """主角在右邊（x 約 1100），11 秒後走出畫面；11.8 秒起畫面最左邊出現另一張臉。"""
+        def at(t):
+            if t < 8:
+                return [face(1100, 210, 200)]
+            if t < 11:
+                return [face(1100, 210, 100), face(200, 230, 450)]
+            if t < 11.8:
+                return None
+            return [face(80, 170, 250)]
+        return samples(at, 15)
+
+    def test_the_box_does_not_go_to_the_other_person(self):
+        times = frames(15)
+        plan = ff.plan_track(times, self.leaving(), [], W, CROP)
+        c = centres(plan)
+        self.assertAlmostEqual(c[times.index(13.0)], 1100, delta=3, msg="臉不見之後先留在原地")
+        self.assertGreater(min(c), 900, "框不可以橫移到畫面左邊那個人")
+        self.assertLess(c[-1], 1060, "超過時限開始退回置中")
+        stats = ff.summarize(times, plan, [], W, CROP)
+        self.assertEqual(len(stats["lost"]), 1)
+        self.assertAlmostEqual(stats["lost"][0][0], 11.0, delta=0.21)
+        self.assertEqual(len(stats["centred"]), 1)
+        self.assertAlmostEqual(stats["centred"][0][0], 14.0, delta=0.21)
+        self.assertEqual([e["what"] for e in stats["events"]], ["picked"])
+        self.assertEqual(stats["events"][0]["where"], "畫面中間")
+        self.assertLess(stats["face_share"], 0.8, "別人的臉不算「看得到鎖定的那張」")
+
+    def test_relock_switches_and_says_when_and_why(self):
+        times = frames(15)
+        plan = ff.plan_track(times, self.leaving(), [], W, CROP, relock=True)
+        events = ff.summarize(times, plan, [], W, CROP)["events"]
+        self.assertEqual([e["what"] for e in events], ["picked", "switched"])
+        self.assertAlmostEqual(events[1]["t"], 14.0, delta=0.21)
+        self.assertEqual(events[1]["where"], "畫面左側")
+        self.assertIn("秒沒出現", events[1]["why"])
+        self.assertLess(centres(plan)[-1], 700)
+
+    def test_same_face_needs_to_be_near_and_of_similar_size(self):
+        locked = face(1000, 200)
+        self.assertIsNotNone(ff.same_face([face(1100, 210)], locked, 0.2))
+        self.assertIsNone(ff.same_face([face(100, 200)], locked, 0.2), "在畫面另一邊")
+        self.assertIsNone(ff.same_face([face(1000, 60)], locked, 0.2), "小太多")
+        self.assertIsNotNone(ff.same_face([face(1500, 200)], locked, 2.0), "隔久一點可以移得遠一些")
+        self.assertIsNone(ff.same_face([face(100, 200)], locked, 30.0), "隔再久也有上限")
+
+    def test_the_same_face_coming_back_where_it_left_is_followed_again(self):
+        times = frames(10)
+        plan = ff.plan_track(times, samples(lambda t: None if 2 <= t < 4 else [face(1300, 200), face(300, 260)], 10), [], W, CROP)
+        self.assertEqual(len(set(plan["lefts"])), 1)
+        self.assertEqual(ff.summarize(times, plan, [], W, CROP)["centred"], [])
+
+    def test_a_new_shot_picks_again(self):
+        times = frames(8)
+        plan = ff.plan_track(times, samples(lambda t: 1300 if t < 4 else 400, 8), [4.0], W, CROP)
+        events = ff.summarize(times, plan, [4.0], W, CROP)["events"]
+        self.assertEqual([(e["what"], e["where"]) for e in events], [("picked", "畫面右側"), ("picked", "畫面左側")])
+
+    def test_last_second_of_the_track_is_not_marked_faceless(self):
+        for seconds in (4, 4.5, 14.52):
+            times = frames(seconds)
+            plan = ff.plan_track(times, samples(lambda t: 900, seconds), [], W, CROP)
+            track = ff.summarize(times, plan, [], W, CROP)["track"]
+            self.assertTrue(all(row["face"] for row in track), seconds)
+            self.assertLessEqual(track[-1]["t"], times[-1])
+
+
+def call(*argv, **fakes):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = make_vertical.main([str(a) for a in argv], **fakes)
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class RenderTests(unittest.TestCase):
+    """真的裁一支合成的片：白色方塊從左移到右，假的偵測結果回報方塊的位置。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.desk = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.desk.name)
+        cls.source = cls.dir / "wide.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=640x360:r=30:d=4",
+                        "-f", "lavfi", "-i", "sine=f=440:d=4", "-f", "lavfi", "-i", "color=c=white:s=100x100:r=30:d=4",
+                        "-filter_complex", "[0:v][2:v]overlay=x='80+t*100':y=130[v]",
+                        "-map", "[v]", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", str(cls.source)], check=True)
+        cls.fake = [(k / 5, [(80.0 + k / 5 * 100, 70.0, 100.0, 100.0)]) for k in range(20)]   # 方塊的框（只有水平位置是真的；垂直放在上半部，像一般的半身景）
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.desk.cleanup()
+
+    def probe(self, path, entries):
+        return subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", entries,
+                               "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_default_mode_is_untouched_and_does_not_crop(self):
+        out = self.dir / "plain.mp4"
+        code, said, _ = call(self.source, "--out", out, "--width", 180, "--height", 320)
+        self.assertEqual(code, 0)
+        self.assertIn("內容未裁切", said)
+        self.assertFalse((self.dir / "plain.mp4.crop-track.json").exists())
+
+    def test_follow_face_keeps_frames_sound_and_writes_the_track(self):
+        out = self.dir / "follow.mp4"
+        code, said, err = call(self.source, "--follow-face", "--out", out, "--width", 180, "--height", 320,
+                               samples=self.fake, cuts=[])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.probe(out, "stream=width,height,nb_read_packets"), "180,320,120")
+        self.assertEqual(self.probe(self.source, "stream=nb_read_packets"), "120")
+        codec = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name,duration",
+                                "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip().split(",")
+        self.assertEqual(codec[0], "aac")
+        self.assertAlmostEqual(float(codec[1]), 4.0, delta=0.1)
+        note = json.loads((self.dir / "follow.mp4.crop-track.json").read_text(encoding="utf-8"))
+        self.assertEqual((note["format"], note["frames"], note["face_share"]), ("crop-track/1", 120, 1.0))
+        self.assertEqual(note["crop_width"], ff.crop_width(640, 360, 180, 320))
+        xs = [row["x"] for row in note["track"]]
+        self.assertGreater(xs[-1], xs[0] + 150, "框跟著方塊往右")
+        self.assertNotIn("image", json.dumps(note))
+        self.assertIn("看得到跟的那張臉的取樣", said)
+        self.assertIn("目標消失：沒有；退回置中：沒有；換追蹤對象：沒有", said)
+        # 方塊一直在框裡：每一秒抽一格，框的正中央那一行要看得到白色
+        for second in (0.5, 2.0, 3.5):
+            shot = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(second), "-i", str(out), "-frames:v", "1",
+                                   "-vf", "scale=18:32,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+            row = shot[18 * 16:18 * 17]
+            self.assertGreater(max(row[4:14]), 150, f"{second} 秒：方塊不在框的中間")
+
+    def test_no_face_warns_and_centres(self):
+        out = self.dir / "none.mp4"
+        code, _, err = call(self.source, "--follow-face", "--out", out, "--width", 180, "--height", 320,
+                            samples=[(t, []) for t, _ in self.fake], cuts=[])
+        self.assertEqual(code, 0)
+        self.assertIn("都沒有偵測到臉", err)
+        self.assertIn("退回置中", err)
+        note = json.loads((self.dir / "none.mp4.crop-track.json").read_text(encoding="utf-8"))
+        self.assertEqual({row["x"] for row in note["track"]}, {(640 - note["crop_width"]) // 4 * 2})
+
+    def test_pick_both_falls_back_to_the_default_mode(self):
+        out = self.dir / "both.mp4"
+        two = [(t, [(100.0, 100.0, 80.0, 80.0), (450.0, 100.0, 80.0, 80.0)]) for t, _ in self.fake]
+        code, said, _ = call(self.source, "--follow-face", "--pick", "both", "--out", out, "--width", 180, "--height", 320,
+                             samples=two, cuts=[])
+        self.assertEqual(code, 0)
+        self.assertIn("改用預設的縮小補背景模式", said)
+        self.assertIn("內容未裁切", said)
+        self.assertFalse((self.dir / "both.mp4.crop-track.json").exists())
+
+    def test_two_faces_prints_which_one(self):
+        out = self.dir / "two.mp4"
+        two = [(t, [(105.0, 60.0, 110.0, 110.0), (450.0, 100.0, 80.0, 80.0)]) for t, _ in self.fake]
+        code, said, _ = call(self.source, "--follow-face", "--out", out, "--width", 180, "--height", 320, samples=two, cuts=[])
+        self.assertEqual(code, 0)
+        self.assertIn("兩張以上的臉", said)
+        self.assertIn("最大的那張", said)
+        self.assertIn("在畫面左側（中心 x=160", said)
+
+    def test_burned_subtitles_are_warned_about(self):
+        burned = self.dir / "burned.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(self.source), "-c", "copy",
+                        "-metadata", "comment=gate-passed gate=subtitle srt=abc", str(burned)], check=True)
+        code, _, err = call(burned, "--follow-face", "--out", self.dir / "b9.mp4", "--width", 180, "--height", 320,
+                            samples=self.fake, cuts=[])
+        self.assertEqual(code, 0)
+        self.assertIn("先裁切、再燒字幕", err)
+
+    def test_source_already_narrow_is_refused(self):
+        tall = self.dir / "tall.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=180x320:r=30:d=1",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(tall)], check=True)
+        code, _, err = call(tall, "--follow-face", "--out", self.dir / "t9.mp4", "--width", 180, "--height", 320, samples=[], cuts=[])
+        self.assertEqual(code, 2)
+        self.assertIn("沒有東西可以左右裁", err)
+
+    def test_missing_model_is_exit_two_and_nothing_is_downloaded(self):
+        old = {k: os.environ.get(k) for k in ("AI_ROOT", "MEDIA_KIT_HOME", ff.YUNET_ENV)}
+        os.environ.pop("AI_ROOT", None)
+        os.environ.pop(ff.YUNET_ENV, None)
+        os.environ["MEDIA_KIT_HOME"] = str(self.dir / "no-kit")
+        try:
+            code, _, err = call(self.source, "--follow-face", "--out", self.dir / "m9.mp4", "--width", 180, "--height", 320)
+        finally:
+            for key, value in old.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        self.assertEqual(code, 2)
+        self.assertIn("不下載模型", err)
+        self.assertFalse((self.dir / "m9.mp4").exists())
+
+    def test_bad_option_values_are_refused(self):
+        code, _, err = call(self.source, "--follow-face", "--deadzone", "0.9", "--out", self.dir / "x9.mp4", samples=self.fake, cuts=[])
+        self.assertEqual(code, 2)
+
+
+class DocumentTests(unittest.TestCase):
+    def test_documents_say_default_is_not_cropping(self):
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        short = (SKILL / "references" / "short-video.md").read_text(encoding="utf-8")
+        for text in (skill, short):
+            self.assertIn("--follow-face", text)
+            self.assertIn("預設不裁切", text)
+        for word in ("螢幕錄影", "先裁", "不存"):
+            self.assertIn(word, short)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FOLLOW_FACE_PY_D3240655B9
+
 # video-processing-automation/tests/test_font_widths.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_font_widths.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_font_widths.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FONT_WIDTHS_PY_096BE01C25'
@@ -19975,8 +23852,9 @@ class FakeOriginals(Folder):
             fake = self.d / name
             fake.write_bytes(text.encode("utf-8"))
             code, said = self.gate(clean, "--raw", fake)
-            self.assertEqual(code, 2, name + said)
+            self.assertEqual(code, 1, name + said)                       # 一字未改本身合法，但這份以前拿真的原稿比過、沒過：拒絕降級
             self.assertIn("只差空白與換行也算", said)
+            self.assertIn("--downgrade-reason", said)
         note = subtitle_gate.read_note(subtitle_gate.record_path(clean))
         self.assertEqual((note["passed"], note["raw"]), (False, "raw.srt"), "紀錄沒有被假原稿改寫")
         self.assertEqual(self.gate("--status", clean)[0], 1)
@@ -20392,10 +24270,35 @@ class GateLevels(Folder):
         self.assertEqual(code, 2, said)
         self.assertIn("拿自己比自己", said)
         self.assertFalse(subtitle_gate.record_path(own).exists())
-        code, said = self.gate(own, "--raw", self.put("copy.srt", GOOD))    # 內容一模一樣的另一個檔
-        self.assertEqual(code, 2, said)
         code, said = self.gate(own, "--pair", own)
         self.assertEqual(code, 2, said)
+        code, said = self.gate(own, "--pair", self.put("same.en.srt", GOOD))
+        self.assertEqual(code, 2, said)
+
+    def test_a_subtitle_that_needed_no_changes_passes_but_not_as_compared(self):
+        """實測 T7-7：清字之後一字未改，--raw 給的那份內容相同。合法結果，回 0 並註明；層級是 structure，不是 raw。"""
+        own = self.put("clean.srt", GOOD)
+        for name, text in (("vocab.srt", GOOD), ("spaced.srt", GOOD.replace("\n", " \n")), ("crlf.srt", GOOD.replace("\n", "\r\n"))):
+            code, said = self.gate(own, "--raw", self.put(name, text))
+            self.assertEqual(code, 0, said)
+            self.assertIn("一字未改是合法的結果", said)
+            self.assertIn("--allow-unchecked", said)
+            note = subtitle_gate.read_note(subtitle_gate.record_path(own))
+            self.assertEqual((note["passed"], note["level"], note["raw_compared"], note["raw"], note["raw_sha256"], note["unchanged_from"]),
+                             (True, "structure", False, None, None, name))
+        self.assertTrue(subtitle_gate.state(own)[0])                     # 可以燒
+        self.assertFalse(subtitle_gate.state(own, "raw")[0])             # 交付要的那一層沒有
+        code, said = self.gate("--status", own)
+        self.assertEqual(code, 1, said)
+        code, said = self.gate("--status", own, "--require", "structure")
+        self.assertEqual(code, 0, said)
+        self.assertIn("一字未改", said)
+        final = self.d / "01_Final_Output"
+        final.mkdir()
+        code, said = self.tool("outputs.py", "copy", own, final, "--book", self.d)
+        self.assertEqual(code, 3, said)                                  # 交付仍要寫理由
+        code, said = self.tool("outputs.py", "copy", own, final, "--book", self.d, "--allow-unchecked", "清字後一字未改沒有另一份可比")
+        self.assertEqual(code, 0, said)
 
     def test_status_tells_the_level(self):
         clean, raw = self.put("a.srt", GOOD), self.put("a.raw.srt", RAW)
@@ -20712,10 +24615,13 @@ class LintGaps(Folder):
         self.assertIn("詞組可能被拆開", self.lint(mixed)[1])          # 中文字幕照舊提醒
 
     def test_an_unreadable_vocabulary_stops(self):
-        """L14：詞彙表寫成 Markdown 表格時載到 0 條規則，檢查照樣通過。"""
+        """L14：詞彙表一條規則都讀不出來時，檢查不可以照樣通過。Markdown 表格現在讀得懂（2027-01-01），照規則查。"""
         cue = "1\n00:00:01,000 --> 00:00:03,000\n今天天器很好\n"
         table = self.put("vocab.md", "# 詞彙\n\n| 錯 | 對 |\n| --- | --- |\n| 天器 | 天氣 |\n")
         code, said = self.lint(cue, "--vocab", table)
+        self.assertEqual(code, 1, said)
+        self.assertIn("天器", said)
+        code, said = self.lint(cue, "--vocab", self.put("list.md", "# 詞彙\n\n- 天器 要寫成 天氣\n"))
         self.assertEqual(code, 2, said)
         self.assertIn("讀不到任何一條規則", said)
         code, said = self.lint(cue, "--vocab", self.put("ok.md", "# 詞彙\n天器=>天氣\n"))
@@ -21319,28 +25225,32 @@ class UnusedFlagWarnings(unittest.TestCase):
 
     def test_fresh_context_with_another_engine_is_called_out(self):
         for engine in ("whisper.cpp", "macwhisper", "groq"):
-            notes = self.notes("--local-fresh-context", "--engine", engine)
+            notes = self.notes("--local-carry-context", "--engine", engine)
             self.assertEqual(len(notes), 1, engine)
             self.assertIn(engine, notes[0])
-        self.assertEqual(self.notes("--local-fresh-context", "--engine", "faster-whisper"), [])
-        self.assertEqual(self.notes("--local-fresh-context"), [])       # auto：Groq 失敗時會用到
+        self.assertEqual(self.notes("--local-carry-context", "--engine", "faster-whisper"), [])
+        self.assertEqual(self.notes("--local-carry-context"), [])       # auto：Groq 失敗時會用到
+        for engine in ("whisper.cpp", "macwhisper", "groq", "whisperx", "faster-whisper"):
+            self.assertEqual(self.notes("--local-fresh-context", "--engine", engine), [], "舊旗標現在是預設，不再提醒")
         self.assertEqual(self.notes("--engine", "macwhisper"), [])
 
     def test_router_prints_the_warning(self):
         argv = ["transcribe_preferred", "in.wav", "--out", "o.srt", "--engine", "whisper.cpp",
-                "--local-fresh-context", "--dry-run"]
+                "--local-carry-context", "--dry-run"]
         err = io.StringIO()
         with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(err), \
                 mock.patch.object(transcribe_preferred, "whisper_cpp_route", return_value=0):
             self.assertEqual(transcribe_preferred.main(), 0)
-        self.assertIn("--local-fresh-context 只對 faster-whisper 有作用", err.getvalue())
+        self.assertIn("--local-carry-context 只對 faster-whisper 有作用", err.getvalue())
 
 
 class LocalContextSwitch(unittest.TestCase):
-    def test_default_keeps_engine_default_and_switch_turns_it_off(self):
-        self.assertEqual(transcribe_local.context_options(False), {})
-        self.assertEqual(transcribe_local.context_options(True), {"condition_on_previous_text": False})
+    def test_default_starts_fresh_and_the_switch_carries_the_context(self):
+        # 2027-01-01 起預設不帶前一段文字（原本相反）；--carry-context 才回到引擎自己的預設
+        self.assertEqual(transcribe_local.context_options(), {"condition_on_previous_text": False})
+        self.assertEqual(transcribe_local.context_options(False), {"condition_on_previous_text": False})
+        self.assertEqual(transcribe_local.context_options(True), {})
 
     def test_router_passes_the_switch_only_when_asked(self):
         def command(**extra):
@@ -21353,11 +25263,14 @@ class LocalContextSwitch(unittest.TestCase):
                 transcribe_preferred.faster_whisper_route(args)
             return calls[0]
 
-        self.assertNotIn("--fresh-context", command())
-        self.assertNotIn("--fresh-context", command(local_fresh_context=False))
-        self.assertIn("--fresh-context", command(local_fresh_context=True))
+        for given in (command(), command(local_carry_context=False), command(local_fresh_context=True)):
+            self.assertNotIn("--carry-context", given)
+            self.assertNotIn("--fresh-context", given)                  # 舊旗標現在是預設，不必再往下帶
+        self.assertIn("--carry-context", command(local_carry_context=True))
         parsed = transcribe_preferred.build_parser().parse_args(["in.wav", "--out", "o.srt"])
-        self.assertFalse(parsed.local_fresh_context)
+        self.assertFalse(parsed.local_carry_context)
+        old = transcribe_preferred.build_parser().parse_args(["in.wav", "--out", "o.srt", "--local-fresh-context"])
+        self.assertTrue(old.local_fresh_context)                        # 舊旗標照收
 
 
 if __name__ == "__main__":
@@ -22504,6 +26417,121 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8D8595
 
+# video-processing-automation/tests/test_mishear_review.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mishear_review.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mishear_review.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MISHEAR_REVIEW_PY_F21A350616'
+"""字幕術語確認表把個人聽錯詞表當成額外的詞彙來源（review_subtitle_terms.py --mishear）。用暫存資料夾裡的假表。"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "review_subtitle_terms.py"
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import review_subtitle_terms as review  # noqa: E402
+
+MISHEAR = SKILL.parent / "voice-input-normalization" / "scripts" / "mishear_terms.py"
+SRT = ("1\n00:00:01,000 --> 00:00:02,000\n打開 call desk\n\n"
+       "2\n00:00:03,000 --> 00:00:04,000\n\n"
+       "3\n00:00:03,000 --> 00:00:04,000\n沒事\n\n\n"
+       "4\n00:00:05,000 --> 00:00:06,000\n這個 scheme\n放 Git Hub\n")
+TABLE = ("| 常被聽成 | 正確寫法 | 類別 | 備註 |\n| :-- | :-- | :-- | :-- |\n| Call Desk | Codex | 工具 | |\n"
+         "| Git Hub | GitHub | 工具 | |\n| scheme | Skill | 工具 | 只提示 |\n")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.desk = tempfile.TemporaryDirectory()
+        self.addCleanup(self.desk.cleanup)
+        self.dir = Path(self.desk.name)
+        self.srt = self.dir / "a.srt"
+        self.srt.write_text(SRT, encoding="utf-8")
+        self.table = self.dir / "表.md"
+        self.table.write_text(TABLE, encoding="utf-8")
+
+    def run_script(self, *argv, env=None):
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, argv)], capture_output=True, text=True,
+                              env={**os.environ, **(env or {})})
+
+
+class LineSpanTests(unittest.TestCase):
+    def test_spans_match_the_blocks_the_review_keeps(self):
+        spans = review.block_line_spans(SRT)
+        blocks = review.cue_blocks(SRT)
+        self.assertEqual(len(spans), len(blocks))
+        lines = SRT.splitlines()
+        for (first, last), block in zip(spans, blocks):
+            self.assertEqual(lines[first - 1:last], block)
+
+
+@unittest.skipUnless(MISHEAR.is_file(), "voice-input-normalization 沒裝")
+class ReviewTests(Base):
+    def test_hits_are_listed_in_the_right_rows_and_nothing_is_changed(self):
+        before = self.srt.read_bytes()
+        done = self.run_script(self.srt, "--out", self.dir / "r.md", "--mishear", self.table)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.srt.read_bytes(), before)
+        self.assertIn("聽錯詞表 3 筆，命中 2 段", done.stdout)
+        self.assertIn("review=pending", done.stdout)
+        self.assertIn("mishear_segments=2", done.stdout)
+        report = (self.dir / "r.md").read_text(encoding="utf-8")
+        rows = [line for line in report.splitlines() if line.startswith("| ") and "-->" in line]
+        self.assertEqual(len(rows), 2)
+        self.assertIn("| 1 |", rows[0])
+        self.assertIn("聽錯詞:call desk→Codex", rows[0])
+        self.assertIn("| 4 |", rows[1])
+        self.assertIn("聽錯詞（只提示）:scheme→Skill", rows[1])
+        self.assertIn("聽錯詞:Git Hub→GitHub", rows[1])
+
+    def test_without_the_option_the_table_is_not_read(self):
+        done = self.run_script(self.srt, "--out", self.dir / "r.md", env={"MISHEAR_TABLE": str(self.table)})
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("review=not-run", done.stdout)
+        self.assertNotIn("聽錯詞", (self.dir / "r.md").read_text(encoding="utf-8"))
+
+    def test_default_table_comes_from_the_other_script(self):
+        done = self.run_script(self.srt, "--out", self.dir / "r.md", "--mishear", env={"MISHEAR_TABLE": str(self.table)})
+        self.assertIn("命中 2 段", done.stdout)
+
+    def test_missing_table_is_one_line_and_the_report_is_still_made(self):
+        done = self.run_script(self.srt, "--out", self.dir / "r.md", "--mishear", env={"MISHEAR_TABLE": "off"})
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("[INFO]", done.stdout)
+        self.assertIn("review=not-run", done.stdout)
+        self.assertTrue((self.dir / "r.md").is_file())
+
+    def test_named_table_that_is_missing_is_a_usage_error(self):
+        done = self.run_script(self.srt, "--out", self.dir / "r.md", "--mishear", self.dir / "none.md")
+        self.assertEqual(done.returncode, 2)
+
+    def test_works_together_with_the_project_vocabulary(self):
+        vocab = self.dir / "vocabulary.md"
+        vocab.write_text("沒是=>沒事\n", encoding="utf-8")
+        done = self.run_script(self.srt, "--out", self.dir / "r.md", "--vocab", vocab, "--mishear", self.table)
+        self.assertEqual(done.returncode, 0)
+        report = (self.dir / "r.md").read_text(encoding="utf-8")
+        self.assertIn("| 3 |", report)
+        self.assertIn("聽錯詞:call desk→Codex", report)
+
+
+class MissingSkillTests(Base):
+    def test_no_script_is_not_an_error(self):
+        found, said, loaded = review.mishear_matches(self.srt, SRT, None, script=self.dir / "nowhere.py")
+        self.assertEqual((found, loaded), ({}, False))
+        self.assertIn("沒有查", said)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MISHEAR_REVIEW_PY_F21A350616
+
 # video-processing-automation/tests/test_mix_audio.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mix_audio.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mix_audio.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_AUDIO_PY_C9AEBF1176'
@@ -22679,7 +26707,7 @@ class MixedFilm(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("畫面只有", said)
         self.assertEqual(self.out.read_bytes(), b"previous version")
-        with mock.patch.object(mix_audio, "measure_loudness", side_effect=[(-16.0, -3.0), (-19.0, -3.0)]):
+        with mock.patch.object(mix_audio, "measure_loudness", side_effect=[(-16.0, -3.0), (-16.0, -3.0), (-19.0, -3.0)]):
             code, said = self.mix("even", "--below-voice", 15)
         self.assertEqual(code, 1)
         self.assertIn("仍差超過 1 LU", said)
@@ -22786,6 +26814,137 @@ class ArgumentsThatCannotWork(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_AUDIO_PY_C9AEBF1176
+
+# video-processing-automation/tests/test_mix_pause_rise.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mix_pause_rise.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mix_pause_rise.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_PAUSE_RISE_PY_E5E19329A4'
+"""配樂壓低：講話時的差距和停頓時的回升是兩個數字，兩個都要守住（實測 T7-6）。
+
+--below-voice 22 在真人錄音上印出「空檔只比人聲低 6～7 dB」：講話時低 22、一停頓就回升 15 dB，聽起來是配樂突然變吵。
+現在回升最多 10 dB（mix_audio.RISE_MOST），而且兩個數字都印出來、說清楚各是什麼。
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+
+import mix_audio  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+VOICE, PLAIN = -16.0, -20.0                 # 人聲響度；不壓低時配樂（音量係數 1）的響度
+
+
+def choose(ducked: dict, below: float | None = 22.0, volume: float = 0.16, no_duck: bool = False):
+    """假的量測：ducked[比率] 是那個比率壓低之後、講話時配樂的響度。回傳 (增益, 比率, 印的字)。"""
+    def level(video, music, seconds, duck, voice, ratio=mix_audio.DUCK_RATIOS[0]):
+        return ducked[ratio] if duck else PLAIN
+    args = argparse.Namespace(video=Path("v"), music=Path("m"), below_voice=below, music_volume=volume, no_duck=no_duck)
+    said = io.StringIO()
+    with mock.patch.object(mix_audio, "speaking_level", level), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        gain, ratio = mix_audio.choose_gain(args, VOICE, 10.0)
+    return gain, ratio, said.getvalue()
+
+
+class PauseRise(unittest.TestCase):
+    def test_the_strongest_ratio_whose_rise_stays_within_ten_db_is_used(self):
+        # 各比率壓掉 18、14、11、8 dB：停頓時就回升這麼多。以前只要求空檔離人聲 6 dB，會選壓 14 dB 的（空檔只低 8 dB）
+        gain, ratio, said = choose({10: PLAIN - 18, 4: PLAIN - 14, 2: PLAIN - 11, 1.5: PLAIN - 8})
+        self.assertEqual(ratio, 1.5)
+        self.assertAlmostEqual(VOICE - (PLAIN - 8) - gain, 22.0, places=3)           # 講話時：低 22 dB，照 --below-voice
+        self.assertIn("有人講話時配樂比人聲低 22.0 dB", said)
+        self.assertIn("--below-voice 指定的是這個數字", said)
+        self.assertIn("沒人講話的空檔回升到比人聲低 14.0 dB（比講話時回升 8.0 dB", said)
+        self.assertIn("壓低比率改成 1.5", said)
+        self.assertIn("空檔至少比人聲低 12 dB", said)
+
+    def test_a_gentle_duck_is_left_alone(self):
+        gain, ratio, said = choose({10: PLAIN - 9, 4: PLAIN - 7, 2: PLAIN - 5, 1.5: PLAIN - 3})
+        self.assertEqual(ratio, 10)
+        self.assertIn("沒人講話的空檔回升到比人聲低 13.0 dB（比講話時回升 9.0 dB", said)
+        self.assertNotIn("壓低比率改成", said)
+
+    def test_when_no_ratio_keeps_the_rise_down_the_music_is_not_ducked(self):
+        gain, ratio, said = choose({10: PLAIN - 30, 4: PLAIN - 25, 2: PLAIN - 20, 1.5: PLAIN - 15})
+        self.assertEqual(ratio, 0.0)
+        self.assertAlmostEqual(VOICE - PLAIN - gain, 22.0, places=3)                 # 全程固定在低 22 dB
+        self.assertIn("這支改成不壓低", said)
+        self.assertIn("沒有壓低，空檔也是同一個音量", said)
+
+    def test_a_small_below_voice_still_keeps_six_db_in_the_pauses(self):
+        # --below-voice 12：回升上限算出來是「至少低 2 dB」，但離人聲至少 6 dB 那一條仍然算數
+        gain, ratio, said = choose({10: PLAIN - 9, 4: PLAIN - 7, 2: PLAIN - 5, 1.5: PLAIN - 3}, below=12.0)
+        self.assertEqual(ratio, 2)
+        self.assertIn("沒人講話的空檔回升到比人聲低 7.0 dB", said)
+        gain, ratio, said = choose({10: PLAIN - 9, 4: PLAIN - 7, 2: PLAIN - 5, 1.5: PLAIN - 3}, below=4.0)
+        self.assertEqual(ratio, 0.0)                                                 # 比 6 小：空檔不可以比 --below-voice 還靠近人聲
+        self.assertAlmostEqual(VOICE - PLAIN - gain, 4.0, places=3)
+
+    def test_without_ducking_and_with_a_volume_factor_the_message_says_which_number_it_is(self):
+        _, ratio, said = choose({}, no_duck=True)
+        self.assertEqual(ratio, 0.0)
+        self.assertIn("沒有壓低，空檔也是同一個音量", said)
+        _, _, said = choose({10: PLAIN - 5, 4: PLAIN - 4, 2: PLAIN - 3, 1.5: PLAIN - 2}, below=None, volume=0.5)
+        self.assertIn("由 --music-volume 換算", said)
+        self.assertNotIn("--below-voice 指定的是這個數字", said)
+        # 直接給係數的舊用法照舊：只守「空檔離人聲至少 6 dB」，不套回升上限（壓 18 dB 也照用最強的比率）
+        _, ratio, said = choose({10: PLAIN - 18, 4: PLAIN - 14, 2: PLAIN - 11, 1.5: PLAIN - 8}, below=None, volume=0.16)
+        self.assertEqual(ratio, 10)
+        self.assertNotIn("上限是回升", said)
+
+
+def band(path: Path, start: float, seconds: float, hertz: int) -> float:
+    done = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-ss", str(start), "-t", str(seconds), "-i", str(path), "-map", "0:a:0",
+                           "-af", f"bandpass=f={hertz}:width_type=h:w={hertz // 5},volumedetect", "-f", "null", "-"],
+                          capture_output=True, text=True)
+    return float(re.search(r"mean_volume: ([-0-9.]+)", done.stderr)[1])
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class RealMix(unittest.TestCase):
+    """人聲（1 kHz，夠大聲、壓低會壓很深；0–5 與 13–18 秒）＋配樂（100 Hz，整條）；5–13 秒沒人講話。"""
+
+    def test_a_loud_voice_over_music_does_not_let_the_pause_swell(self):
+        with tempfile.TemporaryDirectory() as folder:
+            desk = Path(folder)
+            film, music, out = desk / "talk.mp4", desk / "music.wav", desk / "mixed.mp4"
+            quiet = ["ffmpeg", "-nostdin", "-v", "error", "-y"]
+            subprocess.run([*quiet, "-f", "lavfi", "-i", "color=c=gray:s=160x90:r=10:d=18", "-f", "lavfi", "-i", "sine=f=1000:d=18",
+                            "-filter_complex", "[1:a]volume='if(between(t,5,13),0,3)':eval=frame[a]", "-map", "0:v", "-map", "[a]",
+                            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(film)], check=True)
+            subprocess.run([*quiet, "-f", "lavfi", "-i", "sine=f=100:d=20", "-af", "volume=2", str(music)], check=True)
+            done = subprocess.run([sys.executable, str(SCRIPTS / "mix_audio.py"), str(film), str(music), "--out", str(out),
+                                   "--below-voice", "22", "--target-lufs", "-14"], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            told = re.search(r"有人講話時配樂比人聲低 ([\d.]+) dB.*?空檔回升到比人聲低 ([\d.]+) dB（比講話時回升 ([\d.]+) dB", done.stdout)
+            flat = "沒有壓低，空檔也是同一個音量" in done.stdout
+            self.assertTrue(told or flat, done.stdout)
+            if told:
+                self.assertAlmostEqual(float(told[1]), 22.0, delta=0.2)
+                self.assertGreaterEqual(float(told[2]), 22.0 - mix_audio.RISE_MOST - 0.1)
+                self.assertLessEqual(float(told[3]), mix_audio.RISE_MOST + 0.1)
+            voice, speaking, pause = band(out, 1, 3, 1000), band(out, 1, 3, 100), band(out, 8, 4, 100)
+            self.assertLessEqual(pause - speaking, mix_audio.RISE_MOST + 1.5, "停頓時配樂回升太多")
+            self.assertGreaterEqual(voice - pause, 22.0 - mix_audio.RISE_MOST - 1.5)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_PAUSE_RISE_PY_E5E19329A4
 
 # video-processing-automation/tests/test_outputs.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_outputs.py")"
@@ -23889,6 +28048,176 @@ class TermReviewNoChanges(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PROCESSING_GATES_PY_74FFC5024F
+
+# video-processing-automation/tests/test_record_precheck.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_record_precheck.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_record_precheck.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_RECORD_PRECHECK_PY_2A42A7A4EA'
+"""錄製前檢查（record_precheck.py）：輸出檔有沒有在長大、有沒有聲音、磁碟夠不夠。只看檔案，不碰錄影軟體。"""
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import record_precheck as pre  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+
+
+def run(*argv, sleep=lambda seconds: None):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = pre.main([str(a) for a in argv], sleep=sleep)
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.desk = tempfile.TemporaryDirectory()
+        self.addCleanup(self.desk.cleanup)
+        self.dir = Path(self.desk.name)
+
+    def film(self, name, sound="sine=f=440:d=3", extra=()):
+        place = self.dir / name
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=160x90:r=10:d=3",
+                        *(["-f", "lavfi", "-i", sound] if sound else []), "-c:v", "libx264", "-preset", "ultrafast",
+                        "-pix_fmt", "yuv420p", *(["-c:a", "aac"] if sound else []), *extra, str(place)], check=True)
+        return place
+
+
+class GrowthTests(Base):
+    def test_lines(self):
+        self.assertEqual(pre.growth_line(1000, 6000, 5)[0], "OK")
+        self.assertAlmostEqual(pre.growth_line(1000, 6000, 5)[2], 1000.0)
+        for first, second, word in ((5000, 5000, "沒有變"), (0, 0, "空的"), (9000, 100, "變小")):
+            grade, said, rate = pre.growth_line(first, second, 5)
+            self.assertEqual((grade, rate), ("WARN", 0.0))
+            self.assertIn(word, said)
+
+    def test_file_that_grows_between_the_two_looks(self):
+        place = self.dir / "rec.bin"
+        place.write_bytes(b"x" * 1000)
+
+        def grow(seconds):
+            with open(place, "ab") as out:
+                out.write(b"y" * 50000)
+        code, out, _ = run(place, "--wait", 1, sleep=grow)
+        self.assertEqual(code, 0)
+        self.assertIn("[OK] 檔案在長大", out)
+
+    def test_file_that_stands_still_warns_but_exit_is_zero(self):
+        place = self.dir / "rec.bin"
+        place.write_bytes(b"x" * 1000)
+        code, out, _ = run(place, "--wait", 1)
+        self.assertEqual(code, 0)
+        self.assertIn("[WARN]", out)
+        self.assertEqual(out.strip().splitlines()[-1], "record_precheck=warn")
+        self.assertEqual(run(place, "--wait", 1, "--strict")[0], 1)
+
+    def test_missing_file_and_bad_options(self):
+        self.assertEqual(run(self.dir / "none.mkv")[0], 2)
+        place = self.dir / "rec.bin"
+        place.write_bytes(b"x")
+        self.assertEqual(run(place, "--wait", 0)[0], 2)
+
+    def test_minutes_takes_plain_numbers_only(self):
+        place = self.dir / "rec.bin"
+        place.write_bytes(b"x")
+        for bad in ("1:30", "00:01:30", "1e2", "nan", "abc"):
+            code, _, err = run(place, "--wait", 1, "--minutes", bad)
+            self.assertEqual(code, 2, bad)
+        self.assertEqual(run(place, "--wait", 1, "--minutes", "1.5")[0], 0)
+
+
+class DiskTests(Base):
+    def test_low_space_and_estimate(self):
+        grade, said = pre.disk_line(self.dir, 0.0, None, 10 ** 9)        # 要求的剩餘空間大到一定不夠
+        self.assertEqual(grade, "WARN")
+        grade, said = pre.disk_line(self.dir, 10 ** 15, 60, 0)           # 寫入速度大到一定不夠
+        self.assertEqual(grade, "WARN")
+        self.assertIn("不夠", said)
+        grade, said = pre.disk_line(self.dir, 1000.0, 60, 0)
+        self.assertEqual(grade, "OK")
+        self.assertIn("再錄 60 分鐘", said)
+        self.assertIn("估不出", pre.disk_line(self.dir, 0.0, 60, 0)[1])
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class SoundTests(Base):
+    def test_sound_present(self):
+        grade, said = pre.sound_line(self.film("ok.mkv"), 30)
+        self.assertEqual(grade, "OK", said)
+
+    def test_silent_track_warns(self):
+        grade, said = pre.sound_line(self.film("quiet.mkv", sound="anullsrc=r=48000:cl=stereo:d=3", extra=("-shortest",)), 30)
+        self.assertEqual(grade, "WARN")
+        self.assertIn("沒有聲音", said)
+
+    def test_no_audio_track_warns(self):
+        grade, said = pre.sound_line(self.film("mute.mkv", sound=None), 30)
+        self.assertEqual(grade, "WARN")
+        self.assertIn("沒有聲音軌", said)
+
+    def test_file_still_being_written_is_said_plainly(self):
+        whole = self.film("whole.mp4").read_bytes()
+        half = self.dir / "half.mp4"
+        half.write_bytes(whole[:len(whole) // 2].replace(b"moov", b"xxxx"))     # 錄到一半：索引還沒寫
+        grade, said = pre.sound_line(half, 30)
+        self.assertEqual(grade, "WARN", "沒查到不能算沒問題")
+        self.assertIn("聲音：查不到", said)
+        self.assertIn("讀不了", said)
+
+        def grow(seconds):
+            with open(half, "ab") as out:
+                out.write(b"z" * 4000)
+        code, out, _ = run(half, "--wait", 1, "--min-free-gb", 0, sleep=grow)       # 其他兩項都正常，只有聲音查不到
+        self.assertEqual(code, 0)
+        self.assertIn("[OK] 檔案在長大", out)
+        self.assertIn("[WARN] 聲音：查不到", out)
+        self.assertEqual(out.strip().splitlines()[-1], "record_precheck=warn")
+        self.assertEqual(run(half, "--wait", 1, "--min-free-gb", 0, "--strict", sleep=grow)[0], 1)
+
+    def test_no_tools_means_sound_was_not_checked(self):
+        old = pre.shutil.which
+        pre.shutil.which = lambda name: None
+        try:
+            grade, said = pre.sound_line(self.film("t.mkv"), 30)
+        finally:
+            pre.shutil.which = old
+        self.assertEqual(grade, "WARN")
+        self.assertIn("聲音：查不到", said)
+
+    def test_whole_run_on_a_growing_mkv(self):
+        place = self.film("rec.mkv")
+        tail = place.read_bytes()
+
+        def grow(seconds):
+            with open(place, "ab") as out:
+                out.write(tail[-2000:])
+        code, out, _ = run(place, "--wait", 1, "--minutes", 30, "--min-free-gb", 0, sleep=grow)
+        self.assertEqual(code, 0)
+        self.assertIn("檔案在長大", out)
+        self.assertIn("有聲音軌", out)
+        self.assertIn("磁碟剩", out)
+        self.assertEqual(out.strip().splitlines()[-1], "record_precheck=ok")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_RECORD_PRECHECK_PY_2A42A7A4EA
 
 # video-processing-automation/tests/test_resegment_no_speech.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_resegment_no_speech.py")"
@@ -27322,6 +31651,379 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_CHECKS_PY_9E7A3EE3E3
 
+# video-processing-automation/tests/test_subtitle_over_face.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_over_face.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_over_face.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_OVER_FACE_PY_B9A3E5737D'
+"""近景跟臉裁切與「字幕蓋到臉」（實測 T9-1）、直式畫面的字幕預設樣式（T7-5）。
+
+臉框全部是假資料（一個框的座標），畫面是 ffmpeg 畫出來的純色，不用真人素材、不載入 OpenCV。
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+
+import burn_subtitles_ffmpeg  # noqa: E402
+import face_follow as ff  # noqa: E402
+import make_vertical  # noqa: E402
+import subtitle_layout as layout  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+
+
+def clock(seconds):
+    ms = round(seconds * 1000)
+    return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+
+
+def write_srt(path, rows):
+    path.write_text("\n\n".join(f"{n}\n{clock(a)} --> {clock(b)}\n{text}" for n, (a, b, text) in enumerate(rows, 1)) + "\n", encoding="utf-8")
+    return path
+
+
+def call(*argv, **fakes):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = make_vertical.main([str(a) for a in argv], **fakes)
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+def tool(name, *argv, cwd=None):
+    done = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, argv)], capture_output=True, text=True, cwd=cwd)
+    return done.returncode, done.stdout + done.stderr
+
+
+def faces_at(y, h, seconds=4, x=400, w=None, step=0.2):
+    return [{"t": round(k * step, 2), "x": x, "y": y, "w": w or h, "h": h} for k in range(int(seconds / step))]
+
+
+def bottom_box(lines):
+    """1080x1920 上直式預設樣式的字幕範圍。"""
+    style = layout.resolve_style(1080, 1920)[0]
+    return layout.libass_box(lines, 1080, 1920, style["font_size"], style["margin_v"], None, style["margin_side"])
+
+
+class PortraitStyle(unittest.TestCase):
+    """T7-5：直式畫面不給參數時用直式預設，字幕進得了安全區，不再是一行四個字。"""
+
+    def test_landscape_defaults_are_what_they_were(self):
+        self.assertEqual(layout.resolve_style(1920, 1080), ({"font_size": 20, "margin_v": 42, "margin_side": 10}, ""))
+        self.assertEqual(layout.resolve_style(1920, 1080, 18, 30, None)[0], {"font_size": 18, "margin_v": 30, "margin_side": 10})
+
+    def test_portrait_defaults_fit_the_safe_area(self):
+        style, note = layout.resolve_style(1080, 1920)
+        self.assertEqual(style["font_size"], layout.PORTRAIT_FONT_SIZE)
+        self.assertIn(f"--font-size {style['font_size']} --margin-v {style['margin_v']} --margin-side {style['margin_side']}", note)
+        self.assertGreaterEqual(layout.per_line(1080, 1920, style["font_size"], style["margin_side"]), 10)
+        old = layout.per_line(1080, 1920, 20, style["margin_side"])
+        self.assertLessEqual(old, 4, "舊的預設字級在安全區裡一行只放得下四個字左右")
+        cues = [(n, ["這是一段直式短片上常見長度的字幕大概二十個字左右"]) for n in range(1, 11)] + [(11, ["短句"]), (12, ["Claude Code 與 HyperFrames 混排的一段字幕"])]
+        self.assertEqual(layout.vertical_findings(cues, 1080, 1920, font_size=style["font_size"], margin_v=style["margin_v"],
+                                                  margin_side=style["margin_side"]), [])
+        self.assertEqual(len(layout.vertical_findings(cues, 1080, 1920)), 12, "舊的預設值（20／42／10）每一段都出安全區")
+        box = bottom_box(["這是一段直式短片上常見長度的字幕大概二十個字左右"])
+        self.assertGreaterEqual(box["lines"], 2)                                   # 在段內折行，不是往兩邊長
+        self.assertGreaterEqual(box["left"], 120)
+        self.assertLessEqual(box["right"], 780)
+        self.assertLessEqual(box["bottom"], 1248)
+
+    def test_given_values_win_and_a_full_set_prints_nothing(self):
+        style, note = layout.resolve_style(1080, 1920, 10, 110, 100)
+        self.assertEqual((style, note), ({"font_size": 10, "margin_v": 110, "margin_side": 100}, ""))
+        style, note = layout.resolve_style(1080, 1920, 10, None, None)
+        self.assertEqual(style["font_size"], 10)
+        self.assertIn("--font-size 10", note)
+
+    def test_a_landscape_film_going_into_a_canvas_gets_numbers_that_fit(self):
+        fitted = layout.fitting_style(1920, 1080, 1080, 1920, None, 42)
+        cues = [(1, ["橫式的片縮進直式畫布以後這一段字幕本來會超出右邊的安全區"])]
+        self.assertTrue(layout.vertical_findings(cues, 1920, 1080))
+        self.assertEqual(layout.vertical_findings(cues, 1920, 1080, margin_v=fitted["margin_v"], margin_side=fitted["margin_side"]), [])
+
+
+class FaceFindings(unittest.TestCase):
+    CUES = [(n, float(n - 1) * 1.0, float(n) * 1.0 - 0.1, ["這一段字幕壓在畫面下方"]) for n in range(1, 5)]
+
+    def test_a_face_that_ends_above_the_subtitles_passes(self):
+        found = layout.face_findings(self.CUES, faces_at(300, 500), bottom_box, 1920)
+        self.assertEqual((found["result"], found["cues"], found["seconds"]), ("PASS", [], 0.0))
+        self.assertGreater(found["with_face"], 3.0)
+
+    def test_subtitles_sitting_on_the_chin_for_the_whole_film_fail(self):
+        found = layout.face_findings(self.CUES, faces_at(180, 1039), bottom_box, 1920)       # 實測那支片：臉從 y=180 到 1219
+        self.assertEqual(found["result"], "FAIL")
+        self.assertEqual(len(found["cues"]), 4)
+        self.assertGreater(found["deepest"], 0.02)
+        self.assertAlmostEqual(found["share"], 1.0, delta=0.05)
+
+    def test_a_brief_touch_is_only_a_warning(self):
+        faces = faces_at(300, 500) + [{"t": 4.0, "x": 400, "y": 300, "w": 500, "h": 500}]
+        faces[2] = {**faces[2], "y": 780}                                            # 0.4 秒那一個取樣臉低下來
+        cues = [(n, float(n - 1), float(n) - 0.1, ["字幕"]) for n in range(1, 31)]
+        found = layout.face_findings(cues, faces + faces_at(300, 500, 30)[20:], bottom_box, 1920)
+        self.assertEqual((found["result"], [hit["cue"] for hit in found["cues"]]), ("WARN", [1]))
+        self.assertLess(found["seconds"], layout.FACE_FAIL_SECONDS)
+
+    def test_two_seconds_in_a_long_film_fail_and_a_sliver_does_not_count(self):
+        low = [{**face, "y": 780} if 1.0 <= face["t"] < 3.4 else face for face in faces_at(300, 500, 60)]
+        cues = [(n, float(n - 1), float(n) - 0.1, ["字幕"]) for n in range(1, 61)]
+        found = layout.face_findings(cues, low, bottom_box, 1920)
+        self.assertEqual(found["result"], "FAIL")                                    # 佔比不到兩成，但合計超過 2 秒
+        self.assertLess(found["share"], layout.FACE_FAIL_SHARE)
+        box = bottom_box(["字幕"])
+        sliver = faces_at(int(box["top"]) - 500 + 10, 500)                           # 只蓋進去 10 像素（不到畫面高的 1%）：框的抖動，不算
+        self.assertEqual(layout.face_findings(self.CUES, sliver, bottom_box, 1920)["result"], "PASS")
+        beside = faces_at(300, 900, x=0, w=60)                                       # 臉在字幕的旁邊，沒有左右重疊
+        self.assertEqual(layout.face_findings(self.CUES, beside, bottom_box, 1920)["result"], "PASS")
+
+    def test_no_faces_during_the_subtitles_is_a_pass_with_nothing_compared(self):
+        found = layout.face_findings(self.CUES, [], bottom_box, 1920)
+        self.assertEqual((found["result"], found["face_top"], found["with_face"]), ("PASS", None, 0.0))
+
+    def test_moving_the_subtitles_above_the_face_is_offered_only_when_there_is_room(self):
+        found = layout.face_findings(self.CUES, faces_at(700, 600), bottom_box, 1920)
+        lift = layout.above_face_margin(found, 1920, layout.PORTRAIT_FONT_SIZE)
+        self.assertIsNotNone(lift)
+        moved = lambda lines: layout.libass_box(lines, 1080, 1920, layout.PORTRAIT_FONT_SIZE, lift, None, 112)   # noqa: E731
+        self.assertEqual(layout.face_findings(self.CUES, faces_at(700, 600), moved, 1920)["result"], "PASS")
+        crowded = layout.face_findings(self.CUES, faces_at(180, 1039), bottom_box, 1920)
+        self.assertIsNone(layout.above_face_margin(crowded, 1920, layout.PORTRAIT_FONT_SIZE))       # 臉頂到安全區上緣：沒有位置
+
+    def test_the_report_says_unchecked_not_pass_without_face_data(self):
+        said = io.StringIO()
+        self.assertTrue(layout.face_report(None, "片旁沒有臉框紀錄", 1920, 8, said, said))
+        self.assertIn("[UNCHECKED]", said.getvalue())
+        self.assertIn("不是通過", said.getvalue())
+        self.assertNotIn("[OK]", said.getvalue())
+        bad = io.StringIO()
+        self.assertFalse(layout.face_report(layout.face_findings(self.CUES, faces_at(180, 1039), bottom_box, 1920), "", 1920, 8, bad, bad))
+        self.assertIn("[STOP] 字幕蓋到臉 4 段", bad.getvalue())
+        self.assertIn("可行的做法", bad.getvalue())
+        self.assertIn("不加 --follow-face", bad.getvalue())
+
+
+class FaceRoom(unittest.TestCase):
+    def test_boxes_are_kept_and_moved_into_the_cropped_picture(self):
+        times = [k / 30 for k in range(120)]
+        samples = [(k / 5, [(900.0, 200.0, 300.0, 400.0)]) for k in range(20)]
+        plan = ff.plan_track(times, samples, [], 1920, 608)
+        self.assertEqual(len(plan["boxes"]), 20)
+        room = ff.face_room(times, plan, 1080, 1920 / 1080, lambda at: plan["lefts"][at])
+        self.assertEqual(len(room["faces"]), 20)
+        self.assertAlmostEqual(room["height_share"], 400 / 1080, places=3)
+        first = room["faces"][0]
+        self.assertAlmostEqual(first["y"], 200 * 1920 / 1080, delta=1)
+        self.assertAlmostEqual(first["h"], 400 * 1920 / 1080, delta=1)
+        self.assertAlmostEqual(first["x"] + first["w"] / 2, 540, delta=3)           # 框跟著臉，臉在裁好的畫面正中間
+        self.assertEqual((room["top"], room["bottom"]), (first["y"], first["y"] + first["h"]))
+        empty = ff.face_room(times, ff.plan_track(times, [(0.0, [])], [], 1920, 608), 1080, 1.0)
+        self.assertEqual((empty["faces"], empty["height_share"], empty["bottom"]), ([], None, None))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class CloseUps(unittest.TestCase):
+    """合成一支橫式片，假的臉框佔畫面高的 45%（近景）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.desk = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.desk.name)
+        cls.source = cls.dir / "wide.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x202020:s=640x360:r=30:d=4",
+                        "-f", "lavfi", "-i", "sine=f=440:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", str(cls.source)], check=True)
+        cls.close = [(k / 5, [(250.0, 70.0, 130.0, 170.0)]) for k in range(20)]       # 臉高 170／360＝47%（實測那支是 45.6%）
+        cls.low = [(k / 5, [(270.0, 150.0, 100.0, 100.0)]) for k in range(20)]        # 不算大，但位置偏低
+        cls.fine = [(k / 5, [(270.0, 60.0, 90.0, 100.0)]) for k in range(20)]
+        cls.srt = write_srt(cls.dir / "short.srt", [(k * 0.4, k * 0.4 + 0.35, f"字幕{k + 1}在下方") for k in range(10)])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.desk.cleanup()
+
+    def size(self, path):
+        return subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                               "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_a_close_up_is_not_cropped_and_says_why(self):
+        out = self.dir / "close.mp4"
+        code, said, err = call(self.source, "--follow-face", "--out", out, "--width", 180, "--height", 320, samples=self.close, cuts=[])
+        self.assertEqual(code, 0, err)
+        self.assertIn("採用的做法：不裁切，改用預設的縮小補背景版型", said)
+        self.assertIn("47%", said)
+        self.assertIn("超過 33%", said)
+        self.assertIn("內容未裁切", said)
+        self.assertNotIn("跟著臉裁切", said)
+        self.assertEqual(self.size(out), "180,320")
+        note = json.loads((self.dir / "close.mp4.crop-track.json").read_text(encoding="utf-8"))
+        self.assertEqual((note["mode"], note["close_face"], len(note["faces"])), ("fill", True, 20))
+        face = note["faces"][0]                                                      # 縮進畫布之後的位置：寬 180、上下留白
+        scale, top = 180 / 640, (320 - 360 * 180 / 640) / 2
+        self.assertAlmostEqual(face["y"], 70 * scale + top, delta=1)
+        self.assertAlmostEqual(face["h"], 170 * scale, delta=1)
+        self.assertNotIn("image", json.dumps(note))
+        code, said = tool("subtitle_layout.py", "vertical-check", out, self.srt, "--canvas", "180x320")
+        self.assertEqual(code, 0, said)                                              # 這個版型字幕在臉的下方
+        self.assertIn("[OK] 字幕沒有蓋到臉", said)
+
+    def test_asked_to_crop_anyway_it_crops_warns_and_the_subtitle_check_stops_it(self):
+        out = self.dir / "forced.mp4"
+        self.assertEqual(call(self.source, "--follow-face", "--out", out, "--close-face-ok", "好", samples=self.close, cuts=[])[0], 2)
+        self.assertFalse(out.exists())
+        code, said, err = call(self.source, "--follow-face", "--out", out, "--width", 180, "--height", 320,
+                               "--close-face-ok", "這支不燒字幕只看構圖", samples=self.close, cuts=[])
+        self.assertEqual(code, 0, err)
+        self.assertIn("跟著臉裁切", said)
+        self.assertIn("照 --close-face-ok 裁切", err)
+        self.assertIn("燒字幕時會被擋下", err)
+        note = json.loads((self.dir / "forced.mp4.crop-track.json").read_text(encoding="utf-8"))
+        self.assertEqual((note["mode"], note["close_face"], note["close_face_ok"]), ("crop", True, "這支不燒字幕只看構圖"))
+        self.assertAlmostEqual(note["face_height_share"], 0.472, places=2)
+        self.assertGreater(note["face_bottom"], note["subtitle_band"][0])
+        code, said = tool("subtitle_layout.py", "vertical-check", out, self.srt, "--canvas", "180x320")
+        self.assertEqual(code, layout.EXIT_FACE, said)
+        self.assertIn("[STOP] 字幕蓋到臉 10 段", said)
+        self.assertIn("可行的做法", said)
+
+    def test_a_face_that_reaches_into_the_subtitle_band_stops_with_ways_out(self):
+        out = self.dir / "low.mp4"
+        code, said, err = call(self.source, "--follow-face", "--out", out, "--width", 180, "--height", 320, samples=self.low, cuts=[])
+        self.assertEqual(code, 2)
+        self.assertIn("[STOP]", err)
+        self.assertIn("伸進字幕要放的那一帶", err)
+        for way in ("不加 --follow-face", "--close-face-ok", "已經是最小的裁切倍率"):
+            self.assertIn(way, err)
+        self.assertFalse(out.exists())
+        self.assertFalse((self.dir / "low.mp4.crop-track.json").exists())
+
+    def test_an_ordinary_framing_is_cropped_as_before_and_its_subtitles_pass(self):
+        out = self.dir / "fine.mp4"
+        code, said, err = call(self.source, "--follow-face", "--out", out, "--width", 180, "--height", 320, samples=self.fine, cuts=[])
+        self.assertEqual(code, 0, err)
+        self.assertIn("跟著臉裁切", said)
+        self.assertNotIn("close-face", said + err)
+        note = json.loads((self.dir / "fine.mp4.crop-track.json").read_text(encoding="utf-8"))
+        self.assertEqual((note["mode"], note["close_face"], note["close_face_ok"], len(note["faces"])), ("crop", False, None, 20))
+        code, said = tool("subtitle_layout.py", "vertical-check", out, self.srt, "--canvas", "180x320")
+        self.assertEqual(code, 0, said)
+        self.assertIn("[OK] 字幕沒有蓋到臉", said)
+        self.assertIn("直式畫面（180x320）：沒指定的樣式用直式預設", said)
+
+    def test_without_a_usable_face_record_the_check_says_unchecked(self):
+        bare = self.dir / "bare.mp4"
+        shutil.copy(str(self.dir / "wide.mp4"), str(bare))
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=180x320:r=30:d=4",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(bare)], check=True)
+        code, said = tool("subtitle_layout.py", "vertical-check", bare, self.srt, "--canvas", "180x320")
+        self.assertEqual(code, 0, said)
+        self.assertIn("[UNCHECKED] 字幕有沒有蓋到臉", said)
+        self.assertNotIn("字幕沒有蓋到臉", said)
+        stale = self.dir / "bare.mp4.crop-track.json"
+        stale.write_text(json.dumps({"format": "crop-track/1", "sha256": "0" * 64, "faces": faces_at(10, 200, x=20, w=140)}), encoding="utf-8")
+        code, said = tool("subtitle_layout.py", "vertical-check", bare, self.srt, "--canvas", "180x320")
+        self.assertIn("[UNCHECKED]", said)
+        self.assertIn("不是這支片的紀錄", said)
+        stale.write_text(json.dumps({"format": "crop-track/1", "track": []}), encoding="utf-8")            # 改版前的紀錄：沒有臉框
+        self.assertIn("舊版的紀錄", tool("subtitle_layout.py", "vertical-check", bare, self.srt, "--canvas", "180x320")[1])
+        given = self.dir / "given.json"                                               # 別處來的片：用 --faces 指定
+        given.write_text(json.dumps({"faces": faces_at(30, 250, x=20, w=140)}), encoding="utf-8")
+        code, said = tool("subtitle_layout.py", "vertical-check", bare, self.srt, "--canvas", "180x320", "--faces", given)
+        self.assertEqual(code, layout.EXIT_FACE, said)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class CropThenBurnWithDefaults(unittest.TestCase):
+    """T7-5 端到端：跟臉裁成直式 → 字幕關卡 → vertical-check → 燒字幕，全部不給字級與邊距。"""
+
+    def setUp(self):
+        ffmpeg = burn_subtitles_ffmpeg.ffmpeg_command()
+        if not (ffmpeg and burn_subtitles_ffmpeg.supports_subtitles(ffmpeg) and burn_subtitles_ffmpeg.resolve_font(None)[0]):
+            self.skipTest("需要有 subtitles 濾鏡的 FFmpeg 與中文字型")
+        self.ffmpeg = ffmpeg
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.source = self.dir / "wide.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:r=10:d=4",
+                        "-f", "lavfi", "-i", "sine=f=440:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", str(self.source)], check=True)
+        self.srt = write_srt(self.dir / "short.srt", [(k * 0.4, k * 0.4 + 0.38, f"第{k + 1}段是跟臉裁直式之後常見長度的一句字幕") for k in range(10)])
+
+    def bright_box(self, film, second):
+        """那一格亮的像素（燒上去的字）的範圍 (左, 上, 右, 下)，換成 1080x1920 的座標；沒有字回 None。"""
+        shot = subprocess.run([self.ffmpeg, "-nostdin", "-v", "error", "-ss", str(second), "-i", str(film), "-frames:v", "1",
+                               "-vf", "scale=270:480,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+        lit = [(k % 270, k // 270) for k, value in enumerate(shot[:270 * 480]) if value > 140]
+        if not lit:
+            return None
+        return (min(x for x, _ in lit) * 4, min(y for _, y in lit) * 4, (max(x for x, _ in lit) + 1) * 4, (max(y for _, y in lit) + 1) * 4)
+
+    def test_default_options_get_through_and_the_words_land_in_the_safe_area(self):
+        vertical = self.dir / "short_9x16.mp4"
+        ordinary = [(k / 5, [(860.0, 200.0, 200.0, 260.0)]) for k in range(20)]       # 半身景：臉高 24%
+        code, said, err = call(self.source, "--follow-face", "--out", vertical, "--preset", "ultrafast", samples=ordinary, cuts=[])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(tool("subtitle_gate.py", self.srt, "--video", vertical)[0], 0)
+        code, said = tool("subtitle_layout.py", "vertical-check", vertical, self.srt)
+        self.assertEqual(code, 0, said)                                              # 以前：10 段全部 STOP
+        self.assertIn("10 段字幕縮進 1080x1920 後都在安全區內", said)
+        self.assertIn("[OK] 字幕沒有蓋到臉", said)
+        burned = self.dir / "short_9x16.sub.mp4"
+        code, said = tool("burn_subtitles_ffmpeg.py", vertical, self.srt, "--out", burned, "--preset", "ultrafast")
+        self.assertEqual(code, 0, said)
+        self.assertIn("直式畫面（1080x1920）：沒指定的樣式用直式預設", said)
+        box = self.bright_box(burned, 0.2)
+        self.assertIsNotNone(box, "燒出來的那一格找不到字")
+        left, top, right, bottom = box
+        self.assertGreaterEqual(left, 120 - 8)
+        self.assertLessEqual(right, 780 + 8)
+        self.assertLessEqual(bottom, 1248 + 8)
+        self.assertGreater(top, 960)                                                 # 在下半部，沒有飄到臉的位置
+        self.assertGreater(bottom - top, 70)                                         # 折成兩行（一行字高約 53 像素）
+
+    def test_the_burner_refuses_subtitles_that_sit_on_the_face_unless_told_why(self):
+        vertical = self.dir / "close_9x16.mp4"
+        close = [(k / 5, [(760.0, 100.0, 400.0, 560.0)]) for k in range(20)]          # 臉高 52%
+        code, _, err = call(self.source, "--follow-face", "--out", vertical, "--preset", "ultrafast",
+                            "--close-face-ok", "測試字幕蓋臉會不會被擋", samples=close, cuts=[])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(tool("subtitle_gate.py", self.srt, "--video", vertical)[0], 0)
+        burned = self.dir / "out" / "close.sub.mp4"
+        code, said = tool("burn_subtitles_ffmpeg.py", vertical, self.srt, "--out", burned, "--preset", "ultrafast")
+        self.assertEqual(code, burn_subtitles_ffmpeg.EXIT_FACE, said)
+        self.assertIn("[STOP] 字幕蓋到臉", said)
+        self.assertIn("未寫入", said)
+        self.assertFalse(burned.exists())
+        self.assertEqual(tool("burn_subtitles_ffmpeg.py", vertical, self.srt, "--out", burned, "--allow-face-overlap", "好")[0], 2)
+        code, said = tool("burn_subtitles_ffmpeg.py", vertical, self.srt, "--out", burned, "--preset", "ultrafast",
+                          "--allow-face-overlap", "客戶指定字幕要在這個位置")
+        self.assertEqual(code, 0, said)
+        self.assertTrue(burned.is_file())
+        log = next(burned.parent.glob("*放行紀錄*")).read_text(encoding="utf-8")
+        self.assertIn("字幕長時間蓋在臉上", log)
+        self.assertIn("客戶指定字幕要在這個位置", log)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_OVER_FACE_PY_B9A3E5737D
+
 # video-processing-automation/tests/test_subtitle_spot.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_spot.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_spot.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_SPOT_PY_BC1B8B1598'
@@ -27334,6 +32036,8 @@ import json
 import math
 import os
 from pathlib import Path
+import random
+import re
 import shutil
 import sys
 import tempfile
@@ -27354,6 +32058,14 @@ TALK = [(2, 4), (8, 10), (14, 16), (20, 22), (26, 28)]       # 有聲音的區�
 def tone(talk, seconds, rate=spot.RATE):
     return array("h", (int(12000 * math.sin(2 * math.pi * 300 * i / rate)) if any(a <= i / rate < b for a, b in talk) else 0
                        for i in range(int(rate * seconds))))
+
+
+def hum(talk, seconds, noise_db, rate=spot.RATE, seed=7):
+    """有人講話的區間是 300 Hz 的音，整條都鋪一層 noise_db 的雜音（房間的環境音）。"""
+    dice = random.Random(seed)
+    peak = 32768 * 10 ** (noise_db / 20) * 3 ** 0.5
+    return array("h", (max(-32768, min(32767, int((12000 * math.sin(2 * math.pi * 300 * i / rate) if any(a <= i / rate < b for a, b in talk) else 0)
+                                                   + dice.uniform(-peak, peak)))) for i in range(int(rate * seconds))))
 
 
 def clock(seconds):
@@ -27403,6 +32115,18 @@ class PickAndMeasure(unittest.TestCase):
         self.assertEqual((silent["said"], silent["offset"]), ("這幾秒沒有聲音", None))
         self.assertEqual(spot.measure(tone([(0, 4)], 4), 1.5, 2.0)["said"], "連著講，量不到起點")
 
+    def test_the_noise_floor_of_the_whole_track_is_what_quiet_means(self):
+        whole = hum(TALK, 30, -27)
+        floor = spot.noise_floor(spot.loudness(whole))
+        self.assertAlmostEqual(floor, -27.0, delta=1.5)
+        clip = whole[int(6.5 * spot.RATE):int(10.4 * spot.RATE)]              # 第二句（8–10 秒）前 1.5 秒到後 0.4 秒
+        self.assertEqual(spot.measure(clip, 1.5, 2.0)["said"], "連著講，量不到起點")       # 不帶底噪：舊的結果
+        found = spot.measure(clip, 1.5, 2.0, floor)
+        self.assertAlmostEqual(found["offset"], 0.0, delta=0.05)
+        self.assertEqual(spot.measure(hum([(0, 4)], 4, -27), 1.5, 2.0, floor)["said"], "連著講，量不到起點")   # 真的連著講仍然量不到
+        quiet = tone([(1.5, 3.5)], 4)                                          # 乾淨的聲音：帶不帶底噪結果一樣
+        self.assertEqual(spot.measure(quiet, 1.5, 2.0, spot.noise_floor(spot.loudness(quiet))), spot.measure(quiet, 1.5, 2.0))
+
 
 @unittest.skipUnless(HAVE_FFMPEG, "需要本機 FFmpeg")
 class WholeRun(unittest.TestCase):
@@ -27425,11 +32149,11 @@ class WholeRun(unittest.TestCase):
         self.assertIn("還沒抽點對聲音", spot.told(self.srt))
         code, out, err = run(self.srt, "--video", self.sound)
         self.assertEqual(code, 0, err)
-        clips = sorted(p.name for p in (self.folder / "spot-check").glob("spot-*.wav"))
+        clips = sorted(p.name for p in (self.folder / "spot-check-clean").glob("spot-*.wav"))
         self.assertEqual(clips, [f"spot-0{n}.wav" for n in range(1, 6)])
-        with wave.open(str(self.folder / "spot-check" / "spot-02.wav")) as clip:
+        with wave.open(str(self.folder / "spot-check-clean" / "spot-02.wav")) as clip:
             self.assertAlmostEqual(clip.getnframes() / clip.getframerate(), 1.5 + 2.0 + 0.4, delta=0.05)
-        sheet = read(self.folder / "spot-check" / "spot-check.md")
+        sheet = read(self.folder / "spot-check-clean" / "spot-check.md")
         self.assertEqual(sheet.count("| spot-0"), 5)
         self.assertIn("第3句話", sheet)
         note = json.loads(read(self.folder / "clean.srt.spot.json"))
@@ -27470,6 +32194,77 @@ class WholeRun(unittest.TestCase):
         self.assertEqual(said[2], "這幾秒沒有聲音")
         self.assertIn("字幕比聲音早 0.8", said[3])
         self.assertIn("其中 3 點", out)
+
+    def write_sound(self, path, samples):
+        with wave.open(str(path), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(spot.RATE)
+            if sys.byteorder == "big":
+                samples.byteswap()
+            handle.writeframes(samples.tobytes())
+        return path
+
+    def test_a_recording_with_room_noise_still_gets_its_starts_measured(self):
+        """複驗 N4：有環境音的錄音，量起點要帶整條聲音的底噪，不然每一點都是「連著講」。"""
+        sound = self.write_sound(self.folder / "room.wav", hum(TALK, 30, -27))
+        code, out, err = run(self.srt, "--video", sound)
+        self.assertEqual(code, 0, err)
+        points = json.loads(read(self.folder / "clean.srt.spot.json"))["points"]
+        self.assertNotIn("連著講", out)
+        self.assertEqual([p["offset"] is not None and abs(p["offset"]) <= 0.1 for p in points], [True] * 5, points)
+        self.assertIn("其中 0 點", out)
+
+    def test_two_subtitles_in_one_folder_keep_their_own_clips(self):
+        """複驗 N5：同資料夾兩份字幕各有自己的片段與對照表；後抽的不動先抽那份，先抽那份的紀錄才可信。"""
+        other = write_srt(self.folder / "clean.en.srt", [(a + 0.3, b, f"line {n}") for n, (a, b) in enumerate(TALK, 1)])
+        old = self.folder / "spot-check"                                   # 改版前留下來的共用資料夾：不動、不刪
+        old.mkdir()
+        (old / "spot-01.wav").write_bytes(b"old clip")
+        (old / "spot-check.md").write_text("# 字幕抽點對聲音：別的.srt\n", encoding="utf-8")
+        self.assertEqual(run(self.srt, "--video", self.sound)[0], 0)
+        self.assertEqual(run(self.srt, "--confirm", "五點都對得上聲音", "--by", "測試")[0], 0)
+        mine = self.folder / "spot-check-clean"
+        kept = [self.folder / "clean.srt.spot.json", *sorted(mine.iterdir()), *sorted(old.iterdir())]
+        self.assertEqual(len(kept), 1 + 7 + 2)                                     # 紀錄＋（5 段、對照表、寫入帳本）＋舊資料夾 2 個
+        before = {p: p.read_bytes() for p in kept}
+        code, out, err = run(other, "--video", self.sound)
+        self.assertEqual(code, 0, err)
+        self.assertEqual({p: p.read_bytes() for p in kept}, before)                # 先抽那份的片段、對照表、紀錄一個位元都沒變
+        self.assertEqual(sorted(p.name for p in mine.iterdir()), sorted(p.name for p in kept[1:8]))
+        theirs = self.folder / "spot-check-clean.en"
+        self.assertEqual(len(list(theirs.glob("spot-*.wav"))), 5)
+        self.assertIn("line 3", read(theirs / "spot-check.md"))
+        self.assertNotIn("line 3", read(mine / "spot-check.md"))
+        self.assertEqual(json.loads(read(self.folder / "clean.srt.spot.json"))["sheet"], str((mine / "spot-check.md").resolve()))
+        self.assertEqual(run("--status", self.srt)[0], 0)                          # 先抽那份仍是聽過，而且片段還是它的
+        self.assertEqual(run("--status", other)[0], 1)
+        self.assertEqual(run(self.srt, "--video", self.sound)[0], 0)               # 同一份重抽進自己的資料夾照舊可以
+
+    def test_a_folder_that_holds_another_subtitles_check_is_refused(self):
+        other = write_srt(self.folder / "other.srt", [(a, b, f"另一份{n}") for n, (a, b) in enumerate(TALK, 1)])
+        shared = self.folder / "shared"
+        self.assertEqual(run(self.srt, "--video", self.sound, "--out", shared)[0], 0)
+        before = {p.name: p.read_bytes() for p in shared.iterdir()}
+        code, _, err = run(other, "--video", self.sound, "--out", shared)
+        self.assertEqual(code, 2)
+        self.assertIn("另一份字幕（clean.srt）", err)
+        self.assertEqual({p.name: p.read_bytes() for p in shared.iterdir()}, before)
+        self.assertFalse((self.folder / "other.srt.spot.json").exists())           # 被拒的那一份不留下「抽過」的紀錄
+        legacy = self.folder / "spot-check"                                        # 舊的共用資料夾也一樣：指名也不蓋
+        shutil.copytree(str(shared), str(legacy))
+        self.assertEqual(run(other, "--video", self.sound, "--out", legacy)[0], 2)
+
+    def test_folder_names_are_safe_and_do_not_collide(self):
+        here = self.folder.resolve()
+        self.assertEqual(spot.folder_for(self.folder / "片名.clean.srt"), here / "spot-check-片名.clean")
+        self.assertEqual(spot.folder_for(self.folder / "A.SRT"), here / "spot-check-A")
+        spaced, under = spot.folder_for(self.folder / "my film.srt"), spot.folder_for(self.folder / "my_film.srt")
+        self.assertEqual(under, here / "spot-check-my_film")
+        self.assertRegex(spaced.name, r"^spot-check-my_film-[0-9a-f]{6}$")
+        odd = [spot.folder_for(self.folder / name).name for name in ("..srt", "a/../b.srt", "x:y*?.srt", ".srt", "字 幕（終）.srt")]
+        self.assertTrue(all(re.fullmatch(r"spot-check-[\w.\-]+", name) and ".." not in name for name in odd), odd)
+        self.assertEqual(len({spot.folder_for(self.folder / n) for n in ("a b.srt", "a_b.srt", "a?b.srt", "a  b.srt")}), 4)
 
     def test_wrong_input_stops_with_two(self):
         self.assertEqual(run(self.srt, "--video", self.sound, "--points", "3")[0], 2)
@@ -28358,6 +33153,172 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_TIME_INPUTS_PY_E600048810
 
+# video-processing-automation/tests/test_word_onsets.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_word_onsets.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_word_onsets.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_WORD_ONSETS_PY_04431B9EAB'
+"""逐詞起點量測（word_onset_check.py）：只量、只出報告；和 subtitle_spot.py 用同一個找起點的函式。"""
+from __future__ import annotations
+
+from array import array
+import contextlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+import wave
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import subtitle_spot as spot  # noqa: E402
+import word_onset_check as onsets  # noqa: E402
+
+HAVE_FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+TALK = [(2.0, 4.0), (8.0, 10.0), (14.0, 20.0)]        # 有聲音的區間（秒）
+
+
+def tone(talk, seconds, rate=spot.RATE):
+    return array("h", (int(12000 * math.sin(2 * math.pi * 300 * i / rate)) if any(a <= i / rate < b for a, b in talk) else 0
+                       for i in range(int(rate * seconds))))
+
+
+def write_wav(path, samples, rate=spot.RATE):
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(samples.tobytes())
+    return path
+
+
+def run(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = onsets.main([str(a) for a in argv])
+        except SystemExit as exc:
+            code = exc.code
+    return code, out.getvalue(), err.getvalue()
+
+
+class MeasureTests(unittest.TestCase):
+    def setUp(self):
+        self.levels = spot.loudness(tone(TALK, 22))
+
+    def test_shares_the_onset_finder_with_subtitle_spot(self):
+        self.assertTrue(callable(spot.onsets))
+        starts = spot.onsets(self.levels)
+        self.assertEqual([round(k * spot.STEP, 1) for k in starts], [2.0, 8.0, 14.0])
+        found = spot.measure(tone([(1.5, 3.0)], 4), 1.2, 1.5)           # 抽點那一邊照舊算得出差值
+        self.assertAlmostEqual(found["offset"], 0.3, delta=0.03)
+
+    def test_word_after_a_pause_is_measured_with_its_sign(self):
+        early = onsets.measure_word(self.levels, 1.85, 2.3)              # 字比聲音早 0.15 秒
+        late = onsets.measure_word(self.levels, 8.2, 8.6)                # 字比聲音晚 0.2 秒
+        self.assertAlmostEqual(early["diff"], 0.15, delta=0.03)
+        self.assertAlmostEqual(late["diff"], -0.2, delta=0.03)
+        self.assertAlmostEqual(early["onset"], 2.0, delta=0.03)
+
+    def test_one_onset_goes_to_the_nearest_word_only(self):
+        rows = [{"word": w, **onsets.measure_word(self.levels, at, at + 0.3)} for w, at in (("大家", 1.9), ("好", 2.4), ("今天", 8.1))]
+        onsets.one_word_per_onset(rows)
+        self.assertEqual([row["diff"] is not None for row in rows], [True, False, True])
+        self.assertEqual(rows[1]["said"], onsets.RUN_ON)
+        self.assertTrue(all("onset" not in row for row in rows))
+
+    def test_word_in_running_speech_is_marked_not_measured(self):
+        found = onsets.measure_word(self.levels, 17.5, 17.9)            # 14–20 秒連著講，前後 1.5 秒都有聲音
+        self.assertEqual((found["diff"], found["said"]), (None, onsets.RUN_ON))
+
+    def test_word_where_nothing_sounds_is_marked(self):
+        found = onsets.measure_word(self.levels, 6.0, 6.3)
+        self.assertEqual((found["diff"], found["said"]), (None, onsets.NO_SOUND))
+
+    def test_onset_too_far_is_not_taken_as_this_word(self):
+        found = onsets.measure_word(self.levels, 3.2, 3.6)              # 最近的起音點在 2.0，差 1.2 秒
+        self.assertEqual((found["diff"], found["said"]), (None, onsets.TOO_FAR))
+
+    def test_statistics(self):
+        rows = [{"word": str(k), "start": k, "end": k, "diff": d, "said": "" if d is not None else onsets.RUN_ON}
+                for k, d in enumerate([0.0, 0.02, -0.04, 0.1, None, 0.3, -0.06, 0.02, 0.0, 0.04, None, -0.5, 0.08])]
+        stats = onsets.summarize(rows)
+        self.assertEqual((stats["words"], stats["measured"], stats["unmeasured"]), (13, 11, {onsets.RUN_ON: 2}))
+        self.assertEqual(stats["median"], 0.02)
+        self.assertEqual(stats["median_abs"], 0.04)
+        self.assertEqual(stats["p90_abs"], 0.3)
+        self.assertEqual(stats["max_abs"], 0.5)
+        self.assertEqual(len(stats["worst"]), 10)
+        self.assertEqual(stats["worst"][0]["diff"], -0.5)
+
+    def test_word_json_shapes(self):
+        with tempfile.TemporaryDirectory() as desk:
+            place = Path(desk) / "w.json"
+            for data in ({"words": [{"word": "a", "start": 1.0, "end": 1.2}, {"word": "b", "start": None}]},
+                         {"segments": [{"words": [{"text": "a", "start": 1, "end": 1.2}]}, {"text": "沒有 words"}]},
+                         [{"word": "a", "start": 1.0}]):
+                place.write_text(json.dumps(data), encoding="utf-8")
+                words = onsets.load_words(place)
+                self.assertEqual([(w["word"], w["start"]) for w in words], [("a", 1.0)])
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg／ffprobe")
+class CommandTests(unittest.TestCase):
+    def setUp(self):
+        self.desk = tempfile.TemporaryDirectory()
+        self.addCleanup(self.desk.cleanup)
+        self.dir = Path(self.desk.name)
+        self.sound = write_wav(self.dir / "talk.wav", tone(TALK, 22))
+        self.words = self.dir / "talk.json"
+        self.words.write_text(json.dumps({"words": [
+            {"word": "大家", "start": 1.9, "end": 2.4}, {"word": "好", "start": 2.4, "end": 2.8},
+            {"word": "今天", "start": 8.16, "end": 8.6}, {"word": "連著", "start": 17.0, "end": 17.4},
+            {"word": "空的", "start": 12.0, "end": 12.3}]}, ensure_ascii=False), encoding="utf-8")
+
+    def test_report_only_and_nothing_is_moved(self):
+        before = self.words.read_bytes()
+        code, out, err = run(self.sound, "--words", self.words)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.words.read_bytes(), before)
+        note = json.loads((self.dir / "onset-check" / "word-onsets.json").read_text(encoding="utf-8"))
+        by = {row["word"]: row for row in note["rows"]}
+        self.assertAlmostEqual(by["大家"]["diff"], 0.1, delta=0.03)
+        self.assertAlmostEqual(by["今天"]["diff"], -0.16, delta=0.03)
+        self.assertEqual((by["好"]["diff"], by["好"]["said"]), (None, onsets.RUN_ON))   # 句首的起音點已經算給「大家」
+        self.assertEqual(by["連著"]["said"], onsets.RUN_ON)
+        self.assertEqual(by["空的"]["said"], onsets.NO_SOUND)
+        self.assertEqual((note["stats"]["words"], note["stats"]["measured"]), (5, 2))
+        sheet = (self.dir / "onset-check" / "word-onsets.md").read_text(encoding="utf-8")
+        for word in ("只量、不挪時間", "差值中位數", "90 百分位", "差最多的", onsets.RUN_ON):
+            self.assertIn(word, sheet)
+        self.assertIn("沒有挪任何時間", out)
+
+    def test_offset_shifts_the_words(self):
+        code, _, _ = run(self.sound, "--words", self.words, "--offset", "6", "--out", self.dir / "o")
+        self.assertEqual(code, 0)
+        rows = {row["word"]: row for row in json.loads((self.dir / "o" / "word-onsets.json").read_text(encoding="utf-8"))["rows"]}
+        self.assertAlmostEqual(rows["大家"]["diff"], 0.1, delta=0.03)      # 1.9＋6＝7.9，起音點 8.0
+
+    def test_no_timed_words_or_no_sound_is_exit_two(self):
+        empty = self.dir / "empty.json"
+        empty.write_text('{"segments": [{"text": "沒有逐詞時間"}]}', encoding="utf-8")
+        code, _, err = run(self.sound, "--words", empty)
+        self.assertEqual(code, 2)
+        self.assertIn("沒有任何帶時間的詞", err)
+        code, _, err = run(self.words, "--words", self.words)           # 不是聲音檔
+        self.assertEqual(code, 2)
+        self.assertEqual(run(self.sound, "--words", self.dir / "none.json")[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_WORD_ONSETS_PY_04431B9EAB
+
 # video-processing-automation/tests/test_write_sites.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_write_sites.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_write_sites.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_WRITE_SITES_PY_C6021560D6'
@@ -28403,6 +33364,11 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
 {
  "apply_vocab.py": {
   "process_srt | outputs.save_text": [1, "--out 的字幕（會手改）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；輸出就是輸入時原檔一定留", "test_vocabulary"]},
+ "assemble_sources.py": {
+  "assemble | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "assemble | keep_edits.write_text": [1, "成片旁的組片紀錄 <片名>.assembly.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_record_and_next_step"],
+  "assemble | probe_media.replace_file": [1, "組好的片（放草稿資料夾；交付資料夾會被拒絕）", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_total_is_the_sum_of_the_pieces"],
+  "assemble | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "burn_subtitles.py": {
   "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "main | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
@@ -28440,8 +33406,14 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
   "measure | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "make_vertical.py": {
   "main | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "main | keep_edits.write_text": [1, "近景改用縮小補背景時，直式影片旁的臉框紀錄 <片名>.crop-track.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_close_up_is_not_cropped_and_says_why"],
   "main | probe_media.replace_file": [1, "直式影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_vertical"],
-  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+  "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "follow_face | Path.write_text": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "follow_face | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "follow_face | keep_edits.write_text": [1, "直式影片旁的裁切軌跡紀錄 <片名>.crop-track.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_follow_face_keeps_frames_sound_and_writes_the_track"],
+  "follow_face | probe_media.replace_file": [1, "直式影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_follow_face_keeps_frames_sound_and_writes_the_track"],
+  "follow_face | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "mix_audio.py": {
   "main | probe_media.replace_file": [1, "混好音的影片", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_new_cut_replaces_the_old_one"],
   "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
@@ -28495,10 +33467,11 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
  "subtitle_spot.py": {
   "confirm | outputs.save_text": [1, "字幕旁的抽點紀錄 <字幕檔名>.spot.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_sheet_clips_record_then_confirm"],
   "cut_sound | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
-  "make | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "make | Path.mkdir": [1, "這份字幕自己的 spot-check-<字幕檔名>/", "已存在就沿用；裡面是另一份字幕的對照表就以 2 停下不寫", "test_two_subtitles_in_one_folder_keep_their_own_clips"],
   "make | outputs.save_text": [2, "對照表 spot-check.md（會填聽的結果）與抽點紀錄 <字幕檔名>.spot.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_sheet_clips_record_then_confirm"],
   "make | probe_media.replace_file": [1, "試聽片段 spot-NN.wav", "和上次做的一樣才換；有人改過就先改名留著，核對大小後才換上", "test_sheet_clips_record_then_confirm"],
-  "make | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
+  "make | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
+  "whole_levels | tempfile.TemporaryDirectory": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "transcribe_groq.py": {
   "compress_audio | ffmpeg -y": [1, "這次執行自己建的本機暫存", "用完就刪", ""],
   "main | Path.unlink": [2, "這次執行自己建的本機暫存", "用完就刪", ""],
@@ -28544,7 +33517,10 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/write_sites.json" 
   "WhisperXModel.transcribe | tempfile.mkstemp": [1, "這次執行自己建的本機暫存", "用完就刪", ""]},
  "whisperx_worker.py": {
   "Engine.transcribe | Path.replace": [1, "（dataclasses.replace，不是檔案）", "不寫檔", ""],
-  "main | os.fdopen": [1, "（自己的標準輸出，不是檔案）", "不寫檔", ""]}
+  "main | os.fdopen": [1, "（自己的標準輸出，不是檔案）", "不寫檔", ""]},
+ "word_onset_check.py": {
+  "run | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "run | outputs.save_text": [2, "量測報告 word-onsets.json 與 word-onsets.md", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_report_only_and_nothing_is_moved"]}
 }
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_WRITE_SITES_JSON_887CB1B871
 

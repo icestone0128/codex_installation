@@ -94,7 +94,7 @@ git diff --cached --name-only -z | xargs -0 -I{} find {} -maxdepth 0 -type f -si
 選擇改寫時，用 Item 16 內嵌的 `cross-device-sync/scripts/prepare-history-scrub.sh`。它只在暫存副本改寫並驗證，**不會推送**：
 
 ```bash
-# 替換清單放在 repo 以外；一行一條「perl regex<TAB>替換文字」，較具體的規則放前面
+# 替換清單放在 repo 以外；一行一條：perl regex、一個 Tab 字元、替換文字，較具體的規則放前面
 printf 'OldSourceName Kit\t外部教材\nOldSourceName\t外部教材\n' > "$HOME/scrub-rules.tsv"
 
 bash "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/prepare-history-scrub.sh" \
