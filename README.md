@@ -28,6 +28,7 @@
 
 - GitHub repo：`https://github.com/icestone0128/codex_installation`
 - Repo 類型：Public（2026-12-13 起；2026-10-03～12-13 為 Private）
+- 授權：保留所有權利，可瀏覽與下載供個人安裝使用；第三方開源元件依各自的授權。全文見 [`LICENSE.md`](LICENSE.md)。
 - GitHub Pages：未啟用
 - Firebase：使用既有 project `codex-4e80b`
   - 本 repo 目前只有 Firestore rules，沒有 Firebase Hosting 設定。
