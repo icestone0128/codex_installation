@@ -7,7 +7,7 @@
 ## 只有 Arry 本人能做
 
 - [ ] Claude CLI 登入 2027-01-16 03:45（台北）到期，到期前在終端機跑 `claude auth login`（Mac mini；01-01 23:20 `claude auth status` 查到的到期時間）。排程與 `claude -p` 互調會用到；已告知，到時提醒。
-- [ ] `live-wordcloud-89273` 網頁 apiKey 有沒有限制網域：要登入 Google Cloud Console 看（這台沒有 `gcloud`，Agent 查不到）。2027-01-01 已給步驟，等本人回報。
+- [x] `live-wordcloud-89273` 網頁 apiKey 的網域限制：2027-01-01 本人看過設定頁（應用程式限制：無；API 限制：25 個 Firebase 相關服務）後決定**不限制網域**——站台還在用，之後還會有其他網站共用這把金鑰。結案，不再提；保護靠 Firestore 規則。
 - [ ] 主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰：留著，每月資安體檢時再提（01-01 決定）。
 - [ ] 外接硬碟開系統備份（兩台）：擱置，等有硬碟，不主動提醒（01-01 決定）。
 

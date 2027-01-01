@@ -455,7 +455,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.9.0"
+  version: "0.9.1"
   last-updated: "2027-01-01"
 ---
 
@@ -567,10 +567,11 @@ with exit 3 and `stop=elevenlabs-ask`. Ask the user, then rerun with
   (Chrome DevTools MCP or Playwright) with the signed-in profile; AntiGravity uses
   its built-in browser agent after the user signs in there. Fallback: the user
   generates on the website and hands back the MP3. Verify the MP3 with ffprobe.
-- `api-default`: the API with the Default voice of the gender in
-  `engines.json` `elevenlabs_default_voice_ids` (picked by listening; a missing one
-  stops with `stop=elevenlabs-default-not-picked`). Default voices end on
-  2026-12-31; after that the API fails and the route moves on.
+- `api-default`: retired. ElevenLabs ended its Default voices on 2026-12-31 and
+  the user decided on 2027-01-01 not to keep this backup, so do not offer it when
+  asking. The flag is still accepted so an old command fails clearly: with no
+  `elevenlabs_default_voice_ids` in `engines.json` it stops with
+  `stop=elevenlabs-default-not-picked`; do not add that key to make it run.
 - `skip`: go straight to the next engine (Edge-TTS).
 
 Both `narrate_lines.py` and `film_voice_reply.py` stop on exit 3 and print the
@@ -618,8 +619,7 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
                      "male": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"}},
   "ask_ref": true,
   "ref_sets": {"<name>": {"note": "<accent, source>", "female": {"ref_audio": "<consented wav>", "ref_text": "<exact transcript>"}}},
-  "elevenlabs_male_voice_id": "<picked by listening>",
-  "elevenlabs_default_voice_ids": {"female": "<Default voice picked by listening>", "male": "<Default voice picked by listening>"}
+  "elevenlabs_male_voice_id": "<picked by listening>"
 }
 ```
 
@@ -1293,7 +1293,7 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
   voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
 voice-reply --engine elevenlabs --voice-gender female --dry-run "ElevenLabs 詢問測試"  # 預期 stop=elevenlabs-ask、exit 3
 VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key VOICE_REPLY_ELEVENLABS=api-default \
-  voice-reply --engine elevenlabs --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"  # 沒選 Default 聲音時 exit 3；選了則 stop=no-fallback reason=elevenlabs-key-missing、exit 1
+  voice-reply --engine elevenlabs --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"  # api-default 已停用：預期 stop=elevenlabs-default-not-picked、exit 3
 BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
@@ -3942,7 +3942,8 @@ NARRATION_ORDER = ("ming", "breezyvoice", "fish", "breeze", "elevenlabs")
 ELEVENLABS_MALE_VOICE_ENV = "VOICE_REPLY_ELEVENLABS_MALE_VOICE_ID"
 # The free plan cannot use library voices (Anna Su, the picked male voice) through the API, so
 # reaching ElevenLabs stops and the user picks: the website in their signed-in browser, the API
-# with a Default voice (Default voices end 2026-12-31), or skip to the next engine.
+# with a Default voice (retired: Default voices ended 2026-12-31; the flag stays so old
+# commands stop clearly), or skip to the next engine.
 ELEVENLABS_MODES = ("ask", "browser", "api-default", "skip")
 ELEVENLABS_ASK_EXIT = 3
 DRAMA3_MARKUP = re.compile(r"\[[^\]\n]*\]|<\|[^|>]*\|>|</?[A-Za-z][A-Za-z-]*>")
@@ -4106,7 +4107,7 @@ def parse_args() -> argparse.Namespace:
         help=(
             "How ElevenLabs is used when the route reaches it: ask (default: stop with exit 3 so "
             "the Agent asks the user), browser (stop with what to make on the ElevenLabs website), "
-            "api-default (API with the Default voice in engines.json) or skip (next engine). "
+            "skip (next engine); api-default is retired (Default voices ended 2026-12-31). "
             "Env: VOICE_REPLY_ELEVENLABS."
         ),
     )
@@ -5121,8 +5122,7 @@ def elevenlabs_step(text: str, args: argparse.Namespace) -> tuple[str, str]:
                        "user's signed-in browser: Use voice, paste the text into Text to Speech, generate, "
                        "and save the chosen take to out")
     return "ask", (f"stop=elevenlabs-ask gender={gender} -> ask the user, then rerun with "
-                   "--elevenlabs browser (ElevenLabs website, library voice), api-default (API, Default voice, "
-                   "ends 2026-12-31) or skip (next engine)")
+                   "--elevenlabs browser (ElevenLabs website, library voice) or skip (next engine)")
 
 
 def narration_engine(name: str, text: str, args: argparse.Namespace) -> tuple[bool, str]:
