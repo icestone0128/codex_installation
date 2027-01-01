@@ -203,15 +203,15 @@ Codex 的文件 / PDF 系統能力可用於解析或視覺 QA；`doc-to-md` 是�
 沿用本項完整內嵌安裝與同一個 `doc-to-md` skill。選用依賴以安裝當下最新相容套件為準，不另建 OCR skill、Agent 專屬 runtime 或桌面安裝器。
 
 ```bash
-# Mac／Linux，首次需要網路下載依賴與公開模型；文件不會上傳給 OCR 服務
 bash "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh" --with-ocr
-# Windows：在命令提示字元執行同目錄的 install.bat --with-ocr
 
 doc-to-md "scan.pdf" -o "100_Todo/projects/doc-to-md/scan/"
 doc-to-md "mixed.pdf" -o "<out>" --output-mode combined
 doc-to-md "scan.pdf" -o "<out>" --ocr force --pages 1-5
 doc-to-md "scan.pdf" -o "<out>" --ocr off
 ```
+
+第一行適用 Mac／Linux，首次需要網路下載依賴與公開模型；文件不會上傳給 OCR 服務。Windows 改在命令提示字元執行同目錄的 `install.bat --with-ocr`。
 
 - 每次 OCR 建立獨立執行目錄，不覆寫既有校對成果；保留原始文字、頁圖、manifest 和確認紀錄。
 - 註記與正文分開。可疑頁先看圖再改字；原先鎖定頁發現錯誤時，先以 `ocr_review.py reopen` 留下看圖依據。
@@ -423,7 +423,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或資料夾轉成 Markdown，或校對長文件、書稿、出勘誤清單、複查新版時使用；含本機 OCR。"
 metadata:
-  version: "1.11.3"
+  version: "1.11.4"
   last-updated: "2026-12-30"
 ---
 
@@ -1808,7 +1808,7 @@ python3 scripts/proofread_recheck.py "<書名>_勘誤_v1.md" \
 | 略過 | 沒有原文（版面條目）、原文和改法相同，或那一列的欄數比表頭多（儲存格裡的 `\|` 沒跳脫，說明欄會寫第幾行） | 人看頁面確認；欄數不對的在那個直線前補上反斜線再跑 |
 
 - 最後一行是給程式讀的：`RESULT fixed=… unchanged=… wrong=… not_found=… unsure=… skipped=… total=…`。加 `--strict` 時，只要有沒改、改錯、找不到原文、判斷不了的條目，或有欄數不對而沒比的列，就以 1 結束；`--json` 改輸出 JSON。
-- 比對會把全形半形當成相同、忽略所有空白與換行，也不把頁碼標記、HTML 註解、圖片行算進內文；PDF 每一頁重複出現的頁首頁尾（每頁文字的第一行或最後一行、至少兩頁相同的短行，例如章名，以及單獨一行的頁碼）也先濾掉，所以跨行、跨頁的句子對得到。清單要改的剛好就是頁首頁尾時，那一條會改用沒濾掉的全文比。定位時先用長的前後文（兩邊夾，再來是「原文或改法加一邊的長前後文」），最後才用 3 個字的前後文去猜；猜到的位置既不是原文也不是改法、而改法其實已經出現在新版（原文一處都不剩、改法比舊版多）時，判「有改」並指到改法那一處。原文和改法只差在全形半形或空白的條目（例如半形逗號改全形）會自動改用嚴格比對，說明欄會寫。
+- 比對會把全形半形當成相同、忽略所有空白與換行，也不把頁碼標記、HTML 註解、圖片行算進內文；PDF 每一頁重複出現的頁首頁尾（每頁文字的第一行或最後一行、至少兩頁相同的短行，例如章名，以及單獨一行的頁碼）也先濾掉，所以跨行、跨頁的句子對得到。清單要改的剛好就是頁首頁尾時，那一條會改用沒濾掉的全文比。定位時先用長的前後文（兩邊夾，再來是「原文或改法加一邊的長前後文」），最後才用 3 個字的前後文去猜；猜到的位置既不是原文也不是改法、而改法其實已經出現在新版（原文一處都不剩、改法比舊版多）時，判「有改」並指到改法那一處。原文和改法只差在全形半形或空白的條目（例如半形逗號改全形）會自動改用嚴格比對，說明欄會寫。 勘誤改的就是頁首頁尾本身時照樣比；它每頁重複、各頁後半（章名）可能不同，所以原文在新版一處都不剩、改法的寫法至少有一處就算「有改」，備註會寫共幾處、幾處是別的寫法，請翻一頁確認。
 - 同一段原文在舊版出現好幾處時，每一處都查，說明欄列出各有幾處有改、沒改；全部都改了才算「有改」。
 - 沒給 `--old` 也能跑，但只能看新版裡還有沒有原文：分不出「改錯」和「找不到原文」，短的改法也無從確認是不是改在那一處（標「判斷不了」）。不到 4 個字的改法一律判斷不了，所以沒給 `--old` 又加 `--strict` 時，清單裡只要有這種條目就以 1 結束。所以第 1 步的舊版 Markdown 要留著。
 - 有給 `--old` 時，「沒改」只在新版那個位置和舊版一字不差時才標。疊字的修正（「目的的的方法」改成「目的的方法」）改好後前一個字和改法相同，仍然判成有改。
@@ -3932,14 +3932,29 @@ REQUIRED_MODULES = {
 }
 
 
-def check_deps():
-    """Exit with an install hint when any required package cannot be imported."""
+# Which of them each input format needs. Checked in main() once the input is known, so that --help
+# works anywhere and a PDF does not fail for want of the EPUB or TXT packages. '.docx' brings its own check.
+NEEDED_BY_SUFFIX = {
+    '.pdf': ('pymupdf', 'opencc'),
+    '.epub': ('ebooklib', 'bs4', 'opencc'),
+    '.txt': ('chardet', 'opencc'),
+    '.docx': ('opencc',),
+}
+
+
+def check_deps(suffix: str = ''):
+    """Exit with an install hint when a package this input format needs cannot be imported.
+
+    An unknown suffix checks every package (the old behaviour); the loader then reports the format.
+    """
     absent = []
-    for module_name, package in REQUIRED_MODULES.items():
+    for module_name in NEEDED_BY_SUFFIX.get(suffix.lower(), tuple(REQUIRED_MODULES)):
+        if module_name == 'pymupdf' and fitz is not None:
+            continue
         try:
             importlib.import_module(module_name)
         except ImportError:
-            absent.append(package)
+            absent.append(REQUIRED_MODULES[module_name])
     if not absent:
         return
     print(f"[ERROR] Missing packages: {', '.join(absent)}")
@@ -3948,21 +3963,20 @@ def check_deps():
     raise SystemExit(1)
 
 
-check_deps()
+def _optional(name: str):
+    try:
+        return importlib.import_module(name)
+    except ImportError:
+        return None
 
-from bs4 import BeautifulSoup
-import chardet
-from ebooklib import ITEM_DOCUMENT, epub
 
-try:
-    import pymupdf as fitz
-except ImportError:
-    import fitz  # module name used by PyMuPDF releases before the rename
-
-try:
-    import opencc
-except ImportError:
-    opencc = None
+BeautifulSoup = getattr(_optional('bs4'), 'BeautifulSoup', None)
+chardet = _optional('chardet')
+_ebooklib = _optional('ebooklib')
+epub = _optional('ebooklib.epub') if _ebooklib else None
+ITEM_DOCUMENT = getattr(_ebooklib, 'ITEM_DOCUMENT', None)
+fitz = _optional('pymupdf') or _optional('fitz')  # 'fitz' is the module name before PyMuPDF's rename
+opencc = _optional('opencc')
 OPENCC_AVAILABLE = opencc is not None
 
 # ── Heading patterns ──────────────────────────────────────────────────────────
@@ -4821,6 +4835,7 @@ def main():
         print(f"[ERROR] Input file does not exist: {source}")
         sys.exit(1)
     target_dir = os.path.expanduser(opts.output_dir) if opts.output_dir else str(Path(source).parent)
+    check_deps(Path(source).suffix)
 
     convert = not opts.no_convert_chinese
     if convert and not OPENCC_AVAILABLE:
@@ -7616,6 +7631,17 @@ def check_item(item: dict, docs: dict) -> dict:
             new, old = whole_new, whole_old if old is not None else None
     verdict = check_with_old(item, old, new, original, suggestion) if old else \
         check_without_old(item, new, original, suggestion)
+    if old is not None and new is whole_new and verdict["status"] == WRONG and suggestion:
+        # 改的是頁首頁尾本身：它每頁重複，而且各頁後半（章名）本來就可能不同，拿每一處的前後文去夾會有幾處夾不到。
+        # 原文在新版一處都不剩、改法的寫法至少有一處：算有改，並說明其餘幾處現在是別的寫法，請人翻一頁確認。
+        done, before = find_all(new.text, suggestion), find_all(old.text, original)
+        if done and not find_all(new.text, original):
+            rest = max(0, len(before) - len(done))
+            note = "改的是頁首頁尾：舊版 %d 處，新版照改法寫的有 %d 處、原文一處都不剩" % (len(before), len(done))
+            if rest:
+                note += "；另外 %d 處的頁首頁尾現在是別的寫法（例如章名不同的頁），請翻一頁確認" % rest
+            verdict = {"status": FIXED, "now": new.excerpt(done[0], done[0] + len(suggestion)),
+                       "page": new.page(done[0]), "note": note}
     notes = [verdict.get("note", "")]
     if strict:
         notes.append("原文和改法只差在全形半形或空白，這一條用嚴格比對")
@@ -8732,6 +8758,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_doc_to_md.py" <<'AGENT_
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess  # each script runs as a separate CLI process
@@ -8744,6 +8771,16 @@ import fitz
 
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+
+
+def needs(module: str, what: str):
+    """Skip when this Python lacks a package that only one input format uses (the converter itself says so at run time)."""
+    return unittest.skipUnless(importlib.util.find_spec(module),
+                               f"這個 Python 沒有 {module}（{what}要用）；用 doc-to-md 安裝程式建的環境跑就會測到")
+
+
+NEEDS_TXT = needs("chardet", "轉 TXT ")
+NEEDS_EPUB = needs("ebooklib", "轉 EPUB ")
 SKILL_DIR = SCRIPTS_DIR.parent
 ROUTER = SCRIPTS_DIR / "doc_md_router.py"
 TEXT_CONVERTER = SCRIPTS_DIR / "doc_to_md.py"
@@ -8842,6 +8879,7 @@ class DocToMdContractTests(unittest.TestCase):
             self.assertTrue(archive.is_file())
             self.assertNotEqual(archive.read_bytes(), b"existing-archive")
 
+    @NEEDS_TXT
     def test_text_converter_forces_utf8_when_stdio_encoding_is_legacy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -8886,6 +8924,7 @@ class DocToMdContractTests(unittest.TestCase):
         self.assertNotIn("--ocr-classify", skill_text)
         self.assertNotIn("--no-ocr-classify", skill_text)
 
+    @NEEDS_TXT
     def test_rerun_backs_up_existing_knowledge_base(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -9032,6 +9071,7 @@ class DocxAndBatchTests(unittest.TestCase):
             self.assertIn("控制項裡的段落要保留", text)
             self.assertNotIn("目錄行不該出現", text)
 
+    @NEEDS_TXT
     def test_router_batch_converts_documents_and_skips_the_rest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -9064,6 +9104,7 @@ class DocxAndBatchTests(unittest.TestCase):
             self.assertIn("已轉過略過 3", rerun.stdout + rerun.stderr)
 
 
+@NEEDS_EPUB
 class EpubTests(unittest.TestCase):
     def test_epub_keeps_chapter_text_and_drops_page_chrome(self) -> None:
         import ebooklib.epub as epub
@@ -9410,6 +9451,7 @@ class PageSplitTests(unittest.TestCase):
             self.assertIn("動態 GIF 共 3 格", (root / "out" / "spin_VLM待解讀.md").read_text(encoding="utf-8"))
 
 
+@NEEDS_TXT
 class BodyStampTests(unittest.TestCase):
     """Filling summaries must leave the converted text alone; validation notices if it does not."""
 
@@ -9515,6 +9557,7 @@ class PickerWindowTests(unittest.TestCase):
             single, _ = self.gui.plan_jobs([first], self.gui.Options(out_dir=str(root / "out")), python="PY")
             self.assertEqual(single[0].result_dir, root / "out")
 
+    @NEEDS_TXT
     def test_run_jobs_converts_and_reports_each_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "note.txt"
@@ -9548,6 +9591,49 @@ class PickerWindowTests(unittest.TestCase):
         launcher = (SCRIPTS_DIR / "doc_md_gui.command").read_text(encoding="utf-8")
         self.assertLess(launcher.index("gui-venv"), launcher.index("/venv/bin/python3"))
         self.assertIn("import tkinter, tkinterdnd2", launcher)
+
+
+class DependencyPerFormatTests(unittest.TestCase):
+    """2027-01-01 晚修：缺 EPUB、TXT 用的套件時，連 --help 與轉 PDF 都印 Missing packages 結束。"""
+
+    def blocked(self, root: Path, *modules: str) -> dict[str, str]:
+        stubs = root / "stubs"
+        stubs.mkdir()
+        for module in modules:
+            (stubs / f"{module}.py").write_text('raise ImportError("blocked for the test")\n', encoding="utf-8")
+        return {**os.environ, "PYTHONPATH": str(stubs), "PYTHONIOENCODING": "utf-8"}
+
+    def test_help_and_pdf_work_without_the_epub_and_txt_packages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = self.blocked(root, "chardet", "ebooklib", "bs4")
+            result = run_script(TEXT_CONVERTER, "--help", env=env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("usage:", result.stdout)
+            pdf = root / "one.pdf"
+            doc = fitz.open()
+            doc.new_page().insert_text((72, 72), "Chapter 1 Overview " + "A" * 200)
+            doc.save(pdf)
+            doc.close()
+            result = run_script(TEXT_CONVERTER, "--auto", str(pdf), "-o", str(root / "out"), env=env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("Missing packages", result.stdout)
+
+    def test_a_format_still_names_the_package_it_needs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = self.blocked(root, "chardet", "ebooklib")
+            note = root / "note.txt"
+            note.write_text("第一章 開始\n內容。\n", encoding="utf-8")
+            result = run_script(TEXT_CONVERTER, "--auto", str(note), "-o", str(root / "out"), env=env)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Missing packages: chardet", result.stdout)
+            self.assertNotIn("ebooklib", result.stdout)
+            book = root / "book.epub"
+            book.write_bytes(b"not a real book")
+            result = run_script(TEXT_CONVERTER, "--auto", str(book), "-o", str(root / "out"), env=env)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("ebooklib", result.stdout)
 
 
 if __name__ == "__main__":
@@ -11946,6 +12032,27 @@ class ReviewFindings(unittest.TestCase):
         plain = "<!-- source-page: 1 -->\n甲甲甲。\n<!-- source-page: 2 -->\n乙乙乙。\n<!-- source-page: 3 -->\n丙丙丙。\n"
         self.assertEqual(pr.Doc(plain).text, "甲甲甲。乙乙乙。丙丙丙。")
 
+    def test_errata_on_the_running_header_itself_when_later_pages_carry_another_chapter(self):
+        """2027-01-01 晚修：頁首每頁重複、後兩頁換了章名，修之前整條判成改錯。"""
+        def book(heads, pages):
+            return "".join("<!-- source-page: %d -->\n## 來源第 %d 頁\n\n%s\n%s\n- %d -\n\n" % (n, n, head, text, n)
+                           for n, (head, text) in enumerate(zip(heads, pages), 1))
+        pages = ["第一頁的內容，講報名流程。", "第二頁的內容，講繳費方式。", "第三頁的內容，講退費規定。", "第四頁的內容，講附則一。", "第五頁的內容，講附則二。"]
+        old = book(["示範手冊　第二章　作業流程"] * 5, pages)
+        new = book(["示範手冊（修訂版）　第二章　作業流程"] * 3 + ["示範手冊（修訂版）　第三章　附則"] * 2, pages)
+        row = ("示範手冊　第二章", "示範手冊（修訂版）　第二章")
+        result = pr.recheck([item(*row)], new, old)[0]
+        self.assertEqual(result["status"], pr.FIXED)
+        self.assertIn("頁首頁尾", result["note"])
+        self.assertIn("另外 2 處", result["note"])
+        # 反向：新版頁首沒動是「沒改」；每一頁都改成別的寫法、沒有一處照改法，仍然是「改錯」
+        self.assertEqual(pr.recheck([item(*row)], old, old)[0]["status"], pr.UNCHANGED)
+        other = book(["示範手冊　增訂本　作業流程"] * 5, pages)
+        self.assertEqual(pr.recheck([item(*row)], other, old)[0]["status"], pr.WRONG)
+        # 只改了前三頁、後兩頁還是原文：不算有改
+        partly = book(["示範手冊（修訂版）　第二章　作業流程"] * 3 + ["示範手冊　第二章　作業流程"] * 2, pages)
+        self.assertNotEqual(pr.recheck([item(*row)], partly, old)[0]["status"], pr.FIXED)
+
     def test_fix_is_found_where_it_belongs_before_a_short_context_guess(self):
         old = ("十六、公文製作一般原則如下：（一）文字使用應儘量明白曉暢。中間還有很多別的內容，這裡省略不寫。"
                "即時決定明確批示。三十六、回稿、清稿應注意事預如下：（一）稿件於送會或陳判過程中，如改動較多。")
@@ -13554,6 +13661,7 @@ visual_items: 0
 訂
 線
 主辦單位：
+
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_NEW_MD_7EEAAFE5D0
 
 # doc-to-md/scripts/tests/fixtures/recheck-handbook-old.md
@@ -15463,6 +15571,7 @@ visual_items: 0
 …
 …
 …
+
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_FIXTURES_RECHECK_HANDBOOK_OLD_MD_F2B40A001D
 
 if [ -n "$lazypack_backup" ]; then

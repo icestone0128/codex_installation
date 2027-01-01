@@ -27,14 +27,18 @@
 
 三個 Agent 的專案層級設定（`<ref>` 換成該專案的 project ref；OAuth 由各 Agent 自己管理，不經手 token）：
 
+- Claude Code（第一個指令）：在專案資料夾執行；`--scope local` 只對這個資料夾、這個使用者生效，不會寫進 repo。
+- Codex（`codex mcp login`）：`codex mcp add` 一律寫全域設定，所以先在專案的 `.codex/config.toml` 手寫下面兩行（專案要是 Codex 信任的資料夾），再登入。
+
+  ```toml
+  [mcp_servers.supabase]
+  url = "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
+  ```
+- AntiGravity（最後兩個指令）：只有全域設定，且原生遠端 OAuth 與 Supabase 不相容，改用 mcp-remote 本機橋接並平常停用，做這個專案時才 `agy mcp enable supabase`。
+
 ```bash
-# Claude Code：在專案資料夾執行；--scope local 只對這個資料夾、這個使用者生效，不會寫進 repo
 claude mcp add --transport http --scope local supabase "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
-# Codex：codex mcp add 一律寫全域設定，所以改在專案的 .codex/config.toml 手寫下面兩行（專案要是 Codex 信任的資料夾），再登入
-#   [mcp_servers.supabase]
-#   url = "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
 codex mcp login supabase
-# AntiGravity：只有全域設定，且原生遠端 OAuth 與 Supabase 不相容，改用 mcp-remote 本機橋接並平常停用，做這個專案時才 agy mcp enable supabase
 agy mcp add supabase -- npx -y mcp-remote "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
 agy mcp disable supabase
 ```

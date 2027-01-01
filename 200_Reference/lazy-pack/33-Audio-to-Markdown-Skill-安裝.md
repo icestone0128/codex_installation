@@ -263,7 +263,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_
 name: audio-to-md
 description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用；也把短口述整理成待辦、把錄影或直播整理成精華筆記。"
 metadata:
-  version: "1.2.0"
+  version: "1.2.2"
   last-updated: "2027-01-01"
 ---
 
@@ -503,6 +503,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
 | `--local-model large-v3-turbo` | 本機模型（WhisperX 與 faster-whisper 共用，MacWhisper 用自己的）；**這是預設值，也建議一直用它**（約 1.5GB，中文品質底線），不要換成 small 或 base |
 | `--groq-model whisper-large-v3-turbo` | Groq 模型（預設值） |
 | `--language zh` | 指定語言（預設 `auto`，由模型自己判斷） |
+| `--prompt "<一句話>"` | 給聽寫的名詞提示：這份錄音會出現的人名、品牌、產品名，用一句話列出來；不給時用內建的一串通用工具名稱。只有 Groq 與 WhisperX 會用到 |
 | `--beam-size 1` | 讓 faster-whisper 跑快一點（預設 5，品質較好；WhisperX 不受影響） |
 | `--carry-context` | 只影響 faster-whisper：把前一段辨識出的文字帶進下一段（舊的預設）。**現在預設不帶**（2027-01-01 起：真人錄音實測，帶前文會漏掉整段、同一個錯字一路複製）。WhisperX 本來就每段獨立，Groq 在雲端，都不受影響；舊的 `--fresh-context` 照收、就是預設 |
 | `--chunk-min 6` | 逐字稿每隔幾分鐘開一個時間段（每段配一格摘要） |
@@ -511,6 +512,8 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
 | `--device cpu` | 只影響 faster-whisper：預設 cpu，各平台都能用；有 NVIDIA 顯示卡可以設 `cuda`（WhisperX 在 Apple 晶片自己用 MPS） |
 | `--dry-run` | 只印出路線和指令，不上傳也不轉錄 |
 | `--model`、`--auto` | 舊版啟動器的寫法照樣接受：`--model` 就是 `--local-model`（只影響本機路線），`--auto` 不會改變任何行為 |
+
+錄音裡有少見的人名、機構或產品名時，轉之前先問使用者怎麼寫，用 `--prompt` 帶進去；聽寫最常錯在這裡。整支錄音的主題詞也算（主題是「蚊子」的錄音被聽成「文字」，聽錯詞表查不到這種）：轉完看到同一個怪詞反覆出現，就帶 `--prompt` 重轉，不要逐行手改。
 
 產出是一份 `*_逐字稿知識庫.md`，外加 `*_manifest.json`。
 
@@ -585,7 +588,7 @@ python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/mishear_terms.py
 
 - 一個代號至少要有兩種線索指向同一個人，或一次明確的自我介紹，才換成姓名；換的時候在回報列出每個代號的依據（時間戳、哪一格畫面、名單上的寫法）。
 - 線索互相對不上、只有一種線索，或某個代號全程沒被叫過名字：保留代號，回報標「待確認」。名單上有幾個人沒對到，也列出來。
-- 分辨說話者的程式會把同一個人切成兩個代號，或把兩個人併成一個。換姓名前每個代號抽開頭、中段、結尾各幾句，看內容與稱呼像不像同一個人（拿不準就請使用者聽那幾秒）；對不上的單句保留原代號並標註，不整批套用。
+- 分辨說話者的程式會把同一個人切成兩個代號，或把兩個人併成一個。換姓名前每個代號抽開頭、中段、結尾各幾句，看內容與稱呼像不像同一個人（拿不準就請使用者聽那幾秒）；對不上的單句保留原代號並標註，不整批套用。標註寫在那一行**上一行**的 HTML 註解（`<!-- 講者待確認：像是王小明，稱呼對不上 -->`），不寫進 `**代號**：` 裡面，也不寫在行內：註解不算字數，寫進講者標示或行內會被 `check_proofread.py` 當成多出來的字。
 - 換姓名算「在句首標出講者」，不動行內的字，格式維持 `**姓名**：`；`check_proofread.py` 不把講者標示算進字數。原始轉錄留著當對照。
 
 🔸 表示 Phase 1 的模型對這一句比較沒把握，請先檢查（可能有聽錯的字）。但把握低**不是**刪減的理由：🔸 行一樣要逐字保留，只能改同音錯字或查證過的專名（並留紀錄），內容一個字都不能少。
@@ -1064,7 +1067,8 @@ python3 "$N" check <筆記.md>
 - `check` 的結果最後一行是 `RESULT=PASS` 或 `RESULT=FAIL`（結束代碼 0／1）；看到 PASS 才交付。
 
 骨架的整理規則寫在引言裡，引言不會出現和節標題一樣的字樣（用腳本找「## 更正」「## 主題：」只會找到真正的那一節）。
-逐字稿含簡體字時（聽寫引擎輸出的）建骨架會印有幾行，筆記一律寫成繁體；語音備忘的「原始逐字稿」那一節照原樣留著。
+逐字稿含簡體字時（聽寫引擎輸出的）建骨架會印有幾行，筆記一律寫成繁體；語音備忘的「原始逐字稿」那一節照原樣留著。要一份繁體的底稿時用 `audio_notes.py traditional <逐字稿>`：只轉看得出是簡體的行、另存 `<原檔名>_繁體`、原檔不動（要 OpenCC，用 `python-tools-python` 跑；只換字不換用語，轉完照常校稿）。預設不自動轉，因為本來就是繁體的字也可能被換掉。
+輸入是音檔而沒有給 `--prompt` 時，建完骨架會提醒一句：主題詞、人名被聽成同音字時，用 `-- --prompt "<主題詞與人名>"` 重轉。
 
 建骨架時會拿逐字稿查聽錯詞表（`{{SYNC_ROOT}}/knowledge/聽錯詞表.md`，程式是 `voice-input-normalization/scripts/mishear_terms.py`），命中的列在筆記的「聽錯詞表命中」一節。那支程式或那張表不在時印一行說明、照常建骨架。
 
@@ -1883,6 +1887,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" <<'AGENT_LAZYPAC
   audio_notes.py memo <逐字稿或音檔> [-o <資料夾>] [--local-only] [--force] [-- <給 router 的其他參數>]
   audio_notes.py highlights <逐字稿…或音檔> [-o <資料夾>] [--local-only] [--force] [-- <給 router 的其他參數>]
   audio_notes.py check <筆記.md> [--transcript <逐字稿> …]
+  audio_notes.py traditional <逐字稿> [--out <新檔>]      把含簡體字的行轉成繁體、另存新檔（要 OpenCC；原檔不動）
 
 程式做三件事，「整理」本身由當前 Agent 照骨架裡的規則寫：
 
@@ -2068,14 +2073,56 @@ def mishear_hits(transcripts: list[Path], table: Path | None = None, script: Pat
     return lines, said
 
 
-def simplified_lines(lines: list[str]) -> int:
-    """有幾行含簡體字（用 OpenCC 轉成繁體會變的行）。這個 Python 沒有 OpenCC 時回 0，不猜。"""
+# 只有簡體才這樣寫的常用字（「后、里、余、面」這種繁體也有的字不列）：沒有 OpenCC 時用它數行數，轉換時用它挑要轉的行。
+SIMPLIFIED_ONLY = re.compile("[们这个说对时会过还为与从东发现经开关问间见长门马语话请谢让认识课题业务计设备录制频视听写读书电脑网络软硬"
+                             "检查询单张导师学习实际应该当场义乐买卖价钱银币车辆运动团队员总结论证据数类种样边远进选择释压万亿两帮护]")
+
+
+def converter_or_none():
+    """OpenCC 的簡轉繁（只換字，不換用語）；這個 Python 沒有就回 None。"""
     try:
         from opencc import OpenCC
-        converter = OpenCC("s2t")
+        return OpenCC("s2t")
     except Exception:                                  # 沒裝，或設定檔載不進來
-        return 0
+        return None
+
+
+def simplified_lines(lines: list[str]) -> int:
+    """有幾行含簡體字。有 OpenCC 時數「轉成繁體會變的行」；沒有時數含「只有簡體才這樣寫的常用字」的行（會少算，不會多算）。"""
+    converter = converter_or_none()
+    if converter is None:
+        return sum(1 for line in lines if SIMPLIFIED_ONLY.search(line))
     return sum(1 for line in lines if converter.convert(line) != line)
+
+
+def command_traditional(args) -> int:
+    """把逐字稿裡含簡體字的行轉成繁體，另存新檔。只動看得出是簡體的行：整行本來就是繁體的不送去轉
+    （「余致力」不會變成「餘致力」）。只換字、不換用語；轉完仍要照常校稿。"""
+    source = args.transcript
+    if not source.is_file():
+        raise Problem(f"找不到 {source}")
+    target = args.out or source.with_name(f"{source.stem}_繁體{source.suffix}")
+    if target.exists():
+        raise Problem(f"{target.name} 已經在了：換 --out，或先把舊的移走（這個指令不覆寫任何檔）")
+    converter = converter_or_none()
+    if converter is None:
+        raise Problem("這個 Python 沒有 OpenCC，轉不了：改用共用的 Python 工具環境跑同一行"
+                      f"（python-tools-python \"{SCRIPT}\" traditional \"{source}\"）")
+    lines = source.read_text(encoding="utf-8").splitlines(keepends=True)
+    changed = 0
+    for at, line in enumerate(lines):
+        if SIMPLIFIED_ONLY.search(line):
+            new = converter.convert(line)
+            changed += new != line
+            lines[at] = new
+    if not changed:
+        print(f"[INFO] {source.name} 沒有看得出是簡體的行，沒有另存")
+        return 0
+    with target.open("x", encoding="utf-8", newline="") as handle:
+        handle.write("".join(lines))
+    print(f"[OK] 轉了 {changed} 行，另存 {target}（原檔沒有動）")
+    print("     只換字、不換用語；同一個字繁體也在用的（后、里、余、面）可能轉錯，校稿時對一下原檔")
+    return 0
 
 
 def transcripts_in(folder: Path) -> dict[Path, float]:
@@ -2223,6 +2270,11 @@ def command_make(args, kind: str) -> int:
     if plain:
         print(f"[INFO] 逐字稿有 {plain} 行含簡體字（聽寫引擎輸出的）：整理時一律寫成繁體；"
               + ("「原始逐字稿」那一節照原樣留著當對照" if kind == "memo" else "原始逐字稿不動"))
+        print(f"       要一份繁體的逐字稿當底稿：python-tools-python \"{SCRIPT}\" traditional \"{transcripts[0]}\""
+              "（另存新檔、原檔不動；要 OpenCC）")
+    if any(place.suffix.lower() not in TEXT_SUFFIXES for place in args.inputs) and "--prompt" not in extra:
+        print("[INFO] 這次聽寫沒有給名詞提示：主題詞、人名、產品名被聽成同音字時聽錯詞表查不到（整支都錯成同一個字）。"
+              "看到同一個怪詞反覆出現，就用 -- --prompt \"<這支錄音的主題詞與人名，一句話>\" 重轉一次（Groq 與 WhisperX 會用）")
     print(f"[OK] {'語音備忘' if kind == 'memo' else '精華筆記'}骨架：{place}（來源 {len(transcripts)} 份逐字稿、{len(rows)} 行）")
     print(f"     照檔內規則整理完之後：python3 \"{SCRIPT}\" check \"{place}\"")
     return 0
@@ -2393,6 +2445,9 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="檢查整理好的筆記")
     check.add_argument("note", type=Path)
     check.add_argument("--transcript", type=Path, action="append", default=[], help="來源逐字稿（預設找筆記旁邊、骨架記下的那幾份）")
+    trad = commands.add_parser("traditional", help="把逐字稿裡含簡體字的行轉成繁體，另存新檔（要 OpenCC；原檔不動）")
+    trad.add_argument("transcript", type=Path)
+    trad.add_argument("--out", type=Path, help="存到哪裡（預設 <原檔名>_繁體，放在原檔旁邊）")
     args = parser.parse_args(argv)
     args.router_args = router_args
     try:
@@ -2400,6 +2455,10 @@ def main(argv: list[str] | None = None) -> int:
             if router_args:
                 raise Problem("check 不收 -- 後面的參數")
             return command_check(args)
+        if args.command == "traditional":
+            if router_args:
+                raise Problem("traditional 不收 -- 後面的參數")
+            return command_traditional(args)
         return command_make(args, args.command)
     except Problem as exc:
         print(f"[ERR] {exc}", file=sys.stderr)
@@ -6111,6 +6170,91 @@ class DocumentTests(unittest.TestCase):
         for word in ("audio_notes.py memo", "audio_notes.py highlights", "audio_notes.py check",
                      "{{SYNC_ROOT}}/knowledge/聽錯詞表.md", "mishear_terms.py"):
             self.assertIn(word, text)
+
+
+class FakeConverter:
+    """測試用：只換幾個字，另外故意把「余」換成「餘」，用來確認繁體行不會被送去轉。"""
+    MAP = {"录": "錄", "这": "這", "个": "個", "视": "視", "频": "頻", "余": "餘"}
+
+    def convert(self, text):
+        return "".join(self.MAP.get(ch, ch) for ch in text)
+
+
+class PromptAndSimplifiedHints(Base):
+    """2027-01-01 晚修：主題詞聽錯時沒有提醒可以給名詞提示；簡體字只提醒、沒說怎麼轉；沒有 OpenCC 時連提醒都沒有。"""
+
+    def media_run(self, *extra):
+        router = self.put("fake_router.py", FAKE_ROUTER)
+        media = self.dir / "talk.m4a"
+        media.write_bytes(b"x")
+        old = notes.ROUTER
+        notes.ROUTER = router
+        try:
+            return run("memo", media, "--force", *extra)
+        finally:
+            notes.ROUTER = old
+
+    def test_media_without_a_prompt_gets_the_hint(self):
+        code, out, _ = self.media_run()
+        self.assertEqual(code, 0)
+        self.assertIn("沒有給名詞提示", out)
+        self.assertIn("--prompt", out)
+
+    def test_no_hint_when_a_prompt_was_given_or_the_input_is_a_transcript(self):
+        code, out, _ = self.media_run("--", "--prompt", "蚊子、登革熱")
+        self.assertEqual(code, 0)
+        self.assertNotIn("沒有給名詞提示", out)
+        code, out, _ = run("memo", self.transcript)
+        self.assertEqual(code, 0)
+        self.assertNotIn("沒有給名詞提示", out)
+
+    def test_simplified_lines_are_counted_without_opencc_and_the_command_is_printed(self):
+        old = notes.converter_or_none
+        notes.converter_or_none = lambda: None
+        try:
+            plain = self.put("s_逐字稿知識庫.md", "**[00:01]** 这个视频是上周录制的\n\n**[00:05]** 余致力國民革命\n")
+            code, out, _ = run("memo", plain)
+        finally:
+            notes.converter_or_none = old
+        self.assertEqual(code, 0)
+        self.assertIn("有 1 行含簡體字", out)
+        self.assertIn("traditional", out)
+        self.assertIn(str(plain), out)
+        code, out, _ = run("memo", self.transcript, "--force")          # 全繁體：不提
+        self.assertNotIn("簡體", out)
+
+    def test_traditional_writes_a_new_file_and_leaves_traditional_lines_alone(self):
+        source = self.put("s_逐字稿知識庫.md", "**[00:01]** 这个视频是上周录制的\n\n**[00:05]** 余致力國民革命\n")
+        before = source.read_bytes()
+        old = notes.converter_or_none
+        notes.converter_or_none = FakeConverter
+        try:
+            code, out, _ = run("traditional", source)
+            self.assertEqual(code, 0)
+            made = self.dir / "s_逐字稿知識庫_繁體.md"
+            self.assertEqual(made.read_text(encoding="utf-8"), "**[00:01]** 這個視頻是上周錄制的\n\n**[00:05]** 余致力國民革命\n")
+            self.assertEqual(source.read_bytes(), before)
+            self.assertIn("轉了 1 行", out)
+            code, _, err = run("traditional", source)                   # 不覆寫
+            self.assertEqual(code, 2)
+            self.assertIn("已經在了", err)
+            code, out, _ = run("traditional", self.transcript)          # 沒有簡體：不另存
+            self.assertEqual(code, 0)
+            self.assertFalse((self.dir / "memo_逐字稿知識庫_繁體.md").exists())
+        finally:
+            notes.converter_or_none = old
+
+    def test_traditional_without_opencc_says_how_to_run_it(self):
+        source = self.put("s_逐字稿知識庫.md", "**[00:01]** 这个\n")
+        old = notes.converter_or_none
+        notes.converter_or_none = lambda: None
+        try:
+            code, _, err = run("traditional", source)
+        finally:
+            notes.converter_or_none = old
+        self.assertEqual(code, 2)
+        self.assertIn("python-tools-python", err)
+        self.assertFalse((self.dir / "s_逐字稿知識庫_繁體.md").exists())
 
 
 if __name__ == "__main__":

@@ -211,7 +211,7 @@ name: voice-input-normalization
 description: "觸發：語音輸入、聽寫錯字、語音轉文字（STT）誤辨識；在 Codex、Claude、AntiGravity 安裝、稽核或打包語音輸入理解規則時使用。"
 metadata:
   short-description: Install speech-to-text correction rules
-  version: "1.1.2"
+  version: "1.1.3"
   last-updated: "2027-01-01"
 ---
 
@@ -226,7 +226,7 @@ Use this skill when the user wants AI agents to interpret speech-to-text mistake
 - 讀到怪詞、像音譯的工具名或對不上前後文的名稱時，先查表再理解；表裡的對應仍是語境提示，會影響實際動作的照舊先確認。
 - 使用者更正了一個之後還會再出現的聽錯詞：問一句要不要記進表，同意才加。
 - `apply` 只換整詞：識別字與檔名的一段不換（`my_art_file`、`art-file.md`、`foo.art`），程式碼區塊（``` 與 `~~~` 互不收尾）、Markdown 的縮排程式碼、字幕時間行也不動；用連字號連起來的詞（state-of-the-art）因此不會換，要換就把整個寫法加進表。完整規則在 `mishear_terms.py` 檔頭。
-- 加條目時：中文沒有詞界，兩個字的詞會改到更長的詞裡面（「翻例」會改到「推翻例外」），`add` 會提醒；單一個字一定要在備註標「只提示」才收；和既有條目方向相反的不收。`apply` 的輸出不能是來源檔或詞表自己。
+- 加條目時：中文沒有詞界，兩個字的詞會命中更長的詞裡面（「翻例」之於「推翻例外」），所以兩個中文字的詞前後還連著中文字時 `apply` 只列出、不換，要在句子裡也自動換就把前後的字一起寫進表；`add` 會提醒；單一個字一定要在備註標「只提示」才收；和既有條目方向相反的不收。`apply` 的輸出不能是來源檔或詞表自己。
 - 表不在（剛下載安裝、還沒建）時程式印一行說明就略過，不擋任何流程；要用就從 `assets/聽錯詞表.template.md` 建一份（`mishear_terms.py init`）。
 
 ```bash
@@ -358,6 +358,7 @@ cat > "{{SYNC_ROOT}}/skills/voice-input-normalization/assets/聽錯詞表.templa
 
 - 英文不分大小寫比對，換上去的寫法照「正確寫法」那一格；只換整詞，不會改到更長的英文字。
 - 備註以「只提示」開頭的那一筆只會列出、不會自動換（本身是正常用字的詞用這個）。
+- 兩個中文字的詞，前後還連著中文字時也只列出（分不出是不是別的詞的一部分）；要在句子裡自動換，把前後的字一起寫進來。
 - 同一個「常被聽成」寫了兩筆不同的正確寫法：只列出兩種可能，不自動換。
 - 不放別人的個資。只有某一個專案才有的詞，放那個專案自己的詞彙表。
 
@@ -985,8 +986,9 @@ knowledge/聽錯詞表.md（共用資料層的 {{SYNC_ROOT}}/knowledge/聽錯詞
 - 同一個詞有兩筆以上不同的正確寫法：只列出（多種可能），apply 不換。
 - 備註以「只提示」開頭：只列出，apply 不換（本身是正常用字的詞，例如 scheme）。
 - 長的詞先比；已經被長詞命中的位置，短詞不再重複命中。
-- 中文沒有詞界：兩個字的詞會命中更長的詞裡面（「翻例」會改到「推翻例外」）。add 對兩個中文字的詞會提醒，
-  單一個字的詞一定要標「只提示」才收；和既有條目方向相反的（A→B 之後又加 B→A）不收。
+- 中文沒有詞界：兩個字的詞會命中更長的詞裡面（「翻例」會改到「推翻例外」）。所以兩個中文字的詞，命中處前面或後面
+  還連著中文字時只列出、不自動換（分不出它是不是別的詞的一部分）；前後都是標點、空白或行首行尾才換。要它在句子裡也
+  自動換，就把前後的字一起寫進表（「一個翻例」）。add 對兩個中文字的詞會提醒，單一個字的詞一定要標「只提示」才收；和既有條目方向相反的（A→B 之後又加 B→A）不收。
 - apply 的 --out 不能是來源檔，也不能是詞表自己（加 --force 也不行）。
 
 - 命中處落在正確寫法的範圍裡、只差大小寫（claude code 之於 Claude Code）：整個範圍換成正確寫法，不會只換一半。
@@ -1142,6 +1144,10 @@ def pattern_for(heard: str) -> re.Pattern:
     return re.compile(head + body + tail, re.IGNORECASE)
 
 
+_CJK_CHAR = re.compile(r"[\u3400-\u9fff]")
+SHORT_IN_RUN = "兩個字、前後連著中文字，分不出詞界"
+
+
 def kept_spans(text: str) -> list[tuple[int, int]]:
     return [match.span() for pattern in KEPT for match in pattern.finditer(text)]
 
@@ -1172,7 +1178,12 @@ def hits_in(text: str, groups: list[dict], kept: list[tuple[int, int]] = ()) -> 
             if any(start < b and a < end for a, b in taken):             # 長詞已經命中，或在不能動的區段裡
                 continue
             taken.append((start, end))
-            found.append({"start": start, "end": end, "text": said, **group})
+            hit = {"start": start, "end": end, "text": said, **group}
+            if hit["mode"] == "auto" and short_term(group["heard"]) == "short" and (
+                    _CJK_CHAR.match(text[start - 1:start]) or _CJK_CHAR.match(text[end:end + 1])):
+                hit["mode"] = "hint"                                     # 「翻例」在「推翻例外」裡：分不出詞界，只列出
+                hit["note"] = (SHORT_IN_RUN + "；" + hit["note"]).rstrip("；")
+            found.append(hit)
     return sorted(found, key=lambda hit: hit["start"])
 
 
@@ -1266,7 +1277,8 @@ MODE_WORDS = {"auto": "建議改成", "ambiguous": "多種可能，只列出", "
 
 def describe(hit: dict) -> str:
     where = f"第 {hit['line']} 行" + (f"（第 {hit['cue']} 段）" if hit.get("cue") else "")
-    return f"  {where}：「{hit['text']}」→ {'／'.join(hit['suggest'])}（{MODE_WORDS[hit['mode']]}）"
+    why = SHORT_IN_RUN + "，只列出" if hit["mode"] == "hint" and hit["note"].startswith(SHORT_IN_RUN) else MODE_WORDS[hit["mode"]]
+    return f"  {where}：「{hit['text']}」→ {'／'.join(hit['suggest'])}（{why}）"
 
 
 def public(hit: dict) -> dict:
@@ -1492,7 +1504,7 @@ def add_row(table: Path, heard: str, correct: str, kind: str, note: str) -> int:
     print(f"[OK] 加了一筆（{table} 第 {last + 1} 行）：{heard} → {correct}　[{kind}]")
     if risky and not hint_only:
         print(f"[提醒] 「{heard}」很短，中文沒有詞界，會命中更長的詞裡面（例如「翻例」會改到「推翻例外」）。"
-              f"會誤換的話把備註改成以「{HINT_ONLY}」開頭，或把詞寫長一點")
+              f"前後連著中文字的命中只會列出、不自動換；要在句子裡也自動換，把前後的字一起寫進去（詞寫長一點）")
     others = [e["correct"] for e in entries if e["heard"].casefold() == heard.casefold()]
     if others:
         print(f"[提醒] 「{heard}」現在有 {len(others) + 1} 種正確寫法（{'／'.join(others + [correct])}）：之後只列出、不會自動換")
@@ -1575,7 +1587,15 @@ import sys
 import time
 from pathlib import Path
 
-import pytest
+try:
+    import pytest
+except ImportError:  # 系統內建的 python3 沒有 pytest：說清楚怎麼跑，不只丟一行找不到模組
+    NEEDS = ("這個檔的測試要用 pytest 跑：python-tools-python -m pytest -q -p no:cacheprovider "
+             "test_install_voice_input_normalization.py（這個 Python 沒有 pytest）")
+    if __name__ == "__main__":
+        print("[SKIP] " + NEEDS)
+        raise SystemExit(0)
+    raise ModuleNotFoundError(NEEDS) from None
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("installer", HERE / "install_voice_input_normalization.py")
@@ -2378,7 +2398,7 @@ class MissingTableTests(Base):
 
 class CheckTests(Base):
     def test_check_lists_hits_and_changes_nothing(self):
-        source = self.put("a.txt", "先開 call desk，再看這個翻例。\n這個 scheme 很好。\n阿貝來了。\n")
+        source = self.put("a.txt", "先開 call desk，再看這個「翻例」。\n這個 scheme 很好。\n阿貝來了。\n")
         before = source.read_bytes()
         code, out, _ = run("check", source, "--table", self.table)
         self.assertEqual(code, 0)
@@ -2423,13 +2443,13 @@ class CheckTests(Base):
 
 class ApplyTests(Base):
     def test_apply_writes_a_new_file_and_keeps_the_source(self):
-        source = self.put("a.txt", "先開 call desk，再看翻例。\r\nscheme 和阿貝不動。\r\n")
+        source = self.put("a.txt", "先開 call desk，再看「翻例」。\r\nscheme 和阿貝不動。\r\n")
         before = source.read_bytes()
         target = self.dir / "out.txt"
         code, out, _ = run("apply", source, "--out", target, "--table", self.table)
         self.assertEqual(code, 0)
         self.assertEqual(source.read_bytes(), before)
-        self.assertEqual(target.read_bytes().decode("utf-8"), "先開 Codex，再看範例。\r\nscheme 和阿貝不動。\r\n")
+        self.assertEqual(target.read_bytes().decode("utf-8"), "先開 Codex，再看「範例」。\r\nscheme 和阿貝不動。\r\n")
         self.assertIn("換了 2 處", out)
         self.assertIn("2 處只列出", out)
 
@@ -2444,40 +2464,40 @@ class ApplyTests(Base):
 
     def test_srt_only_text_lines_change(self):
         srt = ("1\n00:00:01,000 --> 00:00:02,000\n打開 Call Desk\n\n"
-               "2\n00:00:03,000 --> 00:00:04,000\n這是翻例\n第二行 github\n\n"
-               "翻例\n00:00:05,000 --> 00:00:06,000\n小明說好\n")
+               "2\n00:00:03,000 --> 00:00:04,000\n這是「翻例」\n第二行 github\n\n"
+               "翻例\n00:00:05,000 --> 00:00:06,000\n「小明」說好\n")
         source = self.put("a.srt", srt)
         target = self.dir / "b.srt"
         self.assertEqual(run("apply", source, "--out", target, "--table", self.table)[0], 0)
         self.assertEqual(target.read_text(encoding="utf-8"),
                          "1\n00:00:01,000 --> 00:00:02,000\n打開 Codex\n\n"
-                         "2\n00:00:03,000 --> 00:00:04,000\n這是範例\n第二行 GitHub\n\n"
-                         "翻例\n00:00:05,000 --> 00:00:06,000\n王小明說好\n")
+                         "2\n00:00:03,000 --> 00:00:04,000\n這是「範例」\n第二行 GitHub\n\n"
+                         "翻例\n00:00:05,000 --> 00:00:06,000\n「王小明」說好\n")
         hits = json.loads(run("check", source, "--json", "--table", self.table)[1])["hits"]
         self.assertEqual([h["cue"] for h in hits], [1, 2, 2, 3])
 
     def test_vtt_header_notes_and_cue_names_stay(self):
-        vtt = ("WEBVTT - 翻例\n\nNOTE 翻例\n翻例還是備註\n\n翻例\n00:01.000 --> 00:02.000\n這是翻例\n")
+        vtt = ("WEBVTT - 翻例\n\nNOTE 翻例\n翻例還是備註\n\n翻例\n00:01.000 --> 00:02.000\n這是「翻例」\n")
         source = self.put("a.vtt", vtt)
         target = self.dir / "b.vtt"
         self.assertEqual(run("apply", source, "--out", target, "--table", self.table)[0], 0)
         self.assertEqual(target.read_text(encoding="utf-8"),
-                         "WEBVTT - 翻例\n\nNOTE 翻例\n翻例還是備註\n\n翻例\n00:01.000 --> 00:02.000\n這是範例\n")
+                         "WEBVTT - 翻例\n\nNOTE 翻例\n翻例還是備註\n\n翻例\n00:01.000 --> 00:02.000\n這是「範例」\n")
 
     def test_markdown_front_matter_code_and_inline_code_stay(self):
-        text = ("---\ntitle: 翻例\n---\n\n這是翻例，指令是 `call desk`。\n\n```\ncall desk 翻例\n```\n\n**[00:12]** 打開 call desk\n")
+        text = ("---\ntitle: 翻例\n---\n\n這是「翻例」，指令是 `call desk`。\n\n```\ncall desk 翻例\n```\n\n**[00:12]** 打開 call desk\n")
         source = self.put("a.md", text)
         target = self.dir / "b.md"
         self.assertEqual(run("apply", source, "--out", target, "--table", self.table)[0], 0)
         self.assertEqual(target.read_text(encoding="utf-8"),
-                         "---\ntitle: 翻例\n---\n\n這是範例，指令是 `call desk`。\n\n```\ncall desk 翻例\n```\n\n**[00:12]** 打開 Codex\n")
+                         "---\ntitle: 翻例\n---\n\n這是「範例」，指令是 `call desk`。\n\n```\ncall desk 翻例\n```\n\n**[00:12]** 打開 Codex\n")
 
     def test_bom_and_missing_final_newline_are_kept(self):
         source = self.dir / "a.txt"
-        source.write_bytes("\ufeff翻例一\n翻例二".encode("utf-8"))
+        source.write_bytes("\ufeff翻例 一\n翻例 二".encode("utf-8"))
         target = self.dir / "b.txt"
         self.assertEqual(run("apply", source, "--out", target, "--table", self.table)[0], 0)
-        self.assertEqual(target.read_bytes(), "\ufeff範例一\n範例二".encode("utf-8"))
+        self.assertEqual(target.read_bytes(), "\ufeff範例 一\n範例 二".encode("utf-8"))
 
 
 class AddTests(Base):
@@ -2764,6 +2784,41 @@ class ConfidentialDictationTests(unittest.TestCase):
             self.assertIn("MacWhisper", text)
             self.assertIn("提醒", text)
         self.assertIn(installer.BLOCK.strip(), reference)
+
+
+class ShortChineseEntryInsideARun(Base):
+    """2027-01-01 晚修：兩個中文字的詞前後連著中文字時只列出（修之前「推翻例外」被換成「推範例外」）。"""
+
+    def test_inside_a_run_of_chinese_it_is_listed_not_replaced(self):
+        source = self.put("a.txt", "這個規定被推翻例外情況很多。我舉一個翻例給你看。\n")
+        target = self.dir / "b.txt"
+        code, out, _ = run("apply", source, "--out", target, "--table", self.table)
+        self.assertEqual(code, 0)
+        self.assertEqual(target.read_text(encoding="utf-8"), "這個規定被推翻例外情況很多。我舉一個翻例給你看。\n")
+        self.assertIn("換了 0 處", out)
+        self.assertIn("2 處只列出", out)
+        self.assertIn("分不出詞界", out)
+        hits = json.loads(run("check", source, "--json", "--table", self.table)[1])["hits"]
+        self.assertEqual([h["mode"] for h in hits], ["hint", "hint"])
+
+    def test_standing_alone_or_written_longer_it_is_still_replaced(self):
+        for text, want in (("翻例\n", "範例\n"), ("請看「翻例」，謝謝。\n", "請看「範例」，謝謝。\n"), ("翻例 A 和 翻例 B\n", "範例 A 和 範例 B\n")):
+            source = self.put("a.txt", text)
+            target = self.dir / ("b%d.txt" % len(text))
+            self.assertEqual(run("apply", source, "--out", target, "--table", self.table)[0], 0)
+            self.assertEqual(target.read_text(encoding="utf-8"), want)
+        self.table.write_text(TABLE.replace("| 翻例 | 範例 | 術語 | |", "| 翻例 | 範例 | 術語 | |\n| 一個翻例 | 一個範例 | 術語 | |"), encoding="utf-8")
+        source = self.put("c.txt", "這個規定被推翻例外情況很多。我舉一個翻例給你看。\n")
+        target = self.dir / "d.txt"
+        self.assertEqual(run("apply", source, "--out", target, "--table", self.table)[0], 0)
+        self.assertEqual(target.read_text(encoding="utf-8"), "這個規定被推翻例外情況很多。我舉一個範例給你看。\n")
+
+    def test_three_characters_and_english_are_not_affected(self):
+        self.table.write_text(TABLE.replace("| 翻例 | 範例 | 術語 | |", "| 風數半 | 風速半 | 術語 | |"), encoding="utf-8")
+        source = self.put("a.txt", "今天的風數半徑很大，先開call desk吧\n")
+        target = self.dir / "b.txt"
+        self.assertEqual(run("apply", source, "--out", target, "--table", self.table)[0], 0)
+        self.assertEqual(target.read_text(encoding="utf-8"), "今天的風速半徑很大，先開Codex吧\n")
 
 
 if __name__ == "__main__":

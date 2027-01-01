@@ -94,7 +94,6 @@ git diff --cached --name-only -z | xargs -0 -I{} find {} -maxdepth 0 -type f -si
 選擇改寫時，用 Item 16 內嵌的 `cross-device-sync/scripts/prepare-history-scrub.sh`。它只在暫存副本改寫並驗證，**不會推送**：
 
 ```bash
-# 替換清單放在 repo 以外；一行一條：perl regex、一個 Tab 字元、替換文字，較具體的規則放前面
 printf 'OldSourceName Kit\t外部教材\nOldSourceName\t外部教材\n' > "$HOME/scrub-rules.tsv"
 
 bash "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/prepare-history-scrub.sh" \
@@ -102,6 +101,8 @@ bash "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/prepare-history-scrub.sh" \
   --rules "$HOME/scrub-rules.tsv" \
   --workdir "$HOME/history-scrub-work"
 ```
+
+第一行建立替換清單：清單放在 repo 以外，一行一條，依序是 perl regex、一個 Tab 字元、替換文字，較具體的規則放前面。
 
 腳本會自動驗證：commit 數不變、commit 訊息與每個版本內容的殘留都是 0；若最新版本本來就沒有這些字樣，最新檔案樹必須和改寫前完全相同。只檢查目標分支，`refs/original` 裡的改寫前備份不算。二進位檔不會修改。
 

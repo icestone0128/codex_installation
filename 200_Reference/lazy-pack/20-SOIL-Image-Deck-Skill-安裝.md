@@ -275,6 +275,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_LICENSE_C693279643
 
 # soil-image-deck/NOTICE.md
@@ -606,6 +607,7 @@ interface:
   display_name: "SOIL Image Deck"
   short_description: "用 SOIL 六引擎、黃金樣張與 YAML 生成一致的教學圖片簡報"
   default_prompt: "Use $soil-image-deck to turn this teaching topic into a SOIL image-first deck."
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_AGENTS_OPENAI_YAML_DEB9755D27
 
 # soil-image-deck/assets/soil-spec-template.yaml
@@ -703,6 +705,7 @@ validation:
     - "文字錯誤"
     - "字體不夠粗圓"
     - "教學任務或版型不清楚"
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_ASSETS_SOIL_SPEC_TEMPLATE_YAML_117B91FFD2
 
 # soil-image-deck/references/gates-and-redo.md
@@ -832,6 +835,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/references/layout-recipes.md" <<'AGE
 | 過渡 | `section_divider` | One line, full bleed |
 
 Do not repeat one layout more than twice in a row. Alternate visual weight while preserving title anchor, palette, rounded typography, material, and recurring motif.
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_REFERENCES_LAYOUT_RECIPES_MD_3B74F384E1
 
 # soil-image-deck/references/plate-overlay.md
@@ -1024,6 +1028,7 @@ For every page specify page number, SOIL phase, role, core point, learning task,
 ## Engines 5–6
 
 Write the YAML design contract only after engines 1–4. Then generate and validate the deck; do not use YAML as a substitute for teaching judgment.
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_REFERENCES_SOIL_ENGINES_MD_355967CF80
 
 # soil-image-deck/references/subagent-batching.md
@@ -1082,6 +1087,7 @@ Delivery checks:
 3. Package the deck.
 4. Render the exported PPTX and inspect the rendered montage.
 5. Run overflow checks and report final absolute paths.
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_REFERENCES_VALIDATION_MD_13ED9B90BE
 
 # soil-image-deck/references/yaml-profile.md
@@ -1122,6 +1128,7 @@ Required per-slide fields:
 ```
 
 Use percentage zones for image prompts. Use PowerPoint coordinates only in `plate` overlay blocks.
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_REFERENCES_YAML_PROFILE_MD_92303F5525
 
 # soil-image-deck/scripts/image_deck_checks.py
@@ -4714,6 +4721,7 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character still gets the line number
         sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())
+
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_SCRIPTS_VALIDATE_SPEC_PY_95CCEC28C1
 
 # soil-image-deck/scripts/verify_images.py

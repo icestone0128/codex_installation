@@ -455,7 +455,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.9.1"
+  version: "0.9.2"
   last-updated: "2027-01-01"
 ---
 
@@ -642,9 +642,11 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   characters before the model, because Ming misreads Traditional characters). Its
   own handling of numbers is not enough: measured 2027-01-01 on a clone, "5.1%"
   was read as another number with no 百分之, twice, while 百分之五點一 was read
-  right. On the clone route voice-reply therefore writes numbers as said before any
-  engine sees the text (see Private profile below); for narration without a profile
-  write them in Chinese characters in the script (step 2 of the workflow). On an NVIDIA machine set `command` to a script that
+  right. voice-reply therefore writes numbers as said before a local engine sees the
+  text: on the clone route (see Private profile below) and for Ming and BreezyVoice
+  narration without a profile (stderr `local-text=spoken-numbers rewritten=<n>`;
+  `--keep-digits` sends the text as written). The cloud engines, Edge and `say` read the
+  text as written, so still write numbers in Chinese characters in the script (step 2 of the workflow). On an NVIDIA machine set `command` to a script that
   drives Ming 3.0 on that GPU (for example the upstream `make_ming.py` through
   ComfyUI, or a Colab session), e.g. `["<python>", "<runner>", "--text", "{text}",
   "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]`. BreezyVoice without `command` uses
@@ -700,13 +702,17 @@ Breeze Blue voices come from two places:
   dates, times, money, fractions, ranges, numbers beside Latin letters; web and
   e-mail addresses and `[...]` / `<...>` markup are kept). stderr shows
   `clone-text=spoken-numbers rewritten=<n>`, never the text. `--keep-digits` sends
-  the text as written. A local clone's WAV (Ming, BreezyVoice, VoxCPM2) whose true
-  peak is above −1.5 dBTP goes through ffmpeg's limiter before it is saved or
-  played (stderr: `peak-limit=<before>-><after>dBTP`; length, sample
-  rate and format unchanged, no other processing; a take already under the
-  ceiling is not rewritten). `--no-peak-limit` switches it off. Not limited:
-  the cloud clones (their takes are not WAV) and a runner that reuses its own
-  checked output (`peak-limit=skipped:...`); check those with
+  the text as written. A clone's take whose true peak is above −1.5 dBTP goes
+  through ffmpeg's limiter before it is saved or played (stderr:
+  `peak-limit=<before>-><after>dBTP`; a take already under the ceiling is not
+  rewritten). A local WAV (Ming, BreezyVoice, VoxCPM2) keeps its length, sample
+  rate and format; a cloud clone's MP3 (Fish Audio, Breeze Blue, ElevenLabs) is
+  encoded again (`re-encoded=mp3`). The default BreezyVoice runner keeps its own
+  WAV beside `--out` as `<out name>.breezyvoice.wav` (its proof for reusing a
+  take) and `--out` is the limited copy. `--no-peak-limit` switches all of it off.
+  A line ending in `(this take was not limited)` means exactly that: a custom
+  runner marked `"reuses_output"` whose file is above the ceiling, a `.wav` that
+  is not PCM, or no ffmpeg; check that take with
   `verify_voice_delivery.py --loudness`.
 - Private profile (`--breeze-profile <name>`): a cloned voice the speaker has
   consented to, stored outside the skill in
@@ -3088,8 +3094,10 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/spoken_text.py" <<'AGENT_LAZYPAC
 
 Why: the local clone engines guess at Arabic numerals. Measured 2027-01-01 on Ming with a consented
 profile: "5.1%" came out as another number with no 百分之, twice, on two STT engines; the same line
-written 百分之五點一 was read right. voice_reply.py calls spoken_numbers() on the clone route only
-(--breeze-profile); --keep-digits sends the text as written.
+written 百分之五點一 was read right. voice_reply.py calls spoken_numbers() on the clone route
+(--breeze-profile) and for the local engines without a profile (Ming, BreezyVoice); --keep-digits sends
+the text as written. media-asset-kit's BreezyVoice runner and code-animation-video's voice check load this
+same file, so the three cannot spell a number differently.
 
 Only text is changed here; nothing is synthesized. What is rewritten:
 
@@ -4180,17 +4188,19 @@ def parse_args() -> argparse.Namespace:
         "--keep-digits",
         action="store_true",
         help=(
-            "Clone route (--breeze-profile) only: send the text as written. By default digits, percent, "
-            "decimals, years, times, money, fractions and ranges are first written the way they are said "
-            "(5.1%% -> 百分之五點一; see spoken_text.py), because the clone engines misread them."
+            "Send the text as written. By default the clone route (--breeze-profile) and the local engines "
+            "without a profile (Ming, BreezyVoice) first get digits, percent, decimals, years, times, money, "
+            "fractions and ranges written the way they are said (5.1%% -> 百分之五點一; see spoken_text.py), "
+            "because those engines misread them. Fish, Breeze Blue, ElevenLabs, Edge and say are never rewritten."
         ),
     )
     parser.add_argument(
         "--no-peak-limit",
         action="store_true",
         help=(
-            f"Clone route only: leave the local clone's WAV as the engine wrote it. By default a take whose "
-            f"true peak is above {CLONE_PEAK_MAX_DB} dBTP is run through ffmpeg's limiter (nothing else is changed)."
+            f"Clone route only: leave the clone's take as the engine wrote it. By default a take whose true peak "
+            f"is above {CLONE_PEAK_MAX_DB} dBTP is run through ffmpeg's limiter (a WAV keeps its length and format; "
+            f"a cloud clone's MP3 is encoded again). A take that could not be limited says so on stderr."
         ),
     )
     parser.add_argument("--no-stream", action="store_true", help="Skip Edge-TTS streaming and use whole-file mode.")
@@ -4892,21 +4902,101 @@ def true_peak_db(path: Path) -> float | None:
     return float("-inf") if "inf" in found[-1] else float(found[-1])
 
 
+PEAK_HELD = re.compile(r"peak-limit=(?:off$|not-needed |\S+->)")
+NOT_LIMITED = " (this take was not limited)"   # no "WARN:" prefix: callers pass WARN: lines on as the cloner's own
+RATE_LINE = re.compile(r"Audio:[^\n]*?(\d+) Hz")
+
+
 def limit_clone_peak(path: Path, args: argparse.Namespace) -> str:
-    """Hold a local clone's WAV take under CLONE_PEAK_MAX_DB dBTP, in place, before it is published or played.
+    """Hold a clone's take under CLONE_PEAK_MAX_DB dBTP, in place, before it is published or played: a WAV with
+    limit_wav_peak(), anything else (the cloud clones answer in MP3) with limit_encoded_peak(). Returns one line
+    for stderr. A take that was neither found under the ceiling nor brought under it ends in NOT_LIMITED, so
+    no take leaves unlimited without saying so."""
+    if getattr(args, "no_peak_limit", False):
+        return "peak-limit=off"
+    try:
+        with wave.open(str(path), "rb") as handle:
+            shape = handle.getframerate(), handle.getsampwidth(), handle.getnframes()
+    except (wave.Error, EOFError, OSError):
+        # a file called .wav that is not PCM (float, or not audio at all) is not re-encoded under that name
+        note = "peak-limit=skipped:not-a-pcm-wav" if path.suffix.lower() == ".wav" else limit_encoded_peak(path)
+    else:
+        note = limit_wav_peak(path, *shape)
+    return note if PEAK_HELD.match(note) else note + NOT_LIMITED
+
+
+def audio_rate(path: Path) -> int | None:
+    """Sample rate ffmpeg reads from the file's first audio stream; None when it reads none."""
+    try:
+        done = engine_run(["ffmpeg", "-hide_banner", "-i", str(path)], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = RATE_LINE.search(done.stderr or "")
+    return int(found.group(1)) if found else None
+
+
+def limit_encoded_peak(path: Path) -> str:
+    """The same limiter for a take that is not a PCM WAV. Only a take above the ceiling is touched: it is
+    decoded, limited and encoded again in the format its suffix names (one more lossy generation, 192 kbit/s),
+    measured again as encoded (an encoder can overshoot, so the limiter is set lower on each try), and only then
+    put in place of the first file. Needs nothing but ffmpeg."""
+    before = true_peak_db(path)
+    if before is None:
+        return "peak-limit=unchecked:not-audio-or-no-ffmpeg"
+    if before <= CLONE_PEAK_MAX_DB:
+        return f"peak-limit=not-needed true-peak={before:.1f}dBTP"
+    rate = audio_rate(path)
+    if not rate:
+        return f"peak-limit=failed:sample-rate-unknown true-peak={before:.1f}dBTP"
+    ready = engine_temp(".voice-reply-limit-", path.suffix, path.parent)
+    try:
+        for attempt in range(1, PEAK_TRIES + 1):
+            ceiling = 10 ** ((CLONE_PEAK_MAX_DB - PEAK_STEP_DB * attempt) / 20)
+            for latency in (":latency=true", ""):   # an older ffmpeg has no latency option
+                chain = (f"aresample={rate * 4},alimiter=limit={ceiling:.5f}:level=false:attack=5:release=50{latency},"
+                         f"aresample={rate}")
+                done = engine_run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn", "-af", chain,
+                                   "-b:a", "192k", str(ready)], capture_output=True, text=True, timeout=600)
+                if done.returncode == 0 and ready.stat().st_size:
+                    break
+            else:
+                return f"peak-limit=failed:ffmpeg true-peak={before:.1f}dBTP"
+            after = true_peak_db(ready)
+            if after is not None and after <= CLONE_PEAK_MAX_DB:
+                os.chmod(ready, stat.S_IMODE(path.stat().st_mode))
+                os.replace(ready, path)
+                return (f"peak-limit={before:.1f}->{after:.1f}dBTP "
+                        f"re-encoded={path.suffix.lstrip('.').lower() or 'audio'}")
+        return f"peak-limit=failed:still-above-{CLONE_PEAK_MAX_DB} true-peak={before:.1f}dBTP"
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"peak-limit=failed:{type(exc).__name__} true-peak={before:.1f}dBTP"
+    finally:
+        ready.unlink(missing_ok=True)
+        ENGINE_TEMPS.discard(ready)
+
+
+def reused_take_peak(path: Path, args: argparse.Namespace) -> str:
+    """For a custom runner marked "reuses_output": the file at --out is the runner's own proof of what it made,
+    so it is measured and never rewritten. Above the ceiling the line says the take was not limited."""
+    if getattr(args, "no_peak_limit", False):
+        return "peak-limit=off"
+    peak = true_peak_db(path)
+    if peak is None:
+        return "peak-limit=unchecked:runner-reuses-its-output" + NOT_LIMITED
+    if peak <= CLONE_PEAK_MAX_DB:
+        return f"peak-limit=not-needed true-peak={peak:.1f}dBTP"
+    return (f"peak-limit=not-limited:runner-reuses-its-output true-peak={peak:.1f}dBTP "
+            f"above={CLONE_PEAK_MAX_DB}dBTP" + NOT_LIMITED)
+
+
+def limit_wav_peak(path: Path, rate: int, width: int, frames: int) -> str:
+    """The WAV half of limit_clone_peak().
 
     Measured 2027-01-01: Ming's clone takes sat at 0.0 dBFS with full-scale samples, so they failed the
     delivery check and clipped once raised to the loudness target. Only ffmpeg's limiter runs (at 4x the
     sample rate, so peaks between samples count); a take already under the ceiling is not rewritten at all.
     Length, sample rate, channels and sample width stay as they were. Returns one line for stderr (the mode= line
     stays as it was: callers compare it between lines and read output= to its end)."""
-    if getattr(args, "no_peak_limit", False):
-        return "peak-limit=off"
-    try:
-        with wave.open(str(path), "rb") as handle:
-            rate, width, frames = handle.getframerate(), handle.getsampwidth(), handle.getnframes()
-    except (wave.Error, EOFError, OSError):
-        return "peak-limit=skipped:not-a-pcm-wav"
     codec = WAV_CODECS.get(width)
     before = true_peak_db(path)
     if before is None or codec is None or not frames:
@@ -4992,7 +5082,9 @@ def gpu_engine_file(
     builtin_voice: narration only. A Ming built-in voice used when there is no reference voice;
     the clone route never passes it, so a clone never turns into somebody else's voice.
     limit_peak: the clone route only. The take is held under CLONE_PEAK_MAX_DB before it is published
-    or played (limit_clone_peak); a runner that reuses its own checked output keeps that file untouched."""
+    or played (limit_clone_peak). A file a runner reuses is never rewritten: the default BreezyVoice runner
+    then writes its WAV master beside --out and a limited copy becomes --out; a custom "reuses_output" runner's
+    file is measured and, above the ceiling, reported as not limited (reused_take_peak)."""
     entry = load_engines_config().get(name) or {}
     if not isinstance(entry, dict) or entry.get("enabled") is not True:
         return False, f"{name}-off:{engines_config_path().name}"
@@ -5031,6 +5123,8 @@ def gpu_engine_file(
                       f"output={Path(args.out).expanduser() if args.out else '<temp>'}")
     keep_file = bool(args.out)
     final = None   # set when the runner renders a WAV master that is converted to --out afterwards
+    limited = None  # a limited copy of that master: the master stays as the runner wrote it
+    hold_peak = limit_peak and not getattr(args, "no_peak_limit", False)
     place = None   # set when the runner writes a temp file that is moved onto --out afterwards
     try:
         if keep_file:
@@ -5038,8 +5132,10 @@ def gpu_engine_file(
             target.parent.mkdir(parents=True, exist_ok=True)
             if own_breezy and target.is_dir():
                 return False, f"{name}-no-output:out-is-a-folder"
-            if own_breezy and target.suffix.lower() != ".wav":
-                # kept beside --out with the runner's log, under a name no other line uses
+            if own_breezy and (target.suffix.lower() != ".wav" or hold_peak):
+                # kept beside --out with the runner's log, under a name no other line uses. On the clone route
+                # a .wav --out gets a master too: the runner proves a reused take by its checksum, so the file
+                # it wrote cannot be the one that is limited.
                 final, target = target, target.with_name(f"{target.name}.breezyvoice.wav")
             elif not may_reuse:
                 # A runner that does not check its own output writes beside --out under a temp name, moved
@@ -5066,12 +5162,16 @@ def gpu_engine_file(
         engine_run(argv, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=timeout)
         if not target.is_file() or target.stat().st_size == 0:
             return False, f"{name}-no-output"  # an older --out is left as it was, never passed off as new
-        if limit_peak:
+        if limit_peak and final and hold_peak:
+            limited = engine_temp(f".voice-reply-{name}-limit-", ".wav", target.parent)
+            shutil.copyfile(target, limited)
+            print(limit_clone_peak(limited, args), file=sys.stderr)
+        elif limit_peak:
             # a runner that proves a reused take by its checksum must find the file as it wrote it
-            print("peak-limit=skipped:runner-reuses-its-output" if keep_file and not place
+            print(reused_take_peak(target, args) if keep_file and not place
                   else limit_clone_peak(target, args), file=sys.stderr)
         if final:
-            ok, reason = convert_take(target, final, "remote" if entry.get("local") is False else name)
+            ok, reason = convert_take(limited or target, final, "remote" if entry.get("local") is False else name)
             if not ok:
                 return False, reason
         if place:
@@ -5088,6 +5188,9 @@ def gpu_engine_file(
     finally:
         if not keep_file or place:
             target.unlink(missing_ok=True)  # the temp file; after publish() it is already gone
+        if limited is not None:
+            limited.unlink(missing_ok=True)
+            ENGINE_TEMPS.discard(limited)
 
 
 def elevenlabs_library_voice(args: argparse.Namespace) -> str:
@@ -6348,6 +6451,8 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         empty = empty_take(raw_path, "elevenlabs")
         if empty:
             return False, empty
+        if getattr(args, "breeze_profile", None):   # a clone: held under the ceiling like the local ones
+            print(limit_clone_peak(raw_path, args), file=sys.stderr)
 
         ok, saved = deliver_audio(raw_path, target_path, ".mp3", "elevenlabs")  # play it, or publish it to --out
         if not ok:
@@ -6420,6 +6525,8 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         empty = empty_take(raw_path, "breeze")
         if empty:
             return False, empty
+        if getattr(args, "breeze_profile", None):   # a clone: held under the ceiling like the local ones
+            print(limit_clone_peak(raw_path, args), file=sys.stderr)
 
         ok, saved = deliver_audio(raw_path, target_path, ".mp3", "breeze")  # play it, or publish it to --out
         if not ok:
@@ -6486,6 +6593,7 @@ def drama3_request(
     prefix: str, secret: str | None, lead_ms: int = 0,
 ) -> tuple[bool, str]:
     """POST one Drama 3 request; save it to --out (converting when needed) or play it.
+    The Fish clone of a profile is held under the true-peak ceiling first (limit_clone_peak), like every clone.
 
     Returns (True, output) or (False, reason)."""
     target_path = Path(args.out).expanduser() if args.out else None
@@ -6505,6 +6613,8 @@ def drama3_request(
             return False, f"{prefix}-failed:empty-audio"
         if lead_ms:
             pad_head(raw_path, lead_ms)
+        if prefix == "fish" and getattr(args, "breeze_profile", None):
+            print(limit_clone_peak(raw_path, args), file=sys.stderr)
         return deliver_audio(raw_path, target_path, suffix, prefix)
     except urllib.error.HTTPError as exc:
         try:
@@ -7298,6 +7408,9 @@ async def route(args: argparse.Namespace) -> int:
         if stop:
             print(stop, file=sys.stderr)
             return ELEVENLABS_ASK_EXIT
+        # The local engines guess at digits whether or not a profile is cloned (same measurement as above),
+        # so Ming and BreezyVoice get the same rewrite here. The cloud engines of this route read the text as written.
+        said = text if getattr(args, "keep_digits", False) else spoken_text.spoken_numbers(text)
         for name in order:
             if name == "elevenlabs":
                 state, msg = await off_loop("elevenlabs", elevenlabs_step, text, args)
@@ -7306,7 +7419,11 @@ async def route(args: argparse.Namespace) -> int:
                     print(msg, file=sys.stderr)
                     return ELEVENLABS_ASK_EXIT
             else:
-                ok, msg = await off_loop(name, narration_engine, name, text, args)
+                local = name in GPU_ENGINES and said != text
+                ok, msg = await off_loop(name, narration_engine, name, said if local else text, args)
+                if ok and local:
+                    print(f"local-text=spoken-numbers rewritten={spoken_text.count_changes(text, said)} "
+                          "(--keep-digits sends the text as written)", file=sys.stderr)
             if ok:
                 picked = chosen_ref(args)
                 print(msg + (f" ref={picked[2]}" if picked and name in GPU_ENGINES else ""))
@@ -7465,8 +7582,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_clone_p
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_clone_path.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_CLONE_PATH_PY_4564DAAD37'
 #!/usr/bin/env python3
 """The clone route of voice_reply.py (2027-01-01 field test): numbers are written as said before any clone
-engine gets the text, and a local clone's WAV is held under the true-peak ceiling. No voice is synthesized:
-engines are patched or are tiny scripts that copy a synthetic sine wave."""
+engine or local engine gets the text, and a clone's take (a local WAV, a cloud MP3) is held under the true-peak
+ceiling or reported as not limited. No voice is synthesized: engines are patched or are tiny scripts that copy
+a synthetic sine wave."""
 from __future__ import annotations
 
 import asyncio
@@ -7638,7 +7756,9 @@ class ClonePeakTests(unittest.TestCase):
         self.assertEqual(hot.read_bytes(), data)
         odd = self.dir / "take.wav"
         odd.write_bytes(b"ID3 not a wav")
-        self.assertEqual(vr.limit_clone_peak(odd, self.args), "peak-limit=skipped:not-a-pcm-wav")
+        # left alone, and the line says it was not limited (it used to say only "skipped")
+        self.assertEqual(vr.limit_clone_peak(odd, self.args),
+                         "peak-limit=skipped:not-a-pcm-wav (this take was not limited)")
         self.assertEqual(odd.read_bytes(), b"ID3 not a wav")
 
     def run_engine(self, source: Path, out: Path, limit: bool, **entry):
@@ -7670,11 +7790,209 @@ class ClonePeakTests(unittest.TestCase):
         self.assertEqual((self.dir / "narration.wav").read_bytes(), hot.read_bytes())
 
     def test_a_runner_that_reuses_its_output_keeps_the_file_it_wrote(self) -> None:
+        """I4-45, custom runner: its file is its own proof, so it is measured, never rewritten, and a take
+        above the ceiling is reported as not limited instead of being passed over."""
         hot = sine(self.dir / "engine-output.wav", 1.0, square=True)
         ok, msg = self.run_engine(hot, self.dir / "kept.wav", limit=True, reuses_output=True)
         self.assertTrue(ok, msg)
-        self.assertIn("peak-limit=skipped:runner-reuses-its-output", self.err)
+        self.assertRegex(self.err, r"^peak-limit=not-limited:runner-reuses-its-output true-peak=\S+dBTP "
+                                   r"above=-1\.5dBTP \(this take was not limited\)\n$")
         self.assertEqual((self.dir / "kept.wav").read_bytes(), hot.read_bytes())
+        calm = sine(self.dir / "calm-output.wav", 0.5)
+        ok, msg = self.run_engine(calm, self.dir / "kept-calm.wav", limit=True, reuses_output=True)
+        self.assertTrue(ok, msg)
+        self.assertRegex(self.err, r"^peak-limit=not-needed true-peak=-\d+\.\ddBTP\n$")
+        self.assertNotIn("not limited", self.err)
+
+    def breezy(self, source: Path, out: Path, limit: bool, no_limit: bool = False):
+        """The default BreezyVoice runner stood in for by a script called media_kit.py: it writes --out only when
+        nothing is there (the real one proves a reused take by its checksum) and counts its renders."""
+        fake = self.dir / "fake" / "media_kit.py"
+        fake.parent.mkdir(exist_ok=True)
+        fake.write_text(
+            "import shutil, sys\nfrom pathlib import Path\n"
+            "out, src = Path(sys.argv[sys.argv.index('--out') + 1]), sys.argv[-1]\n"
+            "if not out.exists():\n"
+            "    shutil.copyfile(src, out)\n"
+            "    with open(Path(__file__).with_name('renders.log'), 'a') as log:\n"
+            "        log.write(out.name + '\\n')\n", encoding="utf-8")
+        config = self.dir / "engines.json"
+        config.write_text(json.dumps({"breezyvoice": {"enabled": True, "local": True, "command": [
+            sys.executable, str(fake), "tts", "--out", "{out}", "--seeds", "1", str(source)]}}), encoding="utf-8")
+        ref = self.dir / "ref.wav"
+        ref.write_bytes(b"RIFF")
+        args = Namespace(out=str(out), dry_run=False, voice_gender="male", no_peak_limit=no_limit)
+        err = io.StringIO()
+        with mock.patch.object(vr, "engines_config_path", return_value=config), contextlib.redirect_stderr(err):
+            ok, msg = vr.gpu_engine_file("breezyvoice", "測試", args, str(ref), "參考", limit_peak=limit)
+        self.err = err.getvalue()
+        log = fake.with_name("renders.log")
+        return ok, msg, (log.read_text().split() if log.exists() else [])
+
+    def test_the_default_breezyvoice_runner_keeps_its_master_and_the_delivered_copy_is_limited(self) -> None:
+        """I4-45: the runner's WAV stays byte for byte (so its checksum still proves a reused take), --out is
+        the limited copy, and a second run reuses the master instead of rendering again."""
+        hot = sine(self.dir / "engine-output.wav", 1.0, square=True)
+        out, master = self.dir / "line.wav", self.dir / "line.wav.breezyvoice.wav"
+        ok, msg, renders = self.breezy(hot, out, limit=True)
+        self.assertTrue(ok, msg)
+        self.assertEqual(msg, f"mode=breezyvoice-file output={out}")
+        self.assertRegex(self.err, r"^peak-limit=\S+->\S+dBTP\n$")
+        self.assertEqual(master.read_bytes(), hot.read_bytes())
+        self.assertLessEqual(vr.true_peak_db(out), -1.5)
+        self.assertEqual(shape(out), shape(hot))
+        self.assertEqual(renders, [master.name])
+        ok, msg, renders = self.breezy(hot, out, limit=True)          # the same line again
+        self.assertTrue(ok, msg)
+        self.assertEqual(renders, [master.name])                       # reused, not rendered twice
+        self.assertEqual(master.read_bytes(), hot.read_bytes())
+        self.assertLessEqual(vr.true_peak_db(out), -1.5)
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir() if p.name.startswith(".voice-reply-")), [])
+
+    def test_breezyvoice_without_the_limit_writes_out_itself_as_before(self) -> None:
+        hot = sine(self.dir / "engine-output.wav", 1.0, square=True)
+        for label, limit, flag in (("narration", False, False), ("flag", True, True)):
+            with self.subTest(label):
+                out = self.dir / f"{label}.wav"
+                ok, msg, _ = self.breezy(hot, out, limit=limit, no_limit=flag)
+                self.assertTrue(ok, msg)
+                self.assertEqual(self.err, "peak-limit=off\n" if flag else "")
+                self.assertEqual(out.read_bytes(), hot.read_bytes())
+                self.assertFalse((self.dir / f"{label}.wav.breezyvoice.wav").exists())
+
+
+def mp3(path: Path, source: Path) -> Path:
+    done = vr.subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(source), "-b:a", "192k", str(path)],
+                             capture_output=True, text=True)
+    if done.returncode or not path.stat().st_size:
+        raise unittest.SkipTest("this ffmpeg cannot write mp3")
+    return path
+
+
+@unittest.skipUnless(FFMPEG, "ffmpeg is not installed here")
+class CloudClonePeakTests(unittest.TestCase):
+    """I4-44: a cloud clone answers in MP3. It used to leave with no measurement at all; now it is measured,
+    limited and encoded again when it is above the ceiling, and says so when that could not be done."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.args = Namespace(no_peak_limit=False)
+        vr.reset_engines()
+        self.hot = mp3(self.dir / "hot.mp3", sine(self.dir / "hot.wav", 1.0, square=True))
+        self.calm = mp3(self.dir / "calm.mp3", sine(self.dir / "calm.wav", 0.4))
+
+    def test_a_hot_mp3_is_limited_and_stays_an_mp3(self) -> None:
+        self.assertGreater(vr.true_peak_db(self.hot), -1.5)
+        note = vr.limit_clone_peak(self.hot, self.args)
+        self.assertRegex(note, r"^peak-limit=-?\d+\.\d->-\d+\.\ddBTP re-encoded=mp3$")
+        self.assertLessEqual(vr.true_peak_db(self.hot), -1.5)
+        self.assertIn(self.hot.read_bytes()[:3], (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xfa"))
+        self.assertEqual(vr.audio_rate(self.hot), 24000)
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir() if "limit" in p.name), [])
+
+    def test_a_calm_mp3_is_not_rewritten_and_the_flag_switches_it_off(self) -> None:
+        data = self.calm.read_bytes()
+        self.assertRegex(vr.limit_clone_peak(self.calm, self.args), r"^peak-limit=not-needed true-peak=-\d+\.\ddBTP$")
+        self.assertEqual(self.calm.read_bytes(), data)
+        hot = self.hot.read_bytes()
+        self.assertEqual(vr.limit_clone_peak(self.hot, Namespace(no_peak_limit=True)), "peak-limit=off")
+        self.assertEqual(self.hot.read_bytes(), hot)
+
+    def test_a_take_that_could_not_be_limited_says_so(self) -> None:
+        data = self.hot.read_bytes()
+        with mock.patch.object(vr, "audio_rate", return_value=None):
+            note = vr.limit_clone_peak(self.hot, self.args)
+        self.assertRegex(note, r"^peak-limit=failed:sample-rate-unknown true-peak=\S+dBTP \(this take was not limited\)$")
+        self.assertEqual(self.hot.read_bytes(), data)
+        with mock.patch.object(vr, "true_peak_db", return_value=None):
+            note = vr.limit_clone_peak(self.hot, self.args)
+        self.assertEqual(note, "peak-limit=unchecked:not-audio-or-no-ffmpeg (this take was not limited)")
+        junk = self.dir / "junk.mp3"
+        junk.write_bytes(b"not audio at all")
+        self.assertEqual(vr.limit_clone_peak(junk, self.args),
+                         "peak-limit=unchecked:not-audio-or-no-ffmpeg (this take was not limited)")
+        self.assertEqual(junk.read_bytes(), b"not audio at all")
+
+    def request(self, profile, out: Path) -> tuple:
+        class Answer(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+        args = Namespace(out=str(out), no_peak_limit=False, breeze_profile=profile)
+        err = io.StringIO()
+        with mock.patch.object(vr.urllib.request, "urlopen", return_value=Answer(self.hot.read_bytes())), \
+                contextlib.redirect_stderr(err):
+            got = vr.drama3_request("http://127.0.0.1:9/v1/tts", {"text": "測試"}, {}, ".mp3", args, "fish", None)
+        return got, err.getvalue()
+
+    def test_the_fish_clone_request_limits_and_the_public_voice_does_not(self) -> None:
+        raw = self.hot.read_bytes()
+        (ok, out), err = self.request("P", self.dir / "clone.mp3")
+        self.assertTrue(ok, out)
+        self.assertRegex(err, r"^peak-limit=\S+->\S+dBTP re-encoded=mp3\n$")
+        self.assertLessEqual(vr.true_peak_db(self.dir / "clone.mp3"), -1.5)
+        (ok, out), err = self.request(None, self.dir / "public.mp3")
+        self.assertTrue(ok, out)
+        self.assertEqual(err, "")
+        self.assertEqual((self.dir / "public.mp3").read_bytes(), raw)
+
+
+class LocalEngineTextTests(unittest.TestCase):
+    """I4-66: narration on a local engine without a profile gets numbers written as said too; the cloud engines
+    of the same route, and --keep-digits, get the text as written."""
+
+    TEXT = "字錯率約 5.1%，共 2 次"
+    SAID = "字錯率約 百分之五點一，共 兩 次"
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        config = Path(self.tmp.name) / "engines.json"
+        config.write_text('{"ming": {"enabled": false}, "breezyvoice": {"enabled": false}}', encoding="utf-8")
+        for patcher in (mock.patch.object(vr, "engines_config_path", return_value=config),
+                        mock.patch.object(vr, "no_player_stop", return_value=None)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        vr.reset_engines()
+
+    def narrate(self, speaks: str, *extra: str, text: str | None = None):
+        seen = []
+
+        def engine(name, text, args):
+            seen.append((name, text))
+            return (True, f"mode={name}-file output=<temp>") if name == speaks else (False, f"{name}-off:engines.json")
+        with mock.patch.object(vr, "narration_engine", side_effect=engine):
+            code, out, err = run_cli("--use", "narration", "--voice-gender", "female", *extra, text or self.TEXT)
+        return code, dict(seen), out, err
+
+    def test_ming_and_breezyvoice_get_numbers_as_said(self) -> None:
+        for name in ("ming", "breezyvoice"):
+            with self.subTest(name):
+                code, seen, out, err = self.narrate(name)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(seen[name], self.SAID)
+                self.assertIn("local-text=spoken-numbers rewritten=2", err)
+                self.assertNotIn("5.1", out + err)       # the text itself is not echoed
+                self.assertNotIn("百分之", out + err)
+
+    def test_the_cloud_engines_of_the_route_read_the_text_as_written(self) -> None:
+        code, seen, _, err = self.narrate("fish")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen, {"ming": self.SAID, "breezyvoice": self.SAID, "fish": self.TEXT})
+        self.assertNotIn("local-text=", err)              # no local engine spoke
+
+    def test_keep_digits_and_text_without_digits(self) -> None:
+        code, seen, _, err = self.narrate("ming", "--keep-digits")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen["ming"], self.TEXT)
+        self.assertNotIn("local-text=", err)
+        code, seen, _, err = self.narrate("ming", text="沒有數字的句子")
+        self.assertEqual(seen["ming"], "沒有數字的句子")
+        self.assertNotIn("local-text=", err)
 
 
 if __name__ == "__main__":

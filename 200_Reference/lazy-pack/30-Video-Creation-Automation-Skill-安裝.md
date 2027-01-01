@@ -237,8 +237,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.0"
-  last-updated: "2026-12-28"
+  version: "0.5.1"
+  last-updated: "2027-01-02"
 ---
 
 # Video Tool Evaluation
@@ -426,7 +426,7 @@ upload, or material output boundary not already approved by the user/project.
 
   評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
   生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
-  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉，同一輪也問該檔〈個人風格檔裡還沒決定的事〉；檢查：
   `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
   本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
@@ -1253,6 +1253,7 @@ fi
 lazypack_skill_dir="{{SYNC_ROOT}}/skills/video-creation-automation"
 lazypack_backup=""
 lazypack_shipped='SKILL.md
+references/generated-film-rules.md
 references/gotchas.md
 references/knowledge-style-d-dark-review.md
 references/long-style-a1-screen-talk.md
@@ -1278,6 +1279,7 @@ scripts/clip_inventory.py
 scripts/frame_check.py
 scripts/keep_edits.py
 scripts/make_title_card.py
+scripts/must_say_check.py
 scripts/overlay_check.py
 scripts/pexels_media.py
 scripts/photo_push.py
@@ -1288,6 +1290,7 @@ tests/test_clip_inventory.py
 tests/test_frame_check.py
 tests/test_gate_review_1230.py
 tests/test_keep_files.py
+tests/test_must_say_check.py
 tests/test_overlay_check.py
 tests/test_pexels_media.py
 tests/test_photo_push.py
@@ -1378,8 +1381,8 @@ name: video-creation-automation
 description: "從零開始做影片，或把口播做成直式短片、橫式講者長片時使用：選型、訪談、寫 SCRIPT.md 與 DESIGN.md、算圖、打包。"
 metadata:
   short-description: Create videos from scratch when no video exists
-  version: "1.13.3"
-  last-updated: "2027-01-01"
+  version: "1.13.5"
+  last-updated: "2027-01-02"
 ---
 
 # Video Creation Automation
@@ -1507,6 +1510,7 @@ Inside the draft folder, produce or prepare:
 3. Interview for missing inputs（題目的問法、選項與「說過的不再問、每題都能交給你決定、缺的合成一則訊息」照 `references/quick-intake.md`；下面是本技能要湊齊的項目）:
    - 這支片會不會營利或投廣告：一題，答案寫在 `SCRIPT.md` 開頭，之後挑素材與模型都讀它（`references/quick-intake.md`〈會不會商用〉）；
    - 配樂、音效、B-roll 這次各從哪裡來（素材庫／AI 生成／程式合成／不需要）：不設預設，三種一次問完，講明的不重問，答案記進 `TOOL_EVALUATION.md`〈素材來源〉表；沒有人可以問就寫「待問」並停在規劃（`references/quick-intake.md`〈素材來源〉）；
+   - 個人風格檔「還沒決定」清單裡和這支片有關的事（例如旁白人選、品牌標、自己的角色能不能上這種片）：同一輪問完，清單寫明不用問的不問（`references/quick-intake.md`〈個人風格檔裡還沒決定的事〉）；
    - topic and target audience;
    - preferred length and aspect ratio;
    - material state: user photos, screenshots, documents, links, generated
@@ -1737,7 +1741,7 @@ Inside the draft folder, produce or prepare:
   `--flash-ok <秒>` 列出來並加 `--why "<理由>"`；有旁白檔再加 `--audio <旁白檔>`，驗片子沒有比旁白短。
   量的是還在草稿資料夾的那一支，結束碼 0 才放進交付資料夾（第 10 步）。結束碼不是 0 就不交付；每一條 WARN 在交付說明寫一句為什麼可以留；響度的
   WARN 不留，用 `video-processing-automation/scripts/mix_audio.py <片> --normalize-only --target-lufs -14 --out <成品>`
-  補好再量（不用它提示的 `voice_meta.py`）；它報「仍差超過 1 LU」不寫檔時，是忽大忽小或有尖峰，先壓平
+  補好再量（不用它提示的 `voice_meta.py`）；要量接點前後的音量落差時，實拍剪接的片加 `--scene-cuts`、有剪接清單或轉場時間的加 `--transitions <秒,秒>`；它報「仍差超過 1 LU」不寫檔時，是忽大忽小或有尖峰，先壓平
   （ffmpeg `-c:v copy -af acompressor=threshold=-24dB:ratio=4:attack=5:release=120`）再跑一次。總覽圖逐張打開看：
   字幕讀得到、第 0 格沒有點擊播放遮罩（片長超過 3 分鐘改 `--every 5`）。
 - 燒在畫面上的字過關卡，結束碼 0 才往下（指令見 `references/short-video-styles.md`〈安全區與位置〉）：
@@ -1761,6 +1765,8 @@ Inside the draft folder, produce or prepare:
   `codec_name=aac`。不符就重新編碼（`-vf scale=out_range=tv -c:v libx264
   -pix_fmt yuv420p -color_range tv -c:a aac -movflags +faststart`），再檢查一次並用 QuickTime 實際打開（非互動執行或沒有桌面時改用 `ffprobe` 複查）。
 - 交付說明有「AI 參與」一段：旁白引擎、生成圖片／影片、音樂來源。
+- 交付說明明講一句：聲音只量過、Agent 沒有聽過成片，請使用者聽開頭、結尾與每個接點（列出秒數）。
+- 多檔、要對外發布或做錯要重來的片，交出前由沒看過製作過程的人再看一次：照全域規則〈交付回報與驗收〉另開新對話驗收；能派子代理時的做法在 `code-animation-video/references/review-loop.md`〈循環〉（只給審查圖與檢查表，挑出來的自己再確認）。
 - 有人聲的檔案（預覽也算）傳給使用者前，照 `voice-reply`〈Verify Before Delivery〉跑完驗證，`RESULT PASS` 才傳；交付說明附它的 RESULT 行與要人聽的句子。真人錄音不帶 `--engine`，指令照 `references/type-defaults.md`〈真人出鏡版〉「工具評估與驗證」。
 - 數學正確性（必過；畫面有算式、數字推導、幾何圖或函數圖時，Type 02 幾乎
   都有）：在草稿資料夾跑
@@ -1784,10 +1790,10 @@ Inside the draft folder, produce or prepare:
 - 進過修改回合的片：草稿資料夾有 `REVISIONS.md`，每一版一列，「改了幾條」加沒改的條數等於「收到幾條意見」。
 - 每個檢查在哪個階段、哪支程式、擋或提醒、怎麼放行，兩個做片技能共用一張表：`code-animation-video/references/checks-inventory.md`（那個技能沒裝時，照本檔這一節逐條做）。
 - 研究或數據型的片：證據表「審閱」欄沒有空白、「要改」或「再查」的主張留在畫面或旁白裡（`references/research-evidence.md`）。
-- 必講與禁出（人工自查，每一類都做）：「一定要講到的」逐項在 `SCRIPT.md` 與
-  成品字幕裡找得到；「不能出現的」在 `SCRIPT.md`、字幕檔、畫面文字與上架文字裡
-  搜尋不到，畫面、人物、品牌另外抽格看。步驟與交付說明的對照表見
-  `references/type-defaults.md`〈必講與禁出〉。
+- 必講與禁出（每一類都做）：先跑 `python3 scripts/must_say_check.py <專案資料夾> --also <交付資料夾>`，
+  它拿 `SCRIPT.md` 的兩張清單去搜旁白、字幕檔、疊層頁的可見文字與上架文字：`MISSING` 是「一定要講到的」沒找到，
+  `FOUND` 是「不能出現的」出現了（只提醒；逐筆處理或寫明為什麼不算）。它只查文字檔，畫面、人物、品牌照舊人工抽格看。
+  步驟與交付說明的對照表見 `references/type-defaults.md`〈必講與禁出〉。
 - Type 04：切角是使用者選定的；素材對應表裡每一則評價、數字與功能都對得到
   使用者給的素材；成片只用了使用者勾選的候選畫面；片尾每一項都查得到出處。
 - Type 05：同上的切角、素材與候選畫面三項；章節時間碼（第一個 0:00）對得上畫面上的
@@ -1804,6 +1810,29 @@ Inside the draft folder, produce or prepare:
 - When optional adapters are used, verify `magick`, the selected provider SDK,
   asset attribution, audio streams, and the preserved source aspect ratio.
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SKILL_MD_0E95F5A366
+
+# video-creation-automation/references/generated-film-rules.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/generated-film-rules.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/generated-film-rules.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_GENERATED_FILM_RULES_MD_0E4A494009'
+# AI 生成片共用的交付規矩
+
+`local-ai-short-film`、`google-flow-video`、`muse-video` 三個生片技能共用這一張表，各自只留一行指到這裡，不各抄一份。每一列的做法主版本在右欄那個檔，這裡只寫生成片什麼時候適用、哪裡不一樣；兩邊不同時以主版本為準。沒寫技能名的檔都在本技能的 `references/`。
+
+和這張表分開的：訪談題組、講稿自查、靜音看得懂、樣片先做、修改回合、能剪就不重算，各技能〈和其他影片技能共用的規矩〉已經逐列寫了在哪一步用，照舊。
+
+| 規矩 | 什麼時候適用 | 生成片怎麼做 | 主版本 |
+| :-- | :-- | :-- | :-- |
+| 先看素材再問 | 使用者給了參考影片、參考圖或錄音 | 先打開看（聽）過，用一兩句寫具體看到什麼再問剩下的；請他貼檔案路徑，不把大檔拖進對話。參考片只學感覺與節奏 | `quick-intake.md`〈共用規矩〉「先說看到什麼，再問」、〈手邊的素材與網址〉 |
+| 必講與禁出 | 每支片，訪談時 | 「一定要講到的」「不能出現的」分兩題問，記進劇本檔；交片前逐項對台詞、字幕與畫面。生成的畫面會自己長出招牌、商標與亂碼字，「不能出現的」要逐鏡抽格看，不只搜文字 | `type-defaults.md`〈必講與禁出〉 |
+| 日期和星期對一次 | 台詞、字幕或畫面有日期加星期 | 寫進劇本前對一次，對不上就回頭問哪個才對，不自己挑；會過期的資訊問一句這支片放多久 | `quick-intake.md`〈一定要出現的字、日期與連結〉 |
+| 剪輯軟體試接 | 使用者說成片後要自己在剪輯軟體再修 | 先問用哪一套，只交一兩鏡（10–15 秒）讓他匯入試一次，接得起來才生其餘的鏡：生成要花點數或時間，格式不合整批重來最貴 | `gotchas.md`〈成片後要自己在剪輯軟體接手〉 |
+| 聲音與畫面分軌留檔 | 每支片 | 各鏡下載或算出來的原檔、台詞或旁白、原聲、配樂各留一個檔，沒燒字幕的畫面也留一份；混音與燒字幕是最後兩步，做之前的檔不刪。改一軌不重生其他鏡 | `gotchas.md`〈修改回合〉「聲音與畫面分軌留檔」 |
+| 平台按鈕安全區 | 出直式片，而且後製另外加字、字卡或標誌 | 加上去的字與卡片放在安全區裡，位置數字與驗法照主版本；橫式片上 YouTube 時照 `long-video-styles.md`〈安全區與位置〉。工作流自己燒在下方的台詞字幕位置固定，分鏡時把要看清楚的東西排在字幕帶以上 | `short-video-styles.md`〈安全區與位置〉 |
+| 字幕關卡 | 另外交 SRT（上架包、給剪輯軟體） | `python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py" <SRT> --video <成片>` 結束碼 0 才交；字幕每改一次字就重跑。腳本產出之後手改過字的，加 `--raw <腳本原本產出的那一份>`。沒有原稿時只查結構、時間與排版（2027-01-01 用三句台詞的合成 SRT 實跑通過） | `video-processing-automation` 的 `subtitle_gate.py`（參數見它的 `--help`） |
+| 第 0 格是縮圖 | 發到社群平台的片 | 第一鏡的第一格就是完整畫面，不是黑畫面、淡入到一半或轉場中；交片前抽第 0 格看一次 | `type-defaults.md` Type 04〈畫面〉「開場」 |
+| 聲音只量過、沒人聽過 | 每次交付 | 交付說明明講 Agent 沒有聽過成片，請使用者聽開頭、結尾與每個接點（列出秒數）；中文台詞另外請他聽念錯過的那幾句 | `SKILL.md` Verification |
+| 送雲端前看資料去向 | 第一次用某個雲端生成服務，或要上傳真人照片、錄音 | 請使用者自己到那個服務的帳號設定看一次：上傳的內容會不會保留、會不會拿去改進模型，能關的由他決定；Agent 不代改帳號設定。看到的結果寫進 `TOOL_EVALUATION.md` 那一列的備註 | `tool-integration-workflow/assets/integration-plan-template.md` 資料去向一欄 |
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_GENERATED_FILM_RULES_MD_0E4A494009
 
 # video-creation-automation/references/gotchas.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/gotchas.md")"
@@ -1849,6 +1878,7 @@ Read before implementing any generated video.
 - 使用者放寬設計（「可以不照我原本的樣子，但要保留 X」）時，守住 X，其餘可以重新設計。
 - 使用者親手改過的字幕是定案：重出之前先把他改的地方寫回 `SCRIPT.md`，出完逐條比對新舊兩份字幕，他改過的字一個都不能變回去。
 - 同一個元素被退兩次，就不再換第三種樣子，先問它在畫面上要負責什麼（提醒、裝飾，還是證據），答不出來就拿掉。
+- 另外兩種情況照 `code-animation-video/references/review-loop.md`〈使用者看完要改〉第 6、7 條，這裡不另寫流程：同一處（元素要留，只是樣子沒對）改了兩次還不滿意，就不再微調，給兩個差很多的版本讓他選；他要的和品質規則衝突（字要更小、整段不留停頓）時，照他的做一版、另附建議版讓他比，由他決定。
 - 回饋請使用者給三樣：**停在第幾秒、畫面上哪一塊、一句為什麼**（「0:12、右上角的標題、字太小讀不到」；附截圖或框起來更好，附的圖一定打開看）。少了哪一樣就補問那一樣，一句就好；三樣都有就只照這三樣改，不順手動別的地方。發現別處也有同樣的問題時先說，不自己一起改。Agent 自己的修改筆記也照這個格式記，之後對帳才對得上。
 - 白話的感覺（「有點亂」「不夠有感」）怎麼對到修改，題目與指標在 `quick-intake.md`〈白話回饋對到修改〉。
 - **一版的意見一次列完再動手。** 交片時請使用者把這一版想改的全部列出來再送；他中途又補一條時先問一句「這一版還有別的嗎，要不要等你列完」，一版只重算一次。他想先看其中一條改完的樣子時照做，那是小樣，不算新的一版（`REVISIONS.md` 記成「樣片」）。
@@ -1920,6 +1950,7 @@ Read before implementing any generated video.
 - Keep captions single-line when possible.
 - Use no more than about 25 Chinese characters per caption beat.
 - Split long narration into multiple beats instead of wrapping subtitles.
+- 不得不排成兩行、而且每行各有半透明底框時，兩個底框相疊的那一條會變得比較深。做法擇一：整段字幕只用一個底框包住兩行；或把行距拉到兩個底框不相疊。
 
 ## Assets
 
@@ -2066,7 +2097,7 @@ python-tools-python "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sheet.py"
 
 - 臉偵測只認臉。字卡的字都對、時間也對，卻正好蓋住手上那本書的書名，只給 `--face-json` 時照樣以 0 結束。所以哪幾秒有不能被蓋住的東西，在素材對應表就寫下來（`type-defaults.md`〈關卡二〉的那一欄；沒有就寫「無」）。
 - `frame_check.py` 開頭會讀那一欄：預設找 PNG 資料夾上兩層內的 `SCRIPT.md`，表放在別的檔就用 `--subjects <檔>` 指過去（有那一欄的 Markdown，或 `{"subjects": [{"name": "書封", "start": 3, "end": 6.5}]}` 的 JSON）。有填的項目，這次的 `--keep-clear` 沒有涵蓋那幾秒就以 2 停下，印出每一項要補的參數；**一項一個框**：同一段時間列了三樣東西、涵蓋那段的框只有一個，也以 2 停下並列出是哪幾秒、哪幾樣（兩樣東西真的在同一個框裡時，同一個框再給一次）。寫「無」照常量，「無（封面另計）」「沒有主體」這種「無」「沒有」開頭再加備註的也算沒有；名稱剛好是「無」開頭的東西（例如「無線耳機」）仍然是主體；找不到紀錄或沒有那一欄的舊專案只印一行 `[NOTE]`，不擋。
-- 框的位置自己量：抽那幾秒的底片（`sheet.py`），框出主體的 x、y、寬、高（像素或 0–1 的比例）；手持會晃就框大一點。程式只對得出「那幾秒有沒有框」，框有沒有框在主體上要自己看存下來的截圖。
+- 框的位置自己量：抽那幾秒的底片（`sheet.py`），框出主體的 x、y、寬、高（像素或 0–1 的比例）；手持會晃就框大一點。程式只對得出「那幾秒有沒有框」，框有沒有框在主體上要自己看存下來的截圖。直接用眼睛估座標常差到畫面的兩成；要準一點時，把那一格存成圖，用 `hyperframes/scripts/locate.mjs` 的編號格線一步步縮小範圍（`overlay` → `region` → `final` → `mark`，四步都只在本機；不用 `auto`，那一步要金鑰、會把圖送出去），最後一定看 `mark` 畫出來的框有沒有框在主體上。那個技能沒裝時照舊自己估。
 - 整頁擷取的片量不了這一項（只印 WARN）：那幾秒在總覽圖上自己看。
 - 表上的秒數是成片的秒數；只截其中一段來驗時，不在那一段裡的項目會印「這次沒查」，整支截好再驗一次。
 - 重跑時，改過的截圖留在 `_prev/<時間>/`，影片與 JSON 留成 `<檔名>.before-<時間>`，並印 `note:`，要告訴使用者。自己疊片、接片的 `ffmpeg` 不加 `-y`（已有同名檔就會停下，換一個檔名）；要複製、搬移檔案用 `scripts/keep_edits.py copy`／`move`，不用 `cp`、`mv`；影片與字幕要放進成品位置（任何一層叫 `01_Final_Output`，或直接放在 `100_Todo/projects/<片名>/` 這一層）時它會以 2 拒絕，改用 `video-processing-automation/scripts/outputs.py copy`（先過關卡，`SKILL.md` 第 10 步）；專案底下的工作資料夾（`out/`、`assets/`、`scenes/`）不受影響，`--book` 也不會讓目的地變成交付。
@@ -2100,6 +2131,7 @@ ffmpeg -i <剪好的片>.mp4 -framerate 30 -i png/%04d.png -filter_complex \
   - PNG 前面的 `-framerate 30`：漏掉會被當成 25 fps，字幕越到後面越慢，而且成片檢查照樣通過。
 - `tpad` 加 `-t` 讓最後一格停到聲音結束，不用 `shortest=1`（畫面會比聲音早 0.2–0.3 秒停）。`scale…out_range=tv` 與 `-color_range tv` 避免 PNG 讓成片變成全範圍的 `yuvj420p`。
 - 聲音另外混好時多給一個輸入，把 `-map 0:a:0` 換成那一條。
+- 透明底疊層頁裡的背景模糊（CSS `backdrop-filter`）模糊不到底片：底片不在這個網頁裡，截出來的 PNG 只會是一塊半透明色。卡片後面要有霧化的底片時，在 ffmpeg 端對底片那一塊做模糊再疊卡片，或把底片放進同一個 HyperFrames 合成。
 
 ## FFmpeg
 
@@ -2209,7 +2241,7 @@ ffmpeg -xerror -f concat -safe 0 -i list.txt -c:v copy -c:a aac -b:a 192k -movfl
   加一個執行元件）：把那幾行告訴使用者，他同意後才在指令最前面加 `--allow-download`。量臉的輸出是臉框的 JSON（不含臉部影像），
   去背的輸出是透明底影片，都留在這支片的資料夾；畫面裡有學生、孩子或沒同意入鏡的人時，先照 `SKILL.md` Verification 的個資與肖像規則處理，再跑這兩個指令。
 - **量臉框與「字在人後」實跑紀錄（2027-01-01，本機已裝的 CLI，B-roll 素材庫一支 3 秒真人片）**：`hf_cli.py measure face` 取 6 格、6 格有臉，輸出的 JSON 直接餵 `frame_check.py --face-json`：字卡壓在臉上印 `[FAIL] 遮臉 … 蓋住眉眼到鼻子 84%`，移到下方就通過。
-  「字在人後」：底片、大字、`hf_cli.py remove-background` 產的透明底人像三層疊起來，`hf_cli.py check` 只印 `text_occluded`（info，字被遮 62%）、結束碼 0；沒有那一層去背時同一個位置印 `text_over_face`（info，蓋住臉 83%），而且字和膚色的對比不足會是 error。兩個都是 info，**不影響結束碼**：字有沒有被遮到讀不出來要自己看抽格。
+  「字在人後」：底片、大字、`hf_cli.py remove-background` 產的透明底人像三層疊起來，`hf_cli.py check` 只印 `text_occluded`（info，字被遮 62%）、結束碼 0；沒有那一層去背時同一個位置印 `text_over_face`（info，蓋住臉 83%），而且字和膚色的對比不足會是 error。兩個都是 info，**不影響結束碼**：直接跑 `check` 看不到任何擋下。字或卡片壓臉要程式擋，得把 `check --json` 的輸出交給 `scripts/overlay_check.py --hf-check`（〈疊層檢查〉與 `short-video-styles.md`〈安全區與位置〉），它讀 `text_over_face`／`graphic_over_face`，蓋到眉眼到鼻子或蓋住臉 15% 以上就是 FAIL；字在人後有沒有被遮到讀不出來仍要自己看抽格。
   遮罩邊緣：人不動時每格邊緣位移中位數不到 1 px（以 480 寬量）、遮罩面積每格變化中位數 0.1%，沒有看到閃動；轉頭那幾格邊緣跟著動，頭髮邊緣是一塊一塊的（字從髮絲旁邊露出來時看得到鋸齒）。大字不要剛好壓在髮際線上，或把字放在肩膀、身體這種邊緣平整的地方後面。
 - `frame_check.py` 只給 `--keep-clear`、沒有 `--face-json` 時，結尾會多一句「沒檢查：框以外的臉」：框只擋框起來的範圍，畫面上有人而臉不在框裡時，字卡蓋到臉不會被發現（2027-01-01 實測：只框了獎盃，字卡蓋到下巴也通過）。`遮臉` 這個種類也用在 `--keep-clear` 的框上，訊息會寫「框起來的範圍（臉或主體）」。
   退路：`code-animation-video` 沒裝時照下一句經 launcher 跑（沒有上面那些保護，自己守同樣的界線）；量不到臉或認錯時用 `--keep-clear` 手動框（〈疊層檢查〉）。
@@ -2262,6 +2294,7 @@ ffmpeg -xerror -f concat -safe 0 -i list.txt -c:v copy -c:a aac -b:a 192k -movfl
 - **最終合成**（固定幀率、尾幀、limited-range 色彩）：照〈疊層合成〉的指令。
 - **PyAV 依賴**：`faster-whisper 1.2.1` 會呼叫 PyAV 19 已移除的 `av.open(metadata_errors=...)`，離線依賴需鎖定 `av<19`。
 - **叮聲音效響度**：`-24 LUFS` 在 `-14 LUFS` 人聲與配樂下幾乎聽不見，預設應設在 `-16.0 LUFS`（柔和版 `-20.0 LUFS`）；關鍵轉折句搭配 `bgm_drops` 抽空配樂 `0.35–0.5s` 效果最佳。
+
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_GOTCHAS_MD_DE4E8B5CD6
 
 # video-creation-automation/references/knowledge-style-d-dark-review.md
@@ -3188,6 +3221,7 @@ During planning:
 
 This compatibility file remains so older prompts that name
 `planning-tool-evaluation.md` still reach the shared source of truth.
+
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_PLANNING_TOOL_EVALUATION_MD_46D16D43BF
 
 # video-creation-automation/references/quick-intake.md
@@ -3207,6 +3241,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/quick-intake.md
 - **不做「輸入自訂」這種選項。** 選項介面點下去只會送出選項文字。需要自由文字（網址、一定要出現的句子）時，請使用者用介面內建的「其他」欄，或直接回一句話。
 - **先說看到什麼，再問。** 使用者已經給了素材、網址或錄好的影片時，先看過，用一兩句寫具體看到什麼，加上自己的猜測（「看起來是活動紀錄，應該是發在 IG」），再問剩下的。看得出來的事不問；猜錯了照他說的改。
 - **類型不問，判斷後講出來。** 影片類型、直式或橫式的初判、是不是對著鏡頭講，由 Agent 從他的話與素材判斷，用一句話回顯（「我會當成 Type 04 手機短片來做，不對請說」）。只有判斷不出來、而且會改變整條流程時才問。
+- **要等的步驟先講。** 轉錄、配音、生成、算圖這類要等的步驟，開始前說一句接下來做什麼、大約多久；每做完一段說一句做到哪裡，不讓使用者對著沒有動靜的對話等。
+- **片名只有一個。** 用「主題＋用途」取（例如「報名教學-家長版」），12 個字內；專案資料夾、成片檔名、`SCRIPT.md` 標題與交付說明都用同一個，要改就全部一起改。
 - **只有使用者能做的事才停下來。** 選擇、同意、帳號登入、付費、授權確認要等他；查得到、量得到、試得出來的事自己做完再回報。
 - **問生活上的例子，不解釋原理。** 選項寫成他認得的情境（「像課堂上放給學生看」「像 Reels 滑到的那種」），不寫技術名詞。
 - **個人風格優先序不變。** 使用者這一次給的品牌色、參考圖、網址上抓到的顏色算「當次指示」，排在個人風格設定檔之前；都沒有才用技能預設。這份題組只收答案，不改寫設定檔。
@@ -3302,6 +3338,15 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/quick-intake.md
 - **沒有人可以問**（排程、非互動呼叫）：停在規劃階段，那一列的來源寫「待問」，回報列為待使用者回答；不自己選，不往下做需要素材的步驟，不需要素材的部分可以先做。
 - 各種來源怎麼做：素材庫用 `media-asset-kit` 的 `media_kit.py bgmlib list`／`sfx`／`brolllib list`（本技能的 `pexels_media.py` 這類固定來源，選了素材庫或使用者同意擴充時照原本的來源搜）；AI 生成照 `planning-tool-evaluation.md` 的路線；程式合成用 `code-animation-video` 的 `bgm_synth.py`（配樂）與 `sfx_synth.py`（音效）。
 - 用到素材庫以外的素材（含程式寫的配樂），交付前一次列出來問使用者要不要收進素材庫，同意的才收。
+
+## 個人風格檔裡還沒決定的事
+
+使用者有個人風格設定檔時（全域規則〈個人風格優先序〉指到的那一份；沒有就跳過這一題），規劃時讀它「還沒決定」的清單，把和這支片有關的項目和〈素材來源〉排在同一輪問完，例如旁白由誰的聲音念、要不要放品牌標、使用者自己的角色能不能上這一種片。
+
+- 清單上寫了怎麼處理的照它做（例如「沒有就略過、不問」就不問）；寫「做影片時問」的才問。選項從清單與風格檔現有的候選帶出來，不自己加人選、不把答案寫進技能。
+- 說過的不再問；答案記進規劃檔（`SCRIPT.md` 開頭或 `TOOL_EVALUATION.md` 的備註），只算這支片的決定，不回寫風格檔，除非使用者說以後都照這樣。
+- 旁白要合成時，男聲或女聲仍照〈共用規矩〉另外問一題；克隆聲音只在使用者點名時用。
+- 沒有人可以問時寫「待問」，先做不受這幾題影響的部分。
 
 ## 手邊的素材與網址
 
@@ -3649,7 +3694,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 ## 剪接節奏
 
 - 去掉停頓與口誤，用跳剪。口播每分鐘約 11–20 個鏡頭剪點（子母畫面占到七成以上的片會少到 8 個左右）、鏡頭長度中位數約 2.5–4.5 秒，子母畫面裡的圖卡另外每 2–3 秒換一次；對談剪得更快，每分鐘約 28–38 刀、中位數約 1.2–1.7 秒，多半是同一個機位裡的推近與跳剪。句與句之間幾乎不留空白：量到的片超過 0.25 秒的空白一支只有 0–1 次（去停頓與剪口誤的做法見 `type-defaults.md`〈真人出鏡版〉）。
-- 每兩到四句換一次景別（近景、特寫）。沒有第二台機器就從 4K 素材裁切推近（臉已經很大的鏡頭不推近，門檻見 `type-defaults.md`〈真人出鏡版〉的剪接與組裝），這會裁到人像，要先取得使用者同意（在 `type-defaults.md`〈真人出鏡版〉的拍攝清單裡問一次，同意就整支適用）。特寫約是近景的 1.3 倍，在剪點上直接切換，不做推近動畫（這個倍率是建議值，沒有逐格量）。使用者不同意裁切時，整支維持同一個景別，改靠全螢幕操作畫面與子母畫面換畫面。
+- 每兩到四句換一次景別（近景、特寫）。沒有第二台機器就從 4K 素材裁切推近（臉已經很大的鏡頭不推近，門檻見 `type-defaults.md`〈真人出鏡版〉的剪接與組裝），這會裁到人像，要先取得使用者同意（在 `type-defaults.md`〈真人出鏡版〉的拍攝清單裡問一次，同意就整支適用）。特寫約是近景的 1.3 倍，在剪點上直接切換，不做推近動畫（這個倍率是建議值，沒有逐格量）。倍率不要小於約 1.2：前後差太少，看起來像手震或剪壞，不像換景別。同一個鏡頭兩次切到特寫之間至少隔約 3 秒（建議值），不連著推；對談的密集跳剪照上一條量到的節奏。使用者不同意裁切時，整支維持同一個景別，改靠全螢幕操作畫面與子母畫面換畫面。
 - 語速參考：單人口播每秒約 5.8–6.5 字、對談約 6.4–7.1 字。
 
 ## 版面
@@ -3958,6 +4003,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 旁白稿的數字寫成國字，畫面照常寫阿拉伯數字。
 - 排分鏡（每一幕怎麼進、怎麼換、怎麼收）與寫 `DESIGN.md` 的轉場、字卡欄時，先照 `motion-resources.md`〈平常設計時：自己查目錄〉查動態做法目錄，代號記在那一幕；本檔各類型明寫不用的做法仍然不用，沒裝 `motion-craft` 就略過。
 - 畫面不加陰影堆疊、毛玻璃或漸層裝飾，除非下面明寫。
+- 有自製動畫或圖卡的片，創意自查照 `code-animation-video` 既有的幾節做，這裡不另抄：`references/motion-design.md`〈9.5 看起來像 AI 做的〉、`references/review-loop.md`〈循環〉的「遮住片名與品牌」、`references/explainer-workflow.md` §4 的「十樣東西」與抽點子；聲音照 `motion-design.md`〈10. 聲音〉「這個主題自己的聲音」，最後一格照同檔〈4. 節奏〉「片尾要定住」（當封面看）。沒裝那個技能就略過。
 - 照 `SKILL.md`〈個人風格優先序〉把顏色、字型與元件樣式換成個人風格設定檔的值，不算偏離預設：`DESIGN.md` 開頭寫一行用了設定檔，「與類型預設不同的地方」只列使用者明講的改動和自己補的值。進度條、章節膠囊這類元件的顏色與有沒有漸層算風格值，設定檔有定義就照它；粗細、位置與要不要放照類型預設。
 
 - 開場要問什麼、目的怎麼對到段落、放哪裡對到比例與長度、會不會商用：`quick-intake.md`（各影片技能共用的題組主版本）。
@@ -4040,7 +4086,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 已經錄好的真人素材：挑句時把「一定要講到的」對到的句子列為必留；錄音裡沒講到就告訴使用者，請他選補錄或用圖卡補，字幕不替他加沒說過的話。講到「不能出現的」那幾句剪掉；同一句裡還有必留內容、剪不開時問使用者。
 - 修改回合：使用者中途增減清單時，先改 `SCRIPT.md` 這一節，再回頭重查已經做好的幕。
 
-交付前自查（本技能沒有對應的檢查腳本，這兩條由 Agent 逐項做；`index.html` 預覽也照做）：
+交付前自查（`index.html` 預覽也照做）。第 1、2 條先交給程式搜一輪：`python3 {{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py <專案資料夾> --also <交付資料夾或上架文字檔>`。它兩邊都先把全形半形、空白、大小寫拉齊再比，印 `OK`／`MISSING`（M 項）與 `CLEAR`／`FOUND <檔>:<行>`（N 項，附前後各十個字）；預設只提醒，`--strict` 才回 1；清單是「無」就印 `SKIP`。程式只找原字：換了說法的「意思到就好」、中文數字寫的日期、寫在頁面程式字串裡的字幕，以及畫面與聲音，仍照下面逐項做。
 
 1. 「一定要講到的」逐項核對：在最終的 `SCRIPT.md` 和成品字幕檔（SRT；沒有字幕檔時看 `index.html` 裡的字幕文字）各找一次。標「照原句」的用整句搜尋，要一字不差；「意思到就好」的讀過那一幕，抄下實際講的那一句。任何一項找不到就不交付，補上或回報使用者。
 2. 「不能出現的」逐項搜尋：每個項目連同它的別的寫法，在 `SCRIPT.md`、字幕檔、`index.html`（畫面文字）以及標題、貼文文案、說明欄裡找，要零筆。例如 `grep -niF -e '<字眼>' SCRIPT.md <字幕檔> index.html`。命中的若只是別的詞剛好含同樣的字，逐筆寫明是哪個詞、為什麼不算。
@@ -4228,7 +4274,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ### 關卡一：切角選單（選定類型之後、寫 `SCRIPT.md` 之前）
 
-- 先補齊還不知道的資訊，一輪最多六題，對話或檔案裡已經有的不再問：要推廣的東西或要傳達的觀念、希望觀眾看完做什麼或記住什麼、受眾與他最常卡住的情境、片長與投放平台、品牌色與視覺規範、手上的真實素材、喜歡的一兩支參考片。`SKILL.md` 第 3 步的通用題（授權與個資、真人錄音或 AI 旁白、〈必講與禁出〉的兩題）也算在六題裡；上面這些資訊都已經知道時，切角選單可以和剩下的問題同一輪交。之後每一輪提問也照六題上限；同一份素材或同一個決定底下的細項算一題，一題最多帶三個小問，再多就留到下一輪。
+- 先補齊還不知道的資訊，一輪最多六題，對話或檔案裡已經有的不再問：要推廣的東西或要傳達的觀念、希望觀眾看完做什麼或記住什麼、受眾與他最常卡住的情境、片長與投放平台、品牌色與視覺規範、手上的真實素材、喜歡的一兩支參考片。使用者貼上自己貼文底下的留言或匯出檔時，先把反覆被問到的問題歸成幾類，每類附兩三則原話（去掉姓名與帳號），當選題候選請他挑；Agent 不登入社群帳號去抓留言。`SKILL.md` 第 3 步的通用題（授權與個資、真人錄音或 AI 旁白、〈必講與禁出〉的兩題）也算在六題裡；上面這些資訊都已經知道時，切角選單可以和剩下的問題同一輪交。之後每一輪提問也照六題上限；同一份素材或同一個決定底下的細項算一題，一題最多帶三個小問，再多就留到下一輪。
 - 問素材時順便分三堆：一定要出現的、可以拆開重畫或調換順序的、完全不能碰的。規格（比例、秒數、要不要配樂與卡點、字多還是字少）在動手前一次問齊，不要做完第一版才補；已指名風格時，比例、配樂份量、字多字少照風格檔，不再問（`short-video-styles.md`〈怎麼選〉）。
 - 使用者給了產品網址，就自己去讀上面的封面、名稱與文案，不必請他再貼一次。
 - 使用者只用形容詞描述想要的感覺（「高級一點」「有科技感」）時，請他指一支影片或一個網站的某一段當參考；看得到的效果比形容詞準。
@@ -4309,6 +4355,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 抽象概念用一個日常物件比喻（例如鑰匙開門、新人第一天抱著一疊文件），比喻物件要一眼看懂，一個概念只用一個。
 - 要列好幾項時，一項一項出現，打勾或亮起；最後一格可以留一個問號卡，接下一句。
 - 角落可以放一個小小的品牌標，全片固定不動、不擋內容，位置照風格檔。說明者角色只用使用者自己品牌的角色；沒有就用介面與物件說事，不另外生成人物。
+- 放大或變色強調的字要是一個完整的詞（「三分鐘」，不是從句子裡抽出來的「三分」或單一個字）：遮掉其他字，單看那幾個字也懂。
 - 畫面標題與字幕分工：標題寫這一幕的結論，字幕跟著旁白；同一整句話不同時出現在兩個地方。數字、名稱這類短標籤（例如字幕講「42 分鐘」、畫面計時器顯示 42:00）不算重複。大字卡、強調橫條或片尾卡和旁白講的是同一句時，那幾拍收起燒在畫面上的字幕，SRT 字幕檔照舊保留完整旁白。
 - 拿掉只為好看的英文小標、單元編號與重複的資訊。
 - 評價原句、等式這類要讀的長字，停到讀得完為止：用 HyperFrames `check` 的 `line_unread` 確認；不夠就延長停留或刪字，不縮小字。
@@ -4340,6 +4387,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 傳達知識時，用一句話收重點；CTA 可以省略，或改成不用送東西的動作（收藏、把問題留在留言區）。
 - 不一定要 logo 片尾：最後一兩拍用一句話收主張（「四十二分鐘，現在三分鐘」），畫面把主張演出來（例如兩欄計時對比停在結果、標籤換掉而資料夾還在），停留長短照風格檔；或指向說明欄裡的資源（「範本放在說明欄，下載就能用」）。
 - 有 CTA 時，把觀眾要做的那個動作畫出來：留言框裡已經打好要留的關鍵字、報名卡上的按鈕亮起。片尾卡的 CTA 和貼文文案照定案那一句寫，一字不改；口播可以講得口語一點，但關鍵字、要做的動作和會拿到的東西都要和片尾卡一致。
+- 有片尾卡時，最後一句講完至少再過 0.5 秒才進卡，卡片不蓋在還沒講完的那一句上；片子不夠長就把最後一格停住補時間，最多補 3 秒，補的那一段不放字幕。`overlay_check.py` 只在字幕和卡片位置相疊時才抓得到，位置錯開的要自己看最後幾秒。
 
 ### 真人出鏡版
 
@@ -4404,6 +4452,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - 照逐字稿用 `clip_cut.py`（tool catalog 的 `edit-ffmpeg-clip`）剪掉重講與口誤（只留最後一次完整的）、旁人插話，以及念出電話、地址、信箱的段落。
   - 整句看似重複、不確定是不是重講時不自己剪：列出「開頭幾個字＋為什麼懷疑」請使用者決定。
   - 講者看稿或看旁邊的段落：聲音留著，用操作畫面、圖卡或照片蓋住。
+  - 穿插畫面怎麼放：講到什麼放什麼，對不上就留講者；一個約 2–4 秒，從講到那個關鍵詞的那一刻開始；只換畫面、聲音照原本的口播；同一段不疊兩個；有跳接要遮時先用在那裡。剪輯腳本裡每個穿插畫面寫一句為什麼放。
   - 推近之前先量臉：`npx hyperframes measure face <剪好的片> --start <秒> --end <秒>`（經 `code-animation-video/scripts/hf_cli.py` 跑，見 `gotchas.md`〈HyperFrames Rendering〉），每個鏡頭一次。`face_height` 超過 0.33（臉高占畫面三分之一，暫定值）的鏡頭不再推近；那一段要放大標題或密集圖卡時，改用下面的「影片縮小＋外圍霧化」。`frames_with_face` 是 0 就抽格自己看。
   - 剪好的整條影片當 HyperFrames 的底（一個 `<video>`，關鍵格間距在一秒內），推近、下移用外層容器做，字幕與圖卡疊在上面，本機算圖。
     **指著畫面上某個位置的標註（圈、箭頭、框、底線）不能用固定座標跨過會動的時段**：底片在推近、下移、捲動或換景別的那幾秒，釘在外層容器外面的標註會留在原地、
@@ -4702,7 +4751,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/asset_sources_chec
   「素材庫或 AI 生成」「素材庫：先用這個」這種多接了字的不算填了。
   還沒問到（排程或非互動呼叫，沒有人可以問）寫「待問」：那一種的素材步驟先不做。來源、加註或決定人裡出現
   待問、？、還沒、先猜、暫定、未確認、未定這類字，那一列就當沒問過。
-  決定人要寫使用者（是他說的才算數）：寫 Agent、AI、助手，或「先填」「代填」「自動」「預設」「沿用」，當沒問過。
+  決定人要寫使用者（是他說的才算數）：寫 Agent、AI、助手，或「先填」「代填」「代答」「自動」「預設」「沿用」，當沒問過；
+  那一格以 Agent 的名字開頭（「Agent 代答」「Claude 決定」）也當沒問過，Agent 只是記錄的人就寫在括號裡。
   改過來源（庫裡沒有合適的，再問後改成 AI 生成）就把那一列改成新的來源、經過寫在括號裡；同一種不留兩列：
   有重複列而來源不一致、或其中一列沒問過，就停。程式碼區塊（``` 與 ~~~）和 HTML 註解裡的表是範例，不算填了。
 
@@ -4734,7 +4784,8 @@ SOURCES = {"素材庫": ("素材庫", "library"), "AI 生成": ("ai 生成", "ai
 # 出現在來源格或決定人格的任何地方（含括號加註），那一列就當沒問過
 UNANSWERED = ("待問", "待使用者回答", "待確認", "tbd", "?", "未定", "未確認", "不確定", "還沒", "先猜", "暫定")
 # 決定人格裡出現這些字：不是使用者說的，是 Agent 自己填的
-SELF_FILLED = ("先填", "代填", "代為", "自動", "自行", "自己填", "自己選", "猜", "預設", "沿用")
+SELF_FILLED = ("先填", "代填", "代為", "代答", "代選", "代決", "代回", "代勞", "代替", "替使用者", "幫使用者",
+               "自動", "自行", "自己填", "自己選", "猜", "預設", "沿用")
 AGENT_NAMES = ("arry助手", "antigravity", "assistant", "chatgpt", "claude", "gemini", "codex", "agent", "agy", "gpt", "bot", "ai",
                "助手", "模型", "系統", "機器人", "代理")
 OPTIONS = {"配樂": "素材庫／AI 生成／程式合成（bgm_synth.py）／這支片不需要", "音效": "素材庫／AI 生成／程式合成（sfx_synth.py）／這支片不需要",
@@ -4842,7 +4893,17 @@ def self_filled(by: str) -> str:
     rest = name
     for word in AGENT_NAMES:
         rest = rest.replace(word, "")
-    return "" if rest else f"決定人寫「{by.strip()}」：是 Agent 自己填的，不算問過使用者"
+    return "" if rest and not led_by_agent(by) else f"決定人寫「{by.strip()}」：是 Agent 自己填的，不算問過使用者"
+
+
+def led_by_agent(by: str) -> bool:
+    """決定人那一格（括號加註不算）是不是以 Agent 的名字開頭：「Agent 代答」「Claude 決定 01-01」「助手選的」。
+    英文名字要整個字相同（Aiden、Botond 是人名，不算）。"""
+    text = re.sub(r"^[\W_]+", "", NOTE.sub("", unicodedata.normalize("NFKC", by)).lower())
+    latin = re.match(r"[a-z]+", text)
+    if latin:
+        return latin.group(0) in AGENT_NAMES or re.sub(r"\s+", "", text).startswith("arry助手")
+    return any(text.startswith(word) for word in AGENT_NAMES if not word.isascii())
 
 
 def judge(kind: str, raw: str, by: str) -> dict:
@@ -7532,6 +7593,334 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_MAKE_TITLE_CARD_PY_4BEC9670FC
 chmod +x "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/make_title_card.py"
 
+# video-creation-automation/scripts/must_say_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_MUST_SAY_CHECK_PY_02462B0340'
+#!/usr/bin/env python3
+"""must_say_check.py：交付前，把 SCRIPT.md〈必講與禁出〉兩張清單拿去搜會跟著片子出去的文字檔。
+
+  python3 must_say_check.py <專案資料夾或 SCRIPT.md>              只提醒（結束碼 0）
+  python3 must_say_check.py <專案資料夾> --also <交付資料夾或檔>   交付資料夾、上架文字放在別處時一起搜（可重複）
+  python3 must_say_check.py … --strict                            有 FOUND 或 MISSING 就回 1
+  python3 must_say_check.py … --json
+
+讀什麼：
+  清單    SCRIPT.md 的「## 必講與禁出」一節：「### 一定要講到的」那張表（M 項：第二格是要講的內容，第三格寫不寫照原句，
+          第四格是落點，落點裡用「」引的那一句是實際會講的話）與「### 不能出現的」那張表（N 項：第三格是項目，
+          第四格是別的寫法，用、，／分開）。整格包在括號裡的是範本的佔位字，不搜。程式碼區塊與 HTML 註解裡的表是範例，不算。
+  搜哪裡  SCRIPT.md 的旁白與畫面文字（表頭有 旁白、口白、台詞、講稿、字幕、畫面文字、字卡、標題 的欄；找不到這種欄就搜
+          整份，兩種都不含〈必講與禁出〉那一節自己）；專案資料夾底下的 .srt、.vtt、.txt；.html 的可見文字（去掉註解、
+          <script>、<style> 與標籤）；--also 給的檔或資料夾（資料夾另外收 .md，上架文字常寫在那裡）。
+  不搜    node_modules、.git、_prev 與點開頭的資料夾；專案裡 SCRIPT.md 以外的 .md（DESIGN.md 的「不要清單」會照抄禁出項目）；
+          寫在 <script> 字串裡的字幕（那種片要有 .srt 才對得到）。
+
+怎麼比：兩邊都先做 NFKC（全形數字、英文變半形）、去掉所有空白、英文轉小寫，再找子字串；字幕斷成兩行的也接得起來
+  （空行和時間碼隔開的是兩段話，不接）。
+  中文數字和阿拉伯數字不互換（「六月」對不到「6 月」）。
+
+印什麼：
+  FOUND <N 項> 「字」 <檔>:<行> …前後各 10 個字…    不能出現的字出現了。別的詞剛好含同樣的字（「保證」對到「保證金」）
+                                                     也會報，看上下文自己判斷，不算的在交付說明寫明是哪個詞。
+  CLEAR <N 項>                                        搜過的檔都沒有
+  OK <M 項> <檔>:<行>                                 找得到（照原句的找整句；意思到就好的，整句或落點「」裡那一句其中一個找得到）
+  MISSING <M 項>                                      所有檔都找不到
+  SKIP 使用者沒指定                                    沒有這一節，或兩張清單都寫「無」
+
+只查文字檔：畫面上的東西、人物、標誌、圖片裡的小字和聲音，程式看不到，照舊人工抽格看、聽。
+結束碼：0（預設只提醒）；1 加了 --strict 而且有 FOUND 或 MISSING；2 找不到 SCRIPT.md 或參數有問題。只用標準函式庫，只讀不寫。
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import unicodedata
+
+getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")
+sys.dont_write_bytecode = True
+
+SECTION = "必講與禁出"
+MUST, NEVER = "一定要講到的", "不能出現的"
+SPOKEN_COLUMNS = re.compile(r"旁白|口白|台詞|臺詞|講稿|字幕|畫面文字|字卡|標題|narration|voice|caption|on-?screen", re.I)
+TEXT_KINDS, PAGE_KINDS = (".srt", ".vtt", ".txt"), (".html", ".htm")
+SKIP_FOLDERS = ("node_modules", "_prev", "__pycache__")
+LARGEST = 5 * 1024 * 1024          # 比這還大的不是字幕或上架文字
+CONTEXT = 10
+BREAK = "\x00"
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+TIMING = re.compile(r"^\s*(\d+|(\d+:)?\d+:\d+[.,]\d+\s*-->.*|WEBVTT.*)\s*$")
+NOTHING = re.compile(r"(無|沒有|none|n/?a|[-—–]+)", re.I)      # 別的寫法那一格整格就是這個：沒有別的寫法
+ALIASES = re.compile(r"[、，,／/；;]")
+QUOTED = re.compile(r"「([^「」]+)」")
+STARTS_A_BLOCK = re.compile(r"^\s*(\||#{1,6}\s|[-*+]\s|\d+[.)]\s|>)")
+WRAPPED = re.compile(r"^[（(].*[）)]$")
+
+
+def squeeze(text: str) -> str:
+    return "".join(unicodedata.normalize("NFKC", text).split()).lower()
+
+
+def without_examples(text: str) -> list[str]:
+    """逐行回傳，程式碼區塊與 HTML 註解裡的行換成空行（行號不變）。"""
+    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+    lines, fence = [], None
+    for line in text.split("\n"):
+        mark = FENCE.match(line)
+        if mark and fence is None:
+            fence = mark.group(1)[0]
+            lines.append("")
+        elif mark and fence == mark.group(1)[0]:
+            fence = None
+            lines.append("")
+        else:
+            lines.append("" if fence else line)
+    return lines
+
+
+def cells(line: str) -> list[str] | None:
+    line = line.strip()
+    if not line.startswith("|"):
+        return None
+    return [cell.strip() for cell in line.strip("|").split("|")]
+
+
+def is_rule(row: list[str]) -> bool:
+    return all(re.fullmatch(r":?-{2,}:?", cell) for cell in row if cell) and any(row)
+
+
+def find_section(lines: list[str]) -> tuple[int, int] | None:
+    """〈必講與禁出〉那一節的 (第一行, 最後一行的下一行)，以 0 起算。"""
+    for number, line in enumerate(lines):
+        found = HEADING.match(line)
+        if found and SECTION in found.group(2):
+            depth = len(found.group(1))
+            for later in range(number + 1, len(lines)):
+                after = HEADING.match(lines[later])
+                if after and len(after.group(1)) <= depth:
+                    return number, later
+            return number, len(lines)
+    return None
+
+
+def read_lists(lines: list[str], span: tuple[int, int]) -> tuple[list[dict], list[dict]]:
+    """兩張清單：M 項 [{"id","text","exact","said"}]、N 項 [{"id","kind","terms"}]。"""
+    must, never, which, seen_header, count = [], [], None, False, {MUST: 0, NEVER: 0}
+    for line in lines[span[0] + 1:span[1]]:
+        found = HEADING.match(line)
+        if found:
+            which = MUST if MUST in found.group(2) else NEVER if NEVER in found.group(2) else None
+            seen_header = False
+            continue
+        row = cells(line)
+        if which is None or row is None:
+            continue
+        if not seen_header or is_rule(row):      # 每張表的第一列是表頭
+            seen_header = True
+            continue
+        row += [""] * (4 - len(row))
+        count[which] += 1
+        name = row[0] if re.fullmatch(r"[A-Za-z]{1,3}\d+", row[0]) else f"{'M' if which == MUST else 'N'}{count[which]}"
+        if which == MUST:
+            if not row[1] or WRAPPED.match(row[1]):
+                continue
+            must.append({"id": name, "text": row[1], "exact": "意思" not in row[2] and bool(re.search(r"是|照|要|yes|✓|v", row[2], re.I)),
+                         "said": QUOTED.findall(row[3])})
+        else:
+            terms = [] if WRAPPED.match(row[2]) else [row[2]]
+            if not WRAPPED.match(row[3]):
+                terms += [part.strip() for part in ALIASES.split(row[3])]
+            terms = [term for term in terms if squeeze(term) and not NOTHING.fullmatch(term.strip())]
+            if terms:
+                never.append({"id": name, "kind": row[1], "terms": list(dict.fromkeys(terms))})
+    return must, never
+
+
+def spoken_lines(lines: list[str], span: tuple[int, int]) -> list[tuple[int, str | None]]:
+    """SCRIPT.md 裡會講出來或放上畫面的字 [(行號, 字)]：有旁白這類欄的表就只收那幾欄，沒有就收整份；都不含清單那一節。"""
+    body = [(number + 1, line) for number, line in enumerate(lines) if not span[0] <= number < span[1]]
+    picked, columns, seen = [], None, False
+    for number, line in body:
+        row = cells(line)
+        if row is None:
+            columns = None
+            continue
+        if columns is None:
+            columns = [place for place, cell in enumerate(row) if SPOKEN_COLUMNS.search(cell)]
+            seen = seen or bool(columns)
+            continue
+        if is_rule(row):
+            continue
+        for place in columns:
+            if place < len(row):
+                picked += [(number, row[place]), (number, None)]       # 一格是一段話，不和下一格接在一起比
+    if seen:
+        return picked
+    apart = []
+    for number, line in body:                                          # 清單項目、標題、表格的每一列各是一段
+        if STARTS_A_BLOCK.match(line):
+            apart.append((number, None))
+        apart.append((number, line))
+    return apart
+
+
+def visible_text(page: str) -> str:
+    """網頁的可見文字，行數和原檔一樣（拿掉的東西換成同樣多的換行）。"""
+    def blank(match):
+        return "\n" * match.group(0).count("\n")
+    page = re.sub(r"<!--.*?-->", blank, page, flags=re.S)
+    page = re.sub(r"<(script|style)\b.*?</\1\s*>", blank, page, flags=re.S | re.I)
+    page = re.sub(r"<[^<>]*>", blank, page, flags=re.S)
+    return html.unescape(page)
+
+
+def read(path: Path) -> str | None:
+    try:
+        if path.stat().st_size > LARGEST:
+            return None
+        return path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+
+
+def gather(folder: Path, kinds: tuple[str, ...]) -> list[Path]:
+    found = []
+    for here, folders, files in os.walk(folder):
+        folders[:] = sorted(name for name in folders if not name.startswith(".") and name not in SKIP_FOLDERS)
+        found += [Path(here) / name for name in sorted(files) if name.lower().endswith(kinds) and not name.startswith(".")]
+    return found
+
+
+class Haystack:
+    """一個檔壓平之後的字，和每個字原本在第幾行。rows 是 [(行號, 字)]；字給 None 代表這裡斷開（前後是兩段話）。"""
+
+    def __init__(self, label: str, rows: list[tuple[int, str]]):
+        self.label, chars, where, last = label, [], [], None
+        for number, line in rows:
+            flat = squeeze(line or "")
+            if chars and (not flat or line is None or (last is not None and number not in (last, last + 1))) and chars[-1] != BREAK:
+                chars.append(BREAK)          # 空行、拿掉的時間碼：前後是兩段話，不接在一起比
+                where.append(number)
+            last = number if line is not None else None
+            if flat:
+                chars.append(flat)
+                where += [number] * len(flat)
+        self.text, self.where = "".join(chars), where
+
+    def hits(self, needle: str) -> list[tuple[int, str]]:
+        flat, found, start = squeeze(needle), [], 0
+        while flat:
+            at = self.text.find(flat, start)
+            if at < 0:
+                break
+            before = self.text[max(0, at - CONTEXT):at].rpartition(BREAK)[2]
+            after = self.text[at + len(flat):at + len(flat) + CONTEXT].partition(BREAK)[0]
+            around = before + self.text[at:at + len(flat)] + after
+            found.append((self.where[at], around))
+            start = at + len(flat)
+        return found
+
+
+def haystacks(script: Path, lines: list[str], span: tuple[int, int], root: Path, also: list[Path]) -> tuple[list[Haystack], list[str]]:
+    stacks, unread = [Haystack(script.name, spoken_lines(lines, span))], []
+    files = gather(root, TEXT_KINDS + PAGE_KINDS)
+    for extra in also:
+        files += gather(extra, TEXT_KINDS + PAGE_KINDS + (".md",)) if extra.is_dir() else [extra]
+    done = {script.resolve()}
+    for path in files:
+        if path.resolve() in done:
+            continue
+        done.add(path.resolve())
+        text = read(path)
+        try:
+            label = str(path.resolve().relative_to(root.resolve()))
+        except ValueError:
+            label = str(path)
+        if text is None:
+            unread.append(label)
+            continue
+        if path.suffix.lower() in PAGE_KINDS:
+            text = visible_text(text)
+        rows = [(number, line) for number, line in enumerate(text.split("\n"), 1)
+                if not (path.suffix.lower() in (".srt", ".vtt") and TIMING.match(line))]
+        stacks.append(Haystack(label, rows))
+    return stacks, unread
+
+
+def check(script: Path, root: Path, also: list[Path]) -> dict:
+    lines = without_examples(script.read_text(encoding="utf-8-sig"))
+    span = find_section(lines)
+    must, never = read_lists(lines, span) if span else ([], [])
+    out = {"script": str(script), "skipped": not (must or never), "found": [], "clear": [], "ok": [], "missing": [], "files": [], "unread": []}
+    if out["skipped"]:
+        return out
+    stacks, out["unread"] = haystacks(script, lines, span, root, also)
+    out["files"] = [stack.label for stack in stacks]
+    for item in never:
+        seen = [{"id": item["id"], "term": term, "file": stack.label, "line": line, "around": around}
+                for term in item["terms"] for stack in stacks for line, around in stack.hits(term)]
+        out["found"] += seen
+        if not seen:
+            out["clear"].append({"id": item["id"], "terms": item["terms"]})
+    for item in must:
+        wanted = [item["text"]] + ([] if item["exact"] else item["said"])
+        place = next(((stack.label, line, text) for text in wanted for stack in stacks for line, _ in stack.hits(text)), None)
+        if place:
+            out["ok"].append({"id": item["id"], "text": place[2], "file": place[0], "line": place[1]})
+        else:
+            out["missing"].append({"id": item["id"], "text": item["text"], "exact": item["exact"]})
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="交付前搜〈必講與禁出〉兩張清單（只查文字檔，畫面照舊人工抽看）")
+    parser.add_argument("project", type=Path, help="專案資料夾，或 SCRIPT.md")
+    parser.add_argument("--also", type=Path, action="append", default=[], metavar="PATH",
+                        help="另外要搜的交付資料夾或檔（字幕、上架文字；可重複）")
+    parser.add_argument("--strict", action="store_true", help="有 FOUND 或 MISSING 就回 1（預設只提醒）")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    script = args.project / "SCRIPT.md" if args.project.is_dir() else args.project
+    if not script.is_file():
+        print(f"無法檢查：找不到 {script}", file=sys.stderr)
+        return 2
+    gone = [str(path) for path in args.also if not path.exists()]
+    if gone:
+        print("無法檢查：--also 給的路徑不在 " + "、".join(gone), file=sys.stderr)
+        return 2
+    told = check(script, script.parent, args.also)
+    bad = len(told["found"]) + len(told["missing"])
+    if args.json:
+        print(json.dumps(told, ensure_ascii=False, indent=2))
+        return 1 if args.strict and bad else 0
+    if told["skipped"]:
+        print("SKIP 使用者沒指定（SCRIPT.md 沒有〈必講與禁出〉的項目）")
+        return 0
+    for hit in told["found"]:
+        print(f"FOUND {hit['id']} 「{hit['term']}」 {hit['file']}:{hit['line']} …{hit['around']}…")
+    for item in told["clear"]:
+        print(f"CLEAR {item['id']} 「{'」「'.join(item['terms'])}」")
+    for item in told["ok"]:
+        print(f"OK {item['id']} 「{item['text']}」 {item['file']}:{item['line']}")
+    for item in told["missing"]:
+        tail = "" if item["exact"] else "（標的是意思到就好：程式只找原字和落點「」裡那一句，換了說法就自己讀那一幕）"
+        print(f"MISSING {item['id']} 「{item['text']}」{tail}")
+    for label in told["unread"]:
+        print(f"NOTE 沒讀到 {label}（不是 UTF-8 或太大），這個檔自己看")
+    print(f"RESULT must-say found={len(told['found'])} missing={len(told['missing'])} files={len(told['files'])}"
+          f"（搜了：{'、'.join(told['files'])}）")
+    print("只查文字檔：畫面、人物、標誌與聲音裡的照舊人工抽格看；FOUND 若是別的詞剛好含同樣的字，在交付說明寫明是哪個詞。")
+    return 1 if args.strict and bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_MUST_SAY_CHECK_PY_02462B0340
+
 # video-creation-automation/scripts/overlay_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_OVERLAY_CHECK_PY_227F16CB70'
@@ -8979,6 +9368,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/pexels_media.py" <
 
 --orientation 只留橫式、直式或正方形的素材；--min-seconds 只留夠長的影片（照片不適用）。
 兩個都是先請 API 篩（方向），拿回來再照實際的寬高與秒數篩一次，清單裡留下的才算數。
+API 給的秒數是整數（16.56 秒的片會寫成 17），所以剛好在門檻上的片實際可能略短：下載之後用 ffprobe 量一次，
+比 --min-seconds 短就印 WARN 並把量到的秒數寫進清單的 downloaded（只提醒，結束碼不變；沒有 ffprobe 就說沒量）。
 """
 
 from __future__ import annotations
@@ -8987,6 +9378,8 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -9111,6 +9504,20 @@ def download(item: dict, target_dir: Path) -> Path:
     return output
 
 
+def measured_seconds(clip: Path) -> float | None:
+    """下載回來那個檔實際幾秒（ffprobe）；沒有 ffprobe 或量不出來回 None。"""
+    probe = shutil.which("ffprobe")
+    if not probe:
+        return None
+    try:
+        done = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(clip)],
+                              capture_output=True, text=True, timeout=60)
+        seconds = float(done.stdout.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return seconds if 0 < seconds < float("inf") else None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Search Pexels photos/videos and preserve the selected asset's source framing."
@@ -9120,7 +9527,9 @@ def main() -> int:
     parser.add_argument("--per-page", type=int, default=5)
     parser.add_argument("--orientation", choices=("landscape", "portrait", "square"),
                         help="only keep assets facing this way (asked of the API, then checked against the real width and height)")
-    parser.add_argument("--min-seconds", type=float, help="videos only: drop clips shorter than this many seconds")
+    parser.add_argument("--min-seconds", type=float,
+                        help="videos only: drop clips shorter than this many seconds. The API reports whole seconds, so a clip "
+                             "right at the line can really be a little shorter; a downloaded clip is measured again")
     parser.add_argument("--out", type=Path, required=True, help="JSON search manifest")
     parser.add_argument("--download-index", type=int)
     parser.add_argument("--download-dir", type=Path)
@@ -9170,6 +9579,19 @@ def main() -> int:
             return 2
         output = download(results[args.download_index], args.download_dir)
         print(f"Downloaded source asset without cropping: {output}")
+        if args.min_seconds is not None:
+            picked = results[args.download_index]
+            real = measured_seconds(output)
+            manifest["downloaded"] = {"id": picked["id"], "file": str(output), "api_seconds": picked.get("duration"),
+                                      "measured_seconds": None if real is None else round(real, 3),
+                                      "shorter_than_min": None if real is None else real < args.min_seconds}
+            keep_edits.write_text(args.out, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+            if real is None:
+                print(f"[WARN] could not measure the downloaded clip (no ffprobe, or it could not read the file): the API's "
+                      f"{picked.get('duration')} s is a whole number, check the real length before relying on --min-seconds {args.min_seconds}.")
+            elif real < args.min_seconds:
+                print(f"[WARN] the downloaded clip really runs {real:.2f} s, shorter than --min-seconds {args.min_seconds} "
+                      f"(the API said {picked.get('duration')} s, a whole number): pick another result or plan the shot around {real:.2f} s.")
     return 0
 
 
@@ -10219,6 +10641,18 @@ class OnlyWhatTheUserAnswered(unittest.TestCase):
         for by in ("", "-", "2027-01-01", "（交代時）"):                           # 沒寫是誰
             with self.subTest(by):
                 self.assertEqual(one("素材庫", by=by)["state"], "bad")
+
+    def test_a_decider_cell_led_by_an_agent_name_is_not_asked(self) -> None:
+        """I2-125：「Agent 代答 2027-01-01」去掉 Agent 名稱後還剩兩個字，以前被當成有人名而放行。"""
+        for by in ("Agent 代答 2027-01-01", "Agent 決定", "AI 幫忙選 01-01", "Claude 代選", "助手決定 01-01", "Arry 助手 選的",
+                   "王小明（不在）Agent 代答", "替使用者選 王小明", "**Agent** 判斷"):
+            with self.subTest(by):
+                entry = one("素材庫", by=by)
+                self.assertEqual((entry["source"], entry["state"]), (None, "unanswered"), entry)
+        for by in ("王小明 2027-01-01", "Aiden 2027-01-01", "Botond 01-01", "王小明（交代時就說了，Agent 記錄）", "使用者 01-01",
+                   "王小明說的（Claude 記）"):
+            with self.subTest(by):                                               # 人名、Agent 只在括號裡當記錄者：照收
+                self.assertEqual(one("素材庫", by=by)["state"], "ok")
 
     def test_broll_has_no_program_synthesis(self) -> None:
         for written in ("程式合成", "程式合成（用程式畫）", "synth"):
@@ -11697,6 +12131,175 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_KEEP_FILES_PY_31F1DA8256
 
+# video-creation-automation/tests/test_must_say_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_must_say_check.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_must_say_check.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_MUST_SAY_CHECK_PY_C93C2DEA60'
+"""must_say_check.py：〈必講與禁出〉兩張清單的交付前搜尋。專案全部是這裡寫出來的假資料（假的活動、假的字幕）。"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+TOOL = SKILL / "scripts" / "must_say_check.py"
+
+LISTS = """# 範例片
+
+## 必講與禁出
+
+### 一定要講到的
+
+| 編號 | 要講的內容 | 照原句？ | 落在哪一幕、哪一句 |
+| :-- | :-- | :-- | :-- |
+| M1 | 報名到 6 月 30 日截止 | 照原句 | 片尾 |
+| M2 | 現場有停車位 | 意思到就好 | 第二幕：「會場旁邊可以停車」 |
+
+### 不能出現的
+
+| 編號 | 類別 | 項目 | 別的寫法 |
+| :-- | :-- | :-- | :-- |
+| N1 | 字眼 | 免費 | （無） |
+| N2 | 字眼 | 保證 | Guarantee、掛保證 |
+
+## 分幕
+
+| 幕 | 旁白 | 畫面 |
+| :-- | :-- | :-- |
+| 1 | 今年的講座開放報名了 | 海報 |
+| 2 | 會場旁邊可以停車 | 地圖 |
+| 3 | 報名到 6 月 30 日截止 | 報名卡 |
+"""
+SRT = """1
+00:00:00,000 --> 00:00:02,000
+今年的講座開放報名了
+
+2
+00:00:02,000 --> 00:00:04,000
+會場旁邊可以停車
+
+3
+00:00:04,000 --> 00:00:06,000
+報名到 ６ 月 ３０ 日截止
+"""
+
+
+def run(*argv):
+    done = subprocess.run([sys.executable, str(TOOL), *map(str, argv)], capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+class MustSay(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="must-say-")
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def project(self, script=LISTS, srt=SRT, files=None):
+        (self.dir / "SCRIPT.md").write_text(script, encoding="utf-8")
+        if srt is not None:
+            (self.dir / "final.srt").write_text(srt, encoding="utf-8")
+        for name, text in (files or {}).items():
+            path = self.dir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return self.dir
+
+    def test_everything_said_and_nothing_forbidden_passes(self):
+        code, out = run(self.project(), "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK M1 「報名到 6 月 30 日截止」 SCRIPT.md:", out)
+        self.assertIn("OK M2", out)
+        self.assertIn("CLEAR N1 「免費」", out)
+        self.assertIn("CLEAR N2 「保證」「Guarantee」「掛保證」", out)
+        self.assertIn("RESULT must-say found=0 missing=0", out)
+        self.assertIn("只查文字檔", out)
+        self.assertNotIn("FOUND N", out)
+        self.assertNotIn("MISSING", out)
+
+    def test_full_width_digits_in_the_subtitles_count_as_said(self):
+        script = LISTS.replace("| 3 | 報名到 6 月 30 日截止 | 報名卡 |\n", "")      # 旁白欄沒有，只剩字幕裡的全形寫法
+        code, out = run(self.project(script), "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK M1 「報名到 6 月 30 日截止」 final.srt:11", out)
+
+    def test_a_forbidden_word_in_the_third_cue_and_a_date_only_in_the_list_are_reported(self):
+        script = LISTS.replace("| 3 | 報名到 6 月 30 日截止 | 報名卡 |\n", "| 3 | 記得來報名 | 報名卡 |\n")
+        srt = SRT.replace("報名到 ６ 月 ３０ 日截止", "現在報名完全免費")
+        code, out = run(self.project(script, srt))
+        self.assertEqual(code, 0, "預設只提醒：" + out)
+        self.assertIn("FOUND N1 「免費」 final.srt:11 …現在報名完全免費…", out)
+        self.assertIn("MISSING M1 「報名到 6 月 30 日截止」", out, "清單那一節自己不算講到")
+        self.assertIn("RESULT must-say found=1 missing=1", out)
+        self.assertEqual(run(self.dir, "--strict")[0], 1)
+        code, told = run(self.dir, "--json")
+        told = json.loads(told)
+        self.assertEqual(([hit["id"] for hit in told["found"]], [item["id"] for item in told["missing"]]), (["N1"], ["M1"]))
+
+    def test_a_longer_word_that_holds_the_forbidden_one_is_reported_with_its_surroundings(self):
+        srt = SRT.replace("會場旁邊可以停車", "會場旁邊可以停車\n報名要先付保證金五百元")          # 一段字幕折成兩行
+        code, out = run(self.project(srt=srt))
+        self.assertEqual(code, 0, out)
+        self.assertIn("FOUND N2 「保證」 final.srt:8 …邊可以停車報名要先付保證金五百元…", out)
+
+    def test_one_cue_on_two_lines_is_read_as_one_sentence_and_two_cues_are_not(self):
+        script = LISTS.replace("| N2 | 字眼 | 保證 | Guarantee、掛保證 |", "| N2 | 字眼 | 停車報名 | 無 |")
+        code, out = run(self.project(script))                                   # 「停車」和「報名」在相鄰的兩段字幕
+        self.assertIn("CLEAR N2 「停車報名」", out)
+        code, out = run(self.project(script, SRT.replace("會場旁邊可以停車", "會場旁邊可以停車\n報名要先付訂金")))
+        self.assertIn("FOUND N2 「停車報名」 final.srt:7 …會場旁邊可以停車報名要先付訂金…", out)
+
+    def test_words_in_a_comment_a_script_string_or_a_style_are_not_on_screen(self):
+        page = ("<html><head><style>.免費 { color: red }</style></head><body>\n<!-- 免費 只是備註 -->\n"
+                "<h1>講座報名</h1>\n<script>const note = \"免費\";</script>\n</body></html>\n")
+        code, out = run(self.project(files={"overlay/index.html": page}), "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("overlay/index.html", out)
+        self.assertIn("CLEAR N1", out)
+        page = page.replace("<h1>講座報名</h1>", "<h1>講座<b>免</b>費報名</h1>")          # 畫面上真的有，夾著行內標籤
+        code, out = run(self.project(files={"overlay/index.html": page}), "--strict")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FOUND N1 「免費」 overlay/index.html:3 …講座免費報名…", out)
+
+    def test_an_alias_and_upper_case_are_found_in_text_given_with_also(self):
+        other = tempfile.TemporaryDirectory(prefix="must-say-deliver-")
+        self.addCleanup(other.cleanup)
+        posts = Path(other.name)
+        (posts / "貼文.md").write_text("滿意 GUARANTEE，歡迎報名\n", encoding="utf-8")
+        code, out = run(self.project(), "--also", posts)
+        self.assertEqual(code, 0, out)
+        self.assertIn("FOUND N2 「Guarantee」", out)
+        self.assertIn("貼文.md:1", out)
+        self.assertEqual(run(self.dir, "--also", posts / "不在.txt")[0], 2)
+
+    def test_lists_that_say_none_and_a_script_without_the_section_are_skipped(self):
+        none = "# 片\n\n## 必講與禁出\n\n### 一定要講到的\n\n無（使用者沒指定）\n\n### 不能出現的\n\n無（使用者確認）\n\n## 分幕\n\n免費入場\n"
+        for script in (none, "# 片\n\n## 分幕\n\n免費入場\n",
+                       "# 片\n\n```markdown\n" + LISTS + "```\n\n免費入場\n"):        # 範本放在程式碼區塊裡：是範例，不算清單
+            with self.subTest(script[:20]):
+                code, out = run(self.project(script), "--strict")
+                self.assertEqual((code, out.strip()), (0, "SKIP 使用者沒指定（SCRIPT.md 沒有〈必講與禁出〉的項目）"))
+
+    def test_placeholder_rows_of_the_template_are_not_searched_and_design_notes_are_left_out(self):
+        script = LISTS.replace("| N2 | 字眼 | 保證 | Guarantee、掛保證 |", "| N2 | 品牌 | （競品名稱） | （英文名、簡稱） |")
+        code, out = run(self.project(script, files={"DESIGN.md": "## 不要清單\n\n- 免費\n", "notes.txt": "簡稱與英文名都要查\n"}), "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("N2", out)
+        self.assertNotIn("DESIGN.md", out)
+
+    def test_no_script_is_exit_two(self):
+        code, out = run(self.dir)
+        self.assertEqual(code, 2, out)
+        self.assertIn("找不到", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_MUST_SAY_CHECK_PY_C93C2DEA60
+
 # video-creation-automation/tests/test_overlay_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_overlay_check.py")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_overlay_check.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_OVERLAY_CHECK_PY_5BF215A470'
@@ -12520,6 +13123,8 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12588,6 +13193,51 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(code, 0, said)
             self.assertNotIn("orientation", seen[0])
             self.assertNotIn("filters", json.loads((Path(temp) / "plain.json").read_text(encoding="utf-8")))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg and ffprobe")
+    def test_a_downloaded_clip_is_measured_because_the_api_rounds_seconds(self) -> None:
+        """I2-52：API 說 3 秒（整數），實際 2.6 秒；--min-seconds 3 放行之後，下載回來要量一次並提醒。"""
+        with tempfile.TemporaryDirectory() as temp:
+            made = {}
+            for name, seconds in (("short", "2.6"), ("enough", "3.2")):
+                made[name] = Path(temp) / f"{name}.mp4"
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size=160x284:rate=10:duration={seconds}",
+                                "-pix_fmt", "yuv420p", str(made[name])], check=True)
+
+            def fake_download(source: Path):
+                def put(item: dict, target_dir: Path) -> Path:
+                    target_dir.mkdir(parents=True, exist_ok=True)
+                    return Path(shutil.copyfile(source, target_dir / f"pexels-{item['id']}.mp4"))
+                return put
+
+            words = ("street", "--min-seconds", "3", "--download-index", "0", "--download-dir", str(Path(temp) / "got"))
+            payload = {"videos": [clip(7, 1080, 1920, 3)]}
+            manifest = Path(temp) / "short.json"
+            with mock.patch.object(pexels_media, "download", fake_download(made["short"])):
+                code, _, said = self.run_main(*words, "--out", str(manifest), payload=payload)
+            self.assertEqual(code, 0, said)                                       # 提醒，不擋
+            self.assertIn("[WARN]", said)
+            self.assertIn("2.60 s", said)
+            got = json.loads(manifest.read_text(encoding="utf-8"))["downloaded"]
+            self.assertEqual((got["id"], got["api_seconds"], got["shorter_than_min"]), (7, 3, True))
+            self.assertAlmostEqual(got["measured_seconds"], 2.6, places=1)
+            manifest = Path(temp) / "enough.json"
+            with mock.patch.object(pexels_media, "download", fake_download(made["enough"])):
+                code, _, said = self.run_main(*words, "--out", str(manifest), payload=payload)
+            self.assertEqual(code, 0, said)
+            self.assertNotIn("[WARN]", said)                                      # 夠長：不吵
+            self.assertFalse(json.loads(manifest.read_text(encoding="utf-8"))["downloaded"]["shorter_than_min"])
+            with mock.patch.object(pexels_media, "download", fake_download(made["short"])), \
+                    mock.patch.object(pexels_media.shutil, "which", lambda name: None):
+                code, _, said = self.run_main(*words, "--out", str(Path(temp) / "blind.json"), payload=payload)
+            self.assertEqual(code, 0, said)
+            self.assertIn("could not measure", said)                              # 量不到要說，不當成夠長
+            plain = Path(temp) / "plain.json"                                     # 沒給 --min-seconds：不量、清單不多欄位
+            with mock.patch.object(pexels_media, "download", fake_download(made["short"])):
+                code, _, said = self.run_main("street", "--download-index", "0", "--download-dir", str(Path(temp) / "got2"),
+                                              "--out", str(plain), payload=payload)
+            self.assertEqual(code, 0, said)
+            self.assertNotIn("downloaded", json.loads(plain.read_text(encoding="utf-8")))
 
     def test_bad_filters_stop_before_any_request(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -13562,7 +14212,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/write_sites.json" <<
   "download | Path.unlink": [1, "自己的暫名檔", "寫完才換上，失敗就清掉", ""],
   "download | keep_edits.put": [1, "下載的圖或影片（會剪、會調色）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_a_search_and_a_download_from_pexels"],
   "download | open": [1, "自己的暫名檔", "寫完才換上，失敗就清掉", ""],
-  "main | keep_edits.write_text": [1, "搜尋清單（會批註）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_a_search_and_a_download_from_pexels"]},
+  "main | keep_edits.write_text": [2, "搜尋清單（會批註；下載後量到實際秒數時同一份再寫一次）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_a_search_and_a_download_from_pexels"]},
  "record_html.py": {
   "capture_frames | Path.write_bytes": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
   "capture_frames | page.screenshot": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],

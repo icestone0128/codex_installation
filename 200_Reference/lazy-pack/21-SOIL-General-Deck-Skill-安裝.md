@@ -248,6 +248,8 @@ name: soil-general-deck
 description: "觸發：做簡報、教學簡報、教材轉投影片、把文件或 repo 做成簡報、做 pptx、改簡報、一般簡報、SOIL slides。輸出可編輯 .pptx。"
 metadata:
   short-description: SOIL editable general PPTX deck
+  version: "0.1.0"
+  last-updated: "2027-01-01"
 ---
 
 # SOIL General Deck
@@ -294,7 +296,7 @@ metadata:
 1. **概念定位、脈絡定位、頁面架構、認知編修、風格建構**：照 `references/soil-engines.md`。每顆自審後往下走，不逐顆停等。排頁面前先查 `references/subject-routing.md` 有沒有這種教材（語文、算式、史料、命題、複習、操作說明），有就照那一列挑版型。
 2. **寫規格並驗證**（單一 PPTX 也做）：複製 `assets/soil-core-template.yaml` 成 `<slug>.soil.yaml`，用途與時間、引擎一的產物（`concept`）、關鍵頁都填，跑 `python3 scripts/validate_core.py --spec <slug>.soil.yaml`。版型與頁面結構只用 `references/soil-deck-core.md` 的共用清單；WARN 要修或說明。
 3. **先做視覺**：幾何圖照 `references/geometry.md` 渲染並逐張看過；AI 圖照 `references/visual-assets.md` 生成、逐張驗收，旁邊寫好 `.ai.json`，並登記進 `assets.yaml`。收費課程不用本機 Qwen 圖。生圖不能用而使用者不同意換引擎時，先做沒有 AI 圖的可編輯版並附待補圖清單。
-4. **黃金樣張**：先做封面加一頁代表性內容頁，渲染後自審（版面、字級、配色、圖文關係）。自審就好、不等使用者核准；修好樣式再做全份，渲染圖留著交付時一起給使用者看。
+4. **黃金樣張**：先做封面加一頁代表性內容頁，渲染後自審（版面、字級、配色、圖文關係）。自審就好、不等使用者核准；修好樣式再做全份，渲染圖留著交付時一起給使用者看。使用者對樣子有意見卻說不出要什麼時，不再用問的：同一頁做兩三個差很多的樣張讓他挑（`brainstorm/references/quick-interview.md`〈先出小樣再選〉）。
 5. **建檔**：三個 Agent 一律在本機建檔，成品留在專案。Claude 有 `pptx` 技能時照它的作法；其餘（含 Codex）用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型，圖表也要（`references/layout-recipes.md`〈python-pptx 的中文字型〉、〈圖表的中文字型〉），並照〈存檔前〉設好檔案資訊。上版文字直接從規格讀進建檔腳本，不另外打一份。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。用 python-pptx 寫了備註的檔，存檔後跑一次 `python-tools-python scripts/register_notes.py <檔案>`（或存檔前呼叫 `register_notes_master(prs)`），否則 Keynote 打不開。這支和下一句的 `repair_charts.py` 會在旁邊留 `<檔名>.before-repair.pptx`，不要一起交付；用在既有簡報時加 `--output` 另存。用 PptxGenJS 建的檔有圖表時，存檔後跑一次 `python-tools-python scripts/repair_charts.py <檔案> --font <中文字型>`，否則中文會換字型、圖表在 Keynote 裡會不見。不用 Codex 的 Presentations 外掛：它預設把簡報放到雲端並回傳連結，內容會上傳；使用者當次點名要用時，先說明會上傳，同意才用。
 6. **驗收**：照 `references/validation.md`：內容正確性寫進 `content_checks` 並跑 `validate_core.py --final`、`check_pptx.py`（帶 `--spec` 與 `--assets`）、渲染逐頁看、新鮮眼光審查、教學定稿檢查。失敗的頁選擇性修正後重新渲染。
 7. **交付回報**：照 `references/validation.md` 第 6 節。

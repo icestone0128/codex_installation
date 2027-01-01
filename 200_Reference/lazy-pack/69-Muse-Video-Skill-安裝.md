@@ -228,8 +228,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.0"
-  last-updated: "2026-12-28"
+  version: "0.5.1"
+  last-updated: "2027-01-02"
 ---
 
 # Video Tool Evaluation
@@ -417,7 +417,7 @@ upload, or material output boundary not already approved by the user/project.
 
   評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
   生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
-  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉，同一輪也問該檔〈個人風格檔裡還沒決定的事〉；檢查：
   `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
   本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
@@ -1341,7 +1341,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.6.1"
+  version: "0.6.2"
   last-updated: "2026-12-30"
 ---
 
@@ -1798,6 +1798,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 | 修改回合 | `VCA/gotchas.md`〈修改回合〉 | `SKILL.md` 第 9 步：回饋請使用者給「第幾秒、畫面哪裡、一句為什麼」，一版的意見一次列完，第二版起逐句對帳，只重抽改到的鏡 |
 | 能剪就不重算 | `VCA/gotchas.md`〈只重做改到的地方〉 | 只是要短一點、剪點又落在鏡頭的頭尾時，改那一鏡的 `trim_start_s`、`trim_s` 重組，不重抽、不花點數 |
 | 做得好要記下來、修改紀錄 | `VCA/gotchas.md`〈做得好的做法要記下來〉〈修改紀錄 `REVISIONS.md`〉 | 片資料夾放 `REVISIONS.md`（表頭照主版本），每給使用者看一版加一列，沒改的寫原因；他說好的寫法（提示詞、鏡頭處理）寫成判斷句，和退件的做法一樣記在片專案 `AGENTS.md` 最上面 |
+| 交付規矩（先看素材再問、必講與禁出、日期、剪輯軟體試接、分軌留檔、安全區、字幕關卡、第 0 格、聲音沒人聽過、雲端資料去向） | `VCA/generated-film-rules.md`（三個生片技能共用一張表） | `SKILL.md` 第 1–2 步訪談時對前四列，第 9 步給使用者看成片前對後六列；另交的 SRT 是 `assemble_flow.py` 產的 `<片名>.srt` |
 
 ## 片尾、音效與封面
 
@@ -8310,7 +8311,7 @@ name: muse-video
 description: "觸發：用 Muse 做片、muse.ai、Muse Video 2 生片、Meta Muse 生首幀與影片後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Muse（muse.ai），用 Muse Image 2 與 Muse Video 2 一鏡一鏡生成，再用 ffmpeg 組成短片"
-  version: "0.4.1"
+  version: "0.4.2"
   last-updated: "2026-12-30"
 ---
 
@@ -8394,6 +8395,7 @@ python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 - **不能被蓋住的主體**：`VCA/type-defaults.md`〈關卡二：素材對應表〉的「不能被蓋住的東西」欄與 `VCA/gotchas.md`〈疊層檢查〉。字幕固定在下方，分鏡時把要看清楚的東西排在字幕帶以上；後製另加字卡時照主版本。
 - **修改回合、做得好要記下來、修改紀錄**：`VCA/gotchas.md`〈修改回合〉與它底下的〈做得好的做法要記下來〉〈修改紀錄 `REVISIONS.md`〉，用在第 9 步（見該步）。`REVISIONS.md` 放片資料夾；使用者說好的寫法寫成判斷句，記在同一個檔的「確認過的做法」一節，下一支片先讀。
 - **能剪就不重算**：`VCA/gotchas.md`〈只重做改到的地方〉。只是要短一點、剪點落在鏡頭頭尾時，改 `trim_start_s`、`trim_s` 重組，不重生、不花用量；接續鏡的接點兩邊不裁（〈shots.json〉`continue_from`）。
+- **交付規矩**（先看素材再問、必講與禁出、日期、剪輯軟體試接、分軌留檔、安全區、字幕關卡、第 0 格、聲音沒人聽過、雲端資料去向）：三個生片技能共用一張表 `VCA/generated-film-rules.md`。第 1–2 步訪談時對前四列，第 10 步交付前對後六列；另交的 SRT 是 `assemble_flow.py` 產的那一份。
 
 ## shots.json
 

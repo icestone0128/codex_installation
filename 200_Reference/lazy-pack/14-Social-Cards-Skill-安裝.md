@@ -236,6 +236,8 @@ name: social-cards
 description: "觸發：Social Cards、$social-cards、做圖卡、幫我做 IG 圖、IG 圖卡、輪播貼文、/cards。把文章、筆記、網址或文字轉成品牌風格的社群 PNG 圖卡。"
 metadata:
   short-description: Social Cards
+  version: "0.1.0"
+  last-updated: "2027-01-01"
 ---
 
 # Social Cards
@@ -323,6 +325,8 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
    - 第 1 張：`cover`
    - 中間：`content-text` 或 `content-image`
    - 最後：`cta`
+   - 卡上的字是你濃縮或改寫過的（標題、每張的主張、CTA），展示規劃前照固定順序過兩遍：先套使用者的寫作風格檔（全域規則〈個人風格優先序〉指到的那一份，沒有就跳過），再用 `speak-human-tw` 去掉 AI 腔；風格檔明定要用的詞第二遍不改。順序與衝突怎麼處理見 `personal-style-loop`〈交稿順序〉。使用者逐字給的標題與引文不動。
+   - 封面標題、整組的口氣或版型這類他說不出要求、看到才知道的決定：不用問答逼近，先出三四個差很多的小樣（只做封面那一張或只列標題）讓他挑，做法見 `brainstorm/references/quick-interview.md`〈先出小樣再選〉。
 7. 產生輸出資料夾：標準四盒專案使用 `100_Todo/projects/social-cards/YYYY-MM-DD-{topic-slug}/`；沒有 `100_Todo/` 時才使用最接近的專案本地輸出資料夾。
 8. 讀取對應模板，替換標題、副標題、內文、條列、handle 與圖片（範本沒有頁碼；要加頁碼照〈截圖前檢查〉的 `data-decorative` 規則）。範本的佔位字（`標題標題`、`副標題副標題`、`內文內文`、`@yourhandle`、圖片區的註解）都要換掉；圖片一律用本機絕對路徑，放進 `.image-area` 的 `<img>`，維持模板的 `object-fit: contain`（不裁圖）。網路圖片先下載到輸出資料夾再引用。
 9. 建立 `preview.html` 總覽頁並打開預覽。預覽階段只產生 HTML，不產生 PNG；可先跑 `--check-only` 把溢出、佔位字等問題在預覽階段就抓出來。預覽時瀏覽器用本機已安裝的同名字型，匯出時才換成內附字型，字重可能有細微差異。
@@ -379,6 +383,7 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 - 提到流程、介面、設定檔、程式碼、前後對照或使用者提供圖片時，優先使用 `content-image`。
 - 寧可多拆卡，不要把單張塞滿。
 - 圖卡是要公開貼出去的：放進 `content-image` 的截圖與使用者提供的圖，在展示拆卡規劃前逐張看有沒有別人的姓名、帳號、信箱、頭像、訂單編號或內部網址；有就請使用者換成示範資料重截或遮掉，示範資料標「示意」。規則在 `{{SYNC_ROOT}}/knowledge/security-review-checklist.md` 9.2〈公開頁的資料最小化〉最後一項；回報寫逐張看過幾張。
+- 文字來源是逐字稿、對話紀錄、問卷回覆或學生作品這類帶著別人個資的素材時，先用 `deid` 換成代號再拆卡；卡上要引用某個人的話，要本人同意。
 
 ## Agent Execution Notes
 

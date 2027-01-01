@@ -405,8 +405,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.0"
-  last-updated: "2026-12-28"
+  version: "0.5.1"
+  last-updated: "2027-01-02"
 ---
 
 # Video Tool Evaluation
@@ -594,7 +594,7 @@ upload, or material output boundary not already approved by the user/project.
 
   評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
   生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
-  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉，同一輪也問該檔〈個人風格檔裡還沒決定的事〉；檢查：
   `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
   本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
@@ -1523,7 +1523,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.30.3"
+  version: "0.30.4"
   last-updated: "2026-12-30"
 ---
 
@@ -2477,6 +2477,7 @@ B 路線不能用 `make_film.py` 整支自動跑；一鏡一鏡做好後交給�
 | 修改回合 | `VCA/gotchas.md`〈修改回合〉 | 人工關卡 3（見〈成片分遍看〉「使用者看完要改時」那一條）：回饋請使用者給成片時間碼、畫面哪裡、一句為什麼，一版的意見一次列完，新版逐條回報，沒被點名的不動 |
 | 能剪就不重算 | `VCA/gotchas.md`〈只重做改到的地方〉 | 本檔〈鏡頭與空間〉的例外就是這一條：台詞念完之後才出的問題，調那一鏡的 `tail` 重跑 `edl`、`cut`、`review`，不重拍 |
 | 做得好要記下來、修改紀錄 | `VCA/gotchas.md`〈做得好的做法要記下來〉〈修改紀錄 `REVISIONS.md`〉 | `out/review/REVISIONS.md`（表頭照主版本），每給使用者看一版加一列；他說好的做法寫成判斷句記在同一個檔的「確認過的做法」一節，和〈成片分遍看〉記錯誤的那一條放在一起 |
+| 交付規矩（先看素材再問、必講與禁出、日期、剪輯軟體試接、分軌留檔、安全區、字幕關卡、第 0 格、聲音沒人聽過、雲端資料去向） | `VCA/generated-film-rules.md`（三個生片技能共用一張表） | 訪談時對前四列，人工關卡 3 交成片前對後六列；另交的 SRT 是 `film_subs.py` 產的 `youtube/<片>.srt`，上架包做完就過字幕關卡 |
 
 ## 交付前檢查
 

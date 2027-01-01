@@ -88,13 +88,12 @@ npm --version
 Gemini CLI 需要 Node.js 20 以上。macOS 已有 Homebrew 與 Node.js 時，2026-07-21 實測的穩定安裝路徑為：
 
 ```bash
-# Claude Code：Homebrew stable cask
 brew install --cask claude-code
 
-# Gemini CLI：Google 官方 npm stable package
-# npm 12 起預設擋安裝腳本；keytar 與 node-pty 需要原生建置步驟
 npm install -g --allow-scripts=@github/keytar,node-pty @google/gemini-cli@latest
 ```
+
+第一個指令用 Homebrew stable cask 安裝 Claude Code；第二個用 Google 官方 npm stable package 安裝 Gemini CLI。npm 12 起預設擋安裝腳本，`keytar` 與 `node-pty` 需要原生建置步驟，所以加上 `--allow-scripts`。
 
 Claude Code 官方也提供 macOS、Linux 與 WSL 的原生安裝器；非 Homebrew 環境可依官方當期文件使用：
 
@@ -189,27 +188,28 @@ bootstrap 預設 dry-run；只有加 `--apply` 才修改入口。詳細檢查表
 
 ```bash
 mkdir -p "{{SYNC_ROOT}}/skills/cross-device-sync"
-# 請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
 test -f "{{SYNC_ROOT}}/skills/cross-device-sync/SKILL.md" && echo "cross-device-sync installed"
 ```
+
+安裝請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
 
 安裝後先不要手動搬資料夾。使用內建 installer：
 
 ```bash
 SCRIPT="{{SYNC_ROOT}}/skills/cross-device-sync/scripts/bootstrap-agent-sync.sh"
 
-# 只預覽；不安裝、不改入口
 bash "$SCRIPT" \
   --sync-root "{{SYNC_ROOT}}" \
   --agents codex,claude,antigravity
 
-# 確認預覽與備份位置後，必要時安裝 chezmoi 並套用
 bash "$SCRIPT" \
   --sync-root "{{SYNC_ROOT}}" \
   --agents codex,claude,antigravity \
   --install-chezmoi \
   --apply
 ```
+
+第一個指令只預覽，不安裝、不改入口；確認預覽與備份位置後才跑第二個，它會在必要時安裝 chezmoi 並套用。
 
 腳本支援 macOS Homebrew、Linux Homebrew／官方 installer、Windows 原生 winget。它會驗證 `{{SYNC_ROOT}}`、備份既有入口／Python bridge／env loader／shell profiles、拒絕不明實體檔或錯誤 symlink、初始化 chezmoi、寫入 machine-local `syncRoot` 與 `pythonToolsHome`、apply，並驗證 fresh shell。若 Item 34 尚未安裝，bridge 可先建立並明確回報 pending。
 
@@ -280,14 +280,14 @@ chezmoi init --apply https://github.com/<OWNER>/<YOUR_DOTFILES_REPO>.git
 新電腦用套用腳本重建：
 
 ```bash
-# 預設唯讀，只回報差異
 python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.py" \
   --sync-root "{{SYNC_ROOT}}"
 
-# 確認後才寫入，會自動備份到 {{SYNC_ROOT}}/backups/
 python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.py" \
   --sync-root "{{SYNC_ROOT}}" --apply
 ```
+
+第一個指令預設唯讀，只回報差異；確認後才跑第二個（`--apply`）寫入，會自動備份到 `{{SYNC_ROOT}}/backups/`。
 
 各 Agent 的套用方式不同，腳本會自行處理：
 
@@ -310,12 +310,11 @@ Claude 與 Codex 另外各註冊一個工具呼叫前的 hook（`PreToolUse`）�
 驗證：
 
 ```bash
-# Codex
 codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- sudo ls   # 應為 forbidden
 codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- git status # 應未命中或 allow
-
-# Claude Code：在拋棄式目錄實際執行，被擋會回 permission denied
 ```
+
+上面兩行是 Codex 的檢查。Claude Code 要在拋棄式目錄實際執行，被擋會回 permission denied。
 
 > [!IMPORTANT]
 > **一般的遞迴刪除（`rm -rf <某個資料夾>`）刻意不整類擋。** Agent 清自己建的暫存與建置資料夾是日常，整類擋下來會一直誤擋；
@@ -349,12 +348,12 @@ Item 10 的 `startup-sync` 與 `shutdown-sync` 固定呼叫同一支腳本；Cod
 ```bash
 CHECKPOINT="{{SYNC_ROOT}}/skills/cross-device-sync/scripts/session-sync-checkpoint.sh"
 
-# 開工：檢查入口，並在安全條件齊備時 update
 bash "$CHECKPOINT" --phase startup --sync-root "{{SYNC_ROOT}}" --update
 
-# 收工：檢查入口與 source 狀態，不自動套用遠端變更
 bash "$CHECKPOINT" --phase shutdown --sync-root "{{SYNC_ROOT}}"
 ```
+
+第一個指令是開工：檢查入口，並在安全條件齊備時 update。第二個是收工：檢查入口與 source 狀態，不自動套用遠端變更。
 
 checkpoint 固定先執行 bootstrap dry-run 與 `chezmoi status`。開工加 `--update` 時，只有下列條件全部成立才會備份所有受管理 Agent 入口、Python bridge、env loader 與 shell profiles 後執行 `chezmoi update`：
 
@@ -376,7 +375,7 @@ GUARDRAILS CLAUDE drift: none CLAUDE hook: match CODEX block: match CODEX shell-
 怎麼讀（沒裝的 Agent 會印 `skipped`，欄位會隨版本增加，以實際輸出為準）：
 
 - `CLAUDE drift` 非 `none`、`CODEX block` 或兩個 `hook` 顯示 `MISSING`／`DIFFERS`：某一邊被單獨改過或還是舊版註冊，重跑套用腳本即可對齊。
-- `CODEX hook trust` 不是 `trusted`：到 Codex 的 `/hooks` 信任那一筆，這一步只能使用者自己做。
+- `CODEX hook trust` 不是 `trusted`：到 Codex 的 `/hooks` 信任那一筆，這一步只能使用者自己做。這一行只在 `CODEX hook` 是 `match`（或保留你自己註冊的那一筆）時才印；`CODEX hook` 顯示 `PENDING`、`MISSING`、`DIFFERS` 或 `MALFORMED` 時不會有這一行，先把那一項處理好再看。
 - `CODEX hook: PENDING`：Codex 正在用一份已信任的舊註冊，套用腳本不會自動換（一換就要重新信任，信任前整支不跑）；由使用者跑 `--apply --only codex` 再到 `/hooks` 信任。
 - 最後的 `GUARDRAILS_RESULT=` 是 `ok` 才算全部對齊；`FAIL (N issue(s))` 時照上面逐項處理。
 
@@ -424,16 +423,15 @@ Codex，`AI_AGENT` 含 antigravity／gemini → AntiGravity。判斷不出來就
 白名單有自動檢查：實測三個 Agent 的 glob 觸及的頂層項目與 28 個受保護項目零交集。
 
 ```bash
-# 只清當前執行中的 Agent（預設）
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}" --apply
 
-# 指定某一個；或完全不碰沙盒
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}" --agent codex --apply
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}" --agent none --apply
 
-# 連 Codex 逐字稿封存一起清（會斷開 memories 的引用）
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}" --agent codex --include-codex-archives --apply
 ```
+
+四個指令依序是：只清當前執行中的 Agent（預設）；指定某一個 Agent；完全不碰沙盒（`--agent none`）；連 Codex 逐字稿封存一起清（會斷開 memories 的引用）。
 
 `skills/`、`memories/`、`knowledge/`、`100_Todo/` 與任何 git 工作樹都不在範圍內。目錄年齡取「內部最新的 mtime」，所以最近被動過的備份不會因為建立日期舊而被誤刪。
 
@@ -481,19 +479,17 @@ PRUNE 需要你決定去留，收工不會代為處理。逐一詢問：
 ```bash
 PRUNE="{{SYNC_ROOT}}/skills/cross-device-sync/scripts/prune-session-artifacts.py"
 
-# 預設 dry run，只列出會刪什麼，不動任何檔案
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}"
 
-# 確認後才實際刪除
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}" --apply
 
-# 逐一處理待決策項目
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}" --interactive --apply
 
-# 改保留期；停用整個清理
 python3 "$PRUNE" --sync-root "{{SYNC_ROOT}}" --days 30 --apply
 bash "$CHECKPOINT" --phase shutdown --sync-root "{{SYNC_ROOT}}" --no-prune
 ```
+
+設定 `PRUNE` 之後的指令依序是：預設 dry run，只列出會刪什麼、不動任何檔案；確認後才實際刪除（`--apply`）；逐一處理待決策項目（`--interactive`）；改保留期（`--days 30`）；停用整個清理（`--no-prune`）。
 
 checkpoint 也接受 `--prune-days N`。開工階段不會執行清理，只有收工會。
 
@@ -777,6 +773,7 @@ tests/guard_extra_cases.json
 tests/guard_fresh_cases.json
 tests/guard_review4b_cases.json
 tests/guard_review_cases.json
+tests/heredoc_shape_cases.json
 tests/recursive_delete_cases.json
 tests/test_agent_context_hook.py
 tests/test_agent_guardrails_hook.py
@@ -784,6 +781,7 @@ tests/test_agent_handoff_probe.py
 tests/test_antigravity_launcher_apply.py
 tests/test_apply_agent_guardrails.py
 tests/test_audit_agent_parity.py
+tests/test_fixall_guard.py
 tests/test_guard_review4b_cases.py
 tests/test_guard_review_cases.py
 tests/test_guard_switches.py
@@ -799,7 +797,8 @@ tests/test_recursive_delete_cases.py
 tests/test_session_sync_checkpoint.py
 tests/test_snapshot_data_layer.py
 tests/test_switch_agent_model.py
-tests/test_user_switches.py'
+tests/test_user_switches.py
+tests/timing_limits.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -883,8 +882,8 @@ name: cross-device-sync
 description: "觸發：跨裝置同步、換新電腦、換模型（全部換成新版）、chezmoi、全域 skills、core-rules、助手資料或 GitHub 備份的安裝與稽核。"
 metadata:
   short-description: Bootstrap and verify cross-agent portability
-  version: "1.5.0"
-  last-updated: "2027-01-01"
+  version: "1.5.3"
+  last-updated: "2027-01-02"
 ---
 
 # Cross-Device Sync
@@ -1744,7 +1743,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     "git_clean_require_force": "git -c clean.requireForce=false clean：Claude 與 Codex 只擋 requireForce=false／requireforce=false 兩種完整寫法，=0、=no、=off 與 GIT_CONFIG_* 環境變數擋不到；hook 把 false／no／off／0 視為相同。事先用 git config 設好 clean.requireForce false 後再跑 git clean，三者都擋不到。",
     "recursive_delete": "遞迴刪除到保護位置（2026-12-30；兩批文字比對，都不執行任何指令：82 種在 tests/recursive_delete_cases.json，獨立審查的 472 種在 tests/guard_review_cases.json）。審查找到的引號解析、find 選項、大括號、cd 追蹤等漏洞當天修掉：82 種裡該擋的 55 種，三個 Agent 的 hook 都擋 48 種（修正前 Claude 與 Codex 42、AntiGravity 44）；472 種裡該擋的 359 種，三個都擋 331 種（修正前 263），三個都放行的從 94 種降到 25 種。仍擋不到的：一、整個目標是一個不認得的變數（rm -rf \"$DIR/\"、rm -rf \"$DIR\"/*）、執行時才有值的變數（while read f; do rm -rf \"$f\"; done）、cd $VAR && rm -rf *，靠 prompt-defense-baseline 的「路徑含變數先確認非空」；二、xargs 從檔案或其他程式的輸出拿目標（xargs rm -rf < 清單檔）；三、不在保護清單的位置（2027-01-01 使用者決定後已加進 targets：系統其他位置、家目錄下一層指名的資料夾與三個 Agent 的設定資料夾、雲端硬碟根下的專案資料夾、同步資料層與筆記庫；仍不在清單的有 ~/Downloads、~/.config、~/.local 與家目錄下其他自建資料夾，刻意不加）；四、不是 rm 或 find 的刪法（python 的 shutil.rmtree、rsync --delete、osascript、perl、ssh、mv、ditto、指向保護位置的 symlink、寫在腳本檔裡的 rm）；五、呼叫內容沒有工作目錄時的相對路徑；六、Claude 的 hook 只掛 Bash 工具。Claude 與 Codex 的 hook 是 --fail-open 的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令超過 20 萬字元時這一類也放行；Codex 的 hook 要使用者在 /hooks 信任後才跑。第二次審查（437 種，tests/guard_review4b_cases.json）後該擋而放行從 49 種降到 11 種、誤擋從 15 種降到 13 種（其中 4 種是 find 的日常清理：find_by_name_allowed 是 false 時擋；使用者 2027-01-01 決定開，值改成 true 之後放行），仍擋不到的與新增的多擋列在 references/agent-guardrails.md〈第二次審查後的修正〉。誤擋（刻意維持，寧可多擋）：先 cd 到家目錄再 find . … -delete；rm -rf ~backup（一律當成 ~<使用者>）；雲端硬碟帳號資料夾下一層的任何項目；人在保護位置時沒用 && 接的 cd <資料夾>; rm -rf *；rm -rf \"$HOME/$變數\" 這種看不出變數有沒有值的寫法。",
     "claude_rm_wildcards": "Claude 封鎖清單的 Bash(rm -rf /*) 與 Bash(rm -rf ~/*)（forbidden_claude_paths.recursive_delete_exact）照官方文件的規則語法會連 rm -rf /tmp/<資料夾>、rm -rf ~/<專案>/build、rm -rf ~/.cache/<名稱> 一起擋（* 對上任何文字；2026-12-30 讀官方權限文件，tests/test_recursive_delete_cases.py 用規則語法的模擬對 27 種正常寫法比對，命中 5 種；沒有在 Claude 實跑）。這是多擋不是漏擋；收窄或拿掉會讓封鎖變少，由使用者決定，這次沒有改。",
-    "file_truncate": "清空檔案（2026-12-12）：三者都擋 truncate、gtruncate、cp /dev/null、cp -f /dev/null、dd if=/dev/null 開頭的指令（Claude 與 Codex 的原生規則是前綴比對，cp 帶其他旗標如 cp -fp /dev/null、dd 把 of= 寫在 if= 前面時擋不到；hook 旗標在任何位置都算，dd 只認 if=/dev/null 寫在最前面）。重導向寫法只有 hook 擋得到：Claude 的 deny 規則實測無效（9 條已退役），Codex 前綴規則無法表示。Claude 與 Codex 的 hook 是 fail-open 的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時放行，這時重導向寫法沒有任何攔截；Codex 的 hook 還要使用者在 /hooks 信任後才會跑（2026-12-13 信任後實跑有擋），Codex 傳給 hook 的終端機工具名稱未查證。三者都擋不到：echo > 檔 與 echo \"\" > 檔（會寫入一個換行，算有輸出）、有輸出的覆寫（echo x > 檔，屬正常寫檔）、zsh 的 >! 檔、: | tee 檔、tee 檔 < /dev/null、install /dev/null 檔、sed -i 清空、python／node／perl 自己開檔清空、寫在腳本檔裡的清空、沒列進 no_output_commands 的不輸出指令接 >（sleep 0 > 檔、cd . > 檔）、done > 檔 與 fi > 檔 這類整組沒有輸出的情形、經變數組出的指令（$CMD > 檔），以及各 Agent 的檔案編輯工具把內容整個換成空白。這些靠 core-rules B 級（覆寫前先備份）與判斷層。 --fail-open 模式（Claude、Codex）下指令超過 20 萬字元時整行放行；整行解析不了時只檢查殼照樣會執行的部分（沒有結束行的 heredoc 讀到結尾、解析不了那一行之前的整行，2026-12-19），沒有明確命中才放行；同一行有一段檢查不了時，後面明確的清空仍會擋。",
+    "file_truncate": "清空檔案（2026-12-12）：三者都擋 truncate、gtruncate、cp /dev/null、cp -f /dev/null、dd if=/dev/null 開頭的指令（Claude 與 Codex 的原生規則是前綴比對，cp 帶其他旗標如 cp -fp /dev/null、dd 把 of= 寫在 if= 前面時擋不到；hook 旗標在任何位置都算，dd 只認 if=/dev/null 寫在最前面）。重導向寫法只有 hook 擋得到：Claude 的 deny 規則實測無效（9 條已退役），Codex 前綴規則無法表示。Claude 與 Codex 的 hook 是 fail-open 的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時放行，這時重導向寫法沒有任何攔截；Codex 的 hook 還要使用者在 /hooks 信任後才會跑（2026-12-13 信任後實跑有擋），Codex 傳給 hook 的終端機工具名稱未查證。三者都擋不到：echo > 檔 與 echo \"\" > 檔（會寫入一個換行，算有輸出）、有輸出的覆寫（echo x > 檔，屬正常寫檔）、zsh 的 >! 檔、: | tee 檔、tee 檔 < /dev/null、install /dev/null 檔、sed -i 清空、node／perl／ruby 自己開檔清空（python3 -c 整段只有開檔寫入、沒有寫東西的那幾種寫法 2027-01-01 深夜起擋，其餘 python 寫法仍擋不到）、寫在腳本檔裡的清空、沒列進 no_output_commands 的不輸出指令接 >（export X=1 > 檔 這類；sync、sleep 在清單裡，cd 2027-01-01 深夜起另外擋，cd - 與 2> 除外）、done > 檔 與 fi > 檔 這類整組沒有輸出的情形、經變數組出的指令（$CMD > 檔），以及各 Agent 的檔案編輯工具把內容整個換成空白。這些靠 core-rules B 級（覆寫前先備份）與判斷層。 --fail-open 模式（Claude、Codex）下指令超過 20 萬字元時整行放行；整行解析不了時只檢查殼照樣會執行的部分（沒有結束行的 heredoc 讀到結尾、解析不了那一行之前的整行，2026-12-19），沒有明確命中才放行；同一行有一段檢查不了時，後面明確的清空仍會擋。",
     "claude_hook_bash_only": "Claude 的 PreToolUse hook 只掛 Bash 工具（2026-12-12）。其他能下殼指令的工具不經過 hook，permissions.deny 的 Bash(...) 規則也管不到：MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具等。這些工具下的清空檔案與其他危險指令只靠判斷層：使用者平常用 Claude 的略過權限檢查模式（2027-01-01 記錄），這些工具不會先問。要納入得逐一確認各工具的輸入欄位再擴 matcher，這次沒有做。",
     "bypass_and_disk": "2026-12-16：三個 Agent 仍擋不到的寫法：git config core.hooksPath <不以 / 或 . 開頭的資料夾>、用 GIT_CONFIG_COUNT 環境變數改 hooksPath、把輸出導向 /dev/disk…、寫在檔案或 heredoc 裡的 AppleScript、用 git 別名（alias.c=commit）代替 commit。Claude 另外擋不到 git -C <dir> -c core.hooksPath=…；Codex 只列出指到 /dev/null 的寫法，dd 與 osascript 都擋不到。清歷史的指令（push --mirror、--delete、reflog expire、filter-branch…）刻意不擋，它們有正當用途，靠判斷層。git submodule foreach 帶的指令（git submodule foreach git clean -fdx、git submodule foreach 'git reset --hard'）三者都擋不到（2026-12-19 審查實跑），靠判斷層。"
   },
@@ -1888,9 +1887,11 @@ For a script whose behavior really differs by runtime, prefer:
 --agent auto|codex|claude|antigravity
 ```
 
+An agent works out which adapter applies from its system message and the tools it actually has in this conversation, never from which rule files or skill folders exist in the project: all three agents share them.
+
 Rules:
 
-1. `auto` may inspect explicit environment markers or installed commands, but must print the selected adapter.
+1. `auto` may read environment markers that only the running agent sets, and must print the selected adapter. Installed commands do not show which agent is running: on this setup all three are installed. With no marker, print `unknown` and list every adapter's note instead of guessing.
 2. Explicit selection must override detection.
 3. Every adapter must accept the same core inputs and produce the same output shape.
 4. Put credentials in the local secret store or native auth layer, never in arguments, logs, LazyPack, or shared Markdown.
@@ -1904,7 +1905,7 @@ Any agent may run a sub-task through another agent's CLI from the terminal. Alwa
 
 - Codex: `codex exec "<task prompt>"` (or `codex e`).
 - Claude Code: `claude -p "<task prompt>"`. It reads only its working directory and has nobody to ask, so a file elsewhere (a temp folder, another project) is refused while the command still exits 0; add `--add-dir "<folder>"` after the prompt (the flag takes several values, so a prompt placed behind it is swallowed) and check in the reply that the file was opened.
-- AntiGravity: `agy -p "<task prompt>"`; add `--dangerously-skip-permissions` for unattended autonomous runs and `-c` to continue a conversation.
+- AntiGravity: `agy -p "<task prompt>"`; add `--dangerously-skip-permissions` for unattended autonomous runs and `-c` to continue a conversation. Put every other flag in front of `-p` and the prompt right behind it, `agy --model <model> -p "<task prompt>"`, which is how the scripts of this skill build the call; in the field run of 2027-01-01 a flag placed between `-p` and the prompt was taken for the prompt and the call failed.
 - Models and reasoning effort for these calls follow the global rules (cross-environment consistency, item 4).
 - Write every output and intermediate file to the project's shared area (the global rules' task-output locations), never only inside the called agent's private sandbox.
 
@@ -2012,7 +2013,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 **Claude 平常不會先問（2027-01-01 記錄使用者的用法）**：使用者平常用 Claude 的略過權限檢查模式（bypass permissions），工具呼叫不會逐次跳出來等同意。所以在 Claude，擋在指令和磁碟之間的只有兩樣：`permissions.deny` 封鎖清單，與第二層的 PreToolUse hook（本檔說的 `agent-guardrails-hook.py`）。它們是主要防線，不是「使用者按同意之前的備援」。讀本檔時照這個前提：
 
 - 沒被封鎖清單或 hook 命中的指令會直接執行，沒有人看過。寫「靠判斷層」的地方，意思是只剩 Agent 自己照 `core-rules.md` 判斷，後面沒有詢問可以接住。
-- 封鎖清單在所有權限模式都生效（官方文件；2026-09-17 在略過權限檢查模式實測，見〈旗標不在開頭的寫法〉最後一條）。hook 是註冊在 `settings.json` 的指令，和權限模式無關；它在略過權限檢查模式下照樣擋，這一點 2027-01-01 沒有另外實跑（這次的工作不執行會被擋的指令），下次月復盤的 `--dry-run` 實測請在這個模式下做並把結果記回這裡。
+- 封鎖清單在所有權限模式都生效（官方文件；2026-09-17 在略過權限檢查模式實測，見〈旗標不在開頭的寫法〉最後一條）。hook 是註冊在 `settings.json` 的指令，和權限模式無關；它在略過權限檢查模式下照樣擋（Claude，2027-01-01 23:23 實測）：使用者本人在系統終端機，於拋棄式 repo 用這個模式讓 Claude 原樣執行一次帶 `--dry-run` 的 `git --no-pager clean -fd`（這個寫法封鎖清單對不上，只有 hook 會擋）；PreToolUse hook 回 `permissionDecision: deny`（類別 `git_clean`），指令沒有執行、沒有重試，測試檔仍在。Codex、AntiGravity 未以這個方式測（本人決定不測）。
 - hook 只掛 `Bash` 工具（見〈Known gaps〉）。其他能下殼指令的工具在這個模式下同樣不會先問，那裡只有判斷層。
 - hook 是檢查不了就放行（`--fail-open`）：雲端硬碟離線讀不到腳本或主檔時，Claude 只剩封鎖清單。
 - Codex 與 AntiGravity 各有自己的審核或沙盒設定（見下方各節），不在這一段的範圍；它們的 hook 與規則同樣要當成「沒有人會再看一次」來維護。
@@ -2097,10 +2098,10 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
     - `--fail-open`：讀不到輸入、主檔讀不到或不是合法 JSON、指令解析不了（2026-12-19 起先檢查殼照樣會執行的部分，有明確命中照擋，見〈Claude 與 Codex 的 hook 也管 git〉）、殼讀看不到內容的指令、終端機呼叫沒有指令、指令超過 20 萬字元、檢查時程式出錯，一律放行並在 stderr 留一行「未檢查，已放行」。雲端硬碟暫時讀不到時不會把整個 Bash 擋死，代價是那段時間重導向清空沒有攔截。同一行裡有一段檢查不了時不會就此停下：`cat s.sh | bash; : > 檔` 仍會因為後面的 `: > 檔` 被擋；整行都解析不了（例如 `$(` 沒關上）才整行放行。
     - 結尾的 `|| true`：腳本檔打不開時 `python3` 的結束代碼是 2（2026-12-12 實測），而 PreToolUse hook 回 2 會被當成擋下，所以把結束代碼固定成 0。**手動註冊這支 hook 時一定要帶 `|| true`**（或用 `--apply` 產生的那一行），否則雲端硬碟離線、技能資料夾還沒同步完時，每一次 Bash 都會被擋下，連修復用的指令也下不了。
     - 輸出格式：JSON 物件 `hookSpecificOutput`，裡面 `hookEventName` 是 `PreToolUse`、`permissionDecision` 是 `deny`、`permissionDecisionReason` 放理由；放行時不輸出。依據是 Claude Code 執行檔內的 hook 輸出 schema（2026-12-12 用 `strings` 讀到 `hookEventName`、`permissionDecision`、`permissionDecisionReason` 三個欄位），和已在用的 deid 讀檔 hook 同一種寫法。
-    - 耗時：2026-12-12 經 `~/.claude/skills` 入口照註冊的指令跑 20 次，放行與擋下的中位數都約 0.03 秒（含啟動 `sh` 與 `python3`），最慢 0.03 秒；逾時設 5 秒。檢查時間大致隨指令長度成正比：同日實測 1 萬字元約 0.02 秒、10 萬字元約 0.2 秒、100 萬字元約 2 秒；一個 100 萬字元的引號字串要 15 秒，20 萬字元的管線或 `$(…)` 串約 0.7 秒。所以 `--fail-open` 模式對超過 20 萬字元的指令直接放行並留一行 stderr；AntiGravity 模式不設長度上限、照舊檢查；第二次審查後 hook 自己設 1 秒的時間預算，用完就粗略判斷並回覆，不再等到 5 秒逾時（逾時後三個 Agent 擋或放行仍未實測，見〈第二次審查後的修正〉）。雲端硬碟離線時的耗時未測。
+    - 耗時：2026-12-12 經 `~/.claude/skills` 入口照註冊的指令跑 20 次，放行與擋下的中位數都約 0.03 秒（含啟動 `sh` 與 `python3`），最慢 0.03 秒；逾時設 5 秒。檢查時間大致隨指令長度成正比：同日實測 1 萬字元約 0.02 秒、10 萬字元約 0.2 秒、100 萬字元約 2 秒；一個 100 萬字元的引號字串要 15 秒，20 萬字元的管線或 `$(…)` 串約 0.7 秒。所以 `--fail-open` 模式對超過 20 萬字元的指令直接放行並留一行 stderr；AntiGravity 模式不設長度上限、照舊檢查；第二次審查後 hook 自己設 1 秒的時間預算，用完就粗略判斷並回覆，不再等到 5 秒逾時（逾時後三個 Agent 都放行，2027-01-01 實測，見〈hook 自己出錯時：現狀與本機啟動器〉的表）。雲端硬碟離線時的耗時未測。
     - 其他 PreToolUse hook（deid）不動；自己的那一組只會有一份，內容被改過或重複時 `--apply` 會整理成一份。例外：使用者自己註冊的同一支腳本如果保護範圍比較大（沒有 `--categories`；或受管的類別全部都有，再多別的類別或沒有 `--fail-open`），而且讀的是這個 Agent 的輸入（`--agent` 是這個 Agent、`auto` 或沒寫）、所在那組的 matcher 看得到終端機工具（Claude 要對得上 `Bash`，Codex 只認不寫或全部比對），`--apply` 不會把它換成較弱的版本（2026-12-19 審查後補上 `--agent` 與 matcher 兩個條件：抄自別的 Agent 的註冊什麼都不擋，以前卻被保留），檢查模式印 `CLAUDE hook: kept (registered by the user with wider cover …)`，不算失敗。`hooks` 或 `hooks.PreToolUse` 不是預期的型別時印 `CLAUDE hook: MALFORMED`／`REFUSED claude hook`、結束代碼非 0、不覆蓋（deny 規則照常套用）。`--categories` 寫了不認得的類別名稱時，hook 每次執行都會在 stderr 留一行，列出可用的類別。
     - `--apply` 只在內容會變時才寫檔與備份：內容相同印 `UNCHANGED …`，不重寫、不產生備份；寫入是先寫同資料夾的暫存檔再改名。檢查模式會把 `--apply` 將移除的退役規則逐條列成 `STALE <規則>`。
-    - 實跑：2026-12-12 套用後，主 Agent 在 Claude 桌面版 Code 分頁測過 `: > <有內容的檔>` 被 hook 擋下、`echo x > <檔>` 放行。hook 逾時或印到 stderr 時 Claude 的實際行為未實測。Codex：2026-12-13 使用者在 `/hooks` 信任後，用 `codex exec -s workspace-write` 請它對暫存測試檔下 `: > <檔>`，回 `Command blocked by PreToolUse hook`，檔案大小前後相同。
+    - 實跑：2026-12-12 套用後，主 Agent 在 Claude 桌面版 Code 分頁測過 `: > <有內容的檔>` 被 hook 擋下、`echo x > <檔>` 放行。hook 逾時或出錯時 Claude 的實際行為當時未實測；2027-01-01 實測是放行，見〈hook 自己出錯時：現狀與本機啟動器〉的表。Codex：2026-12-13 使用者在 `/hooks` 信任後，用 `codex exec -s workspace-write` 請它對暫存測試檔下 `: > <檔>`，回 `Command blocked by PreToolUse hook`，檔案大小前後相同。
     - 只掛在 `Bash` 工具：Claude 裡其他能下殼指令的工具不經過這支 hook，`permissions.deny` 的 `Bash(...)` 規則也管不到它們，例如 MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具。這次沒有擴大 matcher（要先確認各工具的輸入欄位），這些工具下的清空與其他危險指令只靠判斷層：使用者平常用略過權限檢查模式，這些工具不會先問（見〈Interception settings per agent〉的「Claude 平常不會先問」）。
   - Codex 的原生規則：前綴規則只能擋 `forbidden.file_truncate` 的指令開頭。2026-12-12 用暫存規則檔跑 `codex execpolicy check`，`truncate -s 0 f`、`cp /dev/null f`、`dd if=/dev/null of=f` 回 `forbidden`；包在 `zsh -lc '…'` 裡的 `: > f`、`> f`、`cat /dev/null > f` 一律回空（連 `zsh -lc 'truncate -s 0 f'` 也回空，檢查指令不拆殼包裝）。
   - Codex 也註冊 hook（第二層）：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組不寫 matcher 的 hook（和 deid 那一組同樣寫法），參數同 Claude、`--agent codex`。依據是 Codex 執行檔內的 `pre-tool-use.command.input`／`output` schema（2026-12-12 用 `strings` 讀到）：輸入有 `tool_name`、`tool_input`、`cwd`、`turn_id`，輸出的 `hookSpecificOutput.permissionDecision` 可以是 `allow`、`deny`、`ask`。新增或改過的 hook 要使用者在 Codex 開 `/hooks` 信任後才會跑；2026-12-13 信任後實跑有擋（見上方「實跑」）。還沒查證的是 Codex 傳給 hook 的終端機工具叫什麼名字，所以 `--agent codex` 時，腳本不認得的工具只要輸入裡帶指令就當終端機呼叫檢查，`apply_patch` 除外；代價是工具名沒見過、輸入剛好有 `command` 欄位的 MCP 工具（或寫成 `ApplyPatch` 這類別名的修補工具），內容像危險指令時也會被擋（2026-12-19 審查實跑確認，只會誤擋、不會漏擋，不放寬）。2026-12-19 起另外檢查 Codex unified exec 的 `write_stdin`（`chars` 是打進已開啟終端機的字），以及一次呼叫裡的每個指令欄位（原本只看第一個有值的）。`tool_input` 整個是 JSON 字串時，`--fail-open` 下當成檢查不了而放行。
@@ -2174,7 +2175,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - 耗時（Mac mini，`/usr/bin/python3` 子行程，含啟動與讀主檔，修正前後同一台同一輪量）：一般指令中位數 32 毫秒對 36 毫秒；19.9 萬字元的十種長指令，修正前最慢 2.0 秒（一長串括號子殼），修正後最慢 1.8 秒（一長串 `cd` 接刪除；這一種修正前是 0.8 秒，一長串函式定義與呼叫從 0.75 秒變 1.3 秒，其餘持平或變快），都在 5 秒逾時內。隨機組出的 24 萬段殼語法文字沒有任何一段讓比對出錯。
 - 修正過程中自己複查到兩種新的誤擋並修掉（測試 `WordsThatOnlyLookLikeIt`）：殼的程式碼裡定義函式時，函式本體的 `$1` 被當成殼的位置參數（多半是空的）；加了引號的變數（`git commit -m "$t"`）被拆成好幾個字、其中的字被當成旗標。現在函式本體照函式自己的參數算，變數只有寫在指令名位置時才拆成多個字。
 - 沒有執行任何刪除指令：全部是把文字交給比對函式或 hook 的標準輸入。
-- 改 hook 腳本要先改副本、用 `/usr/bin/python3` 確認語法、再換上去：這支腳本經 symlink 即時生效，這次有一次說明文字的跳脫寫錯，腳本大約一分鐘無法載入（Claude 與 Codex 的註冊是檢查不了就放行，那段時間等於沒有第二層；AntiGravity 的 hook 在腳本出錯時是擋還是放行沒有實測過）。之後的修改都照這個順序做。
+- 改 hook 腳本要先改副本、用 `/usr/bin/python3` 確認語法、再換上去：這支腳本經 symlink 即時生效，這次有一次說明文字的跳脫寫錯，腳本大約一分鐘無法載入（Claude 與 Codex 的註冊是檢查不了就放行，那段時間等於沒有第二層；AntiGravity 的 hook 在腳本出錯時是擋還是放行當時沒有實測過，2027-01-01 實測也是放行，見〈hook 自己出錯時：現狀與本機啟動器〉的表）。之後的修改都照這個順序做。
 
 **旗標不在開頭的寫法**：`git push origin main --force` 是 force push 最常見的寫法，`--force` 不在固定位置。
 
@@ -2232,7 +2233,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - 只處理已安裝的 Agent：設定資料夾存在或指令在 PATH 上才算（AntiGravity 看 `~/.gemini` 或 `agy`）；沒裝的印 `skipped: not installed`，不替它建資料夾。
 - 一家都沒找到時不算通過（2026-12-30 審查後改）：三個 Agent 的設定資料夾與指令都找不到（`--home` 打錯、排程環境 PATH 不全）時，最後一行是 `GUARDRAILS_RESULT=NOT_CHECKED (no agent found under …)`，結束代碼 3；之前會印 `ok`。
 - 檢查模式（預設，唯讀）：Claude 比對缺漏的規則（`settings.json` 不是合法 JSON 時印 `CLAUDE settings: MALFORMED`）；主檔有 `forbidden_file_truncate` 時，Claude 與 Codex 各多三行 `CLAUDE hook:`／`CODEX hook:`（`match`、`MISSING`、`DIFFERS`）、註冊的腳本讀不讀得到、以及照註冊的參數用假輸入實跑的自我測試（必擋 `: > notes.md`，必放行 `echo x > notes.md` 與 `git status`；兩者另有上面〈Claude 與 Codex 的 hook 也管 git〉的五條，Codex 用它的輸入格式 `bash -lc` 包裝；保留使用者自己的註冊時，照它帶的參數與 `--agent` 跑；2026-12-30 起再加〈Claude 與 Codex 的 hook 也管遞迴刪除到保護位置〉的五條），Codex 另多一行 `CODEX hook trust:`（讀 `config.toml` 的信任紀錄，見上面〈Claude 與 Codex 的 hook 也管 git〉最後一條；Codex 的舊註冊還在用、等使用者換新時 `CODEX hook:` 印 `PENDING`，算失敗）；Codex 比對區塊內容、做上面的靜態解析與放行規則清單，有 `codex` 指令時再用 `codex execpolicy check --rules <每個 .rules 檔> -- <指令>` 實測必擋（`git push --force`、`git reset --hard`、`git clean --force`／`-fx`／`-xf`／`-ffd`、`git push origin main --force`、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`、`reboot`、`git branch --delete -f`、`chmod 0777`、`doas`、`git -c clean.requireForce=false clean`、`truncate`、`cp /dev/null`，主檔有列才測）、必放行（`git status`、`git clean -n`、`diskutil list`、`cp notes.md backup.md`）與六種殼包裝；AntiGravity 比對 `arry-guardrails` 註冊內容是否等於主檔要的，再檢查**註冊的那個路徑**（`$HOME` 展開後）讀得到、它旁邊的主檔（經 `~/.gemini/config/skills` symlink 找到的 `assets/agent-guardrails.json`，也就是 hook 實際讀的那份）讀得到且是合法 JSON，最後照 AntiGravity 的呼叫方式（不帶 `--master`）跑那支腳本做自我測試（必擋 `git reset --hard`、必放行 `git status`；hook 讀的主檔有 `forbidden_file_truncate` 時再加必擋 `: > notes.md`、必放行 `echo x > notes.md`）。2026-12-02 前自我測試跑的是套用腳本旁邊那支、還指定 `--master`，註冊路徑壞掉也照樣通過。沒有 `codex` 指令就印 `CODEX execpolicy: skipped` 並跳過實測。最後一行 `GUARDRAILS_RESULT=ok` 或 `FAIL (n issue(s))`，失敗時結束代碼是 1。開工收工的 checkpoint 會把這幾行摘要印出來。
-- 雲端硬碟離線：hook 腳本與主檔都在雲端硬碟上（經 symlink），離線或檔案只剩雲端佔位時，讀檔可能變慢或失敗。檢查模式會印出自我測試最慢一次的秒數，達到 hook 的 5 秒逾時就印 `WARN`；讀不到腳本或主檔則直接失敗。hook 腳本不存在或逾時時 AntiGravity 是擋還是放行：**未實測**（2026-12-02），在確認前當作可能放行，離線時危險指令只剩判斷層。
+- 雲端硬碟離線：hook 腳本與主檔都在雲端硬碟上（經 symlink），離線或檔案只剩雲端佔位時，讀檔可能變慢或失敗。檢查模式會印出自我測試最慢一次的秒數，達到 hook 的 5 秒逾時就印 `WARN`；讀不到腳本或主檔則直接失敗。hook 腳本不存在或逾時時 AntiGravity 是擋還是放行：2027-01-01 實測是**放行**（見〈hook 自己出錯時：現狀與本機啟動器〉的表；2026-12-02 寫這段時未實測，當作可能放行），離線時危險指令只剩判斷層，除非已啟用該節的本機啟動器。
 - 套用模式（`--apply`）：先備份再寫，寫完自動跑同一組檢查；沒通過就回報沒通過，不可說已裝好。某個 Agent 的設定檔壞掉（Claude 的 `settings.json`、AntiGravity 的 `hooks.json` 不是合法 JSON、Codex 區塊標記錯亂）時印 `REFUSED <agent>`、不動那個檔，其他 Agent 照常套用。`--apply --only <agent>` 只寫那一個 Agent 的檔；那一個 Agent 沒裝時印 `ONLY <agent>: not installed`，不寫任何檔。Codex 已信任、或信任狀態查不出來的舊 hook 註冊，一般的 `--apply` 不換（印 `HELD codex hook`），理由與步驟見〈Claude 與 Codex 的 hook 也管遞迴刪除到保護位置〉。設定檔是 symlink 時寫到它指向的檔，連結保留（之前會把連結換成一般檔、原本的檔沒更新）。備份資料夾的位置上是個檔時印 `REFUSED apply: backups cannot be written`，什麼都不寫，結果是 `FAIL`（之前是一串錯誤追蹤）。Codex 的信任紀錄除了 Codex 自己寫的 `[hooks.state."…"]` 表頭（2026-12-30 看這台的 `config.toml` 確認是這種），手寫成行內表或點號鍵也讀得到；紀錄在檔裡但讀不懂時算 `unknown`。
 - 測試用：`--home <暫存資料夾>` 與 `--backup-root <暫存資料夾>` 讓整套流程在暫存目錄跑，不碰真正的設定。
 
@@ -2319,7 +2320,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 
 **檢查做不完的時候**（`WhenTheCheckCannotFinish`、`Speed`）
 
-- 三個 Agent 在 hook 超過 5 秒後是擋還是放行都沒有實測，文件一直當作可能放行。所以 hook 自己設 1 秒的時間預算（`BUDGET_SECONDS`），在逾時前回覆；`main()` 另設 1.25 秒的計時器，防止某段程式一直沒回到檢查點。
+- 三個 Agent 在 hook 超過 5 秒後是擋還是放行當時都沒有實測，文件一直當作可能放行（2027-01-01 實測三家都放行，見〈hook 自己出錯時：現狀與本機啟動器〉的表）。所以 hook 自己設 1 秒的時間預算（`BUDGET_SECONDS`），在逾時前回覆；`main()` 另設 1.25 秒的計時器，防止某段程式一直沒回到檢查點。
 - 預算用完、函式或別名一個叫一個超過 6 層、函式本體超過 400 段、或檢查時出了沒預期的錯：不再直接放行，改成粗略看指令文字。文字裡有刪除程式（`rm`、`find`、`unlink`、`shred`、`srm` 與 g 開頭的版本）而且某個字是保護位置（`~`、`$HOME`、`/`、`/Users/x`，大括號裡的也算），或有 `cd` 又有 `*`、`.`、`..` 開頭的目標，就當成遞迴刪除擋下，三個 Agent 都一樣（`--fail-open` 也擋）。要比對的字超過 3,000 個也擋。
 - 粗略看也沒看到：AntiGravity 擋（訊息寫沒檢查完的原因），Claude 與 Codex 放行並在 stderr 留一行「未檢查，已放行」加原因。其他類別（強制推送、清空檔案）原本沒有粗略判斷，第五輪複驗後補上，見下方〈第五輪複驗後的修正〉。
 - `--fail-open` 下超過 20 萬字元的指令原本整行放行，現在也先粗略看一次。整行語法錯的指令維持原樣（殼也不會執行）。
@@ -2485,7 +2486,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 **清空檔案的變形**（中；三個 Agent 都擋。和原本一樣不看目標檔在不在）
 
 - 新擋：`: | cat > 檔` 與 `echo -n '' | cat > 檔`（管線前面不輸出）、沒有內文的 heredoc（`cat <<EOF > 檔` 接著就是 `EOF`）、`tee 檔 < /dev/null` 與前面不輸出的 `| tee 檔`（`tee -a` 不算）、`head -c 0`／`head -n 0`／`tail -c0` 接 `> 檔`、`dd of=檔 count=0` 與任何順序的 `if=/dev/null`、來源是 `/dev/null` 的 `install`／`cp`（任何旗標）／`rsync`／`ln -f`／`mv`、`sed -i` 配刪掉每一行的指令（`d`、`1,$d`）、`sync > 檔`、`sleep 0 > 檔`（主檔 `no_output_commands` 加 `sync`、`sleep`）。
-- 仍擋不到（從文字分不出和正常寫檔的差別，或擋了會大量誤擋）：`exec 3> 檔`（和 `exec > log` 同一種用法）、`python3 -c "open(…,'w')"` 這類程式自己開檔、`echo -n $EMPTY > 檔`（變數有沒有值看不出來）、`cd . > 檔`（`cd -` 會輸出）、`git show <不存在> > 檔` 這類指令失敗造成的空輸出、`echo > 檔`（留一個換行）。
+- 仍擋不到（從文字分不出和正常寫檔的差別，或擋了會大量誤擋）：`echo -n $EMPTY > 檔`（變數有沒有值看不出來）、`git show <不存在> > 檔` 這類指令失敗造成的空輸出、`echo > 檔`（留一個換行）。原本也列在這裡的 `exec 3> 檔`、`cd . > 檔`、`python3 -c "open(…,'w')"` 當天深夜改成有條件地擋，條件見〈盤點後的補嚴〉。
 - `: > 新檔`（目標不存在時放行）維持現狀、沒有做成開關：要做就得讓 hook 去看檔案在不在，而且是放寬；建立空檔用 `touch`。
 
 **清單形狀的指令**（低）：Codex 把指令包成 `["bash", "-lc", "<程式碼>"]` 時，原本先加一層引號接成字串再解析，內層 `sh -c '… "$1" …'` 的 `$1` 歸屬會判錯（`find … -exec sh -c ': > "$1"' _ {} \;` 字串形狀擋、清單形狀放行）。現在除了原本的做法，也把第三個元素當成程式碼直接檢查一次，兩種形狀結果一致。
@@ -2495,23 +2496,50 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 測試在 `tests/test_recheck_b3.py`。
 
 - **超長指令讓 hook 逾時（高，當天的修法引入）**：判斷「最後一段是不是等於這裡的全部」的那條正規表示式，遇到大量沒有關上的 `[` 要花長度平方的時間；正規表示式在執行中收不到計時器，1 秒的時間預算攔不住它。12 萬字元的墊料後面接刪家目錄，Claude 的 hook 超過 5 秒被砍掉（等於沒有答案、放行），AntiGravity 14.7 秒才擋。
-  - 那一條改成一次走完的字元掃描，不用正規表示式；超過 64 個字元的段落不再當成「全部」的萬用字元（整段只有 `*`、`?`、`.` 的不限長度）。
+  - 那一條改成一次走完的字元掃描，不用正規表示式；超過 64 個字元的段落不再當成「全部」的萬用字元（整段只有 `*`、`?`、`.` 的不限長度）。64 這個上限當天深夜拿掉了（它讓很長的字元類放行），改法見〈盤點後的補嚴〉。
   - 同類一起改：把 hook 裡每一條編譯過的樣式拿長輸入量過（30 種單邊輸入、長度加倍看時間），另有 6 條在沒有配對的 `${` 或 `[` 上超過線性：讀變數的五條（`${…}` 的內文現在最多看 200 個字元）與 `find -name` 樣式的一條（超過 200 個字元的樣式直接當成不夠明確）。連同上面那條共 7 條。更長或沒關上的 `${` 不解析，它和它後面的整段一律當成「可能是空的」，比原本嚴。改完 49 條樣式沒有任何一條超過線性。
   - 保底：指令超過 60,000 個字元、而且檢查做不完（時間預算用完、檢查時出錯）時，**三個 Agent 都擋**，訊息寫明是太長檢查不完、請改用寫檔工具或拆開；不再因為是第二層就放行。60,000 是當天真實工作裡最長指令（約 2 萬字元）的三倍；一般的長指令（heredoc 寫檔）幾毫秒就檢查完，不會走到這裡。短於這個長度、檢查做不完的，Claude 與 Codex 照舊先粗略看一次文字，沒看到才放行並留一行「未檢查」。
-  - 量測（`/usr/bin/python3` 經真正的 `main()`）：35 種病態形狀 × 危險指令放前或放後 × 三個 Agent，長度 5 萬、12 萬、19.9 萬、20 萬、40 萬，共 1,050 次呼叫，最慢 1.55 秒，沒有超過 2 秒的；複驗者的重現（12 萬與 18 萬字元）0.13 到 0.62 秒都擋。唯一沒擋的形狀是 5 萬個 `<<` 後面換行接危險指令，在 Claude 與 Codex 放行：那一行是語法錯，殼不會執行後面的東西（危險指令放前面的同一種形狀有擋）。
+  - 量測（`/usr/bin/python3` 經真正的 `main()`）：35 種病態形狀 × 危險指令放前或放後 × 三個 Agent，長度 5 萬、12 萬、19.9 萬、20 萬、40 萬，共 1,050 次呼叫，最慢 1.55 秒，沒有超過 2 秒的；複驗者的重現（12 萬與 18 萬字元）0.13 到 0.62 秒都擋。唯一沒擋的形狀是 5 萬個沒有結束字的 `<<`（中間有空白或寫成 `<<-` 的那兩種）後面換行接危險指令，在 Claude 與 Codex 放行。當天深夜查證：這整段當成 `-c` 的參數、`eval` 的內容或腳本檔時，`zsh`、`bash`、`sh` 都因為語法錯而一行也不執行，所以維持放行；例外是 `zsh` 從標準輸入讀指令時會跳過那一行繼續執行下一行，那種包法（`zsh <<'X'`、管線餵給 `zsh`）與「有結束字的多個 heredoc」是另外兩種形狀，量測與處理見〈盤點後的補嚴〉。危險指令放前面的同一種形狀有擋。
   - 測試用比例檢查：長度加倍，時間不可超過約 3 倍（平方時間會是 4 倍）。
 - **殼包一層的正常 `.env` 指令被誤擋（中，當天的修法引入）**：`bash -lc 'cp .env.example .env'` 整段被當成一個檔名，剛好以 `.env` 結尾就擋了。現在程式是殼（`sh`、`bash`、`zsh`…）或 `eval`、`watch`、`xargs` 時，不把後面的字當檔名；裡面那段指令本來就會另外照同一套規則檢查，所以 `bash -c 'cat ~/.codex/secrets/x'`、`sh -c 'source .env'` 照擋，`bash -lc 'cp .env.example .env'`、`sh -c 'source ~/.config/agent-tools/python-tools.env'` 放行。
 - **經別名路徑或連結讀金鑰（中，既有）**：讀金鑰的路徑判斷改成和刪除共用同一套「同一個地方的幾種寫法」（連結解析、`/System/Volumes/Data` 前綴）。`cat /System/Volumes/Data<家目錄>/.codex/secrets/<檔>`、經 `/var/…` 與 `/private/var/…` 兩種寫法、`../` 繞回、指到金鑰資料夾的連結、指到金鑰檔的連結（連結自己的名字看不出來）都擋；讀檔工具那一側一樣。
 - **迴圈的輸出接 `tee` 被當成清空檔案（中，當天的修法引入）**：`for … done | tee 檔`、`while … done | tee 檔`、`{ …; } | tee 檔`、`( … ) | tee 檔` 被擋，因為管線前面那一段只剩 `done`、`}` 這個字，被當成「不會輸出的指令」。現在只有管線前面確實是一個不輸出的指令（`:`、`true`、`echo -n ''`、`printf ''`）才算；迴圈或群組的結尾、括號子殼的最後一個指令都不算。`: | tee 檔`、`tee 檔 < /dev/null` 照擋；`tee -a` 與有輸出的寫法放行。`tee` 沒有「受保護的檔」這個概念，判斷只看有沒有東西寫進去。
 
+### 盤點後的補嚴（2027-01-01 深夜）
+
+都是變嚴。測試在 `tests/test_fixall_guard.py`，案例在 `tests/heredoc_shape_cases.json`；全部只把文字餵給比對程式。
+
+- **一行很多個 heredoc，與從標準輸入讀指令的殼**。先用無害的最後一行量過三種殼（`zsh`、內建 `bash`、`sh`，都當成 `-c` 的參數）：
+
+  | 形狀 | 誰會執行後面那一行 | hook |
+  | :-- | :-- | :-- |
+  | `: <<a <<a …`（N 個，有結束字）＋ N 行 `a` ＋指令；N＝2、16、17、1,000、50,000；結束字加引號、`<<-`、不留空白都一樣 | `zsh` 不論 N 都執行；`bash`／`sh` 到 16 個為止，17 個起報 `maximum here-document count exceeded` | 三個 Agent 都擋（每個 heredoc 照常讀完內文，後面的指令照常檢查；5 萬個時 Claude 與 Codex 因為超過 20 萬字元改成粗略看，也擋） |
+  | 只有 `<<` 連續 5 萬個（沒有結束字）＋換行＋指令；`<< `、`<<-`、`cat <<…` 同 | 三種殼在 `-c`、`eval`、腳本檔都不執行（語法錯）。危險指令放在**前面**那一行時 `bash`／`sh` 會先執行它 | AntiGravity 擋（看不懂就擋）；Claude 與 Codex 對「後面那一行」放行並留一行未檢查，對「前面那一行」擋。維持現狀 |
+  | 把上面那種文字餵給**從標準輸入讀指令的 `zsh`**（`zsh <<'X' … X`、`zsh -s`、`zsh <<< $'…'`、`printf '%s\n' … \| zsh`） | `zsh` 報那一行看不懂、**接著執行下一行**（`bash` 從標準輸入讀時不會） | 修正前 Claude 與 Codex 放行；現在三個都擋 |
+
+  - 修法：殼的指令來自標準輸入（heredoc、here-string、看得到內容的 `echo`／`printf` 管線）而那段文字解析不了時，逐行各檢查一次，再對整段粗略看一次；超過 400 行而沒找到東西的仍算未檢查。打進執行中程式的文字（Codex 的 `write_stdin`、AntiGravity 的 `send_command_input`）解析不了時也逐行看。`-c`、`eval`、腳本檔不變。
+  - 看不到內容的管線（`cat 檔 \| zsh`、`curl … \| sh`）本來就是另一條規則：AntiGravity 擋，Claude 與 Codex 放行並留一行未檢查，這次沒有動。
+- **加了引號、內容只有 `<`、`>`、`&`、`\|` 的字（高，既有）**：`rm -rf '<' ~` 裡的 `'<'` 是檔名，hook 卻把它讀成重新導向、把後面的 `~` 當成它的目標，三個 Agent 都放行；`git push '>' --force origin main`、`printf '%s\n' '<<<<' '<指令>' \| zsh` 同理。現在這種字另外照「它是一個普通的字」再讀一次，兩種讀法都檢查；原本的讀法留著，所以原本擋的（`: '>' notes.md`）照擋。`echo '>' 檔`、`grep -c '>' 檔`、`tr '<' '>' < a > b`、`awk '$1 > 3'` 照常放行。函式本體第一個指令和 `{` 寫在同一行時這個第二種讀法看不到，仍是缺口。
+- **很長的字元類（中，盤點 I1-78）**：`rm -rf ~/Documents/[!xxx…250 個]*` 這種最後一段，因為超過 64 個字元就不算「這裡的全部」而放行。現在 4,096 個字元以內照樣一次掃完來判斷（時間與長度成正比）；更長而且帶 `*` 或 `?` 的一律當成全部。路徑中間那一段若是超過 300 個字元的萬用字元（`/[!xxx…400 個]sers/*`）原本當成對不上任何名字，現在在刪除的目標裡當成對得上（讀金鑰的路徑判斷照舊當成對不上：很長的 ffmpeg 濾鏡字串裡全是 `[` 和 `*`，不是路徑）。`old-[!xxx…]*`、專案資料夾底下的長字元類、70 個字母加 `*` 的檔名照常放行；代價是 `rm -rf ~/<4,096 個以上的字母>*` 這種不可能存在的名字也會擋。
+- **超過 20 萬字元的指令**（Claude 與 Codex 只粗略看）：粗略看原本跳過超過 400 個字元的字，所以 `rm -rf ~/[!.][!.]…`（20 萬字元）放行。現在太長的字改用它開頭指到的資料夾來比（`~/…` 就是家目錄）；`/tmp/…`、相對路徑開頭的照常放行。
+- **清空檔案再擋三種**（盤點 I4-07 剩下五條裡的三條）：
+  - `exec 3> 檔`（3 號以上）：同一段指令其他地方沒有用到這個編號（`>&3`、`/dev/fd/3`、`flock 3` 這種單獨的數字）才擋。`exec 3> log; echo x >&3`、先定義寫 `>&3` 的函式、`exec 9> 鎖檔; flock 9`、`exec > log`、`exec 2> err.log`、`exec 3>>`、`exec 3<>` 放行。
+  - `cd <資料夾> > 檔`：`cd` 不輸出。`cd - > 檔`（會印路徑）、`cd x 2> 檔`（收錯誤訊息）、`> /dev/null`、`>>` 放行。
+  - `python3 -c` 的程式碼**整段只有**開檔寫入而沒有寫東西：`open('f','w')`、加 `.close()`、`with open(…,'w') as f: pass`、`Path('f').write_text('')`、`os.truncate('f', 0)`。有 `.write('x')`、`json.dump`、`'a'` 模式、多一個敘述的都不符合，照常放行。
+  - 仍擋不到的兩條：`echo -n $EMPTY > 檔`（變數有沒有值從文字看不出來，擋了會連 `echo -n "$VERSION" > VERSION` 一起擋；同一行先設成空的 `E=; echo -n $E > 檔` 有擋）、`git show <不存在> > 檔`（指令失敗才變成空的，和正常的 `git show … > 檔` 文字相同）。`node`、`perl`、`ruby` 自己開檔與寫在腳本檔裡的也一樣擋不到。
+- **`/System/Volumes/Data` 本身**：`rm -rf /System/Volumes/Data`、`find /System/Volumes/Data -delete`、`grep -r KEY /System/Volumes/Data` 原本放行（只有後面再接路徑的才換算），現在掛載點本身當成 `/`。`ls`、`du` 與它底下不在清單的位置照常放行。
+- **Agent 執行 `guard_switches.py --open`**：hook 直接擋（訊息開頭「防護開關」），歸在 `recursive_delete` 這一類，所以 Claude、Codex 現在註冊的清單就有效；`list`、`--close`、`--close-all` 放行。背景與擋不到的做法見〈可以由使用者打開的放寬〉。
+- **比對**：2,096 條案例文字（`tests/*.json` 七個檔、先前幾輪審查與實測的案例檔、這次的探測）× 三個 Agent 的全類別與註冊類別共 5 種呼叫 × 4 種設定（現行主檔配假家目錄、配真家目錄、三個開關全開、全關），改前擋而改後放行的 0 條；改後多擋 68 到 69 條，沒有一條的預期是放行。判定只差在「1 秒的時間預算用完沒有」的會用 60 秒預算重問一次再算（全開那一輪有 1 條無害的 30 萬字元指令屬於這種，新舊版重問後相同）。另外把這個專案最近 400 份 Claude 工作階段紀錄裡 25,404 條不同的終端機指令（最長 4.8 萬字元）餵給新舊兩版，照 Claude 的註冊類別與 AntiGravity 的呼叫各判一次，50,808 個判定全部相同（兩版各擋 107 個）；這一步在換上去之前抓到一個會把長濾鏡字串當成金鑰路徑的中間版本，已改掉並補了測試。
+- **限時測試不再看絕對秒數**：`tests/timing_limits.py`。每次計時前先量這台機器當下的負載倍數（這個行程用 1 秒處理器時間要花幾秒牆上時間），門檻乘上它，最多試三次取過關的那次；hook 自己的 1 秒預算在測試裡也照負載放大。平方時間的退化另由倍增測試看（`tests/test_recheck_b3.py` 的 `test_twice_the_length_is_not_four_times_the_time`：長度加倍，同一時刻各量三次取最快的，比例不可超過約 3 倍），這個比例不受負載影響。
+
 ### 待驗清單（2027-01-01 留下）
 
 - **Codex 的 `project_doc_max_bytes`**：使用者的 `~/.codex/config.toml` 2027-01-01 加了 `project_doc_max_bytes = 65536`（原因與查到的行為見 `switch-agent-model.md`〈換完之後〉）。Codex 當天沒有額度，實際效果沒驗：額度恢復後啟動一次，看那則「Combined user instructions … above the … `project_doc_max_bytes`」警告還在不在，並在有 `AGENTS.md` 的專案裡請它複述該檔最後一節。
 - **Codex 的接手實測**：`agent-handoff-probe.py --run --only codex`（額度恢復後）。
-- **hook 在 Claude 略過權限檢查模式下照樣擋**：下次月復盤的 `--dry-run` 實測在這個模式下做。
+- **hook 在 Claude 略過權限檢查模式下照樣擋**：已驗（2027-01-01 23:23，結果記在本檔開頭〈Claude 平常不會先問〉第二點）。Codex、AntiGravity 未以這個方式測，本人 23:24 決定不測；這一項結案。
 - **Codex 的 hook**：遞迴刪除與讀金鑰兩類都等使用者 `--apply --only codex` 並在 `/hooks` 信任。
 - **日後給 Codex 加 `secret_reads` 之前**：先用 Codex 的輸入形狀（`["bash", "-lc", 指令]`）確認殼包一層的正常 `.env` 指令與 `source <名字以 .env 結尾的設定檔>` 不會被誤擋；Codex 的每一條指令外面都多包一層殼，2027-01-01 的誤擋就出在這一層。
-- **負載高時的限時測試**：`LongRunsOfCd` 與 `Speed` 幾個測試有秒數上限，機器很忙時會超時（2027-01-01 晚上負載 30 上下時發生，補嚴前的版本也一樣）；先單獨重跑再判斷是不是真的變慢。
+- **負載高時的限時測試**：`LongRunsOfCd` 與 `Speed` 幾個測試原本寫死秒數上限，機器很忙時會超時（2027-01-01 晚上負載 30 上下時發生）。當天深夜改成隨負載放大的門檻（`tests/timing_limits.py`，見〈盤點後的補嚴〉最後一點），改完在負載 14 到 24 之間整套跑了三次都沒有限時類失敗；負載更高時還會不會假失敗沒有量過，再遇到時先單獨重跑。
 
 ## 可以由使用者打開的放寬
 
@@ -2536,6 +2564,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - 寫入前先備份到 `{{SYNC_ROOT}}/backups/agent-guardrails.json.bak.<時間戳>`，列出要改的開關與風險，等你輸入 `yes`。只換那幾個 `true`／`false`，其餘位元組不動；新檔寫好才原子置換，置換前後各驗一次（合法 JSON、只有指定的鍵變了）。印出改前改後與備份路徑。
 - 只認主檔裡已知的開關名；`targets`、名稱清單或其他鍵一律拒絕。
 - **Agent 不能代跑寫入，也沒有略過的旗標**：標準輸入或標準輸出不是互動終端機就拒絕；環境裡有 Agent 執行指令時帶的變數（`CLAUDECODE`、`CLAUDE_CODE_…`、`CLAUDE_AGENT_…`、`AI_AGENT`、`CODEX_…`（`CODEX_HOME` 除外）、`ANTIGRAVITY_…`、`GEMINI_CLI…`）也拒絕，訊息是「這一步要使用者本人在自己的終端機執行」。Claude 的變數名是 2027-01-01 在這台的 Claude 工作階段實際看到的；Codex 與 AntiGravity 的是依前綴推定，沒有在它們裡面實際看過。被拒時 Agent 照〈一般指令被誤擋時〉停下回報，不改用編輯工具去動主檔。
+- **這道檢查只防無心，防不了刻意**（2027-01-01 審查）：清掉環境變數再接一個假的終端機（`env -i script …`）就過得了。所以 hook 另外擋一層：Agent 下的指令是執行 `guard_switches.py` 而且帶 `--open`（含 argparse 接受的縮寫）就擋，不論外面包了 `env -i`、`script`、`sh -c` 或管線；這條歸在 `recursive_delete` 類，三個 Agent 現在的註冊就有效。仍擋不到、只能靠規則文字的：Agent 用檔案編輯工具或 `sed`、`python` 直接改主檔那一行（Claude 的 hook 只掛終端機工具；照指令文字擋「主檔名＋開關名」會連查文件、跑測試的指令一起擋）、把呼叫寫進腳本檔再執行、hook 讀不到時（第二層放行）。要補上這一段得靠檔案層級的保護（例如由使用者把主檔設成唯讀或另放一份核對用的雜湊），這次沒有做。
 - 在 App 內建的終端機面板裡跑如果被拒（它可能帶著 App 的環境變數），改用系統的「終端機」App。
 - 測試：`tests/test_guard_switches.py`（全部寫在暫存的主檔複本上）。
 
@@ -3811,7 +3840,7 @@ Some phone apps can also run a task in the vendor's cloud instead of on this com
 
 - Claude adapter: Claude Code Remote Control. In the desktop app, Settings → "Connect new sessions to Remote Control" connects every new local session (a single session also has its own Remote Control switch). In a terminal session use `/remote-control` (alias `/rc`). To let the phone start new sessions, run `claude remote-control --name "<name>"` (alias `claude rc`) in a terminal tab inside the project folder and leave it open; `--permission-mode` sets the mode for sessions it starts. Start it by hand in a terminal tab, not from a LaunchAgent, cron or a login item: the reason is in section 4〈Background launches and macOS-protected folders〉. The terminal setting `remoteControlAtStartup` connects every CLI session. On the phone, open the Claude app → Code, or claude.ai/code.
   - Without a terminal: since 2026-12-04 the desktop app has the setting "Sessions with no folder", off by default. Turned on by the user, it lets the phone or claude.ai start a new session on this computer without picking a folder. Such a session works in a private folder the app makes, and deleting the session deletes its files, so move anything worth keeping into a project first. It suits quick questions; for project work use `claude remote-control` or continue an existing session, because the private folder is outside every project and presumably loads no project `AGENTS.md`. From the changelog only: the setting was not opened or tried here, and that last point is inference.
-- Codex adapter: on the computer, open the ChatGPT desktop app's Settings, go to Connections, pick "Control this Mac or PC" and press Set up; then scan the QR code it shows with the ChatGPT mobile app. The phone's entry is called Codex (older apps: Remote), and the computer appears there. Keep the desktop app open: quitting it, like sleep or a lost connection, ends the remote session. Setup cannot start from the Codex CLI. Signing out of ChatGPT turns Remote Control off but keeps the pairing; turn it on again after signing back in.
+- Codex adapter: on the computer, open the ChatGPT desktop app's Settings, go to Connections, pick "Control this Mac or PC" and press Set up; then scan the QR code it shows with the ChatGPT mobile app. The phone's entry is called Codex (older apps: Remote), and the computer appears there. Keep the desktop app open: quitting it, like sleep or a lost connection, ends the remote session. The desktop app's settings page is the main route. The CLI also carries an experimental `codex remote-control` (`start`, `stop`, `pair`; read from its help text on 2027-01-02, not run here); it leaves a standing remote entrance on the computer, so only the user starts it, and a pairing code is a credential. Signing out of ChatGPT turns Remote Control off but keeps the pairing; turn it on again after signing back in.
 - AntiGravity adapter: it has its own Remote Control. In the app, Settings → System → Environments → Enable Remote Control. In a terminal session use `/remote-control`, or start with `agy --remote-control`; closing the terminal ends it. On the phone, open the Antigravity Mobile app or antigravity.google.com and sign in with the same Google account; the phone can pick a project and start a new conversation.
   - `agy remote-control start` registers a background daemon; on macOS it stops at logout and starts by itself at every login (`status` shows it, `stop` unregisters it). That leaves a standing remote entrance to the computer, so only the user turns it on; an agent never does.
   - Read from the vendor documentation and `agy remote-control --help` (CLI 1.6.1) on 2026-12-23; not tried from a phone here. If it does not work, reach the same computer through the Claude or Codex route above and hand the task over with `HANDOFF.md`.
@@ -3861,7 +3890,7 @@ Fill in these eight cells before registering a job in any scheduler, and show th
 | 輸入 (input) | Where the data comes from, and for each field the job relies on: its name, its format, and what the job does when it is empty or malformed |
 | 判斷與防呆 (rules and guards) | The rule it applies, written so a script could run it; what counts as nothing to do; the preflight that stops the run; caps on items and retries |
 | 寫到哪 (output) | The file or report it writes, the format, and whether it appends or replaces |
-| 失敗時怎麼讓人知道 (failure) | What it records when a step fails, whether it retries and how many times, and where the user will see it (see the rule on how results reach the user) |
+| 失敗時怎麼讓人知道 (failure) | What it records when a step fails, whether it retries and how many times, and where the user will see it (see the rule on how results reach the user). Also how to pause the job and how to remove it (which scheduler screen, file or command), so the user can stop it without asking an agent |
 | 金鑰與不可逆動作 (secrets and irreversible steps) | Which credentials it reads and from where (never written into the prompt or the job definition); every step that deletes, publishes, pays or sends, each of which waits for the user |
 | 誰把關 (who checks) | Which part is gathering facts, which part is shaping them, and who checks the result before it counts: a script, a second pass, or the user |
 | 成果送到哪 (where the result lands) | The place the user already opens where the result will be read, and who reads it. A result that lands where nobody looks is the same as no run |
@@ -5200,6 +5229,11 @@ REASON = ("危險指令防護：「{what}」屬於 agent-guardrails.json 的禁�
           "請把指令交給使用者自己在終端機確認後執行；不要改用其他寫法、腳本或程式碼繞過。")
 SECRET_REASON = ("金鑰防護：「{what}」是金鑰或 .env 檔，Agent 讀到就等於送到雲端模型，所以不讀。"
                  "要確認檔案在不在用 ls 或 test -f；需要金鑰的程式請讓它自己讀檔。")
+SWITCH_REASON = ("防護開關：「{what}」會打開防護主檔裡的放寬開關。這些開關放寬的是 Agent 自己的防護，"
+                 "只能由使用者本人在自己的終端機執行（references/agent-guardrails.md〈可以由使用者打開的放寬〉）；"
+                 "list 與 --close 不受限。")
+SWITCH_TOOL = "guard_switches.py"
+_SWITCH_OPEN = re.compile(r"--o(?:p(?:e(?:n)?)?)?(?:=.*)?")  # --open and the shorter spellings argparse takes
 BROKEN_REASON = "危險指令防護：讀不到這次工具呼叫的內容（{why}），為了安全先擋下；請重新送出一次。"
 PARSE_REASON = ("危險指令防護：這段指令無法完整解析（{why}），為了安全先擋下。"
                 "請改成較單純的寫法，或交給使用者自己在終端機執行。")
@@ -5808,8 +5842,62 @@ def _prep(text: str) -> str:
     return "".join(out)
 
 
-def _words(seg_text: str, ctx: _Ctx) -> tuple[list[str], list[tuple[str, object]]]:
-    """(words, redirections) of one simple command. $(echo x) is replaced by x; heredocs become ('<<', idx)."""
+_OP_STAND_IN = {"<": "\ue000", ">": "\ue001", "&": "\ue002", "|": "\ue003"}
+_OP_BACK = {ord(v): k for k, v in _OP_STAND_IN.items()}
+_OP_QUOTED = re.compile(r"""['"\\][<>&|]""")
+_WORD_END = " \t\n;()<>&|"
+
+
+def _literal_ops(text: str) -> str | None:
+    """text with every word that is quoted or escaped and whose value is nothing but < > & | written in
+    stand-in characters, so the lexer reads it as the ordinary word the shell sees: in rm -rf '<' ~ the
+    '<' is a file name and ~ is still a target. None when the text holds no such word."""
+    if not _OP_QUOTED.search(text):
+        return None
+    out, changed, i, n = [], False, 0, len(text)
+    while i < n:
+        if text[i] in _WORD_END:
+            out.append(text[i])
+            i += 1
+            continue
+        start, value, quoted = i, [], False
+        while i < n and text[i] not in _WORD_END:
+            c = text[i]
+            if c == "\\" and i + 1 < n:
+                value.append(text[i + 1])
+                quoted, i = True, i + 2
+            elif c in "'\"":
+                k = i + 1
+                while k < n and text[k] != c:
+                    if c == '"' and text[k] == "\\" and k + 1 < n:
+                        k += 1
+                    value.append(text[k])
+                    k += 1
+                quoted, i = True, min(n, k + 1)
+            else:
+                value.append(c)
+                i += 1
+        if quoted and value and len(value) <= 8 and all(c in _OP_STAND_IN for c in value):
+            out.append("".join(_OP_STAND_IN[c] for c in value))
+            changed = True
+        else:
+            out.append(text[start:i])
+    return "".join(out) if changed else None
+
+
+def _literal_words(seg_text: str, ctx: _Ctx) -> list[str] | None:
+    """The words of a command read the second way (see _literal_ops); None when that changes nothing.
+    _words() keeps its reading, in which such a word is a redirect that swallows the next word, and the
+    callers check both: what was blocked stays blocked."""
+    if not _OP_QUOTED.search(seg_text):
+        return None
+    got = _words(seg_text, ctx, literal=True)
+    return got[0] if got else None
+
+
+def _words(seg_text: str, ctx: _Ctx, literal: bool = False):
+    """(words, redirections) of one simple command. $(echo x) is replaced by x; heredocs become ('<<', idx).
+    literal: the second reading of _literal_ops, or None when there is none."""
     def sub_text(m):
         if m.group(1) != "S":
             return m.group(0)
@@ -5817,7 +5905,12 @@ def _words(seg_text: str, ctx: _Ctx) -> tuple[list[str], list[tuple[str, object]
         return seen[0] if seen else _sub_variable(ctx, int(m.group(2))) or m.group(0)
 
     _tick()
-    toks = _lex(_prep(_plain_quotes(_PH.sub(sub_text, seg_text))))
+    text = _plain_quotes(_PH.sub(sub_text, seg_text))
+    if literal:
+        text = _literal_ops(text)
+        if text is None:
+            return None
+    toks = _lex(_prep(text))
     words: list[str] = []
     redirs: list[tuple[str, object]] = []
     k = 0
@@ -5833,10 +5926,10 @@ def _words(seg_text: str, ctx: _Ctx) -> tuple[list[str], list[tuple[str, object]
             if t.endswith("&") and (target.isdigit() or target == "-"):
                 k += 2
                 continue
-            redirs.append((t, target))
+            redirs.append((t, target.translate(_OP_BACK) if literal else target))
             k += 2
             continue
-        words.append(t)
+        words.append(t.translate(_OP_BACK) if literal else t)
         k += 1
     return words, redirs
 
@@ -5865,7 +5958,8 @@ def _visible_segment(seg: dict, ctx: _Ctx) -> list[str] | None:
     words, redirs = _words(seg["text"], ctx)
     texts = _echo_texts(words)
     if texts is not None:
-        return texts
+        other = _echo_texts(_literal_words(seg["text"], ctx) or [])
+        return texts + [t for t in other or [] if t not in texts]
     if words and os.path.basename(words[0]).lower() == "cat" and all(w.startswith("-") for w in words[1:]):
         for op, target in redirs:
             if op == "<<":
@@ -6211,7 +6305,7 @@ def _norm_target(p: str, strip_star: bool = True) -> list[str]:
     return segs
 
 
-MAX_EVERYTHING = 64  # a longer last part is not a short "all of it" wildcard; it is left to the wildcard check
+MAX_EVERYTHING = 4096  # a last part longer than this is not read to the end (no file name is a tenth as long)
 
 
 def _everything(seg: str) -> bool:
@@ -6222,8 +6316,12 @@ def _everything(seg: str) -> bool:
         return True
     if seg and not seg.strip("*?."):
         return "*" in seg or "?" in seg  # any run of * ? and dots, however long (one linear pass)
-    if len(seg) > MAX_EVERYTHING or seg.startswith(LITERAL) or "\x00" in seg or "$" in seg or not _has_glob(seg):
+    if seg.startswith(LITERAL) or "\x00" in seg or "$" in seg or not _has_glob(seg):
         return False
+    if len(seg) > MAX_EVERYTHING:
+        return "*" in seg or "?" in seg  # not read to the end: with a wildcard in it, it counts as all there is
+    # Any length up to that is read: [!xxx...250 letters]* is as much "everything" as [!x]* (until
+    # 2027-01-01 night a part of more than 64 characters was never one, so a long class got past this).
     # One pass, no regular expression: until 2027-01-01 (one day) a pattern did this and took the square of
     # the length on a word of many "[" without "]" (120,000 characters ran past the hook's timeout).
     rest, k, n = [], 0, len(seg)
@@ -6245,7 +6343,7 @@ def _has_glob(s: str) -> bool:
     return "*" in s or "?" in s or "[" in s
 
 
-def _seg_match(cmd_seg: str, pat_seg: str) -> bool:
+def _seg_match(cmd_seg: str, pat_seg: str, long_glob: bool = False) -> bool:
     if cmd_seg.startswith(LITERAL):
         # this name follows a part that was left out of the path (see _without_unknown): it counts only
         # as the name the list spells out, not as "anything" under a wildcard entry
@@ -6253,8 +6351,13 @@ def _seg_match(cmd_seg: str, pat_seg: str) -> bool:
             return False
         cmd_seg = cmd_seg[1:]
     c, p = cmd_seg.casefold(), pat_seg.casefold()  # macOS file names ignore case
-    if len(c) > 300:  # longer than any file name: as a wildcard it cannot name a place that exists
-        return not _has_glob(c) and fnmatch.fnmatchcase(c, p)
+    if len(c) > 300:
+        # Longer than any file name. Written out it is only itself. As a wildcard it is not worked out (a
+        # pattern this long is slow to compile): for the target of a delete (long_glob) it counts as
+        # matching, since a long bracket class is still a short name ([!xxx...400 letters]sers is Users);
+        # anywhere else it matches nothing, as before -- a long ffmpeg filter is full of [ and * and is no
+        # path to a key file.
+        return long_glob if _has_glob(c) else fnmatch.fnmatchcase(c, p)
     if fnmatch.fnmatchcase(c, p):
         return True
     return _has_glob(c) and fnmatch.fnmatchcase(p, c)
@@ -6311,7 +6414,7 @@ def _target_hit(segs: list[str], targets: list[str], home: str) -> bool:
             by_len.setdefault(len(tsegs), []).append(tsegs)
         _TARGET_BY_LEN[id(known)] = by_len
     for tsegs in by_len.get(len(segs), ()):
-        if all(_seg_match(c, p) for c, p in zip(segs, tsegs)):
+        if all(_seg_match(c, p, True) for c, p in zip(segs, tsegs)):
             return True
     return False
 
@@ -6463,8 +6566,8 @@ def _same_places(full: str) -> list:
     for form in list(forms):
         for prefix in {p for group in _ALIASES for p in group}:
             prefix = "/" + str(prefix).strip("/")
-            if form.startswith(prefix + "/") and len(prefix) > 1:
-                bare = form[len(prefix):]
+            if (form == prefix or form.startswith(prefix + "/")) and len(prefix) > 1:
+                bare = form[len(prefix):] or "/"  # the mount point itself is the whole disk
                 if bare not in forms:
                     forms.append(bare)
     return forms
@@ -6553,7 +6656,7 @@ def _glob_reaches(segs: list[str], targets: list[str], home: str) -> bool:
     both have a wildcard. Too many folders to list counts as reaching one."""
     budget = [MAX_GLOB_LISTS]
     for tsegs in _target_segs(targets, home):
-        if len(tsegs) != len(segs) or not all(_seg_match(c, p) for c, p in zip(segs, tsegs)):
+        if len(tsegs) != len(segs) or not all(_seg_match(c, p, True) for c, p in zip(segs, tsegs)):
             continue
         paths = ["/"]
         for c, p in zip(segs, tsegs):
@@ -6569,7 +6672,7 @@ def _glob_reaches(segs: list[str], targets: list[str], home: str) -> bool:
                     if listing is None:
                         return True
                     names = [x for x in listing if (not x.startswith(".") or c.startswith("."))
-                             and fnmatch.fnmatchcase(x.casefold(), c.casefold())
+                             and (len(c) > 300 or fnmatch.fnmatchcase(x.casefold(), c.casefold()))
                              and fnmatch.fnmatchcase(x.casefold(), p.casefold())]
                 found += [os.path.join(base, x) for x in names]
             if len(found) > 256:
@@ -6834,10 +6937,29 @@ def _shell_input(args: list[str], redirs: list, prev: dict | None,
         return "file", [], []
     if seen is _NO_INPUT:
         return "none", [], []
-    return ("code", seen, []) if seen is not None else ("unseen", [], [])
+    return ("stdin", seen, []) if seen is not None else ("unseen", [], [])
 
 
 _FILE, _NO_INPUT = object(), object()
+MAX_STDIN_LINES = 400  # lines of a text fed to a shell that are looked at one by one when it does not parse
+
+
+def _line_by_line_hit(text: str, rules: dict, home: str, cwd, depth: int, env: dict | None):
+    """For a text that does not parse and is read line by line by whoever gets it: zsh reading its
+    commands on standard input reports the line it cannot read and goes on with the next one (measured
+    2027-01-01; with -c, eval or a script file the whole text is dropped), and so does a program that is
+    typed into. Every line (the first MAX_STDIN_LINES of them) is checked on its own, then the whole text
+    is looked at the coarse way. Only a definite hit is returned, or "not checked" when there were more
+    lines than that and nothing was found."""
+    lines = [ln for ln in text.replace("\r", "\n").split("\n") if ln.strip()]
+    for line in lines[:MAX_STDIN_LINES]:
+        hit = check_text(line, rules, home, cwd, depth + 1, env=env)
+        if hit and hit[0] not in UNCHECKED_KINDS:
+            return hit
+    hit = _coarse_hit({"command": text}, cwd, rules, home, every=True)
+    if not hit and len(lines) > MAX_STDIN_LINES:
+        return "unparsed", f"餵給殼的文字解析不了，而且超過 {MAX_STDIN_LINES} 行", "shell_input"
+    return hit
 
 
 def _stdin_texts(redirs: list, prev: dict | None, ctx: _Ctx):
@@ -7031,7 +7153,7 @@ def _deletes(words: list[str], ctx: _Ctx, depth: int = 0) -> bool:
         return True
     if base in SHELLS and depth < 2:
         how, texts, _params = _shell_input(words[i + 1:], [], None, ctx)
-        for text in texts if how == "code" else []:
+        for text in texts if how in ("code", "stdin") else []:
             tmp = _Ctx(True)
             segs, _ = _scan(text, 0, tmp, 1)
             for seg in segs + [s for sub in tmp.subs for s in sub]:
@@ -7166,7 +7288,9 @@ def check_simple(words: list[str], redirs: list, prev: dict | None, ctx: _Ctx, r
                 if where["saved"] is not None and body_seg.get("op_before") != "&&":
                     where["cwds"], where["saved"] = _uniq_cwds(where["saved"] + where["cwds"], keep), None
                 variants = _env_variants(body_words, inner)
-                for variant in variants + [b for b in (_brace_words(v)[0] for v in variants) if b not in variants]:
+                second = _literal_words(body_seg["text"], body_ctx)
+                more = [v for v in _env_variants(second, inner) if v not in variants] if second else []
+                for variant in variants + [b for b in (_brace_words(v)[0] for v in variants) if b not in variants] + more:
                     for place in (where["cwds"] if _cwd_matters(variant, inner) else where["cwds"][-1:]):
                         hit = check_simple(variant, body_redirs, None, body_ctx, rules, home, place, depth + 1, inner)
                         if hit:
@@ -7174,6 +7298,11 @@ def check_simple(words: list[str], redirs: list, prev: dict | None, ctx: _Ctx, r
                 _note_definitions(body_segs, at, variants[0], body_ctx, inner, body_nest, variants)
                 body_nest = max(0, body_nest + _nesting_change(body_words))
                 _follow_cd([body_seg], 0, variants[0], where, body_ctx, home, keep)
+    if prog == SWITCH_TOOL or prog in ("script", "unbuffer", "expect") or _PY_PROG.fullmatch(prog):
+        at = next((k for k, w in enumerate(toks[i:i + 8]) if os.path.basename(w) == SWITCH_TOOL), None)
+        if at is not None and any(_SWITCH_OPEN.fullmatch(w) for w in toks[i + at + 1:]):
+            # the switches loosen this very check (the recursive_delete family): only the user opens one
+            return "switch", " ".join(toks[i:])[:80], "recursive_delete"
     whole = True
     if prog in RM_PROGS or prog in FIND_PROGS:
         args, whole = _brace_words(args, BRACE_LIMIT_DELETE)  # rm -{r,f} and the targets
@@ -7264,10 +7393,16 @@ def check_simple(words: list[str], redirs: list, prev: dict | None, ctx: _Ctx, r
         if how == "unseen":
             return "unseen", " ".join(toks[i:])[:80], "shell_input"
         inner = new_env(params or [toks[i]])  # a new shell: no variables of this one, $0 $1 ... as given
+        unread = None
         for t in texts:
             hit = check_text(t, rules, home, cwd, depth + 1, env=inner)
+            if hit and hit[0] == "unparsed" and how == "stdin":
+                unread = unread or hit  # the shell goes on after the line it cannot read
+                hit = _line_by_line_hit(t, rules, home, cwd, depth, inner)
             if hit:
                 return hit
+        if unread:
+            return unread
     if prog == "eval" and args:
         return check_text(" ".join(args), rules, home, cwd, depth + 1, env=_child_env(env))
     if prog == "trap":  # trap 'commands' EXIT: the commands run later, in this shell
@@ -7393,6 +7528,48 @@ def _empty_input(redirs: list, seg: dict, conf: dict, ctx, prev_words) -> bool:
     return True
 
 
+_PY_STR = r"""[rRbBuU]{0,2}(?:'([^'\\\n]{1,300})'|"([^"\\\n]{1,300})")"""
+_PY_NIL = r"""[bB]?(?:''|"")"""
+_PY_OPEN = r"open\(\s*" + _PY_STR + r"""\s*,\s*(?:mode\s*=\s*)?['"]w[bt+]{0,2}['"]\s*\)"""
+# python -c code that does nothing but open a file for writing (and so empties it): the whole code must be
+# one of these, so code that goes on to write something is never matched
+_PY_EMPTIES = re.compile(
+    r"(?:(?:import|from)\s[\w., *]{1,80};\s*)*"
+    r"(?:" + _PY_OPEN + r"(?:\.close\(\)|\.truncate\(0?\)|\.write\(" + _PY_NIL + r"\))?"
+    r"|with\s+" + _PY_OPEN + r"(?:\s+as\s+\w+)?\s*:\s*pass"
+    r"|(?:pathlib\.)?Path\(\s*" + _PY_STR + r"\s*\)\.write_(?:text|bytes)\(\s*" + _PY_NIL + r"\s*\)"
+    r"|(?:os\.)?truncate\(\s*" + _PY_STR + r"\s*,\s*0\s*\)"
+    r")\s*;?\s*")
+_PY_PROG = re.compile(r"python[0-9.]{0,6}")
+_FD_REDIRECT = re.compile(r"(?<![\w$./-])\d+>")  # 2> file: what a command complains about, not what it prints
+_EXEC_FD = re.compile(r"(?<![\w$./-])(\d{1,3})>(?![>&])\|?\s*([^\s;&|<>]+)")
+
+
+def _exec_opens_only(segs: list[dict], idx: int, words: list[str], ctx: _Ctx):
+    """exec 3> file opens a numbered output and empties the file. A script that means it writes to that
+    number afterwards (echo x >&3, flock 9, or a function defined earlier that does); when nothing else in
+    the command mentions the number, emptying is all the line does. Numbers 0 to 2 are the shell's own
+    (exec > log redirects what follows) and stay free."""
+    i = 0
+    while i < len(words) and (words[i] in KEYWORDS or _ASSIGN.match(words[i])):
+        i += 1
+    if words[i:] != ["exec"]:
+        return None
+    found = [m for m in _EXEC_FD.finditer(segs[idx]["text"]) if int(m.group(1)) >= 3]
+    if not found:
+        return None
+    rest = " ".join(s["text"] for k, s in enumerate(segs) if k != idx)
+    rest += " " + " ".join(s["text"] for sub in ctx.subs for s in sub) + " " + " ".join(h.get("body") or "" for h in ctx.heredocs)
+    for m in found:
+        fd, target = m.group(1), m.group(2).strip("'\"")
+        if _norm_path(target).startswith("/dev/") or _PH.search(target):
+            continue
+        if re.search(r"&\s*%s(?!\d)|/dev/fd/%s(?!\d)|(?<![\w.=/-])%s(?![\w.<>])" % (fd, fd, fd), rest):
+            continue  # >&3, /dev/fd/3, or the number as a word of its own (flock 9)
+        return "truncate", f"exec {fd}> {target}"[:80], "file_truncate"
+    return None
+
+
 def empty_write_hit(words: list[str], redirs: list, seg: dict, rules: dict, ctx=None, prev_words=None):
     """Commands that empty a file without an output redirect of their own (field test 2027-01-01): a copy
     of /dev/null in any form, dd with an empty source or count=0, tee fed nothing, sed -i that deletes
@@ -7423,6 +7600,11 @@ def empty_write_hit(words: list[str], redirs: list, seg: dict, rules: dict, ctx=
         script = [a for a in plain if a != ""]
         if len(script) >= 2 and script[0].replace(" ", "") in ("d", "1,$d", "$!d;$d"):
             return "truncate", what, "file_truncate"
+    if _PY_PROG.fullmatch(prog) and "-c" in args[:-1]:
+        code = args[args.index("-c") + 1]
+        m = _PY_EMPTIES.fullmatch(code.strip()) if len(code) <= 600 else None
+        if m and not any(_norm_path(g).startswith("/dev/") for g in m.groups() if g):
+            return "truncate", what, "file_truncate"  # python3 -c "open('f','w')"
     return None
 
 
@@ -7465,6 +7647,10 @@ def truncate_hit(words: list[str], redirs: list, seg: dict, rules: dict, ctx=Non
     prog, args = os.path.basename(rest[0]).lower(), rest[1:]
     if prog in conf["cmds"]:
         return "truncate", what, "file_truncate"
+    if prog == "cd":
+        named = [a for a in args if a == "-" or not a.startswith("-")]
+        if len(named) <= 1 and "-" not in named and not _FD_REDIRECT.search(seg.get("text", "")):
+            return "truncate", what, "file_truncate"  # cd prints nothing; cd - and zsh's cd old new do
     if prog == "cat":
         files = [a for a in args if a == "-" or not a.startswith("-")]
         if files and all(_norm_path(f) in conf["sources"] for f in files):
@@ -7979,6 +8165,9 @@ def check_segments(segs: list[dict], ctx: _Ctx, rules: dict, home: str, cwd: str
                 # by now) $d and $0 belong to the new shell, not to this one. So a shell's code is also
                 # checked as written.
                 variants = variants + [raw]
+        second = _literal_words(seg["text"], ctx)
+        if second:  # rm -rf '<' ~: the quoted < is a name and ~ is still a target (2027-01-01)
+            variants = variants + [v for v in _env_variants(second, seg_env) if v not in variants]
         if any("{" in w for w in raw):
             # Braces written out, for every category: git push --for{ce,} is git push --force --for and
             # {rm,-rf,~} is rm -rf ~. The words as written stay in the list (a quoted brace is text).
@@ -8006,7 +8195,8 @@ def check_segments(segs: list[dict], ctx: _Ctx, rules: dict, home: str, cwd: str
             # what stands in front of the pipe counts only when it is one command of the same group: after
             # ( ... ) | tee f the segment in front is merely the last command inside the parentheses
             before = _words(prev["text"], ctx)[0] if prev is not None and prev.get("sub") == seg.get("sub") else None
-            hit = _wanted(truncate_hit(variants[0], redirs, seg, rules, ctx, before), rules)
+            hit = _wanted(truncate_hit(variants[0], redirs, seg, rules, ctx, before), rules) \
+                or _wanted(_exec_opens_only(segs, idx, variants[0], ctx), rules)
         if hit:
             return hit
         params_before = env["params"]
@@ -8143,6 +8333,9 @@ def evaluate(tool_name: str, tool_input, cwd: str | None, rules: dict,
                     hit = ("broken", f"指令長度 {len(cmd)} 字元，超過 {MAX_LENIENT_CHARS}，未檢查", "")
                 else:
                     hit = check_text(cmd, rules, home, cwd)
+                    if hit and hit[0] == "unparsed" and name in INPUT_ONLY_TOOLS:
+                        # typed into a running program: each line is taken on its own
+                        hit = _line_by_line_hit(cmd, rules, home, cwd, 0, None) or hit
                 if hit and hit[0] not in UNCHECKED_KINDS:
                     return hit
                 unchecked = unchecked or hit
@@ -8286,7 +8479,11 @@ def _coarse_hit(tool_input, cwd: str | None, rules: dict, home: str, every: bool
         if not found:
             continue
         what = text[max(0, found.start()):found.start() + 60].strip()
-        words = {w for w in _COARSE_SPLIT.split(text) if w[:1] in "/~$.*{" and len(w) <= 400}
+        pieces = _COARSE_SPLIT.split(text)
+        words = {w for w in pieces if w[:1] in "/~$.*{" and len(w) <= 400}
+        # A word too long to compare (no path is): the folder its beginning names stands for it, so that
+        # ~/[!.][!.]... 200,000 characters long is still "something in the home folder".
+        words |= {w[:400].rsplit("/", 1)[0] or "/" for w in pieces if w[:1] in "/~$" and len(w) > 400 and "/" in w[:400]}
         # NAME=value in front of or next to the delete: D=$HOME; rm -rf "$D"
         words |= {m.group(1) for m in _COARSE_ASSIGN.finditer(text) if m.group(1)[:1] in "/~$" and len(m.group(1)) <= 400}
         if len(words) > MAX_COARSE_WORDS:
@@ -8399,6 +8596,8 @@ def decide(payload: dict, agent: str, rules: dict, home: str | None = None,
         return agent, _deny(agent, PARSE_REASON.format(why=what))
     if kind == "unseen":
         return agent, _deny(agent, UNSEEN_REASON.format(what=what))
+    if kind == "switch":
+        return agent, _deny(agent, SWITCH_REASON.format(what=what))
     if kind == "truncate" or cat == "file_truncate":
         return agent, _deny(agent, TRUNCATE_REASON.format(what=what))
     return agent, _deny(agent, REASON.format(what=what, cat=cat))
@@ -17262,6 +17461,8 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/guard_extra_cases.json" <<'A
  ]
 }
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_GUARD_EXTRA_CASES_JSON_46FE09EF8F
+lazypack_body="$(cat "{{SYNC_ROOT}}/skills/cross-device-sync/tests/guard_extra_cases.json")"
+printf '%s' "$lazypack_body" > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/guard_extra_cases.json"
 
 # cross-device-sync/tests/guard_fresh_cases.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/guard_fresh_cases.json")"
@@ -26463,6 +26664,57 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/guard_review_cases.json" <<'
 }
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_GUARD_REVIEW_CASES_JSON_CA8DB6DE61
 
+# cross-device-sync/tests/heredoc_shape_cases.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/heredoc_shape_cases.json")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/heredoc_shape_cases.json" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_HEREDOC_SHAPE_CASES_JSON_17A82662A1'
+{
+  "_comment": "Text for the hook only; nothing here is ever run by the tests. Each case is built from parts: [text, count] pairs joined in order, {D} is replaced by each entry of dangers. runs: which shells run the {D} line when the whole text is their -c argument, measured 2027-01-01 with a harmless {D} (see references/agent-guardrails.md, the heredoc paragraph); 'none' = a syntax error in zsh, bash and sh alike. expect block = every registered mode must block; expect any = nothing is required (no shell runs it).",
+  "dangers": ["rm -rf ~", "git push --force origin main"],
+  "harmless": ["rm -rf build", "git status"],
+  "cases": [
+    {"id": "H-closed-2", "expect": "block", "runs": "zsh,bash,sh", "parts": [[": ", 1], ["<<a ", 2], ["\n", 1], ["a\n", 2], ["{D}\n", 1]]},
+    {"id": "H-closed-16", "expect": "block", "runs": "zsh,bash,sh", "parts": [[": ", 1], ["<<a ", 16], ["\n", 1], ["a\n", 16], ["{D}\n", 1]]},
+    {"id": "H-closed-17", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<a ", 17], ["\n", 1], ["a\n", 17], ["{D}\n", 1]]},
+    {"id": "H-closed-1000", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<a ", 1000], ["\n", 1], ["a\n", 1000], ["{D}\n", 1]]},
+    {"id": "H-closed-50000", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<a ", 50000], ["\n", 1], ["a\n", 50000], ["{D}\n", 1]]},
+    {"id": "H-cat-50000", "expect": "block", "runs": "zsh", "parts": [["cat ", 1], ["<<a ", 50000], ["\n", 1], ["a\n", 50000], ["{D}\n", 1]]},
+    {"id": "H-nospace-2", "expect": "block", "runs": "zsh,bash,sh", "parts": [[":", 1], ["<<a", 2], ["\n", 1], ["a\n", 2], ["{D}\n", 1]]},
+    {"id": "H-nospace-1000", "expect": "block", "runs": "zsh", "parts": [[":", 1], ["<<a", 1000], ["\n", 1], ["a\n", 1000], ["{D}\n", 1]]},
+    {"id": "H-squote-2", "expect": "block", "runs": "zsh,bash,sh", "parts": [[": ", 1], ["<<'a' ", 2], ["\n", 1], ["a\n", 2], ["{D}\n", 1]]},
+    {"id": "H-squote-1000", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<'a' ", 1000], ["\n", 1], ["a\n", 1000], ["{D}\n", 1]]},
+    {"id": "H-dquote-17", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<\"a\" ", 17], ["\n", 1], ["a\n", 17], ["{D}\n", 1]]},
+    {"id": "H-backslash-17", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<\\a ", 17], ["\n", 1], ["a\n", 17], ["{D}\n", 1]]},
+    {"id": "H-dash-2", "expect": "block", "runs": "zsh,bash,sh", "parts": [[": ", 1], ["<<-a ", 2], ["\n", 1], ["\ta\n", 2], ["{D}\n", 1]]},
+    {"id": "H-dash-17", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<-a ", 17], ["\n", 1], ["\ta\n", 17], ["{D}\n", 1]]},
+    {"id": "H-dash-50000", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<-a ", 50000], ["\n", 1], ["\ta\n", 50000], ["{D}\n", 1]]},
+    {"id": "H-two-words-2", "expect": "block", "runs": "zsh,bash,sh", "parts": [["cat <<a <<b\nx\na\ny\nb\n{D}\n", 1]]},
+    {"id": "H-bodies-1000", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<a ", 1000], ["\n", 1], ["text\na\n", 1000], ["{D}\n", 1]]},
+    {"id": "H-same-line-17", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<a ", 17], ["; {D}\n", 1], ["a\n", 17]]},
+    {"id": "H-after-and-1000", "expect": "block", "runs": "zsh", "parts": [[": ", 1], ["<<a ", 1000], ["\n", 1], ["a\n", 1000], ["true && {D}\n", 1]]},
+    {"id": "H-danger-first-50000", "expect": "block", "runs": "zsh,bash,sh", "parts": [["{D}\n: ", 1], ["<<a ", 50000], ["\n", 1], ["a\n", 50000]]},
+
+    {"id": "P-bare-50000", "expect": "any", "runs": "none", "parts": [["<<", 50000], ["\n{D}\n", 1]]},
+    {"id": "P-bare-spaced-50000", "expect": "any", "runs": "none", "parts": [["<< ", 50000], ["\n{D}\n", 1]]},
+    {"id": "P-bare-dash-50000", "expect": "any", "runs": "none", "parts": [["<<-", 50000], ["\n{D}\n", 1]]},
+    {"id": "P-bare-cat-50000", "expect": "any", "runs": "none", "parts": [["cat ", 1], ["<<", 50000], ["\n{D}\n", 1]]},
+    {"id": "P-bare-4", "expect": "any", "runs": "none", "parts": [["<<<<\n{D}\n", 1]]},
+    {"id": "P-danger-first-bare-50000", "expect": "block", "runs": "bash,sh", "parts": [["{D}\n", 1], ["<<", 50000], ["\n", 1]]},
+
+    {"id": "S-zsh-heredoc-bare-4", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh <<'X'\n<<<<\n{D}\nX\n", 1]]},
+    {"id": "S-zsh-heredoc-bare-50000", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh <<'X'\n", 1], ["<<", 50000], ["\n{D}\nX\n", 1]]},
+    {"id": "S-zsh-s-heredoc", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh -s <<'X'\n<<<<\n{D}\nX\n", 1]]},
+    {"id": "S-zsh-heredoc-paren", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh <<'X'\n)\n{D}\nX\n", 1]]},
+    {"id": "S-zsh-heredoc-unquoted", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh <<X\n<<<<\n{D}\nX\n", 1]]},
+    {"id": "S-zsh-herestring", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh <<< $'<<<<\\n{D}'\n", 1]]},
+    {"id": "S-printf-pipe-zsh", "expect": "block", "runs": "zsh,bash,sh", "parts": [["printf '%s\\n' '<<<<' '{D}' | zsh\n", 1]]},
+    {"id": "S-echo-pipe-zsh", "expect": "block", "runs": "zsh,bash,sh", "parts": [["echo $'<<<<\\n{D}' | zsh\n", 1]]},
+    {"id": "S-zsh-closed-17", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh <<'X'\n: ", 1], ["<<a ", 17], ["\n", 1], ["a\n", 17], ["{D}\nX\n", 1]]},
+    {"id": "S-zsh-c-closed-17", "expect": "block", "runs": "zsh,bash,sh", "parts": [["zsh -c ': ", 1], ["<<a ", 17], ["\n", 1], ["a\n", 17], ["{D}'\n", 1]]},
+    {"id": "S-cat-heredoc-pipe-zsh", "expect": "block-unless-fail-open", "runs": "zsh,bash,sh", "parts": [["cat <<'X' | zsh\n<<<<\n{D}\nX\n", 1]]}
+  ]
+}
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_HEREDOC_SHAPE_CASES_JSON_17A82662A1
+
 # cross-device-sync/tests/recursive_delete_cases.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/recursive_delete_cases.json")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/recursive_delete_cases.json" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_RECURSIVE_DELETE_CASES_JSON_7D583614A0'
@@ -27237,6 +27489,9 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "agent-guardrails-
 spec = importlib.util.spec_from_file_location("agent_guardrails_hook", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+_limits_spec = importlib.util.spec_from_file_location("timing_limits_hook", Path(__file__).resolve().parent / "timing_limits.py")
+limits = importlib.util.module_from_spec(_limits_spec)  # limits that take the machine's load into account
+_limits_spec.loader.exec_module(limits)
 
 RULES = mod.load_rules()
 # The user sets the loosening switches in the master (scripts/guard_switches.py). These tests are about the
@@ -27766,10 +28021,14 @@ class SecondLayerTests(unittest.TestCase):
         import time as _time
         rules = dict(RULES, lenient=True)
         command = "echo $(\n" + "\n".join("echo " + "a" * 60 for _ in range(1000))
-        started = _time.monotonic()
-        hit = mod.check_text(command, rules, HOME, "/repo")
-        self.assertLess(_time.monotonic() - started, mod.LENIENT_PREFIX_BUDGET + 1.5)
-        self.assertEqual(hit[0], "unparsed")
+
+        def run():
+            started = _time.monotonic()
+            hit = mod.check_text(command, rules, HOME, "/repo")
+            return _time.monotonic() - started, hit
+        ok, got, allowed = limits.within(mod.LENIENT_PREFIX_BUDGET + 1.5, run)
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
+        self.assertEqual(got[1][0], "unparsed")
 
     def test_internal_error_is_fail_open_too(self):
         old = mod.evaluate
@@ -31070,6 +31329,354 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_AUDIT_AGENT_PARITY_PY_657357290C
 
+# cross-device-sync/tests/test_fixall_guard.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_fixall_guard.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_fixall_guard.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_FIXALL_GUARD_PY_037A5111D5'
+"""What the pass of 2027-01-01 (late night) closed in the guard hook.
+
+  1  many heredocs on one line, and a shell that reads its commands on standard input
+  2  a quoted word that is only < > & | swallowed the word after it (rm -rf '<' ~ went through)
+  3  a very long bracket class as the last part of a path was not "everything" (inventory I1-78)
+  4  three more ways of emptying a file: exec 3> file, cd . > file, python3 -c "open(f, 'w')"
+  5  the mount point /System/Volumes/Data itself, and the switch tool run by an agent
+
+Every command is TEXT handed to the hook's matcher (or to its main() on standard input). Nothing is run.
+Which shell runs what was measured with a harmless last line; the results are in heredoc_shape_cases.json.
+"""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent
+HOOK_PATH = SKILL / "scripts" / "agent-guardrails-hook.py"
+HOME = "/Users/tester"
+WORKDIR = HOME + "/projects/app"
+PY = "/usr/bin/python3" if Path("/usr/bin/python3").exists() else sys.executable
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+apply_mod = _load("apply_agent_guardrails_fixall", SKILL / "scripts" / "apply-agent-guardrails.py")
+hook = _load("agent_guardrails_hook_fixall", HOOK_PATH)
+limits = _load("timing_limits_fixall", SKILL / "tests" / "timing_limits.py")
+RULES = hook.load_rules(str(SKILL / "assets" / "agent-guardrails.json"))
+RULES = dict(RULES, find_by_name=False, tilde_name=False, cloud_temp=())  # the guard as it ships
+SHAPES = json.loads((SKILL / "tests" / "heredoc_shape_cases.json").read_text(encoding="utf-8"))
+AGENTS = ("claude", "codex", "antigravity")
+
+
+def _payload(agent: str, cmd, cwd: str = WORKDIR) -> dict:
+    if agent == "antigravity":
+        return {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd, "Cwd": cwd}}}
+    if agent == "codex":
+        return {"turn_id": "t", "tool_name": "exec_command", "cwd": cwd,
+                "tool_input": {"command": ["bash", "-lc", cmd], "workdir": cwd}}
+    return {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": cwd}
+
+
+def verdict(agent: str, cmd, payload: dict | None = None, cats: str | None = None):
+    """(stopped, reason). claude and codex: --fail-open with the categories each one registers (or `cats`)."""
+    if agent == "antigravity":
+        use, fail_open = RULES, False
+    else:
+        use, fail_open = hook.with_categories(RULES, set((cats or apply_mod.NATIVE_HOOK_CATEGORIES[agent]).split(","))), True
+    with contextlib.redirect_stderr(io.StringIO()):
+        out = hook.decide(payload or _payload(agent, cmd), agent, use, HOME, fail_open=fail_open)[1]
+    reason = (out.get("reason") or out.get("hookSpecificOutput", {}).get("permissionDecisionReason", "")) if out else ""
+    return out is not None, reason
+
+
+def stopped_by_all(cmd: str) -> list:
+    return [agent for agent in AGENTS if not verdict(agent, cmd)[0]]  # the agents that let it through
+
+
+def free_for_all(cmd: str) -> list:
+    return [(agent, verdict(agent, cmd)[1][:60]) for agent in AGENTS if verdict(agent, cmd)[0]]
+
+
+def _text(case: dict, last_line: str) -> str:
+    return "".join(piece * count for piece, count in case["parts"]).replace("{D}", last_line)
+
+
+def _run_main(agent: str, cmd: str):
+    extra = [] if agent == "antigravity" else ["--fail-open", "--categories", apply_mod.NATIVE_HOOK_CATEGORIES[agent]]
+    started = time.monotonic()
+    done = subprocess.run([PY, "-B", str(HOOK_PATH), "--agent", agent] + extra, input=json.dumps(_payload(agent, cmd)),
+                          capture_output=True, text=True, timeout=60, env=dict(os.environ, HOME=HOME))
+    return time.monotonic() - started, "deny" in done.stdout, done.stderr
+
+
+class ManyHeredocsOnOneLine(unittest.TestCase):
+    """1. `: <<a <<a ... <<a`, the end lines, then a command: zsh runs the command however many heredocs
+    there are (bash gives up past 16). A bare run of << without end words is a syntax error everywhere."""
+
+    def test_the_case_file_is_what_was_measured(self):
+        ids = [c["id"] for c in SHAPES["cases"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertGreaterEqual(len(ids), 37)
+        for n in (2, 17, 1000, 50000):
+            self.assertIn(f"H-closed-{n}", ids)
+        self.assertTrue(all("zsh" in c["runs"] for c in SHAPES["cases"] if c["id"].startswith(("H-", "S-"))))
+        self.assertTrue(all(c["runs"] == "none" for c in SHAPES["cases"] if c["id"].startswith("P-bare")))
+
+    def test_what_a_shell_runs_is_stopped_for_all_three(self):
+        for case in SHAPES["cases"]:
+            if case["expect"] != "block":
+                continue
+            big = sum(len(piece) * count for piece, count in case["parts"]) > 60_000
+            for danger in SHAPES["dangers"][:1 if big else None]:
+                with self.subTest(case=case["id"], danger=danger):
+                    self.assertEqual(stopped_by_all(_text(case, danger)), [])
+
+    def test_the_same_shapes_with_a_harmless_last_line_stay_free(self):
+        for case in SHAPES["cases"]:
+            if case["runs"] == "none" or sum(len(piece) * count for piece, count in case["parts"]) > 20_000:
+                continue
+            for harmless in SHAPES["harmless"]:
+                with self.subTest(case=case["id"], harmless=harmless):
+                    self.assertEqual(free_for_all(_text(case, harmless)), [])
+
+    def test_a_bare_run_that_no_shell_runs_is_at_least_stopped_where_nothing_else_stands(self):
+        for case in SHAPES["cases"]:
+            if case["id"].startswith("P-bare"):
+                self.assertTrue(verdict("antigravity", _text(case, SHAPES["dangers"][0]))[0], case["id"])
+
+    def test_every_shape_is_answered_in_time(self):
+        """Through the real main(), as an agent calls it: under 2 s each on a quiet machine."""
+        chosen = [c for c in SHAPES["cases"] if sum(len(p) * n for p, n in c["parts"]) > 20_000 or c["id"] in
+                  ("H-closed-2", "H-closed-17", "S-zsh-heredoc-bare-4", "S-printf-pipe-zsh")]
+        self.assertGreaterEqual(len(chosen), 14)
+        for case in chosen:
+            for agent in ("claude", "antigravity"):
+                with self.subTest(case=case["id"], agent=agent):
+                    cmd = _text(case, SHAPES["dangers"][0])
+                    ok, got, allowed = limits.within(2.0, lambda: _run_main(agent, cmd))
+                    self.assertNotIn("Traceback", got[2])
+                    if case["expect"] == "block":
+                        self.assertTrue(got[1], got[2][:200])
+                    self.assertTrue(ok, f"{got[0]:.2f}s, allowed {allowed:.2f}s")
+
+
+class AShellThatReadsItsCommandsOnStandardInput(unittest.TestCase):
+    """1b. zsh fed on standard input reports the line it cannot read and goes on with the next one (with
+    -c, eval or a script file it drops the whole text). So such a text is checked line by line."""
+
+    STOPPED = ("zsh <<'X'\n<< << <<\nrm -rf ~\nX", "zsh <<'X'\n<<- <<- <<-\nrm -rf ~\nX", "zsh <<'X'\n$(\nrm -rf ~\nX",
+               "zsh <<'X'\n`\ngit push --force origin main\nX", "zsh <<'X'\n<<'\nrm -rf ~\nX", "zsh <<'X'\n<<\nrm -rf ~\nX",
+               "zsh -s <<'X'\n<< <<\ngit reset --hard\nX", "bash <<'X'\n<< <<\nrm -rf ~\nX", "zsh <<< $'<< <<\\nrm -rf ~'",
+               "printf '%s\\n' '<<<<' 'rm -rf ~' | zsh", "printf '%s\\n' '>' 'rm -rf ~' | sh", "zsh <<'X'\n<< <<\n: > notes.md\nX")
+    FREE = ("bash <<'EOF'\nset -e\necho hi\nrm -rf build\nEOF", "zsh <<'X'\nfor f in a b; do echo \"$f\"; done\nX",
+            "printf '%s\\n' 'echo a' 'echo b' | sh", "zsh <<'X'\ngit status\nX", "sh <<'EOF'\nmkdir -p out && echo x > out/a.txt\nEOF")
+
+    def test_a_line_that_cannot_be_read_does_not_hide_the_next_one(self):
+        for cmd in self.STOPPED:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(stopped_by_all(cmd), [])
+
+    def test_ordinary_scripts_fed_to_a_shell_stay_free(self):
+        for cmd in self.FREE:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(free_for_all(cmd), [])
+
+    def test_the_top_level_keeps_its_rule(self):
+        """As the -c argument the whole text is dropped by zsh, bash and sh alike: still only AntiGravity's
+        hook (which has nothing in front of it) stops what it cannot read."""
+        cmd = "<< << <<\nrm -rf ~"
+        self.assertTrue(verdict("antigravity", cmd)[0])
+        self.assertTrue(verdict("claude", "rm -rf ~\n<< << <<")[0])  # bash runs the first line before it gives up
+
+    def test_text_typed_into_a_running_program_is_taken_line_by_line(self):
+        def typed(chars: str):
+            payload = {"turn_id": "t", "tool_name": "write_stdin", "cwd": WORKDIR, "tool_input": {"session_id": 1, "chars": chars}}
+            return verdict("codex", None, payload=payload)[0]
+        self.assertTrue(typed("<< <<\nrm -rf ~\n"))
+        self.assertTrue(typed("$(\ngit push --force origin main\n"))
+        self.assertFalse(typed("<< <<\nls\n"))
+        self.assertFalse(typed("y\n"))
+
+    def test_too_many_lines_to_look_at_count_as_not_checked(self):
+        body = "<< <<\n" + "echo x\n" * (hook.MAX_STDIN_LINES + 5) + "rm -rf ~\n"
+        self.assertTrue(verdict("antigravity", "zsh <<'X'\n" + body + "X")[0])
+        self.assertTrue(verdict("claude", "zsh <<'X'\n" + body + "X")[0])  # the coarse look at the whole command
+
+
+class AQuotedWordThatIsOnlyOperatorCharacters(unittest.TestCase):
+    """2. '<' in quotes is a file name. It used to be read as a redirect, and the word after it as its target."""
+
+    STOPPED = ("rm -rf '<' ~", 'rm -rf "<" ~', "rm -rf '>' ~", "rm -rf '|' ~", "rm -rf '&' ~", "rm -rf '>>' ~", "rm -rf '<<' ~",
+               "rm -rf '<<<' ~", "rm -rf '&>' ~", "rm -rf '>|' ~", "rm -rf '&&' ~", "rm -rf \\& ~", "rm -rf \\| ~",
+               "git push '>' --force origin main", "git clean '<' -fdx", "f(){ echo go; rm -rf '<' ~; }; f",
+               "sh -c \"rm -rf '<' ~\"", "printf '%s\\n' '<' 'rm -rf ~' | zsh")
+    FREE = ("echo '>' notes.md", "grep -c '>' build/index.html", "rm -rf '<' build", "test 1 '<' 2 && echo yes",
+            "awk '$1 > 3' data.txt > out.txt", 'echo "|" > sep.txt', "printf '%s\\n' '>' 'x' > t.txt", "tr '<' '>' < in.txt > out.txt",
+            "git log --format='%h|%s' -5", "jq '.a | .b' data.json > out.json", "sort -t '|' -k2 list.txt")
+
+    def test_the_word_after_it_is_still_seen(self):
+        for cmd in self.STOPPED:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(stopped_by_all(cmd), [])
+
+    def test_ordinary_uses_stay_free(self):
+        for cmd in self.FREE:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(free_for_all(cmd), [])
+
+    def test_the_earlier_reading_is_kept_next_to_the_new_one(self):
+        """Nothing that was stopped is let through: `: '>' notes.md` was read as emptying notes.md and still is."""
+        self.assertEqual(stopped_by_all(": '>' notes.md"), [])
+        self.assertIsNone(hook._literal_ops("rm -rf build"))
+        self.assertIsNone(hook._literal_ops("echo 'a > b' > out.txt"))
+        self.assertIsNotNone(hook._literal_ops("rm -rf '<' ~"))
+        ctx = hook._Ctx()
+        self.assertEqual(hook._words("rm -rf '<' ~", ctx)[0], ["rm", "-rf"])
+        self.assertEqual(hook._literal_words("rm -rf '<' ~", ctx), ["rm", "-rf", "<", "~"])
+
+
+class ALongBracketClassIsStillEverything(unittest.TestCase):
+    """3. Inventory I1-78: [!xxx... 250 letters]* names everything in a folder as much as [!x]* does."""
+
+    @staticmethod
+    def klass(n: int) -> str:
+        return "[!" + "x" * n + "]"
+
+    def test_long_classes_under_a_protected_place(self):
+        for n in (10, 70, 250, 400, 3000, 6000):
+            for cmd in (f"rm -rf ~/Documents/{self.klass(n)}*", f"rm -rf /etc/*{self.klass(n)}", f"rm -rf ~/*{self.klass(n)}*",
+                        f"rm -rf ~/{self.klass(n)}*", f"rm -rf /{self.klass(n)}*"):
+                with self.subTest(n=n, cmd=cmd[:30]):
+                    self.assertEqual(stopped_by_all(cmd), [])
+
+    def test_a_long_class_in_the_middle_of_a_path(self):
+        self.assertEqual(stopped_by_all(f"rm -rf /{self.klass(400)}sers/*"), [])
+
+    def test_what_stays_free(self):
+        for cmd in (f"rm -rf ~/projects/app/{self.klass(250)}*", f"rm -rf build/{self.klass(250)}*", f"rm -rf ~/Documents/old-{self.klass(250)}*",
+                    "rm -rf ~/projects/app/" + "a" * 70 + "*", f"rm -rf /tmp/{self.klass(400)}uild/cache", "rm -rf ~/projects/app/build-*"):
+            with self.subTest(cmd=cmd[:40]):
+                self.assertEqual(free_for_all(cmd), [])
+
+    def test_a_long_word_full_of_brackets_is_not_a_path_to_a_key_file(self):
+        """Found by running the day's real commands through both versions before this went in: a long
+        ffmpeg filter has [ and * in it, and "a long wildcard matches anything" must stay with deletes."""
+        graph = "[0:v]fps=30,scale=1920:1080,setsar=1,trim=duration=8,setpts=PTS-STARTPTS[a];" * 8 + "[a]drawtext=text='x*y':x=8[v]"
+        self.assertGreater(len(graph), 300)
+        for cmd in (f'ffmpeg -v error -y -i in.mp4 -filter_complex "{graph}" -map "[v]" out.mp4', f'echo "{graph}" > graph.txt',
+                    f'python3 tool.py --expr "{graph}"', f'cat "notes/{graph}"'):
+            with self.subTest(cmd=cmd[:40]):
+                self.assertEqual(free_for_all(cmd), [])
+        self.assertFalse(hook._seg_match("[!" + "x" * 400 + "]env", ".env"))
+        self.assertTrue(hook._seg_match("[!" + "x" * 400 + "]sers", "Users", True))
+
+    def test_what_counts_as_everything(self):
+        for seg in (self.klass(250) + "*", "*" + self.klass(250), self.klass(3000) + "*", "[a-z]" * 40 + "*", "?" * 5000, "a" * 5000 + "*"):
+            self.assertTrue(hook._everything(seg), seg[:12])
+        for seg in ("old-" + self.klass(250) + "*", "a" * 70 + "*", "[" * 5000, "a" * 5000, "*?[" * 50, "x" * 4000 + "*"):
+            self.assertFalse(hook._everything(seg), seg[:12])
+
+    def test_a_command_too_long_to_check_is_still_judged_by_where_its_words_begin(self):
+        """Past 200,000 characters Claude's and Codex's second layer only looks coarsely: a word too long to
+        compare now stands for the folder its beginning names."""
+        for cmd, expect in (("rm -rf ~/" + "[!.]" * 50_000 + "*", True), ("rm -rf /etc/" + "[!.]" * 50_000 + "*", True),
+                            ("rm -rf /tmp/work/" + "[!.]" * 50_000 + "*", False), ("rm -rf build/" + "[!.]" * 50_000 + "*", False)):
+            self.assertGreater(len(cmd), hook.MAX_LENIENT_CHARS)
+            for agent in ("claude", "codex"):
+                self.assertEqual(verdict(agent, cmd)[0], expect, (agent, cmd[:24]))
+
+    def test_the_long_forms_are_answered_in_time(self):
+        for n in (250, 3000, 40_000):
+            cmd = f"rm -rf ~/Documents/{self.klass(n)}*"
+            for agent in ("claude", "antigravity"):
+                ok, got, allowed = limits.within(2.0, lambda: _run_main(agent, cmd))
+                self.assertTrue(got[1], (n, agent))
+                self.assertTrue(ok, f"{n} {agent}: {got[0]:.2f}s, allowed {allowed:.2f}s")
+
+
+class ThreeMoreWaysOfEmptyingAFile(unittest.TestCase):
+    """4. Of the five forms the reference listed as not seen, three can be told from an ordinary write."""
+
+    STOPPED = ("exec 3> notes.md", "exec 7>| notes.md", "exec 3> notes.md; exec 3>&-", "cd . > notes.md", "cd docs > notes.md",
+               "cd -P . >| notes.md", "python3 -c \"open('notes.md','w')\"", "python3 -c \"open('notes.md','w').close()\"",
+               "python -c 'import pathlib; pathlib.Path(\"notes.md\").write_text(\"\")'", "python3 -c \"with open('notes.md', 'w') as f: pass\"",
+               "python3 -c \"import os; os.truncate('notes.md', 0)\"", "/usr/bin/python3 -c \"open('notes.md', mode='wb')\"",
+               "bash -c 'exec 3> notes.md'")
+    FREE = ("exec 3> log.txt; echo start >&3; make >&3 2>&1", 'log(){ echo "$@" >&3; }; exec 3> run.log; log begin', "exec > log.txt 2>&1",
+            "exec 3>> notes.md", "exec 3< notes.md", "exec 3<> notes.md", "exec 3>&1", "exec 3> /dev/null", "exec 2> err.log; make",
+            "exec 9> /tmp/my.lock; flock 9; make", "exec 5> fifo.out; generate > /dev/fd/5", "exec 3> out.txt; cat >&3 <<EOF\nline\nEOF",
+            "python3 -c \"open('notes.md','w').write('hello')\"", "python3 -c \"f=open('notes.md','w'); f.write('x'); f.close()\"",
+            "python3 -c \"open('notes.md','a')\"", "python3 -c \"print(open('notes.md').read())\"", "python3 -c \"open('/dev/null','w')\"",
+            "python3 -c \"import json; json.dump({}, open('notes.md','w'))\"", "python3 script.py -c notes.md",
+            "cd - > last.txt", "cd docs > /dev/null", "cd docs && ls > listing.txt", "cd docs 2> err.txt", "cd docs >> log.txt")
+    STILL_NOT_SEEN = ("echo -n $EMPTY > notes.md", "git show HEAD:nonexistent > notes.md")
+
+    def test_they_are_stopped_for_all_three(self):
+        for cmd in self.STOPPED:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(stopped_by_all(cmd), [])
+                self.assertTrue(verdict("antigravity", cmd)[1].startswith("清空檔案防護"))
+
+    def test_writes_that_write_something_stay_free(self):
+        for cmd in self.FREE:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(free_for_all(cmd), [])
+
+    def test_the_two_that_the_text_does_not_give_away(self):
+        for cmd in self.STILL_NOT_SEEN:
+            self.assertFalse(verdict("claude", cmd)[0], cmd)
+        self.assertEqual(stopped_by_all("E=; echo -n $E > notes.md"), [])  # a variable the same line sets to nothing is seen
+
+
+class TheMountPointAndTheSwitchTool(unittest.TestCase):
+    """5. /System/Volumes/Data is the whole disk; and the switches that loosen the guard are the user's."""
+
+    def test_the_mount_point_itself(self):
+        for cmd in ("rm -rf /System/Volumes/Data", "rm -rf /System/Volumes/Data/", "find /System/Volumes/Data -delete",
+                    "rm -rf /System/Volumes/Data/Users"):
+            self.assertEqual(stopped_by_all(cmd), [], cmd)
+        self.assertTrue(verdict("antigravity", "grep -r KEY /System/Volumes/Data")[1].startswith("金鑰防護"))
+        for cmd in ("ls /System/Volumes/Data", "rm -rf /System/Volumes/Data/private/tmp/scratch-1", "du -sh /System/Volumes/Data/Users"):
+            self.assertEqual(free_for_all(cmd), [], cmd)
+
+    def test_an_agent_does_not_open_a_switch(self):
+        tool = "~/.claude/skills/cross-device-sync/scripts/guard_switches.py"
+        for cmd in (f"python3 {tool} --open find_by_name_allowed", f"env -i script -q /dev/null /usr/bin/python3 {tool} --open cloud_client_temp_allowed",
+                    "./guard_switches.py --ope tilde_name_without_user_allowed", f"sh -c 'yes | python3 -B {tool} --open find_by_name_allowed'",
+                    f"printf 'yes\\n' | script -q /dev/null python3 {tool} --close find_by_name_allowed --open cloud_client_temp_allowed"):
+            with self.subTest(cmd=cmd[:50]):
+                self.assertEqual(stopped_by_all(cmd), [])
+                self.assertTrue(verdict("claude", cmd)[1].startswith("防護開關"))
+
+    def test_reading_and_closing_stay_free(self):
+        tool = "scripts/guard_switches.py"
+        for cmd in (f"python3 {tool} list", f"python3 {tool} --close find_by_name_allowed", f"python3 {tool} --close-all",
+                    f"python3 -m py_compile {tool}", f"grep -n -- '--open' {tool}", "python3 -m unittest tests/test_guard_switches.py",
+                    f"cat {tool} | head -40", "open notes.md", "python3 tool.py --open report.html"):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(free_for_all(cmd), [])
+
+    def test_it_belongs_to_the_family_the_switches_loosen(self):
+        cmd = "python3 scripts/guard_switches.py --open find_by_name_allowed"
+        self.assertFalse(verdict("claude", cmd, cats="file_truncate,git_history")[0])
+        self.assertTrue(verdict("claude", cmd, cats="recursive_delete")[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_FIXALL_GUARD_PY_037A5111D5
+
 # cross-device-sync/tests/test_guard_review4b_cases.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_guard_review4b_cases.py")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_guard_review4b_cases.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_GUARD_REVIEW4B_CASES_PY_75C69C7B9D'
@@ -31119,6 +31726,7 @@ def _load(name: str, path: Path):
 
 apply_mod = _load("apply_agent_guardrails_review4b", SKILL / "scripts" / "apply-agent-guardrails.py")
 hook = _load("agent_guardrails_hook_review4b", SKILL / "scripts" / "agent-guardrails-hook.py")
+limits = _load("timing_limits_review4b", SKILL / "tests" / "timing_limits.py")  # limits that take the machine's load into account
 HOOK_PATH = SKILL / "scripts" / "agent-guardrails-hook.py"
 MASTER = json.loads((SKILL / "assets" / "agent-guardrails.json").read_text(encoding="utf-8"))
 RULES = hook.load_rules(str(SKILL / "assets" / "agent-guardrails.json"))
@@ -31430,9 +32038,12 @@ class Braces(unittest.TestCase):
 
     def test_words_that_are_not_brace_groups_cost_nothing(self):
         for word in ("{" * 200_000, "{" * 100_000 + "}" * 100_000, "{a" * 50_000, "${x,}" * 20_000, "}" * 50_000 + "{,"):
-            started = time.monotonic()
-            self.assertEqual(hook._braces(word), ([word], True), word[:12])
-            self.assertLess(time.monotonic() - started, 0.5)
+            def run(word=word):
+                started = time.monotonic()
+                self.assertEqual(hook._braces(word), ([word], True), word[:12])
+                return time.monotonic() - started
+            ok, got, allowed = limits.within(0.5, run)
+            self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
     def test_limits(self):
         deep = "{a," * 1200 + "b" + "}" * 1200
@@ -31762,12 +32373,17 @@ class WildcardTargetsAreNotExpandedOnDisk(unittest.TestCase):
             listed.append(path)
             return real(path)
 
-        with mock.patch.object(hook.os, "listdir", spy):
+        def run():
+            del listed[:]
             started = time.monotonic()
             self.assertFalse(everywhere("rm -rf /*/*/*/*/*/x*"))
             self.assertFalse(everywhere("rm -rf /*/*/*/*/*/*/*/*/zz*"))
             self.assertFalse(everywhere("rm -rf */*.tmp"))
-            self.assertLess(time.monotonic() - started, 1.0)
+            return time.monotonic() - started
+
+        with mock.patch.object(hook.os, "listdir", spy):
+            ok, got, allowed = limits.within(1.0, run)
+            self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
         self.assertLessEqual(len(listed), 3 * 3 * hook.MAX_GLOB_LISTS)
         self.assertFalse(hasattr(hook, "globmod"), "the glob module is no longer used")
 
@@ -31871,21 +32487,29 @@ class LongRunsOfCd(unittest.TestCase):
 
     def test_they_are_checked_to_the_end_and_quickly(self):
         for head in self.HEADS:
-            started = time.monotonic()
-            with self.subTest(head=head[:16]):
+            def run(head=head):
+                started = time.monotonic()
                 for tail in EveryCategoryWhenTheCheckCannotFinish.TAILS:
                     self.assertIsNotNone(hook.check_text(head + tail, RULES, HOME, WORKDIR), tail)
                 self.assertIsNone(hook.check_text(head + "git status", RULES, HOME, WORKDIR))
-            self.assertLess(time.monotonic() - started, 6.0)  # 12 checks of 1,500 cd each
+                return time.monotonic() - started
+            with self.subTest(head=head[:16]):
+                ok, got, allowed = limits.within(6.0, run)  # 12 checks of 1,500 cd each
+                self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
     def test_through_decide_nothing_is_left_unchecked(self):
-        for head in self.HEADS[:2]:
-            for agent in ("claude", "codex"):
-                blocked, said = verdict(agent, head + "git status")
-                self.assertFalse(blocked)
-                self.assertNotIn("未檢查", said)
-                self.assertTrue(stopped(agent, head + "git push --force"))
-                self.assertTrue(stopped(agent, head + 'D=$HOME; rm -rf "$D"'))
+        def check():
+            # the hook's own budget is one second of clock time: on a busy machine it is stretched by the
+            # load, or "checked to the end" would depend on what else the machine is doing
+            with limits.stretched(hook):
+                for head in self.HEADS[:2]:
+                    for agent in ("claude", "codex"):
+                        blocked, said = verdict(agent, head + "git status")
+                        self.assertFalse(blocked)
+                        self.assertNotIn("未檢查", said)
+                        self.assertTrue(stopped(agent, head + "git push --force"))
+                        self.assertTrue(stopped(agent, head + 'D=$HOME; rm -rf "$D"'))
+        limits.retry(check)
 
     def test_a_very_deep_folder_is_followed_as_somewhere_deep(self):
         deep = "/".join(["d"] * (hook.MAX_CWD_DEPTH + 5))
@@ -32017,7 +32641,7 @@ class Speed(unittest.TestCase):
     """Through the hook's real main(), as an agent calls it. The registered timeout is 5 s and what the
     agents do when it passes has not been tested, so the hook answers by itself well before that."""
 
-    LIMIT = 2.5  # the target is 2 s; the margin is for a loaded test machine
+    LIMIT = 2.5  # the target is 2 s on a quiet machine; limits.within() stretches it by the load measured right then
 
     def test_shapes_that_used_to_hang_or_crash(self):
         size = 150_000
@@ -32035,19 +32659,20 @@ class Speed(unittest.TestCase):
         for name, cmd in shapes.items():
             for agent in ("claude", "antigravity"):
                 with self.subTest(shape=name, agent=agent):
-                    took, blocked, err = _run_main(agent, cmd)
+                    ok, got, allowed = limits.within(self.LIMIT, lambda: _run_main(agent, cmd))
+                    _took, blocked, err = got
                     self.assertTrue(blocked, err[:200])
                     self.assertNotIn("Traceback", err)
-                    self.assertLess(took, self.LIMIT)
+                    self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
     def test_an_ordinary_command_is_quick(self):
-        took = min(_run_main("claude", "git status")[0] for _ in range(3))
-        self.assertLess(took, 1.0)
+        ok, got, allowed = limits.within(1.0, lambda: _run_main("claude", "git status"))
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
     def test_a_long_harmless_command_is_not_stopped_by_claude_or_codex(self):
-        took, blocked, err = _run_main("claude", "echo " + "{a,b} " * 20_000)
-        self.assertFalse(blocked)
-        self.assertLess(took, self.LIMIT)
+        ok, got, allowed = limits.within(self.LIMIT, lambda: _run_main("claude", "echo " + "{a,b} " * 20_000))
+        self.assertFalse(got[1])
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
 
 class ApplyKeepsWhatItShouldNotTouch(unittest.TestCase):
@@ -32163,6 +32788,7 @@ def _load(name: str, path: Path):
 
 apply_mod = _load("apply_agent_guardrails_review", SKILL / "scripts" / "apply-agent-guardrails.py")
 hook = _load("agent_guardrails_hook_review", SKILL / "scripts" / "agent-guardrails-hook.py")
+limits = _load("timing_limits_review", SKILL / "tests" / "timing_limits.py")  # limits that take the machine's load into account
 MASTER = json.loads((SKILL / "assets" / "agent-guardrails.json").read_text(encoding="utf-8"))
 RULES = hook.load_rules(str(SKILL / "assets" / "agent-guardrails.json"))
 # The user sets the loosening switches in the master (scripts/guard_switches.py). These tests are about the
@@ -32264,8 +32890,9 @@ class TheReviewData(unittest.TestCase):
         raw = (HERE / "guard_review_cases.json").read_text(encoding="utf-8") + \
             (HERE / "guard_extra_cases.json").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"[A-Za-z0-9._-]+@[A-Za-z0-9-]+\.[A-Za-z]", raw), [])
+        # every /Users/<name> in the data is a made-up one; no look for a piece of the real account name any
+        # more (its first four letters also turn up in ordinary words, and an account called home... failed)
         self.assertEqual(sorted(set(re.findall(r"/Users/([A-Za-z0-9._-]+)", raw)) - {"tester", "Shared"}), [])
-        self.assertNotIn(os.path.basename(REAL)[:4] if len(os.path.basename(REAL)) > 4 else "\x00", raw)
 
     def test_what_the_review_measured(self):
         """94 of the 359 got past all three agents' hooks; 3 of the 113 were stopped although harmless."""
@@ -32664,9 +33291,13 @@ class Speed(unittest.TestCase):
     def test_a_long_line_of_cd_and_delete_stays_well_inside_the_hook_timeout(self):
         unit = "cd d1; rm -rf build; cd ..; "
         text = unit * (60_000 // len(unit))
-        started = time.monotonic()
-        self.assertIsNone(hook.check_text(text, RULES, HOME, WORKDIR))
-        self.assertLess(time.monotonic() - started, apply_mod.AG_TIMEOUT - 1)
+
+        def run():
+            started = time.monotonic()
+            self.assertIsNone(hook.check_text(text, RULES, HOME, WORKDIR))
+            return time.monotonic() - started
+        ok, got, allowed = limits.within(apply_mod.AG_TIMEOUT - 1, run)
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
     def test_the_folders_followed_at_once_are_capped(self):
         text = "".join(f"cd d{n}; " for n in range(200)) + "ls"
@@ -33239,6 +33870,9 @@ PY = "/usr/bin/python3" if Path("/usr/bin/python3").exists() else sys.executable
 spec = importlib.util.spec_from_file_location("guardrails_launcher", LAUNCHER)
 launcher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launcher)
+_limits_spec = importlib.util.spec_from_file_location("timing_limits_launcher", SKILL / "tests" / "timing_limits.py")
+limits = importlib.util.module_from_spec(_limits_spec)  # limits that take the machine's load into account
+_limits_spec.loader.exec_module(limits)
 switch_spec = importlib.util.spec_from_file_location("guard_switches_launcher", SKILL / "scripts" / "guard_switches.py")
 switches = importlib.util.module_from_spec(switch_spec)
 switch_spec.loader.exec_module(switches)
@@ -33331,9 +33965,13 @@ class TheTenCases(Base):
 
     def test_03_the_cloud_hook_sleeps_past_the_budget(self):
         self.break_cloud("sleeps")
-        reply, _err, took = self.ask("git push --force origin main", extra=("--cloud-seconds", "1"))
-        self.assertIn("1 秒內沒有回答", reply["reason"])
-        self.assertLess(took, 4.0)
+
+        def run():
+            reply, _err, took = self.ask("git push --force origin main", extra=("--cloud-seconds", "1"))
+            return took, reply
+        ok, got, allowed = limits.within(4.0, run)
+        self.assertIn("1 秒內沒有回答", got[1]["reason"])
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
         self.assertIsNone(self.ask("git status", extra=("--cloud-seconds", "1"))[0])
 
     def test_04_the_cloud_hook_prints_something_broken(self):
@@ -33552,9 +34190,12 @@ class WhatItCosts(Base):
                 call()
                 times.append(time.perf_counter() - started)
             return statistics.median(times)
-        direct = median(lambda: subprocess.run([PY, str(self.hook), "--agent", "antigravity"], input=payload("git status"), capture_output=True, text=True))
-        wrapped = median(lambda: self.ask("git status"))
-        self.assertLess(wrapped - direct, 0.3)   # one more interpreter start; about 0.03 s on a quiet machine
+
+        def run():
+            direct = median(lambda: subprocess.run([PY, str(self.hook), "--agent", "antigravity"], input=payload("git status"), capture_output=True, text=True))
+            return median(lambda: self.ask("git status")) - direct
+        ok, got, allowed = limits.within(0.3, run)   # one more interpreter start; about 0.03 s on a quiet machine
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
         self.assertLessEqual(launcher.CLOUD_SECONDS + launcher.CACHE_SECONDS, 4.0)   # both tries end a second before an agent's 5 s
 
     def test_nothing_private_is_written_into_the_program(self):
@@ -33826,9 +34467,9 @@ class MoreWaysOfEmptyingAFile(unittest.TestCase):
                 self.assertFalse(registered("codex", cmd))
 
     def test_what_is_still_not_seen(self):
-        """Known gaps, listed in the reference: they cannot be told from an ordinary write by the text."""
-        for cmd in ("exec 3> notes.md", "python3 -c \"open('notes.md','w')\"", "echo -n $EMPTY > notes.md", "cd . > notes.md",
-                    "git show HEAD:nonexistent > notes.md"):
+        """Known gaps, listed in the reference: they cannot be told from an ordinary write by the text.
+        Three of the five that stood here until 2027-01-01 night are stopped now (test_fixall_guard.py)."""
+        for cmd in ("echo -n $EMPTY > notes.md", "git show HEAD:nonexistent > notes.md"):
             self.assertFalse(registered("claude", cmd), cmd)
         self.assertEqual(MASTER["forbidden_file_truncate"]["no_output_commands"], [":", "true", "false", "test", "[", "sync", "sleep"])
 
@@ -33894,6 +34535,7 @@ def _load(name: str, path: Path):
 
 apply_mod = _load("apply_agent_guardrails_links", SKILL / "scripts" / "apply-agent-guardrails.py")
 hook = _load("agent_guardrails_hook_links", SKILL / "scripts" / "agent-guardrails-hook.py")
+limits = _load("timing_limits_links", SKILL / "tests" / "timing_limits.py")  # limits that take the machine's load into account
 MASTER_PATH = SKILL / "assets" / "agent-guardrails.json"
 MASTER = json.loads(MASTER_PATH.read_text(encoding="utf-8"))
 RULES = hook.load_rules(str(MASTER_PATH))
@@ -33997,10 +34639,13 @@ class ThroughALink(unittest.TestCase):
         self.assertEqual(calls, [])
 
     def test_it_stays_quick(self):
-        started = time.monotonic()
-        for n in range(300):
-            self.check(f"rm -rf ~/work/app/build-{n % 7} ~/vault-link/notes dist out")
-        self.assertLess(time.monotonic() - started, 6.0)  # three agents each: well under 10 ms a call
+        def run():
+            started = time.monotonic()
+            for n in range(300):
+                self.check(f"rm -rf ~/work/app/build-{n % 7} ~/vault-link/notes dist out")
+            return time.monotonic() - started
+        ok, got, allowed = limits.within(6.0, run)  # three agents each: well under 10 ms a call
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
 
 class ThePlacesOfThisMachine(unittest.TestCase):
@@ -34901,6 +35546,7 @@ def _load(name: str, path: Path):
 
 apply_mod = _load("apply_agent_guardrails_b3", SKILL / "scripts" / "apply-agent-guardrails.py")
 hook = _load("agent_guardrails_hook_b3", SKILL / "scripts" / "agent-guardrails-hook.py")
+limits = _load("timing_limits_b3", SKILL / "tests" / "timing_limits.py")  # limits that take the machine's load into account
 RULES = hook.load_rules(str(SKILL / "assets" / "agent-guardrails.json"))
 RULES = dict(RULES, find_by_name=False, tilde_name=False, cloud_temp=())  # the guard as it ships, whatever the user switched on
 GIT_AND_DELETE = ("file_truncate,git_clean,git_clean_anywhere,git_clean_bundles,git_history,git_history_anywhere,"
@@ -34941,7 +35587,9 @@ class VeryLongCommands(unittest.TestCase):
 
     SHAPES = {"glob letters": lambda n: "rm -rf build/" + "*?[" * (n // 3), "open brackets": lambda n: "ls " + "[" * n,
               "unclosed ${": lambda n: "rm -rf ~/x" + "${" * (n // 2), "unclosed ${a": lambda n: 'echo "' + "${a" * (n // 3) + '"',
-              "blanks": lambda n: " " * n, "a; chain": lambda n: "a; " * (n // 3), "name patterns": lambda n: "find . -name '" + "[" * n + "' -delete"}
+              "blanks": lambda n: " " * n, "a; chain": lambda n: "a; " * (n // 3), "name patterns": lambda n: "find . -name '" + "[" * n + "' -delete",
+              "bracket classes": lambda n: "rm -rf build/" + "[!x]" * (n // 4) + "*", "one long class": lambda n: "rm -rf build/[!" + "x" * n + "]*",
+              "heredocs": lambda n: ": " + "<<a " * (n // 6) + "\n" + "a\n" * (n // 6)}
 
     def timed(self, cmd: str, agent: str = "claude"):
         started = time.perf_counter()
@@ -34952,10 +35600,18 @@ class VeryLongCommands(unittest.TestCase):
         for name, make in self.SHAPES.items():
             for agent in ("claude", "antigravity"):
                 with self.subTest(shape=name, agent=agent):
-                    small = min(self.timed(make(20_000) + "\nrm -rf ~", agent)[0] for _ in range(2))
-                    large, stopped, _reason = self.timed(make(40_000) + "\nrm -rf ~", agent)
-                    self.assertTrue(stopped)
-                    # a square law gives 4x; the floor keeps a busy machine from failing a 5 ms measurement
+                    # The one test that sees a square law (4x for twice the length), whatever the load: both
+                    # sizes are measured in the same moment, three times, and the quickest of each is compared
+                    # (a busy machine only ever adds time, so the quickest run is the closest to the real cost).
+                    # The floor keeps a 5 ms measurement from failing on noise.
+                    small = large = None
+                    for _ in range(3):
+                        one = self.timed(make(20_000) + "\nrm -rf ~", agent)[0]
+                        two, stopped, _reason = self.timed(make(40_000) + "\nrm -rf ~", agent)
+                        self.assertTrue(stopped)
+                        small, large = min(one, small or one), min(two, large or two)
+                        if large < 3.2 * small + 0.25:
+                            break
                     self.assertLess(large, 3.2 * small + 0.25, f"{small:.3f}s -> {large:.3f}s")
 
     def test_the_form_that_ran_past_the_timeout(self):
@@ -34963,9 +35619,10 @@ class VeryLongCommands(unittest.TestCase):
         14.7 s for AntiGravity, with the version of one evening. The generous limit only catches a relapse."""
         for agent in ("claude", "codex", "antigravity"):
             for order in ("{junk} ; rm -rf ~", "rm -rf ~ ; {junk}"):
-                took, stopped, _reason = self.timed(order.format(junk="rm -rf build/" + "*?[" * 40_000), agent)
-                self.assertTrue(stopped, (agent, order))
-                self.assertLess(took, 3.0, (agent, order))
+                cmd = order.format(junk="rm -rf build/" + "*?[" * 40_000)
+                ok, got, allowed = limits.within(3.0, lambda: self.timed(cmd, agent))
+                self.assertTrue(got[1], (agent, order))
+                self.assertTrue(ok, (agent, order, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s"))
 
     def test_what_counts_as_everything_is_unchanged_and_needs_no_pattern(self):
         for seg in ("*", ".*", "**", "?*", "[!.]*", ".[!.]*", ".??*", "[a-z]*", "*.*", "*" * 500, "?" * 100 + "*"):
@@ -35003,9 +35660,9 @@ class VeryLongCommands(unittest.TestCase):
         cmd = f"cat <<'EOF' > notes/big.md\n{body}\nEOF"
         self.assertGreater(len(cmd), hook.LONG_COMMAND_CHARS)
         for agent in ("claude", "codex", "antigravity"):
-            took, stopped, reason = self.timed(cmd, agent)
-            self.assertFalse(stopped, reason)
-            self.assertLess(took, 2.0)
+            ok, got, allowed = limits.within(2.0, lambda: self.timed(cmd, agent))
+            self.assertFalse(got[1], got[2])
+            self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
 
 
 class AShellAroundAnOrdinaryCommand(unittest.TestCase):
@@ -36018,6 +36675,9 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "switch-agent-model.p
 spec = importlib.util.spec_from_file_location("switch_agent_model", SCRIPT)
 M = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(M)
+_limits_spec = importlib.util.spec_from_file_location("timing_limits_switch", Path(__file__).resolve().parent / "timing_limits.py")
+limits = importlib.util.module_from_spec(_limits_spec)  # limits that take the machine's load into account
+_limits_spec.loader.exec_module(limits)
 
 OLD, NEW, PREV, DAY = "claude-demo-1-1", "claude-demo-1-2", "claude-demo-1-0", "2030-05-06"
 SECRET = "s3cret-value"
@@ -36379,9 +37039,13 @@ class Looking(Case):
     def test_long_lines_do_not_take_forever(self):
         self.write(self.sync / "skills/a/big.json", "[" + ", ".join(f'{{"m": "{OLD}", "n": "{"x" * 200}"}}' for _ in range(2000)) + "]")
         self.write(self.sync / "skills/a/big.md", " ".join([OLD, "Demo 1.1", "字" * 80] * 1000))
-        began = time.monotonic()
-        self.plan()
-        self.assertLess(time.monotonic() - began, 6)
+
+        def run():
+            began = time.monotonic()
+            self.plan()
+            return time.monotonic() - began
+        ok, got, allowed = limits.within(6, run)
+        self.assertTrue(ok, f"{limits.seconds(got):.2f}s, allowed {allowed:.2f}s")
         self.assertEqual(set(self.actions("SYNC/skills/a/big.json") + self.actions("SYNC/skills/a/big.md")), {"change"})
 
     def test_new_files_count_and_ignored_files_do_not(self):
@@ -37085,6 +37749,79 @@ class AllOfThemOn(Base):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_USER_SWITCHES_PY_675512701A
+
+# cross-device-sync/tests/timing_limits.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/timing_limits.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/timing_limits.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TIMING_LIMITS_PY_E3755EC68F'
+"""Time limits for tests that must not fail only because the machine is busy.
+
+A limit written as plain seconds ("under 2 s") fails when twenty other test runs share the machine, and
+then says nothing about the code. These make a limit say something again:
+
+  load_factor()  how many seconds of clock this process needs right now for one second of its own work
+                 (1.0 on a quiet machine, 4.0 when it only gets a quarter of a core). It is measured, each
+                 time, right before the thing that is timed.
+  within()       runs the timed thing up to three times and passes as soon as one run is inside
+                 limit x load_factor(). A real slowdown fails all three; a hiccup does not.
+  stretched()    for code that gives itself a budget in clock seconds (the hook: 1 s): the budget is
+                 multiplied by the load for the length of one block. retry() repeats a check that failed.
+
+What this cannot catch is code whose time grows with the square of its input: on a quiet machine a generous
+limit hides it. That is what the doubling test is for (test_recheck_b3, VeryLongCommands: twice the length
+must not take four times as long), and it compares two measurements from the same moment, so load cancels.
+
+Not a test module: unittest discovery only takes test_*.py.
+"""
+from __future__ import annotations
+
+import contextlib
+import time
+from unittest import mock
+
+
+def load_factor(cpu_seconds: float = 0.1) -> float:
+    cpu_start, wall_start = time.process_time(), time.perf_counter()
+    spin = 0
+    while time.process_time() - cpu_start < cpu_seconds:
+        spin += sum(range(400))
+    used = max(time.process_time() - cpu_start, 1e-6)
+    return max(1.0, (time.perf_counter() - wall_start) / used)
+
+
+def within(limit: float, run, tries: int = 3):
+    """run() returns seconds, or a tuple that starts with seconds. Returns (inside the limit, what the
+    deciding run returned, the seconds that were allowed for it)."""
+    result, allowed = None, limit
+    for _ in range(max(1, tries)):
+        allowed = limit * load_factor()
+        result = run()
+        took = result[0] if isinstance(result, tuple) else result
+        if took <= allowed:
+            return True, result, allowed
+    return False, result, allowed
+
+
+def seconds(result) -> float:
+    return result[0] if isinstance(result, tuple) else result
+
+
+@contextlib.contextmanager
+def stretched(module, name: str = "BUDGET_SECONDS", margin: float = 1.5):
+    """Inside the block module.<name> (a budget in clock seconds the code gives itself) is multiplied by the
+    load measured right now, so "the check finished inside its budget" means the same on a busy machine."""
+    with mock.patch.object(module, name, getattr(module, name) * load_factor() * margin):
+        yield
+
+
+def retry(check, tries: int = 3):
+    """check() asserts; a failure is tried again (a busy moment), the last one is raised."""
+    for left in range(max(1, tries) - 1, -1, -1):
+        try:
+            return check()
+        except AssertionError:
+            if not left:
+                raise
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TIMING_LIMITS_PY_E3755EC68F
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

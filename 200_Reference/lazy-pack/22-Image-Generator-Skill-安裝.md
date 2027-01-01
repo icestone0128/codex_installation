@@ -219,7 +219,7 @@ name: image-generator
 description: "觸發：生圖、修圖、圖像提示、教學圖片、封面、插圖、角色、背景、去背素材、縮圖、漫畫分格。"
 metadata:
   short-description: Generate and edit images across three agents
-  version: "1.0.3"
+  version: "1.0.4"
   last-updated: "2027-01-01"
 ---
 
@@ -233,6 +233,7 @@ capability or an approved shared fallback, not an automatic API-key setup.
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 生圖時把風格檔的顏色寫成 Colors 欄的色名描述（例如「深藍主色、淺灰底」），不把色碼表整段貼進提示詞；風格檔沒有生圖用得上的項目就用本技能預設。
 - 例外：選了風格庫裡的風格時，整張照該風格（`core-rules.md`〈個人風格優先序〉的例外）；沒選風格時才照上面的順序。
 
 ## Core Rule
@@ -272,11 +273,14 @@ capability or an approved shared fallback, not an automatic API-key setup.
   require the user to select a model name or configure an API key for this
   route. When it is limited, ask before using Gemini or local Qwen.
 - Claude adapter: use Claude's native image-capable tool when exposed. Without
-  one, new images and edits go through the Codex and Gemini CLI route below
-  (Codex first; Gemini, then local Qwen, only after the user agrees); images that
-  must not be uploaded go through the local edit route (existing image) or the
-  local text-to-image route (new image) when this Mac has them; otherwise use
-  the approved shared image CLI/API or browser/manual route.
+  one, new images and edits go through the Codex and Gemini CLI route below:
+  Codex first; Gemini, then local Qwen as the last fallback, only after the
+  user agrees. That fallback order is for images that may be uploaded.
+  An image that must not be uploaded never enters that route: it goes straight
+  to the local edit route (existing image) or the local text-to-image route
+  (new image), and when this machine has neither, stop and tell the user
+  (see 〈本機改圖〉). Only for uploadable images with no CLI at all, use the
+  approved shared image CLI/API or browser/manual route.
 - AntiGravity adapter: use AntiGravity's native image tool (`generate_image`, with
   its default model); when it is unavailable or limited, ask before
   using the Codex and Gemini CLI route below or local Qwen.
@@ -289,6 +293,7 @@ capability or an approved shared fallback, not an automatic API-key setup.
 
 產出使用者個人或品牌用途的圖像時，先查 `{{SYNC_ROOT}}/knowledge/個人資產索引.md`，
 讀其中列出的視覺識別指標檔取得目前的視覺識別與角色資產（沒有這份索引就跳過）；一般性、非品牌的生圖需求不需要載入。
+怎麼分：會掛使用者的名字、頻道或課程品牌對外的（封面、宣傳圖、頭像、角色）才算；課堂內部用的一般教材插圖不算。
 
 ## When To Use
 
@@ -328,6 +333,10 @@ Route it when any of these holds:
 | A web page for an event, course or product | `landing-page` |
 | A one-page comparison, summary or report | `report-page` |
 
+Two cases stay here: one cover or title picture for a deck (not the deck) is made as a text-free
+base and the title is added in the slide tool; a carousel is generated only when
+`visual-prompt-kit` hands it over with its approval log (`--approval carousel:…`).
+
 Those outputs keep every text block, colour and picture separately editable. Image generation
 still has two jobs in such a piece: exploring directions before the layout is chosen, and the
 text-free base picture that the editable layout places. Say which of the two an image is when
@@ -363,7 +372,9 @@ for wording or spacing: stop regenerating and move it to the editable skill in t
    image. Important text is usually better added later in slides, HTML, Canva,
    or another editor.
 5. After generation, report the useful result and any local path or project
-   placement action that was actually completed.
+   placement action that was actually completed. When the user named no place
+   to save (and `--out` needs one), use the project's task package from
+   `references/imagegen-codex-workflow.md` (Project Placement) and say where it went.
 6. An AI image that goes into a deliverable gets a record next to it (engine,
    prompt, references): read `references/ai-image-record.md`. A set of images that
    must look alike (deck pages, carousel, infographic zone plates) also follows
@@ -437,7 +448,9 @@ python3 {{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_concept_card_app
 
 當使用者提供完整文章並明確要求「知識圖卡」、「盡量全部包含」或「最高密度」時，預設是
 **單張 9:16 直式深度知識圖卡**，不是只放標題、金句與三個摘要的語錄卡。若使用者已指定
-風格，直接沿用；未指定時才由上游視覺提案流程完成風格選擇。
+風格，直接沿用；未指定時才由上游 `visual-prompt-kit` 完成風格選擇。請求直接落在本技能時一樣先轉
+`visual-prompt-kit`：已指定風格只省掉選風格那一步，確認紀錄與 `visual-dna.yaml` 仍然要有，核准閘門跳不過。
+只有題目、沒有文章時先問內容從哪裡來（貼文章，或同意由 Agent 寫一份文字先給使用者看過），不從記憶補料直接生圖。
 
 與〈Layouts that will keep being revised go to an editable skill〉的先後：使用者明確點名要生成的
 知識圖卡時，第一版走本節；交付時說一句「之後改字要整張重畫」。同一張卡第二次回來改字或調
@@ -457,7 +470,7 @@ Prompt；插畫、分隔線、箭頭與小圖示只服務於閱讀順序，不�
 路徑 1／2／參考圖的 1 張、或路徑 3 的 3 張 9:16 圖面示意；使用者確認後才接受完整 Prompt。
 正式生圖前另執行
 `python3 {{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md`（Claude 走 `codex_image.py` 時加
-`--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，計畫、DNA 與確認紀錄會一起驗）。計畫驗證器分兩級：缺少、空白或太短的區塊與欄位（五類各至少 4 個字）、範本原句、`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行）、整個值只有 `{name}`、`[副標]` 這種佔位、「目標比例」沒寫 9:16、閱讀順序少於 6 個字、驗收沒提五類或故事，會擋下（結束碼 1）；「待補」「TODO」「○○○」、步驟後面空白、`{正面, 反面}`、整個值都在 `[ ]` 裡這類只是看起來沒寫完的，印 `WARN` 不擋，走 `--approval` 時也會原樣印出。看到 `WARN` 要逐行確認，真的沒寫完就補完再生圖。
+`--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，計畫、DNA 與確認紀錄會一起驗）。計畫驗證器分兩級：缺少、空白或太短的區塊與欄位（五類各至少 4 個字）、範本原句、`{…}` 裡有中文（`{標題}`、`1. {步驟一}`，不論在哪一行）、整個值只有 `{name}`、`[副標]` 這種佔位、「目標比例」沒寫 9:16、閱讀順序少於 6 個字、驗收沒提五類或故事，會擋下（結束碼 1）；「待補」「TODO」「○○○」、步驟後面空白、`{正面, 反面}`、整個值都在 `[ ]` 裡這類只是看起來沒寫完的，印 `WARN` 不擋，走 `--approval` 時也會原樣印出。五類裡超過半數（三類以上）寫「原文無此類」也印 `WARN`，`PASS` 那一行會寫實際有幾類有內容：這時先問使用者要照做還是改做別種圖卡，不直接生圖。看到 `WARN` 要逐行確認，真的沒寫完就補完再生圖。
 示意只能放 drafts，正式圖必須重新生成。
 
 生成後依序檢查：文章五類內容是否真的都被呈現、逐字文本是否可讀且無憑空增寫、只有明列的
@@ -466,11 +479,15 @@ Prompt；插畫、分隔線、箭頭與小圖示只服務於閱讀順序，不�
 不得裁切、拉伸或靜默交付。
 
 三個 Agent 共用同一份內容覆蓋計畫、Prompt 與驗收結果：Codex 使用原生 image tool；Claude
-沒有內建生圖工具，走〈Codex 與 Gemini CLI 生圖〉（`codex_image.py --shape portrait --size 1080x1920 --record`；
+沒有內建生圖工具，走〈Codex 與 Gemini CLI 生圖〉（正式圖與圖面示意的完整指令、最終提示詞檔名見
+`references/high-density-knowledge-card.md`〈Claude 的指令〉；正式圖一定帶 `--approval`，兩種都帶 `--size 1080x1920`，
 不加 `--size` 時尺寸由 Codex 決定，偶爾是 2:3，過不了上面的 9:16 驗證）；AntiGravity 使用其原生 image tool。換到下一個引擎前照〈Core Rule〉先問使用者。
 工具不同不改變文字覆蓋、比例與驗收契約。
 
 ## Prompt Template
+
+Describe the picture in English (engines follow it more steadily); give any text that must appear
+in the image verbatim, in the language it will be read in.
 
 ```text
 Generate an image:
@@ -512,7 +529,11 @@ Qwen-Image-Edit-2511 照中文指令改圖（2026-11-26 決定接入）。圖與
 - 使用者點名要本機改。
 
 不走這條：從文字生成新圖（這條只改現有的圖）；Agent 有內建工具、圖也不私密時，照〈Core Rule〉用內建工具。
-這台沒裝或記憶體不夠時，回到內建工具或 Fallback，不替使用者下載模型。
+這台沒裝或記憶體不夠時，不替使用者下載模型；接下來看圖能不能上傳：
+
+- 圖可以上傳（不私密、不含個資）：回到內建工具或 Fallback。
+- 圖不能上傳（上面第二種情況）：**停下來告訴使用者這台做不了本機改圖，不上傳、不改走內建工具或 CLI 路線**；
+  由使用者決定換一台有本機路線的電腦、自己先把圖去識別化，或不做。
 
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
@@ -523,6 +544,7 @@ python3 "$K" edit --image a.png --image b.png --prompt "把圖 2 的杯子放到
 
 - 指令寫清楚兩件事：要改什麼、哪些要保持不變。中文可以。
 - 尺寸預設照第一張輸入圖，長邊縮到 1024 以內；要固定尺寸加 `--width`、`--height`。
+  合照或遠景縮到 1024 後臉會很小、容易被改掉：先裁出要改的區域，或用 `--width`、`--height` 放大再跑。
 - 品質：預設 20 步，最忠於原圖，1024×1024 一張約 11 分鐘（M5 Pro 64GB 實測）；長時間工作用背景執行。
   `--quality fast` 用 Lightning 4 步，約 3 分鐘，但整張顏色會被拉得過飽和，改動處旁可能有殘影，
   只用來先試方向，確定後用預設品質重跑一次再交付（2026-11-26 對照後決定）。
@@ -531,6 +553,9 @@ python3 "$K" edit --image a.png --image b.png --prompt "把圖 2 的杯子放到
   同一天的海岸照片加熱氣球則只改了該改的地方。所以每張都要並排比，不能只看要改的東西有沒有出現。
   沒過就換一個 `--seed` 或改寫指令再跑，不裁切、不手動修補後當成功交付。
 - 交付時寫明這張是本機改圖做的、用了哪一種品質模式。
+- **只能非商業使用**（和下方本機生圖同一份授權）：收費課程的教材、講義、簡報與其他營利成品不用這條改出來的圖。
+- 要放進成品的圖，交付前補一筆 AI 圖紀錄：`ai_image_record.py write --image out.png --engine qwen-image-edit --prompt-file <指令檔> --ref in.png`
+  （格式見 `references/ai-image-record.md`；收費成品跑 `check --commercial` 會擋下這個引擎）。
 
 ### Codex 與 Gemini CLI 生圖（沒有內建生圖工具時）
 
@@ -544,8 +569,9 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 
 - 這就是 Claude 生圖的正式路線，照用不必另外問；要問的是往下換引擎（Gemini、本機 Qwen）的時候。
 - 預設 `--engines codex`：只用使用者同意過的引擎。沒畫出來時印出原因和一行 `ASK：…` 並以 3 結束；Agent 照那行問使用者（等額度恢復、改用 Gemini、改用本機 Qwen，被擋就先改寫畫面），同意後才加 `--engines codex,gemini` 重跑。Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
-- 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。**Codex 內建 image_gen 每次最多收 5 張參考圖**（2026-12-01 實測，2026-12-26 查原始碼仍是 5），超過時腳本直接停下（回 2）；系列圖的風格樣張＋四個角色就滿了，身高對照圖改由樣張承擔或拿掉。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16），不寫就照 `--size` 選最接近的（沒有 `--size` 時是 landscape）；知識圖卡（`--approval high-density-knowledge-card:…`）固定 9:16 直式，配別的方向或尺寸會停下（回 2）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg），切掉超過三成會印 `WARN`。
+- 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。**Codex 內建 image_gen 每次最多收 5 張參考圖**（2026-12-01 實測，2026-12-26 查原始碼仍是 5），超過時腳本直接停下（回 2）；系列圖的風格樣張＋四個角色就滿了，身高對照圖改由樣張承擔或拿掉。`--shape` 選 `square`、`landscape`（16:9；要剛好 16:9 加 `--size 1920x1080`）、`portrait`（9:16），不寫就照 `--size` 選最接近的（沒有 `--size` 時是 landscape）；知識圖卡（`--approval high-density-knowledge-card:…`）固定 9:16 直式，配別的方向或尺寸會停下（回 2）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg），切掉超過三成會印 `WARN`。
 - 輸入有問題時在呼叫引擎前停下（回 2，不耗額度）：提示詞檔不存在或是空的、參考圖不是完整的 PNG／JPEG／WebP（Codex 會不說一聲就當作沒附）、`--shape` 和 `--size` 方向相反或尺寸做不出來、`--out` 是資料夾、別種副檔名、不能寫入或就是參考圖本身、需要 ffmpeg 而沒有它或它沒有該格式的編碼器。
+- 想先確認參數、核准閘門與輸出位置，又不想用掉額度：加 `--dry-run`。它照常做上面的輸入檢查與核准閘門，然後印出每個引擎會執行的指令、圖與紀錄會寫到哪裡，印 `RESULT ok=dry-run` 回 0；不呼叫任何引擎、不複製參考圖、不寫任何檔。
 - 不帶 `--model`，用 Codex 設定的預設模型；使用者點名模型時才加。
 - 引擎存出來的檔要是完整的 PNG、JPEG 或 WebP 才算成功（擋下佔位文字檔與只存到一半的圖）；透明圖轉成 JPG 時鋪白底；格式和 `--out` 副檔名不同時（例如 JPEG 存成 image.png）用 ffmpeg 轉成副檔名的格式。`--no-overwrite` 會在 `--out` 已存在時停下（回 2；畫圖期間才出現的也不覆寫，回 5），要求「不得覆寫同名檔」的流程加這個並用版本化檔名。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（2026-12 起 Codex 的橫圖多半是 1672×941，以前常是 3:2）；需要剛好的比例就加 `--size`。
 - Codex 只負責畫，不叫它存檔或搬檔；腳本從這次執行自己的 session 資料夾（`$CODEX_HOME/generated_images/<session id>/`，id 印在 log 開頭）取圖。原因（2026-11-30 實測）：叫 Codex 自己把圖存成 `image.png` 時，它會去翻所有 session 的資料夾找最新的圖，好幾張同時跑時會搬到別張剛畫好的圖（媽媽的圖存成了女兒那張），也曾卡在找檔案 6 分鐘。改成只畫之後，一張約 20～25 秒。那個資料夾沒有圖時，失敗原因會寫明；工作資料夾裡若有 `image.png` 才退回用它。並行跑完後仍要比對檔案雜湊有沒有重複，並逐張看過人物有沒有放錯。
@@ -923,6 +949,23 @@ python3 {{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowl
   未取得 `PASS` 不得正式生成。Claude 走 `codex_image.py` 時加
   `--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，腳本在呼叫引擎前會再驗一次確認紀錄，
   並一起跑 `briefs/knowledge-card-content.md` 的計畫驗證與 `visual-dna.yaml` 的 DNA 驗證（任一沒過或缺檔就回 4）。
+
+## Claude 的指令
+
+最終提示詞存成 `briefs/knowledge-card-final.md`（示意用的是 `briefs/knowledge-card-preview.md`）。都用
+`python-tools-python` 執行（DNA 驗證要 PyYAML）：
+
+```bash
+G="{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py"
+# 圖面示意：放 drafts，不帶 --approval、不寫紀錄
+python-tools-python "$G" --prompt briefs/knowledge-card-preview.md --shape portrait --size 1080x1920 \
+  --out <drafts 任務夾>/assets/style-samples/sample-1.png
+# 正式圖：確認紀錄 PASS 之後
+python-tools-python "$G" --prompt briefs/knowledge-card-final.md --shape portrait --size 1080x1920 --record \
+  --approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md --out assets/images/<檔名>.png
+```
+
+要先看參數與輸出位置對不對，又不想用掉額度，加 `--dry-run`（只做輸入與核准閘門檢查，不呼叫引擎、不寫圖）。
 
 ## 生成後驗收與修正
 
@@ -1554,7 +1597,7 @@ run's image (both seen 2026-11-30). An image.png in the work folder is still use
 
   python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
                          [--size 1344x768] [--engines codex[,gemini]] [--record] [--no-overwrite]
-                         [--approval concept-card:briefs/concept-card-approval-log.md]
+                         [--approval concept-card:briefs/concept-card-approval-log.md] [--dry-run]
 
 --shape asks for square / landscape (16:9) / portrait (9:16). Left out, it follows --size (the closest of the three)
 or is landscape; a --shape whose orientation contradicts --size is refused. Engines may return another aspect (Codex
@@ -1568,6 +1611,9 @@ for Codex, an --out that is a folder, has another suffix, is one of the referenc
 nobody can draw, or an ffmpeg that is missing or cannot write the format.
 --record also writes <out>.ai.json (engine, prompt, references; format in references/ai-image-record.md).
 --no-overwrite stops instead of replacing an existing --out, also when the file appears while the engine draws.
+--dry-run does every check below (input, --approval gate, placement) and then prints, per agreed engine, the command
+it would run and where the picture and the record would go. It calls no engine, uses no quota, copies no reference and
+writes nothing, not even the --out folder; exit codes 2 and 4 are as usual, 0 means the real run would reach the engine.
 The picture is checked for completeness, built in a temporary file next to --out and moved into place in one step.
 --approval <type>:<approval log> is for the final image of a visual-prompt-kit placement that needs the user's
 approvals first (types in APPROVAL_VALIDATORS). Before any engine, the script runs in this process that
@@ -1997,16 +2043,15 @@ class Stopper:
 STOPPER = Stopper()
 
 
-def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Path, effort: str,
-               model: str = "") -> Path | None:
-    """Run one engine in its own scratch folder, where copy_refs has put the references; returns the picture or None
-    (the log stays in the folder)."""
-    log = work / f"{engine}.log"
+ENGINE_CLI = {"codex": ("codex", "codex CLI"), "gemini": ("agy", "agy (AntiGravity CLI)")}
+ENGINE_SENDS_TO = {"codex": "OpenAI", "gemini": "Google"}
+
+
+def engine_command(engine: str, exe: str, prompt: str, shape: str, refs: list[Path], effort: str,
+                   model: str = "") -> tuple[list[str], bytes | None]:
+    """The command one engine is run with and what goes to its stdin. Building it starts nothing."""
+    task = task_text(engine, prompt, shape, [ref.name for ref in refs])
     if engine == "codex":
-        exe = shutil.which("codex")   # codex.cmd on Windows
-        if not exe:
-            log.write_text("codex CLI not found", encoding="utf-8")
-            return None
         # --effort is the dedicated flag; `-c model_reasoning_effort=...` is marked deprecated in `codex exec --help`.
         cmd = [exe, "exec", "--skip-git-repo-check", "-s", "workspace-write", "--effort", effort]
         if model:
@@ -2016,14 +2061,45 @@ def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Pat
         cmd.append("-")
         for ref in refs:
             cmd += ["-i", str(ref)]
-        stdin = task_text(engine, prompt, shape, [ref.name for ref in refs]).encode("utf-8")
-    else:
-        exe = shutil.which("agy")
-        if not exe:
-            log.write_text("agy (AntiGravity CLI) not found", encoding="utf-8")
-            return None
-        task = task_text(engine, prompt, shape, [ref.name for ref in refs])
-        cmd, stdin = [exe, "--sandbox", "--dangerously-skip-permissions", "--print-timeout", "600s", "-p", task], None
+        return cmd, task.encode("utf-8")
+    return [exe, "--sandbox", "--dangerously-skip-permissions", "--print-timeout", "600s", "-p", task], None
+
+
+def dry_run(engines: list[str], prompt: str, shape: str, refs: list[Path], effort: str, model: str, out: Path,
+            size: str, record: bool, approval: tuple[str, Path] | None) -> int:
+    """Print what a real run would do. Starts no engine, copies no reference, creates no file or folder."""
+    print("DRY-RUN：下面是正式執行會做的事。這次沒有呼叫任何引擎、沒有用額度、沒有寫任何檔。")
+    for engine in engines:
+        exe = shutil.which(ENGINE_CLI[engine][0])
+        # the real run hands over copies named ref1.png, ref2.jpg… in a scratch folder made for that run
+        copies = [Path("<暫存資料夾>") / f"ref{i}{ref.suffix.lower()}" for i, ref in enumerate(refs, 1)]
+        cmd, stdin = engine_command(engine, exe or ENGINE_CLI[engine][0], prompt, shape, copies, effort,
+                                    model if engine == "codex" else "")
+        if stdin is None:   # agy takes the task as its last argument; do not print the whole prompt
+            cmd = [*cmd[:-1], f"<任務文字 {len(cmd[-1])} 字>"]
+        found = "" if exe else f"（這台找不到 {ENGINE_CLI[engine][1]}，正式執行時這個引擎會失敗）"
+        print(f"DRY-RUN engine={engine} 指令：{' '.join(cmd)}" + (f" ＜ 任務文字 {len(stdin.decode('utf-8'))} 字從 stdin 送入" if stdin else "") + found)
+        print(f"DRY-RUN engine={engine} 會送到 {ENGINE_SENDS_TO[engine]}：提示詞 {len(prompt)} 字、參考圖 {len(refs)} 張")
+    where = "已存在，會被覆寫" if out.exists() else "還不存在" if out.parent.is_dir() else "資料夾還不存在，正式執行時會建立"
+    if out.parent.is_dir() and not os.access(out.parent, os.W_OK):
+        where += "；資料夾目前不能寫入，正式執行會在這裡停下"
+    print(f"DRY-RUN 輸出：{out}（{where}）；--shape {shape}" + (f"、--size {size}" if size else "、沒有 --size（尺寸由引擎決定）"))
+    print("DRY-RUN 紀錄：" + (f"{out}.ai.json" if record else "不寫（沒有 --record）")
+          + ("；核准閘門：已通過 " + approval[0] if approval else "；核准閘門：沒有 --approval"))
+    print(f"RESULT ok=dry-run engines={','.join(engines)} path={out}")
+    return 0
+
+
+def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Path, effort: str,
+               model: str = "") -> Path | None:
+    """Run one engine in its own scratch folder, where copy_refs has put the references; returns the picture or None
+    (the log stays in the folder)."""
+    log = work / f"{engine}.log"
+    exe = shutil.which(ENGINE_CLI[engine][0])   # codex.cmd on Windows
+    if not exe:
+        log.write_text(f"{ENGINE_CLI[engine][1]} not found", encoding="utf-8")
+        return None
+    cmd, stdin = engine_command(engine, exe, prompt, shape, refs, effort, model)
     run_logged(cmd, work, log, stdin)
     if engine == "codex":
         own = codex_session_image(log)
@@ -2328,6 +2404,9 @@ def run(argv: list[str] | None = None) -> int:
                          f"(keys: {', '.join(APPROVAL_INPUTS)})")
     ap.add_argument("--style-library", type=Path,
                     help="with --approval: the Style Library styles.yaml (needed when visual-dna.yaml has style.source=library)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="run every check, then print the command per engine and where the picture would go; "
+                         "no engine is called and nothing is written")
     ap.add_argument("--approval", metavar="TYPE:LOG",
                     help="final image of a placement that needs approvals: run its visual-prompt-kit validator first "
                          f"and stop (exit 4) unless PASS; TYPE is one of {', '.join(APPROVAL_VALIDATORS)}")
@@ -2414,6 +2493,8 @@ def run(argv: list[str] | None = None) -> int:
     if problem:
         print(f"STOP：{problem} 沒有呼叫任何引擎。")
         return BLOCKED
+    if a.dry_run:
+        return dry_run(engines, prompt, shape, a.ref, a.effort, a.model, out, a.size or "", a.record, approval)
     problem = write_problem(out)
     if problem:
         print(f"STOP：{problem}")
@@ -2745,6 +2826,11 @@ def check_plan(content: str) -> list[str]:
     return errors
 
 
+def absent_classes(content: str) -> list[str]:
+    """The coverage classes whose section says the source has nothing of that kind."""
+    return [heading.lstrip("# ") for heading in COVERAGE_SECTIONS if NOT_IN_SOURCE in section_body(content, heading)]
+
+
 def plan_warnings(content: str) -> list[str]:
     """What may be unfinished; never blocks."""
     def indent(line: str) -> int:
@@ -2767,8 +2853,12 @@ def plan_warnings(content: str) -> list[str]:
             warnings.append(f"這一行可能還沒寫完：{shown.strip()[:60]}")
 
     bodies = {heading.lstrip("# "): section_body(content, heading) for heading in COVERAGE_SECTIONS}
-    if all(NOT_IN_SOURCE in body for body in bodies.values()):
+    absent = absent_classes(content)
+    if len(absent) == len(COVERAGE_SECTIONS):
         warnings.append(f"五類都寫「{NOT_IN_SOURCE}」，卡片等於沒有內容覆蓋")
+    elif len(absent) * 2 > len(COVERAGE_SECTIONS):   # more than half of the classes are empty
+        warnings.append(f"五類裡有 {len(absent)} 類寫「{NOT_IN_SOURCE}」（{'、'.join(absent)}）：這份原文可能撐不起最高密度知識圖卡，"
+                        "生圖前先跟使用者確認要照做，還是改做別種圖卡")
     card_text = section_body(content, "## 卡片文字（逐字）")
     bodies.update({name: field_value(card_text, name + "：") or "" for name in ("主標題", "內文區塊")})
     for name, body in bodies.items():
@@ -2818,7 +2908,10 @@ def main() -> int:
     if errors:
         return 1
 
-    print("PASS：全文章最高密度知識圖卡計畫具備五類內容覆蓋、逐字文本與 9:16 驗收條件。")
+    absent = len(absent_classes(content))
+    covered = ("具備五類內容覆蓋" if not absent else
+               f"五類內容裡 {len(COVERAGE_SECTIONS) - absent} 類有原文內容、{absent} 類寫「{NOT_IN_SOURCE}」")
+    print(f"PASS：全文章最高密度知識圖卡計畫{covered}，逐字文本與 9:16 驗收條件齊全。")
     return 0
 
 
@@ -3586,6 +3679,41 @@ class FakeCodexCliTests(unittest.TestCase):
             code = CODEX.main([str(a) for a in args])
         return code, out.getvalue(), json.loads(call.read_text()) if call.exists() else None
 
+    def test_dry_run_prints_the_plan_and_starts_nothing(self):
+        if not CODEX.shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")   # --size is checked before anything else
+        out = self.work / "還沒有的資料夾" / "圖.png"
+        code, text, call = self.run_cli("--prompt", "A calm desk", "--ref", self.ref, "--out", out, "--size", "1344x768",
+                                        "--engines", "codex,gemini", "--record", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIsNone(call)                                   # the fake codex was never started
+        self.assertFalse((self.home / "agy.json").exists())       # nor the fake agy
+        self.assertFalse(out.exists())
+        self.assertFalse(out.parent.exists())                     # not even the folder
+        self.assertEqual(list(self.scratch.iterdir()), [])        # no scratch folder, no copy of the reference
+        self.assertFalse(Path(str(out) + ".ai.json").exists())
+        for part in ("DRY-RUN：", f"engine=codex 指令：{self.bin / 'codex'} exec", "engine=gemini 指令：", "會送到 OpenAI", "會送到 Google",
+                     f"輸出：{out}", "--size 1344x768", f"紀錄：{out}.ai.json", f"RESULT ok=dry-run engines=codex,gemini path={out}"):
+            self.assertIn(part, text)
+        self.assertNotIn("ok=yes", text)
+        self.assertNotIn("A calm desk", text)                     # the prompt itself is not echoed
+        # the same arguments without --dry-run do reach the engine and write the picture
+        code, text, call = self.run_cli("--prompt", "A calm desk", "--ref", self.ref, "--out", out, "--size", "1344x768", "--record")
+        self.assertEqual(code, 0, text)
+        self.assertIsNotNone(call)
+        self.assertTrue(out.exists())
+
+    def test_dry_run_still_stops_on_bad_input_and_says_when_the_cli_is_missing(self):
+        code, text, call = self.run_cli("--prompt", "x", "--ref", self.work / "沒有.png", "--out", self.out, "--dry-run")
+        self.assertEqual((code, call), (2, None), text)
+        self.assertNotIn("DRY-RUN", text)
+        (self.bin / "codex").rename(self.bin / "codex.off")
+        with mock.patch.object(CODEX.shutil, "which", lambda name: None):
+            code, text, call = self.run_cli("--prompt", "x", "--out", self.out, "--dry-run")
+        self.assertEqual((code, call), (0, None), text)
+        self.assertIn("這台找不到 codex CLI", text)
+        self.assertFalse(self.out.exists())
+
     def test_reference_reaches_codex_whole(self):
         # -i splits at commas and takes every value after it; codex exec then draws without the reference (2026-12-26)
         code, text, call = self.run_cli("--prompt", "A calm slide", "--ref", self.ref, "--out", self.out, "--record")
@@ -4120,6 +4248,29 @@ class PlanTests(unittest.TestCase):
                          ("- 一頁只放一個主張；[^\n]+", "| 步驟 | 內容 |\n| :-- | :-- |\n| 1 | 一頁一主張 |"), ("外語點綴：無", "外語點綴：♩、♪")):
             self.assertEqual(PLAN.plan_warnings(re.sub(old, new, good)), [], new)
 
+    def test_mostly_empty_classes_get_a_reminder_and_an_honest_pass_line(self):
+        good = filled_plan()                                      # one class of five says 原文無此類
+        code, lines = self.run_plan(good)
+        self.assertEqual(code, 0)
+        self.assertFalse(any(line.startswith("WARN") for line in lines), lines)
+        self.assertIn("4 類有原文內容、1 類寫「原文無此類」", lines[-1])
+        self.assertNotIn("具備五類內容覆蓋", lines[-1])
+        full = good.replace("- 原文無此類", "- 越忙越想把每一頁塞滿，學生反而抓不到重點")
+        self.assertIn("具備五類內容覆蓋", self.run_plan(full)[1][-1])
+        thin = good
+        for kept in ("先定學習任務，再決定畫面", "一頁只放一個主張；口說內容放講稿"):
+            thin = thin.replace("- " + kept, "- 原文無此類")
+        self.assertNotEqual(thin, good)
+        self.assertEqual(PLAN.check_plan(thin), [])               # still only a reminder
+        code, lines = self.run_plan(thin)
+        self.assertEqual(code, 0)
+        warned = [line for line in lines if line.startswith("WARN：五類裡有 3 類寫「原文無此類」")]
+        self.assertEqual(len(warned), 1, lines)
+        self.assertIn("先跟使用者確認", warned[0])
+        self.assertIn("2 類有原文內容、3 類寫「原文無此類」", lines[-1])
+        two = good.replace("- 先定學習任務，再決定畫面", "- 原文無此類")   # two of five: not more than half
+        self.assertFalse(any("五類裡有" in line for line in self.run_plan(two)[1]))
+
     def run_plan(self, text):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "plan.md"
@@ -4328,6 +4479,20 @@ class ApprovalGateTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertFalse(out.exists())
         self.assertIn("NOT YET", text)
+
+    def test_dry_run_goes_through_the_gate_but_never_draws(self):
+        log = self.touch_inputs("cover")
+        passing = self.fake_validators("def main(argv):\n    return 0\n")
+        code, text, out = self.run_main(["--approval", f"cover:{log}", "--dry-run"], passing)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.calls, [])
+        self.assertFalse(out.exists())
+        self.assertIn("核准閘門：已通過 cover", text)
+        failing = self.fake_validators("def main(argv):\n    print('FAIL')\n    return 1\n")
+        code, text, out = self.run_main(["--approval", f"cover:{log}", "--dry-run"], failing)
+        self.assertEqual(code, CODEX.BLOCKED, text)
+        self.assertEqual(self.calls, [])
+        self.assertNotIn("DRY-RUN", text)
 
     def test_broken_or_missing_validator_fails_closed(self):
         log = self.touch_inputs("infographic")

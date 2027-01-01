@@ -2842,6 +2842,7 @@ const SV = (() => {
 
 // 互動視覺更新後，重新排版該區塊的 MathJax
 window.MJ = (el) => { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise(el ? [el] : undefined).catch(() => {}); };
+
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_SVG_JS_A30F30CD60
 
 # math-concept-page/assets/deck/templates.js

@@ -394,6 +394,53 @@ def backup_report(skill: str, shipped: list[str] | None = None) -> list[str]:
     ]
 
 
+def heredoc_text(raw: bytes) -> str | None:
+    """The file as text when a here-document can carry it byte for byte, else None (the
+    caller then embeds it as base64, which is byte-exact for anything).
+
+    None for: bytes that are not UTF-8; text holding a NUL, which bash drops from a
+    here-document; and text holding a carriage return. Bash itself would pass a carriage
+    return through, but the block is text in a Markdown page: a browser hands CRLF over as
+    LF when the block is copied, and Python, git and editors normalise it on the way. Files
+    that need their CRLF (`.bat`, `.cmd`: cmd.exe mis-parses labels in LF-only batch files;
+    vendored licence texts) therefore stay exact only through base64."""
+    try:
+        content = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if "\r" in content or "\x00" in content:
+        return None
+    return content
+
+
+def trim_lines(target: str) -> list[str]:
+    """Shell lines that take every trailing line break off the file just written. `$( )`
+    drops them, `printf '%s'` adds none. Only used after a here-document whose source text
+    ends without a line break, so the one line break removed is the one the here-document
+    added. Two statements, so the file is read in full before it is opened for writing."""
+    return [f'lazypack_body="$(cat "{target}")"', f'printf \'%s\' "$lazypack_body" > "{target}"']
+
+
+def text_file_lines(target: str, marker: str, content: str) -> list[str]:
+    """Shell lines that write `content` to `target` byte for byte (see heredoc_text()).
+
+    A here-document writes its body plus exactly one line break, so:
+    - text ending in one or more line breaks: the body is the text without its last line
+      break (any further ones are blank lines of the body);
+    - text ending without a line break: the body is the text, and trim_lines() takes the
+      added line break off again;
+    - an empty file: `: >`, no here-document at all.
+    The file always starts with the same `cat > "<target>" <<'<marker>'` line, which
+    check-lazypack-version-pins.py and verify-lazypack-embeds.py look for."""
+    if content == "":
+        return [f': > "{target}"']
+    ends_with_break = content.endswith("\n")
+    lines = [f'cat > "{target}" <<\'{marker}\'', content[:-1] if ends_with_break else content, marker]
+    if not ends_with_break:
+        lines.extend(trim_lines(target))
+    return lines
+
+
 def render_skill(skill: str) -> str:
     source = SYNC_SKILLS / skill
     if not (source / "SKILL.md").is_file():
@@ -403,36 +450,14 @@ def render_skill(skill: str) -> str:
     for path in source_files(source):
         relative = path.relative_to(source)
         raw = path.read_bytes()
-        try:
-            content = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            content = None
-        else:
-            if path.suffix.lower() in {".bat", ".cmd"} and "\r\n" in content:
-                # cmd.exe can mis-parse labels and goto in LF-only batch files,
-                # so CRLF batch files take the byte-exact base64 branch below.
-                content = None
-        if content is not None:
-            # Heredocs emit whatever bytes we hand them, so a CRLF source file
-            # would install with CRLF and show up as a diff in the LazyPack repo.
-            # The remaining CRLF sources are vendored files (e.g.
-            # playwright/LICENSE.txt) whose line endings carry no meaning.
-            # Binary payloads and CRLF batch files take the base64 branch below
-            # and stay byte-exact.
-            content = content.replace("\r\n", "\n").replace("\r", "\n")
+        content = heredoc_text(raw)
         marker = delimiter(skill, relative)
         if content is not None and marker in content:
             raise ValueError(f"Generated delimiter occurs in {path}")
         target = f"{{{{SYNC_ROOT}}}}/skills/{skill}/{relative.as_posix()}"
         lines.extend([f"# {skill}/{relative.as_posix()}", f'mkdir -p "$(dirname "{target}")"'])
         if content is not None:
-            lines.extend(
-                [
-                    f'cat > "{target}" <<\'{marker}\'',
-                    content.rstrip("\n"),
-                    marker,
-                ]
-            )
+            lines.extend(text_file_lines(target, marker, content))
         else:
             encoded = "\n".join(textwrap.wrap(base64.b64encode(raw).decode("ascii"), 76))
             lines.extend(

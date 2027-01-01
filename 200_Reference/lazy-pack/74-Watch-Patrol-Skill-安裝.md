@@ -248,7 +248,7 @@ name: watch-patrol
 description: "觸發：定時巡邏、幫我盯著這些檔案或網址、有變化再叫我、設定巡邏項目、看巡邏日報。不叫模型，只寫本機日報。"
 metadata:
   short-description: 不叫模型的定時巡邏，有新狀況才需要 Agent
-  version: "0.2.1"
+  version: "0.2.2"
   last-updated: "2027-01-01"
 ---
 
@@ -382,7 +382,7 @@ metadata:
 | 檔案 | 什麼時候讀 |
 | :-- | :-- |
 | `references/config-and-checks.md` | 寫或改設定檔、想知道某個判斷怎麼做、允許與拒絕的指令與網址、已知限制 |
-| `references/scheduling.md` | 使用者要排程、要在有新狀況時交給 Agent |
+| `references/scheduling.md` | 使用者要排程（含新排程先填的八格規格、為什麼不把巡邏做成常駐）、要在有新狀況時交給 Agent |
 | `assets/watch-patrol.template.json` | 建立設定檔的起手範本 |
 
 ## 三 Agent 執行
@@ -600,6 +600,8 @@ cat > "{{SYNC_ROOT}}/skills/watch-patrol/references/scheduling.md" <<'AGENT_LAZY
 
 Agent 不自己建立、修改或刪除排程。下面是給使用者的做法；使用者明確要求代為設定時，先把要建立的內容唸給他確認。
 
+要新增一個排程時，先照 `../../cross-device-sync/references/shared-agent-helpers.md`〈Spec for a new scheduled job〉把八格（觸發、輸入、判斷與防呆、寫到哪、失敗時怎麼讓人知道等）填好給使用者看，填不出來的那一格就是要問他的事；走 launchd 或 cron 前再讀同檔〈Background launches and macOS-protected folders〉。
+
 ## 建議頻率
 
 | 看的東西 | 建議 |
@@ -647,6 +649,16 @@ launchctl bootout gui/$(id -u)/local.watch-patrol
 
 第一次由 launchd 執行後，看一次 `err.log` 與日報：如果被看的檔案在雲端硬碟資料夾裡而每一項都變成「檔案不存在」，
 多半是排程環境沒有讀取那個資料夾的權限，要在系統設定裡給執行的程式權限，或把要看的東西換成不受限的位置。
+
+### 不要把巡邏改成常駐
+
+巡邏是跑一輪就結束的程式，用上面的定時啟動就夠；不要加 `KeepAlive`，那會讓它一結束就被重新拉起來，變成不停地跑。哪天要包的是一支得一直開著的程式（不是巡邏本身），載入前先定三件事：
+
+- **重啟要有間隔**：`KeepAlive` 只在異常結束時重啟（`<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>`），再加 `ThrottleInterval`（秒），程式一啟動就失敗時才不會連續重跑。
+- **重試有上限**：程式自己數連續失敗幾次，超過就寫一行原因、以結束代碼 0 收掉，停在那裡等人看；不無限重試。
+- **紀錄分檔**：標準輸出與錯誤各一個檔，放 `~/.local/share/agent-tools/<名稱>/`，不放重開機會清掉的 `/tmp`；檔名帶日期或固定輪替，不讓單一檔無限長大。
+
+常駐程式同樣是對電腦的長期變更，由使用者決定與載入；失敗只寫進紀錄檔，等使用者下次開對話時看，這個技能不另外接通知。
 
 ## cron
 

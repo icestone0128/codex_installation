@@ -158,10 +158,11 @@ claude mcp list
 ```bash
 for skill in notebooklm-architecture presentation-workflow; do
   mkdir -p "{{SYNC_ROOT}}/skills/$skill"
-  # 請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
   test -f "{{SYNC_ROOT}}/skills/$skill/SKILL.md" && echo "$skill installed"
 done
 ```
+
+安裝請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
 
 ## 可選：NotebookLM YAML 到圖片式簡報的橋接
 

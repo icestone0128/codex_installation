@@ -107,11 +107,11 @@ wrangler login --scopes-list
 macOS、Linux、WSL：
 
 ```bash
-# 只印變數名稱，不印值（代理伺服器變數會讓請求與 token 經過另一台主機，也一起列）
 env | grep -E '^((CLOUDFLARE|CF|WRANGLER)_[A-Za-z0-9_]*|[Hh][Tt][Tt][Pp][Ss]?_[Pp][Rr][Oo][Xx][Yy])=' | cut -d= -f1
-# 只列檔名、不開檔：Wrangler 也會從專案資料夾的 .env 讀這些變數；macOS、Windows 的檔名不分大小寫
 find . -maxdepth 1 -iname '.env*' -print
 ```
+
+第一個指令只印變數名稱、不印值（代理伺服器變數會讓請求與 token 經過另一台主機，也一起列）。第二個只列檔名、不開檔：Wrangler 也會從專案資料夾的 `.env` 讀這些變數；macOS、Windows 的檔名不分大小寫。
 
 Windows PowerShell：
 
@@ -467,19 +467,17 @@ agy mcp add cloudflare-api https://mcp.cloudflare.com/mcp
 這些都會改變現有連線狀態，不屬於安裝驗收的自動收尾。只在使用者明確要求後執行。
 
 ```bash
-# 使 Wrangler OAuth token 失效，並刪除當前儲存憑證
 wrangler logout
 
-# 只清除 Codex 內的 Cloudflare MCP OAuth
 codex mcp logout cloudflare-api
 
-# 再移除 Codex 的 server 設定；這不等於先 logout
 codex mcp remove cloudflare-api
 
-# Claude Code 對應操作
 claude mcp logout cloudflare-api
 claude mcp remove --scope user cloudflare-api
 ```
+
+依序是：`wrangler logout` 使 Wrangler OAuth token 失效，並刪除當前儲存憑證；`codex mcp logout` 只清除 Codex 內的 Cloudflare MCP OAuth；`codex mcp remove` 再移除 Codex 的 server 設定（這不等於先 logout）；最後兩行是 Claude Code 的對應操作。
 
 AntiGravity 從 `Settings` → `Customizations` → `Installed MCP Servers` 移除或清除認證。要從 Cloudflare 伺服器端撤銷第三方應用時，使用當前 Dashboard 的授權管理界面，先核對只會撤銷目標應用，不刪除 Cloudflare Account 或 D1 資源。
 

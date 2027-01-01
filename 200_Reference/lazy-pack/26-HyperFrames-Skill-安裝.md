@@ -215,8 +215,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.0"
-  last-updated: "2026-12-28"
+  version: "0.5.1"
+  last-updated: "2027-01-02"
 ---
 
 # Video Tool Evaluation
@@ -404,7 +404,7 @@ upload, or material output boundary not already approved by the user/project.
 
   評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
   生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
-  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉，同一輪也問該檔〈個人風格檔裡還沒決定的事〉；檢查：
   `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
   本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
@@ -65256,8 +65256,8 @@ description: "觸發：跑 HyperFrames CLI（init、capture、lint、check、sna
 - Paid, account or upload routes need the person's explicit go-ahead and a `video-tool-evaluation` row first: `cloud`, `lambda`, `cloudrun`, `share`, `publish`, `auth login`, `transcribe --engine heygen`, `audio --quality best`, `snapshot --describe`, and `capture` without `--skip-vision`. The CLI also lists commands that belong to the upstream skills not installed here; `auto` sends the clip's audio to HeyGen and is billed, and `media-use`, `reverse`, `templates` and `billing` reach HeyGen or a paid plan, so they sit behind the same go-ahead（本機，2026-12-06 依 `--help` 查證）. The default is always the local route.
 - New video plans: for `init` inside a new plan, or any request that still needs tool, provider, asset, speech, motion, caption or renderer choices, invoke `video-tool-evaluation` first and validate `TOOL_EVALUATION.md`. Direct operational commands (`lint`, `check`, `snapshot`, `preview`, `render`, `doctor`, `info`) use the approved project evaluation; return to the evaluation when a request crosses a cloud, cost, download, privacy or framing boundary.
 - After `init`, replace the generated project `AGENTS.md` and `CLAUDE.md` (they point at `/media-use` and `skills update`) with the short local note in `references/init-and-scaffold.md`.
-- Four-box projects: render to `100_Todo/projects/<video-project>/01_Final_Output/<name>.mp4` with `-o`, not the CLI default `renders/`.
-  > 本機註記（2027-01-01）：這一條在這台不照做。成片先算到專案的 `renders/`（`-o renders/<name>.mp4`），用 `code-animation-video/scripts/check_render.py` 量過，再用它的 `deliver.py renders/<name>.mp4 <…>/01_Final_Output/` 搬進成品資料夾；沒量過的片不直接算進 `01_Final_Output/`。`code-animation-video` 的 `hf_cli.py render` 與 `make_pilot.py` 對指到成品資料夾的輸出路徑都會以 2 停下（大小寫、符號連結、`..`、子資料夾都算）；直接下 `npx hyperframes render` 不經過那道檢查，所以更要照這個順序。
+- Four-box projects: render into the project's own `renders/` (`-o renders/<name>.mp4`), never straight into `100_Todo/projects/<video-project>/01_Final_Output/`. Measure the film with `code-animation-video/scripts/check_render.py`, then let its `deliver.py renders/<name>.mp4 <…>/01_Final_Output/` move it; a film that was not measured does not enter the delivery folder.
+  > 本機註記（2027-01-01）：原因是交付關卡。`code-animation-video` 的 `hf_cli.py render` 與 `make_pilot.py` 對指到成品資料夾的輸出路徑都會以 2 停下（大小寫、符號連結、`..`、子資料夾都算）；直接下 `npx hyperframes render` 不經過那道檢查，所以更要照這個順序。
 
 ## Commands
 
@@ -74817,6 +74817,11 @@ the local `hyperframes` skill; `scripts/local.test.mjs` checks that they stay so
   counted and is reported (`promptsWithoutText`); a wrong source ends with a one-line message.
   `scripts/logs.py` `summary()` adds `repeatedOtherScripts` (short repeats not in English, up
   to 20 characters); `repeated` is unchanged.
+- `scripts/surfaces.py` `collect()`: rows are put oldest first before they are summarised, and
+  `diagnostics` keys are sorted, so one export gives one result whatever order its parts or
+  session files are read in (ties in `repeated`, `repeatedOtherScripts` and the cue lists
+  used to follow read order); `spokenPrompts` and `promptsWithoutText` note a node repeated
+  across parts once. Counts are unchanged.
 - `scripts/build.mjs`: `--help` and `-h` print a usage line and exit 0 instead of a stack
   trace; nothing else changed.
 - `scripts/picker.py`: prints a usage line for `--help` and for a wrong argument count
@@ -74850,8 +74855,8 @@ name: agent-wrapped
 description: "觸發：做我的 Wrapped、Claude／Codex／ChatGPT Wrapped、AI 年度回顧影片。只讀本機歷史不上傳，做 60 秒直式片。"
 metadata:
   short-description: "用本機 Claude／Codex／ChatGPT 歷史做 60 秒年度回顧影片"
-  version: "0.3.0"
-  last-updated: "2026-12-30"
+  version: "0.3.1"
+  last-updated: "2027-01-02"
 ---
 
 # Agent Wrapped（AI 年度回顧影片）
@@ -92136,6 +92141,7 @@ ${tracks.join('\n')}
  write('package.json',JSON.stringify({name:'claude-wrapped',version,private:true,scripts:cliScripts({base})},null,2))
  console.log(`agent-wrapped ${version} · Claude orange film · ${ids.length} scenes · ${frames.at(-1)} frames · ${fixed(length)}s`)
 }
+
 AGENT_LAZYPACK_AGENT_WRAPPED_SCRIPTS_CLAUDE_MJS_3868286653
 
 # agent-wrapped/scripts/claude.test.mjs
@@ -93417,6 +93423,48 @@ test("the ChatGPT reader skips a damaged conversation, counts spoken prompts and
   assert.deepEqual(got.repeatedOtherScripts, [{ text: "繼續", count: 2 }]);
 });
 
+test("the ChatGPT reader gives the same result for the same export, whatever order its parts are read in", { skip: !py }, () => {
+  const exportDir = path.join(scratch, "chatgpt-order");
+  fs.mkdirSync(exportDir);
+  const at = (minute) => Date.UTC(2026, 11, 1, 9, minute) / 1000;
+  const timed = (id, minute, parts) => ({ message: { id, author: { role: "user" }, create_time: at(minute), content: { parts: Array.isArray(parts) ? parts : [parts] }, metadata: {} } });
+  const image = { content_type: "image_asset_pointer", asset_pointer: "file-service://file-MADEUP" };
+  const spoken = { content_type: "audio_transcription", text: "read it aloud", direction: "in" };
+  // Two repeats tie at 2 in each list; the later part holds the earlier messages.
+  const later = [
+    { id: "a", mapping: { n1: timed("m1", 30, "ok"), n2: timed("m2", 31, "ok"), n3: timed("m3", 32, "繼續"), n4: timed("m4", 33, "繼續"), n5: timed("m5", 34, "this is wrong"), n6: timed("m6", 35, [image]) } },
+  ];
+  const earlier = [
+    { id: "b", mapping: { n7: timed("m7", 1, "thanks"), n8: timed("m8", 2, "thanks"), n9: timed("m9", 3, "重新產生"), n10: timed("m10", 4, "重新產生"), n11: timed("m11", 5, "that is bad"), n12: timed("m12", 6, [spoken]) } },
+  ];
+  const files = [path.join(exportDir, "conversations-000.json"), path.join(exportDir, "conversations-001.json")];
+  fs.writeFileSync(files[0], JSON.stringify(later));
+  fs.writeFileSync(files[1], JSON.stringify(earlier));
+  const read = (...sources) => {
+    const run = gptRead(...sources);
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout;
+  };
+  const first = read(exportDir);
+  assert.equal(read(exportDir), first, "two runs over the same folder");
+  assert.equal(read(files[1], files[0]), first, "parts named in the other order");
+  const got = JSON.parse(first);
+  assert.equal(got.prompts, 11);
+  // Ties are listed in the order the person first said them, not the order the files were read.
+  assert.deepEqual(got.repeated, [{ text: "thanks", count: 2 }, { text: "ok", count: 2 }]);
+  assert.deepEqual(got.repeatedOtherScripts, [{ text: "重新產生", count: 2 }, { text: "繼續", count: 2 }]);
+  assert.deepEqual(Object.keys(got.cues.spicy[0].cues), ["bad", "wrong"]);
+  // The same parts unpacked a second time elsewhere: every message and every note still counts once.
+  const copy = path.join(scratch, "chatgpt-order-copy");
+  fs.cpSync(exportDir, copy, { recursive: true });
+  const twice = JSON.parse(read(exportDir, copy));
+  assert.equal(twice.prompts, 11);
+  assert.deepEqual(twice.repeated, got.repeated);
+  assert.equal(twice.diagnostics.promptsWithoutText, 1);
+  assert.equal(twice.diagnostics.spokenPrompts, 1);
+  assert.equal(twice.diagnostics.repeatedConversations, 2);
+});
+
 test("build.mjs prints its usage for --help and -h instead of a stack trace", () => {
   for (const flag of ["--help", "-h"]) {
     const run = cp.spawnSync(process.execPath, [path.join(dir, "build.mjs"), flag], { encoding: "utf8", cwd: scratch });
@@ -94225,7 +94273,7 @@ def chatgpt_files(sources):
 def chatgpt(sources,report):
     # Local ChatGPT conversation files. Each unique user-authored node once: select() drops a
     # node ID it has already seen, so a conversation repeated across parts is not counted twice.
-    chats=set()
+    chats=set();noted=set()
     for path in chatgpt_files(sources):
         try:data=json.loads(path.read_text(encoding='utf-8-sig'))
         except ValueError:raise SystemExit(path.name+' is not valid JSON. Unpack the export again.')
@@ -94249,11 +94297,15 @@ def chatgpt(sources,report):
                     text=' '.join([t for t in parts if isinstance(t,str)]+spoken)
                     when=instant(m.get('create_time'))
                 except (AttributeError,TypeError,ValueError):report['skippedNodes']+=1;continue
+                # 本機：a node repeated in another part is noted once, as select() counts it once.
+                node=m.get('id') or k
+                fresh=node not in noted
+                noted.add(node)
                 if not text.strip():
-                    if any(isinstance(t,dict) for t in parts):report['promptsWithoutText']+=1  # image or file only: not counted as a prompt
+                    if fresh and any(isinstance(t,dict) for t in parts):report['promptsWithoutText']+=1  # image or file only: not counted as a prompt
                     continue
-                if spoken:report['spokenPrompts']+=1
-                yield cid,when,text,False,m.get('id') or k
+                if spoken and fresh:report['spokenPrompts']+=1
+                yield cid,when,text,False,node
     if report['skippedConversations']:
         print('note: skipped '+str(report['skippedConversations'])+' damaged conversation(s); the rest were counted.',file=sys.stderr)
 
@@ -94278,6 +94330,9 @@ def collect(surface,home,zone,start,end,as_of,terms,inspect=None):
     elif surface=='chatgpt':data=chatgpt(home,report)
     else:raise ValueError('Unknown source')
     rows=[r for r in select(data,zone,start,end,True) if not as_of or r[1]<=as_of]
+    # 本機：oldest first, so ties in the repeated lists and the cue order do not depend on the
+    # order the session files or export parts were read in.
+    rows.sort(key=lambda r:(r[1],r[2],str(r[0])))
     if inspect:inspect(rows)
     result=summary(rows)
     if surface=='codex':usage=list(codex_tokens(home,report))
@@ -94285,7 +94340,7 @@ def collect(surface,home,zone,start,end,as_of,terms,inspect=None):
     for sid,secs,num in usage:
         when=dt.datetime.fromtimestamp(secs,zone)
         if start<=when.date()<=end and (not as_of or when<=as_of):days[str(when.date())]+=num
-    result.update(surface=surface,cues=moods(rows),diagnostics=dict(report))
+    result.update(surface=surface,cues=moods(rows),diagnostics=dict(sorted(report.items())))
     if days:result.update(tokenLeaders=sorted(days.items(),key=lambda s:(-s[1],s[0]))[:5],tokenDays=len(days))
     result['termCounts']={term:sum(bool(re.search(r'(?<!\w)'+re.escape(term)+r'(?!\w)',x[2],re.I)) for x in rows) for term in terms}
     return result
@@ -94948,6 +95003,7 @@ rise(C[0],-.06,41)
 rise(C[1],.06,46)
 all('.cell').forEach((el,i)=>rise(el,.18+.075*i,54,.54))
 rise(get('.end'),.67,29,.39)
+
 AGENT_LAZYPACK_AGENT_WRAPPED_SCRIPTS_CLAUDE_ACTION_JS_TXT_E144416C1E
 
 # agent-wrapped/scripts/claude/field.glsl

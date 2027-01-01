@@ -236,8 +236,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.0"
-  last-updated: "2026-12-28"
+  version: "0.5.1"
+  last-updated: "2027-01-02"
 ---
 
 # Video Tool Evaluation
@@ -425,7 +425,7 @@ upload, or material output boundary not already approved by the user/project.
 
   評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
   生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
-  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉，同一輪也問該檔〈個人風格檔裡還沒決定的事〉；檢查：
   `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
   本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
@@ -1863,7 +1863,7 @@ name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
 metadata:
   short-description: "把影片需求追問到鏡頭粒度，寫成交給 HyperFrames 的 video-spec.md，並用檢查程式驗過"
-  version: "1.4.1"
+  version: "1.4.2"
   last-updated: "2026-12-30"
 ---
 
@@ -8815,6 +8815,13 @@ TTS 旁白在選定的聲音量過之前不套三檔，改用 [合成聲音預�
     - 用軟切 + 元件自帶 stagger 讓資料變化看起來連貫
     - 不要每次都"重新出現一個新圖表"
     - 讓元件框架不變、內部資料更新，類似 dashboard 切換
+
+[實拍剪接的兩條紀律]
+    只管實拍素材（訪談、對談、示範動作）；程式動畫與圖卡不適用。
+    - 180 度線：兩個人對話，或一個人朝某個方向移動時，前後幾鏡的攝影機都留在兩人連線（或行進方向）的同一側。
+      越線之後左右對調，觀眾會以為人換了位置或回頭走；非越不可時，中間插一個正面鏡、移動鏡或空景再過去。
+    - 切在動作進行中：同一個動作換景別或機位時，剪點落在動作做到一半（手伸出去、起身、轉頭），下一鏡接同一個動作的後半；
+      等動作停了才切，會多出一拍停頓。
 
 [shader 轉場紀律]
     - 僅用於節奏巨大轉折點（hook → 主體 / 主體 → 高潮 / 高潮 → 收尾）

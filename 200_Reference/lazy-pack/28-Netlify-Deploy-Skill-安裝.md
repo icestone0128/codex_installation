@@ -213,8 +213,8 @@ name: netlify-deploy
 description: "Use to install Netlify MCP or CLI, or deploy static and frontend projects to Netlify."
 metadata:
   short-description: Netlify deploy workflow
-  version: "0.3.5"
-  last-updated: "2026-12-30"
+  version: "0.3.6"
+  last-updated: "2027-01-01"
 ---
 
 # Netlify Deploy
@@ -381,7 +381,10 @@ stays local, but `Code.gs`, `appsscript.json`, `credentials.json` or `*.key`
 in that folder are published. MCP `deploy-site` follows different rules (see
 Netlify MCP Tools). Check the folder with
 `python3 {{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py <folder> --route cli|mcp`
-before every deploy (see Use Workflow).
+before every deploy (see Use Workflow). On the `cli` route the check lists
+symbolic links on `NOTE` lines instead of counting them as uploads, and a page
+that needs one fails as a missing file: copy the real file in. On the `mcp`
+route a link still counts as an upload.
 
 ### Plan credits
 
@@ -1292,10 +1295,24 @@ def run(folder: Path, route: str, project_root: Path | None) -> dict:
     uploads: list[str] = []
     risky: list[str] = []
     on_disk: dict[str, str] = {}
+    symlinks: list[str] = []
     for path in sorted(folder.rglob("*")):
-        if not path.is_file():
+        link = path.is_symlink()
+        if not path.is_file() and not link:
             continue
         rel = PurePosixPath(path.relative_to(folder).as_posix())
+        if link and route == "cli":
+            # `netlify deploy --dir` leaves symbolic links out, so a link is not
+            # an upload; a page that needs it is reported by check_refs below.
+            # The mcp route is not known to do the same, so there a link to a
+            # file still counts as an upload and is still checked by name.
+            if path.is_file():
+                on_disk.setdefault(rel.as_posix().lower(), rel.as_posix())
+            if would_upload(rel, route, folder_is_root):
+                symlinks.append(rel.as_posix())
+            continue
+        if not path.is_file():
+            continue
         on_disk.setdefault(rel.as_posix().lower(), rel.as_posix())
         if not would_upload(rel, route, folder_is_root):
             continue
@@ -1319,7 +1336,7 @@ def run(folder: Path, route: str, project_root: Path | None) -> dict:
     if not uploads:
         problems.append("no files would be uploaded")
     return {"folder": str(folder), "route": route, "upload_count": len(uploads),
-            "uploads": uploads, "problems": problems}
+            "uploads": uploads, "symlinks": symlinks, "problems": problems}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1347,6 +1364,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.list:
             for rel in result["uploads"]:
                 print(f"  upload {rel}")
+        for rel in result["symlinks"]:
+            print(f"NOTE symbolic link, not uploaded by this route: {rel} "
+                  "(copy the real file in if the site needs it)")
         for problem in result["problems"]:
             print(f"PROBLEM {problem}")
         print("RESULT ok" if not result["problems"] else f"RESULT problems={len(result['problems'])}")
@@ -1737,6 +1757,39 @@ class CheckDeployFolderTests(unittest.TestCase):
         code, _, err = run_main(str(self.root / "nope"))
         self.assertEqual(code, 2)
         self.assertIn("not a folder", err)
+
+    def test_symbolic_links_are_not_counted_as_uploads_on_the_cli_route(self):
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        outside = Path(other.name)
+        (outside / "notes.txt").write_text("x", encoding="utf-8")
+        write(self.root, "index.html", "<p>hi</p>")
+        write(self.root, "real.txt")
+        (self.root / "linked.txt").symlink_to(outside / "notes.txt")
+        (self.root / "credentials.json").symlink_to(outside / "notes.txt")
+        code, out, _ = run_main(str(self.root), "--list")
+        self.assertEqual(code, 0, out)
+        self.assertIn("files=2", out)
+        self.assertIn("upload real.txt", out)
+        self.assertNotIn("upload linked.txt", out)
+        self.assertIn("NOTE symbolic link, not uploaded by this route: linked.txt", out)
+        self.assertNotIn("would upload credentials.json", out)
+        result = cdf.run(self.root, "cli", None)
+        self.assertEqual(result["symlinks"], ["credentials.json", "linked.txt"])
+
+    def test_page_that_needs_a_symbolic_link_fails_and_mcp_route_still_counts_it(self):
+        write(self.root, "index.html", '<img src="pic.png">')
+        write(self.root, "real.png")
+        (self.root / "pic.png").symlink_to(self.root / "real.png")
+        (self.root / "credentials.json").symlink_to(self.root / "real.png")
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 1, out)
+        self.assertIn("'pic.png' points to 'pic.png', which would not be uploaded", out)
+        code, out, _ = run_main(str(self.root), "--route", "mcp", "--list")   # not loosened there
+        self.assertEqual(code, 1, out)
+        self.assertIn("upload pic.png", out)
+        self.assertIn("would upload credentials.json", out)
+        self.assertNotIn("NOTE symbolic link", out)
 
     def test_empty_folder(self):
         code, out, _ = run_main(str(self.root))

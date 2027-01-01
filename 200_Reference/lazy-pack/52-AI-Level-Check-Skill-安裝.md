@@ -22348,6 +22348,7 @@ C 型常見於行銷、企劃、客服、寫作場景，那裡本來就不需要
   全隊都是 `A`（不查核）比任何一個人的等級都值得處理。
 - 兩個人做同一類工作卻落在完全不同型，通常代表流程沒有共識，而不是誰做錯了。
 - 分型可以公開，**等級與弱點不建議公開**。前者是話題，後者是個人資料。
+
 AGENT_LAZYPACK_AI_LEVEL_CHECK_REFERENCES_PERSONAS_MD_314664BEB9
 
 # ai-level-check/references/privacy.md

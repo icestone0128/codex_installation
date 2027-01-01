@@ -275,6 +275,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
 AGENT_LAZYPACK_YAML_IMAGE_DECK_LICENSE_C693279643
 
 # yaml-image-deck/NOTICE.md
@@ -485,6 +486,7 @@ interface:
   display_name: "YAML Image Deck"
   short_description: "以 YAML 規格鎖定風格與版型，批次生成一致的圖片式簡報"
   default_prompt: "Use $yaml-image-deck to turn this topic into a consistent YAML-driven image deck."
+
 AGENT_LAZYPACK_YAML_IMAGE_DECK_AGENTS_OPENAI_YAML_DEB9755D27
 
 # yaml-image-deck/assets/spec-template.yaml
@@ -565,6 +567,7 @@ validation:
     - "文字錯誤"
     - "字體不夠粗圓"
     - "版型或風格漂移"
+
 AGENT_LAZYPACK_YAML_IMAGE_DECK_ASSETS_SPEC_TEMPLATE_YAML_88748454DC
 
 # yaml-image-deck/references/gates-and-redo.md
@@ -700,6 +703,7 @@ Rules:
 - Use full-bleed compositions mainly for cover, section, and closing pages.
 - Split content when a layout exceeds its item budget.
 - Alternate left/right visual weight without changing the fixed visual grammar.
+
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_LAYOUT_LIBRARY_MD_E28FD81A25
 
 # yaml-image-deck/references/prompting.md
@@ -2589,6 +2593,7 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character still gets the line number
         sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())
+
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VALIDATE_SPEC_PY_95CCEC28C1
 
 # yaml-image-deck/scripts/verify_images.py

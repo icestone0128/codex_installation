@@ -295,8 +295,8 @@ name: personal-style-loop
 description: "想讓 AI 學你的語氣、訓練個人寫作風格，或覺得「這篇不像我」時使用。用校準題與保留題迴圈萃取。"
 metadata:
   short-description: 訓練個人寫作風格迴圈
-  version: "0.2.2"
-  last-updated: "2026-12-30"
+  version: "0.2.3"
+  last-updated: "2027-01-01"
 ---
 
 # 個人風格訓練迴圈（Personal Style Loop）
@@ -521,6 +521,8 @@ brief 確認後交給 `codex-skill-creator` 建立實際的個人寫作 skill，
 5. 下一輪最值得處理的一個落差。
 
 草稿寫進該專案的 `100_Todo/drafts/` 對應子資料夾，不要只留在對話裡。
+
+跨專案共用的那一份不另開新位置：個人寫作規則的主版本在 `{{SYNC_ROOT}}/knowledge/`（檔名查 `agent-execution-strategy.md`〈主題主版本表〉的「個人寫作風格」列；沒有這一列才新建並登記），歸納過程與各輪草稿放同資料夾的 `personal-style-drafts/`。已有主版本時這一輪是改它，不是再寫一份；它屬於個人內容，不進公開安裝包。
 
 ## 停止條件
 

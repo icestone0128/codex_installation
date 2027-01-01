@@ -255,7 +255,7 @@ name: diary-interview-assistant
 description: "觸發：寫今天的日記、每日日記、日記訪談助手、間歇式日記訪談、learning journal。收足跡寫成日記存進筆記庫，或訪談出寫作亮點。"
 metadata:
   short-description: Write the day's diary from its footprint, or interview a diary into writing insights
-  version: "0.5.1"
+  version: "0.5.2"
   last-updated: "2027-01-01"
 ---
 
@@ -596,7 +596,7 @@ cat > "{{SYNC_ROOT}}/skills/diary-interview-assistant/references/daily-flow.md" 
      --repos-index "<專案路徑索引檔>" --zone Asia/Taipei --format md
    ```
 
-   它不連任何服務（只有加了 `--journal-cli` 時會跑一次唯讀的 Heptabase 命令列），唯一會建立的檔是 `--journal-out` 那個素材檔。
+   它不連任何服務（只有加了 `--journal-cli` 時會跑一次唯讀的 Heptabase 命令列），唯一會建立的檔是 `--journal-out` 那個素材檔：只收系統暫存資料夾或 `$AGENT_DATA_HOME` 底下的新檔，雲端同步資料夾、文件夾、專案、筆記庫、任何 repo 都會被拒絕（結束前照樣移到垃圾桶）。
 
    - `--vault`：讀當天的每日筆記（各段標題與每段前兩行，跳過還沒填的格子與先前自動整理的日記段），以及當天新增或修改過的筆記標題。只看檔案時間，不打開其他筆記的內容。同一資料夾當天超過 20 篇會收成一行「批次新增或修改 N 篇」，不佔清單；鏡像或產生出來的資料夾用 `--exclude <資料夾>` 排除，可重複。輸出的「筆記庫設定」會印 Obsidian 每日筆記外掛設的資料夾與範本。
    - 專案從哪裡來，三選一或併用：`--repos-index`（一份 Markdown 路徑索引，表格裡用反引號寫路徑；兩欄的列可以定義路徑縮寫）、`--projects-root`（底下每個子資料夾是一個專案）、`--repo`（單一專案，可重複）。每個專案只取當天的 commit 主旨、還沒提交的檔數（其中當天改過幾個、在哪幾個最上層資料夾；不讀內容）與交接檔 `HANDOFF.md` 當天有沒有改、下一步那一行。專案照當天改動量排，不只看 commit 數。
@@ -737,7 +737,7 @@ python3 scripts/save_diary.py --vault "{{OBSIDIAN_VAULT}}" --date 2026-03-02 \
 
   它會追加「## 日記（自動整理）未完成 HH:MM」和一行原因；之後補跑成功的那一篇仍然是第一版。連這一行都寫不進筆記（磁碟滿）時，腳本把它印成 `FAILURE-NOTE …`，有給 `--backup-dir` 還會在備份資料夾留一個 `<筆記檔名>.failure.<時間>.md`（印 `FAILURE-NOTE-FILE <路徑>`），結束碼仍是 1；回報時把這兩行原樣帶上。
 - 這次執行的輸出（排程紀錄、命令列回傳）只寫：日期、各來源筆數（讀不到的來源寫「沒有資料」，不寫 0）、沒收到的來源、筆記路徑、新建或追加、備份路徑。**不貼日記內文、Journal 內文、行程或筆記標題。**
-- 這個技能不建立排程。使用者要每天自動跑時，由他決定時間與用哪個 Agent 的排程功能；建議排在清晨寫前一天（Journal 多半睡前才寫完，當天晚上排程會讀到半篇）；提示詞至少寫明四件事：跑本技能的每日日記流程、無人值守、寫哪一天（通常是昨天）、不發問不覆寫；有個人寫作規則檔時把它的路徑也寫進去。
+- 這個技能不建立排程。使用者要每天自動跑時，由他決定時間與用哪個 Agent 的排程功能；建議排在清晨寫前一天（Journal 多半睡前才寫完，當天晚上排程會讀到半篇）；提示詞至少寫明四件事：跑本技能的每日日記流程、無人值守、寫哪一天（通常是昨天）、不發問不覆寫；有個人寫作規則檔時把它的路徑也寫進去。登記排程前先把新排程的八格規格填完給使用者看（`cross-device-sync/references/shared-agent-helpers.md`〈Spec for a new scheduled job〉是主版本，這裡不另列）。
 
 ## 隱私
 
@@ -2368,9 +2368,11 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -2739,12 +2741,26 @@ def read_range_with_cli(start: dt.date, end: dt.date, seconds: int = CLI_SECONDS
     return done.stdout, ""
 
 
+def scratch_roots() -> list:
+    """Folders a Journal material file may live under: the system temp folders and the agent data home."""
+    names = [tempfile.gettempdir(), os.environ.get("TMPDIR", ""), "/tmp", "/var/tmp", "/var/folders",
+             os.environ.get("AGENT_DATA_HOME", "") or str(Path.home() / ".local" / "share" / "agent-tools")]
+    roots = []
+    for name in names:
+        if name:
+            try:
+                roots.append(Path(name).expanduser().resolve())
+            except (OSError, RuntimeError):
+                pass
+    return roots
+
+
 def material_target_problem(target: Path, vault: Path | None) -> str:
     """Why the material file may not go there, or "".
 
-    Refused: a path that already exists, a folder that does not, anywhere inside the notes vault and
-    anywhere inside a git repository. Nothing else is checked here: a cloud-synced folder or the
-    Documents folder is NOT refused, so the caller is the one who must name a temp folder.
+    Accepted only under a system temp folder or the agent data home (``$AGENT_DATA_HOME``), judged on the
+    real path. Refused: anywhere else (a cloud-synced folder, Documents, a project), a path that already
+    exists, a folder that does not, anywhere inside the notes vault and anywhere inside a git repository.
     """
     try:
         real = target.resolve()
@@ -2761,6 +2777,9 @@ def material_target_problem(target: Path, vault: Path | None) -> str:
         for parent in real.parents:
             if (parent / ".git").exists():
                 return "the journal material file may not be inside a git repository"
+        if not any(root == real.parent or root in real.parents for root in scratch_roots()):
+            return ("the journal material file may only go in a system temp folder or under the agent data home "
+                    "(not a cloud-synced folder, Documents or a project)")
     except (OSError, RuntimeError) as exc:
         return f"cannot check where the journal material file would go ({type(exc).__name__})"
     return ""
@@ -2807,6 +2826,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -2856,6 +2876,8 @@ def find(raw: str, end: dt.date, days: int, share: float = SHARE) -> dict:
 
 def target_problem(target: Path, replace: bool) -> str:
     try:
+        if target.is_symlink():
+            return "the template path is a symbolic link; name the real file (writing would go through the link)"
         real = target.resolve()
         for parent in real.parents:
             if (parent / ".git").exists():
@@ -2924,8 +2946,11 @@ def main(argv: list[str] | None = None) -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists():
             stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-            shutil.copyfile(target, target.with_name(f"{target.name}.bak.{stamp}"))
+            backup = target.with_name(f"{target.name}.bak.{stamp}")
+            shutil.copyfile(target, backup)
+            os.chmod(backup, 0o600)
         target.write_text(HEAD + "\n\n" + "\n".join(found["lines"]) + "\n", encoding="utf-8")
+        os.chmod(target, 0o600)  # the user's own Journal wording: readable by the owner only
     except OSError as exc:
         print(f"error: cannot write the template file ({type(exc).__name__})", file=sys.stderr)
         return 1
@@ -3568,11 +3593,45 @@ class CalendarNeverGuessesZero(unittest.TestCase):
         self.assertEqual(odd_title["items"][0]["start"], "2027-01-01T09:00:00+08:00")
 
 
-class MaterialTargetSaysWhatItChecks(unittest.TestCase):
-    def test_the_explanation_matches_what_is_refused(self):
-        doc = journal_source.material_target_problem.__doc__
-        self.assertNotIn("temp folders only", doc)
-        self.assertIn("NOT refused", doc)
+class MaterialTargetOnlyInScratchFolders(unittest.TestCase):
+    """2027-01-01 晚修：說明寫「只能放暫存」，實際雲端同步資料夾也收；現在只收系統暫存與 agent data home 底下。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="diary-mat-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        keep = {name: os.environ.get(name) for name in ("HOME", "AGENT_DATA_HOME", "TMPDIR")}
+        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v) for k, v in keep.items()])
+        os.environ["HOME"] = str(self.tmp / "home")
+        os.environ["AGENT_DATA_HOME"] = str(self.tmp / "data")
+        for name in ("home", "data", "scratch", "home/CloudStorage/Drive/knowledge", "home/Documents"):
+            (self.tmp / name).mkdir(parents=True)
+        self.roots = [(self.tmp / "scratch"), (self.tmp / "data")]
+        real = journal_source.scratch_roots
+        self.addCleanup(setattr, journal_source, "scratch_roots", real)
+        journal_source.scratch_roots = lambda: [p.resolve() for p in self.roots]
+
+    def test_a_cloud_synced_folder_or_documents_is_refused(self):
+        for folder in ("home/CloudStorage/Drive/knowledge", "home/Documents"):
+            problem = journal_source.material_target_problem(self.tmp / folder / "journal-material.md", None)
+            self.assertIn("temp folder", problem, folder)
+
+    def test_a_link_in_a_temp_folder_that_leads_to_the_cloud_folder_is_refused(self):
+        link = self.tmp / "scratch" / "out"
+        link.symlink_to(self.tmp / "home/CloudStorage/Drive/knowledge")
+        self.assertIn("temp folder", journal_source.material_target_problem(link / "journal-material.md", None))
+
+    def test_a_temp_folder_and_the_agent_data_home_are_accepted(self):
+        for folder in ("scratch", "data"):
+            self.assertEqual(journal_source.material_target_problem(self.tmp / folder / "journal-material.md", None), "", folder)
+
+    def test_the_real_roots_include_the_system_temp_folder_and_the_agent_data_home(self):
+        journal_source.scratch_roots = self.__class__.real_roots
+        roots = journal_source.scratch_roots()
+        self.assertIn(Path(tempfile.gettempdir()).resolve(), roots)
+        self.assertIn((self.tmp / "data").resolve(), roots)
+        self.assertEqual(journal_source.material_target_problem(self.tmp / "scratch" / "m.md", None), "")  # mkdtemp 在系統暫存底下
+
+    real_roots = staticmethod(journal_source.scratch_roots)
 
 
 class VaultThatCannotBeRead(unittest.TestCase):
@@ -5538,6 +5597,28 @@ class JournalTemplateFinderTest(TempCase):
         code, out, err = self.run_cli("--from-file", source, "--end", "2026-02-27", "--out", repo / "t.md")
         self.assertEqual(code, 2)
         self.assertIn("git", err)
+
+    def test_a_symlink_target_is_refused_and_the_file_is_owner_only(self):
+        # 2027-01-01 晚修：--replace 會寫穿符號連結；範本檔權限是 644
+        source, target = self.tmp / "week.json", self.tmp / "private" / "journal-template.md"
+        source.write_text(week(), encoding="utf-8")
+        victim = self.tmp / "victim.md"
+        victim.write_text("別的檔，不可以被改\n", encoding="utf-8")
+        link = self.tmp / "link.md"
+        link.symlink_to(victim)
+        for extra in ((), ("--replace",)):
+            code, out, err = self.run_cli("--from-file", source, "--end", "2026-02-27", "--out", link, *extra)
+            self.assertEqual(code, 2, extra)
+            self.assertIn("symbolic link", err)
+        self.assertEqual(victim.read_text(encoding="utf-8"), "別的檔，不可以被改\n")
+        self.assertEqual([p.name for p in self.tmp.iterdir() if ".bak." in p.name], [])
+        code, out, err = self.run_cli("--from-file", source, "--end", "2026-02-27", "--out", target)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+        code, out, err = self.run_cli("--from-file", source, "--end", "2026-02-27", "--out", target, "--replace")
+        self.assertEqual(code, 0, err)  # 一般檔照常可以更新，備份也只有本人讀得到
+        for path in target.parent.iterdir():
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, path.name)
 
     def test_the_command_line_reader_only_reads(self):
         fake = self.tmp / "bin"

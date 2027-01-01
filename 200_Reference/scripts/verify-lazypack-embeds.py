@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""驗證 LazyPack 內嵌的 skill 檔案是否與 codex_symlink 主版本逐字相同。
+"""驗證 LazyPack 內嵌的 skill 檔案裝出來是否與 codex_symlink 主版本逐位元組相同。
 
 `sync-lazypack-embeds.py` 負責產生內嵌內容，整批驗證請用它的 `--dry-run`。這支是單一 Item
 的細部檢查：手動同步某個 Item 的內嵌區塊之後，用它逐檔確認沒有漏檔或內容漂移。
@@ -7,10 +7,15 @@
 delimiter 演算法與 `sync-lazypack-embeds.py` 的 `delimiter()` 相同，所以驗證通過就代表
 generator 重跑會產生一致的結果。
 
-「逐字相同」有兩處刻意不比（2027-01-01 實裝 2,158 檔時量到 31 檔雜湊不同，都屬這兩種）：
-文字檔結尾的換行不比，裝出來的檔固定以一個換行結尾，主版本結尾是 0 個或 2 個換行的會差在這裡；
-非批次檔的 CRLF 由產生器轉成 LF 後內嵌（理由寫在產生器裡）。`.bat`、`.cmd` 與二進位檔走 base64，
-逐位元組比對。要拿安裝結果和主版本比雜湊時，先把這兩種差異排除。
+比對是逐位元組的（SHA-256）：從文件裡讀出安裝區塊會寫進每個檔的位元組，和主版本的檔比。
+產生器對每個檔用下列四種寫法之一，這支照同樣的規則讀回來：
+- 一般文字檔：here-document，寫出「內文＋一個換行」；
+- 結尾沒有換行的文字檔：here-document 之後接兩行，把補上的那個換行去掉；
+- 空檔：`: > "<路徑>"`；
+- 二進位檔，以及含 CR（CRLF）或 NUL 的文字檔：base64。
+任何一個位元組不同都算 DIFFERS、結束碼非 0，並印出差在哪一類（結尾換行數、CR／CRLF、內容）。
+沒有「已知差異」名單：輸出第一行會印出比對方式與這件事。文件本身也照原樣讀（不轉換換行），
+所以內嵌內容被編輯器或版本控制換過換行時看得到。
 
 另外確認該技能的安裝區塊帶有「已存在先備份、裝完列出差異」的前後段（文字直接取自
 `sync-lazypack-embeds.py` 的 `backup_preamble()` 與 `backup_report()`）。少了任一段代表
@@ -147,6 +152,67 @@ def stdin_readers(text: str, needle: str, opener: re.Pattern) -> list[tuple[int,
     return found
 
 
+def load_generator():
+    generator = Path(__file__).resolve().parent / "sync-lazypack-embeds.py"
+    spec = importlib.util.spec_from_file_location("sync_lazypack_embeds_bytes_check", generator)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Differences that are accepted without failing. Empty on purpose: every installed file must
+# equal the master copy byte for byte. Anything added here is printed on every run.
+KNOWN_DIFFERENCES: dict[str, str] = {}  # "<skill>/<relative path>" -> reason
+
+
+def embedded_bytes(text: str, skill: str, relative: str, generator) -> bytes | None:
+    """The bytes the install block in `text` writes to this file, or None when the block
+    does not write it. Reads the four forms sync-lazypack-embeds.py produces (see the module
+    docstring) the way bash runs them."""
+    target = f"{{{{SYNC_ROOT}}}}/skills/{skill}/{relative}"
+    marker = delimiter(skill, relative)
+    head = f"cat > \"{target}\" <<'{marker}'\n"
+    start = text.find(head)
+    if start >= 0:
+        body_start = start + len(head)
+        # The end line may come right after the head (an empty body), so look from one
+        # character back: the head's own line break is then the one in front of the marker.
+        body_end = text.find(f"\n{marker}\n", body_start - 1)
+        if body_end < 0:
+            return None
+        written = (text[body_start:body_end] + "\n" if body_end >= body_start else "").encode("utf-8")
+        after = text[body_end + len(marker) + 2:]
+        if after.startswith("\n".join(generator.trim_lines(target)) + "\n"):
+            written = written.rstrip(b"\n")  # `$( )` drops every trailing line break
+        return written
+    if f"\n: > \"{target}\"\n" in text:
+        return b""
+    b64_head = f"python3 - \"{target}\" <<'{marker}'\n"
+    b64_start = text.find(b64_head)
+    if b64_start >= 0:
+        payload_start = text.find('payload = """', b64_start) + len('payload = """')
+        payload_end = text.find('"""', payload_start)
+        return base64.b64decode("".join(text[payload_start:payload_end].split()))
+    return None
+
+
+def describe_difference(master: bytes, embedded: bytes) -> str:
+    """One line saying what kind of difference this is, for a person deciding what to fix."""
+    kinds = []
+    plain_master, plain_embedded = (data.replace(b"\r\n", b"\n").replace(b"\r", b"\n") for data in (master, embedded))
+    ends = [len(data) - len(data.rstrip(b"\n")) for data in (plain_master, plain_embedded)]
+    if ends[0] != ends[1]:
+        kinds.append(f"結尾換行數不同（主版本 {ends[0]} 個，裝出來 {ends[1]} 個）")
+    if master.count(b"\r") != embedded.count(b"\r"):
+        kinds.append(f"CR／CRLF 換行不同（主版本 {master.count(bytes([13]))} 個 CR，裝出來 {embedded.count(bytes([13]))} 個）")
+    if plain_master.rstrip(b"\n") != plain_embedded.rstrip(b"\n"):
+        ours, theirs = plain_master.split(b"\n"), plain_embedded.split(b"\n")
+        line = next((i for i, pair in enumerate(zip(ours, theirs), 1) if pair[0] != pair[1]), min(len(ours), len(theirs)) + 1)
+        kinds.append(f"內容不同（第 {line} 行起）")
+    return (f"{'；'.join(kinds) or '位元組不同'}｜主版本 {len(master)} 位元組 sha256 {hashlib.sha256(master).hexdigest()[:12]}"
+            f"，裝出來 {len(embedded)} 位元組 sha256 {hashlib.sha256(embedded).hexdigest()[:12]}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -168,8 +234,13 @@ def main() -> int:
         print(f"ERROR 找不到 LazyPack Item：{item}", file=sys.stderr)
         return 1
 
-    text = item.read_text(encoding="utf-8")
-    identical = differs = missing = 0
+    # Read as it is on disk: read_text() would turn a CRLF inside an embedded file into LF
+    # and hide it.
+    text = item.read_bytes().decode("utf-8")
+    generator = load_generator()
+    identical = differs = missing = known = 0
+    print("比對方式：逐位元組（SHA-256），文件照原樣讀、不轉換換行；已知差異名單："
+          + ("無" if not KNOWN_DIFFERENCES else "、".join(f"{name}（{why}）" for name, why in sorted(KNOWN_DIFFERENCES.items()))))
 
     # Same table as EXCLUDED_SKILL_FILES in sync-lazypack-embeds.py: downloaded at install time.
     skipped = {"social-cards": {f"assets/fonts/NotoSansTC-{w}.otf" for w in ("Regular", "Medium", "Bold", "Black")}}.get(args.skill, set())
@@ -182,51 +253,29 @@ def main() -> int:
             relative = path.relative_to(source).as_posix()
             if relative in skipped:
                 continue
-            marker = delimiter(args.skill, relative)
-            head = f"cat > \"{{{{SYNC_ROOT}}}}/skills/{args.skill}/{relative}\" <<'{marker}'\n"
-            start = text.find(head)
-            if start < 0:
-                # 二進位檔與 CRLF 批次檔以 base64 內嵌，逐位元組比對。
-                b64_head = (f"python3 - \"{{{{SYNC_ROOT}}}}/skills/{args.skill}/{relative}\""
-                            f" <<'{marker}'\n")
-                b64_start = text.find(b64_head)
-                if b64_start >= 0:
-                    payload_start = text.find('payload = """', b64_start) + len('payload = """')
-                    payload_end = text.find('"""', payload_start)
-                    embedded = base64.b64decode("".join(text[payload_start:payload_end].split()))
-                    if embedded == path.read_bytes():
-                        identical += 1
-                    else:
-                        print(f"  DIFFERS  {relative}")
-                        differs += 1
-                    continue
+            embedded = embedded_bytes(text, args.skill, relative, generator)
+            if embedded is None:
                 print(f"  MISSING  {relative}")
                 missing += 1
                 continue
-            body_start = start + len(head)
-            body_end = text.find(f"\n{marker}\n", body_start)
-            try:
-                expected = path.read_text(encoding="utf-8").rstrip("\n")
-            except UnicodeDecodeError:
-                continue  # 二進位檔以 base64 內嵌，不在本檢查範圍
-            if text[body_start:body_end] == expected:
+            master = path.read_bytes()
+            if hashlib.sha256(embedded).digest() == hashlib.sha256(master).digest():
                 identical += 1
+            elif f"{args.skill}/{relative}" in KNOWN_DIFFERENCES:
+                print(f"  KNOWN    {relative}  {describe_difference(master, embedded)}")
+                known += 1
             else:
-                print(f"  DIFFERS  {relative}")
+                print(f"  DIFFERS  {relative}  {describe_difference(master, embedded)}")
                 differs += 1
 
     guard_missing = backup_guard_missing(text, args.skill, source.parent)
     for name in guard_missing:
         print(f"  NO BACKUP GUARD  {args.skill} 的安裝區塊少了{name}（請重跑 sync-lazypack-embeds.py）")
-    generator_spec = importlib.util.spec_from_file_location(
-        "sync_lazypack_embeds_words", Path(__file__).resolve().parent / "sync-lazypack-embeds.py")
-    generator = importlib.util.module_from_spec(generator_spec)
-    generator_spec.loader.exec_module(generator)
     for number, command in stdin_readers(text, f"# ---- {args.skill} ----", generator.WRAPPER_OPEN):
         print(f"  WARN  第 {number} 行的 {command} 會從標準輸入讀，而這段腳本本身就是從標準輸入餵給 bash 的："
               "它會把後面的腳本行當成輸入吃掉。請在那一行加上 </dev/null，或改從 /dev/tty 讀")
     print(f"IDENTICAL={identical}  DIFFERS={differs}  MISSING={missing}"
-          f"  BACKUP_GUARD={'missing' if guard_missing else 'ok'}")
+          f"  BACKUP_GUARD={'missing' if guard_missing else 'ok'}" + (f"  KNOWN={known}" if KNOWN_DIFFERENCES else ""))
     return 0 if differs == 0 and missing == 0 and not guard_missing else 1
 
 

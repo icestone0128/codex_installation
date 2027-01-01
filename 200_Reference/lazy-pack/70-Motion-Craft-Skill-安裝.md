@@ -264,7 +264,7 @@ name: motion-craft
 description: "觸發：定分鏡、挑轉場、做字卡、排節奏、畫圖解、做網頁或簡報動態，或嫌動態太普通太亂太慢；查動態做法目錄後用自己的工具重做。"
 metadata:
   short-description: "動態做法目錄：依情境查轉場、字卡、節奏、圖解與原則自查"
-  version: "0.3.1"
+  version: "0.3.2"
   last-updated: "2027-01-01"
 ---
 
@@ -2323,7 +2323,8 @@ SYNONYMS = {   # 只在 _strength() 用；值是目錄裡實際出現的說法
     "logo": ["標誌", "品牌"], "chart": ["圖表", "長條"], "transition": ["轉場", "換場"], "intro": ["開場"], "outro": ["片尾"],
     "caption": ["字幕"], "subtitle": ["字幕"], "button": ["按鈕"], "cursor": ["游標"], "number": ["數字"], "counter": ["數字"],
 }
-FIELD_WEIGHT = (("name", 5), ("use", 3), ("sees", 2), ("extra", 1))   # 名稱命中最重，其次是適用情境、觀眾看到什麼、其他欄
+# 名稱命中最重，其次是類別名（問「鏡頭」時鏡頭運動類的條目，要贏過只在適用情境裡提到截圖的別類條目）、適用情境、觀眾看到什麼、其他欄
+FIELD_WEIGHT = (("name", 5), ("kind", 4), ("use", 3), ("sees", 2), ("extra", 1))
 RARE_MOST = 2.5         # 稀有詞的權重上限
 SYNONYM = 0.7           # 同義說法命中：七成
 SINGLE_CHAR = 0.5       # 單一個中文字（跳、亮、停）到處都命中：只算半個詞
@@ -2332,8 +2333,8 @@ PARTIAL = 0.5           # 三個字以上的詞沒有整個命中、但一半以
 
 def _fields(entry):
     names = " ".join([entry["name"], entry["id"], " ".join(entry.get("aliases", []))])
-    extra = " ".join([entry.get("element", ""), entry.get("trigger", ""), C.KIND_LABEL.get(entry["kind"], "")])
-    return {"name": names.lower(), "use": " ".join(entry.get("use_when", [])).lower(),
+    extra = " ".join([entry.get("element", ""), entry.get("trigger", "")])
+    return {"name": names.lower(), "kind": C.KIND_LABEL.get(entry["kind"], "").lower(), "use": " ".join(entry.get("use_when", [])).lower(),
             "sees": entry.get("viewer_sees", "").lower(), "extra": extra.lower()}
 
 
@@ -2351,7 +2352,7 @@ def _strength(word, fields):
         best = max(best, SYNONYM * found(lambda text: any(other in text for other in others)))
     if not best and len(word) >= 3 and not word.isascii():
         pairs = [word[k:k + 2] for k in range(len(word) - 1)]
-        for name, weight in FIELD_WEIGHT[:3]:
+        for name, weight in FIELD_WEIGHT[:4]:
             share = sum(1 for pair in pairs if pair in fields[name]) / len(pairs)
             if share >= 0.5:
                 best = max(best, PARTIAL * share * weight / top)
@@ -3211,6 +3212,7 @@ W, H = 64, 36                 # 量變化用的小圖
 MAX_SECONDS = 30.0            # 一次最多拆這麼長（再長就分段）
 MAX_FRAMES = 450
 FLASH = 40.0                  # 亮度比前後高（或低）這麼多算閃白（或過黑）
+HARD_CUT = 8.0                # 單獨一格的變化量到這麼大才叫硬切
 KINDS = {
     "hard-cut": ("硬切", "transition", ["硬切", "換段"]),
     "flash": ("白閃或閃光接點", "transition", ["白閃", "換段"]),
@@ -3280,7 +3282,9 @@ def frame_stats(frames):
 
 
 def find_runs(rows, fps, floor=None):
-    """連續在動的段落：[(first, last)]，格序從 1 起（diff 是和前一格比）。中間只停一格的算同一段。"""
+    """連續在動的段落：[(first, last)]，格序從 1 起（diff 是和前一格比）。中間只停一格的算同一段。
+    硬切那一格自己一段：切完 0.1 秒內就有元素進場時，不把硬切併進那一段進場（併了會被猜成「快轉場」，
+    硬切的時間點也就不見了）。相鄰的兩個大跳（閃白、過黑的一進一出）仍算同一段。"""
     diffs = [row["diff"] for row in rows[1:]]
     if not diffs or max(diffs) < 0.4:
         return []
@@ -3293,9 +3297,10 @@ def find_runs(rows, fps, floor=None):
     steady = [d for i, d in enumerate(diffs) if not lone_spike(i)] or diffs
     level = floor if floor is not None else max(0.4, 0.12 * max(steady))
     active = [i + 1 for i, d in enumerate(diffs) if d >= level]
+    cuts = {i + 1 for i, d in enumerate(diffs) if d >= HARD_CUT and lone_spike(i)}
     runs = []
     for i in active:
-        if runs and i - runs[-1][1] <= 2:
+        if runs and i - runs[-1][1] <= 2 and (i in cuts) == (runs[-1][1] in cuts) and not any(k in cuts for k in range(runs[-1][1] + 1, i)):
             runs[-1][1] = i
         else:
             runs.append([i, i])
@@ -3328,7 +3333,7 @@ def classify(rows, first, last, fps):
                 break
     if travel:
         out.append("wipe")
-    if last == first and peak >= 8:
+    if last == first and peak >= HARD_CUT:
         out.insert(0, "hard-cut")
     elif seconds <= 0.45 and peak >= 6 and "hard-cut" not in out:
         out.append("quick")
@@ -4427,6 +4432,20 @@ class RealCatalogQueries(unittest.TestCase):
         self.assertEqual(self.top3("按鈕 點擊 選單", "code-animation")[0], "pattern-button-press")
         self.assertEqual(self.top3("卡片 翻面 答案", "slides")[:2], ["sc-card-flip-reveal", "web-card-flip"])   # 原本就對的不變
 
+    def test_a_word_that_names_the_kind_outranks_a_passing_mention_elsewhere(self):
+        """I1-59／I2-84：問「鏡頭 推近 截圖」，第一名要是鏡頭運動類的推近，不是只在適用情境提到截圖的資料列落下。"""
+        for media in (None, "code-animation"):
+            self.assertEqual(self.top3("鏡頭 推近 截圖", media)[0], "lm-slow-push-hold", media)
+        rows = P.select(C.load_catalog(None), ["口播", "節奏", "穿插"], None, "live-footage")
+        self.assertIn("broll", [entry["kind"] for entry, _ in rows[:3]])            # 問穿插，前三名要有穿插畫面類
+        self.assertNotIn("sc-type-rhythm-sync", [entry["id"] for entry, _ in rows[:3]])   # 字重脈動只中了「口播」
+        # 反向：查的詞和類別名無關時，名稱整個命中的仍在最前面，不被類別加權擠掉
+        self.assertEqual(self.top3("卡片 翻面 答案", "slides")[0], "sc-card-flip-reveal")
+        entry = {"id": "x", "name": "推近", "kind": "ui-demo", "use_when": ["鏡頭"], "viewer_sees": ""}
+        other = {"id": "y", "name": "別的", "kind": "camera", "use_when": ["推近"], "viewer_sees": ""}
+        self.assertGreater(P._strength("推近", P._fields(entry)), P._strength("推近", P._fields(other)))   # 名稱 > 適用情境
+        self.assertGreater(P._strength("鏡頭", P._fields(other)), P._strength("鏡頭", P._fields(entry)))   # 類別名 > 適用情境
+
     def test_an_entry_about_the_word_is_not_pushed_last_by_its_own_avoid_line(self):
         rows = P.select(C.load_catalog(None), ["數字", "跳"], None, "code-animation")
         ids = [entry["id"] for entry, _ in rows]
@@ -4879,6 +4898,24 @@ class Numbers(unittest.TestCase):
         self.assertLess(found["runs"][0]["peak_change"], 5)
         self.assertEqual(found["runs"][1]["candidates"][0], "hard-cut")
 
+    def test_a_hard_cut_stays_its_own_run_when_something_enters_right_after(self):
+        """I2-61：硬切後下一格就有元素進場，以前兩個併成一段、候選寫成快轉場，硬切不見了。"""
+        enter = [half(200, 90, split) for split in range(2, 14, 2)]                 # 切到新畫面後，左邊一條接著長出來
+        frames = [flat(30)] * 5 + [flat(90)] + enter + [enter[-1]] * 5
+        found = R.breakdown(R.frame_stats(frames), 10, 0.0)
+        self.assertEqual(len(found["runs"]), 2, found["runs"])
+        cut, move = found["runs"]
+        self.assertEqual((cut["candidates"][0], cut["first_frame"], cut["last_frame"], cut["seconds"]), ("hard-cut", 5, 6, 0.1))
+        self.assertNotIn("hard-cut", move["candidates"])
+        self.assertEqual((move["first_frame"], move["from_s"]), (6, cut["to_s"]))    # 進場緊接在硬切後面，起點沒被吃掉
+        self.assertLess(move["peak_change"], R.HARD_CUT)
+        # 反向：一進一出的閃白仍是一段；每格變化都大的擦過去不會被拆成好幾個硬切
+        flash = R.breakdown(R.frame_stats([flat(60)] * 4 + [flat(250), flat(250)] + [flat(70)] * 4), 10, 0.0)
+        self.assertEqual(len(flash["runs"]), 1, flash["runs"])
+        wipe = R.breakdown(R.frame_stats([flat(20)] * 3 + [half(220, 20, split) for split in range(8, 64, 8)] + [flat(220)] * 3), 10, 0.0)
+        self.assertEqual(len(wipe["runs"]), 1, wipe["runs"])
+        self.assertNotIn("hard-cut", wipe["runs"][0]["candidates"])
+
     def test_two_moves_give_the_rest_between_them(self):
         frames = [flat(30)] * 5 + [flat(200)] * 10 + [flat(30)] * 5
         found = R.breakdown(R.frame_stats(frames), 10, 0.0)
@@ -4930,6 +4967,20 @@ class Files(unittest.TestCase):
         again = call(self.video, "--from", "1", "--to", "5", "--out", self.out("a"))
         self.assertEqual(again.returncode, 2)                 # 不蓋
         self.assertIn("不蓋", again.stderr)
+
+    def test_a_cut_followed_by_an_entrance_in_a_real_file_is_listed_as_a_hard_cut(self):
+        clip = self.out("cut-then-enter.mp4")                                       # 2 秒深色，硬切到淺色，同時一塊方塊從左邊滑進來
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x203040:s=320x180:r=30:d=2",
+                        "-f", "lavfi", "-i", "color=c=0xd0d0c0:s=320x180:r=30:d=2", "-f", "lavfi", "-i", "color=c=0x303030:s=60x60:r=30:d=2",
+                        "-filter_complex", "[1:v][2:v]overlay=x='-60+t*120':y=60[b];[0:v][b]concat=n=2:v=1:a=0[v]", "-map", "[v]",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip], check=True)
+        done = call(clip, "--from", "1", "--to", "3.5", "--fps", "15", "--out", self.out("cut"))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        runs = json.loads(Path(self.out("cut"), "breakdown.json").read_text(encoding="utf-8"))["runs"]
+        self.assertEqual(runs[0]["candidates"][0], "hard-cut", runs)
+        self.assertAlmostEqual(runs[0]["to_s"], 2.0, delta=0.08)
+        self.assertGreaterEqual(len(runs), 2, runs)                                 # 後面的滑入另外一段
+        self.assertNotIn("hard-cut", runs[1]["candidates"])
 
     def test_a_still_range_is_exit_1_and_says_so(self):
         done = call(self.video, "--from", "0.2", "--to", "1.5", "--out", self.out("still"))

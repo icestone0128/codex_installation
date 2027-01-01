@@ -103,9 +103,10 @@ codex-skill-creator
 
 ```bash
 mkdir -p "{{SYNC_ROOT}}/skills/codex-skill-creator"
-# 請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
 test -f "{{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md" && echo "codex-skill-creator installed"
 ```
+
+安裝請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
 
 若下載者沒有使用 Obsidian 全域 skill 索引，安裝後可跳過本文的 Obsidian 同步步驟。
 
@@ -654,7 +655,7 @@ name: codex-skill-creator
 description: "觸發：建立、改寫、驗證或同步自訂技能；整理成 SOP、把這套做法變成技能、學某位專家的方法、萃取工作方法。三 Agent 共用。"
 metadata:
   short-description: Build cross-agent skills
-  version: "1.3.2"
+  version: "1.3.4"
   last-updated: "2027-01-01"
 ---
 
@@ -835,6 +836,7 @@ What the finished skill must contain is in `references/persona-and-method-skills
 - Keep `SKILL.md` under 500 lines when practical. Move schemas, long examples, provider variants, and deep checklists into directly linked `references/` files; avoid reference chains deeper than one level. Point to bundled files with paths relative to the skill folder (for example `references/examples.md`), never absolute ones, so the package keeps working after it is copied to another machine or agent.
 - Give `SKILL.md` a body the user can audit. Unless the skill's shape genuinely demands otherwise, cover: when to use it, when **not** to use it, required inputs, judgement and workflow, output format, stopping conditions, and acceptance criteria. The three most often skipped, and most often missed later, are **when not to use it**, **stopping conditions**, and **acceptance criteria**.
 - Give the skill a **gotchas** section: the specific things a model gets wrong in this domain, such as a table that is append-only, a flag that must come first, or a file that looks editable but is regenerated. It is usually the most valuable part of the skill. Fill it from the baseline run and from real failures; leave out anything the model already does right.
+- State the reason with each hard rule, in one clause. A rule that says why lets the model judge the cases nobody foresaw; a bare MUST is followed to the letter and broken at the edge.
 - **Check what kind of job the skill does when creating or merging one.** Typical kinds: how to use a tool or library, verifying that a result works, fetching or analysing data, a repeatable business process, scaffolding from a template, review against standards, deploying, a runbook that turns a symptom into an investigation, and routine maintenance. When one skill covers several kinds, keep each kind in its own mode or section with its own trigger, its own pass condition and its own hard don'ts (`references/persona-and-method-skills.md`〈每個模式一檔時的固定段落〉), or point to the skill that already owns that kind, so a task does not load instructions it does not need. Split a skill only when the baseline or real use shows it firing on the wrong task: every extra skill shortens all descriptions in Codex's shared budget, so check〈縮減順位〉in `{{SYNC_ROOT}}/knowledge/context-management-strategy.md` first. That file's rule still stands: near-duplicate skills in the same domain usually merge into one skill with a mode parameter.
 - **Checklist first for long recurring workflows.** In a workflow of about ten or more steps that runs again and again, such as session start-up and shutdown, steps in the middle get skipped silently as the context fills. Make step 0 "list every numbered step as a checklist, then tick each one off", so a missing step is visible instead of silent. Add it to an existing long skill the next time that skill is edited.
   - Shared steps: the checklist names every step number of the skill. A step skipped on purpose stays on the list, marked skipped with the reason. When the agent's task tool caps the list length, group adjacent steps and put their numbers in the item ("Steps 4–5: …") so no number is lost.
@@ -877,6 +879,8 @@ Compare both against the baseline. If the skill is not better:
 1. Name the single clearest gap.
 2. Add only what closes that gap.
 3. Re-run the same test.
+
+When the user says an existing skill gives a different result every time, measure the spread before editing: run the same input three to five times in separate contexts that cannot see each other (this costs usage, so say so first), list where the runs differ, let the user pick the run that counts as the standard, and tighten only those places.
 
 A skill that will answer other people's questions directly gets one more test on any route: a
 question with too little information, passed only when it asks before answering. A persona or
@@ -983,7 +987,7 @@ this check for content.
    - run `cross-device-sync/scripts/audit-agent-compatibility.py` on the changed package and portable documentation
    - before the skill leaves this machine (step 7's ZIP, an upload to a vendor's cloud workspace, a copy for another person, a public LazyPack item), list what it depends on and what should not travel:
      `python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/portability_check.py" <skill-folder>`
-     It prints reminders only (exit code 0) and never uploads or packs: local-only commands, agent home paths and placeholders, key files and environment variables, MCP servers and connectors, scripts that connect out, lines that look like real personal data or a real key (it calls the commit scanners of `upstream-refresh` and `project-init-sync` instead of copying their rules), paid-source markers, and the personal-only skills (`PERSONAL` line: stop there). Go through the list with the user; the upload itself is theirs to do.
+     It prints reminders only (exit code 0) and never uploads or packs: local-only commands, agent home paths and placeholders, key files and environment variables, MCP servers and connectors, scripts that connect out, lines that look like real personal data or a real key (it calls the commit scanners of `upstream-refresh` and `project-init-sync` instead of copying their rules), paid-source markers, and the personal-only skills (`PERSONAL` line: stop there). Go through the list with the user; the upload itself is theirs to do. Afterwards add one line to the tool list (`{{SYNC_ROOT}}/knowledge/我的工具清單.md`): which skill went to which service or person, the date and the skill version, so a later change here is followed by replacing that copy.
 7. Package a standalone Claude ZIP only when explicitly requested:
    - follow `references/standalone-claude-package.md`
    - validate before packaging and inspect the archive after creation
@@ -1514,6 +1518,9 @@ the skill happens to produce.
 The last two lines feed `Baseline And Harness` directly. The holdout named here is the one reserved
 before extraction; it must not be shown to the skill during construction.
 
+If the user only wants the brief, stopping here is fine. Say plainly that no callable skill exists yet
+（「尚未建立可調用的 skill」）and do not report the work as complete.
+
 If the user's real goal is a long-term personal writing voice rather than a work method, stop here
 and route them to `$personal-style-loop` instead. It calibrates against their real samples with the
 published versions held back, which this workflow does not do.
@@ -1662,7 +1669,7 @@ cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/references/persona-and-method-sk
 | 怎麼說話 | 用詞、句長、順序；最後才寫，篇幅最短 | —（這段最不重要，卻最常被當成全部） |
 | 不做的事 | 這個人或這套方法明確拒絕的做法 | 會給出本人不會給的建議 |
 | 不知道的範圍 | 本人沒談過、來源涵蓋不到、或已超出研究截止日的題目清單；寫明遇到時怎麼回答（標成依框架推論，或直接說沒有依據） | 什麼都答，使用者分不出哪些有依據 |
-| 來源與研究截止日 | 讀過哪些來源、各是哪一類、讀到哪一天 | 別人無法判斷這份技能可不可信 |
+| 來源與研究截止日 | 讀過哪些來源、各是哪一類、讀到哪一天；要交給別人或公開的成品另寫一句聲明：這是獨立整理，沒有經過本人授權或背書，這份技能的授權只涵蓋自己寫的流程，不含本人的姓名、肖像與引用的外部內容 | 別人無法判斷這份技能可不可信 |
 
 `stoic-review` 是六段齊全的本機範例（心智模型各附「不能用在」、決策規則、怎麼說話、限制、出處表）。人物型另外要加的段落見〈成品：六段之外的加掛段落〉；來源那一段的每一筆照〈採集：來源要真的讀過才算〉的三欄。
 
@@ -1988,6 +1995,12 @@ Do not use it for a rule that protects facts, licences, consent, privacy, secret
 irreversible action. Those stay as written; if one of them really is wrong, that is a decision for
 the user, not something a sample can settle.
 
+A rule that says "confirm every time" falls on one side or the other by **what** is confirmed.
+Agreement to spend, publish, send, delete or use someone's likeness is consent: not tested
+("ask before every paid generation" stays). A routine check of format or matching ("confirm each
+caption against the name list") can be tested, and the first loosened version to try is the
+automatic check of step 1.5, not deletion.
+
 Steps 1.1, 2 and 4 need the user. When nobody can answer (a scheduled run, a non-interactive
 call, a subagent), follow "When the user is not there" below; do not stop halfway and do not
 answer on the user's behalf.
@@ -2034,20 +2047,30 @@ invented third is not.
 
 - Same input, same length, same agent and model, same everything else. Only the suspect rule
   differs: sample A follows the skill as it is, sample B follows it with that one rule loosened.
+- Make them apart when that is possible (two fresh conversations, or one subagent each), so B is
+  not written by someone who has just read A. When it is not, the report says B was made after A.
 - Keep the samples small: one paragraph, one slide, one short clip, one card. The point is to see
-  the difference, not to finish the job.
+  the difference, not to finish the job. Small still has to hold one whole unit of the rule: a
+  rule counted per 500 characters, per minute or per page needs a sample of at least that size,
+  or the number it governs is "not measured".
 - Use invented or de-identified material when the real material is private.
 - Work on copies in a scratch folder or the project's drafts area. The skill file and the user's
   original stay untouched until the verdict.
 - Loosening applies to that rule alone. Fact-checking, source and licence rules, privacy rules and
   every safety boundary still bind sample B.
 - Run whatever automatic checks the skill has on both samples, and record what B fails that A
-  passes. A failed check is evidence about what the rule was protecting.
+  passes. A failed check is evidence about what the rule was protecting. A skill with none is
+  recorded as "no automatic check"; a count improvised for this test is labelled as that, not
+  passed off as the skill's own check.
+- The skill's own confirmation gates still stop both samples (a gate is not the rule under test
+  unless it is the one picked in step 1). A non-interactive exception applies only where the
+  skill writes one, and then to both samples alike.
 
 ## 4. Let the user choose blind
 
 Hand over the two samples under neutral names ("1" and "2", order decided by a coin flip, the
-mapping written in the scratch folder first). Do not say which one followed the old rule, and
+mapping written in the scratch folder first). Put the two samples in a subfolder of their own and
+hand over only that subfolder; the mapping stays one level up. Do not say which one followed the old rule, and
 keep file names, comments and the order of presentation from giving it away. Ask one question:
 which one would you send out, and what bothers you in the other?
 

@@ -436,8 +436,8 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.7.9"
-  last-updated: "2026-12-30"
+  version: "0.7.10"
+  last-updated: "2027-01-01"
 ---
 
 # 出題與單人練習遊戲（math-practice-kit）
@@ -486,7 +486,7 @@ metadata:
 - 仿會考或照考古題卷型的整份模擬卷（藍圖、品質關卡、樣卷盲改、參考等級）、依弱點出補強卷 → `mock-exam-builder`。分流：一般段考、小考卷（自己定題數、配分、Bloom）在本 skill 出。
 - 整理學習紀錄、找弱點 → `learning-diagnosis`。
 - 對戰、全班同步、老師開房間的多人遊戲：這個 skill 只做單人版。
-- 需要 API key、Wayground、雲端部署或 GitHub token 的流程：不走這些路線。要上線分享屬於對外發布，先問使用者，再交給 `netlify-deploy`。
+- 需要 API key、Wayground、雲端部署或 GitHub token 的流程：不走這些路線。要上線分享屬於對外發布，先問使用者，再交給 `netlify-deploy`；放上公開網址前照 `{{SYNC_ROOT}}/knowledge/security-review-checklist.md` 9.1、9.2 看一次（資料夾裡只有要公開的檔，題目與遊戲裡沒有學生姓名、成績或作答紀錄）。
 - 自動批改學生作答、成績分析：不在範圍內，也不讀任何學生資料。
 - 批改作業、改考卷、證明題與畫圖題的批改 → `homework-grader`（本 skill 只出題、寫模範答案與 0～3 分規準）。
 - 蒐集歷屆試題建題庫、分析出題規律、做題型卡 → `question-bank-builder`；它的 `題型卡/cards.json`（骨架、誘答規則、難度）是本 skill `card_items.py` 出題的題型來源（卡片與題庫只讀）。
@@ -1526,6 +1526,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof.json" <<'
   ]
 }
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_PROOF_JSON_3F6477EF80
+lazypack_body="$(cat "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof.json")"
+printf '%s' "$lazypack_body" > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof.json"
 
 # math-practice-kit/assets/exam-sample.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample.json")"
@@ -10919,6 +10921,7 @@ export default {
   why: (v, c) => `對！${c.text}：說明寫「${v.clue}」，是${ROLE[v.role]}。`,
   hint2: (v, c) => `${c.text}：回頭看【${v.tag}】的說明，找「${v.clue}」這幾個字。`,
 };
+
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_VAR_ROLE_JS_FDAA6E49BD
 
 # math-practice-kit/assets/games/site/games/sort-bins/content/verb-form.js

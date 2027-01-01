@@ -253,7 +253,7 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.9.2
+  version: 0.9.4
   last-updated: 2027-01-01
 ---
 
@@ -307,7 +307,7 @@ metadata:
      --transcripts
    ```
 
-   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事；`SECURITY_CHECKUP` 說本月有沒有體檢紀錄（`due=yes` 就照〈每月資安體檢〉做）。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`SCHEDULES` 是這台電腦上三個 Agent 的排程有沒有照週期開始（`schedule_health.py`，唯讀）。`SCHEDULE_RUNS` 是排程自己記的開始、提早停下與結束（`schedule_runlog.py`），`SECRETS_LOCATION` 是金鑰資料夾的權限、檔名與幾個常見設定檔裡長得像金鑰的值（只印檔名、行號與樣式名），帶 `--transcripts` 時多一行 `REDFLAG_WORDS`（Agent 回覆裡「應該可以」這類用詞的次數）；`MONTHLY due=yes` 或帶 `--monthly-checks` 時多一行 `SYSTEM_BACKUP`。這四行怎麼讀、排程怎麼記紀錄，見 `references/small-checks.md`。`VIDEO_REVISIONS` 是影片修改紀錄：腳本到每個專案的固定位置（專案根目錄、`100_Todo/drafts/*/`、`100_Todo/projects/*/` 與下一層、`100_Todo/archive/*/*/`）找 `REVISIONS.md`（影片技能每交一版加一列的表，格式見 `video-creation-automation/references/gotchas.md`〈修改回合〉），日期窗內有新一列的片才算，印出幾支片、平均幾版、平均每版幾條意見，數字是那支片到目前為止的累計（樣片列不算版次）；找不到任何檔就整行不印，讀不到或看不懂的檔列在 `skipped:`，不會中斷其他收集。`SNAPSHOT` 是資料層最新一份本機快照的日期，以及抽樣還原到暫存資料夾後和來源比對的結果（呼叫 `cross-device-sync/scripts/verify-data-snapshot.py`；它出錯或逾時只會讓這一行變成 `restore=unknown`，其餘照常收集）。`STALLED` 是開了頭沒做完的：`HANDOFF.md` 還列著下一步、最後一次 commit 卻已經四週以上的 repo（`--stalled-weeks` 可調；讀不到的列在 `skipped:`）。`MONTHLY` 說上個月有沒有週報還沒彙整成月復盤，一月另有 `YEARLY`（見 `references/monthly-yearly-review.md`）。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事；`SECURITY_CHECKUP` 說本月有沒有體檢紀錄（`due=yes` 就照〈每月資安體檢〉做）。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`SCHEDULES` 是這台電腦上三個 Agent 的排程有沒有照週期開始（`schedule_health.py`，唯讀）。`SCHEDULE_RUNS` 是排程自己記的開始、提早停下與結束（`schedule_runlog.py`），`SECRETS_LOCATION` 是金鑰資料夾的權限、檔名與幾個常見設定檔裡長得像金鑰的值（只印檔名、行號與樣式名），帶 `--transcripts` 時多一行 `REDFLAG_WORDS`（Agent 回覆裡「應該可以」這類用詞的次數）；`MONTHLY due=yes` 或帶 `--monthly-checks` 時多一行 `SYSTEM_BACKUP`。這四行怎麼讀、排程怎麼記紀錄，見 `references/small-checks.md`。`VIDEO_REVISIONS` 是影片修改紀錄：腳本到每個專案的固定位置（專案根目錄、`100_Todo/drafts/*/`、`100_Todo/projects/*/` 與下一層、`100_Todo/archive/*/*/`）找 `REVISIONS.md`（影片技能每交一版加一列的表，格式見 `video-creation-automation/references/gotchas.md`〈修改回合〉），日期窗內有新一列的片才算，印出幾支片、平均幾版、平均每版幾條意見，數字是那支片到目前為止的累計（樣片列不算版次）；找不到任何檔就整行不印，讀不到或看不懂的檔列在 `skipped:`，不會中斷其他收集。`SNAPSHOT` 是資料層最新一份本機快照的日期，以及抽樣還原到暫存資料夾後和來源比對的結果（呼叫 `cross-device-sync/scripts/verify-data-snapshot.py`；它出錯或逾時只會讓這一行變成 `restore=unknown`，其餘照常收集）。`STALLED` 是開了頭沒做完的：`HANDOFF.md` 還列著下一步、最後一次 commit 卻已經四週以上的 repo（`--stalled-weeks` 可調；讀不到的列在 `skipped:`）。`MONTHLY` 說上個月有沒有週報還沒彙整成月復盤，一月另有 `YEARLY`（見 `references/monthly-yearly-review.md`）。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。 「有紀錄天數」只算有 commit 的日子：寫資料缺口之前先對 `TRANSCRIPTS` 與 session 的日期，只有對話、沒有提交的日子不算缺口，週報寫成「有 commit N 天，另有 M 天只有對話」。
 3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
@@ -576,7 +576,7 @@ python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py" "<�
     "default": "其他"}
    ```
 
-   由上往下比對，第一個符合的類別就是它；關鍵字比的是標題（不分大小寫），`calendars` 比的是行事曆名稱。規則檔寫錯時腳本以 2 結束，訊息會說是哪裡錯（不是 JSON、最外層不是物件、沒有 `categories`、第幾類沒有 `name`、`keywords` 不是清單）並附正確的形狀。
+   由上往下比對，第一個符合的類別就是它；關鍵字比的是標題（不分大小寫），`calendars` 比的是行事曆名稱。規則檔寫錯時腳本以 2 結束，訊息會說是哪裡錯（不是 JSON、最外層不是物件、沒有 `categories`、第幾類沒有 `name`、`keywords` 不是清單）並附正確的形狀。鍵名寫錯（把 `keywords` 寫成別的）是合法的 JSON，腳本照樣跑，但會印 `WARN`：哪一類有讀不懂的鍵、哪一類既沒有 `keywords` 也沒有 `calendars`（什麼都不會歸進去）；看到就先改規則檔再看表。
 
    **沒有人可以確認分類時**（排程、無人在場）：加 `--default-categories`，用技能附的中性預設分類（`assets/calendar-categories.default.json`：教學與課程、會議、健康、交通與行程、家庭與私人、其他）。表上會多一行 `NOTE 用的是技能附的中性預設分類…未經本人確認`，交結果時把這句一起講，數字只當初稿；不自己另編一套分類。
 3. **帶規則再跑一次**：加 `--categories <規則檔>`，拿掉 `--titles`。「其他」佔太多（例如超過兩成）就回到第 2 步補規則。
@@ -589,7 +589,7 @@ python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/calendar_audit.py" "<�
 - **日光節約時間**：用 `DTEND` 寫的活動照實際經過的時間算；用 `DURATION` 寫幾小時幾分的也是（跨秋季撥回那一晚的 `PT2H` 是 2 小時）。開始時間落在春季被跳過的那一小時（例如當晚的 02:30 到 03:30）時，兩端換算後是同一刻，腳本照它寫的長度算，並印一行 `WARN an event starts in the hour the clocks skip …`，不會把它當成沒有長度丟掉。
 - **全天活動只列天數**（`ALL_DAY`），不算進時數；Arry 說某類全天活動每天算幾小時，才加 `--all-day-hours`。加了之後 `TOTAL` 會寫成 `hours=48.0 (timed=3.0 all_day=45.0) distinct_hours=3.0`：`distinct_hours` 只看有時間的活動、不含全天，要和 `timed` 比，不要和 `hours` 比（拿 45 對 3 會誤以為有大量重疊）。
 - **改期寫法和系列不同型時，比的是「那一天」**：Exchange 會把全天重複活動改期的那一次寫成有時間（`RECURRENCE-ID;TZID=…:20260226T000000`）。照字面它對不到任何一次，原本那天和改到的那天會各算一次；腳本把它讀成「那一天」，只算改期後的那一次，並印 `WARN RECURRENCE-ID of another kind …`。有時間的系列配上只寫日期的改期也一樣。
-- **時區名稱**：IANA 名稱與常見的 Windows 名稱都認得；舊版 Outlook 的顯示名稱（`(UTC-05:00) Eastern Time (US & Canada)`）認得常見的，其餘用它寫的那個位移（沒有日光節約，會印 `WARN`）；完全認不得的印 `WARN unknown time zone …` 後用 `--zone`。有這兩種 `WARN` 時，整段期間的總時數不受影響，但活動可能落在前後一天，週或月的邊界要保守看。
+- **時區名稱**：IANA 名稱與常見的 Windows 名稱都認得；舊版 Outlook 的顯示名稱（`(UTC-05:00) Eastern Time (US & Canada)`）認得常見的，其餘用它寫的那個位移（沒有日光節約，會印 `WARN`）；完全認不得的印 `WARN unknown time zone …` 後用 `--zone`。有這兩種 `WARN` 時，整段期間的總時數不受影響，但活動可能落在前後一天，週或月的邊界要保守看。 用 UTC 位移寫、沒有時區名稱的重複活動（整本用 UTC 寫的公開行事曆很常見）合成一行 `WARN N repeating events in the window carry a UTC offset…`，只算視窗裡真的有出現的系列、列前三個代號；要全部的代號加 `--verbose`。
 - **單次 24 小時以上的活動另外列**（`LONG`），不算進時數；確定要算才加 `--include-long`。
 - **重疊的活動各算一次**：`TOTAL hours` 會比實際經過的時間多，`distinct_hours` 是重疊只算一次的時數。兩個數字差很多，代表行事曆上有很多同時段的東西，佔比要保守看。
 - **行事曆不等於實際**：算出來的是「排了多久」，不是「做了多久」；沒排進行事曆的事不在裡面。結論寫成「行事曆上排給某類的時間」，不寫成「花了多少時間」。
@@ -754,7 +754,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 
 ## 月復盤怎麼做
 
-1. **把當月每一份週報讀過**：〈上週追蹤〉〈需要你拍板〉〈下週只做三件事〉〈我已經自己處理掉的〉〈不建議現在做的事〉。缺哪幾週看 `MONTHLY` 底下的 `missing_weeks:`，照實列出來，不用自己算。
+1. **把當月每一份週報讀過**：〈上週追蹤〉〈需要你拍板〉〈下週只做三件事〉〈我已經自己處理掉的〉〈不建議現在做的事〉。缺哪幾週看 `MONTHLY` 底下的 `missing_weeks:`，照實列出來，不用自己算（從資料夾裡最早那一份週報的那一週算起：月中才開始寫週報的，更早的幾週不算缺，那一行會寫從哪一週開始）。
    - **月底最後一週提的事，結果不在當月的週報裡**：它寫在下個月第一份週報的〈上週追蹤〉。那一份的檔名在 `followup:`，也要讀（只讀〈上週追蹤〉那一段，用來對最後一週提的那幾件）。`followup: none` 是那一份還沒寫：最後一週提的幾件列進「還沒追蹤」，不算完成也不算沒做，下個月的月復盤不再回頭補。
 2. **數結果**：當月提過的三件事與待拍板各幾件，每一件只落在一欄：完成、沒做、又發生、進行中、還沒追蹤（五欄互斥，加起來等於「提出」）。寫件數，數字的寫法照 `SKILL.md`〈報告紀律〉的數字規則。
 3. **同一件事只算一次**。一個專案或一項修改跨了好幾週，在月復盤算一件，歸到實際做完的那個月；還沒做完就列在「進行中」，不算進這個月的完成。排進行事曆、開了排程、排程有觸發，都只代表「有安排」，要看到成品或驗收紀錄才算做完。
@@ -767,6 +767,13 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 7. **挑一條規則做對照**：每月最多一條，見〈每月挑一條規則做對照〉。這個月沒有合適的就寫「本月沒有挑」與原因。
 7a. **兩項本機檢查**：系統備份與工具盤點，見〈每月兩項本機檢查〉。都是唯讀、只提醒。
 8. **下個月的重點**：最多三件，每件寫「看什麼知道有做到」，寫法與週報的三件事相同。
+9. **五題自我檢視（選做）**：前面八步數的是事情有沒有做完，這五題問的是 Arry 自己怎麼看。月復盤講完後問一句「要不要順便回答五題」，他說要才問；
+   一題一題問、答案照他的話記，不替他回答、不評分。沒有人可以問（排程、無人在場）或他說不用，就整段不寫。年度復盤也可以用同一組。
+   - 時間花在哪：這個月 AI 替我省下的時間，後來用在什麼事上？是我最看重的那幾件嗎？
+   - 交出去的邊界：哪件事交給 AI 之後我還是每次重看一遍？哪件事我還在手做、其實可以交出去？
+   - 流程有沒有變好：這個月改過做法的流程，改完是比較省事，還是只是多了幾步？
+   - 自己會了什麼：這個月有什麼是我自己學會的，不是 AI 替我做掉的？
+   - 交到誰手上：這個月做的東西，有哪一樣真的被別人用到或交出去了？
 
 輸出格式：
 
@@ -805,6 +812,9 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-yearly-review
 
 ## 下個月的重點（最多三件）
 1. [事]（看什麼知道有做到：…）
+
+## 五題自我檢視（Arry 有回答才寫這一節）
+- 時間花在哪／交出去的邊界／流程有沒有變好／自己會了什麼／交到誰手上：[他的原話]
 ```
 
 ## 每月排程體檢
@@ -1729,6 +1739,25 @@ def rule_until(rule: dict, zone, default_zone, all_day: bool):
     return value
 
 
+FIXED_OFFSET_SHOWN = 3       # how many of those events one WARN line names unless --verbose
+
+
+def fixed_offset_line(events: list, verbose: bool = False) -> list:
+    """[] or one WARN line for all the repeating events in the window that are known only by a UTC offset.
+
+    A calendar written in UTC has hundreds of them; a line each buries the warnings that matter.
+    """
+    if not events:
+        return []
+    why = "repeated at that fixed offset (an hour off for part of the year where clocks change)"
+    if len(events) == 1:
+        return [f"a repeating event carries a UTC offset but no zone name, so it is {why}: {ref_of(events[0])}"]
+    shown = events if verbose else events[:FIXED_OFFSET_SHOWN]
+    more = len(events) - len(shown)
+    return [f"{len(events)} repeating events in the window carry a UTC offset but no zone name, so they are {why}: "
+            + "; ".join(ref_of(ev) for ev in shown) + (f" (+{more} more; --verbose names every one)" if more else "")]
+
+
 def fixed_offset_note(ev: dict, default_zone) -> str | None:
     """A repeating event known only by a UTC offset, read where clocks change: say so."""
     start = ev["start"]
@@ -1837,18 +1866,33 @@ def load_rules(path: Path | None) -> dict:
         raise bad('there is no "categories" list')
     if not isinstance(data["categories"], list):
         raise bad('"categories" must be a list')
-    rules = {"categories": [], "default": str(data.get("default") or "其他")}
+    rules = {"categories": [], "default": str(data.get("default") or "其他"), "notes": []}
+    # A misspelt key ("match" for "keywords") is valid JSON and would quietly send every event to the default
+    # category: name it. Keys kept for the person's own remarks are fine.
+    remarks = {"about", "note", "notes", "comment"}
+    odd = sorted(set(data) - {"categories", "default"} - remarks)
+    if odd:
+        rules["notes"].append(f"the category rules {path.name} have a key that is not read: {', '.join(odd)} "
+                              '(read: "categories", "default")')
     for number, item in enumerate(data["categories"], 1):
         if not isinstance(item, dict) or not str(item.get("name") or "").strip():
             raise bad(f'category {number} has no "name"')
         for field in ("keywords", "calendars"):
             if not isinstance(item.get(field, []), list):
                 raise bad(f'"{field}" of category {number} must be a list')
-        rules["categories"].append({
+        entry = {
             "name": str(item["name"]).strip(),
             "keywords": [str(k).lower() for k in item.get("keywords", []) if str(k).strip()],
             "calendars": [str(c) for c in item.get("calendars", [])],
-        })
+        }
+        odd = sorted(set(item) - {"name", "keywords", "calendars"} - remarks)
+        if odd:
+            rules["notes"].append(f"category {number} of the rules {path.name} has a key that is not read: "
+                                  f"{', '.join(odd)} (read: \"name\", \"keywords\", \"calendars\")")
+        if not entry["keywords"] and not entry["calendars"]:
+            rules["notes"].append(f"category {number} of the rules {path.name} has no \"keywords\" and no \"calendars\", "
+                                  "so nothing can ever fall in it")
+        rules["categories"].append(entry)
     return rules
 
 
@@ -1875,9 +1919,10 @@ def merged_hours(spans: list) -> float:
 
 def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *,
           all_day_hours: float = 0.0, include_long: bool = False, skip_free: bool = False,
-          unreadable: int = 0, warnings: list | None = None) -> dict:
+          unreadable: int = 0, warnings: list | None = None, verbose: bool = False) -> dict:
     """Hours per category for [start, end] (local dates, both included)."""
     warnings = list(warnings or [])
+    offset_events = []           # repeating events known only by a UTC offset that fall in the window
     win_start = dt.datetime.combine(start, dt.time.min).replace(tzinfo=zone)
     win_end = dt.datetime.combine(end + DAY, dt.time.min).replace(tzinfo=zone)
     win_start_utc, win_end_utc = win_start.astimezone(dt.timezone.utc), win_end.astimezone(dt.timezone.utc)
@@ -1928,10 +1973,8 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
                 occurrences, reason = [(ev["start"], ev["end"])], f"{exc.__class__.__name__} while expanding"
             if reason:
                 warnings.append(f"repeat rule not expanded ({reason}), counted once: {ref_of(ev)}")
-            else:
-                note = fixed_offset_note(ev, zone)
-                if note:
-                    warnings.append(note)
+            elif fixed_offset_note(ev, zone) and any(begin < win_end and finish > win_start for begin, finish in occurrences):
+                offset_events.append(ev)     # only the ones that show up in the window; said once, below
         else:
             span = ev.get("exact_span") or ev["end"] - ev["start"]
             occurrences, seen, dropped = [], set(), 0
@@ -2071,7 +2114,7 @@ def audit(events: list[dict], start: dt.date, end: dt.date, zone, rules: dict, *
                         "counted": include_long},
         "titles": sorted(([t, round(v[0], 2), v[1]] for t, v in titles.items()), key=lambda r: (-r[1], r[0])),
         "rules_given": bool(rules["categories"]),
-        "warnings": list(dict.fromkeys(warnings)),
+        "warnings": list(dict.fromkeys(warnings + fixed_offset_line(offset_events, verbose))),
     }
 
 
@@ -2264,6 +2307,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--include-long", action="store_true")
     ap.add_argument("--skip-free", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--verbose", action="store_true",
+                    help="name every repeating event that carries only a UTC offset (default: a count and the first few)")
     args = ap.parse_args(argv)
     REF_TITLES.clear()
 
@@ -2299,6 +2344,7 @@ def main(argv: list[str] | None = None) -> int:
                 names_seen.append(label)
         rules_path = DEFAULT_RULES if args.default_categories else (Path(args.categories).expanduser() if args.categories else None)
         rules = load_rules(rules_path)
+        warnings.extend(rules.get("notes", []))
     except InputError as exc:
         print(f"ERROR {exc}", file=sys.stderr)
         return 2
@@ -2332,7 +2378,8 @@ def main(argv: list[str] | None = None) -> int:
 
     def run(rows: list, notes: list, count_unreadable: bool = True) -> dict:
         result = audit(rows, start, end, zone, rules, all_day_hours=args.all_day_hours, include_long=args.include_long,
-                       skip_free=args.skip_free, unreadable=unreadable if count_unreadable else 0, warnings=notes)
+                       skip_free=args.skip_free, unreadable=unreadable if count_unreadable else 0, warnings=notes,
+                       verbose=args.verbose)
         result["rules_source"] = "default" if args.default_categories else ("file" if args.categories else None)
         return result
 
@@ -3471,7 +3518,7 @@ def monthly_review(report_dir: Path | None, today: dt.date) -> dict:
     label = f"{year:04d}-{month:02d}"
     out = {"due": None, "month": label, "reports": [], "file": None, "reason": "no-report-folder",
            "yearly_due": None, "year": year if today.month == 1 else None, "yearly_file": None,
-           "monthly_files": [], "followup": None, "missing_weeks": []}
+           "monthly_files": [], "followup": None, "missing_weeks": [], "reports_began": None}
     if report_dir is None or not report_dir.is_dir():
         return out
     try:
@@ -3483,6 +3530,19 @@ def monthly_review(report_dir: Path | None, today: dt.date) -> dict:
     # What the last week of the month proposed is answered in the first report of the month after it.
     out["followup"] = next((n for n in names if n.endswith(".md") and report_month(n[:-3]) == (today.year, today.month)), None)
     have, day = {n[:-3] for n in out["reports"]}, dt.date(year, month, 1)
+    # A week counts as missing only from the week the reports began: someone who started in the third
+    # week of the month did not skip the first two.
+    sundays = []
+    for n in names:
+        m = REPORT_WEEK.match(n[:-3]) if n.endswith(".md") else None
+        if m:
+            try:
+                sundays.append(dt.date.fromisocalendar(int(m.group(1)), int(m.group(2)), 7))
+            except ValueError:
+                pass
+    if sundays and min(sundays) > day:
+        day = min(sundays)
+        out["reports_began"] = day.strftime("%G-W%V")
     while day <= last_month_end:
         week = day.strftime("%G-W%V")
         if day.weekday() == 6 and week not in have:
@@ -3520,7 +3580,8 @@ def monthly_lines(mr: dict) -> list[str]:
         lines.append(f"      followup: {mr.get('followup') or 'none'}  (上個月最後一週提的事，結果在下個月第一份週報的〈上週追蹤〉；"
                      "none 是那一份還沒寫，那幾件列為「還沒追蹤」)")
         lines.append("      missing_weeks: " + (", ".join(mr.get("missing_weeks") or []) or "none")
-                     + "  (上個月該有、卻沒有週報的那幾週)")
+                     + "  (上個月該有、卻沒有週報的那幾週"
+                     + (f"；週報從 {mr['reports_began']} 才開始，更早的不算缺" if mr.get("reports_began") else "") + ")")
     if mr["year"] is not None and mr["yearly_due"] is not None:
         ydue = "yes" if mr["yearly_due"] else "no"
         ynote = ("一月：上一年還沒有年度復盤，月復盤之後再做〈年度復盤〉" if mr["yearly_due"]
@@ -5056,7 +5117,11 @@ def write_phase(folder: Path, name: str, phase: str, now: dt.datetime | None = N
         return 2, [f"ERROR 排程名只能用英數、點、底線與連字號，80 個字元以內：{name!r}"]
     now = now or now_local()
     path = folder / f"{name}.jsonl"
-    records, _ = read_records(path)
+    try:
+        records, _ = read_records(path)
+    except OSError as error:                      # 紀錄檔的位置被資料夾佔了、沒有讀取權限：說清楚，不丟 traceback
+        what = "這個路徑是資料夾，不是檔案" if path.is_dir() else (error.strerror or type(error).__name__)
+        return 2, [f"ERROR 讀不了紀錄檔 {path}: {what}。這一筆 {phase} 沒有記。"]
     messages: list[str] = []
     record = {"ts": now.isoformat(timespec="seconds"), "schedule": name, "phase": phase,
               "host": host_tag(), "pid": os.getpid()}
@@ -6337,6 +6402,76 @@ class CommandLineTest(unittest.TestCase):
             self.assertNotRegex(source, rf"(?m)^\s*(?:import|from)\s+{name}\b")
 
 
+class NightFixes20270101(unittest.TestCase):
+    """2027-01-01 晚修：用 UTC 寫的重複活動每筆一行警告（一本公開行事曆一週 432 行）；分類規則鍵名寫錯沒有提醒。"""
+
+    LA = ZoneInfo("America/Los_Angeles")
+
+    def utc_series(self, uid, first, count=None):
+        return (f"UID:{uid}\nSUMMARY:sync {uid}\nDTSTART:{first}T170000Z\nDTEND:{first}T180000Z\n"
+                "RRULE:FREQ=WEEKLY" + (f";COUNT={count}" if count else ""))
+
+    def audit_la(self, text, **options):
+        warnings: list = []
+        events, unreadable = ca.read_ics(text, self.LA, warnings)
+        return ca.audit(events, dt.date(2026, 6, 1), dt.date(2026, 6, 7), self.LA, NO_RULES,
+                        unreadable=unreadable, warnings=warnings, **options)
+
+    def offset_lines(self, result):
+        return [w for w in result["warnings"] if "UTC offset" in w]
+
+    def test_many_utc_series_are_one_line_with_a_count(self):
+        text = ics(*[self.utc_series(f"s{n}", "20260105") for n in range(6)],
+                   self.utc_series("old", "20210104", count=3))            # 2021 年就結束的系列：不在視窗裡，不提
+        result = self.audit_la(text)
+        lines = self.offset_lines(result)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("6 repeating events in the window", lines[0])
+        self.assertIn("+3 more", lines[0])
+        self.assertEqual(lines[0].count(" id="), 3)
+        self.assertEqual(result["stats"]["occurrences"], 6)                # 數字不受影響
+        every = self.offset_lines(self.audit_la(text, verbose=True))
+        self.assertEqual((len(every), every[0].count(" id=")), (1, 6))
+        self.assertNotIn("more", every[0])
+
+    def test_one_series_keeps_the_single_event_wording_and_none_says_nothing(self):
+        lines = self.offset_lines(self.audit_la(ics(self.utc_series("only", "20260105"))))
+        self.assertEqual(len(lines), 1)
+        self.assertIn("a repeating event carries a UTC offset", lines[0])
+        self.assertEqual(self.offset_lines(self.audit_la(ics(self.utc_series("old", "20210104", count=3)))), [])
+        named = ("UID:z\nSUMMARY:named zone\nDTSTART;TZID=America/Los_Angeles:20260105T090000\n"
+                 "DTEND;TZID=America/Los_Angeles:20260105T100000\nRRULE:FREQ=WEEKLY")
+        self.assertEqual(self.offset_lines(self.audit_la(ics(named))), [])
+
+    def rules_file(self, tmp, data):
+        path = Path(tmp) / "rules.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def test_a_misspelt_rule_key_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = ca.load_rules(self.rules_file(tmp, {"categories": [{"name": "課程", "match": 123}], "catagories": []}))["notes"]
+            self.assertEqual(len(notes), 3, notes)
+            self.assertTrue(any("catagories" in n for n in notes))
+            self.assertTrue(any("match" in n and "category 1" in n for n in notes))
+            self.assertTrue(any("nothing can ever fall in it" in n for n in notes))
+            cal = Path(tmp) / "a.ics"
+            cal.write_text(ics(AuditTest.WEEKLY), encoding="utf-8")
+            fake = {"HOME": str(Path(tmp) / "home"), "AGENT_DATA_HOME": str(Path(tmp) / "data")}
+            run = subprocess.run([sys.executable, "-B", str(SCRIPT), str(cal), "--start", "2026-03-01", "--end", "2026-03-31",
+                                  "--categories", str(Path(tmp) / "rules.json")], capture_output=True, text=True, timeout=60,
+                                 env={**__import__("os").environ, **fake})
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn("WARN category 1 of the rules rules.json has a key that is not read: match", run.stdout)
+
+    def test_well_formed_rules_and_remark_keys_say_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            good = {"about": "說明", "categories": [{"name": "教學", "keywords": ["課"], "note": "自己的備註"},
+                                                   {"name": "工作", "calendars": ["工作"]}], "default": "其他"}
+            self.assertEqual(ca.load_rules(self.rules_file(tmp, good))["notes"], [])
+        self.assertEqual(ca.load_rules(ca.DEFAULT_RULES)["notes"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_CALENDAR_AUDIT_PY_8183B0C8D3
@@ -7595,6 +7730,19 @@ class MonthlyFollowUp(Temp):
         self.assertIn("followup: 2026-W53.md", text)
         self.assertIn("missing_weeks: 2026-W50", text)
 
+    def test_weeks_before_the_first_report_ever_are_not_missing(self):
+        # 2027-01-01 晚修：週報從 12 月第三週才開始寫，修之前第一、二週也被列成缺
+        folder = self.reports("2026-W51.md", "2026-W53.md")
+        got = cws.monthly_review(folder, dt.date(2027, 1, 12))
+        self.assertEqual(got["missing_weeks"], ["2026-W52"])
+        self.assertEqual(got["reports_began"], "2026-W51")
+        self.assertIn("週報從 2026-W51 才開始", "\n".join(cws.monthly_lines(got)))
+        # 反向：更早的月份就有週報，上個月第一、二週沒寫就是缺
+        folder = self.reports("2026-W40.md")
+        got = cws.monthly_review(folder, dt.date(2027, 1, 12))
+        self.assertEqual(got["missing_weeks"], ["2026-W49", "2026-W50", "2026-W52"])
+        self.assertIsNone(got["reports_began"])
+
     def test_no_later_report_yet_says_so(self):
         got = cws.monthly_review(self.reports("2026-W49.md", "2026-W50.md", "2026-W51.md", "2026-W52.md"), dt.date(2027, 1, 2))
         self.assertEqual((got["followup"], got["missing_weeks"]), (None, []))
@@ -8727,6 +8875,30 @@ class ReviewFixTests(Base):
         self.assertIn("真的原因", text)
         self.assertEqual(self.phase("job-a", "start", MON + 31 * H)[0], 0)                # start 也不當掉
         json.dumps(summary, ensure_ascii=False)
+
+
+class RecordPathTakenByAFolder(Base):
+    """2027-01-01 晚修：紀錄檔的位置是資料夾時 start 丟 IsADirectoryError 的 traceback。"""
+
+    def cli(self, *args):
+        fake = Path(self._tmp.name)
+        return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True, timeout=60,
+                              env={**os.environ, "SCHEDULE_RUNLOG_DIR": str(self.dir), "HOME": str(fake / "home"),
+                                   "AGENT_DATA_HOME": str(fake / "data")})
+
+    def test_a_folder_where_the_record_file_should_be_is_one_line_and_exit_2(self):
+        (self.dir / "job-a.jsonl").mkdir(parents=True)
+        for args in (("start", "job-a"), ("start", "job-a", "--lock"), ("finish", "job-a", "--result", "ok")):
+            r = self.cli(*args)
+            self.assertEqual(r.returncode, 2, (args, r.stdout, r.stderr))
+            self.assertNotIn("Traceback", r.stdout + r.stderr)
+            self.assertIn("資料夾", r.stdout + r.stderr)
+        self.assertEqual([p.name for p in self.dir.iterdir()], ["job-a.jsonl"])       # 沒有留下鎖檔
+
+    def test_an_ordinary_folder_still_records(self):
+        r = self.cli("start", "job-a")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.dir / "job-a.jsonl").is_file())
 
 
 if __name__ == "__main__":

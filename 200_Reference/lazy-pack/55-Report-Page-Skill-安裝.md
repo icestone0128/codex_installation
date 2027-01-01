@@ -207,8 +207,8 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.8"
-  last-updated: "2026-12-30"
+  version: "0.3.10"
+  last-updated: "2027-01-01"
 ---
 
 # 一頁報告（report-page）
@@ -300,7 +300,7 @@ metadata:
 
 ## 怎麼呈現
 
-先想讀者要做哪一種比較（哪幾項在等我、誰大誰小、前後差多少、樣子差在哪、走到哪一步、誰連到誰），再挑元件；對照表、交接頁的要求對照表、SVG、長頁的導覽、多人回饋怎麼整理、讓讀者自己試門檻的小實驗、兩個條件的落點圖、截圖模式、數字怎麼量與版面自我檢查都在 `references/visual-patterns.md`。
+先想讀者要做哪一種比較（哪幾項在等我、誰大誰小、前後差多少、樣子差在哪、走到哪一步、誰連到誰），再挑元件；對照表、交接頁的要求對照表、SVG、長頁的導覽、多人回饋怎麼整理、讓讀者自己試門檻的小實驗、讓讀者在自己瀏覽器重新量一次的按鈕、圖表五條、兩個條件的落點圖、截圖模式、數字怎麼量與版面自我檢查都在 `references/visual-patterns.md`。
 
 起手式用 `assets/report-shell.html`：它是一張填好範例的挑選頁，已經有深淺色、球在誰的標記、階段條、數字卡、橫條、並排卡、折疊區、複製區與修字模式。交接頁與釐清頁用同一批元件，段落照上表換；範本沒示範的元件（要求對照表、時間軸、SVG）在 reference 有可以貼的片段。
 
@@ -348,7 +348,7 @@ metadata:
 - **對話裡怎麼回**：照 `core-rules.md`〈交付回報與驗收〉用四種狀態之一開頭。回覆是頁面的入口：給檔案路徑，把 `球在你` 的項目逐條列出（沒有就說沒有），再確認頁面上標 `球在我` 的後續工作。其餘內容讀者去頁面看。
 - **檔名與位置**：`YYYY-MM-DD_主題.html`。專案有 `100_Todo/` 時，和這件任務的其他草稿放一起（`100_Todo/drafts/<任務名>/`），定稿隨任務移到 `100_Todo/projects/<任務名>/`；專案沒有這個結構時先問使用者放哪，不自己新開資料夾。寫完確認檔案真的在那個位置。
 - **分享時要帶什麼**：先看頁面有沒有用到同層的素材資料夾（〈交付底線〉規定影音與大圖放 `assets/<日期>_<主題>/`）。有的話，回覆裡寫明「要傳給別人時，這個 HTML 和旁邊的 `assets/<日期>_<主題>/` 要一起給，資料夾名稱與相對位置不能改，否則圖和影片會是空的」，並列出資料夾路徑與大小。沒有的話寫明「這一頁是單一檔案，只傳這個 HTML 就夠」。寫之前實際確認：在頁面裡搜 `assets/`，並把 HTML 複製到一個空的暫存資料夾打開看有沒有破圖，不憑印象寫。
-- **`_history/` 不是報告的一部分**：它是修字存檔留下的舊版，把報告資料夾交給別人時不要帶上。要移除時照 `core-rules.md` 的刪除規則（移到垃圾桶；整個資料夾要先說明內容並等使用者確認）。
+- **`_history/` 不是報告的一部分**：它是修字存檔留下的舊版，把報告資料夾交給別人時不要帶上。同一個資料夾裡的系統雜檔（`.DS_Store`）、暫存與備份、頁面沒用到的素材也不帶：複製與壓縮不會看任何忽略清單，所以把 HTML 和它用到的素材複製到一個乾淨的資料夾再交。要移除時照 `core-rules.md` 的刪除規則（移到垃圾桶；整個資料夾要先說明內容並等使用者確認）。
 
 ## 停止條件
 
@@ -366,7 +366,7 @@ metadata:
 - 通過折疊測試。
 - 每個項目都有球在誰的標記（釐清頁的發現改用確定／還不確定）；`已落地` 的都寫了怎麼驗與範圍。
 - 每個數字有量法（含量的是哪一段），會變的外部事實有查證日期、盤點數字有盤點日；挑選頁每個方案（含維持現況）都有代價；交接頁有「沒達成與只有讀者驗得了的」「走過的彎路」與退回方法。
-- 範本的範例字都換掉了：搜「報告標題」「項目 A」「方案名稱」「YYYY」「＿＿」「0.9s」都是 0 筆。
+- 範本的範例字都換掉了：`check_report.py` 沒有印 `sample words of the shell` 那一條提醒（它找標題與正文裡的「報告標題」「項目 A」「方案名稱」「YYYY」「＿＿」，以及連著範例說明一起留下的「0.9s」；只提醒、不擋）。
 - 留著修字功能的頁面：照〈修字模式〉最後一條試過並重跑檢查。
 - 對話回覆照〈回覆與檔案〉的格式，有寫分享時要不要連素材資料夾一起給。
 - 開過修字伺服器的話，已經停掉並確認埠已釋出，或回報它還開著與原因。
@@ -968,6 +968,7 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 | 候選成品放到它會出現的地方，看起來怎樣 | 並排卡，樣本換成一小塊模擬的使用場景 | `.cards` `.card` `.sample` | 見下方〈放進實際出現的地方比〉 | 每個候選放進同一格、鄰居相同；寫明模擬的依據 |
 | 很多人看過方案之後該選哪個 | 並排卡或表格，多一組回饋欄 | 同上兩列 | 見下方〈有多人回饋時〉 | 票數、理由分類與共同元素分開寫 |
 | 門檻或參數設在哪裡，各要承擔什麼 | 參數切換小實驗 | `.trial` | 貼下面片段 | 資料是真實紀錄，寫死在頁內；只有要讀者自己選門檻時才用 |
+| 這個數字在我這台量出來也一樣嗎 | 重新量一次的按鈕 | `.remeasure` | 貼下面片段 | 只給在瀏覽器裡量得到的數字用；原本量到的值照樣寫在頁面上 |
 | 現在走到哪一步 | 階段條 | `.stages` `.stage`，箭頭 `.next`，目前那格加 `.now` | 範本有 | 外面包 `.scroll`；最多七格，再多就合併 |
 | 什麼時候發生什麼 | 時間軸 | `.timeline` | 貼下面片段 | 一點一件事，寫日期與結果 |
 | 誰連到誰 | 手寫 SVG | — | 貼下面片段 | 見下方〈畫關係〉 |
@@ -976,6 +977,8 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 | 拿去直接用 | 複製區 | `.copy`，上方 `.head` 加 `[data-copy]` 按鈕 | 範本有 | `.head` 寫這段要貼到哪裡 |
 
 所有外框共用 `.surface`，要浮起來再加 `.raised`；元件自己只管間距與排列，所以深淺色與個人風格只要改顏色變數一處。段落裡的小標、清單與行內程式碼（`h3`、`ul`、`code`）範本已有基本樣式，直接寫就好。
+
+畫橫條、落點圖或任何手寫的圖表時守五條：一張圖只讓一筆用強調色，其餘用中性色；只用一條數值軸，兩種單位就拆成兩張；數值直接寫在條或點旁邊，不讓讀者去對圖例；要分層次用同一個顏色的深淺，不另外加顏色；資料是編的或簡化過的，圖上寫「示意資料」。
 
 ### 可以貼的片段
 
@@ -1094,6 +1097,34 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 - 預設選中的那顆按鈕就是你的建議；結論句仍然要自己寫在第一屏，不能只留給讀者去按。
 - 資料筆數少（十幾筆）時在說明寫出期間與筆數，並在折疊區列出每一筆的分數與事後判定；沒有真實紀錄就不要做這個元件，改寫「還沒量」。
 - 整塊加了 `data-no-fix`，修字模式不會動到它。
+
+重新量一次的按鈕（放在 ② 那個數字旁邊）。頁面上的數字是在你這台量的，讀者的螢幕、瀏覽器、字型可能不同；數字本身在瀏覽器裡就量得到時，放一顆按鈕讓他當場再量，比請他相信你省事：
+
+```html
+<section class="surface remeasure" data-no-fix>
+  <p class="probe">這一行就是被量的東西。</p>
+  <p>實際套用的字級：<b data-measured>17px</b>（<span data-where>2027-01-01 在 Mac 的 Safari 量的</span>）</p>
+  <p><button type="button" data-remeasure>在你的瀏覽器重新量一次</button></p>
+</section>
+```
+
+```html
+<script>
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll(".remeasure"), function (block) {
+    block.querySelector("[data-remeasure]").onclick = function () {
+      var value = getComputedStyle(block.querySelector(".probe")).fontSize;
+      block.querySelector("[data-measured]").textContent = value;
+      block.querySelector("[data-where]").textContent = "剛剛在這個瀏覽器量的";
+    };
+  });
+}());
+</script>
+```
+
+- `var value = …` 那一行換成這一頁要量的東西，量法照〈二、數字怎麼來〉的表（套用後的字級與間距、一塊多寬、載入花多久、兩種字型畫出來差幾個像素）。要在別台機器或伺服器上才量得到的數字不放這顆按鈕。
+- 你量到的值照樣寫死在頁面上，連同在哪裡量的：讀者不按也看得到結論，按了只換那兩處文字、不增減元素，`check_report.py --record` 之後照樣比得過。
+- 讀者量到的和你不同、而且會改變結論時怎麼辦，寫在按鈕下面一句（例如「低於 16px 請回報，我改用另一個方案」）。按鈕沿用頁面原本的按鈕樣式；整塊加 `data-no-fix`。
 
 ### 有多人回饋時
 
@@ -1261,10 +1292,16 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 - 並排的卡片欄位不一樣多，或順序不同，讀者得自己對。
 - 表格、清單與長句置中；只有標題與短句適合置中。
 - 提醒框超過兩個。真正重要的話放進結論句。
-- 標點被擠窄（開了 `palt`），或為了某個效果內嵌了整套字型。頁面用系統字型；真的要比較字型本身才內嵌，而且先確認那款字的授權允許網頁內嵌、只放頁面用到的字。切法（要有 `uv`；第一次執行會從 PyPI 抓 `fonttools` 與 `brotli`，不會裝進系統）：
+- 標點被擠窄（開了 `palt`），或為了某個效果內嵌了整套字型。從別處搬來的樣式原本開著 `palt` 時，拿掉之後中文會整段變寬（標點越多差越多），原本剛好排滿的地方會多折一行或擠出去：表格欄寬、並排卡的標題、數字卡的大字、寫死寬度的按鈕都重看一次，375px 寬再看一次。頁面用系統字型；真的要比較字型本身才內嵌，而且先確認那款字的授權允許網頁內嵌、只放頁面用到的字。切法（要有 `uv`；第一次執行會從 PyPI 抓 `fonttools` 與 `brotli`，不會裝進系統）：
 
   ```bash
   uvx --from fonttools --with brotli pyftsubset <字型檔> --text-file=<頁面用到的字.txt> --flavor=woff2 --output-file=<輸出.woff2>
+  ```
+
+  切之前先確認拿到的真的是那款字，不看檔名：下載或轉存來的檔案可能是別款字改了檔名，或只有幾百個字的精簡版。下面這行印出檔案裡記的字族名稱、完整名稱與收了幾個字，和預期不符就停下來換檔（繁體中文的完整字型通常上萬字）：
+
+  ```bash
+  uvx --from fonttools python -c "import sys;from fontTools.ttLib import TTFont;f=TTFont(sys.argv[1],fontNumber=0,lazy=True);n=f['name'];print(n.getDebugName(1),'|',n.getDebugName(4),'|',len(f.getBestCmap()),'個字')" <字型檔>
   ```
 
   把頁面會出現的字存成一個文字檔再切；切完用 `base64 -i <輸出.woff2>` 轉成文字，放進 `@font-face` 的 `src:url(data:font/woff2;base64,…)`。切完先看檔案大小：幾十個字通常只有幾 KB，上百 KB 代表沒切到。
@@ -1320,6 +1357,10 @@ WARN:
   - a <details> whose <summary> only says "more" instead of what it reveals
   - a left border 3px or wider (border-left, border-left-width, border-inline-start):
     a thick coloured stripe used as emphasis; use a thin outline, a shadow or a chip
+  - sample words of assets/report-shell.html still on the page (in the title or the readable
+    text, not in scripts or styles): 報告標題, 項目 A, 方案名稱, YYYY, ＿＿, and the sample
+    figure 0.9s when its sample caption (量 5 次取中位數) is there too. A real 0.9s alone, or
+    a word such as 方案名稱對照, is not reported
   - a recorded outline with pieces that are not kind=number for a known kind, or name a
     kind twice (those pieces are not compared), or a page with more than one record
   - a record that is gone from the page while an earlier copy still has one, and no
@@ -2161,7 +2202,28 @@ def examine(path: Path, raw: str = None) -> tuple[list[str], list[str], list[str
     if thick:
         warns.append(f"{len(thick)} left border(s) 3px or wider ({', '.join(thick[:3])}); "
                      "a thick coloured left stripe reads as AI-made emphasis, use a thin outline, shadow or chip")
+    left = shell_samples_left(text)
+    if left:
+        warns.append(f"sample words of the shell are still on the page ({'、'.join(left)}); replace them or remove that block")
     return fails, warns, notes
+
+
+# The sample words of assets/report-shell.html that a finished page must not keep. Each is matched as it stands in
+# the shell: 方案名稱 only when nothing more of a word follows it, 0.9s only next to the shell's own caption.
+SHELL_SAMPLES = (("報告標題", r"報告標題"), ("項目 A", r"項目 ?A(?![A-Za-z0-9])"), ("方案名稱", r"方案名稱(?![\u3400-\u9fffA-Za-z0-9])"),
+                 ("YYYY", r"YYYY"), ("＿＿", r"＿＿"))
+SHELL_FIGURE = ("0.9s", r"(?<![0-9.])0\.9s", "量 5 次取中位數")
+
+
+def shell_samples_left(text: str) -> list[str]:
+    """The shell's sample words still in the title or the readable text of a page (comments are gone already)."""
+    plain = re.sub(r"<(script|style)\b[^>]*>.*?</\1\s*>", " ", text, flags=re.I | re.S)
+    plain = decode_entities(re.sub(r"<[^>]+>", " ", plain))
+    found = [name for name, pattern in SHELL_SAMPLES if re.search(pattern, plain)]
+    name, pattern, caption = SHELL_FIGURE
+    if re.search(pattern, plain) and caption in plain:
+        found.append(name)
+    return found
 
 
 def thick_left_borders(text: str) -> list[str]:
@@ -2685,8 +2747,60 @@ BASE = """<!doctype html><html><head><meta charset="utf-8"><title>測試報告</
 """
 
 
+def calm(result):
+    """(fails, warns) 去掉「範本範例字還在」那一條：這些測試拿範本本身當頁面，那一條另有 ShellSamplesTest 管。"""
+    fails, warns = result
+    return fails, [w for w in warns if "sample words of the shell" not in w]
+
+
 def page(css: str = "", body: str = "") -> str:
     return BASE % (css, body)
+
+
+class ShellSamplesTest(unittest.TestCase):
+    """範本的範例字還留在頁面上：只提醒，不擋。"""
+
+    def warned(self, body: str = "", title: str = None):
+        text = page(body=body)
+        if title is not None:
+            text = text.replace("<title>測試報告</title>", f"<title>{title}</title>")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "r.html"
+            path.write_text(text, encoding="utf-8")
+            fails, warns = cr.check(path)
+        return fails, [w for w in warns if "sample words of the shell" in w]
+
+    def test_a_finished_page_is_quiet(self):
+        fails, warns = self.warned("<main><h1>三月載入速度比較</h1><p>2027-01-01｜建議方案 1.2s</p></main>")
+        self.assertEqual((fails, warns), ([], []))
+
+    def test_the_shell_itself_is_warned_with_every_sample(self):
+        _, warns = cr.check(SHELL)
+        left = [w for w in warns if "sample words of the shell" in w]
+        self.assertEqual(len(left), 1, warns)
+        for word in ("報告標題", "項目 A", "方案名稱", "YYYY", "＿＿", "0.9s"):
+            self.assertIn(word, left[0])
+
+    def test_each_sample_left_behind_is_named_and_does_not_fail(self):
+        for body, title, word in (("<main><p>x</p></main>", "報告標題", "報告標題"),
+                                  ("<main><p>資料截至 YYYY-MM-DD</p></main>", None, "YYYY"),
+                                  ("<main><table><tr><td>項目 A</td></tr></table></main>", None, "項目 A"),
+                                  ("<main><h3>方案名稱</h3></main>", None, "方案名稱"),
+                                  ("<main><p>我的第一步是＿＿</p></main>", None, "＿＿"),
+                                  ("<main><b>0.9s</b><span>建議方案的載入時間（量 5 次取中位數）</span></main>", None, "0.9s")):
+            with self.subTest(word=word):
+                fails, warns = self.warned(body, title)
+                self.assertEqual(fails, [])
+                self.assertEqual(len(warns), 1, warns)
+                self.assertIn(word, warns[0])
+
+    def test_real_content_that_looks_like_a_sample_is_left_alone(self):
+        for body in ("<main><p>首頁載入 0.9s，量 3 次</p></main>",                      # 真的量到 0.9s
+                     "<main><table><tr><th>方案名稱對照</th><td>項目 AB 測試</td></tr></table></main>",
+                     "<main><p>x</p><script>var hint = '報告標題 YYYY ＿＿';</script></main>",   # 程式裡的字不算
+                     "<main><p>x</p><!-- 報告標題 --></main>"):                       # 註解不算
+            with self.subTest(body=body):
+                self.assertEqual(self.warned(body), ([], []))
 
 
 class ThickLeftBorderTest(unittest.TestCase):
@@ -2758,9 +2872,16 @@ class ExitCodeTest(unittest.TestCase):
         return code, out.getvalue()
 
     def test_clean_page_exits_zero(self):
-        code, out = self.run_main(str(SHELL))
+        with tempfile.TemporaryDirectory() as folder:
+            done = Path(folder) / "done.html"
+            done.write_text(page(body="<main><h1>三月載入速度比較</h1><p>建議方案 1.2s</p></main>"), encoding="utf-8")
+            code, out = self.run_main(str(done))
         self.assertEqual(code, 0)
         self.assertIn("OK", out)
+        code, out = self.run_main(str(SHELL))       # 範本本身：範例字還在，只提醒、結束代碼仍是 0
+        self.assertEqual(code, 0)
+        self.assertIn("sample words of the shell", out)
+        self.assertNotIn("FAIL", out)
 
     def test_page_with_a_fail_exits_one(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -3304,7 +3425,7 @@ class OutlineTest(unittest.TestCase):
         self.assertIn("tr 5 -> 3", fails[0])
         self.assertIn("h3 2 -> 1", fails[0])
         self.assertNotIn("#", fails[0])
-        self.assertEqual(warns, [])
+        self.assertEqual(calm(([], warns))[1], [])
 
     def test_wording_changes_and_added_parts_still_pass(self):
         whole = self.recorded(SHELL.read_text(encoding="utf-8"))
@@ -3312,7 +3433,7 @@ class OutlineTest(unittest.TestCase):
                    .replace("<p>用什麼工具", "<p>改過的說明：用什麼工具")
                    .replace('<h2 id="next">', '<h2 id="more">多加的一段</h2><p>新段落</p><ul><li>新項目</li></ul>\n  <h2 id="next">'))
         self.rewrite(changed)
-        self.assertEqual(cr.check(self.path), ([], []))
+        self.assertEqual(calm(cr.check(self.path)), ([], []))
 
     def test_what_a_browser_save_rewrites_does_not_count_as_a_cut(self):
         written = page(body=('<main><h2>表</h2><table><tr><td>一</td></tr><tr><td>二</td></tr></table>'
@@ -3338,14 +3459,14 @@ class OutlineTest(unittest.TestCase):
     def test_a_page_without_a_record_is_checked_as_before_with_one_note(self):
         cut = cut_out(without_jump_list(SHELL.read_text(encoding="utf-8")), '<h2 id="why">', '<h2 id="next">')
         self.rewrite(cut)
-        self.assertEqual(cr.check(self.path), ([], []))
+        self.assertEqual(calm(cr.check(self.path)), ([], []))
         run = self.cli(str(self.path))
         self.assertEqual(run.returncode, 0, run.stdout)
-        self.assertIn("OK", run.stdout)
+        self.assertNotIn("FAIL", run.stdout)   # 頁面是範本本身，範例字那一條提醒會在，所以不是 OK
         self.assertIn("NOTE", run.stdout)
         self.assertIn("--record", run.stdout)
         self.assertNotIn("FAIL", run.stdout)
-        self.assertNotIn("WARN", run.stdout)
+        self.assertEqual([line for line in run.stdout.splitlines() if line.startswith("WARN") and "sample words of the shell" not in line], [])
 
     def test_record_refuses_a_page_that_fails_something_else(self):
         bad = page(body='<main><p>內容</p></main><script src="https://cdn.example/x.js"></script>')
@@ -3375,7 +3496,7 @@ class OutlineTest(unittest.TestCase):
         self.assertNotIn("FAIL", run.stdout)
         text = self.path.read_text(encoding="utf-8")
         self.assertEqual(text.count('name="report-outline"'), 1)
-        self.assertEqual(cr.check(self.path), ([], []))
+        self.assertEqual(calm(cr.check(self.path)), ([], []))
 
     def test_record_touches_nothing_else_and_a_second_run_changes_nothing(self):
         original = SHELL.read_bytes().replace(b"\n", b"\r\n")
@@ -3606,7 +3727,7 @@ class RecordGateTest(unittest.TestCase):
         self.assertIn("report.20261219-110000.html", fails[0])  # where to compare: the newest copy
         self.assertEqual(self.cli("--record", self.path).returncode, 1)  # the history record gates too
         self.assertEqual(self.cli("--record", "--accept-fewer", self.path).returncode, 0)
-        self.assertEqual(cr.check(self.path), ([], []))
+        self.assertEqual(calm(cr.check(self.path)), ([], []))
 
     def test_a_page_in_a_sub_folder_finds_its_history_above(self):
         (self.root / "sub").mkdir()

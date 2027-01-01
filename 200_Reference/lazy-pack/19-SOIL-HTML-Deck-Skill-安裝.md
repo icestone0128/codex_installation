@@ -256,8 +256,8 @@ name: soil-html-deck
 description: "觸發：HTML 簡報、網頁簡報、HTML slides、互動簡報、Reveal.js、線上或直播簡報。輸出單一可攜 .html。"
 metadata:
   short-description: SOIL HTML interactive slide deck
-  version: "1.1.0"
-  last-updated: "2026-12-30"
+  version: "1.1.1"
+  last-updated: "2027-01-01"
 ---
 
 # SOIL HTML Deck
@@ -372,6 +372,10 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
    and describe them, or the user browses and names one), then write the chosen
    look into `design_system` in your own words; never copy the atlas prompts:
    `video-creation-automation/references/motion-resources.md`〈使用者對畫面的樣子不滿意，或想要特別的視覺風格〉.
+   For a choice the user can only judge by seeing it (the cover, the palette,
+   how one page is laid out), build two or three clearly different versions of
+   that one page and let them pick before doing the rest:
+   `brainstorm/references/quick-interview.md`〈先出小樣再選〉.
 
    Also fill `deck.audience`, `purpose`, `duration_min` and `takeaway`, the
    `concept` block (each sub-concept, misconception and fact with the pages
@@ -447,6 +451,11 @@ user's confirmation; save the result as a new file, never over the original.
   user to install `image-generator`; do not invent another AI image record.
 - A calculation, formula, geometry claim or source cannot be verified: fix it,
   add a source or remove it; do not ship it.
+- The deck is going to a public address: that is publishing, so ask first.
+  Before it goes up, read the file against
+  `{{SYNC_ROOT}}/knowledge/security-review-checklist.md` 9.1 and 9.2 (speaker
+  notes, screenshots, sample data, and the keys and rules behind any
+  audience-input page), then hand the upload to `netlify-deploy`.
 
 ## Acceptance Criteria
 
@@ -455,6 +464,9 @@ user's confirmation; save the result as a new file, never over the original.
   (or the deck is declared `online` and the report says so); WARN lines are
   handled (layout runs, long titles, `innerHTML`-style writes).
 - Browser acceptance done, or the report says 「靜態檢查完成，操作驗收待補」.
+- A long deck, or one that will be presented live or published, is looked at
+  once more by someone who did not watch it being made (a new conversation or
+  a subagent given only the file and the spec), per `core-rules.md`〈交付回報與驗收〉.
 - Report: path, page count, how to present, browser results, external
   dependencies, content checks split into verified and unverifiable, the
   `AI 圖紀錄` line printed by `verify_html.py --assets` (images per engine;

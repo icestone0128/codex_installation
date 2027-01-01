@@ -258,7 +258,7 @@ name: admin-docs
 description: "觸發：要開報價單、請款單、勞務報酬單（勞報單）或擬外包合約草稿。只問名詞或稅率、不開單時不用。成品是草稿，規則沒查證會擋。"
 metadata:
   short-description: 報價單、請款單、勞務報酬單、外包合約草稿
-  version: "0.3.1"
+  version: "0.3.2"
   last-updated: "2027-01-01"
 ---
 
@@ -285,7 +285,7 @@ metadata:
 
 - 只是問名詞、問稅率或門檻是多少、請你看別人開來的單有沒有算錯：直接回答或查官方來源，不用載入這個技能開單。
 - 要開統一發票、報稅、申報扣繳憑單：這裡只做文件草稿，申報走官方系統或會計師。
-- 給付對象不是境內居住者、跨境交易、股利或租金等其他所得：規則檔沒有涵蓋，直接請會計師處理。
+- 給付對象不是境內居住者、跨境交易、股利或租金等其他所得：規則檔沒有涵蓋，直接請會計師處理。勞務報酬單的 `payee.resident` 沒填會提醒「只照境內居住者計算」，填 `false` 會停下不出單。
 - 要律師等級的合約（高金額、跨國、有賠償上限或競業條款）：這裡只有常見寫法的選項。
 - 要印章圖檔、要連外查統一編號對應的公司名稱：本技能都不做，統編只驗 8 碼的檢查碼。
 
@@ -355,7 +355,7 @@ metadata:
 - 品項小計、折讓、含稅與未稅的換算、合計（Decimal，不用浮點），以及國字大寫金額和數字一致。
 - 文件編號規則（`Q-`、`INV-`、`LR-`、`CT-` 加 `YYYYMMDD-兩位流水號`）、日期格式與先後。
 - 統一編號 8 碼檢查碼（只驗格式，不代表公司存在）。
-- 勞務報酬：扣繳稅額、補充保費、實領金額；身分證字號預設遮住中段。
+- 勞務報酬：扣繳稅額、補充保費、實領金額；身分證字號預設只露第 1 碼與最後 2 碼。
 - 合約：必填條款都有、付款寫法和分期對得上、各期加總等於合約金額、日期先後合理；帶 `--quote` 時報價單的編號、買方名稱與統編、金額都要和合約一致。
 - 合約條款之間：智財選項和自訂條款用肯定句寫了相反的歸屬、工作範圍提到身分證字號等個資卻選「預計不會接觸個資」會報錯；
   否定句（「不歸甲方」）與授權句不算矛盾；有條件、只講一部分或講某一方原有素材的歸屬句列成提醒。
@@ -364,7 +364,8 @@ metadata:
 - 待填欄位清單；`--final` 時有待填就擋。
 
 樣式依序取：使用者當次指示（`--color 名稱=顏色`）→ `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時才讀）→ 技能自己的黑白預設。
-風格檔的值不抄進本技能。
+字型同一個順序（沒有當次參數）：風格檔 `fonts.body.family` 有定義就排第一，技能預設的那一串留在後面當退路；`--no-style` 兩者都不讀。
+風格檔的值不抄進本技能。轉 PDF 前照 `pdf-command` 印出的那一行，先確認本機有排第一的那個字型。
 
 ## 隱私
 
@@ -856,7 +857,8 @@ cat > "{{SYNC_ROOT}}/skills/admin-docs/assets/examples/labor.json" <<'AGENT_LAZY
   "payee": {
     "name": "王小明",
     "id_number": "A100000001",
-    "address": "示範市示範路 1 號"
+    "address": "示範市示範路 1 號",
+    "resident": true
   },
   "service": "AI 工作坊授課兩場",
   "service_period": {
@@ -971,13 +973,14 @@ cat > "{{SYNC_ROOT}}/skills/admin-docs/references/input-schema.md" <<'AGENT_LAZY
 | `self_role` | 否 | `payee`（預設，我是領款人）或 `payer`（我是給付單位）；決定設定檔補到哪一方 |
 | `payer` | 是 | `name` 必填，可有 `ubn`、`address` |
 | `payee` | 是 | `name`、`id_number`、`address` 必填，可有 `phone` |
+| `payee.resident` | 否 | 領款人是不是境內居住者：`true`／`false`。沒填會提醒「本工具只照境內居住者的規則計算」；`false` 直接停下不出單（請會計師處理）。我是領款人時可寫在設定檔的 `self.resident` |
 | `service`、`service_period.start`／`.end` | 是 | 勞務內容與期間 |
 | `income_category` | 是 | `9A`、`9B`、`50`、`92`，**由使用者選** |
 | `gross` | 是 | 給付總額，整數元 |
 | `nhi.mode` | 否 | `auto`（預設，照規則算）或 `exempt`（使用者聲明免扣，必須寫 `nhi.reason`）。類別 92 一定要使用者自己決定並寫成 `exempt` 加理由 |
 | `bank` | 是 | 領款人的匯款資訊；`self_role` 是 `payee` 時可由設定檔補 |
 
-輸出的身分證字號預設只留前 3 碼與後 3 碼；`--show-full-id` 才印完整值。
+輸出的身分證字號預設只留第 1 碼與最後 2 碼；`--show-full-id` 才印完整值。
 
 ## 外包合約草稿（contract）
 
@@ -1123,7 +1126,7 @@ cat > "{{SYNC_ROOT}}/skills/admin-docs/references/rules-and-checks.md" <<'AGENT_
 
 遇到下面情況不要硬套，請使用者找會計師：
 
-- 非境內居住者、外籍人士的扣繳。
+- 非境內居住者、外籍人士的扣繳。勞務報酬單每張都在〈計算依據〉寫明「以領款人是境內居住者計算」；輸入的 `payee.resident` 沒填只提醒，填 `false` 不計算。
 - 每月固定薪資、有填免稅額申報表的薪資扣繳。
 - 同一給付單位同一天給同一人多筆時要不要合併計算。
 - 低收入戶、學生等補充保費的其他免扣身分（可以由使用者用 `nhi.mode: exempt` 加理由聲明，程式不判斷資格）。
@@ -1224,6 +1227,8 @@ WITHHOLDING = {
 NHI_START = {"9A": "nhi_start_9a", "9B": "nhi_start_9a", "50": "nhi_start_50_parttime"}
 # 技能自己的預設樣式：黑白灰，適合列印。個人風格檔有定義時改用個人風格。
 DEFAULT_COLORS = {"text": "black", "muted": "dimgray", "line": "silver", "accent": "black", "paper": "white"}
+# 技能自己的預設字型順序。個人風格檔的 fonts.body.family 有定義時排到最前面，這一串留著當本機沒有那個字型時的退路。
+DEFAULT_FONTS = ("Noto Sans TC", "PingFang TC", "Heiti TC", "Microsoft JhengHei")
 STYLE_KEYS = {"text": "ink", "muted": "tea", "line": "sand", "accent": "persimmon-deep", "paper": "snow"}
 LAWYER_NOTICE = "這是草稿，簽署前建議由律師審閱。條款是常見寫法的選項，不是法律意見。"
 LAWYER_NOTICE_FINAL = "簽署前建議由律師審閱。條款是常見寫法的選項，不是法律意見。"
@@ -1260,6 +1265,10 @@ IP_OWN_STUFF = {  # 句子講的是某一方自己本來就有的東西，不是
 IP_PARTIAL_WORDS = ("作品集", "展示", "署名", "原始檔", "原始設計檔", "部分", "以外", "除外")
 PII_STRONG = ("身分證", "個人資料", "個資", "病歷", "護照號碼", "健保卡")
 PII_WEAK = ("名單", "學員資料", "客戶資料", "通訊錄", "聯絡電話", "聯絡方式", "生日", "住址")
+# 英文寫法拿不準（ID 也可能是商品編號），只提醒不擋
+PII_WEAK_EN = re.compile(r"(?i)\b(?:id\s*(?:number|no\.?|card)|national\s*id|passport|personal\s*(?:data|information)|pii|"
+                         r"date\s*of\s*birth|home\s*address)\b")
+RESIDENT_NOTICE = "本工具只照境內居住者的規則計算；領款人不是境內居住者時，這份金額不能用，請會計師處理。"
 TAX_NOTICE = "稅額與扣繳金額依規則檔的查證結果計算，正式使用前建議由會計師確認。"
 PRIVACY_NOTICE = "本檔含個人資料，只放在本機，不上傳、不放進 repo；要交給其他 AI 前先去識別化。"
 DRAFT_NOTICE = "草稿：尚未經本人確認，不可直接送出。"
@@ -1563,7 +1572,21 @@ def build_sales(kind: str, data: dict, ctx, rep: Report) -> dict:
 
 # ── 勞務報酬單 ────────────────────────────────────────────
 
+def check_resident(data: dict, ctx, rep: Report) -> None:
+    """規則檔只涵蓋境內居住者。沒寫就提醒；寫了不是就停，不照居住者的算法出一份看起來正常的單。"""
+    resident = as_dict(data.get("payee"), "payee").get("resident")
+    if resident is None and (text_of(data.get("self_role")) or "payee") == "payee":
+        resident = as_dict(ctx.profile.get("self"), "設定檔的 self").get("resident")
+    if resident is False:
+        raise InputError("payee.resident 是 false：非境內居住者的扣繳不在規則檔範圍，本工具不計算，請會計師處理")
+    if resident is None:
+        rep.warns.append("沒有填 payee.resident（領款人是不是境內居住者）：" + RESIDENT_NOTICE)
+    elif resident is not True:
+        raise InputError("payee.resident 只能填 true 或 false（不加引號）")
+
+
 def build_labor(data: dict, ctx, rep: Report) -> dict:
+    check_resident(data, ctx, rep)
     category = text_of(data.get("income_category"))
     if category not in CATEGORIES:
         raise InputError(f"income_category 必填，由使用者選：{'、'.join(CATEGORIES)}。程式不代為判定所得類別。")
@@ -1650,7 +1673,8 @@ def build_labor(data: dict, ctx, rep: Report) -> dict:
         "sums": [("給付總額", calc.fmt(gross)), ("代扣所得稅", tax_text), ("二代健保補充保費", fee_text),
                  ("實領金額（新臺幣）", calc.fmt(net)), ("大寫金額", words)],
         "pairs": [("匯款資訊", bank_rows(rep, merged(data.get("bank"), ctx.profile.get("bank") if role == "payee" else None, "bank")))],
-        "sections": [("計算依據", rules_used(ctx, names, on, "給付日"))], "sign": ["領款人簽名"], "total": net,
+        "sections": [("計算依據", ["以領款人是境內居住者計算。"] + rules_used(ctx, names, on, "給付日"))],
+        "sign": ["領款人簽名"], "total": net,
         "total_label": f"實領 {calc.fmt(net)}（給付總額 {calc.fmt(gross)}）",
         "has_full_id": ctx.show_full_id and raw_id not in rep.markers,
         "counterparty": text_of((payer if role == "payee" else payee).get("name"), "name"), "date": date,
@@ -1830,8 +1854,9 @@ def check_clause_conflicts(rep: Report, library: list, chosen: dict, picked: dic
                 rep.warns.append(f"自訂條款「{title}」和「{titles[key]}」講的是同一件事，兩條都會印在合約上；請確認沒有互相矛盾")
     check_ip_conflicts(rep, library, chosen, picked, extras)
     if picked.get("personal_data") == "none_expected":
-        strong = [w for w in PII_STRONG if w in scope_text]
-        weak = [w for w in PII_WEAK if w in scope_text]
+        squeezed = re.sub(r"\s+", "", scope_text)  # 「身 分 證」這種字間有空白（含全形空白）的寫法一樣算
+        strong = [w for w in PII_STRONG if w in squeezed]
+        weak = [w for w in PII_WEAK if w in squeezed] + sorted({m.group(0) for m in PII_WEAK_EN.finditer(scope_text)})
         if strong:
             rep.errors.append(f"工作範圍提到「{'、'.join(strong)}」，個資條款卻選了「預計不會接觸個資」；請改選「會接觸個資」或修改工作範圍")
         elif weak:
@@ -1973,11 +1998,12 @@ def render_md(doc: dict, final: bool) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def render_html(doc: dict, final: bool, colors: dict) -> str:
+def render_html(doc: dict, final: bool, colors: dict, fonts: tuple = DEFAULT_FONTS) -> str:
     def e(value) -> str:  # 跳脫之後把待填標記包起來，版面上才醒目
         return re.sub(r"【待填：[^】]*】", lambda m: f"<mark>{m.group(0)}</mark>", html.escape(str(value)))
 
     css_vars = ";".join(f"--{k}:{v}" for k, v in colors.items())
+    css_vars += ";--font:" + ",".join(f'"{name}"' for name in fonts) + ",sans-serif"
     parts = [f"<h1>{e(doc['title'])}</h1>"]
     for note in doc["notices"] + ([] if final else [DRAFT_NOTICE]):
         parts.append(f'<p class="notice">{e(note)}</p>')
@@ -2002,7 +2028,7 @@ def render_html(doc: dict, final: bool, colors: dict) -> str:
     css = """
 @page{size:A4;margin:18mm}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--text);font:15px/1.7 "Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei",sans-serif}
+body{margin:0;background:var(--paper);color:var(--text);font:15px/1.7 sans-serif;font-family:var(--font)}
 main{max-width:180mm;margin:0 auto;padding:12mm 0}
 h1{font-size:26px;margin:0 0 8px;color:var(--accent);border-bottom:2px solid var(--accent);padding-bottom:6px}
 h2{font-size:16px;margin:18px 0 6px;color:var(--accent)}
@@ -2044,6 +2070,19 @@ def load_colors(args) -> dict:
     return colors
 
 
+def load_fonts(args) -> tuple:
+    """字型依序取：個人風格檔的 fonts.body.family → 技能預設。風格檔的字型排第一，預設那一串留在後面當退路。"""
+    style = None if args.no_style else (Path(args.style) if args.style else DEFAULT_STYLE)
+    if style is None or not style.is_file():
+        return DEFAULT_FONTS
+    block = re.search(r"^fonts:[ \t]*\n((?:[ \t]+.*\n?|[ \t]*\n)*)", style.read_text(encoding="utf-8"), re.M)
+    found = re.search(r'^[ \t]+body:[ \t]*\{[^}\n]*?\bfamily:[ \t]*"([^"\n]+)"', block.group(1), re.M) if block else None
+    family = found.group(1).strip() if found else ""
+    if not re.fullmatch(r"[0-9A-Za-z\u4e00-\u9fff][0-9A-Za-z\u4e00-\u9fff ._-]{0,60}", family):
+        return DEFAULT_FONTS   # 沒定義，或不像字型名稱（不把任意文字放進樣式表）
+    return (family,) + tuple(name for name in DEFAULT_FONTS if name.lower() != family.lower())
+
+
 def pdf_command(target: str) -> int:
     page = Path(target).resolve()
     if not page.is_file():
@@ -2058,7 +2097,10 @@ def pdf_command(target: str) -> int:
     out = page.with_suffix(".pdf")
     print("本機有 Chrome，可以用下面的指令轉成 PDF（這支程式不會替你執行）：")
     print(f'"{found}" --headless --disable-gpu --no-pdf-header-footer --print-to-pdf="{out}" "{page.as_uri()}"')
-    print("Chrome 直接讀系統字型；轉完打開 PDF 看一次中文字有沒有變成方框。")
+    fonts = re.search(r"--font:([^;}]*)", page.read_text(encoding="utf-8", errors="replace"))
+    first = fonts.group(1).split(",")[0].strip(' "') if fonts else ""
+    print("Chrome 直接讀系統字型" + (f"；這份排第一的字型是「{first}」，轉檔前先確認本機有裝，沒有才會往後面的字型退" if first else "")
+          + "；轉完打開 PDF 看一次中文字有沒有變成方框。")
     return 0
 
 
@@ -2132,7 +2174,7 @@ def run(args) -> int:
             doc = build_labor(data, ctx, rep)
         else:
             doc = build_contract(data, ctx, rep)
-        colors = load_colors(args)
+        colors, fonts = load_colors(args), load_fonts(args)
     except rules_mod.RuleBlocked as exc:
         print("已停下：要用的規則還沒查證或已過期，沒有產出任何檔案。", file=sys.stderr)
         for line in exc.problems:
@@ -2165,7 +2207,7 @@ def run(args) -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem, now = output_stem(args.type, doc, data, args.final), dt.datetime.now()
-    for suffix, body in ((".md", render_md(doc, args.final)), (".html", render_html(doc, args.final, colors))):
+    for suffix, body in ((".md", render_md(doc, args.final)), (".html", render_html(doc, args.final, colors, fonts))):
         write_output(out_dir / (stem + suffix), body, now)
     if doc.get("has_full_id"):
         print("注意：這份輸出含完整身分證字號，只留在本機。")
@@ -2450,13 +2492,13 @@ def ubn_valid(ubn: str) -> bool:
 
 
 def mask_id(value: str) -> str:
-    """遮住身分證字號中段，只留前 3 碼與後 3 碼；長度不夠就整個遮掉。"""
+    """遮住身分證字號中段，只留第 1 碼與最後 2 碼；長度不夠就整個遮掉。"""
     text = str(value or "").strip()
     if not text:
         return ""
     if len(text) < 8:
         return "＊" * len(text)
-    return text[:3] + "＊" * (len(text) - 6) + text[-3:]
+    return text[:1] + "＊" * (len(text) - 3) + text[-2:]
 
 
 def fmt(amount: Decimal) -> str:
@@ -3270,7 +3312,10 @@ class IdTests(unittest.TestCase):
             self.assertEqual(count, 4 if head[6] == "7" else 2)
 
     def test_mask_id(self):
-        self.assertEqual(calc.mask_id("A100000001"), "A10＊＊＊＊001")  # secret-scan: allow (made-up test value)
+        self.assertEqual(calc.mask_id("A100000001"), "A＊＊＊＊＊＊＊01")  # secret-scan: allow (made-up test value)
+        shown = calc.mask_id("A123456789").replace("＊", "")                  # secret-scan: allow (made-up test value)
+        self.assertEqual(len(shown), 3)                                       # 10 碼只露 3 碼（頭 1 尾 2）
+        self.assertEqual(calc.mask_id("1234567"), "＊" * 7)                    # 太短的整個遮掉
         self.assertEqual(calc.mask_id("1234"), "＊＊＊＊")
         self.assertEqual(calc.mask_id(""), "")
         self.assertNotIn("0000", calc.mask_id("A100000001"))  # secret-scan: allow (made-up test value)
@@ -3447,6 +3492,30 @@ class SalesTests(Base):
         self.assertIn("--text:#000000", self.read("Q-20270105-01-草稿.html"))  # 當次指示最優先
         self.assertEqual(fx.run_cli(*args, "--no-style", "--color", "text=url(x)")[0], 1)
 
+    def test_font_comes_from_the_style_file_when_it_defines_one(self):
+        default = '--font:"Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei",sans-serif'
+        src = fx.write_json(self.dir, "q.json", fx.quote_input())
+        args = ["build", "quote", src, "--out-dir", self.out, "--rules", self.rules, "--no-profile"]
+        style = self.dir / "style.yaml"
+        style.write_text('colors:\n  ink: { hex: "#123456" }\nfonts:\n  body:     { family: "Example Sans", weights: [400] }\n'
+                         '  heading:  { family: "Other Face" }\nmedia:\n  body: { family: "Not A Font Block" }\n', encoding="utf-8")
+        self.assertEqual(fx.run_cli(*args, "--style", style)[0], 0)
+        html = self.read("Q-20270105-01-草稿.html")
+        self.assertIn('--font:"Example Sans","Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei",sans-serif', html)
+        self.assertIn("font-family:var(--font)", html)
+        self.assertNotIn("Other Face", html)
+        self.assertNotIn("Not A Font Block", html)
+        self.assertEqual(fx.run_cli(*args, "--no-style")[0], 0)                 # 不讀風格檔：技能預設
+        self.assertIn(default, self.read("Q-20270105-01-草稿.html"))
+        style.write_text('colors:\n  ink: { hex: "#123456" }\n', encoding="utf-8")   # 風格檔沒定義字型：技能預設
+        self.assertEqual(fx.run_cli(*args, "--style", style)[0], 0)
+        self.assertIn(default, self.read("Q-20270105-01-草稿.html"))
+        style.write_text('fonts:\n  body: { family: "x;}</style><script>" }\n', encoding="utf-8")   # 不像字型名稱：不放進樣式表
+        self.assertEqual(fx.run_cli(*args, "--style", style)[0], 0)
+        html = self.read("Q-20270105-01-草稿.html")
+        self.assertIn(default, html)
+        self.assertNotIn("<script>", html)
+
 
 class LaborTests(Base):
     def test_labor_amounts_and_masked_id(self):
@@ -3454,10 +3523,40 @@ class LaborTests(Base):
         self.assertEqual(code, 0, out)
         md = self.read("LR-20270120-01-草稿.md")
         for expected in ("給付總額：36,000", "代扣所得稅：−4,320", "二代健保補充保費：−1,080", "實領金額（新臺幣）：30,600",
-                         "參萬零陸佰元整", "A10＊＊＊＊001（已遮罩）", "只放在本機", "會計師", "所得類別（使用者選定）"):
+                         "參萬零陸佰元整", "A＊＊＊＊＊＊＊01（已遮罩）", "只放在本機", "會計師", "所得類別（使用者選定）"):
             self.assertIn(expected, md)
         self.assertNotIn("A100000001", md)  # secret-scan: allow (made-up test value)
         self.assertNotIn("A100000001", self.read("LR-20270120-01-草稿.html"))  # secret-scan: allow (made-up test value)
+        self.assertNotIn("A10", md)                                            # 前段不再露 3 碼
+        self.assertNotIn("001", md.split("身分證字號")[1].splitlines()[0])
+
+    def test_resident_status_is_reminded_when_missing_and_stops_when_false(self):
+        code, out, _ = self.build("labor", fx.labor_input())                   # 沒寫：照算，但提醒只算居住者
+        self.assertEqual(code, 0, out)
+        self.assertIn("[提醒] 沒有填 payee.resident", out)
+        self.assertIn("本工具只照境內居住者的規則計算", out)
+        self.assertIn("以領款人是境內居住者計算。", self.read("LR-20270120-01-草稿.md"))
+        data = fx.labor_input()
+        data["payee"]["resident"] = True                                       # 寫了是：不提醒
+        code, out, _ = self.build("labor", data)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("payee.resident", out)
+        data["payee"]["resident"] = False                                      # 寫了不是：停下，不寫檔
+        data["number"] = "LR-20270120-02"
+        code, out, err = self.build("labor", data)
+        self.assertEqual(code, 1, out)
+        self.assertIn("非境內居住者的扣繳不在規則檔範圍", err)
+        self.assertFalse(list(self.out.glob("LR-20270120-02*")))
+        data["payee"]["resident"] = "yes"
+        self.assertEqual(self.build("labor", data)[0], 1)
+
+    def test_resident_status_can_come_from_the_profile_of_the_payee(self):
+        profile = fx.write_json(self.dir, "profile.json", {"self": {"name": "王小明", "resident": True}, "bank": dict(fx.BANK)})
+        src = fx.write_json(self.dir, "l.json", fx.labor_input())
+        args = ["check", "labor", src, "--rules", self.rules, "--no-style", "--profile", profile]
+        self.assertNotIn("payee.resident", fx.run_cli(*args)[1])
+        src = fx.write_json(self.dir, "l2.json", fx.labor_input(self_role="payer"))   # 我是給付單位：設定檔講的不是領款人
+        self.assertIn("[提醒] 沒有填 payee.resident", fx.run_cli("check", "labor", src, "--rules", self.rules, "--no-style", "--profile", profile)[1])
 
     def test_full_id_only_when_asked(self):
         code, out, _ = self.build("labor", fx.labor_input(), "--show-full-id")
@@ -4103,6 +4202,24 @@ class ContractConsistencyTests(Base):
         code, out, _ = self.run_contract(data)
         self.assertEqual(code, 0, out)
         self.assertIn("[提醒] 工作範圍提到「名單」", out)
+
+    def test_personal_data_words_with_spaces_or_in_english(self):
+        data = fx.contract_input()
+        data["clauses"][0] = {"key": "scope", "option": "listed", "params": {"scope_items": "整理學員 身 分\u3000證 字號"}}
+        code, out, _ = self.run_contract(data)                                 # 字間有空白（含全形）照樣擋
+        self.assertEqual(code, 1, out)
+        self.assertIn("工作範圍提到「身分證」", out)
+        data["clauses"][0]["params"]["scope_items"] = "整理學員 ID number 與 Passport 影本"
+        code, out, _ = self.run_contract(data)                                 # 英文拿不準：只提醒
+        self.assertEqual(code, 0, out)
+        self.assertIn("[提醒] 工作範圍提到「ID number、Passport」", out)
+        data["clauses"][5] = {"key": "personal_data", "option": "processing"}  # 已選會接觸個資：不提醒
+        self.assertNotIn("ID number", self.run_contract(data)[1])
+        data = fx.contract_input()
+        data["clauses"][0] = {"key": "scope", "option": "listed", "params": {"scope_items": "製作 video 與 valid 的 slide 設計"}}
+        code, out, _ = self.run_contract(data)                                 # 字裡剛好有 id 不算
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("可能會接觸個人資料", out)
 
     def test_odd_parameters_are_reminders(self):
         data = fx.contract_input()

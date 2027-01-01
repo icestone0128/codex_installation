@@ -7443,6 +7443,15 @@ Before reading, narrow the request to questions that can be answered (one API,
 one behaviour, one version claim). The skill has no natural stopping point, so
 stop when each question has a sourced answer or is listed as unresolved.
 
+When the question is "what already exists for X" (tools, libraries, learning
+material on one topic), start from an index other people already keep: code
+hosts carry community-curated lists, by convention named `awesome-<topic>`,
+and a project's own docs often have an "alternatives" or "related" page. Such
+a list is a map, not a source: follow each entry to the page that owns it,
+note when that project last changed, and cite that page. A setup or recipe
+found this way that nobody here has run goes into the note marked untested;
+try it on something small and disposable before relying on it.
+
 Scholarly literature requests (找文獻, 查論文, 文獻回顧, "find papers on …") use the
 same job, run end to end through `references/academic-evidence.md`: ask what is
 unclear first, search the sources it lists for the field, verify each record,

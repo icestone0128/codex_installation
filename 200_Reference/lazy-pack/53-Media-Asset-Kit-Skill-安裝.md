@@ -98,9 +98,10 @@ python3 "$K" detect
 python3 "$K" install sfx separator blender breezyvoice ming     # 小的先裝，ming 只限 Apple Silicon
 python3 "$K" install qwenimage                                   # 每個大元件先不加 --yes：只列下載量與授權
 python3 "$K" install qwenimage --yes                             # 使用者同意後才加
-# 其餘照需要：breezetts、music3、yue2、acestep、qwenedit、upscale、h3local → h3motion、h3facerefine、vcswap、loratrain
 python3 "$K" status
 ```
+
+`status` 之前可以照需要再裝其餘元件：breezetts、music3、yue2、acestep、qwenedit、upscale、h3local → h3motion、h3facerefine、vcswap、loratrain。
 
 - 前置：Item 34 的 `uv` 與 FFmpeg、Git、Homebrew；`upscale` 另要 Xcode 命令列工具（`xcode-select --install`）與 `brew install cmake`。
 - 硬碟：十四個全部裝完約 280GB（作者電腦實測：H3 含附加元件約 75GB、本機改圖與生圖合計約 60GB、ACE-Step 約 37GB、Drama 3 約 22GB）。每個元件開始前會檢查剩餘空間。
@@ -346,8 +347,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.0"
-  last-updated: "2026-12-28"
+  version: "0.5.1"
+  last-updated: "2027-01-02"
 ---
 
 # Video Tool Evaluation
@@ -535,7 +536,7 @@ upload, or material output boundary not already approved by the user/project.
 
   評估表裡 `asset-*`、`audio-score-generation`、`audio-sfx-*` 這幾列的 `selected`／`fallback` 要和這張表一致：表裡選素材庫的，
   生成類的列不可以自己寫成 `fallback`。沒有人可以問（排程、非互動呼叫）就寫「待問」並停在規劃。選了 AI 生成不等於同意付費或上傳。
-  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉；檢查：
+  題目與記法：`video-creation-automation/references/quick-intake.md`〈素材來源〉，同一輪也問該檔〈個人風格檔裡還沒決定的事〉；檢查：
   `video-creation-automation/scripts/asset_sources_check.py <資料夾>`（取素材、生成或算圖前加 `--before-assets`，沒填齊會擋）。
   本技能的 validator 不看這一節。
 - Pexels requires a usable local key, quota check, source/creator tracking, and
@@ -1448,6 +1449,7 @@ tests/test_selfcheck_20261226.py
 tests/test_selfcheck_followups.py
 tests/test_sfx_library.py
 tests/test_small_fixes.py
+tests/test_spoken_numbers_shared.py
 tests/test_stale_outputs.py
 tests/test_upstream_20261202.py
 tests/test_write_sites.py
@@ -1536,7 +1538,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.40.0"
+  version: "0.40.1"
   last-updated: "2027-01-01"
 ---
 
@@ -1869,7 +1871,7 @@ media-asset-kit/
 - Pexels 偶爾把 720p 的檔標成 1080p（2026-12-19 實測 34 段有 4 段，網址和 API 都寫 1920x1080，內容是 1280x720）：`apply` 下載後用 ffprobe 量實際解析度寫進清單（`declared` 記原本的標示），檔名不含解析度，`verify` 也比對解析度。
 - 配樂 `top`（2026-12-19）：Freesound「Music」分類依下載量排序（30–300 秒、CC0／CC BY），名稱像音效或單音取樣的（心跳、風鈴、鈴聲、調音、掌聲、時鐘…）、標籤是 sound effect 的、標成限制級的都不收；先比名稱再比標籤，分進下面〈分類〉那一點的 45 類（對不到的放「其他配樂」），標籤去掉 music、loop、bpm 這類雜字後留 10 個當關鍵字。檔案是 Freesound 的 HQ MP3 預覽（約 128 kbps、全長；原檔要 OAuth）。前 800 名實測：略過 72 首音效或取樣，收 728 首，約六成是 CC BY。`keywords` 依各類關鍵字頻率寫 `keywords.json`，`--wishlist` 用前兩個關鍵字產生 Openverse 願望清單。
 - 匯入（2026-12-19）：`<庫> import <檔>` 收使用者自己下載的檔。檔案依內容雜湊取編號 `imp<10 碼>`，同一個檔不會收兩次；原檔複製到 `knowledge/media-imports/<bgm|sfx|broll>/`（雲端硬碟同步，`MEDIA_KIT_IMPORTS` 可改；Obsidian 鏡像排除這個資料夾），本機庫也放一份；別台 `sync` 時從那裡複製、比對 sha256。配樂要是聲音檔（檔案結構＋ffprobe），音效同樣檢查檔案結構，B-roll 用 ffprobe 量寬高、格率、長度，短邊不到 1080 不收，縮圖用 ffmpeg 擷取。授權照 `library_common.IMPORT_LICENCES`，`verify` 也照這張表查。
-- 自產配樂（2027-01-01）：授權代碼 `own`＝自己用程式產生、不必署名、沒有第三方條款，只有配樂庫收。用這個代碼時不給 `--source-url`（給了會停），改說產生工具：`bgmlib import <檔> --category … --licence own --generator <工具名>`；其他代碼照舊一定要有素材頁網址。`code-animation-video` 的 `bgm_synth.py` 產的檔用 `bgmlib import <wav> --category … --from-synth-json <同名 .json>`：讀 `.json` 的 `library` 一節，帶入名稱、BPM、調、音階、風格、長度、可否循環、關鍵字與 `remake`；沒有 `library`（較早版本產的）、欄位缺或型別不對、是試聽片段、長度和檔對不上都停下並列出是哪幾項，不猜。清單那一列多 `source`（「自己用程式產生（工具名）」，`CATALOG.md` 的作者欄顯示它）與 `synth`（含 `remake`）；`bgmlib remake <編號>` 把重做設定印成 JSON，存成檔給 `bgm_synth.py make --config` 就做出同一個檔。同內容不收兩次、不動既有條目，和其他匯入相同。收不收由使用者逐筆決定（交付前列出來問），腳本不自動入庫。測試 `tests/test_bgm_own_import.py`（全在暫存資料夾，每項跑完比對真的清單資料夾沒被動到）。
+- 自產配樂（2027-01-01）：授權代碼 `own`＝自己用程式產生、不必署名、沒有第三方條款，只有配樂庫收。用這個代碼時不給 `--source-url`（給了會停），改說產生工具：`bgmlib import <檔> --category … --licence own --generator <工具名>`；其他代碼照舊一定要有素材頁網址。`code-animation-video` 的 `bgm_synth.py` 產的檔用 `bgmlib import <wav> --category … --from-synth-json <同名 .json>`：讀 `.json` 的 `library` 一節，帶入名稱、BPM、調、音階、風格、長度、可否循環、關鍵字與 `remake`；沒有 `library`（較早版本產的）、欄位缺或型別不對、是試聽片段、長度和檔對不上都停下並列出是哪幾項，不猜。清單那一列多 `source`（「自己用程式產生（工具名）」，`CATALOG.md` 的作者欄顯示它）與 `synth`（含 `remake`）；`bgmlib remake <編號>` 把重做設定印成 JSON，存成檔給 `bgm_synth.py make --config` 就做出同一個檔。同內容不收兩次、不動既有條目，和其他匯入相同。收不收由使用者逐筆決定（交付前列出來問），腳本不自動入庫。測試 `tests/test_bgm_own_import.py`（全在暫存資料夾，每項跑完比對真的清單資料夾沒被動到）。 入庫時核對 WAV 和 `.json` 是同一組：`.json` 有 `wav_sha256`（現在的 `bgm_synth.py` 會寫）就比內容雜湊，對不上不收（同長度、別的種子做的檔也擋得住）；較早的 `.json` 沒有這一欄時只能比長度，會印提醒，清單的 `synth.pair` 記成 `length-only`。
 - 分類（2026-12-19）：配樂庫 45 類（`bgm_library.MOODS`：節慶與在地 → 影片用途 → 情緒 → 曲風與樂器，名稱先比、標籤後比），兩個來源共用，`bgmlib reclassify` 只動 Freesound 曲子、判斷不出的留原類，`bgmlib move` 手動換過的（`category_locked`）也不動。Openverse 的 `category` 篩選只分音樂、音效、Podcast、有聲書、新聞、發音 6 種，沒有曲風或情緒；配樂庫的類別是「用哪個搜尋字找到的」。每首曲子另帶來源網站（多半是 Jamendo）的 `genres` 與 `tags`，2026-12-19 起存進 `keywords`（速度標籤 `speed_high`／`speed_low` 轉成 fast／slow），和 Freesound 的關鍵字一起給 `bgmlib list` 搜尋；之前存的用 `bgmlib ovtags` 補。`bgmlib list` 另外比對每首所在類別的規則用字（`bgm_library.CATEGORY_WORDS`，由 `rule_words` 從 `MOODS` 轉出：可有可無的空格兩種寫法都收，例 lofi／lo fi；look-around 不算，例 singing bowls 不會變成合唱字），所以 Openverse 用別的字搜到的曲子，用類別的英文字也找得到（2026-12-19 實測：workout 0 → 10、lofi 13 → 35、8bit 3 → 34）。中文詞先經 `library_common.ZH_EN` 轉英文（同日補了快樂、日本、日式、探戈、健身、中國、中國風）。音效庫照影片用途 40 類（`sfx_library.SFX_GROUPS`：轉場、介面點擊、提示音、答對答錯、撞擊、爆炸、槍械…），名稱先比、再比 Freesound 標籤（`sfxlib tags` 分批補，每 150 個一次請求，2,568 個用 18 次）；名稱和標籤都看不出用途的，照 Freesound 自己的子分類落到動物、交通工具、物品雜項等。照用途挑的舊類名（快門、上課鐘…）存在 `aliases`，`sfx 上課鐘` 照樣找得到；Freesound 子分類存在 `fs_category`，不參與搜尋（2026-12-19 實測：當別名會讓「爆炸」把 259 個自然類音效一起帶出來）。`sfx` 搜尋也比對標籤。
 - 關鍵字搜尋（2026-12-19 實測後補強）：三個庫都是每個詞都要對到（AND），中英文都可以。`brolllib list` 也比對畫面描述，「直式／橫式／vertical」當方向篩選；中文關鍵字另外帶上 `library_common.ZH_EN` 對照表的英文同義字一起找（「玻璃」→ glass，「槍聲」→ gun、gunshot；只用最長的對照詞，「快門」不會帶到「門」），英文比對整個單字、允許複數與常見字尾（car 找得到 cars，不會找到 cartoon）。三個庫找不到時都會列出字面相近的類別（「窗戶」→ 雨天窗景），並建議改用英文。對照表缺詞時直接補進 `ZH_EN`。注意：zsh 不會拆開變數裡的空白，腳本裡要把多個關鍵字分開傳，不要包成一個字串。
 - B-roll 的 `CATALOG.md` 有「畫面」欄，取自 Pexels 頁面網址裡的描述字（`…/video/<描述>-<編號>/`），找片段時可以搜畫面內容，不只搜類別。
@@ -1899,7 +1901,7 @@ media-asset-kit/
 - 官方清單以外還要 `gdown`、`pyarrow`、`wget`：模型設定檔會載入訓練用的模組，少了會在載入時失敗。安裝器已一併安裝。
 - torchaudio 2.9 起拿掉了 `set_audio_backend`，而訓練用的資料處理模組一載入就呼叫它；`breezyvoice_tts.py` 在載入前補一個空函式，不改上游程式碼。推論用到的 `compliance.kaldi`、`transforms.Resample` 都還在。
 - `g2pw` 用 `--no-deps` 安裝：它宣告的舊版 transformers 已經裝不起來，執行時用目前版本即可。第一次合成會自動下載 g2pW 注音模型（約 600MB）到 `code/G2PWModel`。
-- 文字正規化：官方的 WeTextProcessing 需要 pynini，Mac 與 Windows 都不好裝；改用 `textstub/` 裡的直通替身（安裝器自己產生）。阿拉伯整數由 `breezyvoice_tts.py` 轉成國字；小數、英文縮寫要先在台詞裡寫成要念的樣子。
+- 文字正規化：官方的 WeTextProcessing 需要 pynini，Mac 與 Windows 都不好裝；改用 `textstub/` 裡的直通替身（安裝器自己產生）。數字由 `breezyvoice_tts.py` 轉成要念的國字（小數、百分比、千分位、時間、日期、電話都會）：執行時載入 `voice-reply/scripts/spoken_text.py` 的同一個函式，和克隆路線、人聲驗證用的是同一份；沒裝 `voice-reply` 時只展開整數並印一行 note。`ming_tts.py` 同。英文縮寫仍要先在台詞裡寫成要念的樣子。
 - 讀音：念錯的字在該字後面標注音，例如 `連假[:ㄐㄧㄚ4]`；常見的「假」字讀音已內建。
 - 裝置：有 CUDA 用 CUDA，否則 CPU（官方說明可在 CPU 執行）；`breezyvoice_tts.py` 會把上游寫死的單執行緒改成用滿 CPU 核心。
 - 參考聲音：3–10 秒、乾淨、單人；逐字稿要和聲音一字不差，否則會念錯或混入參考音的字。官方 repo 的 `data/example.wav` 與 README 的逐字稿用來做安裝試念。
@@ -3848,10 +3850,14 @@ def write_keywords(mpath: Path, home: Path) -> Path:
 SYNTH_TOOL = "bgm_synth.py"
 
 
-def synth_fields(path: Path, played: float | None, name: str) -> dict:
+def synth_fields(path: Path, played: float | None, name: str, digest: str | None = None) -> dict:
     """The `library` section bgm_synth.py writes beside its WAV, checked field by field: what the list keeps of a bed the
     person's own program made (tempo, key, style, length, loop, keywords, and the settings that make it again). Every
-    missing or wrong field is named and nothing goes in; nothing is guessed from the file name."""
+    missing or wrong field is named and nothing goes in; nothing is guessed from the file name.
+
+    digest is the sha256 of the WAV being imported. A .json that records `wav_sha256` must name exactly that file: the
+    same length from another seed or style is refused. An older .json without it can only be compared by length; the
+    result says so ("pair": "length-only") and the caller prints a reminder."""
     if not path.is_file():
         raise lc.LibError(f"找不到 --from-synth-json 的檔：{path}")
     try:
@@ -3885,12 +3891,19 @@ def synth_fields(path: Path, played: float | None, name: str) -> dict:
         raise lc.LibError(f"{path.name} 是試聽片段（preview）：照重做設定做不出同一個檔，用 make 產出的完整檔再收")
     if played and abs(played - float(lib["duration_s"])) > 0.1:
         raise lc.LibError(f"{path.name} 記的長度 {float(lib['duration_s']):.2f} 秒和這個檔的 {played:.2f} 秒對不上，不是同一組")
+    recorded = data.get("wav_sha256")
+    if recorded is not None and not (isinstance(recorded, str) and re.fullmatch(r"[0-9a-f]{64}", recorded)):
+        raise lc.LibError(f"{path.name} 的 wav_sha256 格式不對（要是 64 個小寫十六進位字元）")
+    if recorded and digest and recorded != digest:
+        raise lc.LibError(f"{path.name} 記的 WAV 內容雜湊（{recorded[:12]}…）和這個檔的（{digest[:12]}…）對不上："
+                          f"不是同一組，不收。用 {SYNTH_TOOL} 產生這個 WAV 時一起寫出的那份 .json")
     if text(data.get("file")) and data["file"] != name:
         print(f"提醒：{path.name} 記的檔名是 {data['file']}，這次給的是 {name}（長度對得上；改過檔名的話沒關係）")
     return {"tool": SYNTH_TOOL, "format": data["format"], "title": lib["title"].strip(), "style": lib["style"],
             "style_name": lib.get("style_name") if text(lib.get("style_name")) else lib["style"], "bpm": lib["bpm"],
             "key": lib["key"], "scale": lib["scale"], "duration_s": lib["duration_s"], "loop": lib["loop"],
-            "keywords": [k for k in lib["keywords"]], "remake": remake}
+            "keywords": [k for k in lib["keywords"]], "remake": remake,
+            "pair": "sha256" if recorded and digest else "length-only"}
 
 
 def synth_note(s: dict) -> str:
@@ -3942,7 +3955,16 @@ def cmd_import(a, home: Path) -> int:
     if problem:
         raise lc.LibError(problem)
     played = ml.probe(src).get("duration")
-    synth = synth_fields(Path(a.from_synth_json).expanduser(), played or wav_secs(src), src.name) if a.from_synth_json else None
+    synth = (synth_fields(Path(a.from_synth_json).expanduser(), played or wav_secs(src), src.name, digest)
+             if a.from_synth_json else None)
+    if synth and synth["pair"] != "sha256":
+        print(f"提醒：{Path(a.from_synth_json).name} 沒有記 WAV 的內容雜湊（較早的 {SYNTH_TOOL} 產的），只比了長度，"
+              f"無法確認它和這個 WAV 是同一組。這次收的檔雜湊 {digest[:12]}… 會記進清單；"
+              f"要確認就用現在的 {SYNTH_TOOL} 照同樣的設定與種子重做一次（.json 會帶 wav_sha256）。")
+        twin = next((i for i in items if isinstance(i.get("synth"), dict) and i["synth"].get("remake") == synth["remake"]), None)
+        if twin:
+            print(f"提醒：配樂庫裡的 {tid(twin)}（{twin.get('title', '')}）重做設定和這份 .json 完全一樣，檔案內容卻不同："
+                  "其中一份的 .json 可能配錯了 WAV，收之前先聽過。")
     title = (a.title or (synth["title"] if synth else src.stem)).strip()
     category = lc.safe_category(a.category)
     iid = lc.import_id(digest)
@@ -3967,7 +3989,7 @@ def cmd_import(a, home: Path) -> int:
     if synth:
         entry["duration"] = played or synth["duration_s"]
         entry["synth"] = {k: synth[k] for k in ("tool", "format", "style", "style_name", "bpm", "key", "scale",
-                                                "duration_s", "loop", "remake")}
+                                                "duration_s", "loop", "remake", "pair")}
     print(f"[{category}] {title} — {entry['creator'] or source or '（作者未填）'}｜{terms['label']}"
           f"（{'要署名' if terms['credit_required'] else '不必署名'}）｜{ml.fmt_duration(entry['duration'])}｜"
           f"{lc.fmt_mb(entry['bytes'])}\n    " + (f"來源：{source}" if own else f"來源頁：{url}")
@@ -4457,8 +4479,11 @@ Relative paths resolve against the jobs file. Existing outputs are skipped.
 
 Pronunciation fixes go right after the character as bopomofo, e.g. 連假[:ㄐㄧㄚ4].
 Words in scripts/pron_rules.json marked auto for "breezyvoice" or "all" are swapped for same-sound characters
-before tagging. Arabic integers are spelled out as Chinese numerals; write decimals and abbreviations
-out in Chinese yourself (the text normaliser is a pass-through stub on every OS).
+before tagging. Numbers are written the way they are said by voice-reply's spoken_text.py, loaded from that
+skill as it is now (decimals, percent, thousands separators, times, dates, phone numbers: the same function
+the clone route and code-animation-video's voice check use). Without that skill only plain integers are
+spelled out and one note says so; write abbreviations out in Chinese yourself (the text normaliser is a
+pass-through stub on every OS).
 The reading table and the bopomofo-tag handling follow the MIT-licensed batch script of
 the shanshiba-workflow repos (mathruffian-dot); the runner itself is rewritten.
 """
@@ -4493,6 +4518,39 @@ TW_READINGS = {
 }
 DIGITS = "零一二三四五六七八九"
 SAMPLE_RATE = 22050
+SPOKEN_TEXT = Path(__file__).resolve().parents[2] / "voice-reply" / "scripts" / "spoken_text.py"
+_SAID: dict = {}
+
+
+def said_spelling():
+    """voice-reply's spoken_numbers(), loaded from that skill as it is now, or None when it is not there.
+    The same loader as code-animation-video's voice_check.py, so what is sent to the model and what the check
+    expects to hear cannot drift apart. Only text is rewritten; nothing is synthesized by it."""
+    if "f" not in _SAID:
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("_voice_reply_spoken_text", SPOKEN_TEXT)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.spoken_numbers("1")
+            _SAID["f"] = module.spoken_numbers
+        except Exception:  # not installed, unreadable, or changed past recognition: the local spelling still works
+            _SAID["f"] = None
+            print("note: voice-reply 的 spoken_text.py 載不到，數字只照本地規則展開整數；小數、百分比、千分位、"
+                  "時間與電話請先在台詞裡寫成國字", file=sys.stderr)
+    return _SAID["f"]
+
+
+def say_numbers(text: str) -> str:
+    """Digits written as they are said; bopomofo tags ([:ㄐㄧㄚ4]) keep their tone digits. Whatever is still in
+    digits afterwards (no voice-reply here, or a span it leaves as written) gets the plain integer spelling."""
+    spell = said_spelling()
+    if spell is not None:
+        try:
+            text = spell(text)
+        except Exception:
+            pass
+    return re.sub(r"\[:[^\]]*\]|\d+", lambda m: m.group() if m.group().startswith("[") else spell_int(int(m.group())), text)
 
 
 def spell_int(n: int) -> str:
@@ -4514,8 +4572,8 @@ def spell_int(n: int) -> str:
 def prepare(text: str) -> str:
     # words BreezyVoice misreads become same-sound characters first (pron_rules.py; MEDIA_KIT_PRON_RULES=0 skips it)
     text = pron_rules.engine_input(text, "breezyvoice")
-    # keep tone digits inside [:...] tags, spell out every other integer
-    text = re.sub(r"\[:[^\]]*\]|\d+", lambda m: m.group() if m.group().startswith("[") else spell_int(int(m.group())), text)
+    # numbers the way they are said (5.1% -> 百分之五點一); tone digits inside [:...] tags stay
+    text = say_numbers(text)
     for word, tagged in TW_READINGS.items():
         if tagged not in text:
             text = text.replace(word, tagged)
@@ -14818,7 +14876,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
-from breezyvoice_tts import spell_int  # noqa: E402  (stdlib-only at import time)
+from breezyvoice_tts import say_numbers  # noqa: E402  (stdlib-only at import time)
 import pron_rules  # noqa: E402  (stdlib only)
 import placing  # noqa: E402  (stdlib only)
 sys.dont_write_bytecode = _bytecode
@@ -14842,7 +14900,7 @@ def prepare(text: str, swap: bool = True) -> str:
     if swap:
         text = pron_rules.engine_input(text, "ming")
     text = re.sub(r"\[:[^\]]*\]", "", text)
-    text = re.sub(r"\d+", lambda m: spell_int(int(m.group())), text)
+    text = say_numbers(text)   # the same spelling as BreezyVoice and voice-reply's clone route
     text = text.replace("……", "，").replace("——", "，").replace("～", "！").strip()
     return to_simplified(text)
 
@@ -24724,6 +24782,59 @@ class OwnImport(unittest.TestCase):
         self.assertEqual(self.rows(), [])
         self.assertFalse((self.tmp / "knowledge" / "media-imports").exists())
         self.assertFalse((self.home / "bgm-library").exists())
+
+    def with_hash(self, js: Path, wav: Path) -> None:
+        """What bgm_synth.py writes now: the .json names the exact WAV it was written with."""
+        data = json.loads(js.read_text(encoding="utf-8"))
+        data["wav_sha256"] = hashlib.sha256(wav.read_bytes()).hexdigest()
+        js.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def test_a_json_written_with_another_wav_of_the_same_length_is_refused(self):
+        """I1-35 / I2-26: only the length used to be compared, so a same-length bed from another seed went in under
+        the wrong tempo, key and remake settings."""
+        a, ajs = self.pair("a.wav", pitch=6.0)
+        b, bjs = self.pair("b.wav", pitch=9.0)                 # same length, other content
+        self.with_hash(ajs, a)
+        self.with_hash(bjs, b)
+        rc, out = self.m("import", str(b), "--category", "墊底", "--from-synth-json", str(ajs), "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("不是同一組", out)
+        self.assertIn("雜湊", out)
+        self.assertEqual(self.rows(), [])
+        self.assertFalse((self.tmp / "knowledge" / "media-imports").exists())
+        rc, out = self.m("import", str(a), "--category", "墊底", "--from-synth-json", str(ajs), "--yes")   # the right pair
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertNotIn("提醒", out)
+        [row] = self.rows()
+        self.assertEqual(row["synth"]["pair"], "sha256")
+        self.assertEqual(row["sha256"], hashlib.sha256(a.read_bytes()).hexdigest())
+
+    def test_a_malformed_recorded_hash_stops(self):
+        wav, js = self.pair("m.wav")
+        for bad in ("abc", 5, "G" * 64, ""):
+            data = json.loads(js.read_text(encoding="utf-8"))
+            data["wav_sha256"] = bad
+            js.write_text(json.dumps(data), encoding="utf-8")
+            rc, out = self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--yes")
+            self.assertEqual(rc, lc.EXIT_FAIL, (bad, out))
+            self.assertIn("wav_sha256 格式不對", out)
+        self.assertEqual(self.rows(), [])
+
+    def test_an_older_json_without_the_hash_goes_in_with_a_reminder(self):
+        wav, js = self.pair("old.wav", pitch=6.0)
+        rc, out = self.m("import", str(wav), "--category", "墊底", "--from-synth-json", str(js), "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertIn("沒有記 WAV 的內容雜湊", out)
+        self.assertIn(hashlib.sha256(wav.read_bytes()).hexdigest()[:12], out)
+        [row] = self.rows()
+        self.assertEqual(row["synth"]["pair"], "length-only")
+        self.assertNotIn("重做設定和這份 .json 完全一樣", out)
+        # the same settings with other audio: still length-only, so it goes in, but the clash is pointed out
+        other, ojs = self.pair("other.wav", pitch=9.0)
+        rc, out = self.m("import", str(other), "--category", "墊底", "--from-synth-json", str(ojs), "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertIn("重做設定和這份 .json 完全一樣", out)
+        self.assertIn(row["import_id"], out)
 
     def test_the_real_library_is_not_where_these_tests_write(self):
         self.assertNotEqual(bgm.manifest_path(str(self.manifest)), bgm.DEFAULT_MANIFEST)
@@ -35901,6 +36012,129 @@ class QaNeverRunsTemplateCopies(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SMALL_FIXES_PY_A7F9328179
+
+# media-asset-kit/tests/test_spoken_numbers_shared.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_spoken_numbers_shared.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_spoken_numbers_shared.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SPOKEN_NUMBERS_SHARED_PY_AFC7B56B47'
+"""Numbers are spelled the same way in three places (2027-01-01, I4-64): voice-reply's spoken_text.py (what the clone
+route sends), this skill's BreezyVoice and Ming runners (what the model is given), and code-animation-video's
+voice_check.py (what the check expects to hear). The runners load voice-reply's function as it is now; without that
+skill they fall back to plain integers and say so. Only text is compared here: nothing is synthesized."""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SKILLS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+sys.dont_write_bytecode = True
+import breezyvoice_tts as bv  # noqa: E402
+import ming_tts  # noqa: E402
+
+SPOKEN = SKILLS / "voice-reply" / "scripts" / "spoken_text.py"
+VOICE_CHECK = SKILLS / "code-animation-video" / "scripts" / "voice_check.py"
+
+# (as written, as said): every row was read wrong by the old integer-only spelling
+SAMPLES = [
+    ("成長 5.1%", "成長 百分之五點一"),
+    ("只要 0.81 秒", "只要 零點八一 秒"),
+    ("共 1,200 元", "共 一千兩百 元"),
+    ("撥 0912345678", "撥 零九一二三四五六七八"),
+    ("有 30000 人", "有 三萬 人"),
+    ("下午 14:30 開始", "下午 十四點三十分 開始"),
+    ("2027年1月", "二零二七年一月"),
+    ("第 12 集", "第 十二 集"),
+]
+
+
+def load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class Fallback(unittest.TestCase):
+    """Runs everywhere, also where voice-reply is not installed."""
+
+    def setUp(self):
+        for patcher in (mock.patch.dict(bv._SAID, clear=True), mock.patch.dict(os.environ, {"MEDIA_KIT_PRON_RULES": "0"})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_without_voice_reply_integers_are_still_spelled_and_one_note_says_so(self):
+        err = io.StringIO()
+        with mock.patch.object(bv, "SPOKEN_TEXT", Path("/nonexistent/voice-reply/scripts/spoken_text.py")), \
+                contextlib.redirect_stderr(err):
+            self.assertIsNone(bv.said_spelling())
+            self.assertEqual(bv.prepare("第 12 集"), "第 十二 集")
+            self.assertEqual(bv.prepare("連假[:ㄐㄧㄚ4] 3 天"), "連假[:ㄐㄧㄚ4] 三 天")
+            self.assertEqual(bv.prepare("成長 5.1%"), "成長 五.一%")          # the old reading: why the note is printed
+        self.assertEqual(err.getvalue().count("note: voice-reply 的 spoken_text.py 載不到"), 1)   # once, not per line
+
+    def test_a_broken_spoken_text_falls_back_too(self):
+        broken = mock.Mock(side_effect=RuntimeError("boom"))
+        with mock.patch.dict(bv._SAID, {"f": broken}):
+            self.assertEqual(bv.say_numbers("第 12 集"), "第 十二 集")
+
+
+@unittest.skipUnless(SPOKEN.is_file(), "voice-reply is not installed beside this skill")
+class SameSpelling(unittest.TestCase):
+    def setUp(self):
+        for patcher in (mock.patch.dict(bv._SAID, clear=True), mock.patch.dict(os.environ, {"MEDIA_KIT_PRON_RULES": "0"})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.spoken = load(SPOKEN, "_test_spoken_text").spoken_numbers
+
+    def test_the_samples_are_what_voice_reply_says(self):
+        for written, said in SAMPLES:
+            with self.subTest(written):
+                self.assertEqual(self.spoken(written), said)
+
+    def test_breezyvoice_gives_the_model_the_same_words(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            for written, said in SAMPLES:
+                with self.subTest(written):
+                    self.assertEqual(bv.prepare(written), self.spoken(written))
+                    self.assertEqual(bv.prepare(written), said)
+        self.assertNotIn("note:", err.getvalue())
+
+    def test_bopomofo_tags_keep_their_tone_digits(self):
+        self.assertEqual(bv.prepare("連假[:ㄐㄧㄚ4] 3 天，漲 5.1%"), "連假[:ㄐㄧㄚ4] 三 天，漲 百分之五點一")
+        self.assertEqual(bv.prepare("放假 2 天"), "放假[:ㄐㄧㄚ4] 兩 天")       # the built-in reading is still added
+
+    def test_ming_gets_the_same_words(self):
+        with mock.patch.object(ming_tts, "to_simplified", side_effect=lambda s: s):   # OpenCC lives in Ming's venv
+            for written, said in SAMPLES:
+                with self.subTest(written):
+                    self.assertEqual(ming_tts.prepare(written, swap=False), said)
+
+    @unittest.skipUnless(VOICE_CHECK.is_file(), "code-animation-video is not installed beside this skill")
+    def test_all_three_places_agree(self):
+        sys.path.insert(0, str(VOICE_CHECK.parent))
+        self.addCleanup(sys.path.remove, str(VOICE_CHECK.parent))
+        check = load(VOICE_CHECK, "_test_voice_check")
+        spell = check.said_spelling()
+        self.assertIsNotNone(spell)
+        for written, said in SAMPLES:
+            with self.subTest(written):
+                self.assertEqual({self.spoken(written), bv.prepare(written), spell(written)}, {said})
+                # so the check hears a line read the way the runner sent it as the same line
+                self.assertEqual(check.normalise(bv.prepare(written)), check.normalise(written))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SPOKEN_NUMBERS_SHARED_PY_AFC7B56B47
 
 # media-asset-kit/tests/test_stale_outputs.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_stale_outputs.py")"
