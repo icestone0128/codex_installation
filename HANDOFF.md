@@ -21,7 +21,9 @@
 ## Next action
 
 - **決定紀錄在駕駛艙，這裡不逐條寫**：各輪「已自動決定」與 Arry 的決定在 Obsidian `專案庫/codex_installation/決策紀錄.md`（依日期分節，2026-12-12 至 2027-01-02 共 15 節）；都是做完的取捨、不是待辦，要改請說，沒說就下一輪不重問。要改某個決定或碰到相關技能時才讀。最近一輪新增：2027-01-02 週六技能自我檢查 8 項。
-- **接著要做（Agent）**：① 01-02 03:23 提交的第四批（防護 hook、`deid`、影片臉框）還沒有獨立複驗，那個對話裡也有一題等 Arry 回答（沒有臉框資料的直式片燒字幕後要寫理由才能交付，要維持嗎）；② 看五個排程的執行紀錄（`~/.local/share/agent-tools/schedule-runs/`，五個都跑過要到 01-08）。細項：`100_Todo/backlog.md`〈進行中與等時間或條件的〉。
+- **接著要做（Agent）**：① 01-02 03:23 提交的第四批（防護 hook、`deid`、影片臉框）還沒有獨立複驗，那個對話裡也有一題等 Arry 回答（沒有臉框資料的直式片燒字幕後要寫理由才能交付，要維持嗎）；② 看五個排程的執行紀錄（`~/.local/share/agent-tools/schedule-runs/`，五個都跑過要到 01-08）；每日日記 01-03 05:40 第一次用改過的提示詞，看那一輪有沒有 `finish`（未驗）；③ 安裝包第 30 項 `e5f72cc` 提交後，Obsidian `懶人包/` 那一份還是舊版：先備份再複製過去，完成＝`diff -qr` 沒有差異。細項：`100_Todo/backlog.md`〈進行中與等時間或條件的〉。
+- **開工檢查會印 `GUARD_REG … antigravity=differs`，是誤報**：AntiGravity 的防護 hook 01-01 改成經本機啟動器註冊，`cross-device-sync/scripts/audit-agent-parity.py` 的 `guardrail_registration` 只認直接註冊那一種；01-02 08:33 用 `apply-agent-guardrails.py`（唯讀）核對是 `match (through the local launcher)`、自我測試通過。第一步：讓那個函式兩種註冊都算 `ok`，照 `apply-agent-guardrails.py` 現有的判斷。完成＝checkpoint 印 `antigravity=ok`、測試通過、安裝包第 16 項同步；停在：不用停。
+- **等 Arry 決定去留**：`codex_symlink/backups/` 有 4 份超過 7 天的備份，裡面的圖片或影音別處找不到，所以沒有自動清掉；用 `cross-device-sync/scripts/prune-session-artifacts.py --interactive --apply` 逐一回答。完成＝checkpoint 印 `PENDING=0`；停在：每一份都要本人回答。
 - **只有 Arry 本人能做的**：Claude CLI 登入 2027-01-16 03:45 到期前重新登入、兩步驟驗證方式（每月資安體檢時再提）、外接硬碟系統備份（已擱置）：`100_Todo/backlog.md`〈只有 Arry 本人能做〉。
 - **外部教材全查留下的**（低項、B 級分類、動畫另審、防護已知缺口等）由修正組與另外兩位代理處理：`100_Todo/backlog.md`〈外部教材全查留下的〉。12-30 之後的上游新變更也在那一輪處理，沒做完的由週三排程接。
 - **MacBook Air**：下次在那台開對話時，由那台的 Agent 做兩件：跑 `snapshot-data-layer.sh --verify`（12-27 那份快照跑超過 300 秒被停，是否完整沒確認；再逾時就在 `weekly-update-check.conf` 調高 `CHECK_TIMEOUT`）、套用 01-01 的讀金鑰防護到那台的 Claude 設定。Fish 旁白音質記視為通過；Fish 克隆與 Kie 金鑰等那台真的要用時再做。
@@ -35,6 +37,7 @@
 
 ## Last verified
 
-- 2027-01-02 08:30，Claude Code（週六排程），device=Mac-mini：8 個技能自我檢查，報告在 `100_Todo/archive/技能自我檢查/20270102/`（不進 git）。當場跑的：12 個技能測試 4,117 項（含 08:31 Arry 套用 Kie.ai 修正後重跑的 `media-asset-kit` 855 項）、專案測試 127 項，0 失敗；10 個安裝包內嵌逐檔相同（494 檔）、版本寫死 0；`skill_hygiene.py` 107 個技能 errors 0。沒驗的：Kie.ai 與 MiniMax 真任務（要花錢）、附加到真瀏覽器的清除檢查、第四批修正的獨立複驗、另一台電腦的狀態。
-- 前一次：2027-01-01 23:40 逐行盤點本檔與 `100_Todo/backlog.md` 共 162 列。
+- 2027-01-02 08:34，Claude Code（claude-opus-5-6），device=Mac-mini；每日日記排程與收工：69 項安裝包內嵌、12 個 knowledge 內嵌都不用改，版本寫死 0，chezmoi 乾淨，`GUARDRAILS_RESULT=ok`，收工前本機與遠端 main 一致。沒驗的：每日日記的新提示詞還沒真的跑過。
+- 前一次：2027-01-02 08:30，週六排程：8 個技能自我檢查，報告在 `100_Todo/archive/技能自我檢查/20270102/`（不進 git）。當場跑的：12 個技能測試 4,117 項（含 08:31 Arry 套用 Kie.ai 修正後重跑的 `media-asset-kit` 855 項）、專案測試 127 項，0 失敗；10 個安裝包內嵌逐檔相同（494 檔）、版本寫死 0；`skill_hygiene.py` 107 個技能 errors 0。沒驗的：Kie.ai 與 MiniMax 真任務（要花錢）、附加到真瀏覽器的清除檢查、第四批修正的獨立複驗、另一台電腦的狀態。
+- 再前一次：2027-01-01 23:40 逐行盤點本檔與 `100_Todo/backlog.md` 共 162 列。
 - 上一次完整驗證：2026-12-29 08:45（12-28 留下的限制全部做完並由沒參與修改的 Agent 驗收）。
