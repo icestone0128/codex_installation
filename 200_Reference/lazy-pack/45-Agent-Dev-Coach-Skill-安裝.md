@@ -1,6 +1,6 @@
 # 45-Agent Dev Coach Skill 安裝
 
-> 2026-08-26 建立、2026-12-25 更新。來源為第三方 `agent-dev-coach` 套件，其五關骨架來自
+> 2026-08-26 建立、2027-01-02 更新。來源為第三方 `agent-dev-coach` 套件，其五關骨架來自
 > Matt Pocock 公開的 `mattpocock/skills` 開發流程（grill → spec → tickets → implement → review）。
 > 本 Item 改寫為 Codex／Claude／AntiGravity 三 Agent 共用版本，加上教練話術、HC 標籤與同意閘門，
 > 並修掉原版在學員專案內無法解析腳本路徑的問題。**底層方法不是原創，教學封裝才是**——
@@ -308,8 +308,8 @@ name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
   short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
-  version: "0.4.6"
-  last-updated: "2026-12-30"
+  version: "0.4.7"
+  last-updated: "2027-01-02"
 ---
 
 # Agent 開發五關教練
@@ -332,7 +332,7 @@ metadata:
 
 **檔案已經在，代表學員回來接著做。** 不再自我介紹，也不再問他手上有什麼，檔案裡都寫了：
 
-1. 讀 `state.json` 和已經產出的檔案，用兩三行告訴他：做到第幾關、上一關交出了哪個檔、還有哪些 `[待決]` 沒解決。
+1. 讀 `state.json` 和已經產出的檔案，用兩三行告訴他：做到第幾關、上一關交出了哪個檔、哪張票做到一半（票檔裡有 `**Claimed:**` 那一行）、還有哪些 `[待決]` 沒解決。
 2. 問他：「要從第 N 關往下做，還是先回頭看看或改前面的東西？」由他選，不要自己往前衝。
 3. 他只說「繼續」、沒講哪一關，就以 `state.json` 記的下一關為準，但動手前還是先問他一次。
 
@@ -376,13 +376,13 @@ metadata:
 ## 進度只放一個地方
 
 - 全部進度都在學員專案的 `.agent-flow/`：
-  - `state.json`：現在在哪一關、已經交出哪些檔案、第 4 關動工前的起點 commit（`review_base`）、做完的票（`tickets_done`）、審查報告的檔名（`review_report`）
+  - `state.json`：現在在哪一關、已經交出哪些檔案、學員自己帶來的規格放在哪（`spec_path`）、沒有 `spec.json` 時講好的測試縫（`seams`）、第 4 關動工前的起點 commit（`review_base`）、每張票做完要不要 commit（`commit_each_ticket`）、做完的票（`tickets_done`）、審查報告的檔名（`review_report`）
   - `grill-log.md`：第 1 關的決策紀錄
   - `spec.json` 與 `agent-specification.html`：第 2 關的規格（`manifest.json` 是排版時一起寫出的紀錄）
   - `tickets/NN-slug.md`：第 3 關的票
   - `review-report.md`：第 5 關的審查報告
   - `PRD-<slug>.md`：打包工具的產物
-- 進任何一關之前，都先讀 `.agent-flow/state.json`；沒有這個檔就是全新專案，從第 1 關開始。
+- 進任何一關之前，都先讀 `.agent-flow/state.json`；沒有這個檔就是全新專案，照上面的開場問他手上有什麼，再決定從哪一關開始。
 - 路徑一律寫相對路徑。建議學員把 `.agent-flow/` 一起 commit 進 repo，留下可以回溯的紀錄。
 
 ## 五關總覽
@@ -450,7 +450,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 
 **備案（fallback）**：當下的 Agent 不能平行派子代理時，改成一軸接一軸跑，但兩軸仍要互不影響——先把一軸完整審完、結論寫進 `review-report.md`，才開始另一軸，而且後面那一軸不可以參考前一軸的結論。要守住的是互不汙染，平行只是手段。
 
-**驗證**：三個 Agent 用同一份標準——`render_agent_spec.py` 的結束代碼是 0、`validate_agent_spec.py` 印出 `PASS 所有檢查通過`、`review-report.md` 兩軸分節列出，而且沒有跨軸合併的排名。任何一項不成立，這一關就不算過，不會因為換了 Agent 就放寬。
+**驗證**：三個 Agent 用同一份標準——`render_agent_spec.py` 的結束代碼是 0、`validate_agent_spec.py` 印出 `PASS 所有檢查通過`、`review-report.md` 兩軸分節列出，而且沒有跨軸合併的排名。前兩項只看有做第 2 關的（自己帶規格來的沒有 `spec.json`）。任何一項不成立，這一關就不算過，不會因為換了 Agent 就放寬。
 
 ## 方法出處
 
@@ -463,7 +463,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 - **要做的不是 agent**：一般網站、報表、腳本或內容產出，請改用那個領域的 skill，否則五關的拷問題目會問偏。
 - **只想拿到一份文件、不想被帶流程**：直接說「打包成 PRD」，用 PRD 打包工具（`references/06-package.md`），或改用一般的寫作、規格類 skill。
 - **規格已經很清楚、只想把程式寫完**：這裡的價值在想清楚和教學迴圈；單純代工，請直接派實作任務。
-- **使用者要自己掌舵、不想被帶**：改用 `engineering-methods` 那一套（`grilling`、`to-spec`、`to-tickets`、`implement`、`code-review` 各自單獨呼叫，順序自由，沒有前進閘門）。本 skill 是**帶人走**的單一連續流程，多了教練話術、HC 標籤、狀態機和同意閘門。兩邊底層方法相同、使用情境不同，也**可以接力**：在這裡把需求想清楚、把票切好，之後的日常實作與審查回到 `engineering-methods`。
+- **使用者要自己掌舵、不想被帶**：改用 `engineering-methods` 那一套（`grilling`、`to-spec`、`to-tickets`、`implement`、`code-review` 各自單獨呼叫，順序自由，沒有前進閘門）。本 skill 是**帶人走**的單一連續流程，多了教練話術、HC 標籤、狀態機和同意閘門。兩邊底層方法相同、使用情境不同，也**可以接力**：在這裡把需求想清楚、把票切好，之後的日常實作與審查回到 `engineering-methods`。接力時把票檔、規格（`.agent-flow/spec.json`，或 `spec_path` 那一份）、講好的測試縫和 `tickets_done` 一起交給它，它不會自己來這裡找；它也不會更新 `tickets_done`，之後回來走第 5 關或打包，先照票檔勾掉的驗收條件和 commit 把做完的票補進去。
 - **要的是使用者自己長期的寫作語氣**：改用 `personal-style-loop`。
 - **高風險領域的決策**（醫療、法律、金融、人事、合約與定價）：五關可以幫忙把需求釐清，但最後的決定必須由具備資格的人簽核，這個流程不替任何人拍板。
 
@@ -479,7 +479,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 
 ## 怎樣才算交付
 
-完整走過一輪之後，下面每一項都成立才算數：
+完整走過一輪之後，下面每一項都成立才算數（從第 3 關或第 5 關開始的，只看那一關以後的項目；自己帶規格來的不需要 `spec.json`）：
 
 - `.agent-flow/` 裡每一關的交付檔都在，`state.json` 記的關卡狀態和實際檔案對得上。
 - `spec.json` 通過 `validate_agent_spec.py`（含 schema 與模糊詞檢查），`agent-specification.html` 也成功產出。
@@ -490,7 +490,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 ## 安全
 
 - 不替學員保管金鑰；範例一律用環境變數。
-- 除了第 4 關照票寫的程式碼和測試，以及學員同意後的 `git init` 與 commit，不在 `.agent-flow/` 以外的地方寫入學員專案。
+- 除了第 4 關照票寫的程式碼和測試，學員點頭要放的 `CODING_STANDARDS.md`，以及學員同意後的 `git init` 與 commit，不在 `.agent-flow/` 以外的地方寫入學員專案。
 AGENT_LAZYPACK_AGENT_DEV_COACH_SKILL_MD_0E95F5A366
 
 # agent-dev-coach/agents/openai.yaml
@@ -742,7 +742,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/02-spec.md" <<'AGENT_LAZY
 - 這關**不再訪談**，只把第 1 關談定的共識整理成規格。
 - 學員沒有 grill-log 或進度卡就要直接寫規格：先做濃縮拷問（最多 5 題，只問最低決策清單的缺口），再整理。
 - 要交兩樣：符合 `spec.schema.json` 的 `spec.json`，以及 `agent-specification.html`。
-- User Stories 寧長勿短，各個面向都要顧到；每條寫成「作為（角色），我想要（功能），因為（好處）」。
+- User Stories 涵蓋第 1 關談定的每個行為，談到的出錯和邊界情況也要各有一條；沒人決定過的不要為了湊長度加進去，寫進規格就會變成要做的事。每條寫成「作為（角色），我想要（功能），因為（好處）」。湊不到 3 條（驗收腳本的下限）代表需求還沒談完，回第 1 關補問。
 - 實作決策只寫「決定了什麼」，不寫檔案路徑和程式碼片段，那些很快就會過時。例外：原型跑出來的片段（狀態機、資料格式、工具的輸入輸出型別）比文字更能講清楚一個決定時，可以放進那條決策，只留關鍵幾行並註明來自原型。
 - 測試決策只驗對外行為、不綁實作細節；工具的測試和模型的評估要分開講清楚。
 - Out of Scope 明白列出這次不做的事，擋住範圍越長越大。
@@ -758,7 +758,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/02-spec.md" <<'AGENT_LAZY
 
 1. 問題陳述 `problem_statement`：站在使用者的角度寫
 2. 解法 `solution`：同樣站在使用者的角度，一段話講完
-3. User Stories `user_stories`：編號的長清單
+3. User Stories `user_stories`：編號清單
 4. 實作決策 `implementation_decisions`：`runtime`（在哪裡跑）、`model_provider`（用哪家的哪個模型）、`tools`（有哪些工具、各管什麼）、`permissions`（能碰與不能碰的範圍）、`data_sources`（資料從哪裡來）、`secrets`（金鑰放哪裡、怎麼注入）、`memory_state`（要記住什麼、怎麼記）
 5. 測試決策 `testing_decisions`：確定性測試（工具、解析器），加上 `eval_plan`（模型表現要用什麼樣本、多少筆來評）
 6. 限制條件 `constraints`：`cost_latency_budget`（一次任務的花費與等待上限）、`safety_boundaries`（怎麼擋 prompt injection、工具回傳能信到什麼程度）、`deployment_target`（部署到哪裡）
@@ -787,13 +787,13 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md" <<'AGENT_L
 
 ## 進關前先對一次
 
-- 學員帶著自己的規格或需求文件直接進來時，先把那份文件讀完，拿它當規格，並把檔案位置記進 `state.json`，第 5 關的 Spec 軸要用。
+- 學員帶著自己的規格或需求文件直接進來時，先把那份文件讀完，拿它當規格，並把檔案位置記進 `state.json` 的 `spec_path`，第 5 關的 Spec 軸和 PRD 打包都要用。
 - 每張票都是一條 **tracer bullet 垂直切片**：從頭到尾打通一條窄但**完整**的路徑，做完就能單獨展示或驗證；不是「只做其中一層」的水平切片。
 - 一張票的份量：開一個新的對話視窗就做得完。
 - 每張票都寫 **Blocked by**（哪些票要先完成）；沒有前置票的可以馬上開工。
 - 需要先整理地基的（prefactoring）單獨切出來，排在最前面。
 - 切好先給學員看份量和依賴：太粗？太細？依賴對不對？**學員點頭才定案**。
-- 定案時一起講好**測試縫**：列出打算在哪幾個邊界下測試，每個用一句話說明抓得到什麼、會漏掉什麼；縫愈少愈好，先用現成的，再選最靠外的。學員同意後寫進 `spec.json` 的 `testing_decisions.seams`，再照 `SKILL.md`〈第 2 關要跑的兩支腳本〉重跑一次；沒有 `spec.json` 就寫進 `state.json`。第 4 關只在這裡講好的縫上寫測試。
+- 定案時一起講好**測試縫**：列出打算在哪幾個邊界下測試，每個用一句話說明抓得到什麼、會漏掉什麼；縫愈少愈好，先用現成的，再選最靠外的。學員同意後寫進 `spec.json` 的 `testing_decisions.seams`，再照 `SKILL.md`〈第 2 關要跑的兩支腳本〉重跑一次；沒有 `spec.json` 就寫進 `state.json` 的 `seams`。第 4 關只在這裡講好的縫上寫測試。
 - 每條驗收條件都要有可能沒過：說得出看到什麼就算沒達成，而且動工前確實還沒成立。要靠別張票才能達成的，搬到那張票。
 - 票存成檔案 `tickets/NN-slug.md`，照依賴順序從 01 開始編號。
 - 票裡寫「要做出哪一段端到端的行為」，不寫檔案路徑，也不寫程式碼（原型片段的例外同第 2 關）。
@@ -835,7 +835,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md" <<'AGENT_L
 
 ## 這關結束時
 
-- 寫入 `.agent-flow/tickets/NN-slug.md`（一票一檔，照依賴順序編號）；可以順手產生一份起步用的 `CODING_STANDARDS.md`，讓第 5 關的 Standards 軸有依據可審。
+- 寫入 `.agent-flow/tickets/NN-slug.md`（一票一檔，照依賴順序編號）；可以順手產生一份起步用的 `CODING_STANDARDS.md`（放在哪裡先問學員），讓第 5 關的 Standards 軸有依據可審。
 - 在 `.agent-flow/state.json` 記下 stage 3 已經 completed，並寫下目前的 frontier。
 - 明白問學員：「票已經定案，要進第 4 關、從第一張可以開工的票做起嗎？」
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_03_TICKETS_MD_0B0F04D9A4
@@ -850,18 +850,18 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md" <<'AGENT
 ## 進關前先對一次
 
 - 只從 **frontier** 拿票（Blocked by 全部完成的票），一次只做一張。
-- 第一張票動工前，先把起點記進 `state.json` 的 `review_base`（`git rev-parse HEAD` 的結果），第 5 關拿它當基準；記過就不要覆寫。資料夾還不是 Git repo、或還沒有任何 commit 時，先問過學員，再 `git init` 並把 `.agent-flow/` commit 成第一筆，那一筆就是起點。
-- 在第 3 關講好的縫上（工具邊界、prompt 與程式碼的交界）先寫一個**會失敗的測試**，再寫實作。想在沒講好的縫上下測試，先停下來問學員。
+- 第一張票動工前，先把起點記進 `state.json` 的 `review_base`（`git rev-parse HEAD` 的結果），第 5 關拿它當基準；記過就不要覆寫。資料夾還不是 Git repo、或還沒有任何 commit 時，先問過學員，再 `git init` 並把 `.agent-flow/` commit 成第一筆，那一筆就是起點。`commit_each_ticket` 還沒有答案的，這時問一次「每做完一張票，我就幫你 commit 一筆，可以嗎？」，記下來之後照做，不重問；他不要，改動就留著不 commit，第 5 關一樣審得到。
+- 在第 3 關講好的縫上（工具邊界、prompt 與程式碼的交界）先寫一個**會失敗的測試**，再寫實作。想在沒講好的縫上下測試，先停下來問學員；一個縫都還沒講好（例如帶著現成的票進來），就在這裡照第 3 關的做法提出來、講好、記下來再動手，不要因為沒人講過就跳過測試。
 - TDD 小循環：紅（測試失敗）→ 綠（用最少的程式讓它通過），一次一個測試，不先把測試整批寫完。重構不放在這個循環裡：看到想整理的地方先記下來，留到第 5 關審查後再改（測試保持綠燈）。
 - 預期結果要來自程式以外的地方（規格裡的例子、手算的答案），不能拿同一套算法再算一次。假回應（fixture）從真的模型回覆或工具回傳錄下來，或照官方文件的格式寫，不要自己想像一段，不然測試會對著不存在的行為亮綠燈。只有系統邊界（模型、外部 API、時間、亂數）用假的；自己寫的模組直接用真的，不然程式一重構，行為沒變測試也會壞。
 - 平常多跑型別檢查和單一測試檔；整套測試留到這張票收尾時跑一次。
 - **tests 和 evals 分開**：確定性測試管工具、解析器和狀態機；模型的表現交給小型評估集，看整體通過率，不看單次答對答錯。
-- 每做完一張票：勾掉驗收條件、跑整套測試、commit。
+- 每做完一張票：跑整套測試、勾掉驗收條件、commit（學員同意過才做）。
 - 卡超過 30 分鐘：回頭看是票太大（回第 3 關重切）還是規格不清楚（回第 2 關補）。
 
 ## 這關用的三個思考習慣
 
-- **#建立假說 (#hypothesisdevelopment)**：把每個測試當成一條假說來寫：「這段程式靠（某個機制）運作，所以給它（某個輸入），應該會得到（某個結果）。」先寫測試，就是先把假說寫成能檢驗的形式；跑測試，就是在檢驗它。寫不出測試，多半是機制還沒想清楚，該回頭想，而不是先寫程式。
+- **#建立假說 (#hypothesisdevelopment)**：把每個測試當成一條假說來寫：「這段程式靠（某個機制）運作，所以給它（某個輸入），應該會得到（某個結果）。」先寫測試，就是先把假說寫成能檢驗的形式；跑測試，就是在檢驗它。寫不出測試，多半是機制還沒想清楚，該回頭想，而不是先寫程式。例外是本來就沒有行為可驗的改動（改文件、改名、單純接線或改設定值）：不硬湊一個只會重講程式的測試，直接告訴學員這一步沒有測試、為什麼。
 - **#變數控制 (#variables)**：一次只改一個變因。prompt 和解析邏輯同時改，測試紅了根本不知道是誰造成的。模型輸出的隨機性是干擾變項：測工具和解析時，用固定的假回應（fixture）把模型隔開；輪到驗模型本身的表現時，才讓它真正上場。
 - **#科學學習法 (#scienceoflearning)**：可以讓 AI 幫忙，但要用「生成效應」的方式學：先自己想這張票怎麼做、把做法寫下來，再拿 AI 的版本比對差在哪裡。停在能力邊緣的票（難度剛好）學到最多；整張票直接丟給 AI 代寫，學到的最少。
 
@@ -875,11 +875,12 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md" <<'AGENT
 
 直接在學員的 repo 裡跑真正的 TDD 循環：
 
-1. 讀 `.agent-flow/state.json` 和 `tickets/`，找出 frontier，跟學員確認要做哪一張。
+1. 讀 `.agent-flow/state.json` 和 `tickets/`，找出 frontier，跟學員確認要做哪一張。確認後先在那張票的 `**Blocked by**` 下面加一行 `**Claimed:** <git config user.name 印出的名字，沒有設定才用學員的稱呼>, <日期時間>`，存檔再動手：對話中途斷掉，下次一看就知道哪張做到一半；交給 `$implement` 接手時，它認的也是這一行。票上已經有這一行，先問學員要接著做，還是放掉重來。
 2. 照票上的驗收條件，在講好的縫上寫一個失敗的測試 → 最少的實作 → 再寫下一個。
 3. 過程中常跑型別檢查和該測試檔；教練的評註都標 HC（每則回覆最多 2～3 個）。
-4. 收尾：跑整套測試、勾驗收條件、commit 到目前的分支（訊息裡寫票號）。只加這張票動到的檔，照專案自己的 commit 規則走，`.env` 和金鑰不進 commit。
-5. 更新 `.agent-flow/state.json`：把這張票的檔名加進 `tickets_done`（清單，例如 `["01-read-mail.md"]`），第 5 關靠它分辨哪些票還沒做；舊專案沒有這一欄時，先照各票勾選的驗收條件和 commit 把以前做完的補齊，再加這張。然後明白問學員：「這張票完成了，要接著做下一張，還是進第 5 關審查？」
+4. 收尾：跑整套測試、勾驗收條件、把這張票的檔名加進 `state.json` 的 `tickets_done`（清單，例如 `["01-read-mail.md"]`）、刪掉 `**Claimed:**` 那一行，學員同意過就 commit 到目前的分支（訊息裡寫票號）。只加這張票動到的檔，照專案自己的 commit 規則走，`.env` 和金鑰不進 commit。
+   第 5 關靠 `tickets_done` 分辨哪些票還沒做，所以它和程式進同一筆 commit；舊專案沒有這一欄時，先照各票勾選的驗收條件和 commit 把以前做完的補齊，再加這張。
+5. 明白問學員：「這張票完成了，要接著做下一張，還是進第 5 關審查？」
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_04_IMPLEMENT_MD_710544F4AB
 
 # agent-dev-coach/references/05-review.md
@@ -897,6 +898,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/05-review.md" <<'AGENT_LA
   - **Standards 軸**：程式的寫法合不合規範（repo 有規範文件就照文件，沒有就用下面的 smell 基線）。
   - **Spec 軸**：程式做的是不是規格書要的東西（少做了什麼、多做了什麼、做錯了什麼）。
 - **兩軸之間不重新排序**：每一軸自己列發現、自己標出最嚴重的一項，不合成一份總排名。
+- **兩軸都不是在抓一般的 bug**（例如兩邊同時寫入、漏掉空值）：沒有發現，不等於程式沒有 bug。這句寫進報告，學員想抓 bug 就另外做一輪。
 - 每個發現都要附證據：引用 diff 的片段或規格書的原文；拿不出證據的只能算意見，不算發現。
 - 審查是評析，不是挑毛病：做得好的地方也要講出來（報告裡每一軸發現清單的後面，寫一兩行查過而且做對的地方）。
 - 這關要交：審查報告，以及決定哪些發現要回第 4 關修。
@@ -930,7 +932,7 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
 
 ## 這關結束時
 
-- 用 `git rev-parse --verify '<fixed-point>^{commit}'` 確認基準存在。要審的變更用兩條指令取得：
+- 用 `git rev-parse --verify '<fixed-point>^{commit}'` 確認基準存在。還沒有任何 commit 時，基準改用 `git hash-object -t tree /dev/null` 印出的空樹：這裡的檢查換成 `^{tree}`，下面第一條拿掉 `--merge-base`，commit 清單寫「沒有」。要審的變更用兩條指令取得：
   - `git -c core.quotePath=false diff --merge-base <fixed-point> -- ':/' ':(top,exclude,glob)**/.agent-flow/**'`：從分岔點到目前工作目錄，已 commit、已 staged、還沒 staged 的都在內。
   - `git -c core.quotePath=false ls-files --others --full-name --exclude-standard -- ':/' ':(top,exclude,glob)**/.agent-flow/**'`：還沒被 Git 追蹤的新檔，第一條看不到。
   - `-c core.quotePath=false` 和後面那串路徑都要照抄。少了前者，中文檔名會被印成 `\346\226…` 這種打不開的代碼。`':/'` 指整個 repo，少了它，學員專案只是 repo 裡的子資料夾時，第二條會漏掉外面的新檔；後半段拿掉進度資料夾，因為 `state.json` 一直在變，留著它清單就永遠不會是空的。
@@ -940,7 +942,7 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
 - **同時派出兩個子代理（subagent）**，各自從全新的 context 開始，不帶入這段對話。交代的內容：
   - 兩軸都要有：repo 根目錄的完整路徑、上面兩條變更指令（有 submodule 變更時，連同要進去跑的資料夾和那裡的基準）、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。還要講明每個發現都附證據（檔案、行號、引用的片段），並標出這一軸最嚴重的一項。另加一句「要實際執行程式時用 `python3 -B` 或在暫存複本裡跑，不在學員專案留下任何檔案」：審查是唯讀的，留下的 `__pycache__` 這類檔會混進下一次的變更清單。
   - Standards 軸另外要有：repo 裡每一份規定程式寫法的檔案（有 `CODING_STANDARDS.md`、`CONTRIBUTING.md` 就一定要列，第 3 關可能剛產生過一份），加上整份 smell 基線。違反文件的要寫出哪一份的哪一條；smell 只算判斷，不算違規。講明除了你列給它的規範檔，`.agent-flow/` 裡的東西（規格、票、進度）都不讀，也不評論規格做到沒有：不寫的話，它會自己去翻規格，兩軸就混在一起了。
-  - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或第 3 關記在 `state.json` 的規格文件。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。也要交代這次涵蓋哪幾張票（`.agent-flow/tickets/` 的檔名，以及 `state.json` 的 `tickets_done`；沒有這一欄就先照各票的勾選和 commit 補齊），還沒做的票寫成「後續票」，不算少做；只拿整份規格對照時，每張還沒動工的票都會被報成缺漏。
+  - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或 `state.json` 的 `spec_path` 指到的那份規格。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。也要交代這次涵蓋哪幾張票（`.agent-flow/tickets/` 的檔名，以及 `state.json` 的 `tickets_done`；沒有這一欄就先照各票的勾選和 commit 補齊），還沒做的票寫成「後續票」，不算少做；只拿整份規格對照時，每張還沒動工的票都會被報成缺漏。
   - 兩樣規格都沒有（直接從這關進來）時，先問學員規格或需求寫在哪裡；他說沒有，Spec 軸就不派，報告那一節寫「沒有規格可對照」，不要從程式反推需求。
   - 回報不設字數上限，一條發現寫一項，最後用一兩行列出查過而且做對的地方，不寫開場和總結；設了上限，變更一大就會悄悄漏掉後面的發現。
   - **Codex adapter**：用 `spawn_agent` 派兩個唯讀子代理，不帶入對話的參數依工具版本是 `fork_turns` 設 `none` 或 `fork_context` 設 `false`。
@@ -982,7 +984,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/06-package.md" <<'AGENT_L
 | 取材來源 | 填進 PRD 的章節（編號對應下方結構） |
 |---|---|
 | 拷問紀錄 `grill-log.md` 的決策清單 | 1 問題與背景、2 目標、3 使用者情境 |
-| 規格 `spec.json` | 4 功能範圍、5 使用者故事與驗收標準 |
+| 規格 `spec.json`（學員自己帶規格進來的，改讀 `state.json` 的 `spec_path` 那一份） | 4 功能範圍、5 使用者故事與驗收標準 |
 | 拷問紀錄加上規格 | 6 技術與邊界：工具權限、資料與隱私、模型與成本 |
 | 切好的票 `tickets/` | 7 開發任務 |
 | 審查報告 `review-report.md` | 8 風險與已知問題 |
@@ -1028,7 +1030,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/06-package.md" <<'AGENT_L
 
 ## 這個工具完成時
 
-- 讀 `.agent-flow/` 裡現有的四種來源：拷問紀錄 `grill-log.md`、規格 `spec.json`、票 `tickets/`、審查報告 `review-report.md`；缺哪一份就略過，並記進缺口清單。
+- 讀 `.agent-flow/` 裡現有的四種來源：拷問紀錄 `grill-log.md`、規格 `spec.json`（或 `spec_path` 那一份）、票 `tickets/`、審查報告 `review-report.md`；缺哪一份就略過，並記進缺口清單。
 - 產出寫到 `.agent-flow/PRD-<slug>.md`，slug 用 agent 的名稱；已經有同名檔時改加日期後綴，舊版一律不覆蓋。
 - 在 `.agent-flow/state.json` 記下這次打包的時間，以及用到了哪些來源檔。
 - 回報學員：檔案路徑、收錄了哪幾關的內容、缺口清單有幾項。
@@ -3239,6 +3241,20 @@ class ReviewChangeSetTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(self.git("rev-list", "--all", "--count").strip(), "0")
             self.assertEqual(self.git("ls-files"), "")
+
+
+class StateFieldsTest(unittest.TestCase):
+    def test_every_state_field_is_listed_written_and_read(self):
+        """SKILL.md 列的 state.json 欄位，各關 reference 都要真的用到；reference 用到的也都要列在 SKILL.md。"""
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        listed = next(line for line in skill.splitlines() if line.strip().startswith("- `state.json`："))
+        fields = set(re.findall(r"`([a-z]+(?:_[a-z]+)*)`", listed))
+        self.assertTrue({"review_base", "tickets_done", "spec_path"} <= fields, fields)
+        stages = "".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "references").glob("0*.md")))
+        for field in sorted(fields):
+            self.assertIn(f"`{field}`", stages)
+        used = set(re.findall(r"`state\.json` 的 `([a-z_]+)`", stages))
+        self.assertEqual(used - fields, set())
 
 
 if __name__ == "__main__":
