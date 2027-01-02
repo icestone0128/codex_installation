@@ -207,8 +207,8 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 ## 踩坑修正
 
 - **`minimax_h3.py`（付費）0.36.2 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡；`regen` 會用雜湊值認出這支片，`prompt.txt` 和它當初的提示詞不同就停下（要用別的就用 `--prompt` 直接給文字；只對 0.36.1 之後下載的片有效）；送出途中改了 `prompt.txt`，改的字會留著。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。2027-01-02 起，同一個指令做好後再跑會停下（結束碼 3），要重抽加 `--again`。
-- **Kie.ai 兩支（`kie_video.py`、`kie_suno.py`）2027-01-02 修好的**：送出後沒收到回應、被中斷或兩個程序同時送，再跑同一個指令不會再付一次，會停下並教你用 `poll --task`（影片）或 `poll --task-id`（歌）把任務接回來；專案搬家或改名也認得已付費的鏡；下載不完整不算完成，失敗以非 0 結束；金鑰不會出現在錯誤訊息裡。還沒用真的 Kie.ai 任務驗過，第一次先送一鏡。更新前建立的 `tasks.json` 沒有存內容，那些鏡的資料夾不要改名，改了會認不出來、再送一次。
-- **更新套件後顯示已安裝、其實不能用**：numpy 升到 2.6 時 uv 會把 numba 降到舊版，`vcswap` 的 librosa 就載不起來。安裝器 2027-01-02 起裝完會真的算一次，不過就停下並標成壞掉。
+- **Kie.ai 兩支（`kie_video.py`、`kie_suno.py`）2027-01-02 修好的**：送出後沒收到回應、被中斷或兩個程序同時送，再跑同一個指令不會再付一次，會停下並教你用 `poll --task`（影片）或 `poll --task-id`（歌）把任務接回來；專案搬家或改名也認得已付費的鏡；下載不完整不算完成，失敗以非 0 結束；金鑰不會出現在錯誤訊息裡。歌曲 2027-01-02 用真的任務驗過：生一首扣 12 點、局部重唱扣 5 點，重跑同一個指令會擋下，用任務編號接回的檔逐位元相同。影片還沒驗：當天 Kie.ai 上找不到 Seedance 的模型頁與價格，要用先重查。更新前建立的 `tasks.json` 沒有存內容，那些鏡的資料夾不要改名，改了會認不出來、再送一次。
+- **更新套件後顯示已安裝、其實不能用**：numpy 升到 2.6 時 uv 會把 numba 降到舊版，`vcswap` 的 librosa 就載不起來。安裝器 2027-01-02 起裝完會真的算一次，不過就停下並標成壞掉。同一天也查到 PyAV 19 起 faster-whisper 讀不了音檔（上游已修、還沒發新版），安裝器會自己退回讀得動的大版本，上游發新版後就不再退。
 - **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
 - **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
 - **GitHub release 下載極慢**：作者網路實測約 40KB/s（Hugging Face 同時段約 2–8MB/s）。同一個模型檔在三個 Hugging Face 倉庫的大小與 SHA-256 都一致；安裝器在 GitHub 一分鐘低於 100KB/s 時自動換鏡像續傳，並在安裝當下讀取鏡像公布的大小與 SHA-256 驗證（不寫死雜湊，符合 LazyPack 不鎖版本的規則）。
@@ -1545,7 +1545,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.43.0"
+  version: "0.43.1"
   last-updated: "2027-01-02"
 ---
 
@@ -2681,6 +2681,7 @@ Agent 不註冊、不儲值、不建立 key，也不把 key 寫進環境變數�
 
 ## 計價與每支片的成本
 
+- **2027-01-02 查到的現況：Kie.ai 上找不到 Seedance**。模型頁 `kie.ai/seedance-2-5` 是 404，價格總表搜不到 `seedance`，2026-12-22 公告上架的 2.6 Flash 頁面也是 404；沒有找到下架公告，API 還收不收沒有試（查不到價格就不送）。要用這條路線前先重查模型頁與價格；還是沒有就不要送，改回本機做法或問使用者換別的服務。下面的價格是 2026-12-07 的舊資料。
 - 官方價格：https://kie.ai/seedance-2-5（模型頁）與 https://kie.ai/pricing（總表）。2026-12-07 模型頁寫的每秒點數（不帶參考影片；本轉接程式不送參考影片）：480p 28 點、720p 63 點、1080p 158 點、4K 251 點；1 點 US$0.005，也就是 200 點約 1 美元。總表的「每秒 17 點起」是帶參考影片時的最低價，不適用這裡。上游實測 720p 含聲音也是每秒 63 點。
 - `kie_video.py` 依 `--resolution` 照上面的表估價。送出前先開模型頁核對當天價格，不同就加 `--credits-per-second <點數>`（要大於 0）；表裡沒有的解析度會停下，要求加這個參數。
 - 每鏡秒數取整數、至少 4 秒、最多 30 秒。每支片的成本＝各鏡秒數相加 × 每秒點數。例：6 秒對話鏡＋4 秒無台詞鏡，720p 約 (6＋4)×63＝630 點，約 US$3.15；同樣兩鏡 1080p 約 (6＋4)×158＝1580 點，約 US$7.90。
@@ -2959,7 +2960,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - 來源一定是已經 `poll` 成功的那份任務檔，`--version` 必填，是定稿那一版（`_v1` 是 1、`_v2` 是 2）。網頁（1b）做的歌沒有任務檔，不能用這個指令。預設的演唱描述是照國語歌寫的，其他語言的歌用 `--prompt` 換掉。
 - **時間是歌曲時間**：`--start`／`--end` 從 `--version` 那一版下載下來的原檔（`_vN.mp3`）的 0 秒算起；不是影片時間，也不是剪接過、改過前奏的定稿檔。影片和歌差一段前奏，弄錯會換到別句。範圍至少 10 秒（Kie.ai 規定），知道整首長度時超過一半也擋。範圍對齊小節線、把要改的字包在中間。
 - `window.txt` 放**範圍內的每一句**（只給要改的那句，人聲會跑到別處），整段只用 Verse 類標籤（上游實測窗內放 `[Breakdown]` 這類標籤會唱慢、句子往後掉，腳本會提醒）。範圍從副歌接主歌的地方開始時，Suno 常整段不開口，標籤改寫成要它第一拍就開口的 Verse，例如 `[Rap Verse: vocals enter on beat one, no pause]`。要改的字直接寫同音常用字。`--swap 原句=新句` 同步改送去的全曲歌詞，同一句出現多次時會全部換，腳本會提醒。字幕檔照樣寫正確的字。同一個字抽了好幾版都唱錯時，換同音字沒用，改一個押同韻的詞。
-- **點數先報**：腳本不知道價格。送出前先看 kie.ai 的 Suno API 頁（`kie.ai/suno-api`）上 Replace Section 標的點數，沒有再查價目頁（`/pricing` 目前沒有這一項），把看到的數字報給使用者；兩頁都查不到就照實說價格未知。使用者同意才加 `--yes`。送出前後各跑一次 `key-check`，事後再報實際用量。
+- **點數先報**：腳本不知道價格（2027-01-02 官網標 5 點，真的重唱 20.0–30.5 秒一次也扣 5 點；生一首扣 12 點）。價格會變，送出前還是先看 kie.ai 的 Suno API 頁（`kie.ai/suno-api`）上 Replace Section 標的點數，沒有再查價目頁（`/pricing` 目前沒有這一項），把看到的數字報給使用者；兩頁都查不到就照實說價格未知。使用者同意才加 `--yes`。送出前後各跑一次 `key-check`，事後再報實際用量。
 - **挑版**：候選要在**最終混音**上逐句切窗聽寫（分軌上對了，混音裡可能還是錯；聽寫照全域 STT 路線走 Groq 優先，每句前後各多留約 0.3 秒），句與句之間的空檔也要單獨聽，Suno 可能在那裡多唱聲音。Suno 常從範圍前 6–10 秒就開始和原版不同，所以範圍前面那幾句也要一起比。
 - **接回定稿**：饒舌對決的歌照上游一律用對決範本的 `splice_resing.py` 接回（接點自動搬到兩版都沒在唱的空隙、窗頭窗尾各自對拍子、伴奏音量補平，報告「接完拍子差」要 ≤ 3 ms、「接點還在字上」的逐一聽；Mac 用 `film_mac.py tool <對決資料夾> splice_resing.py <plan.json>`，plan.json 裡的路徑相對它自己的資料夾，2026-11-28 實跑過），接完跑 `gap_check.py` 比人聲有沒有接出空洞；候選先用 `resing_lines.py` 逐句比（Mac 是 `media-asset-kit` 的替身）。下面的 ffmpeg 手工接法給沒有對決範本的一般歌。新版只有重唱範圍內能用，範圍外 Suno 會重生、和定稿不同，所以不能整首替換。接法是**人聲連同音樂整段換**：在範圍內挑出真正需要的那一段（不必是整個範圍），用候選的完整混音蓋回定稿，兩端各做約 25–30 毫秒的交叉淡化；接之前先比兩版的低頻包絡，把時間差對到 10 毫秒以內。第一次一律用這種接法，不要先只換人聲分軌：人聲軌裡常混著音樂底，只換人聲會在停頓處留下無聲的破洞。照下方〈交出試聽前〉檢查或人耳聽接點沒過時，才改用原專案教學的做法（2026-11-15 定案的順序）：`media_kit.py stems` 分出定稿與候選的人聲、伴奏，同一段改用「定稿原本的伴奏分軌＋候選的人聲」取代原混音，兩端一樣交叉淡化、時間差對到 10 毫秒以內，接完重跑〈交出試聽前〉，特別看停頓處有沒有破洞。這種接法沿用定稿的伴奏，只能用在長度沒變、或已照下方用 `atempo` 放回原拍子的候選；整首要少幾小節的情況只能用第一種接法。兩種接法都沒過，照下方〈接點怎麼選〉最後一句停手。本 skill 沒有接回工具，照這幾點用 ffmpeg 做。
 - **長度變了怎麼處理**：候選唱得比原版快、提早進下一句時，就在原版同一句的位置接回去，整首會少那幾小節，接點之後的字幕與鏡頭要整段往前移、重新對齊。只差一點點時，也可以把那段稍微變速（±6% 以內，用 ffmpeg `atempo` 這類不改音高的變速）放回原本的拍子，時間軸就不用動。明顯唱得比原版慢的候選不要硬接，換另一版或再抽。長度沒變時，範圍外的字幕與鏡頭都不動，影片只要重拍唱到改動句的對嘴鏡。
@@ -13527,10 +13528,14 @@ tone = np.sin(2 * np.pi * 220 * np.arange(22050) / 22050).astype("float32")
 hz = float(np.nanmedian(librosa.pyin(tone, fmin=80, fmax=500, sr=22050)[0]))
 assert 210 < hz < 230, f"librosa measured {hz} Hz for a 220 Hz tone"
 """
+# faster-whisper opens a file itself (the templates hand it paths): a second of silence has to come back as a second
+READ_CHECK = ("import io, wave\nfrom faster_whisper.audio import decode_audio\nb = io.BytesIO()\nw = wave.open(b, 'wb')\n"
+              "w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(bytes(32000)); w.close(); b.seek(0)\n"
+              "assert len(decode_audio(b)) == 16000, 'faster-whisper reads a sound file wrong'\n")
 FUNCTION_CHECKS = {
     "separator": PITCH_CHECK + "import audioread\nfrom audio_separator.separator import Separator\n",
     "vcswap": PITCH_CHECK + "import soundfile, parselmouth, pypinyin, torch, torchaudio, faster_whisper, opencc, onnxruntime\n"
-                            "import PIL.Image, stable_whisper, whisper, cv2\n",
+                            "import PIL.Image, stable_whisper, whisper, cv2\n" + READ_CHECK,
     "loratrain": "import torch, torchvision, torchaudio, diffusers, transformers, safetensors, accelerate, peft\n"
                  "assert torch.backends.mps.is_built(), 'this PyTorch was built without MPS'\n"
                  "assert float(torch.ones(3, device='mps').sum()) == 3, 'PyTorch counts wrong on MPS'\n",
@@ -13553,6 +13558,20 @@ def prove(component: str, py: Path) -> None:
         raise NotWorking(f"STOP：{component} 裝完了，但環境是壞的（{why[:300]}）。不算裝好；看上面 uv 換了哪些套件"
                          "（常見原因是某個套件退回和新版不合的舊版），修好後再跑一次 install。")
     print("  通過。", flush=True)
+
+
+def av_that_fits(py: Path) -> None:
+    """faster-whisper passes PyAV an argument that PyAV dropped in 19.0 (found 2027-01-02; mended upstream, not released
+    yet), and then cannot read any file. No version is fixed here: as long as that is what fails, go back one major version
+    of PyAV. The first install after the mended release keeps the newest. Anything else is left for prove() to tell."""
+    for _ in range(4):
+        done = subprocess.run([str(py), "-I", "-B", "-c", READ_CHECK], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=600)
+        if done.returncode == 0 or "unexpected keyword argument" not in done.stderr:
+            return
+        major = run([py, "-c", "import av; print(av.__version__.split('.')[0])"])
+        print(f"PyAV {major} 和這一版 faster-whisper 不合（讀不了音檔），退回前一個大版本。", flush=True)
+        step(["uv", "pip", "install", "--python", py, f"av<{major}"])
 
 
 def begin_smoke(home: Path, component: str, sample: Path) -> None:
@@ -14392,6 +14411,7 @@ def install_vcswap(home: Path, dry: bool) -> dict:
         step(["uv", "venv", "--python", VCSWAP_PYTHON, root / "venv"])
     py = venv_python(root / "venv")
     step(["uv", "pip", "install", "--python", py, "--upgrade"] + VCSWAP_PACKAGES)
+    av_that_fits(py)
     prove("vcswap", py)
     return {"upstream": git_head(up), "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
 
@@ -38253,12 +38273,12 @@ class Installs(Case):
 
     # what each component cannot do without; one that cannot be imported has to fail its check
     PACKAGES = {"separator": ("numpy", "librosa", "audioread", "audio_separator.separator"),
-                "vcswap": ("numpy", "librosa", "soundfile", "parselmouth", "pypinyin", "torch", "torchaudio", "faster_whisper", "opencc",
+                "vcswap": ("numpy", "librosa", "soundfile", "parselmouth", "pypinyin", "torch", "torchaudio", "faster_whisper.audio", "opencc",
                            "onnxruntime", "PIL.Image", "stable_whisper", "whisper", "cv2"),
                 "loratrain": ("torch", "torchvision", "torchaudio", "diffusers", "transformers", "safetensors", "accelerate", "peft"),
                 "h3facerefine": ("torch", "scipy", "cv2", "ultralytics")}
 
-    def checked(self, name, missing=None, hz=220.0, built=True, three=3.0):
+    def checked(self, name, missing=None, hz=220.0, built=True, three=3.0, samples=16000):
         """Run that check with stand-ins for its packages; what stopped it, or None."""
         class Anything:
             def __getattr__(self, _n):
@@ -38278,6 +38298,7 @@ class Installs(Case):
                 modules[".".join(parts[:n])] = Found(".".join(parts[:n]))
         modules["numpy"].nanmedian = lambda values: values
         modules["librosa"].pyin = lambda *_a, **_k: (hz, None, None)
+        modules["faster_whisper.audio"].decode_audio = lambda *_a, **_k: range(samples)
         torch = modules["torch"]
         torch.backends = mock.Mock(mps=mock.Mock(is_built=lambda: built, is_available=lambda: built))
         torch.ones = lambda *_a, **_k: mock.Mock(sum=lambda: three)
@@ -38302,6 +38323,7 @@ class Installs(Case):
         for name in ("vcswap", "separator"):
             for hz in (110.0, 440.0, float("nan")):
                 self.assertIsInstance(self.checked(name, hz=hz), AssertionError, f"{name} {hz}")
+        self.assertIsInstance(self.checked("vcswap", samples=0), AssertionError)
         self.assertIsInstance(self.checked("loratrain", built=False), AssertionError)
         self.assertIsInstance(self.checked("loratrain", three=0.0), AssertionError)
 
@@ -38604,6 +38626,41 @@ class Documents(Case):
         self.assertGreater(len(words), 15)
         with mock.patch.dict("os.environ", {"MEDIA_KIT_BGM_MANIFEST": str(LIBRARY)}):
             self.assertEqual([w for w in sorted(words) if self.cli("bgmlib", "list", *w.split())[0] != 0], [])
+
+
+class PyAvThatFits(Case):
+    """faster-whisper could not read any file with PyAV 19 and the install still said it was fine (2027-01-02)."""
+    BROKEN = "TypeError: open() got an unexpected keyword argument 'metadata_errors'"
+
+    def go(self, newest, works_from, stderr=None):
+        have, steps = [newest], []
+
+        def ran(cmd, *a, **k):
+            bad = have[0] > works_from
+            return subprocess.CompletedProcess(cmd, int(bad), "", (stderr or self.BROKEN) if bad else "")
+
+        def step(cmd, *a, **k):
+            steps.append(str(cmd[-1]))
+            have[0] = int(str(cmd[-1]).split("<")[1]) - 1
+        self.patch(kit.subprocess, "run", ran)
+        self.patch(kit, "step", step)
+        self.patch(kit, "run", lambda cmd, *a, **k: str(have[0]))
+        with contextlib.redirect_stdout(io.StringIO()):
+            kit.av_that_fits(Path("/venv/bin/python"))
+        return steps
+
+    def test_one_major_version_back_at_a_time(self):
+        self.assertEqual(self.go(19, 18), ["av<19"])
+        self.assertEqual(self.go(20, 18), ["av<20", "av<19"])
+
+    def test_the_newest_stays_when_it_works(self):
+        self.assertEqual(self.go(21, 21), [])
+
+    def test_another_fault_is_not_answered_with_an_older_pyav(self):
+        self.assertEqual(self.go(19, 18, "ImportError: no ctranslate2"), [])
+
+    def test_the_install_check_reads_a_file(self):
+        self.assertIn("decode_audio", kit.FUNCTION_CHECKS["vcswap"])
 
 
 class NotesFromTheRunners(Case):

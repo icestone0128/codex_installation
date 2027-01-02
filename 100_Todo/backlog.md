@@ -17,7 +17,7 @@
 - [ ] 01-02 03:23 提交的第四批（`8685cf3`：防護 hook、`deid`、影片臉框等 14 個技能）還沒有獨立複驗：派沒參與修改的 Agent 做。前三批的複驗已做完，找到的六條高風險缺口就是第四批修的。同一批留下「禁字跨兩條字幕漏判」未修。
 - [x] 影片規劃時一併問個人風格檔裡還沒決定的事：已套用在 `video-creation-automation/references/quick-intake.md`〈個人風格檔裡還沒決定的事〉，`video-tool-evaluation` 有指標（01-02 查到）。
 - [x] `tool-integration-workflow` 0.4.2、`voice-reply` 已同步進安裝包（01-02 逐檔相同）。
-- [x] Kie.ai 兩支的重複付費修正：2027-01-02 08:30 Arry 執行套用腳本，`media-asset-kit` 0.43.0 測試 855 項 0 失敗，安裝包第 53 項已同步。留意：更新前建立的 `tasks.json` 沒存內容，鏡的資料夾改名後認不出來，會再送一次；真的 Kie.ai 任務沒驗（要花錢）。
+- [x] Kie.ai 兩支的重複付費修正：2027-01-02 08:30 Arry 執行套用腳本，`media-asset-kit` 0.43.0 測試 855 項 0 失敗，安裝包第 53 項已同步。留意：更新前建立的 `tasks.json` 沒存內容，鏡的資料夾改名後認不出來，會再送一次。歌曲 08:40 由 Arry 同意用 17 點實測通過（生歌 12、局部重唱 5）；影片沒驗，Kie.ai 上找不到 Seedance 的模型頁與價格，真的要用時先重查。
 - [ ] `project-init-sync`：推送前檢查也查個人資料（現在只有 `upstream-refresh` 的閘門查）；commit 訊息剪刀線（`# --- >8 ---`）之後的內容也掃（閘門這邊已補）。週六自我檢查下一輪接著做。
 - [ ] 推送前檢查的兩週紀錄約 01-15 看、紅旗詞計數四週約 01-29 看（都看每週報告）。
 - [ ] MacBook Air：下次在那台開對話時，由那台的 Agent 跑 `snapshot-data-layer.sh --verify`（12-27 那份快照跑超過 300 秒被停，是否完整沒確認），並把 01-01 的讀金鑰防護套到那台的 Claude 設定。
@@ -60,7 +60,7 @@
 
 決定日期都是 2027-01-01，除非另外註明。文件照寫、不宣稱實測過。
 
-- **要另外付錢或儲值的，一律不做**（21:17）：MiniMax 雲端生影片與它的金鑰、Kie 局部重唱與 Seedance、Suno 官方連接器、Eleven Music、RunPod 實際租機、AI 短片的付費引擎、Gemini Omni 修壞鏡、GitLab 付費功能、Netlify 草稿部署扣不扣點。minimax、runpod、notion 三個權杖都不建（23:30）。
+- **要另外付錢或儲值的，一律不做**（21:17）：MiniMax 雲端生影片與它的金鑰、Kie 的 Seedance（局部重唱 2027-01-02 Arry 改為同意，已實測）、Suno 官方連接器、Eleven Music、RunPod 實際租機、AI 短片的付費引擎、Gemini Omni 修壞鏡、GitLab 付費功能、Netlify 草稿部署扣不扣點。minimax、runpod、notion 三個權杖都不建（23:30）。
 - **Colab 全部項目**（21:17，不再詢問）：運算單元規則、測試短片六步、審核橋接假資料測試五步、10-31 的三項提案（Colab 單首唱詞歌、Colab 一般短片叫 Ming、多帳號同跑）、11-09 的 Colab 實跑驗證、WhisperX 在 Colab、data-review-bridge 端到端重測。
 - **Windows 與 Linux 一律不實測**（21:15、22:04）：各技能的 `.bat`／`.ps1`、登錄檔字族名、`export_thumbs.ps1`、WSL 上的 `wizard`、WhisperX 的 Windows 安裝腳本、Windows＋NVIDIA 的短片路線、PowerPoint 實機（這台沒有裝）。測試虛擬機已移除，不要重建；Linux 實裝找到的 Linux 專屬問題只存查不修。
 - **iPad、iPhone 實機**（23:08）：練習範本觸控、自習頁、錯題網站、報告頁修字模式、單一平台的安全區截圖，都不測。
