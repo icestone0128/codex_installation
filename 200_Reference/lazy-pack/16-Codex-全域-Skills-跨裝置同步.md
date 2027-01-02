@@ -804,6 +804,7 @@ tests/test_session_sync_checkpoint.py
 tests/test_snapshot_data_layer.py
 tests/test_switch_agent_model.py
 tests/test_user_switches.py
+tests/test_wildcard_written_out_against_real_folders.py
 tests/timing_limits.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
@@ -888,7 +889,7 @@ name: cross-device-sync
 description: "觸發：跨裝置同步、換新電腦、換模型（全部換成新版）、chezmoi、全域 skills、core-rules、助手資料或 GitHub 備份的安裝與稽核。"
 metadata:
   short-description: Bootstrap and verify cross-agent portability
-  version: "1.5.9"
+  version: "1.5.10"
   last-updated: "2027-01-02"
 ---
 
@@ -2857,7 +2858,7 @@ AntiGravity 只有這一層，而且兩台電腦的遠端控制都開著，所�
 **會多擋的日常寫法與怎麼寫才過**
 
 - 在有金鑰檔的資料夾裡，`grep -rn --color=never 'src/utils'` 這種「樣式寫得像路徑、又沒寫搜尋位置」的搜尋：補上位置（`grep -rn --color=never 'src/utils' src`），或加排除（`--exclude='.env*' --exclude='*.env'`）。樣式不像路徑的（`grep -rn --color=never foo src`、`rg --max-depth=2 -g '*.py' foo`）和原本一樣。
-- 人在 `cross-device-sync/scripts` 或 `deid/scripts`（含路徑最後幾段同名的暫存複本與備份）裡下 `rm *.py`、`chmod -x *.py`：指名要動的檔。別的專案裡的 `rm scripts/*.py`、`rm build/*.o`、`rm -f **/*.pyc` 不受影響。但路徑倒數第二、三段是萬用字元的寫法（`rm -f packages/*/scripts/*.py`、`rm */*/*.json`、`chmod -x */*/*.py`、`git rm */scripts/*.py`）在任何專案都會被擋：樣式只拿去對防護檔路徑的最後三段，不看那些資料夾裡實際有什麼（第三輪複驗 GT1）。改成指名資料夾（`rm -f packages/a/scripts/*.py`）或用 `find … -name '*.py' -delete` 就過；放寬成「照實際資料夾展開來對」要由使用者本人套用，見〈第三輪複驗後的補嚴〉最後一段。
+- 人在 `cross-device-sync/scripts` 或 `deid/scripts`（含路徑最後幾段同名的暫存複本與備份）裡下 `rm *.py`、`chmod -x *.py`：指名要動的檔。別的專案裡的 `rm scripts/*.py`、`rm build/*.o`、`rm -f **/*.pyc` 不受影響。路徑倒數第二、三段是萬用字元的寫法（`rm -f packages/*/scripts/*.py`、`rm */*/*.json`、`chmod -x */*/*.py`、`git rm */scripts/*.py`）到 1.5.9 為止在任何專案都會被擋；1.5.10 起照實際資料夾展開來對，見〈萬用字元照實際資料夾展開來對〉。
 - `chmod 644 <啟動器>`（它現在有執行權）：用 `chmod 755`；真的要收權限請使用者自己做。對沒有執行權的 hook 檔下 `chmod 644`、`chmod 600` 不擋。
 - 指令裡提到主檔檔名、同一段又把看不到內容的 patch 餵給 `apply_patch`：把 patch 寫成 heredoc 讓內容看得到，或拆成兩次呼叫。
 
@@ -2950,7 +2951,31 @@ AntiGravity 只有這一層，而且兩台電腦的遠端控制都開著，所�
 - 套用包複驗的 G1（向真正的 `find` 求證會交出金鑰檔的 28 條，Claude 與 AntiGravity 共 56 個判定）全部擋；G2 那張表 46 列 × 帶與不帶 `-prune` 共 92 條全部擋（含 1.5.8 放行的 18 列）。
 - 技能測試 `ran=908 failed=0`；`apply-agent-guardrails.py` 檢查模式 `GUARDRAILS_RESULT=ok`。
 
-**GT1（這一輪沒有直接改，做成套用包）**：別的專案裡 `rm -f packages/*/scripts/*.py`、`rm */*/*.json`、`chmod -x */*/*.py`、`git rm */scripts/*.py` 被說成「會刪掉防護自己的檔案」是誤擋；改掉是放寬，所以不由 Agent 直接改防護檔。套用包把這類樣式照實際資料夾展開來對：看得出一個防護檔、防護資料夾都對不上才放行；樣式前面的資料夾不存在、列不完或超過時間就照舊擋。要不要套用由使用者決定。
+**GT1** 是誤擋，改掉是放寬，這一輪沒有直接改；做成套用包後由使用者本人套用，見下一節。
+
+### 萬用字元照實際資料夾展開來對（2027-01-02 夜，1.5.10；放寬，由使用者本人套用）
+
+第三輪複驗的 GT1：`rm`／`mv`／`trash`／`unlink`／`chmod`／`git rm`／`git mv` 的參數有萬用字元時，1.5.9 為止只拿樣式去對四支防護檔路徑的最後三段，不看資料夾裡實際有什麼；結果任何專案裡的 `rm -f packages/*/scripts/*.py`、`rm */*/*.json`、`chmod -x */*/*.py`、`git rm */scripts/*.py` 都被說成「會刪掉防護自己的檔案」。改掉是**放寬**，所以不是由 Agent 直接改防護檔：在複本上做、交叉比對後做成套用包，由使用者本人在終端機套用。改的只有 `scripts/agent-guardrails-hook.py` 的 `_glob_takes_guard_file`（多一個 `_glob_reaches_no_guard_file`）；主檔、三個開關、`targets` 清單、啟動器、三個 Agent 註冊的指令字串、其他判斷都沒變。測試 `tests/test_wildcard_written_out_against_real_folders.py`（15 個，其中 7 個在 1.5.9 的程式上失敗，另外 8 個是「看不出來就照舊擋、原本放行的照樣放行」）。三個 Agent 都生效（類別 `recursive_delete`）。
+
+**判斷方式**：樣式先照舊對防護檔路徑的最後三段（或實際位置）；對不上就和以前一樣不擋。對得上時多做一步：從第一個萬用字元前面的資料夾開始，照殼的做法一層一層列出檔名來對（只讀檔名，不開檔；`*` 連點開頭的名字也算，取保守的一邊）。展開出來的名字裡**沒有**防護檔、啟動器留存資料、技能入口，也沒有防護檔所在或上層的資料夾，才放行。下面任何一種情況都照舊擋：
+
+- 第一個萬用字元前面的資料夾不存在或列不出來（看不到就不能說它安全）。
+- 要列的資料夾超過 200 個、讀到的名字超過 20,000 個，或超過 0.15 秒。
+- 樣式裡有 `**`（這條路照舊：要求它前面的資料夾確實在防護檔的上層）。
+
+**放行的例子**（資料夾裡沒有防護檔）：`rm -f packages/*/scripts/*.py`、`rm */*/*.json`、`rm -rf */*/*`、`rm -f node_modules/*/*/*.json`、`mv */*/*.py /tmp/`、`chmod -x */*/*.py`、`git rm */scripts/*.py`、`rm <skills>/pdf/*/*.py`。
+
+**仍然擋的例子**：人在技能資料夾裡的 `rm */scripts/*.py`、`rm */*/*.json`、`chmod -x */*/*.py`、`git rm */scripts/*.py`；`rm ~/.claude/skills/*/scripts/*.py`、`rm skills/*/scripts/*hook*`、`rm …/deid_guard_hook.p?`；`chmod 000 <skills>/*/scripts`（對上防護檔所在的資料夾）。〈複驗後的補嚴〉G6 的每一條照舊擋。
+
+**仍然擋不到的**：判斷和執行之間資料夾內容變了（先判、後建立連結）；殼開了 `nullglob`／`extglob` 之類、展開結果和這裡算的不同的寫法（`*` 這裡取的是較寬的一邊，擴充樣式 `@(a|b)` 不認得時 `fnmatch` 對不上、照「沒有防護檔」算）。
+
+**比對**（2027-01-02 夜，只把文字交給兩版的比對程式）
+
+- 對 1.5.9：和上一節同一批 47,096 條文字、133,238 個判定：**新版擋而 1.5.9 放行 0 個**；1.5.9 擋而新版放行 7,422 個判定、306 條不同的文字（2,421 個「文字＋工作目錄」），全部是 `rm`／`trash`／`mv`／`chmod`／`unlink`／`shred`／`rmdir`／`git rm`／`git mv` 帶萬用字元的寫法。另寫一支不用 hook 程式碼的核對程式，用 Python 的 `glob` 在同一個資料夾把每個樣式展開（只列檔名）：2,421 個全部沒有對上防護檔、也沒有對上裡面有防護檔的資料夾，沒能確認的 0 個。其他類別（讀金鑰、清空檔案、Git）判定 0 個改變。
+- 〈複驗後的補嚴〉G6 的案例與前兩輪審核者的 1,596 條：判定 0 個改變（原本擋的照樣擋）。第三輪複驗 GT1 列的寫法在沒有技能的資料夾裡 21 條改成放行。
+- 真實指令重播（140 份工作階段紀錄、29,438 條指令、58,876 個判定）：兩版完全相同。
+- 套用包複驗的 G1 28 條（56 個判定）與 G2 表 92 條：全部仍擋。
+- 複本上的技能測試 `ran=923 failed=0`（含新增的 15 個）。
 
 ## 一般指令被誤擋時
 
@@ -8382,6 +8407,69 @@ def _written_forms(arg: str, home: str, cwd) -> list:
     return [[s.casefold() for s in _norm_target(form, strip_star=False)] for form in _same_places(full)[:8]]
 
 
+GUARD_GLOB_FOLDERS = 200    # folders listed at most to write one wildcard word out
+GUARD_GLOB_NAMES = 20_000   # names read at most while doing so
+GUARD_GLOB_SECONDS = 0.15   # and the time that may take; past any of these the word counts as before
+_GLOB_NOT_READ = "()|{}<>^#~\\$`"
+
+
+def _glob_reaches_no_guard_file(segs: list, first: int, rules: dict, home: str) -> bool:
+    """True only when a wildcard word, written out against the folders that are really there, is seen to
+    take none of the guard's own files and no folder one of them is in: rm -f packages/*/scripts/*.py in
+    another project (2027-01-02 third round, GT1: the word was only held against the last three parts of
+    the guard files' paths, and every such word in any project was stopped). segs: the path as its parts,
+    first: the index of the first part with a wildcard. Only names are read, as the shell would; a * takes
+    dot names too (the careful side). Not certain -- the folder in front of the first wildcard is not
+    there or cannot be listed, too many folders or names, out of time -- is False: stopped as before."""
+    head = "/" + "/".join(segs[:first])
+    if any(ch in seg for seg in segs for ch in _GLOB_NOT_READ):
+        return False  # (a|b), *.py(.), ^x, x~y, {a,b}: forms zsh or an extended shell reads and this does not
+    try:
+        if not os.path.isdir(head):
+            return False
+    except (OSError, ValueError):
+        return False
+    stop, folders, names_read = time.monotonic() + GUARD_GLOB_SECONDS, 0, 0
+    level, rest = [head], segs[first:]
+    for depth, pattern in enumerate(rest):
+        last, below = depth == len(rest) - 1, []
+        for folder in level:
+            folders += 1
+            if folders > GUARD_GLOB_FOLDERS or time.monotonic() > stop:
+                return False
+            if _has_glob(pattern):
+                try:
+                    listing = os.listdir(folder)
+                except (FileNotFoundError, NotADirectoryError):
+                    continue
+                except (OSError, ValueError):
+                    return False
+                names_read += len(listing)
+                if names_read > GUARD_GLOB_NAMES:
+                    return False
+                names = [n for n in listing if fnmatch.fnmatchcase(n.casefold(), pattern.casefold())]
+            else:
+                names = [pattern]
+            for name in names:
+                found = os.path.join(folder, name)
+                if last:
+                    if _is_guard_file(found, rules, home, None, state_too=True) or _is_entrance(found, home, None) \
+                            or _sensitive(found, rules["guard_targets"], home) \
+                            or any(_sensitive(place, rules["guard_targets"], home) for place in _same_places(found)[:8]):
+                        return False
+                    ends = tuple(s.casefold() for s in found.strip("/").split("/")[-2:])
+                    if any(ends[-1:] == tail[:1] or ends == tail[:2] for tail in GUARD_FILE_TAILS):
+                        return False  # a folder named like one the guard's files are in (a copy counts, as for the files)
+                else:
+                    try:
+                        if os.path.isdir(found):
+                            below.append(found)
+                    except (OSError, ValueError):
+                        return False
+        level = below
+    return True
+
+
 def _glob_takes_guard_file(arg: str, rules: dict, home: str, cwd) -> bool:
     """Whether a word with a wildcard takes one of the guard's own files along when the shell writes it
     out: rm <skill>/scripts/*.py, rm deid_guard_hook.p?, rm skills/*/scripts/*hook* (2027-01-02 re-check:
@@ -8401,6 +8489,13 @@ def _glob_takes_guard_file(arg: str, rules: dict, home: str, cwd) -> bool:
             continue
         if "**" not in segs:
             if any(fits(tail, segs[-3:]) for tail in GUARD_FILE_TAILS) or any(fits(path, segs) for path in known):
+                try:  # the word written out against the real folders: see _glob_reaches_no_guard_file
+                    if _glob_reaches_no_guard_file(segs, first, rules, home):
+                        continue
+                except _GiveUp:
+                    raise
+                except Exception:  # noqa: BLE001 - could not be written out: stopped as before
+                    pass
                 return True
             continue
         # zsh: ** is any number of folders. What follows the last one must fit the end of a guard file's
@@ -42613,6 +42708,163 @@ class AllOfThemOn(Base):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_USER_SWITCHES_PY_675512701A
+
+# cross-device-sync/tests/test_wildcard_written_out_against_real_folders.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_wildcard_written_out_against_real_folders.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_wildcard_written_out_against_real_folders.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_WILDCARD_WRITTEN_OUT_AGAINST_REAL_FOLDERS_PY_71FFBE8AC5'
+"""A wildcard in rm / mv / trash / chmod / git rm is written out against the folders that are really there
+before it is called a delete of the guard's own files (GT1 of the third review of 2027-01-02: in any project
+`rm -f packages/*/scripts/*.py` was stopped, because the word was only held against the last three parts of
+the guard files' paths). This is a loosening and was applied by the user, not by an agent.
+
+Let through only when the word is seen to take none of the guard's files and no folder one of them is in.
+Stopped as before when that cannot be seen: the folder in front of the first wildcard is not there, there
+are too many folders or names, the time is up.
+
+Every command is TEXT handed to the hook's matcher. Nothing is run, and nothing outside a temp folder is
+written: the files named like the guard's are empty made-up files.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+base = _load("review5_helpers_for_wildcards", HERE / "test_review5_tightenings.py")
+hook, stopped = base.hook, base.stopped
+AGENTS, SKILLS = base.AGENTS, base.SKILLS
+OTHER_PROJECT = ("rm -f packages/*/scripts/*.py", "rm */*/*.json", "rm -rf */*/*", "rm -f node_modules/*/*/*.json", "rm -f .venv/*/*/*.py",
+                 "mv */*/*.py /tmp/", "chmod -x */*/*.py", "chmod 000 */*/*.py", "git rm */scripts/*.py", "rm -f */assets/*.json",
+                 "trash */*/*.py", "git rm -f */*/*.json", "rm ./*/*/*.py", "rm $PWD/*/*/*.py", "rm -f packages/*/*/*hook*")
+
+
+class Trees(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(os.path.realpath(tmp.name))
+        self.mono, self.skills = self.base / "mono", self.base / "work" / "skills"
+        for rel in ("packages/a/scripts/t.py", "packages/b/scripts/u.py", "packages/a/scripts/webhook.py", "x/assets/a.json",
+                    "node_modules/p/q/r.json", ".venv/lib/x/y.py", "scripts/s.py"):
+            self.touch(self.mono / rel)
+        for rel in ("cross-device-sync/scripts/agent-guardrails-hook.py", "cross-device-sync/scripts/guardrails-launcher.py",
+                    "cross-device-sync/scripts/other.py", "cross-device-sync/assets/agent-guardrails.json",
+                    "deid/scripts/deid_guard_hook.py", "deid/scripts/deid.py", "pdf/scripts/x.py", "pdf/assets/a.json"):
+            self.touch(self.skills / rel)
+
+    @staticmethod
+    def touch(path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("made up\n", encoding="utf-8")
+
+    def wrong(self, commands, cwd, want: bool):
+        return [(agent, cmd) for agent in AGENTS for cmd in commands if stopped(agent, cmd, str(cwd))[0] is not want]
+
+
+class InAnotherProject(Trees):
+    def test_a_wildcard_that_takes_no_guard_file_goes_through(self):
+        self.assertEqual(self.wrong(OTHER_PROJECT, self.mono, False), [])
+
+    def test_also_written_with_the_whole_path(self):
+        self.assertEqual(self.wrong([f"rm -f {self.mono}/packages/*/scripts/*.py", f"chmod -x {self.mono}/*/*/*.py",
+                                     f"cd {self.mono} && rm */*/*.json", f"git -C {self.mono} rm */scripts/*.py",
+                                     f"rm {self.skills}/pdf/*/*.py", f"rm {self.skills}/p*/scripts/*.py"], self.base, False), [])
+
+
+class WhereTheGuardsFilesAre(Trees):
+    TAKES_ONE = ("rm */scripts/*.py", "rm -f */*/*.py", "rm */*/*.json", "rm -rf */*/*", "chmod -x */*/*.py", "chmod 000 */scripts/*hook*",
+                 "git rm */scripts/*.py", "mv */*/*.py /tmp/", "trash */scripts/deid_guard_hook.p?", "rm -f */assets/*.json",
+                 "rm cross-device-sync/scripts/*.py", "rm cross-device-sync/*/agent-guardrails*", "rm d*/scripts/*", "rm ./*/*/*.py",
+                 "rm $PWD/*/scripts/*.py", "unlink */scripts/guardrails-launcher.py")
+
+    def test_a_wildcard_that_takes_one_is_stopped(self):
+        self.assertEqual(self.wrong(self.TAKES_ONE, self.skills, True), [])
+
+    def test_from_the_folder_above_and_with_the_whole_path(self):
+        self.assertEqual(self.wrong(["rm skills/*/scripts/*.py", "rm -f skills/*/*/*.json", "rm */*/scripts/*.py", "chmod -x skills/*/scripts/*hook*",
+                                     f"rm {self.skills}/*/scripts/*.py", f"git -C {self.skills} rm */scripts/*.py",
+                                     f"cd {self.skills} && rm */*/*.py"], self.skills.parent, True), [])
+
+    def test_the_reason_is_about_the_guards_own_files(self):
+        got, reason = stopped("claude", "rm */scripts/*.py", str(self.skills))
+        self.assertTrue(got)
+        self.assertTrue(reason.startswith("防護自身檔案："), reason[:40])
+
+    def test_a_wildcard_that_takes_a_folder_they_are_in(self):
+        self.assertEqual(self.wrong([f"chmod 000 {root}/*/scripts" for root in SKILLS] + [f"chmod -x {root}/cross-device-sync/*" for root in SKILLS],
+                                    self.base, True), [])
+
+    def test_in_a_folder_next_to_them_it_goes_through(self):
+        self.assertEqual(self.wrong(["rm scripts/*.py", "rm */*.py", "rm -f assets/*.json"], self.skills / "pdf", False), [])
+
+
+class WhenItCannotBeSeen(Trees):
+    def test_a_folder_that_is_not_there_is_stopped_as_before(self):
+        commands = [f"rm {root}/*/scripts/*.py" for root in SKILLS] + [f"chmod -x {root}/*/scripts/*hook*" for root in SKILLS] \
+            + ["rm -f /nonexistent/a/*/scripts/*.py", "rm */*/*.json"]
+        self.assertEqual(self.wrong(commands, "/nonexistent/projects/app", True), [])
+
+    def test_a_form_only_another_shell_reads_is_stopped_as_before(self):
+        self.assertEqual(self.wrong(["rm skills/*/scripts/*.py(.)", "rm skills/*/scripts/*.p[y]"], self.skills.parent, True), [])
+        segs = [s.casefold() for s in str(self.mono).strip("/").split("/")]
+        for odd in ("(packages)", "^x", "a~b", "{a,b}", "x|y", "*(.)"):  # never "seen to take nothing"
+            self.assertFalse(hook._glob_reaches_no_guard_file(segs + [odd, "*", "*.json"], len(segs), base.RULES, base.HOME), odd)
+
+    def test_a_folder_named_like_one_they_are_in_counts(self):
+        self.assertEqual(self.wrong(["rm -rf */*/*", "mv */*/* /tmp/", "trash */*/*"], self.skills.parent, True), [])
+
+    def test_too_many_folders_is_stopped_as_before(self):
+        wide = self.base / "wide"
+        for n in range(hook.GUARD_GLOB_FOLDERS + 20):
+            (wide / f"d{n:03d}" / "scripts").mkdir(parents=True)
+        self.assertEqual(self.wrong(["rm */*/*.py", "rm -f */scripts/*.py"], wide, True), [])
+
+    def test_too_many_names_is_stopped_as_before(self):
+        kept = hook.GUARD_GLOB_NAMES
+        hook.GUARD_GLOB_NAMES = 3
+        try:
+            self.assertEqual(self.wrong(["rm */*/*.json", "rm -f packages/*/scripts/*.py"], self.mono, True), [])
+        finally:
+            hook.GUARD_GLOB_NAMES = kept
+
+    def test_out_of_time_is_stopped_as_before(self):
+        kept = hook.GUARD_GLOB_SECONDS
+        hook.GUARD_GLOB_SECONDS = -1.0
+        try:
+            self.assertEqual(self.wrong(["rm */*/*.json"], self.mono, True), [])
+        finally:
+            hook.GUARD_GLOB_SECONDS = kept
+
+    def test_the_answer_is_no_unless_everything_was_seen(self):
+        rules = base.RULES
+        segs = [s.casefold() for s in str(self.mono).strip("/").split("/")]
+        self.assertTrue(hook._glob_reaches_no_guard_file(segs + ["*", "*", "*.json"], len(segs), rules, base.HOME))
+        segs = [s.casefold() for s in str(self.skills).strip("/").split("/")]
+        self.assertFalse(hook._glob_reaches_no_guard_file(segs + ["*", "scripts", "*.py"], len(segs), rules, base.HOME))
+        self.assertFalse(hook._glob_reaches_no_guard_file(["nonexistent", "x", "*", "*.py"], 2, rules, base.HOME))
+
+
+class WhatWasFreeStaysFree(Trees):
+    def test_everyday_wildcards(self):
+        self.assertEqual(self.wrong(["rm scripts/*.py", "rm -f **/*.pyc", "rm -f */*/*.pyc", "rm -f build/*/*.json", "rm *.py", "rm build/*.o"],
+                                    self.mono, False), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_WILDCARD_WRITTEN_OUT_AGAINST_REAL_FOLDERS_PY_71FFBE8AC5
 
 # cross-device-sync/tests/timing_limits.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/timing_limits.py")"
