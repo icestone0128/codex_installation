@@ -181,6 +181,7 @@ scripts/transcribe.command
 tests/test_audio_notes.py
 tests/test_audio_to_md.py
 tests/test_context_default.py
+tests/test_fix7.py
 tests/test_notes_spacing.py
 tests/test_spacing_core.py'
 if [ -d "$lazypack_skill_dir" ]; then
@@ -265,7 +266,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_
 name: audio-to-md
 description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用；也把短口述整理成待辦、把錄影或直播整理成精華筆記。"
 metadata:
-  version: "1.2.5"
+  version: "1.2.6"
   last-updated: "2027-01-02"
 ---
 
@@ -624,7 +625,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" "<原稿.m
 - **語音備忘**（幾十秒到幾分鐘的口述）：`audio_notes.py memo <逐字稿或音檔>` → `<名稱>_語音備忘.md`。整理成待辦條列，每項一行（動作、對象、期限有講才寫）；聽不準的詞標 `〔？…〕` 不猜；原始逐字稿附在最後一節。
 - **精華筆記**（錄影、直播、課程）：`audio_notes.py highlights <逐字稿…或音檔>` → `<名稱>_精華筆記.md`。依主題重排，每條重點附 `[時間點]`；講者口誤或事後更正另列在「更正」；原始逐字稿留著。長錄影把所有 part 一起給，一次讀一個 part。
 - 整理完跑 `audio_notes.py check <筆記.md>`，看到 `RESULT=PASS` 才交付；回報附這一行與所有 WARN。
-- 校稿成品與這兩種筆記裡，中文和英文字、數字之間留一個半形空白（「打開 Notion 的資料庫」「買 3 瓶」），全形標點旁邊不留：摘要、重點、待辦是自己寫的照留，逐字行只補空白、不動字（`check_proofread.py` 不把空白算成字）；Phase 1 原稿、「原始逐字稿」一節與引號裡講者的原話不改。`audio_notes.py check` 遇到筆記裡沒留的會擋（`FAIL`、結束代碼 1）：加 `--fix-spacing` 直接補進筆記（YAML、取自來源檔名的大標題、「原始逐字稿」與「聽錯詞表命中」兩節連同底下的小標題、〔？…〕、引號裡的原話，以及網址、連結目標、`[[雙鏈]]`、`#標籤` 與路徑連同裡面的中文都不動）；正式名稱這類確定要照原樣留的，用 `--allow-spacing 片段 理由` 放行（片段照 `FAIL` 那一行列出的寫，只寫「AI」這種太短的不放行；理由不能空；放行幾處會印出來）。
+- 校稿成品與這兩種筆記裡，中文和英文字、數字之間留一個半形空白（「打開 Notion 的資料庫」「買 3 瓶」），全形標點旁邊不留：摘要、重點、待辦是自己寫的照留，逐字行只補空白、不動字（`check_proofread.py` 不把空白算成字）；Phase 1 原稿、「原始逐字稿」一節與引號裡講者的原話不改。`audio_notes.py check` 遇到筆記裡沒留的會擋（`FAIL`、結束代碼 1）：加 `--fix-spacing` 直接補進筆記（YAML、取自來源檔名的大標題、「原始逐字稿」與「聽錯詞表命中」兩節連同底下的小標題、〔？…〕、引號裡的原話，以及網址、連結目標、`[[雙鏈]]`、`#標籤` 與路徑連同裡面的中文都不動）；正式名稱這類確定要照原樣留的，用 `--allow-spacing 片段 理由` 放行（片段照 `FAIL` 那一行列出的寫，只寫「AI」這種太短的不放行；理由至少 4 個字、不收 `TODO`、`同上` 這類佔位詞；放行幾處會印出來）。
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" memo "<口述.m4a>" --local-only
@@ -1905,7 +1906,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" <<'AGENT_LAZYPAC
    - 兩種都查：佔位文字都換掉了；來源逐字稿還在。
      自己寫的摘要、重點、待辦裡，中文字緊貼英文字母或數字算 FAIL：--fix-spacing 直接補上半形空白（只插入空白，其他位元組不動），
      --allow-spacing <片段> <理由> 放行確定要照原樣留的：片段照 FAIL 那一行列出的寫（整段，或至少含交界兩側各一個字），
-     只放行片段裡面的交界，WARN 會寫放行了幾處、在第幾行；片段太短（只寫「AI」「3」）或理由是空的不放行、算 FAIL，這時 --fix-spacing 也不改檔。
+     只放行片段裡面的交界，WARN 會寫放行了幾處、在第幾行；片段太短（只寫「AI」「3」）或理由說不通（空的、不到 4 個字、TODO 這類佔位詞）不放行、算 FAIL，這時 --fix-spacing 也不改檔。
      不看也不補的：開頭的 YAML、筆記的大標題（第一個 # 標題，骨架用來源檔名當標題，那是使用者取的名字）、
      「原始逐字稿」「聽錯詞表命中」兩節（含底下的小標題）、〔？…〕、「」裡講者的原話，以及檔名、路徑、網址、連結目標、
      [[雙鏈]]、#標籤（連同裡面的中文）。落單的一行 ``` 不當程式碼，後面照常檢查，另印一行 WARN。
@@ -2413,11 +2414,17 @@ def check_highlights(text: str, sources: list[Path]) -> tuple[list[str], list[st
 # 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
 # 不算的：成對的 ``` 程式碼區塊（落單的一行 ``` 不當程式碼，用 spacing_lone_fence 找出來提醒）、> 引用行、反引號、
 # $…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、〔？聽不準的詞〕、<!-- 註解 -->、Markdown 裡的 HTML 標籤、信箱，
-# 以及下面這些「整個本體連同裡面的中文」：網址（到空白或全形標點為止；example.com/… 這種沒寫協定的也算）、
-# Markdown 連結與圖片的目標 (…)、[[雙鏈]]、#標籤（不是數字開頭）、前面不是字的 @帳號、~/ ./ ../ 或 / 開頭的路徑（到空白或全形標點為止）、
-# 其他路徑（中文那一段後面還有 / 或有副檔名才算路徑的一部分）、檔名與網域。
+# 以及下面這些「整個本體連同裡面的中文」：網址（主機那一段只有英數，第一個 / ? # 之後到空白或全形標點為止；
+# example.com/… 這種沒寫協定的也算）、Markdown 連結與圖片的目標 (…)、[[雙鏈]]、#標籤（不是數字開頭）、
+# @帳號（英數開頭的只算英數那一段；中文開頭的要整串到空白為止都沒有英文字母才算，例如 @王小明3號）、
+# ~/ ./ ../ 或 / 開頭的路徑（到空白或全形標點為止）、其他路徑（中文那一段後面還有 / 或有副檔名才算路徑的一部分；
+# 檔名或結尾的 / 前面緊貼的中文路徑段也算，例如 素材/第3週/圖1.png、第3章/）、檔名與網域。
+# 中文名稱接數字的檔名（圖3.png、附件2.pdf、錄音001.wav）要是常見的副檔名才算檔名。
 # 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML、pull/push 這類斜線並列的詞、
-# 1.AI、Mr.Wang 這種不是檔名的寫法、連結文字兩側（[ 與 ](…) 當成透明的）、排名#1 這種數字開頭的、緊貼在中文後面的 @帳號 後面的中文。
+# 1.AI、Mr.Wang 這種不是檔名的寫法、連結文字兩側（[ 與 ](…) 當成透明的）、排名#1 這種數字開頭的、
+# 帳號或主機名稱後面直接接的中文句子（@arry看更多AI工具、https://example.com我們來看第3章）。
+# 分不出來而照舊不動的：網址第一個 / 之後直接接的中文（https://example.com/我們來看第3章 當成網址的一部分）、
+# ](…) 裡的字（當成連結目標）、沒有副檔名也沒有結尾 / 的中文路徑（素材/第3週 照報）。
 # 每一步都只往前掃一次，長而沒有空白的輸入不會變慢。
 import bisect as _sp_bisect
 import re as _sp_re
@@ -2442,9 +2449,12 @@ SP_SPANS = _sp_re.compile(
     r"|\[(?=[^\[\]\n]*\]\()"
     r"|\]\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)"
     r"|</?[A-Za-z][A-Za-z0-9:\-]*(?:[ \t][^<>\n]*)?/?>"
-    r"|(?:https?://|www\.)(?:[^\s<>\"()\x00\x01" + SP_WIDE + r"]+|\([^\s<>\"()\x00\x01" + SP_WIDE + r"]*\))+"
+    r"|(?:https?://|www\.)[^\s<>\"()/?#\x00\x01" + SP_WIDE + SP_CJK + r"]*"
+    r"(?:[/?#](?:[^\s<>\"()\x00\x01" + SP_WIDE + r"]+|\([^\s<>\"()\x00\x01" + SP_WIDE + r"]*\))*)?"
     r"|#(?<![A-Za-z0-9_/&#@].)[A-Za-z_" + SP_CJK + r"][A-Za-z0-9_" + SP_CJK + r"]*(?:[.\-/][A-Za-z0-9_" + SP_CJK + r"]+)*"
-    r"|@(?<![A-Za-z0-9_/&#@" + SP_CJK + r"].)[A-Za-z0-9_" + SP_CJK + r"]+(?:[.\-/][A-Za-z0-9_" + SP_CJK + r"]+)*"
+    r"|@(?<![A-Za-z0-9_/&#@" + SP_CJK + r"].)[" + SP_CJK + r"][0-9_" + SP_CJK + r"]*(?:[.\-/][0-9_" + SP_CJK + r"]+)*"
+    r"(?![A-Za-z0-9_.\-/" + SP_CJK + r"])"
+    r"|@(?<![A-Za-z0-9_/&#@" + SP_CJK + r"].)[A-Za-z0-9_]+(?:[.\-/][A-Za-z0-9_]+)*"
     r"|@(?<=[" + SP_CJK + r"].)[A-Za-z0-9_]+(?:[.\-][A-Za-z0-9_]+)*", _sp_re.I)
 SP_CHUNK = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%]+")
 SP_MAIL = _sp_re.compile(r"[A-Za-z0-9_.%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+\Z")
@@ -2452,6 +2462,11 @@ SP_HASH = _sp_re.compile(r"#[A-Za-z0-9_.\-]+\Z")
 SP_SEGMENT = _sp_re.compile(r"[a-z][a-z0-9\-]{2,}\Z")
 SP_EXT = _sp_re.compile(r"(?:[a-z][a-z0-9]{1,4}|[A-Z][A-Z0-9]{1,4})\Z")
 SP_STEM = _sp_re.compile(r"[A-Za-z0-9_\-" + SP_CJK + r"]")
+SP_HAN = _sp_re.compile("[" + SP_CJK + "]")
+# 中文名稱接數字的檔名（圖3.png）只認這些副檔名：步驟1.open、第1.AI 這種編號後面接英文字的寫法照報。
+SP_FILE_EXT = frozenset("png jpg jpeg gif webp svg heic bmp tif tiff pdf doc docx xls xlsx ppt pptx csv tsv txt md json yaml yml xml html htm "
+                        "zip rar mp3 mp4 m4a m4v mov wav aac flac ogg webm mkv avi srt vtt py js ts sh key epub psd".split())
+SP_BACK = 200      # 檔名前面緊貼的路徑段最多往回看幾個字
 SP_ROOT = _sp_re.compile(r"~/|\.\.?/")
 SP_DOMAIN = _sp_re.compile(r"(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}/")
 SP_TAIL = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%?=&:" + SP_CJK + r"]*")
@@ -2463,8 +2478,8 @@ SP_GAP = _sp_re.compile(r"(?=([" + SP_CJK + r"](?:[A-Za-z0-9]|[*\x01]\*{0,2}\x01
 SP_STOP = "\x00，。；：！？、,;:!?（）()「」『』｜|"
 
 
-def _sp_exempt(chunk):
-    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、路徑、檔名、網域）；0 是照常判斷。"""
+def _sp_exempt(chunk, before=""):
+    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、路徑、檔名、網域）；0 是照常判斷。before 是這一串前面那個字。"""
     core = chunk.rstrip(".")
     if not core or core[0] == "@":
         return 0
@@ -2492,8 +2507,11 @@ def _sp_exempt(chunk):
     if cut == 0:
         return len(core) if core[1:].islower() else 0
     stem = core[:cut]
-    if stem.upper() == stem.lower() or (core[cut + 1].isupper() and stem != stem.upper()):
-        return 0  # 名稱沒有字母，或小寫名稱配大寫副檔名（vs.AI）
+    if stem.upper() == stem.lower():
+        # 名稱沒有字母：前面緊貼中文字而且是常見副檔名才是檔名（圖3.png、附件2.pdf）；1.AI、第1.AI 是編號
+        return len(core) if before and SP_HAN.match(before) and core[cut + 1:].lower() in SP_FILE_EXT else 0
+    if core[cut + 1].isupper() and stem != stem.upper():
+        return 0  # 小寫名稱配大寫副檔名（vs.AI）
     return len(core)
 
 
@@ -2505,6 +2523,22 @@ def _sp_path_end(masked, end, rooted):
     keep = tail.rfind("/") + 1  # 中文那一段後面還有 / 才算路徑的一部分
     named = SP_TAIL_FILE.match(tail, keep)  # 或最後一段有副檔名
     return end + (named.end() if named else keep)
+
+
+def _sp_path_start(masked, at, floor):
+    """at 前面緊貼的路徑段（素材/第3週/）從哪裡開始；沒有跨過任何 / 就回 at。
+    只跨過有一側是中文字的 /（3/4、2027/1/2 是日期與比例，AI/ML 是並列的詞）。"""
+    floor, lo, start = max(floor, at - SP_BACK), at, at
+    while lo > floor:
+        ch = masked[lo - 1]
+        if ch == "/":
+            if not ((lo > 1 and SP_HAN.match(masked[lo - 2])) or (lo < len(masked) and SP_HAN.match(masked[lo]))):
+                break
+            start = lo - 1
+        elif not SP_STEM.match(ch):
+            break
+        lo -= 1
+    return lo if start < at else at
 
 
 def _sp_masked(text, spans, fill="\x00"):
@@ -2521,6 +2555,10 @@ def _sp_masked(text, spans, fill="\x00"):
     return "".join(out)
 
 
+def _sp_word(ch):
+    return ch.isascii() and ch.isalnum()
+
+
 def spacing_points(text, hide=(), allow=(), quote_lines=True, used=None):
     """(蓋掉不算的片段之後的文字, 每一處交界 [(起點, 長度, 該插入空白的位置)])。
 
@@ -2533,8 +2571,12 @@ def spacing_points(text, hide=(), allow=(), quote_lines=True, used=None):
         piece = piece.translate(SP_HALF)
         at = masked.find(piece) if piece else -1
         while at >= 0:
-            allowed.append((at, at + len(piece), index))
-            at = masked.find(piece, at + len(piece))
+            stop = at + len(piece)
+            # 片段開頭或結尾是英數時，不算更長的英數詞裡面的那一次（放行「3堂」不連「13堂」一起放）
+            if not ((at and _sp_word(piece[0]) and _sp_word(masked[at - 1]))
+                    or (stop < len(masked) and _sp_word(piece[-1]) and _sp_word(masked[stop]))):
+                allowed.append((at, stop, index))
+            at = masked.find(piece, stop)
     fence = None
     for match in SP_FENCE.finditer(masked):
         if fence is None:
@@ -2560,19 +2602,26 @@ def spacing_points(text, hide=(), allow=(), quote_lines=True, used=None):
         lo, end, chunk = match.start(), match.end(), match.group(0)
         if lo < done or ("/" not in chunk and "." not in chunk and "@" not in chunk and chunk[0] != "#"):
             continue
-        size = _sp_exempt(chunk)
+        size = _sp_exempt(chunk, masked[lo - 1] if lo else "")
         rooted = SP_ROOT.match(chunk) or (chunk[0] == "/" and not (lo and SP_BEFORE_ROOT.match(masked[lo - 1])))
         if "/" in chunk and (size == len(chunk) or (rooted and not size)):
             hi = _sp_path_end(masked, end, rooted or SP_DOMAIN.match(chunk))
             if not size and hi == end:
                 continue  # 只有 ./ ../ / 而後面沒有東西：不是路徑
+            if chunk[0] == "/" and not rooted:
+                lo = min(lo, _sp_path_start(masked, lo + 1, done))  # 「素材/第3週/img/a.png」：/ 前面的中文路徑段
         elif size:
             hi = lo + size
             if masked[lo] == "." and lo:
                 # 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
-                floor = max(0, lo - 40)
+                floor = max(done, lo - 40)
                 while lo > floor and SP_STEM.match(masked[lo - 1]):
                     lo -= 1
+            if "@" not in chunk and chunk[0] != "#":
+                lo = _sp_path_start(masked, lo, done)  # 「素材/第3週/圖1.png」：檔名前面的中文路徑段
+        elif (chunk == "/" and lo and SP_HAN.match(masked[lo - 1])
+              and (end == len(masked) or masked[end].isspace() or masked[end] in SP_STOP)):
+            hi, lo = end, _sp_path_start(masked, end, done)  # 「第3章/」「素材/第3週/」：結尾的 / 是資料夾
         else:
             continue
         spans.append((lo, hi))
@@ -2667,8 +2716,28 @@ def spacing_listed(spots, joiner="、"):
     return joiner.join(spots[:SP_SHOWN]) + (f"…還有 {more} 處" if more > 0 else "")
 
 
+SP_REASON_MIN = 4  # 放行理由至少幾個字（不算空白與標點）
+SP_REASON_EMPTY = frozenset("x xx xxx xxxx ok okay yes no na none null nil todo tbd fixme wip tmp temp test testing asdf asdfg qwer qwert "
+                            "abc abcd aaaa same ditto reason why because skip ignore allow pass 同上 待補 待定 待填 待確認 理由 原因 沒有 "
+                            "沒有理由 不知道 略 無 測試 隨便 就是這樣 不用 不需要 放行 略過 忽略".split())
+SP_REASON_LEAD = ("todo", "tbd", "fixme", "待補", "待定", "待填", "同上")
+
+
+def spacing_reason_gap(reason):
+    """放行理由說不通的原因（空字串是可以）：不算空白與標點至少 SP_REASON_MIN 個字，而且不是 x、ok、TODO、n/a、同上、待補這類佔位詞。"""
+    bare = "".join(ch for ch in (reason or "").translate(SP_HALF).lower() if ch.isalnum())
+    if not bare:
+        return "是空的"
+    if bare in SP_REASON_EMPTY or bare.startswith(SP_REASON_LEAD) or len(set(bare)) == 1:
+        return f"「{reason.strip()}」只是佔位詞：請寫出這裡為什麼不留空白（例如「產品正式名稱」）"
+    if len(bare) < SP_REASON_MIN:
+        return f"「{reason.strip()}」太短：至少 {SP_REASON_MIN} 個字，寫出這裡為什麼不留空白（例如「產品正式名稱」）"
+    return ""
+
+
 def spacing_allowances(pairs):
-    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段或理由是空的、片段本身沒有緊貼處（只寫 AI、3）不放行。"""
+    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段是空的、理由說不通（spacing_reason_gap）、
+    片段本身沒有緊貼處（只寫 AI、3）不放行。"""
     fine, wrong = [], []
     for piece, reason in pairs:
         if not (piece and piece.strip()):
@@ -2677,6 +2746,8 @@ def spacing_allowances(pairs):
             wrong.append(f"「{piece}」的放行理由是空的")
         elif not spacing_points(piece)[1]:
             wrong.append(f"「{piece}」太短：片段要照檢查訊息列出的那一處寫，至少含交界兩側各一個字（例如「用AI」），只寫「AI」「3」不放行")
+        elif spacing_reason_gap(reason):
+            wrong.append(f"「{piece}」的放行理由{spacing_reason_gap(reason)}")
         else:
             fine.append(piece)
     return fine, wrong
@@ -2704,10 +2775,22 @@ def _spacing_hidden(note: str) -> list[tuple[int, int]]:
         close = note.find("\n---", start)
         if close >= 0:
             hidden.append((0, close + 4))
-    at, fenced, copied, titled = 0, False, None, False      # copied：(那一節的標題層級, 從哪裡開始)
+    base, lone = list(hidden), set()    # lone：照抄來源那一節裡落單的 ```（到檔尾都沒有成對），不當圍欄
+    while True:
+        hidden = list(base)
+        opened = _spacing_sections(note, hidden, lone)
+        if opened is None or opened in lone:
+            return hidden
+        lone.add(opened)  # 逐字稿裡落單的一行 ``` 不可以把後面自己寫的小節一起藏起來：當成普通的一行重看一次
+
+
+def _spacing_sections(note: str, hidden: list, lone: set):
+    """把大標題與照抄來源的兩節加進 hidden；回傳「在照抄的那一節裡打開、到檔尾都沒關」的 ``` 位置（沒有就是 None）。"""
+    at, fenced, copied, titled, opened = 0, False, None, False, None      # copied：(那一節的標題層級, 從哪裡開始)
     for line in note.splitlines(keepends=True):
-        if line.strip().startswith("```"):
+        if line.strip().startswith("```") and at not in lone:
             fenced = not fenced
+            opened = at if fenced and copied else None
         heading = None if fenced else HEADING.match(line.rstrip("\r\n"))
         if heading:
             level = len(heading[1])
@@ -2722,7 +2805,7 @@ def _spacing_hidden(note: str) -> list[tuple[int, int]]:
         at += len(line)
     if copied:
         hidden.append((copied[1], len(note)))
-    return hidden
+    return opened if fenced else None
 
 
 def _spacing_view(note: str) -> str:
@@ -2837,7 +2920,7 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--fix-spacing", action="store_true",
                        help="先把筆記裡中文緊貼英文、數字的地方補上半形空白（只插入空白；YAML、原始逐字稿與聽錯詞表兩節、〔？…〕、「」裡的原話不動），再檢查")
     check.add_argument("--allow-spacing", nargs=2, action="append", default=[], metavar=("片段", "理由"),
-                       help="這一段中英緊貼的字確定要照原樣留；理由不能是空的，可重複")
+                       help="這一段中英緊貼的字確定要照原樣留；理由至少 4 個字、不收 TODO 這類佔位詞，可重複")
     trad = commands.add_parser("traditional", help="把逐字稿裡含簡體字的行轉成繁體，另存新檔（要 OpenCC；原檔不動）")
     trad.add_argument("transcript", type=Path)
     trad.add_argument("--out", type=Path, help="存到哪裡（預設 <原檔名>_繁體，放在原檔旁邊）")
@@ -9463,6 +9546,51 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_CONTEXT_DEFAULT_PY_A03D3F4BA7
 
+# audio-to-md/tests/test_fix7.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_fix7.py")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_fix7.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_FIX7_PY_F18D0ACC22'
+#!/usr/bin/env python3
+"""第三輪複驗（2027-01-02）的修正：A1 內文提到的來源檔名不拆開；B6 逐字稿裡落單的 ``` 不把後面的小節藏起來。"""
+import importlib.util
+import os
+import sys
+import unittest
+from pathlib import Path
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "audio_notes.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+_spec = importlib.util.spec_from_file_location("audio_notes_fix7", SCRIPT)
+mod = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = mod
+_spec.loader.exec_module(mod)
+
+BODY = "<p>我們用 AI 做圖，共 3 堂課，第 3 章的內容很多。</p>" * 12
+
+NOTE = ("---\ntype: voice-memo\n---\n# 會議3逐字稿｜語音備忘\n\n## 摘要\n\n來源是 會議3.m4a 與 錄音001.wav，另存 素材/第3週/圖1.png。\n\n"
+        "## 原始逐字稿\n\n我用GPT寫了3次\n```\n還是逐字稿用AI\n\n## 後記\n\n自己寫的用AI做圖\n")
+
+
+class Notes(unittest.TestCase):
+    def test_file_names_in_the_body_are_left_alone(self):
+        clean = NOTE.replace("自己寫的用AI做圖", "自己寫的")
+        self.assertEqual(mod.missing_spaces(clean), [])
+        self.assertEqual(mod.fix_spaces(clean), (clean, 0))
+
+    def test_a_lone_fence_in_the_transcript_does_not_hide_what_follows(self):
+        self.assertEqual(mod.missing_spaces(NOTE), ["自己寫的用AI做圖"])
+        fixed, count = mod.fix_spaces(NOTE)
+        self.assertEqual(count, 2)
+        self.assertIn("自己寫的用 AI 做圖", fixed)
+        self.assertIn("我用GPT寫了3次\n```\n還是逐字稿用AI", fixed, "照抄來源的那一節不動")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_FIX7_PY_F18D0ACC22
+
 # audio-to-md/tests/test_notes_spacing.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_notes_spacing.py")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_notes_spacing.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_NOTES_SPACING_PY_912A83FF4B'
@@ -9673,8 +9801,8 @@ mod = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = mod
 _spec.loader.exec_module(mod)
 
-TEXT_CORE_SHA256 = "16419bc9305a42154886be43c4a999fa2d72d6e1b666b0e7c6e12595ca832ca6"
-HTML_CORE_SHA256 = "36e3674811b4ce5995cfd0d978140dc492362cbfa7e9afea8bfb0e1b456c8fc4"
+TEXT_CORE_SHA256 = "1b5c10573b10f9582c5a576b1ea31532f7fccfc85e58bdafefb91d4e1ac786a3"
+HTML_CORE_SHA256 = "95d35d83d0ab067674bfcb09ef1e1f8f10c85c4505a212fd6e8e4c2c4fcd019b"
 HAS_HTML = False
 # [輸入, 該列出的片段, 補好空白的結果]
 TEXT_CASES = json.loads(r'''[
@@ -10254,6 +10382,179 @@ TEXT_CASES = json.loads(r'''[
 "後面用AI"
 ],
 "```\n用AI\n```\n中間用 AI\n```\n後面用 AI"
+],
+[
+"開啟 圖3.png 看",
+[],
+"開啟 圖3.png 看"
+],
+[
+"附件2.pdf請查收",
+[],
+"附件2.pdf請查收"
+],
+[
+"會議3.m4a",
+[],
+"會議3.m4a"
+],
+[
+"錄音001.wav",
+[],
+"錄音001.wav"
+],
+[
+"報告2027.pdf",
+[],
+"報告2027.pdf"
+],
+[
+"表1.csv",
+[],
+"表1.csv"
+],
+[
+"照片3.JPG在這",
+[],
+"照片3.JPG在這"
+],
+[
+"放在 素材/第3週/圖1.png 這裡",
+[],
+"放在 素材/第3週/圖1.png 這裡"
+],
+[
+"素材/第3週/img/圖1.png",
+[],
+"素材/第3週/img/圖1.png"
+],
+[
+"第3章/",
+[],
+"第3章/"
+],
+[
+"素材/第3週/ 裡面",
+[],
+"素材/第3週/ 裡面"
+],
+[
+"花3/4的時間讀圖3.png",
+[
+"花3/4的時間讀"
+],
+"花 3/4 的時間讀圖3.png"
+],
+[
+"用AI/ML工具看表1.csv",
+[
+"用AI/ML工具"
+],
+"用 AI/ML 工具看表1.csv"
+],
+[
+"第1.AI工具",
+[
+"第1.AI工具"
+],
+"第 1.AI 工具"
+],
+[
+"步驟1.open設定",
+[
+"步驟1.open設"
+],
+"步驟 1.open 設定"
+],
+[
+"1.mp4是影片",
+[
+"1.mp4是影片"
+],
+"1.mp4 是影片"
+],
+[
+"共3.5小時",
+[
+"共3.5小時"
+],
+"共 3.5 小時"
+],
+[
+"版本1.2.3已發布",
+[
+"版本1.2.3已發"
+],
+"版本 1.2.3 已發布"
+],
+[
+"素材/第3週",
+[
+"素材/第3週"
+],
+"素材/第 3 週"
+],
+[
+"和/或3天",
+[
+"和/或3天"
+],
+"和/或 3 天"
+],
+[
+"@帳號看更多AI工具",
+[
+"@帳號看更多AI工具"
+],
+"@帳號看更多 AI 工具"
+],
+[
+"追蹤 @arry看更多AI工具",
+[
+"看更多AI工具"
+],
+"追蹤 @arry看更多 AI 工具"
+],
+[
+"請 @王小明3號 看第3章",
+[
+"看第3章"
+],
+"請 @王小明3號 看第 3 章"
+],
+[
+"@org/repo用AI",
+[
+"用AI"
+],
+"@org/repo用 AI"
+],
+[
+"網址是https://example.com我們來看第3章",
+[
+"我們來看第3章"
+],
+"網址是https://example.com我們來看第 3 章"
+],
+[
+"到www.example.com報名第3梯",
+[
+"報名第3梯"
+],
+"到www.example.com報名第 3 梯"
+],
+[
+"網址是https://example.com/我們來看第3章",
+[],
+"網址是https://example.com/我們來看第3章"
+],
+[
+"步驟[a](打開Claude)做圖用AI",
+[
+"步驟[a](打開",
+"de)做圖用AI"
+],
+"步驟 [a](打開Claude) 做圖用 AI"
 ]
 ]''')
 # [輸入, [[行號, 片段]], 補好空白的結果, 沒關上的略過元素]
@@ -10330,10 +10631,42 @@ class SameAnswers(unittest.TestCase):
         self.assertEqual(len(wrong), 3)
 
     def test_a_piece_with_no_gap_of_its_own_is_not_an_allowance(self):
-        fine, wrong = mod.spacing_allowances([("AI", "縮寫"), ("3", "數字"), ("用AI", "原話")])
+        fine, wrong = mod.spacing_allowances([("AI", "英文縮寫照寫"), ("3", "數字照原樣"), ("用AI", "使用者的原話")])
         self.assertEqual(fine, ["用AI"])
         self.assertEqual(len(wrong), 2)
         self.assertIn("太短", wrong[0])
+
+    def test_an_allowance_reason_has_to_say_something(self):
+        # A3：理由至少 4 個字，佔位詞不算
+        for reason in ("x", "ok", "TODO", "n/a", "N/A", "同上", "asdf", "待補", "TODO: 之後補", "品名", "aaaa", "。。。。", "ＯＫ"):
+            with self.subTest(reason=reason):
+                self.assertTrue(mod.spacing_reason_gap(reason))
+                fine, wrong = mod.spacing_allowances([("iPhone15發表會", reason)])
+                self.assertEqual((fine, len(wrong)), ([], 1))
+        for reason in ("產品正式名稱", "brand name", "使用者的原話", "客戶指定寫法"):
+            with self.subTest(reason=reason):
+                self.assertEqual(mod.spacing_reason_gap(reason), "")
+
+    def test_an_allowed_piece_does_not_reach_into_a_longer_word(self):
+        # B9：放行「3堂」不連「13堂」一起放
+        self.assertEqual(mod.spacing_fix("3堂和13堂共3堂", (), ["3堂"])[0], "3堂和 13 堂共 3堂")
+        self.assertEqual(mod.spacing_fix("我們用AI做圖用AIX", (), ["用AI"])[0], "我們用AI 做圖用 AIX")
+
+    def test_a_chinese_name_with_a_number_is_still_a_file_name(self):
+        # A1：圖3.png 不拆開、不報；1.AI 這種編號照報
+        for text in ("開啟 圖3.png 看", "附件2.pdf請查收", "會議3.m4a", "錄音001.wav", "放在 素材/第3週/圖1.png 這裡", "報告v2.md", "第3章.md"):
+            with self.subTest(text=text):
+                self.assertEqual(mod.spacing_gaps(text), [])
+                self.assertEqual(mod.spacing_fix(text), (text, 0))
+        self.assertEqual(mod.spacing_fix("1.AI工具")[0], "1.AI 工具")
+        self.assertEqual(mod.spacing_fix("第1.AI工具")[0], "第 1.AI 工具")
+        self.assertEqual(mod.spacing_fix("步驟1.open設定")[0], "步驟 1.open 設定")
+
+    def test_the_sentence_after_a_handle_or_a_host_is_still_checked(self):
+        self.assertEqual(mod.spacing_fix("@帳號看更多AI工具")[0], "@帳號看更多 AI 工具")
+        self.assertEqual(mod.spacing_fix("追蹤 @arry看更多AI工具")[0], "追蹤 @arry看更多 AI 工具")
+        self.assertEqual(mod.spacing_fix("網址是https://example.com我們來看第3章")[0], "網址是https://example.com我們來看第 3 章")
+        self.assertEqual(mod.spacing_fix("請 @王小明3號 看 https://example.com/第3章/筆記"), ("請 @王小明3號 看 https://example.com/第3章/筆記", 0))
 
     def test_an_allowance_only_covers_the_gaps_inside_it_and_says_where(self):
         text = "我們用AI做圖\n第二行也用AI做圖，13頁"
@@ -10375,6 +10708,28 @@ class SameAnswers(unittest.TestCase):
         fixed, count = mod.spacing_html_fix(source)
         self.assertEqual(count, 2)
         self.assertEqual(fixed, source.replace('我們用<b class="k">AI</b>做圖', '我們用 <b class="k">AI</b> 做圖'))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_elements_marked_as_not_checked_are_listed(self):
+        # A3：data-verbatim、data-spacing-ignore 要留痕跡（幾個、在第幾行）
+        note, blocked = mod.spacing_html_marks('<p>第一行</p>\n<p data-spacing-ignore="x">共3堂</p>\n<h1 data-verbatim>用AI做圖卡</h1>\n'
+                                               '<p data-verbatim="false">好</p><blockquote>引文</blockquote><span aria-hidden="true">x</span>')
+        self.assertEqual(blocked, [])
+        self.assertIn("有 2 個元素", note)
+        self.assertIn("第 2 行 <p data-spacing-ignore>（3 個字）", note)
+        self.assertIn("第 3 行 <h1 data-verbatim>（6 個字）", note)
+        self.assertEqual(mod.spacing_html_marks("<p>我們用 AI 做圖</p>"), ("", []))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_marking_the_whole_page_as_not_checked_is_refused(self):
+        body = "<p>我們用AI做圖，共3堂課，第3章的內容很多。</p>" * 12
+        for page in ("<html><body data-spacing-ignore>" + body + "</body></html>", '<body data-verbatim="x">' + body + "</body>",
+                     '<html data-verbatim><body>' + body, '<body class="verbatim">' + body + "</body>", "<body><main data-verbatim><p>共3堂</p></main></body>",
+                     '<body><div class="wrap" data-spacing-ignore>' + body + "</div><p>頁尾</p></body>"):
+            with self.subTest(page=page[:40]):
+                self.assertEqual(len(mod.spacing_html_marks(page)[1]), 1)
+        # 一小段照抄的區塊不算整頁
+        self.assertEqual(mod.spacing_html_marks("<body><div data-verbatim>使用者的原話用AI</div>" + body + "</body>")[1], [])
 
     @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
     def test_html_allowance(self):

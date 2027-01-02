@@ -247,7 +247,7 @@ name: social-cards
 description: "觸發：Social Cards、$social-cards、做圖卡、幫我做 IG 圖、IG 圖卡、輪播貼文、/cards。把文章、筆記、網址或文字轉成品牌風格的社群 PNG 圖卡。"
 metadata:
   short-description: Social Cards
-  version: "0.3.6"
+  version: "0.3.7"
   last-updated: "2027-01-02"
 ---
 
@@ -259,7 +259,7 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
-- 卡上給人看的字，中文和英文、數字之間留一個半形空白（「用 AI 做圖卡」「第 3 步」），全形標點旁邊不留；帳號、主題標籤、網址照原樣。截圖前檢查遇到漏掉的會擋下整批：自己寫的字加 `--fix-spacing` 自動補；使用者逐字給的標題、引文與文案不改，先在那個元素加 `data-verbatim`（或 `data-spacing-ignore`）再跑補空白，分不清是誰寫的就不自動補、把列出的片段拿去問；確定要留的用 `--allow-spacing <片段> <理由>` 放行並在回報寫明。細節見 `references/check-limits.md`。
+- 卡上給人看的字，中文和英文、數字之間留一個半形空白（「用 AI 做圖卡」「第 3 步」），全形標點旁邊不留；帳號、主題標籤、網址照原樣。截圖前檢查遇到漏掉的會擋下整批：自己寫的字加 `--fix-spacing` 自動補；使用者逐字給的標題、引文與文案不改，先在那個元素加 `data-verbatim`（或 `data-spacing-ignore`）（檢查會列出標了幾個、在第幾行；標在 `<html>`、`<body>`、`<main>` 或包住大半頁文字的外層會擋）再跑補空白，分不清是誰寫的就不自動補、把列出的片段拿去問；確定要留的用 `--allow-spacing <片段> <理由>` 放行並在回報寫明。細節見 `references/check-limits.md`。
 
 ## Trigger Phrases
 
@@ -4954,7 +4954,7 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/references/check-limits.md" <<'AGENT_LA
 - 要報的：日期與比例（`3/31`、`24/7`）、量詞（`共3堂`）、一般引號 `"…"` 裡的字、`AI/ML` 這類並列的詞。`3D`、`A4`、`1080p` 這類英數混合的詞內部不算，只看它和中文字的交界。
 - 補：`--fix-spacing` 就地改每張卡片的 HTML，只在文字節點裡該補的交界插入一個半形空白，標籤、屬性、樣式與其他位元組不動，印「補了 N 處半形空白」後照常檢查。`preview.html` 不動（重新產生即可）。
 - 不自動補的：使用者逐字給的標題、引文與文案。先在那個元素加 `data-verbatim`，再跑 `--fix-spacing`；分不清哪些字是使用者原稿時，不要用 `--fix-spacing`，把檢查列出的片段拿去問。
-- 放行：`--allow-spacing <片段> <理由>`（可重複）。片段照檢查列出的那一處寫（整段，或至少含交界兩側各一個字）；只有整個落在片段裡面的交界不算、也不會被 `--fix-spacing` 改，片段邊上的交界照報。片段或理由是空的、片段太短（只寫「AI」「3」，本身沒有緊貼處）都不放行，腳本以結束碼 1 停下（和其他技能一致；少了值這類用法錯誤仍是 2）。每個片段放行了幾處、在哪張卡第幾行（或「沒有對到任何一處」）連同理由會印出來，交付回報要照抄。
+- 放行：`--allow-spacing <片段> <理由>`（可重複）。片段照檢查列出的那一處寫（整段，或至少含交界兩側各一個字）；只有整個落在片段裡面的交界不算、也不會被 `--fix-spacing` 改，片段邊上的交界照報。片段是空的、理由說不通（空的、不到 4 個字、`TODO` 或「同上」這類佔位詞）、片段太短（只寫「AI」「3」，本身沒有緊貼處）都不放行，腳本以結束碼 1 停下（和其他技能一致；少了值這類用法錯誤仍是 2）。每個片段放行了幾處、在哪張卡第幾行（或「沒有對到任何一處」）連同理由會印出來，交付回報要照抄。
 - 連同裡面的中文整段不算也不補的：網址（到空白或全形標點為止）、`#標籤`（不是數字開頭）、前面不是字的 `@帳號`、`~/`、`./`、`../` 或 `/` 開頭的路徑。`排名#1` 的 `#1` 是排名不是標籤，後面的字照報。
 - 開頭的編號徽章不算緊貼：一個行內元素在上一層元素裡前面沒有字、有 class、內容只有編號（`<span class="num">01</span>`），後面直接接字或接另一個行內元素，版面上本來就分開。緊貼在字後面的兩個行內元素（`第<span>3</span><span>章</span>`）兩側都接起來看、兩側都補。文字節點裡行首的 `>` 不是引用行。
 - `<script>`、`<blockquote>` 這類不看的元素一路沒關到檔尾時，會印一行提醒「後面的字都沒檢查」：補上結束標籤再跑。
@@ -5140,7 +5140,7 @@ export function usage() {
     '  --fix-spacing     先把卡片裡中文緊貼英文、數字的地方補上半形空白（就地改 HTML，只動文字節點），再照常檢查；',
     '                    使用者逐字給的標題與文案先在那個元素加 data-verbatim，分不清是誰寫的就不要用這個選項',
     '  --allow-spacing <片段> <理由>   這個片段裡的緊貼處不補空白也放行（可重複）。片段照檢查列出的那一處寫，',
-    '                    只寫「AI」「3」這種太短的與空的理由都不放行（結束碼 1）；放行幾處、在哪一行會印出來',
+    '                    只寫「AI」「3」這種太短的片段，與空的、不到 4 個字或 TODO 這類佔位的理由都不放行（結束碼 1）；放行幾處、在哪一行會印出來',
     '任何一張卡有問題（文字溢出、圖片被裁或沒載入、佔位字、帳號不符、字型沒載入、引用網路資源、中英文之間沒留空白）',
     '就整批停下、列出是哪張哪裡，不產出任何 PNG。',
   ].join('\n');
@@ -5226,11 +5226,17 @@ export function templateColorsLeft(html) {
 // 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
 // 不算的：成對的 ``` 程式碼區塊（落單的一行 ``` 不當程式碼，用 spacingLoneFence 找出來提醒）、> 引用行、反引號、
 // $…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、〔？聽不準的詞〕、<!-- 註解 -->、Markdown 裡的 HTML 標籤、信箱，
-// 以及下面這些「整個本體連同裡面的中文」：網址（到空白或全形標點為止；example.com/… 這種沒寫協定的也算）、
-// Markdown 連結與圖片的目標 (…)、[[雙鏈]]、#標籤（不是數字開頭）、前面不是字的 @帳號、~/ ./ ../ 或 / 開頭的路徑（到空白或全形標點為止）、
-// 其他路徑（中文那一段後面還有 / 或有副檔名才算路徑的一部分）、檔名與網域。
+// 以及下面這些「整個本體連同裡面的中文」：網址（主機那一段只有英數，第一個 / ? # 之後到空白或全形標點為止；
+// example.com/… 這種沒寫協定的也算）、Markdown 連結與圖片的目標 (…)、[[雙鏈]]、#標籤（不是數字開頭）、
+// @帳號（英數開頭的只算英數那一段；中文開頭的要整串到空白為止都沒有英文字母才算，例如 @王小明3號）、
+// ~/ ./ ../ 或 / 開頭的路徑（到空白或全形標點為止）、其他路徑（中文那一段後面還有 / 或有副檔名才算路徑的一部分；
+// 檔名或結尾的 / 前面緊貼的中文路徑段也算，例如 素材/第3週/圖1.png、第3章/）、檔名與網域。
+// 中文名稱接數字的檔名（圖3.png、附件2.pdf、錄音001.wav）要是常見的副檔名才算檔名。
 // 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML、pull/push 這類斜線並列的詞、
-// 1.AI、Mr.Wang 這種不是檔名的寫法、連結文字兩側（[ 與 ](…) 當成透明的）、排名#1 這種數字開頭的、緊貼在中文後面的 @帳號 後面的中文。
+// 1.AI、Mr.Wang 這種不是檔名的寫法、連結文字兩側（[ 與 ](…) 當成透明的）、排名#1 這種數字開頭的、
+// 帳號或主機名稱後面直接接的中文句子（@arry看更多AI工具、https://example.com我們來看第3章）。
+// 分不出來而照舊不動的：網址第一個 / 之後直接接的中文（https://example.com/我們來看第3章 當成網址的一部分）、
+// ](…) 裡的字（當成連結目標）、沒有副檔名也沒有結尾 / 的中文路徑（素材/第3週 照報）。
 const SP_CJK = '\\u3400-\\u4dbf\\u4e00-\\u9fff';
 const SP_WIDE = '\\u3000-\\u303f\\uff00-\\uffef';
 export const SP_SHOWN = 30; // 每次最多列幾處，其餘只報「還有 N 處」
@@ -5251,9 +5257,11 @@ const SP_SPANS = new RegExp([
   '\\[(?=[^\\[\\]\\n]*\\]\\()',
   '\\]\\([^()\\n]*(?:\\([^()\\n]*\\)[^()\\n]*)*\\)',
   '</?[A-Za-z][A-Za-z0-9:\\-]*(?:[ \\t][^<>\\n]*)?/?>',
-  `(?:https?://|www\\.)(?:[^\\s<>"()\\x00\\x01${SP_WIDE}]+|\\([^\\s<>"()\\x00\\x01${SP_WIDE}]*\\))+`,
+  `(?:https?://|www\\.)[^\\s<>"()/?#\\x00\\x01${SP_WIDE}${SP_CJK}]*`
+    + `(?:[/?#](?:[^\\s<>"()\\x00\\x01${SP_WIDE}]+|\\([^\\s<>"()\\x00\\x01${SP_WIDE}]*\\))*)?`,
   `#(?<![A-Za-z0-9_/&#@].)[A-Za-z_${SP_CJK}][A-Za-z0-9_${SP_CJK}]*(?:[.\\-/][A-Za-z0-9_${SP_CJK}]+)*`,
-  `@(?<![A-Za-z0-9_/&#@${SP_CJK}].)[A-Za-z0-9_${SP_CJK}]+(?:[.\\-/][A-Za-z0-9_${SP_CJK}]+)*`,
+  `@(?<![A-Za-z0-9_/&#@${SP_CJK}].)[${SP_CJK}][0-9_${SP_CJK}]*(?:[.\\-/][0-9_${SP_CJK}]+)*(?![A-Za-z0-9_.\\-/${SP_CJK}])`,
+  `@(?<![A-Za-z0-9_/&#@${SP_CJK}].)[A-Za-z0-9_]+(?:[.\\-/][A-Za-z0-9_]+)*`,
   `@(?<=[${SP_CJK}].)[A-Za-z0-9_]+(?:[.\\-][A-Za-z0-9_]+)*`,
 ].join('|'), 'gi');
 const SP_CHUNK = /[A-Za-z0-9_.~+\-/@#%]+/g;
@@ -5262,6 +5270,11 @@ const SP_HASH = /^#[A-Za-z0-9_.\-]+$/;
 const SP_SEGMENT = /^[a-z][a-z0-9\-]{2,}$/;
 const SP_EXT = /^(?:[a-z][a-z0-9]{1,4}|[A-Z][A-Z0-9]{1,4})$/;
 const SP_STEM = new RegExp(`[A-Za-z0-9_\\-${SP_CJK}]`);
+const SP_HAN = new RegExp(`[${SP_CJK}]`);
+// 中文名稱接數字的檔名（圖3.png）只認這些副檔名：步驟1.open、第1.AI 這種編號後面接英文字的寫法照報。
+const SP_FILE_EXT = new Set(('png jpg jpeg gif webp svg heic bmp tif tiff pdf doc docx xls xlsx ppt pptx csv tsv txt md json yaml yml xml html htm '
+  + 'zip rar mp3 mp4 m4a m4v mov wav aac flac ogg webm mkv avi srt vtt py js ts sh key epub psd').split(' '));
+const SP_BACK = 200; // 檔名前面緊貼的路徑段最多往回看幾個字
 const SP_ROOT = /^(?:~\/|\.\.?\/)/;
 const SP_DOMAIN = /^(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}\//;
 const SP_TAIL = new RegExp(`[A-Za-z0-9_.~+\\-/@#%?=&:${SP_CJK}]*`, 'y');
@@ -5274,8 +5287,8 @@ const SP_STOP = '\x00，。；：！？、,;:!?（）()「」『』｜|';
 const SP_SPACE = /\s/;
 const SP_ALNUM = /[A-Za-z0-9]/;
 
-// 一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、路徑、檔名、網域）；0 是照常判斷。
-function spExempt(chunk) {
+// 一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、路徑、檔名、網域）；0 是照常判斷。before 是這一串前面那個字。
+function spExempt(chunk, before = '') {
   const core = chunk.replace(/\.+$/, '');
   if (!core || core[0] === '@') return 0;
   // 數字開頭的色碼與標籤（#4AB897）；只有數字的 #1 是排名，照常判斷
@@ -5297,8 +5310,11 @@ function spExempt(chunk) {
   if (cut < 0 || !SP_EXT.test(core.slice(cut + 1))) return 0;
   if (cut === 0) return /[a-z]/.test(core) && !/[A-Z]/.test(core) ? core.length : 0;
   const stem = core.slice(0, cut);
-  // 名稱沒有字母，或小寫名稱配大寫副檔名（vs.AI）
-  if (!/[A-Za-z]/.test(stem) || (/[A-Z]/.test(core[cut + 1]) && /[a-z]/.test(stem))) return 0;
+  if (!/[A-Za-z]/.test(stem)) {
+    // 名稱沒有字母：前面緊貼中文字而且是常見副檔名才是檔名（圖3.png、附件2.pdf）；1.AI、第1.AI 是編號
+    return before && SP_HAN.test(before) && SP_FILE_EXT.has(core.slice(cut + 1).toLowerCase()) ? core.length : 0;
+  }
+  if (/[A-Z]/.test(core[cut + 1]) && /[a-z]/.test(stem)) return 0; // 小寫名稱配大寫副檔名（vs.AI）
   return core.length;
 }
 
@@ -5311,6 +5327,23 @@ function spPathEnd(masked, end, rooted) {
   SP_TAIL_FILE.lastIndex = keep;
   const named = SP_TAIL_FILE.exec(tail); // 或最後一段有副檔名
   return end + (named ? named.index + named[0].length : keep);
+}
+
+// at 前面緊貼的路徑段（素材/第3週/）從哪裡開始；沒有跨過任何 / 就回 at。
+// 只跨過有一側是中文字的 /（3/4、2027/1/2 是日期與比例，AI/ML 是並列的詞）。
+function spPathStart(masked, at, floor) {
+  const stop = Math.max(floor, at - SP_BACK);
+  let lo = at;
+  let start = at;
+  while (lo > stop) {
+    const ch = masked[lo - 1];
+    if (ch === '/') {
+      if (!((lo > 1 && SP_HAN.test(masked[lo - 2])) || (lo < masked.length && SP_HAN.test(masked[lo])))) break;
+      start = lo - 1;
+    } else if (!SP_STEM.test(ch)) break;
+    lo -= 1;
+  }
+  return start < at ? lo : at;
 }
 
 // 把 spans（[起, 迄]，照起點排好）蓋成等長的 fill。
@@ -5340,8 +5373,11 @@ export function spacingPoints(text, hide = [], allow = [], quoteLines = true, us
     const piece = half(raw);
     let at = piece ? masked.indexOf(piece) : -1;
     while (at >= 0) {
-      allowed.push([at, at + piece.length, index]);
-      at = masked.indexOf(piece, at + piece.length);
+      const stop = at + piece.length;
+      // 片段開頭或結尾是英數時，不算更長的英數詞裡面的那一次（放行「3堂」不連「13堂」一起放）
+      if (!((at && SP_ALNUM.test(piece[0]) && SP_ALNUM.test(masked[at - 1]))
+        || (stop < masked.length && SP_ALNUM.test(piece[piece.length - 1]) && SP_ALNUM.test(masked[stop])))) allowed.push([at, stop, index]);
+      at = masked.indexOf(piece, stop);
     }
   });
   let fence = null;
@@ -5370,19 +5406,25 @@ export function spacingPoints(text, hide = [], allow = [], quoteLines = true, us
     const chunk = match[0];
     const end = lo + chunk.length;
     if (lo < done || (!/[/.@]/.test(chunk) && chunk[0] !== '#')) continue;
-    const size = spExempt(chunk);
+    const size = spExempt(chunk, lo ? masked[lo - 1] : '');
     const rooted = SP_ROOT.test(chunk) || (chunk[0] === '/' && !(lo && SP_BEFORE_ROOT.test(masked[lo - 1])));
     let hi;
     if (chunk.includes('/') && (size === chunk.length || (rooted && !size))) {
       hi = spPathEnd(masked, end, rooted || SP_DOMAIN.test(chunk));
       if (!size && hi === end) continue; // 只有 ./ ../ / 而後面沒有東西：不是路徑
+      if (chunk[0] === '/' && !rooted) lo = Math.min(lo, spPathStart(masked, lo + 1, done)); // 「素材/第3週/img/a.png」：/ 前面的中文路徑段
     } else if (size) {
       hi = lo + size;
       if (masked[lo] === '.' && lo) {
         // 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
-        const floor = Math.max(0, lo - 40);
+        const floor = Math.max(done, lo - 40);
         while (lo > floor && SP_STEM.test(masked[lo - 1])) lo -= 1;
       }
+      if (!chunk.includes('@') && chunk[0] !== '#') lo = spPathStart(masked, lo, done); // 「素材/第3週/圖1.png」：檔名前面的中文路徑段
+    } else if (chunk === '/' && lo && SP_HAN.test(masked[lo - 1])
+      && (end === masked.length || SP_SPACE.test(masked[end]) || SP_STOP.includes(masked[end]))) {
+      hi = end;
+      lo = spPathStart(masked, end, done); // 「第3章/」「素材/第3週/」：結尾的 / 是資料夾
     } else continue;
     spans.push([lo, hi]);
     done = hi;
@@ -5491,8 +5533,28 @@ export function spacingListed(spots, joiner = '、') {
   return spots.slice(0, SP_SHOWN).join(joiner) + (more > 0 ? `…還有 ${more} 處` : '');
 }
 
+const SP_REASON_MIN = 4; // 放行理由至少幾個字（不算空白與標點）
+const SP_REASON_EMPTY = new Set(('x xx xxx xxxx ok okay yes no na none null nil todo tbd fixme wip tmp temp test testing asdf asdfg qwer qwert '
+  + 'abc abcd aaaa same ditto reason why because skip ignore allow pass 同上 待補 待定 待填 待確認 理由 原因 沒有 '
+  + '沒有理由 不知道 略 無 測試 隨便 就是這樣 不用 不需要 放行 略過 忽略').split(' '));
+const SP_REASON_LEAD = ['todo', 'tbd', 'fixme', '待補', '待定', '待填', '同上'];
+
+// 放行理由說不通的原因（空字串是可以）：不算空白與標點至少 SP_REASON_MIN 個字，而且不是 x、ok、TODO、n/a、同上、待補這類佔位詞。
+export function spacingReasonGap(reason) {
+  const raw = String(reason ?? '');
+  const half = raw.replace(SP_FULLWIDTH, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).toLowerCase();
+  const bare = [...half].filter((ch) => /[\p{L}\p{N}]/u.test(ch));
+  if (!bare.length) return '是空的';
+  const word = bare.join('');
+  if (SP_REASON_EMPTY.has(word) || SP_REASON_LEAD.some((lead) => word.startsWith(lead)) || new Set(bare).size === 1) {
+    return `「${raw.trim()}」只是佔位詞：請寫出這裡為什麼不留空白（例如「產品正式名稱」）`;
+  }
+  if (bare.length < SP_REASON_MIN) return `「${raw.trim()}」太短：至少 ${SP_REASON_MIN} 個字，寫出這裡為什麼不留空白（例如「產品正式名稱」）`;
+  return '';
+}
+
 // 放行參數 [[片段, 理由]] → { fine: 放行的片段, wrong: 說不通的參數 }。
-// 片段或理由是空的、片段本身沒有緊貼處（只寫 AI、3）不放行。
+// 片段是空的、理由說不通（spacingReasonGap）、片段本身沒有緊貼處（只寫 AI、3）不放行。
 export function spacingAllowances(pairs) {
   const fine = [];
   const wrong = [];
@@ -5501,7 +5563,8 @@ export function spacingAllowances(pairs) {
     else if (!(reason && String(reason).trim())) wrong.push(`「${piece}」的放行理由是空的`);
     else if (!spacingPoints(String(piece)).points.length) {
       wrong.push(`「${piece}」太短：片段要照檢查訊息列出的那一處寫，至少含交界兩側各一個字（例如「用AI」），只寫「AI」「3」不放行`);
-    } else fine.push(String(piece));
+    } else if (spacingReasonGap(reason)) wrong.push(`「${piece}」的放行理由${spacingReasonGap(reason)}`);
+    else fine.push(String(piece));
   }
   return { fine, wrong };
 }
@@ -5527,6 +5590,8 @@ export function spacingAllowed(pieces, used) {
 // 引文（blockquote、q）、template、noscript、註解、屬性值，以及標了 data-verbatim 或 data-spacing-ignore 的元素
 // （值寫 false 不算）、aria-hidden="true" 的裝飾字（圖示字型）、class 有 katex、mathjax、math、formula、code、verbatim 這幾個完整名稱的元素。
 // 沒寫結束標籤的 <p>、<li>、<td> 遇到下一個同層元素就收掉；略過中的元素遇到外層的結束標籤也收掉。
+// 用屬性或 class 標成不看的元素要留痕跡：spacingHtmlMarks 列出每一個 data-verbatim、data-spacing-ignore、class="verbatim"
+// 在第幾行、裡面幾個字；標在 <html>、<body>、<main>，或標在包住大半頁文字的外層（div、section、article、form、table）算擋下。
 const words = (list) => new Set(list.split(' '));
 const SP_INLINE = words('a abbr b bdi bdo cite del dfn em font i ins mark s small span strong u');
 const SP_SKIP = words('script style code pre kbd samp var sub sup math textarea blockquote q template noscript');
@@ -5535,6 +5600,9 @@ const SP_RAW = { script: /<\/script(?![A-Za-z0-9:-])/gi, style: /<\/style(?![A-Z
 const SP_VOID = words('area base br col embed hr img input link meta param source track wbr');
 const SP_SKIP_CLASSES = words('katex mathjax math formula code verbatim');
 const SP_OPT_OUT = ['data-verbatim', 'data-spacing-ignore'];
+const SP_PAGE = words('html body main');
+const SP_WRAP = words('div section article form table');
+const SP_WRAP_MIN = 200; // 外層元素裡至少這麼多字、而且超過全頁一半，才算包住整頁主要內容
 const SP_TOKEN = /<!--[\s\S]*?(?:-->|$)|<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:"[^"]*"|'[^']*'|[^<>"'])*)>|[^<]+|</y;
 const SP_ATTR = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 const SP_ENTITY = /&(?:#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g;
@@ -5547,20 +5615,23 @@ const SP_P_SCOPE = words('td th table button template');
 const SP_BADGE = /^\s*[0-9]{1,3}[.)]?\s*$/;
 const SP_GLUED = new RegExp(`[A-Za-z0-9${SP_CJK}]`);
 
-// 這個開始標籤是不是把整個元素標成不看。
+// 這個開始標籤把整個元素標成不看的原因：空字串是照常看，'tag' 是標籤本身不看，其餘是屬性的寫法（data-verbatim、class="verbatim"）。
 function spMarked(name, attrs) {
-  if (SP_SKIP.has(name)) return true;
+  if (SP_SKIP.has(name)) return 'tag';
   const low = attrs.toLowerCase();
-  if (!low.includes('class') && !low.includes('data-') && !low.includes('aria-hidden')) return false;
+  if (!low.includes('class') && !low.includes('data-') && !low.includes('aria-hidden')) return '';
   for (const match of attrs.matchAll(SP_ATTR)) {
     const key = match[1].toLowerCase();
     const value = match[2] ?? match[3] ?? match[4] ?? '';
-    if (SP_OPT_OUT.includes(key) && value.trim().toLowerCase() !== 'false') return true;
-    if (key === 'aria-hidden' && value.trim().toLowerCase() === 'true') return true;
-    if (key === 'class' && value.toLowerCase().split(/\s+/).some((word) => SP_SKIP_CLASSES.has(word)
-      || word.startsWith('katex-') || word.startsWith('mjx-') || word.startsWith('mathjax'))) return true;
+    if (SP_OPT_OUT.includes(key) && value.trim().toLowerCase() !== 'false') return key;
+    if (key === 'aria-hidden' && value.trim().toLowerCase() === 'true') return 'aria-hidden="true"';
+    if (key === 'class') {
+      const hit = value.toLowerCase().split(/\s+/).find((word) => SP_SKIP_CLASSES.has(word)
+        || word.startsWith('katex-') || word.startsWith('mjx-') || word.startsWith('mathjax'));
+      if (hit) return `class="${hit}"`;
+    }
   }
-  return false;
+  return '';
 }
 
 function spEntity(entity) {
@@ -5605,7 +5676,8 @@ function spUpper(list, value) {
 
 // { gaps: [{ line, text }], cuts: 該插入空白的原始碼位置, unclosed: 一路沒關到檔尾的略過元素 { line, name } 或 null }
 // used 給一個陣列就記下放行掉的 [第幾個片段, 行號]。
-export function spacingHtmlScan(html, allow = [], used = null) {
+// marks 給一個陣列就記下用屬性或 class 標成不看的元素 [行號, 標籤名, 怎麼標的, 裡面幾個字]，最後一筆是 [0, '', '', 有看的字數]。
+export function spacingHtmlScan(html, allow = [], used = null, marks = null) {
   const source = String(html);
   const lineOf = spLineOf(source);
   const gaps = [];
@@ -5619,6 +5691,8 @@ export function spacingHtmlScan(html, allow = [], used = null) {
   let seen = 0;
   let run = 0;
   let inked = false;
+  let ink = 0;
+  const lastMark = () => (marks && marks.length ? marks[marks.length - 1] : null);
 
   const flush = () => {
     run += 1;
@@ -5692,6 +5766,11 @@ export function spacingHtmlScan(html, allow = [], used = null) {
     const name = (match[2] || '').toLowerCase();
     if (!name) {
       const token = match[0];
+      if (marks && !token.startsWith('<!--')) {
+        const size = token.replace(/\s+/g, '').length;
+        if (!skipping) ink += size;
+        else if (lastMark() && lastMark()[4]) lastMark()[3] += size;
+      }
       if (!token.startsWith('<!--') && !skipping) {
         const [decoded, places] = spDecoded(token);
         if (decoded.trim()) {
@@ -5713,6 +5792,7 @@ export function spacingHtmlScan(html, allow = [], used = null) {
       const wasSkipping = skipping;
       const entry = stack[depth];
       const block = popTo(depth);
+      if (lastMark() && wasSkipping && !skipping) lastMark()[4] = false;
       if (block && !(wasSkipping && skipping)) flush();
       after = null;
       if (SP_INLINE.has(name) && !wasSkipping && !entry[1] && entry[3]) {
@@ -5731,7 +5811,10 @@ export function spacingHtmlScan(html, allow = [], used = null) {
     }
     if (implied !== null) {
       popTo(implied);
-      if (!skipping) flush();
+      if (!skipping) {
+        if (lastMark()) lastMark()[4] = false;
+        flush();
+      }
     }
     if (skipping) {
       if (!isVoid) {
@@ -5740,7 +5823,12 @@ export function spacingHtmlScan(html, allow = [], used = null) {
       }
       continue;
     }
-    if (!isVoid && spMarked(name, attrs)) {
+    const how = isVoid ? '' : spMarked(name, attrs);
+    if (how) {
+      if (marks) {
+        if (lastMark()) lastMark()[4] = false;
+        if (how !== 'tag') marks.push([lineOf(start), name, how, 0, true]); // 第五格：這個元素還開著（裡面的字算它的）
+      }
       push(name, 1, start);
       skipping += 1;
       if (SP_INLINE.has(name) || SP_SKIP_INLINE.has(name)) pieces.push(['\x00', start, null]); // 行內的略過段：前後的字不要接在一起
@@ -5762,7 +5850,30 @@ export function spacingHtmlScan(html, allow = [], used = null) {
   }
   flush();
   const open = stack.find((entry) => entry[1]);
+  if (marks) {
+    marks.forEach((entry) => entry.pop());
+    marks.push([0, '', '', ink]);
+  }
   return { gaps, cuts: cuts.sort((a, b) => a - b), unclosed: open ? { line: lineOf(open[2]), name: open[0] } : null };
+}
+
+// { note, blocked }：用屬性或 class 標成不檢查空白的元素。
+// note 是一句「有 N 個元素標了不檢查…：第 3 行 <p data-verbatim>（12 個字）、…」（沒有就是空字串）；
+// blocked 是每個標在 <html>、<body>、<main> 或包住大半頁文字的外層元素一句。
+// found 是同一份 html 剛才 spacingHtmlScan 記下的那一份（不用再掃一次）；沒給就自己掃。
+export function spacingHtmlMarks(html, found = null) {
+  const marks = found || [];
+  if (!found) spacingHtmlScan(html, [], null, marks);
+  const total = marks.reduce((sum, entry) => sum + entry[3], 0);
+  const listed = [];
+  const blocked = [];
+  for (const [line, name, how, size] of marks.slice(0, -1)) {
+    const spot = `第 ${line} 行 <${name} ${how}>（${size} 個字）`;
+    if (SP_PAGE.has(name) || (SP_WRAP.has(name) && size >= SP_WRAP_MIN && size * 2 > total)) {
+      blocked.push(`${spot}標在整頁或包住大半頁文字的外層，等於這一頁都不檢查中英空白：把標記移到真正要照抄的那幾個元素上`);
+    } else if (SP_OPT_OUT.includes(how) || how === 'class="verbatim"') listed.push(spot);
+  }
+  return { note: listed.length ? `有 ${listed.length} 個元素標了不檢查中英空白，裡面的字沒有看：${spacingListed(listed)}` : '', blocked };
 }
 
 // { html, count }：只在文字節點裡該報的交界插入一個半形空白，標籤、屬性與其他位元組不動。
@@ -5806,11 +5917,15 @@ export function scanSource(html, { allowSpacing = [], used = null } = {}) {
   if (/fonts\.(googleapis|gstatic)\.com/i.test(source)) {
     warnings.push('還連著 Google Fonts（截圖時網路會被擋，字型改由技能內附檔案載入；可刪掉那行 <link>）');
   }
-  const spacing = spacingHtmlScan(html, allowSpacing, used);
+  const marked = [];
+  const spacing = spacingHtmlScan(html, allowSpacing, used, marked);
   if (spacing.gaps.length) problems.push(spacingProblem(spacing.gaps));
   if (spacing.unclosed) {
     warnings.push(`第 ${spacing.unclosed.line} 行的 <${spacing.unclosed.name}> 沒有結束標籤，後面的字都沒檢查中英空白`);
   }
+  const marks = spacingHtmlMarks(html, marked);
+  if (marks.note) warnings.push(`${marks.note}；只有使用者逐字給的標題與引文可以這樣標`);
+  for (const item of marks.blocked) problems.push(`不檢查中英空白的標記放太大：${item}`);
   return { problems, warnings };
 }
 
@@ -7935,6 +8050,33 @@ test('16 個範本與版型總覽本身沒有中英緊貼的字', () => {
   assert.equal(files.length, 16);
   for (const file of [...files, join(SKILL, 'preview-all.html')]) assert.deepEqual(spacingGapsInHtml(readFileSync(file, 'utf8')), [], file);
 });
+
+// 第三輪複驗（2027-01-02）A1、A3
+test('fix7: a Chinese name with a number is still a file name', async () => {
+  const { spacingHtmlFix } = await import('../scripts/card_checks.mjs');
+  assert.equal(spacingHtmlFix('<p>看 圖3.png 與 附件2.pdf請查收</p>').html, '<p>看 圖3.png 與 附件2.pdf請查收</p>');
+  assert.equal(spacingHtmlFix('<p>1.AI工具</p>').html, '<p>1.AI 工具</p>');
+});
+
+test('fix7: elements marked as not checked are listed, and a mark on body is a problem', async () => {
+  const { scanSource } = await import('../scripts/card_checks.mjs');
+  const body = '<p>我們用 AI 做圖，共 3 堂課。</p>'.repeat(12);
+  const one = scanSource(`<body>\n<p data-spacing-ignore="x">共3堂</p>\n${body}</body>`);
+  assert.equal(one.problems.filter((p) => p.includes('半形空白') || p.includes('標記放太大')).length, 0);
+  assert.ok(one.warnings.some((w) => w.includes('有 1 個元素') && w.includes('第 2 行 <p data-spacing-ignore>')));
+  const whole = scanSource(`<body data-verbatim>${body.replaceAll(' ', '')}</body>`);
+  assert.ok(whole.problems.some((p) => p.includes('不檢查中英空白的標記放太大') && p.includes('<body data-verbatim>')));
+  assert.ok(!scanSource(`<body>${body}</body>`).warnings.some((w) => w.includes('標了不檢查')));
+});
+
+test('fix7: a placeholder reason is not an allowance', async () => {
+  const { spacingAllowances } = await import('../scripts/card_checks.mjs');
+  for (const reason of ['x', 'TODO', 'ok', '同上', '待補', 'n/a', 'asdf', '品名']) {
+    const { fine, wrong } = spacingAllowances([['iPhone15發表會', reason]]);
+    assert.deepEqual([fine, wrong.length], [[], 1], reason);
+  }
+  assert.deepEqual(spacingAllowances([['iPhone15發表會', '活動的正式名稱']]).fine, ['iPhone15發表會']);
+});
 AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_CARD_CHECKS_TEST_MJS_B84A825384
 
 # social-cards/tests/image_files.test.mjs
@@ -8769,7 +8911,7 @@ import {
 } from '../scripts/card_checks.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'card_checks.mjs');
-const CORE_SHA256 = '08ebb1145669ab01c27ae4328249b73f842a3cb52c68174d586f3812212d6168';
+const CORE_SHA256 = 'eb287d5fd89f09d52ffe8ad97940e2d18ed6b4c426be54e46fa0ee20cd18be4a';
 // [輸入, 該列出的片段, 補好空白的結果]
 const TEXT_CASES = [
 [
@@ -9348,6 +9490,179 @@ const TEXT_CASES = [
 "後面用AI"
 ],
 "```\n用AI\n```\n中間用 AI\n```\n後面用 AI"
+],
+[
+"開啟 圖3.png 看",
+[],
+"開啟 圖3.png 看"
+],
+[
+"附件2.pdf請查收",
+[],
+"附件2.pdf請查收"
+],
+[
+"會議3.m4a",
+[],
+"會議3.m4a"
+],
+[
+"錄音001.wav",
+[],
+"錄音001.wav"
+],
+[
+"報告2027.pdf",
+[],
+"報告2027.pdf"
+],
+[
+"表1.csv",
+[],
+"表1.csv"
+],
+[
+"照片3.JPG在這",
+[],
+"照片3.JPG在這"
+],
+[
+"放在 素材/第3週/圖1.png 這裡",
+[],
+"放在 素材/第3週/圖1.png 這裡"
+],
+[
+"素材/第3週/img/圖1.png",
+[],
+"素材/第3週/img/圖1.png"
+],
+[
+"第3章/",
+[],
+"第3章/"
+],
+[
+"素材/第3週/ 裡面",
+[],
+"素材/第3週/ 裡面"
+],
+[
+"花3/4的時間讀圖3.png",
+[
+"花3/4的時間讀"
+],
+"花 3/4 的時間讀圖3.png"
+],
+[
+"用AI/ML工具看表1.csv",
+[
+"用AI/ML工具"
+],
+"用 AI/ML 工具看表1.csv"
+],
+[
+"第1.AI工具",
+[
+"第1.AI工具"
+],
+"第 1.AI 工具"
+],
+[
+"步驟1.open設定",
+[
+"步驟1.open設"
+],
+"步驟 1.open 設定"
+],
+[
+"1.mp4是影片",
+[
+"1.mp4是影片"
+],
+"1.mp4 是影片"
+],
+[
+"共3.5小時",
+[
+"共3.5小時"
+],
+"共 3.5 小時"
+],
+[
+"版本1.2.3已發布",
+[
+"版本1.2.3已發"
+],
+"版本 1.2.3 已發布"
+],
+[
+"素材/第3週",
+[
+"素材/第3週"
+],
+"素材/第 3 週"
+],
+[
+"和/或3天",
+[
+"和/或3天"
+],
+"和/或 3 天"
+],
+[
+"@帳號看更多AI工具",
+[
+"@帳號看更多AI工具"
+],
+"@帳號看更多 AI 工具"
+],
+[
+"追蹤 @arry看更多AI工具",
+[
+"看更多AI工具"
+],
+"追蹤 @arry看更多 AI 工具"
+],
+[
+"請 @王小明3號 看第3章",
+[
+"看第3章"
+],
+"請 @王小明3號 看第 3 章"
+],
+[
+"@org/repo用AI",
+[
+"用AI"
+],
+"@org/repo用 AI"
+],
+[
+"網址是https://example.com我們來看第3章",
+[
+"我們來看第3章"
+],
+"網址是https://example.com我們來看第 3 章"
+],
+[
+"到www.example.com報名第3梯",
+[
+"報名第3梯"
+],
+"到www.example.com報名第 3 梯"
+],
+[
+"網址是https://example.com/我們來看第3章",
+[],
+"網址是https://example.com/我們來看第3章"
+],
+[
+"步驟[a](打開Claude)做圖用AI",
+[
+"步驟[a](打開",
+"de)做圖用AI"
+],
+"步驟 [a](打開Claude) 做圖用 AI"
 ]
 ];
 const HTML_CASES = [
@@ -9902,6 +10217,29 @@ null
 [],
 "<p>標籤 #第3週 與 [[第3章筆記]]</p>",
 null
+],
+[
+"<p>附件2.pdf請查收，見 素材/第3週/圖1.png</p>",
+[],
+"<p>附件2.pdf請查收，見 素材/第3週/圖1.png</p>",
+null
+],
+[
+"<body data-spacing-ignore><p>共3堂</p></body>",
+[],
+"<body data-spacing-ignore><p>共3堂</p></body>",
+null
+],
+[
+"<p data-spacing-ignore=\"x\">共3堂</p><p>第3章</p>",
+[
+[
+1,
+"第3章"
+]
+],
+"<p data-spacing-ignore=\"x\">共3堂</p><p>第 3 章</p>",
+null
 ]
 ];
 // 長而沒有空白的輸入：以前會平方級變慢的樣式
@@ -10052,7 +10390,7 @@ test('放行：帶理由的片段不擋也不補；片段或理由是空的不�
   }
   assert.deepEqual(parseArgs(['out', '--allow-spacing', '用AI', '']).errors, [], 'N12：空理由不是用法錯誤（結束碼 1，和其他技能一致）');
   assert.equal(parseArgs(['out', '--allow-spacing', '用AI', '']).allowErrors.length, 1);
-  assert.deepEqual(spacingAllowances([['甲A', '理由'], ['乙B', '']]).fine, ['甲A']);
+  assert.deepEqual(spacingAllowances([['甲A', '客戶指定寫法'], ['乙B', '']]).fine, ['甲A']);
 });
 
 test('N1 含中文的網址、路徑與標籤不擋，--fix-spacing 也不會把它們拆開', () => {
@@ -10077,7 +10415,7 @@ test('N2 N7 N12 開頭的編號徽章不算緊貼；緊貼在字後面的兩個�
 });
 
 test('N3 片段本身沒有緊貼處就不放行；只放行片段裡面的交界，並說放行幾處、在哪一行', () => {
-  const { fine, wrong } = spacingAllowances([['AI', '縮寫'], ['3', '數字'], ['用AI', '原話']]);
+  const { fine, wrong } = spacingAllowances([['AI', '英文縮寫照寫'], ['3', '數字照原樣'], ['用AI', '使用者的原話']]);
   assert.deepEqual(fine, ['用AI']);
   assert.equal(wrong.length, 2);
   assert.match(wrong[0], /太短/);

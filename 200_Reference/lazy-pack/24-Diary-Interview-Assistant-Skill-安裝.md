@@ -172,6 +172,7 @@ tests/test_concurrent_save.py
 tests/test_footprint_sources.py
 tests/test_real_run_fixes.py
 tests/test_review6_fixes.py
+tests/test_review7_fixes.py
 tests/test_save_diary.py
 tests/test_write_safety.py'
 if [ -d "$lazypack_skill_dir" ]; then
@@ -717,7 +718,7 @@ python3 scripts/save_diary.py --vault "{{OBSIDIAN_VAULT}}" --date 2026-03-02 \
 - 預設寫到筆記庫的 `每日筆記/YYYY-MM-DD.md`。Obsidian 的每日筆記外掛要把「新筆記的存放位置」設成 `每日筆記`（由使用者自己在 Obsidian 設定，Agent 不改 App 設定）；沒設的話，在 Obsidian 按「今天的筆記」會建在筆記庫根目錄，和這個流程寫的不是同一個檔。外掛設的是別的資料夾時，改用 `--daily-dir` 對齊它。
 - 當天筆記不存在：新建一篇再放日記。筆記庫有每日筆記範本時加 `--template <範本檔>`，範本裡的 `YYYY-MM-DD` 會換成日期（筆記已存在時這個參數沒有作用）。範本去哪找照 `references/footprint-sources.md`〈每日筆記的位置與範本〉的順序。新建時沒有原檔可備份，腳本印 `BACKUP none (new note, there was no earlier file to copy)`，這是正常的。
 - 當天筆記已存在：先把原檔複製到 `--backup-dir`，再**只在檔尾追加**一個「## 日記（自動整理）」段落。原有的內容一個字都不改，腳本寫完會自己核對，印 `VERIFIED`。
-- 每一版的最後一行是結束標記 `<!-- 日記（自動整理）到這裡結束 -->`（閱讀模式看不到），腳本自己加，內文不用寫。沒有標記、又停在檔尾一行的中間的段落是寫到一半斷掉的，不算一版：`collect_day.py` 會提醒，照常重寫，來源段註明，那半段留給本人決定要不要刪。存檔時腳本認得這種半段：原樣留著，在它下面加一行 `<!-- 上面這段日記寫到一半就中斷了，不算一版（存檔程序被中斷） -->`，印 `TORN-EARLIER`，這次的標題接在它後面編號（半段佔一個號，所以只有半段時這次是「第 2 版」，之後不重名也不跳號）；看到 `TORN-EARLIER` 要告訴使用者那半段還在。剛好斷在一行結尾的半段分不出來，會被當成舊式的一版。標記出現以前寫的舊日記沒有標記，只要是完整的一行結尾就照樣算一版。
+- 每一版的最後一行是結束標記 `<!-- 日記（自動整理）到這裡結束 -->`（閱讀模式看不到），腳本自己加，內文不用寫。沒有標記、又停在檔尾一行的中間的段落是寫到一半斷掉的，不算一版：`collect_day.py` 會提醒，照常重寫，來源段註明，那半段留給本人決定要不要刪。存檔時腳本認得這種半段：原樣留著，在它下面加一行 `<!-- 上面這段日記寫到一半就中斷了，不算一版（存檔程序被中斷） -->`，印 `TORN-EARLIER`，這次的標題接在它後面編號（半段佔一個號，所以只有半段時這次是「第 2 版」，之後不重名也不跳號）；看到 `TORN-EARLIER` 要告訴使用者那半段還在。剛好斷在一行結尾的半段分不出來，會被當成舊式的一版。標記出現以前寫的舊日記沒有標記，只要是完整的一行結尾就照樣算一版。反過來，寫完的一版如果結束標記那一行被刪掉、檔尾又沒有換行，下一次存檔會把它當成半段並加上那行註記（之後一直算半段）：真的是寫完的，把註記那行改回結束標記即可。半段斷在沒關的程式碼區塊裡時，版號照常往下編，但筆記軟體會把後面的內容顯示在那個區塊裡，要請使用者在半段後面補一行 ``` 關掉。檔尾停在一個字的中間（讀不成 UTF-8）時結束碼 2，訊息寫 `ends in the middle of a character`，不寫入；請使用者刪掉最後那個壞字再重跑，`--failure` 那一行照樣印 `FAILURE-NOTE` 並留在備份資料夾。
 - 寫入前先看筆記庫所在磁碟的可用空間，不夠就不寫（結束碼 1，訊息寫差多少）。寫到一半失敗（磁碟滿、同步中斷）時腳本會把筆記還原成寫入前的樣子並印 `RESTORED`，錯誤訊息裡有「已還原」；新建到一半的檔不會留下。沒有 `ACTION` 就是沒寫成。還原是把檔案截回寫入前的長度，截之前會先確認檔案正好是「寫入前的內容＋這次寫的那段」；不是（這段時間筆記軟體、同步或別的程式改過或接著寫了這篇）就不截、不動檔案，印 `NOT-RESTORED`、結束碼 1，錯誤訊息寫「沒有截回、沒有動檔案」並附備份路徑：這時照錯誤訊息的最後一句做：寫「一個字都沒寫進去」就再存一次；印 `SECTION-WHOLE`、寫「已完整寫入，不要重存」就不要重存（重存會多一份重複的），請使用者對照備份看原有內容；寫「可能留有寫到一半的日記」就告訴使用者、請他對照備份，不要自己再動那篇筆記。
 - 同一個筆記庫一次只讓一個 `save_diary.py` 寫：腳本對筆記庫資料夾上鎖（不產生鎖檔，程序結束或被中斷就自動放開），另一個在寫時最多等 `--lock-wait` 秒（預設 30），等不到就結束碼 1、什麼都不寫，稍後再存一次（帶 `--failure` 時那一行照樣印 `FAILURE-NOTE` 並留在備份資料夾）；`--lock-wait` 只收 0 以上的有限數字，`nan`、`inf`、負數結束碼 2。印 `LOCK none` 表示沒有上鎖、照常寫入，括號裡寫原因：磁碟或系統不支援上鎖，或筆記庫資料夾打不開（多半是沒有讀取權限）。沒有鎖時若別的程式剛好插在這次寫入之前，這次的整段仍完整寫在它後面，照常成功並多印 `ADDED-BEFORE`（不要重存）；插進來的是另一段同名標題的日記時再印 `SAME-HEADING`，兩段都在，請本人決定留哪一段。開始寫之前發現筆記已被別的程式改過，印「nothing was added」、結束碼 1，再存一次即可；這次的日記寫完整、後面又被別的程式接了內容時照常成功，多印一行 `ALSO-ADDED`，兩邊的內容都留著。同一秒存兩次時第二份備份檔名加 `-2`，不覆蓋前一份。
 - 同一天再跑一次（互動模式）：不取代舊的那一段，改成追加「## 日記（自動整理）第 2 版 HH:MM」，兩版並存，由本人決定留哪一版。（要取代就得刪改既有內容；追加比較保守，也不會誤傷本人在那一段手寫補的字。）寫第 2 版前先告訴使用者當天已經有一版；舊版「我自己說的」三格可以拿給他看、問要不要沿用，其餘內容不讀回來當足跡。
@@ -3045,12 +3046,16 @@ NOT_A_PARAGRAPH = re.compile(r" {0,3}(?:[-*+](?:\s|$)|>|#{1,6}(?:\s|$)|\d+[.)](?
 INDENTED = re.compile(r"(?: {4}| {0,3}\t)\s*\S")
 
 
-def fence_flags(lines: list[str]) -> list[bool]:
-    """For each line: is it inside (or the edge of) a fenced code block?"""
+def fence_flags(lines: list[str], torn_closes: bool = False) -> list[bool]:
+    """For each line: is it inside (or the edge of) a fenced code block? `torn_closes`: the line a later
+    run put under a cut-off section ends a block that the cut left open (the half stopped inside it)."""
     flags, opener = [], ""
     for line in lines:
         found = FENCE.match(line)
-        if opener:
+        if torn_closes and opener and line.strip() == TORN_MARK:
+            opener = ""
+            flags.append(False)
+        elif opener:
             flags.append(True)
             if found and found.group(1)[0] == opener[0] and len(found.group(1)) >= len(opener) \
                     and not line.strip().strip(opener[0]):
@@ -3068,7 +3073,7 @@ def scan_versions(text: str) -> tuple[int, int, int]:
     """(finished versions, cut-off versions already marked with TORN_MARK, cut-off version at the
     very end of the file that no run has marked yet: 0 or 1)."""
     lines = text.split("\n")
-    flags = fence_flags(lines)
+    flags = fence_flags(lines, torn_closes=True)
     starts = [index for index, line in enumerate(lines) if not flags[index] and line.startswith("## ")]
     finished = marked = open_end = 0
     for position, index in enumerate(starts):
@@ -3437,6 +3442,14 @@ TORN_SAID = ("TORN-EARLIER the note ends in a diary section that an earlier run 
              "告訴使用者那半段在，由他決定要不要刪")
 
 
+def ok_utf8(raw: bytes) -> bool:
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
 def failure_reason(text: str) -> str:
     return " ".join(text.split()) or "沒有寫明原因"
 
@@ -3463,8 +3476,13 @@ def save(args, now: dt.datetime, note: Path) -> int:
         old_bytes = note.read_bytes() if exists else b""
         old = old_bytes.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     except UnicodeDecodeError:
-        print("error: the existing note is not UTF-8 text, so adding to it could damage it; "
-              "nothing was changed. Convert the note to UTF-8 first.", file=sys.stderr)
+        cut = any(ok_utf8(old_bytes[:-drop]) for drop in (1, 2, 3) if len(old_bytes) > drop)
+        print("error: the existing note " + ("ends in the middle of a character (an earlier save was probably cut off there; "
+              "筆記檔尾停在一個字的中間，多半是上次存檔被中斷), so adding to it could damage it; nothing was changed. Open the note, "
+              "delete the broken last character and save it, then run this again." if cut else
+              "is not UTF-8 text, so adding to it could damage it; nothing was changed. Convert the note to UTF-8 first."), file=sys.stderr)
+        if args.failure is not None:
+            keep_failure_line(args.date, failure_reason(args.failure), note, args.backup_dir, now)
         return 2
     except OSError as exc:
         print(f"error: cannot read the existing note: {exc}", file=sys.stderr)
@@ -5726,6 +5744,85 @@ class HalfWrittenSectionTest(Case):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DIARY_INTERVIEW_ASSISTANT_TESTS_TEST_REVIEW6_FIXES_PY_302BECE069
+
+# diary-interview-assistant/tests/test_review7_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/diary-interview-assistant/tests/test_review7_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/diary-interview-assistant/tests/test_review7_fixes.py" <<'AGENT_LAZYPACK_DIARY_INTERVIEW_ASSISTANT_TESTS_TEST_REVIEW7_FIXES_PY_2ECF7736B1'
+#!/usr/bin/env python3
+"""save_diary.py：2027-01-02 第三輪複驗找到的兩個邊角。只用暫存裡的假筆記庫。"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_review6_fixes import DAY, Case, save, save_diary  # noqa: E402
+
+
+class HalfInsideACodeBlockTest(Case):
+    """半段斷在沒關的程式碼區塊裡：之後每一版都要有自己的版號。"""
+    HEAD = "# 筆記\n\n原本的內容\n"
+    TORN = "\n## 日記（自動整理）\n\n### 今天\n\n```python\nprint('寫到一"
+
+    def headings(self):
+        return [line.rsplit(" ", 1)[0] if "版" in line else line
+                for line in self.note.read_text(encoding="utf-8").split("\n") if line.startswith("## ")]
+
+    def test_every_later_save_gets_its_own_number(self):
+        self.note.write_text(self.HEAD + self.TORN, encoding="utf-8")
+        seen = []
+        for hour in (21, 22, 23):
+            code, out, err = save(self.base("--now", f"2026-03-02 {hour}:00"))
+            self.assertEqual(code, 0, err)
+            seen.append("TORN-EARLIER" in out)
+        self.assertEqual(seen, [True, False, False])
+        self.assertEqual(self.headings(), ["## 日記（自動整理）", "## 日記（自動整理）第 2 版", "## 日記（自動整理）第 3 版", "## 日記（自動整理）第 4 版"])
+        text = self.note.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith(self.HEAD + self.TORN + "\n\n" + save_diary.TORN_MARK + "\n\n## "))      # 半段一個字都沒動
+        self.assertEqual(save_diary.scan_versions(text), (3, 1, 0))
+
+    def test_a_note_marked_by_the_earlier_script_is_counted_right(self):
+        marked = self.HEAD + self.TORN + "\n\n" + save_diary.TORN_MARK + "\n\n## 日記（自動整理）第 2 版 21:00\n\n內容\n\n" + save_diary.END_MARK + "\n"
+        self.assertEqual(save_diary.scan_versions(marked), (1, 1, 0))
+        # 寫完的日記裡的程式碼區塊照舊：區塊裡的 ## 不是標題
+        whole = self.HEAD + "\n## 日記（自動整理）\n\n```\n## 日記（自動整理）第 9 版\n```\n\n" + save_diary.END_MARK + "\n"
+        self.assertEqual(save_diary.scan_versions(whole), (1, 0, 0))
+
+
+class CutInsideACharacterTest(Case):
+    """筆記檔尾停在一個字的位元組中間。"""
+
+    def torn(self):
+        raw = ("# 筆記\n\n## 日記（自動整理）\n\n寫到一半").encode("utf-8")[:-1]
+        self.note.write_bytes(raw)
+        return raw
+
+    def test_the_message_says_it_is_a_cut_and_nothing_is_changed(self):
+        raw = self.torn()
+        code, out, err = save(self.base())
+        self.assertEqual(code, 2)
+        self.assertIn("ends in the middle of a character", err)
+        self.assertNotIn("Convert the note to UTF-8", err)
+        self.assertEqual(self.note.read_bytes(), raw)
+
+    def test_the_failure_line_is_kept_elsewhere(self):
+        raw = self.torn()
+        code, out, err = save(["--vault", str(self.vault), "--date", DAY, "--failure", "行事曆讀不到", "--backup-dir", str(self.backups)])
+        self.assertEqual(code, 2)
+        self.assertIn("FAILURE-NOTE " + DAY, out)
+        self.assertIn("FAILURE-NOTE-FILE", out)
+        self.assertEqual(len(list(self.backups.glob("*.failure.*.md"))), 1)
+        self.assertEqual(self.note.read_bytes(), raw)
+
+    def test_a_note_in_another_encoding_is_still_told_to_convert(self):
+        self.note.write_bytes("日記\n內容一行\n".encode("big5"))
+        code, out, err = save(self.base())
+        self.assertEqual(code, 2)
+        self.assertIn("Convert the note to UTF-8 first", err)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DIARY_INTERVIEW_ASSISTANT_TESTS_TEST_REVIEW7_FIXES_PY_2ECF7736B1
 
 # diary-interview-assistant/tests/test_save_diary.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/diary-interview-assistant/tests/test_save_diary.py")"

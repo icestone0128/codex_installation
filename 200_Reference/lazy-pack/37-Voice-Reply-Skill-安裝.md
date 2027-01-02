@@ -3152,7 +3152,8 @@ Only text is changed here; nothing is synthesized. What is rewritten:
   algebra      2x-3 -> 二x減三   x-3 -> x減三 (a hyphen after a variable; GPT-4 and A-5 keep theirs, and so does a
                label: 座位12a-14b, 型號x-100, 6a-2班)
   room         205教室, 教室205 -> 二零五 (not a count: 共有120教室, 接近200教室, 教室1500平方公尺; 預約301教室 and
-               到達205教室 are rooms, and so is each one of 教室305、306)
+               到達205教室 are rooms, and so is each one of 教室305、306, 305、306教室 and 教室305-308; 教室305席次表
+               names the room)
   generation   2代產品 -> 二代產品, but 這2代產品, 前2代主機, 連續2代 -> 兩代 (a word before it that counts them)
   both percent 10%～20% -> 百分之十到百分之二十
 
@@ -3205,11 +3206,18 @@ NUM = r"\d[\d,]*(?:\.\d+)?"
 SAID = "[零一二三四五六七八九十百千萬兩點]"   # the end of a number already written out: a hyphen after 二十五度 is not a minus
 # a letter and a hyphen between numbers are a label, not algebra, after or before one of these: 座位12a-14b, 第2a-2c題, 6a-2班 (第n-1項 is still n減一)
 LABEL_BEFORE = re.compile(r"(?:座位|座號|坐位|位子|型號|機型|版本|編號|代號|料號|品號|車廂|車次|航班|班級|款式)\s*[:：]?\s*$")
-LABEL_AFTER = re.compile(r"[A-Za-z]?\s*(?:班|教室|題|頁|系列|型|款|號|樓|室|排|座|區|棟|版)")
+LABEL_AFTER = re.compile(r"[A-Za-z]?\s*(?:班|教室|題|頁|系列|型|款|號|樓|室|排(?!列|序)|座(?!標)|區(?!間)|棟|版)")
+# ... but all of them only behind a letter that numbers things (6a, 12b, 2c). x, y, z, n and t stand for a value, and a
+# question, a page, a floor or a row after them is counted by it: 還剩n-1題, 第n-1頁, y=2x-3型的函數 are sums. Behind
+# those letters only a class, a room, a series or a model makes a label: x-3a班, z-1系列
+LABEL_LETTERS = "abc"
+VARIABLE_LABEL_AFTER = re.compile(r"[A-Za-z]?\s*(?:班|教室|系列|款|室(?!溫)|座(?!標)|棟)")
 # two amounts in degrees, the larger first: what makes them a falling temperature (到), and what makes them a sum (減)
-HEAT_WORDS = re.compile(r"溫|攝氏|華氏|開水|天氣|氣象|熔點|沸點|燃點|烤|爐|窯|蒸|煮|空調|冰|熱|冷|涼|暖|燒")
+HEAT_WORDS = re.compile(r"溫|攝氏|華氏|開水|天氣|氣象|熔點|沸點|燃點|烤|爐|窯|蒸|煮|空調|冰|熱|冷|涼|暖|燒|酒精|濃度|近視|遠視|散光|老花")
 ANGLE_WORDS = re.compile(r"角|∠|度數|旋轉|圓周|弧|扇形|邊形|平行|垂直|方位")
-SUM_BEFORE = re.compile(r"(?:[=＝]|等於|減去|求|計算|算出|算)\s*$")
+# (要求, 請求, 打算, 預算 end in the same characters and ask for no sum)
+SUM_BEFORE = re.compile(r"(?:[=＝]|等於|減去|(?<![要請追需徵懇訴])求|計算|算出|(?<![打預划總就不才也還])算)\s*$")
+SUM_AFTER = re.compile(r"\s*(?:是|為|得|剩)\s*\d")     # 90度-30度是60度
 FROM_BEFORE = re.compile(r"(?:從|由|自)\s*$")
 # 85折 is a discount (八五折) unless 折 starts another word (12折線圖, 24折紙) or 第, 共 and the like count it
 NOT_A_DISCOUNT_AFTER = re.compile(r"\s*折(?:[疊扣合騰返線紙頁射舊磨衷損彎斷光角痕枝曲服子扇]|價券)")
@@ -3220,7 +3228,8 @@ NOT_A_ROOM_COUNT_BEFORE = ("預約", "邀約", "相約", "有約", "簽約", "�
                            "靠近", "附近", "最近", "走近", "鄰近", "臨近", "預計", "統計", "設計", "會計")   # 接近200教室 counts
 ROOM_WORDS = r"(?:教室|會議室|病房|房號|號房)"   # 教室205: the number after the word is the room's, too
 # ... unless a size or a power follows it: 教室1500平方公尺, 教室120坪, 教室1000瓦冷氣
-ROOM_AMOUNT_AFTER = ("坪", "平方", "立方", "瓦", "千瓦", "流明", "伏特", "安培", "盞", "席")
+# (席次, 瓦斯, 坪數 and 立方體 are other words: 教室305席次表 names the room)
+ROOM_AMOUNT_AFTER = re.compile(r"\s*(?:坪(?!數)|(?:平方|立方)(?:公尺|公分|公里|米|英尺|英呎|呎|尺|碼)|千?瓦(?!斯)|流明|伏特|安培|盞|席(?!次))")
 CURRENCIES = (("NT$", "新臺幣", "元"), ("NTD", "新臺幣", "元"), ("TWD", "新臺幣", "元"), ("US$", "", "美元"), ("USD", "", "美元"),
               ("$", "", "元"), ("€", "", "歐元"), ("¥", "", "日圓"), ("£", "", "英鎊"))
 # Taiwan emergency and help lines: always said digit by digit (一一零, 一九九五), never 一百一十.
@@ -3414,7 +3423,7 @@ def _is_a_sum(m: re.Match, first: float) -> bool:
     """The larger amount first: a subtraction only when it is written as one. 氣溫從30度-25度 and 40度-35度的熱水 are
     ranges that fall; 求180度-60度, 內角180度-60度 and a bare 360度-120度 are sums."""
     before = m.string[:m.start()]
-    if SUM_BEFORE.search(before):
+    if SUM_BEFORE.search(before) or SUM_AFTER.match(m.string, m.end()):
         return True
     if FROM_BEFORE.search(before):
         return False
@@ -3432,10 +3441,15 @@ def _celsius_range(m: re.Match) -> str:
     return f"攝氏{low}到{high}度"
 
 
-def _is_a_label(m: re.Match) -> bool:
-    """True when the letter and hyphen belong to a seat, a class, a model or a question: 座位12a-14b, 6a-2班, 型號x-100."""
+def _is_a_label(m: re.Match, lone: bool = False) -> bool:
+    """True when the letter and hyphen belong to a seat, a class, a model or a question: 座位12a-14b, 6a-2班, 型號x-100.
+    `lone`: the letter has no number before it (n-1, x-3)."""
     head = re.sub(r"[\d.,]+$", "", m.string[:m.start()])
-    return bool(LABEL_BEFORE.search(head) or LABEL_AFTER.match(m.string, m.end()))
+    if LABEL_BEFORE.search(head):
+        return True
+    if lone or m.group(1) not in LABEL_LETTERS:
+        return bool(VARIABLE_LABEL_AFTER.match(m.string, m.end()))
+    return not re.search(r"[=＝]\s*$", head) and bool(LABEL_AFTER.match(m.string, m.end()))
 
 
 def _celsius_list(m: re.Match) -> str:
@@ -3447,8 +3461,10 @@ def _celsius_list(m: re.Match) -> str:
 
 def _variable_minus(m: re.Match) -> str:
     """2x-3 -> 2x減3. Not 5m-10m or 2x-4x: the same letter after the second number makes it a range of amounts."""
-    if m.group(3) == m.group(1) or _is_a_label(m):
+    if m.group(3) == m.group(1):
         return m.group(0)
+    if _is_a_label(m):      # a letter at both ends is from one to the other: 座位12a-14b, 第2a-2c題
+        return m.group(1) + "到" + m.group(2) + m.group(3) if m.group(3) else m.group(0)
     return m.group(1) + "減" + m.group(2) + m.group(3)
 
 
@@ -3456,20 +3472,38 @@ def _room_after_word(m: re.Match) -> str:
     """教室205 -> 教室二零五, and each room joined to it by 、 和 及 到: 教室305、306. A number that is an amount is
     left for the plain rule: 教室100間, 教室1500平方公尺."""
     tail = m.string[m.end():m.end() + 6]
-    amount_last = _followed_by_count(tail) or tail.lstrip(" ").startswith(ROOM_AMOUNT_AFTER)
+    amount_last = _followed_by_count(tail) or bool(ROOM_AMOUNT_AFTER.match(tail))
     more = list(re.finditer(r"\d+", m.group(3)))
     if amount_last and not more:
         return m.group(0)
     keep = more[-1].start() if amount_last else None   # the last one is the amount: 教室305到2026年
-    width = len(m.group(2))
-    rest = re.sub(r"\d+", lambda d: d.group(0) if d.start() == keep or len(d.group(0)) != width else digit_by_digit(d.group(0)), m.group(3))
+    rest = re.sub(r"\d+", lambda d: d.group(0) if d.start() == keep else digit_by_digit(d.group(0)), m.group(3))
     return m.group(1) + digit_by_digit(m.group(2)) + rest
+
+
+def _room_span(m: re.Match) -> str:
+    """教室305-308, 教室305~308 -> 教室三零五到三零八, unless the second number is an amount (教室305-308人)."""
+    tail = m.string[m.end():m.end() + 6]
+    if _followed_by_count(tail) or ROOM_AMOUNT_AFTER.match(tail):
+        return m.group(0)
+    return m.group(1) + digit_by_digit(m.group(2)) + "到" + digit_by_digit(m.group(3))
+
+
+def _rooms_before_word(m: re.Match) -> str:
+    """305、306教室, 305和306教室 -> every one digit by digit, as the last one is (not 共有120、130教室)."""
+    head = m.string[:m.start()].rstrip(" ")
+    if head.endswith(ROOM_COUNT_BEFORE) and not head.endswith(NOT_A_ROOM_COUNT_BEFORE):
+        return m.group(0)
+    return re.sub(r"\d+", lambda d: digit_by_digit(d.group(0)), m.group(0))
 
 
 def _room_or_discount(m: re.Match) -> str:
     head = m.string[:m.start()].rstrip(" ")
     if m.group(1):
+        head = re.sub(r"(?:\d{3,4}\s*(?:、|和|及|與|或|跟)\s*)+$", "", head).rstrip(" ")      # 共有120、130教室: the count word stands before the list
         counted = head.endswith(ROOM_COUNT_BEFORE) and not head.endswith(NOT_A_ROOM_COUNT_BEFORE)
+        if counted and head.endswith("接近") and not m.group(0).endswith("0"):      # 走到接近305教室的地方 walks up to a room
+            counted = False
         return m.group(0) if counted else digit_by_digit(m.group(0))
     if head.endswith(("第", "共", "共有")) or NOT_A_DISCOUNT_AFTER.match(m.string, m.end()):
         return m.group(0)
@@ -3538,7 +3572,7 @@ def _rewrite(text: str) -> str:
     t = re.sub(r"(?<![\d.])(?<!\d[:：])(\d{1,3})[:：](\d{1,3})(?![\d:：])", lambda m: number(m.group(1), False) + "比" + number(m.group(2), False), t)
     # a hyphen after a variable is a minus: 2x-3, x-3=5 (before the rules for numbers beside Latin letters eat it)
     t = re.sub(r"(?<=\d)([xyzabcnt])-(\d+(?:\.\d+)?)([A-Za-z]?)", _variable_minus, t)
-    t = re.sub(r"(?<![A-Za-z0-9])([xyzn])-(\d+(?:\.\d+)?)", lambda m: m.group(0) if _is_a_label(m) else m.group(1) + "減" + m.group(2), t)
+    t = re.sub(r"(?<![A-Za-z0-9])([xyzn])-(\d+(?:\.\d+)?)", lambda m: m.group(0) if _is_a_label(m, lone=True) else m.group(1) + "減" + m.group(2), t)
     # temperature: a range first (20-25°C, 20°C~25°C, -5~-3℃), then a single reading
     # three or more readings in a row are a list: each is read, the marks between them stay (none is 零下)
     t = re.sub(rf"(?<![\dA-Za-z.,\-−])([-−])?{NUM}\s*(?:°C|℃)(?:\s*[-−–~～]\s*{NUM}\s*(?:°C|℃)){{2,}}", _celsius_list, t)
@@ -3569,6 +3603,8 @@ def _rewrite(text: str) -> str:
     # fractions
     t = re.sub(r"(?<![\d/.])(\d{1,3})/(\d{1,3})(?![\d/.])",
                lambda m: m.group(0) if int(m.group(1)) >= int(m.group(2)) else cardinal(int(m.group(2)), False) + "分之" + cardinal(int(m.group(1)), False), t)
+    # rooms from one to another, before the ranges take the mark: 教室305-308
+    t = re.sub(rf"({ROOM_WORDS}\s*)(\d{{3,4}})\s*[-–~～]\s*(\d{{3,4}})(?![\d,.\-/:：%‰A-Za-z])", _room_span, t)
     # ranges: ~ and – always, a plain hyphen only before a Chinese character; two years stay years
     t = re.sub(r"(?<![\d.\-A-Za-z,])((?:19|20)\d{2})\s*[–~～]\s*((?:19|20)\d{2})(?![\d.\-,])",
                lambda m: m.group(0) if _followed_by_count(m.string[m.end():m.end() + 6]) else digit_by_digit(m.group(1)) + "到" + digit_by_digit(m.group(2)), t)
@@ -3580,6 +3616,7 @@ def _rewrite(text: str) -> str:
                + (_by_letters(m.group(2)) if m.group(2).count(".") <= 1 else "點".join(cardinal(int(p), False) for p in m.group(2).split("."))), t)
     t = re.sub(r"(?<![\d.,])(\d+)(?=[A-Za-z])", lambda m: _by_letters(m.group(1)), t)
     # a room is said digit by digit, and so is a two-digit discount: 205教室, 85折 (not 共有120教室, 12折線圖, 第11折)
+    t = re.sub(r"(?<![\d.,\-/:：])\d{3,4}(?:\s*(?:、|和|及|與|或|跟)\s*\d{3,4})+(?=\s*(?:教室|號房|號室))", _rooms_before_word, t)
     t = re.sub(r"(?<![\d.,])(\d{3,4})(?=\s*(?:教室|號房|號室))|(?<![\d.,])([1-9][1-9])(?=\s*折)", _room_or_discount, t)
     t = re.sub(rf"({ROOM_WORDS}\s*)(\d{{3,4}})((?:\s*(?:、|和|及|與|或|跟|到|至)\s*\d{{3,4}})*)(?![\d,.\-/:：%‰A-Za-z])", _room_after_word, t)
     # 2、3題 counts (兩、三題); 第2、3題, 2、3年級 and 2、3次方 do not
@@ -8543,9 +8580,41 @@ class SpokenNumbers(unittest.TestCase):
                     "這2代健保": "這二代健保", "1、2代產品": "一、二代產品"})
 
     def test_a_seat_a_class_or_a_model_is_not_algebra(self):
-        self.check({"座位12a-14b": "座位十二a十四b", "第2a-2c題": "第二a二c題", "3b-2教室": "三b-二教室", "6a-2班": "六a-二班",
+        self.check({"座位12a-14b": "座位十二a到十四b", "第2a-2c題": "第二a到二c題", "3b-2教室": "三b-二教室", "6a-2班": "六a-二班",
                     "型號x-100": "型號x一零零", "z-1系列": "z-一系列", "型號3a-200": "型號三a二零零",
                     "2x-3": "二x減三", "x-3=5": "x減三=五", "2a-3b": "二a減三b", "第n-1項": "第n減一項", "n-1項": "n減一項"})
+
+    def test_a_variable_before_a_question_a_page_or_a_floor_is_still_a_sum(self):
+        """Third look 2027-01-02: 題, 頁, 號, 樓, 排, 區, 版 and 型 after a sum made its minus a label's hyphen."""
+        self.check({"還剩n-1題": "還剩n減一題", "第n-1頁": "第n減一頁", "第n-1排": "第n減一排", "第n-1號": "第n減一號", "第n-1樓": "第n減一樓",
+                    "答對n-2題": "答對n減兩題", "y=2x-3型的函數": "y=二x減三型的函數", "在x-3區間內": "在x減三區間內",
+                    "若x-3座標為正": "若x減三座標為正", "n-1排列": "n減一排列", "共x-2排座位": "共x減二排座位",
+                    "設樓高為x-3樓": "設樓高為x減三樓", "因式分解x-4題": "因式分解x減四題", "函數x-2版本": "函數x減二版本",
+                    "2x-3題": "二x減三題", "y=3a-2型": "y=三a減二型", "5b-2區間": "五b減二區間",
+                    # a letter that numbers things, or a class, a room, a series after a variable: labels as before
+                    "2b-3題": "二b-三題", "4c-2樓": "四c-二樓", "12a-3排": "十二a-三排", "5b-2區": "五b-二區", "x-3a班": "x三a班",
+                    "z-1系列": "z-一系列", "6a-2班": "六a-二班", "型號x-100": "型號x一零零", "座位：12a-14b": "座位：十二a到十四b"})
+
+    def test_a_room_before_a_word_that_only_begins_like_a_size(self):
+        self.check({"教室305席次表": "教室三零五席次表", "教室305瓦斯外洩": "教室三零五瓦斯外洩", "教室305坪數很大": "教室三零五坪數很大",
+                    "教室305立方體模型": "教室三零五立方體模型", "教室305平方": "教室三零五平方",
+                    "教室1500平方公尺": "教室一千五百平方公尺", "教室120坪": "教室一百二十坪", "教室1000瓦冷氣": "教室一千瓦冷氣",
+                    "教室300席": "教室三百席", "教室120盞燈": "教室一百二十盞燈", "教室500立方公尺": "教室五百立方公尺", "教室305千瓦": "教室三百零五千瓦"})
+
+    def test_rooms_listed_before_the_word_in_a_span_and_walked_up_to(self):
+        self.check({"305、306教室": "三零五、三零六教室", "305和306教室": "三零五和三零六教室", "301、302、303教室": "三零一、三零二、三零三教室",
+                    "教室1205、305": "教室一二零五、三零五", "教室305-308": "教室三零五到三零八", "教室305~308": "教室三零五到三零八",
+                    "走到接近305教室的地方": "走到接近三零五教室的地方", "請接近205教室": "請接近二零五教室",
+                    # counts as before
+                    "全校接近200教室": "全校接近兩百教室", "接近120教室": "接近一百二十教室", "共有120、130教室": "共有一百二十、一百三十教室",
+                    "教室305-308人": "教室三百零五到三百零八人", "教室305到2026年": "教室三零五到二零二六年"})
+
+    def test_a_word_that_only_ends_like_a_sum_and_a_result_after_it(self):
+        self.check({"冷氣要求28度-26度": "冷氣要求二十八度到二十六度", "打算30度-20度出門": "打算三十度到二十度出門",
+                    "90度-30度是60度": "九十度減三十度是六十度", "90度-45度為45度": "九十度減四十五度為四十五度",
+                    "酒精度數58度-38度": "酒精度數五十八度到三十八度", "近視度數500度-300度": "近視度數五百度到三百度",
+                    "求90度-45度": "求九十度減四十五度", "請計算90度-45度": "請計算九十度減四十五度", "算90度-30度": "算九十度減三十度",
+                    "度數180度-90度": "度數一百八十度減九十度", "100度-0度": "一百度到零度"})
 
     def test_a_town_whose_name_ends_in_shan_is_a_label(self):
         self.check({"臺北-25度、松山-26度": "臺北-二十五度、松山-二十六度", "龜山-20度，林口-18度": "龜山-二十度，林口-十八度",
@@ -8566,6 +8635,30 @@ class SpokenNumbers(unittest.TestCase):
         self.assertNotRegex(said, r"\d")
         self.assertEqual(st.count_changes(text, said), 7)
         self.assertEqual(st.count_changes("沒有", "沒有"), 0)
+
+
+class ComparedInBothScripts(unittest.TestCase):
+    """media-asset-kit's breezyvoice_tts.py spells a transcript in traditional characters before these rules read it."""
+    SCRIPT = Path(__file__).resolve().parents[3] / "media-asset-kit" / "scripts" / "breezyvoice_tts.py"
+
+    def setUp(self):
+        if not self.SCRIPT.is_file():
+            self.skipTest("media-asset-kit is not installed beside this skill")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_spoken_text_breezyvoice", self.SCRIPT)
+        self.bv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.bv)
+
+    def test_the_words_the_rules_look_at_read_alike_in_simplified_characters(self):
+        for traditional, simplified in (("裡面-5度", "里面-5度"), ("跑了2公里", "跑了2公里"), ("鄰里有2個人", "邻里有2个人"), ("走了3公里面前有2個人", "走了3公里面前有2个人"),
+                                        ("遠視度數500度-300度", "远视度数500度-300度"), ("濃度90度-30度", "浓度90度-30度"), ("還剩n-1題", "还剩n-1题"),
+                                        ("徵求90度-45度", "征求90度-45度"), ("懇求90度-45度", "恳求90度-45度"), ("訴求90度-45度", "诉求90度-45度")):
+            with self.subTest(traditional):
+                self.assertEqual(self.bv.comparable(traditional), self.bv.comparable(simplified))
+        self.assertEqual(self.bv.comparable("裡面-5度"), "裡面負五度")
+        self.assertEqual(self.bv.comparable("跑了2公里"), self.bv.comparable("跑了兩公里"))
+        self.assertIn("公里", self.bv.comparable("跑了2公里面不改色"))
+        self.assertIn("鄰里", self.bv.comparable("邻里面积"))
 
 
 if __name__ == "__main__":

@@ -10845,7 +10845,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 | 元件 | `x.y` 形式的 ID 不在 catalog；整格沒有任何 catalog 的 ID | 合法 ID 旁邊還有 catalog 以外的文字（括號裡的說明、檔名、網址不算）；同一元件用 4 次以上（`media.*` 不算）；用了佔位元件 |
 | 實拍與照片（`media.*`） | 一鏡有兩個以上 media 主體（`media.archival-footage` 不算）；畫面描述寫了裁切、改比例、重新取景、拉伸，同一句卻沒寫誰要求的（「使用者／本人／客戶／委託人／業主（的）要求或同意」「Alex 要求」這類英文名字、「王老師的要求」這類帶稱謂的名字、「依 某某 要求／指示」都算；常設同意要在「常設」前面寫是誰的：「依使用者常設同意：…」「（使用者常設同意）」「依 Alex 常設同意」算，「依常設同意」「依先前的常設同意」「依常設之同意」不算；主體和常設之間可以寫時間（「依使用者 2026 年 12 月的常設同意」算），寫了「以外」「撤回」「撤銷」這類排除或收回的字不算；括號裡的逗號不切句；「不裁切」「無裁切」「不拉伸變形」「裁切：無」這類否定不算裁切；「非使用者要求」「未經使用者同意」不算同意）；素材依賴寫「無」（「無，…」也算）；用了 `media.archival-footage` 卻在屏顯文案、畫面描述、素材依賴都找不到明確的出處寫法：出處、來源：／來源加名稱或網址／來源頁、版權、授權：、©、credit、courtesy、畫面提供／提供：，或「畫面：」後面接英文名稱（「左畫面：發射塔」「光線來源在左」「素材：a.mp4」不算）。素材依賴整格是待補標記時，出處這條跟著待補規則走（`--draft` 時警告） | 播影片的 media 元件沒寫入出點：「入點」「出點」「原片 …」「整段」「定格」或原片的時間區間（`00:12–00:22`、`12.0s–22.0s`；寫在聲音檔或旁白後面的區間不算）都算；照片元件不必寫，`media.archival-footage` 只接照片元件時也不必 |
 | A-roll 旁白 | 寫「無」或用省略號 | — |
-| 中英文間距 | 旁白文案、屏顯文案（有引號時只看引號裡的字）裡中文貼著英文字母或數字、中間沒有半形空白（2027-01-02 起會擋；判斷和做片技能的 `spacing_check.py` 是同一段程式：行內程式碼、算式、`{{…}}`、hashtag 不算，網址、路徑、旗標、色碼只有內部不算、兩頭貼著中文照算）。補：`--fix-spacing`；放行：`--allow-tight "<原文>=<理由>"` 或規格旁的 `spacing-allow.txt` | 放行寫法有問題（沒有理由、不是「原文=理由」） |
+| 中英文間距 | 旁白文案、屏顯文案（有引號時只看引號裡的字）裡中文貼著英文字母或數字、中間沒有半形空白（2027-01-02 起會擋；判斷和做片技能的 `spacing_check.py` 是同一段程式：行內程式碼、算式、`{{…}}`、hashtag 不算（`@帳號` 是一般的字，後面接中文照算），網址、路徑、旗標、色碼只有內部不算、兩頭貼著中文照算）。補：`--fix-spacing`；放行：`--allow-tight "<原文>=<理由>"` 或規格旁的 `spacing-allow.txt` | 放行寫法有問題（沒有理由、不是「原文=理由」） |
 | 動效、轉場 | 出現 ms、ease、cubic-bezier 這類動畫參數 | — |
 | 反白閃屏 | 超過 2 次；兩次間隔不到 8s（轉場欄、元件、畫面描述、動效要點都算；同一鏡重複描述同一次不重複算，「不用反白閃屏」不算） | — |
 | TTS | 沒寫男聲或女聲；寫了但還是待定（含只寫一種、後面標待確認，或寫都可以） | 沒寫 `voice-reply` 路線；出現 voice ID |
@@ -11721,14 +11721,14 @@ SPANS = re.compile(
     r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
     r"|\{\{[^{}\n]*\}\}"                                                        # {{placeholder}}
     r"|\[\[[^\[\]\n]+\]\]"                                                      # [[wiki link]]
-    r"|(?<=\])\([^()\n]*\))"                                                    # the target of [a link](...) or ![a picture](...)
+    r"|(?<=\])\((?=[^()\n]*[/.#])[^()\n]*\))"                                   # the target of [a link](...): one with a / . or # in it
     rf"|(?P<loose>(?:https?://|www\.)[!#-&(-;=?-~{CJK}]+"                       # URL
     rf"|(?:~|\.{{1,2}})(?:/[{SEG}]+)+/?"                                        # path: ~/a ./a ../a
     rf"|(?<![A-Za-z0-9_.~/-])(?:/[{SEG}]+){{2,}}/?)"                            # path: /a/b
     rf"|(?P<rel>(?<![A-Za-z0-9_.~/@-])[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:/[{SEG}]+)+/?)"   # a/b: a path when it ends in .ext or /
     r"|(?P<unit>(?<![A-Za-z0-9_-])(?:--[A-Za-z][A-Za-z0-9_-]*|-(?:[A-Za-z][0-9]*|[a-z]{2,3})(?![A-Za-z0-9_-]))"   # command flag (-v -O2 -rf --strict)
     rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
-    r"|(?P<tag>(?<![\w&])[#@]\w+)")                                             # #hashtag, @handle
+    r"|(?P<tag>(?<![\w&])#\w+)")                                                # #hashtag: to the next space or mark. An @handle is a word like any other
 GOES_ON = "的了是在和與或及裡嗎呢吧啊就也都這那"
 EXT_END = re.compile(rf"\.(?=[0-9]{{0,4}}[A-Za-z])[A-Za-z0-9]{{1,5}}(?=$|[{CJK}])")
 FILE_END = re.compile(r"(?:/|\.(?=[0-9]{0,4}[A-Za-z])[A-Za-z0-9]{1,5})$")
@@ -11798,7 +11798,9 @@ def spacing_reason(why: str) -> bool:
     """A reason says why: at least 4 letters or characters (punctuation, digits and spaces are none), 3 of them
     different, and not a word that only holds the place (ok, TODO, n/a, 同上). spacing_check.py's rule."""
     letters = [c for c in str(why) if c.isalpha()]
-    return len(letters) >= 4 and len(set(letters)) >= 3 and "".join(letters).lower() not in NO_REASON
+    words = re.findall(r"[^\W\d_]+", str(why).lower())        # 「TODO 待補」: nothing but words that hold the place
+    return len(letters) >= 4 and len(set(letters)) >= 3 and "".join(letters).lower() not in NO_REASON \
+        and not all(w in NO_REASON for w in words)
 
 
 def spacing_allowances(lines) -> tuple[list[tuple[str, str]], list[str]]:
@@ -14819,7 +14821,7 @@ class SpacingTests(unittest.TestCase):
     def test_a_url_or_a_path_is_one_word_with_chinese_inside_and_a_hyphen_is_no_flag(self):
         """2027-01-02 追加與 N7：網址、路徑的豁免遇到中文字就停，--fix-spacing 會把空白插進連結裡；「中文-English的」被補成「中文 -English 的」。"""
         whole = ("<https://example.com/第3章>", "https://example.com/課程/第3章?x=1", "![圖](../素材/第3週/)", "[說明](docs/第3章.md)", "[[第3章筆記]]",
-                 "#第3週", "@王小明3號", "~/Documents/第3章/a.txt", "assets/第3章/bg.png", "frames/第3章.png")  # secret-scan: allow (made-up test value)
+                 "#第3週", "@arry.wu", "~/Documents/第3章/a.txt", "assets/第3章/bg.png", "frames/第3章.png")  # secret-scan: allow (made-up test value)
         sides = {"看https://example.com/課程/第3章?x=1的說明": "看 https://example.com/課程/第3章?x=1 的說明", "放在assets/第3章/bg.png裡": "放在 assets/第3章/bg.png 裡",
                  "打開docs/第3章.md的說明": "打開 docs/第3章.md 的說明", "AI/ML工具": "AI/ML 工具", "2026/12/31截止": "2026/12/31 截止",
                  "中文-English的": "中文-English 的", "加-v參數": "加 -v 參數"}
@@ -14851,6 +14853,22 @@ class SpacingTests(unittest.TestCase):
             with self.subTest(why=why):
                 self.assertEqual(cvs.spacing_allowances([f"第3家店 = {why}"])[0], [])
         self.assertEqual(cvs.spacing_allowances(["第3家店 = 招牌上就是這樣寫"])[0], [("第3家店", "招牌上就是這樣寫")])
+
+    def test_a_handle_is_a_word_and_a_link_target_has_a_slash_a_dot_or_a_hash(self):
+        """2027-01-02 第三輪複驗 M2、L2、L5：「@arry看更多AI工具」整句不報；「[1](第3章)的說明」不報；「TODO 待補」算理由。"""
+        cases = {"追蹤 @arry看更多AI工具": "追蹤 @arry 看更多 AI 工具", "，@Claude是第3個": "，@Claude 是第 3 個", "@王小明3號": "@王小明 3 號",
+                 "[1](第3章)的說明": "[1](第 3 章)的說明", "[音樂](用AI做的)": "[音樂](用 AI 做的)"}
+        for tight, right in cases.items():
+            with self.subTest(tight=tight):
+                self.assertEqual(cvs.fix(tight), right)
+                self.assertEqual(len(self.found(narr="今天開張，" + tight)), 1)
+        for text in ("我的 IG @arry.wu", "標籤 #AI工具 與 #第3週", "[跳](#第3章)", "![圖](第3章.png)"):
+            with self.subTest(text=text):
+                self.assertEqual(cvs.fix(text), text)
+        for why in ("TODO 待補", "待補，同上", "todo: tbd"):
+            with self.subTest(why=why):
+                self.assertFalse(cvs.spacing_reason(why))
+        self.assertTrue(cvs.spacing_reason("招牌上就是這樣寫"))
 
 
 def core_of(path: Path) -> str:

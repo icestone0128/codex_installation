@@ -2402,14 +2402,14 @@ SPANS = re.compile(
     r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
     r"|\{\{[^{}\n]*\}\}"                                                        # {{placeholder}}
     r"|\[\[[^\[\]\n]+\]\]"                                                      # [[wiki link]]
-    r"|(?<=\])\([^()\n]*\))"                                                    # the target of [a link](...) or ![a picture](...)
+    r"|(?<=\])\((?=[^()\n]*[/.#])[^()\n]*\))"                                   # the target of [a link](...): one with a / . or # in it
     rf"|(?P<loose>(?:https?://|www\.)[!#-&(-;=?-~{CJK}]+"                       # URL
     rf"|(?:~|\.{{1,2}})(?:/[{SEG}]+)+/?"                                        # path: ~/a ./a ../a
     rf"|(?<![A-Za-z0-9_.~/-])(?:/[{SEG}]+){{2,}}/?)"                            # path: /a/b
     rf"|(?P<rel>(?<![A-Za-z0-9_.~/@-])[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:/[{SEG}]+)+/?)"   # a/b: a path when it ends in .ext or /
     r"|(?P<unit>(?<![A-Za-z0-9_-])(?:--[A-Za-z][A-Za-z0-9_-]*|-(?:[A-Za-z][0-9]*|[a-z]{2,3})(?![A-Za-z0-9_-]))"   # command flag (-v -O2 -rf --strict)
     rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
-    r"|(?P<tag>(?<![\w&])[#@]\w+)")                                             # #hashtag, @handle
+    r"|(?P<tag>(?<![\w&])#\w+)")                                                # #hashtag: to the next space or mark. An @handle is a word like any other
 GOES_ON = "的了是在和與或及裡嗎呢吧啊就也都這那"
 EXT_END = re.compile(rf"\.(?=[0-9]{{0,4}}[A-Za-z])[A-Za-z0-9]{{1,5}}(?=$|[{CJK}])")
 FILE_END = re.compile(r"(?:/|\.(?=[0-9]{0,4}[A-Za-z])[A-Za-z0-9]{1,5})$")
@@ -2491,7 +2491,9 @@ def spacing_reason(shot: dict) -> str:
     or characters, 3 of them different, and not a word that only holds the place (ok, TODO, n/a, 同上)."""
     why = str(shot.get("spacing_ok") or "").strip()
     letters = [c for c in why if c.isalpha()]
-    return why if len(letters) >= 4 and len(set(letters)) >= 3 and "".join(letters).lower() not in NO_REASON else ""
+    words = re.findall(r"[^\W\d_]+", why.lower())             # 「TODO 待補」: nothing but words that hold the place
+    return why if len(letters) >= 4 and len(set(letters)) >= 3 and "".join(letters).lower() not in NO_REASON \
+        and not all(w in NO_REASON for w in words) else ""
 
 
 def spacing_note(shot: dict) -> str | None:
@@ -2564,12 +2566,15 @@ def spaced_token(token: str) -> str:
 
 def quoted_again(prompt: str, was: str, now: str) -> str:
     """`prompt` (a JSON string as written) with the sentence `was` replaced by `now` where it stands as a sentence of
-    its own: not where it is the inside of a longer English word or number (「用AI」 inside 「使用AIGC工具」)."""
+    its own: not where it is the inside of a longer English word or number (「用AI」 inside 「使用AIGC工具」, 「第3章」
+    inside 「第3章AI」), nor the name of a file or a folder (「第3章.png」, 「frames/第3章」, 「第3章/a.png」)."""
     out, last, at = [], 0, prompt.find(was)
     while at >= 0:
         end = at + len(was)
+        after, then = prompt[end:end + 1], prompt[end + 1:end + 2]
         inside = (LATIN_CHAR.match(was[0]) and at > 0 and LATIN_CHAR.match(prompt[at - 1])) or \
-                 (LATIN_CHAR.match(was[-1]) and end < len(prompt) and LATIN_CHAR.match(prompt[end]))
+                 (after and LATIN_CHAR.match(after)) or (after == "." and then and LATIN_CHAR.match(then)) or \
+                 after == "/" or prompt[at - 1:at] == "/"
         if inside:
             at = prompt.find(was, at + 1)
             continue
@@ -8448,7 +8453,7 @@ class SpacingTests(unittest.TestCase):
     def test_a_url_or_a_path_is_one_word_with_chinese_inside_and_a_hyphen_is_no_flag(self):
         """2027-01-02 追加與 N7：網址、路徑的豁免遇到中文字就停；「中文-English的」被補成「中文 -English 的」。"""
         whole = ("<https://example.com/第3章>", "https://example.com/課程/第3章?x=1", "![圖](../素材/第3週/)", "[說明](docs/第3章.md)", "[[第3章筆記]]",
-                 "#第3週", "@王小明3號", "~/Documents/第3章/a.txt", "assets/第3章/bg.png", "frames/第3章.png")  # secret-scan: allow (made-up test value)
+                 "#第3週", "@arry.wu", "~/Documents/第3章/a.txt", "assets/第3章/bg.png", "frames/第3章.png")  # secret-scan: allow (made-up test value)
         sides = {"看https://example.com/課程/第3章?x=1的說明": "看 https://example.com/課程/第3章?x=1 的說明", "放在assets/第3章/bg.png裡": "放在 assets/第3章/bg.png 裡",
                  "打開docs/第3章.md的說明": "打開 docs/第3章.md 的說明", "AI/ML工具": "AI/ML 工具", "2026/12/31截止": "2026/12/31 截止",
                  "中文-English的": "中文-English 的", "加-v參數": "加 -v 參數"}
@@ -8467,6 +8472,28 @@ class SpacingTests(unittest.TestCase):
                 code, found = self.plan(caption="打開Claude的設定", spacing_ok=why)
                 self.assertEqual(code, 1)
                 self.assertIn("太短或只是佔位的字", found[0])
+
+    def test_a_handle_is_a_word_and_a_file_name_in_the_prompt_is_not_the_sentence(self):
+        """2027-01-02 第三輪複驗 M2、L3、L5：「@arry看更多AI工具」整句不報；同一鏡 prompt 裡的檔名「第3章.png」被改成「第 3 章.png」、
+        「第3章AI」只補一半；「TODO 待補」算理由。"""
+        for tight, right in {"追蹤 @arry看更多AI工具": "追蹤 @arry 看更多 AI 工具", "，@Claude是第3個": "，@Claude 是第 3 個",
+                             "[音樂](用AI做的)": "[音樂](用 AI 做的)"}.items():
+            with self.subTest(tight=tight):
+                self.assertEqual(assemble_flow.fix(tight), right)
+                self.assertEqual(self.plan(caption=tight)[0], 1)
+        self.assertEqual(self.plan(caption="我的 IG @arry.wu 與 #AI工具"), (0, []))
+        again = lambda prompt: assemble_flow.quoted_again(prompt, "第3章", "第 3 章")  # noqa: E731
+        self.assertEqual(again('"file 第3章.png, she says 第3章"'), '"file 第3章.png, she says 第 3 章"')
+        self.assertEqual(again('"frames/第3章 and 第3章/a.png and 第3章AI"'), '"frames/第3章 and 第3章/a.png and 第3章AI"')
+        self.assertEqual(again('"旁白：第3章。"'), '"旁白：第 3 章。"')
+        path = self.write({"shots": [{"shot_id": "S01", "caption": "第3章", "prompt": "file 第3章.png shows 第3章", "first_frame": "frames/第3章.png"}]})
+        assemble_flow.fix_spacing_file(path)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["shots"][0],
+                         {"shot_id": "S01", "caption": "第 3 章", "prompt": "file 第3章.png shows 第 3 章", "first_frame": "frames/第3章.png"})
+        for why in ("TODO 待補", "待補，同上", "todo: tbd"):
+            with self.subTest(why=why):
+                self.assertEqual(assemble_flow.spacing_reason({"spacing_ok": why}), "")
+        self.assertEqual(assemble_flow.spacing_reason({"spacing_ok": "客戶指定的寫法"}), "客戶指定的寫法")
 
 
 if __name__ == "__main__":

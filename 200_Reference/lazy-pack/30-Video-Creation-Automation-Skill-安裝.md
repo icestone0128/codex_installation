@@ -1289,6 +1289,7 @@ scripts/validate_tool_evaluation.py
 tests/test_asset_sources_check.py
 tests/test_clip_inventory.py
 tests/test_frame_check.py
+tests/test_fx3_video_0102.py
 tests/test_fx_video_0102.py
 tests/test_gate_review_1230.py
 tests/test_keep_files.py
@@ -11069,7 +11070,7 @@ side (「打開 Claude Code 的設定」「第 3 章」), none beside full-width
 Chinese characters. No picture measurement sees a missing space, so this reads the words a film will show
 and lists every place where a Chinese character touches a Latin letter or a digit, in either order.
 
-    python3 spacing_check.py --project <film folder> [--fix | --fix-docs] [--allow-tight "<where>=<why>"] [--json]
+    python3 spacing_check.py --project <film folder> [--fix | --fix-docs] [--film-only] [--allow-tight "<where>=<why>"] [--json]
     python3 spacing_check.py --text <file> [--text <another>] [--fix]      # .md .txt .srt .vtt .html .json
 
 --project reads what reaches the film or goes out with it, below the folder (not in node_modules, .git, _prev,
@@ -11081,6 +11082,11 @@ words. Source material is not the film and is not read: the .html / .srt / .vtt 
 references/ reference/ refs/ research/ snapshots/ docs/ notes/ inbox/, and a page below assets/, unless a skill made
 the file (see --fix) or a page of the film mounts it (data-composition-src, <iframe src>). One NOTE names what was
 left unread; a saved article blocks no delivery. Check one of them anyway with --text.
+--film-only (what explainer_build.py build and hf_gate.py read): a HyperFrames film is index.html and what it mounts,
+so a page anywhere else that no skill made and no page of the film mounts (ref.html beside the film, a layout
+reference from layout_from_image.py) is not a frame of it: it goes into the same NOTE and blocks neither the build nor
+the render. Only in a folder that holds a page a skill made; without the flag such a page is read and blocks, as
+before: a film put together from pages captured one by one (an overlay page) mounts nothing.
 --text reads whole files (a title, a description, the words of a cover or a chapter list). Of a .json file it
 reads the strings under these keys only: text caption title subtitle dialogue heading label narration line (a path
 or an id under another key is not words on screen); a NOTE says so when another key holds a place.
@@ -11103,8 +11109,11 @@ and holds no letter or digit (「example.com/a/的設定」); any other Chinese 
 behind a link that ends in one, and 「AI/ML工具」 and 「2026/12/31截止」 are words with a slash, reported as before.
 
 Never reported: what stands inside `inline code`, $math$ (no Chinese inside: 「$100…$50」 is two prices),
-\\(math\\), {{placeholders}}, [[wiki links]], the target of a Markdown link or picture (`](...)`), #hashtags and
-@handles, and the two ends of those; in HTML <script>, <style>, <code>, <pre>,
+\\(math\\), {{placeholders}}, [[wiki links]], the target of a Markdown link or picture (`](...)` with a / . or #
+in it: 「[1](第3章)的說明」 is words in brackets, and is read; a .md file hides every target), and #hashtags with
+their two ends. A hashtag runs to the next space or mark, as the platforms read it (#AI工具). An @handle is a word
+like any other: 「@arry看更多」 is 「@arry 看更多」 (until 2027-01-02 the Chinese behind one went unread), and a handle
+of both Chinese and letters goes in data-verbatim or is let through with a reason. In HTML <script>, <style>, <code>, <pre>,
 <kbd>, <samp>, <var>, <math>, <rt>, <title>, elements whose class says katex / mathjax / code (a class name of
 its own: `code`, `code-block`, `inline-code`; not `qr-code-caption`), elements with the `hidden` attribute, and
 any element carrying `data-spacing-ignore` or `data-verbatim` (put it on words copied as given: a quotation, a
@@ -11138,7 +11147,7 @@ data-spacing-ignore / data-verbatim; or let it through with a reason:
 <where> is the words as they stand (「Node.js的框架」: every place inside those words, in any file), a file
 (`SCRIPT.md`, a whole file of words as given) or `file:line`. A file is named by the path this check prints
 (`sub/index.html`; `index.html` is the one at the top only). A reason says why: four letters or characters at the
-least, not `ok`, `TODO`, `n/a`, `同上`. An entry without one lets nothing through, and neither does one that matches
+least, not `ok`, `TODO`, `n/a`, `同上` or several of those in a row (`TODO 待補`). An entry without one lets nothing through, and neither does one that matches
 nothing or a spacing-allow.txt that is not UTF-8: each is said in a WARN line.
 
 Who calls it: code-animation-video's explainer_build.py build (fixes, then checks, at its end) and hf_gate.py
@@ -11174,14 +11183,14 @@ SPANS = re.compile(
     r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
     r"|\{\{[^{}\n]*\}\}"                                                        # {{placeholder}}
     r"|\[\[[^\[\]\n]+\]\]"                                                      # [[wiki link]]
-    r"|(?<=\])\([^()\n]*\))"                                                    # the target of [a link](...) or ![a picture](...)
+    r"|(?<=\])\((?=[^()\n]*[/.#])[^()\n]*\))"                                   # the target of [a link](...): one with a / . or # in it
     rf"|(?P<loose>(?:https?://|www\.)[!#-&(-;=?-~{CJK}]+"                       # URL
     rf"|(?:~|\.{{1,2}})(?:/[{SEG}]+)+/?"                                        # path: ~/a ./a ../a
     rf"|(?<![A-Za-z0-9_.~/-])(?:/[{SEG}]+){{2,}}/?)"                            # path: /a/b
     rf"|(?P<rel>(?<![A-Za-z0-9_.~/@-])[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:/[{SEG}]+)+/?)"   # a/b: a path when it ends in .ext or /
     r"|(?P<unit>(?<![A-Za-z0-9_-])(?:--[A-Za-z][A-Za-z0-9_-]*|-(?:[A-Za-z][0-9]*|[a-z]{2,3})(?![A-Za-z0-9_-]))"   # command flag (-v -O2 -rf --strict)
     rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
-    r"|(?P<tag>(?<![\w&])[#@]\w+)")                                             # #hashtag, @handle
+    r"|(?P<tag>(?<![\w&])#\w+)")                                                # #hashtag: to the next space or mark. An @handle is a word like any other
 GOES_ON = "的了是在和與或及裡嗎呢吧啊就也都這那"
 EXT_END = re.compile(rf"\.(?=[0-9]{{0,4}}[A-Za-z])[A-Za-z0-9]{{1,5}}(?=$|[{CJK}])")
 FILE_END = re.compile(r"(?:/|\.(?=[0-9]{0,4}[A-Za-z])[A-Za-z0-9]{1,5})$")
@@ -11322,7 +11331,9 @@ def reason_problem(why: str) -> str | None:
     letters = [c for c in str(why or "") if c.isalpha()]
     if not letters:
         return "沒有寫理由"
-    if "".join(letters).lower() in NO_REASON or len(letters) < REASON_LETTERS or len(set(letters)) < REASON_KINDS:
+    words = re.findall(r"[^\W\d_]+", str(why).lower())         # 「TODO 待補」「待補，同上」: nothing but words that hold the place
+    if "".join(letters).lower() in NO_REASON or all(w in NO_REASON for w in words) \
+            or len(letters) < REASON_LETTERS or len(set(letters)) < REASON_KINDS:
         return f"理由「{str(why).strip()}」太短或只是佔位的字（ok、TODO、n/a、同上這類不算；至少 {REASON_LETTERS} 個字，說明為什麼照原樣）"
     return None
 
@@ -11811,7 +11822,7 @@ def _material(parts) -> bool:
     return any(part.lower() in MATERIAL_FOLDERS for part in parts[:-1])
 
 
-def sorted_files(project: Path, whole_docs: bool = False) -> tuple[list[tuple[Path, bool, bool]], list[str]]:
+def sorted_files(project: Path, whole_docs: bool = False, film_only: bool = False) -> tuple[list[tuple[Path, bool, bool]], list[str]]:
     """([(file, read only the shown columns, a skill made it)], [files left unread: source material]) of a film folder.
 
     Read: what reaches the film or goes out with it. The pages a skill made (made_by_a_skill), any other page outside
@@ -11819,11 +11830,15 @@ def sorted_files(project: Path, whole_docs: bool = False) -> tuple[list[tuple[Pa
     mounts (data-composition-src, <iframe src>), every .srt / .vtt outside MATERIAL_FOLDERS, caption_groups.json and
     the script tables at the top. Left unread, and named: the .html / .srt / .vtt in the folders of source material
     (an article the person saved is not a frame of the film, and is nobody's to block a delivery on).
+    `film_only` (build and the render gate: a HyperFrames film is index.html and what it mounts): a page anywhere else
+    that no skill made and no page of the film mounts is left unread and named too (ref.html, layout/layout.html;
+    until 2027-01-02 it blocked every build and render). Only when the folder holds a page a skill made: without one
+    there is no film page to mount anything, and every page is read as before.
     `whole_docs`: a delivery folder. Everything in it goes out, so nothing is source material, and its .md and .txt
     files (a title, a description, a chapter list) are read whole."""
     project = Path(project)
     found, waiting = {}, {}                  # {file: (only the shown columns, made)}; pages in material folders
-    order = []
+    order, loose = [], []                    # loose: pages no skill made, outside the folders of source material
     for path, parts in _walk(project):
         low = path.name.lower()
         page, cues = low.endswith((".html", ".htm")), low.endswith((".srt", ".vtt"))
@@ -11831,6 +11846,8 @@ def sorted_files(project: Path, whole_docs: bool = False) -> tuple[list[tuple[Pa
             made = made_by_a_skill(path, project)
             aside = not whole_docs and not made and (_material(parts) or page and parts[0].lower() == ASSETS)
             (waiting if aside else found)[path] = (False, made)
+            if film_only and page and not made and not aside and not whole_docs:
+                loose.append(path)
         elif whole_docs and low.endswith((".md", ".txt")):
             found[path] = (False, False)
         elif path.name in DOCS and len(parts) == 1:
@@ -11838,6 +11855,9 @@ def sorted_files(project: Path, whole_docs: bool = False) -> tuple[list[tuple[Pa
         else:
             continue
         order.append(path)
+    if loose and any(made and f.suffix.lower() in (".html", ".htm") for f, (_, made) in found.items()):
+        for path in loose:                   # the film has its pages: another page is the film's only when one of them mounts it
+            waiting[path] = found.pop(path)
     queue = [f for f in found if f.suffix.lower() in (".html", ".htm")]
     while queue and waiting:                 # a page of the film mounts one of them: that one is the film's too
         page = queue.pop()
@@ -11898,12 +11918,13 @@ NOT_MADE = ("不是技能自己寫出來的位置（index.html、compositions/�
             "是自己寫的字就 --text <檔> --fix，照抄的原文就標 data-verbatim 或寫理由放行")
 
 
-def check(project: Path | None = None, texts=(), whole_docs: bool = False, allow=(), fix_what: str = "", prefix: str = "") -> Result:
+def check(project: Path | None = None, texts=(), whole_docs: bool = False, allow=(), fix_what: str = "", prefix: str = "",
+          film_only: bool = False) -> Result:
     """Read a film folder and / or whole files. `allow`: [(where, why)] on top of the project's spacing-allow.txt.
     `fix_what`: "" (change nothing), "made" (what a skill made in the project: made_by_a_skill(); and every file in
     `texts`) or "all" (also the script tables and subtitle files of the project). `texts`: files, or (file, the name
     to print). `prefix`: put before the name of every file of the project (a delivery folder read as `out/`), so that
-    what is printed is what an entry of `allow` has to name."""
+    what is printed is what an entry of `allow` has to name. `film_only`: see sorted_files()."""
     result = Result()
     entries = list(allow)
     files: list[tuple[Path, str, bool, bool, bool]] = []     # (file, name, only the shown columns, --fix may change it, named by hand)
@@ -11913,7 +11934,7 @@ def check(project: Path | None = None, texts=(), whole_docs: bool = False, allow
         roots = [project]
         own, result.bad_allow = read_allow(project)
         entries += own
-        listed, result.skipped = sorted_files(project, whole_docs)
+        listed, result.skipped = sorted_files(project, whole_docs, film_only)
         files += [(path, prefix + path.relative_to(project).as_posix(), columns, fix_what == "all" or fix_what == "made" and made, False)
                   for path, columns, made in listed]
         result.skipped = [prefix + name for name in result.skipped]
@@ -12014,8 +12035,8 @@ def passed_lines(result: Result, allowed: bool = True) -> list[str]:
     out += [f"NOTE  {line}" for line in result.notes]
     if result.skipped:
         more = f"…共 {len(result.skipped)} 個" if len(result.skipped) > LISTED else ""
-        out.append(f"NOTE  沒有檢查也沒有改的參考檔（在 planning/、sources/、assets/ 這類放素材的資料夾，不是成片的畫面；"
-                   f"成片會用到的就 --text <檔>）：{'、'.join(result.skipped[:LISTED])}{more}")
+        out.append(f"NOTE  沒有檢查也沒有改的參考檔（在 planning/、sources/、assets/ 這類放素材的資料夾；build 與算圖關卡另外包含不是技能寫的、"
+                   f"成片的頁面也沒有掛載的頁面：不是成片的畫面；成片會用到的就 --text <檔>）：{'、'.join(result.skipped[:LISTED])}{more}")
     return out
 
 
@@ -12027,6 +12048,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fix-docs", action="store_true", help="--fix, and also the script tables and subtitle files of the project (when the skill wrote them)")
     ap.add_argument("--allow-tight", action="append", default=[], metavar="WHERE=WHY",
                     help="let a place through as it stands, with a reason: the words, a file, or file:line (repeatable)")
+    ap.add_argument("--film-only", action="store_true",
+                    help="read the pages as build and the render gate do: a page no skill made and no page of the film mounts is named, not read")
     ap.add_argument("--warn-only", action="store_true", help="list only: exit 0 whatever is found")
     ap.add_argument("--strict", action="store_true", help="kept for older calls: blocking is the default now")
     ap.add_argument("--json", action="store_true")
@@ -12037,7 +12060,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"STOP: {a.project} is not a folder", file=sys.stderr)
         return 2
     given, wrong = parse_allow(a.allow_tight, "--allow-tight ")
-    result = check(a.project, a.text, allow=given, fix_what="all" if a.fix_docs else "made" if a.fix else "")
+    result = check(a.project, a.text, allow=given, fix_what="all" if a.fix_docs else "made" if a.fix else "", film_only=a.film_only)
     result.bad_allow = wrong + result.bad_allow
     rows = result.rows
     if a.json:
@@ -13296,6 +13319,64 @@ class WithoutPictures(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_FRAME_CHECK_PY_2D1794D4BF
+
+# video-creation-automation/tests/test_fx3_video_0102.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_fx3_video_0102.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_fx3_video_0102.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_FX3_VIDEO_0102_PY_07E3DB370A'
+"""2027-01-02 第三輪複驗（rv7-video），這個技能用到的部分，每一項改之前都會失敗：M3 專案裡沒被成片掛載、也不是技能寫的頁面
+擋住 build 與算圖（這個技能的讀法不變：一頁一頁擷取的疊層頁沒有誰掛載誰，照舊都讀）；M2 @帳號後面整句中文不報。spacing_check.py 和 code-animation-video 的那一支逐位元相同。全部是假資料。"""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import spacing_check as sc  # noqa: E402
+
+
+class ThirdReview(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.p = Path(tmp.name).resolve()
+
+    def put(self, name, text):
+        path = self.p / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_an_overlay_page_nobody_mounts_is_still_read_here(self):
+        self.put("index.html", '<div data-composition-id="main"><p>第 3 章</p><iframe src="mounted.html"></iframe></div>')
+        self.put("overlay.html", "<p>疊層頁第3章</p>")
+        self.put("mounted.html", "<p>掛載的頁面第5章</p>")
+        self.assertEqual(sorted({row["file"] for row in sc.check(self.p).rows}), ["mounted.html", "overlay.html"])
+        found = sc.check(self.p, film_only=True)                 # the reading of code-animation-video's build and render gate
+        self.assertEqual(sorted({row["file"] for row in found.rows}), ["mounted.html"])
+        self.assertEqual(found.skipped, ["overlay.html"])
+        self.assertTrue(any("overlay.html" in line for line in sc.passed_lines(found)))
+
+    def test_a_folder_without_a_film_page_is_read_whole(self):
+        self.put("overlay.html", "<p>只有這一頁第3章</p>")
+        self.assertEqual(sorted({row["file"] for row in sc.check(self.p).rows}), ["overlay.html"])
+
+    def test_the_sentence_behind_a_handle_is_read(self):
+        self.assertEqual(sc.fix("追蹤 @arry看更多AI工具"), "追蹤 @arry 看更多 AI 工具")
+        self.assertEqual(sc.find("我的 IG @arry.wu 與 #AI工具"), [])
+
+    def test_the_file_is_the_same_in_both_skills(self):
+        other = SKILL.parent / "code-animation-video" / "scripts" / "spacing_check.py"
+        if other.is_file():
+            self.assertEqual(other.read_bytes(), (SCRIPTS / "spacing_check.py").read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_FX3_VIDEO_0102_PY_07E3DB370A
 
 # video-creation-automation/tests/test_fx_video_0102.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_fx_video_0102.py")"

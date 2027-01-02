@@ -1377,6 +1377,7 @@ tests/test_field_test_t7_t9.py
 tests/test_fixall_0101.py
 tests/test_follow_face.py
 tests/test_font_widths.py
+tests/test_fx3_video_0102.py
 tests/test_fx_video_0102.py
 tests/test_gate_review4.py
 tests/test_gate_review_1230.py
@@ -1558,7 +1559,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.12.11"
+  version: "1.12.12"
   last-updated: "2027-01-02"
 ---
 
@@ -1828,7 +1829,7 @@ draft and final folders and document the route before writing files.
      `--video` 給剪好的成片。它也逐段比對文字，整串錯位或大量改寫會擋下；仍要抽查畫面對字幕；
    - 排版檢查 `scripts/subtitle_lint.py <clean.srt> --vocab <詞彙表>` 要回 0（指名的風格不放標點
      或一段一行時加 `--punct none`、`--single-line`；要燒進 9:16 的字幕固定加 `--single-line`），WARN 逐條看過；
-   - **字幕關卡（必過）**：上面三件事（確認表、驗證、排版）最後用 `scripts/subtitle_gate.py <clean.srt> --raw <vocab.srt> --video <成片> --vocab <詞彙表> --fix-spacing`（`--fix-spacing` 先把中文和英文、數字之間缺的半形空白補進校稿後的這一份，原始轉錄不動；2027-01-02 起沒補就不過，照抄的原文用 `--allow-tight "<原文或 段N>=<理由>"`，細節見 `references/audio-subtitle.md`）
+   - **字幕關卡（必過）**：上面三件事（確認表、驗證、排版）最後用 `scripts/subtitle_gate.py <clean.srt> --raw <vocab.srt> --video <成片> --vocab <詞彙表> --fix-spacing`（`--fix-spacing` 先把中文和英文、數字之間缺的半形空白補進校稿後的這一份，原始轉錄不動；只懂 SRT，`.vtt`、`.ass` 會在寫檔前停下；2027-01-02 起沒補就不過，照抄的原文用 `--allow-tight "<原文或 段N>=<理由>"`，細節見 `references/audio-subtitle.md`）
      一次跑完，結束碼 0 才會在字幕旁留通過紀錄；燒字幕與放進交付資料夾的腳本都認這份紀錄，沒有就停（結束代碼 6／3）。
      字幕之後每改一次字都要重跑。舊專案第一次會被擋，照它印的那一行補跑。帶了 `--raw` 才算比對過原稿（交付要這一層）；
      不帶只查結構，可以燒、不能直接交付。帶原稿沒過時修字幕，不可以改成不帶原稿重跑（會被拒絕，細則見〈Common Commands〉）；
@@ -2537,10 +2538,10 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_lint.
    中英文間距**先自動補、再過關卡**：校稿後的這一份（`clean.srt`、要燒或要交付的那一份）跑 `subtitle_lint.py <clean.srt> --fix-spacing`，
    或直接在下面的字幕關卡加 `--fix-spacing`（開跑前先補，紀錄記的是補好之後的內容）。它只在會報的交界插一個半形空白：
    序號、時間碼、`<i>`／`{\an8}` 這類標記、換行與其餘位元組不變，原檔在旁邊留一份；`*.raw.srt` 這類原始轉錄、`--raw` 給的那一份
-   與英文字幕不補（以 2 停下）。照抄的原文（歌詞、引文、品牌自己的寫法）不補，逐條寫理由照原樣：
+   與英文字幕不補（以 2 停下）。它只懂 SRT：副檔名不是 `.srt`（`.vtt`、`.ass`）、內容是 WebVTT 或 ASS、或時間碼不是 SRT 的寫法時，在寫檔之前以 2 停下並說明，檔案不動（先轉成 SRT，或把時間碼改好）。照抄的原文（歌詞、引文、品牌自己的寫法）不補，逐條寫理由照原樣：
    `--allow-tight "<原文或 段N>=<理由>"`（可重複），或字幕旁的 `spacing-allow.txt` 一行一條「原文或 段N = 理由」；理由至少 4 個字，
    `ok`、`TODO`、`同上` 這類不算，沒對到任何一處會印 `[WARN]`。判斷和做片技能的 `spacing_check.py` 是同一段程式
-   （`3D`、`MP4`、`1080p` 的內部不算，網址、路徑、`#標籤` 裡面不算）。補上的空白不算字數（`--max-units`、顯示時間照舊），對原稿的比對也不看空白；
+   （`3D`、`MP4`、`1080p` 的內部不算，網址、路徑、`#標籤` 裡面不算；`@帳號` 是一般的字，後面接中文照報）。補上的空白不算字數（`--max-units`、顯示時間照舊），對原稿的比對也不看空白；
    但燒錄時它有寬度（約四分之一個字），剛好塞滿一行的字幕補完可能多折一行，燒錄腳本的行數檢查會說，那時回去重切那一段。
    已經燒好的片之後才補字幕檔，外掛字幕會和燒進去的字不同、關卡紀錄也對不上：補空白要在燒錄之前。風格規定不放標點時加 `--punct none`，一段一行時加 `--single-line`，這兩項才會擋。
    書名號被斷在兩段時段數已經固定：兩段的書名號都拿掉，或回 `semantic_subtitles.py` 重切。
@@ -2559,7 +2560,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.
 
    - 確認表不必指名：它在字幕的資料夾與上兩層找 `term-review.md`，找得到就用 `review_subtitle_terms.py --check` 判讀，沒填就不過；
      找不到才略過這一關（紀錄裡寫明沒查）。`--punct`、`--single-line`、`--max-units`、`--fail-over`、`--intro`、`--no-text-check`、`--allow-tight` 原樣帶給後面兩支；
-     `--fix-spacing` 在三關之前先把中英文之間缺的半形空白補進這份字幕（見上一步），沒補、也沒寫理由放行的緊貼處會讓排版這一關不過。
+     `--fix-spacing` 在三關之前先把中英文之間缺的半形空白補進這份字幕（見上一步；參數有問題、被拒絕降級或換原稿時不寫檔，三關開跑前才寫，所以後面有一關沒過時字幕已經是補好的那一份、原檔在旁邊），沒補、也沒寫理由放行的緊貼處會讓排版這一關不過。
    - 任何一關沒過都回 1 並列出是哪一關，其餘的照樣跑完。通過後字幕每改一次字都要重跑：雜湊對不上，紀錄就不算數。
    - 兩支燒錄腳本與 `outputs.py copy … --book` 都看這份紀錄，沒有就停。同樣內容的字幕複製到上一層（`<video-id>.srt`）不必重跑。
    - 沒有改字前那一份的字幕（舊專案、切好的 `short.srt`、別人交來的定稿）不給 `--raw`，只查結構、時間與排版（紀錄的 level 是 structure：可以燒，
@@ -3672,7 +3673,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
   同一段聲音編成 PCM、AAC、MP3 判斷相同（2027-01-02 起：有損編碼先把洞的兩頭往外對準到殘響結束，再量緊貼的 20 毫秒；
   之前 50 毫秒的淡出或噪音閘在 AAC、MP3 會被當成切斷）。判斷看的是緊貼洞那 20 毫秒的音量，不是有沒有淡出：50 毫秒的淡出
   在一般音量的講話或雜訊上算停頓（量到 −35 到 −38 dBFS，離門檻不到 3 dB），在大聲的聲音上（振幅 0.3 以上的單音，量到 −26 到 −34 dBFS）
-  各種編碼都判切斷；淡出 0.1 秒以上才是各種音量都算停頓。已知差異：Opus 的硬切抓不到（殘響長 0.2–0.3 秒，和噪音閘分不出來）；
+  各種編碼都判切斷。淡出越長、可以越大聲（線性淡出的單音）：0.1 秒到振幅 0.2 算停頓、0.3 起判切斷；0.2 秒到 0.3；0.3 秒到 0.5
+  都算停頓。已知差異：Opus 的硬切抓不到（殘響長 0.2–0.3 秒，和噪音閘分不出來）；
   48k 這類低位元率 AAC 裡 20 毫秒上下的淡出算停頓、PCM 算切斷；音量離 −35 dBFS 門檻 2 dB 以內的也可能不同。
 - 來源的聲音比畫面早結束超過 1 秒時印 `[WARN] 原片的聲音比畫面短 …`：後面補的是靜音（有配樂時只剩配樂），照樣做出來；
   不是故意的就回頭查來源或剪接（聲音比畫面長本來就有 `[WARN]`）。
@@ -11079,9 +11081,13 @@ def edge_levels(video: Path, start: float, end: float, lossy: bool = False) -> t
     2027-01-02 前是「往外最多 30 毫秒有一格夠大聲就算」，50 毫秒的淡出（噪音閘）在 AAC、MP3 會被當成切斷，PCM 不會。
     看的是音量，不是有沒有淡出：緊貼洞的 EDGE_WINDOW 秒兩邊都還高於 CUT_OFF_DB 就是切斷。所以很短的淡出只在聲音不大時算停頓——
     50 毫秒的淡出，一般音量的講話或雜訊量到 −35 到 −38 dBFS（算停頓，離門檻 0–3 dB）；大聲的聲音（振幅 0.3 以上的單音）量到
-    −26 到 −34 dBFS，五種編碼都判切斷。淡出 0.1 秒以上，實測到振幅 0.5 的單音都算停頓（測試 test_a_short_fade_of_a_loud_sound…）。
+    −26 到 −34 dBFS，五種編碼都判切斷。淡出越長、可以越大聲：線性淡出的單音（淡出算到取樣點、洞不對齊音框，PCM、AAC 128k／48k、
+    MP3 相同），50 毫秒到振幅 0.1 算停頓、0.15 起判切斷；0.1 秒到振幅 0.2 算停頓、0.3 起判切斷；0.2 秒到 0.3 算停頓、0.5 判切斷；
+    0.3 秒到 0.5 都算停頓（測試 test_how_loud_a_fade_may_be…）。2027-01-02 前這裡寫「淡出 0.1 秒以上到振幅 0.5 都算停頓」，那是
+    測試的淡出每個音框才算一次、剛好對到洞的起點量出來的，不成立。
     已知差異：Opus 的殘響長 0.2–0.3 秒、慢慢收掉，和「噪音閘先壓到很小聲再靜音」分不出來，所以 Opus 的硬切抓不到（當成停頓）；低位元率 AAC（48k）的殘響會蓋住 20 毫秒上下的淡出尾巴，這種淡出在它那裡算
-    停頓、在 PCM 算切斷；音量離門檻 2 dB 以內的硬切也可能不同。
+    停頓、在 PCM 算切斷；音量離門檻 2 dB 以內的硬切也可能不同（很大聲的白雜訊〔振幅 0.6〕在 48k AAC 硬切，洞前面那一邊只量到
+    −31 到 −35 dBFS，就在門檻上，可能抓不到）。
     零的那一段不到 QUIET_MIN 的一半時回 None（只是小聲，不是洞）。和 check_render.py 的 edge_levels 同一組條件。"""
     reach = EDGE_WINDOW + EDGE_SMEAR + EDGE_LEAD + 0.01
     first = max(0.0, start - reach)
@@ -15525,7 +15531,9 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py
   3. 排版：subtitle_lint.py（--vocab、--punct、--single-line、--max-units、--fail-over、--pair、--allow-tight 原樣帶過去）。
      2027-01-02 起，中文貼著英文或數字、中間沒有半形空白（「打開Claude」「第3章」）這一關會擋：加 --fix-spacing，開跑前先補進
      這份字幕（只動文字行，時間碼、序號、標記不變，原檔留一份；--raw 那份、英文字幕、檔名帶 raw 的原始轉錄不補），紀錄記的
-     是補好之後的內容；照抄的原文用 --allow-tight "<原文或 段N>=<理由>" 或字幕旁的 spacing-allow.txt 照原樣（理由留在紀錄的
+     是補好之後的內容。它只懂 SRT：不是 SRT 的字幕（.vtt、.ass、時間碼不是 SRT 寫法）在寫檔之前以 2 停下，沒有跑、沒有寫紀錄。
+     補好的內容在參數檢查、拒絕降級、拒絕換原稿都過了之後、三關開跑之前才寫進檔案（被拒絕時字幕不動）；三關要讀檔案本身，
+     所以寫在它們前面：後面有一關沒過時，字幕已經是補好的那一份（只多空白，原檔在旁邊的 *.before-<時間>.srt），紀錄記的是沒過。照抄的原文用 --allow-tight "<原文或 段N>=<理由>" 或字幕旁的 spacing-allow.txt 照原樣（理由留在紀錄的
      排版選項裡）。只差空白的改動不影響對原稿的比對。
 
 比對到哪一層（紀錄的 level；--status 會印，--require 指定至少要哪一層，預設最嚴的 raw）：
@@ -15669,10 +15677,10 @@ def find_record(srt: Path) -> tuple[dict | None, Path | None]:
     return note, place
 
 
-def earlier_runs(srt: Path) -> list[dict]:
+def earlier_runs(srt: Path, digest: str | None = None) -> list[dict]:
     """這份內容（同雜湊）以前每一次跑關卡的摘要：各紀錄本身、各紀錄記下的最高層級（strictest，不會被擠掉），
-    加上各紀錄 history 裡同雜湊、真的跑過的那幾筆。"""
-    digest = sha256(srt)
+    加上各紀錄 history 裡同雜湊、真的跑過的那幾筆。digest：內容還沒寫進檔案時（--fix-spacing 算好、還沒寫）給它的雜湊。"""
+    digest = digest or sha256(srt)
     runs = []
     for note, place in neighbours(srt):
         if note.get("sha256") == digest:
@@ -15895,18 +15903,21 @@ def main(argv: list[str] | None = None) -> int:
         print("[ERR] --fix-spacing 只補校稿後要交付或燒錄的中文字幕：英文字幕（--pair）、檔名帶 raw 的原始轉錄、"
               "和 --raw 同一個檔的都不補，沒有跑、沒有寫紀錄。", file=sys.stderr)
         return 2
-    if args.fix_spacing:                     # 先補再算雜湊：紀錄記的是補好之後的這一份
+    fixed = None
+    if args.fix_spacing:                     # 先算好補完的內容與它的雜湊（紀錄記的是補好之後的這一份）；過了下面的拒絕才寫檔
         try:
             allow = subtitle_lint.SpacingAllow(subtitle_lint.parse_allow(args.allow_tight)[0] + subtitle_lint.read_allow(args.srt)[0])
-            done = subtitle_lint.fix_spacing_file(args.srt, allow)
+            fixed = subtitle_lint.spacing_fixed(args.srt, allow)
+        except subtitle_lint.NotSrt as exc:
+            print("[ERR] " + subtitle_lint.NOT_SRT_SAID.format(why=exc) + "沒有跑、沒有寫紀錄。", file=sys.stderr)
+            return 2
         except (OSError, UnicodeDecodeError) as exc:
             print(f"[ERR] 補不了空白，字幕要是讀得到、寫得進去的 UTF-8 文字檔：{exc}", file=sys.stderr)
             return 2
-        if done:
-            print(f"[FIXED] {args.srt.name}：補了 {done} 處半形空白（只動文字行；原檔留了一份在旁邊）")
+        fixed = fixed if fixed[1] else None
     try:
         good, bad = read_blocks(args.srt)
-        digest = sha256(args.srt)
+        digest = hashlib.sha256(fixed[0].encode("utf-8")).hexdigest() if fixed else sha256(args.srt)
         base = args.raw or args.pair
         base_digest = sha256(base) if base else None
     except (OSError, UnicodeDecodeError) as exc:
@@ -15927,7 +15938,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"交付時用 outputs.py 的 --allow-unchecked 寫明。", file=sys.stderr)
             return 2
     level = "pair" if args.pair else ("structure" if args.raw is None else ("timing" if args.no_text_check else "raw"))
-    before = earlier_runs(args.srt)
+    before = earlier_runs(args.srt, digest)
     higher = max((run for run in before if RANK.get(run.get("level"), 0) > RANK[level]),
                  key=lambda run: (RANK[run["level"]], str(run.get("at"))), default=None)
     if higher is not None and lowering is None:
@@ -15949,6 +15960,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[WARN] 這份字幕以前是拿另一份原稿比的（{'、'.join(other_raw)}），這次換成 {base.name}：確認這份才是改字前的那份。"
               "兩次的原稿雜湊都留在紀錄裡。", file=sys.stderr)
 
+    if fixed:                                # 三關讀的是檔案本身：現在才寫
+        try:
+            done = subtitle_lint.fix_spacing_file(args.srt, fixed=fixed)
+            digest = sha256(args.srt)
+        except OSError as exc:
+            print(f"[ERR] 補不了空白，字幕要是寫得進去的檔：{exc}", file=sys.stderr)
+            return 2
+        print(f"[FIXED] {args.srt.name}：補了 {done} 處半形空白（只動文字行；原檔留了一份在旁邊）")
     failed: list[str] = []
     steps: list[dict] = []
     if not good or bad:
@@ -16935,9 +16954,11 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_lint.py
 - 給了 --max-units 又加 --fail-over 而有一段超過長度（沒加 --fail-over 只提醒）；
 - 給了 --pair：段數或時間碼和中文不同、英文裡還有中文字。
 - 中文貼著英文或數字、中間沒有半形空白（「打開Claude」「第3章」；2027-01-02 起擋，之前只提醒）。每一處都列。判斷和做片技能
-  的 spacing_check.py 是同一段程式：3D、MP4、1080p 這類詞的內部不算，網址、路徑、`程式碼`、#標籤、@帳號裡面不算。三個出口：
+  的 spacing_check.py 是同一段程式：3D、MP4、1080p 這類詞的內部不算，網址、路徑、`程式碼`、#標籤裡面不算（標籤到下一個空白
+  或標點為止）；@帳號是一般的字，後面接中文照報（「@arry看更多」要寫成「@arry 看更多」）。三個出口：
   --fix-spacing 直接補進這份字幕（只在會報的交界插一個半形空白；序號、時間碼、標記、換行與其餘位元組不變，原檔留一份；
-  檔名帶 raw 的原始轉錄不補，以 2 停下）；--allow-tight "<原文或 段N>=<理由>"（可重複；理由至少 4 個字，ok、TODO、同上這類不算）；
+  檔名帶 raw 的原始轉錄不補，以 2 停下）。它只懂 SRT：副檔名不是 .srt（.vtt、.ass…）、內容是 WebVTT 或 ASS、讀不出任何一段
+  SRT 時間碼、或有一行時間碼不是 SRT 的寫法（00:00:01,000 --> 00:00:02,500）時，在寫檔之前以 2 停下，檔案不動；--allow-tight "<原文或 段N>=<理由>"（可重複；理由至少 4 個字，ok、TODO、同上這類不算）；
   或字幕旁的 spacing-allow.txt 一行一條「原文或 段N = 理由」。補上的空白不算字數（--max-units 與顯示時間照舊），
   但燒錄時它有寬度（約四分之一個字）：剛好塞滿一行的字幕補完可能多折一行，燒錄腳本的行數檢查會說。
 只提醒（[WARN]，不影響結束代碼）：孤字、超過 --max-units 的長度、
@@ -16992,12 +17013,15 @@ LIST_NUMBER = re.compile(r"^\s*(?:\d{1,2}|[A-Za-z]|[一二三四五六七八九�
 SHOWN = 15                 # 每一種問題最多列幾段
 TIGHT = "中文和英文、數字之間沒有半形空白"
 ALLOW_FILE = "spacing-allow.txt"   # 字幕旁：一行一條「原文或 段N = 理由」，# 開頭是註解（和做片技能的 spacing_check.py 同一種寫法）
+TIME_LINE = re.compile(r"^\s*\ufeff?\s*(?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3}\s*-->")   # 時間行（SRT 或 VTT 的寫法）；「A-->B」「3 --> 4 步」是字
+OTHER_FORMAT = re.compile(r"\[(?:Script Info|V4\+? Styles|Events)\]", re.I)      # ASS／SSA 的段落名
+CUE_KEY = re.compile(r"#\s*\d+\s*=")                            # 放行的位置寫成「#2」：第 2 段
 RAW_NAME = re.compile(r"(?:^|[._-])raw(?:[._-]|$)", re.I)      # 原始轉錄的檔名（<id>.raw.srt）：--fix-spacing 不動它
 CUE_TAG = re.compile(r"<[^<>\n]*>|\{\\[^{}\n]*\}")             # <i>、<c.yellow>、{\an8}：不是字
 NO_REASON = frozenset("ok okay todo tbd tba na none null nil fixme wip test temp why reason because yes same ditto "
                       "同上 如上 同前 略 無 沒有 待補 待定 待填 理由 原因 不知道 測試 隨便".split())
 
-# 判斷規則和做片技能的 spacing_check.py 是同一段程式（測試會比對）：行內程式碼、算式、{{…}}、#標籤、@帳號不算，
+# 判斷規則和做片技能的 spacing_check.py 是同一段程式（測試會比對）：行內程式碼、算式、{{…}}、#標籤不算（@帳號是一般的字），
 # 網址、路徑、旗標、色碼只有內部不算，3D、MP4、1080p 這類詞的內部不是交界。
 # --- spacing core: the same text in spacing_check.py, check_video_spec.py and assemble_flow.py ---
 CJK = "\u3005\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f\U00030000-\U0003134f"
@@ -17012,14 +17036,14 @@ SPANS = re.compile(
     r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
     r"|\{\{[^{}\n]*\}\}"                                                        # {{placeholder}}
     r"|\[\[[^\[\]\n]+\]\]"                                                      # [[wiki link]]
-    r"|(?<=\])\([^()\n]*\))"                                                    # the target of [a link](...) or ![a picture](...)
+    r"|(?<=\])\((?=[^()\n]*[/.#])[^()\n]*\))"                                   # the target of [a link](...): one with a / . or # in it
     rf"|(?P<loose>(?:https?://|www\.)[!#-&(-;=?-~{CJK}]+"                       # URL
     rf"|(?:~|\.{{1,2}})(?:/[{SEG}]+)+/?"                                        # path: ~/a ./a ../a
     rf"|(?<![A-Za-z0-9_.~/-])(?:/[{SEG}]+){{2,}}/?)"                            # path: /a/b
     rf"|(?P<rel>(?<![A-Za-z0-9_.~/@-])[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:/[{SEG}]+)+/?)"   # a/b: a path when it ends in .ext or /
     r"|(?P<unit>(?<![A-Za-z0-9_-])(?:--[A-Za-z][A-Za-z0-9_-]*|-(?:[A-Za-z][0-9]*|[a-z]{2,3})(?![A-Za-z0-9_-]))"   # command flag (-v -O2 -rf --strict)
     rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
-    r"|(?P<tag>(?<![\w&])[#@]\w+)")                                             # #hashtag, @handle
+    r"|(?P<tag>(?<![\w&])#\w+)")                                                # #hashtag: to the next space or mark. An @handle is a word like any other
 GOES_ON = "的了是在和與或及裡嗎呢吧啊就也都這那"
 EXT_END = re.compile(rf"\.(?=[0-9]{{0,4}}[A-Za-z])[A-Za-z0-9]{{1,5}}(?=$|[{CJK}])")
 FILE_END = re.compile(r"(?:/|\.(?=[0-9]{0,4}[A-Za-z])[A-Za-z0-9]{1,5})$")
@@ -17106,7 +17130,8 @@ def spacing_reason_problem(why: str) -> str | None:
     letters = "".join(c for c in str(why or "") if c.isalpha())
     if not letters:
         return "沒有寫理由"
-    if letters.lower() in NO_REASON or outputs.reason_problem(why):
+    words = re.findall(r"[^\W\d_]+", str(why).lower())          # 「TODO 待補」「待補，同上」：每個詞都只是佔位
+    if letters.lower() in NO_REASON or all(word in NO_REASON for word in words) or outputs.reason_problem(why):
         return f"理由「{str(why).strip()}」太短或只是佔位的字（ok、TODO、n/a、同上這類不算；至少 4 個字，說明為什麼照原樣）"
     return None
 
@@ -17116,7 +17141,7 @@ def parse_allow(lines, source: str = "") -> tuple[list[tuple[str, str]], list[st
     good, bad = [], []
     for raw in lines:
         line = str(raw).strip()
-        if not line or line.startswith("#"):
+        if not line or line.startswith("#") and not CUE_KEY.match(line):    # 「#2 = 理由」是第 2 段的放行，不是註解
             continue
         key, mark, why = line.rpartition("=")
         key, why = key.strip(), why.strip()
@@ -17196,17 +17221,42 @@ def check_spacing(cues, allow: SpacingAllow, findings: Findings) -> None:
             findings.fail(TIGHT, f"段 {number}「{words[a:b].strip()}」→「{fixed.strip()}」".replace("\n", " "))
 
 
-def fix_spacing_file(path: Path, allow: SpacingAllow | None = None) -> int:
-    """把缺的半形空白補進字幕檔，回傳補了幾處。只動字幕的文字行，而且只在會報的交界插入一個空白：序號、時間碼、標記、
-    換行（CRLF 照舊）、BOM 與其餘位元組不變；寫了理由放行的不補。原檔照 outputs.save_text 的規矩先留一份。"""
+class NotSrt(ValueError):
+    """--fix-spacing 只懂 SRT：這份不是，沒有動它。"""
+
+
+def not_srt(path: Path, text: str) -> str | None:
+    """這份字幕為什麼不能交給 --fix-spacing（回 None 就是可以）。只看得懂 SRT：WebVTT 的檔頭、NOTE、STYLE 與段名，ASS 的
+    Style、Dialogue 欄位都不是字幕文字，照 SRT 讀會在樣式名、字型名、選擇器裡插空白。"""
+    kind = Path(path).suffix.lower()
+    head = text.lstrip("\ufeff \t\r\n")
+    times = [(n, line.strip()) for n, line in enumerate(text.split("\n"), 1) if TIME_LINE.match(line)]
+    wrong = next(((n, line) for n, line in times if not TIMECODE_RE.match(line)), None)
+    if kind != ".srt":
+        return f"副檔名是 {kind or '（沒有）'}，不是 .srt"
+    if head.startswith("WEBVTT") or OTHER_FORMAT.match(head):
+        return "內容是 WebVTT 或 ASS／SSA，不是 SRT"
+    if not times:
+        return "讀不出任何一段 SRT 的時間碼（00:00:01,000 --> 00:00:02,500）"
+    if wrong:
+        return f"第 {wrong[0]} 行的時間碼「{wrong[1][:40]}」不是 SRT 的寫法（00:00:01,000 --> 00:00:02,500）"
+    return None
+
+
+def spacing_fixed(path: Path, allow: SpacingAllow | None = None) -> tuple[str, int]:
+    """（補好半形空白的整份字幕, 補了幾處），不寫檔。只動字幕的文字行，而且只在會報的交界插入一個空白：序號、時間碼、標記、
+    換行（CRLF 照舊）、BOM 與其餘位元組不變；寫了理由放行的不補。不是 SRT 就丟 NotSrt（說明原因）。"""
     path = Path(path)
     text = path.read_bytes().decode("utf-8")
+    why = not_srt(path, text)
+    if why:
+        raise NotSrt(why)
     lines = text.split("\n")
     bare = [line.rstrip("\r") for line in lines]
     count, number = 0, ""
     for i, line in enumerate(bare):
         plain = line.strip().lstrip("\ufeff")
-        if not plain or "-->" in line:
+        if not plain or TIME_LINE.match(line):      # 文字行裡的「A-->B」是字，不是時間行
             continue
         if plain.isdigit() and i + 1 < len(bare) and "-->" in bare[i + 1]:
             number = plain                      # 序號行：緊接在時間行前面的那一行數字
@@ -17215,10 +17265,21 @@ def fix_spacing_file(path: Path, allow: SpacingAllow | None = None) -> int:
         if places:
             lines[i] = spaced(line, places) + ("\r" if lines[i].endswith("\r") else "")
             count += len(places)
+    return "\n".join(lines), count
+
+
+def fix_spacing_file(path: Path, allow: SpacingAllow | None = None, fixed: tuple[str, int] | None = None) -> int:
+    """把缺的半形空白補進字幕檔，回傳補了幾處（spacing_fixed 算出來的那一份；fixed 是已經算好的）。原檔照 outputs.save_text 的規矩先留一份。
+    不是 SRT（.vtt、.ass、時間碼不是 SRT 的寫法）就丟 NotSrt，檔案不動（2027-01-02 前是先改檔、再說格式不對）。"""
+    fresh, count = fixed if fixed is not None else spacing_fixed(path, allow)
     if count:
         import outputs
-        outputs.save_text(path, "\n".join(lines), path)
+        outputs.save_text(Path(path), fresh, Path(path))
     return count
+
+
+NOT_SRT_SAID = ("--fix-spacing 只懂 SRT，這份沒有動：{why}。VTT、ASS 先轉成 SRT 再補（轉回去之前補好），或在原本的工具裡補；"
+                "時間碼寫錯就先改好再跑。")
 
 
 
@@ -17499,6 +17560,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.fix_spacing:
         try:
             done = fix_spacing_file(args.srt, allow)
+        except NotSrt as exc:
+            print("[ERR] " + NOT_SRT_SAID.format(why=exc), file=sys.stderr)
+            return 2
         except (OSError, UnicodeDecodeError) as exc:
             print(f"[ERR] 補不了空白，字幕要是讀得到、寫得進去的 UTF-8 文字檔：{exc}", file=sys.stderr)
             return 2
@@ -26166,6 +26230,177 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FONT_WIDTHS_PY_096BE01C25
 
+# video-processing-automation/tests/test_fx3_video_0102.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_fx3_video_0102.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_fx3_video_0102.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FX3_VIDEO_0102_PY_07E3DB370A'
+"""2027-01-02 第三輪複驗（rv7-video）找到的事，字幕這一邊，每一項改之前都會失敗：M1 --fix-spacing 對 VTT、ASS 先改檔再說格式
+不對；M2 @帳號後面整句中文不報；L4 文字行裡有「-->」就不補；L5「#2=理由」被當成註解、「TODO 待補」算理由；L11 關卡被拒絕
+（降級）時字幕已經被改。字幕全部是假資料。"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import subtitle_gate  # noqa: E402
+import subtitle_lint  # noqa: E402
+
+VTT = ("WEBVTT - 第3章Intro\n\nNOTE 這是第3章的註解AI\n\nSTYLE\n::cue(.中文A) { color: red }\n\n第1段intro\n"
+       "00:00:01.000 --> 00:00:03.000\n<v 講者A>打開Claude的設定\n")
+ASS = ("[Script Info]\nTitle: 第3章Demo\n\n[V4+ Styles]\nStyle: 中文Default,蘋方TC,48\n\n[Events]\n"
+       "Dialogue: 0,0:00:01.00,0:00:03.00,中文Default,,0,0,0,,打開Claude\\N用AI\n")
+
+
+def srt(lines, time="00:00:{a:02d},000 --> 00:00:{b:02d},900"):
+    return "".join(f"{n}\n{time.format(a=n * 3, b=n * 3 + 2)}\n{text}\n\n" for n, text in enumerate(lines, 1))
+
+
+def run(tool, *argv):
+    done = subprocess.run([sys.executable, str(SCRIPTS / tool), *map(str, argv)], capture_output=True, text=True, encoding="utf-8")
+    return done.returncode, done.stdout + done.stderr
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name)
+
+    def put(self, name, text):
+        path = self.d / name
+        path.write_bytes(text.encode("utf-8"))
+        return path
+
+
+class OnlySrtIsFixed(Folder):
+    """M1：樣式名、字型名、STYLE 選擇器、段名被插了空白，之後才以「時間碼格式不對」結束。"""
+
+    CASES = (("final.vtt", VTT, "副檔名是 .vtt"), ("final.ass", ASS, "副檔名是 .ass"), ("renamed.srt", VTT, "WebVTT"),
+             ("ass.srt", ASS, "ASS"), ("dots.srt", srt(["打開Claude"], "00:00:{a:02d}.000 --> 00:00:{b:02d}.900"), "不是 SRT 的寫法"),
+             ("words.srt", "打開Claude的設定\n第3章\n", "讀不出任何一段"))
+
+    def test_the_file_is_left_alone_and_the_reason_is_said(self):
+        for tool in ("subtitle_lint.py", "subtitle_gate.py"):
+            for name, body, why in self.CASES:
+                with self.subTest(tool=tool, name=name):
+                    path = self.put(name, body)
+                    code, said = run(tool, path, "--fix-spacing")
+                    self.assertEqual(code, 2, said)
+                    self.assertEqual(path.read_bytes(), body.encode("utf-8"))
+                    self.assertIn("--fix-spacing 只懂 SRT", said)
+                    self.assertIn(why, said)
+                    self.assertNotIn("[FIXED]", said)
+                    self.assertEqual([p.name for p in self.d.iterdir() if ".before-" in p.name or p.name.endswith(".gate.json")], [])
+
+    def test_the_function_raises_before_it_writes(self):
+        path = self.put("final.vtt", VTT)
+        with self.assertRaises(subtitle_lint.NotSrt):
+            subtitle_lint.fix_spacing_file(path)
+        self.assertEqual(path.read_bytes(), VTT.encode("utf-8"))
+
+    def test_an_srt_is_fixed_as_before(self):
+        path = self.put("a.clean.srt", "\ufeff" + srt(["打開Claude的設定", "<i>第3章</i>"]).replace("\n", "\r\n"))
+        code, said = run("subtitle_lint.py", path, "--fix-spacing")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(path.read_bytes().decode("utf-8"), "\ufeff" + srt(["打開 Claude 的設定", "<i>第 3 章</i>"]).replace("\n", "\r\n"))
+
+
+class AnArrowInTheWordsIsNoTimeLine(Folder):
+    """L4：「A-->B」那一行不補，訊息卻繼續叫人加 --fix-spacing。"""
+
+    def test_the_line_is_fixed(self):
+        path = self.put("a.srt", srt(["紅色3號與A-->B箭頭第4步", "3 --> 4步"]))
+        code, said = run("subtitle_lint.py", path, "--fix-spacing")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(path.read_text(encoding="utf-8"), srt(["紅色 3 號與 A-->B 箭頭第 4 步", "3 --> 4 步"]))
+
+
+class TheHandleRuleInSubtitles(Folder):
+    """M2：字幕「#AI工具 @Claude是第3個」補完仍原樣、關卡結束碼 0。"""
+
+    def test_the_sentence_behind_a_handle_blocks_and_is_fixed(self):
+        path = self.put("a.srt", srt(["#AI工具 @Claude是第3個", "追蹤 @arry看更多AI工具"]))
+        code, said = run("subtitle_lint.py", path)
+        self.assertEqual(code, 1, said)
+        self.assertIn("段 1", said)
+        self.assertIn("段 2", said)
+        self.assertEqual(run("subtitle_lint.py", path, "--fix-spacing")[0], 0)
+        self.assertEqual(path.read_text(encoding="utf-8"), srt(["#AI工具 @Claude 是第 3 個", "追蹤 @arry 看更多 AI 工具"]))
+
+    def test_words_in_brackets_behind_a_bracket_are_read(self):
+        code, said = run("subtitle_lint.py", self.put("b.srt", srt(["[音樂](用AI做的)"])))      # L2
+        self.assertEqual(code, 1, said)
+        self.assertIn("半形空白", said)
+
+
+class ThePermissions(Folder):
+    """L5：「#2=理由」被 parse_allow 當註解丟掉、沒有訊息；「TODO 待補」算理由。"""
+
+    def test_a_cue_written_with_a_hash_is_a_permission(self):
+        path = self.put("a.srt", srt(["大家好", "歌詞第1段"]))
+        code, said = run("subtitle_lint.py", path, "--allow-tight", "#2=歌詞照原文不改")
+        self.assertEqual(code, 0, said)
+        self.assertIn("[ALLOW] 段 2", said)
+        (self.d / "spacing-allow.txt").write_text("# 這一行是註解\n#2 = 歌詞照原文不改\n", encoding="utf-8")
+        code, said = run("subtitle_lint.py", path)
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("這一行是註解", said)
+
+    def test_words_that_hold_the_place_are_no_reason(self):
+        for why in ("TODO 待補", "待補，同上", "todo: tbd"):
+            with self.subTest(why=why):
+                self.assertIsNotNone(subtitle_lint.spacing_reason_problem(why))
+        self.assertIsNone(subtitle_lint.spacing_reason_problem("歌詞照原文不改"))
+        code, said = run("subtitle_lint.py", self.put("a.srt", srt(["歌詞第1段"])), "--allow-tight", "段 1=TODO 待補")
+        self.assertEqual(code, 1, said)
+        self.assertIn("不算", said)
+
+
+class TheGateWritesOnlyWhenItRuns(Folder):
+    """L11：--fix-spacing 在拒絕降級之前就寫檔，「紀錄沒有改」但字幕已經不一樣。"""
+
+    def test_a_refused_run_leaves_the_subtitle_as_it_was(self):
+        tight = srt(["今天用AI做第3章", "大家好。"])
+        fixed = srt(["今天用 AI 做第 3 章", "大家好。"])
+        raw = self.put("a.raw.srt", srt(["今天用AI做第3張", "大家好"]))
+        path = self.put("a.clean.srt", fixed)
+        self.assertEqual(run("subtitle_gate.py", path, "--raw", raw)[0], 0)                  # 補好的那一份用 raw 層級過了
+        record = path.with_name(path.name + ".gate.json")
+        path.write_bytes(tight.encode("utf-8"))                                              # 有人把空白拿掉，又想只查結構
+        code, said = run("subtitle_gate.py", path, "--fix-spacing")
+        self.assertEqual(code, 1, said)
+        self.assertIn("不接受降級", said)
+        self.assertNotIn("[FIXED]", said)
+        self.assertEqual(path.read_bytes(), tight.encode("utf-8"))                           # 被拒絕：字幕不動
+        self.assertEqual([p.name for p in self.d.iterdir() if ".before-" in p.name], [])
+        self.assertEqual(json.loads(record.read_text(encoding="utf-8"))["level"], "raw")
+
+    def test_a_run_that_goes_on_records_the_fixed_file(self):
+        raw = self.put("a.raw.srt", srt(["今天用AI做第3張", "大家好"]))
+        path = self.put("a.clean.srt", srt(["今天用AI做第3章", "大家好。"]))
+        code, said = run("subtitle_gate.py", path, "--raw", raw, "--fix-spacing")
+        self.assertEqual(code, 0, said)
+        self.assertIn("[FIXED] a.clean.srt：補了 4 處半形空白", said)
+        self.assertLess(said.index("[FIXED]"), said.index("-----"))                          # 三關讀的是補好的檔
+        note = json.loads(path.with_name(path.name + ".gate.json").read_text(encoding="utf-8"))
+        self.assertEqual(note["sha256"], subtitle_gate.sha256(path))
+        self.assertTrue(subtitle_gate.status(path, "raw")["meets"])
+        self.assertIn("三關開跑之前才寫進檔案", subtitle_gate.__doc__)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FX3_VIDEO_0102_PY_07E3DB370A
+
 # video-processing-automation/tests/test_fx_video_0102.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_fx_video_0102.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_fx_video_0102.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FX_VIDEO_0102_PY_A0F32C81D6'
@@ -29678,22 +29913,35 @@ class LossyEdges(unittest.TestCase):
     def test_pauses_that_fade_are_not_taken_for_cuts(self):
         for name, volume in PAUSES.items():
             for colour in ("white", "pink", "tone"):
-                source = NOISE[colour].format(seed=7) if colour in NOISE else "sine=f=300:d=8,volume=4"
+                # 單音用振幅 0.15：0.1 秒的淡出到振幅 0.2 都算停頓，不靠淡出剛好對到音框（振幅 0.5 只在對齊時才過）
+                source = NOISE[colour].format(seed=7) if colour in NOISE else "sine=f=300:d=8,volume=1.2"
                 with self.subTest(pause=name, sound=colour):
                     video = self.film(f"p{abs(hash((name, colour))) % 10 ** 8}.mp4", source, volume)
                     self.assertEqual(mix_audio.cut_off_holes(video), [])
 
-    def test_a_short_fade_of_a_loud_sound_is_a_cut_and_a_tenth_of_a_second_is_a_pause(self):
-        """N11（2027-01-02 複驗，已知行為）：判斷看的是洞邊 20 毫秒的音量。大聲的單音加 50 毫秒淡出量到 −35 dBFS 以上，PCM 與 AAC 都判
-        切斷；同一個聲音淡出 0.1 秒就是停頓。說明（edge_levels 的 docstring、optional-tools.md）寫的就是這個行為；行為沒有改。"""
+    def tone(self, name, amplitude, start, length, codec, rate=44100):
+        """單音加線性淡出，淡出算到每個取樣點（aevalsrc），洞的起點由呼叫的人給：不靠音量濾鏡每個音框才算一次。"""
+        out = self.dir / name
+        sound = f"{amplitude}*sin(2*PI*440*t)*{fade(start, start + 1, length)}"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=160x90:r=10:d=8",
+                        "-f", "lavfi", "-i", f"aevalsrc='{sound}':s={rate}:d=8",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", *codec, str(out)], check=True)
+        return out
+
+    def test_how_loud_a_fade_may_be_does_not_hang_on_where_the_hole_starts(self):
+        """L7（2027-01-02 第三輪複驗）：判斷看的是洞邊 20 毫秒的音量，淡出越長、可以越大聲。說明寫過「淡出 0.1 秒以上到振幅 0.5
+        都算停頓」，那是舊測試的淡出剛好對到音框才成立；實際是 0.1 秒到振幅 0.2。洞放在 3 秒整、3.013 秒、48 kHz 結果都要相同。"""
+        wanted = ((0.05, 0.1, 0), (0.05, 0.3, 1), (0.1, 0.2, 0), (0.1, 0.5, 1), (0.3, 0.5, 0))      # (淡出秒數, 振幅, 幾個切斷)
         for codec_name, codec in (("pcm.mov", ("-c:a", "pcm_s16le")), ("aac.mp4", AAC)):
-            with self.subTest(codec=codec_name):
-                short = self.film("short-" + codec_name, "sine=f=300:d=8,volume=4", fade(3, 4, 0.05), codec=codec)
-                self.assertEqual(len(mix_audio.cut_off_holes(short)), 1)
-                self.assertGreater(min(mix_audio.edge_levels(short, 3.0, 4.0, lossy=mix_audio.lossy_sound(short))), mix_audio.CUT_OFF_DB)
-                longer = self.film("longer-" + codec_name, "sine=f=300:d=8,volume=4", fade(3, 4, 0.1), codec=codec)
-                self.assertEqual(mix_audio.cut_off_holes(longer), [])
-        self.assertIn("看的是音量，不是有沒有淡出", mix_audio.edge_levels.__doc__)
+            for start, rate in ((3.0, 44100), (3.013, 44100), (3.013, 48000)):
+                for length, amplitude, cuts in wanted:
+                    with self.subTest(codec=codec_name, start=start, rate=rate, fade=length, amplitude=amplitude):
+                        video = self.tone("t-" + codec_name, amplitude, start, length, codec, rate)
+                        self.assertEqual(len(mix_audio.cut_off_holes(video)), cuts)
+        said = mix_audio.edge_levels.__doc__
+        self.assertIn("看的是音量，不是有沒有淡出", said)
+        self.assertIn("0.1 秒到振幅 0.2 算停頓、0.3 起判切斷", said)
+        self.assertNotIn("實測到振幅 0.5 的單音都算停頓", said)
 
     def test_a_quiet_passage_is_not_a_hole(self):
         video = self.film("quiet.mp4", NOISE["white"].format(seed=3), "if(between(t,3,4),0.003,1)")
@@ -35138,7 +35386,7 @@ class TheLintBlocks(Folder):
         self.assertIn("--allow-tight", said)
 
     def test_what_is_spaced_or_is_no_boundary_passes(self):
-        good = ["打開 Claude Code 的設定", "用 3D 列印 MP4 和 1080p", "到 ~/Documents/第3章/a.txt 看", "標籤 #AI工具 與 @王小明3號", "2026 年 12 月 31 日"]  # secret-scan: allow (made-up test value)
+        good = ["打開 Claude Code 的設定", "用 3D 列印 MP4 和 1080p", "到 ~/Documents/第3章/a.txt 看", "標籤 #AI工具 與 @arry.wu", "2026 年 12 月 31 日"]  # secret-scan: allow (made-up test value)
         code, said = run("subtitle_lint.py", self.write("a.srt", good))
         self.assertEqual(code, 0, said)
         self.assertNotIn("半形空白", said)
@@ -35171,7 +35419,7 @@ class TheFixPutsOnlyTheSpaceIn(Folder):
                 after = path.read_bytes().decode("utf-8")
                 self.assertEqual(after, srt(FIXED + ["12", "3D 列印第 2 版"], newline=newline, bom=bom))     # 序號、時間碼、標記、只有數字的字幕都沒動
                 self.assertEqual(after.replace(" ", ""), before.replace(" ", ""))
-                kept = [p for p in self.d.iterdir() if ".before-" in p.name]
+                kept = [p for p in self.d.iterdir() if ".before-" in p.name and not p.name.startswith("moved-")]   # 上一輪改名放一邊的不算
                 self.assertEqual(kept[0].read_bytes().decode("utf-8"), before)                   # 原檔留了一份
                 code, said = run("subtitle_lint.py", path, "--fix-spacing")                      # 再跑一次：沒有東西要補
                 self.assertNotIn("[FIXED]", said)
