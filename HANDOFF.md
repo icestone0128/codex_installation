@@ -40,4 +40,4 @@
 
 ## Last verified
 
-- 2027-01-02 21:55，Claude Code（claude-opus-5-6），device=Mac-mini；Engineering Methods 週五排程補跑：上游推進到 `03e803c0`，全掃 A 級 10、B 級 81 全修；套件測試（69＋12＋30＋72＋6＋54＋55＋19 項）與專案測試 136 項 0 失敗，`verify_suite.py` `PASS installed=27`，安裝包 69 份與 knowledge 內嵌 12 份一致、版本寫死 0，Obsidian 懶人包 `diff -qr` 無差異。沒驗的：真的 GitHub／GitLab 寫入、`implement-spec` 的不 commit 路徑與走 PR 收尾。其他技能沒有重跑（20:10 那一輪的全部結果在駕駛艙 `專案工作流程.md` 同日 20:26 那一段）。
+- 2027-01-02 21:55，Claude Code（claude-opus-5-6），device=Mac-mini；Engineering Methods 週五排程補跑：上游推進到 `03e803c0`，全掃 A 級 10、B 級 81 全修；套件測試（69＋12＋30＋73＋6＋54＋55＋19 項；`research`、`wizard` 22:12 修完兩個低的後重跑，其餘 21:55）與專案測試 136 項 0 失敗，`verify_suite.py` `PASS installed=27`，安裝包 69 份與 knowledge 內嵌 12 份一致、版本寫死 0，Obsidian 懶人包 `diff -qr` 無差異。沒驗的：真的 GitHub／GitLab 寫入、`implement-spec` 的不 commit 路徑與走 PR 收尾。其他技能沒有重跑（20:10 那一輪的全部結果在駕駛艙 `專案工作流程.md` 同日 20:26 那一段）。

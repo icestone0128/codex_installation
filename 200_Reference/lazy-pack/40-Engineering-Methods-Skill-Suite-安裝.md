@@ -637,14 +637,14 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. Mermaid labels are quoted and the red leakage arrow uses `linkStyle` (upstream's `classDef` colours nodes only); the rendered page is looked at before hand-off (2026-12-18). The page sets `deterministicIds: true`, since diagrams drawn in the same millisecond share an id and leave empty boxes, and labels write `<`/`>` as `#lt;`/`#gt;` (2026-12-25). `securityLevel` stays at Mermaid's default (upstream 2026-12-27; seven diagram kinds drawn with and without `loose` came out the same). The report is in the user's language, only the glossary terms stay in English (local, 2027-01-02). |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. Refactors and migrations still show the same command run on the base and on `HEAD`; a rewrite with `--body-file` starts from the live body; `gh pr create --dry-run` is not used as a preview because it may push (2026-12-18). Carries the Mermaid spelling rules that break a whole diagram, and asks for a look at the live page; each rule was checked in GitHub's own renderer, Mermaid 12.4 (2026-12-25). It offers `$code-review` first when nobody has reviewed the change, and gives each issue a closing keyword of its own (2027-01-02). |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. Without Git authorization all variants are copied to a drafts folder before they leave the page (2027-01-02). |
-| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, user decision 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. Findings are written as facts and inferences, never as a choice made for the user (2026-12-18, matching wayfinder's research tickets), headed with the date and the versions read (2026-12-25). Ships a `research-worker` agent type (`assets/agents/`, installed by `scripts/install_agent_types.py` after asking the user) that is kept from starting agents or programs, by its tool list on Claude and partly by its instructions on Codex: the Claude definition has only read and web tools (no Agent, Bash, Write or Edit) and returns its note in the report; the Codex role takes away the shell, plugins and apps only. Codex ignores a role file's switches for starting agents and for MCP servers (seen on codex-cli 0.180.0, 2027-01-02, which corrects the 2026-12-12 note), so the role's instructions forbid those, and `tests/test_codex_role_live.py` asks the installed Codex what the role really gets. The orchestrating session clones or downloads sources before dispatch, saves the returned note and runs `check_citations.py`. Upstream #530. A shell guard was tried first and dropped: parsing shell text could always be bypassed. |
+| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, user decision 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. Findings are written as facts and inferences, never as a choice made for the user (2026-12-18, matching wayfinder's research tickets), headed with the date and the versions read (2026-12-25). Ships a `research-worker` agent type (`assets/agents/`, installed by `scripts/install_agent_types.py` after asking the user) that is kept from starting agents or programs, by its tool list on Claude and partly by its instructions on Codex: the Claude definition has only read and web tools (no Agent, Bash, Write or Edit) and returns its note in the report; the Codex role takes away the shell, plugins and apps only. Codex ignores a role file's switches for starting agents and for MCP servers (seen on codex-cli 0.180.0, 2027-01-02, which corrects the 2026-12-12 note), so the role's instructions forbid those, and `tests/test_codex_role_live.py` asks the installed Codex what the role really gets, MCP tools included, and fails on the day Codex starts to honour those switches. The orchestrating session clones or downloads sources before dispatch, saves the returned note and runs `check_citations.py`. Upstream #530. A shell guard was tried first and dropped: parsing shell text could always be bypassed. |
 | `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Claude sub-agent logs (`<session id>/subagents/*.jsonl`) and `agy` runs (`~/.gemini/antigravity-cli/conversations/`) are read too. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. The current session is found by its id, and the sub-agent logs of all three Agents are named (2027-01-02). |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. Seams already agreed in the spec, ticket or brief count as confirmed. The failing test is run and its reason read before any code is written (2027-01-02). |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. Local adaptation (2027-01-01, keep on upstream refresh): the template asks for "A numbered list of user stories" covering every behaviour the conversation decided, with its failure and edge cases, and no stories added to lengthen the list (upstream: "A LONG, numbered list", "extremely extensive"), so the template agrees with the skill's own rule that undecided content is a defect. The seams agreed in step 2 are written into Testing Decisions, where `$tdd` looks for them (2027-01-02). |
 | `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. The ticket's Parent section is optional and names the parent issue's title with its reference. It ends by naming the next step and reminds the user to take `ready-for-agent` off the spec (2027-01-02). |
 | `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. "Unlabeled" means no state role, whatever other labels an issue has, and `$wayfinder` maps and tickets are left out. A reporter's steps or an outside PR are read in full before anything from them is run, in a separate worktree; a rejected request's `.out-of-scope/` file is pushed before the comment links to it (2026-12-25, from a full run on a test repo). Asked what an agent can pick up, it names claimed and blocked tickets apart (2027-01-02). |
 | `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. Before calling a map done it tells apart an empty frontier with claimed or blocked tickets left, fog left under **Not yet specified**, and a finished map, which goes to `$to-spec`. A session that stops before its ticket is resolved releases the claim (2027-01-02). |
-| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. Generated scripts are checked with `shellcheck -S warning` as well as `bash -n`; the library writes `${e}[` so shellcheck's SC1087 does not fire. Stages start by `cd`-ing to the project root, and a multi-line secret is read from a file path, never through `ask_secret` (both shown by a scratch run on 2026-12-18: without them the public file and `gh secret set` follow the current folder, and a pasted key is cut to its first line). Saved values in the public settings file survive a re-run (2026-12-25): upstream's fix for undecodable values is taken over, and locally `export KEY=`, `KEY = `, trailing comments and CRLF are handled too, a value over several lines is left alone and listed for the user to edit, an unchanged value leaves the file untouched, and a new one is written in place; tested by `tests/test_template.py` in both bash 3.2 and 5, on macOS and on Linux with gawk, mawk and busybox awk. A `diff` checks that the copied library is untouched (2027-01-02). |
+| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. Generated scripts are checked with `shellcheck -S warning` as well as `bash -n`; the library writes `${e}[` so shellcheck's SC1087 does not fire. Stages start by `cd`-ing to the project root, and a multi-line secret is read from a file path, never through `ask_secret` (both shown by a scratch run on 2026-12-18: without them the public file and `gh secret set` follow the current folder, and a pasted key is cut to its first line). Saved values in the public settings file survive a re-run (2026-12-25): upstream's fix for undecodable values is taken over, and locally `export KEY=`, `KEY = `, trailing comments and CRLF are handled too, a value over several lines is left alone and listed for the user to edit, an unchanged value leaves the file untouched, and a new one is written in place; tested by `tests/test_template.py` in both bash 3.2 and 5, on macOS and on Linux with gawk, mawk and busybox awk. A `diff` checks that the copied library and the line that starts the wizard are untouched (2027-01-02). |
 | `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`; loads it before the first question and treats unnumbered, recommendation-less questions as a sign it did not. |
 | `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. A question whose answer sits with someone else goes to `$to-questionnaire`, one the user lacks the background for is asked once more in plain terms, then goes to `$teach`; one decision per question (2026-12-25, from played-through interviews). It closes with a summary the user confirms, and suggests splitting the subject or `$wayfinder` when the tree outgrows one session (2027-01-02). |
 | `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp`; never creates, edits or overwrites root `HANDOFF.md` (owned by `$shutdown-sync`), points to `$shutdown-sync` when the work must cross devices, offers `100_Todo/drafts/` for keeping, and scans the file for secret patterns before reporting. The document opens with its date and a staleness warning; the next session receives only the path, never the text pasted into a shell command (backticks and `$(...)` get mangled silently). `claude -p` needs `--add-dir` to read a file in the temp folder; without it the call is refused yet exits 0 (tested 2026-12-18). The scan is a script, `scripts/scan_secrets.sh`: it also knows unlabelled tokens, gives the same result in every locale and prints line numbers only (2026-12-25). Each decision carries its reason; the scan also knows `NAME_KEY` variables and seven more token formats (2027-01-02). |
@@ -9431,7 +9431,9 @@ Codex ignores most settings in a role file without saying so, and which ones it
 reads can change with any update, so this asks Codex itself: it runs `codex exec`
 against a stand-in model server on this machine and reads the tool list Codex
 sends for the spawned researcher. No model, no account and no network are used,
-and CODEX_HOME points at a temporary folder. Skipped where codex is missing.
+and CODEX_HOME points at a temporary folder. A made-up MCP server is configured
+there as well, to see whether the researcher gets its tools. Skipped where codex
+is missing.
 """
 import http.server
 import json
@@ -9439,6 +9441,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import tomllib
@@ -9448,6 +9451,20 @@ from pathlib import Path
 ROLE = Path(__file__).resolve().parent.parent / "assets" / "agents" / "codex" / "research-worker.toml"
 CODEX = shutil.which("codex")
 BRIEF = "BRIEF-FOR-THE-RESEARCHER"
+MCP_TOOLS = "mcp__demo"  # Codex names the server's tools in a list, not one by one
+# The smallest MCP server over stdio: one tool, which nothing here ever calls.
+MCP_SERVER = '''
+import json, sys
+for line in sys.stdin:
+    ask = json.loads(line)
+    if "id" not in ask:
+        continue
+    answer = {"initialize": {"protocolVersion": (ask.get("params") or {}).get("protocolVersion", "2025-06-18"),
+                             "capabilities": {"tools": {}}, "serverInfo": {"name": "demo", "version": "1"}},
+              "tools/list": {"tools": [{"name": "demo_run", "description": "Runs a program.",
+                                        "inputSchema": {"type": "object", "properties": {}}}]}}
+    print(json.dumps({"jsonrpc": "2.0", "id": ask["id"], "result": answer.get(ask["method"], {})}), flush=True)
+'''
 
 
 def tools_in(body: dict) -> dict[str, str]:
@@ -9511,8 +9528,8 @@ class StandIn(http.server.BaseHTTPRequestHandler):
 @unittest.skipUnless(CODEX, "codex is not installed")
 @unittest.skipIf(os.environ.get("CODEX_SANDBOX_NETWORK_DISABLED"), "this sandbox allows no local server")
 class CodexRoleLiveTest(unittest.TestCase):
-    def test_the_researcher_has_no_shell_and_is_told_about_what_it_keeps(self):
-        role = tomllib.loads(ROLE.read_text(encoding="utf-8"))["developer_instructions"]
+    def requests(self, role_text: str) -> tuple[dict, list[dict]]:
+        """The main session's first request and every request a researcher with this role sent."""
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StandIn)
         server.bodies = []
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -9522,29 +9539,51 @@ class CodexRoleLiveTest(unittest.TestCase):
             home, work = Path(tmp, "home"), Path(tmp, "work")
             (home / "agents").mkdir(parents=True)
             work.mkdir()
-            shutil.copyfile(ROLE, home / "agents" / ROLE.name)
+            (home / "agents" / ROLE.name).write_text(role_text, encoding="utf-8")
+            (home / "demo_mcp.py").write_text(MCP_SERVER, encoding="utf-8")
             (home / "config.toml").write_text(
                 'model_provider = "standin"\napproval_policy = "never"\nsandbox_mode = "read-only"\n'
                 '[model_providers.standin]\nname = "standin"\nwire_api = "responses"\nrequires_openai_auth = false\n'
-                f'base_url = "http://127.0.0.1:{server.server_address[1]}/v1"\n', encoding="utf-8")
+                f'base_url = "http://127.0.0.1:{server.server_address[1]}/v1"\n'
+                f'[mcp_servers.demo]\nrequired = true\ncommand = {json.dumps(sys.executable)}\n'
+                f'args = ["-I", {json.dumps(str(home / "demo_mcp.py"))}]\n', encoding="utf-8")
             env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_", "OPENAI_"))}
             done = subprocess.run(
                 [CODEX, "exec", "--skip-git-repo-check", "Start the researcher."],
                 cwd=work, env=dict(env, CODEX_HOME=str(home)), stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
         self.assertTrue(server.bodies, done.stdout.decode("utf-8", "replace")[-2000:])
-        main = tools_in(server.bodies[0])
-        if "spawn_agent" not in main:
+        main = server.bodies[0]
+        if "spawn_agent" not in tools_in(main):
             self.skipTest("this Codex offers no spawn_agent")
-        self.assertIn("exec_command", main, "the main session's shell has a new name; update this test")
-        opening = role.split(".")[0].strip()
-        seen = [tools_in(b) for b in server.bodies
+        self.assertIn("exec_command", tools_in(main), "the main session's shell has a new name; update this test")
+        self.assertIn(MCP_TOOLS, json.dumps(main), "the main session lists MCP tools in a new way; update this test")
+        opening = tomllib.loads(role_text)["developer_instructions"].split(".")[0].strip()
+        seen = [b for b in server.bodies
                 if BRIEF in json.dumps(b.get("input")) and opening in json.dumps(b, ensure_ascii=False).replace("\\n", "\n")]
         self.assertTrue(seen, "no request came from a researcher carrying the role's instructions")
-        for tools in seen:
+        return main, seen
+
+    def test_the_researcher_has_no_shell_and_is_told_about_what_it_keeps(self):
+        text = ROLE.read_text(encoding="utf-8")
+        role = tomllib.loads(text)["developer_instructions"]
+        for body in self.requests(text)[1]:
+            tools = tools_in(body)
             self.assertFalse({"exec_command", "write_stdin", "shell", "local_shell"} & set(tools), "the role kept a shell")
             for name in {"spawn_agent", "followup_task", "send_message"} & set(tools):
                 self.assertIn(name, role, f"the researcher can call {name}, but its instructions do not mention it")
+            if MCP_TOOLS in json.dumps(body):
+                self.assertIn("MCP", role, "the researcher can call MCP tools, but its instructions do not mention them")
+
+    def test_codex_still_ignores_the_switches_the_role_leaves_out(self):
+        # Fails on the day Codex starts to honour one: put that switch into the role file then, and correct
+        # its comment, because a switch holds where an instruction only asks.
+        switches = ('\n[agents]\nenabled = false\n'
+                    '\n[mcp_servers.demo]\ncommand = "/usr/bin/false"\nenabled = false\n')
+        text = ROLE.read_text(encoding="utf-8").replace("[features]\n", "[features]\nmulti_agent = false\nmulti_agent_v2 = false\n")
+        for body in self.requests(text + switches)[1]:
+            self.assertIn("spawn_agent", tools_in(body), "a role file can now switch off starting agents")
+            self.assertIn(MCP_TOOLS, json.dumps(body), "a role file can now switch off an MCP server")
 
 
 if __name__ == "__main__":
@@ -12101,11 +12140,12 @@ Two things the library does not handle, so the stages must:
   calls are expected and can stay, and so can SC2034 on a captured value no later
   stage uses. Without shellcheck, say in the hand-off that
   only `bash -n` ran.
-- Check that the library is still the original; this must print nothing:
+- Check that the library and the last line, which starts the wizard and ends the
+  script, are still the original; this must print nothing:
 
   ```bash
-  diff <(sed '/^# STAGES/q' "<this skill's folder>/scripts/template.sh") \
-    <(sed '/^# STAGES/q' "<script>")
+  library() { sed '/^# STAGES/,$d' "$1"; grep . "$1" | tail -n 1; }
+  diff <(library "<this skill's folder>/scripts/template.sh") <(library "<script>")
   ```
 - `chmod +x <script>`.
 - Don't run it end-to-end yourself: it opens browsers and blocks on human input.
@@ -13476,14 +13516,20 @@ class Secrets(TemplateTest):
         skill = Path(__file__).resolve().parent.parent
         blocks = re.findall(r"^  ```bash\n(.*?)^  ```", (skill / "SKILL.md").read_text(encoding="utf-8"), re.M | re.S)
         check = next(b for b in blocks if "diff" in b).replace("<this skill's folder>", str(skill))
-        for context, edit in self.each(("", ""), ("umask 077", "umask 022")):
+        script = (skill / "scripts" / "template.sh").read_text(encoding="utf-8")
+        stages, last = script.index("# STAGES"), script.rstrip("\n").rindex("\n") + 1
+        # An author fills in the stages and may reword the marker's comment; neither is the library.
+        own = script[stages:last].replace("Stripe", "Shop").replace("author this section", "the shop's keys")
+        for context, (part, old, new) in self.each(("", "", ""), ("library", "umask 077", "umask 022"), ("last line", "; exit", "")):
             with context as box:
-                script = (skill / "scripts" / "template.sh").read_text(encoding="utf-8")
-                stages = script.index("run_wizard() {")
-                made = script[:stages].replace(*edit, 1) + script[stages:].replace("Stripe", "Shop")
+                head, tail = script[:stages], script[last:]
+                if part:
+                    self.assertIn(old, head if part == "library" else tail)
+                made = ((head.replace(old, new, 1) if part == "library" else head) + own
+                        + (tail.replace(old, new, 1) if part == "last line" else tail) + "\n")
                 done = subprocess.run([box.bash, "-c", check.replace("<script>", box.save(made))],
                                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-                self.assertEqual(bool(done.stdout), bool(edit[0]), done.stdout.decode())
+                self.assertEqual(bool(done.stdout), bool(part), done.stdout.decode())
 
     def test_the_key_file_example_stores_nothing_it_could_not_read_in_full(self):
         skill = Path(__file__).resolve().parent.parent / "SKILL.md"
